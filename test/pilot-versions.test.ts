@@ -36,6 +36,7 @@ async function career(folder: string, programs: (string | null)[], limits = {}):
 }
 const finalOf = (folder: string) => readFile(path.join(folder, 'final', `${opus.id}-1.js`), 'utf8');
 const flies = (n: number) => `function think() { log('mine ${n}'); }`, tooLong = (n: number) => `${flies(n)} // ${'x'.repeat(100_000)}`;
+const hangs = 'function think() { [].indexOf.call({ length: 2 ** 53 - 1 }, 1); }';
 const throwsIn = (ship: string) => `function start(info) { if (info.ship.id === '${ship}') oh.no(); } function think() {}`;
 
 test('an author is told which of its versions flew, and that a program is too long', () => withFolder(async (folder) => {
@@ -47,18 +48,27 @@ test('an author is told which of its versions flew, and that a program is too lo
 }));
 
 test('a disqualified version doesn\'t count, and one that is too long never does, tried or not', () => withFolder(async (folder) => {
-  await career(folder, [flies(1), flies(2), flies(3), 'function think() { [].indexOf.call({ length: 2 ** 53 - 1 }, 1); }'], { patience: 500 });
+  await career(folder, [flies(1), flies(2), flies(3), hangs], { patience: 500 });
   assert.equal(await finalOf(folder), flies(3));
   await askAll(folder, 100, async () => says(program(tooLong(5))));
   assert.equal(await finalOf(folder), flies(3));
 }));
 
+test('the last version of all gives way if it is disqualified', () => withFolder(async (folder) => {
+  await career(folder, [null, null, null, flies(4), hangs], { patience: 500 });
+  assert.equal(await finalOf(folder), flies(4));
+}));
+
 test('a run from before programs were tried out is put right, however many of the last ones fail', () => withFolder(async (folder) => {
   await career(folder, [flies(1), flies(2), flies(3)]);
   const [e] = await loadEntries(folder), bad = { cut: null, dollars: 0, written: 0, code: 'oh.no();' };
-  await saveEntry(folder, { ...e, rounds: [...e.rounds.map(({ flies: _, ...r }) => r), bad, bad] });
-  assert.equal(await practise(folder, { arenas: 1 }), 1);
-  assert.equal(await finalOf(folder), flies(3));
+  const old = e.rounds.map(({ flies: _, ...r }) => r);
+  // (The third may not be done, or have had no program in its last answer.)
+  for (const rounds of [[...old, bad, bad], [...old, bad], [...old, bad, { ...bad, code: null }]]) {
+    await saveEntry(folder, { ...e, rounds, asked: true });
+    assert.equal(await practise(folder, { arenas: 1 }), 1);
+    assert.equal(await finalOf(folder), flies(3));
+  }
 }));
 
 test('the last version may fail in one ship', () => withFolder(async (folder) => {

@@ -41,7 +41,8 @@ export async function practise(folder: string, { arenas = PRACTICE_ARENAS, ...li
     }
   }
   // Nobody hears how the last version does, but one that can't fly gives way to the last one before it that can.
-  const untried = () => all.filter((e) => isDone(e) && countingRound(e) && countingRound(e)!.flies === undefined);
+  // (In a folder from before versions were tried out, there may be more to try.)
+  const untried = () => all.filter((e) => { const counts = countingRound(e); return counts && counts.flies === undefined; });
   const last = untried().length;
   for (let trying = untried(); trying.length; trying = untried()) {
     const flying = trying.map((e) => ({ name: e.name, code: codeOf(e)! }));

@@ -71,7 +71,7 @@ export function report(last: Round, version: number, results: readonly Result[],
   const lost = last.code === null ? missing : isTooLong(last.code) ? `Your program has ${last.code.length} characters. One with more than ${MAX_CODE} can't be loaded.` : null;
   const parts = [lost === null ? `Your program has ${last.code!.length} characters. It can't be loaded with more than ${MAX_CODE}.` : `${lost} The round is lost.`];
   if (results.length && flown !== version) parts.push(`The fights below are of your version from round ${flown}.`);
-  if (disqualified) parts.push('Your pilot was disqualified: its code ran for far too long.');
+  if (disqualified) parts.push(`${flown === version ? 'Your pilot' : `Your version from round ${flown}`} was disqualified: its code ran for far too long.`);
   if (results.length) parts.push(...fights(results, pilot, foe));
   return [`# After round ${version} of ${ROUNDS}`, ...parts, `${next} ${HOW_TO_ANSWER}`].join('\n\n');
 }

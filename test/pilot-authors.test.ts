@@ -207,7 +207,7 @@ test('a report counts from the side of the pilot, wherever it sat, and says when
   assert.match(said, /cut off after 64000 tokens.*The round is lost\.\n\nThe fights below are of your version from round 1\./);
   assert.match(said, /\| easy \| 1 \| 0 \| 1 \|/);
   assert.match(said, /1 time it flew into the body in the middle\./);
-  assert.match(said, /disqualified/);
+  assert.match(said, /Your version from round 1 was disqualified/);
   const [bad, log] = [{ count: 1, first: 'at 0.0 s: oh', grounded: true }, ['mine']];
   const other = report({ code: 'x', cut: null, dollars: 0, written: 0 }, 1, [{ ...fight([1, 0], 1), faults: [no, bad], logs: [['theirs'], log] }], 0, () => 'easy', false);
   assert.match(other, /In 1 fight your code couldn't be loaded, or `start` failed[\s\S]*went wrong 1 time\. The first, at 0\.0 s: oh[\s\S]*mine/);
