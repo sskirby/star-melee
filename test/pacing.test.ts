@@ -89,3 +89,93 @@ test('the notice of a wait comes up after a while, and stays for as long once th
   s.pace.goOn();
   assert.deepEqual([s.pace.stalled, s.pace.waitShown], [0, 0]);
 });
+
+/** A guest's screen, and a host whose word on its ticks comes evenly, but for seconds of silence with all of it at their end. */
+function guest(me = 1) {
+  const s = screen(me);
+  let told = 4, held = 0;
+  return {
+    ...s,
+    /** The host is this many ticks further ahead from now on. */
+    ahead(ticks: number): void { told += ticks; },
+    /** Play for so many seconds, `silent` or not, and give the ticks then in hand. `asleep`: our page stands still for that long first. */
+    play(seconds: number, { silent = false, asleep = 0 } = {}): number {
+      s.pace.asleep = asleep;
+      held += asleep / STEP;
+      for (let i = 0; i < Math.round(seconds / FRAME); i++) {
+        held += FRAME / STEP;
+        if (!silent) { told += held; held = 0; }
+        told -= s.frame(Math.floor(told + 1e-6));
+      }
+      return told;
+    },
+  };
+}
+
+test('a guest held up for once makes up for it at once, whether by the network or its own page; if it happens again soon, it keeps what it has in hand', () => {
+  for (const [name, holdUp] of [
+    ['the network', (g: ReturnType<typeof guest>) => g.play(0.8, { silent: true })],
+    ['its page', (g: ReturnType<typeof guest>) => g.play(FRAME, { asleep: 1.6 })],
+  ] as const) {
+    const g = guest(), usual = g.play(12);
+    holdUp(g);
+    near(g.play(3), usual, 3, `${name}, once: ticks in hand`);
+    holdUp(g);
+    const again = g.play(3);
+    assert.ok(again > usual + 15, `${name}, again: ${again} ticks in hand, ${usual} before`);
+    g.play(20);
+    holdUp(g);
+    near(g.play(3), usual, 3, `${name}, long after: ticks in hand`);
+  }
+});
+
+test('ticks that pile up long after the last hold-up are played a little faster than time, not at once', () => {
+  const g = guest(), usual = g.play(12);
+  g.play(0.8, { silent: true });
+  g.play(12);
+  g.ahead(12);
+  assert.ok(g.play(2.5) > usual + 8);
+  near(g.play(10), usual, 3, 'ticks in hand later');
+});
+
+test('a screen of few frames a second goes on owing what its last frame could not play, and a fast one lets go of it', () => {
+  for (const [dt, keeps] of [[1 / 20, true], [1 / 60, false]] as const) {
+    const s = screen(0), ticks = Math.round(dt / STEP);
+    s.frame(0, dt);
+    for (let i = 0; i < 3 / dt; i++) s.frame(ticks, dt);
+    assert.equal(s.clock.acc > dt - STEP, keeps, `${1 / dt} frames a second: ${s.clock.acc} s owed`);
+  }
+});
+
+test('a new fight goes as if there had been none before, whatever state the last one ended in', () => {
+  const before: [string, (g: ReturnType<typeof guest>) => void][] = [
+    ['stalled', (g) => { g.play(0.8, { silent: true }); }],
+    ['asleep', (g) => { g.pace.asleep = 0.9; g.pace.begin(FRAME, STEP, 1, 10); }], // it ended before the frame's first tick
+    ['just asleep', (g) => { g.pace.asleep = 0.9; }],
+    ['with ticks to spare', (g) => { g.play(1, { asleep: 0 }); for (let i = 0; i < 290; i++) g.frame(20); }],
+    ['in a hurry', (g) => { for (let i = 0; i < 330; i++) g.frame(20); }],
+    ['halfway a second', (g) => { for (let i = 0; i < 30; i++) g.frame(0, FRAME / 4); }],
+    ['soon after a stall', (g) => { g.play(0.8, { silent: true }); g.play(2); }],
+  ];
+  for (const [name, last] of before) for (const inHand of [2, 9, 20]) {
+    const old = guest(), fresh = guest();
+    last(old);
+    old.clock.acc = 0; // (as MatchFlow does)
+    old.pace.newFight();
+    old.pace.newMatch();
+    for (const [i, what] of Array.from({ length: 700 }, (_, i) => [i, i > 200 && i < 240 ? 0 : i === 240 ? 90 : inHand])) {
+      const seen = [old, fresh].map((g) => [g.frame(what), g.clock.acc, g.pace.stalled, g.pace.waitShown, g.pace.timing.behind]);
+      assert.deepEqual(seen[0], seen[1], `the last ended ${name}; ${inHand} ticks in hand, frame ${i}: ticks, owed, stalled, notice, behind`);
+    }
+  }
+});
+
+test('a new match forgets how our keys fared in the last one, and a new fight of the same match does not', () => {
+  const { pace } = screen(1);
+  pace.timing.add(50, 0);
+  pace.timing.secondOver(10);
+  pace.newFight();
+  assert.equal(pace.timing.needed, 50);
+  pace.newMatch();
+  assert.equal(pace.timing.needed, null);
+});
