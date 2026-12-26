@@ -29,6 +29,20 @@ test('each match started is counted, and each finished duel reported: ships, cre
   assert.deepEqual([winner, loser, pilot_1, pilot_2, winner_pilot, tweaked], [a, b, 'human', 'ai-easy', 'human', 'no']);
 });
 
+test('a battle of the campaign is counted by who really flies in it', async () => {
+  for (const [fleet, who, players] of [[3, 'one', 'vs-ai'], [3, 'two', 'two-players'], [1, 'two', 'vs-ai'], [3, 'crew', 'ai-vs-ai']] as const) {
+    const { game } = await openGame();
+    game.setMode('campaign');
+    game.newCampaign(7);
+    const c = game.campaign!;
+    c.state.fleet = Array.from({ length: fleet }, () => ({ id: 'iron_swarm', crew: 8 }));
+    c.state.ark = { ...c.state.flagship };
+    game.setWhoFlies(who);
+    game.onMap((x) => x.attackFlagship());
+    assert.equal(counted.filter((x) => x.startsWith('match/')).at(-1), `match/campaign/${players}`);
+  }
+});
+
 test('a melee at one keyboard is counted too', async () => {
   const { game } = await openGame();
   game.setMode('melee');

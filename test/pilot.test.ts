@@ -1436,3 +1436,12 @@ test('the computer does not shield against a beam that tracks somebody else', ()
   };
   assert.deepEqual([shields(200), shields(500)], [false, true]);
 });
+
+test('a pilot knows when it is getting out of the way of something', () => {
+  const at = scene(byId('talon_interceptor')), pilot = new AIPilot(at.w, at.s);
+  pilot.think();
+  assert.equal(pilot.inDanger, false, 'at rest, far out');
+  Object.assign(at.s, { y: 420, vy: -250 });
+  pilot.think();
+  assert.equal(pilot.inDanger, true, 'falling into the central body');
+});

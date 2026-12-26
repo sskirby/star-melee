@@ -1209,6 +1209,14 @@ export class Campaign {
     if (this.free && state.fleet.includes(ship)) state.fleet = [ship, ...state.fleet.filter((s) => s !== ship)];
   }
 
+  /** With two players: who flies this ship from now on. The first of the fleet is player 0's and the second player 1's, and it changes places with that one, so that the other player keeps theirs. */
+  assign(ship: FleetShip, player: 0 | 1): void {
+    const fleet = [...this.state.fleet], from = fleet.indexOf(ship);
+    if (!this.free || from < 0 || player >= fleet.length) return;
+    [fleet[player], fleet[from]] = [ship, fleet[player]];
+    this.state.fleet = fleet;
+  }
+
   // -------------------------------------------------------------- the Dominion's ships
 
   private near(at: Hex): Hex[] { return this.hexes.filter((h) => hexDistance(h, at) === 1); }

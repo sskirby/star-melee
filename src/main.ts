@@ -493,12 +493,20 @@ export class Game extends MatchFlow {
     this.sound.newFight(this.renderer.ownSeats);
   }
 
+  pointOut(): void { this.showOwn(); }
+
+  /** Which ships are those of whoever plays here, for the camera, the rings and the sounds: also one that they are about to take over. */
+  private showOwn(): void {
+    const { renderer } = this, here = this.playersHere(), next = this.takeOvers.flatMap((t) => (t.until === null ? [t.seat] : [])), own = renderer.ownSeats = this.sound.ownSeats = new Set([...here, ...next]);
+    renderer.followed = here.length === 1 ? next[0] ?? here[0] : null;
+    renderer.people = new Set([...this.people().filter((i) => i !== this.online?.wingman), ...next]); // (for good: a replay may come once the session with a wingman is over)
+    renderer.pointedOut = this.campaign && own.size ? own : null; // (a battle has up to six ships: with a bright ring on each, none stands out)
+  }
+
   /** Have the renderer show this world, with the camera on its ships. */
   private dressArena(world: World): void {
     this.renderer.setTheme(world.theme);
-    const own = this.renderer.ownSeats = new Set(this.playersHere());
-    this.renderer.people = new Set(this.people().filter((i) => i !== this.online?.wingman)); // (for good: a replay may come once the session with a wingman is over)
-    this.renderer.pointedOut = this.campaign && own.size ? own : null; // (a battle has up to six ships: with a bright ring on each, none stands out)
+    this.showOwn();
     this.renderer.updateCamera(world, 0, true);
   }
 
@@ -514,7 +522,7 @@ export class Game extends MatchFlow {
   /** A match starts (here or online): count it, and start measuring how smoothly it draws. */
   trackMatch(): void {
     if (this.matchStats) reportMatch(this.matchStats, 'quit');
-    const humans = this.inCoop ? 2 : isAgainstComputer(this.mode) ? Number(!this.campaign || !this.crewFlies) : this.picks.filter((p) => p.human).length;
+    const humans = this.inCoop ? 2 : isAgainstComputer(this.mode) ? (this.campaign ? this.playersHere().length : 1) : this.picks.filter((p) => p.human).length;
     const who = this.practising ? 'practice' : this.online ? (this.online.watching ? 'watching' : 'online') : ['ai-vs-ai', 'vs-ai', 'two-players'][humans];
     const quality = this.renderer.lowPower ? 'low' : 'high';
     countEvent(`match/${this.mode}${this.inTeams ? '-teams' : ''}/${who}`);
@@ -561,8 +569,8 @@ export class Game extends MatchFlow {
   touchPlayer(): number | null {
     if (this.state !== 'playing' || this.spectating) return null;
     if (this.online) return 0; // OnlineSession.localInput reads both players' keys
-    const c = this.controllers.find((c) => 'human' in c);
-    return c && 'human' in c ? c.human : null;
+    const [first] = this.playersHere();
+    return first === undefined ? null : this.playerAt(first);
   }
 
   /**
@@ -598,7 +606,7 @@ export class Game extends MatchFlow {
 
   playerName(p: number): string {
     if (p === this.you) return 'You';
-    return this.fightNames[p] || (this.you === null || this.fightCrowd ? `Player ${p + 1}` : this.online ? 'Your opponent' : 'The computer');
+    return this.fightNames[p] || (this.you === null || this.fightCrowd ? `Player ${this.playerAt(p) + 1}` : this.online ? 'Your opponent' : 'The computer');
   }
 
   togglePause(): void {
@@ -880,6 +888,7 @@ export class Game extends MatchFlow {
   endReplay(): void {
     const result = this.resultWorld;
     this.replay = this.resultWorld = null;
+    this.showHands(Infinity);
     if (result) this.switchWorld(result);
     this.setOverlay('over');
   }
@@ -908,6 +917,12 @@ export class Game extends MatchFlow {
     this.render();
   }
 
+  showHands(step: number): void {
+    const before = this.controllers;
+    super.showHands(step);
+    if (this.controllers !== before) this.showOwn();
+  }
+
   /** `dt` seconds of the replay. */
   playReplay(replay: Replay, dt: number): void {
     const { world } = replay;
@@ -923,12 +938,14 @@ export class Game extends MatchFlow {
       this.renderer.cut(world, replay.rockOrigins);
       replay.land(this.rendering ? (dt) => this.renderer.runOn(world, dt) : undefined);
       this.acc = 0;
+      this.showHands(replay.at);
       this.renderer.updateCamera(world, 0, true);
       if (!replay.held) this.waitAtEnd();
       return;
     }
     if (replay.still) return;
     for (this.acc += dt; this.acc >= world.dt && !replay.over; this.acc -= world.dt) replay.advance();
+    this.showHands(replay.at);
     if (replay.over) this.endReplay();
   }
 
@@ -994,7 +1011,7 @@ export class Game extends MatchFlow {
   }
 
   /** What to call player i in the little room there is at the edge of the screen. */
-  pointerName(i: number): string { return i === this.you ? 'You' : this.fightNames[i] || `P${i + 1}`; }
+  pointerName(i: number): string { return i === this.you ? 'You' : this.fightNames[i] || `P${this.playerAt(i) + 1}`; }
 
   /** Dim the HUD's label of each ability there isn't the energy for (AbilityLabel in ui.tsx). */
   updateAbilityLabels() {

@@ -1031,7 +1031,7 @@ test('a call says why it can\'t be answered', async () => {
 
 test('the crew flies in the player\'s place, if they say so', async () => {
   const { p, c } = await campaign();
-  p.game.setCrewFlies(true);
+  p.game.setWhoFlies('crew');
   assert.doesNotMatch(p.text('fleet'), /You\b/);
   arkAt(p, c, 'planet');
   p.press('Space');

@@ -54,6 +54,7 @@ export class FakeGame extends MatchFlow {
   rulesChanged(): void {}
   clearFight(): void {}
   fightReady(): void {}
+  pointOut(): void {}
   happened(_ev: SimEvent, _world: World): void {}
   duelOver(): void {}
   trackMatch(): void { this.tracked++; }
