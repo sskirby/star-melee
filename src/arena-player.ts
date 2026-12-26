@@ -4,6 +4,7 @@
 import type { SavedFight } from './saved-fight.ts';
 import { recordingOf } from './saved-fight.ts';
 import { rampUp } from './curves.ts';
+import { unpackInput } from './net.ts';
 import { Renderer } from './render.ts';
 import { Replay } from './replay.ts';
 import type { Skill } from './skill.ts';
@@ -13,6 +14,9 @@ import type { Config } from './types.ts';
 const CATCH_UP_MS = 40;
 /** A frame that comes later than this many seconds (another tab was in front) doesn't make up for it. */
 const LONGEST_FRAME = 0.1;
+/** For how many seconds the arena moves on after the fight, its engines off, while the last explosion fades. */
+const AFTERMATH = 2;
+const IDLE = [unpackInput(0), unpackInput(0)];
 
 /** The game's renderer, as big as the box that its canvas is in. */
 class BoxedRenderer extends Renderer {
@@ -40,6 +44,10 @@ export class ArenaPlayer {
   private acc = 0;
   private last = 0;
   private inSight = true;
+  /** How long the arena has moved on since the fight. */
+  private since = 0;
+  /** The seat that won, once the fight has been shown to its end. Null if nobody did. */
+  winner: number | null = null;
 
   constructor(canvas: HTMLCanvasElement, config: Config) {
     this.config = config;
@@ -65,9 +73,6 @@ export class ArenaPlayer {
     if (this.ended) { this.seek(0); this.replay.paused = false; } else this.replay.paused = !this.replay.paused;
     this.onChange();
   }
-
-  /** The seat that won, once the fight has been shown to its end. Null if nobody did. */
-  get winner(): number | null { return (this.ended ? this.replay?.world.winners()[0] : null) ?? null; }
 
   /** From 0, the start, to 1, the end. */
   seek(position: number): void {
@@ -103,17 +108,20 @@ export class ArenaPlayer {
       renderer.cut(world, replay.rockOrigins);
       replay.land((seconds) => renderer.runOn(world, seconds));
       renderer.updateCamera(world, 0, true);
-      this.acc = 0;
+      this.acc = this.since = 0;
     } else if (replay.still) renderer.shake = 0; // (or it would shake on for as long as nothing passes)
     else {
-      if (replay.over) this.acc = 0;
-      else for (this.acc += dt; this.acc >= world.dt && !replay.over; this.acc -= world.dt) replay.advance();
+      for (this.acc += dt; this.acc >= world.dt; this.acc -= world.dt) {
+        if (!replay.over) replay.advance();
+        else if (this.ended && this.since < AFTERMATH) { world.step(IDLE); this.since += world.dt; }
+      }
       passed = dt; // (after the end too: the last explosion still fades)
     }
     renderer.render(world, passed, dt, rampUp(this.acc, world.dt));
     this.onFrame();
     if (replay.over && !replay.held && !this.ended) {
       this.ended = true;
+      this.winner = world.winners()[0] ?? null; // (now: later its ship may still fall into something)
       this.onChange();
     }
   }

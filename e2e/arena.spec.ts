@@ -51,17 +51,20 @@ test('a fight plays at once, other pilots can be picked, and it can be stopped a
   await page.getByRole('button', { name: 'Pause' }).click();
   await expect(page.getByRole('button', { name: 'Play', exact: true })).toBeVisible();
   // Bars and colours are those of the ship on that side: here the second and the first.
-  await page.evaluate(() => { const p = window.arenaPlayer!, [a, b] = p.replay!.world.ships; a.crew = a.cfg.crew / 4; b.crew = b.cfg.crew / 2; p.renderer.shake = 3; p.tick(0.01); });
-  const bars = () => page.evaluate(() => [0, 1].map((n) => document.querySelector<HTMLElement>(`.side${n} .crew .fill`)!.style.width));
-  expect(await bars()).toEqual(['50%', '25%']);
+  expect(await page.evaluate(() => {
+    const p = window.arenaPlayer!, [a, b] = p.replay!.world.ships, crews = [a.crew, b.crew];
+    [a.crew, b.crew] = [a.cfg.crew / 4, b.cfg.crew / 2];
+    p.renderer.shake = 3;
+    p.tick(0.01);
+    [a.crew, b.crew] = crews; // (or the fight would go differently)
+    return [0, 1].map((n) => document.querySelector<HTMLElement>(`.side${n} .crew .fill`)!.style.width);
+  })).toEqual(['50%', '25%']);
   const colors = () => page.evaluate(() => [0, 1].map((n) => document.querySelector<HTMLElement>(`.side${n}`)!.style.getPropertyValue('--pc')));
   const [left, right] = await colors();
   expect(left).not.toBe(right);
   // A paused picture holds still.
   expect(await page.evaluate(() => window.arenaPlayer!.renderer.shake)).toBe(0);
 
-  await page.getByRole('slider').press('Home'); // (which undoes that to the crews)
-  await expect.poll(() => page.evaluate(() => window.arenaPlayer!.replay!.at)).toBe(0);
   await page.getByRole('slider').press('End');
   await expect(page.locator('#outcome')).toHaveText(winnerOf(fights[2]));
   await page.getByRole('button', { name: 'Again' }).click();
@@ -81,12 +84,16 @@ test('a fight plays at once, other pilots can be picked, and it can be stopped a
   await expect(page.getByText('the best of the game\'s own computer pilots')).toBeVisible();
   await page.getByRole('slider').press('End');
   await expect(page.locator('#outcome')).toHaveText(winnerOf(fights[3]));
+  expect(await page.evaluate(() => window.arenaPlayer!.replay!.recording.setup.seats.map((s) => s.skill))).toEqual(['hard', undefined]);
+  // The arena moves on for a moment with the engines off, so the winner doesn't hang there in a flame.
+  const thrust = () => page.evaluate(() => { const p = window.arenaPlayer!; for (let i = 0; i < 6; i++) p.tick(0.05); return p.replay!.world.ships.some((s) => s.alive && s.thrusting); });
+  expect(await thrust()).toBe(false);
   // The page is longer than the window, and no wider. Keys scroll it.
   expect(await page.evaluate(() => { const el = document.scrollingElement!; return [el.scrollHeight > innerHeight, el.scrollWidth <= innerWidth]; })).toEqual([true, true]);
   await page.reload();
   await expect(names.first()).toBeVisible();
-  await page.keyboard.press('End');
-  await expect.poll(() => page.evaluate(() => scrollY)).toBeGreaterThan(100);
+  // (Again until it does: the browser can miss a key just after a page has loaded.)
+  await expect(async () => { await page.keyboard.press('End'); expect(await page.evaluate(() => scrollY)).toBeGreaterThan(100); }).toPass();
 });
 
 test('on an upright phone the names and buttons don\'t cover the arena', async ({ page }) => {

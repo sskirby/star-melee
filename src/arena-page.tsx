@@ -84,13 +84,13 @@ function Page({ config, fights, fail }: { config: Config; fights: readonly Saved
   const { playerColors } = config.game.render, seatOf = (side: number) => (fight.seats[0] === pair[0] ? side : 1 - side);
   const colors = [0, 1].map((side) => playerColors[seatOf(side)]);
   const { current: p } = player, ship = config.ships.find((s) => s.id === fight.ship)!;
-  const won = p?.winner == null ? null : pilot(fight.seats[p.winner]), models = pair.map(pilot).filter((x) => x.maker);
+  const won = !p?.ended || p.winner === null ? null : pilot(fight.seats[p.winner]), models = pair.map(pilot).filter((x) => x.maker);
   return (
     <main className="mx-auto max-w-6xl px-4 pb-16">
       <Header />
       {/* (On an upright phone the names and buttons are above and below the arena: over it, they would hide the ships.) */}
       <div ref={stage} id="stage" className="relative w-full overflow-hidden rounded-lg border border-line bg-black max-sm:flex max-sm:flex-wrap sm:aspect-video sm:max-h-[74vh]">
-        <div className="relative w-full max-sm:order-1 max-sm:aspect-4/3 sm:absolute sm:inset-0">
+        <div className="relative w-full max-sm:order-1 max-sm:aspect-4/3 max-sm:max-h-[60vh] sm:absolute sm:inset-0">
           <canvas ref={canvas} className="absolute inset-0 block" aria-label={`${pilot(pair[0]).name} against ${pilot(pair[1]).name}, both in ${ship.name}`} role="img" />
           {p?.ended && <p id="outcome" className="pointer-events-none absolute inset-x-0 top-1/2 m-0 -translate-y-1/2 text-center text-3xl font-bold [text-shadow:0_2px_12px_#000]">{won ? `${won.name} wins` : 'Nobody wins'}</p>}
         </div>
@@ -177,7 +177,7 @@ function Report({ can = () => false, watch }: { can?: (id: string) => boolean; w
       </div>
       <p className="mt-3 text-sm opacity-70">Dot: the rating. Line: where the true one lies, 19 times in 20, as far as the luck of the fights goes. Dollars: what the model cost to write its pilot. {RATED.fights.toLocaleString('en')} fights on {RATED.date}{RATED.balance ? `, balance version ${RATED.balance} of the game` : ''}.</p>
       <h2 className="mt-8 mb-2 text-xl">How it works</h2>
-      <Text>Each model got the same brief and five rounds. After each round its pilot fought the game's own three pilots, and the model read how that went before it wrote the next version. Each wrote one pilot, so another try might do better or worse.</Text>
+      <Text>Each model got the same brief and five rounds. After each round its pilot fought the game's own three pilots, and the model read how that went before it wrote the next version. Each has one pilot here, so another try might do better or worse. Claude Fable 5.2 and Google's two wrote theirs a little later than the others, and were also told how long their program was. Google's had written one before with less room for their answers, which doesn't count here.</Text>
       <Text>The programs run in a sandbox, with a limit on what they may work out. They see what a player sees, and press the same keys. The fights on this page are flown anew for each version of the game, so they aren't the ones that were rated.</Text>
       <Text><a className="text-gold underline underline-offset-4" href={CODE}>Read the pilots' code, and how to write one</a></Text>
     </section>);
