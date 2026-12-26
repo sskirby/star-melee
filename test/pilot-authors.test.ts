@@ -3,27 +3,18 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { spawnSync } from 'node:child_process';
 import { createServer } from 'node:http';
-import { mkdtemp, readdir, readFile, rm, writeFile } from 'node:fs/promises';
-import { tmpdir } from 'node:os';
+import { readdir, readFile, rm, writeFile } from 'node:fs/promises';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import type { AddressInfo } from 'node:net';
 import { askAll, enter } from '../pilots/authors/ask.ts';
 import { practiceBouts, practise } from '../pilots/authors/practise.ts';
+import { astra, helium, opus, program, says, withFolder } from './authors.ts';
 import { brief, report } from '../pilots/authors/brief.ts';
-import { CONTESTANTS, costOf, mostItCosts, ROUNDS } from '../pilots/authors/contestants.ts';
+import { CONTESTANTS, costOf, mostItCosts, mostParts, ROUNDS } from '../pilots/authors/contestants.ts';
 import { alone, codeIn, isDone, loadEntries, saveEntry, spentOn } from '../pilots/authors/entries.ts';
 import { ask as askModel, Failed, type Answer, type Ask } from '../pilots/authors/models.ts';
 import { PRACTICE_SHIPS, RATED_SHIPS, type Result } from '../pilots/bouts.ts';
-
-const [opus] = CONTESTANTS, astra = CONTESTANTS.find((c) => c.via === 'openrouter')!, helium = CONTESTANTS.find((c) => c.id === 'gemini-helium')!;
-const says = (text: string, more: Partial<Answer> = {}): Answer => ({ text, cut: null, message: { role: 'assistant', content: text }, dollars: 0.01, written: 10, ...more });
-const program = (code: string) => `Here it is.\n\n\`\`\`js\n${code}\n\`\`\`\n`;
-
-async function withFolder(what: (folder: string) => Promise<void>): Promise<void> {
-  const folder = await mkdtemp(path.join(tmpdir(), 'authors-'));
-  try { await what(folder); } finally { await rm(folder, { recursive: true }); }
-}
 
 test('authors answer, see how their pilot fought, and answer again, and the last program counts', () => withFolder(async (folder) => {
   await enter(folder, [opus.id, astra.id], 1);
@@ -37,13 +28,14 @@ test('authors answer, see how their pilot fought, and answer again, and the last
   };
   for (let round = 1; round <= ROUNDS; round++) {
     assert.deepEqual(await askAll(folder, 100, ask), { answered: 2, problems: [] });
-    assert.equal(await practise(folder, { arenas: 1 }), round < ROUNDS ? 2 : 0);
+    assert.equal(await practise(folder, { arenas: 1 }), round < ROUNDS ? 2 : 1);
   }
   assert.deepEqual(await askAll(folder, 100, ask), { answered: 0, problems: [] });
   // What was said before never changes, or a model couldn't use its earlier thoughts.
   for (let n = 1; n < ROUNDS; n++) assert.deepEqual(seen[n].slice(0, seen[n - 1].length), seen[n - 1]);
   const told = (n: number) => (JSON.parse(seen[n].at(-1)!) as { content: string }).content;
   assert.match(told(1), /After round 1 of 5[\s\S]*computer: hard[\s\S]*Your code never went wrong[\s\S]*opus 1[\s\S]*you have 3 rounds left/);
+  assert.match(told(1), /Your program has 60 characters\. It can't be loaded with more than 100000\./);
   assert.match(told(2), /went wrong \d+ times\. The first, at 0\.0 s: 'nothing' is not defined/);
   assert.doesNotMatch(seen[4].join(''), /astra/);
   assert.match(told(4), /Now send your last version, the one that counts/);
@@ -93,13 +85,13 @@ test('a run never costs more than its cap, whatever the answers cost', () => wit
   assert.ok(spentOn(await loadEntries(folder)) <= cap);
 }));
 
-test('a question that broke off counts for all it can have cost, one that was turned away for nothing, and both are asked again', () => withFolder(async (folder) => {
+test('a question that broke off counts for all it can have cost, one that was turned away for what is known, and both are asked again', () => withFolder(async (folder) => {
   await enter(folder, [opus.id, astra.id], 1);
   const most = mostItCosts(opus, (await loadEntries(folder)).find((e) => e.contestant === opus.id)!.messages);
   // (By who is asked, not by which is asked first: each is saved before it is asked, and either save can end first.)
-  const { answered, problems } = await askAll(folder, 100, async (c) => { throw c === opus ? new Failed('broke off', { charged: true }) : new Failed('no such key', { charged: false }); });
+  const { answered, problems } = await askAll(folder, 100, async (c) => { throw c === opus ? new Failed('broke off', { charged: true }) : new Failed('no such key', { charged: false, spent: 0.5 }); });
   assert.deepEqual([answered, problems.sort()], [0, [`${opus.id}-1: broke off`, `${astra.id}-1: no such key`].sort()]);
-  assert.equal(spentOn(await loadEntries(folder)), most);
+  assert.equal(spentOn(await loadEntries(folder)), most + 0.5);
   assert.equal((await askAll(folder, 100, async () => says(''))).answered, 2);
 }));
 
@@ -199,23 +191,23 @@ test('the program of an answer is its last block that makes a think', () => {
 });
 
 test('the brief has the guide, the abilities and the practice ships, and doesn\'t name the ships that count', async () => {
-  const text = await brief(64_000);
+  const text = await brief();
   for (const part of ['# Writing a pilot', '### `summon`', '"stepsPerDecision"', '"powerUps"', ...PRACTICE_SHIPS.map((id) => `"id":"${id}"`)]) assert.ok(text.includes(part), part);
   for (const id of RATED_SHIPS) assert.ok(!text.includes(id), id);
   assert.match(text, /"repeatsPerSecond":8/);
   assert.match(text, /12 arenas against each of the three.* makes 72 fights/);
-  assert.match(text, /may have 64000 tokens/);
+  assert.match(text, /may have 128000 tokens/);
   assert.doesNotMatch(text, /config-reference\.md|preferredRange|model\.color/);
 });
 
 test('a report counts from the side of the pilot, wherever it sat, and says when a round was lost', () => {
   const lost = { crew: 0, killer: 'centralBody' as const }, lived = { crew: 5, killer: null }, no = { count: 0, first: null, grounded: false };
   const fight = (seats: [number, number], points: number): Result => ({ seats, points, ship: 'iron_swarm', seed: 1, arena: 0, seconds: 9, body: 'star', ends: points ? [lived, lost] : [lost, lived], faults: [no, no], logs: [[], []] });
-  const said = report({ code: null, cut: 'length', dollars: 0, written: 64_000 }, 2, [fight([0, 1], 1), fight([1, 0], 1)], 0, () => 'easy', true);
-  assert.match(said, /cut off after 64000 tokens.*The round is lost\. The fights below are of the version before/);
+  const said = report({ code: null, cut: 'length', dollars: 0, written: 64_000 }, 2, [fight([0, 1], 1), fight([1, 0], 1)], 0, () => 'easy', true, 1);
+  assert.match(said, /cut off after 64000 tokens.*The round is lost\.\n\nThe fights below are of your version from round 1\./);
   assert.match(said, /\| easy \| 1 \| 0 \| 1 \|/);
   assert.match(said, /1 time it flew into the body in the middle\./);
-  assert.match(said, /disqualified/);
+  assert.match(said, /Your version from round 1 was disqualified/);
   const [bad, log] = [{ count: 1, first: 'at 0.0 s: oh', grounded: true }, ['mine']];
   const other = report({ code: 'x', cut: null, dollars: 0, written: 0 }, 1, [{ ...fight([1, 0], 1), faults: [no, bad], logs: [['theirs'], log] }], 0, () => 'easy', false);
   assert.match(other, /In 1 fight your code couldn't be loaded, or `start` failed[\s\S]*went wrong 1 time\. The first, at 0\.0 s: oh[\s\S]*mine/);
@@ -308,7 +300,9 @@ test('Claude\'s answer goes back with its thoughts, and one that it refused does
 test('the most that a question can cost has room for all it reads, and for the dearest that OpenRouter may pick', () => {
   assert.ok(mostItCosts(opus, 'x'.repeat(2e6)) >= costOf(opus, { read: 0, stored: 1e6, written: 128_000 }));
   assert.ok(mostItCosts(astra, []) >= costOf(astra, { read: 0, written: 128_000 }) * 1.1 - 1e-9);
-  assert.ok(mostItCosts(helium, []) < costOf(helium, { read: 0, written: 65_000 }) * 1.1);
+  // Google's models read it all again to go on.
+  for (const c of CONTESTANTS) assert.equal(mostParts(c), c.model.startsWith('google/') ? 2 : 1);
+  assert.ok(mostItCosts(helium, 'x'.repeat(2e5)) >= (costOf(helium, { read: 100_000, written: 65_536 }) + costOf(helium, { read: 165_536, written: 128_000 - 65_536 })) * 1.1);
 });
 
 const quick = [1, 1], usage = { usage: { prompt_tokens: 1, completion_tokens: 1, cost: 0.01 } }, busy = { status: 503, events: [{ error: { message: 'busy' } }] };
@@ -351,6 +345,38 @@ test('a refusal through OpenRouter is one, encrypted thoughts stay apart, and an
   const { cut, message: thoughts } = await askModel(opus, hello);
   assert.deepEqual([cut, thoughts], ['length', null]);
 }));
+
+test('a Google model goes on where it stopped, as one answer, until it has written all that it may', () => {
+  const token = (data: string) => ({ type: 'reasoning.encrypted', id: 'gemini-continuation', index: 0, data }), spent = (cost: number) => ({ usage: { prompt_tokens: 1, completion_tokens: 60_000, cost } });
+  const thought = (text: string) => ({ choices: [{ delta: { reasoning_details: [{ type: 'reasoning.text', index: 0, text }] } }] });
+  const stops = (data: string, content = '', native_finish_reason = 'CONTINUATION') => ({ choices: [{ delta: { content, reasoning_details: [token(data)] }, finish_reason: 'length', native_finish_reason }] });
+  const ends = { choices: [{ delta: { content: ' you' }, finish_reason: 'stop' }] };
+  return serve([
+    { events: [thought('Hm.'), { choices: [{ delta: { reasoning_details: [token('early')] } }] }, stops('late', 'Hi'), spent(1)] },
+    busy, { events: [thought('So.'), ends, spent(2)] },
+    { events: [stops('a'), spent(1)] }, { events: [stops('b', 'Hi'), spent(2)] },
+    { events: [stops('a', 'Hi', 'MAX_TOKENS'), spent(1)] },
+    { events: [stops('a'), spent(1)] }, { status: 402, events: [{ error: { message: 'no credit' } }] },
+    { events: [stops('a'), spent(1)] }, { events: [ends] },
+    { events: [{ choices: [{ delta: { reasoning_details: [token('early')] } }] }, ends, spent(1)] },
+  ], async (asked) => {
+    assert.deepEqual(await askModel(helium, hello, quick), {
+      text: 'Hi you', cut: null, written: 120_000, dollars: 3,
+      message: { role: 'assistant', content: 'Hi you', reasoning_details: [{ type: 'reasoning.text', index: 0, text: 'Hm.' }, { type: 'reasoning.text', index: 1, text: 'So.' }] },
+    });
+    assert.deepEqual(asked[2].body, { ...asked[0].body, messages: [...hello, { role: 'assistant', content: 'Hi', reasoning_details: [token('late')] }] });
+    // Two parts are all it gets, and one if that was as long as an answer may be.
+    for (const [dollars, requests] of [[3, 5], [1, 6]]) {
+      const { cut, ...answer } = await askModel(helium, hello, quick);
+      assert.deepEqual([cut, answer.dollars, asked.length], ['length', dollars, requests]);
+    }
+    await assert.rejects(askModel(helium, hello, quick), (e: Failed) => !e.charged && e.spent === 1 && /no credit/.test(e.message));
+    await assert.rejects(askModel(helium, hello, quick), (e: Failed) => e.charged && /broke off/.test(e.message));
+    // It says how to go on along the way, too, but this answer is done.
+    assert.deepEqual((await askModel(helium, hello, quick)).message, { role: 'assistant', content: ' you' });
+    assert.equal(asked.length, 11);
+  });
+});
 
 test('a question that never left costs nothing, and one that broke off on its way may have', async () => {
   const real = globalThis.fetch, was = process.env.OPENROUTER_API_KEY;
