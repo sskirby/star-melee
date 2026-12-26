@@ -12,7 +12,7 @@ import Anthropic from '@anthropic-ai/sdk';
 import { appendFileSync } from 'node:fs';
 import { nameToShow } from '../leaderboard/names.ts';
 import { askAll } from './ask.ts';
-import { EITHER_WAY, GROUPS } from './names.ts';
+import { allNames, EITHER_WAY, GROUPS } from './names.ts';
 import { either, report, type Verdicts } from './score.ts';
 
 /** A small model and a large one. */
@@ -25,8 +25,7 @@ if (!wordsOnly && args.some((arg) => arg.startsWith('-'))) {
 }
 const models = wordsOnly ? [] : args.length ? args : MODELS;
 
-const groups = Object.values(GROUPS);
-const names = [...groups.flatMap((group) => group.names), ...EITHER_WAY];
+const names = allNames();
 const words: Verdicts = new Map(names.map((name) => [name, { rude: nameToShow(name) === null }]));
 const judges = new Map([['Word list', words]]);
 const notes: string[] = [];
@@ -45,6 +44,6 @@ for (const model of client ? models : []) {
   }
 }
 
-const text = ['# Telling rude names from innocent ones', report(groups, EITHER_WAY, judges), ...notes].join('\n\n') + '\n';
+const text = ['# Telling rude names from innocent ones', report(Object.values(GROUPS), EITHER_WAY, judges), ...notes].join('\n\n') + '\n';
 console.log(text);
 if (process.env.GITHUB_STEP_SUMMARY) appendFileSync(process.env.GITHUB_STEP_SUMMARY, text);

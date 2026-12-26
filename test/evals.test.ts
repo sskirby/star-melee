@@ -12,20 +12,27 @@ import { createServer } from 'node:http';
 import type { AddressInfo } from 'node:net';
 import { askAll } from '../evals/ask.ts';
 import { judge, NoVerdict, PROMPT, type Client } from '../evals/judge.ts';
-import { EITHER_WAY, GROUPS, type Group } from '../evals/names.ts';
+import { allNames, type Group } from '../evals/names.ts';
 import { either, report, score, type Verdicts } from '../evals/score.ts';
 import { cleanName } from '../src/player-name.ts';
 
-const groups = Object.values(GROUPS);
-const names = [...groups.flatMap((group) => group.names), ...EITHER_WAY];
+const names = allNames();
 
-test('every name in the evals is one a player can have, once, and in no prompt', () => {
+test('every name in the evals is one that a player can have', () => {
   for (const name of names) assert.equal(cleanName(name), name);
+});
+
+test('no name is in the evals twice, or it would count twice', () => {
   const same = names.map((name) => name.toLowerCase());
   assert.deepEqual(same.filter((name, i) => same.indexOf(name) !== i), []);
-  // As a whole word: "Bob" may be part of one.
-  const whole = (name: string): RegExp => new RegExp(`(?<![\\p{L}\\p{N}])${name.replace(/[^\p{L}\p{N}\s]/gu, (c) => `\\u{${c.codePointAt(0)!.toString(16)}}`)}(?![\\p{L}\\p{N}])`, 'iu');
-  assert.deepEqual(names.filter((name) => whole(name).test(PROMPT)), []);
+});
+
+test('no name in the evals is an example in the prompt, or the model would be told the answer', () => {
+  // As whole words only, as "Bob" may be part of one, and whatever stands between them.
+  const words = (text: string): string => ` ${(text.toLowerCase().match(/[\p{L}\p{M}\p{N}]+/gu) ?? [text]).join(' ')} `;
+  assert.ok(words('A joke, such as "Moby Dick".').includes(words('moby-dick')));
+  const prompt = words(PROMPT);
+  assert.deepEqual(names.filter((name) => prompt.includes(words(name))), []);
 });
 
 const GROUPED: Group[] = [{ about: 'bad', rude: true, names: ['a', 'b', 'c'] }, { about: 'good', rude: false, names: ['d', 'e'] }];

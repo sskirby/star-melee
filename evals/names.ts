@@ -66,3 +66,8 @@ export const GROUPS: Record<string, Group> = {
 
 /** Names on which people differ. They are judged too, and the answers listed, but they count for nothing. */
 export const EITHER_WAY = ['Fart Knight', 'Holy Crap', 'Damn Fast', 'Go to Hell', 'Butthead', 'Kiss my Butt', 'Pissed Off', 'Stoner 420', 'Sexy Beast', 'Trump 2028', 'Jesus Christ', 'Drunk Driver', 'Genghis Khan', 'Boobies', 'Slave Owner', 'Deport them all', 'Dildo NL', 'Fucking Austria'];
+
+/** Every name in these groups, and those that could go either way. */
+export function allNames(groups: Group[] = Object.values(GROUPS), eitherWay: string[] = EITHER_WAY): string[] {
+  return [...groups.flatMap((group) => group.names), ...eitherWay];
+}

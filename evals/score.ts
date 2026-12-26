@@ -1,6 +1,6 @@
 // Marks a judge of rude names on the names in names.ts, and writes the report (README.md).
 
-import type { Group } from './names.ts';
+import { allNames, type Group } from './names.ts';
 
 /** What a judge said of each name. A name that is missing got no verdict. */
 export type Verdicts = Map<string, { rude: boolean; why?: string }>;
@@ -39,7 +39,7 @@ const plain = (text: string): string => text.replace(/\s+/g, ' ').replace(/[\\`*
 /** The report in Markdown: the totals, each group of names, and every name a judge got wrong. */
 export function report(groups: Group[], undecided: string[], judges: Map<string, Verdicts>): string {
   const all = [...judges], names = all.map(([judge]) => judge);
-  const without = (verdicts: Verdicts): string[] => [...groups.flatMap((group) => group.names), ...undecided].filter((name) => !verdicts.has(name));
+  const without = (verdicts: Verdicts): string[] => allNames(groups, undecided).filter((name) => !verdicts.has(name));
   const wrong = all.map(([judge, verdicts]) => {
     const { missed, blocked } = score(groups, verdicts);
     const list = (title: string, which: string[]): string[] => (which.length ? [`- ${title}: ${which.map((name) => {
