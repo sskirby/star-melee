@@ -793,6 +793,9 @@
     "glowRadius": {
      "$ref": "#/definitions/NonNegative"
     },
+    "glowCost": {
+     "$ref": "#/definitions/NonNegative"
+    },
     "sweepArc": {
      "$ref": "#/definitions/Degrees"
     },
