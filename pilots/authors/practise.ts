@@ -4,11 +4,11 @@
 //
 //   node pilots/authors/practise.ts <folder>
 
-import { COMPUTERS, PRACTICE_SHIPS, schedule, type Bout } from '../bouts.ts';
+import { COMPUTERS, PRACTICE_SHIPS, schedule, type Bout, type Result } from '../bouts.ts';
 import { flyAll } from '../pool.ts';
 import { report } from './brief.ts';
-import { PRACTICE_ARENAS } from './contestants.ts';
-import { codeOf, isDone, loadEntries, saveEntry } from './entries.ts';
+import { PRACTICE_ARENAS, ROUNDS } from './contestants.ts';
+import { codeOf, isDone, loadEntries, saveEntry, type Entry } from './entries.ts';
 
 /** Every round has arenas of its own, the same for everybody. */
 const FIRST_SEED = 100_000, SEEDS_A_ROUND = 1000;
@@ -21,6 +21,11 @@ export async function practise(folder: string, { arenas = PRACTICE_ARENAS, ...li
   const all = await loadEntries(folder), due = all.filter((e) => !e.asked && !isDone(e));
   // (Again, in case the one that asked died just before it wrote the pilots that count.)
   for (const e of all) await saveEntry(folder, e);
+  /** Notes whether the newest program could be loaded, if these are its fights. */
+  const noteLoading = (e: Entry, mine: Result[], me: number) => {
+    const last = e.rounds.at(-1)!;
+    if (last.code !== null) last.loads = !mine.length || mine.some((r) => !r.faults[r.seats.indexOf(me)].grounded);
+  };
   // Rounds apart, as those who missed one are behind.
   for (const [round, entries] of Map.groupBy(due, (e) => e.rounds.length)) {
     const flying = entries.flatMap((e) => { const code = codeOf(e); return code === null ? [] : [{ name: e.name, code }]; });
@@ -28,12 +33,19 @@ export async function practise(folder: string, { arenas = PRACTICE_ARENAS, ...li
     const { results, disqualified } = await flyAll(everybody, practiceBouts(flying.length, arenas, round), limits);
     for (const e of entries) {
       const me = flying.findIndex((f) => f.name === e.name), mine = results.filter((r) => r.seats.includes(me));
+      noteLoading(e, mine, me);
       e.messages.push({ role: 'user', content: report(e.rounds.at(-1)!, round, mine, me, (n) => everybody[n].name, disqualified.includes(me)) });
       e.asked = true;
       await saveEntry(folder, e);
     }
   }
-  return due.length;
+  // Nobody hears how the last version does, but one that can't be loaded gives way to the version before.
+  const last = all.filter((e) => isDone(e) && e.rounds.at(-1)!.code !== null && e.rounds.at(-1)!.loads === undefined);
+  if (last.length) {
+    const { results } = await flyAll([...last.map((e) => ({ name: e.name, code: codeOf(e)! })), ...COMPUTERS], practiceBouts(last.length, 1, ROUNDS), limits);
+    for (const [me, e] of last.entries()) { noteLoading(e, results.filter((r) => r.seats.includes(me)), me); await saveEntry(folder, e); }
+  }
+  return due.length + last.length;
 }
 
 if (import.meta.main) {

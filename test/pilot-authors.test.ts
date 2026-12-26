@@ -16,7 +16,7 @@ import { alone, codeIn, isDone, loadEntries, saveEntry, spentOn } from '../pilot
 import { ask as askModel, Failed, type Answer, type Ask } from '../pilots/authors/models.ts';
 import { PRACTICE_SHIPS, RATED_SHIPS, type Result } from '../pilots/bouts.ts';
 
-const [opus] = CONTESTANTS, astra = CONTESTANTS.find((c) => c.via === 'openrouter')!, helium = CONTESTANTS.find((c) => c.id === 'gemini-helium')!;
+const opus = CONTESTANTS.find((c) => c.id === 'claude-opus-5.6')!, astra = CONTESTANTS.find((c) => c.via === 'openrouter')!, helium = CONTESTANTS.find((c) => c.id === 'gemini-helium')!;
 const says = (text: string, more: Partial<Answer> = {}): Answer => ({ text, cut: null, message: { role: 'assistant', content: text }, dollars: 0.01, written: 10, ...more });
 const program = (code: string) => `Here it is.\n\n\`\`\`js\n${code}\n\`\`\`\n`;
 
@@ -37,13 +37,14 @@ test('authors answer, see how their pilot fought, and answer again, and the last
   };
   for (let round = 1; round <= ROUNDS; round++) {
     assert.deepEqual(await askAll(folder, 100, ask), { answered: 2, problems: [] });
-    assert.equal(await practise(folder, { arenas: 1 }), round < ROUNDS ? 2 : 0);
+    assert.equal(await practise(folder, { arenas: 1 }), round < ROUNDS ? 2 : 1);
   }
   assert.deepEqual(await askAll(folder, 100, ask), { answered: 0, problems: [] });
   // What was said before never changes, or a model couldn't use its earlier thoughts.
   for (let n = 1; n < ROUNDS; n++) assert.deepEqual(seen[n].slice(0, seen[n - 1].length), seen[n - 1]);
   const told = (n: number) => (JSON.parse(seen[n].at(-1)!) as { content: string }).content;
   assert.match(told(1), /After round 1 of 5[\s\S]*computer: hard[\s\S]*Your code never went wrong[\s\S]*opus 1[\s\S]*you have 3 rounds left/);
+  assert.match(told(1), /Your program has 60 characters\. It can't be loaded with more than 100000\./);
   assert.match(told(2), /went wrong \d+ times\. The first, at 0\.0 s: 'nothing' is not defined/);
   assert.doesNotMatch(seen[4].join(''), /astra/);
   assert.match(told(4), /Now send your last version, the one that counts/);
@@ -51,6 +52,20 @@ test('authors answer, see how their pilot fought, and answer again, and the last
   assert.deepEqual(final.map((code) => /'(.*)'/.exec(code)![1]), ['opus 5', 'astra 4']);
   const entries = await loadEntries(folder);
   assert.ok(entries.every(isDone) && Math.abs(spentOn(entries) - 2 * ROUNDS * 0.01) < 1e-9);
+}));
+
+test('a program that can\'t be loaded gives way to the last one that could', () => withFolder(async (folder) => {
+  await enter(folder, [opus.id, astra.id], 1);
+  // One is too long at the end, and the other never has one that loads.
+  const good = (n: number) => `function think() { return { thrust: true }; } // ${n}`, long = `${good(5)}${'x'.repeat(100_000)}`;
+  for (let round = 1; round <= ROUNDS; round++) {
+    await askAll(folder, 100, async (c) => says(program(c === astra ? `broken(${round}); function think() {}` : round === ROUNDS ? long : round === 4 ? 'function start() { oh.no(); } function think() {}' : good(round))));
+    await practise(folder, { arenas: 1 });
+  }
+  const final = (id: string) => readFile(path.join(folder, 'final', `${id}-1.js`), 'utf8');
+  assert.equal(await final(opus.id), good(3));
+  assert.match(await final(astra.id), /broken\(5\)/);
+  assert.equal(await practise(folder), 0);
 }));
 
 test('pilots practise against the computer pilots alone, in new arenas every round', () => {

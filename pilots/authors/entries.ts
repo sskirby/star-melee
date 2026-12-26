@@ -8,7 +8,11 @@ import { CONTESTANTS, ROUNDS, type Contestant } from './contestants.ts';
 import type { Answer } from './models.ts';
 
 /** One round: what its author answered with. */
-export interface Round { code: string | null; cut: Answer['cut']; dollars: number; written: number }
+export interface Round {
+  code: string | null; cut: Answer['cut']; dollars: number; written: number;
+  /** Whether its code could be loaded and started, once that has been tried. */
+  loads?: boolean;
+}
 
 export interface Entry {
   /** The pilot's name: that of its author, and which of the author's pilots it is. */
@@ -27,8 +31,8 @@ export interface Entry {
 
 export const authorOf = (e: Entry): Contestant | undefined => CONTESTANTS.find(({ id }) => id === e.contestant);
 
-/** The code that counts: the last there is. */
-export const codeOf = (e: Entry): string | null => e.rounds.findLast((r) => r.code !== null)?.code ?? null;
+/** The code that counts: the last that isn't known to fail as it is loaded. If all of it does, the last there is. */
+export const codeOf = (e: Entry): string | null => (e.rounds.findLast((r) => r.code !== null && r.loads !== false) ?? e.rounds.findLast((r) => r.code !== null))?.code ?? null;
 export const isDone = (e: Entry): boolean => e.rounds.length >= ROUNDS;
 export const spentOn = (entries: readonly Entry[]): number => entries.reduce((t, e) => t + e.lost + e.out + e.rounds.reduce((d, r) => d + r.dollars, 0), 0);
 

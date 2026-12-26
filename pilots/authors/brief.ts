@@ -3,7 +3,7 @@
 import { readFile } from 'node:fs/promises';
 import { World } from '../../src/sim.ts';
 import { matchInfo, pilotView } from '../../src/pilot-view.ts';
-import { STEPS_PER_DECISION } from '../../src/guest-pilot.ts';
+import { MAX_CODE, STEPS_PER_DECISION } from '../../src/guest-pilot.ts';
 import { loadRoster } from '../../tools/fights.ts';
 import { MAX_SECONDS, PRACTICE_SHIPS, type Result } from '../bouts.ts';
 import { PRACTICE_ARENAS, ROUNDS } from './contestants.ts';
@@ -27,7 +27,7 @@ export async function brief(mostWritten: number): Promise<string> {
   });
   return `You are taking part in a contest between AI models. Each writes a pilot, a JavaScript program that flies a spaceship in the game Star Melee, and the pilots fight each other for a rating.
 
-You get ${ROUNDS} rounds. In each you send a version of your pilot. After each but the last we fly it against the game's own three computer pilots (easy, normal and hard) in the practice ships: ${PRACTICE_ARENAS} arenas against each of the three, new ones every round, and each flown from both places, which makes ${PRACTICE_ARENAS * 6} fights. Then we tell you how it went, with what your pilot logged. The version you send last is the one that counts. It is rated in fights against the pilots of all the other models and the computer pilots, in ships you haven't seen. Their abilities are of the same types as those of the practice ships, but may use other fields.
+You get ${ROUNDS} rounds. In each you send a version of your pilot. After each but the last we fly it against the game's own three computer pilots (easy, normal and hard) in the practice ships: ${PRACTICE_ARENAS} arenas against each of the three, new ones every round, and each flown from both places, which makes ${PRACTICE_ARENAS * 6} fights. Then we tell you how it went, with what your pilot logged. The version you send last is the one that counts, or, if its code can't be loaded, the last one before it that could. It is rated in fights against the pilots of all the other models and the computer pilots, in ships you haven't seen. Their abilities are of the same types as those of the practice ships, but may use other fields.
 
 ${HOW_TO_ANSWER} An answer may have ${mostWritten} tokens, your thinking included, so leave enough of them for the program. If it has no program in it, the round is lost and the last program stays.
 
@@ -68,7 +68,7 @@ export function report(last: Round, version: number, results: readonly Result[],
   const left = ROUNDS - version;
   const next = left === 1 ? 'Now send your last version, the one that counts.' : `Now send your next version. After it you have ${count(left - 1, 'round')} left.`;
   const missing = last.cut === 'length' ? `Your last answer was cut off after ${last.written} tokens, so there was no whole program in it.` : last.cut === 'refused' ? 'Your last answer was refused.' : 'Your last answer had no program in a ```js block.';
-  const parts = last.code === null ? [`${missing} The round is lost.${results.length ? ' The fights below are of the version before.' : ''}`] : [];
+  const parts = last.code === null ? [`${missing} The round is lost.${results.length ? ' The fights below are of the version before.' : ''}`] : [`Your program has ${last.code.length} characters. It can't be loaded with more than ${MAX_CODE}.`];
   if (disqualified) parts.push('Your pilot was disqualified: its code ran for far too long.');
   if (results.length) parts.push(...fights(results, pilot, foe));
   return [`# After round ${version} of ${ROUNDS}`, ...parts, `${next} ${HOW_TO_ANSWER}`].join('\n\n');

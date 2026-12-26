@@ -17,6 +17,7 @@ export interface Price { read: number; written: number; cached?: number }
 
 /** Prices looked up on 2026-12-26. */
 export const CONTESTANTS: readonly Contestant[] = [
+  { id: 'claude-fable-5.2', via: 'claude', model: 'claude-fable-5-2', price: { read: 8, written: 40, cached: 0.2 } },
   { id: 'claude-opus-5.6', via: 'claude', model: 'claude-opus-5-6', price: { read: 4, written: 20, cached: 0.2 } },
   { id: 'claude-sonnet-5.6', via: 'claude', model: 'claude-sonnet-5-6', price: { read: 2, written: 10, cached: 0.1 } },
   { id: 'claude-haiku-5.5', via: 'claude', model: 'claude-haiku-5-5', price: { read: 0.1, written: 0.5, cached: 0.01 }, long: { over: 100_000, price: { read: 0.5, written: 2.5, cached: 0.05 } } },
