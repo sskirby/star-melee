@@ -112,7 +112,7 @@ test('a spectator sees both names, and "Player 2" for a player who gave none', a
   fight();
   assert.match(p.text('hud'), new RegExp(`^${LONGEST} .*Sean `));
   hears({ type: 'absent', absent: true });
-  o.waitShown = 1;
+  o.pace.waitShown = 1;
   p.game.render();
   assert.match(p.text('net-wait'), /^Sean lost connection\./);
   hears({ type: 'absent', absent: false });
@@ -183,14 +183,14 @@ test('every message about the other player names them', async () => {
   hears({ type: 'name', who: 1, name: 'Sean' });
   const says = (id: string, text: RegExp) => { game.render(); assert.match(p.text(id), text); };
   fight();
-  o.waitShown = 1;
+  o.pace.waitShown = 1;
   says('net-wait', /^Waiting for Sean\.\.\./);
   o.absence = 'back';
   says('net-wait', /^Sean is coming back\.\.\./);
   o.absence = null;
   hears({ type: 'away', who: 1, away: true });
   says('net-wait', /^Sean switched away/);
-  o.waitShown = 0;
+  o.pace.waitShown = 0;
   o.lock!.paused = true;
   says('pause', /Sean switched away\. You can go on once they are back\./);
   hears({ type: 'away', who: 1, away: false });
@@ -228,7 +228,7 @@ test('a spectator is told by name who switched away, paused or is back', async (
   game.render();
   assert.match(p.text('pause'), /Sean is back\. The game goes on/);
   o.lock!.paused = false;
-  o.waitShown = 1;
+  o.pace.waitShown = 1;
   hears({ type: 'away', who: 0, away: true });
   assert.match(p.text('net-wait'), /^Ann switched away/);
 });

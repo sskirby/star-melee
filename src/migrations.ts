@@ -482,6 +482,21 @@ export const MIGRATIONS: Migration[] = [
     run: (m) => m.transform('config/campaign.json', 'quests.list', (list) => (Array.isArray(list) ? list.map(withMorePay) : list)),
   },
   {
+    note: 'the campaign has a quest to protect a ship from rocks',
+    run: (m) => m.transform('config/campaign.json', 'quests.list', (list) => (!Array.isArray(list) || list.some((q) => isObj(q) && q.id === 'cold-start') ? list : [...list, COLD_START])),
+  },
+  {
+    note: 'each drone has a whole number of crew: a fraction made or lost crew as one docked',
+    run: (m) => {
+      const whole = (v: Json): Json => (typeof v === 'number' ? Math.max(1, Math.round(v)) : v), slots = ['primary', 'secondary'];
+      for (const slot of slots) m.transform('config/ships/*.json', `${slot}.droneCrew`, whole);
+      m.transform('config/campaign.json', 'signatures', (list) => (!Array.isArray(list) ? list : list.map((one) => {
+        if (!isObj(one) || !isObj(one.change)) return one;
+        return { ...one, change: Object.fromEntries(Object.entries(one.change).map(([k, v]) => [k, slots.includes(k) && isObj(v) && 'droneCrew' in v ? { ...v, droneCrew: whole(v.droneCrew) } : v])) };
+      })));
+    },
+  },
+  {
     note: 'the campaign\'s ark buys launch bays and what it can do in a battle, and its sick bay costs more',
     run: (m) => m.transform('config/campaign.json', 'refits', (refits) => (!Array.isArray(refits) ? refits : [...BATTLE_PARTS.filter((one) => !refits.some((r) => isObj(r) && isObj(one) && r.id === one.id)), ...refits.map((r) => (isObj(r) && r.id === 'sickbay' && r.metal === 15 ? { ...r, metal: 35 } : r))])),
   },
@@ -865,7 +880,19 @@ const GHOST_SIGNAL: Json = {
   failed: 'The voice has got to zero.',
 };
 
-/** For migration 40: launch bays and the ark's help in a battle, as they came. */
+/** The quest of migration 40. */
+const COLD_START: Json = {
+  id: 'cold-start', name: 'Cold start', turns: 6,
+  text: '"Our jump drive takes a minute to power up, and we can\'t move until it has. Now there are rocks on their way to us. Can you keep them off?"',
+  steps: [
+    { text: 'Find the ship that is stuck.', go: { distance: [2, 4] } },
+    { text: 'Keep the rocks off the ship for 60 seconds, until its jump drive is ready. Shoot them, or knock them off their course. The paths of those that will hit it are marked, and how many seconds they take.', fight: { name: 'Keep the rocks off', guards: { ships: [0, 0], score: [14, 20], skill: 'normal', hazards: 'low', holdOut: { seconds: 60, first: 0, every: 0, toTheEnd: true }, ward: true, ambush: false, setting: { shower: true, asteroids: 1, powerUps: 1 } } } },
+  ],
+  gives: { metal: 60 },
+  failed: 'The ship never got to jump.',
+};
+
+/** For migration 42: launch bays and the ark's help in a battle, as they came. */
 const BATTLE_PARTS: readonly Json[] = [
   { id: 'bay-2', name: 'Second launch bay', icon: 'M7 4l5 15-5-3.500-5 3.500zM17 4l5 15-5-3.500-5 3.500z', description: 'Two ships of the fleet fight at the same time', metal: 30, adds: { wing: 1 } },
   { id: 'bay-3', name: 'Third launch bay', icon: 'M12 1l4 11-4-2.500-4 2.500zM5.500 10l4 12-4-2.500-4 2.500zM18.500 10l4 12-4-2.500-4 2.500z', description: 'Three ships of the fleet fight at the same time', metal: 40, after: ['bay-2'], adds: { wing: 1 } },

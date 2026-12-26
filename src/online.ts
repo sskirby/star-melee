@@ -55,7 +55,7 @@
 import { loadConfig, browserReadJson, DownloadError } from './config.ts';
 import { tweakedReadJson, checkTweakFiles, countFightFiles } from './tweaks.ts';
 import { CONFIG_VERSION, migrateTweaks } from './migrations.ts';
-import { NetLink, JoinError, KeyTiming, Lockstep, SPECTATOR, MAX_DELAY_TICKS, GOODBYE_MS, delayTicksFor, hashText, inputDelayFor, isPlayer, joinError, playersCanMend, normalizeCode, linkCode, type BrokerState, type Channel, type JoinStage } from './net.ts';
+import { NetLink, JoinError, Lockstep, SPECTATOR, MAX_DELAY_TICKS, GOODBYE_MS, delayTicksFor, hashText, inputDelayFor, isPlayer, joinError, playersCanMend, normalizeCode, linkCode, type BrokerState, type Channel, type JoinStage } from './net.ts';
 import { asReported, countEvent, reportError, reportOutOfTurn, reportOverLimit, reportPlayerProblem } from './telemetry.ts';
 import { PROTOCOL_VERSION, isInt, isNum, type MatchMode, type NetMessage, type FleetView, type PickView, type PilotInfo, type Received, type StartInfo } from './protocol.ts';
 import { otherRelease, type Release } from './release.ts';
@@ -63,6 +63,7 @@ import { isSkill } from './skill.ts';
 import { isHazardLevel } from './hazard-level.ts';
 import { saveWorld, loadWorld } from './netstate.ts';
 import { Foresight } from './foresight.ts';
+import { Pacing } from './pacing.ts';
 import { FloodGuard, TooSlowError, WorkBudget } from './flood.ts';
 import { World, WorldFullError } from './sim.ts';
 import { starters } from './sides.ts';
@@ -110,31 +111,6 @@ interface Spectator {
 
 /** A silence this long is no mere hiccup: say when we give up on the other side, and let the host do so at once. */
 const SILENT_SECONDS = 2;
-
-/** With no tick to play for this long, a match is stalled, rather than playing each only just in time (dropOwed). */
-const STALL_SECONDS = 0.1;
-/** With more than this share of frames waiting for the host's word, ships move unevenly: our clock is a little too early (dropOwed). */
-const LATE_SHARE = 0.02;
-
-/** A screen whose frames take longer than this many seconds is a slow one (dropOwed). */
-const SLOW_FRAME = 1 / 40;
-
-/** What OnlineSession.dropOwed looks at, over the last second: its frames, the time left over after each that waited for the host's word, the least left over after any, and the fewest ticks still in hand (OnlineSession.takeUpSlack). */
-const nothingOwed = () => ({ seconds: 0, frames: 0, waits: [] as number[], least: Infinity, spare: Infinity });
-
-/** The most seconds that a match waiting for the other side owes, to be played at once when their word comes. */
-const OWED_SECONDS = 0.25;
-/** With this many more ticks in hand than usual all through a second, we have fallen behind (takeUpSlack). */
-const SLIP_TICKS = 5;
-/** Being held up is an exception, not how this network or page always is, if it hasn't happened for this long. */
-const CALM_SECONDS = 10;
-/** The most seconds that our own page stood still for that we make up for. */
-const MISSED_SECONDS = 1;
-
-/** A screen that needs more ticks in hand, or fewer, gets there by playing at most this much slower or faster than time: too little to notice. */
-const MOST_HURRY = 0.1;
-/** ...once it has had them for this many seconds, so that a network's now and then bad second is still allowed for. */
-const SPARE_SECONDS = 5;
 
 /** Our own page did nothing for this many times the ping interval: it was asleep, so the silence says nothing about the others. */
 const ASLEEP_PINGS = 3;
@@ -572,15 +548,8 @@ export class OnlineSession {
   /** Spectator: the host's picker as last sent, if it is still to be drawn, and the wait until the next may be. */
   newestView: Extract<Received, { type: 'view' }> | null = null;
   viewTimer: ReturnType<typeof setTimeout> | undefined;
-  /** Seconds spent waiting on the other side mid-match, since the last tick played. */
-  stalled = 0;
-  owed = nothingOwed();
-  /**
-   * Seconds of play until the wait on the other side counts as over; 0 when it isn't shown (Game.netWaiting).
-   * Play that comes in bursts, as when their page is slowed down in a hidden tab, is one long wait,
-   * not one after another, or the engines and the notice would come and go with each.
-   */
-  waitShown = 0;
+  /** How fast we play the match: what our clock owes, and how long the other side has kept us waiting. */
+  readonly pace: Pacing;
   /** Seconds of the match played in the last frame. */
   played = 0;
   /** Hash of the game, ship and team config in use: both sides must match. */
@@ -676,30 +645,13 @@ export class OnlineSession {
   taken: [number, number][] = [];
   /** Host, team battles and gauntlets: this duel's result has been sent. */
   duelSent = false;
-  /** Guest: how our keys have fared in this match. */
-  timing = new KeyTiming();
-  /** Seconds that our own page stood still for since the last frame, beyond what the frame plays (Game.frame)... */
-  asleep = 0;
-  /** Whether it did before the last frame, too. */
-  slept = false;
-  /** The last time it did was only for once. (If every frame is that long, our keys need the time.) */
-  hiccup = false;
-  /** ...and those of them we have yet to make up for: the host played on, so a guest or spectator plays them at once. */
-  missed = 0;
-  /** Guest: seconds since we last stood still for longer than we catch up on by ourselves (OWED_SECONDS)... */
-  sinceHeldUp = Infinity;
-  /** ...and whether it was the first time in a while, and is still to be made up for (takeUpSlack). */
-  heldUp = false;
   /** Guest: what this screen shows of the match, ahead of what the host has told us. */
   ahead: Foresight | null = null;
-  /** How much faster than time (or slower: below 0) we play for the moment (dropOwed, takeUpSlack). */
-  hurry = 0;
-  /** Guest: the fewest ticks it had in hand in each of the last seconds. */
-  spares: number[] = [];
   pingTimer?: ReturnType<typeof setInterval>;
 
   constructor(game: MatchFlow, link: Channel, me: number, code: string) {
     this.game = game;
+    this.pace = new Pacing(game);
     this.link = link;
     this.me = this.flies = me;
     this.asWatcher = me === SPECTATOR;
@@ -860,7 +812,7 @@ export class OnlineSession {
   get mayStopWaiting(): boolean { return this.me === 0 && !this.inMelee /* which goes on by itself */ && (this.longStalled || !!this.awaited); }
 
   /** The match has stood still for want of the other player for longer than a hiccup. */
-  get longStalled(): boolean { return this.game.state === 'playing' && this.stalled >= SILENT_SECONDS; }
+  get longStalled(): boolean { return this.game.state === 'playing' && this.pace.stalled >= SILENT_SECONDS; }
 
   /** Host: the other player is not coming back to this match (or says so by phone): end it now, and keep the room open. */
   stopWaiting(): void {
@@ -880,7 +832,7 @@ export class OnlineSession {
     if (!this.absence) this.hold(); // (they had only gone quiet)
     this.setCovered(true);
     this.broadcast({ type: 'absent', absent: false, covered: true });
-    this.stalled = this.waitShown = 0;
+    this.pace.goOn();
     if (lock) {
       lock.leave(1);
       if (lock.countdown) lock.pauseFor(0); // (so that it counts down first, for those who watch too)
@@ -901,7 +853,7 @@ export class OnlineSession {
     this.alone = true;
     this.ahead = this.absence = null;
     this.away = [false, false];
-    this.stalled = this.waitShown = 0;
+    this.pace.goOn();
     this.resumed = g.waitMenu = false;
     g.parted = null;
     this.setCovered(true);
@@ -1162,7 +1114,7 @@ export class OnlineSession {
     this.absence = null;
     this.goneFor = '';
     if (this.covered) { this.setCovered(false); this.takePickBack(); }
-    this.stalled = this.waitShown = 0;
+    this.pace.goOn();
     const { lock } = this;
     if (lock && g.state === 'playing') {
       lock.pauseFor(1); // as if they had asked for it
@@ -2231,7 +2183,7 @@ export class OnlineSession {
 
   /** Guest: set the input delay by how our keys have fared lately. (Over all the match: the next duel of a team battle goes on from there.) */
   tuneDelay(lock: Lockstep): void {
-    const tune = this.tuning(), { dt } = lock.world, { needed } = this.timing;
+    const tune = this.tuning(), { dt } = lock.world, { needed } = this.pace.timing;
     if (tune.adaptiveDelay && needed !== null) lock.retune(delayTicksFor((needed - 0.25) * dt * 1000, tune, dt)); // (a hair late is not late)
   }
 
@@ -2313,7 +2265,7 @@ export class OnlineSession {
     ships.forEach((id, i) => { if (g.picks[i].ship !== RANDOM_SHIP) g.picks[i].ship = id; g.picks[i].human = true; });
     for (const p of g.picks) p.ready = false;
     this.matches++;
-    this.timing = new KeyTiming();
+    this.pace.newMatch();
     this.tallyBefore = g.tally = tally;
     this.final = null;
     this.waitingStart = null;
@@ -2354,7 +2306,7 @@ export class OnlineSession {
     g.crowd = pilots!.map((pilot, i) => ({ ...(g.crowd[i] ?? g.newcomer(true)), ...pilot, ...(sides ? { side: sides[i] } : { team: teams![i].slice() }), ready: false, lost: false }));
     if (sides) g.fleets = teams!.map((team, side) => ({ ...(g.fleets[side] ?? { budget: 0, extra: 0 }), team: team.slice() }));
     this.matches++;
-    this.timing = new KeyTiming();
+    this.pace.newMatch();
     this.tallyBefore = g.tally = NO_TALLY;
     this.final = this.nextView = this.waitingStart = null;
     this.start = start;
@@ -2425,7 +2377,7 @@ export class OnlineSession {
       if (this.covered) this.lock.leave(1);
     }
     if (this.me >= 1) {
-      this.lock.timing = this.timing;
+      this.lock.timing = this.pace.timing;
       const { game, seats, options } = g.setup!;
       this.ahead = new Foresight(this.lock, new World(game, seats, { ...options, seed: world.seed }), (ev, w) => g.happened(ev, w));
     }
@@ -2449,11 +2401,7 @@ export class OnlineSession {
         if (this.covered) this.broadcast({ type: 'absent', absent: false, covered: true });
       }
     }
-    this.stalled = this.waitShown = this.hurry = this.missed = this.asleep = 0;
-    this.owed = nothingOwed();
-    this.spares = [];
-    this.sinceHeldUp = Infinity;
-    this.heldUp = false;
+    this.pace.newFight();
     this.resumed = false;
     g.beginPlaying();
     if (!back && isPlayer(this.me) && (!this.inMelee || this.me === 0) && this.away[this.me]) { this.lock.pauseNow(); this.flushFeed(); } // it began while we were looking elsewhere
@@ -2483,53 +2431,6 @@ export class OnlineSession {
     return this.game.humanInput(0, both, this.flies, this.lock?.queuedTurns(this.ahead?.tick) ?? 0);
   }
 
-  /**
-   * Time spent waiting for keys is owed, and played as soon as they come. But where every tick waits, as on a host that
-   * began a moment before its guest, what is owed is never won back: we would play each tick the moment its keys came,
-   * and ships would move as unevenly as the network. So once a second we let go of what we have owed all through it, and
-   * our clock runs that far behind the other side's from then on. (What a stall or a slow frame cost is won back within
-   * the second.) If ticks still come too late now and then, we play a little slower until we have enough in hand.
-   * A slow screen lets go of nothing: it cannot show smooth motion, and its keys would only reach the other side later still.
-   */
-  dropOwed(step: number, dt: number): void {
-    const g = this.game, o = this.owed;
-    // Nothing has come for a while: that is a stall, and what is owed for it is played once it ends.
-    if (this.stalled > STALL_SECONDS) { this.owed = nothingOwed(); this.hurry = 0; return; }
-    o.seconds += dt;
-    if (o.seconds < 1) return;
-    this.hurry = 0;
-    if (this.me >= 1) this.takeUpSlack(step);
-    if (o.seconds > o.frames * SLOW_FRAME) { /* keep it all */ }
-    else if (o.least >= step) g.acc -= o.least;
-    else {
-      const late = o.waits.sort((a, b) => b - a)[Math.floor(o.frames * LATE_SHARE)] ?? 0;
-      if (late) this.hurry = -Math.min(late, MOST_HURRY);
-    }
-    this.owed = nothingOwed();
-  }
-
-  /**
-   * Guest, once a second: what we had in hand all through it was more than we needed, and every tick of it shows the
-   * host's fight that much later. Play a little faster until it is gone. (dropOwed is what gets us more.) But if we
-   * have just been held up, by the network or our page, and it is far more than in any of the seconds before, we make up
-   * for that at once. (Not if it happens again and again: then what we have in hand carries us over the next time.)
-   */
-  takeUpSlack(step: number): void {
-    this.timing.secondOver(Math.max(1, this.tuning().delayWindowSeconds));
-    const { spare, seconds, frames } = this.owed, slip = this.spares.length ? spare - Math.max(...this.spares) : 0;
-    // (On a slow screen it goes up and down by as much as a frame.)
-    if (this.heldUp && slip >= Math.max(SLIP_TICKS, seconds / frames / step)) {
-      this.missed = Math.min(slip * step, MISSED_SECONDS);
-      this.hiccup = true;
-      return;
-    }
-    this.spares.push(spare);
-    if (this.spares.length > SPARE_SECONDS) this.spares.shift();
-    if (this.spares.length < SPARE_SECONDS) return;
-    this.hurry = clamp((Math.min(...this.spares) - 1) * step, 0, MOST_HURRY);
-    this.spares = this.spares.map((spare) => spare - this.hurry / step); // they are from before
-  }
-
   /** Say on screen how long it is until the match moves. */
   private showCountdown(): void {
     const { goesAt, tick, paused } = this.ahead ?? this.lock!;
@@ -2538,31 +2439,13 @@ export class OnlineSession {
 
   /** Run the match for one frame: as many ticks as both players' inputs allow. */
   step(lock: Lockstep, dt: number): void {
-    const g = this.game, world = g.world!;
+    const g = this.game, world = g.world!, { pace } = this;
     if (this.awaited) { // the match waits for the guest, wherever it stands
-      this.stalled += dt;
-      this.waitShown = Math.max(g.config.net.waitingNoticeSeconds, dt);
+      pace.standStill(dt, g.config.net.waitingNoticeSeconds);
       this.played = 0;
       return;
     }
-    const owed = g.acc + this.missed;
-    // Don't bank more than this while waiting, or we'd fast-forward in a burst.
-    g.acc = Math.min(g.acc + dt, OWED_SECONDS);
-    this.missed = this.me === 0 ? 0 : Math.min(this.missed + this.asleep, MISSED_SECONDS);
-    const missed = this.asleep;
-    this.asleep = 0;
-    if (missed) this.hiccup = !this.slept;
-    this.slept = missed > 0;
-    if (Math.max(this.stalled, missed + dt) >= OWED_SECONDS) {
-      if (this.sinceHeldUp > CALM_SECONDS) this.heldUp = true;
-      else if (this.sinceHeldUp > 1) this.heldUp = false; // (sooner, it is still the same one)
-      this.sinceHeldUp = 0;
-    } else {
-      this.sinceHeldUp += dt;
-      if (this.sinceHeldUp > SPARE_SECONDS) this.heldUp = false;
-    }
-    this.dropOwed(world.dt, dt);
-    g.acc += dt * this.hurry;
+    const missed = pace.begin(dt, world.dt, this.me, this.tuning().delayWindowSeconds);
     let steps = 0, waiting = false;
     if (this.me >= 1) this.tuneDelay(lock);
     // A guest or spectator plays the ticks the host tells it of in real time, but catches up faster when it falls
@@ -2571,11 +2454,10 @@ export class OnlineSession {
     const from = lock.tick;
     const played = this.playable(() => this.work.run(() => {
       this.ahead?.check(() => this.work.check()); // (what we know of the ticks to come may tell already)
-      while ((g.acc >= world.dt || this.missed >= world.dt || behind()) && steps < 30) {
-        this.timing.catchingUp = this.hiccup && this.missed >= world.dt;
+      while ((pace.due(world.dt) || behind()) && steps < 30) {
+        pace.beforeTick(world.dt);
         if (!lock.advance(this.localInput())) { waiting = true; break; }
-        if (this.missed >= world.dt) this.missed -= world.dt;
-        else g.acc = Math.max(0, g.acc - world.dt);
+        pace.afterTick(world.dt);
         steps++;
         this.work.check();
       }
@@ -2586,27 +2468,17 @@ export class OnlineSession {
     }));
     if (!played) return;
     this.showCountdown();
-    // Our clock is the tick we are at and what we still owe. Where it did not go on by the time that went by, our keys go out later or sooner.
-    this.timing.behind += (dt + missed + owed - g.acc - this.missed) / world.dt - (lock.tick - from);
-    this.timing.owing = g.acc / world.dt;
-    this.timing.catchingUp = false;
-    if (waiting) this.missed = Math.max(0, this.missed - dt); // the host stood still too, or it would have been told by now
-    this.owed.spare = Math.min(this.owed.spare, lock.backlog);
-    this.owed.least = Math.min(this.owed.least, g.acc);
-    this.owed.frames++;
-    if (waiting) this.owed.waits.push(g.acc);
+    pace.end(dt, world.dt, lock.tick - from, lock.backlog, waiting);
     lock.flush();
     this.flushFeed();
     this.played = this.ahead ? this.ahead.played : steps * world.dt;
     const long = this.longStalled;
-    this.stalled = waiting && !steps ? this.stalled + dt : 0;
+    pace.stood(waiting && !steps, dt);
     if (!long && this.longStalled && this.mayCarryOn) g.dialogGrace = DIALOG_GRACE_SECONDS; // (it is offered unasked)
-    this.melee?.waited(this.stalled);
+    this.melee?.waited(pace.stalled);
     // (What is missing of a melee's last ticks is not sent again once the host has begun another.)
-    if (this.inMelee && this.final && this.stalled > 1) { this.playable(() => this.reachFinal(true)); return; }
-    const notice = g.config.net.waitingNoticeSeconds;
-    if (this.stalled > notice) this.waitShown = Math.max(notice, dt);
-    else if (!this.stalled) this.waitShown = Math.max(0, this.waitShown - dt);
+    if (this.inMelee && this.final && pace.stalled > 1) { this.playable(() => this.reachFinal(true)); return; }
+    pace.showWait(dt, g.config.net.waitingNoticeSeconds);
     // Time that stands still is left out of the match stats (Game.frame).
     if (!lock.still) g.matchStats?.net?.frame(dt * 1000, this.played * 1000, waiting, lock.delayTicks * world.dt * 1000, lock);
     if (!this.inParts) {

@@ -345,6 +345,9 @@
   "tugs": {
    "$ref": "#/definitions/TugConfig"
   },
+  "wards": {
+   "$ref": "#/definitions/WardConfig"
+  },
   "ambushes": {
    "$ref": "#/definitions/AmbushConfig"
   },
@@ -489,6 +492,7 @@
   "mines",
   "convoys",
   "tugs",
+  "wards",
   "ambushes",
   "help",
   "aces",
@@ -1164,6 +1168,105 @@
     "^_": {}
    }
   },
+  "WardConfig": {
+   "type": "object",
+   "properties": {
+    "ship": {
+     "$ref": "#/definitions/ShipId"
+    },
+    "radius": {
+     "$ref": "#/definitions/Positive"
+    },
+    "hp": {
+     "$ref": "#/definitions/Positive"
+    },
+    "height": {
+     "$ref": "#/definitions/NonNegative"
+    },
+    "damagePerRadius": {
+     "$ref": "#/definitions/NonNegative"
+    },
+    "rocks": {
+     "type": "object",
+     "properties": {
+      "first": {
+       "$ref": "#/definitions/NonNegative"
+      },
+      "every": {
+       "type": "array",
+       "items": {
+        "$ref": "#/definitions/Positive"
+       },
+       "minItems": 2,
+       "maxItems": 2
+      },
+      "away": {
+       "$ref": "#/definitions/Positive"
+      },
+      "speed": {
+       "$ref": "#/definitions/NonNegativeRange"
+      },
+      "radius": {
+       "$ref": "#/definitions/NonNegativeRange"
+      },
+      "boulders": {
+       "type": "object",
+       "properties": {
+        "share": {
+         "$ref": "#/definitions/NonNegative",
+         "maximum": 1
+        },
+        "radius": {
+         "type": "array",
+         "items": {
+          "$ref": "#/definitions/Positive"
+         },
+         "minItems": 2,
+         "maxItems": 2
+        }
+       },
+       "required": [
+        "share",
+        "radius"
+       ],
+       "additionalProperties": false,
+       "patternProperties": {
+        "^_": {}
+       }
+      }
+     },
+     "required": [
+      "first",
+      "every",
+      "away",
+      "speed",
+      "radius",
+      "boulders"
+     ],
+     "additionalProperties": false,
+     "patternProperties": {
+      "^_": {}
+     }
+    },
+    "color": {
+     "$ref": "#/definitions/Color"
+    }
+   },
+   "required": [
+    "ship",
+    "radius",
+    "hp",
+    "height",
+    "damagePerRadius",
+    "rocks",
+    "color"
+   ],
+   "additionalProperties": false,
+   "description": "A ship to protect until its jump drive is ready, and the rocks that are on their way to it (src/sim/ward.ts).",
+   "patternProperties": {
+    "^_": {}
+   }
+  },
   "AmbushConfig": {
    "type": "object",
    "properties": {
@@ -1684,6 +1787,9 @@
      "patternProperties": {
       "^_": {}
      }
+    },
+    "ward": {
+     "type": "boolean"
     },
     "setting": {
      "type": "object",
@@ -2445,6 +2551,9 @@
      "patternProperties": {
       "^_": {}
      }
+    },
+    "ward": {
+     "type": "boolean"
     },
     "setting": {
      "type": "object",

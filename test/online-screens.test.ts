@@ -388,9 +388,9 @@ test('a match whose guest has gone silent counts down on the host\'s screen, and
   assert.equal(game.waitMenu, false);
   p.down('Escape');
   alone(p, 0.4);
-  o.stalled = 0;
+  o.pace.stalled = 0;
   p.tick();
-  o.stalled = 5;
+  o.pace.stalled = 5;
   alone(p, 1.5);
   p.up('Escape');
   alone(p, 0.1);

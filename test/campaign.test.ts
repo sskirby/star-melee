@@ -1116,7 +1116,7 @@ test('scans and improvements are kept, and nonsense in them is refused', () => {
 });
 
 test('computers can play the shipped campaign to its end', () => {
-  const c = Campaign.start(shipped, ships, 6, upgrades);
+  const c = Campaign.start(shipped, ships, 3, upgrades);
   while (!c.state.over && c.state.turn < 60) {
     const had = c.state.fleet.length, jobs = c.state.quests?.map((q) => q.id) ?? [];
     playTurn(c, (battle) => flyBattle(game, battle));

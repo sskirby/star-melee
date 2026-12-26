@@ -423,8 +423,9 @@ export class CampaignMode extends GameMode {
   }
 
   winners(): number[] {
-    const { over } = this.run!.state;
-    return over ? [over === 'won' ? 0 : 1] : this.game.world?.winners() ?? [];
+    const { over } = this.run!.state, { world } = this.game;
+    if (over) return [over === 'won' ? 0 : 1];
+    return world?.ward && !world.held ? [-1] : world?.winners() ?? []; // (a ship lost to the rocks is no draw, though nobody else was there)
   }
 
   shipsToStart(): ShipConfig[] { return this.kept?.wing ?? []; }

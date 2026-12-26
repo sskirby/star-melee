@@ -141,6 +141,22 @@
   "mines": { "radius": 16, "hp": 1, "height": 330, "width": 160, "orbitSpeed": 6, "trigger": 70, "fuseSeconds": 0.5, "blast": 110, "damage": 3, "color": "#ff9b3d" },
   "convoys": { "radius": 30, "hp": 20, "speed": 110, "first": 2, "every": 7, "aside": 400, "color": "#ffb84d" },
   "tugs": { "radius": 46, "mass": 40, "height": 1000, "reach": 40, "line": 110, "snaps": 450, "turnMultiplier": 0.6, "gate": 110, "fallsFrom": 480, "drag": 0.02, "color": "#9fd0e8" },
+  "wards": {
+    "ship": "bastion_carrier",
+    "radius": 46,
+    "hp": 260,
+    "height": 850,
+    "damagePerRadius": 1,
+    "rocks": {
+      "first": 1,
+      "every": [5, 2],
+      "away": 1500,
+      "speed": [170, 250],
+      "radius": [20, 34],
+      "boulders": { "share": 0.25, "radius": [42, 56] }
+    },
+    "color": "#7fe0c8"
+  },
   "ambushes": { "after": 5, "warning": 3, "away": 900 },
   "help": {
     "crate": { "name": "Repair crate", "crewShare": 0.5, "seconds": 20, "color": "#5fd68a" },
@@ -289,6 +305,16 @@
         ],
         "gives": { "ship": true, "metal": 35 },
         "failed": "The {ship} is gone."
+      },
+      {
+        "id": "cold-start", "name": "Cold start", "turns": 6,
+        "text": "\"Our jump drive takes a minute to power up, and we can't move until it has. Now there are rocks on their way to us. Can you keep them off?\"",
+        "steps": [
+          { "text": "Find the ship that is stuck.", "go": { "distance": [2, 4] } },
+          { "text": "Keep the rocks off the ship for 60 seconds, until its jump drive is ready. Shoot them, or knock them off their course. The paths of those that will hit it are marked, and how many seconds they take.", "fight": { "name": "Keep the rocks off", "guards": { "ships": [0, 0], "score": [14, 20], "skill": "normal", "hazards": "low", "holdOut": { "seconds": 60, "first": 0, "every": 0, "toTheEnd": true }, "ward": true, "ambush": false, "setting": { "shower": true, "asteroids": 1, "powerUps": 1 } } } }
+        ],
+        "gives": { "metal": 60 },
+        "failed": "The ship never got to jump."
       }
     ]
   },

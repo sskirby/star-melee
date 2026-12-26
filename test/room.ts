@@ -248,7 +248,7 @@ export class Room<H extends Player = FakeGame, G extends Player = FakeGame, W ex
       if (stands(i / rate, p)) { missed[p] += dt; return; }
       const g = p ? this.guest : this.host, passed = missed[p] + dt;
       missed[p] = 0;
-      if (g.online) g.online.asleep += Math.max(0, passed - 0.1);
+      if (g.online) g.online.pace.asleep += Math.max(0, passed - 0.1);
       g.tick(Math.min(0.1, passed));
     };
     let i = 0;
