@@ -485,6 +485,17 @@ export const MIGRATIONS: Migration[] = [
     note: 'the campaign has a quest to protect a ship from rocks',
     run: (m) => m.transform('config/campaign.json', 'quests.list', (list) => (!Array.isArray(list) || list.some((q) => isObj(q) && q.id === 'cold-start') ? list : [...list, COLD_START])),
   },
+  {
+    note: 'each drone has a whole number of crew: a fraction made or lost crew as one docked',
+    run: (m) => {
+      const whole = (v: Json): Json => (typeof v === 'number' ? Math.max(1, Math.round(v)) : v), slots = ['primary', 'secondary'];
+      for (const slot of slots) m.transform('config/ships/*.json', `${slot}.droneCrew`, whole);
+      m.transform('config/campaign.json', 'signatures', (list) => (!Array.isArray(list) ? list : list.map((one) => {
+        if (!isObj(one) || !isObj(one.change)) return one;
+        return { ...one, change: Object.fromEntries(Object.entries(one.change).map(([k, v]) => [k, slots.includes(k) && isObj(v) && 'droneCrew' in v ? { ...v, droneCrew: whole(v.droneCrew) } : v])) };
+      })));
+    },
+  },
 ];
 
 export const CONFIG_VERSION = 1 + MIGRATIONS.length;
