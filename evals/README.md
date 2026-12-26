@@ -17,7 +17,7 @@ name is one request, as it would be on the leaderboard.
 On GitHub, start the job **Evals** (`.github/workflows/evals.yml`) from the Actions tab, on `main`. Do that after a change to
 the names, the prompt or the word list. It never starts by itself, because each run is paid for. It has no key: Claude knows
 it by the token GitHub gives it, as in `pilot-round.yml`. What it spends counts against the limit of its own workspace in
-the Claude Console, whose id is in the repository's variable `RUDE_NAMES_WORKSPACE_ID`. The report is on the job's page.
+the Claude Console. The report is on the job's page.
 
 ## What is counted
 
