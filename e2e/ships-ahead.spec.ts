@@ -56,7 +56,7 @@ test('the next duel of a team battle is built during the break before it', async
     const k = window.kirbyMelee, [a, b, c] = k.config.ships.map((s) => s.id);
     k.config.teams = { ...k.config.teams, intermissionSeconds: 1000 };
     k.startMatch({ teams: [[a, b], [c, a]], humans: [false, false], seed: 3 });
-    k.endDuel({ crew: [0, 5], energy: [null, null] });
+    k.teamBattle.fightOver({ crew: [0, 5], energy: [null, null] });
   });
   await waitForShips(page, 2);
   const ids = await page.evaluate(() => {

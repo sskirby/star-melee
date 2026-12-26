@@ -48,7 +48,7 @@ adding to that file or writing a helper of your own.
 - **Menu, matches and online play around the fights** (picks, who is ready, starting and ending matches, pausing, leaving):
   `MatchFlow` in `src/match-flow.ts`, which never touches the page, so unit tests run it as it is. `Game` (`src/main.ts`)
   extends it with the page: the loop, the screens' keys, drawing and sound.
-- **What only one mode does** (how it starts, what comes after a fight, who won, its own keys): its file in `src/modes/`, not `MatchFlow` (where duel, team battle and melee still are).
+- **What only one mode does** (how it starts, what comes after a fight, who won, its own keys): its file in `src/modes/`, on `GameMode` (`mode.ts` there), not `MatchFlow`.
 - **Computer pilot:** `src/ai.ts`. Give a new threshold a named constant at the
   top of the file.
 - **Pilots written by others** (AI models): `pilots/README.md`. Their code only ever runs in the sandbox of `src/guest-pilot.ts`. What they

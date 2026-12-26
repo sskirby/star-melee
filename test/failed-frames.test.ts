@@ -86,7 +86,7 @@ test('a frame that fails at the end of a team duel does not record it twice', as
   Object.assign(k.world!, { over: true, winner: 0 });
   loop(p, 9);
   assert.deepEqual(reports, ['frame test error']);
-  assert.equal(k.teamMatch!.duels.length, 1);
+  assert.equal(k.teamBattle.match!.duels.length, 1);
   assert.ok(p.shows('between'));
 });
 

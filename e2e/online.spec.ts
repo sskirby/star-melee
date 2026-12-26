@@ -391,7 +391,7 @@ test('the online status bar covers nothing in the picker or the match\'s screens
     const bottom = Math.max(...[...el.children].filter((c) => !c.classList.contains('veil')).map((c) => c.getBoundingClientRect().bottom));
     return { scrolls: el.scrollHeight > el.clientHeight, under: bottom - document.querySelector('#net-info')!.getBoundingClientRect().top };
   });
-  const end = (p = guest) => p.page.evaluate(() => window.kirbyMelee.endDuel({ crew: [5, 0], energy: [5, 0] }));
+  const end = (p = guest) => p.page.evaluate(() => window.kirbyMelee.teamBattle.fightOver({ crew: [5, 0], energy: [5, 0] }));
   for (const id of ['#pause', '#between', '#over']) {
     if (id === '#between') {
       await end();
@@ -586,7 +586,7 @@ test('on a phone the ways on from a battle the other player left between duels a
   await expect.poll(() => guest.page.evaluate(() => window.kirbyMelee.mode)).toBe('team');
   for (const p of [host, guest]) await p.page.evaluate(() => window.kirbyMelee.online!.setReady());
   await reach('playing', host, guest);
-  await h.evaluate(() => window.kirbyMelee.endDuel({ crew: [5, 0], energy: [5, 0] }));
+  await h.evaluate(() => window.kirbyMelee.teamBattle.fightOver({ crew: [5, 0], energy: [5, 0] }));
   await guest.page.evaluate(() => window.kirbyMelee.leaveOnline());
   await expect(h.locator('#between')).toContainText('Your opponent left the game.');
   const { scrolls, bar, ends } = await h.evaluate(() => {

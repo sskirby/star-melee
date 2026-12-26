@@ -6,12 +6,13 @@ import { Daily } from '../daily.ts';
 import { firstKept } from '../day.ts';
 import { GauntletRun, rulesHash, type RunRecord } from '../gauntlet.ts';
 import { Leaderboard } from '../leaderboard.ts';
+import type { PlayerPick } from '../match-flow.ts';
 import { packInput } from '../net.ts';
 import { KeyLog } from '../run-keys.ts';
 import { asSentRun, MAX_RUN_STEPS, type SentRun } from '../sent-run.ts';
 import type { DuelResult } from '../teams.ts';
 import { countEvent } from '../telemetry.ts';
-import type { Input, ShipConfig } from '../types.ts';
+import type { Input, PlayerKeys, ShipConfig } from '../types.ts';
 import { RunMode } from './run.ts';
 
 export class GauntletMode extends RunMode {
@@ -54,6 +55,30 @@ export class GauntletMode extends RunMode {
   get todaysShips(): { ship: ShipConfig; opponents: ShipConfig[] } | null {
     const { game } = this, { run } = this.daily, ship = run && game.shipById(run.ship), opponents = run?.opponents.flatMap((id) => game.shipById(id) ?? []) ?? [];
     return ship && opponents.length === run.opponents.length ? { ship, opponents } : null;
+  }
+
+  /** The other player's key brings them in: then it is a gauntlet for two. */
+  override columnKeys(i: number, pick: PlayerPick, k: PlayerKeys): boolean {
+    const { game } = this, { keys } = game;
+    if (i) {
+      if (!keys.consume(k.secondary)) return false;
+      game.coop.together = true;
+      game.pickKeys(pick, k);
+      return true;
+    }
+    const changed = !this.today && game.pickKeys(pick, k);
+    if (!keys.consume(k.secondary)) return changed;
+    this.todayPicked = !this.todayPicked;
+    return true;
+  }
+
+  /** Not until today's run is known. */
+  override mayStart(): boolean {
+    if (!this.today || this.todaysShips) return true;
+    const { game } = this;
+    if (game.state !== 'menu') game.showMenu(); // the day is over: see what the new one brings
+    void this.daily.loadToday();
+    return false;
   }
 
   shipsToStart(): ShipConfig[] {

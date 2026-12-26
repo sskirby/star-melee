@@ -325,7 +325,7 @@ test('the start ring is on the ships that people fly, not on the computer\'s or 
   k.setHuman(0, true);
   k.setTarget();
   k.startMatch();
-  assert.ok(k.practice);
+  assert.ok(k.practice.on);
   assert.deepEqual(ringed(), [true, false], 'a target to practise on');
 });
 

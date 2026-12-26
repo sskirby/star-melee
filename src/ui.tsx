@@ -126,7 +126,7 @@ export function App({ g }: GameProps) {
       {/* (Behind the config editor, which covers it all, neither Tab nor a screen reader gets to any of it: online, Leave is still there.) */}
       <div className="contents" inert={ov === 'tweaks' && !!g.editor}>
         <Hud g={g} hidden={!hud} low={paused} />
-        {g.practice && ov === null && <PracticeBar g={g} />}
+        {g.practice.on && ov === null && <PracticeBar g={g} />}
         {hud && ov === null && (g.shown?.holdOut || !!g.shown?.convoys.length || !!g.shown?.hulks.length || g.shown?.ships.some((s) => s.cfg.flagship) || typeof g.shown?.leaving === 'number') && <HoldClock g={g} />}
         {(g.campaign.mayAskArk || g.campaign.mayRetreat) && ov === null && <ArkBar g={g} />}
         {/* (They would lie over the pause menu, the result and the settings.) */}
@@ -308,7 +308,7 @@ function waitNews(g: Game): { wait: string; end: string; box: string } {
 
 /** What the screen that is up says first. */
 function screenNews(g: Game): string {
-  if (g.practice && g.overlay === null) return `You fly the ${g.flownBy(0)?.name}.`;
+  if (g.practice.on && g.overlay === null) return `You fly the ${g.flownBy(0)?.name}.`;
   if (g.sidePage) return { settings: 'Settings.', keys: `Keys. ${g.keyNote}`, howToPlay: 'How to play.' }[g.sidePage];
   if (g.overlay === 'pause' || g.onlinePaused) return `Paused. ${whoIsLost(g) ? '' /* waitNews says so */ : pauseNote(g)}`;
   if (g.overlay === 'stopped') return `${stoppedTitle(g)}. ${partedNote(g)}`;
@@ -993,7 +993,7 @@ function Over({ g }: GameProps) {
             ? <Button id="btn-menu" onClick={() => g.showMenu()}>{g.campaign.run ? 'To the menu' : g.coop.run ? 'Change ships' : g.teamsPlayed ? 'Change teams' : g.gauntlet.run ? g.gauntlet.runOf ? 'To the menu' : 'Change ship' : 'Change ships'} <Shortcut g={g}>Esc</Shortcut></Button>
             : <Button id="btn-menu" big className="sticky bottom-0 z-1" onClick={() => g.showMenu()}>To the picker <Shortcut g={g}>Enter</Shortcut></Button>}
         </>)}
-      {g.canReplay && <Button id="btn-replay" onClick={() => g.watchReplay()}>Watch replay{g.teamMatch ? ' of the last duel' : run && ' of the last fight'} {g.replayKey && <Shortcut g={g}>{keyLabel(g.replayKey)}</Shortcut>}</Button>}
+      {g.canReplay && <Button id="btn-replay" onClick={() => g.watchReplay()}>Watch replay{g.teamBattle.match ? ' of the last duel' : run && ' of the last fight'} {g.replayKey && <Shortcut g={g}>{keyLabel(g.replayKey)}</Shortcut>}</Button>}
     </Overlay>);
 }
 
@@ -1030,7 +1030,7 @@ export interface Result { title: string; sub: string; color?: Color }
 /** A headline with a long name in it is smaller on a phone, or it would push the buttons off the screen. */
 const isLong = (title: string): boolean => title.length > 20;
 
-const matchResult = (g: Game): Result | null => (g.gauntlet.run ? gauntletResult(g) : g.coop.run ? coopResult(g) : g.campaign.run ? campaignResult(g) : g.teamMatch ? teamResult(g) : g.fightCrowd ? meleeResult(g) : duelResult(g));
+const matchResult = (g: Game): Result | null => (g.gauntlet.run ? gauntletResult(g) : g.coop.run ? coopResult(g) : g.campaign.run ? campaignResult(g) : g.teamBattle.match ? teamResult(g) : g.fightCrowd ? meleeResult(g) : duelResult(g));
 
 function duelResult(g: Game): Result | null {
   const { world } = g, w = world?.winners()[0];
@@ -1041,7 +1041,7 @@ function duelResult(g: Game): Result | null {
 }
 
 function teamResult(g: Game): Result | null {
-  const tm = g.teamMatch;
+  const tm = g.teamBattle.match;
   const w = tm?.winner;
   if (!tm || w == null) return null;
   if (w < 0) return { title: 'Both teams destroyed', sub: 'The last two ships took each other out.' };
@@ -1072,7 +1072,7 @@ function TallyLine({ g }: GameProps) {
 
 /** How the last duel of a team battle ended. */
 function betweenResult(g: Game): Result | null {
-  const duel = g.teamMatch?.duels.at(-1);
+  const duel = g.teamBattle.match?.duels.at(-1);
   if (!duel) return null;
   const names = duel.ships.map((id) => g.ship(id).name), w = duel.winner;
   if (w < 0) return { title: 'Both ships destroyed', sub: `${names[0]} and ${names[1]} are gone.` };
@@ -1093,14 +1093,14 @@ function betweenNote(g: Game): string {
 }
 
 /** The ships of the next duel of a team battle. */
-const nextShips = (g: Game): string[] => g.teamMatch?.nextDuel().map(({ id }) => g.ship(id).name) ?? [];
+const nextShips = (g: Game): string[] => g.teamBattle.match?.nextDuel().map(({ id }) => g.ship(id).name) ?? [];
 
 /** Between duels online: that Esc, just tapped, has to be held. */
 const leaveHintNote = (g: Game): string => (g.online && g.leaveHint && !g.parted && !g.online.mayStopWaiting ? 'Hold Esc to leave.' : '');
 
 /** Between two duels of a team battle: how the last one ended and who fights next. */
 function Between({ g }: GameProps) {
-  const tm = g.teamMatch, o = g.online, r = betweenResult(g);
+  const tm = g.teamBattle.match, o = g.online, r = betweenResult(g);
   if (!tm || !r) return null;
   const next = nextShips(g);
   const left = g.countdownPaused ? 'paused' : `${Math.max(0, Math.ceil(g.betweenTimer))}s`;
@@ -1152,7 +1152,7 @@ const teamName = (g: Game, p: number): string => (p === g.you ? 'Your team' : ot
 
 /** Both teams as two lists: lost ships struck out, the ship in the fight highlighted with its crew. */
 function Teams({ g }: GameProps) {
-  const tm = g.teamMatch;
+  const tm = g.teamBattle.match;
   if (!tm) return null;
   return (
     <div className="teams flex gap-[18px]">
@@ -1285,18 +1285,18 @@ function NetInfo({ g, flying }: GameProps & { flying: boolean }) {
 const othersName = (g: Game, i: number): string => (i === g.you ? '' : g.fightNames[i]);
 
 /** On the practice range, what the two sides are called. */
-const practiceName = (g: Game, i: number): string => (g.practice ? ['You', 'Target'][i] : '');
+const practiceName = (g: Game, i: number): string => (g.practice.on ? ['You', 'Target'][i] : '');
 
 /** On the practice range: fly another ship, in the order of the menu's list. By touch it is under the pause button, away from both thumbs. */
 const PracticeBar = ({ g }: GameProps) => {
-  const { before, next } = g.stepKeys, look = 'bg-space/60 px-3 py-1.5';
+  const { before, next } = g.practice.stepKeys, look = 'bg-space/60 px-3 py-1.5';
   return (
     <div id="practice-bar" data-keep-clear role="group" aria-label="Ship" className={cx('absolute left-1/2 z-11 flex -translate-x-1/2 items-center gap-2', g.touchUi ? 'top-26 phone:top-16' /* under the panels, with a power-up's line, which are small on a phone */ : 'bottom-3')}
          // (A click leaves no focus on them, or Space and Enter would press them in the fight.)
          onMouseDown={(e) => e.preventDefault()}>
-      <Button id="btn-ship-before" className={look} aria-label="Previous ship" onClick={() => g.stepShip(-1)}>‹{!g.touchUi && <> Previous ship {before && <small>({keyLabel(before)})</small>}</>}</Button>
+      <Button id="btn-ship-before" className={look} aria-label="Previous ship" onClick={() => g.practice.stepShip(-1)}>‹{!g.touchUi && <> Previous ship {before && <small>({keyLabel(before)})</small>}</>}</Button>
       {g.touchUi && <span className="text-xs opacity-80" aria-hidden="true">Ship</span>}
-      <Button id="btn-ship-next" className={look} aria-label="Next ship" onClick={() => g.stepShip(1)}>{!g.touchUi && <>Next ship {next && <small>({keyLabel(next)})</small>} </>}›</Button>
+      <Button id="btn-ship-next" className={look} aria-label="Next ship" onClick={() => g.practice.stepShip(1)}>{!g.touchUi && <>Next ship {next && <small>({keyLabel(next)})</small>} </>}›</Button>
     </div>);
 };
 
