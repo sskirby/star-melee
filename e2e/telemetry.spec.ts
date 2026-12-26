@@ -190,7 +190,7 @@ test('opening an invite link sends its room code to neither GoatCounter nor Sent
   expect(await page.evaluate(() => document.referrer)).toContain('QWXYZ');
   await page.waitForFunction(() => '__SENTRY__' in window);
   // Sentry has sent the page load and what a match measured.
-  await page.evaluate(() => { const k = window.kirbyMelee; k.setRendering(false); k.trackMatch(); for (let i = 0; i < 40; i++) k.matchStats!.frame(16); k.endTracking('quit'); });
+  await page.evaluate(() => { const k = window.kirbyMelee; k.setRendering(false); k.enter(k.duel); k.trackMatch(); for (let i = 0; i < 40; i++) k.matchStats!.frame(16); k.endTracking('quit'); });
   await expect.poll(async () => { await sendNow(page); return ['pageload', 'game.match'].filter((op) => !bodies.some((b) => b.includes(`"${op}"`))); }, { timeout: 45_000 }).toEqual([]);
   expect(sent.some((s) => s.includes('goatcounter.com'))).toBe(true);
   expect(sent.flatMap((s) => s.match(/.{0,80}QWXYZ/g) ?? [])).toEqual([]);

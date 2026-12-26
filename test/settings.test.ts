@@ -128,7 +128,7 @@ test('the gear names no key that the screen uses for something else', async () =
   const p = await openGame(), { game } = p, controls = game.config.controls;
   const title = () => /title="(Settings[^"]*)"/.exec(p.html('id="btn-settings"'))?.[1];
   controls.settings = 'KeyN';
-  assert.equal(game.stepKeys.next, undefined);
+  assert.equal(game.practice.stepKeys.next, undefined);
   controls.settings = 'ArrowLeft';
   assert.ok(!('left' in game.steering.at(-1)!), 'nor does it move a highlight');
   controls.settings = 'KeyH';

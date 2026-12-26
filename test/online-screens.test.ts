@@ -171,7 +171,7 @@ test('someone who joins after the guest watches the match live, with the host\'s
   r.ready();
   r.run(90);
   assert.deepEqual([game.state, game.mode, game.online!.lock!.resyncs], ['playing', 'team', 0]);
-  const teams = r.all((g) => g.teamMatch!.teams.map((t) => t.map((e) => e.id)));
+  const teams = r.all((g) => g.teamBattle.match!.teams.map((t) => t.map((e) => e.id)));
   assert.deepEqual(teams[2], teams[0]);
 
   // When the guest leaves, they wait with the host for the next one; when the host leaves, the game is over.
@@ -687,17 +687,17 @@ test('Esc held between duels leaves, whoever starts the next one meanwhile; a ta
   // A team battle seen from this page alone, between two duels.
   const lost = { crew: [5, 0], energy: [5, 0] };
   game.startMatch({ teams: [ids.slice(0, 3), ids.slice(3, 6)], seed: 1 });
-  game.endDuel(lost);
+  game.teamBattle.fightOver(lost);
   p.press('Escape');
   assert.match(p.text('between'), /Hold Esc to leave\./);
-  game.startDuel();
-  game.endDuel(lost);
+  game.teamBattle.nextFight();
+  game.teamBattle.fightOver(lost);
   assert.doesNotMatch(p.text('between'), /Hold Esc to leave\./);
   const before = game.betweenTimer;
   p.down('Escape');
   p.tick(30);
   assert.ok(Math.abs(before - game.betweenTimer - 0.5) < 1e-6, 'the countdown runs on, as the other side\'s does');
-  game.startDuel(); // as when the other player is ready
+  game.teamBattle.nextFight(); // as when the other player is ready
   p.tick(10);
   assert.equal(game.state, 'playing');
   p.tick(25);

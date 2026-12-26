@@ -3,10 +3,11 @@
 
 import { loadCoopRuns, saveCoopRun } from '../choices.ts';
 import { COOP_SIDES, coopRecord, CoopRun, type CoopRecord } from '../coop.ts';
+import type { PlayerPick } from '../match-flow.ts';
 import { placesInTeam } from '../sides.ts';
 import type { DuelResult } from '../teams.ts';
 import { countEvent } from '../telemetry.ts';
-import type { ShipConfig } from '../types.ts';
+import type { PlayerKeys, ShipConfig } from '../types.ts';
 import { RunMode } from './run.ts';
 
 export class CoopMode extends RunMode {
@@ -28,6 +29,14 @@ export class CoopMode extends RunMode {
     this.together = on && !this.game.touchOnly;
     this.game.rememberChoices();
     this.game.render();
+  }
+
+  /** Player 2's key sends them off again. */
+  override columnKeys(i: number, pick: PlayerPick, k: PlayerKeys): boolean {
+    const { game } = this;
+    if (!i || !game.keys.consume(k.secondary)) return game.pickKeys(pick, k);
+    this.together = false;
+    return true;
   }
 
   shipsToStart(): ShipConfig[] { return [0, 1].map((i) => this.game.ship(this.game.upcoming(i))); }
