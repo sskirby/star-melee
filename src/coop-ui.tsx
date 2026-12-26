@@ -1,5 +1,5 @@
 // The screens of a gauntlet for two: the menu's switch for it, what both pick between two fights, and how a run ended.
-// The rules are in src/coop.ts, and MatchFlow (src/match-flow.ts) runs it. What it shares with a run for one is in gauntlet-ui.tsx.
+// The rules are in src/coop.ts, and src/modes/coop.ts runs it. What it shares with a run for one is in gauntlet-ui.tsx.
 
 import { useLayoutEffect, useRef, type ReactNode } from 'react';
 import { builtIn, crewLine, Icon, nameTimes, offerText, Upgrades, useFreshPress, wonSub, wonTitle } from './gauntlet-ui.tsx';

@@ -896,6 +896,12 @@ export abstract class MatchFlow {
     this.render();
   }
 
+  /** This screen comes up unasked, under the thumbs that were flying: nothing on it counts for a moment. */
+  showUnasked(name: Overlay): void {
+    this.dialogGrace = DIALOG_GRACE_SECONDS;
+    this.setOverlay(name);
+  }
+
   /** May How to play or the settings be up? Not over a fight, nor the config editor, nor in the seconds between two duels online, which wait for nobody. */
   get maySidePage(): boolean {
     if (!this.overlay) return this.onlinePaused;

@@ -3,7 +3,6 @@
 
 import { resultCue } from '../fight-cues.ts';
 import type { RunRecord } from '../gauntlet.ts';
-import { DIALOG_GRACE_SECONDS } from '../online.ts';
 import { GameMode } from './mode.ts';
 
 export abstract class RunMode extends GameMode {
@@ -26,8 +25,7 @@ export abstract class RunMode extends GameMode {
   protected offer(): void {
     const { game } = this;
     game.state = 'between';
-    game.dialogGrace = DIALOG_GRACE_SECONDS; // it comes up unasked, under the thumbs that were flying
-    game.setOverlay('gauntlet');
+    game.showUnasked('gauntlet');
     game.playResult(resultCue([], [], true));
   }
 }
