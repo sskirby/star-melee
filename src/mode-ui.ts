@@ -2,7 +2,7 @@
 // Each mode's are in its own *-ui.tsx, and src/mode-screens.ts has the list. The menu and the result screen themselves, which
 // are the same for all, are in src/ui.tsx.
 
-import type { ComponentType } from 'react';
+import type { ComponentType, ReactElement } from 'react';
 import type { Game } from './main.ts';
 import type { Color } from './types.ts';
 
@@ -24,8 +24,11 @@ export interface ModeScreens {
   IntroSwitch?: Screen;
   /** In the place of the hazards. */
   Switch?: Screen;
-  /** What there is to pick, side by side. `columnsClass`: for more of them than two. */
-  Columns: Screen;
+  /**
+   * What there is to pick, side by side, each with a key. A player's own (PlayerColumn) has their number for one in every mode, so that it stays the same
+   * one when the mode changes, with the place their list is at and what they are typing. `columnsClass`: for more of them than two.
+   */
+  columns: (g: Game) => ReactElement[];
   columnsClass?: string;
   /** What of that a screen reader reads out as it changes. The keys are any names. */
   menuNews: (g: Game) => Record<string, string>;
@@ -35,7 +38,7 @@ export interface ModeScreens {
   notYet?: (g: Game) => boolean;
   /** The ships whose cards stand beside the columns, player 1's first. (Default: none.) */
   cards?: (g: Game) => string[];
-  /** By touch, how to pick. */
+  /** By touch, how to pick. (Default: there is nothing to.) */
   tapHint?: (g: Game) => string;
 
   // ---------------------------------------------------------------- a match

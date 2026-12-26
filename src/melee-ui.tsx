@@ -19,7 +19,7 @@ type PlayerProps = GameProps & { i: number };
 // ---------------------------------------------------------------- menu
 
 /** Who has seat i, over their team, in two lines: the second is for your name (offline for what your `keys` do), or a computer's `skill`, which online only the host sets. */
-export function SeatHead({ g, i, skill, keys }: PlayerProps & { skill: ReactNode; keys: ReactNode }) {
+function SeatHead({ g, i, skill, keys }: PlayerProps & { skill: ReactNode; keys: ReactNode }) {
   const pick = g.picks[i], o = g.online, me = o?.me ?? -1, mine = g.mayKeep(i), host = !o || me === 0;
   const note = !pick.human ? `Skill: ${SKILL_NAMES[pick.skill]}` : pick.away ? 'Switched away' : pick.ready ? '' : i === 0 ? 'Host, choosing' : 'Choosing';
   return (
@@ -45,20 +45,20 @@ const RemoveSeat = ({ g, i }: PlayerProps) => {
 };
 
 /** Everyone for themselves, or two teams. */
-export const SidesSwitch = ({ g }: GameProps) => (
+const SidesSwitch = ({ g }: GameProps) => (
   <SwitchRow id="sides" label="Sides" className="[&_button]:px-3 [&_button]:py-0.5 [&_button]:text-sm phone:[&_button]:text-xs">
     <SwitchButton pressed={!g.twoTeams} disabled={!g.mayPickMode} onClick={() => g.setTwoTeams(false)}>Free for all</SwitchButton>
     <SwitchButton pressed={g.twoTeams} disabled={!g.mayPickMode} onClick={() => g.setTwoTeams(true)}>Two teams</SwitchButton>
   </SwitchRow>);
 
 /** What to call whoever has seat i, in the menu. */
-export const seatName = (g: Game, i: number): string => (g.online ? g.online.nameOf(i) : `${g.crowd[i].human ? 'Player' : 'Computer'} ${i + 1}`);
+const seatName = (g: Game, i: number): string => (g.online ? g.online.nameOf(i) : `${g.crowd[i].human ? 'Player' : 'Computer'} ${i + 1}`);
 
 /** The line round a team's ships, small: a circle, or a diamond on its corner. */
-export const TeamMark = ({ side }: { side: number }) => <i aria-hidden="true" className={cx('inline-block border-2 border-(--pc)', side === DIAMONDS ? 'size-3 rotate-45' : 'size-3.5 rounded-full')} />;
+const TeamMark = ({ side }: { side: number }) => <i aria-hidden="true" className={cx('inline-block border-2 border-(--pc)', side === DIAMONDS ? 'size-3 rotate-45' : 'size-3.5 rounded-full')} />;
 
 /** Who is in a team: each in the colour of their ship, with what may be changed about them. */
-export function Pilots({ g, side }: GameProps & { side: number }) {
+function Pilots({ g, side }: GameProps & { side: number }) {
   const o = g.online, host = !o || o.me === 0;
   return (
     <ul className="pilots m-0 flex list-none flex-wrap gap-1.5 p-0 phone:gap-1">
@@ -81,7 +81,7 @@ const ChipButton = ({ label, className, disabled, onClick, children }: { label: 
   <Button className={cx('px-2 py-0.5 text-xs phone:px-1.5 phone:py-0 phone:text-2xs', className)} aria-label={label} title={label} disabled={disabled} onClick={onClick}>{children}</Button>);
 
 /** The seats that nobody has: how to fill them. */
-export function OpenSeats({ g }: GameProps) {
+function OpenSeats({ g }: GameProps) {
   const o = g.online, free = MELEE_SEATS - g.crowd.length;
   if (free <= 0) return null;
   const { link } = g.lobby;
@@ -142,7 +142,7 @@ export function ShipsLeft({ g, i }: PlayerProps) {
 /** Which of the ships that player p has, alone or with partners, are gone: those that have flown, aren't in the fight and didn't fly off at its end. */
 const isLost = (g: Game, p: number, k: number): boolean => k <= flown(g, p) && !g.world!.ships.some((s) => (s.alive || s.left) && s.nth === k && g.world!.fleets[s.player] === g.world!.fleets[p]);
 
-export function meleeResult(g: Game): Result | null {
+function meleeResult(g: Game): Result | null {
   if (!g.world || g.world.winner === null) return null;
   const [w] = g.world.winners(), side = g.world.sides[w];
   if (w === undefined) return { title: 'Mutual destruction', sub: 'The last ships took each other out.' };
@@ -229,7 +229,7 @@ function pilotNews(g: Game, i: number): string {
 }
 
 /** A column for each player or team, and the seats that are still free. */
-const Columns = ({ g }: GameProps) => <>{g.inTeams ? g.fleets.map((_, side) => <SideColumn key={side} g={g} side={side} />) : g.picks.map((_, i) => <SeatColumn key={i} g={g} i={i} />)}<OpenSeats g={g} /></>;
+const columns = (g: Game) => [...(g.inTeams ? g.fleets.map((_, side) => <SideColumn key={side} g={g} side={side} />) : g.picks.map((_, i) => <SeatColumn key={i} g={g} i={i} />)), <OpenSeats key="open" g={g} />];
 
 const menuNews = (g: Game): Record<string, string> => (!g.inTeams ? playersNews(g) : Object.fromEntries([
   ...g.picks.flatMap((_, i) => [[`player ${i}`, pilotNews(g, i)], [`row ${i}`, rowNews(g, i)]]),
@@ -241,7 +241,7 @@ export const MELEE_SCREENS: ModeScreens = {
     ? 'One fleet of random ships for each team. Whoever loses a ship flies the next one in the list. The last team with ships left wins.'
     : 'Everyone for themselves, each with random ships that fit their budget. When one is lost, the next comes in through a gate. The last with ships left wins.'),
   IntroSwitch: SidesSwitch,
-  Columns,
+  columns,
   columnsClass: 'max-[1435px]:gap-3 max-[900px]:overflow-x-auto', // (four don't fit a small phone or window)
   menuNews,
   tapHint: () => TEAM_TAP_HINT,

@@ -1,4 +1,4 @@
-// The screens of a gauntlet for two: the menu's switch for it, what both pick between two fights, and how a run ended.
+// The screens of a gauntlet for two: what both pick between two fights, and how a run ended.
 // The rules are in src/coop.ts, and src/modes/coop.ts runs it. What it shares with a run for one is in gauntlet-ui.tsx.
 
 import { useLayoutEffect, useRef } from 'react';
@@ -12,7 +12,7 @@ import type { Game } from './main.ts';
 import type { PlayerKeys } from './types.ts';
 import { LeaveRun, Roasts } from './between-ui.tsx';
 import type { ModeScreens, Result } from './mode-ui.ts';
-import { pickedShips, PlayerColumn, playersNews } from './picker-ui.tsx';
+import { pickedShips, PlayerColumn, playersNews, SHIP_TAP_HINT } from './picker-ui.tsx';
 
 type GameProps = { g: Game };
 
@@ -30,7 +30,7 @@ const lostLine = (g: Game, i: number): string => `${nameOf(g, i)} was lost in th
 const pilots = ({ fight: { skill } }: CoopRun): string => `${SKILL_NAMES[skill]} pilots`;
 
 /** The screen between fights in words, for a screen reader. */
-export function coopNews(g: Game): string {
+function coopNews(g: Game): string {
   const { run } = g.coop;
   if (!run) return '';
   const each = PLAYERS.map((i) => {
@@ -83,7 +83,7 @@ function PlayerOffers({ g, run, i, press }: GameProps & { run: CoopRun; i: numbe
 }
 
 /** A fight is won: each player picks what their ship gets before the next. */
-export function CoopBetween({ g }: GameProps) {
+function CoopBetween({ g }: GameProps) {
   const run = g.coop.run, { players } = g.config.controls, plays = !g.spectating && !g.parted;
   useKeysTakeFocus(players.flatMap((k) => [k.left, k.right, k.thrust, k.down, k.primary]));
   const press = useFreshPress(g);
@@ -104,7 +104,7 @@ export function CoopBetween({ g }: GameProps) {
 }
 
 /** How a run for two ended. */
-export function coopResult(g: Game): Result | null {
+function coopResult(g: Game): Result | null {
   const run = g.coop.run;
   if (!run?.over) return null;
   const { ships, skill, number } = run.fight;
@@ -120,9 +120,10 @@ export const COOP_SCREENS: ModeScreens = {
   ...RUN_SCREENS,
   intro: (g) => coopHelp(g.config.gauntlet.fights.length),
   // (They have nothing to switch: their lists take the room.)
-  Columns: ({ g }) => g.picks.map((_, i) => <PlayerColumn key={i} g={g} i={i} switches={null} person />),
+  columns: (g) => g.picks.map((_, i) => <PlayerColumn key={i} g={g} i={i} switches={null} person />),
   menuNews: playersNews,
   cards: pickedShips,
+  tapHint: () => SHIP_TAP_HINT,
   Between: CoopBetween,
   betweenNews: coopNews,
   result: coopResult,

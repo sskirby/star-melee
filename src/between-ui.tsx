@@ -22,7 +22,7 @@ export const othersName = (g: Game, i: number): string => (i === g.you ? '' : g.
 export const offlineOnline = <T,>(g: Game, offline: T, online: T): T => (g.online && !g.online.alone ? online : offline);
 
 /** Who else has the game out of sight, if anyone, as the start of a sentence. */
-export function whoIsAway(g: Game): string | null {
+function whoIsAway(g: Game): string | null {
   const o = g.online;
   if (o?.absent || o?.awaited) return null; // worse than that: whoIsLost
   if (o?.inMelee) return o.theirAway ? o.opponent : null; // (the host: for the others the computer flies)

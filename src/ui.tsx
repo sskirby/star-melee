@@ -335,7 +335,7 @@ const watchingNote = (g: Game): string => `You're watching this game. ${g.mode =
   : 'The match starts when both players are ready.'}`;
 
 function Menu({ g }: GameProps) {
-  const { intro, introClass, IntroSwitch, Switch, Columns, columnsClass, go, notYet, tapHint } = menuScreens(g), melee = g.mode === 'melee';
+  const { intro, introClass, IntroSwitch, Switch, columns, columnsClass, go, notYet, tapHint } = menuScreens(g), melee = g.mode === 'melee';
   const note = tweaksNote(g);
   return (
     <Overlay id="menu" dim="dark" bar={!!g.online} dense>
@@ -367,7 +367,7 @@ function Menu({ g }: GameProps) {
             <p className="intro m-0 text-center text-sm opacity-75 max-[1000px]:text-xs narrow:leading-[14px] phone:[display:none]">{intro(g)}</p>
           </div>)
         : <p className={cx('intro m-0 w-[760px] max-w-[96vw] shrink-0 text-center text-sm opacity-75 narrow:text-xs narrow:leading-[14px] phone:[display:none] h-14 short:lg:h-10', introClass ?? 'short:lg:w-[960px]')}>{intro(g)}</p>}
-      <div id="players" className={cx('flex max-w-[96vw] gap-7 narrow:gap-3 min-[960px]:max-[1435px]:gap-3 phone:min-h-(--phone-least)! phone:w-full phone:max-w-none phone:flex-1 phone:gap-2 phone:px-2', columnsClass)} style={{ height: pickerHeight(g), minHeight: pickerHeight(g, 'min(46vh, 180px)'), '--phone-least': leastPhonePickerHeight(g) } as CSSProperties}><Columns g={g} /></div>
+      <div id="players" className={cx('flex max-w-[96vw] gap-7 narrow:gap-3 min-[960px]:max-[1435px]:gap-3 phone:min-h-(--phone-least)! phone:w-full phone:max-w-none phone:flex-1 phone:gap-2 phone:px-2', columnsClass)} style={{ height: pickerHeight(g), minHeight: pickerHeight(g, 'min(46vh, 180px)'), '--phone-least': leastPhonePickerHeight(g) } as CSSProperties}>{columns(g)}</div>
       {/* On a phone the buttons are always at the bottom, with the notes to their left and as much room for the gear and the sound button to their right. */}
       {/* (In a narrow window there is no room beside those, so they stay above them.) */}
       <div id="menu-bar" className={cx('flex shrink-0 flex-col items-center gap-3.5 phone:sticky phone:bottom-0 phone:z-1 phone:bg-veil/90 phone:grid phone:w-full phone:grid-cols-[1fr_auto_1fr] phone:gap-3 phone:px-3', !g.touchUi && !g.online && 'max-[1040px]:pb-8 phone:pb-0!' /* (a phone with a keyboard) */)}>
@@ -752,8 +752,8 @@ function playerTag(g: Game, i: number) {
  * The two players' HUD panels. Only the frame is drawn here: the crew and energy
  * bars, the dimmed ability labels and the "dead" fade change every frame, so
  * Game.updateHud writes those straight into the page and React leaves them alone.
+ * `low`: under the How to play button, which the pause screen has in the corner.
  */
-/** `low`: under the How to play button, which the pause screen has in the corner. */
 function Hud({ g, hidden, low }: GameProps & { hidden: boolean; low: boolean }) {
   // New labels come up dimmed if they should be, not a frame later.
   useLayoutEffect(() => g.updateAbilityLabels());

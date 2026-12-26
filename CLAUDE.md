@@ -51,7 +51,8 @@ adding to that file or writing a helper of your own.
 - **What only one mode does** (how it starts, what comes after a fight, who won, its own keys): its file in `src/modes/`, on `GameMode` (`mode.ts` there), not `MatchFlow`.
   How it looks (its part of the menu, the screen between two fights, the result and its buttons): `ModeScreens` (`src/mode-ui.ts`), in its own `src/*-ui.tsx`.
 - **New way to play:** those two files, a `ModeId` (`src/modes/mode.ts`), the object in `MatchFlow` and its line in `picked`, and its line in `src/mode-screens.ts`. A tab of
-  its own on the menu also takes a `Mode` (`src/modes.ts`). Online, also what `beginMatch` (`src/online.ts`) does for it.
+  its own on the menu also takes a `Mode`, with its place in `MODES` and, if it is never online, in `isOnlineMode` (`src/modes.ts`). Online, also a `MatchMode`
+  (`src/protocol.ts`) and what `beginMatch` (`src/online.ts`) does for it.
 - **Computer pilot:** `src/ai.ts`. Give a new threshold a named constant at the
   top of the file.
 - **Pilots written by others** (AI models): `pilots/README.md`. Their code only ever runs in the sandbox of `src/guest-pilot.ts`. What they

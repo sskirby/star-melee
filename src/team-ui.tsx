@@ -100,7 +100,7 @@ function Teams({ g }: GameProps) {
 
 export const TEAM_SCREENS: ModeScreens = {
   intro: () => 'Each player gets a random team of ships whose balance scores fit their budget. Keep the ships you like, and New team redraws the rest. The winner of each duel stays in, with the crew it has left, and faces the other team\'s next ship.',
-  Columns: ({ g }) => g.picks.map((_, i) => <PlayerColumn key={i} g={g} i={i} list={<OwnTeam g={g} i={i} />} />),
+  columns: (g) => g.picks.map((_, i) => <PlayerColumn key={i} g={g} i={i} list={<OwnTeam g={g} i={i} />} />),
   menuNews: playersNews,
   tapHint: () => TEAM_TAP_HINT,
   Between,
