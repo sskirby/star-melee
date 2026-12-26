@@ -289,16 +289,30 @@ export const chargedShare = ({ ab, t }: NonNullable<Ship['charging']>): number =
 /** How far the glow of the beam this ship is charging destroys things (glowRadius) by now: 0 if it has none. */
 export const glowReach = ({ charging }: Ship): number => (charging ? charging.ab.glowRadius * (GLOW_START + (1 - GLOW_START) * chargedShare(charging)) : 0);
 
-/** The glow of a charging beam (glowRadius) destroys the enemy shots and drones that touch it. Bombs go off. */
+/**
+ * The energy a glow takes to stop this shot or drone (glowCost): for each crew it would have cost, or for one crew if it does
+ * something else. A bomb or a flak shell costs nothing, as it isn't stopped: it goes off there. Nor does a hit that a shot lives through (hitPoints).
+ */
+const priceToStop = (e: Projectile | Drone, glowCost: number): number =>
+  (e.kind === 'projectile' && (e.explode || e.flak || e.hitPoints > 1) ? 0 : glowCost * Math.max(1, e.kind === 'drone' ? e.crew : e.damage));
+
+/** The glow of a charging beam (glowRadius) destroys the enemy shots and drones that touch it, for as long as the ship has the energy (glowCost). Bombs go off. */
 export function glowsBurn(world: World): void {
   const glowing = world.ships.filter((s) => s.alive && glowReach(s) > 0);
   if (!glowing.length) return;
   together(world, () => {
     for (const s of glowing) {
-      const reach = glowReach(s), at = world.arena.pointFrom(s, s.angle, GLOW_AT * s.r);
-      const burns = (e: Projectile | Drone) => e.owner.side !== s.side && world.arena.distance(at, e) <= reach + e.r;
+      const reach = glowReach(s), { glowCost } = s.charging!.ab, at = world.arena.pointFrom(s, s.angle, GLOW_AT * s.r);
+      /** Does it burn this up? Then the ship has paid for it. */
+      const burns = (e: Projectile | Drone): boolean => {
+        if (!e.alive || e.owner.side === s.side || world.arena.distance(at, e) > reach + e.r) return false;
+        const price = priceToStop(e, glowCost);
+        if (price > s.energy) return false;
+        if (price > 0) world.useEnergy(s, price);
+        return true;
+      };
       for (const p of world.projectiles) if (isLoose(p) && burns(p)) shootDown(world, p);
-      for (const d of world.drones) if (d.alive && burns(d)) killDrone(world, d, true);
+      for (const d of world.drones) if (burns(d)) killDrone(world, d, true);
     }
   });
 }

@@ -11,7 +11,7 @@ import { applyStatus } from '../src/sim/ships.ts';
 import { World } from '../src/sim.ts';
 import type { Ship, SimEvent } from '../src/sim.ts';
 import { hashWorld, loadWorld, saveWorld } from '../src/netstate.ts';
-import type { Ability, Input, ShipConfig, Slot } from '../src/types.ts';
+import type { Ability, Input, ProjectileAbility, ShipConfig, Slot } from '../src/types.ts';
 import { courseOf } from '../src/motion.ts';
 import { goesAllRound } from '../src/abilities/projectile.ts';
 import { shootDown, spawnProjectile } from '../src/sim/projectiles.ts';
@@ -86,7 +86,7 @@ test('a short press of a lance stops a shot for a little energy, though it could
   holds(0.05);
   w.step([{}]);
   assert.deepEqual([shot.alive, s.crew, s.charging], [false, s.cfg.crew, null]);
-  assert.ok(s.energy > 4 - ab.energyCost * 0.12, `${s.energy} left`);
+  assert.ok(s.energy > 4 - ab.energyCost * 0.12 - ab.glowCost * shot.damage, `${s.energy} left`);
 });
 
 test('a charge that runs the battery dry is lost, and a key still held starts another only with the energy for all of it', () => {
@@ -157,6 +157,7 @@ test('the glow of a charging lance destroys the enemy shots, missiles and drones
   /** How many shots and drones are left of these, put down level with the glow's middle and this far beside it: a bolt, a missile and a drone. */
   const leaves = (aside: number, owner: Ship, keys: Partial<Input>) => {
     w.projectiles = []; w.drones = [];
+    s.energy = s.cfg.energy.max;
     const at = { x: nose, y: s.y + aside };
     for (const ab of [bolt, missile]) spawnProjectile(w, owner, { ...at, angle: radians(0), speed: 0, vx: 0, vy: 0, ab, ability: ab }).homing = null;
     const { cfg } = owner;
@@ -171,6 +172,7 @@ test('the glow of a charging lance destroys the enemy shots, missiles and drones
   assert.deepEqual(leaves(glowRadius, t, {}), [2, 1], 'no glow');
   w.step([held]);
   assert.equal(leaves(glowRadius, t, held)[0], 2, 'still small');
+  w.projectiles = [];
   holds(0.6);
   assert.deepEqual(leaves(glowRadius, t, held), [0, 0], 'charged');
   assert.deepEqual(leaves(glowRadius * 6, t, held), [2, 1], 'out of its reach');
@@ -179,6 +181,32 @@ test('the glow of a charging lance destroys the enemy shots, missiles and drones
   assert.deepEqual(leaves(glowRadius, t, held), [0, 0], 'for as long as it is held');
   leaves(glowRadius, t, {});
   assert.deepEqual(leaves(glowRadius, t, {}), [2, 1], 'let go');
+});
+
+test('the glow of a lance takes energy for each crew it saves, and lets through what the ship can\'t pay for', () => {
+  const { w, s, t, ab, holds } = lance();
+  const { glowCost } = ab, regen = s.cfg.energy.regenPerSecond * w.dt;
+  assert.equal(glowCost, 2);
+  holds(0.6);
+  /** What stopping shots of these abilities, with this much energy, takes, and how many are left of them. */
+  const stopping = (energy: number, ...shots: ProjectileAbility[]) => {
+    w.projectiles = [];
+    for (const shot of shots) spawnProjectile(w, t, { x: s.x + s.r * 1.1 + 20 /* clear of the hull */, y: s.y, angle: radians(0), speed: 0, vx: 0, vy: 0, ab: shot, ability: shot }).homing = null;
+    s.energy = energy;
+    w.step([{ primary: true }]);
+    assert.ok(s.charging, 'the lance stays charged');
+    return { took: Math.round((energy + regen - s.energy) * 1e6) / 1e6, left: w.projectiles.length };
+  };
+  const shot = (ship: string, slot: Slot = 'primary') => ability(byId(ship), slot, 'projectile');
+  const bolt = shot('starwing_brawler'), missile = shot('stasis_warden');
+  assert.deepEqual([bolt.damage, missile.damage], [2, 3]);
+  assert.deepEqual(stopping(20, bolt), { took: 4, left: 0 });
+  assert.deepEqual(stopping(20, bolt, missile), { took: 10, left: 0 });
+  assert.deepEqual(stopping(3, bolt), { took: 0, left: 1 }, 'not enough');
+  assert.deepEqual(stopping(5, missile, bolt), { took: 4, left: 1 }, 'enough for the smaller one');
+  assert.deepEqual(stopping(20, { ...bolt, damage: 0 }), { took: 2, left: 0 }, 'no damage counts as one crew');
+  assert.deepEqual(stopping(20, { ...bolt, hitPoints: 2 }), { took: 0, left: 1 }, 'only worn down');
+  assert.equal(stopping(0, shot('nova_ascendant', 'secondary')).left, 0, 'a bomb goes off all the same');
 });
 
 test('the glow of a lance spares what an ally launched, reaches across the edge of the arena, and sets bombs off', () => {
