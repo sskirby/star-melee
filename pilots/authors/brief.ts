@@ -6,14 +6,14 @@ import { matchInfo, pilotView } from '../../src/pilot-view.ts';
 import { MAX_CODE, STEPS_PER_DECISION } from '../../src/guest-pilot.ts';
 import { loadRoster } from '../../tools/fights.ts';
 import { MAX_SECONDS, PRACTICE_SHIPS, type Result } from '../bouts.ts';
-import { PRACTICE_ARENAS, ROUNDS } from './contestants.ts';
+import { MOST_WRITTEN, PRACTICE_ARENAS, ROUNDS } from './contestants.ts';
 import { isTooLong, type Round } from './entries.ts';
 
 const read = (file: string) => readFile(new URL(`../../${file}`, import.meta.url), 'utf8');
 
 const HOW_TO_ANSWER = 'Answer with the whole program in one ```js block, every time: it replaces the one before.';
 
-export async function brief(mostWritten: number): Promise<string> {
+export async function brief(): Promise<string> {
   const { game, ships } = await loadRoster(), config = (id: string) => ships.find((s) => s.id === id)!;
   const world = new World(game, [config(PRACTICE_SHIPS[0]), config(PRACTICE_SHIPS[0])], { seed: 1 });
   const { ship, enemyShip: _same, ...match } = matchInfo(world, 0, { stepsPerDecision: STEPS_PER_DECISION, seconds: MAX_SECONDS });
@@ -29,7 +29,7 @@ export async function brief(mostWritten: number): Promise<string> {
 
 You get ${ROUNDS} rounds. In each you send a version of your pilot. After each but the last we fly it against the game's own three computer pilots (easy, normal and hard) in the practice ships: ${PRACTICE_ARENAS} arenas against each of the three, new ones every round, and each flown from both places, which makes ${PRACTICE_ARENAS * 6} fights. Then we tell you how it went, with what your pilot logged. The version you send last is the one that counts, or, if it can't be loaded or is disqualified, the last one before it that can fly. It is rated in fights against the pilots of all the other models and the computer pilots, in ships you haven't seen. Their abilities are of the same types as those of the practice ships, but may use other fields.
 
-${HOW_TO_ANSWER} An answer may have ${mostWritten} tokens, your thinking included, so leave enough of them for the program. If it has no program in it, the round is lost and an earlier program stays.
+${HOW_TO_ANSWER} An answer may have ${MOST_WRITTEN} tokens, your thinking included, so leave enough of them for the program. If it has no program in it, the round is lost and an earlier program stays.
 
 Below are the guide for pilots, what the fields of ships and abilities mean, the practice ships, and an example of what a pilot is told.
 

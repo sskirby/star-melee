@@ -25,7 +25,7 @@ reached, or a round fails for everybody, what there is by then is rated. The oth
 ## What it costs
 
 `--cap` is the most that the whole folder may cost, in dollars. Before each question the most that it can cost is set aside,
-and a question that doesn't fit isn't asked. A question that failed halfway counts in full, as nobody says what it cost, and
+and a question that doesn't fit isn't asked. A question that broke off halfway counts in full, as nobody says what it cost, and
 so does one that was out when the program was stopped.
 
 ## The parts
@@ -41,6 +41,6 @@ so does one that was out when the program was stopped.
 | The folder of a run | `entries.ts` |
 
 - All models get the same brief, the same reports, the same rounds, and are asked to think equally hard.
-- An answer may have 128,000 tokens, or 64,000 from Google's models, as Gemini Helium can't write more.
+- An answer may have 128,000 tokens. Google's models write up to 65,536 for one request, so they are asked to go on.
 - The arenas of the practice fights are new every round, and the same for everybody.
 - If a model refuses, its round is lost. No other model answers for it.
