@@ -1,3 +1,4 @@
+import { seated } from './arena.ts';
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { loadConfig } from '../src/config.ts';
@@ -132,13 +133,13 @@ test('duplicates only when allowed, and spaced out by duplicateGap', () => {
 
 test('the survivor keeps its damage and faces the next ship', () => {
   const m = new TeamMatch([['a1', 'a2'], ['b1', 'b2', 'b3']], rules);
-  assert.deepEqual(m.nextDuel(), { ids: ['a1', 'b1'], crew: [null, null], energy: [null, null] });
+  assert.deepEqual(m.nextDuel(), [{ id: 'a1', crew: null, energy: null }, { id: 'b1', crew: null, energy: null }]);
   assert.equal(m.record({ crew: [5, 0] }).winner, 0);
-  assert.deepEqual(m.nextDuel().ids, ['a1', 'b2']);
-  assert.deepEqual(m.nextDuel().crew, [5, null]);
+  assert.deepEqual(m.nextDuel().map((s) => s.id), ['a1', 'b2']);
+  assert.deepEqual(m.nextDuel().map((s) => s.crew), [5, null]);
   m.record({ crew: [0, 3] });
-  assert.deepEqual(m.nextDuel().ids, ['a2', 'b2']);
-  assert.deepEqual(m.nextDuel().crew, [null, 3]);
+  assert.deepEqual(m.nextDuel().map((s) => s.id), ['a2', 'b2']);
+  assert.deepEqual(m.nextDuel().map((s) => s.crew), [null, 3]);
   assert.equal(m.over, false);
   assert.equal(m.remaining(0), 1);
   m.record({ crew: [0, 2] });
@@ -150,7 +151,7 @@ test('the survivor keeps its damage and faces the next ship', () => {
 test('mutual destruction brings in both next ships, and can draw the battle', () => {
   const m = new TeamMatch([['a1', 'a2'], ['b1', 'b2']], rules);
   assert.equal(m.record({ crew: [0, 0] }).winner, -1);
-  assert.deepEqual(m.nextDuel().ids, ['a2', 'b2']);
+  assert.deepEqual(m.nextDuel().map((s) => s.id), ['a2', 'b2']);
   m.record({ crew: [0, 0] });
   assert.equal(m.over, true);
   assert.equal(m.winner, -1);
@@ -159,21 +160,21 @@ test('mutual destruction brings in both next ships, and can draw the battle', ()
 test('survivorKeepsCrew false heals the survivor; survivorKeepsEnergy carries energy', () => {
   const healed = new TeamMatch([['a'], ['b1', 'b2']], { ...rules, survivorKeepsCrew: false });
   healed.record({ crew: [4, 0], energy: [3, 0] });
-  assert.deepEqual(healed.nextDuel().crew, [null, null]);
-  assert.deepEqual(healed.nextDuel().energy, [null, null]);
+  assert.deepEqual(healed.nextDuel().map((s) => s.crew), [null, null]);
+  assert.deepEqual(healed.nextDuel().map((s) => s.energy), [null, null]);
   const drained = new TeamMatch([['a'], ['b1', 'b2']], { ...rules, survivorKeepsEnergy: true });
   drained.record({ crew: [4, 0], energy: [3, 0] });
-  assert.deepEqual(drained.nextDuel().energy, [3, null]);
+  assert.deepEqual(drained.nextDuel().map((s) => s.energy), [3, null]);
 });
 
 test('a world can start ships with carried-over crew and energy', () => {
-  const w = new World(quiet, [ships[0], ships[1]], { seed: 1, crew: [3, null], energy: [1, null] });
+  const w = new World(quiet, seated([ships[0], ships[1]], { crew: [3, null], energy: [1, null] }), { seed: 1 });
   assert.equal(w.ships[0].crew, 3);
   assert.equal(w.ships[0].energy, 1);
   assert.equal(w.ships[1].crew, ships[1].crew);
   assert.equal(w.ships[1].energy, ships[1].energy.max);
   // A mod's or another player's odd numbers are held to what the ship can have.
-  const odd = new World(quiet, [ships[0], ships[1]], { seed: 1, crew: [0, 999], energy: [-5, 999] });
+  const odd = new World(quiet, seated([ships[0], ships[1]], { crew: [0, 999], energy: [-5, 999] }), { seed: 1 });
   assert.deepEqual(odd.ships.map((s) => s.crew), [1, ships[1].crewMax ?? ships[1].crew]);
   assert.deepEqual(odd.ships.map((s) => s.energy), [0, ships[1].energy.max]);
 });
@@ -184,14 +185,14 @@ test('a whole AI team battle runs to the end', () => {
   const m = new TeamMatch(teams, rules);
   /** Fights the next duel until it is over. Two pilots can circle each other for ever, so it starts again from another seed if they do. */
   const fight = () => {
-    const { ids, crew, energy } = m.nextDuel();
+    const seats = m.nextDuel().map(({ id, crew, energy }) => ({ ship: byId(id), crew, energy }));
     for (let seed = 100 + m.duels.length; seed < 1000; seed += 100) {
-      const w = new World(quiet, ids.map(byId), { seed, crew, energy });
+      const w = new World(quiet, seats, { seed });
       const pilots = w.ships.map((s) => new AIPilot(w, s));
       for (let i = 0; i < 180 / w.dt && !w.over; i++) { w.step(pilots.map((p) => p.update())); w.events.length = 0; }
       if (w.over) return w;
     }
-    throw new Error(`${ids.join(' vs ')} never finishes`);
+    throw new Error(`${seats.map((s) => s.ship.id).join(' vs ')} never finishes`);
   };
   while (!m.over) {
     const w = fight();

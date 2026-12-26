@@ -200,7 +200,7 @@ test('the pictures of explosions are made once, and the next renderer goes on wi
   // They are on the GPU already, not waiting for the first explosion.
   expect(await first.evaluate((p) => p.puffs.map((t) => (window.kirbyMelee.renderer.gl.properties.get(t) as { __version?: number }).__version === t.version))).toEqual([true, true, true]);
   const freed = await first.evaluateHandle((p) => { const freed = { n: 0 }; for (const t of [...p.puffs, p.ring]) t.addEventListener('dispose', () => { freed.n++; }); return freed; });
-  await page.evaluate(() => { const k = window.kirbyMelee; k.useGameConfig({ ...k.config, game: structuredClone(k.config.game) }); k.newWorld(k.config.ships.slice(0, 2), [false, false], 1); });
+  await page.evaluate(() => { const k = window.kirbyMelee; k.useGameConfig({ ...k.config, game: structuredClone(k.config.game) }); k.newWorld(k.config.ships.slice(0, 2).map((ship) => ({ ship })), 1); });
   await drawn();
   expect(await first.evaluate((p) => window.kirbyMelee.renderer.explosions.pictures === p)).toBe(true);
   expect(await look()).toEqual(made);

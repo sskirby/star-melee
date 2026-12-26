@@ -181,7 +181,7 @@ test('nobody takes over anything if the crew flies, nor a rebel\'s ship, nor aft
   assert.deepEqual(flown(), ['P1', 'P2', 'crew']);
 
   const rebels = await battle();
-  Object.assign(rebels.world, { joins: [undefined, undefined, 1] });
+  Object.assign(rebels.world.seats[2], { joins: 1 });
   lose(rebels.world, 1);
   rebels.p.tick(300);
   assert.deepEqual(rebels.flown(), ['P1', 'P2', 'crew']);

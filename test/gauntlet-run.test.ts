@@ -240,10 +240,10 @@ test('each fight has the crew, pilot, hazards and seed the run says, whatever th
   game.setMode('gauntlet');
   game.choose(0, TALON);
   const seen: unknown[] = [], newWorld = game.newWorld.bind(game);
-  game.newWorld = (ships, humans, seed, start) => { seen.push([ships.map((s) => s.id), humans, seed, start]); newWorld(ships, humans, seed, start); };
+  game.newWorld = (seats, seed, start) => { seen.push([seats.map(({ ship, ...seat }) => ({ id: ship.id, ...seat })), seed, start]); newWorld(seats, seed, start); };
   game.startMatch({ seed: 21 });
   const run = game.gauntlet!;
-  const said = () => [[run.ship.id, run.fight.ship.id], [true, false], run.fight.seed, { crew: [run.crew, null], skills: ['normal', run.fight.skill], hazards: run.fight.hazards }];
+  const said = () => [[{ id: run.ship.id, crew: run.crew, human: true }, { id: run.fight.ship.id, skill: run.fight.skill }], run.fight.seed, { hazards: run.fight.hazards }];
   const want = [said()];
   win(p, 4);
   game.chooseOffer(run.offers.findIndex((o) => 'upgrade' in o && !o.upgrade.multiply?.crew));

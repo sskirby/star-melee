@@ -1,0 +1,47 @@
+// A seat in a fight: one place in it, with the ship that starts there and all that is said of that place and of nobody else's.
+// A fight is built from a list of them (`new World`, FightSetup), and everything that goes by a ship's number, `Ship.player`, goes by the place of its seat in that list.
+// Whoever makes a fight says who sits where here, whole, so that nothing about one ship can end up with another.
+// No DOM, so the tests and tools run it in Node.
+
+import { starters } from './sides.ts';
+import type { Skill } from './skill.ts';
+import type { FittedShip, ShipConfig } from './types.ts';
+
+export interface Seat {
+  /** The ship that starts here: the first of several, with `reserves` or a team's fleet (WorldOptions.teamFleets). */
+  ship: FittedShip;
+  /** A person flies it (default: the computer does). */
+  human?: boolean;
+  /** How well the computer flies it, when it does (default normal). */
+  skill?: Skill;
+  /** What its player is called (default: nothing of their own). */
+  name?: string;
+  /** Which side it fights for (default: one of its own, whose number is its place in the list). Either every seat says so or none. */
+  side?: number;
+  /** The crew it starts with (null or missing = full), used by team battles to carry damage over... */
+  crew?: number | null;
+  /** ...and the energy. */
+  energy?: number | null;
+  /** The ships that its player has after the first, which come through a gate one by one as they lose them (default: none). */
+  reserves?: readonly ShipConfig[];
+  /** When the ship comes in, through a gate, in seconds from the start (default: it is there at once). For teams that share their ships. */
+  arrives?: number;
+  /**
+   * Its player brings a ship of their own to a team that shares its ships, and only that one. It comes through a gate beside
+   * their side's first ship when the enemy's flagship gets to this phase (src/sim/flagship.ts). Missing for all others.
+   */
+  joins?: number;
+  /** There is no ship here yet: one comes in when it is called (src/ark-help.ts). For a team that shares its ships. */
+  empty?: boolean;
+}
+
+/** Someone's seat, or just a ship: then there is nothing else to say of it. */
+export type Seated = Seat | FittedShip;
+
+const isSeat = (s: Seated): s is Seat => 'ship' in s;
+export const seatOf = (s: Seated): Seat => (isSeat(s) ? s : { ship: s });
+
+/** The seats of teams that share their ships: each player starts in the first of their side's fleet, in the order of its players. */
+export function teamSeats(fleets: readonly (readonly FittedShip[])[], sides: readonly number[]): (Seat & { side: number })[] {
+  return starters(fleets, sides).map((ship, i) => ({ ship, side: sides[i] }));
+}

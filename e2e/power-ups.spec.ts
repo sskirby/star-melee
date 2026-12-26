@@ -64,7 +64,7 @@ test('in a melee, a player\'s ship out of view is pointed to by name, in their c
     const k = window.kirbyMelee, { ships } = k.config;
     k.setRendering(false);
     k.startMatch({ ships: ['red_marlin', 'bastion_carrier'], humans: [true, true], seed: 5 });
-    k.newWorld(ships.slice(0, 4), [true, false, false, false], 5);
+    k.newWorld(ships.slice(0, 4).map((ship, i) => ({ ship, human: !i })), 5);
     k.fightCrowd = [0, 1, 2, 3].map(() => ({ ...k.pair[0] }));
     k.beginPlaying();
   });
@@ -108,7 +108,7 @@ for (const [where, phone, viewport] of [['a computer', false, { width: 1280, hei
     const fight = (n: number, practice = false) => page.evaluate(([n, practice]) => {
       const k = window.kirbyMelee, { ships } = k.config;
       k.toastText = null;
-      k.newWorld(ships.slice(0, n), Array.from({ length: n }, (_, i) => !i), 5, { practice });
+      k.newWorld(ships.slice(0, n).map((ship, i) => ({ ship, human: !i })), 5, { practice });
       k.fightCrowd = n > 2 ? Array.from({ length: n }, () => ({ ...k.pair[0] })) : null;
       k.beginPlaying();
       for (const s of k.world!.ships) s.boost = { what: k.config.game.powerUps.kinds[1], t: 9, duration: 9 };

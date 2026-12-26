@@ -2,6 +2,7 @@
 // how computers go about it, and what the campaign makes of it.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
+import { teamSeats } from '../src/seats.ts';
 import { AIPilot } from '../src/ai.ts';
 import { Campaign } from '../src/campaign.ts';
 import { battleResult, hexInfo, holdText, optionText, outcomeText } from '../src/campaign-words.ts';
@@ -9,7 +10,6 @@ import { loadConfig } from '../src/config.ts';
 import { hashWorld, loadWorld, saveWorld } from '../src/netstate.ts';
 import { hexDistance } from '../src/hex.ts';
 import { questsOf, stepOf } from '../src/quests.ts';
-import { starters } from '../src/sides.ts';
 import { World, bodiesIn, type WorldOptions } from '../src/sim.ts';
 import { damageShip } from '../src/sim/damage.ts';
 import { goalOf, shareOfPush, towerOf } from '../src/sim/tug.ts';
@@ -26,7 +26,7 @@ const A = byId('iron_swarm'), B = byId('chrome_raider'), SIDES = [0, 0, 1, 1], G
 
 /** Two against two with a wreck between them. Nobody is hurt, unless they are to be. */
 function battle({ falls = false, rules = weightless as GameConfig, seed = 2, teamFleets = [[A, B], [B, A]] as ShipConfig[][], ...more }: WorldOptions & { falls?: boolean; rules?: GameConfig; teamFleets?: ShipConfig[][] } = {}): World & { hulk: Hulk } {
-  const w = new World(rules, starters(teamFleets, SIDES), { seed, sides: SIDES, teamFleets, tug: { side: 0, spec, ...(falls ? { falls } : {}) }, ...more });
+  const w = new World(rules, teamSeats(teamFleets, SIDES), { seed, teamFleets, tug: { side: 0, spec, ...(falls ? { falls } : {}) }, ...more });
   for (const s of w.ships) s.invuln = 9999;
   return Object.assign(w, { hulk: w.hulks[0] });
 }
@@ -424,7 +424,7 @@ test('at a place no wreck falls, and what lies in wait in the terrain leaves it 
   const { c } = atWreck(changed({ tug: { falls: true } })), waits = campaign.terrain.find((t) => t.battle?.ambush)!;
   c.state.terrain = [{ kind: waits.id, hexes: [{ ...c.state.ark }] }];
   c.act(0);
-  assert.deepEqual([c.battle!.tug, c.battle!.ambush, c.battle!.arrivals], [{ side: 0, spec }, undefined, undefined]);
+  assert.deepEqual([c.battle!.tug, c.battle!.ambush, c.battle!.seats.some((s) => s.arrives)], [{ side: 0, spec }, undefined, false]);
 });
 
 test('a tow job with a time to last, as a mod may have it, is about that, and is won by beating them too', () => {

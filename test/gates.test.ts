@@ -12,14 +12,14 @@ import { speedOf } from '../src/motion.ts';
 import type { SimEvent } from '../src/entities.ts';
 import type { GameConfig, ShipConfig } from '../src/types.ts';
 import { ability } from './helpers.ts';
-import { byId, calm, config, run, ships, weightless } from './arena.ts';
+import { byId, calm, config, run, ships, weightless, seated } from './arena.ts';
 
 const { waitSeconds, openSeconds, topSpeedFraction, guardSeconds } = config.match.gate;
 const RAIDER = byId('chrome_raider'), MARLIN = byId('red_marlin'), TALON = byId('talon_interceptor');
 
 /** A fight of four, each with these ships after the first, out of each other's way. */
-function four(reserves: ShipConfig[][] = [[MARLIN], [MARLIN], [MARLIN], [MARLIN]], rules: GameConfig = weightless, options: WorldOptions = {}) {
-  return new World(rules, [TALON, RAIDER, TALON, RAIDER], { seed: 3, reserves, ...options });
+function four(reserves: ShipConfig[][] = [[MARLIN], [MARLIN], [MARLIN], [MARLIN]], rules: GameConfig = weightless, { sides, ...options }: WorldOptions & { sides?: number[] } = {}) {
+  return new World(rules, seated([TALON, RAIDER, TALON, RAIDER], { reserves, sides }), { seed: 3, ...options });
 }
 const lose = (w: World, seat: number) => { w.ships[seat].shield = w.ships[seat].invuln = w.ships[seat].arriving = 0; w.damageShip(w.ships[seat], 1000); };
 const copy = (state: WorldState): WorldState => JSON.parse(JSON.stringify(state));
@@ -95,7 +95,7 @@ test('a key that is held through the wait has not been pressed for the new ship'
 
 test('with no enemy in sight the new ship flies round the central body: not into it, and not at a cloaked enemy, which would give it away', () => {
   for (const [what, hide] of [['cloaked', (w: World) => { w.ships[1].cloak = 99; }], ['lost too', (w: World) => { run(w, 0.5); lose(w, 1); }]] as const) {
-    const w = new World(weightless, [TALON, RAIDER], { seed: 3, reserves: [[MARLIN], [MARLIN]] });
+    const w = new World(weightless, seated([TALON, RAIDER], { reserves: [[MARLIN], [MARLIN]] }), { seed: 3 });
     lose(w, 0);
     hide(w);
     while (!w.ships[0].alive) w.step([]);
@@ -105,7 +105,7 @@ test('with no enemy in sight the new ship flies round the central body: not into
 });
 
 test('of two ships that arrive together, each comes out at the other', () => {
-  const w = new World(weightless, [TALON, RAIDER], { seed: 3, reserves: [[MARLIN], [MARLIN]] });
+  const w = new World(weightless, seated([TALON, RAIDER], { reserves: [[MARLIN], [MARLIN]] }), { seed: 3 });
   lose(w, 0); lose(w, 1);
   while (!w.ships[0].alive) w.step([]);
   const [a, b] = w.ships;
@@ -265,7 +265,7 @@ test('without more ships, a fight is what it was', () => {
 
 test('a fight of four with three ships each goes the same way from a copy of it, at any moment', () => {
   const make = () => {
-    const w = new World(config, [ships[0], ships[5], ships[9], ships[14]], { seed: 11, maxBodies: MAX_BODIES, reserves: [[ships[1], ships[2]], [ships[6], ships[7]], [ships[10], ships[11]], [ships[15], ships[16]]] });
+    const w = new World(config, seated([ships[0], ships[5], ships[9], ships[14]], { reserves: [[ships[1], ships[2]], [ships[6], ships[7]], [ships[10], ships[11]], [ships[15], ships[16]]] }), { seed: 11, maxBodies: MAX_BODIES });
     return { w, pilots: w.ships.map((s) => new AIPilot(w, s)) };
   };
   const a = make(), b = make(), seen = new Set<string>();

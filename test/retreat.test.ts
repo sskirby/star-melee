@@ -2,6 +2,7 @@
 // fly into it get away, and the ark falls back.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
+import { teamSeats } from '../src/seats.ts';
 import { Campaign, crewLeft, flewIn } from '../src/campaign.ts';
 import { loadConfig } from '../src/config.ts';
 import { hashWorld, loadWorld, saveWorld } from '../src/netstate.ts';
@@ -13,7 +14,6 @@ import { AIPilot } from '../src/ai.ts';
 import { holdText } from '../src/campaign-words.ts';
 import type { Ship } from '../src/entities.ts';
 import type { GameConfig } from '../src/types.ts';
-import { starters } from '../src/sides.ts';
 import { FULL_TURN, normAngle, radians } from '../src/angles.ts';
 import { byId, calm, run, weightless } from './arena.ts';
 import { openGame } from './bare-game.ts';
@@ -24,7 +24,7 @@ const A = byId('iron_swarm'), B = byId('chrome_raider'), SIDES = [0, 0, 1, 1];
 
 /** Two ships and two more to come against two. */
 function battle(more: WorldOptions = {}, rules: GameConfig = weightless): World {
-  const teamFleets = more.teamFleets ?? [[A, B, B, A], [B, B, A]], w = new World(rules, starters(teamFleets, SIDES), { seed: 2, sides: SIDES, teamFleets, wayOut: campaign.retreat, ...more });
+  const teamFleets = more.teamFleets ?? [[A, B, B, A], [B, B, A]], w = new World(rules, teamSeats(teamFleets, SIDES), { seed: 2, teamFleets, wayOut: campaign.retreat, ...more });
   for (const s of w.ships) s.invuln = 99;
   return w;
 }
@@ -97,7 +97,7 @@ test('who is shot down on the way is lost, and no enemy gets through it', () => 
 
 test('a ship that was on its way in turns back, and the ark can send none', () => {
   const sides = [0, 0, 0, 1, 1], teamFleets = [[A, B, B, A], [B, B, A]];
-  const w = new World(weightless, starters(teamFleets, sides), { seed: 2, sides, teamFleets, wayOut: campaign.retreat, spareSeat: true }), [a, b] = w.ships;
+  const w = new World(weightless, teamSeats(teamFleets, sides).map((s, i) => ({ ...s, empty: i === sides.length - 1 })), { seed: 2, teamFleets, wayOut: campaign.retreat }), [a, b] = w.ships;
   for (const s of w.ships) s.invuln = 99;
   assert.equal(w.ships.filter((s) => s.onCall === 'free').length, 1);
   b.invuln = 0;
@@ -307,8 +307,8 @@ test('nor does it jump when it would have, with an enemy in sight that looks awa
 });
 
 test('a snapshot has it, and so has a replay, at the same moment', () => {
-  const options = { seed: 2, sides: SIDES, teamFleets: [[A, B, B, A], [B, B, A]], wayOut: campaign.retreat }, start = starters(options.teamFleets, SIDES);
-  const world = new World(calm, start, options), recording = new Recording({ game: calm, ships: start, humans: [true, true, true, true], options }, world);
+  const options = { seed: 2, teamFleets: [[A, B, B, A], [B, B, A]], wayOut: campaign.retreat }, seats = teamSeats(options.teamFleets, SIDES).map((s) => ({ ...s, human: true }));
+  const world = new World(calm, seats, options), recording = new Recording({ game: calm, seats, options }, world);
   for (let i = 0; i < 600; i++) {
     if (i === 90) assert.ok(recording.callWayOut());
     const inputs = world.ships.map(() => ({ thrust: i % 3 === 0 }));
@@ -408,7 +408,7 @@ test('the headline is about the convoy that got through, or the fleet that was l
 
   // (Rebels who joined in are no ships of the fleet.)
   const q = await flown(), [a, ...rest] = q.world.ships;
-  Object.assign(q.world, { joins: [1] });
+  Object.assign(q.world.seats[0], { joins: 1 });
   q.p.game.retreat();
   wayOutOf(q.world, 0)!.t = 0;
   for (const s of rest) if (s.side === 0) { s.invuln = 0; q.world.damageShip(s, 9999); }

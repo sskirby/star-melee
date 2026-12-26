@@ -1093,7 +1093,7 @@ function betweenNote(g: Game): string {
 }
 
 /** The ships of the next duel of a team battle. */
-const nextShips = (g: Game): string[] => g.teamMatch?.nextDuel().ids.map((id) => g.ship(id).name) ?? [];
+const nextShips = (g: Game): string[] => g.teamMatch?.nextDuel().map(({ id }) => g.ship(id).name) ?? [];
 
 /** Between duels online: that Esc, just tapped, has to be held. */
 const leaveHintNote = (g: Game): string => (g.online && g.leaveHint && !g.parted && !g.online.mayStopWaiting ? 'Hold Esc to leave.' : '');
@@ -1347,7 +1347,7 @@ function CrowdHud({ g, hidden, low, labelled }: GameProps & { hidden: boolean; l
   const { teamed } = g.world!, box = (i: number, onRight: boolean, first: boolean) => {
     const ship = ships[i], small = !own.includes(i);
     return (
-      <HudPanel key={i} i={i} color={g.colors[i]} right={onRight} small={small} spare={!!g.world!.joins?.[i]}>
+      <HudPanel key={i} i={i} color={g.colors[i]} right={onRight} small={small} spare={!!g.world!.seats[i].joins}>
         <div className="flex items-baseline gap-x-1.5 phone:text-2xs">
           <span className={cx('min-w-0 flex-1 truncate', onRight && 'order-2')}><span className="font-bold text-(--pc)">{othersName(g, i) || `P${g.playerAt(i) + 1}`}{small && playerTag(g, i)}</span> <span className={cx('ship', small && 'text-2xs phone:[display:none]')}>{ship.cfg.name}</span>{!small && <span className="phone:[display:none]">{playerTag(g, i)}</span>}</span>
           {(!teamed || first) && <ShipsLeft g={g} i={i} />}

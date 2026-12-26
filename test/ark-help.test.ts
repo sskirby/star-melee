@@ -2,13 +2,13 @@
 // of the reserve early, called with a key while the fight goes on.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
+import { teamSeats, type Seat } from '../src/seats.ts';
 import { AIPilot } from '../src/ai.ts';
 import { degrees, toRadians } from '../src/angles.ts';
 import { canHelp, crewCallsFor, HELP_KINDS, nextInReserve, sendHelp } from '../src/ark-help.ts';
 import { Campaign, crewLeft, flewIn } from '../src/campaign.ts';
 import { hashWorld } from '../src/netstate.ts';
 import { Recording, Replay } from '../src/replay.ts';
-import { starters } from '../src/sides.ts';
 import { World } from '../src/sim.ts';
 import { loadConfig } from '../src/config.ts';
 import { framed } from '../src/framing.ts';
@@ -23,8 +23,9 @@ const A = byId('iron_swarm'), B = byId('chrome_raider'), C = byId('talon_interce
 
 /** Ships of the ark against two of the Dominion, three seats at most on its side: a fourth ship is in reserve. */
 function battle(ours = [A, B, C, A], rules = weightless) {
-  const spareSeat = ours.length > 3, sides = [...ours.slice(0, 3).map(() => 0), 1, 1, ...(spareSeat ? [0] : [])], teamFleets = [ours, [B, B]];
-  const w = new World(rules, starters(teamFleets, sides), { seed: 2, sides, teamFleets, spareSeat });
+  const teamFleets = [ours, [B, B]], seats: Seat[] = teamSeats(teamFleets, [...ours.slice(0, 3).map(() => 0), 1, 1]);
+  if (ours.length > 3) seats.push({ ship: ours[3], side: 0, empty: true });
+  const w = new World(rules, seats, { seed: 2, teamFleets });
   for (const s of w.ships) s.invuln = 0;
   return w;
 }
@@ -110,9 +111,9 @@ test('a crew that flies by itself calls for a crate at half its people', () => {
 
 test('a replay has the ark\'s help in it at the same moment, also after a jump back', () => {
   for (const kind of HELP_KINDS) {
-    const sides = [0, 0, 0, 1, 1, 0], options = { sides, teamFleets: [[A, B, C, A], [B, B]], spareSeat: true };
-    const setup = { game: config, ships: starters(options.teamFleets, sides), humans: sides.map((_, i) => !i), options, help };
-    const world = new World(config, setup.ships, { ...options, seed: 7 }), recording = new Recording(setup, world);
+    const options = { teamFleets: [[A, B, C, A], [B, B]] }, seats = teamSeats(options.teamFleets, [0, 0, 0, 1, 1, 0]).map((s, i) => ({ ...s, human: !i, empty: i === 5 }));
+    const setup = { game: config, seats, options, help };
+    const world = new World(config, seats, { ...options, seed: 7 }), recording = new Recording(setup, world);
     const pilots = world.ships.map((s, i) => (i ? new AIPilot(world, s) : null));
     const play = (steps: number) => {
       for (let i = 0; i < steps; i++) {
@@ -350,8 +351,8 @@ test('there is no help in a quest\'s duel, and none before "Go!"', async () => {
   const card = campaign.quests.list.find((q) => q.id === 'last-duel')!, step = card.steps.findIndex((s) => s.fight);
   c.state.quests = [{ id: card.id, ship: 'kharr_raptor', step, at: { ...c.state.ark }, until: 99, guards: [] }];
   assert.ok(c.fightFor(c.state.quests[0]) !== false);
-  const { help: none, spareSeat, sides } = c.battle!;
-  assert.deepEqual([none, spareSeat, sides], [undefined, undefined, [0, 1]]);
+  const { help: none, seats } = c.battle!;
+  assert.deepEqual([none, seats.map((s) => [s.side, s.empty])], [undefined, [[0, undefined], [1, undefined]]]);
 
   const { p } = await flown();
   p.game.startsIn = 1;

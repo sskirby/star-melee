@@ -2,11 +2,12 @@
 // and who has won (src/sides.ts, src/sim/gates.ts). Who is a friend: test/sides.test.ts. The menu around it: test/team-melee.test.ts.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
+import { teamSeats } from '../src/seats.ts';
 import { World, type WorldOptions } from '../src/sim.ts';
 import { AIPilot } from '../src/ai.ts';
 import { hashWorld, loadWorld, saveWorld, type WorldState } from '../src/netstate.ts';
 import { shipAfter, shipsToCome } from '../src/sim/gates.ts';
-import { fightColors, starters, TEAMS } from '../src/sides.ts';
+import { fightColors, TEAMS } from '../src/sides.ts';
 import type { GameConfig, ShipConfig } from '../src/types.ts';
 import { byId, config, run, weightless } from './arena.ts';
 
@@ -16,7 +17,7 @@ const [A, B, C, D, E] = ['chrome_raider', 'red_marlin', 'talon_interceptor', 'kh
 /** Players on these sides, with these ships for the two teams. */
 function teams(sides: number[], blue: ShipConfig[], orange: ShipConfig[], rules: GameConfig = weightless, options: WorldOptions = {}): World {
   const teamFleets = [blue, orange];
-  return new World(rules, starters(teamFleets, sides), { seed: 3, sides, teamFleets, ...options });
+  return new World(rules, teamSeats(teamFleets, sides), { seed: 3, teamFleets, ...options });
 }
 const lose = (w: World, ...players: number[]) => { for (const i of players) { const s = w.ships[i]; s.shield = s.invuln = s.arriving = 0; w.damageShip(s, 1000); } };
 const flying = (w: World) => w.ships.map((s) => (s.alive ? s.cfg.id : ''));

@@ -1,7 +1,7 @@
 // The claw on a chain (src/sim/claw.ts): out and back, and what it brings home.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { duel, run, still, weightless, withAbility } from './arena.ts';
+import { duel, run, still, weightless, withAbility, seated } from './arena.ts';
 import { ability } from './helpers.ts';
 import { courseOf, speedOf } from '../src/motion.ts';
 import { degrees, FULL_TURN, normAngle, radians, toRadians } from '../src/angles.ts';
@@ -148,7 +148,7 @@ test('a claw destroys every enemy shot and drone it touches, on its way out, hom
 });
 
 test('a claw leaves its own side alone: its ship\'s drones, and a partner\'s shots and drones', () => {
-  const w = new World(weightless, ['scrap_krusha', 'bastion_carrier', 'talon_interceptor'].map(byId), { seed: 2, sides: [0, 1, 0] }), [s, t, partner] = w.ships;
+  const w = new World(weightless, seated(['scrap_krusha', 'bastion_carrier', 'talon_interceptor'].map(byId), { sides: [0, 1, 0] }), { seed: 2 }), [s, t, partner] = w.ships;
   Object.assign(s, { x: 0, y: 900, vx: 0, vy: 0 }); Object.assign(t, { x: -900, y: -900 }); Object.assign(partner, { x: 900, y: -900 });
   assert.ok(w.useAbility(s, 'secondary'));
   const [claw] = w.projectiles;

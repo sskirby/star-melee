@@ -41,13 +41,13 @@ test('a fight starts with both ships on one side, each with its own crew and upg
   run.record([7, 5]);
   const repairs = run.runs.map((r) => (r.offers[0] as { repair: number }).repair);
   take(run, 1, 0);
-  const { ships: flown, crew, skills, sides, teamFleets, hazards, seed } = run.start, { fight } = run;
+  const { seats, teamFleets, hazards, seed } = run.start, { fight } = run, flown = seats.map((s) => s.ship);
   assert.deepEqual(flown, [run.runs[0].ship, run.runs[1].ship, ...fight.ships]);
   assert.deepEqual(teamFleets, [flown.slice(0, 2), flown.slice(2)]);
-  assert.deepEqual(sides, [0, 0, 1, 1]);
-  assert.deepEqual(crew.slice(2), [null, null]);
-  assert.equal(crew[1], 5 + 3 + repairs[1], 'what was left, a fifth back, and the repair');
-  assert.deepEqual([skills[2], skills[3], hazards], [gauntlet.fights[1].skill, gauntlet.fights[1].skill, gauntlet.fights[1].hazards]);
+  assert.deepEqual(seats.map((s) => s.side), [0, 0, 1, 1]);
+  assert.deepEqual(seats.slice(2).map((s) => s.crew), [undefined, undefined]);
+  assert.equal(seats[1].crew, 5 + 3 + repairs[1], 'what was left, a fifth back, and the repair');
+  assert.deepEqual([seats[2].skill, seats[3].skill, hazards], [gauntlet.fights[1].skill, gauntlet.fights[1].skill, gauntlet.fights[1].hazards]);
   assert.equal(run.runs[0].upgrades.length, 1);
   assert.equal(run.runs[1].upgrades.length, 0);
   assert.notEqual(seed, start().fight.seed, 'every fight has a seed of its own');

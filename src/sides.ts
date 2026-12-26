@@ -29,8 +29,7 @@ export function teamColors(render: GameConfig['render'], sides: readonly number[
 
 /** Each player's colour in this fight. */
 export const fightColors = (world: World): string[] => {
-  const { render } = world.game, { joins, sides } = world;
+  const { render } = world.game;
   if (!world.teamed) return render.playerColors;
-  const own = teamColors(render, sides);
-  return joins ? own.map((color, i) => (joins[i] ? render.rebelColors[(joins[i] - 1) % render.rebelColors.length] : color)) : own;
+  return teamColors(render, world.sides).map((color, i) => { const { joins } = world.seats[i]; return joins ? render.rebelColors[(joins - 1) % render.rebelColors.length] : color; });
 };

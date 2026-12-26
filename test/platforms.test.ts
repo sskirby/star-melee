@@ -14,7 +14,7 @@ import { trackedTarget } from '../src/sim/beams.ts';
 import { goOff } from '../src/sim/projectiles.ts';
 import { damage, together } from '../src/sim/damage.ts';
 import { battleTheme } from '../src/terrain.ts';
-import { byId, hold, run, weightless } from './arena.ts';
+import { byId, hold, run, weightless, seated } from './arena.ts';
 import { worldOf } from './campaign-player.ts';
 import { ability, readJson } from './helpers.ts';
 import type { BeamAbility, ChannelAbility, PlatformConfig, ShipConfig } from '../src/types.ts';
@@ -345,7 +345,7 @@ test('its beam starts at the gun, with a flash, wherever the ships are', () => {
 test('no gate opens on a platform', () => {
   const spec = { ...shipped, orbitSpeed: degrees(0), radius: 100, height: 700 }, close: number[] = [];
   for (let seed = 0; seed < 40; seed++) {
-    const w = new World(weightless, [byId('iron_swarm'), byId('chrome_raider')], { seed, teamFleets: [[byId('iron_swarm'), byId('iron_swarm')], [byId('chrome_raider')]], sides: [0, 1], platforms: { side: 1, count: 30, spec } });
+    const w = new World(weightless, seated([byId('iron_swarm'), byId('chrome_raider')], { sides: [0, 1] }), { seed, teamFleets: [[byId('iron_swarm'), byId('iron_swarm')], [byId('chrome_raider')]], platforms: { side: 1, count: 30, spec } });
     w.ships[0].invuln = 0;
     damage(w, w.ships[0], 1000, 0, 0);
     for (let i = 0; i < 5 / w.dt && !w.gates.length; i++) w.step([{}]);

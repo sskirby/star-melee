@@ -8,17 +8,13 @@ import { packInput, unpackInput } from './net.ts';
 import { loadWorld, saveWorld, type WorldState } from './netstate.ts';
 import { World, type WorldOptions } from './sim.ts';
 import { callWayOut } from './sim/way-out.ts';
-import type { Skill } from './skill.ts';
-import type { CampaignHelp, FittedShip, GameConfig, Input } from './types.ts';
+import type { Seat } from './seats.ts';
+import type { CampaignHelp, GameConfig, Input } from './types.ts';
 
 /** What a fight is built from, but for its seed. */
 export interface FightSetup {
   game: GameConfig;
-  ships: FittedShip[];
-  /** Which ships people fly: the computer flies the others. */
-  humans: boolean[];
-  /** How well the computer flies each of those (default normal). */
-  skills?: Skill[];
+  seats: Seat[];
   options: Omit<WorldOptions, 'seed'>;
   /** What the ark's help does, in a battle of the campaign. */
   help?: CampaignHelp;
@@ -132,9 +128,9 @@ export class Replay {
   /** `seconds`: how much of the end to show at first, counted back from when the world stops waiting to show the result. */
   constructor(recording: Recording, seconds = Infinity) {
     this.recording = recording;
-    const { game, ships, humans, skills, options } = recording.setup;
-    this.world = new World(game, ships, { ...options, seed: recording.world.seed });
-    this.pilots = this.world.ships.map((s, i) => (humans[i] ? null : new AIPilot(this.world, s, skills?.[i])));
+    const { game, seats, options } = recording.setup;
+    this.world = new World(game, seats, { ...options, seed: recording.world.seed });
+    this.pilots = this.world.ships.map((s, i) => (seats[i].human ? null : new AIPilot(this.world, s, seats[i].skill)));
     this.target = Math.max(0, recording.steps - Math.round(seconds / this.world.dt));
   }
 

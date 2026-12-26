@@ -5,7 +5,7 @@ import { AIPilot } from '../src/ai.ts';
 import { World } from '../src/sim.ts';
 import { hashWorld } from '../src/netstate.ts';
 import type { Skill } from '../src/skill.ts';
-import { byId, config, still, withAbility } from './arena.ts';
+import { byId, config, still, withAbility, seated } from './arena.ts';
 import { ability } from './helpers.ts';
 import { radians } from '../src/angles.ts';
 import type { GameConfig, SkillLevel } from '../src/types.ts';
@@ -82,7 +82,7 @@ test('a pilot that spares its energy attacks in bursts, and spends about its sha
 });
 
 test('energy the enemy drains does not count as spent, nor does a team battle starting on a low battery', () => {
-  const w = new World(still, [byId('talon_interceptor'), byId('dominion_wedge')], { seed: 2, energy: [2, null] });
+  const w = new World(still, seated([byId('talon_interceptor'), byId('dominion_wedge')], { energy: [2, null] }), { seed: 2 });
   const [s, t] = w.ships, pilot = new AIPilot(w, s, 'easy');
   pilot.update();
   assert.equal(pilot.spent, 0);

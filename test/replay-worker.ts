@@ -58,9 +58,9 @@ for (const [i, j] of aiPairs) {
 for (const i of runs) {
   const run = new GauntletRun(ships[i], ships, gauntlet, 9000 + i), ends: number[] = [];
   while (!run.over) {
-    const { ships: pair, seed, crew, skills, hazards } = run.start;
-    const world = new World(game, pair, { crew, hazardLevel: hazards, seed });
-    const pilots = [new AIPilot(world, world.ships[0], 'hard'), new AIPilot(world, world.ships[1], skills[1])];
+    const { seats, seed, hazards } = run.start;
+    const world = new World(game, seats, { hazardLevel: hazards, seed });
+    const pilots = [new AIPilot(world, world.ships[0], 'hard'), new AIPilot(world, world.ships[1], seats[1].skill)];
     while (!world.over) { world.step(pilots.map((p) => p.update())); world.events.length = 0; }
     ends.push(hashWorld(world));
     run.record(TeamMatch.resultOf(world).crew[0]);

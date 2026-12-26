@@ -13,12 +13,12 @@ import type { GameConfig } from '../src/types.ts';
 const MAX_SECONDS = 300;
 
 /** The world a battle is flown in. */
-export const worldOf = (game: GameConfig, { ships, sides, teamFleets, seed, hazards, setting, platforms, mines, convoy, ambush, tug, holdOut, arrivals, joins, spareSeat }: CampaignBattle): World =>
-  new World(game, ships, { sides, teamFleets, seed, hazardLevel: hazards, platforms, mines, convoy, ambush, tug, holdOut, arrivals, joins, spareSeat, theme: battleTheme(game, hazards, seed, setting) });
+export const worldOf = (game: GameConfig, { seats, teamFleets, seed, hazards, setting, platforms, mines, convoy, ambush, tug, holdOut }: CampaignBattle): World =>
+  new World(game, seats, { teamFleets, seed, hazardLevel: hazards, platforms, mines, convoy, ambush, tug, holdOut, theme: battleTheme(game, hazards, seed, setting) });
 
 /** Fly a battle with computers on both sides, and return the crew that is left, and how many of the first side came in. */
 export function flyBattle(game: GameConfig, battle: CampaignBattle): Battle {
-  const world = worldOf(game, battle), pilots = world.ships.map((s, i) => new AIPilot(world, s, battle.skills[i]));
+  const world = worldOf(game, battle), pilots = world.ships.map((s, i) => new AIPilot(world, s, battle.seats[i].skill));
   let { help } = battle;
   while (!world.over && world.time < MAX_SECONDS) {
     const kind = help && crewCallsFor(world);

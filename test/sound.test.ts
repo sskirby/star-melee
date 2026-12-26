@@ -4,7 +4,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { Sound } from '../src/audio.ts';
 import { fakeSound, soundConfig } from './fakes/synth.ts';
-import { byId, calm, config, duel, oneBody, run, weightless, withAbility } from './arena.ts';
+import { byId, calm, config, duel, oneBody, run, weightless, withAbility, seated } from './arena.ts';
 import { World } from '../src/sim.ts';
 import { callWayOut } from '../src/sim/way-out.ts';
 import type { BeamAbility, Input, TeleportAbility } from '../src/types.ts';
@@ -77,7 +77,7 @@ test('a jump that comes off plays its spool-up out; one lost to a shutdown, or t
 /** A fight of four, each with a ship to come, in which only gates are heard opening. `lose` has a player lose their ship. */
 function gates(openSeconds = config.match.gate.openSeconds) {
   const { waitSeconds } = config.match.gate, rules = { ...weightless, match: { ...weightless.match, gate: { ...config.match.gate, openSeconds } } };
-  const w = new World(rules, ['talon_interceptor', 'chrome_raider', 'talon_interceptor', 'chrome_raider'].map(byId), { seed: 3, reserves: [0, 1, 2, 3].map(() => [byId('red_marlin')]) });
+  const w = new World(rules, seated(['talon_interceptor', 'chrome_raider', 'talon_interceptor', 'chrome_raider'].map(byId), { reserves: [0, 1, 2, 3].map(() => [byId('red_marlin')]) }), { seed: 3 });
   const { sound, synth, clock } = fakeSound({ events: { 'gate.opening': 'whirl' }, sounds: { whirl: {} } });
   const play = (seconds: number) => { for (let i = 0; i < Math.round(seconds / w.dt); i++) { w.step([]); clock.currentTime += w.dt; sound.update(w); } };
   const lose = (seat: number) => w.damageShip(w.ships[seat], 1000);
@@ -86,7 +86,7 @@ function gates(openSeconds = config.match.gate.openSeconds) {
 
 test('a gate that goes back to closed as its side is leaving falls silent, while the way out is heard opening', () => {
   const sides = [0, 0, 1, 1], [A, B] = [byId('talon_interceptor'), byId('chrome_raider')], teamFleets = [[A, B, B], [B, A]];
-  const w = new World(weightless, [A, B, B, A], { seed: 3, sides, teamFleets, wayOut: { away: 900, openSeconds: 1.5, radius: 60 } }), { waitSeconds, openSeconds } = config.match.gate;
+  const w = new World(weightless, seated([A, B, B, A], { sides }), { seed: 3, teamFleets, wayOut: { away: 900, openSeconds: 1.5, radius: 60 } }), { waitSeconds, openSeconds } = config.match.gate;
   const { sound, synth, clock } = fakeSound({ events: { 'gate.opening': 'whirl' }, sounds: { whirl: {} } });
   const play = (seconds: number) => { for (let i = 0; i < Math.round(seconds / w.dt); i++) { w.step([]); clock.currentTime += w.dt; sound.update(w); } };
   for (const s of w.ships) s.invuln = s === w.ships[1] ? 0 : 99;

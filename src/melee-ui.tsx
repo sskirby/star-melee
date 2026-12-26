@@ -166,7 +166,7 @@ export function Fleets({ g }: GameProps) {
           {world.teamed && <p className="m-0 mb-1 text-xs wrap-anywhere opacity-75 phone:text-2xs">{listed(world.sides.flatMap((s, i) => (s === world.sides[p] && !world.ships[i].onCall ? [called(i)] : [])))}</p>}
           <ol className="m-0 list-none p-0 text-sm leading-[1.6] phone:text-2xs">
             {fleet.map((s, k) => <li key={k} data-tip-ship={s.id} className={cx('cursor-help', isLost(g, p, k) && 'lost line-through opacity-40')}>{s.name}</li>)}
-            {world.ships.flatMap((s, i) => (world.joins?.[i] && !s.onCall && s.side === world.sides[p] ? [<li key={`joined ${i}`} data-tip-ship={s.cfg.id} className={cx('cursor-help', isLost(g, i, 0) && 'lost line-through opacity-40')}>{s.cfg.name} ({called(i)})</li>] : []))}
+            {world.ships.flatMap((s, i) => (world.seats[i].joins && !s.onCall && s.side === world.sides[p] ? [<li key={`joined ${i}`} data-tip-ship={s.cfg.id} className={cx('cursor-help', isLost(g, i, 0) && 'lost line-through opacity-40')}>{s.cfg.name} ({called(i)})</li>] : []))}
           </ol>
         </Panel>))}
     </div>);

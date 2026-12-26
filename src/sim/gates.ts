@@ -1,5 +1,5 @@
 // Gates: how a player's next ship comes into a fight that goes on. For a player who brought several ships
-// (WorldOptions.reserves), a gate opens a while after one is lost, somewhere at random but clear, where everyone can
+// (Seat.reserves), a gate opens a while after one is lost, somewhere at random but clear, where everyone can
 // see it. Partners in a team that shares its ships (WorldOptions.teamFleets) take the next of theirs in the order they lose them.
 // Then the next ship shoots out of it towards the nearest enemy in sight, and can't be hurt for a moment.
 // Also swapping a ship for another in flight, on the practice range.
@@ -26,12 +26,12 @@ export const SIZE = 2.2;
 /** How long it takes to close behind the ship, in seconds. */
 export const CLOSING_SECONDS = 0.6;
 
-/** Those who share their ships with the player of this one, and that one: for a ship that joined in with one of its own (WorldOptions.joins), only itself. */
+/** Those who share their ships with the player of this one, and that one: for a ship that joined in with one of its own (Seat.joins), only itself. */
 export const partnersOf = (world: World, s: Ship): Ship[] => world.ships.filter((p) => world.fleets[p.player] === world.fleets[s.player]);
 
 /**
  * Where in its player's fleet the ship is that comes after this one: past every ship that has flown, and those that partners
- * who have been waiting for longer will fly. A ship that comes at a time of its own (WorldOptions.arrivals) is left for it.
+ * who have been waiting for longer will fly. A ship that comes at a time of its own (Seat.arrives) is left for it.
  */
 function placeAfter(world: World, s: Ship): number {
   if (!world.teamed) return s.nth + 1;
@@ -46,7 +46,7 @@ function placeAfter(world: World, s: Ship): number {
 }
 
 /** Is this seat still empty, for a ship that comes at a time of its own? */
-const isDue = (world: World, s: Ship): boolean => s.onCall === 'called' && (world.arrivals?.[world.ships.indexOf(s)] ?? 0) > 0;
+const isDue = (world: World, s: Ship): boolean => s.onCall === 'called' && (world.seats[world.ships.indexOf(s)].arrives ?? 0) > 0;
 
 /** The place in their fleet of the last ship that these have flown: -1 while all of their seats are still empty. */
 export const lastFlown = (ships: readonly Pick<Ship, 'nth' | 'onCall'>[]): number => Math.max(-1, ...ships.filter((s) => !s.onCall).map((s) => s.nth));
@@ -123,7 +123,7 @@ function open(world: World, lost: Ship, t: number, ambush?: AmbushPlan): void {
  * own random numbers (and for an ambush, on where the others are): an online guest, who sees a guess at the fight (src/foresight.ts), then mostly sees the gate where the host will have it.
  */
 function clearSpot(world: World, lost: Ship, ambush?: AmbushPlan): Point {
-  const lead = world.joins?.[world.ships.indexOf(lost)] ? world.ships.find((s) => s.alive && s.side === lost.side) : undefined;
+  const lead = world.seats[world.ships.indexOf(lost)].joins ? world.ships.find((s) => s.alive && s.side === lost.side) : undefined;
   const rng: Rng = makeRng(world.seed + (lost.player + 1) * 7919 + (lost.nth + 1) * 104729);
   let best = world.arena.pointAt(0, 0), room = -1;
   for (let i = 0; i < TRIES; i++) {

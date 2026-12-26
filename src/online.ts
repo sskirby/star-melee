@@ -66,6 +66,7 @@ import { Foresight } from './foresight.ts';
 import { FloodGuard, TooSlowError, WorkBudget } from './flood.ts';
 import { World, WorldFullError } from './sim.ts';
 import { starters } from './sides.ts';
+import type { Seat } from './seats.ts';
 import { TeamMatch, checkTeam, checkDuelResult, teamFits } from './teams.ts';
 import { clamp, makeRng } from './util.ts';
 import { cleanName } from './player-name.ts';
@@ -2048,7 +2049,7 @@ export class OnlineSession {
       const tm = new TeamMatch(start.teams, g.config.teams);
       for (const d of msg.duels) {
         if (tm.over) return;
-        const limits = tm.nextDuel().ids.map((id) => { const c = g.ship(id); return { crewMax: c.crewMax ?? c.crew, energyMax: c.energy.max }; });
+        const limits = tm.nextDuel().map(({ id }) => { const c = g.ship(id); return { crewMax: c.crewMax ?? c.crew, energyMax: c.energy.max }; });
         const r = checkDuelResult(d, limits);
         if (!r) return;
         tm.record(r);
@@ -2063,7 +2064,7 @@ export class OnlineSession {
       if (!Array.isArray(taken) || taken.length !== duels.length) return;
       run = this.newRun(start);
       for (const [k, d] of duels.entries()) {
-        const r = checkDuelResult(d, run.start.ships.map((s) => ({ crewMax: s.crewMax ?? s.crew, energyMax: s.energy.max })));
+        const r = checkDuelResult(d, run.start.seats.map(({ ship: s }) => ({ crewMax: s.crewMax ?? s.crew, energyMax: s.energy.max })));
         if (!r) return;
         run.record(r.crew);
         if (run.over || !takesOffers(run, taken[k])) return;
@@ -2317,7 +2318,6 @@ export class OnlineSession {
     this.final = null;
     this.waitingStart = null;
     this.start = start;
-    g.fightNames = [...this.names];
     this.samePlayers = true;
     this.covered = false;
     this.results = results.slice();
@@ -2341,7 +2341,7 @@ export class OnlineSession {
       this.beginFight(back);
       return;
     }
-    g.newWorld(ships.map((id) => g.ship(id)), [true, true], seed);
+    g.newWorld(this.duelSeats(ships.map((id) => ({ id }))), seed);
     this.beginLockstep(back);
   }
 
@@ -2359,12 +2359,11 @@ export class OnlineSession {
     this.final = this.nextView = this.waitingStart = null;
     this.start = start;
     this.names = seatNames(g.crowd);
-    g.fightNames = [...this.names];
     this.samePlayers = false;
     this.results = [];
     this.terms = this.termsNow();
     if (!again) g.trackMatch();
-    g.newMelee(teams!, sides, pilots!.map(() => true), start.seed);
+    g.newMelee(teams!, this.names.map((name) => ({ human: true, name })), sides, start.seed);
     g.fightCrowd = g.crowd.slice();
     this.beginLockstep(again);
   }
@@ -2372,11 +2371,15 @@ export class OnlineSession {
   /** Team battle: the next duel, from the shared seed, on both screens. */
   beginDuel(back = false): void {
     const g = this.game, tm = g.teamMatch!;
-    const { ids, crew, energy } = tm.nextDuel();
     this.next = null;
     this.duelSent = false;
-    g.newWorld(ids.map((id) => g.ship(id)), [true, true], (this.start!.seed + tm.duels.length * 7919) >>> 0, { crew, energy });
+    g.newWorld(this.duelSeats(tm.nextDuel()), (this.start!.seed + tm.duels.length * 7919) >>> 0);
     this.beginLockstep(back);
+  }
+
+  /** The two players of a duel, in these ships. */
+  private duelSeats(ships: { id: string; crew?: number | null; energy?: number | null }[]): Seat[] {
+    return ships.map(({ id, crew, energy }, i) => ({ ship: this.game.ship(id), human: true, name: this.names[i], crew, energy }));
   }
 
   /** The gauntlet that this begins, the same on every screen. */
@@ -2423,8 +2426,8 @@ export class OnlineSession {
     }
     if (this.me >= 1) {
       this.lock.timing = this.timing;
-      const { game, ships, options } = g.setup!;
-      this.ahead = new Foresight(this.lock, new World(game, ships, { ...options, seed: world.seed }), (ev, w) => g.happened(ev, w));
+      const { game, seats, options } = g.setup!;
+      this.ahead = new Foresight(this.lock, new World(game, seats, { ...options, seed: world.seed }), (ev, w) => g.happened(ev, w));
     }
     this.wentAway = [...this.away];
     const { lock } = this, { recording } = g;
@@ -2457,9 +2460,9 @@ export class OnlineSession {
   }
 
   /** In a gauntlet, computers for all its ships: our page, the host's or one that plays alone, has them fly the other side's, and that of a player who is gone. */
-  private pilotsFor(world: World, { start: { skills } }: CoopRun): AIPilot[] {
+  private pilotsFor(world: World, { start: { seats } }: CoopRun): AIPilot[] {
     const rng = makeRng(world.seed); // (of their own: the world's is the same on every screen, and no computer flies on the others)
-    return world.ships.map((s, i) => Object.assign(new AIPilot(world, s, skills[i]), { rng }));
+    return world.ships.map((s, i) => Object.assign(new AIPilot(world, s, seats[i].skill), { rng }));
   }
 
   /** To the other player, if they are there to play with (one who is on their way back gets the whole match: sendGame). */
