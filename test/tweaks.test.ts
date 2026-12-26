@@ -930,6 +930,17 @@ test('migration 41: drones with a fraction of a crew get a whole one, at least 1
   assert.deepEqual(migrateTweaks({ [rules]: { signatures: signatures(2.5) } }, 40).files, { [rules]: { signatures: signatures(3) } });
 });
 
+test('migration 42: a tweaked list of the ark\'s parts gets the launch bays and the help in a battle', async () => {
+  const file = 'config/campaign.json', { refits } = (await loadConfig(fsRead)).campaign, added = refits.filter((r) => r.help || r.adds?.wing || r.adds?.calls);
+  const migrated = (list: object[]) => migrateTweaks({ [file]: { refits: list as Json[] } }, 41).files;
+  assert.equal(added.length, 6);
+  assert.deepEqual(migrated(refits.filter((r) => !added.includes(r))), { [file]: { refits } });
+  const own = [{ ...refits.at(-1)!, metal: 1 }, { ...added[0], metal: 99 }];
+  assert.deepEqual(migrated(own), { [file]: { refits: [...added.slice(1), ...own] } }, 'the player\'s own stay');
+  const sickbay = refits.find((r) => r.id === 'sickbay')!, priced = (metal: number) => (migrated([...added, { ...sickbay, metal }])[file] as unknown as { refits: { metal: number }[] }).refits.at(-1)!.metal;
+  assert.deepEqual([priced(15), priced(12)], [sickbay.metal, 12], 'the sick bay costs more, unless the player has set a price');
+});
+
 test('keys saved as a tweak become the player\'s own, as they were, but not from someone else\'s file', () => {
   const one = { thrust: 'KeyW', down: 'KeyS', left: 'KeyA', right: 'KeyD', primary: 'KeyF', secondary: 'KeyG' };
   const two = { thrust: 'ArrowUp', down: 'ArrowDown', left: 'ArrowLeft', right: 'ArrowRight', primary: 'Period', secondary: 'Slash' };

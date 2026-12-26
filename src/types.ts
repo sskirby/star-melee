@@ -1125,7 +1125,10 @@ export interface CampaignRefit {
   description: string;
   metal: NonNegative;
   rare?: boolean;
-  adds?: { moves?: Count; sight?: Count; signals?: Count; docks?: Count; probes?: Count; metal?: Count };
+  /** @minItems 1 */
+  after?: string[];
+  adds?: { moves?: Count; sight?: Count; signals?: Count; docks?: Count; probes?: Count; metal?: Count; wing?: Count; calls?: Count };
+  help?: 'crate' | 'volley' | 'reserve';
   /** @minimum 0 @maximum 1 */
   alarm?: number;
   unseen?: Count;
@@ -1160,6 +1163,12 @@ export interface CampaignConfig {
   };
   /** @asType integer @minimum 1 @maximum 3 */
   wing: number;
+  enemyWing: {
+    /** @minimum 0 @maximum 1 */
+    two: number;
+    /** @minimum 0 @maximum 1 */
+    three: number;
+  };
   countdown: NonNegative;
   retreat: WayOutConfig;
   alarm: { max: Positive; eachTurn: NonNegative };

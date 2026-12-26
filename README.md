@@ -407,9 +407,9 @@ campaign has a new map. It is saved in the browser after every step, and goes on
   destroy gives a **scan** of it, and two scans of a kind are a blueprint to build it from. Derelicts have whole blueprints aboard.
 - **Improvements** come from research stations. Pick one of three, and the blueprint that gets it: every ship of that kind has it from then on, those in your
   fleet too. They are the gauntlet's upgrades, two that make a ship cheaper to build, and **signatures**: each teaches one kind of ship something new, and no other can have it. A blueprint has room for three.
-- **The ark helps** once in each battle that you fly. E, or the button, shows what it can do while the fight goes on: a repair crate beside your ship, a volley that flies past you at the nearest enemy,
-  or the next ship of your reserve early, as a fourth beside the three. A crew that flies by itself calls for a crate when your lead ship has lost half its people. In a duel that a quest asks for, you are on your own.
-- **The ark** gets better too, for metal, at any time: longer sensors, a faster drive, bigger docks, another probe, a sick bay. Rare parts are at old shipyards. Copy the plans and be gone,
+- **The ark helps** once in each battle that you fly, with what you have bought the parts for, and twice with its battle stations manned. E, or the button, shows what it can do while the fight goes on: a repair crate beside your ship, a volley that flies past you at the nearest enemy,
+  or the next ship of your reserve early, as one more than your launch bays let fight. A crew that flies by itself calls for a crate, or what else you have, when your lead ship has lost half its people. In a duel that a quest asks for, you are on your own.
+- **The ark** gets better too, for metal, at any time: longer sensors, a faster drive, bigger docks, another probe, a sick bay, launch bays, help in a battle. Rare parts are at old shipyards. Copy the plans and be gone,
   and you can build the part from then on, or beat the guards and have one fitted for free.
 - **Rare places** are different in every galaxy, which has only some of them. A **listening post** is won in a duel, your first ship against theirs: it uncovers all that lies around it, and while you hold it you hear
   every ship of the Dominion that goes about. A **refugee fleet** has many people for your crews, but the ark waits for them for three turns. A **beast's nest** has a Hive Kraken with twice its usual crew, and you pick what you fight it for.
@@ -422,13 +422,13 @@ campaign has a new map. It is saved in the browser after every step, and goes on
 - **Aces** are ships that have been in three battles you won. They get a name of their own, and you pick one of three perks for them. It is lost with the ship.
 - **Quests** come from calls for help on the map. Go there to hear what it is about, and take it on if you like: a hex to reach, a duel, a ship to lend, a choice at the end.
   You can have two at a time, and each has to be done within a few turns. Its hex is marked **!** on the map.
-- **Battles** are flown by the first three ships of your fleet against up to three of the Dominion's, or your crew flies them if you prefer. You fly the first
-  ship. The rest of the fleet comes in as ships are lost. A ship that is lost is gone, and crew stays lost until you send more from the ark.
+- **Battles** begin with one ship of your fleet at a time, the first of it, which you fly yourself unless you leave it to your crew. A second and a third **launch bay**, bought with metal,
+  let two and then three fight side by side. So it is with the Dominion: it has one ship at a time in battle near where you set off, two further on, and three towards the far side. The rest of the fleet comes in as ships are lost. A ship that is lost is gone, and crew stays lost until you send more from the ark.
   Two **beam platforms** circle most of the Dominion's planets. Each draws a line at one of your ships for a second and then fires down it, so fly out of the line. Shoot them down or leave them: only the ships have to be beaten.
   At a research station you only have to **hold out**: the Dominion's ships come in one after the other through gates, and once the clock at the top has run out, those that are left fly off. Beating them all wins it too.
   If your ship is lost and there is none in reserve for you, you take over one that the crew flies. It flies on until the ship is out of danger, such as a fall into the planet, and then the fight stands still for a countdown.
   A battle that you leave halfway begins again.
-- **Two can fly**: with **Two fly** under the fleet, a second player at the same keyboard flies along with the keys of player 2, and the P1 and P2 buttons say who has which ship. The fleet, the metal and the map stay shared. In a duel, which is for one ship, only player 1 flies. Either of you can call the ark or a retreat, once for both.
+- **Two can fly**: with **Two fly** under the fleet, a second player at the same keyboard flies along with the keys of player 2, and the P1 and P2 buttons say who has which ship. The fleet, the metal and the map stay shared. In a duel, which is for one ship, only player 1 flies. Two ships fight at a time then, even before you have a second launch bay. Either of you can call the ark or a retreat, for both.
 - **The Dominion moves too.** Its patrols go one hex a turn. Where the map is uncovered you see them, and dots show where they are headed. With more alarm, raiders
   set out to take back places you hold, and later the patrols come for the ark. If they catch it, you have to fight them. Meet raiders on their way, or be at the place with your fleet.
   The ark can't slip past any of these ships either, nor past the flagship: moving onto them starts a battle, and without a ship in your fleet it can't go there at all.

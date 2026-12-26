@@ -119,6 +119,29 @@
    "minimum": 1,
    "maximum": 3
   },
+  "enemyWing": {
+   "type": "object",
+   "properties": {
+    "two": {
+     "type": "number",
+     "minimum": 0,
+     "maximum": 1
+    },
+    "three": {
+     "type": "number",
+     "minimum": 0,
+     "maximum": 1
+    }
+   },
+   "required": [
+    "two",
+    "three"
+   ],
+   "additionalProperties": false,
+   "patternProperties": {
+    "^_": {}
+   }
+  },
   "countdown": {
    "$ref": "#/definitions/NonNegative"
   },
@@ -453,6 +476,7 @@
   "ark",
   "start",
   "wing",
+  "enemyWing",
   "countdown",
   "retreat",
   "alarm",
@@ -847,6 +871,13 @@
     "rare": {
      "type": "boolean"
     },
+    "after": {
+     "type": "array",
+     "items": {
+      "type": "string"
+     },
+     "minItems": 1
+    },
     "adds": {
      "type": "object",
      "properties": {
@@ -867,12 +898,26 @@
       },
       "metal": {
        "$ref": "#/definitions/Count"
+      },
+      "wing": {
+       "$ref": "#/definitions/Count"
+      },
+      "calls": {
+       "$ref": "#/definitions/Count"
       }
      },
      "additionalProperties": false,
      "patternProperties": {
       "^_": {}
      }
+    },
+    "help": {
+     "type": "string",
+     "enum": [
+      "crate",
+      "volley",
+      "reserve"
+     ]
     },
     "alarm": {
      "type": "number",

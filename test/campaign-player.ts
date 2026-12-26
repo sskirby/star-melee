@@ -19,10 +19,10 @@ export const worldOf = (game: GameConfig, { seats, teamFleets, seed, hazards, se
 /** Fly a battle with computers on both sides, and return the crew that is left, and how many of the first side came in. */
 export function flyBattle(game: GameConfig, battle: CampaignBattle): Battle {
   const world = worldOf(game, battle), pilots = world.ships.map((s, i) => new AIPilot(world, s, battle.seats[i].skill));
-  let { help } = battle;
+  let { help } = battle, calls = help?.calls ?? 1;
   while (!world.over && world.time < MAX_SECONDS) {
-    const kind = help && crewCallsFor(world);
-    if (kind && sendHelp(world, kind, help!)) help = undefined;
+    const kind = help && crewCallsFor(world, help);
+    if (kind && sendHelp(world, kind, help!) && !--calls) help = undefined;
     world.step(pilots.map((p) => p.update()));
   }
   return howItWent(world);
@@ -55,8 +55,9 @@ export function playTurn(c: Campaign, fly: Fly, bold = Infinity): void {
     }
     while (c.newAce) c.choosePerk(c.newAce.perks[0].id);
     c.fillAll();
-    // What makes the ark better: a sick bay once it has a wing, and the rest only when there is no dock free for a ship.
-    for (const { id, saves } of c.rules.refits) if (state.fleet.length >= (saves ? c.rules.wing : c.ark.docks)) c.refit(id);
+    // What makes the ark better: a launch bay once a ship waits for one, then the repair crates, a sick bay once it has a wing, and the rest only when there is no dock free for a ship.
+    for (const { id, adds, help } of c.rules.refits) if (adds?.wing ? state.fleet.length > c.launches : help === 'crate' && c.launches > 1) c.refit(id);
+    for (const { id, saves } of c.rules.refits) if (state.fleet.length >= (saves ? 3 : c.ark.docks)) c.refit(id);
     for (;;) {
       const best = state.blueprints.filter((id) => c.canBuild(id) && state.crew >= c.costOf(id).crew).sort((a, b) => c.costOf(b).metal - c.costOf(a).metal)[0];
       if (!best) return;

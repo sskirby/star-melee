@@ -6,7 +6,7 @@ import { Box3, Color, Mesh, NormalBlending, Quaternion, Raycaster, Vector3 } fro
 import type { BufferGeometry, MeshBasicMaterial, Object3D, RingGeometry, ShaderMaterial } from 'three';
 import { openGame } from './bare-game.ts';
 import { byId, duel, seated } from './arena.ts';
-import { ability } from './helpers.ts';
+import { ability, wellEquipped } from './helpers.ts';
 import { spawnPowerUp } from '../src/sim/power-ups.ts';
 import { radians, toRadians, type Degrees, type Radians } from '../src/angles.ts';
 import type { Game } from '../src/main.ts';
@@ -335,6 +335,7 @@ test('in a battle of a campaign only the ship that the player flies has a start 
   /** Which ships of the flagship's battle have a start ring to be seen. */
   const pointedOut = (crewFlies: boolean) => {
     k.campaign.startNew(7);
+    wellEquipped(k.campaign.run!);
     k.campaign.run!.state.ark = { ...k.campaign.run!.state.flagship };
     k.campaign.onMap((c) => c.attackFlagship(), crewFlies);
     k.setRendering(true);
@@ -356,6 +357,7 @@ test('a ship that the player takes over from the crew gets their rings, and the 
   const p = await openGame({ countdown: true }), { game: k } = p;
   k.setMode('campaign');
   k.campaign.startNew(7);
+  wellEquipped(k.campaign.run!);
   k.campaign.run!.state.ark = { ...k.campaign.run!.state.flagship };
   k.campaign.onMap((c) => c.attackFlagship(), false);
   k.setRendering(true);
@@ -384,6 +386,7 @@ test('the start ring closes in while a battle of a campaign counts down, again a
   const p = await openGame({ countdown: true }), { game: k } = p;
   k.setMode('campaign');
   k.campaign.startNew(7);
+  wellEquipped(k.campaign.run!);
   k.campaign.run!.state.ark = { ...k.campaign.run!.state.flagship };
   k.campaign.run!.state.escorts.length = 2; // (all in the fight from the start)
   k.campaign.onMap((c) => c.attackFlagship(), false);
@@ -504,6 +507,7 @@ test('in a battle of a campaign the player\'s ship keeps a bright ring, clear of
   const battle = (crewFlies = false) => {
     k.setMode('campaign');
     k.campaign.startNew(7);
+    wellEquipped(k.campaign.run!);
     k.campaign.run!.state.ark = { ...k.campaign.run!.state.flagship };
     k.campaign.onMap((c) => c.attackFlagship(), crewFlies);
     k.startsIn = 0; // (past the countdown)
@@ -751,6 +755,7 @@ test('a limpet sits on top of the flagship\'s wide decks, not under them', async
   const { game: k } = await openGame(), { LIMPET } = await import('../src/props.ts');
   k.setMode('campaign');
   k.campaign.startNew(7);
+  wellEquipped(k.campaign.run!);
   k.campaign.run!.state.ark = { ...k.campaign.run!.state.flagship };
   k.campaign.onMap((c) => c.attackFlagship(), true);
   k.startsIn = 0;
@@ -1630,6 +1635,7 @@ test('a part of the flagship that is shot off is gone from its hull, with its gu
   const p = await openGame(), { game: k } = p;
   k.setMode('campaign');
   k.campaign.startNew(7);
+  wellEquipped(k.campaign.run!);
   k.campaign.run!.state.ark = { ...k.campaign.run!.state.flagship };
   k.campaign.onMap((c) => c.attackFlagship(), true);
   k.startsIn = 0;

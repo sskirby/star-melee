@@ -155,6 +155,7 @@ test('in a battle of the campaign the ark\'s buttons are at the top edge, beside
     c.state.fleet = Array.from({ length: 4 }, () => ({ ...c.state.fleet[0], id }));
     c.state.ark = { ...c.state.flagship };
     c.state.escorts.length = 2;
+    c.state.refits = ['bay-2', 'bay-3', 'crates', 'guns', 'scramble'];
     g.campaign.onMap((x) => x.attackFlagship());
     if (duel) {
       const { campaign: { help }, world } = g, long = g.config.ships.find((s) => s.id === id)!;

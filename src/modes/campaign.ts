@@ -2,7 +2,7 @@
 // themselves, where the ark can be called, a way out opens, and a player takes over a ship of the crew's. How a campaign goes is
 // in src/campaign.ts, what the map says in src/campaign-words.ts, and its screens are in src/campaign-ui.tsx.
 
-import { canHelp, crewCallsFor, HELP_KINDS, nextInReserve, type HelpKind } from '../ark-help.ts';
+import { canHelp, crewCallsFor, hasHelp, HELP_KINDS, nextInReserve, type HelpKind } from '../ark-help.ts';
 import { Campaign, howItWent, type DominionNews, type FleetShip, type Outcome } from '../campaign.ts';
 import { actionsAt, END_TURN, hasWorkLeft, mayEndTurn, type MapAction } from '../campaign-words.ts';
 import { resultCue } from '../fight-cues.ts';
@@ -112,6 +112,8 @@ export class CampaignMode extends GameMode {
     const { game } = this;
     game.enter(this);
     this.run = campaign;
+    this.wingman ||= campaign.pilots === 2; // (as it was when the page was last open)
+    this.seatPilots();
     game.fightNames = NO_NAMES;
     game.fightCrowd = null;
     game.state = 'between';
@@ -274,24 +276,32 @@ export class CampaignMode extends GameMode {
   setWhoFlies(who: 'one' | 'two' | 'crew'): void {
     this.crewFlies = who === 'crew';
     this.wingman = who === 'two';
+    this.seatPilots();
+    if (this.run) this.store.save(this.run);
     this.game.render();
   }
 
   /** Two fly the campaign's battles. (Not by touch alone, as in the other modes.) */
   get twoFly(): boolean { return this.wingman && !this.crewFlies && !this.game.touchOnly; }
 
+  /** Two players have a ship each in the battles to come, with one launch bay too. */
+  private seatPilots(): void { if (this.run) this.run.pilots = this.twoFly ? 2 : 1; }
+
   /** Fly the battle that is on, or watch the crew fly it. One that was left half way begins again. */
   startBattle(crewFlies = this.crewFlies): void {
-    const { game, run: campaign } = this, battle = campaign?.battle;
-    if (!battle || !game.choosing) return;
-    const { seats, seed, ...start } = battle, places = placesInTeam(seats.map((s) => s.side));
+    const { game, run: campaign } = this;
+    if (!campaign?.state.battle || !game.choosing) return;
     this.crewFlies = crewFlies;
+    this.seatPilots();
+    const battle = campaign.battle!;
+    const { seats, seed, ...start } = battle, places = placesInTeam(seats.map((s) => s.side));
     const isHuman = (side: number, i: number) => !crewFlies && (!i || (i === 1 && !side && this.twoFly));
     this.news = null;
     const { foeName, here } = campaign, foe = foeName === true ? 'Dominion' : foeName, alone = foeName !== true && seats.filter((s) => s.side).length === 1;
     this.foes = here && captainOf(campaign, here)?.name === foeName ? foe : `The ${foe}`; // (a captain goes by a name of their own)
     const nameOf = ({ side, joins }: Seat, i: number) => (side ? (alone ? foe : `${foe} ${places[i] + 1}`) : joins ? `Rebel ${joins}` : isHuman(0, i) ? '' : `Wing ${places[i] + 1}`);
     this.help = start.help ? 'ready' : null;
+    this.calls = start.help?.calls ?? 1;
     this.takeOvers = [];
     game.newWorld(seats.map((seat, i) => ({ ...seat, human: isHuman(seat.side, i), name: nameOf(seat, i) })), seed, start);
     game.trackMatch(); // (which counts who flies in it)
@@ -299,9 +309,10 @@ export class CampaignMode extends GameMode {
     game.beginPlaying();
   }
 
-  /** Is the ark there to be called, by a player who flies and still has a ship in the battle or to come? */
+  /** Is the ark there to be called, by a player who flies and still has a ship in the battle or to come? Not if all it could send is a ship of the reserve, and there is none. */
   get mayAskArk(): boolean {
-    return this.game.state === 'playing' && !this.crewFlies && !(this.game.startsIn > 0) && (this.help === 'ready' || this.help === 'asked') && this.game.world?.endTimer === null;
+    return this.game.state === 'playing' && !this.crewFlies && !(this.game.startsIn > 0) && (this.help === 'ready' || this.help === 'asked') && this.game.world?.endTimer === null
+      && (HELP_KINDS.some((kind) => kind !== 'reserve' && hasHelp(this.game.setup!.help!, kind)) || !!nextInReserve(this.game.world));
   }
 
   /** Call the ark in a battle that the player flies: show what it can do, or put that away again. The fight goes on. */
@@ -311,12 +322,13 @@ export class CampaignMode extends GameMode {
     this.game.render();
   }
 
-  /** The ark does this for the ships that are fighting. Once in a battle. */
+  /** The ark does this for the ships that are fighting, as often in a battle as it can be called. */
   callArk(kind: HelpKind): void {
     if (this.game.state !== 'playing' || this.game.startsIn > 0 || !this.help || this.help === 'used') return;
     const here = this.game.playersHere(), theirs = here.find((i) => this.game.world!.ships[i].alive) ?? this.takeOvers[0]?.seat ?? (here.length ? this.nextShip(this.game.world!, 0) : undefined); // (or the one that they are about to fly)
     if (!this.game.recording?.call(kind, theirs)) return;
-    this.help = 'used';
+    this.calls--;
+    this.help = this.calls > 0 ? 'ready' : 'used';
     this.game.render();
   }
 
@@ -382,7 +394,7 @@ export class CampaignMode extends GameMode {
 
   beforeStep(world: World): void {
     if (!this.crewFlies) { this.seeToTakeOvers(world); return; }
-    const kind = this.help === 'ready' && crewCallsFor(world); // (before the pilots look, as in a replay)
+    const kind = this.help === 'ready' && crewCallsFor(world, this.game.setup!.help!); // (before the pilots look, as in a replay)
     if (kind) this.callArk(kind);
   }
 
@@ -445,6 +457,8 @@ export class CampaignMode extends GameMode {
     game.hold = { action: 'retreat', by: 'key', seconds: 0 };
   }
 
+  /** How often the ark can still be called in this battle. */
+  private calls = 0;
   /** What the buttons for the ark's help showed last. */
   private arkShown = '';
   private helpKeys(): void {
@@ -452,7 +466,7 @@ export class CampaignMode extends GameMode {
     if (shown !== this.arkShown) { this.arkShown = shown; this.game.render(); } // (a ship of the reserve has come in, or it is decided)
     if (this.game.keys.consume(this.arkKey)) this.askArk();
     if (this.help !== 'asked') return;
-    const kind = HELP_KINDS.find((_, i) => this.game.keys.consume(this.helpKey(i)));
+    const kind = HELP_KINDS.find((one, i) => hasHelp(this.game.setup!.help!, one) && this.game.keys.consume(this.helpKey(i)));
     if (kind) this.callArk(kind);
   }
 }

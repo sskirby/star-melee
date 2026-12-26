@@ -12,6 +12,7 @@ import { takeOn, couldBe, lookAt, nothing, oddityOf, stepOf, walkAway } from '..
 import type { NetLink } from '../src/net.ts';
 import type { Campaign, Outcome, Place } from '../src/campaign.ts';
 import { NO_TALLY, withResult } from '../src/tally.ts';
+import { wellEquipped } from './helpers.ts';
 
 const { keptCampaignNews } = await import('../src/campaign-ui.tsx'); // (which only bare-game.ts makes Node able to read)
 
@@ -22,7 +23,7 @@ async function campaign(options?: Parameters<typeof openGame>[0]): Promise<{ p: 
   const p = await openGame(options);
   p.game.setMode('campaign');
   p.game.campaign.startNew(7);
-  return { p, c: p.game.campaign.run! };
+  return { p, c: wellEquipped(p.game.campaign.run!) };
 }
 /** Put the ark at the first place of a kind. */
 function arkAt(p: BareGame, c: Campaign, look: string): Place {
@@ -56,7 +57,7 @@ test('the menu offers a new campaign, then the one under way', async () => {
   assert.match(p.text('campaign'), /Turn 1/);
   p.press('Escape');
   assert.equal(p.game.overlay, 'menu');
-  assert.match(p.text('campaign-panel'), /^Your campaign ?Turn 1\. 3 ships, 40 metal, 60 crew, 0 places held\. Alarm 0 of 20\./);
+  assert.match(p.text('campaign-panel'), /^Your campaign ?Turn 1\. 3 ships, 25 metal, 60 crew, 0 places held\. Alarm 0 of 20\./);
   assert.equal(p.text('btn-fight'), 'Continue (Enter)');
   const { seed } = p.game.campaign.kept!.state;
   p.press('Enter');
@@ -1392,7 +1393,7 @@ test('the list of what makes the ark better: bought with metal, rare parts once 
   c.state.metal = 20;
   p.game.campaign.showList('ark');
   assert.match(p.text('announcer'), /Each works at once, and for good\. You have 20 metal\..* Bigger docks, 15 metal: Room for two more ships in the fleet\./);
-  assert.match(p.text('map-panel'), /^Improve the ark ?Done.*You have 20 metal\. Rare parts are out there to be found\. ?Longer sensors/);
+  assert.match(p.text('map-panel'), /^Improve the ark ?Done.*You have 20 metal\. Rare parts are out there to be found\. ?Second launch bay.*Longer sensors/);
   assert.doesNotMatch(p.text('map-panel'), /Smelter/);
   c.state.plans = ['smelter'];
   p.game.campaign.buyPart('docks');
