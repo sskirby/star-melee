@@ -1,4 +1,4 @@
-// What happens around the fights: the picker, who is ready, starting and ending duels and team battles, pausing,
+// What happens around the fights: the picker, who is ready, starting and ending matches, pausing,
 // the result, going back to the menu, and joining and leaving online play. It draws and plays nothing and never
 // touches the page, so it runs in Node too, as many at a time as a test likes (test/fakes/game.ts). The Game
 // (main.ts) is one of these with a page: it runs the clock, and draws and sounds what happens here.
@@ -117,7 +117,6 @@ export interface FightStart extends Omit<WorldOptions, 'seed' | 'hazardLevel' | 
 
 /** How many seconds "Go!" stays once a counted-down fight has begun. */
 const GO_SECONDS = 0.8;
-
 
 export abstract class MatchFlow {
   /** Which release this page runs, as the other player of an online game is told. (A field for the tests, which set it.) */
