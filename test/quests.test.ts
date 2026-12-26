@@ -188,7 +188,7 @@ test('trojan freighter: a ship is away, and then the guards of the place have ha
   for (const last of [false, false, true]) {
     const news = c.endTurn();
     assert.ok(news);
-    assert.deepEqual(news.came, last ? { metal: 0, crew: 0, blueprints: [], lost: [], quests: [{ id: q.id, how: 'done', back: 'chrome_raider' }], weakened: mine.name } : undefined);
+    assert.deepEqual(news.came, last ? { metal: 40, crew: 0, blueprints: [], lost: [], quests: [{ id: q.id, how: 'done', back: 'chrome_raider' }], weakened: mine.name } : undefined);
   }
   assert.equal(c.state.fleet.at(-1)!.id, 'chrome_raider');
   c.state.ark = target;
@@ -227,7 +227,7 @@ test('a cargo has every patrol after the ark, and can be handed over or opened',
     c.state.places.pop();
     go(at);
     const { metal, alarm } = c.state, came = choose(c, q, ending)!;
-    assert.deepEqual([c.state.metal - metal, came.blueprints.length, c.state.alarm - alarm], ending ? [0, 1, 2] : [45, 0, 0]);
+    assert.deepEqual([c.state.metal - metal, came.blueprints.length, c.state.alarm - alarm], ending ? [0, 2, 2] : [80, 0, 0]);
   }
 });
 
@@ -236,7 +236,7 @@ test('a lifeboat has seats for the families or for the engineers', () => {
     const at = on('lifeboat'), { c, q } = at;
     go(at);
     const { crew } = c.state, came = choose(c, q, ending)!;
-    assert.deepEqual([c.state.crew - crew, came.offer], ending ? [5, true] : [30, undefined]);
+    assert.deepEqual([c.state.crew - crew, came.offer], ending ? [5, true] : [40, undefined]);
   }
 });
 
@@ -253,6 +253,20 @@ test('quests go on while the flagship hunts the ark, and new ones can be taken o
   c.endTurn();
   assert.ok(c.hunted);
   assert.deepEqual([c.state.quests, lend(c, q, 'chrome_raider')], [[q], true]);
+});
+
+test('every quest pays more than a battle does, however it ends, as it takes several turns', () => {
+  const battle = shipped.places.find((p) => p.id === 'patrol')!.options[0].gives!.metal!, { shop, swaps } = shipped.places.find((p) => p.id === 'market')!.options[0].market!;
+  // Everything in metal: at the smugglers' prices, with an improvement at a battle's pay (what saving the scientists takes) and a rare one at two. A ship is worth its cost.
+  const price = (what: 'blueprint' | 'refit') => shop.goods.find((lot) => lot.gives[what])!.takes.metal!, sold = swaps.find((s) => s.takes.crew)!, perCrew = sold.gives.metal! / sold.takes.crew!;
+  for (const { id, ship, score, steps, gives } of shipped.quests.list) {
+    const cheapest = Math.min(...ships.filter((s) => (ship === 'new' ? s.score >= score![0] && s.score <= score![1] : ship === 'lost' || s.id === ship)).map((s) => s.score + s.crew * perCrew));
+    const endings = steps.flatMap((s) => s.choose?.map((e) => e.gives) ?? []), costs = steps.reduce((n, { give }) => n + (give ? give.metal + give.crew * perCrew : 0), 0);
+    for (const g of endings.length ? endings : [gives!]) {
+      const worth = (g.metal ?? 0) + (g.crew ?? 0) * perCrew + ((g.blueprints ?? 0) + (g.blueprint ? 1 : 0)) * price('blueprint') + (g.refits ?? 0) * price('refit') + ((g.improvements ?? 0) + 2 * (g.rareImprovements ?? 0)) * battle + (g.ship ? cheapest : 0) - costs;
+      assert.ok(worth >= 1.25 * battle, `${id} pays ${worth.toFixed()} for ${JSON.stringify(g)}`);
+    }
+  }
 });
 
 test('a quest that ends with going somewhere gives what it has on arrival', () => {
@@ -463,7 +477,7 @@ test('improbable cargo: every battle has an odd rule for both sides, a different
   c.state.places = [];
   ended(c); ended(c);
   assert.equal(q.held, c.state.turn + 1);
-  assert.deepEqual(ended(c), { ...nothing(), blueprints: ['golden_improbability'], quests: [{ id: 'improbable-cargo', how: 'done' }] });
+  assert.deepEqual(ended(c), { ...nothing(), metal: 45, blueprints: ['golden_improbability'], quests: [{ id: 'improbable-cargo', how: 'done' }] });
   assert.equal(oddityOf(c), null);
 });
 

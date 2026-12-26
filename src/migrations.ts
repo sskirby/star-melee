@@ -477,6 +477,10 @@ export const MIGRATIONS: Migration[] = [
     note: 'the campaign\'s meteor shower gets worse and worse (setting.storm)',
     run: (m) => m.transform('config/campaign.json', 'quests.list', (list) => (Array.isArray(list) ? list.map(withStorm) : list)),
   },
+  {
+    note: 'the campaign\'s quests pay more than a battle does',
+    run: (m) => m.transform('config/campaign.json', 'quests.list', (list) => (Array.isArray(list) ? list.map(withMorePay) : list)),
+  },
 ];
 
 export const CONFIG_VERSION = 1 + MIGRATIONS.length;
@@ -625,6 +629,36 @@ function withStorm(quest: Json): Json {
     return { ...step, fight: { ...fight, guards: { ...guards, setting: { ...setting, storm: { seconds: 45, asteroids: 8, speed: 2.2, boulders: { share: 0.1, radius: [50, 75] } } } } } };
   });
   return { ...quest, steps };
+}
+
+/** What the quests paid until then and what they pay since, at their end or for each way to end them. */
+const QUEST_PAY: Record<string, [before: Record<string, Json>, since: Record<string, Json>][]> = {
+  'last-duel': [[{ ship: true }, { ship: true, metal: 30 }], [{ blueprint: true }, { blueprint: true, metal: 30 }]],
+  'borrowed-wings': [[{ ship: true }, { ship: true, metal: 15 }]],
+  lifeboat: [[{ crew: 30 }, { crew: 40, metal: 25 }], [{ crew: 5, improvements: 1 }, { crew: 5, metal: 25, improvements: 1 }]],
+  'trojan-freighter': [[{ weakens: 0.5 }, { weakens: 0.5, metal: 40 }]],
+  'smugglers-run': [[{ metal: 45 }, { metal: 80 }], [{ blueprints: 1, alarm: 2 }, { blueprints: 2, alarm: 2 }]],
+  'old-friends': [[{ ship: true }, { ship: true, metal: 25 }]],
+  'shower-season': [[{ crew: 30 }, { crew: 30, metal: 45 }]],
+  egg: [[{ ship: true }, { ship: true, metal: 45 }]],
+  'improbable-cargo': [[{ blueprint: true }, { blueprint: true, metal: 45 }]],
+  tournament: [[{ refits: 1 }, { refits: 1, metal: 30 }]],
+  'ghost-signal': [[{ rareImprovements: 1 }, { rareImprovements: 1, metal: 50 }]],
+  'tow-job': [[{ ship: true }, { ship: true, metal: 25 }]],
+};
+
+/** A quest with its new pay, except where the player has set another. */
+function withMorePay(quest: Json): Json {
+  if (!isObj(quest) || typeof quest.id !== 'string' || !Object.hasOwn(QUEST_PAY, quest.id)) return quest;
+  const pays = QUEST_PAY[quest.id];
+  const paid = (one: Json): Json => {
+    if (!isObj(one)) return one;
+    const { gives, text } = one, since = isObj(gives) && pays.find(([before]) => Object.keys(before).length === Object.keys(gives).length && Object.entries(before).every(([what, n]) => gives[what] === n))?.[1];
+    if (!since) return one;
+    return { ...one, gives: { ...since }, ...(since.blueprints === 2 && typeof text === 'string' ? { text: text.replace('Plans of a ship you', 'Plans of two ships you') } : {}) };
+  };
+  const { steps } = quest;
+  return { ...paid(quest) as Record<string, Json>, ...(Array.isArray(steps) ? { steps: steps.map((s) => (isObj(s) && Array.isArray(s.choose) ? { ...s, choose: s.choose.map(paid) } : s)) } : {}) };
 }
 
 /** The wreck to tow away, and the quest to save a ship that falls, as they came. */

@@ -887,6 +887,23 @@ test('migration 38: a tweaked list of quests gets the shower that turns into a s
   assert.deepEqual(migrated([{ id: 'shower-season' }]), [{ id: 'shower-season' }]);
 });
 
+test('migration 39: a tweaked list of quests gets the higher pay, except where the player has set another', async () => {
+  const file = 'config/campaign.json', { list } = (await loadConfig(fsRead)).campaign.quests;
+  const migrated = (quests: Json[]) => (migrateTweaks({ [file]: { quests: { list: quests } } }, 38).files[file] as unknown as { quests: { list: object[] } }).quests.list;
+  const before: Record<string, object[]> = {
+    'last-duel': [{ ship: true }, { blueprint: true }], 'borrowed-wings': [{ ship: true }], lifeboat: [{ crew: 30 }, { crew: 5, improvements: 1 }], 'trojan-freighter': [{ weakens: 0.5 }],
+    'smugglers-run': [{ metal: 45 }, { blueprints: 1, alarm: 2 }], 'old-friends': [{ ship: true }], 'shower-season': [{ crew: 30 }], egg: [{ ship: true }], 'improbable-cargo': [{ blueprint: true }],
+    tournament: [{ refits: 1 }], 'ghost-signal': [{ rareImprovements: 1 }], 'tow-job': [{ ship: true }],
+  };
+  const paying = (pay: (gives: object) => object) => list.filter((q) => before[q.id]).map((q) => ({
+    ...q, ...(q.gives ? { gives: pay(before[q.id][0]) } : {}),
+    steps: q.steps.map((s) => (s.choose ? { ...s, choose: s.choose.map((e, i) => ({ ...e, text: e.text.replace('two ships', 'a ship'), gives: pay(before[q.id][i]) })) } : s)),
+  })) as unknown as Json[];
+  assert.equal(paying((g) => g).length, 12);
+  assert.deepEqual(migrated(paying((g) => g)), list.filter((q) => before[q.id]));
+  for (const own of [paying((g) => ({ ...g, probes: 1 })), paying(() => ({ crew: 7 })), [{ id: 'egg' }, { id: 'constructor', gives: { ship: true } }, 'egg']]) assert.deepEqual(migrated(own), own);
+});
+
 test('keys saved as a tweak become the player\'s own, as they were, but not from someone else\'s file', () => {
   const one = { thrust: 'KeyW', down: 'KeyS', left: 'KeyA', right: 'KeyD', primary: 'KeyF', secondary: 'KeyG' };
   const two = { thrust: 'ArrowUp', down: 'ArrowDown', left: 'ArrowLeft', right: 'ArrowRight', primary: 'Period', secondary: 'Slash' };
