@@ -73,6 +73,7 @@ adding to that file or writing a helper of your own.
 - **Online play** (`src/online.ts`): `test/online-session.test.ts`, with a `room` of players from `test/room.ts`,
   for the rules. What a player sees and presses, in `test/online-screens.test.ts`: the real `Game` in a room with
   stand-ins. The Play online dialog, and what is counted and reported (`test/fakes/reports.ts`), in `test/online-dialog.test.ts`.
+  How fast a match plays when the network or a page lags: `src/pacing.ts`, in `test/pacing.test.ts`.
   The host's config editor, in `test/online-tweaks.test.ts`. Only what needs the page (layout, sound,
   touch, drawing) goes in `e2e/online.spec.ts`.
 - **Test of what is in the 3D scene, and how it moves:** the real renderer runs in Node too, all but the drawing itself:
