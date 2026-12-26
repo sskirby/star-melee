@@ -1,0 +1,181 @@
+// The gauntlet for one player: a run of ever harder computers, with a ship of the player's own or, once a day, the one that
+// everyone flies. How a run goes is in src/gauntlet.ts, and its screens are in src/gauntlet-ui.tsx.
+
+import { loadBestRuns, loadDayRuns, saveBestRun, saveDayRun, type DayRuns } from '../choices.ts';
+import { Daily } from '../daily.ts';
+import { firstKept } from '../day.ts';
+import { GauntletRun, rulesHash, type RunRecord } from '../gauntlet.ts';
+import { Leaderboard } from '../leaderboard.ts';
+import { packInput } from '../net.ts';
+import { KeyLog } from '../run-keys.ts';
+import { asSentRun, MAX_RUN_STEPS, type SentRun } from '../sent-run.ts';
+import type { DuelResult } from '../teams.ts';
+import { countEvent } from '../telemetry.ts';
+import type { Input, ShipConfig } from '../types.ts';
+import { RunMode } from './run.ts';
+
+export class GauntletMode extends RunMode {
+  run: GauntletRun | null = null;
+  /** On the menu, today's run was picked rather than a ship of the player's own. */
+  todayPicked = false;
+  /** The highlighted choice between two fights. */
+  choice = 0;
+  /** The day of the run being flown, if it is a daily run, and a number that tells this try from others. */
+  runOf: { day: number; attempt: number } | null = null;
+  /** Every key pressed in it. */
+  private keys = new KeyLog();
+  /** The finished run on screen, as the shared leaderboard takes it, or null if it can't (sendable). */
+  toSend: SentRun | null = null;
+  /** This browser's best runs, best first. */
+  bestRuns: RunRecord[] = loadBestRuns();
+  /** The same for the daily runs of the last days. */
+  dayRuns: DayRuns[] = loadDayRuns();
+  /** The best runs of every player, and how sending one goes. */
+  readonly leaderboard = new Leaderboard(() => this.game.render());
+  /** What everyone flies today, and the best runs of each day. */
+  readonly daily = new Daily(() => this.game.render(), async (today) => {
+    this.leaderboard.sent.forgetBefore(firstKept(today));
+    await this.leaderboard.findMine();
+  });
+
+  // ---------------------------------------------------------------- menu
+
+  /** What is on the menu is today's run, which is for one. */
+  get today(): boolean { return this.todayPicked && !this.game.coop.together && !this.game.online; }
+
+  /** Today's run, the same for everyone, or a ship of the player's own. */
+  setToday(on: boolean): void {
+    this.todayPicked = on;
+    this.game.rememberChoices();
+    this.game.render();
+  }
+
+  /** The ships of today's run. Null until they are known, or if this copy of the game hasn't got them all: it may be an old one, or tweaked. */
+  get todaysShips(): { ship: ShipConfig; opponents: ShipConfig[] } | null {
+    const { game } = this, { run } = this.daily, ship = run && game.shipById(run.ship), opponents = run?.opponents.flatMap((id) => game.shipById(id) ?? []) ?? [];
+    return ship && opponents.length === run.opponents.length ? { ship, opponents } : null;
+  }
+
+  shipsToStart(): ShipConfig[] {
+    const { game, todaysShips } = this;
+    if (this.today) return todaysShips ? [todaysShips.ship, todaysShips.opponents[0]] : [];
+    return [game.ship(game.upcoming(0))]; // (who comes is drawn as the run starts)
+  }
+
+  // ---------------------------------------------------------------- a run
+
+  /** One run: today's, or with player 1's ship. The same seed brings the same opponents and offers. */
+  start(seed = Math.floor(Math.random() * 2 ** 32)): void {
+    const { game } = this, { ships, gauntlet } = game.config, todays = this.today ? this.todaysShips : null, { run } = this.daily;
+    const ship = todays?.ship ?? game.ship(game.resolveShips()[0]);
+    game.trackMatch();
+    this.startedAt = Date.now();
+    this.keys = new KeyLog();
+    this.toSend = null;
+    this.leaderboard.nextRun();
+    this.nameGiven();
+    this.runOf = todays && { day: run!.day, attempt: seed };
+    if (todays) countEvent('gauntlet/daily');
+    this.run = new GauntletRun(ship, ships, gauntlet, todays ? run!.seed : seed, todays?.opponents);
+    this.startFight(this.run);
+  }
+
+  clear(): void { this.run = this.runOf = this.toSend = null; }
+
+  private startFight(run: GauntletRun): void {
+    const { seats, seed, ...start } = run.start;
+    this.game.newWorld(seats, seed, start);
+    this.game.beginPlaying();
+  }
+
+  played([mine]: readonly Input[]): void { this.keys.add(packInput(mine)); }
+
+  /** Offer something for a win, or show how the run went. */
+  fightOver({ crew }: DuelResult): void {
+    const { game } = this, run = this.run!;
+    run.record(crew[0]);
+    this.save(run); // after every win, or closing the page would lose it
+    if (!run.over) {
+      this.choice = 0;
+      this.offer();
+      return;
+    }
+    this.toSend = this.sendable(run);
+    countEvent(`gauntlet/won-${run.won}`);
+    game.showResult();
+    if (game.myName) this.send(true);
+    else if (this.toSend) this.leaderboard.hold(this.toSend);
+  }
+
+  shipsToCome(): ShipConfig[] { return [this.run!.ship, this.run!.fight.ship]; }
+
+  /** The highlight moves with either player's keys, and Enter takes what is under it. Not the fire keys: the last fight may have ended with one held. */
+  choosingKeys(): void {
+    const { keys, steering } = this.game, last = Math.max(0, this.run!.offers.length - 1);
+    const enter = keys.consumeEnter(); // first, as in Game.pauseKeys
+    let { choice } = this;
+    for (const k of steering) {
+      if (keys.consume(k.left) || keys.consume(k.thrust)) choice = Math.max(0, choice - 1);
+      if (keys.consume(k.right) || (k.down && keys.consume(k.down))) choice = Math.min(last, choice + 1);
+    }
+    if (choice !== this.choice) { this.choice = choice; this.game.render(); }
+    if (enter) this.choose(choice);
+  }
+
+  /** Take what a win offered, and on to the next fight. (With nothing left to take, that fight failed to start: try again.) */
+  choose(index: number): void {
+    const { run } = this;
+    if (this.game.state !== 'between' || !run || (run.offers.length && !run.take(index))) return;
+    this.choice = 0;
+    this.save(run); // with what was picked, in case the run is left before the next win
+    this.startFight(run);
+  }
+
+  winners(): number[] { return [this.run!.cleared ? 0 : 1]; }
+
+  /** What sets a fight of it apart from a duel between the same ships. (Upgrades of a player's own go unnamed.) */
+  reportInfo(): Record<string, string> {
+    const { fight, upgrades } = this.run!;
+    return { gauntlet_fight: String(fight.number), upgrades: this.game.fightTweaked === 'yes' ? String(upgrades.length) : upgrades.map((u) => u.id).join(' ') };
+  }
+
+  // ---------------------------------------------------------------- best runs, here and shared
+
+  private save({ base, points, won, length, upgrades, repairs }: GauntletRun): void {
+    if (!won || !this.keepsRuns) return;
+    const run = { at: this.startedAt, ship: base.id, points, won, of: length, upgrades: upgrades.map((u) => u.id), repairs };
+    if (this.runOf) this.dayRuns = saveDayRun(this.runOf.day, run, this.dayRuns); else this.bestRuns = saveBestRun(run, this.bestRuns);
+  }
+
+  /** This browser's best runs of a day. */
+  bestOf(day: number): readonly RunRecord[] { return this.dayRuns.find((d) => d.day === day)?.runs ?? []; }
+
+  get itsBestRuns(): readonly RunRecord[] { return this.runOf ? this.bestOf(this.runOf.day) : this.bestRuns; }
+
+  /**
+   * This finished run, as the shared leaderboard takes it. Null if it can't: a tweaked one, a copy of the game that no release
+   * is known of or that didn't load that release's own config, no win, or too long.
+   */
+  private sendable(run: GauntletRun): SentRun | null {
+    const { release, config } = this.game;
+    if (!run.won || !this.keepsRuns || release.rules !== rulesHash(config) || this.keys.steps > MAX_RUN_STEPS) return null;
+    return asSentRun({ release: release.id, ship: run.base.id, seed: this.runOf?.attempt ?? run.seed, picks: run.picks, keys: this.keys.text(), points: run.points, day: this.runOf?.day });
+  }
+
+  /** Send the finished run to the shared leaderboard, under this player's name. It goes `byItself` if they have one as it ends. */
+  send(byItself = false): void {
+    if (this.toSend) void this.leaderboard.send(this.toSend, this.game.myName, byItself);
+  }
+
+  /**
+   * Runs that waited for a name go, if there is one now. Only where nobody is half way through typing it (it is saved
+   * with every key): as the box on the gauntlet's menu is left, and as a run starts.
+   */
+  nameGiven(): void { this.leaderboard.sendHeld(this.game.myName); }
+
+  /** Send every run that was sent before and hasn't arrived. */
+  resend(): void { void this.leaderboard.resend(this.game.myName); }
+
+  /** Delete every run that was sent to the shared leaderboard from this browser. */
+  deleteSent(): void { void this.leaderboard.deleteSent().then(() => { if (this.leaderboard.deleting === 'deleted') void this.daily.reload(); }); }
+}

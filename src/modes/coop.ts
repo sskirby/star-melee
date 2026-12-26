@@ -1,0 +1,121 @@
+// The gauntlet for two, side by side against pairs of computers: at one keyboard, or online (src/online.ts, which says when a
+// fight begins there). How a run goes is in src/coop.ts, and its screens are in src/coop-ui.tsx.
+
+import { loadCoopRuns, saveCoopRun } from '../choices.ts';
+import { COOP_SIDES, coopRecord, CoopRun, type CoopRecord } from '../coop.ts';
+import { placesInTeam } from '../sides.ts';
+import type { DuelResult } from '../teams.ts';
+import { countEvent } from '../telemetry.ts';
+import type { ShipConfig } from '../types.ts';
+import { RunMode } from './run.ts';
+
+export class CoopMode extends RunMode {
+  run: CoopRun | null = null;
+  /** On the menu, the gauntlet is for two players rather than one. */
+  together = false;
+  /** The highlighted choice of each player between two fights. */
+  readonly choice = [0, 0];
+  /** This browser's best runs of two players, best first. */
+  bestRuns: CoopRecord[] = loadCoopRuns();
+
+  // ---------------------------------------------------------------- menu
+
+  /** What is on the menu is a gauntlet for two: online it always is. */
+  get isPicked(): boolean { return this.game.mode === 'gauntlet' && (this.together || !!this.game.online); }
+
+  /** Two players side by side, or one. */
+  setTogether(on: boolean): void {
+    this.together = on && !this.game.touchOnly;
+    this.game.rememberChoices();
+    this.game.render();
+  }
+
+  shipsToStart(): ShipConfig[] { return [0, 1].map((i) => this.game.ship(this.game.upcoming(i))); }
+
+  // ---------------------------------------------------------------- a run
+
+  /** One run for two, each with the ship of their column. The same seed brings the same pairs and offers. */
+  start(seed = Math.floor(Math.random() * 2 ** 32)): void {
+    const { game } = this, { ships, gauntlet } = game.config;
+    game.trackMatch();
+    game.gauntlet.nameGiven();
+    this.begin(new CoopRun(game.resolveShips().map((id) => game.ship(id)), ships, gauntlet, seed), Date.now());
+    this.startFight(this.run!);
+  }
+
+  /** This run, which began `at`, is on: here, or in what an online host has sent of it. */
+  begin(run: CoopRun, at: number): void {
+    this.game.enter(this);
+    this.run = run;
+    this.startedAt = at;
+  }
+
+  clear(): void { this.run = null; }
+
+  private startFight(run: CoopRun): void {
+    this.newFight(run);
+    this.game.beginPlaying();
+  }
+
+  /** The fight that comes next. Online its players have `names`, and all its keys come from the host, the computers' too. */
+  newFight(run: CoopRun, names?: readonly string[]): void {
+    const { game } = this, { seats, seed, ...start } = run.start, places = placesInTeam(COOP_SIDES);
+    game.newWorld(seats.map((seat, i) => ({ ...seat, human: !seat.side || !!names, name: seat.side ? `Computer ${places[i] + 1}` : names?.[i] })), seed, start);
+    game.fightCrowd = seats.map(({ ship, side, skill = 'normal' }) => ({ ...game.firstChoice(1), side, human: !side, skill, team: [ship.id], filter: '' }));
+  }
+
+  /** Offer both something for a win, or show how the run went. */
+  fightOver({ crew }: DuelResult): void {
+    const { online } = this.game, run = this.run!;
+    run.record(crew);
+    this.save(run);
+    if (run.over) {
+      if (!online || online.me === 0 || online.alone) countEvent(`gauntlet/coop-won-${run.won}`); // (a run counts once)
+      this.game.showResult();
+    } else {
+      this.choice.fill(0);
+      this.offer();
+    }
+    online?.fightOver(run);
+  }
+
+  save(run: CoopRun): void {
+    if (run.won && this.keepsRuns && !this.game.spectating) this.bestRuns = saveCoopRun(coopRecord(run, this.startedAt), this.bestRuns);
+  }
+
+  get itsBestRuns(): readonly CoopRecord[] { return this.bestRuns; }
+
+  shipsToCome(): ShipConfig[] { return this.run!.start.seats.map((s) => s.ship); }
+
+  /**
+   * Both choose at once, each with their own keys (or on their own screen), and their fire key settles it. A fight may have ended under a finger
+   * on that, so it only counts once the screen has been up for a moment, and the same key takes a pick back as long as the other hasn't made theirs.
+   */
+  choosingKeys(): void {
+    const { game, choice } = this, { keys, online } = game, run = this.run!;
+    game.config.controls.players.forEach((k, player) => {
+      const i = online ? online.me : player; // (online either set of keys is yours)
+      if (i < 0) return; // a spectator's
+      const { [i]: was } = choice, fire = keys.consumeForScreen(k.primary) && game.dialogGrace <= 0;
+      let to = was;
+      if (keys.consume(k.left) || keys.consume(k.thrust)) to = Math.max(0, to - 1);
+      if (keys.consume(k.right) || (k.down && keys.consume(k.down))) to = Math.min(run.offers(i).length - 1, to + 1);
+      if (run.picked[i] === null && to !== was) { choice[i] = to; game.render(); }
+      if (fire) this.choose(i, choice[i]);
+    });
+  }
+
+  /** Player i picks one of the things a win offered, or takes that back. Once both have, on to the next fight. */
+  choose(i: number, index: number): void {
+    const { game, run } = this, { online } = game;
+    if (game.state !== 'between' || !run || !run.offers(i)[index] || game.parted) return;
+    if (online && i !== online.me) return;
+    this.choice[i] = index;
+    if (online) { online.choose(index); return; }
+    if (!run.pick(i, index)) { game.render(); return; }
+    this.save(run);
+    this.startFight(run);
+  }
+
+  winners(): number[] { return this.run!.cleared ? [0, 1] : [2, 3]; }
+}

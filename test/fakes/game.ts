@@ -33,8 +33,9 @@ export class FakeGame extends MatchFlow {
   held: Input = NO_KEYS;
   keys = {
     player: (i: number): Input => (i === 0 ? this.held : NO_KEYS),
-    consume: () => false, consumeRepeating: () => false, clearPressed() {},
+    consume: () => false, consumeRepeating: () => false, consumeEnter: () => false, consumeForScreen: () => false, clearPressed() {},
   };
+  steering = [];
   /** What the last toast said. */
   toastText: string | null = null;
   /** How this browser last left an online game: what the player is told, whether they are offered a reload, and whether their invite link still leads to the game. */

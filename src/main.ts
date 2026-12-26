@@ -33,8 +33,7 @@ import { mountUi, netInfoText } from './ui.tsx';
 import { holdText } from './campaign-words.ts';
 import { canHelp, HELP_KINDS, nextInReserve } from './ark-help.ts';
 import { MatchFlow, isBuild, percent, shipToBuild, type HeldAction, type Overlay, type TweakInfo } from './match-flow.ts';
-import { COOP_SIDES, type CoopRun } from './coop.ts';
-import type { GauntletRun } from './gauntlet.ts';
+import { COOP_SIDES } from './coop.ts';
 import { isAgainstComputer } from './modes.ts';
 import { actionsAt, END_TURN, hasWorkLeft, mayEndTurn, type MapAction } from './campaign-words.ts';
 import { sameHex, type Hex } from './hex.ts';
@@ -85,7 +84,7 @@ export class Game extends MatchFlow {
   get colors(): readonly Color[] {
     const { render } = this.config.game;
     if (this.fightCrowd && this.world) return fightColors(this.world);
-    if (this.inCoop) return teamColors(render, COOP_SIDES);
+    if (this.coop.isPicked) return teamColors(render, COOP_SIDES);
     return this.inTeams && this.fleets.length ? teamColors(render, this.crowd.map((p) => p.side!)) : render.playerColors;
   }
   renderer: Renderer;
@@ -187,9 +186,9 @@ export class Game extends MatchFlow {
     window.addEventListener('pageshow', (e) => { if (e.persisted) takeRoomToReopen(); }); // Back to this page: that was no reload
     // Engines, beams and what is building up (a charge, a flare's warning) start again by themselves on return.
     document.addEventListener('visibilitychange', () => { if (this.hidden) this.sound.pageHidden(); else this.seen(); this.online?.sightChanged(); });
-    window.addEventListener('online', () => this.leaderboard.resume());
-    window.addEventListener('storage', () => this.leaderboard.otherTab());
-    this.leaderboard.resume();
+    window.addEventListener('online', () => this.gauntlet.leaderboard.resume());
+    window.addEventListener('storage', () => this.gauntlet.leaderboard.otherTab());
+    this.gauntlet.leaderboard.resume();
     this.render();
   }
 
@@ -218,12 +217,9 @@ export class Game extends MatchFlow {
 
   /** The ships the next match (or the next duel of a team battle) will be between, as far as this browser knows. */
   nextShips(): ShipConfig[] {
-    if (this.gauntlet && this.state === 'between') return [this.gauntlet.ship, this.gauntlet.fight.ship];
-    if (this.coopRun && this.state === 'between') return this.coopRun.start.seats.map((s) => s.ship);
+    if (this.current && this.state === 'between') return this.current.shipsToCome();
+    if (this.picked) return this.picked.shipsToStart();
     if (this.mode === 'campaign') return this.keptCampaign?.wing ?? [];
-    if (this.mode === 'gauntlet' && this.today) return this.todaysShips ? [this.todaysShips.ship, this.todaysShips.opponents[0]] : [];
-    if (this.inCoop) return [0, 1].map((i) => this.ship(this.upcoming(i)));
-    if (this.mode === 'gauntlet') return [this.ship(this.upcoming(0))]; // (who comes is drawn as the run starts)
     // (On the way back to the menu, the battle is gone before the state changes.)
     if (this.state === 'between' && this.teamMatch) return this.teamMatch.nextDuel().map(({ id }) => this.ship(id));
     if (this.inTeams && this.fleets.length) return starters(this.fleets.map((f) => f.team), this.crowd.map((p) => p.side!)).flatMap((id) => (id ? [this.ship(id)] : [])); // (a guest may be waiting for the host's)
@@ -522,7 +518,7 @@ export class Game extends MatchFlow {
   /** A match starts (here or online): count it, and start measuring how smoothly it draws. */
   trackMatch(): void {
     if (this.matchStats) reportMatch(this.matchStats, 'quit');
-    const humans = this.inCoop ? 2 : isAgainstComputer(this.mode) ? (this.campaign ? this.playersHere().length : 1) : this.picks.filter((p) => p.human).length;
+    const humans = this.coop.isPicked ? 2 : isAgainstComputer(this.mode) ? (this.campaign ? this.playersHere().length : 1) : this.picks.filter((p) => p.human).length;
     const who = this.practising ? 'practice' : this.online ? (this.online.watching ? 'watching' : 'online') : ['ai-vs-ai', 'vs-ai', 'two-players'][humans];
     const quality = this.renderer.lowPower ? 'low' : 'high';
     countEvent(`match/${this.mode}${this.inTeams ? '-teams' : ''}/${who}`);
@@ -547,13 +543,8 @@ export class Game extends MatchFlow {
       seconds: world.time,
       // Who flew each ship: wins by a person against the computer say little about balance on their own.
       pilots: this.online ? ['human', 'human'] : this.controllers.map((c) => ('ai' in c ? (c.ai.skill === 'normal' ? 'ai' : `ai-${c.ai.skill}`) : 'human')),
-      info: { ...this.matchStats?.info ?? { mode: this.mode, tweaked: this.fightTweaked }, ...(this.gauntlet ? this.runInfo(this.gauntlet) : {}) },
+      info: { ...this.matchStats?.info ?? { mode: this.mode, tweaked: this.fightTweaked }, ...this.current?.reportInfo() },
     });
-  }
-
-  /** What sets a fight of the gauntlet apart from a duel between the same ships. (Upgrades of a player's own go unnamed.) */
-  private runInfo({ fight, upgrades }: GauntletRun): Record<string, string> {
-    return { gauntlet_fight: String(fight.number), upgrades: this.fightTweaked === 'yes' ? String(upgrades.length) : upgrades.map((u) => u.id).join(' ') };
   }
 
   /** The match being measured is over: send its numbers. */
@@ -694,37 +685,6 @@ export class Game extends MatchFlow {
    * button, or where they are only slow to answer or looking elsewhere: for a guest there is no way back from it.
    */
   get enterCarriesOn(): boolean { return !this.onlinePaused || (this.pauseChoice === 0 && !!this.online?.awaited); }
-
-  /** The highlight moves with either player's keys, and Enter takes what is under it. Not the fire keys: the last fight may have ended with one held. */
-  gauntletKeys(run: GauntletRun): void {
-    const last = Math.max(0, run.offers.length - 1);
-    const enter = this.keys.consumeEnter(); // first, as in pauseKeys
-    let choice = this.gauntletChoice;
-    for (const k of this.steering) {
-      if (this.keys.consume(k.left) || this.keys.consume(k.thrust)) choice = Math.max(0, choice - 1);
-      if (this.keys.consume(k.right) || (k.down && this.keys.consume(k.down))) choice = Math.min(last, choice + 1);
-    }
-    if (choice !== this.gauntletChoice) { this.gauntletChoice = choice; this.render(); }
-    if (enter) this.chooseOffer(choice);
-  }
-
-  /**
-   * Two players choose at once, each with their own keys (or on their own screen), and their fire key settles it. A fight may have ended under a finger
-   * on that, so it only counts once the screen has been up for a moment, and the same key takes a pick back as long as the other hasn't made theirs.
-   */
-  coopKeys(run: CoopRun): void {
-    const { online } = this;
-    this.config.controls.players.forEach((k, keys) => {
-      const i = online ? online.me : keys; // (online either set of keys is yours)
-      if (i < 0) return; // a spectator's
-      const { [i]: was } = this.coopChoice, fire = this.keys.consumeForScreen(k.primary) && this.dialogGrace <= 0;
-      let choice = was;
-      if (this.keys.consume(k.left) || this.keys.consume(k.thrust)) choice = Math.max(0, choice - 1);
-      if (this.keys.consume(k.right) || (k.down && this.keys.consume(k.down))) choice = Math.min(run.offers(i).length - 1, choice + 1);
-      if (run.picked[i] === null && choice !== was) { this.coopChoice[i] = choice; this.render(); }
-      if (fire) this.chooseCoop(i, this.coopChoice[i]);
-    });
-  }
 
   /** On the practice range a key changes ships. */
   practiceKeys(): void {
@@ -1192,7 +1152,7 @@ export class Game extends MatchFlow {
       else switch (action) {
         case 'stopWaiting': this.online!.stopWaiting(); break;
         case 'leave': this.quitMatch(); break;
-        case 'deleteRuns': this.deleteRuns(); break;
+        case 'deleteRuns': this.gauntlet.deleteSent(); break;
         case 'newCampaign': this.newCampaign(); break;
         case 'retreat': this.retreat(); break;
         case 'endTurn': this.onMap(END_TURN.run); break;
@@ -1245,7 +1205,7 @@ export class Game extends MatchFlow {
     if (this.parted && !this.replay) this.partedKeys(dt); // (in a replay, Esc goes back to the result first)
     if (this.waitMenu && (this.onlinePaused || !this.netWaiting())) { this.waitMenu = false; this.render(); }
     if (this.online?.mayCarryOn && !this.parted && !this.waitMenu) { // the match stands still
-      if (this.state === 'playing') this.dialogGrace -= dt; // (else coopKeys does)
+      if (this.state === 'playing') this.dialogGrace -= dt; // (else it is done with choosingKeys)
       if (this.enterCarriesOn && this.keys.consumeEnter() && this.dialogGrace <= 0) this.online.carryOn();
     }
     if (this.pausePressed()) {
@@ -1260,8 +1220,7 @@ export class Game extends MatchFlow {
       else if (this.state === 'between') this.hold = { action: 'leave', by: 'Esc', seconds: 0 };
     }
     if (this.state === 'paused' || this.onlinePaused || this.waitMenu) this.pauseKeys();
-    if (this.gauntlet && this.choosing) { this.dialogGrace -= dt; this.gauntletKeys(this.gauntlet); }
-    if (this.coopRun && this.choosing && !this.parted) { this.dialogGrace -= dt; this.coopKeys(this.coopRun); }
+    if (this.current && this.choosing && !this.parted) { this.dialogGrace -= dt; this.current.choosingKeys(); }
     if (this.state === 'menu' || this.state === 'over') { if (this.keys.consumeEnter()) this.startMatch(); }
     else if (this.state === 'between' && this.keys.consumeEnter()) this.nextDuelPressed();
     if (this.keys.consume(this.modeKey) && this.state === 'menu') this.setMode(this.nextMode);
@@ -1272,7 +1231,7 @@ export class Game extends MatchFlow {
       if (this.help === 'asked') this.askArk(); // (the list goes, as it is in the place of the button that shows how far it is)
       this.hold = { action: 'retreat', by: 'key', seconds: 0 };
     }
-    if (this.state === 'menu' && this.mode === 'gauntlet' && this.today) this.daily.keepUp();
+    if (this.state === 'menu' && this.mode === 'gauntlet' && this.gauntlet.today) this.gauntlet.daily.keepUp();
     this.holdOn(dt);
     this.countDown(dt);
     const muteKey = this.config.controls.mute;

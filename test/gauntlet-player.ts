@@ -21,7 +21,7 @@ const NO_KEYS: Input = { thrust: false, left: false, right: false, primary: fals
 function player(p: BareGame, wins: number): void {
   let flying: World | null = null, pilot: AIPilot;
   p.game.humanInput = (): Input => {
-    if (p.game.gauntlet && p.game.gauntlet.won >= wins) return NO_KEYS;
+    if (p.game.gauntlet.run && p.game.gauntlet.run.won >= wins) return NO_KEYS;
     const world = p.game.world!;
     if (world !== flying) {
       flying = world;
@@ -46,7 +46,7 @@ export function flyRun({ game }: BareGame, seed: number, rate = 60): void {
   game.startMatch({ seed });
   for (let frames = 0; game.state !== 'over'; frames++) {
     assert.ok(frames < 200_000, 'the run ends');
-    if (game.state === 'between') game.chooseOffer(game.gauntlet!.won % game.gauntlet!.offers.length);
+    if (game.state === 'between') game.gauntlet.choose(game.gauntlet.run!.won % game.gauntlet.run!.offers.length);
     game.tick(1 / rate);
   }
 }
@@ -56,7 +56,7 @@ export async function goodRun(rate?: number, wins = ENOUGH_WINS): Promise<BareGa
   for (let seed = 1; seed < 12; seed++) {
     const p = await openReleased(wins); // (a new game each time: a run that fell short would stay in it, waiting to be sent)
     flyRun(p, seed, rate);
-    if (p.game.gauntlet!.won >= ENOUGH_WINS) return p;
+    if (p.game.gauntlet.run!.won >= ENOUGH_WINS) return p;
   }
   throw new Error('no run with two wins');
 }
