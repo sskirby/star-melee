@@ -11,6 +11,7 @@ import type { PlayerKeys, ShipConfig } from '../types.ts';
 import { RunMode } from './run.ts';
 
 export class CoopMode extends RunMode {
+  readonly id = 'coop';
   run: CoopRun | null = null;
   /** On the menu, the gauntlet is for two players rather than one. */
   together = false;
