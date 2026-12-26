@@ -7,6 +7,7 @@ import type { HeldAction } from '../match-flow.ts';
 import { GameMode } from './mode.ts';
 
 export abstract class RunMode extends GameMode {
+  override readonly inParts = true;
   /** The run being flown, or whose result is on screen. */
   abstract readonly run: { readonly over: boolean; readonly cleared: boolean } | null;
   /** When it began: which run it is in the list of best runs. */

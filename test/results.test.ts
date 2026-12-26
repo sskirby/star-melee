@@ -136,7 +136,7 @@ test('between the duels of a team battle a screen reader hears who won, but not 
   const said = announced(p), button = p.text('btn-next');
   assert.ok(said.includes(heading(p, 'between')), said);
   assert.match(said, /is lost\./);
-  assert.ok(said.includes(`Next: ${game.teamMatch!.nextDuel().map(({ id }) => game.ship(id).name).join(' vs ')}.`), said);
+  assert.ok(said.includes(`Next: ${game.teamBattle.match!.nextDuel().map(({ id }) => game.ship(id).name).join(' vs ')}.`), said);
   p.tick(90);
   assert.notEqual(p.text('btn-next'), button);
   assert.equal(announced(p), said);

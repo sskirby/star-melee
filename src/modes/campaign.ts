@@ -57,6 +57,9 @@ export class CampaignMode extends GameMode {
   override readonly playersChoose = true;
   override readonly keysFirst = true;
 
+  /** (Nothing to pick.) */
+  override columnKeys(): boolean { return false; }
+
   // (What the map's panel shows.)
   /** The hex the player looks at on the map. Null: the ark's. */
   mapCursor: Hex | null = null;

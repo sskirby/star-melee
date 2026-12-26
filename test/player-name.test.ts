@@ -126,9 +126,9 @@ test('a team battle\'s screens name the teams', async () => {
   hears({ type: 'name', who: 1, name: 'Sean' });
   const [a, b] = p.game.config.ships.map((s) => s.id);
   fight([[a, b], [a, b]]);
-  p.game.endDuel({ winner: 1, crew: [0, 5], energy: [null, 5] } as never);
+  p.game.teamBattle.fightOver({ winner: 1, crew: [0, 5], energy: [null, 5] } as never);
   assert.match(p.text('between'), /^Sean won the duel.*Your team · 1 left.*Sean's team · 2 left/);
-  p.game.endDuel({ winner: 1, crew: [0, 5], energy: [null, 5] } as never);
+  p.game.teamBattle.fightOver({ winner: 1, crew: [0, 5], energy: [null, 5] } as never);
   assert.match(p.text('over'), /^Sean's team wins!/);
 });
 
@@ -210,7 +210,7 @@ test('every message about the other player names them', async () => {
   const [a] = game.config.ships.map((s) => s.id);
   hears({ type: 'away', who: 1, away: false });
   fight([[a, a], [a, a]]);
-  game.endDuel({ winner: 1, crew: [0, 5], energy: [null, 5] } as never);
+  game.teamBattle.fightOver({ winner: 1, crew: [0, 5], energy: [null, 5] } as never);
   hears({ type: 'next', k: 1 });
   says('between', /Sean is ready\./);
 });

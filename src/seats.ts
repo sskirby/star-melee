@@ -46,3 +46,6 @@ export const seatOf = (s: Seated): Seat => (isSeat(s) ? s : { ship: s });
 export function teamSeats(fleets: readonly (readonly FittedShip[])[], sides: readonly number[]): (Seat & { side: number })[] {
   return starters(fleets, sides).map((ship, i) => ({ ship, side: sides[i] }));
 }
+
+/** What to call each player of a melee: '' for a person who has not said. */
+export const seatNames = (crowd: readonly { name?: string; human: boolean }[]): string[] => crowd.map((p, i) => (p.human ? p.name ?? '' : `Computer ${i + 1}`));
