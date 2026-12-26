@@ -88,6 +88,15 @@ test('a fight plays at once, other pilots can be picked, and it can be stopped a
   // The arena moves on for a moment with the engines off, so the winner doesn't hang there in a flame.
   const thrust = () => page.evaluate(() => { const p = window.arenaPlayer!; for (let i = 0; i < 6; i++) p.tick(0.05); return p.replay!.world.ships.some((s) => s.alive && s.thrusting); });
   expect(await thrust()).toBe(false);
+  // Then everything stands still.
+  const places = await page.evaluate(() => {
+    const p = window.arenaPlayer!, { renderer } = p, { world } = p.replay!, seen = new Set<string>();
+    for (let i = 0; i < 60; i++) p.tick(0.05);
+    const winner = world.ships.find((s) => s.alive) ?? world.asteroids[0];
+    for (let i = 0; i < 12; i++) { p.tick(1 / 144); const { x, y } = renderer.views.get(winner.id)!.obj.position; seen.add(`${x} ${y}`); }
+    return seen.size;
+  });
+  expect(places).toBe(1);
   // The page is longer than the window, and no wider. Keys scroll it.
   expect(await page.evaluate(() => { const el = document.scrollingElement!; return [el.scrollHeight > innerHeight, el.scrollWidth <= innerWidth]; })).toEqual([true, true]);
   await page.reload();

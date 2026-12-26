@@ -111,10 +111,12 @@ export class ArenaPlayer {
       this.acc = this.since = 0;
     } else if (replay.still) renderer.shake = 0; // (or it would shake on for as long as nothing passes)
     else {
-      for (this.acc += dt; this.acc >= world.dt; this.acc -= world.dt) {
+      this.acc += dt;
+      for (; this.acc >= world.dt && this.since < AFTERMATH; this.acc -= world.dt) {
         if (!replay.over) replay.advance();
-        else if (this.ended && this.since < AFTERMATH) { world.step(IDLE); this.since += world.dt; }
+        else if (this.ended) { world.step(IDLE); this.since += world.dt; }
       }
+      if (this.since >= AFTERMATH) this.acc = world.dt; // (nothing moves any more: drawn where its last step took it)
       passed = dt; // (after the end too: the last explosion still fades)
     }
     renderer.render(world, passed, dt, rampUp(this.acc, world.dt));
