@@ -37,7 +37,8 @@ import type { Keyboard } from './input.ts';
 import { boundKeys } from './key-names.ts';
 import type { BrokerState, Channel, NetLink } from './net.ts';
 import { cleanName, NO_NAMES } from './player-name.ts';
-import type { CampaignHelp, Config, Input, PlayerKeys, ShipConfig, TweakFiles } from './types.ts';
+import type { ArkHelp } from './ark-help.ts';
+import type { Config, Input, PlayerKeys, ShipConfig, TweakFiles } from './types.ts';
 
 /**
  * What takes holding a button (HoldButton) or its key, as it can't be undone: build a ship (its id) in a campaign, leave a team battle or a gauntlet run, between its
@@ -110,7 +111,7 @@ export interface FightStart extends Omit<WorldOptions, 'seed' | 'hazardLevel' | 
   hazards?: HazardLevel;
   /** What is special about the arena, in a battle of the campaign, and what the ark's help does. */
   setting?: BattleSetting;
-  help?: CampaignHelp;
+  help?: ArkHelp;
   /** The practice range: it never ends, and whoever isn't a person is a target. */
   practice?: boolean;
 }

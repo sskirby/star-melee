@@ -188,6 +188,7 @@ function contradictions({ game, net, teams, gauntlet, campaign, ships }: Config)
     ['config/game.json', 'asteroids.minRadius', 'asteroids.maxRadius', [asteroids.minRadius, asteroids.maxRadius]],
     ['config/game.json', 'match.gate.openSeconds', 'match.gate.waitSeconds', [game.match.gate.openSeconds, game.match.gate.waitSeconds]],
     ['config/game.json', 'render.camera.minViewHeight', 'render.camera.maxViewHeight', [game.render.camera.minViewHeight, game.render.camera.maxViewHeight]],
+    ['config/campaign.json', 'enemyWing.two', 'enemyWing.three', [campaign.enemyWing.two, campaign.enemyWing.three]],
     ['config/campaign.json', 'ambushes.warning', 'ambushes.after', [campaign.ambushes.warning, campaign.ambushes.after]],
     ['config/teams.json', 'minBudget', 'maxBudget', [teams.minBudget, teams.maxBudget]],
     ['config/teams.json', 'minBudget', 'defaultBudget', [teams.minBudget, teams.defaultBudget]],
@@ -273,6 +274,9 @@ function contradictions({ game, net, teams, gauntlet, campaign, ships }: Config)
   const refits = campaign.refits.map((r) => r.id);
   problems.push(...refits.flatMap((id, i): Problem[] => (refits.indexOf(id) < i
     ? [{ where: `config/campaign.json: refits[${i}].id`, message: `is the same as refits[${refits.indexOf(id)}].id, which is then the only one of them`, harmless: true }] : [])));
+  campaign.refits.forEach(({ after = [] }, i) => after.forEach((id, k) => {
+    if (!refits.includes(id)) problems.push({ where: `config/campaign.json: refits[${i}].after[${k}]`, message: `is "${id}", which is not the id of one of the refits`, harmless: true });
+  }));
   const { by } = campaign.raids, raiders = campaign.places.find((p) => p.id === by);
   if (!raiders?.moves || !raiders.options.some((o) => o.guards)) problems.push({ where: 'config/campaign.json: raids.by', message: `is "${by}", which is not a place with moves and guards, so no raiders come`, harmless: true });
   campaign.improvements.forEach(({ id }, i) => {

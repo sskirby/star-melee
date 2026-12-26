@@ -29,6 +29,7 @@ test('a campaign by mouse: set off, move over the map, build a ship, fly a battl
   await expect(page.locator('#campaign-panel')).toContainText('A new campaign');
   await page.locator('#btn-fight').click();
   await page.evaluate(() => window.kirbyMelee.campaign.startNew(7)); // always the same galaxy
+  await page.evaluate(() => { window.kirbyMelee.campaign.run!.state.refits = ['bay-2', 'bay-3', 'crates', 'guns', 'scramble']; });
   const ark = () => page.evaluate(() => window.kirbyMelee.campaign.run!.state.ark), start = await ark(), to = { row: start.row, col: start.col + 1 };
 
   const { x, y } = await spot(page, to);

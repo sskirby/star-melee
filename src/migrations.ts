@@ -477,6 +477,10 @@ export const MIGRATIONS: Migration[] = [
     note: 'the campaign\'s meteor shower gets worse and worse (setting.storm)',
     run: (m) => m.transform('config/campaign.json', 'quests.list', (list) => (Array.isArray(list) ? list.map(withStorm) : list)),
   },
+  {
+    note: 'the campaign\'s ark buys launch bays and what it can do in a battle',
+    run: (m) => m.transform('config/campaign.json', 'refits', (refits) => (!Array.isArray(refits) ? refits : [...BATTLE_PARTS.filter((one) => !refits.some((r) => isObj(r) && isObj(one) && r.id === one.id)), ...refits])),
+  },
 ];
 
 export const CONFIG_VERSION = 1 + MIGRATIONS.length;
@@ -823,6 +827,16 @@ const GHOST_SIGNAL: Json = {
   gives: { rareImprovements: 1 },
   failed: 'The voice has got to zero.',
 };
+
+/** For migration 39: launch bays and the ark's help in a battle, as they came. */
+const BATTLE_PARTS: readonly Json[] = [
+  { id: 'bay-2', name: 'Second launch bay', icon: 'M7 4l5 15-5-3.500-5 3.500zM17 4l5 15-5-3.500-5 3.500z', description: 'Two ships of the fleet fight at the same time', metal: 30, adds: { wing: 1 } },
+  { id: 'bay-3', name: 'Third launch bay', icon: 'M12 1l4 11-4-2.500-4 2.500zM5.500 10l4 12-4-2.500-4 2.500zM18.500 10l4 12-4-2.500-4 2.500z', description: 'Three ships of the fleet fight at the same time', metal: 45, after: ['bay-2'], adds: { wing: 1 } },
+  { id: 'crates', name: 'Repair crates', icon: 'M3 3h18v2.500H3zM3 18.500h18V21H3zM3 5.500h2.500v13H3zM18.500 5.500H21v13h-2.500zM10.750 8h2.500v8h-2.500zM8 10.750h8v2.500H8z', description: 'In a battle you can call the ark, once, and it can send a crate that brings back half a crew', metal: 10, help: 'crate' },
+  { id: 'guns', name: 'Main guns', icon: 'M2 4h11l6 2-6 2H2zM6 11h11l6 2-6 2H6zM2 18h11l6 2-6 2H2z', description: 'In a battle you can call the ark, once, and it can fire a volley right across the arena', metal: 10, help: 'volley' },
+  { id: 'scramble', name: 'Scramble', icon: 'M12 1a11 11 0 1 0 0 22 11 11 0 0 0 0-22zM12 3.500a8.500 8.500 0 1 1 0 17 8.500 8.500 0 0 1 0-17zM12 6l4.500 11-4.500-2.500-4.500 2.500z', description: 'In a battle you can call the ark, once, and it can send in the next ship of the reserve early', metal: 10, help: 'reserve' },
+  { id: 'standby', name: 'Battle stations', icon: 'M3 4h18v12h-9l-5 5v-5H3zM7 8.500h10v-1.500H7zM7 12.500h7V11H7z', description: 'You can call the ark twice in a battle', metal: 20, after: ['crates', 'guns', 'scramble'], adds: { calls: 1 } },
+];
 
 /** The keys both players had until they could pick them. */
 const KEYS_BEFORE: readonly PlayerKeys[] = [

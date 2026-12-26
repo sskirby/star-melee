@@ -4,7 +4,7 @@
 
 import { useEffect, useLayoutEffect, useRef, useState } from 'react';
 import type { ComponentProps, MouseEvent, ReactNode } from 'react';
-import { canHelp, HELP_KINDS, nextInReserve, type HelpKind } from './ark-help.ts';
+import { canHelp, hasHelp, HELP_KINDS, nextInReserve, type HelpKind } from './ark-help.ts';
 import { keyLabel } from './key-letters.ts';
 import { hexAt, MapPainter, placeOf, type MapSize } from './campaign-map.ts';
 import { actionsAt, battleResult, END_TURN, enteredText, goodsText, hasWorkLeft, HEADED, hexInfo, holdText, mayEndTurn, ODD, oddText, SIGNAL, signalText, outcomeText, PROBE_TEXT, probeWayText, scansText, shipsLeft, trialResult, turnsText, whyNot, type MapAction, placesWithFact, lotText, marketNews, marketText, newGoodsText } from './campaign-words.ts';
@@ -60,7 +60,7 @@ const GiveUp = ({ g }: GameProps) => <div><HoldButton g={g} action="newCampaign"
 
 /** In place of the players' columns: the campaign to go on with, or what a new one is like. */
 function CampaignPanel({ g }: GameProps) {
-  const c = g.campaign.kept, on = c && !c.state.over, { wing } = g.config.campaign;
+  const c = g.campaign.kept, on = c && !c.state.over, { wing, refits } = g.config.campaign;
   return (
     <Panel color="var(--color-gold)" id="campaign-panel" className="flex max-h-full w-[640px] max-w-[96vw] flex-col gap-3 self-start overflow-y-auto px-4 py-3.5 phone:mx-auto phone:gap-1.5 phone:px-3 phone:py-2">
       <h2 className="m-0 text-lg text-gold phone:text-md">{on || g.campaign.unfit ? 'Your campaign' : 'A new campaign'}</h2>
@@ -74,7 +74,7 @@ function CampaignPanel({ g }: GameProps) {
         </>) : g.campaign.unfit ? <><p className="m-0">{UNFIT}</p><GiveUp g={g} /></> : (
         <ul className="m-0 flex list-disc flex-col gap-1.5 pl-5 phone:gap-0.5 phone:text-xs">
           <li>Every campaign has a new map, and takes an hour or so. It is saved after every step, so stop whenever you like.</li>
-          <li>You fly the first ship of your fleet{wing > 1 && `, and up to ${wing - 1 === 1 ? 'one more flies' : `${wing - 1} more fly`} with you`}. Crew you lose stays lost until the ark sends more.</li>
+          <li>You fly the first ship of your fleet{wing > 1 && `, and up to ${wing - 1 === 1 ? 'one more flies' : `${wing - 1} more fly`} with you`}.{refits.some((r) => r.adds?.wing) && ' With more launch bays on the ark, more of them fight side by side.'} Crew you lose stays lost until the ark sends more.</li>
           <li>Whatever you do raises the alarm. When it is full, the flagship and every patrol come after you, to where they last saw you.</li>
         </ul>)}
     </Panel>);
@@ -326,7 +326,7 @@ function CrewButton({ need, has, offered = need > 0, label = 'Crew', title, clas
 
 /** The fleet: who flies, who waits in reserve, and the crew each ship has left. */
 function FleetList({ g, c }: MapProps) {
-  const { fleet, crew } = c.state, { wing } = c.rules, short = fleet.map((f) => c.shortOf(f)).filter((n) => n > 0), all = short.reduce((sum, n) => sum + n, 0);
+  const { fleet, crew } = c.state, wing = c.launches, short = fleet.map((f) => c.shortOf(f)).filter((n) => n > 0), all = short.reduce((sum, n) => sum + n, 0);
   return (
     <section id="fleet" className="flex flex-col gap-1.5">
       <div className="flex items-center justify-between gap-2">
@@ -646,7 +646,7 @@ export function ArkBar({ g }: GameProps) {
   const letter = (code: string | undefined) => !g.touchUi && code && <small> ({keyLabel(code)})</small>;
   // (By touch there is no room for the name of the ship in reserve, and on a phone for no more than two words about it.)
   const reserve = next ? 'Reserve' : <>{world.leaving !== null ? 'Reserve stays' : 'No reserve'}<span className="phone:[display:none]">{world.leaving !== null ? ' home' : ' left'}</span></>;
-  const helpButton = (kind: HelpKind) => names && <Button key={kind} data-keep-clear id={`btn-help-${kind}`} className={cx(look, 'phone:max-w-full phone:truncate')} aria-label={g.touchUi ? names[kind] : undefined} disabled={!canHelp(world, kind)} onPointerDown={(e) => { pressed.current = e.timeStamp; }} onClick={() => { if ((pressed.current ?? performance.now()) - since.current > TOO_SOON) g.campaign.callArk(kind); }}>{kind === 'reserve' && g.touchUi ? reserve : names[kind]}{letter(g.campaign.helpKey(HELP_KINDS.indexOf(kind)))}</Button>;
+  const helpButton = (kind: HelpKind) => names && help && hasHelp(help, kind) && <Button key={kind} data-keep-clear id={`btn-help-${kind}`} className={cx(look, 'phone:max-w-full phone:truncate')} aria-label={g.touchUi ? names[kind] : undefined} disabled={!canHelp(world, kind)} onPointerDown={(e) => { pressed.current = e.timeStamp; }} onClick={() => { if ((pressed.current ?? performance.now()) - since.current > TOO_SOON) g.campaign.callArk(kind); }}>{kind === 'reserve' && g.touchUi ? reserve : names[kind]}{letter(g.campaign.helpKey(HELP_KINDS.indexOf(kind)))}</Button>;
   // On a phone they are at the top edge, on both sides of the pause button, clear of the ships' boxes (`besideArk` in ui.tsx keeps those narrow enough): one under the other where there is no room for two. Elsewhere all in a row.
   const beside = (column: string) => g.touchUi ? cx('contents phone:row-start-1 phone:flex phone:max-w-[max(116px,50vw-220px)] phone:flex-wrap phone:gap-1.5', column) : 'contents';
   const left = beside('phone:col-start-1 phone:justify-end');

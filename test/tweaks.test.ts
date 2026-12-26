@@ -887,6 +887,15 @@ test('migration 38: a tweaked list of quests gets the shower that turns into a s
   assert.deepEqual(migrated([{ id: 'shower-season' }]), [{ id: 'shower-season' }]);
 });
 
+test('migration 39: a tweaked list of the ark\'s parts gets the launch bays and the help in a battle', async () => {
+  const file = 'config/campaign.json', { refits } = (await loadConfig(fsRead)).campaign, added = refits.filter((r) => r.help || r.adds?.wing || r.adds?.calls);
+  const migrated = (list: object[]) => migrateTweaks({ [file]: { refits: list as Json[] } }, 38).files;
+  assert.equal(added.length, 6);
+  assert.deepEqual(migrated(refits.filter((r) => !added.includes(r))), { [file]: { refits } });
+  const own = [{ ...refits.at(-1)!, metal: 1 }, { ...added[0], metal: 99 }];
+  assert.deepEqual(migrated(own), { [file]: { refits: [...added.slice(1), ...own] } }, 'the player\'s own stay');
+});
+
 test('keys saved as a tweak become the player\'s own, as they were, but not from someone else\'s file', () => {
   const one = { thrust: 'KeyW', down: 'KeyS', left: 'KeyA', right: 'KeyD', primary: 'KeyF', secondary: 'KeyG' };
   const two = { thrust: 'ArrowUp', down: 'ArrowDown', left: 'ArrowLeft', right: 'ArrowRight', primary: 'Period', secondary: 'Slash' };

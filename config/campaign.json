@@ -1,8 +1,9 @@
 {
   "map": { "width": 13, "height": 9, "spacing": 2, "rare": 3, "worlds": 2 },
   "ark": { "ship": "ragnarok_ark", "moves": 2, "sight": 2, "signals": 5, "docks": 6, "eachTurn": { "metal": 2, "crew": 4 } },
-  "start": { "metal": 40, "crew": 60, "ships": ["iron_swarm", "chrome_raider", "starwing_brawler"] },
-  "wing": 3,
+  "start": { "metal": 25, "crew": 60, "ships": ["iron_swarm", "chrome_raider", "starwing_brawler"] },
+  "wing": 1,
+  "enemyWing": { "two": 0.45, "three": 0.75 },
   "countdown": 3,
   "retreat": { "away": 1100, "openSeconds": 3, "radius": 70 },
   "alarm": { "max": 20, "eachTurn": 0.5 },
@@ -117,6 +118,12 @@
     { "ship": "hex_bloom", "name": "Seeker pods", "description": "Caustic Missiles leave the ship toward the nearest enemy, whichever way it points", "change": { "primary": { "type": "projectile", "aimsItself": true } } }
   ],
   "refits": [
+    { "id": "bay-2", "name": "Second launch bay", "icon": "M7 4l5 15-5-3.500-5 3.500zM17 4l5 15-5-3.500-5 3.500z", "description": "Two ships of the fleet fight at the same time", "metal": 30, "adds": { "wing": 1 } },
+    { "id": "bay-3", "name": "Third launch bay", "icon": "M12 1l4 11-4-2.500-4 2.500zM5.500 10l4 12-4-2.500-4 2.500zM18.500 10l4 12-4-2.500-4 2.500z", "description": "Three ships of the fleet fight at the same time", "metal": 45, "after": ["bay-2"], "adds": { "wing": 1 } },
+    { "id": "crates", "name": "Repair crates", "icon": "M3 3h18v2.500H3zM3 18.500h18V21H3zM3 5.500h2.500v13H3zM18.500 5.500H21v13h-2.500zM10.750 8h2.500v8h-2.500zM8 10.750h8v2.500H8z", "description": "In a battle you can call the ark, once, and it can send a crate that brings back half a crew", "metal": 10, "help": "crate" },
+    { "id": "guns", "name": "Main guns", "icon": "M2 4h11l6 2-6 2H2zM6 11h11l6 2-6 2H6zM2 18h11l6 2-6 2H2z", "description": "In a battle you can call the ark, once, and it can fire a volley right across the arena", "metal": 10, "help": "volley" },
+    { "id": "scramble", "name": "Scramble", "icon": "M12 1a11 11 0 1 0 0 22 11 11 0 0 0 0-22zM12 3.500a8.500 8.500 0 1 1 0 17 8.500 8.500 0 0 1 0-17zM12 6l4.500 11-4.500-2.500-4.500 2.500z", "description": "In a battle you can call the ark, once, and it can send in the next ship of the reserve early", "metal": 10, "help": "reserve" },
+    { "id": "standby", "name": "Battle stations", "icon": "M3 4h18v12h-9l-5 5v-5H3zM7 8.500h10v-1.500H7zM7 12.500h7V11H7z", "description": "You can call the ark twice in a battle", "metal": 20, "after": ["crates", "guns", "scramble"], "adds": { "calls": 1 } },
     { "id": "sensors", "name": "Longer sensors", "icon": "M12 9.5a2.5 2.5 0 1 0 0 5 2.5 2.5 0 0 0 0-5zM6.2 4.8 7.700 6.300A8 8 0 0 0 7.700 17.700L6.200 19.200A10.200 10.200 0 0 1 6.200 4.800zM17.800 4.800A10.200 10.200 0 0 1 17.800 19.200L16.300 17.700A8 8 0 0 0 16.300 6.300z", "description": "The ark uncovers one hex further around it", "metal": 12, "adds": { "sight": 1, "signals": 1 } },
     { "id": "probe", "name": "Another probe", "icon": "M23 12 16 8v2.500H9v3h7V16zM1 8h5v2H1zM3 11h4v2H3zM1 14h5v2H1z", "description": "The ark carries one probe more", "metal": 8, "adds": { "probes": 1 } },
     { "id": "docks", "name": "Bigger docks", "icon": "M2 3h3v15h14V3h3v18H2zM12 3l4 6v6H8V9z", "description": "Room for two more ships in the fleet", "metal": 15, "adds": { "docks": 2 } },

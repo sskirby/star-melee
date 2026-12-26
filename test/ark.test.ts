@@ -17,7 +17,7 @@ const spot = (gives: CampaignGift = {}, guarded = false): CampaignPlace => ({
 });
 /** A campaign with the ark at its only place, and plenty of metal. */
 function at(places = [spot()], over: Partial<CampaignConfig> = {}, seed = 1): Campaign {
-  const c = Campaign.start({ ...shipped, dominion: ['iron_swarm'], terrain: [], places, ...over }, ships, seed, upgrades), { row, col } = c.state.places[0];
+  const c = Campaign.start({ ...shipped, wing: 3, enemyWing: { two: 0, three: 0 }, dominion: ['iron_swarm'], terrain: [], places, ...over }, ships, seed, upgrades), { row, col } = c.state.places[0];
   Object.assign(c.state, { ark: { row, col }, metal: 500, crew: 100 });
   return c;
 }
@@ -32,14 +32,14 @@ const guarded = () => at([spot({}, true)]);
 
 test('the ark can be made better for metal, each part once', () => {
   const c = at(), before = c.ark, common = shipped.refits.filter((r) => !r.rare);
-  assert.deepEqual(c.knownRefits, common, 'rare ones are not in the list');
+  assert.deepEqual(c.knownRefits, common.filter((r) => !r.after), 'rare ones are not in the list, nor those that need another first');
   const cost = common.reduce((sum, r) => sum + r.metal, 0), seen = c.state.seen.length;
   for (const { id } of common) {
     assert.ok(c.refit(id), id);
     assert.equal(c.refit(id), false, `${id} twice`);
   }
   assert.equal(c.state.metal, 500 - cost);
-  assert.deepEqual(c.ark, { ...before, moves: before.moves + 1, sight: before.sight + 1, signals: before.signals + 1, docks: before.docks + 2, probes: before.probes + 1 });
+  assert.deepEqual(c.ark, { ...before, moves: before.moves + 1, sight: before.sight + 1, signals: before.signals + 1, docks: before.docks + 2, probes: before.probes + 1, wing: before.wing + 2, calls: 2 });
   assert.equal(c.movesLeft, before.moves + 1);
   assert.ok(c.state.seen.length > seen, 'it sees more at once');
   assert.deepEqual(reload(c)!.state, c.state);
@@ -101,6 +101,68 @@ test('a second find is of another part, and with nothing left to find there is n
   assert.deepEqual(new Set(c.refits), new Set(rare));
   const came = c.give({ refits: 1, plans: 1 }, []);
   assert.deepEqual([came.fitted, came.plans], [undefined, undefined]);
+});
+
+/** A campaign as it ships, with the ark on a place that so many ships guard, and a fleet of four. */
+function begun(col = 1, guards = 3, over: Partial<CampaignConfig> = {}): Campaign {
+  const c = Campaign.start({ ...shipped, terrain: [], places: [spot({}, true)], ...over }, ships, 1, upgrades), [first] = c.state.fleet, [place] = c.state.places;
+  Object.assign(place, { row: 4, col, visited: true, guards: [Array(guards).fill('iron_swarm')] });
+  Object.assign(c.state, { ark: { row: 4, col }, metal: 500, fleet: Array.from({ length: 4 }, () => ({ ...first })) });
+  return c;
+}
+const sides = (c: Campaign): number[] => c.battle!.seats.filter((s) => !s.empty).map((s) => s.side);
+
+test('one ship of the fleet fights at a time, and another with each launch bay', () => {
+  for (const [bays, ours] of [[[], 1], [['bay-2'], 2], [['bay-2', 'bay-3'], 3]] as const) {
+    const c = begun();
+    assert.equal(c.canRefit('bay-3'), false, 'not before the second');
+    for (const id of bays) assert.ok(c.refit(id), id);
+    c.act(0);
+    assert.deepEqual([c.launches, c.wing.length, sides(c).filter((s) => !s).length, c.battle!.teamFleets[0].length], [ours, ours, ours, 4]);
+  }
+});
+
+test('two players have a ship each with one launch bay too', () => {
+  const c = begun();
+  c.pilots = 2;
+  c.act(0);
+  assert.deepEqual(sides(c), [0, 0, 1]);
+  c.state.refits = ['bay-2', 'bay-3'];
+  assert.deepEqual(sides(c), [0, 0, 0, 1], 'and no more than others have after that');
+});
+
+test('the further to the right, the more ships the enemies have in a battle at a time, and the flagship always has three', () => {
+  for (const [col, theirs, says] of [[1, 1, /3 ships to beat, one at a time$/], [6, 2, /3 ships to beat, two at a time$/], [11, 3, /3 ships to beat$/]] as const) {
+    const c = begun(col), [place] = c.state.places;
+    assert.match(optionText(c, place, c.kindOf(place).options[0], 0), says);
+    c.act(0);
+    assert.deepEqual(sides(c), [0, ...Array(theirs).fill(1)]);
+  }
+  const few = begun(1, 1), [place] = few.state.places;
+  assert.match(optionText(few, place, few.kindOf(place).options[0], 0), /1 ship to beat$/);
+  const last = begun();
+  last.state.ark = { ...last.state.flagship = { row: 2, col: 3 } };
+  last.attackFlagship();
+  assert.equal(sides(last).filter((s) => s).length, 3);
+});
+
+test('the ark helps in a battle with what it has the parts for, and twice with another', () => {
+  const helpOf = (...parts: string[]) => { const c = begun(); for (const id of parts) assert.ok(c.refit(id), id); c.act(0); return c.battle!; };
+  assert.equal(helpOf().help, undefined);
+  assert.equal(begun().canRefit('standby'), false, 'nothing to call it for yet');
+  const crates = helpOf('crates');
+  assert.deepEqual([crates.help!.kinds, crates.help!.calls, crates.seats.some((s) => s.empty)], [['crate'], 1, false]);
+  const more = helpOf('guns', 'standby', 'scramble');
+  assert.deepEqual([new Set(more.help!.kinds), more.help!.calls, more.seats.some((s) => s.empty)], [new Set(['volley', 'reserve']), 2, true]);
+});
+
+test('a campaign from before launch bays were bought goes on with three ships and all the help', () => {
+  const c = begun(), { grows, ...old } = c.state;
+  assert.ok(grows);
+  const kept = parseCampaign(JSON.stringify({ ...old, refits: ['docks'] }), c.rules, ships, upgrades)!;
+  assert.deepEqual([kept.launches, kept.refits.map((r) => r.id).sort()], [3, ['bay-2', 'bay-3', 'crates', 'docks', 'guns', 'scramble']]);
+  assert.deepEqual(reload(kept)!.state, kept.state);
+  assert.equal(reload(c)!.launches, 1, 'but a new one doesn\'t');
 });
 
 test('what the shipyard gives is told only as far as anybody can know', () => {

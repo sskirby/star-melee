@@ -9,7 +9,7 @@ import { damageShip } from '../src/sim/damage.ts';
 import { calm, run, seated } from './arena.ts';
 import { improved, takes } from '../src/improvements.ts';
 import { flyBattle, playTurn, worldOf } from './campaign-player.ts';
-import { readJson, shipById } from './helpers.ts';
+import { readJson, shipById, wellEquipped } from './helpers.ts';
 import type { CampaignConfig, CampaignGuards, CampaignPlace, PlaceGuards } from '../src/types.ts';
 
 const { game, ships, campaign: shipped, gauntlet: { upgrades } } = await loadConfig(readJson);
@@ -27,7 +27,7 @@ const rules = (over: Partial<CampaignConfig> = {}): CampaignConfig => ({
 });
 /** A campaign with the ark on its first place already. */
 function there(over: Partial<CampaignConfig> = {}): Campaign {
-  const c = Campaign.start(rules(over), ships, 1), { row, col } = c.state.places[0];
+  const c = wellEquipped(Campaign.start(rules(over), ships, 1)), { row, col } = c.state.places[0];
   c.state.ark = { row, col };
   c.state.places[0].visited = true;
   return c;
@@ -496,7 +496,7 @@ test('a kept campaign that makes no sense is refused', () => {
   const parse = (over: object) => parseCampaign(JSON.stringify({ ...state, ...over }), r, ships);
   assert.ok(parse({}));
   for (const text of [null, '', '{', '7', '[]', '{}']) assert.equal(parseCampaign(text, r, ships), null, String(text));
-  for (const key of Object.keys(without(state, 'terrain')) as (keyof CampaignState)[]) assert.equal(parseCampaign(JSON.stringify(without(state, key)), r, ships), null, `without ${key}`);
+  for (const key of Object.keys(without(state, 'terrain', 'refits', 'grows')) as (keyof CampaignState)[]) assert.equal(parseCampaign(JSON.stringify(without(state, key)), r, ships), null, `without ${key}`);
   for (const wrong of [
     { version: 2 }, { metal: -1 }, { crew: -0.5 }, { crew: '5' }, { alarm: 'x' }, { ark: { row: 99, col: 0 } }, { fleet: [{ id: 'nobody', crew: 1 }] }, { fleet: [{ id: 'iron_swarm', crew: 0 }] },
     { blueprints: ['nobody'] }, { seen: [9999] }, { noticed: [1] }, { places: [{ ...state.places[0], kind: 'gone' }] }, { places: [{ ...state.places[0], guards: [] }] }, { places: [{ ...state.places[0], visited: 'yes' }] },

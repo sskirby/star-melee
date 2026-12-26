@@ -745,7 +745,10 @@ The campaign: an ark ship explores a map of hexes turn by turn, takes places fro
 | `start.metal` | Metal, which builds ships. |
 | `start.crew` | People aboard the ark, who crew new ships and take the place of those lost. |
 | `start.ships` | The ships of the fleet. Their blueprints are known too, so more of them can be built. |
-| `wing` | The most ships of each side that fight at the same time. The others wait in reserve. |
+| `wing` | How many of your ships fight at the same time, before the ark has more launch bays (refits[].adds.wing). The others wait in reserve. With two players there are always at least two, and never more than three. |
+| `enemyWing` | How many ships the enemies have in a battle at a time: one near the left edge of the map, and more further to the right. The flagship always has three. |
+| `enemyWing.two` | How far across the map (0 is the left edge, 1 the right) they begin to have two. |
+| `enemyWing.three` | How far across the map they begin to have three. |
 | `retreat` | Leaving a battle, once in each: a gate opens some way off, and the ships that reach it get away. The reserve stays at home, and the ark falls back. Not in a duel with a captain (`joins`) or a trial (`lends`). |
 | `retreat.away` | How far from the ark's first ship the gate is. |
 | `retreat.openSeconds` | How long it takes to open. Then it stands open until the battle is over. |
@@ -821,6 +824,7 @@ The campaign: an ark ship explores a map of hexes turn by turn, takes places fro
 | `refits[].description` | What the player reads about it. |
 | `refits[].metal` | The metal it costs. |
 | `refits[].rare` | It isn't for sale until the ark has found the plans of it, or it is found whole (places[].options[].gives). |
+| `refits[].after` | It is only for sale once the ark has one of these others (their `id`). |
 | `refits[].adds` | What the ark has more of from then on, as in `ark` and `probes`. |
 | `refits[].adds.moves` | Hexes that it goes in a turn. |
 | `refits[].adds.sight` | Hexes around it that it uncovers. |
@@ -828,6 +832,9 @@ The campaign: an ark ship explores a map of hexes turn by turn, takes places fro
 | `refits[].adds.docks` | Docks. |
 | `refits[].adds.probes` | Probes that it carries. |
 | `refits[].adds.metal` | Metal that comes in every turn. |
+| `refits[].adds.wing` | Ships that fight at the same time (wing), up to three. |
+| `refits[].adds.calls` | Times that you can call the ark in a battle, on top of the first. |
+| `refits[].help` | What the ark can do in a battle from then on, when you call it (help): "crate", "volley" or "reserve", the next ship of the reserve early. |
 | `refits[].alarm` | Multiplies how much the alarm rises by itself every turn. |
 | `refits[].unseen` | The Dominion's ships see the ark from this many hexes less, but always from beside it (patrols.sight). |
 | `refits[].soonerAces` | How many wins less a ship needs to be an ace, but always one. |
@@ -880,7 +887,7 @@ The campaign: an ark ship explores a map of hexes turn by turn, takes places fro
 | `ambushes.after` | After how many seconds they come. |
 | `ambushes.warning` | How many of those their gates are open for everyone to see before that. |
 | `ambushes.away` | How far from the ark's first ship the gates are, at least. |
-| `help` | What the ark can do for your ships, once in each battle: a repair crate, a volley, or the next ship of the reserve early. |
+| `help` | What the ark can do for your ships when you call it in a battle, once it has the parts for that (refits[].help). |
 | `help.crate` | A crate that appears by your ship. Whoever touches it first has it. |
 | `help.crate.name` | What it is called. |
 | `help.crate.crewShare` | How much crew it gives, as a share of a full crew. |

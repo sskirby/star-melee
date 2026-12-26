@@ -1,4 +1,4 @@
-// The ark's help in a battle of the campaign, once in each: a repair crate, a volley across the arena, or a ship of the
+// The ark's help in a battle of the campaign, when it is called: a repair crate, a volley across the arena, or a ship of the
 // reserve that comes in early. A call is no key of a ship's, so a recording keeps it by itself (Recording.call, src/replay.ts).
 
 import { HALF_TURN, normAngle, QUARTER_TURN, turned } from './angles.ts';
@@ -13,6 +13,11 @@ import type { CampaignHelp, ShipConfig } from './types.ts';
 /** What the ark can do, in the order of its keys. */
 export const HELP_KINDS = ['crate', 'volley', 'reserve'] as const;
 export type HelpKind = (typeof HELP_KINDS)[number];
+
+/** What the help in a battle is like: `kinds` are those the ark has the parts for (all, if left out), and `calls` how often it can be called (once, if left out). */
+export interface ArkHelp extends CampaignHelp { kinds?: HelpKind[]; calls?: number }
+/** Does the ark have what it takes for this? */
+export const hasHelp = ({ kinds }: ArkHelp, kind: HelpKind): boolean => !kinds || kinds.includes(kind);
 
 /** The side that the ark is on. */
 const ARKS = 0;
@@ -50,8 +55,8 @@ export function canHelp(world: World, kind: HelpKind, seat?: number): boolean {
 }
 
 /** The ark does it, for the ship in this seat. Returns whether it could. */
-export function sendHelp(world: World, kind: HelpKind, help: CampaignHelp, seat?: number): boolean {
-  if (!canHelp(world, kind, seat)) return false;
+export function sendHelp(world: World, kind: HelpKind, help: ArkHelp, seat?: number): boolean {
+  if (!hasHelp(help, kind) || !canHelp(world, kind, seat)) return false;
   const ship = helped(world, seat)!;
   if (kind === 'crate') sendCrate(world, ship, help.crate);
   else if (kind === 'volley') sendVolley(world, ship, help.volley);
@@ -64,10 +69,10 @@ export function sendHelp(world: World, kind: HelpKind, help: CampaignHelp, seat?
   return true;
 }
 
-/** What a crew that flies by itself calls for now: a crate, once the ship in front has lost half its people. */
-export function crewCallsFor(world: World): HelpKind | null {
+/** What a crew that flies by itself calls for now: a crate, once the ship in front has lost half its people, and one at a time. */
+export function crewCallsFor(world: World, help: ArkHelp): HelpKind | null {
   const [ship] = world.ships;
-  return ship.alive && ship.crew <= ship.crewMax / 2 && canHelp(world, 'crate') ? 'crate' : null;
+  return ship.alive && ship.crew <= ship.crewMax / 2 && hasHelp(help, 'crate') && canHelp(world, 'crate') && !world.powerUps.some((p) => p.alive && p.sent) ? 'crate' : null;
 }
 
 /** A repair crate drifts in ahead of the ship, or to a side of it if the central body or a singularity is there. */

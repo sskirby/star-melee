@@ -10,6 +10,7 @@ import { guardsNow, walkAway } from '../src/quests.ts';
 import { normAngle, radians, turned } from '../src/angles.ts';
 import type { Campaign } from '../src/campaign.ts';
 import type { World } from '../src/sim.ts';
+import { wellEquipped } from './helpers.ts';
 
 const SHIPS = ['starwing_brawler', 'chrome_raider', 'iron_swarm', 'kharr_raptor'];
 
@@ -18,7 +19,7 @@ async function onMap({ fleet = 3, who = 'two' as 'one' | 'two' | 'crew', countdo
   const p = await openGame({ countdown });
   p.game.setMode('campaign');
   p.game.campaign.startNew(7);
-  const c = p.game.campaign.run!;
+  const c = wellEquipped(p.game.campaign.run!);
   c.state.fleet = SHIPS.slice(0, fleet).map((id) => ({ id, crew: c.builtOf(id).crew }));
   p.game.campaign.setWhoFlies(who);
   return { p, c };
@@ -85,6 +86,18 @@ test('two fly the first two ships, each with their own keys', async () => {
 test('a player with one ship flies alone, whoever else would', async () => {
   const { p } = await battle({ fleet: 1 });
   assert.deepEqual(p.game.playersHere(), [0], 'and not one of the Dominion\'s');
+});
+
+test('with one launch bay each of two players has a ship, and somebody alone, or the crew, has one', async () => {
+  for (const [who, ours] of [['two', 2], ['one', 1], ['crew', 1]] as const) {
+    const { p, c } = await onMap({ who });
+    c.state.refits = [];
+    p.game.render();
+    assert.equal((p.text('fleet').match(/Reserve/g) ?? []).length, 3 - ours, who);
+    c.state.ark = { ...c.state.flagship };
+    p.game.campaign.onMap((x) => x.attackFlagship());
+    assert.equal(p.game.world!.ships.filter((s) => !s.side).length, ours, who);
+  }
 });
 
 test('who loses a ship gets the next of the reserve, as ever', async () => {
