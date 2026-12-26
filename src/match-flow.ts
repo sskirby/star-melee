@@ -330,7 +330,7 @@ export abstract class MatchFlow {
 
   /** Online, the other browser has gone quiet for a while mid-match. */
   netWaiting() {
-    return !!this.online && this.state === 'playing' && this.online.waitShown > 0;
+    return !!this.online && this.state === 'playing' && this.online.pace.waitShown > 0;
   }
 
   /** For reports: whether the rules, ships or teams played with are tweaked, or those of the campaign in one. */
