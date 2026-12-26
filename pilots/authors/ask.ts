@@ -8,7 +8,7 @@
 import { mkdir } from 'node:fs/promises';
 import { parseArgs } from 'node:util';
 import { brief } from './brief.ts';
-import { CONTESTANTS, mostItCosts, mostWritten, type Contestant } from './contestants.ts';
+import { CONTESTANTS, mostItCosts, type Contestant } from './contestants.ts';
 import { alone, authorOf, codeIn, isDone, loadEntries, saveEntry, spentOn, type Entry } from './entries.ts';
 import { ask as askModel, Failed, type Answer, type Ask } from './models.ts';
 
@@ -24,7 +24,7 @@ export async function enter(folder: string, ids: readonly string[], pilots: numb
   for (const contestant of ids) for (let n = 1; n <= pilots; n++) {
     const name = `${contestant}-${n}`;
     if (there.has(name)) continue;
-    const first = await brief(mostWritten(CONTESTANTS.find((c) => c.id === contestant)!));
+    const first = await brief();
     await saveEntry(folder, { name, contestant, messages: [{ role: 'user', content: first }], rounds: [], asked: true, lost: 0, out: 0 });
   }
 }
