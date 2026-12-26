@@ -183,14 +183,16 @@ their failures and totals. Keep new tools that way. If you don't know how much a
 - **One test, one behaviour, named in plain words.** Somebody who reads only the names should learn the rules. A name with a `;` or several
   "and"s is several tests. Most tests need one to three assertions; look twice at more than five.
 - **Group checks only where the set-up is slow**, about a second or more (flying a whole gauntlet, a build, a real git repository), and say so in a comment.
-  Opening the game (`openGame`) takes about 20 ms and a `World` 2 ms: start afresh for each test.
+  Opening the game (`openGame`) takes about 20 ms and a `World` less than one: start afresh for each test.
 - **Name the situation, not the steps to it.** Set-up that a few tests share goes in a function named after what it leaves
   (`choosing()`: the first fight is won and the offers are up), so that each test begins where its behaviour does. See `test/coop-run.test.ts`.
 - **Compare words with plain strings.** For the screens of the real game: `p.assertSays(id, ...parts)` (in that order), `p.assertNeverSays`, `p.title(id)`
   and `p.facts()` (`test/bare-game.ts`). Elsewhere `assert.equal`, `includes` or `startsWith`, with the text as the message. A regex is for a real pattern, and short.
   Reading the HTML goes in a named helper (`highlighted(p)`).
 - **The same check on many inputs** is a table and a loop that makes a test of each, with its own name (`ODD` in `test/rival.test.ts`).
-- When you split a test, keep every check it made.
+- When you split a test, keep every check it made. What gets lost easily: a value that was read *before* the event (points before the lost
+  fight); what shows that nothing happened (`picked` is empty again once the next fight starts, so check that it hasn't); and which one of several
+  was used (the second ship, where a mistake would take the first). If in doubt, break the code and see that the new test fails as the old one did.
 
 ### When a change needs more than a test
 

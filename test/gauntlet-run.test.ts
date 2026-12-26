@@ -32,12 +32,12 @@ async function choosing(options?: Parameters<typeof firstFight>[0]): Promise<Bar
   win(p, 5);
   return p;
 }
-/** The result of a run that was lost in the second fight, after a repair. */
-async function runOver(): Promise<BareGame> {
-  const p = await choosing();
+/** The result of a run that was lost in the second fight, after a repair. `points`: what it was worth before that. */
+async function runOver(): Promise<BareGame & { points: number }> {
+  const p = await choosing(), { points } = p.game.gauntlet.run!;
   take(p, 'Repair');
   p.destroy(0);
-  return p;
+  return Object.assign(p, { points });
 }
 /** Five fights are won, and this was taken after each. */
 async function longRun(): Promise<BareGame> {
@@ -96,6 +96,7 @@ test('player 1\'s special key switches to today\'s run and back, never to a comp
   p.press('KeyG');
   assert.ok(!game.gauntlet.today);
   assert.ok(game.picks[0].human);
+  assert.equal(game.state, 'menu');
 });
 
 test('player 2\'s keys change nothing, but for the one that brings them in', async () => { // (that one: test/coop-run.test.ts)
@@ -156,7 +157,15 @@ test('the steering keys move the highlight', async () => {
   assert.equal(highlighted(p), 0);
 });
 
-test('Enter takes the highlighted choice and starts the fight that was announced', async () => {
+test('Enter takes the highlighted choice', async () => {
+  const p = await choosing();
+  p.press('KeyD');
+  p.press('KeyA');
+  p.press('Enter');
+  assert.equal(p.game.gauntlet.run!.repairs, 1, 'the first offer');
+});
+
+test('after the choice comes the fight that was announced', async () => {
   const p = await choosing(), { game } = p, { fight, points } = game.gauntlet.run!;
   p.press('Enter');
   assert.equal(game.state, 'playing');
@@ -220,14 +229,14 @@ test('between fights the upgrades are listed, with what they come to', async () 
   const p = await firstFight({ upgrades: ['reactor', 'gyros'] });
   for (const name of ['Tuned reactor', 'Gyros']) { win(p); take(p, name); }
   win(p);
-  p.assertSays('gauntlet-between', 'Tuned reactor', 'Gyros', 'energy refill +25%, turning +25%');
+  p.assertSays('gauntlet-between', 'Tuned reactorGyrosenergy refill +25%, turning +25%');
 });
 
 test('an upgrade taken twice is listed once, and counts twice', async () => {
   const p = await firstFight({ upgrades: ['reactor', 'gyros'] });
   for (const name of ['Tuned reactor', 'Gyros', 'Tuned reactor']) { win(p); take(p, name); }
   win(p);
-  p.assertSays('gauntlet-between', 'Tuned reactor ×2', 'Gyros', 'energy refill +56%, turning +25%');
+  p.assertSays('gauntlet-between', 'Tuned reactor ×2Gyrosenergy refill +56%, turning +25%');
   p.assertSays('announcer', '. Your upgrades: Tuned reactor ×2, Gyros. In all: energy refill +56%, turning +25%. Next:');
 });
 
@@ -249,19 +258,19 @@ test('the energy shown as added is what the ship has, rounded each time', async 
   p.assertSays('gauntlet-between', 'Spare battery ×2', 'energy +80%'); // (from 20, by way of 27 to 36)
 });
 
-test('upgrades are listed on a browser without Map.groupBy (iOS 16) too', async (t) => {
+test('upgrades and what they add are listed on a browser without Map.groupBy (iOS 16) too', async (t) => {
   const { groupBy } = Map;
   t.after(() => { Map.groupBy = groupBy; });
   (Map as { groupBy?: unknown }).groupBy = undefined;
   const p = await firstFight({ upgrades: ['bunks'] });
   takeEachTime(p, 'Extra bunks', 2);
-  p.assertSays('gauntlet-between', 'Extra bunks ×2');
+  p.assertSays('gauntlet-between', 'Extra bunks ×2', 'crew +58%');
 });
 
 // ---------------------------------------------------------------- the result
 
 test('a lost run says what it was worth', async () => {
-  const p = await runOver(), { points } = p.game.gauntlet.run!;
+  const p = await runOver(), { points } = p;
   assert.equal(p.title('over'), 'Run over');
   assert.equal(p.text('run-points'), `${points} points`);
   p.assertSays('over', 'Your best run yet!');
@@ -304,7 +313,7 @@ test('clearing the last fight wins the gauntlet', async () => {
 // ---------------------------------------------------------------- the best runs
 
 test('the menu lists a run by its ship, wins and points, on the next visit too', async () => {
-  const p = await runOver(), entry = `1Talon Interceptor1 of 8${p.game.gauntlet.run!.points}`;
+  const p = await runOver(), entry = `1Talon Interceptor1 of 8${p.points}`;
   p.press('Escape');
   assert.equal(best(p).length, 1);
   assert.ok(best(p)[0].startsWith(entry));

@@ -147,6 +147,7 @@ For each finding that stands:
    For findings in the review's body, post one comment on the PR that says the same for each
    (`gh api 'repos/{owner}/{repo}/issues/<number>/comments' -f body=...`).
 
+- A test that is hard to read is rewritten, with every check it made kept; that needs no test of its own.
 - A mistake in prose has nothing to test: fix it and say so in the reply. If a wrong
   command or list could be checked by a test, write the test.
 - A bug that was **already on `main`** doesn't have to be fixed here if the fix is difficult or complex, would

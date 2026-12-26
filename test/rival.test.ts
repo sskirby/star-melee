@@ -137,7 +137,7 @@ test('any ship of the fleet goes for theirs, which takes its place with a full c
 });
 
 test('a trade is told of with both ships', () => {
-  const c = met(), captain = captainOf(c, rival(c))!, { name } = rival(c), [ours] = c.state.fleet;
+  const c = met(), captain = captainOf(c, rival(c))!, { name } = rival(c), [, ours] = c.state.fleet;
   const came = tradeShip(c, ours)!;
   assert.equal(text(c, came), `${name} flies for you now, and the ${shipById(ours.id)!.name} is theirs. The ${shipById(captain.id)!.name} is yours.`);
 });
@@ -226,12 +226,19 @@ test('a captain who loses the duel joins the fleet', () => {
   assert.ok(said.startsWith(`${name} lost, and flies for you now. The ${shipById(captain.id)!.name} is yours.`), said);
 });
 
-test('a captain who wins keeps the ship and flies on, and the ark falls back', () => {
-  const { c, said, name, first, there } = duel(0, 5);
+test('a captain who wins has our ship, and is gone with it', () => {
+  const { c, first } = duel(0, 5);
   assert.equal(c.state.fleet.length, 2);
   assert.ok(!c.state.fleet.includes(first));
   assert.equal(rival(c), undefined);
-  assert.ok(!there);
+});
+
+test('the ark falls back from a captain who wins', () => {
+  assert.equal(duel(0, 5).there, false);
+});
+
+test('a duel that is lost is told of with the ship it cost', () => {
+  const { said, name, first } = duel(0, 5);
   assert.ok(said.startsWith(`${name} won, and flew on with what is left of your ship.`), said);
   assert.ok(said.includes(`You lost the ${shipById(first.id)!.name}`), said);
 });
@@ -406,6 +413,7 @@ async function atCaptain() {
 test('the panel says who the captain is and what there is to do', async () => {
   const { p } = await atCaptain(), facts = p.facts();
   assert.equal(p.title('hex-info'), 'Magpie');
+  assert.deepEqual(Object.keys(facts), ['Flies', 'Talk', 'Trade ships', 'Duel']);
   assert.ok(facts.Flies.startsWith('the Kharr Raptor: '));
   assert.equal(facts.Talk, '3 places marked on your map');
   assert.equal(facts['Trade ships'], 'one of yours for theirs, captain and all');

@@ -44,11 +44,11 @@ async function secondFight(options?: Parameters<typeof openGame>[0]): Promise<Ba
   chooseBoth(p, 1, 0);
   return p;
 }
-/** The result of a run that was lost in the second fight. */
-async function runOver(): Promise<BareGame> {
-  const p = await secondFight();
+/** The result of a run that was lost in the second fight. `points`: what it was worth before that. */
+async function runOver(): Promise<BareGame & { points: number }> {
+  const p = await secondFight(), { points } = p.game.coop.run!;
   p.destroy(0, 1);
-  return p;
+  return Object.assign(p, { points });
 }
 
 // ---------------------------------------------------------------- what the players do
@@ -306,7 +306,9 @@ test('a screen reader hears how both are, what they can pick and who comes next'
 test('a fire key still hammered from the fight picks nothing yet', async () => {
   const p = await firstFight();
   win(p, 9, 0);
-  pressAll(p, 'KeyF', 'Semicolon');
+  p.press('KeyF');
+  assert.deepEqual(p.game.coop.run!.picked, [null, null]);
+  p.press('Semicolon');
   assert.deepEqual(p.game.coop.run!.picked, [null, null]);
 });
 
@@ -314,6 +316,7 @@ test('Enter picks nothing for either', async () => {
   const p = await choosing();
   p.press('Enter');
   assert.deepEqual(p.game.coop.run!.picked, [null, null]);
+  assert.equal(p.game.state, 'between', 'nor for both, which would start the next fight');
 });
 
 test('each has a highlight of their own, moved with their own keys', async () => {
@@ -398,7 +401,7 @@ test('a lost run says who won which fight, and what the run was worth', async ()
   const p = await runOver();
   assert.equal(p.title('over'), 'Run over');
   p.assertSays('over', ' and ', ' (Easy) won fight 2 of 8');
-  assert.equal(p.text('run-points'), `${p.game.coop.run!.points} points`);
+  assert.equal(p.text('run-points'), `${p.points} points`);
 });
 
 test('the result lists the run among the best, with what each picked', async () => {
@@ -408,7 +411,7 @@ test('the result lists the run among the best, with what each picked', async () 
 
 test('a screen reader hears that the run is over, and its points', async () => {
   const p = await runOver();
-  p.assertSays('announcer', 'Run over.', `${p.game.coop.run!.points} points. Your best run yet!`);
+  p.assertSays('announcer', 'Run over.', `${p.points} points. Your best run yet!`);
 });
 
 test('the result offers a new run, other ships and a replay', async () => {
@@ -477,9 +480,9 @@ test('Escape on the result goes back to the menu for two', async () => {
 // ---------------------------------------------------------------- the best runs
 
 test('a run for two is on their own list on the next visit', async () => {
-  const p = await runOver(), { points } = p.game.coop.run!;
+  const p = await runOver();
   const { game } = await openGame({ saved: p.page.localStorage.all() });
-  assert.deepEqual(game.coop.bestRuns.map((r) => [r.ship, r.partner.ship, r.points]), [[CONCORD, TALON, points]]);
+  assert.deepEqual(game.coop.bestRuns.map((r) => [r.ship, r.partner.ship, r.points]), [[CONCORD, TALON, p.points]]);
 });
 
 test('a run for two is not among the runs of one', async () => {
