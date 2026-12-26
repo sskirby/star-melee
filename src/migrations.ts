@@ -477,6 +477,10 @@ export const MIGRATIONS: Migration[] = [
     note: 'the campaign\'s meteor shower gets worse and worse (setting.storm)',
     run: (m) => m.transform('config/campaign.json', 'quests.list', (list) => (Array.isArray(list) ? list.map(withStorm) : list)),
   },
+  {
+    note: 'the campaign has a quest to protect a ship from rocks',
+    run: (m) => m.transform('config/campaign.json', 'quests.list', (list) => (!Array.isArray(list) || list.some((q) => isObj(q) && q.id === 'cold-start') ? list : [...list, COLD_START])),
+  },
 ];
 
 export const CONFIG_VERSION = 1 + MIGRATIONS.length;
@@ -822,6 +826,18 @@ const GHOST_SIGNAL: Json = {
   steps: [{ text: 'Find the hex that the signal comes from, and go there. A reading tells how many hexes away it is, and takes the ark\'s work for a turn. It comes from where all your readings agree.', track: { distance: [5, 8] } }],
   gives: { rareImprovements: 1 },
   failed: 'The voice has got to zero.',
+};
+
+/** The quest of migration 39. */
+const COLD_START: Json = {
+  id: 'cold-start', name: 'Cold start', turns: 6,
+  text: '"Our jump drive takes a minute to power up, and we can\'t move until it has. Now there are rocks on their way to us. Can you keep them off?"',
+  steps: [
+    { text: 'Find the ship that is stuck.', go: { distance: [2, 4] } },
+    { text: 'Keep the rocks off the ship for 60 seconds, until its jump drive is ready. Shoot them, or knock them off their course. The paths of those that will hit it are marked, and how many seconds they take.', fight: { name: 'Keep the rocks off', guards: { ships: [0, 0], score: [14, 20], skill: 'normal', hazards: 'low', holdOut: { seconds: 60, first: 0, every: 0, toTheEnd: true }, ward: true, ambush: false, setting: { shower: true, asteroids: 1, powerUps: 1 } } } },
+  ],
+  gives: { metal: 60 },
+  failed: 'The ship was lost to the rocks.',
 };
 
 /** The keys both players had until they could pick them. */

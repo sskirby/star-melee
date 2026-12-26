@@ -87,10 +87,11 @@ export function startClearOfBelt(world: World, p: Point, r: number): Point {
   return arena.pointFrom(body, bearing, at);
 }
 
-/** Whether a new rock here would be clear of the ships and of the other rocks, also once it has grown in, if it flies at this `speed`. */
+/** Whether a new rock here would be clear of the ships, one to protect too, and of the other rocks, also once it has grown in, if it flies at this `speed`. */
 function clearSpot(world: World, rock: Point & { r: number }, speed = 0): boolean {
   const clearance = Math.max(SHIP_CLEARANCE, rock.r + speed * FADE + ROCK_CLEARANCE);
   return world.ships.every((s) => !s.alive || world.arena.distance(s, rock) > clearance + s.r)
+    && world.wards.every((w) => world.arena.distance(w, rock) > clearance + w.r)
     && world.asteroids.every((a) => !a.alive || !world.arena.touching(rock, a, ROCK_CLEARANCE));
 }
 

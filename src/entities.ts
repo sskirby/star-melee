@@ -6,7 +6,7 @@ import type { Radians } from './angles.ts';
 import type { PartName } from './sim/flagship.ts';
 import type {
   Ability, BeamAbility, BlinkAbility, BuffAbility, BurstConfig, ChannelAbility, Color, FittedShip, ProjectileAbility, Slot,
-  ImprobabilityAbility, RewindAbility, StatusKind, SummonAbility, TeleportAbility, TransformAbility, DroneType, LimpetConfig, ImprobableEffect, Input, PowerUpKind, PulseLook, PlatformConfig, ConvoyConfig, MineConfig, TugConfig,
+  ImprobabilityAbility, RewindAbility, StatusKind, SummonAbility, TeleportAbility, TransformAbility, DroneType, LimpetConfig, ImprobableEffect, Input, PowerUpKind, PulseLook, PlatformConfig, ConvoyConfig, MineConfig, ShipConfig, TugConfig, WardConfig,
 } from './types.ts';
 
 /** Anything with a place and a velocity. */
@@ -16,7 +16,7 @@ export interface Moving extends Point { vx: number; vy: number }
 /** A round body that collides. */
 export interface Body extends Moving {
   id: number;
-  kind: 'ship' | 'drone' | 'projectile' | 'asteroid' | 'platform' | 'transport' | 'mine' | 'part' | 'hulk';
+  kind: 'ship' | 'drone' | 'projectile' | 'asteroid' | 'platform' | 'transport' | 'mine' | 'part' | 'hulk' | 'ward';
   r: number;
   mass: number;
   alive: boolean;
@@ -113,6 +113,20 @@ export interface Hulk extends Body {
   /** The ship (id) that has it on its line, and how long that is. */
   by: number | null;
   length: number;
+}
+
+/** A ship to protect from rocks until its jump drive is ready, which nobody flies (src/sim/ward.ts). Its `mass` is 0: nothing moves it. */
+export interface Ward extends Body {
+  kind: 'ward';
+  side: number;
+  spec: WardConfig;
+  /** What it looks like: that of a ship. */
+  look: Pick<ShipConfig, 'id' | 'model' | 'radius'>;
+  angle: Radians;
+  hp: number;
+  maxHp: number;
+  /** Seconds until the next rock is sent at it. */
+  next: number;
 }
 
 /** What a part of the flagship does. */
