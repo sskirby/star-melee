@@ -261,7 +261,7 @@ export function inRange(world: World, s: Ship, t: Target | null, range: number):
 /**
  * What an auto-aimed laser fires at: the nearest enemy shot, else the nearest drone, else the nearest ship, else the nearest platform.
  * One with a beam for every shot (everyShot) fires at all the shots in range, nearest first. One with a beam for every asteroid
- * (everyAsteroid) fires at those as well, last (the computer pilot counts on that), but not at what a claw of its own side holds or a solid body hides.
+ * (everyAsteroid) fires at those as well, last (the computer pilot counts on that), but not at what a claw of its own side holds or one that a solid body would stop its beam short of.
  */
 export function autoTargets(world: World, s: Ship, ab: BeamAbility): (Projectile | Target | Asteroid)[] {
   const inReach = <T extends Projectile | Target | Asteroid>(list: T[]): T[] => {
@@ -274,7 +274,7 @@ export function autoTargets(world: World, s: Ship, ab: BeamAbility): (Projectile
     return found.sort((a, b) => a.d - b.d).map(({ t }) => t);
   };
   const shots = inReach(world.projectiles.filter(isLoose));
-  const rocks = ab.everyAsteroid ? inReach(world.solidAsteroids()).filter((a) => !behindBody(world, s, ab.range, a)) : [];
+  const rocks = ab.everyAsteroid ? inReach(world.solidAsteroids()).filter((a) => !stopsOnBody(world, s, ab.range, world.arena.bearing(s, a), a)) : [];
   if (ab.everyShot && shots.length) return [...shots, ...rocks];
   for (const list of [shots, inReach(world.drones), inReach(world.ships), inReach(structures(world))]) if (list.length) return [list[0], ...rocks];
   return rocks;
