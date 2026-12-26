@@ -873,6 +873,20 @@ test('migration 37: tweaked places of the campaign pay what they do now, but for
   assert.deepEqual(migrated(own), { [file]: { places: own } });
 });
 
+test('migration 38: a tweaked list of quests gets the shower that turns into a storm, unless its arena was changed', async () => {
+  const file = 'config/campaign.json', { list } = (await loadConfig(fsRead)).campaign.quests;
+  const withSetting = (change: (setting: Record<string, unknown>) => object) => list.map((q) => (q.id !== 'shower-season' ? q : { ...q, steps: q.steps.map((s) => (s.fight ? { ...s, fight: { ...s.fight, guards: { ...s.fight.guards, setting: change({ ...s.fight.guards.setting }) } } } : s)) }));
+  const migrated = (quests: object[]) => (migrateTweaks({ [file]: { quests: { list: quests as Json[] } } }, 37).files[file] as unknown as { quests: { list: object[] } }).quests.list;
+  assert.deepEqual(migrated(withSetting(({ storm: _, ...rest }) => rest)), list);
+  const own = withSetting(({ storm: _, ...rest }) => ({ ...rest, asteroids: 5 }));
+  assert.deepEqual(migrated(own), own, 'a number of the player\'s own stays, without a storm');
+  for (const change of [{ shower: false }, { body: 'star' }]) {
+    const other = withSetting(({ storm: _, ...rest }) => ({ ...rest, ...change }));
+    assert.deepEqual(migrated(other), other, 'nor does any other arena of their own');
+  }
+  assert.deepEqual(migrated([{ id: 'shower-season' }]), [{ id: 'shower-season' }]);
+});
+
 test('keys saved as a tweak become the player\'s own, as they were, but not from someone else\'s file', () => {
   const one = { thrust: 'KeyW', down: 'KeyS', left: 'KeyA', right: 'KeyD', primary: 'KeyF', secondary: 'KeyG' };
   const two = { thrust: 'ArrowUp', down: 'ArrowDown', left: 'ArrowLeft', right: 'ArrowRight', primary: 'Period', secondary: 'Slash' };

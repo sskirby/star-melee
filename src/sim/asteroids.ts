@@ -6,7 +6,9 @@
 // config says so (in a shower too, at the upwind edge). Breaking rocks up is in damage.ts.
 
 import { FULL_TURN, degrees, radians, toRadians, turned, times } from '../angles.ts';
+import { MOST_ASTEROIDS } from '../hazard-level.ts';
 import { beltReachAt } from '../theme.ts';
+import { rampUp } from '../curves.ts';
 import type { World } from '../sim.ts';
 import type { Moving, Point } from '../entities.ts';
 import { unseen } from '../framing.ts';
@@ -85,9 +87,10 @@ export function startClearOfBelt(world: World, p: Point, r: number): Point {
   return arena.pointFrom(body, bearing, at);
 }
 
-/** Whether a new rock here would be clear of the ships and of the other rocks. */
-function clearSpot(world: World, rock: Point & { r: number }): boolean {
-  return world.ships.every((s) => !s.alive || world.arena.distance(s, rock) > SHIP_CLEARANCE + s.r)
+/** Whether a new rock here would be clear of the ships and of the other rocks, also once it has grown in, if it flies at this `speed`. */
+function clearSpot(world: World, rock: Point & { r: number }, speed = 0): boolean {
+  const clearance = Math.max(SHIP_CLEARANCE, rock.r + speed * FADE + ROCK_CLEARANCE);
+  return world.ships.every((s) => !s.alive || world.arena.distance(s, rock) > clearance + s.r)
     && world.asteroids.every((a) => !a.alive || !world.arena.touching(rock, a, ROCK_CLEARANCE));
 }
 
@@ -99,7 +102,7 @@ function showerVelocity(world: World): { vx: number; vy: number } {
   const spread = toRadians(shower.spread);
   const [lo, hi] = shower.speed;
   const course = turned(heading, times(spread, world.rng() * 2 - 1));
-  const speed = world.rng.range(lo, hi);
+  const speed = world.rng.range(lo, hi) * worse(world, world.theme.storm?.speed);
   return { vx: cos(course) * speed, vy: sin(course) * speed };
 }
 
@@ -124,7 +127,7 @@ function showerEntry(world: World, r: number): Moving {
   for (let tries = 0; tries < PLACE_TRIES; tries++) {
     p = world.arena.entryPoint(v.vx, v.vy, world.rng(), world.rng());
     const rock = { ...p, r };
-    if (world.arena.touching(rock, world.centralBody) || !clearSpot(world, rock)) continue;
+    if (world.arena.touching(rock, world.centralBody) || !clearSpot(world, rock, hypot(v.vx, v.vy))) continue;
     if (hidden(world, rock)) return { ...p, ...v };
     clear ??= p;
   }
@@ -166,7 +169,23 @@ export function moveAsteroids(world: World): void {
   }
   // Each rock that passed through makes way for a new one upwind, at once
   // (unless fragments already make up the number).
-  for (; arriving > 0 && inPlay(world) + world.asteroidRespawnTimers.length < world.theme.asteroidCount; arriving--) arrive(world);
+  for (; arriving > 0 && inPlay(world) + world.asteroidRespawnTimers.length < rocksWanted(world); arriving--) arrive(world);
+}
+
+/** How many times as much of something there is by now, in a storm that has `most` times as much at its worst: 1 without one. */
+function worse({ theme: { storm }, time }: World, most = 1): number {
+  return storm ? 1 + (most - 1) * rampUp(time, storm.seconds) : 1;
+}
+
+/** How many rocks there should be by now. */
+function rocksWanted(world: World): number {
+  const { asteroidCount, storm } = world.theme;
+  return storm ? Math.min(MOST_ASTEROIDS, Math.round(asteroidCount * worse(world, storm.asteroids))) : asteroidCount;
+}
+
+/** The radius of the next rock to arrive if it is one of a storm's boulders, or null. */
+export function boulderRadius({ theme: { storm }, time, rng }: World): number | null {
+  return storm && rng() < storm.boulders.share * rampUp(time, storm.seconds) ? rng.range(...storm.boulders.radius) : null;
 }
 
 /** Rocks that count toward the match's number: alive and not on their way out of a shower. */
@@ -180,16 +199,14 @@ function arrive(world: World): void {
 /**
  * Destroyed rocks (shot, or into the central body) come back asteroids.respawnDelay
  * seconds later, if asteroids.respawn is on: where the field puts new ones, so
- * a shower's come in at the upwind edge.
+ * a shower's come in at the upwind edge. In a storm there are more to come, and they come sooner.
  */
 export function updateAsteroidSupply(world: World): void {
   const cfg = world.game.asteroids;
   if (!cfg.respawn) return;
-  const pending = world.asteroidRespawnTimers.length;
-  for (let i = inPlay(world) + pending; i < world.theme.asteroidCount; i++) world.add(world.asteroidRespawnTimers, cfg.respawnDelay);
-  world.asteroidRespawnTimers = world.asteroidRespawnTimers.map((t) => t - world.dt);
-  while (world.asteroidRespawnTimers.length && world.asteroidRespawnTimers[0] <= 0) {
-    world.asteroidRespawnTimers.shift();
-    if (inPlay(world) < world.theme.asteroidCount) arrive(world);
-  }
+  const pending = world.asteroidRespawnTimers.length, wanted = rocksWanted(world), delay = cfg.respawnDelay / worse(world, world.theme.storm?.asteroids);
+  for (let i = inPlay(world) + pending; i < wanted; i++) world.add(world.asteroidRespawnTimers, delay);
+  const timers = world.asteroidRespawnTimers.map((t) => t - world.dt), waiting = timers.filter((t) => t > 0);
+  world.asteroidRespawnTimers = waiting;
+  for (let due = timers.length - waiting.length; due > 0 && inPlay(world) < wanted; due--) arrive(world);
 }

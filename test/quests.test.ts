@@ -935,7 +935,8 @@ test('on the map, a quest is where it goes on, also while a ship is away for it,
 });
 
 test('more rocks than anywhere come with the rules that promise them', () => {
-  const most = Math.max(...JSON.stringify([shipped.terrain, shipped.places, shipped.quests.list]).match(/(?<="asteroids":)[\d.]+/g)!.map(Number));
+  const atTheStart = (key: string, v: unknown) => (key === 'storm' ? undefined : v); // (a storm has more in the end)
+  const most = Math.max(...JSON.stringify([shipped.terrain, shipped.places, shipped.quests.list], atTheStart).match(/(?<="asteroids":)[\d.]+/g)!.map(Number));
   const rocky = shipped.quests.oddities.filter((o) => /rocks/i.test(o.name));
   assert.equal(rocky.length, 2);
   for (const { name, setting } of rocky) assert.ok(setting!.asteroids! > most, name);

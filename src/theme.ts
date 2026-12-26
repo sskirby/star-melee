@@ -7,7 +7,7 @@
 
 import { makeRng, type Rng } from './util.ts';
 import { FULL_TURN, degrees, radians, type Degrees, type Radians } from './angles.ts';
-import type { AsteroidLayout, CentralBodyKind, CentralBodyType, Color, GameConfig } from './types.ts';
+import type { AsteroidLayout, CentralBodyKind, CentralBodyType, Color, GameConfig, StormConfig } from './types.ts';
 
 /** How one match's asteroids are laid out (see config asteroids.layouts). */
 export type AsteroidField =
@@ -45,6 +45,8 @@ export interface Theme {
   };
   asteroidCount: number;
   asteroidField: AsteroidField;
+  /** The shower gets worse as the fight goes on. (`asteroids` counts from this match's own number here.) */
+  storm?: StormConfig;
   asteroidColor: Color;
   /** Indexes into render.nebulaPalettes (null = all of them). */
   background: { seed: number; palettes: number[] | null };

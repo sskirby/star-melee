@@ -1651,6 +1651,9 @@
       },
       "powerUps": {
        "$ref": "#/definitions/Positive"
+      },
+      "storm": {
+       "$ref": "#/definitions/StormConfig"
       }
      },
      "additionalProperties": false,
@@ -1678,6 +1681,62 @@
     "normal",
     "hard"
    ]
+  },
+  "StormConfig": {
+   "type": "object",
+   "properties": {
+    "seconds": {
+     "$ref": "#/definitions/Positive",
+     "description": "How long until it is at its worst. It stays so from then on."
+    },
+    "asteroids": {
+     "$ref": "#/definitions/Positive",
+     "description": "By then there are this many times as many rocks as an arena usually has, whatever else brings more of them: never fewer than it began with."
+    },
+    "speed": {
+     "$ref": "#/definitions/Positive",
+     "description": "New rocks fly this many times as fast by then."
+    },
+    "boulders": {
+     "type": "object",
+     "properties": {
+      "share": {
+       "$ref": "#/definitions/NonNegative",
+       "description": "The share of them by then, from none at the start.",
+       "maximum": 1
+      },
+      "radius": {
+       "type": "array",
+       "items": {
+        "$ref": "#/definitions/Positive"
+       },
+       "minItems": 2,
+       "maxItems": 2,
+       "description": "How big one is, at random in this range."
+      }
+     },
+     "required": [
+      "share",
+      "radius"
+     ],
+     "additionalProperties": false,
+     "description": "Some of the rocks that arrive are boulders.",
+     "patternProperties": {
+      "^_": {}
+     }
+    }
+   },
+   "required": [
+    "seconds",
+    "asteroids",
+    "speed",
+    "boulders"
+   ],
+   "additionalProperties": false,
+   "description": "A shower that gets worse, evenly, from the start of a fight until it is at its worst.",
+   "patternProperties": {
+    "^_": {}
+   }
   },
   "CampaignGift": {
    "type": "object",
@@ -2353,6 +2412,9 @@
       },
       "powerUps": {
        "$ref": "#/definitions/Positive"
+      },
+      "storm": {
+       "$ref": "#/definitions/StormConfig"
       }
      },
      "additionalProperties": false,
