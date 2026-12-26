@@ -183,6 +183,74 @@ test('a campaign from before launch bays were bought goes on with three ships an
   for (const wrong of [{ grows: 'x' }, { pilots: 3 }]) assert.equal(parseCampaign(JSON.stringify({ ...c.state, ...wrong }), c.rules, ships, upgrades), null);
 });
 
+test('an ace gets another perk at six wins and at ten, of those it hasn\'t', () => {
+  const c = begun(), [lead] = c.state.fleet, plain = c.builtAs(lead);
+  const seen: number[] = [];
+  for (let wins = 1; wins <= 12; wins++) {
+    const place = { row: 4, col: 1, kind: 'spot', name: 'Spot', guards: [['iron_swarm']], held: false, visited: true };
+    c.state.places = [place];
+    c.state.acted = false;
+    c.act(0);
+    const came = c.settle([[c.state.fleet[0].crew], [0]]) as Outcome;
+    if (!came.aces) continue;
+    seen.push(wins);
+    assert.deepEqual(came.aces, [{ id: lead.id, name: lead.name, ...(wins > 3 ? { wins } : {}) }]);
+    if (wins > 3) assert.match(say(came), new RegExp(`${lead.name} has won ${wins} battles, and gets another perk\\.`));
+    const { perks } = c.newAce!;
+    assert.ok(perks.length === 3 && !perks.some((p) => c.perksOf(lead).includes(p)));
+    c.choosePerk(perks[0].id);
+  }
+  assert.deepEqual([seen, c.perksOf(lead).length, new Set([lead.perk, ...lead.more!]).size, c.nextRank(lead)], [[3, 6, 10], 3, 3, undefined]);
+  assert.notDeepEqual({ ...c.builtAs(lead), name: '' }, { ...plain, name: '' });
+  assert.deepEqual(reload(c)!.state, c.state);
+  assert.equal(parseCampaign(JSON.stringify({ ...c.state, fleet: [{ ...lead, more: ['nothing'] }] }), c.rules, ships, upgrades), null);
+});
+
+/** A battle that this many aces of the first launch bay, one a battle, were lost in. Returns how many got home. */
+function lost(pods: boolean, times: number): Outcome[] {
+  return Array.from({ length: times }, (_, i) => {
+    const c = begun();
+    c.state.seed = i;
+    if (pods) assert.ok(c.refit('pods'));
+    Object.assign(c.state.fleet[0], { name: 'Plan B', wins: 7, perk: shipped.aces.perks[0], more: [shipped.aces.perks[1]] });
+    c.act(0);
+    return c.settle([[0], [1, 1, 1]]) as Outcome;
+  });
+}
+
+test('with escape pods about half of the aces whose ship is lost get home, and none without', () => {
+  const out = (all: Outcome[]) => all.filter((o) => o.gotOut).length;
+  assert.equal(out(lost(false, 40)), 0);
+  const all = lost(true, 200);
+  assert.ok(out(all) > 75 && out(all) < 125, `${out(all)} of 200`);
+  for (const o of all) assert.ok(!o.gone !== !o.gotOut, 'home or gone');
+  assert.match(say(all.find((o) => o.gotOut)), /You lost the .*Plan B got home in a pod, and flies the .* now\./);
+  assert.match(say(all.find((o) => o.gone)), /Plan B won't come home\./);
+});
+
+test('an ace who got home takes over the first ship without one, and waits if there is none', () => {
+  const rules = { refits: shipped.refits.map((r) => (r.pods ? { ...r, pods: 1 } : r)) }, c = begun(1, 3, rules), theirs = { name: 'Plan B', wins: 7, perk: shipped.aces.perks[0], more: [shipped.aces.perks[1]] };
+  assert.ok(c.refit('pods'));
+  Object.assign(c.state.fleet[0], theirs);
+  Object.assign(c.state.fleet[1], { name: 'Last Word', wins: 3 });
+  c.state.fleet[2].wins = 2;
+  c.act(0);
+  c.settle([[0], [1, 1, 1]]);
+  const { crew: _, id: __, ...pilot } = c.state.fleet[1];
+  assert.deepEqual([c.state.fleet.length, c.state.fleet[0].name, pilot, c.state.waiting], [3, 'Last Word', theirs, undefined]);
+  c.state.fleet = [{ ...c.state.fleet[1] }];
+  c.state.places = [{ row: 4, col: 1, kind: 'spot', name: 'Spot', guards: [['iron_swarm']], held: false, visited: true }];
+  Object.assign(c.state, { ark: { row: 4, col: 1 }, acted: false });
+  c.act(0);
+  assert.match(say(c.settle([[0], [1]])), /Plan B got home in a pod, and waits for a ship\./);
+  assert.deepEqual(c.state.waiting, [theirs]);
+  const kept = reload(c)!;
+  assert.deepEqual(kept.state, c.state);
+  assert.equal(parseCampaign(JSON.stringify({ ...c.state, waiting: [{ wins: 7 }] }), c.rules, ships, upgrades), null, 'somebody without a name');
+  assert.ok(kept.build(kept.state.blueprints[0]));
+  assert.deepEqual([kept.state.fleet[0].name, kept.state.fleet[0].more, kept.state.waiting], ['Plan B', theirs.more, undefined]);
+});
+
 test('what the shipyard gives is told only as far as anybody can know', () => {
   const yard = shipped.places.find((p) => p.id === 'shipyard')!, c = at([{ ...yard, count: 1, where: [0, 1] }]), [place] = c.state.places;
   assert.deepEqual(yard.options.map((o, i) => optionText(c, place, o, i).replace(/\d+ ships/, 'N ships')), ['the plans of a rare part for the ark', 'a rare part for the ark, fitted for free, N ships to beat']);

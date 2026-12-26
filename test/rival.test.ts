@@ -37,7 +37,7 @@ test('a captain is an ace with a ship of their own, the same however often one l
   assert.deepEqual([captain.name, captain.id, captain.wins], [rival(c).name, rival(c).guards[DUEL][0], c.winsForAce]);
   assert.ok(captain.wins);
   assert.ok(!hexInfo(c, c.state.ark, shipById).facts.some(([what]) => what === 'Its crew'), 'the duel says how much crew they have');
-  assert.ok(c.perkOf(captain));
+  assert.equal(c.perksOf(captain).length, 1);
   assert.deepEqual(captainOf(c, rival(c)), captain);
   assert.deepEqual(captainOf(parseCampaign(JSON.stringify(c.state), c.rules, ships, upgrades)!, rival(c)), captain);
   assert.equal(new Set(Array.from({ length: 30 }, (_, i) => captainOf(beside(i), rival(beside(i)))!.perk)).size > 2, true, 'and not the same in every galaxy');

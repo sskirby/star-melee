@@ -1135,6 +1135,8 @@ export interface CampaignRefit {
   soonerAces?: Count;
   /** @minimum 0 @maximum 1 */
   saves?: number;
+  /** @minimum 0 @maximum 1 */
+  pods?: number;
 }
 
 /** config/campaign.json. */
@@ -1217,6 +1219,7 @@ export interface CampaignConfig {
   aces: {
     /** @asType integer @minimum 1 */
     wins: number;
+    ranks: Count[];
     /** @asType integer @minimum 1 @maximum 6 */
     choices: number;
     /** @minItems 1 */

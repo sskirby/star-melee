@@ -239,7 +239,7 @@ export function advance(c: Campaign, q: QuestState, gives?: CampaignGift): Outco
   end(c, q);
   const gift = gives ?? cardOf(c, q.id).gives ?? {}, target = q.target && c.placeAt(q.target), weakens = target && canWeaken(c, target) && gift.weakens;
   if (weakens) target.weak = weakens;
-  if (gift.ship && q.ship) c.state.fleet.push({ id: q.ship, crew: c.borrowed(q).aboard! });
+  if (gift.ship && q.ship) c.join({ id: q.ship, crew: c.borrowed(q).aboard! });
   const came = c.give(gift, gift.blueprint && q.ship ? [q.ship] : [], gift.blueprint ? 1 : 0);
   return {
     ...came, quests: [{ id: q.id, how: 'done' }, ...came.quests ?? []],
@@ -264,13 +264,13 @@ function comeBack(c: Campaign, q: QuestState, first = false): { back?: string } 
   const { entered } = q;
   if (entered) {
     delete q.entered;
-    if (first) c.state.fleet.unshift(entered); else c.state.fleet.push(entered);
+    c.join(entered, first);
     return { back: entered.id };
   }
   if (!q.lent) return {};
   const { back: _, ...ship } = q.lent;
   delete q.lent;
-  c.state.fleet.push(ship);
+  c.join(ship);
   return { back: ship.id };
 }
 
@@ -385,7 +385,7 @@ export const nothing = (): Outcome => ({ metal: 0, crew: 0, blueprints: [], lost
 /** Two things that came of one step, as one. */
 export function both(a: Outcome | null, b: Outcome | null): Outcome | null {
   if (!a || !b) return a ?? b;
-  const lists = ['scanned', 'joined', 'quests', 'aces', 'gone', 'fitted', 'plans'] as const;
+  const lists = ['scanned', 'joined', 'quests', 'aces', 'gone', 'gotOut', 'fitted', 'plans'] as const;
   return {
     ...a, ...b, metal: a.metal + b.metal, crew: a.crew + b.crew, blueprints: [...a.blueprints, ...b.blueprints], lost: [...a.lost, ...b.lost],
     ...Object.fromEntries(lists.flatMap((k) => (a[k] || b[k] ? [[k, [...a[k] ?? [], ...b[k] ?? []]]] : []))),

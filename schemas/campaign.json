@@ -361,6 +361,12 @@
      "type": "integer",
      "minimum": 1
     },
+    "ranks": {
+     "type": "array",
+     "items": {
+      "$ref": "#/definitions/Count"
+     }
+    },
     "choices": {
      "type": "integer",
      "minimum": 1,
@@ -383,6 +389,7 @@
    },
    "required": [
     "wins",
+    "ranks",
     "choices",
     "names",
     "perks"
@@ -931,6 +938,11 @@
      "$ref": "#/definitions/Count"
     },
     "saves": {
+     "type": "number",
+     "minimum": 0,
+     "maximum": 1
+    },
+    "pods": {
      "type": "number",
      "minimum": 0,
      "maximum": 1
