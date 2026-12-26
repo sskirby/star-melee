@@ -1,27 +1,22 @@
 // The screens of a gauntlet for two: the menu's switch for it, what both pick between two fights, and how a run ended.
 // The rules are in src/coop.ts, and src/modes/coop.ts runs it. What it shares with a run for one is in gauntlet-ui.tsx.
 
-import { useLayoutEffect, useRef, type ReactNode } from 'react';
-import { builtIn, crewLine, Icon, nameTimes, offerText, Upgrades, useFreshPress, wonSub, wonTitle } from './gauntlet-ui.tsx';
+import { useLayoutEffect, useRef } from 'react';
+import { builtIn, crewLine, Icon, nameTimes, offerText, RUN_SCREENS, Upgrades, useFreshPress, wonSub, wonTitle } from './gauntlet-ui.tsx';
 import { coopHelp } from './how-to-play.tsx';
 import { keyLabel } from './key-letters.ts';
 import { SKILL_NAMES } from './skill.ts';
-import { Button, cx, Hint, Overlay, Panel, SwitchButton, SwitchRow, Title, useKeysTakeFocus } from './ui-kit.tsx';
+import { Button, cx, Hint, Overlay, Panel, Title, useKeysTakeFocus } from './ui-kit.tsx';
 import type { CoopRun } from './coop.ts';
 import type { Game } from './main.ts';
 import type { PlayerKeys } from './types.ts';
-import type { Result } from './ui.tsx';
+import { LeaveRun, Roasts } from './between-ui.tsx';
+import type { ModeScreens, Result } from './mode-ui.ts';
+import { pickedShips, PlayerColumn, playersNews } from './picker-ui.tsx';
 
 type GameProps = { g: Game };
 
 const PLAYERS = [0, 1] as const;
-
-/** One player or two. It stands where the other modes have their hazards, so that nothing moves. */
-export const PlayersSwitch = ({ g }: GameProps) => (
-  <SwitchRow id="players-switch" label="Players" title={coopHelp(g.config.gauntlet.fights.length)} className="phone:gap-2 [&_button]:min-w-16">
-    {[false, true].map((two) => <SwitchButton key={String(two)} pressed={g.coop.together === two} onClick={() => g.coop.setTogether(two)}>{two ? 'Two' : 'One'}</SwitchButton>)}
-    {!g.touchUi && <span className="ml-2.5 self-center text-xs whitespace-nowrap opacity-60 max-[1436px]:[display:none]">{keyLabel(g.config.controls.players[1].secondary)} switches</span>}
-  </SwitchRow>);
 
 /** What the keys of player i do here: up and down, as the offers are under one another, or left and right for a player without a key for down. */
 const KeysOf = ({ keys: { thrust, down, left, right, primary } }: { keys: PlayerKeys }) => {
@@ -88,7 +83,7 @@ function PlayerOffers({ g, run, i, press }: GameProps & { run: CoopRun; i: numbe
 }
 
 /** A fight is won: each player picks what their ship gets before the next. */
-export function CoopBetween({ g, roasts, leave }: GameProps & { roasts: ReactNode; leave: ReactNode }) {
+export function CoopBetween({ g }: GameProps) {
   const run = g.coop.run, { players } = g.config.controls, plays = !g.spectating && !g.parted;
   useKeysTakeFocus(players.flatMap((k) => [k.left, k.right, k.thrust, k.down, k.primary]));
   const press = useFreshPress(g);
@@ -98,13 +93,13 @@ export function CoopBetween({ g, roasts, leave }: GameProps & { roasts: ReactNod
     <Overlay id="gauntlet-between" bar={!!g.online && !g.parted} dense>
       <Title small color={g.colors[0]}>{wonTitle(run)}</Title>
       <p className="gained m-0 text-lg text-gold tabular-nums phone:text-md">{wonSub(run.gained, run.points)}</p>
-      {roasts}
+      <Roasts g={g} />
       <div className="flex w-[900px] max-w-[96vw] shrink-0 items-stretch gap-4 max-[700px]:gap-2">
         {PLAYERS.map((i) => <PlayerOffers key={i} g={g} run={run} i={i} press={press} />)}
       </div>
       <p className="next m-0 text-center text-md">Next: <b className="cursor-help" data-tip-ship={a.id} style={{ color: g.colors[2] }}>{a.name}</b> and <b className="cursor-help" data-tip-ship={b.id} style={{ color: g.colors[3] }}>{b.name}</b>, {pilots(run)}</p>
       {plays && <Hint>The next fight starts when {!g.online ? 'both' : g.online.covered ? 'you' : 'you both'} have picked.{(g.online ? run.picked[g.online.me] !== null : run.picked.some((p) => p !== null)) && ' Pick the same again to change your mind.'}</Hint>}
-      {leave}
+      <LeaveRun g={g} />
     </Overlay>);
 }
 
@@ -120,3 +115,17 @@ export function coopResult(g: Game): Result | null {
   const where = `fight ${number} of ${run.length}`;
   return { title: 'Run over', color: g.colors[2], sub: g.world?.winner === -1 ? `All four ships were lost in ${where}` : `${ships.map((s) => s.name).join(' and ')} (${SKILL_NAMES[skill]}) won ${where}` };
 }
+
+export const COOP_SCREENS: ModeScreens = {
+  ...RUN_SCREENS,
+  intro: (g) => coopHelp(g.config.gauntlet.fights.length),
+  // (They have nothing to switch: their lists take the room.)
+  Columns: ({ g }) => g.picks.map((_, i) => <PlayerColumn key={i} g={g} i={i} switches={null} person />),
+  menuNews: playersNews,
+  cards: pickedShips,
+  Between: CoopBetween,
+  betweenNews: coopNews,
+  result: coopResult,
+  again: () => 'New run',
+  back: () => 'Change ships',
+};

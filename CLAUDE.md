@@ -49,6 +49,9 @@ adding to that file or writing a helper of your own.
   `MatchFlow` in `src/match-flow.ts`, which never touches the page, so unit tests run it as it is. `Game` (`src/main.ts`)
   extends it with the page: the loop, the screens' keys, drawing and sound.
 - **What only one mode does** (how it starts, what comes after a fight, who won, its own keys): its file in `src/modes/`, on `GameMode` (`mode.ts` there), not `MatchFlow`.
+  How it looks (its part of the menu, the screen between two fights, the result and its buttons): `ModeScreens` (`src/mode-ui.ts`), in its own `src/*-ui.tsx`.
+- **New way to play:** those two files, a `ModeId` (`src/modes/mode.ts`), the object in `MatchFlow` and its line in `picked`, and its line in `src/mode-screens.ts`. A tab of
+  its own on the menu also takes a `Mode` (`src/modes.ts`). Online, also what `beginMatch` (`src/online.ts`) does for it.
 - **Computer pilot:** `src/ai.ts`. Give a new threshold a named constant at the
   top of the file.
 - **Pilots written by others** (AI models): `pilots/README.md`. Their code only ever runs in the sandbox of `src/guest-pilot.ts`. What they
@@ -303,7 +306,7 @@ which is git-ignored.
 
 ## UI code
 
-Menus, overlays and the HUD frame are React components in `src/ui.tsx`. `src/boot.ts` starts the page. `Game`
+Menus, overlays and the HUD frame are React components in `src/ui.tsx`, the menu's columns in `src/picker-ui.tsx`, and what one mode has of its own in its `*-ui.tsx`. `src/boot.ts` starts the page. `Game`
 in `src/main.ts` (with `MatchFlow`, which it extends) owns the state and calls `this.render()` after changing
 anything visible; the UI reads `game` and calls its methods. Don't write to the
 DOM from `main.ts`, except the tab's title and what changes every frame, in `updateHud`: the

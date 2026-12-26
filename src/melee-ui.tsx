@@ -2,14 +2,15 @@
 
 import type { ReactNode } from 'react';
 import { MELEE_SEATS } from './match-flow.ts';
-import { DIAMONDS, TEAM_NAMES } from './sides.ts';
+import { DIAMONDS, TEAM_NAMES, TEAMS } from './sides.ts';
 import { listed } from './util.ts';
 import { lastFlown } from './sim/gates.ts';
 import { PlayerNameBox } from './player-name-box.tsx';
 import { SKILL_NAMES, SKILLS } from './skill.ts';
 import { Button, cx, Panel, playerColor, SwitchButton, SwitchRow } from './ui-kit.tsx';
 import type { Game } from './main.ts';
-import type { Result } from './ui.tsx';
+import type { ModeScreens, Result } from './mode-ui.ts';
+import { OwnTeam, PickerKeys, playersNews, ReadyTag, rowNews, SkillPicker, TEAM_TAP_HINT, TeamPick } from './picker-ui.tsx';
 
 type GameProps = { g: Game };
 type PlayerProps = GameProps & { i: number };
@@ -185,3 +186,69 @@ export function rematchCrowdNote(g: Game): string {
   const keen = others.filter((i) => crowd[i].ready);
   return keen.length ? `${listed(keen.map(called))} want${keen.length === 1 ? 's' : ''} a rematch.` : '';
 }
+
+// ---------------------------------------------------------------- the menu's columns
+
+/** One player of a melee: who they are, what their team may cost and their ships. Your own is wider, as it has more to press. */
+function SeatColumn({ g, i }: PlayerProps) {
+  const pick = g.picks[i], mine = g.mayKeep(i);
+  return (
+    <Panel color={g.colors[i]} data-player={i} className={cx('player seat flex flex-col px-3 py-3 phone:px-2 phone:py-1.5', mine ? 'flex-[1.35] min-w-[230px] phone:min-w-[200px]' : 'flex-1 min-w-[190px] phone:min-w-[160px]', pick.ready && 'shadow-[0_0_24px_-6px_var(--pc)]')}>
+      <SeatHead g={g} i={i} skill={<SkillPicker g={g} i={i} hidden={false} bare />} keys={!g.touchUi && <PickerKeys g={g} i={i} at={g.teamRow(pick) ? 'melee' : 'budget'} />} />
+      <ReadyTag shown={!!pick.ready} />
+      <OwnTeam g={g} i={i} />
+    </Panel>);
+}
+
+/** One team of a melee: who is in it, and the ships they take turns to fly. */
+function SideColumn({ g, side }: GameProps & { side: number }) {
+  const here = g.crowd.flatMap((p, i) => (p.side === side ? [i] : [])), byKeys = g.touchUi ? [] : here.filter((i) => (g.online ? i === g.online.me : g.crowd[i].human));
+  return (
+    <Panel color={g.config.game.render.teamColors[TEAMS[side]][0]} data-side={side} className="team-side flex w-[480px] min-w-[270px] flex-1 flex-col px-3.5 py-3 phone:min-w-[220px] phone:px-2 phone:py-1.5">
+      <div className="mb-2 flex shrink-0 flex-col gap-1.5 phone:mb-1 phone:gap-1">
+        <h2 className="m-0 flex items-center gap-2 text-lg text-(--pc) phone:text-sm"><TeamMark side={side} />{TEAM_NAMES[side]}</h2>
+        <Pilots g={g} side={side} />
+        {!g.online && byKeys.map((i) => <p key={i} className="keys m-0 text-xs opacity-75">{byKeys.length > 1 && `Player ${i + 1}: `}<PickerKeys g={g} i={i} at={g.teamRow(g.crowd[i]) ? 'melee' : 'budget'} /></p>)}
+      </div>
+      <TeamPick g={g} fleet={g.fleets[side]} rows={byKeys.map((i) => g.teamRow(g.crowd[i]))} narrow budgets={g.mayBudgetTeams} draws={g.mayDraw(side)} keeps={g.mayKeepIn(side)} brief
+                onStep={(dir) => g.stepSideBudget(side, dir)} onDraw={() => g.redrawSide(side)} onKeep={(at) => g.toggleKeepIn(side, at)}
+                label={(at) => (here[at] === undefined ? <span className="opacity-60">Next {at - here.length + 1}</span> : <span style={{ color: g.colors[here[at]] }}>{g.online?.me === here[at] ? <>You<span className="phone:[display:none]"> start in</span></> : <>{seatName(g, here[at])}<span className="phone:[display:none]"> starts in</span></>}</span>)} />
+    </Panel>);
+}
+
+/** A team's ships in a melee between two, in a few words. */
+function teamNews(g: Game, side: number): string {
+  const fleet = g.fleets[side], kept = g.keptOf(fleet);
+  return `${TEAM_NAMES[side]}: ${fleet.budget} points, ${fleet.team.map((id, at) => `${g.shipById(id)?.name}${kept.includes(at) ? ' (kept)' : ''}`).join(', ')}.`;
+}
+
+/** Player i in a melee between two teams, in a few words. */
+function pilotNews(g: Game, i: number): string {
+  const pick = g.picks[i], o = g.online, theirs = !!o && (o.watching || i !== o.me);
+  return `${seatName(g, i)}: ${[pick.side !== undefined && TEAM_NAMES[pick.side].toLowerCase(), !pick.human && `skill ${SKILL_NAMES[pick.skill]}`, theirs && pick.away && 'switched away', pick.ready && 'ready'].filter(Boolean).join(', ')}.`;
+}
+
+/** A column for each player or team, and the seats that are still free. */
+const Columns = ({ g }: GameProps) => <>{g.inTeams ? g.fleets.map((_, side) => <SideColumn key={side} g={g} side={side} />) : g.picks.map((_, i) => <SeatColumn key={i} g={g} i={i} />)}<OpenSeats g={g} /></>;
+
+const menuNews = (g: Game): Record<string, string> => (!g.inTeams ? playersNews(g) : Object.fromEntries([
+  ...g.picks.flatMap((_, i) => [[`player ${i}`, pilotNews(g, i)], [`row ${i}`, rowNews(g, i)]]),
+  ...g.fleets.map((_, side) => [`team ${side}`, teamNews(g, side)]),
+]));
+
+export const MELEE_SCREENS: ModeScreens = {
+  intro: (g) => (g.twoTeams
+    ? 'One fleet of random ships for each team. Whoever loses a ship flies the next one in the list. The last team with ships left wins.'
+    : 'Everyone for themselves, each with random ships that fit their budget. When one is lost, the next comes in through a gate. The last with ships left wins.'),
+  IntroSwitch: SidesSwitch,
+  Columns,
+  columnsClass: 'max-[1435px]:gap-3 max-[900px]:overflow-x-auto', // (four don't fit a small phone or window)
+  menuNews,
+  tapHint: () => TEAM_TAP_HINT,
+  result: meleeResult,
+  Score: () => null, // (the running score is of duels and team battles)
+  scoreNews: () => '',
+  Sides: Fleets,
+  again: () => 'Rematch with the same teams',
+  back: () => 'Change teams',
+};

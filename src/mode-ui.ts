@@ -1,0 +1,64 @@
+// What a way to play (src/modes/) looks like: its part of the menu, its result, and what is up between two of its fights.
+// Each mode's are in its own *-ui.tsx, and src/mode-screens.ts has the list. The menu and the result screen themselves, which
+// are the same for all, are in src/ui.tsx.
+
+import type { ComponentType } from 'react';
+import type { Game } from './main.ts';
+import type { Color } from './types.ts';
+
+/** The result screen's headline. */
+export interface Result { title: string; sub: string; color?: Color }
+
+/** The same for a screen reader. */
+export const headline = (r: Result | null): string => (r ? `${r.title}${/\W$/.test(r.title) ? '' : '.'} ${r.sub}` : '');
+
+type Screen = ComponentType<{ g: Game }>;
+
+export interface ModeScreens {
+  // ---------------------------------------------------------------- the menu
+
+  /** What it is, in a line or two over the columns. `introClass`: how wide, if not as the others. */
+  intro: (g: Game) => string;
+  introClass?: string;
+  /** Something to press beside those words. */
+  IntroSwitch?: Screen;
+  /** In the place of the hazards. */
+  Switch?: Screen;
+  /** What there is to pick, side by side. `columnsClass`: for more of them than two. */
+  Columns: Screen;
+  columnsClass?: string;
+  /** What of that a screen reader reads out as it changes. The keys are any names. */
+  menuNews: (g: Game) => Record<string, string>;
+  /** The big button. (Default: Fight!) */
+  go?: (g: Game) => string;
+  /** It can't start yet. */
+  notYet?: (g: Game) => boolean;
+  /** The ships whose cards stand beside the columns, player 1's first. (Default: none.) */
+  cards?: (g: Game) => string[];
+  /** By touch, how to pick. */
+  tapHint?: (g: Game) => string;
+
+  // ---------------------------------------------------------------- a match
+
+  /** The pause menu's way out. (Default: Quit to menu.) */
+  quit?: string;
+  /** Between two of its fights. */
+  Between?: Screen;
+  /** The same for a screen reader, and the line there that comes and goes. */
+  betweenNews?: (g: Game) => string;
+  betweenNote?: (g: Game) => string;
+  /** How the match ended. Null while it hasn't. */
+  result: (g: Game) => Result | null;
+  /** What it was worth, beside that. */
+  Score: Screen;
+  scoreNews: (g: Game) => string;
+  /** Who fought in it. */
+  Sides?: Screen;
+  /** Its result screen has a lot on it, so everything is smaller. */
+  dense?: boolean;
+  /** The buttons for another match, and back to the menu. */
+  again: (g: Game) => string;
+  back: (g: Game) => string;
+  /** Which fight the replay shows, if there were several. */
+  lastFight?: string;
+}

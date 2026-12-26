@@ -6,47 +6,48 @@
 // there is no "build this screen" + "update this screen" pair to keep in step,
 // and text is always escaped.
 //
+// What only one way to play has on its screens is in the mode's own *-ui.tsx, listed in mode-screens.ts.
+//
 // Two things stay outside React on purpose: what changes every frame, which
 // Game.updateHud writes directly (the HUD bars, and what dims the HUD's
 // ability labels and dims or hides the touch controls), and the config editor (editor.ts).
 
 import { useLayoutEffect, useRef, useState, useEffect, useSyncExternalStore } from 'react';
-import type { CSSProperties, KeyboardEvent as ReactKeyboardEvent, MouseEvent as ReactMouseEvent, ReactNode } from 'react';
+import type { CSSProperties, MouseEvent as ReactMouseEvent, ReactNode } from 'react';
 import { createRoot, type Root } from 'react-dom/client';
 import { flushSync } from 'react-dom';
 import { isFunctionKey, isTextBox } from './input.ts';
 import { keyLabel } from './key-letters.ts';
-import { scoreText, teamScore } from './teams.ts';
-import { matchesIn } from './tally.ts';
-import { CoopBetween, coopNews, coopResult, pickedNews, PlayersSwitch } from './coop-ui.tsx';
-import { DailySwitch, deletingNews, GauntletBetween, GauntletPanel, gauntletNews, gauntletResult, RunLine, RunScore, runScoreNews, sendingNews, TodaysRun, todaysNews, unsentNews } from './gauntlet-ui.tsx';
-import { ArkBar, HoldClock, CampaignOver, campaignNews, CampaignPanel, campaignResult, CampaignScreen, keptCampaignNews } from './campaign-ui.tsx';
+import { CarryOn, isLong, leaveHintNote, offlineOnline, othersName, PartedButtons, partedNote, roastLines, Roasts, Shortcut, stopWaiting, waitingForThem, waitReason, whoIsLost } from './between-ui.tsx';
+import { PracticeBar } from './duel-ui.tsx';
+import { matchScreens, menuScreens } from './mode-screens.ts';
+import { headline } from './mode-ui.ts';
+import { pickerHeight, SHIP_TAP_HINT } from './picker-ui.tsx';
+import { nextShips } from './team-ui.tsx';
+import { pickedNews } from './coop-ui.tsx';
+import { deletingNews, RunLine, sendingNews, unsentNews } from './gauntlet-ui.tsx';
+import { ArkBar, HoldClock } from './campaign-ui.tsx';
 import { isAgainstComputer } from './modes.ts';
-import { roasts } from './roast.ts';
 import { cardRows, energyPrice, SLOTS } from './abilities/index.ts';
-import { Fleets, meleeResult, OpenSeats, Pilots, rematchCrowdNote, SeatHead, seatName, ShipsLeft, SidesSwitch, sidesOfHud, TeamMark } from './melee-ui.tsx';
-import { CAMPAIGN_INTRO, coopHelp, DAILY_HELP, gauntletHelp, HAZARDS_HELP, HowToPlay } from './how-to-play.tsx';
+import { rematchCrowdNote, ShipsLeft, sidesOfHud } from './melee-ui.tsx';
+import { HAZARDS_HELP, HowToPlay } from './how-to-play.tsx';
 import { nameBoxInUse, PlayerNameBox } from './player-name-box.tsx';
 import { RotateNote, TouchControls } from './touch-ui.tsx';
-import { pickedCardSide, pickedCardTop, placeShipTip, placeTipLeft, ROOM_FOR_CARDS, scrollToShow } from './ui-layout.ts';
+import { pickedCardSide, pickedCardTop, placeShipTip, placeTipLeft, ROOM_FOR_CARDS } from './ui-layout.ts';
 import { canGoFullScreen, goFullScreen, homeScreenSteps } from './screen.ts';
-import { settings } from './settings.ts';
 import { KeysPage } from './keys-ui.tsx';
 import { FrameRate, SettingsGear, SettingsPage, VolumeSlider } from './settings-ui.tsx';
 import { HAZARD_LEVELS } from './hazard-level.ts';
-import { SKILLS, SKILL_NAMES } from './skill.ts';
-import { isFilter, RANDOM_SHIP, SHIP_SORTS } from './picks.ts';
-import { TEAM_NAMES, TEAMS } from './sides.ts';
-import type { Fleet } from './fleets.ts';
+import { SKILL_NAMES } from './skill.ts';
 import type { Game } from './main.ts';
 import type { TakeOver } from './modes/campaign.ts';
-import { MODES, type Mode } from './modes.ts';
+import type { Mode } from './modes.ts';
 import type { OnlineSession } from './online.ts';
 import type { TweakStore } from './tweaks.ts';
-import { clock, listed, short } from './util.ts';
+import { clock, short } from './util.ts';
 import type { Ability, Color, PlayerKeys, ShipConfig, Slot } from './types.ts';
 import {
-  Badge, BAR_BUTTON, Button, Card, CardList, cx, Detail, Float, Hint, HoldButton, Logo, Note, Overlay, Panel, playerColor, Role, SheetBox, Slider, Sub, SwitchButton, SwitchRow, TextInput, Title, useKeysTakeFocus,
+  Badge, BAR_BUTTON, Button, cx, Float, Hint, HoldButton, Logo, Note, Overlay, playerColor, SheetBox, Slider, Sub, SwitchButton, SwitchRow, TextInput, Title, useKeysTakeFocus,
 } from './ui-kit.tsx';
 
 /** What mountUi gives the game. */
@@ -220,16 +221,14 @@ function Launch({ g, p, at }: GameProps & { p: number | null; at: string }) {
 
 /** What is up over the arena, if anything is. */
 function Screen({ g, paused }: GameProps & { paused: boolean }) {
-  const BetweenFights = g.coop.run ? CoopBetween : GauntletBetween;
+  const { Between } = matchScreens(g);
   if (paused) return <><Pause g={g} /><HowToPlayButton g={g} /></>;
   switch (g.overlay) {
     case 'menu': return <Menu g={g} />;
     case 'over': return <Over g={g} />;
     case 'replay': return <ReplayBar g={g} />;
     case 'stopped': return <Stopped g={g} />;
-    case 'between': return <Between g={g} />;
-    case 'gauntlet': return <BetweenFights g={g} roasts={<Roasts g={g} />} leave={<LeaveRun g={g} />} />;
-    case 'campaign': return <CampaignScreen g={g} />;
+    case 'between': case 'gauntlet': case 'campaign': return Between ? <Between g={g} /> : null;
     case 'online': return <Online g={g} />;
     case 'tweaks': return g.editor ? null : <LoadingEditor g={g} />;
     default: return null;
@@ -248,7 +247,7 @@ function Announcer({ g }: GameProps) {
     'taking over': g.overlay === null ? g.campaign.takeOvers.map((t) => `${takeOverText(g, t)}.`).join(' ') : '',
     ...waitNews(g),
     screen: screenNews(g),
-    tally: g.overlay === 'over' || g.overlay === 'replay' /* or it is read again afterwards */ ? (g.gauntlet.run || g.coop.run ? runScoreNews(g) : tallyNews(g)) : '',
+    tally: g.overlay === 'over' || g.overlay === 'replay' /* or it is read again afterwards */ ? matchScreens(g).scoreNews(g) : '',
     sending: g.overlay === 'over' || g.overlay === 'replay' ? sendingNews(g) : '',
     unsent: unsentNews(g),
     deleting: g.overlay === 'menu' && g.mode === 'gauntlet' && !g.coop.isPicked ? deletingNews(g) : '',
@@ -258,40 +257,9 @@ function Announcer({ g }: GameProps) {
     note: noteNews(g),
     hint: g.overlay === 'between' || g.overlay === 'gauntlet' ? leaveHintNote(g) : g.overlay === 'online' ? watchersNote(g) : '',
   };
-  if (g.overlay === 'menu' && g.mode === 'campaign') lines.kept = keptCampaignNews(g);
-  else if (g.overlay === 'menu') g.picks.forEach((_, i) => { if (g.mode !== 'gauntlet' || !i || g.coop.isPicked) { lines[`player ${i}`] = pickNews(g, i); lines[`row ${i}`] = rowNews(g, i); } });
-  if (g.overlay === 'menu' && g.inTeams) g.fleets.forEach((_, side) => { lines[`team ${side}`] = teamNews(g, side); });
+  if (g.overlay === 'menu') Object.assign(lines, menuScreens(g).menuNews(g));
   // (Not atomic: only the line that changed is read, not all of them.)
   return <div id="announcer" role="status" aria-atomic="false" className="sr-only">{Object.entries(lines).map(([key, line]) => <p key={key}>{line}</p>)}</div>;
-}
-
-/** Player i's column of the menu, in a few words. An online opponent's pick only once they are ready, not every ship they scroll past. */
-function pickNews(g: Game, i: number): string {
-  if (g.mode === 'gauntlet' && g.gauntlet.today) return todaysNews(g);
-  const pick = g.picks[i], o = g.online, theirs = !!o && (o.watching || i !== o.me);
-  if (g.inTeams) return `${seatName(g, i)}: ${[pick.side !== undefined && TEAM_NAMES[pick.side].toLowerCase(), !pick.human && `skill ${SKILL_NAMES[pick.skill]}`, theirs && pick.away && 'switched away', pick.ready && 'ready'].filter(Boolean).join(', ')}.`;
-  if (theirs && o.waiting && i === 1) return 'Player 2: nobody yet.'; // the guest left
-  const kept = theirs ? [] : g.keptOf(pick);
-  const picked = g.withTeams ? `${pick.budget} points, ${pick.team.map((id, at) => `${g.ship(id).name}${kept.includes(at) ? ' (kept)' : ''}`).join(', ')}` : pick.ship === RANDOM_SHIP ? 'Random' : g.shipById(pick.ship)?.name;
-  return `${theirs ? o.nameOf(i) : `${g.mode === 'melee' && !pick.human ? 'Computer' : 'Player'} ${i + 1}`}: ${[
-    theirs && pick.human && !pick.ready ? 'choosing' : picked,
-    o ? !pick.human && `skill ${SKILL_NAMES[pick.skill]}` : g.practising && i === 1 ? 'target' : pick.human || g.mode === 'gauntlet' ? 'human' : `computer (${SKILL_NAMES[pick.skill]})`,
-    theirs && !o.watching && (g.mode === 'melee' ? pick.away : o.theirAway) && 'switched away',
-    pick.ready && 'ready',
-  ].filter(Boolean).join(', ')}.`;
-}
-
-/** A team's ships in a melee between two, in a few words. */
-function teamNews(g: Game, side: number): string {
-  const fleet = g.fleets[side], kept = g.keptOf(fleet);
-  return `${TEAM_NAMES[side]}: ${fleet.budget} points, ${fleet.team.map((id, at) => `${g.shipById(id)?.name}${kept.includes(at) ? ' (kept)' : ''}`).join(', ')}.`;
-}
-
-/** Where player i's keys are in the team picker, as they move. */
-function rowNews(g: Game, i: number): string {
-  const pick = g.picks[i], row = g.teamRow(pick);
-  if (!g.withTeams || g.touchUi || pick.row === undefined || (g.online && i !== g.online.me)) return '';
-  return `Player ${i + 1} is on ${row ? g.ship(g.fleetOf(i).team[row - 1]).name : 'the budget'}.`;
 }
 
 /** Why an online match stands still, once it is more than a hiccup, that this can end it, and the box to leave from. */
@@ -306,6 +274,9 @@ function waitNews(g: Game): { wait: string; end: string; box: string } {
   };
 }
 
+/** Two fights of a match have a screen between them, and it is up. */
+const isBetween = (g: Game): boolean => g.overlay === 'between' || g.overlay === 'gauntlet' || g.overlay === 'campaign';
+
 /** What the screen that is up says first. */
 function screenNews(g: Game): string {
   if (g.practice.on && g.overlay === null) return `You fly the ${g.flownBy(0)?.name}.`;
@@ -314,10 +285,8 @@ function screenNews(g: Game): string {
   if (g.overlay === 'stopped') return `${stoppedTitle(g)}. ${partedNote(g)}`;
   if (g.overlay === 'tweaks' && !g.editor) return LOADING_EDITOR;
   if (g.overlay === 'online') return g.lobby.code ? `Your room code: ${g.lobby.code}` : '';
-  if (g.overlay === 'gauntlet') return g.coop.run ? coopNews(g) : gauntletNews(g);
-  if (g.overlay === 'campaign') return campaignNews(g);
-  const r = g.overlay === 'over' ? matchResult(g) : g.overlay === 'between' ? betweenResult(g) : null;
-  return r ? `${r.title}${/\W$/.test(r.title) ? '' : '.'} ${r.sub}` : '';
+  if (isBetween(g)) return matchScreens(g).betweenNews?.(g) ?? '';
+  return g.overlay === 'over' ? headline(matchScreens(g).result(g)) : '';
 }
 
 /** The line under it that comes and goes. */
@@ -326,39 +295,9 @@ function noteNews(g: Game): string {
   if (g.overlay === 'online') return g.lobby.back && !g.lobby.error ? g.lobby.back.why : g.lobby.status;
   if (g.overlay === 'menu') return g.online && g.editor?.saving ? LOADING_TWEAKS : g.spectating ? watchingNote(g) : '';
   if (g.overlay === 'over' || g.overlay === 'replay') return g.parted ? partedNote(g) : rematchNote(g);
-  if (g.overlay === 'between') return g.parted ? partedNote(g) : betweenNote(g);
-  if (g.overlay === 'gauntlet') return g.parted ? partedNote(g) : runNote(g);
-  return '';
+  const { betweenNote } = matchScreens(g);
+  return !isBetween(g) || !betweenNote ? '' : g.parted ? partedNote(g) : betweenNote(g);
 }
-
-/** Who else has the game out of sight, if anyone, as the start of a sentence. */
-function whoIsAway(g: Game): string | null {
-  const o = g.online;
-  if (o?.absent || o?.awaited) return null; // worse than that: whoIsLost
-  if (o?.inMelee) return o.theirAway ? o.opponent : null; // (the host: for the others the computer flies)
-  if (!o?.watching) return o?.theirAway ? o.opponent : null;
-  return o.away.includes(true) ? o.nameOf(o.away.indexOf(true)) : null;
-}
-
-/** What to say of a guest who was lost in the middle of the match, if they are still awaited. `short`: where a phone has one line for it. */
-function whoIsLost(g: Game, short?: boolean): string | null {
-  const o = g.online;
-  if (o?.awaited === 'back') return `${o.opponent} is coming back...`;
-  if (o?.awaited && o.noWayBack) return o.noWayBack;
-  const who = o?.absent ? o.nameOf(1) : o?.awaited ? o.opponent : null;
-  return who && `${who} lost connection${short ? '' : '. Waiting for them to come back...'}`;
-}
-
-/** Why the match stands still. `short`: see whoIsLost. */
-const waitReason = (g: Game, short?: boolean): string =>
-  whoIsLost(g, short) ?? (whoIsAway(g) ? `${whoIsAway(g)} switched away` : g.spectating ? 'Waiting for the host...' : g.online?.melee ? `Waiting for ${listed(g.online.lock!.unheard.map((i) => g.online!.nameOf(i))) || 'the others'}...` : `Waiting for ${g.online?.names[g.online.across] || (g.mode === 'melee' ? 'the host' : g.online?.otherIs)}...`);
-
-/** Gauntlets, with the other player gone: this one flies on with a computer in their place. */
-const CarryOn = ({ g, ...props }: GameProps & { className?: string; big?: boolean }) => (
-  g.online?.mayCarryOn ? <Button id="btn-carry-on" {...props} onClick={() => g.online?.carryOn()}>Carry on with a computer wingman {g.enterCarriesOn && <Shortcut g={g}>Enter</Shortcut>}</Button> : null);
-
-/** What giving up on the other player comes to. */
-const stopWaiting = (g: Game): string => (g.coop.run ? 'End the run' : 'Stop waiting');
 
 /**
  * The match stands still for want of the other side's keys: why, how long until we give up on them, and the host's
@@ -388,11 +327,6 @@ const NetWait = ({ g, className, row, leave }: GameProps & { className: string; 
 const SidePages = ({ g, wait }: GameProps & { wait?: ReactNode }) =>
   (g.sidePage === 'settings' ? <SettingsPage g={g} wait={wait} /> : g.sidePage === 'keys' ? <KeysPage g={g} wait={wait} /> : <HowToPlay g={g} wait={wait} />);
 
-/** Leave online play, or go back to the menu offline: what Quit means on every screen. */
-const offlineOnline = <T,>(g: Game, offline: T, online: T): T => (g.online && !g.online.alone ? online : offline);
-
-// ---------------------------------------------------------------- menu
-
 const LOADING_TWEAKS = 'Loading your saved tweaks. No match can start until they have loaded.';
 
 /** What a spectator in the picker can do. */
@@ -401,7 +335,7 @@ const watchingNote = (g: Game): string => `You're watching this game. ${g.mode =
   : 'The match starts when both players are ready.'}`;
 
 function Menu({ g }: GameProps) {
-  const team = g.withTeams, melee = g.mode === 'melee', gauntlet = g.mode === 'gauntlet', campaign = g.mode === 'campaign';
+  const { intro, introClass, IntroSwitch, Switch, Columns, columnsClass, go, notYet, tapHint } = menuScreens(g), melee = g.mode === 'melee';
   const note = tweaksNote(g);
   return (
     <Overlay id="menu" dim="dark" bar={!!g.online} dense>
@@ -417,7 +351,7 @@ function Menu({ g }: GameProps) {
             <span className="ml-2.5 text-xs whitespace-nowrap opacity-60 empty:[display:none] max-[1436px]:[display:none]">{g.modeKey && !g.touchUi && g.mayPickMode ? `${keyLabel(g.modeKey)} switches` : ''}</span>
           </div>
           {/* (Each fight of the gauntlet has its own hazards. The picker keeps its room there, so the tabs stay under the finger.) */}
-          <div className="grid items-center [&>*]:col-start-1 [&>*]:row-start-1"><HazardPicker g={g} />{gauntlet && !g.touchOnly && !g.online && <PlayersSwitch g={g} />}</div>
+          <div className="grid items-center [&>*]:col-start-1 [&>*]:row-start-1"><HazardPicker g={g} />{Switch && <Switch g={g} />}</div>
         </div>
         <FullScreenButton g={g} className="absolute top-3 right-3 phone:static" />
       </div>
@@ -425,31 +359,20 @@ function Menu({ g }: GameProps) {
       {/* No online match starts until the host's save is done (OnlineSession.maybeStart): say so, as it can take a while on a slow connection. */}
       {g.online && g.editor?.saving
         ? <p className="saving m-0 h-14 w-[760px] max-w-[96vw] shrink-0 text-center text-sm font-bold text-gold short:lg:h-10 short:lg:w-[960px] phone:h-auto">{LOADING_TWEAKS}</p>
-        : melee
+        : IntroSwitch
         ? (
           // (The switch is beside the words where there is no room for it above them. Above them it starts at the top, so it stays put however many lines they take.)
           <div className="flex h-14 w-[960px] max-w-[96vw] shrink-0 items-center justify-center gap-x-5 gap-y-1 narrow:flex-col narrow:justify-start narrow:gap-0 short:lg:h-10 min-[1000px]:not-short:flex-col min-[1000px]:not-short:justify-start phone:h-auto">
-            <SidesSwitch g={g} />
-            <p className="intro m-0 text-center text-sm opacity-75 max-[1000px]:text-xs narrow:leading-[14px] phone:[display:none]">{g.twoTeams
-              ? 'One fleet of random ships for each team. Whoever loses a ship flies the next one in the list. The last team with ships left wins.'
-              : 'Everyone for themselves, each with random ships that fit their budget. When one is lost, the next comes in through a gate. The last with ships left wins.'}</p>
+            <IntroSwitch g={g} />
+            <p className="intro m-0 text-center text-sm opacity-75 max-[1000px]:text-xs narrow:leading-[14px] phone:[display:none]">{intro(g)}</p>
           </div>)
-        : <p className={cx('intro m-0 w-[760px] max-w-[96vw] shrink-0 text-center text-sm opacity-75 narrow:text-xs narrow:leading-[14px] phone:[display:none] h-14 short:lg:h-10', gauntlet ? 'min-[960px]:max-w-[calc(100vw-338px)]' /* between the picked ships' cards, the tall ones of which reach up beside it */ : 'short:lg:w-[960px]')}>{team
-        ? 'Each player gets a random team of ships whose balance scores fit their budget. Keep the ships you like, and New team redraws the rest. The winner of each duel stays in, with the crew it has left, and faces the other team\'s next ship.'
-        : campaign ? CAMPAIGN_INTRO
-        : g.coop.isPicked ? coopHelp(g.config.gauntlet.fights.length)
-        : gauntlet ? g.gauntlet.today ? DAILY_HELP : gauntletHelp(g.config.gauntlet.fights.length)
-        : g.practising ? 'Try out a ship on a target that never shoots back. A new one comes for each that you destroy.'
-        : 'One ship each, one fight. Each player picks a ship; the number on each ship is its balance score.'}</p>}
-      <div id="players" className={cx('flex max-w-[96vw] gap-7 narrow:gap-3 min-[960px]:max-[1435px]:gap-3 phone:min-h-(--phone-least)! phone:w-full phone:max-w-none phone:flex-1 phone:gap-2 phone:px-2', melee && 'max-[1435px]:gap-3 max-[900px]:overflow-x-auto' /* four don\'t fit a small phone or window */)} style={{ height: pickerHeight(g), minHeight: pickerHeight(g, 'min(46vh, 180px)'), '--phone-least': leastPhonePickerHeight(g) } as CSSProperties}>{melee
-        ? <>{g.inTeams ? g.fleets.map((_, side) => <SideColumn key={side} g={g} side={side} />) : g.picks.map((_, i) => <SeatColumn key={i} g={g} i={i} />)}<OpenSeats g={g} /></>
-        : campaign ? <CampaignPanel g={g} />
-        : g.picks.map((_, i) => (gauntlet && i && !g.coop.isPicked ? <GauntletPanel key="gauntlet" g={g} /> : <PlayerColumn key={i} g={g} i={i} />))}</div>
+        : <p className={cx('intro m-0 w-[760px] max-w-[96vw] shrink-0 text-center text-sm opacity-75 narrow:text-xs narrow:leading-[14px] phone:[display:none] h-14 short:lg:h-10', introClass ?? 'short:lg:w-[960px]')}>{intro(g)}</p>}
+      <div id="players" className={cx('flex max-w-[96vw] gap-7 narrow:gap-3 min-[960px]:max-[1435px]:gap-3 phone:min-h-(--phone-least)! phone:w-full phone:max-w-none phone:flex-1 phone:gap-2 phone:px-2', columnsClass)} style={{ height: pickerHeight(g), minHeight: pickerHeight(g, 'min(46vh, 180px)'), '--phone-least': leastPhonePickerHeight(g) } as CSSProperties}><Columns g={g} /></div>
       {/* On a phone the buttons are always at the bottom, with the notes to their left and as much room for the gear and the sound button to their right. */}
       {/* (In a narrow window there is no room beside those, so they stay above them.) */}
       <div id="menu-bar" className={cx('flex shrink-0 flex-col items-center gap-3.5 phone:sticky phone:bottom-0 phone:z-1 phone:bg-veil/90 phone:grid phone:w-full phone:grid-cols-[1fr_auto_1fr] phone:gap-3 phone:px-3', !g.touchUi && !g.online && 'max-[1040px]:pb-8 phone:pb-0!' /* (a phone with a keyboard) */)}>
         <div className="flex items-center gap-3 phone:col-start-2">
-          {!g.spectating && <Button id="btn-fight" big className={cx(BAR_BUTTON, 'max-[481px]:px-4 aria-disabled:opacity-50')} aria-disabled={(gauntlet && g.gauntlet.today && !g.gauntlet.todaysShips) || (campaign && g.campaign.unfit) || undefined} onClick={() => g.startMatch()}><SteadyLabel g={g} widest={offlineOnline(g, 'Continue', 'Not ready')}>{offlineOnline(g, campaign ? g.campaign.unfit || (g.campaign.kept && !g.campaign.kept.state.over) ? 'Continue' : 'Set off' : 'Fight!', g.online && g.picks[g.online.me]?.ready ? 'Not ready' : 'Ready!')}</SteadyLabel></Button>}
+          {!g.spectating && <Button id="btn-fight" big className={cx(BAR_BUTTON, 'max-[481px]:px-4 aria-disabled:opacity-50')} aria-disabled={notYet?.(g) || undefined} onClick={() => g.startMatch()}><SteadyLabel g={g} widest={offlineOnline(g, 'Continue', 'Not ready')}>{offlineOnline(g, go?.(g) ?? 'Fight!', g.online && g.picks[g.online.me]?.ready ? 'Not ready' : 'Ready!')}</SteadyLabel></Button>}
           <TakeSeat g={g} className={BAR_BUTTON} />
           {!g.online && <Button id="btn-online" className="phone:py-2" onClick={() => g.lobby.open()}>Play online</Button>}
           {/* Online, the host's tweaks are everyone's: only the host changes them. A phone has no room for the editor. */}
@@ -470,9 +393,9 @@ function Menu({ g }: GameProps) {
               : g.online?.me === 0 && !melee && g.online.watcherCount > 0
               ? <Hint className="to-melee">Someone is watching. In a Melee, up to four can play at once.</Hint>
               : g.online
-              ? <Hint>{!g.touchUi ? 'Online: pick with either set of keys' : team ? 'Online: keep the ships you like' : 'Online: tap your ship'}, then press ready. {melee ? 'The match starts when everyone is.' : 'The match starts when you both are.'}</Hint>
+              ? <Hint>{!g.touchUi ? 'Online: pick with either set of keys' : g.withTeams ? 'Online: keep the ships you like' : 'Online: tap your ship'}, then press ready. {melee ? 'The match starts when everyone is.' : 'The match starts when you both are.'}</Hint>
               : g.touchUi
-              ? <Hint className={cx('hint main', campaign && 'invisible' /* it holds the room */)}>{team ? 'Tap a ship to see its stats. Keep the ones you like, and New team redraws the rest.' : gauntlet && g.gauntlet.today ? 'Tap a ship to see its stats.' : 'Tap a ship to pick it and see its stats.'}</Hint>
+              ? <Hint className={cx('hint main', !tapHint && 'invisible' /* it holds the room */)}>{tapHint?.(g) ?? SHIP_TAP_HINT}</Hint>
               : null}
           </div>
         </div>
@@ -538,139 +461,6 @@ function tweaksNote(g: Game): string {
   return '';
 }
 
-/** (A lone ' or ; is easy to miss, so signs have a box.) */
-const Key = ({ code }: { code: string }) => { const name = keyLabel(code); return <b className={cx(/^[!-/:-@[-`]$/.test(name) && 'rounded-sm border border-edge px-1')}>{name}</b>; };
-
-/** A button's keyboard shortcut, "(Enter)". Not on a touch screen, where there are no keys. */
-const Shortcut = ({ g, children }: GameProps & { children: ReactNode }) => (g.touchUi ? null : <small>({children})</small>);
-
-/** One player's column of the picker: human or computer (or for player 2 a target to practise on), then a ship (duel) or a budget and team (team battle). */
-function PlayerColumn({ g, i }: PlayerProps) {
-  const pick = g.picks[i];
-  const o = g.online;
-  const mine = !o || i === o.me;
-  const gauntlet = g.mode === 'gauntlet', coop = g.coop.isPicked, target = g.practising && i === 1, human = pick.human || gauntlet;
-  const keys = 'm-0 mb-2 text-xs';
-  return (
-    <Panel color={g.colors[i]} data-player={i} className={cx('player flex w-[380px] flex-col px-3.5 py-3 narrow:min-w-0 narrow:px-2.5 phone:min-w-0 phone:flex-1 phone:px-2.5 phone:py-1.5', !g.touchUi && 'min-[960px]:max-[1110px]:w-[calc(50vw-175px)]' /* room for the cards; in both modes, so that switching moves nothing */, pick.ready && 'shadow-[0_0_24px_-6px_var(--pc)]')}>
-      {/* On a phone these share a row. On one too narrow for that the skill has its own, which goes to the list while a person plays. */}
-      <div className="phone:mb-1.5 phone:flex phone:shrink-0 phone:flex-wrap phone:items-center phone:gap-x-2 phone:gap-y-1">
-        {/* Online your name goes beside it, in no more height than it takes offline. (A long name is cut short, rather than what is said of its player, which is less beside the READY tag.) */}
-        <div className={cx('flex gap-2', o && 'w-0 min-w-full' /* so that no name makes the column wider */, o && !o.watching ? 'mb-1 h-8 items-center phone:mb-0' : cx('mb-2', !o && 'phone:contents'), o && pick.ready && 'pr-[88px]' /* the READY tag */)}>
-          <h2 className={cx('m-0 flex min-w-0 text-lg whitespace-pre text-(--pc) phone:text-sm', o && 'max-[800px]:text-sm', mine && 'shrink-0')}><span className="name truncate">{gauntlet && !coop ? 'Your ship' : mine ? `Player ${i + 1}` : o.nameOf(i)}</span><span className="shrink-0">{!o || o.watching ? '' : mine ? (pick.ready ? '' : ' (you)') : o.theirAway ? (pick.ready ? ' (away)' : ' (online, switched away)') : ' (online)'}</span></h2>
-          {o && mine && <PlayerNameBox g={g} id="picker-name" className="h-full min-w-0 flex-1 py-0" />}
-        </div>
-        {!o && (
-          <>
-            {/* (Two in the gauntlet have nothing to switch: their lists take the room.) */}
-            {!coop && <div className="mb-1.5 flex narrow:[&>button]:px-1 max-[481px]:[&>button]:px-0! narrow:text-xs max-[481px]:text-2xs! phone:mb-0 phone:flex-1 phone:text-xs phone:[&>button]:px-2">
-              {gauntlet ? <DailySwitch g={g} /> : (
-                <>
-                  <SwitchButton pressed={pick.human} onClick={() => g.setHuman(i, true)}>Human</SwitchButton>
-                  <SwitchButton pressed={!pick.human && !target} onClick={() => g.setHuman(i, false)}>Computer</SwitchButton>
-                  {i === 1 && g.mode === 'duel' && <SwitchButton pressed={target} onClick={() => g.setTarget()}>Target</SwitchButton>}
-                </>)}
-            </div>}
-            {!g.touchUi && (
-              // Every line that can stand here is in this one place, so that its height never changes, however long the names of the keys.
-              <div className={cx(keys, 'grid opacity-80 phone:basis-full')}>
-                {g.config.controls.players.flatMap((_, p) => [...MODES, 'budget' as const].map((at) => (
-                  <p key={`${p} ${at}`} className="col-start-1 row-start-1 m-0" style={{ visibility: p === i && at === (g.mode === 'team' && !g.teamRow(pick) ? 'budget' : g.mode) ? 'visible' : 'hidden' }}><PickerKeys g={g} i={p} at={at} /></p>)))}
-              </div>)}
-          </>)}
-        {/* (Out of sight for a person or a target, to hold the room, so that switching to the computer moves nothing.) */}
-        {!coop && <div className={cx('grid items-center phone:flex-1 phone:max-[800px]:basis-full', g.touchUi && (human || target || o) && 'phone:max-[800px]:[display:none]')}>
-          {!o && <SkillPicker g={g} i={i} hidden={human || target} />}
-        </div>}
-      </div>
-      {o && <ReadyTag shown={!!pick.ready} />}
-      {g.mode === 'team' ? <OwnTeam g={g} i={i} /> : gauntlet && g.gauntlet.today ? <TodaysRun g={g} className={LIST_HEIGHT} /> : <ShipList g={g} i={i} />}
-    </Panel>);
-}
-
-/** One player of a melee: who they are, what their team may cost and their ships. Your own is wider, as it has more to press. */
-function SeatColumn({ g, i }: PlayerProps) {
-  const pick = g.picks[i], mine = g.mayKeep(i);
-  return (
-    <Panel color={g.colors[i]} data-player={i} className={cx('player seat flex flex-col px-3 py-3 phone:px-2 phone:py-1.5', mine ? 'flex-[1.35] min-w-[230px] phone:min-w-[200px]' : 'flex-1 min-w-[190px] phone:min-w-[160px]', pick.ready && 'shadow-[0_0_24px_-6px_var(--pc)]')}>
-      <SeatHead g={g} i={i} skill={<SkillPicker g={g} i={i} hidden={false} bare />} keys={!g.touchUi && <PickerKeys g={g} i={i} at={g.teamRow(pick) ? 'melee' : 'budget'} />} />
-      <ReadyTag shown={!!pick.ready} />
-      <OwnTeam g={g} i={i} />
-    </Panel>);
-}
-
-/** One team of a melee: who is in it, and the ships they take turns to fly. */
-function SideColumn({ g, side }: GameProps & { side: number }) {
-  const here = g.crowd.flatMap((p, i) => (p.side === side ? [i] : [])), byKeys = g.touchUi ? [] : here.filter((i) => (g.online ? i === g.online.me : g.crowd[i].human));
-  return (
-    <Panel color={g.config.game.render.teamColors[TEAMS[side]][0]} data-side={side} className="team-side flex w-[480px] min-w-[270px] flex-1 flex-col px-3.5 py-3 phone:min-w-[220px] phone:px-2 phone:py-1.5">
-      <div className="mb-2 flex shrink-0 flex-col gap-1.5 phone:mb-1 phone:gap-1">
-        <h2 className="m-0 flex items-center gap-2 text-lg text-(--pc) phone:text-sm"><TeamMark side={side} />{TEAM_NAMES[side]}</h2>
-        <Pilots g={g} side={side} />
-        {!g.online && byKeys.map((i) => <p key={i} className="keys m-0 text-xs opacity-75">{byKeys.length > 1 && `Player ${i + 1}: `}<PickerKeys g={g} i={i} at={g.teamRow(g.crowd[i]) ? 'melee' : 'budget'} /></p>)}
-      </div>
-      <TeamPick g={g} fleet={g.fleets[side]} rows={byKeys.map((i) => g.teamRow(g.crowd[i]))} narrow budgets={g.mayBudgetTeams} draws={g.mayDraw(side)} keeps={g.mayKeepIn(side)} brief
-                onStep={(dir) => g.stepSideBudget(side, dir)} onDraw={() => g.redrawSide(side)} onKeep={(at) => g.toggleKeepIn(side, at)}
-                label={(at) => (here[at] === undefined ? <span className="opacity-60">Next {at - here.length + 1}</span> : <span style={{ color: g.colors[here[at]] }}>{g.online?.me === here[at] ? <>You<span className="phone:[display:none]"> start in</span></> : <>{seatName(g, here[at])}<span className="phone:[display:none]"> starts in</span></>}</span>)} />
-    </Panel>);
-}
-
-/** Player i's own team, in a team battle or a melee without teams. */
-function OwnTeam({ g, i }: PlayerProps) {
-  const melee = g.mode === 'melee', keeps = g.mayKeep(i);
-  return (
-    <TeamPick g={g} fleet={g.picks[i]} rows={keeps && !g.touchUi ? [g.teamRow(g.picks[i])] : []} narrow={melee} budgets={g.mayBudget(i) || !melee} draws={g.mayPick(i) || !melee} keeps={keeps} brief={melee && !keeps}
-              onStep={(dir) => g.stepBudget(i, dir)} onDraw={() => g.reroll(i)} onKeep={(at) => g.toggleKeep(i, at)} />);
-}
-
-/** How well the computer flies for player i: easy, normal or hard (src/skill.ts). */
-const SkillPicker = ({ g, i, hidden, bare }: PlayerProps & { hidden: boolean; bare?: boolean }) => (
-  <div className={cx('skill col-start-1 row-start-1 flex items-center gap-2.5', bare ? 'min-w-0 flex-1' : 'mb-2 phone:mb-0')} style={{ visibility: hidden ? 'hidden' : 'visible' }}>
-    {!bare && <span className="text-xs opacity-75 phone:[display:none]">Skill</span>}
-    <div className={cx('flex flex-1', bare ? 'min-w-0 [&>button]:min-w-0 [&>button]:flex-auto [&>button]:px-0.5 phone:text-2xs phone:[&>button]:py-0.5' : 'narrow:[&>button]:px-1 phone:text-xs phone:[&>button]:px-2', !g.touchUi && 'text-xs [&>button]:py-0.5')}>
-      {SKILLS.map((skill) => (
-        <SwitchButton key={skill} data-skill={skill} pressed={g.picks[i].skill === skill} onClick={() => g.setSkill(i, skill)}>{SKILL_NAMES[skill]}</SwitchButton>))}
-    </div>
-  </div>);
-
-/** What player i's keys do in their column of the picker, in this mode, or on the budget of a team battle. */
-function PickerKeys({ g, i, at }: PlayerProps & { at: Mode | 'budget' }) {
-  const k = g.config.controls.players[i], down = k.down ?? k.right;
-  const teams = at === 'team' || at === 'melee';
-  if (at === 'gauntlet' && g.gauntlet.today) return <><Key code={k.secondary} /> to pick a ship of your own</>;
-  return (
-    <>
-      {teams || at === 'budget'
-        // (Enter starts the match, whoever fires with it.)
-        ? <><Key code={k.thrust} />{k.down && <>/<Key code={k.down} /></>} move · {teams && !g.keys.isEnter(k.primary) && <><Key code={k.primary} /> keep · </>}<Key code={k.left} />/<Key code={k.right} /> {teams ? 'new team' : 'budget'}</>
-        : <>Pick: <Key code={k.thrust} /> up, <Key code={down} /> down</>}
-      {g.inTeams && <> · <Key code={k.secondary} /> other team</>}
-      {/* (Two in the gauntlet have no use for that key, but the line stays as high.) */}
-      {g.mode !== 'melee' && <span className={cx(g.coop.isPicked && 'invisible')}> · <Key code={k.secondary} /> {at === 'gauntlet' ? 'today\'s run' : at === 'duel' && i === 1 && g.picks[0].human ? 'human/CPU/target' : 'human/CPU'}</span>}
-    </>);
-}
-
-/** Online, pops up in the corner of a player's column once they're ready. */
-function ReadyTag({ shown }: { shown: boolean }) {
-  return (
-    <div aria-hidden={!shown} className={cx('ready-tag pointer-events-none absolute top-3 right-3.5 phone:top-1 rounded-sm bg-(--pc) px-2.5 py-0.5 font-extrabold tracking-[2px] text-black transition-all duration-150',
-                       shown ? 'scale-100 opacity-100' : 'scale-80 opacity-0')}>
-      READY
-    </div>);
-}
-
-/** A column's ship list or team: it fills what the rows over it leave of the picker's height (pickerHeight). */
-const LIST_HEIGHT = 'min-h-0 flex-1';
-
-/**
- * How high the picker is: the same in every mode. `list` is what that leaves in a duel for a ship list, with the row over it (filter and sort).
- * In a short window it gives way down to a `list` of 180 px, so that the buttons under it stay on screen. In a window shorter still the menu scrolls.
- */
-function pickerHeight(g: Game, list = '46vh'): string {
-  const rest = 61 + (g.online ? 0 : 39 /* Human / Computer */ + (g.touchUi ? 42 /* Skill */ : 56 /* a line about the keys, and Skill */));
-  return `calc(${list} + ${rest}px)`;
-}
-
 /** Is the window wide enough for the picked ships' cards beside the columns (ShipCards)? (On a phone the columns take the whole width: `phone` in styles.css.) */
 const roomQuery = window.matchMedia(`(min-width: ${ROOM_FOR_CARDS}px) and (not ((pointer: coarse) and (max-height: 500px)))`);
 const useRoomForCards = () => useSyncExternalStore(
@@ -679,167 +469,6 @@ const useRoomForCards = () => useSyncExternalStore(
 
 /** On a phone, whose lists take what is left: enough for the switches and two cards (and the lines about the keys). */
 const leastPhonePickerHeight = (g: Game): string => `${160 + (g.touchUi ? 0 : 90)}px`;
-
-/** The duel picker: a filter box and the ways to sort, over the ships. All but the biggest phones, with no height to spare, show the ships alone. */
-function ShipList({ g, i }: PlayerProps) {
-  const pick = g.picks[i];
-  const mine = !g.online || i === g.online.me;
-  const ids = g.duelChoices(pick);
-  const selected = useRef<HTMLLIElement>(null);
-  const ships = useRef<HTMLUListElement>(null);
-  const showFirst = () => { if (ships.current) ships.current.scrollTop = 0; };
-  const drawn = useRef<string | null>(null);
-  // Shows the picked ship by scrolling its list alone, so the menu opens at its top and a tap doesn't move it.
-  // With the keys, the menu scrolls too if it has to: in a short window the card may be below the edge.
-  // With a filter on, the first ship found shows instead, as that is the one Enter picks, unless the pick has just moved.
-  useLayoutEffect(() => {
-    if (isFilter(pick.filter) && (drawn.current === null || drawn.current === pick.ship)) { drawn.current = pick.ship; showFirst(); return; }
-    const card = selected.current, list = ships.current;
-    if (card && list) list.scrollTop += scrollToShow(card.getBoundingClientRect(), list.getBoundingClientRect());
-    if (drawn.current !== null && drawn.current !== pick.ship && mine && !g.touchUi) card?.scrollIntoView({ block: 'nearest' });
-    drawn.current = pick.ship;
-  }, [pick.ship, pick.sort, pick.filter]);
-  return (
-    <div className={cx('flex flex-col gap-2', LIST_HEIGHT)}>
-      {/* (A tablet's keyboard can leave the page as low as a phone's. Then the row must not go while someone uses it, or it takes the box away, or moves the list under a tap: most tablets are wider than 960 px, and the rest keep it for a box in use.) */}
-      <div className={cx('find-row flex items-center gap-2', !isFilter(pick.filter) && 'phone:max-[960px]:not-focus-within:[display:none]')}>
-        <TextInput type="search" className="find w-0 flex-1 py-[3px] narrow:px-1.5" placeholder="Find a ship" aria-label={`Find a ship for player ${i + 1}`}
-                   autoComplete="off" spellCheck="false" maxLength={40} value={pick.filter} onFocus={() => { if (isFilter(pick.filter)) showFirst(); }}
-                   onChange={(e) => g.setFilter(i, e.target.value)} onKeyDown={(e) => filterKey(g, i, e)} />
-        <span className="text-xs opacity-75 max-[700px]:hidden">Sort</span>
-        <div className="sort flex text-xs [&>button]:px-2 [&>button]:py-1 narrow:[&>button]:px-1.5">
-          {SHIP_SORTS.map((sort) => (
-            <SwitchButton key={sort} data-sort={sort} pressed={pick.sort === sort} onClick={() => g.setSort(i, sort)}>{sort[0].toUpperCase() + sort.slice(1)}</SwitchButton>))}
-        </div>
-      </div>
-      <CardList ref={ships} className="ships min-h-0 flex-1">
-        {ids.map((id) => {
-          const sel = id === pick.ship;
-          const s = id === RANDOM_SHIP ? null : g.shipById(id);
-          return (
-            <Card key={id} ref={sel ? selected : null} data-id={id} data-tip-ship={s?.id} selected={sel}
-                  className={mine ? 'cursor-pointer' : ''} onClick={() => g.choose(i, id)}>
-              {s ? <ShipCard s={s} /> : <RandomCard run={g.mode === 'gauntlet'} />}
-            </Card>);
-        })}
-        {!ids.length && <li className="none px-2.5 py-2 text-sm opacity-70">No ship's name, role or abilities match.</li>}
-      </CardList>
-    </div>);
-}
-
-/** Typing in a filter box presses none of the game's keys. Enter picks the first ship found, and Esc shows them all again; both leave the box. */
-function filterKey(g: Game, i: number, e: ReactKeyboardEvent<HTMLInputElement>) {
-  if (isFunctionKey(e.code)) return;
-  e.stopPropagation();
-  // (229: Safari's Enter that accepts what an input method composed.)
-  if (e.nativeEvent.isComposing || e.nativeEvent.keyCode === 229 || (e.key !== 'Enter' && e.key !== 'Escape')) return;
-  e.preventDefault();
-  if (e.key === 'Enter') g.chooseFiltered(i); else g.setFilter(i, '');
-  e.currentTarget.blur();
-}
-
-/** Words left out in the windows where a player's column is narrow. */
-const ROOMY = 'max-[800px]:[display:none] min-[960px]:max-[1110px]:[display:none]';
-
-/** A line of words of which only those show that there is room for, whole: the others wrap to a second line, out of sight. */
-const RoomLine = ({ words }: { words: string[] }) => (
-  <span className="room-line flex h-4 flex-wrap overflow-hidden leading-4 whitespace-pre"><span className="h-4 w-0" /* (or the first would never wrap) */ />{words.map((w) => <span key={w} className="word">{w}</span>)}</span>);
-
-interface TeamPickProps {
-  fleet: Fleet;
-  /** Those that the keys of players at this screen are on: 0 the budget, 1 the first ship, ... */
-  rows: number[];
-  /** With little room: everything is smaller. `brief`: a line for each ship. */
-  narrow: boolean;
-  brief: boolean;
-  /** What of it is this browser's to change. */
-  budgets: boolean;
-  draws: boolean;
-  keeps: boolean;
-  onStep: (dir: 1 | -1) => void;
-  onDraw: () => void;
-  onKeep: (at: number) => void;
-  /** Something to say before a ship's name. */
-  label?: (at: number) => ReactNode;
-}
-
-/** A budget, and the random ships drawn for it. */
-function TeamPick({ g, fleet, rows, narrow: melee, brief, budgets, draws, keeps: mine, onStep, onDraw, onKeep, label }: GameProps & TeamPickProps) {
-  const n = fleet.team.length, kept = mine ? g.keptOf(fleet) : [];
-  const ships = useRef<HTMLUListElement>(null);
-  // As in ShipList: the list scrolls to the row, and once the keys move the menu does too, if it has to.
-  const budget = useRef<HTMLDivElement>(null), drawn = useRef(rows);
-  useLayoutEffect(() => {
-    const moved = rows.find((row, k) => row !== drawn.current[k]), at = ships.current?.children[(moved ?? rows[0]) - 1]; // (of two partners' rows, the one that moved)
-    if (at) ships.current!.scrollTop += scrollToShow(at.getBoundingClientRect(), ships.current!.getBoundingClientRect());
-    if (moved !== undefined) (at ?? budget.current)?.scrollIntoView({ block: 'nearest' });
-    drawn.current = rows;
-  }, [String(rows)]);
-  return (
-    <div className={cx('flex flex-col gap-2', LIST_HEIGHT)}>
-      <div ref={budget} className={cx('budget flex items-center gap-2 rounded-md outline-offset-2 phone:gap-1.5', rows.includes(0) && 'on outline-2 outline-focus', melee ? 'phone:gap-1' : 'max-[700px]:gap-1.5 narrow:gap-1! min-[960px]:max-[1110px]:gap-1.5')}>
-        {budgets && <Button className={cx('phone:px-2.5', melee ? 'min-w-7 px-2 phone:min-w-7 phone:px-1.5!' : 'min-w-[34px] narrow:min-w-6 narrow:px-1.5 phone:min-w-8 min-[960px]:max-[1110px]:min-w-7 min-[960px]:max-[1110px]:px-2')} title="Smaller budget" onClick={() => onStep(-1)}>−</Button>}
-        <span className={cx('val text-center phone:min-w-9 phone:text-xl font-extrabold text-(--pc)', melee ? 'min-w-9 text-2xl phone:min-w-8!' : 'min-w-14 text-3xl narrow:min-w-8 narrow:text-xl')}>{fleet.budget}</span>
-        {budgets && <Button className={cx('phone:px-2.5', melee ? 'min-w-7 px-2 phone:min-w-7 phone:px-1.5!' : 'min-w-[34px] narrow:min-w-6 narrow:px-1.5 phone:min-w-8 min-[960px]:max-[1110px]:min-w-7 min-[960px]:max-[1110px]:px-2')} title="Bigger budget" onClick={() => onStep(1)}>+</Button>}
-        <span className={cx('h-8 min-w-0 flex-1 text-xs opacity-70', melee && 'phone:[display:none]')}>
-          <RoomLine words={[`${scoreText(teamScore(fleet.team, (id) => g.shipById(id)))} pts`, ...(melee ? [] : [' spent'])]} />
-          <RoomLine words={[`${n} ship${n === 1 ? '' : 's'}`]} />
-        </span>
-        {draws && <Button className={cx('phone:px-2.5', melee ? 'ml-auto px-2.5 phone:px-1.5! phone:text-xs' : 'narrow:px-1.5 narrow:text-xs min-[960px]:max-[1110px]:px-2.5')} title={kept.length ? 'Draw new ships for those you don\'t keep' : 'Draw a new random team'} onClick={onDraw}>New<span className={melee ? '[display:none]' : ROOMY}> team</span></Button>}
-      </div>
-      <CardList ref={ships} className="team-list min-h-0 flex-1">
-        {fleet.team.map((id, j) => (
-          // (A finger's tap on the card opens its sheet, and a pen's, so only the button keeps the ship.)
-          <Card key={j} data-tip-ship={id} selected={kept.includes(j)} aria-current={rows.includes(j + 1) || undefined}
-                onClick={g.touchUi || !mine ? undefined : (e) => { if ((e.nativeEvent as PointerEvent).pointerType !== 'pen') onKeep(j); }}
-                className={cx('relative', mine && !g.touchUi && 'cursor-pointer', rows.includes(j + 1) && 'on -outline-offset-2 outline-2 outline-focus')}>
-            <ShipCard s={g.ship(id)} brief={brief} label={label?.(j)}>{mine && <KeepButton inline={brief} kept={kept.includes(j)} name={g.ship(id).name} onClick={() => onKeep(j)} />}</ShipCard>
-          </Card>))}
-      </CardList>
-    </div>);
-}
-
-/** On a ship of your team: keep it when a new team is drawn. */
-const KeepButton = ({ kept, name, inline, onClick }: { kept: boolean; name: string; inline: boolean; onClick: () => void }) => (
-  <Button data-no-tip aria-pressed={kept} aria-label={`Keep ${name}`} onClick={(e) => { e.stopPropagation(); onClick(); }}
-          className={cx('keep cursor-pointer rounded-sm border px-2 py-0 text-2xs leading-4 font-bold after:absolute after:-inset-x-2.5 after:-top-1.5 after:-bottom-2', inline ? 'relative flex-none' : 'absolute right-2.5 bottom-[7px] phone:bottom-1', kept ? 'border-(--pc) bg-(--pc) text-black' : 'border-edge bg-btn text-ink')}>
-    {kept ? 'Kept' : 'Keep'}
-  </Button>);
-
-/** A ship's row in the duel picker and the team lists: the same card in both modes. `children`: something small at the end of its last line. */
-const ShipCard = ({ s, brief, label, children }: { s: ShipConfig; brief?: boolean; label?: ReactNode; children?: ReactNode }) => (brief ? <CardHead name={s.name} role={s.role} score={s.score} label={label} brief>{children}</CardHead> :
-  <>
-    <CardHead name={s.name} role={s.role} score={s.score} />
-    <Detail>Crew {s.crew} · Energy {s.energy.max} (+{s.energy.regenPerSecond}/s) · Turn {s.turnRate}°/s · Thrust {s.thrust}</Detail>
-    <div className={children ? 'pr-14' : ''}><Detail>{s.primary?.name ?? '-'} · {s.secondary?.name ?? '-'}</Detail></div>
-    {children}
-  </>
-);
-
-/** The duel picker's Random card, shaped like a ship card. */
-function RandomCard({ run }: { run: boolean }) {
-  return (
-    <>
-      <CardHead name="Random" role="surprise me" score="?" />
-      <Detail>{run ? 'A different ship is drawn for every run' : 'A different ship is drawn for every fight, rematches too'}</Detail>
-      <Detail>? · ?</Detail>
-    </>
-  );
-}
-
-/** A card's first line: the name and role, and the balance score at the right. A long role wraps
- *  under the name; the score stays one line tall at the top, rather than stretching beside it. */
-const CardHead = ({ name, role, score, label, brief, children }: { name: string; role?: string; score: number | string; label?: ReactNode; brief?: boolean; children?: ReactNode }) => (
-  <div className="flex items-start justify-between gap-2">
-    {label ? ( // (on one line: the role shows if there is room for all of it)
-      <span className="flex min-w-0 flex-1 items-baseline gap-2">
-        <span className="name min-w-0 font-semibold wrap-anywhere phone:text-xs"><span className="mr-2 text-xs phone:text-2xs">{label}</span>{name}</span>
-        {role && <span className="flex h-lh min-w-0 flex-1 basis-0 flex-wrap items-baseline overflow-hidden whitespace-nowrap phone:[display:none]"><i aria-hidden="true">{'\u200b'}</i><Role>{role}</Role></span>}
-      </span>)
-    : <span className={cx('name min-w-0 font-semibold wrap-anywhere', brief && 'phone:text-xs')}>{name}{role && <span className={brief ? 'phone:[display:none]' : undefined}> <Role>{role}</Role></span>}</span>}
-    {children}
-    <Badge title="Balance score" className={cx('flex-none', typeof score === 'number' ? '' : 'opacity-70')}>{score}</Badge>
-  </div>);
 
 // ---------------------------------------------------------------- overlays
 
@@ -900,7 +529,7 @@ function PauseMenu({ g }: GameProps) {
       {!g.spectating && <Button id="btn-resume" big className="disabled:opacity-50" disabled={g.online?.theirAway || !!g.online?.awaited /* not until they are back */} selected={g.pauseChoice === 0} onFocus={() => choose(0)} onClick={() => g.togglePause()}>Resume <Shortcut g={g}>Esc</Shortcut></Button>}
       {/* (The full-screen button goes once pressed, and must not bring Quit under the finger.) */}
       <div className={g.touchUi ? 'grid min-h-9.5 grid-cols-[1fr_auto_1fr] items-center gap-3' : 'flex gap-3'}>
-        <Button id="btn-quit" className="col-start-2" selected={g.pauseChoice === 1} onFocus={() => choose(1)} onClick={() => g.quitMatch()}>{(g.gauntlet.run || g.coop.run) && offlineOnline(g, true, false) ? 'End the run' : g.campaign.run ? 'Leave the battle' : offlineOnline(g, 'Quit to menu', 'Leave online game')}</Button>
+        <Button id="btn-quit" className="col-start-2" selected={g.pauseChoice === 1} onFocus={() => choose(1)} onClick={() => g.quitMatch()}>{offlineOnline(g, matchScreens(g).quit ?? 'Quit to menu', 'Leave online game')}</Button>
         <FullScreenButton g={g} className="whitespace-nowrap">Full screen</FullScreenButton>
       </div>
       <HomeScreenHint g={g} />
@@ -918,12 +547,6 @@ function keysFor(g: Game, i: number, action: keyof PlayerKeys): string[] {
 /** An ability's name, or which key it is on if it has none. */
 const abilityName = (ship: ShipConfig, slot: Slot): string => ship[slot]?.name || (slot === 'primary' ? 'Primary' : 'Special');
 
-/** Why the other side is gone, and whether someone else can still come. */
-const partedNote = (g: Game): string => `${g.parted?.reason ?? ''}${g.online?.waiting ? ` ${g.lobby.roomNote}` : g.parted?.returns ? ` ${g.lobby.returnNote}` : ''}`;
-
-/** This player is ready, and the other is not. */
-const waitingForThem = (o: OnlineSession): string => `Waiting for ${o.theOpponent}${o.theirAway ? ', who switched away' : ''}...`;
-
 /** Online, after a match: whom or what the next one waits for. */
 function rematchNote(g: Game): string {
   const o = g.online;
@@ -939,23 +562,6 @@ function rematchNote(g: Game): string {
   return o.themInPicker ? `${o.opponent} is back in the picker.` : '';
 }
 
-/** What to do once the other side is gone: a host's room is open for someone else. `why`: say first that they are gone, and how. */
-function PartedButtons({ g, why }: GameProps & { why?: boolean }) {
-  const open = !!g.online?.waiting, run = !!g.online?.mayCarryOn; // (then Enter does that)
-  return (
-    // Always in view, as on a phone big teams are taller than the screen (so it can stand over their lists).
-    <div className={cx('sticky bottom-0 z-1 flex flex-col items-center gap-2', why && 'rounded-md bg-space/85 px-3 py-2')}>
-      {why && <Note className="text-center">{partedNote(g)}</Note>}
-      <div className="flex flex-wrap items-center justify-center gap-3">
-        <CarryOn g={g} big />
-        {open && <Button id="btn-wait-next" big onClick={() => g.waitForNext()}>Wait for someone else <Shortcut g={g}>Enter</Shortcut></Button>}
-        {g.parted?.rejoin && <Button id="btn-parted-rejoin" big onClick={() => g.rejoinParted()}>Join again {!run && <Shortcut g={g}>Enter</Shortcut>}</Button>}
-        {g.parted?.reload && <Button id="btn-parted-reload" big onClick={() => location.reload()}>Reload</Button>}
-        <Button id="btn-parted-menu" big={!open && !run && !g.parted?.reload && !g.parted?.rejoin} onClick={() => g.leaveParted()}>{run ? 'End the run' : 'Back to menu'} <Shortcut g={g}>{open || run || g.parted?.rejoin ? 'Esc' : 'Enter'}</Shortcut></Button>
-      </div>
-    </div>);
-}
-
 const stoppedTitle = (g: Game): string => (g.online?.mayCarryOn ? 'The run waits' : 'Match ended');
 
 /** Over an online fight that stopped halfway because the other side is gone. */
@@ -967,20 +573,19 @@ const Stopped = ({ g }: GameProps) => (
   </Overlay>);
 
 function Over({ g }: GameProps) {
-  const r = matchResult(g), run = g.gauntlet.run ?? g.coop.run;
+  const { result, dense, Score, Sides, again: more, back, lastFight } = matchScreens(g), r = result(g);
   if (!r) return null;
   const again = !g.online || g.online.sameAgain;
   return (
-    <Overlay id="over" bar={!!g.online} dense={!!run /* with a run to send, there is more on it */}>
-      <Title small={isLong(r.title) || !!run} color={r.color}>{r.title}</Title>
+    <Overlay id="over" bar={!!g.online} dense={dense}>
+      <Title small={isLong(r.title) || dense} color={r.color}>{r.title}</Title>
       {/* (Side by side on a phone, to leave more of its low screen to the buttons.) */}
       <div className="flex flex-col items-center gap-3.5 phone:flex-row phone:flex-wrap phone:justify-center phone:gap-x-6 phone:gap-y-1">
         <Sub>{r.sub}</Sub>
-        {run ? <RunScore g={g} /> : g.campaign.run ? <CampaignOver g={g} /> : <TallyLine g={g} />}
+        <Score g={g} />
       </div>
       <Roasts g={g} />
-      <Teams g={g} />
-      {!run && <Fleets g={g} />}
+      {Sides && <Sides g={g} />}
       {/* (Just above the big button, which stays in view: what pressing it did shows only here. So it can lie over the teams.) */}
       {!g.parted && <Note className={cx(g.online && !g.spectating && 'sticky bottom-14 z-1 rounded-sm text-center not-empty:bg-space/85 not-empty:px-3')}>{rematchNote(g)}</Note>}
       <TakeSeat g={g} />
@@ -988,12 +593,12 @@ function Over({ g }: GameProps) {
       {g.parted ? <PartedButtons g={g} why /> : !g.spectating && (
         <>
           {/* (Always in view, as on a phone big teams are taller than the screen. Smaller in a narrow window, to stop short of the sound button, which lies over this row in a small one.) */}
-          {again && <Button id="btn-rematch" big className="sticky bottom-0 z-1 max-[640px]:px-4 max-[640px]:text-md" onClick={() => g.startMatch()}>{g.campaign.run ? g.campaign.run.state.over ? 'New campaign' : 'To the map' : <>{run ? g.gauntlet.runOf ? 'Try again' : 'New run' : 'Rematch'}{g.teamsPlayed && !run && ' with the same teams'}</>} <Shortcut g={g}>Enter</Shortcut></Button>}
+          {again && <Button id="btn-rematch" big className="sticky bottom-0 z-1 max-[640px]:px-4 max-[640px]:text-md" onClick={() => g.startMatch()}>{more(g)} <Shortcut g={g}>Enter</Shortcut></Button>}
           {again
-            ? <Button id="btn-menu" onClick={() => g.showMenu()}>{g.campaign.run ? 'To the menu' : g.coop.run ? 'Change ships' : g.teamsPlayed ? 'Change teams' : g.gauntlet.run ? g.gauntlet.runOf ? 'To the menu' : 'Change ship' : 'Change ships'} <Shortcut g={g}>Esc</Shortcut></Button>
+            ? <Button id="btn-menu" onClick={() => g.showMenu()}>{back(g)} <Shortcut g={g}>Esc</Shortcut></Button>
             : <Button id="btn-menu" big className="sticky bottom-0 z-1" onClick={() => g.showMenu()}>To the picker <Shortcut g={g}>Enter</Shortcut></Button>}
         </>)}
-      {g.canReplay && <Button id="btn-replay" onClick={() => g.watchReplay()}>Watch replay{g.teamBattle.match ? ' of the last duel' : run && ' of the last fight'} {g.replayKey && <Shortcut g={g}>{keyLabel(g.replayKey)}</Shortcut>}</Button>}
+      {g.canReplay && <Button id="btn-replay" onClick={() => g.watchReplay()}>Watch replay{lastFight && ` of ${lastFight}`} {g.replayKey && <Shortcut g={g}>{keyLabel(g.replayKey)}</Shortcut>}</Button>}
     </Overlay>);
 }
 
@@ -1022,154 +627,6 @@ function ReplayBar({ g }: GameProps) {
         <Button id="btn-replay-slow" aria-pressed={r.slow} selected={r.slow} onClick={() => g.slowReplay()}>Half speed <Shortcut g={g}>H</Shortcut></Button>
         <Button id="btn-replay-back" onClick={() => g.endReplay()}>Back <Shortcut g={g}>Esc</Shortcut></Button>
       </div>
-    </div>);
-}
-
-/** The result screen's headline. */
-export interface Result { title: string; sub: string; color?: Color }
-/** A headline with a long name in it is smaller on a phone, or it would push the buttons off the screen. */
-const isLong = (title: string): boolean => title.length > 20;
-
-const matchResult = (g: Game): Result | null => (g.gauntlet.run ? gauntletResult(g) : g.coop.run ? coopResult(g) : g.campaign.run ? campaignResult(g) : g.teamBattle.match ? teamResult(g) : g.fightCrowd ? meleeResult(g) : duelResult(g));
-
-function duelResult(g: Game): Result | null {
-  const { world } = g, w = world?.winners()[0];
-  if (!world || world.winner === null) return null;
-  if (w === undefined) return { title: 'Mutual destruction', sub: 'Nobody made it home.' };
-  const title = w === g.you ? 'You win!' : g.you === null || othersName(g, w) ? `${g.playerName(w)} wins!` : 'You lose';
-  return { title, color: g.colors[w], sub: `${world.ships[w].cfg.name} with ${g.crewLeft[w]} crew left` };
-}
-
-function teamResult(g: Game): Result | null {
-  const tm = g.teamBattle.match;
-  const w = tm?.winner;
-  if (!tm || w == null) return null;
-  if (w < 0) return { title: 'Both teams destroyed', sub: 'The last two ships took each other out.' };
-  const title = w === g.you ? 'Your team wins!' : g.you === null || othersName(g, w) ? `${g.playerName(w)}'s team wins!` : 'Your team lost';
-  const left = tm.teams[w].filter((e) => !e.lost);
-  const lead = left[0], more = left.length - 1, n = tm.duels.length;
-  const sub = `${g.ship(lead.id).name}${lead.crew != null ? ` with ${lead.crew} crew` : ''}${more ? ` and ${more} more ship${more === 1 ? '' : 's'}` : ''} left, after ${n} duel${n === 1 ? '' : 's'}.`;
-  return { title, color: g.colors[w], sub };
-}
-
-/** How many matches were drawn, as the end of a running score. */
-const drawsNote = (draws: number): string => (!draws ? '' : `, ${draws} draw${draws === 1 ? '' : 's'}`);
-
-/** The running score over rematches, for a screen reader. */
-const tallyNews = (g: Game): string => (matchesIn(g.tally) && !g.fightCrowd
-  ? `Score: ${g.playerName(0)} ${g.tally.wins[0]}, ${g.playerName(1)} ${g.tally.wins[1]}${drawsNote(g.tally.draws)}.` : '');
-
-/** The running score over rematches. Nothing if there is none: someone else has taken the seat across. */
-function TallyLine({ g }: GameProps) {
-  const { tally } = g;
-  if (!matchesIn(tally) || g.fightCrowd /* it is of duels and team battles */) return null;
-  const side = (i: number) => <bdi style={{ color: g.colors[i] }}>{g.playerName(i)}</bdi>; // (a name in a script that runs the other way must not swap the numbers)
-  return (
-    <p id="tally" className="m-0 text-lg tabular-nums">
-      {side(0)} <b>{tally.wins[0]} – {tally.wins[1]}</b> {side(1)}<span className="opacity-60">{drawsNote(tally.draws)}</span>
-    </p>);
-}
-
-/** How the last duel of a team battle ended. */
-function betweenResult(g: Game): Result | null {
-  const duel = g.teamBattle.match?.duels.at(-1);
-  if (!duel) return null;
-  const names = duel.ships.map((id) => g.ship(id).name), w = duel.winner;
-  if (w < 0) return { title: 'Both ships destroyed', sub: `${names[0]} and ${names[1]} are gone.` };
-  const repaired = g.config.teams.survivorKeepsCrew === false ? ' and is repaired' : '';
-  return { title: `${g.playerName(w)} won the duel`, color: g.colors[w], sub: `${names[w]} survives with ${duel.crew[w]} crew${repaired}. ${names[1 - w]} is lost.` };
-}
-
-/** Between duels: what the next one waits for, if not just the countdown. */
-function betweenNote(g: Game): string {
-  const o = g.online;
-  if (!o) return !g.countdownPaused ? '' : g.touchUi ? 'Countdown paused.' : 'Countdown paused. Tap Esc to go on.';
-  const lost = whoIsLost(g);
-  if (lost) return lost;
-  if (o.watching) return 'Waiting for the players...';
-  if (o.next?.me) return waitingForThem(o);
-  if (o.next?.them) return `${o.opponent} is ready.`;
-  return o.theirAway ? `${o.opponent} switched away.` : '';
-}
-
-/** The ships of the next duel of a team battle. */
-const nextShips = (g: Game): string[] => g.teamBattle.match?.nextDuel().map(({ id }) => g.ship(id).name) ?? [];
-
-/** Between duels online: that Esc, just tapped, has to be held. */
-const leaveHintNote = (g: Game): string => (g.online && g.leaveHint && !g.parted && !g.online.mayStopWaiting ? 'Hold Esc to leave.' : '');
-
-/** Between two duels of a team battle: how the last one ended and who fights next. */
-function Between({ g }: GameProps) {
-  const tm = g.teamBattle.match, o = g.online, r = betweenResult(g);
-  if (!tm || !r) return null;
-  const next = nextShips(g);
-  const left = g.countdownPaused ? 'paused' : `${Math.max(0, Math.ceil(g.betweenTimer))}s`;
-  return (
-    <Overlay id="between" bar={!!g.online}>
-      <Title small={isLong(r.title)} color={r.color}>{r.title}</Title>
-      <Sub>{r.sub}</Sub>
-      <Roasts g={g} />
-      {/* Above the teams: below them, a phone's Next battle button would cover it. */}
-      {!g.parted && <p className="m-0 text-lg">Next: <b style={{ color: g.colors[0] }}>{next[0]}</b> vs <b style={{ color: g.colors[1] }}>{next[1]}</b></p>}
-      <Teams g={g} />
-      {!g.parted && <Note>{betweenNote(g)}{o?.absence === 'gone' && ` ${o.givesUpIn}`}
-        {leaveHintNote(g) && ` ${leaveHintNote(g)}`}</Note>}
-      {/* Always in view: on a phone, big teams are taller than the screen, and a paused countdown waits for this. */}
-      {!o?.watching && !g.parted && <Button id="btn-next" big className="sticky bottom-0 z-1" onClick={() => g.nextDuelPressed()}>Next battle {g.touchUi
-        ? !o?.next?.me && <small>({left})</small>
-        : <small>(Enter{o?.next?.me ? '' : `, ${left}`})</small>}</Button>}
-      {o?.mayStopWaiting && <HoldButton g={g} action="stopWaiting" hotkey="Esc" id="btn-stop-waiting">Stop waiting</HoldButton>}
-      {g.parted ? <PartedButtons g={g} why />
-        : <HoldButton g={g} action="leave" hotkey={o?.mayStopWaiting ? undefined : 'Esc' /* (which stops the wait) */} id="btn-between-quit">{offlineOnline(g, 'Quit to menu', 'Leave online game')}</HoldButton>}
-    </Overlay>);
-}
-
-/** Between two fights of a gauntlet online: who is missed. */
-const runNote = (g: Game): string => whoIsLost(g) ?? (whoIsAway(g) ? `${whoIsAway(g)} switched away.` : g.spectating ? 'Waiting for the players...' : '');
-
-/** Between two fights of a gauntlet: the way out of it, and online what has become of the other player. */
-function LeaveRun({ g }: GameProps) {
-  const o = g.online;
-  if (g.parted) return <PartedButtons g={g} why />;
-  return (
-    <>
-      {o && <Note>{[runNote(g), leaveHintNote(g)].filter(Boolean).join(' ')}</Note>}
-      <CarryOn g={g} big />
-      {o?.mayStopWaiting && <HoldButton g={g} action="stopWaiting" hotkey="Esc" id="btn-stop-waiting">{stopWaiting(g)}</HoldButton>}
-      <HoldButton g={g} action="leave" hotkey={o?.mayStopWaiting ? undefined : 'Esc'} id="btn-between-quit">{offlineOnline(g, 'End the run', 'Leave online game')}</HoldButton>
-    </>);
-}
-
-/** A joke about each ship of the duel that just ended that crashed itself to death (src/roast.ts). */
-const roastLines = (g: Game): string[] => (g.world && settings().roasts ? roasts(g.world, g.config.game.roasts) : []);
-function Roasts({ g }: GameProps) {
-  return <>{roastLines(g).map((line, i) => <Note key={i} className="roast max-w-[560px] text-center italic">{line}</Note>)}</>;
-}
-
-/** Whose team p is. */
-const teamName = (g: Game, p: number): string => (p === g.you ? 'Your team' : othersName(g, p) ? `${othersName(g, p)}'s team`
-  : g.you === null ? `Player ${p + 1}` : g.online ? 'Their team' : 'The computer\'s team');
-
-/** Both teams as two lists: lost ships struck out, the ship in the fight highlighted with its crew. */
-function Teams({ g }: GameProps) {
-  const tm = g.teamBattle.match;
-  if (!tm) return null;
-  return (
-    <div className="teams flex gap-[18px]">
-      {tm.teams.map((team, p) => (
-        <Panel key={p} color={g.colors[p]} className="side min-w-[230px] px-3 py-2">
-          <h3 className="m-0 mb-1.5 text-md wrap-anywhere text-(--pc)">{teamName(g, p)} · {tm.remaining(p)} left</h3>
-          <ol className="m-0 list-decimal pl-5 text-sm leading-[1.6]">
-            {team.map((e, i) => {
-              const s = g.ship(e.id);
-              return (
-                <li key={i} data-tip-ship={s.id}
-                    className={cx('cursor-help', e.lost ? 'lost line-through opacity-40' : i === tm.next[p] && 'font-bold text-(--pc)')}>
-                  {s.name}{!e.lost && e.crew != null && <> <span className="text-xs font-normal opacity-70">{e.crew}/{s.crewMax ?? s.crew} crew</span></>}
-                </li>);
-            })}
-          </ol>
-        </Panel>))}
     </div>);
 }
 
@@ -1281,24 +738,8 @@ function NetInfo({ g, flying }: GameProps & { flying: boolean }) {
 
 // ---------------------------------------------------------------- HUD and sound
 
-/** Online, what the other player of this fight, or either one to a spectator, calls themselves; '' if nothing, or if it is this one. */
-const othersName = (g: Game, i: number): string => (i === g.you ? '' : g.fightNames[i]);
-
 /** On the practice range, what the two sides are called. */
 const practiceName = (g: Game, i: number): string => (g.practice.on ? ['You', 'Target'][i] : '');
-
-/** On the practice range: fly another ship, in the order of the menu's list. By touch it is under the pause button, away from both thumbs. */
-const PracticeBar = ({ g }: GameProps) => {
-  const { before, next } = g.practice.stepKeys, look = 'bg-space/60 px-3 py-1.5';
-  return (
-    <div id="practice-bar" data-keep-clear role="group" aria-label="Ship" className={cx('absolute left-1/2 z-11 flex -translate-x-1/2 items-center gap-2', g.touchUi ? 'top-26 phone:top-16' /* under the panels, with a power-up's line, which are small on a phone */ : 'bottom-3')}
-         // (A click leaves no focus on them, or Space and Enter would press them in the fight.)
-         onMouseDown={(e) => e.preventDefault()}>
-      <Button id="btn-ship-before" className={look} aria-label="Previous ship" onClick={() => g.practice.stepShip(-1)}>‹{!g.touchUi && <> Previous ship {before && <small>({keyLabel(before)})</small>}</>}</Button>
-      {g.touchUi && <span className="text-xs opacity-80" aria-hidden="true">Ship</span>}
-      <Button id="btn-ship-next" className={look} aria-label="Next ship" onClick={() => g.practice.stepShip(1)}>{!g.touchUi && <>Next ship {next && <small>({keyLabel(next)})</small>} </>}›</Button>
-    </div>);
-};
 
 /** Who flies player i's ship, after its name: " (CPU)", or its skill if not normal (no longer than CPU: with a long name it must fit the panel), or online " (you)" / " (online)". */
 function playerTag(g: Game, i: number) {
@@ -1573,10 +1014,10 @@ function ShipCards({ g }: GameProps) {
   }, []);
   // A redraw can take the row away (the next duel of a team battle starts) or give it another ship (a new team): its card goes too.
   useLayoutEffect(() => { if (hover && (!hover.el.isConnected || hover.el.dataset.tipShip !== hover.id)) hide(); });
-  const roomy = useRoomForCards();
-  const picking = roomy && !g.touchUi && g.overlay === 'menu' && !g.sidePage && !g.withTeams && g.mode !== 'campaign';
+  const roomy = useRoomForCards(), { cards } = menuScreens(g);
+  const picking = roomy && !g.touchUi && g.overlay === 'menu' && !g.sidePage && !!cards;
   const hovered = picking && hover ? Number(hover.el.closest<HTMLElement>('.player')?.dataset.player) : null;
-  const sheets = picking ? g.picks.slice(0, g.mode === 'gauntlet' && !g.coop.isPicked ? 1 : 2).map((p, i) => ({ i, s: g.shipById(i === hovered && hover ? hover.id : g.mode === 'gauntlet' && g.gauntlet.today ? g.gauntlet.todaysShips?.ship.id ?? '' : p.ship) })) : [];
+  const sheets = picking ? cards(g).map((id, i) => ({ i, s: g.shipById(i === hovered && hover ? hover.id : id) })) : [];
   // Beside the player's column, level with the row (placeShipTip); measured after drawing, since that's when the card has a size.
   useLayoutEffect(() => {
     if (!hover || !tip.current) return;

@@ -20,7 +20,10 @@ import { Badge, Button, Card, CardList, cx, Detail, Hint, HoldButton, ListHeadin
 import type { Campaign, FleetShip } from './campaign.ts';
 import type { Game } from './main.ts';
 import type { GauntletUpgrade, KeyCode, ShipConfig } from './types.ts';
-import type { Result } from './ui.tsx';
+import { tallyNews } from './between-ui.tsx';
+import { Fleets } from './melee-ui.tsx';
+import { CAMPAIGN_INTRO } from './how-to-play.tsx';
+import type { ModeScreens, Result } from './mode-ui.ts';
 
 type GameProps = { g: Game };
 type MapProps = GameProps & { c: Campaign };
@@ -669,3 +672,23 @@ export function HoldClock({ g }: GameProps) {
   return <div id="hold-clock" data-keep-clear role="timer" hidden={!text} className={cx('pointer-events-none absolute left-1/2 z-5 -translate-x-1/2 rounded-md border border-line bg-space/60 px-3 py-1 text-lg font-bold text-center whitespace-pre text-gold tabular-nums phone:text-sm', // (Between the ships' boxes where there is room, or else at the bottom: between the thumbs, or over the ark's buttons.)
     g.touchUi ? 'bottom-3' : 'top-2.5 max-[899px]:top-auto max-[899px]:bottom-28')}>{text}</div>;
 }
+
+/** There is one to go on with (even if not for now). */
+const goesOn = ({ campaign: { unfit, kept } }: Game): boolean => unfit || (!!kept && !kept.state.over);
+
+export const CAMPAIGN_SCREENS: ModeScreens = {
+  intro: () => CAMPAIGN_INTRO,
+  Columns: CampaignPanel,
+  menuNews: (g) => ({ kept: keptCampaignNews(g) }),
+  go: (g) => (goesOn(g) ? 'Continue' : 'Set off'),
+  notYet: (g) => g.campaign.unfit,
+  quit: 'Leave the battle',
+  Between: CampaignScreen,
+  betweenNews: campaignNews,
+  result: campaignResult,
+  Score: CampaignOver,
+  scoreNews: tallyNews,
+  Sides: Fleets,
+  again: (g) => (g.campaign.run?.state.over ? 'New campaign' : 'To the map'),
+  back: () => 'To the menu',
+};
