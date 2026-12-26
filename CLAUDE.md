@@ -90,6 +90,7 @@ checked against, so the type is the check. Never edit a schema by hand.
 
 - **Numbers:** use `Positive`, `NonNegative` or `Count` (`src/types.ts`), or
   `@minimum`/`@maximum` in a comment on the field, where others break the game.
+- **A [min, max]:** `Range`, `NonNegativeRange`, `PositiveRange` or `CountRange`: one the wrong way round is then pointed out.
 - **Defaults:** only the value in `config/`, never a copy in the code: a setting that a tweak or a mod leaves
   out is filled in from there (`fillIn`, `src/schema.ts`). For ships, in `src/config-defaults.ts` or the ability's file.
 - **Optional:** `?` only if leaving it out means something (no solar flares), or in the items of a list.

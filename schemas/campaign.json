@@ -1706,12 +1706,7 @@
        "maximum": 1
       },
       "radius": {
-       "type": "array",
-       "items": {
-        "$ref": "#/definitions/Positive"
-       },
-       "minItems": 2,
-       "maxItems": 2,
+       "$ref": "#/definitions/PositiveRange",
        "description": "How big one is, at random in this range."
       }
      },
@@ -1737,6 +1732,15 @@
    "patternProperties": {
     "^_": {}
    }
+  },
+  "PositiveRange": {
+   "type": "array",
+   "items": {
+    "$ref": "#/definitions/Positive"
+   },
+   "minItems": 2,
+   "maxItems": 2,
+   "description": "[min, max]"
   },
   "CampaignGift": {
    "type": "object",

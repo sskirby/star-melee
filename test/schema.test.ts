@@ -187,7 +187,7 @@ test('a setting the game does not know is pointed out, but can be played with', 
 });
 
 test('settings that contradict each other are pointed out, but can be played with', async () => {
-  assert.equal(await harmless({ [GAME]: { asteroids: { minRadius: 50, count: [9, 3] } } }), `${GAME}: asteroids.minRadius (50) must not be more than asteroids.maxRadius (34)\n${GAME}: asteroids.count[0] (9) must not be more than asteroids.count[1] (3)`);
+  assert.equal(await harmless({ [GAME]: { asteroids: { minRadius: 50, count: [9, 3] } } }), `${GAME}: asteroids.count[0] (9) must not be more than asteroids.count[1] (3)\n${GAME}: asteroids.minRadius (50) must not be more than asteroids.maxRadius (34)`);
   assert.match(await harmless({ [GAME]: { match: { gate: { waitSeconds: 1 } } } }), /match\.gate\.openSeconds \(1\.5\) must not be more than match\.gate\.waitSeconds \(1\)/);
   assert.match(await harmless({ [GAME]: { render: { camera: { maxViewHeight: 600 } } } }), /minViewHeight \(700\) must not be more than render\.camera\.maxViewHeight \(600\)/);
   assert.match(await harmless({ 'config/net.json': { minInputDelayMs: 500 } }), /minInputDelayMs \(500\) must not be more than maxInputDelayMs \(400\)/);
@@ -240,6 +240,35 @@ test('a key that does nothing, or two things, is pointed out', async () => {
   const [one, two] = controls.players;
   assert.equal(await harmless({ [CONTROLS]: { pause: 'KeyP', players: [{ ...one, primary: 'Escape' }, two] } }), `${CONTROLS}: players[0].primary is "Escape", which always pauses too`);
   assert.equal(await harmless({ [CONTROLS]: { pause: null, mode: null } }), '', 'keys left out');
+});
+
+test('any range the wrong way round is pointed out, wherever it is', async () => {
+  const { campaign } = await load({}), { places, quests, flagship } = campaign, file = 'config/campaign.json';
+  const guarded = places.findIndex((p) => p.options[0]?.guards), hunt = quests.list.findIndex((q) => q.steps[0].fight);
+  for (const field of ['debrisSpeed', 'debrisSpin', 'debrisLife']) {
+    assert.equal(await harmless({ [GAME]: { render: { explosion: { [field]: [9, 2] } } } }), `${GAME}: render.explosion.${field}[0] (9) must not be more than render.explosion.${field}[1] (2)`);
+  }
+  assert.equal(await harmless({ [file]: { flagship: { escorts: { ...flagship.escorts, ships: [3, 1] } } } }), `${file}: flagship.escorts.ships[0] (3) must not be more than flagship.escorts.ships[1] (1)`);
+  const changed = structuredClone({ places, quests });
+  changed.places[guarded].options[0].guards!.ships = [3, 1];
+  changed.quests.list[hunt].steps[0].fight!.guards.ships = [4, 2];
+  assert.equal(await harmless({ [file]: { places: changed.places } }), `${file}: places[${guarded}].options[0].guards.ships[0] (3) must not be more than places[${guarded}].options[0].guards.ships[1] (1)`);
+  assert.equal(await harmless({ [file]: { quests: changed.quests } }), `${file}: quests.list[${hunt}].steps[0].fight.guards.ships[0] (4) must not be more than quests.list[${hunt}].steps[0].fight.guards.ships[1] (2)`);
+  assert.equal(await harmless({ [GAME]: { asteroids: { count: [4, 4] } } }), '', 'the same number twice');
+  await assert.rejects(load({ [GAME]: { asteroids: { count: ['9', 3] } } }), /asteroids\.count\[0\] must be a whole number/);
+});
+
+test('every pair of numbers in these files is a type whose name ends in Range, so that the checker knows it for one', () => {
+  // (Not in sound.json: a frequency may go from high to low.)
+  const pairs: string[] = [];
+  const visit = (s: unknown, at: string) => {
+    if (typeof s !== 'object' || s === null) return;
+    const { type, minItems, maxItems } = s as Schema;
+    if (type === 'array' && minItems === 2 && maxItems === 2 && !/\.definitions\.\w*Range$/.test(at)) pairs.push(at);
+    for (const [key, part] of Object.entries(s)) visit(part, `${at}.${key}`);
+  };
+  for (const file of ['game.json', 'campaign.json', 'gauntlet.json', 'net.json', 'teams.json']) visit(JSON.parse(configSchemas()[file as never]), file);
+  assert.deepEqual(pairs, []);
 });
 
 test('a hull the game does not have is pointed out, but can be played with', async () => {

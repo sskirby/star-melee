@@ -53,10 +53,13 @@ export type WholeNumber = number;
  */
 export type PositiveWhole = number;
 
+// A type whose name ends in Range is a list of two, and the checker points out one the wrong way round (src/schema.ts).
 /** [min, max] */
 export type Range = [number, number];
 /** [min, max] */
 export type NonNegativeRange = [NonNegative, NonNegative];
+/** [min, max] */
+export type PositiveRange = [Positive, Positive];
 /** [min, max] */
 export type CountRange = [Count, Count];
 
@@ -100,7 +103,7 @@ export interface StormConfig {
      */
     share: NonNegative;
     /** How big one is, at random in this range. */
-    radius: [Positive, Positive];
+    radius: PositiveRange;
   };
 }
 
@@ -351,7 +354,7 @@ export interface GameConfig {
     layouts: AsteroidLayouts;
   };
   variety: {
-    centralBodyRadiusMultiplier: [Positive, Positive];
+    centralBodyRadiusMultiplier: PositiveRange;
     /**
      * @minimum -10
      * @maximum 10
