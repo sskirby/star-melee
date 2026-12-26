@@ -37,6 +37,7 @@ export class CoopMode extends RunMode {
   /** One run for two, each with the ship of their column. The same seed brings the same pairs and offers. */
   start(seed = Math.floor(Math.random() * 2 ** 32)): void {
     const { game } = this, { ships, gauntlet } = game.config;
+    game.enter(this);
     game.trackMatch();
     game.gauntlet.nameGiven();
     this.begin(new CoopRun(game.resolveShips().map((id) => game.ship(id)), ships, gauntlet, seed), Date.now());
@@ -78,6 +79,8 @@ export class CoopMode extends RunMode {
     }
     online?.fightOver(run);
   }
+
+  people(): number { return 2; }
 
   save(run: CoopRun): void {
     if (run.won && this.keepsRuns && !this.game.spectating) this.bestRuns = saveCoopRun(coopRecord(run, this.startedAt), this.bestRuns);

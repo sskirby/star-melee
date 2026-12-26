@@ -163,15 +163,15 @@ test('in the real game: the panel, the trial by its own name, and how it went', 
   for (const passes of [true, false]) {
     const p = await openGame(), { game } = p;
     game.setMode('campaign');
-    game.newCampaign(7);
-    const c = game.campaign!, at = c.state.places.find((x) => !c.kindOf(x).moves && !c.kindOf(x).options.some((o) => o.quest))!; // (any place will do, as not every map has a vault)
+    game.campaign.startNew(7);
+    const c = game.campaign.run!, at = c.state.places.find((x) => !c.kindOf(x).moves && !c.kindOf(x).options.some((o) => o.quest))!; // (any place will do, as not every map has a vault)
     Object.assign(at, { kind: 'vault', name: 'Quiet Vault', guards: [['psion_arbiter']], visited: true });
     c.state.ark = { row: at.row, col: at.col };
     c.uncover(at);
-    game.pointAt(at);
+    game.campaign.pointAt(at);
     assert.match(p.text('hex-info'), /^Quiet Vault.*Take the triala rare improvement of a blueprint, if you winA duelYou are lent the Psion Arbiter/);
-    game.doOnMap(actionsAt(c, c.state.ark)[0]);
-    assert.deepEqual([game.foes, game.fightNames[1], game.world!.ships.map((s) => s.cfg.id)], ['The Quiet Vault', 'Quiet Vault', ['psion_arbiter', 'psion_arbiter']]);
+    game.campaign.doOnMap(actionsAt(c, c.state.ark)[0]);
+    assert.deepEqual([game.campaign.foes, game.fightNames[1], game.world!.ships.map((s) => s.cfg.id)], ['The Quiet Vault', 'Quiet Vault', ['psion_arbiter', 'psion_arbiter']]);
     game.startsIn = 0;
     p.strike(passes ? 1 : 0);
     p.tick(300);

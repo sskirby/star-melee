@@ -68,6 +68,7 @@ export class GauntletMode extends RunMode {
   start(seed = Math.floor(Math.random() * 2 ** 32)): void {
     const { game } = this, { ships, gauntlet } = game.config, todays = this.today ? this.todaysShips : null, { run } = this.daily;
     const ship = todays?.ship ?? game.ship(game.resolveShips()[0]);
+    game.enter(this);
     game.trackMatch();
     this.startedAt = Date.now();
     this.keys = new KeyLog();
@@ -87,6 +88,8 @@ export class GauntletMode extends RunMode {
     this.game.newWorld(seats, seed, start);
     this.game.beginPlaying();
   }
+
+  people(): number { return 1; }
 
   played([mine]: readonly Input[]): void { this.keys.add(packInput(mine)); }
 

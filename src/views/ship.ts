@@ -223,7 +223,7 @@ export class ShipView implements EntityView<Ship> {
     this.chain = new KlawChain(host.fxHost);
   }
 
-  /** What only a ship that a person flies has: the ring that closes in, and here also its bright ring, and the arrow out of the central body's well. In a campaign's battle they may take one over (MatchFlow.takeOver). */
+  /** What only a ship that a person flies has: the ring that closes in, and here also its bright ring, and the arrow out of the central body's well. In a campaign's battle they may take one over (src/modes/campaign.ts). */
   private showOwn(e: Ship): void {
     const { host, model: { root }, shape } = this, { showPlayerRings, startHighlightSeconds: seconds } = host.game.render;
     if (!this.highlight && showPlayerRings && seconds > 0 && host.people.has(e.player)) {

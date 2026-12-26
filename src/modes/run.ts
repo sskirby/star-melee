@@ -3,6 +3,7 @@
 
 import { resultCue } from '../fight-cues.ts';
 import type { RunRecord } from '../gauntlet.ts';
+import type { HeldAction } from '../match-flow.ts';
 import { GameMode } from './mode.ts';
 
 export abstract class RunMode extends GameMode {
@@ -20,6 +21,10 @@ export abstract class RunMode extends GameMode {
 
   /** Are runs kept in the list of best runs? Not with tweaked rules or ships: they could be made as easy as you like. */
   get keepsRuns(): boolean { return !this.game.tweaksInUse; }
+
+  // (Its button is on the gauntlet's menu, whether for one or two.)
+  mayHold(action: HeldAction): boolean { return action === 'deleteRuns' && this.game.overlay === 'menu'; }
+  held(): void { this.game.gauntlet.deleteSent(); }
 
   /** A fight is won: have the screen up that offers something for it. */
   protected offer(): void {

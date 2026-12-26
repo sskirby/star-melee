@@ -245,8 +245,8 @@ function knownOf(c: Campaign, at: Hex, shipById: (id: string) => ShipConfig | un
   return seen ? { title: 'Empty space', text: 'Nothing here but starlight.', facts: [], ships: [] } : { title: 'Unexplored', text: 'Nobody aboard has been here.', facts: [], ships: [] };
 }
 
-/** A button of the map: `run` is what it does to the campaign (MatchFlow.onMap). */
-export interface MapAction { id: string; label: string; /** Leads to a battle, at once. */ fights?: boolean; /** Opens this list, and does nothing to the campaign (Game.doOnMap). */ opens?: 'market' | 'rival'; run: (c: Campaign) => unknown }
+/** A button of the map: `run` is what it does to the campaign (CampaignMode.onMap). */
+export interface MapAction { id: string; label: string; /** Leads to a battle, at once. */ fights?: boolean; /** Opens this list, and does nothing to the campaign (CampaignMode.doOnMap). */ opens?: 'market' | 'rival'; run: (c: Campaign) => unknown }
 
 /** What can be done about this hex now. The first is what Space does. `probing`: the player is picking a way for a probe. */
 export function actionsAt(c: Campaign, at: Hex, probing = false): MapAction[] {

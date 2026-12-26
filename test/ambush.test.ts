@@ -132,11 +132,11 @@ test('a place can do without the ambush of its nebula, and other battles in one 
 test('in the real game the gates open on both sides of the player\'s ships', async () => {
   const p = await openGame(), { game: g } = p;
   g.setMode('campaign');
-  g.newCampaign(7);
-  const c = g.campaign!, y = c.state.places.find((x) => x.kind === 'derelict')!, option = c.kindOf(y).options.findIndex((o) => o.guards);
+  g.campaign.startNew(7);
+  const c = g.campaign.run!, y = c.state.places.find((x) => x.kind === 'derelict')!, option = c.kindOf(y).options.findIndex((o) => o.guards);
   c.state.ark = { row: y.row, col: y.col };
   y.guards[option] = [A.id, B.id];
-  g.onMap((x) => x.act(option));
+  g.campaign.onMap((x) => x.act(option));
   const w = g.world!;
   g.startsIn = 0;
   p.tick(60 * (spec.after - spec.warning + 0.5));

@@ -9,14 +9,11 @@
 import { AIPilot } from './ai.ts';
 import { loadHazardLevel, loadLocalChoices, loadName, saveHazardLevel, saveLocalChoices, saveName, type LocalChoices, type PlayerChoice, type RoomToReopen, type SeatChoice } from './choices.ts';
 import { resultCue, type ResultCue } from './fight-cues.ts';
-import { Campaign, howItWent, type DominionNews, type Outcome } from './campaign.ts';
-import { captainOf } from './rival.ts';
 import { COOP_SIDES } from './coop.ts';
-import { crewCallsFor, type HelpKind } from './ark-help.ts';
 import { battleTheme, type BattleSetting } from './terrain.ts';
-import { CampaignStore } from './saved-campaign.ts';
 import { isHazardLevel, type HazardLevel } from './hazard-level.ts';
 import { isMode, isOnlineMode, MODES, type Mode } from './modes.ts';
+import { CampaignMode } from './modes/campaign.ts';
 import { CoopMode } from './modes/coop.ts';
 import { GauntletMode } from './modes/gauntlet.ts';
 import type { GameMode } from './modes/mode.ts';
@@ -25,20 +22,19 @@ import { isFilter, isShipSort, listShips, RANDOM_SHIP, stepPick, type ShipSort }
 import { RELEASE, type Release } from './release.ts';
 import { Recording, type FightSetup, type Replay } from './replay.ts';
 import { MAX_BODIES, World, type WorldOptions } from './sim.ts';
-import { shipAfter, shipsToCome, swapShip } from './sim/gates.ts';
-import { canLeave } from './sim/way-out.ts';
+import { shipAfter, swapShip } from './sim/gates.ts';
 import { isSkill, type Skill } from './skill.ts';
 import { forSeats, NO_TALLY, withResult, type Tally } from './tally.ts';
 import { drawFleet, fitFleets, keptOf, sideBudget, sideSizes, takeSides, toggleKept, usualBudget, type Fleet, type SideFleet } from './fleets.ts';
 import { teamSeats, type Seat } from './seats.ts';
-import { placesInTeam } from './sides.ts';
 import { teamFits, TeamMatch, type DuelResult } from './teams.ts';
-import { countEvent, type MatchStats } from './telemetry.ts';
+import type { MatchStats } from './telemetry.ts';
 import { countFightFiles } from './tweaks.ts';
 import type { SimEvent } from './entities.ts';
 import type { Keyboard } from './input.ts';
+import { boundKeys } from './key-names.ts';
 import type { BrokerState, Channel, NetLink } from './net.ts';
-import { cleanName } from './player-name.ts';
+import { cleanName, NO_NAMES } from './player-name.ts';
 import type { CampaignHelp, Config, Input, PlayerKeys, ShipConfig, TweakFiles } from './types.ts';
 
 /**
@@ -47,18 +43,6 @@ import type { CampaignHelp, Config, Input, PlayerKeys, ShipConfig, TweakFiles } 
  * campaign's turn while the ark could still do something where it is.
  */
 export type HeldAction = 'leave' | 'stopWaiting' | 'deleteRuns' | 'newCampaign' | 'endTurn' | 'retreat' | `build ${string}`;
-/** How long after a player's ship was lost they are given one of the crew's, in seconds: long enough to see it blow up. */
-const TAKE_OVER_SECONDS = 1.5;
-/** How long the crew flies on after that at most, for a ship that is in danger all that time. */
-const MOST_DANGER_SECONDS = 6;
-/** How long into the fight the screen still says that the player flies it. */
-const SAID_SECONDS = 1;
-
-/** A player who lost their ship, `from`, gets one that the crew flies, `seat`: from when in the fight, and once they fly it, until when the screen says so. */
-export interface TakeOver { player: number; from: number; seat: number; since: number; until: number | null }
-
-export const isBuild = (action: HeldAction): action is `build ${string}` => action.startsWith('build ');
-export const shipToBuild = (action: `build ${string}`): string => action.slice('build '.length);
 
 /** 'stopped': an online fight that stands still for good, as the other side has gone. */
 export type GameState = 'menu' | 'playing' | 'paused' | 'between' | 'over' | 'stopped';
@@ -129,7 +113,6 @@ export interface FightStart extends Omit<WorldOptions, 'seed' | 'hazardLevel' | 
   practice?: boolean;
 }
 
-const NO_NAMES: readonly string[] = ['', ''];
 /** How many seconds "Go!" stays once a counted-down fight has begun. */
 const GO_SECONDS = 0.8;
 
@@ -158,8 +141,6 @@ export abstract class MatchFlow {
   crowd: PlayerPick[] = [];
   /** Those who fly in the melee on screen, or flew in it: the room may have changed since. Null if it is another kind of fight. */
   fightCrowd: PlayerPick[] | null = null;
-  /** The ark's help in the battle that is on: it can be called, the player is choosing what for, or it has been. Null if it isn't there. */
-  help: 'ready' | 'asked' | 'used' | null = null;
   /** A melee is between two teams, rather than everyone for themselves. */
   twoTeams = false;
   /** Each team's ships in one, by side: the first are those its players start in, and whoever loses a ship flies the next. None before there are teams. Online the host's word. */
@@ -182,23 +163,9 @@ export abstract class MatchFlow {
   /** The ways to play that have a file of their own (src/modes/)... */
   readonly gauntlet = new GauntletMode(this);
   readonly coop = new CoopMode(this);
+  readonly campaign = new CampaignMode(this);
   /** ...and the one that is on, or whose result is on screen: null for the menu, and for the others. */
   current: GameMode | null = null;
-  /** The campaign being played: its map is on screen (`choosing`), or a battle of it or that one's result. */
-  campaign: Campaign | null = null;
-  /** The campaign to go on with, played or not: the one this browser keeps. */
-  keptCampaign: Campaign | null = null;
-  /** There is one, but it doesn't fit the ships and rules in use, so it can't be played for now. */
-  campaignUnfit = false;
-  private readonly campaigns = new CampaignStore();
-  /** What came of the last thing the player did in it, until they do something else. */
-  campaignNews: Outcome | DominionNews | null = null;
-  /** The ark's crew flies the battles, and the player only watches. */
-  crewFlies = false;
-  /** A second player at this keyboard flies along in the campaign's battles, unless the crew flies: the fleet's second ship. */
-  wingman = false;
-  /** Who is taking over a ship of the crew's in this battle, or has just done so. */
-  takeOvers: TakeOver[] = [];
   /** Who flew what in this fight, from each step on that a player took over a ship: a replay shows it as it was then. */
   private hands: ({ step: number } & Pick<MatchFlow, 'controllers' | 'fightNames' | 'fightCrowd'>)[] = [];
   /** The screen that is up. */
@@ -224,8 +191,6 @@ export abstract class MatchFlow {
   myName = loadName();
   /** The names of the players of the online match on screen, '' for one who has none. Kept with its result, even once someone else has the seat. */
   fightNames: readonly string[] = NO_NAMES;
-  /** Who a campaign's battle is with. */
-  foes = '';
   /** The countdown between duels is stopped (never online, where both sides' run on their own). */
   countdownPaused = false;
   /** Seconds until the fight on screen begins, or goes on after a pause. The ships stand still until then. For GO_SECONDS after that it goes on below 0, for the "Go!". */
@@ -256,7 +221,7 @@ export abstract class MatchFlow {
     this.pair = [0, 1].map((i) => ({ ...this.firstChoice(i), team: [], filter: '' }));
     this.drawn = this.picks.map(() => this.randomShip());
     this.restoreChoices();
-    this.readCampaign();
+    this.campaign.read();
   }
 
   // ---------------------------------------------------------------- what the page does (main.ts; never called while the constructor runs)
@@ -282,7 +247,7 @@ export abstract class MatchFlow {
   }
   /** `world` is a new fight, about to be shown. */
   abstract fightReady(world: World): void;
-  /** A player here is about to fly a ship that was the computer's (`takeOvers`): show them which it is. */
+  /** A player here is about to fly a ship that was the computer's (CampaignMode.takeOvers): show them which it is. */
   abstract pointOut(): void;
   /** Take the last fight off the screen: what comes has none. */
   abstract clearFight(): void;
@@ -294,6 +259,8 @@ export abstract class MatchFlow {
   abstract trackMatch(): void;
   /** The match that started last, if it is still going, is over. */
   abstract endTracking(how: 'finished' | 'quit'): void;
+  /** Sound that a ship of a campaign is built. */
+  abstract shipBuilt(): void;
   /** Sound how a duel or match ended. */
   abstract playResult(cue: ResultCue): void;
   /** Sounds stop where they are while the fight stands still, and go on with it. */
@@ -329,7 +296,7 @@ export abstract class MatchFlow {
   }
 
   /** What is on the menu, if it has a file of its own. */
-  get picked(): GameMode | null { return this.coop.isPicked ? this.coop : this.mode === 'gauntlet' ? this.gauntlet : null; }
+  get picked(): GameMode | null { return this.coop.isPicked ? this.coop : this.mode === 'gauntlet' ? this.gauntlet : this.mode === 'campaign' ? this.campaign : null; }
 
   /** The match on screen is between teams: a team battle, or a melee. */
   get teamsPlayed(): boolean { return !!this.teamMatch || !!this.fightCrowd; }
@@ -804,6 +771,11 @@ export abstract class MatchFlow {
     this.render();
   }
 
+  /** The key, unless a player has it for one of their own uses, `except` these. */
+  unlessFlown(key: string | undefined, except: string[] = []): string | undefined {
+    return this.config.controls.players.some((keys) => boundKeys(keys).some(([use, flown]) => flown === key && !except.includes(use))) ? undefined : key;
+  }
+
   /** Each player drives their own column of the picker with their own flight keys. */
   menuKeys() {
     if (this.mode === 'campaign') return; // nothing to pick
@@ -930,7 +902,7 @@ export abstract class MatchFlow {
     this.world = null;
     this.recording = this.replay = this.resultWorld = null;
     this.enter(null); // its ships may not exist in this config
-    if (!this.online) this.readCampaign();
+    if (!this.online) this.campaign.read();
     for (const p of [...this.pair, ...this.crowd]) {
       if (p.ship !== RANDOM_SHIP && !this.shipById(p.ship)) p.ship = ships[0].id;
       this.refit(p, this.online ? p.budget : p.chosen ?? this.usualBudget(p));
@@ -951,10 +923,8 @@ export abstract class MatchFlow {
     const world = new World(setup.game, setup.seats, { ...setup.options, seed });
     this.world = world;
     this.setup = setup;
-    this.help = help ? 'ready' : null;
     this.recording = this.practice ? null : new Recording(setup, world); // (it has no result screen to be shown on, and could go on for hours)
     this.replay = this.resultWorld = null;
-    this.takeOvers = [];
     this.hands = [];
     const crewStart = world.ships.map((s) => percent(s.crew, s.cfg.crew));
     world.onEvent = (ev, w) => {
@@ -1000,9 +970,8 @@ export abstract class MatchFlow {
     }
     for (const p of this.picks) p.ready = false;
     this.enter(null);
-    if (this.mode === 'campaign') { this.openCampaign(seed); return; }
     const { picked } = this;
-    if (picked) { this.enter(picked); picked.start(seed); return; }
+    if (picked) { picked.start(seed); return; }
     if (this.practising) { this.startPractice(seed); return; }
     if (this.mode === 'melee') { this.startMelee(seed); return; }
     this.tally = forSeats(this.tally, [this.picks[0].human, this.picks[1].human]);
@@ -1019,7 +988,7 @@ export abstract class MatchFlow {
 
   /** This mode is on from here, or none: whatever was before is over. */
   enter(mode: GameMode | null): void {
-    this.teamMatch = this.campaign = null;
+    this.teamMatch = null;
     if (this.current !== mode) this.current?.clear();
     this.current = mode;
   }
@@ -1076,7 +1045,7 @@ export abstract class MatchFlow {
     this.render();
   }
 
-  /** How many seconds are counted down before the fight on screen begins, or goes on after a pause, or with a player in another ship (`takeOver`): for whoever flies here to get ready and find their ship. Online it is the host's, for everyone. */
+  /** How many seconds are counted down before the fight on screen begins, or goes on after a pause, or with a player in another ship (CampaignMode): for whoever flies here to get ready and find their ship. Online it is the host's, for everyone. */
   private get countdownSeconds(): number {
     if (this.online) return this.online.start!.countdown * this.world!.dt;
     return this.playersHere().length ? this.config.campaign.countdown : 0;
@@ -1091,7 +1060,7 @@ export abstract class MatchFlow {
   }
 
   /** The countdown starts, if there is one. */
-  private countIn(): void {
+  countIn(): void {
     const all = this.countdownSeconds, { time } = this.shown!;
     this.startsIn = all || -GO_SECONDS;
     if (all || !time) this.waited = -time;
@@ -1139,169 +1108,14 @@ export abstract class MatchFlow {
   }
 
   /** The player is choosing between two fights, or on the map of a campaign, for as long as they like: the last fight stands still behind it. */
-  get choosing(): boolean { return !!(this.current?.playersChoose || this.campaign) && this.state === 'between'; }
+  get choosing(): boolean { return !!this.current?.playersChoose && this.state === 'between'; }
 
-  // ---------------------------------------------------------------- campaign
-
-  /** Find the campaign that this browser keeps, under the rules in use now. */
-  private readCampaign(): void {
-    const { campaign, unfit } = this.campaigns.load(this.config);
-    this.keptCampaign = campaign;
-    this.campaignUnfit = unfit;
-  }
-
-  /** To the map: of the campaign under way, or of a new one if there is none or it is over. */
-  private openCampaign(seed?: number): void {
-    this.readCampaign(); // (it may have gone on in another tab)
-    if (this.campaignUnfit) { // which the menu says
-      if (this.state !== 'menu') this.showMenu();
-      else this.render();
-      return;
-    }
-    if (!this.keptCampaign || this.keptCampaign.state.over) { this.newCampaign(seed); return; }
-    this.showMap(this.keptCampaign);
-  }
-
-  /** Begin a campaign, in place of any other. */
-  newCampaign(seed = Math.floor(Math.random() * 2 ** 32)): void {
-    countEvent('campaign/start');
-    this.mode = 'campaign';
-    this.keptCampaign = Campaign.start(this.config.campaign, this.config.ships, seed, this.config.gauntlet.upgrades);
-    this.campaignUnfit = false;
-    this.campaigns.save(this.keptCampaign);
-    this.campaignNews = null;
-    this.showMap(this.keptCampaign);
-  }
-
-  private showMap(campaign: Campaign): void {
-    this.campaign = campaign;
-    this.fightNames = NO_NAMES;
-    this.fightCrowd = null;
-    this.state = 'between';
-    this.setOverlay('campaign');
-  }
-
-  /**
-   * The player does something on the map: `what` is any of the campaign's own methods (src/campaign.ts), such as
-   * `(c) => c.move(hex)`. If a battle comes of it, that comes up at once, and `crewFlies` says who flies it.
-   */
-  onMap(what: (campaign: Campaign) => unknown, crewFlies = this.crewFlies): void {
-    const { campaign } = this;
-    if (!campaign || !this.choosing) return;
-    const came = what(campaign);
-    this.campaignNews = came && typeof came === 'object' ? came as Outcome | DominionNews : null;
-    this.campaigns.save(campaign);
-    if (campaign.battle && !(this.campaignNews && ('caught' in this.campaignNews || this.campaignNews.met)) /* the player sees first who has caught the ark, or whom it ran into */) this.startBattle(crewFlies);
-    else if (campaign.state.over) this.campaignOver(campaign);
-    else this.render();
-  }
-
-  /** Who flies the battles to come: one player, two at this keyboard, or the ark's crew. */
-  setWhoFlies(who: 'one' | 'two' | 'crew'): void {
-    this.crewFlies = who === 'crew';
-    this.wingman = who === 'two';
-    this.render();
-  }
-
-  /** Two fly the campaign's battles. (Not by touch alone, as in the other modes.) */
-  get twoFly(): boolean { return this.wingman && !this.crewFlies && !this.touchOnly; }
-
-  /** Fly the battle that is on, or watch the crew fly it. One that was left half way begins again. */
-  startBattle(crewFlies = this.crewFlies): void {
-    const battle = this.campaign?.battle;
-    if (!battle || !this.choosing) return;
-    const { seats, seed, ...start } = battle, places = placesInTeam(seats.map((s) => s.side));
-    this.crewFlies = crewFlies;
-    const isHuman = (side: number, i: number) => !crewFlies && (!i || (i === 1 && !side && this.twoFly));
-    this.campaignNews = null;
-    const { foeName, here } = this.campaign!, foe = foeName === true ? 'Dominion' : foeName, alone = foeName !== true && seats.filter((s) => s.side).length === 1;
-    this.foes = here && captainOf(this.campaign!, here)?.name === foeName ? foe : `The ${foe}`; // (a captain goes by a name of their own)
-    const nameOf = ({ side, joins }: Seat, i: number) => (side ? (alone ? foe : `${foe} ${places[i] + 1}`) : joins ? `Rebel ${joins}` : isHuman(0, i) ? '' : `Wing ${places[i] + 1}`);
-    this.newWorld(seats.map((seat, i) => ({ ...seat, human: isHuman(seat.side, i), name: nameOf(seat, i) })), seed, start);
-    this.trackMatch(); // (which counts who flies in it)
-    this.fightCrowd = seats.map(({ side, skill }, i) => ({ ...this.firstChoice(1), side, human: isHuman(side, i), skill, team: start.teamFleets[side].map((s) => s.id), filter: '' }));
-    this.beginPlaying();
-  }
-
-  /** Is the ark there to be called, by a player who flies and still has a ship in the battle or to come? */
-  get mayAskArk(): boolean {
-    return this.state === 'playing' && !this.crewFlies && !(this.startsIn > 0) && (this.help === 'ready' || this.help === 'asked') && this.world?.endTimer === null;
-  }
-
-  /** Call the ark in a battle that the player flies: show what it can do, or put that away again. The fight goes on. */
-  askArk(): void {
-    if (!this.mayAskArk) return;
-    this.help = this.help === 'asked' ? 'ready' : 'asked';
-    this.render();
-  }
-
-  /** The ark does this for the ships that are fighting. Once in a battle. */
-  callArk(kind: HelpKind): void {
-    if (this.state !== 'playing' || this.startsIn > 0 || !this.help || this.help === 'used') return;
-    const here = this.playersHere(), theirs = here.find((i) => this.world!.ships[i].alive) ?? this.takeOvers[0]?.seat ?? (here.length ? this.nextShip(this.world!, 0) : undefined); // (or the one that they are about to fly)
-    if (!this.recording?.call(kind, theirs)) return;
-    this.help = 'used';
-    this.render();
-  }
-
-  /** Can the player's ships still leave the battle that is on? Also while the crew flies them. */
-  get mayRetreat(): boolean { return !!this.campaign && this.state === 'playing' && !(this.startsIn > 0) && !!this.world && canLeave(this.world, 0); }
-
-  /** Call for a way out of the battle: a gate opens some way off, and the player's ships that reach it get away. */
-  retreat(): void {
-    if (!this.mayRetreat || !this.recording?.callWayOut()) return;
-    countEvent('campaign/retreat');
-    this.render();
-  }
-
-  /**
-   * In a battle of the campaign that people fly: a player who lost their ship, with none in reserve for them, takes over one that the crew flies, the
-   * one with the most people left. The screen says so at once, but the crew flies on until the ship is out of danger. Then the fight
-   * stands still for a countdown, as after a pause, for the player to find the ship.
-   */
-  private takeOver(world: World): void {
-    const { ships, time } = world, had = this.takeOvers;
-    const without = (i: number) => { const s = ships[i]; return !s.alive && !s.left && !shipsToCome(world, s); };
-    this.takeOvers = had.filter((t) => (t.until === null ? world.endTimer === null && ships[t.seat].alive && without(t.from) : time < t.until));
-    if (world.endTimer === null) {
-      const waiting = this.playersHere().filter((i) => without(i) && ships[i].lostFor >= TAKE_OVER_SECONDS && !this.takeOvers.some((t) => t.from === i));
-      for (const from of waiting) {
-        const seat = this.nextShip(world, ships[from].side);
-        if (seat === undefined) break;
-        this.takeOvers = [...this.takeOvers, { player: this.playerAt(from), from, seat, since: time, until: null }];
-        this.pointOut();
-      }
-      const due = this.takeOvers.filter((t) => t.until === null && this.mayHandOver(t, time));
-      if (due.length) {
-        this.takeOvers = this.takeOvers.map((t) => (due.includes(t) ? this.handOver(t, world) : t));
-        this.countIn();
-        this.holdSound();
-      }
-    }
-    if (had.length !== this.takeOvers.length || had.some((t, i) => t !== this.takeOvers[i])) this.render();
-  }
-
-  /** The ship that a player of this side would take over now: the one of the crew's with the most people. */
-  private nextShip({ ships, seats }: World, side: number): number | undefined {
-    const crews = ships.flatMap((s, i) => (s.alive && s.side === side && 'ai' in this.controllers[i] && !seats[i].joins && !this.takeOvers.some((t) => t.seat === i) ? [i] : []));
-    return crews.sort((a, b) => ships[b].crew - ships[a].crew)[0];
-  }
-
-  private mayHandOver({ seat, since }: TakeOver, time: number): boolean {
-    const c = this.controllers[seat];
-    return time - since >= MOST_DANGER_SECONDS || !('ai' in c && c.ai.inDanger);
-  }
-
-  /** The player flies that ship from the next step on. */
-  private handOver(t: TakeOver, world: World): TakeOver {
-    const recording = this.recording!, now = (step: number) => { const { controllers, fightNames, fightCrowd } = this; this.hands.push({ step, controllers, fightNames, fightCrowd }); };
-    if (!this.hands.length) now(0);
-    this.controllers = this.controllers.map((c, i) => (i === t.from ? { target: true } : i === t.seat ? { human: t.player } : c));
-    recording.handOver(t.seat);
-    this.fightNames = this.fightNames.map((name, i) => (i === t.from ? `Wing ${placesInTeam(world.sides)[i] + 1}` : i === t.seat ? '' : name));
-    this.fightCrowd = this.fightCrowd!.map((p, i) => (i === t.from || i === t.seat ? { ...p, human: i === t.seat } : p));
-    now(recording.steps);
-    return { ...t, until: world.time + SAID_SECONDS };
+  /** From the next step of this fight on, others fly its ships. */
+  changeHands(to: Pick<MatchFlow, 'controllers' | 'fightNames' | 'fightCrowd'>): void {
+    const keep = (step: number) => { const { controllers, fightNames, fightCrowd } = this; this.hands.push({ step, controllers, fightNames, fightCrowd }); };
+    if (!this.hands.length) keep(0);
+    ({ controllers: this.controllers, fightNames: this.fightNames, fightCrowd: this.fightCrowd } = to);
+    keep(this.recording!.steps);
   }
 
   /** The fight on screen is a replay, at this step (Infinity: it is the real one again): show who flew what then. */
@@ -1310,27 +1124,6 @@ export abstract class MatchFlow {
     if (!then || then.controllers === this.controllers) return;
     ({ controllers: this.controllers, fightNames: this.fightNames, fightCrowd: this.fightCrowd } = then);
     this.render();
-  }
-
-  private endBattle(campaign: Campaign, world: World): void {
-    const [first, theirs] = campaign.state.fleet;
-    this.campaignNews = campaign.settle(...howItWent(world));
-    // (Player 1 lost theirs: player 2 keeps their own all the same. One that waits for the next round of a quest isn't lost.)
-    if (this.twoFly && theirs && campaign.state.fleet[0] === theirs && !campaign.allShips.includes(first)) campaign.assign(theirs, 1);
-    this.campaigns.save(campaign);
-    if (campaign.state.over) countEvent(`campaign/${campaign.state.over}`);
-    this.showResult();
-  }
-
-  /** It ended without a battle: the flagship caught the ark, and there was no ship left to meet it. */
-  private campaignOver({ state }: Campaign): void {
-    countEvent(`campaign/${state.over}`);
-    this.state = 'over';
-    this.world = this.recording = this.resultWorld = null; // (there is no fight to look at)
-    this.clearFight();
-    this.fightNames = NO_NAMES;
-    this.setOverlay('over');
-    this.playResult(resultCue([1], [0]));
   }
 
   // ---------------------------------------------------------------- going on
@@ -1354,7 +1147,7 @@ export abstract class MatchFlow {
     this.endTracking('finished');
     this.crewLeft = this.world ? TeamMatch.resultOf(this.world).crew : [];
     const { current, teamMatch, world } = this, winner = teamMatch?.winner ?? -1;
-    const winners = current ? current.winners() : this.campaign?.state.over ? [this.campaign.state.over === 'won' ? 0 : 1] : !teamMatch ? world?.winners() ?? [] : winner < 0 ? [] : [winner];
+    const winners = current ? current.winners() : !teamMatch ? world?.winners() ?? [] : winner < 0 ? [] : [winner];
     if (!current && !this.fightCrowd && (teamMatch ?? world)?.winner != null) this.tally = withResult(this.tally, winners[0] ?? -1);
     this.state = 'over';
     this.setOverlay('over');
@@ -1387,11 +1180,10 @@ export abstract class MatchFlow {
       let steps = 0;
       while (this.acc >= world.dt && steps++ < 30) {
         // (Before the pilots look, as in a replay.)
-        if (this.campaign && !this.crewFlies && this.state === 'playing') {
-          this.takeOver(world);
+        if (this.current && this.state === 'playing') {
+          this.current.beforeStep(world);
           if (this.startsIn > 0) { this.acc = 0; break; }
         }
-        if (this.help === 'ready' && this.crewFlies && this.state === 'playing') { const kind = crewCallsFor(world); if (kind) this.callArk(kind); }
         // After an online duel ends the ships just drift; nobody steers them any more.
         const inputs = this.online?.alone && this.state === 'playing' ? this.online.inputsAlone() : this.online && this.state !== 'menu' ? [] : this.controllers.map((c, i) => ('ai' in c ? c.ai.update() : 'human' in c ? this.humanInput(c.human, undefined, i) : {}));
         if (this.state === 'playing') this.recording?.addInputs(inputs);
@@ -1411,8 +1203,7 @@ export abstract class MatchFlow {
     if (this.online) this.online.playable(() => this.online!.work.run(play));
     else play();
     if (this.world!.over && this.state === 'playing') {
-      if (this.campaign) this.endBattle(this.campaign, this.world!);
-      else if (this.current) this.current.fightOver(TeamMatch.resultOf(this.world!));
+      if (this.current) this.current.fightOver(TeamMatch.resultOf(this.world!));
       else if (this.teamMatch) this.endDuel(TeamMatch.resultOf(this.world!));
       else this.showResult();
     }
@@ -1577,7 +1368,7 @@ export abstract class MatchFlow {
     if (!quiet) this.world = null; // what is left of the match may be broken, and showMenu starts a demo
     // A guest who played with the host's config goes back to their own.
     if (this.config.game !== this.ownConfig.game) { this.useGameConfig(this.ownConfig); if (quiet) this.startDemo(); }
-    if (o) this.readCampaign(); // (a host may have tweaked their own config)
+    if (o) this.campaign.read(); // (a host may have tweaked their own config)
     if (quiet) { this.render(); return; }
     this.restoreChoices(); // so was what the menu was set to
     this.showMenu();

@@ -39,7 +39,7 @@ import { isFilter, RANDOM_SHIP, SHIP_SORTS } from './picks.ts';
 import { TEAM_NAMES, TEAMS } from './sides.ts';
 import type { Fleet } from './fleets.ts';
 import type { Game } from './main.ts';
-import type { TakeOver } from './match-flow.ts';
+import type { TakeOver } from './modes/campaign.ts';
 import { MODES, type Mode } from './modes.ts';
 import type { OnlineSession } from './online.ts';
 import type { TweakStore } from './tweaks.ts';
@@ -128,10 +128,10 @@ export function App({ g }: GameProps) {
         <Hud g={g} hidden={!hud} low={paused} />
         {g.practice && ov === null && <PracticeBar g={g} />}
         {hud && ov === null && (g.shown?.holdOut || !!g.shown?.convoys.length || !!g.shown?.hulks.length || g.shown?.ships.some((s) => s.cfg.flagship) || typeof g.shown?.leaving === 'number') && <HoldClock g={g} />}
-        {(g.mayAskArk || g.mayRetreat) && ov === null && <ArkBar g={g} />}
+        {(g.campaign.mayAskArk || g.campaign.mayRetreat) && ov === null && <ArkBar g={g} />}
         {/* (They would lie over the pause menu, the result and the settings.) */}
         {((ov === null && !g.onlinePaused) || (ov === 'replay' && !g.sidePage)) && <EdgePointers g={g} />}
-        {ov === null && g.takeOvers.length > 0 && <TakingOver g={g} />}
+        {ov === null && g.campaign.takeOvers.length > 0 && <TakingOver g={g} />}
         {ov === null && g.countdown && <StartCountdown g={g} />}
         {g.sidePage ? <SidePages g={g} wait={paused && g.netWaiting() && <NetWait g={g} row className="bottom-0" />} /> : <Screen g={g} paused={paused} />}
         {g.online && !g.online.closed && ov !== 'online' && <NetInfo g={g} flying={flying} />}
@@ -139,7 +139,7 @@ export function App({ g }: GameProps) {
         {g.netWaiting() && !g.onlinePaused && <NetWait g={g} leave={flying} className="pointer-events-none top-[40%] z-20 phone:top-18" />}
         {g.toastText && (
           <Float id="toast" at="top" className={cx('flex max-w-[560px] items-center gap-3 border-danger bg-toast px-3.5 py-2', ov === 'menu' && (g.online ? 'phone:top-auto phone:bottom-26' : 'phone:top-auto phone:bottom-14') /* clear of the switches */,
-                                                               ov === null && g.touchUi && (g.mayAskArk || g.mayRetreat) && 'phone:top-22' /* under the ark's buttons */,
+                                                               ov === null && g.touchUi && (g.campaign.mayAskArk || g.campaign.mayRetreat) && 'phone:top-22' /* under the ark's buttons */,
                                                                // While a room code is typed its box is at the top: the toast keeps out of the way, as long as the box is up.
                                                                '[body:has(#join-code[data-typing])_&]:top-auto [body:has(#join-code[data-typing])_&]:bottom-3')}>
             <span className="whitespace-pre-line">{g.toastText}</span>
@@ -162,7 +162,7 @@ export function App({ g }: GameProps) {
 /** Says which ship a player who lost theirs gets, and then that they fly it. (Below the clock and the frame rate, between the ships' boxes. At the bottom above the clock where there is no room between them, or the ark's buttons are at the top. Said by the Announcer.) */
 const TakingOver = ({ g }: GameProps) => (
   <div id="taking-over" className={cx('pointer-events-none absolute left-1/2 z-10 flex -translate-x-1/2 flex-col gap-1.5', g.touchUi ? 'bottom-14 phone:top-24 phone:bottom-auto' : 'top-24 max-[760px]:top-auto max-[760px]:bottom-40')}>
-    {g.takeOvers.map((t) => (
+    {g.campaign.takeOvers.map((t) => (
       <div key={t.player} data-keep-clear className="w-max max-w-[max(10rem,calc(100vw-36rem))] self-center phone:max-w-[calc(100vw-22rem)] rounded-md border border-(--pc) bg-space/80 px-3.5 py-1.5 text-center font-semibold phone:text-sm" style={playerColor(g.colors[t.seat])}>
         {takeOverText(g, t)}
       </div>))}
@@ -245,7 +245,7 @@ function Announcer({ g }: GameProps) {
   const result = g.overlay === 'over' || g.overlay === 'between' || g.overlay === 'gauntlet';
   const lines: Record<string, string | null | undefined> = {
     toast: g.toastText,
-    'taking over': g.overlay === null ? g.takeOvers.map((t) => `${takeOverText(g, t)}.`).join(' ') : '',
+    'taking over': g.overlay === null ? g.campaign.takeOvers.map((t) => `${takeOverText(g, t)}.`).join(' ') : '',
     ...waitNews(g),
     screen: screenNews(g),
     tally: g.overlay === 'over' || g.overlay === 'replay' /* or it is read again afterwards */ ? (g.gauntlet.run || g.coop.run ? runScoreNews(g) : tallyNews(g)) : '',
@@ -449,7 +449,7 @@ function Menu({ g }: GameProps) {
       {/* (In a narrow window there is no room beside those, so they stay above them.) */}
       <div id="menu-bar" className={cx('flex shrink-0 flex-col items-center gap-3.5 phone:sticky phone:bottom-0 phone:z-1 phone:bg-veil/90 phone:grid phone:w-full phone:grid-cols-[1fr_auto_1fr] phone:gap-3 phone:px-3', !g.touchUi && !g.online && 'max-[1040px]:pb-8 phone:pb-0!' /* (a phone with a keyboard) */)}>
         <div className="flex items-center gap-3 phone:col-start-2">
-          {!g.spectating && <Button id="btn-fight" big className={cx(BAR_BUTTON, 'max-[481px]:px-4 aria-disabled:opacity-50')} aria-disabled={(gauntlet && g.gauntlet.today && !g.gauntlet.todaysShips) || (campaign && g.campaignUnfit) || undefined} onClick={() => g.startMatch()}><SteadyLabel g={g} widest={offlineOnline(g, 'Continue', 'Not ready')}>{offlineOnline(g, campaign ? g.campaignUnfit || (g.keptCampaign && !g.keptCampaign.state.over) ? 'Continue' : 'Set off' : 'Fight!', g.online && g.picks[g.online.me]?.ready ? 'Not ready' : 'Ready!')}</SteadyLabel></Button>}
+          {!g.spectating && <Button id="btn-fight" big className={cx(BAR_BUTTON, 'max-[481px]:px-4 aria-disabled:opacity-50')} aria-disabled={(gauntlet && g.gauntlet.today && !g.gauntlet.todaysShips) || (campaign && g.campaign.unfit) || undefined} onClick={() => g.startMatch()}><SteadyLabel g={g} widest={offlineOnline(g, 'Continue', 'Not ready')}>{offlineOnline(g, campaign ? g.campaign.unfit || (g.campaign.kept && !g.campaign.kept.state.over) ? 'Continue' : 'Set off' : 'Fight!', g.online && g.picks[g.online.me]?.ready ? 'Not ready' : 'Ready!')}</SteadyLabel></Button>}
           <TakeSeat g={g} className={BAR_BUTTON} />
           {!g.online && <Button id="btn-online" className="phone:py-2" onClick={() => g.lobby.open()}>Play online</Button>}
           {/* Online, the host's tweaks are everyone's: only the host changes them. A phone has no room for the editor. */}
@@ -900,7 +900,7 @@ function PauseMenu({ g }: GameProps) {
       {!g.spectating && <Button id="btn-resume" big className="disabled:opacity-50" disabled={g.online?.theirAway || !!g.online?.awaited /* not until they are back */} selected={g.pauseChoice === 0} onFocus={() => choose(0)} onClick={() => g.togglePause()}>Resume <Shortcut g={g}>Esc</Shortcut></Button>}
       {/* (The full-screen button goes once pressed, and must not bring Quit under the finger.) */}
       <div className={g.touchUi ? 'grid min-h-9.5 grid-cols-[1fr_auto_1fr] items-center gap-3' : 'flex gap-3'}>
-        <Button id="btn-quit" className="col-start-2" selected={g.pauseChoice === 1} onFocus={() => choose(1)} onClick={() => g.quitMatch()}>{(g.gauntlet.run || g.coop.run) && offlineOnline(g, true, false) ? 'End the run' : g.campaign ? 'Leave the battle' : offlineOnline(g, 'Quit to menu', 'Leave online game')}</Button>
+        <Button id="btn-quit" className="col-start-2" selected={g.pauseChoice === 1} onFocus={() => choose(1)} onClick={() => g.quitMatch()}>{(g.gauntlet.run || g.coop.run) && offlineOnline(g, true, false) ? 'End the run' : g.campaign.run ? 'Leave the battle' : offlineOnline(g, 'Quit to menu', 'Leave online game')}</Button>
         <FullScreenButton g={g} className="whitespace-nowrap">Full screen</FullScreenButton>
       </div>
       <HomeScreenHint g={g} />
@@ -976,7 +976,7 @@ function Over({ g }: GameProps) {
       {/* (Side by side on a phone, to leave more of its low screen to the buttons.) */}
       <div className="flex flex-col items-center gap-3.5 phone:flex-row phone:flex-wrap phone:justify-center phone:gap-x-6 phone:gap-y-1">
         <Sub>{r.sub}</Sub>
-        {run ? <RunScore g={g} /> : g.campaign ? <CampaignOver g={g} /> : <TallyLine g={g} />}
+        {run ? <RunScore g={g} /> : g.campaign.run ? <CampaignOver g={g} /> : <TallyLine g={g} />}
       </div>
       <Roasts g={g} />
       <Teams g={g} />
@@ -988,9 +988,9 @@ function Over({ g }: GameProps) {
       {g.parted ? <PartedButtons g={g} why /> : !g.spectating && (
         <>
           {/* (Always in view, as on a phone big teams are taller than the screen. Smaller in a narrow window, to stop short of the sound button, which lies over this row in a small one.) */}
-          {again && <Button id="btn-rematch" big className="sticky bottom-0 z-1 max-[640px]:px-4 max-[640px]:text-md" onClick={() => g.startMatch()}>{g.campaign ? g.campaign.state.over ? 'New campaign' : 'To the map' : <>{run ? g.gauntlet.runOf ? 'Try again' : 'New run' : 'Rematch'}{g.teamsPlayed && !run && ' with the same teams'}</>} <Shortcut g={g}>Enter</Shortcut></Button>}
+          {again && <Button id="btn-rematch" big className="sticky bottom-0 z-1 max-[640px]:px-4 max-[640px]:text-md" onClick={() => g.startMatch()}>{g.campaign.run ? g.campaign.run.state.over ? 'New campaign' : 'To the map' : <>{run ? g.gauntlet.runOf ? 'Try again' : 'New run' : 'Rematch'}{g.teamsPlayed && !run && ' with the same teams'}</>} <Shortcut g={g}>Enter</Shortcut></Button>}
           {again
-            ? <Button id="btn-menu" onClick={() => g.showMenu()}>{g.campaign ? 'To the menu' : g.coop.run ? 'Change ships' : g.teamsPlayed ? 'Change teams' : g.gauntlet.run ? g.gauntlet.runOf ? 'To the menu' : 'Change ship' : 'Change ships'} <Shortcut g={g}>Esc</Shortcut></Button>
+            ? <Button id="btn-menu" onClick={() => g.showMenu()}>{g.campaign.run ? 'To the menu' : g.coop.run ? 'Change ships' : g.teamsPlayed ? 'Change teams' : g.gauntlet.run ? g.gauntlet.runOf ? 'To the menu' : 'Change ship' : 'Change ships'} <Shortcut g={g}>Esc</Shortcut></Button>
             : <Button id="btn-menu" big className="sticky bottom-0 z-1" onClick={() => g.showMenu()}>To the picker <Shortcut g={g}>Enter</Shortcut></Button>}
         </>)}
       {g.canReplay && <Button id="btn-replay" onClick={() => g.watchReplay()}>Watch replay{g.teamMatch ? ' of the last duel' : run && ' of the last fight'} {g.replayKey && <Shortcut g={g}>{keyLabel(g.replayKey)}</Shortcut>}</Button>}
@@ -1030,7 +1030,7 @@ export interface Result { title: string; sub: string; color?: Color }
 /** A headline with a long name in it is smaller on a phone, or it would push the buttons off the screen. */
 const isLong = (title: string): boolean => title.length > 20;
 
-const matchResult = (g: Game): Result | null => (g.gauntlet.run ? gauntletResult(g) : g.coop.run ? coopResult(g) : g.campaign ? campaignResult(g) : g.teamMatch ? teamResult(g) : g.fightCrowd ? meleeResult(g) : duelResult(g));
+const matchResult = (g: Game): Result | null => (g.gauntlet.run ? gauntletResult(g) : g.coop.run ? coopResult(g) : g.campaign.run ? campaignResult(g) : g.teamMatch ? teamResult(g) : g.fightCrowd ? meleeResult(g) : duelResult(g));
 
 function duelResult(g: Game): Result | null {
   const { world } = g, w = world?.winners()[0];
@@ -1598,7 +1598,7 @@ function ShipCards({ g }: GameProps) {
     put(placeTipLeft(boxes()));
   }, [hover]);
   // (Of the ark's own ships: as it builds them.)
-  const ark = hover?.el.dataset.tipOwn !== undefined ? g.campaign ?? g.keptCampaign : null;
+  const ark = hover?.el.dataset.tipOwn !== undefined ? g.campaign.run ?? g.campaign.kept : null;
   const own = ark?.state.fleet[Number(hover?.el.dataset.tipOwn || NaN)], perk = own && own.id === hover?.id ? ark?.perkOf(own) : undefined;
   const s = hover && (g.shipById(hover.id) && (own?.id === hover.id ? ark?.builtAs(own) : ark?.builtOf(hover.id)) || g.shipById(hover.id));
   const top = !ark || !s ? [] : [own?.id === s.id && own.name && g.shipById(s.id)!.name, perk?.name, ...ark.improvementsOf(s.id).map((one) => one.name)].filter(Boolean);

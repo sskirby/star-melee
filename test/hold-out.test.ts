@@ -252,11 +252,11 @@ test('Shower season is won by a ship that is still there when the time is up, an
 test('the clock counts down over the fight, and the result strikes out only the ships that were beaten', async () => {
   const p = await openGame();
   p.game.setMode('campaign');
-  p.game.newCampaign(2);
-  const c = p.game.campaign!, at = c.state.places.find((x) => x.kind === 'station')!;
+  p.game.campaign.startNew(2);
+  const c = p.game.campaign.run!, at = c.state.places.find((x) => x.kind === 'station')!;
   c.state.ark = { row: at.row, col: at.col };
   Object.assign(at, { visited: true, guards: [[A.id, B.id]] });
-  p.game.onMap((x) => x.act(0));
+  p.game.campaign.onMap((x) => x.act(0));
   p.game.startsIn = 0;
   p.tick(1);
   assert.equal(p.text('hold-clock'), 'Hold out: 60 s');
@@ -278,10 +278,10 @@ test('the clock counts down over the fight, and the result strikes out only the 
 async function shower(theirs: number) {
   const p = await openGame();
   p.game.setMode('campaign');
-  p.game.newCampaign(2);
-  const { state } = p.game.campaign!, card = campaign.quests.list.find((q) => q.id === 'shower-season')!;
+  p.game.campaign.startNew(2);
+  const { state } = p.game.campaign.run!, card = campaign.quests.list.find((q) => q.id === 'shower-season')!;
   state.quests = [{ id: card.id, step: card.steps.findIndex((s) => s.fight), at: { ...state.ark }, until: 99, guards: Array(theirs).fill(A.id) }];
-  p.game.onMap((c) => c.fightFor(c.state.quests![0]));
+  p.game.campaign.onMap((c) => c.fightFor(c.state.quests![0]));
   p.game.startsIn = 0;
   const world = p.game.world!;
   const safely = (done: () => boolean) => p.tickUntil(() => { for (const s of world.ships) s.invuln = 999; return done(); }, 6000);

@@ -150,16 +150,16 @@ test('in a battle of the campaign the ark\'s buttons are at the top edge, beside
     const g = window.kirbyMelee;
     if (g.state !== 'menu') g.quitMatch();
     g.setMode('campaign');
-    g.newCampaign(7);
-    const c = g.campaign!, id = g.config.ships.map((s) => s.id).sort((a, b) => g.config.ships.find((s) => s.id === b)!.name.length - g.config.ships.find((s) => s.id === a)!.name.length)[0];
+    g.campaign.startNew(7);
+    const c = g.campaign.run!, id = g.config.ships.map((s) => s.id).sort((a, b) => g.config.ships.find((s) => s.id === b)!.name.length - g.config.ships.find((s) => s.id === a)!.name.length)[0];
     c.state.fleet = Array.from({ length: 4 }, () => ({ ...c.state.fleet[0], id }));
     c.state.ark = { ...c.state.flagship };
     c.state.escorts.length = 2;
-    g.onMap((x) => x.attackFlagship());
+    g.campaign.onMap((x) => x.attackFlagship());
     if (duel) {
-      const { help, world } = g, long = g.config.ships.find((s) => s.id === id)!;
+      const { campaign: { help }, world } = g, long = g.config.ships.find((s) => s.id === id)!;
       g.newWorld([{ ship: long, human: true }, { ship: long }], 5, { wayOut: world!.wayOut, help: g.setup!.help });
-      g.help = help;
+      g.campaign.help = help;
     }
     g.startsIn = 0;
     for (const s of g.world!.ships) s.invuln = 999;
@@ -196,9 +196,9 @@ test('in a battle of the campaign the ark\'s buttons are at the top edge, beside
   const ark = (await page.locator('#btn-ark').boundingBox())!, spot = [ark.x + ark.width / 2, ark.y + ark.height / 2] as const;
   await page.touchscreen.tap(...spot);
   await page.touchscreen.tap(...spot);
-  expect(await page.evaluate(([x, y]) => [window.kirbyMelee.help, document.elementFromPoint(x, y)?.id], spot)).toEqual(['asked', 'btn-help-volley']);
+  expect(await page.evaluate(([x, y]) => [window.kirbyMelee.campaign.help, document.elementFromPoint(x, y)?.id], spot)).toEqual(['asked', 'btn-help-volley']);
   // Nor one that a page that hangs gets round to late.
-  await page.evaluate(() => { const g = window.kirbyMelee; g.askArk(); g.askArk(); });
+  await page.evaluate(() => { const g = window.kirbyMelee; g.campaign.askArk(); g.campaign.askArk(); });
   await expect(page.locator('#btn-help-volley')).toBeVisible();
   await page.evaluate(() => {
     const tap = new PointerEvent('pointerdown', { bubbles: true }), button = document.getElementById('btn-help-volley')!;
@@ -206,14 +206,14 @@ test('in a battle of the campaign the ark\'s buttons are at the top edge, beside
     button.dispatchEvent(tap);
     button.click();
   });
-  expect(await page.evaluate(() => window.kirbyMelee.help)).toBe('asked');
+  expect(await page.evaluate(() => window.kirbyMelee.campaign.help)).toBe('asked');
   await page.waitForTimeout(450);
   await page.touchscreen.tap(...spot);
-  expect(await page.evaluate(() => window.kirbyMelee.help)).toBe('used');
+  expect(await page.evaluate(() => window.kirbyMelee.campaign.help)).toBe('used');
   await page.setViewportSize({ width: 568, height: 320 });
   // Short on a phone, whole for a screen reader and on a tablet. The pause button between them can still be tapped.
   await fight(false);
-  await page.evaluate(() => window.kirbyMelee.retreat());
+  await page.evaluate(() => window.kirbyMelee.campaign.retreat());
   await page.getByRole('button', { name: 'Call the ark' }).tap();
   const reserve = page.getByRole('button', { name: 'Reserve stays home' });
   expect(await reserve.innerText()).toBe('Reserve stays');

@@ -241,11 +241,11 @@ test('what does nothing beside a market is pointed out', async () => {
 async function atMarket(): Promise<{ p: BareGame; c: Campaign }> {
   const p = await openGame({ tweaks: { 'config/campaign.json': { map: { rare: 99 } } } });
   p.game.setMode('campaign');
-  p.game.newCampaign(7);
-  const c = p.game.campaign!, place = c.state.places.find((x) => x.kind === 'market')!, beside = c.freeHexes.find((h) => h.row === place.row && Math.abs(h.col - place.col) === 1)!;
+  p.game.campaign.startNew(7);
+  const c = p.game.campaign.run!, place = c.state.places.find((x) => x.kind === 'market')!, beside = c.freeHexes.find((h) => h.row === place.row && Math.abs(h.col - place.col) === 1)!;
   c.state.ark = beside;
   c.state.terrain = [];
-  p.game.onMap((x) => x.move({ row: place.row, col: place.col }));
+  p.game.campaign.onMap((x) => x.move({ row: place.row, col: place.col }));
   return { p, c };
 }
 
@@ -256,21 +256,21 @@ test('Space opens the market, and its list sells, swaps and says what came of it
   assert.doesNotMatch(p.text('hex-info'), /Trade$/, 'no fact with nothing beside it');
   p.press('Space');
   assert.match(p.text('map-panel'), /Always open, and it takes none of your turn\. You have 40 metal and 60 crew\..*Today's deal.*Swap.*Blueprints for one of yours, new in 5 turns.*For sale, new in 5 turns/);
-  p.game.onMap((x) => swapGoods(x, 0));
+  p.game.campaign.onMap((x) => swapGoods(x, 0));
   assert.deepEqual([c.state.metal, c.state.crew], [25, 70]);
   assert.equal(p.text('market-said'), 'You got 10 crew.');
   const [wanted] = onTheTable(c), [mine] = c.state.blueprints, name = (id: string) => p.game.shipById(id)!.name;
   assert.ok(!p.shows(`market-give-${mine}`));
-  p.game.wantPlans(wanted);
+  p.game.campaign.wantPlans(wanted);
   assert.equal(p.text(`market-give-${mine}`), name(mine));
-  p.game.onMap((x) => swapPlans(x, wanted, mine));
+  p.game.campaign.onMap((x) => swapPlans(x, wanted, mine));
   assert.equal(p.text('market-said'), `The blueprint of the ${name(mine)} is theirs now. You can now build the ${name(wanted)}.`);
   assert.equal(p.text(`market-plans-${wanted}`), 'Swapped', 'it stays in its place');
   c.state.metal = c.state.crew = 500;
   const { deal } = marketOf(c)!.stalls;
-  p.game.onMap((x) => buy(x, deal!));
+  p.game.campaign.onMap((x) => buy(x, deal!));
   assert.equal(p.text('market-deal'), 'Sold');
-  p.game.showList(null);
+  p.game.campaign.showList(null);
   p.press('Enter');
   assert.equal(c.state.turn, 2);
 });
@@ -282,13 +282,13 @@ test('a screen reader hears what each thing is, and what has gone', async () => 
   assert.match(marketNews(c), new RegExp(`${name}, its blueprint, for 35 metal`));
   assert.match(p.text('announcer'), /Always open, and it takes none of your turn.*Today's deal: .*Swaps: 10 crew for 15 metal and 10 metal for 15 crew\./);
   assert.equal(label(`buy-${i}`), `${name}, for 35 metal`);
-  p.game.onMap((x) => buy(x, ship));
+  p.game.campaign.onMap((x) => buy(x, ship));
   assert.equal(label(`buy-${i}`), `${name}: Sold`);
   const [wanted] = onTheTable(c), other = p.game.shipById(wanted)!.name;
-  p.game.wantPlans(wanted);
+  p.game.campaign.wantPlans(wanted);
   assert.equal(label(`plans-${wanted}`), `Keep mine, and not the ${other}`);
-  p.game.onMap((x) => swapGoods(x, 1));
-  assert.equal(p.game.wanted, null, 'it closes with the next trade');
+  p.game.campaign.onMap((x) => swapGoods(x, 1));
+  assert.equal(p.game.campaign.wanted, null, 'it closes with the next trade');
   c.learnFrom(wanted);
   p.game.render();
   assert.equal(label(`plans-${wanted}`), `${other}: You have it`);
@@ -297,12 +297,12 @@ test('a screen reader hears what each thing is, and what has gone', async () => 
 
 test('opening the market leaves what the map says, and without a deal nobody speaks of one', async () => {
   const { p, c } = await atMarket();
-  p.game.campaignNews = { taken: [], raids: [{ place: 'Iron Shoal', turns: 2 }], caught: false };
+  p.game.campaign.news = { taken: [], raids: [{ place: 'Iron Shoal', turns: 2 }], caught: false };
   p.press('Space');
-  p.game.showList(null);
+  p.game.campaign.showList(null);
   assert.match(p.text('map-news'), /Raiders are headed for Iron Shoal/);
-  p.game.campaignNews = null;
-  p.game.showList('market');
+  p.game.campaign.news = null;
+  p.game.campaign.showList('market');
   assert.match(p.text('market-said'), /This is today's/);
   c.here!.market!.deal = null;
   p.game.render();
@@ -312,7 +312,7 @@ test('opening the market leaves what the map says, and without a deal nobody spe
 test('the probe panel tells bought probes from the ark\'s own', async () => {
   const { p, c } = await atMarket();
   c.state.probes = { left: 3, next: 1, extra: 1 };
-  p.game.aimProbe(true);
+  p.game.campaign.aimProbe(true);
   assert.match(p.text('hex-info'), /2 of 2 left, and 1 more that you bought\./);
 });
 
@@ -320,7 +320,7 @@ test('what a market has is not told before the ark has been there', async () => 
   const { p, c } = await atMarket(), place = c.here!;
   place.visited = false;
   c.state.ark = c.freeHexes.find((h) => h.row !== place.row)!;
-  p.game.pointAt(place);
+  p.game.campaign.pointAt(place);
   assert.match(p.text('hex-info'), /under lamps of every color/);
   assert.doesNotMatch(p.text('map-panel'), /Smugglers|Trade/);
 });

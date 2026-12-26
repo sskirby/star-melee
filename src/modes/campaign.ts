@@ -1,0 +1,453 @@
+// The campaign's side of the matches: the map between two battles, with what the player looks at and does there, and the battles
+// themselves, where the ark can be called, a way out opens, and a player takes over a ship of the crew's. How a campaign goes is
+// in src/campaign.ts, what the map says in src/campaign-words.ts, and its screens are in src/campaign-ui.tsx.
+
+import { canHelp, crewCallsFor, HELP_KINDS, nextInReserve, type HelpKind } from '../ark-help.ts';
+import { Campaign, howItWent, type DominionNews, type FleetShip, type Outcome } from '../campaign.ts';
+import { actionsAt, END_TURN, hasWorkLeft, mayEndTurn, type MapAction } from '../campaign-words.ts';
+import { resultCue } from '../fight-cues.ts';
+import { sameHex, type Hex } from '../hex.ts';
+import type { HeldAction } from '../match-flow.ts';
+import { NO_NAMES } from '../player-name.ts';
+import { captainOf, tradeShip } from '../rival.ts';
+import { CampaignStore } from '../saved-campaign.ts';
+import type { Seat } from '../seats.ts';
+import { placesInTeam } from '../sides.ts';
+import type { World } from '../sim.ts';
+import { shipsToCome } from '../sim/gates.ts';
+import { canLeave } from '../sim/way-out.ts';
+import { countEvent } from '../telemetry.ts';
+import type { ShipConfig } from '../types.ts';
+import { clamp } from '../util.ts';
+import { GameMode } from './mode.ts';
+
+/** How long after a player's ship was lost they are given one of the crew's, in seconds: long enough to see it blow up. */
+const TAKE_OVER_SECONDS = 1.5;
+/** How long the crew flies on after that at most, for a ship that is in danger all that time. */
+const MOST_DANGER_SECONDS = 6;
+/** How long into the fight the screen still says that the player flies it. */
+const SAID_SECONDS = 1;
+
+const isBuild = (action: HeldAction): action is `build ${string}` => action.startsWith('build ');
+const shipToBuild = (action: `build ${string}`): string => action.slice('build '.length);
+
+/** A player who lost their ship, `from`, gets one that the crew flies, `seat`: from when in the fight, and once they fly it, until when the screen says so. */
+export interface TakeOver { player: number; from: number; seat: number; since: number; until: number | null }
+
+export class CampaignMode extends GameMode {
+  /** The campaign being played: its map is on screen (MatchFlow.choosing), or a battle of it or that one's result. */
+  run: Campaign | null = null;
+  /** The campaign to go on with, played or not: the one this browser keeps. */
+  kept: Campaign | null = null;
+  /** There is one, but it doesn't fit the ships and rules in use, so it can't be played for now. */
+  unfit = false;
+  private readonly store = new CampaignStore();
+  /** What came of the last thing the player did in it, until they do something else. */
+  news: Outcome | DominionNews | null = null;
+  /** The ark's crew flies the battles, and the player only watches. */
+  crewFlies = false;
+  /** A second player at this keyboard flies along in the campaign's battles, unless the crew flies: the fleet's second ship. */
+  wingman = false;
+  /** Who is taking over a ship of the crew's in this battle, or has just done so. */
+  takeOvers: TakeOver[] = [];
+  /** Who a campaign's battle is with. */
+  foes = '';
+  /** The ark's help in the battle that is on: it can be called, the player is choosing what for, or it has been. Null if it isn't there. */
+  help: 'ready' | 'asked' | 'used' | null = null;
+  override readonly playersChoose = true;
+  override readonly keysFirst = true;
+
+  // (What the map's panel shows.)
+  /** The hex the player looks at on the map. Null: the ark's. */
+  mapCursor: Hex | null = null;
+  /** The list in the map's panel: the ships that can be built, what makes the ark better, or the perks of a new ace. */
+  list: 'ships' | 'ark' | 'ace' | 'market' | 'rival' | null = null;
+  /** The blueprint (ship id) that the player wants from the market's table, while they pick one to give. */
+  wanted: string | null = null;
+  /** The player is picking a way to send a probe. */
+  probing = false;
+  /** What a blueprint has just got, for a screen reader. */
+  improvedNow = '';
+  /** The list of improvements to choose from is open, with this one (id) picked: '' for none yet. Null if it is closed. */
+  improving: string | null = null;
+
+  // ---------------------------------------------------------------- a campaign
+
+  /** Find the campaign that this browser keeps, under the rules in use now. */
+  read(): void {
+    const { campaign, unfit } = this.store.load(this.game.config);
+    this.kept = campaign;
+    this.unfit = unfit;
+  }
+
+  /** To the map: of the campaign under way, or of a new one if there is none or it is over. */
+  start(seed?: number): void {
+    this.read(); // (it may have gone on in another tab)
+    if (this.unfit) { // which the menu says
+      if (this.game.state !== 'menu') this.game.showMenu();
+      else this.game.render();
+      return;
+    }
+    if (!this.kept || this.kept.state.over) { this.startNew(seed); return; }
+    this.showMap(this.kept);
+  }
+
+  /** Begin a campaign, in place of any other. */
+  startNew(seed = Math.floor(Math.random() * 2 ** 32)): void {
+    countEvent('campaign/start');
+    const { game } = this, { campaign, ships, gauntlet } = game.config;
+    game.mode = 'campaign';
+    this.kept = Campaign.start(campaign, ships, seed, gauntlet.upgrades);
+    this.unfit = false;
+    this.store.save(this.kept);
+    this.news = null;
+    this.showMap(this.kept);
+  }
+
+  private showMap(campaign: Campaign): void {
+    const { game } = this;
+    game.enter(this);
+    this.run = campaign;
+    game.fightNames = NO_NAMES;
+    game.fightCrowd = null;
+    game.state = 'between';
+    this.mapCursor = null;
+    this.probing = false;
+    this.improvedNow = '';
+    this.list = campaign.newAce ? 'ace' : null;
+    this.improving = campaign.choices.length && !campaign.battle ? '' : null;
+    game.setOverlay('campaign');
+  }
+
+  clear(): void {
+    this.run = this.help = null;
+    this.takeOvers = [];
+  }
+
+  /**
+   * The player does something on the map: `what` is any of the campaign's own methods (src/campaign.ts), such as
+   * `(c) => c.move(hex)`. If a battle comes of it, that comes up at once, and `crewFlies` says who flies it.
+   */
+  onMap(what: (campaign: Campaign) => unknown, crewFlies = this.crewFlies): void {
+    const { game, run: campaign } = this, at = campaign?.state.ark;
+    this.improvedNow = '';
+    this.wanted = null;
+    this.probing = false;
+    game.hold = null; // what it was held for may be different now
+    if (!campaign || !game.choosing) return;
+    const came = what(campaign);
+    if (campaign.state.ark !== at || campaign.state.battle) this.mapCursor = null; // on to where the ark is now, or who caught it
+    this.news = came && typeof came === 'object' ? came as Outcome | DominionNews : null;
+    this.store.save(campaign);
+    if (campaign.battle && !(this.news && ('caught' in this.news || this.news.met)) /* the player sees first who has caught the ark, or whom it ran into */) this.startBattle(crewFlies);
+    else if (campaign.state.over) this.overWithout(campaign);
+    else game.render();
+  }
+
+  /** The same for the buttons of the fleet. What the map says above them stays, so that they don't move away from under the finger. */
+  onFleet(what: (campaign: Campaign) => unknown): void {
+    const { improvedNow, news } = this;
+    this.onMap((c) => { what(c); this.improvedNow = improvedNow; return news; });
+  }
+
+  /** The hex that the map's panel is about. */
+  get cursor(): Hex { return this.mapCursor ?? this.run!.state.ark; }
+
+  pointAt(h: Hex): void {
+    this.mapCursor = h;
+    this.list = null;
+    this.improving = null;
+    this.game.render();
+  }
+
+  /** Have the player pick a way for a probe, or not after all. */
+  aimProbe(on: boolean): void {
+    this.probing = on;
+    if (on && sameHex(this.cursor, this.run!.state.ark)) this.mapCursor = this.run!.probeWay(0)[0] ?? this.run!.probeWay(3)[0]; // (one it can go to)
+    this.game.render();
+  }
+
+  showList(list: typeof this.list): void {
+    this.wanted = null;
+    this.list = list;
+    this.game.render();
+  }
+
+  /** Open the list of improvements to choose from, with this one picked ('' for none yet), or close it (null). */
+  showImprovements(picked: string | null): void {
+    this.improving = picked;
+    this.game.render();
+  }
+
+  /** Give this ship's blueprint the improvement that is picked, and go on to the next choice if there is one. */
+  improve(ship: string): void {
+    const { run: campaign, improving } = this;
+    if (!campaign || !improving || !campaign.canImprove(ship, improving)) return;
+    const name = (one: { name: string } | undefined) => one?.name ?? '';
+    const news = `The ${name(this.game.shipById(ship))} has ${name(campaign.choices.find((i) => i.id === improving))} now.`;
+    this.onMap((c) => { this.improvedNow = news; c.improve(ship, improving); this.improving = c.choices.length ? '' : null; });
+  }
+
+  /** Buy a part of the ark. */
+  buyPart(id: string): void {
+    const one = this.run?.knownRefits.find((r) => r.id === id);
+    if (one && this.run!.canRefit(id)) this.onMap((c) => { this.improvedNow = `The ark has this now: ${one.name}.`; return c.refit(id); });
+  }
+
+  /** Give the new ace this perk (id), and go on to the next ace if there is one. */
+  choosePerk(perk: string): void {
+    const { ship, perks } = this.run?.newAce ?? {}, one = perks?.find((p) => p.id === perk);
+    if (!ship || !one) return;
+    this.onMap((c) => { c.choosePerk(perk); this.improvedNow = `${ship.name} has ${one.name} now.`; this.list = c.newAce ? 'ace' : null; });
+  }
+
+  /** Pick a blueprint on the market's table (ship id), to choose which of the ark's goes for it, or none (null). */
+  wantPlans(id: string | null): void {
+    this.wanted = id;
+    this.game.render();
+  }
+
+  /** Give the captain that the ark has met this ship of the fleet for theirs. */
+  tradeShip(ship: FleetShip): void {
+    this.onMap((c) => { this.list = null; return tradeShip(c, ship); });
+  }
+
+  /** Do what a button of the map does. */
+  doOnMap(a: MapAction): void {
+    if (a.opens) this.showList(a.opens); // (which leaves what the map says as it is)
+    else this.onMap(a.run);
+  }
+
+  /** On the campaign's map: either player's keys move the cursor, Space does the first thing there is to do there, and Enter ends the turn: apart, so that nobody ends one by mistake. While the ark could still do something where it is, Enter has to be held. */
+  choosingKeys(): void {
+    const { game } = this, { keys } = game, campaign = this.run!;
+    const act = keys.consumeForScreen('Space'), end = keys.consumeEnter(); // first, as in Game.pauseKeys
+    const listed = this.list || this.improving !== null /* which have buttons of their own */, { width, height } = campaign.rules.map;
+    let { row, col } = this.cursor;
+    for (const k of game.steering) {
+      if (keys.consumeRepeating(k.left)) col--;
+      if (keys.consumeRepeating(k.right)) col++;
+      if (keys.consumeRepeating(k.thrust)) row--;
+      if (k.down && keys.consumeRepeating(k.down)) row++;
+    }
+    const to = { row: clamp(row, 0, height - 1), col: clamp(col, 0, width - 1) };
+    if (!sameHex(to, this.cursor)) this.pointAt(to);
+    else if (!listed && act) { const [first] = actionsAt(campaign, this.cursor, this.probing); if (first) this.doOnMap(first); }
+    else if (end && this.mayHold('endTurn')) game.hold = { action: 'endTurn', by: 'Enter', seconds: 0 };
+    else if (!listed && !this.probing && end && mayEndTurn(campaign)) this.onMap(END_TURN.run);
+  }
+
+  /** Esc closes what is open on the map, or else leaves for the menu: nothing is lost, as the campaign is kept. */
+  back(): boolean {
+    if (this.list) this.showList(null);
+    else if (this.probing) this.aimProbe(false);
+    else if (this.improving !== null) this.showImprovements(null);
+    else this.game.showMenu();
+    return true;
+  }
+
+  mayHold(action: HeldAction): boolean {
+    const { game, run, list } = this;
+    if (isBuild(action)) return game.choosing && list === 'ships' && !!run?.canBuild(shipToBuild(action));
+    switch (action) {
+      case 'newCampaign': return game.overlay === 'menu';
+      case 'retreat': return this.mayRetreat;
+      case 'endTurn': return game.choosing && !game.sidePage && !list && this.improving === null && !this.probing && !!run && hasWorkLeft(run);
+      default: return false;
+    }
+  }
+
+  held(action: HeldAction): void {
+    if (isBuild(action)) this.onMap((c) => { if (c.build(shipToBuild(action))) this.game.shipBuilt(); });
+    else if (action === 'newCampaign') this.startNew();
+    else if (action === 'retreat') this.retreat();
+    else if (action === 'endTurn') this.onMap(END_TURN.run);
+  }
+
+  // ---------------------------------------------------------------- a battle
+
+  /** Who flies the battles to come: one player, two at this keyboard, or the ark's crew. */
+  setWhoFlies(who: 'one' | 'two' | 'crew'): void {
+    this.crewFlies = who === 'crew';
+    this.wingman = who === 'two';
+    this.game.render();
+  }
+
+  /** Two fly the campaign's battles. (Not by touch alone, as in the other modes.) */
+  get twoFly(): boolean { return this.wingman && !this.crewFlies && !this.game.touchOnly; }
+
+  /** Fly the battle that is on, or watch the crew fly it. One that was left half way begins again. */
+  startBattle(crewFlies = this.crewFlies): void {
+    const { game, run: campaign } = this, battle = campaign?.battle;
+    if (!battle || !game.choosing) return;
+    const { seats, seed, ...start } = battle, places = placesInTeam(seats.map((s) => s.side));
+    this.crewFlies = crewFlies;
+    const isHuman = (side: number, i: number) => !crewFlies && (!i || (i === 1 && !side && this.twoFly));
+    this.news = null;
+    const { foeName, here } = campaign, foe = foeName === true ? 'Dominion' : foeName, alone = foeName !== true && seats.filter((s) => s.side).length === 1;
+    this.foes = here && captainOf(campaign, here)?.name === foeName ? foe : `The ${foe}`; // (a captain goes by a name of their own)
+    const nameOf = ({ side, joins }: Seat, i: number) => (side ? (alone ? foe : `${foe} ${places[i] + 1}`) : joins ? `Rebel ${joins}` : isHuman(0, i) ? '' : `Wing ${places[i] + 1}`);
+    this.help = start.help ? 'ready' : null;
+    this.takeOvers = [];
+    game.newWorld(seats.map((seat, i) => ({ ...seat, human: isHuman(seat.side, i), name: nameOf(seat, i) })), seed, start);
+    game.trackMatch(); // (which counts who flies in it)
+    game.fightCrowd = seats.map(({ side, skill }, i) => ({ ...game.firstChoice(1), side, human: isHuman(side, i), skill, team: start.teamFleets[side].map((s) => s.id), filter: '' }));
+    game.beginPlaying();
+  }
+
+  /** Is the ark there to be called, by a player who flies and still has a ship in the battle or to come? */
+  get mayAskArk(): boolean {
+    return this.game.state === 'playing' && !this.crewFlies && !(this.game.startsIn > 0) && (this.help === 'ready' || this.help === 'asked') && this.game.world?.endTimer === null;
+  }
+
+  /** Call the ark in a battle that the player flies: show what it can do, or put that away again. The fight goes on. */
+  askArk(): void {
+    if (!this.mayAskArk) return;
+    this.help = this.help === 'asked' ? 'ready' : 'asked';
+    this.game.render();
+  }
+
+  /** The ark does this for the ships that are fighting. Once in a battle. */
+  callArk(kind: HelpKind): void {
+    if (this.game.state !== 'playing' || this.game.startsIn > 0 || !this.help || this.help === 'used') return;
+    const here = this.game.playersHere(), theirs = here.find((i) => this.game.world!.ships[i].alive) ?? this.takeOvers[0]?.seat ?? (here.length ? this.nextShip(this.game.world!, 0) : undefined); // (or the one that they are about to fly)
+    if (!this.game.recording?.call(kind, theirs)) return;
+    this.help = 'used';
+    this.game.render();
+  }
+
+  /** Can the player's ships still leave the battle that is on? Also while the crew flies them. */
+  get mayRetreat(): boolean { return !!this.run && this.game.state === 'playing' && !(this.game.startsIn > 0) && !!this.game.world && canLeave(this.game.world, 0); }
+
+  /** Call for a way out of the battle: a gate opens some way off, and the player's ships that reach it get away. */
+  retreat(): void {
+    if (!this.mayRetreat || !this.game.recording?.callWayOut()) return;
+    countEvent('campaign/retreat');
+    this.game.render();
+  }
+
+  /**
+   * In a battle of the campaign that people fly: a player who lost their ship, with none in reserve for them, takes over one that the crew flies, the
+   * one with the most people left. The screen says so at once, but the crew flies on until the ship is out of danger. Then the fight
+   * stands still for a countdown, as after a pause, for the player to find the ship.
+   */
+  private seeToTakeOvers(world: World): void {
+    const { ships, time } = world, had = this.takeOvers;
+    const without = (i: number) => { const s = ships[i]; return !s.alive && !s.left && !shipsToCome(world, s); };
+    this.takeOvers = had.filter((t) => (t.until === null ? world.endTimer === null && ships[t.seat].alive && without(t.from) : time < t.until));
+    if (world.endTimer === null) {
+      const waiting = this.game.playersHere().filter((i) => without(i) && ships[i].lostFor >= TAKE_OVER_SECONDS && !this.takeOvers.some((t) => t.from === i));
+      for (const from of waiting) {
+        const seat = this.nextShip(world, ships[from].side);
+        if (seat === undefined) break;
+        this.takeOvers = [...this.takeOvers, { player: this.game.playerAt(from), from, seat, since: time, until: null }];
+        this.game.pointOut();
+      }
+      const due = this.takeOvers.filter((t) => t.until === null && this.mayHandOver(t, time));
+      if (due.length) {
+        this.takeOvers = this.takeOvers.map((t) => (due.includes(t) ? this.handOver(t, world) : t));
+        this.game.countIn();
+        this.game.holdSound();
+      }
+    }
+    if (had.length !== this.takeOvers.length || had.some((t, i) => t !== this.takeOvers[i])) this.game.render();
+  }
+
+  /** The ship that a player of this side would take over now: the one of the crew's with the most people. */
+  private nextShip({ ships, seats }: World, side: number): number | undefined {
+    const crews = ships.flatMap((s, i) => (s.alive && s.side === side && 'ai' in this.game.controllers[i] && !seats[i].joins && !this.takeOvers.some((t) => t.seat === i) ? [i] : []));
+    return crews.sort((a, b) => ships[b].crew - ships[a].crew)[0];
+  }
+
+  private mayHandOver({ seat, since }: TakeOver, time: number): boolean {
+    const c = this.game.controllers[seat];
+    return time - since >= MOST_DANGER_SECONDS || !('ai' in c && c.ai.inDanger);
+  }
+
+  /** The player flies that ship from the next step on. */
+  private handOver(t: TakeOver, world: World): TakeOver {
+    const { game } = this;
+    game.recording!.handOver(t.seat);
+    game.changeHands({
+      controllers: game.controllers.map((c, i) => (i === t.from ? { target: true } : i === t.seat ? { human: t.player } : c)),
+      fightNames: game.fightNames.map((name, i) => (i === t.from ? `Wing ${placesInTeam(world.sides)[i] + 1}` : i === t.seat ? '' : name)),
+      fightCrowd: game.fightCrowd!.map((p, i) => (i === t.from || i === t.seat ? { ...p, human: i === t.seat } : p)),
+    });
+    return { ...t, until: world.time + SAID_SECONDS };
+  }
+
+  beforeStep(world: World): void {
+    if (!this.crewFlies) { this.seeToTakeOvers(world); return; }
+    const kind = this.help === 'ready' && crewCallsFor(world); // (before the pilots look, as in a replay)
+    if (kind) this.callArk(kind);
+  }
+
+  people(): number { return this.game.playersHere().length; }
+
+  fightOver(): void {
+    const campaign = this.run!, [first, theirs] = campaign.state.fleet;
+    this.news = campaign.settle(...howItWent(this.game.world!));
+    // (Player 1 lost theirs: player 2 keeps their own all the same. One that waits for the next round of a quest isn't lost.)
+    if (this.twoFly && theirs && campaign.state.fleet[0] === theirs && !campaign.allShips.includes(first)) campaign.assign(theirs, 1);
+    this.store.save(campaign);
+    if (campaign.state.over) countEvent(`campaign/${campaign.state.over}`);
+    this.game.showResult();
+  }
+
+  /** It ended without a battle: the flagship caught the ark, and there was no ship left to meet it. */
+  private overWithout({ state }: Campaign): void {
+    const { game } = this;
+    countEvent(`campaign/${state.over}`);
+    game.state = 'over';
+    game.world = game.recording = game.resultWorld = null; // (there is no fight to look at)
+    game.clearFight();
+    game.fightNames = NO_NAMES;
+    game.setOverlay('over');
+    game.playResult(resultCue([1], [0]));
+  }
+
+  winners(): number[] {
+    const { over } = this.run!.state;
+    return over ? [over === 'won' ? 0 : 1] : this.game.world?.winners() ?? [];
+  }
+
+  shipsToStart(): ShipConfig[] { return this.kept?.wing ?? []; }
+  shipsToCome(): ShipConfig[] { return this.shipsToStart(); }
+
+  // ---------------------------------------------------------------- the keys of a battle
+
+  /** The key that calls the ark in a battle of the campaign: none if a player flies with it, or it does something else. */
+  get arkKey(): string | undefined {
+    const { ark, pause, mute, mode } = this.game.config.controls;
+    return [pause, mute, mode].includes(ark) ? undefined : this.game.unlessFlown(ark);
+  }
+  /** The key that is held to call for a way out of a battle of the campaign: none if a player flies with it, or it does something else. */
+  get retreatKey(): string | undefined {
+    const { ark, retreat, pause, mute, mode } = this.game.config.controls;
+    return [ark, pause, mute, mode].includes(retreat) ? undefined : this.game.unlessFlown(retreat);
+  }
+  /** The key for what the ark can do at this place in the list, while it is up. */
+  helpKey(i: number): string | undefined {
+    const { ark, pause, mute, mode } = this.game.config.controls, key = `Digit${i + 1}`;
+    return [ark, pause, mute, mode].includes(key) ? undefined : this.game.unlessFlown(key);
+  }
+
+  fightKeys(): void {
+    const { game } = this;
+    if (this.help) this.helpKeys();
+    if (!this.mayRetreat || !game.keys.consume(this.retreatKey)) return;
+    if (this.help === 'asked') this.askArk(); // (the list goes, as it is in the place of the button that shows how far it is)
+    game.hold = { action: 'retreat', by: 'key', seconds: 0 };
+  }
+
+  /** What the buttons for the ark's help showed last. */
+  private arkShown = '';
+  private helpKeys(): void {
+    const { world } = this.game, shown = [this.mayAskArk, ...HELP_KINDS.map((kind) => canHelp(world!, kind) && (kind !== 'reserve' || nextInReserve(world!)!.id))].join();
+    if (shown !== this.arkShown) { this.arkShown = shown; this.game.render(); } // (a ship of the reserve has come in, or it is decided)
+    if (this.game.keys.consume(this.arkKey)) this.askArk();
+    if (this.help !== 'asked') return;
+    const kind = HELP_KINDS.find((_, i) => this.game.keys.consume(this.helpKey(i)));
+    if (kind) this.callArk(kind);
+  }
+}
