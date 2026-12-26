@@ -281,7 +281,12 @@ test.describe('on a phone', () => {
     await page.keyboard.type('m2');
     await expect(page.locator('#join-code')).toHaveValue('ABCm2');
     expect(await page.evaluate(() => window.kirbyMelee.sound.muted)).toBe(false);
+    await page.keyboard.press('Enter');
+    await expect(page.locator('#join-code')).not.toBeFocused();
     await page.keyboard.press('Backspace');
+    await expect(page.locator('#join-code')).toHaveValue('ABCM');
+    await page.keyboard.press('Enter');
+    await expect(page.locator('#join-code')).not.toBeFocused();
     await page.keyboard.press('Enter');
     await expect(status(page)).toBeInViewport({ ratio: 1 });
   });

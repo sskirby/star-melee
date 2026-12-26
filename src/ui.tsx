@@ -693,7 +693,11 @@ function Online({ g }: GameProps) {
             <p className="m-0 mt-1.5 opacity-70">{u.back?.reload ? 'Or join with another code' : "or join a friend's game"}</p>
             <form id="online-join" tabIndex={-1} className="flex gap-2 outline-none" onSubmit={(e) => { e.preventDefault(); if (typing) e.currentTarget.focus(); /* a phone's keyboard goes, which would cover what comes of it */ u.submit(); }}
                   // Whoever types on after that has a keyboard of their own: it goes in the box, and presses none of the game's keys.
-                  onKeyDown={(e) => { if (e.target === e.currentTarget && e.key.length === 1 && !e.ctrlKey && !e.metaKey) { e.stopPropagation(); box.current?.focus(); } }}>
+                  onKeyDown={(e) => {
+                    if (e.target !== e.currentTarget || ['Tab', 'Escape', 'Shift', 'Control', 'Alt', 'Meta'].includes(e.key) || isFunctionKey(e.code)) return;
+                    e.stopPropagation();
+                    if (!e.repeat) box.current?.focus(); // (a return key still held would send the code over and over)
+                  }}>
               <TextInput id="join-code" ref={box} data-typing={typing || undefined} className="w-[150px] scroll-mt-2 text-center tracking-[3px] uppercase" placeholder="Room code" autoComplete="off" spellCheck="false" value={u.joinCode}
                      onChange={(e) => u.setJoinCode(e.target.value)}
                      onFocus={() => { clearTimeout(down.current); setTyping(window.matchMedia('(pointer: coarse)').matches); }}
