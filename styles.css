@@ -97,8 +97,14 @@
   /* Fingers scroll, but never zoom, by a pinch or a double tap (and there is no tap delay). On every element, as Safari
      forgets what the page says inside anything that scrolls. Safari needs stopZoom (src/screen.ts) as well. See also the viewport in index.html. */
   *, ::before, ::after { touch-action: pan-x pan-y; }
-  /* The pilot arena's page (arena.html) is for reading: it scrolls as any page does, and fingers can zoom it. */
+  /* A thumb that rests on the game's words selects none, but for what people may want to copy (select-text and select-all in the markup). Safari needs text boxes named, or they take no typing. */
+  @media (pointer: coarse) {
+    body { -webkit-user-select: none; user-select: none; }
+    input, textarea, #tweaks { -webkit-user-select: text; user-select: text; }
+  }
+  /* The pilot arena's page (arena.html) is for reading: it scrolls as any page does, fingers can zoom it, and its words can be selected. */
   html.reading, .reading body { height: auto; overflow: visible; }
+  .reading body { -webkit-user-select: text; user-select: text; }
   .reading, .reading :not(.touch-none) { touch-action: auto; }
   body { color: var(--color-ink); font: 14px/1.4 system-ui, -apple-system, "Segoe UI", sans-serif; }
   h1, h2, h3, h4 { font-weight: 700; }

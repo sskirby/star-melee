@@ -9,7 +9,7 @@ import { clamp, type Rng } from './util.ts';
 import { angleOf, angularRadius, degrees, fromDegrees, HALF_TURN, normAngle, QUARTER_TURN, radians, turned, times, toRadians, within, type Degrees, type Radians } from './angles.ts';
 import type { World, Ship, Point, PowerUp, Projectile, Target } from './sim.ts';
 import type { Ability, AbilityType, AreaAbility, BeamAbility, BlinkAbility, BuffAbility, ChannelAbility, GameConfig, Input, PowerUpKind, ProjectileAbility, SkillLevel, Slot, SummonAbility, TeleportAbility } from './types.ts';
-import type { FlagshipState, Moving, SolidBody } from './entities.ts';
+import type { Asteroid, FlagshipState, Moving, SolidBody, Transport, Ward } from './entities.ts';
 import { abilityOfType, SLOTS } from './abilities/index.ts';
 import { goesAllRound, proximityOf } from './abilities/projectile.ts';
 import { skillLevel, type Skill } from './skill.ts';
@@ -25,6 +25,7 @@ import { hullReach, isBehindEscorts, isInNoseLine } from './sim/flagship.ts';
 import { isAimedAt, structures } from './sim/platforms.ts';
 import { wayOutOf } from './sim/way-out.ts';
 import { goalOf, shareOfPush, towerOf } from './sim/tug.ts';
+import { incoming, type Incoming } from './sim/ward.ts';
 import { paceOf, wallDist, wayBackOf } from './sim/fields.ts';
 import { bites } from './sim/gear.ts';
 import type { TearConfig } from './abilities/maneuver.ts';
@@ -206,6 +207,8 @@ const HOME_LOOK_AHEAD = 4;
 const WRECK_CLEARANCE = 150, WAY_ROUND = fromDegrees(50);
 /** Leave a convoy alone for an escort that is nearer than this, and nearer than the convoy. */
 const ESCORT_NEAR = 450;
+/** How far in front of that ship to wait for a rock, how near that will do, how fast to go there (for each unit that it is away, a second), and how fast it may drift there. */
+const POST_ROOM = 120, POST_SLACK = 60, POST_PACE = 0.7, POST_DRIFT = 50;
 /** Room it leaves beside the line that a platform is about to fire along. */
 const PLATFORM_BEAM_MARGIN = 30;
 /** With no more of us than this left, a hard knock is the end of us, so we may as well make it count. */
@@ -397,6 +400,13 @@ const onlyForShips = (ab: Ability): boolean => (ab.type === 'summon' && ['boarde
   || (ab.type === 'channel' && !(ab.damagePerSecond > 0) && !ab.trail) || (ab.type === 'area' && !!ab.status)
   || (ab.type === 'teleport' && ab.destination === 'behindEnemy') || (ab.type === 'projectile' && (!!ab.tether || ab.spawnAt === 'enemy'));
 
+/** A rock is nobody's. */
+const NOBODY = -2;
+/** Something that nobody flies, as a ship without weapons for a pilot to fight. `someone` fills in the rest. */
+function standIn(someone: Ship, { id, x, y, vx, vy, r, hp, maxHp }: Transport | Asteroid, side: number, angle: Radians, maxSpeed: number): Ship {
+  return { ...someone, ...AT_REST, id, x, y, vx, vy, r, angle, side, crew: hp, crewMax: maxHp, cfg: { ...someone.cfg, primary: undefined, secondary: undefined, maxSpeed, turnRate: degrees(0), radius: r } };
+}
+
 export class AIPilot {
   world: World;
   /** The ship it flies: its player's next one, once that comes (takeNext). */
@@ -504,7 +514,8 @@ export class AIPilot {
     const out: Input = { thrust: false, left: false, right: false, primary: false, secondary: false };
     if (!s.alive) return out;
 
-    const enemy = this.thief() ?? this.transportToStop() ?? this.visibleEnemy();
+    const ward = w.wards.find((one) => one.side === s.side), rock = ward ? this.rockToStop() : null;
+    const enemy = this.thief() ?? this.transportToStop() ?? rock ?? this.visibleEnemy();
     const sit = new Situation(enemy);
     this.watch(sit, w.centralBody);
     const steer: Steering = { heading: null, thrust: false };
@@ -523,6 +534,7 @@ export class AIPilot {
     // (Not while a beam charges or sweeps: it goes where the nose points, which fight() keeps on the enemy. One that is held once it is charged can wait.)
     const goal = wayOut ?? haul ?? sit.fetch;
     if (goal && !sit.danger && !(s.charging && !isHeldReady(s.charging)) && !s.sweep) { this.fetch(goal, steer); this.gunFirst = false; }
+    else if (!goal && !sit.danger && ward) this.standBy(ward, rock, sit, steer);
 
     // (A beam that fires on release is let go at a rock once it is charged.)
     out.primary = atRock ? !(s.charging?.slot === 'primary' && isHeldReady(s.charging)) : this.mayUse('primary', sit) && this.want('primary', sit);
@@ -578,10 +590,32 @@ export class AIPilot {
     const w = this.world, s = this.ship, far = (t: Point) => w.arena.distance(s, t);
     const [t] = w.transports.filter((one) => one.alive && one.side !== s.side).sort((a, b) => far(a) - far(b)), escort = this.visibleEnemy();
     if (!t || (escort && far(escort) < Math.min(far(t), ESCORT_NEAR))) return null;
-    const { id, x, y, vx, vy, r, angle, side, hp, maxHp, spec: { speed } } = t, someone = w.ships.find((one) => one.side === side)!;
-    return {
-      ...someone, ...AT_REST, id, x, y, vx, vy, r, angle, side, crew: hp, crewMax: maxHp, cfg: { ...someone.cfg, primary: undefined, secondary: undefined, maxSpeed: speed, turnRate: degrees(0), radius: r },
-    };
+    return standIn(w.ships.find((one) => one.side === t.side)!, t, t.side, t.angle, t.spec.speed);
+  }
+
+  /**
+   * The rock to keep off the ship that we protect: the first that will hit it, but for those that a partner is nearer to. It is
+   * fired at as a ship would be.
+   */
+  rockToStop(): Ship | null {
+    const w = this.world, s = this.ship;
+    const rocks = incoming(w), far = (from: Point, { rock }: Incoming) => w.arena.distance(from, rock), others = w.ships.filter((one) => one !== s && one.alive && one.side === s.side);
+    const next = rocks.find((one) => !others.some((o) => far(o, one) < far(s, one))) ?? rocks[0];
+    return next ? standIn(s, next.rock, NOBODY, courseOf(next.rock), speedOf(next.rock)) : null;
+  }
+
+  /**
+   * Keep near the ship that we protect, on the side that the rock comes from, rather than fly out to meet it: it would be past us
+   * before we had turned round. Once it is in range, all that counts is to hit it.
+   */
+  standBy(ward: Ward, rock: Ship | null, sit: Situation, steer: Steering): void {
+    const s = this.ship, { arena } = this.world, guns = SLOTS.map((slot) => s.cfg[slot]).filter(isWeapon).map((ab) => abilityRange(s, ab));
+    if (rock && sit.distance < Math.max(0, ...guns) + rock.r) { steer.thrust &&= sit.distance > sit.preferredRange; return; }
+    const post = rock ? arena.pointFrom(ward, arena.bearing(ward, rock), ward.r + POST_ROOM) : ward, dx = arena.dx(s, post), dy = arena.dy(s, post);
+    const far = hypot(dx, dy), pace = Math.min(1, POST_PACE * Math.max(0, far - POST_SLACK) / Math.max(far, 1)), top = s.cfg.maxSpeed * statMultiplier(s, 'maxSpeedMultiplier') * FETCH_TOP_SPEED;
+    const least = Math.min(1, top / Math.max(far * pace, 1)) * pace, vx = dx * least - s.vx, vy = dy * least - s.vy;
+    if (hypot(vx, vy) > POST_DRIFT) { steer.heading = angleOf(vx, vy); steer.thrust = true; }
+    else steer.thrust = false; // (its nose is on the rock)
   }
 
   /** The enemy that has the wreck on its line, if we can see it: that one before any other. */
@@ -618,8 +652,8 @@ export class AIPilot {
     return arena.pointFrom(body, turned(at, round), Math.max(arena.distance(body, h), body.r + h.r + 2 * WRECK_CLEARANCE) + h.length);
   }
 
-  /** Is what we fight only the stand-in for a transport? */
-  isTransport(enemy: Ship): boolean { return this.world.transports.some((t) => t.id === enemy.id); }
+  /** Is what we fight only the stand-in for a transport, or for a rock? */
+  isTransport(enemy: Ship): boolean { return this.world.transports.some((t) => t.id === enemy.id) || (this.world.wards.length > 0 && this.world.asteroids.some((a) => a.id === enemy.id)); }
 
   sees(enemy: Ship): boolean { return enemy.cloak <= 0 || this.world.arena.distance(this.ship, enemy) <= CLOAK_SPOTTING_RANGE + enemy.r; }
 

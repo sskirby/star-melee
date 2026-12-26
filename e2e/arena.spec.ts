@@ -71,7 +71,8 @@ test('a fight plays at once, other pilots can be picked, and it can be stopped a
   // The chart's button finds an opponent that this one has a fight with. (Two and three never met.)
   await page.locator('#chart > div', { hasText: two.name }).getByRole('button', { name: 'Watch' }).click();
   await expect(names).toHaveText([two.name, one.name]);
-  expect(await colors()).toEqual([right, left].reverse()); // (this fight has them in order)
+  const inOrder = await page.evaluate((id) => window.arenaPlayer!.fight!.seats[0] === id, two.id);
+  expect(await colors()).toEqual(inOrder ? [right, left] : [left, right]); // (a colour goes with the seat, and those two sat the other way round)
   await expect(against.getByRole('button', { name: three.name })).toBeDisabled();
   await expect(page.locator('#chart > div', { hasText: WATCHED.filter((p) => p.maker)[3].name }).getByRole('button')).toHaveCount(0);
 

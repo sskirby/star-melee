@@ -1,0 +1,42 @@
+// Asks a model about many names, some at the same time (README.md).
+
+import { judge, NoVerdict, type Client, type Tokens } from './judge.ts';
+import type { Verdicts } from './score.ts';
+
+/** Names judged at the same time. */
+const AT_ONCE = 8;
+/** After so many requests in a row that brought no answer, the key, the model's name or the network is at fault, and no more are sent. */
+const GIVE_UP = 8;
+
+export interface Asked {
+  verdicts: Verdicts;
+  /** All that was paid for, answers without a verdict included. */
+  tokens: Tokens;
+  /** What went wrong, and with which names. */
+  problems: Map<string, string[]>;
+  /** It stopped before the last name. */
+  gaveUp: boolean;
+}
+
+export async function askAll(client: Client, model: string, names: string[]): Promise<Asked> {
+  const asked: Asked = { verdicts: new Map(), tokens: { input: 0, output: 0 }, problems: new Map(), gaveUp: false };
+  const waiting = [...names];
+  let inARow = 0;
+  const paid = ({ input, output }: Tokens): void => {
+    inARow = 0;
+    asked.tokens.input += input;
+    asked.tokens.output += output;
+  };
+  await Promise.all(Array.from({ length: AT_ONCE }, async () => {
+    for (let name = waiting.shift(); name !== undefined && !asked.gaveUp; name = waiting.shift()) {
+      try {
+        asked.verdicts.set(name, await judge(client, model, name, paid));
+      } catch (error) {
+        const problem = error instanceof Error ? error.message : String(error);
+        asked.problems.set(problem, [...asked.problems.get(problem) ?? [], name]);
+        if (!(error instanceof NoVerdict) && ++inARow >= GIVE_UP) asked.gaveUp = true;
+      }
+    }
+  }));
+  return asked;
+}

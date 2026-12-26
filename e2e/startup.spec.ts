@@ -167,12 +167,14 @@ test.describe('saved tweaks that hang the page', () => {
   });
 
   test('are not suspected when a healthy game is reloaded at once', async ({ page }) => {
-    // No second frame comes before the reload.
+    // The first frame is the wait for a paint, the second the game's own. No other comes before the reload.
     await page.addInitScript(() => {
       const { requestAnimationFrame } = window;
-      window.requestAnimationFrame = (run) => { window.requestAnimationFrame = () => 0; return requestAnimationFrame(run); };
+      let left = 2;
+      window.requestAnimationFrame = (run) => (left-- > 0 ? requestAnimationFrame(run) : 0);
     });
     await start(page, TWEAKS);
+    await page.waitForFunction(() => window.kirbyMelee.played === 1, null, { polling: 100 });
     expect(await page.evaluate(() => sessionStorage.getItem('kirbyMelee.starting'))).toBe('1');
     await page.evaluate(() => { window.kirbyMelee.last = performance.now(); }); // (however slow this machine is)
     await page.reload();

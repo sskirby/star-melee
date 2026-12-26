@@ -7,7 +7,7 @@ import { MIGRATIONS, CONFIG_VERSION, migrateTweaks } from '../src/migrations.ts'
 import type { Migration } from '../src/migrations.ts';
 import type { CampaignPlace, GameConfig, Json } from '../src/types.ts';
 import { rollTheme } from '../src/theme.ts';
-import { memoryStorage } from './helpers.ts';
+import { ability, memoryStorage } from './helpers.ts';
 
 const fsRead = async (path: string) => {
   let text: string;
@@ -874,9 +874,9 @@ test('migration 37: tweaked places of the campaign pay what they do now, but for
 });
 
 test('migration 38: a tweaked list of quests gets the shower that turns into a storm, unless its arena was changed', async () => {
-  const file = 'config/campaign.json', { list } = (await loadConfig(fsRead)).campaign.quests;
+  const file = 'config/campaign.json', list = (await loadConfig(fsRead)).campaign.quests.list.filter((q) => q.id !== 'cold-start');
   const withSetting = (change: (setting: Record<string, unknown>) => object) => list.map((q) => (q.id !== 'shower-season' ? q : { ...q, steps: q.steps.map((s) => (s.fight ? { ...s, fight: { ...s.fight, guards: { ...s.fight.guards, setting: change({ ...s.fight.guards.setting }) } } } : s)) }));
-  const migrated = (quests: object[]) => (migrateTweaks({ [file]: { quests: { list: quests as Json[] } } }, 37).files[file] as unknown as { quests: { list: object[] } }).quests.list;
+  const migrated = (quests: object[]) => (migrateTweaks({ [file]: { quests: { list: quests as Json[] } } }, 37).files[file] as unknown as { quests: { list: { id: string }[] } }).quests.list.filter((q) => q.id !== 'cold-start');
   assert.deepEqual(migrated(withSetting(({ storm: _, ...rest }) => rest)), list);
   const own = withSetting(({ storm: _, ...rest }) => ({ ...rest, asteroids: 5 }));
   assert.deepEqual(migrated(own), own, 'a number of the player\'s own stays, without a storm');
@@ -889,7 +889,7 @@ test('migration 38: a tweaked list of quests gets the shower that turns into a s
 
 test('migration 39: a tweaked list of quests gets the higher pay, except where the player has set another', async () => {
   const file = 'config/campaign.json', { list } = (await loadConfig(fsRead)).campaign.quests;
-  const migrated = (quests: Json[]) => (migrateTweaks({ [file]: { quests: { list: quests } } }, 38).files[file] as unknown as { quests: { list: object[] } }).quests.list;
+  const migrated = (quests: Json[]) => (migrateTweaks({ [file]: { quests: { list: quests } } }, 38).files[file] as unknown as { quests: { list: { id?: string }[] } }).quests.list.filter((q) => q.id !== 'cold-start'); // (a later one adds that)
   const before: Record<string, object[]> = {
     'last-duel': [{ ship: true }, { blueprint: true }], 'borrowed-wings': [{ ship: true }], lifeboat: [{ crew: 30 }, { crew: 5, improvements: 1 }], 'trojan-freighter': [{ weakens: 0.5 }],
     'smugglers-run': [{ metal: 45 }, { blueprints: 1, alarm: 2 }], 'old-friends': [{ ship: true }], 'shower-season': [{ crew: 30 }], egg: [{ ship: true }], 'improbable-cargo': [{ blueprint: true }],
@@ -910,6 +910,24 @@ test('migration 39: a tweaked list of quests gets the higher pay, except where t
   const [{ steps: [, { choose }] }] = migrated([run as unknown as Json]) as (typeof run)[];
   assert.deepEqual(choose![1], run.steps[1].choose![1], 'nor two plans where their own text says one');
   for (const own of [paying((g) => ({ ...g, probes: 1 })), paying(() => ({ crew: 7 })), [{ id: 'egg' }, { id: 'constructor', gives: { ship: true } }, 'egg']]) assert.deepEqual(migrated(own), own);
+});
+
+test('migration 40: tweaked quests of the campaign get the ship to protect', async () => {
+  const file = 'config/campaign.json', { list } = (await loadConfig(fsRead)).campaign.quests, card = list.find((q) => q.id === 'cold-start')!;
+  const { files } = migrateTweaks({ [file]: { quests: { list: list.filter((q) => q !== card) } } } as unknown as Parameters<typeof migrateTweaks>[0], 39);
+  assert.deepEqual((await loadConfig(tweakedReadJson(fsRead, files))).campaign.quests.list.at(-1), card);
+  assert.deepEqual(migrateTweaks(files, 39).files, files, 'and those that have it keep their own');
+});
+
+test('migration 41: drones with a fraction of a crew get a whole one, at least 1, which the game takes', async () => {
+  const carrier = 'config/ships/bastion_carrier.json', own = 'config/ships/mine.json';
+  const { files } = migrateTweaks({ [carrier]: { secondary: { droneCrew: 1.5, count: 3 } }, [own]: { primary: { droneCrew: 0.2 }, crew: 9 } }, 40);
+  assert.deepEqual(files, { [carrier]: { secondary: { droneCrew: 2, count: 3 } }, [own]: { primary: { droneCrew: 1 }, crew: 9 } });
+  const { ships } = await loadConfig(tweakedReadJson(fsRead, { [carrier]: files[carrier] }));
+  assert.equal(ability(ships.find((x) => x.id === 'bastion_carrier')!, 'secondary', 'summon').droneCrew, 2);
+  await assert.rejects(loadConfig(tweakedReadJson(fsRead, { [carrier]: { secondary: { droneCrew: 1.5 } } })), /droneCrew/);
+  const rules = 'config/campaign.json', signatures = (droneCrew: number): Json => [{ ship: 'bastion_carrier', name: 'More', description: 'More', change: { crew: 9.5, secondary: { type: 'summon', droneCrew } } }, { ship: 'mire_leech' }];
+  assert.deepEqual(migrateTweaks({ [rules]: { signatures: signatures(2.5) } }, 40).files, { [rules]: { signatures: signatures(3) } });
 });
 
 test('keys saved as a tweak become the player\'s own, as they were, but not from someone else\'s file', () => {
