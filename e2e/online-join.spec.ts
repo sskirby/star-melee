@@ -299,10 +299,25 @@ test.describe('on a phone', () => {
     const tapAt = async ({ x, y }: { x: number; y: number }, later: number) => { await page.evaluate((later) => { (window as unknown as { at: number }).at += later; }, later); await page.touchscreen.tap(x, y); };
     const online = () => page.evaluate(() => { const g = window.kirbyMelee; if (g.overlay === 'online') g.leaveOnline(); g.connectOnline({ send() {}, close() {} } as unknown as NetLink, 1, 'TEST'); g.touchUi = true; g.render(); });
     const show = (what: (g: Window['kirbyMelee']) => void) => page.evaluate(`(${what})(window.kirbyMelee); window.kirbyMelee.render()`);
+    // A fight that stands still for want of the other side.
+    const waiting = async (box: boolean) => {
+      await online();
+      await page.evaluate((box) => {
+        const g = window.kirbyMelee;
+        g.state = 'playing';
+        g.setOverlay(null);
+        Object.defineProperty(g.online!, 'longStalled', { value: true });
+        g.netWaiting = () => !!g.online;
+        g.waitMenu = box;
+        g.render();
+      }, box);
+    };
     const ways: [string, () => Promise<unknown>][] = [
       ['#btn-leave', online],
       ['#btn-online-cancel', () => page.locator('#btn-online').tap()],
       ['#btn-parted-menu', () => show((g) => { g.startMatch(); g.stayBehind('Gone.'); })],
+      ['#btn-wait-leave', () => waiting(false)],
+      ['#btn-wait-leave', () => waiting(true)], // the one in the box with Keep waiting
       ['#btn-quit', () => show((g) => { g.startMatch(); g.togglePause(); })],
     ];
     for (const [button, open] of ways) {

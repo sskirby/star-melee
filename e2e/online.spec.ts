@@ -463,7 +463,7 @@ test('while the other player\'s game has gone quiet, the ships standing still ma
     r.composer.render = () => {}; // (the scene is worked out, but not sent to the software GPU)
     k.setRendering(true);
     const heard = () => k.sound.loops.size;
-    while (!k.online!.stalled) k.tick(1 / 60);
+    while (!k.online!.pace.stalled) k.tick(1 / 60);
     for (let i = 0; i < 6; i++) k.tick(1 / 60);
     const hiccup = heard();
     for (let i = 0; i < 60; i++) k.tick(1 / 60);
@@ -482,7 +482,7 @@ test('while the other player\'s game has gone quiet, the ships standing still ma
   await host.page.evaluate(() => window.kirbyMelee.setRendering(true));
   let played = 0;
   for (let s = 0; s < 3; s++) {
-    await host.page.evaluate(() => { const k = window.kirbyMelee; for (let i = 0; i < 200 && !(k.online!.stalled > k.config.net.waitingNoticeSeconds); i++) k.tick(1 / 60); });
+    await host.page.evaluate(() => { const k = window.kirbyMelee; for (let i = 0; i < 200 && !(k.online!.pace.stalled > k.config.net.waitingNoticeSeconds); i++) k.tick(1 / 60); });
     const before = await at();
     expect(before.waiting).toBe(true);
     await guest.page.evaluate(() => { for (let i = 0; i < 15; i++) window.kirbyMelee.tick(1 / 60); });
@@ -543,10 +543,10 @@ test('the notice about a silent opponent stands on the pause screen where it cov
       expect(notice.x).toBeGreaterThanOrEqual(left.x + left.width);
       expect(notice.x + notice.width).toBeLessThanOrEqual(right.x);
     }
-    await h.evaluate(() => { const k = window.kirbyMelee; k.online!.stalled = k.online!.waitShown = 0; k.live = ''; k.render(); }); // the guest's keys came
+    await h.evaluate(() => { const k = window.kirbyMelee; k.online!.pace.stalled = k.online!.pace.waitShown = 0; k.live = ''; k.render(); }); // the guest's keys came
     await expect(wait).toHaveCount(0);
     expect(await box('#btn-resume')).toEqual(resume);
-    await h.evaluate(() => { window.kirbyMelee.online!.stalled = 5; });
+    await h.evaluate(() => { window.kirbyMelee.online!.pace.stalled = 5; });
   }
   await silentFor(5);
   await h.click('#btn-stop-waiting'); // not enough
@@ -678,7 +678,7 @@ test('flying by touch online: no Leave button among the controls, and the button
 
   // An opponent gone quiet can't be asked for a pause, so leaving is offered up with that notice, clear of the thumbs.
   await expect(g.locator('#btn-wait-leave')).toHaveCount(0);
-  const stall = (page: Page, stalled: number) => page.evaluate((stalled) => { const k = window.kirbyMelee; Object.assign(k.online!, { waitShown: stalled, stalled }); k.render(); }, stalled);
+  const stall = (page: Page, stalled: number) => page.evaluate((stalled) => { const k = window.kirbyMelee; Object.assign(k.online!.pace, { waitShown: stalled, stalled }); k.render(); }, stalled);
   await stall(g, 1);
   await expect(g.locator('#net-wait')).toBeVisible();
   await expect(g.locator('#btn-wait-leave')).toHaveCount(0); // it may be a mere hiccup

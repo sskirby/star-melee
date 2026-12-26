@@ -1797,7 +1797,7 @@ test('a host whose guest has gone silent mid-match sees how long is left, and ca
   const s = r.host.online!;
   r.pass(3);
   assert.equal(s.givesUpIn, null, 'still heard from');
-  s.stalled = 0;
+  s.pace.stalled = 0;
   r.guestLink.loses = () => true;
   s.stopWaiting();
   assert.equal(r.host.online, s, 'not while the match runs');
@@ -1810,7 +1810,7 @@ test('a host whose guest has gone silent mid-match sees how long is left, and ca
   r.settle();
   for (let i = 0; i < 8; i++) r.host.tick(0.5); // (it plays on for a second, and then waits)
   assert.ok(s.mayStopWaiting);
-  r.guest.online!.stalled = s.stalled;
+  r.guest.online!.pace.stalled = s.pace.stalled;
   assert.equal(r.guest.online!.mayStopWaiting, false, 'only the host has a room to go back to');
   s.stopWaiting();
   assert.deepEqual([r.host.online!.waiting, r.host.awaiting], [true, { reason: 'You stopped waiting for your opponent.', broker: 'back' }]);
@@ -1827,7 +1827,7 @@ test('an opponent whose page runs only once a second is one long wait, which end
       r.host.tick(1 / 60);
       if (!slow || i === 0) r.guest.tick(slow ? 1 : 1 / 60);
       r.settle();
-      shown.push(s.waitShown > 0);
+      shown.push(s.pace.waitShown > 0);
     }
   };
   second(false);
