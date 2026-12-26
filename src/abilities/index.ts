@@ -2,7 +2,7 @@
 // what one provides). To add an ability type: write src/abilities/<type>.ts, add
 // its interface to the Ability union in src/types.ts and its kind to ABILITIES
 // below, then make the simulation carry it out (useAbility in src/sim/abilities.ts) and
-// the computer pilot use it (want in src/ai.ts). Both fail to type-check until they do.
+// the computer pilot use it (a file in src/ai/, listed in src/ai/rules.ts). Both fail to type-check until they do.
 
 import { projectile } from './projectile.ts';
 import { beam } from './beam.ts';

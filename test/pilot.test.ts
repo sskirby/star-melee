@@ -6,6 +6,8 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { World } from '../src/sim.ts';
 import { AIPilot } from '../src/ai.ts';
+import { bombsUs, flightTime, willTrip } from '../src/ai/projectile.ts';
+import { incoming, shieldStops } from '../src/ai/threats.ts';
 import { ABILITY_TYPES } from '../src/abilities/index.ts';
 import { ability } from './helpers.ts';
 import { config, still, byId, duel, ships, withAbility, hold, weightless, seated } from './arena.ts';
@@ -669,7 +671,7 @@ test('the forecast of where a nova goes off agrees with the simulation, whatever
   // (No proximity trigger: a bomb that trips waits until it can't catch us, so it is not forecast.)
   const { proximity: _, ...explode } = ability(byId('nova_ascendant'), 'secondary', 'projectile').explode!;
   const nova = withAbility('nova_ascendant', 'secondary', { inheritFraction: 0.5, explode }), ab = ability(nova, 'secondary', 'projectile');
-  const reach = ab.explode!.radius + nova.radius + 60; // how near it may go off: OWN_BLAST_ROOM in src/ai.ts
+  const reach = ab.explode!.radius + nova.radius + 60; // how near it may go off: OWN_BLAST_ROOM in src/ai/projectile.ts
   const seen = { holds: 0, throws: 0 };
   for (let seed = 1; seed <= 900; seed++) {
     const { w, s, t } = scene(nova), rng = makeRng(seed);
@@ -681,7 +683,7 @@ test('the forecast of where a nova goes off agrees with the simulation, whatever
     Object.assign(t, { vx: between(-150, 150), vy: between(-150, 150), angle: w.arena.bearing(s, t) });
     if (seed % 3 === 0) shotAhead(between(150, 500), between(300, 900))({ w, s, t });
     if (seed % 3 === 1) w.spawnAsteroid({ ...w.arena.pointFrom(s, s.angle, between(150, 500)), vx: between(-90, 90), vy: between(-90, 90), r: 25 });
-    const holds = new AIPilot(w, s).bombsUs(ab, t);
+    const holds = bombsUs(new AIPilot(w, s), ab, t);
     s.energy = 99;
     assert.ok(w.useAbility(s, 'secondary'));
     const bomb = w.projectiles.find((p) => p.look === 'nova')!;
@@ -708,7 +710,7 @@ test('the forecast of where a nova goes off has decoys fall, but not other drone
     s.y = 300;
     both(enemyAt(420), droneAt(250, type))(at);
     Object.assign(w.drones[0], { x: s.x + 250, y: s.y - 5, vx: 0, vy: 0, r: 15 });
-    return new AIPilot(w, s).bombsUs(ability(s.cfg, 'secondary', 'projectile'), t);
+    return bombsUs(new AIPilot(w, s), ability(s.cfg, 'secondary', 'projectile'), t);
   };
   assert.deepEqual([held('fighter'), held('decoy')], [false, true]);
 });
@@ -719,7 +721,7 @@ test('the forecast of where a bomb goes off stays short, however long the bomb l
   let moves = 0;
   const { w, s, t } = at, integrate = w.integrate.bind(w);
   w.integrate = (...args) => { moves++; integrate(...args); };
-  new AIPilot(w, s).bombsUs(ability(lasting, 'secondary', 'projectile'), t);
+  bombsUs(new AIPilot(w, s), ability(lasting, 'secondary', 'projectile'), t);
   assert.ok(moves > 0 && moves < 2000, String(moves));
 });
 
@@ -1106,11 +1108,11 @@ test('every forecast of where a ship falls counts the harder pull on a fall in t
   // Its own fall.
   assert.deepEqual(asked(at(-300, 350, 300, -120, 0), at(0, 1200, 0, 0, 0), (p) => p.fallsIn()), [false, true]);
   // Whether its bomb catches it: it falls away from the bomb, or the enemy falls out of the bomb's way.
-  assert.deepEqual(asked(at(18, 253, -20, 0, 330), at(200, 709, 0, 0, 90), (p, e, bomb) => p.bombsUs(bomb, e)), [true, false]);
-  assert.deepEqual(asked(at(100, 472, 0, 0, 265), at(-18, 240, 60, 0, -90), (p, e, bomb) => p.bombsUs(bomb, e)), [true, false]);
+  assert.deepEqual(asked(at(18, 253, -20, 0, 330), at(200, 709, 0, 0, 90), (p, e, bomb) => bombsUs(p, bomb, e)), [true, false]);
+  assert.deepEqual(asked(at(100, 472, 0, 0, 265), at(-18, 240, 60, 0, -90), (p, e, bomb) => bombsUs(p, bomb, e)), [true, false]);
   // Whether the bomb trips near the enemy: the enemy falls away, or its own fall clears the bomb in time.
-  assert.deepEqual(asked(at(300, 573, 0, 0, 245), at(-2, 264, 20, 0, -90), (p, e, bomb) => p.willTrip(bomb, e)), [true, false]);
-  assert.deepEqual(asked(at(42, 296, 20, 0, 115), at(150, 446, 0, 0, 90), (p, e, bomb) => p.willTrip(bomb, e)), [false, true]);
+  assert.deepEqual(asked(at(300, 573, 0, 0, 245), at(-2, 264, 20, 0, -90), (p, e, bomb) => willTrip(p, bomb, e)), [true, false]);
+  assert.deepEqual(asked(at(42, 296, 20, 0, 115), at(150, 446, 0, 0, 90), (p, e, bomb) => willTrip(p, bomb, e)), [false, true]);
 });
 
 test('a ship that cannot turn at all does not hang the computer pilot', () => {
@@ -1160,7 +1162,7 @@ test('the computer pilot reacts to a shot that will hurt it, not to one that wil
     w.useAbility(t, 'primary');
     assert.equal(w.projectiles.length, 1);
     Object.assign(w.projectiles[0], { x: s.x + 200, y: s.y + s.r + clear, vx: -400, vy: 0 }, plain, extra);
-    return pilot.incoming(1);
+    return incoming(pilot, 1);
   };
   assert.equal(threat(-s.r), true, 'dead on');
   assert.equal(threat(0), true, 'clipping the hull');
@@ -1187,11 +1189,11 @@ test('the computer pilot knows when a nova that waits for its owner to get clear
   const thrown = (distance: number, patch: object = {}) => {
     const { w, s, t } = duel('nova_ascendant', 'dominion_wedge', { aCfg: withAbility('nova_ascendant', 'secondary', patch), rules: weightless });
     t.x = s.x + distance;
-    const expected = new AIPilot(w, s).flightTime(ability(s.cfg, 'secondary', 'projectile'), t);
+    const expected = flightTime(new AIPilot(w, s), ability(s.cfg, 'secondary', 'projectile'), t);
     w.step([{ secondary: true }]);
     const bomb = w.projectiles[0], pilot = new AIPilot(w, t);
     hold(w, 0.3, [{}], s, t);
-    const from = w.time, stops = (shield: number) => { t.shield = shield; const is = pilot.shieldStops(bomb); t.shield = 0; return is; };
+    const from = w.time, stops = (shield: number) => { t.shield = shield; const is = shieldStops(pilot, bomb); t.shield = 0; return is; };
     const [short, long] = [stops(0.3), stops(2)];
     while (t.crew === t.cfg.crew) hold(w, w.dt, [{}], s, t);
     return { expected, took: w.time, left: w.time - from, short, long };
@@ -1209,12 +1211,12 @@ test('the computer pilot knows when a nova that waits for its owner to get clear
   const { w, s, t } = duel('nova_ascendant', 'dominion_wedge', { rules: weightless });
   const nova = ability(s.cfg, 'secondary', 'projectile');
   t.x = 600;
-  assert.ok(new AIPilot(w, s).flightTime({ ...nova, fuse: true }, t) > new AIPilot(w, s).flightTime(nova, t) + 0.5, 'a timer takes no notice of the trigger');
+  assert.ok(flightTime(new AIPilot(w, s), { ...nova, fuse: true }, t) > flightTime(new AIPilot(w, s), nova, t) + 0.5, 'a timer takes no notice of the trigger');
 });
 
 test('the forecast that a nova will trip on the enemy knows the central body and the time it takes to arm', () => {
   const { w, s, t } = duel('nova_ascendant', 'dominion_wedge', { rules: weightless }), { r } = w.centralBody;
-  const nova = ability(s.cfg, 'secondary', 'projectile'), trips = (ab = nova) => new AIPilot(w, s).willTrip(ab, t);
+  const nova = ability(s.cfg, 'secondary', 'projectile'), trips = (ab = nova) => willTrip(new AIPilot(w, s), ab, t);
   /** We are to the left of the central body, this high, and the enemy is beyond it, 150 higher. */
   const across = (y: number) => { Object.assign(s, { x: -r - 150, y }); Object.assign(t, { x: s.x + 450, y: y + 150 }); };
   across(r + 60);

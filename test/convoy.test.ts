@@ -4,6 +4,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { teamSeats } from '../src/seats.ts';
 import { AIPilot } from '../src/ai.ts';
+import { willTrip } from '../src/ai/projectile.ts';
 import { sendHelp } from '../src/ark-help.ts';
 import { radians } from '../src/angles.ts';
 import { Campaign, parseCampaign } from '../src/campaign.ts';
@@ -219,7 +220,7 @@ test('a computer pilot aims its bomb at a transport as one that doesn\'t fall', 
     w.arena.place(me, t.x - 500, t.y);
     Object.assign(me, { vx: 0, vy: 0, angle: radians(0) });
     const at = pilot.transportToStop()!;
-    return pilot.willTrip(bomb, transport ? at : { ...at, id: -1 });
+    return willTrip(pilot, bomb, transport ? at : { ...at, id: -1 });
   });
   assert.deepEqual(trips, [false, true]);
 });
