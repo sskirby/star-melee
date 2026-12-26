@@ -264,7 +264,7 @@ export class CampaignMode extends GameMode {
   }
 
   held(action: HeldAction): void {
-    if (isBuild(action)) this.onMap((c) => { if (c.build(shipToBuild(action))) this.game.shipBuilt(); });
+    if (isBuild(action)) this.onMap((c) => { if (!c.build(shipToBuild(action))) return null; this.game.shipBuilt(); return c.board(); });
     else if (action === 'newCampaign') this.startNew();
     else if (action === 'retreat') this.retreat();
     else if (action === 'endTurn') this.onMap(END_TURN.run);

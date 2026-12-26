@@ -364,7 +364,7 @@ export function outcomeText(came: Outcome | DominionNews, shipById: (id: string)
       came.came && outcomeText(came.came, shipById, questsAll),
     ].filter(Boolean).join(' ');
   }
-  const { metal, crew, blueprints, lost, scanned = [], offer, joined = [], weakened, quests = [], swung, blocked, through, probe, met, chasers = [], saved, aces = [], gone = [], gotOut = [], fitted = [], plans = [], convoy, noShipFor, uncovered, slowed, probes, swapped, rival, told, trial, towedOff } = came;
+  const { metal, crew, blueprints, lost, scanned = [], offer, joined = [], weakened, quests = [], swung, blocked, through, probe, met, chasers = [], saved, aces = [], gone = [], gotOut = [], boarded = [], fitted = [], plans = [], convoy, noShipFor, uncovered, slowed, probes, swapped, rival, told, trial, towedOff } = came;
   const names = (ids: string[]) => listed(ids.map((id) => shipById(id)?.name ?? id)), goods = goodsText({ metal, crew });
   return [
     through && (through === 'gate' ? 'The ark came out of the other gate.' : 'The ark came out of another black hole.'),
@@ -399,9 +399,10 @@ export function outcomeText(came: Outcome | DominionNews, shipById: (id: string)
     offer && 'There is an improvement to choose for one of your blueprints.',
     lost.length > 0 && `You lost the ${names(lost)}.`,
     gone.length > 0 && `${listed(gone)} won\'t come home.`,
-    ...gotOut.map(({ name, ship }) => `${name} got home in a pod, and ${ship ? `flies the ${names([ship])} now` : 'waits for a ship'}.`),
     saved && `The sick bay saved ${saved} of the crew.`,
     ...aces.map(({ id, name, wins }) => (wins ? `${name} has won ${wins} battles, and gets another perk.` : `The ${names([id])} is an ace now: ${name}.`)),
+    ...gotOut.filter((name) => !boarded.some((b) => b.name === name)).map((name) => `${name} got home in a pod.`),
+    ...boarded.map(({ id, name }) => `${name} ${gotOut.includes(name) ? 'got home in a pod, and ' : ''}flies the ${names([id])} now.`),
     noShipFor && `${noShipFor === 1 ? 'An ace pilot was' : `${noShipFor} ace pilots were`} aboard, but you have no ship without one.`,
   ].filter(Boolean).join(' ');
 }

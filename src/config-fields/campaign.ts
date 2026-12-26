@@ -118,7 +118,7 @@ export const CAMPAIGN_DOCS: FileDocs = {
     'refits[].unseen': 'The Dominion\'s ships see the ark from this many hexes less, but always from beside it (patrols.sight).',
     'refits[].soonerAces': 'How many wins less a ship needs to be an ace, but always one.',
     'refits[].saves': 'The part of the crew lost in a battle that comes back to the ark (0.5 is half).',
-    'refits[].pods': 'How likely an ace whose ship is lost is to get home (0.5 is every other time). They keep their name, wins and perks, and take over the first ship without an ace.',
+    'refits[].pods': 'How likely an ace whose ship is lost is to get home (0.5 is every other time). They keep their name, wins and perks, and take over a ship without an ace.',
     platforms: 'Armed platforms that circle a world and fight for the guards of the Dominion (places[].options[].guards.platforms). They aim for a while, along a line that all can see, and then fire a heavy beam. A battle is won without beating them.',
     'platforms.radius': 'How big one is.',
     'platforms.hp': 'How much damage it takes.',

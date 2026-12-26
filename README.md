@@ -420,7 +420,7 @@ campaign has a new map. It is saved in the browser after every step, and goes on
 - **A vault** is in some galaxies, older than the Dominion. It lends you a ship for one duel with another just like it, so none of yours is at stake. Pass, and you pick an improvement
   for a blueprint: a signature that only its ship can have, or another that changes how a ship plays. Fail, and it shuts for good.
 - **Aces** are ships that have been in three battles you won. They get a name of their own, and you pick one of three perks for them, another at six wins and a third at ten.
-  All that is lost with the ship, unless the ark has **escape pods**: then an ace has an even chance to get home, and takes over the first ship without one.
+  All that is lost with the ship, unless the ark has **escape pods**: then an ace has an even chance to get home, and takes over a ship without one.
 - **Quests** come from calls for help on the map. Go there to hear what it is about, and take it on if you like: a hex to reach, a duel, a ship to lend, a choice at the end.
   You can have two at a time, and each has to be done within a few turns. Its hex is marked **!** on the map.
 - **Battles** begin with one ship of your fleet at a time, the first of it, which you fly yourself unless you leave it to your crew. A second and a third **launch bay**, bought with metal,

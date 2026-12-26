@@ -13,7 +13,7 @@ import { shipTrade } from './rival.ts';
 import { listed } from './util.ts';
 import { Icon } from './gauntlet-ui.tsx';
 import { sameHex } from './hex.ts';
-import { cardOf, lookAt, questsOf, questText, roundsOf, stepOf } from './quests.ts';
+import { cardOf, lookAt, nothing, questsOf, questText, roundsOf, stepOf } from './quests.ts';
 import { canGraft, type Improvement } from './improvements.ts';
 import { scoreText } from './teams.ts';
 import { Badge, Button, Card, CardList, cx, Detail, Hint, HoldButton, isAgain, ListHeading, Panel, playerColor, SwitchButton, SwitchRow, useKeysTakeFocus, type Click } from './ui-kit.tsx';
@@ -81,7 +81,7 @@ function campaignNews(g: Game): string {
   const c = g.campaign.run;
   if (!c) return '';
   if (g.campaign.list === 'ace' && c.newAce) return [g.campaign.improvedNow, news(g), aceText(c, c.newAce.ship), ...c.newAce.perks.map((one) => `${one.name}: ${one.description}.`)].filter(Boolean).join(' ');
-  if (g.campaign.list === 'ships') return `Build ships. ${buildText(c)}`;
+  if (g.campaign.list === 'ships') return `Build ships. ${buildText(g, c)}`;
   if (g.campaign.list === 'ark') return [g.campaign.improvedNow, news(g), arkText(c), ...c.knownRefits.filter((one) => !c.refits.includes(one)).map((one) => `${one.name}, ${one.metal} metal: ${partText(c, one)}.`)].filter(Boolean).join(' ');
   if (g.campaign.list === 'market' && marketOf(c)) return [news(g), marketNews(c)].filter(Boolean).join(' ');
   if (g.campaign.list === 'rival' && shipTrade(c)) return `${tradeText(c)} Your ships: ${listed(c.state.fleet.map((f) => c.builtAs(f).name))}.`;
@@ -374,7 +374,11 @@ function FleetCard({ g, c, f, role, at }: MapProps & { f: FleetShip; role: strin
     </Card>);
 }
 
-const buildText = ({ ark: { docks }, state: { fleet, metal, crew } }: Campaign) => `${fleet.length >= docks ? 'All docks are taken.' : `${docks - fleet.length} of ${docks} docks are free.`} You have ${goodsText({ metal, crew }) || 'nothing left'}.`;
+/** How many docks are free (which the row of docks shows too), or that an ace who waited has the ship just built, in no more lines than that. */
+const buildText = (g: Game, { ark: { docks }, state: { fleet, metal, crew } }: Campaign) => {
+  const { news } = g.campaign, boarded = news && 'boarded' in news && outcomeText({ ...nothing(), boarded: news.boarded }, (id) => g.shipById(id), []);
+  return `${boarded || (fleet.length >= docks ? 'All docks are taken.' : `${docks - fleet.length} of ${docks} docks are free.`)} You have ${goodsText({ metal, crew }) || 'nothing left'}.`;
+};
 
 /** How long a new ship takes to its dock, in ms: until the clunk of its sound (dockShip in config/sound.json). */
 const DOCKING_MS = 500;
@@ -424,7 +428,7 @@ function BuildList({ g, c }: MapProps) {
     <>
       <div className="flex items-center justify-between gap-2"><h2 className="m-0 text-xl phone:text-md">Build ships</h2><Button id="map-build-done" onClick={() => g.campaign.showList(null)}>Done</Button></div>
       {/* (Two lines high whatever it says, and the rows and buttons below as large as they get: what is under the mouse stays there as the ark runs out.) */}
-      <p className="m-0 min-h-[2.8em] text-sm opacity-75 phone:text-2xs">{buildText(c)}</p>
+      <p className="m-0 min-h-[2.8em] text-sm opacity-75 phone:text-2xs">{buildText(g, c)}</p>
       <Docks g={g} c={c} />
       <CardList className="m-0 flex-none list-none overflow-visible p-0">
         {ships.map((s) => {
