@@ -16,7 +16,7 @@ import { sameHex } from './hex.ts';
 import { cardOf, lookAt, questsOf, questText, roundsOf, stepOf } from './quests.ts';
 import { canGraft, type Improvement } from './improvements.ts';
 import { scoreText } from './teams.ts';
-import { Badge, Button, Card, CardList, cx, Detail, Hint, HoldButton, ListHeading, Panel, playerColor, SwitchButton, SwitchRow, useKeysTakeFocus } from './ui-kit.tsx';
+import { Badge, Button, Card, CardList, cx, Detail, Hint, HoldButton, isAgain, ListHeading, Panel, playerColor, SwitchButton, SwitchRow, useKeysTakeFocus, type Click } from './ui-kit.tsx';
 import type { Campaign, FleetShip } from './campaign.ts';
 import type { Game } from './main.ts';
 import type { GauntletUpgrade, KeyCode, ShipConfig } from './types.ts';
@@ -30,13 +30,6 @@ type MapProps = GameProps & { c: Campaign };
 
 /** Milliseconds in which nobody can have read what has come up. */
 const TOO_SOON = 400;
-/** The most time between the two clicks of a double one, and how far apart they may be, in pixels: a finger doesn't come down twice in quite the same place. */
-const DOUBLE = { ms: 500, px: 30 };
-/** A click with the mouse or a finger: where, when, and what `there` was at that spot before it did anything. */
-interface Click<T> { x: number; y: number; at: number; there: T }
-/** Is this the second click of a double one, or the third of three? (`detail` counts them by the system's own idea of a double click, and is 0 for a key.) */
-const isAgain = (e: MouseEvent, last: Click<unknown> | null): last is NonNullable<typeof last> =>
-  !!last && e.detail > 0 && (e.detail > 1 || e.timeStamp - last.at < DOUBLE.ms) && Math.hypot(e.clientX - last.x, e.clientY - last.y) < DOUBLE.px;
 
 /** A ship's picture, or room for it until it is drawn. */
 const ShipPicture = ({ g, s, className }: GameProps & { s: ShipConfig; className: string }) => {
@@ -108,19 +101,29 @@ const OPENERS: Record<List, string> = { ships: 'map-build', ark: 'map-ark', ace:
  * The map's panel starts at its top for another hex or list, and not where the last one was scrolled to. Where the focus goes:
  * a button that opens or closes a list of the panel goes as it does so, and so does one that picks something from it. If it had
  * the focus, that goes to the list's first button, which closes it, or back to the button that opened it. (A mouse gives no
- * button the focus: see mountUi.) Where that one has gone too, "Build ships" is as good: from nowhere, Enter would end the turn.
- * (A probe's panel only gives it back: Space is to send the probe, and a second Enter is not.)
+ * button the focus: see mountUi.) Where that one has gone too, and for a button that goes as it is pressed, such as "Move here",
+ * "Build ships" is as good: from nowhere, Enter would end the turn, and the next button in line may start a battle.
+ * (A probe's panel only gives it back, to who keeps the probe by key: Space is to send it, and a second Enter is not. Not once
+ * it is sent, as Space may still be down.)
  */
 function usePanel(g: Game) {
-  const panel = useRef<HTMLElement>(null), list: List | null = g.campaign.list ?? (g.campaign.improving !== null ? 'improvements' : g.campaign.probing ? 'probe' : null), was = useRef(list);
+  const panel = useRef<HTMLElement>(null), list: List | null = g.campaign.list ?? (g.campaign.improving !== null ? 'improvements' : g.campaign.probing ? 'probe' : null), was = useRef(list), forProbe = useRef<number>(null);
   const had = panel.current?.contains(document.activeElement) ? document.activeElement : null; // (before this is drawn)
-  const showing = g.campaign.run && `${list} ${g.campaign.cursor.row} ${g.campaign.cursor.col}`;
+  const c = g.campaign.run, showing = c && `${list} ${g.campaign.cursor.row} ${g.campaign.cursor.col}`, ark = c?.state.ark;
+  const shown = useRef({ showing, ark });
   useLayoutEffect(() => { panel.current?.scrollTo(0, 0); }, [showing]); // (before the focus moves, which scrolls to where it goes)
   useLayoutEffect(() => {
     const closed = list ? null : was.current;
     was.current = list;
-    if (!had || had.isConnected || list === 'probe' || !(list || closed)) return;
-    const to = closed ? document.getElementById(OPENERS[closed]) ?? document.getElementById(OPENERS.ships) : panel.current?.querySelector('button');
+    const elsewhere = shown.current.showing !== showing && shown.current.ark === ark; // (a hole in space or a star in the way takes the ark to another hex than the one it was sent to, and the panel with it)
+    shown.current = { showing, ark };
+    const gone = !!had && !had.isConnected;
+    if (list === 'probe') { if (gone) forProbe.current = c!.probes.left; return; }
+    const back = forProbe.current === c?.probes.left && document.activeElement === document.body && !document.documentElement.dataset.pointer;
+    forProbe.current = null;
+    // (Another hex has buttons of its own: whoever goes there by the map's keys goes on with those.)
+    if (!(gone || back) || (!list && !closed && elsewhere)) return;
+    const to = list ? panel.current?.querySelector('button') : (closed && document.getElementById(OPENERS[closed])) ?? document.getElementById(OPENERS.ships);
     to?.focus();
   });
   return panel;
@@ -150,7 +153,7 @@ function CampaignScreen({ g }: GameProps) {
       <TopBar g={g} c={c} />
       <div className="flex min-h-0 flex-1 max-[720px]:flex-col phone:flex-row!">
         <GalaxyMap g={g} c={c} />
-        <aside ref={panel} id="map-panel" onClickCapture={(e) => { if (!mayClick(e)) e.stopPropagation(); }} className="flex w-[340px] flex-none flex-col gap-3 overflow-y-auto border-l border-line bg-panel px-4 pt-3 pb-14 max-[720px]:h-1/2 max-[720px]:w-auto max-[720px]:border-t max-[720px]:border-l-0 phone:h-auto! phone:w-[270px]! phone:gap-2 phone:border-t-0! phone:border-l! phone:px-3 phone:pt-2 phone:text-xs">
+        <aside ref={panel} id="map-panel" onClickCapture={(e) => { if (!mayClick(e)) e.stopPropagation(); }} className="flex w-[340px] flex-none flex-col gap-3 overflow-y-auto border-l border-line bg-panel px-4 pt-3 pb-14 scroll-pb-14 max-[720px]:h-1/2 max-[720px]:w-auto max-[720px]:border-t max-[720px]:border-l-0 phone:h-auto! phone:w-[270px]! phone:gap-2 phone:border-t-0! phone:border-l! phone:px-3 phone:pt-2 phone:text-xs">
           {g.campaign.list === 'ships' ? <BuildList g={g} c={c} /> : g.campaign.list === 'ark' ? <ArkList g={g} c={c} /> : g.campaign.list === 'ace' && c.newAce ? <AcePanel g={g} c={c} /> : g.campaign.list === 'market' && marketOf(c) ? <MarketPanel g={g} c={c} /> : g.campaign.list === 'rival' && shipTrade(c) ? <TradePanel g={g} c={c} /> : g.campaign.improving !== null && c.choices.length > 0 ? <ImproveList g={g} c={c} /> : g.campaign.probing ? <ProbePanel g={g} c={c} /> : <HexPanel g={g} c={c} />}
         </aside>
       </div>
@@ -241,7 +244,7 @@ function HexPanel({ g, c }: MapProps) {
         <p className="m-0 mt-0.5">{text}</p>
         {facts.length > 0 && (
           <dl className="m-0 mt-2 grid grid-cols-[auto_1fr] gap-x-3 gap-y-1 text-sm phone:mt-1 phone:text-2xs">
-            {facts.map(([what, is]) => <div key={what} className="contents"><dt className="opacity-70">{what}</dt><dd className="m-0">{is}</dd></div>)}
+            {facts.map(([what, is], i) => <div key={i} className="contents"><dt className="opacity-70">{what}</dt><dd className="m-0">{is}</dd></div>)}
           </dl>)}
         {ships.length > 0 && (
           <ul aria-label="Ships there" className="m-0 mt-2 flex list-none flex-wrap gap-1.5 p-0 phone:mt-1">

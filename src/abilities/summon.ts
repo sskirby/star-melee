@@ -2,7 +2,7 @@
 
 import { degrees, type Degrees } from '../angles.ts';
 import { defineAbility, type CardRow } from './kind.ts';
-import type { AbilityBase, Count, NonNegative, Positive } from '../types.ts';
+import type { AbilityBase, Count, NonNegative, Positive, PositiveWhole } from '../types.ts';
 import type { StatMultipliers } from './buff.ts';
 
 export type DroneType = 'fighter' | 'leech' | 'swarmer' | 'boarder' | 'limpet' | 'decoy';
@@ -15,7 +15,7 @@ export interface SummonAbility extends AbilityBase {
   drone: DroneType;
   count: Count;
   maxActive: Count;
-  droneCrew: Positive;
+  droneCrew: PositiveWhole;
   droneLifetime: NonNegative;
   droneRadius: Positive;
   speed: number;

@@ -7,7 +7,7 @@ import { MIGRATIONS, CONFIG_VERSION, migrateTweaks } from '../src/migrations.ts'
 import type { Migration } from '../src/migrations.ts';
 import type { CampaignPlace, GameConfig, Json } from '../src/types.ts';
 import { rollTheme } from '../src/theme.ts';
-import { memoryStorage } from './helpers.ts';
+import { ability, memoryStorage } from './helpers.ts';
 
 const fsRead = async (path: string) => {
   let text: string;
@@ -917,6 +917,17 @@ test('migration 40: tweaked quests of the campaign get the ship to protect', asy
   const { files } = migrateTweaks({ [file]: { quests: { list: list.filter((q) => q !== card) } } } as unknown as Parameters<typeof migrateTweaks>[0], 39);
   assert.deepEqual((await loadConfig(tweakedReadJson(fsRead, files))).campaign.quests.list.at(-1), card);
   assert.deepEqual(migrateTweaks(files, 39).files, files, 'and those that have it keep their own');
+});
+
+test('migration 41: drones with a fraction of a crew get a whole one, at least 1, which the game takes', async () => {
+  const carrier = 'config/ships/bastion_carrier.json', own = 'config/ships/mine.json';
+  const { files } = migrateTweaks({ [carrier]: { secondary: { droneCrew: 1.5, count: 3 } }, [own]: { primary: { droneCrew: 0.2 }, crew: 9 } }, 40);
+  assert.deepEqual(files, { [carrier]: { secondary: { droneCrew: 2, count: 3 } }, [own]: { primary: { droneCrew: 1 }, crew: 9 } });
+  const { ships } = await loadConfig(tweakedReadJson(fsRead, { [carrier]: files[carrier] }));
+  assert.equal(ability(ships.find((x) => x.id === 'bastion_carrier')!, 'secondary', 'summon').droneCrew, 2);
+  await assert.rejects(loadConfig(tweakedReadJson(fsRead, { [carrier]: { secondary: { droneCrew: 1.5 } } })), /droneCrew/);
+  const rules = 'config/campaign.json', signatures = (droneCrew: number): Json => [{ ship: 'bastion_carrier', name: 'More', description: 'More', change: { crew: 9.5, secondary: { type: 'summon', droneCrew } } }, { ship: 'mire_leech' }];
+  assert.deepEqual(migrateTweaks({ [rules]: { signatures: signatures(2.5) } }, 40).files, { [rules]: { signatures: signatures(3) } });
 });
 
 test('keys saved as a tweak become the player\'s own, as they were, but not from someone else\'s file', () => {
