@@ -240,7 +240,8 @@ test('Shower season is won by a ship that is still there when the time is up, an
     c.state.quests = [{ id: card.id, step, at: { ...c.state.ark }, until: 99, guards: [A.id] }];
     c.fightFor(c.state.quests[0]);
     const { setting, holdOut: rule } = c.battle!;
-    assert.deepEqual([setting?.shower, rule?.toTheEnd], [true, true]);
+    assert.deepEqual([setting?.shower, rule?.toTheEnd, !!setting?.storm], [true, true, true]);
+    assert.ok(setting!.storm!.seconds < rule!.seconds, 'at its worst before the time is up');
     const { crew } = c.state, came = c.settle([held ? c.state.fleet.map((s) => s.crew) : c.state.fleet.map(() => 0), [left]], undefined, held);
     assert.deepEqual([came.won ?? false, c.state.crew - crew >= card.gives!.crew!], [held, held]);
     assert.equal(c.state.quests.length, 0);

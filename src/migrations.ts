@@ -473,6 +473,10 @@ export const MIGRATIONS: Migration[] = [
     note: 'the campaign\'s freed planets give metal too and fewer people, and patrols and raiders more metal',
     run: (m) => m.transform('config/campaign.json', 'places', (places) => (Array.isArray(places) ? places.map(newPay) : places)),
   },
+  {
+    note: 'the campaign\'s meteor shower gets worse and worse (setting.storm)',
+    run: (m) => m.transform('config/campaign.json', 'quests.list', (list) => (Array.isArray(list) ? list.map(withStorm) : list)),
+  },
 ];
 
 export const CONFIG_VERSION = 1 + MIGRATIONS.length;
@@ -610,6 +614,18 @@ const SHOWER_SEASON: Json = {
   gives: { crew: 30 },
   failed: 'Nobody answers from the shower any more.',
 };
+
+/** For migration 38: the quest in a shower gets the storm, unless the player had changed that battle's arena. (Power-ups came to it later.) */
+function withStorm(quest: Json): Json {
+  if (!isObj(quest) || quest.id !== 'shower-season' || !Array.isArray(quest.steps)) return quest;
+  const steps = quest.steps.map((step) => {
+    if (!isObj(step) || !isObj(step.fight) || !isObj(step.fight.guards)) return step;
+    const { fight } = step, { guards } = step.fight, { setting } = guards;
+    if (!isObj(setting) || setting.shower !== true || setting.asteroids !== 2 || Object.keys(setting).some((k) => !['shower', 'asteroids', 'powerUps'].includes(k))) return step;
+    return { ...step, fight: { ...fight, guards: { ...guards, setting: { ...setting, storm: { seconds: 45, asteroids: 8, speed: 2.2, boulders: { share: 0.1, radius: [50, 75] } } } } } };
+  });
+  return { ...quest, steps };
+}
 
 /** The wreck to tow away, and the quest to save a ship that falls, as they came. */
 const TUG: Json = {
