@@ -865,7 +865,7 @@ const GHOST_SIGNAL: Json = {
   failed: 'The voice has got to zero.',
 };
 
-/** For migration 39: launch bays and the ark's help in a battle, as they came. */
+/** For migration 40: launch bays and the ark's help in a battle, as they came. */
 const BATTLE_PARTS: readonly Json[] = [
   { id: 'bay-2', name: 'Second launch bay', icon: 'M7 4l5 15-5-3.500-5 3.500zM17 4l5 15-5-3.500-5 3.500z', description: 'Two ships of the fleet fight at the same time', metal: 30, adds: { wing: 1 } },
   { id: 'bay-3', name: 'Third launch bay', icon: 'M12 1l4 11-4-2.500-4 2.500zM5.500 10l4 12-4-2.500-4 2.500zM18.500 10l4 12-4-2.500-4 2.500z', description: 'Three ships of the fleet fight at the same time', metal: 40, after: ['bay-2'], adds: { wing: 1 } },

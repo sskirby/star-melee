@@ -264,6 +264,13 @@ test('the crew calls for what the ark has, one thing at a time, and nobody gets 
   assert.deepEqual([only('volley'), only('volley', 'reserve'), only('reserve', 'crate')].map((has) => crewCallsFor(w, has)), ['volley', 'reserve', 'crate']);
   assert.ok(sendHelp(w, 'reserve', help));
   assert.equal(crewCallsFor(w, help), null, 'not while that ship is on its way');
+  const v = battle();
+  v.ships[0].crew = 1;
+  v.ships.find((s) => s.side)!.onCall = 'called';
+  assert.equal(crewCallsFor(v, only('volley')), 'volley', 'whoever of the enemies is still to come');
+  assert.ok(sendHelp(v, 'volley', help));
+  v.step([]);
+  assert.equal(crewCallsFor(v, only('volley')), null, 'nor two volleys at once');
 });
 
 test('the buttons keep up with the fight: no reserve is offered that has come in already, and none once it is decided', async () => {

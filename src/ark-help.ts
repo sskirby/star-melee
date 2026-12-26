@@ -73,7 +73,9 @@ const CREW_ASKS: readonly HelpKind[] = ['crate', 'reserve', 'volley'];
 /** What a crew that flies by itself calls for now, once the ship in front has lost half its people: a crate if the ark has any, or else what it has, and one thing at a time. */
 export function crewCallsFor(world: World, help: ArkHelp): HelpKind | null {
   const [ship] = world.ships;
-  if (!ship.alive || ship.crew > ship.crewMax / 2 || world.powerUps.some((p) => p.alive && p.sent) || world.ships.some((s) => s.onCall === 'called')) return null;
+  if (!ship.alive || ship.crew > ship.crewMax / 2) return null;
+  // (What it sent last is still under way: a crate, a ship, or shells, which nothing but their look tells from a ship's own.)
+  if (world.powerUps.some((p) => p.alive && p.sent) || world.ships.some((s) => s.side === ARKS && s.onCall === 'called') || world.projectiles.some((p) => p.alive && p.owner.side === ARKS && p.color === help.volley.color)) return null;
   return CREW_ASKS.find((kind) => hasHelp(help, kind) && canHelp(world, kind)) ?? null;
 }
 

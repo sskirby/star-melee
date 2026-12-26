@@ -115,6 +115,7 @@ test('who flies is kept: a battle that two are in is the same after the page is 
   again.game.quitMatch();
   again.game.startMatch();
   again.game.campaign.setWhoFlies('one');
+  assert.ok(!localStorage.getItem('kirbyMelee.campaign')!.includes('"pilots"'), 'at once');
   assert.equal(again.game.campaign.run!.launches, 1);
   again.game.campaign.setWhoFlies('two');
   again.game.campaign.startBattle(true);
