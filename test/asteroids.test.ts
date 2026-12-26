@@ -5,13 +5,15 @@ import assert from 'node:assert/strict';
 import { World } from '../src/sim.ts';
 import { AIPilot } from '../src/ai.ts';
 import { speedOf } from '../src/motion.ts';
+import type { GameConfig, StormConfig } from '../src/types.ts';
+import type { HazardLevel } from '../src/hazard-level.ts';
 import { battleTheme } from '../src/terrain.ts';
 import { BELT_EDGE_MARGIN, beltReachAt, largestBeltRadius, rollTheme, smallestBeltRadius } from '../src/theme.ts';
 import { beltReach } from '../src/sim/asteroids.ts';
 import { newSight, outOfSight } from '../src/framing.ts';
 import { config, ships, game, calm, weightless, byId, run } from './arena.ts';
 import type { Asteroid } from '../src/sim.ts';
-import { angleOf, normAngle, radians, toRadians } from '../src/angles.ts';
+import { angleOf, normAngle, radians, toRadians, type Radians } from '../src/angles.ts';
 import { playerCameras } from './cameras.ts';
 
 test('with respawn off, asteroids can be shot to nothing and do not come back', () => {
@@ -440,37 +442,75 @@ test('a shower\'s rock does not leave near a ship that the view of everyone is s
   assert.deepEqual([leaves(2, 0), leaves(4, 0)], [true, true], 'but it does far from them all');
 });
 
-test('a storm brings more rocks, faster ones and boulders, evenly until it is at its worst', () => {
-  const storm = { seconds: 20, asteroids: 4, speed: 2, boulders: { share: 0.5, radius: [50, 75] as [number, number] } };
-  const base = { ...game, powerUps: { ...game.powerUps, enabled: false }, physics: { ...game.physics, gravitationalConstant: 0 }, asteroids: { ...game.asteroids, count: [10, 10] as [number, number] } };
-  const start = (storms: boolean) => {
-    const theme = battleTheme(base, 'normal', 3, { shower: true, ...(storms ? { storm } : {}) });
-    return new World(base, [ships[0], ships[1]], { seed: 3, theme });
-  };
-  const [plain, w] = [start(false), start(true)];
-  assert.deepEqual(w.asteroids, plain.asteroids, 'it starts like any other shower');
-  // (The rocks that fly in: how many of them there are, how fast and how big they are.)
-  const came = (world: World, seconds: number) => {
-    const had = new Set(world.asteroids.map((a) => a.id)), seen = new Map<number, Asteroid>();
-    for (let i = 0; i < seconds / world.dt; i++) {
-      for (const s of world.ships) s.crew = s.cfg.crew; // (they only watch)
-      world.step([]);
-      for (const a of world.asteroids) if (!had.has(a.id) && a.presence !== undefined && !a.leaving && !seen.has(a.id)) seen.set(a.id, { ...a });
+/** A shower with this storm and no pull, ships that only watch, and ten rocks to begin with. */
+function stormy(storm: StormConfig | undefined, { asteroids = {}, seed = 3 }: { asteroids?: Partial<GameConfig['asteroids']>; seed?: number } = {}) {
+  const base = { ...game, powerUps: { ...game.powerUps, enabled: false }, physics: { ...game.physics, gravitationalConstant: 0 }, asteroids: { ...game.asteroids, count: [10, 10] as [number, number], ...asteroids } };
+  const w = new World(base, [ships[0], ships[1]], { seed, theme: battleTheme(base, 'normal', seed, storm ? { storm } : { shower: true }) });
+  /** The rocks that fly in within so many seconds, as they came. */
+  const came = (seconds: number) => {
+    const had = new Set(w.asteroids.map((a) => a.id)), seen = new Map<number, Asteroid>();
+    for (let i = 0; i < seconds / w.dt; i++) {
+      for (const s of w.ships) s.crew = s.cfg.crew;
+      w.step([]);
+      for (const a of w.asteroids) if (a.presence !== undefined && !a.leaving && !had.has(a.id) && !seen.has(a.id)) seen.set(a.id, { ...a });
     }
     return [...seen.values()];
   };
-  const [slow, fast] = base.asteroids.layouts.shower!.speed;
-  came(w, 10);
+  return { w, came };
+}
+const STORM: StormConfig = { seconds: 20, asteroids: 4, speed: 2, boulders: { share: 0.5, radius: [50, 75] } };
+
+test('a storm brings more rocks, faster ones and boulders, evenly until it is at its worst', () => {
+  const { w, came } = stormy(STORM), plain = stormy(undefined), { minRadius, maxRadius, layouts } = game.asteroids, [slow, fast] = layouts.shower!.speed;
+  assert.equal(w.theme.asteroidField.layout, 'shower', 'a storm is a shower, whether or not it says so');
+  assert.deepEqual(w.asteroids, plain.w.asteroids, 'it starts like any other');
+  const early = came(8), share = (all: Asteroid[]) => all.filter((a) => a.r > maxRadius).length / all.length;
+  assert.ok(early.length > 5 && early.every((a) => speedOf(a) <= fast * 1.41), 'not at full speed at once');
+  came(2);
   assert.ok(w.asteroids.length >= 20 && w.asteroids.length <= 32, `half way there, ${w.asteroids.length} rocks`);
-  came(w, 14);
-  const late = came(w, 12), speeds = late.map(speedOf), { minRadius, maxRadius } = base.asteroids;
-  assert.ok(late.length > 10);
+  came(14);
+  const late = came(12), speeds = late.map(speedOf);
+  assert.ok(late.length > 10 && share(early) < share(late) * 0.7, `boulders: ${share(early)}, then ${share(late)}`);
   assert.ok(speeds.every((v) => v >= slow * 2 - 0.01 && v <= fast * 2 + 0.01), 'twice as fast');
-  const big = late.filter((a) => a.r > maxRadius);
-  assert.ok(big.length > late.length * 0.2 && big.length < late.length * 0.8, `${big.length} boulders of ${late.length}`);
+  assert.ok(share(late) > 0.2 && share(late) < 0.8);
   assert.ok(late.every((a) => (a.r >= minRadius && a.r <= maxRadius) || (a.r >= 50 && a.r <= 75)));
   const whole = w.asteroids.filter((a) => !a.leaving).length;
   assert.ok(whole >= 34 && whole <= 60, `four times as many, and pieces: ${whole}`);
-  came(plain, 24);
-  assert.ok(came(plain, 12).every((a) => a.r <= maxRadius && speedOf(a) <= fast + 0.01), 'none of that without a storm');
+  plain.came(24);
+  assert.ok(plain.came(12).every((a) => a.r <= maxRadius && speedOf(a) <= fast + 0.01), 'none of that without a storm');
+});
+
+test('a storm has as many rocks at its worst whatever else brings more of them, and never more than the game takes', () => {
+  const worst = (hazards: HazardLevel, asteroids: number, storm = STORM) => { const t = battleTheme(game, hazards, 3, { asteroids, storm })!; return t.asteroidCount * t.storm!.asteroids; };
+  const usual = worst('normal', 1);
+  for (const [hazards, times] of [['normal', 2], ['high', 1], ['high', 2]] as const) assert.ok(Math.abs(worst(hazards, times) / usual - 1) < 0.1, `${hazards}, ${times} times: ${worst(hazards, times)} against ${usual}`);
+  assert.equal(battleTheme(game, 'high', 3, { asteroids: 5, storm: STORM })!.storm!.asteroids, 1, 'and never fewer than it began with');
+  const { w } = stormy({ ...STORM, asteroids: 100, seconds: 0.001 });
+  run(w, 0.05);
+  assert.ok(w.asteroids.length + w.asteroidRespawnTimers.length <= 500);
+});
+
+test('in a storm rocks that flew through are replaced at once, and those that are due never wait for others', () => {
+  const { w, came } = stormy(STORM, { asteroids: { respawnDelay: 1e6 } }), [s, t] = w.ships;
+  Object.assign(t, { x: s.x + 200, y: s.y, vx: s.vx, vy: s.vy }); // (side by side, they see only part of the arena)
+  assert.ok(came(60).length > 3, 'though those that the storm adds are not due yet');
+  const quick = stormy({ ...STORM, seconds: 1 });
+  let late = 0;
+  for (let i = 0; i < 6 / quick.w.dt; i++) { quick.w.step([]); late = Math.min(late, ...quick.w.asteroidRespawnTimers); }
+  assert.equal(late, 0);
+});
+
+test('a fast boulder that comes in where a player sees it keeps clear of their ship until it is whole', () => {
+  const { w } = stormy({ seconds: 0.001, asteroids: 1, speed: 2.2, boulders: { share: 1, radius: [75, 75] } }), [s] = w.ships, { heading } = w.theme.asteroidField as { heading: Radians };
+  w.time = 1;
+  // (Ships all along the edge that the rocks come in at, so that they are seen there and hardly fit in between.)
+  const edge = [0.2, 0.4, 0.6, 0.8].map((at) => w.arena.entryPoint(Math.cos(heading), Math.sin(heading), 0.5, at));
+  w.ships = edge.map((p, i) => ({ ...s, id: 1000 + i, ...p }));
+  let near = Infinity;
+  for (let i = 0; i < 300; i++) {
+    w.asteroids = [];
+    const a = w.spawnAsteroid(), room = Math.min(...w.ships.map((o) => w.arena.distance(o, a) - o.r - a.r - speedOf(a) * 0.4));
+    near = Math.min(near, room);
+  }
+  assert.ok(near > 0, `${near} to spare`);
 });

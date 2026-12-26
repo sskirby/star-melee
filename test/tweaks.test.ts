@@ -880,6 +880,10 @@ test('migration 38: a tweaked list of quests gets the shower that turns into a s
   assert.deepEqual(migrated(withSetting(({ storm: _, ...rest }) => rest)), list);
   const own = withSetting(({ storm: _, ...rest }) => ({ ...rest, asteroids: 5 }));
   assert.deepEqual(migrated(own), own, 'a number of the player\'s own stays, without a storm');
+  for (const change of [{ shower: false }, { body: 'star' }]) {
+    const other = withSetting(({ storm: _, ...rest }) => ({ ...rest, ...change }));
+    assert.deepEqual(migrated(other), other, 'nor does any other arena of their own');
+  }
   assert.deepEqual(migrated([{ id: 'shower-season' }]), [{ id: 'shower-season' }]);
 });
 

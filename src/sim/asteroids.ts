@@ -87,9 +87,10 @@ export function startClearOfBelt(world: World, p: Point, r: number): Point {
   return arena.pointFrom(body, bearing, at);
 }
 
-/** Whether a new rock here would be clear of the ships and of the other rocks. */
-function clearSpot(world: World, rock: Point & { r: number }): boolean {
-  return world.ships.every((s) => !s.alive || world.arena.distance(s, rock) > SHIP_CLEARANCE + s.r)
+/** Whether a new rock here would be clear of the ships and of the other rocks, also once it has grown in, if it flies at this `speed`. */
+function clearSpot(world: World, rock: Point & { r: number }, speed = 0): boolean {
+  const clearance = Math.max(SHIP_CLEARANCE, rock.r + speed * FADE + ROCK_CLEARANCE);
+  return world.ships.every((s) => !s.alive || world.arena.distance(s, rock) > clearance + s.r)
     && world.asteroids.every((a) => !a.alive || !world.arena.touching(rock, a, ROCK_CLEARANCE));
 }
 
@@ -126,7 +127,7 @@ function showerEntry(world: World, r: number): Moving {
   for (let tries = 0; tries < PLACE_TRIES; tries++) {
     p = world.arena.entryPoint(v.vx, v.vy, world.rng(), world.rng());
     const rock = { ...p, r };
-    if (world.arena.touching(rock, world.centralBody) || !clearSpot(world, rock)) continue;
+    if (world.arena.touching(rock, world.centralBody) || !clearSpot(world, rock, hypot(v.vx, v.vy))) continue;
     if (hidden(world, rock)) return { ...p, ...v };
     clear ??= p;
   }
@@ -205,9 +206,7 @@ export function updateAsteroidSupply(world: World): void {
   if (!cfg.respawn) return;
   const pending = world.asteroidRespawnTimers.length, wanted = rocksWanted(world), delay = cfg.respawnDelay / worse(world, world.theme.storm?.asteroids);
   for (let i = inPlay(world) + pending; i < wanted; i++) world.add(world.asteroidRespawnTimers, delay);
-  world.asteroidRespawnTimers = world.asteroidRespawnTimers.map((t) => t - world.dt);
-  while (world.asteroidRespawnTimers.length && world.asteroidRespawnTimers[0] <= 0) {
-    world.asteroidRespawnTimers.shift();
-    if (inPlay(world) < wanted) arrive(world);
-  }
+  const timers = world.asteroidRespawnTimers.map((t) => t - world.dt), waiting = timers.filter((t) => t > 0);
+  world.asteroidRespawnTimers = waiting;
+  for (let due = timers.length - waiting.length; due > 0 && inPlay(world) < wanted; due--) arrive(world);
 }

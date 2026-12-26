@@ -196,6 +196,7 @@ function contradictions({ game, net, teams, gauntlet, campaign, ships }: Config)
     ['config/teams.json', 'meleeBudget', 'maxBudget', [teams.meleeBudget, teams.maxBudget]],
     ['config/net.json', 'minInputDelayMs', 'maxInputDelayMs', [net.minInputDelayMs, net.maxInputDelayMs]],
     ...gauntlet.fights.map(({ score }, i): (typeof pairs)[number] => ['config/gauntlet.json', `fights[${i}].score[0]`, `fights[${i}].score[1]`, score]),
+    ['config/campaign.json', 'flagship.escorts.setting.storm.boulders.radius[0]', 'flagship.escorts.setting.storm.boulders.radius[1]', campaign.flagship.escorts.setting?.storm?.boulders.radius],
     ['config/campaign.json', 'flagship.escorts.score[0]', 'flagship.escorts.score[1]', campaign.flagship.escorts.score],
     ...campaign.places.flatMap(({ where, options, lastBattle }, i): (typeof pairs) => [
       ['config/campaign.json', `places[${i}].where[0]`, `places[${i}].where[1]`, where],

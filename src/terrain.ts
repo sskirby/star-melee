@@ -3,7 +3,7 @@
 // Dominion's ships is in the rules of a turn (src/campaign.ts), by the fields of `CampaignTerrain` (src/types.ts): to add
 // a kind that does what others do already, the config is enough.
 
-import { MOST_ASTEROIDS, withHazardLevel, type HazardLevel } from './hazard-level.ts';
+import { hazardMultiplier, MOST_ASTEROIDS, withHazardLevel, type HazardLevel } from './hazard-level.ts';
 import { hexDistance, hexesOf, hexToward, sameHex, WAY_COUNT, type Hex } from './hex.ts';
 import { rollTheme, type Theme } from './theme.ts';
 import { makeRng, shuffled, type Rng } from './util.ts';
@@ -79,15 +79,15 @@ export function drifted(t: Terrain, kind: CampaignTerrain, { width, height }: { 
 }
 
 /** What the terrain around a battle makes of its arena. */
-export type BattleSetting = Pick<NonNullable<CampaignTerrain['battle']>, 'body' | 'asteroids'> & { /** The rocks fly in from outside, all one way. */ shower?: boolean; /** Power-ups come this many times as often. */ powerUps?: number; /** The shower gets worse and worse. */ storm?: StormConfig };
+export type BattleSetting = Pick<NonNullable<CampaignTerrain['battle']>, 'body' | 'asteroids'> & { /** The rocks fly in from outside, all one way. */ shower?: boolean; /** Power-ups come this many times as often. */ powerUps?: number; /** The rocks come as a shower that gets worse and worse. */ storm?: StormConfig };
 
 /** The arena of a battle in terrain: the same as anywhere (rollTheme), but around a star or a black hole, or with more asteroids or power-ups. Undefined if there is nothing special about it. */
 export function battleTheme(game: GameConfig, hazards: HazardLevel, seed: number, { body, asteroids = 1, shower, powerUps = 1, storm }: BattleSetting = {}): Theme | undefined {
   if (!body && asteroids === 1 && !shower && powerUps === 1 && !storm) return undefined;
   const { variety, asteroids: rocks, ...rest } = withHazardLevel(game, hazards), kinds = variety.centralBodyTypes.filter((t) => !body || (t.kind ?? 'planet') === body);
   const count = rocks.count.map((n) => Math.min(MOST_ASTEROIDS, Math.round(n * asteroids))) as typeof rocks.count;
-  const theme = rollTheme({ ...rest, variety: { ...variety, centralBodyTypes: kinds.length ? kinds : variety.centralBodyTypes }, asteroids: { ...rocks, count, ...(shower ? { layout: 'shower' as const } : {}) } }, seed);
-  return { ...theme, ...(powerUps === 1 ? {} : { powerUps }), ...(storm ? { storm } : {}) };
+  const theme = rollTheme({ ...rest, variety: { ...variety, centralBodyTypes: kinds.length ? kinds : variety.centralBodyTypes }, asteroids: { ...rocks, count, ...(shower || storm ? { layout: 'shower' as const } : {}) } }, seed);
+  return { ...theme, ...(powerUps === 1 ? {} : { powerUps }), ...(storm ? { storm: { ...storm, asteroids: Math.max(1, storm.asteroids / asteroids / hazardMultiplier(game, hazards)) } } : {}) };
 }
 
 /** Is this terrain that these rules could have laid? May throw if it is nothing like it. */

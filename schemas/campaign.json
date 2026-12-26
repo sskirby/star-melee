@@ -1691,10 +1691,11 @@
     },
     "asteroids": {
      "$ref": "#/definitions/Positive",
-     "description": "There are this many times as many rocks by then, and new ones fly this many times as fast."
+     "description": "By then there are this many times as many rocks as an arena usually has, whatever else brings more of them: never fewer than it began with."
     },
     "speed": {
-     "$ref": "#/definitions/Positive"
+     "$ref": "#/definitions/Positive",
+     "description": "New rocks fly this many times as fast by then."
     },
     "boulders": {
      "type": "object",
@@ -1710,7 +1711,8 @@
         "$ref": "#/definitions/Positive"
        },
        "minItems": 2,
-       "maxItems": 2
+       "maxItems": 2,
+       "description": "How big one is, at random in this range."
       }
      },
      "required": [
@@ -1718,7 +1720,7 @@
       "radius"
      ],
      "additionalProperties": false,
-     "description": "Some of the rocks that arrive are boulders, with a radius in this range.",
+     "description": "Some of the rocks that arrive are boulders.",
      "patternProperties": {
       "^_": {}
      }

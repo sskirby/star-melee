@@ -622,7 +622,7 @@ function withStorm(quest: Json): Json {
     if (!isObj(step) || !isObj(step.fight) || !isObj(step.fight.guards)) return step;
     const { fight } = step, { guards } = step.fight, { setting } = guards;
     if (!isObj(setting) || setting.shower !== true || setting.asteroids !== 2 || Object.keys(setting).some((k) => !['shower', 'asteroids', 'powerUps'].includes(k))) return step;
-    return { ...step, fight: { ...fight, guards: { ...guards, setting: { ...setting, storm: { seconds: 45, asteroids: 4, speed: 2.2, boulders: { share: 0.1, radius: [50, 75] } } } } } };
+    return { ...step, fight: { ...fight, guards: { ...guards, setting: { ...setting, storm: { seconds: 45, asteroids: 8, speed: 2.2, boulders: { share: 0.1, radius: [50, 75] } } } } } };
   });
   return { ...quest, steps };
 }

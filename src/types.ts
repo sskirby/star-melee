@@ -88,16 +88,18 @@ export interface AsteroidLayouts {
 export interface StormConfig {
   /** How long until it is at its worst. It stays so from then on. */
   seconds: Positive;
-  /** There are this many times as many rocks by then, and new ones fly this many times as fast. */
+  /** By then there are this many times as many rocks as an arena usually has, whatever else brings more of them: never fewer than it began with. */
   asteroids: Positive;
+  /** New rocks fly this many times as fast by then. */
   speed: Positive;
-  /** Some of the rocks that arrive are boulders, with a radius in this range. */
+  /** Some of the rocks that arrive are boulders. */
   boulders: {
     /**
      * The share of them by then, from none at the start.
      * @maximum 1
      */
     share: NonNegative;
+    /** How big one is, at random in this range. */
     radius: [Positive, Positive];
   };
 }

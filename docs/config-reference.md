@@ -955,9 +955,9 @@ The campaign: an ark ship explores a map of hexes turn by turn, takes places fro
 | `quests.list[].steps[].fight.guards.setting.shower` | The rocks fly in from outside, all one way. |
 | `quests.list[].steps[].fight.guards.setting.asteroids` | How many times as many rocks there are. |
 | `quests.list[].steps[].fight.guards.setting.powerUps` | How many times as often power-ups come. |
-| `quests.list[].steps[].fight.guards.setting.storm` | A shower that gets worse, evenly, from the start of the battle: more rocks, faster ones, and boulders among them. Leave it out for one that stays as it is. |
+| `quests.list[].steps[].fight.guards.setting.storm` | A shower that gets worse, evenly, from the start of the battle: more rocks, faster ones, and boulders among them. Leave it out for rocks that stay as they are. |
 | `quests.list[].steps[].fight.guards.setting.storm.seconds` | How many seconds until it is at its worst. It stays so from then on. |
-| `quests.list[].steps[].fight.guards.setting.storm.asteroids` | How many times as many rocks there are by then. Rocks that were destroyed come back that many times as soon, too. |
+| `quests.list[].steps[].fight.guards.setting.storm.asteroids` | How many times as many rocks there are by then as an arena usually has, whatever else brings more of them. Destroyed ones come back sooner too. (With asteroids.respawn off in game.json, no more rocks come.) |
 | `quests.list[].steps[].fight.guards.setting.storm.speed` | How many times as fast the rocks that arrive fly by then. |
 | `quests.list[].steps[].fight.guards.setting.storm.boulders` | Some of the rocks that arrive are boulders. |
 | `quests.list[].steps[].fight.guards.setting.storm.boulders.share` | The share of them that are by then, from none at the start: 0.1 is one in ten. |

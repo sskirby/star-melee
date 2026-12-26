@@ -45,7 +45,7 @@ export interface Theme {
   };
   asteroidCount: number;
   asteroidField: AsteroidField;
-  /** The shower gets worse as the fight goes on. */
+  /** The shower gets worse as the fight goes on. (`asteroids` counts from this match's own number here.) */
   storm?: StormConfig;
   asteroidColor: Color;
   /** Indexes into render.nebulaPalettes (null = all of them). */

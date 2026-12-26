@@ -209,6 +209,8 @@ test('settings that contradict each other are pointed out, but can be played wit
   const kinds = [{ name: 'Rage', weight: 1, color: '#ff0000', damageMultiplier: 3 }];
   assert.equal(await harmless({ [GAME]: { powerUps: { kinds } } }), `${GAME}: powerUps.kinds[0] ("Rage") has multipliers that do nothing: they need seconds, how long they last`);
   assert.equal(await harmless({ [GAME]: { powerUps: { kinds: [{ ...kinds[0], seconds: 5 }, { name: 'Ward', weight: 1, color: '#ff0000', shieldSeconds: 3, thrustMultiplier: 2 }] } } }), '');
+  const storm = { seconds: 9, asteroids: 2, speed: 2, boulders: { share: 0.1, radius: [75, 50] } };
+  assert.match(await harmless({ 'config/campaign.json': { flagship: { escorts: { setting: { storm } } } } }), /flagship\.escorts\.setting\.storm\.boulders\.radius\[0\] \(75\) must not be more than/);
   assert.equal(await harmless({ 'config/teams.json': { minBudget: 400 } }), 'config/teams.json: minBudget (400) must not be more than maxBudget (300)\nconfig/teams.json: minBudget (400) must not be more than defaultBudget (100)\nconfig/teams.json: minBudget (400) must not be more than meleeBudget (60)');
   assert.equal(await harmless({ 'config/teams.json': { meleeBudget: 400 } }), 'config/teams.json: meleeBudget (400) must not be more than maxBudget (300)');
   const { gauntlet } = await load({}), [a, b] = gauntlet.upgrades, fight = gauntlet.fights[0];
