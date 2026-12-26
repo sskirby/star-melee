@@ -134,6 +134,8 @@ export class Renderer {
   revealCloaked: ReadonlySet<number> = new Set();
   /** The players flying from this screen: an ability refused for want of energy shows on their ships. */
   ownSeats: ReadonlySet<number> = new Set();
+  /** The one whose ship stays in view, if a single player flies from this screen. */
+  followed: number | null = null;
   /** The players that people fly (see ViewHost). */
   people: ReadonlySet<number> = new Set();
   /** The one of them who is gone, if any (see ViewHost). */
@@ -386,7 +388,7 @@ export class Renderer {
     if (!world) return follow(this.view = this.everyone, this.arena, [], this.camCfg, this.aspect, dt, snap);
     followWorld(this.everyone, world, this.camCfg, this.aspect, dt, snap);
     this.view = this.own;
-    this.own.update(this.everyone, this.arena, this.ownSeats.size === 1 ? heldBy(world, [...this.ownSeats][0]) : undefined, this.camCfg, this.aspect, dt, snap, isCrowd(world));
+    this.own.update(this.everyone, this.arena, this.followed !== null ? heldBy(world, this.followed) : undefined, this.camCfg, this.aspect, dt, snap, isCrowd(world));
   }
 
   /**

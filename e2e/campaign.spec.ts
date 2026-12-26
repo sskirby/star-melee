@@ -75,6 +75,16 @@ test('a campaign by mouse: set off, move over the map, build a ship, fly a battl
       return animate.call(this, frames, how);
     };
   });
+  // A second player at the keyboard picks a ship too, and no button sticks out.
+  await page.getByRole('button', { name: 'Two fly' }).click();
+  const third = await page.evaluate(() => window.kirbyMelee.campaign!.state.fleet[2].id);
+  const give = page.getByRole('button', { name: 'Player 2 flies this ship' }).nth(2);
+  await give.click();
+  expect(await page.evaluate(() => window.kirbyMelee.campaign!.state.fleet[1].id)).toBe(third);
+  await page.waitForTimeout(550); // (or it would be the second click of a double one)
+  await give.click(); // back again, as the two have swapped
+  expect(await page.locator('#fleet li button, #who-flies button').evaluateAll((all) => all.filter((b) => b.getBoundingClientRect().right > (b.closest('li') ?? document.querySelector('#fleet li')!).getBoundingClientRect().right + 0.5).length)).toBe(0);
+  await page.getByRole('button', { name: 'One flies' }).click();
   await page.locator('#map-build').click();
   const build = page.getByRole('button', { name: 'Build the Iron Swarm' });
   await build.dblclick(); // not enough
@@ -208,11 +218,15 @@ test('a campaign by mouse: set off, move over the map, build a ship, fly a battl
     await page.setViewportSize({ width, height });
     await page.evaluate((touch) => { const g = window.kirbyMelee; g.touchUi = touch; g.render(); }, touch);
     expect(await page.evaluate((what) => {
-      const box = (el: Element) => el.getBoundingClientRect(), others = [...document.querySelectorAll('#hud [data-keep-clear], #sound-toggle')], over = (a: DOMRect, b: DOMRect) => a.width > 0 && b.width > 0 && b.left < a.right && b.right > a.left && b.top < a.bottom && b.bottom > a.top;
+      const box = (el: Element) => el.getBoundingClientRect(), others = [...document.querySelectorAll('#hud [data-keep-clear], #sound-toggle, #ark-bar button, #hold-clock')], over = (a: DOMRect, b: DOMRect) => a.width > 0 && b.width > 0 && b.left < a.right && b.right > a.left && b.top < a.bottom && b.bottom > a.top;
       return [...document.querySelectorAll(what)].flatMap((e) => { const b = box(e), under = others.filter((o) => o !== e && !o.contains(e) && over(box(o), b)); return b.left < 0 || b.right > innerWidth || under.length ? [`${e.id || e.textContent} over ${under.map((o) => o.id || o.className)}`] : []; });
-    }, what), `the ark's buttons and the clock lie over nothing at ${width}x${height}`).toEqual([]);
+    }, what), `${what} lie over nothing at ${width}x${height}`).toEqual([]);
   } };
   await clear([[500, 700, false], [640, 480, false], [744, 560, true]]);
+  // (As if they had lost their ship and got another.)
+  await page.evaluate(() => { const g = window.kirbyMelee; g.takeOvers = [{ player: 0, from: 0, seat: 0, since: 0, until: 999 }]; g.render(); });
+  await clear([[640, 480, false], [680, 500, false], [760, 700, false], [850, 700, false], [1024, 768, true], [744, 600, true], [1280, 720, false]], '#taking-over > *');
+  await page.evaluate(() => { const g = window.kirbyMelee; g.takeOvers = []; g.render(); });
   // (A rebel who has joined in has a box only where there is room for up to seven of them, which end at about 430 px, and the clock below those.)
   for (const [width, height, shown] of [[640, 590, false], [1280, 720, true]] as const) {
     await page.setViewportSize({ width, height });

@@ -390,7 +390,7 @@ class Situation {
 }
 
 /** What a pilot carries from one step to the next. A field added to that belongs here, or replays drift after a jump. */
-export type PilotMemory = Pick<AIPilot, 'decision' | 'thinkTimer' | 'aimError' | 'holdingFire' | 'spent' | 'lastUsed' | 'flying' | 'gunFirst'>;
+export type PilotMemory = Pick<AIPilot, 'decision' | 'thinkTimer' | 'aimError' | 'holdingFire' | 'spent' | 'lastUsed' | 'flying' | 'gunFirst' | 'inDanger'>;
 
 /** Does this do nothing to a transport of a convoy, which has no crew to board, can't be held or switched off, and shoots at nobody? */
 const onlyForShips = (ab: Ability): boolean => (ab.type === 'summon' && ['boarder', 'leech', 'limpet'].includes(ab.drone))
@@ -421,6 +421,8 @@ export class AIPilot {
   lastUsed: number;
   /** For a ship whose gun points backwards: is it turning that to the enemy, or has it done so, rather than fly there nose first? */
   gunFirst = false;
+  /** When it last thought, it was getting out of the way of something: the central body, a hazard, a platform's beam or a rock. */
+  inDanger = false;
 
   constructor(world: World, ship: Ship, skill: Skill = 'normal') {
     this.world = world;
@@ -441,8 +443,8 @@ export class AIPilot {
 
   /** What it has in mind now, for `remember` to go back to. */
   memory(): PilotMemory {
-    const { decision, thinkTimer, aimError, holdingFire, spent, lastUsed, flying, gunFirst } = this;
-    return { decision: { ...decision }, thinkTimer, aimError, holdingFire, spent, lastUsed, flying, gunFirst };
+    const { decision, thinkTimer, aimError, holdingFire, spent, lastUsed, flying, gunFirst, inDanger } = this;
+    return { decision: { ...decision }, thinkTimer, aimError, holdingFire, spent, lastUsed, flying, gunFirst, inDanger };
   }
 
   remember(memory: PilotMemory): void { Object.assign(this, memory, { decision: { ...memory.decision } }); }
@@ -550,6 +552,7 @@ export class AIPilot {
       // Don't burn our own way into a fall that a slow turn or a weak engine couldn't get us out of.
       if (out.thrust && !sit.danger && !sit.thrustOverride && this.fallsIn(PURSUIT_BURN)) out.thrust = false;
     }
+    this.inDanger = sit.danger;
     return out;
   }
 

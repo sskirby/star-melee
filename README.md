@@ -40,7 +40,7 @@ fight around a planet in a frictionless arena that wraps at the edges.
   same arena to both players.
 - The camera follows the fight, zooming out as the ships separate.
 - Two humans can share one keyboard; either side can be the computer.
-- Every fight that you fly counts down 3, 2, 1, Go! first, out of your ship (with two at the keyboard, out of both), and again when it goes on after a pause. That goes for online matches too, for everyone at once. `countdown` in `config/campaign.json` says for how long: 0 is not at all.
+- Every fight that you fly counts down 3, 2, 1, Go! first, out of your ship (with two at the keyboard, out of both), and again when it goes on after a pause, or once you take over another ship in the campaign. That goes for online matches too, for everyone at once. `countdown` in `config/campaign.json` says for how long: 0 is not at all.
 
 ## Running it
 
@@ -426,7 +426,9 @@ campaign has a new map. It is saved in the browser after every step, and goes on
   ship. The rest of the fleet comes in as ships are lost. A ship that is lost is gone, and crew stays lost until you send more from the ark.
   Two **beam platforms** circle most of the Dominion's planets. Each draws a line at one of your ships for a second and then fires down it, so fly out of the line. Shoot them down or leave them: only the ships have to be beaten.
   At a research station you only have to **hold out**: the Dominion's ships come in one after the other through gates, and once the clock at the top has run out, those that are left fly off. Beating them all wins it too.
+  If your ship is lost and there is none in reserve for you, you take over one that the crew flies. It flies on until the ship is out of danger, such as a fall into the planet, and then the fight stands still for a countdown.
   A battle that you leave halfway begins again.
+- **Two can fly**: with **Two fly** under the fleet, a second player at the same keyboard flies along with the keys of player 2, and the P1 and P2 buttons say who has which ship. The fleet, the metal and the map stay shared. In a duel, which is for one ship, only player 1 flies. Either of you can call the ark or a retreat, once for both.
 - **The Dominion moves too.** Its patrols go one hex a turn. Where the map is uncovered you see them, and dots show where they are headed. With more alarm, raiders
   set out to take back places you hold, and later the patrols come for the ark. If they catch it, you have to fight them. Meet raiders on their way, or be at the place with your fleet.
   The ark can't slip past any of these ships either, nor past the flagship: moving onto them starts a battle, and without a ship in your fleet it can't go there at all.

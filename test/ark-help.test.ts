@@ -56,6 +56,11 @@ test('a volley flies past the ship at the nearest enemy, through its own ships',
   hold(w, help.volley.seconds, [{}], ...w.ships);
   assert.deepEqual([s, partner, third, other].map((x) => x.crew), [0, 1, 2, 4].map((i) => before[i]));
   assert.ok(foe.crew < before[3], 'hit');
+  // For another ship it comes from behind that one.
+  Object.assign(third, { x: 1300, y: -900 });
+  w.projectiles.length = 0;
+  assert.ok(sendHelp(w, 'volley', help, 2));
+  assert.ok(w.projectiles.every((shell) => w.arena.distance(shell, third) < w.arena.distance(shell, s)));
 });
 
 test('a ship called early is a fourth beside the three, and the fleet counts it', () => {

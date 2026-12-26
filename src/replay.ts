@@ -34,8 +34,10 @@ export class Recording {
   readonly world: World;
   /** Every ship's packed keys, step after step. */
   private readonly keys: number[] = [];
-  /** What the ark was called for, or that a way out was, and before which step. */
-  readonly calls: { step: number; kind: HelpKind | 'wayOut' }[] = [];
+  /** What the ark was called for and for which ship, or that a way out was, and before which step. */
+  readonly calls: { step: number; kind: HelpKind | 'wayOut'; seat?: number }[] = [];
+  /** From which step on a person flies a ship that was the computer's, by its place in the fight. */
+  private readonly handed = new Map<number, number>();
   /** The world after the fight ended, and after each of the steps that came then: the host's ending is one of these, if we agree. */
   private readonly endings: string[] = [];
   /** The host's ending replaced the world, and changed nothing. */
@@ -58,10 +60,10 @@ export class Recording {
   /** As `add`, with the keys not packed yet. */
   addInputs(inputs: Partial<Input>[]): void { this.add(inputs.map((i) => packInput(i as Input))); }
 
-  /** Call the ark for help, before the next step. Returns whether it could. */
-  call(kind: HelpKind): boolean {
-    if (!this.setup.help || !sendHelp(this.world, kind, this.setup.help)) return false;
-    this.calls.push({ step: this.steps, kind });
+  /** Call the ark for help, for the ship in this seat, before the next step. Returns whether it could. */
+  call(kind: HelpKind, seat?: number): boolean {
+    if (!this.setup.help || !sendHelp(this.world, kind, this.setup.help, seat)) return false;
+    this.calls.push({ step: this.steps, kind, seat });
     return true;
   }
 
@@ -71,6 +73,12 @@ export class Recording {
     this.calls.push({ step: this.steps, kind: 'wayOut' });
     return true;
   }
+
+  /** A person takes over ship i from the computer, before the next step. */
+  handOver(i: number): void { this.handed.set(i, this.steps); }
+
+  /** Has a person taken over ship i by this step? */
+  isHanded(i: number, step: number): boolean { return step >= (this.handed.get(i) ?? Infinity); }
 
   private saved(): string { return JSON.stringify(saveWorld(this.world)); }
 
@@ -135,6 +143,8 @@ export class Replay {
   /** It has got near enough to the part to show to `land`. */
   get ready(): boolean { return this.step >= this.runIn; }
   get over(): boolean { return this.step >= this.recording.steps; }
+  /** The step that comes next. */
+  get at(): number { return this.step; }
   get still(): boolean { return this.paused || this.held; }
   /** How long the whole fight took, in seconds. */
   get length(): number { return this.recording.steps * this.world.dt; }
@@ -145,12 +155,12 @@ export class Replay {
   advance(): void {
     if (this.over) return;
     if (this.step % CHECKPOINT_STEPS === 0) this.checkpoints[this.step / CHECKPOINT_STEPS] ??= this.checkpoint();
-    for (const { step, kind } of this.recording.calls) {
+    for (const { step, kind, seat } of this.recording.calls) {
       if (step !== this.step) continue;
       if (kind === 'wayOut') callWayOut(this.world, 0);
-      else sendHelp(this.world, kind, this.recording.setup.help!);
+      else sendHelp(this.world, kind, this.recording.setup.help!, seat);
     }
-    const inputs = this.pilots.map((p, i) => p?.update() ?? this.recording.at(this.step, i));
+    const inputs = this.pilots.map((p, i) => (p && !this.recording.isHanded(i, this.step) ? p.update() : this.recording.at(this.step, i)));
     const seen = this.world.events.length;
     this.world.step(inputs);
     this.step++;

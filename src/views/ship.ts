@@ -160,6 +160,7 @@ export class ShipView implements EntityView<Ship> {
   sparks = new Emission();
   /** The player ring closing in from wide at the start of a duel, so players can find their ships. Not on the computer's. */
   highlight?: StartHighlight;
+  private readonly shape: RingShape;
   /** The bright ring that keeps a ship that is pointed out easy to find all through the fight. */
   ownRing?: OwnRing;
   /** Shows a player stuck in the central body's well how to burn out of it, and which way round it last pointed. */
@@ -185,13 +186,6 @@ export class ShipView implements EntityView<Ship> {
       ring.position.z = -0.5;
       model.root.add(ring);
       model.ring = ring;
-      const seconds = r.startHighlightSeconds;
-      if (seconds > 0 && host.people.has(e.player)) {
-        // The model is scaled up to the ship's size: the ring above is this many of those units out to its middle, and this thick.
-        const size = model.root.scale.x, inner = shape.out(RING_INSET), outer = shape.out(RING_INSET + RING_WIDTH);
-        this.highlight = new StartHighlight(color, seconds, (size * (inner + outer)) / 2, size * (outer - inner), size, shape.diamond);
-        model.root.add(this.highlight.mesh);
-      }
     }
     model.gauges = new Gauges(shape, RING_INSET + RING_WIDTH + GAUGE_GAP, GAUGE_WIDTH);
     model.root.add(model.gauges.mesh);
@@ -200,20 +194,10 @@ export class ShipView implements EntityView<Ship> {
     this.reach = model.root.scale.x * shape.out(gaugesEnd);
     this.boost = new BoostRing(shape, gaugesEnd + BOOST_GAP, BOOST_WIDTH);
     model.root.add(this.boost.mesh);
-    if (r.showPlayerRings && host.pointedOut?.has(e.player)) {
-      const from = gaugesEnd + BOOST_GAP + BOOST_WIDTH + OWN_GAP;
-      this.reach = model.root.scale.x * shape.out(from + OWN_RING_WIDTH);
-      this.ownRing = new OwnRing(shape, from, host.colors[e.player] ?? '#ffffff');
-      model.root.add(this.ownRing.mesh);
-    }
     const { ram } = e.cfg.gear ?? {};
     if (ram) {
       this.ram = new RamWave(toRadians(ram.arc));
       model.root.add(this.ram.mesh);
-    }
-    if (host.ownSeats.has(e.player)) {
-      this.arrow = new WayOutArrow(this.reach, model.root.scale.x);
-      model.root.add(this.arrow.mesh);
     }
     model.charge = new THREE.Mesh(host.geo.flash, new THREE.MeshBasicMaterial({ color: '#ffffff', transparent: true, blending: THREE.AdditiveBlending, depthWrite: false }));
     model.charge.position.set(GLOW_AT, 0, 0.3);
@@ -229,12 +213,35 @@ export class ShipView implements EntityView<Ship> {
     model.root.add(model.halo);
     host.root.add(model.root);
     this.model = model;
+    this.shape = shape;
+    this.showOwn(e);
     this.obj = model.root;
     this.hull = model.body;
     this.hitFlash = new HitFlash(model);
     this.limpets = new HullLimpets(host, model);
     this.held = new HeldBeam(host.fxHost);
     this.chain = new KlawChain(host.fxHost);
+  }
+
+  /** What only a ship that a person flies has: the ring that closes in, and here also its bright ring, and the arrow out of the central body's well. In a campaign's battle they may take one over (MatchFlow.takeOver). */
+  private showOwn(e: Ship): void {
+    const { host, model: { root }, shape } = this, { showPlayerRings, startHighlightSeconds: seconds } = host.game.render;
+    if (!this.highlight && showPlayerRings && seconds > 0 && host.people.has(e.player)) {
+      // The model is scaled up to the ship's size: the player ring is this many of those units out to its middle, and this thick.
+      const size = root.scale.x, inner = shape.out(RING_INSET), outer = shape.out(RING_INSET + RING_WIDTH);
+      this.highlight = new StartHighlight(host.colors[e.player] ?? '#ffffff', seconds, (size * (inner + outer)) / 2, size * (outer - inner), size, shape.diamond);
+      root.add(this.highlight.mesh);
+    }
+    if (!this.ownRing && showPlayerRings && host.pointedOut?.has(e.player)) {
+      const from = RING_INSET + RING_WIDTH + GAUGE_GAP + GAUGE_WIDTH + BOOST_GAP + BOOST_WIDTH + OWN_GAP;
+      this.reach = root.scale.x * shape.out(from + OWN_RING_WIDTH);
+      this.ownRing = new OwnRing(shape, from, host.colors[e.player] ?? '#ffffff');
+      root.add(this.ownRing.mesh);
+    }
+    if (!this.arrow && host.ownSeats.has(e.player)) {
+      this.arrow = new WayOutArrow(this.reach, root.scale.x);
+      root.add(this.arrow.mesh);
+    }
   }
 
   /** The ship lost `damage` crew to a hit, by a beam or something else. */
@@ -253,6 +260,7 @@ export class ShipView implements EntityView<Ship> {
 
   update(e: Ship, world: World, frameDt: number): void {
     const m = this.model;
+    this.showOwn(e);
     this.obj.visible = e.alive;
     this.obj.rotation.set(0, 0, e.angle);
     if (!e.flagship) this.bankIntoTurn(e, frameDt); // (one that big lies flat, and its guns, which the parts' views draw, stay on it)
@@ -283,8 +291,10 @@ export class ShipView implements EntityView<Ship> {
     this.boost.update(e.boost && e.boost.t / e.boost.duration, e.boost?.what.color ?? '#ffffff', cloaked ? ringOpacity / BOOST_GLOW : others ? OTHERS_DIMMED : 1, e.angle);
     this.ram?.update(world.time, speedOf(e), cloaked ? ringOpacity : null);
     const onScreen = this.host.waited + world.time;
+    // (In a replay, neither ring of a ship that a player took over shows before they did.)
+    if (this.ownRing) this.ownRing.mesh.visible = !!pointedOut?.has(e.player);
     this.ownRing?.update(onScreen, cloaked ? ringOpacity / RING_OPACITY : 1, e.angle);
-    this.highlight?.update(onScreen, !cloaked && this.host.wingman !== e.player, e.angle);
+    this.highlight?.update(onScreen, !cloaked && this.host.people.has(e.player) && this.host.wingman !== e.player, e.angle);
     this.showCharge(e, world.time, cloaked);
     this.showWayOut(e, world, cloaked, frameDt);
 
