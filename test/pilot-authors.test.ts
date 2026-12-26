@@ -9,7 +9,7 @@ import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import type { AddressInfo } from 'node:net';
 import { askAll, enter } from '../pilots/authors/ask.ts';
-import { practise } from '../pilots/authors/practise.ts';
+import { practiceBouts, practise } from '../pilots/authors/practise.ts';
 import { brief, report } from '../pilots/authors/brief.ts';
 import { CONTESTANTS, costOf, mostItCosts, ROUNDS } from '../pilots/authors/contestants.ts';
 import { alone, codeIn, isDone, loadEntries, saveEntry, spentOn } from '../pilots/authors/entries.ts';
@@ -37,7 +37,7 @@ test('authors answer, see how their pilot fought, and answer again, and the last
   };
   for (let round = 1; round <= ROUNDS; round++) {
     assert.deepEqual(await askAll(folder, 100, ask), { answered: 2, problems: [] });
-    assert.equal(await practise(folder, 1), round < ROUNDS ? 2 : 0);
+    assert.equal(await practise(folder, { arenas: 1 }), round < ROUNDS ? 2 : 0);
   }
   assert.deepEqual(await askAll(folder, 100, ask), { answered: 0, problems: [] });
   // What was said before never changes, or a model couldn't use its earlier thoughts.
@@ -53,17 +53,42 @@ test('authors answer, see how their pilot fought, and answer again, and the last
   assert.ok(entries.every(isDone) && Math.abs(spentOn(entries) - 2 * ROUNDS * 0.01) < 1e-9);
 }));
 
+test('pilots practise against the computer pilots alone, in new arenas every round', () => {
+  const [one, two] = [1, 2].map((round) => practiceBouts(2, 12, round));
+  assert.equal(one.length, 2 * 3 * 12 * 2);
+  assert.ok(one.every(({ seats }) => seats.filter((n) => n < 2).length === 1));
+  const seeds = new Set(one.map((b) => b.seed));
+  assert.equal(seeds.size, 12);
+  assert.ok(!two.some((b) => seeds.has(b.seed)));
+});
+
+test('an author hears that its pilot was disqualified', () => withFolder(async (folder) => {
+  await enter(folder, [opus.id], 1);
+  await askAll(folder, 100, async () => says(program('function think() { [].indexOf.call({ length: 2 ** 53 - 1 }, 1); }')));
+  await practise(folder, { arenas: 1, patience: 500 });
+  assert.match(JSON.stringify((await loadEntries(folder))[0].messages.at(-1)), /was disqualified: its code ran for far too long/);
+}));
+
+/** An answer that comes once this many questions are out (or after a while, if they never are), and the most that were. */
+function together(n: number, answer: Answer): { ask: Ask; most: () => number } {
+  let out = 0, most = 0, open = () => {};
+  const all = new Promise<void>((go) => { open = go; });
+  const ask: Ask = async () => {
+    most = Math.max(most, ++out);
+    if (out >= n) setTimeout(open, 20);
+    await Promise.race([all, new Promise((go) => setTimeout(go, 3000).unref())]);
+    out--;
+    return answer;
+  };
+  return { ask, most: () => most };
+}
+
 test('a run never costs more than its cap, whatever the answers cost', () => withFolder(async (folder) => {
   await enter(folder, [opus.id], 6);
   const [{ messages }] = await loadEntries(folder), most = mostItCosts(opus, messages), cap = most * 2.5;
-  let out = 0, worst = 0;
-  const { answered, problems } = await askAll(folder, cap, async () => {
-    worst = Math.max(worst, ++out);
-    await new Promise((go) => setTimeout(go, 5));
-    out--;
-    return says('', { dollars: most * 0.9 });
-  });
-  assert.deepEqual([answered, worst, problems.length], [2, 2, 4]);
+  const two = together(2, says('', { dollars: most * 0.9 }));
+  const { answered, problems } = await askAll(folder, cap, two.ask);
+  assert.deepEqual([answered, two.most(), problems.length], [2, 2, 4]);
   assert.match(problems[0], /not asked, as it could cost \$1\.\d\d, and \$2\.\d\d of the \$/);
   assert.ok(spentOn(await loadEntries(folder)) <= cap);
 }));
@@ -112,9 +137,9 @@ test('what goes wrong with one question doesn\'t lose the answers to the others'
 
 test('no more than six questions are out at once', () => withFolder(async (folder) => {
   await enter(folder, [opus.id], 9);
-  let out = 0, most = 0;
-  await askAll(folder, 1000, async () => { most = Math.max(most, ++out); await new Promise((go) => setTimeout(go, 5)); out--; return says(''); });
-  assert.equal(most, 6);
+  const six = together(6, says(''));
+  await askAll(folder, 1000, six.ask);
+  assert.equal(six.most(), 6);
 }));
 
 test('to enter a run again changes nothing, and a pilot that counts is written again if it is missing', () => withFolder(async (folder) => {
