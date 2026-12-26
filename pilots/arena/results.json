@@ -1,71 +1,85 @@
 {
   "date": "2026-12-26",
-  "balance": null,
-  "seed": 2485263828,
-  "fights": 2160,
+  "balance": 42,
+  "seed": 1544846663,
+  "fights": 2640,
   "ratings": [
     {
-      "id": "gpt-6.2-sol",
-      "rating": 1317,
-      "low": 1260,
-      "high": 1391,
-      "share": 0.76
-    },
-    {
       "id": "gpt-6.3-astra",
-      "rating": 1287,
-      "low": 1231,
-      "high": 1351,
-      "share": 0.72
+      "rating": 1351,
+      "low": 1289,
+      "high": 1419,
+      "share": 0.74
     },
     {
       "id": "claude-opus-5.6",
-      "rating": 1280,
-      "low": 1224,
-      "high": 1336,
-      "share": 0.72
+      "rating": 1329,
+      "low": 1264,
+      "high": 1427,
+      "share": 0.714
+    },
+    {
+      "id": "gpt-6.2-sol",
+      "rating": 1272,
+      "low": 1203,
+      "high": 1352,
+      "share": 0.641
+    },
+    {
+      "id": "gemini-4-carbon",
+      "rating": 1265,
+      "low": 1197,
+      "high": 1365,
+      "share": 0.631
     },
     {
       "id": "claude-sonnet-5.6",
-      "rating": 1243,
-      "low": 1188,
-      "high": 1310,
-      "share": 0.67
+      "rating": 1248,
+      "low": 1181,
+      "high": 1321,
+      "share": 0.608
     },
     {
-      "id": "gemini-helium",
-      "rating": 1182,
-      "low": 1119,
-      "high": 1270,
-      "share": 0.6
+      "id": "claude-fable-5.2",
+      "rating": 1231,
+      "low": 1181,
+      "high": 1290,
+      "share": 0.585
     },
     {
       "id": "claude-haiku-5.5",
-      "rating": 1109,
-      "low": 1034,
-      "high": 1181,
-      "share": 0.51
+      "rating": 1130,
+      "low": 1065,
+      "high": 1199,
+      "share": 0.45
+    },
+    {
+      "id": "gemini-helium",
+      "rating": 1116,
+      "low": 1049,
+      "high": 1199,
+      "share": 0.432
     },
     {
       "id": "computer: hard",
-      "rating": 1101,
-      "low": 1047,
-      "high": 1155,
-      "share": 0.5
+      "rating": 1086,
+      "low": 1034,
+      "high": 1141,
+      "share": 0.394
     },
     {
       "id": "computer: normal",
       "rating": 1000,
       "low": 1000,
       "high": 1000,
-      "share": 0.39
+      "share": 0.295
     },
     {
       "id": "computer: easy",
-      "rating": 584,
-      "low": 488,
-      "high": 680,
-      "share": 0.13
+      "rating": 497,
+      "low": 383,
+      "high": 610,
+      "share": 0.01
     }
   ]
 }
