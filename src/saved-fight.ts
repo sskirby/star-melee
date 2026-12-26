@@ -8,6 +8,13 @@ import type { Skill } from './skill.ts';
 import { World } from './sim.ts';
 import type { GameConfig, ShipConfig } from './types.ts';
 
+/** The file that the arena's page fetches. */
+export interface SavedFights {
+  /** The release whose rules they were flown by (src/release.ts). */
+  release: string;
+  fights: SavedFight[];
+}
+
 export interface SavedFight {
   /** Who flies, by their ids in pilots/arena/results.json. */
   seats: [string, string];

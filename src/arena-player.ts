@@ -66,6 +66,9 @@ export class ArenaPlayer {
     this.onChange();
   }
 
+  /** The seat that won, once the fight has been shown to its end. Null if nobody did. */
+  get winner(): number | null { return (this.ended ? this.replay?.world.winners()[0] : null) ?? null; }
+
   /** From 0, the start, to 1, the end. */
   seek(position: number): void {
     this.replay?.seek(position);
@@ -101,9 +104,11 @@ export class ArenaPlayer {
       replay.land((seconds) => renderer.runOn(world, seconds));
       renderer.updateCamera(world, 0, true);
       this.acc = 0;
-    } else if (!replay.still && !replay.over) {
-      for (this.acc += dt; this.acc >= world.dt && !replay.over; this.acc -= world.dt) replay.advance();
-      passed = dt;
+    } else if (replay.still) renderer.shake = 0; // (or it would shake on for as long as nothing passes)
+    else {
+      if (replay.over) this.acc = 0;
+      else for (this.acc += dt; this.acc >= world.dt && !replay.over; this.acc -= world.dt) replay.advance();
+      passed = dt; // (after the end too: the last explosion still fades)
     }
     renderer.render(world, passed, dt, rampUp(this.acc, world.dt));
     this.onFrame();

@@ -1,14 +1,19 @@
 // The pilot arena's saved fights (src/saved-fight.ts) play again as they were flown, and its results name pilots that are there.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { readdir, readFile } from 'node:fs/promises';
+import { execFile } from 'node:child_process';
+import { mkdtemp, readdir, readFile, rm } from 'node:fs/promises';
+import { tmpdir } from 'node:os';
+import path from 'node:path';
+import { promisify } from 'node:util';
 import { still } from './arena.ts';
 import { flyBout, type Entrant } from '../pilots/bouts.ts';
-import { ARENA_PILOTS, RATED, WATCHED } from '../src/arena-results.ts';
+import { ARENA_PILOTS, RATED, WATCHED, type SavedRatings } from '../src/arena-results.ts';
 import { GuestPilot } from '../src/guest-pilot.ts';
 import { Replay } from '../src/replay.ts';
 import { packKeys, recordingOf, unpackKeys } from '../src/saved-fight.ts';
 import { World } from '../src/sim.ts';
+import { arenaBouts } from '../tools/arena-fights.ts';
 import { loadRoster } from '../tools/fights.ts';
 
 const arena = new URL('../pilots/arena/', import.meta.url);
@@ -29,6 +34,25 @@ test('a saved fight ends as it did when it was flown, also against a computer pi
     assert.equal(replay.world.time, seconds);
     assert.deepEqual(replay.world.ships.map((s) => Math.max(0, s.crew)), ends.map((e) => e.crew));
   }
+});
+
+test('every two pilots have three fights to watch, in different ships, and neither always sits first', () => {
+  const bouts = arenaBouts(4);
+  for (let a = 0; a < 4; a++) for (let b = a + 1; b < 4; b++) {
+    const theirs = bouts.filter(({ seats }) => seats.includes(a) && seats.includes(b));
+    assert.deepEqual([theirs.length, new Set(theirs.map((f) => f.ship)).size, new Set(theirs.map((f) => f.seats[0])).size], [3, 3, 2]);
+  }
+  assert.equal(new Set(bouts.map((b) => b.ship)).size, 6);
+});
+
+test('a rating is saved as the page reads it', async (t) => {
+  const file = path.join(await mkdtemp(path.join(tmpdir(), 'ratings-')), 'results.json');
+  t.after(() => rm(path.dirname(file), { recursive: true }));
+  await promisify(execFile)(process.execPath, ['pilots/run.ts', 'pilots/examples/hunter.js', '--arenas', '1', '--seed', '5', '--save', file], { cwd: new URL('..', import.meta.url) });
+  const saved = JSON.parse(await readFile(file, 'utf8')) as SavedRatings;
+  assert.deepEqual(Object.keys(saved), Object.keys(RATED));
+  assert.deepEqual([saved.seed, saved.fights, saved.ratings.map((r) => r.id).sort()], [5, 12, ['computer: easy', 'computer: hard', 'computer: normal', 'hunter']]);
+  assert.deepEqual(Object.keys(saved.ratings[0]), Object.keys(RATED.ratings[0]));
 });
 
 test('everybody in the arena\'s results has a pilot that can fly, and every pilot there is rated', async () => {

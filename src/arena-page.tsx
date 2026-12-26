@@ -9,10 +9,11 @@ import { ArenaPlayer } from './arena-player.ts';
 import { browserReadJson, DownloadError, loadConfig } from './config.ts';
 import { $ } from './element.ts';
 import { NoWebGLError } from './render.ts';
-import type { SavedFight } from './saved-fight.ts';
+import { RELEASE } from './release.ts';
+import type { SavedFight, SavedFights } from './saved-fight.ts';
 import { countEvent, loadErrorReporting, reportError, reportPlayerProblem, startTelemetry } from './telemetry.ts';
 import type { Config } from './types.ts';
-import { Button, cx, playerColor, Slider } from './ui-kit.tsx';
+import { Button, cx, playerColor, Slider, SmallLogo } from './ui-kit.tsx';
 import { clock } from './util.ts';
 
 declare global {
@@ -23,46 +24,55 @@ declare global {
 const CODE = 'https://github.com/sskirby/star-melee/tree/main/pilots';
 const pilot = (id: string): ArenaPilot => WATCHED.find((p) => p.id === id)!;
 /** A colour for each maker, to tell their models apart in the chart. */
-const MAKERS: Record<string, string> = { Anthropic: '#ff9a6b', OpenAI: '#7ee0b5', Google: '#8fb4ff' };
-const colorOf = (p: ArenaPilot): string => MAKERS[p.maker ?? ''] ?? '#8a94ad';
+const MAKERS: Record<string, string> = { Anthropic: 'bg-anthropic', OpenAI: 'bg-openai', Google: 'bg-google' };
+const colorOf = (p: ArenaPilot): string => MAKERS[p.maker ?? ''] ?? 'bg-computer';
 
 type Pair = readonly [string, string];
 /** A fight that somebody wins comes before one that nobody does, and a longer one before a shorter: the first is what a visitor sees. */
 const better = (a: SavedFight, b: SavedFight) => Number(b.points !== 0.5) - Number(a.points !== 0.5) || b.seconds - a.seconds;
 const between = (fights: readonly SavedFight[], pair: Pair) => fights.filter(({ seats: [a, b] }) => (a === pair[0] && b === pair[1]) || (a === pair[1] && b === pair[0]));
 
-/** The two that the address asks for (?a=...&b=...), or the best two. */
+/** Whom this pilot has a fight with: `first` if it does, else the best of the others. */
+const opponentOf = (fights: readonly SavedFight[], id: string, first?: string): string | undefined =>
+  [...(first ? [pilot(first)] : []), ...WATCHED.filter((p) => p.maker), ...WATCHED].find((p) => between(fights, [id, p.id]).length)?.id;
+
+/** The two that the address asks for (?a=...&b=...), or the best two who have a fight. */
 function asked(fights: readonly SavedFight[]): Pair {
   const query = new URLSearchParams(location.search), pair = [query.get('a') ?? '', query.get('b') ?? ''] as const;
   if (between(fights, pair).length) return pair;
-  const models = WATCHED.filter((p) => p.maker);
-  return [models[0].id, (models.find((p) => between(fights, [models[0].id, p.id]).length) ?? models[1]).id];
+  const best = WATCHED.find((p) => p.maker && opponentOf(fights, p.id))!;
+  return [best.id, opponentOf(fights, best.id)!];
 }
 
-function Page({ config, fights }: { config: Config; fights: readonly SavedFight[] }) {
+function Page({ config, fights, fail }: { config: Config; fights: readonly SavedFight[]; fail: (err: unknown) => void }) {
   const [pair, setPair] = useState(() => asked(fights)), [turn, setTurn] = useState(0);
   const [, redraw] = useReducer((n: number) => n + 1, 0);
   const player = useRef<ArenaPlayer>(null), canvas = useRef<HTMLCanvasElement>(null), stage = useRef<HTMLDivElement>(null);
   const theirs = between(fights, pair), fight = theirs[turn % theirs.length];
 
   useLayoutEffect(() => {
-    const p = player.current = window.arenaPlayer = new ArenaPlayer(canvas.current!, config);
+    let p: ArenaPlayer;
+    try { p = new ArenaPlayer(canvas.current!, config); } catch (err) { fail(err); return; } // (no WebGL. What an effect throws, nobody else catches.)
+    player.current = window.arenaPlayer = p;
     p.onChange = redraw;
     p.onFrame = () => showFrame(p, stage.current!, p.fight!.seats[0] === wanted.current[0]);
     p.start();
-  }, [config]);
+  }, [config, fail]);
   // (Whoever is picked on the left is on the left, wherever they sit in the fight.)
   const wanted = useRef(pair);
   useEffect(() => {
     wanted.current = pair;
     const calm = turn === 0 && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
-    player.current!.show(fight, fight.seats.map((id) => pilot(id).skill), calm);
+    player.current?.show(fight, fight.seats.map((id) => pilot(id).skill), calm);
   }, [fight, pair, turn]);
 
   const watch = (next: Pair, scroll = false) => {
     setPair(next); setTurn(0);
     countEvent('arena-fight');
-    history.replaceState(null, '', `?${new URLSearchParams({ a: next[0], b: next[1] })}`);
+    const address = new URL(location.href);
+    address.searchParams.set('a', next[0]);
+    address.searchParams.set('b', next[1]);
+    history.replaceState(null, '', address);
     if (scroll) stage.current!.scrollIntoView({ block: 'nearest' });
   };
   /** Picked for one side. Who is on the other side already changes places with it. */
@@ -74,24 +84,24 @@ function Page({ config, fights }: { config: Config; fights: readonly SavedFight[
   const { playerColors } = config.game.render, seatOf = (side: number) => (fight.seats[0] === pair[0] ? side : 1 - side);
   const colors = [0, 1].map((side) => playerColors[seatOf(side)]);
   const { current: p } = player, ship = config.ships.find((s) => s.id === fight.ship)!;
-  const won = fight.points === 0.5 ? null : pilot(fight.seats[fight.points ? 0 : 1]);
+  const won = p?.winner == null ? null : pilot(fight.seats[p.winner]), models = pair.map(pilot).filter((x) => x.maker);
   return (
     <main className="mx-auto max-w-6xl px-4 pb-16">
-      <header className="flex items-center justify-between py-3">
-        <span className="font-black tracking-[3px]">STAR <span className="text-[#ff7a59]">MELEE</span></span>
-        <a className="text-gold underline underline-offset-4" href="./">Play the game</a>
-      </header>
-      <div ref={stage} id="stage" className="relative aspect-video max-h-[74vh] w-full overflow-hidden rounded-lg border border-line bg-black max-sm:aspect-4/3">
-        <canvas ref={canvas} className="absolute inset-0 block" aria-label={`${pilot(pair[0]).name} against ${pilot(pair[1]).name}, both in ${ship.name}`} role="img" />
+      <Header />
+      {/* (On an upright phone the names and buttons are above and below the arena: over it, they would hide the ships.) */}
+      <div ref={stage} id="stage" className="relative w-full overflow-hidden rounded-lg border border-line bg-black max-sm:flex max-sm:flex-wrap sm:aspect-video sm:max-h-[74vh]">
+        <div className="relative w-full max-sm:order-1 max-sm:aspect-4/3 sm:absolute sm:inset-0">
+          <canvas ref={canvas} className="absolute inset-0 block" aria-label={`${pilot(pair[0]).name} against ${pilot(pair[1]).name}, both in ${ship.name}`} role="img" />
+          {p?.ended && <p id="outcome" className="pointer-events-none absolute inset-x-0 top-1/2 m-0 -translate-y-1/2 text-center text-3xl font-bold [text-shadow:0_2px_12px_#000]">{won ? `${won.name} wins` : 'Nobody wins'}</p>}
+        </div>
         {[0, 1].map((side) => (
-          <div key={side} className={cx(`side${side}`, 'pointer-events-none absolute top-2.5 w-[42%] max-w-64 rounded-md border border-line bg-space/70 px-2 py-1.5 transition-opacity duration-500 [&.dead]:opacity-35', side ? 'right-2.5 border-r-3 border-r-(--pc) text-right' : 'left-2.5 border-l-3 border-l-(--pc)')} style={playerColor(colors[side])}>
+          <div key={side} className={cx(`side${side}`, 'pointer-events-none border-line px-2 py-1.5 transition-opacity duration-500 max-sm:w-1/2 sm:absolute sm:top-2.5 sm:w-[42%] sm:max-w-64 sm:rounded-md sm:border sm:bg-space/70 [&.dead]:opacity-35', side ? 'right-2.5 border-r-3 border-r-(--pc) text-right sm:border-r-3' : 'left-2.5 border-l-3 border-l-(--pc) sm:border-l-3')} style={playerColor(colors[side])}>
             <div className="truncate font-bold text-(--pc)">{pilot(pair[side]).name}</div>
             <Bar kind="crew" right={side > 0} /><Bar kind="energy" right={side > 0} />
           </div>))}
-        {p?.ended && <p id="outcome" className="pointer-events-none absolute inset-x-0 top-1/2 m-0 -translate-y-1/2 text-center text-3xl font-bold [text-shadow:0_2px_12px_#000]">{won ? `${won.name} wins` : 'Nobody wins'}</p>}
-        <div className="absolute inset-x-0 bottom-0 flex items-center gap-3 bg-linear-to-t from-black/80 to-transparent px-3 pt-6 pb-2.5 tabular-nums">
+        <div className="flex items-center gap-3 px-3 py-2.5 tabular-nums max-sm:order-2 max-sm:w-full sm:absolute sm:inset-x-0 sm:bottom-0 sm:bg-linear-to-t sm:from-black/80 sm:to-transparent sm:pt-6">
           <Button id="play" className="min-h-10 min-w-20" onClick={() => p?.pause()}>{p?.ended ? 'Again' : p?.replay?.paused ? 'Play' : 'Pause'}</Button>
-          <Slider id="timeline" aria-label="Moment of the fight" className="min-w-0 flex-1 touch-none" value={p?.replay?.position ?? 0} max={1000} step={1}
+          <Slider id="timeline" aria-label="Moment of the fight" className="min-w-0 flex-1 touch-none" value={p?.replay?.position ?? 0} max={Math.max(1, Math.round(fight.seconds * 10))} step={1}
                   onChange={(at) => p?.seek(at)} onStart={(how) => { if (how === 'pointer') p?.hold(true); }} onSettle={() => p?.hold(false)} />
           <span><span id="clock">0:00</span> / {clock(p?.replay?.length ?? fight.seconds)}</span>
         </div>
@@ -99,7 +109,7 @@ function Page({ config, fights }: { config: Config; fights: readonly SavedFight[
       <div className="grid gap-x-10 gap-y-8 pt-7 md:grid-cols-[3fr_2fr]">
         <section>
           <h1 className="m-0 mb-2.5 text-4xl leading-tight max-sm:text-3xl">AI models wrote these pilots</h1>
-          <Text>Nobody is flying. Each ship is steered by a program that an AI model wrote, and improved over five rounds after seeing how it fought. Both fly the same ship, here {ship.name}.</Text>
+          <Text>Nobody is flying. {models.length > 1 ? 'Each ship is steered by a program that an AI model wrote,' : `${models[0].name}'s ship is steered by a program that the model wrote,`} and improved over five rounds after seeing how it fought.{models.length < 2 && ' The other has the best of the game\'s own computer pilots.'} Both fly the same ship, here {ship.name}.</Text>
           <Picker label="Watch" side={0} pair={pair} fights={fights} color={colors[0]} pick={pick} />
           <Picker label="against" side={1} pair={pair} fights={fights} color={colors[1]} pick={pick} />
           {theirs.length > 1 && <Button id="another" className="min-h-11 border-gold bg-gold font-semibold text-black" onClick={() => { setTurn(turn + 1); countEvent('arena-fight'); }}>Another fight of these two</Button>}
@@ -111,9 +121,15 @@ function Page({ config, fights }: { config: Config; fights: readonly SavedFight[
           </ol>
         </section>
       </div>
-      <Report watch={(id) => watch([id, pair[0] === id ? pair[1] : pair[0]], true)} />
+      <Report can={(id) => !!opponentOf(fights, id)} watch={(id) => watch([id, opponentOf(fights, id, pair[0] === id ? pair[1] : pair[0])!], true)} />
     </main>);
 }
+
+const Header = () => (
+  <header className="flex items-center justify-between py-3">
+    <SmallLogo />
+    <a className="text-gold underline underline-offset-4" href="./">Play the game</a>
+  </header>);
 
 const Text = ({ children }: { children: ReactNode }) => <p className="m-0 mb-3 max-w-[68ch] text-md leading-relaxed opacity-85">{children}</p>;
 
@@ -139,8 +155,8 @@ function Picker({ label, side, pair, fights, color, pick }: { label: string; sid
     </div>);
 }
 
-/** The ratings with how sure they are, and how they came about. */
-function Report({ watch }: { watch: (id: string) => void }) {
+/** The ratings with how sure they are, and how they came about. `can`: whether there is a fight of this one to watch. */
+function Report({ can = () => false, watch }: { can?: (id: string) => boolean; watch?: (id: string) => void }) {
   const hard = ARENA_PILOTS.find((p) => p.skill === 'hard')!, models = ARENA_PILOTS.filter((p) => p.maker), better = models.filter((p) => p.low > hard.high).length;
   const from = Math.min(...ARENA_PILOTS.map((p) => p.low)) - 20, wide = Math.max(...ARENA_PILOTS.map((p) => p.high)) + 20 - from, at = (rating: number) => `${(100 * (rating - from)) / wide}%`;
   return (
@@ -153,10 +169,10 @@ function Report({ watch }: { watch: (id: string) => void }) {
             <div className={cx(!p.maker && 'opacity-65')}><b className="font-semibold">{p.name}</b>{p.maker && <span className="block text-sm opacity-70">{p.maker}{p.dollars ? `, $${p.dollars.toFixed(2)}` : ''}</span>}</div>
             <div className="relative h-6" role="img" aria-label={`Between ${p.low} and ${p.high}`} title={`Between ${p.low} and ${p.high}`}>
               <i className="absolute top-2.5 h-1 rounded bg-edge" style={{ left: at(p.low), width: `${(100 * (p.high - p.low)) / wide}%` }} />
-              <i className="absolute top-1 size-4 -translate-x-1/2 rounded-full" style={{ left: at(p.rating), background: colorOf(p) }} />
+              <i className={cx('absolute top-1 size-4 -translate-x-1/2 rounded-full max-sm:top-2 max-sm:size-2', colorOf(p))} style={{ left: at(p.rating) }} />
             </div>
             <b className="text-right tabular-nums">{p.rating}</b>
-            {WATCHED.includes(p) ? <Button className="min-h-10 px-2 max-sm:hidden" onClick={() => watch(p.id)}>Watch</Button> : <span className="max-sm:hidden" />}
+            {WATCHED.includes(p) && can(p.id) ? <Button className="min-h-10 px-2 max-sm:hidden" onClick={() => watch?.(p.id)}>Watch</Button> : <span className="max-sm:hidden" />}
           </div>))}
       </div>
       <p className="mt-3 text-sm opacity-70">Dot: the rating. Line: where the true one lies, 19 times in 20, as far as the luck of the fights goes. Dollars: what the model cost to write its pilot. {RATED.fights.toLocaleString('en')} fights on {RATED.date}{RATED.balance ? `, balance version ${RATED.balance} of the game` : ''}.</p>
@@ -183,26 +199,35 @@ function showFrame({ replay }: ArenaPlayer, stage: HTMLElement, inOrder: boolean
   part('#clock').textContent = at;
 }
 
+/** The fights were flown by the rules of another release than this page has: it comes from the browser's cache, just after an update. */
+class OutdatedError extends Error {}
+
 async function boot(): Promise<void> {
   startTelemetry();
   const root = createRoot($('#arena'));
-  try {
-    const [config, fights] = await Promise.all([loadConfig(browserReadJson), browserReadJson('arena-fights.json') as Promise<unknown> as Promise<SavedFight[]>]);
-    root.render(<Page config={config} fights={fights.filter(({ seats }) => seats.every((id) => WATCHED.some((p) => p.id === id))).sort(better)} />);
-  } catch (err) {
-    const theirs = err instanceof NoWebGLError || err instanceof DownloadError;
+  const fail = (err: unknown) => {
+    const theirs = err instanceof NoWebGLError || err instanceof DownloadError || err instanceof OutdatedError;
     root.render(<Failed why={(err as Error).message} />);
     (theirs ? reportPlayerProblem : reportError)(err as Error, { where: 'arena' });
-  }
+  };
+  try {
+    const [config, saved] = await Promise.all([loadConfig(browserReadJson), browserReadJson('arena-fights.json') as Promise<unknown> as Promise<SavedFights>]);
+    if (saved.release !== RELEASE.id) throw new OutdatedError('The game was updated just now: reload the page.');
+    const fights = saved.fights.filter(({ seats }) => seats.every((id) => WATCHED.some((p) => p.id === id))).sort(better);
+    if (!fights.length) throw new Error('There are none.');
+    root.render(<Page config={config} fights={fights} fail={fail} />);
+  } catch (err) { fail(err); }
   void loadErrorReporting();
 }
 
 /** The fights can't be shown, but the ratings can. */
 const Failed = ({ why }: { why: string }) => (
   <main className="mx-auto max-w-6xl px-4 pb-16">
-    <h1 className="mt-10 mb-2.5 text-4xl">AI models wrote these pilots</h1>
+    <Header />
+    <h1 className="mt-6 mb-2.5 text-4xl">AI models wrote these pilots</h1>
     <Text>The fights can't be shown. {why}</Text>
-    <Report watch={() => {}} />
+    <Button onClick={() => location.reload()}>Reload</Button>
+    <Report />
   </main>);
 
 void boot();

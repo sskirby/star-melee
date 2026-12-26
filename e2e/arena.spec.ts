@@ -4,21 +4,30 @@ import { flyBout, type Entrant } from '../pilots/bouts.ts';
 import { WATCHED } from '../src/arena-results.ts';
 import type { SavedFight } from '../src/saved-fight.ts';
 import { loadRoster } from '../tools/fights.ts';
+import type { Page } from '@playwright/test';
 import { expect, noPixels, test } from './fixtures.ts';
 
-test('a fight plays at once, other pilots can be picked, and it can be stopped and seen again', async ({ page }) => {
-  // (The deploy flies the real ones, which takes longer. These are all by the same pilot, under the names of the best three.)
-  const code = await readFile(new URL('../pilots/examples/hunter.js', import.meta.url), 'utf8'), roster = await loadRoster(), hunter: Entrant = { name: 'hunter', code };
-  const best = WATCHED.filter((p) => p.maker).slice(0, 3), [one, two, three] = best;
-  const fly = async (seats: [string, string], seed: number): Promise<SavedFight> => {
-    const { ship, keys, points, seconds } = await flyBout(roster, [hunter, hunter], { seats: [0, 1], ship: 'torch_corvette', seed, arena: 0, record: true });
+const RELEASE = process.env.GITHUB_SHA ?? 'dev'; // (as the build stamps it)
+const best = WATCHED.filter((p) => p.maker).slice(0, 3), [one, two, three] = best, hard = WATCHED.find((p) => p.skill)!;
+
+// (The deploy flies the real ones, which takes longer. These are all by the same pilot, under the names of the best three.)
+async function fly(...pairs: [string, string][]): Promise<SavedFight[]> {
+  const code = await readFile(new URL('../pilots/examples/hunter.js', import.meta.url), 'utf8'), roster = await loadRoster();
+  return Promise.all(pairs.map(async (seats, n): Promise<SavedFight> => {
+    const entrants = seats.map((id): Entrant => (id === hard.id ? { name: id, skill: 'hard' } : { name: id, code }));
+    const { ship, seed, keys, points, seconds } = await flyBout(roster, entrants, { seats: [0, 1], ship: 'torch_corvette', seed: n + 1, arena: 0, record: true });
     return { seats, ship, seed, keys: keys!, points, seconds };
-  };
-  const fights = await Promise.all([fly([one.id, two.id], 1), fly([two.id, one.id], 2), fly([three.id, one.id], 3)]);
-  await page.route('**/arena-fights.json', (route) => route.fulfill({ json: fights }));
+  }));
+}
+const serve = (page: Page, fights: SavedFight[], release = RELEASE) => page.route('**/arena-fights.json', (route) => route.fulfill({ json: { release, fights } }));
+const winnerOf = ({ seats, points }: SavedFight) => (points === 0.5 ? 'Nobody wins' : `${WATCHED.find((p) => p.id === seats[points ? 0 : 1])!.name} wins`);
+
+test('a fight plays at once, other pilots can be picked, and it can be stopped and seen again', async ({ page }) => {
+  const fights = await fly([one.id, two.id], [two.id, one.id], [three.id, one.id], [hard.id, one.id]);
+  await serve(page, fights);
   await noPixels(page);
   // It waits for whoever wants no motion (which the tests' browser says), and starts by itself for others.
-  await page.goto('/arena.html');
+  await page.goto('/arena.html?quality=low');
   await expect(page.getByRole('button', { name: 'Play', exact: true })).toBeVisible();
   await page.emulateMedia({ reducedMotion: 'no-preference' });
   await page.reload();
@@ -26,35 +35,94 @@ test('a fight plays at once, other pilots can be picked, and it can be stopped a
   await expect(names).toHaveText([one.name, two.name]);
   await expect.poll(() => page.evaluate(() => window.arenaPlayer!.replay!.at)).toBeGreaterThan(0);
   await expect(page.getByRole('heading', { level: 1 })).toHaveText('AI models wrote these pilots');
+  // The picture is as big as its place on the page, not as the window.
+  expect(await page.evaluate(() => { const c = document.querySelector('canvas')!, box = c.parentElement!; return [c.clientWidth - box.clientWidth, c.clientHeight - box.clientHeight]; })).toEqual([0, 0]);
 
   const first = await page.evaluate(() => window.arenaPlayer!.fight!.seed);
   await page.getByRole('button', { name: 'Another fight of these two' }).click();
   await expect.poll(() => page.evaluate(() => window.arenaPlayer!.fight!.seed)).not.toBe(first);
   // The one picked on the right stays there, though they sit first in this fight.
-  await page.getByRole('group', { name: 'against' }).getByRole('button', { name: three.name }).click();
+  const against = page.getByRole('group', { name: 'against' });
+  await against.getByRole('button', { name: three.name }).click();
   await expect(names).toHaveText([one.name, three.name]);
   expect(await page.evaluate(() => window.arenaPlayer!.fight!.seats)).toEqual([three.id, one.id]);
-  await expect(page).toHaveURL(new RegExp(`a=${one.id}&b=${three.id}$`));
-  // Those two never met.
-  await page.getByRole('group', { name: 'Watch' }).getByRole('button', { name: three.name }).click();
-  await expect(names).toHaveText([three.name, one.name]);
-  await expect(page.getByRole('group', { name: 'against' }).getByRole('button', { name: two.name })).toBeDisabled();
+  await expect(page).toHaveURL(new RegExp(`quality=low&a=${one.id}&b=${three.id}$`));
 
   await page.getByRole('button', { name: 'Pause' }).click();
   await expect(page.getByRole('button', { name: 'Play', exact: true })).toBeVisible();
+  // Bars and colours are those of the ship on that side: here the second and the first.
+  await page.evaluate(() => { const p = window.arenaPlayer!, [a, b] = p.replay!.world.ships; a.crew = a.cfg.crew / 4; b.crew = b.cfg.crew / 2; p.renderer.shake = 3; p.tick(0.01); });
+  const bars = () => page.evaluate(() => [0, 1].map((n) => document.querySelector<HTMLElement>(`.side${n} .crew .fill`)!.style.width));
+  expect(await bars()).toEqual(['50%', '25%']);
+  const colors = () => page.evaluate(() => [0, 1].map((n) => document.querySelector<HTMLElement>(`.side${n}`)!.style.getPropertyValue('--pc')));
+  const [left, right] = await colors();
+  expect(left).not.toBe(right);
+  // A paused picture holds still.
+  expect(await page.evaluate(() => window.arenaPlayer!.renderer.shake)).toBe(0);
+
+  await page.getByRole('slider').press('Home'); // (which undoes that to the crews)
+  await expect.poll(() => page.evaluate(() => window.arenaPlayer!.replay!.at)).toBe(0);
   await page.getByRole('slider').press('End');
-  const winner = fights[2].points === 0.5 ? 'Nobody wins' : `${[one, three][fights[2].points].name} wins`;
-  await expect(page.locator('#outcome')).toHaveText(winner);
+  await expect(page.locator('#outcome')).toHaveText(winnerOf(fights[2]));
   await page.getByRole('button', { name: 'Again' }).click();
   await expect(page.locator('#outcome')).toBeHidden();
   await expect(page.getByRole('button', { name: 'Pause' })).toBeVisible();
-  // The page is longer than the window, and no wider.
-  expect(await page.evaluate(() => { const el = document.querySelector('#arena')!; return [el.scrollHeight > el.clientHeight, el.scrollWidth <= el.clientWidth]; })).toEqual([true, true]);
+
+  // The chart's button finds an opponent that this one has a fight with. (Two and three never met.)
+  await page.locator('#chart > div', { hasText: two.name }).getByRole('button', { name: 'Watch' }).click();
+  await expect(names).toHaveText([two.name, one.name]);
+  expect(await colors()).toEqual([right, left].reverse()); // (this fight has them in order)
+  await expect(against.getByRole('button', { name: three.name })).toBeDisabled();
+  await expect(page.locator('#chart > div', { hasText: WATCHED.filter((p) => p.maker)[3].name }).getByRole('button')).toHaveCount(0);
+
+  // The game's own pilot flies again, from the same start.
+  await page.goto(`/arena.html?a=${one.id}&b=${encodeURIComponent(hard.id)}`);
+  await expect(page.getByText('the best of the game\'s own computer pilots')).toBeVisible();
+  await page.getByRole('slider').press('End');
+  await expect(page.locator('#outcome')).toHaveText(winnerOf(fights[3]));
+  // The page is longer than the window, and no wider. Keys scroll it.
+  expect(await page.evaluate(() => { const el = document.scrollingElement!; return [el.scrollHeight > innerHeight, el.scrollWidth <= innerWidth]; })).toEqual([true, true]);
+  await page.reload();
+  await expect(names.first()).toBeVisible();
+  await page.keyboard.press('End');
+  await expect.poll(() => page.evaluate(() => scrollY)).toBeGreaterThan(100);
 });
 
-test('without its fights the page still has the ratings', async ({ page }) => {
-  await page.route('**/arena-fights.json', (route) => route.fulfill({ status: 404 }));
+test('on an upright phone the names and buttons don\'t cover the arena', async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 844 });
+  await serve(page, await fly([one.id, two.id]));
+  await noPixels(page);
   await page.goto('/arena.html');
-  await expect(page.getByText('The fights can\'t be shown')).toBeVisible();
-  await expect(page.locator('#chart')).toContainText(WATCHED[0].name);
+  const box = async (sel: string) => (await page.locator(sel).boundingBox())!;
+  await expect(page.locator('.side1')).toBeVisible();
+  const [arena, names, buttons] = await Promise.all(['#stage canvas', '.side1', '#play'].map(box));
+  expect(names.y + names.height).toBeLessThanOrEqual(arena.y + 1);
+  expect(buttons.y).toBeGreaterThanOrEqual(arena.y + arena.height - 1);
+  expect(await page.evaluate(() => document.scrollingElement!.scrollWidth)).toBe(390);
+});
+
+test('without its fights, or 3D graphics, the page says so and still has the ratings', async ({ page }) => {
+  const shows = async (why: string) => {
+    await page.goto('/arena.html');
+    await expect(page.getByText('The fights can\'t be shown')).toContainText(why);
+    await expect(page.locator('#chart')).toContainText(WATCHED[0].name);
+    await expect(page.getByRole('button')).toHaveText(['Reload']);
+  };
+  await page.route('**/arena-fights.json', (route) => route.fulfill({ status: 404 }));
+  await shows('404');
+  await serve(page, []);
+  await shows('none');
+  const fights = await fly([two.id, three.id]);
+  // Flown by the rules of a newer release than the scripts, which came from the browser's cache.
+  await serve(page, fights, 'newer');
+  await shows('reload');
+  // The best has no fight.
+  await serve(page, fights);
+  await page.goto('/arena.html');
+  await expect(page.locator('#stage .text-\\(--pc\\)')).toHaveText([two.name, three.name]);
+  await page.addInitScript(() => { HTMLCanvasElement.prototype.getContext = () => null; });
+  await shows('3D graphics');
+  await page.route('**/assets/arena-*.js', (route) => route.fulfill({ status: 404 }));
+  await page.goto('/arena.html');
+  await expect(page.getByRole('alert')).toContainText('could not be downloaded');
 });

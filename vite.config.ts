@@ -35,6 +35,8 @@ function arenaFights(): Plugin {
     name: 'star-melee:arena-fights',
     apply: 'serve',
     configureServer(server) {
+      // An edit to what may decide them has them flown again, at the next reload.
+      server.watcher.on('all', (_event, file) => { if (/^(src|config|pilots)[\\/]/.test(path.relative(root, file))) flown = undefined; });
       server.middlewares.use('/arena-fights.json', (_request, response, next) => {
         // (In a program of its own, so that Vite doesn't restart whenever a file changes that decides fights.)
         flown ??= promisify(execFile)(process.execPath, [path.join(root, 'tools/arena-fights.ts'), '-'], { maxBuffer: 1e8 }).then(({ stdout }) => stdout);

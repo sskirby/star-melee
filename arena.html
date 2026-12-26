@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<html lang="en">
+<html lang="en" class="reading">
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
@@ -10,10 +10,25 @@
   <link rel="apple-touch-icon" href="icon-180.png?v=3">
   <meta name="theme-color" content="#000000">
   <link rel="stylesheet" href="styles.css">
+  <script>
+    // The page's own code did not arrive, so nothing in it can say so. (As in index.html.)
+    addEventListener('error', (e) => {
+      const wait = document.getElementById('loading-wait');
+      if (!wait || !(e.target instanceof HTMLScriptElement)) return;
+      wait.hidden = true;
+      document.getElementById('loading-failed').hidden = false;
+    }, true);
+  </script>
 </head>
 <body>
-  <!-- (The page itself doesn't scroll: styles.css keeps the game's still.) -->
-  <div id="arena" class="h-full overflow-y-auto"><p class="p-6">Loading...</p></div>
+  <div id="arena">
+    <p id="loading-wait" class="p-6">Loading...</p>
+    <noscript><p class="px-6">This page needs JavaScript. Turn it on for this site, then reload the page.</p></noscript>
+    <div id="loading-failed" class="p-6" role="alert" hidden>
+      <p class="mb-3.5">The page could not be downloaded. Check your internet connection, then reload.</p>
+      <button onclick="location.reload()">Reload</button>
+    </div>
+  </div>
   <script type="module" src="src/arena-page.tsx"></script>
 </body>
 </html>
