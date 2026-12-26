@@ -2,6 +2,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { spawnSync } from 'node:child_process';
 import { globSync, readFileSync, readdirSync } from 'node:fs';
+import { ROUNDS } from '../pilots/authors/contestants.ts';
 import { checkFound, deal, slowIn } from '../tools/e2e-part.ts';
 import { FOLDERS } from '../tools/library-age.ts';
 import { STAMPS } from '../tools/stamp.ts';
@@ -212,6 +213,24 @@ test('the job that plays strangers\' leaderboard runs never has a secret, and th
   for (const job of [fetch, code('leaderboard-remove.yml'), code('leaderboard-deploy.yml')]) assert.match(job, /^    if: vars\.CLOUDFLARE_ACCOUNT_ID && github\.ref == 'refs\/heads\/main'$/m);
   // What a person or a stranger typed goes in through the environment, not into a command.
   for (const f of ['leaderboard-check.yml', 'leaderboard-remove.yml', 'leaderboard-deploy.yml']) for (const [line] of code(f).matchAll(/run: .*/g)) assert.doesNotMatch(line, /\$\{\{/, f);
+});
+
+test('the jobs that fly pilots written by models have access to nothing, and the one that asks for them never flies any', () => {
+  const round = code('pilot-round.yml'), arena = code('pilot-arena.yml');
+  const jobs = [round, arena].flatMap((w) => w.split(/^jobs:\n/m)[1].split(/^  (?=[\w-]+:$)/m).filter((j) => j.includes('runs-on:')));
+  assert.deepEqual(jobs.map((j) => j.split(':')[0]), ['ask', 'practise', 'rate']);
+  for (const job of jobs) {
+    const flies = /practise\.ts|pilots\/run\.ts/.test(job);
+    assert.equal(flies, !/secrets\.|github\.token|id-token|authors\/ask\.ts/.test(job), job.split(':')[0]);
+    if (flies) assert.doesNotMatch(job, /permissions:/);
+  }
+  for (const w of [round, arena]) {
+    assert.match(w, /^permissions:\n  contents: read$/m);
+    for (const [line] of w.matchAll(/^ +(?:- )?run: (?:\|\n(?: {10}.*\n)+|.*)/gm)) assert.doesNotMatch(line, /\$\{\{/, 'what was typed goes in through the environment');
+  }
+  assert.equal(arena.match(/uses: .*pilot-round\.yml/g)!.length, ROUNDS);
+  assert.match(jobs[0], /if: github\.ref == 'refs\/heads\/main'/);
+  assert.doesNotMatch(jobs[0], /ANTHROPIC_API_KEY/, 'which the library would use in place of the job\'s own identity');
 });
 
 test('every GitHub Action is named by its commit, as a tag can be moved to other code, and mise by its version', () => {

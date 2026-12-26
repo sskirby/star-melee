@@ -18,6 +18,7 @@ mise run pilots one.js --logs                 # and what the pilot logged in its
 | Who fights whom in which ships, and one fight | `pilots/bouts.ts` |
 | Many fights at once, and stopping a pilot that hangs | `pilots/pool.ts`, `pilots/bout-worker.ts` |
 | The ratings | `pilots/ratings.ts` |
+| AI models that write pilots | [`pilots/authors/`](authors/README.md) |
 
 ## How pilots are rated
 
