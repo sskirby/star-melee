@@ -281,7 +281,7 @@ test('the countdown of two people at one keyboard has a number for each, which c
     await page.evaluate((together) => {
       const k = window.kirbyMelee;
       k.showMenu();
-      if (together) { k.setMode('gauntlet'); k.together = true; }
+      if (together) { k.setMode('gauntlet'); k.coop.together = true; }
       k.render();
     }, together);
     await page.locator('#btn-fight').click();

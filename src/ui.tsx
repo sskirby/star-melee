@@ -220,7 +220,7 @@ function Launch({ g, p, at }: GameProps & { p: number | null; at: string }) {
 
 /** What is up over the arena, if anything is. */
 function Screen({ g, paused }: GameProps & { paused: boolean }) {
-  const BetweenFights = g.coopRun ? CoopBetween : GauntletBetween;
+  const BetweenFights = g.coop.run ? CoopBetween : GauntletBetween;
   if (paused) return <><Pause g={g} /><HowToPlayButton g={g} /></>;
   switch (g.overlay) {
     case 'menu': return <Menu g={g} />;
@@ -248,10 +248,10 @@ function Announcer({ g }: GameProps) {
     'taking over': g.overlay === null ? g.takeOvers.map((t) => `${takeOverText(g, t)}.`).join(' ') : '',
     ...waitNews(g),
     screen: screenNews(g),
-    tally: g.overlay === 'over' || g.overlay === 'replay' /* or it is read again afterwards */ ? (g.gauntlet || g.coopRun ? runScoreNews(g) : tallyNews(g)) : '',
+    tally: g.overlay === 'over' || g.overlay === 'replay' /* or it is read again afterwards */ ? (g.gauntlet.run || g.coop.run ? runScoreNews(g) : tallyNews(g)) : '',
     sending: g.overlay === 'over' || g.overlay === 'replay' ? sendingNews(g) : '',
     unsent: unsentNews(g),
-    deleting: g.overlay === 'menu' && g.mode === 'gauntlet' && !g.inCoop ? deletingNews(g) : '',
+    deleting: g.overlay === 'menu' && g.mode === 'gauntlet' && !g.coop.isPicked ? deletingNews(g) : '',
     picked: g.overlay === 'gauntlet' ? pickedNews(g) : '',
     roasts: result ? roastLines(g).join(' ') : '',
     next: g.overlay === 'between' && !g.parted ? `Next: ${nextShips(g).join(' vs ')}.` : '',
@@ -259,7 +259,7 @@ function Announcer({ g }: GameProps) {
     hint: g.overlay === 'between' || g.overlay === 'gauntlet' ? leaveHintNote(g) : g.overlay === 'online' ? watchersNote(g) : '',
   };
   if (g.overlay === 'menu' && g.mode === 'campaign') lines.kept = keptCampaignNews(g);
-  else if (g.overlay === 'menu') g.picks.forEach((_, i) => { if (g.mode !== 'gauntlet' || !i || g.inCoop) { lines[`player ${i}`] = pickNews(g, i); lines[`row ${i}`] = rowNews(g, i); } });
+  else if (g.overlay === 'menu') g.picks.forEach((_, i) => { if (g.mode !== 'gauntlet' || !i || g.coop.isPicked) { lines[`player ${i}`] = pickNews(g, i); lines[`row ${i}`] = rowNews(g, i); } });
   if (g.overlay === 'menu' && g.inTeams) g.fleets.forEach((_, side) => { lines[`team ${side}`] = teamNews(g, side); });
   // (Not atomic: only the line that changed is read, not all of them.)
   return <div id="announcer" role="status" aria-atomic="false" className="sr-only">{Object.entries(lines).map(([key, line]) => <p key={key}>{line}</p>)}</div>;
@@ -267,7 +267,7 @@ function Announcer({ g }: GameProps) {
 
 /** Player i's column of the menu, in a few words. An online opponent's pick only once they are ready, not every ship they scroll past. */
 function pickNews(g: Game, i: number): string {
-  if (g.mode === 'gauntlet' && g.today) return todaysNews(g);
+  if (g.mode === 'gauntlet' && g.gauntlet.today) return todaysNews(g);
   const pick = g.picks[i], o = g.online, theirs = !!o && (o.watching || i !== o.me);
   if (g.inTeams) return `${seatName(g, i)}: ${[pick.side !== undefined && TEAM_NAMES[pick.side].toLowerCase(), !pick.human && `skill ${SKILL_NAMES[pick.skill]}`, theirs && pick.away && 'switched away', pick.ready && 'ready'].filter(Boolean).join(', ')}.`;
   if (theirs && o.waiting && i === 1) return 'Player 2: nobody yet.'; // the guest left
@@ -314,7 +314,7 @@ function screenNews(g: Game): string {
   if (g.overlay === 'stopped') return `${stoppedTitle(g)}. ${partedNote(g)}`;
   if (g.overlay === 'tweaks' && !g.editor) return LOADING_EDITOR;
   if (g.overlay === 'online') return g.lobby.code ? `Your room code: ${g.lobby.code}` : '';
-  if (g.overlay === 'gauntlet') return g.coopRun ? coopNews(g) : gauntletNews(g);
+  if (g.overlay === 'gauntlet') return g.coop.run ? coopNews(g) : gauntletNews(g);
   if (g.overlay === 'campaign') return campaignNews(g);
   const r = g.overlay === 'over' ? matchResult(g) : g.overlay === 'between' ? betweenResult(g) : null;
   return r ? `${r.title}${/\W$/.test(r.title) ? '' : '.'} ${r.sub}` : '';
@@ -358,7 +358,7 @@ const CarryOn = ({ g, ...props }: GameProps & { className?: string; big?: boolea
   g.online?.mayCarryOn ? <Button id="btn-carry-on" {...props} onClick={() => g.online?.carryOn()}>Carry on with a computer wingman {g.enterCarriesOn && <Shortcut g={g}>Enter</Shortcut>}</Button> : null);
 
 /** What giving up on the other player comes to. */
-const stopWaiting = (g: Game): string => (g.coopRun ? 'End the run' : 'Stop waiting');
+const stopWaiting = (g: Game): string => (g.coop.run ? 'End the run' : 'Stop waiting');
 
 /**
  * The match stands still for want of the other side's keys: why, how long until we give up on them, and the host's
@@ -437,19 +437,19 @@ function Menu({ g }: GameProps) {
         : <p className={cx('intro m-0 w-[760px] max-w-[96vw] shrink-0 text-center text-sm opacity-75 narrow:text-xs narrow:leading-[14px] phone:[display:none] h-14 short:lg:h-10', gauntlet ? 'min-[960px]:max-w-[calc(100vw-338px)]' /* between the picked ships' cards, the tall ones of which reach up beside it */ : 'short:lg:w-[960px]')}>{team
         ? 'Each player gets a random team of ships whose balance scores fit their budget. Keep the ships you like, and New team redraws the rest. The winner of each duel stays in, with the crew it has left, and faces the other team\'s next ship.'
         : campaign ? CAMPAIGN_INTRO
-        : g.inCoop ? coopHelp(g.config.gauntlet.fights.length)
-        : gauntlet ? g.today ? DAILY_HELP : gauntletHelp(g.config.gauntlet.fights.length)
+        : g.coop.isPicked ? coopHelp(g.config.gauntlet.fights.length)
+        : gauntlet ? g.gauntlet.today ? DAILY_HELP : gauntletHelp(g.config.gauntlet.fights.length)
         : g.practising ? 'Try out a ship on a target that never shoots back. A new one comes for each that you destroy.'
         : 'One ship each, one fight. Each player picks a ship; the number on each ship is its balance score.'}</p>}
       <div id="players" className={cx('flex max-w-[96vw] gap-7 narrow:gap-3 min-[960px]:max-[1435px]:gap-3 phone:min-h-(--phone-least)! phone:w-full phone:max-w-none phone:flex-1 phone:gap-2 phone:px-2', melee && 'max-[1435px]:gap-3 max-[900px]:overflow-x-auto' /* four don\'t fit a small phone or window */)} style={{ height: pickerHeight(g), minHeight: pickerHeight(g, 'min(46vh, 180px)'), '--phone-least': leastPhonePickerHeight(g) } as CSSProperties}>{melee
         ? <>{g.inTeams ? g.fleets.map((_, side) => <SideColumn key={side} g={g} side={side} />) : g.picks.map((_, i) => <SeatColumn key={i} g={g} i={i} />)}<OpenSeats g={g} /></>
         : campaign ? <CampaignPanel g={g} />
-        : g.picks.map((_, i) => (gauntlet && i && !g.inCoop ? <GauntletPanel key="gauntlet" g={g} /> : <PlayerColumn key={i} g={g} i={i} />))}</div>
+        : g.picks.map((_, i) => (gauntlet && i && !g.coop.isPicked ? <GauntletPanel key="gauntlet" g={g} /> : <PlayerColumn key={i} g={g} i={i} />))}</div>
       {/* On a phone the buttons are always at the bottom, with the notes to their left and as much room for the gear and the sound button to their right. */}
       {/* (In a narrow window there is no room beside those, so they stay above them.) */}
       <div id="menu-bar" className={cx('flex shrink-0 flex-col items-center gap-3.5 phone:sticky phone:bottom-0 phone:z-1 phone:bg-veil/90 phone:grid phone:w-full phone:grid-cols-[1fr_auto_1fr] phone:gap-3 phone:px-3', !g.touchUi && !g.online && 'max-[1040px]:pb-8 phone:pb-0!' /* (a phone with a keyboard) */)}>
         <div className="flex items-center gap-3 phone:col-start-2">
-          {!g.spectating && <Button id="btn-fight" big className={cx(BAR_BUTTON, 'max-[481px]:px-4 aria-disabled:opacity-50')} aria-disabled={(gauntlet && g.today && !g.todaysShips) || (campaign && g.campaignUnfit) || undefined} onClick={() => g.startMatch()}><SteadyLabel g={g} widest={offlineOnline(g, 'Continue', 'Not ready')}>{offlineOnline(g, campaign ? g.campaignUnfit || (g.keptCampaign && !g.keptCampaign.state.over) ? 'Continue' : 'Set off' : 'Fight!', g.online && g.picks[g.online.me]?.ready ? 'Not ready' : 'Ready!')}</SteadyLabel></Button>}
+          {!g.spectating && <Button id="btn-fight" big className={cx(BAR_BUTTON, 'max-[481px]:px-4 aria-disabled:opacity-50')} aria-disabled={(gauntlet && g.gauntlet.today && !g.gauntlet.todaysShips) || (campaign && g.campaignUnfit) || undefined} onClick={() => g.startMatch()}><SteadyLabel g={g} widest={offlineOnline(g, 'Continue', 'Not ready')}>{offlineOnline(g, campaign ? g.campaignUnfit || (g.keptCampaign && !g.keptCampaign.state.over) ? 'Continue' : 'Set off' : 'Fight!', g.online && g.picks[g.online.me]?.ready ? 'Not ready' : 'Ready!')}</SteadyLabel></Button>}
           <TakeSeat g={g} className={BAR_BUTTON} />
           {!g.online && <Button id="btn-online" className="phone:py-2" onClick={() => g.lobby.open()}>Play online</Button>}
           {/* Online, the host's tweaks are everyone's: only the host changes them. A phone has no room for the editor. */}
@@ -472,7 +472,7 @@ function Menu({ g }: GameProps) {
               : g.online
               ? <Hint>{!g.touchUi ? 'Online: pick with either set of keys' : team ? 'Online: keep the ships you like' : 'Online: tap your ship'}, then press ready. {melee ? 'The match starts when everyone is.' : 'The match starts when you both are.'}</Hint>
               : g.touchUi
-              ? <Hint className={cx('hint main', campaign && 'invisible' /* it holds the room */)}>{team ? 'Tap a ship to see its stats. Keep the ones you like, and New team redraws the rest.' : gauntlet && g.today ? 'Tap a ship to see its stats.' : 'Tap a ship to pick it and see its stats.'}</Hint>
+              ? <Hint className={cx('hint main', campaign && 'invisible' /* it holds the room */)}>{team ? 'Tap a ship to see its stats. Keep the ones you like, and New team redraws the rest.' : gauntlet && g.gauntlet.today ? 'Tap a ship to see its stats.' : 'Tap a ship to pick it and see its stats.'}</Hint>
               : null}
           </div>
         </div>
@@ -549,7 +549,7 @@ function PlayerColumn({ g, i }: PlayerProps) {
   const pick = g.picks[i];
   const o = g.online;
   const mine = !o || i === o.me;
-  const gauntlet = g.mode === 'gauntlet', coop = g.inCoop, target = g.practising && i === 1, human = pick.human || gauntlet;
+  const gauntlet = g.mode === 'gauntlet', coop = g.coop.isPicked, target = g.practising && i === 1, human = pick.human || gauntlet;
   const keys = 'm-0 mb-2 text-xs';
   return (
     <Panel color={g.colors[i]} data-player={i} className={cx('player flex w-[380px] flex-col px-3.5 py-3 narrow:min-w-0 narrow:px-2.5 phone:min-w-0 phone:flex-1 phone:px-2.5 phone:py-1.5', !g.touchUi && 'min-[960px]:max-[1110px]:w-[calc(50vw-175px)]' /* room for the cards; in both modes, so that switching moves nothing */, pick.ready && 'shadow-[0_0_24px_-6px_var(--pc)]')}>
@@ -584,7 +584,7 @@ function PlayerColumn({ g, i }: PlayerProps) {
         </div>}
       </div>
       {o && <ReadyTag shown={!!pick.ready} />}
-      {g.mode === 'team' ? <OwnTeam g={g} i={i} /> : gauntlet && g.today ? <TodaysRun g={g} className={LIST_HEIGHT} /> : <ShipList g={g} i={i} />}
+      {g.mode === 'team' ? <OwnTeam g={g} i={i} /> : gauntlet && g.gauntlet.today ? <TodaysRun g={g} className={LIST_HEIGHT} /> : <ShipList g={g} i={i} />}
     </Panel>);
 }
 
@@ -637,7 +637,7 @@ const SkillPicker = ({ g, i, hidden, bare }: PlayerProps & { hidden: boolean; ba
 function PickerKeys({ g, i, at }: PlayerProps & { at: Mode | 'budget' }) {
   const k = g.config.controls.players[i], down = k.down ?? k.right;
   const teams = at === 'team' || at === 'melee';
-  if (at === 'gauntlet' && g.today) return <><Key code={k.secondary} /> to pick a ship of your own</>;
+  if (at === 'gauntlet' && g.gauntlet.today) return <><Key code={k.secondary} /> to pick a ship of your own</>;
   return (
     <>
       {teams || at === 'budget'
@@ -646,7 +646,7 @@ function PickerKeys({ g, i, at }: PlayerProps & { at: Mode | 'budget' }) {
         : <>Pick: <Key code={k.thrust} /> up, <Key code={down} /> down</>}
       {g.inTeams && <> · <Key code={k.secondary} /> other team</>}
       {/* (Two in the gauntlet have no use for that key, but the line stays as high.) */}
-      {g.mode !== 'melee' && <span className={cx(g.inCoop && 'invisible')}> · <Key code={k.secondary} /> {at === 'gauntlet' ? 'today\'s run' : at === 'duel' && i === 1 && g.picks[0].human ? 'human/CPU/target' : 'human/CPU'}</span>}
+      {g.mode !== 'melee' && <span className={cx(g.coop.isPicked && 'invisible')}> · <Key code={k.secondary} /> {at === 'gauntlet' ? 'today\'s run' : at === 'duel' && i === 1 && g.picks[0].human ? 'human/CPU/target' : 'human/CPU'}</span>}
     </>);
 }
 
@@ -900,7 +900,7 @@ function PauseMenu({ g }: GameProps) {
       {!g.spectating && <Button id="btn-resume" big className="disabled:opacity-50" disabled={g.online?.theirAway || !!g.online?.awaited /* not until they are back */} selected={g.pauseChoice === 0} onFocus={() => choose(0)} onClick={() => g.togglePause()}>Resume <Shortcut g={g}>Esc</Shortcut></Button>}
       {/* (The full-screen button goes once pressed, and must not bring Quit under the finger.) */}
       <div className={g.touchUi ? 'grid min-h-9.5 grid-cols-[1fr_auto_1fr] items-center gap-3' : 'flex gap-3'}>
-        <Button id="btn-quit" className="col-start-2" selected={g.pauseChoice === 1} onFocus={() => choose(1)} onClick={() => g.quitMatch()}>{(g.gauntlet || g.coopRun) && offlineOnline(g, true, false) ? 'End the run' : g.campaign ? 'Leave the battle' : offlineOnline(g, 'Quit to menu', 'Leave online game')}</Button>
+        <Button id="btn-quit" className="col-start-2" selected={g.pauseChoice === 1} onFocus={() => choose(1)} onClick={() => g.quitMatch()}>{(g.gauntlet.run || g.coop.run) && offlineOnline(g, true, false) ? 'End the run' : g.campaign ? 'Leave the battle' : offlineOnline(g, 'Quit to menu', 'Leave online game')}</Button>
         <FullScreenButton g={g} className="whitespace-nowrap">Full screen</FullScreenButton>
       </div>
       <HomeScreenHint g={g} />
@@ -934,7 +934,7 @@ function rematchNote(g: Game): string {
   if (!o.matches) return `${o.names[1 - o.me] || 'Someone else'} has joined, and is in the picker.`;
   // (After a melee it may have been someone who only watches now.)
   if (!o.sameAgain) return o.themInPicker ? `${o.opponent} is back in the picker, and has changed the next match.` : 'Another player has changed the next match.';
-  if (g.picks[1 - o.me].ready) return `${o.opponent} wants ${g.coopRun ? 'another run' : 'a rematch'}.`;
+  if (g.picks[1 - o.me].ready) return `${o.opponent} wants ${g.coop.run ? 'another run' : 'a rematch'}.`;
   if (o.theirAway) return `${o.opponent} switched away.`;
   return o.themInPicker ? `${o.opponent} is back in the picker.` : '';
 }
@@ -967,7 +967,7 @@ const Stopped = ({ g }: GameProps) => (
   </Overlay>);
 
 function Over({ g }: GameProps) {
-  const r = matchResult(g), run = g.gauntlet ?? g.coopRun;
+  const r = matchResult(g), run = g.gauntlet.run ?? g.coop.run;
   if (!r) return null;
   const again = !g.online || g.online.sameAgain;
   return (
@@ -988,9 +988,9 @@ function Over({ g }: GameProps) {
       {g.parted ? <PartedButtons g={g} why /> : !g.spectating && (
         <>
           {/* (Always in view, as on a phone big teams are taller than the screen. Smaller in a narrow window, to stop short of the sound button, which lies over this row in a small one.) */}
-          {again && <Button id="btn-rematch" big className="sticky bottom-0 z-1 max-[640px]:px-4 max-[640px]:text-md" onClick={() => g.startMatch()}>{g.campaign ? g.campaign.state.over ? 'New campaign' : 'To the map' : <>{run ? g.runOf ? 'Try again' : 'New run' : 'Rematch'}{g.teamsPlayed && !run && ' with the same teams'}</>} <Shortcut g={g}>Enter</Shortcut></Button>}
+          {again && <Button id="btn-rematch" big className="sticky bottom-0 z-1 max-[640px]:px-4 max-[640px]:text-md" onClick={() => g.startMatch()}>{g.campaign ? g.campaign.state.over ? 'New campaign' : 'To the map' : <>{run ? g.gauntlet.runOf ? 'Try again' : 'New run' : 'Rematch'}{g.teamsPlayed && !run && ' with the same teams'}</>} <Shortcut g={g}>Enter</Shortcut></Button>}
           {again
-            ? <Button id="btn-menu" onClick={() => g.showMenu()}>{g.campaign ? 'To the menu' : g.coopRun ? 'Change ships' : g.teamsPlayed ? 'Change teams' : g.gauntlet ? g.runOf ? 'To the menu' : 'Change ship' : 'Change ships'} <Shortcut g={g}>Esc</Shortcut></Button>
+            ? <Button id="btn-menu" onClick={() => g.showMenu()}>{g.campaign ? 'To the menu' : g.coop.run ? 'Change ships' : g.teamsPlayed ? 'Change teams' : g.gauntlet.run ? g.gauntlet.runOf ? 'To the menu' : 'Change ship' : 'Change ships'} <Shortcut g={g}>Esc</Shortcut></Button>
             : <Button id="btn-menu" big className="sticky bottom-0 z-1" onClick={() => g.showMenu()}>To the picker <Shortcut g={g}>Enter</Shortcut></Button>}
         </>)}
       {g.canReplay && <Button id="btn-replay" onClick={() => g.watchReplay()}>Watch replay{g.teamMatch ? ' of the last duel' : run && ' of the last fight'} {g.replayKey && <Shortcut g={g}>{keyLabel(g.replayKey)}</Shortcut>}</Button>}
@@ -1030,7 +1030,7 @@ export interface Result { title: string; sub: string; color?: Color }
 /** A headline with a long name in it is smaller on a phone, or it would push the buttons off the screen. */
 const isLong = (title: string): boolean => title.length > 20;
 
-const matchResult = (g: Game): Result | null => (g.gauntlet ? gauntletResult(g) : g.coopRun ? coopResult(g) : g.campaign ? campaignResult(g) : g.teamMatch ? teamResult(g) : g.fightCrowd ? meleeResult(g) : duelResult(g));
+const matchResult = (g: Game): Result | null => (g.gauntlet.run ? gauntletResult(g) : g.coop.run ? coopResult(g) : g.campaign ? campaignResult(g) : g.teamMatch ? teamResult(g) : g.fightCrowd ? meleeResult(g) : duelResult(g));
 
 function duelResult(g: Game): Result | null {
   const { world } = g, w = world?.winners()[0];
@@ -1576,7 +1576,7 @@ function ShipCards({ g }: GameProps) {
   const roomy = useRoomForCards();
   const picking = roomy && !g.touchUi && g.overlay === 'menu' && !g.sidePage && !g.withTeams && g.mode !== 'campaign';
   const hovered = picking && hover ? Number(hover.el.closest<HTMLElement>('.player')?.dataset.player) : null;
-  const sheets = picking ? g.picks.slice(0, g.mode === 'gauntlet' && !g.inCoop ? 1 : 2).map((p, i) => ({ i, s: g.shipById(i === hovered && hover ? hover.id : g.mode === 'gauntlet' && g.today ? g.todaysShips?.ship.id ?? '' : p.ship) })) : [];
+  const sheets = picking ? g.picks.slice(0, g.mode === 'gauntlet' && !g.coop.isPicked ? 1 : 2).map((p, i) => ({ i, s: g.shipById(i === hovered && hover ? hover.id : g.mode === 'gauntlet' && g.gauntlet.today ? g.gauntlet.todaysShips?.ship.id ?? '' : p.ship) })) : [];
   // Beside the player's column, level with the row (placeShipTip); measured after drawing, since that's when the card has a size.
   useLayoutEffect(() => {
     if (!hover || !tip.current) return;

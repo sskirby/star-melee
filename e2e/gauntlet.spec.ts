@@ -113,7 +113,7 @@ test('the leaderboard: look at it from the menu, and send a run to it under a ty
     return route.fulfill(never ? { status: 400, json: { error: 'not-a-run' }, headers } : down ? { status: 500, json: {}, headers } : refused ? { status: 400, json: { error: 'name' }, headers } : { status: 202, json: { taken: true }, headers });
   });
   await openGauntlet(page);
-  await page.evaluate(() => { window.kirbyMelee.leaderboard.balance = 4; });
+  await page.evaluate(() => { window.kirbyMelee.gauntlet.leaderboard.balance = 4; });
   // A long list scrolls in its panel: switching to it moves nothing.
   const places = () => Promise.all(['#run-lists', '#players .player', '#gauntlet', '#btn-fight'].map((at) => page.locator(at).boundingBox()));
   const before = await places();
@@ -123,14 +123,14 @@ test('the leaderboard: look at it from the menu, and send a run to it under a ty
   expect(await places()).toEqual(before);
   // The name to send runs under can be changed there, and cleared. The player's own runs stay marked meanwhile.
   await page.getByRole('button', { name: 'Your best runs' }).click();
-  await page.evaluate(({ id, name, ...own }) => { const g = window.kirbyMelee; g.setMyName(name); g.bestRuns = [own]; g.render(); }, shown[0]);
+  await page.evaluate(({ id, name, ...own }) => { const g = window.kirbyMelee; g.setMyName(name); g.gauntlet.bestRuns = [own]; g.render(); }, shown[0]);
   await page.getByRole('button', { name: 'Leaderboard' }).click();
   for (const name of ['Zoe', '']) {
     await page.locator('#board-name').fill(name);
     expect(await page.evaluate(() => window.kirbyMelee.myName)).toBe(name);
     await expect(runs.first()).toHaveAttribute('aria-current', 'true');
   }
-  await page.evaluate(() => { const g = window.kirbyMelee; g.bestRuns = []; g.render(); });
+  await page.evaluate(() => { const g = window.kirbyMelee; g.gauntlet.bestRuns = []; g.render(); });
   await runs.last().getByRole('button').click();
   await expect(page.locator('.shared-runs .picks')).toBeInViewport({ ratio: 1 });
   await expect(page.locator('.shared-runs .picks')).toHaveText('Gyros, 1 repair');
@@ -138,14 +138,14 @@ test('the leaderboard: look at it from the menu, and send a run to it under a ty
   await only.click();
   await expect(runs).toHaveCount(20);
   await expect(only).toHaveAttribute('aria-pressed', 'true');
-  await page.evaluate(() => { const g = window.kirbyMelee; g.leaderboard.balance = 5; g.render(); });
+  await page.evaluate(() => { const g = window.kirbyMelee; g.gauntlet.leaderboard.balance = 5; g.render(); });
   await expect(page.locator('#gauntlet')).toContainText('Nobody has a run on v5 yet');
   await page.getByRole('button', { name: 'Only v5 runs' }).click();
   await expect(runs).toHaveCount(30);
   // In a narrow list, each run still has one tag, in one piece, whatever the ship is called.
   await page.setViewportSize({ width: 960, height: 640 });
   const tags = await page.evaluate(async () => {
-    const g = window.kirbyMelee, { leaderboard } = g, found: number[][] = [];
+    const g = window.kirbyMelee, { leaderboard } = g.gauntlet, found: number[][] = [];
     for (const name of ['Ann', 'Pilot', 'Christopher Lee']) {
       leaderboard.runs = g.config.ships.map((s, id) => ({ id, name, ship: s.id, points: 3000, won: 8, of: 8, upgrades: [], repairs: 0, at: 0, balance: 5 }));
       g.render();
@@ -166,8 +166,8 @@ test('the leaderboard: look at it from the menu, and send a run to it under a ty
   await offers(page).first().click();
   await destroy(page, 0);
   // (The run just flown, with no name, is held where the build counts as a release, as on CI. It would go with the next.)
-  await page.evaluate(() => window.kirbyMelee.leaderboard.held.write([]));
-  await page.evaluate(() => { const g = window.kirbyMelee; g.runToSend = { release: 'a'.repeat(40), ship: 'talon_interceptor', seed: 1, picks: [0], keys: 'AAAA', points: 9 }; g.render(); });
+  await page.evaluate(() => window.kirbyMelee.gauntlet.leaderboard.held.write([]));
+  await page.evaluate(() => { const g = window.kirbyMelee; g.gauntlet.toSend = { release: 'a'.repeat(40), ship: 'talon_interceptor', seed: 1, picks: [0], keys: 'AAAA', points: 9 }; g.render(); });
   await page.locator('#btn-send-run').click();
   await expect(page.locator('#send-run')).toContainText('Type a name first');
   await page.locator('#run-name').pressSequentially('Sam R');
@@ -185,7 +185,7 @@ test('the leaderboard: look at it from the menu, and send a run to it under a ty
 
   // Runs that didn't arrive have one button on the menu.
   await page.evaluate(() => {
-    const g = window.kirbyMelee, { unsent } = g.leaderboard;
+    const g = window.kirbyMelee, { unsent } = g.gauntlet.leaderboard;
     for (const seed of [2, 3]) unsent.add({ release: 'a'.repeat(40), ship: 'talon_interceptor', seed, picks: [0], keys: 'AAAA', points: 9 }, 'Sam R');
     unsent.change(unsent.all[0].run, { tries: 3 });
     g.showMenu();
@@ -203,7 +203,7 @@ test('the leaderboard: look at it from the menu, and send a run to it under a ty
   // The same where nothing is left to say: that a run was refused stays until OK is pressed, not by an Enter too many.
   await destroy(page, 0);
   await page.evaluate(() => {
-    const g = window.kirbyMelee, { unsent } = g.leaderboard, run = { release: 'a'.repeat(40), ship: 'talon_interceptor', seed: 5, picks: [0], keys: 'AAAA', points: 9 };
+    const g = window.kirbyMelee, { unsent } = g.gauntlet.leaderboard, run = { release: 'a'.repeat(40), ship: 'talon_interceptor', seed: 5, picks: [0], keys: 'AAAA', points: 9 };
     unsent.add(run, 'Sam R');
     unsent.change(run, { tries: 3 });
     g.showMenu();
@@ -226,7 +226,7 @@ test('the leaderboard: look at it from the menu, and send a run to it under a ty
   // The same for a run that couldn't be sent.
   down = true;
   await destroy(page, 0);
-  await page.evaluate(() => { const g = window.kirbyMelee; g.runToSend = { release: 'a'.repeat(40), ship: 'talon_interceptor', seed: 4, picks: [0], keys: 'AAAA', points: 9 }; g.render(); });
+  await page.evaluate(() => { const g = window.kirbyMelee; g.gauntlet.toSend = { release: 'a'.repeat(40), ship: 'talon_interceptor', seed: 4, picks: [0], keys: 'AAAA', points: 9 }; g.render(); });
   await page.locator('#btn-send-run').focus();
   await press(page, 'Enter');
   await expect(page.locator('#send-run')).toContainText('sent by itself later');
@@ -241,7 +241,7 @@ test('the leaderboard: look at it from the menu, and send a run to it under a ty
   await page.evaluate(() => {
     const g = window.kirbyMelee;
     g.setMyName('');
-    g.leaderboard.hold({ release: 'a'.repeat(40), ship: 'talon_interceptor', seed: 6, picks: [0], keys: 'AAAA', points: 9 });
+    g.gauntlet.leaderboard.hold({ release: 'a'.repeat(40), ship: 'talon_interceptor', seed: 6, picks: [0], keys: 'AAAA', points: 9 });
     g.showMenu();
   });
   await page.locator('#run-lists').getByRole('button', { name: 'Leaderboard' }).click();
@@ -269,7 +269,7 @@ for (const [width, height] of [[1280, 720], [960, 640], [960, 540]]) {
     });
     await openGauntlet(page);
     await page.evaluate(() => {
-      const g = window.kirbyMelee, { sent, unsent } = g.leaderboard, run = (seed: number) => ({ release: 'a'.repeat(40), ship: 'talon_interceptor', seed, picks: [0], keys: 'AAAA', points: 9 });
+      const g = window.kirbyMelee, { sent, unsent } = g.gauntlet.leaderboard, run = (seed: number) => ({ release: 'a'.repeat(40), ship: 'talon_interceptor', seed, picks: [0], keys: 'AAAA', points: 9 });
       for (const seed of [1, 2, 3]) sent.secretOf(run(seed));
       unsent.add(run(3), 'Sam R');
       unsent.change(run(3), { badName: true }); // the most there can be above the list
@@ -281,15 +281,15 @@ for (const [width, height] of [[1280, 720], [960, 640], [960, 540]]) {
     const [list, panel] = [(await page.locator('.shared-runs').boundingBox())!, (await page.locator('#gauntlet').boundingBox())!];
     expect(list.height).toBeGreaterThanOrEqual(60);
     expect(await page.evaluate(([x, y]) => !!document.elementFromPoint(x, y)?.closest('#gauntlet'), [panel.x + panel.width / 2, panel.y + panel.height + 4]), 'nothing lies over what is below').toBe(false);
-    await page.evaluate(() => { const { unsent } = window.kirbyMelee.leaderboard; unsent.write([]); window.kirbyMelee.render(); });
-    await page.evaluate(() => { const g = window.kirbyMelee; g.leaderboard.balance = 1; g.render(); }); // (a build without git's history has none)
+    await page.evaluate(() => { const { unsent } = window.kirbyMelee.gauntlet.leaderboard; unsent.write([]); window.kirbyMelee.render(); });
+    await page.evaluate(() => { const g = window.kirbyMelee; g.gauntlet.leaderboard.balance = 1; g.render(); }); // (a build without git's history has none)
     expect((await page.locator('.shared-runs').boundingBox())!.height).toBeGreaterThanOrEqual(60);
     expect(await page.locator('#gauntlet').evaluate((el) => el.scrollHeight - el.clientHeight), 'all of it is in view').toBeLessThanOrEqual(0);
     await expect(note).toContainText('3 runs sent');
     // A name that is refused meanwhile takes no box away from whoever types in it: the next Enter would start a run.
     await page.locator('#board-name').fill('Bob');
     await page.evaluate((seed) => {
-      const g = window.kirbyMelee, { unsent } = g.leaderboard, run = { release: 'a'.repeat(40), ship: 'talon_interceptor', seed, picks: [0], keys: 'AAAA', points: 9 };
+      const g = window.kirbyMelee, { unsent } = g.gauntlet.leaderboard, run = { release: 'a'.repeat(40), ship: 'talon_interceptor', seed, picks: [0], keys: 'AAAA', points: 9 };
       unsent.add(run, 'Rude');
       unsent.change(run, { badName: true });
       g.render();
@@ -299,7 +299,7 @@ for (const [width, height] of [[1280, 720], [960, 640], [960, 540]]) {
     await expect(page.locator('.name-box')).toHaveCount(1);
     await press(page, 'Enter');
     await expect(page.locator('#btn-resend'), 'where the next Enter sends it').toBeFocused();
-    await page.evaluate(() => { const g = window.kirbyMelee; g.leaderboard.unsent.write([]); g.setMyName(''); g.render(); });
+    await page.evaluate(() => { const g = window.kirbyMelee; g.gauntlet.leaderboard.unsent.write([]); g.setMyName(''); g.render(); });
     if (height !== 720) return;
 
     // Let go too early, by any means, it does nothing.
@@ -350,10 +350,10 @@ for (const [width, height] of [[1280, 720], [960, 640], [960, 540]]) {
     expect(await state(page)).toBe('menu');
     await expect(page.locator('.shared-runs li').first()).toContainText('Pilot 1');
     // A player who has moved on keeps the focus.
-    await page.evaluate(() => { const g = window.kirbyMelee; g.leaderboard.sent.secretOf({ release: '', ship: 'x', seed: 9, picks: [], keys: '', points: 0 }); g.render(); });
+    await page.evaluate(() => { const g = window.kirbyMelee; g.gauntlet.leaderboard.sent.secretOf({ release: '', ship: 'x', seed: 9, picks: [], keys: '', points: 0 }); g.render(); });
     await button.focus();
     await page.locator('#btn-fight').focus();
-    await page.evaluate(() => { const g = window.kirbyMelee; g.leaderboard.sent.write([]); g.render(); });
+    await page.evaluate(() => { const g = window.kirbyMelee; g.gauntlet.leaderboard.sent.write([]); g.render(); });
     await expect(page.locator('#btn-fight')).toBeFocused();
   });
 }
@@ -367,7 +367,7 @@ test.describe('with a finger', () => {
     await page.locator('#run-lists').getByRole('button', { name: 'Leaderboard' }).tap();
     const cdp = await page.context().newCDPSession(page), rest = { x: 20, y: 200, id: 1 };
     for (const resting of [[], [rest]]) {
-      await page.evaluate(() => { const g = window.kirbyMelee; g.leaderboard.nextRun(); g.leaderboard.sent.secretOf({ release: '', ship: 'x', seed: 9, picks: [], keys: '', points: 0 }); g.render(); });
+      await page.evaluate(() => { const g = window.kirbyMelee; g.gauntlet.leaderboard.nextRun(); g.gauntlet.leaderboard.sent.secretOf({ release: '', ship: 'x', seed: 9, picks: [], keys: '', points: 0 }); g.render(); });
       const button = page.locator('#btn-delete-runs');
       expect((await button.locator('small').boundingBox())!.width, 'a finger sees the bar instead').toBeLessThanOrEqual(1);
       await button.scrollIntoViewIfNeeded();
@@ -457,18 +457,18 @@ for (const [hasTouch, sizes] of [[true, [[568, 320], [661, 331], [844, 390], [10
         const moved = (await layout()).filter((box, i) => box.some((v, j) => typeof v === 'number' && Math.abs(v - (duel[i][j] as number)) > 8));
         expect(moved, `${width}x${height}`).toEqual([]);
         const picking = await layout();
-        await page.evaluate(() => window.kirbyMelee.setToday(true));
+        await page.evaluate(() => window.kirbyMelee.gauntlet.setToday(true));
         await expect(page.locator('.who-comes')).toBeVisible();
         expect(await layout(), `today's run at ${width}x${height}`).toEqual(picking);
         expect(await page.locator('#players > *').evaluateAll((panels) => panels.filter((p) => p.scrollWidth > p.clientWidth + 1).map((p) => p.id || p.className)), `nothing is wider than its panel at ${width}x${height}`).toEqual([]);
-        await page.evaluate(() => window.kirbyMelee.setToday(false));
+        await page.evaluate(() => window.kirbyMelee.gauntlet.setToday(false));
         const covering = () => page.evaluate(() => {
           const k = window.kirbyMelee, range = document.createRange(), hit: string[] = [];
           let cards = 0;
           range.selectNodeContents(document.querySelector('#menu .intro')!);
           const text = range.getBoundingClientRect();
           for (const { id } of k.config.ships) {
-            for (const i of k.inCoop ? [0, 1] : [0]) k.choose(i, id);
+            for (const i of k.coop.isPicked ? [0, 1] : [0]) k.choose(i, id);
             for (const card of document.querySelectorAll('.picked-sheet')) {
               const c = card.getBoundingClientRect();
               if (c.width) cards++;
@@ -518,13 +518,13 @@ for (const [width, height, hasTouch] of [[568, 320, true], [667, 331, true], [96
       await tick(page, 230);
       await page.evaluate(() => {
         const g = window.kirbyMelee;
-        g.runToSend = { release: 'a'.repeat(40), ship: 'talon_interceptor', seed: 1, picks: [], keys: 'AAAA', points: 9 };
-        g.leaderboard.sending = 'down';
-        g.leaderboard.unsent.add(g.runToSend, 'Sam R');
-        g.leaderboard.unsent.change(g.runToSend, { tries: 3 });
-        const older = { ...g.runToSend, seed: 2 };
-        g.leaderboard.unsent.add(older, 'Rude');
-        g.leaderboard.unsent.change(older, { badName: true });
+        g.gauntlet.toSend = { release: 'a'.repeat(40), ship: 'talon_interceptor', seed: 1, picks: [], keys: 'AAAA', points: 9 };
+        g.gauntlet.leaderboard.sending = 'down';
+        g.gauntlet.leaderboard.unsent.add(g.gauntlet.toSend, 'Sam R');
+        g.gauntlet.leaderboard.unsent.change(g.gauntlet.toSend, { tries: 3 });
+        const older = { ...g.gauntlet.toSend, seed: 2 };
+        g.gauntlet.leaderboard.unsent.add(older, 'Rude');
+        g.gauntlet.leaderboard.unsent.change(older, { badName: true });
         g.render();
       });
       await expect(page.locator('#over .roast')).toHaveCount(1);
@@ -542,7 +542,7 @@ test.describe('on a small phone', () => {
     await openGame(page);
     await page.evaluate(() => { const k = window.kirbyMelee; k.setMode('gauntlet'); k.choose(0, 'talon_interceptor'); k.startMatch({ seed: 5 }); });
     await page.evaluate(() => {
-      const run = window.kirbyMelee.gauntlet!;
+      const run = window.kirbyMelee.gauntlet.run!;
       run.won = 6;
       for (const id of ['reactor', 'focus', 'bunks', 'engine', 'stripped', 'armor']) {
         run.offers = [{ upgrade: run.rules.upgrades.find((u) => u.id === id)! }];
@@ -553,7 +553,7 @@ test.describe('on a small phone', () => {
     await expect(page.locator('#gauntlet-between .upgrades')).toContainText('ability costs −15%');
     // With the longest choices there are.
     await page.evaluate(() => {
-      const k = window.kirbyMelee, run = k.gauntlet!;
+      const k = window.kirbyMelee, run = k.gauntlet.run!;
       run.offers = [{ repair: 12 }, ...['focus', 'armor'].map((id) => ({ upgrade: run.rules.upgrades.find((u) => u.id === id)! }))];
       k.render();
     });
@@ -605,10 +605,10 @@ for (const [width, height] of [[960, 640], [1280, 720]] as const) {
     await page.evaluate(() => {
       const k = window.kirbyMelee;
       k.setMode('gauntlet');
-      k.setTogether(true);
+      k.coop.setTogether(true);
       k.startMatch({ seed: 5 });
       // As much on the screen as there can be: upgrades that all differ on both sides, and a ship that was lost.
-      while (k.coopRun!.won < 6) { k.coopRun!.record([9, 0]); for (const i of [0, 1]) k.coopRun!.pick(i, k.coopRun!.offers(i).length - 1); }
+      while (k.coop.run!.won < 6) { k.coop.run!.record([9, 0]); for (const i of [0, 1]) k.coop.run!.pick(i, k.coop.run!.offers(i).length - 1); }
       for (const s of k.world!.ships.slice(1)) k.world!.damageShip(s, 999);
       while (k.state === 'playing') k.tick(1 / 60);
       while (k.dialogGrace > 0) k.tick(1 / 60);
@@ -639,7 +639,7 @@ test('with more choices than a small window holds, what the keys move to is in v
   await page.evaluate(() => {
     const k = window.kirbyMelee;
     k.setMode('gauntlet');
-    k.setTogether(true);
+    k.coop.setTogether(true);
     k.startMatch({ seed: 5 });
     for (const s of k.world!.ships.slice(2)) k.world!.damageShip(s, 999);
     while (k.state === 'playing') k.tick(1 / 60);

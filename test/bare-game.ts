@@ -173,7 +173,7 @@ let open: RealGame | null = null;
 function close(): void {
   if (open?.online || open?.overlay === 'online') open.leaveOnline({ quiet: true });
   clearTimeout(open?.toastTimer); // (or it would keep Node waiting)
-  open?.leaderboard.stop(); // (as would this)
+  open?.gauntlet.leaderboard.stop(); // (as would this)
   open = null;
 }
 afterEach(close);

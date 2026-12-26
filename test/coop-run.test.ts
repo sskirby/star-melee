@@ -12,7 +12,7 @@ const CONCORD = 'concord_explorer', TALON = 'talon_interceptor';
 async function coop(options?: Parameters<typeof openGame>[0]): Promise<BareGame> {
   const p = await openGame(options);
   p.game.setMode('gauntlet');
-  p.game.setTogether(true);
+  p.game.coop.setTogether(true);
   p.game.choose(0, CONCORD);
   p.game.choose(1, TALON);
   return p;
@@ -35,7 +35,7 @@ test('the menu has a column for each of two, who pick with their own keys, and p
   assert.equal(p.all('data-player').length, 1);
   assert.ok(p.shows('gauntlet'));
   p.press('Quote');
-  assert.ok(game.inCoop);
+  assert.ok(game.coop.isPicked);
   assert.deepEqual(p.all('data-player').map((html) => words(html).slice(0, 8)), ['Player 1', 'Player 2']);
   assert.ok(!p.shows('gauntlet'), 'no best runs of one');
   assert.match(p.html('id="menu"'), /Two players side by side against 8 ever stronger pairs/);
@@ -47,45 +47,45 @@ test('the menu has a column for each of two, who pick with their own keys, and p
   game.pair.forEach((q, i) => assert.notEqual(q.ship, before[i]));
   const { human } = game.pair[1];
   p.press('KeyG');
-  assert.ok(game.inCoop && !game.today, 'player 1\'s has nothing to switch');
+  assert.ok(game.coop.isPicked && !game.gauntlet.today, 'player 1\'s has nothing to switch');
   p.press('Quote');
-  assert.deepEqual([game.inCoop, game.pair[1].human], [false, human]);
+  assert.deepEqual([game.coop.isPicked, game.pair[1].human], [false, human]);
   assert.equal(p.all('data-player').length, 1);
 });
 
 test('today\'s run is for one: it is back when player 2 goes', async () => {
   const { game } = await openGame();
   game.setMode('gauntlet');
-  game.setToday(true);
-  game.setTogether(true);
-  assert.equal(game.today, false);
-  game.setTogether(false);
-  assert.equal(game.today, true);
+  game.gauntlet.setToday(true);
+  game.coop.setTogether(true);
+  assert.equal(game.gauntlet.today, false);
+  game.coop.setTogether(false);
+  assert.equal(game.gauntlet.today, true);
 });
 
 test('that two play is remembered, and that player 1 picked today\'s run before', async () => {
   const p = await coop();
-  p.game.setToday(true);
+  p.game.gauntlet.setToday(true);
   const again = await openGame({ saved: p.page.localStorage.all() });
-  assert.deepEqual([again.game.inCoop, again.game.today], [true, false]);
+  assert.deepEqual([again.game.coop.isPicked, again.game.gauntlet.today], [true, false]);
   assert.deepEqual(again.game.pair.map((q) => q.ship), [CONCORD, TALON]);
-  again.game.setTogether(false);
-  assert.equal(again.game.today, true);
+  again.game.coop.setTogether(false);
+  assert.equal(again.game.gauntlet.today, true);
 });
 
 test('by touch alone the gauntlet is for one, and a key press doesn\'t change what the menu says', async () => {
   const saved = (await coop()).page.localStorage.all(), open = async () => { const p = await openGame({ saved, touch: true }); p.game.render(); return p; };
   const p = await open(), { game } = p;
-  assert.ok(!game.inCoop && !p.shows('players-switch'));
-  game.setTogether(true);
-  assert.ok(!game.inCoop);
+  assert.ok(!game.coop.isPicked && !p.shows('players-switch'));
+  game.coop.setTogether(true);
+  assert.ok(!game.coop.isPicked);
   p.press('Enter');
-  assert.ok(game.gauntlet && !game.coopRun);
+  assert.ok(game.gauntlet.run && !game.coop.run);
   assert.equal(game.colors[1], game.config.game.render.playerColors[1]);
   // There is a keyboard, so a second player can join.
   const other = await open();
   other.press('Quote');
-  assert.ok(other.game.inCoop && other.shows('players-switch'));
+  assert.ok(other.game.coop.isPicked && other.shows('players-switch'));
 });
 
 test('what waits to be sent to the leaderboard is no matter to two: nothing is said of it, and it goes as they start', async () => {
@@ -94,23 +94,23 @@ test('what waits to be sent to the leaderboard is no matter to two: nothing is s
   game.startMatch({ seed: 5 });
   Object.assign(game.world!.ships[0], { invuln: 99 });
   p.destroy(1);
-  game.chooseOffer(0);
+  game.gauntlet.choose(0);
   p.destroy(0);
-  game.runToSend = {} as typeof game.runToSend; // (as on the live site)
-  game.runOf = { day: 1, attempt: 1 };
+  game.gauntlet.toSend = {} as typeof game.gauntlet.toSend; // (as on the live site)
+  game.gauntlet.runOf = { day: 1, attempt: 1 };
   game.showMenu();
-  Object.assign(game.leaderboard, { deleting: 'deleted' });
+  Object.assign(game.gauntlet.leaderboard, { deleting: 'deleted' });
   game.render();
   assert.match(p.text('announcer'), /Your runs are deleted/);
-  game.setTogether(true);
+  game.coop.setTogether(true);
   assert.doesNotMatch(p.text('announcer'), /Your runs are deleted/);
   let sent = 0;
-  game.nameGiven = () => { sent++; };
+  game.gauntlet.nameGiven = () => { sent++; };
   game.startMatch({ seed: 5 });
   assert.equal(sent, 1);
   win(p, 9, 9);
-  game.chooseCoop(0, 0);
-  game.chooseCoop(1, 0);
+  game.coop.choose(0, 0);
+  game.coop.choose(1, 0);
   p.destroy(0, 1);
   assert.ok(!p.shows('send-run'));
   assert.match(p.text('over'), /Your best run yet!/);
@@ -124,15 +124,15 @@ test('player 2 has a colour of player 1\'s side, and the ships to come are built
   for (const s of game.world!.ships.slice(0, 2)) s.invuln = 99;
   p.strike(2, 3);
   while (game.state === 'playing') game.tick(1 / 60);
-  assert.deepEqual(game.nextShips(), game.coopRun!.start.seats.map((s) => s.ship));
+  assert.deepEqual(game.nextShips(), game.coop.run!.start.seats.map((s) => s.ship));
 });
 
 test('a run for two: both fly and choose with their own keys, one is lost and comes back, both are lost and it is over', async () => {
   const p = await coop({ countdown: true }), { game } = p;
   clearReports();
   p.press('Enter');
-  const run = game.coopRun!;
-  assert.deepEqual([game.state, game.gauntlet, game.playersHere()], ['playing', null, [0, 1]]);
+  const run = game.coop.run!;
+  assert.deepEqual([game.state, game.gauntlet.run, game.playersHere()], ['playing', null, [0, 1]]);
   game.startsIn = 0; // (past the countdown)
   const { world } = game;
   assert.deepEqual([world!.sides, world!.ships.slice(0, 2).map((s) => s.cfg.id)], [[0, 0, 1, 1], [CONCORD, TALON]]);
@@ -207,24 +207,24 @@ test('a run for two: both fly and choose with their own keys, one is lost and co
   assert.deepEqual([p.text('btn-rematch'), p.text('btn-menu'), p.text('btn-replay')], ['New run (Enter)', 'Change ships (Esc)', 'Watch replay of the last fight (R)']);
   assert.ok(!p.shows('send-run') && !p.shows('tally'));
   assert.doesNotMatch(p.html('id="over"'), /class="fleets/);
-  assert.deepEqual(game.bestRuns, [], 'not among the runs of one');
+  assert.deepEqual(game.gauntlet.bestRuns, [], 'not among the runs of one');
 
   // The list is there on the next visit, and a run without a win isn't in it.
   const again = await openGame({ saved: p.page.localStorage.all() });
-  assert.deepEqual(again.game.coopRuns.map((r) => [r.ship, r.partner.ship, r.points]), [[CONCORD, TALON, points]]);
+  assert.deepEqual(again.game.coop.bestRuns.map((r) => [r.ship, r.partner.ship, r.points]), [[CONCORD, TALON, points]]);
   p.press('Enter');
-  assert.deepEqual([game.state, game.coopRun!.won], ['playing', 0]);
-  assert.notEqual(game.coopRun, run);
+  assert.deepEqual([game.state, game.coop.run!.won], ['playing', 0]);
+  assert.notEqual(game.coop.run, run);
   p.destroy(0, 1);
-  assert.equal(game.coopRuns.length, 1);
+  assert.equal(game.coop.bestRuns.length, 1);
   p.press('Escape');
-  assert.deepEqual([game.state, game.coopRun, game.inCoop], ['menu', null, true]);
+  assert.deepEqual([game.state, game.coop.run, game.coop.isPicked], ['menu', null, true]);
 });
 
 test('a cleared run says who came home and who was towed, and everyone lost at once says so', async () => {
   const p = await coop(), { game } = p;
   game.startMatch({ seed: 5 });
-  while (game.coopRun!.won < 7) { win(p, 9, 9); game.chooseCoop(0, 0); game.chooseCoop(1, 0); }
+  while (game.coop.run!.won < 7) { win(p, 9, 9); game.coop.choose(0, 0); game.coop.choose(1, 0); }
   const cues: string[] = [];
   game.playResult = (cue) => cues.push(cue);
   win(p, 9, 0);
@@ -246,18 +246,18 @@ test('it can be paused and ended, and what comes after it is as it was', async (
   settle(p);
   p.press('KeyS');
   p.press('KeyF');
-  game.chooseCoop(1, 0);
-  assert.equal(game.coopRuns[0].upgrades.length + game.coopRuns[0].repairs, 1, 'what was just picked is saved');
+  game.coop.choose(1, 0);
+  assert.equal(game.coop.bestRuns[0].upgrades.length + game.coop.bestRuns[0].repairs, 1, 'what was just picked is saved');
   win(p, 9, 9);
   assert.deepEqual(highlighted(p), [0, 0], 'from the top again');
   p.down('Escape');
   p.tick(80);
   p.up('Escape');
-  assert.deepEqual([game.state, game.coopRun], ['menu', null]);
-  assert.equal(game.coopRuns.length, 1, 'what was won counts');
-  game.setTogether(false);
+  assert.deepEqual([game.state, game.coop.run], ['menu', null]);
+  assert.equal(game.coop.bestRuns.length, 1, 'what was won counts');
+  game.coop.setTogether(false);
   game.startMatch({ seed: 5 });
-  assert.ok(game.gauntlet && !game.coopRun && !game.fightCrowd);
+  assert.ok(game.gauntlet.run && !game.coop.run && !game.fightCrowd);
   game.showMenu();
   game.setMode('duel');
   assert.deepEqual([game.pair[1].ship, game.colors[1]], [TALON, game.config.game.render.playerColors[1]]);
@@ -267,23 +267,23 @@ test('runs with tweaked rules are not kept', async () => {
   const p = await coop({ tweaks: { 'config/gauntlet.json': { towedCrew: 1 } } });
   p.game.startMatch({ seed: 5 });
   win(p, 9, 0);
-  assert.equal(p.game.coopRun!.runs[1].crew, 12, 'the tweak is in use');
-  p.game.chooseCoop(0, 0);
-  p.game.chooseCoop(1, 0);
+  assert.equal(p.game.coop.run!.runs[1].crew, 12, 'the tweak is in use');
+  p.game.coop.choose(0, 0);
+  p.game.coop.choose(1, 0);
   p.destroy(0, 1);
-  assert.deepEqual(p.game.coopRuns, []);
+  assert.deepEqual(p.game.coop.bestRuns, []);
   assert.match(p.text('over'), /Runs with tweaked ships or rules are not kept/);
 });
 
 test('a gauntlet for two goes on into an online room, and one for a single player doesn\'t; both are back on leaving', async () => {
   const { game } = await coop(), link = () => ({ send() {}, close() {} }) as unknown as NetLink;
   game.connectOnline(link(), 0, 'TEST');
-  assert.deepEqual([game.mode, game.inCoop], ['gauntlet', true]);
+  assert.deepEqual([game.mode, game.coop.isPicked], ['gauntlet', true]);
   game.leaveOnline();
-  assert.ok(game.inCoop);
-  game.setTogether(false);
+  assert.ok(game.coop.isPicked);
+  game.coop.setTogether(false);
   game.connectOnline(link(), 0, 'TEST');
   assert.equal(game.mode, 'duel');
   game.leaveOnline();
-  assert.deepEqual([game.mode, game.inCoop], ['gauntlet', false]);
+  assert.deepEqual([game.mode, game.coop.isPicked], ['gauntlet', false]);
 });

@@ -613,10 +613,10 @@ test('only releases count, and not long after the next one came', () => {
 });
 
 test('each run is played again with the release it was played on, which needs no packages installed', async () => {
-  const { game } = await goodRun(), sent = { ...game.runToSend!, release: first };
+  const { game } = await goodRun(), sent = { ...game.gauntlet.toSend!, release: first };
   const at = NOW + 4 * DAY;
   // The same fights as a daily run, whose own seed only tells it from other tries.
-  const of = { day: 5, seed: sent.seed, ship: sent.ship, opponents: game.gauntlet!.opponents.map((s) => s.id) }, daily = { ...sent, seed: 999, day: 5, of };
+  const of = { day: 5, seed: sent.seed, ship: sent.ship, opponents: game.gauntlet.run!.opponents.map((s) => s.id) }, daily = { ...sent, seed: 999, day: 5, of };
   const { error } = console;
   console.error = () => {}; // (what broke down, for the job's log)
   const away = path.join(repo, '.git', 'away');
@@ -654,7 +654,7 @@ test('each run is played again with the release it was played on, which needs no
     assert.ok('played' in both[1], `${command}: ${JSON.stringify(both[1])}`);
   }
   console.error = error;
-  const { points, won } = game.gauntlet!;
+  const { points, won } = game.gauntlet.run!;
   assert.ok('played' in verdicts[0] && verdicts[0].played.points === points && verdicts[0].played.won === won && verdicts[0].balance === 1, JSON.stringify(verdicts[0]));
   const [today, old, lost] = verdicts.splice(7);
   assert.ok('played' in today && today.played.points === points && today.played.won === won, JSON.stringify(today));

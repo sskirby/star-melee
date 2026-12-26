@@ -8,7 +8,7 @@ import { MAX_KEYS_LENGTH, SEASON, type SentRun } from '../src/sent-run.ts';
 
 test('a run comes to the same when it is played again from what is sent', async () => {
   for (const rate of [60, 7]) { // (seven frames a second: many steps to a frame, so some fights end in the middle of one)
-    const { game } = await goodRun(rate, Infinity), run = game.gauntlet!, sent = game.runToSend!;
+    const { game } = await goodRun(rate, Infinity), run = game.gauntlet.run!, sent = game.gauntlet.toSend!;
     assert.equal(sent.points, run.points);
     const played = playRun(game.config, JSON.parse(JSON.stringify(sent)) as SentRun);
     assert.deepEqual(played, { season: SEASON, points: run.points, won: run.won, of: 8, upgrades: run.upgrades.map((u) => u.id), repairs: run.repairs });
@@ -20,11 +20,11 @@ test('each run of a page has its own keys, up to its end', async () => {
   const p = await openReleased(), { game } = p;
   for (let seed = 1, sent = 0; sent < 2; seed++) {
     flyRun(p, seed);
-    const run = game.runToSend;
+    const run = game.gauntlet.toSend;
     if (!run) continue; // (nothing won)
     sent++;
     p.tick(60); // (the ships drift on behind the result)
-    assert.deepEqual(game.runToSend, run);
+    assert.deepEqual(game.gauntlet.toSend, run);
     assert.equal(playRun(game.config, run).points, run.points);
   }
 });
@@ -32,16 +32,16 @@ test('each run of a page has its own keys, up to its end', async () => {
 test('a frame that fails as a fight ends adds no key', async () => {
   const p = await openReleased(), { game } = p, { tick, duelOver } = game;
   game.tick = (dt) => { try { tick.call(game, dt); } catch { /* as Game.frame does: the next one goes on */ } };
-  for (let seed = 1; !game.runToSend; seed++) {
+  for (let seed = 1; !game.gauntlet.toSend; seed++) {
     game.duelOver = () => { game.duelOver = duelOver; throw new Error('a sound that does not play'); };
     flyRun(p, seed);
     assert.equal(game.duelOver, duelOver, 'it failed');
   }
-  assert.equal(playRun(game.config, game.runToSend).points, game.runToSend.points);
+  assert.equal(playRun(game.config, game.gauntlet.toSend).points, game.gauntlet.toSend.points);
 });
 
 test('a run that was not played like that does not count', async () => {
-  const { game } = await goodRun(), sent = game.runToSend!, keys = [...readKeys(sent.keys, 1e6)];
+  const { game } = await goodRun(), sent = game.gauntlet.toSend!, keys = [...readKeys(sent.keys, 1e6)];
   const text = (list: number[]) => { const log = new KeyLog(); for (const k of list) log.add(k); return log.text(); };
   const play = (change: Partial<SentRun>) => playRun(game.config, { ...sent, ...change });
   assert.throws(() => play({ keys: text(keys.slice(0, -1)) }), /the keys end before/);
@@ -57,8 +57,8 @@ test('a run that was not played like that does not count', async () => {
 
 test('only a finished run of the game as released, with a win in it, can be sent', async () => {
   const p = await goodRun(), { game } = p;
-  assert.ok(game.runToSend);
-  const { release } = game, sendable = () => game['sendable'](game.gauntlet!);
+  assert.ok(game.gauntlet.toSend);
+  const { release } = game, sendable = () => game.gauntlet['sendable'](game.gauntlet.run!);
   game.release = { ...release, id: 'dev' };
   assert.equal(sendable(), null, 'nobody could tell what it was played on');
   game.release = { ...release, rules: 'other' };
@@ -67,14 +67,14 @@ test('only a finished run of the game as released, with a win in it, can be sent
   game.tweaksInUse = 1;
   assert.equal(sendable(), null, 'tweaked');
   game.tweaksInUse = 0;
-  const log = game['runKeys'], { steps } = log;
+  const log = game.gauntlet['keys'], { steps } = log;
   log.steps = 400_001;
   assert.equal(sendable(), null, 'longer than the leaderboard plays');
   log.steps = steps;
   assert.ok(sendable());
   game.startMatch({ seed: 3 });
-  assert.equal(game.runToSend, null, 'still being flown');
+  assert.equal(game.gauntlet.toSend, null, 'still being flown');
   p.destroy(0);
   assert.equal(game.state, 'over');
-  assert.equal(game.runToSend, null, 'nothing won');
+  assert.equal(game.gauntlet.toSend, null, 'nothing won');
 });

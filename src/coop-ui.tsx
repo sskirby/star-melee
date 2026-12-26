@@ -1,5 +1,5 @@
 // The screens of a gauntlet for two: the menu's switch for it, what both pick between two fights, and how a run ended.
-// The rules are in src/coop.ts, and MatchFlow (src/match-flow.ts) runs it. What it shares with a run for one is in gauntlet-ui.tsx.
+// The rules are in src/coop.ts, and src/modes/coop.ts runs it. What it shares with a run for one is in gauntlet-ui.tsx.
 
 import { useLayoutEffect, useRef, type ReactNode } from 'react';
 import { builtIn, crewLine, Icon, nameTimes, offerText, Upgrades, useFreshPress, wonSub, wonTitle } from './gauntlet-ui.tsx';
@@ -19,7 +19,7 @@ const PLAYERS = [0, 1] as const;
 /** One player or two. It stands where the other modes have their hazards, so that nothing moves. */
 export const PlayersSwitch = ({ g }: GameProps) => (
   <SwitchRow id="players-switch" label="Players" title={coopHelp(g.config.gauntlet.fights.length)} className="phone:gap-2 [&_button]:min-w-16">
-    {[false, true].map((two) => <SwitchButton key={String(two)} pressed={g.together === two} onClick={() => g.setTogether(two)}>{two ? 'Two' : 'One'}</SwitchButton>)}
+    {[false, true].map((two) => <SwitchButton key={String(two)} pressed={g.coop.together === two} onClick={() => g.coop.setTogether(two)}>{two ? 'Two' : 'One'}</SwitchButton>)}
     {!g.touchUi && <span className="ml-2.5 self-center text-xs whitespace-nowrap opacity-60 max-[1436px]:[display:none]">{keyLabel(g.config.controls.players[1].secondary)} switches</span>}
   </SwitchRow>);
 
@@ -36,7 +36,7 @@ const pilots = ({ fight: { skill } }: CoopRun): string => `${SKILL_NAMES[skill]}
 
 /** The screen between fights in words, for a screen reader. */
 export function coopNews(g: Game): string {
-  const { coopRun: run } = g;
+  const { run } = g.coop;
   if (!run) return '';
   const each = PLAYERS.map((i) => {
     const own = run.runs[i], built = builtIn(own), offers = run.offers(i).map((o) => offerText(own, o)).map(({ name, what }) => `${name}: ${what}.`);
@@ -47,7 +47,7 @@ export function coopNews(g: Game): string {
 
 /** Who has picked, and what. */
 export function pickedNews(g: Game): string {
-  const { coopRun: run } = g;
+  const { run } = g.coop;
   return run ? PLAYERS.flatMap((i) => (run.picked[i] === null ? [] : [`${nameOf(g, i)} picked ${offerText(run.runs[i], run.offers(i)[run.picked[i]]).name}.`])).join(' ') : '';
 }
 
@@ -56,7 +56,7 @@ const mayChoose = (g: Game, i: number): boolean => !g.parted && (!g.online || i 
 
 /** Player i's side of it: their ship, what is built into it, and what there is to pick from. */
 function PlayerOffers({ g, run, i, press }: GameProps & { run: CoopRun; i: number; press: ReturnType<typeof useFreshPress> }) {
-  const own = run.runs[i], picked = run.picked[i], mine = mayChoose(g, i), choice = mine ? g.coopChoice[i] : -1, offers = useRef<HTMLDivElement>(null), before = useRef(choice);
+  const own = run.runs[i], picked = run.picked[i], mine = mayChoose(g, i), choice = mine ? g.coop.choice[i] : -1, offers = useRef<HTMLDivElement>(null), before = useRef(choice);
   // (Online only your own keys, on either side of the keyboard, do anything here.)
   const keys = g.config.controls.players[g.online ? 0 : i];
   // In a small window, what the keys move to may be out of sight.
@@ -77,7 +77,7 @@ function PlayerOffers({ g, run, i, press }: GameProps & { run: CoopRun; i: numbe
         {run.offers(i).map((offer, k) => {
           const { name, what, icon } = offerText(own, offer), chosen = picked === k;
           return (
-            <Button key={k} data-offer={`${i}.${k}`} aria-pressed={chosen} disabled={!mine} selected={choice === k} {...press(() => g.chooseCoop(i, k))}
+            <Button key={k} data-offer={`${i}.${k}`} aria-pressed={chosen} disabled={!mine} selected={choice === k} {...press(() => g.coop.choose(i, k))}
                     className={cx('flex scroll-my-3 flex-col items-start gap-0.5 px-3 py-2 text-left short:py-1', chosen && 'border-crew bg-white/10', picked !== null && !chosen && 'opacity-50', !mine && 'pointer-events-none')}>
               <span className="flex items-center gap-2 text-md font-bold">{icon && <Icon d={icon} className="size-4.5 text-gold" />}{name}</span>
               <span className="text-sm opacity-80">{what}</span>
@@ -89,7 +89,7 @@ function PlayerOffers({ g, run, i, press }: GameProps & { run: CoopRun; i: numbe
 
 /** A fight is won: each player picks what their ship gets before the next. */
 export function CoopBetween({ g, roasts, leave }: GameProps & { roasts: ReactNode; leave: ReactNode }) {
-  const run = g.coopRun, { players } = g.config.controls, plays = !g.spectating && !g.parted;
+  const run = g.coop.run, { players } = g.config.controls, plays = !g.spectating && !g.parted;
   useKeysTakeFocus(players.flatMap((k) => [k.left, k.right, k.thrust, k.down, k.primary]));
   const press = useFreshPress(g);
   if (!run) return null;
@@ -110,7 +110,7 @@ export function CoopBetween({ g, roasts, leave }: GameProps & { roasts: ReactNod
 
 /** How a run for two ended. */
 export function coopResult(g: Game): Result | null {
-  const run = g.coopRun;
+  const run = g.coop.run;
   if (!run?.over) return null;
   const { ships, skill, number } = run.fight;
   if (run.cleared) {

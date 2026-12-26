@@ -740,7 +740,7 @@ export class OnlineSession {
   get theirAway(): boolean { return this.me !== 0 ? !!this.away[0] : !this.inMelee && this.away[1]; } // (a melee's host has the computer fly for whoever is away)
 
   /** The match on screen goes on over several fights: a team battle or a gauntlet. The host's word ends each of them. */
-  get inParts(): boolean { return !!this.game.teamMatch || !!this.game.coopRun; }
+  get inParts(): boolean { return !!this.game.teamMatch || !!this.game.coop.run; }
 
   /** We play, or are about to play, a melee. */
   get inMelee(): boolean { return this.game.mode === 'melee'; }
@@ -756,8 +756,8 @@ export class OnlineSession {
 
   /** A gauntlet is under way on this screen, or stands still where the other player went. */
   get inRun(): boolean {
-    const { coopRun, state } = this.game;
-    return !!coopRun && !coopRun.over && !this.watching && (state === 'playing' || state === 'between' || state === 'stopped');
+    const { coop: { run }, state } = this.game;
+    return !!run && !run.over && !this.watching && (state === 'playing' || state === 'between' || state === 'stopped');
   }
 
   /**
@@ -772,7 +772,7 @@ export class OnlineSession {
   }
 
   /** Gauntlets: the player who is gone, for whom the computer flies on. */
-  get wingman(): number | null { return this.covered && this.game.coopRun ? (this.me === 1 ? 0 : 1) : null; }
+  get wingman(): number | null { return this.covered && this.game.coop.run ? (this.me === 1 ? 0 : 1) : null; }
 
   /** A match is under way (or we are back for one, and have yet to get it): a guest lost now has something to come back to. */
   get inMatch(): boolean {
@@ -849,7 +849,7 @@ export class OnlineSession {
 
   /** Seconds until we take the other side to be gone, or the host gives up on a guest who is; null while we hear from them. */
   get givesUpIn(): number | null {
-    if (this.game.coopRun) return null; // (it waits for as long as the other player likes)
+    if (this.game.coop.run) return null; // (it waits for as long as the other player likes)
     if (this.absence === 'gone') return Math.max(1, Math.ceil((this.heldUntil - performance.now()) / 1000));
     if (this.melee) return null; // it goes on without them
     const silent = performance.now() - this.heard;
@@ -906,7 +906,7 @@ export class OnlineSession {
     g.parted = null;
     this.setCovered(true);
     if (g.state === 'between') { this.coverPick(); g.render(); return; }
-    this.pilots = this.pilotsFor(g.world!, g.coopRun!);
+    this.pilots = this.pilotsFor(g.world!, g.coop.run!);
     g.beginPlaying();
   }
 
@@ -917,7 +917,7 @@ export class OnlineSession {
 
   /** Gauntlets, between two fights: the computer picks for whoever it flies for. */
   private coverPick(): void {
-    const { coopRun: run, state } = this.game, who = 1 - this.me;
+    const { coop: { run }, state } = this.game, who = 1 - this.me;
     if (!this.covered || this.watching || !run || state !== 'between') return;
     run.settle(who, run.computersPick(who));
     if (!this.alone) this.sayChoice(who);
@@ -1134,7 +1134,7 @@ export class OnlineSession {
 
   /** Host, in a gauntlet: what the guest had settled on, or the computer for them, is open again. */
   private takePickBack(): void {
-    const { coopRun: run } = this.game;
+    const { run } = this.game.coop;
     if (run?.picked[1] == null) return;
     run.settle(1, null);
     this.sayChoice(1);
@@ -1554,7 +1554,7 @@ export class OnlineSession {
     return { type: 'match', start: this.start!, duels: this.results, ...this.takenSoFar, n: mid ? lock.tick : 0, ...(mid ? { s: saveWorld(lock.world) } : {}), p: mid && lock.paused, by: lock.pausedBy, goes: lock.goesAt, ended: false, ...this.standing, ...(this.melee && to && { you: this.melee.seatOf(to) }) };
   }
 
-  private get takenSoFar(): { taken?: [number, number][] } { return this.game.coopRun ? { taken: this.taken } : {}; }
+  private get takenSoFar(): { taken?: [number, number][] } { return this.game.coop.run ? { taken: this.taken } : {}; }
 
   /** Host: what 'match' says besides the fight. */
   get standing(): { round: number; budgets: number[]; tally: number[] } {
@@ -1570,7 +1570,7 @@ export class OnlineSession {
     const last = results.at(-1);
     ch.send({ type: 'match', start, duels: results.slice(0, -1), ...this.takenSoFar, n, s, p: false, by: -1, goes: 0, ended: true, ...this.standing });
     ch.send(last ? { type: 'duel', k: results.length - 1, crew: last.crew, energy: last.energy } : { type: 'over', n, s });
-    g.coopRun?.picked.forEach((pick, who) => { if (pick !== null) ch.send(this.choiceOf(who)); });
+    g.coop.run?.picked.forEach((pick, who) => { if (pick !== null) ch.send(this.choiceOf(who)); });
   }
 
   /** Host: pass the inputs played since last time to the spectators. */
@@ -1654,7 +1654,7 @@ export class OnlineSession {
       case 'absent':
         if (!this.watching) break;
         if (msg.absent === false && msg.covered !== true && g.state === 'playing') this.resumed = true;
-        this.setCovered(msg.covered === true && !!g.coopRun);
+        this.setCovered(msg.covered === true && !!g.coop.run);
         this.absent = msg.absent === true;
         g.render();
         break;
@@ -1752,7 +1752,7 @@ export class OnlineSession {
         break;
       // Gauntlets: what a player has settled on between two fights...
       case 'choose': {
-        const { who, k, pick } = msg, run = g.coopRun;
+        const { who, k, pick } = msg, run = g.coop.run;
         if (this.me === 0 && isInt(k) && (k < this.results.length || g.state !== 'between')) break; // the next fight has begun without it
         if (!run || g.state !== 'between' || !isPlayer(who) || (!this.watching && who !== them) || k !== this.results.length || (pick !== null && !isInt(pick)) || !run.settle(who, pick)) { this.outOfTurn(msg); break; }
         if (!this.watching) g.notify(pick !== null ? 'Your partner is ready' : null);
@@ -1763,7 +1763,7 @@ export class OnlineSession {
       }
       // ...and the host's word that both have.
       case 'fight': {
-        const { k, picks } = msg, run = g.coopRun;
+        const { k, picks } = msg, run = g.coop.run;
         if (this.me !== 1 || !run || g.state !== 'between' || k !== this.results.length || !takesOffers(run, picks)) { this.outOfTurn(msg); break; }
         this.playable(() => this.nextFight(run));
         break;
@@ -2322,7 +2322,7 @@ export class OnlineSession {
     this.covered = false;
     this.results = results.slice();
     g.mode = mode === 'gauntlet' ? mode : mode === 'team' && teams ? 'team' : 'duel';
-    g.coopRun = null;
+    g.enter(null);
     this.themInPicker = false;
     if (!results.length && !ended && !back) g.trackMatch();
     if (g.mode === 'team' && teams) {
@@ -2333,11 +2333,10 @@ export class OnlineSession {
       this.beginDuel(back);
       return;
     }
-    g.teamMatch = null;
     this.terms = this.termsNow();
     if (mode === 'gauntlet') {
       if (!run) this.taken = [];
-      g.beginCoopRun(run ?? this.newRun(start), start.at!);
+      g.coop.begin(run ?? this.newRun(start), start.at!);
       this.beginFight(back);
       return;
     }
@@ -2349,7 +2348,7 @@ export class OnlineSession {
   beginMelee(start: StartInfo, again: boolean): void {
     const g = this.game, { teams, pilots, sides } = start;
     g.mode = 'melee';
-    g.teamMatch = g.coopRun = null;
+    g.enter(null);
     g.twoTeams = !!sides;
     g.crowd = pilots!.map((pilot, i) => ({ ...(g.crowd[i] ?? g.newcomer(true)), ...pilot, ...(sides ? { side: sides[i] } : { team: teams![i].slice() }), ready: false, lost: false }));
     if (sides) g.fleets = teams!.map((team, side) => ({ ...(g.fleets[side] ?? { budget: 0, extra: 0 }), team: team.slice() }));
@@ -2391,8 +2390,8 @@ export class OnlineSession {
   /** Gauntlet: the fight that comes next, on every screen. */
   private beginFight(back = false): void {
     this.duelSent = false;
-    const g = this.game, run = g.coopRun!;
-    g.newCoopFight(run, this.flyers);
+    const g = this.game, run = g.coop.run!;
+    g.coop.newFight(run, this.flyers);
     if (!this.alone) { this.beginLockstep(back); return; }
     this.pilots = this.pilotsFor(g.world!, run);
     g.beginPlaying();
@@ -2417,10 +2416,10 @@ export class OnlineSession {
         this.tellOther(m);
         if (m.type === 'hash') { this.flushFeed(); this.broadcast(m); } // spectators check their copy too
       },
-      computers: g.coopRun ? COOP_SIDES.flatMap((side, i) => (side ? [i] : [])) : [],
+      computers: g.coop.run ? COOP_SIDES.flatMap((side, i) => (side ? [i] : [])) : [],
     });
-    if (this.me === 0 && g.coopRun) {
-      this.pilots = this.pilotsFor(world, g.coopRun);
+    if (this.me === 0 && g.coop.run) {
+      this.pilots = this.pilotsFor(world, g.coop.run);
       this.lock.autopilot = (p) => this.pilots[p].update();
       if (this.covered) this.lock.leave(1);
     }
@@ -2684,7 +2683,7 @@ export class OnlineSession {
     const { recording, world } = this.game;
     // Our copy may have gone another way since worlds were last compared, or not have got to the end.
     if (!recording?.complete || TeamMatch.resultOf(world!).crew.join() !== result.crew.join()) this.game.recording = null;
-    if (this.game.coopRun) this.game.endCoopFight(this.game.coopRun, result);
+    if (this.game.current) this.game.current.fightOver(result);
     else this.game.endDuel(result);
   }
 
@@ -2707,7 +2706,7 @@ export class OnlineSession {
 
   /** We settle on one of our offers, or take that back by picking it again. */
   choose(index: number): void {
-    const { me } = this, run = this.game.coopRun!;
+    const { me } = this, run = this.game.coop.run!;
     if ((this.gone && !this.alone) || this.watching || !run.settle(me, run.picked[me] === index ? null : index)) return;
     this.tellOther(this.choiceOf(me));
     if (me === 0) this.sayChoice(me);
@@ -2715,14 +2714,14 @@ export class OnlineSession {
     this.maybeNextFight();
   }
 
-  private choiceOf(who: number): NetMessage { return { type: 'choose', who, k: this.results.length, pick: this.game.coopRun!.picked[who] }; }
+  private choiceOf(who: number): NetMessage { return { type: 'choose', who, k: this.results.length, pick: this.game.coop.run!.picked[who] }; }
 
   /** Host: tell the spectators what a player has settled on. */
   private sayChoice(who: number): void { this.broadcast(this.choiceOf(who)); }
 
   /** Host, or whoever plays alone: once both have settled, the next fight begins on every screen. */
   private maybeNextFight(): void {
-    const run = this.game.coopRun!, [a, b] = run.picked;
+    const run = this.game.coop.run!, [a, b] = run.picked;
     if ((this.me !== 0 && !this.alone) || this.awaited || a === null || b === null) return;
     this.tellOther({ type: 'fight', k: this.results.length, picks: [a, b] }); // (the spectators get the whole match as each fight begins: beginLockstep)
     this.playable(() => this.nextFight(run));
@@ -2731,7 +2730,7 @@ export class OnlineSession {
   /** Each gets what they have settled on, and on it goes. */
   private nextFight(run: CoopRun): void {
     this.taken.push(run.take()!);
-    this.game.saveCoop(run); // with what was picked, in case the run is left before the next win
+    this.game.coop.save(run); // with what was picked, in case the run is left before the next win
     this.beginFight();
   }
 }

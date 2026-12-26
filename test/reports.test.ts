@@ -59,9 +59,9 @@ test('a fight of the gauntlet is told apart from a duel, with the upgrades of th
   game.setHuman(1, true); // of the duel, who has no part in this
   game.setMode('gauntlet');
   game.startMatch({ seed: 1 });
-  const run = game.gauntlet!;
-  game.endGauntletFight(run, { crew: [run.ship.crew, 0] } as never);
-  game.chooseOffer(0);
+  const run = game.gauntlet.run!;
+  game.gauntlet.fightOver({ crew: [run.ship.crew, 0] } as never);
+  game.gauntlet.choose(0);
   logs.length = 0;
   p.destroy(0);
   assert.deepEqual(logs.map(({ attributes }) => [attributes.mode, attributes.gauntlet_fight, attributes.upgrades]), [['gauntlet', '2', run.upgrades[0].id]]);
@@ -82,7 +82,7 @@ test('a fight with a ship of the player\'s own is reported as tweaked, and the s
 
 test('a battle under tweaked campaign rules is reported as tweaked, a duel beside them isn\'t', async () => {
   const { game } = await openGame({ tweaks: { 'config/campaign.json': { wing: 2 } } });
-  assert.ok(game.keepsRuns);
+  assert.ok(game.gauntlet.keepsRuns);
   assert.equal(game.fightTweaked, 'no');
   game.setMode('campaign');
   assert.equal(game.fightTweaked, 'yes');

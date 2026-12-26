@@ -1,5 +1,5 @@
 // The gauntlet's screens: its side of the menu, the choice between two fights, and its part of the
-// result screen. The rules are in src/gauntlet.ts, and Game (src/main.ts) runs it.
+// result screen. The rules are in src/gauntlet.ts, and src/modes/gauntlet.ts runs it.
 
 import { Fragment, useEffect, useLayoutEffect, useRef, useState } from 'react';
 import type { KeyboardEvent as ReactKeyboardEvent, PointerEvent as ReactPointerEvent, ReactNode, MouseEvent as ReactMouseEvent } from 'react';
@@ -13,14 +13,19 @@ import type { DayList } from './daily.ts';
 import type { CoopRecord, CoopRun } from './coop.ts';
 import { combined, type GauntletRun, type Offer, type RunRecord } from './gauntlet.ts';
 import { PlayerNameBox } from './player-name-box.tsx';
-import { goesLater, mayPress, TRIES_ALONE, type Deleting, type Sending } from './leaderboard.ts';
+import { goesLater, mayPress, TRIES_ALONE, type Deleting, type Leaderboard, type Sending } from './leaderboard.ts';
 import { LISTED, type ShownRun } from './sent-run.ts';
 import type { Over } from './unsent-runs.ts';
 import type { GauntletUpgrade, UpgradeStats } from './types.ts';
 import type { Game } from './main.ts';
+import type { CoopMode } from './modes/coop.ts';
+import type { GauntletMode } from './modes/gauntlet.ts';
 import type { Result } from './ui.tsx';
 
 type GameProps = { g: Game };
+
+/** The gauntlet that is on, or the one for one player on the menu, where only that has lists. */
+const played = (g: Game): GauntletMode | CoopMode => (g.coop.run ? g.coop : g.gauntlet);
 
 export const pointsText = (points: number): string => `${points.toLocaleString('en')} point${points === 1 ? '' : 's'}`;
 export const crewText = (crew: number): string => `${crew} crew`;
@@ -30,7 +35,7 @@ export const crewText = (crew: number): string => `${crew} crew`;
 /** Beside the ship list, where the second player's would be: the best runs so far. */
 export function GauntletPanel({ g }: GameProps) {
   // (The daily run is about the others, so theirs is the list it opens with.)
-  const [everyone, setEveryone] = useState({ own: false, today: true }), which = g.today ? 'today' : 'own', shared = everyone[which];
+  const [everyone, setEveryone] = useState({ own: false, today: true }), which = g.gauntlet.today ? 'today' : 'own', shared = everyone[which];
   const show = (on: boolean) => setEveryone({ ...everyone, [which]: on });
   return (
     // (contain: as tall as the ship list beside it, however long its own list, so that switching lists moves nothing.)
@@ -41,7 +46,7 @@ export function GauntletPanel({ g }: GameProps) {
       </div>
       <UnsentNote g={g} askName={!shared} className="mb-1.5 flex-none" />
       {shared && <SendAs g={g} />}
-      {g.today ? <DayRuns g={g} shared={shared} className={LIST_IN_PANEL} />
+      {g.gauntlet.today ? <DayRuns g={g} shared={shared} className={LIST_IN_PANEL} />
         : shared ? <SharedRuns g={g} className={LIST_IN_PANEL} /> : <BestRuns g={g} className={LIST_IN_PANEL} />}
       {shared && <DeleteRuns g={g} />}
     </Panel>);
@@ -50,18 +55,18 @@ export function GauntletPanel({ g }: GameProps) {
 /** In the gauntlet: today's run, or a ship of the player's own. */
 export const DailySwitch = ({ g }: GameProps) => (
   <>
-    <SwitchButton pressed={g.today} onClick={() => g.setToday(true)}>Today's run</SwitchButton>
-    <SwitchButton pressed={!g.today} onClick={() => g.setToday(false)}>Pick a ship</SwitchButton>
+    <SwitchButton pressed={g.gauntlet.today} onClick={() => g.gauntlet.setToday(true)}>Today's run</SwitchButton>
+    <SwitchButton pressed={!g.gauntlet.today} onClick={() => g.gauntlet.setToday(false)}>Pick a ship</SwitchButton>
   </>);
 
 const OLD_COPY = 'This copy of the game doesn\'t have all of today\'s ships. Reload the page to get the newest.';
 const SHIPS_MISSING = 'Your tweaks take away some of today\'s ships.';
 /** Why today's run can't be flown (yet). */
-const notToday = ({ daily, tweaks }: Game): string => (daily.run ? (tweaks.tweaked ? SHIPS_MISSING : OLD_COPY) : daily.down ? 'Today\'s run can\'t be reached right now.' : 'Loading today\'s run…');
+const notToday = ({ gauntlet: { daily }, tweaks }: Game): string => (daily.run ? (tweaks.tweaked ? SHIPS_MISSING : OLD_COPY) : daily.down ? 'Today\'s run can\'t be reached right now.' : 'Loading today\'s run…');
 
 /** Today's run in a few words, for a screen reader. */
 export function todaysNews(g: Game): string {
-  const ships = g.todaysShips;
+  const ships = g.gauntlet.todaysShips;
   return ships ? `Today's run: you fly the ${ships.ship.name}. Who comes: ${ships.opponents.map((s) => s.name).join(', ')}.` : notToday(g);
 }
 
@@ -69,7 +74,7 @@ const SKILL_COLOR: Record<Skill, string> = { easy: 'text-crew', normal: 'text-go
 
 /** In place of the ship list: the ship everyone flies today, and who comes. */
 export function TodaysRun({ g, className }: GameProps & { className: string }) {
-  const { daily } = g, ships = g.todaysShips;
+  const { daily } = g.gauntlet, ships = g.gauntlet.todaysShips;
   useEffect(() => { void daily.loadToday(); }, [daily]);
   if (!ships) return <div className={className}><NoRuns>{notToday(g)} {daily.down && !daily.run && <Button className="px-2 py-0.5 aria-disabled:opacity-50" aria-disabled={daily.loading} onClick={() => void daily.loadToday()}>Try again</Button>}</NoRuns></div>;
   const { ship, opponents } = ships;
@@ -97,7 +102,7 @@ export function TodaysRun({ g, className }: GameProps & { className: string }) {
 
 /** The lists of a day, today's or one of the last: every player's best run, or this browser's runs. */
 function DayRuns({ g, shared, className }: GameProps & { shared: boolean; className: string }) {
-  const { daily } = g, { day, today, list } = daily;
+  const { daily } = g.gauntlet, { day, today, list } = daily;
   if (day === null) return <NoRuns>{notToday(g)}</NoRuns>;
   const go = (step: -1 | 1, label: string, text: string) => <Button aria-label={label} title={label} className="px-2.5 py-0.5 aria-disabled:opacity-35 phone:py-0" aria-disabled={!daily.has(step) || undefined} onClick={() => daily.go(step)}>{text}</Button>;
   const ship = day !== today && list?.run ? g.shipById(list.run.ship)?.name : undefined;
@@ -114,7 +119,7 @@ function DayRuns({ g, shared, className }: GameProps & { shared: boolean; classN
 }
 
 function SharedDay({ g, day, list, className }: GameProps & { day: number; list: DayList | null; className: string }) {
-  const { daily, leaderboard } = g, { balance, mine, gone } = leaderboard, today = day === daily.today;
+  const { daily, leaderboard } = g.gauntlet, { balance, mine, gone } = leaderboard, today = day === daily.today;
   if (!list) return <NoRuns>{daily.listDown ? <>The leaderboard can't be reached right now. <Button className="px-2 py-0.5 aria-disabled:opacity-50" aria-disabled={daily.loading} onClick={() => void daily.load()}>Try again</Button></> : 'Loading…'}</NoRuns>;
   const runs = list.runs.filter((r) => !gone.has(r.id));
   if (!runs.length) return <NoRuns>{today ? 'Nobody is on it yet today. Finish the run with a win or more to be the first.' : 'Nobody is on the list of that day.'}</NoRuns>;
@@ -125,7 +130,7 @@ function SharedDay({ g, day, list, className }: GameProps & { day: number; list:
 
 /** How long today's run lasts. */
 function Countdown({ g }: GameProps) {
-  const { daily } = g, [, again] = useState(0);
+  const { daily } = g.gauntlet, [, again] = useState(0);
   useEffect(() => {
     const timer = setInterval(() => again((n) => n + 1), 10_000);
     return () => clearInterval(timer);
@@ -164,28 +169,28 @@ function Picks({ g, run: { upgrades, repairs }, unknown, who }: GameProps & { un
 
 /** This browser's best runs, of a day or of its own ships. The one just played stands out, and shows what was picked in it. */
 function BestRuns({ g, day, className }: GameProps & { day?: number; className: string }) {
-  const bestRuns: readonly (RunRecord | CoopRecord)[] = g.coopRun ? g.coopRuns : day === undefined ? g.bestRuns : g.bestOf(day), latest = (g.gauntlet ?? g.coopRun)?.over ? bestRuns[g.runRank]?.at : undefined;
-  if (!bestRuns.length && day !== undefined && day !== g.daily.today) return <NoRuns>None on that day.</NoRuns>;
-  if (!bestRuns.length) return <NoRuns>{g.keepsRuns ? 'None yet. Win a fight to get on the list.' : NOT_KEPT}</NoRuns>;
+  const mode = played(g), bestRuns: readonly (RunRecord | CoopRecord)[] = day === undefined ? mode.bestRuns : g.gauntlet.bestOf(day), latest = mode.run?.over ? bestRuns[mode.rank]?.at : undefined;
+  if (!bestRuns.length && day !== undefined && day !== g.gauntlet.daily.today) return <NoRuns>None on that day.</NoRuns>;
+  if (!bestRuns.length) return <NoRuns>{g.gauntlet.keepsRuns ? 'None yet. Win a fight to get on the list.' : NOT_KEPT}</NoRuns>;
   return <RunList g={g} className={cx('best-runs', className)} runs={bestRuns.map((r) => ({ ...r, id: r.at }))} marked={(r) => r.id === latest} first={latest} />;
 }
 
 /** The name that finished runs are sent under, to change it or to clear it: without one the result screen asks. It stays as long as the list, or typing in it could end up as keys for the menu. */
 const SendAs = ({ g }: GameProps) => (
-  <label id="send-as" onBlur={() => { if (document.hasFocus()) g.nameGiven(); }} /* (not as the window is left, half way through a name) */
+  <label id="send-as" onBlur={() => { if (document.hasFocus()) g.gauntlet.nameGiven(); }} /* (not as the window is left, half way through a name) */
          onMouseDown={(e) => { if (!(e.target as Element).matches('input')) e.preventDefault(); }} /* (nor by a click on these words) */
          className="mb-1.5 flex flex-none items-center gap-2 text-sm phone:text-xs">Send my runs as <PlayerNameBox g={g} id="board-name" label="Send my runs as" className="h-7 min-w-0 flex-1" next={() => document.getElementById('btn-resend')} /></label>);
 
 /** Every player's best runs, those from this browser marked, each with the balance version it was flown on. */
 export function SharedRuns({ g, className }: GameProps & { className: string }) {
-  const { leaderboard } = g, { runs, down, loading } = leaderboard;
+  const { leaderboard } = g.gauntlet, { runs, down, loading } = leaderboard;
   const [only, setOnly] = useState(false), [name] = useState(g.myName); // (as the list came up: the box above it changes the name)
   useEffect(() => { void leaderboard.load(); }, [leaderboard]);
   // (The button stays while it tries, and keeps the focus: the next Enter would start a run.)
   if (!runs) return down ? <NoRuns>The leaderboard can't be reached right now. <Button className="px-2 py-0.5 aria-disabled:opacity-50" aria-disabled={loading} onClick={() => void leaderboard.load()}>Try again</Button></NoRuns> : <NoRuns>Loading…</NoRuns>;
   if (!runs.length) return <NoRuns>Nobody is on it yet. Finish a run with a win or more to get on it.</NoRuns>;
   // Sent from here, under whatever name. The name and what a run came to tell too: of runs from before there were secrets, and where no mark can be worked out.
-  const own = (r: ShownRun) => (!!r.mark && leaderboard.mine.has(r.mark)) || r.name === name && g.bestRuns.some((b) => b.ship === r.ship && b.points === r.points && b.won === r.won && b.repairs === r.repairs && b.upgrades.join() === r.upgrades.join());
+  const own = (r: ShownRun) => (!!r.mark && leaderboard.mine.has(r.mark)) || r.name === name && g.gauntlet.bestRuns.some((b) => b.ship === r.ship && b.points === r.points && b.won === r.won && b.repairs === r.repairs && b.upgrades.join() === r.upgrades.join());
   // (A page left open for long may be behind the newest runs.)
   const now = leaderboard.balance && Math.max(leaderboard.balance, ...runs.map((r) => r.balance ?? 0));
   const older = runs.some((r) => isOlder(r, now)), listed = only && older ? runs.filter((r) => r.balance === now) : runs;
@@ -209,11 +214,11 @@ const DELETING: Record<NonNullable<Deleting>, string> = {
 };
 
 /** The same, for a screen reader. */
-export const deletingNews = ({ leaderboard: { deleting } }: Game): string => (deleting ? DELETING[deleting] : '');
+export const deletingNews = ({ gauntlet: { leaderboard: { deleting } } }: Game): string => (deleting ? DELETING[deleting] : '');
 
 /** Deletes every run that was sent from this browser. */
 export function DeleteRuns({ g }: GameProps) {
-  const { sent, deleting } = g.leaderboard, count = sent.all.length, busy = deleting === 'deleting', news = deletingNews(g);
+  const { sent, deleting } = g.gauntlet.leaderboard, count = sent.all.length, busy = deleting === 'deleting', news = deletingNews(g);
   const { ref, left } = useFocusAfter();
   const runs = `${count} run${count === 1 ? '' : 's'}`, them = count === 1 ? 'it' : 'them';
   // (Without anything to say it is still there, to keep the focus, but takes no room.)
@@ -286,7 +291,7 @@ const NOT_KEPT = 'Runs with tweaked ships or rules are not kept.';
 
 /** Between the two HUD panels: which fight this is, and the points so far. */
 export function RunLine({ g }: GameProps) {
-  const run = g.gauntlet ?? g.coopRun;
+  const run = played(g).run;
   return run && !g.overlay
   ? <div id="run-line" data-keep-clear className={cx('absolute left-1/2 -translate-x-1/2 rounded-md bg-space/60 px-2.5 py-1 text-sm whitespace-nowrap tabular-nums max-[760px]:[display:none] phone:[display:none]', g.touchUi && 'top-15' /* below the pause button */)}>{fightName(run)} · {pointsText(run.points)}</div>
     : null;
@@ -327,7 +332,7 @@ export function builtIn({ upgrades, ship, base }: GauntletRun): { picked: [Gaunt
 }
 
 /** The same screen in words, for a screen reader. */
-export function gauntletNews({ gauntlet: run }: Game): string {
+export function gauntletNews({ gauntlet: { run } }: Game): string {
   if (!run) return '';
   const offers = offersOf(run).map((o) => offerText(run, o)).map(({ name, what }) => `${name}: ${what}.`);
   const built = builtIn(run);
@@ -369,12 +374,12 @@ export function Upgrades({ run, label = 'Your upgrades', className }: { run: Gau
 
 /** A fight is won: pick what the ship gets before the next. */
 export function GauntletBetween({ g, roasts, leave }: GameProps & { roasts: ReactNode; leave: ReactNode }) {
-  const run = g.gauntlet;
+  const run = g.gauntlet.run;
   const { players } = g.config.controls;
   useKeysTakeFocus(g.steering.flatMap((k) => [k.left, k.right, k.thrust, k.down]));
   const press = useFreshPress(g);
   if (!run) return null;
-  const choose = (i: number) => { if (g.gauntletChoice !== i) { g.gauntletChoice = i; g.render(); } };
+  const choose = (i: number) => { if (g.gauntlet.choice !== i) { g.gauntlet.choice = i; g.render(); } };
   const [{ left, right }] = players, built = builtIn(run);
   return (
     <Overlay id="gauntlet-between" dense>
@@ -387,7 +392,7 @@ export function GauntletBetween({ g, roasts, leave }: GameProps & { roasts: Reac
         {offersOf(run).map((offer, i) => {
           const { name, what, icon } = offerText(run, offer);
           return (
-            <Button key={i} data-offer={i} selected={g.gauntletChoice === i} onFocus={() => choose(i)} {...press(() => g.chooseOffer(i))}
+            <Button key={i} data-offer={i} selected={g.gauntlet.choice === i} onFocus={() => choose(i)} {...press(() => g.gauntlet.choose(i))}
                     className="flex w-60 flex-col items-center gap-1 px-3 py-3 phone:gap-0 max-[500px]:w-72 phone:px-2 phone:py-1.5">
               <span className="flex items-center gap-2 text-lg font-bold phone:leading-tight">{icon && <Icon d={icon} className="size-5 text-gold phone:size-4" />}{name}</span>
               <span className="text-sm opacity-80 phone:text-xs">{what}</span>
@@ -405,7 +410,7 @@ export function GauntletBetween({ g, roasts, leave }: GameProps & { roasts: Reac
 
 /** How a run ended. */
 export function gauntletResult(g: Game): Result | null {
-  const run = g.gauntlet;
+  const run = g.gauntlet.run;
   if (!run?.over) return null;
   const { ship, skill, number } = run.fight;
   if (run.cleared) return { title: 'Gauntlet cleared!', color: g.colors[0], sub: `${run.base.name} beat ${run.length === 1 ? 'the only ship that came' : `all ${run.length}`}, with ${crewText(run.crew)} left` };
@@ -415,11 +420,11 @@ export function gauntletResult(g: Game): Result | null {
 
 const RANKS = ['Your best run yet!', 'Your second best run.', 'Your third best run.'], DAY_RANKS = ['Your best run of the day!', 'Your second best run of the day.', 'Your third best run of the day.'];
 
-const rankText = (g: Game): string => (!g.keepsRuns ? NOT_KEPT : g.runRank >= 0 ? (g.runOf ? DAY_RANKS : RANKS)[g.runRank] ?? `Number ${g.runRank + 1} of your best runs${g.runOf ? ' of the day' : ''}.` : '');
+const rankText = (g: Game): string => (!g.gauntlet.keepsRuns ? NOT_KEPT : played(g).rank >= 0 ? (g.gauntlet.runOf ? DAY_RANKS : RANKS)[played(g).rank] ?? `Number ${played(g).rank + 1} of your best runs${g.gauntlet.runOf ? ' of the day' : ''}.` : '');
 
 /** What the run was worth, for a screen reader. */
 export function runScoreNews(g: Game): string {
-  const run = g.gauntlet ?? g.coopRun;
+  const run = played(g).run;
   return run?.over ? `${pointsText(run.points)}. ${rankText(g)}` : '';
 }
 
@@ -443,10 +448,10 @@ const DAILY_SENT = 'Sent! The day\'s leaderboard shows your best run within a fe
 const sentText = (sending: NonNullable<Sending>, kept: boolean, daily = false): string => `${daily && sending === 'taken' ? DAILY_SENT : SENT[sending]}${kept || !goesLater(sending) ? '' : ' Keep this page open until then: your browser stores nothing.'}`;
 
 /** A run that went by itself and is arriving is nothing to tell the player of. */
-const unsaid = ({ sending, byItself }: Game['leaderboard']): boolean => byItself && (sending === 'sending' || sending === 'taken' || sending === 'sent-before');
+const unsaid = ({ sending, byItself }: Leaderboard): boolean => byItself && (sending === 'sending' || sending === 'taken' || sending === 'sent-before');
 
 /** The same, for a screen reader. */
-export const sendingNews = ({ gauntlet, runOf, leaderboard }: Game): string => (gauntlet?.over && leaderboard.sending && !unsaid(leaderboard) ? sentText(leaderboard.sending, leaderboard.unsent.kept, !!runOf) : '');
+export const sendingNews = ({ gauntlet: { run, runOf, leaderboard } }: Game): string => (run?.over && leaderboard.sending && !unsaid(leaderboard) ? sentText(leaderboard.sending, leaderboard.unsent.kept, !!runOf) : '');
 
 const OVER_NEWS: Record<Over, [one: string, more: string]> = {
   old: ['A run you sent is too old for the leaderboard now.', 'runs you sent are too old for the leaderboard now.'],
@@ -455,14 +460,14 @@ const OVER_NEWS: Record<Over, [one: string, more: string]> = {
 };
 
 /** What there is to say of the runs that wouldn't go by themselves, on the screen that is up. (The result screen has no room for all of it, and the menu comes next.) */
-export function unsentNews(g: Pick<Game, 'leaderboard' | 'overlay' | 'mode' | 'gauntlet' | 'runToSend'> & Partial<Pick<Game, 'inCoop'>>): string {
-  const { unsent: { all, waiting }, stuck, unstuck, nameless, sending } = g.leaderboard;
-  const menu = g.overlay === 'menu' && g.mode === 'gauntlet' && !g.inCoop /* (two have no leaderboard on theirs) */, badNames = waiting.filter((u) => u.badName).length, others = waiting.length - badNames;
-  if (!menu && !(g.gauntlet?.over && g.runToSend && !mayPress(sending))) return '';
+export function unsentNews(g: Game): string {
+  const { unsent: { all, waiting }, stuck, unstuck, nameless, sending } = g.gauntlet.leaderboard;
+  const menu = g.overlay === 'menu' && g.mode === 'gauntlet' && !g.coop.isPicked /* (two have no leaderboard on theirs) */, badNames = waiting.filter((u) => u.badName).length, others = waiting.length - badNames;
+  if (!menu && !(g.gauntlet.run?.over && g.gauntlet.toSend && !mayPress(sending))) return '';
   if (stuck) {
     if (nameless && menu) return SENT.nameless;
     // (With no line for the run on screen, "a run" would seem to be that one.)
-    const one = !menu && unsaid(g.leaderboard) ? 'An earlier run' : 'A run you sent';
+    const one = !menu && unsaid(g.gauntlet.leaderboard) ? 'An earlier run' : 'A run you sent';
     const reached = others && waiting.some((u) => !u.badName && u.tries >= TRIES_ALONE) ? `${others === 1 ? `${one} hasn't` : `${others} runs you sent haven't`} reached the leaderboard yet.` : '';
     const refused = badNames && menu ? `The leaderboard refuses the name on ${badNames === 1 ? 'a run' : `${badNames} runs`} you sent. Try another.` : '';
     return [reached, refused].filter(Boolean).join(' ') || (badNames ? '' : 'Sending…');
@@ -508,7 +513,7 @@ function useFocusAfter() {
 
 /** Nothing, unless runs are stuck: then one button sends them all. `askName`: there is no box for the name on screen yet. */
 function UnsentNote({ g, askName = false, className }: GameProps & { askName?: boolean; className?: string }) {
-  const { unsent, stuck, resending } = g.leaderboard, news = unsentNews(g), menu = g.overlay === 'menu';
+  const { unsent, stuck, resending } = g.gauntlet.leaderboard, news = unsentNews(g), menu = g.overlay === 'menu';
   const { button, ref, left } = useFocusAfter();
   // (Without news it is still there, to keep the focus, but takes no room.)
   return (
@@ -517,15 +522,15 @@ function UnsentNote({ g, askName = false, className }: GameProps & { askName?: b
       {menu && askName && stuck && !resending && unsent.waiting.some((u) => u.badName) && <PlayerNameBox g={g} id="unsent-name" className="w-36" next={() => button.current} />}
       {/* (Never `disabled`: see SendRun. Two keys, or the focus would go from the one to the other, and Enter with it.) */}
       {news && stuck
-        ? <Button key="resend" ref={ref} id="btn-resend" className="px-2 py-0.5 aria-disabled:opacity-50" aria-disabled={resending} onClick={() => g.resendRuns()}>{resending ? 'Sending…' : 'Send again'}</Button>
-        : menu && unsent.all.some((u) => u.over) && <Button key="over" ref={ref} id="btn-forget-over" className="px-2 py-0.5" onClick={() => g.leaderboard.forgetOver()}>OK</Button>}
+        ? <Button key="resend" ref={ref} id="btn-resend" className="px-2 py-0.5 aria-disabled:opacity-50" aria-disabled={resending} onClick={() => g.gauntlet.resend()}>{resending ? 'Sending…' : 'Send again'}</Button>
+        : menu && unsent.all.some((u) => u.over) && <Button key="over" ref={ref} id="btn-forget-over" className="px-2 py-0.5" onClick={() => g.gauntlet.leaderboard.forgetOver()}>OK</Button>}
     </div>);
 }
 
 /** Send the run to the shared leaderboard, under the player's name. With one, it went by itself, and there is only what goes wrong. */
 function SendRun({ g }: GameProps) {
-  const { sending, byItself } = g.leaderboard, { button, ref, left } = useFocusAfter();
-  if (!g.runToSend) return null;
+  const { sending, byItself } = g.gauntlet.leaderboard, { button, ref, left } = useFocusAfter();
+  if (!g.gauntlet.toSend) return null;
   return (
     <div id="send-run" className="flex max-w-[92vw] flex-col items-center gap-1.5 text-sm phone:text-xs">
       {mayPress(sending) && !(byItself && sending === 'sending') && (
@@ -533,16 +538,16 @@ function SendRun({ g }: GameProps) {
           {/* (Not while it sends: the answer may take the box away, and whoever types in it would press the game's keys.) */}
           {sending !== 'sending' && <PlayerNameBox g={g} id="run-name" className="w-44" next={() => button.current} />}
           {/* (Never `disabled`: it would lose the focus, and the next Enter is for a new run.) */}
-          <Button ref={ref} id="btn-send-run" className="aria-disabled:opacity-50" aria-disabled={sending === 'sending'} onClick={() => g.sendRun()}>Send to the leaderboard</Button>
+          <Button ref={ref} id="btn-send-run" className="aria-disabled:opacity-50" aria-disabled={sending === 'sending'} onClick={() => g.gauntlet.send()}>Send to the leaderboard</Button>
         </div>)}
-      {sending && !unsaid(g.leaderboard) && <p {...left} className="sent outline-none m-0 max-w-md text-center text-gold">{sentText(sending, g.leaderboard.unsent.kept, !!g.runOf)}</p>}
+      {sending && !unsaid(g.gauntlet.leaderboard) && <p {...left} className="sent outline-none m-0 max-w-md text-center text-gold">{sentText(sending, g.gauntlet.leaderboard.unsent.kept, !!g.gauntlet.runOf)}</p>}
       <UnsentNote g={g} />
     </div>);
 }
 
 /** What the run was worth, and the list it may have got into. */
 export function RunScore({ g }: GameProps) {
-  const run = g.gauntlet ?? g.coopRun;
+  const run = played(g).run;
   if (!run) return null;
   return (
     <>
@@ -550,6 +555,6 @@ export function RunScore({ g }: GameProps) {
       <Note>{rankText(g)}</Note>
       <SendRun g={g} />
       {/* (A phone has no room for it here: the menu shows it.) */}
-      {g.itsBestRuns.length > 0 && <div className="w-[380px] max-w-[92vw] phone:[display:none]"><BestRuns g={g} day={g.runOf?.day} className={cx('max-h-[26vh]', g.runToSend && 'short:max-h-[15vh]')} /></div>}
+      {played(g).itsBestRuns.length > 0 && <div className="w-[380px] max-w-[92vw] phone:[display:none]"><BestRuns g={g} day={g.gauntlet.runOf?.day} className={cx('max-h-[26vh]', g.gauntlet.toSend && 'short:max-h-[15vh]')} /></div>}
     </>);
 }
