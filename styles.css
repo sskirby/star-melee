@@ -2,18 +2,7 @@
    Tailwind utility classes in their markup; this file holds the theme those
    classes use, the base element styles, and the config editor's CSS. */
 @import "tailwindcss" source(none);
-@source "./src/ui.tsx";
-@source "./src/ui-kit.tsx";
-@source "./src/touch-ui.tsx";
-@source "./src/how-to-play.tsx";
-@source "./src/side-page.tsx";
-@source "./src/settings-ui.tsx";
-@source "./src/keys-ui.tsx";
-@source "./src/gauntlet-ui.tsx";
-@source "./src/coop-ui.tsx";
-@source "./src/campaign-ui.tsx";
-@source "./src/melee-ui.tsx";
-@source "./src/player-name-box.tsx";
+@source "./src/*.tsx";
 @source "./index.html";
 /* Words in the code that only look like class names. */
 @source not inline("visible container transform invert hidden");

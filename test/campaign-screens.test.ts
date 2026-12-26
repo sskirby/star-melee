@@ -11,6 +11,7 @@ import type { CampaignOption, Config } from '../src/types.ts';
 import { takeOn, couldBe, lookAt, nothing, oddityOf, stepOf, walkAway } from '../src/quests.ts';
 import type { NetLink } from '../src/net.ts';
 import type { Campaign, Outcome, Place } from '../src/campaign.ts';
+import { NO_TALLY, withResult } from '../src/tally.ts';
 
 const { keptCampaignNews } = await import('../src/campaign-ui.tsx'); // (which only bare-game.ts makes Node able to read)
 
@@ -1101,6 +1102,7 @@ test('the map tells that the flagship hunts the ark, where it is headed, and tha
 test('the flagship catches an ark with no ship left: it is lost without a battle', async () => {
   const { p, c } = await campaign(), cues: string[] = [];
   p.game.playResult = (cue) => cues.push(cue);
+  p.game.tally = withResult(NO_TALLY, 0); // a duel before the campaign
   arkAt(p, c, 'planet'); // a battle before it, which isn't what the result is about
   p.press('Space');
   lose(p, ...p.game.world!.ships.keys());
@@ -1116,6 +1118,8 @@ test('the flagship catches an ark with no ship left: it is lost without a battle
   assert.match(p.text('over'), /^The ark is lost ?The flagship finished it on turn 2\./);
   assert.doesNotMatch(p.text('over'), /Your fleet|Watch replay/);
   assert.deepEqual([p.game.world, cues.at(-1)], [null, 'over.loss']);
+  assert.match(p.text('announcer'), /The ark is lost/);
+  assert.doesNotMatch(p.text('announcer'), /Score:/, 'the score of the duels before it');
   assert.match(p.html('id="hud"'), /hidden/);
   p.tick(60);
 });

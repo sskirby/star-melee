@@ -385,7 +385,7 @@ test('the host refuses a guest team over its budget, and unreadies when the gues
   host.online!.receive(pickOf(guest, { team: [cheapest], ready: true }));
   assert.deepEqual([host.state, readies(host), host.picks[1].team], ['menu', [false, true], [cheapest]]);
   host.online!.setReady();
-  assert.deepEqual([host.state, host.teamMatch?.teams[1].map((s) => s.id)], ['playing', [cheapest]]);
+  assert.deepEqual([host.state, host.teamBattle.match?.teams[1].map((s) => s.id)], ['playing', [cheapest]]);
 });
 
 test('hazard level changes that cross settle on one level, and a "ready" given at another level does not count', async () => {
@@ -940,7 +940,7 @@ test('a team battle goes on to its next duel once both players are ready, the wi
   for (const g of r.all((g) => g)) assert.deepEqual(shipIds(g), [first, lost]);
   finishDuel(r, 1, 3);
   assert.deepEqual(states(r), ['between', 'between', 'between']);
-  for (const g of r.all((g) => g)) assert.deepEqual(g.teamMatch!.duels.map((d) => [d.winner, d.crew]), [[0, [3, 0]]]);
+  for (const g of r.all((g) => g)) assert.deepEqual(g.teamBattle.match!.duels.map((d) => [d.winner, d.crew]), [[0, [3, 0]]]);
 
   host.online!.sendNextReady();
   r.run(5);
@@ -963,10 +963,10 @@ test('a team battle goes on to its next duel once both players are ready, the wi
   finishDuel(r, 1, 2);
   assert.deepEqual(states(r), ['over', 'over', 'over']);
   assert.ok(host.online!.sameAgain && guest.online!.sameAgain, 'a rematch is the same battle again');
-  for (const g of r.all((g) => g)) assert.deepEqual([g.teamMatch!.winner, g.teamMatch!.duels], [0, host.teamMatch!.duels]);
+  for (const g of r.all((g) => g)) assert.deepEqual([g.teamBattle.match!.winner, g.teamBattle.match!.duels], [0, host.teamBattle.match!.duels]);
   r.ready();
   assert.deepEqual(states(r), ['playing', 'playing', 'playing']);
-  for (const g of r.all((g) => g)) assert.deepEqual([shipIds(g), g.teamMatch!.duels], [[first, lost], []]);
+  for (const g of r.all((g) => g)) assert.deepEqual([shipIds(g), g.teamBattle.match!.duels], [[first, lost], []]);
 });
 
 test('a duel\'s result that comes while no duel is on is ignored', async () => {
@@ -975,13 +975,13 @@ test('a duel\'s result that comes while no duel is on is ignored', async () => {
   finishDuel(r, 1, 3);
   say(1);
   assert.deepEqual(states(r), ['between', 'between', 'between']);
-  for (const g of r.all((g) => g)) assert.equal(g.teamMatch!.duels.length, 1);
+  for (const g of r.all((g) => g)) assert.equal(g.teamBattle.match!.duels.length, 1);
   for (const g of [r.host, r.guest]) g.online!.sendNextReady();
   r.settle();
   finishDuel(r, 1, 2);
   say(2); // the battle is over
   assert.deepEqual(states(r), ['over', 'over', 'over']);
-  for (const g of r.all((g) => g)) assert.deepEqual([!!g.online, g.teamMatch!.duels.length], [true, 2]);
+  for (const g of r.all((g) => g)) assert.deepEqual([!!g.online, g.teamBattle.match!.duels.length], [true, 2]);
   assert.deepEqual([...r.guest.online!.odd], ['duel'], 'noted');
   r.ready();
   assert.deepEqual(states(r), ['playing', 'playing', 'playing']);
@@ -1013,8 +1013,8 @@ test('a duel of a team battle ends as the host says, though the guest\'s copy dr
   checksOff(r);
   destroy(r.host, 0, 20); // only there
   r.runUntil(() => states(r).every((s) => s === 'between'), 'the duel is over for everyone');
-  assert.equal(r.host.teamMatch!.duels[0].winner, 1);
-  for (const g of r.all((g) => g)) assert.deepEqual(g.teamMatch!.duels, r.host.teamMatch!.duels);
+  assert.equal(r.host.teamBattle.match!.duels[0].winner, 1);
+  for (const g of r.all((g) => g)) assert.deepEqual(g.teamBattle.match!.duels, r.host.teamBattle.match!.duels);
 });
 
 test('someone who arrives in the second duel of a team battle gets its standings and carried crew', async () => {
@@ -1026,7 +1026,7 @@ test('someone who arrives in the second duel of a team battle gets its standings
   r.watch(await browser());
   r.settle();
   const late = r.watchers[1];
-  assert.deepEqual([late.state, shipIds(late), late.teamMatch!.duels], ['playing', shipIds(r.host), r.host.teamMatch!.duels]);
+  assert.deepEqual([late.state, shipIds(late), late.teamBattle.match!.duels], ['playing', shipIds(r.host), r.host.teamBattle.match!.duels]);
   r.run(150);
   inStep(r);
   assert.deepEqual(crews(late), crews(r.host));
@@ -1292,7 +1292,7 @@ test('a guest lost between two duels of a team battle gets the standings back, a
   r.host.online!.sendNextReady();
   assert.equal(r.host.state, 'between');
   const back = await backAgain(r);
-  assert.deepEqual([back.state, back.teamMatch!.duels, back.online!.next], ['between', r.host.teamMatch!.duels, { me: false, them: true }]);
+  assert.deepEqual([back.state, back.teamBattle.match!.duels, back.online!.next], ['between', r.host.teamBattle.match!.duels, { me: false, them: true }]);
   back.online!.sendNextReady();
   r.settle();
   r.run(60);
@@ -1300,7 +1300,7 @@ test('a guest lost between two duels of a team battle gets the standings back, a
   // And in the middle of the second.
   r.hostLink.drop();
   const again = await backAgain(r);
-  assert.deepEqual([again.teamMatch!.duels, crews(again)], [r.host.teamMatch!.duels, crews(r.host)]);
+  assert.deepEqual([again.teamBattle.match!.duels, crews(again)], [r.host.teamBattle.match!.duels, crews(r.host)]);
   again.online!.lock!.request = 'resume';
   r.run(60);
   inStep(r);
@@ -1897,7 +1897,7 @@ test('a team battle the other player leaves between duels stays on its standings
   finish(r, 'between');
   r.guest.leaveOnline();
   r.settle();
-  assert.deepEqual([r.host.state, r.host.parted?.reason, r.host.teamMatch!.duels.length], ['between', 'Your opponent left the game.', 1]);
+  assert.deepEqual([r.host.state, r.host.parted?.reason, r.host.teamBattle.match!.duels.length], ['between', 'Your opponent left the game.', 1]);
   const { betweenTimer } = r.host;
   r.run(60);
   assert.equal(r.host.betweenTimer, betweenTimer, 'no next duel is on its way');
@@ -2233,7 +2233,7 @@ test('someone who comes to watch between two duels, or once it is all over, sees
   const late = await browser();
   r.watch(late);
   r.settle();
-  assert.deepEqual([late.state, late.teamMatch!.duels], ['between', r.host.teamMatch!.duels]);
+  assert.deepEqual([late.state, late.teamBattle.match!.duels], ['between', r.host.teamBattle.match!.duels]);
   assert.deepEqual(shipIds(late), shipIds(r.host));
   for (const g of [r.host, r.guest]) g.online!.sendNextReady();
   r.settle();

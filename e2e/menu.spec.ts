@@ -179,6 +179,21 @@ test('the ship lists stay where they are between modes, side by side, however lo
   expect(await tops('#players .player > :last-child')).toEqual(duel);
 });
 
+test('a mode change leaves a list at its place, and somebody typing in their box', async ({ page }) => {
+  await openGame(page);
+  const list = page.locator('#players .player').first().locator('.ships'), at = () => list.evaluate((l) => [...l.querySelectorAll('[data-id]')].find((c) => c.getBoundingClientRect().bottom > l.getBoundingClientRect().top)?.getAttribute('data-id'));
+  await list.evaluate((l) => { l.scrollTop = 300; });
+  const top = await at();
+  expect(top).not.toBe('random');
+  const find = page.getByLabel('Find a ship for player 1');
+  await find.focus();
+  for (const press of ['Gauntlet', 'Two', 'Duel']) {
+    await page.getByRole('button', { name: press, exact: true }).first().dispatchEvent('click'); // which leaves the focus alone, as an online host's change does
+    await expect(find, press).toBeFocused();
+    expect(await at(), press).toBe(top);
+  }
+});
+
 test('each computer player has its own skill, which reaches its pilot and is remembered', async ({ page }) => {
   await page.setViewportSize({ width: 1366, height: 650 });
   await openGame(page);

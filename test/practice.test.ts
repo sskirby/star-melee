@@ -25,7 +25,7 @@ async function onTheRange(ship = 'red_marlin', target = 'iron_swarm', open?: Par
     game.startMatch({ seed });
     p.tick(); // (a heading is only put in its usual range by a step)
   }
-  assert.deepEqual([game.state, game.practice], ['playing', true]);
+  assert.deepEqual([game.state, game.practice.on], ['playing', true]);
   return p;
 }
 
@@ -86,7 +86,7 @@ test('a match asked for by its ships or teams is no practice', async () => {
   for (const match of [{ ships: [id, id] }, { teams: [[id], [id]] }]) {
     game.setTarget();
     game.startMatch({ ...match, humans: [false, true] });
-    assert.deepEqual([game.practice, game.picks[1].target], [false, false]);
+    assert.deepEqual([game.practice.on, game.picks[1].target], [false, false]);
     game.showMenu();
     game.setMode('duel');
   }
@@ -100,7 +100,7 @@ test('there is a target in a duel only: a team battle, the gauntlet and online p
     assert.doesNotMatch(p.text('players'), /Target/, mode);
     assert.equal(game.practising, false, mode);
     p.press('Enter');
-    assert.deepEqual([game.practice, game.controllers.map((c) => Object.keys(c)[0])], [false, ['human', 'ai']], mode);
+    assert.deepEqual([game.practice.on, game.controllers.map((c) => Object.keys(c)[0])], [false, ['human', 'ai']], mode);
     game.showMenu();
   }
   game.setMode('team');
@@ -145,7 +145,7 @@ test('the target presses nothing, and whoever is lost comes back: no result ever
   assert.match(p.text('pause'), /You.*Target/);
   assert.doesNotMatch(p.text('pause'), /Player 2/);
   game.quitMatch();
-  assert.deepEqual([game.state, game.practice, game.tally.wins.join()], ['menu', false, '0,0']);
+  assert.deepEqual([game.state, game.practice.on, game.tally.wins.join()], ['menu', false, '0,0']);
   assert.deepEqual(counted, ['match/duel/practice']);
 });
 
@@ -175,7 +175,7 @@ test('N and B, or the buttons, go through the ships as the menu lists them, and 
   p.press('KeyB');
   p.press('KeyB');
   assert.equal(flown(p), ids[at - 1]);
-  game.stepShip(1);
+  game.practice.stepShip(1);
   assert.equal(flown(p), 'red_marlin');
   for (let i = 0; i < ids.length; i++) p.press('KeyN');
   assert.equal(flown(p), 'red_marlin', 'round the end');

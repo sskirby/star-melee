@@ -199,7 +199,7 @@ for (const [what, use] of [['phone', { viewport: { width: 568, height: 320 }, ha
       await page.evaluate(() => { const g = window.kirbyMelee; g.leaveOnline(); g.connectOnline({ send() {}, close() {} } as unknown as NetLink, -1 /* SPECTATOR */, 'TEST'); });
       await page.evaluate(() => { for (const who of [0, 1]) window.kirbyMelee.online!.receive({ type: 'name', who, name: 'W'.repeat(16) } as Received); });
       await page.evaluate(fight, true);
-      await page.evaluate(() => window.kirbyMelee.endDuel({ winner: 1, crew: [0, 5], energy: [null, 5] } as never));
+      await page.evaluate(() => window.kirbyMelee.teamBattle.fightOver({ winner: 1, crew: [0, 5], energy: [null, 5] } as never));
       for (const team of await page.locator('#between .side').all()) {
         const box = (await team.boundingBox())!;
         expect(box.x).toBeGreaterThanOrEqual(0);
