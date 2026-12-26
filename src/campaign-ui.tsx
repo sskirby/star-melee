@@ -7,7 +7,7 @@ import type { ComponentProps, MouseEvent, ReactNode } from 'react';
 import { canHelp, hasHelp, HELP_KINDS, nextInReserve, type HelpKind } from './ark-help.ts';
 import { keyLabel } from './key-letters.ts';
 import { hexAt, MapPainter, placeOf, type MapSize } from './campaign-map.ts';
-import { actionsAt, battleResult, END_TURN, enteredText, goodsText, hasWorkLeft, HEADED, hexInfo, holdText, mayEndTurn, ODD, oddText, SIGNAL, signalText, outcomeText, PROBE_TEXT, probeWayText, scansText, shipsLeft, trialResult, turnsText, whyNot, type MapAction, placesWithFact, lotText, marketNews, marketText, newGoodsText } from './campaign-words.ts';
+import { actionsAt, battleResult, END_TURN, enteredText, goodsText, hasWorkLeft, HEADED, hexInfo, holdText, mayEndTurn, ODD, oddText, SIGNAL, signalText, outcomeText, partText, PROBE_TEXT, probeWayText, scansText, shipsLeft, trialResult, turnsText, whyNot, type MapAction, placesWithFact, lotText, marketNews, marketText, newGoodsText } from './campaign-words.ts';
 import { buy, canBuy, canPay, isOfUse, marketOf, onTheTable, swapGoods, swapPlans, type Lot } from './market.ts';
 import { shipTrade } from './rival.ts';
 import { listed } from './util.ts';
@@ -88,7 +88,7 @@ function campaignNews(g: Game): string {
   if (!c) return '';
   if (g.campaign.list === 'ace' && c.newAce) return [g.campaign.improvedNow, news(g), aceText(c.newAce.ship.name!), ...c.newAce.perks.map((one) => `${one.name}: ${one.description}.`)].filter(Boolean).join(' ');
   if (g.campaign.list === 'ships') return `Build ships. ${buildText(c)}`;
-  if (g.campaign.list === 'ark') return [g.campaign.improvedNow, news(g), arkText(c), ...c.knownRefits.filter((one) => !c.refits.includes(one)).map((one) => `${one.name}, ${one.metal} metal: ${one.description}.`)].filter(Boolean).join(' ');
+  if (g.campaign.list === 'ark') return [g.campaign.improvedNow, news(g), arkText(c), ...c.knownRefits.filter((one) => !c.refits.includes(one)).map((one) => `${one.name}, ${one.metal} metal: ${partText(c, one)}.`)].filter(Boolean).join(' ');
   if (g.campaign.list === 'market' && marketOf(c)) return [news(g), marketNews(c)].filter(Boolean).join(' ');
   if (g.campaign.list === 'rival' && shipTrade(c)) return `${tradeText(c)} Your ships: ${listed(c.state.fleet.map((f) => c.builtAs(f).name))}.`;
   if (g.campaign.improving !== null) return [g.campaign.improvedNow, news(g), 'Improve a blueprint.', ...c.choices.map((one) => `${one.name}${one.signature ? `, only for the ${g.shipById(one.signature.ship)!.name}` : one.graft ? `, a graft from the ${one.graft.from.name}` : ''}: ${one.description}.`)].filter(Boolean).join(' ');
@@ -453,7 +453,7 @@ function ArkList({ g, c }: MapProps) {
         {c.knownRefits.map((one) => (
           <Card key={one.id} className="flex items-center gap-2.5 px-2.5! py-1.5!">
             <Icon d={one.icon} className="size-6 flex-none text-gold phone:size-5" />
-            <div className="min-w-0 flex-1"><div className="font-semibold">{one.name}{one.rare && <> <Badge>Rare</Badge></>}</div><Detail>{one.description}</Detail></div>
+            <div className="min-w-0 flex-1"><div className="font-semibold">{one.name}{one.rare && <> <Badge>Rare</Badge></>}</div><Detail>{partText(c, one)}</Detail></div>
             {/* (Still a button once it is bought, or the keyboard would lose its place.) */}
             {c.refits.includes(one) ? <Button id={`refit-${one.id}`} aria-disabled="true" aria-label={`${one.name}, aboard`} className="border-transparent! bg-transparent! px-1 py-1 text-sm text-crew! phone:text-2xs">Aboard</Button>
               : <Button id={`refit-${one.id}`} disabled={!c.canRefit(one.id)} className="px-2.5 py-1 whitespace-nowrap disabled:opacity-45" aria-label={`${one.name}, for ${one.metal} metal`} onClick={() => g.campaign.buyPart(one.id)}>{one.metal} metal</Button>}
@@ -632,7 +632,7 @@ const CampaignOver = ({ g }: GameProps) => <p id="battle-news" className="m-0 ma
 // ---------------------------------------------------------------- in a battle
 
 /**
- * Calls the ark for help, once in a battle that the player flies: then what it can do, to pick from while the fight goes on.
+ * Calls the ark for help in a battle that the player flies, if it has the parts for any: then what it can do, to pick from while the fight goes on.
  * And, held for a moment, opens a gate to leave the battle through.
  */
 export function ArkBar({ g }: GameProps) {

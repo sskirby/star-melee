@@ -887,13 +887,40 @@ test('migration 38: a tweaked list of quests gets the shower that turns into a s
   assert.deepEqual(migrated([{ id: 'shower-season' }]), [{ id: 'shower-season' }]);
 });
 
-test('migration 39: a tweaked list of the ark\'s parts gets the launch bays and the help in a battle', async () => {
+test('migration 39: a tweaked list of quests gets the higher pay, except where the player has set another', async () => {
+  const file = 'config/campaign.json', { list } = (await loadConfig(fsRead)).campaign.quests;
+  const migrated = (quests: Json[]) => (migrateTweaks({ [file]: { quests: { list: quests } } }, 38).files[file] as unknown as { quests: { list: object[] } }).quests.list;
+  const before: Record<string, object[]> = {
+    'last-duel': [{ ship: true }, { blueprint: true }], 'borrowed-wings': [{ ship: true }], lifeboat: [{ crew: 30 }, { crew: 5, improvements: 1 }], 'trojan-freighter': [{ weakens: 0.5 }],
+    'smugglers-run': [{ metal: 45 }, { blueprints: 1, alarm: 2 }], 'old-friends': [{ ship: true }], 'shower-season': [{ crew: 30 }], egg: [{ ship: true }], 'improbable-cargo': [{ blueprint: true }],
+    tournament: [{ refits: 1 }], 'ghost-signal': [{ rareImprovements: 1 }], 'tow-job': [{ ship: true }],
+  };
+  const paying = (pay: (gives: object) => object) => list.filter((q) => before[q.id]).map((q) => ({
+    ...q, ...(q.gives ? { gives: pay(before[q.id][0]) } : {}),
+    steps: q.steps.map((s) => (s.choose ? { ...s, choose: s.choose.map((e, i) => ({ ...e, text: e.text.replace('Plans of ships', 'Plans of a ship'), gives: pay(before[q.id][i]) })) } : s)),
+  })) as unknown as Json[];
+  assert.equal(paying((g) => g).length, 12);
+  assert.deepEqual(migrated(paying((g) => g)), list.filter((q) => before[q.id]));
+  assert.deepEqual(migrated(paying((g) => Object.fromEntries(Object.entries(g).reverse()))), list.filter((q) => before[q.id]), 'in any order');
+  const ending = (id: string, i: number, change: object) => paying((g) => g).filter((q) => (q as { id: string }).id === id).map((q) => { const [go, last] = (q as unknown as { steps: { choose: object[] }[] }).steps; return { ...q as object, steps: [go, { ...last, choose: [last.choose[i]].map((e) => ({ ...e, ...change })) }] }; }) as unknown as Json[];
+  const swapped = [...ending('smugglers-run', 0, { gives: { blueprints: 1, alarm: 2 } }), ...ending('lifeboat', 0, { gives: { crew: 5, improvements: 1 } })];
+  assert.deepEqual(migrated(swapped), swapped, 'what the other ending paid is their own pay here');
+  const [run] = paying((g) => g).filter((q) => (q as { id: string }).id === 'smugglers-run') as unknown as { steps: { choose?: { text: string }[] }[] }[];
+  run.steps[1].choose![1].text = 'One secret plan.';
+  const [{ steps: [, { choose }] }] = migrated([run as unknown as Json]) as (typeof run)[];
+  assert.deepEqual(choose![1], run.steps[1].choose![1], 'nor two plans where their own text says one');
+  for (const own of [paying((g) => ({ ...g, probes: 1 })), paying(() => ({ crew: 7 })), [{ id: 'egg' }, { id: 'constructor', gives: { ship: true } }, 'egg']]) assert.deepEqual(migrated(own), own);
+});
+
+test('migration 40: a tweaked list of the ark\'s parts gets the launch bays and the help in a battle', async () => {
   const file = 'config/campaign.json', { refits } = (await loadConfig(fsRead)).campaign, added = refits.filter((r) => r.help || r.adds?.wing || r.adds?.calls);
-  const migrated = (list: object[]) => migrateTweaks({ [file]: { refits: list as Json[] } }, 38).files;
+  const migrated = (list: object[]) => migrateTweaks({ [file]: { refits: list as Json[] } }, 39).files;
   assert.equal(added.length, 6);
   assert.deepEqual(migrated(refits.filter((r) => !added.includes(r))), { [file]: { refits } });
   const own = [{ ...refits.at(-1)!, metal: 1 }, { ...added[0], metal: 99 }];
   assert.deepEqual(migrated(own), { [file]: { refits: [...added.slice(1), ...own] } }, 'the player\'s own stay');
+  const sickbay = refits.find((r) => r.id === 'sickbay')!, priced = (metal: number) => (migrated([...added, { ...sickbay, metal }])[file] as unknown as { refits: { metal: number }[] }).refits.at(-1)!.metal;
+  assert.deepEqual([priced(15), priced(12)], [sickbay.metal, 12], 'the sick bay costs more, unless the player has set a price');
 });
 
 test('keys saved as a tweak become the player\'s own, as they were, but not from someone else\'s file', () => {

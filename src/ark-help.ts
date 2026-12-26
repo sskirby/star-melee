@@ -69,10 +69,12 @@ export function sendHelp(world: World, kind: HelpKind, help: ArkHelp, seat?: num
   return true;
 }
 
-/** What a crew that flies by itself calls for now: a crate, once the ship in front has lost half its people, and one at a time. */
+const CREW_ASKS: readonly HelpKind[] = ['crate', 'reserve', 'volley'];
+/** What a crew that flies by itself calls for now, once the ship in front has lost half its people: a crate if the ark has any, or else what it has, and one thing at a time. */
 export function crewCallsFor(world: World, help: ArkHelp): HelpKind | null {
   const [ship] = world.ships;
-  return ship.alive && ship.crew <= ship.crewMax / 2 && hasHelp(help, 'crate') && canHelp(world, 'crate') && !world.powerUps.some((p) => p.alive && p.sent) ? 'crate' : null;
+  if (!ship.alive || ship.crew > ship.crewMax / 2 || world.powerUps.some((p) => p.alive && p.sent) || world.ships.some((s) => s.onCall === 'called')) return null;
+  return CREW_ASKS.find((kind) => hasHelp(help, kind) && canHelp(world, kind)) ?? null;
 }
 
 /** A repair crate drifts in ahead of the ship, or to a side of it if the central body or a singularity is there. */

@@ -112,6 +112,7 @@ export class CampaignMode extends GameMode {
     const { game } = this;
     game.enter(this);
     this.run = campaign;
+    this.wingman ||= campaign.pilots === 2; // (as it was when the page was last open)
     this.seatPilots();
     game.fightNames = NO_NAMES;
     game.fightCrowd = null;
@@ -276,6 +277,7 @@ export class CampaignMode extends GameMode {
     this.crewFlies = who === 'crew';
     this.wingman = who === 'two';
     this.seatPilots();
+    if (this.run) this.store.save(this.run);
     this.game.render();
   }
 
@@ -307,9 +309,10 @@ export class CampaignMode extends GameMode {
     game.beginPlaying();
   }
 
-  /** Is the ark there to be called, by a player who flies and still has a ship in the battle or to come? */
+  /** Is the ark there to be called, by a player who flies and still has a ship in the battle or to come? Not if all it could send is a ship of the reserve, and there is none. */
   get mayAskArk(): boolean {
-    return this.game.state === 'playing' && !this.crewFlies && !(this.game.startsIn > 0) && (this.help === 'ready' || this.help === 'asked') && this.game.world?.endTimer === null;
+    return this.game.state === 'playing' && !this.crewFlies && !(this.game.startsIn > 0) && (this.help === 'ready' || this.help === 'asked') && this.game.world?.endTimer === null
+      && (HELP_KINDS.some((kind) => kind !== 'reserve' && hasHelp(this.game.setup!.help!, kind)) || !!nextInReserve(this.game.world));
   }
 
   /** Call the ark in a battle that the player flies: show what it can do, or put that away again. The fight goes on. */

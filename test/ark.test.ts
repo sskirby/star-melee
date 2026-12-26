@@ -2,7 +2,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { Campaign, flewIn, parseCampaign, type FleetShip, type Outcome } from '../src/campaign.ts';
-import { actionsAt, optionText, outcomeText } from '../src/campaign-words.ts';
+import { actionsAt, optionText, outcomeText, partText } from '../src/campaign-words.ts';
 import { loadConfig } from '../src/config.ts';
 import { lend, nextTurn, questsOf } from '../src/quests.ts';
 import { worldOf } from './campaign-player.ts';
@@ -31,7 +31,7 @@ function win(c: Campaign, crew = c.state.fleet.map((s) => s.crew), flew?: number
 const guarded = () => at([spot({}, true)]);
 
 test('the ark can be made better for metal, each part once', () => {
-  const c = at(), before = c.ark, common = shipped.refits.filter((r) => !r.rare);
+  const c = at(undefined, { wing: 1 }), before = c.ark, common = shipped.refits.filter((r) => !r.rare);
   assert.deepEqual(c.knownRefits, common.filter((r) => !r.after), 'rare ones are not in the list, nor those that need another first');
   const cost = common.reduce((sum, r) => sum + r.metal, 0), seen = c.state.seen.length;
   for (const { id } of common) {
@@ -131,6 +131,21 @@ test('two players have a ship each with one launch bay too', () => {
   assert.deepEqual(sides(c), [0, 0, 0, 1], 'and no more than others have after that');
 });
 
+test('a bay that brings two players nothing by itself says so, and none is sold that is one too many', () => {
+  const c = begun(), bay = c.rules.refits.find((r) => r.id === 'bay-2')!;
+  assert.equal(partText(c, bay), bay.description);
+  c.pilots = 2;
+  assert.match(partText(c, bay), /two players have already\. The next bay needs this one$/);
+  assert.ok(c.refit('bay-2'));
+  assert.equal(partText(c, bay), bay.description, 'aboard');
+  assert.equal(partText(c, c.rules.refits.find((r) => r.id === 'bay-3')!), 'Three ships of the fleet fight at the same time');
+  const wide = begun(1, 3, { wing: 2 });
+  assert.ok(wide.refit('bay-2'));
+  assert.deepEqual([wide.launches, wide.canRefit('bay-3')], [3, false]);
+  wide.state.refits!.push('bay-3');
+  assert.equal(wide.launches, 3, 'never a fourth');
+});
+
 test('the further to the right, the more ships the enemies have in a battle at a time, and the flagship always has three', () => {
   for (const [col, theirs, says] of [[1, 1, /3 ships to beat, one at a time$/], [6, 2, /3 ships to beat, two at a time$/], [11, 3, /3 ships to beat$/]] as const) {
     const c = begun(col), [place] = c.state.places;
@@ -138,6 +153,8 @@ test('the further to the right, the more ships the enemies have in a battle at a
     c.act(0);
     assert.deepEqual(sides(c), [0, ...Array(theirs).fill(1)]);
   }
+  const crowd = begun(11, 4);
+  assert.match(optionText(crowd, crowd.state.places[0], crowd.kindOf(crowd.state.places[0]).options[0], 0), /4 ships to beat, three at a time$/);
   const few = begun(1, 1), [place] = few.state.places;
   assert.match(optionText(few, place, few.kindOf(place).options[0], 0), /1 ship to beat$/);
   const last = begun();
@@ -163,6 +180,7 @@ test('a campaign from before launch bays were bought goes on with three ships an
   assert.deepEqual([kept.launches, kept.refits.map((r) => r.id).sort()], [3, ['bay-2', 'bay-3', 'crates', 'docks', 'guns', 'scramble']]);
   assert.deepEqual(reload(kept)!.state, kept.state);
   assert.equal(reload(c)!.launches, 1, 'but a new one doesn\'t');
+  for (const wrong of [{ grows: 'x' }, { pilots: 3 }]) assert.equal(parseCampaign(JSON.stringify({ ...c.state, ...wrong }), c.rules, ships, upgrades), null);
 });
 
 test('what the shipyard gives is told only as far as anybody can know', () => {

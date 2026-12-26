@@ -102,6 +102,8 @@ export interface CampaignState {
   refits?: string[];
   /** It began with one ship in battle and without the ark's help, which are bought. A campaign from before that has been given them all (`parseCampaign`). */
   grows?: boolean;
+  /** Two players fly the battles (left out for one, or the crew). Kept, so that a battle under way is the same after the page is loaded again. */
+  pilots?: 2;
   /** Rare ones that it has the plans of. */
   plans?: string[];
   /** It goes no more than this many hexes a turn, up to and with this turn. */
@@ -300,7 +302,8 @@ export class Campaign {
   /** All that a ship of its own can get, as an ace. */
   readonly perks: readonly GauntletUpgrade[];
   /** How many players fly the battles to come: each has a ship in it from the start, whatever launch bays there are. */
-  pilots = 1;
+  get pilots(): number { return this.state.pilots ?? 1; }
+  set pilots(n: number) { if (n === 2) this.state.pilots = 2; else delete this.state.pilots; }
 
   /** Go on with a campaign from its state. `upgrades`: the gauntlet's, which blueprints can get. */
   constructor(rules: CampaignConfig, ships: readonly ShipConfig[], state: CampaignState, upgrades: readonly GauntletUpgrade[] = []) {
@@ -364,8 +367,8 @@ export class Campaign {
   get refits(): CampaignRefit[] { return this.parts.filter((r) => this.state.refits?.includes(r.id)); }
   /** Is there a rare part that the ark doesn't have? */
   get hasPartsToFind(): boolean { return this.parts.some((r) => r.rare && !this.refits.includes(r)); }
-  /** What the player can see in the list: all but rare ones that nobody has found, and those that need another first. */
-  get knownRefits(): CampaignRefit[] { return this.parts.filter((r) => this.refits.includes(r) || ((!r.rare || this.state.plans?.includes(r.id)) && (!r.after || r.after.some((id) => this.refits.some((one) => one.id === id))))); }
+  /** What the player can see in the list: all but rare ones that nobody has found, those that need another first, and launch bays that would be one too many. */
+  get knownRefits(): CampaignRefit[] { return this.parts.filter((r) => this.refits.includes(r) || (!(r.adds?.wing && this.ark.wing >= MOST_LAUNCHES) && (!r.rare || this.state.plans?.includes(r.id)) && (!r.after || r.after.some((id) => this.refits.some((one) => one.id === id))))); }
   /** How many ships of the fleet fight at the same time. */
   get launches(): number { return clamp(Math.max(this.ark.wing, this.pilots), 1, MOST_LAUNCHES); }
   /** How many ships the enemies have in a battle at this hex at a time. */
@@ -907,7 +910,7 @@ export class Campaign {
     const places = placesInTeam(sides), rebels = battle === 'flagship' ? this.shipsOf(this.rebels).map(changed) : [];
     const seats: CampaignBattle['seats'] = teamSeats(teamFleets, sides).map((seat, i) => ({ ...seat, ...(seat.side ? { skill, ...arrival(places[i]) } : { skill: 'normal' }) }));
     const help = fight?.fly || duel ? undefined : this.help;
-    if (help?.kinds!.includes('reserve') && mine.length > this.launches) seats.push({ ship: teamFleets[0][this.launches], side: 0, skill: 'normal', empty: true });
+    if (help?.kinds!.includes('reserve')) for (const ship of teamFleets[0].slice(this.launches, this.launches + help.calls!)) seats.push({ ship, side: 0, skill: 'normal', empty: true });
     const { crew: share = 1, skill: theirSkill = 'normal' } = this.changes.find((c) => c.rebels)?.rebels ?? {};
     seats.push(...rebels.map((s, i) => ({ ship: { ...s, aboard: Math.ceil(s.crew * share) }, side: 0, skill: theirSkill, joins: PHASES - rebels.length + i + 1 }))); // (with fewer left, they come later)
     return {
@@ -1595,7 +1598,7 @@ function fits(s: CampaignState, rules: CampaignConfig, ships: readonly ShipConfi
     ? fleet && s.places.some((p) => p.goal && sameHex(p, cause.caughtBy) && kind(p)?.moves && fightOf(p) >= 0)
     : !!here && !here.held && here.guards[cause.option]?.length > 0 && (fleet || (here.guards[cause.option].length === 1 && isTrial(kind(here)!, cause.option))));
   return s.version === 1 && s.width === width && [s.seed, s.turn, s.moved, s.battles].every(count) && [s.metal, s.crew, s.alarm].every(amount)
-    && typeof s.acted === 'boolean' && [undefined, true].includes(s.busy) && [undefined, true].includes(s.grows) && [undefined, true].includes(s.odd) && [s.ark, s.from, s.flagship].every(onMap)
+    && typeof s.acted === 'boolean' && [undefined, true].includes(s.busy) && [undefined, true].includes(s.grows) && [undefined, 2].includes(s.pilots) && [undefined, true].includes(s.odd) && [s.ark, s.from, s.flagship].every(onMap)
     && shipIds(s.fleet.map((f) => f.id)) && s.fleet.every((f) => Number.isFinite(f.crew) && f.crew > 0)
     && [...s.fleet, ...quests.flatMap((q) => q.lent ?? q.entered ?? [])].every(aceFits) && partIds([...s.refits ?? [], ...s.plans ?? []])
     && shipIds(s.blueprints) && shipIds(s.escorts) && shipIds(s.rebels ?? [])

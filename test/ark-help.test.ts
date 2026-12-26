@@ -5,7 +5,7 @@ import assert from 'node:assert/strict';
 import { teamSeats, type Seat } from '../src/seats.ts';
 import { AIPilot } from '../src/ai.ts';
 import { degrees, toRadians } from '../src/angles.ts';
-import { canHelp, crewCallsFor, HELP_KINDS, nextInReserve, sendHelp } from '../src/ark-help.ts';
+import { canHelp, crewCallsFor, HELP_KINDS, nextInReserve, sendHelp, type HelpKind } from '../src/ark-help.ts';
 import { Campaign, crewLeft, flewIn } from '../src/campaign.ts';
 import { hashWorld } from '../src/netstate.ts';
 import { Recording, Replay } from '../src/replay.ts';
@@ -237,11 +237,33 @@ test('with battle stations it can be called twice', async () => {
 test('a crew that may call twice waits with the second crate until the first is gone', () => {
   const w = battle([A, B, C, C]);
   w.ships[0].crew = 1;
-  assert.equal(crewCallsFor(w, { ...help, kinds: ['volley'] }), null, 'nor without the part for it');
   assert.ok(sendHelp(w, 'crate', help));
   assert.equal(crewCallsFor(w, help), null);
   w.powerUps = [];
   assert.equal(crewCallsFor(w, help), 'crate');
+});
+
+test('a second call can bring a second ship of the reserve, and with nobody left to send there is nothing to call for', async () => {
+  const { p, world } = await flown({ fleet: 5, parts: ['scramble', 'standby'] });
+  for (const left of [2, 1]) {
+    p.press('KeyE');
+    assert.match(p.text('btn-help-reserve'), /^Send in /, `${left} calls left`);
+    p.press('Digit3');
+    for (let i = 0; i < 60 * 5; i++) world.step([]);
+    assert.equal(world.ships.filter((s) => !s.side && s.alive).length, 4 - left);
+  }
+  assert.ok(!p.shows('btn-ark'));
+  assert.ok(!(await flown({ fleet: 3, parts: ['bay-2', 'bay-3', 'scramble'] })).p.shows('btn-ark'), 'nobody in reserve from the start');
+  assert.ok((await flown({ fleet: 3, parts: ['bay-2', 'bay-3', 'scramble', 'guns'] })).p.shows('btn-ark'), 'but there is a volley');
+});
+
+test('the crew calls for what the ark has, one thing at a time, and nobody gets what it hasn\'t', () => {
+  const w = battle([A, B, C, C]), only = (...kinds: HelpKind[]) => ({ ...help, kinds });
+  w.ships[0].crew = 1;
+  assert.equal(sendHelp(w, 'crate', only('volley')), false);
+  assert.deepEqual([only('volley'), only('volley', 'reserve'), only('reserve', 'crate')].map((has) => crewCallsFor(w, has)), ['volley', 'reserve', 'crate']);
+  assert.ok(sendHelp(w, 'reserve', help));
+  assert.equal(crewCallsFor(w, help), null, 'not while that ship is on its way');
 });
 
 test('the buttons keep up with the fight: no reserve is offered that has come in already, and none once it is decided', async () => {

@@ -478,8 +478,12 @@ export const MIGRATIONS: Migration[] = [
     run: (m) => m.transform('config/campaign.json', 'quests.list', (list) => (Array.isArray(list) ? list.map(withStorm) : list)),
   },
   {
-    note: 'the campaign\'s ark buys launch bays and what it can do in a battle',
-    run: (m) => m.transform('config/campaign.json', 'refits', (refits) => (!Array.isArray(refits) ? refits : [...BATTLE_PARTS.filter((one) => !refits.some((r) => isObj(r) && isObj(one) && r.id === one.id)), ...refits])),
+    note: 'the campaign\'s quests pay more than a battle does',
+    run: (m) => m.transform('config/campaign.json', 'quests.list', (list) => (Array.isArray(list) ? list.map(withMorePay) : list)),
+  },
+  {
+    note: 'the campaign\'s ark buys launch bays and what it can do in a battle, and its sick bay costs more',
+    run: (m) => m.transform('config/campaign.json', 'refits', (refits) => (!Array.isArray(refits) ? refits : [...BATTLE_PARTS.filter((one) => !refits.some((r) => isObj(r) && isObj(one) && r.id === one.id)), ...refits.map((r) => (isObj(r) && r.id === 'sickbay' && r.metal === 15 ? { ...r, metal: 35 } : r))])),
   },
 ];
 
@@ -629,6 +633,39 @@ function withStorm(quest: Json): Json {
     return { ...step, fight: { ...fight, guards: { ...guards, setting: { ...setting, storm: { seconds: 45, asteroids: 8, speed: 2.2, boulders: { share: 0.1, radius: [50, 75] } } } } } };
   });
   return { ...quest, steps };
+}
+
+/** What the quests paid until then and what they pay since, at their end, or for each way to end them in turn. */
+const QUEST_PAY: Record<string, [before: Record<string, Json>, since: Record<string, Json>][]> = {
+  'last-duel': [[{ ship: true }, { ship: true, metal: 30 }], [{ blueprint: true }, { blueprint: true, metal: 30 }]],
+  'borrowed-wings': [[{ ship: true }, { ship: true, metal: 25 }]],
+  lifeboat: [[{ crew: 30 }, { crew: 40, metal: 40 }], [{ crew: 5, improvements: 1 }, { crew: 5, metal: 40, improvements: 1 }]],
+  'trojan-freighter': [[{ weakens: 0.5 }, { weakens: 0.5, metal: 60 }]],
+  'smugglers-run': [[{ metal: 45 }, { metal: 80 }], [{ blueprints: 1, alarm: 2 }, { blueprints: 2, alarm: 2 }]],
+  'old-friends': [[{ ship: true }, { ship: true, metal: 35 }]],
+  'shower-season': [[{ crew: 30 }, { crew: 30, metal: 45 }]],
+  egg: [[{ ship: true }, { ship: true, metal: 45 }]],
+  'improbable-cargo': [[{ blueprint: true }, { blueprint: true, metal: 45 }]],
+  tournament: [[{ refits: 1 }, { refits: 1, metal: 30 }]],
+  'ghost-signal': [[{ rareImprovements: 1 }, { rareImprovements: 1, metal: 50 }]],
+  'tow-job': [[{ ship: true }, { ship: true, metal: 35 }]],
+};
+
+const PLANS_TEXT = 'Plans of a ship you can\'t build yet. The buyer won\'t be quiet about it: the alarm rises.';
+
+/** A quest with its new pay, except where the player has set another. */
+function withMorePay(quest: Json): Json {
+  if (!isObj(quest) || typeof quest.id !== 'string' || !Object.hasOwn(QUEST_PAY, quest.id)) return quest;
+  const pays = QUEST_PAY[quest.id];
+  const paid = (one: Json, i: number): Json => {
+    if (!isObj(one)) return one;
+    const { gives, text } = one, [before, since] = pays[i] ?? [];
+    if (!isObj(gives) || !before || Object.keys(before).length !== Object.keys(gives).length || Object.entries(before).some(([what, n]) => gives[what] !== n)) return one;
+    if (since.blueprints === 2 && text !== PLANS_TEXT) return one; // (one plan is what their own text speaks of)
+    return { ...one, gives: { ...since }, ...(since.blueprints === 2 ? { text: PLANS_TEXT.replace('a ship', 'ships') } : {}) };
+  };
+  const { steps } = quest;
+  return { ...paid(quest, 0) as Record<string, Json>, ...(Array.isArray(steps) ? { steps: steps.map((s) => (isObj(s) && Array.isArray(s.choose) ? { ...s, choose: s.choose.map(paid) } : s)) } : {}) };
 }
 
 /** The wreck to tow away, and the quest to save a ship that falls, as they came. */
@@ -831,7 +868,7 @@ const GHOST_SIGNAL: Json = {
 /** For migration 39: launch bays and the ark's help in a battle, as they came. */
 const BATTLE_PARTS: readonly Json[] = [
   { id: 'bay-2', name: 'Second launch bay', icon: 'M7 4l5 15-5-3.500-5 3.500zM17 4l5 15-5-3.500-5 3.500z', description: 'Two ships of the fleet fight at the same time', metal: 30, adds: { wing: 1 } },
-  { id: 'bay-3', name: 'Third launch bay', icon: 'M12 1l4 11-4-2.500-4 2.500zM5.500 10l4 12-4-2.500-4 2.500zM18.500 10l4 12-4-2.500-4 2.500z', description: 'Three ships of the fleet fight at the same time', metal: 45, after: ['bay-2'], adds: { wing: 1 } },
+  { id: 'bay-3', name: 'Third launch bay', icon: 'M12 1l4 11-4-2.500-4 2.500zM5.500 10l4 12-4-2.500-4 2.500zM18.500 10l4 12-4-2.500-4 2.500z', description: 'Three ships of the fleet fight at the same time', metal: 40, after: ['bay-2'], adds: { wing: 1 } },
   { id: 'crates', name: 'Repair crates', icon: 'M3 3h18v2.500H3zM3 18.500h18V21H3zM3 5.500h2.500v13H3zM18.500 5.500H21v13h-2.500zM10.750 8h2.500v8h-2.500zM8 10.750h8v2.500H8z', description: 'Call the ark in a battle, and it sends a crate that brings back half a crew', metal: 10, help: 'crate' },
   { id: 'guns', name: 'Main guns', icon: 'M2 4h11l6 2-6 2H2zM6 11h11l6 2-6 2H6zM2 18h11l6 2-6 2H2z', description: 'Call the ark in a battle, and it fires a volley right across the arena', metal: 10, help: 'volley' },
   { id: 'scramble', name: 'Scramble', icon: 'M12 1a11 11 0 1 0 0 22 11 11 0 0 0 0-22zM12 3.500a8.500 8.500 0 1 1 0 17 8.500 8.500 0 0 1 0-17zM12 6l4.500 11-4.500-2.500-4.500 2.500z', description: 'Call the ark in a battle, and the next ship of the reserve comes in early', metal: 10, help: 'reserve' },

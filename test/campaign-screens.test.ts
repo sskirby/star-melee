@@ -698,8 +698,8 @@ test('a quest from the call to its end: the panel says what to do next, where, a
   assert.match(p.text('quests'), /Last turn/);
   const { metal } = c.state;
   p.press('Space');
-  assert.deepEqual([c.state.metal, c.state.quests], [metal + 45, []]);
-  assert.equal(p.text('map-news'), 'Smuggler\'s run: done. You got 45 metal.');
+  assert.deepEqual([c.state.metal, c.state.quests], [metal + 80, []]);
+  assert.equal(p.text('map-news'), 'Smuggler\'s run: done. You got 80 metal.');
   assert.ok(!p.html('id="campaign"').includes('id="quests"'));
 });
 

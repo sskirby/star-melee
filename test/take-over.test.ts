@@ -100,6 +100,27 @@ test('with one launch bay each of two players has a ship, and somebody alone, or
   }
 });
 
+test('who flies is kept: a battle that two are in is the same after the page is loaded again', async () => {
+  const { p, c } = await onMap({ who: 'two' }), { game } = p, ours = () => game.world!.ships.filter((s) => !s.side).length;
+  c.state.refits = [];
+  c.state.ark = { ...c.state.flagship };
+  game.campaign.onMap((x) => x.attackFlagship());
+  assert.equal(ours(), 2);
+  const again = await openGame({ saved: { ['kirbyMelee.campaign']: localStorage.getItem('kirbyMelee.campaign')! } });
+  again.game.setMode('campaign');
+  again.game.startMatch();
+  assert.deepEqual([again.game.campaign.twoFly, again.game.campaign.run!.launches], [true, 2]);
+  again.game.campaign.startBattle();
+  assert.equal(again.game.world!.ships.filter((s) => !s.side).length, 2);
+  again.game.quitMatch();
+  again.game.startMatch();
+  again.game.campaign.setWhoFlies('one');
+  assert.equal(again.game.campaign.run!.launches, 1);
+  again.game.campaign.setWhoFlies('two');
+  again.game.campaign.startBattle(true);
+  assert.equal(again.game.world!.ships.filter((s) => !s.side).length, 1, 'the crew has the bays that there are');
+});
+
 test('who loses a ship gets the next of the reserve, as ever', async () => {
   const { p, world, flown } = await battle({ fleet: 4 });
   lose(world, 1);
