@@ -1169,7 +1169,6 @@
        "properties": {
         "share": {
          "$ref": "#/definitions/NonNegative",
-         "description": "The share of them by then, from none at the start.",
          "maximum": 1
         },
         "radius": {
@@ -1178,8 +1177,7 @@
           "$ref": "#/definitions/Positive"
          },
          "minItems": 2,
-         "maxItems": 2,
-         "description": "How big one is, at random in this range."
+         "maxItems": 2
         }
        },
        "required": [
@@ -1187,7 +1185,6 @@
         "radius"
        ],
        "additionalProperties": false,
-       "description": "Some of the rocks that arrive are boulders.",
        "patternProperties": {
         "^_": {}
        }

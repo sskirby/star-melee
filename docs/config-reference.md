@@ -882,7 +882,7 @@ The campaign: an ark ship explores a map of hexes turn by turn, takes places fro
 | `wards.hp` | How much damage it takes. Only rocks hurt it. |
 | `wards.height` | How far from the surface of the central body it is. |
 | `wards.damagePerRadius` | How much damage a rock does to it, for each unit of the rock's radius. The rock breaks up. |
-| `wards.rocks` | The rocks that are sent at it, one after another, besides those that are there anyway. |
+| `wards.rocks` | The rocks that are sent at it, one after another, besides those that are there anyway. None comes while there are 500 in all. |
 | `wards.rocks.first` | After how many seconds the first one comes in. |
 | `wards.rocks.every` | [at the start, near the end] how many seconds there are between them. |
 | `wards.rocks.away` | How far from it they come in. The further, the longer the warning. |

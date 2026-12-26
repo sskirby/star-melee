@@ -12,6 +12,7 @@ import { rampUp } from '../curves.ts';
 import type { World } from '../sim.ts';
 import type { Moving, Point } from '../entities.ts';
 import { unseen } from '../framing.ts';
+import { willHit } from './ward.ts';
 import { cos, hypot, sin } from '../trig.ts';
 
 /** Keep a new rock at least this far from a ship's hull. */
@@ -157,7 +158,8 @@ export function moveAsteroids(world: World): void {
     // One destroyed earlier in this step is not passing through: it respawns (or not) as any destroyed rock.
     if (!a.alive) continue;
     if (shower && world.arena.crossedEdge(before, a)) a.lapped = true;
-    if (a.lapped && !a.leaving && hidden(world, a)) {
+    // (One that is marked as on its way to a ship to protect gets there.)
+    if (a.lapped && !a.leaving && hidden(world, a) && !willHit(world, a)) {
       a.leaving = true;
       arriving++;
     }
@@ -189,8 +191,8 @@ export function boulderRadius({ theme: { storm }, time, rng }: World): number | 
   return storm && rng() < storm.boulders.share * rampUp(time, storm.seconds) ? rng.range(...storm.boulders.radius) : null;
 }
 
-/** Rocks that count toward the match's number: alive and not on their way out of a shower. */
-const inPlay = (world: World): number => world.asteroids.filter((a) => a.alive && !a.leaving).length;
+/** Rocks that count toward the match's number: alive, not on their way out of a shower, and not sent besides the others. */
+const inPlay = (world: World): number => world.asteroids.filter((a) => a.alive && !a.leaving && !a.sent).length;
 
 /** A new rock where the field puts one (a shower's at the upwind edge), growing in rather than popping up. */
 function arrive(world: World): void {

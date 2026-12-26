@@ -825,7 +825,11 @@ export interface WardConfig {
     away: Positive;
     speed: NonNegativeRange;
     radius: NonNegativeRange;
-    boulders: StormConfig['boulders'];
+    boulders: {
+      /** @maximum 1 */
+      share: NonNegative;
+      radius: [Positive, Positive];
+    };
   };
   color: Color;
 }

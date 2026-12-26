@@ -24,7 +24,7 @@ export const secondsToHold = ({ holdOut, held, time, endTimer }: Pick<World, 'ho
 /** One step of it: once the time is up, and somebody has lasted, their enemies leave, each through a gate that closes behind it. */
 export function updateHoldOut(world: World): void {
   const { holdOut } = world;
-  if (!holdOut || secondsToHold(world) !== 0 || !world.sidesLeft().includes(holdOut.side)) return;
+  if (!holdOut || secondsToHold(world) !== 0 || wardLost(world) || !world.sidesLeft().includes(holdOut.side)) return;
   flyOff(world, holdOut.side);
 }
 

@@ -9,7 +9,7 @@ import { freeTree } from '../dispose.ts';
 import { BEAM_HEIGHT } from '../fx/beams.ts';
 import { buildShipModel, type ShipModel } from '../models.ts';
 import { markHue, nearness } from '../rock-marks.ts';
-import { incoming, type Incoming } from '../sim/ward.ts';
+import { fromNow, incoming, type Incoming } from '../sim/ward.ts';
 import { hot, type EntityView, type ViewHost } from './view.ts';
 import type { Point, Ward, World } from '../sim.ts';
 
@@ -82,7 +82,7 @@ class Lanes {
   show(rocks: readonly Incoming[], e: Point, world: World): void {
     this.vertices = this.corners = 0;
     let reach = 0;
-    for (const one of rocks.slice(0, MOST)) reach = Math.max(reach, this.addLane(one, e, world));
+    for (const one of rocks) reach = Math.max(reach, this.addLane(one, e, world));
     const { geometry } = this.mesh;
     for (const name of Object.keys(this.data)) geometry.getAttribute(name).needsUpdate = true;
     geometry.index!.needsUpdate = true;
@@ -163,9 +163,6 @@ export class WardView implements EntityView<Ward> {
     host.root.add(this.obj);
   }
 
-  /** (A replay can go back.) */
-  cut(): void { this.seen = -Infinity; }
-
   update(e: Ward, world: World): void {
     this.hull.rotation.z = e.angle;
     this.model.update(world.time);
@@ -174,15 +171,15 @@ export class WardView implements EntityView<Ward> {
     this.ring.geometry.setDrawRange(0, Math.round(RING.pieces * done) * 6);
     if (world.time < this.seen || world.time - this.seen >= FRESH || world.endTimer !== null) {
       this.seen = world.time;
-      this.rocks = incoming(world);
-      this.lanes.show(this.rocks, e, world);
+      this.rocks = incoming(world).slice(0, MOST);
     }
+    this.lanes.show(this.marked(world), e, world);
     this.lanes.tick(world.time);
   }
 
-  /** What will hit it, with the seconds that are left now. */
+  /** What will hit it, from where each rock is now. */
   marked(world: World): Incoming[] {
-    return this.rocks.filter(({ rock }) => rock.alive).map((one) => ({ ...one, seconds: Math.max(0, one.seconds - (world.time - this.seen)) }));
+    return this.rocks.filter(({ rock }) => rock.alive).map((one) => fromNow(world, one, world.time - this.seen));
   }
 
   dispose(): void { freeTree(this.obj); }

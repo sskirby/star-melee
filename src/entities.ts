@@ -39,6 +39,8 @@ export interface Asteroid extends Body {
    * Nothing hits or bumps a rock until it's whole (World.solidAsteroids).
    */
   presence?: number;
+  /** Sent at a ship to protect (src/sim/ward.ts), so not one of the arena's own. */
+  sent?: boolean;
   /** A shower rock that has gone over an edge and wrapped round: it leaves once nobody can see it. */
   lapped?: boolean;
   /** A shower rock on its way out: shrinking, and no longer counted as one of the match's rocks. */

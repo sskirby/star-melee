@@ -2,15 +2,17 @@
 // how the battle ends, the computer pilots that guard it, the marks on the screen, and the campaign's quest for it.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
+import { Mesh, RingGeometry } from 'three';
 import { World, type WorldOptions } from '../src/sim.ts';
 import { AIPilot } from '../src/ai.ts';
-import { Campaign, crewLeft, howItWent } from '../src/campaign.ts';
+import { Campaign, crewLeft, howItWent, parseCampaign } from '../src/campaign.ts';
 import { battleResult, holdText } from '../src/campaign-words.ts';
-import { framed } from '../src/framing.ts';
-import { loadWorld, saveWorld } from '../src/netstate.ts';
+import { framed, unseen } from '../src/framing.ts';
+import { MOST_ASTEROIDS } from '../src/hazard-level.ts';
+import { hashWorld, loadWorld, saveWorld } from '../src/netstate.ts';
 import { hasFoes, questsOf } from '../src/quests.ts';
 import { markHue, markSpot } from '../src/rock-marks.ts';
-import { incoming, lookOf, LOOK_AHEAD, wardLost } from '../src/sim/ward.ts';
+import { fromNow, incoming, lookOf, LOOK_AHEAD, wardLost } from '../src/sim/ward.ts';
 import { battleTheme } from '../src/terrain.ts';
 import type { WardView } from '../src/views/ward.ts';
 import type { Asteroid } from '../src/entities.ts';
@@ -37,12 +39,12 @@ const until = (w: World, done: () => boolean, seconds = 70) => { while (!done() 
 
 test('rocks come from far off, faster and faster, and with nobody there to stop them each hits', () => {
   for (const seed of [1, 2, 3]) {
-    const w = battle({ seed, change: { hp: 1e6 } }), [e] = w.wards, at = { x: e.x, y: e.y }, came: { t: number; away: number }[] = [], known = new Set(w.asteroids.map((a) => a.id));
+    const w = battle({ seed, change: { hp: 1e6 } }), [e] = w.wards, at = { x: e.x, y: e.y }, came: { t: number; away: number; hidden: boolean }[] = [], known = new Set(w.asteroids.map((a) => a.id));
     let hits = 0, hp = e.hp;
-    Object.assign(w.ships[0], { x: w.centralBody.x, y: w.centralBody.y + 1200 });
     while (w.time < 59) {
+      Object.assign(w.ships[0], { x: e.x, y: e.y, vx: 0, vy: 0, invuln: 9 }); // (over it, so that all look there)
       w.step();
-      for (const a of w.asteroids) if (!known.has(a.id)) { known.add(a.id); came.push({ t: w.time, away: w.arena.distance(a, e) }); }
+      for (const a of w.asteroids) if (!known.has(a.id)) { known.add(a.id); came.push({ t: w.time, away: w.arena.distance(a, e), hidden: unseen(w, a) }); }
       if (e.hp < hp) { hits++; hp = e.hp; }
     }
     assert.deepEqual({ x: e.x, y: e.y }, at, 'it stays where it is');
@@ -50,7 +52,9 @@ test('rocks come from far off, faster and faster, and with nobody there to stop 
     const early = came.filter(({ t }) => t < 20).length, late = came.filter(({ t }) => t > 39).length;
     assert.ok(late > early * 1.4, `${early} in the first 20 seconds, ${late} in the last`);
     assert.ok(came.every(({ away }) => away > 700), 'none appears close by');
-    assert.ok(hits >= came.length * 0.6, `${hits} of ${came.length} hit`); // (they knock into each other, and the last are still on their way)
+    assert.ok(came.every(({ hidden }) => hidden), 'and nobody sees one appear');
+    const due = came.filter(({ t }) => t < 50).length;
+    assert.ok(hits >= due * 0.85, `${hits} hit, ${due} had the time to`); // (some knock into each other)
   }
 });
 
@@ -181,6 +185,117 @@ test('the seconds stand over a rock in view, or where its path comes in, with an
   assert.deepEqual([12, 9, 4.5, 0].map(markHue), [42, 42, 21, 0]);
 });
 
+test('a rock that is on its way there is not taken out of the shower as it crosses the arena\'s edge', () => {
+  const w = battle({ change: NO_ROCKS }), [e] = w.wards, a = rockAt(w, 1300);
+  Object.assign(w.ships[0], { x: w.centralBody.x, y: w.centralBody.y, invuln: 99 });
+  const { x, y } = e, edge = w.arena.width / 2 - 1000;
+  // The ship is near the edge, and the rock comes over it, with everyone looking elsewhere.
+  Object.assign(e, { x: edge + 700, y: 0 });
+  Object.assign(a, { x: -w.arena.width / 2 + 500, y: 0, vx: -200, vy: 0 });
+  const b = w.spawnAsteroid({ x: -w.arena.width / 2 + 60, y: 900, vx: -200, vy: 0, r: 30 });
+  assert.deepEqual(incoming(w).map((one) => one.rock.id), [a.id], `moved from ${x}, ${y}`);
+  const { hp } = e;
+  let gone = 0;
+  until(w, () => { w.wardGone = null; for (const s of w.ships) Object.assign(s, { x: 0, y: 0, vx: 0, vy: 0 }); if (b.leaving && !gone) gone = w.time; return !a.alive; }, 20);
+  assert.ok(e.hp < hp, 'it got there');
+  assert.ok(gone, 'and one that goes nowhere near leaves as ever');
+});
+
+test('a rock that would arrive only once the ship has jumped is not marked', () => {
+  const w = battle({ change: NO_ROCKS }), a = rockAt(w, 800), [{ seconds }] = incoming(w);
+  w.time = 60 - seconds + 0.5;
+  assert.deepEqual(incoming(w), []);
+  w.time -= 1;
+  assert.equal(incoming(w).length, 1);
+  a.leaving = true;
+  assert.deepEqual(incoming(w), [], 'nor one that is on its way out');
+});
+
+test('destroyed in the very step that the time is up, it is lost', () => {
+  const w = battle({ change: { ...NO_ROCKS, hp: 10 } });
+  rockAt(w, spec.radius + 25);
+  w.time = 60 - w.dt / 2;
+  w.step();
+  assert.deepEqual([w.wards.length, w.held, wardLost(w)], [0, false, true]);
+});
+
+test('the rocks sent come besides the arena\'s own, there are never too many, and none comes once it is over', () => {
+  const w = battle({ change: { hp: 1e9, rocks: { ...spec.rocks, first: 0, every: [0.001, 0.001] } }, theme: battleTheme(config, 'low', 4, { shower: true, asteroids: 1 }) });
+  for (let i = 0; i < 8; i++) w.step();
+  assert.equal(w.asteroids.filter((a) => a.sent).length, 8);
+  for (const a of w.asteroids.filter((one) => !one.sent).slice(0, 3)) a.alive = false;
+  w.step();
+  assert.equal(w.asteroidRespawnTimers.length, 3, 'those that are lost come back');
+  while (w.asteroids.length < MOST_ASTEROIDS) w.spawnAsteroid({ x: 0, y: 1500, vx: 0, vy: 0, r: 1 }).sent = true;
+  const { nextId } = w;
+  w.step();
+  assert.ok(!w.asteroids.some((a) => a.id >= nextId && a.sent), 'no more than there may be');
+  const v = battle({ change: { rocks: { ...spec.rocks, first: 0.5 } } });
+  v.damageShip(v.ships[0], 999);
+  until(v, () => v.over);
+  assert.ok(!v.asteroids.some((a) => a.sent));
+});
+
+test('every pilot and the screen share one forecast, and a singularity bends it', () => {
+  const w = battle({ change: NO_ROCKS });
+  rockAt(w, 800);
+  const [one] = incoming(w);
+  assert.equal(incoming(w)[0], one);
+  w.step();
+  const [next] = incoming(w), later = fromNow(w, one, w.dt);
+  assert.notEqual(next, one);
+  assert.ok(Math.abs(later.seconds - next.seconds) < 0.05);
+  assert.deepEqual(later.path[0], next.path[0], 'it starts where the rock is by now');
+});
+
+test('the camera stays on the place where it was destroyed until the result', () => {
+  const w = battle({ change: { ...NO_ROCKS, hp: 10 } }), [e] = w.wards, { id, x, y } = e;
+  rockAt(w, 200);
+  until(w, () => !w.wards.length);
+  const there = () => framed(w).find((f) => f.id === id);
+  assert.deepEqual([there()?.x, there()?.y, there()?.alive], [x, y, false]);
+  const v = battle();
+  loadWorld(v, JSON.parse(JSON.stringify(saveWorld(w))));
+  assert.deepEqual(v.wardGone, w.wardGone);
+  until(w, () => w.over);
+  assert.equal(there(), undefined);
+});
+
+test('two copies of a battle differ if the ship to protect does', () => {
+  const a = battle(), b = battle();
+  assert.equal(hashWorld(a), hashWorld(b));
+  b.wards[0].hp--;
+  assert.notEqual(hashWorld(a), hashWorld(b));
+});
+
+test('pilots treat a rock as a thing to shoot, not as a crew to trick', () => {
+  const w = battle({ change: NO_ROCKS }), pilot = new AIPilot(w, w.ships[0], 'normal');
+  rockAt(w, 500);
+  assert.ok(pilot.isTransport(pilot.rockToStop()!));
+  assert.ok(!pilot.isTransport(w.ships[0]));
+});
+
+test('the seconds stay readable: with the rock, inside the window, clear of the panels, and also when only the middle of the path is in view', () => {
+  const w = battle({ change: NO_ROCKS }), { arena } = w, a = rockAt(w, 1000), rock = a;
+  // A window as wide as the arena units it shows: 1600 x 900 of them, with its top left at 0, 0.
+  const view = { x: 0, y: 0, h: 900 }, at = (x: number, y: number) => ({ x: x - 800, y: 450 - y }), mark = (points: [number, number][], taken: { left: number; top: number; width: number; height: number }[] = []) => {
+    const path = points.map(([x, y]) => at(x, y));
+    return markSpot(arena, view, { rock, seconds: 5, path }, 1600, 900, taken);
+  };
+  assert.deepEqual(mark([[800, 450], [900, 450]]), { x: 800, y: 450 - 30 - 14, way: null });
+  assert.deepEqual(mark([[800, 20], [900, 450]]), { x: 800, y: 64, way: null }, 'below it, at the top of the window');
+  const panel = { left: 700, top: 300, width: 200, height: 130 };
+  assert.deepEqual(mark([[800, 450], [900, 450]], [panel]), { x: 800, y: 494, way: null }, 'or under a panel');
+  const corner = mark([[-10, -10], [900, 450]])!;
+  assert.ok(corner.x >= 26 && corner.y >= 26, `${corner.x}, ${corner.y}`);
+  // It ends off the edge, and under a panel.
+  const line = (to: number) => Array.from({ length: 30 }, (_, i): [number, number] => [800, -200 + i * (to + 200) / 29]);
+  for (const spot of [mark(line(895)), mark(line(860), [{ left: 700, top: 820, width: 200, height: 80 }])]) {
+    assert.ok(spot && spot.y > 26 && spot.y < 70, `${spot?.y}`);
+    assert.ok(Math.abs(spot.way! - Math.PI / 2) < 0.01);
+  }
+});
+
 // ---------------------------------------------------------------- the campaign
 
 function atIt(rules = campaign, seed = 3): Campaign {
@@ -205,8 +320,24 @@ test('the quest: a battle with nobody but us, round a planet, that is won or los
   }
 });
 
+test('a campaign that is left in the middle of this battle is taken up again', () => {
+  const c = atIt();
+  c.fightFor(questsOf(c)[0]);
+  const again = parseCampaign(JSON.stringify(c.state), campaign, ships);
+  assert.ok(again?.battle?.ward);
+});
+
+test('at a place, or if it can be won before the time is up, `ward` does nothing at all', () => {
+  const list = campaign.quests.list.map((q) => (q.id !== 'cold-start' ? q : { ...q, steps: q.steps.map((s) => (s.fight ? { ...s, fight: { ...s.fight, ship: true, guards: { ...s.fight.guards!, holdOut: { ...s.fight.guards!.holdOut!, toTheEnd: false } } } } : s)) }));
+  const c = atIt({ ...campaign, quests: { ...campaign.quests, list } });
+  c.state.quests![0].ship = ships[0].id;
+  c.fightFor(questsOf(c)[0]);
+  assert.deepEqual([c.battle!.ward, c.battle!.setting?.body], [undefined, undefined]);
+});
+
 test('in the game: it is drawn with its marks and lanes, and the result says how it went', async () => {
-  for (const saved of [true, false]) {
+  for (const how of ['saved', 'destroyed', 'alone'] as const) {
+    const saved = how === 'saved';
     const p = await openGame(), { game: g } = p;
     g.setMode('campaign');
     g.campaign.startNew(3);
@@ -225,11 +356,26 @@ test('in the game: it is drawn with its marks and lanes, and the result says how
     const { rock } = view.rocks[0], at = view.lanes.mesh.geometry.getAttribute('position');
     assert.ok(Math.abs(Math.hypot(at.getX(0) - at.getX(1), at.getY(0) - at.getY(1)) - 2 * rock.r) < 0.01);
     assert.ok(Math.hypot(at.getX(0), at.getY(0)) < e.r + 2 * rock.r + 5);
-    if (!saved) e.hp = 0.01; else w.time = 59.9;
-    for (let i = 0; i < 60 * 40 && g.state !== 'over'; i++) { for (const s of w.ships) s.invuln = 9; g.tick(1 / 60); }
+    // The ring is as far round as it has got, and once it is out of view an arrow shows the way to it.
+    const rings = view.obj.children.filter((m): m is Mesh<RingGeometry> => m instanceof Mesh && m.geometry instanceof RingGeometry), drawn = () => rings.map((m) => Math.min(1, m.geometry.drawRange.count / m.geometry.index!.count));
+    assert.ok(Math.abs(drawn()[1] - w.time / 60) < 0.02 && drawn()[0] === 1, `${drawn()}`);
+    const wards = () => g.renderer.outOfView(w).filter((one) => one.ward).length;
+    assert.equal(wards(), 0);
+    const { view: camera } = g.renderer;
+    g.renderer.view = { ...camera, x: e.x + 2000, h: 500 };
+    assert.equal(wards(), 1);
+    g.renderer.view = camera;
+    let freed = false;
+    view.lanes.mesh.geometry.addEventListener('dispose', () => { freed = true; });
+    if (how === 'destroyed') e.hp = 0.01;
+    if (how === 'alone') for (const s of w.ships) w.damageShip(s, 9999);
+    if (saved) w.time = 59.9;
+    for (let i = 0; i < 60 * 40 && g.state !== 'over'; i++) { for (const s of w.ships) s.invuln = how === 'alone' ? 0 : 9; g.tick(1 / 60); }
     assert.equal(g.state, 'over');
     assert.equal(!!g.campaign.news && 'won' in g.campaign.news, saved);
     assert.deepEqual(g.campaign.winners(), saved ? [0, 1, 2] : [-1]);
     assert.equal(crewLeft(w, 1).length, 0);
+    assert.equal(freed, how !== 'alone', 'its shapes go with it');
+    assert.match(p.text('over'), { saved: /^It got away safely ?3 ships left\./, destroyed: /^The ship was destroyed ?3 ships left\. The ark falls back\./, alone: /^Battle lost ?The ark falls back, without a ship left/ }[how]);
   }
 });

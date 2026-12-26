@@ -1,4 +1,4 @@
-// Where the seconds go that a rock still takes to hit the ship that is being protected (src/sim/ward.ts): above the rock, or
+// Where the seconds go that a rock still takes to hit the ship that is being protected (src/sim/ward.ts): above the rock (beside it, where there is no room), or
 // while that is out of view, where its path comes into the window, with an arrow the way it flies. Plain geometry, without a
 // page. The path itself is drawn in the arena (src/views/ward.ts).
 
@@ -9,6 +9,7 @@ import type { Point } from './entities.ts';
 import type { View } from './framing.ts';
 import type { Incoming } from './sim/ward.ts';
 import type { Box } from './ui-layout.ts';
+import { clamp } from './util.ts';
 
 /** From this many seconds away until it hits, a mark goes from yellow to red. */
 const SOON = 9;
@@ -34,16 +35,20 @@ function onScreen(arena: Arena, view: View, { path }: Incoming, width: number, h
   return spots.reverse();
 }
 
-/** Where to write the seconds for this rock. Null if neither it nor the end of its path is in view. `taken`: what else is on the screen. */
+/** Where to write the seconds for this rock. Null if neither it nor any of its path is in view. `taken`: what else is on the screen. */
 export function markSpot(arena: Arena, view: View, one: Incoming, width: number, height: number, taken: readonly Box[] = []): MarkSpot | null {
   const spots = onScreen(arena, view, one, width, height), [rock] = spots, r = one.rock.r * height / view.h;
-  if (rock.x > -r && rock.x < width + r && rock.y > -r && rock.y < height + r) return { x: rock.x, y: rock.y - r - ABOVE, way: null };
   const clear = ({ x, y }: Point) => x > EDGE && x < width - EDGE && y > EDGE && y < height - EDGE
     && !taken.some((b) => x > b.left - CLEAR && x < b.left + b.width + CLEAR && y > b.top - CLEAR && y < b.top + b.height + CLEAR);
-  // Back from its end, as far as it is in view all the way.
-  let at = spots.length - 1;
-  if (!clear(spots[at])) return null;
-  while (clear(spots[at - 1])) at--; // (the rock itself is out of view)
+  if (rock.x > -r && rock.x < width + r && rock.y > -r && rock.y < height + r) {
+    const by = r + ABOVE, above = { x: rock.x, y: rock.y - by }, beside = [above, { x: rock.x, y: rock.y + by }, { x: rock.x - by, y: rock.y }, { x: rock.x + by, y: rock.y }];
+    const { x, y } = beside.find(clear) ?? above;
+    return { x: clamp(x, EDGE, width - EDGE), y: clamp(y, EDGE, height - EDGE), way: null };
+  }
+  // Back from its end, or the last of it that is in view, as far as it is in view all the way.
+  let at = spots.findLastIndex(clear);
+  if (at < 0) return null;
+  while (at > 0 && clear(spots[at - 1])) at--;
   let ahead = at;
   while (ahead < spots.length - 1 && Math.hypot(spots[ahead].x - spots[at].x, spots[ahead].y - spots[at].y) < AHEAD) ahead++;
   return { ...spots[at], way: angleOf(spots[ahead].x - spots[at].x, spots[ahead].y - spots[at].y) };

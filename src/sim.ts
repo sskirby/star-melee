@@ -165,6 +165,8 @@ export class World {
   /** The wreck to tow away, and the side that has: -1 if it fell. */
   hulks: Hulk[] = [];
   wards: Ward[] = [];
+  /** Where that ship was, once it is destroyed or has jumped away. */
+  wardGone: Point & { id: number; r: number } | null = null;
   towedBy: number | null = null;
   /** The parts of the Dominion's flagship that haven't been shot off. */
   parts: Part[] = [];

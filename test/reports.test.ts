@@ -130,7 +130,7 @@ test('online games that go over a limit, in what they ask of the page or in time
   game.tweaksInUse = 1;
   p.tick();
   const { world } = game, lock = game.online!.lock!;
-  const s = { ships: world!.ships.map(({ id, player, nth, side }) => ({ id, player, nth, side })), projectiles: [], drones: [], asteroids: [], wells: [], zones: [], walls: [], hazards: [], powerUps: [], gates: [], platforms: [], mines: [], convoys: [], transports: [], hulks: [], parts: [], asteroidRespawnTimers: [], orphans: [], leaving: null, towedBy: null, winner: null };
+  const s = { ships: world!.ships.map(({ id, player, nth, side }) => ({ id, player, nth, side })), projectiles: [], drones: [], asteroids: [], wells: [], zones: [], walls: [], hazards: [], powerUps: [], gates: [], platforms: [], mines: [], convoys: [], transports: [], hulks: [], wards: [], parts: [], asteroidRespawnTimers: [], orphans: [], leaving: null, towedBy: null, winner: null };
   world!.step = () => {}; // (its ships are empty, and it is the catching up that counts here)
   lock.resyncLeft = -1e9;
   lock.awaitingSnapshot = true;

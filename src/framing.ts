@@ -28,15 +28,17 @@ export function maxViewHeight(arena: Arena, aspect: number): number {
 /**
  * What the camera keeps in view: the ships, a ship to protect, and a gate that one is about to come through, or that a side may leave through. A ship that explodes too, where it died,
  * so that the explosion stays on screen: until the result shows if that ended the fight, or else for WRECK_SECONDS.
+ * And where the ship to protect was, as the fight ends once it is destroyed or has jumped away.
  */
 export function framed(world: FramedWorld): Framed[] {
   const { over, endTimer, game } = world, ending = endTimer === null ? 0 : game.match.endDelay - endTimer;
   const things: Framed[] = world.ships.filter((s) => s.alive || (!over && !s.onCall && s.lostFor - ending < WRECK_SECONDS));
   for (const g of world.gates) if ((g.t > 0 || g.exit) && endTimer === null) things.push({ id: g.id, x: g.x, y: g.y, r: g.r, alive: true });
   things.push(...world.wards);
+  if (world.wardGone && !over) things.push({ ...world.wardGone, alive: false });
   return things;
 }
-type FramedWorld = Pick<World, 'ships' | 'gates' | 'wards' | 'over' | 'endTimer' | 'game'>;
+type FramedWorld = Pick<World, 'ships' | 'gates' | 'wards' | 'wardGone' | 'over' | 'endTimer' | 'game'>;
 
 /** How long a wreck stays in view while the fight goes on. */
 const WRECK_SECONDS = 1.5;
