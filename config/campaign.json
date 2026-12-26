@@ -174,7 +174,7 @@
         "steps": [
           { "text": "Fly the {ship}, alone. If it wins, it joins your fleet.", "fight": { "name": "Fly it", "fly": "ship", "guards": { "chance": 1, "ships": [1, 2], "score": [14, 20], "skill": "normal", "hazards": "low" } } }
         ],
-        "gives": { "ship": true, "metal": 15 },
+        "gives": { "ship": true, "metal": 25 },
         "failed": "The {ship} is gone."
       },
       {
@@ -183,8 +183,8 @@
         "steps": [
           { "text": "Reach the liner before the Dominion does.", "go": { "distance": [3, 4] } },
           { "text": "There are not enough seats for everyone. Who comes aboard?", "choose": [
-            { "name": "The families", "text": "Many people, who learn to crew a ship.", "gives": { "crew": 40, "metal": 25 } },
-            { "name": "The engineers", "text": "A few people, who can improve a blueprint.", "gives": { "crew": 5, "metal": 25, "improvements": 1 } }
+            { "name": "The families", "text": "Many people, who learn to crew a ship.", "gives": { "crew": 40, "metal": 40 } },
+            { "name": "The engineers", "text": "A few people, who can improve a blueprint.", "gives": { "crew": 5, "metal": 40, "improvements": 1 } }
           ] }
         ],
         "failed": "The Dominion got to the liner first."
@@ -195,7 +195,7 @@
         "steps": [
           { "text": "Lend a ship for 3 turns. It comes back, and those who guard {place} will have half their crew.", "lend": 3 }
         ],
-        "gives": { "weakens": 0.5, "metal": 40 },
+        "gives": { "weakens": 0.5, "metal": 60 },
         "failed": "The freighter had to leave without you."
       },
       {
@@ -205,7 +205,7 @@
           { "text": "Bring the cargo across. Every patrol is after the ark while you have it.", "go": { "distance": [5, 7] } },
           { "text": "The buyer is here. You could also keep it.", "choose": [
             { "name": "Hand it over", "text": "The buyer pays in metal.", "gives": { "metal": 80 } },
-            { "name": "Open it", "text": "Plans of two ships you can't build yet. The buyer won't be quiet about it: the alarm rises.", "gives": { "blueprints": 2, "alarm": 2 } }
+            { "name": "Open it", "text": "Plans of ships you can't build yet. The buyer won't be quiet about it: the alarm rises.", "gives": { "blueprints": 2, "alarm": 2 } }
           ] }
         ],
         "failed": "The buyer didn't wait. The cargo was empty boxes."
@@ -217,7 +217,7 @@
           { "text": "Find your {ship}.", "go": { "distance": [2, 4] } },
           { "text": "There it is, with a Dominion crew. Win it back.", "fight": { "name": "Win it back", "ship": true, "guards": { "ships": [1, 2], "score": [14, 20], "skill": "normal", "hazards": "low" } } }
         ],
-        "gives": { "ship": true, "metal": 25 },
+        "gives": { "ship": true, "metal": 35 },
         "failed": "You won't see that {ship} again."
       },
       {
@@ -280,7 +280,7 @@
           { "text": "Find the {ship} before it falls.", "go": { "distance": [2, 4] } },
           { "text": "Fly close to it to hook it on a line, and tow it through your gate before it burns up. Somebody would rather see it fall.", "fight": { "name": "Throw it a line", "guards": { "ships": [1, 1], "score": [14, 20], "skill": "normal", "hazards": "low", "tug": { "falls": true } } } }
         ],
-        "gives": { "ship": true, "metal": 25 },
+        "gives": { "ship": true, "metal": 35 },
         "failed": "The {ship} is gone."
       }
     ]

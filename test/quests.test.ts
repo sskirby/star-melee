@@ -188,7 +188,7 @@ test('trojan freighter: a ship is away, and then the guards of the place have ha
   for (const last of [false, false, true]) {
     const news = c.endTurn();
     assert.ok(news);
-    assert.deepEqual(news.came, last ? { metal: 40, crew: 0, blueprints: [], lost: [], quests: [{ id: q.id, how: 'done', back: 'chrome_raider' }], weakened: mine.name } : undefined);
+    assert.deepEqual(news.came, last ? { metal: 60, crew: 0, blueprints: [], lost: [], quests: [{ id: q.id, how: 'done', back: 'chrome_raider' }], weakened: mine.name } : undefined);
   }
   assert.equal(c.state.fleet.at(-1)!.id, 'chrome_raider');
   c.state.ark = target;
@@ -256,15 +256,21 @@ test('quests go on while the flagship hunts the ark, and new ones can be taken o
 });
 
 test('every quest pays more than a battle does, however it ends, as it takes several turns', () => {
-  const battle = shipped.places.find((p) => p.id === 'patrol')!.options[0].gives!.metal!, { shop, swaps } = shipped.places.find((p) => p.id === 'market')!.options[0].market!;
-  // Everything in metal: at the smugglers' prices, with an improvement at a battle's pay (what saving the scientists takes) and a rare one at two. A ship is worth its cost.
+  const { shop, swaps } = shipped.places.find((p) => p.id === 'market')!.options[0].market!;
+  // Everything in metal: at the smugglers' prices, with an improvement at what a patrol pays (it takes a battle to save the scientists) and a rare one at two. A ship is worth its cost.
   const price = (what: 'blueprint' | 'refit') => shop.goods.find((lot) => lot.gives[what])!.takes.metal!, sold = swaps.find((s) => s.takes.crew)!, perCrew = sold.gives.metal! / sold.takes.crew!;
-  for (const { id, ship, score, steps, gives } of shipped.quests.list) {
-    const cheapest = Math.min(...ships.filter((s) => (ship === 'new' ? s.score >= score![0] && s.score <= score![1] : ship === 'lost' || s.id === ship)).map((s) => s.score + s.crew * perCrew));
+  const patrol = shipped.places.find((p) => p.id === 'patrol')!.options[0].gives!.metal!, battle = patrol + price('blueprint') / shipped.blueprints.scans; // (and a scan)
+  const worthOf: Record<string, number> = { metal: 1, crew: perCrew, blueprints: price('blueprint'), blueprint: price('blueprint'), refits: price('refit'), improvements: patrol, rareImprovements: 2 * patrol, weakens: 0, alarm: 0 };
+  for (const { id, ship, score: [least, most] = [0, Infinity], steps, gives } of shipped.quests.list) {
+    const about = ships.filter((s) => (ship === 'new' ? s.score >= least && s.score <= most : ship === 'lost' || s.id === ship)), cheapest = Math.min(...about.map((s) => s.score + s.crew * perCrew));
     const endings = steps.flatMap((s) => s.choose?.map((e) => e.gives) ?? []), costs = steps.reduce((n, { give }) => n + (give ? give.metal + give.crew * perCrew : 0), 0);
     for (const g of endings.length ? endings : [gives!]) {
-      const worth = (g.metal ?? 0) + (g.crew ?? 0) * perCrew + ((g.blueprints ?? 0) + (g.blueprint ? 1 : 0)) * price('blueprint') + (g.refits ?? 0) * price('refit') + ((g.improvements ?? 0) + 2 * (g.rareImprovements ?? 0)) * battle + (g.ship ? cheapest : 0) - costs;
-      assert.ok(worth >= 1.25 * battle, `${id} pays ${worth.toFixed()} for ${JSON.stringify(g)}`);
+      const worth = Object.entries(g).reduce((n, [what, much]) => {
+        const each = what === 'ship' ? cheapest : worthOf[what];
+        assert.ok(Number.isFinite(each), `${id} gives ${what}: say above what that is worth`);
+        return n + each * Number(much);
+      }, -costs);
+      assert.ok(worth > battle, `${id} pays ${worth.toFixed()} for ${JSON.stringify(g)}, and a battle ${battle}`);
     }
   }
 });

@@ -897,10 +897,18 @@ test('migration 39: a tweaked list of quests gets the higher pay, except where t
   };
   const paying = (pay: (gives: object) => object) => list.filter((q) => before[q.id]).map((q) => ({
     ...q, ...(q.gives ? { gives: pay(before[q.id][0]) } : {}),
-    steps: q.steps.map((s) => (s.choose ? { ...s, choose: s.choose.map((e, i) => ({ ...e, text: e.text.replace('two ships', 'a ship'), gives: pay(before[q.id][i]) })) } : s)),
+    steps: q.steps.map((s) => (s.choose ? { ...s, choose: s.choose.map((e, i) => ({ ...e, text: e.text.replace('Plans of ships', 'Plans of a ship'), gives: pay(before[q.id][i]) })) } : s)),
   })) as unknown as Json[];
   assert.equal(paying((g) => g).length, 12);
   assert.deepEqual(migrated(paying((g) => g)), list.filter((q) => before[q.id]));
+  assert.deepEqual(migrated(paying((g) => Object.fromEntries(Object.entries(g).reverse()))), list.filter((q) => before[q.id]), 'in any order');
+  const ending = (id: string, i: number, change: object) => paying((g) => g).filter((q) => (q as { id: string }).id === id).map((q) => { const [go, last] = (q as unknown as { steps: { choose: object[] }[] }).steps; return { ...q as object, steps: [go, { ...last, choose: [last.choose[i]].map((e) => ({ ...e, ...change })) }] }; }) as unknown as Json[];
+  const swapped = [...ending('smugglers-run', 0, { gives: { blueprints: 1, alarm: 2 } }), ...ending('lifeboat', 0, { gives: { crew: 5, improvements: 1 } })];
+  assert.deepEqual(migrated(swapped), swapped, 'what the other ending paid is their own pay here');
+  const [run] = paying((g) => g).filter((q) => (q as { id: string }).id === 'smugglers-run') as unknown as { steps: { choose?: { text: string }[] }[] }[];
+  run.steps[1].choose![1].text = 'One secret plan.';
+  const [{ steps: [, { choose }] }] = migrated([run as unknown as Json]) as (typeof run)[];
+  assert.deepEqual(choose![1], run.steps[1].choose![1], 'nor two plans where their own text says one');
   for (const own of [paying((g) => ({ ...g, probes: 1 })), paying(() => ({ crew: 7 })), [{ id: 'egg' }, { id: 'constructor', gives: { ship: true } }, 'egg']]) assert.deepEqual(migrated(own), own);
 });
 
