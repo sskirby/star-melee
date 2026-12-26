@@ -14,14 +14,16 @@ export interface Answer {
   written: number;
 }
 
-/** A question that failed. `charged` says whether it can have cost something, and `busy` whether to try again in a while. */
+/** A question that failed. `charged` says whether it can have cost something that nobody told us, `spent` what we know it did, and `busy` whether to try again in a while. */
 export class Failed extends Error {
   readonly charged: boolean;
   readonly busy: boolean;
-  constructor(message: string, { charged, busy = false }: { charged: boolean; busy?: boolean }) {
+  readonly spent: number;
+  constructor(message: string, { charged, busy = false, spent = 0 }: { charged: boolean; busy?: boolean; spent?: number }) {
     super(message.replace(/\p{C}/gu, ' ').slice(0, 300));
     this.charged = charged;
     this.busy = busy;
+    this.spent = spent;
   }
 }
 
@@ -99,13 +101,13 @@ const TO_GO_ON = 'gemini-continuation';
 /** One answer, which takes a few requests if it is longer than the model writes for one. */
 async function askOpenRouter(c: Contestant, messages: readonly unknown[], waits: readonly number[]): Promise<Answer> {
   const parts = [await patiently(() => askForPart(c, messages), waits)];
+  const sum = (of: (p: Part) => number) => parts.reduce((t, p) => t + of(p), 0);
   for (let last = parts[0]; last.goOn && parts.length < mostParts(c); last = parts.at(-1)!) {
     const begun = { role: 'assistant', content: last.text, reasoning_details: [last.goOn] };
     try { parts.push(await patiently(() => askForPart(c, [...messages, begun]), waits)); } catch (e) {
-      throw new Failed((e as Error).message, { charged: true }); // (the parts before it were)
+      throw new Failed((e as Error).message, { charged: !(e instanceof Failed) || e.charged, spent: sum((p) => p.dollars) });
     }
   }
-  const sum = (of: (p: Part) => number) => parts.reduce((t, p) => t + of(p), 0);
   const text = parts.map((p) => p.text).join(''), { cut } = parts.at(-1)!;
   // (Each part numbers its thoughts from the start.)
   const thoughts = parts.length > 1 ? parts.flatMap((p) => p.thoughts).map((t, index) => ({ ...t, index })) : parts[0].thoughts;

@@ -56,7 +56,7 @@ async function question(folder: string, e: Entry, author: Contestant, ask: Ask):
   await saveEntry(folder, e);
   let answer: Answer;
   try { answer = await ask(author, e.messages); } catch (error) {
-    if (!(error instanceof Failed) || error.charged) e.lost += e.out;
+    e.lost += error instanceof Failed && !error.charged ? error.spent : e.out;
     e.out = 0;
     await saveEntry(folder, e);
     throw error;
