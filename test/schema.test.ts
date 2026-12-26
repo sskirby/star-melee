@@ -195,7 +195,7 @@ test('settings that contradict each other are pointed out, but can be played wit
   assert.equal(await harmless({ [GAME]: { hazardMultipliers: { _why: 0 } } }), '');
   for (const field of ['interval', 'firstInterval']) assert.match(await harmless({ [GAME]: { powerUps: { [field]: [9, 2] } } }), new RegExp(`powerUps\\.${field}\\[0\\] \\(9\\) must not be more than`));
   assert.match(await harmless({ [GAME]: { powerUps: { orbitRadii: [4, 3] } } }), /powerUps\.orbitRadii\[0\] \(4\) must not be more than/);
-  assert.equal(await harmless({ 'config/ships/nova_ascendant.json': { primary: { autoAim: false } } }), 'config/ships/nova_ascendant.json: primary.everyShot does nothing without autoAim');
+  assert.equal(await harmless({ 'config/ships/nova_ascendant.json': { primary: { autoAim: false } } }), 'config/ships/nova_ascendant.json: primary.everyShot does nothing without autoAim\nconfig/ships/nova_ascendant.json: primary.everyAsteroid does nothing without autoAim');
   assert.equal(await harmless({ 'config/ships/veiled_crescent.json': { primary: { chargeTime: 0, firesOnRelease: false } } }), 'config/ships/veiled_crescent.json: primary.glowRadius does nothing without chargeTime');
   assert.equal(await harmless({ 'config/ships/concord_explorer.json': { primary: { damagePerSecond: 0 } } }), 'config/ships/concord_explorer.json: primary.trackArc does nothing without damagePerSecond, or with a trail');
   const nova = 'config/ships/nova_ascendant.json';

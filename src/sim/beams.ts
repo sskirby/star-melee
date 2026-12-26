@@ -260,23 +260,28 @@ export function inRange(world: World, s: Ship, t: Target | null, range: number):
 
 /**
  * What an auto-aimed laser fires at: the nearest enemy shot, else the nearest drone, else the nearest ship, else the nearest platform.
- * One with a beam for every shot (everyShot) fires at all the shots in range, nearest first.
+ * One with a beam for every shot (everyShot) fires at all the shots in range, nearest first. One with a beam for every asteroid
+ * (everyAsteroid) fires at those as well, last, but not at what a claw of its own side holds.
  */
-export function autoTargets(world: World, s: Ship, ab: BeamAbility): (Projectile | Target)[] {
-  const inReach = <T extends Projectile | Target>(list: T[]): T[] => {
+export function autoTargets(world: World, s: Ship, ab: BeamAbility): (Projectile | Target | Asteroid)[] {
+  const inReach = <T extends Projectile | Target | Asteroid>(list: T[]): T[] => {
     const found: { t: T; d: number }[] = [];
     for (const t of list) {
-      if (!t.alive || isNew(world, t) || ('side' in t ? t.side : t.owner.side) === s.side || isCloaked(t) || isShieldedHull(t)) continue;
+      if (!t.alive || isNew(world, t) || sideOf(t) === s.side || isCloaked(t) || isShieldedHull(t)) continue;
       const d = world.arena.distance(s, t) - t.r;
       if (d <= ab.range) found.push({ t, d });
     }
     return found.sort((a, b) => a.d - b.d).map(({ t }) => t);
   };
   const shots = inReach(world.projectiles.filter(isLoose));
-  if (ab.everyShot && shots.length) return shots;
-  for (const list of [shots, inReach(world.drones), inReach(world.ships), inReach(structures(world))]) if (list.length) return list.slice(0, 1);
-  return [];
+  const rocks = ab.everyAsteroid ? inReach(world.solidAsteroids()) : [];
+  if (ab.everyShot && shots.length) return [...shots, ...rocks];
+  for (const list of [shots, inReach(world.drones), inReach(world.ships), inReach(structures(world))]) if (list.length) return [list[0], ...rocks];
+  return rocks;
 }
+
+/** Whose side this is on: an asteroid's is that of the claw that holds it, if any. */
+const sideOf = (t: Projectile | Target | Asteroid): number | undefined => (t.kind === 'asteroid' ? t.held?.side : 'side' in t ? t.side : t.owner.side);
 
 /** The middle of a charging beam's glow is this many hull radii ahead of the ship's. */
 export const GLOW_AT = 1.1;

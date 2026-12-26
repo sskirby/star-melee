@@ -1404,7 +1404,8 @@ export class AIPilot {
     const { enemy, target } = sit;
     if (ab.firesOnRelease) return this.wantHeldBeam(ab, sit, affordable);
     if (ab.autoAim) {
-      const targets = affordable ? w.autoTargets(s, ab).filter((t) => !stopsOnBody(w, s, ab.range, w.arena.bearing(s, t), t)) : [];
+      // (Asteroids alone aren't worth the energy: one that we would hit is for avoidAsteroids.)
+      const targets = affordable ? w.autoTargets(s, ab).filter((t) => t.kind !== 'asteroid' && !stopsOnBody(w, s, ab.range, w.arena.bearing(s, t), t)) : [];
       // Beams for every shot cost the same for one as for ten, so they wait until a shot is about to hit, or is nearly close enough for its blast to.
       // Not for a mine, which may never come nearer, nor with a drone about: either way, the shots in range keep them off the enemy.
       if (ab.everyShot && targets[0]?.kind === 'projectile') {

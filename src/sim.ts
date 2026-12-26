@@ -538,7 +538,7 @@ export class World {
 
   useAbility(s: Ship, slot: Slot, pressed = true): boolean { return useAbility(this, s, slot, pressed); }
   fireBeam(s: Ship, ab: BeamSpec, angle: Radians, opts?: Parameters<typeof fireBeam>[4]): number { return fireBeam(this, s, ab, angle, opts); }
-  autoTargets(s: Ship, ab: BeamAbility): (Projectile | Target)[] { return autoTargets(this, s, ab); }
+  autoTargets(s: Ship, ab: BeamAbility): (Projectile | Target | Asteroid)[] { return autoTargets(this, s, ab); }
   lureOf(owner: Ship, from: Point = owner): Target | null { return lureOf(this, owner, from); }
   quarryOf(owner: Ship, from: Point, shipsOnly = false): Target | null { return quarryOf(this, owner, from, shipsOnly); }
   damage(t: Target, amount: number, x?: number, y?: number, source?: Ship): void { damage(this, t, amount, x, y, source); }

@@ -177,6 +177,7 @@ const rows: Row[] = [
   { ship: 'tomb_scythe', slot: 'secondary', type: 'shield', decision: 'shields against a beam that tracks anywhere in its arc, or clips its hull', press: beamBears(180 - 14, 'concord_explorer'), leave: beamBears(180 - 21, 'concord_explorer') },
   { ship: 'umbral_weaver', slot: 'primary', type: 'beam', decision: 'sweeps a beam across an enemy inside its arc', press: enemyAt(250, 25), leave: enemyAt(250, 40) },
   { ship: 'nova_ascendant', slot: 'primary', type: 'beam', decision: 'fires a beam that aims itself when anything is in range', press: enemyAt(300, 180), leave: enemyAt(500) },
+  { ship: 'nova_ascendant', slot: 'primary', type: 'beam', decision: 'does not spend its lasers on asteroids alone', press: both(enemyAt(300, 180), rockAt(200, 90)), leave: both(enemyAt(500), rockAt(200, 90)) },
   { ship: 'nova_ascendant', slot: 'primary', type: 'beam', decision: 'keeps its lasers for every shot until one is about to hit', press: shotAt(80), leave: shotAt(200) },
   { ship: 'nova_ascendant', slot: 'primary', type: 'beam', decision: 'does not wait for a mine, which may never come nearer', press: shotAt(200, { triggerRadius: 30, vy: 0 }), leave: shotAt(200, { vy: 0 }) },
   { ship: 'nova_ascendant', slot: 'primary', type: 'beam', decision: 'shoots a bomb down before its blast would reach', press: shotAt(250, NOVA), leave: shotAt(250) },
