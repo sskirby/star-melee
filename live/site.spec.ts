@@ -34,12 +34,13 @@ async function holds(request: APIRequestContext, served: string, release: string
 test('the site serves the version just deployed, or a later one', async ({ request, baseURL }) => {
   const release = process.env.LIVE_RELEASE;
   test.skip(!release, 'LIVE_RELEASE does not say which commit to expect');
-  // The commit is in the game's script, for error reports. Old copies can linger on GitHub's servers for a while.
+  // The commit is in one of the game's scripts, for error reports. Old copies can linger on GitHub's servers for a while.
   await expect.poll(async () => {
     const html = await (await request.get(`?fresh=${Date.now()}`)).text();
-    const script = /<script[^>]* src="([^"]+)"/.exec(html)?.[1];
-    if (!script) return 'a page with no script';
-    const commits = (await (await request.get(new URL(script, baseURL).href)).text()).match(/\b[0-9a-f]{40}\b/g) ?? [];
+    const scripts = [...html.matchAll(/<(?:script[^>]* src|link rel="modulepreload"[^>]* href)="([^"]+)"/g)].map(([, src]) => src);
+    if (!scripts.length) return 'a page with no script';
+    const texts = await Promise.all(scripts.map(async (src) => (await request.get(new URL(src, baseURL).href)).text()));
+    const commits = texts.flatMap((text) => text.match(/\b[0-9a-f]{40}\b/g) ?? []);
     for (const c of new Set(commits)) if (await holds(request, c, release!)) return 'up to date';
     return `built from ${commits.join() || 'no commit'}, which does not hold ${release}`;
   }, { timeout: 80_000, intervals: [2000, 5000] }).toBe('up to date');
@@ -115,4 +116,15 @@ test('Sentry takes error and speed reports', async ({ page }) => {
   await page.evaluate(() => { setTimeout(() => { throw new Error('Live-site check: thrown on purpose after each deploy'); }); });
   await expect.poll(() => errors, 'an error').toEqual([200]);
   await expect.poll(() => speeds, 'the page load').toContain(200);
+});
+
+test('the pilot arena has its fights, and plays one', async ({ page }) => {
+  const problems: string[] = [];
+  page.on('pageerror', (e) => problems.push(e.message));
+  await page.goto(`arena.html?notelemetry&fresh=${Date.now()}`);
+  await page.waitForFunction(() => window.arenaPlayer?.replay);
+  await expect.poll(() => page.evaluate(() => window.arenaPlayer!.replay!.at), { timeout: 30_000 }).toBeGreaterThan(0);
+  // Every two of those that can be picked have a fight.
+  await expect(page.locator('[aria-labelledby="pick-0"] button:disabled')).toHaveCount(0);
+  expect(problems).toEqual([]);
 });

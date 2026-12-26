@@ -1,0 +1,71 @@
+{
+  "date": "2026-12-26",
+  "balance": null,
+  "seed": 2485263828,
+  "fights": 2160,
+  "ratings": [
+    {
+      "id": "gpt-6.2-sol",
+      "rating": 1317,
+      "low": 1260,
+      "high": 1391,
+      "share": 0.76
+    },
+    {
+      "id": "gpt-6.3-astra",
+      "rating": 1287,
+      "low": 1231,
+      "high": 1351,
+      "share": 0.72
+    },
+    {
+      "id": "claude-opus-5.6",
+      "rating": 1280,
+      "low": 1224,
+      "high": 1336,
+      "share": 0.72
+    },
+    {
+      "id": "claude-sonnet-5.6",
+      "rating": 1243,
+      "low": 1188,
+      "high": 1310,
+      "share": 0.67
+    },
+    {
+      "id": "gemini-helium",
+      "rating": 1182,
+      "low": 1119,
+      "high": 1270,
+      "share": 0.6
+    },
+    {
+      "id": "claude-haiku-5.5",
+      "rating": 1109,
+      "low": 1034,
+      "high": 1181,
+      "share": 0.51
+    },
+    {
+      "id": "computer: hard",
+      "rating": 1101,
+      "low": 1047,
+      "high": 1155,
+      "share": 0.5
+    },
+    {
+      "id": "computer: normal",
+      "rating": 1000,
+      "low": 1000,
+      "high": 1000,
+      "share": 0.39
+    },
+    {
+      "id": "computer: easy",
+      "rating": 584,
+      "low": 488,
+      "high": 680,
+      "share": 0.13
+    }
+  ]
+}

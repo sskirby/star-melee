@@ -4,6 +4,7 @@
 @import "tailwindcss" source(none);
 @source "./src/*.tsx";
 @source "./index.html";
+@source "./arena.html";
 /* Words in the code that only look like class names. */
 @source not inline("visible container transform invert hidden");
 

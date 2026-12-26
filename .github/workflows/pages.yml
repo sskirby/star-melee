@@ -32,6 +32,10 @@ jobs:
         with: { version: 2026.12.11 }
       - run: npm ci && node -e 'import("vite"); import("@tailwindcss/vite")' || npm ci # (why: test.yml)
       - run: npx vite build
+      # The pilot arena's page shows them (tools/arena-fights.ts). Without them it still has the ratings, and the game goes live all the same.
+      - run: node tools/arena-fights.ts dist/arena-fights.json
+        continue-on-error: true
+        timeout-minutes: 4
       - uses: actions/upload-pages-artifact@184611a949513b20f61dfa428290541c8711cfdf # v5.0.1
         with:
           name: github-pages-${{ github.run_attempt }} # a name of its own, or a re-run finds two uploads and refuses both
