@@ -837,7 +837,7 @@ const COLD_START: Json = {
     { text: 'Keep the rocks off the ship for 60 seconds, until its jump drive is ready. Shoot them, or knock them off their course. The paths of those that will hit it are marked, and how many seconds they take.', fight: { name: 'Keep the rocks off', guards: { ships: [0, 0], score: [14, 20], skill: 'normal', hazards: 'low', holdOut: { seconds: 60, first: 0, every: 0, toTheEnd: true }, ward: true, ambush: false, setting: { shower: true, asteroids: 1, powerUps: 1 } } } },
   ],
   gives: { metal: 60 },
-  failed: 'The ship was lost to the rocks.',
+  failed: 'The ship never got to jump.',
 };
 
 /** The keys both players had until they could pick them. */

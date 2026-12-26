@@ -186,19 +186,15 @@ test('the seconds stand over a rock in view, or where its path comes in, with an
 });
 
 test('a rock that is on its way there is not taken out of the shower as it crosses the arena\'s edge', () => {
-  const w = battle({ change: NO_ROCKS }), [e] = w.wards, a = rockAt(w, 1300);
-  Object.assign(w.ships[0], { x: w.centralBody.x, y: w.centralBody.y, invuln: 99 });
-  const { x, y } = e, edge = w.arena.width / 2 - 1000;
-  // The ship is near the edge, and the rock comes over it, with everyone looking elsewhere.
-  Object.assign(e, { x: edge + 700, y: 0 });
-  Object.assign(a, { x: -w.arena.width / 2 + 500, y: 0, vx: -200, vy: 0 });
-  const b = w.spawnAsteroid({ x: -w.arena.width / 2 + 60, y: 900, vx: -200, vy: 0, r: 30 });
-  assert.deepEqual(incoming(w).map((one) => one.rock.id), [a.id], `moved from ${x}, ${y}`);
-  const { hp } = e;
-  let gone = 0;
-  until(w, () => { w.wardGone = null; for (const s of w.ships) Object.assign(s, { x: 0, y: 0, vx: 0, vy: 0 }); if (b.leaving && !gone) gone = w.time; return !a.alive; }, 20);
-  assert.ok(e.hp < hp, 'it got there');
-  assert.ok(gone, 'and one that goes nowhere near leaves as ever');
+  const w = battle({ change: NO_ROCKS }), [e] = w.wards, [s] = w.ships, edge = w.arena.width / 2;
+  // It comes over the edge out of sight, as everyone is at the ship. So does one that goes nowhere near.
+  Object.assign(e, { x: edge - 1300, y: 0 });
+  const a = w.spawnAsteroid({ x: 200 - edge, y: 0, vx: -250, vy: 0, r: 30 }), b = w.spawnAsteroid({ x: 200 - edge, y: 900, vx: -250, vy: 0, r: 30 });
+  assert.deepEqual(incoming(w).map((one) => one.rock.id), [a.id]);
+  let left = false;
+  until(w, () => { Object.assign(s, { x: e.x, y: e.y, vx: 0, vy: 0, invuln: 9 }); left ||= !!b.leaving; return !a.alive; }, 12);
+  assert.ok(e.hp < e.maxHp, 'it got there');
+  assert.ok(left, 'and the other one leaves as ever');
 });
 
 test('a rock that would arrive only once the ship has jumped is not marked', () => {
