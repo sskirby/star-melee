@@ -99,7 +99,8 @@ It runs in an engine of its own, with plain JavaScript and nothing else: no netw
 no `Date`, `Promise`, `Proxy` or regular expressions. What it keeps in variables is there at the next decision, and gone
 after the fight. `Math.random()` gives the same numbers in every fight.
 
-- A decision may use 250,000 units of work, and loading and `start` ten times that. A function call takes one unit, and one round of a loop takes one or two, and each branch in it (`if`, `&&`, `||`, `?`) about one more. So a plain `for` loop gets about 125,000 rounds, and one that calls a function each round about 80,000. Functions can call each other about 150 deep. Async functions, generators and `import` don't work. It has 32 MB of memory, the engine's own included, and the code may have 100,000 characters.
+- A decision may use 250,000 units of work, and loading and `start` ten times that. A function call takes one unit, and one round of a loop takes one or two, and each branch in it (`if`, `&&`, `||`, `?`) about one more. So a plain `for` loop gets about 125,000 rounds, and one that calls a function each round about 80,000. Functions can call each other about 150 deep. Async functions, generators, `import` and `export` don't work. It has 32 MB of memory, the engine's own included, and the code may have 100,000 characters.
+- If loading the code or `start` fails, the ship does nothing for the whole fight.
 - If a decision fails or goes over a limit, the ship does nothing until the next one. (Code that crashes the engine itself flies nothing for the rest of the fight.) The result counts how often that happened.
 - `log(...)` (or `console.log`) keeps up to 60 lines a fight, for you to read afterwards.
 - A pilot is disqualified if its code runs for more than 15 minutes in all in one fight. The limit on work keeps you far from that, unless you have built-in functions go through huge arrays over and over.

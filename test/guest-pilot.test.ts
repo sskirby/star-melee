@@ -54,6 +54,7 @@ for (const [what, code, why] of [
   ['is no JavaScript', 'function think( {', /SyntaxError/],
   ['throws no error but a text', 'throw "my reason"; function think() {}', /at 0.0 s: my reason/],
   ['has a think that is async', 'async function think() {}', /no function called think.*async/],
+  ['exports its think', 'export function think() {}', /`export` doesn't work here/],
   ['has no think', 'function thinks() {}', /no function called think/],
   ['fails as it loads', 'nothing.at.all; function think() {}', /nothing/],
   ['never finishes loading', 'while (true) {} function think() {}', /too long/],
@@ -62,7 +63,7 @@ for (const [what, code, why] of [
 ] as const) test(`code that ${what} flies nothing, and says why`, async () => {
   const pilot = await board(code);
   const { thrust } = pilot.update();
-  assert.deepEqual([pilot.faults.count, thrust], [1, false]);
+  assert.deepEqual([pilot.faults.count, pilot.faults.grounded, thrust], [1, true, false]);
   assert.match(pilot.faults.first!, why);
 });
 

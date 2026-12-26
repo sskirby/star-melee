@@ -3,11 +3,12 @@
 // Both pilots of a fight fly the same kind of ship, so no ship's strength is mistaken for a pilot's. Each arena is flown
 // twice, with the pilots in each other's places, so neither is a good place to start.
 
-import { loadRoster } from '../tools/fights.ts';
+import { loadRoster, type Killer } from '../tools/fights.ts';
 import { AIPilot } from '../src/ai.ts';
 import { World } from '../src/sim.ts';
 import { GuestPilot, type Faults } from '../src/guest-pilot.ts';
-import type { GameConfig, Input, ShipConfig } from '../src/types.ts';
+import type { Ship } from '../src/entities.ts';
+import type { CentralBodyKind, GameConfig, Input, ShipConfig } from '../src/types.ts';
 import type { Skill } from '../src/skill.ts';
 
 /** Somebody who flies: a guest pilot's code, or the game's own computer pilot. */
@@ -26,6 +27,9 @@ export const RATED_SHIPS = ['torch_corvette', 'wraithsong_corsair', 'hive_kraken
 /** A fight nobody has won by now is a draw. */
 export const MAX_SECONDS = 180;
 
+/** The crew a ship had left, and what destroyed it, if anything did. */
+export interface End { crew: number; killer: Killer | null }
+
 /** One fight to fly: the entrants (their places in the list) in the order of their seats. Fights with the same `arena` are the same but for who sits where. */
 export interface Bout { seats: [number, number]; ship: string; seed: number; arena: number }
 
@@ -33,6 +37,9 @@ export interface Result extends Bout {
   /** What the first seat got: 1 for a win, 0 for a loss, a half for a draw. */
   points: number;
   seconds: number;
+  /** What was in the middle, and how each ship came out of it. */
+  body: CentralBodyKind;
+  ends: [End, End];
   /** What went wrong with each pilot, and what it logged. */
   faults: [Faults, Faults];
   logs: [string[], string[]];
@@ -56,6 +63,8 @@ export async function flyBout({ game, ships }: Roster, entrants: readonly Entran
   return { ...bout, ...await duel(game, ship, bout.seats.map((n) => entrants[n]), bout.seed, onThinking) };
 }
 
+const endOf = (s: Ship): End => ({ crew: Math.max(0, s.crew), killer: s.alive ? null : s.crashedInto?.what ?? 'combat' });
+
 async function duel(game: GameConfig, ship: ShipConfig, seats: readonly Entrant[], seed: number, onThinking?: (seat: number | null) => void): Promise<Omit<Result, keyof Bout>> {
   const world = new World(game, [ship, ship], { seed });
   const guests: (GuestPilot | null)[] = [], pilots: { update(): Input }[] = [];
@@ -72,7 +81,8 @@ async function duel(game: GameConfig, ship: ShipConfig, seats: readonly Entrant[
   }
   const won = world.winners(), both = <T>(of: (g: GuestPilot | null) => T): [T, T] => [of(guests[0]), of(guests[1])];
   return {
-    points: won.length ? (won.includes(0) ? 1 : 0) : 0.5, seconds: world.time,
-    faults: both((g) => g?.faults ?? { count: 0, first: null }), logs: both((g) => g?.log() ?? []),
+    points: won.length ? (won.includes(0) ? 1 : 0) : 0.5, seconds: world.time, body: world.theme.centralBody.kind,
+    ends: [endOf(world.ships[0]), endOf(world.ships[1])],
+    faults: both((g) => g?.faults ?? { count: 0, first: null, grounded: false }), logs: both((g) => g?.log() ?? []),
   };
 }

@@ -21,7 +21,7 @@ const [easy] = COMPUTERS;
 
 /** Made-up results: `wins` of every ten fights between two entrants go to the first. */
 const results = (pairs: [number, number, number][], tens = 10): Result[] => pairs.flatMap(([a, b, wins]) => Array.from({ length: tens * 10 }, (_, n): Result => ({
-  seats: [a, b], ship: 'iron_swarm', seed: n, arena: n, points: n % 10 < wins ? 1 : 0, seconds: 30, faults: [{ count: 0, first: null }, { count: 0, first: null }], logs: [[], []],
+  seats: [a, b], ship: 'iron_swarm', seed: n, arena: n, points: n % 10 < wins ? 1 : 0, seconds: 30, body: 'planet', ends: [{ crew: 1, killer: null }, { crew: 1, killer: null }], faults: [{ count: 0, first: null, grounded: false }, { count: 0, first: null, grounded: false }], logs: [[], []],
 })));
 
 test('pilots are rated in other ships than they practise with, whose kinds of abilities they have met', () => {

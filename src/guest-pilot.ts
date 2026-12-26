@@ -65,7 +65,7 @@ const RANDOM_SEED = 1;
 const NO_ORDERS: PilotOrders = { turn: radians(0), thrust: false, primary: false, secondary: false };
 
 /** What went wrong with a pilot in a fight: how often, and the first time in words. */
-export interface Faults { count: number; first: string | null }
+export interface Faults { count: number; first: string | null; /** Its code couldn't be loaded or started, so it never flew. */ grounded: boolean }
 
 /** Text from a pilot, fit to print: cut to size, and with nothing in it that moves the cursor or hides what is there. (Out here, as code in the sandbox can replace what cuts it there.) */
 const shown = (text: string, most: number): string => text.slice(0, most).replace(/\p{C}/gu, ' ').trim();
@@ -115,7 +115,7 @@ class Sandbox {
       r.error.dispose();
       return why;
     });
-    if (bad) return bad;
+    if (bad) return /^\s*export\b/m.test(code) ? `${bad} (\`export\` doesn't work here)` : bad;
     for (const name of ['start', 'think'] as const) {
       // (Looked up by name, as `const think = ...` isn't on the global object.)
       const r = this.vm.evalCode(`typeof ${name} === 'function' ? ${name} : undefined`);
@@ -166,7 +166,7 @@ class Sandbox {
 }
 
 export class GuestPilot {
-  readonly faults: Faults = { count: 0, first: null };
+  readonly faults: Faults = { count: 0, first: null, grounded: false };
   /** Called as its code starts (true) and stops (false) running. */
   onThinking?: (at: boolean) => void;
   private readonly world: World;
@@ -196,6 +196,7 @@ export class GuestPilot {
       pilot.sandbox.ask('start', matchInfo(world, seat, { stepsPerDecision: STEPS_PER_DECISION, seconds: opts.seconds }));
       pilot.ready = true;
     });
+    pilot.faults.grounded = !pilot.ready;
     return pilot;
   }
 
