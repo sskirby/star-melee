@@ -102,23 +102,24 @@ const OPENERS: Record<List, string> = { ships: 'map-build', ark: 'map-ark', ace:
  * the focus, that goes to the list's first button, which closes it, or back to the button that opened it. (A mouse gives no
  * button the focus: see mountUi.) Where that one has gone too, and for a button that goes as it is pressed, such as "Move here",
  * "Build ships" is as good: from nowhere, Enter would end the turn, and the next button in line may start a battle.
- * (A probe's panel only gives it back, however it closes: Space is to send the probe, and a second Enter is not.)
+ * (A probe's panel only gives it back, to who keeps the probe by key: Space is to send it, and a second Enter is not. Not once
+ * it is sent, as Space may still be down.)
  */
 function usePanel(g: Game) {
-  const panel = useRef<HTMLElement>(null), list: List | null = g.campaign.list ?? (g.campaign.improving !== null ? 'improvements' : g.campaign.probing ? 'probe' : null), was = useRef(list), forProbe = useRef(false);
+  const panel = useRef<HTMLElement>(null), list: List | null = g.campaign.list ?? (g.campaign.improving !== null ? 'improvements' : g.campaign.probing ? 'probe' : null), was = useRef(list), forProbe = useRef<number>(null);
   const had = panel.current?.contains(document.activeElement) ? document.activeElement : null; // (before this is drawn)
-  const showing = g.campaign.run && `${list} ${g.campaign.cursor.row} ${g.campaign.cursor.col}`;
-  const shown = useRef(showing);
+  const c = g.campaign.run, showing = c && `${list} ${g.campaign.cursor.row} ${g.campaign.cursor.col}`, ark = c?.state.ark;
+  const shown = useRef({ showing, ark });
   useLayoutEffect(() => { panel.current?.scrollTo(0, 0); }, [showing]); // (before the focus moves, which scrolls to where it goes)
   useLayoutEffect(() => {
     const closed = list ? null : was.current;
     was.current = list;
-    const elsewhere = shown.current !== showing;
-    shown.current = showing;
+    const elsewhere = shown.current.showing !== showing && shown.current.ark === ark; // (a hole in space or a star in the way takes the ark to another hex than the one it was sent to, and the panel with it)
+    shown.current = { showing, ark };
     const gone = !!had && !had.isConnected;
-    if (list === 'probe') { forProbe.current ||= gone; return; }
-    const back = forProbe.current && document.activeElement === document.body;
-    forProbe.current = false;
+    if (list === 'probe') { if (gone) forProbe.current = c!.probes.left; return; }
+    const back = forProbe.current === c?.probes.left && document.activeElement === document.body && !document.documentElement.dataset.pointer;
+    forProbe.current = null;
     // (Another hex has buttons of its own: whoever goes there by the map's keys goes on with those.)
     if (!(gone || back) || (!list && !closed && elsewhere)) return;
     const to = list ? panel.current?.querySelector('button') : (closed && document.getElementById(OPENERS[closed])) ?? document.getElementById(OPENERS.ships);
@@ -242,7 +243,7 @@ function HexPanel({ g, c }: MapProps) {
         <p className="m-0 mt-0.5">{text}</p>
         {facts.length > 0 && (
           <dl className="m-0 mt-2 grid grid-cols-[auto_1fr] gap-x-3 gap-y-1 text-sm phone:mt-1 phone:text-2xs">
-            {facts.map(([what, is]) => <div key={what} className="contents"><dt className="opacity-70">{what}</dt><dd className="m-0">{is}</dd></div>)}
+            {facts.map(([what, is], i) => <div key={i} className="contents"><dt className="opacity-70">{what}</dt><dd className="m-0">{is}</dd></div>)}
           </dl>)}
         {ships.length > 0 && (
           <ul aria-label="Ships there" className="m-0 mt-2 flex list-none flex-wrap gap-1.5 p-0 phone:mt-1">

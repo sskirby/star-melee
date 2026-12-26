@@ -894,6 +894,8 @@ test('migration 39: drones with a fraction of a crew get a whole one, at least 1
   const { ships } = await loadConfig(tweakedReadJson(fsRead, { [carrier]: files[carrier] }));
   assert.equal(ability(ships.find((x) => x.id === 'bastion_carrier')!, 'secondary', 'summon').droneCrew, 2);
   await assert.rejects(loadConfig(tweakedReadJson(fsRead, { [carrier]: { secondary: { droneCrew: 1.5 } } })), /droneCrew/);
+  const rules = 'config/campaign.json', signatures = (droneCrew: number): Json => [{ ship: 'bastion_carrier', name: 'More', description: 'More', change: { crew: 9.5, secondary: { type: 'summon', droneCrew } } }, { ship: 'mire_leech' }];
+  assert.deepEqual(migrateTweaks({ [rules]: { signatures: signatures(2.5) } }, 38).files, { [rules]: { signatures: signatures(3) } });
 });
 
 test('keys saved as a tweak become the player\'s own, as they were, but not from someone else\'s file', () => {

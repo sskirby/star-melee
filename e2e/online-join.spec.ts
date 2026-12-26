@@ -277,27 +277,47 @@ test.describe('on a phone', () => {
     await expect(status(page)).toHaveText(/5 letters/);
     await expect(page.locator('#join-code')).not.toBeFocused();
     await expect(page.locator('#join-code')).not.toHaveAttribute('data-typing');
+    // Whoever has a keyboard of their own can type on.
+    await page.keyboard.type('m2');
+    await expect(page.locator('#join-code')).toHaveValue('ABCm2');
+    expect(await page.evaluate(() => window.kirbyMelee.sound.muted)).toBe(false);
+    await page.keyboard.press('Backspace');
+    await page.keyboard.press('Enter');
     await expect(status(page)).toBeInViewport({ ratio: 1 });
   });
 
   test('a double tap on what leaves a game presses nothing on the menu that comes up under it', async ({ page }) => {
     await noPixels(page);
     await openGame(page);
-    const overlay = () => page.evaluate(() => window.kirbyMelee.overlay);
-    await page.evaluate(() => { window.kirbyMelee.connectOnline({ send() {}, close() {} } as unknown as NetLink, 1, 'TEST'); });
-    // Wherever the menu has a button under it: put that one there.
-    const { x, y } = await page.locator('#btn-leave').evaluate((b) => { const r = b.getBoundingClientRect(); return { x: r.x + r.width / 2, y: r.y + r.height / 2 }; });
-    await page.addStyleTag({ content: `#btn-online { position: fixed; left: ${x - 40}px; top: ${y - 20}px; width: 80px; height: 40px; z-index: 99; }` });
-    await page.evaluate(() => { const at = performance.now(); Object.defineProperty(Event.prototype, 'timeStamp', { configurable: true, get: () => at + (window as unknown as { later?: number }).later! || at }); });
-    await page.touchscreen.tap(x, y);
-    await expect(page.locator('#btn-online')).toBeVisible();
-    await page.touchscreen.tap(x, y);
-    expect(await overlay()).toBe('menu');
-    // A tap a moment later is meant for it.
-    await page.evaluate(() => { (window as unknown as { later?: number }).later = 600; });
-    await page.waitForTimeout(550); // (the browser counts the clicks of a double one by a clock of its own)
-    await page.touchscreen.tap(x, y);
-    expect(await overlay()).toBe('online');
+    // The events' times are the test's own, so that a slow machine changes nothing.
+    await page.evaluate(() => { const w = window as unknown as { at: number }; w.at = 1e6; Object.defineProperty(Event.prototype, 'timeStamp', { configurable: true, get: () => w.at }); });
+    const tapAt = async ({ x, y }: { x: number; y: number }, later: number) => { await page.evaluate((later) => { (window as unknown as { at: number }).at += later; }, later); await page.touchscreen.tap(x, y); };
+    const online = () => page.evaluate(() => { const g = window.kirbyMelee; if (g.overlay === 'online') g.leaveOnline(); g.connectOnline({ send() {}, close() {} } as unknown as NetLink, 1, 'TEST'); g.touchUi = true; g.render(); });
+    const show = (what: (g: Window['kirbyMelee']) => void) => page.evaluate(`(${what})(window.kirbyMelee); window.kirbyMelee.render()`);
+    const ways: [string, () => Promise<unknown>][] = [
+      ['#btn-leave', online],
+      ['#btn-online-cancel', () => page.locator('#btn-online').tap()],
+      ['#btn-parted-menu', () => show((g) => { g.startMatch(); g.stayBehind('Gone.'); })],
+      ['#btn-quit', () => show((g) => { g.startMatch(); g.togglePause(); })],
+    ];
+    for (const [button, open] of ways) {
+      await page.evaluate(() => document.querySelector('#under')?.remove());
+      await open();
+      const box = (await page.locator(button).boundingBox())!, at = { x: box.x + box.width / 2, y: box.y + box.height / 2 };
+      // Put a ship of the menu's under it, wherever it is.
+      await page.addStyleTag({ content: `[data-player="1"] .ship-card:nth-of-type(3) { position: fixed !important; left: ${at.x - 40}px; top: ${at.y - 20}px; width: 80px; height: 40px; z-index: 99; }` }).then((s) => s.evaluate((el) => { (el as Element).id = 'under'; }));
+      const picked = () => page.evaluate(() => JSON.stringify([window.kirbyMelee.picks.map((p) => p.ship), window.kirbyMelee.overlay]));
+      await tapAt(at, 5000);
+      await expect(page.locator('#menu'), button).toBeVisible();
+      const before = await picked();
+      await tapAt(at, 200);
+      expect(await picked(), button).toBe(before);
+      await expect(page.locator('#ship-tip'), button).toBeHidden();
+      // Later ones are meant, however quick one after another.
+      await tapAt(at, 600);
+      await expect(page.locator('#ship-tip'), button).toBeVisible();
+      await page.keyboard.press('Shift'); // closes the card
+    }
   });
 
   test('a thumb held on the game\'s words selects none, but what people copy can be selected', async ({ page }) => {

@@ -1585,4 +1585,9 @@ test('a hex in two storms, which a tweak can lay over each other, says so once',
   assert.equal(c.terrainAt(at).length, 2);
   p.game.campaign.pointAt(at);
   assert.equal(p.text('hex-info').split(storm.name).length, 2);
+  // The same at a place in both.
+  const place = c.state.places.find((x) => c.terrainAt(x).length === 0 && !sameHex(x, c.state.ark))!;
+  for (const t of terrain) if (t.kind === 'storm') t.hexes.push({ row: place.row, col: place.col });
+  p.game.campaign.pointAt({ row: place.row, col: place.col });
+  assert.equal(p.text('hex-info').split(storm.name).length, 2);
 });

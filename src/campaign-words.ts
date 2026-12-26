@@ -156,7 +156,7 @@ function goingFacts(c: Campaign, at: Hex): [string, string][] {
 }
 
 /** The kinds of terrain at a hex, each once: tweaks can lay one storm over another. */
-const kindsAt = (c: Campaign, at: Hex) => [...new Map(c.terrainAt(at).map((t) => [t.name, t])).values()];
+const kindsAt = (c: Campaign, at: Hex) => [...new Set(c.terrainAt(at))];
 
 /** What the terrain at a hex does, by its name, once it is uncovered. */
 const terrainFacts = (c: Campaign, at: Hex): [string, string][] => (c.isSeen(at) ? [...kindsAt(c, at).map((t): [string, string] => [t.name, t.description]), ...goingFacts(c, at)] : []);

@@ -434,6 +434,16 @@ test('by keyboard on the map, a button that goes leaves the focus somewhere usef
   await page.keyboard.press('Escape');
   await tick(page);
   await expect(at('map-aim')).toBeFocused();
+  // Not to who goes on by mouse, nor once Space has sent it: that key may still be down, and would press the button.
+  await at('map-aim').press('Enter');
+  await at('map-aim-off').click();
+  expect(await focused()).toBe('BODY');
+  await at('map-aim').press('Enter');
+  await page.keyboard.down('Space');
+  await tick(page);
+  await page.keyboard.down('Space');
+  await page.keyboard.up('Space');
+  expect(await page.evaluate(() => { const { probing, run } = window.kirbyMelee.campaign; return [probing, run!.probes.left]; })).toEqual([false, 1]);
   // By mouse nothing takes the focus, or Space and Enter would press it.
   await at('map-build').click();
   await at('map-build-done').click();
@@ -449,6 +459,18 @@ test('by keyboard on the map, a button that goes leaves the focus somewhere usef
   await expect(at('map-build-done')).toBeFocused();
   await page.keyboard.press('Enter');
   expect(await turnNow()).toBe(before);
+  // Nor when the ark ends on another hex than the one it was sent to, as something unseen was in its way.
+  await change((g) => {
+    const c = g.campaign.run!, { row } = c.state.ark, col = c.state.ark.col;
+    c.state.moved = 0;
+    c.state.places = c.state.places.filter((p) => p.row !== row || Math.abs(p.col - col) > 3);
+    c.state.terrain = [{ kind: 'star', hexes: [{ row, col: col + 2 }] }];
+    c.state.seen = c.state.seen.filter((i) => i !== c.hexes.findIndex((h) => h.row === row && h.col === col + 2));
+    g.campaign.pointAt({ row, col: col + 2 });
+  });
+  await at('map-move').press('Enter');
+  await expect(at('map-news')).toContainText('in the ark\'s way');
+  await expect(at('map-build')).toBeFocused();
   // But whoever goes on to another hex by the map's keys goes on with those: Space is for that hex, and not for a button.
   await change((g) => { const c = g.campaign.run!, { row, col } = c.state.ark; c.state.moved = 0; g.campaign.pointAt([{ row, col: col + 1 }, { row, col: col - 1 }].find((h) => c.canMove(h))!); });
   await at('map-move').focus();
