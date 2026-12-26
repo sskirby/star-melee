@@ -413,17 +413,18 @@ export const shipsLeft = (c: Campaign): number => c.state.fleet.length + questsO
 /** How a trial went, for the headline of its result. */
 export const trialResult = (passed: boolean): { title: string; sub: string } => ({ title: passed ? 'Trial passed' : 'Trial failed', sub: 'None of your ships was at stake.' });
 
-/** How a battle went, for the headline of its result. `questLost`: it was the battle of a quest, which has failed. */
-export function battleResult(c: Campaign, went: 'won' | 'lost' | 'drawn', held = false, convoy = false, questLost = false, retreated = false, towed: number | null = null): { title: string; sub: string } {
+/** How a battle went, for the headline of its result. `questLost`: it was the battle of a quest, which has failed. `saved`: whether the ship to protect is, or null if there was none, or it is still there but ours aren't. */
+export function battleResult(c: Campaign, went: 'won' | 'lost' | 'drawn', held = false, convoy = false, questLost = false, retreated = false, towed: number | null = null, saved: boolean | null = null): { title: string; sub: string } {
   const { over, turn, battles, fleet } = c.state, left = shipsLeft(c);
   if (over === 'won') return { title: 'The galaxy is free!', sub: `The flagship is beaten, on turn ${turn}, after ${battles} battle${battles === 1 ? '' : 's'}.` };
   if (over === 'lost') return { title: 'The ark is lost', sub: `The flagship finished it on turn ${turn}.` };
   if (retreated) return { title: 'You got away', sub: `${shipsText(left)} left. The ark falls back.` };
+  if (saved !== null && (saved || left)) return { title: saved ? 'It got away safely' : 'The ship was destroyed', sub: `${shipsText(left)} left.${saved ? '' : ' The ark falls back.'}` };
   if (towed !== null) return { title: towed === 0 ? (went === 'won' ? 'Towed away' : 'Battle lost') : towed < 0 ? 'It burned up' : 'They got the wreck', sub: `${shipsText(left)} left.${towed < 0 ? ' The ark falls back.' : ''}` };
   if (held && convoy) return { title: went === 'won' ? 'Convoy stopped' : 'The convoy got away', sub: `${shipsText(left)} left.` };
   if (went === 'won') return { title: held ? 'You held out' : 'Battle won', sub: `${shipsText(left)} left.` };
   if (went === 'drawn' && fleet.length && !convoy && !questLost) return { title: 'Neither came home', sub: `${shipsText(left)} left.` }; // (a duel for a place: nobody guards it any more)
-  return { title: went === 'drawn' ? 'Nobody is left' : 'Battle lost', sub: left ? 'The ark falls back.' : 'The ark falls back, without a ship left. Build more.' };
+  return { title: saved === false ? 'The ship was destroyed' : went === 'drawn' ? 'Nobody is left' : 'Battle lost', sub: left ? 'The ark falls back.' : 'The ark falls back, without a ship left. Build more.' };
 }
 
 /** The odd rule of the next battle, in words, for a quest that has them. */
@@ -435,10 +436,11 @@ export function oddText(c: Campaign): string {
 /** What stands over a battle that is about more than beating the others, or that ours are leaving, on a line each. '' in any other, or once it is decided. */
 export const holdText = (world: World | null | undefined): string => [world && world.leaving !== null && wayOutText(world), goalText(world)].filter(Boolean).join('\n');
 
-/** How long to last, how a convoy fares, who has the wreck, or what to do about the flagship. (Also as ours leave: those that stay can still do it.) */
+/** How long to last, how a convoy fares, who has the wreck, when the ship to protect can jump, or what to do about the flagship. (Also as ours leave: those that stay can still do it.) */
 function goalText(world: World | null | undefined): string {
   const left = world ? secondsToHold(world) : null, convoy = world?.convoys[0];
   if (world?.hulks.length) return world.endTimer !== null ? '' : tugText(world, world.hulks[0]);
+  if (world?.ward) return left === null ? '' : `Jump drive ready in ${Math.ceil(left)} s`;
   if (convoy) return world.held || world.endTimer !== null ? '' : [convoy.caught || convoy.away ? `${underWay(convoy)} to stop` : `${convoy.count} transport${convoy.count === 1 ? '' : 's'} to stop`, convoy.caught && `${convoy.caught} stopped`, convoy.away && `${convoy.away} got away`].filter(Boolean).join(', '); // (short: small screens have little room)
   return left === null ? flagshipText(world) : `Hold out: ${Math.ceil(left)} s`;
 }

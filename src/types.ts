@@ -689,6 +689,7 @@ export interface CampaignGuards {
   holdOut?: { seconds: Positive; first: NonNegative; every: NonNegative; toTheEnd?: boolean };
   ambush?: boolean;
   tug?: { falls: boolean };
+  ward?: boolean;
   setting?: { shower?: boolean; asteroids?: Positive; powerUps?: Positive; storm?: StormConfig };
 }
 
@@ -808,6 +809,28 @@ export interface TugConfig {
    * @maximum 1
    */
   drag: number;
+  color: Color;
+}
+
+/** A ship to protect until its jump drive is ready, and the rocks that are on their way to it (src/sim/ward.ts). */
+export interface WardConfig {
+  ship: ShipId;
+  radius: Positive;
+  hp: Positive;
+  height: NonNegative;
+  damagePerRadius: NonNegative;
+  rocks: {
+    first: NonNegative;
+    every: [Positive, Positive];
+    away: Positive;
+    speed: NonNegativeRange;
+    radius: NonNegativeRange;
+    boulders: {
+      /** @maximum 1 */
+      share: NonNegative;
+      radius: [Positive, Positive];
+    };
+  };
   color: Color;
 }
 
@@ -1172,6 +1195,7 @@ export interface CampaignConfig {
   mines: MineConfig;
   convoys: ConvoyConfig;
   tugs: TugConfig;
+  wards: WardConfig;
   ambushes: AmbushConfig;
   help: CampaignHelp;
   aces: {

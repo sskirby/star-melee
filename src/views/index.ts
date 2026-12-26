@@ -1,6 +1,6 @@
 // Which view draws which kind of thing.
 
-import type { Asteroid, Convoy, Drone, Gate, Hazard, Hulk, Mine, Part, Platform, PowerUp, Projectile, Ship, Transport, Wall, Well, World, Zone } from '../sim.ts';
+import type { Asteroid, Convoy, Drone, Gate, Hazard, Hulk, Mine, Part, Platform, PowerUp, Projectile, Ship, Transport, Wall, Ward, Well, World, Zone } from '../sim.ts';
 import { AsteroidView } from './asteroid.ts';
 import { FireView, FlakView, FoldView, StormView, TearView, WallView, WellView } from './fields.ts';
 import { GateView } from './gate.ts';
@@ -14,6 +14,7 @@ import { ClawView } from './claw.ts';
 import { DecoyView, PropView, shotSize } from './props.ts';
 import { ShipView } from './ship.ts';
 import { ConvoyView, TransportView } from './transport.ts';
+import { WardView } from './ward.ts';
 import { launcherOf, type EntityView, type ViewHost } from './view.ts';
 
 export { AsteroidView, rockLook } from './asteroid.ts';
@@ -21,11 +22,11 @@ export { ShipView } from './ship.ts';
 export { hot, STATUS_COLORS, type EntityView, type GlowMesh, type SolidMesh, type ViewHost } from './view.ts';
 
 /** Anything the renderer draws for a World. */
-export type Drawable = Ship | Asteroid | Projectile | Drone | Well | Zone | Wall | Hazard | PowerUp | Gate | Platform | Convoy | Transport | Mine | Part | Hulk;
+export type Drawable = Ship | Asteroid | Projectile | Drone | Well | Zone | Wall | Hazard | PowerUp | Gate | Platform | Convoy | Transport | Mine | Part | Hulk | Ward;
 
 /** Everything in the world that gets a view, in the order the views are updated. */
 export function drawables(world: World): Drawable[] {
-  return [...world.ships, ...world.asteroids, ...world.projectiles, ...world.drones, ...(world.wells ?? []), ...(world.zones ?? []), ...(world.walls ?? []), ...(world.hazards ?? []), ...(world.powerUps ?? []), ...world.gates, ...world.platforms, ...world.convoys, ...world.transports, ...world.mines, ...world.parts, ...world.hulks];
+  return [...world.ships, ...world.asteroids, ...world.projectiles, ...world.drones, ...(world.wells ?? []), ...(world.zones ?? []), ...(world.walls ?? []), ...(world.hazards ?? []), ...(world.powerUps ?? []), ...world.gates, ...world.platforms, ...world.convoys, ...world.transports, ...world.mines, ...world.parts, ...world.hulks, ...world.wards];
 }
 
 /** Build the view for something that has just appeared. */
@@ -45,6 +46,7 @@ export function builtFrom(e: Drawable): string {
     case 'ship': return [e.kind, e.player, e.nth].join();
     case 'gate': return [e.kind, e.player].join();
     case 'hulk': return [e.kind, e.r].join();
+    case 'ward': return [e.kind, e.r, e.look.id].join();
     case 'platform': return [e.kind, e.side, e.r].join();
     case 'part': return [e.kind, e.name, e.r].join();
     case 'convoy': return [e.kind, e.x, e.y, e.angle, e.length].join();
@@ -76,6 +78,7 @@ function build(host: ViewHost, e: Drawable) {
     case 'convoy': return new ConvoyView(host, e);
     case 'mine': return new MineView(host, e);
     case 'hulk': return new HulkView(host, e);
+    case 'ward': return new WardView(host, e);
     case 'transport': return new TransportView(host, e);
     case 'drone': return e.type === 'decoy' ? new DecoyView(host, e) : new PropView(host, e);
     case 'projectile': return e.look === 'claw' ? new ClawView(host, e) : new PropView(host, e);
