@@ -34,7 +34,7 @@ import type { SimEvent } from './entities.ts';
 import type { Keyboard } from './input.ts';
 import { boundKeys } from './key-names.ts';
 import type { BrokerState, Channel, NetLink } from './net.ts';
-import { cleanName } from './player-name.ts';
+import { cleanName, NO_NAMES } from './player-name.ts';
 import type { CampaignHelp, Config, Input, PlayerKeys, ShipConfig, TweakFiles } from './types.ts';
 
 /**
@@ -43,8 +43,6 @@ import type { CampaignHelp, Config, Input, PlayerKeys, ShipConfig, TweakFiles } 
  * campaign's turn while the ark could still do something where it is.
  */
 export type HeldAction = 'leave' | 'stopWaiting' | 'deleteRuns' | 'newCampaign' | 'endTurn' | 'retreat' | `build ${string}`;
-export const isBuild = (action: HeldAction): action is `build ${string}` => action.startsWith('build ');
-export const shipToBuild = (action: `build ${string}`): string => action.slice('build '.length);
 
 /** 'stopped': an online fight that stands still for good, as the other side has gone. */
 export type GameState = 'menu' | 'playing' | 'paused' | 'between' | 'over' | 'stopped';
@@ -115,7 +113,6 @@ export interface FightStart extends Omit<WorldOptions, 'seed' | 'hazardLevel' | 
   practice?: boolean;
 }
 
-export const NO_NAMES: readonly string[] = ['', ''];
 /** How many seconds "Go!" stays once a counted-down fight has begun. */
 const GO_SECONDS = 0.8;
 

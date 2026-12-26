@@ -7,7 +7,8 @@ import { Campaign, howItWent, type DominionNews, type FleetShip, type Outcome } 
 import { actionsAt, END_TURN, hasWorkLeft, mayEndTurn, type MapAction } from '../campaign-words.ts';
 import { resultCue } from '../fight-cues.ts';
 import { sameHex, type Hex } from '../hex.ts';
-import { isBuild, NO_NAMES, shipToBuild, type HeldAction } from '../match-flow.ts';
+import type { HeldAction } from '../match-flow.ts';
+import { NO_NAMES } from '../player-name.ts';
 import { captainOf, tradeShip } from '../rival.ts';
 import { CampaignStore } from '../saved-campaign.ts';
 import type { Seat } from '../seats.ts';
@@ -26,6 +27,9 @@ const TAKE_OVER_SECONDS = 1.5;
 const MOST_DANGER_SECONDS = 6;
 /** How long into the fight the screen still says that the player flies it. */
 const SAID_SECONDS = 1;
+
+const isBuild = (action: HeldAction): action is `build ${string}` => action.startsWith('build ');
+const shipToBuild = (action: `build ${string}`): string => action.slice('build '.length);
 
 /** A player who lost their ship, `from`, gets one that the crew flies, `seat`: from when in the fight, and once they fly it, until when the screen says so. */
 export interface TakeOver { player: number; from: number; seat: number; since: number; until: number | null }

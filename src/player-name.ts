@@ -3,6 +3,8 @@
 
 /** The most characters (code points) in a name. */
 export const MAX_NAME = 16;
+/** The names in a fight whose players gave none. */
+export const NO_NAMES: readonly string[] = ['', ''];
 /** No more of a text than this is looked at. */
 const MOST_READ = 200;
 

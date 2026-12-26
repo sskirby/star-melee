@@ -146,7 +146,7 @@ test('the gear names no key that the screen uses for something else', async () =
   map.game.setMode('campaign');
   assert.equal(map.game.settingsKey, 'Space');
   map.game.startMatch();
-  assert.ok(map.game.campaign && map.game.choosing);
+  assert.ok(map.game.campaign.run && map.game.choosing);
   assert.equal(map.game.settingsKey, undefined, 'which acts on the campaign\'s map');
   const touch = await openGame({ touch: true });
   assert.match(touch.html('id="btn-settings"'), /title="Settings"/, 'nor one on a touch screen');
