@@ -33,11 +33,10 @@ jobs:
       - uses: jdx/mise-action@c37c93293d6b742fc901e1406b8f764f6fb19dac # v2.4.4: Node version from mise.toml
         with: { version: 2026.12.11 }
       - run: npm ci --ignore-scripts
-      # Must not fail quietly: without the folder, what was spent before wouldn't count towards the cap. (But a first round
-      # that failed before it asked anybody has left none. And if GitHub loses the machine while it asks, nobody knows what
-      # that cost: then only the limit that the workspace has in the Claude Console holds.)
+      # Has to stop the job if it fails: without the folder, what was spent before wouldn't count towards the cap. So a first
+      # round that failed before it asked anybody can't be run again: start a new run. (If GitHub loses the machine while it
+      # asks, nobody knows what that cost, and only the limit of the workspace in the Claude Console holds.)
       - if: inputs.round != 1 || github.run_attempt != '1'
-        continue-on-error: ${{ inputs.round == 1 }}
         uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4.3.0
         with: { name: arena, path: arena }
       - id: ask
