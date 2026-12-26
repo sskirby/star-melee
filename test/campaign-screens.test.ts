@@ -491,6 +491,7 @@ test('a battle won: the ships that are lost are gone, crew stays as it is, and t
   p.tick(60);
   p.press('Enter');
   assert.equal(game.overlay, 'campaign');
+  assert.deepEqual(game.fightNames, ['', ''], 'nobody of that battle');
   assert.match(p.text('hex-info'), new RegExp(`^${planet.name} ?Yours\\.`));
   assert.match(p.text('map-news'), /^You got/);
   const [, brawler] = game.campaign!.state.fleet, came = p.text('map-news'); // (read again from what is kept)
@@ -1554,13 +1555,13 @@ test('rebels join the last battle under names and colours of their own, and thos
   const [first, ...others] = c.rebels, name = game.shipById(first)!.name;
   game.onMap((x) => x.attackFlagship(), false);
   game.startsIn = 0;
-  const world = game.world!, seat = world.joins!.indexOf(1);
+  const world = game.world!, seat = world.seats.findIndex((s) => s.joins === 1);
   assert.doesNotMatch(p.text('hud'), /Rebel/);
   for (const s of world.ships) s.invuln = 99;
   p.tickUntil(() => world.ships[seat].alive, 300);
   p.tick(2);
   assert.match(p.text('hud'), new RegExp(`Rebel 1 ${name}`));
-  assert.deepEqual(world.joins!.flatMap((phase, i) => (phase ? [game.colors[i]] : [])), game.world!.game.render.rebelColors);
+  assert.deepEqual(world.seats.flatMap(({ joins }, i) => (joins ? [game.colors[i]] : [])), game.world!.game.render.rebelColors);
   p.game.world!.ships.forEach((s, i) => { if (i === seat) Object.assign(s, { shield: 0, invuln: 0, arriving: 0 }); });
   world.damageShip(world.ships[seat], 999);
   Object.assign(world.ships[seat + 1], { alive: true, onCall: undefined }); // (as if the second had come)

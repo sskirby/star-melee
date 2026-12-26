@@ -219,13 +219,13 @@ export class Game extends MatchFlow {
   /** The ships the next match (or the next duel of a team battle) will be between, as far as this browser knows. */
   nextShips(): ShipConfig[] {
     if (this.gauntlet && this.state === 'between') return [this.gauntlet.ship, this.gauntlet.fight.ship];
-    if (this.coopRun && this.state === 'between') return this.coopRun.start.ships;
+    if (this.coopRun && this.state === 'between') return this.coopRun.start.seats.map((s) => s.ship);
     if (this.mode === 'campaign') return this.keptCampaign?.wing ?? [];
     if (this.mode === 'gauntlet' && this.today) return this.todaysShips ? [this.todaysShips.ship, this.todaysShips.opponents[0]] : [];
     if (this.inCoop) return [0, 1].map((i) => this.ship(this.upcoming(i)));
     if (this.mode === 'gauntlet') return [this.ship(this.upcoming(0))]; // (who comes is drawn as the run starts)
     // (On the way back to the menu, the battle is gone before the state changes.)
-    if (this.state === 'between' && this.teamMatch) return this.teamMatch.nextDuel().ids.map((id) => this.ship(id));
+    if (this.state === 'between' && this.teamMatch) return this.teamMatch.nextDuel().map(({ id }) => this.ship(id));
     if (this.inTeams && this.fleets.length) return starters(this.fleets.map((f) => f.team), this.crowd.map((p) => p.side!)).flatMap((id) => (id ? [this.ship(id)] : [])); // (a guest may be waiting for the host's)
     if (this.withTeams) return this.picks.flatMap((p) => p.team.slice(0, 1).map((id) => this.ship(id)));
     // Online the host draws for Random, so nobody else knows what it will be.

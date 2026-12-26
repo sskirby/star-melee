@@ -122,7 +122,7 @@ async function withReserves() {
   const r = await room();
   for (const g of [r.host, r.guest]) {
     const newWorld = g.newWorld.bind(g);
-    g.newWorld = (ships, humans, seed, start) => newWorld(ships, humans, seed, { ...start, reserves: [[byId('red_marlin')], [byId('red_marlin')]] });
+    g.newWorld = (seats, seed, start) => newWorld(seats.map((s) => ({ ...s, reserves: [byId('red_marlin')] })), seed, start);
   }
   r.ready();
   return r;

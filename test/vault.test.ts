@@ -39,9 +39,9 @@ test('the player is lent the same ship as the enemy flies, whatever the ark has'
   c.state.fleet[0].id = id;
   c.state.fleet[0].crew = 1;
   c.act(0);
-  const { teamFleets: [ours, theirs], sides, help, wayOut } = c.battle!;
+  const { teamFleets: [ours, theirs], seats, help, wayOut } = c.battle!;
   assert.equal(wayOut, undefined, 'nobody leaves it');
-  assert.deepEqual([ours, sides, help], [theirs, [0, 1], undefined]);
+  assert.deepEqual([ours, seats.map((s) => s.side), help], [theirs, [0, 1], undefined]);
   assert.deepEqual(ours, [shipById(id)]);
   assert.equal(c.foeName, vault(c).name, 'they are not the Dominion\'s');
   assert.deepEqual(parseCampaign(JSON.stringify(c.state), c.rules, ships, upgrades)!.battle, c.battle, 'and after a reload');

@@ -8,6 +8,7 @@ import { GauntletRun, parseRuns, withRun, type Offer, type RunRecord } from './g
 import { hashText } from './net.ts';
 import { drawOpponents } from './opponents.ts';
 import { makeRng } from './util.ts';
+import { teamSeats, type Seat } from './seats.ts';
 import type { HazardLevel } from './hazard-level.ts';
 import type { Skill } from './skill.ts';
 import type { FittedShip, GauntletConfig, ShipConfig } from './types.ts';
@@ -48,10 +49,11 @@ export class CoopRun {
     return { ...rest, ships: [ship, this.runs[1].fight.ship] };
   }
 
-  /** What that fight is started with, the players' ships first. */
-  get start(): { ships: FittedShip[]; seed: number; crew: (number | null)[]; skills: Skill[]; hazards: HazardLevel; sides: number[]; teamFleets: FittedShip[][] } {
-    const { ships, seed, skill, hazards } = this.fight, own = this.runs.map((r) => r.ship);
-    return { ships: [...own, ...ships], seed, crew: [...this.runs.map((r) => r.crew), null, null], skills: ['normal', 'normal', skill, skill], hazards, sides: [...COOP_SIDES], teamFleets: [own, ships] };
+  /** What that fight is started with, the players' seats first. */
+  get start(): { seats: Seat[]; seed: number; hazards: HazardLevel; teamFleets: FittedShip[][] } {
+    const { ships, seed, skill, hazards } = this.fight, teamFleets = [this.runs.map((r) => r.ship), ships];
+    const seats = teamSeats(teamFleets, COOP_SIDES).map((seat, i): Seat => (seat.side ? { ...seat, skill } : { ...seat, crew: this.runs[i].crew, human: true }));
+    return { seats, seed, hazards, teamFleets };
   }
 
   /** The fight is over, with this much crew left on each player's ship: 0 if it is lost. With both lost the run is, even if they took the others along. */

@@ -10,7 +10,7 @@ import { hashWorld, loadWorld, saveWorld } from '../src/netstate.ts';
 import { bodiesIn, World } from '../src/sim.ts';
 import { updateMines } from '../src/sim/mines.ts';
 import type { Count, MineConfig } from '../src/types.ts';
-import { byId, run, weightless } from './arena.ts';
+import { byId, run, weightless, seated } from './arena.ts';
 import { worldOf } from './campaign-player.ts';
 import { openGame } from './bare-game.ts';
 import { ability, readJson } from './helpers.ts';
@@ -237,7 +237,7 @@ test('colonies have them in place of platforms, and the panel says so while they
 
 test('each mine is drawn, its ring flashes once it is set off, and it is freed after', async () => {
   const { game: g } = await openGame();
-  g.newWorld(ships.slice(0, 2), [true, true], 2, { mines: { count: 3, spec } });
+  g.newWorld(seated(ships.slice(0, 2), { humans: [true, true] }), 2, { mines: { count: 3, spec } });
   g.state = 'playing';
   g.setRendering(true);
   const w = g.world!, play = () => { for (let k = 0; k < 3; k++) g.tick(1 / 60); };

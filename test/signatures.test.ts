@@ -6,7 +6,7 @@ import { withChange } from '../src/improvements.ts';
 import { AIPilot } from '../src/ai.ts';
 import { runOut, spawnProjectile } from '../src/sim/projectiles.ts';
 import { ability, readJson, shipById } from './helpers.ts';
-import { byId, duel, run, weightless, withAbility } from './arena.ts';
+import { byId, duel, run, weightless, withAbility, seated } from './arena.ts';
 import { World } from '../src/sim.ts';
 import { isPowered, useAbility } from '../src/sim/abilities.ts';
 import { fireBeam } from '../src/sim/beams.ts';
@@ -176,7 +176,7 @@ test('Kamikaze: whoever is player 1, and only on the ship that the last knock wa
   Object.assign(second.t, { crew: 1, x: second.s.r + second.t.r + 5, vx: -400 });
   run(second.w, 0.1);
   assert.deepEqual([second.t.alive, second.s.cfg.crew - second.s.crew], [false, 10]);
-  const w = new World(weightless, [signed('iron_swarm'), byId('dominion_wedge'), byId('dominion_wedge')], { seed: 2, sides: [0, 1, 1] }), [s, ...wedges] = w.ships;
+  const w = new World(weightless, seated([signed('iron_swarm'), byId('dominion_wedge'), byId('dominion_wedge')], { sides: [0, 1, 1] }), { seed: 2 }), [s, ...wedges] = w.ships;
   Object.assign(s, { x: 0, y: 400, vx: 0, vy: 0, crew: 1 });
   wedges.forEach((t, i) => Object.assign(t, { x: (i ? -1 : 1) * (s.r + t.r - 2), y: 400, vx: i ? 200 : -200, vy: 0 }));
   w.step([]);
@@ -186,7 +186,7 @@ test('Kamikaze: whoever is player 1, and only on the ship that the last knock wa
 
 test('the computer flies its last few of a crew into the enemy with Kamikaze, and not with more left or behind a shield', () => {
   const charges = (crew: number, them: Partial<Ship> = {}, { friend = false, reserves = 0, aCfg = signed('iron_swarm') } = {}) => {
-    const w = new World(weightless, [aCfg, byId('dominion_wedge'), byId('talon_interceptor')], { seed: 2, sides: [0, 1, friend ? 0 : 1], reserves: [Array(reserves).fill(aCfg)] }), [s, t, o] = w.ships;
+    const w = new World(weightless, seated([aCfg, byId('dominion_wedge'), byId('talon_interceptor')], { sides: [0, 1, friend ? 0 : 1], reserves: [Array(reserves).fill(aCfg)] }), { seed: 2 }), [s, t, o] = w.ships;
     Object.assign(s, { x: 0, y: 400, vx: 0, vy: 0, angle: 0, crew });
     Object.assign(t, { x: 380, y: 400, vx: 0, vy: 0, ...them });
     Object.assign(o, { x: 0, y: 1400, vx: 0, vy: 0 });
@@ -237,7 +237,7 @@ test('the computer still shoots down shots, and lays a light wall, beside a ship
 
 test('the computer does not count on a friend in Deep cloak to stop a beam', () => {
   const covered = both('kharr_raptor', (cover) => {
-    const w = new World(weightless, [byId('golden_improbability'), byId('iron_swarm'), cover], { seed: 2, sides: [0, 1, 1] });
+    const w = new World(weightless, seated([byId('golden_improbability'), byId('iron_swarm'), cover], { sides: [0, 1, 1] }), { seed: 2 });
     w.ships.forEach((s, i) => Object.assign(s, { x: [0, 200, 100][i], y: 400, vx: 0, vy: 0, angle: 0 }));
     w.ships[2].cloak = 5;
     return !new AIPilot(w, w.ships[1]).beamOnMe();
@@ -474,7 +474,7 @@ test('Tears: the computer aims where a slowed target will be', () => {
 test('Tears: the computer leaves none for an enemy far away, nor for the transports of a convoy', () => {
   const pivots = (distance: number, transport: boolean) => {
     const cfg = signed('starwing_brawler'), { campaign } = shipped;
-    const w = new World(weightless, [cfg, byId('talon_interceptor')], { seed: 1, sides: [0, 1], ...(transport ? { convoy: { side: 1, count: 1, spec: { ...campaign.convoys, first: 0, speed: 1, hp: 100 } } } : {}) }), [s, t] = w.ships;
+    const w = new World(weightless, seated([cfg, byId('talon_interceptor')], { sides: [0, 1] }), { seed: 1, ...(transport ? { convoy: { side: 1, count: 1, spec: { ...campaign.convoys, first: 0, speed: 1, hp: 100 } } } : {}) }), [s, t] = w.ships;
     if (transport) run(w, 0.1);
     const at = transport ? w.transports[0] : t;
     if (transport) t.alive = false;
@@ -1023,7 +1023,7 @@ test('Last word: only the ship\'s own knives go', () => {
 test('a decoy launched in the same step draws no missile or knife, whoever is player 1', () => {
   for (const [id, slot] of [['hex_bloom', 'primary'], ['polite_disagreement', 'secondary']] as const) {
     const ways = [0, 2].map((seat) => {
-      const cfgs = [byId('red_marlin'), byId('dominion_wedge')], w = new World(weightless, seat ? [...cfgs, signed(id)] : [signed(id), ...cfgs], { seed: 2, sides: [0, 1, 2] });
+      const cfgs = [byId('red_marlin'), byId('dominion_wedge')], w = new World(weightless, seated(seat ? [...cfgs, signed(id)] : [signed(id), ...cfgs], { sides: [0, 1, 2] }), { seed: 2 });
       const s = w.ships[seat], marlin = w.ships.find((x) => x.cfg.id === 'red_marlin')!, wedge = w.ships.find((x) => x.cfg.id === 'dominion_wedge')!;
       Object.assign(s, { x: 0, y: 400, vx: 0, vy: 0, angle: 0 }); Object.assign(marlin, { x: 700, y: 400, vx: 0, vy: 0 }); Object.assign(wedge, { x: -550, y: 400, vx: 0, vy: 0 });
       if (slot === 'secondary') { useAbility(w, s, 'primary'); s.energy = 32; }

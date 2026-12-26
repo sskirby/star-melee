@@ -8,7 +8,7 @@ import { World } from '../src/sim.ts';
 import { AIPilot } from '../src/ai.ts';
 import { ABILITY_TYPES } from '../src/abilities/index.ts';
 import { ability } from './helpers.ts';
-import { config, still, byId, duel, ships, withAbility, hold, weightless } from './arena.ts';
+import { config, still, byId, duel, ships, withAbility, hold, weightless, seated } from './arena.ts';
 import { degrees, fromDegrees, radians, toRadians, turned } from '../src/angles.ts';
 import { makeRng } from '../src/util.ts';
 import { cos, sin } from '../src/trig.ts';
@@ -1412,7 +1412,7 @@ test('a pilot does not steer clear of a rock that hangs on a claw, which bumps i
 
 /** A ship `id` at (0, 1100) facing right, and the others: which ship, on which side, how far off and how many degrees round from its nose. */
 function crowd(id: string, ...others: { id: string; side: number; at: number; degreesOff: number }[]) {
-  const w = new World(exact, [byId(id), ...others.map((o) => byId(o.id))], { seed: 2, sides: [0, ...others.map((o) => o.side)] });
+  const w = new World(exact, seated([byId(id), ...others.map((o) => byId(o.id))], { sides: [0, ...others.map((o) => o.side)] }), { seed: 2 });
   w.time = 10;
   const [s, ...rest] = w.ships;
   Object.assign(s, { x: 0, y: 1100, vx: 0, vy: 0, angle: radians(0) });

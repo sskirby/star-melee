@@ -230,10 +230,10 @@ test('a campaign by mouse: set off, move over the map, build a ship, fly a battl
   // (A rebel who has joined in has a box only where there is room for up to seven of them, which end at about 430 px, and the clock below those.)
   for (const [width, height, shown] of [[640, 590, false], [1280, 720, true]] as const) {
     await page.setViewportSize({ width, height });
-    await page.evaluate(() => { const g = window.kirbyMelee; Object.assign(g.world!, { joins: [undefined, 1] }); g.render(); });
+    await page.evaluate(() => { const g = window.kirbyMelee; Object.assign(g.world!.seats[1], { joins: 1 }); g.render(); });
     expect(await page.locator('#hud .p1').isVisible(), `${width}x${height}`).toBe(shown);
   }
-  await page.evaluate(() => { const g = window.kirbyMelee; Object.assign(g.world!, { joins: undefined }); g.render(); });
+  await page.evaluate(() => { const g = window.kirbyMelee; Object.assign(g.world!.seats[1], { joins: undefined }); g.render(); });
   // (Or after a convoy, with the longest that it says, and the way to a transport that is out of view.)
   await page.evaluate(() => {
     const w = window.kirbyMelee.world!, spec = window.kirbyMelee.config.campaign.convoys;

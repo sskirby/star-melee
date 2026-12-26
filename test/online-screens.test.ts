@@ -1025,7 +1025,7 @@ test('the guest\'s ship is drawn where its own keys have it, not where the host 
   assert.ok(glided > 0);
   // But its replay is shown as it is.
   assert.equal(k.shown, ahead!.world);
-  const { game, ships, options } = k.setup!, another = new World(game, ships, options);
+  const { game, seats, options } = k.setup!, another = new World(game, seats, options);
   k.switchWorld(another);
   assert.equal(k.shown, another);
 });

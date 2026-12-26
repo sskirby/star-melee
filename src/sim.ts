@@ -29,6 +29,7 @@ import type { AmbushPlan } from './sim/ambush.ts';
 import { placeTug, updateTug, type TugPlan } from './sim/tug.ts';
 import { convoyThrough, huntersOf, placeConvoy, updateConvoys, type ConvoyPlan } from './sim/convoy.ts';
 import { isDecided, updateHoldOut, type HoldOut } from './sim/hold-out.ts';
+import { seatOf, type Seat, type Seated } from './seats.ts';
 import { placesInTeam, TEAMS } from './sides.ts';
 import { powerUpWait, updatePowerUps } from './sim/power-ups.ts';
 import { updateProjectile } from './sim/projectiles.ts';
@@ -47,28 +48,11 @@ export interface WorldOptions {
   theme?: Theme;
   /** How many hazards the arena has (default normal): scales `game` for this match (src/hazard-level.ts). */
   hazardLevel?: HazardLevel;
-  /** Per-player starting crew (null or missing = full), used by team battles to carry damage over. */
-  crew?: (number | null | undefined)[];
-  /** Per-player starting energy (null or missing = full). */
-  energy?: (number | null | undefined)[];
-  /** Which side each player fights for (default: everyone for themselves). */
-  sides?: readonly number[];
-  /** The ships each player has after the first, which come through a gate one by one as they lose them (default: none). */
-  reserves?: readonly (readonly ShipConfig[])[];
   /**
-   * Teams that share their ships: a list for each of two sides (`sides` are 0 and 1: src/sides.ts), of which its players start with the first, in their order.
-   * Whoever loses a ship flies the next that nobody of theirs has flown. Replaces `reserves`.
+   * Teams that share their ships: a list for each of two sides (every `Seat.side` is 0 or 1: src/sides.ts), of which its players start with the first, in their order.
+   * Whoever loses a ship flies the next that nobody of theirs has flown. Replaces `Seat.reserves`.
    */
   teamFleets?: readonly (readonly ShipConfig[])[];
-  /** The last player (but for `joins`) has no ship yet: theirs comes in when it is called (src/ark-help.ts). For a team that shares its ships. */
-  spareSeat?: boolean;
-  /** When each player's first ship comes in, through a gate, in seconds from the start (default: they all start at once). For teams that share their ships. */
-  arrivals?: readonly number[];
-  /**
-   * Players who bring a ship of their own to a team that shares its ships, and only that one. It comes through a gate beside
-   * their side's first ship when the enemy's flagship gets to this phase (src/sim/flagship.ts). Undefined for all others.
-   */
-  joins?: readonly (number | undefined)[];
   /** A side wins once it has lasted for so long (default: only by beating the others). */
   holdOut?: HoldOut;
   /** Armed platforms that circle the central body for one side (default: none). */
@@ -77,7 +61,7 @@ export interface WorldOptions {
   mines?: Minefield;
   /** Unarmed transports of one side cross the arena. The fight is over once all of them were stopped or got away (default: none). */
   convoy?: ConvoyPlan;
-  /** The gates of this side's first ships open on both sides of the others. `arrivals` says when (default: nobody lies in wait). */
+  /** The gates of this side's first ships open on both sides of the others. `Seat.arrives` says when (default: nobody lies in wait). */
   ambush?: AmbushPlan;
   /** A wreck to tow through a gate of one's own, or that only one side is after, before it falls (default: none). */
   tug?: TugPlan;
@@ -130,11 +114,10 @@ export class World {
   ships: Ship[] = [];
   /** All the ships each player brought, in the order they fly. Partners who share theirs (`teamed`) have the same list. */
   readonly fleets: (readonly ShipConfig[])[];
-  /** Which seats were empty at the start (WorldOptions.spareSeat and arrivals). */
+  /** Who sits where, as the fight started. */
+  readonly seats: readonly Seat[];
+  /** Which seats had no ship in the arena at the start. */
   readonly late: readonly boolean[];
-  readonly arrivals?: readonly number[];
-  /** Who joins in with which phase (WorldOptions.joins). */
-  readonly joins?: readonly (number | undefined)[];
   readonly holdOut?: HoldOut;
   readonly ambush?: AmbushPlan;
   /** The side that had something else to do than beat the others (`tasked`) has done so. */
@@ -205,8 +188,8 @@ export class World {
   /** Called as each step begins (the renderer remembers where everything was: src/between-steps.ts). */
   beforeStep?: () => void;
 
-  /** `game` is config/game.json (with defaults applied); `ships` is one ship config per player, the first that each flies. */
-  constructor(game: GameConfig, ships: FittedShip[], opts: WorldOptions = {}) {
+  /** `game` is config/game.json (with defaults applied); `seated` is each player's seat, or only the ship in it. */
+  constructor(game: GameConfig, seated: readonly Seated[], opts: WorldOptions = {}) {
     this.maxBodies = opts.maxBodies ?? Infinity;
     game = withHazardLevel(game, opts.hazardLevel ?? 'normal');
     this.game = game;
@@ -232,24 +215,22 @@ export class World {
     if (hazard) this.add(this.hazards, hazard);
 
     this.endless = opts.endless ?? false;
-    const { teamFleets } = opts, sides = opts.sides ?? ships.map((_, i) => i);
+    const { teamFleets } = opts, seats = seated.map(seatOf), sides = seats.map(({ side }, i) => side ?? i);
     this.teamed = !!teamFleets;
-    this.late = ships.map((_, i) => (!!opts.spareSeat && i === ships.findLastIndex((_, j) => !opts.joins?.[j])) || (opts.arrivals?.[i] ?? 0) > 0 || !!opts.joins?.[i]);
-    this.arrivals = opts.arrivals;
-    this.joins = opts.joins;
+    this.seats = seats;
+    this.late = seats.map(({ empty, arrives = 0, joins }) => !!empty || arrives > 0 || !!joins);
     this.holdOut = opts.holdOut;
     this.ambush = opts.ambush;
     this.wayOut = opts.wayOut;
     this.tug = opts.tug;
     this.sides = sides;
     this.placesInTeam = placesInTeam(sides);
-    this.fleets = ships.map((cfg, i) => (opts.joins?.[i] ? undefined : teamFleets?.[sides[i]]) ?? [cfg, ...(opts.reserves?.[i] ?? [])]);
+    this.fleets = seats.map(({ ship, joins, reserves = [] }, i) => (joins ? undefined : teamFleets?.[sides[i]]) ?? [ship, ...reserves]);
     // Every ship clears the belt by the biggest hull's size, so all start on the same side of it.
-    const biggestHull = Math.max(0, ...ships.map((c) => c.radius));
-    ships.forEach((cfg, i) => {
+    const biggestHull = Math.max(0, ...seats.map(({ ship }) => ship.radius));
+    seats.forEach(({ ship: cfg, crew, energy }, i) => {
       const s = this.makeShip(cfg, i, biggestHull, sides[i]);
       if (this.teamed) s.nth = this.placesInTeam[i];
-      const crew = opts.crew?.[i], energy = opts.energy?.[i];
       if (crew != null) s.crew = Math.max(1, Math.min(s.crewMax, crew));
       if (energy != null) s.energy = Math.max(0, Math.min(cfg.energy.max, energy));
       this.add(this.ships, s);
@@ -258,8 +239,8 @@ export class World {
     const { waitSeconds } = game.match.gate;
     this.ships.forEach((s, i) => {
       if (!this.late[i]) return;
-      const at = opts.arrivals?.[i] ?? 0;
-      Object.assign(s, { alive: false, nth: 0, ...(at > 0 ? { onCall: 'called', lostFor: waitSeconds - at } : { onCall: opts.joins?.[i] ? 'waits' : 'free' }) });
+      const { arrives: at = 0, joins } = seats[i];
+      Object.assign(s, { alive: false, nth: 0, ...(at > 0 ? { onCall: 'called', lostFor: waitSeconds - at } : { onCall: joins ? 'waits' : 'free' }) });
     });
     this.camera = game.render.camera;
     this.sight = newSight(this.arena, this.ships, this.camera);

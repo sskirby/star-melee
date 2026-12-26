@@ -44,6 +44,11 @@ test('a shot flies at the speed it is made for, and what its ship adds to that t
   assert.deepEqual([flies(700, 0), flies(700, 300), flies(top + 150, 0), flies(top + 150, 300)], [700, top, top + 150, top + 150]);
 });
 
+test('a ship by itself is a seat, whatever a mod has put in it', () => {
+  const s = { ...ships[0], ship: 'a note' }, w = new World(calm, [s, { ship: s, side: 7 }], { seed: 1 });
+  assert.deepEqual(w.ships.map(({ cfg, side }) => [cfg, side]), [[s, 0], [s, 7]]);
+});
+
 test('ships wrap across the arena edge', () => {
   const w = new World(still, [ships[0]], { seed: 1 });
   const s = w.ships[0];

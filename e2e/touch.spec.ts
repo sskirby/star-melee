@@ -158,7 +158,7 @@ test('in a battle of the campaign the ark\'s buttons are at the top edge, beside
     g.onMap((x) => x.attackFlagship());
     if (duel) {
       const { help, world } = g, long = g.config.ships.find((s) => s.id === id)!;
-      g.newWorld([long, long], [true, false], 5, { wayOut: world!.wayOut, help: g.setup!.help });
+      g.newWorld([{ ship: long, human: true }, { ship: long }], 5, { wayOut: world!.wayOut, help: g.setup!.help });
       g.help = help;
     }
     g.startsIn = 0;

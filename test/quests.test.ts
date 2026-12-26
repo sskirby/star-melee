@@ -515,7 +515,7 @@ test('the tournament: three duels in one turn for one ship, which keeps the crew
   assert.equal(c.fightFor(q), true, 'in the same turn');
   assert.ok(parse(), 'also during a battle');
   assert.deepEqual(c.battle!.teamFleets.map((f) => f.map((s) => [s.id, s.aboard])), [[[first.id, 6]], [[foes[1], undefined]]]);
-  assert.deepEqual([c.battle!.skills, c.battle!.help, c.foeName], [['normal', 'easy'], undefined, 'Challenger']);
+  assert.deepEqual([c.battle!.seats.map((s) => s.skill), c.battle!.help, c.foeName], [['normal', 'easy'], undefined, 'Challenger']);
   c.settle([[4], [0]], 1);
   foes.push(q.guards![0]);
   const scores = stepOf(c, q).fight!, bands = [scores.guards, ...scores.rounds!].map((r) => r.score);
@@ -613,13 +613,13 @@ test('each round has a skill of its own and draws anew, a step can follow the la
   const fight = { name: 'Fly', fly: 'first' as const, guards: { ...guards, skill: 'easy' as const, score: [0, 99] as [number, number], from: ships.map((s) => s.id) }, rounds: [{ score: [0, 99] as [number, number], skill: 'hard' as const }] };
   const at = onCard({ steps: [{ ...step, fight }, { ...step, hold: 2 }], gives: { metal: 1 } }), { c, q, parse } = at, [before] = q.guards!;
   assert.equal(c.fightFor(q), true);
-  assert.deepEqual([c.battle!.skills[1], c.foeName], ['easy', true], 'the Dominion, unless the card says who');
+  assert.deepEqual([c.battle!.seats[1].skill, c.foeName], ['easy', true], 'the Dominion, unless the card says who');
   stepOf(c, q).fight!.foe = '';
   assert.equal(c.foeName, true);
   c.settle([[5], q.guards!.map(() => 0)], 1);
   assert.notEqual(q.guards![0], before);
   assert.equal(c.fightFor(q), true);
-  assert.equal(c.battle!.skills[1], 'hard');
+  assert.equal(c.battle!.seats[1].skill, 'hard');
   c.settle([[5], q.guards!.map(() => 0)], 1);
   assert.deepEqual([q.step, q.won], [1, undefined]);
   assert.ok(parse());

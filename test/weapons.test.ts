@@ -4,7 +4,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { ability } from './helpers.ts';
-import { ships, still, weightless, byId, duel, run, hold, withAbility } from './arena.ts';
+import { ships, still, weightless, byId, duel, run, hold, withAbility, seated } from './arena.ts';
 import { damageShip } from '../src/sim/damage.ts';
 import { subvertShot } from '../src/sim/abilities.ts';
 import { applyStatus } from '../src/sim/ships.ts';
@@ -182,7 +182,7 @@ test('the glow of a charging lance destroys the enemy shots, missiles and drones
 });
 
 test('the glow of a lance spares what an ally launched, reaches across the edge of the arena, and sets bombs off', () => {
-  const w = new World(weightless, ['veiled_crescent', 'nova_ascendant', 'iron_swarm'].map(byId), { seed: 2, sides: [0, 0, 1] }), [s, ally, foe] = w.ships;
+  const w = new World(weightless, seated(['veiled_crescent', 'nova_ascendant', 'iron_swarm'].map(byId), { sides: [0, 0, 1] }), { seed: 2 }), [s, ally, foe] = w.ships;
   const edge = weightless.arena.width / 2, bolt = ability(byId('starwing_brawler'), 'primary', 'projectile'), nova = ability(byId('nova_ascendant'), 'secondary', 'projectile');
   Object.assign(s, { x: edge - 45, y: 900, vx: 0, vy: 0, angle: radians(0) });
   Object.assign(ally, { x: 0, y: -900 }); Object.assign(foe, { x: 300, y: -900 });
@@ -642,7 +642,7 @@ test('a ship\'s own seekers ignore its decoy, and an enemy that is cloaked besid
 });
 
 test('between two ships with decoys on each other\'s side, a seeker keeps to one decoy', () => {
-  const w = new World(weightless, [byId('bastion_carrier'), byId('red_marlin'), byId('red_marlin')], { seed: 2, sides: [0, 1, 1] });
+  const w = new World(weightless, seated([byId('bastion_carrier'), byId('red_marlin'), byId('red_marlin')], { sides: [0, 1, 1] }), { seed: 2 });
   const [s, a, b] = w.ships;
   for (const marlin of [a, b]) assert.ok(w.useAbility(marlin, 'secondary'));
   const [far, farther] = w.drones;
@@ -652,7 +652,7 @@ test('between two ships with decoys on each other\'s side, a seeker keeps to one
 });
 
 test('a knife strikes an enemy in reach though a nearer one has a decoy out', () => {
-  const w = new World(weightless, [byId('polite_disagreement'), byId('red_marlin'), byId('iron_swarm')], { seed: 2, sides: [0, 1, 1] });
+  const w = new World(weightless, seated([byId('polite_disagreement'), byId('red_marlin'), byId('iron_swarm')], { sides: [0, 1, 1] }), { seed: 2 });
   const [s, marlin, other] = w.ships;
   assert.ok(w.useAbility(marlin, 'secondary'));
   Object.assign(s, { x: 0, y: 900 }); Object.assign(marlin, { x: 120, y: 900 }); Object.assign(other, { x: -300, y: 900 });

@@ -124,10 +124,10 @@ function changePhase(world: World, s: Ship): void {
   }
 }
 
-/** Those who join in with this phase (WorldOptions.joins) are on their way: their gates open at once. */
+/** Those who join in with this phase (Seat.joins) are on their way: their gates open at once. */
 function callFriends(world: World, phase: number): void {
   const { waitSeconds, openSeconds } = world.game.match.gate;
-  world.ships.forEach((s, i) => { if (s.onCall === 'waits' && world.joins?.[i] === phase) Object.assign(s, { onCall: 'called', lostFor: waitSeconds - openSeconds }); });
+  world.ships.forEach((s, i) => { if (s.onCall === 'waits' && world.seats[i].joins === phase) Object.assign(s, { onCall: 'called', lostFor: waitSeconds - openSeconds }); });
 }
 
 /** A ripple over the whole hull, for all to see that a new phase has begun. It does nothing. */

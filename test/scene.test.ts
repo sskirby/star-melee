@@ -5,7 +5,7 @@ import assert from 'node:assert/strict';
 import { Box3, Color, Mesh, NormalBlending, Quaternion, Raycaster, Vector3 } from 'three';
 import type { BufferGeometry, MeshBasicMaterial, Object3D, RingGeometry, ShaderMaterial } from 'three';
 import { openGame } from './bare-game.ts';
-import { byId, duel } from './arena.ts';
+import { byId, duel, seated } from './arena.ts';
 import { ability } from './helpers.ts';
 import { spawnPowerUp } from '../src/sim/power-ups.ts';
 import { radians, toRadians, type Degrees, type Radians } from '../src/angles.ts';
@@ -1062,7 +1062,7 @@ test('a local pause shows only the players\' own ships when cloaked, not the com
 test('a ship with a battering ram shows what it covers, on its nose and nowhere else', async () => {
   const { game: k } = await openGame();
   const upgrade = k.config.gauntlet.upgrades.find((u) => u.fit?.ram)!, [a, b] = k.config.ships;
-  k.newWorld([withUpgrade(a, upgrade), b], [true, true], 2);
+  k.newWorld(seated([withUpgrade(a, upgrade), b], { humans: [true, true] }), 2);
   k.setRendering(true);
   k.tick(1 / 60);
   const [s, t] = k.world!.ships, { ram } = k.renderer.shipView(s.id)!;
@@ -1102,7 +1102,7 @@ test('a ship that is gone leaves no exhaust or sparks behind, though its engine 
 test('a hot exhaust is drawn as fire, which goes out', async () => {
   const { game: k } = await openGame();
   const upgrade = k.config.gauntlet.upgrades.find((u) => u.fit?.hotExhaust)!, [a, b] = k.config.ships;
-  k.newWorld([withUpgrade(a, upgrade), b], [true, true], 2);
+  k.newWorld(seated([withUpgrade(a, upgrade), b], { humans: [true, true] }), 2);
   k.setRendering(true);
   const w = k.world!;
   for (let i = 0; i < 20; i++) w.step([{ thrust: true }]);
@@ -1122,7 +1122,7 @@ test('a hot exhaust is drawn as fire, which goes out', async () => {
 test('a tear in spacetime is drawn where a pivot left it, rips open and closes', async () => {
   const { game: k } = await openGame(), { signatures } = k.config.campaign;
   const brawler = withChange(k.config.ships.find((s) => s.id === 'starwing_brawler')!, signatures.find((s) => s.ship === 'starwing_brawler')!.change);
-  k.newWorld([brawler, k.config.ships[0]], [true, true], 2);
+  k.newWorld(seated([brawler, k.config.ships[0]], { humans: [true, true] }), 2);
   k.setRendering(true);
   const w = k.world!;
   w.useAbility(w.ships[0], 'secondary');
@@ -1145,7 +1145,7 @@ test('a tear in spacetime is drawn where a pivot left it, rips open and closes',
 test('the way back from a fold is drawn where the ship was, its ring runs out, and it goes once it is used', async () => {
   const { game: k } = await openGame(), { signatures } = k.config.campaign;
   const fold = withChange(k.config.ships.find((s) => s.id === 'fold_navigator')!, signatures.find((s) => s.ship === 'fold_navigator')!.change);
-  k.newWorld([fold, k.config.ships[0]], [true, true], 2);
+  k.newWorld(seated([fold, k.config.ships[0]], { humans: [true, true] }), 2);
   k.setRendering(true);
   const w = k.world!, [s] = w.ships;
   w.useAbility(s, 'secondary');
@@ -1163,7 +1163,7 @@ test('the way back from a fold is drawn where the ship was, its ring runs out, a
 
 test('a boarding drone tows a pod for each captive, also in the colours of whoever turns it', async () => {
   const { game: k } = await openGame(), hulk = k.config.ships.find((s) => s.id === 'ravager_hulk')!;
-  k.newWorld([hulk, k.config.ships[0]], [true, true], 2);
+  k.newWorld(seated([hulk, k.config.ships[0]], { humans: [true, true] }), 2);
   k.setRendering(true);
   const w = k.world!;
   w.useAbility(w.ships[0], 'secondary');
@@ -1183,7 +1183,7 @@ test('a boarding drone tows a pod for each captive, also in the colours of whoev
 test('a shield on both sides is drawn on both, flares when it is hit, gets fainter and goes when it is used up', async () => {
   const { game: k } = await openGame(), { signatures } = k.config.campaign;
   const kestrel = withChange(k.config.ships.find((s) => s.id === 'variable_kestrel')!, signatures.find((s) => s.ship === 'variable_kestrel')!.change);
-  k.newWorld([kestrel, k.config.ships[0]], [true, true], 2);
+  k.newWorld(seated([kestrel, k.config.ships[0]], { humans: [true, true] }), 2);
   k.setRendering(true);
   const w = k.world!, [s] = w.ships, layer = () => k.renderer.abilityFx.auras.get(s.id)?.layers.get('sideShield');
   k.tick(1 / 60);
@@ -1218,7 +1218,7 @@ test('a player\'s next ship: its gate opens in their colour, the ship comes out 
   const { game: k } = await openGame(), { ships, game: { match: { gate }, render } } = k.config;
   k.startMatch({ ships: [ships[0].id, ships[1].id], humans: [true, true], seed: 2 });
   k.startsIn = 0; // (past the countdown)
-  k.newWorld([ships[0], ships[1]], [true, true], 2, { reserves: [[ships[2], ships[3]], []] });
+  k.newWorld(seated([ships[0], ships[1]], { humans: [true, true], reserves: [[ships[2], ships[3]], []] }), 2);
   k.setRendering(true);
   const w = k.world!, r = k.renderer;
   play(k, 1);
@@ -1259,7 +1259,7 @@ test('in a fight with more ships to come, the next ones are built ahead, with th
   while (shipYard.buildNext());
   const built = shipYard.ready.map((m) => m.model);
   k.manual = false;
-  k.newWorld([ships[0], ships[1]], [true, true], 2, { reserves: [[ships[2], ships[2]], []] });
+  k.newWorld(seated([ships[0], ships[1]], { humans: [true, true], reserves: [[ships[2], ships[2]], []] }), 2);
   k.beginPlaying();
   k.startsIn = 0; // (past the countdown)
   assert.deepEqual(have(), ids(0, 1, 2));
@@ -1279,7 +1279,7 @@ test('in a fight with more ships to come, the next ones are built ahead, with th
 test('the ships out of the player\'s view are pointed to, but not one that is cloaked or lost', async () => {
   const { game: k } = await openGame(), { ships } = k.config, { maxViewHeight } = k.config.game.render.camera;
   const start = (n: number) => {
-    k.newWorld(ships.slice(0, n), Array(n).fill(true), 2);
+    k.newWorld(seated(ships.slice(0, n), { humans: Array(n).fill(true) }), 2);
     const w = k.world!, r = k.renderer;
     r.followed = 0;
     [[-200, -850], [200, 850], [0, 50], [-500, 840]].slice(0, n).forEach(([x, y], i) => Object.assign(w.ships[i], { x, y }));
@@ -1507,7 +1507,7 @@ test('pieces of a broken rock look the same after the player changes how finely 
 
 test('a convoy\'s way is there while one is on it, its transports lie along it, and all is freed after', async () => {
   const { game: k } = await openGame(), { ships, campaign } = k.config, { convoys: spec } = campaign;
-  k.newWorld(ships.slice(0, 2), [true, true], 2, { sides: [0, 1], convoy: { side: 1, count: 1, spec: { ...spec, first: 0 } } });
+  k.newWorld(seated(ships.slice(0, 2), { humans: [true, true], sides: [0, 1] }), 2, { convoy: { side: 1, count: 1, spec: { ...spec, first: 0 } } });
   k.state = 'playing';
   k.setRendering(true);
   const w = k.world!, [c] = w.convoys, before = k.renderer.scene.children.length;
@@ -1536,7 +1536,7 @@ test('a convoy\'s way is there while one is on it, its transports lie along it, 
 
 test('a wreck has a cable to the ship that tows it, and is pointed to until it is yours, and then your gate is', async () => {
   const { game: k } = await openGame(), { ships, campaign } = k.config;
-  k.newWorld(ships.slice(0, 2), [true, false], 2, { sides: [0, 1], tug: { side: 0, spec: campaign.tugs } });
+  k.newWorld(seated(ships.slice(0, 2), { humans: [true, false], sides: [0, 1] }), 2, { tug: { side: 0, spec: campaign.tugs } });
   k.state = 'playing';
   k.setRendering(true);
   const w = k.world!, [h] = w.hulks, [me, other] = w.ships, pointed = () => k.renderer.outOfView(w).flatMap((p) => (p.wreck ? ['wreck'] : p.goal !== undefined ? [`gate ${p.goal}`] : []));
@@ -1583,7 +1583,7 @@ test('a wreck has a cable to the ship that tows it, and is pointed to until it i
 
 test('the transport in front is pointed to while none is in view', async () => {
   const { game: k } = await openGame(), { ships, campaign } = k.config;
-  k.newWorld(ships.slice(0, 2), [true, false], 2, { sides: [0, 1], convoy: { side: 1, count: 2, spec: { ...campaign.convoys, first: 0, every: 2 } } });
+  k.newWorld(seated(ships.slice(0, 2), { humans: [true, false], sides: [0, 1] }), 2, { convoy: { side: 1, count: 2, spec: { ...campaign.convoys, first: 0, every: 2 } } });
   k.state = 'playing';
   k.setRendering(true);
   const w = k.world!, { arena } = w, [me] = w.ships, pointed = () => k.renderer.outOfView(w).filter((p) => p.transport);
@@ -1605,7 +1605,7 @@ test('the transport in front is pointed to while none is in view', async () => {
 
 test('the way out of a fight is in view, stands open, and is pointed to when it is not', async () => {
   const { game: k } = await openGame(), { ships, campaign } = k.config;
-  k.newWorld(ships.slice(0, 3), [true, false, false], 2, { sides: [0, 0, 1], wayOut: { ...campaign.retreat, away: 2000 } });
+  k.newWorld(seated(ships.slice(0, 3), { humans: [true, false, false], sides: [0, 0, 1] }), 2, { wayOut: { ...campaign.retreat, away: 2000 } });
   k.state = 'playing';
   k.setRendering(true);
   const w = k.world!, pointed = () => k.renderer.outOfView(w).filter((p) => p.wayOut !== undefined);
@@ -1683,7 +1683,7 @@ test('a part of the flagship that is shot off is gone from its hull, with its gu
 
 test('a platform shows its aiming line only while it aims, up to the planet at most, and goes when it is shot down', async () => {
   const { game: k } = await openGame(), { ships, campaign } = k.config;
-  k.newWorld(ships.slice(0, 2), [true, true], 2, { platforms: { side: 1, count: 2, spec: campaign.platforms } });
+  k.newWorld(seated(ships.slice(0, 2), { humans: [true, true] }), 2, { platforms: { side: 1, count: 2, spec: campaign.platforms } });
   k.state = 'playing';
   k.setRendering(true);
   const w = k.world!, [p] = w.platforms, before = k.renderer.scene.children.length;

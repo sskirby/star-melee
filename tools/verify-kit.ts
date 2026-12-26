@@ -116,7 +116,7 @@ export async function openKit({ url = process.env.VERIFY_URL, out = process.env.
   await setUp?.(page);
   await openGame(page, { tweaks, site, query });
   // The menu's demo fight is rolled afresh on each load: always show the same one, so two stills of the menu compare.
-  await page.evaluate(() => { const k = window.kirbyMelee; k.newWorld(k.config.ships.slice(0, 2), [false, false], 1); });
+  await page.evaluate(() => { const k = window.kirbyMelee; k.newWorld(k.config.ships.slice(0, 2).map((ship) => ({ ship })), 1); });
   await step(0);
 
   let film: ((jpg: Buffer) => Promise<void>) | null = null;

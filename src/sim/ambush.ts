@@ -1,5 +1,5 @@
 // Ambushes (WorldOptions.ambush): none of a side's ships are there at first. Then gates open on both sides of the others,
-// for all to see, and the first ships of that side come through (WorldOptions.arrivals says when). Those after them come
+// for all to see, and the first ships of that side come through (Seat.arrives says when). Those after them come
 // in anywhere, as in other fights (src/sim/gates.ts, which opens the gates).
 
 import { HALF_TURN, radians, toRadians, turned } from '../angles.ts';

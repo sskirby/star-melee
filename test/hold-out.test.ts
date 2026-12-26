@@ -2,6 +2,7 @@
 // and what the campaign makes of it.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
+import { teamSeats } from '../src/seats.ts';
 import { Campaign, crewLeft, flewIn } from '../src/campaign.ts';
 import { battleResult, holdText, optionText } from '../src/campaign-words.ts';
 import { loadConfig } from '../src/config.ts';
@@ -13,7 +14,7 @@ import type { HoldOut } from '../src/sim/hold-out.ts';
 import { damageShip } from '../src/sim/damage.ts';
 import { battleTheme } from '../src/terrain.ts';
 import type { CampaignConfig, CampaignGuards } from '../src/types.ts';
-import { byId, calm, run, weightless } from './arena.ts';
+import { byId, calm, run, weightless, seated } from './arena.ts';
 import { openGame } from './bare-game.ts';
 import { worldOf } from './campaign-player.ts';
 import { readJson } from './helpers.ts';
@@ -25,7 +26,7 @@ const SIDES = [0, 0, 1, 1];
 /** Two ships that have to last ten seconds, against two that come in after `arrivals`. */
 function battle({ arrivals = [0, 0, 0, 5], theirs = [B, C], ...holdOut }: Partial<HoldOut> & { arrivals?: number[]; theirs?: typeof A[] } = {}): World {
   const teamFleets = [[A, B], theirs];
-  const w = new World(weightless, starters(teamFleets, SIDES), { seed: 2, sides: SIDES, teamFleets, arrivals, holdOut: { side: 0, seconds: 10, ...holdOut } });
+  const w = new World(weightless, seated(starters(teamFleets, SIDES), { sides: SIDES, arrivals }), { seed: 2, teamFleets, holdOut: { side: 0, seconds: 10, ...holdOut } });
   for (const s of w.ships) s.invuln = 999;
   return w;
 }
@@ -47,7 +48,7 @@ test('beating one early brings none of the others early, and a ship that is left
   const SIX = [0, 0, 0, 1, 1, 1], arrivals = [0, 0, 0, 0, 6, 12];
   for (const extra of [0, 1]) {
     const teamFleets = [[A, A, A], [A, B, C, A].slice(0, 3 + extra)], came: [number, number][] = [];
-    const w = new World(weightless, starters(teamFleets, SIX), { seed: 2, sides: SIX, teamFleets, arrivals, holdOut: { side: 0, seconds: 30 } });
+    const w = new World(weightless, seated(starters(teamFleets, SIX), { sides: SIX, arrivals }), { seed: 2, teamFleets, holdOut: { side: 0, seconds: 30 } });
     for (const s of w.ships) s.invuln = 999;
     run(w, 1);
     beat(w, 3);
@@ -77,7 +78,7 @@ test('once the time is up the enemies who are left fly off, and it is won', () =
 });
 
 test('either side can be the one that has to last, with more ships of the other\'s still to come', () => {
-  const w = new World(weightless, [A, A], { seed: 2, reserves: [[A], []], holdOut: { side: 1, seconds: 2 } });
+  const w = new World(weightless, seated([A, A], { reserves: [[A], []] }), { seed: 2, holdOut: { side: 1, seconds: 2 } });
   for (const s of w.ships) s.invuln = 999;
   run(w, 2.1);
   end(w);
@@ -153,14 +154,14 @@ test('a last ship that is lost with the last enemy is no win, though it had to g
 });
 
 test('a battle that nobody has to last ends as ever, whoever comes in late', () => {
-  const teamFleets = [[A, B], [B, C]], w = new World(calm, starters(teamFleets, SIDES), { seed: 2, sides: SIDES, teamFleets });
+  const teamFleets = [[A, B], [B, C]], w = new World(calm, teamSeats(teamFleets, SIDES), { seed: 2, teamFleets });
   assert.deepEqual([w.held, w.late, holdText(w)], [false, [false, false, false, false], '']);
 });
 
 test('it plays the same in a replay, also after going back in it', () => {
-  const options = { sides: SIDES, teamFleets: [[A, B], [B, C]], arrivals: [0, 0, 2, 5], holdOut: { side: 0, seconds: 8 } };
-  const setup = { game: calm, ships: starters(options.teamFleets, SIDES), humans: SIDES.map(() => true), options };
-  const w = new World(calm, setup.ships, { ...options, seed: 4 }), recording = new Recording(setup, w), hashes: number[] = [];
+  const options = { teamFleets: [[A, B], [B, C]], holdOut: { side: 0, seconds: 8 } };
+  const setup = { game: calm, seats: teamSeats(options.teamFleets, SIDES).map((s, i) => ({ ...s, human: true, arrives: [0, 0, 2, 5][i] })), options };
+  const w = new World(calm, setup.seats, { ...options, seed: 4 }), recording = new Recording(setup, w), hashes: number[] = [];
   while (!w.over && w.time < 20) {
     const inputs = w.ships.map((_, i) => ({ left: i === 0, right: false, thrust: hashes.length % 90 < 30, primary: true, secondary: false }));
     recording.addInputs(inputs);
@@ -202,10 +203,10 @@ function there(guards: string[], over: Partial<CampaignGuards> = {}): Campaign {
 test('at a station the ships come one after the other, and the clock is for the ark\'s side', () => {
   const c = there([A.id, B.id, C.id]);
   c.act(0);
-  const { arrivals, sides, holdOut: rule } = c.battle!;
+  const { seats, holdOut: rule } = c.battle!;
   assert.deepEqual(rule, { side: 0, seconds: holdOut!.seconds });
-  assert.deepEqual(arrivals!.filter((_, i) => sides[i] === 1), [0, 1, 2].map((k) => holdOut!.first + k * holdOut!.every));
-  assert.ok(arrivals!.every((t, i) => sides[i] === 1 || t === 0));
+  assert.deepEqual(seats.filter((s) => s.side).map((s) => s.arrives), [0, 1, 2].map((k) => holdOut!.first + k * holdOut!.every));
+  assert.ok(seats.every((s) => s.side || !s.arrives));
   const w = worldOf(game, c.battle!);
   assert.equal(holdText(w), `Hold out: ${holdOut!.seconds} s`);
 });

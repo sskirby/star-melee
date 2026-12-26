@@ -1,5 +1,6 @@
 // A melee between two teams as players see it: the menu's two panels at one keyboard, the boxes in the fight, the result, what is
 // remembered, and the same online. The fight itself: test/team-fight.test.ts; sides and budgets: test/fleets.test.ts.
+import { seated } from './arena.ts';
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { openGame, words, type BareGame } from './bare-game.ts';
@@ -252,7 +253,7 @@ test('the orange team\'s ships have diamonds that stay upright, and the others r
 test('ships, drones and gates are in their team\'s colours', async () => {
   const { game } = await teams(), { teamColors: { blue, orange } } = game.config.game.render;
   const carrier = game.config.ships.find((s) => s.id === 'bastion_carrier')!;
-  game.newWorld([carrier, carrier, carrier], [true, true, true], 5, { sides: [0, 1, 0], teamFleets: [[carrier, carrier, carrier], [carrier, carrier]] });
+  game.newWorld(seated([carrier, carrier, carrier], { humans: [true, true, true], sides: [0, 1, 0] }), 5, { teamFleets: [[carrier, carrier, carrier], [carrier, carrier]] });
   game.state = 'playing';
   game.setRendering(true);
   const w = game.world!, r = game.renderer, hue = (c: string) => new Color(c).getHSL({ h: 0, s: 0, l: 0 }).h.toFixed(3), theirs = [blue[0], orange[0], blue[1]];

@@ -195,7 +195,7 @@ test('battles beside a star or a black hole, in a belt or a storm are of their o
   assert.ok(Math.abs(rocks(fight([lies('belt', at(4, 4))])) - 2 * rocks(plain)) <= 1, 'twice the rocks');
   const storm = fight([lies('storm', at(4, 4))]), regen = (b: typeof plain) => b.teamFleets.flat().map((s) => s.energy.regenPerSecond);
   assert.deepEqual(regen(storm), regen(plain).map((n) => n / 2), 'for both sides');
-  assert.deepEqual(new World(game, plain.ships, { seed: plain.seed, hazardLevel: plain.hazards }).theme, worldOf(game, plain).theme, 'anywhere else as ever');
+  assert.deepEqual(new World(game, plain.seats, { seed: plain.seed, hazardLevel: plain.hazards }).theme, worldOf(game, plain).theme, 'anywhere else as ever');
   assert.equal(fight([lies('belt', at(4, 5))]).setting, undefined, 'rocks beside it are no matter');
 });
 

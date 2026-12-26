@@ -135,10 +135,9 @@ export class TeamMatch {
     return left[0] ? 0 : left[1] ? 1 : -1;
   }
 
-  /** The two ships of the next duel: { ids, crew, energy }, where null means full. */
-  nextDuel(): { ids: string[]; crew: (number | null)[]; energy: (number | null)[] } {
-    const entries = this.teams.map((t, p) => t[this.next[p]]);
-    return { ids: entries.map((e) => e.id), crew: entries.map((e) => e.crew), energy: entries.map((e) => e.energy) };
+  /** The two ships of the next duel: each with the crew and energy it has left, where null means full. */
+  nextDuel(): { id: string; crew: number | null; energy: number | null }[] {
+    return this.teams.map((t, p) => { const { id, crew, energy } = t[this.next[p]]; return { id, crew, energy }; });
   }
 
   remaining(p: number): number { return this.teams[p].length - this.next[p]; }
@@ -163,7 +162,7 @@ export class TeamMatch {
    * has left; 0 means it was destroyed and that team's next ship comes in.
    */
   record({ crew, energy = [] }: { crew: number[]; energy?: (number | null)[] }): DuelRecord {
-    const ids = this.nextDuel().ids;
+    const ids = this.nextDuel().map((e) => e.id);
     crew.forEach((c, p) => {
       const e = this.teams[p][this.next[p]];
       if (c <= 0) { e.lost = true; e.crew = 0; e.energy = null; this.next[p]++; return; }

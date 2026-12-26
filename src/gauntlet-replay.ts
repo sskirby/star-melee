@@ -27,9 +27,9 @@ export function playRun(config: Pick<Config, 'game' | 'ships' | 'gauntlet'>, { s
   const keys = readKeys(text, MAX_RUN_STEPS), run = new GauntletRun(ship, config.ships, config.gauntlet, of?.seed ?? seed, of?.opponents.map(find));
   let step = 0, picked = 0;
   while (!run.over) {
-    const { ships, seed: fightSeed, crew, skills, hazards } = run.start;
-    const world = new World(config.game, ships, { crew, hazardLevel: hazards, seed: fightSeed });
-    const pilot = new AIPilot(world, world.ships[1], skills[1]);
+    const { seats, seed: fightSeed, hazards } = run.start;
+    const world = new World(config.game, seats, { hazardLevel: hazards, seed: fightSeed });
+    const pilot = new AIPilot(world, world.ships[1], seats[1].skill);
     while (!world.over) {
       if (step >= keys.length) throw new Error('the keys end before the run does');
       world.step([unpackInput(keys[step++]), pilot.update()]);

@@ -13,7 +13,7 @@ import { battleTheme } from '../src/terrain.ts';
 import type { CampaignConfig } from '../src/types.ts';
 import { GateView } from '../src/views/gate.ts';
 import type { ViewHost } from '../src/views/view.ts';
-import { byId, calm, run, weightless } from './arena.ts';
+import { byId, calm, run, weightless, seated } from './arena.ts';
 import { openGame } from './bare-game.ts';
 import { readJson } from './helpers.ts';
 
@@ -22,7 +22,7 @@ const A = byId('iron_swarm'), B = byId('chrome_raider'), SIDES = [0, 0, 1, 1];
 
 /** Two ships with nobody else in sight, and three of the others in wait, for whom there are two seats. */
 function battle(seed = 1, rules = weightless): World {
-  const teamFleets = [[A, B], [B, A, B]], w = new World(rules, starters(teamFleets, SIDES), { seed, sides: SIDES, teamFleets, ambush: { side: 1, spec }, arrivals: SIDES.map((s) => (s ? spec.after : 0)) });
+  const teamFleets = [[A, B], [B, A, B]], w = new World(rules, seated(starters(teamFleets, SIDES), { sides: SIDES, arrivals: SIDES.map((s) => (s ? spec.after : 0)) }), { seed, teamFleets, ambush: { side: 1, spec } });
   for (const s of w.ships) s.invuln = 9999;
   return w;
 }
@@ -72,7 +72,7 @@ test('a gate that is still opening closes again if the fight is decided', () => 
 
 test('its gate takes its own time to open in the picture, too', async () => {
   const { game: g } = await openGame();
-  g.newWorld([A, B], [true, true], 2, {});
+  g.newWorld(seated([A, B], { humans: [true, true] }), 2);
   const w = g.world!, gate = (open?: number): Gate => ({ id: w.nextId++, kind: 'gate', player: 1, x: 0, y: 0, r: 60, t: 0, angle: radians(0), ...(open ? { open } : {}) }) as Gate;
   const wide = [gate(), gate(3)].map((e) => {
     const { portal } = new GateView({ game: g.config.game, colors: ['#fff', '#fff'], root: new THREE.Group() } as unknown as ViewHost, e);
@@ -112,7 +112,7 @@ test('whoever is aboard a derelict lies in wait, and so do those who guard a pla
   for (const [id, terrain, waits] of [['derelict', undefined, true], ['mine', undefined, false], ['mine', 'nebula', true], ['colony', 'nebula', false], ['mine', 'belt', false], ['station', 'nebula', false], ['barracks', 'nebula', false], ['convoy', 'nebula', false]] as const) {
     const b = fight(there(id, terrain));
     assert.equal(!!b.ambush, waits, `${id} in ${terrain}`);
-    if (waits) assert.deepEqual(b.arrivals, b.sides.map((s) => (s ? spec.after : 0)));
+    if (waits) assert.deepEqual(b.seats.map((s) => s.arrives), b.seats.map((s) => (s.side ? spec.after : undefined)));
     assert.ok(!('ambush' in (b.setting ?? {})));
   }
 });
@@ -126,7 +126,7 @@ test('a place can do without the ambush of its nebula, and other battles in one 
   const c = there('mine', 'nebula');
   c.state.ark = { ...c.state.flagship };
   assert.ok(c.attackFlagship());
-  assert.deepEqual([c.battle!.ambush, c.battle!.arrivals], [undefined, undefined]);
+  assert.deepEqual([c.battle!.ambush, c.battle!.seats.some((s) => s.arrives)], [undefined, false]);
 });
 
 test('in the real game the gates open on both sides of the player\'s ships', async () => {

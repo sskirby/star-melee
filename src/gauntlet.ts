@@ -12,7 +12,7 @@ import { times } from './angles.ts';
 import { hashText } from './net.ts';
 import { drawOpponents } from './opponents.ts';
 import type { HazardLevel } from './hazard-level.ts';
-import type { Skill } from './skill.ts';
+import type { Seat } from './seats.ts';
 import { canBank, canSwing } from './sim/gear.ts';
 import type { Ability, Config, FittedShip, GauntletConfig, GauntletFight, GauntletUpgrade, ShipConfig, UpgradeStats } from './types.ts';
 
@@ -68,10 +68,10 @@ export class GauntletRun {
     return { ...this.rules.fights[i], ship: this.opponents[i], seed: (this.seed + (i + 1) * SEED_STEP) >>> 0, number: i + 1 };
   }
 
-  /** What that fight is started with, the player's ship first. */
-  get start(): { ships: FittedShip[]; seed: number; crew: (number | null)[]; skills: Skill[]; hazards: HazardLevel } {
+  /** What that fight is started with, the player's seat first. */
+  get start(): { seats: [Seat, Seat]; seed: number; hazards: HazardLevel } {
     const { ship, seed, skill, hazards } = this.fight;
-    return { ships: [this.ship, ship], seed, crew: [this.crew, null], skills: ['normal', skill], hazards };
+    return { seats: [{ ship: this.ship, crew: this.crew, human: true }, { ship, skill }], seed, hazards };
   }
 
   /** The fight is over, with this much crew left: 0 if the ship is lost, and with it the run, even if it took the other along. */

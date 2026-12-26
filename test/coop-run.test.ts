@@ -124,7 +124,7 @@ test('player 2 has a colour of player 1\'s side, and the ships to come are built
   for (const s of game.world!.ships.slice(0, 2)) s.invuln = 99;
   p.strike(2, 3);
   while (game.state === 'playing') game.tick(1 / 60);
-  assert.deepEqual(game.nextShips(), game.coopRun!.start.ships);
+  assert.deepEqual(game.nextShips(), game.coopRun!.start.seats.map((s) => s.ship));
 });
 
 test('a run for two: both fly and choose with their own keys, one is lost and comes back, both are lost and it is over', async () => {
@@ -193,7 +193,7 @@ test('a run for two: both fly and choose with their own keys, one is lost and co
   p.up('Semicolon');
   assert.equal(p.text('run-line'), `Fight 2 of 8 · ${run.points} points`);
   assert.deepEqual([run.runs[0].upgrades.length, run.runs[1].repairs], [1, 1]);
-  assert.deepEqual(game.world!.ships.map((s) => s.cfg), run.start.ships);
+  assert.deepEqual(game.world!.ships.map((s) => s.cfg), run.start.seats.map((s) => s.ship));
   assert.equal(game.world!.ships[1].crew, run.runs[1].crew);
 
   const { points } = run;

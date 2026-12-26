@@ -14,7 +14,7 @@ import { trackedTarget } from '../src/sim/beams.ts';
 import { damage } from '../src/sim/damage.ts';
 import { hullReach, isPartGuarded, PART_NAMES, type PartName } from '../src/sim/flagship.ts';
 import { statMultiplier } from '../src/sim/ships.ts';
-import { byId, hold, run, weightless } from './arena.ts';
+import { byId, hold, run, weightless, seated } from './arena.ts';
 import { worldOf } from './campaign-player.ts';
 import { openWell, spawnProjectile } from '../src/sim/projectiles.ts';
 import { ability, readJson } from './helpers.ts';
@@ -29,7 +29,7 @@ const quiet = (w: World) => { for (const p of w.parts) if (p.name === 'port' || 
 /** The flagship at the right of the planet, pointing right, with a ship that does nothing ahead of it, and an escort far away if it is to have one. It has no abilities of its own to get in the way. */
 function facing({ mine = byId('concord_explorer'), escort = false, change = {} }: { mine?: ShipConfig; escort?: boolean; change?: Partial<FlagshipFit> } = {}) {
   const boss: FittedShip = { ...shipped, primary: null, secondary: null, flagship: { ...fit, ...change } } as unknown as FittedShip;
-  const w = new World(weightless, [mine, boss, ...(escort ? [byId('chrome_raider')] : [])], { seed: 2, sides: [0, 1, ...(escort ? [1] : [])] }), [s, b, e] = w.ships;
+  const w = new World(weightless, seated([mine, boss, ...(escort ? [byId('chrome_raider')] : [])], { sides: [0, 1, ...(escort ? [1] : [])] }), { seed: 2 }), [s, b, e] = w.ships;
   for (const ship of w.ships) { ship.vx = ship.vy = 0; ship.invuln = 0; }
   Object.assign(b, { x: 600, y: 0, angle: radians(0) });
   Object.assign(s, { x: 1100, y: 0 });
@@ -72,7 +72,7 @@ test('while an escort is left nothing hurts it, and only its nose gun fires', ()
 
 test('the shield waits for escorts in reserve too', () => {
   const escorts = [byId('chrome_raider'), byId('iron_swarm')], teamFleets = [[byId('concord_explorer')], [shipped, ...escorts]];
-  const w = new World(weightless, [byId('concord_explorer'), shipped, escorts[0]], { seed: 2, sides: [0, 1, 1], teamFleets }), [, b, e] = w.ships;
+  const w = new World(weightless, seated([byId('concord_explorer'), shipped, escorts[0]], { sides: [0, 1, 1] }), { seed: 2, teamFleets }), [, b, e] = w.ships;
   w.step([{}]);
   assert.equal(holdText(w), 'Shielded: beat its 2 escorts');
   e.invuln = 0;
@@ -227,7 +227,7 @@ test('it keeps all of its hull off the planet, and smashes rocks without a scrat
   Object.assign(b, { x: w.centralBody.r + fit.size * 1.6, y: 0, angle: radians(Math.PI), vx: -150 });
   for (let i = 0; i < 3 / w.dt; i++) { w.step([{}]); assert.ok(w.arena.distance(part('nose'), w.centralBody) >= part('nose').r + w.centralBody.r - 5); }
   assert.ok(b.vx > 0, 'it bounced');
-  const rocky = new World({ ...weightless, asteroids: { ...weightless.asteroids, count: [1, 1] } }, [byId('iron_swarm'), shipped], { seed: 2, sides: [0, 1] }), [, r] = rocky.ships, [rock] = rocky.asteroids;
+  const rocky = new World({ ...weightless, asteroids: { ...weightless.asteroids, count: [1, 1] } }, seated([byId('iron_swarm'), shipped], { sides: [0, 1] }), { seed: 2 }), [, r] = rocky.ships, [rock] = rocky.asteroids;
   rocky.step([{}]);
   Object.assign(r, { x: 600, y: 0, vx: 0, vy: 0, invuln: 0, shield: 0 });
   Object.assign(rock, { x: 600, y: r.r + rock.r - 1, vx: 0, vy: -300 });
@@ -275,7 +275,7 @@ test('a flagship goes along in a snapshot, and is part of what two games compare
 
 test('its pilot cruises behind the escorts and holds its fire, and goes for the enemy once it is desperate', () => {
   const flown = (phase: 1 | 2 | 3) => {
-    const w = new World(weightless, [byId('concord_explorer'), shipped, byId('chrome_raider')], { seed: 2, sides: [0, 1, 1] }), [s, b, e] = w.ships, pilot = new AIPilot(w, b, 'hard');
+    const w = new World(weightless, seated([byId('concord_explorer'), shipped, byId('chrome_raider')], { sides: [0, 1, 1] }), { seed: 2 }), [s, b, e] = w.ships, pilot = new AIPilot(w, b, 'hard');
     for (const ship of w.ships) { ship.vx = ship.vy = 0; ship.invuln = 0; }
     w.step([{}]);
     if (phase > 1) beat(w, e);
@@ -553,19 +553,18 @@ test('while the rebel world is held three rebel ships are on the player\'s side,
   c.state.turn++;
   assert.deepEqual(c.rebels, rebels, 'the same ones on every turn');
   c.attackFlagship();
-  const { ships: seats, sides, joins, skills } = c.battle!;
-  assert.deepEqual([sides, joins], [[0, 0, 0, 1, 1, 1, 0, 0, 0], [...Array(6).fill(undefined), 1, 2, 3]]);
-  assert.equal(skills.length, 9);
-  for (const s of seats.slice(6)) assert.equal(s.aboard, Math.ceil(s.crew / 2));
+  const { seats } = c.battle!;
+  assert.deepEqual(seats.map((s) => [s.side, s.joins]), [[0, undefined], [0, undefined], [0, undefined], [1, undefined], [1, undefined], [1, undefined], [0, 1], [0, 2], [0, 3]]);
+  for (const { ship: s } of seats.slice(6)) assert.equal(s.aboard, Math.ceil(s.crew / 2));
   const rebelWorld = c.rules.places.find((p) => p.lastBattle?.rebels)!, green = new Campaign({ ...c.rules, places: c.rules.places.map((p) => (p === rebelWorld ? { ...p, lastBattle: { rebels: { ...p.lastBattle!.rebels!, skill: 'easy' } } } : p)) }, ships, c.state, upgrades);
-  assert.deepEqual(green.battle!.skills.slice(6), ['easy', 'easy', 'easy']);
-  const storm = green.battle!.ships.map((s) => s.energy.regenPerSecond);
+  assert.deepEqual(green.battle!.seats.slice(6).map((s) => s.skill), ['easy', 'easy', 'easy']);
+  const storm = green.battle!.seats.map((s) => s.ship.energy.regenPerSecond);
   Object.defineProperty(green, 'setting', { value: { regen: 0.5 } });
-  assert.deepEqual(green.battle!.ships.map((s) => s.energy.regenPerSecond), storm.map((n) => n / 2), 'an ion storm is one for them too');
-  const { battles } = c.state, thrusts = c.battle!.ships.map((s) => s.thrust);
+  assert.deepEqual(green.battle!.seats.map((s) => s.ship.energy.regenPerSecond), storm.map((n) => n / 2), 'an ion storm is one for them too');
+  const { battles } = c.state, thrusts = c.battle!.seats.map((s) => s.ship.thrust);
   c.state.odd = true;
   while (oddityOf(c)!.name !== 'Slippery space') c.state.battles++;
-  assert.deepEqual(c.battle!.ships.map((s) => s.thrust), thrusts.map((n) => n * 2), 'and so is an odd rule');
+  assert.deepEqual(c.battle!.seats.map((s) => s.ship.thrust), thrusts.map((n) => n * 2), 'and so is an odd rule');
   delete c.state.odd;
   c.state.battles = battles;
   assert.equal(parseCampaign(JSON.stringify({ ...c.state, rebels: ['nobody'] }), c.rules, ships, upgrades), null);
@@ -576,7 +575,7 @@ test('while the rebel world is held three rebel ships are on the player\'s side,
   again.state.fleet = [{ id: 'concord_explorer', crew: 5 }];
   Object.assign(again.state, { ark: { ...again.state.flagship }, acted: false });
   again.attackFlagship();
-  assert.deepEqual(again.battle!.joins!.filter(Boolean), [2, 3], 'with fewer of them they come later');
+  assert.deepEqual(again.battle!.seats.flatMap((s) => s.joins ?? []), [2, 3], 'with fewer of them they come later');
   for (const p of again.state.places) p.held = false;
   assert.deepEqual(again.rebels, [], 'none while the Dominion has their world');
 });
@@ -591,8 +590,8 @@ test('the three rebels are different ships, unless there are too few to draw fro
 test('a rebel ship comes in beside the player\'s with each phase, and the ark can still send one early', () => {
   const c = lastBattle(['rebel-world'], 4);
   c.attackFlagship();
-  const battle = c.battle!, w = worldOf(game, battle), seats = battle.joins!.flatMap((phase, i) => (phase ? [i] : [])), b = w.ships.find((s) => s.flagship)!;
-  assert.deepEqual([battle.spareSeat, seats], [true, [7, 8, 9]]);
+  const battle = c.battle!, w = worldOf(game, battle), seats = battle.seats.flatMap(({ joins }, i) => (joins ? [i] : [])), b = w.ships.find((s) => s.flagship)!;
+  assert.deepEqual([battle.seats.findIndex((s) => s.empty), seats], [6, [7, 8, 9]]);
   const here = () => seats.map((i) => !w.ships[i].onCall), wait = (seconds: number) => { for (const s of w.ships) s.invuln = 99; run(w, seconds); };
   const beatAll = () => { for (const s of w.ships) if (s.side === 1 && s !== b && s.alive) { s.shield = s.invuln = s.arriving = 0; w.damageShip(s, 999); } };
   const { waitSeconds, openSeconds } = game.match.gate;

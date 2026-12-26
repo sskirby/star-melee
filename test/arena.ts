@@ -3,7 +3,9 @@ import { loadConfig } from '../src/config.ts';
 import { World } from '../src/sim.ts';
 import { readJson, shipById } from './helpers.ts';
 import type { Entity } from '../src/sim.ts';
-import type { Ability, GameConfig, Input, ShipConfig, Slot } from '../src/types.ts';
+import type { Seat } from '../src/seats.ts';
+import type { Skill } from '../src/skill.ts';
+import type { Ability, FittedShip, GameConfig, Input, ShipConfig, Slot } from '../src/types.ts';
 import { radians } from '../src/angles.ts';
 
 export const { game: config, ships } = await loadConfig(readJson);
@@ -36,6 +38,13 @@ export const byId = (id: string) => (id === mineLayer.id ? mineLayer : shipById(
 
 /** `still` with no gravity either, for measuring exactly what a push did. */
 export const weightless = { ...still, physics: { ...still.physics, gravitationalConstant: 0 } };
+
+/** A list for each thing to say of a seat, in the order of the ships. */
+interface PerSeat { humans?: readonly boolean[]; skills?: readonly Skill[]; sides?: readonly number[]; crew?: readonly (number | null)[]; energy?: readonly (number | null)[]; reserves?: readonly (readonly ShipConfig[])[]; arrivals?: readonly number[] }
+
+/** Seats for these ships. */
+export const seated = (ships: readonly FittedShip[], { humans, skills, sides, crew, energy, reserves, arrivals }: PerSeat): Seat[] =>
+  ships.map((ship, i) => ({ ship, human: humans?.[i], skill: skills?.[i], side: sides?.[i], crew: crew?.[i], energy: energy?.[i], reserves: reserves?.[i], arrives: arrivals?.[i] }));
 
 /** Two ships side by side above the planet, at rest and facing right, 250 apart. `rules` is the game config they fight under. */
 export function duel(a: string, b: string, { aCfg = byId(a), bCfg = byId(b), rules = still }: { aCfg?: ShipConfig; bCfg?: ShipConfig; rules?: GameConfig } = {}) {

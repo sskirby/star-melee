@@ -4,7 +4,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { World } from '../src/sim.ts';
 import { ability } from './helpers.ts';
-import { still, weightless, byId, duel, run, hold, withAbility } from './arena.ts';
+import { still, weightless, byId, duel, run, hold, withAbility, seated } from './arena.ts';
 import { beamReach } from '../src/beam-shape.ts';
 import { attachTether } from '../src/sim/ships.ts';
 import { together } from '../src/sim/damage.ts';
@@ -152,7 +152,7 @@ test('a held energy projector burns crew over time and costs energy', () => {
 
 /** A Concord Explorer (at 0, 800, facing right) with enemies this far off, this many degrees round from its nose, after a step with its beam on. */
 function tracking(...foes: { id?: string; at: number; degreesOff: number; cloaked?: boolean }[]) {
-  const w = new World(weightless, [byId('concord_explorer'), ...foes.map((f) => byId(f.id ?? 'dominion_wedge'))], { seed: 2, sides: [0, ...foes.map(() => 1)] });
+  const w = new World(weightless, seated([byId('concord_explorer'), ...foes.map((f) => byId(f.id ?? 'dominion_wedge'))], { sides: [0, ...foes.map(() => 1)] }), { seed: 2 });
   const [s, ...ts] = w.ships;
   Object.assign(s, { x: 0, y: 800, vx: 0, vy: 0, angle: radians(0) });
   ts.forEach((t, i) => {

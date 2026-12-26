@@ -2,6 +2,7 @@
 // campaign makes of it.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
+import { teamSeats } from '../src/seats.ts';
 import { AIPilot } from '../src/ai.ts';
 import { sendHelp } from '../src/ark-help.ts';
 import { radians } from '../src/angles.ts';
@@ -11,7 +12,6 @@ import { loadConfig } from '../src/config.ts';
 import { hexDistance, hexesOf, type Hex } from '../src/hex.ts';
 import { hashWorld, loadWorld, saveWorld } from '../src/netstate.ts';
 import { Recording, Replay } from '../src/replay.ts';
-import { starters } from '../src/sides.ts';
 import { World, bodiesIn } from '../src/sim.ts';
 import { damageTransport, underWay } from '../src/sim/convoy.ts';
 import { arcsOnTo } from '../src/sim/beams.ts';
@@ -19,7 +19,7 @@ import { damageShip, together } from '../src/sim/damage.ts';
 import { structures } from '../src/sim/platforms.ts';
 import { goOff } from '../src/sim/projectiles.ts';
 import type { CampaignConfig, ShipConfig } from '../src/types.ts';
-import { byId, calm, run, weightless, withAbility } from './arena.ts';
+import { byId, calm, run, weightless, withAbility, seated } from './arena.ts';
 import { openGame } from './bare-game.ts';
 import { flyBattle } from './campaign-player.ts';
 import { ability, readJson } from './helpers.ts';
@@ -31,7 +31,7 @@ const near = (a: number, b: number, off: number, what = '') => assert.ok(Math.ab
 
 /** Two ships after a convoy of side 1, with one ship to escort it. Nobody is hurt, unless they are to be. */
 function battle(count = 3, { seed = 2, theirs = [B], ours = [A, B], spec = campaign.convoys } = {}): World {
-  const teamFleets = [ours, theirs], w = new World(weightless, starters(teamFleets, SIDES), { seed, sides: SIDES, teamFleets, convoy: { side: 1, count, spec } });
+  const teamFleets = [ours, theirs], w = new World(weightless, teamSeats(teamFleets, SIDES), { seed, teamFleets, convoy: { side: 1, count, spec } });
   for (const s of w.ships) s.invuln = 9999;
   return w;
 }
@@ -75,7 +75,7 @@ test('a transport whose engines are shot out is stopped, and leaves through a ga
 
 test('every ship can hurt a transport, and an escort\'s own weapons do nothing to it', () => {
   for (const side of [0, 1]) for (const cfg of ships) {
-    const w = new World(weightless, [cfg, cfg], { seed: 1, sides: [0, 1], convoy: { side: 1, count: 1, spec: { ...spec, hp: 1000, first: 0, speed: 1 } } });
+    const w = new World(weightless, seated([cfg, cfg], { sides: [0, 1] }), { seed: 1, convoy: { side: 1, count: 1, spec: { ...spec, hp: 1000, first: 0, speed: 1 } } });
     run(w, 0.1);
     const [t] = w.transports, me = w.ships[side], pilot = new AIPilot(w, w.ships[0], 'hard');
     Object.assign(w.ships[1 - side], { x: t.x + 2000, y: -t.y, vx: 0, vy: 0 });
@@ -128,7 +128,7 @@ test('claws, light walls, drones and gates know a transport as they do a platfor
 test('a swarmer goes off on an enemy\'s transport, and not on one of its own side\'s', () => {
   const hive = byId('hive_kraken');
   for (const side of [0, 1]) {
-    const w = new World(weightless, [hive, hive], { seed: 1, sides: [0, 1], convoy: { side: 1, count: 1, spec: { ...spec, first: 0, speed: 1, hp: 100 } } });
+    const w = new World(weightless, seated([hive, hive], { sides: [0, 1] }), { seed: 1, convoy: { side: 1, count: 1, spec: { ...spec, first: 0, speed: 1, hp: 100 } } });
     for (const s of w.ships) s.invuln = 9999;
     run(w, 0.1);
     const [t] = w.transports, me = w.ships[side], other = w.ships[1 - side], slot = hive.primary?.type === 'summon' ? 'primary' : 'secondary';
@@ -213,7 +213,7 @@ test('a computer pilot foresees that its lightning arcs on to a transport', () =
 
 test('a computer pilot aims its bomb at a transport as one that doesn\'t fall', () => {
   const rules = { ...weightless, physics: { ...weightless.physics, gravitationalConstant: 1e9 } }, trips = [false, true].map((transport) => {
-    const w = new World(rules, [byId('nova_ascendant'), B], { seed: 1, sides: [0, 1], convoy: { side: 1, count: 1, spec: { ...spec, first: 0, speed: 1 } } });
+    const w = new World(rules, seated([byId('nova_ascendant'), B], { sides: [0, 1] }), { seed: 1, convoy: { side: 1, count: 1, spec: { ...spec, first: 0, speed: 1 } } });
     run(w, 0.1);
     const [t] = w.transports, [me] = w.ships, bomb = { ...ability(me.cfg, 'secondary', 'projectile'), gravity: false }, pilot = new AIPilot(w, me, 'hard');
     w.arena.place(me, t.x - 500, t.y);
@@ -226,7 +226,7 @@ test('a computer pilot aims its bomb at a transport as one that doesn\'t fall', 
 
 test('a chain reaction goes on from a transport that it stops', () => {
   const lost = [1, 1000].map((hp) => {
-    const w = new World(weightless, [byId('formic_breaker'), byId('basilica_dreadnought')], { seed: 1, sides: [0, 1], convoy: { side: 1, count: 1, spec: { ...spec, first: 0, speed: 1, hp } } });
+    const w = new World(weightless, seated([byId('formic_breaker'), byId('basilica_dreadnought')], { sides: [0, 1] }), { seed: 1, convoy: { side: 1, count: 1, spec: { ...spec, first: 0, speed: 1, hp } } });
     run(w, 2);
     const [t] = w.transports, [me, foe] = w.ships, away = Math.sign(t.y);
     w.useAbility(me, 'secondary');
@@ -312,11 +312,11 @@ test('the text over the fight counts them, until it is over', () => {
 });
 
 test('it plays the same from a snapshot, and in a replay after going back in it', () => {
-  const options = { sides: SIDES, teamFleets: [[A, B], [B]], convoy: { side: 1, count: 3, spec } };
-  const setup = { game: calm, ships: starters(options.teamFleets, SIDES), humans: SIDES.map(() => true), options };
-  const w = new World(calm, setup.ships, { ...options, seed: 4 }), recording = new Recording(setup, w), hashes: number[] = [];
+  const options = { teamFleets: [[A, B], [B]], convoy: { side: 1, count: 3, spec } };
+  const setup = { game: calm, seats: teamSeats(options.teamFleets, SIDES).map((s) => ({ ...s, human: true })), options };
+  const w = new World(calm, setup.seats, { ...options, seed: 4 }), recording = new Recording(setup, w), hashes: number[] = [];
   // (What pilots did in the same fight. They draw from its random numbers, which a snapshot would not know of.)
-  const flown = new World(calm, setup.ships, { ...options, seed: 4 }), pilots = flown.ships.map((s) => new AIPilot(flown, s, 'hard'));
+  const flown = new World(calm, setup.seats, { ...options, seed: 4 }), pilots = flown.ships.map((s) => new AIPilot(flown, s, 'hard'));
   let other: World | null = null;
   while (!w.over && w.time < 90) {
     const inputs = pilots.map((p) => p.update());
@@ -325,7 +325,7 @@ test('it plays the same from a snapshot, and in a replay after going back in it'
     w.step(inputs);
     other?.step(inputs);
     hashes.push(hashWorld(w));
-    if (!other && w.transports.length === 2) loadWorld(other = new World(calm, setup.ships, { ...options, seed: 4 }), JSON.parse(JSON.stringify(saveWorld(w))));
+    if (!other && w.transports.length === 2) loadWorld(other = new World(calm, setup.seats, { ...options, seed: 4 }), JSON.parse(JSON.stringify(saveWorld(w))));
     if (other) assert.equal(hashWorld(other), hashes.at(-1), `snapshot at ${w.time}`);
   }
   assert.ok(w.over && other && w.convoys[0].caught);
