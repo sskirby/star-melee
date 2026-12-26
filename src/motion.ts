@@ -125,13 +125,15 @@ export function timeOfClosestApproach(dx: number, dy: number, rvx: number, rvy: 
 /**
  * Seconds until something that leaves now, straight and at `speed`, can meet a target that keeps going straight:
  * (dx, dy) is the arrow to it now and (rvx, rvy) its velocity, less what the thing that leaves already has of its own.
- * For one that is never caught, the time to where it is now.
+ * It starts `ahead` of us on its way, as a shot does from a muzzle. For a target that is never caught, the time to where it is now.
  */
-export function timeToMeet(dx: number, dy: number, rvx: number, rvy: number, speed: number): number {
-  // |d + rv t| = speed t: a t^2 + 2 b t + c = 0, of which this is the first root to come, if any does.
-  const a = rvx * rvx + rvy * rvy - speed * speed, b = dx * rvx + dy * rvy, c = dx * dx + dy * dy;
+export function timeToMeet(dx: number, dy: number, rvx: number, rvy: number, speed: number, ahead = 0): number {
+  const c = dx * dx + dy * dy - ahead * ahead;
+  if (c <= 0) return 0; // it is at the muzzle already
+  // |d + rv t| = ahead + speed t: a t^2 + 2 b t + c = 0, of which this is the first root to come, if any does.
+  const a = rvx * rvx + rvy * rvy - speed * speed, b = dx * rvx + dy * rvy - ahead * speed;
   const root = b * b - a * c, t = root < 0 ? -1 : c / (Math.sqrt(root) - b);
-  return t >= 0 && t < Infinity ? t : Math.sqrt(c) / speed;
+  return t >= 0 && t < Infinity ? t : (hypot(dx, dy) - ahead) / speed;
 }
 
 /** How far apart those two things will be `seconds` from now. */

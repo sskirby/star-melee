@@ -3,13 +3,14 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { AIPilot } from '../src/ai.ts';
 import { World } from '../src/sim.ts';
-import { timeToMeet } from '../src/motion.ts';
+import { separationAfter, timeOfClosestApproach, timeToMeet } from '../src/motion.ts';
 import { hashWorld } from '../src/netstate.ts';
 import type { Skill } from '../src/skill.ts';
 import { byId, config, still, weightless, withAbility, seated } from './arena.ts';
 import { ability } from './helpers.ts';
 import { radians } from '../src/angles.ts';
-import type { GameConfig, SkillLevel } from '../src/types.ts';
+import { fireProjectiles } from '../src/sim/projectiles.ts';
+import type { GameConfig, ShipConfig, SkillLevel, Slot } from '../src/types.ts';
 
 /** `still` with one level changed. */
 const rules = (easy: Partial<SkillLevel>): GameConfig => {
@@ -181,53 +182,80 @@ test('a pilot that spares its energy still lets the rocks on its claw fly, as th
 });
 
 /** Two ships in open space, the first about to be flown by a pilot of this level, the other `distance` to its right and flying at (vx, vy). */
-function chase(id: string, distance: number, vx: number, vy: number, skill: Skill) {
-  const w = new World(weightless, [byId(id), byId('ravager_hulk')], { seed: 1 }), [s, t] = w.ships;
+function chase(ship: ShipConfig, distance: number, [vx, vy]: [number, number], skill: Skill) {
+  const w = new World(weightless, [ship, byId('ravager_hulk')], { seed: 1 }), [s, t] = w.ships;
   Object.assign(s, { x: 300, y: 300, vx: 0, vy: 0, angle: radians(0) });
   w.arena.placeFrom(t, s, radians(0), distance);
   Object.assign(t, { vx, vy });
   const pilot = new AIPilot(w, s, skill);
-  pilot.aimError = radians(0);
+  pilot.level = { ...pilot.level, aimErrorMultiplier: 0 };
   return { w, s, t, pilot };
 }
 
 test('a hard pilot\'s shot meets a target that flies away or comes nearer, where a normal one\'s goes by', () => {
-  /** How near the middle of the target the first shot of the main gun passes, if it is fired where the pilot points. */
-  const passes = (vx: number, vy: number, skill: Skill) => {
-    const { w, s, t, pilot } = chase('red_marlin', 350, vx, vy, skill), gun = ability(s.cfg, 'primary', 'projectile');
+  /** How near the middle of the target the shot of this gun passes, as the world flies it, if it is fired where the pilot points. */
+  const passes = (skill: Skill, ship: ShipConfig, slot: Slot, distance: number, target: [number, number], [vx, vy] = [0, 0]) => {
+    const { w, s, t, pilot } = chase(ship, distance, target, skill), gun = ability(s.cfg, slot, 'projectile');
+    Object.assign(s, { vx, vy });
     s.angle = pilot.leadFor(gun, t);
-    const shot = { ...w.arena.pointFrom(s, s.angle, 0), vx: gun.speed * Math.cos(s.angle), vy: gun.speed * Math.sin(s.angle) };
+    t.r = 0; // (so that it flies on)
+    fireProjectiles(w, s, gun);
+    const [shot] = w.projectiles;
     let near = Infinity;
-    for (let i = 0; i < gun.lifetime * 100; i++) {
-      near = Math.min(near, w.arena.distance(shot, t));
-      for (const o of [shot, t]) w.arena.shift(o, o.vx / 100, o.vy / 100);
+    for (; w.projectiles.includes(shot); w.step([{}, {}])) {
+      const dx = w.arena.dx(shot, t), dy = w.arena.dy(shot, t), rvx = t.vx - shot.vx, rvy = t.vy - shot.vy;
+      near = Math.min(near, separationAfter(dx, dy, rvx, rvy, Math.min(w.dt, Math.max(0, timeOfClosestApproach(dx, dy, rvx, rvy)))));
     }
     return near;
   };
-  for (const [vx, vy] of [[200, 200], [-200, 250]]) {
-    assert.ok(passes(vx, vy, 'hard') < 6, `hard ${passes(vx, vy, 'hard')}`);
-    assert.ok(passes(vx, vy, 'normal') > 25, `normal ${passes(vx, vy, 'normal')}`);
+  const single = (id: string, slot: Slot = 'primary', patch: object = {}) => withAbility(id, slot, { count: 1, jitter: 0, ...patch });
+  const cases: [string, ...Parameters<typeof passes> extends [Skill, ...infer R] ? R : never][] = [
+    ['flies away', single('red_marlin'), 'primary', 350, [200, 200]],
+    ['comes nearer', single('red_marlin'), 'primary', 350, [-200, 250]],
+    ['from a long hull', single('dominion_wedge'), 'primary', 300, [100, 280]],
+    ['faster than anything can fly', single('torch_corvette', 'secondary'), 'secondary', 1000, [0, 200], [250, 200]],
+    ['with half our speed', single('red_marlin', 'primary', { inheritFraction: 0.5 }), 'primary', 350, [0, 0], [0, 260]],
+  ];
+  for (const [what, ...shot] of cases) {
+    const hard = passes('hard', ...shot), normal = passes('normal', ...shot);
+    assert.ok(hard < 8, `${what}: hard ${hard}`);
+    assert.ok(normal > 12, `${what}: normal ${normal}`);
   }
 });
 
 test('a hard pilot fires its second gun by that gun\'s own lead, a normal one by the lead of its main gun', () => {
   // The claw flies at 900, the main gun's shots at 600.
-  const throws = (skill: Skill, aimedFor: 'primary' | 'secondary') => {
-    const { s, t, pilot } = chase('scrap_krusha', 300, 0, 300, skill);
+  const throws = (skill: Skill, aimedFor: Slot, patch: object = {}) => {
+    const { s, t, pilot } = chase(withAbility('scrap_krusha', 'secondary', patch), 300, [0, 300], skill);
     s.angle = pilot.leadFor(s.cfg[aimedFor], t);
-    pilot.aimError = radians(0);
-    pilot.level = { ...pilot.level, aimErrorMultiplier: 0 };
     return pilot.think().secondary;
   };
   assert.deepEqual([throws('hard', 'primary'), throws('hard', 'secondary')], [false, true]);
   assert.deepEqual([throws('normal', 'primary'), throws('normal', 'secondary')], [true, false]);
+  // Guns to the sides have no lead of their own to point the nose by.
+  assert.deepEqual([throws('hard', 'primary', { sides: [0, 180] }), throws('hard', 'secondary', { sides: [0, 180] })], [true, false]);
 });
 
-test('the time to meet a target: head on, in pursuit, across, and one that is never caught', () => {
+test('a hard pilot turns its second gun to an enemy out of reach of its main gun, with the energy to fire it', () => {
+  // Its beam reaches 400, the disruptor further.
+  const turns = (skill: Skill, distance: number, energy = 30) => {
+    const { s, t, pilot } = chase(byId('formic_breaker'), distance, [0, 200], skill);
+    Object.assign(s, { energy, angle: pilot.leadFor(s.cfg.secondary, t) });
+    const { left, right, secondary } = pilot.think();
+    return { turns: !!(left || right), secondary };
+  };
+  assert.deepEqual(turns('hard', 600), { turns: false, secondary: true });
+  assert.deepEqual(turns('normal', 600), { turns: true, secondary: false });
+  assert.deepEqual(turns('hard', 600, 5), { turns: true, secondary: false }, 'without the energy');
+  assert.equal(turns('hard', 300).turns, true, 'in reach of its beam');
+});
+
+test('the time to meet a target: head on, in pursuit, across, from a muzzle, and one that is never caught', () => {
   assert.equal(timeToMeet(100, 0, -50, 0, 50), 1);
   assert.equal(timeToMeet(100, 0, 50, 0, 100), 2);
   assert.equal(timeToMeet(40, 0, 0, 30, 50), 1);
+  assert.equal(timeToMeet(100, 0, 50, 0, 100, 20), 1.6);
   assert.equal(timeToMeet(100, 0, -150, 0, 50), 0.5, 'faster than the shot, but on its way here');
   for (const speed of [50, 49]) assert.equal(timeToMeet(100, 0, 50, 0, speed), 100 / speed, 'as if it stood still');
-  assert.equal(timeToMeet(0, 0, 10, 0, 50), 0);
+  for (const near of [0, 10]) assert.equal(timeToMeet(near, 0, 10, 0, 50, 10), 0, 'at the muzzle already');
 });

@@ -15,8 +15,8 @@ const quality = (level: 'high' | 'low') => ({
 const skillLevel = (level: 'easy' | 'hard') => ({
   [`ai.skillLevels.${level}.reactionTimeMultiplier`]: `ai.reactionTime is multiplied by this. Well above 1, a ship that turns fast swings past its target and wobbles.`,
   [`ai.skillLevels.${level}.aimErrorMultiplier`]: `ai.aimErrorDegrees is multiplied by this.`,
-  [`ai.skillLevels.${level}.energyShare`]: `The share of the energy its battery takes in that it lets itself use, from 0 to 1. Below 1 it attacks in bursts and holds its fire in between, and meanwhile doesn\'t shield or dodge shots, though it still uses abilities that get it clear of the central body, its hazards and asteroids. It never makes up for more than half a battery, so a beam that takes the whole battery goes over the share. This weakens every ship; the other two do little to ships with homing shots or drones.`,
-  [`ai.skillLevels.${level}.leadsExactly`]: `true: it aims every gun at where its shot and the target will really meet. false: it goes by how long a shot takes to where the target is now, which falls short of one that flies away, and fires its second gun by the aim of its first.`,
+  [`ai.skillLevels.${level}.energyShare`]: `The share of the energy its battery takes in that it lets itself use, from 0 to 1. Below 1 it attacks in bursts and holds its fire in between, and meanwhile doesn\'t shield or dodge shots, though it still uses abilities that get it clear of the central body, its hazards and asteroids. It never makes up for more than half a battery, so a beam that takes the whole battery goes over the share. This weakens every ship; slower and worse aim do little to ships with homing shots or drones.`,
+  [`ai.skillLevels.${level}.leadsExactly`]: `true: it aims each gun at where its shot and the target will meet, if both fly straight on (homing shots aside), and turns to a second gun that reaches the target when its main gun doesn't. false: it goes by how long a shot takes to where the target is now, which falls short of one that flies away, and fires most second guns by the aim of the first.`,
 });
 
 export const GAME_DOCS: FileDocs = {

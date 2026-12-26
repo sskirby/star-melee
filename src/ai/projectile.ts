@@ -3,7 +3,7 @@
 import { clamp } from '../util.ts';
 import { degrees, fromDegrees, normAngle, QUARTER_TURN, toRadians, within, type Degrees, type Radians } from '../angles.ts';
 import type { Ship, Point, Projectile } from '../sim.ts';
-import type { ProjectileAbility, Slot } from '../types.ts';
+import type { Ability, ProjectileAbility, Slot } from '../types.ts';
 import type { Moving } from '../entities.ts';
 import { abilityOfType } from '../abilities/index.ts';
 import { goesAllRound, proximityOf } from '../abilities/projectile.ts';
@@ -137,13 +137,14 @@ export function reached(pilot: AIPilot, shot: Projectile, ab: ProjectileAbility,
   return ab.well ? past && !within(normAngle(arena.bearing(shot, target) - courseOf(shot)), QUARTER_TURN) : !!ab.zone && past;
 }
 
-/**
- * How far this gun is from where it should point. The nose is turned for one weapon only: a level that leads exactly works out
- * the other's lead too, as its shots may be slower or faster.
- */
+/** Does this pilot lead with this gun by itself, whatever its nose is turned for? Only at a level that leads exactly, and for a gun that has to be pointed. (A storm's lead is every level's: Situation.stormOff.) */
+export function hasOwnLead(pilot: AIPilot, ab: Ability | undefined): ab is ProjectileAbility {
+  return pilot.level.leadsExactly && ab?.type === 'projectile' && !ab.homing && !ab.sides?.length && !ab.holdCharge && !ab.zone && !ab.orbit && !ab.aimsItself && !ab.triggerRadius && ab.spawnAt !== 'enemy' && !goesAllRound(ab);
+}
+
+/** How far this gun is from where it should point: from its own lead, as its shots may be slower or faster than those of the weapon that the nose is turned for, or else from that one's. */
 function shotOff(pilot: AIPilot, ab: ProjectileAbility, sit: Situation): Radians {
-  if (!pilot.level.leadsExactly || !sit.target || ab.sides?.length) return sit.aimOff;
-  return normAngle(pilot.leadFor(ab, sit.target) - pilot.ship.angle);
+  return sit.target && hasOwnLead(pilot, ab) ? normAngle(pilot.leadFor(ab, sit.target) - pilot.ship.angle) : sit.aimOff;
 }
 
 /** Are we on our way in, to change there to a mode that hits harder? */
