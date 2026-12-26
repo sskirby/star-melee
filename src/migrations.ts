@@ -473,6 +473,18 @@ export const MIGRATIONS: Migration[] = [
     note: 'the campaign\'s freed planets give metal too and fewer people, and patrols and raiders more metal',
     run: (m) => m.transform('config/campaign.json', 'places', (places) => (Array.isArray(places) ? places.map(newPay) : places)),
   },
+  {
+    note: 'the campaign\'s meteor shower gets worse and worse (setting.storm)',
+    run: (m) => m.transform('config/campaign.json', 'quests.list', (list) => (Array.isArray(list) ? list.map(withStorm) : list)),
+  },
+  {
+    note: 'the campaign\'s quests pay more than a battle does',
+    run: (m) => m.transform('config/campaign.json', 'quests.list', (list) => (Array.isArray(list) ? list.map(withMorePay) : list)),
+  },
+  {
+    note: 'the campaign has a quest to protect a ship from rocks',
+    run: (m) => m.transform('config/campaign.json', 'quests.list', (list) => (!Array.isArray(list) || list.some((q) => isObj(q) && q.id === 'cold-start') ? list : [...list, COLD_START])),
+  },
 ];
 
 export const CONFIG_VERSION = 1 + MIGRATIONS.length;
@@ -610,6 +622,51 @@ const SHOWER_SEASON: Json = {
   gives: { crew: 30 },
   failed: 'Nobody answers from the shower any more.',
 };
+
+/** For migration 38: the quest in a shower gets the storm, unless the player had changed that battle's arena. (Power-ups came to it later.) */
+function withStorm(quest: Json): Json {
+  if (!isObj(quest) || quest.id !== 'shower-season' || !Array.isArray(quest.steps)) return quest;
+  const steps = quest.steps.map((step) => {
+    if (!isObj(step) || !isObj(step.fight) || !isObj(step.fight.guards)) return step;
+    const { fight } = step, { guards } = step.fight, { setting } = guards;
+    if (!isObj(setting) || setting.shower !== true || setting.asteroids !== 2 || Object.keys(setting).some((k) => !['shower', 'asteroids', 'powerUps'].includes(k))) return step;
+    return { ...step, fight: { ...fight, guards: { ...guards, setting: { ...setting, storm: { seconds: 45, asteroids: 8, speed: 2.2, boulders: { share: 0.1, radius: [50, 75] } } } } } };
+  });
+  return { ...quest, steps };
+}
+
+/** What the quests paid until then and what they pay since, at their end, or for each way to end them in turn. */
+const QUEST_PAY: Record<string, [before: Record<string, Json>, since: Record<string, Json>][]> = {
+  'last-duel': [[{ ship: true }, { ship: true, metal: 30 }], [{ blueprint: true }, { blueprint: true, metal: 30 }]],
+  'borrowed-wings': [[{ ship: true }, { ship: true, metal: 25 }]],
+  lifeboat: [[{ crew: 30 }, { crew: 40, metal: 40 }], [{ crew: 5, improvements: 1 }, { crew: 5, metal: 40, improvements: 1 }]],
+  'trojan-freighter': [[{ weakens: 0.5 }, { weakens: 0.5, metal: 60 }]],
+  'smugglers-run': [[{ metal: 45 }, { metal: 80 }], [{ blueprints: 1, alarm: 2 }, { blueprints: 2, alarm: 2 }]],
+  'old-friends': [[{ ship: true }, { ship: true, metal: 35 }]],
+  'shower-season': [[{ crew: 30 }, { crew: 30, metal: 45 }]],
+  egg: [[{ ship: true }, { ship: true, metal: 45 }]],
+  'improbable-cargo': [[{ blueprint: true }, { blueprint: true, metal: 45 }]],
+  tournament: [[{ refits: 1 }, { refits: 1, metal: 30 }]],
+  'ghost-signal': [[{ rareImprovements: 1 }, { rareImprovements: 1, metal: 50 }]],
+  'tow-job': [[{ ship: true }, { ship: true, metal: 35 }]],
+};
+
+const PLANS_TEXT = 'Plans of a ship you can\'t build yet. The buyer won\'t be quiet about it: the alarm rises.';
+
+/** A quest with its new pay, except where the player has set another. */
+function withMorePay(quest: Json): Json {
+  if (!isObj(quest) || typeof quest.id !== 'string' || !Object.hasOwn(QUEST_PAY, quest.id)) return quest;
+  const pays = QUEST_PAY[quest.id];
+  const paid = (one: Json, i: number): Json => {
+    if (!isObj(one)) return one;
+    const { gives, text } = one, [before, since] = pays[i] ?? [];
+    if (!isObj(gives) || !before || Object.keys(before).length !== Object.keys(gives).length || Object.entries(before).some(([what, n]) => gives[what] !== n)) return one;
+    if (since.blueprints === 2 && text !== PLANS_TEXT) return one; // (one plan is what their own text speaks of)
+    return { ...one, gives: { ...since }, ...(since.blueprints === 2 ? { text: PLANS_TEXT.replace('a ship', 'ships') } : {}) };
+  };
+  const { steps } = quest;
+  return { ...paid(quest, 0) as Record<string, Json>, ...(Array.isArray(steps) ? { steps: steps.map((s) => (isObj(s) && Array.isArray(s.choose) ? { ...s, choose: s.choose.map(paid) } : s)) } : {}) };
+}
 
 /** The wreck to tow away, and the quest to save a ship that falls, as they came. */
 const TUG: Json = {
@@ -806,6 +863,18 @@ const GHOST_SIGNAL: Json = {
   steps: [{ text: 'Find the hex that the signal comes from, and go there. A reading tells how many hexes away it is, and takes the ark\'s work for a turn. It comes from where all your readings agree.', track: { distance: [5, 8] } }],
   gives: { rareImprovements: 1 },
   failed: 'The voice has got to zero.',
+};
+
+/** The quest of migration 40. */
+const COLD_START: Json = {
+  id: 'cold-start', name: 'Cold start', turns: 6,
+  text: '"Our jump drive takes a minute to power up, and we can\'t move until it has. Now there are rocks on their way to us. Can you keep them off?"',
+  steps: [
+    { text: 'Find the ship that is stuck.', go: { distance: [2, 4] } },
+    { text: 'Keep the rocks off the ship for 60 seconds, until its jump drive is ready. Shoot them, or knock them off their course. The paths of those that will hit it are marked, and how many seconds they take.', fight: { name: 'Keep the rocks off', guards: { ships: [0, 0], score: [14, 20], skill: 'normal', hazards: 'low', holdOut: { seconds: 60, first: 0, every: 0, toTheEnd: true }, ward: true, ambush: false, setting: { shower: true, asteroids: 1, powerUps: 1 } } } },
+  ],
+  gives: { metal: 60 },
+  failed: 'The ship never got to jump.',
 };
 
 /** The keys both players had until they could pick them. */

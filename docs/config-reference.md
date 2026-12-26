@@ -127,14 +127,16 @@ An instant beam along the ship's nose that hits the first thing in its way (or e
 | `damage` | `1` | Crew it kills on a hit. |
 | `range` | `250` | How far it reaches. |
 | `chargeTime` | `0` | Seconds it charges after the key press before it fires. |
-| `firesOnRelease` | `false` | Charges (for chargeTime) only while the key is held. Letting go fires it, or, before chargeTime is up, fires nothing. The energy goes evenly over the charge, so a short one costs little and holding a charged one nothing; with too little left the charge is lost. The other ability can be used meanwhile. |
+| `firesOnRelease` | `false` | Charges (for chargeTime) only while the key is held. Letting go fires it, or, before chargeTime is up, fires nothing. The energy goes evenly over the charge, so a short one costs little and holding a charged one nothing (but see glowCost); with too little left the charge is lost. The other ability can be used meanwhile. |
 | `glowRadius` | `0` | With chargeTime: the glow at the nose destroys every enemy shot and drone that touches it. It grows to this radius as the beam charges. 0 = only a light. |
+| `glowCost` | `0` | With glowRadius: energy the glow takes to destroy a shot, for each crew that its hit would have cost (corrosion included), or a drone, for each of its crew (a swarmer: for its damage). A shot that does no damage of its own, such as one that only opens a harmful cloud, counts as 1 crew, and one that takes several hits to shoot down costs this for each. Bombs and flak shells go off in the glow and cost nothing, and a ship behind a shield pays nothing. What there isn't the energy for gets through. With firesOnRelease, the glow of a beam that still charges can use up energy that the rest of the charge needs, and the charge is lost. 0 = free. |
 | `sweepArc` | `0` | Degrees the beam sweeps across over sweepTime, hitting each target once. 0 = a straight shot. |
 | `pierces` | `false` | Goes through everything in its path instead of stopping at the first hit. |
 | `crewStolen` | `0` | Crew the ship gains for each hit on an enemy ship (up to its maximum), unless a shield or invulnerability stops it. |
 | `energyDrain` | `0` | Energy the target ship loses on a hit, unless a shield or invulnerability stops it. |
 | `autoAim` |  | Fires at the nearest enemy shot, drone or ship in range, whichever way the ship faces. |
 | `everyShot` |  | With autoAim: fires a beam at every enemy shot in range at once, each for that shot alone, all for one energyCost. With no shots in range it fires one beam, at a drone or ship. |
+| `everyAsteroid` |  | With autoAim: also fires a beam at every asteroid in range, for the same energyCost, on top of whatever else it fires at. |
 | `status` |  | A status effect on enemy ships it hits: { kind, duration (s) }. kind "invert" swaps their left and right, "scramble" their two abilities too, "freeze" stops them turning, "shutdown" cuts all their controls. |
 | `chain` |  | Arcs on from the first thing it hits, whatever that is, to the nearest other target, and on from there: { jumps, range, rangeFactor }. range is how far the first arc leaps, from hull to hull; each one after it leaps rangeFactor times as far as the one before (0.5 halves it; unset, all leap as far). |
 | `duration` | `0.1` | Seconds the beam stays on screen (it hits only once). |
@@ -874,6 +876,22 @@ The campaign: an ark ship explores a map of hexes turn by turn, takes places fro
 | `tugs.fallsFrom` | As `height`, for a wreck that falls (50 or more, or it burns up at once). |
 | `tugs.drag` | How much of its speed a wreck that falls loses each second, while nobody tows it (0 to 1). The more, the sooner it is down. |
 | `tugs.color` | Colour of its lights and of the arrow to it. |
+| `wards` | A ship to protect until its jump drive is ready (quests.list[].steps[].fight.guards.ward), and the rocks that are on their way to it. |
+| `wards.ship` | The ship (id) that it looks like. It doesn't fly, and has no weapons. |
+| `wards.radius` | How big it is. |
+| `wards.hp` | How much damage it takes. Only rocks hurt it. |
+| `wards.height` | How far from the surface of the central body it is. |
+| `wards.damagePerRadius` | How much damage a rock does to it, for each unit of the rock's radius. The rock breaks up. |
+| `wards.rocks` | The rocks that are sent at it, one after another, besides those that are there anyway. None comes while there are 500 in all. |
+| `wards.rocks.first` | After how many seconds the first one comes in. |
+| `wards.rocks.every` | [at the start, near the end] how many seconds there are between them. |
+| `wards.rocks.away` | How far from it they come in. The further, the longer the warning. |
+| `wards.rocks.speed` | [min, max] how fast they are. |
+| `wards.rocks.radius` | [min, max] how big they are. |
+| `wards.rocks.boulders` | Some of them are boulders. |
+| `wards.rocks.boulders.share` | The share of them that are: 0.1 is one in ten. |
+| `wards.rocks.boulders.radius` | [min, max] how big a boulder is. |
+| `wards.color` | Colour of its ring, its bar and the arrow to it. |
 | `ambushes` | How ships that lie in wait come in (places[].options[].guards.ambush, terrain[].battle.ambush). |
 | `ambushes.after` | After how many seconds they come. |
 | `ambushes.warning` | How many of those their gates are open for everyone to see before that. |
@@ -951,10 +969,18 @@ The campaign: an ark ship explores a map of hexes turn by turn, takes places fro
 | `quests.list[].steps[].fight.guards.ambush` | They lie in wait: they come in after a while, through gates on both sides of the ark's ships (`ambushes`). Not with `holdOut`, a convoy or `tug`. |
 | `quests.list[].steps[].fight.guards.tug` | The battle is about a wreck (`tugs`): a ship hooks it on a line and tows it to a gate. Not with `holdOut` or a convoy. |
 | `quests.list[].steps[].fight.guards.tug.falls` | The wreck comes down on the central body, and only the player is after it: beating the guards doesn't end the battle. Otherwise each side has a gate, and the wreck is whose gate it goes through. Beating the others wins too. |
+| `quests.list[].steps[].fight.guards.ward` | There is a ship to protect (`wards`): rocks are on their way to it, and the battle is lost if it is. Needs `holdOut` with `toTheEnd`, which says how long. There may be no guards at all. |
 | `quests.list[].steps[].fight.guards.setting` | What is special about the arena. |
 | `quests.list[].steps[].fight.guards.setting.shower` | The rocks fly in from outside, all one way. |
 | `quests.list[].steps[].fight.guards.setting.asteroids` | How many times as many rocks there are. |
 | `quests.list[].steps[].fight.guards.setting.powerUps` | How many times as often power-ups come. |
+| `quests.list[].steps[].fight.guards.setting.storm` | A shower that gets worse, evenly, from the start of the battle: more rocks, faster ones, and boulders among them. Leave it out for rocks that stay as they are. |
+| `quests.list[].steps[].fight.guards.setting.storm.seconds` | How many seconds until it is at its worst. It stays so from then on. |
+| `quests.list[].steps[].fight.guards.setting.storm.asteroids` | How many times as many rocks there are by then as an arena usually has, whatever else brings more of them. Destroyed ones come back sooner too. (With asteroids.respawn off in game.json, no more rocks come.) |
+| `quests.list[].steps[].fight.guards.setting.storm.speed` | How many times as fast the rocks that arrive fly by then. |
+| `quests.list[].steps[].fight.guards.setting.storm.boulders` | Some of the rocks that arrive are boulders. |
+| `quests.list[].steps[].fight.guards.setting.storm.boulders.share` | The share of them that are by then, from none at the start: 0.1 is one in ten. |
+| `quests.list[].steps[].fight.guards.setting.storm.boulders.radius` | How big a boulder is: a [min, max] range of its radius. |
 | `quests.list[].steps[].fight.ship` | The ship that the quest is about is one of those to beat. |
 | `quests.list[].steps[].fight.fly` | Who fights for the ark: only the "first" ship of the fleet, or only the "ship" that the quest is about. All of the fleet, if left out. |
 | `quests.list[].steps[].fight.rounds` | More battles after the first, one by one, for the same ship: it gets no new crew between them, but the player can walk away with it. Only with `fly` "first". One battle, if left out. |

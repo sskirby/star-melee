@@ -35,6 +35,7 @@
     "chargeTime": 0.5,
     "firesOnRelease": true,
     "glowRadius": 26,
+    "glowCost": 2,
     "pierces": true
   },
   "secondary": {

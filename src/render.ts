@@ -38,6 +38,9 @@ import { rollTheme, type Theme } from './theme.ts';
 import { makeRng, type Rng } from './util.ts';
 import { Arena } from './arena.ts';
 import { abilityOfType } from './abilities/index.ts';
+import { markSpot, type MarkSpot, type Sides } from './rock-marks.ts';
+import { WardView } from './views/ward.ts';
+import type { Box } from './ui-layout.ts';
 import { follow, followWorld, heldBy, isCrowd, maxViewHeight, OwnView, screenSpots, wayOut, type Spot, type View } from './framing.ts';
 import { FULL_TURN, fromDegrees } from './angles.ts';
 import { fightColors } from './sides.ts';
@@ -175,6 +178,7 @@ export class Renderer {
   betweenSteps?: BetweenSteps;
   /** Entity id -> the view that draws it (src/views). */
   views = new Map<number, EntityView<Drawable>>();
+  private markSides: Sides = new WeakMap();
   /** Entity id -> what a thing its view fits is like (builtFrom, src/views/index.ts). */
   viewsBuiltFrom = new Map<number, string>();
   /** The world's `loads` when its views were last checked against it (refitViews). */
@@ -359,8 +363,8 @@ export class Renderer {
   }
 
   /** What is out of view and pointed to from the edge of the screen, and which way it is: a power-up, one that was sent before others, the transport that is furthest on its way (unless another is in view), and each ship (`player`), unless it is cloaked, or lost. */
-  outOfView(world: World): { player?: number; what?: PowerUpKind; transport?: Color; wayOut?: number; wreck?: Color; goal?: number; way: Point }[] {
-    const pointed: { player?: number; what?: PowerUpKind; transport?: Color; wayOut?: number; wreck?: Color; goal?: number; thing: Point & { r: number } }[] = world.powerUps.toSorted((a, b) => Number(!!b.sent) - Number(!!a.sent)).map((thing) => ({ what: thing.what, thing }));
+  outOfView(world: World): { player?: number; what?: PowerUpKind; transport?: Color; wayOut?: number; wreck?: Color; ward?: Color; goal?: number; way: Point }[] {
+    const pointed: { player?: number; what?: PowerUpKind; transport?: Color; wayOut?: number; wreck?: Color; ward?: Color; goal?: number; thing: Point & { r: number } }[] = world.powerUps.toSorted((a, b) => Number(!!b.sent) - Number(!!a.sent)).map((thing) => ({ what: thing.what, thing }));
     for (const s of world.ships) if (s.alive && (s.cloak <= 0 || this.revealCloaked.has(s.id))) pointed.push({ player: s.player, thing: s });
     const out = (thing: Point & { r: number }) => wayOut(this.arena, this.view, window.innerWidth, window.innerHeight, thing);
     const [lead] = world.transports.toSorted((a, b) => b.gone - a.gone);
@@ -371,11 +375,20 @@ export class Renderer {
       // (Whoever tows it is shown the way to go, unless that is out.)
       else if (world.leaving !== ours.side) for (const g of world.gates) if (g.goal && world.sides[g.player] === ours.side) pointed.push({ goal: g.player, thing: g });
     }
+    for (const w of world.wards) pointed.push({ ward: w.spec.color, thing: w });
     for (const g of world.gates) if (g.exit && world.endTimer === null) pointed.push({ wayOut: g.player, thing: g });
     return pointed.flatMap(({ thing, ...of }) => {
       const way = out(thing);
       return way ? [{ ...of, way }] : [];
     }).filter(({ what }, i, all) => !what || i === all.findIndex((p) => p.what)); // (there is one arrow for them)
+  }
+
+  /** The rocks that will hit a ship to protect: how many seconds each still takes, and where to write that (src/rock-marks.ts), clear of what is `taken`. */
+  rockMarks(world: World, taken: () => readonly Box[]): (MarkSpot & { seconds: number })[] {
+    const [ward] = world.wards, view = ward && this.views.get(ward.id);
+    if (!(view instanceof WardView) || !view.rocks.length) return [];
+    const boxes = taken();
+    return view.marked(world).flatMap((one) => { const spot = markSpot(this.arena, this.view, one, window.innerWidth, window.innerHeight, boxes, this.markSides); return spot ? [{ ...spot, seconds: one.seconds }] : []; });
   }
 
   /** Largest visible height that never shows more than one copy of the arena. */

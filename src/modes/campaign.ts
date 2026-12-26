@@ -35,6 +35,7 @@ const shipToBuild = (action: `build ${string}`): string => action.slice('build '
 export interface TakeOver { player: number; from: number; seat: number; since: number; until: number | null }
 
 export class CampaignMode extends GameMode {
+  readonly id = 'campaign';
   /** The campaign being played: its map is on screen (MatchFlow.choosing), or a battle of it or that one's result. */
   run: Campaign | null = null;
   /** The campaign to go on with, played or not: the one this browser keeps. */
@@ -410,8 +411,9 @@ export class CampaignMode extends GameMode {
   }
 
   winners(): number[] {
-    const { over } = this.run!.state;
-    return over ? [over === 'won' ? 0 : 1] : this.game.world?.winners() ?? [];
+    const { over } = this.run!.state, { world } = this.game;
+    if (over) return [over === 'won' ? 0 : 1];
+    return world?.ward && !world.held ? [-1] : world?.winners() ?? []; // (a ship lost to the rocks is no draw, though nobody else was there)
   }
 
   shipsToStart(): ShipConfig[] { return this.kept?.wing ?? []; }

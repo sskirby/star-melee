@@ -12,8 +12,8 @@ import type { EntityView, ViewHost } from './view.ts';
 /** How many specks of matter fall into a gravity well per second. */
 const INFALL_RATE = 120;
 
-/** How much of a timed field's life is left: 1 when new, 0 at the end. */
-function lifeLeft(e: { t: number; duration: number }): number {
+/** How much of a timed field's life is over: 0 when new, 1 at the end. */
+function lifeSpent(e: { t: number; duration: number }): number {
   return 1 - Math.max(0, e.t / e.duration);
 }
 
@@ -31,7 +31,7 @@ export class WellView implements EntityView<Well> {
   }
 
   update(e: Well, world: World, frameDt: number): void {
-    this.field.update(world.time, lifeLeft(e));
+    this.field.update(world.time, lifeSpent(e));
     for (let n = this.infall.due(INFALL_RATE, frameDt); n > 0; n--) this.infallingSpeck(e);
   }
 
@@ -58,7 +58,7 @@ export class StormView implements EntityView<Zone> {
     host.root.add(this.obj);
   }
 
-  update(e: Zone, world: World): void { this.field.update(world.time, lifeLeft(e)); }
+  update(e: Zone, world: World): void { this.field.update(world.time, lifeSpent(e)); }
 
   dispose(): void { this.field.dispose(); }
 }
@@ -74,7 +74,7 @@ export class FlakView implements EntityView<Zone> {
   }
 
   /** Posed by the cloud's own age, not the match clock (see flakView). */
-  update(e: Zone): void { this.field.update(e.duration - e.t, lifeLeft(e)); }
+  update(e: Zone): void { this.field.update(e.duration - e.t, lifeSpent(e)); }
 
   dispose(): void { this.field.dispose(); }
 }
@@ -90,7 +90,7 @@ export class FireView implements EntityView<Zone> {
     host.root.add(this.obj);
   }
 
-  update(e: Zone): void { this.field.update(e.duration - e.t, lifeLeft(e)); }
+  update(e: Zone): void { this.field.update(e.duration - e.t, lifeSpent(e)); }
 
   dispose(): void { this.field.dispose(); }
 }
@@ -106,7 +106,7 @@ export class TearView implements EntityView<Zone> {
     host.root.add(this.obj);
   }
 
-  update(e: Zone, world: World): void { this.field.update(world.time, lifeLeft(e)); }
+  update(e: Zone, world: World): void { this.field.update(world.time, lifeSpent(e)); }
 
   dispose(): void { this.field.dispose(); }
 }
@@ -122,7 +122,7 @@ export class FoldView implements EntityView<Zone> {
     host.root.add(this.obj);
   }
 
-  update(e: Zone, world: World): void { this.field.update(world.time, lifeLeft(e)); }
+  update(e: Zone, world: World): void { this.field.update(world.time, lifeSpent(e)); }
 
   dispose(): void { this.field.dispose(); }
 }

@@ -190,6 +190,7 @@ export function upgraded(ship: FittedShip, m: UpgradeStats): FittedShip {
 function cheaper(ab: Ability, by: number): Ability {
   const energyCost = ab.energyCost * by;
   if (ab.type === 'channel') return { ...ab, energyCost, drainPerSecond: ab.drainPerSecond * by };
+  if (ab.type === 'beam') return { ...ab, energyCost, glowCost: ab.glowCost * by };
   if (ab.type !== 'projectile') return { ...ab, energyCost };
   const { holdCharge, returns } = ab;
   return {

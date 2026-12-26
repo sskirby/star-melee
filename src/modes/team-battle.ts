@@ -8,6 +8,7 @@ import type { ShipConfig } from '../types.ts';
 import { GameMode } from './mode.ts';
 
 export class TeamBattleMode extends GameMode {
+  readonly id = 'team';
   /** The battle on screen, or whose result is. */
   match: TeamMatch | null = null;
   private seed?: number;

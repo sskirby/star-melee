@@ -181,6 +181,16 @@ test('nor is the mine that a ship lays', () => {
   assert.equal(laid.alive, false);
 });
 
+test('a computer pilot with lasers that aim themselves waits until they reach a mine, whatever else is in range', () => {
+  const w = field(1, { a: byId('nova_ascendant') }), [m] = w.mines, [me] = w.ships, { range } = ability(me.cfg, 'primary', 'beam');
+  const fires = (away: number) => {
+    w.arena.place(me, m.x - away, m.y);
+    Object.assign(me, { vx: 200, vy: 0, angle: radians(0) });
+    return new AIPilot(w, me, 'hard').avoidAsteroids({ danger: false } as Parameters<AIPilot['avoidAsteroids']>[0], { heading: null, thrust: false });
+  };
+  assert.deepEqual([fires(range + m.r + 5), fires(range + m.r - 5)], [false, true]);
+});
+
 test('a computer pilot flies round a mine, not only past it', () => {
   const w = field(1, { change: { trigger: 70 as MineConfig['trigger'] } }), [m] = w.mines, [me, foe] = w.ships, pilot = new AIPilot(w, me, 'hard');
   w.arena.place(foe, m.x + 1500, m.y + 800);

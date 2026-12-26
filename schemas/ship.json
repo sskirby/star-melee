@@ -793,6 +793,9 @@
     "glowRadius": {
      "$ref": "#/definitions/NonNegative"
     },
+    "glowCost": {
+     "$ref": "#/definitions/NonNegative"
+    },
     "sweepArc": {
      "$ref": "#/definitions/Degrees"
     },
@@ -840,6 +843,9 @@
      "type": "boolean"
     },
     "everyShot": {
+     "type": "boolean"
+    },
+    "everyAsteroid": {
      "type": "boolean"
     },
     "look": {

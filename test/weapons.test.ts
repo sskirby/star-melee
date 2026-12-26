@@ -10,8 +10,9 @@ import { subvertShot } from '../src/sim/abilities.ts';
 import { applyStatus } from '../src/sim/ships.ts';
 import { World } from '../src/sim.ts';
 import type { Ship, SimEvent } from '../src/sim.ts';
+import type { Asteroid } from '../src/entities.ts';
 import { hashWorld, loadWorld, saveWorld } from '../src/netstate.ts';
-import type { Ability, Input, ShipConfig, Slot } from '../src/types.ts';
+import type { Ability, Input, ProjectileAbility, ShipConfig, Slot } from '../src/types.ts';
 import { courseOf } from '../src/motion.ts';
 import { goesAllRound } from '../src/abilities/projectile.ts';
 import { shootDown, spawnProjectile } from '../src/sim/projectiles.ts';
@@ -79,14 +80,14 @@ test('a lance takes its energy evenly over the charge, and none once it is charg
 });
 
 test('a short press of a lance stops a shot for a little energy, though it could not pay for the beam', () => {
-  const { w, s, t, ab, holds } = lanceWith(4);
+  const { w, s, t, ab, holds } = lanceWith(6);
   w.useAbility(t, 'primary');
   const [shot] = w.projectiles;
   Object.assign(shot, { x: s.x + s.r * 1.1, y: s.y + 14 /* from a gun on a wing */, vx: 0, vy: 0 });
   holds(0.05);
   w.step([{}]);
   assert.deepEqual([shot.alive, s.crew, s.charging], [false, s.cfg.crew, null]);
-  assert.ok(s.energy > 4 - ab.energyCost * 0.12, `${s.energy} left`);
+  assert.ok(s.energy > 6 - ab.energyCost * 0.12 - ab.glowCost * shot.damage, `${s.energy} left`);
 });
 
 test('a charge that runs the battery dry is lost, and a key still held starts another only with the energy for all of it', () => {
@@ -157,6 +158,7 @@ test('the glow of a charging lance destroys the enemy shots, missiles and drones
   /** How many shots and drones are left of these, put down level with the glow's middle and this far beside it: a bolt, a missile and a drone. */
   const leaves = (aside: number, owner: Ship, keys: Partial<Input>) => {
     w.projectiles = []; w.drones = [];
+    s.energy = s.cfg.energy.max;
     const at = { x: nose, y: s.y + aside };
     for (const ab of [bolt, missile]) spawnProjectile(w, owner, { ...at, angle: radians(0), speed: 0, vx: 0, vy: 0, ab, ability: ab }).homing = null;
     const { cfg } = owner;
@@ -171,6 +173,7 @@ test('the glow of a charging lance destroys the enemy shots, missiles and drones
   assert.deepEqual(leaves(glowRadius, t, {}), [2, 1], 'no glow');
   w.step([held]);
   assert.equal(leaves(glowRadius, t, held)[0], 2, 'still small');
+  w.projectiles = [];
   holds(0.6);
   assert.deepEqual(leaves(glowRadius, t, held), [0, 0], 'charged');
   assert.deepEqual(leaves(glowRadius * 6, t, held), [2, 1], 'out of its reach');
@@ -179,6 +182,94 @@ test('the glow of a charging lance destroys the enemy shots, missiles and drones
   assert.deepEqual(leaves(glowRadius, t, held), [0, 0], 'for as long as it is held');
   leaves(glowRadius, t, {});
   assert.deepEqual(leaves(glowRadius, t, {}), [2, 1], 'let go');
+});
+
+/** A charged lance, and what stopping some shots of these abilities with this much energy takes, and how many are left of them. */
+const blocking = (options: Parameters<typeof duel>[2] = {}) => {
+  const { w, s, t, ab, holds } = lance(options), regen = s.cfg.energy.regenPerSecond * w.dt;
+  holds(0.6);
+  /** Just clear of the hull. */
+  const inGlow = { x: s.x + s.r * 1.1 + 20, y: s.y, vx: 0, vy: 0 };
+  /** The energy that a step with this much of it takes. */
+  const taken = (energy: number) => {
+    s.energy = energy;
+    w.step([{ primary: true }]);
+    assert.ok(s.charging, 'the lance stays charged');
+    return Math.round((energy + regen - s.energy) * 1e6) / 1e6;
+  };
+  const stopping = (energy: number, shots: ProjectileAbility[], mult = 1) => {
+    w.projectiles = [];
+    for (const shot of shots) spawnProjectile(w, t, { ...inGlow, angle: radians(0), speed: 0, ab: shot, ability: shot, mult }).homing = null;
+    return { took: taken(energy), left: w.projectiles.length };
+  };
+  return { w, s, t, ab, inGlow, taken, stopping };
+};
+const shotOf = (ship: string, slot: Slot = 'primary') => ability(byId(ship), slot, 'projectile');
+
+test('the glow of a lance takes energy for each crew it saves, and lets through what the ship can\'t pay for', () => {
+  const { w, s, ab, stopping } = blocking();
+  assert.equal(ab.glowCost, 2);
+  const bolt = shotOf('starwing_brawler'), missile = shotOf('stasis_warden'), acid = shotOf('hex_bloom');
+  assert.deepEqual([bolt.damage, missile.damage, acid.damage, acid.corrode], [2, 3, 1, { ...acid.corrode, damage: 1, ticks: 2 }]);
+  const used = w.energyUsed[s.player] ?? 0;
+  assert.deepEqual(stopping(20, [bolt]), { took: 4, left: 0 });
+  assert.equal(Math.round((w.energyUsed[s.player] ?? 0) - used), 4, 'counted as used');
+  assert.deepEqual(stopping(20, [bolt, missile]), { took: 10, left: 0 });
+  assert.deepEqual(stopping(20, [acid]), { took: 6, left: 0 }, 'with its corrosion');
+  assert.deepEqual(stopping(20, [acid], 2), { took: 12, left: 0 }, 'which is stronger too');
+  assert.deepEqual(stopping(20, [bolt], 1.2), { took: 4, left: 0 }, 'whole crew');
+  assert.deepEqual(stopping(3, [bolt]), { took: 0, left: 1 }, 'not enough');
+  assert.deepEqual(stopping(5, [missile, bolt]), { took: 4, left: 1 }, 'enough for the smaller one');
+  assert.deepEqual(stopping(20, [{ ...bolt, damage: 0 }]), { took: 2, left: 0 }, 'no damage counts as one crew');
+  assert.deepEqual(stopping(20, [{ ...bolt, hitPoints: 2 }]), { took: 4, left: 1 }, 'for each hit it takes');
+  for (const goesOff of [shotOf('nova_ascendant', 'secondary'), shotOf('bastion_carrier')]) assert.deepEqual(stopping(20, [goesOff]), { took: 0, left: 0 }, 'goes off all the same');
+  s.shield = 9;
+  assert.deepEqual(stopping(20, [bolt]), { took: 0, left: 0 }, 'behind a shield it saves nothing');
+});
+
+test('the glow of a lance pays for a drone by its crew, or a swarmer\'s damage, and lets through one it can\'t pay for', () => {
+  const stopping = (energy: number, drone: 'boarder' | 'swarmer') => {
+    const { w, t, inGlow, taken } = blocking({ bCfg: withAbility('ravager_hulk', 'secondary', { drone, count: 1, crewFromShip: false, droneCrew: 3, damage: 2 }) });
+    t.energy = 99;
+    assert.ok(w.useAbility(t, 'secondary'));
+    const [d] = w.drones;
+    Object.assign(d, inGlow);
+    return { took: taken(energy), alive: d.alive };
+  };
+  assert.deepEqual(stopping(20, 'boarder'), { took: 6, alive: false });
+  assert.deepEqual(stopping(20, 'swarmer'), { took: 4, alive: false });
+  assert.deepEqual(stopping(5, 'boarder'), { took: 0, alive: true });
+});
+
+test('two glows of different sides that touch the same shot or drone both pay for it, and it is destroyed once', () => {
+  const w = new World(weightless, seated(['veiled_crescent', 'veiled_crescent', 'starwing_brawler'].map(byId), { sides: [0, 1, 2] }), { seed: 2 }), [a, b, foe] = w.ships;
+  Object.assign(a, { x: -60, y: 900, vx: 0, vy: 0, angle: radians(0) }); Object.assign(b, { x: 60, y: 900, vx: 0, vy: 0, angle: toRadians(degrees(180)) });
+  Object.assign(foe, { x: 0, y: -900 });
+  const held = [{ primary: true }, { primary: true }];
+  run(w, 0.6, held);
+  a.energy = b.energy = 20;
+  const bolt = shotOf('starwing_brawler');
+  spawnProjectile(w, foe, { x: 0, y: 900, angle: radians(0), speed: 0, vx: 0, vy: 0, ab: bolt, ability: bolt });
+  w.step(held);
+  assert.deepEqual([w.projectiles.length, a.energy], [0, b.energy]);
+  assert.ok(a.energy < 17);
+  assert.ok(w.useAbility(Object.assign(foe, { cfg: withAbility('ravager_hulk', 'secondary', { count: 1, crewFromShip: false }), energy: 99 }), 'secondary'));
+  Object.assign(w.drones[0], { x: 0, y: 900, vx: 0, vy: 0 });
+  a.energy = b.energy = 20;
+  w.drainEvents();
+  w.step(held);
+  assert.deepEqual([w.drones.length, a.energy, w.events.filter((e) => e.type === 'explosion').length], [0, b.energy, 1]);
+});
+
+test('a shot stopped in the middle of the charge can use up what the rest of it needs, and the charge is lost', () => {
+  const chargedFrom = (energy: number, bolts: number) => {
+    const { w, s, t, holds } = lanceWith(energy), bolt = shotOf('starwing_brawler');
+    holds(0.25);
+    for (let i = 0; i < bolts; i++) spawnProjectile(w, t, { x: s.x + s.r * 1.1 + 20, y: s.y, angle: radians(0), speed: 0, vx: 0, vy: 0, ab: bolt, ability: bolt });
+    holds(0.4);
+    return !!s.charging;
+  };
+  assert.deepEqual([chargedFrom(20, 0), chargedFrom(20, 2), chargedFrom(23, 1)], [true, false, true]);
 });
 
 test('the glow of a lance spares what an ally launched, reaches across the edge of the arena, and sets bombs off', () => {
@@ -934,6 +1025,56 @@ test('with no shots in range, point defense fires one laser, at a ship', () => {
   Object.assign(t, { x: s.x + 200, y: s.y });
   assert.equal(fire(), 1);
   assert.equal(t.crew, t.cfg.crew - 1);
+});
+
+test('point-defense lasers fire at every asteroid in range too, besides shots or else a ship, for the price of one', () => {
+  const rocksAt = (w: World, s: Ship, places: number[][]) => places.map(([x, y, r = 12]) => w.spawnAsteroid({ x: s.x + x, y: s.y + y, vx: 0, vy: 0, r }));
+  for (const foe of ['shot', 'ship', 'nothing']) {
+    const { w, s, t, bolts, fire, spent } = underFire(foe === 'shot' ? [{ x: 0, y: -150 }] : []);
+    if (foe === 'ship') Object.assign(t, { x: s.x, y: s.y - 200 });
+    const rocks = rocksAt(w, s, [[150, 0], [0, 200], [600, 0]]);
+    assert.equal(fire(), foe === 'nothing' ? 2 : 3, foe);
+    assert.deepEqual(rocks.map((a) => a.alive), [false, false, true], 'the last is out of range');
+    assert.deepEqual(bolts.map((b) => b.alive), foe === 'shot' ? [false] : []);
+    assert.equal(t.crew, t.cfg.crew - (foe === 'ship' ? 1 : 0));
+    assert.ok(Math.abs(spent() - cost) < 0.1, `${spent()} energy`);
+  }
+  // A big one takes several presses, however many lasers it stops.
+  const { w, s, fire } = underFire([{ x: 250, y: 0 }]), [big] = rocksAt(w, s, [[150, 0, 34]]);
+  assert.equal(fire(), 2);
+  assert.equal(big.hp, big.maxHp - 1);
+  // Without the setting, none.
+  const plain = underFire([], { everyAsteroid: false });
+  rocksAt(plain.w, plain.s, [[150, 0]]);
+  assert.equal(plain.fire(), 0);
+});
+
+test('point-defense lasers don\'t fire at an asteroid that nothing can hit yet, or that the central body hides', () => {
+  const { w, s, fire, spent } = underFire([]), body = w.centralBody;
+  const rock = w.spawnAsteroid({ x: s.x + 150, y: s.y, vx: 0, vy: 0, r: 12 });
+  rock.presence = 0.1;
+  assert.equal(fire(), 0);
+  w.arena.place(s, body.x - body.r - s.r - 10, body.y);
+  w.arena.place(rock, body.x + body.r + 13, body.y);
+  delete rock.presence;
+  const rocks = () => w.autoTargets(s, { ...ability(s.cfg, 'primary', 'beam'), range: 1000 }).filter((t) => t.kind === 'asteroid');
+  assert.deepEqual(rocks(), []);
+  // One that shows past its edge, but whose middle, where the laser goes, does not.
+  w.arena.place(rock, body.x, body.y + body.r + 5);
+  w.arena.place(s, body.x - body.r - s.r - 60, body.y);
+  assert.deepEqual(rocks(), []);
+  w.arena.place(rock, s.x - 150, s.y);
+  assert.deepEqual(rocks(), [rock]);
+  assert.ok(spent() <= 0);
+});
+
+test('point-defense lasers leave alone a rock on a claw of their own side, not one on the enemy\'s', () => {
+  for (const mine of [true, false]) {
+    const { w, s, t } = underFire([]);
+    const rock = w.spawnAsteroid({ x: s.x + 150, y: s.y, vx: 0, vy: 0, r: 12 });
+    rock.held = { side: (mine ? s : t).side } as Asteroid['held'];
+    assert.deepEqual(w.autoTargets(s, ability(s.cfg, 'primary', 'beam')), mine ? [] : [rock]);
+  }
 });
 
 test('a nova bomb hurts everyone in the blast, its owner too', () => {

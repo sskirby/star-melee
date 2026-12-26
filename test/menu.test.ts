@@ -219,6 +219,26 @@ test('picks made by key are remembered', async () => {
   assert.deepEqual(p.game.localChoices.players.map((c) => ({ ship: c?.ship, human: c?.human })), picks.map(({ ship, human }) => ({ ship, human })));
 });
 
+test('by touch the menu says how to pick a ship wherever there is one to pick', async () => {
+  const p = await openGame({ touch: true }), { game } = p;
+  const hint = () => p.all('class="hint main').map(words), hidden = () => p.all('class="hint main')[0].includes('invisible');
+  const PICK = ['Tap a ship to pick it and see its stats.'], TEAM = ['Tap a ship to see its stats. Keep the ones you like, and New team redraws the rest.'];
+  assert.deepEqual([hint(), hidden()], [PICK, false], 'duel');
+  game.setTarget();
+  assert.deepEqual([hint(), hidden()], [PICK, false], 'practice');
+  for (const [mode, said] of [['team', TEAM], ['melee', TEAM], ['gauntlet', PICK]] as const) {
+    game.setMode(mode);
+    assert.deepEqual([hint(), hidden()], [said, false], mode);
+  }
+  game.gauntlet.setToday(true);
+  assert.deepEqual([hint(), hidden()], [['Tap a ship to see its stats.'], false], 'daily run');
+  game.gauntlet.setToday(false);
+  game.coop.setTogether(true);
+  assert.deepEqual([hint(), hidden()], [PICK, false], 'gauntlet for two');
+  game.setMode('campaign');
+  assert.equal(hidden(), true, 'nothing to tap');
+});
+
 /** Which players are human, and whether player 2 is a target. */
 const pilots = ({ game }: BareGame) => [...game.picks.map((pick) => (pick.human ? 'human' : 'computer')), ...(game.practising ? ['target'] : [])];
 

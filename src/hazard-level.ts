@@ -24,7 +24,7 @@ const LEAST_MULTIPLIER = 0.01;
 export const isHazardLevel = (v: unknown): v is HazardLevel => (HAZARD_LEVELS as readonly unknown[]).includes(v);
 
 /** However big the multiplier, no more asteroids than the config itself may ask for (Count, src/types.ts): more is too many to move in time. */
-const MOST_ASTEROIDS = 500;
+export const MOST_ASTEROIDS = 500;
 
 /** The multiplier a level stands for in this config. */
 export function hazardMultiplier(game: GameConfig, level: HazardLevel): number {

@@ -134,6 +134,22 @@
   "mines": { "radius": 16, "hp": 1, "height": 330, "width": 160, "orbitSpeed": 6, "trigger": 70, "fuseSeconds": 0.5, "blast": 110, "damage": 3, "color": "#ff9b3d" },
   "convoys": { "radius": 30, "hp": 20, "speed": 110, "first": 2, "every": 7, "aside": 400, "color": "#ffb84d" },
   "tugs": { "radius": 46, "mass": 40, "height": 1000, "reach": 40, "line": 110, "snaps": 450, "turnMultiplier": 0.6, "gate": 110, "fallsFrom": 480, "drag": 0.02, "color": "#9fd0e8" },
+  "wards": {
+    "ship": "bastion_carrier",
+    "radius": 46,
+    "hp": 260,
+    "height": 850,
+    "damagePerRadius": 1,
+    "rocks": {
+      "first": 1,
+      "every": [5, 2],
+      "away": 1500,
+      "speed": [170, 250],
+      "radius": [20, 34],
+      "boulders": { "share": 0.25, "radius": [42, 56] }
+    },
+    "color": "#7fe0c8"
+  },
   "ambushes": { "after": 5, "warning": 3, "away": 900 },
   "help": {
     "crate": { "name": "Repair crate", "crewShare": 0.5, "seconds": 20, "color": "#5fd68a" },
@@ -162,8 +178,8 @@
           { "text": "The captain waits for you. Bring the ship that is to fight: the first of your fleet.", "go": { "distance": [2, 4] } },
           { "text": "One ship each, the first of your fleet against the {ship}.", "fight": { "name": "Begin the duel", "ship": true, "fly": "first", "guards": { "ships": [0, 0], "score": [14, 22], "skill": "normal", "hazards": "low" } } },
           { "text": "The {ship} drifts, beaten. The captain waits for what you will do.", "choose": [
-            { "name": "Spare the captain", "text": "They fly for you from now on, in their own ship.", "gives": { "ship": true } },
-            { "name": "Take the ship apart", "text": "You learn how to build one.", "gives": { "blueprint": true } }
+            { "name": "Spare the captain", "text": "They fly for you from now on, in their own ship.", "gives": { "ship": true, "metal": 30 } },
+            { "name": "Take the ship apart", "text": "You learn how to build one.", "gives": { "blueprint": true, "metal": 30 } }
           ] }
         ],
         "failed": "The captain leaves, and won't call again."
@@ -174,7 +190,7 @@
         "steps": [
           { "text": "Fly the {ship}, alone. If it wins, it joins your fleet.", "fight": { "name": "Fly it", "fly": "ship", "guards": { "chance": 1, "ships": [1, 2], "score": [14, 20], "skill": "normal", "hazards": "low" } } }
         ],
-        "gives": { "ship": true },
+        "gives": { "ship": true, "metal": 25 },
         "failed": "The {ship} is gone."
       },
       {
@@ -183,8 +199,8 @@
         "steps": [
           { "text": "Reach the liner before the Dominion does.", "go": { "distance": [3, 4] } },
           { "text": "There are not enough seats for everyone. Who comes aboard?", "choose": [
-            { "name": "The families", "text": "Many people, who learn to crew a ship.", "gives": { "crew": 30 } },
-            { "name": "The engineers", "text": "A few people, who can improve a blueprint.", "gives": { "crew": 5, "improvements": 1 } }
+            { "name": "The families", "text": "Many people, who learn to crew a ship.", "gives": { "crew": 40, "metal": 40 } },
+            { "name": "The engineers", "text": "A few people, who can improve a blueprint.", "gives": { "crew": 5, "metal": 40, "improvements": 1 } }
           ] }
         ],
         "failed": "The Dominion got to the liner first."
@@ -195,7 +211,7 @@
         "steps": [
           { "text": "Lend a ship for 3 turns. It comes back, and those who guard {place} will have half their crew.", "lend": 3 }
         ],
-        "gives": { "weakens": 0.5 },
+        "gives": { "weakens": 0.5, "metal": 60 },
         "failed": "The freighter had to leave without you."
       },
       {
@@ -204,8 +220,8 @@
         "steps": [
           { "text": "Bring the cargo across. Every patrol is after the ark while you have it.", "go": { "distance": [5, 7] } },
           { "text": "The buyer is here. You could also keep it.", "choose": [
-            { "name": "Hand it over", "text": "The buyer pays in metal.", "gives": { "metal": 45 } },
-            { "name": "Open it", "text": "Plans of a ship you can't build yet. The buyer won't be quiet about it: the alarm rises.", "gives": { "blueprints": 1, "alarm": 2 } }
+            { "name": "Hand it over", "text": "The buyer pays in metal.", "gives": { "metal": 80 } },
+            { "name": "Open it", "text": "Plans of ships you can't build yet. The buyer won't be quiet about it: the alarm rises.", "gives": { "blueprints": 2, "alarm": 2 } }
           ] }
         ],
         "failed": "The buyer didn't wait. The cargo was empty boxes."
@@ -217,7 +233,7 @@
           { "text": "Find your {ship}.", "go": { "distance": [2, 4] } },
           { "text": "There it is, with a Dominion crew. Win it back.", "fight": { "name": "Win it back", "ship": true, "guards": { "ships": [1, 2], "score": [14, 20], "skill": "normal", "hazards": "low" } } }
         ],
-        "gives": { "ship": true },
+        "gives": { "ship": true, "metal": 35 },
         "failed": "You won't see that {ship} again."
       },
       {
@@ -225,9 +241,9 @@
         "text": "\"We came down in the middle of a meteor shower. We can't get out alone, and nothing that flies wants to come in.\"",
         "steps": [
           { "text": "Find the stranded crew, where the meteors come from.", "go": { "distance": [2, 4] } },
-          { "text": "Keep a ship alive in the shower for 60 seconds, until everyone is aboard. Somebody else has heard the call too.", "fight": { "name": "Fly into the shower", "guards": { "ships": [1, 2], "score": [14, 20], "skill": "normal", "hazards": "normal", "holdOut": { "seconds": 60, "first": 20, "every": 15, "toTheEnd": true }, "ambush": false, "setting": { "shower": true, "asteroids": 2, "powerUps": 1 } } } }
+          { "text": "Keep a ship alive in the shower for 60 seconds, until everyone is aboard. Somebody else has heard the call too.", "fight": { "name": "Fly into the shower", "guards": { "ships": [1, 2], "score": [14, 20], "skill": "normal", "hazards": "normal", "holdOut": { "seconds": 60, "first": 20, "every": 15, "toTheEnd": true }, "ambush": false, "setting": { "shower": true, "asteroids": 2, "powerUps": 1, "storm": { "seconds": 45, "asteroids": 8, "speed": 2.2, "boulders": { "share": 0.1, "radius": [50, 75] } } } } } }
         ],
-        "gives": { "crew": 30 },
+        "gives": { "crew": 30, "metal": 45 },
         "failed": "Nobody answers from the shower any more."
       },
       {
@@ -236,7 +252,7 @@
         "steps": [
           { "text": "Take the egg into a black hole. Every Kraken on the way wants it back.", "go": { "terrain": "black-hole", "distance": [3, 8] } }
         ],
-        "gives": { "ship": true },
+        "gives": { "ship": true, "metal": 45 },
         "failed": "The egg is lost."
       },
       {
@@ -245,7 +261,7 @@
         "steps": [
           { "text": "Keep the cargo aboard for 3 turns. Every battle has an odd rule until then, and every patrol is after the ark.", "hold": 3 }
         ],
-        "gives": { "blueprint": true },
+        "gives": { "blueprint": true, "metal": 45 },
         "failed": "The cargo has turned into a bowl of flowers."
       },
       {
@@ -261,7 +277,7 @@
             "rounds": [{ "score": [21, 22], "skill": "easy" }, { "score": [23, 24], "skill": "easy" }]
           } }
         ],
-        "gives": { "refits": 1 },
+        "gives": { "refits": 1, "metal": 30 },
         "failed": "You are out. The crowd is already looking at the next ship."
       },
       {
@@ -270,7 +286,7 @@
         "steps": [
           { "text": "Find the hex that the signal comes from, and go there. A reading tells how many hexes away it is, and takes the ark's work for a turn. It comes from where all your readings agree.", "track": { "distance": [5, 8] } }
         ],
-        "gives": { "rareImprovements": 1 },
+        "gives": { "rareImprovements": 1, "metal": 50 },
         "failed": "The voice has got to zero."
       },
       {
@@ -280,8 +296,18 @@
           { "text": "Find the {ship} before it falls.", "go": { "distance": [2, 4] } },
           { "text": "Fly close to it to hook it on a line, and tow it through your gate before it burns up. Somebody would rather see it fall.", "fight": { "name": "Throw it a line", "guards": { "ships": [1, 1], "score": [14, 20], "skill": "normal", "hazards": "low", "tug": { "falls": true } } } }
         ],
-        "gives": { "ship": true },
+        "gives": { "ship": true, "metal": 35 },
         "failed": "The {ship} is gone."
+      },
+      {
+        "id": "cold-start", "name": "Cold start", "turns": 6,
+        "text": "\"Our jump drive takes a minute to power up, and we can't move until it has. Now there are rocks on their way to us. Can you keep them off?\"",
+        "steps": [
+          { "text": "Find the ship that is stuck.", "go": { "distance": [2, 4] } },
+          { "text": "Keep the rocks off the ship for 60 seconds, until its jump drive is ready. Shoot them, or knock them off their course. The paths of those that will hit it are marked, and how many seconds they take.", "fight": { "name": "Keep the rocks off", "guards": { "ships": [0, 0], "score": [14, 20], "skill": "normal", "hazards": "low", "holdOut": { "seconds": 60, "first": 0, "every": 0, "toTheEnd": true }, "ward": true, "ambush": false, "setting": { "shower": true, "asteroids": 1, "powerUps": 1 } } } }
+        ],
+        "gives": { "metal": 60 },
+        "failed": "The ship never got to jump."
       }
     ]
   },

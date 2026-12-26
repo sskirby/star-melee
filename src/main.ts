@@ -18,6 +18,7 @@ import { controlsFor, ownKeys, type KeyLayout } from './key-layouts.ts';
 import { findLetters } from './key-letters.ts';
 import { rebind, slotName, type KeySlot } from './rebind.ts';
 import { headingOff, steerToward } from './touch.ts';
+import { markHue } from './rock-marks.ts';
 import { circleMeetsBox } from './ui-layout.ts';
 import { fightColors, teamColors } from './sides.ts';
 import { shipAfter, shipsToCome } from './sim/gates.ts';
@@ -47,6 +48,10 @@ import type { Color, Config, ControlsConfig, Input, KeyCode, PlayerKeys, ShipCon
 /** No ships, for `Renderer.revealCloaked` outside a local pause, and nobody, for `Renderer.steered`. */
 const NO_SHIPS: ReadonlySet<number> = new Set(), NOBODY = NO_SHIPS;
 
+/** The seconds stand this far on from their arrow, in CSS pixels. */
+const BY_ARROW = 26;
+/** All on the screen that pointers keep clear of. */
+const keptClear = (): DOMRect[] => [...document.querySelectorAll('[data-keep-clear]')].map((el) => el.getBoundingClientRect()).filter((box) => box.width > 0);
 /** Change what an element says, only when that is something new. */
 const setText = (el: Element | null, text: string): void => { if (el && el.textContent !== text) el.textContent = text; };
 
@@ -759,6 +764,7 @@ export class Game extends MatchFlow {
     const holdClock = document.getElementById('hold-clock');
     if (holdClock) { holdClock.textContent = holdText(this.shown); holdClock.hidden = !holdClock.textContent; }
     this.updateEdgePointers();
+    this.updateRockMarks();
     const timeline = this.replay && document.querySelector<HTMLInputElement>('#replay-timeline');
     if (timeline) {
       const { position, length } = this.replay!;
@@ -783,17 +789,38 @@ export class Game extends MatchFlow {
       el.querySelector<HTMLElement>('.arrow')!.style.transform = `rotate(${angleOf(way.x, way.y)}rad)`;
       pointers.push({ el, way });
     };
-    const sent = out.find((p) => p.what), transport = out.find((p) => p.transport), wayOut = out.find((p) => p.wayOut !== undefined), goal = out.find((p) => p.goal !== undefined), wreck = out.find((p) => p.wreck);
+    const sent = out.find((p) => p.what), transport = out.find((p) => p.transport), wayOut = out.find((p) => p.wayOut !== undefined), goal = out.find((p) => p.goal !== undefined), wreck = out.find((p) => p.wreck), ward = out.find((p) => p.ward);
     fill('power-up-pointer', sent, sent?.what!.color, sent?.what!.name);
     fill('transport-pointer', transport, transport?.transport, 'Transport');
     fill('gate-pointer', wayOut ?? goal, this.colors[wayOut?.wayOut ?? goal?.goal ?? 0], 'Gate');
     fill('wreck-pointer', wreck, wreck?.wreck, 'Wreck');
+    fill('ward-pointer', ward, ward?.ward, 'Ship to protect');
     world?.ships.forEach((_, i) => fill(`ship-pointer-${i}`, out.find((p) => p.player === i), this.colors[i], this.pointerName(i)));
     if (!pointers.length) return;
     // Measure everything first and move the pointers after, so that the page is laid out once.
-    const taken = [...document.querySelectorAll('[data-keep-clear]')].map((el) => el.getBoundingClientRect()).filter((box) => box.width > 0);
+    const taken = keptClear();
     const spots = placePointers(pointers.map(({ el, way }) => ({ way, width: el.offsetWidth, height: el.offsetHeight })), { width: window.innerWidth, height: window.innerHeight }, taken);
     pointers.forEach(({ el }, i) => { el.style.transform = `translate(${spots[i].x}px, ${spots[i].y}px) translate(-50%, -50%)`; });
+  }
+
+  /** The seconds that each rock takes to hit the ship that is being protected, and an arrow where its path comes into view (RockMarks in ui.tsx). */
+  updateRockMarks() {
+    const all = document.querySelectorAll<HTMLElement>('#rock-marks > *');
+    if (!all.length) return;
+    const marks = this.shown ? this.renderer.rockMarks(this.shown, keptClear) : [];
+    all.forEach((el, i) => {
+      const mark = marks[i];
+      el.hidden = !mark;
+      if (!mark) return;
+      const { x, y, way, seconds } = mark, [arrow, text] = el.querySelectorAll<HTMLElement>('span');
+      el.style.color = `hsl(${markHue(seconds)} 100% 60%)`;
+      el.style.transform = `translate(${x}px, ${y}px)`;
+      arrow.hidden = way === null;
+      if (way !== null) arrow.style.transform = `translate(-50%, -50%) rotate(${way}rad)`;
+      // (With an arrow, they stand on the path behind it, where there is room.)
+      text.style.transform = `translate(-50%, -50%)${way === null ? '' : ` translate(${Math.cos(way) * BY_ARROW}px, ${Math.sin(way) * BY_ARROW}px)`}`;
+      setText(text, String(Math.max(1, Math.ceil(seconds))));
+    });
   }
 
   /** What to call player i in the little room there is at the edge of the screen. */
@@ -838,7 +865,7 @@ export class Game extends MatchFlow {
     if (this.played && now - this.last < UP_WITHIN_MS) this.isUp();
     if (this.matchStats && this.fighting && this.startsIn <= 0) this.matchStats.frame(now - this.last);
     const passed = (now - this.last) / 1000, dt = Math.min(0.1, passed);
-    if (this.online) this.online.asleep += passed - dt;
+    if (this.online) this.online.pace.asleep += passed - dt;
     this.last = now;
     const f = this.fps;
     f.frames++;

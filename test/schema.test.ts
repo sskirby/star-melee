@@ -195,8 +195,9 @@ test('settings that contradict each other are pointed out, but can be played wit
   assert.equal(await harmless({ [GAME]: { hazardMultipliers: { _why: 0 } } }), '');
   for (const field of ['interval', 'firstInterval']) assert.match(await harmless({ [GAME]: { powerUps: { [field]: [9, 2] } } }), new RegExp(`powerUps\\.${field}\\[0\\] \\(9\\) must not be more than`));
   assert.match(await harmless({ [GAME]: { powerUps: { orbitRadii: [4, 3] } } }), /powerUps\.orbitRadii\[0\] \(4\) must not be more than/);
-  assert.equal(await harmless({ 'config/ships/nova_ascendant.json': { primary: { autoAim: false } } }), 'config/ships/nova_ascendant.json: primary.everyShot does nothing without autoAim');
+  assert.equal(await harmless({ 'config/ships/nova_ascendant.json': { primary: { autoAim: false } } }), 'config/ships/nova_ascendant.json: primary.everyShot does nothing without autoAim\nconfig/ships/nova_ascendant.json: primary.everyAsteroid does nothing without autoAim');
   assert.equal(await harmless({ 'config/ships/veiled_crescent.json': { primary: { chargeTime: 0, firesOnRelease: false } } }), 'config/ships/veiled_crescent.json: primary.glowRadius does nothing without chargeTime');
+  assert.equal(await harmless({ 'config/ships/veiled_crescent.json': { primary: { glowRadius: 0 } } }), 'config/ships/veiled_crescent.json: primary.glowCost does nothing without glowRadius');
   assert.equal(await harmless({ 'config/ships/concord_explorer.json': { primary: { damagePerSecond: 0 } } }), 'config/ships/concord_explorer.json: primary.trackArc does nothing without damagePerSecond, or with a trail');
   const nova = 'config/ships/nova_ascendant.json';
   assert.equal(await harmless({ [nova]: { secondary: { explode: { proximity: 300 } } } }), `${nova}: secondary.explode.proximity (300) must not be more than explode.radius (240); the rest does nothing`);
@@ -209,6 +210,8 @@ test('settings that contradict each other are pointed out, but can be played wit
   const kinds = [{ name: 'Rage', weight: 1, color: '#ff0000', damageMultiplier: 3 }];
   assert.equal(await harmless({ [GAME]: { powerUps: { kinds } } }), `${GAME}: powerUps.kinds[0] ("Rage") has multipliers that do nothing: they need seconds, how long they last`);
   assert.equal(await harmless({ [GAME]: { powerUps: { kinds: [{ ...kinds[0], seconds: 5 }, { name: 'Ward', weight: 1, color: '#ff0000', shieldSeconds: 3, thrustMultiplier: 2 }] } } }), '');
+  const storm = { seconds: 9, asteroids: 2, speed: 2, boulders: { share: 0.1, radius: [75, 50] } };
+  assert.match(await harmless({ 'config/campaign.json': { flagship: { escorts: { setting: { storm } } } } }), /flagship\.escorts\.setting\.storm\.boulders\.radius\[0\] \(75\) must not be more than/);
   assert.equal(await harmless({ 'config/teams.json': { minBudget: 400 } }), 'config/teams.json: minBudget (400) must not be more than maxBudget (300)\nconfig/teams.json: minBudget (400) must not be more than defaultBudget (100)\nconfig/teams.json: minBudget (400) must not be more than meleeBudget (60)');
   assert.equal(await harmless({ 'config/teams.json': { meleeBudget: 400 } }), 'config/teams.json: meleeBudget (400) must not be more than maxBudget (300)');
   const { gauntlet } = await load({}), [a, b] = gauntlet.upgrades, fight = gauntlet.fights[0];
@@ -279,6 +282,11 @@ test('campaign settings that can not go together are pointed out, but can be pla
   await said({ quests: { list: list.map((q, i) => (i === job ? { ...q, steps: q.steps.map((s) => (s.fight ? { ...s, fight: { ...s.fight, guards: { ...s.fight.guards, ...late } } } : s)) } : q)) } },
     `quests.list[${job}].steps[1].fight.guards.tug does nothing with holdOut: a battle has one twist at a time`,
     `quests.list[${job}].steps[1].fight.guards.ambush does nothing with holdOut: a battle has one twist at a time`);
+  const cold = list.findIndex((q) => q.id === 'cold-start'), { ward: _ward, ...rest } = list[cold].steps[1].fight!.guards, short = { ...rest, ward: true, holdOut: { ...rest.holdOut!, toTheEnd: false } };
+  await said({ quests: { list: list.map((q, i) => (i === cold ? { ...q, steps: [q.steps[0], { ...q.steps[1], fight: { ...q.steps[1].fight, guards: short } }] } : q)) } }, `quests.list[${cold}].steps[1].fight.guards.ward needs holdOut with toTheEnd, or there is no ship to protect`);
+  const { tug: _tug, ...bare } = tugs;
+  await said({ places: [{ ...twist('tug'), options: [{ guards: { ...bare, ward: true }, name: 'Go', gives: { metal: 1 } }] }, raiders] }, 'places[0].options[0].guards.ward does nothing at a place, only in a quest');
+  await said({ wards: { rocks: { speed: [9, 8] } } }, 'wards.rocks.speed[0] (9) must not be more than wards.rocks.speed[1] (8)');
   const reach = Math.max(campaign.tugs.line, campaign.tugs.radius + campaign.tugs.reach) + Math.max(...(await load({})).ships.map((s) => s.radius));
   await said({ tugs: { ...campaign.tugs, snaps: reach } }, `tugs.snaps (${reach}) must be more than ${reach}, for this line, reach and radius and the biggest ship, or the line snaps as soon as it pulls`);
   await said({ ambushes: { warning: 9 } }, `ambushes.warning (9) must not be more than ambushes.after (${campaign.ambushes.after})`);

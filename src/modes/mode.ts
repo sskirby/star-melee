@@ -1,13 +1,17 @@
 // A way to play, from the menu to the result: what it starts with, what comes after a fight, who won, and which keys it has
 // of its own. Each has a file here, and MatchFlow (src/match-flow.ts) one of each, for as long as the page is open: `current` is
-// the one that is on. Like MatchFlow they never touch the page. What a mode looks like is in its own *-ui.tsx.
+// the one that is on. Like MatchFlow they never touch the page. What a mode looks like is in its own *-ui.tsx (src/mode-ui.ts).
 
 import type { HeldAction, MatchFlow, PlayerPick } from '../match-flow.ts';
 import type { World } from '../sim.ts';
 import type { DuelResult } from '../teams.ts';
 import type { Input, PlayerKeys, ShipConfig } from '../types.ts';
 
+/** The ways to play. (On the menu some share a tab: src/modes.ts.) Its screens go by this: src/mode-screens.ts. */
+export type ModeId = 'duel' | 'practice' | 'team' | 'melee' | 'gauntlet' | 'coop' | 'campaign';
+
 export abstract class GameMode {
+  abstract readonly id: ModeId;
   protected readonly game: MatchFlow;
 
   constructor(game: MatchFlow) { this.game = game; }

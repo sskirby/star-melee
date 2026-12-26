@@ -322,6 +322,9 @@
   "tugs": {
    "$ref": "#/definitions/TugConfig"
   },
+  "wards": {
+   "$ref": "#/definitions/WardConfig"
+  },
   "ambushes": {
    "$ref": "#/definitions/AmbushConfig"
   },
@@ -465,6 +468,7 @@
   "mines",
   "convoys",
   "tugs",
+  "wards",
   "ambushes",
   "help",
   "aces",
@@ -1119,6 +1123,105 @@
     "^_": {}
    }
   },
+  "WardConfig": {
+   "type": "object",
+   "properties": {
+    "ship": {
+     "$ref": "#/definitions/ShipId"
+    },
+    "radius": {
+     "$ref": "#/definitions/Positive"
+    },
+    "hp": {
+     "$ref": "#/definitions/Positive"
+    },
+    "height": {
+     "$ref": "#/definitions/NonNegative"
+    },
+    "damagePerRadius": {
+     "$ref": "#/definitions/NonNegative"
+    },
+    "rocks": {
+     "type": "object",
+     "properties": {
+      "first": {
+       "$ref": "#/definitions/NonNegative"
+      },
+      "every": {
+       "type": "array",
+       "items": {
+        "$ref": "#/definitions/Positive"
+       },
+       "minItems": 2,
+       "maxItems": 2
+      },
+      "away": {
+       "$ref": "#/definitions/Positive"
+      },
+      "speed": {
+       "$ref": "#/definitions/NonNegativeRange"
+      },
+      "radius": {
+       "$ref": "#/definitions/NonNegativeRange"
+      },
+      "boulders": {
+       "type": "object",
+       "properties": {
+        "share": {
+         "$ref": "#/definitions/NonNegative",
+         "maximum": 1
+        },
+        "radius": {
+         "type": "array",
+         "items": {
+          "$ref": "#/definitions/Positive"
+         },
+         "minItems": 2,
+         "maxItems": 2
+        }
+       },
+       "required": [
+        "share",
+        "radius"
+       ],
+       "additionalProperties": false,
+       "patternProperties": {
+        "^_": {}
+       }
+      }
+     },
+     "required": [
+      "first",
+      "every",
+      "away",
+      "speed",
+      "radius",
+      "boulders"
+     ],
+     "additionalProperties": false,
+     "patternProperties": {
+      "^_": {}
+     }
+    },
+    "color": {
+     "$ref": "#/definitions/Color"
+    }
+   },
+   "required": [
+    "ship",
+    "radius",
+    "hp",
+    "height",
+    "damagePerRadius",
+    "rocks",
+    "color"
+   ],
+   "additionalProperties": false,
+   "description": "A ship to protect until its jump drive is ready, and the rocks that are on their way to it (src/sim/ward.ts).",
+   "patternProperties": {
+    "^_": {}
+   }
+  },
   "AmbushConfig": {
    "type": "object",
    "properties": {
@@ -1640,6 +1743,9 @@
       "^_": {}
      }
     },
+    "ward": {
+     "type": "boolean"
+    },
     "setting": {
      "type": "object",
      "properties": {
@@ -1651,6 +1757,9 @@
       },
       "powerUps": {
        "$ref": "#/definitions/Positive"
+      },
+      "storm": {
+       "$ref": "#/definitions/StormConfig"
       }
      },
      "additionalProperties": false,
@@ -1678,6 +1787,62 @@
     "normal",
     "hard"
    ]
+  },
+  "StormConfig": {
+   "type": "object",
+   "properties": {
+    "seconds": {
+     "$ref": "#/definitions/Positive",
+     "description": "How long until it is at its worst. It stays so from then on."
+    },
+    "asteroids": {
+     "$ref": "#/definitions/Positive",
+     "description": "By then there are this many times as many rocks as an arena usually has, whatever else brings more of them: never fewer than it began with."
+    },
+    "speed": {
+     "$ref": "#/definitions/Positive",
+     "description": "New rocks fly this many times as fast by then."
+    },
+    "boulders": {
+     "type": "object",
+     "properties": {
+      "share": {
+       "$ref": "#/definitions/NonNegative",
+       "description": "The share of them by then, from none at the start.",
+       "maximum": 1
+      },
+      "radius": {
+       "type": "array",
+       "items": {
+        "$ref": "#/definitions/Positive"
+       },
+       "minItems": 2,
+       "maxItems": 2,
+       "description": "How big one is, at random in this range."
+      }
+     },
+     "required": [
+      "share",
+      "radius"
+     ],
+     "additionalProperties": false,
+     "description": "Some of the rocks that arrive are boulders.",
+     "patternProperties": {
+      "^_": {}
+     }
+    }
+   },
+   "required": [
+    "seconds",
+    "asteroids",
+    "speed",
+    "boulders"
+   ],
+   "additionalProperties": false,
+   "description": "A shower that gets worse, evenly, from the start of a fight until it is at its worst.",
+   "patternProperties": {
+    "^_": {}
+   }
   },
   "CampaignGift": {
    "type": "object",
@@ -2342,6 +2507,9 @@
       "^_": {}
      }
     },
+    "ward": {
+     "type": "boolean"
+    },
     "setting": {
      "type": "object",
      "properties": {
@@ -2353,6 +2521,9 @@
       },
       "powerUps": {
        "$ref": "#/definitions/Positive"
+      },
+      "storm": {
+       "$ref": "#/definitions/StormConfig"
       }
      },
      "additionalProperties": false,

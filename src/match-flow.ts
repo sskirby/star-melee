@@ -301,9 +301,6 @@ export abstract class MatchFlow {
     return { duel: this.duel, team: this.teamBattle, melee: this.melee, gauntlet: this.gauntlet, campaign: this.campaign }[this.mode];
   }
 
-  /** The match on screen is between teams: a team battle, or a melee. */
-  get teamsPlayed(): boolean { return !!this.teamBattle.match || !!this.fightCrowd; }
-
   /** Online, only watching: someone who joined after the other player. */
   get spectating(): boolean { return !!this.online?.watching; }
 
@@ -333,7 +330,7 @@ export abstract class MatchFlow {
 
   /** Online, the other browser has gone quiet for a while mid-match. */
   netWaiting() {
-    return !!this.online && this.state === 'playing' && this.online.waitShown > 0;
+    return !!this.online && this.state === 'playing' && this.online.pace.waitShown > 0;
   }
 
   /** For reports: whether the rules, ships or teams played with are tweaked, or those of the campaign in one. */

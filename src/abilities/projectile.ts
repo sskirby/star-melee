@@ -138,7 +138,7 @@ export const projectile = defineAbility<ProjectileAbility>({
     },
     well: {
       doc: 'Opens a gravity well where it stops (or on release, with burstOnRelease): { strength, radius, duration (s), softening, coreRadius }. In its middle is a black hole of coreRadius, which ships, shots, beams, rocks and drones hit as they do the central body (none if left out: everything flies through).',
-      card: (w) => [['Gravity well', `${w.radius} wide for ${w.duration}s`]],
+      card: (w) => [['Gravity well', `${2 * w.radius} wide for ${w.duration}s`]],
     },
     tether: {
       doc: 'A claw on a chain, which goes out for `lifetime`, or until it catches something, and comes back: { duration (s), reelSpeed, minLength, returnSpeed, spin: { turns, radius, degPerSecond }, crushEnergy }. An enemy ship it catches on either way it holds for `duration`, reeled in at reelSpeed to minLength. Rocks come home with it, are whirled round the ship by `spin`, and then crushed at the hull for crushEnergy each. Pressing the key again during the spins lets them fly. A power-up it brings to the ship. Enemy shots and drones it touches it destroys. It comes back at returnSpeed (as fast as it went out, if left out).',
@@ -147,7 +147,7 @@ export const projectile = defineAbility<ProjectileAbility>({
     status: STATUS_FIELD,
     flak: {
       doc: 'Bursts into a cloud of shrapnel at the end of its life, or as soon as it touches something: { radius, damage, duration (s), shellScale }. shellScale draws the shell at that share of the shot\'s `radius` (1 if left out); what it hits doesn\'t change. The cloud hangs where it burst for `duration` seconds, hits each enemy ship, drone or rock that touches it once for `damage`, and shreds the enemy shots that fly into it.',
-      card: (f) => [['Bursts into flak', `${f.damage} dmg, ${f.radius} wide for ${f.duration}s`]],
+      card: (f) => [['Bursts into flak', `${f.damage} dmg, ${2 * f.radius} wide for ${f.duration}s`]],
     },
     corrode: {
       doc: 'Keeps eating the hull after a hit: { damage, ticks, interval (s) }.',
@@ -156,7 +156,7 @@ export const projectile = defineAbility<ProjectileAbility>({
     explode: {
       doc: 'Blows up on contact, or at the end of its life: { radius, damage, push, hurtsOwner, proximity, chain: { radiusPerSize } }. With proximity, also when an enemy ship, drone or platform comes this close, but with hurtsOwner not while its owner is in the blast. With chain, every rock, drone, ship and solid shot (with mass and gravity, `shootable`, `returns` or an ordinary bomb) that the blast destroys blows up in turn with the same blast, a rock\'s being its size times radiusPerSize if that is bigger. One shot hurts each ship once, however many of them reach it.',
       card: (e, ab) => {
-        const rows: CardRow[] = [['Blast', `${e.damage} dmg, ${e.radius} wide${e.hurtsOwner ? ', hurts you too' : ''}`]];
+        const rows: CardRow[] = [['Blast', `${e.damage} dmg, ${2 * e.radius} wide${e.hurtsOwner ? ', hurts you too' : ''}`]];
         if (proximityOf(ab)) rows.push(['Goes off within', `${proximityOf(ab)} of an enemy`]);
         if (e.chain) rows.push(['Solid things it destroys', 'blow up too']);
         return rows;
@@ -168,7 +168,7 @@ export const projectile = defineAbility<ProjectileAbility>({
     },
     zone: {
       doc: 'Leaves a damaging field where it stops (or on release, with burstOnRelease): { radius, damagePerSecond, duration (s) }.',
-      card: (z) => [['Leaves a storm', `${z.radius} wide, ${z.damagePerSecond}/s for ${z.duration}s`]],
+      card: (z) => [['Leaves a storm', `${2 * z.radius} wide, ${z.damagePerSecond}/s for ${z.duration}s`]],
     },
     orbit: {
       doc: 'Circles the ship until an enemy (or its decoy, while it has one out) comes close, then homes in: { radius, degPerSecond, strikeRange, strikeTime (s) }. It homes in for strikeTime, or for what is left of its `lifetime` since it was thrown if that is less, or if strikeTime is 0 or left out. One that an enemy turns round (`subvert`) has at least half its lifetime left again, whatever strikeTime is.',

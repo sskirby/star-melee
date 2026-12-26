@@ -4,11 +4,16 @@
 
 import { mkdir, readdir, readFile, rename, rm, writeFile } from 'node:fs/promises';
 import path from 'node:path';
+import { MAX_CODE } from '../../src/guest-pilot.ts';
 import { CONTESTANTS, ROUNDS, type Contestant } from './contestants.ts';
 import type { Answer } from './models.ts';
 
 /** One round: what its author answered with. */
-export interface Round { code: string | null; cut: Answer['cut']; dollars: number; written: number }
+export interface Round {
+  code: string | null; cut: Answer['cut']; dollars: number; written: number;
+  /** Once its code has been tried: whether it could be loaded and started, and wasn't disqualified. */
+  flies?: boolean;
+}
 
 export interface Entry {
   /** The pilot's name: that of its author, and which of the author's pilots it is. */
@@ -27,8 +32,11 @@ export interface Entry {
 
 export const authorOf = (e: Entry): Contestant | undefined => CONTESTANTS.find(({ id }) => id === e.contestant);
 
-/** The code that counts: the last there is. */
-export const codeOf = (e: Entry): string | null => e.rounds.findLast((r) => r.code !== null)?.code ?? null;
+export const isTooLong = (code: string): boolean => code.length > MAX_CODE;
+/** The round whose code counts: the last that isn't known to be unable to fly. If none of it can, the last there is. */
+export const countingRound = (e: Entry): Round | undefined =>
+  e.rounds.findLast((r) => r.code !== null && r.flies !== false && !isTooLong(r.code)) ?? e.rounds.findLast((r) => r.code !== null);
+export const codeOf = (e: Entry): string | null => countingRound(e)?.code ?? null;
 export const isDone = (e: Entry): boolean => e.rounds.length >= ROUNDS;
 export const spentOn = (entries: readonly Entry[]): number => entries.reduce((t, e) => t + e.lost + e.out + e.rounds.reduce((d, r) => d + r.dollars, 0), 0);
 

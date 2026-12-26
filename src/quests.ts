@@ -372,7 +372,7 @@ export function giveFor(c: Campaign, q: QuestState): Outcome | null {
 }
 
 /** Is there anybody to beat in the battle of a quest? The guards of a card may be there only at times. */
-export const hasFoes = (c: Campaign, q: QuestState): boolean => !!stepOf(c, q).fight?.ship || !!q.guards?.length;
+export const hasFoes = (c: Campaign, q: QuestState): boolean => { const { fight } = stepOf(c, q); return !!fight?.ship || !!fight?.guards.ward || !!q.guards?.length; };
 
 /** Can the battle of a quest begin now? The later rounds of a fight are no more work for the ark than the first. */
 export function mayFight(c: Campaign, q: QuestState): boolean {
