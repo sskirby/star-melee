@@ -16,7 +16,7 @@ import { alone, codeIn, isDone, loadEntries, saveEntry, spentOn } from '../pilot
 import { ask as askModel, Failed, type Answer, type Ask } from '../pilots/authors/models.ts';
 import { PRACTICE_SHIPS, RATED_SHIPS, type Result } from '../pilots/bouts.ts';
 
-const [opus] = CONTESTANTS, astra = CONTESTANTS.find((c) => c.via === 'openrouter')!;
+const [opus] = CONTESTANTS, astra = CONTESTANTS.find((c) => c.via === 'openrouter')!, helium = CONTESTANTS.find((c) => c.id === 'gemini-helium')!;
 const says = (text: string, more: Partial<Answer> = {}): Answer => ({ text, cut: null, message: { role: 'assistant', content: text }, dollars: 0.01, written: 10, ...more });
 const program = (code: string) => `Here it is.\n\n\`\`\`js\n${code}\n\`\`\`\n`;
 
@@ -89,7 +89,7 @@ test('a run never costs more than its cap, whatever the answers cost', () => wit
   const two = together(2, says('', { dollars: most * 0.9 }));
   const { answered, problems } = await askAll(folder, cap, two.ask);
   assert.deepEqual([answered, two.most(), problems.length], [2, 2, 4]);
-  assert.match(problems[0], /not asked, as it could cost \$1\.\d\d, and \$2\.\d\d of the \$/);
+  assert.match(problems[0], /not asked, as it could cost \$2\.\d\d, and \$4\.\d\d of the \$/);
   assert.ok(spentOn(await loadEntries(folder)) <= cap);
 }));
 
@@ -142,15 +142,23 @@ test('no more than six questions are out at once', () => withFolder(async (folde
   assert.equal(six.most(), 6);
 }));
 
-test('to enter a run again changes nothing, and a pilot that counts is written again if it is missing', () => withFolder(async (folder) => {
+test('to enter a run again changes nothing, and a pilot that counts is written again if it is missing, also before the last round', () => withFolder(async (folder) => {
   await enter(folder, [opus.id], 1);
-  const [e] = await loadEntries(folder), done = { ...e, asked: false, rounds: Array.from({ length: ROUNDS }, () => ({ code: 'function think() {}', cut: null, dollars: 1, written: 1 })) };
+  const [e] = await loadEntries(folder), done = { ...e, asked: true, rounds: Array.from({ length: ROUNDS - 1 }, () => ({ code: 'function think() {}', cut: null, dollars: 1, written: 1 })) };
   await saveEntry(folder, done);
   await enter(folder, [opus.id], 1);
   assert.deepEqual(await loadEntries(folder), [done]);
   await rm(path.join(folder, 'final'), { recursive: true });
   await practise(folder);
   assert.deepEqual(await readdir(path.join(folder, 'final')), [`${opus.id}-1.js`]);
+}));
+
+test('an answer is kept even if its program can\'t be written down', () => withFolder(async (folder) => {
+  await enter(folder, [opus.id], 1);
+  await writeFile(path.join(folder, 'code'), 'in the way');
+  const { problems } = await askAll(folder, 100, async () => says(program('function think() {}')));
+  assert.equal(problems.length, 1);
+  assert.equal((await loadEntries(folder))[0].rounds.length, 1);
 }));
 
 test('the command keeps the keys from the program that flies pilots, and goes on if somebody doesn\'t answer', () => withFolder(async (folder) => {
@@ -191,18 +199,20 @@ test('the program of an answer is its last block that makes a think', () => {
 });
 
 test('the brief has the guide, the abilities and the practice ships, and doesn\'t name the ships that count', async () => {
-  const text = await brief();
+  const text = await brief(64_000);
   for (const part of ['# Writing a pilot', '### `summon`', '"stepsPerDecision"', '"powerUps"', ...PRACTICE_SHIPS.map((id) => `"id":"${id}"`)]) assert.ok(text.includes(part), part);
   for (const id of RATED_SHIPS) assert.ok(!text.includes(id), id);
   assert.match(text, /"repeatsPerSecond":8/);
+  assert.match(text, /12 arenas against each of the three.* makes 72 fights/);
+  assert.match(text, /may have 64000 tokens/);
   assert.doesNotMatch(text, /config-reference\.md|preferredRange|model\.color/);
 });
 
 test('a report counts from the side of the pilot, wherever it sat, and says when a round was lost', () => {
   const lost = { crew: 0, killer: 'centralBody' as const }, lived = { crew: 5, killer: null }, no = { count: 0, first: null, grounded: false };
   const fight = (seats: [number, number], points: number): Result => ({ seats, points, ship: 'iron_swarm', seed: 1, arena: 0, seconds: 9, body: 'star', ends: points ? [lived, lost] : [lost, lived], faults: [no, no], logs: [[], []] });
-  const said = report({ code: null, cut: 'length', dollars: 0, written: 0 }, 2, [fight([0, 1], 1), fight([1, 0], 1)], 0, () => 'easy', true);
-  assert.match(said, /cut off at 64000 tokens.*The round is lost\. The fights below are of the version before/);
+  const said = report({ code: null, cut: 'length', dollars: 0, written: 64_000 }, 2, [fight([0, 1], 1), fight([1, 0], 1)], 0, () => 'easy', true);
+  assert.match(said, /cut off after 64000 tokens.*The round is lost\. The fights below are of the version before/);
   assert.match(said, /\| easy \| 1 \| 0 \| 1 \|/);
   assert.match(said, /1 time it flew into the body in the middle\./);
   assert.match(said, /disqualified/);
@@ -215,24 +225,26 @@ test('a report counts from the side of the pilot, wherever it sat, and says when
 });
 
 test('a price counts what is read again, and a long request', () => {
-  assert.ok(Math.abs(costOf(opus, { read: 1000, stored: 2000, cached: 10_000, written: 500 }) - (4000 + 10_000 + 2000 + 10_000) / 1e6) < 1e-12);
+  assert.ok(Math.abs(costOf(opus, { read: 1000, stored: 2000, cached: 10_000, written: 500 }) - (4000 + 16_000 + 2000 + 10_000) / 1e6) < 1e-12);
   const haiku = CONTESTANTS.find((c) => c.long)!;
+  assert.ok(Math.abs(costOf(haiku, { read: 0, cached: 100_000, written: 0 }) - 0.001) < 1e-12);
   assert.ok(Math.abs(costOf(haiku, { read: 200_000, written: 1000 }) - (100_000 + 2500) / 1e6) < 1e-12);
 });
 
 /** A service that answers each request with the next of these. */
-async function serve(replies: { status?: number; events: unknown[]; named?: boolean }[], what: (asked: { url: string; body: Record<string, unknown> }[]) => Promise<void>): Promise<void> {
+async function serve(replies: { status?: number; events: unknown[]; named?: boolean; /** Ends with this instead, and then the connection breaks. */ hangsUp?: string }[], what: (asked: { url: string; body: Record<string, unknown> }[]) => Promise<void>): Promise<void> {
   const asked: { url: string; body: Record<string, unknown> }[] = [];
   const server = createServer((request, response) => {
     let body = '';
     request.on('data', (d: Buffer) => { body += d.toString(); }).on('end', () => {
       asked.push({ url: request.url!, body: JSON.parse(body) as Record<string, unknown> });
-      const { status = 200, events, named } = replies.shift()!;
+      const { status = 200, events, named, hangsUp } = replies.shift()!;
+      if (hangsUp === '') { request.socket.destroy(); return; }
       response.writeHead(status, { 'content-type': status === 200 ? 'text/event-stream' : 'application/json' });
       // In pieces that end anywhere, as they come over a network.
       const all = status === 200 ? events.map((e) => `${named ? `event: ${(e as { type: string }).type}\n` : ': busy\n'}data: ${JSON.stringify(e)}\n\n`).join('') : JSON.stringify(events[0]);
       for (let n = 0; n < all.length; n += 50) response.write(all.slice(n, n + 50));
-      response.end();
+      if (hangsUp) response.write(hangsUp, () => setTimeout(() => request.socket.destroy(), 20)); else response.end();
     });
   });
   await new Promise<void>((go) => { server.listen(0, '127.0.0.1', go); });
@@ -262,7 +274,7 @@ test('OpenRouter is asked with a limit on the price, and its answer is put toget
 ], async (asked) => {
   assert.deepEqual(await askModel(astra, hello), { text: 'Hi you', cut: null, written: 20, dollars: 0.5, message: { role: 'assistant', content: 'Hi you', reasoning_details: [{ type: 'reasoning.text', index: 0, text: 'Hmm.', signature: 'abc' }] } });
   const { model, provider, messages, reasoning, max_tokens } = asked[0].body;
-  assert.deepEqual([model, messages, reasoning, max_tokens], [astra.model, hello, { effort: 'high' }, 64_000]);
+  assert.deepEqual([model, messages, reasoning, max_tokens], [astra.model, hello, { effort: 'high' }, 128_000]);
   assert.ok((provider as { max_price: { completion: number } }).max_price.completion <= astra.price.written * 1.1);
   const { cut, dollars } = await askModel(astra, hello);
   assert.deepEqual([cut, dollars], ['length', (astra.price.read + astra.price.written) / 1000]);
@@ -287,15 +299,16 @@ test('Claude\'s answer goes back with its thoughts, and one that it refused does
   assert.deepEqual((message as { content: { type: string; signature?: string }[] }).content.map((b) => [b.type, b.signature]), [['thinking', 'abc'], ['text', undefined]]);
   assert.ok(Math.abs(dollars - (4000 + 2000 + 10_000) / 1e6) < 1e-12);
   const { model, output_config, fallbacks, max_tokens, thinking, cache_control } = asked[0].body;
-  assert.deepEqual([model, output_config, fallbacks, max_tokens, thinking, cache_control], [opus.model, { effort: 'high' }, undefined, 64_000, { type: 'adaptive' }, { type: 'ephemeral' }]);
+  assert.deepEqual([model, output_config, fallbacks, max_tokens, thinking, cache_control], [opus.model, { effort: 'high' }, undefined, 128_000, { type: 'adaptive' }, { type: 'ephemeral', ttl: '1h' }]);
   const refused = await askModel(opus, hello);
   assert.deepEqual([refused.cut, refused.message], ['refused', null]);
   await assert.rejects(askModel(opus, hello), (e: Failed) => !e.charged && /no such model/.test(e.message));
 }));
 
 test('the most that a question can cost has room for all it reads, and for the dearest that OpenRouter may pick', () => {
-  assert.ok(mostItCosts(opus, 'x'.repeat(2e6)) >= costOf(opus, { read: 0, stored: 1e6, written: 64_000 }));
-  assert.ok(mostItCosts(astra, []) >= costOf(astra, { read: 0, written: 64_000 }) * 1.1 - 1e-9);
+  assert.ok(mostItCosts(opus, 'x'.repeat(2e6)) >= costOf(opus, { read: 0, stored: 1e6, written: 128_000 }));
+  assert.ok(mostItCosts(astra, []) >= costOf(astra, { read: 0, written: 128_000 }) * 1.1 - 1e-9);
+  assert.ok(mostItCosts(helium, []) < costOf(helium, { read: 0, written: 65_000 }) * 1.1);
 });
 
 const quick = [1, 1], usage = { usage: { prompt_tokens: 1, completion_tokens: 1, cost: 0.01 } }, busy = { status: 503, events: [{ error: { message: 'busy' } }] };
@@ -306,6 +319,8 @@ test('a busy service is asked again, and a broken answer is not', () => serve([
   { events: [{ choices: [{ delta: { content: 'Hi' } }] }, { error: { message: 'fell over' }, choices: [{ delta: {}, finish_reason: 'error' }] }] },
   { status: 529, events: [{ type: 'error', error: { type: 'overloaded_error', message: 'busy' } }] }, claudeSays('end_turn', 'Hi'),
   { events: [] },
+  { events: [], hangsUp: '' }, { events: [], hangsUp: '' },
+  { events: [{ choices: [{ delta: { content: 'Hi' }, finish_reason: 'stop' }] }, usage], hangsUp: 'data: [DONE]\n\n' },
 ], async (asked) => {
   assert.equal((await askModel(astra, hello, quick)).text, 'Hi');
   await assert.rejects(askModel(astra, hello, quick), (e: Failed) => !e.charged && /503: busy/.test(e.message));
@@ -313,7 +328,10 @@ test('a busy service is asked again, and a broken answer is not', () => serve([
   assert.equal((await askModel(opus, hello, quick)).text, 'Hi');
   // (It took the question, and then said nothing.)
   await assert.rejects(askModel(opus, hello, quick), (e: Failed) => e.charged);
-  assert.equal(asked.length, 10);
+  // (Lost on its way there or back: it is counted, and not sent again.)
+  for (const c of [opus, astra]) await assert.rejects(askModel(c, hello, quick), (e: Failed) => e.charged && !e.busy);
+  assert.equal((await askModel(astra, hello, quick)).text, 'Hi');
+  assert.equal(asked.length, 13);
 }));
 
 test('a refusal through OpenRouter is one, encrypted thoughts stay apart, and an empty text isn\'t sent back', () => serve([
@@ -330,7 +348,8 @@ test('a refusal through OpenRouter is one, encrypted thoughts stay apart, and an
   const { message } = await askModel(astra, hello);
   assert.deepEqual((message as { reasoning_details: unknown }).reasoning_details, [{ type: 'reasoning.encrypted', id: 'a', data: 'AA' }, { type: 'reasoning.encrypted', id: 'b', data: 'BB' }, { type: 'reasoning.summary', index: 1, summary: 'I see' }]);
   assert.equal((await askModel(astra, hello)).message, null);
-  assert.deepEqual(((await askModel(opus, hello)).message as { content: { type: string }[] }).content.map((b) => b.type), ['thinking']);
+  const { cut, message: thoughts } = await askModel(opus, hello);
+  assert.deepEqual([cut, thoughts], ['length', null]);
 }));
 
 test('a question that never left costs nothing, and one that broke off on its way may have', async () => {

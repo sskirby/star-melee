@@ -44,7 +44,8 @@ export async function saveEntry(folder: string, e: Entry): Promise<void> {
   await rename(`${file}.new`, file);
   const last = e.rounds.at(-1)?.code, now = codeOf(e);
   if (last) await writeCode(path.join(folder, 'code'), `${e.name}-round-${e.rounds.length}.js`, last);
-  if (now && isDone(e)) await writeCode(path.join(folder, 'final'), `${e.name}.js`, now);
+  // (Of an author who isn't done, too: a run that reaches its cap still has pilots to rate.)
+  if (now) await writeCode(path.join(folder, 'final'), `${e.name}.js`, now);
 }
 
 async function writeCode(folder: string, name: string, code: string): Promise<void> {

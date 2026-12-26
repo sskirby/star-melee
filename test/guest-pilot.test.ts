@@ -63,7 +63,7 @@ for (const [what, code, why] of [
 ] as const) test(`code that ${what} flies nothing, and says why`, async () => {
   const pilot = await board(code);
   const { thrust } = pilot.update();
-  assert.deepEqual([pilot.faults.count, thrust], [1, false]);
+  assert.deepEqual([pilot.faults.count, pilot.faults.grounded, thrust], [1, true, false]);
   assert.match(pilot.faults.first!, why);
 });
 

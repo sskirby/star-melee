@@ -6,14 +6,14 @@ import { matchInfo, pilotView } from '../../src/pilot-view.ts';
 import { STEPS_PER_DECISION } from '../../src/guest-pilot.ts';
 import { loadRoster } from '../../tools/fights.ts';
 import { MAX_SECONDS, PRACTICE_SHIPS, type Result } from '../bouts.ts';
-import { MOST_WRITTEN, PRACTICE_ARENAS, ROUNDS } from './contestants.ts';
+import { PRACTICE_ARENAS, ROUNDS } from './contestants.ts';
 import type { Round } from './entries.ts';
 
 const read = (file: string) => readFile(new URL(`../../${file}`, import.meta.url), 'utf8');
 
 const HOW_TO_ANSWER = 'Answer with the whole program in one ```js block, every time: it replaces the one before.';
 
-export async function brief(): Promise<string> {
+export async function brief(mostWritten: number): Promise<string> {
   const { game, ships } = await loadRoster(), config = (id: string) => ships.find((s) => s.id === id)!;
   const world = new World(game, [config(PRACTICE_SHIPS[0]), config(PRACTICE_SHIPS[0])], { seed: 1 });
   const { ship, enemyShip: _same, ...match } = matchInfo(world, 0, { stepsPerDecision: STEPS_PER_DECISION, seconds: MAX_SECONDS });
@@ -29,7 +29,7 @@ export async function brief(): Promise<string> {
 
 You get ${ROUNDS} rounds. In each you send a version of your pilot. After each but the last we fly it against the game's own three computer pilots (easy, normal and hard) in the practice ships: ${PRACTICE_ARENAS} arenas against each of the three, new ones every round, and each flown from both places, which makes ${PRACTICE_ARENAS * 6} fights. Then we tell you how it went, with what your pilot logged. The version you send last is the one that counts. It is rated in fights against the pilots of all the other models and the computer pilots, in ships you haven't seen. Their abilities are of the same types as those of the practice ships, but may use other fields.
 
-${HOW_TO_ANSWER} An answer, with your thinking, may have ${MOST_WRITTEN} tokens. If it has no program in it, the round is lost and the last program stays.
+${HOW_TO_ANSWER} An answer may have ${mostWritten} tokens, your thinking included, so leave enough of them for the program. If it has no program in it, the round is lost and the last program stays.
 
 Below are the guide for pilots, what the fields of ships and abilities mean, the practice ships, and an example of what a pilot is told.
 
@@ -67,7 +67,7 @@ const count = (n: number, what: string) => `${n} ${what}${n === 1 ? '' : 's'}`;
 export function report(last: Round, version: number, results: readonly Result[], pilot: number, foe: (entrant: number) => string, disqualified: boolean): string {
   const left = ROUNDS - version;
   const next = left === 1 ? 'Now send your last version, the one that counts.' : `Now send your next version. After it you have ${count(left - 1, 'round')} left.`;
-  const missing = last.cut === 'length' ? `Your last answer was cut off at ${MOST_WRITTEN} tokens, so there was no whole program in it.` : last.cut === 'refused' ? 'Your last answer was refused.' : 'Your last answer had no program in a ```js block.';
+  const missing = last.cut === 'length' ? `Your last answer was cut off after ${last.written} tokens, so there was no whole program in it.` : last.cut === 'refused' ? 'Your last answer was refused.' : 'Your last answer had no program in a ```js block.';
   const parts = last.code === null ? [`${missing} The round is lost.${results.length ? ' The fights below are of the version before.' : ''}`] : [];
   if (disqualified) parts.push('Your pilot was disqualified: its code ran for far too long.');
   if (results.length) parts.push(...fights(results, pilot, foe));

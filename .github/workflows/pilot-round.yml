@@ -33,8 +33,11 @@ jobs:
       - uses: jdx/mise-action@c37c93293d6b742fc901e1406b8f764f6fb19dac # v2.4.4: Node version from mise.toml
         with: { version: 2026.12.11 }
       - run: npm ci --ignore-scripts
-      # Must not fail quietly: without the folder, what was spent before wouldn't count towards the cap.
+      # Must not fail quietly: without the folder, what was spent before wouldn't count towards the cap. (But a first round
+      # that failed before it asked anybody has left none. And if GitHub loses the machine while it asks, nobody knows what
+      # that cost: then only the limit that the workspace has in the Claude Console holds.)
       - if: inputs.round != 1 || github.run_attempt != '1'
+        continue-on-error: ${{ inputs.round == 1 }}
         uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4.3.0
         with: { name: arena, path: arena }
       - id: ask
@@ -52,17 +55,18 @@ jobs:
           ANTHROPIC_IDENTITY_TOKEN_FILE: ${{ runner.temp }}/identity
         run: |
           identify() {
+            local new; new=$(mktemp)
             curl -sSf --retry 3 -H "Authorization: bearer $ACTIONS_ID_TOKEN_REQUEST_TOKEN" "$ACTIONS_ID_TOKEN_REQUEST_URL&audience=https://api.anthropic.com" |
-              jq -er .value > "$ANTHROPIC_IDENTITY_TOKEN_FILE.new" && mv "$ANTHROPIC_IDENTITY_TOKEN_FILE.new" "$ANTHROPIC_IDENTITY_TOKEN_FILE"
+              jq -er .value > "$new" && mv "$new" "$ANTHROPIC_IDENTITY_TOKEN_FILE"
           }
-          identify
-          # GitHub's token is good for five minutes and one use, and a round takes longer, so there is always a new one.
+          # GitHub's token is good for five minutes and one use, so there is always a new one, and one for each try.
           while sleep 120; do identify || true; done &
           trap "kill $!" EXIT
           rm -f arena/asking # (left by a job that was stopped. Only one runs at a time.)
           # Whoever didn't answer is asked again, up to twice. After that the round goes on without them, if anybody answered.
           answered=
           for try in 1 2 3; do
+            identify
             code=0
             node pilots/authors/ask.ts arena --cap "$CAP" --models "$MODELS" --pilots "$PILOTS" || code=$?
             case $code in 0) exit 0 ;; 2) answered=yes ;; 3) ;; *) exit 1 ;; esac

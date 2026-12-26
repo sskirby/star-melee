@@ -1,7 +1,7 @@
 name: Have models write pilots
 
 # A whole run of pilots/authors/ on GitHub: five rounds in which AI models write pilots and hear how they fought, then the
-# ratings, which are on the run's page. Costs money, up to the cap, so it only starts by hand:
+# ratings, which are on the run's page. Costs money, up to the cap, so it only starts by hand (pilots/authors/README.md):
 #
 #   gh workflow run pilot-arena.yml -f models=claude-haiku-5.5 -f pilots=1 -f cap=1
 #
@@ -62,7 +62,9 @@ jobs:
     secrets: *secrets
 
   rate:
-    needs: round-5
+    # (Also after a round that failed, as it does when the cap is reached.)
+    needs: [round-1, round-5]
+    if: ${{ !cancelled() && needs.round-1.result == 'success' }}
     runs-on: ubuntu-latest
     timeout-minutes: 180
     steps:

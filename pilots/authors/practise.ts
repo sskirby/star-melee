@@ -20,7 +20,7 @@ export const practiceBouts = (pilots: number, arenas: number, round: number): Bo
 export async function practise(folder: string, { arenas = PRACTICE_ARENAS, ...limits }: { arenas?: number; patience?: number } = {}): Promise<number> {
   const all = await loadEntries(folder), due = all.filter((e) => !e.asked && !isDone(e));
   // (Again, in case the one that asked died just before it wrote the pilots that count.)
-  for (const e of all.filter(isDone)) await saveEntry(folder, e);
+  for (const e of all) await saveEntry(folder, e);
   // Rounds apart, as those who missed one are behind.
   for (const [round, entries] of Map.groupBy(due, (e) => e.rounds.length)) {
     const flying = entries.flatMap((e) => { const code = codeOf(e); return code === null ? [] : [{ name: e.name, code }]; });

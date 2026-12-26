@@ -1,7 +1,7 @@
 # Models as authors of pilots
 
 Has AI models write pilots for the arena ([`pilots/README.md`](../README.md)). Each model writes a version, hears how it
-fought against the computer pilots, and improves it: five rounds in all. The version of the last round is rated.
+fought against the computer pilots, and improves it: five rounds in all. The last version is rated.
 
 ```sh
 node pilots/authors/run.ts ~/arena/first --cap 5 --models claude-haiku-5.5 --pilots 1    # one pilot, for at most $5
@@ -18,7 +18,8 @@ A run that stopped goes on when you start it again with the same folder and `--c
   `OPENROUTER_API_KEY=$(security find-generic-password -s openrouter -w) node pilots/authors/run.ts ...`
 
 On GitHub, `.github/workflows/pilot-arena.yml` does the same, started by hand from `main`. Claude knows that job by the token
-GitHub gives it (Workload Identity Federation), so it needs no key. The others need the repository secret `OPENROUTER_API_KEY`.
+GitHub gives it (Workload Identity Federation), so it needs no key. When the cap is
+reached, or a round fails for everybody, what there is by then is rated. The others need the repository secret `OPENROUTER_API_KEY`.
 
 ## What it costs
 
@@ -39,5 +40,6 @@ so does one that was out when the program was stopped.
 | The folder of a run | `entries.ts` |
 
 - All models get the same brief, the same reports, the same rounds, and are asked to think equally hard.
+- An answer may have 128,000 tokens, or 64,000 from Google's models, as Gemini Helium can't write more.
 - The arenas of the practice fights are new every round, and the same for everybody.
 - If a model refuses, its round is lost. No other model answers for it.

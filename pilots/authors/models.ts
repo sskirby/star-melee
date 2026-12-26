@@ -2,7 +2,7 @@
 // part of the arena that has access to anybody's account, and it never runs what the models write.
 
 import Anthropic, { APIError } from '@anthropic-ai/sdk';
-import { costOf, DEAREST, EFFORT, MOST_WRITTEN, type Contestant } from './contestants.ts';
+import { costOf, DEAREST, EFFORT, mostWritten, type Contestant } from './contestants.ts';
 
 export interface Answer {
   text: string;
@@ -58,17 +58,18 @@ async function askClaude(c: Contestant, messages: readonly unknown[]): Promise<A
     // (The library would also ask again after a connection that broke, and not say so, though both may be charged for.)
     claude ??= new Anthropic({ maxRetries: 0, fetch: (...what) => fetch(...what) }); // (looked up each time, for the tests)
     const stream = claude.messages.stream({
-      model: c.model, max_tokens: MOST_WRITTEN, thinking: { type: 'adaptive' }, output_config: { effort: EFFORT },
-      cache_control: { type: 'ephemeral' }, messages: messages as Anthropic.MessageParam[],
+      model: c.model, max_tokens: mostWritten(c), thinking: { type: 'adaptive' }, output_config: { effort: EFFORT },
+      // (A round takes longer than the five minutes that it would otherwise remember the talk.)
+      cache_control: { type: 'ephemeral', ttl: '1h' }, messages: messages as Anthropic.MessageParam[],
     });
     stream.on('connect', () => { begun = true; });
     const { content: all, stop_reason, usage } = await stream.finalMessage();
     const cut = stop_reason === 'max_tokens' ? 'length' : stop_reason === 'refusal' ? 'refused' : null;
-    // (An empty text, of an answer that was cut off as it began, can't be sent back.)
-    const content = all.filter((b) => b.type !== 'text' || b.text);
+    // (An empty text can't be sent back, nor may thoughts be that lead to nothing, of an answer that was cut off as it began.)
+    const content = all.filter((b) => b.type !== 'text' || b.text), text = content.flatMap((b) => (b.type === 'text' ? [b.text] : [])).join('\n');
     return {
-      text: content.flatMap((b) => (b.type === 'text' ? [b.text] : [])).join('\n'), cut,
-      message: cut === 'refused' || !content.length ? null : { role: 'assistant', content },
+      text, cut,
+      message: cut === 'refused' || !text ? null : { role: 'assistant', content },
       dollars: costOf(c, { read: usage.input_tokens, stored: usage.cache_creation_input_tokens ?? 0, cached: usage.cache_read_input_tokens ?? 0, written: usage.output_tokens }),
       written: usage.output_tokens,
     };
@@ -91,7 +92,7 @@ async function askOpenRouter(c: Contestant, messages: readonly unknown[]): Promi
   const key = process.env.OPENROUTER_API_KEY;
   if (!key) throw new Failed('there is no OPENROUTER_API_KEY', { charged: false });
   const max_price = { prompt: c.price.read * DEAREST, completion: c.price.written * DEAREST };
-  const body = JSON.stringify({ model: c.model, max_tokens: MOST_WRITTEN, reasoning: { effort: EFFORT }, stream: true, provider: { max_price }, messages });
+  const body = JSON.stringify({ model: c.model, max_tokens: mostWritten(c), reasoning: { effort: EFFORT }, stream: true, provider: { max_price }, messages });
   let response: Response;
   try {
     response = await fetch('https://openrouter.ai/api/v1/chat/completions', { method: 'POST', headers: { authorization: `Bearer ${key}`, 'content-type': 'application/json' }, body });
