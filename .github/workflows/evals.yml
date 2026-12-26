@@ -35,6 +35,13 @@ jobs:
           ANTHROPIC_IDENTITY_TOKEN_FILE: ${{ runner.temp }}/identity
         run: |
           [ "$ANTHROPIC_WORKSPACE_ID" ] || { echo "::error::The variable RUDE_NAMES_WORKSPACE_ID isn't set (evals/README.md)"; exit 1; }
-          curl -sSf --retry 3 -H "Authorization: bearer $ACTIONS_ID_TOKEN_REQUEST_TOKEN" "$ACTIONS_ID_TOKEN_REQUEST_URL&audience=https://api.anthropic.com" |
-            jq -er .value > "$ANTHROPIC_IDENTITY_TOKEN_FILE"
+          identify() {
+            local new; new=$(mktemp)
+            curl -sSf --retry 3 -H "Authorization: bearer $ACTIONS_ID_TOKEN_REQUEST_TOKEN" "$ACTIONS_ID_TOKEN_REQUEST_URL&audience=https://api.anthropic.com" |
+              jq -er .value > "$new" && mv "$new" "$ANTHROPIC_IDENTITY_TOKEN_FILE"
+          }
+          # GitHub's token is good for five minutes and one use, and the sign-in with it for some ten, so there is always a new one.
+          identify
+          while sleep 120; do identify || true; done &
+          trap "kill $!" EXIT
           node evals/run.ts

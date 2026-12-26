@@ -4,6 +4,9 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import type Anthropic from '@anthropic-ai/sdk';
 import { spawn } from 'node:child_process';
+import { mkdtempSync, rmSync, writeFileSync } from 'node:fs';
+import os from 'node:os';
+import path from 'node:path';
 import { once } from 'node:events';
 import { createServer } from 'node:http';
 import type { AddressInfo } from 'node:net';
@@ -127,18 +130,46 @@ test('the word list is scored without asking anyone, and an unknown option is re
   assert.deepEqual([refused, none], [2, 0]);
 });
 
+const ANSWER = { type: 'message', role: 'assistant', content: [{ type: 'text', text: '{"why":"fine","rude":false}' }], stop_reason: 'end_turn', usage: { input_tokens: 5, output_tokens: 2 } };
+
 test('a run with a model that answers succeeds, and one with a wrong key fails', async () => {
-  const answer = { type: 'message', role: 'assistant', content: [{ type: 'text', text: '{"why":"fine","rude":false}' }], stop_reason: 'end_turn', usage: { input_tokens: 5, output_tokens: 2 } };
-  const good = await run(['some-model'], 200, answer);
+  const good = await run(['some-model'], 200, ANSWER);
   assert.equal(good.code, 0);
   assert.match(good.output, new RegExp(`some-model: ${names.length * 5} tokens in and ${names.length * 2} out`));
   assert.match(good.output, /\| some-model \| \d+ of \d+ \(100%\) \| 0 of \d+ \(0%\) \| 0 \|/);
   // One name refused by the model doesn't fail the run, and the word list decides on it.
-  const refusing = await run(['some-model'], 200, { ...answer, stop_reason: 'refusal' });
+  const refusing = await run(['some-model'], 200, { ...ANSWER, stop_reason: 'refusal' });
   assert.equal(refusing.code, 0);
   const totals = (judge: string): string => new RegExp(`^\\| ${judge} \\| (.*) \\|$`, 'm').exec(refusing.output)![1];
   assert.equal(totals('Word list, then some-model'), totals('Word list'));
   const bad = await run(['some-model'], 401, { type: 'error', error: { type: 'authentication_error', message: 'invalid' } });
   assert.equal(bad.code, 1);
   assert.match(bad.output, /some-model stopped answering/);
+});
+
+test('two models are asked with one sign-in, as the token that GitHub gives the job is good for one use', async () => {
+  const folder = mkdtempSync(path.join(os.tmpdir(), 'evals-')), token = path.join(folder, 'identity');
+  writeFileSync(token, 'once');
+  let signIns = 0;
+  const server = createServer((request, response) => {
+    request.resume();
+    const reply = (status: number, body: unknown): void => { response.writeHead(status, { 'content-type': 'application/json' }).end(JSON.stringify(body)); };
+    if (!request.url!.startsWith('/v1/oauth/token')) return reply(200, ANSWER);
+    if (++signIns > 1) return reply(401, { error: 'invalid_grant' });
+    reply(200, { access_token: 'signed-in', token_type: 'Bearer', expires_in: 600 });
+  });
+  await once(server.listen(0, '127.0.0.1'), 'listening');
+  const { ANTHROPIC_API_KEY: _, ANTHROPIC_AUTH_TOKEN: __, ANTHROPIC_PROFILE: ___, ...rest } = process.env;
+  const env = {
+    ...rest, ANTHROPIC_BASE_URL: `http://127.0.0.1:${(server.address() as AddressInfo).port}`, ANTHROPIC_IDENTITY_TOKEN_FILE: token,
+    ANTHROPIC_FEDERATION_RULE_ID: 'fdrl_x', ANTHROPIC_ORGANIZATION_ID: 'org', ANTHROPIC_SERVICE_ACCOUNT_ID: 'svac_x', ANTHROPIC_WORKSPACE_ID: 'wrkspc_x', GITHUB_STEP_SUMMARY: '',
+  };
+  try {
+    const child = spawn(process.execPath, ['evals/run.ts', 'one-model', 'another'], { env, stdio: ['ignore', 'ignore', 'inherit'] });
+    const [code] = await once(child, 'close');
+    assert.deepEqual([code, signIns], [0, 1]);
+  } finally {
+    server.close();
+    rmSync(folder, { recursive: true });
+  }
 });
