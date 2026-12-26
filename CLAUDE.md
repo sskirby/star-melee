@@ -5,7 +5,7 @@
 Node is pinned in `mise.toml` and managed with mise. Run Node tools through it
 (`mise run <task>` or `mise exec -- node ...`) so you get the pinned version;
 if Node is missing, `mise install` fetches it. Tasks: `serve`, `build`,
-`preview`, `test`, `explore`, `typecheck`, `simulate`, `pilots`, `bench`, `e2e`, `live`, `stamp`, `pr`, `before-after`, `tla`, `record-replays`, `docs` (the ones that need packages run `npm ci`
+`preview`, `test`, `explore`, `typecheck`, `simulate`, `pilots`, `bench`, `e2e`, `live`, `stamp`, `pr`, `before-after`, `tla`, `record-replays`, `evals`, `docs` (the ones that need packages run `npm ci`
 first when the lockfile changed).
 
 The game is built with Vite (`vite.config.ts`) into `dist/`, which GitHub

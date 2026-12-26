@@ -82,6 +82,11 @@ run = "node tools/tla.ts"
 description = "Re-record test/golden/replays.json after a change that is meant to change how fights play out"
 run = "RECORD_REPLAYS=1 node --test test/replays.test.ts"
 
+[tasks.evals]
+description = "Test the word list and Claude models on telling rude names from innocent ones (evals/README.md); models need $ANTHROPIC_API_KEY"
+depends = ["install"]
+run = "node evals/run.ts"
+
 [tasks.docs]
 description = "Regenerate docs/config-reference.md and schemas/ from the config field descriptions and types in src/"
 depends = ["install"]

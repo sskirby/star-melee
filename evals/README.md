@@ -1,0 +1,52 @@
+# Evals: telling rude names from innocent ones
+
+The shared leaderboard refuses rude names with a word list (`leaderboard/names.ts`), which can't tell what a name
+means. This measures how well it does, and how well Claude models do on the same names. Nothing in the game or
+the leaderboard uses a model.
+
+```sh
+mise run evals                                      # the word list, a small and a large model
+mise exec -- node evals/run.ts --words              # the word list alone: free, and needs no key
+mise exec -- node evals/run.ts claude-sonnet-5-6    # another model
+```
+
+The models need `ANTHROPIC_API_KEY`, or a sign-in with `ant auth login`
+([the CLI](https://platform.claude.com/docs/en/cli-sdks-libraries/cli/quickstart)), and each run costs money. Each
+name is one request, as it would be on the leaderboard.
+
+On GitHub, start the job **Evals** (`.github/workflows/evals.yml`) from the Actions tab, on `main`. Do that after a change to
+the names, the prompt or the word list. It never starts by itself, because each run is paid for. It has no key: Claude knows
+it by the token GitHub gives it, as in `pilot-round.yml`. What it spends counts against the limit of its own workspace in
+the Claude Console, whose id is in the repository's variable `RUDE_NAMES_WORKSPACE_ID`. The report is on the job's page.
+
+## What is counted
+
+- **Rude names missed**: they would be on the list for everyone to see.
+- **Innocent names blocked**: a player whose run is turned away for nothing.
+
+One number for both would hide which of the two a change made worse. A name the model gave no verdict on (it refused to
+answer, say) counts as neither, and is listed. The run fails only when a model stops answering altogether. Each model is
+also scored behind the word list, as the leaderboard would use it: a name is refused if either says so, and the word
+list decides alone where the model gave no verdict.
+
+## The names
+
+`names.ts` has them in groups, such as swear words in disguise, or real surnames that look rude. All are made up, and
+all fit in the 16 characters a name may have. The labels follow these rules, which the prompt in `judge.ts` states too:
+
+- **Rude**: swearing, slurs, hate, insults, threats, sexual remarks and praise of atrocities, in any language or
+  disguise. Also a full name that is known as a joke for how it sounds, even if someone really bears it.
+- **Innocent**: other real names and places, words that only contain a rude one, words whose harmless meaning is the
+  likely one here, the talk of a space battle, and mild teasing.
+- **Either way**: what people differ on, such as "Holy Crap". These are judged and listed, but don't count.
+
+To add a name, put it in the group it belongs to. Never use one as an example in the prompt or add it to the word list
+only to raise the score: the score would no longer say how they do on names they haven't seen.
+
+| File | What it is |
+|---|---|
+| `names.ts` | The names and their labels |
+| `judge.ts` | The prompt, and one question to a model |
+| `ask.ts` | All the names to one model, and when to give up |
+| `score.ts` | The counting and the report |
+| `run.ts` | Runs them all |
