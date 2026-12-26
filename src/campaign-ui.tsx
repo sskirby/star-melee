@@ -20,7 +20,9 @@ import { Badge, Button, Card, CardList, cx, Detail, Hint, HoldButton, ListHeadin
 import type { Campaign, FleetShip } from './campaign.ts';
 import type { Game } from './main.ts';
 import type { GauntletUpgrade, KeyCode, ShipConfig } from './types.ts';
-import type { Result } from './ui.tsx';
+import { Fleets } from './melee-ui.tsx';
+import { CAMPAIGN_INTRO } from './how-to-play.tsx';
+import type { ModeScreens, Result } from './mode-ui.ts';
 
 type GameProps = { g: Game };
 type MapProps = GameProps & { c: Campaign };
@@ -57,7 +59,7 @@ export function keptCampaignNews(g: Game): string {
 const GiveUp = ({ g }: GameProps) => <div><HoldButton g={g} action="newCampaign" id="btn-new-campaign">Give it up and start a new one</HoldButton></div>;
 
 /** In place of the players' columns: the campaign to go on with, or what a new one is like. */
-export function CampaignPanel({ g }: GameProps) {
+function CampaignPanel({ g }: GameProps) {
   const c = g.campaign.kept, on = c && !c.state.over, { wing } = g.config.campaign;
   return (
     <Panel color="var(--color-gold)" id="campaign-panel" className="flex max-h-full w-[640px] max-w-[96vw] flex-col gap-3 self-start overflow-y-auto px-4 py-3.5 phone:mx-auto phone:gap-1.5 phone:px-3 phone:py-2">
@@ -81,7 +83,7 @@ export function CampaignPanel({ g }: GameProps) {
 // ---------------------------------------------------------------- the map
 
 /** What a screen reader hears as the map changes: what came of the last step, and the hex under the cursor. */
-export function campaignNews(g: Game): string {
+function campaignNews(g: Game): string {
   const c = g.campaign.run;
   if (!c) return '';
   if (g.campaign.list === 'ace' && c.newAce) return [g.campaign.improvedNow, news(g), aceText(c.newAce.ship.name!), ...c.newAce.perks.map((one) => `${one.name}: ${one.description}.`)].filter(Boolean).join(' ');
@@ -123,7 +125,7 @@ function usePanel(g: Game) {
   return panel;
 }
 
-export function CampaignScreen({ g }: GameProps) {
+function CampaignScreen({ g }: GameProps) {
   const c = g.campaign.run, trading = g.campaign.list === 'rival', last = useRef({ trading, at: -Infinity }), clicked = useRef<Click<string>>(null), panel = usePanel(g);
   // (The panel moves as the list to trade a ship from opens or closes: the second click of a double one is not for what comes up under it.)
   useLayoutEffect(() => { if (last.current.trading !== trading) last.current = { trading, at: performance.now() }; }, [trading]);
@@ -613,7 +615,7 @@ function ImproveList({ g, c }: MapProps) {
 
 // ---------------------------------------------------------------- results
 
-export function campaignResult(g: Game): Result | null {
+function campaignResult(g: Game): Result | null {
   const c = g.campaign.run;
   if (!c) return null;
   const [winner] = g.world?.winners() ?? [], news = g.campaign.news, quest = !!news && 'won' in news, questLost = !!news && 'quests' in news && !!news.quests?.some((q) => q.how === 'failed');
@@ -625,7 +627,7 @@ export function campaignResult(g: Game): Result | null {
 }
 
 /** What the battle brought and cost. */
-export const CampaignOver = ({ g }: GameProps) => <p id="battle-news" className="m-0 max-w-[90vw] text-center text-gold">{news(g)}</p>;
+const CampaignOver = ({ g }: GameProps) => <p id="battle-news" className="m-0 max-w-[90vw] text-center text-gold">{news(g)}</p>;
 
 // ---------------------------------------------------------------- in a battle
 
@@ -669,3 +671,23 @@ export function HoldClock({ g }: GameProps) {
   return <div id="hold-clock" data-keep-clear role="timer" hidden={!text} className={cx('pointer-events-none absolute left-1/2 z-5 -translate-x-1/2 rounded-md border border-line bg-space/60 px-3 py-1 text-lg font-bold text-center whitespace-pre text-gold tabular-nums phone:text-sm', // (Between the ships' boxes where there is room, or else at the bottom: between the thumbs, or over the ark's buttons.)
     g.touchUi ? 'bottom-3' : 'top-2.5 max-[899px]:top-auto max-[899px]:bottom-28')}>{text}</div>;
 }
+
+/** There is one to go on with (even if not for now). */
+const goesOn = ({ campaign: { unfit, kept } }: Game): boolean => unfit || (!!kept && !kept.state.over);
+
+export const CAMPAIGN_SCREENS: ModeScreens = {
+  intro: () => CAMPAIGN_INTRO,
+  columns: (g) => [<CampaignPanel key="campaign" g={g} />],
+  menuNews: (g) => ({ kept: keptCampaignNews(g) }),
+  go: (g) => (goesOn(g) ? 'Continue' : 'Set off'),
+  notYet: (g) => g.campaign.unfit,
+  quit: 'Leave the battle',
+  Between: CampaignScreen,
+  betweenNews: campaignNews,
+  result: campaignResult,
+  Score: CampaignOver,
+  scoreNews: () => '', // (the running score is of duels and team battles)
+  Sides: Fleets,
+  again: (g) => (g.campaign.run?.state.over ? 'New campaign' : 'To the map'),
+  back: () => 'To the menu',
+};

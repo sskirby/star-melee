@@ -1,0 +1,87 @@
+// A duel, one ship against one, and the practice range, which is a duel against a target that only drifts.
+
+import { boundKeys } from '../key-names.ts';
+import { RANDOM_SHIP, stepPick } from '../picks.ts';
+import type { World } from '../sim.ts';
+import { shipAfter, swapShip } from '../sim/gates.ts';
+import { forSeats } from '../tally.ts';
+import { reportedShip } from '../telemetry.ts';
+import type { ShipConfig } from '../types.ts';
+import { GameMode, type ModeId } from './mode.ts';
+
+export class DuelMode extends GameMode {
+  readonly id: ModeId = 'duel';
+  override readonly keepsScore: boolean = true;
+
+  start(seed?: number): void {
+    const { game } = this, [one, two] = game.picks;
+    game.enter(this);
+    game.tally = forSeats(game.tally, [one.human, two.human]);
+    game.trackMatch();
+    game.newWorld(game.resolveShips().map((id, i) => game.seatFor(i, { ship: game.ship(id) })), seed);
+    game.beginPlaying();
+  }
+
+  /** Online the host draws for Random, so nobody else knows what it will be. */
+  shipsToStart(): ShipConfig[] {
+    const { game } = this, { online } = game;
+    return game.picks.flatMap((p, i) => (p.ship !== RANDOM_SHIP || !online || online.me === 0 ? [game.ship(game.upcoming(i))] : []));
+  }
+
+  override startInfo(): Record<string, string> { return { ships: this.game.picks.map((p) => reportedShip(p.ship)).join(' vs ') }; }
+}
+
+/** Player 1 against a target. It never ends: whoever is lost comes back. */
+export class PracticeMode extends DuelMode {
+  override readonly id = 'practice';
+  override readonly keepsScore = false;
+
+  override start(seed?: number): void {
+    const { game } = this;
+    game.enter(this);
+    game.trackMatch();
+    game.newWorld(game.resolveShips().map((id, i) => ({ ship: game.ship(id), human: !i })), seed, { practice: true });
+    game.beginPlaying();
+  }
+
+  /** The ship before (-1) or after (1) the one that player 1 flies, in the order of their list. */
+  shipBeside(dir: 1 | -1): ShipConfig {
+    const { game } = this, ids = game.duelChoices({ ...game.picks[0], filter: '' }).filter((id) => id !== RANDOM_SHIP);
+    return game.ship(stepPick(ids, game.flownBy(0)!.id, dir));
+  }
+
+  /** Those that a key brings in at once. */
+  override shipsBeside(): ShipConfig[] { return [this.shipBeside(1), this.shipBeside(-1)]; }
+
+  /** For someone who has just lost theirs, the one to come. */
+  override flown(world: World, i: number): ShipConfig | undefined {
+    const s = world.ships[i];
+    return s && !s.alive ? shipAfter(world, s) : s?.cfg;
+  }
+
+  /** Fly that ship from here on. It is player 1's pick on the menu then too. */
+  stepShip(dir: 1 | -1): void {
+    const { game } = this;
+    if (!this.on || game.state !== 'playing') return;
+    const next = this.shipBeside(dir);
+    game.picks[0].ship = next.id;
+    swapShip(game.world!, 0, next);
+    game.rememberChoices();
+    game.render();
+  }
+
+  /** The keys for the ship before and the next one: none for one that player 1 flies with, or that does something else. */
+  get stepKeys(): { before?: string; next?: string } {
+    const { pause, mute, mode, settings: settingsKey, players: [one] } = this.game.config.controls, taken = [pause, mute, mode, settingsKey, ...boundKeys(one).map(([, key]) => key)];
+    const free = (key: string) => (taken.includes(key) ? undefined : key);
+    return { before: free('KeyB'), next: free('KeyN') };
+  }
+
+  override fightKeys(): void {
+    const { before, next } = this.stepKeys, { keys } = this.game;
+    if (next && keys.consume(next)) this.stepShip(1);
+    if (before && keys.consume(before)) this.stepShip(-1);
+  }
+
+  override startInfo(): Record<string, string> { return {}; } // (its ships change)
+}

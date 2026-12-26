@@ -24,6 +24,7 @@ export interface BeamAbility extends AbilityBase {
   chain?: { jumps: Count; range: NonNegative; rangeFactor?: NonNegative };
   autoAim?: boolean;
   everyShot?: boolean;
+  everyAsteroid?: boolean;
   look?: string;
 }
 
@@ -44,6 +45,7 @@ export const beam = defineAbility<BeamAbility>({
     energyDrain: { doc: 'Energy the target ship loses on a hit, unless a shield or invulnerability stops it.', label: 'Drains energy' },
     autoAim: { doc: 'Fires at the nearest enemy shot, drone or ship in range, whichever way the ship faces.', label: 'Aims itself' },
     everyShot: { doc: 'With autoAim: fires a beam at every enemy shot in range at once, each for that shot alone, all for one energyCost. With no shots in range it fires one beam, at a drone or ship.', label: 'A beam for every shot' },
+    everyAsteroid: { doc: 'With autoAim: also fires a beam at every asteroid in range, for the same energyCost, on top of whatever else it fires at.', label: 'And for every asteroid' },
     status: STATUS_FIELD,
     chain: { doc: 'Arcs on from the first thing it hits, whatever that is, to the nearest other target, and on from there: { jumps, range, rangeFactor }. range is how far the first arc leaps, from hull to hull; each one after it leaps rangeFactor times as far as the one before (0.5 halves it; unset, all leap as far).', card: (c) => [['Arcs on', `${c.jumps} times`]] },
     duration: { doc: 'Seconds the beam stays on screen (it hits only once).' },

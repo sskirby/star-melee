@@ -66,7 +66,7 @@ import { Foresight } from './foresight.ts';
 import { FloodGuard, TooSlowError, WorkBudget } from './flood.ts';
 import { World, WorldFullError } from './sim.ts';
 import { starters } from './sides.ts';
-import type { Seat } from './seats.ts';
+import { seatNames, type Seat } from './seats.ts';
 import { TeamMatch, checkTeam, checkDuelResult, teamFits } from './teams.ts';
 import { clamp, makeRng } from './util.ts';
 import { cleanName } from './player-name.ts';
@@ -75,7 +75,7 @@ import { CoopRun, COOP_SIDES } from './coop.ts';
 import { AIPilot } from './ai.ts';
 import { seatToken, rememberSeat, type RoomToReopen } from './choices.ts';
 import { RANDOM_SHIP } from './picks.ts';
-import { MELEE_SEATS, seatNames, type Leaving, type MatchFlow, type PlayerPick } from './match-flow.ts';
+import { MELEE_SEATS, type Leaving, type MatchFlow, type PlayerPick } from './match-flow.ts';
 import { MeleeRoom } from './melee.ts';
 import type { SideFleet } from './fleets.ts';
 import type { DuelResult } from './teams.ts';
@@ -740,7 +740,7 @@ export class OnlineSession {
   get theirAway(): boolean { return this.me !== 0 ? !!this.away[0] : !this.inMelee && this.away[1]; } // (a melee's host has the computer fly for whoever is away)
 
   /** The match on screen goes on over several fights: a team battle or a gauntlet. The host's word ends each of them. */
-  get inParts(): boolean { return !!this.game.teamMatch || !!this.game.coop.run; }
+  get inParts(): boolean { return !!this.game.current?.inParts; }
 
   /** We play, or are about to play, a melee. */
   get inMelee(): boolean { return this.game.mode === 'melee'; }
@@ -1173,7 +1173,7 @@ export class OnlineSession {
       this.link.send(this.matchMessage(true));
     } else {
       this.sendEnded(this.link);
-      if (this.next?.me) this.link.send({ type: 'next', k: g.teamMatch!.duels.length });
+      if (this.next?.me) this.link.send({ type: 'next', k: g.teamBattle.match!.duels.length });
     }
     this.broadcast({ type: 'absent', absent: false, covered: false });
     g.notify(`Your ${this.otherIs} is back`);
@@ -1744,7 +1744,7 @@ export class OnlineSession {
       }
       case 'next':
         // (Its duel's result came first, so we are between duels too.)
-        if (this.watching || g.state !== 'between' || !g.teamMatch || msg.k !== g.teamMatch.duels.length) { this.outOfTurn(msg); break; }
+        if (this.watching || g.state !== 'between' || !g.teamBattle.match || msg.k !== g.teamBattle.match.duels.length) { this.outOfTurn(msg); break; }
         this.next = { me: this.next?.me ?? false, them: true };
         g.notify('Opponent is ready');
         g.render();
@@ -2323,12 +2323,13 @@ export class OnlineSession {
     this.results = results.slice();
     g.mode = mode === 'gauntlet' ? mode : mode === 'team' && teams ? 'team' : 'duel';
     g.enter(null);
+    g.enter(g.picked);
     this.themInPicker = false;
     if (!results.length && !ended && !back) g.trackMatch();
     if (g.mode === 'team' && teams) {
       teams.forEach((t, i) => { g.picks[i].team = t.slice(); });
-      g.teamMatch = new TeamMatch(teams, g.config.teams);
-      for (const r of results) g.teamMatch.record(r);
+      const battle = g.teamBattle.match = new TeamMatch(teams, g.config.teams);
+      for (const r of results) battle.record(r);
       this.terms = this.termsNow();
       this.beginDuel(back);
       return;
@@ -2348,7 +2349,7 @@ export class OnlineSession {
   beginMelee(start: StartInfo, again: boolean): void {
     const g = this.game, { teams, pilots, sides } = start;
     g.mode = 'melee';
-    g.enter(null);
+    g.enter(g.melee);
     g.twoTeams = !!sides;
     g.crowd = pilots!.map((pilot, i) => ({ ...(g.crowd[i] ?? g.newcomer(true)), ...pilot, ...(sides ? { side: sides[i] } : { team: teams![i].slice() }), ready: false, lost: false }));
     if (sides) g.fleets = teams!.map((team, side) => ({ ...(g.fleets[side] ?? { budget: 0, extra: 0 }), team: team.slice() }));
@@ -2362,14 +2363,14 @@ export class OnlineSession {
     this.results = [];
     this.terms = this.termsNow();
     if (!again) g.trackMatch();
-    g.newMelee(teams!, this.names.map((name) => ({ human: true, name })), sides, start.seed);
+    g.melee.newFight(teams!, this.names.map((name) => ({ human: true, name })), sides, start.seed);
     g.fightCrowd = g.crowd.slice();
     this.beginLockstep(again);
   }
 
   /** Team battle: the next duel, from the shared seed, on both screens. */
   beginDuel(back = false): void {
-    const g = this.game, tm = g.teamMatch!;
+    const g = this.game, tm = g.teamBattle.match!;
     this.next = null;
     this.duelSent = false;
     g.newWorld(this.duelSeats(tm.nextDuel()), (this.start!.seed + tm.duels.length * 7919) >>> 0);
@@ -2683,13 +2684,12 @@ export class OnlineSession {
     const { recording, world } = this.game;
     // Our copy may have gone another way since worlds were last compared, or not have got to the end.
     if (!recording?.complete || TeamMatch.resultOf(world!).crew.join() !== result.crew.join()) this.game.recording = null;
-    if (this.game.current) this.game.current.fightOver(result);
-    else this.game.endDuel(result);
+    this.game.current!.fightOver(result);
   }
 
   /** Between duels: say we're ready; the next duel starts once both are. */
   sendNextReady(): void {
-    const tm = this.game.teamMatch;
+    const tm = this.game.teamBattle.match;
     if (!tm || this.next?.me || this.watching) return;
     this.next = { me: true, them: this.next?.them ?? false };
     if (!this.absence) this.link.send({ type: 'next', k: tm.duels.length }); // (a guest who is back is told: sendGame)

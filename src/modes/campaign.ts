@@ -35,6 +35,7 @@ const shipToBuild = (action: `build ${string}`): string => action.slice('build '
 export interface TakeOver { player: number; from: number; seat: number; since: number; until: number | null }
 
 export class CampaignMode extends GameMode {
+  readonly id = 'campaign';
   /** The campaign being played: its map is on screen (MatchFlow.choosing), or a battle of it or that one's result. */
   run: Campaign | null = null;
   /** The campaign to go on with, played or not: the one this browser keeps. */
@@ -56,6 +57,9 @@ export class CampaignMode extends GameMode {
   help: 'ready' | 'asked' | 'used' | null = null;
   override readonly playersChoose = true;
   override readonly keysFirst = true;
+
+  /** (Nothing to pick.) */
+  override columnKeys(): boolean { return false; }
 
   // (What the map's panel shows.)
   /** The hex the player looks at on the map. Null: the ark's. */

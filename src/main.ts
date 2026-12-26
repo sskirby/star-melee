@@ -19,7 +19,7 @@ import { findLetters } from './key-letters.ts';
 import { rebind, slotName, type KeySlot } from './rebind.ts';
 import { headingOff, steerToward } from './touch.ts';
 import { circleMeetsBox } from './ui-layout.ts';
-import { fightColors, starters, teamColors } from './sides.ts';
+import { fightColors, teamColors } from './sides.ts';
 import { shipAfter, shipsToCome } from './sim/gates.ts';
 import { statMultiplier } from './sim/ships.ts';
 import { isPowered, modeToTell } from './sim/abilities.ts';
@@ -39,7 +39,6 @@ import { rampUp } from './curves.ts';
 import type { Spot } from './framing.ts';
 import { clock, notDownloaded } from './util.ts';
 import { $ } from './element.ts';
-import { RANDOM_SHIP } from './picks.ts';
 import type { Ui } from './ui.tsx';
 import type { Point, SimEvent } from './entities.ts';
 import type { ResultCue } from './fight-cues.ts';
@@ -193,22 +192,15 @@ export class Game extends MatchFlow {
     // On the practice range also those a key away.
     const inFight = () => [
       ...world.ships.flatMap((s) => [...(this.renderer.views.has(s.id) ? [] : [s.cfg]), shipAfter(world, s) ?? []].flat()),
-      ...(this.practice ? [this.shipBeside(1), this.shipBeside(-1)] : []),
+      ...this.current?.shipsBeside() ?? [],
     ];
     shipYard.order(fighting ? inFight() : this.nextShips());
   }
 
   /** The ships the next match (or the next duel of a team battle) will be between, as far as this browser knows. */
   nextShips(): ShipConfig[] {
-    if (this.current && this.state === 'between') return this.current.shipsToCome();
-    if (this.picked) return this.picked.shipsToStart();
-    // (On the way back to the menu, the battle is gone before the state changes.)
-    if (this.state === 'between' && this.teamMatch) return this.teamMatch.nextDuel().map(({ id }) => this.ship(id));
-    if (this.inTeams && this.fleets.length) return starters(this.fleets.map((f) => f.team), this.crowd.map((p) => p.side!)).flatMap((id) => (id ? [this.ship(id)] : [])); // (a guest may be waiting for the host's)
-    if (this.withTeams) return this.picks.flatMap((p) => p.team.slice(0, 1).map((id) => this.ship(id)));
-    // Online the host draws for Random, so nobody else knows what it will be.
-    const known = this.picks.map((p, i) => (p.ship !== RANDOM_SHIP || !this.online || this.online.me === 0 ? this.upcoming(i) : null));
-    return known.filter((id) => id !== null).map((id) => this.ship(id));
+    // (On the way back to the menu, the match is gone before the state changes.)
+    return this.current && this.state === 'between' ? this.current.shipsToCome() : this.picked.shipsToStart();
   }
 
   /** Run, starting with the menu's demo. `onStopped`: frames kept failing, the last with this error, and no more will come. */
@@ -236,13 +228,6 @@ export class Game extends MatchFlow {
     const { settings: key, pause, mute, mode, replay, ark } = this.config.controls;
     const here = this.replay ? ['Space', 'KeyH'] : this.current?.keysFirst && this.choosing ? ['Space'] : []; // (see tick and CampaignMode.choosingKeys)
     return [pause, mute, mode, replay, ark, ...here].includes(key) ? undefined : this.unlessFlown(key);
-  }
-
-  /** The keys on the practice range for the ship before and the next one: none for one that player 1 flies with, or that does something else. */
-  get stepKeys(): { before?: string; next?: string } {
-    const { pause, mute, mode, settings: settingsKey, players: [one] } = this.config.controls, taken = [pause, mute, mode, settingsKey, ...boundKeys(one).map(([, key]) => key)];
-    const free = (key: string) => (taken.includes(key) ? undefined : key);
-    return { before: free('KeyB'), next: free('KeyN') };
   }
 
   closeHomeHint(): void {
@@ -479,8 +464,8 @@ export class Game extends MatchFlow {
   /** A match starts (here or online): count it, and start measuring how smoothly it draws. */
   trackMatch(): void {
     if (this.matchStats) reportMatch(this.matchStats, 'quit');
-    const humans = this.current?.people() ?? this.picks.filter((p) => p.human).length;
-    const who = this.practising ? 'practice' : this.online ? (this.online.watching ? 'watching' : 'online') : ['ai-vs-ai', 'vs-ai', 'two-players'][humans];
+    const mode = this.current!, humans = mode.people();
+    const who = this.practice.on ? 'practice' : this.online ? (this.online.watching ? 'watching' : 'online') : ['ai-vs-ai', 'vs-ai', 'two-players'][humans];
     const quality = this.renderer.lowPower ? 'low' : 'high';
     countEvent(`match/${this.mode}${this.inTeams ? '-teams' : ''}/${who}`);
     this.matchStats = new MatchStats({
@@ -488,7 +473,7 @@ export class Game extends MatchFlow {
       players: who,
       quality,
       tweaked: this.fightTweaked,
-      ...(this.mode === 'duel' && !this.practising /* where they change */ ? { ships: this.picks.map((p) => reportedShip(p.ship)).join(' vs ') } : {}),
+      ...mode.startInfo(),
     }, who === 'online' ? new NetStats() : undefined);
   }
 
@@ -650,13 +635,6 @@ export class Game extends MatchFlow {
   private choosingKeys(mode: GameMode, dt: number): void {
     this.dialogGrace -= dt;
     mode.choosingKeys();
-  }
-
-  /** On the practice range a key changes ships. */
-  practiceKeys(): void {
-    const { before, next } = this.stepKeys;
-    if (next && this.keys.consume(next)) this.stepShip(1);
-    if (before && this.keys.consume(before)) this.stepShip(-1);
   }
 
   // ---------------------------------------------------------------- replay
@@ -951,7 +929,7 @@ export class Game extends MatchFlow {
       case 'stopWaiting': return !!this.online?.mayStopWaiting; // the opponent isn't back, or given up on
       // Also if the next duel started meanwhile (online the other player may start it).
       case 'leave': return this.state === 'between' || this.state === 'playing';
-      default: return !!(this.current ?? this.picked)?.mayHold(action);
+      default: return (this.current ?? this.picked).mayHold(action);
     }
   }
 
@@ -995,7 +973,7 @@ export class Game extends MatchFlow {
       switch (action) {
         case 'stopWaiting': this.online!.stopWaiting(); break;
         case 'leave': this.quitMatch(); break;
-        default: (this.current ?? this.picked)?.held(action);
+        default: (this.current ?? this.picked).held(action);
       }
       return;
     }
@@ -1061,7 +1039,6 @@ export class Game extends MatchFlow {
     else if (this.state === 'between' && this.keys.consumeEnter()) this.nextDuelPressed();
     if (this.keys.consume(this.modeKey) && this.state === 'menu') this.setMode(this.nextMode);
     if (this.canReplay && !this.replay && this.keys.consume(this.replayKey)) this.watchReplay();
-    if (this.practice) this.practiceKeys();
     if (this.state === 'playing') this.current?.fightKeys();
     if (this.state === 'menu' && this.mode === 'gauntlet' && this.gauntlet.today) this.gauntlet.daily.keepUp();
     this.holdOn(dt);

@@ -135,6 +135,15 @@ test('every ship\'s stat card has words for every setting (no [object Object])',
   assert.ok(cardRows({ ...ab, returns: { after: 1 } }).some(([, v]) => v === 'refunds 0'), 'a disc without a refund');
 });
 
+test('the stat card says how wide a cloud, a blast, a storm and a gravity well are from side to side, not from the middle', () => {
+  const widths = (id: string, slot: 'primary' | 'secondary', field: 'flak' | 'explode' | 'zone' | 'well') => {
+    const ab = ability(byId(id), slot, 'projectile');
+    const said = cardRows(ab).map(([, v]) => /(\d+) wide/.exec(String(v))?.[1]).find(Boolean);
+    return [Number(said), 2 * ab[field]!.radius];
+  };
+  for (const [said, across] of [widths('bastion_carrier', 'primary', 'flak'), widths('nova_ascendant', 'secondary', 'explode'), widths('psion_arbiter', 'secondary', 'zone'), widths('singularity_frigate', 'secondary', 'well')]) assert.equal(said, across);
+});
+
 test('docs/config-reference.md is up to date (mise run docs)', async () => {
   assert.equal(await readFile(new URL('../docs/config-reference.md', import.meta.url), 'utf8'), configReference());
 });

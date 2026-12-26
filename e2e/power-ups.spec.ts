@@ -108,6 +108,7 @@ for (const [where, phone, viewport] of [['a computer', false, { width: 1280, hei
     const fight = (n: number, practice = false) => page.evaluate(([n, practice]) => {
       const k = window.kirbyMelee, { ships } = k.config;
       k.toastText = null;
+      k.enter(practice ? k.practice : k.duel);
       k.newWorld(ships.slice(0, n).map((ship, i) => ({ ship, human: !i })), 5, { practice });
       k.fightCrowd = n > 2 ? Array.from({ length: n }, () => ({ ...k.pair[0] })) : null;
       k.beginPlaying();
