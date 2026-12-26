@@ -76,6 +76,7 @@ A full review has these two, neither shown the other's findings:
    `CLAUDE.md` rules in the diff and the code it touches, with no briefing.
 2. **Opus, a fresh agent with your briefing**, told to break the change: run it, try the cases in the
    briefing and others it thinks of, and check that each new test fails when the code it covers is undone.
+   It also holds every new or changed test in `test/` against "Tests that are easy to read" in `CLAUDE.md`.
 
 A small one has only the second, on Sonnet.
 
@@ -83,7 +84,8 @@ If the PR has no code, the reviewer with your briefing *uses* what was written: 
 the instructions cold, and checks each command and claim against the repository.
 
 Ask each for: the file and line, what goes wrong, the exact steps or inputs that cause it, and whether
-`main` does it too. Older bugs count. Matters of taste don't.
+`main` does it too. Older bugs count. Matters of taste don't, but a test that breaks a rule of "Tests that are easy to read" is a finding:
+which rule, and how to split or name it instead. One finding for each test file is enough.
 Ask them to report everything they believe is real and leave the weeding to step 3.
 
 ## 3. Challenge
