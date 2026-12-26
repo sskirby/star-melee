@@ -17,6 +17,9 @@ A run that stopped goes on when you start it again with the same folder and `--c
   `security add-generic-password -a "$USER" -s openrouter -w`, and start a run with
   `OPENROUTER_API_KEY=$(security find-generic-password -s openrouter -w) node pilots/authors/run.ts ...`
 
+On GitHub, `.github/workflows/pilot-arena.yml` does the same, started by hand from `main`. Claude knows that job by the token
+GitHub gives it (Workload Identity Federation), so it needs no key. The others need the repository secret `OPENROUTER_API_KEY`.
+
 ## What it costs
 
 `--cap` is the most that the whole folder may cost, in dollars. Before each question the most that it can cost is set aside,

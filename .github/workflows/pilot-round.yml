@@ -1,0 +1,90 @@
+name: One round of the pilots' authors
+
+# Part of pilot-arena.yml. Two jobs, because the pilots are code that a model wrote: `ask` can spend our money and never
+# runs a pilot, and `practise` runs them and has access to nothing. The run's folder goes from one to the other.
+#
+# Claude knows this job by the token that GitHub gives it (Workload Identity Federation), so there is no key to keep. The
+# rule in the Claude Console lets in only jobs of this repository's main that were started by hand.
+
+on:
+  workflow_call:
+    inputs:
+      round:
+        type: number
+        required: true
+    secrets:
+      OPENROUTER_API_KEY:
+        required: false # Claude's models do without
+
+permissions:
+  contents: read
+
+jobs:
+  ask:
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    timeout-minutes: 120
+    permissions:
+      contents: read
+      id-token: write
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+        with: { persist-credentials: false }
+      - uses: jdx/mise-action@c37c93293d6b742fc901e1406b8f764f6fb19dac # v2.4.4: Node version from mise.toml
+        with: { version: 2026.12.11 }
+      - run: npm ci --ignore-scripts
+      # Must not fail quietly: without the folder, what was spent before wouldn't count towards the cap.
+      - if: inputs.round != 1 || github.run_attempt != '1'
+        uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4.3.0
+        with: { name: arena, path: arena }
+      - id: ask
+        shell: bash
+        env:
+          MODELS: ${{ github.event.inputs.models }}
+          PILOTS: ${{ github.event.inputs.pilots }}
+          CAP: ${{ github.event.inputs.cap }}
+          OPENROUTER_API_KEY: ${{ secrets.OPENROUTER_API_KEY }}
+          # (These say who we are, and are no secret.)
+          ANTHROPIC_FEDERATION_RULE_ID: fdrl_01DSanq8qbkUw92WQJNifdCe
+          ANTHROPIC_ORGANIZATION_ID: 961a2a4d-e6b7-8128-8000-049dab5ab4ae
+          ANTHROPIC_SERVICE_ACCOUNT_ID: svac_01G7t87PxzPSCBK3926mKHcM
+          ANTHROPIC_WORKSPACE_ID: wrkspc_013Eega3bVg2QKaM6AY43AZJ
+          ANTHROPIC_IDENTITY_TOKEN_FILE: ${{ runner.temp }}/identity
+        run: |
+          identify() {
+            curl -sSf --retry 3 -H "Authorization: bearer $ACTIONS_ID_TOKEN_REQUEST_TOKEN" "$ACTIONS_ID_TOKEN_REQUEST_URL&audience=https://api.anthropic.com" |
+              jq -er .value > "$ANTHROPIC_IDENTITY_TOKEN_FILE.new" && mv "$ANTHROPIC_IDENTITY_TOKEN_FILE.new" "$ANTHROPIC_IDENTITY_TOKEN_FILE"
+          }
+          identify
+          # GitHub's token is good for five minutes and one use, and a round takes longer, so there is always a new one.
+          while sleep 120; do identify || true; done &
+          trap "kill $!" EXIT
+          rm -f arena/asking # (left by a job that was stopped. Only one runs at a time.)
+          # Whoever didn't answer is asked again, up to twice. After that the round goes on without them, if anybody answered.
+          answered=
+          for try in 1 2 3; do
+            code=0
+            node pilots/authors/ask.ts arena --cap "$CAP" --models "$MODELS" --pilots "$PILOTS" || code=$?
+            case $code in 0) exit 0 ;; 2) answered=yes ;; 3) ;; *) exit 1 ;; esac
+            sleep 30
+          done
+          [ "$answered" ]
+      - if: always() && steps.ask.outcome != 'skipped'
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
+        with: { name: arena, path: arena, overwrite: true }
+
+  practise:
+    needs: ask
+    runs-on: ubuntu-latest
+    timeout-minutes: 180
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+        with: { persist-credentials: false }
+      - uses: jdx/mise-action@c37c93293d6b742fc901e1406b8f764f6fb19dac # v2.4.4: Node version from mise.toml
+        with: { version: 2026.12.11 }
+      - run: npm ci --ignore-scripts
+      - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4.3.0
+        with: { name: arena, path: arena }
+      - run: node pilots/authors/practise.ts arena
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
+        with: { name: arena, path: arena, overwrite: true }
