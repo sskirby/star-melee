@@ -61,6 +61,7 @@ export class FakeGame extends MatchFlow {
   trackMatch(): void { this.tracked++; }
   endTracking(): void {}
   playResult(): void {}
+  shipBuilt(): void {}
   holdSound(): void {}
   silence(): void {}
   dropInvite(): void {}

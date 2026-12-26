@@ -541,7 +541,7 @@ The comment at the top of each file in `src/` says what it is for.
 |---|---|
 | `src/` | The game. The files at the top level are the World (`sim.ts`), the computer pilot (`ai.ts`), the page's start (`boot.ts`), the rules of the menu and of matches (`match-flow.ts`), the game and its loop (`main.ts`), menus and HUD (`ui.tsx`), drawing (`render.ts`), sound (`audio.ts`) and online play (`online.ts`, `net.ts`), with what they build on |
 | `src/sim/` | What happens in a step of the simulation, one file per topic. No DOM: the simulation runs in Node too |
-| `src/modes/` | One file per way to play: how it starts, what comes after a fight, who won, and its own keys between fights. (Duel, team battle, melee and campaign are still in `match-flow.ts`) |
+| `src/modes/` | One file per way to play: how it starts, what comes after a fight, who won, and its own keys between fights. (Duel, team battle and melee are still in `match-flow.ts`) |
 | `src/abilities/` | One file per ability type: config shape, defaults, what each field does, stat-card wording |
 | `src/hulls/` | Ship models, one file per hull type, and the parts and shapes they share |
 | `src/views/` | How each thing in the arena is drawn, one view class per kind of thing |

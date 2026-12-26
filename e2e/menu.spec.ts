@@ -118,7 +118,7 @@ test('in a small window a campaign with a large fleet scrolls in its box rather 
     const g = window.kirbyMelee;
     g.setMode('campaign');
     g.startMatch();
-    const { fleet } = g.campaign!.state;
+    const { fleet } = g.campaign.run!.state;
     while (fleet.length < 24) fleet.push({ ...fleet[0] });
     g.showMenu();
   });

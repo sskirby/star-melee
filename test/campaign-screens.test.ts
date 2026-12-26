@@ -20,15 +20,15 @@ const KEPT = 'kirbyMelee.campaign';
 async function campaign(options?: Parameters<typeof openGame>[0]): Promise<{ p: BareGame; c: Campaign }> {
   const p = await openGame(options);
   p.game.setMode('campaign');
-  p.game.newCampaign(7);
-  return { p, c: p.game.campaign! };
+  p.game.campaign.startNew(7);
+  return { p, c: p.game.campaign.run! };
 }
 /** Put the ark at the first place of a kind. */
 function arkAt(p: BareGame, c: Campaign, look: string): Place {
   const place = c.state.places.find((x) => c.kindOf(x).look === look)!;
   Object.assign(c.state, { ark: { row: place.row, col: place.col }, moved: 0, acted: false });
   c.state.seen.push(...hexesOf(c.rules.map).keys());
-  p.game.mapCursor = null;
+  p.game.campaign.mapCursor = null;
   p.game.render();
   return place;
 }
@@ -57,25 +57,25 @@ test('the menu offers a new campaign, then the one under way', async () => {
   assert.equal(p.game.overlay, 'menu');
   assert.match(p.text('campaign-panel'), /^Your campaign ?Turn 1\. 3 ships, 40 metal, 60 crew, 0 places held\. Alarm 0 of 20\./);
   assert.equal(p.text('btn-fight'), 'Continue (Enter)');
-  const { seed } = p.game.keptCampaign!.state;
+  const { seed } = p.game.campaign.kept!.state;
   p.press('Enter');
-  assert.equal(p.game.campaign!.state.seed, seed);
+  assert.equal(p.game.campaign.run!.state.seed, seed);
 });
 
 test('a campaign goes on where it was after the page is closed, and one that can\'t be read is a new one', async () => {
   const { p, c } = await campaign();
-  p.game.onMap((x) => x.build('iron_swarm'));
+  p.game.campaign.onMap((x) => x.build('iron_swarm'));
   const saved = { [KEPT]: localStorage.getItem(KEPT)! };
   const again = await openGame({ saved });
-  assert.deepEqual(again.game.keptCampaign!.state, c.state);
-  assert.equal((await openGame({ saved: { [KEPT]: '{"seed":' } })).game.keptCampaign, null);
+  assert.deepEqual(again.game.campaign.kept!.state, c.state);
+  assert.equal((await openGame({ saved: { [KEPT]: '{"seed":' } })).game.campaign.kept, null);
 });
 
 test('a battle that the player flies counts down from 3 with everything standing still, then says Go!', async () => {
   const { p, c } = await campaign({ countdown: true });
   const fight = (crewFlies = false) => {
     c.state.ark = { ...c.state.flagship };
-    p.game.onMap((x) => x.attackFlagship(), crewFlies);
+    p.game.campaign.onMap((x) => x.attackFlagship(), crewFlies);
     return p.game.world!;
   };
   let world = fight();
@@ -94,7 +94,7 @@ test('a battle that the player flies counts down from 3 with everything standing
   p.game.quitMatch();
   assert.ok(!p.shows('countdown'));
   p.game.startMatch(); // back to the map, where that battle is still on
-  p.game.startBattle();
+  p.game.campaign.startBattle();
   world = p.game.world!;
   p.tick(90);
   p.press('Escape');
@@ -110,7 +110,7 @@ test('a battle that the player flies counts down from 3 with everything standing
   assert.ok(demo.time > before, 'the menu\'s demo does not wait for it');
 
   p.game.startMatch();
-  p.game.startBattle(true);
+  p.game.campaign.startBattle(true);
   assert.ok(!p.shows('countdown'), 'none if the crew flies');
   p.tick(2);
   assert.ok(p.game.world!.time > 0);
@@ -122,9 +122,9 @@ test('the countdown lasts as long as the config says, and is no part of the play
   const start = async (countdown: number) => {
     const p = await openGame({ tweaks: { 'config/campaign.json': { countdown } }, countdown: true });
     p.game.setMode('campaign');
-    p.game.newCampaign(7);
-    p.game.campaign!.state.ark = { ...p.game.campaign!.state.flagship };
-    p.game.onMap((x) => x.attackFlagship(), false);
+    p.game.campaign.startNew(7);
+    p.game.campaign.run!.state.ark = { ...p.game.campaign.run!.state.flagship };
+    p.game.campaign.onMap((x) => x.attackFlagship(), false);
     return p;
   };
   const p = await start(2);
@@ -143,18 +143,18 @@ test('the countdown lasts as long as the config says, and is no part of the play
 test('the keys move over the map, and Space goes there', async () => {
   const { p, c } = await campaign(), { row, col } = c.state.ark;
   p.press('KeyD');
-  assert.deepEqual(p.game.cursor, { row, col: col + 1 });
+  assert.deepEqual(p.game.campaign.cursor, { row, col: col + 1 });
   assert.match(p.buttons('map-panel')[0], /^Move here/);
   p.press('KeyS');
   p.press('KeyW');
   p.press('ArrowLeft');
-  assert.deepEqual(p.game.cursor, { row, col }, 'as do the arrows');
+  assert.deepEqual(p.game.campaign.cursor, { row, col }, 'as do the arrows');
   p.press('ArrowRight');
   p.press('Space');
   assert.deepEqual(c.state.ark, { row, col: col + 1 });
-  assert.equal(p.game.mapCursor, null, 'on to where the ark is');
+  assert.equal(p.game.campaign.mapCursor, null, 'on to where the ark is');
   for (let i = 0; i < 30; i++) p.press('KeyA');
-  assert.equal(p.game.cursor.col, 0, 'not off the map');
+  assert.equal(p.game.campaign.cursor.col, 0, 'not off the map');
 });
 
 test('Enter ends the turn where there is nothing to do', async () => {
@@ -211,10 +211,10 @@ test('while the ark could still do something where it is, only holding Enter end
 
   p.down('NumpadEnter');
   p.tick(30);
-  p.game.showList('ships');
+  p.game.campaign.showList('ships');
   p.tick(60);
   p.up('NumpadEnter');
-  p.game.showList(null);
+  p.game.campaign.showList(null);
   assert.equal(c.state.turn, 2, 'nor once the ships to build are listed');
 
   assert.ok(p.game.holdButton('endTurn'));
@@ -238,10 +238,10 @@ test('a hold on Enter ends the turn only while Enter is held, on the map as it w
   assert.equal(hold('NumpadEnter', () => {}), 1, 'the numpad\'s too');
   assert.equal(hold('Enter', () => game.openSidePage('settings')), 0);
   game.openSidePage(null);
-  assert.equal(hold('Enter', () => game.aimProbe(true)), 0);
-  game.aimProbe(false);
-  assert.equal(hold('Enter', () => game.showImprovements('')), 0);
-  game.showImprovements(null);
+  assert.equal(hold('Enter', () => game.campaign.aimProbe(true)), 0);
+  game.campaign.aimProbe(false);
+  assert.equal(hold('Enter', () => game.campaign.showImprovements('')), 0);
+  game.campaign.showImprovements(null);
 
   p.down('Enter');
   p.tick(20);
@@ -259,7 +259,7 @@ test('a hold on Enter ends the turn only while Enter is held, on the map as it w
   p.up('MetaLeft');
   assert.equal(c.state.turn, 2, 'let go under Cmd');
 
-  p.game.pointAt(mine);
+  p.game.campaign.pointAt(mine);
   p.down('Enter');
   p.tick(40);
   p.press('Space');
@@ -288,7 +288,7 @@ test('a way through a black hole is no work that is left to do', async () => {
   const { p, c } = await campaign(), hole = c.terrain.find((t) => c.terrainOf(t).leads)!;
   c.state.ark = { ...hole.hexes[0] };
   c.state.places = [];
-  p.game.mapCursor = null;
+  p.game.campaign.mapCursor = null;
   p.game.render();
   assert.match(p.text('map-through'), /^Go back through/);
   assert.equal(p.text('map-end'), 'End turn (Enter)');
@@ -301,9 +301,9 @@ test('Space does what its button says, whoever flies, fires or pauses with it', 
   assert.match(flies.p.text('map-panel'), /A D ↑ S move over the map/);
   flies.p.press('KeyD');
   flies.p.press('Space');
-  assert.deepEqual([flies.p.game.cursor, flies.c.state.ark], [{ row, col: col + 1 }, { row, col: col + 1 }], 'the ark has moved, not the cursor');
+  assert.deepEqual([flies.p.game.campaign.cursor, flies.c.state.ark], [{ row, col: col + 1 }, { row, col: col + 1 }], 'the ark has moved, not the cursor');
   flies.p.press('ArrowUp');
-  assert.equal(flies.p.game.cursor.row, row - 1);
+  assert.equal(flies.p.game.campaign.cursor.row, row - 1);
 
   const pad = await withSpace({ players: [{ ...one, thrust: 'Space', secondary: 'ArrowUp' }, two] });
   assert.match(pad.p.text('map-panel'), /A D I S move over the map/, 'player 2\'s, where the arrow has other work too');
@@ -339,24 +339,24 @@ test('Enter never begins a battle that waits', async () => {
 test('sending a probe: the panel asks which way, Space sends it, and Esc keeps it', async () => {
   const { p, c } = await campaign(), { ark } = c.state, { turn } = c.state;
   assert.ok(p.buttons('map-panel').includes('Send a probe (2 left)'));
-  p.game.aimProbe(true);
+  p.game.campaign.aimProbe(true);
   assert.match(p.text('map-panel'), /^Send a probe ?It flies straight.*2 of 2 left\. A new one takes 4 turns\./);
   assert.deepEqual(p.buttons('map-panel'), ['Send it this way (Space)', 'Keep it']);
   assert.match(p.text('announcer'), /^Send a probe\. It flies straight.* It goes to the right\.$/);
   p.press('Enter');
   p.press('Escape');
-  assert.deepEqual([p.game.probing, p.game.state, c.state.turn, c.probes.left], [false, 'between', turn, 2]);
-  p.game.aimProbe(true);
+  assert.deepEqual([p.game.campaign.probing, p.game.state, c.state.turn, c.probes.left], [false, 'between', turn, 2]);
+  p.game.campaign.aimProbe(true);
   p.press('KeyS');
   p.press('Space');
-  assert.deepEqual([p.game.probing, c.probes.left, c.state.ark], [false, 1, ark]);
+  assert.deepEqual([p.game.campaign.probing, c.probes.left, c.state.ark], [false, 1, ark]);
   assert.match(p.text('map-news'), /^The probe /);
   assert.match(p.text('announcer'), /The probe /);
-  p.game.aimProbe(true);
+  p.game.campaign.aimProbe(true);
   p.game.showMenu();
   p.press('Enter');
-  assert.deepEqual([p.game.state, p.game.probing], ['between', false], 'leaving the map ends it');
-  p.game.campaign!.state.probes = { left: 0, next: 9 };
+  assert.deepEqual([p.game.state, p.game.campaign.probing], ['between', false], 'leaving the map ends it');
+  p.game.campaign.run!.state.probes = { left: 0, next: 9 };
   p.game.render();
   assert.ok(!p.buttons('map-panel').some((b) => b.startsWith('Send a probe')));
 });
@@ -371,9 +371,9 @@ test('a battle beside a star is flown around one, and so is its replay', async (
 
 test('building ships: what each takes, until the docks are full', async () => {
   const { p, c } = await campaign();
-  p.game.showList('ships');
+  p.game.campaign.showList('ships');
   assert.match(p.text('map-panel'), /3 of 6 docks are free\..*Iron Swarm ?14 ?14 metal, 8 crew/);
-  p.game.onMap((x) => x.build('iron_swarm'));
+  p.game.campaign.onMap((x) => x.build('iron_swarm'));
   assert.equal(c.state.fleet.length, 4);
   c.state.metal = 0;
   p.game.render();
@@ -386,9 +386,9 @@ test('building ships: what each takes, until the docks are full', async () => {
   assert.match(p.text('map-panel'), /Iron Swarm ?14 ?14 metal, 8 crew/);
   assert.match(p.html('id="map-panel"'), /aria-label="Build the Iron Swarm \(hold\)"/);
   c.state.metal = c.state.crew = 500;
-  for (let i = 0; i < 5; i++) p.game.onMap((x) => x.build('iron_swarm'));
+  for (let i = 0; i < 5; i++) p.game.campaign.onMap((x) => x.build('iron_swarm'));
   assert.match(p.text('map-panel'), /All docks are taken/);
-  p.game.pointAt(c.state.ark);
+  p.game.campaign.pointAt(c.state.ark);
   assert.match(p.text('fleet'), /6 of 6 docks.*Iron Swarm8 \/ 8 You.*Reserve/);
 });
 
@@ -397,7 +397,7 @@ test('a ship is built once each time its button is held, not by a click', async 
   Object.assign(c.state, { metal: 500, crew: 500 });
   game.dialogGrace = 0.2; // (left over from another screen)
   p.tick(20);
-  game.showList('ships');
+  game.campaign.showList('ships');
   let sounds = 0;
   game.sound.built = () => { sounds++; };
   const press = (ship: string, frames: number) => { assert.ok(game.holdButton(`build ${ship}`)); p.tick(frames); game.releaseButton(`build ${ship}`); p.tick(30); };
@@ -423,9 +423,9 @@ test('a ship is built once each time its button is held, not by a click', async 
   p.tick(30);
   p.press('Escape');
   p.tick(60);
-  assert.deepEqual([game.list, built()], [null, 3], 'closing the list stops it');
+  assert.deepEqual([game.campaign.list, built()], [null, 3], 'closing the list stops it');
   assert.equal(sounds, 3, 'heard each time');
-  game.showList('ships');
+  game.campaign.showList('ships');
   const docks = p.html('id="docks"');
   assert.deepEqual([...docks.matchAll(/title="([^"]*)"/g)].map(([, name]) => name).slice(3), ['Iron Swarm', 'Iron Swarm', 'Iron Swarm'], 'and seen in the docks');
   c.state.metal = 0;
@@ -434,7 +434,7 @@ test('a ship is built once each time its button is held, not by a click', async 
 
 test('the panel tells what is known of a hex, and no more', async () => {
   const { p, c } = await campaign();
-  const read = (at: { row: number; col: number }) => { p.game.pointAt(at); return p.text('hex-info'); };
+  const read = (at: { row: number; col: number }) => { p.game.campaign.pointAt(at); return p.text('hex-info'); };
   const signal = c.state.places.find((x) => c.isNoticed(x) && !c.isSeen(x))!, dark = hexesOf(c.rules.map).find((h) => !c.isSeen(h) && !c.placeAt(h) && h.col !== c.state.flagship.col)!;
   assert.match(read(signal), /^A signal/);
   assert.match(read(dark), /^Unexplored/);
@@ -451,7 +451,7 @@ test('what a place gives is not told until the ark has been there, on the map or
   c.state.seen.push(...hexesOf(c.rules.map).keys());
   assert.deepEqual(placesWithFact(c), c.state.places.filter((x) => guardsOf(c, x).length && !['rival', 'vault'].includes(x.kind) /* which are no danger */), 'a click over the others is one on the hex behind');
   for (const place of c.state.places) {
-    p.game.pointAt(place);
+    p.game.campaign.pointAt(place);
     assert.ok(p.text('hex-info').startsWith(place.name));
     assert.doesNotMatch(p.text('hex-info'), told, place.kind);
     assert.doesNotMatch(factOf(c, place)?.text ?? '', told, place.kind);
@@ -460,12 +460,12 @@ test('what a place gives is not told until the ark has been there, on the map or
   // Move there, look, and go on: it is known from then on.
   const wreck = c.state.places.find((x) => c.kindOf(x).look === 'wrecks')!, before = { row: wreck.row, col: wreck.col ? wreck.col - 1 : 1 };
   c.state.ark = before;
-  p.game.onMap((x) => x.move(wreck));
-  p.game.onMap((x) => x.move(before));
-  p.game.pointAt(wreck);
+  p.game.campaign.onMap((x) => x.move(wreck));
+  p.game.campaign.onMap((x) => x.move(before));
+  p.game.campaign.pointAt(wreck);
   assert.match(p.text('hex-info'), /15 metal and 10 crew/);
   assert.equal(factOf(c, wreck)!.text, '15 metal');
-  const again = await openGame({ saved: { [KEPT]: localStorage.getItem(KEPT)! } }), kept = again.game.keptCampaign!;
+  const again = await openGame({ saved: { [KEPT]: localStorage.getItem(KEPT)! } }), kept = again.game.campaign.kept!;
   assert.deepEqual(kept.state.places.filter((x) => kept.isKnown(x)).map((x) => x.name), [wreck.name]);
 });
 
@@ -494,8 +494,8 @@ test('a battle won: the ships that are lost are gone, crew stays as it is, and t
   assert.deepEqual(game.fightNames, ['', ''], 'nobody of that battle');
   assert.match(p.text('hex-info'), new RegExp(`^${planet.name} ?Yours\\.`));
   assert.match(p.text('map-news'), /^You got/);
-  const [, brawler] = game.campaign!.state.fleet, came = p.text('map-news'); // (read again from what is kept)
-  game.onFleet((x) => x.lead(brawler));
+  const [, brawler] = game.campaign.run!.state.fleet, came = p.text('map-news'); // (read again from what is kept)
+  game.campaign.onFleet((x) => x.lead(brawler));
   assert.equal(p.text('map-news'), came, 'what came of the battle stays, and with it the place of the buttons');
   assert.match(p.text('fleet'), /2 of 6 docks.*Starwing Brawler.*You ?1 of 3 wins.*Iron Swarm5 \/ 8 Wing ?Crew \+3 ?Lead/);
 });
@@ -540,7 +540,7 @@ test('a battle won against a ship that the ark can\'t build says how many scans 
   p.press('Enter');
   assert.match(p.text('campaign'), /Improve a blueprint/, 'it opens with the map');
   p.press('Escape');
-  p.game.showList('ships');
+  p.game.campaign.showList('ships');
   assert.match(p.text('scans'), /beat 2 of a kind to build it ?Scans: 1 of 2/);
 });
 
@@ -551,40 +551,40 @@ test('choosing an improvement: later, or one of them and the blueprint that gets
   c.state.offers = [['bunks', 'armor', 'mass'], ['engine']];
   p.game.render();
   assert.ok(shown('map-improve'));
-  p.game.showImprovements('');
+  p.game.campaign.showImprovements('');
   assert.match(p.text('campaign'), /Extra bunks.*Mass production/);
   assert.ok(!shown('improve-ships'), 'first which one');
   p.press('Enter'); // (for the buttons, not the map)
   assert.equal(c.state.turn, 1);
   p.press('Escape');
   assert.ok(!shown('improve-bunks'));
-  p.game.showImprovements('');
-  p.game.showImprovements('bunks');
+  p.game.campaign.showImprovements('');
+  p.game.campaign.showImprovements('bunks');
   assert.match(p.text('improve-ships'), /Room for 3 more/);
-  p.game.improve(ship.id);
+  p.game.campaign.improve(ship.id);
   assert.deepEqual(c.state.improved, { [ship.id]: ['bunks'] });
-  assert.equal(p.game.improving, '', 'on to the second choice');
+  assert.equal(p.game.campaign.improving, '', 'on to the second choice');
   assert.match(p.text('announcer'), /The Iron Swarm has Extra bunks now\. Improve a blueprint\. Bigger engine: 25% more thrust/, 'a screen reader hears both');
-  p.game.showImprovements('engine');
-  p.game.improve(ship.id);
-  assert.equal(p.game.improving, null);
+  p.game.campaign.showImprovements('engine');
+  p.game.campaign.improve(ship.id);
+  assert.equal(p.game.campaign.improving, null);
   assert.match(p.text('announcer'), /The Iron Swarm has Bigger engine now\. Turn 1\./);
   p.press('Escape');
   p.press('Enter');
   assert.doesNotMatch(p.text('announcer'), /has Bigger engine now/, 'once');
   assert.match(p.text('fleet'), /Extra bunks ?Bigger engine/, 'its card shows them');
-  assert.equal(p.game.keptCampaign!.improvementsOf(ship.id).length, 2, 'and it is kept');
+  assert.equal(p.game.campaign.kept!.improvementsOf(ship.id).length, 2, 'and it is kept');
 });
 
 test('the list of improvements never stands in the way of a battle, a hex, or the end of the turn', async () => {
   const { p, c } = await campaign(), planet = arkAt(p, c, 'planet');
   c.state.offers = [['mass'], ['mass']];
   c.state.improved = { chrome_raider: ['engine', 'gyros'], starwing_brawler: ['engine', 'gyros'] };
-  p.game.showImprovements('mass');
+  p.game.campaign.showImprovements('mass');
   assert.match(p.text('improve-ships'), /Room for 3 more.*Room for 1, and it takes 2/);
-  p.game.pointAt({ row: 0, col: 0 });
-  assert.equal(p.game.improving, null, 'a click on the map closes it');
-  p.game.pointAt(planet);
+  p.game.campaign.pointAt({ row: 0, col: 0 });
+  assert.equal(p.game.campaign.improving, null, 'a click on the map closes it');
+  p.game.campaign.pointAt(planet);
   p.press('Space');
   p.press('Escape');
   p.game.quitMatch();
@@ -592,40 +592,40 @@ test('the list of improvements never stands in the way of a battle, a hex, or th
   p.press('Enter');
   assert.match(p.text('campaign'), /Fly the battle/, 'a battle that waits comes first');
   assert.ok(!p.html('id="campaign"').includes('id="map-improve"'));
-  p.game.campaign!.state.battle = null;
-  p.game.showImprovements('mass');
-  p.game.improve('iron_swarm');
-  assert.equal(p.game.improving, null, 'nothing can take the second one');
-  const { turn } = p.game.campaign!.state;
-  p.game.pointAt({ row: 0, col: 0 });
-  p.game.campaign!.state.acted = true;
+  p.game.campaign.run!.state.battle = null;
+  p.game.campaign.showImprovements('mass');
+  p.game.campaign.improve('iron_swarm');
+  assert.equal(p.game.campaign.improving, null, 'nothing can take the second one');
+  const { turn } = p.game.campaign.run!.state;
+  p.game.campaign.pointAt({ row: 0, col: 0 });
+  p.game.campaign.run!.state.acted = true;
   p.press('Enter');
-  assert.equal(p.game.campaign!.state.turn, turn + 1);
+  assert.equal(p.game.campaign.run!.state.turn, turn + 1);
 });
 
 test('why a blueprint can\'t take an improvement', async () => {
   const { p, c } = await campaign();
   c.state.offers = [['stripped']];
   c.state.improved = { iron_swarm: ['stripped'], chrome_raider: ['mass', 'engine'], starwing_brawler: ['mass'] };
-  p.game.showImprovements('stripped');
+  p.game.campaign.showImprovements('stripped');
   assert.match(p.text('improve-ships'), /Iron Swarm.*Has it already.*Chrome Raider.*No room left/);
   c.state.offers = [['mass']];
-  p.game.showImprovements('mass');
+  p.game.campaign.showImprovements('mass');
   assert.match(p.text('improve-ships'), /Starwing Brawler.*Has it already/);
 });
 
 test('a signature says whose it is, and is offered to no other blueprint', async () => {
   const { p, c } = await campaign();
   c.state.offers = [['signature:chrome_raider', 'engine']];
-  p.game.showImprovements('');
+  p.game.campaign.showImprovements('');
   assert.match(p.text('campaign'), /Proximity fuses for the Chrome Raider/);
   assert.doesNotMatch(p.html('id="improve-signature:chrome_raider"'), /<svg/, 'with its picture for an icon');
   assert.match(p.html('id="improve-engine"'), /<svg/);
   assert.match(p.text('announcer'), /Proximity fuses, only for the Chrome Raider: Blast Shells/);
-  p.game.showImprovements('signature:chrome_raider');
+  p.game.campaign.showImprovements('signature:chrome_raider');
   assert.match(p.text('improve-ships'), /Chrome Raider/);
   assert.doesNotMatch(p.text('improve-ships'), /Iron Swarm/);
-  p.game.improve('chrome_raider');
+  p.game.campaign.improve('chrome_raider');
   assert.match(p.text('fleet'), /Proximity fuses/);
 });
 
@@ -634,7 +634,7 @@ test('a graft says whose special it is, what it takes the place of, and why a bl
   c.state.blueprints.push('nova_ascendant', 'talon_interceptor');
   c.state.improved = { talon_interceptor: ['signature:talon_interceptor'], starwing_brawler: ['graft:chrome_raider'] };
   c.state.offers = [['graft:nova_ascendant', 'engine']];
-  p.game.showImprovements('graft:nova_ascendant');
+  p.game.campaign.showImprovements('graft:nova_ascendant');
   assert.match(p.text('campaign'), /Graft: Nova Bomb from the Nova Ascendant.*A bomb that goes off near an enemy.*the room of 2/);
   assert.match(p.html('id="improve-graft:nova_ascendant"'), /data-tip-ship="nova_ascendant"/, 'the card says what it does');
   assert.match(p.text('announcer'), /Nova Bomb, a graft from the Nova Ascendant/);
@@ -645,11 +645,11 @@ test('a graft says whose special it is, what it takes the place of, and why a bl
   // (A mod need not name a special.)
   const own = p.game.shipById('chrome_raider')!.secondary!, { name } = own;
   own.name = '';
-  p.game.showImprovements('graft:nova_ascendant');
+  p.game.campaign.showImprovements('graft:nova_ascendant');
   assert.match(p.text('improve-ships'), /Chrome Raider.*In place of its own special/);
   own.name = name;
   c.state.offers = [['graft:chrome_raider', 'engine']];
-  p.game.showImprovements('graft:chrome_raider');
+  p.game.campaign.showImprovements('graft:chrome_raider');
   assert.match(p.text('improve-ships'), /Starwing Brawler.*Has a graft already/);
   assert.match(p.text('improve-ships'), /Talon Interceptor.*Its Rock drill needs its own special/);
   c.state.improved.starwing_brawler = ['graft:gone'];
@@ -657,7 +657,7 @@ test('a graft says whose special it is, what it takes the place of, and why a bl
   p.game.render();
   assert.match(p.text('improve-ships'), /Starwing Brawler.*Has a graft already/, 'though its ship is not there now');
   c.rules.blueprints.room = 3;
-  p.game.improve('iron_swarm');
+  p.game.campaign.improve('iron_swarm');
   assert.match(p.text('fleet'), /Jump Drive/);
   assert.match(p.html('id="fleet"'), /title="Jump Drive, a graft from the Chrome Raider: In place of its own special"/);
   assert.match(c.builtOf('iron_swarm').description!, /special of the Chrome Raider/);
@@ -669,7 +669,7 @@ test('what a station gives, once the ark has been there', async () => {
   station.visited = true;
   p.game.render();
   assert.match(p.text('campaign'), /an improvement of a blueprint/);
-  p.game.pointAt(c.state.flagship);
+  p.game.campaign.pointAt(c.state.flagship);
   assert.equal([...p.html('id="hex-info"').matchAll(/Scans: \d of 2/g)].length, c.state.escorts.filter((id) => c.scansOf(id)).length, 'the flagship can not be scanned');
 });
 
@@ -684,7 +684,7 @@ test('a quest from the call to its end: the panel says what to do next, where, a
   const [q] = c.state.quests!;
   assert.match(p.text('quests'), /Your quests, 1 of 2 ?Smuggler's run ?5 turns left ?Bring the cargo across/);
   assert.equal(p.text('map-end'), 'End turn (Enter)', 'the ark can go on');
-  p.game.pointAt(q.at);
+  p.game.campaign.pointAt(q.at);
   assert.match(p.text('hex-info'), /^Smuggler's run ?Bring the cargo across/);
   Object.assign(c.state, { ark: { row: q.at.row, col: q.at.col - 1 }, moved: 0, acted: false });
   p.game.render();
@@ -711,7 +711,7 @@ test('the news names a Kraken that comes for the egg, and the panel says where i
   p.press('Space');
   const [kraken] = c.state.places;
   assert.equal(p.text('map-news'), `The egg: taken on. The ${kraken.name} is after the ark!`);
-  p.game.pointAt(kraken);
+  p.game.campaign.pointAt(kraken);
   assert.match(p.text('hex-info'), new RegExp(`^${kraken.name}.*Headed for ?the ark, 2 turns away`));
   // The ark goes for it: seen, that needs no words.
   Object.assign(kraken, { row: c.state.ark.row, col: c.state.ark.col + 1 });
@@ -721,7 +721,7 @@ test('the news names a Kraken that comes for the egg, and the panel says where i
   Object.assign(c.state, structuredClone(away), { seen: [] });
   assert.match(outcomeText(c.move(at) as Outcome, (id) => p.game.shipById(id), c.rules.quests.list), new RegExp(`The ${kraken.name} is in the ark's way!`));
   Object.assign(c.state, away);
-  p.game.onMap((x) => x.endTurn());
+  p.game.campaign.onMap((x) => x.endTurn());
   assert.equal(p.text('map-news'), `The ${kraken.name} has caught the ark!`);
   // The battle calls it that too.
   const [name] = [kraken.name];
@@ -735,7 +735,7 @@ test('the news names a Kraken that comes for the egg, and the panel says where i
   p.press('Enter');
   // Later ones are told as the turn begins.
   Object.assign(c.state, structuredClone(away), { places: [], turn: away.turn + 1 });
-  p.game.onMap((x) => x.endTurn());
+  p.game.campaign.onMap((x) => x.endTurn());
   assert.match(p.text('map-news'), /^The \w+ Kraken is after the ark!$/);
 });
 
@@ -761,13 +761,13 @@ test('the odd rule of the next battle stands with the quest that brings it', asy
   // Whoever is caught reads the rule before the fight.
   const { row, col } = c.state.ark, rule = oddityOf(c)!;
   c.state.places = [{ ...patrol, row, col: col + 1, goal: { row, col } }];
-  p.game.onMap((x) => x.endTurn());
+  p.game.campaign.onMap((x) => x.endTurn());
   assert.match(p.text('hex-info'), new RegExp(`^Caught!.*Odd rule ?${rule.name}\\. ${rule.text}`));
   assert.ok(p.text('announcer').includes(`Odd rule: ${rule.name}.`), 'for screen readers too');
   // The same for who runs into somebody unseen.
   c.settle([c.state.fleet.map((s) => s.crew), [1]]);
   Object.assign(c.state, { quests: [{ ...cargo, step: 0, held: c.state.turn + 2 }], seen: [], noticed: [], moved: 0, acted: false, ark: { row, col }, places: [{ ...patrol, row, col: col + 1 }] });
-  p.game.onMap((x) => x.move({ row, col: col + 1 }));
+  p.game.campaign.onMap((x) => x.move({ row, col: col + 1 }));
   assert.ok(c.state.battle && !c.caughtBy);
   assert.match(p.text('hex-info'), new RegExp(`^Patrol.*Odd rule ?${oddityOf(c)!.name}`));
 });
@@ -799,7 +799,7 @@ test('the tournament on the panel: what it costs, who is next, how the ship is, 
   assert.match(p.text('hex-info'), /Round ?1 of 3 ?You enter ?the Iron Swarm, 8 of 8 crew/);
   assert.doesNotMatch(p.text('map-panel'), /Walk away/);
   assert.equal(c.fightFor(q), true);
-  p.game.campaignNews = c.settle([[3], [0]], 1);
+  p.game.campaign.news = c.settle([[3], [0]], 1);
   p.game.render();
   assert.match(p.text('hex-info'), /Round ?2 of 3 ?Your ship ?the Iron Swarm, 3 of 8 crew/);
   assert.match(p.text('quests'), /Round 2 of 3 is next, for the Iron Swarm, 3 of 8 crew\./);
@@ -813,16 +813,16 @@ test('the tournament on the panel: what it costs, who is next, how the ship is, 
   assert.match(p.text('fleet'), /No others\. Build some\./);
   assert.match(battleResult(c, 'lost').sub, /^The ark falls back\.$/);
   assert.deepEqual(battleResult(c, 'drawn'), { title: 'Nobody is left', sub: 'The ark falls back.' });
-  assert.match(keptCampaignNews({ keptCampaign: c } as Parameters<typeof keptCampaignNews>[0]), /^Turn 1\. 1 ship,/);
+  assert.match(keptCampaignNews({ campaign: { kept: c } } as Parameters<typeof keptCampaignNews>[0]), /^Turn 1\. 1 ship,/);
   c.state.fleet = [raider, brawler];
   c.state.places = all;
   Object.assign(q.entered!, { name: 'Plan B' });
   c.fightFor(q);
   p.game.render();
   assert.match(p.text('hex-info'), /Your ship ?Plan B, the Iron Swarm, 3 of 8 crew/, 'also during the battle');
-  p.game.campaignNews = c.settle([[2], [0]], 1);
+  p.game.campaign.news = c.settle([[2], [0]], 1);
   delete q.entered!.name;
-  p.game.onMap((x) => walkAway(x, x.state.quests![0]));
+  p.game.campaign.onMap((x) => walkAway(x, x.state.quests![0]));
   assert.match(p.text('map-news'), /The tournament: you walked away\. The Iron Swarm is back\./);
 });
 
@@ -835,7 +835,7 @@ test('the ghost signal on the panel: the hexes it could come from, the readings,
   assert.match(p.text('quests'), new RegExp(`1 reading so far\\. It could come from ${n} hexes\\. All of them are as far from here`));
   assert.match(p.text('hex-info'), new RegExp(`Signal ?${away} hexes away from here`));
   assert.ok(!p.buttons('map-panel').some((b) => /Take a reading/.test(b)), 'nothing more to hear from here');
-  p.game.pointAt(lookAt(c, q));
+  p.game.campaign.pointAt(lookAt(c, q));
   p.game.render();
   assert.match(p.text('hex-info'), new RegExp(`Signal ?it could come from here, or from ${n - 1} other hexes`));
   assert.match(p.text('announcer'), /Signal: it could come from here/);
@@ -845,7 +845,7 @@ test('the ghost signal on the panel: the hexes it could come from, the readings,
   const leaves = (h: { row: number; col: number }) => couldBe(c, q).filter((one) => hexDistance(one, h) === hexDistance(q.signal!, h)).length; // (more than one)
   q.signal = couldBe(c, q)[2];
   const to = c.hexes.find((h) => c.canMove(h) && tells(h) && leaves(h) > 1 && !couldBe(c, q).some((one) => sameHex(one, h)))!;
-  p.game.onMap((x) => x.move(to));
+  p.game.campaign.onMap((x) => x.move(to));
   p.game.render(); // (the panel follows the ark)
   assert.equal(p.text('map-read-ghost-signal').replace(/ ?\(Space\)/, ''), 'Take a reading');
   assert.doesNotMatch(p.text('quests'), /as far from here/);
@@ -854,7 +854,7 @@ test('the ghost signal on the panel: the hexes it could come from, the readings,
   assert.doesNotMatch(p.text('quests'), /as far from here/, 'not of the hex where it has just been told');
   assert.match(p.text('map-news'), /Ghost signal: it is \d hexes? away, and could come from (only one hex|\d+ hexes)\./);
   q.readings = c.hexes.filter((h) => !sameHex(h, q.signal!)).map((h) => ({ ...h, away: hexDistance(h, q.signal!) }));
-  p.game.pointAt(q.signal!);
+  p.game.campaign.pointAt(q.signal!);
   p.game.render();
   assert.match(p.text('hex-info'), /Signal ?it has to come from here/);
   assert.match(p.text('quests'), /It can only come from one hex now\./);
@@ -871,7 +871,7 @@ test('the ghost signal when the ark is caught, and beside a way through, which S
   c.state.terrain = [{ kind: c.rules.terrain.find((t) => t.leads)!.id, hexes: [here, there] }];
   Object.assign(c.state, { ark: here, from: here, moved: 0, acted: false });
   for (const h of [here, there]) c.uncover(h);
-  p.game.pointAt(here);
+  p.game.campaign.pointAt(here);
   p.game.render();
   assert.deepEqual(p.buttons('map-panel').slice(0, 2), ['Go back through (Space)', 'Take a reading']);
   c.state.battle = 'flagship';
@@ -886,11 +886,11 @@ test('two signals at once are told apart', async () => {
   try {
     Object.assign(c.state, { places: [], noticed: [], terrain: [] });
     for (const id of ['ghost-signal', 'second']) takeOn(c, { id }, c.state.ark);
-    p.game.pointAt(c.state.ark);
+    p.game.campaign.pointAt(c.state.ark);
     p.game.render();
     assert.match(p.text('hex-info'), /Signal ?Ghost signal: \d hexes away from here\. Second signal: \d hexes away from here/);
     const to = c.hexes.find((h) => c.canMove(h) && c.state.quests!.every((q) => !couldBe(c, q).some((a) => sameHex(a, h)) && new Set(couldBe(c, q).map((a) => hexDistance(a, h))).size > 1))!;
-    p.game.onMap((x) => x.move(to));
+    p.game.campaign.onMap((x) => x.move(to));
     p.game.render();
     assert.deepEqual(p.buttons('map-panel').slice(0, 2), ['Take a reading: Ghost signal (Space)', 'Take a reading: Second signal']);
   } finally { c.rules.quests.list.pop(); }
@@ -915,9 +915,9 @@ test('lending a ship, and what the panel says of a quest that can\'t go on', asy
   assert.equal(battleResult(c, 'won').sub, '1 ship left.', 'not the one that is away');
   assert.match(p.text('quests'), /Back in 3 turns ?The Chrome Raider is away\./);
   assert.match(p.text('hex-info'), /^Empty space/, 'nothing to do for it there meanwhile');
-  for (let i = 0; i < 3; i++) { c.state.places = c.state.places.filter((x) => !c.kindOf(x).moves); p.game.onMap((x) => x.endTurn()); }
+  for (let i = 0; i < 3; i++) { c.state.places = c.state.places.filter((x) => !c.kindOf(x).moves); p.game.campaign.onMap((x) => x.endTurn()); }
   assert.match(p.text('map-news'), new RegExp(`Trojan freighter: done\\. The Chrome Raider is back\\. Those who guard ${planet.name} are short of crew now\\.`));
-  p.game.pointAt(planet);
+  p.game.campaign.pointAt(planet);
   planet.visited = true;
   p.game.render();
   assert.match(p.text('hex-info'), /ships? to beat, short of crew/);
@@ -954,7 +954,7 @@ test('a quest\'s hex says who is there now, and that a battle takes ships', asyn
   const quest = { id: 'old-friends', ship: 'mire_leech', step: 1, at: { row: patrol.row, col: patrol.col }, until: 9, guards: ['iron_swarm'] };
   c.state.quests = [quest];
   c.state.ark = { row: 0, col: 0 };
-  p.game.pointAt(quest.at);
+  p.game.campaign.pointAt(quest.at);
   assert.match(p.text('hex-info'), /^Patrol/);
   // The same as where nobody is, if the player can't see them: they are a secret.
   c.state.seen = [];
@@ -980,7 +980,7 @@ test('what an unvisited call is about stays a secret', async () => {
   call.quest = { id: 'lifeboat' };
   call.visited = false;
   c.state.ark = { row: call.row, col: call.col - 1 };
-  p.game.pointAt(call);
+  p.game.campaign.pointAt(call);
   assert.doesNotMatch(p.text('hex-info'), /Lifeboat/);
 });
 
@@ -1012,7 +1012,7 @@ test('names stand in all of a quest\'s texts and buttons', async () => {
   q.step = 2;
   p.game.render();
   assert.equal(p.text('map-quest-last-duel-0'), `Give the Kharr Raptor to ${planet.name} (Space)`);
-  p.game.onMap((x) => x.endTurn());
+  p.game.campaign.onMap((x) => x.endTurn());
   assert.match(p.text('map-news'), new RegExp(`The last duel: The Kharr Raptor has left ${planet.name}\\.`));
 });
 
@@ -1032,7 +1032,7 @@ test('a call says why it can\'t be answered', async () => {
 
 test('the crew flies in the player\'s place, if they say so', async () => {
   const { p, c } = await campaign();
-  p.game.setWhoFlies('crew');
+  p.game.campaign.setWhoFlies('crew');
   assert.doesNotMatch(p.text('fleet'), /You\b/);
   arkAt(p, c, 'planet');
   p.press('Space');
@@ -1076,20 +1076,20 @@ test('the flagship beaten wins the campaign, and the next one is new', async () 
   assert.match(p.text('campaign-panel'), /^A new campaign/);
   p.tick(60);
   p.press('Enter');
-  assert.equal(p.game.campaign!.state.turn, 1);
+  assert.equal(p.game.campaign.run!.state.turn, 1);
 });
 
 test('the map tells that the flagship hunts the ark, where it is headed, and that it has caught it', async () => {
   const { p, c } = await campaign(), { row, col } = c.state.ark, told = () => p.text('hex-info');
   Object.assign(c.state, { places: [], terrain: [], alarm: c.rules.alarm.max, flagship: { row, col: col + 4 }, spotted: { row, col } });
-  p.game.pointAt(c.state.flagship);
+  p.game.campaign.pointAt(c.state.flagship);
   assert.match(told(), /^The flagship ?The alarm is full: it leaves home/);
-  p.game.onMap((x) => x.endTurn());
+  p.game.campaign.onMap((x) => x.endTurn());
   assert.match(p.text('map-news'), /The alarm is full: the flagship has left home to hunt you down!/);
-  p.game.pointAt(c.state.flagship);
+  p.game.campaign.pointAt(c.state.flagship);
   assert.match(told(), /^The flagship ?It has left home, and it hunts the ark\..*Headed for ?the ark, 4 turns away/);
   assert.match(p.text('map-end'), /^End turn/);
-  for (let i = 0; i < 4; i++) { assert.equal(c.state.battle, null); p.game.onMap((x) => x.endTurn()); }
+  for (let i = 0; i < 4; i++) { assert.equal(c.state.battle, null); p.game.campaign.onMap((x) => x.endTurn()); }
   assert.match(p.text('map-news'), /The flagship has caught the ark!/);
   assert.match(told(), /^Caught! ?The flagship has caught the ark\./);
   assert.equal([...p.html('id="hex-info"').matchAll(/Scans: \d of 2/g)].length, c.state.escorts.filter((id) => c.scansOf(id)).length, 'it can not be scanned here either');
@@ -1106,7 +1106,7 @@ test('the flagship catches an ark with no ship left: it is lost without a battle
   lose(p, ...p.game.world!.ships.keys());
   p.tick(60);
   p.press('Enter');
-  const { state } = p.game.campaign!, { row, col } = state.ark;
+  const { state } = p.game.campaign.run!, { row, col } = state.ark;
   Object.assign(state, { alarm: c.rules.alarm.max, fleet: [], places: [], terrain: [], flagship: { row, col: col + 1 }, hunt: { goal: { row, col } } });
   p.game.render();
   let cleared = false;
@@ -1122,14 +1122,14 @@ test('the flagship catches an ark with no ship left: it is lost without a battle
 
 test('Enter and Esc leave the map alone while the ships to build are listed', async () => {
   const { p, c } = await campaign();
-  p.game.showList('ships');
+  p.game.campaign.showList('ships');
   arkAt(p, c, 'planet');
   p.press('Enter');
   p.press('Space');
   assert.equal(c.state.battle, null);
-  assert.deepEqual([c.state.turn, p.game.list], [1, 'ships']);
+  assert.deepEqual([c.state.turn, p.game.campaign.list], [1, 'ships']);
   p.press('Escape');
-  assert.deepEqual([p.game.overlay, p.game.list], ['campaign', null]);
+  assert.deepEqual([p.game.overlay, p.game.campaign.list], ['campaign', null]);
 });
 
 test('without a ship nothing is offered that may be guarded, and the panel says why', async () => {
@@ -1145,7 +1145,7 @@ test('without a ship nothing is offered that may be guarded, and the panel says 
   }
   assert.match(p.buttons('map-panel')[0], /^Strip it for metal/);
   c.state.ark = { ...c.state.flagship };
-  p.game.pointAt(c.state.ark);
+  p.game.campaign.pointAt(c.state.ark);
   assert.match(p.text('map-panel'), noShips);
 });
 
@@ -1155,7 +1155,7 @@ test('the button on ships of the Dominion attacks them from beside them, and wit
   Object.assign(c.state, { places: [patrol], terrain: [] });
   const { fleet } = c.state;
   c.state.fleet = [];
-  p.game.pointAt(patrol);
+  p.game.campaign.pointAt(patrol);
   assert.match(p.text('map-panel'), /You have no ships to fight them with, and the ark can't get past them\./);
   assert.equal(p.buttons('map-panel').some((b) => /^(Move|Attack)/.test(b)), false);
   c.state.fleet = fleet;
@@ -1168,7 +1168,7 @@ test('the button on ships of the Dominion attacks them from beside them, and wit
 test('the flagship can be attacked from beside it, and without a ship the panel says why not', async () => {
   const { p, c } = await campaign(), { row, col } = c.state.ark, { fleet } = c.state;
   Object.assign(c.state, { places: [], terrain: [], flagship: { row, col: col + 1 }, seen: [], fleet: [] });
-  p.game.pointAt(c.state.flagship);
+  p.game.campaign.pointAt(c.state.flagship);
   assert.match(p.text('map-panel'), /You have no ships to fight them with/);
   c.state.fleet = fleet;
   p.game.render();
@@ -1181,7 +1181,7 @@ test('ships that the ark runs into are shown on the map first, and fought from t
   const { p, c } = await campaign(), [patrol] = c.patrols, { row, col } = c.state.ark;
   Object.assign(patrol, { row, col: col + 1 });
   Object.assign(c.state, { places: [patrol], terrain: [], seen: [] });
-  p.game.pointAt(patrol);
+  p.game.campaign.pointAt(patrol);
   assert.match(p.buttons('map-panel')[0], /^Move here/);
   p.press('Space');
   assert.deepEqual([p.game.overlay, p.game.state], ['campaign', 'between']);
@@ -1193,7 +1193,7 @@ test('ships that the ark runs into are shown on the map first, and fought from t
 
 test('the flagship has no stat card, which would be of an ordinary ship of its kind', async () => {
   const { p, c } = await campaign();
-  p.game.pointAt(c.state.flagship);
+  p.game.campaign.pointAt(c.state.flagship);
   const [, ships] = p.html('id="hex-info"').split('Ships there');
   assert.equal([...ships.matchAll(/<li/g)].length, 1 + c.state.escorts.length);
   assert.equal([...ships.matchAll(/data-tip-ship/g)].length, c.state.escorts.length);
@@ -1226,11 +1226,11 @@ test('a battle won while a tweak takes a ship away: the campaign is kept, not be
 test('with storage that takes nothing the campaign lasts until the page closes', async (t) => {
   const { p, c } = await campaign(), { game } = p, own = game.config;
   t.mock.method(localStorage, 'setItem', () => { throw new Error('full'); });
-  game.onMap((x) => x.endTurn());
+  game.campaign.onMap((x) => x.endTurn());
   game.showMenu();
   play(p, { ...own, ships: [...own.ships] });
-  assert.equal(game.keptCampaign!.state.turn, 2);
-  assert.deepEqual(game.keptCampaign!.state, c.state);
+  assert.equal(game.campaign.kept!.state.turn, 2);
+  assert.deepEqual(game.campaign.kept!.state, c.state);
 });
 
 test('Continue goes on from what another tab has done since', async () => {
@@ -1239,7 +1239,7 @@ test('Continue goes on from what another tab has done since', async () => {
   localStorage.setItem(KEPT, JSON.stringify({ ...c.state, turn: 9 }));
   p.tick(60);
   p.press('Enter');
-  assert.equal(p.game.campaign!.state.turn, 9);
+  assert.equal(p.game.campaign.run!.state.turn, 9);
 });
 
 test('online play leaves the campaign, doesn\'t offer it, and a host\'s tweaks count in it afterwards', async () => {
@@ -1260,19 +1260,19 @@ test('online play leaves the campaign, doesn\'t offer it, and a host\'s tweaks c
 
 test('holding "Give it up" begins a new campaign', async () => {
   const { p, c } = await campaign(), { game } = p;
-  game.onMap((x) => x.endTurn());
+  game.campaign.onMap((x) => x.endTurn());
   game.showMenu();
   assert.ok(game.holdButton('newCampaign'));
   p.tick(120);
   assert.equal(game.overlay, 'campaign');
-  assert.notEqual(game.campaign!.state.seed, c.state.seed);
-  assert.equal(game.campaign!.state.turn, 1);
+  assert.notEqual(game.campaign.run!.state.seed, c.state.seed);
+  assert.equal(game.campaign.run!.state.turn, 1);
 });
 
 test('the panel says where ships of the Dominion are headed, and which places they come for', async () => {
   const { p, c } = await campaign(), { ark } = c.state, mine = c.state.places.find((x) => x.kind === 'mine')!, [patrol, other] = c.patrols;
   c.state.seen.push(...hexesOf(c.rules.map).keys());
-  const headed = (at: Place) => { p.game.pointAt(at); return p.text('hex-info'); };
+  const headed = (at: Place) => { p.game.campaign.pointAt(at); return p.text('hex-info'); };
   assert.match(headed(patrol), /Headed for ?empty space, \d+ turns? away/);
   assert.match(p.text('announcer'), /Headed for empty space, \d+ turns? away\./, 'and heard');
   const at = patrol.goal!, { row, col } = mine;
@@ -1308,7 +1308,7 @@ test('ships that catch the ark are shown on the map first, and fought from there
   Object.assign(patrol, { row, col: col + 1, goal: { row, col } });
   c.state.places = [patrol];
   c.kindOf(patrol).options[0].guards!.chance = 0.5; // (as a mod may have it: they are here now)
-  p.game.pointAt({ row: 0, col: 12 }); // (whatever the player was looking at)
+  p.game.campaign.pointAt({ row: 0, col: 12 }); // (whatever the player was looking at)
   p.press('Enter');
   assert.deepEqual([p.game.overlay, p.game.state], ['campaign', 'between']);
   assert.match(p.text('map-panel'), /Caught!.*have caught the ark!/);
@@ -1386,21 +1386,21 @@ test('a picture of what the GPU drew: the right way up, and as bright at its sof
 test('the list of what makes the ark better: bought with metal, rare parts once there are plans of them', async () => {
   const { p, c } = await campaign();
   c.state.metal = 20;
-  p.game.showList('ark');
+  p.game.campaign.showList('ark');
   assert.match(p.text('announcer'), /Each works at once, and for good\. You have 20 metal\..* Bigger docks, 15 metal: Room for two more ships in the fleet\./);
   assert.match(p.text('map-panel'), /^Improve the ark ?Done.*You have 20 metal\. Rare parts are out there to be found\. ?Longer sensors/);
   assert.doesNotMatch(p.text('map-panel'), /Smelter/);
   c.state.plans = ['smelter'];
-  p.game.buyPart('docks');
-  p.game.buyPart('drive');
+  p.game.campaign.buyPart('docks');
+  p.game.campaign.buyPart('drive');
   assert.match(p.text('announcer'), /^The ark has this now: Bigger docks\. .*You have 5 metal/);
   assert.doesNotMatch(p.text('announcer'), /Bigger docks, 15/);
-  assert.equal(p.game.list, 'ark', 'the list stays open');
+  assert.equal(p.game.campaign.list, 'ark', 'the list stays open');
   assert.match(p.text('map-panel'), /You have 5 metal.*Bigger docks ?Room for two more ships in the fleet ?Aboard.*Smelter Rare/);
   p.press('Enter');
   assert.equal(c.state.turn, 1);
   p.press('Escape');
-  assert.equal(p.game.list, null);
+  assert.equal(p.game.campaign.list, null);
   assert.match(p.text('fleet'), /3 of 8 docks/);
 });
 
@@ -1408,29 +1408,29 @@ test('a new ace: its perks are shown after the battle, one is picked, and its ca
   const { p, c: first } = await campaign();
   for (const s of first.state.fleet) s.wins = 2;
   arkAt(p, first, 'planet');
-  p.game.onMap((x) => x.act(0));
+  p.game.campaign.onMap((x) => x.act(0));
   const { sides } = p.game.world!;
   lose(p, ...sides.flatMap((side, i) => (side ? [i] : [])));
   p.tick(300);
-  let c = p.game.campaign!, [ship] = c.state.fleet;
+  let c = p.game.campaign.run!, [ship] = c.state.fleet;
   assert.match(p.text('battle-news'), new RegExp(`is an ace now: ${ship.name}\\.`));
   p.press('Enter');
-  c = p.game.campaign!;
+  c = p.game.campaign.run!;
   [ship] = c.state.fleet;
-  assert.deepEqual([p.game.state, p.game.list], ['between', 'ace']);
+  assert.deepEqual([p.game.state, p.game.campaign.list], ['between', 'ace']);
   assert.match(p.text('map-panel'), new RegExp(`^★ ${ship.name} ?Later ?Your Iron Swarm\\. ${ship.name} is an ace\\. Pick a perk`));
   assert.match(p.text('announcer'), /is an ace\. Pick a perk that is all its own\./);
   p.press('Escape');
   assert.ok(p.buttons('map-panel').includes(`Choose a perk for ${ship.name}`));
-  p.game.showList('ace');
+  p.game.campaign.showList('ace');
   const [perk] = c.newAce!.perks;
-  p.game.choosePerk(perk.id);
+  p.game.campaign.choosePerk(perk.id);
   assert.equal(ship.perk, perk.id);
   assert.match(p.text('announcer'), new RegExp(`^${ship.name} has ${perk.name} now\\.`));
-  assert.equal(p.game.list, 'ace', 'on to the next ace');
-  p.game.choosePerk(c.newAce!.perks[0].id);
-  p.game.choosePerk(c.newAce!.perks[0].id);
-  assert.equal(p.game.list, null);
+  assert.equal(p.game.campaign.list, 'ace', 'on to the next ace');
+  p.game.campaign.choosePerk(c.newAce!.perks[0].id);
+  p.game.campaign.choosePerk(c.newAce!.perks[0].id);
+  assert.equal(p.game.campaign.list, null);
   assert.match(p.text('fleet'), new RegExp(`★ Ace, Iron Swarm: ${ship.name}`));
   assert.doesNotMatch(p.text('fleet'), /of 3 wins/);
 });
@@ -1439,9 +1439,9 @@ test('nothing is said of rare parts where none can be found, and the list of shi
   const { p, c } = await campaign();
   c.state.places = c.state.places.filter((x) => !['shipyard', 'market'].includes(c.kindOf(x).look));
   c.state.called = ['tournament'];
-  p.game.showList('ark');
+  p.game.campaign.showList('ark');
   assert.doesNotMatch(p.text('map-panel'), /Rare parts/);
-  p.game.showList('ships');
+  p.game.campaign.showList('ships');
   assert.match(p.text('announcer'), /^Build ships\. 3 of 6 docks are free\. You have \d+ metal/);
 });
 
@@ -1449,7 +1449,7 @@ test('a ship that comes in for one that is lost has won the battle too', async (
   const { p, c } = await campaign();
   c.state.fleet.push({ id: 'iron_swarm', crew: 8 }, { id: 'iron_swarm', crew: 8 });
   arkAt(p, c, 'planet');
-  p.game.onMap((x) => x.act(0));
+  p.game.campaign.onMap((x) => x.act(0));
   p.strike(1);
   const w = p.game.world!, { sides } = w, ours = () => w.ships.filter((s) => s.side === 0);
   for (const s of w.ships) s.invuln = 99;
@@ -1457,7 +1457,7 @@ test('a ship that comes in for one that is lost has won the battle too', async (
   for (const s of ours()) s.invuln = 99;
   p.destroy(...sides.flatMap((side, i) => (side ? [i] : [])));
   p.tick(300);
-  assert.deepEqual(p.game.campaign!.state.fleet.map((s) => s.wins), [1, 1, 1, undefined]);
+  assert.deepEqual(p.game.campaign.run!.state.fleet.map((s) => s.wins), [1, 1, 1, undefined]);
 });
 
 /** A campaign that has every rare place there is. */
@@ -1467,7 +1467,7 @@ test('a refugee fleet: who they are, what each choice brings, and an ark that is
   const { p, c } = await withRare(), { crew } = c.state;
   const fleet = c.state.places.find((x) => c.kindOf(x).look === 'refugees')!;
   c.uncover(fleet);
-  p.game.pointAt(fleet);
+  p.game.campaign.pointAt(fleet);
   assert.match(p.text('map-panel'), /with all their lights on\. Who are they\?/);
   assert.doesNotMatch(p.text('hex-info'), /40 crew/, 'what they bring is not told from afar');
   arkAt(p, c, 'refugees');
@@ -1477,7 +1477,7 @@ test('a refugee fleet: who they are, what each choice brings, and an ark that is
   assert.equal(p.text('map-news'), 'You got 40 crew. The ark goes only 1 hex a turn for 3 turns.');
   p.press('Enter');
   const { row, col } = c.state.ark, far = hexesOf(c.rules.map).find((h) => h.row === row && Math.abs(h.col - col) === 2)!;
-  p.game.pointAt(far);
+  p.game.campaign.pointAt(far);
   assert.match(p.text('map-panel'), /Too far for this turn: the ark can go 1 more hex\. It is slowed down for this turn and 2 more\./);
   c.state.slowed!.until = c.state.turn;
   p.game.render();
@@ -1496,7 +1496,7 @@ test('a listening post: a duel for it, all around it on the map, and signals of 
   assert.ok(post.held);
   assert.equal(c.state.fleet.length, 3);
   p.press('Enter');
-  p.game.mapCursor = null;
+  p.game.campaign.mapCursor = null;
   p.game.render();
   assert.match(p.text('hex-info'), /The Big Ear|Whisper Rock/);
   assert.match(p.text('hex-info'), /Yours\. ?It hears ?every ship of the Dominion on the move: a \? on the map\./);
@@ -1518,13 +1518,13 @@ test('a duel for a place that neither ship comes home from has still won it, and
 test('a beast\'s nest: one beast for two things to fight it for, and its strength is told from afar', async () => {
   const { p, c } = await withRare(), nest = c.state.places.find((x) => c.kindOf(x).look === 'nest')!;
   c.uncover(nest);
-  p.game.pointAt(nest);
+  p.game.campaign.pointAt(nest);
   assert.deepEqual([guardsOf(c, nest), factOf(c, nest)!.text], [['hive_kraken'], '1 ship']);
   assert.match(p.text('hex-info'), /Its crew ?2 times as many as usual/);
   assert.doesNotMatch(p.text('hex-info'), /metal|blueprint/);
   arkAt(p, c, 'nest');
   assert.match(p.text('hex-info'), /Fight it for the wrecks ?50 metal, 1 ship to beat ?Fight it for an egg ?1 blueprint, 1 ship to beat/);
-  p.game.onMap((x) => x.act(1));
+  p.game.campaign.onMap((x) => x.act(1));
   const beast = p.game.world!.ships.findIndex((s) => s.cfg.id === 'hive_kraken');
   assert.equal(p.game.world!.ships[beast].crew, 2 * p.game.shipById('hive_kraken')!.crew);
   p.game.startsIn = 0;
@@ -1542,7 +1542,7 @@ test('what an option at a place says about slowing the ark, uncovering the map a
   // An ambush is as uncertain for an option with the same guards, and no fact gives it away.
   assert.deepEqual(says({ name: '', guards: { ...guards, chance: 0.5, duel: true, platforms: 2 } }, { name: '', guards: { ...guards, same: true } }), ['perhaps an ambush', 'perhaps an ambush']);
   c.uncover(place);
-  p.game.pointAt(place);
+  p.game.campaign.pointAt(place);
   assert.doesNotMatch(p.text('hex-info'), /duel|Its crew|Defenses/);
 });
 
@@ -1553,7 +1553,7 @@ test('rebels join the last battle under names and colours of their own, and thos
   c.state.ark = { ...c.state.flagship };
   c.state.escorts.length = 2; // (all in the fight from the start)
   const [first, ...others] = c.rebels, name = game.shipById(first)!.name;
-  game.onMap((x) => x.attackFlagship(), false);
+  game.campaign.onMap((x) => x.attackFlagship(), false);
   game.startsIn = 0;
   const world = game.world!, seat = world.seats.findIndex((s) => s.joins === 1);
   assert.doesNotMatch(p.text('hud'), /Rebel/);

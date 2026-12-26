@@ -33,12 +33,12 @@ test('a battle of the campaign is counted by who really flies in it', async () =
   for (const [fleet, who, players] of [[3, 'one', 'vs-ai'], [3, 'two', 'two-players'], [1, 'two', 'vs-ai'], [3, 'crew', 'ai-vs-ai']] as const) {
     const { game } = await openGame();
     game.setMode('campaign');
-    game.newCampaign(7);
-    const c = game.campaign!;
+    game.campaign.startNew(7);
+    const c = game.campaign.run!;
     c.state.fleet = Array.from({ length: fleet }, () => ({ id: 'iron_swarm', crew: 8 }));
     c.state.ark = { ...c.state.flagship };
-    game.setWhoFlies(who);
-    game.onMap((x) => x.attackFlagship());
+    game.campaign.setWhoFlies(who);
+    game.campaign.onMap((x) => x.attackFlagship());
     assert.equal(counted.filter((x) => x.startsWith('match/')).at(-1), `match/campaign/${players}`);
   }
 });
@@ -146,11 +146,11 @@ test('a campaign is counted as it begins, and once as it ends', async () => {
   clearReports();
   game.setMode('campaign');
   for (const end of ['won', 'lost']) {
-    game.newCampaign(7);
-    const { state, rules } = game.campaign!, { row, col } = state.ark;
+    game.campaign.startNew(7);
+    const { state, rules } = game.campaign.run!, { row, col } = state.ark;
     Object.assign(state, { alarm: rules.alarm.max, fleet: end === 'won' ? state.fleet : [], places: [], terrain: [], escorts: state.escorts.slice(0, 2), flagship: { row, col: col + 1 }, hunt: { goal: { row, col } } });
-    game.onMap((c) => c.endTurn()); // (the flagship catches the ark)
-    if (end === 'won') game.startBattle();
+    game.campaign.onMap((c) => c.endTurn()); // (the flagship catches the ark)
+    if (end === 'won') game.campaign.startBattle();
     if (end === 'won') p.destroy(...game.world!.sides.flatMap((side, i) => (side ? [i] : [])));
     assert.equal(game.state, 'over');
   }

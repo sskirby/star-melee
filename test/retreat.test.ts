@@ -341,12 +341,12 @@ test('the ark falls back, the ships keep their crew, and who guards the place st
 async function flown(crewFlies = false, tweak: object = {}) {
   const p = await openGame({ tweaks: { 'config/campaign.json': tweak } });
   p.game.setMode('campaign');
-  p.game.newCampaign(7);
-  const c = p.game.campaign!, y = c.state.places.find((x) => x.kind === 'mine')!;
+  p.game.campaign.startNew(7);
+  const c = p.game.campaign.run!, y = c.state.places.find((x) => x.kind === 'mine')!;
   c.state.terrain = []; // (no ambush)
   c.state.ark = { row: y.row, col: y.col };
   y.guards = [[A.id, B.id]];
-  p.game.onMap((x) => x.act(0), crewFlies);
+  p.game.campaign.onMap((x) => x.act(0), crewFlies);
   p.game.startsIn = 0;
   const world = p.game.world!;
   for (const s of world.ships) s.invuln = 999;
@@ -385,7 +385,7 @@ test('its key has to be held for a moment, and then whoever flies into the gate 
 
 test('those that stay can win it, and then it is no retreat', async () => {
   const { p, world } = await flown();
-  p.game.retreat();
+  p.game.campaign.retreat();
   const [a] = world.ships, gate = wayOutOf(world, 0)!;
   gate.t = 0; // (at once: the others would be there too by the time it opens)
   world.arena.place(a, gate.x, gate.y);
@@ -398,7 +398,7 @@ test('those that stay can win it, and then it is no retreat', async () => {
 
 test('the headline is about the convoy that got through, or the fleet that was lost, though a ship got out', async () => {
   const { p, world } = await flown(), spec = campaign.convoys;
-  p.game.retreat();
+  p.game.campaign.retreat();
   wayOutOf(world, 0)!.t = 0; // (at once: the others would be there too by the time it opens)
   into(world, world.ships[0]);
   p.tick(2);
@@ -409,7 +409,7 @@ test('the headline is about the convoy that got through, or the fleet that was l
   // (Rebels who joined in are no ships of the fleet.)
   const q = await flown(), [a, ...rest] = q.world.ships;
   Object.assign(q.world.seats[0], { joins: 1 });
-  q.p.game.retreat();
+  q.p.game.campaign.retreat();
   wayOutOf(q.world, 0)!.t = 0;
   for (const s of rest) if (s.side === 0) { s.invuln = 0; q.world.damageShip(s, 9999); }
   into(q.world, a);
@@ -434,7 +434,7 @@ test('the key works with the ark\'s list open, which goes as it is in the place 
 
 test('called for in vain: with every ship lost on the way, the battle is lost like any other', async () => {
   const { p, world } = await flown();
-  p.game.retreat();
+  p.game.campaign.retreat();
   for (const s of world.ships) if (s.side === 0) { s.invuln = 0; world.damageShip(s, 9999); }
   p.tick(60 * 4);
   assert.equal(p.game.state, 'over');
@@ -483,10 +483,10 @@ test('Settings can have the same key, as that works on every screen but a fight'
 test('its key gives way to whoever else has it', async () => {
   const { p } = await flown(), [one, ...others] = p.game.config.controls.players;
   Object.assign(p.game.config.controls, { players: [{ ...one, secondary: 'KeyQ' }, ...others] });
-  assert.equal(p.game.retreatKey, undefined);
+  assert.equal(p.game.campaign.retreatKey, undefined);
   p.game.render();
   assert.equal(p.text('btn-retreat'), 'Retreat (hold)');
   const q = (await flown()).p.game;
   q.config.controls.mute = 'KeyQ';
-  assert.equal(q.retreatKey, undefined);
+  assert.equal(q.campaign.retreatKey, undefined);
 });

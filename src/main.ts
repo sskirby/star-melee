@@ -31,18 +31,13 @@ import { TeamMatch } from './teams.ts';
 import { Replay } from './replay.ts';
 import { mountUi, netInfoText } from './ui.tsx';
 import { holdText } from './campaign-words.ts';
-import { canHelp, HELP_KINDS, nextInReserve } from './ark-help.ts';
-import { MatchFlow, isBuild, percent, shipToBuild, type HeldAction, type Overlay, type TweakInfo } from './match-flow.ts';
+import { MatchFlow, percent, type HeldAction, type Overlay, type TweakInfo } from './match-flow.ts';
 import { COOP_SIDES } from './coop.ts';
-import { isAgainstComputer } from './modes.ts';
-import { actionsAt, END_TURN, hasWorkLeft, mayEndTurn, type MapAction } from './campaign-words.ts';
-import { sameHex, type Hex } from './hex.ts';
+import type { GameMode } from './modes/mode.ts';
 import { Portraits } from './portraits.ts';
-import type { Campaign, FleetShip } from './campaign.ts';
-import { tradeShip } from './rival.ts';
 import { rampUp } from './curves.ts';
 import type { Spot } from './framing.ts';
-import { clamp, clock, notDownloaded } from './util.ts';
+import { clock, notDownloaded } from './util.ts';
 import { $ } from './element.ts';
 import { RANDOM_SHIP } from './picks.ts';
 import type { Ui } from './ui.tsx';
@@ -124,18 +119,6 @@ export class Game extends MatchFlow {
   readonly miniatures = new Set<Miniature>();
   /** Pictures of ships and places, for the campaign's screens. */
   readonly portraits = new Portraits(() => this.renderer, () => this.render());
-  /** The hex the player looks at on the campaign's map. Null: the ark's. */
-  mapCursor: Hex | null = null;
-  /** The list in the map's panel: the ships that can be built, what makes the ark better, or the perks of a new ace. */
-  list: 'ships' | 'ark' | 'ace' | 'market' | 'rival' | null = null;
-  /** The blueprint (ship id) that the player wants from the market's table, while they pick one to give. */
-  wanted: string | null = null;
-  /** The player is picking a way to send a probe. */
-  probing = false;
-  /** What a blueprint has just got, for a screen reader. */
-  improvedNow = '';
-  /** The list of improvements to choose from is open, with this one (id) picked: '' for none yet. Null if it is closed. */
-  improving: string | null = null;
   live?: string;
   toastText: string | null = null;
   /** A button on the toast, if it offers one. */
@@ -219,7 +202,6 @@ export class Game extends MatchFlow {
   nextShips(): ShipConfig[] {
     if (this.current && this.state === 'between') return this.current.shipsToCome();
     if (this.picked) return this.picked.shipsToStart();
-    if (this.mode === 'campaign') return this.keptCampaign?.wing ?? [];
     // (On the way back to the menu, the battle is gone before the state changes.)
     if (this.state === 'between' && this.teamMatch) return this.teamMatch.nextDuel().map(({ id }) => this.ship(id));
     if (this.inTeams && this.fleets.length) return starters(this.fleets.map((f) => f.team), this.crowd.map((p) => p.side!)).flatMap((id) => (id ? [this.ship(id)] : [])); // (a guest may be waiting for the host's)
@@ -249,32 +231,11 @@ export class Game extends MatchFlow {
     return [pause, mute, mode].includes(replay) ? undefined : this.unlessFlown(replay);
   }
 
-  /** The key that calls the ark in a battle of the campaign: none if a player flies with it, or it does something else. */
-  get arkKey(): string | undefined {
-    const { ark, pause, mute, mode } = this.config.controls;
-    return [pause, mute, mode].includes(ark) ? undefined : this.unlessFlown(ark);
-  }
-  /** The key that is held to call for a way out of a battle of the campaign: none if a player flies with it, or it does something else. */
-  get retreatKey(): string | undefined {
-    const { ark, retreat, pause, mute, mode } = this.config.controls;
-    return [ark, pause, mute, mode].includes(retreat) ? undefined : this.unlessFlown(retreat);
-  }
-  /** The key for what the ark can do at this place in the list, while it is up. */
-  helpKey(i: number): string | undefined {
-    const { ark, pause, mute, mode } = this.config.controls, key = `Digit${i + 1}`;
-    return [ark, pause, mute, mode].includes(key) ? undefined : this.unlessFlown(key);
-  }
-
   /** The key that does what the gear in the corner does: none if a player flies with it, or it does something else, if only on this screen. */
   get settingsKey(): string | undefined {
     const { settings: key, pause, mute, mode, replay, ark } = this.config.controls;
-    const here = this.replay ? ['Space', 'KeyH'] : this.campaign && this.choosing ? ['Space'] : []; // (see tick and campaignKeys)
+    const here = this.replay ? ['Space', 'KeyH'] : this.current?.keysFirst && this.choosing ? ['Space'] : []; // (see tick and CampaignMode.choosingKeys)
     return [pause, mute, mode, replay, ark, ...here].includes(key) ? undefined : this.unlessFlown(key);
-  }
-
-  /** The key, unless a player has it for one of their own uses, `except` these. */
-  private unlessFlown(key: string | undefined, except: string[] = []): string | undefined {
-    return this.config.controls.players.some((keys) => boundKeys(keys).some(([use, flown]) => flown === key && !except.includes(use))) ? undefined : key;
   }
 
   /** The keys on the practice range for the ship before and the next one: none for one that player 1 flies with, or that does something else. */
@@ -369,7 +330,6 @@ export class Game extends MatchFlow {
 
   setOverlay(name: Overlay): void {
     $('#tweaks').hidden = name !== 'tweaks' || !this.editor; // the config editor is drawn by editor.ts, not ui.tsx (but for LoadingEditor)
-    if (name === 'campaign') { this.mapCursor = null; this.probing = false; this.improvedNow = ''; this.list = this.campaign?.newAce ? 'ace' : null; this.improving = this.campaign?.choices.length && !this.campaign.battle ? '' : null; }
     if (name === 'pause') this.renderer.revealCloaked = this.playersShips(); // for the pause screen's first look, before the next frame
     super.setOverlay(name);
   }
@@ -493,10 +453,10 @@ export class Game extends MatchFlow {
 
   /** Which ships are those of whoever plays here, for the camera, the rings and the sounds: also one that they are about to take over. */
   private showOwn(): void {
-    const { renderer } = this, here = this.playersHere(), next = this.takeOvers.flatMap((t) => (t.until === null ? [t.seat] : [])), own = renderer.ownSeats = this.sound.ownSeats = new Set([...here, ...next]);
+    const { renderer } = this, here = this.playersHere(), next = this.campaign.takeOvers.flatMap((t) => (t.until === null ? [t.seat] : [])), own = renderer.ownSeats = this.sound.ownSeats = new Set([...here, ...next]);
     renderer.followed = here.length === 1 ? next[0] ?? here[0] : null;
     renderer.people = new Set([...this.people().filter((i) => i !== this.online?.wingman), ...next]); // (for good: a replay may come once the session with a wingman is over)
-    renderer.pointedOut = this.campaign && own.size ? own : null; // (a battle has up to six ships: with a bright ring on each, none stands out)
+    renderer.pointedOut = this.campaign.run && own.size ? own : null; // (a battle has up to six ships: with a bright ring on each, none stands out)
   }
 
   /** Have the renderer show this world, with the camera on its ships. */
@@ -512,13 +472,14 @@ export class Game extends MatchFlow {
   }
 
   happened(ev: SimEvent, world: World): void { this.sound.onEvent(ev, world); }
+  shipBuilt(): void { this.sound.built(); }
   playResult(cue: ResultCue): void { this.sound.result(cue); }
   silence(): void { this.sound.reset(); }
 
   /** A match starts (here or online): count it, and start measuring how smoothly it draws. */
   trackMatch(): void {
     if (this.matchStats) reportMatch(this.matchStats, 'quit');
-    const humans = this.coop.isPicked ? 2 : isAgainstComputer(this.mode) ? (this.campaign ? this.playersHere().length : 1) : this.picks.filter((p) => p.human).length;
+    const humans = this.current?.people() ?? this.picks.filter((p) => p.human).length;
     const who = this.practising ? 'practice' : this.online ? (this.online.watching ? 'watching' : 'online') : ['ai-vs-ai', 'vs-ai', 'two-players'][humans];
     const quality = this.renderer.lowPower ? 'low' : 'high';
     countEvent(`match/${this.mode}${this.inTeams ? '-teams' : ''}/${who}`);
@@ -686,129 +647,16 @@ export class Game extends MatchFlow {
    */
   get enterCarriesOn(): boolean { return !this.onlinePaused || (this.pauseChoice === 0 && !!this.online?.awaited); }
 
+  private choosingKeys(mode: GameMode, dt: number): void {
+    this.dialogGrace -= dt;
+    mode.choosingKeys();
+  }
+
   /** On the practice range a key changes ships. */
   practiceKeys(): void {
     const { before, next } = this.stepKeys;
     if (next && this.keys.consume(next)) this.stepShip(1);
     if (before && this.keys.consume(before)) this.stepShip(-1);
-  }
-
-  // ---------------------------------------------------------------- campaign
-
-  /** What the buttons for the ark's help showed last. */
-  private arkShown = '';
-  private helpKeys(): void {
-    const { world } = this, shown = [this.mayAskArk, ...HELP_KINDS.map((kind) => canHelp(world!, kind) && (kind !== 'reserve' || nextInReserve(world!)!.id))].join();
-    if (shown !== this.arkShown) { this.arkShown = shown; this.render(); } // (a ship of the reserve has come in, or it is decided)
-    if (this.keys.consume(this.arkKey)) this.askArk();
-    if (this.help !== 'asked') return;
-    const kind = HELP_KINDS.find((_, i) => this.keys.consume(this.helpKey(i)));
-    if (kind) this.callArk(kind);
-  }
-
-  /** The hex that the map's panel is about. */
-  get cursor(): Hex { return this.mapCursor ?? this.campaign!.state.ark; }
-
-  pointAt(h: Hex): void {
-    this.mapCursor = h;
-    this.list = null;
-    this.improving = null;
-    this.render();
-  }
-
-  /** Have the player pick a way for a probe, or not after all. */
-  aimProbe(on: boolean): void {
-    this.probing = on;
-    if (on && sameHex(this.cursor, this.campaign!.state.ark)) this.mapCursor = this.campaign!.probeWay(0)[0] ?? this.campaign!.probeWay(3)[0]; // (one it can go to)
-    this.render();
-  }
-
-  showList(list: typeof this.list): void {
-    this.wanted = null;
-    this.list = list;
-    this.render();
-  }
-
-  /** Open the list of improvements to choose from, with this one picked ('' for none yet), or close it (null). */
-  showImprovements(picked: string | null): void {
-    this.improving = picked;
-    this.render();
-  }
-
-  /** Give this ship's blueprint the improvement that is picked, and go on to the next choice if there is one. */
-  improve(ship: string): void {
-    const { campaign, improving } = this;
-    if (!campaign || !improving || !campaign.canImprove(ship, improving)) return;
-    const name = (one: { name: string } | undefined) => one?.name ?? '';
-    const news = `The ${name(this.shipById(ship))} has ${name(campaign.choices.find((i) => i.id === improving))} now.`;
-    this.onMap((c) => { this.improvedNow = news; c.improve(ship, improving); this.improving = c.choices.length ? '' : null; });
-  }
-
-  /** Buy a part of the ark. */
-  buyPart(id: string): void {
-    const one = this.campaign?.knownRefits.find((r) => r.id === id);
-    if (one && this.campaign!.canRefit(id)) this.onMap((c) => { this.improvedNow = `The ark has this now: ${one.name}.`; return c.refit(id); });
-  }
-
-  /** Give the new ace this perk (id), and go on to the next ace if there is one. */
-  choosePerk(perk: string): void {
-    const { ship, perks } = this.campaign?.newAce ?? {}, one = perks?.find((p) => p.id === perk);
-    if (!ship || !one) return;
-    this.onMap((c) => { c.choosePerk(perk); this.improvedNow = `${ship.name} has ${one.name} now.`; this.list = c.newAce ? 'ace' : null; });
-  }
-
-  /** Pick a blueprint on the market's table (ship id), to choose which of the ark's goes for it, or none (null). */
-  wantPlans(id: string | null): void {
-    this.wanted = id;
-    this.render();
-  }
-
-  /** Give the captain that the ark has met this ship of the fleet for theirs. */
-  tradeShip(ship: FleetShip): void {
-    this.onMap((c) => { this.list = null; return tradeShip(c, ship); });
-  }
-
-  /** Do what a button of the map does. */
-  doOnMap(a: MapAction): void {
-    if (a.opens) this.showList(a.opens); // (which leaves what the map says as it is)
-    else this.onMap(a.run);
-  }
-
-  onMap(what: (campaign: Campaign) => unknown, crewFlies = this.crewFlies): void {
-    const at = this.campaign?.state.ark;
-    this.improvedNow = '';
-    this.wanted = null;
-    this.probing = false;
-    this.hold = null; // what it was held for may be different now
-    super.onMap((c) => {
-      const came = what(c);
-      if (c.state.ark !== at || c.state.battle) this.mapCursor = null; // on to where the ark is now, or who caught it
-      return came;
-    }, crewFlies);
-  }
-
-  /** The same for the buttons of the fleet. What the map says above them stays, so that they don't move away from under the finger. */
-  onFleet(what: (campaign: Campaign) => unknown): void {
-    const { improvedNow, campaignNews } = this;
-    this.onMap((c) => { what(c); this.improvedNow = improvedNow; return campaignNews; });
-  }
-
-  /** On the campaign's map: either player's keys move the cursor, Space does the first thing there is to do there, and Enter ends the turn: apart, so that nobody ends one by mistake. While the ark could still do something where it is, Enter has to be held. */
-  campaignKeys(campaign: Campaign): void {
-    const act = this.keys.consumeForScreen('Space'), end = this.keys.consumeEnter(); // first, as in pauseKeys
-    const listed = this.list || this.improving !== null /* which have buttons of their own */, { width, height } = campaign.rules.map;
-    let { row, col } = this.cursor;
-    for (const k of this.steering) {
-      if (this.keys.consumeRepeating(k.left)) col--;
-      if (this.keys.consumeRepeating(k.right)) col++;
-      if (this.keys.consumeRepeating(k.thrust)) row--;
-      if (k.down && this.keys.consumeRepeating(k.down)) row++;
-    }
-    const to = { row: clamp(row, 0, height - 1), col: clamp(col, 0, width - 1) };
-    if (!sameHex(to, this.cursor)) this.pointAt(to);
-    else if (!listed && act) { const [first] = actionsAt(campaign, this.cursor, this.probing); if (first) this.doOnMap(first); }
-    else if (end && this.mayDo('endTurn')) this.hold = { action: 'endTurn', by: 'Enter', seconds: 0 };
-    else if (!listed && !this.probing && end && mayEndTurn(campaign)) this.onMap(END_TURN.run);
   }
 
   // ---------------------------------------------------------------- replay
@@ -1099,15 +947,11 @@ export class Game extends MatchFlow {
 
   /** Can this be done now? */
   private mayDo(action: HeldAction): boolean {
-    if (isBuild(action)) return this.choosing && this.list === 'ships' && !!this.campaign?.canBuild(shipToBuild(action));
     switch (action) {
       case 'stopWaiting': return !!this.online?.mayStopWaiting; // the opponent isn't back, or given up on
       // Also if the next duel started meanwhile (online the other player may start it).
       case 'leave': return this.state === 'between' || this.state === 'playing';
-      case 'newCampaign': return this.overlay === 'menu' && this.mode === 'campaign';
-      case 'deleteRuns': return this.overlay === 'menu' && this.mode === 'gauntlet'; // (its button is still there)
-      case 'retreat': return this.mayRetreat;
-      case 'endTurn': return this.choosing && !this.sidePage && !this.list && this.improving === null && !this.probing && !!this.campaign && hasWorkLeft(this.campaign);
+      default: return !!(this.current ?? this.picked)?.mayHold(action);
     }
   }
 
@@ -1144,18 +988,14 @@ export class Game extends MatchFlow {
       return;
     }
     const keys = [this.config.controls.pause, 'Escape'];
-    if (by === 'button' || (by === 'Enter' ? this.keys.enterHeld : by === 'key' ? this.keys.isDown(this.retreatKey) : keys.some((k) => this.keys.isDown(k)))) {
+    if (by === 'button' || (by === 'Enter' ? this.keys.enterHeld : by === 'key' ? this.keys.isDown(this.campaign.retreatKey) : keys.some((k) => this.keys.isDown(k)))) {
       hold.seconds += dt;
       if (this.holdProgress(action) < 1) return;
       this.hold = null;
-      if (isBuild(action)) this.onMap((c) => { if (c.build(shipToBuild(action))) this.sound.built(); });
-      else switch (action) {
+      switch (action) {
         case 'stopWaiting': this.online!.stopWaiting(); break;
         case 'leave': this.quitMatch(); break;
-        case 'deleteRuns': this.gauntlet.deleteSent(); break;
-        case 'newCampaign': this.newCampaign(); break;
-        case 'retreat': this.retreat(); break;
-        case 'endTurn': this.onMap(END_TURN.run); break;
+        default: (this.current ?? this.picked)?.held(action);
       }
       return;
     }
@@ -1201,7 +1041,7 @@ export class Game extends MatchFlow {
       if (this.keys.consume('KeyH') && shown) this.slowReplay();
       this.keys.consumeEnter(); // not a rematch, from here
     }
-    if (this.campaign && this.choosing) { this.dialogGrace -= dt; this.campaignKeys(this.campaign); } // (Space too, whatever pauses a fight)
+    if (this.current?.keysFirst && this.choosing) this.choosingKeys(this.current, dt);
     if (this.parted && !this.replay) this.partedKeys(dt); // (in a replay, Esc goes back to the result first)
     if (this.waitMenu && (this.onlinePaused || !this.netWaiting())) { this.waitMenu = false; this.render(); }
     if (this.online?.mayCarryOn && !this.parted && !this.waitMenu) { // the match stands still
@@ -1213,24 +1053,16 @@ export class Game extends MatchFlow {
       else if (this.state === 'playing' || this.state === 'paused') this.pauseOrWait();
       else if (this.replay) this.endReplay();
       else if (this.state === 'over') this.showMenu();
-      else if (this.state === 'between' && this.campaign && this.list) this.showList(null);
-      else if (this.state === 'between' && this.campaign && this.probing) this.aimProbe(false);
-      else if (this.state === 'between' && this.campaign && this.improving !== null) this.showImprovements(null);
-      else if (this.state === 'between' && this.campaign) this.showMenu(); // (nothing is lost: it is kept)
-      else if (this.state === 'between') this.hold = { action: 'leave', by: 'Esc', seconds: 0 };
+      else if (this.state === 'between' && !this.current?.back()) this.hold = { action: 'leave', by: 'Esc', seconds: 0 };
     }
     if (this.state === 'paused' || this.onlinePaused || this.waitMenu) this.pauseKeys();
-    if (this.current && this.choosing && !this.parted) { this.dialogGrace -= dt; this.current.choosingKeys(); }
+    if (this.current && !this.current.keysFirst && this.choosing && !this.parted) this.choosingKeys(this.current, dt);
     if (this.state === 'menu' || this.state === 'over') { if (this.keys.consumeEnter()) this.startMatch(); }
     else if (this.state === 'between' && this.keys.consumeEnter()) this.nextDuelPressed();
     if (this.keys.consume(this.modeKey) && this.state === 'menu') this.setMode(this.nextMode);
     if (this.canReplay && !this.replay && this.keys.consume(this.replayKey)) this.watchReplay();
     if (this.practice) this.practiceKeys();
-    if (this.help && this.state === 'playing') this.helpKeys();
-    if (this.mayRetreat && this.keys.consume(this.retreatKey)) {
-      if (this.help === 'asked') this.askArk(); // (the list goes, as it is in the place of the button that shows how far it is)
-      this.hold = { action: 'retreat', by: 'key', seconds: 0 };
-    }
+    if (this.state === 'playing') this.current?.fightKeys();
     if (this.state === 'menu' && this.mode === 'gauntlet' && this.gauntlet.today) this.gauntlet.daily.keepUp();
     this.holdOn(dt);
     this.countDown(dt);
@@ -1286,7 +1118,7 @@ export class Game extends MatchFlow {
     }
     this.updateHud();
     // Redraw the UI when something that changes on its own does: which ship each player has, the countdown to a fight, what is held (Esc, Enter or a button), the countdown between duels, the one for a silent opponent, the online status line. And once an online pause's first picture is drawn, whose ships the pause screen leaves clear.
-    const live = [this.world?.ships.map((s) => s.id), this.mayRetreat, this.countdown, this.onlinePaused, this.hold && this.holdProgress(this.hold.action), this.state === 'between' && [Math.ceil(this.betweenTimer), this.online?.absence && this.online.givesUpIn, this.countdownPaused, this.leaveHint], this.online && netInfoText(this.online), this.netWaiting() && [this.online!.givesUpIn, this.online!.longStalled]].join('|');
+    const live = [this.world?.ships.map((s) => s.id), this.campaign.mayRetreat, this.countdown, this.onlinePaused, this.hold && this.holdProgress(this.hold.action), this.state === 'between' && [Math.ceil(this.betweenTimer), this.online?.absence && this.online.givesUpIn, this.countdownPaused, this.leaveHint], this.online && netInfoText(this.online), this.netWaiting() && [this.online!.givesUpIn, this.online!.longStalled]].join('|');
     if (live !== this.live) { this.live = live; this.render(); }
   }
 

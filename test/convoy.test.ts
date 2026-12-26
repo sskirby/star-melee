@@ -510,11 +510,11 @@ test('the transports are counted over the fight, and the result says how it went
   for (const some of [true, false]) {
     const p = await openGame();
     p.game.setMode('campaign');
-    p.game.newCampaign(2);
-    const c = p.game.campaign!, at = c.state.places.find((x) => x.kind === 'convoy')!;
+    p.game.campaign.startNew(2);
+    const c = p.game.campaign.run!, at = c.state.places.find((x) => x.kind === 'convoy')!;
     c.state.ark = { row: at.row, col: at.col };
     at.guards = [[A.id]];
-    p.game.onMap((x) => x.act(0));
+    p.game.campaign.onMap((x) => x.act(0));
     p.game.startsIn = 0;
     p.tick(1);
     assert.equal(p.text('hold-clock'), '3 transports to stop');

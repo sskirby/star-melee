@@ -1,5 +1,5 @@
 // Two players who fly the campaign's battles together at one keyboard, and what a player gets when their ship is lost with
-// none in reserve: one that the crew flies (MatchFlow.takeOver), in the real game (test/bare-game.ts).
+// none in reserve: one that the crew flies (src/modes/campaign.ts), in the real game (test/bare-game.ts).
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { openGame, type BareGame } from './bare-game.ts';
@@ -17,10 +17,10 @@ const SHIPS = ['starwing_brawler', 'chrome_raider', 'iron_swarm', 'kharr_raptor'
 async function onMap({ fleet = 3, who = 'two' as 'one' | 'two' | 'crew', countdown = false } = {}): Promise<{ p: BareGame; c: Campaign }> {
   const p = await openGame({ countdown });
   p.game.setMode('campaign');
-  p.game.newCampaign(7);
-  const c = p.game.campaign!;
+  p.game.campaign.startNew(7);
+  const c = p.game.campaign.run!;
   c.state.fleet = SHIPS.slice(0, fleet).map((id) => ({ id, crew: c.builtOf(id).crew }));
-  p.game.setWhoFlies(who);
+  p.game.campaign.setWhoFlies(who);
   return { p, c };
 }
 
@@ -29,7 +29,7 @@ async function battle(options?: Parameters<typeof onMap>[0]) {
   const { p, c } = await onMap(options);
   c.state.ark = { ...c.state.flagship };
   c.state.escorts.length = 2;
-  p.game.onMap((x) => x.attackFlagship());
+  p.game.campaign.onMap((x) => x.attackFlagship());
   p.game.startsIn = 0;
   const world = p.game.world!;
   for (const s of world.ships) s.invuln = 999;
@@ -50,15 +50,15 @@ test('the map says who flies, and gives either player any ship while the other k
   assert.deepEqual(p.buttons('who-flies'), ['One flies', 'Two fly', 'Crew flies']);
   assert.match(p.text('fleet'), /Brawler.*You.*Raider.*Wing.*Swarm.*Wing.*Raptor.*Reserve/);
   assert.deepEqual(buttons(), ['Lead', 'Lead', 'Lead']);
-  p.game.setWhoFlies('two');
+  p.game.campaign.setWhoFlies('two');
   assert.match(p.text('fleet'), /Brawler.*Player 1.*Raider.*Player 2.*Swarm.*Wing.*Raptor.*Reserve/);
   assert.equal(buttons().join(), Array(4).fill('P1,P2').join());
   const [brawler, raider, swarm, raptor] = c.state.fleet;
-  p.game.onFleet((x) => x.assign(raptor, 0));
+  p.game.campaign.onFleet((x) => x.assign(raptor, 0));
   assert.deepEqual(c.state.fleet, [raptor, raider, swarm, brawler], 'player 2 keeps theirs');
-  p.game.onFleet((x) => x.assign(raptor, 1));
+  p.game.campaign.onFleet((x) => x.assign(raptor, 1));
   assert.deepEqual(c.state.fleet, [raider, raptor, swarm, brawler], 'they swap');
-  p.game.onFleet((x) => x.assign(raider, 0));
+  p.game.campaign.onFleet((x) => x.assign(raider, 0));
   assert.deepEqual(c.state.fleet, [raider, raptor, swarm, brawler]);
   c.state.fleet = [brawler];
   p.game.render();
@@ -66,7 +66,7 @@ test('the map says who flies, and gives either player any ship while the other k
   p.game.touchOnly = true;
   p.game.render();
   assert.deepEqual(p.buttons('who-flies'), ['You fly', 'Your crew flies'], 'two need a keyboard');
-  assert.ok(!p.game.twoFly);
+  assert.ok(!p.game.campaign.twoFly);
 });
 
 test('two fly the first two ships, each with their own keys', async () => {
@@ -92,7 +92,7 @@ test('who loses a ship gets the next of the reserve, as ever', async () => {
   lose(world, 1);
   p.tickUntil(() => world.ships[1].alive, 60 * 20);
   assert.equal(world.ships[1].cfg.id, 'kharr_raptor');
-  assert.deepEqual([flown(), p.game.takeOvers], [['P1', 'P2', 'crew'], []]);
+  assert.deepEqual([flown(), p.game.campaign.takeOvers], [['P1', 'P2', 'crew'], []]);
 });
 
 for (const who of ['one', 'two'] as const) {
@@ -192,8 +192,8 @@ test('the ark helps the ship that the player is about to get, before anybody say
   world.ships[1].crew = 1;
   lose(world, 0);
   p.tick(5);
-  p.game.askArk();
-  p.game.callArk('crate');
+  p.game.campaign.askArk();
+  p.game.campaign.callArk('crate');
   assert.equal(p.game.recording!.calls[0].seat, 2);
 });
 
@@ -204,8 +204,8 @@ test('the ark helps the ship that the player flies now', async (t) => {
   lose(world, 0);
   p.tickUntil(() => p.game.playersHere()[0] === 2, 300);
   p.tick(5);
-  p.game.askArk();
-  p.game.callArk('crate');
+  p.game.campaign.askArk();
+  p.game.campaign.callArk('crate');
   const [crate] = world.powerUps.filter((u) => u.sent), away = (i: number) => world.arena.distance(world.ships[i], crate);
   assert.ok(away(2) < away(1) && away(2) < 300);
 });
@@ -217,8 +217,8 @@ test('a replay of a battle with a take-over goes as the battle did, also after a
   // (The blow is the test's own: the same one, before the same step.)
   const blows = (r: Replay) => { const step = r.world.step.bind(r.world); r.world.step = (keys) => { if (Math.round(r.world.time * 60) === 1) blow(r.world); step(keys); }; for (const s of r.world.ships) s.invuln = 999; };
   p.tickUntil(() => p.game.playersHere()[0] === 2, 600);
-  p.game.askArk();
-  p.game.callArk('crate'); // (for the ship that they fly now)
+  p.game.campaign.askArk();
+  p.game.campaign.callArk('crate'); // (for the ship that they fly now)
   for (const key of [left, thrust, primary]) { p.down(key); p.tick(40); p.up(key); }
   p.tick(120);
   const recording = p.game.recording!, ended = JSON.stringify(saveWorld(world)), replay = new Replay(recording);
@@ -284,8 +284,8 @@ test('a lone player\'s camera goes on to the new ship, also if the drawing detai
   p.game.changeSetting('detail', 'low');
   assert.ok(renderer.followed === 2 && renderer.ownSeats.has(2) && renderer.people.has(2) && renderer.pointedOut!.has(2));
   // The help of the ark is for that ship too.
-  p.game.askArk();
-  p.game.callArk('crate');
+  p.game.campaign.askArk();
+  p.game.campaign.callArk('crate');
   const [crate] = world.powerUps.filter((u) => u.sent), away = (i: number) => world.arena.distance(world.ships[i], crate);
   assert.ok(away(2) < away(1) && away(2) < 300);
   // Nobody takes over anything once the battle is decided.
@@ -304,15 +304,15 @@ test('a slow frame ends where the countdown begins, with the sound held, and a n
   sound.hold = (on) => { holds.push(on); hold(on); };
   lose(world, 1);
   p.tick(120);
-  assert.equal(p.game.takeOvers.length, 1);
+  assert.equal(p.game.campaign.takeOvers.length, 1);
   assert.match(p.text('announcer'), /Get ready: Player 2 takes over the Iron Swarm\./);
   const { time } = world;
   inDanger = false;
   p.game.tick(0.2);
   assert.ok(flown()[2] === 'P2' && world.time - time < 0.05);
   assert.equal(holds.at(-1), true);
-  p.game.startDemo();
-  assert.deepEqual(p.game.takeOvers, []);
+  p.game.showMenu();
+  assert.deepEqual(p.game.campaign.takeOvers, []);
 });
 
 test('between two rounds of a quest nobody has lost a ship, and player 2 keeps theirs', async () => {
@@ -320,7 +320,7 @@ test('between two rounds of a quest nobody has lost a ship, and player 2 keeps t
   Object.assign(c.state, { terrain: [], places: c.state.places.filter((x) => x.row !== at.row || x.col !== at.col), quests: [{ id: 'tournament', step: 1, at, until: 99 }] });
   const [q] = c.state.quests!;
   q.guards = c.drawGuards(guardsNow(c, q), 5);
-  p.game.onMap((x) => x.fightFor(q));
+  p.game.campaign.onMap((x) => x.fightFor(q));
   assert.deepEqual([p.game.state, p.game.playersHere()], ['playing', [0]], 'one ship, which is player 1\'s');
   p.destroy(...p.game.world!.sides.flatMap((side, i) => (side ? [i] : [])));
   assert.equal(q.won, 1);
@@ -332,7 +332,7 @@ test('player 2 keeps their ship when player 1 loses theirs', async () => {
   const { p, c } = await onMap(), [, raider, swarm] = c.state.fleet;
   const planet = c.state.places.find((x) => c.kindOf(x).look === 'planet')!;
   Object.assign(c.state, { ark: { row: planet.row, col: planet.col }, terrain: [] });
-  p.game.onMap((x) => x.act(0));
+  p.game.campaign.onMap((x) => x.act(0));
   assert.equal(p.game.state, 'playing');
   p.destroy(0, ...p.game.world!.sides.flatMap((side, i) => (side ? [i] : [])));
   assert.deepEqual(c.state.fleet, [swarm, raider]);

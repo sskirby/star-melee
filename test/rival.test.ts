@@ -238,13 +238,13 @@ test('one place that is left to tell of is one place', () => {
 async function atCaptain() {
   const p = await openGame(), { game } = p;
   game.setMode('campaign');
-  game.newCampaign(7);
-  const c = game.campaign!, at = c.state.places.find((x) => !c.kindOf(x).moves && !c.kindOf(x).options.some((o) => o.quest))!;
+  game.campaign.startNew(7);
+  const c = game.campaign.run!, at = c.state.places.find((x) => !c.kindOf(x).moves && !c.kindOf(x).options.some((o) => o.quest))!;
   Object.assign(at, { kind: 'rival', name: 'Magpie', guards: [[], [], ['kharr_raptor']], visited: true });
   c.state.ark = { row: at.row, col: at.col };
   c.uncover(at);
-  game.pointAt(at);
-  const press = (id: string) => game.doOnMap(actionsAt(c, c.state.ark).find((a) => a.id === id)!);
+  game.campaign.pointAt(at);
+  const press = (id: string) => game.campaign.doOnMap(actionsAt(c, c.state.ark).find((a) => a.id === id)!);
   return { p, game, c, press };
 }
 
@@ -256,17 +256,17 @@ test('the panel: who it is and the three things to do, and the list to pick a sh
   assert.match(p.text('map-panel'), /Which ship do you give Magpie\? It goes with its crew, and you get the Kharr Raptor, captain and all\./);
   assert.match(p.text('announcer'), /Which ship do you give Magpie\?.*Your ships: Iron Swarm/);
   assert.ok(p.shows('trade-ship-2') && !p.shows('trade-ship-3'));
-  game.showList(null);
+  game.campaign.showList(null);
   assert.match(p.text('hex-info'), /^Magpie/, 'or keep them all');
   press('trade-ships');
-  game.tradeShip(c.state.fleet[0]);
+  game.campaign.tradeShip(c.state.fleet[0]);
   assert.match(p.text('map-news'), /^Magpie flies for you now/);
-  assert.equal(game.list, null);
+  assert.equal(game.campaign.list, null);
   assert.match(p.text('fleet'), /Magpie/);
 });
 
 test('in the duel the captain goes by their own name, and not as the Dominion', async () => {
   const { game, press } = await atCaptain();
   press('option-2');
-  assert.deepEqual([game.foes, game.fightNames[1]], ['Magpie', 'Magpie']);
+  assert.deepEqual([game.campaign.foes, game.fightNames[1]], ['Magpie', 'Magpie']);
 });

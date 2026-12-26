@@ -162,7 +162,7 @@ export function Fleets({ g }: GameProps) {
     <div className="fleets flex flex-wrap justify-center gap-3 phone:gap-2">
       {world.fleets.map((fleet, p) => (!world.teamed || world.placesInTeam[p] === 0) && (
         <Panel key={p} color={g.colors[p]} className="side w-[220px] px-3 py-2 phone:w-[150px] phone:px-2 phone:py-1">
-          <h3 className="m-0 mb-1 text-md wrap-anywhere text-(--pc) phone:text-xs">{world.teamed ? <><TeamMark side={world.sides[p]} /> {(g.campaign ? ['Your fleet', g.foes] : TEAM_NAMES)[world.sides[p]]}</> : called(p)}</h3>
+          <h3 className="m-0 mb-1 text-md wrap-anywhere text-(--pc) phone:text-xs">{world.teamed ? <><TeamMark side={world.sides[p]} /> {(g.campaign.run ? ['Your fleet', g.campaign.foes] : TEAM_NAMES)[world.sides[p]]}</> : called(p)}</h3>
           {world.teamed && <p className="m-0 mb-1 text-xs wrap-anywhere opacity-75 phone:text-2xs">{listed(world.sides.flatMap((s, i) => (s === world.sides[p] && !world.ships[i].onCall ? [called(i)] : [])))}</p>}
           <ol className="m-0 list-none p-0 text-sm leading-[1.6] phone:text-2xs">
             {fleet.map((s, k) => <li key={k} data-tip-ship={s.id} className={cx('cursor-help', isLost(g, p, k) && 'lost line-through opacity-40')}>{s.name}</li>)}

@@ -464,11 +464,11 @@ test('in the game: the wreck is brought home, or it is gone from the map', async
   for (const side of [0, 1]) {
     const p = await openGame(), { game: g } = p;
     g.setMode('campaign');
-    g.newCampaign(3);
-    const c = g.campaign!, y = c.state.places.find((p) => p.kind === 'tug')!;
+    g.campaign.startNew(3);
+    const c = g.campaign.run!, y = c.state.places.find((p) => p.kind === 'tug')!;
     c.state.terrain = [];
     c.state.ark = { row: y.row, col: y.col };
-    g.onMap((one) => one.act(0));
+    g.campaign.onMap((one) => one.act(0));
     g.startsIn = 0;
     const w = g.world as World & { hulk: Hulk };
     w.hulk = w.hulks[0];
@@ -476,7 +476,7 @@ test('in the game: the wreck is brought home, or it is gone from the map', async
     for (let i = 0; i < 60 * 6 && g.state === 'playing'; i++) g.tick(1 / 60);
     assert.equal(g.state, 'over');
     assert.match(p.text('over'), side ? /They got the wreck/ : /Towed away/);
-    assert.equal('towedOff' in g.campaignNews!, side === 1);
+    assert.equal('towedOff' in g.campaign.news!, side === 1);
     assert.ok(!c.state.places.includes(y));
   }
 });
@@ -484,12 +484,12 @@ test('in the game: the wreck is brought home, or it is gone from the map', async
 test('in the game: a ship that burns up is a tow job lost', async () => {
   const p = await openGame(), { game: g } = p;
   g.setMode('campaign');
-  g.newCampaign(3);
-  const c = g.campaign!;
+  g.campaign.startNew(3);
+  const c = g.campaign.run!;
   c.state.terrain = [];
   c.state.quests = [TOW_JOB(c)];
   const n = c.state.fleet.length;
-  g.onMap((one) => one.fightFor(questsOf(one)[0]));
+  g.campaign.onMap((one) => one.fightFor(questsOf(one)[0]));
   g.startsIn = 0;
   const w = g.world!, body = w.centralBody;
   w.arena.place(w.hulks[0], body.x + body.r, body.y);

@@ -334,9 +334,9 @@ test('in a battle of a campaign only the ship that the player flies has a start 
   k.setMode('campaign');
   /** Which ships of the flagship's battle have a start ring to be seen. */
   const pointedOut = (crewFlies: boolean) => {
-    k.newCampaign(7);
-    k.campaign!.state.ark = { ...k.campaign!.state.flagship };
-    k.onMap((c) => c.attackFlagship(), crewFlies);
+    k.campaign.startNew(7);
+    k.campaign.run!.state.ark = { ...k.campaign.run!.state.flagship };
+    k.campaign.onMap((c) => c.attackFlagship(), crewFlies);
     k.setRendering(true);
     play(k, 6);
     return k.world!.ships.map((s) => !!k.renderer.shipView(s.id)!.highlight?.mesh.visible);
@@ -355,9 +355,9 @@ test('in a battle of a campaign only the ship that the player flies has a start 
 test('a ship that the player takes over from the crew gets their rings, and the one that closes in as the countdown begins', async () => {
   const p = await openGame({ countdown: true }), { game: k } = p;
   k.setMode('campaign');
-  k.newCampaign(7);
-  k.campaign!.state.ark = { ...k.campaign!.state.flagship };
-  k.onMap((c) => c.attackFlagship(), false);
+  k.campaign.startNew(7);
+  k.campaign.run!.state.ark = { ...k.campaign.run!.state.flagship };
+  k.campaign.onMap((c) => c.attackFlagship(), false);
   k.setRendering(true);
   k.startsIn = 0;
   const { ships } = k.world!, view = (i: number) => k.renderer.shipView(ships[i].id)!;
@@ -383,10 +383,10 @@ test('a ship that the player takes over from the crew gets their rings, and the 
 test('the start ring closes in while a battle of a campaign counts down, again after a pause, and in its replay as the fight begins', async (t) => {
   const p = await openGame({ countdown: true }), { game: k } = p;
   k.setMode('campaign');
-  k.newCampaign(7);
-  k.campaign!.state.ark = { ...k.campaign!.state.flagship };
-  k.campaign!.state.escorts.length = 2; // (all in the fight from the start)
-  k.onMap((c) => c.attackFlagship(), false);
+  k.campaign.startNew(7);
+  k.campaign.run!.state.ark = { ...k.campaign.run!.state.flagship };
+  k.campaign.run!.state.escorts.length = 2; // (all in the fight from the start)
+  k.campaign.onMap((c) => c.attackFlagship(), false);
   k.setRendering(true);
   const ring = () => { const { mesh } = k.renderer.shipView(k.world!.ships[0].id)!.highlight!; return { shown: mesh.visible, through: mesh.material.uniforms.uK.value as number }; };
   const pulse = () => k.renderer.shipView(k.world!.ships[0].id)!.ownRing!.mesh.material.uniforms.opacity.value as number, pulses: number[] = [];
@@ -503,9 +503,9 @@ test('in a battle of a campaign the player\'s ship keeps a bright ring, clear of
   const { game: k } = await openGame(), { render } = k.config.game;
   const battle = (crewFlies = false) => {
     k.setMode('campaign');
-    k.newCampaign(7);
-    k.campaign!.state.ark = { ...k.campaign!.state.flagship };
-    k.onMap((c) => c.attackFlagship(), crewFlies);
+    k.campaign.startNew(7);
+    k.campaign.run!.state.ark = { ...k.campaign.run!.state.flagship };
+    k.campaign.onMap((c) => c.attackFlagship(), crewFlies);
     k.startsIn = 0; // (past the countdown)
     k.setRendering(true);
     play(k, 1);
@@ -750,9 +750,9 @@ test('a limpet goes with the part of the hull it sits on, to another when that i
 test('a limpet sits on top of the flagship\'s wide decks, not under them', async () => {
   const { game: k } = await openGame(), { LIMPET } = await import('../src/props.ts');
   k.setMode('campaign');
-  k.newCampaign(7);
-  k.campaign!.state.ark = { ...k.campaign!.state.flagship };
-  k.onMap((c) => c.attackFlagship(), true);
+  k.campaign.startNew(7);
+  k.campaign.run!.state.ark = { ...k.campaign.run!.state.flagship };
+  k.campaign.onMap((c) => c.attackFlagship(), true);
   k.startsIn = 0;
   k.setRendering(true);
   play(k, 2);
@@ -1629,9 +1629,9 @@ test('the way out of a fight is in view, stands open, and is pointed to when it 
 test('a part of the flagship that is shot off is gone from its hull, with its guns and its bar, and the bars wait for the shield to go down', async () => {
   const p = await openGame(), { game: k } = p;
   k.setMode('campaign');
-  k.newCampaign(7);
-  k.campaign!.state.ark = { ...k.campaign!.state.flagship };
-  k.onMap((c) => c.attackFlagship(), true);
+  k.campaign.startNew(7);
+  k.campaign.run!.state.ark = { ...k.campaign.run!.state.flagship };
+  k.campaign.onMap((c) => c.attackFlagship(), true);
   k.startsIn = 0;
   k.setRendering(true);
   play(k, 2);
@@ -1665,9 +1665,9 @@ test('a part of the flagship that is shot off is gone from its hull, with its gu
   play(k, 2);
   assert.notEqual(hull(), whole);
   assert.ok(!k.renderer.views.has(port.id));
-  const wedge = k.shipById(k.campaign!.rules.flagship.ship)!, asked: string[] = [], get = (k.portraits as any).get;
+  const wedge = k.shipById(k.campaign.run!.rules.flagship.ship)!, asked: string[] = [], get = (k.portraits as any).get;
   (k.portraits as any).get = (key: string) => { asked.push(key); return null; };
-  k.portraits.ship(wedge); k.portraits.ship(k.campaign!.flagship);
+  k.portraits.ship(wedge); k.portraits.ship(k.campaign.run!.flagship);
   (k.portraits as any).get = get;
   assert.notEqual(asked[0], asked[1], 'its picture is not that of the ship it is made from');
   assert.equal(flames(), 0);
