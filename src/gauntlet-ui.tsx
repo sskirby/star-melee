@@ -1,4 +1,4 @@
-// The gauntlet's screens: its side of the menu, the choice between two fights, and its part of the
+// The gauntlet's screens: its side of the menu (and the switch to a gauntlet for two), the choice between two fights, and its part of the
 // result screen. The rules are in src/gauntlet.ts, and src/modes/gauntlet.ts runs it.
 
 import { Fragment, useEffect, useLayoutEffect, useRef, useState } from 'react';
@@ -6,7 +6,7 @@ import type { KeyboardEvent as ReactKeyboardEvent, PointerEvent as ReactPointerE
 import { keyLabel } from './key-letters.ts';
 import { SKILL_NAMES, type Skill } from './skill.ts';
 import { scoreText } from './teams.ts';
-import { Badge, Button, Card, CardList, cx, Detail, Hint, HoldButton, Note, Overlay, Panel, Role, Sub, SwitchButton, Title, useKeysTakeFocus } from './ui-kit.tsx';
+import { Badge, Button, Card, CardList, cx, Detail, Hint, HoldButton, Note, Overlay, Panel, Role, Sub, SwitchButton, SwitchRow, Title, useKeysTakeFocus } from './ui-kit.tsx';
 import { scrollToShow } from './ui-layout.ts';
 import { dayName } from './day.ts';
 import type { DayList } from './daily.ts';
@@ -20,7 +20,10 @@ import type { GauntletUpgrade, UpgradeStats } from './types.ts';
 import type { Game } from './main.ts';
 import type { CoopMode } from './modes/coop.ts';
 import type { GauntletMode } from './modes/gauntlet.ts';
-import type { Result } from './ui.tsx';
+import { LeaveRun, Roasts, runNote } from './between-ui.tsx';
+import { coopHelp, DAILY_HELP, gauntletHelp } from './how-to-play.tsx';
+import type { ModeScreens, Result } from './mode-ui.ts';
+import { LIST_HEIGHT, pickNews, PlayerColumn, SHIP_TAP_HINT } from './picker-ui.tsx';
 
 type GameProps = { g: Game };
 
@@ -33,7 +36,7 @@ export const crewText = (crew: number): string => `${crew} crew`;
 // ---------------------------------------------------------------- menu
 
 /** Beside the ship list, where the second player's would be: the best runs so far. */
-export function GauntletPanel({ g }: GameProps) {
+function GauntletPanel({ g }: GameProps) {
   // (The daily run is about the others, so theirs is the list it opens with.)
   const [everyone, setEveryone] = useState({ own: false, today: true }), which = g.gauntlet.today ? 'today' : 'own', shared = everyone[which];
   const show = (on: boolean) => setEveryone({ ...everyone, [which]: on });
@@ -53,7 +56,7 @@ export function GauntletPanel({ g }: GameProps) {
 }
 
 /** In the gauntlet: today's run, or a ship of the player's own. */
-export const DailySwitch = ({ g }: GameProps) => (
+const DailySwitch = ({ g }: GameProps) => (
   <>
     <SwitchButton pressed={g.gauntlet.today} onClick={() => g.gauntlet.setToday(true)}>Today's run</SwitchButton>
     <SwitchButton pressed={!g.gauntlet.today} onClick={() => g.gauntlet.setToday(false)}>Pick a ship</SwitchButton>
@@ -65,7 +68,7 @@ const SHIPS_MISSING = 'Your tweaks take away some of today\'s ships.';
 const notToday = ({ gauntlet: { daily }, tweaks }: Game): string => (daily.run ? (tweaks.tweaked ? SHIPS_MISSING : OLD_COPY) : daily.down ? 'Today\'s run can\'t be reached right now.' : 'Loading today\'s run…');
 
 /** Today's run in a few words, for a screen reader. */
-export function todaysNews(g: Game): string {
+function todaysNews(g: Game): string {
   const ships = g.gauntlet.todaysShips;
   return ships ? `Today's run: you fly the ${ships.ship.name}. Who comes: ${ships.opponents.map((s) => s.name).join(', ')}.` : notToday(g);
 }
@@ -73,7 +76,7 @@ export function todaysNews(g: Game): string {
 const SKILL_COLOR: Record<Skill, string> = { easy: 'text-crew', normal: 'text-gold', hard: 'text-error' };
 
 /** In place of the ship list: the ship everyone flies today, and who comes. */
-export function TodaysRun({ g, className }: GameProps & { className: string }) {
+function TodaysRun({ g, className }: GameProps & { className: string }) {
   const { daily } = g.gauntlet, ships = g.gauntlet.todaysShips;
   useEffect(() => { void daily.loadToday(); }, [daily]);
   if (!ships) return <div className={className}><NoRuns>{notToday(g)} {daily.down && !daily.run && <Button className="px-2 py-0.5 aria-disabled:opacity-50" aria-disabled={daily.loading} onClick={() => void daily.loadToday()}>Try again</Button>}</NoRuns></div>;
@@ -332,7 +335,7 @@ export function builtIn({ upgrades, ship, base }: GauntletRun): { picked: [Gaunt
 }
 
 /** The same screen in words, for a screen reader. */
-export function gauntletNews({ gauntlet: { run } }: Game): string {
+function gauntletNews({ gauntlet: { run } }: Game): string {
   if (!run) return '';
   const offers = offersOf(run).map((o) => offerText(run, o)).map(({ name, what }) => `${name}: ${what}.`);
   const built = builtIn(run);
@@ -373,7 +376,7 @@ export function Upgrades({ run, label = 'Your upgrades', className }: { run: Gau
 }
 
 /** A fight is won: pick what the ship gets before the next. */
-export function GauntletBetween({ g, roasts, leave }: GameProps & { roasts: ReactNode; leave: ReactNode }) {
+function GauntletBetween({ g }: GameProps) {
   const run = g.gauntlet.run;
   const { players } = g.config.controls;
   useKeysTakeFocus(g.steering.flatMap((k) => [k.left, k.right, k.thrust, k.down]));
@@ -385,7 +388,7 @@ export function GauntletBetween({ g, roasts, leave }: GameProps & { roasts: Reac
     <Overlay id="gauntlet-between" dense>
       <Title small color={g.colors[0]}>{wonTitle(run)}</Title>
       <p className="gained m-0 text-lg phone:text-md text-gold tabular-nums">{wonSub(run.gained.points, run.points)}</p>
-      {roasts}
+      <Roasts g={g} />
       <Sub>{crewLine(run)}</Sub>
       <Upgrades run={run} className="max-w-[min(96vw,44rem)] items-center text-center [&>ul]:justify-center" />
       <div className="offers flex max-w-[96vw] items-stretch justify-center gap-3 max-[500px]:flex-col phone:gap-2">
@@ -402,14 +405,14 @@ export function GauntletBetween({ g, roasts, leave }: GameProps & { roasts: Reac
       <p className="next m-0 text-center text-md">Next: <b className="cursor-help" data-tip-ship={run.fight.ship.id} style={{ color: g.colors[1] }}>{run.fight.ship.name}</b>{nextLine(run).slice(run.fight.ship.name.length)}</p>
       {/* (A phone needs the room for the upgrades, and who has some knows how this goes.) */}
       <Hint className={cx(built && 'phone:[display:none]')}>{g.touchUi ? 'Tap one, and the next fight starts.' : `${keyLabel(left)} and ${keyLabel(right)} choose, Enter confirms. The next fight starts at once.`}</Hint>
-      {leave}
+      <LeaveRun g={g} />
     </Overlay>);
 }
 
 // ---------------------------------------------------------------- result
 
 /** How a run ended. */
-export function gauntletResult(g: Game): Result | null {
+function gauntletResult(g: Game): Result | null {
   const run = g.gauntlet.run;
   if (!run?.over) return null;
   const { ship, skill, number } = run.fight;
@@ -423,7 +426,7 @@ const RANKS = ['Your best run yet!', 'Your second best run.', 'Your third best r
 const rankText = (g: Game): string => (!g.gauntlet.keepsRuns ? NOT_KEPT : played(g).rank >= 0 ? (g.gauntlet.runOf ? DAY_RANKS : RANKS)[played(g).rank] ?? `Number ${played(g).rank + 1} of your best runs${g.gauntlet.runOf ? ' of the day' : ''}.` : '');
 
 /** What the run was worth, for a screen reader. */
-export function runScoreNews(g: Game): string {
+function runScoreNews(g: Game): string {
   const run = played(g).run;
   return run?.over ? `${pointsText(run.points)}. ${rankText(g)}` : '';
 }
@@ -546,7 +549,7 @@ function SendRun({ g }: GameProps) {
 }
 
 /** What the run was worth, and the list it may have got into. */
-export function RunScore({ g }: GameProps) {
+function RunScore({ g }: GameProps) {
   const run = played(g).run;
   if (!run) return null;
   return (
@@ -558,3 +561,43 @@ export function RunScore({ g }: GameProps) {
       {played(g).itsBestRuns.length > 0 && <div className="w-[380px] max-w-[92vw] phone:[display:none]"><BestRuns g={g} day={g.gauntlet.runOf?.day} className={cx('max-h-[26vh]', g.gauntlet.toSend && 'short:max-h-[15vh]')} /></div>}
     </>);
 }
+
+/** Your ship, or the one that everyone flies today, and beside it the best runs. */
+const columns = (g: Game) => [
+  <PlayerColumn key={0} g={g} i={0} title="Your ship" switches={<DailySwitch g={g} />} person list={g.gauntlet.today ? <TodaysRun g={g} className={LIST_HEIGHT} /> : undefined} />,
+  <GauntletPanel key="gauntlet" g={g} />,
+];
+
+/** One player or two. It stands where the other modes have their hazards, so that nothing moves. */
+const PlayersSwitch = ({ g }: GameProps) => (
+  <SwitchRow id="players-switch" label="Players" title={coopHelp(g.config.gauntlet.fights.length)} className="phone:gap-2 [&_button]:min-w-16">
+    {[false, true].map((two) => <SwitchButton key={String(two)} pressed={g.coop.together === two} onClick={() => g.coop.setTogether(two)}>{two ? 'Two' : 'One'}</SwitchButton>)}
+    {!g.touchUi && <span className="ml-2.5 self-center text-xs whitespace-nowrap opacity-60 max-[1436px]:[display:none]">{keyLabel(g.config.controls.players[1].secondary)} switches</span>}
+  </SwitchRow>);
+
+/** What a run for one and one for two have in common. */
+export const RUN_SCREENS = {
+  introClass: 'min-[960px]:max-w-[calc(100vw-338px)]', // between the picked ships' cards, the tall ones of which reach up beside it
+  Switch: ({ g }) => (!g.touchOnly && !g.online ? <PlayersSwitch g={g} /> : null),
+  quit: 'End the run',
+  betweenNote: runNote,
+  Score: RunScore,
+  scoreNews: runScoreNews,
+  dense: true,
+  lastFight: 'the last fight',
+} satisfies Partial<ModeScreens>;
+
+export const GAUNTLET_SCREENS: ModeScreens = {
+  ...RUN_SCREENS,
+  intro: (g) => (g.gauntlet.today ? DAILY_HELP : gauntletHelp(g.config.gauntlet.fights.length)),
+  columns,
+  menuNews: (g) => ({ 'player 0': g.gauntlet.today ? todaysNews(g) : pickNews(g, 0), 'row 0': '' }),
+  notYet: (g) => g.gauntlet.today && !g.gauntlet.todaysShips,
+  cards: (g) => [g.gauntlet.today ? g.gauntlet.todaysShips?.ship.id ?? '' : g.picks[0].ship],
+  tapHint: (g) => (g.gauntlet.today ? 'Tap a ship to see its stats.' : SHIP_TAP_HINT),
+  Between: GauntletBetween,
+  betweenNews: gauntletNews,
+  result: gauntletResult,
+  again: (g) => (g.gauntlet.runOf ? 'Try again' : 'New run'),
+  back: (g) => (g.gauntlet.runOf ? 'To the menu' : 'Change ship'),
+};

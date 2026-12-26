@@ -127,14 +127,16 @@ An instant beam along the ship's nose that hits the first thing in its way (or e
 | `damage` | `1` | Crew it kills on a hit. |
 | `range` | `250` | How far it reaches. |
 | `chargeTime` | `0` | Seconds it charges after the key press before it fires. |
-| `firesOnRelease` | `false` | Charges (for chargeTime) only while the key is held. Letting go fires it, or, before chargeTime is up, fires nothing. The energy goes evenly over the charge, so a short one costs little and holding a charged one nothing; with too little left the charge is lost. The other ability can be used meanwhile. |
+| `firesOnRelease` | `false` | Charges (for chargeTime) only while the key is held. Letting go fires it, or, before chargeTime is up, fires nothing. The energy goes evenly over the charge, so a short one costs little and holding a charged one nothing (but see glowCost); with too little left the charge is lost. The other ability can be used meanwhile. |
 | `glowRadius` | `0` | With chargeTime: the glow at the nose destroys every enemy shot and drone that touches it. It grows to this radius as the beam charges. 0 = only a light. |
+| `glowCost` | `0` | With glowRadius: energy the glow takes to destroy a shot, for each crew that its hit would have cost (corrosion included), or a drone, for each of its crew (a swarmer: for its damage). A shot that does no damage of its own, such as one that only opens a harmful cloud, counts as 1 crew, and one that takes several hits to shoot down costs this for each. Bombs and flak shells go off in the glow and cost nothing, and a ship behind a shield pays nothing. What there isn't the energy for gets through. With firesOnRelease, the glow of a beam that still charges can use up energy that the rest of the charge needs, and the charge is lost. 0 = free. |
 | `sweepArc` | `0` | Degrees the beam sweeps across over sweepTime, hitting each target once. 0 = a straight shot. |
 | `pierces` | `false` | Goes through everything in its path instead of stopping at the first hit. |
 | `crewStolen` | `0` | Crew the ship gains for each hit on an enemy ship (up to its maximum), unless a shield or invulnerability stops it. |
 | `energyDrain` | `0` | Energy the target ship loses on a hit, unless a shield or invulnerability stops it. |
 | `autoAim` |  | Fires at the nearest enemy shot, drone or ship in range, whichever way the ship faces. |
 | `everyShot` |  | With autoAim: fires a beam at every enemy shot in range at once, each for that shot alone, all for one energyCost. With no shots in range it fires one beam, at a drone or ship. |
+| `everyAsteroid` |  | With autoAim: also fires a beam at every asteroid in range, for the same energyCost, on top of whatever else it fires at. |
 | `status` |  | A status effect on enemy ships it hits: { kind, duration (s) }. kind "invert" swaps their left and right, "scramble" their two abilities too, "freeze" stops them turning, "shutdown" cuts all their controls. |
 | `chain` |  | Arcs on from the first thing it hits, whatever that is, to the nearest other target, and on from there: { jumps, range, rangeFactor }. range is how far the first arc leaps, from hull to hull; each one after it leaps rangeFactor times as far as the one before (0.5 halves it; unset, all leap as far). |
 | `duration` | `0.1` | Seconds the beam stays on screen (it hits only once). |
