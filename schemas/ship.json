@@ -842,6 +842,9 @@
     "everyShot": {
      "type": "boolean"
     },
+    "everyAsteroid": {
+     "type": "boolean"
+    },
     "look": {
      "type": "string"
     }

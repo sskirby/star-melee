@@ -224,12 +224,12 @@ function* arcs(world: World, s: Ship, chain: NonNullable<BeamAbility['chain']>, 
   }
 }
 
-/** Would a chain beam, fired now this way and `width` wide, arc on to `target` from whatever it hits first? It passes the shots that the beams it goes with have `hit`. */
+/** Would a chain beam, fired now this way and `width` wide, arc on to `target` from whatever it hits first? It passes the shots that the beams it goes with have `hit`, and ends on an asteroid that they have. */
 export function arcsOnTo(world: World, s: Ship, ab: BeamAbility, angle: Radians, width: number, target: Point & { id: number }, hit: ReadonlySet<number> = new Set()): boolean {
   if (!ab.chain) return false;
-  const ray = fromNose(world, s, angle), hits = beamHits(world, s, ab, ray, width).filter(({ t }) => isSolidBody(t) || !hit.has(hullId(t)!)), first = hits[0];
+  const ray = fromNose(world, s, angle), hits = beamHits(world, s, ab, ray, width).filter(({ t }) => isSolidBody(t) || (t.kind === 'asteroid' && !ab.pierces) || !hit.has(hullId(t)!)), first = hits[0];
   const isTarget = (t: object) => 'id' in t && t.id === target.id; // (the pilot has a stand-in for a transport)
-  if (!first || isTarget(first.t)) return false;
+  if (!first || isTarget(first.t) || (!isSolidBody(first.t) && hit.has(hullId(first.t)!))) return false;
   const from = isSolidBody(first.t) ? { ...ray.pointAt(first.at), r: 0 } : first.t;
   // What the beam goes through itself, or another has hit, no arc goes to.
   const pierced = new Set(hit);
@@ -260,23 +260,28 @@ export function inRange(world: World, s: Ship, t: Target | null, range: number):
 
 /**
  * What an auto-aimed laser fires at: the nearest enemy shot, else the nearest drone, else the nearest ship, else the nearest platform.
- * One with a beam for every shot (everyShot) fires at all the shots in range, nearest first.
+ * One with a beam for every shot (everyShot) fires at all the shots in range, nearest first. One with a beam for every asteroid
+ * (everyAsteroid) fires at those as well, last (the computer pilot counts on that), but not at what a claw of its own side holds or one that a solid body would stop its beam short of.
  */
-export function autoTargets(world: World, s: Ship, ab: BeamAbility): (Projectile | Target)[] {
-  const inReach = <T extends Projectile | Target>(list: T[]): T[] => {
+export function autoTargets(world: World, s: Ship, ab: BeamAbility): (Projectile | Target | Asteroid)[] {
+  const inReach = <T extends Projectile | Target | Asteroid>(list: T[]): T[] => {
     const found: { t: T; d: number }[] = [];
     for (const t of list) {
-      if (!t.alive || isNew(world, t) || ('side' in t ? t.side : t.owner.side) === s.side || isCloaked(t) || isShieldedHull(t)) continue;
+      if (!t.alive || isNew(world, t) || sideOf(t) === s.side || isCloaked(t) || isShieldedHull(t)) continue;
       const d = world.arena.distance(s, t) - t.r;
       if (d <= ab.range) found.push({ t, d });
     }
     return found.sort((a, b) => a.d - b.d).map(({ t }) => t);
   };
   const shots = inReach(world.projectiles.filter(isLoose));
-  if (ab.everyShot && shots.length) return shots;
-  for (const list of [shots, inReach(world.drones), inReach(world.ships), inReach(structures(world))]) if (list.length) return list.slice(0, 1);
-  return [];
+  const rocks = ab.everyAsteroid ? inReach(world.solidAsteroids()).filter((a) => !stopsOnBody(world, s, ab.range, world.arena.bearing(s, a), a)) : [];
+  if (ab.everyShot && shots.length) return [...shots, ...rocks];
+  for (const list of [shots, inReach(world.drones), inReach(world.ships), inReach(structures(world))]) if (list.length) return [list[0], ...rocks];
+  return rocks;
 }
+
+/** Whose side this is on: an asteroid's is that of the claw that holds it, if any. */
+const sideOf = (t: Projectile | Target | Asteroid): number | undefined => (t.kind === 'asteroid' ? t.held?.side : 'side' in t ? t.side : t.owner.side);
 
 /** The middle of a charging beam's glow is this many hull radii ahead of the ship's. */
 export const GLOW_AT = 1.1;

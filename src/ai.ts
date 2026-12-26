@@ -762,9 +762,11 @@ export class AIPilot {
       if (a.kind === 'mine') {
         // Shoot it from outside its blast if there is time. Otherwise go round it, on the side that we would pass it on already.
         const shoot = shootsAhead(s.cfg.primary) && s.energy >= s.cfg.primary.energyCost && hypot(dx, dy) > a.spec.blast + s.r && t > MINE_SHOOT_TIME;
+        // (One that aims itself would go for whatever else is in range until it reaches the mine.)
+        const reaches = s.cfg.primary?.type !== 'beam' || !s.cfg.primary.autoAim || hypot(dx, dy) - a.r <= s.cfg.primary.range;
         steer.heading = shoot ? toAsteroid : turned(toAsteroid, dx * rvy - dy * rvx > 0 ? times(QUARTER_TURN, -1) : QUARTER_TURN);
         steer.thrust = !shoot;
-        return shoot && ahead;
+        return shoot && ahead && reaches;
       }
       steer.heading = turned(toAsteroid, QUARTER_TURN);
       steer.thrust = true;
@@ -1404,7 +1406,8 @@ export class AIPilot {
     const { enemy, target } = sit;
     if (ab.firesOnRelease) return this.wantHeldBeam(ab, sit, affordable);
     if (ab.autoAim) {
-      const targets = affordable ? w.autoTargets(s, ab).filter((t) => !stopsOnBody(w, s, ab.range, w.arena.bearing(s, t), t)) : [];
+      // (Asteroids alone aren't worth the energy: one that we would hit is for avoidAsteroids, which fires only at one ahead.)
+      const targets = affordable ? w.autoTargets(s, ab).filter((t) => t.kind !== 'asteroid' && !stopsOnBody(w, s, ab.range, w.arena.bearing(s, t), t)) : [];
       // Beams for every shot cost the same for one as for ten, so they wait until a shot is about to hit, or is nearly close enough for its blast to.
       // Not for a mine, which may never come nearer, nor with a drone about: either way, the shots in range keep them off the enemy.
       if (ab.everyShot && targets[0]?.kind === 'projectile') {
