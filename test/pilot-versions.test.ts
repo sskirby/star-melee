@@ -1,0 +1,69 @@
+// Which of a model's versions of its pilot counts (pilots/authors/), when one can't be loaded or is disqualified.
+
+import { test } from 'node:test';
+import assert from 'node:assert/strict';
+import { readFile } from 'node:fs/promises';
+import path from 'node:path';
+import { astra, opus, program, says, withFolder } from './authors.ts';
+import { askAll, enter } from '../pilots/authors/ask.ts';
+import { practise } from '../pilots/authors/practise.ts';
+import { ROUNDS } from '../pilots/authors/contestants.ts';
+import { loadEntries, saveEntry } from '../pilots/authors/entries.ts';
+import { PRACTICE_SHIPS } from '../pilots/bouts.ts';
+
+test('a program that can\'t be loaded gives way to the last one that could', () => withFolder(async (folder) => {
+  await enter(folder, [opus.id, astra.id], 1);
+  // One is too long at the end, and the other never has one that loads.
+  const good = (n: number) => `function think() { return { thrust: true }; } // ${n}`, long = `${good(5)}${'x'.repeat(100_000)}`;
+  for (let round = 1; round <= ROUNDS; round++) {
+    await askAll(folder, 100, async (c) => says(program(c === astra ? `broken(${round}); function think() {}` : round === ROUNDS ? long : round === 4 ? 'function start() { oh.no(); } function think() {}' : good(round))));
+    await practise(folder, { arenas: 1 });
+  }
+  const final = (id: string) => readFile(path.join(folder, 'final', `${id}-1.js`), 'utf8');
+  assert.equal(await final(opus.id), good(3));
+  assert.match(await final(astra.id), /broken\(5\)/);
+  assert.equal(await practise(folder), 0);
+}));
+
+/** One pilot, of an author who sends these programs, round after round. (Null: an answer without one.) Gives what it was told after each. */
+async function career(folder: string, programs: (string | null)[], limits = {}): Promise<string[]> {
+  await enter(folder, [opus.id], 1);
+  for (const code of programs) {
+    await askAll(folder, 100, async () => says(code === null ? 'No.' : program(code)));
+    await practise(folder, { arenas: 1, ...limits });
+  }
+  return (await loadEntries(folder))[0].messages.filter((_, n) => n % 2 === 0).slice(1).map((m) => (m as { content: string }).content);
+}
+const finalOf = (folder: string) => readFile(path.join(folder, 'final', `${opus.id}-1.js`), 'utf8');
+const flies = (n: number) => `function think() { log('mine ${n}'); }`, tooLong = (n: number) => `${flies(n)} // ${'x'.repeat(100_000)}`;
+const throwsIn = (ship: string) => `function start(info) { if (info.ship.id === '${ship}') oh.no(); } function think() {}`;
+
+test('an author is told which of its versions flew, and that a program is too long', () => withFolder(async (folder) => {
+  const told = await career(folder, [flies(1), 'function start() { oh.no(); } function think() {}', null, tooLong(4)]);
+  assert.match(told[1], /your code couldn't be loaded, or `start` failed/);
+  assert.match(told[2], /no program in a ```js block\. The round is lost\.\n\nThe fights below are of your version from round 1\.[\s\S]*mine 1/);
+  assert.match(told[3], /Your program has 1000\d\d characters\. One with more than 100000 can't be loaded\. The round is lost\.\n\nThe fights below are of your version from round 1\.[\s\S]*mine 1/);
+  assert.equal(await finalOf(folder), flies(1));
+}));
+
+test('a disqualified version doesn\'t count, and one that is too long never does, tried or not', () => withFolder(async (folder) => {
+  await career(folder, [flies(1), flies(2), flies(3), 'function think() { [].indexOf.call({ length: 2 ** 53 - 1 }, 1); }'], { patience: 500 });
+  assert.equal(await finalOf(folder), flies(3));
+  await askAll(folder, 100, async () => says(program(tooLong(5))));
+  assert.equal(await finalOf(folder), flies(3));
+}));
+
+test('a run from before programs were tried out is put right, however many of the last ones fail', () => withFolder(async (folder) => {
+  await career(folder, [flies(1), flies(2), flies(3)]);
+  const [e] = await loadEntries(folder), bad = { cut: null, dollars: 0, written: 0, code: 'oh.no();' };
+  await saveEntry(folder, { ...e, rounds: [...e.rounds.map(({ flies: _, ...r }) => r), bad, bad] });
+  assert.equal(await practise(folder, { arenas: 1 }), 1);
+  assert.equal(await finalOf(folder), flies(3));
+}));
+
+test('the last version may fail in one ship', () => withFolder(async (folder) => {
+  await career(folder, [null, null, null, flies(4)]);
+  await askAll(folder, 100, async () => says(program(throwsIn(PRACTICE_SHIPS[0]))));
+  await practise(folder);
+  assert.equal(await finalOf(folder), throwsIn(PRACTICE_SHIPS[0]));
+}));

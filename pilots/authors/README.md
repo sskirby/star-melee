@@ -1,8 +1,8 @@
 # Models as authors of pilots
 
 Has AI models write pilots for the arena ([`pilots/README.md`](../README.md)). Each model writes a version, hears how it
-fought against the computer pilots, and improves it: five rounds in all. The last version is rated, or, if it can't be loaded, the last
-one before it that could.
+fought against the computer pilots, and improves it: five rounds in all. The last version is rated, or, if it can't be loaded or is disqualified,
+the last one before it that can fly.
 
 ```sh
 node pilots/authors/run.ts ~/arena/first --cap 5 --models claude-haiku-5.5 --pilots 1    # one pilot, for at most $5

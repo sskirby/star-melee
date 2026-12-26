@@ -3,27 +3,18 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { spawnSync } from 'node:child_process';
 import { createServer } from 'node:http';
-import { mkdtemp, readdir, readFile, rm, writeFile } from 'node:fs/promises';
-import { tmpdir } from 'node:os';
+import { readdir, readFile, rm, writeFile } from 'node:fs/promises';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import type { AddressInfo } from 'node:net';
 import { askAll, enter } from '../pilots/authors/ask.ts';
 import { practiceBouts, practise } from '../pilots/authors/practise.ts';
+import { astra, helium, opus, program, says, withFolder } from './authors.ts';
 import { brief, report } from '../pilots/authors/brief.ts';
 import { CONTESTANTS, costOf, mostItCosts, ROUNDS } from '../pilots/authors/contestants.ts';
 import { alone, codeIn, isDone, loadEntries, saveEntry, spentOn } from '../pilots/authors/entries.ts';
 import { ask as askModel, Failed, type Answer, type Ask } from '../pilots/authors/models.ts';
 import { PRACTICE_SHIPS, RATED_SHIPS, type Result } from '../pilots/bouts.ts';
-
-const opus = CONTESTANTS.find((c) => c.id === 'claude-opus-5.6')!, astra = CONTESTANTS.find((c) => c.via === 'openrouter')!, helium = CONTESTANTS.find((c) => c.id === 'gemini-helium')!;
-const says = (text: string, more: Partial<Answer> = {}): Answer => ({ text, cut: null, message: { role: 'assistant', content: text }, dollars: 0.01, written: 10, ...more });
-const program = (code: string) => `Here it is.\n\n\`\`\`js\n${code}\n\`\`\`\n`;
-
-async function withFolder(what: (folder: string) => Promise<void>): Promise<void> {
-  const folder = await mkdtemp(path.join(tmpdir(), 'authors-'));
-  try { await what(folder); } finally { await rm(folder, { recursive: true }); }
-}
 
 test('authors answer, see how their pilot fought, and answer again, and the last program counts', () => withFolder(async (folder) => {
   await enter(folder, [opus.id, astra.id], 1);
@@ -52,20 +43,6 @@ test('authors answer, see how their pilot fought, and answer again, and the last
   assert.deepEqual(final.map((code) => /'(.*)'/.exec(code)![1]), ['opus 5', 'astra 4']);
   const entries = await loadEntries(folder);
   assert.ok(entries.every(isDone) && Math.abs(spentOn(entries) - 2 * ROUNDS * 0.01) < 1e-9);
-}));
-
-test('a program that can\'t be loaded gives way to the last one that could', () => withFolder(async (folder) => {
-  await enter(folder, [opus.id, astra.id], 1);
-  // One is too long at the end, and the other never has one that loads.
-  const good = (n: number) => `function think() { return { thrust: true }; } // ${n}`, long = `${good(5)}${'x'.repeat(100_000)}`;
-  for (let round = 1; round <= ROUNDS; round++) {
-    await askAll(folder, 100, async (c) => says(program(c === astra ? `broken(${round}); function think() {}` : round === ROUNDS ? long : round === 4 ? 'function start() { oh.no(); } function think() {}' : good(round))));
-    await practise(folder, { arenas: 1 });
-  }
-  const final = (id: string) => readFile(path.join(folder, 'final', `${id}-1.js`), 'utf8');
-  assert.equal(await final(opus.id), good(3));
-  assert.match(await final(astra.id), /broken\(5\)/);
-  assert.equal(await practise(folder), 0);
 }));
 
 test('pilots practise against the computer pilots alone, in new arenas every round', () => {
@@ -226,8 +203,8 @@ test('the brief has the guide, the abilities and the practice ships, and doesn\'
 test('a report counts from the side of the pilot, wherever it sat, and says when a round was lost', () => {
   const lost = { crew: 0, killer: 'centralBody' as const }, lived = { crew: 5, killer: null }, no = { count: 0, first: null, grounded: false };
   const fight = (seats: [number, number], points: number): Result => ({ seats, points, ship: 'iron_swarm', seed: 1, arena: 0, seconds: 9, body: 'star', ends: points ? [lived, lost] : [lost, lived], faults: [no, no], logs: [[], []] });
-  const said = report({ code: null, cut: 'length', dollars: 0, written: 64_000 }, 2, [fight([0, 1], 1), fight([1, 0], 1)], 0, () => 'easy', true);
-  assert.match(said, /cut off after 64000 tokens.*The round is lost\. The fights below are of the version before/);
+  const said = report({ code: null, cut: 'length', dollars: 0, written: 64_000 }, 2, [fight([0, 1], 1), fight([1, 0], 1)], 0, () => 'easy', true, 1);
+  assert.match(said, /cut off after 64000 tokens.*The round is lost\.\n\nThe fights below are of your version from round 1\./);
   assert.match(said, /\| easy \| 1 \| 0 \| 1 \|/);
   assert.match(said, /1 time it flew into the body in the middle\./);
   assert.match(said, /disqualified/);
