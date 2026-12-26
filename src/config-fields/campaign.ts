@@ -334,7 +334,7 @@ export const CAMPAIGN_DOCS: FileDocs = {
     'flagship.multiply.*': 'Multiplies this stat of the flagship.',
     'flagship.escorts': 'The ships that fly with it.',
     'flagship.escorts.chance': 'How likely it is that they are there at all (0 to 1). Always, if left out.',
-    'flagship.escorts.ships': '[least, most] ships.',
+    'flagship.escorts.ships': 'How many ships: a random number between these two.',
     'flagship.escorts.score': '[min, max] balance score of each.',
     'flagship.escorts.skill': 'How well computers fly them, and the flagship: "easy", "normal" or "hard".',
     'flagship.escorts.hazards': 'How many hazards the last battle has: "low", "normal" or "high".',

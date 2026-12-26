@@ -187,7 +187,7 @@ test('a setting the game does not know is pointed out, but can be played with', 
 });
 
 test('settings that contradict each other are pointed out, but can be played with', async () => {
-  assert.equal(await harmless({ [GAME]: { asteroids: { minRadius: 50, count: [9, 3] } } }), `${GAME}: asteroids.minRadius (50) must not be more than asteroids.maxRadius (34)\n${GAME}: asteroids.count[0] (9) must not be more than asteroids.count[1] (3)`);
+  assert.equal(await harmless({ [GAME]: { asteroids: { minRadius: 50, count: [9, 3] } } }), `${GAME}: asteroids.count[0] (9) must not be more than asteroids.count[1] (3)\n${GAME}: asteroids.minRadius (50) must not be more than asteroids.maxRadius (34)`);
   assert.match(await harmless({ [GAME]: { match: { gate: { waitSeconds: 1 } } } }), /match\.gate\.openSeconds \(1\.5\) must not be more than match\.gate\.waitSeconds \(1\)/);
   assert.match(await harmless({ [GAME]: { render: { camera: { maxViewHeight: 600 } } } }), /minViewHeight \(700\) must not be more than render\.camera\.maxViewHeight \(600\)/);
   assert.match(await harmless({ 'config/net.json': { minInputDelayMs: 500 } }), /minInputDelayMs \(500\) must not be more than maxInputDelayMs \(400\)/);
@@ -240,6 +240,35 @@ test('a key that does nothing, or two things, is pointed out', async () => {
   const [one, two] = controls.players;
   assert.equal(await harmless({ [CONTROLS]: { pause: 'KeyP', players: [{ ...one, primary: 'Escape' }, two] } }), `${CONTROLS}: players[0].primary is "Escape", which always pauses too`);
   assert.equal(await harmless({ [CONTROLS]: { pause: null, mode: null } }), '', 'keys left out');
+});
+
+test('any range the wrong way round is pointed out, wherever it is', async () => {
+  const { campaign } = await load({}), { places, quests, flagship } = campaign, file = 'config/campaign.json';
+  const guarded = places.findIndex((p) => p.options[0]?.guards), hunt = quests.list.findIndex((q) => q.steps[0].fight);
+  for (const field of ['debrisSpeed', 'debrisSpin', 'debrisLife']) {
+    assert.equal(await harmless({ [GAME]: { render: { explosion: { [field]: [9, 2] } } } }), `${GAME}: render.explosion.${field}[0] (9) must not be more than render.explosion.${field}[1] (2)`);
+  }
+  // (How many guards there are goes from the one number to the other, so there may be fewer further on.)
+  const fewer = structuredClone({ places, quests, flagship });
+  fewer.places[guarded].options[0].guards!.ships = fewer.quests.list[hunt].steps[0].fight!.guards.ships = fewer.flagship.escorts.ships = [3, 1];
+  assert.equal(await harmless({ [file]: fewer }), '');
+  assert.equal(await harmless({ [GAME]: { asteroids: { count: [4, 4] } } }), '', 'the same number twice');
+  await assert.rejects(load({ [GAME]: { asteroids: { count: ['9', 3] } } }), /asteroids\.count\[0\] must be a whole number/);
+  await assert.rejects(load({ [GAME]: { asteroids: { count: [{ toString: 1 }, 3] } } }), /asteroids\.count\[0\] must be a whole number, not an object/);
+});
+
+test('every pair of numbers in the config is a type whose name ends in Range, so that the checker knows it for one, or in Ends', () => {
+  // (But in sound.json, where any frequency may go from high to low.)
+  const pairs: string[] = [];
+  const visit = (s: unknown, at: string, root: Schema) => {
+    if (typeof s !== 'object' || s === null) return;
+    const { type, minItems, maxItems, items } = s as Schema;
+    const of = items?.$ref ? root.definitions![items.$ref.replace('#/definitions/', '')].type : items?.type;
+    if (type === 'array' && minItems === 2 && maxItems === 2 && of !== 'string' && !/\.definitions\.\w*(Range|Ends)$/.test(at)) pairs.push(at);
+    for (const [key, part] of Object.entries(s)) visit(part, `${at}.${key}`, root);
+  };
+  for (const [file, text] of Object.entries(configSchemas())) if (file !== 'sound.json') visit(JSON.parse(text), file, JSON.parse(text));
+  assert.deepEqual(pairs, []);
 });
 
 test('a hull the game does not have is pointed out, but can be played with', async () => {
