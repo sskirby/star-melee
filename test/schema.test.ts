@@ -311,6 +311,11 @@ test('campaign settings that can not go together are pointed out, but can be pla
   await said({ quests: { list: list.map((q, i) => (i === job ? { ...q, steps: q.steps.map((s) => (s.fight ? { ...s, fight: { ...s.fight, guards: { ...s.fight.guards, ...late } } } : s)) } : q)) } },
     `quests.list[${job}].steps[1].fight.guards.tug does nothing with holdOut: a battle has one twist at a time`,
     `quests.list[${job}].steps[1].fight.guards.ambush does nothing with holdOut: a battle has one twist at a time`);
+  const cold = list.findIndex((q) => q.id === 'cold-start'), { ward: _ward, ...rest } = list[cold].steps[1].fight!.guards, short = { ...rest, ward: true, holdOut: { ...rest.holdOut!, toTheEnd: false } };
+  await said({ quests: { list: list.map((q, i) => (i === cold ? { ...q, steps: [q.steps[0], { ...q.steps[1], fight: { ...q.steps[1].fight, guards: short } }] } : q)) } }, `quests.list[${cold}].steps[1].fight.guards.ward needs holdOut with toTheEnd, or there is no ship to protect`);
+  const { tug: _tug, ...bare } = tugs;
+  await said({ places: [{ ...twist('tug'), options: [{ guards: { ...bare, ward: true }, name: 'Go', gives: { metal: 1 } }] }, raiders] }, 'places[0].options[0].guards.ward does nothing at a place, only in a quest');
+  await said({ wards: { rocks: { speed: [9, 8] } } }, 'wards.rocks.speed[0] (9) must not be more than wards.rocks.speed[1] (8)');
   const reach = Math.max(campaign.tugs.line, campaign.tugs.radius + campaign.tugs.reach) + Math.max(...(await load({})).ships.map((s) => s.radius));
   await said({ tugs: { ...campaign.tugs, snaps: reach } }, `tugs.snaps (${reach}) must be more than ${reach}, for this line, reach and radius and the biggest ship, or the line snaps as soon as it pulls`);
   await said({ ambushes: { warning: 9 } }, `ambushes.warning (9) must not be more than ambushes.after (${campaign.ambushes.after})`);

@@ -235,6 +235,7 @@ function contradictions({ game, net, teams, gauntlet, campaign, ships }: Config)
   });
   campaign.places.forEach((p, i) => p.options.forEach(({ guards }, k) => {
     if (guards?.convoy && guards.holdOut) problems.push({ where: `config/campaign.json: places[${i}].options[${k}].guards.holdOut`, message: 'does nothing with a convoy, which is what the battle is about', harmless: true });
+    if (guards?.ward) problems.push({ where: `config/campaign.json: places[${i}].options[${k}].guards.ward`, message: 'does nothing at a place, only in a quest', harmless: true });
     if (guards?.tug?.falls) problems.push({ where: `config/campaign.json: places[${i}].options[${k}].guards.tug.falls`, message: 'does nothing at a place, only in a quest', harmless: true });
     if (guards?.tug && (guards.convoy || guards.holdOut)) problems.push({ where: `config/campaign.json: places[${i}].options[${k}].guards.tug`, message: `does nothing with ${guards.convoy ? 'a convoy' : 'holdOut'}: a battle has one twist at a time`, harmless: true });
     if (guards?.ambush && (guards.convoy || guards.holdOut || guards.tug)) problems.push({ where: `config/campaign.json: places[${i}].options[${k}].guards.ambush`, message: `does nothing with ${guards.convoy ? 'a convoy' : guards.holdOut ? 'holdOut' : 'tug'}: a battle has one twist at a time`, harmless: true });
@@ -270,15 +271,16 @@ function contradictions({ game, net, teams, gauntlet, campaign, ships }: Config)
       if (lies?.drifts) say(`steps[${n}].go.terrain`, `is "${terrain}", which drifts away from where the map marks it`);
       if ([step.go, step.track, step.give, step.fight, step.lend, step.hold, step.choose].filter(Boolean).length !== 1) say(`steps[${n}]`, 'needs one of go, track, give, fight, lend, hold and choose, so the quest never comes up');
       if (step.fight?.rounds && step.fight.fly !== 'first') say(`steps[${n}].fight.rounds`, 'needs fly to be "first", so the quest never comes up');
-      const { holdOut, tug, ambush } = step.fight?.guards ?? {};
+      const { holdOut, tug, ambush, ward } = step.fight?.guards ?? {};
+      if (ward && !holdOut?.toTheEnd) say(`steps[${n}].fight.guards.ward`, 'needs holdOut with toTheEnd, or there is no ship to protect');
       for (const [field, one, by] of [['tug', tug, holdOut && 'holdOut'], ['ambush', ambush, holdOut ? 'holdOut' : tug && 'tug']] as const) if (one && by) say(`steps[${n}].fight.guards.${field}`, `does nothing with ${by}: a battle has one twist at a time`);
       if (step.choose && n < steps.length - 1) say(`steps[${n}].choose`, 'ends the quest, so the steps after it are never played');
     });
   });
-  const { ark, start, dominion, flagship, tugs } = campaign;
+  const { ark, start, dominion, flagship, tugs, wards } = campaign;
   const farthest = Math.max(tugs.line, tugs.radius + tugs.reach) + Math.max(0, ...ships.map((s) => s.radius));
   if (tugs.snaps <= farthest) problems.push({ where: 'config/campaign.json: tugs.snaps', message: `(${tugs.snaps}) must be more than ${farthest}, for this line, reach and radius and the biggest ship, or the line snaps as soon as it pulls`, harmless: true });
-  const named = [...start.ships.map((id, i) => [`start.ships[${i}]`, id]), ...dominion.map((id, i) => [`dominion[${i}]`, id]), ['ark.ship', ark.ship], ['flagship.ship', flagship.ship],
+  const named = [...start.ships.map((id, i) => [`start.ships[${i}]`, id]), ...dominion.map((id, i) => [`dominion[${i}]`, id]), ['ark.ship', ark.ship], ['flagship.ship', flagship.ship], ['wards.ship', wards.ship],
     ...flagship.escorts.from?.map((id, n) => [`flagship.escorts.from[${n}]`, id]) ?? [],
     ...campaign.places.flatMap(({ options }, i) => options.flatMap(({ guards }, k) => guards?.from?.map((id, n) => [`places[${i}].options[${k}].guards.from[${n}]`, id]) ?? [])),
     ...list.flatMap(({ steps }, i) => steps.flatMap(({ fight }, k) => fight?.guards.from?.map((id, n) => [`quests.list[${i}].steps[${k}].fight.guards.from[${n}]`, id]) ?? []))];
