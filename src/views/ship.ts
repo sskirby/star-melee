@@ -291,9 +291,10 @@ export class ShipView implements EntityView<Ship> {
     this.boost.update(e.boost && e.boost.t / e.boost.duration, e.boost?.what.color ?? '#ffffff', cloaked ? ringOpacity / BOOST_GLOW : others ? OTHERS_DIMMED : 1, e.angle);
     this.ram?.update(world.time, speedOf(e), cloaked ? ringOpacity : null);
     const onScreen = this.host.waited + world.time;
-    if (this.ownRing) this.ownRing.mesh.visible = !!pointedOut?.has(e.player); // (in a replay not before they took it over)
+    // (In a replay, neither ring of a ship that a player took over shows before they did.)
+    if (this.ownRing) this.ownRing.mesh.visible = !!pointedOut?.has(e.player);
     this.ownRing?.update(onScreen, cloaked ? ringOpacity / RING_OPACITY : 1, e.angle);
-    this.highlight?.update(onScreen, !cloaked && this.host.wingman !== e.player, e.angle);
+    this.highlight?.update(onScreen, !cloaked && this.host.people.has(e.player) && this.host.wingman !== e.player, e.angle);
     this.showCharge(e, world.time, cloaked);
     this.showWayOut(e, world, cloaked, frameDt);
 

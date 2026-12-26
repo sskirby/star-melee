@@ -374,7 +374,7 @@ test('a ship that the player takes over from the crew gets their rings, and the 
   // In a replay the ring comes as they took it over.
   k.showHands(0);
   play(k, 1);
-  assert.deepEqual([[...k.renderer.ownSeats], view(mine).ownRing!.mesh.visible], [[0], false]);
+  assert.deepEqual([[...k.renderer.ownSeats], view(mine).ownRing!.mesh.visible, view(mine).highlight!.mesh.visible], [[0], false, false]);
   k.showHands(Infinity);
   play(k, 1);
   assert.deepEqual([[...k.renderer.ownSeats], view(mine).ownRing!.mesh.visible], [[mine], true]);
