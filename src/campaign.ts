@@ -7,7 +7,7 @@
 //
 // Pure TypeScript with no DOM, so the tests and tools run it in Node.
 
-import { improved, improvementsOf, perksOf, signatureId, takes, type Improvement } from './improvements.ts';
+import { improved, improvementsOf, isGraft, perksOf, signatureId, takes, type Improvement } from './improvements.ts';
 import { suits, upgraded, withUpgrade } from './gauntlet.ts';
 import { hexDistance, hexesOf, hexToward, wayTo, sameHex, type Hex } from './hex.ts';
 import { placesInTeam, starters } from './sides.ts';
@@ -307,7 +307,7 @@ export class Campaign {
     this.ships = ships;
     this.state = state;
     this.hexes = hexesOf(rules.map);
-    this.improvements = improvementsOf(rules, upgrades);
+    this.improvements = improvementsOf(rules, upgrades, ships);
     this.perks = perksOf(rules, upgrades);
   }
 
@@ -1160,25 +1160,27 @@ export class Campaign {
   fillAll(): number { return this.state.fleet.reduce((sent, ship) => sent + this.fill(ship), 0); }
 
   /**
-   * Lists of improvements to choose from, of those that any of the blueprints can take. So many of each list are signatures, as far as there are any that no list has yet.
+   * Lists of improvements to choose from, of those that any of the blueprints can take. So many of each list are signatures, as far as there are any that no list has yet, and now and then one is a graft.
    * `rare`: as many signatures as there are, and then the rare ones. The others only if there are none of either.
    */
   private offer(count: number, rare = false): void {
     const { state, rules: { blueprints } } = this, { choices } = blueprints, own = rare ? choices : blueprints.signatures, rng = this.rngFor(IMPROVEMENT_SEED);
     for (let i = 0; i < count; i++) {
       const all = shuffled(this.improvements.filter((one) => this.anyTakes(one)), rng), signatures = all.filter((one) => one.signature && !state.offers?.some((ids) => ids.includes(one.id))).slice(0, own);
-      const others = all.filter((one) => !one.signature), scarce = [...signatures, ...others.filter((one) => blueprints.rare.includes(one.id))];
-      const drawn = (rare && scarce.length ? scarce : [...signatures, ...others]).slice(0, choices);
+      const others = all.filter((one) => !one.signature && !one.graft), grafts = !rare && rng() < blueprints.grafts.chance ? all.filter((one) => one.graft).slice(0, 1) : [], scarce = [...signatures, ...others.filter((one) => blueprints.rare.includes(one.id))];
+      const drawn = (rare && scarce.length ? scarce : [...signatures, ...grafts, ...others]).slice(0, choices);
       if (drawn.length) (state.offers ??= []).push(drawn.map((one) => one.id));
     }
   }
 
   /** Has any blueprint room for another improvement? */
   get hasRoomToImprove(): boolean { return this.improvements.some((one) => this.anyTakes(one)); }
-  private anyTakes(one: Improvement): boolean { return this.state.blueprints.some((id) => this.takes(id, one)); }
-  private takes(id: string, one: Improvement): boolean { return takes(this.shipOf(id)!, this.improvementsOf(id), one, this.rules.blueprints.room - this.keptRoom(id)); }
+  private anyTakes(one: Improvement): boolean { return (!one.graft || this.state.blueprints.includes(one.graft.from.id)) && this.state.blueprints.some((id) => this.takes(id, one)); }
+  private takes(id: string, one: Improvement): boolean { return !((one.graft || one.signature?.change.secondary) && this.isGrafted(id)) && takes(this.shipOf(id)!, this.improvementsOf(id), one, this.rules.blueprints.room - this.keptRoom(id)); }
+  /** Has a blueprint a graft? One that a tweak has taken away for now counts too. */
+  isGrafted(id: string): boolean { return !!this.state.improved?.[id]?.some(isGraft); }
   /** The room of a blueprint that is kept for what a tweak has taken away for now. */
-  private keptRoom(id: string): number { return (this.state.improved?.[id]?.length ?? 0) - this.improvementsOf(id).length; }
+  private keptRoom(id: string): number { return (this.state.improved?.[id] ?? []).reduce((sum, has) => sum + (this.improvement(has) ? 0 : isGraft(has) ? this.rules.blueprints.grafts.room : 1), 0); }
   /** How much room a blueprint has left for improvements. */
   roomLeft(id: string): number { return this.rules.blueprints.room - this.keptRoom(id) - this.improvementsOf(id).reduce((sum, one) => sum + one.room, 0); }
 
@@ -1482,7 +1484,11 @@ function guardsFor({ options }: CampaignPlace, near: number, rules: CampaignConf
 /** Put the config's places on the map. */
 function drawPlaces(rules: CampaignConfig, ships: readonly ShipConfig[], ark: Hex, flagship: Hex, rng: Rng): Place[] {
   const { spacing } = rules.map, places: Place[] = [];
-  const along = (h: Hex) => hexDistance(h, ark) / (hexDistance(h, ark) + hexDistance(h, flagship));
+  /** Every hex, with how far along the way it is and how far from the nearest thing on the map: kept up to date, as working it out anew for each place is slow. */
+  const hexes = hexesOf(rules.map).map((h) => {
+    const start = hexDistance(h, ark), end = hexDistance(h, flagship);
+    return { ...h, along: start / (start + end), room: Math.min(start, end) };
+  });
   // (Of those that weaken the flagship too, which ones there are differs.)
   const worlds = shuffled(rules.places.filter((k) => weakensFlagship(k) && !k.rare), rng).slice(0, rules.map.worlds);
   const common = rules.places.filter((k) => !k.rare && (!weakensFlagship(k) || worlds.includes(k))), some = () => shuffled(rules.places.filter((k) => k.rare), rng).slice(0, rules.map.rare);
@@ -1490,17 +1496,16 @@ function drawPlaces(rules: CampaignConfig, ships: readonly ShipConfig[], ark: He
   for (const kinds of [() => common, some]) for (const kind of kinds()) {
     const names = shuffled(kind.names, rng);
     for (let i = 0; i < kind.count; i++) {
-      const taken = [ark, flagship, ...places];
-      const room = (h: Hex) => Math.min(...taken.map((t) => hexDistance(h, t)));
-      const open = shuffled(hexesOf(rules.map).filter((h) => room(h) > 0), rng);
-      const inRange = open.filter((h) => along(h) >= kind.where[0] && along(h) <= kind.where[1]);
+      const open = shuffled(hexes.filter((h) => h.room > 0), rng);
+      const inRange = open.filter((h) => h.along >= kind.where[0] && h.along <= kind.where[1]);
       // With no room as far apart as they should be, or at the right distance, anywhere will do. A full map gets no more.
-      const at = inRange.find((h) => room(h) >= spacing) ?? inRange[0] ?? open[0];
+      const at = inRange.find((h) => h.room >= spacing) ?? inRange[0] ?? open[0];
       if (!at) return places;
       places.push({
-        ...at, kind: kind.id, name: names[i % names.length], held: false,
-        guards: guardsFor(kind, along(at), rules, ships, rng),
+        row: at.row, col: at.col, kind: kind.id, name: names[i % names.length], held: false,
+        guards: guardsFor(kind, at.along, rules, ships, rng),
       });
+      for (const h of hexes) h.room = Math.min(h.room, hexDistance(h, at));
     }
   }
   return places;
@@ -1559,7 +1564,7 @@ function fits(s: CampaignState, rules: CampaignConfig, ships: readonly ShipConfi
   const shipIds = (ids: string[]) => ids.every((id) => ships.some((ship) => ship.id === id));
   const partIds = (ids: string[]) => ids.every((id) => rules.refits.some((r) => r.id === id));
   const kind = (p: Place) => rules.places.find((k) => k.id === p.kind);
-  const here = s.places.find((p) => sameHex(p, s.ark)), offered = [...improvementsOf(rules, upgrades).map((i) => i.id), ...ships.map((ship) => signatureId(ship.id)) /* (a tweak may have left a ship without its own: the game does without) */], known = (ids: string[]) => ids.every((id) => offered.includes(id));
+  const here = s.places.find((p) => sameHex(p, s.ark)), offered = [...improvementsOf(rules, upgrades, ships).map((i) => i.id), ...ships.map((ship) => signatureId(ship.id)) /* (a tweak may have left a ship without its own: the game does without) */], known = (ids: string[]) => ids.every((id) => offered.includes(id) || isGraft(id) /* (nor need the ship that it is from be there any more) */);
   const perks = perksOf(rules, upgrades).map((p) => p.id);
   const aceFits = (f: FleetShip) => (f.wins === undefined || count(f.wins)) && (f.name === undefined || typeof f.name === 'string') && (f.perk === undefined || perks.includes(f.perk)) && (f.perks === undefined || (f.perks.length > 0 && f.perks.every((id) => perks.includes(id))));
   const { quests = [] } = s, fleet = s.fleet.length > 0;

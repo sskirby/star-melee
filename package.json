@@ -36,9 +36,11 @@
     "@codemirror/search": "6.7.3",
     "@codemirror/state": "6.7.6",
     "@codemirror/view": "6.44.5",
+    "@jitl/quickjs-wasmfile-release-sync": "0.32.0",
     "@lezer/highlight": "1.2.5",
     "@sentry/browser": "11.28.0",
     "peerjs": "1.5.5",
+    "quickjs-emscripten-core": "0.32.0",
     "react": "19.3.1",
     "react-dom": "19.3.1",
     "three": "0.187.0"

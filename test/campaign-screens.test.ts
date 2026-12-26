@@ -469,6 +469,12 @@ test('what a place gives is not told until the ark has been there, on the map or
   assert.deepEqual(kept.state.places.filter((x) => kept.isKnown(x)).map((x) => x.name), [wreck.name]);
 });
 
+test('a held place that gives two kinds of goods has only the first over it, so that the words of two side by side don\'t meet', async () => {
+  const { c } = await campaign(), colony = c.state.places.find((p) => p.kind === 'colony')!;
+  colony.held = true;
+  assert.deepEqual(factOf(c, colony), { text: '+2 metal', tone: 'ours' });
+});
+
 test('a battle won: the ships that are lost are gone, crew stays as it is, and the planet is held', async () => {
   const { p, c } = await campaign(), planet = arkAt(p, c, 'planet'), foes = planet.guards[0].length;
   p.press('Space');
@@ -620,6 +626,40 @@ test('a signature says whose it is, and is offered to no other blueprint', async
   assert.doesNotMatch(p.text('improve-ships'), /Iron Swarm/);
   p.game.improve('chrome_raider');
   assert.match(p.text('fleet'), /Proximity fuses/);
+});
+
+test('a graft says whose special it is, what it takes the place of, and why a blueprint can\'t have it', async () => {
+  const { p, c } = await campaign();
+  c.state.blueprints.push('nova_ascendant', 'talon_interceptor');
+  c.state.improved = { talon_interceptor: ['signature:talon_interceptor'], starwing_brawler: ['graft:chrome_raider'] };
+  c.state.offers = [['graft:nova_ascendant', 'engine']];
+  p.game.showImprovements('graft:nova_ascendant');
+  assert.match(p.text('campaign'), /Graft: Nova Bomb from the Nova Ascendant.*A bomb that goes off near an enemy.*the room of 2/);
+  assert.match(p.html('id="improve-graft:nova_ascendant"'), /data-tip-ship="nova_ascendant"/, 'the card says what it does');
+  assert.match(p.text('announcer'), /Nova Bomb, a graft from the Nova Ascendant/);
+  const list = p.text('improve-ships');
+  assert.match(list, /Iron Swarm.*Its battery is too small for that/);
+  assert.match(list, /Chrome Raider.*In place of Jump Drive/);
+  assert.doesNotMatch(list, /Nova Ascendant/);
+  // (A mod need not name a special.)
+  const own = p.game.shipById('chrome_raider')!.secondary!, { name } = own;
+  own.name = '';
+  p.game.showImprovements('graft:nova_ascendant');
+  assert.match(p.text('improve-ships'), /Chrome Raider.*In place of its own special/);
+  own.name = name;
+  c.state.offers = [['graft:chrome_raider', 'engine']];
+  p.game.showImprovements('graft:chrome_raider');
+  assert.match(p.text('improve-ships'), /Starwing Brawler.*Has a graft already/);
+  assert.match(p.text('improve-ships'), /Talon Interceptor.*Its Rock drill needs its own special/);
+  c.state.improved.starwing_brawler = ['graft:gone'];
+  c.rules.blueprints.room = 5;
+  p.game.render();
+  assert.match(p.text('improve-ships'), /Starwing Brawler.*Has a graft already/, 'though its ship is not there now');
+  c.rules.blueprints.room = 3;
+  p.game.improve('iron_swarm');
+  assert.match(p.text('fleet'), /Jump Drive/);
+  assert.match(p.html('id="fleet"'), /title="Jump Drive, a graft from the Chrome Raider: In place of its own special"/);
+  assert.match(c.builtOf('iron_swarm').description!, /special of the Chrome Raider/);
 });
 
 test('what a station gives, once the ark has been there', async () => {
@@ -922,7 +962,7 @@ test('a quest\'s hex says who is there now, and that a battle takes ships', asyn
   // Once the ark is there it is about the quest first.
   Object.assign(c.state, { ark: quest.at, seen: [quest.at.row * c.rules.map.width + quest.at.col] });
   p.game.render();
-  assert.match(p.text('hex-info'), /^Old friends.*Attack the patrol ?20 metal, \d ships? to beat/);
+  assert.match(p.text('hex-info'), /^Old friends.*Attack the patrol ?30 metal, \d ships? to beat/);
   c.state.ark = { row: 0, col: 0 };
   c.state.places = c.state.places.filter((x) => x !== patrol);
   c.state.ark = quest.at;

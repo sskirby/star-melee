@@ -163,6 +163,8 @@ const rows: Row[] = [
   { ship: 'mine_layer', slot: 'secondary', type: 'projectile', decision: 'lays mines when the enemy is near, wherever the nose points', press: enemyAt(400, 180), leave: enemyAt(500) },
   { ship: 'talon_interceptor', slot: 'secondary', type: 'projectile', decision: 'keeps enough energy for its gun when using its second weapon', press: both(enemyAt(500), energy(10)), leave: both(enemyAt(500), energy(9)) },
 
+  { ship: { ...byId('chrome_raider'), secondary: byId('nova_ascendant').secondary }, slot: 'secondary', type: 'projectile', decision: 'uses a second weapon that takes its whole battery', press: both(enemyAt(420), energy(20)), leave: both(enemyAt(420), energy(19)) },
+
   // Beams
   { ship: 'ragnarok_ark', slot: 'primary', type: 'beam', decision: 'fires a beam at an enemy in its sights', press: enemyAt(300), leave: enemyAt(300, 30) },
   { ship: 'ragnarok_ark', slot: 'primary', type: 'beam', decision: 'fires a beam within its range', press: enemyAt(400), leave: enemyAt(600) },
@@ -196,6 +198,7 @@ const rows: Row[] = [
   // Held abilities
   { ship: 'grid_lightjet', slot: 'secondary', type: 'channel', decision: 'lays a light wall in front of a pursuer', press: enemyAt(400, 180), leave: enemyAt(400) },
   { ship: 'zealot_lantern', slot: 'secondary', type: 'channel', decision: 'burns an enemy in its sights', press: enemyAt(300), leave: enemyAt(300, 40) },
+  { ship: { ...byId('concord_explorer'), secondary: byId('zealot_lantern').secondary }, slot: 'primary', type: 'channel', decision: 'lets go of a held beam for one that burns more', press: enemyAt(480), leave: enemyAt(300) },
   { ship: 'stasis_warden', slot: 'secondary', type: 'channel', decision: 'webs an enemy in range', press: enemyAt(400), leave: enemyAt(500) },
   { ship: withAbility('stasis_warden', 'secondary', { range: 200 }), slot: 'secondary', type: 'channel', decision: 'webs an enemy in the range of a shorter web', press: enemyAt(180), leave: enemyAt(220) },
   { ship: 'stasis_warden', slot: 'secondary', type: 'channel', decision: 'webs only an enemy that faces away, whose aim the web would not steady', press: enemyAt(400), leave: both(enemyAt(400), facingUs) },
@@ -260,6 +263,7 @@ const rows: Row[] = [
   { ship: withAbility('starwing_brawler', 'secondary', { rotate: 180, velocity: 'keep' }), slot: 'secondary', type: 'maneuver', decision: 'flips to face a pursuer', press: enemyAt(300, 180), leave: enemyAt(300, 90) },
 
   // Launching things
+  { ship: { ...byId('talon_interceptor'), secondary: byId('ravager_hulk').secondary }, slot: 'secondary', type: 'summon', decision: 'launches no boarders that would take more than a quarter of its crew', press: both(enemyAt(500), crewOf(24)), leave: both(enemyAt(500), crewOf(23)) },
   { ship: 'mire_leech', slot: 'secondary', type: 'summon', decision: 'launches limpets while there is room for more on the enemy', press: both(enemyAt(500), limpetsOn(4)), leave: both(enemyAt(500), limpetsOn(5)) },
   { ship: 'mire_leech', slot: 'secondary', type: 'summon', decision: 'counts the limpets on their way as on the enemy', press: both(enemyAt(500), limpetsOn(3), limpetFlying), leave: both(enemyAt(500), limpetsOn(4), limpetFlying) },
   { ship: 'mire_leech', slot: 'secondary', type: 'summon', decision: 'launches no limpet at a decoy of a shielded enemy', press: both(enemyAt(500), droneAt(200, 'decoy')), leave: both(enemyAt(500), droneAt(200, 'decoy'), enemyShield(5)) },
@@ -600,6 +604,7 @@ function droneAt(distance: number, type: DroneType, returning = false): Setup {
   };
 }
 function crewLeft(share: number): Setup { return ({ s }) => { s.crew = Math.floor(s.crewMax * share); }; }
+function crewOf(most: number): Setup { return ({ s }) => { s.crew = s.crewMax = most; }; }
 function climbing({ s }: Scene): void { s.vy = 100; }
 function rushingIn({ s }: Scene): void { s.vx = s.cfg.maxSpeed * 0.9; }
 function asGuardian({ s }: Scene): void { s.mode = 1; s.modeAb = ability(s.cfg, 'secondary', 'transform'); }

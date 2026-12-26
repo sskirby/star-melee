@@ -37,7 +37,7 @@ import { cos, hypot, sin } from './trig.ts';
 
 // Distances are in arena units, times in seconds.
 /** A cloaked enemy is noticed only when this close (plus its own radius). */
-const CLOAK_SPOTTING_RANGE = 160;
+export const CLOAK_SPOTTING_RANGE = 160;
 /**
  * How far ahead to look for gravity pulling us into the central body: this
  * long, and the time it takes us to turn this far, so a ship that turns
@@ -158,6 +158,8 @@ const AREA_STATUS_REACH = 0.9;
 const AREA_PUSH_REACH = 0.8;
 /** A second ability leaves energy for this many shots of the main weapon. */
 const RESERVE_SHOTS = 1.5;
+/** A launch of boarders that takes more than this share of a full crew costs a ship more than it can win. */
+const BIG_LAUNCH = 0.25;
 /** ...and for a held beam, a burn of this many seconds counts as a shot. */
 const SHORT_BURN = 0.5;
 /** Defend ourselves when a shot is this many seconds from hitting: a shield or a stroke of improbability first... */
@@ -527,8 +529,8 @@ export class AIPilot {
     out.secondary = this.mayUse('secondary', sit) && this.want('secondary', sit);
     // (A jump to behind the enemy is no way to leave.)
     if (wayOut && !sit.danger) for (const slot of SLOTS) { const ab = s.cfg[slot]; if (ab?.type === 'teleport' && ab.destination === 'behindEnemy') out[slot] = false; }
-    // Of two held abilities the primary's runs, so let go of it for a secondary that burns.
-    if (out.secondary && s.cfg.primary?.type === 'channel' && !(s.cfg.primary.damagePerSecond > 0) && s.cfg.secondary?.type === 'channel' && s.cfg.secondary.damagePerSecond > 0) out.primary = false;
+    // Of two held abilities the primary's runs, so let go of it for a secondary that burns more.
+    if (out.secondary && s.cfg.primary?.type === 'channel' && s.cfg.secondary?.type === 'channel' && s.cfg.secondary.damagePerSecond > (s.cfg.primary.damagePerSecond || 0)) out.primary = false;
     if (s.flagship && enemy) this.flyFlagship(s.flagship, sit, steer, enemy);
     if (sit.thrustOverride) steer.thrust = true;
     if (sit.ramming && enemy && !wayOut && !sit.fromBody()) steer.heading = w.arena.bearing(s, enemy); // point the prow at them, unless we'd ram the central body or a singularity
@@ -940,10 +942,10 @@ export class AIPilot {
     if (!ab) return false;
     const { enemy, distance, danger } = sit;
     const other = s.cfg[slot === 'primary' ? 'secondary' : 'primary'];
-    // A second ability leaves enough energy for a shot and a half of the main weapon, unless it is there to save us
+    // A second ability leaves enough energy for a shot and a half of the main weapon, or as much as the battery can hold, unless it is there to save us
     // or changes how we fly and hit from then on.
     const reserve = slot === 'secondary' && isWeapon(other) && !isDefence(ab) && ab.type !== 'transform' ? shotCost(other) * RESERVE_SHOTS : 0;
-    const affordable = s.energy >= ab.energyCost + reserve && s.cd[slot] <= 0;
+    const affordable = s.energy >= Math.max(ab.energyCost, Math.min(ab.energyCost + reserve, s.cfg.energy.max)) && s.cd[slot] <= 0;
     // (Nor does the way back from a jump, which takes a new press as well.)
     if (ab.type === 'teleport' && wayBackOf(this.world, s, ab)) return !s.prev[slot] && this.wantWayBack(sit, other);
     // (Calling fighters back or sending them out again costs nothing, and takes a new press.)
@@ -976,6 +978,7 @@ export class AIPilot {
       case 'summon':
         if (ab.drone === 'decoy') return affordable && (this.beingSought() || (!!enemy && distance < DECOY_ENEMY_DISTANCE));
         if (ab.drone === 'limpet' && !!enemy && !this.roomForLimpet(ab, enemy)) return false;
+        if (ab.drone === 'boarder' && ab.crewFromShip && ab.droneCrew * (ab.count ?? 1) > s.crewMax * BIG_LAUNCH) return false;
         return affordable && !!enemy && distance < DRONE_LAUNCH_DISTANCE;
       case 'transform': {
         // Guardian mode to dogfight up close, fighter mode to get there.

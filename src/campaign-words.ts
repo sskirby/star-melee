@@ -111,17 +111,20 @@ export function headingText(c: Campaign, patrol: Mover): string {
   return turns ? `${to}, ${turnsText(turns)} away` : own?.raid ? to : '';
 }
 
+/** Only the first of some goods: there is no room for more on the map, least of all on a phone. */
+const firstOf = (goods: string): string => goods.split(/,| and /)[0];
+
 /** The fact written over a place on the map. */
 export function factOf(c: Campaign, place: Place): { text: string; tone: 'ours' | 'danger' | 'goods' } | null {
   const { options, eachTurn } = c.kindOf(place);
   const [raider] = c.raidersOf(place);
   if (raider) return { text: `Raid in ${c.turnsOf(raider)}`, tone: 'danger' };
-  if (place.held) return eachTurn ? { text: `+${goodsText(eachTurn)}`, tone: 'ours' } : null;
+  if (place.held) return eachTurn ? { text: `+${firstOf(goodsText(eachTurn))}`, tone: 'ours' } : null;
   const n = guardsOf(c, place).length - (captainOf(c, place) ? 1 : 0) - options.filter((_, i) => c.isTrial(place, i)).length; // (who are no danger)
   if (n) return { text: shipsText(n), tone: 'danger' };
   if (!c.isKnown(place)) return null;
   const gives = options.map((o) => (o.guards ? '' : goodsText(o.gives ?? {}))).find(Boolean);
-  return gives ? { text: gives.split(/,| and /)[0], tone: 'goods' } : null;
+  return gives ? { text: firstOf(gives), tone: 'goods' } : null;
 }
 
 /** The places in sight that have a fact written over them: a click on it is meant for the place. */

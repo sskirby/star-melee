@@ -307,6 +307,24 @@ test('the HUD names each player\'s abilities, with keys and energy costs, and di
   await setEnergy(await page.evaluate(() => Math.min(...window.kirbyMelee.world!.ships.map((s) => s.cfg.energy.max))));
   for (const i of [0, 1]) await expect(label(i, 'secondary')).toHaveCSS('opacity', '1');
 
+  // The one that switches a ship between two modes says which it is in, but for the hull that shows it.
+  await page.evaluate(() => {
+    const k = window.kirbyMelee, kestrel = k.shipById('variable_kestrel')!, grafted = { ...k.shipById('talon_interceptor')!, id: 'grafted', secondary: kestrel.secondary };
+    k.config.ships.push(grafted);
+    k.startMatch({ ships: ['grafted', 'variable_kestrel'], humans: [true, true], seed: 1 });
+  });
+  await tick(page);
+  const mode = await page.evaluate(() => (window.kirbyMelee.world!.ships[1].cfg.secondary as { name: string; modes: string[] }));
+  await expect(label(0, 'secondary').locator('.name')).toHaveText(`${mode.name}: ${mode.modes[0]}`);
+  await page.evaluate(() => { for (const s of window.kirbyMelee.world!.ships) s.mode = 1; });
+  await tick(page);
+  await expect(label(0, 'secondary').locator('.name')).toHaveText(`${mode.name}: ${mode.modes[1]}`);
+  await expect(label(1, 'secondary').locator('.name')).toHaveText(mode.name);
+  // Nor does the mode stay there for the next ship in that seat.
+  await page.evaluate(() => window.kirbyMelee.startMatch({ ships: ['variable_kestrel', 'grafted'], humans: [true, true], seed: 1 }));
+  await tick(page);
+  await expect(label(0, 'secondary').locator('.name')).toHaveText(mode.name);
+
   // Nothing for the computer's ship, nor in a replay, where the keys do nothing.
   await start([true, false]);
   await tick(page);

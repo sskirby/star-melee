@@ -7,7 +7,7 @@ import { loadConfig } from '../src/config.ts';
 import { World } from '../src/sim.ts';
 import { damageShip } from '../src/sim/damage.ts';
 import { calm, run } from './arena.ts';
-import { improved } from '../src/improvements.ts';
+import { improved, takes } from '../src/improvements.ts';
 import { flyBattle, playTurn, worldOf } from './campaign-player.ts';
 import { readJson, shipById } from './helpers.ts';
 import type { CampaignConfig, CampaignGuards, CampaignPlace, PlaceGuards } from '../src/types.ts';
@@ -1078,7 +1078,7 @@ test('an improvement with the id of an upgrade is offered once', () => {
   const [own] = shipped.improvements, { improvements } = Campaign.start(rules({ improvements: [{ ...own, id: 'engine' }] }), ships, 1, upgrades);
   assert.deepEqual(improvements.filter((i) => i.id === 'engine').map((i) => i.name), ['Bigger engine']);
   const missing = Campaign.start(rules({ blueprints: { ...shipped.blueprints, upgrades: [own.id], rare: [] }, improvements: [own, { ...own, name: 'Twin' }], signatures: [] }), ships, 1, upgrades);
-  assert.deepEqual(missing.improvements.map((i) => i.name), [own.name], 'one that no upgrade has is the campaign\'s own');
+  assert.deepEqual(missing.improvements.filter((i) => !i.graft).map((i) => i.name), [own.name], 'one that no upgrade has is the campaign\'s own');
 });
 
 test('a ship that is cheaper to build is as strong, and mass production takes the room of two', () => {
@@ -1121,7 +1121,8 @@ test('computers can play the shipped campaign to its end', () => {
     const had = c.state.fleet.length, jobs = c.state.quests?.map((q) => q.id) ?? [];
     playTurn(c, (battle) => flyBattle(game, battle));
     // (The ship of a quest needs no dock.)
-    const got = jobs.filter((id) => shipped.quests.list.find((q) => q.id === id)?.gives?.ship && !c.state.quests?.some((q) => q.id === id)).length;
+    const givesShip = (id: string) => shipped.quests.list.some(({ id: its, gives, steps }) => its === id && [gives, ...steps.flatMap((step) => step.choose?.map((end) => end.gives) ?? [])].some((g) => g?.ship));
+    const got = jobs.filter((id) => givesShip(id) && !c.state.quests?.some((q) => q.id === id)).length;
     assert.ok(c.state.metal >= 0 && c.state.crew >= 0 && c.state.fleet.length <= Math.max(c.ark.docks, had) + got);
     assert.ok(parseCampaign(JSON.stringify(c.state), shipped, ships, upgrades), `turn ${c.state.turn} can be kept`);
     const on = c.state.places.map((p) => `${p.row} ${p.col}`);
@@ -1209,4 +1210,84 @@ test('a campaign goes on without the signature of a ship that a tweak has left w
   assert.deepEqual(parseCampaign(JSON.stringify(tweaked.state), rules(), ships, upgrades)!.improvementsOf('chrome_raider').map((i) => i.id), ['signature:chrome_raider', 'engine', 'gyros']);
   assert.deepEqual(parseCampaign(JSON.stringify(tweaked.state), rules(), ships, upgrades)!.choices.map((i) => i.id), ['signature:iron_swarm', 'gyros'], 'so are the choices');
   assert.equal(parseCampaign(saved.replaceAll('signature:iron_swarm', 'signature:raft'), rules(), ships, upgrades), null, 'nonsense is still refused');
+});
+
+// ---------------------------------------------------------------- grafts
+
+const nova = shipById(ships, 'nova_ascendant'), KLAW = 'graft:scrap_krusha';
+
+test('a graft gives a blueprint the special of another, in place of its own, and what else it has makes that better', () => {
+  const c = offered(KLAW), klaw = shipById(ships, 'scrap_krusha').secondary!;
+  c.state.blueprints.push('scrap_krusha');
+  c.state.improved = { chrome_raider: ['focus'] };
+  assert.deepEqual(['chrome_raider', 'scrap_krusha'].map((id) => c.canImprove(id, KLAW)), [true, false], 'not to itself');
+  assert.ok(c.improve('chrome_raider', KLAW));
+  assert.deepEqual([c.builtOf('chrome_raider'), c.roomLeft('chrome_raider')], [improved({ ...raider, secondary: klaw, description: 'Flies with the special of the Scrap Krusha, in place of its own.' }, [c.improvements.find((i) => i.id === 'focus')!]), 0]);
+  assert.equal(c.builtOf('chrome_raider').secondary!.energyCost, klaw.energyCost! * 0.85);
+  const kept = parseCampaign(JSON.stringify(c.state), rules(), ships, upgrades)!;
+  assert.equal(kept.builtOf('chrome_raider').secondary!.name, klaw.name, 'after a reload too');
+  assert.equal(raider.secondary!.name, 'Jump Drive', 'the ship of others is as it was');
+  const nameless = Campaign.start(rules(), [swarm, { ...raider, secondary: { ...raider.secondary!, name: '' } }], 1, upgrades);
+  assert.equal(nameless.improvements.find((i) => i.id === 'graft:chrome_raider')!.name, 'Special of the Chrome Raider');
+});
+
+test('a blueprint takes one graft, none too big for its battery, and none in place of a special that its signature needs', () => {
+  const c = Campaign.start(rules({ signatures: shipped.signatures, blueprints: { ...shipped.blueprints, room: 9 } }), ships, 1, upgrades), may = (ship: string, graft: string, improvements: string[] = []) => {
+    c.state.blueprints = ships.map((s) => s.id);
+    Object.assign(c.state, { offers: [[graft]], improved: { [ship]: improvements } });
+    return c.canImprove(ship, graft);
+  };
+  assert.ok(nova.secondary!.energyCost! > swarm.energy.max);
+  assert.deepEqual([may(swarm.id, 'graft:nova_ascendant'), may(raider.id, 'graft:nova_ascendant'), may(raider.id, KLAW, ['graft:nova_ascendant'])], [false, true, false]);
+  assert.deepEqual([[], ['battery'], ['battery', 'battery']].map((has) => may(swarm.id, 'graft:nova_ascendant', has)), [false, false, true], 'with the batteries it has');
+  assert.equal(may(swarm.id, 'graft:shard_lattice', ['focus', 'focus']), true, 'or for less energy');
+  assert.equal(takes({ ...swarm, secondary: undefined }, [], c.improvements.find((i) => i.id === KLAW)!, 9), false, 'nor in place of nothing');
+  // The Talon Interceptor's signature is about its special, the Chrome Raider's about its guns.
+  assert.deepEqual([may('talon_interceptor', KLAW), may('talon_interceptor', KLAW, ['signature:talon_interceptor']), may('chrome_raider', KLAW, ['signature:chrome_raider'])], [true, false, true]);
+  assert.deepEqual([may('talon_interceptor', 'signature:talon_interceptor', [KLAW]), may('chrome_raider', 'signature:chrome_raider', [KLAW])], [false, true]);
+  // (What a signature does to a special that has gone is not done to the new one, however the two came together.)
+  const talon = shipById(ships, 'talon_interceptor'), klaw = c.improvements.find((i) => i.id === KLAW)!;
+  assert.deepEqual(improved(talon, [signatureOf(c, talon.id), klaw]).secondary, klaw.graft!.special);
+  // Whether an upgrade is any use goes by the new special: shots that bounce, for a ship that had none.
+  const unarmed = { ...shipById(ships, 'fold_navigator'), primary: undefined }, [torpedo, bank] = ['graft:talon_interceptor', 'bank'].map((id) => c.improvements.find((i) => i.id === id)!);
+  assert.deepEqual([[], [torpedo]].map((has) => takes(unarmed, has, bank, 9)), [false, true]);
+  const both = improved(raider, ['signature:chrome_raider', KLAW].map((id) => c.improvements.find((i) => i.id === id)!));
+  assert.deepEqual([both.primary, both.secondary!.name], [improved(raider, [signatureOf(c, raider.id)]).primary, 'Grabba Klaw']);
+});
+
+test('now and then one of the improvements to choose from is a graft, of a ship that the ark can build', () => {
+  const learn = (grafts: { chance: number; room: number; does: Record<string, string> }, turn: number, gives: Record<string, number> = { improvements: 1 }, over: Partial<CampaignConfig> = {}) => {
+    const c = Campaign.start(rules({ ...over, blueprints: { ...shipped.blueprints, ...over.blueprints, grafts }, places: [place({ options: [{ name: 'Learn', gives }] })] }), ships, 1, upgrades), { row, col } = c.state.places[0];
+    Object.assign(c.state, { ark: { row, col }, turn });
+    c.act(0);
+    return c.choices.filter((i) => i.graft).map((i) => i.graft!.from.id);
+  };
+  const turns = Array.from({ length: 40 }, (_, i) => i + 1), often = (chance: number, gives?: Record<string, number>) => turns.map((turn) => learn({ ...shipped.blueprints.grafts, chance }, turn, gives));
+  assert.deepEqual([...new Set(often(1).map((ids) => ids.length))], [1]);
+  assert.deepEqual([...new Set(often(1).flat())].sort(), ['chrome_raider', 'iron_swarm']);
+  const some = often(0.4).flat().length;
+  assert.ok(some > 6 && some < 28, `${some} of 40`);
+  assert.deepEqual([often(0).flat(), often(1, { rareImprovements: 1 }).flat()], [[], []]);
+  // (With no rare ones left, a vault gives ordinary ones.)
+  assert.deepEqual(turns.flatMap((turn) => learn({ ...shipped.blueprints.grafts, chance: 1 }, turn, { rareImprovements: 1 }, { signatures: [], blueprints: { ...shipped.blueprints, rare: [] } })), []);
+});
+
+test('a graft that no blueprint can take waits for one that can, and one whose ship is gone is kept in the save, with its room', () => {
+  const c = offered('engine');
+  c.state.improved = { iron_swarm: ['armor'], chrome_raider: ['engine', 'gyros'] };
+  c.state.offers!.push(['graft:chrome_raider', 'armor']);
+  assert.ok(c.improve('iron_swarm', 'engine'));
+  assert.deepEqual(c.state.offers, [['graft:chrome_raider', 'armor']]);
+  c.state.blueprints.push('starwing_brawler');
+  assert.ok(c.canImprove('starwing_brawler', 'graft:chrome_raider'));
+  c.state.improved = { iron_swarm: ['graft:chrome_raider'] };
+  const bare = parseCampaign(JSON.stringify(c.state), rules(), ships.map((s) => (s === raider ? { ...s, secondary: undefined } : s)), upgrades)!;
+  assert.equal(bare.builtOf('iron_swarm').secondary!.name, swarm.secondary!.name);
+  assert.equal(parseCampaign(JSON.stringify(bare.state), rules(), ships, upgrades)!.builtOf('iron_swarm').secondary!.name, 'Jump Drive');
+  // A mod may take the whole ship away. Its graft still counts, or there would be two once the ship is back.
+  Object.assign(c.state, { blueprints: ['iron_swarm', 'talon_interceptor'], fleet: [], offers: [['graft:talon_interceptor', 'armor']] });
+  const without = parseCampaign(JSON.stringify(c.state), rules({ blueprints: { ...shipped.blueprints, room: 5 } }), ships.filter((s) => s !== raider), upgrades)!;
+  assert.deepEqual([without.improvementsOf('iron_swarm'), without.roomLeft('iron_swarm'), without.canImprove('iron_swarm', 'graft:talon_interceptor'), without.canImprove('iron_swarm', 'armor')], [[], 3, false, true]);
+  const jet = { ...without.state, blueprints: ['grid_lightjet'], improved: { grid_lightjet: ['graft:chrome_raider'] }, offers: [['signature:grid_lightjet']] };
+  assert.ok(!parseCampaign(JSON.stringify(jet), rules(), ships.filter((s) => s !== raider), upgrades)!.canImprove('grid_lightjet', 'signature:grid_lightjet'), 'nor does it change a special that is gone');
 });

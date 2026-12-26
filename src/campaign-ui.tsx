@@ -14,7 +14,7 @@ import { listed } from './util.ts';
 import { Icon } from './gauntlet-ui.tsx';
 import { sameHex } from './hex.ts';
 import { cardOf, lookAt, questsOf, questText, roundsOf, stepOf } from './quests.ts';
-import type { Improvement } from './improvements.ts';
+import { canGraft, type Improvement } from './improvements.ts';
 import { scoreText } from './teams.ts';
 import { Badge, Button, Card, CardList, cx, Detail, Hint, HoldButton, ListHeading, Panel, playerColor, SwitchButton, SwitchRow, useKeysTakeFocus } from './ui-kit.tsx';
 import type { Campaign, FleetShip } from './campaign.ts';
@@ -89,7 +89,7 @@ export function campaignNews(g: Game): string {
   if (g.list === 'ark') return [g.improvedNow, news(g), arkText(c), ...c.knownRefits.filter((one) => !c.refits.includes(one)).map((one) => `${one.name}, ${one.metal} metal: ${one.description}.`)].filter(Boolean).join(' ');
   if (g.list === 'market' && marketOf(c)) return [news(g), marketNews(c)].filter(Boolean).join(' ');
   if (g.list === 'rival' && shipTrade(c)) return `${tradeText(c)} Your ships: ${listed(c.state.fleet.map((f) => c.builtAs(f).name))}.`;
-  if (g.improving !== null) return [g.improvedNow, news(g), 'Improve a blueprint.', ...c.choices.map((one) => `${one.name}${one.signature ? `, only for the ${g.shipById(one.signature.ship)!.name}` : ''}: ${one.description}.`)].filter(Boolean).join(' ');
+  if (g.improving !== null) return [g.improvedNow, news(g), 'Improve a blueprint.', ...c.choices.map((one) => `${one.name}${one.signature ? `, only for the ${g.shipById(one.signature.ship)!.name}` : one.graft ? `, a graft from the ${one.graft.from.name}` : ''}: ${one.description}.`)].filter(Boolean).join(' ');
   if (g.probing) return ['Send a probe.', PROBE_TEXT, probeWayText(c, g.cursor)].filter(Boolean).join(' ');
   const { title, text, facts, ships, quest } = hexInfo(c, g.cursor, (id) => g.shipById(id));
   return [g.improvedNow, `Turn ${c.state.turn}.`, news(g), `${title}${sameHex(g.cursor, c.state.ark) ? ', where the ark is' : ''}. ${text}`, ...facts.filter(([what]) => quest || what === HEADED || what === ODD || what === SIGNAL).map(([what, that]) => `${what}${what === HEADED ? '' : ':'} ${that.replace(/\.$/, '')}.`), ships.length > 0 && `Ships: ${ships.map((s) => s.name).join(', ')}.`, whyNot(c, g.cursor)].filter(Boolean).join(' ');
@@ -571,27 +571,28 @@ function ScanMark({ c, s }: { c: Campaign; s: ShipConfig }) {
 
 /** What a blueprint has, as small pictures. */
 const Improvements = ({ c, id, own }: { c: Campaign; id: string; /** A ship's own, as an ace. */ own?: GauntletUpgrade }) => (
-  <span className="flex-none text-gold">{[...own ? [own] : [], ...c.improvementsOf(id)].map((one, i) => <span key={i} title={`${one.name}: ${one.description}`} className="mr-0.5 inline-block align-middle"><Icon d={one.icon} className="block size-3.5 phone:size-3" /><span className="sr-only">{one.name}</span></span>)}</span>);
+  <span className="flex-none text-gold">{[...own ? [own] : [], ...c.improvementsOf(id).map((one) => (one.graft ? { ...one, name: `${one.name}, a graft from the ${one.graft.from.name}`, description: 'In place of its own special' } : one))].map((one, i) => <span key={i} title={`${one.name}: ${one.description}`} className="mr-0.5 inline-block align-middle"><Icon d={one.icon} className="block size-3.5 phone:size-3" /><span className="sr-only">{one.name}</span></span>)}</span>);
 
 /** Why a blueprint can't take an improvement. */
-const whyNotImproved = (one: Improvement, has: readonly Improvement[], room: number): string =>
-  room <= 0 ? 'No room left' : has.filter((i) => i.id === one.id).length >= one.limit ? 'Has it already' : one.room > room ? `Room for ${room}, and it takes ${one.room}` : 'Can\'t use it';
+const whyNotImproved = (ship: ShipConfig, one: Improvement, has: readonly Improvement[], room: number, /** Perhaps one that a tweak hides. */ grafted: boolean): string =>
+  room <= 0 ? 'No room left' : one.graft && grafted ? 'Has a graft already' : has.filter((i) => i.id === one.id).length >= one.limit ? 'Has it already' : one.room > room ? `Room for ${room}, and it takes ${one.room}`
+    : one.graft && ship.secondary && !canGraft(ship, has, one) ? 'Its battery is too small for that' : one.graft && ship.secondary ? `Its ${has.find((i) => i.signature)?.name} needs its own special` : 'Can\'t use it';
 
 /** The improvements there are to choose from, and the blueprints that can get the one that is picked. */
 function ImproveList({ g, c }: MapProps) {
   const { choices } = c, picked = choices.find((one) => one.id === g.improving);
-  const ships = c.state.blueprints.filter((id) => !picked?.signature || picked.signature.ship === id).flatMap((id) => g.shipById(id) ?? []).sort((a, b) => a.score - b.score);
+  const ships = c.state.blueprints.filter((id) => (!picked?.signature || picked.signature.ship === id) && picked?.graft?.from.id !== id).flatMap((id) => g.shipById(id) ?? []).sort((a, b) => a.score - b.score);
   return (
     <>
       <div className="flex items-center justify-between gap-2"><h2 className="m-0 text-xl phone:text-md">Improve a blueprint</h2><Button id="map-improve-later" onClick={() => g.showImprovements(null)}>Later</Button></div>
       <p className="m-0 text-sm opacity-75 phone:text-2xs">Pick one of these, then the blueprint that gets it. Every ship of that kind has it from then on, those in your fleet too.</p>
       <CardList className="m-0 flex-none list-none overflow-visible p-0">
-        {choices.map((one) => { const own = one.signature && g.shipById(one.signature.ship)!; return (
+        {choices.map((one) => { const own = one.graft?.from ?? (one.signature && g.shipById(one.signature.ship)!); return (
           <li key={one.id}>
-            <Button type="button" id={`improve-${one.id}`} aria-pressed={one === picked} onClick={() => g.showImprovements(one.id)}
+            <Button type="button" id={`improve-${one.id}`} data-tip-ship={one.graft?.from.id} aria-pressed={one === picked} onClick={() => g.showImprovements(one.id)}
                     className={cx('flex w-full items-center gap-2.5 rounded-md border bg-field px-2.5 py-2 text-left phone:py-1', one === picked ? 'border-gold' : 'border-line hover:border-card-hover')}>
               {own ? <ShipPicture g={g} s={own} className="-mx-1 size-8 phone:size-7" /> : <Icon d={one.icon} className="size-6 text-gold phone:size-5" />}
-              <span className="min-w-0"><b className="block">{one.name}{own && <span className="font-normal text-gold"> for the {own.name}</span>}</b><Detail>{one.description}</Detail></span>
+              <span className="min-w-0"><b className="block">{one.graft && 'Graft: '}{one.name}{own && <span className="font-normal text-gold"> {one.graft ? 'from' : 'for'} the {own.name}</span>}</b><Detail>{one.description}</Detail></span>
             </Button>
           </li>); })}
       </CardList>
@@ -602,7 +603,7 @@ function ImproveList({ g, c }: MapProps) {
             return (
               <Card key={s.id} data-tip-ship={s.id} data-tip-own="" className="flex items-center gap-2 px-2! py-1!">
                 <ShipPicture g={g} s={s} className="size-9 phone:size-7" />
-                <div className="min-w-0 flex-1"><div className="font-semibold">{s.name} <Improvements c={c} id={s.id} /></div><Detail>{may ? `Room for ${left} more` : whyNotImproved(picked, c.improvementsOf(s.id), left)}</Detail></div>
+                <div className="min-w-0 flex-1"><div className="font-semibold">{s.name} <Improvements c={c} id={s.id} /></div><Detail>{may ? (picked.graft ? `In place of ${s.secondary?.name || 'its own special'}` : `Room for ${left} more`) : whyNotImproved(s, picked, c.improvementsOf(s.id), left, c.isGrafted(s.id))}</Detail></div>
                 <span data-no-tip><Button disabled={!may} className="px-2.5 py-1 disabled:opacity-45" aria-label={`Give the ${s.name} ${picked.name}`} onClick={() => g.improve(s.id)}>Give</Button></span>
               </Card>);
           })}

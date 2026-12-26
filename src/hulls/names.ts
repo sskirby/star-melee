@@ -9,5 +9,7 @@ export const HULL_TYPES = [
 ] as const;
 export type HullType = typeof HULL_TYPES[number];
 export const isHullType = (type: string): type is HullType => (HULL_TYPES as readonly string[]).includes(type);
+/** The hull that shows by its shape which of its two modes a ship is in. */
+export const TRANSFORMING_HULL: HullType = 'valkyrie';
 /** What a ship gets if its `model.type` is none of these. */
 export const FALLBACK_HULL: HullType = 'fighter';

@@ -41,6 +41,11 @@ run = "npx tsc -p ."
 description = "Run headless AI-vs-AI balance matches"
 run = "node tools/simulate.ts"
 
+[tasks.pilots]
+description = "Rate pilots written by others against each other and the computer pilots (pilots/README.md)"
+depends = ["install"]
+run = "node pilots/run.ts"
+
 [tasks.bench]
 description = "Time the simulation step over headless AI-vs-AI fights (and print a hash of how they ended)"
 run = "node tools/bench.ts"

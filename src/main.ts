@@ -22,7 +22,7 @@ import { circleMeetsBox } from './ui-layout.ts';
 import { fightColors, starters, teamColors } from './sides.ts';
 import { shipAfter, shipsToCome } from './sim/gates.ts';
 import { statMultiplier } from './sim/ships.ts';
-import { isPowered } from './sim/abilities.ts';
+import { isPowered, modeToTell } from './sim/abilities.ts';
 import { angleOf, times, turnIn } from './angles.ts';
 import { Sound } from './audio.ts';
 import { forgetInvite, OnlineLobby } from './online.ts';
@@ -53,6 +53,9 @@ import type { Color, Config, ControlsConfig, Input, KeyCode, PlayerKeys, ShipCon
 
 /** No ships, for `Renderer.revealCloaked` outside a local pause, and nobody, for `Renderer.steered`. */
 const NO_SHIPS: ReadonlySet<number> = new Set(), NOBODY = NO_SHIPS;
+
+/** Change what an element says, only when that is something new. */
+const setText = (el: Element | null, text: string): void => { if (el && el.textContent !== text) el.textContent = text; };
 
 /** How long a frame may spend getting a replay to the part it shows, in milliseconds. */
 const REPLAY_CATCH_UP_MS = 40;
@@ -1016,11 +1019,15 @@ export class Game extends MatchFlow {
     if (!world) return;
     for (const label of document.querySelectorAll<HTMLElement>('#hud .ability')) {
       const s = world.ships[Number(label.dataset.player)];
-      if (s) label.toggleAttribute('data-no-energy', !isPowered(world, s, label.dataset.slot as Slot));
+      if (!s) continue;
+      const slot = label.dataset.slot as Slot, mode = modeToTell(s, slot);
+      label.toggleAttribute('data-no-energy', !isPowered(world, s, slot));
+      // (Without a mode to tell too: the ship before may have had one, and React only looks at what it wrote itself.)
+      if (mode !== undefined) setText(label.querySelector('.name'), `${s.cfg[slot]!.name || 'Special'}${mode && `: ${mode}`}`);
     }
   }
 
-  /** Dim each on-screen ability button there isn't the energy for, and hide the resting stick from over a ship (see touch-ui.tsx). */
+  /** Dim each on-screen ability button there isn't the energy for, name the mode on one that switches between two, and hide the resting stick from over a ship (see touch-ui.tsx). */
   updateTouchControls() {
     const world = this.shown, s = world?.ships[this.playersHere()[0]];
     if (!world || !s) return;
@@ -1031,7 +1038,9 @@ export class Game extends MatchFlow {
       rest.toggleAttribute('data-over-ship', this.renderer.shipSpots(world, new Set([s.id])).some((spot) => circleMeetsBox(spot, box)));
     }
     for (const slot of ['primary', 'secondary'] as const) {
-      document.getElementById(`touch-${slot}`)?.setAttribute('aria-disabled', String(!isPowered(world, s, slot)));
+      const button = document.getElementById(`touch-${slot}`), mode = modeToTell(s, slot);
+      button?.setAttribute('aria-disabled', String(!isPowered(world, s, slot)));
+      if (mode !== undefined) setText(button, mode || s.cfg[slot]!.name || 'Special');
     }
   }
 

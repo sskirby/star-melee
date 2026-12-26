@@ -5,7 +5,7 @@ import { checkTweakFiles, mergePatch, diffPatch, findNull, tweakedReadJson, Twea
 import { browserReadJson, DownloadError, loadConfig, readJsonWithin } from '../src/config.ts';
 import { MIGRATIONS, CONFIG_VERSION, migrateTweaks } from '../src/migrations.ts';
 import type { Migration } from '../src/migrations.ts';
-import type { GameConfig, Json } from '../src/types.ts';
+import type { CampaignPlace, GameConfig, Json } from '../src/types.ts';
 import { rollTheme } from '../src/theme.ts';
 import { memoryStorage } from './helpers.ts';
 
@@ -859,6 +859,18 @@ test('a config file that is missing or broken is not asked for again', async (t)
     assert.equal(seen.asked, 1);
     t.mock.restoreAll();
   }
+});
+
+test('migration 37: tweaked places of the campaign pay what they do now, but for what a player had changed', async () => {
+  const file = 'config/campaign.json', { places } = (await loadConfig(fsRead)).campaign, worlds = ['barracks', 'reactor', 'shipyard-world', 'shield-world', 'rebel-world'];
+  const before = (p: CampaignPlace) => (worlds.includes(p.id) ? { ...p, eachTurn: { crew: 8 } } : p.id === 'colony' ? { ...p, eachTurn: { crew: 10 } }
+    : ['patrol', 'raiders'].includes(p.id) ? { ...p, options: p.options.map((o) => ({ ...o, gives: { metal: 20 } })) } : p);
+  const migrated = (list: object[]) => migrateTweaks({ [file]: { places: list as Json[] } }, 36).files;
+  assert.deepEqual(migrated(places.map(before)), { [file]: { places } });
+  // (The first campaign had half as many people, which were doubled without a migration.)
+  assert.deepEqual(migrated(places.map(before).map((p) => (p.eachTurn?.crew ? { ...p, eachTurn: { crew: p.eachTurn.crew / 2 } } : p))), { [file]: { places } });
+  const own = places.map((p) => (p.id === 'colony' ? { ...p, eachTurn: { crew: 12 } } : p.id === 'reactor' ? { ...p, eachTurn: { crew: 8, metal: 1 } } : p.id === 'patrol' ? { ...p, options: p.options.map((o) => ({ ...o, gives: { metal: 25 } })) } : p));
+  assert.deepEqual(migrated(own), { [file]: { places: own } });
 });
 
 test('keys saved as a tweak become the player\'s own, as they were, but not from someone else\'s file', () => {

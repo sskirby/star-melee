@@ -592,6 +592,13 @@ writeFileSync(path.join(repo, 'src/gauntlet-replay.ts'), 'import "nowhere";');
 const broken = commit(3, 'a release that does not load');
 rmSync(path.join(repo, 'src/day.ts'));
 const beforeDaily = commit(3, 'as before there were daily runs');
+// Plays no fights, which take most of the time of a replay: for the tests of what the check makes of an answer, or of none.
+writeFileSync(path.join(repo, 'src/config.ts'), 'export const loadConfig = async () => ({});');
+writeFileSync(path.join(repo, 'src/gauntlet-replay.ts'), `export function playRun(_, { picks }) {
+  if (!picks.length) throw new Error('a choice that was not offered');
+  return { season: 1, points: 7, won: 2, of: 8, upgrades: [], repairs: 0 };
+}`);
+const quick = commit(3, 'a stand-in for a release');
 git('merge', '-q', '--no-ff', '-m', 'merge', 'branch');
 
 test('only releases count, and not long after the next one came', () => {
@@ -632,7 +639,8 @@ test('each run is played again with the release it was played on, which needs no
   assert.throws(() => alone({ main: 'nowhere' }), /the check itself goes wrong.*its check breaks down/);
   assert.throws(() => alone({ replaySeconds: 0.01 }), /the check itself goes wrong.*its replay takes too long/);
   // So does one whose replays only come to something else, as after an update of Node.
-  for (const odd of [{ release: broken }, { picks: [] }, { points: 1 }]) assert.throws(() => check(repo, [{ ...sent, id: 1, sentAt: at, ...odd }], { main: 'main', first: bare, good: { ...sent, points: 2 } }), /the check itself goes wrong/);
+  const short = { ...sent, release: quick, points: 7 };
+  for (const odd of [{ release: broken }, { picks: [] }, { points: 1 }]) assert.throws(() => check(repo, [{ ...short, id: 1, sentAt: at, ...odd }], { main: 'main', first: bare, good: { ...short, points: 2 } }), /the check itself goes wrong/);
   // A git that is killed once is not the run's doing either. (While it adds a worktree, it leaves half a release and a lock behind.) It works again for the next run.
   const bin = path.join(repo, '.git', 'bin'), { PATH } = process.env;
   mkdirSync(bin);
@@ -640,7 +648,7 @@ test('each run is played again with the release it was played on, which needs no
     const once = path.join(bin, command);
     writeFileSync(path.join(bin, 'git'), `#!/bin/sh\nPATH='${PATH}'\nif [ "$1" = ${command} ] && [ ! -e '${once}' ]; then\n  touch '${once}'\n  [ "$2" = add ] && git "$@" --lock && rm -r "$6/src"\n  kill -9 $$\nfi\nexec git "$@"\n`, { mode: 0o755 });
     process.env.PATH = `${bin}:${PATH}`;
-    const both = check(repo, [1, 2].map((id) => ({ ...sent, id, sentAt: at })), { main: 'main', first: bare, good: sent });
+    const both = check(repo, [1, 2].map((id) => ({ ...short, id, sentAt: at })), { main: 'main', first: bare, good: short });
     process.env.PATH = PATH;
     assert.deepEqual(both[0], { id: 1, problem: 'its check breaks down', broken: true }, command);
     assert.ok('played' in both[1], `${command}: ${JSON.stringify(both[1])}`);

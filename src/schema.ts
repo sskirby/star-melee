@@ -258,8 +258,21 @@ export function solidColors<T>(kind: ConfigFileKind, value: T): T {
   return solid(value, root) as T;
 }
 
+/** What `resolve` found, by the root and the schema: the same few are asked for again and again as the config is read. */
+const resolved = new WeakMap<Schema, WeakMap<Schema, Resolved>>();
+interface Resolved { readonly schema: Schema; readonly name?: string }
+
+/** What a $ref stands for (`follow`). */
+function resolve(schema: Schema, root: Schema): Resolved {
+  let known = resolved.get(root);
+  if (!known) resolved.set(root, known = new WeakMap());
+  let found = known.get(schema);
+  if (!found) known.set(schema, found = follow(schema, root));
+  return found;
+}
+
 /** Follow a $ref to what it stands for, within any narrower limits set beside it, and the name of its type. */
-function resolve(schema: Schema, root: Schema): { schema: Schema; name?: string } {
+function follow(schema: Schema, root: Schema): Resolved {
   let name: string | undefined;
   while (schema.$ref) {
     name ??= schema.$ref.replace('#/definitions/', '');

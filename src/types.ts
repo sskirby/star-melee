@@ -1133,6 +1133,13 @@ export interface CampaignConfig {
     /** @asType integer @minimum 1 @maximum 6 */
     choices: number;
     signatures: Count;
+    grafts: {
+      /** @minimum 0 @maximum 1 */
+      chance: number;
+      /** @asType integer @minimum 1 */
+      room: number;
+      does: Record<string, string>;
+    };
     /** @uniqueItems true */
     upgrades: string[];
     /** @uniqueItems true */
