@@ -17,7 +17,7 @@ import { fireBeam, autoTargets } from './sim/beams.ts';
 import { collide } from './sim/collisions.ts';
 import { damage, damageShip, damageAsteroid, together } from './sim/damage.ts';
 import { followSight, framed, newSight, type Sight } from './framing.ts';
-import { moveAsteroids, placeAsteroid, startClearOfBelt, updateAsteroidSupply } from './sim/asteroids.ts';
+import { boulderRadius, moveAsteroids, placeAsteroid, startClearOfBelt, updateAsteroidSupply } from './sim/asteroids.ts';
 import { lureOf, quarryOf, updateDrone } from './sim/drones.ts';
 import { endParts, isBehindEscorts, moveParts, updateFlagships } from './sim/flagship.ts';
 import { placeMines, updateMines, type Minefield } from './sim/mines.ts';
@@ -326,7 +326,7 @@ export class World {
    */
   spawnAsteroid(at?: Moving & { r: number }, when: 'start' | 'later' = 'later'): Asteroid {
     const a = this.game.asteroids;
-    const r = at?.r ?? this.rng.range(a.minRadius, a.maxRadius);
+    const r = at?.r ?? (when === 'later' ? boulderRadius(this) : null) ?? this.rng.range(a.minRadius, a.maxRadius);
     const { x, y, vx, vy } = at ?? placeAsteroid(this, r, when);
     const hp = Math.max(1, Math.ceil(r * a.hpPerRadius * a.healthMultiplier));
     const ast: Asteroid = {

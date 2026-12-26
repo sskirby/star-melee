@@ -84,6 +84,24 @@ export interface AsteroidLayouts {
   };
 }
 
+/** A shower that gets worse, evenly, from the start of a fight until it is at its worst. */
+export interface StormConfig {
+  /** How long until it is at its worst. It stays so from then on. */
+  seconds: Positive;
+  /** There are this many times as many rocks by then, and new ones fly this many times as fast. */
+  asteroids: Positive;
+  speed: Positive;
+  /** Some of the rocks that arrive are boulders, with a radius in this range. */
+  boulders: {
+    /**
+     * The share of them by then, from none at the start.
+     * @maximum 1
+     */
+    share: NonNegative;
+    radius: [Positive, Positive];
+  };
+}
+
 // ---------------------------------------------------------------- abilities
 
 export type StatusKind = 'invert' | 'scramble' | 'freeze' | 'shutdown';
@@ -669,7 +687,7 @@ export interface CampaignGuards {
   holdOut?: { seconds: Positive; first: NonNegative; every: NonNegative; toTheEnd?: boolean };
   ambush?: boolean;
   tug?: { falls: boolean };
-  setting?: { shower?: boolean; asteroids?: Positive; powerUps?: Positive };
+  setting?: { shower?: boolean; asteroids?: Positive; powerUps?: Positive; storm?: StormConfig };
 }
 
 /** What something at a place brings. */

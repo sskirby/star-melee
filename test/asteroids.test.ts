@@ -5,6 +5,7 @@ import assert from 'node:assert/strict';
 import { World } from '../src/sim.ts';
 import { AIPilot } from '../src/ai.ts';
 import { speedOf } from '../src/motion.ts';
+import { battleTheme } from '../src/terrain.ts';
 import { BELT_EDGE_MARGIN, beltReachAt, largestBeltRadius, rollTheme, smallestBeltRadius } from '../src/theme.ts';
 import { beltReach } from '../src/sim/asteroids.ts';
 import { newSight, outOfSight } from '../src/framing.ts';
@@ -437,4 +438,39 @@ test('a shower\'s rock does not leave near a ship that the view of everyone is s
   };
   assert.deepEqual([leaves(2, 1500), leaves(4, 1500)], [false, false]);
   assert.deepEqual([leaves(2, 0), leaves(4, 0)], [true, true], 'but it does far from them all');
+});
+
+test('a storm brings more rocks, faster ones and boulders, evenly until it is at its worst', () => {
+  const storm = { seconds: 20, asteroids: 4, speed: 2, boulders: { share: 0.5, radius: [50, 75] as [number, number] } };
+  const base = { ...game, powerUps: { ...game.powerUps, enabled: false }, physics: { ...game.physics, gravitationalConstant: 0 }, asteroids: { ...game.asteroids, count: [10, 10] as [number, number] } };
+  const start = (storms: boolean) => {
+    const theme = battleTheme(base, 'normal', 3, { shower: true, ...(storms ? { storm } : {}) });
+    return new World(base, [ships[0], ships[1]], { seed: 3, theme });
+  };
+  const [plain, w] = [start(false), start(true)];
+  assert.deepEqual(w.asteroids, plain.asteroids, 'it starts like any other shower');
+  // (The rocks that fly in: how many of them there are, how fast and how big they are.)
+  const came = (world: World, seconds: number) => {
+    const had = new Set(world.asteroids.map((a) => a.id)), seen = new Map<number, Asteroid>();
+    for (let i = 0; i < seconds / world.dt; i++) {
+      for (const s of world.ships) s.crew = s.cfg.crew; // (they only watch)
+      world.step([]);
+      for (const a of world.asteroids) if (!had.has(a.id) && a.presence !== undefined && !a.leaving && !seen.has(a.id)) seen.set(a.id, { ...a });
+    }
+    return [...seen.values()];
+  };
+  const [slow, fast] = base.asteroids.layouts.shower!.speed;
+  came(w, 10);
+  assert.ok(w.asteroids.length >= 20 && w.asteroids.length <= 32, `half way there, ${w.asteroids.length} rocks`);
+  came(w, 14);
+  const late = came(w, 12), speeds = late.map(speedOf), { minRadius, maxRadius } = base.asteroids;
+  assert.ok(late.length > 10);
+  assert.ok(speeds.every((v) => v >= slow * 2 - 0.01 && v <= fast * 2 + 0.01), 'twice as fast');
+  const big = late.filter((a) => a.r > maxRadius);
+  assert.ok(big.length > late.length * 0.2 && big.length < late.length * 0.8, `${big.length} boulders of ${late.length}`);
+  assert.ok(late.every((a) => (a.r >= minRadius && a.r <= maxRadius) || (a.r >= 50 && a.r <= 75)));
+  const whole = w.asteroids.filter((a) => !a.leaving).length;
+  assert.ok(whole >= 34 && whole <= 60, `four times as many, and pieces: ${whole}`);
+  came(plain, 24);
+  assert.ok(came(plain, 12).every((a) => a.r <= maxRadius && speedOf(a) <= fast + 0.01), 'none of that without a storm');
 });

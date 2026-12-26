@@ -955,6 +955,13 @@ The campaign: an ark ship explores a map of hexes turn by turn, takes places fro
 | `quests.list[].steps[].fight.guards.setting.shower` | The rocks fly in from outside, all one way. |
 | `quests.list[].steps[].fight.guards.setting.asteroids` | How many times as many rocks there are. |
 | `quests.list[].steps[].fight.guards.setting.powerUps` | How many times as often power-ups come. |
+| `quests.list[].steps[].fight.guards.setting.storm` | A shower that gets worse, evenly, from the start of the battle: more rocks, faster ones, and boulders among them. Leave it out for one that stays as it is. |
+| `quests.list[].steps[].fight.guards.setting.storm.seconds` | How many seconds until it is at its worst. It stays so from then on. |
+| `quests.list[].steps[].fight.guards.setting.storm.asteroids` | How many times as many rocks there are by then. Rocks that were destroyed come back that many times as soon, too. |
+| `quests.list[].steps[].fight.guards.setting.storm.speed` | How many times as fast the rocks that arrive fly by then. |
+| `quests.list[].steps[].fight.guards.setting.storm.boulders` | Some of the rocks that arrive are boulders. |
+| `quests.list[].steps[].fight.guards.setting.storm.boulders.share` | The share of them that are by then, from none at the start: 0.1 is one in ten. |
+| `quests.list[].steps[].fight.guards.setting.storm.boulders.radius` | How big a boulder is: a [min, max] range of its radius. |
 | `quests.list[].steps[].fight.ship` | The ship that the quest is about is one of those to beat. |
 | `quests.list[].steps[].fight.fly` | Who fights for the ark: only the "first" ship of the fleet, or only the "ship" that the quest is about. All of the fleet, if left out. |
 | `quests.list[].steps[].fight.rounds` | More battles after the first, one by one, for the same ship: it gets no new crew between them, but the player can walk away with it. Only with `fly` "first". One battle, if left out. |

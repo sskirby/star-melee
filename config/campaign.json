@@ -225,7 +225,7 @@
         "text": "\"We came down in the middle of a meteor shower. We can't get out alone, and nothing that flies wants to come in.\"",
         "steps": [
           { "text": "Find the stranded crew, where the meteors come from.", "go": { "distance": [2, 4] } },
-          { "text": "Keep a ship alive in the shower for 60 seconds, until everyone is aboard. Somebody else has heard the call too.", "fight": { "name": "Fly into the shower", "guards": { "ships": [1, 2], "score": [14, 20], "skill": "normal", "hazards": "normal", "holdOut": { "seconds": 60, "first": 20, "every": 15, "toTheEnd": true }, "ambush": false, "setting": { "shower": true, "asteroids": 2, "powerUps": 1 } } } }
+          { "text": "Keep a ship alive in the shower for 60 seconds, until everyone is aboard. Somebody else has heard the call too.", "fight": { "name": "Fly into the shower", "guards": { "ships": [1, 2], "score": [14, 20], "skill": "normal", "hazards": "normal", "holdOut": { "seconds": 60, "first": 20, "every": 15, "toTheEnd": true }, "ambush": false, "setting": { "shower": true, "asteroids": 2, "powerUps": 1, "storm": { "seconds": 45, "asteroids": 4, "speed": 2.2, "boulders": { "share": 0.1, "radius": [50, 75] } } } } } }
         ],
         "gives": { "crew": 30 },
         "failed": "Nobody answers from the shower any more."
