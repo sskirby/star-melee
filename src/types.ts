@@ -53,12 +53,19 @@ export type WholeNumber = number;
  */
 export type PositiveWhole = number;
 
+// A type whose name ends in Range is a list of two, and the checker points out one the wrong way round (src/schema.ts).
 /** [min, max] */
 export type Range = [number, number];
 /** [min, max] */
 export type NonNegativeRange = [NonNegative, NonNegative];
 /** [min, max] */
+export type PositiveRange = [Positive, Positive];
+/** [min, max] */
 export type CountRange = [Count, Count];
+/** [at the one end, at the other]: either may be the greater. */
+export type CountEnds = [Count, Count];
+/** [at the one end, at the other]: either may be the greater. */
+export type PositiveEnds = [Positive, Positive];
 
 /** The ways a match's asteroids can be laid out (config `asteroids.layouts`). */
 export type AsteroidLayout = 'belt' | 'shower';
@@ -100,7 +107,7 @@ export interface StormConfig {
      */
     share: NonNegative;
     /** How big one is, at random in this range. */
-    radius: [Positive, Positive];
+    radius: PositiveRange;
   };
 }
 
@@ -351,7 +358,7 @@ export interface GameConfig {
     layouts: AsteroidLayouts;
   };
   variety: {
-    centralBodyRadiusMultiplier: [Positive, Positive];
+    centralBodyRadiusMultiplier: PositiveRange;
     /**
      * @minimum -10
      * @maximum 10
@@ -672,7 +679,7 @@ export interface CampaignGuards {
    */
   chance?: number;
   /** How many there are: near where the ark starts, and near the flagship. */
-  ships: CountRange;
+  ships: CountEnds;
   /** The balance scores they may have. */
   score: NonNegativeRange;
   /**
@@ -821,14 +828,14 @@ export interface WardConfig {
   damagePerRadius: NonNegative;
   rocks: {
     first: NonNegative;
-    every: [Positive, Positive];
+    every: PositiveEnds;
     away: Positive;
     speed: NonNegativeRange;
     radius: NonNegativeRange;
     boulders: {
       /** @maximum 1 */
       share: NonNegative;
-      radius: [Positive, Positive];
+      radius: PositiveRange;
     };
   };
   color: Color;

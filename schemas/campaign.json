@@ -1193,12 +1193,7 @@
        "$ref": "#/definitions/NonNegative"
       },
       "every": {
-       "type": "array",
-       "items": {
-        "$ref": "#/definitions/Positive"
-       },
-       "minItems": 2,
-       "maxItems": 2
+       "$ref": "#/definitions/PositiveEnds"
       },
       "away": {
        "$ref": "#/definitions/Positive"
@@ -1217,12 +1212,7 @@
          "maximum": 1
         },
         "radius": {
-         "type": "array",
-         "items": {
-          "$ref": "#/definitions/Positive"
-         },
-         "minItems": 2,
-         "maxItems": 2
+         "$ref": "#/definitions/PositiveRange"
         }
        },
        "required": [
@@ -1266,6 +1256,24 @@
    "patternProperties": {
     "^_": {}
    }
+  },
+  "PositiveEnds": {
+   "type": "array",
+   "items": {
+    "$ref": "#/definitions/Positive"
+   },
+   "minItems": 2,
+   "maxItems": 2,
+   "description": "[at the one end, at the other]: either may be the greater."
+  },
+  "PositiveRange": {
+   "type": "array",
+   "items": {
+    "$ref": "#/definitions/Positive"
+   },
+   "minItems": 2,
+   "maxItems": 2,
+   "description": "[min, max]"
   },
   "AmbushConfig": {
    "type": "object",
@@ -1715,7 +1723,7 @@
      "maximum": 1
     },
     "ships": {
-     "$ref": "#/definitions/CountRange",
+     "$ref": "#/definitions/CountEnds",
      "description": "How many there are: near where the ark starts, and near the flagship."
     },
     "score": {
@@ -1825,6 +1833,15 @@
     "^_": {}
    }
   },
+  "CountEnds": {
+   "type": "array",
+   "items": {
+    "$ref": "#/definitions/Count"
+   },
+   "minItems": 2,
+   "maxItems": 2,
+   "description": "[at the one end, at the other]: either may be the greater."
+  },
   "Skill": {
    "type": "string",
    "enum": [
@@ -1857,12 +1874,7 @@
        "maximum": 1
       },
       "radius": {
-       "type": "array",
-       "items": {
-        "$ref": "#/definitions/Positive"
-       },
-       "minItems": 2,
-       "maxItems": 2,
+       "$ref": "#/definitions/PositiveRange",
        "description": "How big one is, at random in this range."
       }
      },
@@ -2479,7 +2491,7 @@
      "maximum": 1
     },
     "ships": {
-     "$ref": "#/definitions/CountRange",
+     "$ref": "#/definitions/CountEnds",
      "description": "How many there are: near where the ark starts, and near the flagship."
     },
     "score": {

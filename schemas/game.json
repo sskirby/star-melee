@@ -212,12 +212,7 @@
    "type": "object",
    "properties": {
     "centralBodyRadiusMultiplier": {
-     "type": "array",
-     "items": {
-      "$ref": "#/definitions/Positive"
-     },
-     "minItems": 2,
-     "maxItems": 2
+     "$ref": "#/definitions/PositiveRange"
     },
     "massExponent": {
      "type": "number",
@@ -944,6 +939,15 @@
    "patternProperties": {
     "^_": {}
    }
+  },
+  "PositiveRange": {
+   "type": "array",
+   "items": {
+    "$ref": "#/definitions/Positive"
+   },
+   "minItems": 2,
+   "maxItems": 2,
+   "description": "[min, max]"
   },
   "CentralBodyType": {
    "type": "object",
