@@ -14,40 +14,57 @@ concurrency:
 jobs:
   # Jobs side by side, so the wait is the slowest of them rather than all.
   unit:
-    # Everything on x64, where the files that fight the most, and so keep every core busy, get a machine of their own. On
-    # ARM only what tells whether fights come out the same on both: the saved fights and the maths they use (src/trig.ts).
+    # Everything on x64, on three machines that should finish together: the files that fight the most, and the others by their
+    # first letter. On ARM only what tells whether fights come out the same on both: the saved fights and the maths they use
+    # (src/trig.ts), beside the check of this list.
     runs-on: ${{ matrix.os }}
     timeout-minutes: 10
     strategy:
       fail-fast: false
       matrix:
-        include: # (test/ci.test.ts checks that no file is left out)
-          - { os: ubuntu-latest, files: 'test/!(replays|simulate).test.ts' }
-          - { os: ubuntu-latest, files: 'test/@(replays|simulate).test.ts' }
+        include: # (test/ci.test.ts checks that no file is left out, and runs on every machine, or losing its own would go unseen)
+          - { os: ubuntu-latest, files: 'test/@(replays|simulate|fights-property|gauntlet-replay|lockstep-property|sides).test.ts' }
+          - { os: ubuntu-latest, files: 'test/!([o-z]*|fights-property|gauntlet-replay|lockstep-property).test.ts' }
+          - { os: ubuntu-latest, files: 'test/!([a-n]*|replays|simulate|sides).test.ts' }
           - { os: ubuntu-24.04-arm, files: 'test/@(replays|trig).test.ts' }
     steps:
-      - uses: actions/checkout@v4
-      - uses: jdx/mise-action@v2 # Node version from mise.toml
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+      - uses: jdx/mise-action@c37c93293d6b742fc901e1406b8f764f6fb19dac # v2.4.4: Node version from mise.toml
+        with: { version: 2026.12.11 }
       - run: npm ci && npx tsc -v || npm ci # (why: the ui job)
       - name: Type check
         run: npx tsc -p .
       - name: Unit tests
-        run: npm test -- '${{ matrix.files }}'
+        run: npm test -- test/ci.test.ts '${{ matrix.files }}'
 
-  # Whether a pull request (or a push to main) changes anything the TLA+ models are checked with.
+  # Whether a pull request (or a push to main) changes anything the TLA+ models are checked with, and whether it brings in
+  # library versions that are too new.
   changes:
     runs-on: ubuntu-latest
     timeout-minutes: 5
     outputs:
       models: ${{ steps.diff.outputs.models }}
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
         with:
           fetch-depth: 0
       - id: diff # (test/ci.test.ts checks this list)
         env: # For a pull request HEAD merges it into main, so its first parent is main without it. A push can be several commits.
           BEFORE: ${{ github.event_name == 'push' && github.event.before || 'HEAD^' }}
         run: git diff --quiet "$BEFORE" -- tla tools/tla.ts mise.toml .github/workflows/test.yml || echo models=true >> "$GITHUB_OUTPUT"
+      # A library version that has only just come out may be a hijacked one (tools/library-age.ts).
+      - id: libraries
+        env:
+          BEFORE: ${{ github.event_name == 'push' && github.event.before || 'HEAD^' }}
+        run: git diff --quiet "$BEFORE" -- package-lock.json leaderboard/package-lock.json .npmrc leaderboard/.npmrc || echo changed=true >> "$GITHUB_OUTPUT"
+      - uses: jdx/mise-action@c37c93293d6b742fc901e1406b8f764f6fb19dac # v2.4.4: Node version from mise.toml
+        if: steps.libraries.outputs.changed
+        with: { version: 2026.12.11 }
+      - name: New library versions have been out for long enough
+        if: steps.libraries.outputs.changed
+        env:
+          BEFORE: ${{ github.event_name == 'push' && github.event.before || 'HEAD^' }}
+        run: node tools/library-age.ts "$BEFORE"
 
   # The TLA+ models of online play (tla/), checked by TLC. The answer depends on nothing but the files above,
   # so without a change to them there is nothing to check.
@@ -60,14 +77,15 @@ jobs:
       fail-fast: false
       matrix:
         # Shared out so that each machine takes about as long. Every tla/*.cfg is in one of them (test/ci.test.ts checks).
-        models: [Lockstep.Players Lockstep.RejoinRetune, Lockstep.Rejoin Lockstep.Resync Lockstep.Retune Lockstep.Spectator, Match]
+        models: [Lockstep.Company Lockstep.Players Lockstep.Rejoin Lockstep.Resync Lockstep.Spectator, Match]
     steps:
-      - uses: actions/checkout@v4
-      - uses: jdx/mise-action@v2 # Node from mise.toml; the tla task adds Java
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+      - uses: jdx/mise-action@c37c93293d6b742fc901e1406b8f764f6fb19dac # v2.4.4: Node from mise.toml; the tla task adds Java
+        with: { version: 2026.12.11 }
       - name: Model-check the online protocol
         run: mise run tla ${{ matrix.models }}
 
-  # Eight machines, each running its share of the tests one at a time: software GL uses every core,
+  # Six machines, each running its share of the tests one at a time: software GL uses every core,
   # so tests that draw, side by side on one machine, slow each other until one runs out of time.
   ui:
     runs-on: ubuntu-latest # (on ARM the same tests took a third longer)
@@ -75,10 +93,11 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        part: [1, 2, 3, 4, 5, 6, 7, 8]
+        part: [1, 2, 3, 4, 5, 6]
     steps:
-      - uses: actions/checkout@v4
-      - uses: jdx/mise-action@v2 # Node version from mise.toml
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+      - uses: jdx/mise-action@c37c93293d6b742fc901e1406b8f764f6fb19dac # v2.4.4: Node version from mise.toml
+        with: { version: 2026.12.11 }
       # npm leaves out a package for this kind of machine that it fails to download, and says nothing. The build then
       # can't start, so see that what it builds with loads, and install again if not.
       - run: npm ci && node -e 'import("vite"); import("@tailwindcss/vite")' || npm ci
@@ -95,7 +114,7 @@ jobs:
           test -f test-results/.last-run.json || exit 0
           mkdir first-run && cp -r test-results playwright-report first-run/
           npx playwright test --last-failed --workers 1 --trace on
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
         if: failure()
         with:
           name: playwright-report-${{ matrix.part }}

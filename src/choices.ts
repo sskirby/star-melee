@@ -1,8 +1,8 @@
 // The menu choices this browser remembers between visits: the hazard level, and for local play the
-// mode and each player's ship, budget, how their ship list is sorted, whether a person or the computer flies it, and how well the computer does. Read and written
+// mode, the seats of a melee and each player's ship, budget, how their ship list is sorted, whether a person or the computer flies it or it is a target, and how well the computer does. Read and written
 // here; the MatchFlow (match-flow.ts) and the Game (main.ts) say when, and check them against the config. Nothing of
 // that is remembered from the menu of an online game, and neither is a hazard level the other player picks there.
-// Also the player's name, the best runs of the gauntlet, whether the camera shakes, whether this browser has been here before, whether an iPhone player has closed the hint about the home screen, the online seat this browser last had,
+// Also the player's name, the best runs of the gauntlet and of the last days' daily runs, what is set on the Settings page, whether this browser has been here before, whether an iPhone player has closed the hint about the home screen, the online seat this browser last had,
 // and the room that a host whose page reloads for an update opens again.
 //
 // localStorage may be blocked or hold anything (private mode, an older version of the game), so
@@ -11,25 +11,48 @@
 import { isHazardLevel, type HazardLevel } from './hazard-level.ts';
 import { isSkill } from './skill.ts';
 import { isShipSort } from './picks.ts';
+import { DAYS_KEPT } from './day.ts';
+import { parseCoopRuns, withCoopRun, type CoopRecord } from './coop.ts';
 import { parseRuns, withRun, type RunRecord } from './gauntlet.ts';
 import { isMode, type Mode } from './modes.ts';
 import { cleanName } from './player-name.ts';
+import { parseList } from './saved-list.ts';
 import type { PlayerPick } from './match-flow.ts';
+import type { Settings } from './settings.ts';
+import { checkKeys, isKeyLayout, isLetters } from './key-layouts.ts';
 
 const HAZARD_KEY = 'kirbyMelee.hazards';
 const LOCAL_KEY = 'kirbyMelee.picks';
+const SETTINGS_KEY = 'kirbyMelee.settings';
+/** Where the camera shake was kept (on / off) before there was a Settings page. */
 const SHAKE_KEY = 'kirbyMelee.cameraShake';
 const VISITED_KEY = 'kirbyMelee.visited';
 const NAME_KEY = 'kirbyMelee.name';
 const RUNS_KEY = 'kirbyMelee.gauntlet';
+const COOP_RUNS_KEY = 'kirbyMelee.coopRuns';
+const DAY_RUNS_KEY = 'kirbyMelee.dayRuns';
 const HOME_HINT_KEY = 'kirbyMelee.homeScreenHint';
 /** In the tab's own storage, which a reload keeps, and in the browser's, for a tab that was closed: another tab may play in another room. */
 const SEAT_KEY = 'kirbyMelee.seat';
 
 /** What is remembered of one player's column of the menu. */
-export type PlayerChoice = Pick<PlayerPick, 'ship' | 'human' | 'skill' | 'budget' | 'sort'>;
+export type PlayerChoice = Pick<PlayerPick, 'ship' | 'human' | 'target' | 'skill' | 'budget' | 'sort'>;
 /** The local choices: all of them as the menu has them, but perhaps only some as read back. */
-export interface LocalChoices { mode?: Mode; players: Partial<PlayerChoice>[] }
+export interface LocalChoices {
+  mode?: Mode;
+  /** In the gauntlet, today's run rather than a ship of the player's own. */
+  today?: boolean;
+  /** In the gauntlet, two players side by side (src/coop.ts). */
+  together?: boolean;
+  /** A melee is between two teams, and how much more each side may spend than usual. */
+  twoTeams?: boolean;
+  extras?: number[];
+  players: Partial<PlayerChoice>[];
+  /** The seats of a melee, once they were changed. */
+  crowd?: Partial<SeatChoice>[];
+}
+/** What is remembered of one seat of a melee. */
+export type SeatChoice = Pick<PlayerPick, 'human' | 'skill' | 'budget' | 'side'>;
 
 function read(key: string): string | null {
   try { return localStorage.getItem(key); } catch { return null; }
@@ -62,13 +85,58 @@ export function saveBestRun(run: RunRecord, known: readonly RunRecord[]): RunRec
   return runs;
 }
 
-/** Whether the camera shakes, as last picked on the pause screen, or null if it never was. */
-export function loadCameraShake(): boolean | null {
-  const saved = read(SHAKE_KEY);
-  return saved === 'on' ? true : saved === 'off' ? false : null;
+/** The best runs for two played in this browser, best first. */
+export const loadCoopRuns = (): CoopRecord[] => parseCoopRuns(read(COOP_RUNS_KEY));
+
+/** The same once this run is in it, which is saved. `known`: as in saveBestRun. */
+export function saveCoopRun(run: CoopRecord, known: readonly CoopRecord[]): CoopRecord[] {
+  const runs = withCoopRun([...known, ...loadCoopRuns()].reduce<CoopRecord[]>(withCoopRun, []), run);
+  write(COOP_RUNS_KEY, JSON.stringify(runs));
+  return runs;
 }
 
-export function saveCameraShake(on: boolean): void { write(SHAKE_KEY, on ? 'on' : 'off'); }
+/** The best runs of a day (src/day.ts) played in this browser, best first. */
+export interface DayRuns { day: number; runs: RunRecord[] }
+
+export function parseDayRuns(text: string | null): DayRuns[] {
+  return (parseList(text) as (Partial<Record<keyof DayRuns, unknown>> | null)[])
+    .flatMap((d) => (Number.isSafeInteger(d?.day) ? [{ day: d!.day as number, runs: parseRuns(JSON.stringify(d!.runs ?? null)) }] : []));
+}
+
+/** The best runs of the last days played in this browser, the newest day first. */
+export const loadDayRuns = (): DayRuns[] => parseDayRuns(read(DAY_RUNS_KEY));
+
+/** The same once this run is among its day's, which is saved. `known`: as in saveBestRun. */
+export function saveDayRun(day: number, run: RunRecord, known: readonly DayRuns[]): DayRuns[] {
+  const saved = loadDayRuns(), all = [...known, ...saved];
+  const days = [...new Set([day, ...all.map((d) => d.day)])].sort((a, b) => b - a).slice(0, DAYS_KEPT).map((d) => ({
+    day: d, runs: withAll(all.flatMap((o) => (o.day === d ? o.runs : [])), d === day ? run : undefined),
+  }));
+  write(DAY_RUNS_KEY, JSON.stringify(days));
+  return days;
+}
+const withAll = (runs: readonly RunRecord[], last?: RunRecord): RunRecord[] => [...runs, ...(last ? [last] : [])].reduce<RunRecord[]>(withRun, []);
+
+/** What the player has set on the Settings page. */
+export function loadSettings(): Partial<Settings> {
+  let saved: any;
+  try { saved = JSON.parse(read(SETTINGS_KEY) ?? 'null'); } catch { saved = null; }
+  const shake = read(SHAKE_KEY), out: Partial<Settings> = shake === 'on' || shake === 'off' ? { cameraShake: shake === 'on' } : {};
+  for (const key of ['cameraShake', 'frameRate', 'shipGauges', 'gravityRings', 'wayOut', 'roasts'] as const) if (typeof saved?.[key] === 'boolean') out[key] = saved[key];
+  if (['auto', 'high', 'low'].includes(saved?.detail)) out.detail = saved.detail;
+  if (isLetters(saved?.letters)) out.letters = saved.letters;
+  const own = checkKeys(saved?.customKeys);
+  if (own) out.customKeys = own;
+  if (isKeyLayout(saved?.keyLayout) && (own || saved.keyLayout !== 'custom')) out.keyLayout = saved.keyLayout;
+  return out;
+}
+
+/** False if the browser keeps nothing for us. */
+export function saveSettings(set: Partial<Settings>): boolean {
+  const saved = JSON.stringify(set);
+  write(SETTINGS_KEY, saved);
+  return read(SETTINGS_KEY) === saved;
+}
 
 /** Has this browser's player closed the "Add to Home Screen" hint? */
 export const homeHintClosed = (): boolean => read(HOME_HINT_KEY) === 'closed';
@@ -95,15 +163,27 @@ export function parseLocalChoices(text: string | null): LocalChoices {
   const players: unknown[] = Array.isArray(saved?.players) ? saved.players : [];
   return {
     ...(isMode(saved?.mode) ? { mode: saved.mode } : {}),
+    ...(saved?.today === true ? { today: true } : {}),
+    ...(saved?.together === true ? { together: true } : {}),
+    ...(saved?.twoTeams === true ? { twoTeams: true } : {}),
+    ...(Array.isArray(saved?.extras) && saved.extras.length === 2 && saved.extras.every(Number.isFinite) ? { extras: saved.extras.map(Math.round) } : {}),
     players: players.map((p: any) => ({
+      ...parseSeat(p),
       ...(typeof p?.ship === 'string' ? { ship: p.ship } : {}),
-      ...(typeof p?.human === 'boolean' ? { human: p.human } : {}),
-      ...(isSkill(p?.skill) ? { skill: p.skill } : {}),
-      ...(Number.isFinite(p?.budget) ? { budget: p.budget } : {}),
+      ...(p?.target === true ? { target: true } : {}),
       ...(isShipSort(p?.sort) ? { sort: p.sort } : {}),
     })),
+    ...(Array.isArray(saved?.crowd) ? { crowd: saved.crowd.map(parseSeat) } : {}),
   };
 }
+
+/** (Budgets are whole numbers now, but one saved before that may not be.) */
+const parseSeat = (p: any): Partial<SeatChoice> => ({
+  ...(typeof p?.human === 'boolean' ? { human: p.human } : {}),
+  ...(isSkill(p?.skill) ? { skill: p.skill } : {}),
+  ...(Number.isFinite(p?.budget) ? { budget: Math.round(p.budget) } : {}),
+  ...(p?.side === 0 || p?.side === 1 ? { side: p.side } : {}),
+});
 
 /** The online seat this page last had, for when nothing can be saved. */
 let seat: { code: string; token: string } | null = null;

@@ -2,6 +2,7 @@
 // that smuggles HTML in from outside (imported tweaks, an online host's tweaks).
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
 import { readFile } from 'node:fs/promises';
 import { fromTweaks, loadConfig } from '../src/config.ts';
 import { ABILITY_DEFAULTS } from '../src/config-defaults.ts';
@@ -31,6 +32,18 @@ async function harmless(files: TweakFiles): Promise<string> {
   await loadConfig(tweakedReadJson(fsRead, files), (problems) => { found = problems; });
   return describeProblems(found);
 }
+
+test('a battle of the campaign to hold out in is said not to go with a convoy', async () => {
+  const { places } = JSON.parse(readFileSync('config/campaign.json', 'utf8')) as { places: { id: string; options: { guards?: object }[] }[] }, at = places.findIndex((p) => p.id === 'convoy');
+  const holdOut = places.flatMap((p) => p.options).map((o) => (o.guards as { holdOut?: object } | undefined)?.holdOut).find(Boolean);
+  assert.ok(holdOut);
+  Object.assign(places[at].options[0].guards!, { holdOut });
+  assert.match(await harmless({ 'config/campaign.json': { places } }), /guards\.holdOut does nothing with a convoy/);
+});
+
+test('a ship whose limpets are not said to do anything is reported', async () => {
+  assert.match(await harmless({ 'config/ships/bastion_carrier.json': { secondary: { drone: 'limpet' } } }), /bastion_carrier\.json: secondary\.limpet is missing/);
+});
 
 test('the shipped config passes its own checks', async () => {
   assert.equal(await harmless({}), '');
@@ -85,7 +98,7 @@ test('a mod can leave out what it does not change, or a whole file', async () =>
   assert.deepEqual(game.render.quality, { low: { ...shipped.game.render.quality.low, maxPixelRatio: 1 } });
   assert.deepEqual(game.ai, shipped.game.ai);
   assert.deepEqual(Object.keys(game), Object.keys(shipped.game), 'in the order of the shipped file');
-  for (const [kind, file] of [['sound', 'config/sound.json'], ['net', 'config/net.json'], ['teams', 'config/teams.json'], ['gauntlet', 'config/gauntlet.json']] as const) {
+  for (const [kind, file] of [['sound', 'config/sound.json'], ['net', 'config/net.json'], ['teams', 'config/teams.json'], ['gauntlet', 'config/gauntlet.json'], ['campaign', 'config/campaign.json']] as const) {
     const gone = async (path: string) => { if (path === file) throw new Error(`Could not load ${path} (404)`); return fsRead(path); };
     assert.deepEqual((await loadConfig(gone))[kind], shipped[kind], kind);
   }
@@ -116,6 +129,10 @@ test('a setting the game can do without stays out', async () => {
 
 test('a bad value is refused even where the shipped files have nothing to compare it with', async () => {
   await assert.rejects(load({ [GAME]: { asteroids: { count: ['few', 20] } } }), /asteroids\.count\[0\] must be a whole number, not "few"/);
+  // (Online play rounds budgets, so with a fraction a melee never started.)
+  for (const field of ['defaultBudget', 'meleeBudget', 'minBudget', 'maxBudget', 'budgetStep']) {
+    await assert.rejects(load({ 'config/teams.json': { [field]: 60.4 } }), new RegExp(`${field} must be a whole number, not 60\\.4`));
+  }
   await assert.rejects(load({ [SINGULARITY]: { secondary: { homing: 'yes' } } }), /secondary\.homing must be an object, not "yes"/);
   await assert.rejects(load({ [SINGULARITY]: { secondary: { type: 'summon', drone: 'dragon' } } }), /secondary\.drone must be "fighter", .* or "decoy", not "dragon"/);
   await assert.rejects(load({ [SINGULARITY]: { secondary: { type: 'laser' } } }), /secondary\.type must be "projectile", .*, not "laser"/);
@@ -131,6 +148,7 @@ test('a number the game cannot work with is refused', async () => {
   await assert.rejects(load({ [GAME]: { asteroids: { count: [10, 100000] } } }), /asteroids\.count\[1\] must be at most 500/);
   await assert.rejects(load({ [GAME]: { asteroids: { splitMinRadius: 0 } } }), /splitMinRadius must be at least 5/); // it froze the page
   await assert.rejects(load({ [TALON]: { mass: -6 } }), /mass must be more than 0, not -6/);
+  await assert.rejects(load({ 'config/ships/scrap_krusha.json': { secondary: { tether: { spin: { degPerSecond: -300 } } } } }), /degPerSecond must be more than 0, not -300/, 'or the claw would whirl for ever');
 });
 
 test('an ability whose numbers of shots multiply to far too many is refused', async () => {
@@ -170,11 +188,19 @@ test('a setting the game does not know is pointed out, but can be played with', 
 
 test('settings that contradict each other are pointed out, but can be played with', async () => {
   assert.equal(await harmless({ [GAME]: { asteroids: { minRadius: 50, count: [9, 3] } } }), `${GAME}: asteroids.minRadius (50) must not be more than asteroids.maxRadius (34)\n${GAME}: asteroids.count[0] (9) must not be more than asteroids.count[1] (3)`);
-  assert.match(await harmless({ 'config/net.json': { minInputDelayMs: 400 } }), /minInputDelayMs \(400\) must not be more than maxInputDelayMs \(300\)/);
+  assert.match(await harmless({ [GAME]: { match: { gate: { waitSeconds: 1 } } } }), /match\.gate\.openSeconds \(1\.5\) must not be more than match\.gate\.waitSeconds \(1\)/);
+  assert.match(await harmless({ [GAME]: { render: { camera: { maxViewHeight: 600 } } } }), /minViewHeight \(700\) must not be more than render\.camera\.maxViewHeight \(600\)/);
+  assert.match(await harmless({ 'config/net.json': { minInputDelayMs: 500 } }), /minInputDelayMs \(500\) must not be more than maxInputDelayMs \(400\)/);
   assert.match(await harmless({ [GAME]: { centralBody: { solarFlares: { interval: [9, 2] } } } }), /solarFlares\.interval\[0\] \(9\) must not be more than/);
   assert.equal(await harmless({ [GAME]: { hazardMultipliers: { _why: 0 } } }), '');
   for (const field of ['interval', 'firstInterval']) assert.match(await harmless({ [GAME]: { powerUps: { [field]: [9, 2] } } }), new RegExp(`powerUps\\.${field}\\[0\\] \\(9\\) must not be more than`));
   assert.match(await harmless({ [GAME]: { powerUps: { orbitRadii: [4, 3] } } }), /powerUps\.orbitRadii\[0\] \(4\) must not be more than/);
+  assert.equal(await harmless({ 'config/ships/nova_ascendant.json': { primary: { autoAim: false } } }), 'config/ships/nova_ascendant.json: primary.everyShot does nothing without autoAim');
+  assert.equal(await harmless({ 'config/ships/veiled_crescent.json': { primary: { chargeTime: 0, firesOnRelease: false } } }), 'config/ships/veiled_crescent.json: primary.glowRadius does nothing without chargeTime');
+  assert.equal(await harmless({ 'config/ships/concord_explorer.json': { primary: { damagePerSecond: 0 } } }), 'config/ships/concord_explorer.json: primary.trackArc does nothing without damagePerSecond, or with a trail');
+  const nova = 'config/ships/nova_ascendant.json';
+  assert.equal(await harmless({ [nova]: { secondary: { explode: { proximity: 300 } } } }), `${nova}: secondary.explode.proximity (300) must not be more than explode.radius (240); the rest does nothing`);
+  assert.equal(await harmless({ [nova]: { secondary: { fuse: true } } }), `${nova}: secondary.explode.proximity does nothing with a fuse`);
   // Power-ups that would be gone as they arrive, and one that does nothing.
   assert.match(await harmless({ [GAME]: { powerUps: { orbitRadii: [1, 3] } } }), /powerUps\.orbitRadii\[0\] \(1\) is so near the central body that a power-up can touch it/);
   assert.match(await harmless({ [GAME]: { powerUps: { radius: 400 } } }), /powerUps\.orbitRadii\[0\] .* can touch it/);
@@ -183,10 +209,13 @@ test('settings that contradict each other are pointed out, but can be played wit
   const kinds = [{ name: 'Rage', weight: 1, color: '#ff0000', damageMultiplier: 3 }];
   assert.equal(await harmless({ [GAME]: { powerUps: { kinds } } }), `${GAME}: powerUps.kinds[0] ("Rage") has multipliers that do nothing: they need seconds, how long they last`);
   assert.equal(await harmless({ [GAME]: { powerUps: { kinds: [{ ...kinds[0], seconds: 5 }, { name: 'Ward', weight: 1, color: '#ff0000', shieldSeconds: 3, thrustMultiplier: 2 }] } } }), '');
-  assert.equal(await harmless({ 'config/teams.json': { minBudget: 400 } }), 'config/teams.json: minBudget (400) must not be more than maxBudget (300)\nconfig/teams.json: minBudget (400) must not be more than defaultBudget (100)');
+  assert.equal(await harmless({ 'config/teams.json': { minBudget: 400 } }), 'config/teams.json: minBudget (400) must not be more than maxBudget (300)\nconfig/teams.json: minBudget (400) must not be more than defaultBudget (100)\nconfig/teams.json: minBudget (400) must not be more than meleeBudget (60)');
+  assert.equal(await harmless({ 'config/teams.json': { meleeBudget: 400 } }), 'config/teams.json: meleeBudget (400) must not be more than maxBudget (300)');
   const { gauntlet } = await load({}), [a, b] = gauntlet.upgrades, fight = gauntlet.fights[0];
   assert.equal(await harmless({ 'config/gauntlet.json': { fights: [{ ...fight, score: [20, 10] }], upgrades: [a, b, { ...b, id: a.id }] } }),
     'config/gauntlet.json: fights[0].score[0] (20) must not be more than fights[0].score[1] (10)\nconfig/gauntlet.json: upgrades[2].id is the same as upgrades[0].id, so the two share one limit');
+  const { multiply: _, ...bare } = a;
+  assert.equal(await harmless({ 'config/gauntlet.json': { upgrades: [b, bare, { ...bare, id: 'c', fit: {} }] } }), [1, 2].map((i) => `config/gauntlet.json: upgrades[${i}] ("${a.name}") does nothing, so it is never offered: it needs multiply or fit`).join('\n'));
 });
 
 test('a key that does nothing, or two things, is pointed out', async () => {
@@ -197,10 +226,11 @@ test('a key that does nothing, or two things, is pointed out', async () => {
     assert.match(await withKeys({ thrust: typed }), new RegExp(`thrust is "${typed}", .* mean "${meant}"`));
   }
   assert.match(await withKeys({ thrust: 'zzzzzz' }), /not the name of a key$/);
-  assert.equal(await withKeys({ thrust: 'ArrowUp' }), `${CONTROLS}: players[1].thrust is "ArrowUp", the same key as players[0].thrust`);
+  assert.equal(await withKeys({ thrust: 'KeyI' }), `${CONTROLS}: players[1].thrust is "KeyI", the same key as players[0].thrust`);
   assert.equal(await withKeys({ secondary: 'KeyF' }), `${CONTROLS}: players[0].secondary is "KeyF", the same key as players[0].primary`);
   assert.equal(await harmless({ [CONTROLS]: { mute: 'KeyT' } }), `${CONTROLS}: mode is "KeyT", the same key as mute`);
   assert.equal(await harmless({ [CONTROLS]: { mode: 'KeyR' } }), `${CONTROLS}: replay is "KeyR", the same key as mode`);
+  assert.equal(await harmless({ [CONTROLS]: { mute: 'F10' } }), `${CONTROLS}: settings is "F10", the same key as mute`);
   assert.equal(await withKeys({ thrust: 'NumpadAdd', down: 'F13', left: 'IntlBackslash', right: 'ControlRight', _was: 'Esc' }), '', 'real keys, and a note');
   assert.equal(await withKeys({ primary: 'MediaPause' }), '');
   for (const turbo of [5, true, ['KeyW'], {}, 'KeyF', 'Esc']) assert.equal(await withKeys({ turbo }), `${CONTROLS}: players[0].turbo is not a setting the game knows`, 'said once, and no working key is blamed');
@@ -214,8 +244,113 @@ test('a hull the game does not have is pointed out, but can be played with', asy
   assert.equal(await harmless({ [TALON]: { model: { type: 'toString' } } }), `${TALON}: model.type is "toString", which is not a hull the game has, so the ship looks like a fighter`);
 });
 
+test('a campaign has only whole amounts of metal and crew, and no more guards than a page can take', async () => {
+  const file = 'config/campaign.json', { campaign } = await load({}), [a] = campaign.places, [option] = a.options;
+  await assert.rejects(load({ [file]: { ark: { eachTurn: { metal: 2.5 } } } }), /ark\.eachTurn\.metal must be a whole number/);
+  await assert.rejects(load({ [file]: { start: { crew: 0.5 } } }), /start\.crew must be a whole number/);
+  await assert.rejects(load({ [file]: { blueprints: { upgrades: ['engine', 'engine'] } } }), /blueprints\.upgrades\[1\] is in the list twice/);
+  await assert.rejects(load({ [file]: { places: [{ ...a, options: [{ ...option, guards: { ...option.guards, ships: [1, 1e9] } }] }] } }), /guards\.ships\[1\]/);
+});
+
+test('campaign settings that can not go together are pointed out, but can be played with', async () => {
+  const { campaign } = await load({}), [a, b] = campaign.places, raiders = campaign.places.find((p) => p.id === 'raiders')!, [option] = a.options, file = 'config/campaign.json';
+  const odd = [{ ...a, where: [1, 0], options: [{ ...option, guards: { ...option.guards, score: [20, 10] } }] }, { ...b, id: a.id }, raiders];
+  // (Without the quests that speak of places and terrain, unless the tweak has quests.)
+  const list = campaign.quests.list.filter((q) => !q.chased);
+  const said = async (tweak: object, ...lines: string[]) => assert.equal(await harmless({ [file]: { quests: { list }, ...tweak } }), lines.map((line) => `${file}: ${line}`).join('\n'));
+  await said({ places: odd },
+    'places[0].where[0] (1) must not be more than places[0].where[1] (0)',
+    'places[0].options[0].guards.score[0] (20) must not be more than places[0].options[0].guards.score[1] (10)',
+    'places[1].id is the same as places[0].id, which is then used for both');
+  const twist = (id: string) => { const p = campaign.places.find((x) => x.id === id)!, [o] = p.options; return { ...p, options: [{ ...o, guards: { ...o.guards, ambush: true } }] }; };
+  await said({ places: [twist('station'), twist('convoy'), raiders] },
+    'places[0].options[0].guards.ambush does nothing with holdOut: a battle has one twist at a time',
+    'places[1].options[0].guards.ambush does nothing with a convoy: a battle has one twist at a time');
+  const convoy = campaign.places.find((x) => x.id === 'convoy')!, [stop] = convoy.options;
+  await said({ places: [twist('tug'), { ...convoy, options: [{ ...stop, guards: { ...stop.guards, tug: { falls: false } } }] }, raiders] },
+    'places[0].options[0].guards.ambush does nothing with tug: a battle has one twist at a time',
+    'places[1].options[0].guards.tug does nothing with a convoy: a battle has one twist at a time');
+  const { ambush: _, ...tugs } = twist('tug').options[0].guards, alone = (guards: object) => ({ places: [{ ...twist('tug'), options: [{ guards: { ...tugs, ...guards }, name: 'Go', gives: { metal: 1 } }] }, raiders] });
+  await said(alone({ tug: { falls: true } }), 'places[0].options[0].guards.tug.falls does nothing at a place, only in a quest');
+  const one = { duel: true, ships: [1, 1] };
+  await said(alone({ ...one, joins: true }), 'places[0].options[0].guards.joins needs a place without `moves`, `duel` and one ship ([1, 1]), and no `chance`, `same`, `holdOut`, `tug` or `convoy`, or it does nothing');
+  await said(alone({ ...one, lends: true }), 'places[0].options[0].guards.lends needs a place without `moves`, `duel` and one ship ([1, 1]), and no `holds`, `chance`, `same`, `joins`, `multiply`, `platforms`, `ambush`, `holdOut`, `tug` or `convoy`, or it does nothing');
+  const job = list.findIndex((q) => q.id === 'tow-job'), late = { holdOut: { seconds: 9, first: 0, every: 0 }, ambush: true };
+  await said({ quests: { list: list.map((q, i) => (i === job ? { ...q, steps: q.steps.map((s) => (s.fight ? { ...s, fight: { ...s.fight, guards: { ...s.fight.guards, ...late } } } : s)) } : q)) } },
+    `quests.list[${job}].steps[1].fight.guards.tug does nothing with holdOut: a battle has one twist at a time`,
+    `quests.list[${job}].steps[1].fight.guards.ambush does nothing with holdOut: a battle has one twist at a time`);
+  const reach = Math.max(campaign.tugs.line, campaign.tugs.radius + campaign.tugs.reach) + Math.max(...(await load({})).ships.map((s) => s.radius));
+  await said({ tugs: { ...campaign.tugs, snaps: reach } }, `tugs.snaps (${reach}) must be more than ${reach}, for this line, reach and radius and the biggest ship, or the line snaps as soon as it pulls`);
+  await said({ ambushes: { warning: 9 } }, `ambushes.warning (9) must not be more than ambushes.after (${campaign.ambushes.after})`);
+  const { places } = (await loadConfig(fsRead)).campaign, world = places.findIndex((p) => p.lastBattle?.rebels);
+  await said({ places: places.map((p, i) => (i === world ? { ...p, lastBattle: { rebels: { ...p.lastBattle!.rebels!, score: [20, 14] } } } : p)) }, `places[${world}].lastBattle.rebels.score[0] (20) must not be more than places[${world}].lastBattle.rebels.score[1] (14)`);
+  await said({ flagship: { escorts: { score: [9, 8] } } }, 'flagship.escorts.score[0] (9) must not be more than flagship.escorts.score[1] (8)');
+  await said({ dominion: ['nobody'], start: { ships: ['somebody'] }, flagship: { ship: 'ghost' } },
+    'start.ships[0] is "somebody", which is not a ship in the ship list',
+    'dominion[0] is "nobody", which is not a ship in the ship list',
+    'flagship.ship is "ghost", which is not a ship in the ship list');
+  await said({ places: [{ ...a, options: [{ ...option, guards: { ...option.guards, from: ['iron_swarm', 'raft'], same: true } }] }, b, raiders] },
+    'places[0].options[0].guards.same does nothing, as there is no option with guards before it',
+    'places[0].options[0].guards.from[1] is "raft", which is not a ship in the ship list');
+  await said({ raids: { by: 'mine' } }, 'raids.by is "mine", which is not a place with moves and guards, so no raiders come');
+  const [star, hole] = campaign.terrain, [, ...oneGate] = campaign.places;
+  await said({ terrain: [{ ...star, where: [1, 0] }, { ...hole, id: star.id }] }, 'terrain[0].where[0] (1) must not be more than terrain[0].where[1] (0)', 'terrain[1].id is the same as terrain[0].id, which is then used for both');
+  await said({ terrain: [{ ...hole, drifts: 1 }] }, 'terrain[0].drifts does nothing with blocks or leads: only what the ark can be in drifts');
+  await said({ places: oneGate }, 'places have 1 with `gate`, and a gate has two ends');
+  const [part] = campaign.refits;
+  await said({ refits: [part, part] }, `refits[1].id is the same as refits[0].id, which is then the only one of them`);
+  const [own] = campaign.improvements;
+  await said({ blueprints: { upgrades: ['engine', 'mass'] } });
+  await said({ improvements: [{ ...own, id: 'engine' }, own, own] },
+    'improvements[0].id is "engine", which another improvement has, and that one is then used for both',
+    'improvements[2].id is "automation", which another improvement has, and that one is then used for both');
+  const [duel, , boat] = campaign.quests.list, [go, , end] = duel.steps, quests = (...list: object[]) => ({ quests: { list } });
+  await said(quests(duel, { ...boat, id: duel.id }), 'quests.list[1].id is the same as quests.list[0].id, which is then used for both');
+  const [, wings] = campaign.quests.list, [fly] = wings.steps;
+  await said(quests({ ...wings, score: [28, 18] }), 'quests.list[0].score[0] (28) must not be more than quests.list[0].score[1] (18)');
+  await said(quests({ ...wings, steps: [{ ...go, go: { distance: [5, 2] } }] }), 'quests.list[0].steps[0].go.distance[0] (5) must not be more than quests.list[0].steps[0].go.distance[1] (2)');
+  await said(quests({ ...boat, steps: [{ text: '', track: { distance: [5, 2] } }] }), 'quests.list[0].steps[0].track.distance[0] (5) must not be more than quests.list[0].steps[0].track.distance[1] (2)');
+  await said(quests({ ...wings, steps: [{ ...fly, fight: { ...fly.fight!, guards: { ...fly.fight!.guards, score: [9, 8] } } }] }), 'quests.list[0].steps[0].fight.guards.score[0] (9) must not be more than quests.list[0].steps[0].fight.guards.score[1] (8)');
+  const several = (fly: string | undefined, score: number[]) => quests({ ...wings, steps: [{ text: '', fight: { name: '', guards: wings.steps[0].fight!.guards, ...(fly ? { fly } : {}), rounds: [{ score, skill: 'easy' }] } }] });
+  await said(several('first', [9, 8]), 'quests.list[0].steps[0].fight.rounds[0].score[0] (9) must not be more than quests.list[0].steps[0].fight.rounds[0].score[1] (8)');
+  await said(several(undefined, [8, 9]), 'quests.list[0].steps[0].fight.rounds needs fly to be "first", so the quest never comes up');
+  await said(quests({ ...duel, ship: 'raft' }), 'quests.list[0].ship is "raft", which is not a ship in the ship list, so the quest never comes up');
+  await said(quests({ ...boat, gives: { ship: true } }), 'quests.list[0].ship is missing, but the quest speaks of one, so it never comes up');
+  await said(quests({ ...duel, steps: [{ ...go, lend: 2 }, end, go] }),
+    'quests.list[0].steps[0] needs one of go, track, give, fight, lend, hold and choose, so the quest never comes up',
+    'quests.list[0].steps[1].choose ends the quest, so the steps after it are never played');
+  const egg = campaign.quests.list.find((q) => q.id === 'egg')!, to = (terrain: string) => quests({ ...egg, steps: [{ ...egg.steps[0], go: { distance: [2, 8], terrain } }] });
+  await said(quests({ ...egg, chased: { by: 'mine', every: 2 } }), 'quests.list[0].chased.by is "mine", which is not a place with moves and guards, so nobody comes');
+  await said(quests({ ...egg, chased: { by: 'convoy', every: 2 } }), 'quests.list[0].chased.by is "convoy", which is peaceful, so it never attacks the ark');
+  const from = (id: string) => ({ ...option, guards: { ...option.guards, from: ['hive_kraken', id] } });
+  await said({ places: [{ ...a, options: [from('krakn')] }, ...campaign.places.slice(1)] }, 'places[0].options[0].guards.from[1] is "krakn", which is not a ship in the ship list');
+  await said(quests({ ...duel, steps: [{ text: '', fight: { name: '', guards: from('krakn').guards } }] }), 'quests.list[0].steps[0].fight.guards.from[1] is "krakn", which is not a ship in the ship list');
+  const cargo = campaign.quests.list.find((q) => q.id === 'improbable-cargo')!;
+  await said({ quests: { list: [cargo], oddities: [] } }, 'quests.list[0].odd does nothing without quests.oddities');
+  await said(to('swamp'), 'quests.list[0].steps[0].go.terrain is "swamp", which is not in terrain, so the quest never comes up');
+  await said(to('star'), 'quests.list[0].steps[0].go.terrain is "star", which the ark can\'t enter');
+  await said(to('storm'), 'quests.list[0].steps[0].go.terrain is "storm", which drifts away from where the map marks it');
+  await said({ flagship: { escorts: { ...campaign.flagship.escorts, from: ['krakn'] } } }, 'flagship.escorts.from[0] is "krakn", which is not a ship in the ship list');
+  await said({ ark: { ship: 'raft' } }, 'ark.ship is "raft", which is not a ship in the ship list');
+});
+
+test('a signature that does not go with its ship is left out and pointed out, and the game can be played', async () => {
+  const file = 'config/campaign.json', one = { ship: 'talon_interceptor', name: 'Twins', description: 'Torpedoes in pairs', change: { secondary: { type: 'projectile', count: 2 } } };
+  const left = async (tweaks: TweakFiles, message: RegExp) => { assert.match(await harmless(tweaks), message); return (await load(tweaks)).campaign.signatures.length; };
+  assert.equal((await load({ [file]: { signatures: [one] } })).campaign.signatures.length, 1);
+  // The player gave the Talon a cloak in place of its torpedoes.
+  const cloak = { type: 'cloak', name: 'Cloak', energyCost: 6, color: '#88ffcc' }, talon = (await fsRead(TALON)).secondary;
+  assert.equal(await left({ [file]: { signatures: [one] }, [TALON]: { secondary: { ...Object.fromEntries(Object.keys(talon).map((k) => [k, null])), ...cloak } } }, /signatures\[\d+\] is for an ability of the type "projectile", and the ship has a secondary of the type "cloak", so there is none for it/), 0);
+  assert.equal(await left({ [file]: { signatures: [one, one] } }, /signatures\[1\]\.ship is the same as signatures\[0\]\.ship/), 1);
+  const other = (ship: string) => ({ [file]: { signatures: [{ ...one, ship }] } });
+  assert.equal(await left(other('talon_intercepter'), /signatures\[0\]\.ship is "talon_intercepter", which is not a ship.*did you mean "talon_interceptor"/), 0);
+  await loadConfig(tweakedReadJson(fsRead, other('raft')), (problems) => assert.fail(describeProblems(problems)));
+  assert.equal(await left({ [file]: { signatures: [{ ...one, change: { secondary: { type: 'projectile', count: -1 } } }] } }, /signatures\[0\] doesn't go with.*count/), 0);
+  assert.equal(await left({ [file]: { signatures: [{ ...one, change: { secondary: { type: 'projectile', count: 500, salvo: { count: 20, interval: 0.1 } } } }] } }, /signatures\[0\] doesn't go with.*shots/), 0);
+});
+
 test('a broken file is an error, even one the game can do without', async () => {
-  for (const file of ['config/sound.json', 'config/net.json', 'config/teams.json', 'config/gauntlet.json']) {
+  for (const file of ['config/sound.json', 'config/net.json', 'config/teams.json', 'config/gauntlet.json', 'config/campaign.json']) {
     const without = (message: string) => loadConfig(async (path) => { if (path === file) throw new Error(message); return fsRead(path); });
     await assert.rejects(without(`${file} is not valid JSON: oops`), /not valid JSON/);
     await without(`Could not load ${file} (404)`);
@@ -335,7 +470,7 @@ test('a number field cannot become a string of HTML', async () => {
   await assert.rejects(load({ [TALON]: { score: XSS } }), /talon_interceptor\.json: score must be a number/);
   await assert.rejects(load({ [TALON]: { energy: { max: XSS } } }), /energy\.max must be a number/);
   await assert.rejects(load({ 'config/game.json': { arena: { width: XSS } } }), /arena\.width must be a number/);
-  await assert.rejects(load({ 'config/teams.json': { maxBudget: XSS } }), /maxBudget must be a number/);
+  await assert.rejects(load({ 'config/teams.json': { maxBudget: XSS } }), /maxBudget must be a whole number/);
 });
 
 test('a new ship file is checked too', async () => {
@@ -348,6 +483,17 @@ test('a new ship file is checked too', async () => {
 test('a list of more ships than the picker has room for is refused before any is read', async () => {
   const ships = Array.from({ length: 5000 }, (_, i) => `ship_${i}`);
   await assert.rejects(load({ 'config/ships/index.json': { ships } }), /ships needs at most 300 in its list, not 5000/);
+});
+
+test('colors lose their transparency, which the 3D scene cannot draw, wherever they are', async () => {
+  const { game, ships } = await load({
+    [GAME]: { render: { playerColors: ['#4fd1ff80', '#f75c'] }, powerUps: { kinds: [{ name: '#beef', weight: 1, color: '#ff0000ff', shieldSeconds: 3 }] } },
+    [TALON]: { model: { color: '#12345678' }, primary: { color: '#abcd' } },
+  });
+  assert.deepEqual(game.render.playerColors, ['#4fd1ff', '#f75']);
+  assert.deepEqual(game.powerUps.kinds.map(({ name, color }) => [name, color]), [['#beef', '#ff0000']], 'only colors');
+  const talon = ships.find((s) => s.id === 'talon_interceptor')!;
+  assert.deepEqual([talon.model.color, talon.primary!.color], ['#123456', '#abc']);
 });
 
 test('colors must be #hex', async () => {
@@ -413,4 +559,11 @@ test('an error report leaves out names typed as keys, and only the typed part of
   // Text that is also in the message's own words: the quote at its end is what was typed.
   const [first] = Object.keys((await fsRead('config/sound.json') as { sounds: Record<string, unknown> }).sounds);
   assert.match(await report({ 'config/sound.json': { sounds: { [first]: { wave: ' or ' } } } }), / or "[a-z]+", not \(typed text\)$|, not \(typed text\)$/m);
+});
+
+test('limits set on one field count, on top of those of its type', () => {
+  const root: Schema = { definitions: { Count: { type: 'integer', minimum: 0 } }, type: 'object', properties: { shots: { $ref: '#/definitions/Count', minimum: 3, maximum: 9 }, any: { $ref: '#/definitions/Count' } } };
+  const wrong = (value: unknown) => checkValue(value, root, 'f.json').length;
+  assert.deepEqual([{ shots: 2 }, { shots: 10 }, { shots: 3.5 }, { any: -1 }].map(wrong), [1, 1, 1, 1]);
+  assert.deepEqual([{ shots: 3 }, { shots: 9 }, { any: 0 }, { any: 10 }].map(wrong), [0, 0, 0, 0]);
 });

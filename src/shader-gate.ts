@@ -2,7 +2,7 @@
 // ANGLE and Direct3D) a few hundred milliseconds. three.js builds one the
 // first time something with a new material is drawn, in the middle of that
 // frame, so the first explosion or ability effect of a fight froze the game,
-// and online it stalled the other player too (lockstep waits for both).
+// and online a host's stalled the guest too (which plays only what the host has).
 //
 // The ShaderGate builds the shaders of anything new before the frame is
 // drawn, and keeps it out of the picture until they are ready. Where the

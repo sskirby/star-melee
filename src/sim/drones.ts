@@ -1,44 +1,74 @@
 // Drones: flying, fighting, latching on, coming home and docking.
 
-import { angleOf, times, toRadians, turned, turnIn, type Radians } from '../angles.ts';
+import { QUARTER_TURN, angleOf, normAngle, times, toRadians, turned, turnIn, type Radians } from '../angles.ts';
 import { aimAgainstDrift, courseOf, setCourse, speedOf, speedToward, turnToward } from '../motion.ts';
-import { afterTurns, isCloaked } from './common.ts';
+import { LATCHING, afterTurns, isCloaked, isLoose, isNew } from './common.ts';
+import { paceOf } from './fields.ts';
 import { spawnProjectile } from './projectiles.ts';
-import { damageShip } from './damage.ts';
+import { damageShip, isGuarded } from './damage.ts';
 import { cos, hypot, sin } from '../trig.ts';
 import { clamp } from '../util.ts';
 import type { World } from '../sim.ts';
-import type { Drone, Point, Ship, Target } from '../entities.ts';
+import type { Drone, Point, Projectile, Ship, SolidBody, Target } from '../entities.ts';
 
 /** How fast a fighter's bolt leaves it, on top of the fighter's own speed. */
 const FIGHTER_BOLT_SPEED = 600;
 /** How long that bolt lasts, in seconds. */
 const FIGHTER_BOLT_LIFETIME = 0.6;
+/** Room that a fighter on guard leaves between itself and the central body as it turns away from it. */
+const TURN_AWAY_ROOM = 12;
 /** A fighter shoots at a target nearer than this, if the bolt can reach it. */
 const FIGHTER_RANGE = 320;
+/** What flies home to its mothership, or round it, does this many times its speed, if that is faster than its own. */
+const HOME_SPEED = 1.3;
+/** To whoever chooses a target, a decoy is this many times as far away as it really is. */
+const DECOY_LOUDNESS = 0.5;
 /** Room a drone leaves between itself and the central body when it flies round it on its way home: little enough to touch a ship right beside the body as it passes. */
 const ROUND_BODY_ROOM = 25;
 
 /**
- * The enemy a seeker goes for: the enemy ship nearest to it, unless a decoy
- * is louder. Decoys count as half their real distance away. Distances are
- * measured from `from`: the seeker itself (a homing shot, a fighter), or the
- * `owner` ship when it is the pilot choosing where to aim.
+ * The enemy that somebody who only looks would aim at, a pilot or a shot as it banks: the enemy ship, or transport of a convoy,
+ * nearest to `from`, unless a decoy is louder. Decoys count as half their real distance away.
+ * (What steers itself is fooled more easily: see `quarryOf`.)
  */
 export function lureOf(world: World, owner: Ship, from: Point = owner): Target | null {
   let best: Target | null = world.enemyOf(owner, from);
   let bestD = best && !isCloaked(best) ? world.arena.distance(from, best) : Infinity;
   for (const d of world.drones) {
-    if (!d.alive || d.type !== 'decoy' || d.owner.player === owner.player) continue;
-    const dd = world.arena.distance(from, d) * 0.5;
+    if (!d.alive || d.type !== 'decoy' || d.owner.side === owner.side || isNew(world, d)) continue; // (one launched in these very turns, the ship that comes first would not see, and the next would)
+    const dd = world.arena.distance(from, d) * DECOY_LOUDNESS;
     if (dd < bestD) { bestD = dd; best = d; }
+  }
+  // (A platform is no lure: it is not what the fight is about.)
+  for (const t of world.transports) {
+    const d = world.arena.distance(from, t);
+    if (t.alive && t.side !== owner.side && d < bestD) { bestD = d; best = t; }
   }
   return best;
 }
 
-/** Does this drone fly at whatever looks nearest, so that a decoy can draw it off? A boarding party or a leech goes for the ship itself, and one on its way home for nobody. */
+/**
+ * The enemy that something which steers itself (a homing shot, a mine that chases, a drone) goes for: as `lureOf`, but never a
+ * ship that has a decoy out, however far off that is. (The choice is among the decoys and the ships without one, so that another
+ * enemy close by still counts, and nothing turns back and forth between two ships whose decoys are elsewhere.)
+ * `shipsOnly` is for what does nothing to the transports of a convoy.
+ */
+export function quarryOf(world: World, owner: Ship, from: Point, shipsOnly = false): Target | null {
+  const decoys = world.drones.filter((d) => d.alive && d.type === 'decoy' && d.owner.side !== owner.side && !isNew(world, d));
+  if (!decoys.length) return shipsOnly ? world.enemyOf(owner, from) : lureOf(world, owner, from);
+  let best: Target = decoys[0], bestD = Infinity;
+  const consider = (t: Target, distance: number) => { if (distance < bestD) { bestD = distance; best = t; } };
+  for (const d of decoys) consider(d, world.arena.distance(from, d) * DECOY_LOUDNESS);
+  for (const s of world.ships) {
+    if (s.alive && s.side !== owner.side && !isCloaked(s) && !decoys.some((d) => d.owner === s)) consider(s, world.arena.distance(from, s));
+  }
+  if (!shipsOnly) for (const t of world.transports) if (t.alive && t.side !== owner.side) consider(t, world.arena.distance(from, t));
+  return best;
+}
+
+/** Can a decoy draw this drone off? Not one that has latched on already, is on its way home, or is a decoy itself. */
 export function chasesDecoys(d: Drone): boolean {
-  return !d.returning && (d.type === 'fighter' || d.type === 'swarmer');
+  return !d.returning && !d.attached && d.type !== 'decoy';
 }
 
 export function updateDrone(world: World, d: Drone): void {
@@ -47,7 +77,7 @@ export function updateDrone(world: World, d: Drone): void {
   if (!d.owner.alive) { killDrone(world, d, false); return; }
   if (d.life <= 0) {
     // Crewed drones fly home when their time is up; the rest just expire.
-    if (!d.ab.crewFromShip) { killDrone(world, d, false); return; }
+    if (!d.ab.crewFromShip) { killDrone(world, d, false, LATCHING.has(d.type) && !d.attached && !d.returning); return; }
     if (d.attached) goHome(world, d, d.attached);
     d.returning = true;
   }
@@ -66,20 +96,50 @@ export function updateDrone(world: World, d: Drone): void {
   fly(world, d);
 }
 
+/** How far in from where it touched the hull a drone latches on, as a share of the way out from the ship's middle. */
+const LATCHED_AT = 0.8;
+/** Latch on to the hull here. */
+export function latchTo(world: World, d: Drone, s: Ship): void {
+  d.offX = world.arena.dx(s, d) * LATCHED_AT; d.offY = world.arena.dy(s, d) * LATCHED_AT;
+  if (s.flagship) [d.offX, d.offY] = rotated(d.offX, d.offY, s.angle, -1);
+}
+
+/** A limpet's work is done as it touches a hull: it becomes a part of that ship, whatever happens to the one that sent it. A shield, or a hull that is full of them, throws it off. */
+export function clampOn(world: World, d: Drone, s: Ship): void {
+  const does = d.ab.limpet, on = s.limpets ?? [];
+  if (!does || isGuarded(s) || on.length >= does.most) { killDrone(world, d, false); return; }
+  const [x, y] = rotated(world.arena.dx(s, d) * LATCHED_AT, world.arena.dy(s, d) * LATCHED_AT, s.angle, -1);
+  s.limpets = [...on, { id: d.id, does, x, y, r: d.r, player: d.owner.player, hull: (d.launcher ?? d.owner).cfg.model.color }];
+  d.alive = false;
+  world.emit({ type: 'impact', id: s.id, x: d.x, y: d.y, color: d.color });
+}
+
+/** Turned by an angle, or back by it (`way` -1). */
+const rotated = (x: number, y: number, angle: Radians, way = 1): [number, number] => { const c = cos(angle), n = sin(angle) * way; return [x * c - y * n, x * n + y * c]; };
+
+/** Where it is on the hull, from the ship's middle. A flagship is so long that it takes along what is on it as it turns. */
+const placeOn = (d: Drone, t: Ship): [number, number] => (t.flagship ? rotated(d.offX!, d.offY!, t.angle) : [d.offX!, d.offY!]);
+
 /** Stay where it latched on to the hull, moving with the ship. */
 function ride(world: World, d: Drone, t: Ship): void {
-  world.arena.place(d, t.x + d.offX!, t.y + d.offY!);
+  const [x, y] = placeOn(d, t);
+  world.arena.place(d, t.x + x, t.y + y);
   d.vx = t.vx; d.vy = t.vy;
 }
 
-/** A latched boarder fights through the enemy's decks, then goes home with whoever is left (at once, if the ship blows up). */
+/** A latched boarder fights through the enemy's decks, then goes home with whoever is left (at once, if the ship blows up), and with those it took captive. */
 function board(world: World, d: Drone, t: Ship): void {
   if (!t.alive) { goHome(world, d, t); return; }
   const dt = world.dt;
   ride(world, d, t);
   d.acc += d.ab.crewPerSecond * dt;
   const whole = Math.floor(d.acc);
-  if (whole > 0) { d.acc -= whole; damageShip(world, t, whole, d.x, d.y); }
+  if (whole > 0) {
+    const before = t.crew;
+    d.acc -= whole;
+    damageShip(world, t, whole, d.x, d.y, null, undefined, true);
+    if (d.ab.captives && t.crew < before) d.captives = (d.captives ?? 0) + before - t.crew;
+  }
   d.drain -= dt;
   if (d.drain <= 0) goHome(world, d, t);
 }
@@ -92,15 +152,21 @@ function goHome(world: World, d: Drone, t: Ship): void {
 /** Come off the hull it latched on to, and push clear so it isn't still touching it. */
 function letGo(world: World, d: Drone, t: Ship): void {
   d.attached = null;
-  const off = t.r + d.r + 6;
-  let away = angleOf(d.offX!, d.offY!);
+  const [x, y] = placeOn(d, t), off = (t.flagship ? Math.max(t.r, hypot(x, y) / LATCHED_AT) : t.r) + d.r + 6;
+  let away = angleOf(x, y);
   world.arena.placeFrom(d, t, away, off);
-  // With the central body nearer than the drone's turning circle is wide, off the side away from it instead.
-  if (world.arena.touching(d, world.centralBody, (2 * d.ab.speed) / Math.max(1e-6, toRadians(d.ab.turnRate)))) {
-    away = world.arena.bearing(world.centralBody, t);
+  // With the central body or a singularity nearer than the drone's turning circle is wide, off the side away from it instead.
+  const circle = (2 * d.ab.speed) / Math.max(1e-6, toRadians(d.ab.turnRate)), near = nearestFirst(world, d).filter((b) => world.arena.touching(d, b, circle));
+  if (near.length) {
+    // (Between two of them, off whichever side has the most room: straight away from one can be straight into the other. Where that is about the same, on the side nearer home.)
+    const ways = near.map((b) => world.arena.bearing(b, t));
+    if (near.length > 1) ways.push(turned(ways[0], QUARTER_TURN), turned(ways[0], times(QUARTER_TURN, -1)));
+    const home = world.arena.bearing(t, d.owner), fromHome = (way: Radians) => Math.abs(normAngle(way - home));
+    const room = (way: Radians) => { const at = world.arena.pointFrom(t, way, off); return Math.min(...near.map((b) => world.arena.distance(at, b) - b.r)); };
+    away = ways.sort((a, b) => fromHome(a) - fromHome(b)).reduce((best, way) => (room(way) > room(best) + d.r ? way : best));
     world.arena.placeFrom(d, t, away, off);
-    setCourse(d, away, d.ab.speed);
   }
+  setCourse(d, away, d.ab.speed);
 }
 
 /** A latched leech drains the enemy's energy until its time runs out. */
@@ -114,56 +180,113 @@ function leech(world: World, d: Drone, t: Ship): void {
 /** Free flight: steer for the target (a fighter circles it and shoots), at the drone's own speed. */
 function fly(world: World, d: Drone): void {
   const dt = world.dt;
-  const target = d.type === 'leech' || d.type === 'boarder' ? world.enemyOf(d.owner, d) : lureOf(world, d.owner, d);
+  if (d.type === 'fighter' && d.owner.recalled) { guard(world, d); return; }
+  const target = quarryOf(world, d.owner, d, LATCHING.has(d.type) && d.type !== 'swarmer');
   let heading = courseOf(d);
   if (target && !isCloaked(target)) {
     let tx = world.arena.dx(d, target), ty = world.arena.dy(d, target);
-    if (d.type === 'fighter') {
-      // Circle the target at a short distance rather than ramming it.
-      const dist = hypot(tx, ty);
-      const orbit = 110 + target.r;
-      if (dist < orbit * 1.5) { const s = d.side; const nx = -ty * s, ny = tx * s; tx = nx; ty = ny; }
-    }
+    if (d.type === 'fighter') [tx, ty] = circling(d, target, tx, ty);
     heading = turnToward(heading, angleOf(tx, ty), turnIn(d.ab.turnRate, dt));
 
-    if (d.type === 'fighter') {
-      d.fireCd -= dt;
-      const ax = world.arena.dx(d, target), ay = world.arena.dy(d, target);
-      const angle = aimAgainstDrift(ax, ay, d.vx, d.vy, FIGHTER_BOLT_SPEED);
-      if (d.fireCd <= 0 && boltReaches(d, target, ax, ay, angle)) {
-        d.fireCd = d.ab.fireCooldown;
-        spawnProjectile(world, d.owner, {
-          x: d.x, y: d.y, angle, speed: FIGHTER_BOLT_SPEED, vx: d.vx, vy: d.vy,
-          ab: { damage: d.ab.damage, radius: 2.5, lifetime: FIGHTER_BOLT_LIFETIME, color: d.ab.color, look: 'bolt', gravity: false, mass: 0 },
-          noFriendly: true,
-        });
-      }
-    }
+    if (d.type === 'fighter') { d.fireCd -= dt; shootAt(world, d, target); }
   }
   setCourse(d, heading, d.ab.speed);
   d.angle = heading;
   world.integrate(d, false);
 }
 
+/** Which way a fighter flies round what is (tx, ty) away: it circles it at a short distance rather than ramming it. */
+function circling(d: Drone, round: Target, tx: number, ty: number): [number, number] {
+  return hypot(tx, ty) < (110 + round.r) * 1.5 ? [-ty * d.orbitWay, tx * d.orbitWay] : [tx, ty];
+}
+
+/** Fire a fighter's bolt at a target in range, if its gun is ready. `lead`: ahead of the target, to where it will be. */
+function shootAt(world: World, d: Drone, target: Target | Projectile, lead = false): void {
+  const ax = world.arena.dx(d, target), ay = world.arena.dy(d, target);
+  const pace = paceOf(world, target), vx = target.vx * pace, vy = target.vy * pace;
+  const angle = lead ? aimAgainstDrift(ax, ay, d.vx - vx, d.vy - vy, FIGHTER_BOLT_SPEED) : aimAgainstDrift(ax, ay, d.vx, d.vy, FIGHTER_BOLT_SPEED);
+  if (d.fireCd > 0 || !boltReaches(d, { r: target.r, vx, vy }, ax, ay, angle)) return;
+  d.fireCd = d.ab.fireCooldown;
+  spawnProjectile(world, d.owner, {
+    x: d.x, y: d.y, angle, speed: FIGHTER_BOLT_SPEED, vx: d.vx, vy: d.vy,
+    ab: { damage: d.ab.damage, radius: 2.5, lifetime: FIGHTER_BOLT_LIFETIME, color: d.ab.color, look: 'bolt', gravity: false, mass: 0 },
+    noFriendly: true,
+  });
+}
+
+/** The way to turn, away from the central body or a singularity, if this is the last moment at which that keeps the drone clear of it. Null if there is no hurry yet. */
+function clearOfBody(world: World, d: Drone, speed: number): Radians | null {
+  const { arena } = world, course = courseOf(d), circle = speed / Math.max(1e-6, toRadians(d.ab.turnRate));
+  for (const body of nearestFirst(world, d)) {
+    const bx = arena.dx(d, body), by = arena.dy(d, body);
+    // The circle that it flies as it turns away as hard as it can: does that pass the body?
+    const away = cos(course) * by - sin(course) * bx > 0 ? -1 : 1;
+    const cx = -sin(course) * circle * away, cy = cos(course) * circle * away;
+    if (hypot(bx - cx, by - cy) <= circle + body.r + d.r + TURN_AWAY_ROOM) return turned(course, times(turnIn(d.ab.turnRate, world.dt), away));
+  }
+  return null;
+}
+
+/** A fighter called back circles its mothership, and shoots at what comes near: missiles and drones before ships. */
+function guard(world: World, d: Drone): void {
+  const { arena } = world, home = d.owner;
+  d.fireCd -= world.dt;
+  const [tx, ty] = circling(d, home, arena.dx(d, home), arena.dy(d, home));
+  // (Fast enough to keep up with its mothership.)
+  const speed = Math.max(d.ab.speed, speedOf(home) * HOME_SPEED), turn = turnIn(d.ab.turnRate, world.dt);
+  const heading = clearOfBody(world, d, speed) ?? turnToward(courseOf(d), roundBodies(world, d, tx, ty), turn);
+  const threat = nearestThreat(world, d) ?? quarryOf(world, home, d);
+  if (threat && !isCloaked(threat)) shootAt(world, d, threat, true);
+  setCourse(d, heading, speed);
+  d.angle = heading;
+  world.integrate(d, false);
+}
+
+/** The enemy missile or drone nearest to this fighter, of those that it can shoot down and that are up to something. */
+function nearestThreat(world: World, d: Drone): Target | Projectile | null {
+  let best: Target | Projectile | null = null, bestD = FIGHTER_RANGE;
+  const consider = (t: Drone | Projectile) => {
+    const distance = world.arena.distance(d, t);
+    if (t.owner.side !== d.owner.side && distance < bestD) { bestD = distance; best = t; }
+  };
+  for (const p of world.projectiles) if (isLoose(p) && (p.shootable || p.stoppedByShots)) consider(p);
+  for (const e of world.drones) if (e.alive && !e.returning && e.type !== 'decoy') consider(e);
+  return best;
+}
+
 /** Is the target, (ax, ay) away, in range of a bolt fired at `angle`, and not drawing away too fast for it to get there in its lifetime? */
-function boltReaches(d: Drone, target: Target, ax: number, ay: number, angle: Radians): boolean {
+function boltReaches(d: Drone, target: Pick<Target, 'r' | 'vx' | 'vy'>, ax: number, ay: number, angle: Radians): boolean {
   const distance = hypot(ax, ay);
   if (distance >= FIGHTER_RANGE) return false;
   const vx = d.vx + cos(angle) * FIGHTER_BOLT_SPEED - target.vx, vy = d.vy + sin(angle) * FIGHTER_BOLT_SPEED - target.vy;
   return distance - target.r <= speedToward(vx, vy, ax, ay, Math.max(distance, 1)) * FIGHTER_BOLT_LIFETIME;
 }
 
-/** Which way to fly to something (tx, ty) away: straight there, or past the edge of the central body if that is in between. */
-function roundCentralBody(world: World, d: Drone, tx: number, ty: number): Radians {
-  const body = world.centralBody;
+/** The central body and the singularities, the nearest first. */
+const nearestFirst = (world: World, d: Drone): SolidBody[] => world.solidBodies().sort((a, b) => world.arena.distance(d, a) - a.r - world.arena.distance(d, b) + b.r);
+
+/** Which way to fly to something (tx, ty) away: straight there, or past the edge of the central body or a singularity if that is in between. */
+function roundBodies(world: World, d: Drone, tx: number, ty: number): Radians {
+  const straight = angleOf(tx, ty), bodies = nearestFirst(world, d).map((body) => edgesOf(world, d, tx, ty, body));
+  const first = bodies.find((b) => b.between);
+  if (!first) return straight;
+  // Past the side of the first in the way that the way there passes, unless another is there: then past the edge nearest to it that is clear of them all.
+  const off = (way: Radians, from: Radians) => Math.abs(normAngle(way - from));
+  const clear = (way: Radians) => bodies.every((b) => b.beyond || off(way, b.middle) >= b.aside - 1e-6);
+  const ways = [first.past, ...bodies.flatMap((b) => [turned(b.middle, b.aside), turned(b.middle, times(b.aside, -1))]).sort((a, b) => off(a, straight) - off(b, straight))];
+  return ways.find(clear) ?? first.past;
+}
+
+/** How this body lies to a drone on its way to something (tx, ty) away: whether it is in between or beyond that, which way its middle is, how far aside of that its edge, and the way past the nearer edge. */
+function edgesOf(world: World, d: Drone, tx: number, ty: number, body: SolidBody) {
   const bx = world.arena.dx(d, body), by = world.arena.dy(d, body);
   const along = clamp((bx * tx + by * ty) / Math.max(1e-6, tx * tx + ty * ty), 0, 1);
-  if (along === 0) return angleOf(tx, ty); // it is behind us
   const room = body.r + d.r + ROUND_BODY_ROOM;
-  if (hypot(bx - tx * along, by - ty * along) >= room) return angleOf(tx, ty);
+  // (At along 0 it is behind us.)
+  const between = along > 0 && hypot(bx - tx * along, by - ty * along) < room, beyond = hypot(bx, by) - room > hypot(tx, ty);
   // Along the line that just touches a circle of that size round the body, on the side the way there passes.
-  const aside = angleOf(Math.sqrt(Math.max(0, bx * bx + by * by - room * room)), room);
-  return turned(angleOf(bx, by), times(aside, bx * ty - by * tx >= 0 ? 1 : -1));
+  const middle = angleOf(bx, by), aside = angleOf(Math.sqrt(Math.max(0, bx * bx + by * by - room * room)), room);
+  return { between, beyond, middle, aside, past: turned(middle, times(aside, bx * ty - by * tx >= 0 ? 1 : -1)) };
 }
 
 /** Head back to the mothership and dock on contact, returning the crew that came off a ship. */
@@ -175,22 +298,26 @@ export function flyHome(world: World, d: Drone): void {
     afterTurns(world, () => { if (home.alive) dock(world, d); }, 2);
     return;
   }
-  const heading = turnToward(courseOf(d), roundCentralBody(world, d, tx, ty), turnIn(d.ab.turnRate, dt));
   // Fast enough to catch a mothership that is running away.
-  setCourse(d, heading, Math.max(d.ab.speed, speedOf(home) * 1.3));
+  const speed = Math.max(d.ab.speed, speedOf(home) * HOME_SPEED);
+  // (One that was on guard may have been circling close by the central body.)
+  const heading = (home.recalled ? clearOfBody(world, d, speed) : null) ?? turnToward(courseOf(d), roundBodies(world, d, tx, ty), turnIn(d.ab.turnRate, dt));
+  setCourse(d, heading, speed);
   d.angle = heading;
   world.integrate(d, false);
 }
 
 export function dock(world: World, d: Drone): void {
   const s = d.owner;
-  const crew = d.ab.crewFromShip ? Math.max(0, Math.round(d.crew)) : 0;
+  const crew = (d.ab.crewFromShip ? Math.max(0, Math.round(d.crew)) : 0) + (d.captives ?? 0);
   s.crew = Math.min(s.crewMax, s.crew + crew);
   d.alive = false;
   world.emit({ type: 'dock', id: s.id, x: d.x, y: d.y, crew, color: d.color });
 }
 
-export function killDrone(world: World, d: Drone, violent: boolean): void {
+/** `spent`: its time ran out before it got to do anything. */
+export function killDrone(world: World, d: Drone, violent: boolean, spent = false): void {
   d.alive = false;
-  world.emit({ type: violent ? 'explosion' : 'fizzle', x: d.x, y: d.y, size: 20, color: d.color, debris: true, what: 'drone' });
+  if (violent) world.turns?.wrecks.add(d);
+  world.emit({ type: violent ? 'explosion' : 'fizzle', x: d.x, y: d.y, size: 20, color: d.color, debris: true, what: 'drone', ...(spent && { spent }) });
 }

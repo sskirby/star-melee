@@ -1,10 +1,13 @@
 {
   "players": [
     { "thrust": "KeyW", "down": "KeyS", "left": "KeyA", "right": "KeyD", "primary": "KeyF", "secondary": "KeyG" },
-    { "thrust": "ArrowUp", "down": "ArrowDown", "left": "ArrowLeft", "right": "ArrowRight", "primary": "Period", "secondary": "Slash" }
+    { "thrust": "KeyI", "down": "KeyK", "left": "KeyJ", "right": "KeyL", "primary": "Semicolon", "secondary": "Quote" }
   ],
   "pause": "Escape",
   "mute": "KeyM",
   "mode": "KeyT",
-  "replay": "KeyR"
+  "replay": "KeyR",
+  "ark": "KeyE",
+  "retreat": "KeyQ",
+  "settings": "F10"
 }

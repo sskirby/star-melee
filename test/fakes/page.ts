@@ -12,19 +12,21 @@ class Target {
   }
   removeEventListener(type: string, listener: (e: unknown) => void): void { this.listeners.get(type)?.delete(listener); }
   send<E extends object>(type: string, event?: E): E & { defaultPrevented: boolean } {
-    const e = { type, target: this, defaultPrevented: false, preventDefault() { this.defaultPrevented = true; }, ...event! };
-    for (const listener of [...this.listeners.get(type) ?? []]) listener(e);
+    const e = { type, target: this, defaultPrevented: false, preventDefault() { this.defaultPrevented = true; }, stopped: false, stopImmediatePropagation() { this.stopped = true; }, ...event! };
+    for (const listener of [...this.listeners.get(type) ?? []]) if (!e.stopped) listener(e);
     return e;
   }
 }
 
-class Media extends Target { matches = false; }
+class Media extends Target { matches: boolean; constructor(matches: boolean) { super(); this.matches = matches; } }
 
 class PageWindow extends Target {
   innerWidth = 1400;
   innerHeight = 900;
   devicePixelRatio = 1;
-  matchMedia = () => new Media();
+  /** A phone or tablet, rather than something with a mouse. */
+  touch = false;
+  matchMedia = (query: string) => new Media(this.touch && (query === '(pointer: coarse)' || (query === '(pointer: coarse) and (max-height: 500px)' && this.innerHeight <= 500)));
 }
 
 /** The two elements of index.html that the Game itself looks for. */
@@ -36,7 +38,7 @@ class PageElement extends Target {
 }
 
 class PageDocument extends Target {
-  title = 'Kirby Melee';
+  title = 'Star Melee';
   visibilityState = 'visible';
   fullscreenEnabled = false;
   body = new PageElement();
@@ -75,14 +77,15 @@ function memory(saved: Record<string, string>) {
   };
 }
 
-/** Go to a new page, in place of the one before. `saved`: what the browser remembers (localStorage). */
-export function newPage(saved: Record<string, string> = {}) {
+/** Go to a new page, in place of the one before. `saved`: what the browser remembers (localStorage). `userAgent`: what it calls itself. `printed`: what it says is on the keys, if it can. */
+export function newPage(saved: Record<string, string> = {}, userAgent = 'Node', touch = false, printed?: Record<string, string>) {
   const location = new PageLocation();
   const page = {
     window: new PageWindow(), document: new PageDocument(), localStorage: memory(saved), sessionStorage: memory({}), location,
     history: { state: null, replaceState(_state: unknown, _title: string, to: string) { location.url = new URL(to, location.url); } },
   };
-  const globals = { ...page, navigator: { userAgent: 'Node', language: 'en' }, Worker: IdleWorker };
+  page.window.touch = touch;
+  const globals = { ...page, navigator: { userAgent, language: 'en', ...(printed && { keyboard: { getLayoutMap: async () => new Map(Object.entries(printed)) } }) }, Worker: IdleWorker };
   for (const [name, value] of Object.entries(globals)) Object.defineProperty(globalThis, name, { value, configurable: true, writable: true });
   // Nothing here is one of these, but the game asks.
   for (const name of ['HTMLElement', 'HTMLButtonElement', 'HTMLInputElement', 'HTMLSelectElement', 'HTMLTextAreaElement']) Object.assign(globalThis, { [name]: class {} });

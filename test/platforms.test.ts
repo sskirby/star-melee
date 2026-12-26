@@ -1,0 +1,382 @@
+// The beam platforms that guard the Dominion's planets in the campaign (src/sim/platforms.ts): how they circle, aim and fire,
+// what hurts them, and what they leave alone.
+import { test } from 'node:test';
+import assert from 'node:assert/strict';
+import { AIPilot } from '../src/ai.ts';
+import { degrees, radians } from '../src/angles.ts';
+import { Campaign } from '../src/campaign.ts';
+import { hexInfo } from '../src/campaign-words.ts';
+import { loadConfig } from '../src/config.ts';
+import { hashWorld, loadWorld, saveWorld } from '../src/netstate.ts';
+import { World } from '../src/sim.ts';
+import { isAimedAt } from '../src/sim/platforms.ts';
+import { trackedTarget } from '../src/sim/beams.ts';
+import { goOff } from '../src/sim/projectiles.ts';
+import { damage, together } from '../src/sim/damage.ts';
+import { battleTheme } from '../src/terrain.ts';
+import { byId, hold, run, weightless, seated } from './arena.ts';
+import { worldOf } from './campaign-player.ts';
+import { ability, readJson } from './helpers.ts';
+import type { BeamAbility, ChannelAbility, PlatformConfig, ShipConfig } from '../src/types.ts';
+
+const { game, ships, campaign, gauntlet: { upgrades } } = await loadConfig(readJson);
+const shipped = campaign.platforms;
+
+/** Two ships that do nothing, and one platform of the second one's side at the right of the planet, which stays there and is ready to aim. */
+function guarded({ spec = {}, a = byId('iron_swarm'), b = byId('chrome_raider'), count = 1 }: { spec?: Partial<PlatformConfig>; a?: ShipConfig; b?: ShipConfig; count?: number } = {}) {
+  const w = new World(weightless, [a, b], { seed: 2, platforms: { side: 1, count, spec: { ...shipped, orbitSpeed: degrees(0), ...spec } } }), [s, t] = w.ships, [p] = w.platforms;
+  p.orbit = p.angle = radians(0);
+  p.rest = 0;
+  w.step([{}]);
+  for (const ship of w.ships) { ship.vx = ship.vy = 0; ship.invuln = 0; }
+  s.x = p.x + 400; s.y = p.y;
+  t.x = -1500; t.y = 0; // (behind the planet)
+  return { w, s, t, p };
+}
+/** What happens in the next seconds, with both ships kept where they are. */
+function events(w: World, seconds: number): World['events'] {
+  w.events.length = 0;
+  hold(w, seconds, [{}], ...w.ships);
+  return w.events;
+}
+
+test('platforms are spread round the planet and circle it at their height', () => {
+  const w = new World(weightless, [byId('iron_swarm'), byId('chrome_raider')], { seed: 2, platforms: { side: 1, count: 2, spec: { ...shipped, damage: 0 } } }), [p, q] = w.platforms;
+  const from = p.orbit, out = w.centralBody.r + shipped.height;
+  assert.ok(Math.abs(w.arena.distance(p, q) - 2 * out) < 1e-6, 'across from each other');
+  run(w, 10);
+  assert.ok(Math.abs(p.orbit - from - (shipped.orbitSpeed * 10 * Math.PI) / 180) < 0.01, 'sixty degrees in ten seconds');
+  assert.ok(Math.abs(w.arena.distance(p, w.centralBody) - out) < 1e-6);
+});
+
+test('a platform draws its line for a while before it fires, and then rests', () => {
+  const { w, s, p } = guarded(), crew = s.crew;
+  events(w, shipped.aimSeconds - 0.1);
+  assert.ok(p.aim > 0);
+  assert.equal(s.crew, crew, 'only a warning yet');
+  events(w, 0.2);
+  assert.equal(s.crew, crew - shipped.damage);
+  assert.equal(p.aim, 0);
+  events(w, shipped.restSeconds - 0.3);
+  assert.equal(p.aim, 0, 'it rests');
+  events(w, 0.5);
+  assert.ok(p.aim > 0, 'and aims again');
+});
+
+test('a ship that flies out of the line is missed, as the gun turns slowly while it aims', () => {
+  const { w, s, p } = guarded(), crew = s.crew;
+  events(w, 0.1);
+  assert.ok(p.aim > 0);
+  for (let t = 0; t < shipped.aimSeconds + 0.1; t += w.dt) { s.y += 250 * w.dt; w.step([{}]); }
+  assert.equal(p.aim, 0);
+  assert.ok(p.rest > 0, 'it fired');
+  assert.equal(s.crew, crew);
+});
+
+test('a platform waits while its enemy is too far away, cloaked or behind the planet', () => {
+  const far = guarded({ spec: { range: 390 - 34 } }), cloaked = guarded(), behind = guarded();
+  cloaked.s.cloak = 100;
+  behind.s.x = -behind.p.x;
+  for (const { w, p } of [far, cloaked, behind]) { events(w, 2); assert.equal(p.aim, 0); assert.equal(w.ships[0].crew, w.ships[0].cfg.crew); }
+});
+
+test('its beam goes by the ships of its own side, and stops at the first thing it hits', () => {
+  const { w, s, t, p } = guarded();
+  t.x = p.x + 200; t.y = p.y;
+  const [mine, theirs] = [s.crew, t.crew];
+  events(w, shipped.aimSeconds + 0.1);
+  assert.deepEqual([s.crew, t.crew], [mine - shipped.damage, theirs]);
+});
+
+test('shots and beams wear a platform down until it blows up, which wins nothing', () => {
+  for (const id of ['iron_swarm', 'concord_explorer']) {
+    const { w, s, p } = guarded({ a: byId(id), spec: { hp: 3, damage: 0 } });
+    s.x = p.x + 150; s.angle = radians(Math.PI);
+    for (let i = 0; i < 12 / w.dt && p.alive; i++) { s.energy = s.cfg.energy.max; hold(w, w.dt, [{ primary: true }], ...w.ships); }
+    assert.equal(p.alive, false, id);
+    assert.equal(w.platforms.length, 0);
+    assert.equal(w.over, false);
+  }
+});
+
+test('nobody is hurt by the platforms of their own side, nor hurts them', () => {
+  for (const id of ['iron_swarm', 'chrome_raider', 'bastion_carrier', 'grid_lightjet', 'nova_ascendant']) {
+    const { w, t, p } = guarded({ b: byId(id), spec: { damage: 0 } });
+    t.x = p.x + 150; t.y = p.y; t.angle = radians(Math.PI);
+    for (let i = 0; i < 3 / w.dt; i++) { t.energy = t.cfg.energy.max; hold(w, w.dt, [{}, { primary: true }], ...w.ships); }
+    assert.equal(p.hp, p.maxHp, id);
+  }
+  const { w, t, p } = guarded({ b: byId('chrome_raider') });
+  w.useAbility(t, 'primary');
+  const [shell] = w.projectiles;
+  Object.assign(shell, { x: p.x, y: p.y });
+  goOff(w, shell);
+  assert.equal(p.hp, p.maxHp, 'a blast right on it');
+  const claw = guarded({ b: byId('scrap_krusha') }), wall = guarded({ b: byId('grid_lightjet') });
+  claw.w.useAbility(claw.t, (['primary', 'secondary'] as const).find((one) => (claw.t.cfg[one] as { tether?: unknown }).tether)!);
+  Object.assign(claw.w.projectiles[0], { x: claw.p.x, y: claw.p.y });
+  wall.w.add(wall.w.walls, { id: wall.w.nextId++, kind: 'wall', owner: wall.t, x: wall.p.x - 20, y: wall.p.y, dx: 40, dy: 0, damage: 3, t: 5, duration: 5, color: '#ffffff', alive: true });
+  for (const one of [claw, wall]) { one.w.step([{}]); assert.equal(one.p.hp, one.p.maxHp); }
+});
+
+test('every ship has a weapon that wears a platform down, and no use of an ability beside one breaks anything', () => {
+  const useless: string[] = [];
+  for (const cfg of ships) {
+    let hurt = 0;
+    for (const slot of ['primary', 'secondary'] as const) for (const [away, facing] of [[30, Math.PI], [30, 0 /* it burns what is behind it */], [250, Math.PI]]) {
+      const { w, s, p } = guarded({ a: cfg, spec: { damage: 0, hp: 1000 } });
+      s.x = p.x + p.r + s.r + away; s.angle = radians(facing);
+      for (let i = 0; i < 4 / w.dt; i++) { s.energy = s.cfg.energy.max; hold(w, w.dt, [{ [slot]: i % 80 < 70 /* long enough to charge a beam */ }], ...w.ships); }
+      assert.ok(Number.isFinite(p.hp) && Number.isFinite(s.crew) && s.crew <= s.cfg.crew, `${cfg.id} ${slot}`);
+      hurt += 1000 - p.hp;
+    }
+    if (!hurt) useless.push(cfg.id);
+  }
+  assert.deepEqual(useless, ['basilica_dreadnought'], 'which has to ram it, as below');
+});
+
+test('an explosion hurts a platform once, and so does a disc that comes back', () => {
+  for (const id of ['chrome_raider', 'grid_lightjet']) {
+    const { w, s, p } = guarded({ a: byId(id), spec: { damage: 0 } }), ab = s.cfg.primary as { damage?: number; explode?: { damage: number } };
+    s.x = p.x + 200; s.angle = radians(Math.PI);
+    w.useAbility(s, 'primary');
+    const shots = w.projectiles.length;
+    hold(w, 3, [{}], ...w.ships);
+    assert.equal(p.maxHp - p.hp, shots * (ab.explode?.damage ?? ab.damage!), id);
+  }
+});
+
+test('a nova bomb that passes near an enemy platform goes off and hurts it, one that passes a platform of its own side does not', () => {
+  const passing = (side: number) => {
+    const { w, s, t, p } = guarded({ a: byId('nova_ascendant'), spec: { damage: 0 } });
+    p.side = side;
+    Object.assign(s, { x: p.x - 200, y: p.y + p.r + 150, angle: radians(0) }); // (the bomb flies by 150 from its hull)
+    w.step([{ secondary: true }]);
+    const bomb = w.projectiles.find((q) => q.look === 'nova')!;
+    hold(w, 1.6, [{}], s, t);
+    return { alive: bomb.alive, hurt: p.maxHp - p.hp };
+  };
+  assert.deepEqual(passing(1), { alive: false, hurt: ability(byId('nova_ascendant'), 'secondary', 'projectile').explode!.damage });
+  assert.deepEqual(passing(0), { alive: true, hurt: 0 });
+});
+
+test('a disc that touches a ship and a platform at once hurts each of them once', () => {
+  const { w, s, t, p } = guarded({ a: byId('grid_lightjet'), spec: { damage: 0 } });
+  Object.assign(t, { x: p.x, y: p.y + p.r + t.r + 1 });
+  Object.assign(s, { x: p.x + 200, y: p.y + p.r, angle: radians(Math.PI) });
+  w.useAbility(s, 'primary');
+  const { damage: once } = s.cfg.primary as { damage: number };
+  hold(w, 3, [{}], ...w.ships);
+  assert.deepEqual([t.cfg.crew - t.crew, p.maxHp - p.hp], [once, once]);
+});
+
+test('a chain reaction goes on from a platform that it destroys', () => {
+  const lost = [1, 1000].map((hp) => {
+    const { w, s, t, p } = guarded({ a: byId('formic_breaker'), b: byId('basilica_dreadnought'), spec: { damage: 0, hp } });
+    w.useAbility(s, 'secondary');
+    const [bomb] = w.projectiles, { radius } = bomb.explode!;
+    Object.assign(bomb, { x: p.x - radius - p.r + 5, y: p.y, vx: 0, vy: 0 });
+    Object.assign(t, { x: p.x + radius, y: p.y });
+    together(w, () => goOff(w, bomb));
+    return t.cfg.crew - t.crew;
+  });
+  assert.ok(lost[0] > 0, 'the platform blew up too');
+  assert.equal(lost[1], 0, 'too far for the bomb itself');
+});
+
+test('point defense fires at a platform only when nothing else is in reach', () => {
+  const { w, s, t, p } = guarded({ a: byId('nova_ascendant') }), ab = s.cfg.primary as BeamAbility;
+  s.x = p.x + 100;
+  assert.deepEqual(w.autoTargets(s, ab), [p]);
+  t.x = s.x + 200; t.y = s.y;
+  assert.deepEqual(w.autoTargets(s, ab), [t]);
+});
+
+test('a claw hits a platform and comes back, and a light wall hurts it', () => {
+  const claw = guarded({ a: byId('scrap_krusha'), spec: { damage: 0 } }), wall = guarded({ a: byId('grid_lightjet'), spec: { damage: 0 } });
+  claw.s.x = claw.p.x + 150; claw.s.angle = radians(Math.PI);
+  const slot = (['primary', 'secondary'] as const).find((one) => (claw.s.cfg[one] as { tether?: unknown }).tether)!;
+  claw.w.useAbility(claw.s, slot);
+  const [shot] = claw.w.projectiles;
+  let least = Infinity;
+  for (let i = 0; i < 2 / claw.w.dt && shot.alive; i++) { hold(claw.w, claw.w.dt, [{}], ...claw.w.ships); least = Math.min(least, shot.x - claw.p.x); }
+  assert.ok(claw.p.hp < claw.p.maxHp);
+  assert.ok(least > 0, 'not through it');
+  const { w, s, p } = wall;
+  Object.assign(s, { x: p.x + 20, y: p.y - 60, angle: radians(Math.PI / 2) });
+  for (let i = 0; i < 2 / w.dt && p.hp === p.maxHp; i++) { s.energy = s.cfg.energy.max; s.y = p.y + 60 + i * 2; s.x = p.x + 20; w.step([{ secondary: true }]); for (const one of w.walls) one.y -= 1; }
+  assert.ok(p.hp < p.maxHp);
+});
+
+test('a fight is won while platforms are left, and they stand down', () => {
+  const { w, s, t, p } = guarded();
+  damage(w, t, 1000, t.x, t.y);
+  events(w, 0.1);
+  assert.equal(p.aim, 0);
+  run(w, 5);
+  assert.deepEqual([w.over, w.winner, w.platforms.length], [true, 0, 1]);
+  assert.equal(s.crew, s.cfg.crew);
+});
+
+test('a ship bounces off a platform, which stays on its way; only an enemy\'s ram hurts it', () => {
+  for (const [id, side, hurts] of [['chrome_raider', 0, false], ['basilica_dreadnought', 0, true], ['basilica_dreadnought', 1, false]] as const) {
+    const { w, p } = guarded({ a: byId(id), b: byId(id), spec: { damage: 0 } }), s = w.ships[side], { x, y } = p, keys = id === 'chrome_raider' ? {} : { primary: true, secondary: true };
+    Object.assign(s, { x: p.x + 100, y: p.y, vx: -300, angle: radians(Math.PI), energy: s.cfg.energy.max });
+    w.ships[1 - side].x = -1500;
+    run(w, 0.6, side ? [{}, keys] : [keys]);
+    assert.ok(w.arena.distance(s, p) >= s.r + p.r - 1, `${id} is not inside it`);
+    assert.deepEqual([p.x, p.y], [x, y]);
+    assert.equal(p.hp < p.maxHp, hurts, `${id} of side ${side}`);
+  }
+});
+
+test('a hard bump costs a ship crew but not the platform, whatever its side, and rocks and drones bounce off', () => {
+  for (const i of [0, 1]) {
+    const { w, p } = guarded({ a: byId('basilica_dreadnought'), b: byId('basilica_dreadnought'), spec: { damage: 0 } }), s = w.ships[i];
+    s.x = p.x + 100; s.y = p.y; s.vx = -600;
+    run(w, 0.3);
+    assert.ok(s.crew < s.cfg.crew);
+    assert.equal(p.hp, p.maxHp);
+  }
+  const w = new World({ ...weightless, asteroids: { ...weightless.asteroids, count: [1, 1] } }, [byId('red_marlin'), byId('chrome_raider')], { seed: 2, platforms: { side: 1, count: 1, spec: { ...shipped, orbitSpeed: degrees(0), damage: 0 } } }), [p] = w.platforms, [rock] = w.asteroids;
+  Object.assign(rock, { x: p.x + 150, y: p.y, vx: -200, vy: 0 });
+  run(w, 1);
+  assert.ok(rock.vx > 0, 'a rock');
+  const [s] = w.ships;
+  w.useAbility(s, (['primary', 'secondary'] as const).find((slot) => s.cfg[slot]!.type === 'summon')!);
+  const [drone] = w.drones;
+  assert.ok(drone);
+  rock.x = -2000;
+  Object.assign(drone, { x: p.x + 60, y: p.y, vx: -200, vy: 0 });
+  w.step([{}]);
+  assert.ok(w.arena.distance(drone, p) >= drone.r + p.r - 1 && drone.vx > 0, 'a drone');
+  assert.equal(p.hp, p.maxHp);
+});
+
+test('platforms go along in a snapshot, and are part of what two games compare', () => {
+  const { w, p } = guarded({ count: 2, spec: { orbitSpeed: shipped.orbitSpeed } });
+  events(w, 0.5);
+  const copy = new World(weightless, [byId('iron_swarm'), byId('chrome_raider')], { seed: 2 });
+  loadWorld(copy, JSON.parse(JSON.stringify(saveWorld(w))));
+  assert.equal(hashWorld(copy), hashWorld(w));
+  for (const world of [w, copy]) run(world, 3);
+  assert.equal(hashWorld(copy), hashWorld(w));
+  for (const field of ['hp', 'aim', 'rest'] as const) {
+    const was = p[field];
+    p[field] += 1;
+    assert.notEqual(hashWorld(copy), hashWorld(w), field);
+    p[field] = was;
+  }
+});
+
+test('a computer pilot gets out of a line that is drawn at it', () => {
+  let hits = 0;
+  for (let k = 0; k < 8; k++) {
+    const { w, s, p } = guarded({ spec: { restSeconds: 60 } }), pilot = new AIPilot(w, s, 'hard');
+    s.angle = radians((k * Math.PI) / 4);
+    const crew = s.crew;
+    while (p.rest === 0 && w.time < 10) w.step([pilot.update()]);
+    if (s.crew < crew) hits++;
+  }
+  assert.ok(hits <= 3, `hit ${hits} times of 8`);
+});
+
+test('a computer pilot behind the planet flies on, whatever line is drawn at it, and none aims through it', () => {
+  const { w, s, p } = guarded();
+  s.x = -p.x; s.y = p.y;
+  p.angle = radians(Math.PI); p.aim = 0.5;
+  assert.equal(isAimedAt(w, p, s, 30), false);
+  s.x = p.x - 100;
+  assert.equal(isAimedAt(w, p, s, 30), true);
+});
+
+test('a computer pilot flies around a platform, and doesn\'t shoot at one of its own side', () => {
+  for (const i of [0, 1]) {
+    const { w, p } = guarded({ a: byId('iron_swarm'), b: byId('iron_swarm'), spec: { damage: 0 } }), s = w.ships[i], pilot = new AIPilot(w, s, 'hard'), other = w.ships[1 - i];
+    Object.assign(other, { x: p.x + 100, y: p.y - 900 });
+    Object.assign(s, { x: p.x, y: p.y + 80, vx: 0, vy: -150, angle: radians(-Math.PI / 2) });
+    const input = pilot.update();
+    assert.equal(input.primary, !i, i ? 'its own' : 'an enemy\'s');
+    assert.ok(input.left || input.right, 'turns aside');
+  }
+});
+
+test('the gun finds its target faster than it follows one while it aims, and aims only once it points there', () => {
+  const { w, s, p } = guarded();
+  p.angle = radians(Math.PI / 2);
+  hold(w, 0.5, [{}], ...w.ships);
+  assert.ok(Math.abs(p.angle - Math.PI / 2 + (shipped.turnRate * Math.PI) / 360) < 0.05);
+  assert.equal(p.aim, 0, 'not there yet');
+  events(w, 0.6);
+  assert.ok(p.aim > 0);
+  Object.assign(s, { x: p.x, y: p.y + 400 });
+  const from = p.angle;
+  hold(w, 0.3, [{}], ...w.ships);
+  assert.ok(Math.abs(p.angle - from - (shipped.aimTurnRate * 0.3 * Math.PI) / 180) < 0.02);
+});
+
+test('a platform fires at a ship between it and the planet too', () => {
+  for (const above of [5, 200]) {
+    const { w, s, p } = guarded(), crew = s.crew;
+    s.x = w.centralBody.r + s.r + above;
+    p.angle = radians(Math.PI);
+    events(w, shipped.aimSeconds + 0.1);
+    assert.equal(s.crew, crew - shipped.damage, `${above} above the surface`);
+  }
+});
+
+test('a beam that follows a target stays on a ship, though a platform is nearer', () => {
+  const { w, s, t, p } = guarded({ a: byId('concord_explorer') }), ab = (['primary', 'secondary'] as const).map((slot) => s.cfg[slot]).find((one) => one?.type === 'channel' && one.trackArc > 0) as ChannelAbility;
+  Object.assign(s, { x: p.x + p.r + 60, y: p.y + p.r + 20, angle: radians(Math.PI) });
+  Object.assign(t, { x: s.x - 150, y: s.y + 12 });
+  assert.equal(trackedTarget(w, s, ab)?.target, t);
+  t.x = -1500;
+  assert.equal(trackedTarget(w, s, ab)?.target, p);
+});
+
+test('its beam starts at the gun, with a flash, wherever the ships are', () => {
+  const { w, p } = guarded(), beams = events(w, shipped.aimSeconds + 0.1).filter((e) => e.type === 'beam');
+  assert.equal(beams.length, 1);
+  const [e] = beams;
+  assert.ok(Math.abs(e.x - p.x - p.r) < 1 && Math.abs(e.y - p.y) < 1);
+  assert.deepEqual([e.arc, e.flash], [true, true]);
+});
+
+test('no gate opens on a platform', () => {
+  const spec = { ...shipped, orbitSpeed: degrees(0), radius: 100, height: 700 }, close: number[] = [];
+  for (let seed = 0; seed < 40; seed++) {
+    const w = new World(weightless, seated([byId('iron_swarm'), byId('chrome_raider')], { sides: [0, 1] }), { seed, teamFleets: [[byId('iron_swarm'), byId('iron_swarm')], [byId('chrome_raider')]], platforms: { side: 1, count: 30, spec } });
+    w.ships[0].invuln = 0;
+    damage(w, w.ships[0], 1000, 0, 0);
+    for (let i = 0; i < 5 / w.dt && !w.gates.length; i++) w.step([{}]);
+    if (w.gates.some((g) => w.platforms.some((p) => w.arena.distance(g, p) < p.r + 30))) close.push(seed);
+    assert.ok(w.gates.length, 'a gate');
+  }
+  assert.deepEqual(close, []);
+});
+
+test('battles for the Dominion\'s worlds that weaken the flagship have platforms on its side, and others have none', () => {
+  let planets = 0;
+  for (const kind of campaign.places) kind.options.forEach((o, option) => {
+    if (!o.guards) return;
+    const c = Campaign.start({ ...campaign, map: { ...campaign.map, worlds: 9 } }, ships, 3, upgrades), at = c.state.places.findIndex((p) => p.kind === kind.id);
+    if (at < 0) return;
+    const { row, col } = c.state.places[at];
+    Object.assign(c.state, { ark: { row, col } });
+    c.state.places[at].visited = true;
+    c.uncover(c.state.ark);
+    c.act(option);
+    if (!c.battle) return;
+    const w = worldOf(game, c.battle);
+    assert.equal(w.platforms.length, o.guards.platforms ?? 0, kind.id);
+    assert.ok(w.platforms.every((p) => p.side === 1));
+    if (o.guards.platforms) { planets++; assert.equal(kind.look, 'planet'); }
+    if (kind.look === 'planet') assert.equal(battleTheme(game, 'normal', c.battle.seed, c.battle.setting)!.centralBody!.kind ?? 'planet', c.setting.body ?? 'planet', 'round a planet, unless there is a star or a black hole beside it');
+    const told = hexInfo(c, c.state.ark, (id) => ships.find((s) => s.id === id)).facts?.find(([name]) => name === 'Defenses')?.[1];
+    assert.equal(told, o.guards.platforms ? '2 beam platforms. They aim before they fire: get out of the line.' : undefined);
+    c.state.battle = null;
+    c.state.places[at].guards[option] = [];
+    assert.equal(hexInfo(c, c.state.ark, () => undefined).facts?.some(([name]) => name === 'Defenses'), false, 'nobody is left who fires them');
+  });
+  assert.equal(planets, 5);
+});

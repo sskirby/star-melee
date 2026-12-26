@@ -4,7 +4,6 @@ import { ConfigEdits } from '../../src/config-edits.ts';
 import type { ConfigEditor, ConfigEditorOptions } from '../../src/editor.ts';
 
 class FakeEditor {
-  isOpen = false;
   /** How often it has loaded the page afresh. */
   reloads = 0;
   edits: ConfigEdits;
@@ -18,12 +17,10 @@ class FakeEditor {
   get saving(): boolean { return this.edits.saving; }
 
   open(): Promise<void> {
-    this.isOpen = true;
     return this.edits.open();
   }
 
   close(): void {
-    this.isOpen = false;
     this.onClose?.();
   }
 }

@@ -89,15 +89,19 @@
       },
       "thrustMultiplier": {
        "$ref": "#/definitions/NonNegative"
+      },
+      "fallMultiplier": {
+       "$ref": "#/definitions/NonNegative"
       }
      },
      "required": [
       "radiusMultiplier",
       "maxSpeedMultiplier",
-      "thrustMultiplier"
+      "thrustMultiplier",
+      "fallMultiplier"
      ],
      "additionalProperties": false,
-     "description": "Inside `radiusMultiplier` central-body radii, a ship's engine is stronger and may pass its top speed: `thrustMultiplier` x and up to `maxSpeedMultiplier` x at the surface, falling linearly to 1x at the edge.",
+     "description": "Inside `radiusMultiplier` central-body radii, a ship that dives is pulled `fallMultiplier` x as hard, and its engine is stronger and may pass its top speed: `thrustMultiplier` x and up to `maxSpeedMultiplier` x at the surface, falling linearly to 1x at the edge.",
      "patternProperties": {
       "^_": {}
      }
@@ -398,6 +402,33 @@
      },
      "minItems": 2
     },
+    "teamStartPositions": {
+     "type": "object",
+     "properties": {
+      "blue": {
+       "type": "array",
+       "items": {
+        "$ref": "#/definitions/StartPosition"
+       },
+       "minItems": 3
+      },
+      "orange": {
+       "type": "array",
+       "items": {
+        "$ref": "#/definitions/StartPosition"
+       },
+       "minItems": 3
+      }
+     },
+     "required": [
+      "blue",
+      "orange"
+     ],
+     "additionalProperties": false,
+     "patternProperties": {
+      "^_": {}
+     }
+    },
     "startOrbiting": {
      "type": "boolean"
     },
@@ -406,13 +437,43 @@
     },
     "replaySeconds": {
      "$ref": "#/definitions/Positive"
+    },
+    "gate": {
+     "type": "object",
+     "properties": {
+      "waitSeconds": {
+       "$ref": "#/definitions/NonNegative"
+      },
+      "openSeconds": {
+       "$ref": "#/definitions/NonNegative"
+      },
+      "topSpeedFraction": {
+       "$ref": "#/definitions/NonNegative"
+      },
+      "guardSeconds": {
+       "$ref": "#/definitions/NonNegative"
+      }
+     },
+     "required": [
+      "waitSeconds",
+      "openSeconds",
+      "topSpeedFraction",
+      "guardSeconds"
+     ],
+     "additionalProperties": false,
+     "description": "How a player's next ship comes into a fight that goes on.",
+     "patternProperties": {
+      "^_": {}
+     }
     }
    },
    "required": [
     "startPositions",
+    "teamStartPositions",
     "startOrbiting",
     "endDelay",
-    "replaySeconds"
+    "replaySeconds",
+    "gate"
    ],
    "additionalProperties": false,
    "patternProperties": {
@@ -518,9 +579,6 @@
      "minimum": 0,
      "maximum": 100000
     },
-    "showGravityRings": {
-     "type": "boolean"
-    },
     "playerColors": {
      "type": "array",
      "items": {
@@ -528,18 +586,46 @@
      },
      "minItems": 2
     },
+    "teamColors": {
+     "type": "object",
+     "properties": {
+      "blue": {
+       "type": "array",
+       "items": {
+        "$ref": "#/definitions/Color"
+       },
+       "minItems": 3
+      },
+      "orange": {
+       "type": "array",
+       "items": {
+        "$ref": "#/definitions/Color"
+       },
+       "minItems": 3
+      }
+     },
+     "required": [
+      "blue",
+      "orange"
+     ],
+     "additionalProperties": false,
+     "patternProperties": {
+      "^_": {}
+     }
+    },
+    "rebelColors": {
+     "type": "array",
+     "items": {
+      "$ref": "#/definitions/Color"
+     },
+     "minItems": 1
+    },
     "showPlayerRings": {
-     "type": "boolean"
-    },
-    "showShipGauges": {
-     "type": "boolean"
-    },
-    "showWayOut": {
      "type": "boolean"
     },
     "startHighlightSeconds": {
      "type": "number",
-     "description": "Seconds the player ring takes to close in onto each ship at the start of a duel; 0 turns it off."
+     "description": "Seconds the player ring takes to close in onto each ship that a person flies at the start of a duel; 0 turns it off."
     },
     "camera": {
      "$ref": "#/definitions/CameraConfig"
@@ -607,11 +693,10 @@
    "required": [
     "cameraFov",
     "starCount",
-    "showGravityRings",
     "playerColors",
+    "teamColors",
+    "rebelColors",
     "showPlayerRings",
-    "showShipGauges",
-    "showWayOut",
     "startHighlightSeconds",
     "camera",
     "bloom",
@@ -914,8 +999,7 @@
      "type": "number"
     },
     "rings": {
-     "$ref": "#/definitions/NonNegative",
-     "maximum": 1
+     "$ref": "#/definitions/NonNegative"
     },
     "rotationSpeed": {
      "$ref": "#/definitions/Degrees"
@@ -1012,9 +1096,6 @@
   "RoastsConfig": {
    "type": "object",
    "properties": {
-    "enabled": {
-     "type": "boolean"
-    },
     "topSpeedFraction": {
      "type": "number",
      "description": "Only a crash at least this share of the ship's own top speed (maxSpeed) gets a roast: 0.5 = half."
@@ -1024,7 +1105,7 @@
      "items": {
       "type": "string"
      },
-     "description": "Lines for crashing into the central body / an asteroid. {ship}, {body} and {speed} are filled in."
+     "description": "Lines for crashing into the central body (or a singularity) / an asteroid. {ship}, {body} and {speed} are filled in."
     },
     "asteroid": {
      "type": "array",
@@ -1034,7 +1115,6 @@
     }
    },
    "required": [
-    "enabled",
     "topSpeedFraction",
     "centralBody",
     "asteroid"
@@ -1099,17 +1179,29 @@
     "minViewHeight": {
      "$ref": "#/definitions/Positive"
     },
+    "maxViewHeight": {
+     "$ref": "#/definitions/Positive"
+    },
     "margin": {
      "$ref": "#/definitions/NonNegative"
     },
     "followSpeed": {
      "$ref": "#/definitions/NonNegative"
+    },
+    "swingSpeed": {
+     "$ref": "#/definitions/Positive"
+    },
+    "zoomSpeed": {
+     "$ref": "#/definitions/Positive"
     }
    },
    "required": [
     "minViewHeight",
+    "maxViewHeight",
     "margin",
-    "followSpeed"
+    "followSpeed",
+    "swingSpeed",
+    "zoomSpeed"
    ],
    "additionalProperties": false,
    "patternProperties": {

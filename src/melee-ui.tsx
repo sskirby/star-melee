@@ -1,0 +1,187 @@
+// The screens of a melee (src/melee.ts): the seats in the menu, and how a match of up to four players ended.
+
+import type { ReactNode } from 'react';
+import { MELEE_SEATS } from './match-flow.ts';
+import { DIAMONDS, TEAM_NAMES } from './sides.ts';
+import { listed } from './util.ts';
+import { lastFlown } from './sim/gates.ts';
+import { PlayerNameBox } from './player-name-box.tsx';
+import { SKILL_NAMES, SKILLS } from './skill.ts';
+import { Button, cx, Panel, playerColor, SwitchButton, SwitchRow } from './ui-kit.tsx';
+import type { Game } from './main.ts';
+import type { Result } from './ui.tsx';
+
+type GameProps = { g: Game };
+type PlayerProps = GameProps & { i: number };
+
+
+// ---------------------------------------------------------------- menu
+
+/** Who has seat i, over their team, in two lines: the second is for your name (offline for what your `keys` do), or a computer's `skill`, which online only the host sets. */
+export function SeatHead({ g, i, skill, keys }: PlayerProps & { skill: ReactNode; keys: ReactNode }) {
+  const pick = g.picks[i], o = g.online, me = o?.me ?? -1, mine = g.mayKeep(i), host = !o || me === 0;
+  const note = !pick.human ? `Skill: ${SKILL_NAMES[pick.skill]}` : pick.away ? 'Switched away' : pick.ready ? '' : i === 0 ? 'Host, choosing' : 'Choosing';
+  return (
+    // (On a phone in one line, but for a computer's skill, to leave the room to the ships.)
+    <div className={cx('mb-2 flex shrink-0 flex-col gap-1 phone:mb-1', mine && cx('phone:flex-row phone:items-center phone:gap-2', pick.ready && 'phone:pr-[84px]'))}>
+      <h2 className={cx('m-0 flex h-6 items-center text-lg whitespace-pre text-(--pc) phone:h-5 phone:text-sm', mine && 'phone:shrink-0', pick.ready && cx('pr-[84px]' /* the READY tag */, mine && 'phone:pr-0'))}>
+        <span className="name truncate">{mine ? `Player ${i + 1}` : o ? o.nameOf(i) : `Computer ${i + 1}`}</span>{o && mine && !pick.ready && <span className="shrink-0"> (you)</span>}{pick.away && !mine && <span className="shrink-0 [display:none] phone:[display:inline]"> (away)</span>}
+      </h2>
+      <div className={cx('flex items-center gap-1.5', mine && !o ? 'min-h-8 phone:min-h-6' /* the names of keys can be long */ : 'h-8 phone:h-6', mine ? 'phone:min-w-0 phone:flex-1' : (pick.human || !host) && 'phone:[display:none]')}>
+        {mine ? o ? <PlayerNameBox g={g} id="picker-name" className="h-full min-w-0 flex-1 py-0" /> : <><p className="keys m-0 min-w-0 flex-1 text-xs opacity-75">{keys}</p><RemoveSeat g={g} i={i} /></>
+          : host && !pick.human
+          ? <>{skill}<RemoveSeat g={g} i={i} /></>
+          : <span className="seat-note truncate text-sm opacity-75 phone:text-xs">{note}</span>}
+      </div>
+    </div>);
+}
+
+const RemoveSeat = ({ g, i }: PlayerProps) => {
+  const who = g.picks[i].human ? 'player' : 'computer';
+  return g.mayRemoveSeat(i)
+    ? <Button className="remove px-2 py-0.5 text-xs phone:px-1 phone:text-2xs" aria-label={`Remove ${who} ${i + 1}`} title={`Remove this ${who}`} onClick={() => g.removeSeat(i)}>✕</Button>
+    : null;
+};
+
+/** Everyone for themselves, or two teams. */
+export const SidesSwitch = ({ g }: GameProps) => (
+  <SwitchRow id="sides" label="Sides" className="[&_button]:px-3 [&_button]:py-0.5 [&_button]:text-sm phone:[&_button]:text-xs">
+    <SwitchButton pressed={!g.twoTeams} disabled={!g.mayPickMode} onClick={() => g.setTwoTeams(false)}>Free for all</SwitchButton>
+    <SwitchButton pressed={g.twoTeams} disabled={!g.mayPickMode} onClick={() => g.setTwoTeams(true)}>Two teams</SwitchButton>
+  </SwitchRow>);
+
+/** What to call whoever has seat i, in the menu. */
+export const seatName = (g: Game, i: number): string => (g.online ? g.online.nameOf(i) : `${g.crowd[i].human ? 'Player' : 'Computer'} ${i + 1}`);
+
+/** The line round a team's ships, small: a circle, or a diamond on its corner. */
+export const TeamMark = ({ side }: { side: number }) => <i aria-hidden="true" className={cx('inline-block border-2 border-(--pc)', side === DIAMONDS ? 'size-3 rotate-45' : 'size-3.5 rounded-full')} />;
+
+/** Who is in a team: each in the colour of their ship, with what may be changed about them. */
+export function Pilots({ g, side }: GameProps & { side: number }) {
+  const o = g.online, host = !o || o.me === 0;
+  return (
+    <ul className="pilots m-0 flex list-none flex-wrap gap-1.5 p-0 phone:gap-1">
+      {g.crowd.map((pick, i) => pick.side === side && (
+        <li key={i} data-player={i} className={cx('pilot flex min-h-8 items-center gap-1.5 rounded-full border border-(--pc) px-2.5 text-sm phone:min-h-6 phone:px-2 phone:text-2xs', pick.ready && 'bg-(--pc)/25')} style={playerColor(g.colors[i])}>
+          {o && i === o.me ? <PlayerNameBox g={g} id="picker-name" className="h-6 w-28 min-w-0 py-0 phone:h-5 phone:w-20" /> : <span className="name max-w-36 truncate font-semibold phone:max-w-24">{seatName(g, i)}</span>}
+          {o && i === o.me && <span className="shrink-0 opacity-75">you</span>}
+          {pick.away && <span className="opacity-75">away</span>}
+          {pick.ready && <span className="ready font-extrabold text-(--pc)">READY</span>}
+          {!pick.human && (host
+            ? <ChipButton className="skill" label={`Skill of ${seatName(g, i)}: ${SKILL_NAMES[pick.skill]}. Change it`} onClick={() => g.setSkill(i, SKILLS[(SKILLS.indexOf(pick.skill) + 1) % SKILLS.length])}>{SKILL_NAMES[pick.skill]}</ChipButton>
+            : <span className="opacity-75">{SKILL_NAMES[pick.skill]}</span>)}
+          {g.mayPick(i) && <ChipButton className="switch disabled:opacity-35" disabled={!g.maySwitchSide(i)} label={`Move ${seatName(g, i)} to the ${TEAM_NAMES[1 - side].toLowerCase()}`} onClick={() => g.switchSide(i)}>⇄</ChipButton>}
+          {g.mayRemoveSeat(i) && <ChipButton className="remove" label={`Remove ${seatName(g, i)}`} onClick={() => g.removeSeat(i)}>✕</ChipButton>}
+        </li>))}
+    </ul>);
+}
+
+const ChipButton = ({ label, className, disabled, onClick, children }: { label: string; className: string; disabled?: boolean; onClick: () => void; children: ReactNode }) => (
+  <Button className={cx('px-2 py-0.5 text-xs phone:px-1.5 phone:py-0 phone:text-2xs', className)} aria-label={label} title={label} disabled={disabled} onClick={onClick}>{children}</Button>);
+
+/** The seats that nobody has: how to fill them. */
+export function OpenSeats({ g }: GameProps) {
+  const o = g.online, free = MELEE_SEATS - g.crowd.length;
+  if (free <= 0) return null;
+  const { link } = g.lobby;
+  const copy = async () => {
+    try { await navigator.clipboard.writeText(link); g.toast('Invite link copied.', 3000); }
+    catch { g.toast(`Send your friends the room code: ${o?.code}`); }
+  };
+  return (
+    <Panel color="var(--color-edge)" id="open-seats" className="flex min-w-[190px] flex-1 flex-col items-center justify-center gap-3 border-dashed phone:min-w-[140px] px-3 py-3 text-center phone:gap-1.5 phone:px-2 phone:py-1.5">
+      <h2 className="m-0 text-lg phone:text-sm">{free === 1 ? '1 open seat' : `${free} open seats`}</h2>
+      <p className="m-0 text-sm opacity-75 phone:text-2xs">{!o ? g.maySeatPlayer2 ? 'For computers, or someone at this keyboard' : 'For computers' : o.codeGone ? 'Your room code has stopped working: host again to let others in' : 'Friends can join with the room code'}</p>
+      {o && !o.codeGone && <div className="text-3xl font-black tracking-[4px] text-gold select-all phone:text-lg">{o.code}</div>}
+      {(!o || o.me === 0) && (
+        <>
+          {!o && g.maySeatPlayer2 && <Button id="btn-add-player" className="phone:px-2 phone:py-1 phone:text-xs" onClick={() => g.addSeat('player 2')}>Add player 2</Button>}
+          {o && link && !o.codeGone && <Button id="btn-seat-link" className="phone:px-2 phone:py-1 phone:text-xs" onClick={copy}>Copy link</Button>}
+          <Button id="btn-add-computer" className="phone:px-2 phone:py-1 phone:text-xs" onClick={() => g.addSeat('computer')}>Add computer</Button>
+        </>)}
+    </Panel>);
+}
+
+// ---------------------------------------------------------------- in the fight
+
+/**
+ * Whose boxes are on the left and on the right of the screen: whoever flies from it (`own`) first, two of them across from each other. A spectator has two on each side.
+ * Partners in a team are under one another: your own on the left, the blue one for a spectator.
+ */
+export function sidesOfHud(g: Game, own: readonly number[]): [number[], number[]] {
+  const all = (g.world?.ships ?? []).flatMap((s, i) => (s.onCall ? [] : [i]));
+  if (g.world?.teamed) {
+    const { sides } = g.world, left = sides[own[0]] ?? 0, first = [...own, ...all.filter((i) => !own.includes(i))];
+    return [first.filter((i) => sides[i] === left), first.filter((i) => sides[i] !== left)];
+  }
+  if (!own.length) return [all.slice(0, 2), all.slice(2)];
+  return [[own[0]], [...own.slice(1), ...all.filter((i) => !own.includes(i))]];
+}
+
+/** How many ships a box shows as dots. */
+const DOTS = 4;
+
+/** The place in its player's fleet of the last ship that has flown. */
+const flown = (g: Game, i: number): number => lastFlown((g.world?.ships ?? []).filter((s) => g.world!.fleets[s.player] === g.world!.fleets[i]));
+
+/** A dot for each ship that player i has besides the one in the fight, or their team besides those: full while it is still to come. More than there is room for are a number. */
+export function ShipsLeft({ g, i }: PlayerProps) {
+  const { world } = g, fleet = world?.fleets[i] ?? [], after = 1 + flown(g, i), left = fleet.length - after;
+  const started = world?.teamed ? Math.max(1, world.sides.filter((s, j) => s === world.sides[i] && !world.late[j]).length) : 1; // (partners share the dots: those after the ships they started in, but not in the seats that were empty then)
+  if (fleet.length <= started) return null;
+  return (
+    <span className="ships-left flex flex-none gap-1" data-left={left} role="img" aria-label={`${left} more ship${left === 1 ? '' : 's'}`}>
+      {fleet.length - started > DOTS ? <span className="flex items-center gap-1 text-2xs leading-none font-bold text-(--pc)"><i className={cx('size-2 rounded-full border border-(--pc)', left ? 'bg-(--pc)' : 'opacity-60')} />{left}</span>
+      : fleet.slice(started).map((_, k) => <i key={k} className={cx('size-2 rounded-full border border-(--pc)', k < left ? 'bg-(--pc)' : 'opacity-60')} />)}
+    </span>);
+}
+
+// ---------------------------------------------------------------- the result
+
+/** Which of the ships that player p has, alone or with partners, are gone: those that have flown, aren't in the fight and didn't fly off at its end. */
+const isLost = (g: Game, p: number, k: number): boolean => k <= flown(g, p) && !g.world!.ships.some((s) => (s.alive || s.left) && s.nth === k && g.world!.fleets[s.player] === g.world!.fleets[p]);
+
+export function meleeResult(g: Game): Result | null {
+  if (!g.world || g.world.winner === null) return null;
+  const [w] = g.world.winners(), side = g.world.sides[w];
+  if (w === undefined) return { title: 'Mutual destruction', sub: 'The last ships took each other out.' };
+  // (The winner's last ship may have been lost in the same moment, with more to come.)
+  const left = g.world.fleets[w].filter((_, k) => !isLost(g, w, k)).length;
+  if (g.world.teamed) return { title: g.you !== null && g.world.sides[g.you] === side ? 'Your team wins!' : `${TEAM_NAMES[side]} wins!`, color: g.colors[w], sub: `${left} ship${left === 1 ? '' : 's'} left` };
+  const ship = g.world.ships[w];
+  const sub = !ship.alive ? `${left} ship${left === 1 ? '' : 's'} left` : `${ship.cfg.name} with ${g.crewLeft[w]} crew${left > 1 ? ` and ${left - 1} more ship${left === 2 ? '' : 's'}` : ''} left`;
+  return { title: w === g.you ? 'You win!' : `${g.playerName(w)} wins!`, color: g.colors[w], sub };
+}
+
+/** Everyone's ships at the end of a melee, or both teams', the lost ones struck out. */
+export function Fleets({ g }: GameProps) {
+  const { world } = g;
+  if (!g.fightCrowd || !world) return null;
+  const called = (p: number) => (p === g.you ? 'You' : g.fightNames[p] || `Player ${p + 1}`);
+  return (
+    <div className="fleets flex flex-wrap justify-center gap-3 phone:gap-2">
+      {world.fleets.map((fleet, p) => (!world.teamed || world.placesInTeam[p] === 0) && (
+        <Panel key={p} color={g.colors[p]} className="side w-[220px] px-3 py-2 phone:w-[150px] phone:px-2 phone:py-1">
+          <h3 className="m-0 mb-1 text-md wrap-anywhere text-(--pc) phone:text-xs">{world.teamed ? <><TeamMark side={world.sides[p]} /> {(g.campaign.run ? ['Your fleet', g.campaign.foes] : TEAM_NAMES)[world.sides[p]]}</> : called(p)}</h3>
+          {world.teamed && <p className="m-0 mb-1 text-xs wrap-anywhere opacity-75 phone:text-2xs">{listed(world.sides.flatMap((s, i) => (s === world.sides[p] && !world.ships[i].onCall ? [called(i)] : [])))}</p>}
+          <ol className="m-0 list-none p-0 text-sm leading-[1.6] phone:text-2xs">
+            {fleet.map((s, k) => <li key={k} data-tip-ship={s.id} className={cx('cursor-help', isLost(g, p, k) && 'lost line-through opacity-40')}>{s.name}</li>)}
+            {world.ships.flatMap((s, i) => (world.seats[i].joins && !s.onCall && s.side === world.sides[p] ? [<li key={`joined ${i}`} data-tip-ship={s.cfg.id} className={cx('cursor-help', isLost(g, i, 0) && 'lost line-through opacity-40')}>{s.cfg.name} ({called(i)})</li>] : []))}
+          </ol>
+        </Panel>))}
+    </div>);
+}
+
+/** After a melee: whom the next one waits for. */
+export function rematchCrowdNote(g: Game): string {
+  const o = g.online;
+  if (!o) return '';
+  const { crowd } = g, called = (i: number) => o.nameOf(i);
+  if (o.watching) return 'Waiting for the players to start the next match...';
+  if (crowd.length < 2) return 'Everyone else has left.';
+  if (!o.sameAgain) return 'The players or their teams have changed for the next match.';
+  const others = crowd.map((_, i) => i).filter((i) => i !== o.me && crowd[i].human);
+  if (crowd[o.me]?.ready) return `Waiting for ${listed(others.filter((i) => !crowd[i].ready).map(called)) || 'the host'}...`;
+  const keen = others.filter((i) => crowd[i].ready);
+  return keen.length ? `${listed(keen.map(called))} want${keen.length === 1 ? 's' : ''} a rematch.` : '';
+}

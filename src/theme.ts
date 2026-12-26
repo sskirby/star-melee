@@ -18,6 +18,8 @@ export type AsteroidField =
 
 /** One match's central body, asteroids and sky. */
 export interface Theme {
+  /** Power-ups come this many times as often as the rules say (default 1). */
+  powerUps?: number;
   centralBody: {
     name: string;
     type?: string;

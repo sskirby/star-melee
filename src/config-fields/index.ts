@@ -13,6 +13,7 @@ import { SOUND_DOCS } from './sound.ts';
 import { NET_DOCS } from './net.ts';
 import { TEAMS_DOCS } from './teams.ts';
 import { GAUNTLET_DOCS } from './gauntlet.ts';
+import { CAMPAIGN_DOCS } from './campaign.ts';
 import { SHIP_LIST_DOCS } from './ship-list.ts';
 
 export interface FileDocs {
@@ -30,6 +31,7 @@ export const FILE_DOCS: Record<string, FileDocs> = {
   'config/net.json': NET_DOCS,
   'config/teams.json': TEAMS_DOCS,
   'config/gauntlet.json': GAUNTLET_DOCS,
+  'config/campaign.json': CAMPAIGN_DOCS,
   'config/ships/index.json': SHIP_LIST_DOCS,
 };
 

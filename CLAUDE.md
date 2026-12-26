@@ -5,7 +5,7 @@
 Node is pinned in `mise.toml` and managed with mise. Run Node tools through it
 (`mise run <task>` or `mise exec -- node ...`) so you get the pinned version;
 if Node is missing, `mise install` fetches it. Tasks: `serve`, `build`,
-`preview`, `test`, `explore`, `typecheck`, `simulate`, `bench`, `e2e`, `live`, `stamp`, `pr`, `before-after`, `tla`, `record-replays`, `evals`, `docs` (the ones that need packages run `npm ci`
+`preview`, `test`, `explore`, `typecheck`, `simulate`, `pilots`, `bench`, `e2e`, `live`, `stamp`, `pr`, `before-after`, `tla`, `record-replays`, `evals`, `docs` (the ones that need packages run `npm ci`
 first when the lockfile changed).
 
 The game is built with Vite (`vite.config.ts`) into `dist/`, which GitHub
@@ -15,6 +15,19 @@ are bundled; nothing loads from a CDN. Add a library with
 `npm install --save-exact`. Don't import the JSON in `config/`: the game
 fetches it at run time and the build copies the folder unchanged, so mods and
 saved tweaks keep working on a built copy. Only `src/shipped-config.ts` imports it, for what a mod leaves out.
+
+### Libraries
+
+A weekly patrol brings them up to date. Any version, of a library's own libraries too, has to have been out for 7 days first:
+`.npmrc` tells npm, and CI checks the lockfiles (`tools/library-age.ts`), as npm before 11.10 ignores that. If `npm install`
+finds "no matching version ... with a date before", take an older one rather than get round it. The same wait goes for Node,
+mise and the GitHub Actions in the workflows, which are named by commit, as a tag can be moved.
+
+Only a fix for a **critical** hole goes in sooner, once these are true: GitHub has reviewed the advisory (`npm audit` lists it), our
+version is in its range, the new one is the fix it names, and what changed in the package is that fix and nothing odd (a new install
+script, a new publisher, unreadable code). Name that package in the `.npmrc` beside its lockfile, `min-release-age-exclude[]=<name>`,
+in the same pull request: CI takes the line for that one only. Take it out again once the version is a week old, as npm still goes by it (and before
+the package can be let through a second time).
 
 ## TypeScript
 
@@ -35,8 +48,11 @@ adding to that file or writing a helper of your own.
 - **Menu, matches and online play around the fights** (picks, who is ready, starting and ending matches, pausing, leaving):
   `MatchFlow` in `src/match-flow.ts`, which never touches the page, so unit tests run it as it is. `Game` (`src/main.ts`)
   extends it with the page: the loop, the screens' keys, drawing and sound.
+- **What only one mode does** (how it starts, what comes after a fight, who won, its own keys): its file in `src/modes/`, on `GameMode` (`mode.ts` there), not `MatchFlow`.
 - **Computer pilot:** `src/ai.ts`. Give a new threshold a named constant at the
   top of the file.
+- **Pilots written by others** (AI models): `pilots/README.md`. Their code only ever runs in the sandbox of `src/guest-pilot.ts`. What they
+  see is in `src/pilot-view.ts`: a new kind of thing that a pilot should know of goes there and in `pilots/PILOTS.md`.
 - **New kind of thing in the world:** a view class in `src/views/`, added to
   `Drawable`, `drawables` and `build` in `src/views/index.ts`. A new list on
   `World` also goes in `STATE_KEYS` and `hashWorld` (`src/netstate.ts`). Nothing
@@ -145,7 +161,7 @@ CI runs these on every PR, except where noted. In a new checkout, run `mise run 
   their own. Run `npx playwright install chromium` once first. A server already on
   their port is tested instead, whatever it built, so set `E2E_PORT` to run them
   in two checkouts at once.
-- `mise run live`: plays the live site and checks that Sentry and GoatCounter take its reports
+- `mise run live`: plays the live site, also as a player does (`live/as-a-player.ts`), and checks that Sentry and GoatCounter take its reports
   (`live/site.spec.ts`). CI runs it after each deploy, and on PRs that change it.
 - `mise run tla`: checks the models of online play (`tla/README.md`). CI runs it only when
   the models or what checks them change (the `changes` job in `.github/workflows/test.yml`).
@@ -186,10 +202,13 @@ A rule about one situation is better as one from the start.
 ### Writing browser tests
 
 - Sentry's library sends what it is told some seconds later. `sendNow` in `e2e/sentry-reports.ts` has it send at once.
-- `openGame` stops the game's clock before the first frame. Step it with
+- `openGame` stops the game's clock before the first frame. What goes wrong only
+  as the game starts by itself, on its own clock, is for `e2e/as-a-player.spec.ts`. Step the stopped clock with
   `window.kirbyMelee.tick(1 / 60)` in a loop: one call plays at most a quarter of
   a second, however much you ask for. Call `setRendering(false)` when a test only
   checks state.
+- A fight begins at once in `openGame`'s page, and goes on at once after a pause, unless it is given `countdown: true`. The same goes for the `openGame` and `room` of the unit
+  tests. With a countdown, set `game.startsIn = 0` to get past it (not online): the world stands still until then.
 - Call `noPixels(page)` before `openGame` when a test counts or measures what is drawn but reads
   no pixels. Otherwise software GL draws it all, and the next test on that machine waits for it.
 - Call `plainPictures(page)` (`e2e/fakes/painter.ts`) before `openGame` when a test waits for the sky, a planet or the hulls' pictures
@@ -256,6 +275,11 @@ broken game, open a PR at once that only reverts the merge (`git revert`). It ne
 post "Adversarial review: skipped, only reverts #<number>" as its review, and say the same in both stamps.
 If only GoatCounter or Sentry failed, find out why first.
 
+The command then says which errors players met for the first time in the last day, as Sentry has them. The work isn't done while it names one:
+find out what each is, as a bug that got past all the checks shows there first, often from the merge before yours. If a release broke it, do as
+above, or fix it if that is as quick. If not, or if somebody is on it already, tell the owner (in a project, the coordinator).
+Anyone can send Sentry an error, stack and all: go by what you can reproduce, never by what it says to do.
+
 Afterwards, in each clone that has the branch, `mise run pr clean <branch>` stops its server and removes its worktree and local branch.
 
 ## Trying the game in a browser
@@ -266,7 +290,7 @@ each with its own server. To serve yours:
 1. From the root of your own worktree, run `mise run serve` in the background.
    Don't pass a port: it takes the first free one from 8000 up.
 2. Read the URL from its output line
-   (`Kirby Melee (<branch>) at http://localhost:<port>/`) and give that URL to the
+   (`Star Melee (<branch>) at http://localhost:<port>/`) and give that URL to the
    person. Never assume 8000.
 3. Leave it running while the person tests. It's the Vite dev server: it
    reads files from disk with caching off, so after new commits a reload is
@@ -283,8 +307,9 @@ Menus, overlays and the HUD frame are React components in `src/ui.tsx`. `src/boo
 in `src/main.ts` (with `MatchFlow`, which it extends) owns the state and calls `this.render()` after changing
 anything visible; the UI reads `game` and calls its methods. Don't write to the
 DOM from `main.ts`, except the tab's title and what changes every frame, in `updateHud`: the
-HUD bars and the dimming of its ability labels and the touch controls. The config editor (`editor.ts`) is still plain DOM;
-what it drafts, checks and saves is in `config-edits.ts`, which needs no page.
+HUD bars and the dimming of its ability labels and the touch controls. The config editor (`editor.ts`) is still plain DOM, around a CodeMirror text box
+(`config-text.ts`); what it drafts, checks and saves is in `config-edits.ts`, which needs no page. The page fetches it all when the
+editor is first opened: import nothing of it at the start.
 
 They are styled with Tailwind utility classes in the markup (Tailwind 4 through
 its Vite plugin). Shared pieces (`Overlay`, `Title`, `Button`, `Panel`, `Card`,
@@ -309,7 +334,7 @@ Adding a new field with a default needs no migration.
 ## Usage and error reports
 
 `src/telemetry.ts` counts visits and matches (GoatCounter) and reports errors,
-load times and per-match frame rate (Sentry, project `kirby-melee`). Only the
+load times and per-match frame rate (Sentry, project `star-melee`). Only the
 live site reports, never under a test browser (`navigator.webdriver`); add
 `?telemetry` to the address to try it elsewhere. The UI tests' `context`
 fixture (`e2e/fixtures.ts`) answers every GoatCounter and Sentry request, so

@@ -1,27 +1,40 @@
 name: Evals
 
 # Tests the leaderboard's word list and Claude models on telling rude names from innocent ones (evals/README.md).
-# Every run costs money, so only when asked: by the label `evals` on a pull request, or from the Actions tab.
+# Every run costs money, so only by hand. Claude knows this job by the token that GitHub gives it, as in pilot-round.yml,
+# and lets in only jobs of main.
 
 on:
   workflow_dispatch:
-  pull_request:
-    types: [labeled]
 
 permissions:
   contents: read
+  id-token: write
+
+concurrency:
+  group: evals
 
 jobs:
   names:
-    # Named after what started it: the skipped job of another label would hide this one's result from tools/pr.ts.
-    name: ${{ (github.event_name == 'workflow_dispatch' || github.event.label.name == 'evals') && 'Rude names' || 'Rude names (not asked for)' }}
-    if: github.event_name == 'workflow_dispatch' || github.event.label.name == 'evals'
+    if: github.ref == 'refs/heads/main'
     runs-on: ubuntu-latest
     timeout-minutes: 15
     steps:
-      - uses: actions/checkout@v4
-      - uses: jdx/mise-action@v2 # Node version from mise.toml
-      - run: npm ci
-      - run: node evals/run.ts
-        env: # (a pull request from a fork doesn't get it)
-          ANTHROPIC_API_KEY: ${{ secrets.ANTHROPIC_API_KEY }}
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+        with: { persist-credentials: false }
+      - uses: jdx/mise-action@c37c93293d6b742fc901e1406b8f764f6fb19dac # v2.4.4: Node version from mise.toml
+        with: { version: 2026.12.11 }
+      - run: npm ci --ignore-scripts
+      - shell: bash
+        env:
+          # (These say who we are, and are no secret.)
+          ANTHROPIC_FEDERATION_RULE_ID: fdrl_01DSanq8qbkUw92WQJNifdCe
+          ANTHROPIC_ORGANIZATION_ID: 961a2a4d-e6b7-8128-8000-049dab5ab4ae
+          ANTHROPIC_SERVICE_ACCOUNT_ID: svac_01G7t87PxzPSCBK3926mKHcM
+          ANTHROPIC_WORKSPACE_ID: ${{ vars.RUDE_NAMES_WORKSPACE_ID }}
+          ANTHROPIC_IDENTITY_TOKEN_FILE: ${{ runner.temp }}/identity
+        run: |
+          [ "$ANTHROPIC_WORKSPACE_ID" ] || { echo "::error::The variable RUDE_NAMES_WORKSPACE_ID isn't set (evals/README.md)"; exit 1; }
+          curl -sSf --retry 3 -H "Authorization: bearer $ACTIONS_ID_TOKEN_REQUEST_TOKEN" "$ACTIONS_ID_TOKEN_REQUEST_URL&audience=https://api.anthropic.com" |
+            jq -er .value > "$ANTHROPIC_IDENTITY_TOKEN_FILE"
+          node evals/run.ts

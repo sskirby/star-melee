@@ -1,0 +1,71 @@
+// Improvements of the campaign's blueprints: which there are, which a blueprint can still take, and what they make of its
+// ships. An improvement is an upgrade of the gauntlet (config/gauntlet.json, src/gauntlet.ts), one of the campaign's own,
+// which make a ship cheaper to build, the signature of one ship, which changes its abilities (config/campaign.json), or a graft: the
+// special of another ship, in place of its own. What the player has is in the campaign's state (src/campaign.ts).
+
+import { suits, withUpgrade } from './gauntlet.ts';
+import { deepMerge } from './util.ts';
+import type { Ability, CampaignConfig, CampaignImprovement, CampaignSignature, FittedShip, GauntletUpgrade, ShipConfig } from './types.ts';
+
+/** An improvement as the campaign has it, wherever it comes from. */
+export type Improvement = GauntletUpgrade & { room: number; build?: CampaignImprovement['build']; signature?: CampaignSignature; graft?: { from: ShipConfig; special: Ability } };
+
+/** A star, for every signature. */
+const SIGNATURE_ICON = 'M12 1.500l3.200 6.900 7.500 0.900-5.500 5.200 1.400 7.400L12 18.200l-6.600 3.700 1.400-7.400L1.300 9.300l7.500-0.900z';
+
+/** The id of a ship's signature among the improvements. */
+export const signatureId = (ship: string): string => `signature:${ship}`;
+
+/** Two halves joined, for every graft. */
+const GRAFT_ICON = 'M3 9h6V6h2v3h2V6h2v3h6v6h-6v3h-2v-3h-2v3H9v-3H3z';
+
+/** The id of the graft that puts this ship's special on another. */
+export const graftId = (from: string): string => `graft:${from}`;
+/** Is that the id of a graft, if only one from a ship that is not there now? */
+export const isGraft = (id: string): boolean => id.startsWith('graft:');
+
+/** All that the campaign can offer. */
+export function improvementsOf({ blueprints, improvements, signatures }: CampaignConfig, upgrades: readonly GauntletUpgrade[], ships: readonly ShipConfig[]): Improvement[] {
+  const found = blueprints.upgrades.flatMap((id) => upgrades.find((u) => u.id === id) ?? []);
+  return [
+    ...found.map((u) => ({ ...u, room: 1 })),
+    ...improvements.filter(({ id }, i) => !found.some((u) => u.id === id) && improvements.findIndex((one) => one.id === id) === i).map((own) => ({ ...own, limit: 1 })),
+    // (No other id has a colon.)
+    ...signatures.map((signature) => ({ id: signatureId(signature.ship), name: signature.name, icon: SIGNATURE_ICON, description: signature.description, limit: 1, room: 1, signature })),
+    ...ships.flatMap((from) => (from.secondary ? [{ id: graftId(from.id), name: specialOf(from), icon: GRAFT_ICON, description: `${blueprints.grafts.does[from.id] ? `${blueprints.grafts.does[from.id]}. ` : ''}Takes the place of a ship's own special${blueprints.grafts.room > 1 ? `, and the room of ${blueprints.grafts.room} improvements` : ''}`, limit: 1, room: blueprints.grafts.room, graft: { from, special: from.secondary } }] : [])),
+  ];
+}
+
+/** The gauntlet's upgrades that can be the perk of an ace. */
+export const perksOf = ({ aces }: CampaignConfig, upgrades: readonly GauntletUpgrade[]): GauntletUpgrade[] => aces.perks.flatMap((id) => upgrades.find((u) => u.id === id) ?? []);
+
+/** Can a blueprint of this ship that has these improvements take one more, in a blueprint with room for `most`? */
+export function takes(ship: ShipConfig, has: readonly Improvement[], one: Improvement, most: number): boolean {
+  if (has.reduce((sum, i) => sum + i.room, one.room) > most || has.filter((i) => i.id === one.id).length >= one.limit) return false;
+  const graft = has.find((i) => i.graft);
+  if (one.graft) return !graft && canGraft(ship, has, one) && !has.some((i) => i.signature?.change.secondary);
+  if (one.signature) return one.signature.ship === ship.id && !(graft && one.signature.change.secondary);
+  return !!one.build || suits(graft ? grafted(ship, graft.graft!) : ship, one);
+}
+
+/** Is there any use in that special for a ship that has these improvements: is it another's, and does its battery hold the energy for it? */
+export function canGraft(ship: ShipConfig, has: readonly Improvement[], one: Improvement): boolean {
+  if (!ship.secondary || one.graft?.from.id === ship.id) return false;
+  const { secondary, energy } = improved(ship, [...has, one]);
+  return (secondary!.energyCost ?? 0) <= energy.max;
+}
+
+/** What a ship's special is called. */
+export const specialOf = (ship: ShipConfig): string => ship.secondary?.name || `Special of the ${ship.name}`;
+
+const grafted = <S extends ShipConfig>(ship: S, { from, special }: NonNullable<Improvement['graft']>): S =>
+  ({ ...ship, secondary: special, description: `Flies with the special of the ${from.name}, in place of its own.` });
+
+/** The ship with these changes to its abilities. */
+export const withChange = (ship: ShipConfig, change: CampaignSignature['change']): FittedShip => deepMerge<FittedShip>(ship, change);
+
+/** The ship as it is built from a blueprint with these improvements. A graft and its signature come first, whichever came first: the others make those better too. */
+export function improved(ship: ShipConfig, has: readonly Improvement[]): FittedShip {
+  const graft = has.find((one) => one.graft)?.graft, { change = {} } = has.find((one) => one.signature)?.signature ?? {}, { secondary: _, ...others } = change; // (what its signature does to the special that has gone is nothing for the new one)
+  return has.reduce<FittedShip>(withUpgrade, graft ? withChange(grafted(ship, graft), others) : withChange(ship, change));
+}

@@ -2,7 +2,9 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { spawnSync } from 'node:child_process';
 import { globSync, readFileSync, readdirSync } from 'node:fs';
+import { ROUNDS } from '../pilots/authors/contestants.ts';
 import { checkFound, deal, slowIn } from '../tools/e2e-part.ts';
+import { FOLDERS } from '../tools/library-age.ts';
 import { STAMPS } from '../tools/stamp.ts';
 
 const root = new URL('../', import.meta.url);
@@ -35,13 +37,13 @@ test('CI runs every unit test file once, and those that show whether fights are 
   const on = (os: string) => machines.filter((m) => m.os === os).flatMap((m) => globSync(m.files, { cwd: root })).sort();
   assert.deepEqual(on('ubuntu-latest'), all);
   assert.deepEqual(on('ubuntu-24.04-arm'), ['test/replays.test.ts', 'test/trig.test.ts']);
-  assert.match(workflow, /^        run: npm test -- '\$\{\{ matrix\.files \}\}'$/m);
+  assert.match(workflow, /^        run: npm test -- test\/ci\.test\.ts '\$\{\{ matrix\.files \}\}'$/m);
 });
 
 test('what counts the balance version has all of main\'s history', () => {
   for (const [file, before] of [['pages.yml', '- run: npx vite build'], ['leaderboard-check.yml', '- run: node tools/leaderboard.ts replay']]) {
     const job = read(`.github/workflows/${file}`).split(before)[0].split('actions/checkout').at(-1)!;
-    assert.match(job, /^@v4\n +with:\n(?: +ref:.*\n)? +fetch-depth: 0/, file);
+    assert.match(job, /^@\S+.*\n +with:\n(?: +ref:.*\n)? +fetch-depth: 0/, file);
   }
 });
 
@@ -184,6 +186,18 @@ test('a deploy that is run again finds the site it uploaded, not the first try\'
   assert.deepEqual(names, Array(3).fill('github-pages-${{ github.run_attempt }}')); // the upload, and both tries at deploying it
 });
 
+test('the leaderboard is deployed again when any file of its service changes', () => {
+  const seen = new Set<string>(), visit = (file: string) => {
+    if (seen.has(file)) return;
+    seen.add(file);
+    if (file.endsWith('.ts')) for (const [, from] of read(file).matchAll(/^import (?!type )[^;]*?from '(\.[^']+)'/gm)) visit(new URL(from, new URL(file, root)).href.slice(root.href.length));
+  };
+  visit('leaderboard/worker.ts');
+  assert.ok(seen.size > 40);
+  const listed = [...read('.github/workflows/leaderboard-deploy.yml').matchAll(/^      - ([\w./*-]+)/gm)].map((m) => m[1]);
+  assert.deepEqual([...seen].filter((f) => !listed.some((l) => (l.endsWith('/**') ? f.startsWith(l.slice(0, -2)) : f === l))), []);
+});
+
 test('the job that plays strangers\' leaderboard runs never has a secret, and the ones with the token never play a run', () => {
   const workflow = code('leaderboard-check.yml'), jobs = workflow.split(/^  (?=\w+:$)/m).filter((j) => /^(fetch|replay|save):/.test(j));
   assert.equal(jobs.length, 3);
@@ -199,4 +213,48 @@ test('the job that plays strangers\' leaderboard runs never has a secret, and th
   for (const job of [fetch, code('leaderboard-remove.yml'), code('leaderboard-deploy.yml')]) assert.match(job, /^    if: vars\.CLOUDFLARE_ACCOUNT_ID && github\.ref == 'refs\/heads\/main'$/m);
   // What a person or a stranger typed goes in through the environment, not into a command.
   for (const f of ['leaderboard-check.yml', 'leaderboard-remove.yml', 'leaderboard-deploy.yml']) for (const [line] of code(f).matchAll(/run: .*/g)) assert.doesNotMatch(line, /\$\{\{/, f);
+});
+
+test('the jobs that fly pilots written by models have access to nothing, and the one that asks for them never flies any', () => {
+  const round = code('pilot-round.yml'), arena = code('pilot-arena.yml');
+  const jobs = [round, arena].flatMap((w) => w.split(/^jobs:\n/m)[1].split(/^  (?=[\w-]+:$)/m).filter((j) => j.includes('runs-on:')));
+  assert.deepEqual(jobs.map((j) => j.split(':')[0]), ['ask', 'practise', 'rate']);
+  for (const job of jobs) {
+    const flies = /practise\.ts|pilots\/run\.ts/.test(job);
+    assert.equal(flies, !/secrets\.|github\.token|id-token|authors\/ask\.ts/.test(job), job.split(':')[0]);
+    if (flies) assert.doesNotMatch(job, /permissions:/);
+  }
+  for (const w of [round, arena]) {
+    assert.match(w, /^permissions:\n  contents: read$/m);
+    for (const [line] of w.matchAll(/^ +(?:- )?run: (?:\|\n(?: {10}.*\n)+|.*)/gm)) assert.doesNotMatch(line, /\$\{\{/, 'what was typed goes in through the environment');
+  }
+  assert.equal(arena.match(/uses: .*pilot-round\.yml/g)!.length, ROUNDS);
+  assert.match(jobs[0], /if: github\.ref == 'refs\/heads\/main'/);
+  assert.doesNotMatch(jobs[0], /ANTHROPIC_API_KEY/, 'which the library would use in place of the job\'s own identity');
+});
+
+test('every GitHub Action is named by its commit, as a tag can be moved to other code, and mise by its version', () => {
+  let found = 0;
+  for (const f of readdirSync(new URL('.github/workflows/', root))) {
+    for (const [line, action] of read(`.github/workflows/${f}`).matchAll(/^[ -]*uses: (?!\.\/)(\S+).*$/gm)) {
+      found++;
+      assert.match(line, /@[0-9a-f]{40} # v\d+\.\d+\.\d+/, `${f}: ${action}`);
+    }
+    // Without a version, the action takes the newest mise there is.
+    const steps = code(f).split(/^ +- /m).filter((step) => step.includes('jdx/mise-action@'));
+    for (const step of steps) assert.match(step, /with: \{ version: \d+\.\d+\.\d+ \}/, f);
+  }
+  assert.ok(found > 20);
+});
+
+test('CI checks the age of new library versions whenever a lockfile or its .npmrc changes', () => {
+  const job = /^  changes:\n(?:(?:    .*)?\n)+/m.exec(code('test.yml'))![0];
+  const files = FOLDERS.flatMap((f) => [`${f}package-lock.json`, `${f}.npmrc`]);
+  const listed = /id: libraries\n[^]*?git diff --quiet "\$BEFORE" -- (.*?) \|\| echo changed=true/.exec(job)![1].split(' ');
+  assert.deepEqual(listed.sort(), files.sort());
+  assert.match(job, /if: steps\.libraries\.outputs\.changed\n        env:\n          BEFORE: .*\n        run: node tools\/library-age\.ts "\$BEFORE"\n/);
+  // The commit without the change, for the list and the check alike (and the TLA+ models), which has to be there.
+  const before = "${{ github.event_name == 'push' && github.event.before || 'HEAD^' }}";
+  assert.deepEqual([...job.matchAll(/BEFORE: (.*)/g)].map((m) => m[1]), [before, before, before]);
+  assert.match(job, /fetch-depth: 0\n/);
 });

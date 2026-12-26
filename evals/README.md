@@ -14,10 +14,10 @@ The models need `ANTHROPIC_API_KEY`, or a sign-in with `ant auth login`
 ([the CLI](https://platform.claude.com/docs/en/cli-sdks-libraries/cli/quickstart)), and each run costs money. Each
 name is one request, as it would be on the leaderboard.
 
-On GitHub, the job **Evals** (`.github/workflows/evals.yml`) runs the two models with the repository's secret
-`ANTHROPIC_API_KEY`. Start it by putting the label `evals` on a pull request (take it off and put it on again for another
-run), or from the Actions tab. Do that when you change the names, the prompt or the word list. It never starts
-by itself, because each run is paid for. The report is on the job's page.
+On GitHub, start the job **Evals** (`.github/workflows/evals.yml`) from the Actions tab, on `main`. Do that after a change to
+the names, the prompt or the word list. It never starts by itself, because each run is paid for. It has no key: Claude knows
+it by the token GitHub gives it, as in `pilot-round.yml`. What it spends counts against the limit of its own workspace in
+the Claude Console, whose id is in the repository's variable `RUDE_NAMES_WORKSPACE_ID`. The report is on the job's page.
 
 ## What is counted
 

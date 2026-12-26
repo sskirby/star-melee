@@ -2,6 +2,7 @@
 // and is saved at once; the other players of an online game hear of it when the box is left, or goes.
 
 import { useLayoutEffect, useRef, useState, type KeyboardEvent } from 'react';
+import { isFunctionKey } from './input.ts';
 import type { Game } from './main.ts';
 import { typedName } from './player-name.ts';
 import { TextInput } from './ui-kit.tsx';
@@ -18,6 +19,7 @@ export const nameBoxInUse = (): boolean => inUse !== null;
 
 /** Typing a name presses none of the game's keys. Enter and Esc leave the box, and Enter goes on to `next`. */
 function nameKey(e: KeyboardEvent<HTMLInputElement>, next?: () => HTMLElement | null): void {
+  if (isFunctionKey(e.code)) return;
   e.stopPropagation();
   // (229: Safari's Enter that accepts what an input method composed.)
   if (e.nativeEvent.isComposing || e.nativeEvent.keyCode === 229 || (e.key !== 'Enter' && e.key !== 'Escape')) return;
@@ -26,8 +28,8 @@ function nameKey(e: KeyboardEvent<HTMLInputElement>, next?: () => HTMLElement | 
   if (e.key === 'Enter') next?.()?.focus();
 }
 
-/** `next`: what gets the focus after Enter. */
-export function PlayerNameBox({ g, id, className, placeholder = 'Your name', next }: { g: Game; id: string; className?: string; placeholder?: string; next?: () => HTMLElement | null }) {
+/** `next`: what gets the focus after Enter. `label`: what a screen reader calls the box. */
+export function PlayerNameBox({ g, id, className, label = 'Your name', placeholder = 'Your name', next }: { g: Game; id: string; className?: string; label?: string; placeholder?: string; next?: () => HTMLElement | null }) {
   const [typed, setTyped] = useState(() => stillTyping()?.text ?? g.myName);
   const box = useRef<HTMLInputElement>(null);
   useLayoutEffect(() => {
@@ -58,7 +60,7 @@ export function PlayerNameBox({ g, id, className, placeholder = 'Your name', nex
     g.setMyName(el.value);
   };
   return (
-    <TextInput ref={box} id={id} className={`name-box ${className ?? ''}`} aria-label="Your name" placeholder={placeholder} autoComplete="off" autoCapitalize="words" spellCheck="false" enterKeyHint="done" value={typed}
+    <TextInput ref={box} id={id} className={`name-box ${className ?? ''}`} aria-label={label} placeholder={placeholder} autoComplete="off" autoCapitalize="words" spellCheck="false" enterKeyHint="done" value={typed}
                onChange={(e) => change(e.target, (e.nativeEvent as InputEvent).isComposing)} onKeyDown={(e) => nameKey(e, next)}
                onCompositionEnd={(e) => change(e.currentTarget, false)}
                onFocus={() => { inUse ??= { text: typed, typedAt: -Infinity }; }}

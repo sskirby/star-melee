@@ -153,6 +153,19 @@ test('ships ordered ahead are ready to take, once each', () => {
   yard.stop();
 });
 
+test('a ship of an order that is taken can be ordered again, and one that had to be built on the spot is not built a second time', () => {
+  const yard = new ShipYard(), [a] = ships;
+  yard.order([a]);
+  while (yard.buildNext());
+  yard.take(a);
+  yard.order([a]);
+  assert.equal(yard.waiting.length, 1);
+  yard.order([a]);
+  yard.take(a);
+  assert.equal(yard.waiting.length, 0);
+  yard.stop();
+});
+
 test('a decoy draws its ship’s own shapes, moves as it does and leaves out effects hung on it', () => {
   const ship = buildShipModel(ships.find((s) => s.id === 'hive_kraken')!);
   const count = meshesIn(ship.root).length;

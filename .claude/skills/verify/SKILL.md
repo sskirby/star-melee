@@ -50,6 +50,9 @@ await v.close();              // fails if the page reported an error
 Run it with `mise exec -- node .verify/flak.ts` (plain `node` where mise is missing). It prints
 each file it writes to `.verify/out/`. The options are described in `tools/verify-kit.ts`; beyond them:
 
+- `openKit` first plays the game once as a player does, in a page of its own on the game's own clock with sound, and fails if that
+  goes wrong. The rest steps the clock by hand, which hides what goes wrong only as the game starts by itself. So a check
+  without the kit has to do the same: `playAsAPlayer(page, url)` from `live/as-a-player.ts`.
 - `v.page` is the Playwright page: click menus with it (`v.page.getByRole(...)`), and read or set
   up the game with `v.page.evaluate(() => window.kirbyMelee...)`. Time only moves in `v.play` and
   `v.press`, so call `await v.play(0.1)` after a click that the game answers on its next tick.

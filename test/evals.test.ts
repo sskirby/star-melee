@@ -49,7 +49,7 @@ test('nothing in a name or in what a model wrote acts as Markdown in the report'
   assert.ok(text.includes('- Rude, let through: ```` a`b ```` (\\`x\\` !\\[y\\](z) \\<img\\> \\*w\\*)'), text);
 });
 
-type Answer = { text?: string; stop?: Anthropic.StopReason };
+type Answer = { text?: string; stop?: string };
 /** A client that answers with what `answer` makes of the name, or fails if that throws. */
 function client(answer: (name: string) => Answer): { client: Client; asked: Anthropic.MessageCreateParamsNonStreaming[] } {
   const asked: Anthropic.MessageCreateParamsNonStreaming[] = [];

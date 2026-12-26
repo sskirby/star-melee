@@ -332,6 +332,9 @@
     "shootable": {
      "type": "boolean"
     },
+    "stoppedByShots": {
+     "type": "boolean"
+    },
     "destroysProjectiles": {
      "type": "boolean"
     },
@@ -364,6 +367,9 @@
       },
       "softening": {
        "$ref": "#/definitions/NonNegative"
+      },
+      "coreRadius": {
+       "$ref": "#/definitions/NonNegative"
       }
      },
      "required": [
@@ -390,6 +396,9 @@
       },
       "hurtsOwner": {
        "type": "boolean"
+      },
+      "proximity": {
+       "$ref": "#/definitions/NonNegative"
       },
       "chain": {
        "type": "object",
@@ -422,6 +431,12 @@
     "spawnAt": {
      "type": "string",
      "const": "enemy"
+    },
+    "flakAtHome": {
+     "$ref": "#/definitions/Positive"
+    },
+    "aimsItself": {
+     "type": "boolean"
     },
     "zone": {
      "type": "object",
@@ -477,6 +492,12 @@
     },
     "pierces": {
      "type": "boolean"
+    },
+    "piercesRocks": {
+     "type": "boolean"
+    },
+    "hitPoints": {
+     "$ref": "#/definitions/Count"
     },
     "orbit": {
      "type": "object",
@@ -573,6 +594,9 @@
     },
     "interval": {
      "$ref": "#/definitions/Positive"
+    },
+    "turn": {
+     "$ref": "#/definitions/Degrees"
     }
    },
    "required": [
@@ -580,6 +604,7 @@
     "interval"
    ],
    "additionalProperties": false,
+   "description": "A burst: so many volleys, this far apart (s), each turned this much further round from the nose than the one before.",
    "patternProperties": {
     "^_": {}
    }
@@ -616,12 +641,46 @@
     },
     "minLength": {
      "$ref": "#/definitions/NonNegative"
+    },
+    "returnSpeed": {
+     "$ref": "#/definitions/Positive"
+    },
+    "spin": {
+     "$ref": "#/definitions/SpinConfig"
+    },
+    "crushEnergy": {
+     "$ref": "#/definitions/NonNegative"
     }
    },
    "required": [
     "duration"
    ],
    "additionalProperties": false,
+   "patternProperties": {
+    "^_": {}
+   }
+  },
+  "SpinConfig": {
+   "type": "object",
+   "properties": {
+    "turns": {
+     "$ref": "#/definitions/Positive"
+    },
+    "radius": {
+     "$ref": "#/definitions/Positive"
+    },
+    "degPerSecond": {
+     "$ref": "#/definitions/Degrees",
+     "exclusiveMinimum": 0
+    }
+   },
+   "required": [
+    "turns",
+    "radius",
+    "degPerSecond"
+   ],
+   "additionalProperties": false,
+   "description": "A claw whirls what it caught this many turns round its ship, at this distance.",
    "patternProperties": {
     "^_": {}
    }
@@ -675,13 +734,14 @@
    "type": "string",
    "enum": [
     "invert",
+    "scramble",
     "freeze",
     "shutdown"
    ]
   },
   "WholeNumber": {
    "type": "integer",
-   "description": "How many times, where a big number costs nothing.",
+   "description": "How many times or points, where a big number costs nothing.",
    "minimum": 0
   },
   "BeamAbility": {
@@ -727,6 +787,12 @@
     "chargeTime": {
      "$ref": "#/definitions/NonNegative"
     },
+    "firesOnRelease": {
+     "type": "boolean"
+    },
+    "glowRadius": {
+     "$ref": "#/definitions/NonNegative"
+    },
     "sweepArc": {
      "$ref": "#/definitions/Degrees"
     },
@@ -756,6 +822,9 @@
       },
       "range": {
        "$ref": "#/definitions/NonNegative"
+      },
+      "rangeFactor": {
+       "$ref": "#/definitions/NonNegative"
       }
      },
      "required": [
@@ -768,6 +837,9 @@
      }
     },
     "autoAim": {
+     "type": "boolean"
+    },
+    "everyShot": {
      "type": "boolean"
     },
     "look": {
@@ -824,6 +896,9 @@
     },
     "damagePerSecond": {
      "$ref": "#/definitions/NonNegative"
+    },
+    "trackArc": {
+     "$ref": "#/definitions/Degrees"
     },
     "width": {
      "$ref": "#/definitions/NonNegative"
@@ -991,6 +1066,9 @@
     },
     "behindDistance": {
      "$ref": "#/definitions/NonNegative"
+    },
+    "wayBack": {
+     "$ref": "#/definitions/NonNegative"
     }
    },
    "required": [
@@ -1096,6 +1174,13 @@
     "turnRate": {
      "$ref": "#/definitions/Degrees"
     },
+    "sides": {
+     "type": "array",
+     "items": {
+      "$ref": "#/definitions/Degrees"
+     },
+     "minItems": 1
+    },
     "damage": {
      "type": "number"
     },
@@ -1114,7 +1199,16 @@
     "boardTime": {
      "$ref": "#/definitions/NonNegative"
     },
+    "captives": {
+     "type": "boolean"
+    },
     "crewFromShip": {
+     "type": "boolean"
+    },
+    "limpet": {
+     "$ref": "#/definitions/LimpetConfig"
+    },
+    "recall": {
      "type": "boolean"
     }
    },
@@ -1133,8 +1227,37 @@
     "leech",
     "swarmer",
     "boarder",
+    "limpet",
     "decoy"
    ]
+  },
+  "LimpetConfig": {
+   "type": "object",
+   "properties": {
+    "turnMultiplier": {
+     "$ref": "#/definitions/NonNegative"
+    },
+    "thrustMultiplier": {
+     "$ref": "#/definitions/NonNegative"
+    },
+    "maxSpeedMultiplier": {
+     "$ref": "#/definitions/NonNegative"
+    },
+    "most": {
+     "$ref": "#/definitions/Count"
+    }
+   },
+   "required": [
+    "maxSpeedMultiplier",
+    "most",
+    "thrustMultiplier",
+    "turnMultiplier"
+   ],
+   "additionalProperties": false,
+   "description": "What each limpet on a hull does to the ship, and how many of them find room on one.",
+   "patternProperties": {
+    "^_": {}
+   }
   },
   "BuffAbility": {
    "type": "object",
@@ -1190,6 +1313,9 @@
     },
     "evadeChance": {
      "type": "number"
+    },
+    "kamikaze": {
+     "$ref": "#/definitions/NonNegative"
     }
    },
    "required": [
@@ -1241,6 +1367,9 @@
      "type": "boolean"
     },
     "subvert": {
+     "type": "boolean"
+    },
+    "throwsKnives": {
      "type": "boolean"
     },
     "status": {
@@ -1298,6 +1427,9 @@
     },
     "firstShotMultiplier": {
      "$ref": "#/definitions/NonNegative"
+    },
+    "beamsPass": {
+     "type": "boolean"
     }
    },
    "required": [
@@ -1347,12 +1479,50 @@
       "reverse",
       "stop"
      ]
+    },
+    "tear": {
+     "$ref": "#/definitions/TearConfig"
     }
    },
    "required": [
     "type"
    ],
    "additionalProperties": false,
+   "patternProperties": {
+    "^_": {}
+   }
+  },
+  "TearConfig": {
+   "type": "object",
+   "properties": {
+    "radius": {
+     "$ref": "#/definitions/Positive"
+    },
+    "duration": {
+     "$ref": "#/definitions/Positive"
+    },
+    "most": {
+     "$ref": "#/definitions/Count",
+     "minimum": 1
+    },
+    "pace": {
+     "type": "number",
+     "exclusiveMinimum": 0,
+     "maximum": 1
+    },
+    "color": {
+     "$ref": "#/definitions/Color"
+    }
+   },
+   "required": [
+    "radius",
+    "duration",
+    "most",
+    "pace",
+    "color"
+   ],
+   "additionalProperties": false,
+   "description": "What a maneuver leaves behind: a tear in spacetime that enemy ships, shots and drones move through at this `pace` (1 is as fast as ever).",
    "patternProperties": {
     "^_": {}
    }
@@ -1404,12 +1574,41 @@
      },
      "minItems": 2,
      "maxItems": 2
+    },
+    "lifetimeMultiplier": {
+     "$ref": "#/definitions/Positive"
+    },
+    "sideShield": {
+     "$ref": "#/definitions/SideShieldConfig"
     }
    },
    "required": [
     "type"
    ],
    "additionalProperties": false,
+   "patternProperties": {
+    "^_": {}
+   }
+  },
+  "SideShieldConfig": {
+   "type": "object",
+   "properties": {
+    "soaks": {
+     "$ref": "#/definitions/Count",
+     "minimum": 1
+    },
+    "arc": {
+     "$ref": "#/definitions/Degrees",
+     "minimum": 1,
+     "maximum": 180
+    }
+   },
+   "required": [
+    "soaks",
+    "arc"
+   ],
+   "additionalProperties": false,
+   "description": "A shield on the left and the right side of the hull in the second mode. `arc` is how far each goes round, half of it to the front of straight sideways.",
    "patternProperties": {
     "^_": {}
    }

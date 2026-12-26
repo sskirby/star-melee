@@ -94,7 +94,7 @@ test('a commit whose deploy came to nothing goes by the newest one', () => {
 
 const HEAD = 'a'.repeat(40), MERGED = 'b'.repeat(40);
 const STAMPED = `**Reviewed** at ${HEAD}: fine\n**Verified** at ${HEAD}: fine`;
-const PULL = { number: 7, title: 'Flak', state: 'open', draft: false, merged: false, mergeable_state: 'clean', body: STAMPED, author_association: 'OWNER', head: { sha: HEAD }, base: { ref: 'main' } };
+const PULL = { number: 7, title: 'Flak', state: 'open', draft: false, merged: false, mergeable_state: 'clean', body: STAMPED, author_association: 'OWNER', head: { sha: HEAD }, base: { ref: 'main', repo: { full_name: 'sskirby/any-name' } } };
 const GREEN = [check(1, 'unit', 'success'), check(2, 'CI passed', 'success'), check(3, 'Look for the stamps', 'success')];
 const stamps = (state: string, login = 'github-actions[bot]'): Status => ({ id: 1, context: 'Reviewed and verified', state, description: `It is ${state}`, target_url: null, creator: { login } });
 const TICKET = { id: 70, body: ticketText(7), updated_at: '2026-12-23T09:00:00Z', author_association: 'OWNER' };
@@ -123,7 +123,7 @@ async function pr(answers: Record<string, unknown[]>, ...args: string[]) {
   const folder = mkdtempSync(path.join(tmpdir(), 'kirby-gh-')), asked: string[] = [];
   try {
     const { ok, said } = await runPr(folder, (gh) => {
-      const url = gh.find((a) => a.startsWith('repos/'))!.replace('repos/sskirby/kirby-melee/', ''), list = answers[url];
+      const url = gh.find((a) => a.startsWith('repos/'))!.replace('repos/{owner}/{repo}/', ''), list = answers[url];
       asked.push(url);
       if (!list) throw new Error('gh: Not Found (HTTP 404)');
       const answer = list[Math.min(list.length, asked.filter((a) => a === url).length) - 1];
@@ -139,7 +139,7 @@ test('merge waits for the checks, merges, and says that it is live', async () =>
   const statuses = { [`commits/${HEAD}/statuses?per_page=100`]: [[], [stamps('pending')], [stamps('pending')], [stamps('success'), stamps('pending')]] };
   const { ok, said, merged } = await pr(github({}, [running, [...GREEN, check(4, 'Reviewed and verified', 'failure')]], statuses), 'merge', '7');
   assert.ok(ok && merged, said);
-  assert.match(said, /^Merged PR 7 .*\nbbbbbbb is live/);
+  assert.match(said, /^Merged PR 7 .*\nbbbbbbb is live.*\nSentry has no new error/);
 });
 
 test('merge waits a little for the stamps\' job to start again, then says what is wrong with their check', async () => {
@@ -176,10 +176,12 @@ test('merge refuses a PR that is not ready, or could have changed its own checks
     [/^Failed on aaaaaaa/, github({}, [red])],
     // The stamps' job broke, so their check goes on waiting.
     [/^Failed on aaaaaaa.*Look for the stamps/s, github({}, [[...GREEN.slice(0, 2), check(3, 'Look for the stamps', 'failure')]], { [`commits/${HEAD}/statuses?per_page=100`]: [[stamps('pending')]] })],
-    [/goes into flak, not main/, github({ base: { ref: 'flak' } }, [GREEN])],
+    [/goes into flak, not main/, github({ base: { ref: 'flak', repo: { full_name: 'sskirby/any-name' } } }, [GREEN])],
     [/is a draft/, github({ draft: true }, [GREEN])],
     [/outside the project/, github({ author_association: 'NONE' }, [GREEN])],
-    [/comes from a fork/, github({ mergeable_state: 'dirty' }, [[]])], // (main can't be brought into that)
+    // (Main can't be brought into a fork, whether it is still there or not.)
+    [/comes from a fork/, github({ mergeable_state: 'dirty', head: { sha: HEAD, repo: { full_name: 'someone/any-name' } } }, [[]])],
+    [/comes from a fork/, github({ mergeable_state: 'dirty', head: { sha: HEAD, repo: null } }, [[]])],
     [/changes \.github\/workflows\/test\.yml/, github({}, [GREEN], files({ filename: '.github/workflows/test.yml' }))],
     [/changes old\.yml/, github({}, [GREEN], files({ filename: 'old.yml', previous_filename: '.github/workflows/test.yml' }))],
     [/changes tools\/stamp\.ts/, github({}, [GREEN], { ...files(...many), 'pulls/7/files?per_page=100&page=2': [[{ filename: 'tools/stamp.ts' }]] })],

@@ -129,7 +129,7 @@ test('a looped ability sound (the flamethrower) runs while the trigger keeps fir
     const s = window.kirbyMelee.sound;
     if (s.muted) s.toggleMute();
     const ship = { id: 1, alive: true, x: 0, cloak: 0, thrusting: false, channel: null, cfg: { radius: 30, primary: { type: 'projectile', look: 'flame' } } };
-    const world = { ships: [ship], W: 2000 } as unknown as Parameters<typeof s.update>[0];
+    const world = { ships: [ship], hazards: [], gates: [], endTimer: null } as unknown as Parameters<typeof s.update>[0];
     s.onEvent({ type: 'ability', id: 1, slot: 'primary', ability: 'projectile', look: 'flame' }, world!);
     s.update(world);
     const running = [...s.loops.keys()];
@@ -206,7 +206,8 @@ test.describe('a pause', () => {
         p.out.disconnect = () => { w.cut++; disconnect(); };
         return p;
       };
-      k.sound.onEvent({ type: 'hazard', hazard: 'flare', phase: 'warning', x: 0, y: 0, time: 0.6 } as unknown as Parameters<typeof k.sound.onEvent>[0], k.world!);
+      k.world!.hazards = [{ type: 'flare', phase: 'warning', x: 0, y: 0, t: 0.6 } as unknown as NonNullable<typeof k.world>['hazards'][number]];
+      k.tick(1 / 60);
     });
     await pause(page);
     await audio(page, 'suspended');
@@ -457,6 +458,7 @@ test('the arrow keys fly Player 2\'s ship while the slider is dragged, and move 
   await page.evaluate(() => {
     const k = window.kirbyMelee;
     k.setRendering(false);
+    k.pickKeyLayout('numpad'); // (player 2 has the arrows)
     k.startMatch({ ships: ['red_marlin', 'bastion_carrier'], humans: [true, true], seed: 1 });
   });
   const slider = page.locator('#volume input');
@@ -512,7 +514,7 @@ test('Enter after setting the volume by keyboard on the pause screen resumes, no
   });
   await page.locator('#btn-quit').focus();
   await expect(page.locator('#pause .sel')).toHaveAttribute('id', 'btn-quit');
-  for (let i = 0; i < 4; i++) await page.keyboard.press('Tab'); // past the camera shake switch and the speaker button
+  for (let i = 0; i < 4; i++) await page.keyboard.press('Tab'); // past How to play, the gear and the speaker button
   await expect(page.locator('#volume input')).toBeFocused();
   await page.keyboard.press('ArrowLeft');
   await expect(page.locator('#pause .sel')).toHaveAttribute('id', 'btn-resume');

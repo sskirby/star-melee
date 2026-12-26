@@ -1,6 +1,6 @@
 // The menu and the overlays (drawn by src/ui.tsx) follow the game's state and drive it with clicks.
 import { test, expect, openGame } from './fixtures.ts';
-import type { Page } from '@playwright/test';
+import type { Locator, Page } from '@playwright/test';
 
 test.use({ viewport: { width: 1400, height: 900 } });
 
@@ -19,10 +19,10 @@ test('clicking picks a ship and switches human / computer', async ({ page }) => 
   await expect(p2.locator('.ships li.sel')).toHaveAttribute('data-id', id);
   expect(await page.evaluate(() => window.kirbyMelee.picks[1].ship)).toBe(id);
 
-  await expect(p2.locator('.keys.fly')).toBeHidden(); // computer: no flight keys
+  await expect(p2.locator('.skill')).toBeVisible();
   await p2.getByRole('button', { name: 'Human' }).click();
   await expect(p2.getByRole('button', { name: 'Human' })).toHaveAttribute('aria-pressed', 'true');
-  await expect(p2.locator('.keys.fly')).toBeVisible();
+  await expect(p2.locator('.skill')).toBeHidden(); // that is for the computer
 });
 
 test('the team picker changes budget and shows the stat card on hover', async ({ page }) => {
@@ -41,7 +41,27 @@ test('the team picker changes budget and shows the stat card on hover', async ({
   const name = await page.evaluate(() => { const k = window.kirbyMelee; return k.ship(k.picks[0].team[0]).name; });
   await first.hover();
   await expect(page.locator('#ship-tip h3')).toContainText(name);
-  await page.mouse.move(700, 5);
+  // A click keeps the ship, and so does its button; New team leaves it.
+  await first.click();
+  const keep = first.getByRole('button', { name: `Keep ${name}` });
+  await expect(keep).toHaveText('Kept');
+  await keep.click();
+  await expect(keep).toHaveText('Keep');
+  await keep.click();
+  await p1.getByRole('button', { name: 'New team' }).click();
+  await expect(first).toContainText(name);
+  await expect(keep).toHaveText('Kept');
+  // A pen's tap on the ship is for its stats, and its next on the card closes them. (Not the mouse:
+  // coming over the card is a hover over no ship, which closes it before a click can land.)
+  const pen = await page.context().newCDPSession(page);
+  const penTap = async (on: Locator) => {
+    const { x, y } = (await on.boundingBox())!;
+    for (const type of ['mousePressed', 'mouseReleased'] as const) await pen.send('Input.dispatchMouseEvent', { type, x: x + 20, y: y + 10, button: 'left', clickCount: 1, pointerType: 'pen' });
+  };
+  await penTap(first);
+  await expect(page.locator('#ship-tip')).toContainText('Tap to close');
+  await expect(keep).toHaveText('Kept');
+  await penTap(page.locator('#ship-tip'));
   await expect(page.locator('#ship-tip')).toHaveCount(0);
 });
 
@@ -64,15 +84,10 @@ test('a duel shows the HUD, pauses on Esc, and ends on the result screen', async
   await page.keyboard.press('Escape');
   await tick(page);
   await expect(page.locator('#pause h1')).toHaveText('Paused');
-  // The human's battle keys, with their ship's ability names; none for the computer player.
-  const ship = await page.evaluate(() => window.kirbyMelee.config.ships[0]);
-  const keys = page.locator('#pause-keys .p0');
-  await expect(keys).toContainText(ship.name);
-  await expect(keys).toContainText(`F${ship.primary!.name}`);
-  await expect(keys).toContainText(`G${ship.secondary!.name}`);
-  await expect(keys).toContainText('A  DTurn');
-  await expect(keys).toContainText('WThrust');
-  await expect(page.locator('#pause-keys .p1')).toHaveCount(0);
+  // How to play has the keys, and goes back here.
+  await page.locator('#btn-how').click();
+  await expect(page.locator('#how-to-play')).toContainText('A / D');
+  await page.locator('#btn-how-close').click();
   // Both fighting ships' full stat sheets, the computer's too, on their players' sides.
   const ships = await page.evaluate(() => window.kirbyMelee.config.ships.slice(0, 2));
   for (const [i, s] of ships.entries()) {
@@ -193,6 +208,26 @@ test('Esc closes Play online while the room code box has focus', async ({ page }
   await expect(page.locator('#menu')).toBeVisible();
 });
 
+test('the ship that the keys are on in a team battle stays in sight, in a low window and after a match', async ({ page }) => {
+  await page.setViewportSize({ width: 1280, height: 420 });
+  await openGame(page);
+  await page.evaluate(() => { const k = window.kirbyMelee; k.setMode('team'); for (let i = 0; i < 20; i++) k.stepBudget(0, 1); });
+  const inSight = async (sel: string, height = 420) => {
+    const at = await page.locator(`#players .player:first-child ${sel}`).boundingBox(), list = (await page.locator('.team-list').first().boundingBox())!;
+    expect(at!.y, sel).toBeGreaterThanOrEqual(sel === 'li.on' ? list.y - 1 : 0);
+    expect(at!.y + at!.height, sel).toBeLessThanOrEqual(Math.min(height, sel === 'li.on' ? list.y + list.height : height) + 1);
+  };
+  const press = async (key: string, times: number) => { for (let i = 0; i < times; i++) { await page.keyboard.press(key); await tick(page); } };
+  await press('KeyS', 8);
+  await inSight('li.on');
+  await press('KeyW', 12);
+  await inSight('.budget.on');
+  await press('KeyS', 8);
+  await page.setViewportSize({ width: 1280, height: 720 });
+  await page.evaluate(() => { const k = window.kirbyMelee; k.startMatch(); k.showMenu(); });
+  await inSight('li.on', 720);
+});
+
 for (const height of [720, 500]) test(`picking a ship with the keys keeps it in sight, in a window ${height}px high`, async ({ page }) => {
   await page.setViewportSize({ width: 1280, height });
   await openGame(page);
@@ -255,7 +290,7 @@ test('the HUD names each player\'s abilities, with keys and energy costs, and di
   await start([true, true]);
   await tick(page);
   const abilities = await page.evaluate(() => window.kirbyMelee.world!.ships.map((s) => [s.cfg.primary!, s.cfg.secondary!].map((a) => ({ name: a.name!, cost: a.energyCost, pours: 'scalesWithEnergy' in a && a.scalesWithEnergy }))));
-  const keys = [['F', 'G'], ['.', '/']];
+  const keys = [['F', 'G'], [';', '\'']];
   for (const i of [0, 1]) {
     for (const [n, slot] of ['primary', 'secondary'].entries()) {
       const { name, cost, pours } = abilities[i][n];
@@ -271,6 +306,24 @@ test('the HUD names each player\'s abilities, with keys and energy costs, and di
   await expect(label(0, 'secondary')).toHaveCSS('opacity', '0.45');
   await setEnergy(await page.evaluate(() => Math.min(...window.kirbyMelee.world!.ships.map((s) => s.cfg.energy.max))));
   for (const i of [0, 1]) await expect(label(i, 'secondary')).toHaveCSS('opacity', '1');
+
+  // The one that switches a ship between two modes says which it is in, but for the hull that shows it.
+  await page.evaluate(() => {
+    const k = window.kirbyMelee, kestrel = k.shipById('variable_kestrel')!, grafted = { ...k.shipById('talon_interceptor')!, id: 'grafted', secondary: kestrel.secondary };
+    k.config.ships.push(grafted);
+    k.startMatch({ ships: ['grafted', 'variable_kestrel'], humans: [true, true], seed: 1 });
+  });
+  await tick(page);
+  const mode = await page.evaluate(() => (window.kirbyMelee.world!.ships[1].cfg.secondary as { name: string; modes: string[] }));
+  await expect(label(0, 'secondary').locator('.name')).toHaveText(`${mode.name}: ${mode.modes[0]}`);
+  await page.evaluate(() => { for (const s of window.kirbyMelee.world!.ships) s.mode = 1; });
+  await tick(page);
+  await expect(label(0, 'secondary').locator('.name')).toHaveText(`${mode.name}: ${mode.modes[1]}`);
+  await expect(label(1, 'secondary').locator('.name')).toHaveText(mode.name);
+  // Nor does the mode stay there for the next ship in that seat.
+  await page.evaluate(() => window.kirbyMelee.startMatch({ ships: ['variable_kestrel', 'grafted'], humans: [true, true], seed: 1 }));
+  await tick(page);
+  await expect(label(0, 'secondary').locator('.name')).toHaveText(mode.name);
 
   // Nothing for the computer's ship, nor in a replay, where the keys do nothing.
   await start([true, false]);
@@ -301,9 +354,6 @@ test('the HUD dims a held ability, and names one that has no name', async ({ pag
   await expect(held).toHaveCSS('opacity', '0.45');
   const fallback = slot.other === 'primary' ? 'Primary' : 'Special';
   await expect(page.locator(`#hud .ability[data-slot="${slot.other}"] .name`)).toHaveText(fallback);
-  await page.keyboard.press('Escape');
-  await tick(page);
-  await expect(page.locator('#pause-keys dd', { hasText: fallback })).toHaveCount(1);
 });
 
 test('a ship name too long for the HUD stays inside its panel', async ({ page }) => {

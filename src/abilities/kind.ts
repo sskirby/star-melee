@@ -42,11 +42,11 @@ export const BASE_FIELDS: FieldDocs<AbilityBase> = {
   sound: { doc: 'Sound to play: a name from config/sound.json, or false for silence. Unset picks one from the ability type.' },
 };
 
-const STATUS_WORDS: Record<string, string> = { invert: 'Swaps their left/right', freeze: 'Locks their helm', shutdown: 'Shuts them down' };
+const STATUS_WORDS: Record<string, string> = { invert: 'Swaps their left/right', scramble: 'Swaps their left/right and abilities', freeze: 'Locks their helm', shutdown: 'Shuts them down' };
 
 /** A status effect put on enemy ships it hits (shared by projectiles, beams and pulses). */
 export const STATUS_FIELD: FieldInfo<unknown, StatusConfig | undefined> = {
-  doc: 'A status effect on enemy ships it hits: { kind, duration (s) }. kind "invert" swaps their left and right, "freeze" stops them turning, "shutdown" cuts all their controls.',
+  doc: 'A status effect on enemy ships it hits: { kind, duration (s) }. kind "invert" swaps their left and right, "scramble" their two abilities too, "freeze" stops them turning, "shutdown" cuts all their controls.',
   card: (st) => [[STATUS_WORDS[st.kind] ?? st.kind, st.duration, 's']],
 };
 

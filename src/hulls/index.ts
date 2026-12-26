@@ -39,9 +39,10 @@ import { droplet } from './droplet.ts';
 import { monitor } from './monitor.ts';
 import { andromeda } from './andromeda.ts';
 import { lightjet } from './lightjet.ts';
+import { flagship } from './flagship.ts';
 import type { HullBuilder } from './kit.ts';
 import type { HullType } from './names.ts';
 
 export const HULLS: Record<HullType, HullBuilder> = {
-  cruiser, carrier, crescent, crystal, alien, saucer, organic, raptor, fighter, swarm, dart, raider, cathedral, scrapper, wraith, scythe, kraken, covenant, corvette, heighliner, frigate, warden, paradox, battleship, valkyrie, asgard, improbable, thargoid, culture, protoss, reaver, marlin, droplet, monitor, andromeda, lightjet,
+  cruiser, carrier, crescent, crystal, alien, saucer, organic, raptor, fighter, swarm, dart, raider, cathedral, scrapper, wraith, scythe, kraken, covenant, corvette, heighliner, frigate, warden, paradox, battleship, valkyrie, asgard, improbable, thargoid, culture, protoss, reaver, marlin, droplet, monitor, andromeda, lightjet, flagship,
 };

@@ -12,7 +12,9 @@ export type Trouble =
   /** The check itself failed. */
   | 'check-failed'
   /** GitHub doesn't start the check. */
-  | 'check-not-started';
+  | 'check-not-started'
+  /** The service's timer can't do its work: starting the check, deleting old runs, or counting them. */
+  | 'timer-failed';
 
 /** Send a report. Never throws: a report that fails must not stop what it is about. */
 export async function report(trouble: Trouble, message: string, extra: Record<string, unknown> = {}): Promise<void> {

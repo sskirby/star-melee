@@ -1,12 +1,13 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
+import { byId } from './arena.ts';
 import { readFile } from 'node:fs/promises';
 import { fieldHelp, configReference } from '../src/config-docs.ts';
 import { abilityField, cardRows, energyPrice, ABILITY_TYPES } from '../src/abilities/index.ts';
 import { SHIP_FIELDS, SHIP_SUBFIELDS } from '../src/ship-fields.ts';
 import { FILE_DOCS, patternSegments, type JsonPath } from '../src/config-fields/index.ts';
 import { loadConfig } from '../src/config.ts';
-import { readJson } from './helpers.ts';
+import { ability, readJson } from './helpers.ts';
 import type { Ability, Json } from '../src/types.ts';
 
 const { ships } = await loadConfig(readJson);
@@ -121,6 +122,13 @@ test('every ship\'s stat card has words for every setting (no [object Object])',
     for (const [label, v] of cardRows(ab)) assert.ok(v === null || typeof v !== 'object', `${s.id} ${ab.type} "${label}" shows an object`);
   }
   const ab = ships.map((s) => s.primary).find((a) => a?.type === 'projectile' && a.returns) as Extract<Ability, { type: 'projectile' }>;
+  const glows = ships.filter((s) => [s.primary, s.secondary].some((one) => one && cardRows(one).some(([label]) => label.startsWith('Glow')))).map((s) => s.id);
+  assert.deepEqual(glows, ['veiled_crescent'], 'no card claims a glow that does nothing');
+  const value = (one: Ability, name: string) => cardRows(one).find(([label]) => label === name)?.[1];
+  assert.deepEqual([[90, -90], [90, -90, 0]].map((sides) => value({ ...ab, sides } as Ability, 'Fires')), ['broadsides', 'left, right, ahead']);
+  const letGo = (patch: object) => cardRows({ ...ab, ...patch }).some(([label]) => label === 'Flies until');
+  const zone = { radius: 1, damagePerSecond: 1, duration: 1 }, holdCharge = { maxTime: 1, maxMultiplier: 2 };
+  assert.deepEqual([{ burstOnRelease: true, zone }, { burstOnRelease: false, zone }, { burstOnRelease: true }, { burstOnRelease: true, zone, holdCharge }].map(letGo), [true, false, false, false], 'only a shot that letting go ends');
   assert.ok(cardRows({ ...ab, returns: { after: 1 } }).some(([, v]) => v === 'refunds 0'), 'a disc without a refund');
 });
 
@@ -149,6 +157,22 @@ test('an ability\'s energy cost is written short for the HUD', () => {
   assert.equal(energyPrice(lance), `${lance.energyCost}+`, 'takes the whole battery');
 });
 
+test("a ship's card shows a crew cost only for drones that take crew off the ship", () => {
+  const drones = (id: string) => cardRows(ability(byId(id), 'secondary', 'summon'));
+  const cost = (id: string) => drones(id).find(([label]) => label === 'Crew cost each')?.[1];
+  assert.equal(cost('bastion_carrier'), 2);
+  assert.equal(cost('ravager_hulk'), 3);
+  assert.equal(cost('hive_kraken'), undefined);
+  // What it takes to destroy one is not to be mistaken for that.
+  assert.deepEqual(drones('hive_kraken').filter(([label]) => /crew/i.test(label)), []);
+  assert.equal(drones('hive_kraken').find(([label]) => label === 'Drone health')?.[1], 1);
+});
+
+test('a card shows the damage of a drone only if it does any', () => {
+  const damages = (id: string) => [byId(id).primary, byId(id).secondary].some((ab) => ab?.type === 'summon' && cardRows(ab).some(([label]) => label === 'Damage'));
+  assert.deepEqual(['bastion_carrier', 'mire_leech', 'ravager_hulk', 'shard_lattice', 'red_marlin'].map(damages), [true, false, false, false, false]);
+});
+
 test('a card shows the damage of a shot that explodes as its blast, not the damage it never does', () => {
   const shell = ships.find((s) => s.id === 'chrome_raider')!.primary!, bolt = ships.find((s) => s.id === 'talon_interceptor')!.primary!;
   const labels = (ab: Ability) => cardRows(ab).map(([label]) => label);
@@ -156,4 +180,20 @@ test('a card shows the damage of a shot that explodes as its blast, not the dama
   assert.ok(labels({ ...shell, damage: 10, triggerRadius: 40 } as Ability).includes('Damage'), 'a mine does it');
   assert.ok(labels(shell).includes('Blast'));
   assert.ok(labels(bolt).includes('Damage'));
+});
+
+test('a card says how near an enemy sets off a bomb, as it does in a fight', () => {
+  const nova = ability(ships.find((s) => s.id === 'nova_ascendant')!, 'secondary', 'projectile'), explode = nova.explode!;
+  const trigger = (patch: object) => cardRows({ ...nova, ...patch }).find(([label]) => label === 'Goes off within')?.[1];
+  assert.equal(trigger({}), `${explode.proximity} of an enemy`);
+  assert.equal(trigger({ explode: { ...explode, radius: 100 } }), '100 of an enemy', 'no further than its blast');
+  assert.equal(trigger({ fuse: true }), undefined, 'not with a timer');
+});
+
+test('the stat card says which way guns at both ends fire, and that they swivel', () => {
+  const rows = (id: string) => cardRows(ships.find((s) => s.id === id)!.primary!);
+  const said = (id: string, label: string) => rows(id).find(([l]) => l === label)?.[1];
+  assert.equal(said('torch_corvette', 'Fires'), 'ahead, backwards');
+  assert.equal(said('torch_corvette', 'Swivels'), '20° a round');
+  assert.equal(said('variable_kestrel', 'Swivels'), undefined, 'a burst straight ahead');
 });

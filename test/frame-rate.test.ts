@@ -14,6 +14,7 @@ test('a ship rolls into a turn, and a transforming hull changes shape, as far in
   const transformer = k.config.ships.find((s) => s.model.type === 'valkyrie')!;
   const run = (fps: number) => {
     k.startMatch({ ships: [transformer.id, k.config.ships.find((s) => s.id !== transformer.id)!.id], humans: [true, true], seed: 3 });
+    k.startsIn = 0; // (past the countdown)
     const [s] = k.world!.ships;
     k.keys.player = (h: number) => (h === 0 ? { ...NO_KEYS, left: true } : NO_KEYS);
     k.setRendering(true);
@@ -45,6 +46,7 @@ test('a ship rolls into a turn, and a transforming hull changes shape, as far in
 test('ships move evenly on a 90 Hz screen, and hold still while the game is paused', async () => {
   const { game: k } = await openGame();
   k.startMatch({ ships: ['talon_interceptor', 'bastion_carrier'], humans: [true, true], seed: 3 });
+  k.startsIn = 0; // (past the countdown)
   k.setRendering(true);
   const [s] = k.world!.ships;
   Object.assign(s, { x: -1500, y: 1200, vx: 400, vy: 0 });
@@ -69,7 +71,7 @@ const STREAMS: Record<string, (k: Game, first: boolean) => void> = {
   'a shut-down ship\'s sparks': (k) => { k.world!.ships[0].status.shutdown = 1; },
   'ice dust off a frozen ship': (k) => { k.world!.ships[0].status.freeze = 1; },
   'matter falling into a gravity well': (k, first) => {
-    if (first) k.world!.wells.push({ id: 9999, kind: 'well', owner: k.world!.ships[0], GM: 0, x: 900, y: 900, vx: 0, vy: 0, radius: 300, softening: 50, t: 0, duration: 99, color: '#ffffff', alive: true });
+    if (first) k.world!.wells.push({ id: 9999, kind: 'well', r: 0, owner: k.world!.ships[0], GM: 0, x: 900, y: 900, vx: 0, vy: 0, radius: 300, softening: 50, t: 0, duration: 99, color: '#ffffff', alive: true });
   },
   'a burning beam': (k) => {
     const burner = k.config.ships.flatMap((s) => [s.primary, s.secondary]).find((a) => a?.type === 'channel' && a.damagePerSecond > 0);

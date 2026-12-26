@@ -1,6 +1,6 @@
 name: Deploy to GitHub Pages
 
-# Builds the game with Vite and publishes dist/ at https://sskirby.github.io/kirby-melee/.
+# Builds the game with Vite and publishes dist/ at https://sskirby.github.io/star-melee/.
 # Needs Settings > Pages > Source set to "GitHub Actions".
 
 on:
@@ -25,19 +25,20 @@ jobs:
       name: github-pages
       url: ${{ steps.deployment.outputs.page_url || steps.again.outputs.page_url }}
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
         with:
           fetch-depth: 0 # the build counts the balance version in main's history (tools/balance.ts)
-      - uses: jdx/mise-action@v2 # Node version from mise.toml
+      - uses: jdx/mise-action@c37c93293d6b742fc901e1406b8f764f6fb19dac # v2.4.4: Node version from mise.toml
+        with: { version: 2026.12.11 }
       - run: npm ci && node -e 'import("vite"); import("@tailwindcss/vite")' || npm ci # (why: test.yml)
       - run: npx vite build
-      - uses: actions/upload-pages-artifact@v5
+      - uses: actions/upload-pages-artifact@184611a949513b20f61dfa428290541c8711cfdf # v5.0.1
         with:
           name: github-pages-${{ github.run_attempt }} # a name of its own, or a re-run finds two uploads and refuses both
           path: dist
       - id: deployment
         continue-on-error: true
-        uses: actions/deploy-pages@v5
+        uses: actions/deploy-pages@368f82528645a54fb793d4d04e342629a3f51346 # v5.0.1
         with:
           artifact_name: github-pages-${{ github.run_attempt }}
       # Now and then GitHub doesn't find the upload it has just taken. A little later it does.
@@ -45,7 +46,7 @@ jobs:
         run: sleep 20
       - id: again
         if: steps.deployment.outcome == 'failure'
-        uses: actions/deploy-pages@v5
+        uses: actions/deploy-pages@368f82528645a54fb793d4d04e342629a3f51346 # v5.0.1
         with:
           artifact_name: github-pages-${{ github.run_attempt }}
 

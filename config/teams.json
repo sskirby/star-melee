@@ -1,5 +1,6 @@
 {
   "defaultBudget": 100,
+  "meleeBudget": 60,
   "minBudget": 20,
   "maxBudget": 300,
   "budgetStep": 5,

@@ -5,7 +5,7 @@
 import { angleOf, fromDegrees, times, turned, within, normAngle, type Radians } from './angles.ts';
 import { clamp01, lerp } from './curves.ts';
 import { pullPerDistance, speedOf } from './motion.ts';
-import { engineThrust } from './sim/ships.ts';
+import { engineThrust, flyOn } from './sim/ships.ts';
 import { hypot } from './trig.ts';
 import type { Ship, World } from './sim.ts';
 
@@ -20,6 +20,10 @@ const CIRCLING = 40;
 
 /** How much more than it needs to a ship must beat gravity by, or be coasting further out, before its arrow goes, so that the arrow doesn't flicker (a frame's positions are up to a step older than its speeds). */
 const CLEARLY = 1.25;
+
+/** Playing out a fall: its step, and the longest it is followed, in seconds. */
+const FALL_STEP = 1 / 60;
+const FALL_LONGEST = 10;
 
 /** Halvings of a distance: enough to find it to within a fraction of a unit. */
 const HALVINGS = 12;
@@ -44,11 +48,11 @@ export function wayOut(world: World, s: Ship, last?: LastWay): WayOut | null {
   const thrust = engineThrust(world, s, d);
   if (!(thrust > 0)) return null;
   const margin = last?.shown ? CLEARLY : 1;
-  if (!(d > 0) || d * pullPerDistance(world.GM, d * d, world.game.physics.gravitySoftening) * margin <= thrust) return null;
+  if (!(d > 0)) return null;
   const spin = dx * s.vy - dy * s.vx; // distance times how fast it circles
   const surface = body.r + s.r, top = whereEngineWins(world, s, surface);
-  const falling = dx * s.vx + dy * s.vy < 0;
-  if (coastsClear(world.GM, d, speedOf(s), spin, top * margin, falling ? surface * margin : 0)) return null;
+  if (d >= top && gravity(world, d) * margin <= thrust) return null;
+  if (coastsClear(world, s, top * margin, surface * margin)) return null;
   const up = angleOf(dx, dy);
   const noseSide: Side = normAngle(s.angle - up) >= 0 ? 1 : -1;
   const side = Math.abs(spin) > CIRCLING * d ? (spin > 0 ? 1 : -1) : last?.side ?? noseSide;
@@ -57,18 +61,25 @@ export function wayOut(world: World, s: Ship, last?: LastWay): WayOut | null {
 }
 
 /**
- * How far from the central body's centre `s`'s engine starts to beat gravity. The engine is stronger further in
- * (the slingshot zone), so it is somewhere between the surface and where the engine would beat gravity on its
- * strength out of the zone.
+ * How far from the central body's centre `s`'s engine beats gravity from there on out. The engine is stronger further in
+ * (the slingshot zone), so that can be nearer than where it would on its strength out of the zone. Round a heavy body, a
+ * slow ship's engine may beat gravity in the middle of the zone and lose to it again at the edge: then only the outer place counts.
  */
 function whereEngineWins(world: World, s: Ship, surface: number): number {
   let near = surface, far = Math.max(surface, Math.sqrt(world.GM / engineThrust(world, s, Infinity)));
+  const edge = Math.max(surface, world.centralBody.r * (world.game.centralBody.slingshot?.radiusMultiplier ?? 0));
+  if (gravity(world, edge) > engineThrust(world, s, edge)) near = edge;
+  else if (engineThrust(world, s, surface) >= gravity(world, surface)) return 0; // from anywhere
+  else far = Math.min(far, edge);
   for (let i = 0; i < HALVINGS; i++) {
     const middle = (near + far) / 2;
-    if (world.GM / (middle * middle) > engineThrust(world, s, middle)) near = middle; else far = middle;
+    if (gravity(world, middle) > engineThrust(world, s, middle)) near = middle; else far = middle;
   }
   return far;
 }
+
+/** How hard the central body pulls this far from its centre. */
+function gravity(world: World, d: number): number { return d * pullPerDistance(world.GM, d * d, world.game.physics.gravitySoftening); }
 
 /**
  * How far off the way out a burn still helps. It is wide because a slow ship close in circles faster than it can turn: held
@@ -79,10 +90,27 @@ const GOOD_ENOUGH = fromDegrees(60);
 /** Whether `s` points near enough the way out for a burn to help. */
 export function onTheWayOut(s: Ship, way: WayOut): boolean { return within(normAngle(way.heading - s.angle), GOOD_ENOUGH); }
 
-/** Whether something `d` out at `speed` coasts out as far as `clear` without passing nearer than `nearest` on the way (its orbit's closest and furthest points). */
-function coastsClear(gm: number, d: number, speed: number, spin: number, clear: number, nearest: number): boolean {
+/** Whether `s` coasts out as far as `clear`, without passing nearer than `nearest` if it is still on its way in. */
+function coastsClear(world: World, s: Ship, clear: number, nearest: number): boolean {
+  const body = world.centralBody, ghost = { x: s.x, y: s.y, vx: s.vx, vy: s.vy };
+  const height = () => {
+    const dx = world.arena.dx(body, ghost), dy = world.arena.dy(body, ghost);
+    return { d: hypot(dx, dy), climb: dx * ghost.vx + dy * ghost.vy, spin: dx * ghost.vy - dy * ghost.vx };
+  };
+  let at = height();
+  // A ship falls faster than plain gravity takes it (flyOn), so its fall is played out. The climb is an ordinary orbit.
+  for (let t = 0; at.climb < 0; t += FALL_STEP) {
+    if (at.d < nearest || t > FALL_LONGEST) return false;
+    flyOn(world, ghost, true, FALL_STEP);
+    at = height();
+  }
+  return furthestOut(world.GM, at.d, speedOf(ghost), at.spin) >= clear;
+}
+
+/** How far out something `d` from the centre coasts at `speed`: its orbit's furthest point. */
+function furthestOut(gm: number, d: number, speed: number, spin: number): number {
   const energy = (speed * speed) / 2 - gm / d;
+  if (energy >= 0) return Infinity;
   const p = (spin * spin) / gm, e = Math.sqrt(Math.max(0, 1 + (2 * energy * p) / gm));
-  const furthest = energy < 0 ? (gm / (-2 * energy)) * (1 + e) : Infinity;
-  return furthest >= clear && p / (1 + e) >= nearest;
+  return (gm / (-2 * energy)) * (1 + e);
 }

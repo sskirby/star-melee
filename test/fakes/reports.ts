@@ -24,7 +24,7 @@ registerHooks({
 // What the game uses of the page to report.
 Object.assign(globalThis, {
   location: new URL('http://localhost/?telemetry'),
-  window: new EventTarget(),
+  window: Object.assign(new EventTarget(), { matchMedia: () => ({ matches: false }) }),
   screen: { width: 1400, height: 900 },
   devicePixelRatio: 1,
   matchMedia: () => ({ matches: false }),
@@ -34,8 +34,10 @@ Object.assign(globalThis, {
 
 // What it uses of Sentry's library.
 export const init = (): void => { sentry.loaded = true; };
-export const setTags = (): void => {};
-export const getGlobalScope = () => ({ setAttributes(): void {} });
+/** What every report says of the device. */
+export const device: { tags: Record<string, string>; attributes: Record<string, string> } = { tags: {}, attributes: {} };
+export const setTags = (tags: Record<string, string>): void => { Object.assign(device.tags, tags); };
+export const getGlobalScope = () => ({ setAttributes(a: Record<string, string>): void { Object.assign(device.attributes, a); } });
 export const browserTracingIntegration = (): object => ({});
 export function captureException(err: Error, { tags = {} }: { tags?: Record<string, string> } = {}): void { errors.push({ err, tags }); }
 const log = (line: string, attributes: Record<string, string>): void => { logs.push({ line, attributes }); };

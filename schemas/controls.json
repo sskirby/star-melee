@@ -20,6 +20,15 @@
   },
   "replay": {
    "$ref": "#/definitions/KeyCode"
+  },
+  "ark": {
+   "$ref": "#/definitions/KeyCode"
+  },
+  "retreat": {
+   "$ref": "#/definitions/KeyCode"
+  },
+  "settings": {
+   "$ref": "#/definitions/KeyCode"
   }
  },
  "required": [

@@ -3,7 +3,7 @@
   "name": "Mire Leech",
   "inspiration": "Star Control 2 (strange alien)",
   "role": "Attrition",
-  "description": "Steals crew up close (up to 30) and drops spore mines out the back that last until destroyed and chase the enemy.",
+  "description": "Its limpets clamp on to an enemy for good, each making it slower and clumsier, until it can't get away as the leech steals its crew up close (up to 30).",
   "score": 20,
   "crew": 20,
   "crewMax": 30,
@@ -36,27 +36,25 @@
     "look": "tendril"
   },
   "secondary": {
-    "name": "Spore Mine",
-    "type": "projectile",
-    "energyCost": 8,
+    "name": "Limpets",
+    "type": "summon",
+    "energyCost": 6,
     "color": "#c8ff5a",
-    "speed": 0,
-    "inheritVelocity": true,
-    "inheritFraction": 0.8,
-    "muzzles": [{ "x": -36, "y": 0 }],
-    "damage": 6,
-    "lifetime": 0,
-    "radius": 7,
-    "mass": 2.4,
-    "gravity": true,
-    "drift": {
-      "acceleration": 200,
-      "maxSpeed": 150
-    },
-    "look": "mine",
-    "shootable": true,
-    "triggerRadius": 80,
-    "maxActive": 5
+    "drone": "limpet",
+    "count": 1,
+    "maxActive": 4,
+    "droneCrew": 1,
+    "droneRadius": 8,
+    "droneLifetime": 12,
+    "speed": 300,
+    "turnRate": 150,
+    "sides": [180],
+    "limpet": {
+      "turnMultiplier": 0.7,
+      "thrustMultiplier": 0.7,
+      "maxSpeedMultiplier": 0.8,
+      "most": 5
+    }
   },
   "ai": {
     "preferredRange": 160

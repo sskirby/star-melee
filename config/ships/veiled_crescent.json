@@ -3,8 +3,8 @@
   "name": "Veiled Crescent",
   "inspiration": "Babylon 5 (Minbari)",
   "role": "Sniper",
-  "description": "Charges a long piercing lance; can stop dead mid-flight to line up the shot.",
-  "score": 20,
+  "description": "Hold to charge a long piercing lance, let go to fire it. Its glow burns up shots and drones.",
+  "score": 22,
   "crew": 22,
   "crewMax": 22,
   "energy": {
@@ -26,13 +26,15 @@
   "primary": {
     "name": "Neutron Lance",
     "type": "beam",
-    "energyCost": 12,
+    "energyCost": 18,
     "color": "#9ff0ff",
     "range": 600,
-    "damage": 6,
+    "damage": 5,
     "width": 6.2,
     "duration": 0.12,
-    "chargeTime": 0.8,
+    "chargeTime": 0.5,
+    "firesOnRelease": true,
+    "glowRadius": 26,
     "pierces": true
   },
   "secondary": {

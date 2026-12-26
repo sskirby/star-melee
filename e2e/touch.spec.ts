@@ -78,7 +78,6 @@ test('the stick turns the ship to where it points and thrusts when pushed far; b
   // The pause button pauses, and the controls get out of the way.
   await page.locator('#touch-pause').tap();
   await expect(page.locator('#pause')).toBeVisible();
-  await expect(page.locator('#pause-keys')).toHaveCount(0); // no keyboard keys to show
   await expect(page.locator('#touch-controls')).toBeHidden();
   await page.locator('#btn-resume').tap();
   await expect(page.locator('#touch-controls')).toBeVisible();
@@ -106,6 +105,134 @@ test('the special button holds the ship\'s special for as long as it is pressed'
   expect(await energy()).toBeLessThan(before); // it was used
   await touch(cdp, 'touchEnd', []);
   await expect.poll(() => held(page)).toMatchObject({ primary: false, secondary: false });
+});
+
+test('on the practice range a tap changes ships with a thumb on the stick, clear of the other controls', async ({ page }) => {
+  await page.setViewportSize({ width: 568, height: 320 }); // (now: a tap makes the page full screen, which has its own size)
+  await openGame(page);
+  await page.evaluate(() => { window.kirbyMelee.setTarget(); window.kirbyMelee.startMatch(); });
+  await tick(page);
+  const flown = () => page.evaluate(() => window.kirbyMelee.world!.ships[0].cfg.id), first = await flown();
+  const cdp = await page.context().newCDPSession(page), stick = { x: 100, y: 230, id: 1 };
+  await touch(cdp, 'touchStart', [stick]);
+  const next = { ...await centre(page, '#btn-ship-next'), id: 2 };
+  await touch(cdp, 'touchStart', [stick, next]);
+  await touch(cdp, 'touchEnd', [next]);
+  await expect.poll(flown).not.toBe(first);
+  await touch(cdp, 'touchEnd', []);
+  const bar = (await page.locator('#practice-bar').boundingBox())!;
+  for (const sel of ['#touch-pause', '#touch-secondary', '#touch-primary', '#hud .p0', '#hud .p1']) {
+    const b = (await page.locator(sel).boundingBox())!;
+    expect(b.x + b.width <= bar.x || b.x >= bar.x + bar.width || b.y + b.height <= bar.y || b.y >= bar.y + bar.height, sel).toBe(true);
+  }
+});
+
+test('the practice range\'s buttons are clear of the panels on a small tablet too', async ({ page }) => {
+  await page.setViewportSize({ width: 600, height: 520 });
+  await openGame(page);
+  await page.evaluate(() => { window.kirbyMelee.setTarget(); window.kirbyMelee.startMatch(); });
+  await tick(page);
+  // (The line that a power-up adds to a panel.)
+  await page.locator('#hud .boost').evaluateAll((lines) => { for (const line of lines) { (line as HTMLElement).hidden = false; line.textContent = 'Overdrive 5'; } });
+  const bar = (await page.locator('#practice-bar').boundingBox())!;
+  for (const sel of ['#touch-pause', '#hud .p0', '#hud .p1']) {
+    const b = (await page.locator(sel).boundingBox())!;
+    expect(b.y + b.height, sel).toBeLessThanOrEqual(bar.y);
+  }
+});
+
+test('in a battle of the campaign the ark\'s buttons are at the top edge, beside the pause button and clear of the ships\' boxes', async ({ page }) => {
+  await noPixels(page);
+  await page.addInitScript(() => { Element.prototype.requestFullscreen = () => Promise.resolve(); }); // (a window that fills the screen can't be given another size)
+  await openGame(page);
+  /** A battle against the flagship (three ships a side), or a duel, with the longest names there are. */
+  const fight = (duel: boolean) => page.evaluate((duel) => {
+    const g = window.kirbyMelee;
+    if (g.state !== 'menu') g.quitMatch();
+    g.setMode('campaign');
+    g.campaign.startNew(7);
+    const c = g.campaign.run!, id = g.config.ships.map((s) => s.id).sort((a, b) => g.config.ships.find((s) => s.id === b)!.name.length - g.config.ships.find((s) => s.id === a)!.name.length)[0];
+    c.state.fleet = Array.from({ length: 4 }, () => ({ ...c.state.fleet[0], id }));
+    c.state.ark = { ...c.state.flagship };
+    c.state.escorts.length = 2;
+    g.campaign.onMap((x) => x.attackFlagship());
+    if (duel) {
+      const { campaign: { help }, world } = g, long = g.config.ships.find((s) => s.id === id)!;
+      g.newWorld([{ ship: long, human: true }, { ship: long }], 5, { wayOut: world!.wayOut, help: g.setup!.help });
+      g.campaign.help = help;
+    }
+    g.startsIn = 0;
+    for (const s of g.world!.ships) s.invuln = 999;
+    g.tick(1 / 60);
+    g.toast('A note from the menu that is still up as the battle begins', 60_000);
+  }, duel);
+  /** The ark's buttons that lie over something or reach past the top row's two lines, and how many there are. */
+  const checked = () => page.evaluate(() => {
+    const box = (el: Element) => el.getBoundingClientRect(), buttons = [...document.querySelectorAll('#ark-bar button')], others = [...document.querySelectorAll('#hud [data-keep-clear], #touch-pause, #toast')];
+    const over = (a: DOMRect, b: DOMRect) => b.left < a.right && b.right > a.left && b.top < a.bottom && b.bottom > a.top;
+    if (document.querySelector('#ark-bar')!.matches('[data-keep-clear]') || !buttons.every((b) => b.matches('[data-keep-clear]'))) throw new Error('the pointers at the edge keep clear of the buttons, not of the room between them');
+    return { count: buttons.length, pause: others.length > 2 && !!document.querySelector('#touch-pause'), lowest: Math.max(...buttons.map((b) => box(b).bottom)), covered: buttons.flatMap((b) => [...others, ...buttons].filter((o) => o !== b && over(box(o), box(b))).map((o) => `${b.id} and ${o.id || o.className.slice(0, 12)}`)) };
+  });
+  for (const duel of [false, true]) {
+    await fight(duel);
+    for (const [width, height] of [[863, 360], [844, 390], [667, 375], [568, 320]]) {
+      await page.setViewportSize({ width, height });
+      const at = `${duel ? 'duel' : 'three a side'} at ${width}x${height}`, shut = await checked();
+      expect({ ...shut, lowest: 0 }, at).toEqual({ count: 2, pause: true, lowest: 0, covered: [] });
+      expect(shut.lowest, `${at}: in the top row`).toBeLessThan(55);
+      const { x, y, width: wide } = (await page.locator('#btn-ark').boundingBox())!;
+      await page.getByRole('button', { name: 'Call the ark' }).tap();
+      const under = await page.evaluate(([x, y, wide]) => [0.1, 0.5, 0.9].map((part) => document.elementFromPoint(x + wide * part, y + 16)?.id), [x, y, wide]);
+      expect(under, `${at}: a second tap calls nothing`).toEqual(['btn-ark', 'btn-ark', 'btn-ark']);
+      const open = await checked();
+      expect({ ...open, lowest: 0 }, `${at}, asked`).toEqual({ count: 4, pause: true, lowest: 0, covered: [] });
+      expect(open.lowest, `${at}: one row, or two where it is narrow`).toBeLessThan(width > 800 ? 55 : 95);
+      await page.getByRole('button', { name: 'Not now' }).tap();
+    }
+  }
+  // On a tablet the list comes up under the finger: the second tap of a double one spends no help, and one a little later does.
+  await fight(false);
+  await page.setViewportSize({ width: 1024, height: 768 });
+  const ark = (await page.locator('#btn-ark').boundingBox())!, spot = [ark.x + ark.width / 2, ark.y + ark.height / 2] as const;
+  await page.touchscreen.tap(...spot);
+  await page.touchscreen.tap(...spot);
+  expect(await page.evaluate(([x, y]) => [window.kirbyMelee.campaign.help, document.elementFromPoint(x, y)?.id], spot)).toEqual(['asked', 'btn-help-volley']);
+  // Nor one that a page that hangs gets round to late.
+  await page.evaluate(() => { const g = window.kirbyMelee; g.campaign.askArk(); g.campaign.askArk(); });
+  await expect(page.locator('#btn-help-volley')).toBeVisible();
+  await page.evaluate(() => {
+    const tap = new PointerEvent('pointerdown', { bubbles: true }), button = document.getElementById('btn-help-volley')!;
+    for (const until = performance.now() + 450; performance.now() < until;);
+    button.dispatchEvent(tap);
+    button.click();
+  });
+  expect(await page.evaluate(() => window.kirbyMelee.campaign.help)).toBe('asked');
+  await page.waitForTimeout(450);
+  await page.touchscreen.tap(...spot);
+  expect(await page.evaluate(() => window.kirbyMelee.campaign.help)).toBe('used');
+  await page.setViewportSize({ width: 568, height: 320 });
+  // Short on a phone, whole for a screen reader and on a tablet. The pause button between them can still be tapped.
+  await fight(false);
+  await page.evaluate(() => window.kirbyMelee.campaign.retreat());
+  await page.getByRole('button', { name: 'Call the ark' }).tap();
+  const reserve = page.getByRole('button', { name: 'Reserve stays home' });
+  expect(await reserve.innerText()).toBe('Reserve stays');
+  expect((await checked()).covered).toEqual([]);
+  await page.setViewportSize({ width: 1024, height: 768 });
+  expect(await reserve.innerText()).toBe('Reserve stays home');
+  await page.setViewportSize({ width: 568, height: 320 });
+  await page.evaluate(() => { const g = window.kirbyMelee, help = g.setup!.help!; Object.assign(g.setup!, { help: { ...help, crate: { ...help.crate, name: 'Emergency repair drones' } } }); g.render(); });
+  expect((await checked()).covered, 'a longer name from the config is cut').toEqual([]);
+  const cut = () => page.evaluate(() => { const el = document.querySelector('#hud .p0 .truncate')!; return el.scrollWidth > el.clientWidth; });
+  expect(await cut(), 'a long name makes room for the buttons').toBe(true);
+  await page.locator('#touch-pause').tap();
+  await expect(page.locator('#pause')).toBeVisible();
+  await page.evaluate(() => { const g = window.kirbyMelee; g.togglePause(); g.startsIn = 0; });
+  // (Ours are lost, which the flagship's shield can't put off.)
+  await page.evaluate(() => { const w = window.kirbyMelee.world!; for (const s of w.ships) if (!s.side) { s.invuln = 0; w.damageShip(s, 9999); } });
+  await tick(page, 600);
+  expect(await page.evaluate(() => window.kirbyMelee.overlay)).toBe('over');
+  expect(await cut(), 'but not once they are gone').toBe(false);
 });
 
 test('an ability button stays held until the last finger on it lifts', async ({ page }) => {
@@ -268,7 +395,7 @@ test('phones draw lighter unless asked not to, and ?fps shows the frame rate', a
   await openGame(page, { query: '?fps' });
   expect(await page.evaluate(() => [window.kirbyMelee.renderer.lowPower, window.kirbyMelee.renderer.gl.getPixelRatio() <= 2])).toEqual([true, true]);
   // The loop runs for real, but draws nothing: a frame takes software GL so long that the first count is slow to come.
-  await page.evaluate(() => { window.kirbyMelee.setRendering(false); window.kirbyMelee.setManual(false); });
+  await page.evaluate(() => { const k = window.kirbyMelee; k.setRendering(false); k.startMatch({ seed: 1 }); k.setManual(false); });
   await expect(page.locator('#fps')).toHaveText(/^\d+ fps$/);
   await page.evaluate(() => window.kirbyMelee.setManual(true));
   await openGame(page, { query: '?quality=high' });
@@ -281,7 +408,6 @@ test('by touch the menus show no keys, and a tapped ship\'s stat card closes wit
   await expect(menu).toBeVisible();
   await expect(menu).not.toContainText('(Enter)');
   await expect(menu).not.toContainText('Esc pauses');
-  await expect(page.locator('.keys.fly')).toHaveCount(0);
 
   const p1 = page.locator('#players .player').first();
   const id = await page.evaluate(() => window.kirbyMelee.config.ships[2].id);
@@ -295,8 +421,124 @@ test('by touch the menus show no keys, and a tapped ship\'s stat card closes wit
 
   await p1.locator(`.ships li[data-id="${id}"]`).tap();
   await expect(tip).toBeVisible();
-  await page.locator('#hazard-level span').tap(); // anywhere else closes it too
+  await page.locator('#hazard-level [data-level="normal"]').tap(); // anywhere else closes it too
   await expect(tip).toHaveCount(0);
+});
+
+test('a mouse or trackpad on a touch screen picks a ship from under its own stat card', async ({ page }) => {
+  await page.setViewportSize({ width: 893, height: 533 }); // narrow enough that the card lies over the list
+  await openGame(page);
+  const card = page.locator('.ships').first().locator('.ship-card').nth(1), tip = page.locator('#ship-tip');
+  const id = (await card.getAttribute('data-id'))!;
+  const pick = () => page.evaluate(() => window.kirbyMelee.picks[0].ship);
+  await page.evaluate(() => window.kirbyMelee.choose(0, 'random'));
+  const b = (await card.boundingBox())!, x = b.x + 10, y = b.y + b.height / 2;
+  await page.mouse.move(x, y);
+  await expect(tip).toHaveCSS('pointer-events', 'none');
+  await expect(tip).not.toContainText('Tap to close');
+  const t = (await tip.boundingBox())!;
+  expect(x > t.x && x < t.x + t.width && y > t.y && y < t.y + t.height, 'the card is over the pointer').toBe(true);
+  await page.mouse.down();
+  await page.mouse.up();
+  expect(await pick()).toBe(id);
+
+  // A finger on a card the mouse opened closes it, and picks nothing from under it.
+  await page.evaluate(() => window.kirbyMelee.choose(0, 'random'));
+  await expect(tip).toBeVisible();
+  await page.touchscreen.tap(x, y);
+  await expect(tip).toHaveCount(0);
+  expect(await pick()).toBe('random');
+
+  // A finger on the ship the mouse is showing picks it and keeps its card, now one that a tap closes.
+  const right = b.x + b.width - 10; // (beyond the card)
+  await page.mouse.move(right, y);
+  await expect(tip).toBeVisible();
+  await page.touchscreen.tap(right, y);
+  await expect(tip).toContainText('Tap to close');
+  expect(await pick()).toBe(id);
+
+  // The mouse counts again as soon as it moves: the card goes from under it, and its click picks.
+  await page.evaluate(() => window.kirbyMelee.choose(0, 'random'));
+  await page.mouse.move(x, y, { steps: 5 });
+  await expect(tip).toHaveCSS('pointer-events', 'none');
+  await page.mouse.down();
+  await page.mouse.up();
+  expect(await pick()).toBe(id);
+
+  // Nor does the box under such a card take the focus (which would open the keyboard).
+  const find = page.locator('.find').first(), f = (await find.boundingBox())!;
+  await page.mouse.move(b.x + 10, y - 2, { steps: 2 });
+  await expect(tip).toBeVisible();
+  const over = (await tip.boundingBox())!, fx = f.x + 10, fy = f.y + f.height / 2;
+  expect(fx > over.x && fx < over.x + over.width && fy > over.y && fy < over.y + over.height, 'the card is over the box').toBe(true);
+  await page.touchscreen.tap(fx, fy);
+  await expect(tip).toHaveCount(0);
+  await expect(find).not.toBeFocused();
+});
+
+test('a stylus taps a ship\'s stat card open and shut as a finger does, and hovers as a mouse does', async ({ page }) => {
+  // Narrow enough that the card lies over the list, and tall enough that no pick scrolls it, whatever the fonts.
+  await page.setViewportSize({ width: 893, height: 800 });
+  await openGame(page);
+  const cards = page.locator('.ships').first().locator('.ship-card'), tip = page.locator('#ship-tip');
+  const pick = () => page.evaluate(() => window.kirbyMelee.picks[0].ship);
+  const id = (await cards.nth(1).getAttribute('data-id'))!;
+  await page.evaluate(() => window.kirbyMelee.choose(0, 'random'));
+  const b = (await cards.nth(1).boundingBox())!, x = b.x + 10, y = b.y + b.height / 2;
+  const cdp = await page.context().newCDPSession(page);
+  const pen = (type: 'mouseMoved' | 'mousePressed' | 'mouseReleased', px: number, py: number) => cdp.send('Input.dispatchMouseEvent',
+    { type, x: px, y: py, pointerType: 'pen', ...(type === 'mouseMoved' ? { buttons: 0 } : { button: 'left', buttons: type === 'mousePressed' ? 1 : 0, clickCount: 1 }) });
+  const tap = async (px: number, py: number) => { await pen('mousePressed', px, py); await pen('mouseReleased', px, py); };
+  const right = b.x + b.width - 10, other = (await cards.nth(0).boundingBox())!; // (beyond the card; another ship's row)
+
+  // A tap picks the ship and opens its card; a tap on the card only closes it.
+  await tap(x, y);
+  await expect(tip).toContainText('Tap to close');
+  expect(await pick()).toBe(id);
+  await page.evaluate(() => window.kirbyMelee.choose(0, 'random'));
+  await tap(x, y);
+  await expect(tip).toHaveCount(0);
+  expect(await pick()).toBe('random');
+  await pen('mouseMoved', x + 2, y); // (a stylus lifting off is still over the ship)
+  await expect(tip).toHaveCount(0);
+  await pen('mouseMoved', -1, -1); // off the page and back onto the ship: its card shows again
+  await pen('mouseMoved', x + 2, y);
+  await expect(tip).toBeVisible();
+  await pen('mouseMoved', right, other.y + other.height - 4);
+
+  // Hovering opens a card on the way to a tap: on the ship's own row, under that card, one tap still picks it.
+  await pen('mouseMoved', x + 1, y);
+  await expect(tip).toBeVisible();
+  await expect(tip).not.toContainText('Tap to close');
+  await tap(x + 1, y);
+  await expect(tip).toContainText('Tap to close');
+  expect(await pick()).toBe(id);
+  await tap(x + 1, y);
+  await expect(tip).toHaveCount(0);
+
+  // Anywhere else on a card opened by hovering, a tap only closes it.
+  await pen('mouseMoved', right, other.y + other.height - 4);
+  await pen('mouseMoved', x + 2, y);
+  await expect(tip).toBeVisible();
+  await tap(x, other.y + other.height - 4);
+  await expect(tip).toHaveCount(0);
+  expect(await pick()).toBe(id);
+  await page.evaluate(() => window.kirbyMelee.choose(0, 'random'));
+
+  // After a tap it still hovers, and coming down on a tapped card doesn't close it before the tap does.
+  await tap(right, y);
+  await expect(tip).toContainText('Tap to close');
+  await page.evaluate(() => window.kirbyMelee.choose(0, 'random'));
+  await pen('mouseMoved', x, y);
+  await pen('mouseMoved', x + 1, y);
+  await expect(tip).toContainText('Tap to close');
+  await tap(x + 1, y);
+  await expect(tip).toHaveCount(0);
+  expect(await pick()).toBe('random');
+  await pen('mouseMoved', right, other.y + other.height - 4);
+  await pen('mouseMoved', right, y);
+  await expect(tip).toBeVisible();
+  await expect(tip).not.toContainText('Tap to close');
 });
 
 test('the pause button works while a thumb is on the stick or a button, and a tap on its own pauses once', async ({ page }) => {
@@ -527,20 +769,23 @@ test('on a phone the menu fits the screen, with Fight! at the bottom and the lis
   const box = async (sel: string) => (await page.locator(sel).first().boundingBox())!;
   for (const [width, height] of [[932, 430], [844, 390], [740, 343], [667, 331], [640, 360], [568, 320]]) {
     await page.setViewportSize({ width, height });
-    for (const [mode, list, least] of [['duel', '.ships', 90], ['team', '.team-list', 55]] as const) {
-      await page.evaluate((m) => window.kirbyMelee.setMode(m), mode);
+    for (const [mode, list, least, target] of [['duel', '.ships', 90], ['duel', '.ships', 90, true], ['team', '.team-list', 55]] as const) {
+      await page.evaluate(([m, target]) => { const k = window.kirbyMelee; k.setMode(m); if (target) k.setTarget(); else k.setHuman(1, false); }, [mode, target] as const);
       const at = `${mode} at ${width}x${height}`;
-      const fight = await box('#btn-fight'), players = await box('#players'), hazards = await box('#hazard-level'), sound = await box('#sound-toggle'), online = await box('#btn-online');
+      const fight = await box('#btn-fight'), players = await box('#players'), hazards = await box('#hazard-level'), gear = await box('#btn-settings'), online = await box('#btn-online');
       expect(await page.locator('#menu').evaluate((el) => el.scrollHeight - el.clientHeight), `${at}: scrolls`).toBe(0);
       expect(await page.locator('#menu').evaluate((el) => el.scrollWidth - el.clientWidth), `${at}: scrolls sideways`).toBe(0);
       expect(fight.y + fight.height, at).toBeLessThanOrEqual(height);
       expect(players.y + players.height, at).toBeLessThanOrEqual(fight.y);
       expect(hazards.y + hazards.height, at).toBeLessThanOrEqual(players.y);
-      expect(online.x + online.width, `${at}: clear of the sound button`).toBeLessThanOrEqual(sound.x);
+      expect(online.x + online.width, `${at}: clear of the gear`).toBeLessThanOrEqual(gear.x);
       // Player 2's, whose column has a row for the computer's skill on the smallest.
       expect((await page.locator(`#players ${list}`).nth(1).boundingBox())!.height, `${at}: the list`).toBeGreaterThan(least);
-      const spent = page.locator('#players .budget > span:nth-of-type(2)').first();
-      if (mode === 'team') expect(await spent.evaluate((el) => el.scrollWidth - el.clientWidth), `${at}: what the team cost is cut off`).toBeLessThanOrEqual(0);
+      // (Its first words, the points and the ships: " spent" is left out where there is no room.)
+      if (mode === 'team') expect(await page.locator('#players .room-line').evaluateAll((lines) => lines.filter((l) => {
+        const line = l.getBoundingClientRect(), word = l.querySelector('.word')!.getBoundingClientRect();
+        return word.top > line.top + 1 || word.right > line.right + 1;
+      }).length), `${at}: what the team cost is cut off`).toBe(0);
     }
   }
 });
@@ -573,13 +818,36 @@ test('on a phone the lists fill the height however little is in them', async ({ 
   const bottom = async (sel: string) => { const b = (await page.locator(sel).first().boundingBox())!; return b.y + b.height; };
   expect((await page.locator('#menu-bar').boundingBox())!.y - await bottom('#players')).toBeLessThan(10);
   expect(await bottom('#players') - await bottom('#players .team-list')).toBeLessThan(10);
+
+  // A tap on a ship shows its stats, and one on its Keep button keeps it, without the stats over it.
+  const ship = page.locator('.team-list li').first(), keep = ship.locator('.keep');
+  await keep.tap();
+  await expect(keep).toHaveText('Kept');
+  await expect(page.locator('#ship-tip')).toHaveCount(0);
+  await ship.tap({ position: { x: 20, y: 10 } });
+  await expect(page.locator('#ship-tip')).toBeVisible();
+  await page.locator('#ship-tip').tap(); // (closes them)
+  await expect(page.locator('#ship-tip')).toHaveCount(0);
+  await expect(keep).toHaveText('Kept');
+  // Beside another finger too, for which browsers send no click.
+  const { x, y, width, height } = (await keep.boundingBox())!, touch = await page.context().newCDPSession(page);
+  const finger = { x: 400, y: 5, id: 1 }, tap = { x: x + width / 2, y: y + height / 2, id: 2 };
+  for (const [type, touchPoints] of [['touchStart', [finger]], ['touchStart', [finger, tap]], ['touchEnd', [finger]], ['touchEnd', []]] as const) await touch.send('Input.dispatchTouchEvent', { type, touchPoints: [...touchPoints] });
+  await expect(keep).toHaveText('Keep');
 });
 
 test('on a phone with a keyboard the menu fits too, and picking by key keeps the card clear of the buttons', async ({ page }) => {
   await openGame(page);
-  await page.evaluate(() => window.kirbyMelee.setHuman(1, true));
   await page.setViewportSize({ width: 640, height: 360 });
+  // Until a key shows that there is a keyboard, only one of the two is human. (Clicks, as the first tap would go full screen.)
+  const human = (i: number) => page.locator(`.player[data-player="${i}"]`).getByRole('button', { name: 'Human' });
+  await human(1).click();
+  await expect(human(1)).toHaveAttribute('aria-pressed', 'true');
+  await expect(human(0)).toHaveAttribute('aria-pressed', 'false');
   await page.keyboard.press('KeyS');
+  await human(0).click();
+  await expect(human(0)).toHaveAttribute('aria-pressed', 'true');
+  await expect(human(1)).toHaveAttribute('aria-pressed', 'true');
   await tick(page);
   expect(await page.locator('#menu').evaluate((el) => el.scrollWidth - el.clientWidth), 'scrolls sideways').toBe(0);
   const box = async (sel: string) => (await page.locator(sel).first().boundingBox())!;
@@ -669,19 +937,21 @@ test('online on a phone, neither the status bar nor the buttons cover any of the
 
 test('the config editor is offered on a tablet, not on a phone, which still says that tweaks are on', async ({ page }) => {
   await openGame(page, { tweaks: { 'config/game.json': { arena: { width: 4700 } } } });
-  const hint = page.locator('#menu .hint.main');
   await expect(page.locator('#btn-tweaks')).toBeHidden();
-  await expect(hint.getByText('Tweak config')).toBeHidden();
   await expect(page.locator('#tweaks-note')).toHaveText(/Playing with your config tweaks/);
   const change = page.locator('#btn-tweaks-saved'); // the way to them, for who has some
   await expect(change).toBeVisible();
   await page.setViewportSize({ width: 1024, height: 768 });
   await expect(page.locator('#btn-tweaks')).toBeVisible();
-  await expect(hint.getByText('Tweak config')).toBeVisible();
   await expect(change).toBeHidden();
   await page.setViewportSize({ width: 844, height: 390 });
   await change.tap();
   await expect(page.locator('#tweaks')).toBeVisible();
+  // Typing in it, on the screen's own keyboard, does not say that there is a real one.
+  await page.locator('#tweaks .cm-content').tap();
+  await page.keyboard.type(' ');
+  await expect(page.locator('#tweaks .files button.draft')).toHaveCount(1);
+  expect(await page.evaluate(() => [window.kirbyMelee.touchOnly, document.documentElement.dataset.pointer])).toEqual([true, 'touch']);
 });
 
 test('text boxes have letters big enough that an iPhone does not zoom in on them', async ({ page }) => {
@@ -691,6 +961,92 @@ test('text boxes have letters big enough that an iPhone does not zoom in on them
   await expect(page.locator('#join-code')).toHaveCSS('font-size', '16px');
   await page.evaluate(() => { const { lobby } = window.kirbyMelee; lobby.showCode('ABCD'); window.kirbyMelee.render(); });
   await expect(page.locator('#invite-link')).toHaveCSS('font-size', '16px');
+});
+
+test('fingers can not zoom the page, on the menu, in a fight or on the pause screen, but still scroll a list', async ({ page }) => {
+  await noPixels(page);
+  // An iPhone lets fingers zoom whatever the viewport says, so the styles have to stop pinches by themselves: they get a page without that limit.
+  await page.route((url) => url.pathname === '/', async (route) => {
+    const response = await route.fetch(), html = await response.text(), limit = ', maximum-scale=1, user-scalable=no';
+    expect(html, 'an iPhone needs this not to zoom in on a small text box').toContain(limit);
+    await route.fulfill({ response, body: html.replace(limit, '') });
+  });
+  // A touch makes the game full screen, where Chromium never zooms: an iPhone has no full screen.
+  await page.addInitScript(() => { Element.prototype.requestFullscreen = () => Promise.reject(new Error('refused')); });
+  await openGame(page);
+  const cdp = await page.context().newCDPSession(page);
+  /** Drags one finger, or two apart or together, 100 px in small steps, as a browser only takes slow moves for a scroll or a pinch. */
+  const drag = async ({ x, y }: { x: number; y: number }, fingers: 1 | 2, way: 'apart' | 'together' = 'apart') => {
+    const at = (d: number): Point[] => fingers === 1 ? [{ x, y: y - d, id: 1 }] : [{ x: x - 20 - d, y, id: 1 }, { x: x + 20 + d, y, id: 2 }];
+    const steps = Array.from({ length: 11 }, (_, i) => at(i * 10));
+    if (way === 'together') steps.reverse();
+    await touch(cdp, 'touchStart', steps[0]);
+    for (const step of steps.slice(1)) await touch(cdp, 'touchMove', step);
+    await touch(cdp, 'touchEnd', []);
+  };
+  const zoomAfterPinch = async (sel: string) => {
+    await drag(await centre(page, sel), 2);
+    await page.evaluate(() => new Promise((done) => requestAnimationFrame(() => requestAnimationFrame(done))));
+    return page.evaluate(() => visualViewport!.scale);
+  };
+  // Safari forgets what the page around it says inside anything that scrolls, so each of those has to say it itself.
+  const zoomInSafari = () => page.evaluate(() => [...document.querySelectorAll('*')]
+    .filter((el) => /auto|scroll/.test(getComputedStyle(el).overflow) && !['none', 'pan-x pan-y'].includes(getComputedStyle(el).touchAction))
+    .map((el) => `${el.tagName}#${el.id}.${el.className}`));
+  const list = '.ships >> nth=0';
+  expect(await zoomAfterPinch(list)).toBe(1);
+  expect(await zoomInSafari()).toEqual([]);
+  await drag(await centre(page, list), 1);
+  await expect.poll(() => page.locator(list).evaluate((el) => el.scrollTop)).toBeGreaterThan(0);
+
+  await page.evaluate(() => {
+    const k = window.kirbyMelee;
+    k.startMatch({ ships: [k.config.ships[0].id, k.config.ships[1].id], humans: [true, false], seed: 7 });
+  });
+  await tick(page);
+  for (const sel of ['#view', '#touch-controls']) expect(await zoomAfterPinch(sel), sel).toBe(1);
+  await page.locator('#touch-pause').tap();
+  await expect(page.locator('#pause')).toBeVisible();
+  expect(await zoomAfterPinch('#pause')).toBe(1);
+  expect(await zoomInSafari()).toEqual([]);
+
+  // Safari also tells the page of a pinch, which is refused, but not once the page is zoomed in: that pinch may be the way out.
+  const pinchRefused = () => page.evaluate(() => ['gesturestart', 'gesturechange'].map((type) => !document.body.dispatchEvent(new Event(type, { bubbles: true, cancelable: true }))));
+  expect(await pinchRefused()).toEqual([true, true]);
+  await page.evaluate(() => window.kirbyMelee.pauseOrWait());
+  await expect(page.locator('#pause')).toBeHidden();
+  await cdp.send('Emulation.setPageScaleFactor', { pageScaleFactor: 2 }); // however it got there
+  await expect(page.locator('html')).toHaveClass(/zoomed/);
+  expect(await pinchRefused()).toEqual([false, false]);
+  const pannedTo = () => page.evaluate(() => [visualViewport!.pageLeft, visualViewport!.pageTop]), before = await pannedTo();
+  await drag({ x: 211, y: 150 }, 1);
+  expect(await pannedTo(), 'one finger still steers, and does not move the page').toEqual(before);
+  await drag({ x: 211, y: 100 }, 2, 'together');
+  await expect.poll(() => page.evaluate(() => visualViewport!.scale), 'a pinch in the fight zooms back out').toBe(1);
+  await expect(page.locator('html')).not.toHaveClass(/zoomed/);
+  expect(await zoomAfterPinch('#view')).toBe(1);
+});
+
+test("with Safari's Page Zoom set, a page nobody pinched does not count as zoomed in", async ({ page }) => {
+  await noPixels(page);
+  // (Page Zoom shows as a scale other than 1, which only a viewport like this gives Chromium.)
+  await page.route((url) => url.pathname === '/', async (route) => {
+    const response = await route.fetch(), html = await response.text();
+    await route.fulfill({ response, body: html.replace(/(?<=name="viewport" content=")[^"]*/, 'width=563, initial-scale=1.5, minimum-scale=1.5') });
+  });
+  await openGame(page);
+  expect(await page.evaluate(() => visualViewport!.scale)).toBeCloseTo(1.5, 1);
+  await expect(page.locator('html')).not.toHaveClass(/zoomed/);
+  expect(await page.evaluate(() => document.body.dispatchEvent(new Event('gesturestart', { bubbles: true, cancelable: true })))).toBe(false);
+});
+
+test.describe('with a mouse or trackpad', () => {
+  test.use({ hasTouch: false, isMobile: false });
+  test('a pinch on the trackpad of a Mac may zoom', async ({ page }) => {
+    await noPixels(page);
+    await openGame(page);
+    expect(await page.evaluate(() => document.body.dispatchEvent(new Event('gesturestart', { bubbles: true, cancelable: true })))).toBe(true);
+  });
 });
 
 test('a player who left full screen gets it back with a button, on the menu or the pause screen', async ({ page }) => {
@@ -712,11 +1068,11 @@ test('a player who left full screen gets it back with a button, on the menu or t
   await page.evaluate(() => { const k = window.kirbyMelee; k.setRendering(false); k.startMatch({ seed: 1 }); k.tick(1 / 60); k.togglePause(); });
   await expect(page.locator('#pause')).toBeVisible();
   await expect(button).toHaveCount(0);
-  const quit = async () => (await page.locator('#btn-quit').boundingBox())!.x;
+  const quit = async () => { const b = (await page.locator('#btn-quit').boundingBox())!; return [Math.round(b.x), Math.round(b.y)]; };
   const before = await quit();
   await page.evaluate(() => document.exitFullscreen());
   await expect(button).toBeVisible();
-  expect(await quit(), 'Quit stays where it is as the button comes and goes').toBe(before);
+  expect(await quit(), 'Quit stays where it is as the button comes and goes').toEqual(before);
   await button.tap();
   await expect.poll(full).toBe(true);
   await page.evaluate(() => { const k = window.kirbyMelee; k.touchUi = false; k.render(); return document.exitFullscreen(); });
@@ -737,7 +1093,7 @@ test('opened from its home screen icon, the game has no full-screen button and a
 });
 
 test.describe('on an iPhone', () => {
-  const SAFARI = 'Mozilla/5.0 (iPhone; CPU iPhone OS 18_5 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/18.5 Mobile/15E148 Safari/604.1';
+  const SAFARI = 'Mozilla/5.0 (iPhone; CPU iPhone OS 18_7 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/26.0 Mobile/15E148 Safari/604.1';
   test.use({ userAgent: SAFARI });
 
   test('Safari says how to get the game full screen, until told not to', async ({ page }) => {
@@ -748,6 +1104,11 @@ test.describe('on an iPhone', () => {
     await expect(page.locator('.btn-fullscreen')).toHaveCount(0);
     await page.evaluate(() => { const k = window.kirbyMelee; k.setRendering(false); k.startMatch({ seed: 1 }); k.tick(1 / 60); k.togglePause(); });
     await expect(page.locator('#pause .home-hint')).toBeVisible();
+    for (const width of [568, 605, 660]) {
+      await page.setViewportSize({ width, height: 232 });
+      const close = (await hint.getByRole('button').boundingBox())!, gear = (await page.locator('#btn-settings').boundingBox())!;
+      expect(close.x + close.width, `its ✕ is clear of the gear, ${width} px wide`).toBeLessThan(gear.x - 5);
+    }
     await page.evaluate(() => window.kirbyMelee.quitMatch());
     await hint.getByRole('button').tap();
     await expect(hint).toHaveCount(0);
@@ -812,7 +1173,7 @@ test('hosting on a phone, the link goes to the share sheet, and the screen stays
   await expect.poll(lit).toBe(0);
   // Safari refuses a page that wasn't just tapped, as for a spectator who came by a link: the first tap gets it.
   await page.evaluate(() => { (window as Window & { refuse?: string }).refuse = 'light'; });
-  await page.evaluate(() => window.kirbyMelee.connectOnline({ send() {}, close() {} } as unknown as NetLink, 2, 'TEST'));
+  await page.evaluate(() => window.kirbyMelee.connectOnline({ send() {}, close() {} } as unknown as NetLink, -1 /* SPECTATOR */, 'TEST'));
   expect(await page.evaluate(() => window.kirbyMelee.spectating)).toBe(true);
   expect(await lit()).toBe(0);
   await page.evaluate(() => { (window as Window & { refuse?: string }).refuse = ''; });
@@ -823,7 +1184,7 @@ test('hosting on a phone, the link goes to the share sheet, and the screen stays
   await expect.poll(lit).toBe(0);
 });
 
-test('on the smallest phone the sound button stops short of the rematch button after a team battle', async ({ page }) => {
+test('on the smallest phone the gear and the sound button stop short of the rematch button after a team battle', async ({ page }) => {
   await page.setViewportSize({ width: 568, height: 320 });
   await openGame(page);
   await page.evaluate(() => {
@@ -835,9 +1196,9 @@ test('on the smallest phone the sound button stops short of the rematch button a
   });
   await expect(page.locator('#btn-rematch')).toContainText('with the same teams');
   await expect(page.locator('#sound-toggle')).toContainText('Tap for sound'); // the button at its widest
-  const rematch = (await page.locator('#btn-rematch').boundingBox())!, sound = (await page.locator('#sound-toggle').boundingBox())!;
-  const clear = rematch.x + rematch.width <= sound.x || rematch.y + rematch.height <= sound.y || rematch.y >= sound.y + sound.height;
-  expect(clear, JSON.stringify({ rematch, sound })).toBe(true);
+  const rematch = (await page.locator('#btn-rematch').boundingBox())!, gear = (await page.locator('#btn-settings').boundingBox())!;
+  const clear = rematch.x + rematch.width <= gear.x || rematch.y + rematch.height <= gear.y || rematch.y >= gear.y + gear.height;
+  expect(clear, JSON.stringify({ rematch, gear })).toBe(true);
 });
 
 test('typing a room code is not switching to a keyboard', async ({ page }) => {
@@ -965,4 +1326,43 @@ test('on the pause screen a tap on the speaker opens the volume slider, the only
   await speaker.tap();
   await expect(slider).toBeVisible();
   expect(await page.evaluate(() => window.kirbyMelee.sound.muted)).toBe(false);
+});
+
+test('a tap leaves no focus ring behind, and a key brings it back', async ({ page }) => {
+  await openGame(page);
+  const ring = (sel: string) => page.locator(sel).evaluate((el) => getComputedStyle(el).outlineStyle);
+  // Before anything is touched: what a screen focuses as it comes up.
+  await page.locator('#btn-how').focus();
+  expect(await ring('#btn-how')).toBe('none');
+  await page.locator('#btn-how').tap();
+  await expect(page.locator('#btn-how-close')).toBeFocused(); // (still there for a keyboard or a screen reader)
+  expect(await ring('#btn-how-close')).toBe('none');
+  await page.keyboard.press('Shift');
+  expect(await ring('#btn-how-close')).toBe('solid');
+  await page.locator('#btn-how-close').tap();
+
+  // The pause's own highlight, on the button Enter would press, goes the same way.
+  await page.evaluate(() => window.kirbyMelee.startMatch());
+  await tick(page);
+  await page.locator('#touch-pause').tap();
+  expect(await ring('#btn-resume')).toBe('none');
+  await page.keyboard.press('Shift');
+  expect(await ring('#btn-resume')).toBe('solid');
+  await page.locator('#btn-quit').tap();
+
+  // A text box keeps its ring, and what is typed on the phone's own keyboard brings none to the buttons.
+  await page.locator('#btn-online').tap();
+  await page.locator('#lobby-name').tap();
+  await page.keyboard.type('Ada');
+  expect(await ring('#lobby-name')).not.toBe('none');
+  await page.keyboard.press('Enter');
+  await page.locator('#btn-host').focus();
+  expect(await ring('#btn-host')).toBe('none');
+  // A pen writes on that keyboard just the same.
+  await page.locator('#lobby-name').dispatchEvent('pointerdown', { pointerType: 'pen' });
+  await page.locator('#lobby-name').focus();
+  await page.keyboard.type('m');
+  await page.keyboard.press('Enter');
+  await page.locator('#btn-host').focus();
+  expect(await ring('#btn-host')).toBe('none');
 });

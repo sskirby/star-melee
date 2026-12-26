@@ -7,6 +7,7 @@
 import * as THREE from 'three';
 import { SQ } from './glsl.ts';
 import { clamp01, quickening } from '../curves.ts';
+import { shapedRing, type RingShape } from './ring-shape.ts';
 import type { Color, PowerUpKind } from '../types.ts';
 
 const EMBLEMS = ['cross', 'bolt', 'shield', 'burst', 'chevrons'] as const;
@@ -113,9 +114,9 @@ void main() { gl_FragColor = vec4(color * ${BOOST_GLOW.toFixed(1)}, (runsDown(vP
 export class BoostRing {
   mesh: THREE.Mesh<THREE.RingGeometry, THREE.ShaderMaterial>;
 
-  /** `inner` and `width` are in the units of the ship's model. */
-  constructor(inner: number, width: number) {
-    this.mesh = new THREE.Mesh(new THREE.RingGeometry(inner, inner + width, 64), new THREE.ShaderMaterial({
+  /** `from` and `width` are in arena units, as the shape takes them. */
+  constructor(shape: RingShape, from: number, width: number) {
+    this.mesh = new THREE.Mesh(shapedRing(shape, from, width), new THREE.ShaderMaterial({
       uniforms: { color: { value: new THREE.Color() }, left: { value: 1 }, opacity: { value: 1 } },
       vertexShader: VERTEX, fragmentShader: RING_FRAGMENT, transparent: true, depthWrite: false,
     }));

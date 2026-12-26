@@ -21,10 +21,11 @@
 import { RELEASE } from './release.ts';
 import { RANDOM_SHIP } from './picks.ts';
 import { ConfigError } from './schema.ts';
+import { lowDetail } from './settings.ts';
 import { SENTRY_DSN } from './sentry-dsn.ts';
 
 /** GoatCounter's counting address for this site (https://<code>.goatcounter.com/count). */
-const GOATCOUNTER = 'https://kirby-melee.goatcounter.com/count';
+const GOATCOUNTER = 'https://star-melee.goatcounter.com/count';
 /** GoatCounter's number for a browser driven by a program, which it leaves out of the visitors. */
 const GOATCOUNTER_BOT = '153';
 
@@ -54,7 +55,7 @@ export const reportedShip = (id: string): string => (id === RANDOM_SHIP || ownSh
 
 const on = typeof location !== 'undefined' && telemetryOn();
 
-type Sentry = typeof import('@sentry/browser');
+type Sentry = typeof import('./sentry.ts');
 let sentry: Sentry | null = null;
 /** Errors thrown before Sentry loaded, sent once it has. */
 const early: { err: unknown; tags?: Record<string, string> }[] = [];
@@ -74,10 +75,8 @@ export function startTelemetry(): void {
   window.addEventListener('unhandledrejection', keepEarlyRejection);
 }
 
-/** The draw quality this device gets: the same rule as drawSettings in render.ts. */
-function deviceQuality(): string {
-  return new URLSearchParams(location.search).get('quality') ?? (matchMedia('(pointer: coarse)').matches ? 'low' : 'high');
-}
+/** The draw quality this device gets. */
+const deviceQuality = (): string => (lowDetail() ? 'low' : 'high');
 
 let loading: Promise<void> | null = null;
 
@@ -90,7 +89,7 @@ export function loadErrorReporting(): Promise<void> {
 
 async function loadSentry(): Promise<void> {
   try {
-    const s = await import('@sentry/browser');
+    const s = await import('./sentry.ts');
     s.init({
       dsn: SENTRY_DSN,
       release: RELEASE.id,
@@ -105,11 +104,8 @@ async function loadSentry(): Promise<void> {
       beforeSendSpan: (span) => withoutPrivateNames(span), // page loads and matches: sent span by span, not as events
       beforeBreadcrumb: (crumb) => withoutPrivateNames(crumb),
     });
-    const device = { quality: deviceQuality(), touch: matchMedia('(pointer: coarse)').matches ? 'yes' : 'no' };
-    s.setTags(device);
-    // (Logs get no tags, nor the browser that errors come with, as Sentry is told not to work it out for them.)
-    s.getGlobalScope().setAttributes({ ...device, user_agent: navigator.userAgent });
     sentry = s;
+    describeDevice();
   } catch (err) {
     console.warn('Error reporting did not load', err);
     return;
@@ -118,6 +114,15 @@ async function loadSentry(): Promise<void> {
     window.removeEventListener('unhandledrejection', keepEarlyRejection);
   }
   for (const { err, tags } of early.splice(0)) sentry.captureException(err, { tags });
+}
+
+/** Have every report say what it is played on. Again whenever that changes: the player can set how finely to draw. */
+export function describeDevice(): void {
+  if (!sentry) return;
+  const device = { quality: deviceQuality(), touch: matchMedia('(pointer: coarse)').matches ? 'yes' : 'no' };
+  sentry.setTags(device);
+  // (Logs get no tags, nor the browser that errors come with, as Sentry is told not to work it out for them.)
+  sentry.getGlobalScope().setAttributes({ ...device, user_agent: navigator.userAgent });
 }
 
 /** An address with any invite code (?join=CODE) taken out. */
@@ -217,6 +222,9 @@ export class MatchStats {
 
   constructor(info: Record<string, string>, net?: NetStats) { this.info = info; this.net = net; }
 
+  /** From here on it is drawn at this quality. Its figures then say nothing about either. */
+  changeQuality(quality: string): void { this.info.quality = this.frames ? 'mixed' : quality; }
+
   /** One drawn frame of play that took `ms` milliseconds. */
   frame(ms: number): void {
     if (ms <= 0 || ms > 1000) return; // a hidden tab or a pause, not a frame
@@ -237,11 +245,14 @@ const HIGH_DELAY_MS = 100;
 /** A wait this long is the other player away (their tab hidden: it stops playing), not lag. */
 const AWAY_MS = 3000;
 
+/** What a Lockstep counts. */
+type FoughtDuel = { me: number; flownTicks: number; resyncs: number; lateTicks: number };
+
 /**
  * How one online match held up for a player: time spent waiting for the other
- * player's keys (the game stalls), the round trips measured, and the input
+ * player (the game stalls), the round trips measured, and the input
  * delay they set (src/net.ts, Lockstep.retune). Paused time is left out, as in
- * MatchStats. Each duel begins with a short wait for the other side's first keys.
+ * MatchStats. Each duel begins with a short wait for the other side's first words.
  */
 export class NetStats {
   /** Seconds of play lost waiting on the other player, in all (not counting their being away). */
@@ -264,19 +275,31 @@ export class NetStats {
   private lost = 0;
   /** The running wait's share of playMs and highDelayMs: counted once it ends, unless the other player was away. */
   private waitHigh = 0;
-  private duel: { resyncs: number } | null = null;
+  /** Host: ticks played, and those played without the guest's keys for them, over the duels before this one. */
+  private hosted = { flownTicks: 0, lateTicks: 0 };
+  private duel: FoughtDuel | null = null;
   private resyncsBefore = 0;
 
   /** World resyncs, over every duel of the match. */
   get resyncs(): number { return this.resyncsBefore + (this.duel?.resyncs ?? 0); }
 
+  /** Host: the share of ticks played without the guest's keys, which had not come in time; null for a guest. */
+  get lateShare(): number | null {
+    const now = this.duel ?? { me: 1, flownTicks: 0, lateTicks: 0 };
+    return now.me === 0 ? (this.hosted.lateTicks + now.lateTicks) / Math.max(1, this.hosted.flownTicks + now.flownTicks) : null;
+  }
+
   /**
    * One frame of play that took `ms` and played `played` ms of the match: `waited` if it
-   * stopped short for want of the other player's keys (all of the frame or part of it).
-   * `delayMs` is this player's input delay. `duel` is the running duel's Lockstep, for its resync count.
+   * stopped short for want of a word from the other player (all of the frame or part of it).
+   * `delayMs` is this player's input delay. `duel` is the running duel's Lockstep, for what it counts.
    */
-  frame(ms: number, played: number, waited: boolean, delayMs: number, duel: { resyncs: number }): void {
-    if (duel !== this.duel) { this.resyncsBefore = this.resyncs; this.duel = duel; }
+  frame(ms: number, played: number, waited: boolean, delayMs: number, duel: FoughtDuel): void {
+    if (duel !== this.duel) {
+      this.resyncsBefore = this.resyncs;
+      if (this.duel) this.hosted = { flownTicks: this.hosted.flownTicks + this.duel.flownTicks, lateTicks: this.hosted.lateTicks + this.duel.lateTicks };
+      this.duel = duel;
+    }
     const high = delayMs > HIGH_DELAY_MS + 0.5 ? ms : 0; // (12 ticks of 0.008333 s is 100 ms, give or take)
     if (!waited) {
       this.endWait();
@@ -376,6 +399,7 @@ export function onlineNumbers(stats: MatchStats): Record<string, number> | null 
     worst_delay_ms: round(Math.max(0, ...n.delays)),
     resyncs: n.resyncs,
     aways: n.aways,
+    ...(n.lateShare === null ? {} : { late_keys_share: Math.round(n.lateShare * 1000) / 1000 }),
     high_delay_share: n.playMs ? Math.round((n.highDelayMs / n.playMs) * 1000) / 1000 : 0,
   };
 }
@@ -399,7 +423,7 @@ export function reportOutOfTurn(type: string, where: { role: string; state: stri
 }
 
 const ONLINE_UNITS: Record<string, string> = {
-  wait_share: 'ratio', high_delay_share: 'ratio', wait_seconds: 'second', worst_wait_ms: 'millisecond',
+  wait_share: 'ratio', late_keys_share: 'ratio', high_delay_share: 'ratio', wait_seconds: 'second', worst_wait_ms: 'millisecond',
   ping_ms: 'millisecond', worst_ping_ms: 'millisecond', delay_ms: 'millisecond', worst_delay_ms: 'millisecond',
 };
 

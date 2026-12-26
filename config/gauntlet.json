@@ -10,6 +10,7 @@
     { "score": [27, 28], "skill": "hard", "hazards": "high" }
   ],
   "crewBackPerWin": 0.2,
+  "towedCrew": 0.05,
   "repair": 0.5,
   "choices": 3,
   "points": {
@@ -25,6 +26,11 @@
     { "id": "engine", "name": "Bigger engine", "icon": "M12 0.5c3.5 2.5 5 6 5 10V15H7v-4.5c0-4 1.5-7.5 5-10zM12 6a2 2 0 1 0 0 4 2 2 0 0 0 0-4zM6 11v7l-3.5 2.5V15zM18 11v7l3.5 2.5V15zM9 16.5h6L12 23.5z", "description": "25% more thrust and 15% more top speed", "limit": 2, "multiply": { "thrust": 1.25, "maxSpeed": 1.15 } },
     { "id": "gyros", "name": "Gyros", "icon": "M12 3a9 9 0 1 0 9 9h-2.6A6.4 6.4 0 1 1 12 5.6V9l6-4.5L12 0z", "description": "Turns 25% faster", "limit": 2, "multiply": { "turnRate": 1.25 } },
     { "id": "stripped", "name": "Stripped hull", "icon": "M21 2.5C11.5 2.5 5 8 5 15.5l-3 5 1.7 1L7 17.5C15 17.5 21 12 21 2.5zM17 6.5 7.5 15.2 13 8.7z", "description": "Thrust and turning up 40%, but 15% less crew", "limit": 1, "multiply": { "thrust": 1.4, "turnRate": 1.4, "crew": 0.85 } },
-    { "id": "armor", "name": "Heavy plating", "icon": "M12 1 3 4.5V11c0 5.8 3.8 10 9 12 5.2-2 9-6.2 9-12V4.5zM12 4v16c4-1.8 6.3-5 6.3-9V6.4z", "description": "50% more crew, but 15% less thrust and turning", "limit": 1, "multiply": { "crew": 1.5, "thrust": 0.85, "turnRate": 0.85 } }
+    { "id": "armor", "name": "Heavy plating", "icon": "M12 1 3 4.5V11c0 5.8 3.8 10 9 12 5.2-2 9-6.2 9-12V4.5zM12 4v16c4-1.8 6.3-5 6.3-9V6.4z", "description": "50% more crew, but 15% less thrust and turning", "limit": 1, "multiply": { "crew": 1.5, "thrust": 0.85, "turnRate": 0.85 } },
+    { "id": "swing", "name": "Loose cannon", "icon": "M1.5 9.5h7v5h-7zM10.5 10.7h12.5v2.6H10.5zM10 8 20.5 2.2 21.7 4.5 11.2 10.2zM10 16 20.5 21.8 21.7 19.5 11.2 13.8z", "description": "Your main gun costs 20% less, but swings up to 5° from side to side", "limit": 1, "multiply": { "primaryCost": 0.8 }, "fit": { "swing": { "angle": 5, "shots": 8 } } },
+    { "id": "bank", "name": "Bank shot", "icon": "M20.5 0.5V23.5H23.5V0.5zM2.2 1 18.6 11.9 8.4 18.6 7 16.4 2 22.8 10 23 8.6 20.8 20 13.2V10.6L3.6-0.2z", "description": "Shots stopped by a rock or planet bounce off it, at the enemy", "limit": 1, "fit": { "bankShot": { "bounces": 2 } } },
+    { "id": "mines", "name": "Mine layer", "icon": "M12 5a7 7 0 1 0 0 14 7 7 0 0 0 0-14zM12 9a3 3 0 1 1 0 6 3 3 0 0 1 0-6zM11 0.5h2V4h-2zM11 20h2v3.5h-2zM0.5 11H4v2H0.5zM20 11h3.5v2H20zM4.6 3.2 7 5.6 5.6 7 3.2 4.6zM19.4 3.2 20.8 4.6 18.4 7 17 5.6zM4.6 20.8 3.2 19.4 5.6 17 7 18.4zM19.4 20.8 17 18.4 18.4 17 20.8 19.4z", "description": "Using your special leaves a mine behind you", "limit": 1, "fit": { "mineLayer": { "damage": 4, "triggerRadius": 80, "lifetime": 14, "every": 2 } } },
+    { "id": "exhaust", "name": "Hot exhaust", "icon": "M13 0.5c0.5 4 6.5 7 6.5 14 0 5-3.4 9-7.5 9s-7.5-3.6-7.5-8.5c0-3.5 2-5.5 3-8 1 1 1.6 2 1.8 3.4C11.5 8 13 4.5 13 0.5zM12.2 12.5c-0.5 2-2.7 3-2.7 5.5 0 1.9 1.2 3.2 2.6 3.2s2.7-1.300 2.7-3.300c0-2.2-1.9-3.2-2.6-5.400z", "description": "Your engine leaves a trail of fire that burns enemies", "limit": 1, "fit": { "hotExhaust": { "damage": 1, "radius": 16, "lifetime": 2.4, "every": 0.1 } } },
+    { "id": "ram", "name": "Battering ram", "icon": "M23.5 12 14 4.5V9H9V15H14V19.5zM1 9h2.5v6H1zM5 9h2.5v6H5z", "description": "Your nose rams ships and rocks hard, and takes no damage", "limit": 1, "fit": { "ram": { "damage": 5, "arc": 100 } } }
   ]
 }

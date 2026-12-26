@@ -141,7 +141,7 @@ export const scrapper: HullBuilder = (m, k) => {
   k.mesh(new THREE.CylinderGeometry(0.035, 0.035, 0.09, 16), black, [0.02, 0, 0.06], boom);
   pipe(k, boom, [[0.02, 0, 0.095], [0.3, 0, 0.07], [0.6, 0, 0.045]], 0.006, black);
   k.mesh(k.rbox(0.07, 0.075, 0.07, 0.015), metal, [0.635, 0, 0], boom);
-  const claw = new THREE.Group();
+  const claw = k.moving(new THREE.Group()); // gone from the crane while it is out on its chain
   claw.position.set(0.66, 0, 0.27);
   crane.add(claw);
   k.mesh(k.lathe([[-0.03, 0.03], [-0.02, 0.062], [0.03, 0.068], [0.05, 0.04], [0.055, 0]], 20), black, [0, 0, 0], claw);
@@ -196,7 +196,8 @@ export const scrapper: HullBuilder = (m, k) => {
   });
   return {
     group: g, engines,
-    update(t) {
+    update(t, _ship, clawOut) {
+      claw.visible = !clawOut;
       const open = 0.25 + 0.2 * wave(t, 1.3);
       for (const p of prongs) { p.talon.rotation.y = -open; p.finger.rotation.x = p.turn + t * 0.3; }
       jaw.position.x = 0.74 + 0.01 * wave(t, 7);

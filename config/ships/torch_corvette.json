@@ -3,7 +3,7 @@
   "name": "Torch Corvette",
   "inspiration": "The Expanse (Martian corvette)",
   "role": "Point-defence gunboat",
-  "description": "Hard physics: PDC streams swat down missiles, and the keel railgun hits so hard it kicks the ship backwards.",
+  "description": "Hard physics: PDCs at bow and stern swivel as they fire, in a spiral that swats down missiles, and the keel railgun hits so hard it kicks the ship backwards.",
   "score": 21,
   "crew": 18,
   "crewMax": 18,
@@ -24,19 +24,28 @@
     "scale": 1
   },
   "primary": {
-    "name": "PDC Stream",
+    "name": "PDC Spiral",
     "type": "projectile",
-    "energyCost": 1,
+    "sound": "gunpod",
+    "energyCost": 2,
     "color": "#ffd070",
-    "speed": 750,
+    "speed": 500,
     "inheritVelocity": true,
     "damage": 1,
-    "lifetime": 0.7,
+    "lifetime": 0.5,
     "radius": 2.5,
     "mass": 0.4,
     "gravity": true,
     "look": "slug",
-    "jitter": 6,
+    "salvo": {
+      "count": 8,
+      "interval": 0.07,
+      "turn": 20
+    },
+    "sides": [
+      0,
+      180
+    ],
     "destroysProjectiles": true
   },
   "secondary": {
@@ -47,7 +56,7 @@
     "speed": 880,
     "inheritVelocity": true,
     "damage": 6,
-    "lifetime": 1.6,
+    "lifetime": 3.2,
     "radius": 3.5,
     "mass": 3,
     "gravity": true,
@@ -55,6 +64,6 @@
     "recoil": 1
   },
   "ai": {
-    "preferredRange": 315
+    "preferredRange": 150
   }
 }

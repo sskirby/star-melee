@@ -31,7 +31,7 @@ const best = (p: BareGame) => p.all('aria-expanded').map(words);
 const take = (p: BareGame, name: string) => {
   const i = offers(p).findIndex((o) => o.startsWith(name));
   assert.ok(i >= 0, `${name} among ${offers(p)}`);
-  p.game.chooseOffer(i);
+  p.game.gauntlet.choose(i);
 };
 const only = (...ids: string[]) => (p: BareGame) => { const { gauntlet: rules } = p.game.config; rules.upgrades = rules.upgrades.filter((u) => ids.includes(u.id)); };
 
@@ -40,8 +40,9 @@ test('a run: pick a ship, win, choose with the keys, lose, and find the run on t
   assert.match(p.text('gauntlet'), /None yet/);
   assert.match(p.html('id="hazard-level"'), /class="[^"]*\binvisible\b/, 'each fight sets its own hazards');
   assert.equal(p.all('data-player').length, 1);
-  p.press('KeyG'); // switches a duel's player to the computer: nothing here
-  assert.deepEqual([game.state, game.picks[0].human], ['menu', true]);
+  p.press('KeyG'); // switches a duel's player to the computer, and here to today's run (test/daily-run.test.ts)
+  p.press('KeyG');
+  assert.deepEqual([game.state, game.picks[0].human, game.gauntlet.today], ['menu', true, false]);
   p.press('Enter');
   assert.equal(game.state, 'playing');
   assert.equal(p.text('run-line'), 'Fight 1 of 8 · 0 points');
@@ -62,7 +63,7 @@ test('a run: pick a ship, win, choose with the keys, lose, and find the run on t
   assert.equal(game.state, 'between');
   assert.deepEqual(places(), before);
   assert.ok(silenced, 'no engine goes on');
-  const { fight, points } = game.gauntlet!;
+  const { fight, points } = game.gauntlet.run!;
   p.press('KeyD');
   assert.equal(highlighted(p), 1);
   p.press('KeyA');
@@ -89,6 +90,20 @@ test('a run: pick a ship, win, choose with the keys, lose, and find the run on t
   assert.match(best(again)[0], listed[0]);
 });
 
+test('an upgrade that changes how the ship plays is named with what the others come to', async () => {
+  const p = await gauntlet(), { game } = p;
+  only('reactor', 'ram')(p);
+  game.startMatch({ seed: 5 });
+  win(p);
+  take(p, 'Battering ram');
+  assert.ok(game.world!.ships[0].cfg.gear?.ram);
+  win(p);
+  assert.match(p.text('announcer'), /In all: battering ram\. Next:/);
+  take(p, 'Tuned reactor');
+  win(p);
+  assert.match(p.text('announcer'), /In all: energy refill \+25%, battering ram\. Next:/);
+});
+
 test('a run on the list keeps what was picked in it, up to the moment it is left', async () => {
   const p = await gauntlet(), { game } = p;
   only('reactor', 'gyros')(p);
@@ -108,7 +123,7 @@ test('a run on the list keeps what was picked in it, up to the moment it is left
   assert.match(p.text('announcer'), /crew.*\. Your upgrades: Tuned reactor ×2, Gyros\. In all: energy refill \+56%, turning \+25%\. Next:/);
   take(p, 'Gyros');
   const picked = { upgrades: ['reactor', 'gyros', 'reactor', 'gyros'], repairs: 1, won: 5 };
-  const { upgrades, repairs, won } = game.bestRuns[0];
+  const { upgrades, repairs, won } = game.gauntlet.bestRuns[0];
   assert.deepEqual({ upgrades, repairs, won }, picked, 'saved as it is picked');
   p.destroy(0);
   assert.match(best(p)[0], /Tuned reactor ×2, Gyros ×2, 1 repair$/);
@@ -169,7 +184,7 @@ test('a player who flies with Enter takes the highlighted choice with it', async
   win(p);
   p.tickUntil(() => offers(p).length > 0, 1200);
   p.tick(120);
-  p.press('KeyD');
+  p.press('ArrowRight');
   assert.equal(highlighted(p), 1);
   p.press('Enter');
   assert.equal(game.state, 'playing');
@@ -188,6 +203,7 @@ test('leaving halfway keeps what was won, and holding Esc is what leaves', async
   assert.equal(game.state, 'menu');
   assert.equal(best(p).length, 1);
   // In a duel afterwards nothing of the run is left.
+  p.press('KeyT'); // (to the campaign)
   p.press('KeyT');
   assert.equal(game.mode, 'duel');
   p.press('Enter');
@@ -224,20 +240,18 @@ test('each fight has the crew, pilot, hazards and seed the run says, whatever th
   game.setMode('gauntlet');
   game.choose(0, TALON);
   const seen: unknown[] = [], newWorld = game.newWorld.bind(game);
-  game.newWorld = (ships, humans, seed, start) => { seen.push([ships.map((s) => s.id), humans, seed, start]); newWorld(ships, humans, seed, start); };
+  game.newWorld = (seats, seed, start) => { seen.push([seats.map(({ ship, ...seat }) => ({ id: ship.id, ...seat })), seed, start]); newWorld(seats, seed, start); };
   game.startMatch({ seed: 21 });
-  const run = game.gauntlet!;
-  const said = () => [[run.ship.id, run.fight.ship.id], [true, false], run.fight.seed, { crew: [run.crew, null], skills: ['normal', run.fight.skill], hazards: run.fight.hazards }];
+  const run = game.gauntlet.run!;
+  const said = () => [[{ id: run.ship.id, crew: run.crew, human: true }, { id: run.fight.ship.id, skill: run.fight.skill }], run.fight.seed, { hazards: run.fight.hazards }];
   const want = [said()];
   win(p, 4);
-  game.chooseOffer(run.offers.findIndex((o) => 'upgrade' in o && !o.upgrade.multiply.crew));
+  game.gauntlet.choose(run.offers.findIndex((o) => 'upgrade' in o && !o.upgrade.multiply?.crew));
   want.push(said());
   assert.deepEqual(seen, want);
   const [me] = game.world!.ships;
   assert.ok(me.crew < me.cfg.crew, 'hurt');
-  // The player flies, though the computer had the seat in a duel: the pause screen tells their keys.
-  p.press('Escape');
-  assert.match(p.text('pause-keys'), /Player 1/);
+  assert.ok('human' in game.controllers[0], 'the player flies, though the computer had the seat in a duel');
 });
 
 test('a fight that failed to start can be tried again', async () => {
@@ -253,15 +267,15 @@ test('a fight that failed to start can be tried again', async () => {
   p.press('Enter');
   assert.equal(game.state, 'playing');
   assert.match(p.text('run-line'), /^Fight 2 of 8/);
-  assert.equal(game.gauntlet!.upgrades.length, 1);
+  assert.equal(game.gauntlet.run!.upgrades.length, 1);
 });
 
 test('what else is on the page keeps out of a run, and a run out of it', async (t) => {
   const p = await gauntlet(), { game } = p;
   const them = () => { const { ship, human } = game.picks[1]; return { ship, human }; }, before = them();
   const [, two] = game.config.controls.players;
-  for (const key of [two.thrust, two.down!, two.down!, two.primary, two.secondary]) p.press(key);
-  assert.deepEqual(them(), before, 'player 2\'s keys do nothing');
+  for (const key of [two.thrust, two.down!, two.down!, two.primary]) p.press(key);
+  assert.deepEqual(them(), before, 'player 2\'s keys do nothing (but for the one that brings them in: test/coop-run.test.ts)');
   // Tweaks saved now count from the next run.
   t.mock.method(globalThis, 'fetch', async (path: string) => new Response(await readFile(path)));
   await game.applyTweaks({ 'config/gauntlet.json': { choices: 2 } });
@@ -274,7 +288,7 @@ test('what else is on the page keeps out of a run, and a run out of it', async (
   p.press('Escape');
   game.connectOnline({ send() {}, close() {} } as unknown as NetLink, 0, 'TEST');
   assert.match(p.text('mode-tabs'), /^DuelTeam battle/);
-  assert.doesNotMatch(p.text('mode-tabs'), /Gauntlet/);
-  game.setMode('gauntlet');
   assert.equal(game.mode, 'duel');
+  game.setMode('gauntlet');
+  assert.ok(game.coop.isPicked, 'online it is the one for two (test/coop-online.test.ts)');
 });

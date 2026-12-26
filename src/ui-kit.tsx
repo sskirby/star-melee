@@ -6,7 +6,7 @@
 // the CSS variable --pc, which classes like `text-(--pc)` read.
 
 import { useEffect, useRef } from 'react';
-import type { ComponentProps, CSSProperties, ReactNode, Ref, TouchEvent as ReactTouchEvent } from 'react';
+import type { ComponentProps, CSSProperties, PointerEvent as ReactPointerEvent, ReactNode, Ref, TouchEvent as ReactTouchEvent } from 'react';
 import type { Color } from './types.ts';
 import type { Spot } from './framing.ts';
 import type { Game } from './main.ts';
@@ -56,8 +56,8 @@ export function holes(spots: readonly Spot[]): CSSProperties {
 /** The game's name, glowing. Smaller in a short window, and smaller still on a phone, where the smallest have no room for it. */
 export function Logo() {
   return (
-    <h1 className="m-0 text-4xl font-black tracking-[6px] short:text-3xl phone:text-md phone:tracking-[2px] phone:whitespace-nowrap phone:max-[720px]:text-sm phone:max-[720px]:tracking-normal phone:max-[660px]:[display:none] [text-shadow:0_0_18px_#3d7bff]">
-      KIRBY <span className="text-[#ff7a59] [text-shadow:0_0_18px_#ff5533]">MELEE</span>
+    <h1 className="m-0 text-4xl font-black tracking-[6px] short:text-3xl phone:text-md phone:tracking-[2px] phone:whitespace-nowrap phone:max-[800px]:text-sm phone:max-[800px]:tracking-normal phone:max-[700px]:[display:none] [text-shadow:0_0_18px_#3d7bff]">
+      STAR <span className="text-[#ff7a59] [text-shadow:0_0_18px_#ff5533]">MELEE</span>
     </h1>);
 }
 
@@ -79,7 +79,7 @@ export const Note = ({ id, className, children }: Children & { id?: string; clas
 /** A small box floating over the arena (toast, online status). */
 export function Float({ id, at, className, children }: Children & { id: string; at: 'top' | 'bottom'; className?: string }) {
   const pos = at === 'top' ? 'top-5 z-6' : 'bottom-3 z-5';
-  return <div id={id} className={cx('absolute left-1/2 -translate-x-1/2 rounded-md border', pos, className)}>{children}</div>;
+  return <div id={id} data-keep-clear className={cx('absolute left-1/2 -translate-x-1/2 rounded-md border', pos, className)}>{children}</div>;
 }
 
 // ---------------------------------------------------------------- controls
@@ -117,7 +117,7 @@ function useTapBesideFinger() {
       if (!from || !(from.beside || e.touches.length || from.crowdings !== crowdings) || strayed(t, from) || !endedOn(e)) return;
       taps.current.clear(); // another finger on this button was part of the same press
       e.preventDefault(); // no second click from the browser
-      e.currentTarget.click();
+      e.currentTarget.dispatchEvent(new MouseEvent('click', { bubbles: true, cancelable: true, view: window, detail: 1, clientX: t.clientX, clientY: t.clientY })); // (as a browser's own: `click()` looks like a key's)
     },
   };
 }
@@ -137,16 +137,21 @@ export function Button({ big, selected, className, ...props }: ComponentProps<'b
 /**
  * A button for what can't be undone: only holding it for a second does it (`HeldAction` in match-flow.ts says what), with
  * the mouse, a finger, Enter or Space. It fills up meanwhile. A click or a tap does nothing but show the start of that bar.
- * `hotkey`: this key, held, does it too, wherever the focus is. The game times them all (`Game.holdOn`).
- * While `aria-disabled` it can't be held.
+ * `hotkey`: this key, held, does it too, wherever the focus is (Enter: unless that is on another button, which it presses). The game times them all (`Game.holdOn`).
+ * `atOnce`: for now a click is enough, and does this. It stays the same button on the page, so it keeps the focus.
+ * While `aria-disabled` it can't be held. `steady`: it is as wide then as before.
  */
-export function HoldButton({ g, action, hotkey, className, children, ...props }: Omit<ComponentProps<typeof Button>, 'onClick' | 'style'> & { g: Game; action: HeldAction; hotkey?: 'Esc' }) {
+export function HoldButton({ g, action, hotkey, atOnce, steady, className, children, ...props }: Omit<ComponentProps<typeof Button>, 'onClick' | 'style'> & { g: Game; action: HeldAction; hotkey?: string; atOnce?: () => void; steady?: boolean }) {
   const off = !!props['aria-disabled'], filled = g.holdProgress(action) * 100;
+  const pressedBy = useRef<number>(undefined); // the pointer that holds it; none when a key does
+  const wasHeld = useRef(false); // the press that is on, or was last, began as a hold: letting go of it is no click
   const start = (finger?: number) => {
-    if (off || !g.holdButton(action)) return;
+    wasHeld.current = !atOnce;
+    if (off || atOnce || !g.holdButton(action)) return;
+    pressedBy.current = finger;
     // Let go anywhere: the button may be gone by then, when the next duel starts under it.
     const until = new AbortController(), { signal } = until;
-    const release = () => { until.abort(); g.releaseButton(); };
+    const release = () => { until.abort(); g.releaseButton(action); };
     for (const type of ['pointerup', 'pointercancel'] as const) window.addEventListener(type, (e) => { if (e.pointerId === finger) release(); }, { signal }); // (not a thumb still resting from the fight)
     window.addEventListener('blur', release, { signal });
     window.addEventListener('keyup', (e) => { if (isPress(e)) release(); }, { signal });
@@ -154,12 +159,18 @@ export function HoldButton({ g, action, hotkey, className, children, ...props }:
   return (
     <Button {...props} className={cx('select-none [-webkit-touch-callout:none] [-webkit-user-select:none]', className)}
             style={filled ? { backgroundImage: `linear-gradient(to right, var(--color-accent) ${filled}%, transparent ${filled}%)` } : undefined}
-            onPointerDown={(e) => { if (!e.button) start(e.pointerId); }} onPointerLeave={() => g.releaseButton()} onBlur={() => g.releaseButton()}
+            onPointerDown={(e) => { if (!e.button) { letSlide(e); start(e.pointerId); } }} onPointerLeave={(e) => { if (e.pointerId === pressedBy.current) g.releaseButton(action); /* not a mouse resting where a key's button was */ }} onBlur={() => { if (pressedBy.current === undefined) g.releaseButton(action); /* (a mouse that presses the button takes its focus away) */ }}
+            onClick={() => { if (atOnce && !wasHeld.current) atOnce(); wasHeld.current = false; }}
             onKeyDown={(e) => { if (isPress(e) && !e.repeat) start(); }} onContextMenu={(e) => e.preventDefault() /* (a long press asks for one) */}>
       {children}
       {/* On a touch screen the bar says it. */}
-      {!off && <small className={cx(g.touchUi && 'sr-only')}> (hold{hotkey && !g.touchUi && ` ${hotkey}`})</small>}
+      {(!off || steady) && !atOnce && <small className={cx(g.touchUi && 'sr-only', off && 'invisible')}> (hold{hotkey && !g.touchUi && ` ${hotkey}`})</small>}
+      {atOnce && hotkey && !g.touchUi && <small> ({hotkey})</small>}
     </Button>);
+}
+/** A browser ties a finger to what it came down on, so that sliding off that says nothing (pointerleave) until it lifts. Untie it. */
+function letSlide({ target, pointerId }: ReactPointerEvent): void {
+  if (target instanceof Element && target.hasPointerCapture(pointerId)) target.releasePointerCapture(pointerId);
 }
 const isPress = (e: { key: string }) => e.key === 'Enter' || e.key === ' ';
 
@@ -182,12 +193,12 @@ export function useKeysTakeFocus(codes: readonly (string | undefined)[]): void {
 }
 
 /** One half of a two-button switch (Duel / Team battle, Human / Computer): lit up in --pc while pressed. */
-export function SwitchButton({ pressed, ...props }: ComponentProps<'button'> & { pressed: boolean }) {
+export function SwitchButton({ pressed, className, ...props }: ComponentProps<'button'> & { pressed: boolean }) {
   return (
-    <button {...props} aria-pressed={pressed}
+    <Button {...props} aria-pressed={pressed}
             // Rounded outer corners by type, not position: a text hint can follow the pair (the mode switch).
             className={cx('flex-1 rounded-none whitespace-nowrap focus-visible:z-1 first-of-type:rounded-l-md last-of-type:rounded-r-md',
-                          'aria-pressed:border-(--pc) aria-pressed:bg-(--pc) aria-pressed:font-semibold aria-pressed:text-black')} />);
+                          'aria-pressed:border-(--pc) aria-pressed:bg-(--pc) aria-pressed:font-semibold aria-pressed:text-black', className)} />);
 }
 
 /** A switch with its name in front, lit up in gold. */
@@ -249,6 +260,16 @@ export function Panel({ color, className, children, ...props }: Omit<ComponentPr
       {children}
     </section>);
 }
+
+/** A box about one subject, under a gold heading. */
+export const Section = ({ title, className, children }: Children & { title: string; className?: string }) => (
+  <section className={cx('rounded-lg border border-line bg-panel/85 px-3.5 py-2.5 phone:px-3', className)}>
+    <h2 className="m-0 mb-1 text-md text-gold phone:mb-0.5">{title}</h2>
+    {children}
+  </section>);
+
+/** The heading of a list in a side panel. */
+export const ListHeading = ({ className, ...props }: ComponentProps<'h3'>) => <h3 className={cx('m-0 text-sm font-normal opacity-75 phone:text-2xs', className)} {...props} />;
 
 /** A ship's card in a list. Selected cards get the player's colour (--pc, set by the Panel around them). */
 export function Card({ selected, className, ...props }: ComponentProps<'li'> & { selected?: boolean }) {

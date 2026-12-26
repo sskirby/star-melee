@@ -6,12 +6,12 @@ import assert from 'node:assert/strict';
 import { resultCue, ShipWatch } from '../src/fight-cues.ts';
 import { HitGlow } from '../src/fx/hit-flash.ts';
 import { isPowered } from '../src/sim/abilities.ts';
-import { duel, run } from './arena.ts';
+import { duel, run, weightless } from './arena.ts';
 import type { Input, Slot } from '../src/types.ts';
 
 /** A duel whose refused presses are noted down. */
 function refusals(id: string) {
-  const d = duel(id, 'iron_swarm');
+  const d = duel(id, 'iron_swarm', { rules: weightless }); // or it falls to the surface while a test waits
   const seen: Slot[] = [];
   d.w.onEvent = (e) => { if (e.type === 'refused' && e.id === d.s.id) seen.push(e.slot); };
   return { ...d, seen, play: (seconds: number, input: Partial<Input> = {}) => run(d.w, seconds, [input]) };
@@ -102,6 +102,17 @@ test('low crew is noticed as it falls below a quarter, and again only once it ha
   assert.deepEqual([0.5, 0.2].map(at), [[], ['lowCrew']]);
 });
 
+test('the alarm goes by the crew that the host tells of, and a shield by what is on screen', () => {
+  const { s } = duel('tomb_scythe', 'iron_swarm'), watch = new ShipWatch(), told = { ...s } as typeof s;
+  const look = (seen: number, real: number, shield: number) => {
+    Object.assign(s, { crew: s.cfg.crew * seen, shield });
+    told.crew = s.cfg.crew * real;
+    told.shield = 1;
+    return watch.look([s], [told]).map((c) => c.cue);
+  };
+  assert.deepEqual([look(1, 1, 1), look(0.1, 1, 1), look(1, 0.1, 1), look(1, 0.1, 0)], [[], [], ['lowCrew'], ['shieldDown']]);
+});
+
 test('a ship that starts a duel low on crew, or blows up, sets off nothing; nor does a new world whose ships have the same ids', () => {
   const { s } = duel('tomb_scythe', 'iron_swarm');
   const watch = new ShipWatch();
@@ -118,12 +129,14 @@ test('a ship that starts a duel low on crew, or blows up, sets off nothing; nor 
 });
 
 test('the end of a duel sounds like what it means to the players at this screen', () => {
-  assert.equal(resultCue(0, [0]), 'over');
-  assert.equal(resultCue(1, [0]), 'over.loss');
-  assert.equal(resultCue(1, [0, 1]), 'over', 'two players at one keyboard: one of them won');
-  assert.equal(resultCue(1, []), 'over', 'nobody here was flying');
-  assert.equal(resultCue(-1, [0]), 'over.draw');
-  assert.equal(resultCue(null, [], true), 'over.duel');
+  assert.equal(resultCue([0], [0]), 'over');
+  assert.equal(resultCue([1], [0]), 'over.loss');
+  assert.equal(resultCue([1], [0, 1]), 'over', 'two players at one keyboard: one of them won');
+  assert.equal(resultCue([1], []), 'over', 'nobody here was flying');
+  assert.equal(resultCue([0, 2], [2]), 'over', 'with a partner');
+  assert.equal(resultCue([0, 2], [1]), 'over.loss');
+  assert.equal(resultCue([], [0]), 'over.draw');
+  assert.equal(resultCue([], [], true), 'over.duel');
 });
 
 const TICK = 1 / 60;
@@ -197,8 +210,8 @@ test('an ability is powered with the energy for it, and a held one until it cuts
   }
 });
 
-test('a charging shot, and one out there to burst on release, stay powered on an empty battery', () => {
-  for (const id of ['red_marlin', 'shard_lattice']) {
+test('a charging shot or lance, and one out there to burst on release, stay powered on an empty battery', () => {
+  for (const id of ['red_marlin', 'shard_lattice', 'veiled_crescent']) {
     const { w, s, play } = refusals(id);
     s.cfg = { ...s.cfg, energy: { ...s.cfg.energy, regenPerSecond: 0 } };
     s.energy = s.cfg.primary!.energyCost;

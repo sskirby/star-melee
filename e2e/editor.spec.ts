@@ -1,6 +1,6 @@
 // The Tweak config editor on its page: the text box, its marks, buttons and keys, one trip through each thing it does, and
 // what the page says when the game can't start. What is drafted, checked and saved is tested in test/config-edits.test.ts.
-import { test, expect, openGame, waitForGame, savedTweaks, TWEAKS_KEY } from './fixtures.ts';
+import { test, expect, openGame, waitForGame, editorText, setEditorText, savedTweaks, TWEAKS_KEY } from './fixtures.ts';
 import { readFile } from 'node:fs/promises';
 import { CONFIG_VERSION } from '../src/migrations.ts';
 import type { Page } from '@playwright/test';
@@ -22,12 +22,6 @@ async function selectFile(page: Page, path: string) {
   await expect(page.locator('#tweaks .path')).toHaveText(path);
 }
 
-const editorText = (page: Page) => page.locator('#tweaks textarea').inputValue();
-/** Put this text in the editor. (Set at once, as fill() types it in: Chromium takes 15 s over the longest file.) */
-const setEditorText = (page: Page, text: string) => page.locator('#tweaks textarea').evaluate((t, text) => {
-  (t as HTMLTextAreaElement).value = text;
-  t.dispatchEvent(new Event('input', { bubbles: true }));
-}, text);
 const shipCfg = (page: Page, id: string) => page.evaluate((i) => window.kirbyMelee.shipById(i), id);
 
 async function saveAndReload(page: Page) {
@@ -35,12 +29,27 @@ async function saveAndReload(page: Page) {
   await waitForGame(page);
 }
 
+test('the first time, the editor is fetched: Close goes back to the menu meanwhile', async ({ page }) => {
+  let come = () => {};
+  const held = new Promise<void>((resolve) => { come = resolve; });
+  await page.route('**/assets/editor-*.js', async (route) => { await held; await route.continue(); });
+  await openGame(page);
+  await page.click('#btn-tweaks');
+  await expect(page.locator('#tweaks-loading')).toContainText('Loading the config editor');
+  await page.click('#tweaks-loading button');
+  await expect(page.locator('#menu')).toBeVisible();
+  await page.click('#btn-tweaks');
+  come();
+  await expect(page.locator('#tweaks .path')).toHaveText('config/game.json');
+  await expect(page.locator('#tweaks-loading')).toHaveCount(0);
+});
+
 test('a saved edit changes the game, survives a reload and is highlighted', async ({ page }) => {
   await openGame(page);
   await openEditor(page, TALON);
   await setEditorText(page, (await editorText(page)).replace(/"crew": \d+/, '"crew": 77'));
   // Unsaved: blue in the gutter and on the ruler, pencil on the file.
-  await expect(page.locator('#tweaks .gutter .lines div.unsaved')).toHaveCount(1);
+  await expect(page.locator('#tweaks .numbers .unsaved')).toHaveCount(1);
   await expect(page.locator('#tweaks .ruler .marks .unsaved')).toHaveCount(1);
   await expect(page.locator(`#tweaks .files button.draft[title^="${TALON}"]`)).toBeVisible();
 
@@ -52,17 +61,26 @@ test('a saved edit changes the game, survives a reload and is highlighted', asyn
   // Saved: yellow, with a count on the file and the default on hover.
   await openEditor(page, TALON);
   await expect(page.locator(`#tweaks .files button.tweaked[title^="${TALON}"] .count`)).toHaveText('1');
-  const line = page.locator('#tweaks .gutter .lines div.tweak');
+  const line = page.locator('#tweaks .numbers .tweak');
   await expect(line).toHaveCount(1);
   await expect(page.locator('#tweaks .ruler .marks .tweak')).toHaveCount(1);
   await line.hover();
-  await expect(page.locator('#tweaks .tip')).toContainText('"crew": 12');
+  const tip = page.locator('#tweaks .tip');
+  await expect(tip).toContainText('"crew": 12');
+  // It goes when the text scrolls, and when the mouse does.
+  await page.locator('#tweaks .cm-scroller').evaluate((t) => { t.scrollTop = 2; /* the mouse is still on the same line */ });
+  await expect(tip).toBeHidden();
+  await page.locator('#tweaks .path').hover();
+  await line.hover();
+  await expect(tip).toBeVisible();
+  await page.locator('#tweaks .path').hover();
+  await expect(tip).toBeHidden();
 });
 
 test('one change can be put back without touching the others', async ({ page }) => {
   await openGame(page, { tweaks: { [TALON]: { crew: 30, thrust: 999 } } });
   await openEditor(page, TALON);
-  const crewLine = page.locator('#tweaks .gutter .lines div.tweak', { has: page.locator('.undo') }).filter({ hasText: /./ });
+  const crewLine = page.locator('#tweaks .numbers .tweak', { has: page.locator('.undo') }).filter({ hasText: /./ });
   await expect(crewLine).toHaveCount(2);
   const first = crewLine.first();
   await first.hover();
@@ -70,6 +88,16 @@ test('one change can be put back without touching the others', async ({ page }) 
   expect(await editorText(page)).toMatch(/"crew": 12,/);
   expect(await editorText(page)).toMatch(/"thrust": 999,/);
   // Undo brings it back.
+  await page.keyboard.press('ControlOrMeta+z');
+  expect(await editorText(page)).toMatch(/"crew": 30,/);
+  // It is an edit of its own: what is typed right after it is undone without it.
+  await page.evaluate(() => {
+    const { text } = window.kirbyMelee.editor!, { view } = text;
+    text.restore([...text.marks.values()].find((m) => m.hunk?.old[0].includes('crew'))!.hunk!);
+    view.dispatch({ ...view.state.replaceSelection(' '), userEvent: 'input.type' });
+  });
+  await page.keyboard.press('ControlOrMeta+z');
+  expect(await editorText(page)).toMatch(/"crew": 12,/);
   await page.keyboard.press('ControlOrMeta+z');
   expect(await editorText(page)).toMatch(/"crew": 30,/);
   await first.hover();
@@ -119,12 +147,13 @@ test('the ruler jumps to a change far down the file', async ({ page }) => {
   const far = lines.length - 20;
   lines[far] += ' ';
   await setEditorText(page, lines.join('\n'));
-  await page.evaluate(() => { const t = document.querySelector('#tweaks textarea')!; t.scrollTop = 0; t.dispatchEvent(new Event('scroll')); });
+  const scrolled = () => page.locator('#tweaks .cm-scroller').evaluate((t) => t.scrollTop);
+  expect(await scrolled()).toBe(0);
   await page.locator('#tweaks .ruler .marks .unsaved').last().click({ force: true });
-  const top = await page.locator('#tweaks textarea').evaluate((t) => t.scrollTop);
-  expect(top).toBeGreaterThan(1000);
-  // The gutter follows the text.
-  await expect(page.locator(`#tweaks .gutter .lines div:nth-child(${far + 1})`)).toBeInViewport();
+  await expect.poll(scrolled).toBeGreaterThan(1000);
+  // Its number is next to it.
+  await expect(page.locator('#tweaks .numbers .unsaved')).toHaveText(`↺${far + 1}`);
+  await expect(page.locator('#tweaks .numbers .unsaved')).toBeInViewport();
 });
 
 test('export, then import into a fresh browser', async ({ page, browser }) => {
@@ -152,7 +181,7 @@ async function holdConfig(page: Page): Promise<() => Promise<void>> {
   let release!: () => void;
   const released = new Promise<void>((resolve) => { release = resolve; });
   await page.route('**/config/**', async (route) => { await released; await route.continue(); });
-  return async () => { release(); await page.waitForFunction(() => window.kirbyMelee?.editor.saving === false); }; // (which, unlike evaluate, outlives the page: a save can load it afresh)
+  return async () => { release(); await page.waitForFunction(() => window.kirbyMelee?.editor?.saving === false); }; // (which, unlike evaluate, outlives the page: a save can load it afresh)
 }
 const withCrew = (text: string, crew: number) => text.replace(/"crew": \d+/, `"crew": ${crew}`);
 const tweaksFile = (files: object, configVersion = CONFIG_VERSION) => ({ name: 'tweaks.json', mimeType: 'application/json', buffer: Buffer.from(JSON.stringify({ format: 'kirby-melee-tweaks', version: 1, configVersion, files })) });
@@ -176,23 +205,23 @@ test('a tweak that breaks startup offers a way out', async ({ page }) => {
 test('Save anyway is there while it is offered, and pressing it leaves the keyboard in the editor', async ({ page }) => {
   const status = page.locator('#tweaks').getByRole('status'), anyway = page.locator('#tweaks .btn-anyway');
   await openGame(page);
-  await openEditor(page, 'config/controls.json');
+  await openEditor(page, 'config/teams.json');
   await expect(anyway).toBeHidden();
-  const wrong = (await editorText(page)).replace('"Escape"', '"Esc"');
+  const wrong = (await editorText(page)).replace('"budgetStep"', '"budgetStop"');
   await setEditorText(page, wrong);
   await page.click('#tweaks .btn-save');
-  await expect(status, 'read out by a screen reader').toHaveText(/pause is "Esc", which is not the name of a key/);
+  await expect(status, 'read out by a screen reader').toHaveText(/budgetStop is not a setting the game knows/);
   await expect(anyway).toBeVisible();
-  await setEditorText(page, wrong.replace('"KeyM"', '"KeyN"'));
+  await setEditorText(page, wrong.replace('"drawSlack": 2', '"drawSlack": 3'));
   await expect(anyway).toBeHidden();
   await page.click('#tweaks .btn-save');
   await expect(anyway).toBeVisible();
-  await page.evaluate(() => { window.kirbyMelee.editor.edits.mayReload = () => false; });
+  await page.evaluate(() => { window.kirbyMelee.editor!.edits.mayReload = () => false; });
   await anyway.focus();
   await page.keyboard.press('Enter');
   await expect(status).toHaveText(/^Saved\./);
   await expect(page.locator('#tweaks .btn-save')).toBeFocused();
-  expect(await savedTweaks(page)).toEqual({ 'config/controls.json': { pause: 'Esc', mute: 'KeyN' } });
+  expect(await savedTweaks(page)).toEqual({ 'config/teams.json': { budgetStop: 5, drawSlack: 3 } });
 });
 
 test("a mistake in a mod's own file is not put down to the player's tweaks", async ({ page }) => {
@@ -256,7 +285,7 @@ test.describe('an error in a later frame', () => {
     await breakLoop(page);
     await page.waitForFunction(() => window.kirbyMelee.stoppedBehindEditor); // (after several frames)
     await expect(page.locator('#fatal')).toHaveCount(0);
-    await page.locator('#tweaks textarea').press('Escape');
+    await page.locator('#tweaks .cm-content').press('Escape');
     await expect(page.locator('#tweaks')).toBeHidden();
     await expect(page.locator('#fatal')).toContainText('later test error');
   });
@@ -276,13 +305,13 @@ test('a config with only one render quality draws with that one', async ({ page 
 });
 
 test('an error in drawing the menu shows the way out, not a blank page', async ({ page }) => {
-  // The menu names Player 1's keys with String.replace: make that throw. React keeps such errors to itself unless told otherwise.
+  // The menu names Player 1's keys with String.slice: make that throw. React keeps such errors to itself unless told otherwise.
   await page.addInitScript(() => {
-    const replace = String.prototype.replace;
-    String.prototype.replace = function (this: string, ...args: Parameters<typeof replace>) {
+    const slice = String.prototype.slice;
+    String.prototype.slice = function (this: string, ...args: Parameters<typeof slice>) {
       if (String(this) === 'KeyW') throw new Error('drawing test error');
-      return replace.apply(this, args);
-    } as typeof replace;
+      return slice.apply(this, args);
+    } as typeof slice;
   });
   await openGame(page, { tweaks: { [TALON]: { crew: 30 } }, wait: false });
   await expect(page.locator('#fatal pre')).toHaveText('drawing test error');
@@ -322,18 +351,20 @@ test('a browser that blocks saved data still starts the game, and saving tweaks 
   await expect(page.locator(`#tweaks .files button.draft[title^="${TALON}"]`)).toBeVisible(); // still there to save
 });
 
-test('Tab and the restore arrow do nothing while a file loads', async ({ page }) => {
+test('Tab, typing, Undo and the restore arrow do nothing while a file loads', async ({ page }) => {
   await openGame(page, { tweaks: { [TALON]: { crew: 30 } } });
   await openEditor(page, TALON);
+  await setEditorText(page, `${await editorText(page)} `);
   const before = await editorText(page);
   const release = await holdConfig(page);
   await page.locator('#tweaks .files button[title^="config/ships/dominion_wedge.json"]').click();
-  await page.locator('#tweaks textarea').press('Tab');
-  await page.locator('#tweaks .gutter .undo').first().dispatchEvent('click');
+  await page.locator('#tweaks .cm-content').press('Tab');
+  for (const keys of ['x', 'ControlOrMeta+z', 'ControlOrMeta+u', 'ControlOrMeta+u', 'Alt+u']) await page.locator('#tweaks .cm-content').press(keys);
+  await page.locator('#tweaks .numbers .undo').first().dispatchEvent('click');
   expect(await editorText(page)).toBe(before);
   await release();
   await expect(page.locator('#tweaks .path')).toHaveText('config/ships/dominion_wedge.json');
-  await expect(page.locator('#tweaks .files button.draft')).toHaveCount(0);
+  await expect(page.locator('#tweaks .files button.draft')).toHaveAttribute('title', new RegExp(TALON)); // and no other
 });
 
 test('Ctrl+S saves, also after picking another file', async ({ page }) => {
@@ -344,7 +375,7 @@ test('Ctrl+S saves, also after picking another file', async ({ page }) => {
   await selectFile(page, 'config/teams.json');
   await expect(page.locator('#tweaks .files button.sel')).toBeFocused();
   const browserSaves = await page.evaluate(() => {
-    window.kirbyMelee.editor.edits.reload = () => {};
+    window.kirbyMelee.editor!.edits.reload = () => {};
     const e = new KeyboardEvent('keydown', { key: 's', ctrlKey: true, bubbles: true, cancelable: true });
     return document.activeElement!.dispatchEvent(e);
   });
@@ -387,8 +418,8 @@ test('the keyboard gets out of the text box both ways, and Tab still indents in 
 test('a long list of mistakes fits a short window, and leaves the text and the buttons in reach', async ({ page }) => {
   await page.setViewportSize({ width: 844, height: 390 });
   await openGame(page);
-  await openEditor(page, 'config/controls.json');
-  await setEditorText(page, (await editorText(page)).replace(/"(Key|Arrow)(\w+)"/g, '"Wrong$1$2"'));
+  await openEditor(page, 'config/teams.json');
+  await setEditorText(page, (await editorText(page)).replace(/"(\w+)":/g, '"wrong$1":'));
   await page.click('#tweaks .btn-save');
   await expect(page.locator('#tweaks .btn-anyway')).toBeInViewport({ ratio: 0.95 });
   const box = async (sel: string) => (await page.locator(`#tweaks ${sel}`).boundingBox())!;
@@ -411,14 +442,88 @@ test('a long list of mistakes fits a short window, and leaves the text and the b
   expect(await page.locator('#tweaks .file').evaluate((e) => e.scrollTop)).toBe(0);
 });
 
+test('Ctrl+F searches the text, and Esc closes the search before the editor', async ({ page }) => {
+  await openGame(page);
+  await openEditor(page, 'config/sound.json');
+  await page.locator('#tweaks .cm-content').click();
+  await page.keyboard.press('ControlOrMeta+f');
+  await page.keyboard.type('masterVolume');
+  await page.keyboard.press('Enter');
+  await expect(page.locator('#tweaks .cm-searchMatch-selected')).toHaveText('masterVolume');
+  await page.keyboard.press('Escape');
+  await expect(page.locator('#tweaks .cm-search')).toHaveCount(0);
+  await expect(page.locator('#tweaks')).toBeVisible();
+  // Tab indents again, whatever it did in the search. (The match is selected: its line is indented.)
+  await page.keyboard.press('ControlOrMeta+f');
+  await page.keyboard.press('Tab');
+  await page.keyboard.press('Escape');
+  await page.keyboard.press('Tab');
+  await expect(page.locator('#tweaks .cm-content')).toBeFocused();
+  expect(await editorText(page)).toContain('\n    "masterVolume": ');
+  await page.keyboard.press('Escape');
+  await expect(page.locator('#tweaks')).toBeHidden();
+});
+
+test('the search opens from anywhere in the editor, fits a short window, and leaves the keyboard in the editor when it goes', async ({ page }) => {
+  await page.setViewportSize({ width: 844, height: 390 });
+  await openGame(page);
+  await openEditor(page, TALON);
+  await setEditorText(page, '{ broken');
+  await selectFile(page, 'config/teams.json');
+  await expect(page.locator('#tweaks .cm-content')).toHaveCSS('tab-size', '2');
+  for (const from of ['the list of files', 'beside everything', 'the editor as it opens']) {
+    if (from === 'beside everything') await page.locator('#tweaks header .sub').click();
+    if (from === 'the editor as it opens') { await page.click('#tweaks .btn-close'); await page.click('#btn-tweaks, #btn-tweaks-saved'); }
+    await page.keyboard.press('ControlOrMeta+f');
+    await expect(page.locator('#tweaks .cm-search'), from).toBeVisible();
+    if (from !== 'the editor as it opens') { await page.keyboard.press('Escape'); await expect(page.locator('#tweaks .cm-search')).toHaveCount(0); }
+  }
+  await page.keyboard.type('budget');
+  await page.keyboard.press('Enter');
+  await expect(page.locator('#tweaks .cm-searchMatch-selected')).toBeInViewport();
+  expect((await page.locator('#tweaks .cm-scroller').boundingBox())!.height).toBeGreaterThan(75);
+  // A click beside things leaves the page keys to what was clicked: they scroll the column.
+  await page.keyboard.press('Escape');
+  const column = page.locator('#tweaks .file');
+  await column.evaluate((e) => { e.scrollTop = 0; });
+  await page.locator('#tweaks .path').click();
+  await page.keyboard.press('PageDown');
+  await expect.poll(() => column.evaluate((e) => e.scrollTop)).toBeGreaterThan(0);
+  await page.keyboard.press('ControlOrMeta+f');
+  // Saving goes to the file that is broken, without the search.
+  await page.keyboard.press('ControlOrMeta+s');
+  await expect(page.locator('#tweaks .path')).toHaveText(TALON);
+  await expect(page.locator('#tweaks .cm-content')).toBeFocused();
+});
+
+test('Undo takes back Restore default, but not the opening of a file', async ({ page }) => {
+  await openGame(page, { tweaks: { [TALON]: { crew: 30 } } });
+  await openEditor(page, TALON);
+  const tweaked = await editorText(page), undo = async () => { await page.locator('#tweaks .cm-content').click(); await page.keyboard.press('ControlOrMeta+z'); };
+  await undo();
+  expect(await editorText(page)).toBe(tweaked);
+  await page.keyboard.press('Control+Home');
+  await page.keyboard.type(' '); // (just before, but an edit of its own)
+  await page.click('#tweaks .btn-default');
+  await expect.poll(() => editorText(page)).toContain('"crew": 12,');
+  await undo();
+  expect(await editorText(page)).toBe(` ${tweaked}`);
+  await expect(page.locator('#tweaks .numbers .tweak')).toHaveCount(2);
+  // The same text shown again (it was saved, say) keeps the cursor, and what can be undone.
+  const cursor = await page.evaluate(() => { const e = window.kirbyMelee.editor!; e.text.goToLine(5); const at = e.text.cursor; e.showFile(); return [at, e.text.cursor]; });
+  expect(cursor[1]).toBe(cursor[0]);
+  await page.keyboard.press('ControlOrMeta+z');
+  expect(await editorText(page)).toBe(tweaked);
+});
+
 test('typing in the editor does not drive the menu, and Esc closes it', async ({ page }) => {
   await openGame(page);
   const before = await page.evaluate(() => { window.kirbyMelee.setRendering(false); return window.kirbyMelee.picks[0].ship; });
   await openEditor(page, 'config/game.json');
-  await page.locator('#tweaks textarea').press('KeyS');
+  await page.locator('#tweaks .cm-content').press('KeyS');
   await page.evaluate(() => window.kirbyMelee.tick(1 / 60));
   expect(await page.evaluate(() => window.kirbyMelee.picks[0].ship)).toBe(before);
-  await page.locator('#tweaks textarea').press('Escape');
+  await page.locator('#tweaks .cm-content').press('Escape');
   await expect(page.locator('#tweaks')).toBeHidden();
   await expect(page.locator('#menu')).toBeVisible();
 });
@@ -457,15 +562,8 @@ test('a saved tweak with script in a number field does not start the game', asyn
 test('the editor explains the field under the cursor', async ({ page }) => {
   await openGame(page);
   await openEditor(page, TALON);
-  const box = page.locator('#tweaks textarea');
   const help = page.locator('#tweaks .help');
-  const putCursorOn = async (needle: string) => {
-    const text = await editorText(page);
-    const i = text.indexOf(needle);
-    expect(i).toBeGreaterThan(-1);
-    await box.evaluate((el: HTMLTextAreaElement, at) => { el.focus(); el.setSelectionRange(at, at); el.dispatchEvent(new Event('click')); }, i + 1);
-  };
-  await putCursorOn('"turnRate"');
+  await page.locator('#tweaks .cm-line', { hasText: '"turnRate"' }).first().locator('.tok-propertyName').click();
   await expect(help.locator('.field')).toHaveText('turnRate');
   await expect(help.locator('.doc')).toContainText('degrees per second');
 });

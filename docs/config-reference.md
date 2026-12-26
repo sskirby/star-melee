@@ -12,6 +12,7 @@ In a field's name, `[]` stands for any item of a list and `*` for any key.
 - [`config/net.json`](#confignetjson)
 - [`config/teams.json`](#configteamsjson)
 - [`config/gauntlet.json`](#configgauntletjson)
+- [`config/campaign.json`](#configcampaignjson)
 - [`config/ships/index.json`](#configshipsindexjson)
 
 ## Ship fields
@@ -67,25 +68,26 @@ Fires shots that fly on their own. Shots are energy bolts unless they have mass 
 | `sound` |  | Sound to play: a name from config/sound.json, or false for silence. Unset picks one from the ability type. |
 | `damage` | `1` | Crew each shot kills on a hit. A shot with `explode` does only its blast's damage, unless a mine's `triggerRadius` sets it off. |
 | `count` |  | Shots per use, fanned out over `spread` or side by side `spacing` apart. |
-| `salvo` |  | Fires a burst: { count, interval (s) }. One use fires `count` volleys, one after another, each wherever the nose points by then, whether or not the key is still held. All of them do the damage the first did, even if the ship transforms or came out of a cloak. The next use waits for the burst to end; a cloak, a jump, a beam that charges up or a shutdown ends it early. |
+| `salvo` |  | Fires a burst: { count, interval (s), turn (°) }. One use fires `count` volleys, one after another, each wherever the nose points by then, whether or not the key is still held. With `turn`, the guns swivel that far to the left after each volley (to the right if negative), which draws a spiral, and start again from the front with the next use. All of them do the damage the first did, and last as long, even if the ship transforms or came out of a cloak. The next use waits for the burst to end; a cloak, a jump, a beam that charges up or a shutdown ends it early. |
 | `speed` | `500` | Launch speed, added to the ship's own velocity when inheritVelocity is on. |
 | `lifetime` | `1` | Seconds a shot lasts before it fizzles (or bursts, explodes, opens its well or zone, or turns into flak). 0 = it lasts until something destroys it. |
 | `homing` |  | Steers toward the enemy (or a decoy): { turnRate (°/s), acceleration, maxSpeed }. |
 | `drift` |  | Steers toward the enemy (or a decoy) by pushing itself that way: { acceleration, maxSpeed }. The push never takes it past maxSpeed; a faster launch keeps its speed only while it already heads for the enemy. |
 | `gravity` | `false` | The central body's and wells' gravity pulls the shot. |
 | `pierces` |  | Passes through everything it hits, hitting each thing once. |
-| `bounces` |  | Ricochets off the central body and asteroids this many times. |
+| `piercesRocks` |  | Passes through asteroids, hitting each once. |
+| `bounces` |  | Ricochets off the central body, singularities and asteroids this many times. |
 | `sides` |  | Fire the volley in each of these directions, in degrees off the nose: [90, -90] are broadsides, [180] fires backwards. |
 | `burst` |  | Breaks into shards at the end of its life (or on release, with burstOnRelease): { count, damage, speed, lifetime }. |
-| `well` |  | Opens a gravity well where it stops: { strength, radius, duration (s), softening }. |
-| `tether` |  | Grapples the ship it hits and reels it in: { duration (s), reelSpeed, minLength }. |
-| `status` |  | A status effect on enemy ships it hits: { kind, duration (s) }. kind "invert" swaps their left and right, "freeze" stops them turning, "shutdown" cuts all their controls. |
+| `well` |  | Opens a gravity well where it stops (or on release, with burstOnRelease): { strength, radius, duration (s), softening, coreRadius }. In its middle is a black hole of coreRadius, which ships, shots, beams, rocks and drones hit as they do the central body (none if left out: everything flies through). |
+| `tether` |  | A claw on a chain, which goes out for `lifetime`, or until it catches something, and comes back: { duration (s), reelSpeed, minLength, returnSpeed, spin: { turns, radius, degPerSecond }, crushEnergy }. An enemy ship it catches on either way it holds for `duration`, reeled in at reelSpeed to minLength. Rocks come home with it, are whirled round the ship by `spin`, and then crushed at the hull for crushEnergy each. Pressing the key again during the spins lets them fly. A power-up it brings to the ship. Enemy shots and drones it touches it destroys. It comes back at returnSpeed (as fast as it went out, if left out). |
+| `status` |  | A status effect on enemy ships it hits: { kind, duration (s) }. kind "invert" swaps their left and right, "scramble" their two abilities too, "freeze" stops them turning, "shutdown" cuts all their controls. |
 | `flak` |  | Bursts into a cloud of shrapnel at the end of its life, or as soon as it touches something: { radius, damage, duration (s), shellScale }. shellScale draws the shell at that share of the shot's `radius` (1 if left out); what it hits doesn't change. The cloud hangs where it burst for `duration` seconds, hits each enemy ship, drone or rock that touches it once for `damage`, and shreds the enemy shots that fly into it. |
 | `corrode` |  | Keeps eating the hull after a hit: { damage, ticks, interval (s) }. |
-| `explode` |  | Blows up on contact, or at the end of its life: { radius, damage, push, hurtsOwner, chain: { radiusPerSize } }. With chain, every asteroid in the blast blows up too. |
+| `explode` |  | Blows up on contact, or at the end of its life: { radius, damage, push, hurtsOwner, proximity, chain: { radiusPerSize } }. With proximity, also when an enemy ship, drone or platform comes this close, but with hurtsOwner not while its owner is in the blast. With chain, every rock, drone, ship and solid shot (with mass and gravity, `shootable`, `returns` or an ordinary bomb) that the blast destroys blows up in turn with the same blast, a rock's being its size times radiusPerSize if that is bigger. One shot hurts each ship once, however many of them reach it. |
 | `spawnAt` |  | "enemy" beams the shot in right beside the enemy (if it is within `range`), drifting with it. |
-| `zone` |  | Leaves a damaging field where it stops: { radius, damagePerSecond, duration (s) }. |
-| `orbit` |  | Circles the ship until an enemy comes close, then homes in: { radius, degPerSecond, strikeRange, strikeTime (s) }. It homes in for strikeTime, or for what is left of its `lifetime` since it was thrown if that is less, or if strikeTime is 0 or left out. One that an enemy turns round (`subvert`) has at least half its lifetime left again, whatever strikeTime is. |
+| `zone` |  | Leaves a damaging field where it stops (or on release, with burstOnRelease): { radius, damagePerSecond, duration (s) }. |
+| `orbit` |  | Circles the ship until an enemy (or its decoy, while it has one out) comes close, then homes in: { radius, degPerSecond, strikeRange, strikeTime (s) }. It homes in for strikeTime, or for what is left of its `lifetime` since it was thrown if that is less, or if strikeTime is 0 or left out. One that an enemy turns round (`subvert`) has at least half its lifetime left again, whatever strikeTime is. |
 | `returns` |  | Flies back after `after` seconds (or a hit) and refunds energy when caught: { after, refund, turnRate }. |
 | `holdCharge` |  | Charges while the key is held and fires on release, damage and size scaled by charge: { maxTime (s), drainPerSecond, maxMultiplier }. |
 | `inheritVelocity` | `true` | Shots start with the ship's velocity added to their own. |
@@ -99,18 +101,22 @@ Fires shots that fly on their own. Shots are energy bolts unless they have mass 
 | `recoil` |  | 1 = the shots' momentum pushes the ship back (needs mass). |
 | `muzzles` |  | Where shots leave the ship, as [{ x, y }] in ship units (x forward, y left). Default: the nose. |
 | `alternateMuzzles` |  | Fire from one muzzle at a time, in turn. |
+| `flakAtHome` |  | With spawnAt "enemy" and no enemy in range: a new press sets the shot off beside the ship instead, which destroys the enemy shots and drones within this distance of its hull. Left out, it does nothing then. |
+| `aimsItself` |  | The shots leave the ship toward the nearest enemy (or its decoy), whichever way the nose points. Straight ahead if there is none to see. |
 | `spawnOffset` |  | With spawnAt "enemy": how far outside the enemy's hull the shot appears. |
 | `range` |  | With spawnAt "enemy": how close the enemy must be. |
-| `shootable` |  | Enemy shots can shoot it down, and are used up doing it unless they pierce, are flak, come back, or go off by a fuse or a trigger. Solar flares and ion jets burn it up, whoever's it is. |
+| `shootable` |  | Enemy shots can shoot it down, and are used up doing it unless they pierce, are flak, come back, or go off by a fuse or a trigger. Solar flares and ion jets burn it up, whoever's it is. (Beams hit every shot, with or without this.) |
+| `hitPoints` |  | How many hits it takes to shoot it down (1 if left out), by shots or beams. A held beam or a cloud of flak hits it many times a second. What destroys all shots alike still does at once: a blast, a claw, a pulse, a solar flare or an ion jet. |
+| `stoppedByShots` |  | Enemy shots can shoot it down, as with `shootable`, but solar flares and ion jets don't burn it up. |
 | `destroysProjectiles` |  | Destroys the enemy shots it touches (flak). |
-| `triggerRadius` |  | A mine: goes off when an enemy comes this close, hurting everything within it. |
+| `triggerRadius` |  | A mine: goes off when an enemy comes this close or an asteroid hits it, hurting every enemy within this distance, and that asteroid. |
 | `maxActive` |  | Most of these shots the ship can have out at once. A volley fires only as many as there is room for, at full price, and none when all are out. 0 for no limit. Shots it stole from an enemy don't count, and stolen ones it turns back can take it past the limit. |
-| `burstOnRelease` |  | With burst: one shot per press, held until the key is let go, then it bursts. |
+| `burstOnRelease` |  | With burst, well or zone: one shot per press, which flies on while the key is held (for its `lifetime` at most). Letting go bursts it, or opens its well or zone, where it is. Letting go does nothing with holdCharge, explode or flak. |
 | `fuse` |  | With explode: goes off only at the end of its life, not on contact. |
 
 ### `beam`
 
-An instant beam along the ship's nose that hits the first thing in its way (or everything, if it pierces).
+An instant beam along the ship's nose that hits the first thing in its way (or everything, if it pierces). An enemy shot or drone that it hits is destroyed.
 
 | Field | Default | What it does |
 |---|---|---|
@@ -121,13 +127,16 @@ An instant beam along the ship's nose that hits the first thing in its way (or e
 | `damage` | `1` | Crew it kills on a hit. |
 | `range` | `250` | How far it reaches. |
 | `chargeTime` | `0` | Seconds it charges after the key press before it fires. |
+| `firesOnRelease` | `false` | Charges (for chargeTime) only while the key is held. Letting go fires it, or, before chargeTime is up, fires nothing. The energy goes evenly over the charge, so a short one costs little and holding a charged one nothing; with too little left the charge is lost. The other ability can be used meanwhile. |
+| `glowRadius` | `0` | With chargeTime: the glow at the nose destroys every enemy shot and drone that touches it. It grows to this radius as the beam charges. 0 = only a light. |
 | `sweepArc` | `0` | Degrees the beam sweeps across over sweepTime, hitting each target once. 0 = a straight shot. |
 | `pierces` | `false` | Goes through everything in its path instead of stopping at the first hit. |
 | `crewStolen` | `0` | Crew the ship gains for each hit on an enemy ship (up to its maximum), unless a shield or invulnerability stops it. |
 | `energyDrain` | `0` | Energy the target ship loses on a hit, unless a shield or invulnerability stops it. |
 | `autoAim` |  | Fires at the nearest enemy shot, drone or ship in range, whichever way the ship faces. |
-| `status` |  | A status effect on enemy ships it hits: { kind, duration (s) }. kind "invert" swaps their left and right, "freeze" stops them turning, "shutdown" cuts all their controls. |
-| `chain` |  | Arcs on from what it hits to more targets: { jumps, range }. |
+| `everyShot` |  | With autoAim: fires a beam at every enemy shot in range at once, each for that shot alone, all for one energyCost. With no shots in range it fires one beam, at a drone or ship. |
+| `status` |  | A status effect on enemy ships it hits: { kind, duration (s) }. kind "invert" swaps their left and right, "scramble" their two abilities too, "freeze" stops them turning, "shutdown" cuts all their controls. |
+| `chain` |  | Arcs on from the first thing it hits, whatever that is, to the nearest other target, and on from there: { jumps, range, rangeFactor }. range is how far the first arc leaps, from hull to hull; each one after it leaps rangeFactor times as far as the one before (0.5 halves it; unset, all leap as far). |
 | `duration` | `0.1` | Seconds the beam stays on screen (it hits only once). |
 | `width` | `3` | How thick the beam is drawn. Most beams hit only along their centre line; a "tendril" look hits anything its whole writhing band touches, which is much wider. |
 | `sweepTime` | `0.5` | With sweepArc: seconds the sweep takes. |
@@ -136,7 +145,7 @@ An instant beam along the ship's nose that hits the first thing in its way (or e
 
 ### `channel`
 
-Works while the key is held, draining energy every second, and cuts out when the battery is empty until it has charged up a little (`combat.heldRestartSeconds` in `config/game.json`). It locks on to the enemy in range to pull it in (pullForce) and/or slow it (drag); with damagePerSecond it is a beam that burns whatever is in front; with trail it lays a light wall behind the ship. A ship with one in each slot works one at a time: the primary's, while both keys are held.
+Works while the key is held, draining energy every second, and cuts out when the battery is empty until it has charged up a little (`combat.heldRestartSeconds` in `config/game.json`). It locks on to the enemy in range to pull it in (pullForce) and/or slow it (drag); with damagePerSecond it is a beam that burns whatever is in front, and with trackArc too it swings to stay on an enemy there; with trail it lays a light wall behind the ship. A ship with one in each slot works one at a time: the primary's, while both keys are held.
 
 | Field | Default | What it does |
 |---|---|---|
@@ -147,11 +156,12 @@ Works while the key is held, draining energy every second, and cuts out when the
 | `drainPerSecond` | `5` | Energy it uses per second while held. |
 | `range` | `350` | How far it reaches. |
 | `damagePerSecond` | `0` | Makes it a held beam that burns whatever is in front of the ship, this much per second. |
+| `trackArc` | `0` | With damagePerSecond: the beam swings to stay on the nearest enemy ship or decoy (or else drone) in range within this many degrees at the front of the ship, half to each side of the nose. Something in between still stops it. 0 = always straight ahead. |
 | `pullForce` | `8000` | How hard it pulls the locked-on enemy toward the ship. |
 | `drag` | `0` | How much of the locked-on enemy's speed it bleeds off. |
 | `trail` |  | Lays a light wall behind the ship instead: { duration (s), damage, spacing }. |
 | `width` | `4` | How thick it is drawn. |
-| `look` |  | How it is drawn: tractor, web or projector. |
+| `look` |  | How it is drawn: tractor, web, projector or phaser. |
 
 ### `shield`
 
@@ -192,6 +202,7 @@ Spools up a jump drive, then jumps.
 | `spoolTime` | `0.5` | Seconds between the key press and the jump. The ship can't use abilities meanwhile. |
 | `destination` | `"random"` | "random" (somewhere at least minDistanceFromEnemy from the enemy) or "behindEnemy". Either way the ship keeps its own velocity and facing. "behindEnemy" lands as "random" does if the spot is too near the central body. While the enemy is cloaked, both land anywhere. |
 | `minDistanceFromEnemy` | `500` | How far from the enemy a random landing is at least, unless the enemy is cloaked. |
+| `wayBack` | `0` | For this long after a jump, pressing the key again spools the drive up once more and jumps back to where the ship came from, for no energy. 0: it can't. |
 | `behindDistance` | `220` | With destination "behindEnemy": how far behind the enemy it lands. |
 
 ### `rewind`
@@ -209,7 +220,7 @@ Puts the ship back where it was a few seconds ago: place, speed and heading.
 
 ### `summon`
 
-Launches drones. A "fighter" circles the enemy and shoots, a "leech" latches on and drains energy, a "swarmer" rams and bursts, a "boarder" latches on and kills crew, a "decoy" looks like the ship and lures enemy seekers. Drones can be shot down, die on the central body and bounce off asteroids.
+Launches drones. A "fighter" circles the enemy and shoots, a "leech" latches on and drains energy, a "swarmer" rams and bursts, a "boarder" latches on and kills crew, a "limpet" clamps on to the hull for good and weighs the ship down, a "decoy" looks like the ship, and homing shots, mines that chase and drones go for it instead of that ship while it lasts. Drones can be shot down, die on the central body and bounce off asteroids.
 
 | Field | Default | What it does |
 |---|---|---|
@@ -217,17 +228,21 @@ Launches drones. A "fighter" circles the enemy and shoots, a "leech" latches on 
 | `energyCost` | `10` | Energy each use takes. A use that would leave less than zero does nothing. |
 | `color` | `"#ffd27a"` | Main colour of its shots, beams and effects (#hex). |
 | `sound` |  | Sound to play: a name from config/sound.json, or false for silence. Unset picks one from the ability type. |
-| `drone` | `"fighter"` | Which drone: fighter, leech, swarmer, boarder or decoy. |
+| `drone` | `"fighter"` | Which drone: fighter, leech, swarmer, boarder, limpet or decoy. |
 | `count` | `1` | Drones per launch. |
 | `maxActive` | `4` | Most drones out at once. A launch sends only as many as there is room for, at full price, and none when all are out. 0 for no limit. Drones it stole from an enemy don't count, and stolen ones it turns back can take it past the limit. |
-| `droneCrew` | `2` | Crew on each drone: the hits it takes to destroy. |
+| `droneCrew` | `2` | Crew on each drone: the damage it takes to destroy. (A beam destroys it at a touch, whatever its crew.) |
 | `damage` | `1` | A fighter's shot damage, or a swarmer's ramming damage. |
 | `droneLifetime` | `15` | Seconds a drone lasts. |
 | `crewFromShip` | `false` | The drones' crew comes off the ship, and comes back if a drone docks again. The ship won't launch its last hands. |
 | `crewPerSecond` | `1` | Boarders: crew killed per second while latched on. |
+| `captives` | `false` | Boarders: they carry off the crew they would kill, who join their ship's crew when the drone docks, as far as it has room. Shoot the drone down on its way home, and they are lost. |
+| `limpet` |  | Limpets: what each one on a hull does to the ship, for the rest of its fight: { turnMultiplier, thrustMultiplier, maxSpeedMultiplier, most }. They multiply, up to `most` on one ship; any more fall off. A shield keeps them off. |
+| `recall` | `false` | Fighters: with no more to launch, the key calls those that are out back to circle the ship, where they shoot down missiles and drones that come near, and sends them at the enemy again. That costs no energy. |
 | `droneRadius` | `7` | Size of each drone. |
 | `speed` | `260` | Drone flying speed (a decoy's launch speed). |
 | `turnRate` | `180` | Drone turn rate, in degrees per second. |
+| `sides` |  | Where drones leave the ship, and the way they set off, in degrees anticlockwise from the nose: [90, -90] is left and right, [180] the back. They take turns. Without it they leave beside the nose, straight ahead. (A decoy always flies off ahead.) |
 | `fireCooldown` | `0.7` | Fighters: seconds between shots. |
 | `drainPerSecond` | `4` | Leeches: energy drained per second while latched on, even through a shield. |
 | `drainTime` | `6` | Leeches: seconds they stay latched on. |
@@ -248,6 +263,7 @@ Changes the ship for a while. Pressing again does not renew it early; holding th
 | `maxSpeedMultiplier` | `1` | Multiplies the ship's top speed (under thrust). |
 | `ramDamage` | `0` | The next hard collision with a ship deals this much; the rammer takes none, and the buff ends. |
 | `evadeChance` | `0` | Chance (0 to 1) that each enemy shot or beam hit passes through harmlessly. |
+| `kamikaze` | `0` | If a collision with an enemy ship destroys this one, that ship takes this much more damage. So too while the buff is off. |
 | `ignoreGravity` | `false` | The central body's gravity doesn't pull the ship. |
 | `zeroVelocity` | `false` | Stops the ship dead when it starts. |
 | `turnMultiplier` | `1` | Multiplies the ship's turn rate. |
@@ -267,7 +283,8 @@ A pulse around the ship that pushes things away. It can also wipe out enemy ener
 | `push` | `300` | How hard it shoves ships, drones, rocks and shots away. |
 | `destroysEnergyProjectiles` | `false` | Wipes out enemy energy shots in range (not mass shots). |
 | `subvert` | `false` | Turns enemy shots and drones in range to this ship's side. |
-| `status` |  | A status effect on enemy ships it hits: { kind, duration (s) }. kind "invert" swaps their left and right, "freeze" stops them turning, "shutdown" cuts all their controls. |
+| `throwsKnives` | `false` | Every shot that circles the ship (`orbit`) breaks off at the enemy at once, however far away that is. |
+| `status` |  | A status effect on enemy ships it hits: { kind, duration (s) }. kind "invert" swaps their left and right, "scramble" their two abilities too, "freeze" stops them turning, "shutdown" cuts all their controls. |
 | `look` |  | How it is drawn: deflector, emp, glyphs or plain. Unset follows what it does. |
 
 ### `cloak`
@@ -282,6 +299,7 @@ Invisible until it attacks, gets hit, or runs out.
 | `sound` |  | Sound to play: a name from config/sound.json, or false for silence. Unset picks one from the ability type. |
 | `duration` | `6` | Seconds it lasts at most. |
 | `firstShotMultiplier` | `1` | Damage multiplier for the attack that ends the cloak. |
+| `beamsPass` | `false` | Beams, held ones too, go through the ship while it is cloaked. |
 
 ### `maneuver`
 
@@ -295,10 +313,11 @@ An instant turn, such as a 180° flip, or an instant reversal of course.
 | `sound` |  | Sound to play: a name from config/sound.json, or false for silence. Unset picks one from the ability type. |
 | `rotate` | `180` | Degrees it turns the ship (counterclockwise). |
 | `velocity` | `"keep"` | "keep" drifts on as before, "rotate" turns the velocity with the ship (a 180 reverses course), "reverse" flies back the way it came whatever the ship's turn (with a turn of 0 the nose stays put), "stop" stops dead. |
+| `tear` |  | What it leaves where it was used: a tear in spacetime, { radius, duration, most, pace, color }. Enemy ships, shots and drones in it move at `pace` times their speed, for `duration` seconds. With `most` of them open, the oldest closes as another opens. Leave out for none. |
 
 ### `transform`
 
-Flips between two modes on each press. The second mode multiplies thrust, top speed, turning and the other ability's damage.
+Flips between two modes on each press. The second mode multiplies thrust, top speed, turning, and the other ability's damage and how long its shots last.
 
 | Field | Default | What it does |
 |---|---|---|
@@ -310,7 +329,9 @@ Flips between two modes on each press. The second mode multiplies thrust, top sp
 | `thrustMultiplier` | `1` | Multiplies the ship's thrust. |
 | `maxSpeedMultiplier` | `1` | Multiplies the ship's top speed (under thrust). |
 | `damageMultiplier` | `1` | Multiplies the damage of the ship's abilities. |
+| `lifetimeMultiplier` | `1` | Multiplies the `lifetime` of the shots the ship fires in the second mode, and so how far they fly. |
 | `modes` | `["Fighter","Guardian"]` | The names of the two modes: [first, second]. |
+| `sideShield` |  | A shield on the left and right sides of the ship in the second mode: { soaks, arc }. The two together soak up that much damage from what hits them, with whatever else a hit it soaks up whole would do, and are whole again each time the ship changes to that mode. `arc` is how far round the ship each goes, in degrees: 120 leaves 60 open at the nose and 60 at the tail. Blasts, lightning that leaps on to the ship, fire and crashes get round them. Leave out for none. |
 
 ### `improbability`
 
@@ -337,7 +358,7 @@ The rules of the fight and how the arena looks. Units: distance in arena units, 
 | `physics.timestep` | Seconds of game time per simulation step (0.008333 is 120 steps a second). Smaller is more precise and costs more. |
 | `physics.gravitationalConstant` | Gravity's strength: the central body's pull is this times its mass, over the distance squared. |
 | `physics.gravitySoftening` | Softens gravity close to the centre: the pull is worked out as if the distance were √(distance² + this²), so nothing gets an endless kick passing through the middle. |
-| `physics.absoluteMaxSpeed` | Nothing moves faster than this, whatever gravity, thrust or the slingshot zone do. |
+| `physics.absoluteMaxSpeed` | Nothing moves faster than this, whatever gravity, thrust or the slingshot zone do, but for a claw on its chain and a shot whose own `speed` is higher, which goes no faster than that. |
 | `arena` | The arena's size. It wraps around: fly off one edge and you come back on the opposite one. |
 | `arena.width` | Arena width. |
 | `arena.height` | Arena height. |
@@ -346,13 +367,14 @@ The rules of the fight and how the arena looks. Units: distance in arena units, 
 | `centralBody.mass` | Its mass, which sets how hard it pulls (variety scales it with the size and the type's densityMultiplier). |
 | `centralBody.x` | Where its centre is, across. |
 | `centralBody.y` | Where its centre is, up. |
-| `centralBody.restitution` | How bouncy it is when a ship hits it: 0 = dead stop, 1 = no speed lost. |
-| `centralBody.damagePerSpeed` | Crew a ship loses per unit of speed it hits the central body at. |
-| `centralBody.minDamage` | The least crew a ship loses when it hits the central body hard enough to hurt. |
-| `centralBody.slingshot` | The dashed ring around the central body: inside it, a ship's engine is stronger and may push it past its own top speed, so a dive and a burn at the bottom flings it out. |
+| `centralBody.restitution` | How bouncy it is when a ship hits it (or the black hole of a singularity): 0 = dead stop, 1 = no speed lost. |
+| `centralBody.damagePerSpeed` | Crew a ship loses per unit of speed it hits the central body, or a singularity, at. |
+| `centralBody.minDamage` | The least crew a ship loses when it hits the central body, or a singularity, hard enough to hurt. |
+| `centralBody.slingshot` | The dashed ring around the central body: inside it, a ship falls faster, and its engine is stronger and may push it past its own top speed, so a dive and a burn at the bottom flings it out. |
 | `centralBody.slingshot.radiusMultiplier` | The zone's size, in central-body radii (1 or less = off; the ring is drawn for anything above 0). |
 | `centralBody.slingshot.maxSpeedMultiplier` | How far past its top speed thrust may push a ship at the surface. It falls in a straight line to 1x (no boost) at the zone's edge, so the closer you dive, the faster you leave. |
 | `centralBody.slingshot.thrustMultiplier` | How much stronger a ship's engine is at the surface, falling to 1x at the zone's edge in the same way. A dive is over in a second or two, so without this few ships get near the speed that maxSpeedMultiplier allows. |
+| `centralBody.slingshot.fallMultiplier` | How much harder the central body pulls a ship that falls straight at it anywhere in the zone. The more sideways the ship moves, the less of this there is, and there is none on the way out, so a dive keeps the speed it gains. A ship that circles, even unevenly, gets none either (1 = plain gravity). |
 | `centralBody.solarFlares` | What a star throws at ships. After a calm spell, a flare builds on the star's surface where everyone can see it, then erupts outward and disables any ship it catches. A shield or invulnerability keeps it out. It also burns up every drone it catches, and every missile, mine or bomb that can be shot down (shootable). |
 | `centralBody.solarFlares.interval` | Seconds of calm between one flare and the next warning: [min, max]. |
 | `centralBody.solarFlares.warning` | Seconds a flare builds, as a growing glow and a faint wedge showing where it will go, before it erupts. The wedge fills outward as the time runs out. |
@@ -448,25 +470,38 @@ The rules of the fight and how the arena looks. Units: distance in arena units, 
 | `collisions.damagePerSpeed` | Ship against ship: crew lost = closing speed (how fast the two come together, along the line between their centres) x this, at least 1. |
 | `collisions.minDamageSpeed` | Nothing is hurt when the closing speed is under this. |
 | `collisions.asteroidDamagePerImpulse` | Ship against asteroid: crew lost (and rock hit points lost) = closing speed x reduced mass x this, where reduced mass = shipMass x rockMass / (shipMass + rockMass), so light ships and small rocks hurt less. Rounded, so a knock worth under half a crew does nothing. |
-| `roasts` | A joke in the end-of-round caption about a ship that flew itself to death into the central body or an asteroid. One line is picked at random per crashed ship; {ship}, {body} and {speed} are filled in. |
-| `roasts.enabled` | false turns them off. |
+| `roasts` | A joke in the end-of-round caption about a ship that flew itself to death into the central body, a singularity or an asteroid. One line is picked at random per crashed ship; {ship}, {body} and {speed} are filled in. |
 | `roasts.topSpeedFraction` | Only a crash at this share of the ship's own top speed (maxSpeed) or faster gets a roast, counting only the speed straight into what it hit: 0.5 = half. |
-| `roasts.centralBody` | Lines for crashing into the central body. |
+| `roasts.centralBody` | Lines for crashing into the central body, or into a singularity: {body} is then "the singularity". |
 | `roasts.asteroid` | Lines for crashing into an asteroid. |
 | `combat` | Rules every ship fights by. |
 | `combat.friendlyFire` | Whether a ship's own shots can hit it (once they are projectileArmTime old). |
-| `combat.projectileArmTime` | Seconds before a shot can hit the ship that fired it. Mines arm after twice this. |
+| `combat.projectileArmTime` | Seconds before a shot can hit the ship that fired it. A bomb's proximity trigger arms after this too, and mines after twice this. |
 | `combat.repeatsPerSecond` | The most times a second a ship can use its primary ability, held down or tapped, the same for every ship. Energy is the only other limit: there are no per-ability cooldowns. |
 | `combat.secondaryRepeatsPerSecond` | The same for the secondary ability. Keep it low: a press that lasts longer than one turn of it uses the ability twice. A transformation flips once per press, at up to repeatsPerSecond. |
 | `combat.heldRestartSeconds` | An ability that works while its key is held (tractor beam, stasis web, held beam, light wall) cuts out when the battery is empty. With the key still down, it comes back once the battery holds this many seconds of its drain, or is full. Pressing the key again brings it back at once, for as long as the energy lasts. The ship's other ability uses the same battery, so holding a gun down too can keep it from ever charging that far. At 0 it flickers on every bit of regen. |
 | `match` | How a match starts and ends. |
-| `match.startPositions` | Where each player starts: one { x, y, angle } per player. |
+| `match.startPositions` | Where each player starts: one { x, y, angle } per player. With more players than places, two start in the same one. |
 | `match.startPositions[].x` | Start position, across. |
 | `match.startPositions[].y` | Start position, up. |
 | `match.startPositions[].angle` | Which way the ship faces at the start, in degrees (0 = right, counter-clockwise). |
+| `match.teamStartPositions` | Where the players start in a melee of two teams: each team has a side of the central body. |
+| `match.teamStartPositions.blue` | The blue team's places, one per player, as in startPositions. |
+| `match.teamStartPositions.blue[].x` | Start position, across. |
+| `match.teamStartPositions.blue[].y` | Start position, up. |
+| `match.teamStartPositions.blue[].angle` | Which way the ship faces at the start, in degrees (0 = right, counter-clockwise). |
+| `match.teamStartPositions.orange` | The orange team's places, one per player, as in startPositions. |
+| `match.teamStartPositions.orange[].x` | Start position, across. |
+| `match.teamStartPositions.orange[].y` | Start position, up. |
+| `match.teamStartPositions.orange[].angle` | Which way the ship faces at the start, in degrees (0 = right, counter-clockwise). |
 | `match.startOrbiting` | Ships start on a circular orbit round the central body (counter-clockwise), so nobody falls straight in. |
-| `match.endDelay` | Seconds the match keeps running after a ship dies, before the result shows. |
-| `match.replaySeconds` | How long before the ship died "Watch replay" on the result screen starts, in seconds. Its timeline goes back to the rest of the fight. |
+| `match.endDelay` | Seconds the match keeps running after the loss that decides it, before the result shows. |
+| `match.replaySeconds` | How long before that loss "Watch replay" on the result screen starts, in seconds. Its timeline goes back to the rest of the fight. |
+| `match.gate` | How a player's next ship comes into a fight that goes on, when each player brings several: a gate opens somewhere clear, away from the other ships, and the ship shoots out of it towards the nearest enemy in sight. |
+| `match.gate.waitSeconds` | Seconds from losing a ship until the next one comes. |
+| `match.gate.openSeconds` | How many of those the gate is open for everyone to see before the ship comes through. |
+| `match.gate.topSpeedFraction` | How fast the ship comes out of the gate, as a share of its own top speed (maxSpeed): 0.5 = half. |
+| `match.gate.guardSeconds` | Seconds the new ship can't be hurt, unless it uses an ability first. |
 | `ai` | The computer pilot. |
 | `ai.aimErrorDegrees` | How far off its aim wanders, re-rolled every reactionTime seconds. |
 | `ai.reactionTime` | Seconds between its decisions: how often it re-plans and re-rolls its aim error. |
@@ -491,21 +526,25 @@ The rules of the fight and how the arena looks. Units: distance in arena units, 
 | `render` | How the arena is drawn: camera, sky, glow and effects. Looks only, but for `camera`. |
 | `render.cameraFov` | The camera's field of view, in degrees (smaller is flatter, more like a map). |
 | `render.starCount` | Background stars. |
-| `render.showGravityRings` | Faint rings round the central body hinting at its pull. |
-| `render.playerColors` | Each player's colour (#hex): their ring, their panel and their name. |
-| `render.showPlayerRings` | The coloured ring under each ship that shows whose it is. |
-| `render.showShipGauges` | Crew (green, left) and energy (blue, right) as thin arcs just outside each ship's ring, so players needn't look at the corner panels. |
-| `render.showWayOut` | An arrow by a player's ship that is too deep in the central body's pull to climb out, pointing the way to burn. It turns green once the ship points near enough that way. |
-| `render.startHighlightSeconds` | At the start of each duel the player ring starts wide and closes in onto the ship, trailing fading copies of itself, so players can find their ships: how many seconds that takes (0 turns it off). Needs showPlayerRings. |
+| `render.playerColors` | Each player's colour (#hex): their ring, their panel, their name, the lights of their drones, the exhaust of homing shots that have one, and the ring round shots with the look `mine`. |
+| `render.teamColors` | The colours of the players in a melee of two teams, used wherever playerColors are in other fights. The orange team's rings are diamonds, too. |
+| `render.teamColors.blue` | The blue team's colours, one per player. |
+| `render.teamColors.orange` | The orange team's colours, one per player. |
+| `render.rebelColors` | The colours of the rebels who join in the campaign's last battle, one for each phase of it. |
+| `render.showPlayerRings` | The coloured ring under each ship that shows whose it is. In a campaign battle that you fly, your own ship has a bright one besides, and the others' are dimmed. |
+| `render.startHighlightSeconds` | At the start of each duel the player ring starts wide and closes in onto the ship, trailing fading copies of itself, so players can find their ships: how many seconds that takes (0 turns it off). Only ships that people fly have it, not the computer's. In a campaign battle it plays during the countdown. Needs showPlayerRings. |
 | `render.camera` | How the camera follows the fight. In a meteor shower, rocks that have crossed the arena leave where no camera sees them, so this can change those fights. |
 | `render.camera.minViewHeight` | The camera never zooms in closer than this much arena showing, top to bottom. |
+| `render.camera.maxViewHeight` | With more than two ships in a fight, a player's camera never zooms out further than this much arena showing, top to bottom: it then stays with their own ship, and arrows point to the others. |
 | `render.camera.margin` | Room kept round the ships at the edge of the view. |
 | `render.camera.followSpeed` | How quickly the camera catches up with the ships (higher is snappier). |
+| `render.camera.swingSpeed` | How fast the camera may move past the ships when they are suddenly to another side of one another, such as across the edge of the arena, in arena units a second. Lower is calmer. |
+| `render.camera.zoomSpeed` | How fast the camera may zoom, in or out: at 0.25 the view grows by about a quarter in a second. It zooms out faster only when a ship would be lost from view. |
 | `render.bloom` | The glow round bright things. |
 | `render.bloom.strength` | How strong the glow is (0 = none). |
 | `render.bloom.radius` | How far the glow spreads. |
 | `render.bloom.threshold` | How bright something must be to glow (0 to 1). |
-| `render.quality` | How the arena is drawn on desktops and laptops (high) and on phones and tablets (low), whose GPUs are much slower. Add ?quality=high or ?quality=low to the page address to force either on any device, and ?fps to show the frame rate. |
+| `render.quality` | How the arena is drawn on desktops and laptops (high) and on phones and tablets (low), whose GPUs are much slower. Each player can pick either on the Settings page, whatever the device. |
 | `render.quality.high` | Settings for desktops and laptops. |
 | `render.quality.low` | Settings for phones and tablets (touch screens). |
 | `render.quality.high.maxPixelRatio` | The most screen pixels drawn per page pixel. |
@@ -530,21 +569,24 @@ The rules of the fight and how the arena looks. Units: distance in arena units, 
 
 ## `config/controls.json`
 
-The keyboard keys. Key codes are KeyboardEvent.code values, like "KeyW", "ArrowUp" or "Period" (https://developer.mozilla.org/docs/Web/API/UI_Events/Keyboard_event_code_values).
+The keyboard keys a player has until they pick others on the Settings page's Keys page. Key codes are KeyboardEvent.code values, like "KeyW", "ArrowUp" or "Period" (https://developer.mozilla.org/docs/Web/API/UI_Events/Keyboard_event_code_values).
 
 | Field | What it does |
 |---|---|
 | `players` | Each player's keys, Player 1 first. Online, either set flies your ship. |
-| `players[].thrust` | Fire the engine. In the menu: pick the previous ship (in a team battle, raise your budget). |
-| `players[].down` | Only used in the menu: pick the next ship (in a team battle, lower your budget). Optional: right also picks the next ship. |
-| `players[].left` | Turn left (counter-clockwise). In the menu: pick the previous ship (in a team battle, draw a new team). |
-| `players[].right` | Turn right (clockwise). In the menu: pick the next ship (in a team battle, draw a new team). |
-| `players[].primary` | Use the ship's first ability. |
-| `players[].secondary` | Use the ship's second (special) ability. In the menu: switch the player between human and computer. |
+| `players[].thrust` | Fire the engine. In the menu: pick the previous ship (in a team battle, go up to the ship before, and from the first to your budget). |
+| `players[].down` | Only used in the menu: pick the next ship (in a team battle, go down to the next ship). Optional: right also picks the next ship. |
+| `players[].left` | Turn left (counter-clockwise). In the menu: pick the previous ship (in a team battle, draw a new team, or lower your budget when you are on it). |
+| `players[].right` | Turn right (clockwise). In the menu: pick the next ship (in a team battle, draw a new team, or raise your budget when you are on it). |
+| `players[].primary` | Use the ship's first ability. In the menu, in a team battle: keep a ship when a new team is drawn, or let go of it (not with Enter, which starts the match). |
+| `players[].secondary` | Use the ship's second (special) ability. In the menu: switch the player between human and computer, or in the gauntlet between today's run and picking a ship. |
 | `pause` | Pause and resume the match (online, for both players); after a match, back to the menu. Between duels of a team battle, a tap pauses the countdown (not online) and holding it for a second quits the battle (online: leaves the game). Also closes the config editor and the online dialog. Key codes are KeyboardEvent.code values, like "KeyW", "ArrowUp" or "Period" (https://developer.mozilla.org/docs/Web/API/UI_Events/Keyboard_event_code_values). |
 | `mute` | Turn sound off and on. Key codes are KeyboardEvent.code values, like "KeyW", "ArrowUp" or "Period" (https://developer.mozilla.org/docs/Web/API/UI_Events/Keyboard_event_code_values). |
 | `mode` | In the menu: switch between a single duel and a team battle. Key codes are KeyboardEvent.code values, like "KeyW", "ArrowUp" or "Period" (https://developer.mozilla.org/docs/Web/API/UI_Events/Keyboard_event_code_values). |
 | `replay` | On the result screen: watch the end of the fight again. Key codes are KeyboardEvent.code values, like "KeyW", "ArrowUp" or "Period" (https://developer.mozilla.org/docs/Web/API/UI_Events/Keyboard_event_code_values). |
+| `ark` | In a battle of the campaign: call the ark for help, and then 1, 2 or 3 for which. Key codes are KeyboardEvent.code values, like "KeyW", "ArrowUp" or "Period" (https://developer.mozilla.org/docs/Web/API/UI_Events/Keyboard_event_code_values). |
+| `retreat` | In a battle of the campaign: held for a second, a gate opens some way off for your ships to leave it through (campaign.json `retreat`). Key codes are KeyboardEvent.code values, like "KeyW", "ArrowUp" or "Period" (https://developer.mozilla.org/docs/Web/API/UI_Events/Keyboard_event_code_values). |
+| `settings` | On every screen but a fight: open the Settings page, and close it again. Key codes are KeyboardEvent.code values, like "KeyW", "ArrowUp" or "Period" (https://developer.mozilla.org/docs/Web/API/UI_Events/Keyboard_event_code_values). |
 
 ## `config/sound.json`
 
@@ -572,13 +614,13 @@ Sound effects, synthesized live with Web Audio (no audio files). Preview every s
 | `vary.pitch` | How far the pitch may vary, as a fraction. |
 | `vary.filter` | How far the filter cutoffs may vary, as a fraction. |
 | `vary.volume` | How far the volume may vary, as a fraction. |
-| `events` | Which sound (a name from sounds, or false for silence) plays when something happens. ability.<type> plays when a ship uses an ability, or ability.projectile.<look> for a kind of shot (ability.projectile.missile); a ship's ability can override it with "sound". Abilities whose noise comes later than the key press are covered by world events instead (beams use the beam event, charge-ups the charge event, jump drives the spool event). Being struck: hit (crew lost), deflect (a shield or invulnerability took it) and impact (a shot hitting a rock, a drone or another shot) can each be split by weapon, and the most specific one listed plays: hit.<look> for a kind of shot (hit.claw), hit.beam, hit.blast (explosions) or hit.flak (flak clouds), then hit.kinetic for shots with mass or hit.energy for massless ones, then plain hit. Other world events: beam, charge, blink, cloak, decloak, spool, over (a match won, or a finished one nobody at this screen flew in; over.loss when everyone at this screen lost, over.draw when nobody won and over.duel for each duel of a team battle but the last play that instead if listed), refused (an ability pressed without the energy for it; only the ships flown from this screen), shieldDown (a shield ran out), lowCrew (crew fell below a quarter; only the ships flown from this screen), phase (a shot passing through a holo-field), drain, tether and snap (a grapple hooks and lets go), ram, well and collapse (a gravity well opens and closes), flak (a flak shell bursts into its cloud), explosion (or by what blew up: explosion.ship, explosion.drone, explosion.mine, explosion.shot (burnt up by a flare or a jet), explosion.blast, explosion.asteroid), bump for collisions, unlock for the blip when sound turns on, joined for someone joining your online room, hazard.flare.warning, hazard.flare.firing, hazard.jets.warning, hazard.jets.firing, and more. Held states play as loops while they last: thrust while a ship's engine burns (silent while cloaked), tractor while a tractor beam or stasis web is held, channelBeam while a held beam burns, and lightWall while a light wall is laid. |
+| `events` | Which sound (a name from sounds, or false for silence) plays when something happens. ability.<type> plays when a ship uses an ability, or ability.projectile.<look> for a kind of shot (ability.projectile.missile); a ship's ability can override it with "sound". Abilities whose noise comes later than the key press are covered by world events instead (beams use the beam event, charge-ups the charge event, jump drives the spool event). Being struck: hit (crew lost), deflect (a shield or invulnerability took it) and impact (a shot hitting a rock, a drone or another shot) can each be split by weapon, and the most specific one listed plays: hit.<look> for a kind of shot (hit.claw), hit.beam, hit.blast (explosions) or hit.flak (flak clouds), then hit.kinetic for shots with mass or hit.energy for massless ones, then plain hit. Other world events: beam, charge, blink, cloak, decloak, spool, over (a match won, or a finished one nobody at this screen flew in; over.loss when everyone at this screen lost, over.draw when nobody won and over.duel for each duel of a team battle but the last play that instead if listed), refused (an ability pressed without the energy for it; only the ships flown from this screen), shieldDown (a shield ran out), lowCrew (crew fell below a quarter; only the ships flown from this screen), phase (a shot passing through a holo-field), drain, tether and snap (a grapple hooks and lets go), ram, well and collapse (a gravity well opens and closes), flak (a flak shell bursts into its cloud), explosion (or by what blew up: explosion.ship, explosion.drone, explosion.mine, explosion.shot (burnt up by a flare or a jet), explosion.blast, explosion.asteroid), bump for collisions, unlock for the blip when sound turns on, joined for someone joining your online room, hazard.flare.warning, hazard.flare.firing, hazard.jets.warning, hazard.jets.firing, gate.opening (a gate starts to open for a player's next ship), gate.arrived (the ship shoots out of it) and built (the ark has built a ship, in a campaign), and more. Held states play as loops while they last: thrust while a ship's engine burns (silent while cloaked), tractor while a tractor beam or stasis web is held, channelBeam while a held beam burns, and lightWall while a light wall is laid. |
 | `events.*` | The sound (a name from sounds, or false for silence) for this event. See events for how the names work. |
 | `sounds` | The recipes, by name: layers of oscillators or noise with filters, envelopes and effects. Every field is in the README's Sound section. |
 
 ## `config/net.json`
 
-Online play: two browsers, peer to peer over WebRTC. Only key presses cross the network; both run the same simulation, and each press takes effect a moment later (the input delay) on both screens.
+Online play: two browsers, peer to peer over WebRTC. Only key presses cross the network, and both run the same simulation. The host plays on time with the keys it has, and never waits for a late one. Each press takes effect a moment later (the input delay).
 
 | Field | What it does |
 |---|---|
@@ -587,12 +629,12 @@ Online play: two browsers, peer to peer over WebRTC. Only key presses cross the 
 | `roomPrefix` | Put before the room code to make the broker id, keeping this game apart from other PeerJS apps. Both players need the same one. |
 | `roomCodeLength` | How many characters a room code has. |
 | `roomCodeAlphabet` | The characters a room code is made of (no 0/O or 1/I/L by default, so codes are easy to read out). Use only capital letters and digits: a typed code loses anything else. |
-| `inputDelayMs` | How long after a key press it takes effect, at the start of a match before the ping is known (and always, with adaptiveDelay off). Higher hides more lag but feels softer; if a player's ping is over about twice this, the game stutters while it waits. |
-| `adaptiveDelay` | Each player's delay follows the lag: half the slowest round trip but one in the last delayWindowSeconds, plus delayMarginMs. It grows at once and shrinks smoothly. Online, the host's settings for this and the four below apply to both players. |
-| `minInputDelayMs` | The least the adaptive delay goes down to. |
-| `maxInputDelayMs` | The most the adaptive delay goes up to. Past about twice this, the game stutters again. |
-| `delayMarginMs` | Added to half the round trip, for the frame a message waits to be sent and read, and for jitter. |
-| `delayWindowSeconds` | How far back, in seconds, the slowest round trip counts. |
+| `inputDelayMs` | How long after a key press it takes effect, at the start of a match before the ping is known (and always, for both players, with adaptiveDelay off). Higher hides more lag but feels softer; if the guest's ping is more than this, less some 30 ms, its keys come too late and count when they reach the host. |
+| `adaptiveDelay` | The guest's delay follows the lag: just enough for its keys to reach the host in time, going by the slowest second but one of the last delayWindowSeconds. It grows at once and shrinks smoothly. The host's own is minInputDelayMs. Online, the host's settings for this and the four below apply to both players. |
+| `minInputDelayMs` | The least the guest's adaptive delay goes down to, and what the host's keys wait, so that it has less of an edge. |
+| `maxInputDelayMs` | The most the adaptive delay goes up to. With a longer round trip than this, the guest's keys count when they reach the host. |
+| `delayMarginMs` | Added to the round trip for the guest's delay as a match starts, for the frames messages wait to be sent and read, and for jitter. (After that it is measured.) |
+| `delayWindowSeconds` | How far back, in seconds, the slowest round trip or second counts. |
 | `hashCheckSeconds` | How often the two sides compare a fingerprint of the world. If they disagree, the host's world is copied to the guest. The host's setting counts for everyone in the match. |
 | `waitingNoticeSeconds` | Show "Waiting for opponent...", and silence the ships, after the game has stalled this long. |
 | `connectTimeoutSeconds` | Give up connecting after this long. |
@@ -608,6 +650,7 @@ Team battles: each player gets a random team of ships whose balance scores add u
 | Field | What it does |
 |---|---|
 | `defaultBudget` | The budget each player starts with, in balance-score points. |
+| `meleeBudget` | The budget each player starts with in a melee, which every player's whole team fights at once, ship after ship. It can be changed for each of them in the menu, online by the host. |
 | `minBudget` | The smallest budget a player can pick. |
 | `maxBudget` | The largest budget a player can pick. |
 | `budgetStep` | How far one key press moves the budget. |
@@ -621,15 +664,16 @@ Team battles: each player gets a random team of ships whose balance scores add u
 
 ## `config/gauntlet.json`
 
-The gauntlet: one player flies one ship against a line of ever stronger computer ships. Crew carries over from fight to fight, and after each win the player picks a repair or an upgrade.
+The gauntlet: one player flies one ship against a line of ever stronger computer ships, or two players fly side by side against pairs of them. Crew carries over from fight to fight, and after each win each player picks a repair or an upgrade.
 
 | Field | What it does |
 |---|---|
 | `fights` | The fights of a run, first to last. Winning them all clears the gauntlet. |
-| `fights[].score` | [min, max] balance score of the ship that comes. One is drawn at random from those that have not come yet in this run. If none is left in this range, the nearest score comes. |
+| `fights[].score` | [min, max] balance score of the ship that comes, or for two players of both ships. One is drawn at random from those that have not come yet in this run. If none is left in this range, the nearest score comes. |
 | `fights[].skill` | How well the computer flies it: "easy", "normal" or "hard" (game.json ai.skillLevels). |
 | `fights[].hazards` | How many hazards the arena has: "low", "normal" or "high" (game.json hazardMultipliers). The menu's Hazards switch does not apply to a gauntlet. |
 | `crewBackPerWin` | Share of the ship's full crew that comes back after every win, whatever is picked (0 to 1). |
+| `towedCrew` | For two players: a ship that is lost in a fight its partner wins is towed home with this share of its full crew (0 to 1), and at least one. What every win brings (crewBackPerWin) comes on top. For the points of that fight, this is its crew left. |
 | `repair` | Share of the ship's full crew that picking the repair brings back, on top of crewBackPerWin (0 to 1). |
 | `choices` | How many choices there are after a win: the repair and upgrades drawn at random. A ship with all its crew is offered an upgrade in place of the repair. |
 | `points` | What a win is worth: win × skill × (the opponent's balance score / your ship's) × (1 + crewLeft × the share of your crew left). |
@@ -645,7 +689,7 @@ The gauntlet: one player flies one ship against a line of ever stronger computer
 | `upgrades[].icon` | Its picture, as an SVG path (what goes in d="...") in a square 24 wide. It is filled, and a shape inside another cuts a hole. |
 | `upgrades[].description` | What it does, for the player. |
 | `upgrades[].limit` | How many times it can be picked in one run. |
-| `upgrades[].multiply` | What it multiplies. A stat left out stays as it is. |
+| `upgrades[].multiply` | What it multiplies. A stat left out stays as it is. An upgrade needs this, `fit` or both. |
 | `upgrades[].multiply.crew` | The ship's full crew. Those added come aboard at once. |
 | `upgrades[].multiply.energy` | The most energy the ship holds. |
 | `upgrades[].multiply.regen` | How fast energy comes back. |
@@ -653,6 +697,438 @@ The gauntlet: one player flies one ship against a line of ever stronger computer
 | `upgrades[].multiply.maxSpeed` | Top speed. |
 | `upgrades[].multiply.turnRate` | How fast the ship turns. |
 | `upgrades[].multiply.abilityCost` | The energy both abilities take, for a use and while held, and what a caught disc gives back. Below 1 is cheaper. A cannon that pours in the whole battery (scalesWithEnergy) still does, and does more damage for it. |
+| `upgrades[].multiply.primaryCost` | The same for the main gun alone. With abilityCost too, both count. |
+| `upgrades[].fit` | What it builds into the ship that changes how it plays. A ship it would do nothing for is never offered it, and picking the same one twice adds nothing, so give it a limit of 1. |
+| `upgrades[].fit.swing` | The aim of the main gun swings from side to side in a sine wave, a step with each volley. The first goes straight. An upgrade with it isn't offered to a ship whose main gun has no aim to swing, such as knives that circle the ship. |
+| `upgrades[].fit.swing.angle` | How far to each side it swings, in degrees. |
+| `upgrades[].fit.swing.shots` | How many volleys (or beams) it takes to swing to both sides and back. |
+| `upgrades[].fit.bankShot` | Shots and beams bounce off asteroids, the central body and singularities and turn on the enemy, if nothing but the way there is in between. Shells and bombs bounce too, rather than blow up. What goes through rocks (piercing shots and beams) still does, and a bomb with `explode.chain` still breaks them, so those bounce only off the central body and singularities. A shot that has bounced can't hurt the ship that fired it. Mines, tractor beams, and shots that open a storm or a gravity well do not. |
+| `upgrades[].fit.bankShot.bounces` | How many times a shot can do that. A beam does it once, a held one for as long as it is held. |
+| `upgrades[].fit.mineLayer` | Using the special leaves a mine behind the ship, which hangs where it was laid until an enemy comes near or an asteroid hits it. |
+| `upgrades[].fit.mineLayer.damage` | Crew a mine kills on each enemy ship or drone near it when it goes off. An asteroid that hit it loses as many hit points. |
+| `upgrades[].fit.mineLayer.triggerRadius` | How near an enemy sets it off, and how far it reaches. |
+| `upgrades[].fit.mineLayer.lifetime` | Seconds until it fizzles out. |
+| `upgrades[].fit.mineLayer.every` | The least time between two mines, in seconds. A special that is held lays one this often. |
+| `upgrades[].fit.hotExhaust` | The engine leaves a trail of fire, which burns enemy ships and drones that fly through it. |
+| `upgrades[].fit.hotExhaust.damage` | Crew a ship in the fire loses with each burn, about three a second for as long as it stays in. |
+| `upgrades[].fit.hotExhaust.radius` | How wide the trail is, from its middle to its edge. |
+| `upgrades[].fit.hotExhaust.lifetime` | Seconds each bit of it burns. |
+| `upgrades[].fit.hotExhaust.every` | Seconds between two bits of it. Too long leaves gaps. |
+| `upgrades[].fit.ram` | A ram on the nose: what the front of the ship hits at speed takes damage, and the ship takes none, not even from another ship's ramming. Its sides, its tail and the central body hurt as before. |
+| `upgrades[].fit.ram.damage` | Crew a rammed ship loses, or health an asteroid does, on top of the knock itself. |
+| `upgrades[].fit.ram.arc` | How much of the ship's outline the ram covers, in degrees, half to each side of the nose. |
+
+## `config/campaign.json`
+
+The campaign: an ark ship explores a map of hexes turn by turn, takes places from the Dominion, builds a fleet with what it finds, and beats the flagship.
+
+| Field | What it does |
+|---|---|
+| `map` | The map. It is drawn anew for each campaign. |
+| `map.width` | How many hexes wide it is. |
+| `map.height` | How many hexes high it is. |
+| `map.spacing` | The least number of hexes from one place to the next, where there is room. |
+| `map.rare` | How many kinds of rare places (places[].rare) it has. |
+| `map.worlds` | How many of the kinds of places that weaken the flagship (places[].weakens and places[].lastBattle) it has. |
+| `ark` | What the ark can do. |
+| `ark.ship` | The ship whose hull it has, on the map. |
+| `ark.moves` | How many hexes it can go in a turn. |
+| `ark.sight` | How many hexes around it are uncovered. |
+| `ark.signals` | How many hexes away it notices that something is there, without seeing what. |
+| `ark.docks` | How many ships the ark can build a fleet up to. A ship that joins it, or that comes back from a quest, comes along even without a dock. |
+| `ark.eachTurn` | What comes in every turn by itself, so that nobody is ever stuck. |
+| `ark.eachTurn.metal` | Metal. |
+| `ark.eachTurn.crew` | People who find their way to the ark. |
+| `start` | What a campaign starts with. |
+| `start.metal` | Metal, which builds ships. |
+| `start.crew` | People aboard the ark, who crew new ships and take the place of those lost. |
+| `start.ships` | The ships of the fleet. Their blueprints are known too, so more of them can be built. |
+| `wing` | The most ships of each side that fight at the same time. The others wait in reserve. |
+| `retreat` | Leaving a battle, once in each: a gate opens some way off, and the ships that reach it get away. The reserve stays at home, and the ark falls back. Not in a duel with a captain (`joins`) or a trial (`lends`). |
+| `retreat.away` | How far from the ark's first ship the gate is. |
+| `retreat.openSeconds` | How long it takes to open. Then it stands open until the battle is over. |
+| `retreat.radius` | How big it is. |
+| `countdown` | How many seconds are counted down before a fight that you fly begins, and before it goes on after a pause, to get your fingers to its keys (0: at once). That goes for every mode, not just the campaign. Online it is the host's that counts, for everyone. There is none if your crew, or only computers, fly. |
+| `alarm` | How alarmed the Dominion is. When the alarm is full, the flagship leaves home and goes after the ark, like the patrols: to where it was last seen. |
+| `alarm.max` | When it is full. |
+| `alarm.eachTurn` | How much it rises every turn. |
+| `patrols` | How the Dominion's ships that go about the map (places[].moves) look for the ark. |
+| `patrols.sight` | How many hexes away they see it. |
+| `patrols.huntFrom` | With at least this much alarm they go where the ark was last seen. Before that they go their own ways. They always do once the flagship has left home. |
+| `raids` | How the Dominion takes back what you hold. |
+| `raids.from` | It sends raiders with at least this much alarm. |
+| `raids.every` | How many turns there are from one raid to the next. |
+| `raids.by` | Who comes: the `id` of one of the places, one with `moves`. There are more of them the fuller the alarm is. |
+| `probes` | Probes that the ark sends out on one of six straight ways. Each uncovers the hexes it crosses until it runs into a place, or into terrain that nobody just flies through. |
+| `probes.carried` | How many the ark has at most, and at the start. |
+| `probes.every` | How many turns it takes to build the next one, while there are fewer. |
+| `terrain` | What lies between the places. |
+| `terrain[].id` | A name for the game to tell it by: every kind needs its own. |
+| `terrain[].look` | How it looks on the map: "star", "blackHole", "nebula", "belt" (of asteroids) or "storm". |
+| `terrain[].name` | What it is called. |
+| `terrain[].description` | What the player reads about it. |
+| `terrain[].count` | How many of them a map has, or how many pairs, with `leads`. |
+| `terrain[].hexes` | How many hexes each covers. It is always 1 with `blocks`, and one at each end with `leads`. |
+| `terrain[].where` | [nearest, furthest] they can be, as places[].where. |
+| `terrain[].blocks` | Nobody can enter it. |
+| `terrain[].leads` | There are two of it, and whatever enters one comes out of the other. The Dominion's ships keep away. |
+| `terrain[].swing` | The ark can go this many hexes more in a turn in which it stops beside it, once a turn. |
+| `terrain[].stops` | The ark goes no further in the turn in which it comes here. |
+| `terrain[].sight` | How many hexes around it the ark uncovers from here, if that is fewer than ark.sight. |
+| `terrain[].hides` | The Dominion can't see the ark here, and passes it by. Raiders still have to fight it at the place they are headed for. |
+| `terrain[].calms` | If the ark does nothing for a whole turn here, the alarm falls by this much in place of rising, and nothing comes in: neither from the ark itself (ark.eachTurn) nor from places it holds. |
+| `terrain[].keepsOut` | Patrols go around it. Raiders on their way to a place don't. |
+| `terrain[].drifts` | How many hexes it goes every turn, to the left or to the right. Nothing for what blocks or leads elsewhere. Once it is off the map it comes in on the other side. |
+| `terrain[].battle` | What battles are like in it, and beside it if nobody can stay in it (`blocks`, `leads`). As anywhere else, if left out. |
+| `terrain[].battle.body` | What they are fought around: a "star", a "blackHole" or a "planet". |
+| `terrain[].battle.asteroids` | Multiplies how many asteroids there are. |
+| `terrain[].battle.regen` | Multiplies how fast energy comes back, for every ship. |
+| `terrain[].battle.ambush` | Every battle for a place is an ambush (`ambushes`), unless it has platforms, mines, a convoy, a wreck to tow or a time to hold out. |
+| `terrain[].battle.hazards` | How many hazards there are, in place of what the guards say: "low", "normal" or "high". |
+| `blueprints` | How the ark learns to build ships, and builds them better. |
+| `blueprints.scans` | How many ships of a kind have to be beaten before the ark can build it: each gives one scan. |
+| `blueprints.room` | How many improvements a blueprint has room for. |
+| `blueprints.choices` | How many improvements there are to choose from each time. |
+| `blueprints.signatures` | How many of those are a signature (`signatures`) of a ship that the ark can build, if there are any left to get. The others never are, except where the improvement is a rare one (`gives.rareImprovements`). |
+| `blueprints.grafts` | A graft puts the special of a ship that the ark can build on another, in place of its own. |
+| `blueprints.grafts.chance` | How often one of the improvements to choose from is a graft: 1 is always, if the signatures leave a place for it. The rare ones never are. |
+| `blueprints.grafts.room` | How much of a blueprint's room a graft takes: other improvements take 1. A blueprint can have one. |
+| `blueprints.grafts.does` | What the special of each ship does, by the id of the ship. A special that is not here goes without. |
+| `blueprints.grafts.does.*` | What the special of the ship with this id does, in a few words for the offer of a graft. |
+| `blueprints.upgrades` | The gauntlet's upgrades that a blueprint can get: the `id` of each (gauntlet.json upgrades[]). One that isn't there is never offered. |
+| `blueprints.rare` | What a rare improvement is one of when there are too few signatures (`signatures`) to choose from: the `id` of each, as in `upgrades`. One that isn't in there either is never offered. |
+| `improvements` | More improvements, which only the campaign has. |
+| `improvements[].id` | A name for the game to tell it by: every improvement needs its own. |
+| `improvements[].name` | What it is called. |
+| `improvements[].icon` | Its picture, as an SVG path in a square 24 wide, as in gauntlet.json upgrades[].icon. |
+| `improvements[].description` | What the player reads about it. |
+| `improvements[].build` | What it takes to build a ship is multiplied by this. |
+| `improvements[].build.metal` | The metal. |
+| `improvements[].build.crew` | The crew. The ship still flies with all of its own, or with as large a part as the ark has people for. |
+| `improvements[].room` | How much of a blueprint's room it takes: other improvements take 1. |
+| `signatures` | Improvements that only one ship's blueprint can get, at most one for each ship: something new that it can do. They take the room of 1. One for a ship that is not in the ship list is left out. |
+| `signatures[].ship` | The id of the ship. |
+| `signatures[].name` | What it is called. |
+| `signatures[].description` | What the player reads about it. |
+| `signatures[].change` | What is different about the ship: its abilities, or something new built into it. |
+| `signatures[].change.*` | The settings of its first ability (`primary`) or its special (`secondary`) that change, as in the ship's own file. The others stay as they are. `type` says which kind of ability they are for. If the ship's ability is of another type, or a setting doesn't go with it, the ship has no signature. Or something built into the ship (`gear`): { maw: { crew, arc } } is a maw that eats an asteroid whole if it touches the front of the ship, within so many degrees (half to each side of the nose). That doesn't hurt or stop the ship, which gets back so many crew for each health the asteroid had left. |
+| `refits` | What makes the ark itself better. The player buys them with metal, each once. Rare ones have to be found. |
+| `refits[].id` | A name for the game to tell it by: every one needs its own. |
+| `refits[].name` | What it is called. |
+| `refits[].icon` | Its picture, as improvements[].icon. |
+| `refits[].description` | What the player reads about it. |
+| `refits[].metal` | The metal it costs. |
+| `refits[].rare` | It isn't for sale until the ark has found the plans of it, or it is found whole (places[].options[].gives). |
+| `refits[].adds` | What the ark has more of from then on, as in `ark` and `probes`. |
+| `refits[].adds.moves` | Hexes that it goes in a turn. |
+| `refits[].adds.sight` | Hexes around it that it uncovers. |
+| `refits[].adds.signals` | Hexes from which it notices that something is there. |
+| `refits[].adds.docks` | Docks. |
+| `refits[].adds.probes` | Probes that it carries. |
+| `refits[].adds.metal` | Metal that comes in every turn. |
+| `refits[].alarm` | Multiplies how much the alarm rises by itself every turn. |
+| `refits[].unseen` | The Dominion's ships see the ark from this many hexes less, but always from beside it (patrols.sight). |
+| `refits[].soonerAces` | How many wins less a ship needs to be an ace, but always one. |
+| `refits[].saves` | The part of the crew lost in a battle that comes back to the ark (0.5 is half). |
+| `platforms` | Armed platforms that circle a world and fight for the guards of the Dominion (places[].options[].guards.platforms). They aim for a while, along a line that all can see, and then fire a heavy beam. A battle is won without beating them. |
+| `platforms.radius` | How big one is. |
+| `platforms.hp` | How much damage it takes. |
+| `platforms.height` | How far above the surface they circle. |
+| `platforms.orbitSpeed` | Degrees a second that they go round. Below 0 is the other way. |
+| `platforms.turnRate` | Degrees a second that the gun turns to find an enemy. |
+| `platforms.aimTurnRate` | Degrees a second that it still turns while it aims. |
+| `platforms.aimSeconds` | How long it aims before it fires. |
+| `platforms.restSeconds` | How long it waits after a shot before it aims again. |
+| `platforms.range` | How far the beam reaches. It aims at nobody further off. |
+| `platforms.damage` | Crew that the beam costs. |
+| `platforms.width` | How wide the beam is. |
+| `platforms.color` | Colour of the beam and the lights. |
+| `mines` | The mines of a minefield (places[].options[].guards.mines). They circle the planet, are nobody's, and blow up on any ship that comes close, or when they are shot or an asteroid hits them. |
+| `mines.radius` | How big one is. |
+| `mines.hp` | How much damage it takes before it blows up. |
+| `mines.height` | How far above the surface the belt begins. |
+| `mines.width` | How wide the belt is from there. |
+| `mines.orbitSpeed` | Degrees a second that they go round. Below 0 is the other way. |
+| `mines.trigger` | How close a ship has to come to set one off. |
+| `mines.fuseSeconds` | How long after that it blows up. |
+| `mines.blast` | How far the blast reaches. It sets off other mines, too. |
+| `mines.damage` | Crew that it costs each ship in the blast. An asteroid that hit it loses as many hit points. |
+| `mines.color` | Colour of its lights. |
+| `convoys` | The transports of a convoy (places[].options[].guards.convoy): unarmed, they fly straight across the arena from one gate to another. Whoever shoots one's engines out has it. |
+| `convoys.radius` | How big one is. |
+| `convoys.hp` | How much damage it takes. |
+| `convoys.speed` | How fast it flies. |
+| `convoys.first` | After how many seconds the first one comes in. |
+| `convoys.every` | How many seconds later each of the others comes. |
+| `convoys.aside` | How far from the surface of the central body they pass it, if the arena has the room. |
+| `convoys.color` | Colour of their load, their way and their gates. |
+| `tugs` | A wreck to tow away (places[].options[].guards.tug), the line and the gates. A ship that comes close to it hooks it on. |
+| `tugs.radius` | How big the wreck is. |
+| `tugs.mass` | How heavy it is. A ship that tows it has as much more to push: the lighter the ship, the slower it speeds up. |
+| `tugs.height` | How far from the surface of the central body it drifts at the start. |
+| `tugs.reach` | How close to it a ship has to come to hook it on. |
+| `tugs.line` | How long the line is, from the edge of the ship. |
+| `tugs.snaps` | The line snaps when the ship is further away than this, as after a jump. |
+| `tugs.turnMultiplier` | How fast a ship turns while it tows, next to how it turns otherwise (0.05 to 1). |
+| `tugs.gate` | How big the gates are. |
+| `tugs.fallsFrom` | As `height`, for a wreck that falls (50 or more, or it burns up at once). |
+| `tugs.drag` | How much of its speed a wreck that falls loses each second, while nobody tows it (0 to 1). The more, the sooner it is down. |
+| `tugs.color` | Colour of its lights and of the arrow to it. |
+| `ambushes` | How ships that lie in wait come in (places[].options[].guards.ambush, terrain[].battle.ambush). |
+| `ambushes.after` | After how many seconds they come. |
+| `ambushes.warning` | How many of those their gates are open for everyone to see before that. |
+| `ambushes.away` | How far from the ark's first ship the gates are, at least. |
+| `help` | What the ark can do for your ships, once in each battle: a repair crate, a volley, or the next ship of the reserve early. |
+| `help.crate` | A crate that appears by your ship. Whoever touches it first has it. |
+| `help.crate.name` | What it is called. |
+| `help.crate.crewShare` | How much crew it gives, as a share of a full crew. |
+| `help.crate.seconds` | How long it stays. |
+| `help.crate.color` | Its colour. |
+| `help.volley` | Shells that fly past your ship from behind, towards the enemy nearest to it. They pass through your own ships. |
+| `help.volley.rows` | How many rows of them. |
+| `help.volley.shells` | How many side by side in a row. |
+| `help.volley.spacing` | How far apart they are, and the rows. |
+| `help.volley.behind` | How far behind your ship the first row starts. |
+| `help.volley.damage` | Crew that one costs a ship it hits. |
+| `help.volley.speed` | How fast they fly. |
+| `help.volley.seconds` | How long they fly. |
+| `help.volley.radius` | How big one is. |
+| `help.volley.color` | Their colour. |
+| `aces` | Ships of the fleet that have won battles, and get a name and a perk of their own for it. |
+| `aces.wins` | How many battles a ship has to win, and to come home from. |
+| `aces.choices` | How many perks there are to choose from. |
+| `aces.names` | The names that they get. |
+| `aces.perks` | The gauntlet's upgrades that can be a perk: the `id` of each (gauntlet.json upgrades[]). One that isn't there is never offered. A perk comes on top of what the ship's blueprint has, beyond an upgrade's `limit` too. |
+| `quests` | Short jobs for the ark, which calls on the map lead to (places[].options[].quest). |
+| `quests.carried` | How many the player can have at once. |
+| `quests.oddities` | Odd rules, for battles while a quest with `odd` is on. They take turns, in an order that is different in each campaign. They go for both sides. |
+| `quests.oddities[].name` | What it is called. |
+| `quests.oddities[].text` | What the player reads about it before the battle. |
+| `quests.oddities[].multiply` | What the stats of every ship are multiplied by. |
+| `quests.oddities[].multiply.*` | Multiplies this stat. |
+| `quests.oddities[].setting` | What is special about the arena. This counts before what the terrain or the place makes of it. |
+| `quests.oddities[].setting.body` | What is in the middle: "planet", "star" or "blackHole". |
+| `quests.oddities[].setting.shower` | The rocks fly in from outside, all one way. |
+| `quests.oddities[].setting.asteroids` | How many times as many rocks there are. |
+| `quests.list` | The quests. Each comes up once in a campaign at most. |
+| `quests.list[].id` | A name for the game to tell it by: every quest needs its own. |
+| `quests.list[].name` | What it is called. |
+| `quests.list[].text` | What the player reads before taking it on. In all of a quest's texts and buttons (not in its name) {ship} is the ship it is about, and {place} the place that it weakens. |
+| `quests.list[].ship` | The ship it is about: the `id` of one, "new" for any that can't be built yet, or "lost" for the last one the fleet has lost. Without such a ship the quest doesn't come up, nor if a ship named here can be built already. None, if left out. |
+| `quests.list[].score` | [min, max] balance score of a "new" ship. Any, if left out. |
+| `quests.list[].turns` | How many turns there are for it. A ship that is lent, or something to hold on to, has as long as it takes. |
+| `quests.list[].hunted` | Every patrol knows where the ark is until the quest is over. |
+| `quests.list[].odd` | Every battle has one of the `oddities` until the quest is over. |
+| `quests.list[].chased` | Others come up near the ark as the quest is taken on and while it lasts, and go after it wherever it hides. If they beat it, or find it without a ship, the quest is over. |
+| `quests.list[].chased.by` | Who comes: the `id` of one of the places, one with `moves` and guards. |
+| `quests.list[].chased.every` | After how many turns another one comes. |
+| `quests.list[].steps` | What there is to do, one after the other. Each step has one of `go`, `track`, `give`, `fight`, `lend`, `hold` and `choose`. |
+| `quests.list[].steps[].text` | What the player reads while this step is next. |
+| `quests.list[].steps[].go` | Go to a hex, which is marked on the map. |
+| `quests.list[].steps[].go.distance` | [nearest, furthest] it is, in hexes from the ark. |
+| `quests.list[].steps[].go.terrain` | Go to terrain of this kind (the `id` of one of `terrain`), the nearest there is. If the first step needs some, the quest comes up only where there is some at that `distance`. Any free hex, if left out. |
+| `quests.list[].steps[].track` | Find a hex that isn't marked. Taking on the step, and each reading that the ark takes after that, tells how many hexes away it is, and the map shows where it could be. |
+| `quests.list[].steps[].track.distance` | [nearest, furthest] it is, in hexes from the ark. |
+| `quests.list[].steps[].give` | Give something, where the quest is. |
+| `quests.list[].steps[].give.name` | What the player reads on its button, in front of what it takes. |
+| `quests.list[].steps[].give.metal` | How much metal. |
+| `quests.list[].steps[].give.crew` | How many of the crew aboard the ark. |
+| `quests.list[].steps[].fight` | Win a battle. |
+| `quests.list[].steps[].fight.name` | What the player reads on its button. |
+| `quests.list[].steps[].fight.foe` | What the others are called, after "The". The Dominion, if left out. |
+| `quests.list[].steps[].fight.guards` | Who has to be beaten. |
+| `quests.list[].steps[].fight.guards.chance` | How likely it is that they are there (0 to 1). Always, if left out. With nobody there the step is done without a battle. |
+| `quests.list[].steps[].fight.guards.ships` | [how many there are while nobody is alarmed, how many when the alarm is full]. |
+| `quests.list[].steps[].fight.guards.score` | [min, max] balance score of each. |
+| `quests.list[].steps[].fight.guards.from` | The ships (ids) that they are drawn from. Those of the `dominion`, if left out. |
+| `quests.list[].steps[].fight.guards.skill` | How well computers fly them: "easy", "normal" or "hard". |
+| `quests.list[].steps[].fight.guards.hazards` | How many hazards and rocks the battle has: "low", "normal" or "high". |
+| `quests.list[].steps[].fight.guards.holdOut` | The battle is won by lasting for a while: the guards come in one after another, and those who are left fly off when the time is up. Beating them all wins too. An ordinary battle, if left out. |
+| `quests.list[].steps[].fight.guards.holdOut.seconds` | How long to last. |
+| `quests.list[].steps[].fight.guards.holdOut.first` | After how many seconds the first of them comes. 0: it is there from the start. |
+| `quests.list[].steps[].fight.guards.holdOut.every` | How many seconds later each of the others of the wing comes. The rest take the places of those that are destroyed. |
+| `quests.list[].steps[].fight.guards.holdOut.toTheEnd` | It goes on until the time is up, even with none of them left. Otherwise beating them all wins it. |
+| `quests.list[].steps[].fight.guards.ambush` | They lie in wait: they come in after a while, through gates on both sides of the ark's ships (`ambushes`). Not with `holdOut`, a convoy or `tug`. |
+| `quests.list[].steps[].fight.guards.tug` | The battle is about a wreck (`tugs`): a ship hooks it on a line and tows it to a gate. Not with `holdOut` or a convoy. |
+| `quests.list[].steps[].fight.guards.tug.falls` | The wreck comes down on the central body, and only the player is after it: beating the guards doesn't end the battle. Otherwise each side has a gate, and the wreck is whose gate it goes through. Beating the others wins too. |
+| `quests.list[].steps[].fight.guards.setting` | What is special about the arena. |
+| `quests.list[].steps[].fight.guards.setting.shower` | The rocks fly in from outside, all one way. |
+| `quests.list[].steps[].fight.guards.setting.asteroids` | How many times as many rocks there are. |
+| `quests.list[].steps[].fight.guards.setting.powerUps` | How many times as often power-ups come. |
+| `quests.list[].steps[].fight.ship` | The ship that the quest is about is one of those to beat. |
+| `quests.list[].steps[].fight.fly` | Who fights for the ark: only the "first" ship of the fleet, or only the "ship" that the quest is about. All of the fleet, if left out. |
+| `quests.list[].steps[].fight.rounds` | More battles after the first, one by one, for the same ship: it gets no new crew between them, but the player can walk away with it. Only with `fly` "first". One battle, if left out. |
+| `quests.list[].steps[].fight.rounds[].score` | [min, max] balance score of those to beat in this one. |
+| `quests.list[].steps[].fight.rounds[].skill` | How well computers fly them: "easy", "normal" or "hard". |
+| `quests.list[].steps[].lend` | Lend a ship for this many turns. |
+| `quests.list[].steps[].hold` | Keep something aboard for this many turns, wherever the ark goes. |
+| `quests.list[].steps[].choose` | Choose how the quest ends. This has to be the last step. |
+| `quests.list[].steps[].choose[].name` | What the player reads on its button. |
+| `quests.list[].steps[].choose[].text` | What the player reads about it. |
+| `quests.list[].steps[].choose[].gives` | What it brings, as `gives` of a quest. |
+| `quests.list[].steps[].choose[].gives.*` | See `gives` of a quest. |
+| `quests.list[].gives` | What it brings after the last step, if that isn't `choose`. |
+| `quests.list[].gives.*` | `metal`, `crew`, `blueprints` of ships that can't be built yet and `improvements`, `refits` and `plans`, as many as it says; with `ship` the ship that the quest is about joins the fleet; with `blueprint` that ship can be built, or another if it already can; `weakens` is how much of their crew the guards of the nearest place that can be held have in their next battle (0.5 is half); `alarm` is how much the alarm rises. |
+| `quests.list[].failed` | What the player reads if the time is up or the battle is lost. |
+| `dominion` | The ships the Dominion flies. |
+| `flagship` | The Dominion's flagship. Beating it wins the campaign. |
+| `flagship.ship` | The ship it is a stronger copy of. |
+| `flagship.moves` | How many hexes a turn it goes once the alarm is full. |
+| `flagship.name` | What it is called in battle. |
+| `flagship.fit` | What makes it more than a big ship: a hull in parts, each with armour and guns of its own, and a battle in three phases. First it is behind its shield for as long as it has escorts, and only its nose gun fires. Then the shield is down, and all its guns fire. Badly damaged, it launches fighters and tries to ram. |
+| `flagship.fit.size` | How big its hull is: the nose is 1.25 times this far from the middle. |
+| `flagship.fit.radius` | How big its middle is, which is hit when no part is in the way. |
+| `flagship.fit.mass` | How heavy it is. |
+| `flagship.fit.hp` | How much damage each part takes before it is shot off. The flagship is behind its shield in the first phase, and so are they. |
+| `flagship.fit.hp.nose` | The nose, with its gun. |
+| `flagship.fit.hp.battery` | Each of the two gun batteries on the stern corners. |
+| `flagship.fit.hp.hangar` | The hangar. |
+| `flagship.fit.hp.engines` | The engines. |
+| `flagship.fit.crewPerPart` | How much crew it loses with each part. |
+| `flagship.fit.nose` | The nose gun. It aims for a while, along a line that all can see, and then fires a heavy beam. It is silent in the last phase. |
+| `flagship.fit.nose.arc` | How many degrees ahead of the ship it covers, both sides together. |
+| `flagship.fit.nose.turnRate` | Degrees a second that it turns to find an enemy. |
+| `flagship.fit.nose.aimTurnRate` | Degrees a second that it still turns while it aims. |
+| `flagship.fit.nose.aimSeconds` | How long it aims before it fires. |
+| `flagship.fit.nose.restSeconds` | How long it waits after a shot before it aims again. |
+| `flagship.fit.nose.range` | How far the beam reaches. It aims at nobody further off. |
+| `flagship.fit.nose.damage` | What the beam does to a ship it hits. |
+| `flagship.fit.nose.width` | How wide the beam is. |
+| `flagship.fit.nose.energyCost` | What a shot takes from the flagship's energy. |
+| `flagship.fit.nose.color` | The colour of the beam and of the line it aims along. |
+| `flagship.fit.battery` | The guns on each stern corner. They fire fans of bolts at whoever is on their side of the ship, and can't hit what is right behind it. |
+| `flagship.fit.battery.every` | Seconds between two fans. |
+| `flagship.fit.battery.shots` | How many bolts a fan has. |
+| `flagship.fit.battery.spread` | How many degrees wide a fan is. |
+| `flagship.fit.battery.damage` | What each bolt does. |
+| `flagship.fit.battery.speed` | How fast the bolts are. |
+| `flagship.fit.battery.range` | How far they fly. |
+| `flagship.fit.battery.energyCost` | What a fan takes from the flagship's energy. |
+| `flagship.fit.battery.color` | The colour of the bolts. |
+| `flagship.fit.hangar` | The hangar, which launches fighters in the last phase. |
+| `flagship.fit.hangar.every` | Seconds between two launches. |
+| `flagship.fit.hangar.count` | How many fighters a launch has. |
+| `flagship.fit.hangar.maxActive` | The most that are out at the same time. |
+| `flagship.fit.hangar.crew` | How much damage a fighter takes. |
+| `flagship.fit.hangar.seconds` | How long a fighter flies. |
+| `flagship.fit.hangar.speed` | How fast a fighter is. |
+| `flagship.fit.hangar.turnRate` | Degrees a second that a fighter turns. |
+| `flagship.fit.hangar.damage` | What each of a fighter's shots does. |
+| `flagship.fit.hangar.fireCooldown` | Seconds between a fighter's shots. |
+| `flagship.fit.hangar.color` | The colour of the fighters' shots. |
+| `flagship.fit.crippled` | What its flying is multiplied by once its engines are shot off. |
+| `flagship.fit.crippled.thrust` | Its thrust. |
+| `flagship.fit.crippled.turnRate` | How fast it turns. |
+| `flagship.fit.rage` | The last phase, in which it is desperate. |
+| `flagship.fit.rage.crewShare` | It begins with this share of the crew left (0 to 1). |
+| `flagship.fit.rage.shieldSeconds` | For how long the shield comes back as it begins. |
+| `flagship.fit.rage.thrust` | What its thrust is multiplied by, unless its engines are gone. |
+| `flagship.fit.rage.maxSpeed` | What its top speed is multiplied by, unless its engines are gone. |
+| `flagship.fit.rage.ramDamage` | What it does to a ship that it rams. |
+| `flagship.multiply` | What its stats are multiplied by, as in a gauntlet's upgrades (gauntlet.json upgrades[].multiply). |
+| `flagship.multiply.*` | Multiplies this stat of the flagship. |
+| `flagship.escorts` | The ships that fly with it. |
+| `flagship.escorts.chance` | How likely it is that they are there at all (0 to 1). Always, if left out. |
+| `flagship.escorts.ships` | [least, most] ships. |
+| `flagship.escorts.score` | [min, max] balance score of each. |
+| `flagship.escorts.skill` | How well computers fly them, and the flagship: "easy", "normal" or "hard". |
+| `flagship.escorts.hazards` | How many hazards the last battle has: "low", "normal" or "high". |
+| `places` | The kinds of places on the map. |
+| `places[].id` | A name for the game to tell it by: every kind needs its own. |
+| `places[].look` | How it looks on the map: "planet", "mine", "derelict", "wrecks", "station", "call", "patrol", "convoy", "gate", "shipyard", "listeningPost", "refugees", "nest", "market", "rival" or "vault". |
+| `places[].planet` | Which kind of planet it is, if it looks like one: a `type` of game.json variety.centralBodyTypes. Any, if left out. |
+| `places[].names` | Names for these places. Each is used once, until all have been. |
+| `places[].fromAfar` | What the player reads about it until the ark has been there. What it gives is not told before that either. A general line, if left out. |
+| `places[].description` | What the player reads about it once the ark has been there. |
+| `places[].count` | How many of them a map has. |
+| `places[].rare` | Only some maps have it: a few of the rare kinds are drawn for each (map.rare). |
+| `places[].where` | [nearest, furthest] they can be, as a share of the way from where the ark starts (0) to the flagship (1). |
+| `places[].options` | What the ark can do there. Doing one of them uses up the place, or holds it. |
+| `places[].options[].name` | What the player reads on its button. |
+| `places[].options[].guards` | Who has to be beaten first. Nobody, if left out. |
+| `places[].options[].guards.chance` | How likely it is that they are there (0 to 1), which the player is not told until they come. Always, if left out. |
+| `places[].options[].guards.ships` | [how many there are near where the ark starts, how many near the flagship]. |
+| `places[].options[].guards.score` | [min, max] balance score of each. |
+| `places[].options[].guards.from` | The ids of the ships they are drawn from. Those of `dominion`, if left out. |
+| `places[].options[].guards.multiply` | What their stats are multiplied by. As they are, if left out. |
+| `places[].options[].guards.multiply.*` | Multiplies this stat of theirs. |
+| `places[].options[].guards.duel` | The first ship of your fleet fights alone, without help from the ark, if there is one of them. If more have come there since, such as raiders, the whole fleet does. |
+| `places[].options[].guards.joins` | They are no enemies, but one captain with a ship of their own, an ace by the name of the place. Whoever loses the duel joins the winner. Only with `duel` and one ship that is sure to be there, at a place that doesn't move, and without `same`, `holdOut` or `convoy`. |
+| `places[].options[].guards.lends` | It is a trial: the player is lent a ship just like that of the guard, and loses none of their own. Whoever fails finds the place gone. Only with `duel` and one ship that is sure to be there, at a place that doesn't move, and without `holds`, `same`, `joins`, `multiply`, `platforms`, `ambush`, `holdOut` or `convoy`. |
+| `places[].options[].guards.same` | They are the very ships that guard the option before this one: beating them for one is beating them for both. Their number, `score`, `from` and `chance` are that option's. |
+| `places[].options[].guards.skill` | How well computers fly them: "easy", "normal" or "hard". |
+| `places[].options[].guards.hazards` | How many hazards and rocks the battle has: "low", "normal" or "high". |
+| `places[].options[].guards.platforms` | How many armed platforms circle the planet and fight on their side (`platforms`). None, if left out. |
+| `places[].options[].guards.mines` | How many mines circle the planet (`mines`). None, if left out. |
+| `places[].options[].guards.holdOut` | The battle is won by lasting for a while: the guards come in one after another, and those who are left fly off when the time is up. Beating them all wins too. An ordinary battle, if left out. |
+| `places[].options[].guards.holdOut.seconds` | How long to last. |
+| `places[].options[].guards.holdOut.first` | After how many seconds the first of them comes. 0: it is there from the start. |
+| `places[].options[].guards.holdOut.every` | How many seconds later each of the others of the wing comes. The rest take the places of those that are destroyed. |
+| `places[].options[].guards.holdOut.toTheEnd` | It goes on until the time is up, even with none of them left. Otherwise beating them all wins it. |
+| `places[].options[].guards.convoy` | They escort transports that nobody can hurt anyone with. The battle is about those: it is over once each has been stopped or has got away, and beating the escort doesn't end it. What the option `gives` is for each one that is stopped, also if no ship of the fleet is left at the end. An ordinary battle, if left out. |
+| `places[].options[].guards.convoy.transports` | How many transports. |
+| `places[].options[].guards.convoy.all` | What there is on top for stopping them all, as in `gives`. Nothing, if left out. |
+| `places[].options[].guards.convoy.all.aces` | Ace pilots: each takes over a ship of the fleet that has none. |
+| `places[].options[].guards.ambush` | They lie in wait: they come in after a while, through gates on both sides of the ark's ships (`ambushes`). Not with `holdOut`, a convoy or `tug`. |
+| `places[].options[].guards.tug` | The battle is about a wreck (`tugs`): a ship hooks it on a line and tows it to a gate. Not with `holdOut` or a convoy. |
+| `places[].options[].guards.tug.falls` | Does nothing at a place, only in a quest: there each side has a gate, and the wreck is whose gate it goes through. Beating the others wins too. |
+| `places[].options[].guards.setting` | What is special about the arena. |
+| `places[].options[].guards.setting.shower` | The rocks fly in from outside, all one way. |
+| `places[].options[].guards.setting.asteroids` | How many times as many rocks there are. |
+| `places[].options[].guards.setting.powerUps` | How many times as often power-ups come. |
+| `places[].options[].gives` | What it brings, at once. |
+| `places[].options[].gives.metal` | Metal. |
+| `places[].options[].gives.crew` | People who come aboard the ark. |
+| `places[].options[].gives.blueprints` | Blueprints of ships that can't be built yet. Guards that were beaten give away their own first. (Scans of them come on top.) |
+| `places[].options[].gives.refits` | Rare improvements of the ark (refits[].rare), fitted at once and for nothing. |
+| `places[].options[].gives.plans` | Plans of rare improvements of the ark, which it can then buy. |
+| `places[].options[].gives.improvements` | Improvements for a blueprint. For each the player picks one of a few, and the blueprint that gets it. |
+| `places[].options[].gives.rareImprovements` | The same, but signatures of ships that the ark can build, as far as there are any left to get, and then rare ones (blueprints.rare). |
+| `places[].options[].uncovers` | Everything within this many hexes of the place is uncovered. |
+| `places[].options[].tells` | So many of the nearest places that the player hasn't seen are uncovered. |
+| `places[].options[].trades` | Give a ship of the fleet, whichever the player picks, for that of the captain there (`guards.joins` of another option). |
+| `places[].options[].slows` | The ark is slow for some turns after it. |
+| `places[].options[].slows.moves` | The most hexes it can go in each of them, besides what a star gives it. |
+| `places[].options[].slows.turns` | How many turns, after the one in which it is done. |
+| `places[].options[].holds` | The place is yours from then on, and brings `eachTurn`. Otherwise it is gone. |
+| `places[].options[].quest` | Take on one of the `quests`, a different one each time. It has no guards then, and takes none of the ark's time. |
+| `places[].options[].market` | Trade there, as often as the player likes: it is always open, takes none of the ark's time and uses nothing up. It has no guards then. |
+| `places[].options[].market.swaps` | What can be swapped, any number of times. |
+| `places[].options[].market.swaps[].takes` | What the ark gives. |
+| `places[].options[].market.swaps[].takes.*` | So much `metal` or `crew`. |
+| `places[].options[].market.swaps[].gives` | What it gets for that. |
+| `places[].options[].market.swaps[].gives.*` | So much `metal` or `crew`. |
+| `places[].options[].market.table` | How many blueprints are on the table, each to be had for any one of the ark's. New ones come with the goods of the shop. |
+| `places[].options[].market.shop` | What it sells, one of each. |
+| `places[].options[].market.shop.stock` | How many of the `goods` it has at a time. |
+| `places[].options[].market.shop.every` | After how many turns it has new ones. |
+| `places[].options[].market.shop.goods` | What it may have. |
+| `places[].options[].market.shop.goods[].takes` | The price. |
+| `places[].options[].market.shop.goods[].takes.*` | So much `metal` or `crew`. |
+| `places[].options[].market.shop.goods[].gives` | What it is. |
+| `places[].options[].market.shop.goods[].gives.*` | `metal`, `crew` and `probes`, as many as it says; with `blueprint` that of a ship that can't be built yet, and with `refit` a rare part of the ark, fitted. |
+| `places[].options[].market.deals` | What may be the deal of a turn. Each turn has one of them. |
+| `places[].options[].market.deals[].takes` | What the ark gives. |
+| `places[].options[].market.deals[].takes.*` | So much `metal` or `crew`. |
+| `places[].options[].market.deals[].gives` | What it gets for that. |
+| `places[].options[].market.deals[].gives.*` | As `gives` of the shop's goods. |
+| `places[].eachTurn` | What the place brings every turn while you hold it. |
+| `places[].eachTurn.metal` | Metal. |
+| `places[].eachTurn.crew` | People who come aboard the ark. |
+| `places[].alarm` | How much the alarm rises when something is done there. |
+| `places[].moves` | How many hexes it goes each turn, for ships that go about. It stays where it is if left out. The ark can't go past them: moving onto them starts the battle of the first of their options that has guards. |
+| `places[].peaceful` | They look for nobody: they neither tell where the ark is nor attack it, and wait if it is in their way. The ark can still attack them. |
+| `places[].gate` | It is one end of a gate. The Dominion's ships go in at one end and come out at the other, until you hold one of them: then only the ark does, from the end that you hold. There should be two of these. |
+| `places[].hears` | While you hold it, the map shows a signal for each of the Dominion's ships that go about, however far away they are. |
+| `places[].weakens` | What the flagship's stats are multiplied by while you hold the place. Below 1 makes it weaker. |
+| `places[].weakens.*` | Multiplies this stat of the flagship. |
+| `places[].lastBattle` | What else is different in the battle against the flagship while you hold the place. |
+| `places[].lastBattle.fewerEscorts` | So many of its escorts stay away. |
+| `places[].lastBattle.noShield` | Its shield doesn't come back when it is badly damaged. |
+| `places[].lastBattle.rebels` | Three rebel ships fight on your side, one from each phase of the battle on. Those that are destroyed are gone for good. |
+| `places[].lastBattle.rebels.score` | [min, max] balance score of each. They are three different ships of others than the Dominion, if there are as many. |
+| `places[].lastBattle.rebels.crew` | The share of its full crew that each comes with (up to 1). |
+| `places[].lastBattle.rebels.skill` | How well computers fly them: "easy", "normal" or "hard". |
 
 ## `config/ships/index.json`
 

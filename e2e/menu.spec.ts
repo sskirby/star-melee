@@ -1,5 +1,5 @@
 // Smoke tests: the game boots, a match starts, and the modes switch.
-import { test, expect, openGame, waitForGame } from './fixtures.ts';
+import { test, expect, noPixels, openGame, waitForGame } from './fixtures.ts';
 import type { Page } from '@playwright/test';
 import type { NetLink } from '../src/net.ts';
 
@@ -13,7 +13,6 @@ test('boots to the menu with every ship listed, plus Random', async ({ page }) =
   await expect(page.locator('#menu')).toBeVisible();
   const count = await page.evaluate(() => window.kirbyMelee.config.ships.length);
   await expect(page.locator('#players .player').first().locator('.ships li')).toHaveCount(count + 1);
-  await expect(page.locator('#menu .hint.main')).not.toContainText('config/');
 });
 
 test('nothing moves as the page loads', async ({ page }) => {
@@ -57,16 +56,109 @@ test('the Fight button is on screen in short windows, and nothing moves between 
   }
 });
 
+test('switching between modes moves neither the tabs, nor the players\' boxes, nor the buttons under them', async ({ page }) => {
+  await noPixels(page);
+  await openGame(page);
+  const places = () => page.evaluate(() => {
+    const at = (sel: string) => { const r = document.querySelector(sel)!.getBoundingClientRect(); return { x: Math.round(r.x), y: Math.round(r.y), bottom: Math.round(r.bottom) }; };
+    const players = at('#players'), menu = document.querySelector('#menu')!;
+    const tabs = at('#mode-tabs');
+    if (innerWidth <= 481) tabs.x = 0; // (as wide as their words there, and those of the mode that is on are bold: half a pixel)
+    return { tabs, players: [players.y, players.bottom] /* (some modes have more of them, side by side) */, fight: at('#btn-fight'), last: at('#menu-bar > div > :last-child'), scrolls: menu.scrollHeight - menu.clientHeight };
+  });
+  /** How far the words themselves, not the room they are given, reach over the boxes. */
+  const spill = () => page.evaluate(() => {
+    const words = document.createRange();
+    words.selectNodeContents(document.querySelector('#menu .intro')!);
+    return words.getBoundingClientRect().bottom - document.querySelector('#players')!.getBoundingClientRect().top;
+  });
+  const modes = [['duel'], ['team'], ['melee', false], ['melee', true], ['gauntlet'], ['campaign']] as const;
+  for (const who of ['alone', 'with a campaign to go on with', 'in a wide font', 'by touch', 'online'] as const) {
+    await page.locator('#menu-bar').evaluate((el, wide) => { el.style.letterSpacing = wide ? '1px' : ''; }, who === 'in a wide font');
+    if (who === 'with a campaign to go on with') await page.evaluate(() => { const g = window.kirbyMelee; g.setMode('campaign'); g.startMatch(); g.showMenu(); });
+    else if (who === 'by touch' || who === 'online') await page.evaluate((touch) => { window.kirbyMelee.touchUi = touch; }, who === 'by touch');
+    if (who === 'online') await goOnline(page);
+    for (const [width, height] of [[1920, 1080], [1440, 790], [1280, 720], [1010, 900], [1000, 700], [800, 600], [640, 720], [440, 800]]) {
+      if (who === 'by touch' && width < 481) continue; // a phone held upright, which only says to turn it
+      await page.setViewportSize({ width, height });
+      let duel: Awaited<ReturnType<typeof places>> | undefined;
+      for (const [mode, twoTeams] of who === 'online' ? modes.slice(0, 5) : modes) {
+        await page.evaluate(([mode, twoTeams]) => { window.kirbyMelee.setMode(mode); if (twoTeams !== undefined) window.kirbyMelee.setTwoTeams(twoTeams); }, [mode, twoTeams] as const);
+        const now = await places(), what = `${mode}${twoTeams ? ' in teams' : ''} ${who} at ${width}x${height}`;
+        expect(now, what).toEqual(duel ??= now);
+        expect(await spill(), `${what}: the words end above the boxes`).toBeLessThanOrEqual(0);
+      }
+    }
+  }
+});
+
+test('the Sides switch of a melee stays under the mouse that presses it, in a wide font too', async ({ page }) => {
+  await noPixels(page);
+  await openGame(page);
+  await page.evaluate(() => window.kirbyMelee.setMode('melee'));
+  for (const spacing of ['normal', '0.5px']) {
+    await page.locator('#menu').evaluate((el, spacing) => { el.style.letterSpacing = spacing; }, spacing);
+    for (const [width, height] of [[1920, 1080], [1280, 900], [1280, 720], [800, 600], [640, 720], [400, 800]]) {
+      await page.setViewportSize({ width, height });
+      const tops: number[] = [];
+      for (const twoTeams of [false, true]) {
+        await page.evaluate((on) => window.kirbyMelee.setTwoTeams(on), twoTeams);
+        tops.push((await page.locator('#sides').boundingBox())!.y);
+      }
+      expect(tops[1], `${width}x${height}, letters ${spacing} apart`).toBeCloseTo(tops[0], 0);
+    }
+  }
+});
+
+test('in a small window a campaign with a large fleet scrolls in its box rather than cover the buttons under it', async ({ page }) => {
+  await noPixels(page);
+  await page.setViewportSize({ width: 800, height: 600 });
+  await openGame(page);
+  await page.evaluate(() => {
+    const g = window.kirbyMelee;
+    g.setMode('campaign');
+    g.startMatch();
+    const { fleet } = g.campaign.run!.state;
+    while (fleet.length < 24) fleet.push({ ...fleet[0] });
+    g.showMenu();
+  });
+  await expect(page.locator('#campaign-panel li')).toHaveCount(24);
+  const bottom = async (sel: string) => { const b = (await page.locator(sel).boundingBox())!; return b.y + b.height; };
+  const fight = (await page.locator('#btn-fight').boundingBox())!;
+  expect(await bottom('#campaign-panel')).toBeLessThanOrEqual(fight.y);
+  await page.locator('#btn-new-campaign').scrollIntoViewIfNeeded();
+  expect(await bottom('#btn-new-campaign'), 'Give it up can be reached').toBeLessThanOrEqual((await page.locator('#btn-fight').boundingBox())!.y);
+});
+
 test('online in a short window, the status bar covers neither the Ready button nor the hint', async ({ page }) => {
   await openGame(page, { tweaks: { 'config/game.json': { arena: { width: 4700 } } } });
   await goOnline(page);
   for (const [width, height, sel] of [[1366, 650, '#menu > :last-child'], [1280, 580, '#btn-fight'], [800, 600, '#btn-fight']] as const) {
     await page.setViewportSize({ width, height });
-    for (const mode of ['duel', 'team']) {
+    for (const mode of ['duel', 'team', 'melee']) {
       await page.evaluate((m) => window.kirbyMelee.setMode(m), mode);
       const above = (await page.locator(sel).boundingBox())!, bar = (await page.locator('#net-info').boundingBox())!;
       expect(above.y + above.height, `${mode} at ${width}x${height}`).toBeLessThanOrEqual(bar.y);
     }
+  }
+});
+
+test('online the menu fits a short window without scrolling', async ({ page }) => {
+  await page.setViewportSize({ width: 1280, height: 580 });
+  await openGame(page);
+  await goOnline(page);
+  expect(await page.locator('#menu').evaluate((el) => el.scrollHeight - el.clientHeight)).toBe(0);
+});
+
+test('in a small window the gear and the sound button, at its widest, cover none of the menu\'s buttons', async ({ page }) => {
+  await openGame(page);
+  await expect(page.locator('#sound-toggle')).toContainText('Press any key for sound');
+  for (const [width, height, spacing] of [[640, 480], [700, 700], [760, 600], [820, 600], [900, 600], [961, 600], [1000, 600], [961, 600, '0.5px'], [1041, 600, '0.5px']] as const) {
+    await page.setViewportSize({ width, height });
+    await page.evaluate((spacing) => { document.body.style.letterSpacing = spacing ?? ''; }, spacing); // (as in a wide font)
+    await page.locator('#menu').evaluate((el) => { el.scrollTop = el.scrollHeight; });
+    const gear = (await page.locator('#btn-settings').boundingBox())!, tweaks = (await page.locator('#btn-tweaks').boundingBox())!;
+    expect(tweaks.x + tweaks.width <= gear.x || tweaks.y + tweaks.height <= gear.y, `${width}x${height}`).toBe(true);
   }
 });
 
@@ -80,6 +172,10 @@ test('the ship lists stay where they are between modes, side by side, however lo
   const duel = await tops('#players .player > :last-child');
   expect(duel[0]).toBe(duel[1]);
   await page.evaluate(() => window.kirbyMelee.setMode('team'));
+  expect(await tops('#players .player > :last-child')).toEqual(duel);
+  for (const key of ['KeyW', 'ArrowUp']) await page.keyboard.press(key); // to the budget, where the keys do something else
+  await page.evaluate(() => window.kirbyMelee.tick(1 / 60));
+  await expect(page.locator('#players .budget.on')).toHaveCount(2);
   expect(await tops('#players .player > :last-child')).toEqual(duel);
 });
 
@@ -150,6 +246,160 @@ test('the mode and hazards switches and both columns fit across a small phone he
     const box = (await page.locator(sel).boundingBox())!;
     expect(box.x, sel).toBeGreaterThanOrEqual(0);
     expect(box.x + box.width, sel).toBeLessThanOrEqual(667);
+  }
+});
+
+test('the switches and the full-screen button are in one row on small phones, beside the How to play button', async ({ browser }) => {
+  const page = await (await browser.newContext({ hasTouch: true, isMobile: true, viewport: { width: 568, height: 320 } })).newPage();
+  await page.addInitScript(() => { Object.defineProperty(document, 'fullscreenEnabled', { value: true }); });
+  await noPixels(page);
+  await openGame(page);
+  for (const [width, height] of [[568, 320], [667, 375], [701, 343], [721, 343], [740, 360], [800, 360], [844, 390], [896, 414]]) {
+    await page.setViewportSize({ width, height });
+    const row = await page.evaluate(() => ['#btn-how', '#menu h1', '#mode-tabs', '#hazard-level', '#menu .btn-fullscreen'].map((q) => document.querySelector(q)!.getBoundingClientRect()).filter((r) => r.width).map(({ left, right }) => [left, right]));
+    for (const [i, [left, right]] of row.entries()) {
+      expect(left, `${i} at ${width}`).toBeGreaterThanOrEqual(i ? row[i - 1][1] : 0);
+      expect(right, `${i} at ${width}`).toBeLessThanOrEqual(width);
+    }
+  }
+  await page.context().close();
+});
+
+test('on a computer the mode switches, their key hint and the hazards switch stay clear of each other', async ({ page }) => {
+  await noPixels(page);
+  await openGame(page);
+  for (const width of [900, 959, 960, 1109, 1110, 1279, 1280, 1435, 1920]) {
+    await page.setViewportSize({ width, height: 720 });
+    const [tabs, hazards] = await page.evaluate(() => ['#mode-tabs', '#hazard-level'].map((q) => [...document.querySelector(q)!.children].map((el) => el.getBoundingClientRect()).filter((r) => r.width)
+      .map(({ left, right, top }) => ({ left, right, top }))));
+    if (tabs[0].top !== hazards[0].top && Math.abs(tabs[0].top - hazards[0].top) > 20) continue; // below each other
+    expect(tabs.at(-1)!.right, `${width}`).toBeLessThan(hazards[0].left);
+  }
+});
+
+test('a melee at one keyboard: its seats are filled and emptied, and the fight starts', async ({ page }) => {
+  await noPixels(page);
+  await openGame(page);
+  await page.getByRole('button', { name: 'Melee', exact: true }).click();
+  await page.getByRole('button', { name: 'Add player 2' }).click();
+  await expect(page.locator('.player')).toHaveText([/^Player 1/, /^Player 2/, /^Computer 3/, /^Computer 4/]);
+  await page.getByRole('button', { name: 'Remove computer 4' }).click();
+  await expect(page.locator('.player')).toHaveCount(3);
+  // As two teams, and back.
+  await page.getByRole('button', { name: 'Two teams' }).click();
+  await expect(page.locator('.team-side .name')).toContainText(['Player 1', 'Player 2']);
+  // The list goes along with the row of whoever of the two moves.
+  await page.setViewportSize({ width: 1280, height: 600 });
+  await page.evaluate(() => { for (let i = 0; i < 20; i++) window.kirbyMelee.stepSideBudget(0, 1); });
+  // To the last ship: at this budget the draw gives 9 to 12 of them.
+  const last = await page.locator('.team-side').first().locator('.team-list > *').count() - 1;
+  for (let i = 0; i < last; i++) { await page.keyboard.press('KeyK'); await page.evaluate(() => window.kirbyMelee.tick(1 / 60)); }
+  const inList = (row: number) => page.locator('.team-side').first().locator('.team-list').evaluate((list, row) => {
+    const l = list.getBoundingClientRect(), r = list.children[row].getBoundingClientRect();
+    return r.top >= l.top - 1 && r.bottom <= l.bottom + 1;
+  }, row);
+  expect(await page.locator('.team-side .on').count()).toBe(2);
+  expect(await inList(last)).toBe(true);
+  await page.keyboard.press('s');
+  await page.evaluate(() => window.kirbyMelee.tick(1 / 60));
+  expect(await inList(1)).toBe(true);
+  await page.getByRole('button', { name: 'Move Player 2 to the orange team' }).click();
+  await expect(page.locator('.team-side').nth(1).locator('.pilot')).toHaveText([/^Player 2/, /^Computer 3/]);
+  await page.getByRole('button', { name: 'Free for all' }).click();
+  await page.getByRole('button', { name: 'Fight!' }).click();
+  await page.evaluate(() => window.kirbyMelee.tick(1 / 60));
+  // Both people's boxes are across from each other, and the computer's under the second.
+  const [one, two, three] = await Promise.all([0, 1, 2].map(async (i) => (await page.locator(`#hud .p${i}`).boundingBox())!));
+  expect(one.x + one.width).toBeLessThan(two.x);
+  expect(three.y).toBeGreaterThanOrEqual(two.y + two.height);
+  // The pause screen leaves room under its buttons for a sheet of each ship.
+  await page.setViewportSize({ width: 1280, height: 720 });
+  await page.keyboard.press('Escape');
+  await page.evaluate(() => window.kirbyMelee.tick(1 / 60));
+  for (const i of [0, 1, 2]) expect((await page.locator(`#pause .pause-ship.p${i}`).boundingBox())!.y).toBeLessThan(330);
+});
+
+test('the columns of a melee hold all their buttons, on a small phone and in windows of any width', async ({ browser }) => {
+  for (const phone of [true, false]) {
+    const page = await (await browser.newContext({ hasTouch: phone, isMobile: phone, viewport: { width: 667, height: 375 } })).newPage();
+    await noPixels(page);
+    await openGame(page);
+    for (const online of [false, true]) {
+      if (online) await goOnline(page);
+      // Keys with long names, of a number pad, take more room.
+      else await page.evaluate(() => Object.assign(window.kirbyMelee.config.controls.players[1], { thrust: 'Numpad8', down: 'Numpad5', left: 'Numpad4', right: 'Numpad6', primary: 'NumpadAdd' }));
+      await page.evaluate(() => { const k = window.kirbyMelee; k.setMode('melee'); k.addSeat('player 2'); for (let i = 0; i < 3; i++) k.addSeat('computer'); });
+      for (const teams of [false, true]) {
+        await page.evaluate((on) => window.kirbyMelee.setTwoTeams(on), teams);
+        await expect(page.locator('.player, .team-side')).toHaveCount(teams ? 2 : 4);
+        for (const [width, height] of phone ? [[568, 320], [667, 375], [932, 430]] : [[700, 600], [960, 640], [1280, 720], [1920, 1080]]) {
+          await page.setViewportSize({ width, height });
+          const out = await page.evaluate(() => [...document.querySelectorAll('.player, .team-side')].flatMap((column) => {
+            const c = column.getBoundingClientRect();
+            return [...column.querySelectorAll('button, input')].filter((b) => {
+              const r = b.getBoundingClientRect();
+              return r.width > 0 && (r.left < c.left || r.right > c.right || (b.scrollWidth > b.clientWidth + 1 && !b.matches('.keep') /* reaches further than it looks */));
+            }).map((b) => b.textContent);
+          }));
+          expect(out, `${width}x${height}`).toEqual([]);
+          // Nothing is cut off in the middle of a letter, or lies over what is under it.
+          const spoiled = await page.evaluate(() => [...document.querySelectorAll('.player, .team-side')].flatMap((column) => {
+            const cut = [...column.querySelectorAll('.room-line')].filter((l) => [...l.querySelectorAll('.word')].some((w) => w.getBoundingClientRect().top < l.getBoundingClientRect().bottom - 1 && w.getBoundingClientRect().right > l.getBoundingClientRect().right + 1)).map((l) => l.textContent);
+            const keys = column.querySelector('.keys')?.getBoundingClientRect(), budget = column.querySelector('.budget')!.getBoundingClientRect();
+            return [...cut, keys && keys.height > 0 && (keys.bottom > budget.top + 1 || keys.top < column.getBoundingClientRect().top) && 'keys'].filter(Boolean);
+          }));
+          expect(spoiled, `${width}x${height}`).toEqual([]);
+          if (width >= 900) expect(await page.locator('#players').evaluate((el) => el.scrollWidth - el.clientWidth), `${width} wide`).toBeLessThanOrEqual(0);
+        }
+      }
+    }
+    await page.context().close();
+  }
+});
+
+test('a team battle says what each team costs and how many ships it has, with less where the window is narrow', async ({ page }) => {
+  await noPixels(page);
+  await openGame(page);
+  await page.evaluate(() => { const k = window.kirbyMelee; k.setMode('team'); k.setHuman(1, true); });
+  await page.addStyleTag({ content: '.room-line { letter-spacing: 0.6px }' }); // as wide as in a wider font, or with a cost such as 99.6
+  for (const [width, spent, budget] of [[500, false, 300], [500, false, 100], [530, false, 300], [640, false], [700, false], [800, false], [960, false], [1000, false], [1024, false], [1060, true], [1280, false]] as const) {
+    await page.setViewportSize({ width, height: 768 });
+    if (budget) await page.evaluate((budget) => { const k = window.kirbyMelee; for (const i of [0, 1]) for (let n = 0; n < 99 && k.picks[i].budget !== budget; n++) k.stepBudget(i, k.picks[i].budget! < budget ? 1 : -1); }, budget);
+    // The words that show, each of them whole.
+    const lines = await page.locator('#players .budget').evaluateAll((budgets) => budgets.map((b) => [...b.querySelectorAll('.room-line')].map((line) => {
+      const l = line.getBoundingClientRect();
+      return [...line.querySelectorAll('.word')].filter((w) => { const r = w.getBoundingClientRect(); return r.top < l.bottom - 1 && r.right <= l.right + 1; }).map((w) => w.textContent).join('');
+    }).join(' / ')));
+    for (const line of lines) expect(line, `${width} wide`).toMatch(spent ? /^[\d.]+ pts spent \/ \d+ ships?$/ : /^[\d.]+ pts( spent)? \/ \d+ ships?$/);
+  }
+});
+
+test('in a narrow window the menu is no wider than the window, and the columns hold all their buttons', async ({ page }) => {
+  await noPixels(page);
+  await openGame(page);
+  const outside = () => page.evaluate(() => [...document.querySelectorAll('#menu button, #menu input, .player, #gauntlet')].filter((el) => {
+    const r = el.getBoundingClientRect(), column = el.parentElement!.closest('.player, #gauntlet')?.getBoundingClientRect();
+    return r.width > 0 && (r.left < (column?.left ?? 0) || r.right > (column?.right ?? innerWidth) || (el instanceof HTMLButtonElement && el.scrollWidth > el.clientWidth + 1 && !el.matches('.keep')));
+  }).map((el) => (el.tagName === 'SECTION' ? el.className : el.textContent)));
+  for (const online of [false, true]) {
+    if (online) await goOnline(page);
+    for (const mode of online ? ['duel', 'team'] as const : ['duel', 'team', 'gauntlet', 'campaign'] as const) {
+      await page.evaluate((mode) => window.kirbyMelee.setMode(mode), mode);
+      for (const width of [400 /* 500, zoomed to 125% */, 480, 500, 530, 600, 660, 661]) {
+        await page.setViewportSize({ width, height: 700 });
+        expect(await outside(), `${mode} at ${width}${online ? ' online' : ''}`).toEqual([]);
+        expect(await page.locator('#menu').evaluate((el) => el.scrollWidth - el.clientWidth), `${mode} at ${width}`).toBeLessThanOrEqual(0);
+        if (width < 500) continue;
+        // What the mode is about ends above the columns, and the filter box has room for the words in it.
+        expect(await page.locator('#menu .intro').evaluate((el) => el.scrollHeight - el.clientHeight), `${mode} at ${width}`).toBeLessThanOrEqual(0);
+        const cut = await page.locator('#players .find').evaluateAll((boxes) => (boxes as HTMLInputElement[]).filter((box) => {
+          const style = getComputedStyle(box), pen = document.createElement('canvas').getContext('2d')!;
+          pen.font = style.font;
+          return pen.measureText(box.placeholder).width > box.clientWidth - parseFloat(style.paddingLeft) - parseFloat(style.paddingRight);
+        }).length);
+        expect(cut, `${mode} at ${width}`).toBe(0);
+      }
+    }
   }
 });
 

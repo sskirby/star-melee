@@ -1,0 +1,531 @@
+{
+  "map": { "width": 13, "height": 9, "spacing": 2, "rare": 3, "worlds": 2 },
+  "ark": { "ship": "ragnarok_ark", "moves": 2, "sight": 2, "signals": 5, "docks": 6, "eachTurn": { "metal": 2, "crew": 4 } },
+  "start": { "metal": 40, "crew": 60, "ships": ["iron_swarm", "chrome_raider", "starwing_brawler"] },
+  "wing": 3,
+  "countdown": 3,
+  "retreat": { "away": 1100, "openSeconds": 3, "radius": 70 },
+  "alarm": { "max": 20, "eachTurn": 0.5 },
+  "patrols": { "sight": 3, "huntFrom": 12 },
+  "raids": { "from": 6, "every": 4, "by": "raiders" },
+  "probes": { "carried": 2, "every": 4 },
+  "terrain": [
+    {
+      "id": "star", "look": "star", "name": "Star", "count": 2, "hexes": 1, "where": [0.1, 0.9],
+      "description": "Too hot to enter. Stop beside it and the ark swings round: 2 more hexes this turn. Battles beside it have solar flares.",
+      "blocks": true, "swing": 2, "battle": { "body": "star", "hazards": "high" }
+    },
+    {
+      "id": "black-hole", "look": "blackHole", "name": "Black hole", "count": 1, "hexes": 2, "where": [0.1, 0.9],
+      "description": "Whatever goes in comes out of another one, somewhere. Battles beside it have ion jets.",
+      "leads": true, "battle": { "body": "blackHole", "hazards": "high" }
+    },
+    {
+      "id": "nebula", "look": "nebula", "name": "Nebula", "count": 2, "hexes": 6, "where": [0.15, 0.95],
+      "description": "Nobody sees the ark in here, and it sees only 1 hex itself. Lie low for a whole turn and the alarm falls by 1, but nothing comes in. Ships can lie in wait in it, too.",
+      "hides": true, "sight": 1, "calms": 1, "battle": { "ambush": true }
+    },
+    {
+      "id": "belt", "look": "belt", "name": "Asteroid belt", "count": 2, "hexes": 5, "where": [0.1, 0.95],
+      "description": "The ark has to feel its way: once in here it goes no further this turn. Battles are thick with rocks.",
+      "stops": true, "battle": { "asteroids": 2 }
+    },
+    {
+      "id": "storm", "look": "storm", "name": "Ion storm", "count": 1, "hexes": 7, "where": [0.2, 0.8],
+      "description": "It drifts on by 1 hex every turn. Patrols go around it, and nobody sees the ark in it, which sees only 1 hex itself. Energy comes back at half speed in battle.",
+      "hides": true, "sight": 1, "keepsOut": true, "drifts": 1, "battle": { "regen": 0.5 }
+    }
+  ],
+  "blueprints": { "scans": 2, "room": 3, "choices": 3, "signatures": 1, "grafts": { "chance": 0.4, "room": 2, "does": {
+      "iron_swarm": "A burst of speed",
+      "mire_leech": "Launches limpets that clamp on to an enemy and slow it down",
+      "variable_kestrel": "Changes between a fast fighter and a slow, nimble guardian that hits twice as hard but not as far",
+      "psion_arbiter": "A storm that flies until you let go of the key, then lingers and hurts",
+      "teardrop_probe": "A dash straight ahead that hurts what it passes through",
+      "golden_improbability": "Something improbable happens, for better or worse",
+      "grid_lightjet": "Hold it to leave a wall of light behind you",
+      "chrome_raider": "A jump to a random place, away from the enemy",
+      "fold_navigator": "A jump to right behind the enemy",
+      "scrap_krusha": "A claw on a chain that grabs a ship or a rock",
+      "nova_ascendant": "A bomb that goes off near an enemy, and hurts you too if you are close",
+      "hex_bloom": "Shuts down the enemies close by for a moment",
+      "talon_interceptor": "A homing torpedo",
+      "kharr_raptor": "Makes you invisible, and a shot that ends it hits twice as hard",
+      "dominion_wedge": "Hold it to pull an enemy toward you",
+      "tomb_scythe": "A shield that stops all damage for a moment",
+      "polite_disagreement": "Turns the shots and drones close by on your enemy",
+      "red_marlin": "A decoy that homing shots and drones go for instead of you",
+      "hive_kraken": "Launches spores that hunt the enemy",
+      "bastion_carrier": "Launches fighters, each with some of your crew aboard",
+      "ragnarok_ark": "Puts a bomb right beside the enemy",
+      "ravager_hulk": "Launches drones with some of your crew, who board the enemy and kill its crew",
+      "starwing_brawler": "Reverses your course in an instant, without turning you",
+      "singularity_frigate": "A charge that opens a black hole for a moment",
+      "stasis_warden": "Hold it to slow an enemy down",
+      "umbral_weaver": "A short jump ahead, in which nothing can hurt you",
+      "torch_corvette": "A long-range shot that hits hard and kicks you backwards",
+      "concord_explorer": "Pushes everything close by away, and wipes out energy shots",
+      "formic_breaker": "A blast that makes the rocks, missiles and drones it destroys blow up too",
+      "basilica_dreadnought": "A charge that hurts what you ram",
+      "paradox_box": "Takes you back to where you were three seconds ago",
+      "shard_lattice": "A drone that drains the enemy's energy",
+      "veiled_crescent": "Stops you dead, and gravity lets go of you for a moment",
+      "wraithsong_corsair": "Makes most shots and beams miss you for a moment",
+      "zealot_lantern": "Hold it for a beam that burns what is ahead of you",
+      "dawnstar_battleship": "Pours your whole battery into one piercing beam"
+    } }, "upgrades": ["reactor", "battery", "focus", "bunks", "engine", "gyros", "stripped", "armor", "swing", "bank", "mines", "exhaust", "ram"], "rare": ["swing", "bank", "mines", "exhaust", "ram"] },
+  "improvements": [
+    { "id": "automation", "name": "Automation", "icon": "M4 7h16v12H4zM6.500 10v3h3.500v-3zM14 10v3h3.500v-3zM8 15.500v1.500h8v-1.500zM11 2h2v4h-2zM1 11h2v5H1zM21 11h2v5h-2z", "description": "Takes a third less crew to build, and flies with as many", "build": { "metal": 1, "crew": 0.67 }, "room": 1 },
+    { "id": "mass", "name": "Mass production", "icon": "M2 3h9v8H2zM13 3h9v8h-9zM2 13h9v8H2zM16.500 13h2v3h3v2h-3v3h-2v-3h-3v-2h3z", "description": "A quarter less metal to build, but takes the room of two improvements", "build": { "metal": 0.75, "crew": 1 }, "room": 2 }
+  ],
+  "signatures": [
+    { "ship": "chrome_raider", "name": "Proximity fuses", "description": "Blast Shells go off as they pass an enemy", "change": { "primary": { "type": "projectile", "explode": { "proximity": 30 } } } },
+    { "ship": "grid_lightjet", "name": "Lasting light", "description": "Light Walls stand twice as long", "change": { "secondary": { "type": "channel", "trail": { "duration": 8 } } } },
+    { "ship": "mire_leech", "name": "Deep roots", "description": "The Siphon Tendril steals two crew", "change": { "primary": { "type": "beam", "crewStolen": 2 } } },
+    { "ship": "veiled_crescent", "name": "Neutron shock", "description": "The Neutron Lance shuts down what it hits for a second", "change": { "primary": { "type": "beam", "status": { "kind": "shutdown", "duration": 1 } } } },
+    { "ship": "concord_explorer", "name": "Reflector", "description": "The Deflector Pulse turns enemy shots and drones back at them", "change": { "secondary": { "type": "area", "subvert": true, "destroysEnergyProjectiles": false, "look": "deflector" } } },
+    { "ship": "psion_arbiter", "name": "Wide storm", "description": "The Psionic Storm is half as wide again", "change": { "secondary": { "type": "projectile", "zone": { "radius": 225 } } } },
+    { "ship": "formic_breaker", "name": "Cold chain", "description": "The Flash Rifle's frost leaps on to two more targets", "change": { "primary": { "type": "beam", "chain": { "jumps": 2, "range": 220 } } } },
+    { "ship": "teardrop_probe", "name": "Long dive", "description": "The Strong-Interaction Dive goes half as far again", "change": { "secondary": { "type": "blink", "distance": 540 } } },
+    { "ship": "shard_lattice", "name": "Finer facets", "description": "Burst Crystals break into twelve shards", "change": { "primary": { "type": "projectile", "burst": { "count": 12 } } } },
+    { "ship": "paradox_box", "name": "Out of time", "description": "Nothing can hurt it for 1.5 seconds after a Rewind", "change": { "secondary": { "type": "rewind", "invulnerableTime": 1.5 } } },
+    { "ship": "red_marlin", "name": "Hot plasma", "description": "The Plasma Cannon's shots fly half as fast again", "change": { "primary": { "type": "projectile", "speed": 1050 } } },
+    { "ship": "torch_corvette", "name": "Tungsten core", "description": "The Keel Railgun shoots through everything in its way but the central body", "change": { "secondary": { "type": "projectile", "pierces": true } } },
+    { "ship": "singularity_frigate", "name": "Hand on the trigger", "description": "The Singularity flies on while the key is held, and opens when it is let go", "change": { "secondary": { "type": "projectile", "burstOnRelease": true, "lifetime": 2 } } },
+    { "ship": "scrap_krusha", "name": "Bigga klaw", "description": "The Grabba Klaw is twice as big", "change": { "secondary": { "type": "projectile", "radius": 14 } } },
+    { "ship": "dawnstar_battleship", "name": "Fast capacitors", "description": "The Wave Cannon charges in 0.9 seconds", "change": { "secondary": { "type": "beam", "chargeTime": 0.9 } } },
+    { "ship": "dominion_wedge", "name": "Clamps", "description": "The Tractor Beam also slows what it holds", "change": { "secondary": { "type": "channel", "drag": 1 } } },
+    { "ship": "umbral_weaver", "name": "Quick slice", "description": "The Slicing Beam sweeps twice as fast", "change": { "primary": { "type": "beam", "sweepTime": 0.25 } } },
+    { "ship": "wraithsong_corsair", "name": "Hall of mirrors", "description": "The Holo-field makes four in five shots and beams miss", "change": { "secondary": { "type": "buff", "evadeChance": 0.8 } } },
+    { "ship": "tomb_scythe", "name": "Hungry flayer", "description": "The Gauss Flayer drains twice the energy", "change": { "primary": { "type": "beam", "energyDrain": 4 } } },
+    { "ship": "stasis_warden", "name": "Long web", "description": "The Stasis Webifier reaches twice as far", "change": { "secondary": { "type": "channel", "range": 900 } } },
+    { "ship": "nova_ascendant", "name": "Shaped blast", "description": "The Nova Bomb doesn't hurt its own ship", "change": { "secondary": { "type": "projectile", "explode": { "hurtsOwner": false } } } },
+    { "ship": "basilica_dreadnought", "name": "Prow guns", "description": "The Macrocannon Broadside fires ahead too", "change": { "primary": { "type": "projectile", "sides": [90, -90, 0] } } },
+    { "ship": "talon_interceptor", "name": "Rock drill", "description": "Seeker Torpedoes fly through asteroids", "change": { "secondary": { "type": "projectile", "piercesRocks": true } } },
+    { "ship": "zealot_lantern", "name": "Thick plasma", "description": "Plasma Torpedoes take two hits to shoot down", "change": { "primary": { "type": "projectile", "hitPoints": 2 } } },
+    { "ship": "golden_improbability", "name": "Crossed wires", "description": "The Point-of-View Gun swaps the enemy's two abilities as well", "change": { "primary": { "type": "beam", "status": { "kind": "scramble" } } } },
+    { "ship": "kharr_raptor", "name": "Deep cloak", "description": "Beams go through it while it is cloaked", "change": { "secondary": { "type": "cloak", "beamsPass": true } } },
+    { "ship": "ravager_hulk", "name": "Kidnappers", "description": "Boarders carry off the crew they take, who join yours when the drones dock. Those on a drone that is shot down are lost", "change": { "secondary": { "type": "summon", "captives": true } } },
+    { "ship": "iron_swarm", "name": "Kamikaze", "description": "A ship that it dies ramming takes 8 more damage", "change": { "secondary": { "type": "buff", "kamikaze": 8 } } },
+    { "ship": "variable_kestrel", "name": "Guardian shield", "description": "Shields on its left and right in Guardian mode soak up 3 damage, and are whole again after each change", "change": { "secondary": { "type": "transform", "sideShield": { "soaks": 3, "arc": 120 } } } },
+    { "ship": "starwing_brawler", "name": "Tears", "description": "Each pivot leaves a tear in spacetime that slows enemy ships, shots and drones. Three can be open at once", "change": { "secondary": { "type": "maneuver", "tear": { "radius": 110, "duration": 8, "most": 3, "pace": 0.35, "color": "#a98bff" } } } },
+    { "ship": "bastion_carrier", "name": "Fighter screen", "description": "With no more fighters to launch, the button calls them back to shoot down missiles and drones, and sends them out again", "change": { "secondary": { "type": "summon", "recall": true } } },
+    { "ship": "ragnarok_ark", "name": "Flak charge", "description": "With no enemy in range, the Transporter Charge goes off beside the Ark and clears shots and drones away", "change": { "secondary": { "type": "projectile", "flakAtHome": 130 } } },
+    { "ship": "fold_navigator", "name": "Round trip", "description": "Press again within three seconds of a fold to go back to where you came from, for no energy", "change": { "secondary": { "type": "teleport", "wayBack": 3 } } },
+    { "ship": "polite_disagreement", "name": "Last word", "description": "Setting off the Effector sends every circling knife at the enemy at once, however far away", "change": { "secondary": { "type": "area", "throwsKnives": true } } },
+    { "ship": "hive_kraken", "name": "Rock eater", "description": "It eats the asteroids it runs into nose first, and gets crew back for each", "change": { "gear": { "maw": { "crew": 1, "arc": 120 } } } },
+    { "ship": "hex_bloom", "name": "Seeker pods", "description": "Caustic Missiles leave the ship toward the nearest enemy, whichever way it points", "change": { "primary": { "type": "projectile", "aimsItself": true } } }
+  ],
+  "refits": [
+    { "id": "sensors", "name": "Longer sensors", "icon": "M12 9.5a2.5 2.5 0 1 0 0 5 2.5 2.5 0 0 0 0-5zM6.2 4.8 7.700 6.300A8 8 0 0 0 7.700 17.700L6.200 19.200A10.200 10.200 0 0 1 6.200 4.800zM17.800 4.800A10.200 10.200 0 0 1 17.800 19.200L16.300 17.700A8 8 0 0 0 16.300 6.300z", "description": "The ark uncovers one hex further around it", "metal": 12, "adds": { "sight": 1, "signals": 1 } },
+    { "id": "probe", "name": "Another probe", "icon": "M23 12 16 8v2.500H9v3h7V16zM1 8h5v2H1zM3 11h4v2H3zM1 14h5v2H1z", "description": "The ark carries one probe more", "metal": 8, "adds": { "probes": 1 } },
+    { "id": "docks", "name": "Bigger docks", "icon": "M2 3h3v15h14V3h3v18H2zM12 3l4 6v6H8V9z", "description": "Room for two more ships in the fleet", "metal": 15, "adds": { "docks": 2 } },
+    { "id": "drive", "name": "Faster drive", "icon": "M2 5l8 7-8 7v-4l4-3-4-3zM8 5l8 7-8 7v-4l4-3-4-3zM14 5l8 7-8 7v-4l4-3-4-3z", "description": "The ark goes one hex further each turn", "metal": 20, "adds": { "moves": 1 } },
+    { "id": "sickbay", "name": "Sick bay", "icon": "M9 2h6v7h7v6h-7v7H9v-7H2V9h7z", "description": "Half of the crew lost in a battle is saved, and comes back to the ark", "metal": 15, "saves": 0.5 },
+    { "id": "smelter", "name": "Smelter", "icon": "M5 2h14l-2 9H7zM10 11h4v4h-4zM3 15h18v2.500H3zM5 19h14v3H5z", "description": "Three more metal every turn", "metal": 30, "rare": true, "adds": { "metal": 3 } },
+    { "id": "jammer", "name": "Signal jammer", "icon": "M12 9a3 3 0 1 0 0 6 3 3 0 0 0 0-6zM2.500 1 1 2.500 21.500 23 23 21.500zM6 4.500A10 10 0 0 0 6 19.500L7.500 18A8 8 0 0 1 7.500 6zM18 4.500 16.500 6A8 8 0 0 1 16.500 18L18 19.500A10 10 0 0 0 18 4.500z", "description": "The alarm rises half as fast by itself", "metal": 25, "rare": true, "alarm": 0.5 },
+    { "id": "school", "name": "Flight school", "icon": "M12 1l3.200 6.600 7.300 1-5.300 5 1.300 7.200L12 17.400 5.500 20.800l1.300-7.200-5.300-5 7.300-1z", "description": "A ship needs one win less to be an ace", "metal": 20, "rare": true, "soonerAces": 1 },
+    { "id": "plating", "name": "Stealth plating", "icon": "M12 3C6 3 2 8 1 12c1 4 5 9 11 9s10-5 11-9c-1-4-5-9-11-9zM12 6c4 0 7 3 8 6-1 3-4 6-8 6s-7-3-8-6c1-3 4-6 8-6zM11 7h2v10h-2z", "description": "The Dominion sees the ark only from right beside it", "metal": 25, "rare": true, "unseen": 2 }
+  ],
+  "platforms": {
+    "radius": 44, "hp": 26, "height": 330, "orbitSpeed": 6, "turnRate": 90, "aimTurnRate": 14,
+    "aimSeconds": 1, "restSeconds": 4, "range": 900, "damage": 4, "width": 14, "color": "#ff6a3c"
+  },
+  "mines": { "radius": 16, "hp": 1, "height": 330, "width": 160, "orbitSpeed": 6, "trigger": 70, "fuseSeconds": 0.5, "blast": 110, "damage": 3, "color": "#ff9b3d" },
+  "convoys": { "radius": 30, "hp": 20, "speed": 110, "first": 2, "every": 7, "aside": 400, "color": "#ffb84d" },
+  "tugs": { "radius": 46, "mass": 40, "height": 1000, "reach": 40, "line": 110, "snaps": 450, "turnMultiplier": 0.6, "gate": 110, "fallsFrom": 480, "drag": 0.02, "color": "#9fd0e8" },
+  "ambushes": { "after": 5, "warning": 3, "away": 900 },
+  "help": {
+    "crate": { "name": "Repair crate", "crewShare": 0.5, "seconds": 20, "color": "#5fd68a" },
+    "volley": { "rows": 2, "shells": 11, "spacing": 90, "behind": 500, "damage": 4, "speed": 700, "seconds": 5, "radius": 7, "color": "#8fd8ff" }
+  },
+  "aces": {
+    "wins": 3, "choices": 3,
+    "names": ["Lucky Penny", "Second Chance", "Stubborn Mule", "Last Word", "Paper Tiger", "Old Grudge", "Plan B", "Small Mercy", "Bad Weather", "Loud Neighbor", "Borrowed Time", "Fine Print", "Rusty Halo", "Tall Story", "Early Bird", "Cold Coffee", "Spare Change", "Good Riddance", "Long Shot", "Kind Regards"],
+    "perks": ["reactor", "battery", "focus", "bunks", "engine", "gyros"]
+  },
+  "quests": {
+    "carried": 2,
+    "oddities": [
+      { "name": "Slippery space", "text": "Every engine pushes twice as hard, and every ship turns faster.", "multiply": { "thrust": 2, "maxSpeed": 1.4, "turnRate": 1.4} },
+      { "name": "Bottomless batteries", "text": "Energy comes back three times as fast for everyone.", "multiply": { "regen": 3} },
+      { "name": "Free samples", "text": "Everything that ships do takes half the energy.", "multiply": { "abilityCost": 0.5} },
+      { "name": "Three times the rocks", "text": "Somebody has been multiplying asteroids.", "setting": { "asteroids": 3} },
+      { "name": "Wrong planet", "text": "There is a black hole where the planet should be.", "setting": { "body": "blackHole"} },
+      { "name": "Raining rocks", "text": "A meteor shower, out of a clear sky, and three times as thick as usual.", "setting": { "shower": true, "asteroids": 3} }
+    ],
+    "list": [
+      {
+        "id": "last-duel", "name": "The last duel", "ship": "kharr_raptor", "turns": 5,
+        "text": "\"I am the captain of the last {ship}, and I will not die in bed. Send your best ship. Alone.\"",
+        "steps": [
+          { "text": "The captain waits for you. Bring the ship that is to fight: the first of your fleet.", "go": { "distance": [2, 4] } },
+          { "text": "One ship each, the first of your fleet against the {ship}.", "fight": { "name": "Begin the duel", "ship": true, "fly": "first", "guards": { "ships": [0, 0], "score": [14, 22], "skill": "normal", "hazards": "low" } } },
+          { "text": "The {ship} drifts, beaten. The captain waits for what you will do.", "choose": [
+            { "name": "Spare the captain", "text": "They fly for you from now on, in their own ship.", "gives": { "ship": true } },
+            { "name": "Take the ship apart", "text": "You learn how to build one.", "gives": { "blueprint": true } }
+          ] }
+        ],
+        "failed": "The captain leaves, and won't call again."
+      },
+      {
+        "id": "borrowed-wings", "name": "Borrowed wings", "ship": "new", "score": [18, 28], "turns": 5,
+        "text": "\"Our pilot is hurt, and they are coming for our {ship}. Can any of you fly one? Save it, and it is yours.\"",
+        "steps": [
+          { "text": "Fly the {ship}, alone. If it wins, it joins your fleet.", "fight": { "name": "Fly it", "fly": "ship", "guards": { "chance": 1, "ships": [1, 2], "score": [14, 20], "skill": "normal", "hazards": "low" } } }
+        ],
+        "gives": { "ship": true },
+        "failed": "The {ship} is gone."
+      },
+      {
+        "id": "lifeboat", "name": "Lifeboat", "turns": 3,
+        "text": "A liner has lost its engines, and the Dominion has heard its call too. Be there first.",
+        "steps": [
+          { "text": "Reach the liner before the Dominion does.", "go": { "distance": [3, 4] } },
+          { "text": "There are not enough seats for everyone. Who comes aboard?", "choose": [
+            { "name": "The families", "text": "Many people, who learn to crew a ship.", "gives": { "crew": 30 } },
+            { "name": "The engineers", "text": "A few people, who can improve a blueprint.", "gives": { "crew": 5, "improvements": 1 } }
+          ] }
+        ],
+        "failed": "The Dominion got to the liner first."
+      },
+      {
+        "id": "trojan-freighter", "name": "Trojan freighter", "turns": 5,
+        "text": "\"We carry food to {place}. With one of your ships in our hold, we could carry something else.\"",
+        "steps": [
+          { "text": "Lend a ship for 3 turns. It comes back, and those who guard {place} will have half their crew.", "lend": 3 }
+        ],
+        "gives": { "weakens": 0.5 },
+        "failed": "The freighter had to leave without you."
+      },
+      {
+        "id": "smugglers-run", "name": "Smuggler's run", "turns": 5, "hunted": true,
+        "text": "\"Take this across for me. Don't open it. And the patrols? They will look for you, yes.\"",
+        "steps": [
+          { "text": "Bring the cargo across. Every patrol is after the ark while you have it.", "go": { "distance": [5, 7] } },
+          { "text": "The buyer is here. You could also keep it.", "choose": [
+            { "name": "Hand it over", "text": "The buyer pays in metal.", "gives": { "metal": 45 } },
+            { "name": "Open it", "text": "Plans of a ship you can't build yet. The buyer won't be quiet about it: the alarm rises.", "gives": { "blueprints": 1, "alarm": 2 } }
+          ] }
+        ],
+        "failed": "The buyer didn't wait. The cargo was empty boxes."
+      },
+      {
+        "id": "old-friends", "name": "Old friends", "ship": "lost", "turns": 6,
+        "text": "\"That {ship} you lost? I saw it. They have patched it up, and somebody else sits in it now.\"",
+        "steps": [
+          { "text": "Find your {ship}.", "go": { "distance": [2, 4] } },
+          { "text": "There it is, with a Dominion crew. Win it back.", "fight": { "name": "Win it back", "ship": true, "guards": { "ships": [1, 2], "score": [14, 20], "skill": "normal", "hazards": "low" } } }
+        ],
+        "gives": { "ship": true },
+        "failed": "You won't see that {ship} again."
+      },
+      {
+        "id": "shower-season", "name": "Shower season", "turns": 6,
+        "text": "\"We came down in the middle of a meteor shower. We can't get out alone, and nothing that flies wants to come in.\"",
+        "steps": [
+          { "text": "Find the stranded crew, where the meteors come from.", "go": { "distance": [2, 4] } },
+          { "text": "Keep a ship alive in the shower for 60 seconds, until everyone is aboard. Somebody else has heard the call too.", "fight": { "name": "Fly into the shower", "guards": { "ships": [1, 2], "score": [14, 20], "skill": "normal", "hazards": "normal", "holdOut": { "seconds": 60, "first": 20, "every": 15, "toTheEnd": true }, "ambush": false, "setting": { "shower": true, "asteroids": 2, "powerUps": 1 } } } }
+        ],
+        "gives": { "crew": 30 },
+        "failed": "Nobody answers from the shower any more."
+      },
+      {
+        "id": "egg", "name": "The egg", "ship": "hive_kraken", "turns": 5, "chased": { "by": "kraken", "every": 2 },
+        "text": "\"We found this egg in our hold. It hums. They say it only hatches in a black hole, and that every Kraken around can smell it. Please, take it.\"",
+        "steps": [
+          { "text": "Take the egg into a black hole. Every Kraken on the way wants it back.", "go": { "terrain": "black-hole", "distance": [3, 8] } }
+        ],
+        "gives": { "ship": true },
+        "failed": "The egg is lost."
+      },
+      {
+        "id": "improbable-cargo", "name": "Improbable cargo", "ship": "golden_improbability", "turns": 3, "hunted": true, "odd": true,
+        "text": "\"It's the heart of a {ship}, and it's leaking. Keep it aboard until it settles down. Odd things may happen. The Dominion will come for it, too.\"",
+        "steps": [
+          { "text": "Keep the cargo aboard for 3 turns. Every battle has an odd rule until then, and every patrol is after the ark.", "hold": 3 }
+        ],
+        "gives": { "blueprint": true },
+        "failed": "The cargo has turned into a bowl of flowers."
+      },
+      {
+        "id": "tournament", "name": "The tournament", "turns": 5,
+        "text": "\"One ship, three duels, and nobody touches a wrench in between. Pay at the door. The prize? Nobody builds those any more.\"",
+        "steps": [
+          { "text": "Pay to enter. The first ship of your fleet will fly.", "give": { "name": "Enter the tournament", "metal": 15, "crew": 0 } },
+          { "text": "Three duels with one ship, without repairs in between. After each you can walk away with it.", "fight": {
+            "name": "Fly the duel", "foe": "Challenger", "fly": "first", "guards": {
+              "ships": [1, 1], "score": [18, 18], "skill": "easy", "hazards": "low",
+              "from": ["variable_kestrel", "starwing_brawler", "nova_ascendant", "kharr_raptor", "paradox_box", "torch_corvette", "red_marlin", "scrap_krusha", "polite_disagreement", "teardrop_probe", "singularity_frigate", "wraithsong_corsair"]
+            },
+            "rounds": [{ "score": [21, 22], "skill": "easy" }, { "score": [23, 24], "skill": "easy" }]
+          } }
+        ],
+        "gives": { "refits": 1 },
+        "failed": "You are out. The crowd is already looking at the next ship."
+      },
+      {
+        "id": "ghost-signal", "name": "Ghost signal", "turns": 8,
+        "text": "\"There it is again. One voice, very old, counting down and never getting there. It comes from nowhere on our charts. Can you find it?\"",
+        "steps": [
+          { "text": "Find the hex that the signal comes from, and go there. A reading tells how many hexes away it is, and takes the ark's work for a turn. It comes from where all your readings agree.", "track": { "distance": [5, 8] } }
+        ],
+        "gives": { "rareImprovements": 1 },
+        "failed": "The voice has got to zero."
+      },
+      {
+        "id": "tow-job", "name": "Tow job", "ship": "new", "score": [18, 26], "turns": 6,
+        "text": "\"Our engines are dead, and we are coming down. We are all in the lifeboats. Get the {ship} out of there, and you can have it.\"",
+        "steps": [
+          { "text": "Find the {ship} before it falls.", "go": { "distance": [2, 4] } },
+          { "text": "Fly close to it to hook it on a line, and tow it through your gate before it burns up. Somebody would rather see it fall.", "fight": { "name": "Throw it a line", "guards": { "ships": [1, 1], "score": [14, 20], "skill": "normal", "hazards": "low", "tug": { "falls": true } } } }
+        ],
+        "gives": { "ship": true },
+        "failed": "The {ship} is gone."
+      }
+    ]
+  },
+  "dominion": ["iron_swarm", "chrome_raider", "dominion_wedge", "tomb_scythe", "zealot_lantern", "veiled_crescent", "talon_interceptor", "basilica_dreadnought"],
+  "flagship": {
+    "name": "Dominion flagship",
+    "ship": "dominion_wedge",
+    "moves": 1,
+    "fit": {
+      "size": 180, "radius": 76, "mass": 900, "crewPerPart": 8,
+      "hp": { "nose": 8, "battery": 8, "hangar": 8, "engines": 8 },
+      "nose": { "arc": 70, "turnRate": 60, "aimTurnRate": 8, "aimSeconds": 1.2, "restSeconds": 4, "range": 1100, "damage": 5, "width": 18, "energyCost": 8, "color": "#ff6a3c" },
+      "battery": { "every": 2, "shots": 3, "spread": 14, "damage": 1, "speed": 480, "range": 750, "energyCost": 3, "color": "#7fff7f" },
+      "hangar": { "every": 6, "count": 2, "maxActive": 6, "crew": 2, "seconds": 20, "speed": 260, "turnRate": 180, "damage": 1, "fireCooldown": 0.9, "color": "#ff9a5c" },
+      "crippled": { "thrust": 0.4, "turnRate": 0.5 },
+      "rage": { "crewShare": 0.35, "shieldSeconds": 6, "thrust": 2, "maxSpeed": 1.4, "ramDamage": 6 }
+    },
+    "multiply": { "crew": 2.8, "energy": 2.5, "regen": 2.5, "thrust": 1.3, "turnRate": 1.5 },
+    "escorts": { "chance": 1, "ships": [3, 3], "score": [14, 20], "skill": "normal", "hazards": "normal" }
+  },
+  "places": [
+    {
+      "id": "gate", "look": "gate", "names": ["Near Gate"], "count": 1, "where": [0.2, 0.45],
+      "fromAfar": "A gate of the Dominion, one of two. Its patrols go in here and come out at the other one.",
+      "description": "A gate of the Dominion, one of two. Capture it, and only the ark can go through.",
+      "options": [{ "name": "Capture the gate", "guards": { "ships": [1, 3], "score": [14, 22], "skill": "normal", "hazards": "low" }, "holds": true }],
+      "alarm": 1, "gate": true
+    },
+    {
+      "id": "far-gate", "look": "gate", "names": ["Far Gate"], "count": 1, "where": [0.7, 0.95],
+      "fromAfar": "A gate of the Dominion, one of two. Its patrols go in here and come out at the other one.",
+      "description": "A gate of the Dominion, one of two. Capture it, and only the ark can go through.",
+      "options": [{ "name": "Capture the gate", "guards": { "ships": [1, 3], "score": [14, 22], "skill": "normal", "hazards": "low" }, "holds": true }],
+      "alarm": 1, "gate": true
+    },
+    {
+      "id": "barracks", "look": "planet", "names": ["Garrison", "Bulwark", "Redoubt"], "count": 1, "where": [0.4, 0.8],
+      "fromAfar": "A world that the Dominion holds. What its people could do for you, you will learn there.",
+      "description": "A barracks world of the Dominion. Free it, and the flagship has a fifth less crew.",
+      "options": [{ "name": "Free the planet", "guards": { "ships": [2, 3], "score": [14, 24], "skill": "normal", "hazards": "low", "platforms": 2 }, "gives": { "crew": 15 }, "holds": true }],
+      "eachTurn": { "metal": 2, "crew": 3 }, "alarm": 2, "weakens": { "crew": 0.8 }
+    },
+    {
+      "id": "reactor", "look": "planet", "planet": "magma", "names": ["Pyros", "Cinder", "Furnace"], "count": 1, "where": [0.4, 0.8],
+      "fromAfar": "A world that the Dominion holds. What its people could do for you, you will learn there.",
+      "description": "A reactor world of the Dominion. Free it, and the flagship has less energy, which comes back more slowly.",
+      "options": [{ "name": "Free the planet", "guards": { "ships": [2, 3], "score": [14, 24], "skill": "normal", "hazards": "normal", "platforms": 2 }, "gives": { "crew": 15 }, "holds": true }],
+      "eachTurn": { "metal": 2, "crew": 3 }, "alarm": 2, "weakens": { "energy": 0.8, "regen": 0.7 }
+    },
+    {
+      "id": "shipyard-world", "look": "planet", "planet": "terran", "names": ["Forge", "Drydock", "Anvil"], "count": 1, "where": [0.4, 0.8],
+      "fromAfar": "A world that the Dominion holds. What its people could do for you, you will learn there.",
+      "description": "A shipyard world of the Dominion. Free it, and two of the flagship's escorts never leave their docks.",
+      "options": [{ "name": "Free the planet", "guards": { "ships": [2, 3], "score": [14, 24], "skill": "normal", "hazards": "normal", "platforms": 2 }, "gives": { "crew": 15 }, "holds": true }],
+      "eachTurn": { "metal": 2, "crew": 3 }, "alarm": 2, "lastBattle": { "fewerEscorts": 2 }
+    },
+    {
+      "id": "shield-world", "look": "planet", "planet": "ice", "names": ["Aegis", "Glasswall", "Palisade"], "count": 1, "where": [0.4, 0.8],
+      "fromAfar": "A world that the Dominion holds. What its people could do for you, you will learn there.",
+      "description": "The flagship's shield is made here. Free this world, and once the shield is down it stays down.",
+      "options": [{ "name": "Free the planet", "guards": { "ships": [2, 3], "score": [14, 24], "skill": "normal", "hazards": "normal", "platforms": 2 }, "gives": { "crew": 15 }, "holds": true }],
+      "eachTurn": { "metal": 2, "crew": 3 }, "alarm": 2, "lastBattle": { "noShield": true }
+    },
+    {
+      "id": "rebel-world", "look": "planet", "planet": "water", "names": ["Ember", "Defiance", "Last Stand"], "count": 1, "where": [0.4, 0.8],
+      "fromAfar": "A world that the Dominion holds. What its people could do for you, you will learn there.",
+      "description": "This world never gave in. Free it, and three rebel ships fight on your side against the flagship.",
+      "options": [{ "name": "Free the planet", "guards": { "ships": [2, 3], "score": [14, 24], "skill": "normal", "hazards": "normal", "platforms": 2 }, "gives": { "crew": 15 }, "holds": true }],
+      "eachTurn": { "metal": 2, "crew": 3 }, "alarm": 2, "lastBattle": { "rebels": { "score": [14, 22], "skill": "normal", "crew": 0.5 } }
+    },
+    {
+      "id": "colony", "look": "planet", "names": ["Verdance", "New Halcyon", "Rime", "Thalassa"], "count": 2, "where": [0.2, 0.7],
+      "fromAfar": "A world that the Dominion holds. What its people could do for you, you will learn there.",
+      "description": "A colony that the Dominion holds down. Its people will join your crews.",
+      "options": [{ "name": "Free the planet", "guards": { "ships": [1, 2], "score": [14, 22], "skill": "easy", "hazards": "low", "mines": 16 }, "gives": { "crew": 20 }, "holds": true }],
+      "eachTurn": { "metal": 2, "crew": 4 }, "alarm": 2
+    },
+    {
+      "id": "mine", "look": "mine", "names": ["Cinder Belt", "Iron Shoal", "The Grindstone", "Rust Reef"], "count": 3, "where": [0.1, 0.8],
+      "fromAfar": "A mine among dense rocks, and somebody is guarding it.",
+      "description": "A mine among dense rocks.",
+      "options": [{ "name": "Take the mine", "guards": { "ships": [1, 2], "score": [14, 20], "skill": "easy", "hazards": "high" }, "gives": { "metal": 10 }, "holds": true }],
+      "eachTurn": { "metal": 4 }, "alarm": 1
+    },
+    {
+      "id": "derelict", "look": "derelict", "names": ["Silent Hope", "Last Lantern", "Grey Pilgrim", "Long Farewell"], "count": 2, "where": [0, 0.9],
+      "fromAfar": "A dead ship with its lights still on. What is left aboard?",
+      "description": "A dead ship with its lights still on. Its plans may still be in there, and so may something else.",
+      "options": [
+        { "name": "Strip it for metal", "gives": { "metal": 20 } },
+        { "name": "Board it for its plans", "guards": { "chance": 0.5, "ambush": true, "ships": [2, 2], "score": [14, 18], "skill": "normal", "hazards": "low" }, "gives": { "blueprints": 1 } }
+      ],
+      "alarm": 0
+    },
+    {
+      "id": "wrecks", "look": "wrecks", "names": ["The Boneyard", "Broken Fleet", "Shattered Line"], "count": 2, "where": [0, 0.9],
+      "fromAfar": "What is left of an old battle. Who knows what is still out there.",
+      "description": "What is left of an old battle. Searching it takes a while, and somebody may notice.",
+      "options": [{ "name": "Search the wrecks", "gives": { "metal": 15, "crew": 10 } }],
+      "alarm": 1
+    },
+    {
+      "id": "station", "look": "station", "names": ["Halden Station", "The Lyceum", "Far Meridian", "Station Nine"], "count": 3, "where": [0.15, 0.9],
+      "fromAfar": "A research station, with ships of the Dominion all around it. What are they after?",
+      "description": "The Dominion wants the scientists of this station. Hold its ships off while they pack, and they will improve one of your blueprints.",
+      "options": [{ "name": "Save the scientists", "guards": { "ships": [3, 3], "score": [14, 20], "skill": "normal", "hazards": "low", "holdOut": { "seconds": 60, "first": 0, "every": 12, "toTheEnd": false }, "setting": { "shower": false, "asteroids": 1, "powerUps": 1 } }, "gives": { "improvements": 1 } }],
+      "alarm": 1
+    },
+    {
+      "id": "shipyard", "look": "shipyard", "names": ["Old Anchor Yard", "The Slipway", "Tarrow Docks"], "count": 2, "where": [0.25, 0.85],
+      "fromAfar": "An old shipyard, from before the Dominion. Its ships are parked all around it.",
+      "description": "They built arks like yours here once. Copy the plans of a rare part and be gone, or beat the guards and have one fitted. Crates drift out of its stores all the time.",
+      "options": [
+        { "name": "Copy the plans", "gives": { "plans": 1 } },
+        { "name": "Take the yard", "guards": { "ships": [2, 3], "score": [14, 22], "skill": "normal", "hazards": "normal", "setting": { "powerUps": 2 } }, "gives": { "refits": 1 } }
+      ],
+      "alarm": 1
+    },
+    {
+      "id": "patrol", "look": "patrol", "names": ["Patrol"], "count": 3, "where": [0.3, 1],
+      "fromAfar": "Dominion ships on watch. What do they carry?",
+      "description": "Dominion ships on watch. Beat them for their metal, and for scans of their ships.",
+      "options": [{ "name": "Attack the patrol", "guards": { "ships": [2, 3], "score": [14, 22], "skill": "normal", "hazards": "normal" }, "gives": { "metal": 30 } }],
+      "alarm": 0, "moves": 1
+    },
+    {
+      "id": "raiders", "look": "patrol", "names": ["Raiders"], "count": 0, "where": [0, 1],
+      "fromAfar": "Dominion ships on their way to take back a place you hold.",
+      "description": "Dominion ships on their way to take back a place you hold. Beat them for their metal, and for scans of their ships.",
+      "options": [{ "name": "Attack the raiders", "guards": { "ships": [1, 3], "score": [14, 22], "skill": "normal", "hazards": "normal" }, "gives": { "metal": 30 } }],
+      "alarm": 0, "moves": 1
+    },
+    {
+      "id": "call", "look": "call", "names": ["A call for help", "A faint call", "A call in the dark"], "count": 3, "where": [0.1, 0.85],
+      "fromAfar": "Somebody is calling, on a channel that the Dominion doesn't listen to.",
+      "description": "Nobody is calling any more.",
+      "options": [{ "name": "Take it on", "quest": true }],
+      "alarm": 0
+    },
+    {
+      "id": "convoy", "look": "convoy", "names": ["Prison convoy"], "count": 1, "where": [0.2, 0.9],
+      "fromAfar": "Fat, slow ships of the Dominion, with an escort. What do they carry?",
+      "description": "Transports full of prisoners, on their way to a camp. Shoot out their engines before they reach the far gate, and whoever is aboard is yours.",
+      "options": [{ "name": "Stop the convoy", "guards": { "ships": [1, 2], "score": [14, 22], "skill": "normal", "hazards": "low", "convoy": { "transports": 3, "all": { "aces": 1 } } }, "gives": { "crew": 12 } }],
+      "alarm": 1, "moves": 1, "peaceful": true
+    },
+    {
+      "id": "tug", "look": "derelict", "names": ["The Iron Whale", "Old Leviathan"], "count": 1, "where": [0.15, 0.85],
+      "fromAfar": "A dead giant, with ships of the Dominion all around it. Who gets to keep it?",
+      "description": "Too big to take apart out here. Hook it on a line and tow it through your gate, before they tow it through theirs.",
+      "options": [{ "name": "Tow it away", "guards": { "ships": [2, 2], "score": [14, 20], "skill": "normal", "hazards": "low", "tug": { "falls": false } }, "gives": { "metal": 40, "blueprints": 1 } }],
+      "alarm": 1
+    },
+    {
+      "id": "listening-post", "look": "listeningPost", "names": ["The Big Ear", "Whisper Rock"], "count": 1, "where": [0.25, 0.75],
+      "fromAfar": "A dish on a rock, and one ship of the Dominion that watches over it. What do they listen to?",
+      "description": "From here the Dominion hears half the galaxy. Beat whoever is on duty, and you do.",
+      "options": [{ "name": "Take the post", "guards": { "ships": [1, 1], "score": [14, 20], "skill": "normal", "hazards": "low", "duel": true }, "uncovers": 3, "holds": true }],
+      "alarm": 1, "rare": true, "hears": true
+    },
+    {
+      "id": "refugees", "look": "refugees", "names": ["The Long Column", "Lantern Fleet"], "count": 1, "where": [0.2, 0.8],
+      "fromAfar": "Ships of every kind, close together, with all their lights on. Who are they?",
+      "description": "Whole families, in whatever would fly. Many would crew your ships, but their old engines can't keep up with the ark. Or ask them for the way they came, and wish them luck.",
+      "options": [
+        { "name": "Take them in", "gives": { "crew": 40 }, "slows": { "moves": 1, "turns": 3 } },
+        { "name": "Wish them luck", "uncovers": 3 }
+      ],
+      "alarm": 0, "rare": true
+    },
+    {
+      "id": "nest", "look": "nest", "names": ["The Brood", "Mother of Spores"], "count": 1, "where": [0.35, 0.95],
+      "fromAfar": "Something huge is asleep there, among things that glow. Or it isn't asleep.",
+      "description": "A beast as old as the stars around it guards its eggs here, and it is twice as hard to kill as others of its kind. Between them lie the wrecks of all who came before you.",
+      "options": [
+        { "name": "Fight it for the wrecks", "guards": { "ships": [1, 1], "score": [0, 100], "from": ["hive_kraken"], "multiply": { "crew": 2 }, "skill": "normal", "hazards": "low" }, "gives": { "metal": 50 } },
+        { "name": "Fight it for an egg", "guards": { "ships": [1, 1], "score": [0, 100], "from": ["hive_kraken"], "multiply": { "crew": 2 }, "skill": "normal", "hazards": "low", "same": true }, "gives": { "blueprints": 1 } }
+      ],
+      "alarm": 0, "rare": true
+    },
+    {
+      "id": "kraken", "look": "patrol", "names": ["Old Kraken", "Hungry Kraken", "Angry Kraken"], "count": 0, "where": [0, 1],
+      "fromAfar": "A Hive Kraken. It smells the egg, wherever the ark hides.",
+      "description": "A Hive Kraken. It smells the egg, wherever the ark hides.",
+      "options": [{ "name": "Fight it off", "guards": { "from": ["hive_kraken"], "ships": [1, 1], "score": [0, 99], "skill": "normal", "hazards": "low" } }],
+      "alarm": 0, "moves": 2
+    },
+    {
+      "id": "market", "look": "market", "names": ["The Back Room", "No Questions"], "count": 1, "where": [0.15, 0.7],
+      "fromAfar": "Old freighters tied together, under lamps of every color. Somebody waves you in.",
+      "description": "Smugglers, and they are always open. Trading takes none of the ark's time, and nobody asks where you got it.",
+      "options": [
+        {
+          "name": "Trade",
+          "market": {
+            "swaps": [
+              { "takes": { "metal": 15 }, "gives": { "crew": 10 } },
+              { "takes": { "crew": 15 }, "gives": { "metal": 10 } }
+            ],
+            "table": 2,
+            "shop": {
+              "stock": 4, "every": 5,
+              "goods": [
+                { "takes": { "metal": 35 }, "gives": { "blueprint": true } },
+                { "takes": { "metal": 35 }, "gives": { "blueprint": true } },
+                { "takes": { "metal": 60 }, "gives": { "refit": true } },
+                { "takes": { "metal": 25 }, "gives": { "crew": 20 } },
+                { "takes": { "metal": 10 }, "gives": { "probes": 1 } }
+              ]
+            },
+            "deals": [
+              { "takes": { "metal": 20, "crew": 15 }, "gives": { "blueprint": true } },
+              { "takes": { "crew": 45 }, "gives": { "blueprint": true } },
+              { "takes": { "metal": 40, "crew": 10 }, "gives": { "refit": true } },
+              { "takes": { "metal": 10 }, "gives": { "crew": 15 } },
+              { "takes": { "metal": 30 }, "gives": { "crew": 15 } },
+              { "takes": { "crew": 20 }, "gives": { "metal": 25 } },
+              { "takes": { "crew": 30 }, "gives": { "metal": 15 } },
+              { "takes": { "metal": 5 }, "gives": { "probes": 1 } }
+            ]
+          }
+        }
+      ],
+      "alarm": 0, "rare": true
+    },
+    {
+      "id": "rival", "look": "rival", "names": ["Magpie", "Two Suns", "Old Vinegar"], "count": 1, "where": [0.2, 0.8],
+      "fromAfar": "One ship, engines cold and lamps on. It isn't the Dominion's, and somebody aboard is looking at you too.",
+      "description": "\"Another fool out here!\" This captain has time for one thing, and then flies on.",
+      "options": [
+        { "name": "Talk", "tells": 3 },
+        { "name": "Trade ships", "trades": true },
+        { "name": "Duel", "guards": { "ships": [1, 1], "score": [18, 22], "from": ["starwing_brawler", "variable_kestrel", "nova_ascendant", "kharr_raptor", "torch_corvette", "paradox_box", "scrap_krusha"], "multiply": { "crew": 0.75 }, "skill": "normal", "hazards": "low", "duel": true, "joins": true } }
+      ],
+      "alarm": 0, "rare": true
+    },
+    {
+      "id": "vault", "look": "vault", "names": ["Quiet Vault", "Sealed Vault", "Patient Vault"], "count": 1, "where": [0.3, 0.9],
+      "fromAfar": "A door in a rock as old as the stars, and light behind it. In front of it hangs a ship that nobody has built for a thousand years.",
+      "description": "\"Show us that you can fly, and not only what you fly.\" Whoever built this is long gone. The door opens for one trial, and then never again.",
+      "options": [
+        { "name": "Take the trial", "guards": { "ships": [1, 1], "score": [0, 100], "from": ["concord_explorer", "golden_improbability", "psion_arbiter", "singularity_frigate", "polite_disagreement", "umbral_weaver", "hex_bloom", "dawnstar_battleship"], "skill": "normal", "hazards": "low", "duel": true, "lends": true }, "gives": { "rareImprovements": 1 } }
+      ],
+      "alarm": 0, "rare": true
+    }
+  ]
+}

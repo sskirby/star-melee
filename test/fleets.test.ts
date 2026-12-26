@@ -1,0 +1,67 @@
+// The two teams of a melee before they fight (src/fleets.ts): who is on which side, and the ships and budget of each.
+import { test } from 'node:test';
+import assert from 'node:assert/strict';
+import { drawFleet, fitFleets, keptOf, sideBudget, sideSizes, takeSides, toggleKept, type SideFleet } from '../src/fleets.ts';
+import { teamFits } from '../src/teams.ts';
+import { ships } from './arena.ts';
+import { shipped } from './room.ts';
+
+const rules = shipped.teams, usual = rules.meleeBudget;
+const person = (side?: number) => ({ human: true, side }), computer = (side?: number) => ({ human: false, side });
+const sided = (together: boolean, ...crowd: { human: boolean; side?: number }[]) => { takeSides(crowd, together); return crowd.map((p) => p.side); };
+
+test('at one keyboard people start as partners, against the computers', () => {
+  assert.deepEqual(sided(true, person(), person(), computer(), computer()), [0, 0, 1, 1]);
+  assert.deepEqual(sided(true, person(), computer(), computer()), [0, 1, 0]);
+  assert.deepEqual(sided(true, person(), person()), [0, 1], 'but not with nobody to fight');
+  assert.deepEqual(sided(true, person(1), person(), computer(0)), [1, 1, 0], 'the second comes to the first, wherever they are');
+});
+
+test('online whoever comes joins the smaller team', () => {
+  assert.deepEqual(sided(false, person(), person(), person(), person()), [0, 1, 0, 1]);
+  assert.deepEqual(sided(false, person(1), person(1), person()), [1, 1, 0]);
+});
+
+test('sides that people chose stay as they are, however uneven, unless one is empty', () => {
+  assert.deepEqual(sided(false, person(0), person(0), person(0), computer(1)), [0, 0, 0, 1]);
+  assert.deepEqual(sided(true, person(1), computer(1), computer(1)), [1, 1, 0], 'a computer goes');
+  assert.deepEqual(sided(false, person(1), person(1)), [1, 0], 'or the last to come');
+  assert.deepEqual(sided(false, person(1)), [1], 'nobody goes with nobody else there');
+});
+
+test('a computer makes way when a second person at the keyboard leaves its team two short', () => {
+  assert.deepEqual(sided(true, person(0), person(), computer(0), computer(1)), [0, 0, 1, 1]);
+});
+
+test('both teams have what the larger one would without teams, and more or less by hand within the limits', () => {
+  const crowd = [person(0), computer(1), computer(1), computer(1)];
+  assert.deepEqual([0, 1].map((side) => sideBudget(crowd, side, 0, rules)), [Math.min(rules.maxBudget, 3 * usual), Math.min(rules.maxBudget, 3 * usual)]);
+  const two = [person(0), computer(1), computer(1)];
+  assert.equal(sideBudget(two, 0, 10, rules), 2 * usual + 10);
+  assert.equal(sideBudget(two, 0, 1e6, rules), rules.maxBudget);
+  assert.deepEqual([0, 1].map((side) => sideBudget(two, side, -1e6, rules)), [rules.minBudget, 2 * rules.minBudget], 'enough for a ship each');
+});
+
+test('a team has a ship for each of its players, and stays as it is while it fits', () => {
+  const crowd = [person(0), computer(0), computer(0), computer(1)], start = fitFleets([], crowd, ships, rules);
+  assert.deepEqual(sideSizes(crowd), [3, 1]);
+  start.forEach((f, side) => assert.ok(teamFits(f.team, f.budget, ships, rules, sideSizes(crowd)[side])));
+  assert.deepEqual(fitFleets(start, crowd, ships, rules).map((f, i) => f === start[i]), [true, true]);
+  const short: SideFleet = { ...start[0], team: start[0].team.slice(0, 2) };
+  assert.ok(fitFleets([short, start[1]], crowd, ships, rules)[0].team.length >= 3);
+});
+
+test('a new draw leaves the ships that are kept, until they are let go', () => {
+  const fleet: SideFleet = { budget: 2 * usual, team: [], extra: 0 };
+  drawFleet(fleet, ships, rules, 2);
+  toggleKept(fleet, 1);
+  toggleKept(fleet, 0);
+  const [first, second] = fleet.team;
+  for (let i = 0; i < 10; i++) drawFleet(fleet, ships, rules, 2);
+  assert.deepEqual(fleet.team.slice(0, 2), [first, second]);
+  assert.deepEqual(keptOf(fleet), [0, 1]);
+  toggleKept(fleet, 0);
+  assert.deepEqual(keptOf(fleet), [1]);
+  fleet.team = fleet.team.toReversed().concat(first);
+  assert.deepEqual(keptOf(fleet), [], 'said of other ships');
+});

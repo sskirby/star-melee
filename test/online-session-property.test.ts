@@ -10,7 +10,7 @@ import { check, seldom } from './property.ts';
 import { Room, shipped, wait, type RoomLink } from './room.ts';
 import { FakeGame } from './fakes/game.ts';
 import { RANDOM_SHIP } from '../src/picks.ts';
-import { MAX_DELAY_TICKS, SPECTATOR, type Channel } from '../src/net.ts';
+import { MAX_DELAY_TICKS, SPECTATOR, type Channel, type Lockstep } from '../src/net.ts';
 import { teamFits } from '../src/teams.ts';
 import { isReceived, PROTOCOL_VERSION, type NetMessage, type Received } from '../src/protocol.ts';
 
@@ -85,7 +85,7 @@ function eavesdrop(): Record<Way, Msg[]> {
   r.guest.leaveOnline();
   r.settle();
   // One of each keys message will do: they are most of the talk, and all alike.
-  for (const w of WAYS) said[w] = said[w].filter((m, i, all) => !['in', 'feed', 'ping', 'pong'].includes(m.type) || all.findIndex((o) => o.type === m.type) === i);
+  for (const w of WAYS) said[w] = said[w].filter((m, i, all) => !['in', 'ticks', 'feed', 'ping', 'pong'].includes(m.type) || all.findIndex((o) => o.type === m.type) === i);
   // The guest ready for a first match, in either mode: the picks above were for other rounds and hazards.
   const { ship, budget, team } = r.guest.picks[1];
   for (const mode of ['duel', 'team']) said['guest to host'].push(...Array<Msg>(4).fill({ type: 'pick', ship, budget, team, ready: true, round: 0, mode, hazards: 'normal' }));
@@ -215,10 +215,10 @@ function endBattle(g: FakeGame, hear: (m: Msg) => void) {
   while (g.state === 'between') {
     session.sendNextReady();
     if (session.watching) hear({ ...session.start, type: 'match', start: { ...session.start, type: 'start' }, duels: session.results, n: 0, tally: [0, 0, 0] });
-    else hear({ type: 'next', k: g.teamMatch!.duels.length });
+    else hear({ type: 'next', k: g.teamBattle.match!.duels.length });
     assert.equal(g.state, 'playing');
     if (session.me === 0) { g.world!.ships[1].alive = false; g.world!.over = true; g.tick(1 / 60); }
-    else hear({ type: 'duel', k: g.teamMatch!.duels.length, crew: [1, 0], energy: [0, 0] });
+    else hear({ type: 'duel', k: g.teamBattle.match!.duels.length, crew: [1, 0], energy: [0, 0] });
   }
   assert.equal(g.state, 'over');
 }
@@ -248,13 +248,16 @@ const LEAVES: Record<Way, string[]> = { 'guest to host': ['hello', 'bye'], 'host
 const MOST_CREW = Math.max(...config.ships.map((c) => c.crewMax ?? c.crew)), MOST_ENERGY = Math.max(...config.ships.map((c) => c.energy.max));
 const whole = (v: unknown, least: number, most = Infinity) => Number.isInteger(v) && (v as number) >= least && (v as number) <= most;
 
+/** The first of our ticks, or of our keys, that the other side has not said it has. */
+const ackedBy = (lock: Lockstep) => (lock.guests[0] ?? lock).acked;
+
 /** What the session keeps of what it was told is what it can use. */
-function keepsOnlySense({ online: session, world, teamMatch }: FakeGame) {
+function keepsOnlySense({ online: session, world, teamBattle }: FakeGame) {
   const { lock, start, watchers, rtts, guestConfig, final, results, me } = session!;
   assert.ok(whole(watchers, 0), `${watchers} watching`);
   assert.ok(rtts.every((ms) => ms >= 0 && ms < Infinity), `round trips ${rtts}`);
   assert.equal(typeof guestConfig, 'string');
-  if (final) assert.ok(!teamMatch && whole(final.n, 0) && typeof final.s === 'object', `the match ends at ${final.n}`);
+  if (final) assert.ok(!teamBattle.match && whole(final.n, 0) && typeof final.s === 'object', `the match ends at ${final.n}`);
   for (const { crew, energy } of results) {
     assert.ok(crew.length === 2 && crew.every((c) => Number.isFinite(c) && c >= 0 && c <= MOST_CREW), `crew ${crew}`);
     assert.ok(energy.length === 2 && energy.every((e) => e === null || (e >= 0 && e <= MOST_ENERGY)), `energy ${energy}`);
@@ -268,9 +271,10 @@ function keepsOnlySense({ online: session, world, teamMatch }: FakeGame) {
   for (const [name, v] of Object.entries(numbers)) assert.ok(v >= 0 && v <= 60_000, `${name} ${v}`);
   assert.equal(world!.ships.length, 2);
   assert.ok(whole(lock.tick, 0), `tick ${lock.tick}`);
-  assert.ok(whole(lock.acked, 0, lock.scheduledTo), `they have our keys to ${lock.acked} of ${lock.scheduledTo}`);
-  assert.ok(Number.isInteger(lock.lastRemoteTick), `they are at ${lock.lastRemoteTick}`);
-  for (const keys of lock.inputs) for (const [t, bits] of keys) assert.ok(Number.isInteger(t) && Math.abs(t - lock.tick) < 5000 && whole(bits, 0, 127), `keys ${bits} at ${t}`);
+  const ours = me === 0 ? lock.tick : lock.scheduledTo;
+  assert.ok(whole(ackedBy(lock), 0, ours), `they have ours to ${ackedBy(lock)} of ${ours}`);
+  for (const { lastRemoteTick } of lock.guests) assert.ok(Number.isInteger(lastRemoteTick), `they are at ${lastRemoteTick}`);
+  for (const keys of [...lock.inputs, lock.own]) for (const [t, bits] of keys) assert.ok(Number.isInteger(t) && Math.abs(t - lock.tick) < 5000 && whole(bits, 0, 127), `keys ${bits} at ${t}`);
   for (const [t, h] of lock.hostHashes) assert.ok(me !== 0 && lock.nearTick(t) && Number.isInteger(h), `fingerprint ${h} for ${t}`);
 }
 
@@ -280,8 +284,8 @@ for (const way of WAYS) {
     for (const { m: written, frames } of msgs) {
       const m = JSON.parse(JSON.stringify(written)) as Msg; // as it travels
       const session = g.online!, { lock, me, matches } = session, { state, mode, hazardLevel } = g;
-      const tick = lock?.tick, saidNext = session.next?.me, duels = g.teamMatch?.duels.length;
-      const keys = lock?.inputs.map((k) => [...k]), acked = lock?.acked ?? 0, watching = session.watcherCount;
+      const tick = lock?.tick, saidNext = session.next?.me, duels = g.teamBattle.match?.duels.length;
+      const keys = lock && [...lock.inputs, lock.own].map((k) => [...k]), acked = lock ? ackedBy(lock) : 0, watching = session.watcherCount;
       const picks = structuredClone(g.picks);
       sent.length = 0;
       tell(m);
@@ -302,7 +306,7 @@ for (const way of WAYS) {
         if (way === 'host to guest' && m.type === 'match') assert.deepEqual([state, matches, session.matches], ['menu', 0, m.round], 'back in a match while in another');
         if (m.type === 'next') assert.deepEqual([state, m.k], ['between', duels], 'ready for another duel');
         if (m.type === 'match') assert.equal(session.lock!.tick, m.n, 'not where the host is');
-        if (m.type === 'match' && g.teamMatch) assert.equal(g.teamMatch.duels.length, (m.duels as unknown[]).length, 'duels left out');
+        if (m.type === 'match' && g.teamBattle.match) assert.equal(g.teamBattle.match.duels.length, (m.duels as unknown[]).length, 'duels left out');
         if (m.type === 'start') assert.equal(m.config, session.configHash, 'a match under another config');
         if (m.type === 'pick') assert.deepEqual([!!m.ready, session.guestConfig], [true, session.configHash], 'the guest is not ready for this game');
         if (m.type === 'next' || me === 0) assert.ok(session.matches > matches ? picks[me].ready : saidNext, 'I had not said ready');
@@ -310,14 +314,14 @@ for (const way of WAYS) {
         if (g.state !== state) assert.ok(ENDS[way].includes(m.type), `${m.type} went from ${state} to ${g.state}`);
         if (lock && session.lock) {
           assert.equal(lock.tick, tick, `${m.type} moved the match`);
-          assert.ok(lock.acked >= acked, 'they have fewer of our keys than before');
+          assert.ok(ackedBy(lock) >= acked, 'they have fewer of our keys than before');
           if (me !== SPECTATOR) {
-            assert.deepEqual([...lock.inputs[me]], keys![me], `${m.type} changed my keys`);
-            if (m.type !== 'in' || m.w !== lock.seed) assert.deepEqual([...lock.inputs[1 - me]], keys![1 - me], 'keys from another duel');
+            assert.deepEqual([...lock.own], keys![2], `${m.type} changed my keys`);
+            if (m.type !== (me === 0 ? 'in' : 'ticks') || m.w !== lock.seed) assert.deepEqual(lock.inputs.map((k) => [...k]), keys!.slice(0, 2), 'keys from another duel');
           }
         }
         if (g.state === 'playing' || way === 'spectator to host') assert.deepEqual([g.mode, g.hazardLevel], [mode, hazardLevel], `${m.type} changed the rules`);
-        if (g.teamMatch && g.teamMatch.duels.length !== duels) assert.deepEqual([state, m.k], ['playing', duels], 'the result of another duel');
+        if (g.teamBattle.match && g.teamBattle.match.duels.length !== duels) assert.deepEqual([state, m.k], ['playing', duels], 'the result of another duel');
       }
       if (me !== SPECTATOR && !began) {
         const mine = g.picks[me], theirs = g.picks[1 - me];

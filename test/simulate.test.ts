@@ -89,7 +89,7 @@ test('a ship record counts wins, draws, what killed it, and where', () => {
   ]);
   assert.deepEqual(r, {
     ship: 'a', fights: 4, winRate: 0.25, error: r.error, draws: 0.25,
-    killedBy: { centralBody: 0.25, asteroid: 0.25, combat: 0 },
+    killedBy: { centralBody: 0.25, singularity: 0, asteroid: 0.25, combat: 0 },
     winRateAt: { planet: 0.5, star: 0, blackHole: null },
     specialUnused: 0.25, seconds: 60,
   });
@@ -139,7 +139,7 @@ test('a flown fight reports whether each ship used its special, held or pressed'
   for (const id of ['dominion_wedge', 'fold_navigator']) {
     const broke = ship(id, { energy: { max: 0, regenPerSecond: 0 } });
     const foe = ship('mire_leech', { crew: 500, primary: undefined, secondary: undefined });
-    const used = (cfg: ShipConfig) => fly(calm, cfg, foe, 1).sides.map((s) => s.usedSpecial);
+    const used = (cfg: ShipConfig) => fly(calm, cfg, foe, 2).sides.map((s) => s.usedSpecial);
     assert.deepEqual(used(byId(id)), [true, false], id);
     assert.deepEqual(used(broke), [false, false], `${id} without energy`);
   }

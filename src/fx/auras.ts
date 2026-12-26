@@ -33,8 +33,12 @@ export const buffLook = (ab: BuffAbility): BuffLook | null =>
   ab.ramDamage ? 'ram' : ab.evadeChance ? 'holo' : ab.zeroVelocity ? 'halt' : (ab.thrustMultiplier ?? 1) > 1 || (ab.maxSpeedMultiplier ?? 1) > 1 ? 'burn' : null;
 export const spoolLook = (ab: TeleportAbility): 'fold' | 'jump' => (ab.destination === 'behindEnemy' ? 'fold' : 'jump');
 
+/** How far out a shield on one side of a hull is, where the ship's radius is 1. */
+const SIDE_SHIELD_OUT = 1.35;
 /** How strong a shield's bubble is round a cloaked ship, next to an uncloaked one. */
 const CLOAKED_SHIELD = 0.15;
+/** How strongly the bubble round the flagship flares when it is hit, next to another ship's: it is so big, and hit so often, that it would be a white disc. */
+const HUGE_SHIELD_FLARE = 0.2;
 
 // ---------------------------------------------------------------- shaders
 
@@ -314,8 +318,10 @@ export class AbilityFx {
         continue;
       }
       if (e.type === 'deflect') {
-        const layer = this.auras.get(e.id)?.layers.get('shield');
-        if (layer?.obj.visible) layer.mats[0].uniforms.uHit.value = 1;
+        const layers = this.auras.get(e.id)?.layers, plate = layers?.get('sideShield');
+        if (plate?.obj.visible) plate.mats[0].uniforms.uHit.value = 1;
+        const layer = layers?.get('shield');
+        if (layer?.obj.visible) layer.mats[0].uniforms.uHit.value = world.ships.some((s) => s.id === e.id && s.flagship) ? HUGE_SHIELD_FLARE : 1;
       }
     }
   }
@@ -585,7 +591,8 @@ export class AbilityFx {
     }
 
     // Controls reversed: swap arrows above and below the ship while the status lasts.
-    const inverted = this.lit(aura, 'invert', alive && (e.status?.invert ?? 0) > 0, dt, 14, () => {
+    const swapped = Math.max(e.status?.invert ?? 0, e.status?.scramble ?? 0);
+    const inverted = this.lit(aura, 'invert', alive && swapped > 0, dt, 14, () => {
       const m = plane(INVERT, INVERT_COLOR);
       m.position.z = 1.1;
       m.scale.setScalar(2.6); // arrows clear of the player-colour ring
@@ -596,7 +603,7 @@ export class AbilityFx {
       const mat = inverted.mats[0];
       mat.uniforms.uTime.value = t;
       // Flicker for the last half second, so the pilot sees it ending.
-      const left = e.status?.invert ?? 0;
+      const left = swapped;
       mat.uniforms.uAlpha.value = inverted.level * (left > 0 && left < 0.5 && wave(t, 40) < 0 ? 0.35 : 1);
       inverted.obj.rotation.z = -e.angle; // arrows stay level on screen however the ship turns
     }
@@ -683,6 +690,29 @@ export class AbilityFx {
       mat.uniforms.uAlpha.value = shieldLevel * (dying ? 0.35 : 1) * (e.cloak > 0 && !revealed ? CLOAKED_SHIELD : 1);
       shield.obj.scale.setScalar(0.7 + 0.3 * shieldLevel + 0.05 * mat.uniforms.uHit.value);
       shield.obj.rotation.z = -e.angle;
+    }
+
+    // A shield on each side: those parts of the same bubble, fainter as they are used up.
+    const side = e.mode ? e.modeAb?.sideShield : undefined, holds = side && e.sideShield ? e.sideShield / Math.max(1, side.soaks) : 0;
+    const plate = this.lit(aura, 'sideShield', alive && holds > 0, dt, holds > 0 ? 18 : 8, () => {
+      const mat = shieldMaterial(e.modeAb!.color), arc = toRadians(side!.arc);
+      const shape = new THREE.SphereGeometry(SIDE_SHIELD_OUT, 40, 24, 0, arc), g = new THREE.Group();
+      for (const way of [1, -1]) {
+        const m = new THREE.Mesh(shape, mat), turn = new THREE.Group();
+        m.rotation.x = Math.PI / 2; // (its poles up and down, so that the part cut out goes round the ship)
+        turn.add(m);
+        turn.rotation.z = way * Math.PI / 2 + Math.PI - arc / 2;
+        g.add(turn);
+      }
+      model.root.add(g);
+      return { obj: g, mats: [mat] };
+    });
+    if (plate) {
+      const { uTime, uHit, uAlpha, uK } = plate.mats[0].uniforms;
+      uTime.value = t;
+      uHit.value = drain(uHit.value, dt * 5);
+      if (holds > 0) uK.value = 0.7 + 1.5 * holds; // (as strong as it was, while it fades away)
+      uAlpha.value = plate.level * uK.value;
     }
 
     // Cloaked: only a faint heat-haze of the hull shows, stronger when moving.

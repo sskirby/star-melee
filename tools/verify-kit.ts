@@ -13,6 +13,9 @@
 // Time moves only in play() and press(), in fixed steps, so a clip runs at real speed however slow the
 // machine is. Drawing is done by the CPU, at roughly a quarter of a second a frame; only clips and
 // stills draw.
+//
+// Stepped like that, the game never starts by itself, as it does for players. So openKit first plays it once in a page of its
+// own, untouched and on its own clock (live/as-a-player.ts), and fails if that goes wrong.
 
 import { spawn } from 'node:child_process';
 import { mkdirSync } from 'node:fs';
@@ -22,6 +25,7 @@ import { chromium } from '@playwright/test';
 import type { BrowserContextOptions, Locator, Page } from '@playwright/test';
 import { build, preview } from 'vite';
 import { openGame } from '../e2e/fixtures.ts';
+import { playAsAPlayer } from '../live/as-a-player.ts';
 import type { TweakFiles } from '../src/types.ts';
 import type { Game } from '../src/main.ts';
 import type { SkyView } from '../src/views/sky.ts';
@@ -46,6 +50,8 @@ export interface KitOptions {
   setUp?: (page: Page) => Promise<void>;
   /** The browser window: its size, or a phone from Playwright's `devices`. */
   context?: BrowserContextOptions;
+  /** Whether to play the game once as a player does before anything else. Not on the game from before a change, which may have what the change mends. */
+  asAPlayer?: boolean;
 }
 
 export interface StillOptions {
@@ -82,7 +88,7 @@ const draw = (page: Page, scale: number, closeUp?: StillOptions['closeUp']) => p
   Object.assign(r.view, was);
 }, [scale, closeUp] as const);
 
-export async function openKit({ url = process.env.VERIFY_URL, out = process.env.VERIFY_OUT ?? path.join(ROOT, '.verify/out'), tweaks, query, setUp, context }: KitOptions = {}) {
+export async function openKit({ url = process.env.VERIFY_URL, out = process.env.VERIFY_OUT ?? path.join(ROOT, '.verify/out'), tweaks, query, setUp, context, asAPlayer = process.env.VERIFY_SIDE !== 'before' }: KitOptions = {}) {
   mkdirSync(out, { recursive: true });
   let server: Awaited<ReturnType<typeof preview>> | undefined;
   if (!url) {
@@ -92,14 +98,25 @@ export async function openKit({ url = process.env.VERIFY_URL, out = process.env.
   }
   // Software WebGL, so it draws the same with or without a GPU.
   const browser = await chromium.launch({ args: ['--use-angle=swiftshader', '--enable-unsafe-swiftshader'] });
+  const site = url.replace(/[?#].*$/, '').replace(/\/?$/, '/'); // (without a query of its own)
+  if (asAPlayer) {
+    const own = await browser.newContext({ viewport: { width: 640, height: 400 } }); // (small, as it is drawn by the CPU)
+    try { await playAsAPlayer(await own.newPage(), `${site}?quality=low`); } catch (e) {
+      await browser.close();
+      await server?.close();
+      throw e;
+    }
+    await own.close();
+    console.log('Played as a player does, on its own clock: the game starts, with sound, and a fight can be flown.');
+  }
   const page = await (await browser.newContext({ viewport: { width: 1280, height: 720 }, ...context, baseURL: url, deviceScaleFactor: STILL_SCALE })).newPage();
   const errors: string[] = [];
   page.on('pageerror', (e) => errors.push(e.message));
   page.on('console', (m) => { if (m.type() === 'error') errors.push(m.text()); });
   await setUp?.(page);
-  await openGame(page, { tweaks, query });
+  await openGame(page, { tweaks, site, query });
   // The menu's demo fight is rolled afresh on each load: always show the same one, so two stills of the menu compare.
-  await page.evaluate(() => { const k = window.kirbyMelee; k.newWorld(k.config.ships.slice(0, 2), [false, false], 1); });
+  await page.evaluate(() => { const k = window.kirbyMelee; k.newWorld(k.config.ships.slice(0, 2).map((ship) => ({ ship })), 1); });
   await step(0);
 
   let film: ((jpg: Buffer) => Promise<void>) | null = null;

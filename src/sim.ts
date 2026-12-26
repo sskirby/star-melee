@@ -6,27 +6,38 @@
 
 import { makeRng, type Rng } from './util.ts';
 import { Arena } from './arena.ts';
-import { degrees, toRadians, type Radians } from './angles.ts';
+import { degrees, radians, toRadians, type Radians } from './angles.ts';
 import { kick, limitSpeed, pullPerDistance } from './motion.ts';
 import { rollTheme, type Theme } from './theme.ts';
 import { withHazardLevel, type HazardLevel } from './hazard-level.ts';
 import { abilityOfType } from './abilities/index.ts';
 import { EMPTY_INPUT, TRAIL_STEP, isNew, type BeamSpec } from './sim/common.ts';
 import { useAbility } from './sim/abilities.ts';
-import { fireBeam, autoTarget } from './sim/beams.ts';
+import { fireBeam, autoTargets } from './sim/beams.ts';
 import { collide } from './sim/collisions.ts';
 import { damage, damageShip, damageAsteroid, together } from './sim/damage.ts';
-import { followSight, framedShips, newSight, type Sight } from './framing.ts';
+import { followSight, framed, newSight, type Sight } from './framing.ts';
 import { moveAsteroids, placeAsteroid, startClearOfBelt, updateAsteroidSupply } from './sim/asteroids.ts';
-import { lureOf, updateDrone } from './sim/drones.ts';
-import { updateZones } from './sim/fields.ts';
+import { lureOf, quarryOf, updateDrone } from './sim/drones.ts';
+import { endParts, isBehindEscorts, moveParts, updateFlagships } from './sim/flagship.ts';
+import { placeMines, updateMines, type Minefield } from './sim/mines.ts';
+import { placePlatforms, structures, updatePlatforms, type PlatformGuard } from './sim/platforms.ts';
+import { paceOf, updateZones } from './sim/fields.ts';
 import { addJetPush, makeHazard, updateHazards } from './sim/hazards.ts';
+import { shipsToCome, updateGates } from './sim/gates.ts';
+import type { AmbushPlan } from './sim/ambush.ts';
+import { placeTug, updateTug, type TugPlan } from './sim/tug.ts';
+import { convoyThrough, huntersOf, placeConvoy, updateConvoys, type ConvoyPlan } from './sim/convoy.ts';
+import { isDecided, updateHoldOut, type HoldOut } from './sim/hold-out.ts';
+import { seatOf, type Seat, type Seated } from './seats.ts';
+import { placesInTeam, TEAMS } from './sides.ts';
 import { powerUpWait, updatePowerUps } from './sim/power-ups.ts';
 import { updateProjectile } from './sim/projectiles.ts';
 import { takeTurns, updateTether } from './sim/ships.ts';
+import { moveClaws } from './sim/claw.ts';
 import { hypot } from './trig.ts';
-import type { BeamAbility, CameraConfig, GameConfig, Input, ShipConfig, Slot } from './types.ts';
-import type { Asteroid, Drone, Hazard, Moving, CentralBody, Point, PowerUp, Projectile, Ship, SimEvent, Target, Turns, Wall, Well, Zone } from './entities.ts';
+import type { BeamAbility, CameraConfig, FittedShip, GameConfig, Input, ShipConfig, Slot, WayOutConfig } from './types.ts';
+import type { Asteroid, Drone, Gate, Hazard, Mine, Moving, CentralBody, Convoy, Hulk, Part, Platform, Point, PowerUp, Projectile, Ship, SimEvent, SolidBody, Target, Transport, Turns, Wall, Well, Zone } from './entities.ts';
 
 export type * from './entities.ts';
 
@@ -37,10 +48,27 @@ export interface WorldOptions {
   theme?: Theme;
   /** How many hazards the arena has (default normal): scales `game` for this match (src/hazard-level.ts). */
   hazardLevel?: HazardLevel;
-  /** Per-player starting crew (null or missing = full), used by team battles to carry damage over. */
-  crew?: (number | null | undefined)[];
-  /** Per-player starting energy (null or missing = full). */
-  energy?: (number | null | undefined)[];
+  /**
+   * Teams that share their ships: a list for each of two sides (every `Seat.side` is 0 or 1: src/sides.ts), of which its players start with the first, in their order.
+   * Whoever loses a ship flies the next that nobody of theirs has flown. Replaces `Seat.reserves`.
+   */
+  teamFleets?: readonly (readonly ShipConfig[])[];
+  /** A side wins once it has lasted for so long (default: only by beating the others). */
+  holdOut?: HoldOut;
+  /** Armed platforms that circle the central body for one side (default: none). */
+  platforms?: PlatformGuard;
+  /** A belt of mines that circles the central body, and is nobody's (default: none). */
+  mines?: Minefield;
+  /** Unarmed transports of one side cross the arena. The fight is over once all of them were stopped or got away (default: none). */
+  convoy?: ConvoyPlan;
+  /** The gates of this side's first ships open on both sides of the others. `Seat.arrives` says when (default: nobody lies in wait). */
+  ambush?: AmbushPlan;
+  /** A wreck to tow through a gate of one's own, or that only one side is after, before it falls (default: none). */
+  tug?: TugPlan;
+  /** A side may leave the fight, through a gate like this (default: nobody can). */
+  wayOut?: WayOutConfig;
+  /** Nobody runs out of ships: the last of each player's comes again and again, so the fight never ends (default: no). Such a world can't be saved (src/netstate.ts). */
+  endless?: boolean;
   /** The most things there may be in it: creating more throws (default: no limit). */
   maxBodies?: number;
 }
@@ -58,9 +86,9 @@ export class WorldFullError extends Error {}
 const WALLS_PER_BODY = 10;
 
 /** How many things there are in a world, or a saved one. */
-export function bodiesIn(w: Record<'ships' | 'projectiles' | 'drones' | 'asteroids' | 'wells' | 'zones' | 'walls' | 'hazards' | 'powerUps' | 'asteroidRespawnTimers', unknown[]>): number {
+export function bodiesIn(w: Record<'ships' | 'projectiles' | 'drones' | 'asteroids' | 'wells' | 'zones' | 'walls' | 'hazards' | 'powerUps' | 'gates' | 'platforms' | 'mines' | 'transports' | 'convoys' | 'hulks' | 'parts' | 'asteroidRespawnTimers', unknown[]>): number {
   return w.ships.length + w.projectiles.length + w.drones.length + w.asteroids.length + w.wells.length + w.zones.length
-    + w.walls.length / WALLS_PER_BODY + w.hazards.length + w.powerUps.length + w.asteroidRespawnTimers.length;
+    + w.walls.length / WALLS_PER_BODY + w.hazards.length + w.powerUps.length + w.gates.length + w.asteroidRespawnTimers.length + w.platforms.length + w.mines.length + w.transports.length + w.convoys.length + w.hulks.length + w.parts.length;
 }
 
 export class World {
@@ -82,7 +110,30 @@ export class World {
   readonly maxBodies: number;
   nextId = 1;
   events: SimEvent[] = [];
+  /** Each player's ship: the one that is flying, or the wreck of the last. */
   ships: Ship[] = [];
+  /** All the ships each player brought, in the order they fly. Partners who share theirs (`teamed`) have the same list. */
+  readonly fleets: (readonly ShipConfig[])[];
+  /** Who sits where, as the fight started. */
+  readonly seats: readonly Seat[];
+  /** Which seats had no ship in the arena at the start. */
+  readonly late: readonly boolean[];
+  readonly holdOut?: HoldOut;
+  readonly ambush?: AmbushPlan;
+  /** The side that had something else to do than beat the others (`tasked`) has done so. */
+  held = false;
+  /** The side that has called for a way out of the fight, and is on its way there (src/sim/way-out.ts). */
+  leaving: number | null = null;
+  readonly wayOut?: WayOutConfig;
+  readonly tug?: TugPlan;
+  /** Whether each side is a team that shares its ships (WorldOptions.teamFleets), rather than each player bringing their own. */
+  readonly teamed: boolean;
+  /** Which side each player fights for. */
+  readonly sides: readonly number[];
+  /** Which of their side's players each is: 0 for the first. */
+  readonly placesInTeam: readonly number[];
+  /** Whether the last of them comes again and again. */
+  readonly endless: boolean;
   projectiles: Projectile[] = [];
   drones: Drone[] = [];
   asteroids: Asteroid[] = [];
@@ -98,11 +149,25 @@ export class World {
   powerUps: PowerUp[] = [];
   /** Seconds until the next one starts to arrive, while there is none. */
   powerUpTimer: number;
+  /** The gates that ships are coming through. */
+  gates: Gate[] = [];
+  /** Armed platforms on their way round the central body. */
+  platforms: Platform[] = [];
+  /** The mines of a minefield. */
+  mines: Mine[] = [];
+  /** The convoy that crosses the arena, if there is one, and its ships that are on their way. */
+  convoys: Convoy[] = [];
+  transports: Transport[] = [];
+  /** The wreck to tow away, and the side that has: -1 if it fell. */
+  hulks: Hulk[] = [];
+  towedBy: number | null = null;
+  /** The parts of the Dominion's flagship that haven't been shot off. */
+  parts: Part[] = [];
   asteroidRespawnTimers: number[] = [];
   /** Where the players' cameras are looking, followed here so shower rocks leave only out of sight (src/framing.ts). */
   sight: Sight;
   over = false;
-  /** Player index, or -1 for a draw. */
+  /** The side that won (its player's index, when everyone fights for themselves), or -1 for a draw. Whoever wants players asks `winners`. */
   winner: number | null = null;
   endTimer: number | null = null;
   centralBody: CentralBody;
@@ -112,15 +177,19 @@ export class World {
   energyUsed: number[] = [];
   /** How many saved worlds have replaced this one (loadWorld): after each, an id may belong to something else. */
   loads = 0;
-  /** What waits until every ship has done the same part of its turn, while they take them (takeTurns), and then until every shot has moved, every drone has, and every shot has hit (together). Null at any other time, when it happens at once. */
+  /** What waits until every ship has done the same part of its turn, while they take them (takeTurns), and then until every field has burnt, every shot has moved, every drone has, and every shot has hit (together). Null at any other time, when it happens at once. */
   turns: Turns | null = null;
+  /** This world is only a guess at what comes next (src/foresight.ts): a ship without crew left flies on, until the host says it is lost. */
+  spares = false;
+  /** Whether it has let one do so. */
+  spared = false;
   /** Called with every event as it happens (e.g. the sound system). */
   onEvent?: (ev: SimEvent, world: World) => void;
   /** Called as each step begins (the renderer remembers where everything was: src/between-steps.ts). */
   beforeStep?: () => void;
 
-  /** `game` is config/game.json (with defaults applied); `ships` is one ship config per player. */
-  constructor(game: GameConfig, ships: ShipConfig[], opts: WorldOptions = {}) {
+  /** `game` is config/game.json (with defaults applied); `seated` is each player's seat, or only the ship in it. */
+  constructor(game: GameConfig, seated: readonly Seated[], opts: WorldOptions = {}) {
     this.maxBodies = opts.maxBodies ?? Infinity;
     game = withHazardLevel(game, opts.hazardLevel ?? 'normal');
     this.game = game;
@@ -145,23 +214,48 @@ export class World {
     const hazard = makeHazard(this);
     if (hazard) this.add(this.hazards, hazard);
 
+    this.endless = opts.endless ?? false;
+    const { teamFleets } = opts, seats = seated.map(seatOf), sides = seats.map(({ side }, i) => side ?? i);
+    this.teamed = !!teamFleets;
+    this.seats = seats;
+    this.late = seats.map(({ empty, arrives = 0, joins }) => !!empty || arrives > 0 || !!joins);
+    this.holdOut = opts.holdOut;
+    this.ambush = opts.ambush;
+    this.wayOut = opts.wayOut;
+    this.tug = opts.tug;
+    this.sides = sides;
+    this.placesInTeam = placesInTeam(sides);
+    this.fleets = seats.map(({ ship, joins, reserves = [] }, i) => (joins ? undefined : teamFleets?.[sides[i]]) ?? [ship, ...reserves]);
     // Every ship clears the belt by the biggest hull's size, so all start on the same side of it.
-    const biggestHull = Math.max(0, ...ships.map((c) => c.radius));
-    ships.forEach((cfg, i) => {
-      const s = this.makeShip(cfg, i, biggestHull);
-      const crew = opts.crew?.[i], energy = opts.energy?.[i];
+    const biggestHull = Math.max(0, ...seats.map(({ ship }) => ship.radius));
+    seats.forEach(({ ship: cfg, crew, energy }, i) => {
+      const s = this.makeShip(cfg, i, biggestHull, sides[i]);
+      if (this.teamed) s.nth = this.placesInTeam[i];
       if (crew != null) s.crew = Math.max(1, Math.min(s.crewMax, crew));
       if (energy != null) s.energy = Math.max(0, Math.min(cfg.energy.max, energy));
       this.add(this.ships, s);
+    });
+    // (An empty seat has had none of the fleet's ships yet, whatever `nth` says: see `lastFlown`.)
+    const { waitSeconds } = game.match.gate;
+    this.ships.forEach((s, i) => {
+      if (!this.late[i]) return;
+      const { arrives: at = 0, joins } = seats[i];
+      Object.assign(s, { alive: false, nth: 0, ...(at > 0 ? { onCall: 'called', lostFor: waitSeconds - at } : { onCall: joins ? 'waits' : 'free' }) });
     });
     this.camera = game.render.camera;
     this.sight = newSight(this.arena, this.ships, this.camera);
     for (let i = 0; i < this.theme.asteroidCount; i++) this.spawnAsteroid(undefined, 'start');
     this.powerUpTimer = powerUpWait(this, true);
+    if (opts.platforms) placePlatforms(this, opts.platforms);
+    if (opts.mines) placeMines(this, opts.mines);
+    if (opts.convoy) placeConvoy(this, opts.convoy);
+    if (opts.tug) placeTug(this, opts.tug);
+    updateFlagships(this);
   }
 
-  /** A ship pays for an ability. */
+  /** A ship pays for an ability. One that has just come through a gate can be hurt from then on. */
   useEnergy(s: Ship, amount: number): void {
+    s.arriving = 0;
     s.energy -= amount;
     this.energyUsed[s.player] = (this.energyUsed[s.player] ?? 0) + amount;
   }
@@ -177,23 +271,25 @@ export class World {
     list.push(thing);
   }
 
-  makeShip(cfg: ShipConfig, player: number, biggestHull = cfg.radius): Ship {
-    const start = this.game.match.startPositions[player % this.game.match.startPositions.length];
+  makeShip(cfg: FittedShip, player: number, biggestHull = cfg.radius, side = player): Ship {
+    const { startPositions, teamStartPositions } = this.game.match;
+    const [starts, place] = this.teamed ? [teamStartPositions[TEAMS[side]], this.placesInTeam[player]] : [startPositions, player];
+    const start = starts[place % starts.length];
     // Moved just inside or outside the belt if it would start in it.
     const at = startClearOfBelt(this, start, biggestHull);
     const ship: Ship = {
-      id: this.nextId++, kind: 'ship', player, cfg,
+      id: this.nextId++, kind: 'ship', player, nth: 0, side, cfg,
       x: at.x, y: at.y, vx: 0, vy: 0,
       angle: toRadians(start.angle ?? degrees(0)),
       r: cfg.radius, mass: cfg.mass,
-      crew: cfg.crew, crewMax: cfg.crewMax ?? cfg.crew, energy: cfg.energy.max,
+      crew: cfg.aboard ?? cfg.crew, crewMax: cfg.crewMax ?? cfg.crew, energy: cfg.energy.max,
       cd: { primary: 0, secondary: 0 },
-      shield: 0, invuln: 0, cloak: 0,
+      shield: 0, invuln: 0, arriving: 0, cloak: 0,
       buff: null, boost: null, charging: null, sweep: null, salvo: { primary: null, secondary: null }, spool: null,
-      channel: null, tractorTarget: null, ranDry: { primary: false, secondary: false }, channelAcc: 0, channelLength: 0,
+      channel: null, tractorTarget: null, ranDry: { primary: false, secondary: false }, channelAcc: 0, channelLength: 0, channelAim: radians(0), channelOn: null, channelBounce: null,
       tether: null,
-      // Invert swaps left and right, freeze locks the helm, shutdown kills every system.
-      status: { invert: 0, freeze: 0, shutdown: 0 },
+      // Invert swaps left and right, scramble the two abilities too, freeze locks the helm, shutdown kills every system.
+      status: { invert: 0, scramble: 0, freeze: 0, shutdown: 0 },
       dots: [],
       mode: 0,
       holdCharge: null,
@@ -202,21 +298,26 @@ export class World {
       trail: null, trailTimer: 0, trailMax: 0,
       prev: EMPTY_INPUT,
       heldShot: { primary: false, secondary: false },
-      centralBodyHitCooldown: 0, crashedInto: null, thrusting: false, alive: true, muzzleIndex: 0,
+      centralBodyHitCooldown: 0, crashedInto: null, lostFor: 0, thrusting: false, alive: true, muzzleIndex: 0,
     };
+    if (cfg.gear) ship.gear = { mine: 0, fire: 0, shots: 0 };
     const rewind = abilityOfType(cfg, 'rewind');
     if (rewind) { ship.trail = []; ship.trailMax = Math.ceil(rewind.seconds / TRAIL_STEP) + 1; }
-    if (this.game.match.startOrbiting) {
-      // Start on a circular counter-clockwise orbit so nobody falls straight in.
-      const dx = ship.x - this.centralBody.x, dy = ship.y - this.centralBody.y;
-      const r = hypot(dx, dy);
-      if (r > 0) {
-        const v = Math.sqrt(this.GM / r);
-        ship.vx = (-dy / r) * v;
-        ship.vy = (dx / r) * v;
-      }
-    }
+    this.setOff(ship);
     return ship;
+  }
+
+  /** Have a new ship move as ships start: on a circular counter-clockwise orbit so nobody falls straight in, or at rest. */
+  setOff(ship: Ship): void {
+    ship.vx = ship.vy = 0;
+    if (!this.game.match.startOrbiting) return;
+    const dx = ship.x - this.centralBody.x, dy = ship.y - this.centralBody.y;
+    const r = hypot(dx, dy);
+    if (r > 0) {
+      const v = Math.sqrt(this.GM / r);
+      ship.vx = (-dy / r) * v;
+      ship.vy = (dx / r) * v;
+    }
   }
 
   /**
@@ -249,6 +350,16 @@ export class World {
     return this.asteroids.filter((a) => a.alive && a.presence === undefined);
   }
 
+  /** What everything crashes into and nothing goes through: the central body, and the black holes that singularity charges open. */
+  solidBodies(): SolidBody[] {
+    return [this.centralBody, ...this.wells.filter((w) => w.alive && w.r > 0)];
+  }
+
+  /** Is this place at least `room` from the surface of the central body and of every singularity? */
+  clearOfBodies(p: Point, room: number): boolean {
+    return this.solidBodies().every((b) => this.arena.distance(p, b) > b.r + room);
+  }
+
   // ---------------------------------------------------------------- helpers
 
   emit(ev: SimEvent): void {
@@ -264,7 +375,7 @@ export class World {
     return e;
   }
 
-  /** Whether a point is close enough to the central body for engines to be stronger and pass top speed. */
+  /** Whether a point is close enough to the central body for ships to fall faster, and their engines to be stronger and pass top speed. */
   inSlingshotZone(p: Point): boolean {
     const z = this.game.centralBody.slingshot;
     return !!z && z.radiusMultiplier > 0 && this.arena.distance(p, this.centralBody) < this.centralBody.r * z.radiusMultiplier;
@@ -305,29 +416,38 @@ export class World {
     kick(e, ax, ay, dt);
   }
 
-  /** Move a body on by one step (of `dt` seconds), under gravity or not. */
+  /** Move a body on by one step (of `dt` seconds), under gravity or not. Less time goes by for it in an enemy's tear. */
   integrate(e: Moving, gravity: boolean, dt = this.dt): void {
+    dt *= paceOf(this, e);
     if (gravity) this.applyGravity(e, dt);
-    limitSpeed(e, this.game.physics.absoluteMaxSpeed);
+    const top = this.game.physics.absoluteMaxSpeed;
+    limitSpeed(e, 'speed' in e && typeof e.speed === 'number' ? Math.max(top, e.speed) : top); // (a shot made to fly faster than that does)
     this.arena.shift(e, e.vx * dt, e.vy * dt);
   }
 
-  /** The nearest living enemy ship of `ship`'s side, measured from `from` (the ship itself unless something it launched is asking). */
-  enemyOf(ship: { player: number } & Point, from: Point = ship): Ship | null {
+  /**
+   * The nearest living enemy ship of `ship`'s side, measured from `from` (the ship itself unless something it launched is asking).
+   * A cloaked one only if all of them are, or it would hide the others from whoever looks for an enemy. The same goes for a flagship that nothing hurts while it has escorts.
+   */
+  enemyOf(ship: { side: number } & Point, from: Point = ship): Ship | null {
     let best: Ship | null = null, bestD = Infinity;
+    const isEnemy = (s: Ship) => s !== ship && s.alive && s.side !== ship.side;
+    const open = this.ships.some((s) => isEnemy(s) && !isBehindEscorts(s)), isWorthIt = (s: Ship) => isEnemy(s) && !(open && isBehindEscorts(s));
+    const seen = this.ships.some((s) => isWorthIt(s) && s.cloak <= 0);
     for (const s of this.ships) {
-      if (s === ship || !s.alive || s.player === ship.player) continue;
+      if (!isWorthIt(s) || (seen && s.cloak > 0)) continue;
       const d = this.arena.distance(from, s);
       if (d < bestD) { bestD = d; best = s; }
     }
     return best;
   }
 
-  /** Things an enemy weapon can damage: ships and drones not owned by `owner`'s side (bar a drone launched in this same turn). */
+  /** Things an enemy weapon can damage: ships, platforms, transports, mines and drones not owned by `owner`'s side (bar a drone launched in this same turn). */
   hostileTargets(owner: Ship): Target[] {
     const out: Target[] = [];
-    for (const s of this.ships) if (s.alive && s.player !== owner.player) out.push(s);
-    for (const d of this.drones) if (d.alive && d.owner.player !== owner.player && !isNew(this, d)) out.push(d);
+    for (const s of this.ships) if (s.alive && s.side !== owner.side) out.push(s);
+    for (const d of this.drones) if (d.alive && d.owner.side !== owner.side && !isNew(this, d)) out.push(d);
+    for (const p of structures(this)) if (p.alive && p.side !== owner.side) out.push(p);
     return out;
   }
 
@@ -343,42 +463,73 @@ export class World {
       if (w.t <= 0) { w.alive = false; this.emit({ type: 'collapse', x: w.x, y: w.y, color: w.color }); }
     }
     this.wells = this.wells.filter((w) => w.alive);
-    updateZones(this);
+    together(this, () => updateZones(this));
     updateHazards(this);
     for (const wl of this.walls) { wl.t -= this.dt; if (wl.t <= 0) wl.alive = false; }
 
     takeTurns(this, inputs);
+    if (this.ships.some((s) => s.cfg.flagship)) together(this, () => updateFlagships(this));
     together(this, () => { for (const p of this.projectiles) if (p.alive) updateProjectile(this, p); });
     together(this, () => { for (const d of this.drones) if (d.alive) updateDrone(this, d); });
-    followSight(this.sight, this.arena, framedShips(this), this.camera, this.dt);
+    together(this, () => updatePlatforms(this));
+    together(this, () => updateMines(this));
+    updateConvoys(this);
+    followSight(this.sight, this.arena, framed(this), this.camera, this.dt);
     moveAsteroids(this);
     updatePowerUps(this);
     for (const s of this.ships) if (s.tether) updateTether(this, s);
+    updateTug(this);
+    moveClaws(this);
 
     collide(this);
+    moveParts(this);
+    endParts(this);
 
     this.projectiles = this.projectiles.filter((p) => p.alive);
     this.drones = this.drones.filter((d) => d.alive);
+    this.platforms = this.platforms.filter((p) => p.alive);
+    this.mines = this.mines.filter((m) => m.alive);
+    this.transports = this.transports.filter((t) => t.alive);
+    this.parts = this.parts.filter((p) => p.alive);
     this.asteroids = this.asteroids.filter((a) => a.alive);
     this.walls = this.walls.filter((w) => w.alive);
     updateAsteroidSupply(this);
+    updateGates(this);
     this.checkEnd();
   }
 
+  /** The players who won: everyone of the side that did. None in a draw, or while the fight goes on. */
+  winners(): number[] { return this.winner === null ? [] : this.ships.filter((s) => s.side === this.winner).map((s) => s.player); }
+
+  /** The sides that still have a ship, or one to come. */
+  sidesLeft(): number[] { return [...new Set(this.ships.filter((s) => s.alive || shipsToCome(this, s) > 0).map((s) => s.side))]; }
+
+  /** The side that has something else to do than beat the others: to last (`holdOut`), to stop a convoy, or to save a wreck that falls. */
+  get tasked(): number | undefined { return this.tug?.falls ? this.tug.side : this.convoys[0] ? huntersOf(this, this.convoys[0]) : this.holdOut?.side; }
+
   checkEnd(): void {
     if (this.over) return;
-    const alive = this.ships.filter((s) => s.alive);
-    if (alive.length <= 1 && this.endTimer === null) this.endTimer = this.game.match.endDelay;
+    updateHoldOut(this);
+    convoyThrough(this);
+    if (isDecided(this) && this.endTimer === null) this.endTimer = this.game.match.endDelay;
     if (this.endTimer !== null) {
       this.endTimer -= this.dt;
       if (this.endTimer <= 0) {
         this.over = true;
-        const survivors = this.ships.filter((s) => s.alive);
-        this.winner = survivors.length === 1 ? survivors[0].player : -1;
+        this.winner = this.held ? this.doneBy() : this.sidesLeft()[0] ?? this.gotAway();
         this.emit({ type: 'over', winner: this.winner });
       }
     }
   }
+
+  /** The side that has won by what it had to do. A convoy that has got away whole has won, and so have the others if the wreck fell. */
+  private doneBy(): number {
+    if (this.towedBy !== null) return this.towedBy < 0 ? this.sides.find((side) => side !== this.tug!.side)! : this.towedBy;
+    const [c] = this.convoys; return c && !c.caught ? c.side : this.tasked!;
+  }
+
+  /** With nobody left in the fight, those who flew out of it have outlived the others: they win, but for what they had to do. */
+  private gotAway(): number { return this.leaving !== null && !this.convoys.length && !this.holdOut?.toTheEnd && !this.tug?.falls && this.ships.some((s) => s.left) ? this.leaving : -1; }
 
   // ---------------------------------------------------------------- systems
   // What happens in a step lives in src/sim/*.ts, as functions of the world:
@@ -387,8 +538,9 @@ export class World {
 
   useAbility(s: Ship, slot: Slot, pressed = true): boolean { return useAbility(this, s, slot, pressed); }
   fireBeam(s: Ship, ab: BeamSpec, angle: Radians, opts?: Parameters<typeof fireBeam>[4]): number { return fireBeam(this, s, ab, angle, opts); }
-  autoTarget(s: Ship, ab: BeamAbility): Projectile | Drone | Ship | null { return autoTarget(this, s, ab); }
+  autoTargets(s: Ship, ab: BeamAbility): (Projectile | Target)[] { return autoTargets(this, s, ab); }
   lureOf(owner: Ship, from: Point = owner): Target | null { return lureOf(this, owner, from); }
+  quarryOf(owner: Ship, from: Point, shipsOnly = false): Target | null { return quarryOf(this, owner, from, shipsOnly); }
   damage(t: Target, amount: number, x?: number, y?: number, source?: Ship): void { damage(this, t, amount, x, y, source); }
   damageShip(s: Ship, amount: number, x = s.x, y = s.y, crash: Ship['crashedInto'] = null): void { damageShip(this, s, amount, x, y, crash); }
   damageAsteroid(a: Asteroid, amount: number): void { damageAsteroid(this, a, amount); }

@@ -1,0 +1,77 @@
+// The two teams of a melee before they fight: who is on which side, and each side's one fleet of ships, which its players
+// take turns to fly. MatchFlow holds them (`crowd`, `fleets`), and says who may change what.
+
+import { redrawTeam, teamFits, type KeptTeam } from './teams.ts';
+import { TEAMS } from './sides.ts';
+import type { ShipConfig, TeamsConfig } from './types.ts';
+
+/** The ships of a player, or of a team that shares them, and what they may cost. */
+export interface Fleet {
+  budget: number;
+  team: string[];
+  /** Which ships of the team stay when a new one is drawn, by their places. Counts only for the team it was said of (`of`): keptOf. */
+  keep?: { of: string; places: number[] };
+}
+
+/** ...of one side: `extra` is how much more it may spend than the other by hand, a handicap. */
+export interface SideFleet extends Fleet { extra: number }
+
+/** One who has a seat, and their side once they have one. */
+interface Seated { human: boolean; side?: number }
+
+/** The places in this team of the ships that stay when it is drawn again, lowest first. */
+export const keptOf = ({ keep, team }: Fleet): number[] => (keep?.of === String(team) ? keep.places : []);
+
+/** Keep the ship at this place, or let go of it again: whichever it isn't, unless it is said. */
+export function toggleKept(fleet: Fleet, at: number, keep = !keptOf(fleet).includes(at)): void {
+  const others = keptOf(fleet).filter((k) => k !== at);
+  fleet.keep = { of: String(fleet.team), places: keep ? [...others, at].sort((a, b) => a - b) : others };
+}
+
+/** Draw a new random team that fits the budget, around the ships that are kept, with at least one ship for each of `players`. */
+export function drawFleet(fleet: Fleet, ships: ShipConfig[], rules: TeamsConfig, players = 1): void {
+  const from: KeptTeam = { team: fleet.team, kept: keptOf(fleet) }, { team, kept } = redrawTeam(ships, fleet.budget, rules, from, undefined, players);
+  fleet.team = team;
+  fleet.keep = { of: String(team), places: kept };
+}
+
+/** How many of them are on each side. */
+export const sideSizes = (crowd: readonly Seated[]): number[] => TEAMS.map((_, side) => crowd.filter((p) => p.side === side).length);
+
+/**
+ * Give everyone a side who has none: at one keyboard (`together`) people start as partners, and anyone else joins the
+ * smaller team. A computer makes way if that left one team two players short, and no team is left empty.
+ */
+export function takeSides(crowd: Seated[], together: boolean): void {
+  const partners = crowd.find((p) => p.human && p.side !== undefined)?.side ?? 0;
+  let joined = false;
+  for (const p of crowd) {
+    if (p.side !== undefined) continue;
+    const [blue, orange] = sideSizes(crowd);
+    p.side = together && p.human ? partners : orange < blue ? 1 : 0;
+    joined = true;
+  }
+  const [blue, orange] = sideSizes(crowd), larger = orange > blue ? 1 : 0, more = Math.abs(blue - orange);
+  if (crowd.length < 2 || (blue && orange && !(joined && more > 1))) return;
+  const mover = crowd.findLast((p) => p.side === larger && !p.human) ?? (blue && orange ? undefined : crowd.at(-1));
+  if (mover) mover.side = 1 - larger;
+}
+
+/** What both sides may spend: as much as the players of the larger one would in a melee without teams, if that is allowed. */
+export const usualBudget = (crowd: readonly Seated[], { meleeBudget, maxBudget }: TeamsConfig): number => Math.min(maxBudget, meleeBudget * Math.max(...sideSizes(crowd)));
+
+/** ...and one of them with this much extra, within the limits: at least what a player alone has to for each of its players. */
+export const sideBudget = (crowd: readonly Seated[], side: number, extra: number, rules: TeamsConfig): number =>
+  Math.max(rules.minBudget * Math.max(1, sideSizes(crowd)[side]), Math.min(rules.maxBudget, usualBudget(crowd, rules) + extra));
+
+/** Both sides' fleets as they should be for these players: those that still fit stay as they are. */
+export function fitFleets(fleets: readonly SideFleet[], crowd: readonly Seated[], ships: ShipConfig[], rules: TeamsConfig): SideFleet[] {
+  const sizes = sideSizes(crowd);
+  return TEAMS.map((_, side) => {
+    const old = fleets[side], extra = old?.extra ?? 0, budget = sideBudget(crowd, side, extra, rules);
+    if (old && budget === old.budget && teamFits(old.team, budget, ships, rules, sizes[side])) return old;
+    const fleet: SideFleet = { team: old?.team ?? [], keep: old?.keep, extra, budget };
+    drawFleet(fleet, ships, rules, sizes[side]);
+    return fleet;
+  });
+}

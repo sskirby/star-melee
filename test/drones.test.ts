@@ -6,9 +6,12 @@ import { World } from '../src/sim.ts';
 import { TeamMatch } from '../src/teams.ts';
 import { ability } from './helpers.ts';
 import { ships, still, byId, duel, run, hold, weightless, withAbility } from './arena.ts';
-import type { Drone } from '../src/sim.ts';
-import { angleOf, fromDegrees, normAngle, QUARTER_TURN, radians, within } from '../src/angles.ts';
-import { aimAgainstDrift } from '../src/motion.ts';
+import type { Drone, Ship } from '../src/sim.ts';
+import { damage } from '../src/sim/damage.ts';
+import { statMultiplier } from '../src/sim/ships.ts';
+import { hashWorld, loadWorld, saveWorld } from '../src/netstate.ts';
+import { angleOf, fromDegrees, normAngle, QUARTER_TURN, radians, toDegrees, within } from '../src/angles.ts';
+import { aimAgainstDrift, courseOf } from '../src/motion.ts';
 import { cos, sin } from '../src/trig.ts';
 
 test('summoned fighters appear and respect maxActive', () => {
@@ -40,18 +43,18 @@ test('a maxActive of 0 is no limit', () => {
 test('a drone sent to replace a lost one goes to its side', () => {
   const { w, s } = duel('bastion_carrier', 'iron_swarm');
   const launch = () => { s.energy = 99; s.cd.secondary = 0; s.crew = s.crewMax; assert.ok(w.useAbility(s, 'secondary')); };
-  const sides = () => w.drones.map((d) => d.side).sort();
+  const sides = () => w.drones.map((d) => d.orbitWay).sort();
   launch(); launch();
   for (const lost of [-1, -1, 1]) {
-    w.drones.splice(w.drones.findIndex((d) => d.side === lost), 1);
+    w.drones.splice(w.drones.findIndex((d) => d.orbitWay === lost), 1);
     launch();
     assert.deepEqual(sides(), [-1, -1, 1, 1]);
   }
   // Those on their way home don't count.
-  w.drones.splice(0, 4, ...w.drones.filter((d) => d.side > 0));
+  w.drones.splice(0, 4, ...w.drones.filter((d) => d.orbitWay > 0));
   for (const d of w.drones) d.returning = true;
   launch();
-  assert.deepEqual(w.drones.slice(2).map((d) => d.side).sort(), [-1, 1]);
+  assert.deepEqual(w.drones.slice(2).map((d) => d.orbitWay).sort(), [-1, 1]);
 });
 
 test('spore swarmers fly into the enemy and burst', () => {
@@ -254,7 +257,7 @@ test('a drone without a crew from the ship is gone when its time is up', () => {
   t.x = 2000; // too far for the swarm to reach
   w.step([{ secondary: true }]);
   const life = ability(s.cfg, 'secondary', 'summon').droneLifetime;
-  hold(w, life - 0.2, [{}], ...w.drones);
+  hold(w, life - 0.2, [{}], s, ...w.drones);
   assert.ok(w.drones.length > 0, 'still flying');
   run(w, 0.4);
   assert.equal(w.drones.length, 0);
@@ -341,7 +344,7 @@ test('a drone on its way home flies round the planet rather than into it', () =>
     for (const d of w.drones) {
       w.arena.place(d, body.x + body.r + 150, body.y + across);
       d.returning = true;
-      d.vx = -d.ab.speed;
+      d.vx = -d.ab.speed; d.vy = 0;
     }
     hold(w, 6, [{}], s, t);
     assert.equal(s.crew, s.crewMax, `${id}, ${across} to the side: everyone is home`);
@@ -355,7 +358,7 @@ test('a drone comes home to a ship right beside the planet', () => {
     w.arena.placeFrom(s, body, fromDegrees(place), body.r + s.r + 1);
     t.x = 1500; t.y = 1000;
     w.useAbility(s, 'secondary');
-    for (const d of w.drones) { w.arena.place(d, body.x + body.r + 300, body.y); d.returning = true; d.vx = -d.ab.speed; }
+    for (const d of w.drones) { w.arena.place(d, body.x + body.r + 300, body.y); d.returning = true; d.vx = -d.ab.speed; d.vy = 0; }
     hold(w, 8, [{}], s, t);
     assert.equal(s.crew, s.crewMax, `ship at ${place} degrees`);
   }
@@ -445,4 +448,113 @@ test('a fighter holds its fire while its bolt would fall short', () => {
   assert.equal(fires(260, 215, 0), true, 'the edge of the ship is in reach, though its middle is not');
   assert.deepEqual([fires(260, 150, 250), fires(260, 180, 0)], [false, true], 'and it from the fighter');
   assert.equal(fires(550, 150, 0), false, 'a fast fighter');
+});
+
+test('drones leave by the sides of their ship in turn, or beside its nose, set off that way, and find the enemy', () => {
+  const ways = { mire_leech: [180], bastion_carrier: [90, -90], ravager_hulk: [90, -90], hive_kraken: [90, -90, 180], shard_lattice: [0] };
+  for (const [id, sides] of Object.entries(ways)) for (const facing of [0, 90, 180, 270]) {
+    const { w, s, t } = duel(id, 'talon_interceptor', { rules: weightless });
+    s.y = 1100;
+    s.angle = fromDegrees(facing);
+    w.arena.placeFrom(t, s, s.angle, 300);
+    s.energy = 99;
+    assert.ok(w.useAbility(s, 'secondary'));
+    assert.deepEqual(w.drones.map((d) => (Math.round(toDegrees(normAngle(courseOf(d) - s.angle))) + 360) % 360), sides.map((a) => (a + 360) % 360), `${id} facing ${facing}`);
+    for (const d of w.drones) assert.ok(w.arena.dx(s, d) * d.vx + w.arena.dy(s, d) * d.vy > 0, `${id} facing ${facing}: on that side of it`);
+    const crew = t.crew, landed = () => t.limpets || t.crew < crew || w.drones.some((d) => d.attached);
+    for (let i = 0; i < 4 / w.dt && !landed(); i++) w.step([{}, {}]);
+    assert.ok(landed(), `${id} facing ${facing} gets there`);
+  }
+});
+
+test('drones launched one by one take turns at the sides, and more than there are sides leave next to each other', () => {
+  const [one, five] = [1, 5].map((count) => duel('mire_leech', 'talon_interceptor', { rules: weightless, aCfg: withAbility('ravager_hulk', 'secondary', { count, maxActive: 5 }) }));
+  for (let i = 0; i < 3; i++) { one.s.energy = 99; one.s.cd.secondary = 0; assert.ok(one.w.useAbility(one.s, 'secondary')); }
+  assert.deepEqual(one.w.drones.map((d) => Math.sign(d.vy)), [1, -1, 1]);
+  five.s.energy = 99;
+  assert.ok(five.w.useAbility(five.s, 'secondary'));
+  const ds = five.w.drones;
+  assert.equal(ds.length, 5);
+  ds.forEach((d, i) => ds.slice(0, i).forEach((e) => assert.ok(five.w.arena.distance(d, e) >= d.r + e.r)));
+});
+
+test('boarders that let go of a ship at rest set off away from its hull', () => {
+  const { w, s, t } = duel('ravager_hulk', 'dominion_wedge', { rules: weightless });
+  s.y = t.y = 1100;
+  w.arena.placeFrom(t, s, radians(0), 500);
+  s.energy = 99;
+  assert.ok(w.useAbility(s, 'secondary'));
+  const [d] = w.drones;
+  for (let i = 0; i < 20 / w.dt && !d.returning; i++) { Object.assign(t, { vx: 0, vy: 0 }); w.step([{}, {}]); }
+  assert.ok(d.returning && d.alive);
+  const off = w.arena.distance(t, d);
+  run(w, 0.1);
+  assert.ok(w.arena.distance(t, d) > off + 10, `${w.arena.distance(t, d)}, from ${off}`);
+});
+
+/** A Leech whose limpets are put right beside the enemy, `n` of them one after another, and where they are on it then. */
+function clamp(n: number, setup: (t: Ship) => void = () => {}) {
+  const { w, s, t } = duel('mire_leech', 'dominion_wedge', { rules: weightless });
+  setup(t);
+  for (let i = 0; i < n; i++) {
+    Object.assign(s, { energy: 22 }); s.cd.secondary = 0;
+    assert.ok(w.useAbility(s, 'secondary'));
+    Object.assign(w.drones.at(-1)!, { x: t.x - t.r, y: t.y });
+    w.step([{}, {}]);
+  }
+  return { w, s, t };
+}
+
+test('a limpet flies to the enemy and clamps on, harming no crew', () => {
+  const { w, s, t } = duel('mire_leech', 'dominion_wedge', { rules: weightless });
+  t.x = 700;
+  w.step([{ secondary: true }]);
+  hold(w, 4, [{}], s, t);
+  assert.deepEqual([t.limpets?.length, w.drones.length, t.crew, s.limpets], [1, 0, t.cfg.crew, undefined]);
+});
+
+test('each limpet takes a share of what is left of the turning, thrust and top speed, for as long as the ship lasts, whatever becomes of the Leech', () => {
+  const { limpet } = ability(byId('mire_leech'), 'secondary', 'summon');
+  for (const n of [1, 3]) {
+    const { w, s, t } = clamp(n), free = clamp(0);
+    s.crew = 1;
+    damage(w, s, 5, s.x, s.y);
+    assert.equal(s.alive, false);
+    const flown = ({ w, t }: { w: World; t: Ship }, key: string) => { t.angle = radians(0); t.vx = t.vy = 0; w.step([{}, { [key]: true }]); return key === 'left' ? t.angle : t.vx; };
+    for (const [key, each] of [['left', limpet!.turnMultiplier], ['thrust', limpet!.thrustMultiplier]] as const) {
+      const share = flown({ w, t }, key) / flown(free, key);
+      assert.ok(Math.abs(share - each ** n) < 1e-6, `${key} with ${n}: ${share}`);
+    }
+    assert.ok(Math.abs(statMultiplier(t, 'maxSpeedMultiplier') - limpet!.maxSpeedMultiplier ** n) < 1e-9);
+    assert.equal(statMultiplier(t, 'damageMultiplier'), 1);
+    assert.equal(t.limpets!.length, n);
+  }
+});
+
+test('a hull has room for only so many limpets, and a shield throws them off', () => {
+  const { most } = ability(byId('mire_leech'), 'secondary', 'summon').limpet!, full = clamp(most + 2);
+  assert.deepEqual([full.t.limpets!.length, full.w.drones.length], [most, 0]);
+  const shielded = clamp(1, (t) => { t.shield = 5; });
+  assert.deepEqual([shielded.t.limpets, shielded.w.drones.length], [undefined, 0]);
+});
+
+test('limpets keep their place on a hull that turns, and are in a saved world and its fingerprint', () => {
+  const { w, t } = clamp(1, (s) => { s.angle = radians(Math.PI / 2); }); // hit in its right side, seen from its nose up
+  const [on] = t.limpets!;
+  assert.ok(Math.abs(on.x) < 5 && on.y > t.r / 2, `${on.x}, ${on.y}`);
+  const copy = new World(weightless, w.ships.map((s) => s.cfg), { seed: 2 });
+  loadWorld(copy, JSON.parse(JSON.stringify(saveWorld(w))));
+  assert.deepEqual(copy.ships[1].limpets, t.limpets);
+  assert.equal(hashWorld(copy), hashWorld(w));
+  copy.ships[1].limpets = [];
+  assert.notEqual(hashWorld(copy), hashWorld(w));
+});
+
+test('a limpet an effector turns goes for the ship that sent it', () => {
+  const { w, s, t } = duel('mire_leech', 'polite_disagreement', { rules: weightless });
+  w.step([{ secondary: true }]);
+  const [d] = w.drones;
+  Object.assign(d, { owner: t, launcher: s, x: s.x + s.r, y: s.y });
+  w.step([{}, {}]);
+  assert.deepEqual([s.limpets?.length, s.limpets?.[0].player, s.limpets?.[0].hull], [1, 1, s.cfg.model.color]);
 });

@@ -335,7 +335,7 @@ import { execFileSync } from 'node:child_process';
 const state = ${JSON.stringify(state)}, git = (...a) => execFileSync('git', ['--git-dir', ${JSON.stringify(r.origin)}, ...a], { encoding: 'utf8' }).trim();
 export default (args) => {
   const s = JSON.parse(fs.readFileSync(state, 'utf8'));
-  const url = args.find((a) => a.startsWith('repos/')).replace('repos/sskirby/kirby-melee/', ''), x = args.indexOf('-X'), method = x < 0 ? 'GET' : args[x + 1];
+  const url = args.find((a) => a.startsWith('repos/')).replace('repos/{owner}/{repo}/', ''), x = args.indexOf('-X'), method = x < 0 ? 'GET' : args[x + 1];
   const fields = Object.fromEntries(args.flatMap((a, i) => args[i - 1] === '-f' ? [[a.slice(0, a.indexOf('=')), a.slice(a.indexOf('=') + 1)]] : []));
   const head = fs.readFileSync(${JSON.stringify(path.join(r.origin, 'refs/heads/flak'))}, 'utf8').trim(), first = ${JSON.stringify(r.head)}, now = new Date().toISOString(), us = 'OWNER';
   const check = (id, name, conclusion) => ({ id, name, status: 'completed', conclusion, html_url: '' });
@@ -344,7 +344,7 @@ export default (args) => {
     let pull = {};
     ${hook}
     if (url === 'pulls/7' && method === 'PATCH') { s.body = fields.body; return {}; }
-    if (url === 'pulls/7') return { number: 7, title: 'Flak', state: 'open', draft: false, merged: false, mergeable_state: 'clean', body: s.body, author_association: us, head: { sha: head, ref: 'flak', repo: { full_name: 'sskirby/kirby-melee' } }, base: { ref: 'main' }, ...pull };
+    if (url === 'pulls/7') return { number: 7, title: 'Flak', state: 'open', draft: false, merged: false, mergeable_state: 'clean', body: s.body, author_association: us, head: { sha: head, ref: 'flak', repo: { full_name: 'sskirby/any-name' } }, base: { ref: 'main', repo: { full_name: 'sskirby/any-name' } }, ...pull };
     if (url.startsWith('commits/') && !url.slice(8).includes('/')) return { commit: { message: git('log', '-1', '--format=%B', url.slice(8)) }, parents: git('log', '-1', '--format=%P', url.slice(8)).split(' ').map((sha) => ({ sha })) };
     if (url.startsWith('pulls/7/reviews')) return [{ body: 'Adversarial review: fine', author_association: us }];
     if (url.startsWith('pulls/7/files')) return [{ filename: 'src/ai.ts' }];
@@ -457,7 +457,7 @@ if (url === 'pulls/7/merge' && s.comments.some((c) => c.id === 6)) fail('merged 
 test('merge stops if the PR is closed, pushed to, made a draft or sent elsewhere while it waits', async (t) => {
   const changes: [RegExp, string][] = [
     [/is closed/, "pull = { state: 'closed' }"], [/is a draft/, 'pull = { draft: true }'], [/goes into other, not main/, "pull = { base: { ref: 'other' } }"],
-    [/got a new commit/, "pull = { head: { sha: 'c'.repeat(40), ref: 'flak', repo: { full_name: 'sskirby/kirby-melee' } } }"],
+    [/got a new commit/, "pull = { head: { sha: 'c'.repeat(40), ref: 'flak', repo: { full_name: 'sskirby/any-name' } } }"],
   ];
   for (const when of ['s.comments.length', 'head !== first']) {
     await Promise.all(changes.map(async ([why, change]) => {

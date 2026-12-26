@@ -8,6 +8,7 @@
 // src/audio.ts by `mise run docs` (tools/config-schemas.ts). This is a small checker for
 // the part of JSON Schema they use, rather than a library, for errors a player can act on.
 
+import campaign from '../schemas/campaign.json' with { type: 'json' };
 import controls from '../schemas/controls.json' with { type: 'json' };
 import game from '../schemas/game.json' with { type: 'json' };
 import gauntlet from '../schemas/gauntlet.json' with { type: 'json' };
@@ -43,14 +44,14 @@ export interface Schema {
   pattern?: string;
 }
 
-const SCHEMAS = { controls, game, gauntlet, net, ship, shipList, sound, teams } as unknown as Record<ConfigFileKind, Schema>;
-export type ConfigFileKind = 'controls' | 'game' | 'gauntlet' | 'net' | 'ship' | 'shipList' | 'sound' | 'teams';
+const SCHEMAS = { campaign, controls, game, gauntlet, net, ship, shipList, sound, teams } as unknown as Record<ConfigFileKind, Schema>;
+export type ConfigFileKind = 'campaign' | 'controls' | 'game' | 'gauntlet' | 'net' | 'ship' | 'shipList' | 'sound' | 'teams';
 
 /** Which kind of config file is at this path, if any. */
 export function kindOf(path: string): ConfigFileKind | undefined {
   const [, folder, name] = /^config\/(ships\/)?([\w-]+)\.json$/.exec(path) ?? [];
   if (folder) return name === 'index' ? 'shipList' : 'ship';
-  return (['controls', 'game', 'gauntlet', 'net', 'sound', 'teams'] as const).find((kind) => kind === name);
+  return (['campaign', 'controls', 'game', 'gauntlet', 'net', 'sound', 'teams'] as const).find((kind) => kind === name);
 }
 
 /** What a string of each of these types should look like, for the error message. */
@@ -240,12 +241,45 @@ export function fillIn(kind: ConfigFileKind, value: unknown, shipped: unknown): 
   return fill(value, shipped, root);
 }
 
-/** Follow a $ref to what it stands for, and the name of its type. */
-function resolve(schema: Schema, root: Schema): { schema: Schema; name?: string } {
+/** `value` with the transparency taken off its colours (#rgba, #rrggbbaa): what is drawn from them is solid, and three.js draws such a colour white. */
+export function solidColors<T>(kind: ConfigFileKind, value: T): T {
+  const root = SCHEMAS[kind];
+  const solid = (v: unknown, from: Schema): unknown => {
+    const { schema: s, name } = resolve(from, root);
+    if (s.anyOf) { const choice = pick(v, s.anyOf, root); return choice ? solid(v, choice) : v; }
+    if (name === 'Color' && typeof v === 'string') return v.length === 5 ? v.slice(0, 4) : v.slice(0, 7);
+    if (Array.isArray(v)) return s.items ? v.map((x) => solid(x, s.items!)) : v;
+    if (!isObj(v)) return v;
+    return Object.fromEntries(Object.entries(v).map(([key, x]) => {
+      const inside = s.properties && Object.hasOwn(s.properties, key) ? s.properties[key] : undefined;
+      return [key, inside ? solid(x, inside) : x];
+    }));
+  };
+  return solid(value, root) as T;
+}
+
+/** What `resolve` found, by the root and the schema: the same few are asked for again and again as the config is read. */
+const resolved = new WeakMap<Schema, WeakMap<Schema, Resolved>>();
+interface Resolved { readonly schema: Schema; readonly name?: string }
+
+/** What a $ref stands for (`follow`). */
+function resolve(schema: Schema, root: Schema): Resolved {
+  let known = resolved.get(root);
+  if (!known) resolved.set(root, known = new WeakMap());
+  let found = known.get(schema);
+  if (!found) known.set(schema, found = follow(schema, root));
+  return found;
+}
+
+/** Follow a $ref to what it stands for, within any narrower limits set beside it, and the name of its type. */
+function follow(schema: Schema, root: Schema): Resolved {
   let name: string | undefined;
   while (schema.$ref) {
     name ??= schema.$ref.replace('#/definitions/', '');
-    schema = root.definitions![schema.$ref.replace('#/definitions/', '')];
+    const { $ref, minimum, maximum, exclusiveMinimum, exclusiveMaximum } = schema;
+    schema = root.definitions![$ref.replace('#/definitions/', '')];
+    const limits = Object.entries({ minimum, maximum, exclusiveMinimum, exclusiveMaximum }).filter(([, limit]) => limit !== undefined);
+    if (limits.length) schema = { ...schema, ...Object.fromEntries(limits) };
   }
   return { schema, name };
 }

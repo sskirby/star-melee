@@ -19,7 +19,7 @@ const require = createRequire(import.meta.url);
 const { chromium }: typeof import('@playwright/test') = require('playwright');
 
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
-const out = path.resolve(process.argv[2] ?? 'kirby-melee-reel.mp4');
+const out = path.resolve(process.argv[2] ?? 'star-melee-reel.mp4');
 const FPS = 30;
 const SIZE = { width: 1280, height: 720 };
 const MAX_MATCH_SECONDS = 30;
@@ -31,7 +31,7 @@ const MATCHES = [
   { ships: ['talon_interceptor', 'kharr_raptor'], seed: 3, caption: 'Seeker torpedoes vs. a cloaking raptor' },
   { ships: ['dominion_wedge', 'starwing_brawler'], seed: 2, caption: 'Tractor beam and broadsides vs. a nimble brawler' },
   { ships: ['umbral_weaver', 'veiled_crescent'], seed: 6, caption: 'Sweeping beams and phase shifts vs. a charged neutron lance' },
-  { ships: ['bastion_carrier', 'mire_leech'], seed: 2, caption: 'Strike fighters and flak vs. crew-stealing tendrils and spore mines' },
+  { ships: ['bastion_carrier', 'mire_leech'], seed: 2, caption: 'Strike fighters and flak vs. crew-stealing tendrils and limpets' },
   { ships: ['shard_lattice', 'chrome_raider'], seed: 5, caption: 'Burst crystals and leech drones vs. a jump-drive raider' },
   { ships: ['concord_explorer', 'iron_swarm'], seed: 4, caption: 'Deflector pulse vs. afterburners' },
 ];

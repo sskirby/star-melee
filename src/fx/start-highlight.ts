@@ -1,6 +1,6 @@
 // The player-colour ring at the start of a duel: it starts out wide around the
 // ship and shrinks onto it, trailing fading copies of itself, so each player can
-// find their own ship among the stars before the fighting starts.
+// find their own ship among the stars before the fighting starts. The orange team's is a diamond (src/fx/ring-shape.ts).
 
 import { plane, type FxMesh } from './shaders.ts';
 import { clamp01, rampDown } from '../curves.ts';
@@ -21,11 +21,12 @@ const THICKNESS = 0.015;
 
 /**
  * In quad units (-1..1 = START_RADIUS): `uK` is how far through the effect it
- * is, `uEnd` the plain ring's radius and `uW` its half-thickness. The ring and
+ * is, `uEnd` the plain ring's radius and `uW` its half-thickness (a diamond's at its corners, if `uDiamond` is 1). The ring and
  * each copy close along the same curve, fast at first and settling gently,
  * each a little later and fainter than the one before.
  */
 const BODY = /* glsl */ `
+  r = mix(r, abs(p.x) + abs(p.y), uDiamond);
   if (r > 1.0) discard; // the quad's corners, past the widest ring
   float glow = 0.0;
   for (int i = 0; i <= ${ECHOES}; i++) {
@@ -49,20 +50,21 @@ export class StartHighlight {
   /**
    * `ringRadius` and `ringWidth` are the plain player ring's middle radius and
    * thickness in world units, where this one ends; `scale` is how many world
-   * units one unit of the mesh's parent is.
+   * units one unit of the mesh's parent is. A `diamond`'s are measured to its corners.
    */
-  constructor(color: Color, seconds: number, ringRadius: number, ringWidth: number, scale: number) {
+  constructor(color: Color, seconds: number, ringRadius: number, ringWidth: number, scale: number, diamond: boolean) {
     this.seconds = seconds;
-    this.mesh = plane(BODY, color, { uEnd: { value: ringRadius / START_RADIUS }, uW: { value: ringWidth / 2 / START_RADIUS } });
+    this.mesh = plane(BODY, color, { uEnd: { value: ringRadius / START_RADIUS }, uW: { value: ringWidth / 2 / START_RADIUS }, uDiamond: { value: diamond ? 1 : 0 } });
     this.mesh.scale.setScalar(START_RADIUS / scale);
     this.mesh.position.z = -0.4;
   }
 
-  /** Pose it for `time` seconds into the duel; it is hidden once it is over, and while `shown` is false (a cloaked ship). */
-  update(time: number, shown: boolean): void {
+  /** Pose it for `time` seconds after the ships came up; it is hidden once it is over, and while `shown` is false (a cloaked ship). `angle` is the ship's. */
+  update(time: number, shown: boolean, angle: number): void {
     const k = time / this.seconds;
     this.mesh.visible = shown && k < 1;
     if (!this.mesh.visible) return;
+    this.mesh.rotation.z = -angle;
     this.mesh.material.uniforms.uK.value = k;
     this.mesh.material.uniforms.uAlpha.value = clamp01(rampDown(k - (1 - FADE), FADE));
   }

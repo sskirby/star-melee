@@ -10,6 +10,7 @@ import { FULL_TURN, HALF_TURN, angularRadius, normAngle, radians, toRadians, tur
 import { Ray } from '../ray.ts';
 import { applyStatus } from './ships.ts';
 import { killDrone } from './drones.ts';
+import { isLoose } from './common.ts';
 import type { World } from '../sim.ts';
 import type { IonJetConfig, SolarFlareConfig } from '../types.ts';
 import type { Body, Hazard, Point } from '../entities.ts';
@@ -112,7 +113,7 @@ function inFlareFront(world: World, h: Hazard, b: Body): boolean {
 function burnUp(world: World, h: Hazard): void {
   const caught = (b: Body) => (h.type === 'flare' ? inFlareFront(world, h, b) : inHazardPath(world, h, b, b.r));
   for (const p of world.projectiles) {
-    if (!p.alive || !p.shootable || !caught(p)) continue;
+    if (!isLoose(p) || !p.shootable || !caught(p)) continue;
     p.alive = false;
     world.emit({ type: 'explosion', x: p.x, y: p.y, size: BURNT_SHOT_SIZE, color: h.color, debris: true, what: 'shot' });
   }

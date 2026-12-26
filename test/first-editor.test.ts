@@ -1,0 +1,116 @@
+// The first time the config editor is opened, when its code is still to be fetched (Game.openEditor in src/main.ts).
+// The editor from then on: test/online-tweaks.test.ts, e2e/editor.spec.ts.
+import { clearReports, errors, logs } from './fakes/reports.ts'; // (first: see there)
+import { beforeEach, test } from 'node:test';
+import assert from 'node:assert/strict';
+import { openGame } from './bare-game.ts';
+import { browser, meet } from './room.ts';
+import { fakeEditor } from './fakes/editor.ts';
+import { loadErrorReporting } from '../src/telemetry.ts';
+import { notDownloaded } from '../src/util.ts';
+import type { ConfigEditorOptions } from '../src/editor.ts';
+
+await loadErrorReporting();
+beforeEach(clearReports);
+
+/** What browsers say of a file that did not come. */
+const OFFLINE = new TypeError('Failed to fetch dynamically imported module: https://example.com/assets/editor-abc.js');
+
+/** A game that has not opened the editor yet. Each time it asks for the code, `come` or `fail` answers the last time. */
+async function unopened() {
+  const p = await openGame(), { game } = p, asked: { come(): Promise<void>; fail(err: Error): Promise<void> }[] = [], made: ConfigEditorOptions[] = [];
+  const answered = () => new Promise<void>((r) => setImmediate(r));
+  game.editor = undefined;
+  const code = { ConfigEditor: function (options: ConfigEditorOptions) { made.push(options); return fakeEditor(options); } } as never;
+  game.loadEditor = () => new Promise((resolve, reject) => asked.push({ come: () => { resolve(code); return answered(); }, fail: (err) => { reject(err); return answered(); } }));
+  return { p, game, asked, made };
+}
+
+test('until the editor has come, the page says so, to screen readers too, and is replaced by it', async () => {
+  const { p, game, asked } = await unopened();
+  game.openEditor();
+  assert.match(p.text('tweaks-loading'), /Loading the config editor/);
+  assert.match(p.text('announcer'), /Loading the config editor/);
+  assert.equal(p.buttons('tweaks-loading').length, 1);
+  await asked[0].come();
+  assert.ok(!p.shows('tweaks-loading'));
+  assert.equal(game.editor!.edits.current, 'config/game.json');
+  game.closeEditor();
+  assert.equal(game.overlay, 'menu');
+  game.openEditor();
+  assert.equal(asked.length, 1, 'fetched once');
+});
+
+test('the player need not wait for it: Esc or Close goes back, and it does not open once it has come', async () => {
+  for (const leave of ['Esc', 'Close']) {
+    const { p, game, asked, made } = await unopened();
+    game.openEditor();
+    if (leave === 'Esc') p.press('Escape'); else game.closeEditor();
+    assert.equal(game.overlay, 'menu');
+    game.openEditor();
+    if (leave === 'Esc') p.press('Escape'); else game.closeEditor();
+    for (const a of asked) await a.come();
+    assert.deepEqual([game.overlay, game.editor!.edits.current], ['menu', null]);
+    assert.equal(made.length, 1, 'one editor, however often it was asked for');
+  }
+});
+
+test('an editor that never comes is told on the menu, with a Reload button, and is not an error of ours', async () => {
+  const { p, game, asked } = await unopened();
+  game.openEditor();
+  await asked[0].fail(OFFLINE);
+  assert.equal(game.overlay, 'menu');
+  assert.match(p.text('toast'), /Could not load the config editor\. .*Reload/);
+  assert.deepEqual([errors.length, logs.map((l) => l.line)], [0, ['The config editor did not load']]);
+});
+
+test('an editor that comes with a bug is reported as an error, and the player is not told to mend it', async () => {
+  const { p, game, asked } = await unopened(), bug = new TypeError("Cannot read properties of null (reading 'boom')");
+  game.openEditor();
+  await asked[0].fail(bug);
+  assert.equal(game.overlay, 'menu');
+  assert.match(p.text('toast'), /Something went wrong in the config editor/);
+  assert.doesNotMatch(p.text('toast'), /connection|Reload/);
+  assert.deepEqual([errors.map((e) => e.err), logs.length], [[bug], 0]);
+  // The same for one that fails as it is built.
+  clearReports();
+  game.loadEditor = async () => ({ ConfigEditor: function () { throw bug; } }) as never;
+  game.openEditor();
+  await new Promise((r) => setImmediate(r));
+  assert.deepEqual([game.overlay, errors.map((e) => e.err)], ['menu', [bug]]);
+});
+
+test('an editor that fails to come after the player went on to a fight leaves the fight alone', async () => {
+  const { p, game, asked } = await unopened();
+  game.openEditor();
+  p.press('Escape');
+  game.startMatch({ ships: ['talon_interceptor', 'bastion_carrier'], humans: [true, true], seed: 1 });
+  await asked[0].fail(OFFLINE);
+  assert.deepEqual([game.state, game.overlay, p.shows('toast')], ['playing', null, false]);
+});
+
+test('an online host whose editor does not come keeps the room: no Reload button', async () => {
+  const { p, game, asked } = await unopened();
+  await meet(game, await browser());
+  game.openEditor();
+  assert.equal(game.overlay, 'tweaks');
+  await asked[0].fail(OFFLINE);
+  assert.ok(game.online);
+  assert.match(p.text('toast'), /after this room, reload the page/);
+  assert.doesNotMatch(p.text('toast'), /Reload/);
+});
+
+test('an editor that comes once the player is in another host\'s game lists the player\'s own ships', async () => {
+  const { p, game, asked, made } = await unopened();
+  game.openEditor();
+  p.press('Escape');
+  await meet(await browser({ 'config/ships/talon_interceptor.json': { crew: 7 } }), game);
+  await asked[0].come();
+  assert.notEqual(game.config, game.ownConfig);
+  assert.equal(made[0].ships, game.ownConfig.ships);
+});
+
+test('a file that did not come is told apart from a bug in it, in each browser', () => {
+  for (const words of [OFFLINE.message, 'error loading dynamically imported module: https://example.com/a.js', 'Importing a module script failed.', "'text/html' is not a valid JavaScript MIME type."]) assert.ok(notDownloaded(new TypeError(words)), words);
+  for (const err of [new TypeError('x is not a function'), new Error('Failed to fetch'), undefined]) assert.ok(!notDownloaded(err));
+});

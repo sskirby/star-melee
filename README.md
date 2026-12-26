@@ -1,6 +1,6 @@
-# Kirby Melee
+# Star Melee
 
-**[Play it in your browser: sskirby.github.io/kirby-melee](https://sskirby.github.io/kirby-melee/)**
+**[Play it in your browser: sskirby.github.io/star-melee](https://sskirby.github.io/star-melee/)**
 
 A browser-based, top-down 3D space duel. Two ships, human or computer controlled,
 fight around a planet in a frictionless arena that wraps at the edges.
@@ -10,7 +10,7 @@ fight around a planet in a frictionless arena that wraps at the edges.
 - Every ship has its own **thrust**, **turn rate**, top speed, mass and two abilities.
 - The **planet** is indestructible and pulls on ships, asteroids and kinetic shots
   (inverse-square gravity). Energy weapons ignore gravity. Inside the dashed ring around it,
-  a ship's engine is stronger and can push it past its top speed, more the closer it gets: dive in and burn to slingshot out.
+  a ship that dives falls faster, and its engine is stronger and can push it past its top speed, more the closer it gets: dive in and burn to slingshot out.
   A ship too deep to climb out gets an arrow showing which way to burn: mostly sideways, to spiral out.
 - **Asteroids** orbit and collide. Shooting one flashes and darkens it; enough damage breaks it into smaller rocks that can be destroyed too. Destroyed rocks come back `asteroids.respawnDelay` seconds later (set `asteroids.respawn` to `false` to keep them gone).
   Each match has 10 to 20 of them, laid out one of two ways: a **belt** (a ring round the
@@ -24,7 +24,7 @@ fight around a planet in a frictionless arena that wraps at the edges.
   solar flare swells on its surface, then erupts and disables every ship its front catches
   (a shield keeps it out). A black hole's ion jets point both ways along a slowly turning axis,
   and push ships, asteroids and kinetic shots away along them. Both burn up the drones they touch, and
-  every shot that can be shot down (homing missiles, mines, nova bombs), whoever's they are, so a pilot
+  every homing missile, mine and nova bomb, whoever's they are, so a pilot
   in trouble can lose them there.
 - **Power-ups** drift in close to the planet, about as far from one ship as from the other: the first about
   10 seconds into a fight, and each one after that 30 seconds after the last is taken or gone. They circle
@@ -40,6 +40,7 @@ fight around a planet in a frictionless arena that wraps at the edges.
   same arena to both players.
 - The camera follows the fight, zooming out as the ships separate.
 - Two humans can share one keyboard; either side can be the computer.
+- Every fight that you fly counts down 3, 2, 1, Go! first, out of your ship (with two at the keyboard, out of both), and again when it goes on after a pause, or once you take over another ship in the campaign. That goes for online matches too, for everyone at once. `countdown` in `config/campaign.json` says for how long: 0 is not at all.
 
 ## Running it
 
@@ -49,7 +50,7 @@ The mise tasks that need packages run `npm ci` for you when `package-lock.json` 
 
 ```sh
 mise run serve      # dev server; or: npm start, or: node tools/serve.ts
-# prints: Kirby Melee (<branch>) at http://localhost:8000/
+# prints: Star Melee (<branch>) at http://localhost:8000/
 ```
 
 `tools/serve.ts` takes the first free port from 8000 up, so each git worktree
@@ -60,14 +61,17 @@ new commits after a `git pull`. To try it on a phone on the same Wi-Fi,
 `mise run serve --lan` also listens on the local network and prints the
 address to open (anyone on that network can reach it while it runs).
 
-`mise run build` writes the finished site to `dist/`: the page, one bundled
-script (three.js included; PeerJS in its own file, fetched the first time you go
-online), the stylesheet, and a plain copy of `config/`. Any static web server can
+`mise run build` writes the finished site to `dist/`: the page, the game's script,
+three.js and React in a file each (which players keep from most releases to the
+next), PeerJS, Sentry and the config editor with its CodeMirror in files of their own
+that are fetched when needed, the stylesheet, and a plain copy of `config/`. Any static web server can
 serve `dist/`; `mise run preview` (or `node tools/serve.ts --built`) builds and
 serves it. Browsers won't load the JSON config from a `file://` page.
 
-three.js and PeerJS come from npm at the exact versions in `package-lock.json`
+All libraries come from npm at the exact versions in `package-lock.json`
 and are bundled into the build, so the game never loads code from a CDN.
+A new version has to have been out for a week before npm installs it here (`.npmrc`), and CI
+checks that (`tools/library-age.ts`), so that a hijacked one is likely to be found first.
 
 `mise run test` and `mise run simulate` match `npm test` and `npm run simulate`.
 `mise run e2e` builds the game and runs the browser UI tests on that build with
@@ -84,23 +88,33 @@ The code is TypeScript. Nothing compiles it to JavaScript files: Node runs the
 both by stripping the types, so `tsc` only checks them. That is why the code
 sticks to syntax that can simply be erased (no `enum` or `namespace`).
 
-### Controls (change them in `config/controls.json`)
+### Controls (each player can change them under **Settings**, **Change keys**)
 
 | | Turn | Thrust | Primary | Special |
 |---|---|---|---|---|
 | Player 1 | A / D | W | F | G |
-| Player 2 | ← / → | ↑ | . | / |
+| Player 2 | J / L | I | ; | ' |
 
-In the ship picker each player uses their own keys: thrust (W / ↑) or left moves up
-the list, down (S / ↓) or right moves down, and special toggles human/computer. Holding an up or down key repeats it, at your system's key-repeat delay and rate.
+Both players fly with the left hand and fire with the right. The Keys page has two other layouts: **With number pad** (player 2 has the arrows, and 1 and 2 on the number pad)
+and **Custom**, for which you click a key and press another. It draws the keys on a keyboard, and they are remembered between visits. Keys keep their places on every
+keyboard and are named after what is printed on them: Chrome and Edge know that by themselves, and elsewhere you can pick AZERTY or QWERTZ. The arrows also move the highlight in the pause menu, among a lone player's upgrades in the gauntlet and on the campaign's map.
+
+In the ship picker each player uses their own keys: thrust (W / I) or left moves up
+the list, down (S / K) or right moves down, and special switches between human and computer (and for player 2 in a duel, a target). In a melee, whose seats have buttons, it switches sides if there are two teams. Holding an up or down key repeats it, at your system's key-repeat delay and rate.
 Enter starts the match.
 Each ship list sorts by score or name, and its filter box finds ships by name, role or ability (Enter picks the first one found).
 The picked ship's stat card stands beside its player's column, in one narrow column of its own in a smaller window. In a window less than 960 px wide, point at a ship for its card. On a touch screen, tap one.
-T switches the menu between a single **Duel**, a **Team battle** and the **Gauntlet** (`mode` in `controls.json`).
+T switches the menu between a single **Duel**, a **Team battle**, a **Melee**, the **Gauntlet** and the **Campaign** (the campaign isn't played online; `mode` in `controls.json`).
 Tab moves between the buttons outside a fight, and Enter or Space presses the one it is on.
 Each computer player has its own **Skill**: Easy, Normal or Hard. `ai.skillLevels` in `config/game.json` says what they do.
-The menu remembers its settings between visits: the mode, hazards, and each player's ship, budget, human or computer, skill, and how their ship list is sorted.
-**How to play** on the menu opens a screen with the basics; it is pointed out on a browser's first visit.
+The menu remembers its settings between visits: the mode, hazards, and each player's ship, budget, human, computer or target, skill, and how their ship list is sorted.
+**Target**, beside Human and Computer for player 2 in a duel, is for practising: it drifts and never shoots, and when it is destroyed
+another comes through a gate, as you do if you lose your own ship. N and B, or the buttons on the screen, change to the next ship of your list and the one before. Quit to menu on the pause screen (Esc) leaves.
+**Settings**, the gear beside the speaker in the corner or F10 (`settings` in `controls.json`), is there on every screen but a fight. It opens a page with what each player sets for themselves
+and nobody else's game notices: your name, your keys, the volume, camera shake (off to start with if your system asks for reduced motion), how finely to draw (**Detail**: Auto is
+high on computers and low on phones and tablets), the frame rate in a fight, the arcs of crew and energy around ships, the rings showing gravity, the arrow out of deep gravity, and the jokes about crashes.
+They are remembered between visits. `?quality=low`, `?quality=high` and `?fps` in the address set the detail and the frame rate for one visit.
+**How to play**, in the top left corner of the menu and the pause screen, opens a screen with the keys and the basics; the menu points it out on a browser's first visit.
 Esc pauses; in the pause menu either player's up / down keys pick Resume or Quit to menu
 and Enter confirms. A local match that someone is flying in also pauses by itself when you
 switch to another window or tab, or turn a phone upright. Between the duels of a team battle that stops the
@@ -108,10 +122,8 @@ countdown to the next one, as does tapping Esc; holding Esc for a second leaves.
 paused, but holding Esc leaves there too.) Enter rematches, and the result
 screen keeps score from match to match. The count is kept when a player
 changes ships, and starts again with a match in which one has switched between human and computer, or once someone joins you online. M toggles sound (`mute` in `controls.json`). The
-speaker button in the corner shows a volume slider while the mouse is over it, also on the pause screen. The pause screen
-turns **Camera shake** on or off; it starts off if your system asks for reduced motion. All of these
-are remembered between visits. Some keyboards can't register many keys at once
-(ghosting); if one player's keys stop responding, try different bindings.
+speaker button in the corner shows a volume slider while the mouse is over it, also on the pause screen. Some keyboards can't register many keys at once
+(ghosting); if one player's keys stop responding, try another layout, or a second keyboard for player 2.
 
 **Watch replay** on the result screen (or R, `replay` in `controls.json`) shows the last seconds of the fight again (`match.replaySeconds` in
 `config/game.json`, 10 to start with), and dragging
@@ -131,12 +143,14 @@ a time, like the computer pilot), so it can't turn a ship faster, and online
 play and replays are unchanged; what it adds is exact aim, to make up for a
 small screen and thumbs covering it. Holding an ability button repeats it like
 holding its key. The stick flies the first human player (online: your ship),
-so one phone is one player.
+so one phone is one player: choosing Human for one player makes the other a
+computer. Two people can share a tablet that has a keyboard: press any key on it, and both
+can be human.
 
 Play with the phone held sideways. The first tap asks for full screen where
 the browser allows it (Android, iPads), and a button on the menu and the pause screen asks
-again after you leave it; on an iPhone, Share → Add to Home Screen opens
-it full screen. On a phone the menu leaves out the config editor, which needs a bigger screen, and on most phones the ship lists' sort and filter box too.
+again after you leave it; on an iPhone, Share → Add to Home Screen
+(in Safari 26 and later, Share is usually behind the ••• button) opens it full screen. On a phone the menu leaves out the config editor, which needs a bigger screen, and on most phones the ship lists' sort and filter box too.
 The controls show after a touch and hide again when a key is
 pressed, so a laptop with a touch screen keeps the keyboard.
 
@@ -197,9 +211,10 @@ file does (the config editor shows the same note for the field under the cursor)
   pilot, the roasts on the result screen, and how it all looks (`render`). `variety` rolls
   each match's central body, asteroid colours and sky from its seed, and `hazardMultipliers`
   sets what the menu's Hazards switch (low, normal, high) multiplies.
-- `config/controls.json`: key bindings (`KeyboardEvent.code` names), including `pause`, `mute` and `mode`.
+- `config/controls.json`: the keys players have until they pick others (`KeyboardEvent.code` names), including `pause`, `mute` and `mode`. It isn't among the tweaks.
 - `config/teams.json`: team battle budgets and rules (see [Team battles](#team-battles)).
 - `config/gauntlet.json`: the gauntlet's fights, upgrades and points (see [Gauntlet](#gauntlet)).
+- `config/campaign.json`: the campaign's map, places, flagship and what things cost. (See [Campaign](#campaign).)
 - `config/sound.json`: sound effects (see [Sound](#sound)).
 - `config/ships/index.json`: which ships appear in the picker.
 - `config/ships/<id>.json`: one file per ship.
@@ -207,7 +222,7 @@ file does (the config editor shows the same note for the field under the cursor)
 Any field you leave out of a ship falls back to a default (all but `id` and `name`).
 
 In a built copy, a setting the game needs that another file leaves out is as the game shipped
-with it, and so is all of `net.json`, `sound.json`, `teams.json` or `gauntlet.json` if you delete that file (for
+with it, and so is all of `net.json`, `sound.json`, `teams.json`, `gauntlet.json` or `campaign.json` if you delete that file (for
 a silent mod, set `enabled` to `false` in `sound.json`). In a checkout, the files in `config/`
 are themselves the defaults, so keep every file and setting there.
 
@@ -299,8 +314,9 @@ Pick **Team battle** at the top of the menu (or press T). Each player sets a
 it. There is no set team size: it follows from the budget, about one ship per 20 points
 (scores run 14 to 28), so 100 points gives 5 ships as a rule, sometimes 4. A team can hold the same ship
 twice, but never with fewer than 3 other ships between the copies. Budgets are per player, so a stronger player can take a smaller one as a handicap.
-In the picker, thrust (W / ↑) raises your budget, down (S / ↓) lowers it, left or right
-draws a new team.
+Click the ships you want to keep (on a touch screen, tap Keep on them), and New team redraws only the others.
+With the keys, thrust (W / I) and down (S / K) move over your ships, fire (F / .) keeps the one you
+are on, and left or right draws a new team. Go up from the first ship to your budget, which left lowers and right raises.
 
 The teams fight one duel at a time, in the order shown. The winner stays in with the
 crew it has left (crew still out in crewed drones counts as aboard) and faces the other
@@ -313,29 +329,122 @@ host's simulation decides how each duel ended.
 
 Every `config/teams.json` setting is in [docs/config-reference.md](docs/config-reference.md#configteamsjson).
 
+## Melee
+
+A match in which two to four players all fight at once. Pick **Melee** at the top of the menu.
+
+At one keyboard it is you, one other person at most (**Add player 2**) and computer pilots in the other seats (**Add computer**).
+On a phone or tablet it is you against computers.
+
+Online any player can pick it once someone has joined. The first three people to join have a seat beside the host, and whoever comes after them watches until one is free.
+The host can give an open seat to a computer pilot with **Add computer**, which makes room again for a person who comes.
+
+Everyone gets a random team that fits a budget (`meleeBudget` in `config/teams.json`, 60 to start with), and keeps or
+redraws ships as in a team battle. Any player can change the mode, and online only the host the budgets and the hazards. An online match starts once everyone is ready.
+When a ship is lost, its player's next one comes in through a gate, and the last player with ships left wins.
+
+**Sides** at the top of the menu makes it a fight of **Two teams**, in any split, instead of a **Free for all**. Each team has one
+list of ships and one budget, the same for both whatever their sizes: `meleeBudget` for each player of the larger team, or what you set by hand.
+Each player starts in one of the first ships, and whoever loses theirs flies the next one that nobody has flown. The last team with ships left wins.
+Shots go through partners, but a hard bump still hurts. The blue team starts on the left and its ships have round rings, the orange team starts on the right and has diamonds
+(`render.teamColors`, `match.teamStartPositions`). The special key, or ⇄, takes a player over to the other team. Online everyone changes their own side and may draw or keep
+their team's ships, and the host moves the computers.
+
+In a melee of three or four, your camera shows everyone up to a limit (`render.camera.maxViewHeight`). Past that it stays with your own ship, and arrows at the edge
+point to the others. Two people at one screen, and whoever is out of ships, or watches, see everyone.
+
+An online match never waits for a guest. The computer flies for whoever loses the connection or has the game out of sight, until they are
+back: whoever reloads the page gets the same ships again with the same link. Those who are still gone at the end lose their seat.
+Esc pauses for everyone, as does the host's game going out of sight.
+
 ## Gauntlet
 
 Pick **Gauntlet** at the top of the menu. One player flies one ship against a line of eight computer ships, each
 harder than the last: at first light ships with easy pilots, at the end the strongest ships with hard ones, and more
 hazards. The crew you have left goes on to the next fight, and a fifth of the full crew comes back
-after each win. Then you pick one of three: a repair, or an upgrade that lasts for the whole run. When your ship is lost the
+after each win. Then you pick one of three: a repair, or an upgrade that lasts for the whole run. Most make the ship better at something; five change how it plays:
+a cheaper main gun that swings from side to side, shots that bounce off rocks at the enemy, mines, burning exhaust, and a ram on the nose. When your ship is lost the
 run is over, even if it takes the other one along.
 
 A win is worth 100 points against an easy pilot, 200 against a normal one and 300 against a hard one, times the
 opponent's balance score over your ship's (without its upgrades), and up to half as much again for the crew you
 have left. The menu lists the best ten runs played in this browser; press one to see the upgrades and repairs picked in it. Runs with tweaked rules or ships are not kept.
 
-**Leaderboard**, next to that list, has the best hundred runs of all players. When a run with at least one win ends, type a name on
-the result screen and press **Send to the leaderboard**. Everyone sees the name. GitHub plays the run again from its keys, and lists it if that comes to
-the same points, usually within half an hour ([how it works](leaderboard/README.md)). Only runs on the live site can be sent, and one you leave halfway can't.
+**Today's run**, above the ship list, is the same for everyone: the ship, the opponents and the upgrades on offer. A new one comes every day at midnight in Toronto
+(05:00 UTC). Fly it as often as you like. It has a leaderboard of its own with each player's best run, and the arrows above it lead to the six days before.
+
+**Leaderboard**, next to that list, has the best hundred runs of all players. When a run with at least one win ends, it is
+sent by itself under your name, which everyone sees. Without a name, the result screen asks for one first: type it and press **Send to the leaderboard**.
+A run you don't send is kept in the browser for a week, and goes under the name you give later, above the leaderboard or before your next run.
+Change or clear the name above the leaderboard (it is the one you have in online play too). GitHub plays the run again from its keys, and lists it if that comes to
+the same points, usually within a few minutes ([how it works](leaderboard/README.md)). Only runs on the live site can be sent, and one you leave halfway can't.
 Below the leaderboard it says how many runs were sent from that browser: hold **Delete my runs** for a second to erase them. Once the browser's data is cleared, or on another device, the button can't find them.
 
+**Two players** can fly it side by side at one keyboard: press **Two** at the top of the menu, or player 2's special key. Eight pairs of computer ships come,
+both ships of a pair from the scores of that fight, or the nearest if those ships have all come. Each player keeps their own crew and picks their own repairs and upgrades: between fights each chooses with their own up and
+down keys and settles it with their fire key, and the next fight starts once both have. Their shots pass through each other, but hard bumps hurt. A ship that is lost
+in a fight its partner wins is towed home with about a quarter of its crew (`towedCrew` and `crewBackPerWin`). With both lost the run is over. The two have one score, the points of both together, and a list of best
+runs of their own on the result screen. There is no daily run and no leaderboard for two, and on a touch screen without a keyboard they need a device each, online.
+
+**Online** the gauntlet is always the one for two: pick it in the room, and each flies from their own device, by keys or touch, and picks their own repairs and upgrades.
+If the other player loses the connection or leaves, the run waits for them for as long as you like. You can also carry on with a computer wingman, who flies and picks for them, or end the run.
+A guest who comes back gets their ship back, also from the computer. A guest whose host is gone carries on alone.
+
 `config/gauntlet.json` sets the fights, the upgrades and the points. Every setting is in
-[docs/config-reference.md](docs/config-reference.md#configgauntletjson). The gauntlet isn't played online.
+[docs/config-reference.md](docs/config-reference.md#configgauntletjson).
+
+## Campaign
+
+Pick **Campaign** at the top of the menu to lead an ark ship through a galaxy that the Dominion holds, turn by turn. Every
+campaign has a new map. It is saved in the browser after every step, and goes on from there; there is one at a time.
+
+- **The map** is dark where the ark hasn't been. A **?** is a signal: something is there. Click a hex, or move over the map with your flying keys, to read what
+  is known of it: who guards a place you can see from afar, what it gives only once the ark has been there. Space or the big button does what can be done there, and Enter ends the turn: while the ark could still do something where it is, only holding Enter or the End turn button does. The ark goes a few hexes a turn and works at one place a turn.
+- **Terrain** lies between the places. The ark swings past a star for more hexes, comes out of another black hole than it went in, feels its way through asteroid belts, and hides from the Dominion in
+  nebulas and in the ion storm that drifts across the map. Lie low in a nebula for a whole turn and the alarm falls. Battles there have flares, jets, more rocks or less energy. The Dominion's patrols go in at one gate and
+  come out at the other, until you capture one: then the ark does. A **probe** uncovers a straight line of hexes until it hits something, and the ark builds a new one every few turns.
+- **Metal and crew** pay for ships. Hold a ship's Build button for a second to build it. Where the ark has too few people for a full crew, it flies with those there are, and you can send it more later. Wrecks, derelicts and mines hold some, and a planet or mine that you take from its guards brings more every turn. Every ship of the Dominion that you
+  destroy gives a **scan** of it, and two scans of a kind are a blueprint to build it from. Derelicts have whole blueprints aboard.
+- **Improvements** come from research stations. Pick one of three, and the blueprint that gets it: every ship of that kind has it from then on, those in your
+  fleet too. They are the gauntlet's upgrades, two that make a ship cheaper to build, and **signatures**: each teaches one kind of ship something new, and no other can have it. A blueprint has room for three.
+- **The ark helps** once in each battle that you fly. E, or the button, shows what it can do while the fight goes on: a repair crate beside your ship, a volley that flies past you at the nearest enemy,
+  or the next ship of your reserve early, as a fourth beside the three. A crew that flies by itself calls for a crate when your lead ship has lost half its people. In a duel that a quest asks for, you are on your own.
+- **The ark** gets better too, for metal, at any time: longer sensors, a faster drive, bigger docks, another probe, a sick bay. Rare parts are at old shipyards. Copy the plans and be gone,
+  and you can build the part from then on, or beat the guards and have one fitted for free.
+- **Rare places** are different in every galaxy, which has only some of them. A **listening post** is won in a duel, your first ship against theirs: it uncovers all that lies around it, and while you hold it you hear
+  every ship of the Dominion that goes about. A **refugee fleet** has many people for your crews, but the ark waits for them for three turns. A **beast's nest** has a Hive Kraken with twice its usual crew, and you pick what you fight it for.
+- **The smugglers' market** is in some galaxies, always open, and trading there takes none of your turn. It has one deal a turn, better or worse. You can always swap metal for crew, crew for metal, and a blueprint of yours
+  for one on the table. The shop sells one each of a few goods for metal, such as blueprints and rare parts, and has new ones every five turns.
+- **A rival captain** is in some galaxies: an ace with a ship of their own, who isn't the Dominion's. Do one of three things, once. Talk, and they mark three places on your map. Trade a ship of yours for theirs, captain and all.
+  Or fight a duel, your first ship against theirs, without the ark's help: the loser joins the winner.
+- **A vault** is in some galaxies, older than the Dominion. It lends you a ship for one duel with another just like it, so none of yours is at stake. Pass, and you pick an improvement
+  for a blueprint: a signature that only its ship can have, or another that changes how a ship plays. Fail, and it shuts for good.
+- **Aces** are ships that have been in three battles you won. They get a name of their own, and you pick one of three perks for them. It is lost with the ship.
+- **Quests** come from calls for help on the map. Go there to hear what it is about, and take it on if you like: a hex to reach, a duel, a ship to lend, a choice at the end.
+  You can have two at a time, and each has to be done within a few turns. Its hex is marked **!** on the map.
+- **Battles** are flown by the first three ships of your fleet against up to three of the Dominion's, or your crew flies them if you prefer. You fly the first
+  ship. The rest of the fleet comes in as ships are lost. A ship that is lost is gone, and crew stays lost until you send more from the ark.
+  Two **beam platforms** circle most of the Dominion's planets. Each draws a line at one of your ships for a second and then fires down it, so fly out of the line. Shoot them down or leave them: only the ships have to be beaten.
+  At a research station you only have to **hold out**: the Dominion's ships come in one after the other through gates, and once the clock at the top has run out, those that are left fly off. Beating them all wins it too.
+  If your ship is lost and there is none in reserve for you, you take over one that the crew flies. It flies on until the ship is out of danger, such as a fall into the planet, and then the fight stands still for a countdown.
+  A battle that you leave halfway begins again.
+- **Two can fly**: with **Two fly** under the fleet, a second player at the same keyboard flies along with the keys of player 2, and the P1 and P2 buttons say who has which ship. The fleet, the metal and the map stay shared. In a duel, which is for one ship, only player 1 flies. Either of you can call the ark or a retreat, once for both.
+- **The Dominion moves too.** Its patrols go one hex a turn. Where the map is uncovered you see them, and dots show where they are headed. With more alarm, raiders
+  set out to take back places you hold, and later the patrols come for the ark. If they catch it, you have to fight them. Meet raiders on their way, or be at the place with your fleet.
+  The ark can't slip past any of these ships either, nor past the flagship: moving onto them starts a battle, and without a ship in your fleet it can't go there at all.
+- **The flagship** waits at the far side with far more crew and energy than any other ship. Some planets weaken it once they are free. Whatever you do raises the
+  **alarm**. When it is full, the flagship leaves home, one hex a turn, and all patrols with it: they go where the Dominion last saw the ark, and then look elsewhere.
+  You can go on as before, for as long as you keep out of their way. Dots show where the flagship is headed. If it catches the ark, or you attack it, that is the last battle, and
+  the ark is lost if your whole fleet is. It never goes home again, even if the alarm falls.
+
+A campaign that doesn't fit your tweaks any more, such as one with a ship you took out, stays kept until you undo them or start a new one.
+
+`config/campaign.json` sets the map, the places, the guards and what things cost. A new quest is a card in its `quests.list`: up to three steps, each one of go, track, give, fight, lend, hold and choose. Every setting is in
+[docs/config-reference.md](docs/config-reference.md#configcampaignjson). The campaign isn't played online.
 
 ## Online play
 
-Two people on different computers can fight each other. Click **Play online**, then
+Two people on different computers can fight each other, up to four in a [Melee](#melee), or two side by side in the [Gauntlet](#gauntlet). Click **Play online**, then
 **Host a game** and send your friend the five-letter room code or the invite link
 (`?join=CODE`). They type the code under **join a friend's game**, or just open the link.
 The host is Player 1. Each of you picks your own ship (either set of keys works) and
@@ -374,12 +483,14 @@ How it works: the two browsers talk directly over WebRTC. A signalling broker on
 introduces them; by default that's the free public [PeerJS](https://peerjs.com) cloud
 server, and the PeerJS library loads (from the game's own site) the first time you go online.
 Only key presses cross the network. Both browsers run the same simulation from the
-same seed, and each key press takes effect a moment later on both screens (the input
-delay), so the fight is identical everywhere and neither player is favoured. The delay
-follows the lag: each player's is half the slowest round trip of the last ten seconds
-(but one, which is more often a long frame than the network), plus a margin, so a game on a laggy link plays on smoothly with softer controls rather
-than stuttering, and one on a quick link feels snappier. The bottom of the screen shows
-the ping and the delay. Once a second the
+same seed. The host sets the pace: it plays on with the keys it has, never waiting for the
+guest's, and tells the guest which keys counted, so the fight is identical everywhere. Each key press
+takes effect a moment later (the input delay). The host's delay is always short. The guest's covers
+the way to the host and back, as measured over the last ten seconds, but the guest doesn't see it:
+its screen shows the fight that far ahead of the host's word, played with its own keys and a guess that the host holds
+on to the same ones. After a wrong guess the ships glide to where they really are, and a ship is only seen to
+blow up once the host says so. A key that still comes too late counts as soon as it is there. The bottom of the
+screen shows the ping, and the host's delay. Once a second the
 two sides compare a fingerprint of the world; if they disagree (different browsers
 can round floating-point maths differently) the host's world is copied to the guest.
 Both players need the same release of the game and the same config files, or the game refuses to start and
@@ -430,6 +541,7 @@ The comment at the top of each file in `src/` says what it is for.
 |---|---|
 | `src/` | The game. The files at the top level are the World (`sim.ts`), the computer pilot (`ai.ts`), the page's start (`boot.ts`), the rules of the menu and of matches (`match-flow.ts`), the game and its loop (`main.ts`), menus and HUD (`ui.tsx`), drawing (`render.ts`), sound (`audio.ts`) and online play (`online.ts`, `net.ts`), with what they build on |
 | `src/sim/` | What happens in a step of the simulation, one file per topic. No DOM: the simulation runs in Node too |
+| `src/modes/` | One file per way to play: how it starts, what comes after a fight, who won, and its own keys. |
 | `src/abilities/` | One file per ability type: config shape, defaults, what each field does, stat-card wording |
 | `src/hulls/` | Ship models, one file per hull type, and the parts and shapes they share |
 | `src/views/` | How each thing in the arena is drawn, one view class per kind of thing |

@@ -6,7 +6,13 @@
 @source "./src/ui-kit.tsx";
 @source "./src/touch-ui.tsx";
 @source "./src/how-to-play.tsx";
+@source "./src/side-page.tsx";
+@source "./src/settings-ui.tsx";
+@source "./src/keys-ui.tsx";
 @source "./src/gauntlet-ui.tsx";
+@source "./src/coop-ui.tsx";
+@source "./src/campaign-ui.tsx";
+@source "./src/melee-ui.tsx";
 @source "./src/player-name-box.tsx";
 @source "./index.html";
 /* Words in the code that only look like class names. */
@@ -16,6 +22,8 @@
 @custom-variant short (@media (max-height: 840px));
 /* A phone held sideways: a touch screen with no room to spare. */
 @custom-variant phone (@media (pointer: coarse) and (max-height: 500px));
+/* A window (not a phone) with little room for two columns side by side. */
+@custom-variant narrow (@media (max-width: 660px) and (not ((pointer: coarse) and (max-height: 500px))));
 
 @theme {
   /* Only the game's own colours, so bg-*, text-* and border-* name these. */
@@ -63,17 +71,45 @@
 
   --animate-nudge: nudge 1.6s ease-in-out infinite;
   @keyframes nudge { 50% { opacity: 0.55; } }
+
+  /* The countdown to a fight (StartCountdown in src/ui.tsx): --dx, --dy lead from where a number comes to rest to the ship, --turn from the ship to there. */
+  --ease-launch: cubic-bezier(0.2, 0.75, 0.35, 1); /* (written out again in the keyframes, where Chrome doesn't take a name) */
+  --animate-launch: launch 1s both;
+  --animate-launch-go: launch-go 0.8s both;
+  --animate-launch-ghost: launch-ghost 0.36s var(--ease-launch);
+  --animate-launch-beam: launch-beam 0.55s ease-out;
+  --animate-launch-ring: launch-ring 0.45s var(--ease-launch);
+  --animate-launch-wave: launch-ring 0.7s var(--ease-launch);
+  @keyframes launch {
+    0% { opacity: 0; transform: translate(var(--dx), var(--dy)) scale(0.05); animation-timing-function: cubic-bezier(0.2, 0.75, 0.35, 1); }
+    6% { opacity: 1; }
+    36%, 68% { opacity: 1; transform: none; animation-timing-function: ease-in; }
+    93%, 100% { opacity: 0; transform: scale(1.35); }
+  }
+  @keyframes launch-go {
+    0% { opacity: 0; transform: translate(var(--dx), var(--dy)) scale(0.05); animation-timing-function: cubic-bezier(0.2, 0.75, 0.35, 1); }
+    8% { opacity: 1; }
+    45%, 62% { opacity: 1; transform: none; animation-timing-function: ease-in; }
+    100% { opacity: 0; transform: scale(1.5); }
+  }
+  @keyframes launch-ghost { from { opacity: 0.45; transform: translate(var(--dx), var(--dy)) scale(0.05); } to { opacity: 0; transform: none; } }
+  @keyframes launch-beam { from { opacity: 0.7; transform: rotate(var(--turn)) scale(0, 0.2); } 55% { opacity: 0.5; transform: rotate(var(--turn)); } to { opacity: 0; transform: rotate(var(--turn)); } }
+  @keyframes launch-ring { from { opacity: 0.85; transform: scale(0.1); } to { opacity: 0; transform: none; } }
 }
 
 @layer base {
   /* The page's text is 14px, but rem stays 16px, so Tailwind's spacing scale keeps its 4px steps. */
-  /* touch-action: no double-tap zoom on the menus (and no tap delay). */
-  html, body { height: 100%; background: #000; overflow: hidden; touch-action: manipulation; }
+  html, body { height: 100%; background: #000; overflow: hidden; }
+  /* Fingers scroll, but never zoom, by a pinch or a double tap (and there is no tap delay). On every element, as Safari
+     forgets what the page says inside anything that scrolls. Safari needs stopZoom (src/screen.ts) as well. See also the viewport in index.html. */
+  *, ::before, ::after { touch-action: pan-x pan-y; }
   body { color: var(--color-ink); font: 14px/1.4 system-ui, -apple-system, "Segoe UI", sans-serif; }
   h1, h2, h3, h4 { font-weight: 700; }
   button { font: inherit; cursor: pointer; border: 1px solid var(--color-edge); background: var(--color-btn); color: var(--color-ink); padding: 6px 14px; border-radius: 6px; }
   button:hover { border-color: var(--color-edge-hover); }
   button:focus-visible { outline: 2px solid var(--color-focus); outline-offset: 2px; }
+  /* Not after a tap or a click (mountUi): the focus is only of use to whoever goes on with keys. A text box keeps its ring. */
+  html[data-pointer] :focus-visible:not(input, textarea, select) { outline: none; }
   button small { opacity: 0.6; font-size: 12px; }
   code { background: var(--color-chip); padding: 1px 5px; border-radius: 4px; }
 
@@ -85,8 +121,15 @@
   ::-webkit-scrollbar-thumb:hover { background-color: #43547d; }
 }
 
+/* A page that is zoomed in all the same (stopZoom in src/screen.ts) can be pinched back, even in a fight, which takes every other touch. */
+.zoomed, .zoomed * { touch-action: manipulation; }
+.zoomed .touch-none { touch-action: pinch-zoom; }
+
 /* The pause menu's highlight gives way to the focus on another button, as Enter presses that one. (Outside the layers, or the utility class that draws it would win.) */
 body:has(button:focus-visible:not(.sel)) button.sel { outline: none; }
+/* A finger has no use either for the ring on what Enter would press (`selected`: the pause's buttons, the gauntlet's
+   offers). Not so a switch that is on (aria-pressed), whose ring says so. */
+html:is([data-pointer='touch'], [data-pointer='pen']) button.sel:not([aria-pressed]) { outline: none; }
 
 /* ---- config tweaks editor
    The editor (src/editor.ts) is plain DOM built from HTML strings, so it keeps
@@ -112,20 +155,28 @@ body:has(button:focus-visible:not(.sel)) button.sel { outline: none; }
 #tweaks .path { font-family: ui-monospace, Menlo, monospace; font-size: 12px; opacity: 0.7; }
 #tweaks .code { flex: 1; min-height: 100px; display: flex; background: #050912; border: 1px solid #263050; border-radius: 6px; overflow: hidden; --lh: 19px; font: 13px/var(--lh) ui-monospace, Menlo, Consolas, monospace; }
 #tweaks .code:focus-within { border-color: #4f7fc4; }
-#tweaks .gutter { position: relative; width: 52px; flex: none; overflow: hidden; background: #070c18; border-right: 1px solid #1a2238; }
-#tweaks .gutter .lines, #tweaks .hl { position: absolute; top: 0; left: 0; right: 0; padding: 10px 0; will-change: transform; }
-#tweaks .gutter .lines div { height: var(--lh); padding: 0 8px 0 0; text-align: right; color: #4a5778; font-size: 11px; border-left: 4px solid transparent; }
-#tweaks .gutter .lines div.tweak { border-left-color: #ffd27a; color: #ffd27a; cursor: help; }
-#tweaks .gutter .lines div.unsaved { border-left-color: #7fd1ff; color: #7fd1ff; }
-#tweaks .gutter .lines div.gone { box-shadow: inset 0 2px 0 #ff7a7a; cursor: help; }
-#tweaks .area { position: relative; flex: 1; min-width: 0; overflow: hidden; }
-#tweaks .hl { pointer-events: none; }
-#tweaks .hl div { height: var(--lh); }
-#tweaks .hl div.tweak { background: rgba(255, 210, 122, 0.13); box-shadow: inset 2px 0 0 rgba(255, 210, 122, 0.6); }
-#tweaks .hl div.unsaved { background: rgba(127, 209, 255, 0.14); box-shadow: inset 2px 0 0 rgba(127, 209, 255, 0.7); }
-#tweaks .hl div.gone { box-shadow: inset 0 2px 0 rgba(255, 122, 122, 0.7); }
-#tweaks textarea { position: absolute; inset: 0; width: 100%; height: 100%; resize: none; font: inherit; line-height: var(--lh); background: transparent; color: #dfe6f3; border: 0; padding: 10px 12px; tab-size: 2; white-space: pre; overflow: auto; }
-#tweaks textarea:focus { outline: none; }
+#tweaks .area { flex: 1; min-width: 0; min-height: 0; }
+/* CodeMirror (src/config-text.ts), over its own colours. */
+#tweaks .cm-editor { height: 100%; background: transparent; color: #dfe6f3; outline: none; }
+#tweaks .cm-scroller { font: inherit; line-height: var(--lh); }
+#tweaks .cm-content { padding: 10px 0; caret-color: #dfe6f3; }
+#tweaks .cm-line { padding: 0 12px; }
+#tweaks .cm-gutters { background: #070c18; border-right: 1px solid #1a2238; }
+#tweaks .numbers { width: 52px; }
+#tweaks .numbers .cm-gutterElement { position: relative; padding: 0 8px 0 0; text-align: right; color: #4a5778; font-size: 11px; border-left: 4px solid transparent; }
+#tweaks .numbers .tweak { border-left-color: #ffd27a; color: #ffd27a; cursor: help; }
+#tweaks .numbers .unsaved { border-left-color: #7fd1ff; color: #7fd1ff; }
+#tweaks .numbers .gone { box-shadow: inset 0 2px 0 #ff7a7a; cursor: help; }
+#tweaks .cm-line.tweak { background: rgba(255, 210, 122, 0.13); box-shadow: inset 2px 0 0 rgba(255, 210, 122, 0.6); }
+#tweaks .cm-line.unsaved { background: rgba(127, 209, 255, 0.14); box-shadow: inset 2px 0 0 rgba(127, 209, 255, 0.7); }
+#tweaks .cm-line.gone { box-shadow: inset 0 2px 0 rgba(255, 122, 122, 0.7); }
+#tweaks .tok-propertyName { color: #9cc4ff; }
+#tweaks .tok-string { color: #b5dba6; }
+#tweaks .tok-number, #tweaks .tok-bool, #tweaks .tok-null { color: #ffb58a; }
+#tweaks .tok-punctuation { color: #8d9ab8; }
+#tweaks .cm-panels { background: #0b1120; color: inherit; border-color: #263050; }
+#tweaks .code:has(.cm-search) { min-height: 200px; } /* in a short window, some of the text too */
+#tweaks .cm-panels button { background-image: none; }
 #tweaks .help { margin: 0; min-height: 2.6em; font-size: 12.5px; line-height: 1.3; color: #c8d2e6; }
 #tweaks .help .field { color: #ffd27a; font-family: ui-monospace, monospace; font-weight: normal; }
 #tweaks .legend { margin: 0; font-size: 12px; opacity: 0.75; display: flex; gap: 6px; align-items: center; }
@@ -157,8 +208,7 @@ body:has(button:focus-visible:not(.sel)) button.sel { outline: none; }
 #tweaks .ruler .marks .gone { left: 13px; background: #ff7a7a; }
 #tweaks .tip { position: absolute; z-index: 2; max-width: 520px; padding: 6px 9px; background: #1a2133; border: 1px solid #3a4560; border-radius: 6px; font: 12px/1.45 ui-monospace, Menlo, Consolas, monospace; white-space: pre-wrap; pointer-events: none; box-shadow: 0 4px 14px rgba(0, 0, 0, 0.5); }
 #tweaks .tip[hidden] { display: none; }
-#tweaks .gutter .lines div { position: relative; }
-#tweaks .gutter .undo { position: absolute; left: 2px; top: 0; width: 16px; text-align: center; color: #ffd27a; font-size: 13px; cursor: pointer; opacity: 0; }
-#tweaks .gutter .lines div:hover .undo { opacity: 1; }
-#tweaks .gutter .undo:hover { color: #fff; background: #4a3a14; border-radius: 3px; }
+#tweaks .numbers .undo { position: absolute; left: 2px; top: 0; width: 16px; text-align: center; color: #ffd27a; font-size: 13px; cursor: pointer; opacity: 0; }
+#tweaks .cm-gutterElement:hover .undo { opacity: 1; }
+#tweaks .numbers .undo:hover { color: #fff; background: #4a3a14; border-radius: 3px; }
 

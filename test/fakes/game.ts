@@ -4,6 +4,8 @@
 // editor) is tested in test/online-screens.test.ts and test/online-tweaks.test.ts, against one of these.
 import { MatchFlow, type Leaving, type PlayerPick, type TweakInfo } from '../../src/match-flow.ts';
 import type { BrokerState, Channel, NetLink } from '../../src/net.ts';
+import type { SimEvent } from '../../src/entities.ts';
+import type { World } from '../../src/sim.ts';
 import type { Release } from '../../src/release.ts';
 import type { Config, Input } from '../../src/types.ts';
 
@@ -19,7 +21,9 @@ export class FakeGame extends MatchFlow {
   awaiting: { reason: string; broker: BrokerState } | null = null;
   lobby = {
     open: (code?: string) => { this.joining = code ?? null; },
+    seated() {},
     comeBack: (code: string) => { this.joining = code; },
+    comeBackBehind: (code: string) => { this.joining = code; },
     reopen: (_link: NetLink, _code: string, reason: string, broker: BrokerState) => { this.awaiting = { reason, broker }; },
     cancel() {},
     askReload() {},
@@ -29,8 +33,9 @@ export class FakeGame extends MatchFlow {
   held: Input = NO_KEYS;
   keys = {
     player: (i: number): Input => (i === 0 ? this.held : NO_KEYS),
-    consume: () => false, consumeRepeating: () => false, clearPressed() {},
+    consume: () => false, consumeRepeating: () => false, consumeEnter: () => false, consumeForScreen: () => false, clearPressed() {},
   };
+  steering = [];
   /** What the last toast said. */
   toastText: string | null = null;
   /** How this browser last left an online game: what the player is told, whether they are offered a reload, and whether their invite link still leads to the game. */
@@ -48,17 +53,20 @@ export class FakeGame extends MatchFlow {
 
   render(): void {}
   rulesChanged(): void {}
+  clearFight(): void {}
   fightReady(): void {}
-  happened(): void {}
+  pointOut(): void {}
+  happened(_ev: SimEvent, _world: World): void {}
   duelOver(): void {}
   trackMatch(): void { this.tracked++; }
   endTracking(): void {}
   playResult(): void {}
+  shipBuilt(): void {}
   holdSound(): void {}
   silence(): void {}
   dropInvite(): void {}
   humanInput(_i: number, keys: Input = NO_KEYS): Input { return keys; }
-  opponentJoined(): void { this.notify('Opponent joined!'); }
+  opponentJoined(): void { this.notify(this.online!.joinedNews); }
   toast(text: string): void { this.toastText = text; }
   notify(text: string | null): void {
     if (text === null) this.notices = [];

@@ -2,8 +2,10 @@
 <html lang="en">
 <head>
   <meta charset="utf-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1">
-  <title>Kirby Melee</title>
+  <!-- No zooming: a phone zoomed in by accident had no way back out. An iPhone lets fingers zoom all the same (touch-action
+       in styles.css and stopZoom in src/screen.ts stop them), but heeds this when it would zoom in on a text box. -->
+  <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no">
+  <title>Star Melee</title>
   <!-- Added to a phone's home screen, the game opens full screen and sideways. -->
   <link rel="manifest" href="manifest.webmanifest">
   <!-- Tab icon: SVG where the browser draws one, PNG elsewhere (older Safari).
@@ -24,7 +26,7 @@
     // The game's own code did not arrive, or did not run, so nothing in it can say so.
     addEventListener('error', (e) => {
       const wait = document.getElementById('loading-wait');
-      const ours = e.target === window ? e.filename === document.querySelector('script[type=module]').src : e.target instanceof HTMLScriptElement; // (not a browser extension's)
+      const ours = e.target === window ? e.filename.startsWith(new URL('.', document.querySelector('script[type=module]').src).href) : e.target instanceof HTMLScriptElement; // (three.js and React have files next to the game's; not a browser extension's)
       if (!wait || !ours) return;
       wait.hidden = true;
       document.getElementById('loading-failed').hidden = false;
@@ -42,7 +44,7 @@
     <!-- Menus, overlays and HUD: drawn by src/ui.tsx, in place of this title (the same as its Logo), which shows until the game has loaded. -->
     <div id="ui" class="contents">
       <div id="loading" class="absolute inset-0 flex flex-col items-center justify-center gap-3.5 text-center">
-        <h1 class="m-0 text-4xl font-black tracking-[6px] short:text-3xl [text-shadow:0_0_18px_#3d7bff]">KIRBY <span class="text-[#ff7a59] [text-shadow:0_0_18px_#ff5533]">MELEE</span></h1>
+        <h1 class="m-0 text-4xl font-black tracking-[6px] short:text-3xl [text-shadow:0_0_18px_#3d7bff]">STAR <span class="text-[#ff7a59] [text-shadow:0_0_18px_#ff5533]">MELEE</span></h1>
         <p id="loading-wait" class="m-0 opacity-80">Loading...</p>
         <noscript><p class="m-0">The game needs JavaScript. Turn it on for this site, then reload the page.</p></noscript>
         <div id="loading-failed" role="alert" hidden>

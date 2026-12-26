@@ -78,7 +78,7 @@ if (built) {
   const server = await createServer({ root: ROOT, server: options });
   await server.listen();
 }
-console.log(`Kirby Melee (${branchName()}${built ? ', built' : ''}) at http://localhost:${port}/`);
+console.log(`Star Melee (${branchName()}${built ? ', built' : ''}) at http://localhost:${port}/`);
 if (lan) {
   const addresses = Object.values(networkInterfaces()).flat()
     .filter((a) => a && a.family === 'IPv4' && !a.internal).map((a) => a!.address);

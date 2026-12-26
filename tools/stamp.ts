@@ -18,7 +18,11 @@
 
 import { execFileSync } from 'node:child_process';
 
-const REPO = 'repos/sskirby/kirby-melee', PULLS = `${REPO}/pulls`;
+/** `gh` fills in the repository from the remote of the checkout it runs in (GH_FROM), so its name is written nowhere here. */
+export const REPO = 'repos/{owner}/{repo}';
+/** This checkout, wherever these tools are started from. */
+export const GH_FROM = { cwd: import.meta.dirname };
+const PULLS = `${REPO}/pulls`;
 
 /** The check that shows whether a commit has its stamps. It is a commit status: a job can't end as waiting. */
 export const STAMPS = 'Reviewed and verified';
@@ -84,7 +88,7 @@ export const byUs = (x: { author_association: string }): boolean => ['OWNER', 'M
 /** Whether a review posted on a PR is one of /adversarial-review's. */
 export function isReview(r: Review): boolean { return byUs(r) && /^\W*adversarial review/i.test(r.body); }
 
-const run = (cmd: string, ...args: string[]): string => execFileSync(cmd, args, { encoding: 'utf8' }).trim();
+const run = (cmd: string, ...args: string[]): string => execFileSync(cmd, args, { ...(cmd === 'gh' && GH_FROM), encoding: 'utf8' }).trim();
 
 function fail(why: string): never {
   console.error(why);

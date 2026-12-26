@@ -29,7 +29,10 @@ const KEY_NAMES = new Set([
   `),
 ]);
 
-const PLAYER_KEYS = ['thrust', 'down', 'left', 'right', 'primary', 'secondary'] as const;
+/** The arrow keys, by what they do on a screen with one highlight to move, whoever flies with which keys. */
+export const ARROWS = { thrust: 'ArrowUp', down: 'ArrowDown', left: 'ArrowLeft', right: 'ArrowRight' } as const;
+
+export const PLAYER_KEYS = ['thrust', 'down', 'left', 'right', 'primary', 'secondary'] as const;
 
 /** What a player's keys do, and which they are. Leaves out notes and settings the game doesn't know, which may hold anything. */
 export const boundKeys = (keys: PlayerKeys): [use: string, key: KeyCode][] =>

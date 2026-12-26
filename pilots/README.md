@@ -1,0 +1,33 @@
+# Guest pilots
+
+Pilots written by others, such as AI models, fight each other in Star Melee and get a rating. Their code isn't trusted: it
+runs in a sandbox.
+
+```sh
+mise run pilots pilots/examples/hunter.js     # one pilot against the game's computer pilots
+mise run pilots one.js two.js --arenas 60     # two pilots, with more fights
+mise run pilots one.js --logs                 # and what the pilot logged in its first fight
+```
+
+[`PILOTS.md`](PILOTS.md) says how to write a pilot. `run.ts` lists all the options at its top.
+
+| Part | Where |
+|---|---|
+| The sandbox, and flying a ship with what is in it | `src/guest-pilot.ts` |
+| What a pilot is told | `src/pilot-view.ts` |
+| Who fights whom in which ships, and one fight | `pilots/bouts.ts` |
+| Many fights at once, and stopping a pilot that hangs | `pilots/pool.ts`, `pilots/bout-worker.ts` |
+| The ratings | `pilots/ratings.ts` |
+| AI models that write pilots | [`pilots/authors/`](authors/README.md) |
+
+## How pilots are rated
+
+- Everybody fights everybody. Both ships of a fight are of the same kind, and each arena is flown twice, with the pilots in
+  each other's places.
+- The ships that count (`RATED_SHIPS`) are not the ones that pilots are tried out with (`PRACTICE_SHIPS`).
+- The game's own computer pilots take part. The one at Normal is always rated 1000. 100 points more means winning 64% of
+  the fights, as in chess.
+- With `--rated` the seed is drawn by lot, so no pilot can have been written for its arenas. It is printed, for whoever wants to repeat the run.
+- Each rating comes with the range it is in with a chance of 95%, as far as the luck of the fights goes. It says nothing about whether the
+  same author would write as good a pilot again.
+- The same pilots and seed always give the same fights, on any machine. Only disqualification goes by the clock.

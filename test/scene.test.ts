@@ -2,20 +2,38 @@
 // Nothing is drawn (test/bare-game.ts), so how it looks, and that the shaders compile, is checked in e2e/.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import type { Mesh, MeshBasicMaterial, Object3D, RingGeometry, ShaderMaterial } from 'three';
+import { Box3, Color, Mesh, NormalBlending, Quaternion, Raycaster, Vector3 } from 'three';
+import type { BufferGeometry, MeshBasicMaterial, Object3D, RingGeometry, ShaderMaterial } from 'three';
 import { openGame } from './bare-game.ts';
-import { toRadians, type Degrees, type Radians } from '../src/angles.ts';
+import { byId, duel, seated } from './arena.ts';
+import { ability } from './helpers.ts';
+import { spawnPowerUp } from '../src/sim/power-ups.ts';
+import { radians, toRadians, type Degrees, type Radians } from '../src/angles.ts';
 import type { Game } from '../src/main.ts';
+import { withUpgrade } from '../src/gauntlet.ts';
+import { withChange } from '../src/improvements.ts';
+import type { Prop } from '../src/props.ts';
+import { BEAM_HEIGHT } from '../src/fx/beams.ts';
+import { damage } from '../src/sim/damage.ts';
+import { callWayOut, wayOutOf } from '../src/sim/way-out.ts';
+import { framed } from '../src/framing.ts';
+import type { GateView } from '../src/views/gate.ts';
+import type { PropView } from '../src/views/props.ts';
+import type { HulkView } from '../src/views/hulk.ts';
+import { damageTransport } from '../src/sim/convoy.ts';
+import { TEAR_CLOSES } from '../src/sim/fields.ts';
+import { FireView, FoldView, TearView } from '../src/views/fields.ts';
 import type { AsteroidView } from '../src/views/asteroid.ts';
 import type { SolidMesh } from '../src/views/view.ts';
-import type { Ship } from '../src/entities.ts';
-import type { TweakFiles } from '../src/types.ts';
+import type { Drone, Limpet, PowerUp, Projectile, Ship } from '../src/entities.ts';
+import type { PowerUpKind, TweakFiles } from '../src/types.ts';
 
 const NO_KEYS = { thrust: false, left: false, right: false, primary: false, secondary: false };
 
 /** A fight between two players who press nothing, with its scene kept. */
 function fight(k: Game, ships: [string, string], seed = 2): NonNullable<Game['world']> {
   k.startMatch({ ships, humans: [true, true], seed });
+  k.startsIn = 0; // (past the countdown)
   k.setRendering(true);
   return k.world!;
 }
@@ -25,6 +43,8 @@ async function fighting(ships?: [string, string], seed?: number) {
   return { k, w, r: k.renderer };
 }
 function play(k: Game, frames: number, fps = 60): void { for (let i = 0; i < frames; i++) k.tick(1 / fps); }
+/** Have a ship lay mines, as none of the game's does. */
+function layMines(s: Ship): void { s.cfg = { ...s.cfg, secondary: byId('mine_layer').secondary }; }
 /** Use an ability on a full battery. */
 function use(w: NonNullable<Game['world']>, s: Ship, slot: 'primary' | 'secondary'): void {
   s.energy = s.cfg.energy.max;
@@ -56,9 +76,9 @@ for (const [name, look] of Object.entries(LOOKS)) test(`${name} draws its own lo
 });
 
 // Reversed controls (Point-of-View Gun), freeze (Flash Rifle), shutdown (Shutdown Field).
-for (const kind of ['invert', 'freeze', 'shutdown'] as const) test(`${kind} status draws its own look, not the plain halo ring`, async () => {
+for (const kind of ['invert', 'scramble', 'freeze', 'shutdown'] as const) test(`${kind} status draws its own look, not the plain halo ring`, async () => {
   const { k, w, r } = await fighting(), [, s] = w.ships;
-  const look = () => [!!r.abilityFx.auras.get(s.id)?.layers.get(kind)?.obj.visible, r.shipView(s.id)!.model.halo.visible];
+  const look = () => [!!r.abilityFx.auras.get(s.id)?.layers.get(kind === 'scramble' ? 'invert' : kind)?.obj.visible, r.shipView(s.id)!.model.halo.visible];
   s.status[kind] = 2.5;
   k.tick(1 / 20);
   assert.deepEqual(look(), [true, false]);
@@ -133,6 +153,34 @@ test('a beam moves with the ship that fired it', async () => {
   assert.ok(Math.hypot(...now) < s.r * 1.5);
 });
 
+test('a charging lance is drawn with a bubble that grows to where it destroys shots, and goes when it is let go', async () => {
+  const { k, w } = await fighting(['veiled_crescent', 'dawnstar_battleship']), [s, other] = w.ships;
+  const ab = s.cfg.primary!, reach = ab.type === 'beam' ? ab.glowRadius : 0;
+  play(k, 1);
+  const { bubble, model } = k.renderer.shipView(s.id)!;
+  assert.equal(k.renderer.shipView(other.id)!.bubble, undefined, 'one that only charges has none');
+  assert.equal(bubble!.mesh.visible, false);
+  const drawn = () => bubble!.mesh.scale.x * model.root.scale.x;
+  k.keys.player = (i) => ({ ...NO_KEYS, primary: i === 0 });
+  play(k, 6);
+  const early = drawn();
+  play(k, 60);
+  assert.equal(bubble!.mesh.visible, true);
+  assert.ok(drawn() > early);
+  // (The plane it is drawn on reaches a little further than the bubble.)
+  near(drawn(), reach * 1.16, reach * 0.02);
+  near(bubble!.mesh.position.x * model.root.scale.x, s.r * 1.1, 0.01);
+  s.cloak = 5;
+  play(k, 1);
+  assert.deepEqual([bubble!.mesh.visible, model.charge.visible], [false, false], 'nothing gives a cloaked ship away');
+  s.cloak = 0;
+  play(k, 1);
+  assert.equal(bubble!.mesh.visible, true);
+  k.keys.player = () => NO_KEYS;
+  play(k, 2);
+  assert.equal(bubble!.mesh.visible, false);
+});
+
 test('each beam, held beam and cable draws and is cleared', async () => {
   const { game: k } = await openGame(), r = k.renderer;
   const fire = (ship: string, slot: 'primary' | 'secondary', frames: number) => {
@@ -152,8 +200,9 @@ test('each beam, held beam and cable draws and is cleared', async () => {
     return { effects: effects > 0 && r.effects.length === 0, held: view.held.group.visible, chain: view.chain.mesh.visible };
   };
   // One ship per kind of path: straight laser, lightning, tendril, sweep.
-  for (const ship of ['concord_explorer', 'psion_arbiter', 'mire_leech', 'umbral_weaver']) assert.equal(fire(ship, 'primary', 3).effects, true, ship);
+  for (const ship of ['ragnarok_ark', 'psion_arbiter', 'mire_leech', 'umbral_weaver']) assert.equal(fire(ship, 'primary', 3).effects, true, ship);
   for (const ship of ['dominion_wedge', 'stasis_warden', 'zealot_lantern']) assert.equal(fire(ship, 'secondary', 10).held, true, ship);
+  assert.equal(fire('concord_explorer', 'primary', 10).held, true);
   assert.equal(fire('scrap_krusha', 'secondary', 40).chain, true);
   const w = fight(k, ['grid_lightjet', 'formic_breaker'], 1);
   k.keys.player = (h: number) => (h === 0 ? { ...NO_KEYS, secondary: true, thrust: true } : NO_KEYS);
@@ -227,8 +276,8 @@ test('a flak shell is drawn at half the size it hits at, one that a mod makes lo
 });
 
 /** Each ship's start ring after `seconds` of a fresh duel: whether it shows, how far through it is, and the plain ring it ends on. */
-function startRings(k: Game, seconds: number, setup: () => void = () => {}) {
-  k.startMatch({ ships: ['red_marlin', 'bastion_carrier'], humans: [false, false], seed: 5 });
+function startRings(k: Game, seconds: number, setup: () => void = () => {}, humans = [true, true]) {
+  k.startMatch({ ships: ['red_marlin', 'bastion_carrier'], humans, seed: 5 });
   k.setRendering(true);
   setup();
   play(k, Math.round(seconds * 60));
@@ -265,6 +314,246 @@ test('the start ring follows its setting, needs the player rings, and hides a cl
   assert.deepEqual(startRings(k, 0.1, () => { render.startHighlightSeconds = 0; }), [null, null], '0 turns it off');
   assert.deepEqual(startRings(k, 0.1, () => { render.startHighlightSeconds = 1.6; render.showPlayerRings = false; }), [null, null], 'no player rings, no start ring');
   assert.deepEqual(shown(startRings(k, 0.1, () => { render.showPlayerRings = true; k.world!.ships[0].cloak = 5; })), [false, true], 'a cloaked ship is not given away');
+});
+
+test('the start ring is on the ships that people fly, not on the computer\'s or a target, nor in the menu\'s demo', async () => {
+  const { game: k } = await openGame(), of = (...humans: boolean[]) => shown(startRings(k, 0.1, undefined, humans));
+  const ringed = () => { k.setRendering(true); play(k, 6); return k.world!.ships.map((s) => !!k.renderer.shipView(s.id)!.highlight); };
+  assert.deepEqual(ringed(), [false, false], 'the demo');
+  assert.deepEqual([of(true, false), of(false, true), of(false, false)], [[true, null], [null, true], [null, null]]);
+  k.quitMatch();
+  k.setHuman(0, true);
+  k.setTarget();
+  k.startMatch();
+  assert.ok(k.practice.on);
+  assert.deepEqual(ringed(), [true, false], 'a target to practise on');
+});
+
+test('in a battle of a campaign only the ship that the player flies has a start ring, and none if the crew flies', async () => {
+  const { game: k } = await openGame();
+  k.setMode('campaign');
+  /** Which ships of the flagship's battle have a start ring to be seen. */
+  const pointedOut = (crewFlies: boolean) => {
+    k.campaign.startNew(7);
+    k.campaign.run!.state.ark = { ...k.campaign.run!.state.flagship };
+    k.campaign.onMap((c) => c.attackFlagship(), crewFlies);
+    k.setRendering(true);
+    play(k, 6);
+    return k.world!.ships.map((s) => !!k.renderer.shipView(s.id)!.highlight?.mesh.visible);
+  };
+  assert.deepEqual(pointedOut(false), [true, false, false, false, false, false]);
+  k.changeSetting('detail', 'low'); // (a new renderer)
+  play(k, 1);
+  assert.deepEqual(k.world!.ships.map((s) => !!k.renderer.shipView(s.id)!.highlight), [true, false, false, false, false, false]);
+  k.quitMatch();
+  k.setMode('campaign');
+  assert.deepEqual(pointedOut(true), Array(6).fill(false));
+  k.quitMatch();
+  assert.deepEqual(shown(startRings(k, 0.1)), [true, true], 'and both in a duel of two people after it');
+});
+
+test('a ship that the player takes over from the crew gets their rings, and the one that closes in as the countdown begins', async () => {
+  const p = await openGame({ countdown: true }), { game: k } = p;
+  k.setMode('campaign');
+  k.campaign.startNew(7);
+  k.campaign.run!.state.ark = { ...k.campaign.run!.state.flagship };
+  k.campaign.onMap((c) => c.attackFlagship(), false);
+  k.setRendering(true);
+  k.startsIn = 0;
+  const { ships } = k.world!, view = (i: number) => k.renderer.shipView(ships[i].id)!;
+  for (const s of ships) s.invuln = 999;
+  play(k, 2);
+  assert.deepEqual([1, 2].flatMap((i) => [view(i).highlight, view(i).ownRing, view(i).arrow]), Array(6).fill(undefined));
+  p.strike(0);
+  for (let i = 0; i < 600 && !(k.startsIn > 0); i++) play(k, 1);
+  play(k, 6);
+  const [mine] = k.playersHere();
+  assert.ok(mine > 0 && k.world!.ships[mine].side === 0);
+  assert.ok(view(mine).highlight!.mesh.visible && view(mine).ownRing && view(mine).arrow);
+  assert.ok(!view(3 - mine).ownRing, 'and the other of the crew\'s has none');
+  // In a replay the ring comes as they took it over.
+  k.showHands(0);
+  play(k, 1);
+  assert.deepEqual([[...k.renderer.ownSeats], view(mine).ownRing!.mesh.visible, view(mine).highlight!.mesh.visible], [[0], false, false]);
+  k.showHands(Infinity);
+  play(k, 1);
+  assert.deepEqual([[...k.renderer.ownSeats], view(mine).ownRing!.mesh.visible], [[mine], true]);
+});
+
+test('the start ring closes in while a battle of a campaign counts down, again after a pause, and in its replay as the fight begins', async (t) => {
+  const p = await openGame({ countdown: true }), { game: k } = p;
+  k.setMode('campaign');
+  k.campaign.startNew(7);
+  k.campaign.run!.state.ark = { ...k.campaign.run!.state.flagship };
+  k.campaign.run!.state.escorts.length = 2; // (all in the fight from the start)
+  k.campaign.onMap((c) => c.attackFlagship(), false);
+  k.setRendering(true);
+  const ring = () => { const { mesh } = k.renderer.shipView(k.world!.ships[0].id)!.highlight!; return { shown: mesh.visible, through: mesh.material.uniforms.uK.value as number }; };
+  const pulse = () => k.renderer.shipView(k.world!.ships[0].id)!.ownRing!.mesh.material.uniforms.opacity.value as number, pulses: number[] = [];
+  for (let i = 0; i < 48; i++) { play(k, 1); pulses.push(pulse()); }
+  assert.ok(Math.max(...pulses) - Math.min(...pulses) > 0.2, 'the bright ring pulses meanwhile');
+  assert.ok(ring().shown);
+  assert.deepEqual(k.launchSpot(0), k.renderer.shipSpots(k.world!)[0], 'the numbers come out of the player\'s ship');
+  assert.match(p.html('id="countdown"'), /<span class="[^"]* launched [^"]*">3</);
+  near(ring().through, 0.5, 0.02);
+  k.togglePause();
+  play(k, 60);
+  near(ring().through, 0.5, 0.02);
+  k.togglePause();
+  play(k, 24);
+  near(ring().through, 0.25, 0.02);
+  play(k, 100);
+  assert.deepEqual([ring().shown, k.countdown, k.world!.time], [false, '1', 0], 'gone before the fight begins');
+  play(k, 90);
+  assert.ok(k.world!.time > 0 && !ring().shown, 'and it does not come again');
+  k.world!.ships.forEach((s, i) => { if (i > 2) { s.shield = 0; k.world!.damageShip(s, 999); } });
+  for (let i = 0, last = pulse(); i < 400 && k.state !== 'over'; i++, last = pulse()) {
+    play(k, 1);
+    near(pulse(), last, 0.02); // (without a jump as the result comes up)
+  }
+  assert.equal(k.state, 'over');
+  let clock = performance.now();
+  const slow = t.mock.method(performance, 'now', () => clock += 1000); // (a slow device, on which a replay of the fight's end takes more than a frame to get ready)
+  const before = pulse(), { match } = k.config.game, { replaySeconds } = match;
+  match.replaySeconds = -match.endDelay; // (from the very end)
+  k.watchReplay();
+  play(k, 1);
+  assert.notEqual(k.overlay, 'replay');
+  near(pulse(), before, 0.02);
+  slow.mock.restore();
+  k.endReplay();
+  match.replaySeconds = replaySeconds;
+  k.watchReplay();
+  for (let i = 0; i < 400 && k.overlay !== 'replay'; i++) { play(k, 1); await new Promise((done) => { setImmediate(done); }); }
+  play(k, 6);
+  assert.ok(ring().shown, 'a replay has no countdown');
+  k.endReplay();
+  assert.deepEqual(shown(startRings(k, 0.1)), [true, true], 'nor has a duel after it');
+});
+
+test('after a pause everything stands as in the pause while it counts down, sound too, and the start rings close in again', async () => {
+  const p = await openGame({ countdown: true }), { game: k } = p;
+  k.startMatch({ ships: ['red_marlin', 'bastion_carrier'], humans: [true, false], seed: 5 });
+  k.setRendering(true);
+  p.down('KeyW');
+  play(k, 360); // half of it counted down
+  const world = k.world!, { time } = world, ring = () => k.renderer.shipView(world.ships[0].id)!.highlight!.mesh;
+  assert.ok(time > 2 && world.ships[0].thrusting && !ring().visible);
+  let steps = 0, held = false;
+  k.sound.hold = (on) => { held = on; };
+  const rendered = k.renderer.render.bind(k.renderer);
+  k.renderer.render = (w, passed, ...rest) => { steps += passed; rendered(w, passed, ...rest); };
+  k.togglePause();
+  play(k, 30);
+  k.togglePause();
+  play(k, 48);
+  assert.equal(p.text('countdown'), '3');
+  assert.deepEqual([world.time, steps, held, ring().visible], [time, 0, true, true]);
+  near(ring().material.uniforms.uK.value as number, 0.5, 0.02);
+  play(k, 140);
+  assert.ok(world.time > time && steps > 0);
+  assert.deepEqual([held, ring().visible], [false, false]);
+  world.damageShip(world.ships[0], 999);
+  assert.equal(k.launchSpot(0), null, 'no numbers come out of a ship that is lost');
+
+  // Without a countdown the rings don't come again: the fight goes on at once.
+  k.config.campaign.countdown = 0;
+  k.startMatch({ ships: ['red_marlin', 'bastion_carrier'], humans: [true, false], seed: 5 });
+  play(k, 200);
+  k.togglePause();
+  play(k, 5);
+  k.togglePause();
+  play(k, 5);
+  assert.deepEqual([k.countdown, k.renderer.shipView(k.world!.ships[0].id)!.highlight!.mesh.visible], ['', false]);
+});
+
+test('the numbers of a countdown for two come out of both ships, while the start rings close in', async () => {
+  const p = await openGame({ countdown: true }), { game: k } = p;
+  k.startMatch({ ships: ['red_marlin', 'bastion_carrier'], humans: [true, true], seed: 5 });
+  k.setRendering(true);
+  play(k, 30);
+  const [one, two] = k.renderer.shipSpots(k.world!);
+  assert.deepEqual([k.launchSpot(0), k.launchSpot(1)], [one, two]);
+  assert.ok(Math.hypot(one.x - two.x, one.y - two.y) > 100);
+  /** Whose number is on the left and whose on the right, if each is in the colour of its player. */
+  const sides = () => [35, 65].map((left) => [0, 1].filter((i) => { const html = p.html(`data-launch="${i}"`); return html.includes(`left-[${left}%]`) && html.includes(`--pc:${k.colors[i]}`) && / launched [^"]*">3</.test(html); }));
+  assert.deepEqual(sides(), [[0], [1]]);
+  assert.equal(k.world!.time, 0);
+  assert.deepEqual(k.world!.ships.map((s) => k.renderer.shipView(s.id)!.highlight!.mesh.visible), [true, true]);
+
+  // Player 1 on the orange team, which starts on the right.
+  k.showMenu();
+  k.setMode('melee');
+  k.setTwoTeams(true);
+  k.addSeat('player 2');
+  k.crowd.forEach((s, i) => { s.side = i ? 0 : 1; });
+  for (const [width, height] of [[1400, 900], [3840, 1080], [500, 900]]) {
+    Object.assign(window, { innerWidth: width, innerHeight: height });
+    k.renderer.resize();
+    k.showMenu();
+    play(k, 1);
+    k.startMatch({ seed: 5 });
+    play(k, 2);
+    assert.ok(k.launchSpot(0)!.x > k.launchSpot(1)!.x);
+    assert.deepEqual(sides(), [[1], [0]], `each on the side of their ship at ${width} x ${height}`);
+  }
+});
+
+test('in a battle of a campaign the player\'s ship keeps a bright ring, clear of its gauges, and the others\' rings and gauges are dim', async () => {
+  const { game: k } = await openGame(), { render } = k.config.game;
+  const battle = (crewFlies = false) => {
+    k.setMode('campaign');
+    k.campaign.startNew(7);
+    k.campaign.run!.state.ark = { ...k.campaign.run!.state.flagship };
+    k.campaign.onMap((c) => c.attackFlagship(), crewFlies);
+    k.startsIn = 0; // (past the countdown)
+    k.setRendering(true);
+    play(k, 1);
+  };
+  const views = () => k.world!.ships.map((s) => k.renderer.shipView(s.id)!);
+  const look = () => views().map(({ ownRing, model }) => ({ bright: !!ownRing, ring: model.ring?.material.opacity, gauges: model.gauges!.u.opacity.value }));
+  const plain = { bright: false, ring: 0.55, gauges: 1 }, dim = { bright: false, ring: 0.22, gauges: 0.4 };
+  battle();
+  assert.deepEqual(look(), [{ ...plain, bright: true }, dim, dim, dim, dim, dim]);
+  const [own, , , enemy] = views(), radii = (mesh: { geometry: unknown }) => (mesh.geometry as RingGeometry).parameters;
+  assert.ok(radii(own.ownRing!.mesh).innerRadius > radii(own.boost.mesh).outerRadius, 'outside the gauges and a power-up\'s ring');
+  const glow = own.ownRing!.mesh;
+  assert.ok(glow.parent === own.obj && glow.visible, 'it is drawn');
+  assert.equal(`#${glow.material.uniforms.color.value.getHexString()}`, k.colors[0]);
+  near(own.reach, radii(glow).outerRadius * own.obj.scale.x, 1e-6, 'a paused fight leaves all of it clear');
+  const strength = () => own.ownRing!.mesh.material.uniforms.opacity.value as number, seen: number[] = [];
+  for (let i = 0; i < 90; i++) { play(k, 1); seen.push(strength()); }
+  assert.ok(Math.min(...seen) > 0.65 && Math.max(...seen) - Math.min(...seen) > 0.2, 'it pulses, and never goes');
+  const [me, , , foe] = k.world!.ships;
+  const boost = { t: 9, duration: 10, what: k.config.game.powerUps.kinds[1] }, boosted = (view: typeof own) => view.boost.mesh.material.uniforms.opacity.value as number;
+  me.boost = { ...boost };
+  foe.boost = { ...boost };
+  play(k, 1);
+  assert.deepEqual([boosted(own), boosted(enemy)], [1, 0.4], 'the others\' power-ups are dim too');
+  me.cloak = foe.cloak = 5;
+  const faintest = { ring: 1, gauges: 1 };
+  for (let i = 0; i < 40; i++) {
+    play(k, 1);
+    assert.ok(strength() < 0.5, 'fainter while cloaked');
+    faintest.ring = Math.min(faintest.ring, enemy.model.ring!.material.opacity);
+    faintest.gauges = Math.min(faintest.gauges, enemy.model.gauges!.u.opacity.value);
+    assert.ok(enemy.model.ring!.material.opacity <= 0.22 && enemy.model.gauges!.u.opacity.value < 0.3, 'a cloaked enemy is no easier to see than on any other day');
+  }
+  assert.ok(faintest.ring < 0.13 && faintest.gauges < 0.15, 'and flickers as it always does');
+  foe.cloak = 0;
+  me.alive = false;
+  play(k, 1);
+  assert.deepEqual(look().slice(1), Array(5).fill(plain), 'nobody is dim once the player has no ship to find');
+  k.quitMatch();
+  battle(true);
+  assert.deepEqual(look(), Array(6).fill(plain), 'nobody\'s if the crew flies');
+  k.quitMatch();
+  startRings(k, 0.1, undefined, [true, false]);
+  assert.deepEqual(look(), [plain, plain], 'nor in a duel');
+  k.quitMatch();
+  render.showPlayerRings = false;
+  battle();
+  assert.deepEqual(look(), Array(6).fill({ ...plain, ring: undefined }), 'nor without player rings');
 });
 
 /** Everything a view is made of. */
@@ -334,10 +623,169 @@ for (const [ship, slot] of [['talon_interceptor', 'primary'], ['talon_intercepto
     r.dropView(thing.id, view);
     thing.owner = maker;
     delete thing.launcher;
+    maker.player = captor.player; // its exhaust is in its player's colour
     r.sync(w, 0);
     assert.ok(look().every((m, i) => m === after[i]), 'the same as one fired in that colour');
   });
 }
+
+// Drones, homing shots with an exhaust of their own and without, and a mine, which has a ring instead.
+for (const [ship, slot] of [['bastion_carrier', 'secondary'], ['ravager_hulk', 'secondary'], ['hive_kraken', 'secondary'], ['shard_lattice', 'secondary'],
+  ['stasis_warden', 'primary'], ['hex_bloom', 'primary'], ['zealot_lantern', 'primary'], ['polite_disagreement', 'primary'], ['mire_leech', 'secondary']] as const) {
+  test(`when both fly a ${ship}, what its ${slot} launches shows whose it is, and changes with its owner`, async () => {
+    const { k, w, r } = await fighting([ship, ship], 5), [a, b] = w.ships, { playerColors } = k.config.game.render;
+    w.asteroids.length = 0;
+    use(w, a, slot);
+    use(w, b, slot);
+    r.sync(w, 0);
+    const things = [...w.projectiles, ...w.drones], of = (s: Ship) => things.find((e) => e.owner === s)!;
+    /** The hue of each part, however bright it is. */
+    const hues = (id: number) => parts(r.views.get(id)!.obj, (m) => (m.material as MeshBasicMaterial | undefined)?.color.getHSL({ h: 0, s: 0, l: 0 }).h.toFixed(3));
+    const hue = (player: number) => new Color(playerColors[player]).getHSL({ h: 0, s: 0, l: 0 }).h.toFixed(3);
+    const mine = of(a), theirs = of(b);
+    assert.ok(hues(mine.id).includes(hue(0)) && !hues(mine.id).includes(hue(1)), 'player 1\'s');
+    assert.ok(hues(theirs.id).includes(hue(1)) && !hues(theirs.id).includes(hue(0)), 'player 2\'s');
+    mine.owner = b; // and not its colour, which is its weapon's: the same here
+    r.sync(w, 0);
+    assert.deepEqual(hues(mine.id), hues(theirs.id));
+  });
+}
+
+test('every light of a drone, and the exhaust of every shot that has one, takes its player\'s colour, whatever is behind it', async () => {
+  const { buildDrone, buildProjectile, DRONE_TYPES } = await import('../src/props.ts'); // not at the top: it needs the page that bare-game.ts stands in for
+  const lights = (build: (owner: string) => Prop) => {
+    const of = (owner: string) => parts(build(owner).obj, (m) => m.material as MeshBasicMaterial);
+    const other = of('#00ff00'), owned = of('#ff0000').filter((m, i) => !m.color.equals(other[i].color));
+    assert.ok(owned.every((m) => m.blending === NormalBlending), 'not added to what is behind it');
+    return owned.length;
+  };
+  const drones = { fighter: 4, leech: 4, swarmer: 2, boarder: 1, limpet: 2 };
+  assert.deepEqual(Object.fromEntries(DRONE_TYPES.map((type) => [type, lights((owner) => buildDrone(type, owner))])), drones);
+  const shots = { missile: 2, slug: 1, shell: 1, spit: 1, plasma: 1, knife: 1, needle: 1, caustic: 1, flame: 1, mine: 1, crystal: 0 };
+  assert.deepEqual(Object.fromEntries(Object.keys(shots).map((look) => [look, lights((owner) => buildProjectile(look, '#0000ff', undefined, owner)!)])), shots);
+});
+
+test('a mine of a player the config has no colour for has a white ring, like their ship', async () => {
+  const { k, w, r } = await fighting(['mire_leech', 'mire_leech'], 5);
+  k.config.game.render.playerColors.length = 1;
+  for (const s of w.ships) { layMines(s); use(w, s, 'secondary'); }
+  r.sync(w, 0);
+  const [first, second] = w.projectiles.map((p) => parts(r.views.get(p.id)!.obj, (m) => (m.material as MeshBasicMaterial | undefined)?.color));
+  assert.equal(second.length, first.length, 'a ring too');
+  assert.equal(second.at(-1)!.getHexString(), 'ffffff');
+});
+
+/** A limpet of the first player's, that hit a hull here. */
+const limpetOn = (id: number, x: number, y: number, r = 8): Limpet => ({ id, does: ability(byId('mire_leech'), 'secondary', 'summon').limpet!, x, y, r, player: 0, hull: '#ffffff' });
+
+test('limpets sit on the hull of the ship they hold, apart from each other, turn with it and go with its cloak', async () => {
+  const { w, r } = await fighting(['mire_leech', 'kharr_raptor'], 5), { LIMPET, EXHAUST } = await import('../src/props.ts'), [s, t] = w.ships;
+  w.asteroids.length = 0;
+  for (let i = 0; i < 3; i++) {
+    use(w, s, 'secondary');
+    Object.assign(w.drones.at(-1)!, { x: t.x + t.r / 2, y: t.y }); // all from one side
+    w.step([NO_KEYS, NO_KEYS]);
+  }
+  assert.equal(t.limpets?.length, 3);
+  r.render(w, 0);
+  const { model } = r.shipView(t.id)!, on = model.body.getObjectsByProperty('name', LIMPET);
+  assert.equal(on.length, 3);
+  const at = on.map((o) => o.getWorldPosition(new Vector3()));
+  at.forEach((a, i) => {
+    assert.ok(Math.hypot(a.x - t.x, a.y - t.y) < t.r * 2, 'on the ship');
+    for (const b of at.slice(0, i)) assert.ok(Math.hypot(a.x - b.x, a.y - b.y) > 3, 'not in a heap');
+  });
+  assert.ok(!on.some((o) => o.getObjectByName(EXHAUST)), 'its engine is off');
+  t.angle = (t.angle + Math.PI / 2) as Radians;
+  r.render(w, 0);
+  const now = on[0].getWorldPosition(new Vector3());
+  near(now.x - t.x, -(at[0].y - t.y), 3);
+  near(now.y - t.y, at[0].x - t.x, 3);
+  t.cloak = 5;
+  r.render(w, 0);
+  assert.equal(model.body.visible, false);
+  delete t.limpets; // as when a snapshot replaces the world
+  r.render(w, 0);
+  assert.equal(model.body.getObjectsByProperty('name', LIMPET).length, 0);
+});
+
+test('limpets are small on a small ship, sit on top of its hull, and cost little to draw', async () => {
+  const { w, r } = await fighting(['mire_leech', 'kharr_raptor'], 5), { LIMPET } = await import('../src/props.ts'), [, t] = w.ships;
+  r.render(w, 0);
+  const { model } = r.shipView(t.id)!, hull = new Box3();
+  model.root.updateWorldMatrix(true, true);
+  model.body.traverse((o) => { if (o instanceof Mesh && o !== model.shield && !model.flames.includes(o)) hull.expandByObject(o); });
+  t.limpets = [limpetOn(1, t.r / 2, 0)];
+  r.render(w, 0);
+  const [on] = model.body.getObjectsByProperty('name', LIMPET), size = new Box3().setFromObject(on).getSize(new Vector3());
+  assert.ok(size.x < t.r, `${size.x} on a ship of ${t.r}`);
+  assert.ok(on.getWorldPosition(new Vector3()).z > 0 && on.getWorldPosition(new Vector3()).z < hull.max.z, `at ${on.getWorldPosition(new Vector3()).z}, the hull from ${hull.min.z} to ${hull.max.z}`);
+  let meshes = 0;
+  on.traverse((o) => { if (o instanceof Mesh) meshes++; });
+  assert.ok(meshes <= 6, `${meshes} meshes`);
+});
+
+test('a limpet goes with the part of the hull it sits on, to another when that is shot away, and to where it turns out to have landed', async () => {
+  const { w, r } = await fighting(['mire_leech', 'variable_kestrel'], 5), { LIMPET } = await import('../src/props.ts'), [, t] = w.ships;
+  t.limpets = [limpetOn(1, t.r, t.r * 0.5)];
+  r.render(w, 0);
+  const { model } = r.shipView(t.id)!, where = () => model.body.getObjectsByProperty('name', LIMPET)[0], [first, part] = [where(), where().parent!];
+  assert.notEqual(part, model.body);
+  const before = first.getWorldPosition(new Vector3());
+  part.position.x += 1;
+  assert.ok(first.getWorldPosition(new Vector3()).distanceTo(before) > 1, 'moves with it');
+  part.position.x -= 1;
+  part.visible = false;
+  r.render(w, 0);
+  assert.notEqual(where().parent, part);
+  part.visible = true;
+  const [was, seat] = [where(), where().getWorldPosition(new Vector3())];
+  r.render(w, 0);
+  assert.equal(where(), was, 'and stays put otherwise');
+  t.limpets = [limpetOn(1, -t.r, -t.r * 0.5)];
+  r.render(w, 0);
+  assert.ok(where().getWorldPosition(new Vector3()).distanceTo(seat) > t.r / 2);
+});
+
+test('a limpet sits on top of the flagship\'s wide decks, not under them', async () => {
+  const { game: k } = await openGame(), { LIMPET } = await import('../src/props.ts');
+  k.setMode('campaign');
+  k.campaign.startNew(7);
+  k.campaign.run!.state.ark = { ...k.campaign.run!.state.flagship };
+  k.campaign.onMap((c) => c.attackFlagship(), true);
+  k.startsIn = 0;
+  k.setRendering(true);
+  play(k, 2);
+  const boss = k.world!.ships.find((s) => s.flagship)!;
+  boss.limpets = [limpetOn(1, -boss.r, 0)]; // from right behind it
+  k.renderer.render(k.world!, 0);
+  const { body, shield } = k.renderer.shipView(boss.id)!.model, [on] = body.getObjectsByProperty('name', LIMPET);
+  body.updateWorldMatrix(true, true);
+  const at = on.getWorldPosition(new Vector3()), hits = new Raycaster(new Vector3(at.x + 3, at.y, at.z + 1000), new Vector3(0, 0, -1)).intersectObject(body);
+  const first = hits.find(({ object }) => object !== shield && !['MeshBasicMaterial', 'ShaderMaterial'].includes((object as SolidMesh).material.type))!;
+  let up: Object3D | null = first.object;
+  while (up && up !== on) up = up.parent;
+  assert.ok(up === on, `seen from above, not under something at ${first.point.z}, it is at ${at.z}`);
+});
+
+test('a limpet stays put on a ship whose crystals or rings circle it', async () => {
+  const { LIMPET } = await import('../src/props.ts');
+  for (const id of ['shard_lattice', 'paradox_box', 'golden_improbability']) {
+    const { w, r } = await fighting(['mire_leech', id], 5), [, t] = w.ships;
+    t.limpets = [0, 1, 2, 3].map((n) => limpetOn(n, t.r * Math.cos(n * 1.6), t.r * Math.sin(n * 1.6)));
+    const places = () => { r.render(w, 0); return r.shipView(t.id)!.model.body.getObjectsByProperty('name', LIMPET).map((o) => o.getWorldPosition(new Vector3())); }, before = places();
+    w.time += 3;
+    places().forEach((p, i) => assert.ok(p.distanceTo(before[i]) < t.r / 8, `${id}: ${p.distanceTo(before[i])}`));
+  }
+});
+
+test('a quick shot keeps its weapon\'s colour whoever fires it, and shows no owner', async () => {
+  const { w, r } = await fighting(['torch_corvette', 'torch_corvette'], 5);
+  for (const s of w.ships) use(w, s, 'primary');
+  r.sync(w, 0);
+  const [mine, theirs] = w.ships.map((s) => parts(r.views.get(w.projectiles.find((p) => p.owner === s)!.id)!.obj, (m) => m.material));
+  assert.ok(mine.length > 0 && mine.length === theirs.length && mine.every((m, i) => m === theirs[i]));
+});
 
 test('a power-up is drawn, and so is the ring round a ship it works for, faintly if the ship is cloaked', async () => {
   const { k, w, r } = await fighting(['red_marlin', 'kharr_raptor'], 5), [, s] = w.ships;
@@ -455,7 +903,7 @@ async function sinking(tweaks?: TweakFiles) {
   k.setRendering(true);
   k.tick(1 / 60);
   const { ships } = k.world!;
-  ships.forEach((s, i) => Object.assign(s, { x: i ? -250 : 250, y: 0, vx: 0, vy: 0, angle: i ? Math.PI : 0 }));
+  ships.forEach((s, i) => Object.assign(s, { x: (i ? -1.4 : 1.4) * k.world!.centralBody.r, y: 0, vx: 0, vy: 0, angle: i ? Math.PI : 0 }));
   /** The colour of each ship's arrow, if it shows. */
   const now = () => ships.map(({ id }) => {
     const mesh = (k.renderer.views.get(id) as unknown as { arrow?: { mesh: Mesh<never, ShaderMaterial> } }).arrow?.mesh;
@@ -499,8 +947,12 @@ test('the arrow goes when nobody steers the ship any more, and at once when the 
 });
 
 test('the arrow can be turned off', async () => {
-  const { later } = await sinking({ 'config/game.json': { render: { showWayOut: false } } });
+  const { k, later } = await sinking();
+  assert.ok(later()[0]);
+  k.changeSetting('wayOut', false);
   assert.deepEqual(later(), [null, null]);
+  k.changeSetting('wayOut', true);
+  assert.ok(later()[0]);
 });
 
 test('the gauges show each ship\'s crew and energy, and a cloaked ship\'s are no brighter than its ring', async () => {
@@ -521,7 +973,7 @@ test('the gauges show each ship\'s crew and energy, and a cloaked ship\'s are no
   }
 });
 
-test('the gauges are half as thick as the player ring, the same for every ship, and there only if the config says so', async () => {
+test('the gauges are half as thick as the player ring, the same for every ship, and there only if the player wants them', async () => {
   const { k, w, r } = await fighting(['red_marlin', 'bastion_carrier'], 5);
   k.tick(1 / 60);
   const [a, b] = w.ships.map((s) => {
@@ -531,10 +983,44 @@ test('the gauges are half as thick as the player ring, the same for every ship, 
   });
   near(a, b, 1e-6);
 
-  const { game: without } = await openGame({ tweaks: { 'config/game.json': { render: { showShipGauges: false } } } });
-  const { ships } = fight(without, ['red_marlin', 'bastion_carrier'], 5);
-  without.tick(1 / 60);
-  assert.deepEqual(ships.map((s) => !!without.renderer.shipView(s.id)!.model.gauges), [false, false]);
+  const seen = () => { k.tick(1 / 60); return w.ships.map((s) => r.shipView(s.id)!.model.gauges!.mesh.visible); };
+  assert.deepEqual(seen(), [true, true]);
+  k.changeSetting('shipGauges', false);
+  assert.deepEqual(seen(), [false, false]);
+});
+
+test('the rings that hint at gravity show at once, or not, as the player wants', async () => {
+  const { k, r } = await fighting(['red_marlin', 'bastion_carrier'], 5);
+  k.tick(1 / 60);
+  const { gravityRings } = r.centralBody!;
+  assert.ok(gravityRings.children.length > 0);
+  assert.equal(gravityRings.visible, true);
+  k.changeSetting('gravityRings', false);
+  k.tick(1 / 60);
+  assert.equal(gravityRings.visible, false);
+  assert.equal(r.centralBody!.slingRing!.visible, true, 'the slingshot zone is a rule: its ring stays');
+});
+
+test('another detail in the middle of a paused fight is drawn at once, and the fight goes on as it was', async () => {
+  const { k, w, r } = await fighting(['red_marlin', 'bastion_carrier'], 5);
+  play(k, 5);
+  k.togglePause();
+  k.tick(1 / 60);
+  assert.equal(r.lowPower, false);
+  const { gl } = r, seats = [...r.ownSeats], theme = r.theme;
+  k.changeSetting('detail', 'low');
+  assert.notEqual(k.renderer, r);
+  assert.deepEqual([k.renderer.lowPower, k.renderer.gl === gl, [...k.renderer.ownSeats], k.renderer.theme === theme], [true, true, seats, true]);
+  k.tick(1 / 60);
+  assert.ok(w.ships.every((s) => k.renderer.shipView(s.id)!.obj.visible));
+  const now = k.renderer;
+  k.changeSetting('detail', 'low');
+  k.changeSetting('wayOut', false);
+  assert.equal(k.renderer, now, 'nothing else needs a new one');
+  k.togglePause();
+  const { time } = w;
+  play(k, 5);
+  assert.deepEqual([k.world === w, w.time > time], [true, true]);
 });
 
 test('pressing an ability without the energy blinks the energy arc of a ship flown here, not the computer\'s', async () => {
@@ -571,4 +1057,666 @@ test('a local pause shows only the players\' own ships when cloaked, not the com
   const { game: k } = await openGame();
   k.startMatch({ ships: ['red_marlin', 'bastion_carrier'], humans: [true, false], seed: 5 });
   assert.deepEqual([...k.playersShips()], [k.world!.ships[0].id]);
+});
+
+test('a ship with a battering ram shows what it covers, on its nose and nowhere else', async () => {
+  const { game: k } = await openGame();
+  const upgrade = k.config.gauntlet.upgrades.find((u) => u.fit?.ram)!, [a, b] = k.config.ships;
+  k.newWorld(seated([withUpgrade(a, upgrade), b], { humans: [true, true] }), 2);
+  k.setRendering(true);
+  k.tick(1 / 60);
+  const [s, t] = k.world!.ships, { ram } = k.renderer.shipView(s.id)!;
+  assert.equal(k.renderer.shipView(t.id)!.ram, undefined);
+  const half = toRadians(upgrade.fit!.ram!.arc) / 2, { uHalf, uK, uAlpha } = ram!.mesh.material.uniforms;
+  near(uHalf.value, half, 1e-9);
+  assert.ok(ram!.mesh.visible && ram!.mesh.parent === k.renderer.shipView(s.id)!.obj, 'it is on the ship');
+  assert.ok(ram!.mesh.scale.x > 1.3 && ram!.mesh.scale.x === ram!.mesh.scale.y, 'and reaches round the hull');
+  const heat = () => { k.tick(1 / 60); return uK.value; };
+  s.vx = s.vy = 0;
+  assert.equal(heat(), 0);
+  s.vx = 200;
+  const warm = heat();
+  s.vx = 400;
+  assert.ok(warm > 0 && heat() > warm, 'longer flames the faster it goes');
+  assert.equal(uAlpha.value, 1);
+  s.cloak = t.cloak = 9;
+  play(k, 60);
+  assert.ok(uK.value === 0 && uAlpha.value < 0.5, 'it gives a cloaked ship away');
+});
+
+test('a ship that is gone leaves no exhaust or sparks behind, though its engine was on or it was shut down', async () => {
+  const { k, w, r } = await fighting(), [s] = w.ships;
+  play(k, 1);
+  const view = r.shipView(s.id)!;
+  let puffs = 0;
+  view.exhaust = view.shutdownSparks = () => { puffs++; };
+  s.thrusting = true;
+  view.update(s, w, 1 / 60);
+  assert.equal(puffs, 2);
+  s.alive = false;
+  view.update(s, w, 1 / 60);
+  assert.equal(puffs, 2);
+  k.setRendering(false);
+});
+
+test('a hot exhaust is drawn as fire, which goes out', async () => {
+  const { game: k } = await openGame();
+  const upgrade = k.config.gauntlet.upgrades.find((u) => u.fit?.hotExhaust)!, [a, b] = k.config.ships;
+  k.newWorld(seated([withUpgrade(a, upgrade), b], { humans: [true, true] }), 2);
+  k.setRendering(true);
+  const w = k.world!;
+  for (let i = 0; i < 20; i++) w.step([{ thrust: true }]);
+  k.tick(1 / 60);
+  const [z] = w.zones, view = k.renderer.views.get(z.id)!;
+  assert.ok(view instanceof FireView);
+  const { fade } = (view.obj as Mesh<never, ShaderMaterial>).material.uniforms, lit = fade.value;
+  assert.ok(lit > 0.5);
+  z.t = z.duration * 0.1;
+  k.tick(1 / 60);
+  assert.ok(fade.value < lit / 2);
+  z.t = 0;
+  play(k, 3);
+  assert.ok(!k.renderer.views.has(z.id));
+});
+
+test('a tear in spacetime is drawn where a pivot left it, rips open and closes', async () => {
+  const { game: k } = await openGame(), { signatures } = k.config.campaign;
+  const brawler = withChange(k.config.ships.find((s) => s.id === 'starwing_brawler')!, signatures.find((s) => s.ship === 'starwing_brawler')!.change);
+  k.newWorld(seated([brawler, k.config.ships[0]], { humans: [true, true] }), 2);
+  k.setRendering(true);
+  const w = k.world!;
+  w.useAbility(w.ships[0], 'secondary');
+  k.tick(1 / 60);
+  const [z] = w.zones, view = k.renderer.views.get(z.id)!;
+  assert.ok(view instanceof TearView);
+  const { open } = (view.obj as Mesh<never, ShaderMaterial>).material.uniforms, first = open.value;
+  play(k, 30);
+  assert.ok(first < 0.2 && open.value > 0.99, `${first}, ${open.value}`);
+  z.t = TEAR_CLOSES; // as when another takes its place
+  k.tick(1 / 60);
+  assert.ok(open.value > 0.9, 'it starts to close from wide open');
+  z.t = 0.1;
+  k.tick(1 / 60);
+  assert.ok(open.value < 0.4);
+  play(k, 10);
+  assert.ok(!k.renderer.views.has(z.id));
+});
+
+test('the way back from a fold is drawn where the ship was, its ring runs out, and it goes once it is used', async () => {
+  const { game: k } = await openGame(), { signatures } = k.config.campaign;
+  const fold = withChange(k.config.ships.find((s) => s.id === 'fold_navigator')!, signatures.find((s) => s.ship === 'fold_navigator')!.change);
+  k.newWorld(seated([fold, k.config.ships[0]], { humans: [true, true] }), 2);
+  k.setRendering(true);
+  const w = k.world!, [s] = w.ships;
+  w.useAbility(s, 'secondary');
+  while (s.spool) k.tick(1 / 60);
+  const [z] = w.zones, view = k.renderer.views.get(z.id)!;
+  assert.ok(view instanceof FoldView);
+  const { left } = (view.obj as Mesh<never, ShaderMaterial>).material.uniforms, first = left.value;
+  play(k, 60);
+  assert.ok(first > 0.95 && Math.abs(first - left.value - 1 / 3) < 0.03, `${first}, ${left.value}`);
+  s.prev = {};
+  w.useAbility(s, 'secondary');
+  play(k, 60);
+  assert.ok(!k.renderer.views.has(z.id));
+});
+
+test('a boarding drone tows a pod for each captive, also in the colours of whoever turns it', async () => {
+  const { game: k } = await openGame(), hulk = k.config.ships.find((s) => s.id === 'ravager_hulk')!;
+  k.newWorld(seated([hulk, k.config.ships[0]], { humans: [true, true] }), 2);
+  k.setRendering(true);
+  const w = k.world!;
+  w.useAbility(w.ships[0], 'secondary');
+  k.tick(1 / 60);
+  const [d] = w.drones, view = k.renderer.views.get(d.id) as PropView, plain = view.obj.children.length, pods = () => view.obj.children.length - plain;
+  d.captives = 2;
+  k.tick(1 / 60);
+  assert.equal(pods(), 2);
+  d.captives = 3; d.owner = w.ships[1];
+  k.tick(1 / 60);
+  assert.equal(pods(), 3);
+  d.captives = 1; // as a snapshot may have it
+  k.tick(1 / 60);
+  assert.equal(pods(), 1);
+});
+
+test('a shield on both sides is drawn on both, flares when it is hit, gets fainter and goes when it is used up', async () => {
+  const { game: k } = await openGame(), { signatures } = k.config.campaign;
+  const kestrel = withChange(k.config.ships.find((s) => s.id === 'variable_kestrel')!, signatures.find((s) => s.ship === 'variable_kestrel')!.change);
+  k.newWorld(seated([kestrel, k.config.ships[0]], { humans: [true, true] }), 2);
+  k.setRendering(true);
+  const w = k.world!, [s] = w.ships, layer = () => k.renderer.abilityFx.auras.get(s.id)?.layers.get('sideShield');
+  k.tick(1 / 60);
+  assert.equal(layer(), undefined);
+  s.angle = 0 as typeof s.angle;
+  w.useAbility(s, 'secondary');
+  play(k, 30);
+  const { obj, mats: [{ uniforms }] } = layer()!, whole = uniforms.uAlpha.value;
+  assert.ok(obj.visible && whole > 1);
+  // The middle of each half's shape, seen from the ship: straight to its left and right.
+  const ship = k.renderer.shipView(s.id)!.model.root, sides = obj.children.map((turn) => {
+    const mesh = turn.children[0] as Mesh, at = new Vector3(), middle = new Vector3(), { position } = mesh.geometry.attributes;
+    mesh.updateWorldMatrix(true, false);
+    for (let i = 0; i < position.count; i++) middle.add(at.fromBufferAttribute(position, i).applyMatrix4(mesh.matrixWorld));
+    ship.worldToLocal(middle.divideScalar(position.count));
+    return Math.atan2(middle.y, middle.x) / Math.PI;
+  });
+  assert.ok(Math.abs(sides[0] - 0.5) < 0.02 && Math.abs(sides[1] + 0.5) < 0.02, sides.join());
+  w.damageShip(s, 2, s.x + 5, s.y + 10);
+  k.tick(1 / 60);
+  assert.ok(uniforms.uHit.value > 0.5 && uniforms.uAlpha.value < whole);
+  w.damageShip(s, 1, s.x + 5, s.y + 10);
+  k.tick(1 / 60);
+  // It fades as fast at any frame rate: it is as strong as it last was, times how much of it is left.
+  const [now, { level }] = [uniforms.uAlpha.value, layer()!];
+  assert.ok(level < 1 && now > 0 && Math.abs(now / level - uniforms.uK.value) < 1e-9);
+  play(k, 60);
+  assert.deepEqual([s.crew, obj.visible], [s.cfg.crew, false]);
+});
+
+test('a player\'s next ship: its gate opens in their colour, the ship comes out with its own overlays, and the gate closes', async () => {
+  const { game: k } = await openGame(), { ships, game: { match: { gate }, render } } = k.config;
+  k.startMatch({ ships: [ships[0].id, ships[1].id], humans: [true, true], seed: 2 });
+  k.startsIn = 0; // (past the countdown)
+  k.newWorld(seated([ships[0], ships[1]], { humans: [true, true], reserves: [[ships[2], ships[3]], []] }), 2);
+  k.setRendering(true);
+  const w = k.world!, r = k.renderer;
+  play(k, 1);
+  const lost = w.ships[0].id;
+  w.damageShip(w.ships[0], 1000);
+  play(k, Math.ceil((gate.waitSeconds - gate.openSeconds + 0.1) * 60));
+  const [g] = w.gates, portal = r.views.get(g.id)!.obj as Mesh<never, ShaderMaterial>, { uniforms } = portal.material;
+  assert.equal(`#${uniforms.uColor.value.getHexString()}`, render.playerColors[0]);
+  const early = uniforms.uOpen.value;
+  near(portal.position.x, g.x, 1);
+  play(k, 60);
+  assert.ok(early < uniforms.uOpen.value && uniforms.uOpen.value > 0.8, `${early}, then ${uniforms.uOpen.value}`);
+  play(k, 30);
+  const [s] = w.ships, view = r.shipView(s.id)!;
+  assert.equal(s.cfg, ships[2]);
+  assert.ok(view.obj.visible && view.arrow, 'drawn, and with the arrow that the player\'s ships have');
+  assert.equal(r.shipView(lost), undefined);
+  assert.equal(view.highlight?.mesh.visible, false);
+  play(k, 60);
+  assert.equal(r.views.has(g.id), false);
+});
+
+test('a view of a ship or a gate fits no other player\'s, nor their next ship', async () => {
+  const { builtFrom } = await import('../src/views/index.ts'); // (at the top, it would be loaded before there is a page, and paint pictures after all)
+  const w = duel('talon_interceptor', 'talon_interceptor').w, [s, t] = w.ships;
+  assert.notEqual(builtFrom(s), builtFrom(t));
+  assert.notEqual(builtFrom(s), builtFrom({ ...s, nth: 1 }));
+  const gate = { id: 9, kind: 'gate', x: 0, y: 0, r: 40, t: 1 } as const;
+  assert.notEqual(builtFrom({ ...gate, player: 0 }), builtFrom({ ...gate, player: 1 }));
+});
+
+test('in a fight with more ships to come, the next ones are built ahead, with the first ones kept, and the HUD names the ship that came', async () => {
+  const p = await openGame(), k = p.game, { ships } = k.config, { shipYard } = k.renderer;
+  const have = () => [...shipYard.ready, ...shipYard.waiting].map((m) => (JSON.parse(m.key) as [string])[0]).sort(), ids = (...of: number[]) => of.map((i) => ships[i].id).sort();
+  k.startMatch({ ships: [ships[0].id, ships[1].id], humans: [true, true], seed: 2 });
+  k.setRendering(true);
+  shipYard.order([ships[0], ships[1]]);
+  while (shipYard.buildNext());
+  const built = shipYard.ready.map((m) => m.model);
+  k.manual = false;
+  k.newWorld(seated([ships[0], ships[1]], { humans: [true, true], reserves: [[ships[2], ships[2]], []] }), 2);
+  k.beginPlaying();
+  k.startsIn = 0; // (past the countdown)
+  assert.deepEqual(have(), ids(0, 1, 2));
+  play(k, 1);
+  const w = k.world!;
+  assert.ok(w.ships.every((s) => built.includes(k.renderer.shipView(s.id)!.model)));
+  while (shipYard.buildNext());
+  const second = shipYard.ready.find((m) => m.key.includes(ships[2].id))!.model;
+  w.damageShip(w.ships[0], 1000);
+  play(k, 60 * 3 + 10);
+  assert.equal(k.renderer.shipView(w.ships[0].id)!.model, second);
+  assert.ok(p.text('hud').includes(ships[2].name));
+  assert.deepEqual(have(), ids(2), 'and the one after it, though it is the same');
+  shipYard.stop();
+});
+
+test('the ships out of the player\'s view are pointed to, but not one that is cloaked or lost', async () => {
+  const { game: k } = await openGame(), { ships } = k.config, { maxViewHeight } = k.config.game.render.camera;
+  const start = (n: number) => {
+    k.newWorld(seated(ships.slice(0, n), { humans: Array(n).fill(true) }), 2);
+    const w = k.world!, r = k.renderer;
+    r.followed = 0;
+    [[-200, -850], [200, 850], [0, 50], [-500, 840]].slice(0, n).forEach(([x, y], i) => Object.assign(w.ships[i], { x, y }));
+    r.updateCamera(w, 0, true);
+    return { w, r, pointed: () => r.outOfView(w).map((p) => p.player) };
+  };
+  k.startMatch({ ships: [ships[0].id, ships[1].id], humans: [true, true], seed: 2 });
+  const { w, r, pointed } = start(4);
+  assert.equal(r.view.h, maxViewHeight);
+  assert.deepEqual(pointed(), [1, 3]);
+  w.ships[1].cloak = 1;
+  assert.deepEqual(pointed(), [3]);
+  r.revealCloaked = new Set([w.ships[1].id]);
+  assert.deepEqual(pointed(), [1, 3], 'one drawn in full is pointed to as well');
+  r.revealCloaked = new Set();
+  w.powerUps.push({ x: 0, y: 900, r: 10 } as PowerUp);
+  assert.deepEqual(pointed(), [undefined, 3], 'and a power-up, before the ships');
+  // Of two, the one that somebody sent, unless only the other is out of view.
+  const [own, sent] = [{ name: 'own' }, { name: 'sent' }] as PowerUpKind[], shown = () => r.outOfView(w).flatMap((p) => p.what ?? []);
+  w.powerUps = [{ what: own, x: 0, y: 900, r: 10 }, { what: sent, sent: true, x: 0, y: 900, r: 10 }] as PowerUp[];
+  assert.deepEqual(shown(), [sent]);
+  w.powerUps[1].y = 50;
+  assert.deepEqual(shown(), [own]);
+  w.powerUps.length = 0;
+  w.ships[3].alive = false;
+  assert.deepEqual(pointed(), []);
+  // Two people at one screen see everyone, and so do the players of a duel, as far as the window allows.
+  const four = start(4);
+  four.r.followed = null;
+  four.r.updateCamera(four.w, 0, true);
+  assert.ok(four.r.view.h > maxViewHeight);
+  k.config.game.render.camera.maxViewHeight = 900;
+  const two = start(2);
+  assert.ok(two.r.view.h > 1200, `${two.r.view.h}`);
+  two.r.view.h = 300;
+  assert.deepEqual(two.pointed(), [0, 1], 'and in a duel too the way to a ship out of view is shown');
+});
+
+test('a ship out of view is called by its player\'s name, or You, or its number', async () => {
+  const { game: k } = await openGame(), { ships } = k.config;
+  k.startMatch({ ships: [ships[0].id, ships[1].id], humans: [true, false], seed: 2 });
+  k.fightNames = ['Ann', 'Bo'];
+  assert.deepEqual([0, 1, 2].map((i) => k.pointerName(i)), ['You', 'Bo', 'P3']);
+});
+
+test('a klaw goes out on its chain with its jaws open, shuts them on what it catches, and is back on the crane at the end', async () => {
+  const { k, w, r } = await fighting(['scrap_krusha', 'zealot_lantern']);
+  const [s, t] = w.ships;
+  w.asteroids.length = 0;
+  Object.assign(s, { x: 300, y: 900, vx: 0, vy: 0, angle: 0 });
+  Object.assign(t, { x: -1500, y: -900 });
+  play(k, 1);
+  const { chain, model } = r.shipView(s.id)!;
+  const onCrane = () => model.moving.filter((o) => !o.visible).length;
+  assert.deepEqual([chain.mesh.visible, onCrane()], [false, 0]);
+  const rock = w.spawnAsteroid({ x: s.x + 350, y: s.y, r: 14, vx: 0, vy: 0 });
+  use(w, s, 'secondary');
+  play(k, 15);
+  const claw = w.projectiles[0], view = r.views.get(claw.id) as unknown as { open: number };
+  assert.deepEqual([chain.mesh.visible, onCrane()], [true, 1]);
+  const gape = view.open, links = chain.mesh.count;
+  const { obj } = rockOf(k, rock.id), tumbling = obj.quaternion.clone();
+  while (!rock.held) k.tick(1 / 60);
+  assert.ok(obj.quaternion.angleTo(tumbling) > 0.02);
+  assert.equal(rock.held.by, claw.id);
+  assert.ok(chain.mesh.count > links, 'a longer chain');
+  k.tick(1 / 60);
+  const { quaternion } = obj, caught = quaternion.clone(), clawView = r.views.get(claw.id)!.obj as SolidMesh, pointed = clawView.rotation.z;
+  play(k, 10);
+  assert.ok(view.open < gape - 0.2, 'shut on the rock');
+  while (!claw.whirl) k.tick(1 / 60);
+  assert.ok(quaternion.angleTo(caught) < 0.01, 'the rock no longer tumbles');
+  play(k, 45);
+  const turned = new Quaternion().setFromAxisAngle(new Vector3(0, 0, 1), clawView.rotation.z - pointed);
+  assert.ok(quaternion.angleTo(turned.multiply(caught)) < 0.01, 'and turns only as the claw does');
+  assert.ok(quaternion.angleTo(caught) > 1);
+  play(k, 45);
+  assert.deepEqual([!!claw.whirl, chain.mesh.visible, onCrane()], [true, true, 1], 'whirling its catch round the ship');
+  while (rock.alive) k.tick(1 / 60);
+  const { pool } = r.rockChunks, chunks = pool.items.slice(0, pool.live), mean = (of: 'vx' | 'vy') => chunks.reduce((sum, c) => sum + c[of], 0) / chunks.length;
+  assert.ok(chunks.length && Math.hypot(mean('vx') - s.vx, mean('vy') - s.vy) < 60, 'its splinters stay at the ship, and are not flung on round the circle');
+  play(k, 60);
+  assert.deepEqual([claw.alive, chain.mesh.visible, onCrane()], [false, false, 0]);
+});
+
+test('a mine turns slowly, and a rock that another claw catches does not snap round to it', async () => {
+  const { k, w, r } = await fighting(['scrap_krusha', 'mire_leech']);
+  layMines(w.ships[1]);
+  use(w, w.ships[1], 'secondary');
+  const [mine] = w.projectiles;
+  r.render(w, 0);
+  const { obj } = r.views.get(mine.id)!, before = obj.rotation.z;
+  r.render(w, 0.1);
+  near(obj.rotation.z - before, 0.2, 1e-9);
+
+  // A rock that is let go, and caught again by a claw that has turned meanwhile, doesn't snap round to it.
+  use(w, w.ships[0], 'secondary');
+  const claw = w.projectiles.find((p) => p.tether)! as { id: number; angle: number }, rock = w.asteroids[0], held = { by: claw.id, side: 0, x: 0, y: 0 };
+  rock.held = held;
+  r.render(w, 0);
+  delete rock.held;
+  r.render(w, 0);
+  const { quaternion } = rockOf(k, rock.id).obj, was = quaternion.clone();
+  claw.angle += 2;
+  rock.held = held;
+  r.render(w, 0);
+  assert.ok(quaternion.angleTo(was) < 1e-6);
+});
+
+test('a klaw shuts its jaws on a power-up', async () => {
+  const { k, w, r } = await fighting(['scrap_krusha', 'zealot_lantern']), [s, t] = w.ships;
+  w.asteroids.length = 0;
+  Object.assign(s, { x: 300, y: 900, vx: 0, vy: 0, angle: 0 });
+  Object.assign(t, { x: -1500, y: -900 });
+  const p = spawnPowerUp(w)!;
+  Object.assign(p, { presence: undefined, x: s.x + 450, y: s.y, vx: 0, vy: 0 });
+  use(w, s, 'secondary');
+  while (!p.held) k.tick(1 / 60);
+  play(k, 12);
+  assert.ok(p.held);
+  near((r.views.get(w.projectiles[0].id) as unknown as { open: number }).open, 0.12, 0.03); // not shut as far as when it comes home empty
+});
+
+/** Whether something solid of this hull is drawn at (x, y), seen from above. */
+function covers(hull: Object3D, x: number, y: number): boolean {
+  hull.updateWorldMatrix(true, true);
+  return new Raycaster(new Vector3(x, y, 1000), new Vector3(0, 0, -1)).intersectObject(hull).some(({ object }) => ((object as Mesh).material as MeshBasicMaterial).blending === NormalBlending);
+}
+
+test('a held beam is drawn up to the hull it burns, not to the edge of the circle it counts as', async () => {
+  const { w, r } = await fighting(['concord_explorer', 'dominion_wedge']), [s, t] = w.ships;
+  /** Where the beam is drawn to end, fired at the Wedge's flank. */
+  const end = (shield = 0) => {
+    Object.assign(s, { x: 700, y: 540, vx: 0, vy: 0, angle: 0, energy: 25 });
+    Object.assign(t, { x: 940, y: 540, vx: 0, vy: 0, angle: Math.PI / 2, shield });
+    w.step([{ primary: true }]);
+    for (let i = 0; i < 60; i++) r.runOn(w, 1 / 60); // (the hull turns to where it is now, and the beam's end follows)
+    const beam = r.shipView(s.id)!.held;
+    return beam.group.localToWorld(beam.tip.position.clone());
+  };
+  const tip = end(), { hull } = r.shipView(t.id)!;
+  assert.ok(t.x - tip.x < t.r * 0.7, `${t.x - tip.x} short of the middle`);
+  assert.ok(covers(hull, tip.x + 1, tip.y) && !covers(hull, tip.x - 1, tip.y));
+  near(end(3).x, t.x - t.r, 1, 'a shield stops it at its bubble');
+});
+
+for (const what of ['hit', 'deflect', 'impact'] as const) test(`an instant beam and its sparks reach the hull it strikes: ${what}`, async () => {
+  const { w, r } = await fighting(['ragnarok_ark', 'dominion_wedge']), [s, t] = w.ships;
+  Object.assign(s, { x: 700, y: 540, vx: 0, vy: 0, angle: 0 });
+  Object.assign(t, { x: 940, y: 540, vx: 0, vy: 0, angle: Math.PI / 2 });
+  r.runOn(w, 1 / 60);
+  const sparks: number[] = [], spawn = r.spawnParticles.bind(r);
+  r.spawnParticles = (x, ...rest) => { sparks.push(x); spawn(x, ...rest); };
+  if (what === 'deflect') t.invuln = 9;
+  use(w, s, 'primary');
+  const events = w.drainEvents().filter((e) => e.type === 'beam' || e.type === 'hit' || e.type === 'deflect');
+  // (A decoy is struck with an 'impact', which carries the same.)
+  if (what === 'impact') for (const e of events) if (e.type === 'hit') Object.assign(e, { type: 'impact', color: '#ffffff' });
+  assert.deepEqual(events.map((e) => e.type).sort(), ['beam', what].sort());
+  r.handleEvents(events, w);
+  const { obj } = r.effects.at(-1)!, tip = obj.localToWorld(obj.children.at(-1)!.position.clone()), { hull } = r.shipView(t.id)!;
+  assert.ok(covers(hull, tip.x + 1, tip.y) && !covers(hull, tip.x - 1, tip.y), `ends at ${tip.x}`);
+  assert.equal(sparks.filter((x) => Math.abs(x - tip.x) < 0.1).length, 2, `${sparks}`);
+});
+
+test('a beam is drawn to where its target was when it fired, though that has jumped away since', async () => {
+  const { w, r } = await fighting(['ragnarok_ark', 'chrome_raider']), [s, t] = w.ships;
+  Object.assign(s, { x: 500, y: 540, vx: 0, vy: 0, angle: 0 });
+  Object.assign(t, { x: 740, y: 540, vx: 0, vy: 0 });
+  r.runOn(w, 1 / 60);
+  use(w, s, 'primary');
+  const events = w.drainEvents(), beam = events.find((e) => e.type === 'beam')!, hit = events.find((e) => e.type === 'hit')!;
+  const before = r.beamLength(beam);
+  t.x = 2000;
+  assert.equal(r.beamLength(beam), before);
+  assert.equal(r.beamLength(hit.by!.beam!), before, 'and its sparks are there too');
+  assert.ok(before < 240);
+});
+
+test('a decoy is met at its hull, and a mine, whose ring is no hull, at its edge', async () => {
+  const { w, r } = await fighting(['ragnarok_ark', 'dominion_wedge']), [, t] = w.ships;
+  const decoy = { ...w.drones[0], id: 5001, kind: 'drone', type: 'decoy', x: 900, y: 900, r: t.r, angle: Math.PI / 2, owner: t, alive: true, vx: 0, vy: 0, color: '#ffffff' } as unknown as Drone;
+  const mine = { id: 5002, kind: 'projectile', look: 'mine', x: 900, y: 1100, r: 10, angle: 0, owner: t, alive: true, vx: 0, vy: 0, color: '#ffffff' } as unknown as Projectile;
+  w.drones.push(decoy); w.projectiles.push(mine);
+  r.sync(w, 0);
+  const reach = r.toHull(5001, 700, 900, 0, 200 - t.r);
+  assert.ok(reach > 200 - t.r * 0.7 && reach < 200, `${reach}`);
+  assert.equal(r.toHull(5002, 700, 1100, 0, 190), 190);
+});
+
+test('beams reach rocks too, across the edge of the arena as well, and one on something gone ends where it did', async () => {
+  const { w, r } = await fighting(['ragnarok_ark', 'dominion_wedge']), [s] = w.ships;
+  const rock = w.spawnAsteroid({ x: 900, y: 900, vx: 0, vy: 0, r: 40 });
+  r.runOn(w, 1 / 60);
+  const { hull } = r.views.get(rock.id) as AsteroidView;
+  const reach = r.toHull(rock.id, 700, 900, 0, 160);
+  assert.ok(reach > 150 && reach < 200, `${reach}`);
+  assert.ok(covers(hull, 700 + reach + 1, 900) && !covers(hull, 700 + reach - 1, 900));
+  const { width } = w.arena;
+  rock.x = -width / 2 + 100;
+  r.runOn(w, 0);
+  near(r.toHull(rock.id, width / 2 - 100, 900, 0, 160), reach, 0.01, 'across the edge');
+  assert.equal(r.toHull(987654, s.x, s.y, 0, 123), 123);
+  assert.equal(r.toHull(null, s.x, s.y, 0, 123), 123);
+});
+
+test('pieces of a broken rock look the same after the player changes how finely to draw', async () => {
+  const { game } = await openGame();
+  game.setRendering(true);
+  game.startMatch({ seed: 3 });
+  game.tick(1 / 60);
+  const w = game.world!, whole = new Set(w.asteroids.map((a) => a.id));
+  for (const a of w.asteroids.slice(0, 4)) w.damageAsteroid(a, 9999);
+  for (let i = 0; i < 5; i++) game.tick(1 / 60);
+  const looks = () => w.asteroids.map((a) => { const v = game.renderer.views.get(a.id) as AsteroidView; return [a.id, v.kind, v.color.getHex()]; });
+  const before = looks();
+  assert.ok(w.asteroids.filter((a) => !whole.has(a.id)).length >= 4);
+  game.togglePause();
+  for (const detail of ['low', 'high'] as const) {
+    game.changeSetting('detail', detail);
+    game.tick(1 / 60);
+    assert.deepEqual(looks(), before);
+  }
+});
+
+test('a convoy\'s way is there while one is on it, its transports lie along it, and all is freed after', async () => {
+  const { game: k } = await openGame(), { ships, campaign } = k.config, { convoys: spec } = campaign;
+  k.newWorld(seated(ships.slice(0, 2), { humans: [true, true], sides: [0, 1] }), 2, { convoy: { side: 1, count: 1, spec: { ...spec, first: 0 } } });
+  k.state = 'playing';
+  k.setRendering(true);
+  const w = k.world!, [c] = w.convoys, before = k.renderer.scene.children.length;
+  for (const s of w.ships) s.invuln = 999;
+  play(k, 60);
+  const [t] = w.transports, way = k.renderer.views.get(c.id)!, ship = k.renderer.views.get(t.id)!;
+  assert.ok(way && ship);
+  // From gate to gate, and no wider than those: the arena's other copies are only drawn where it is.
+  const box = new Box3().setFromObject(way.obj), long = box.max.x - box.min.x;
+  assert.ok(long > c.length && long < c.length + 1000, `${long}`);
+  assert.ok(box.max.y - box.min.y < 600);
+  const visible = () => way.obj.children[0].children.filter((o) => o.visible).length;
+  assert.equal(visible(), 2, 'no more come in: the arrows and the far gate');
+  const bar = ship.obj.children.at(-1)!;
+  t.hp = t.maxHp / 2;
+  ship.update(t, w, 0);
+  near(bar.scale.x, 0.5, 0.01, 'the bar');
+  let freed = 0;
+  (bar as Mesh<BufferGeometry>).geometry.addEventListener('dispose', () => freed++);
+  damageTransport(w, t, 999);
+  play(k, 3);
+  assert.deepEqual([k.renderer.views.has(t.id), freed], [false, 1]);
+  assert.ok(w.held);
+  assert.ok(k.renderer.scene.children.length <= before + 3);
+});
+
+test('a wreck has a cable to the ship that tows it, and is pointed to until it is yours, and then your gate is', async () => {
+  const { game: k } = await openGame(), { ships, campaign } = k.config;
+  k.newWorld(seated(ships.slice(0, 2), { humans: [true, false], sides: [0, 1] }), 2, { tug: { side: 0, spec: campaign.tugs } });
+  k.state = 'playing';
+  k.setRendering(true);
+  const w = k.world!, [h] = w.hulks, [me, other] = w.ships, pointed = () => k.renderer.outOfView(w).flatMap((p) => (p.wreck ? ['wreck'] : p.goal !== undefined ? [`gate ${p.goal}`] : []));
+  for (const s of w.ships) s.invuln = 999;
+  play(k, 1);
+  const view = k.renderer.views.get(h.id) as HulkView, look = () => k.renderer.updateCamera(w, 1, true), gates = w.gates.map((g) => (k.renderer.views.get(g.id) as GateView).portal.mesh);
+  assert.deepEqual([view.cable.visible, gates.map((g) => g.visible)], [false, [true, true]]);
+  for (const s of w.ships) Object.assign(s, { x: h.x, y: h.y + 1000 * -Math.sign(h.y), vx: 0, vy: 0 });
+  look();
+  assert.deepEqual(pointed(), ['wreck']);
+  for (const [s, at] of [[me, ['gate 0']], [other, []]] as const) {
+    h.by = null;
+    for (const one of w.ships) Object.assign(one, { x: h.x + (one === s ? 90 : 300), y: h.y, vx: h.vx, vy: h.vy });
+    play(k, 1);
+    look();
+    assert.equal(h.by, s.id);
+    assert.ok(view.cable.visible);
+    assert.deepEqual(pointed(), at);
+    // From the bow to the stern of the ship: no piece of it lies further out than either.
+    const box = new Box3().setFromObject(view.cable);
+    assert.ok(box.max.x - box.min.x < w.arena.distance(h, s) + h.r + s.r + 20);
+    s.cloak = 9;
+    play(k, 1);
+    assert.ok(!view.cable.visible, 'it would show where a cloaked ship is');
+    s.cloak = 0;
+  }
+  // On the way out of the fight, only that is pointed to.
+  h.by = me.id;
+  assert.deepEqual(pointed(), ['gate 0']);
+  w.leaving = 0;
+  assert.deepEqual(pointed(), []);
+  w.leaving = null;
+  h.by = null;
+  assert.deepEqual(pointed(), []);
+  Object.assign(h, { x: h.x + 2000 });
+  assert.deepEqual(pointed(), ['wreck']);
+  w.endTimer = 1;
+  assert.deepEqual(pointed(), [], 'nor once it is decided');
+  let freed = 0;
+  view.cable.addEventListener('dispose', () => { freed++; });
+  view.dispose();
+  assert.equal(freed, 1);
+});
+
+test('the transport in front is pointed to while none is in view', async () => {
+  const { game: k } = await openGame(), { ships, campaign } = k.config;
+  k.newWorld(seated(ships.slice(0, 2), { humans: [true, false], sides: [0, 1] }), 2, { convoy: { side: 1, count: 2, spec: { ...campaign.convoys, first: 0, every: 2 } } });
+  k.state = 'playing';
+  k.setRendering(true);
+  const w = k.world!, { arena } = w, [me] = w.ships, pointed = () => k.renderer.outOfView(w).filter((p) => p.transport);
+  for (const s of w.ships) s.invuln = 999;
+  play(k, 300);
+  assert.equal(w.transports.length, 2);
+  const look = (x: number, y: number) => { for (const s of w.ships) Object.assign(s, { x, y, vx: 0, vy: 0 }); k.renderer.updateCamera(w, 1, true); };
+  const [first] = w.transports, away = arena.pointAt(0.5, first.y > 0 ? 0.02 : 0.98);
+  look(away.x, away.y);
+  const [p, ...others] = pointed();
+  assert.deepEqual([p.transport, others.length], [campaign.convoys.color, 0]);
+  assert.equal(Math.sign(p.way.x), Math.sign(arena.dx(me, first)), 'the way to it');
+  const second = w.transports[1];
+  second.x = away.x; second.y = away.y;
+  assert.equal(pointed().length, 0, 'one behind it is in view');
+  look(first.x, first.y);
+  assert.equal(pointed().length, 0);
+});
+
+test('the way out of a fight is in view, stands open, and is pointed to when it is not', async () => {
+  const { game: k } = await openGame(), { ships, campaign } = k.config;
+  k.newWorld(seated(ships.slice(0, 3), { humans: [true, false, false], sides: [0, 0, 1] }), 2, { wayOut: { ...campaign.retreat, away: 2000 } });
+  k.state = 'playing';
+  k.setRendering(true);
+  const w = k.world!, pointed = () => k.renderer.outOfView(w).filter((p) => p.wayOut !== undefined);
+  for (const s of w.ships) s.invuln = 999;
+  callWayOut(w, 0);
+  const gate = wayOutOf(w, 0)!, portal = () => (k.renderer.views.get(gate.id) as GateView).portal.mesh.material.uniforms;
+  assert.ok(framed(w).some((f) => f.id === gate.id));
+  play(k, 60 * campaign.retreat.openSeconds + 30);
+  assert.deepEqual([gate.t, portal().uOpen.value, portal().uFlare.value < 0.5], [0, 1, true]);
+  assert.ok(framed(w).some((f) => f.id === gate.id), 'also once it is open');
+  // (The camera of a player in a crowd, which stays with their ship while others are far from it, may lose it.)
+  const look = (x: number, y: number) => Object.assign(k.renderer.view, { x, y, h: 900 });
+  const { x, y } = w.arena.pointFrom(gate, radians(0), 2000);
+  look(x, y);
+  const [p] = pointed();
+  assert.ok(p.wayOut === 0 && p.way.x < 0);
+  look(gate.x + 300, gate.y);
+  assert.equal(pointed().length, 0);
+});
+
+test('a part of the flagship that is shot off is gone from its hull, with its guns and its bar, and the bars wait for the shield to go down', async () => {
+  const p = await openGame(), { game: k } = p;
+  k.setMode('campaign');
+  k.campaign.startNew(7);
+  k.campaign.run!.state.ark = { ...k.campaign.run!.state.flagship };
+  k.campaign.onMap((c) => c.attackFlagship(), true);
+  k.startsIn = 0;
+  k.setRendering(true);
+  play(k, 2);
+  const w = k.world!, boss = w.ships.find((s) => s.flagship)!, port = w.parts.find((o) => o.name === 'port')!, nose = w.parts.find((o) => o.name === 'nose')!;
+  assert.match(p.text('hold-clock')!, /^Shielded: beat its/);
+  const shown = (o: Object3D): number => { let n = 0; o.traverseVisible((x) => { if ((x as Mesh).isMesh) n++; }); return n; };
+  const hull = () => shown(k.renderer.shipView(boss.id)!.hull), of = (id: number) => k.renderer.views.get(id)!;
+  const guarded = shown(of(port.id).obj);
+  damage(w, port, 1, port.x, port.y);
+  k.renderer.abilityFx.handleEvents(w.events, w);
+  const flare = () => k.renderer.abilityFx.auras.get(boss.id)!.layers.get('shield')!.mats[0].uniforms.uHit.value as number;
+  assert.ok(flare() > 0 && flare() < 0.5, 'its huge shield does not blind anyone when it is hit');
+  nose.aim = 0.5;
+  play(k, 1);
+  const aiming = shown(of(nose.id).obj);
+  nose.aim = 0; nose.rest = 5;
+  play(k, 1);
+  assert.equal(aiming - shown(of(nose.id).obj), 3, 'the dashes, what has filled up, and the glow in its barrel');
+  for (const s of w.ships) if (s !== boss && s.side === boss.side) { s.shield = s.invuln = s.arriving = 0; w.fleets[boss.player] = [boss.cfg]; w.damageShip(s, 999); }
+  boss.invuln = boss.arriving = 0;
+  play(k, 2);
+  assert.equal(boss.flagship!.phase, 2);
+  k.render();
+  assert.equal(p.text('hold-clock'), 'Shield down: shoot it apart');
+  assert.equal(shown(of(port.id).obj) - guarded, 2, 'the bar');
+  const flames = () => k.renderer.shipView(boss.id)!.model.flames.filter((f) => f.visible).length;
+  assert.equal(flames(), 3);
+  const whole = hull();
+  damage(w, port, 1000, port.x, port.y);
+  damage(w, w.parts.find((o) => o.name === 'engines')!, 1000, boss.x, boss.y);
+  play(k, 2);
+  assert.notEqual(hull(), whole);
+  assert.ok(!k.renderer.views.has(port.id));
+  const wedge = k.shipById(k.campaign.run!.rules.flagship.ship)!, asked: string[] = [], get = (k.portraits as any).get;
+  (k.portraits as any).get = (key: string) => { asked.push(key); return null; };
+  k.portraits.ship(wedge); k.portraits.ship(k.campaign.run!.flagship);
+  (k.portraits as any).get = get;
+  assert.notEqual(asked[0], asked[1], 'its picture is not that of the ship it is made from');
+  assert.equal(flames(), 0);
+  const girders = () => k.renderer.shipView(boss.id)!.hull.getObjectByName('girders')!.visible;
+  assert.ok(!girders());
+  damage(w, w.parts.find((o) => o.name === 'hangar')!, 1000, boss.x, boss.y);
+  play(k, 0.1);
+  assert.ok(girders(), 'the nose does not float ahead of the rest');
+  damage(w, nose, 1000, boss.x, boss.y);
+  play(k, 0.1);
+  assert.ok(!girders());
+});
+
+test('a platform shows its aiming line only while it aims, up to the planet at most, and goes when it is shot down', async () => {
+  const { game: k } = await openGame(), { ships, campaign } = k.config;
+  k.newWorld(seated(ships.slice(0, 2), { humans: [true, true] }), 2, { platforms: { side: 1, count: 2, spec: campaign.platforms } });
+  k.state = 'playing';
+  k.setRendering(true);
+  const w = k.world!, [p] = w.platforms, before = k.renderer.scene.children.length;
+  play(k, 1);
+  const view = k.renderer.views.get(p.id)!, line = () => view.obj.children[1].children.filter((o) => o.visible).length;
+  assert.ok(view);
+  p.aim = 0; p.rest = 5;
+  play(k, 2);
+  assert.equal(line(), 0);
+  p.aim = 0.5;
+  play(k, 2);
+  assert.equal(line(), 2, 'the dashes and what has filled up');
+  // The line is where the beam will be: as high, from the gun, and no further than the planet or the beam's reach.
+  const [, , , bar] = view.obj.children as Mesh<BufferGeometry>[], [dashes, fill] = view.obj.children[1].children as Mesh<BufferGeometry>[];
+  dashes.geometry.computeBoundingBox();
+  assert.equal(dashes.geometry.boundingBox!.max.z, BEAM_HEIGHT);
+  assert.ok([dashes, fill].every((m) => m.renderOrder > 0 && !(m.material as MeshBasicMaterial).depthTest), 'over the ships');
+  const spec = campaign.platforms, dash = 27, long = () => (dashes.geometry.drawRange.count / 6) * dash;
+  p.angle = (p.orbit + Math.PI) as Radians;
+  k.renderer.views.get(p.id)!.update(p, w, 0);
+  near(long(), spec.height - spec.radius, dash, 'to the planet');
+  p.angle = p.orbit;
+  p.aim = spec.aimSeconds / 4;
+  p.hp = spec.hp / 2;
+  k.renderer.views.get(p.id)!.update(p, w, 0);
+  near(long(), spec.range, dash, 'its whole reach');
+  near(fill.scale.x, spec.range * 0.75, 1, 'filled');
+  near(bar.scale.x, 0.5, 0.01, 'the bar');
+  let freed = 0;
+  dashes.geometry.addEventListener('dispose', () => freed++);
+  p.alive = false;
+  play(k, 2);
+  assert.equal(k.renderer.views.has(p.id), false);
+  assert.equal(freed, 1);
+  assert.ok(k.renderer.scene.children.length <= before + 1);
 });

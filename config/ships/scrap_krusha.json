@@ -44,10 +44,10 @@
     "type": "projectile",
     "energyCost": 8,
     "color": "#ff6a3a",
-    "speed": 700,
+    "speed": 900,
     "inheritVelocity": true,
     "damage": 1,
-    "lifetime": 0.75,
+    "lifetime": 0.6,
     "radius": 7,
     "mass": 0.4,
     "gravity": true,
@@ -55,8 +55,16 @@
     "tether": {
       "duration": 4,
       "reelSpeed": 220,
-      "minLength": 60
-    }
+      "minLength": 60,
+      "returnSpeed": 900,
+      "spin": {
+        "turns": 3,
+        "radius": 90,
+        "degPerSecond": 573
+      },
+      "crushEnergy": 4
+    },
+    "maxActive": 1
   },
   "ai": {
     "preferredRange": 360

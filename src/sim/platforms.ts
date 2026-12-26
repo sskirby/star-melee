@@ -1,0 +1,86 @@
+// Orbital defense platforms (WorldOptions.platforms): they circle the central body on one side's behalf, turn their
+// gun on the nearest enemy, draw an aiming line for a while, and then fire a heavy beam down it. Shooting them down
+// stops that, but doesn't win a fight: only ships count. Nobody flies them, and nothing pushes them off their way.
+
+import { FULL_TURN, fromDegrees, normAngle, radians, times, toRadians, turned, turnIn, within } from '../angles.ts';
+import { drain } from '../curves.ts';
+import { Ray } from '../ray.ts';
+import { cos, sin } from '../trig.ts';
+import { shootAlong } from './beams.ts';
+import { clearLength, isCloaked } from './common.ts';
+import type { World } from '../sim.ts';
+import type { Mine, Part, Platform, Transport } from '../entities.ts';
+import type { PlatformConfig } from '../types.ts';
+
+/** Platforms for one side of a fight. */
+export interface PlatformGuard { side: number; count: number; spec: PlatformConfig }
+
+/** The gun starts to aim once it points this close to its target. */
+const ON_TARGET = fromDegrees(8);
+
+/** Spread them round the central body, anywhere on their orbit to start with. */
+export function placePlatforms(world: World, { side, count, spec }: PlatformGuard): void {
+  const first = world.rng() * FULL_TURN;
+  for (let i = 0; i < count; i++) {
+    const orbit = radians(first + (i * FULL_TURN) / count);
+    const p: Platform = { id: world.nextId++, kind: 'platform', side, spec, orbit, angle: orbit, x: 0, y: 0, vx: 0, vy: 0, r: spec.radius, mass: 0, alive: true, hp: spec.hp, maxHp: spec.hp, aim: 0, rest: (spec.restSeconds * (i + 1)) / count };
+    move(world, p);
+    world.add(world.platforms, p);
+  }
+}
+
+/** Put a platform where its orbit has it now. */
+function move(world: World, p: Platform): void {
+  const { centralBody: body } = world, out = body.r + p.spec.height, speed = toRadians(p.spec.orbitSpeed) * out;
+  world.arena.place(p, body.x + cos(p.orbit) * out, body.y + sin(p.orbit) * out);
+  p.vx = -sin(p.orbit) * speed;
+  p.vy = cos(p.orbit) * speed;
+}
+
+/** The line its beam would go along now, from the muzzle. */
+export const aimingLine = (world: World, p: Platform): Ray => new Ray(world.arena, p.x + cos(p.angle) * p.r, p.y + sin(p.angle) * p.r, p.angle);
+
+export function updatePlatforms(world: World): void {
+  const { dt } = world;
+  for (const p of world.platforms) {
+    if (!p.alive) continue;
+    p.orbit = turned(p.orbit, turnIn(p.spec.orbitSpeed, dt));
+    move(world, p);
+    const crew = world.ships.find((s) => s.alive && s.side === p.side), foe = world.enemyOf(p);
+    // (Nobody gives the word to fire any more, or there is nobody to fire at.)
+    if (!crew || !foe || isCloaked(foe)) { p.aim = 0; continue; }
+    const off = normAngle(world.arena.bearing(p, foe) - p.angle), most = turnIn(p.aim > 0 ? p.spec.aimTurnRate : p.spec.turnRate, dt);
+    p.angle = turned(p.angle, within(off, most) ? off : times(most, Math.sign(off)));
+    if (p.aim > 0) {
+      p.aim = drain(p.aim, dt);
+      if (p.aim > 0) continue;
+      p.rest = p.spec.restSeconds;
+      const { damage, range, width, color } = p.spec;
+      shootAlong(world, crew, { damage, range, width, color, look: 'ion', pierces: false }, aimingLine(world, p), p.angle);
+      continue;
+    }
+    p.rest = drain(p.rest, dt);
+    if (p.rest <= 0 && within(off, ON_TARGET) && world.arena.distance(p, foe) < p.spec.range && reachOf(world, p) > world.arena.distance(p, foe) - foe.r - p.r /* (from the muzzle) */) p.aim = p.spec.aimSeconds;
+  }
+}
+
+/** All that has armour and a way of its own, which nothing moves it off: platforms, the transports of a convoy (src/sim/convoy.ts) and the parts of a flagship (src/sim/flagship.ts). */
+export const solidStructures = (world: World): (Platform | Transport | Part)[] => (world.transports.length || world.parts.length ? [...world.platforms, ...world.transports, ...world.parts] : world.platforms);
+/** Those, and the mines of a minefield (src/sim/mines.ts), which can be shot too but that nothing bounces off. */
+export const structures = (world: World): (Platform | Transport | Part | Mine)[] => (world.mines.length ? [...solidStructures(world), ...world.mines] : solidStructures(world));
+
+export function damagePlatform(world: World, p: Platform, amount: number): void {
+  if (!p.alive) return;
+  p.hp -= amount;
+  if (p.hp > 0) return;
+  p.alive = false;
+  world.turns?.wrecks.add(p);
+  world.emit({ type: 'explosion', x: p.x, y: p.y, size: p.r * 4, color: p.spec.color, what: 'ship' });
+}
+
+/** How far its beam gets: the central body or a singularity stops it. */
+export const reachOf = (world: World, p: Platform): number => clearLength(world, aimingLine(world, p), p.spec.range);
+
+/** Could a beam of this platform, which is aiming, hit a thing here, with `room` round it? */
+export const isAimedAt = (world: World, p: Platform, { x, y, r }: { x: number; y: number; r: number }, room: number): boolean =>
+  p.alive && p.aim > 0 && aimingLine(world, p).entry({ x, y }, r + p.spec.width / 2 + room, reachOf(world, p)) !== null;

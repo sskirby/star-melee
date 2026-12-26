@@ -48,11 +48,24 @@ export class Arena {
     return hypot(rx - lx * k, ry - ly * k);
   }
 
+  /** The point of a line segment (from `start`, along (lx, ly)) that is nearest to a point, on the copy of the arena that the point is on. */
+  nearestOnSegment(p: Point, start: Point, lx: number, ly: number): Point {
+    const rx = this.dx(start, p), ry = this.dy(start, p);
+    const k = clamp((rx * lx + ry * ly) / (lx * lx + ly * ly || 1), 0, 1);
+    return { x: p.x - (rx - lx * k), y: p.y - (ry - ly * k) };
+  }
+
   /** A difference in x made the short way round: into [-width/2, width/2]. */
   shortX(d: number): number { return d - this.width * Math.round(d / this.width); }
 
   /** A difference in y made the short way round. */
   shortY(d: number): number { return d - this.height * Math.round(d / this.height); }
+
+  /** The ways to several points, each made the way round that has all the points closest together. The first stays as it is. */
+  closest(ways: readonly Point[]): Point[] {
+    const x = closest(ways.map((w) => w.x), this.width), y = closest(ways.map((w) => w.y), this.height);
+    return ways.map((_, i) => ({ x: x[i], y: y[i] }));
+  }
 
   /** An x that may have left the arena, brought back in at the opposite edge. */
   wrapX(x: number): number { return wrap(x, this.width); }
@@ -115,6 +128,21 @@ export class Arena {
   pointFrom(from: Point, angle: Radians, distance: number): Point {
     return { x: this.wrapX(from.x + cos(angle) * distance), y: this.wrapY(from.y + sin(angle) * distance) };
   }
+}
+
+/**
+ * The same places on a line that wraps round every `size`, each on the lap that has them closest together: the short way from
+ * the first one to each can go left to one and right to another, when all of them are nearer to one another round the back.
+ */
+function closest(places: number[], size: number): number[] {
+  const inOrder = [...places].sort((p, q) => p - q);
+  let gap = inOrder[0] + size - inOrder.at(-1)!, start = inOrder[0]; // (the gap round the back: a tie leaves them as they are)
+  for (let i = 1; i < inOrder.length; i++) {
+    if (inOrder[i] - inOrder[i - 1] > gap) { gap = inOrder[i] - inOrder[i - 1]; start = inOrder[i]; }
+  }
+  // The box starts after the widest gap. The first place stays where it is.
+  const back = places[0] < start ? size : 0;
+  return places.map((p) => (p < start ? p + size : p) - back);
 }
 
 /** Wrap a coordinate into [-size/2, size/2). */

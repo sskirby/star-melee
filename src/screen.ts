@@ -1,5 +1,5 @@
 // What the game asks of a phone's or tablet's screen: all of it (full screen, or on an iPhone
-// the home screen icon that gives it), and that it stays lit while someone waits or watches.
+// the home screen icon that gives it), that fingers don't zoom it, and that it stays lit while someone waits or watches.
 // Browsers differ in what they allow, so everything here does nothing where it isn't allowed.
 
 /** Opened from its home screen icon, the game has the screen to itself already. */
@@ -16,6 +16,31 @@ export function goFullScreen(): void {
     .catch(() => {}); // refused or unsupported: play in the page as it is
 }
 
+/**
+ * Keeps fingers from zooming the page, where the styles alone may not: Safari also tells the page of a pinch, which can refuse it.
+ *
+ * These listeners do more than refuse pinches, so don't remove them: with one thumb on the stick, quick taps on a fire button
+ * were a double tap to Safari, which zoomed in to 1.6 times. Listening to these events, even without refusing any, is what stops
+ * it (seen in Apple's simulator, iOS 27.3, with listeners that aren't passive; no test here can show it, as Chromium doesn't do this).
+ *
+ * Should a page be zoomed in all the same, the class `zoomed` lets a pinch bring it back (styles.css), in a fight too.
+ */
+export function stopZoom(): void {
+  const view = window.visualViewport;
+  // How much of the page is in view, and not `view.scale`: with Safari's Page Zoom set, that isn't 1 for a page nobody pinched.
+  const zoomed = () => !!view && document.documentElement.clientWidth > view.width * 1.01; // (a little is rounding)
+  // Both: a pinch that brings the page back must not go on to zoom it in again. A Mac's trackpad sends these events too, and may zoom.
+  for (const type of ['gesturestart', 'gesturechange']) {
+    document.addEventListener(type, (e) => {
+      if (!zoomed() && window.matchMedia('(pointer: coarse)').matches) e.preventDefault();
+    }, { passive: false });
+  }
+  const mark = () => { document.documentElement.classList.toggle('zoomed', zoomed()); };
+  view?.addEventListener('resize', mark);
+  window.addEventListener('resize', mark); // (a turned phone may tell of the page's new width last)
+  mark(); // (a page that was reloaded can start zoomed in)
+}
+
 /** Calls `onChange` when the page may have become full screen, or stopped being it. */
 export function watchFullScreen(onChange: () => void): void {
   document.addEventListener('fullscreenchange', onChange);
@@ -23,9 +48,19 @@ export function watchFullScreen(onChange: () => void): void {
   window.matchMedia('(display-mode: fullscreen)').addEventListener('change', onChange);
 }
 
-/** Is this Safari on an iPhone, where only a home screen icon opens a page full screen? */
+/** Safari, Chrome, Firefox and Edge as they are called on an iPhone. Not the browsers inside other apps, most of which can't add to the home screen. */
+const ADDS_TO_HOME_SCREEN = /(Version|CriOS|FxiOS|EdgiOS)\/\S+ .*Safari/;
+
+/** Is this an iPhone, where only a home screen icon opens a page full screen, in a browser that can make one? */
 export const needsHomeScreen = (): boolean =>
-  /iPhone|iPod/.test(navigator.userAgent) && /Version\/\S+ .*Safari/.test(navigator.userAgent) && !document.fullscreenEnabled && !installed();
+  /iPhone|iPod/.test(navigator.userAgent) && ADDS_TO_HOME_SCREEN.test(navigator.userAgent) && !document.fullscreenEnabled && !installed();
+
+/** Safari itself: others have more than this in their names, some of them a Version too. */
+const SAFARI = /\(KHTML, like Gecko\) Version\/(\d+)\S* Mobile\/\S+ Safari\/\S+$/;
+
+/** How to make that icon. Safari has kept Share behind its three dots since version 26, unless its toolbar was changed. */
+export const homeScreenSteps = (): string =>
+  `${Number(SAFARI.exec(navigator.userAgent)?.[1]) >= 26 ? '••• → ' : ''}Share → Add to Home Screen`;
 
 /** Keeps the screen from going to sleep for as long as it is asked to. */
 export class ScreenLight {

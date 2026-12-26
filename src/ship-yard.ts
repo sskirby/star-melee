@@ -22,7 +22,7 @@ export class ShipYard {
   last = '';
   timer?: ReturnType<typeof setTimeout>;
 
-  /** Have these ships ready, in place of any ordered before. */
+  /** Have these ships ready, in place of any ordered before. (The same order again changes nothing, until a ship of it is taken.) */
   order(cfgs: ModelledShip[]): void {
     const wanted = cfgs.map((cfg) => ({ key: keyOf(cfg), cfg }));
     const all = wanted.map((w) => w.key).join('\n');
@@ -59,7 +59,9 @@ export class ShipYard {
 
   /** A model of this ship for the arena: the one built ahead, or else one made now. */
   take(cfg: ModelledShip): ShipModel {
-    const key = keyOf(cfg), i = this.ready.findIndex((r) => r.key === key);
+    const key = keyOf(cfg), i = this.ready.findIndex((r) => r.key === key), late = this.waiting.findIndex((w) => w.key === key);
+    this.last = '';
+    if (i < 0 && late >= 0) this.waiting.splice(late, 1);
     return i < 0 ? buildShipModel(cfg) : this.ready.splice(i, 1)[0].model;
   }
 }

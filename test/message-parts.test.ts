@@ -134,6 +134,7 @@ test('a Paradox Box mirror match that drifts is corrected, though its world is t
   assert.equal(g.resyncs, 1);
   assert.equal(g.awaitingSnapshot, false);
   assert.ok(parts >= 3, 'the guest hears that more is on its way');
+  while (g.backlog) g.stepOnce();
   assert.equal(g.tick, h.tick);
   assert.equal(hashWorld(g.world), hashWorld(h.world));
   host.close(); guest.close();

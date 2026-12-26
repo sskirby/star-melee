@@ -4,6 +4,7 @@ import { spawnSync } from 'node:child_process';
 import { mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
+import { fileURLToPath } from 'node:url';
 import { hasStamp, missing, statusFor, withStamp } from '../tools/stamp.ts';
 
 const A = 'a'.repeat(40), B = 'b'.repeat(40);
@@ -54,10 +55,11 @@ test('check --report sets the check on the commit and passes either way; without
     rmSync(asked, { force: true });
     writeFileSync(path.join(folder, 'gh'), `#!${process.execPath}
 const args = process.argv.slice(2), url = args.find((a) => a.startsWith('repos/'));
+if (require('path').basename(process.cwd()) !== 'tools') process.exit(1); // (the real one finds the repository from there)
 if (args.includes('POST')) require('fs').writeFileSync(${JSON.stringify(asked)}, args.join('\\n'));
 else console.log(JSON.stringify(url.includes('/reviews') ? ${JSON.stringify(REVIEWS)} : { head: { sha: '${A}' }, body: ${JSON.stringify(body)}, author_association: 'OWNER' }));
 `, { mode: 0o755 });
-    const { status } = spawnSync(process.execPath, ['tools/stamp.ts', 'check', '7', ...flags], { cwd: new URL('../', import.meta.url), env: { ...process.env, PATH: `${folder}${path.delimiter}${process.env.PATH}` } });
+    const { status } = spawnSync(process.execPath, [fileURLToPath(new URL('../tools/stamp.ts', import.meta.url)), 'check', '7', ...flags], { cwd: folder, env: { ...process.env, PATH: `${folder}${path.delimiter}${process.env.PATH}` } });
     let posted: string[] = [];
     try { posted = readFileSync(asked, 'utf8').split('\n'); } catch { /* nothing was */ }
     return { passed: status === 0, posted };
@@ -67,7 +69,7 @@ else console.log(JSON.stringify(url.includes('/reviews') ? ${JSON.stringify(REVI
     for (const [body, state] of [['', 'pending'], [stamped, 'success']]) {
       const { passed, posted } = run(body, '--report');
       assert.ok(passed);
-      for (const arg of [`repos/sskirby/kirby-melee/statuses/${A}`, 'context=Reviewed and verified', `state=${state}`]) assert.ok(posted.includes(arg), `${arg} in ${posted}`);
+      for (const arg of [`repos/{owner}/{repo}/statuses/${A}`, 'context=Reviewed and verified', `state=${state}`]) assert.ok(posted.includes(arg), `${arg} in ${posted}`);
     }
     assert.deepEqual(run(''), { passed: false, posted: [] });
     assert.deepEqual(run(stamped), { passed: true, posted: [] });

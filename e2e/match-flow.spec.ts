@@ -1,6 +1,6 @@
 // A local match from the picker to its result, and what a browser does with the keys, the mouse and the
 // focus on the way. (The rest of the flow: test/match-flow.test.ts.)
-import { test, expect, hold, openGame } from './fixtures.ts';
+import { test, expect, hold, noPixels, openGame } from './fixtures.ts';
 import type { Page } from '@playwright/test';
 
 test.use({ viewport: { width: 1400, height: 900 } });
@@ -27,7 +27,7 @@ test('Space does not press Computer again after a click on it', async ({ page })
   await openGame(page);
   await clickPilot(page, 1, 'Human');
   await clickPilot(page, 1, 'Computer');
-  await press(page, 'Slash');
+  await press(page, 'Quote');
   await press(page, 'Space');
   expect(await humans(page)).toEqual([true, true]);
   expect(await state(page)).toBe('menu');
@@ -37,7 +37,7 @@ test('Enter starts the match as it is shown, without pressing the last button cl
   await openGame(page);
   await clickPilot(page, 1, 'Human');
   await clickPilot(page, 1, 'Computer');
-  await press(page, 'Slash'); // back to human by key
+  await press(page, 'Quote'); // back to human by key
   expect(await humans(page)).toEqual([true, true]);
   await press(page, 'Enter');
   expect(await state(page)).toBe('playing');
@@ -54,6 +54,27 @@ test('Enter starts the match as it is shown, without pressing the last button cl
     expect(await teams(page), name).toEqual(shown);
     await page.evaluate(() => window.kirbyMelee.showMenu());
   }
+});
+
+test('practising: Target, Fight!, another ship by its button, and the fire keys stay the ship\'s', async ({ page }) => {
+  await openGame(page);
+  await column(page, 1).getByRole('button', { name: 'Target' }).click();
+  await page.locator('#btn-fight').click();
+  await tick(page);
+  expect(await state(page)).toBe('playing');
+  const flown = () => page.evaluate(() => window.kirbyMelee.world!.ships[0].cfg.id);
+  const first = await flown();
+  await page.locator('#btn-ship-next').click();
+  const second = await flown();
+  expect(second).not.toBe(first);
+  await press(page, 'Space');
+  await press(page, 'Enter');
+  expect(await flown(), 'the button has no focus').toBe(second);
+  await page.locator('#btn-ship-before').click();
+  expect(await flown()).toBe(first);
+  await press(page, 'Escape');
+  await page.locator('#btn-quit').click();
+  expect(await state(page)).toBe('menu');
 });
 
 test('Enter and the buttons start a match, a rematch, and go back to the picker', async ({ page }) => {
@@ -161,6 +182,17 @@ test('pressing the mouse on a button and letting go elsewhere leaves no focus on
   }
 });
 
+test('a click leaves no focus ring on the button the next screen gives the focus', async ({ page }) => {
+  await openGame(page);
+  const ring = () => page.locator('#btn-how-close').evaluate((el) => getComputedStyle(el).outlineStyle);
+  await page.locator('#btn-how').click();
+  expect(await focused(page)).toBe('btn-how-close');
+  expect(await ring()).toBe('none');
+  await press(page, 'Tab');
+  await page.keyboard.press('Shift+Tab');
+  expect(await ring()).toBe('solid');
+});
+
 test('the sound button can be pressed by key, and the key that turns the sound on does not mute it', async ({ page }) => {
   await openGame(page);
   const muted = () => page.evaluate(() => window.kirbyMelee.sound.muted);
@@ -239,4 +271,37 @@ test('the HUD bars show the crew and energy each ship has left', async ({ page }
   const dead = page.locator('#hud .dead');
   await expect(dead).toHaveCount(1);
   await expect(dead).toHaveClass(/^p0 /);
+});
+
+test('the countdown of two people at one keyboard has a number for each, which comes out of their ship, clear of the other and of the cards', async ({ page }) => {
+  await noPixels(page);
+  await openGame(page, { countdown: true });
+  await clickPilot(page, 1, 'Human');
+  for (const together of [false, true]) { // (a run for two has both their cards on one side)
+    await page.evaluate((together) => {
+      const k = window.kirbyMelee;
+      k.showMenu();
+      if (together) { k.setMode('gauntlet'); k.coop.together = true; }
+      k.render();
+    }, together);
+    await page.locator('#btn-fight').click();
+    const numbers = page.locator('[data-launch] span');
+    await page.evaluate(() => { const k = window.kirbyMelee; k.setRendering(true); k.tick(1 / 60); k.tick(1 / 60); });
+    await expect(numbers).toHaveText(['3', '3']);
+    const off = await page.evaluate(() => [...document.querySelectorAll<HTMLElement>('[data-launch]')].map((el) => {
+      const { x, y, width, height } = el.querySelector('span')!.getBoundingClientRect(), ship = window.kirbyMelee.launchSpot(Number(el.dataset.launch))!;
+      return Math.hypot(x + width / 2 + parseFloat(el.style.getPropertyValue('--dx')) - ship.x, y + height / 2 + parseFloat(el.style.getPropertyValue('--dy')) - ship.y);
+    })); // (motion is reduced here: the number is where it comes to rest)
+    expect(Math.max(...off)).toBeLessThan(2);
+    await tick(page, 185);
+    await expect(numbers).toHaveText(['Go!', 'Go!']);
+    for (const [width, height] of [[1400, 900], [1000, 600], [640, 480]]) {
+      await page.setViewportSize({ width, height });
+      expect(await page.evaluate(() => {
+        const [one, two, ...cards] = ['[data-launch] span', '#hud [data-keep-clear]'].flatMap((what) => [...document.querySelectorAll(what)].map((el) => el.getBoundingClientRect()));
+        return ([[one, [two, ...cards]], [two, cards]] as [DOMRect, DOMRect[]][]).flatMap(([a, others]) => others.filter((b) => b.width && a.left < b.right && b.left < a.right && a.top < b.bottom && b.top < a.bottom)).length;
+      }), `${together ? 'a run for two' : 'a duel'} at ${width} x ${height}`).toBe(0);
+    }
+    await page.setViewportSize({ width: 1400, height: 900 });
+  }
 });

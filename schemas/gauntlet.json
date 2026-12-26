@@ -15,6 +15,11 @@
    "minimum": 0,
    "maximum": 1
   },
+  "towedCrew": {
+   "type": "number",
+   "minimum": 0,
+   "maximum": 1
+  },
   "repair": {
    "type": "number",
    "minimum": 0,
@@ -79,6 +84,7 @@
  "required": [
   "fights",
   "crewBackPerWin",
+  "towedCrew",
   "repair",
   "choices",
   "points",
@@ -162,6 +168,9 @@
     },
     "multiply": {
      "$ref": "#/definitions/UpgradeStats"
+    },
+    "fit": {
+     "$ref": "#/definitions/Gear"
     }
    },
    "required": [
@@ -169,8 +178,7 @@
     "name",
     "icon",
     "description",
-    "limit",
-    "multiply"
+    "limit"
    ],
    "additionalProperties": false,
    "patternProperties": {
@@ -206,6 +214,9 @@
     },
     "abilityCost": {
      "$ref": "#/definitions/Positive"
+    },
+    "primaryCost": {
+     "$ref": "#/definitions/Positive"
     }
    },
    "additionalProperties": false,
@@ -217,6 +228,132 @@
   "Positive": {
    "type": "number",
    "exclusiveMinimum": 0
+  },
+  "Gear": {
+   "type": "object",
+   "properties": {
+    "swing": {
+     "type": "object",
+     "properties": {
+      "angle": {
+       "$ref": "#/definitions/Degrees"
+      },
+      "shots": {
+       "$ref": "#/definitions/Count",
+       "minimum": 3
+      }
+     },
+     "required": [
+      "angle",
+      "shots"
+     ],
+     "additionalProperties": false,
+     "patternProperties": {
+      "^_": {}
+     }
+    },
+    "bankShot": {
+     "type": "object",
+     "properties": {
+      "bounces": {
+       "$ref": "#/definitions/Count"
+      }
+     },
+     "required": [
+      "bounces"
+     ],
+     "additionalProperties": false,
+     "patternProperties": {
+      "^_": {}
+     }
+    },
+    "mineLayer": {
+     "type": "object",
+     "properties": {
+      "damage": {
+       "$ref": "#/definitions/Positive"
+      },
+      "triggerRadius": {
+       "$ref": "#/definitions/Positive"
+      },
+      "lifetime": {
+       "$ref": "#/definitions/Positive"
+      },
+      "every": {
+       "type": "number",
+       "minimum": 0.1
+      }
+     },
+     "required": [
+      "damage",
+      "triggerRadius",
+      "lifetime",
+      "every"
+     ],
+     "additionalProperties": false,
+     "patternProperties": {
+      "^_": {}
+     }
+    },
+    "hotExhaust": {
+     "type": "object",
+     "properties": {
+      "damage": {
+       "$ref": "#/definitions/Positive"
+      },
+      "radius": {
+       "$ref": "#/definitions/Positive"
+      },
+      "lifetime": {
+       "$ref": "#/definitions/Positive"
+      },
+      "every": {
+       "type": "number",
+       "minimum": 0.05
+      }
+     },
+     "required": [
+      "damage",
+      "radius",
+      "lifetime",
+      "every"
+     ],
+     "additionalProperties": false,
+     "patternProperties": {
+      "^_": {}
+     }
+    },
+    "ram": {
+     "type": "object",
+     "properties": {
+      "damage": {
+       "$ref": "#/definitions/Positive"
+      },
+      "arc": {
+       "$ref": "#/definitions/Degrees",
+       "minimum": 1,
+       "maximum": 360
+      }
+     },
+     "required": [
+      "damage",
+      "arc"
+     ],
+     "additionalProperties": false,
+     "patternProperties": {
+      "^_": {}
+     }
+    }
+   },
+   "additionalProperties": false,
+   "description": "What an upgrade of the gauntlet builds into a ship that changes how it plays (src/sim/gear.ts).",
+   "patternProperties": {
+    "^_": {}
+   }
+  },
+  "Degrees": {
+   "type": "number",
+   "description": "An angle in degrees (or a turn rate in degrees per second), as the config files give it."
   }
  },
  "patternProperties": {

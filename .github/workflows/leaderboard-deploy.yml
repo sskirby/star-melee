@@ -8,8 +8,15 @@ on:
     branches: [main]
     paths:
       - leaderboard/**
+      - tools/leaderboard.ts
       - src/sent-run.ts
+      - src/day.ts
+      - src/opponents.ts
+      - config/ships/** # the daily run is drawn from them
+      - config/gauntlet.json
       - src/player-name.ts
+      - src/run-keys.ts
+      - src/util.ts
       - src/sentry-dsn.ts
       - .github/workflows/leaderboard-deploy.yml
   workflow_dispatch:
@@ -26,8 +33,9 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 10
     steps:
-      - uses: actions/checkout@v4
-      - uses: jdx/mise-action@v2 # Node version from mise.toml
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+      - uses: jdx/mise-action@c37c93293d6b742fc901e1406b8f764f6fb19dac # v2.4.4: Node version from mise.toml
+        with: { version: 2026.12.11 }
       - run: npm ci
         working-directory: leaderboard
       - name: Find or make the database
@@ -37,7 +45,7 @@ jobs:
           CLOUDFLARE_ACCOUNT_ID: ${{ vars.CLOUDFLARE_ACCOUNT_ID }}
           WRANGLER_SEND_METRICS: 'false'
       - name: Bring its tables up to date
-        run: npx wrangler d1 migrations apply kirby-melee-leaderboard --remote
+        run: npx wrangler d1 migrations apply star-melee-leaderboard --remote
         working-directory: leaderboard
         env: *cloudflare
       - name: Deploy the service (its address is in the log)

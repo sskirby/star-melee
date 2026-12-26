@@ -119,14 +119,14 @@ const records = chosen.map((s) => ({ ...recordOf(s.id, all), score: s.score })).
 const line = wholeRoster ? fitScores(records) : againstAll ? ROSTER_LINE : null;
 const row = (r: ShipRecord & { score: number }) => [
   r.ship, percent(r.winRate), percent(r.error), String(r.score), line ? scoreAt(line, r.winRate).toFixed(1) : '-', percent(r.draws),
-  percent(r.killedBy.centralBody), percent(r.killedBy.asteroid), percent(r.killedBy.combat),
+  percent(r.killedBy.centralBody), percent(r.killedBy.singularity), percent(r.killedBy.asteroid), percent(r.killedBy.combat),
   percent(r.winRateAt.planet), percent(r.winRateAt.star), percent(r.winRateAt.blackHole),
   percent(r.specialUnused), r.seconds.toFixed(0),
 ];
-console.log(table([['ship', 'win %', '+-', 'score', 'fits', 'draw %', 'died: body', 'rock', 'combat', 'win %: planet', 'star', 'black hole', 'special unused', 'seconds'], ...records.map(row)]));
+console.log(table([['ship', 'win %', '+-', 'score', 'fits', 'draw %', 'died: body', 'singularity', 'rock', 'combat', 'win %: planet', 'star', 'black hole', 'special unused', 'seconds'], ...records.map(row)]));
 console.log(`
 +- is one standard error of the win rate. Deaths are the % of its fights in which the ship
-died, by flying into the central body or an asteroid, or in the fighting. If both ships
+died, by flying into the central body, a singularity or an asteroid, or in the fighting. If both ships
 die the fight is a draw. "special unused" is the % of its fights in which it never used
 its special.`);
 if (line) {

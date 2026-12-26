@@ -87,7 +87,7 @@ const hello = (game: Game, more: object = {}) => ({ type: 'hello', v: PROTOCOL_V
 function start({ config: { ships, net } }: Game, mode: 'duel' | 'team' = 'duel'): StartInfo {
   const [a, b, c, d] = ships.map((s) => s.id), { adaptiveDelay, minInputDelayMs, maxInputDelayMs, delayMarginMs, delayWindowSeconds } = net;
   return {
-    seed: 1, mode, ships: [a, c], teams: mode === 'team' ? [[a, b], [c, d]] : null, hazards: 'normal', delayTicks: 6, hashEvery: 60,
+    seed: 1, mode, ships: [a, c], teams: mode === 'team' ? [[a, b], [c, d]] : null, hazards: 'normal', delayTicks: 6, hashEvery: 60, countdown: 0,
     tune: { adaptiveDelay, minInputDelayMs, maxInputDelayMs, delayMarginMs, delayWindowSeconds },
   };
 }
@@ -500,7 +500,7 @@ for (const how of ['by button', 'by holding Esc']) test(`between two duels a hos
   if (how === 'by button') {
     game.holdButton('stopWaiting');
     play(p, 0.5);
-    game.releaseButton(); // too early
+    game.releaseButton('stopWaiting'); // too early
     play(p, 1.5);
     assert.deepEqual([game.state, game.overlay], ['between', 'between']);
     game.holdButton('stopWaiting');
@@ -669,7 +669,7 @@ test('a guest who loses touch mid-match gets back into the fight by itself, tryi
   assert.match(status(p), /Connecting to the host/);
   assert.equal(await letIn(p, true), token);
   game.online!.settled = true;
-  says({ type: 'match', start: match, duels: [], n: 0, p: false, by: -1, tally: [0, 0, 0], ended: false, round: 1, budgets: [100, 100] });
+  says({ type: 'match', start: match, duels: [], n: 0, p: true, by: 1, tally: [0, 0, 0], ended: false, round: 1, budgets: [100, 100] });
   assert.deepEqual(overlay(), ['playing', null]);
   play(p, 0.1);
   assert.match(p.text('pause'), /You are back in the fight\. Either of you can resume\./);

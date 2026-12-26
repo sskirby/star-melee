@@ -32,8 +32,8 @@ const ANSWER = {
   additionalProperties: false,
 };
 
-/** Only what the judge needs of Anthropic's client, so that a test can stand in for it. */
-export type Client = { messages: { create(asked: Anthropic.MessageCreateParamsNonStreaming): PromiseLike<Pick<Anthropic.Message, 'content' | 'stop_reason' | 'usage'>> } };
+/** Only what the judge needs of Anthropic's client, so that a test can stand in for it. (Any stop reason: the library may not know the newest.) */
+export type Client = { messages: { create(asked: Anthropic.MessageCreateParamsNonStreaming): PromiseLike<Pick<Anthropic.Message, 'content' | 'usage'> & { stop_reason: string | null }> } };
 
 export interface Judged {
   rude: boolean;

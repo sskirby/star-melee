@@ -168,8 +168,7 @@ test('a psionic storm lingers and burns whoever stays in it', () => {
   const { w, s, t } = duel('psion_arbiter', 'dominion_wedge');
   const zone = ability(s.cfg, 'secondary', 'projectile').zone!;
   t.x = 300;
-  w.step([{ secondary: true }]);
-  for (let i = 0; i < 1 / w.dt && !w.zones.length; i++) w.step([{}]);
+  while (!w.zones.length && w.time < 1) w.step([{ secondary: true }]); // (until it hits)
   assert.equal(w.zones.length, 1);
   const crew = t.crew;
   hold(w, 2, [{}], t);

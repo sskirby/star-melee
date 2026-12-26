@@ -36,8 +36,8 @@ test('pausing leaves both ships clear of the dimming, under the pause menu\'s bu
     composer.render = () => {}; // (this frame is not looked at)
     k.tick(1 / 60);
     composer.render = compose;
-    // Close together in the middle of the screen, where the pause menu goes.
-    k.world!.ships.forEach((s, i) => { s.x = i ? 70 : -70; s.y = i ? 320 : 290; s.vx = s.vy = 0; });
+    // Close together in the middle of the screen, where the pause menu goes, the big one under the Quit button.
+    k.world!.ships.forEach((s, i) => { s.x = i ? -70 : 70; s.y = i ? 320 : 290; s.vx = s.vy = 0; });
     k.renderer.shake = 0;
     k.renderer.updateCamera(k.world, 0, true);
     k.renderer.render(k.world, 0);
@@ -64,7 +64,8 @@ test('pausing leaves both ships clear of the dimming, under the pause menu\'s bu
     const paints = el instanceof HTMLInputElement || css.backgroundColor !== 'rgba(0, 0, 0, 0)' || parseFloat(css.borderTopWidth) > 0
       || [...el.childNodes].some((n) => n.nodeType === Node.TEXT_NODE && n.textContent!.trim());
     const r = el.getBoundingClientRect();
-    return paints ? [{ x: r.x, y: r.y, width: r.width, height: r.height }] : [];
+    const s = css.boxShadow === 'none' ? 0 : 30; // (a card's shadow reaches this far)
+    return paints ? [{ x: r.x - s, y: r.y - s, width: r.width + 2 * s, height: r.height + 2 * s }] : [];
   }));
   const quit = (await page.locator('#btn-quit').boundingBox())!;
   // The Quit button is over a ship.

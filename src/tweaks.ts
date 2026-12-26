@@ -16,6 +16,7 @@ import { CONFIG_VERSION, migrateTweaks } from './migrations.ts';
 import { DownloadError } from './config.ts';
 import { fillIn, kindOf } from './schema.ts';
 import type { Migration } from './migrations.ts';
+import type { Settings } from './settings.ts';
 import type { Json, ReadJson, TweakFiles } from './types.ts';
 
 export const TWEAKS_KEY = 'kirby-melee.tweaks';
@@ -124,7 +125,7 @@ export function tweakedReadJson(readJson: ReadJson, files: TweakFiles | null | u
   };
 }
 
-/** How many of these files are about the fight itself (its rules, ships, teams or gauntlet), not only one player's controls, sound or connection. */
+/** How many of these files are about the fight itself (its rules, ships, teams or gauntlet), not only one player's controls, sound or connection, or the campaign, of which other fights only have the countdown. */
 export const countFightFiles = (files: TweakFiles = {}): number =>
   Object.keys(files).filter((path) => /^config\/(game\.json|teams\.json|gauntlet\.json|ships\/.*)$/.test(path)).length;
 
@@ -158,11 +159,17 @@ export function parseTweaks(text: string, migrations?: Migration[]): { files: Tw
   try { data = JSON.parse(text); } catch (e) { throw new Error(`That file is not valid JSON: ${(e as Error).message}`); }
   const ours = isObj(data) && data.format === TWEAKS_FORMAT;
   if (ours && data.version > TWEAKS_VERSION) throw new Error('Those tweaks were saved by a newer version of the game.');
-  if (!ours || !isObj(data.files)) throw new Error('That file is not a Kirby Melee tweaks export.');
+  if (!ours || !isObj(data.files)) throw new Error('That file is not a Star Melee tweaks export.');
   checkTweakFiles(data.files);
-  const m = migrateTweaks(data.files, data.configVersion ?? 1, migrations);
+  // (Whoever made the file set these for themselves, so they don't change the player's own.)
+  const { 'config/controls.json': keys, ...files } = data.files;
+  const m = migrateTweaks(files, data.configVersion ?? 1, migrations);
   if (m.newer) throw new Error('Those tweaks were made for a newer version of the game.');
-  return { files: m.files, warnings: m.warnings };
+  const settings = [
+    ...(Object.keys(m.settings).length ? ['The arcs around ships, the gravity rings, the way-out arrow and the jokes about crashes are switched on and off on the Settings page now, which these leave as it is.'] : []),
+    ...(keys ? ['The keys are picked on the Settings page now, which these leave as it is.'] : []),
+  ];
+  return { files: m.files, warnings: [...m.warnings, ...settings] };
 }
 
 /** The parts of localStorage TweakStore uses. */
@@ -182,6 +189,8 @@ export class TweakStore {
   configVersion: number;
   /** What the last load() had to drop while updating old tweaks. */
   warnings: string[] = [];
+  /** What the last load() found in old tweaks that is the player's own setting now (src/settings.ts). */
+  settings: Partial<Settings> = {};
   /** The saved tweaks were made by a newer build: leave them alone. */
   newer = false;
 
@@ -205,9 +214,10 @@ export class TweakStore {
       data = null;
     }
     const newerFormat = data?.version > TWEAKS_VERSION; // (then who knows how the rest is laid out)
-    if (!isObj(data?.files) && !newerFormat) { this.warnings = []; this.newer = false; return {}; }
+    if (!isObj(data?.files) && !newerFormat) { this.warnings = []; this.settings = {}; this.newer = false; return {}; }
     const m = migrateTweaks(data.files, newerFormat ? Number.MAX_SAFE_INTEGER : data.configVersion ?? 1, this.migrations);
     this.warnings = m.warnings;
+    this.settings = m.settings;
     this.newer = !!m.newer;
     if (m.changed) { try { this.save(m.files); } catch { /* the old ones are still there */ } }
     return m.files;

@@ -19,6 +19,8 @@ export interface EntityView<E> {
   cut?(): void;
   /** The top of this view's meshes. The renderer moves it to the entity's position before `update`. */
   obj: THREE.Object3D;
+  /** The part of `obj` that beams are drawn up to (hullAlong), for a thing big enough for it to show. */
+  hull?: THREE.Object3D;
   /** Pose the meshes for this frame. `frameDt` is the seconds since the last drawn frame. */
   update(e: E, world: World, frameDt: number): void;
   /**
@@ -31,7 +33,7 @@ export interface EntityView<E> {
 }
 
 /** What a piece of a broken asteroid has from the rock it came from. */
-export interface RockLook { kind: RockKind; color: THREE.Color; vx: number; vy: number }
+export interface RockLook { kind: RockKind; color: THREE.Color }
 
 /** What a view needs from the renderer to build and animate itself. */
 export interface ViewHost {
@@ -51,9 +53,21 @@ export interface ViewHost {
   material(color: Color, kind: 'glow' | 'solid'): THREE.Material;
   /** Ships drawn in full although cloaked: a player's own, while a local match is paused, so they can find it. */
   revealCloaked: ReadonlySet<number>;
-  /** The ships flown from this screen. */
-  ownShips: ReadonlySet<number>;
-  /** Those of them whose player can steer now: none in a replay or once the duel is over. */
+  /** Each player's colour in this fight. One it has none for is drawn white. */
+  colors: readonly Color[];
+  /** Whether two teams fight in it, whose rings differ in shape. */
+  teamed: boolean;
+  /** The players flying from this screen. */
+  ownSeats: ReadonlySet<number>;
+  /** The players that people fly, on any screen, rather than the computer: a ring closes in on their ships at the start of a fight. */
+  people: ReadonlySet<number>;
+  /** The one of them who is gone, for whom the computer flies meanwhile (OnlineSession.wingman): the ring stays away from their ship. Those who watch hear of it only once each fight is there. */
+  wingman: number | null;
+  /** The players whose ships are pointed out all through the fight, with a bright ring, while the others' are dimmed. Null: nobody's. */
+  pointedOut: ReadonlySet<number> | null;
+  /** What to add to the fight's clock for the seconds since its last countdown started, through which that clock stands still: what points out the ships plays meanwhile. */
+  waited: number;
+  /** Those of them who can steer now: none in a replay or once the duel is over. */
   steered: ReadonlySet<number>;
   /** Ability looks on and around ships (src/fx/auras.ts). */
   abilityFx: AbilityFx;
@@ -75,4 +89,4 @@ export type SolidMesh = THREE.Mesh<THREE.BufferGeometry, THREE.MeshStandardMater
 export const hot = (c: THREE.ColorRepresentation, k = 2.5) => new THREE.Color(c).multiplyScalar(k);
 
 /** The colour of each status effect's sparks, wherever they are drawn. */
-export const STATUS_COLORS: Record<StatusKind, Color> = { shutdown: '#9fd8ff', freeze: '#d8f4ff', invert: '#ff7ad8' };
+export const STATUS_COLORS: Record<StatusKind, Color> = { shutdown: '#9fd8ff', freeze: '#d8f4ff', invert: '#ff7ad8', scramble: '#ff7ad8' };

@@ -1,5 +1,5 @@
 {
-  "name": "kirby-melee",
+  "name": "star-melee",
   "private": true,
   "type": "module",
   "description": "Top-down 3D space duel game for the browser",
@@ -16,7 +16,7 @@
     "node": ">=26"
   },
   "devDependencies": {
-    "@anthropic-ai/sdk": "1.25.0",
+    "@anthropic-ai/sdk": "1.23.0",
     "@playwright/test": "1.63.0",
     "@tailwindcss/vite": "4.3.5",
     "@types/node": "26.6.12",
@@ -30,8 +30,18 @@
     "vite": "8.4.4"
   },
   "dependencies": {
+    "@codemirror/commands": "6.11.2",
+    "@codemirror/lang-json": "6.0.2",
+    "@codemirror/language": "6.13.1",
+    "@codemirror/merge": "6.13.0",
+    "@codemirror/search": "6.7.3",
+    "@codemirror/state": "6.7.6",
+    "@codemirror/view": "6.44.5",
+    "@jitl/quickjs-wasmfile-release-sync": "0.32.0",
+    "@lezer/highlight": "1.2.5",
     "@sentry/browser": "11.28.0",
     "peerjs": "1.5.5",
+    "quickjs-emscripten-core": "0.32.0",
     "react": "19.3.1",
     "react-dom": "19.3.1",
     "three": "0.187.0"

@@ -1,0 +1,86 @@
+// A computer that plays the campaign (not a test file itself): it goes to the nearest place it knows of, takes it if it can,
+// and spends all it has on ships. For the tests, and to see how hard a campaign is.
+import { AIPilot } from '../src/ai.ts';
+import { crewCallsFor, sendHelp } from '../src/ark-help.ts';
+import { howItWent, type Campaign, type CampaignBattle } from '../src/campaign.ts';
+import { hexDistance, hexesOf, sameHex, type Hex } from '../src/hex.ts';
+import { canHear, choose, giveFor, hasSpot, lend, lookAt, questsHere, questsOf, stepOf, takeReading } from '../src/quests.ts';
+import { battleTheme } from '../src/terrain.ts';
+import { World } from '../src/sim.ts';
+import type { GameConfig } from '../src/types.ts';
+
+/** A battle nobody has won by now is stopped as it stands. */
+const MAX_SECONDS = 300;
+
+/** The world a battle is flown in. */
+export const worldOf = (game: GameConfig, { seats, teamFleets, seed, hazards, setting, platforms, mines, convoy, ambush, tug, holdOut }: CampaignBattle): World =>
+  new World(game, seats, { teamFleets, seed, hazardLevel: hazards, platforms, mines, convoy, ambush, tug, holdOut, theme: battleTheme(game, hazards, seed, setting) });
+
+/** Fly a battle with computers on both sides, and return the crew that is left, and how many of the first side came in. */
+export function flyBattle(game: GameConfig, battle: CampaignBattle): Battle {
+  const world = worldOf(game, battle), pilots = world.ships.map((s, i) => new AIPilot(world, s, battle.seats[i].skill));
+  let { help } = battle;
+  while (!world.over && world.time < MAX_SECONDS) {
+    const kind = help && crewCallsFor(world);
+    if (kind && sendHelp(world, kind, help!)) help = undefined;
+    world.step(pilots.map((p) => p.update()));
+  }
+  return howItWent(world);
+}
+
+type Battle = ReturnType<typeof howItWent>;
+type Fly = (battle: CampaignBattle) => Battle;
+
+/** How far each hex is from a goal, as far as a player can see: around stars and black holes, and better not through rocks. */
+function wayFrom(c: Campaign, goal: Hex): (h: Hex) => number {
+  const hexes = hexesOf(c.rules.map), far = new Map([[hexes.find((h) => sameHex(h, goal)), 0]]), cost = (h: Hex) => Math.max(1, ...(c.isSeen(h) ? c.terrainAt(h) : []).map((t) => (t.blocks || t.leads ? Infinity : t.stops ? 2 : 1)));
+  for (let changed = true; changed;) {
+    changed = false;
+    for (const h of hexes) for (const o of hexes) {
+      const by = (far.get(o) ?? Infinity) + cost(o);
+      if (hexDistance(h, o) === 1 && by < (far.get(h) ?? Infinity)) { far.set(h, by); changed = true; }
+    }
+  }
+  return ({ row, col }) => far.get(hexes[row * c.rules.map.width + col]) ?? Infinity;
+}
+
+/** Play one turn. `bold`: how many ships it wants before it goes for the flagship by itself. Once that hunts it, all docks full will do. */
+export function playTurn(c: Campaign, fly: Fly, bold = Infinity): void {
+  const { state } = c, isReady = () => state.fleet.length >= (c.hunted ? Math.min(bold, c.ark.docks) : bold);
+  const refit = () => {
+    // The first improvement that is any good to a ship: one it has in the fleet if there is one.
+    while (c.choices.length) {
+      const ids = [...state.fleet.map((s) => s.id), ...state.blueprints], pick = c.choices.flatMap(({ id }) => ids.flatMap((ship) => (c.canImprove(ship, id) ? [{ ship, id }] : [])))[0];
+      if (!pick || !c.improve(pick.ship, pick.id)) break;
+    }
+    while (c.newAce) c.choosePerk(c.newAce.perks[0].id);
+    c.fillAll();
+    // What makes the ark better: a sick bay once it has a wing, and the rest only when there is no dock free for a ship.
+    for (const { id, saves } of c.rules.refits) if (state.fleet.length >= (saves ? c.rules.wing : c.ark.docks)) c.refit(id);
+    for (;;) {
+      const best = state.blueprints.filter((id) => c.canBuild(id) && state.crew >= c.costOf(id).crew).sort((a, b) => c.costOf(b).metal - c.costOf(a).metal)[0];
+      if (!best) return;
+      c.build(best);
+    }
+  };
+  const fight = () => { if (c.battle) c.settle(...fly(c.battle)); };
+  refit();
+  if (c.canAttackFlagship && isReady()) { c.attackFlagship(); fight(); return; }
+  const crew = state.fleet.reduce((sum, s) => sum + s.crew, 0);
+  const goals: Hex[] = isReady() ? [state.flagship] : state.places.filter((p) => !p.held && !c.kindOf(p).gate /* which bring nothing */ && c.isNoticed(p) && (crew > 25 || !p.guards[0].length));
+  goals.push(...questsOf(c).filter((q) => hasSpot(q) && (stepOf(c, q).go || crew > 25)).map((q) => q.at));
+  goals.push(...questsOf(c).filter((q) => q.signal).map((q) => lookAt(c, q)));
+  const goal = goals.sort((a, b) => hexDistance(state.ark, a) - hexDistance(state.ark, b))[0] ?? { row: state.ark.row, col: Math.min(c.rules.map.width - 1, state.ark.col + 2) };
+  for (let far = wayFrom(c, goal), i = 0; i < 2; i++) { // (a second time, past a star)
+    const step = hexesOf(c.rules.map).filter((h) => c.canMove(h)).sort((a, b) => far(a) - far(b))[0];
+    if (step && far(step) < far(state.ark)) { c.move(step); fight(); } // (if it goes for ships of the Dominion, or runs into them)
+  }
+  const [job] = questsHere(c);
+  if (job) { choose(c, job, 0); giveFor(c, job); lend(c, job, state.fleet.at(-1)?.id ?? ''); while (c.fightFor(job)) { fight(); if (!job.entered) break; } }
+  const [signal] = canHear(c);
+  if (signal && !c.placeAt(state.ark)) takeReading(c, signal);
+  if (c.options.length) { c.act(c.options.length - 1); fight(); }
+  refit();
+  c.endTurn();
+  fight(); // (if ships of the Dominion caught it)
+}

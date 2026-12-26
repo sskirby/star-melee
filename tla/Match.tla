@@ -8,9 +8,10 @@
 (* to what matters here: a copy's world ends with the winner fixed for     *)
 (* that duel (`fate`), unless the guest's copy has drifted, in which case  *)
 (* it may end with any result, or not at all. A copy can only play on      *)
-(* while the other side still sends inputs: once one side stops, the       *)
-(* other reaches its world's end only if it falls within the inputs it     *)
-(* already has (`grace`), which identical worlds always do.                *)
+(* while the other side does: once the host stops, the guest reaches its   *)
+(* world's end only if it falls within the ticks the host played           *)
+(* (`grace`), which identical worlds always do; and the host plays on      *)
+(* without the guest for a second at most.                                 *)
 (*                                                                         *)
 (* Covered: picking and readying (toggles in the menu, Rematch), starting  *)
 (* a match, drift and resync, how a duel or match ends (the host's word),  *)
@@ -33,12 +34,18 @@
 (* stands still once the host notices (Hold), and the guest, back in its   *)
 (* seat (Return), says hello as on its first visit, gets the host's tweaks *)
 (* if it needs them, and then the match as it stands.                      *)
-(* Left out: spectators, leaving (so a guest lost for good) and pausing.   *)
+(* With Run, the duels are the fights of a gauntlet for two: between them  *)
+(* each player settles on something, or takes that back, and the host says *)
+(* when both have ("fight"). The host may have the computer fly on for a   *)
+(* guest who is gone (CarryOn), who gets its ship back when it returns.    *)
+(* Left out: spectators, leaving (so a guest lost for good, but from a     *)
+(* gauntlet that the computer flies to its end) and pausing.               *)
 (***************************************************************************)
 EXTENDS Integers, Sequences, TLC
 
 CONSTANTS
   Team,        \* a team battle (TRUE) or a duel
+  Run,         \* ...or a gauntlet for two, which goes on over several fights like a team battle (so Team is TRUE too)
   Duels,       \* duels in a team battle
   MaxMatches,  \* matches in the model (the first, then rematches)
   MaxToggles,  \* ready toggles in the picker, in all
@@ -75,14 +82,19 @@ VARIABLES st, m, k, ready, seen, nextMe, nextThem, wover, drift, drifts,
           levels,  \* times a player changed it
           nth,     \* the guest's changes of it: how many it made, and the latest the host has taken
           undone,  \* the guest's latest level was replaced by one the host named before it knew of it
-          held,    \* guest: the host's word on how a duel match ended, while it lacks the host's last keys
+          held,    \* guest: the host's word on how a duel match ended, while it lacks the host's last ticks
           link,    \* "up", "down" (the guest is gone, unnoticed), "kept" (its seat is, by the host) or "back" (in its seat, but without the match)
-          drops    \* times the guest was lost
+          drops,   \* times the guest was lost
+          pk,      \* gauntlets: what both have settled on between two fights, as each screen has it: 1 or 2, or 0 for nothing yet
+          tk,      \* ...and what both took after each fight
+          cover,   \* host: the computer flies for the guest
+          odd      \* a "choose" or "fight" came to a guest that could do nothing with it
 
 cfgVars == <<hcfg, gcfg, acked, tweaks, mixed, editing, saving, opens, loading, waiting>>
 lvlVars == <<lvl, levels, nth, undone>>
+runVars == <<pk, tk, cover, odd>>
 vars == <<st, m, k, ready, seen, nextMe, nextThem, wover, drift, drifts,
-          fate, result, grace, toggles, chan, stale, cfgVars, lvlVars, held, link, drops>>
+          fate, result, grace, toggles, chan, stale, cfgVars, lvlVars, held, link, drops, runVars>>
 
 Init ==
   /\ st = [p \in Ps |-> "menu"]
@@ -106,12 +118,15 @@ Init ==
   /\ lvl = [p \in Ps |-> 0] /\ levels = 0 /\ nth = [p \in Ps |-> 0] /\ undone = FALSE
   /\ held = None
   /\ link = "up" /\ drops = 0
+  /\ pk = [p \in Ps |-> <<0, 0>>] /\ tk = [p \in Ps |-> [r \in Rounds |-> <<0, 0>>]] /\ cover = FALSE /\ odd = FALSE
 
 Running(p) == st[p] = "playing"
 SameDuel == m[H] = m[G] /\ k[H] = k[G]
 LastDuel(p) == ~Team \/ k[p] = Duels - 1
 Round(p) == <<m[p], k[p]>>
 Push(c, p, msg) == [c EXCEPT ![Out(p)] = Append(@, msg)]
+(* The host says nothing to a guest who is gone, or back but without the match (OnlineSession.tellOther). *)
+Tell(c, p, msg) == IF p = H /\ link \in {"kept", "back"} THEN c ELSE Push(c, p, msg)
 
 (* Host, OnlineSession.maybeStart: with both players ready, and the guest on our config, start the
    next match on both screens. `c` is the queues as they stand; `sn` is the guest's pick as the host
@@ -165,8 +180,8 @@ Resync ==
   /\ drift' = FALSE
   /\ UNCHANGED <<st, m, k, ready, seen, nextMe, nextThem, wover, drifts, fate, result, grace, toggles, chan, stale, cfgVars>>
 
-(* p stops stepping this duel. In lockstep the other side gets only as far as the inputs p already
-   sent: with identical worlds that is exactly where its world ends too; a drifted guest's world
+(* p stops stepping this duel. The other side gets only as far as the ticks p played (or a moment
+   further, if p is the guest): with identical worlds that is exactly where its world ends too; a drifted guest's world
    may or may not end in time. *)
 Stopping(p) ==
   grace' \in { [grace EXCEPT ![Other(p)] = b] : b \in IF drift THEN BOOLEAN ELSE {TRUE} }
@@ -175,7 +190,7 @@ Stopping(p) ==
 WorldEnd(p) ==
   /\ UNCHANGED cfgVars
   /\ Running(p) /\ ~wover[p]
-  /\ (Running(Other(p)) /\ SameDuel) \/ grace[p]
+  /\ (Running(Other(p)) /\ SameDuel) \/ grace[p] \/ (p = H /\ cover)
   /\ \E w \in (IF p = G /\ drift THEN Winners ELSE {fate[Round(p)]}) :
        IF p = G THEN
          \* The guest waits for the host's word (and keeps stepping meanwhile).
@@ -186,7 +201,7 @@ WorldEnd(p) ==
          /\ st' = [st EXCEPT ![p] = IF LastDuel(p) THEN "over" ELSE "between"]
          /\ wover' = [wover EXCEPT ![p] = TRUE]
          /\ nextMe' = [nextMe EXCEPT ![p] = FALSE]
-         /\ chan' = IF p = H /\ Team THEN Push(chan, H, [type |-> "duel", m |-> m[H], k |-> k[H], w |-> w])
+         /\ chan' = IF p = H /\ Team THEN Tell(chan, H, [type |-> "duel", m |-> m[H], k |-> k[H], w |-> w])
                     ELSE IF p = H THEN Push(chan, H, [type |-> "over", m |-> m[H], w |-> w])
                     ELSE chan
          /\ Stopping(p)
@@ -203,12 +218,45 @@ BeginDuel(p) ==
 
 (* Between duels: Next, or the intermission running out (sendNextReady, maybeNextDuel). *)
 NextReady(p) ==
-  /\ st[p] = "between" /\ ~nextMe[p]
+  /\ ~Run /\ st[p] = "between" /\ ~nextMe[p]
   /\ chan' = Push(chan, p, [type |-> "next", k |-> k[p]])
   /\ IF nextThem[p] THEN BeginDuel(p)
      ELSE /\ nextMe' = [nextMe EXCEPT ![p] = TRUE]
           /\ UNCHANGED <<st, k, nextThem, wover, grace, drift>>
   /\ UNCHANGED <<m, ready, seen, drifts, fate, result, toggles, stale, cfgVars>>
+
+(* Gauntlets, host: with these picks and queues, the next fight begins if both have settled (maybeNextFight), unless we wait for the guest. *)
+HostChose(mine, theirs, c, covered) ==
+  IF mine # 0 /\ theirs # 0 /\ (covered \/ link \in {"up", "down"})
+  THEN /\ BeginDuel(H)
+       /\ pk' = [pk EXCEPT ![H] = <<0, 0>>]
+       /\ tk' = [tk EXCEPT ![H][Round(H)] = <<mine, theirs>>]
+       /\ chan' = Tell(c, H, [type |-> "fight", k |-> k[H], picks |-> <<mine, theirs>>])
+  ELSE /\ pk' = [pk EXCEPT ![H] = <<mine, theirs>>]
+       /\ chan' = c
+       /\ UNCHANGED <<st, k, nextMe, nextThem, wover, grace, drift, tk>>
+
+(* A player settles on something, on something else, or on nothing after all (OnlineSession.choose). *)
+Choose(p) ==
+  /\ Run /\ st[p] = "between"
+  /\ \E v \in {0, 1, 2} \ {pk[p][p + 1]} :
+       /\ IF pk[p][p + 1] = 0 THEN UNCHANGED toggles ELSE toggles < MaxToggles /\ toggles' = toggles + 1
+       /\ LET c == Tell(chan, p, [type |-> "choose", k |-> k[p], pick |-> v]) IN
+          IF p = H THEN HostChose(v, pk[H][2], c, cover)
+          ELSE /\ pk' = [pk EXCEPT ![G][2] = v] /\ chan' = c
+               /\ UNCHANGED <<st, k, nextMe, nextThem, wover, grace, drift, tk>>
+  /\ UNCHANGED <<m, ready, seen, drifts, fate, result, stale, cfgVars, cover, odd>>
+
+(* Host: play on without the guest who is gone; the computer flies its ship, and settles on something at once (carryOn). *)
+CarryOn ==
+  /\ Run /\ ~cover /\ link \in {"kept", "back"} /\ st[H] \in {"playing", "between"}
+  /\ cover' = TRUE
+  /\ IF st[H] = "between" THEN HostChose(pk[H][1], 1, chan, TRUE)
+     ELSE UNCHANGED <<st, k, nextMe, nextThem, wover, grace, drift, pk, tk, chan>>
+  /\ UNCHANGED <<m, ready, seen, drifts, fate, result, toggles, stale, cfgVars, odd>>
+
+(* The fight ended, and the computer settles on something for the guest (coverPick). *)
+CoverPick(p) == IF p = H /\ cover /\ ~LastDuel(H) THEN [pk EXCEPT ![H][2] = 1] ELSE pk
 
 (* Host: Tweak config, from the picker (or the result screen, by way of the picker). Its "ready" is
    off while it edits (Game.openEditor), and maybeStart starts nothing meanwhile. *)
@@ -332,15 +380,15 @@ ShowEnding(w) ==
   /\ st' = [st EXCEPT ![G] = IF LastDuel(G) THEN "over" ELSE "between"]
   /\ nextMe' = [nextMe EXCEPT ![G] = FALSE]
 
-(* The host's last keys, sent again, reach a guest that lacked them, and it plays to the end. The host
+(* The host's last ticks, sent again, reach a guest that lacked them, and it plays to the end. The host
    sends them only while it is on the result screen (Game.tick): back at the picker its lockstep is gone. *)
-KeysArrive ==
+TicksArrive ==
   /\ held # None /\ st[H] = "over"
   /\ ShowEnding(held) /\ held' = None
   /\ UNCHANGED <<m, k, ready, seen, nextThem, wover, drift, drifts, fate, grace, toggles, chan, stale, cfgVars, lvlVars>>
 
 (* The guest's page or its connection is gone in the middle of a match, with all the guest knew: its own config
-   and hazard level are back. The host may have the keys to play on to the end of the duel. *)
+   and hazard level are back. The host plays on for a moment, perhaps to the end of the duel. *)
 Drop ==
   /\ link = "up" /\ drops < MaxDrops /\ st[H] \in {"playing", "between"}
   /\ link' = "down" /\ drops' = drops + 1
@@ -350,6 +398,8 @@ Drop ==
   /\ wover' = [wover EXCEPT ![G] = FALSE] /\ drift' = FALSE /\ held' = None
   /\ \E b \in BOOLEAN : grace' = [p \in Ps |-> p = H /\ (grace[H] \/ b)]
   /\ chan' = [c \in {"HG", "GH"} |-> <<>>]
+  /\ pk' = [pk EXCEPT ![G] = <<0, 0>>] /\ tk' = [tk EXCEPT ![G] = [r \in Rounds |-> <<0, 0>>]]
+  /\ UNCHANGED <<cover, odd>>
   /\ gcfg' \in {0, 1} /\ loading' = NoCfg /\ waiting' = NoStart
   /\ lvl' = [lvl EXCEPT ![G] = 0] /\ nth' = [nth EXCEPT ![G] = 0]
   /\ UNCHANGED <<drifts, fate, result, toggles, stale, hcfg, acked, tweaks, mixed, editing, saving, opens, levels, undone>>
@@ -358,6 +408,7 @@ Drop ==
 Hold ==
   /\ link = "down" /\ st[H] \in {"playing", "between"}
   /\ link' = "kept"
+  /\ pk' = [pk EXCEPT ![H][2] = 0] /\ UNCHANGED <<tk, cover, odd>>
   /\ nextThem' = [nextThem EXCEPT ![H] = FALSE] /\ grace' = [grace EXCEPT ![H] = FALSE]
   /\ UNCHANGED <<st, m, k, ready, seen, nextMe, wover, drift, drifts, fate, result, toggles, chan, stale, cfgVars, lvlVars, held, drops>>
 
@@ -368,24 +419,31 @@ Return ==
   /\ chan' = [c \in {"HG", "GH"} |-> IF c = "HG" THEN <<>> ELSE
                 <<[type |-> "hello", cfg |-> gcfg], [type |-> "pick", ready |-> FALSE, round |-> 0, cfg |-> gcfg, lvl |-> lvl[G]]>>]
   /\ UNCHANGED <<st, m, k, ready, seen, nextMe, nextThem, wover, drift, drifts, fate, result, grace, toggles, stale,
-                 hcfg, gcfg, tweaks, mixed, editing, saving, opens, loading, waiting, lvl, levels, undone, held, drops>>
+                 hcfg, gcfg, tweaks, mixed, editing, saving, opens, loading, waiting, lvl, levels, undone, held, drops, runVars>>
 
 (* Host: the match as it stands, for a guest that is back and has our config (OnlineSession.sendGame): between two
-   duels with the last one's result, and that we are ready for the next, if we are. *)
+   duels with the last one's result, and that we are ready for the next, or what we have settled on, if so. *)
 Game(c) ==
   LET c1 == Push(c, H, [type |-> "match", m |-> m[H], k |-> k[H], between |-> st[H] = "between",
-                        w |-> result[H][Round(H)], cfg |-> hcfg, lvl |-> lvl[H]])
-  IN IF st[H] = "between" /\ nextMe[H] THEN Push(c1, H, [type |-> "next", k |-> k[H]]) ELSE c1
+                        w |-> result[H][Round(H)], cfg |-> hcfg, lvl |-> lvl[H], tk |-> tk[H]])
+  IN IF pk[H][1] # 0 THEN Push(c1, H, [type |-> "choose", k |-> k[H], pick |-> pk[H][1]])
+     ELSE IF st[H] = "between" /\ nextMe[H] THEN Push(c1, H, [type |-> "next", k |-> k[H]]) ELSE c1
 
 (* Someone has the seat, so messages go both ways. *)
 Seated == link \in {"up", "back"}
-(* The guest was lost, but the host had the keys to play its match to the end: there is none to come back to. *)
-LostLate == link = "down" /\ st[H] = "over"
+(* The guest was lost, but the host played its match to the end before it noticed: there is none to come back to. *)
+LostLate == st[H] = "over" /\ (link = "down" \/ cover) \* (or the computer has flown for it to the end, and its seat is free: fightOver)
 
 Receive(p) ==
   /\ Seated
   /\ link' = IF p = H /\ link = "back" /\ chan["GH"] # <<>> /\ Head(chan["GH"]).type = "hello" /\ Head(chan["GH"]).cfg = hcfg THEN "up" ELSE link
   /\ chan[In(p)] # <<>>
+  /\ LET msg == Head(chan[In(p)]) IN
+       CASE msg.type \in {"choose", "fight"} -> UNCHANGED cover
+         \* (Game: the guest has its ship back, and settles on something itself.)
+         [] msg.type = "hello" /\ link = "back" /\ msg.cfg = hcfg -> cover' = FALSE /\ pk' = [pk EXCEPT ![H][2] = 0] /\ UNCHANGED <<tk, odd>>
+         [] msg.type = "match" -> pk' = [pk EXCEPT ![G] = <<0, 0>>] /\ tk' = [tk EXCEPT ![G] = msg.tk] /\ UNCHANGED <<cover, odd>>
+         [] OTHER -> UNCHANGED runVars
   /\ LET msg == Head(chan[In(p)])
          c1 == [chan EXCEPT ![In(p)] = Tail(@)]
      IN CASE msg.type = "pick" /\ p = H ->
@@ -397,7 +455,7 @@ Receive(p) ==
           [] msg.type = "pick" /\ p = G ->
                /\ chan' = c1
                /\ seen' = [seen EXCEPT ![G] = [r |-> msg.ready, round |-> msg.round, cfg |-> msg.cfg, lvl |-> msg.lvl]]
-               \* The host has moved on from the result and stops sending its last keys again: show it without them.
+               \* The host has moved on from the result and stops sending its last ticks again: show it without them.
                /\ IF held # None /\ msg.round = m[G]
                   THEN ShowEnding(held) /\ held' = None
                   ELSE UNCHANGED <<result, st, nextMe, held>>
@@ -414,7 +472,7 @@ Receive(p) ==
                /\ chan' = c1
                /\ IF st[G] = "playing" /\ msg.m = m[G] /\ (msg.type = "over" \/ msg.k = k[G])
                   THEN \/ ShowEnding(msg.w) /\ UNCHANGED held
-                       \* The keys go on a channel of their own that loses some: the guest may lack the last ones.
+                       \* The ticks go on a channel of their own that loses some: the guest may lack the last ones.
                        \/ msg.type = "over" /\ held' = msg.w /\ UNCHANGED <<result, st, nextMe>>
                   ELSE UNCHANGED <<result, st, nextMe, held>>
                /\ UNCHANGED <<m, k, ready, seen, nextThem, wover, drift, drifts, fate, grace, toggles, stale, cfgVars, lvlVars>>
@@ -424,6 +482,24 @@ Receive(p) ==
                   THEN BeginDuel(p)
                   ELSE /\ nextThem' = [nextThem EXCEPT ![p] = st[p] = "between" /\ msg.k = k[p]]
                        /\ UNCHANGED <<st, k, nextMe, wover, grace, drift>>
+               /\ UNCHANGED <<m, ready, seen, drifts, fate, result, toggles, stale, cfgVars, lvlVars, held>>
+          [] msg.type = "choose" ->
+               \* (A guest that changes its mind as the host begins the next fight is too late.)
+               /\ IF st[p] = "between" /\ msg.k = k[p]
+                  THEN /\ IF p = H THEN HostChose(pk[H][1], msg.pick, c1, cover)
+                          ELSE /\ pk' = [pk EXCEPT ![G][1] = msg.pick] /\ chan' = c1
+                               /\ UNCHANGED <<st, k, nextMe, nextThem, wover, grace, drift, tk>>
+                       /\ UNCHANGED odd
+                  ELSE /\ odd' = (odd \/ p = G) /\ chan' = c1
+                       /\ UNCHANGED <<st, k, nextMe, nextThem, wover, grace, drift, pk, tk>>
+               /\ UNCHANGED <<m, ready, seen, drifts, fate, result, toggles, stale, cfgVars, lvlVars, held>>
+          [] msg.type = "fight" ->   \* guest: the host's word that both have settled, and on what
+               /\ chan' = c1
+               /\ IF st[G] = "between" /\ msg.k = k[G]
+                  THEN /\ BeginDuel(G)
+                       /\ pk' = [pk EXCEPT ![G] = <<0, 0>>] /\ tk' = [tk EXCEPT ![G][Round(G)] = msg.picks]
+                       /\ UNCHANGED odd
+                  ELSE odd' = TRUE /\ UNCHANGED <<st, k, nextMe, nextThem, wover, grace, drift, pk, tk>>
                /\ UNCHANGED <<m, ready, seen, drifts, fate, result, toggles, stale, cfgVars, lvlVars, held>>
           [] msg.type = "match" ->   \* a guest that is back: the match as it stands (watchMatch)
                /\ chan' = c1
@@ -452,7 +528,7 @@ Receive(p) ==
                /\ UNCHANGED <<st, m, k, ready, seen, nextMe, nextThem, wover, drift, drifts, fate, result, grace, toggles, stale,
                               hcfg, gcfg, tweaks, mixed, editing, saving, opens, loading, waiting, lvlVars, held>>
           [] msg.type = "hazards" ->  \* the other player's level, taken in the picker or on the result screen
-               \* (A guest still short of the host's last keys shows the ending first, as for a pick.)
+               \* (A guest still short of the host's last ticks shows the ending first, as for a pick.)
                /\ IF p = G /\ held # None THEN ShowEnding(held) /\ held' = None ELSE UNCHANGED <<result, st, nextMe, held>>
                \* The host notes which of the guest's changes it is, during a match too. (OnlineSession.settingCounts)
                /\ nth' = IF p = H THEN [nth EXCEPT ![H] = msg.n] ELSE nth
@@ -480,15 +556,18 @@ Done ==
 
 (* What the browsers do by themselves. (A guest that is gone does nothing.) *)
 Act ==
-  \/ \E p \in Ps : (p = H \/ Seated) /\ (Toggle(p) \/ Rematch(p) \/ WorldEnd(p) \/ NextReady(p) \/ LeaveResult(p)) /\ UNCHANGED <<lvlVars, held>>
-  \/ \E p \in Ps : (p = H \/ Seated) /\ ChangeLevel(p) /\ UNCHANGED held
-  \/ (Drift \/ Resync \/ OpenEditor \/ SaveTweaks \/ SaveFailed \/ SaveSame \/ HostTweak \/ CloseEditor) /\ UNCHANGED <<lvlVars, held>>
-  \/ GuestLoaded
-  \/ KeysArrive
+  \/ \E p \in Ps : (p = H \/ Seated) /\ (Toggle(p) \/ Rematch(p) \/ NextReady(p) \/ LeaveResult(p)) /\ UNCHANGED <<lvlVars, held, runVars>>
+  \/ \E p \in Ps : (p = H \/ Seated) /\ WorldEnd(p) /\ pk' = CoverPick(p) /\ UNCHANGED <<lvlVars, held, tk, cover, odd>>
+  \/ \E p \in Ps : (p = H \/ Seated) /\ Choose(p) /\ UNCHANGED <<lvlVars, held>>
+  \/ CarryOn /\ UNCHANGED <<lvlVars, held>>
+  \/ \E p \in Ps : (p = H \/ Seated) /\ ChangeLevel(p) /\ UNCHANGED <<held, runVars>>
+  \/ (Drift \/ Resync \/ OpenEditor \/ SaveTweaks \/ SaveFailed \/ SaveSame \/ HostTweak \/ CloseEditor) /\ UNCHANGED <<lvlVars, held, runVars>>
+  \/ GuestLoaded /\ UNCHANGED runVars
+  \/ TicksArrive /\ UNCHANGED runVars
 
 Next ==
   \/ ~LostLate /\ Act /\ UNCHANGED <<link, drops>>
-  \/ \E p \in Ps : Receive(p) /\ UNCHANGED drops
+  \/ ~LostLate /\ \E p \in Ps : Receive(p) /\ UNCHANGED drops
   \/ Drop \/ Hold \/ Return
   \/ LostLate /\ UNCHANGED vars
   \/ Done /\ UNCHANGED vars
@@ -498,6 +577,12 @@ Spec == Init /\ [][Next]_vars
 (* Both screens show the same result for every duel and match. *)
 ResultsAgree ==
   \A r \in Rounds : result[H][r] # None /\ result[G][r] # None => result[H][r] = result[G][r]
+
+(* Both screens go on from each fight of a gauntlet with the same picks, and those are what each player had settled on. *)
+PicksAgree ==
+  \A r \in Rounds : tk[H][r] # <<0, 0>> /\ tk[G][r] # <<0, 0>> => tk[H][r] = tk[G][r]
+(* The guest can always do something with the host's word on them. *)
+NothingOdd == ~odd
 
 (* A match starts only on a "ready" the guest gave after the last match began, with the host's config
    and at the host's hazard level. *)

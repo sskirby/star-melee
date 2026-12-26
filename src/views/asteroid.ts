@@ -4,7 +4,7 @@
 import * as THREE from 'three';
 import { buildRock } from '../rocks.ts';
 import { pickRock, ROCKS, type RockKind } from '../rockgen.ts';
-import { FULL_TURN } from '../angles.ts';
+import { FULL_TURN, normAngle, type Radians } from '../angles.ts';
 import { makeRng } from '../util.ts';
 import { drain, lerp } from '../curves.ts';
 import { freeTree } from '../dispose.ts';
@@ -14,13 +14,15 @@ import type { EntityView, RockLook, SolidMesh, ViewHost } from './view.ts';
 
 /** How long a hit keeps the rock glowing, in seconds. */
 const HIT_GLOW_TIME = 0.25;
+/** Out of the arena, toward the camera. */
+const UP = new THREE.Vector3(0, 0, 1);
 /** How brightly the cracks glow just after a hit, and in a rock about to break. */
 const HIT_HEAT = 2.2, WORN_HEAT = 1.1;
 
 /** The look of a rock that was never part of another. Seeded by its id, so it is the same every time. */
 export function rockLook(id: number, theme: Theme): RockLook {
   const rng = makeRng(id * 7919), shade = 0.8 + rng() * 0.4;
-  return { kind: ROCKS[pickRock(rng())].kind, color: new THREE.Color(theme.asteroidColor).multiplyScalar(shade), vx: 0, vy: 0 };
+  return { kind: ROCKS[pickRock(rng())].kind, color: new THREE.Color(theme.asteroidColor).multiplyScalar(shade) };
 }
 
 export class AsteroidView implements EntityView<Asteroid> {
@@ -37,10 +39,9 @@ export class AsteroidView implements EntityView<Asteroid> {
   /** The axis it tumbles about, and how fast (radians a second). */
   spin: THREE.Vector3;
   spinRate: number;
-  /** How it was moving when last seen, for its pieces to carry on with when it breaks up. */
-  vx = 0;
-  vy = 0;
   lastHp?: number;
+  /** Which way the claw that holds it pointed when last seen. */
+  clawAngle?: Radians;
   /** Seconds of hit glow left. */
   glow = 0;
 
@@ -63,10 +64,14 @@ export class AsteroidView implements EntityView<Asteroid> {
     host.root.add(this.obj);
   }
 
-  update(e: Asteroid, _world: World, frameDt: number): void {
-    this.vx = e.vx;
-    this.vy = e.vy;
-    this.obj.rotateOnAxis(this.spin, this.spinRate * frameDt);
+  get hull(): THREE.Object3D { return this.obj; }
+
+  update(e: Asteroid, world: World, frameDt: number): void {
+    const claw = e.held && world.projectiles.find((p) => p.id === e.held!.by);
+    // It tumbles, but not in the jaws of a claw: there it turns only as the claw does.
+    if (!claw) this.obj.rotateOnAxis(this.spin, this.spinRate * frameDt);
+    else if (this.clawAngle !== undefined) this.obj.rotateOnWorldAxis(UP, normAngle(claw.angle - this.clawAngle));
+    this.clawAngle = claw?.angle;
     if (this.lastHp !== undefined && e.hp < this.lastHp) {
       this.glow = HIT_GLOW_TIME;
       this.host.spawnParticles(e.x, e.y, 6 + 3 * (this.lastHp - e.hp), '#b8a890', 70, 0.5);

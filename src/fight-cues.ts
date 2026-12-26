@@ -16,13 +16,16 @@ export type ShipCue = 'shieldDown' | 'lowCrew';
 export class ShipWatch {
   private seen = new Map<number, { shielded: boolean; low: boolean }>();
 
-  /** What has happened to these ships since the last look. A ship seen for the first time has had nothing happen to it. */
-  look(ships: readonly Ship[]): { cue: ShipCue; ship: Ship }[] {
+  /**
+   * What has happened to these ships since the last look. A ship seen for the first time has had nothing happen to it.
+   * `told`: the same ships with the crews to go by, if those on screen are only a guess (src/foresight.ts).
+   */
+  look(ships: readonly Ship[], told = ships): { cue: ShipCue; ship: Ship }[] {
     const cues: { cue: ShipCue; ship: Ship }[] = [];
     for (const ship of ships) {
       if (!ship.alive) { this.seen.delete(ship.id); continue; }
       const was = this.seen.get(ship.id);
-      const crew = ship.crew / ship.cfg.crew;
+      const crew = (told.find((s) => s.id === ship.id) ?? ship).crew / ship.cfg.crew;
       const now = { shielded: ship.shield > 0, low: crew < (was?.low ? LOW_CREW_OVER : LOW_CREW) };
       if (was?.shielded && !now.shielded) cues.push({ cue: 'shieldDown', ship });
       if (was && !was.low && now.low) cues.push({ cue: 'lowCrew', ship });
@@ -39,12 +42,12 @@ export class ShipWatch {
 export type ResultCue = 'over' | 'over.draw' | 'over.loss' | 'over.duel';
 
 /**
- * What the end sounds like. `winner`: the player who won, -1 for a draw.
+ * What the end sounds like. `winners`: the players who won (World.winners), none for a draw.
  * `here`: the players flying from this screen (none for a spectator, or when
  * the computer flies both). `moreToCome`: a duel of a team battle that goes on.
  */
-export function resultCue(winner: number | null, here: readonly number[], moreToCome = false): ResultCue {
+export function resultCue(winners: readonly number[], here: readonly number[], moreToCome = false): ResultCue {
   if (moreToCome) return 'over.duel';
-  if (winner === null || winner < 0) return 'over.draw';
-  return here.length && !here.includes(winner) ? 'over.loss' : 'over';
+  if (!winners.length) return 'over.draw';
+  return here.length && !here.some((p) => winners.includes(p)) ? 'over.loss' : 'over';
 }

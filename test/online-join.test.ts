@@ -584,6 +584,32 @@ test('keys are not queued behind a choked link: the next frame\'s message says i
   link.close();
 });
 
+test('keys go both ways on their own channel with someone who came after the second player, too', async () => {
+  const link = new TestLink(), come: Channel[] = [], got: string[] = [];
+  FakePeer.made = [];
+  await link.host(() => { link.onSpectator = (ch) => { come.push(ch); ch.onMessage = (m) => got.push(m.type); return true; }; });
+  const peer = FakePeer.made.at(-1)!, second = new FakeConn(), third = new FakeConn();
+  for (const conn of [second, third]) {
+    peer.emit('connection', conn);
+    conn.opens();
+    conn.emit('data', { type: 'ask' });
+    await tick();
+  }
+  const [ch] = come, keys = third.keys!, before = third.sent.length;
+  const say = (data: unknown) => { const e = new Event('message'); Object.assign(e, { data }); keys.dispatchEvent(e); };
+  ch.send({ type: 'ticks', w: 1, t: 0, b: [0, 0, 0], ack: 0, came: 0 });
+  assert.deepEqual([keys.sent.length, third.sent.length], [1, before]);
+  keys.bufferedAmount = KEYS_BUFFER_LIMIT + 1;
+  ch.send({ type: 'ticks', w: 1, t: 0, b: [0, 0, 0], ack: 0, came: 0 });
+  assert.equal(keys.sent.length, 1, 'not queued behind a choked link');
+  for (const data of [JSON.stringify({ type: 'in', w: 1, t: 0, b: [1], at: 0, ack: 0 }), 'not JSON', 5, JSON.stringify({ type: 'bye' })]) say(data);
+  assert.deepEqual(got, ['in'], 'nothing but keys is taken from there');
+  ch.close();
+  say(JSON.stringify({ type: 'in', w: 1, t: 1, b: [1], at: 0, ack: 0 }));
+  assert.deepEqual(got, ['in']);
+  link.close();
+});
+
 test('anything else PeerJS throws keeps its own words', () => {
   const e = joinError('server', { type: 'invalid-key', message: 'API KEY "x" is invalid' });
   assert.deepEqual([e.stage, e.kind], ['server', 'invalid-key']);

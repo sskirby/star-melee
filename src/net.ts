@@ -4,20 +4,28 @@
 // free public one unless config/net.json names another) using a short room
 // code, then carries messages straight between the two browsers.
 //
-// Lockstep keeps both simulations identical: each side sends only its key
-// presses, every key press is scheduled a fixed number of ticks in the
-// future, and a tick is simulated only once both players' input for it has
-// arrived. Keys travel on a channel of their own that never resends and
+// Lockstep keeps both simulations identical: they are given the same keys at every
+// tick. The host (player 1, and the authority) sets the pace. It plays each tick on
+// time with the keys it has, and never waits for a slow one: a player whose keys are
+// late still holds the last ones, and what they pressed meanwhile counts from the
+// next tick. The guest sends its keys for ticks some way ahead (its input delay), so
+// that they are there in time, and plays only what the host says was played ('ticks').
+// The host's own keys wait a little too, for fairness. (Only a guest from whom
+// nothing has come for a whole second does the host wait for.) Lockstep also takes three
+// or four players, each guest talking to the host alone: then the others play on without
+// one who is silent, and the host leaves behind one who is ten seconds late.
+//
+// Keys travel on a channel of their own that never resends and
 // keeps no order (a lost packet on a reliable channel holds up every later
-// one until it is sent again, which stalls both games): instead, every
-// message repeats all the keys the other side hasn't said it has, so the
-// next one, a frame later, makes up for a lost one. The host is player 1 and the authority: once a second the two
+// one until it is sent again, which stalls the game): instead, every
+// message repeats all that the other side hasn't said it has, so the
+// next one, a frame later, makes up for a lost one. Once a second the two
 // sides compare a fingerprint of the world, and if they disagree (different
 // browsers can round floating-point maths differently) the host's world is
 // copied to the guest.
 //
 // Spectators join the host too. They never send input: the host feeds them
-// both players' inputs as each tick is played (Lockstep.onTick, 'feed'), and
+// every player's inputs as each tick is played (Lockstep.onTick, 'feed'), and
 // they check fingerprints and take snapshots just as the guest does.
 
 import type { DataConnection, Peer as PeerType, PeerError } from 'peerjs';
@@ -29,20 +37,28 @@ import { isInt, isReceived, type NetMessage, type Received } from './protocol.ts
 import type { RoomToReopen } from './choices.ts';
 import type { DelayTuning, Input, NetConfig } from './types.ts';
 
-type Send = (msg: NetMessage) => void;
-type Snapshot = { n: number; s: WorldState; p?: unknown; by?: unknown };
+/** Sends to the other side; the host, to one guest (`to`, a player) or to everybody. */
+type Send = (msg: NetMessage, to?: number) => void;
+type Snapshot = { n: number; s: WorldState; p?: unknown; by?: unknown; goes?: unknown };
 
 /** Ticks of input history kept, so a resync can replay from the host's snapshot. */
 const HISTORY_TICKS = 1200;
 /**
  * The longest input delay, in ticks. A match starts with the host's choice (net.json,
  * or what the ping calls for: inputDelayFor), which the host clamps to this and the
- * guest refuses above it, and each player's retune stays within it. The guest can be
- * up to the host's delay + 1 ticks ahead of the host, and a snapshot from the host
- * must still be within its input history, so this must stay below HISTORY_TICKS - 1
- * (tla/Lockstep.tla checks the protocol).
+ * guest refuses above it, and each player's retune stays within it.
  */
 export const MAX_DELAY_TICKS = 600;
+/**
+ * How many seconds the host plays on without a sign of the guest's getting on with the match. After that it
+ * waits, or a guest who is gone would lose the fight before anyone knew. Far below HISTORY_TICKS, which bounds
+ * how old a tick either side may still need.
+ */
+const ALONE_SECONDS = 1;
+/** With several guests, the host sends each no more than this many ticks at once (it sends on as they are acknowledged, so this is what goes by in a round trip of five seconds), or one far behind would take up the line of all... */
+const TICKS_AT_ONCE = 600;
+/** ...and one from whom nothing comes gets them only every so many flushes. */
+const FLUSHES_PER_TRY = 15;
 /**
  * How long resyncs may keep the page busy, in milliseconds: at most this much at once, and then this
  * share of the time. One usually takes a few: more means worlds made to be slow, or sent without end.
@@ -56,15 +72,25 @@ const PAUSE_BIT = 32, RESUME_BIT = 64;
 const ALL_BITS = 127;
 /** The ship's controls alone, without a pause or resume request. */
 const CONTROL_BITS = 31;
+/** The keys that use an ability. */
+export const FIRE_BITS = BITS.primary | BITS.secondary;
+/** The keys someone goes on holding after a tick with this packed input: what they asked for with it, they asked once. */
+export const controlsOf = (packed: number): number => packed & CONTROL_BITS;
+/** The requests to pause or resume alone. */
+export const requestsOf = (packed: number): number => packed & (PAUSE_BIT | RESUME_BIT);
 
-/** No key held. */
-const NO_INPUT = unpackInput(0);
+/**
+ * Which player's packed input pauses the match, or goes on with it if it is `paused`: -1 if neither's does. A request only
+ * changes anything if the match isn't already that way, so both players asking at once is fine.
+ */
+export const pauseFlip = (packed: readonly number[], paused: boolean): number => packed.findIndex((b) => (b & (paused ? RESUME_BIT : PAUSE_BIT)) !== 0);
+
 
 /** One of the two players, by number. */
 export const isPlayer = (v: unknown): v is 0 | 1 => v === 0 || v === 1;
 
 /** Lockstep.me for someone watching the match: they play neither ship. */
-export const SPECTATOR = 2;
+export const SPECTATOR = -1;
 
 export function packInput(input: Input): number {
   let b = 0;
@@ -78,17 +104,79 @@ export function unpackInput(b: number): Input {
   return out;
 }
 
+/** Milliseconds of input delay as ticks, within the settings' limits. */
+export function delayTicksFor(ms: number, net: Pick<DelayTuning, 'minInputDelayMs' | 'maxInputDelayMs'>, dt: number): number {
+  const ticks = (of: number) => of / 1000 / dt;
+  // (The limits to the nearest tick: a timestep of 0.008333 makes 50 ms a hair over 6 ticks.)
+  const t = Math.max(Math.round(ticks(net.minInputDelayMs)), Math.min(Math.round(ticks(net.maxInputDelayMs)), Math.ceil(ticks(ms))));
+  return Math.max(1, Math.min(MAX_DELAY_TICKS, t));
+}
+
 /**
- * The input delay, in ticks, that hides a round trip of `rttMs` (the longest measured
- * lately). Each player's input must reach the other before they play its tick; the
- * two delays together cover the round trip, so each covers half of it, plus a margin
- * for the frame a message waits to be sent and read, and for jitter.
+ * The input delay a guest starts with, in ticks, for a round trip of `rttMs`: the guest plays a tick one way after
+ * the host, and its keys take the other way back. The margin is for the frames messages wait to be sent and
+ * read, and for jitter. After that it goes by how its keys fare (KeyTiming).
  */
 export function inputDelayFor(rttMs: number, net: Pick<DelayTuning, 'minInputDelayMs' | 'maxInputDelayMs' | 'delayMarginMs'>, dt: number): number {
-  const ticks = (ms: number) => ms / 1000 / dt;
-  // (The limits to the nearest tick: a timestep of 0.008333 makes 50 ms a hair over 6 ticks.)
-  const t = Math.max(Math.round(ticks(net.minInputDelayMs)), Math.min(Math.round(ticks(net.maxInputDelayMs)), Math.ceil(ticks(rttMs / 2 + net.delayMarginMs))));
-  return Math.max(1, Math.min(MAX_DELAY_TICKS, t));
+  return delayTicksFor(rttMs + net.delayMarginMs, net, dt);
+}
+
+/** The share of moments in a second at which a guest's keys may be late for the host (KeyTiming). */
+const LATE_KEYS_SHARE = 0.05;
+
+/** The host's word is this many messages old, about half a second, before how far behind it we play is no longer counted from it (KeyTiming). */
+const RECENT_WORDS = 30;
+/** ...and what one message calls for is set against the last few, so that a slip of either clock upsets no more than those. */
+const LAST_WORDS = 5;
+
+/** The value that `share` of `ticks` are at most. */
+const atMost = (ticks: readonly number[], share: number) => ticks.slice().sort((a, b) => a - b)[Math.floor((ticks.length - 1) * share)];
+
+/**
+ * Guest: the input delay its keys need to reach the host in time, measured rather than worked out from the ping, so
+ * that frames, jitter and how far behind the host it plays are all in it. There are two parts to it, as the clocks of
+ * both slip when a browser stops for a moment, and the network knows nothing of that:
+ * - how long the way there and back takes. The slowest second but one of the last few counts (a single
+ *   bad one is more often a long frame here or there, compiling shaders say, than the network). Of the first
+ *   two the slowest counts, as the clocks are still finding each other;
+ * - how far behind the host's word this screen plays, as it is now.
+ */
+export class KeyTiming {
+  /** What each message of the last second called for, in ticks, beyond the ticks we then had in hand. */
+  #second: number[] = [];
+  /** What each of the last seconds called for, likewise. */
+  #seconds: number[] = [];
+  /** The ticks in hand after each of the last messages. */
+  #backlogs: number[] = [];
+
+  /** How many ticks this screen's clock has fallen behind since the match began. */
+  behind = 0;
+  /** How many ticks it still owes, waiting for the host's word: it goes on scheduling keys for those (Lockstep.scheduleNext). */
+  owing = 0;
+  /** It plays what the page stood still for, all at once: how late the keys that go with those ticks are says nothing. */
+  catchingUp = false;
+
+  /** The host's word: with a delay of `needed` ticks the keys that came since its last word would have been just in time, and we have `backlog` ticks still to play. */
+  add(needed: number, backlog: number): void {
+    this.#backlogs.push(backlog - this.owing);
+    if (this.#backlogs.length > RECENT_WORDS) this.#backlogs.shift();
+    this.#second.push(needed - atMost(this.#backlogs.slice(-LAST_WORDS), 0.5));
+  }
+
+  /** A second has gone by: count it, and only the last `keep` of them. */
+  secondOver(keep: number): void {
+    if (!this.#second.length) return;
+    this.#seconds.push(atMost(this.#second, 1 - LATE_KEYS_SHARE));
+    this.#second = [];
+    if (this.#seconds.length > keep) this.#seconds.splice(0, this.#seconds.length - keep);
+  }
+
+  /** The delay needed, in ticks; null before the first second is over. */
+  get needed(): number | null {
+    if (!this.#seconds.length) return null;
+    const slowest = this.#seconds.slice().sort((a, b) => b - a);
+    return slowest[slowest.length > 2 ? 1 : 0] + atMost(this.#backlogs, 0.5);
+  }
 }
 
 /** FNV-1a of a string: used to check both players loaded the same game and ship config. */
@@ -98,39 +186,105 @@ export function hashText(text: string): string {
   return (h >>> 0).toString(16);
 }
 
+/** What the host keeps of each guest: how far the two have heard each other, and how the guest's keys fare. */
+class Guest {
+  /** The player it is: 1, 2... */
+  readonly player: number;
+  /** The first tick it hasn't said it has: every 'ticks' to it sends from here on. */
+  acked = 0;
+  /** The first of its ticks whose keys haven't come yet. */
+  theirsTo = 0;
+  /** The tick the host was about to play when the last of them came. */
+  keysCame = 0;
+  /** The keys it held when last heard from. */
+  held = 0;
+  /** What it pressed, or asked for, in keys that came after their tick was played. It counts with the next tick. */
+  late = 0;
+  /**
+   * What it had let go of in keys that came too late, while we played on as if it still held it. If it
+   * presses it again before we play a tick without it, the ship would never know that it had let go.
+   */
+  lapsed = 0;
+  /** Ticks the ships flew without its keys, and whether the last one played was without them. */
+  lateTicks = 0;
+  missed = false;
+  /** It has begun this match, so there is someone to play it with. */
+  begun = false;
+  /** Keys came in since we last sent (Lockstep.owesAck). */
+  owesAck = false;
+  /** The tick it is at, as last heard. */
+  lastRemoteTick = 0;
+  /** The host's request to pause waits until it has played all the keys of this guest up to here (Lockstep.pauseAgain). */
+  pauseFrom = 0;
+  /** What it pressed or asked for before this tick, but which comes only now, counts no more. */
+  expired = 0;
+  /** Flushes since it was last sent ticks. */
+  unsent = 0;
+  /** It was lost, or left too far behind, and the others play on without it (Lockstep.leave). */
+  gone: boolean;
+  /** Nobody is there at all: the seat is the computer's for the whole match. */
+  readonly computer: boolean;
+
+  constructor(player: number, computer: boolean) { this.player = player; this.computer = this.gone = computer; }
+
+  /** Whatever we knew of it counts no more: it goes on from tick `n`. */
+  startAt(n: number): void {
+    this.acked = this.theirsTo = this.keysCame = this.lastRemoteTick = n;
+    this.held = this.late = this.lapsed = this.pauseFrom = 0;
+    this.owesAck = this.begun = false;
+    this.gone = this.computer;
+  }
+}
+
+/**
+ * The host plays the match with one guest, or with several (as many players as the world has ships), at its own pace.
+ * Once every guest has begun the match it never waits for one while another is with it. (Whoever runs it has to give up,
+ * with `leave`, on a guest who never begins: until then there are no ticks to tell the time by.)
+ */
 export class Lockstep {
   /** The match, freshly built from the shared seed. */
   world: World;
-  /** 0 = host (player 1), 1 = guest (player 2), SPECTATOR = watching only. */
+  /** 0 = host (player 1), 1 and up = a guest (player 2 and up), SPECTATOR = watching only. */
   me: number;
-  them: number;
+  /** How many play. */
+  readonly players: number;
+  /** Host: the guests, player 2 first. */
+  readonly guests: Guest[] = [];
   /**
-   * How far ahead local input is scheduled. Both players start with the same delay, then
-   * each tunes its own to the lag (retune): the other side only needs every tick's input
-   * to arrive before it plays that tick, not to know how early it was sent.
+   * How far ahead of the tick it plays this player's input is scheduled, so how long after a key press it shows. The
+   * guest tunes its own (retune) so that its keys reach the host in time.
    */
   delayTicks: number;
   /** Ticks between world comparisons. */
   hashEvery: number;
   send: Send;
   /**
-   * The seed of the world this lockstep plays, sent with every 'in'. Keys travel on a channel
+   * The seed of the world this lockstep plays, sent with every 'in' and 'ticks'. Keys travel on a channel
    * that keeps no order, so one from the duel before can arrive after this one has begun.
    */
   readonly seed: number;
   /** Ticks simulated so far. */
   tick = 0;
-  /** Per player: tick -> packed input. */
-  inputs: [Map<number, number>, Map<number, number>] = [new Map(), new Map()];
-  /** One past the last tick this player's input is scheduled for. */
-  scheduledTo: number;
-  /** The first of this player's ticks the other side hasn't said it has: every 'in' sends from here on. */
-  acked: number;
-  /** The first of the other player's ticks whose input we don't have yet: every 'in' says so (its `ack`). */
-  theirsTo: number;
   /**
-   * Keys came in since we last sent: say how far we have theirs, even with no keys of our own
-   * to send. Once a match ends one side may still be resending its last keys, and only an
+   * Per player: tick -> packed input. Of the ticks played, what counted, on every side. The host also has here
+   * what is scheduled for the ones to come, which counts if it is there when their time comes.
+   */
+  inputs: Map<number, number>[];
+  /** This player's own keys as scheduled: the host's are among the inputs, the guest's only a wish until the host has played them. */
+  own: Map<number, number>;
+  /** Guest: when it scheduled the keys for each tick, by its own clock: the tick it was at, and how far it had fallen behind (KeyTiming). */
+  scheduledAt = new Map<number, number>();
+  /** Guest: told what input delay its keys need, whenever the host says how they fare. */
+  timing: KeyTiming | null = null;
+  /** One past the last tick this player's input is scheduled for. */
+  scheduledTo = 0;
+  /** Guest: the first tick whose keys the host hasn't said it has: every 'in' sends from here on. (The host's: Guest.acked.) */
+  acked = 0;
+  /** Ticks the ships flew. */
+  flownTicks = 0;
+  /**
+   * Guest: ticks came in since we last sent: say how far we have them, even with nothing of our own
+   * to send. (So does the host with a guest's keys: Guest.owesAck.) Once a match ends the host may still be resending its last ticks, and only an
    * answer stops it.
    */
   owesAck = false;
@@ -144,124 +298,251 @@ export class Lockstep {
   /** Milliseconds resyncs may still take, as of the end of the last one (`resyncedAt`). */
   resyncLeft = RESYNC_MS;
   resyncedAt = 0;
-  lastRemoteTick = 0;
   replaying = false;
   /**
-   * Either player can pause the match. The request travels as an input bit,
-   * so both sides stop (and resume) on the same tick. While paused, ticks keep
+   * Any player can pause the match. The request goes with their input,
+   * so all sides stop (and resume) on the same tick. While paused, ticks keep
    * counting so inputs keep flowing, but the world doesn't move.
    */
   paused = false;
-  /** Who paused or resumed last: 0 host, 1 guest, -1 nobody yet. */
+  /** Who paused or resumed last: 0 host, 1 and up a guest, -1 nobody yet. */
   pausedBy = -1;
+  /** How many ticks are counted down as the match begins, and each time it goes on after a pause. The host says (StartInfo.countdown). */
+  readonly countdown: number;
+  /** The first tick in which the world moves again. Until then it stands still as in a pause, on every side alike. */
+  goesAt: number;
   /** What this player asks for with their next input: pause, resume, or nothing. */
   request: 'pause' | 'resume' | null = null;
-  /** The first tick a request to pause may go with (see pauseAgain). */
-  pauseFrom = 0;
   /** The last advance found its tick already scheduled (the delay had just shrunk), so it sent no keys. */
   skipped = false;
+  /** Keys pressed while that was so. They go with the next ones, or a tap as short as that would be lost. */
+  waiting = 0;
   /** Called (not during a resync replay) when the match pauses or resumes. */
   onPause: () => void = () => {};
-  /** Called with both players' packed inputs as each tick is played (not during a resync replay), once it is known whether the match is paused. */
-  onTick?: (t: number, p1: number, p2: number) => void;
-  /** Spectator: the tick after the last one the host has fed us. */
+  /** Called with every player's packed inputs as each tick is played (not during a resync replay), once it is known whether the match is paused. */
+  onTick?: (t: number, ...keys: number[]) => void;
+  /** Host: called after a tick before which a guest was left so far behind that the others play on without it (see leave). In a long pause too, for a guest whose page is out of sight. */
+  onLeftBehind: (player: number) => void = () => {};
+  /** Host: who flies for a player that has left, or was never there (a computer's seat): its keys for the tick about to be played. Without one, that ship holds none. */
+  autopilot: ((player: number) => Input) | null = null;
+  /** Guest or spectator: the tick after the last one the host has told us of. */
   fed = 0;
 
-  constructor({ world, me, delayTicks, hashEvery, send }: { world: World; me: number; delayTicks: number; hashEvery: number; send: Send }) {
+  /** `computers`: the players that no guest will ever fly for: the host's `autopilot` does. */
+  constructor({ world, me, delayTicks, hashEvery, send, computers = [], countdown = 0 }: { world: World; me: number; delayTicks: number; hashEvery: number; send: Send; computers?: readonly number[]; countdown?: number }) {
+    this.countdown = this.goesAt = countdown;
     this.world = world;
     this.seed = world.seed;
     this.me = me;
+    this.players = world.ships.length;
+    this.inputs = world.ships.map(() => new Map());
+    if (me === 0) for (let p = 1; p < this.players; p++) this.guests.push(new Guest(p, computers.includes(p)));
+    this.several = this.guests.filter((g) => !g.computer).length > 1;
     this.delayTicks = Math.max(1, delayTicks);
     this.hashEvery = Math.max(1, hashEvery);
     this.send = send;
-    this.them = 1 - me;
-    // The first ticks, before anyone's input can arrive, are empty. (A spectator is fed them like any other.)
-    if (me !== SPECTATOR) for (let t = 0; t < this.delayTicks; t++) { this.inputs[0].set(t, 0); this.inputs[1].set(t, 0); }
-    this.scheduledTo = this.acked = this.theirsTo = me === SPECTATOR ? 0 : this.delayTicks;
+    this.own = me === 0 ? this.inputs[0] : new Map();
   }
 
   get watching(): boolean { return this.me === SPECTATOR; }
 
+  /** The world doesn't move in this tick: the match is paused, or counted down. */
+  get still(): boolean { return this.paused || this.tick < this.goesAt; }
+
+  /** When the world moves again, as sent: never later than a countdown from tick `n`. */
+  private goesFrom(goes: unknown, n: number): number { return isInt(goes) ? Math.min(goes, n + this.countdown) : 0; }
+
+  /** Host: ticks played without the keys of the guest whose keys fared worst. */
+  get lateTicks(): number { return Math.max(0, ...this.guests.map((g) => g.lateTicks)); }
+
+  /** A player of this match, or -1: nobody. */
+  private playerOf(v: unknown): number { return isInt(v) && v >= 0 && v < this.players ? v : -1; }
+
   /**
    * Go on from a match already under way: the world is at tick `n` (already loaded), paused or not (and `by` whom, as
-   * sent). For a spectator who joins it, and for both players when the guest was lost and is back: whatever keys and
-   * acknowledgements they had count no more. It goes on with a pause, as the guest's first input, which both sides
-   * take for granted like the empty ones after it, and spectators are fed like any other.
+   * sent), and moves from tick `goes` on. For a spectator who joins it, and for the players when a guest was lost and is back: whatever keys and
+   * acknowledgements they had count no more. (Where others played on meanwhile, the host only calls `rejoin`.)
    */
-  startAt(n: number, paused: boolean, by: unknown): void {
+  startAt(n: number, paused: boolean, by: unknown, goes: unknown): void {
     this.tick = this.fed = n;
+    this.goesAt = this.goesFrom(goes, n);
     this.paused = paused;
-    this.pausedBy = isPlayer(by) ? by : -1;
+    this.pausedBy = this.playerOf(by);
     if (this.watching) return;
-    for (const m of this.inputs) {
-      m.clear();
-      for (let t = n; t < n + this.delayTicks; t++) m.set(t, 0);
-    }
-    this.inputs[1].set(n, PAUSE_BIT);
-    this.scheduledTo = this.acked = this.theirsTo = n + this.delayTicks;
-    this.lastRemoteTick = n;
+    for (const m of [...this.inputs, this.own, this.scheduledAt]) m.clear();
+    for (const g of this.guests) g.startAt(n);
+    this.scheduledTo = this.acked = n;
+    this.waiting = 0;
     this.owesAck = this.skipped = false;
     this.request = null;
   }
 
-  /** Spectator: ticks the host has fed us that we haven't played yet. */
+  /** Host: this player's keys are not (or no more) its own: it has left, or a computer has its seat. */
+  isGone(player: number): boolean { return !!this.guests[player - 1]?.gone; }
+
+  /** Host: the guests who hold up the match when it stands still: they are still to say their first word in it, or have long said nothing. */
+  get unheard(): number[] { return this.guests.filter((g) => !g.gone && (!g.begun || this.silent(g))).map((g) => g.player); }
+
+  /** Host: play on without this guest, whose ship lets go of its keys (or goes to the `autopilot`). It is sent no more ticks, and what it still says is ignored. */
+  leave(player: number): void {
+    const g = this.guests[player - 1];
+    g.startAt(this.tick);
+    g.gone = true;
+    this.forgetKeys(player);
+  }
+
+  /** Host: a guest who had left is back, on a new connection, and was sent the world as it is now: it goes on from here. The others never stopped. */
+  rejoin(player: number): void {
+    this.guests[player - 1].startAt(this.tick);
+    this.guests[player - 1].begun = true; // (nobody waits for its first word)
+    this.forgetKeys(player);
+  }
+
+  /** What a player had scheduled is not played. */
+  private forgetKeys(player: number): void {
+    for (const t of this.inputs[player].keys()) if (t >= this.tick) this.inputs[player].delete(t);
+  }
+
+  /** Guest or spectator: ticks the host has told us of that we haven't played yet. */
   get backlog(): number { return this.fed - this.tick; }
 
-  /** Try to simulate one tick. `local` is this player's input right now. Returns false while waiting on the other player. */
+  /** Host: ticks played since the one a guest was at when last heard from. */
+  private aloneFor(g: Guest): number { return this.tick - g.lastRemoteTick; }
+
+  /** Host: whether to deal with the guests one by one: the host of a match for two waits for its only one instead. */
+  private readonly several: boolean;
+
+  /** In ticks: how long the host plays on for a guest who says nothing. */
+  private get patience(): number { return Math.round(ALONE_SECONDS / this.world.dt); }
+
+  /** Host: a guest who has not got on with the match lately. */
+  private silent(g: Guest): boolean { return this.aloneFor(g) >= this.patience; }
+
+  /** Host: ...and one so far behind that with another tick we would no longer have all that it lacks. */
+  private tooFar(g: Guest): boolean { return this.aloneFor(g) >= HISTORY_TICKS - 1; }
+
+  /**
+   * Host: whether to play on: every guest has begun the match, and one at least has got on with it lately. Or there is
+   * still something of theirs to play: the pause of a page out of sight, say, which plays no more itself. (But a guest
+   * who is too far behind is no company.)
+   */
+  get accompanied(): boolean {
+    const here = this.guests.filter((g) => !g.gone);
+    if (!here.length) return this.autopilot !== null;
+    return here.every((g) => g.begun) && here.some((g) => !this.tooFar(g) && (!this.silent(g) || g.theirsTo > this.tick || g.late !== 0));
+  }
+
+  /** Try to simulate one tick. `local` is this player's input right now. Returns false if it can't be yet: the host has not said how it went, or waits as every guest has gone silent. */
   advance(local: Input): boolean {
-    if (this.watching) {
-      if (!this.inputs[0].has(this.tick) || !this.inputs[1].has(this.tick)) return false;
-      this.stepOnce();
-      return true;
+    if (this.me === 0) {
+      if (!this.accompanied) { for (const g of this.guests) g.owesAck = true; return false; } // (and asks for a word from them)
+      this.scheduleNext(local);
+    } else {
+      this.scheduleNext(local);
+      if (!this.inputs[0].has(this.tick)) return false; // (a spectator may have been fed later ones: see 'feed')
     }
-    this.scheduleNext(local);
-    if (!this.inputs[this.them].has(this.tick)) return false;
     this.stepOnce();
     return true;
   }
 
-  /** Schedule this tick's input, unless it already is. */
-  scheduleNext(local: Input): void {
-    const t = this.tick + this.delayTicks;
+  /**
+   * Schedule the input that goes with tick `now`, unless it already is. (The guest goes on by its own clock while the
+   * host's word on some ticks is late: OnlineSession.step.)
+   */
+  scheduleNext(local: Input, now = this.tick): void {
+    if (this.watching) return;
+    const t = now + this.delayTicks;
     let next = this.scheduledTo;
     // After the delay shrinks, ticks up to t are already scheduled: this tick's keys wait for the next.
+    const bits = packInput(local);
     this.skipped = next > t;
-    if (this.skipped) return;
+    if (this.skipped) { this.waiting |= bits & ~(this.own.get(next - 1) ?? 0); return; }
     // After it grows, the keys held last carry on through the gap (without asking to pause again).
-    const held = (this.inputs[this.me].get(next - 1) ?? 0) & CONTROL_BITS;
-    for (; next < t; next++) this.schedule(next, held);
-    const wait = this.request === 'pause' && t < this.pauseFrom;
-    const ask = wait ? 0 : this.request === 'pause' ? PAUSE_BIT : this.request === 'resume' ? RESUME_BIT : 0;
-    if (!wait) this.request = null;
-    this.schedule(t, packInput(local) | ask);
+    const held = (this.own.get(next - 1) ?? 0) & CONTROL_BITS;
+    for (; next < t; next++) this.schedule(next, held, now);
+    this.schedule(t, bits | this.waiting | (this.me === 0 ? 0 : this.takeRequest()), now);
+    this.waiting = 0;
+  }
+
+  /** The request that goes with the input for the next tick. */
+  takeRequest(): number {
+    const ask = this.request === 'pause' ? PAUSE_BIT : this.request === 'resume' ? RESUME_BIT : 0;
+    this.request = null;
+    return ask;
   }
 
   /**
    * This player's page is going out of sight, where it plays no more ticks: ask for a pause right away, with no
-   * key held. (Where this tick's input has gone out already, the request waits for the page to come back:
-   * the other side stands still meanwhile for want of our keys.)
+   * key held. The host's is there at once.
    */
   pauseNow(): void {
-    if (this.watching) return;
+    if (this.watching || (this.me === 0 && this.paused)) return;
     this.request = 'pause';
-    this.pauseFrom = 0;
-    this.scheduleNext(NO_INPUT);
+    for (const g of this.guests) g.pauseFrom = 0;
+    if (this.me === 0) this.stepOnce();
+    // (Not once more if the last thing we said was that, or a page that comes and goes would get ever further ahead.)
+    else if ((this.own.get(this.scheduledTo - 1) ?? 0) & PAUSE_BIT) this.request = null;
+    else this.schedule(this.scheduledTo, this.takeRequest(), this.tick);
     this.flush();
   }
 
+  /** Host: pause the match as if player `p` had asked for it now, if it isn't. */
+  pauseFor(p: number): void {
+    if (this.paused) return;
+    this.stepOnce(p);
+  }
+
+  /** Host: a guest's page is out of sight: pause with the next tick, as if its request had come. */
+  guestLooksAway(player = 1): void {
+    const g = this.guests[player - 1];
+    if (!this.paused && !g.gone) g.late = g.late & CONTROL_BITS | PAUSE_BIT;
+  }
+
   /**
-   * This player's page is back: make sure of the pause. The one pauseNow asked for may have had no room, or have come
-   * before the other player's going on, in keys of theirs that we have yet to play: so ask once more, after those.
-   * It changes nothing if the match still stands.
+   * This player's page is back: make sure of the pause. Another player may have asked to go on before they knew
+   * that we were away, in keys the host has yet to play: so ask once more, after those. It changes nothing if
+   * the match still stands.
    */
   pauseAgain(): void {
     this.request = 'pause';
-    this.pauseFrom = this.theirsTo;
+    for (const g of this.guests) g.pauseFrom = g.theirsTo;
   }
 
-  schedule(t: number, bits: number): void {
-    this.inputs[this.me].set(t, bits);
+  schedule(t: number, bits: number, now: number): void {
+    this.own.set(t, bits);
+    if (this.me !== 0 && !this.timing?.catchingUp) this.scheduledAt.set(t, now + (this.timing?.behind ?? 0));
     this.scheduledTo = t + 1;
+  }
+
+  /** Host: decide on every player's input for this tick, with what is here. */
+  settle(): void {
+    const t = this.tick, [mine] = this.inputs;
+    const ask = this.guests.every((g) => g.gone || t >= g.pauseFrom) ? this.takeRequest() : 0;
+    mine.set(t, (mine.get(t) ?? 0) | ask);
+    for (const g of this.guests) this.settleFor(g);
+  }
+
+  /** Host: ...and on a guest's. */
+  private settleFor(g: Guest): void {
+    const t = this.tick, theirs = this.inputs[g.player];
+    if (g.gone) {
+      // (Something is there already if the match is paused in its name: pauseFor.)
+      if (!theirs.has(t)) theirs.set(t, this.autopilot && !this.still ? packInput(this.autopilot(g.player)) : 0);
+      return;
+    }
+    const came = theirs.get(t);
+    if (came !== undefined) g.held = came & CONTROL_BITS;
+    // (Only others can keep us playing for this long without its keys: its ship drifts.)
+    else if (this.several && t - g.keysCame >= this.patience) g.held = 0;
+    g.missed = came === undefined;
+    // (Asked for something else since, in time, they mean that.)
+    const late = came !== undefined && came & ~CONTROL_BITS ? g.late & CONTROL_BITS : g.late;
+    const bits = (came ?? g.held) | late;
+    // Let go of and pressed again, all too late: a tick without it first, and the press with the next.
+    const again = bits & g.lapsed;
+    theirs.set(t, bits & ~again);
+    g.late = again;
+    g.lapsed = 0;
   }
 
   /**
@@ -281,22 +562,31 @@ export class Lockstep {
     else if (want < this.delayTicks && this.scheduledTo <= this.tick + this.delayTicks && !this.skipped) this.delayTicks--;
   }
 
-  stepOnce(): void {
+  /** `pausedFor`: the player in whose name the match is to be paused with it (pauseFor). */
+  stepOnce(pausedFor?: number): void {
     const t = this.tick;
-    const ins = [this.inputs[0].get(t)!, this.inputs[1].get(t)!];
-    // A request only changes anything if the match isn't already that way, so both players asking at once is fine.
-    const flip = ins.findIndex((b) => (b & (this.paused ? RESUME_BIT : PAUSE_BIT)) !== 0);
+    const behind = this.several ? this.guests.filter((g) => !g.gone && this.tooFar(g)) : [];
+    for (const g of behind) this.leave(g.player);
+    if (pausedFor !== undefined) this.inputs[pausedFor].set(t, PAUSE_BIT);
+    if (this.me === 0) this.settle();
+    const ins = this.inputs.map((keys) => keys.get(t)!);
+    const flip = pauseFlip(ins, this.paused);
     if (flip >= 0) {
       this.paused = !this.paused;
       this.pausedBy = flip;
+      if (!this.paused) this.goesAt = t + this.countdown;
       if (!this.replaying) this.onPause();
     }
-    if (!this.replaying) this.onTick?.(t, ins[0], ins[1]);
-    if (!this.paused) this.world.step([unpackInput(ins[0]), unpackInput(ins[1])]);
+    if (!this.replaying) this.onTick?.(t, ...ins);
+    if (!this.still) {
+      if (!this.replaying) this.flownTicks++;
+      for (const g of this.guests) if (!g.gone && g.missed) g.lateTicks++;
+      this.world.step(ins.map(unpackInput));
+    }
     this.tick++;
     // Keep a few seconds of history so a resync can replay from the host's snapshot.
     const old = this.tick - HISTORY_TICKS;
-    this.inputs[0].delete(old); this.inputs[1].delete(old);
+    for (const keys of this.inputs) keys.delete(old);
 
     if (this.pendingSnapshot && this.pendingSnapshot.n === this.tick) this.applySnapshot(this.pendingSnapshot);
     if (this.tick % this.hashEvery === 0 && !this.replaying) {
@@ -304,14 +594,15 @@ export class Lockstep {
       if (this.me === 0) this.send({ type: 'hash', t: this.tick, h });
       else { this.myHashes.set(this.tick, h); this.compareHashes(this.tick); }
     }
+    for (const g of behind) this.onLeftBehind(g.player);
   }
 
-  /** This player's turns already scheduled but not yet played: left counts +1, right -1. */
-  queuedTurns(): number {
+  /** This player's turns already scheduled but not yet played here, from tick `from` on: left counts +1, right -1. */
+  queuedTurns(from = this.tick): number {
     if (this.watching) return 0;
     let n = 0;
-    for (let t = this.tick; t < this.scheduledTo; t++) {
-      const b = this.inputs[this.me].get(t);
+    for (let t = from; t < this.scheduledTo; t++) {
+      const b = this.own.get(t);
       if (b === undefined) continue;
       const i = unpackInput(b);
       n += (i.left ? 1 : 0) - (i.right ? 1 : 0);
@@ -320,61 +611,91 @@ export class Lockstep {
   }
 
   /**
-   * Send every input the other side hasn't said it has, and how far we have theirs. Call once
-   * per frame: a frame that scheduled nothing new still sends again what may have been lost.
-   * Keep calling it after the match ends until the other side has them all (Game.frame), or
-   * one that lost our last keys could never play to the end.
+   * Guest: send every input the host hasn't said it has, and how far we have its ticks. Host: every tick
+   * played that a guest hasn't said it has, and how far we have its keys. Call once
+   * per frame: a frame with nothing new still sends again what may have been lost.
+   * Keep calling it after the match ends until the other side has it all (Game.frame), or
+   * a guest that lost the last ticks could never play to the end.
    */
   flush(): void {
-    if (this.watching || (this.acked >= this.scheduledTo && !this.owesAck)) return;
+    if (this.watching) return;
+    if (this.me === 0) {
+      for (const g of this.guests) {
+        if (g.gone || (g.acked >= this.tick && !g.owesAck)) continue;
+        g.unsent++;
+        if (!this.several || g.owesAck || this.tick - g.keysCame < this.patience || g.unsent >= FLUSHES_PER_TRY) this.flushTo(g);
+      }
+      return;
+    }
+    if (this.acked >= this.scheduledTo && !this.owesAck) return;
     this.owesAck = false;
     const b: number[] = [];
-    for (let t = this.acked; t < this.scheduledTo; t++) b.push(this.inputs[this.me].get(t) ?? 0);
-    this.send({ type: 'in', w: this.seed, t: this.acked, b, at: this.tick, ack: this.theirsTo });
+    for (let t = this.acked; t < this.scheduledTo; t++) b.push(this.own.get(t)!);
+    this.send({ type: 'in', w: this.seed, t: this.acked, b, at: this.tick, ack: this.fed });
   }
 
-  /** How many ticks the other player is behind us (roughly; includes network delay). */
-  get lead(): number { return this.tick - this.lastRemoteTick; }
+  private flushTo(g: Guest): void {
+    g.owesAck = false;
+    g.unsent = 0;
+    const b: number[] = [], to = this.several ? Math.min(this.tick, g.acked + TICKS_AT_ONCE) : this.tick;
+    for (let t = g.acked; t < to; t++) for (const keys of this.inputs) b.push(keys.get(t)!);
+    this.send({ type: 'ticks', w: this.seed, t: g.acked, b, ack: g.theirsTo, came: g.keysCame }, g.player);
+  }
 
-  /** Handle a lockstep message; false if it is not one. */
-  receive(msg: Received): boolean {
+  /** Handle a lockstep message, at the host from guest `from`; false if it is not one. */
+  receive(msg: Received, from = 1): boolean {
     switch (msg.type) {
       case 'in': {
-        // Only whole tick numbers and input bit masks are taken from the other side.
-        const { t, b, ack } = msg;
-        if (this.watching || !isInt(t) || !Array.isArray(b) || !isInt(ack)) return true;
+        // The guest's keys, for the host. Only whole tick numbers and input bit masks are taken from the other side.
+        const { t, b, ack, at } = msg, g = this.guests[from - 1];
+        if (!g || g.gone || !isInt(t) || !Array.isArray(b) || !isInt(ack) || !isInt(at)) return true;
         // Only for this duel: a late one from the last (it started from tick 0 too) would fill in
-        // keys nobody pressed, and say it has ours when it doesn't, so we would stop sending them.
-        if (msg.w !== this.seed || ack > this.scheduledTo) return true;
-        // ...and only for ticks near ours, so a flood can't pile up inputs that are never pruned.
-        // (Their delay may be longer than ours, up to the most either may use.)
-        if (t < this.tick - HISTORY_TICKS || t + b.length > this.tick + 2 * MAX_DELAY_TICKS + HISTORY_TICKS) return true;
-        b.forEach((bits: unknown, i: number) => this.inputs[this.them].set(t + i, isInt(bits) ? bits & ALL_BITS : 0));
-        if (b.length) this.owesAck = true;
-        while (this.inputs[this.them].has(this.theirsTo)) this.theirsTo++;
+        // keys nobody pressed, and say it has our ticks when it doesn't, so we would stop sending them.
+        if (msg.w !== this.seed || ack > this.tick || at > ack) return true;
+        // ...with nothing left out before them, and only for ticks near ours, so a flood can't pile up
+        // inputs that are never pruned.
+        if (t > g.theirsTo || t + b.length > this.tick + 2 * MAX_DELAY_TICKS + HISTORY_TICKS) return true;
+        g.begun = true;
+        const had = g.theirsTo;
+        // After a long silence through which the others played on: what it did in it counts no more, however many messages tell of it.
+        if (this.several && this.tick - g.keysCame > this.patience) g.expired = this.tick - this.patience;
+        for (let i = g.theirsTo - t; i < b.length; i++) this.takeKeys(g, isInt(b[i]) ? b[i] & ALL_BITS : 0);
+        if (t + b.length > had) g.keysCame = this.tick;
+        if (b.length) g.owesAck = true;
         // Messages can arrive out of order: an older one says less.
-        if (isInt(msg.at)) this.lastRemoteTick = Math.max(this.lastRemoteTick, msg.at);
-        // They have all our inputs before `ack`: stop sending those (never past what we have scheduled).
-        this.acked = Math.max(this.acked, ack);
+        g.lastRemoteTick = Math.max(g.lastRemoteTick, at);
+        g.acked = Math.max(g.acked, ack);
+        return true;
+      }
+      case 'ticks': {
+        // What the host has played, for a guest: every player's input, tick by tick.
+        const { t, b, ack, came } = msg, n = this.players;
+        if (this.me === 0 || this.watching || !isInt(t) || !Array.isArray(b) || b.length % n || !isInt(ack) || !isInt(came)) return true;
+        const to = t + b.length / n;
+        if (msg.w !== this.seed || ack > this.scheduledTo || t > this.fed || to > this.tick + HISTORY_TICKS) return true;
+        for (let i = this.fed - t; i < b.length / n; i++) this.takeTick(...b.slice(n * i, n * (i + 1)));
+        this.owesAck = true;
+        // How our keys fare: how far ahead the first of those that came since should have been scheduled to be just in
+        // time (it waited longest). With none come, the next should already have been. (An older word says nothing new.)
+        const at = this.scheduledAt.get(this.acked), needed = ack > this.acked ? Math.min(came, to) : to;
+        if (this.timing && at !== undefined && ack >= this.acked && to >= this.fed) this.timing.add(needed - at + this.timing.behind, this.backlog);
+        for (; this.acked < ack; this.acked++) { this.own.delete(this.acked - HISTORY_TICKS); this.scheduledAt.delete(this.acked); }
         return true;
       }
       case 'feed': {
-        // Spectators only: both players' inputs, in pairs, for ticks we haven't been fed yet.
-        const { t, b } = msg;
-        if (!this.watching || !isInt(t) || !Array.isArray(b) || b.length % 2) return true;
+        // Spectators only: every player's input, tick by tick, for ticks we haven't been fed yet.
+        const { t, b } = msg, n = this.players;
+        if (!this.watching || !isInt(t) || !Array.isArray(b) || b.length % n) return true;
         if (t < this.tick - HISTORY_TICKS) return true;
-        if (t + b.length / 2 > this.tick + 4 * HISTORY_TICKS) {
+        if (t + b.length / n > this.tick + 4 * HISTORY_TICKS) {
           // Too far ahead to keep: we have fallen far behind (a hidden tab stops playing but keeps
           // receiving). Dropping these would leave a gap we could never play past, so ask for the
           // host's world instead and jump to it.
           this.askForSnapshot();
           return true;
         }
-        for (let i = 0; i < b.length / 2; i++) {
-          const bits = [b[2 * i], b[2 * i + 1]];
-          bits.forEach((v: unknown, p) => this.inputs[p].set(t + i, isInt(v) ? v & ALL_BITS : 0));
-        }
-        this.fed = Math.max(this.fed, t + b.length / 2);
+        b.forEach((v: unknown, i) => this.inputs[i % n].set(t + Math.floor(i / n), isInt(v) ? v & ALL_BITS : 0));
+        this.fed = Math.max(this.fed, t + b.length / n);
         return true;
       }
       case 'hash':
@@ -384,7 +705,7 @@ export class Lockstep {
         this.compareHashes(msg.t);
         return true;
       case 'resync':
-        if (this.me === 0) { this.flush(); this.send({ type: 'snap', n: this.tick, s: saveWorld(this.world), p: this.paused, by: this.pausedBy }); }
+        if (this.guests[from - 1]?.gone === false) { this.flush(); this.send({ type: 'snap', n: this.tick, s: saveWorld(this.world), p: this.paused, by: this.pausedBy, goes: this.goesAt }, from); }
         return true;
       case 'snap': {
         // Only the guest (or a spectator) takes a snapshot, and only the one it asked for after a mismatch.
@@ -397,7 +718,7 @@ export class Lockstep {
         if (n < this.tick - HISTORY_TICKS + 1) { this.awaitingSnapshot = false; this.askForSnapshot(); return true; }
         // Its state is checked as it loads (netstate.ts). A spectator schedules no input of its own,
         // so it jumps straight to a snapshot ahead of it, however far behind it has fallen; a guest
-        // plays on to that tick first (it is never more than the input delay behind the host).
+        // plays on to that tick first (it is told of the ticks up to there, now or soon).
         if (n <= this.tick || this.watching) this.applySnapshot(msg as Snapshot);
         else if (n <= this.tick + HISTORY_TICKS) this.pendingSnapshot = msg as Snapshot;
         return true;
@@ -405,6 +726,25 @@ export class Lockstep {
       default:
         return false;
     }
+  }
+
+  /** Host: a guest's keys for the next tick we had none for. */
+  private takeKeys(g: Guest, bits: number): void {
+    const t = g.theirsTo++, theirs = this.inputs[g.player];
+    if (t >= this.tick) { theirs.set(t, bits); return; }
+    // Too late: that tick was played as if they still held what they held before. What they pressed, however
+    // briefly, counts with the next, and so does the latest of what they asked for.
+    // (But not what it did in a long silence: a shot or a pause that nobody expects any more.)
+    const old = t < g.expired, asked = old ? 0 : bits & ~CONTROL_BITS;
+    if (!old) g.late = (asked ? g.late & CONTROL_BITS : g.late) | asked | (bits & CONTROL_BITS & ~g.held);
+    g.held = bits & CONTROL_BITS;
+    g.lapsed |= (theirs.get(this.tick - 1) ?? 0) & CONTROL_BITS & ~bits;
+  }
+
+  /** Guest or spectator: every player's input for the next tick we had none for. */
+  takeTick(...keys: unknown[]): void {
+    keys.forEach((v, p) => this.inputs[p].set(this.fed, isInt(v) ? v & ALL_BITS : 0));
+    this.fed++;
   }
 
   /** A tick close enough to ours to be honest: within the kept input history either way. */
@@ -433,7 +773,7 @@ export class Lockstep {
    * A spectator also jumps forward this way, to a tick it hasn't reached yet.
    * Throws if that world can't be played, or takes too long (RESYNC_MS).
    */
-  applySnapshot({ n, s, p, by }: Snapshot): void {
+  applySnapshot({ n, s, p, by, goes }: Snapshot): void {
     this.pendingSnapshot = null;
     this.awaitingSnapshot = false;
     this.myHashes.clear(); this.hostHashes.clear();
@@ -448,7 +788,8 @@ export class Lockstep {
     loadWorld(w, s);
     const wasPaused = this.paused, wasBy = this.pausedBy;
     this.paused = p === true;
-    this.pausedBy = isPlayer(by) ? by : -1;
+    this.pausedBy = this.playerOf(by);
+    this.goesAt = this.goesFrom(goes, n);
     this.tick = n;
     if (n > now) {
       // Jumping ahead (a spectator): inputs before the snapshot will never be played.
@@ -495,6 +836,10 @@ export interface Channel {
   readonly back?: boolean;
   /** Host: the guest is lost in the middle of a match, so hang up, but give the seat to nobody but them (their token). Else as freeSeat. */
   holdSeat?: () => BrokerState;
+  /** Host: hang up on the guest, and give the seat to nobody: whoever joins from now on comes through onSpectator, that guest too. Says as freeSeat, which opens the seat again. */
+  closeSeat?: () => BrokerState;
+  /** Host: the link to the matchmaking server, which the room code lives on. */
+  readonly broker?: BrokerState;
   /** Host: the guest asks for its seat again though it still has it. Say whether it was lost, unnoticed until now, and the seat is held for it (holdSeat). */
   onReturn?: () => boolean;
 }
@@ -527,19 +872,26 @@ export function whenAsked(conn: DataConnection, answer: (token: string) => void)
   conn.on('close', () => { done = true; conn.off('data', onData); });
 }
 
-/** Host: the connection to one spectator. */
+/** Host: the connection to one spectator, or to a player beyond the second. */
 export class PeerChannel implements Channel {
   conn: DataConnection;
   token: string;
+  /** For a player's keys, alongside `conn` (KEYS_CHANNEL). */
+  keys: RTCDataChannel | null;
   closed = false;
   onMessage: (msg: Received) => void = () => {};
   onPart: () => void = () => {};
   onError: (kind: string) => void = () => {};
   onClose: () => void = () => {};
 
-  constructor(conn: DataConnection, token = '') {
+  constructor(conn: DataConnection, token = '', keys: RTCDataChannel | null = null) {
     this.conn = conn;
     this.token = token;
+    this.keys = keys;
+    keys?.addEventListener('message', (e: MessageEvent) => {
+      const data = this.closed ? null : readKeys(e);
+      if (data) this.onMessage(data);
+    });
     const joiner = new PartJoiner();
     conn.on('data', (raw) => {
       if (this.closed) return;
@@ -552,6 +904,7 @@ export class PeerChannel implements Channel {
   }
 
   send(msg: NetMessage): void {
+    if (byKeysChannel(msg)) { sendKeys(this.keys, msg); return; }
     if (this.conn.open) for (const m of inParts(msg)) this.conn.send(m);
   }
 
@@ -651,13 +1004,27 @@ const EXPECTED_MS = 15_000;
 export const KEYS_BUFFER_LIMIT = 4096;
 
 /**
- * The channel for the players' keys ('in' messages), opened on the same connection as
+ * The channel for the guest's keys ('in' messages) and the ticks the host has played ('ticks'), opened on the same connection as
  * PeerJS's own, so it works whenever that does. Set up the same way on both ends
  * (negotiated, on a stream PeerJS never takes: it opens one channel, on stream 0 or 1),
  * so there is nothing more to agree. It never resends and keeps no order (Lockstep.flush
  * repeats what may have been lost).
  */
 const KEYS_CHANNEL: RTCDataChannelInit = { negotiated: true, id: 16, ordered: false, maxRetransmits: 0 };
+/** What goes on it: the guest's keys, and the ticks the host has played. */
+const byKeysChannel = ({ type }: { type: string }) => type === 'in' || type === 'ticks';
+/** A message that came on it, or null: nothing else is taken from there. */
+function readKeys({ data }: MessageEvent): Received | null {
+  if (typeof data !== 'string') return null;
+  try {
+    const msg: unknown = JSON.parse(data);
+    return isReceived(msg) && byKeysChannel(msg) ? msg : null;
+  } catch { return null; }
+}
+/** Each message repeats everything not yet acknowledged, so when the link is choked a queue of them only adds to the jam: skip this frame's and send the next. */
+function sendKeys(keys: RTCDataChannel | null, msg: NetMessage): void {
+  if (keys?.readyState === 'open' && keys.bufferedAmount <= KEYS_BUFFER_LIMIT) keys.send(JSON.stringify(msg));
+}
 
 /** A room code as rooms are named by it, however it was typed. */
 export function normalizeCode(code: unknown): string {
@@ -795,8 +1162,8 @@ export class NetLink implements Channel {
   }
 
   /** Host: someone who asks to join while another has the seat. */
-  admitSpectator(conn: DataConnection, token = ''): void {
-    if (this.onSpectator?.(new PeerChannel(conn, token))) return;
+  admitSpectator(conn: DataConnection, token = '', keys: RTCDataChannel | null = null): void {
+    if (this.onSpectator?.(new PeerChannel(conn, token, keys))) return;
     conn.send({ type: 'full' });
     setTimeout(() => conn.close(), 500);
   }
@@ -812,6 +1179,11 @@ export class NetLink implements Channel {
   holdSeat(): BrokerState {
     this.kept = true;
     return this.#hangUp();
+  }
+
+  closeSeat(): BrokerState {
+    this.token = '';
+    return this.holdSeat();
   }
 
   /** Host: nothing more to or from the guest, whose seat is empty. */
@@ -966,7 +1338,7 @@ export class NetLink implements Channel {
           const back = !!token && token === this.token && (this.kept || (this.joined && this.onReturn()));
           // (Turned away as from a full room, as there is no game to watch yet: a page that waits for the host tries again.)
           const early = !!this.#expected && token !== this.#expected.token && performance.now() < this.#expected.until;
-          if (!back && (this.joined || this.kept || early)) { done(undefined, 'watch'); this.admitSpectator(conn, token); return; }
+          if (!back && (this.joined || this.kept || early)) { done(undefined, 'watch'); this.admitSpectator(conn, token, keys); return; }
           if (this.conn) { this.#late.push(() => ask(token)); return; } // someone is taking the seat: soon we know whether they did
           this.conn = conn;
           this.token = token;
@@ -992,11 +1364,8 @@ export class NetLink implements Channel {
         queueMicrotask(() => this.onClose());
       });
       keys.addEventListener('message', (e: MessageEvent) => {
-        if (this.conn !== conn || this.keys !== keys || typeof e.data !== 'string') return;
-        let data: unknown;
-        try { data = JSON.parse(e.data); } catch { return; }
-        // Only keys come this way.
-        if (!isReceived(data) || data.type !== 'in') return;
+        const data = this.conn === conn && this.keys === keys ? readKeys(e) : null;
+        if (!data) return;
         if (this.#onMessage) this.#onMessage(data);
         else this.#queue.push(data);
       });
@@ -1040,11 +1409,8 @@ export class NetLink implements Channel {
 
   send(msg: NetMessage): void {
     if (!this.joined) return;
-    if (msg.type === 'in') {
-      // Each message repeats every key not yet acknowledged, so when the link is choked a
-      // queue of them only adds to the jam: skip this frame's and send the next.
-      const keys = this.keys;
-      if (keys?.readyState === 'open' && keys.bufferedAmount <= KEYS_BUFFER_LIMIT) keys.send(JSON.stringify(msg));
+    if (byKeysChannel(msg)) {
+      sendKeys(this.keys, msg);
       return;
     }
     const conn = this.conn;

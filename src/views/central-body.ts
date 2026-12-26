@@ -8,6 +8,7 @@ import { FULL_TURN, turnIn } from '../angles.ts';
 import { freeTree } from '../dispose.ts';
 import { blackHoleView, starView, type BodyView } from '../fx/bodies.ts';
 import { PlanetLook } from '../fx/planet.ts';
+import { settings } from '../settings.ts';
 import type { Theme } from '../theme.ts';
 import type { GameConfig } from '../types.ts';
 
@@ -22,6 +23,8 @@ export class CentralBodyView {
   look: BodyView | null = null;
   /** The dashed ring marking the slingshot zone (turns slowly). */
   slingRing: THREE.Mesh | null = null;
+  /** The faint rings that hint at its pull. */
+  gravityRings = new THREE.Group();
 
   /** `lowPower`: make a planet's pictures smaller, for a phone or tablet. */
   constructor(game: GameConfig, p: Theme['centralBody'], lowPower: boolean) {
@@ -39,7 +42,7 @@ export class CentralBodyView {
       this.spin = this.look.spin;
     }
 
-    // The slingshot zone: inside this dashed ring, engines are stronger and may pass top speed.
+    // The slingshot zone: inside this dashed ring, ships fall faster, and engines are stronger and may pass top speed.
     const sling = at.slingshot && at.slingshot.radiusMultiplier > 0 ? at.slingshot.radiusMultiplier : 0;
     if (sling) {
       const r = p.radius * sling, dashes = 48, mat = new THREE.MeshBasicMaterial({ color: atmoColor, transparent: true, opacity: 0.22, depthWrite: false });
@@ -54,19 +57,18 @@ export class CentralBodyView {
       this.slingRing = ring;
     }
 
-    if (game.render.showGravityRings) {
-      // Ring spacing follows the body's size; brightness hints at its pull.
-      const pull = Math.min(1.6, Math.max(0.6, p.mass / at.mass));
-      for (const k of [2, 3.2, 4.6]) {
-        if (sling && Math.abs(k - sling) < 0.5) continue; // the dashed slingshot ring stands in for it (by default the outer one)
-        const ring = new THREE.Mesh(
-          new THREE.RingGeometry(p.radius * k - 0.6, p.radius * k + 0.6, 128),
-          new THREE.MeshBasicMaterial({ color: atmoColor, transparent: true, opacity: (0.16 / k) * pull, depthWrite: false }),
-        );
-        ring.position.z = -p.radius;
-        this.obj.add(ring);
-      }
+    // Ring spacing follows the body's size; brightness hints at its pull.
+    const pull = Math.min(1.6, Math.max(0.6, p.mass / at.mass));
+    for (const k of [2, 3.2, 4.6]) {
+      if (sling && Math.abs(k - sling) < 0.5) continue; // the dashed slingshot ring stands in for it (by default the outer one)
+      const ring = new THREE.Mesh(
+        new THREE.RingGeometry(p.radius * k - 0.6, p.radius * k + 0.6, 128),
+        new THREE.MeshBasicMaterial({ color: atmoColor, transparent: true, opacity: (0.16 / k) * pull, depthWrite: false }),
+      );
+      ring.position.z = -p.radius;
+      this.gravityRings.add(ring);
     }
+    this.obj.add(this.gravityRings);
   }
 
   /** `time`: seconds since the renderer started. `frameDt`: seconds since the last drawn frame. */
@@ -76,6 +78,7 @@ export class CentralBodyView {
     else this.spin.rotation.y += spin;
     if (this.slingRing) this.slingRing.rotation.z += frameDt * 0.15;
     this.look?.update(time);
+    this.gravityRings.visible = settings().gravityRings;
   }
 
   dispose(): void {

@@ -4,17 +4,28 @@
 import * as THREE from 'three';
 import type { ShipModel } from '../models.ts';
 import { HeldBeam, KlawChain } from '../fx/beams.ts';
+import { chargedShare, GLOW_AT, glowReach } from '../sim/beams.ts';
 import { StartHighlight } from '../fx/start-highlight.ts';
 import { BOOST_GLOW, BoostRing } from '../fx/power-up.ts';
+import { OWN_RING_WIDTH, OwnRing } from '../fx/own-ring.ts';
+import { RING_INSET, ringShape, shapedRing, type RingShape } from '../fx/ring-shape.ts';
+import { RamWave } from '../fx/ram.ts';
+import { ChargeGlow } from '../fx/charge-glow.ts';
+import { STERN } from '../sim/flagship.ts';
+import { SLOTS } from '../abilities/index.ts';
 import { WayOutArrow } from '../fx/way-out.ts';
 import { onTheWayOut, wayOut, type LastWay } from '../way-out.ts';
 import { HitFlash, HitGlow } from '../fx/hit-flash.ts';
 import { clamp } from '../util.ts';
-import { normAngle } from '../angles.ts';
+import { normAngle, toRadians } from '../angles.ts';
 import { approach, clamp01, drain, flicker, wave } from '../curves.ts';
+import { speedOf } from '../motion.ts';
 import { Emission } from '../emission.ts';
 import { freeTree } from '../dispose.ts';
+import { DIAMONDS } from '../sides.ts';
+import { settings } from '../settings.ts';
 import type { Ship, World } from '../sim.ts';
+import { HullLimpets } from './limpets.ts';
 import { hot, STATUS_COLORS, type EntityView, type GlowMesh, type ViewHost } from './view.ts';
 
 /** A ship's model plus the overlays added to it here. */
@@ -36,8 +47,7 @@ const SHUTDOWN_SPARK_RATE = 18;
 const RING_OPACITY = 0.55;
 const CLOAKED_RING_OPACITY = 0.18;
 const CLOAKED_RING_FLICKER = 0.08;
-/** How far out the player ring sits, beyond 1.3 times the ship's radius, and how thick it is, in arena units (the same at any ship size). */
-const RING_INSET = 4;
+/** How thick the player ring is, in arena units (the same at any ship size). It is RING_INSET out. */
 const RING_WIDTH = 2.5;
 
 /** The crew and energy gauges: the same colours as the HUD bars' bright ends (HudBar in src/ui.tsx). */
@@ -48,6 +58,11 @@ const GAUGE_WIDTH = RING_WIDTH / 2;
 /** The ring that shows how long a power-up still works, outside the gauges: its gap and thickness. */
 const BOOST_GAP = 4;
 const BOOST_WIDTH = 4;
+/** The gap between that and the bright ring of a ship that is pointed out. */
+const OWN_GAP = 2;
+/** While a ship that is pointed out flies: how bright the others' player rings are at most, and their gauges and power-ups' rings next to usual. */
+const OTHERS_RING_OPACITY = 0.22;
+const OTHERS_DIMMED = 0.4;
 /** The gap left between the two gauges at the top and at the bottom of the circle, each side of the middle (radians). */
 const GAUGE_END_GAP = 0.32;
 /** How bright a gauge's filled part and its empty track are. */
@@ -58,7 +73,7 @@ const REFUSED_COLOR = '#ff3b30';
 const REFUSED_SECONDS = 0.5;
 
 /**
- * Crew and energy as two arcs just outside the player ring: crew round the
+ * Crew and energy as two arcs just outside the player ring, in its shape: crew round the
  * left side, energy round the right, each filling from the bottom up. They
  * stay put on screen however the ship turns. One ring-shaped mesh draws both
  * (one draw call), its shader picking the side and how much of it is lit.
@@ -67,10 +82,10 @@ class Gauges {
   mesh: THREE.Mesh<THREE.RingGeometry, THREE.ShaderMaterial>;
   u: Record<'crew' | 'energy' | 'opacity' | 'refused', THREE.IUniform<number>>;
 
-  /** `inner` and `width` are in the ship's own units (its radius is 1). */
-  constructor(inner: number, width: number) {
+  /** `from` and `width` are in arena units, as the shape takes them. */
+  constructor(shape: RingShape, from: number, width: number) {
     this.u = { crew: { value: 1 }, energy: { value: 1 }, opacity: { value: 1 }, refused: { value: 0 } };
-    this.mesh = new THREE.Mesh(new THREE.RingGeometry(inner, inner + width, 64), new THREE.ShaderMaterial({
+    this.mesh = new THREE.Mesh(shapedRing(shape, from, width), new THREE.ShaderMaterial({
       uniforms: {
         ...this.u,
         crewColor: { value: new THREE.Color(GAUGE_COLORS.crew) }, energyColor: { value: new THREE.Color(GAUGE_COLORS.energy) },
@@ -130,19 +145,28 @@ export class ShipView implements EntityView<Ship> {
   host: ViewHost;
   obj: THREE.Object3D;
   model: ShipParts;
+  hull: THREE.Object3D;
   /** A held beam (tractor, web, projector) and the klaw's chain: src/fx/beams.ts. */
   held: HeldBeam;
   chain: KlawChain;
   hitFlash: HitFlash;
   boost: BoostRing;
+  limpets: HullLimpets;
+  /** A built-in ram (src/sim/gear.ts), and what it covers. */
+  ram?: RamWave;
+  /** The glow of a charging beam that destroys what touches it, for a ship with one. */
+  bubble?: ChargeGlow;
   exhaustPuffs = new Emission();
   sparks = new Emission();
-  /** The player ring closing in from wide at the start of a duel, so players can find their ships. */
+  /** The player ring closing in from wide at the start of a duel, so players can find their ships. Not on the computer's. */
   highlight?: StartHighlight;
+  private readonly shape: RingShape;
+  /** The bright ring that keeps a ship that is pointed out easy to find all through the fight. */
+  ownRing?: OwnRing;
   /** Shows a player stuck in the central body's well how to burn out of it, and which way round it last pointed. */
   arrow?: WayOutArrow;
   lastWay: LastWay = { shown: false };
-  /** How far out from the ship's centre its hull, player ring and gauges reach, in arena units. */
+  /** How far out from the ship's centre its hull, player ring and gauges reach, and its bright ring, if it has one, in arena units. */
   reach: number;
   /** How hard the ship has been turning lately, which the hull rolls with. */
   bank = 0;
@@ -151,51 +175,73 @@ export class ShipView implements EntityView<Ship> {
   constructor(host: ViewHost, e: Ship) {
     this.host = host;
     const model = host.shipYard.take(e.cfg) as ShipParts;
-    const r = host.game.render;
+    const r = host.game.render, shape = ringShape(e.cfg.flagship?.size ?? e.r, host.teamed && e.side === DIAMONDS);
     if (r.showPlayerRings) {
       // A faint ring in the player's color, so mirror matches stay readable.
-      const color = r.playerColors[e.player] ?? '#ffffff';
+      const color = host.colors[e.player] ?? '#ffffff';
       const ring = new THREE.Mesh(
-        new THREE.RingGeometry(1.3 + RING_INSET / e.r, 1.3 + (RING_INSET + RING_WIDTH) / e.r, 48),
+        shapedRing(shape, RING_INSET, RING_WIDTH),
         new THREE.MeshBasicMaterial({ color, transparent: true, opacity: RING_OPACITY, depthWrite: false }),
       );
       ring.position.z = -0.5;
       model.root.add(ring);
       model.ring = ring;
-      const seconds = r.startHighlightSeconds;
-      if (seconds > 0) {
-        // The model is scaled up to the ship's size: the ring above is this many of those units out to its middle, and this thick.
-        const size = model.root.scale.x;
-        this.highlight = new StartHighlight(color, seconds, size * (1.3 + (RING_INSET + RING_WIDTH / 2) / e.r), size * RING_WIDTH / e.r, size);
-        model.root.add(this.highlight.mesh);
-      }
     }
-    if (r.showShipGauges) {
-      const ringOuter = 1.3 + (RING_INSET + RING_WIDTH) / e.r;
-      model.gauges = new Gauges(ringOuter + GAUGE_GAP / e.r, GAUGE_WIDTH / e.r);
-      model.root.add(model.gauges.mesh);
-    }
+    model.gauges = new Gauges(shape, RING_INSET + RING_WIDTH + GAUGE_GAP, GAUGE_WIDTH);
+    model.root.add(model.gauges.mesh);
     // The model is scaled up to the ship's size; the hull stays inside the ring.
-    this.reach = model.root.scale.x * (1.3 + (RING_INSET + RING_WIDTH + GAUGE_GAP + GAUGE_WIDTH) / e.r);
-    this.boost = new BoostRing(this.reach / model.root.scale.x + BOOST_GAP / e.r, BOOST_WIDTH / e.r);
+    const gaugesEnd = RING_INSET + RING_WIDTH + GAUGE_GAP + GAUGE_WIDTH;
+    this.reach = model.root.scale.x * shape.out(gaugesEnd);
+    this.boost = new BoostRing(shape, gaugesEnd + BOOST_GAP, BOOST_WIDTH);
     model.root.add(this.boost.mesh);
-    if (r.showWayOut && host.ownShips.has(e.id)) {
-      this.arrow = new WayOutArrow(this.reach, model.root.scale.x);
-      model.root.add(this.arrow.mesh);
+    const { ram } = e.cfg.gear ?? {};
+    if (ram) {
+      this.ram = new RamWave(toRadians(ram.arc));
+      model.root.add(this.ram.mesh);
     }
     model.charge = new THREE.Mesh(host.geo.flash, new THREE.MeshBasicMaterial({ color: '#ffffff', transparent: true, blending: THREE.AdditiveBlending, depthWrite: false }));
-    model.charge.position.set(1.1, 0, 0.3);
+    model.charge.position.set(GLOW_AT, 0, 0.3);
     model.charge.visible = false;
     model.root.add(model.charge);
+    const burning = SLOTS.map((slot) => e.cfg[slot]).find((ab) => ab?.type === 'beam' && ab.glowRadius > 0);
+    if (burning) {
+      this.bubble = new ChargeGlow(burning.color);
+      model.root.add(this.bubble.mesh);
+    }
     model.halo = new THREE.Mesh(new THREE.RingGeometry(1.7, 1.95, 40), new THREE.MeshBasicMaterial({ color: '#ffffff', transparent: true, opacity: 0.6, blending: THREE.AdditiveBlending, depthWrite: false }));
     model.halo.visible = false;
     model.root.add(model.halo);
     host.root.add(model.root);
     this.model = model;
+    this.shape = shape;
+    this.showOwn(e);
     this.obj = model.root;
+    this.hull = model.body;
     this.hitFlash = new HitFlash(model);
+    this.limpets = new HullLimpets(host, model);
     this.held = new HeldBeam(host.fxHost);
     this.chain = new KlawChain(host.fxHost);
+  }
+
+  /** What only a ship that a person flies has: the ring that closes in, and here also its bright ring, and the arrow out of the central body's well. In a campaign's battle they may take one over (src/modes/campaign.ts). */
+  private showOwn(e: Ship): void {
+    const { host, model: { root }, shape } = this, { showPlayerRings, startHighlightSeconds: seconds } = host.game.render;
+    if (!this.highlight && showPlayerRings && seconds > 0 && host.people.has(e.player)) {
+      // The model is scaled up to the ship's size: the player ring is this many of those units out to its middle, and this thick.
+      const size = root.scale.x, inner = shape.out(RING_INSET), outer = shape.out(RING_INSET + RING_WIDTH);
+      this.highlight = new StartHighlight(host.colors[e.player] ?? '#ffffff', seconds, (size * (inner + outer)) / 2, size * (outer - inner), size, shape.diamond);
+      root.add(this.highlight.mesh);
+    }
+    if (!this.ownRing && showPlayerRings && host.pointedOut?.has(e.player)) {
+      const from = RING_INSET + RING_WIDTH + GAUGE_GAP + GAUGE_WIDTH + BOOST_GAP + BOOST_WIDTH + OWN_GAP;
+      this.reach = root.scale.x * shape.out(from + OWN_RING_WIDTH);
+      this.ownRing = new OwnRing(shape, from, host.colors[e.player] ?? '#ffffff');
+      root.add(this.ownRing.mesh);
+    }
+    if (!this.arrow && host.ownSeats.has(e.player)) {
+      this.arrow = new WayOutArrow(this.reach, root.scale.x);
+      root.add(this.arrow.mesh);
+    }
   }
 
   /** The ship lost `damage` crew to a hit, by a beam or something else. */
@@ -214,23 +260,42 @@ export class ShipView implements EntityView<Ship> {
 
   update(e: Ship, world: World, frameDt: number): void {
     const m = this.model;
+    this.showOwn(e);
     this.obj.visible = e.alive;
     this.obj.rotation.set(0, 0, e.angle);
-    this.bankIntoTurn(e, frameDt);
-    for (const flame of m.flames) flame.scale.set(1, e.thrusting ? 0.7 + 0.5 * flicker(world.time, e.id) : 0.12, 1);
-    m.update(world.time, e);
+    if (!e.flagship) this.bankIntoTurn(e, frameDt); // (one that big lies flat, and its guns, which the parts' views draw, stay on it)
+    const engines = !e.flagship?.lost.includes('engines');
+    for (const flame of m.flames) {
+      flame.visible = engines;
+      flame.scale.set(1, e.thrusting ? 0.7 + 0.5 * flicker(world.time, e.id) : 0.12, 1);
+    }
+    const claw = world.projectiles.find((p) => p.alive && p.tether && p.owner === e);
+    m.update(world.time, e, !!claw);
 
     const cloaked = e.cloak > 0 && !this.host.revealCloaked.has(e.id);
     // A holo-field makes the ship shimmer in and out of view.
     const phasing = (e.buff?.ab.evadeChance ?? 0) > 0 && wave(world.time, 53, e.id) > 0.55;
     m.body.visible = !cloaked && !phasing;
-    const ringOpacity = cloaked ? CLOAKED_RING_OPACITY + CLOAKED_RING_FLICKER * wave(world.time, 12) : RING_OPACITY;
-    if (m.ring) m.ring.material.opacity = ringOpacity;
+    this.limpets.update(e, world.time, frameDt);
+    const { pointedOut } = this.host;
+    const others = this.host.game.render.showPlayerRings && !!pointedOut && !pointedOut.has(e.player) && world.ships.some((s) => s.alive && pointedOut.has(s.player));
+    const fullRing = cloaked ? CLOAKED_RING_OPACITY + CLOAKED_RING_FLICKER * wave(world.time, 12) : RING_OPACITY;
+    const ringOpacity = others ? Math.min(fullRing, OTHERS_RING_OPACITY) : fullRing;
+    if (m.ring) {
+      m.ring.material.opacity = ringOpacity;
+      m.ring.rotation.z = -e.angle; // undo the ship's turn, so a diamond stands on its corner
+    }
     // A cloaked ship's gauges fade to no brighter than its ring, and so does a power-up's ring.
-    m.gauges?.update(e.crew / e.cfg.crew, e.energy / e.cfg.energy.max, cloaked ? ringOpacity / GAUGE_OPACITY : 1, e.angle, frameDt);
-    this.boost.update(e.boost && e.boost.t / e.boost.duration, e.boost?.what.color ?? '#ffffff', cloaked ? ringOpacity / BOOST_GLOW : 1, e.angle);
-    this.highlight?.update(world.time, !cloaked);
-    this.showCharge(e, world.time);
+    if (m.gauges) m.gauges.mesh.visible = settings().shipGauges;
+    m.gauges?.update(e.crew / e.cfg.crew, e.energy / e.cfg.energy.max, cloaked ? ringOpacity / GAUGE_OPACITY : others ? OTHERS_DIMMED : 1, e.angle, frameDt);
+    this.boost.update(e.boost && e.boost.t / e.boost.duration, e.boost?.what.color ?? '#ffffff', cloaked ? ringOpacity / BOOST_GLOW : others ? OTHERS_DIMMED : 1, e.angle);
+    this.ram?.update(world.time, speedOf(e), cloaked ? ringOpacity : null);
+    const onScreen = this.host.waited + world.time;
+    // (In a replay, neither ring of a ship that a player took over shows before they did.)
+    if (this.ownRing) this.ownRing.mesh.visible = !!pointedOut?.has(e.player);
+    this.ownRing?.update(onScreen, cloaked ? ringOpacity / RING_OPACITY : 1, e.angle);
+    this.highlight?.update(onScreen, !cloaked && this.host.people.has(e.player) && this.host.wingman !== e.player, e.angle);
+    this.showCharge(e, world.time, cloaked);
     this.showWayOut(e, world, cloaked, frameDt);
 
     // Buffs, spool-ups, shields, cloaks and status effects have their own looks
@@ -238,15 +303,15 @@ export class ShipView implements EntityView<Ship> {
     const drawn = this.host.abilityFx.ship(m, e, world, frameDt, e.cloak > 0 && !cloaked);
     this.hitFlash.update(frameDt, Math.max(0, ...world.ships.map((s) => (s === e ? 0 : s.channel?.damagePerSecond ?? 0))));
     const halo = e.buff && !drawn ? e.buff.ab : null;
-    this.shutdownSparks(e, frameDt);
+    if (e.alive) this.shutdownSparks(e, frameDt);
     m.halo.visible = !!halo;
     if (halo) {
       m.halo.material.color.set(halo.color ?? '#ffffff');
       m.halo.scale.setScalar(1.04 + 0.04 * wave(world.time, 10));
     }
     this.held.update(e, world.time, frameDt);
-    this.chain.update(e, world.time);
-    if (e.thrusting && !cloaked) this.exhaust(e, frameDt);
+    this.chain.update(e, claw, world.time);
+    if (e.thrusting && e.alive && !cloaked && engines) this.exhaust(e, frameDt);
   }
 
   /**
@@ -264,21 +329,24 @@ export class ShipView implements EntityView<Ship> {
   /** The arrow out of the central body's well. A cloaked ship has none, since it would give the ship away, nor one nobody steers. */
   showWayOut(e: Ship, world: World, cloaked: boolean, frameDt: number): void {
     if (!this.arrow) return;
-    const never = cloaked || !this.host.steered.has(e.id);
+    const never = cloaked || !settings().wayOut || !this.host.steered.has(e.player);
     const way = never ? null : wayOut(world, e, this.lastWay);
     this.lastWay = { side: way?.side ?? this.lastWay.side, shown: !!way };
     if (never) this.arrow.hide(); // (a stopped match's time stands still, so it couldn't fade)
     this.arrow.update(way?.heading ?? null, !!way && onTheWayOut(e, way), e.angle, world.time, frameDt);
   }
 
-  /** A charging beam or a held charge shot: a glow at the nose that grows until it fires. */
-  showCharge(e: Ship, time: number): void {
+  /** A charging beam or a held charge shot: a glow at the nose that grows until it fires. A cloaked ship has none, since it would give the ship away. */
+  showCharge(e: Ship, time: number, cloaked: boolean): void {
     const glow = this.model.charge;
-    glow.visible = !!(e.charging || e.holdCharge);
+    glow.visible = !cloaked && !!(e.charging || e.holdCharge);
+    const size = this.model.root.scale.x, ahead = (GLOW_AT * e.r) / size;
+    this.bubble?.update(time, cloaked ? 0 : glowReach(e) / size, ahead, e.charging ? chargedShare(e.charging) : 0);
     if (e.charging) {
-      const charged = 1 - e.charging.t / e.charging.ab.chargeTime;
+      const charged = chargedShare(e.charging);
       glow.material.color.copy(hot(e.charging.ab.color, 3));
-      glow.scale.setScalar(0.15 + charged * 0.45);
+      // One that is held throbs once it is ready.
+      glow.scale.setScalar((0.15 + charged * (e.charging.ab.glowRadius ? 0.2 : 0.45)) * (charged >= 1 ? 1 + 0.12 * wave(time, 40) : 1));
     } else if (e.holdCharge) {
       const charged = e.holdCharge.t / e.holdCharge.ab.holdCharge!.maxTime;
       glow.material.color.copy(hot(e.holdCharge.ab.color, 3));
@@ -299,7 +367,7 @@ export class ShipView implements EntityView<Ship> {
     const puffs = this.exhaustPuffs.due(EXHAUST_RATE, dt);
     if (!puffs) return;
     const noseX = Math.cos(e.angle), noseY = Math.sin(e.angle);
-    const tailX = e.x - noseX * e.r * 1.1, tailY = e.y - noseY * e.r * 1.1;
+    const back = e.cfg.flagship ? e.cfg.flagship.size * STERN : e.r * 1.1, tailX = e.x - noseX * back, tailY = e.y - noseY * back;
     this.host.spawnParticles(tailX, tailY, puffs, e.cfg.model.engine, 30, 0.35, -noseX * 80 + e.vx, -noseY * 80 + e.vy);
   }
 

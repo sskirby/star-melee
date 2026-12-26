@@ -6,6 +6,7 @@ import { AIPilot } from './ai.ts';
 import { GauntletRun } from './gauntlet.ts';
 import { unpackInput } from './net.ts';
 import { readKeys } from './run-keys.ts';
+import type { DayRun } from './day.ts';
 import { MAX_RUN_STEPS, SEASON, type SentRun } from './sent-run.ts';
 import { World } from './sim.ts';
 import { TeamMatch } from './teams.ts';
@@ -14,16 +15,21 @@ import type { Config } from './types.ts';
 /** What a run came to. */
 export interface PlayedRun { season: number; points: number; won: number; of: number; upgrades: string[]; repairs: number }
 
-/** Play it again. Throws if it can't have been played like this to its end. */
-export function playRun(config: Pick<Config, 'game' | 'ships' | 'gauntlet'>, { ship: id, seed, picks, keys: text }: SentRun): PlayedRun {
-  const ship = config.ships.find((s) => s.id === id);
-  if (!ship) throw new Error('no such ship');
-  const keys = readKeys(text, MAX_RUN_STEPS), run = new GauntletRun(ship, config.ships, config.gauntlet, seed);
+/** Play it again. Throws if it can't have been played like this to its end. `of`: what everyone flew on its day, for a daily run. */
+export function playRun(config: Pick<Config, 'game' | 'ships' | 'gauntlet'>, { ship: id, seed, picks, keys: text, day, of }: SentRun & { of?: DayRun }): PlayedRun {
+  const find = (id: string) => {
+    const ship = config.ships.find((s) => s.id === id);
+    if (!ship) throw new Error('no such ship');
+    return ship;
+  };
+  const ship = find(id);
+  if (day !== undefined && (of?.day !== day || of.ship !== id)) throw new Error('not the run of that day');
+  const keys = readKeys(text, MAX_RUN_STEPS), run = new GauntletRun(ship, config.ships, config.gauntlet, of?.seed ?? seed, of?.opponents.map(find));
   let step = 0, picked = 0;
   while (!run.over) {
-    const { ships, seed: fightSeed, crew, skills, hazards } = run.start;
-    const world = new World(config.game, ships, { crew, hazardLevel: hazards, seed: fightSeed });
-    const pilot = new AIPilot(world, world.ships[1], skills[1]);
+    const { seats, seed: fightSeed, hazards } = run.start;
+    const world = new World(config.game, seats, { hazardLevel: hazards, seed: fightSeed });
+    const pilot = new AIPilot(world, world.ships[1], seats[1].skill);
     while (!world.over) {
       if (step >= keys.length) throw new Error('the keys end before the run does');
       world.step([unpackInput(keys[step++]), pilot.update()]);

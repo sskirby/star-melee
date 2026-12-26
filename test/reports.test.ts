@@ -1,7 +1,7 @@
 // What the game counts and reports as it is played (src/telemetry.ts): matches, how each duel ended, how a match went
 // and whether it was tweaked. Of the Play online dialog: test/online-dialog.test.ts. That it really reaches GoatCounter
 // and Sentry, and what is kept out of it: e2e/telemetry.spec.ts.
-import { clearReports, counted, logs, sent } from './fakes/reports.ts'; // (first: see there)
+import { clearReports, counted, device, logs, sent } from './fakes/reports.ts'; // (first: see there)
 import { beforeEach, test } from 'node:test';
 import assert from 'node:assert/strict';
 import { readFile } from 'node:fs/promises';
@@ -29,14 +29,39 @@ test('each match started is counted, and each finished duel reported: ships, cre
   assert.deepEqual([winner, loser, pilot_1, pilot_2, winner_pilot, tweaked], [a, b, 'human', 'ai-easy', 'human', 'no']);
 });
 
+test('a battle of the campaign is counted by who really flies in it', async () => {
+  for (const [fleet, who, players] of [[3, 'one', 'vs-ai'], [3, 'two', 'two-players'], [1, 'two', 'vs-ai'], [3, 'crew', 'ai-vs-ai']] as const) {
+    const { game } = await openGame();
+    game.setMode('campaign');
+    game.campaign.startNew(7);
+    const c = game.campaign.run!;
+    c.state.fleet = Array.from({ length: fleet }, () => ({ id: 'iron_swarm', crew: 8 }));
+    c.state.ark = { ...c.state.flagship };
+    game.campaign.setWhoFlies(who);
+    game.campaign.onMap((x) => x.attackFlagship());
+    assert.equal(counted.filter((x) => x.startsWith('match/')).at(-1), `match/campaign/${players}`);
+  }
+});
+
+test('a melee at one keyboard is counted too', async () => {
+  const { game } = await openGame();
+  game.setMode('melee');
+  game.startMatch({ seed: 1 });
+  assert.deepEqual(counted, ['match/melee/vs-ai']);
+  game.showMenu();
+  game.setTwoTeams(true);
+  game.startMatch({ seed: 1 });
+  assert.equal(counted.at(-1), 'match/melee-teams/vs-ai');
+});
+
 test('a fight of the gauntlet is told apart from a duel, with the upgrades of the ship', async () => {
   const p = await openGame(), { game } = p;
   game.setHuman(1, true); // of the duel, who has no part in this
   game.setMode('gauntlet');
   game.startMatch({ seed: 1 });
-  const run = game.gauntlet!;
-  game.endGauntletFight(run, { crew: [run.ship.crew, 0] } as never);
-  game.chooseOffer(0);
+  const run = game.gauntlet.run!;
+  game.gauntlet.fightOver({ crew: [run.ship.crew, 0] } as never);
+  game.gauntlet.choose(0);
   logs.length = 0;
   p.destroy(0);
   assert.deepEqual(logs.map(({ attributes }) => [attributes.mode, attributes.gauntlet_fight, attributes.upgrades]), [['gauntlet', '2', run.upgrades[0].id]]);
@@ -53,6 +78,14 @@ test('a fight with a ship of the player\'s own is reported as tweaked, and the s
   assert.deepEqual(logs.map((l) => [l.line, l.attributes.tweaked, l.attributes.winner]), [['duel custom vs talon_interceptor', 'yes', 'custom']]);
   const fps = sent.find((m) => m.name === 'match.fps')!;
   assert.deepEqual([Math.round(fps.value * 10) / 10, fps.attributes.tweaked, fps.attributes.ships], [62.5, 'yes', 'custom vs talon_interceptor']);
+});
+
+test('a battle under tweaked campaign rules is reported as tweaked, a duel beside them isn\'t', async () => {
+  const { game } = await openGame({ tweaks: { 'config/campaign.json': { wing: 2 } } });
+  assert.ok(game.gauntlet.keepsRuns);
+  assert.equal(game.fightTweaked, 'no');
+  game.setMode('campaign');
+  assert.equal(game.fightTweaked, 'yes');
 });
 
 /** A connection with nobody at the other end. */
@@ -83,7 +116,9 @@ test('online games that go over a limit, in what they ask of the page or in time
   const p = await openGame(), { game } = p, ships = game.config.ships.slice(0, 2).map((s) => s.id) as [string, string];
   const match = () => {
     game.connectOnline(nobody(), 1, 'TEST');
-    game.online!.beginMatch({ seed: 1, mode: 'duel', ships, teams: null, hazards: 'normal', delayTicks: 6, hashEvery: 60, tune: { adaptiveDelay: false, minInputDelayMs: 50, maxInputDelayMs: 300, delayMarginMs: 30, delayWindowSeconds: 10 } } satisfies StartInfo);
+    game.online!.beginMatch({ seed: 1, mode: 'duel', ships, teams: null, hazards: 'normal', delayTicks: 6, hashEvery: 60, countdown: 0, tune: { adaptiveDelay: false, minInputDelayMs: 50, maxInputDelayMs: 300, delayMarginMs: 30, delayWindowSeconds: 10 } } satisfies StartInfo);
+    game.online!.lock!.takeTick(0, 0); // as the host played it
+    game.online!.lock!.takeTick(0, 0);
   };
   // Too much in the world. Without tweaks, and then with.
   match();
@@ -95,7 +130,7 @@ test('online games that go over a limit, in what they ask of the page or in time
   game.tweaksInUse = 1;
   p.tick();
   const { world } = game, lock = game.online!.lock!;
-  const s = { ships: world!.ships.map(({ id, player }) => ({ id, player })), projectiles: [], drones: [], asteroids: [], wells: [], zones: [], walls: [], hazards: [], powerUps: [], asteroidRespawnTimers: [], orphans: [], winner: null };
+  const s = { ships: world!.ships.map(({ id, player, nth, side }) => ({ id, player, nth, side })), projectiles: [], drones: [], asteroids: [], wells: [], zones: [], walls: [], hazards: [], powerUps: [], gates: [], platforms: [], mines: [], convoys: [], transports: [], hulks: [], parts: [], asteroidRespawnTimers: [], orphans: [], leaving: null, towedBy: null, winner: null };
   world!.step = () => {}; // (its ships are empty, and it is the catching up that counts here)
   lock.resyncLeft = -1e9;
   lock.awaitingSnapshot = true;
@@ -104,4 +139,34 @@ test('online games that go over a limit, in what they ask of the page or in time
   const over = sent.filter((m) => m.name === 'match.online.over_limit').map((m) => m.attributes);
   assert.deepEqual(over.map((a) => [a.limit, a.role, a.kind, a.mode, a.tweaked]), [['things', 'join', 'play', 'duel', 'no'], ['time', 'join', 'play', 'duel', 'yes']]);
   assert.ok(JSON.stringify(over[0]).includes(ships[0]));
+});
+
+test('a campaign is counted as it begins, and once as it ends', async () => {
+  const p = await openGame(), { game } = p, about = () => counted.filter((c) => /campaign\/(start|won|lost)/.test(c));
+  clearReports();
+  game.setMode('campaign');
+  for (const end of ['won', 'lost']) {
+    game.campaign.startNew(7);
+    const { state, rules } = game.campaign.run!, { row, col } = state.ark;
+    Object.assign(state, { alarm: rules.alarm.max, fleet: end === 'won' ? state.fleet : [], places: [], terrain: [], escorts: state.escorts.slice(0, 2), flagship: { row, col: col + 1 }, hunt: { goal: { row, col } } });
+    game.campaign.onMap((c) => c.endTurn()); // (the flagship catches the ark)
+    if (end === 'won') game.campaign.startBattle();
+    if (end === 'won') p.destroy(...game.world!.sides.flatMap((side, i) => (side ? [i] : [])));
+    assert.equal(game.state, 'over');
+  }
+  assert.deepEqual(about(), ['campaign/start', 'campaign/won', 'campaign/start', 'campaign/lost']);
+});
+
+test('once a player changes how finely to draw, reports say so, and a match drawn both ways counts as neither', async () => {
+  const { game } = await openGame();
+  game.startMatch({ seed: 1 });
+  game.changeSetting('detail', 'low');
+  assert.equal(game.matchStats!.info.quality, 'low', 'nothing was drawn before');
+  assert.deepEqual([device.tags.quality, device.attributes.quality], ['low', 'low']);
+  game.matchStats!.frame(16);
+  game.changeSetting('detail', 'high');
+  assert.equal(game.matchStats!.info.quality, 'mixed');
+  assert.deepEqual([device.tags.quality, device.attributes.quality], ['high', 'high']);
+  game.startMatch({ seed: 1 });
+  assert.equal(game.matchStats!.info.quality, 'high');
 });

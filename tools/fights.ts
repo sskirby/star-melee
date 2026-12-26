@@ -13,8 +13,8 @@ export const loadRoster = () => loadConfig(async (path) => JSON.parse(await read
 /** A fight nobody has won by now is a draw. */
 const MAX_SECONDS = 180;
 
-/** What killed a ship: flying into the central body or an asteroid, or the fighting (shots, its own included, and ramming). */
-export type Killer = 'centralBody' | 'asteroid' | 'combat';
+/** What killed a ship: flying into the central body, a singularity or an asteroid, or the fighting (shots, its own included, and ramming). */
+export type Killer = 'centralBody' | 'singularity' | 'asteroid' | 'combat';
 
 /** One ship's side of a fight. */
 export interface Side {
@@ -69,7 +69,7 @@ export function fly(game: GameConfig, a: ShipConfig, b: ShipConfig, seed: number
   }
   const side = (n: number): Side => {
     const s = world.ships[n];
-    return { ship: s.cfg.id, won: world.over && world.winner === n, killer: s.alive ? null : s.crashedInto?.what ?? 'combat', usedSpecial: usedSpecial[n] };
+    return { ship: s.cfg.id, won: world.winners().includes(n), killer: s.alive ? null : s.crashedInto?.what ?? 'combat', usedSpecial: usedSpecial[n] };
   };
   return { sides: [side(0), side(1)], body: world.theme.centralBody.kind, seconds: world.time };
 }
@@ -107,7 +107,7 @@ export function recordOf(ship: string, all: readonly Fight[]): ShipRecord {
     winRate: share((m) => m.me.won),
     error: standardError([...byFoe.values()].map((fights) => ({ wins: fights.filter((m) => m.me.won).length, fights: fights.length }))),
     draws: share((m) => !m.me.won && !m.foe.won),
-    killedBy: { centralBody: share((m) => m.me.killer === 'centralBody'), asteroid: share((m) => m.me.killer === 'asteroid'), combat: share((m) => m.me.killer === 'combat') },
+    killedBy: { centralBody: share((m) => m.me.killer === 'centralBody'), singularity: share((m) => m.me.killer === 'singularity'), asteroid: share((m) => m.me.killer === 'asteroid'), combat: share((m) => m.me.killer === 'combat') },
     winRateAt: { planet: winRateAt('planet'), star: winRateAt('star'), blackHole: winRateAt('blackHole') },
     specialUnused: share((m) => !m.me.usedSpecial),
     seconds: mine.reduce((t, m) => t + m.fight.seconds, 0) / Math.max(1, mine.length),

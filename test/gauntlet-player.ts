@@ -10,10 +10,18 @@ import type { Input } from '../src/types.ts';
 /** The release the runs are played on, unless told otherwise. */
 export const RELEASE = 'c'.repeat(40);
 
-/** Somebody at the keys who flies like the hard pilot, but draws no random numbers from the world, as no person does. */
-function player(p: BareGame): void {
+/** Most tests only need a finished run with a few wins. Flying one as far as it goes takes twice as long, and so does each time it is played again. */
+const ENOUGH_WINS = 2;
+const NO_KEYS: Input = { thrust: false, left: false, right: false, primary: false, secondary: false };
+
+/**
+ * Somebody at the keys who flies like the hard pilot, but draws no random numbers from the world, as no person does. Lets
+ * go of the keys after so many wins, which soon ends the run.
+ */
+function player(p: BareGame, wins: number): void {
   let flying: World | null = null, pilot: AIPilot;
   p.game.humanInput = (): Input => {
+    if (p.game.gauntlet.run && p.game.gauntlet.run.won >= wins) return NO_KEYS;
     const world = p.game.world!;
     if (world !== flying) {
       flying = world;
@@ -23,13 +31,13 @@ function player(p: BareGame): void {
   };
 }
 
-/** Open the game as released, with somebody at the keys. */
-export async function openReleased(): Promise<BareGame> {
+/** Open the game as released, with somebody at the keys, who loses on purpose after `wins` wins. */
+export async function openReleased(wins = ENOUGH_WINS): Promise<BareGame> {
   const p = await openGame(), { game } = p;
   game.release = { id: RELEASE, at: 1, rules: rulesHash(game.config) };
   game.setMode('gauntlet');
   game.choose(0, 'nova_ascendant');
-  player(p);
+  player(p, wins);
   return p;
 }
 
@@ -38,17 +46,17 @@ export function flyRun({ game }: BareGame, seed: number, rate = 60): void {
   game.startMatch({ seed });
   for (let frames = 0; game.state !== 'over'; frames++) {
     assert.ok(frames < 200_000, 'the run ends');
-    if (game.state === 'between') game.chooseOffer(game.gauntlet!.won % game.gauntlet!.offers.length);
+    if (game.state === 'between') game.gauntlet.choose(game.gauntlet.run!.won % game.gauntlet.run!.offers.length);
     game.tick(1 / rate);
   }
 }
 
-/** The first of a few runs with at least two wins. */
-export async function goodRun(rate?: number): Promise<BareGame> {
-  const p = await openReleased();
+/** The first of a few runs with at least two wins, in a game that knows of no other run. `wins`: how many the player tries for. */
+export async function goodRun(rate?: number, wins = ENOUGH_WINS): Promise<BareGame> {
   for (let seed = 1; seed < 12; seed++) {
+    const p = await openReleased(wins); // (a new game each time: a run that fell short would stay in it, waiting to be sent)
     flyRun(p, seed, rate);
-    if (p.game.gauntlet!.won >= 2) return p;
+    if (p.game.gauntlet.run!.won >= ENOUGH_WINS) return p;
   }
   throw new Error('no run with two wins');
 }

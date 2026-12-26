@@ -33,8 +33,8 @@ export function TouchControls({ g, p }: { g: Game; p: number }) {
   // New ones, as the thumb lifts or the fight goes on after a pause, come up as they should be, not a frame later.
   useLayoutEffect(() => g.updateTouchControls());
   // Online, player 0's touches fly your own ship, which is the second one for a guest.
-  const own = g.playersHere()[0] ?? p, ship = g.world?.ships[own];
-  const name = (slot: 'primary' | 'secondary') => ship?.cfg[slot]?.name ?? (slot === 'primary' ? 'Fire' : 'Special');
+  const own = g.playersHere()[0] ?? p, ship = g.flownBy(own);
+  const name = (slot: 'primary' | 'secondary') => ship?.[slot]?.name ?? (slot === 'primary' ? 'Fire' : 'Special');
   return (
     <div id="touch-controls" className={cx('pointer-events-none absolute inset-0 z-10', NO_GESTURES)} style={playerColor(g.colors[own])}
          onContextMenu={(e) => e.preventDefault()}>
@@ -45,7 +45,7 @@ export function TouchControls({ g, p }: { g: Game; p: number }) {
       </div>
       {/* A finger pauses as it lifts: browsers send no click for a tap while another finger (the one on the stick) is down.
           preventDefault stops the click that a tap on its own would add. */}
-      <button id="touch-pause" type="button" aria-label="Pause"
+      <button id="touch-pause" type="button" data-keep-clear aria-label="Pause"
               className="pointer-events-auto absolute top-2.5 left-1/2 size-11 -translate-x-1/2 rounded-full border border-edge bg-space/60 text-lg font-bold"
               onTouchEnd={(e) => { e.preventDefault(); if (endedOn(e)) g.pauseOrWait(); }}
               onClick={() => g.pauseOrWait()}>II</button>

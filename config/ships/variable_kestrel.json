@@ -32,7 +32,7 @@
     "speed": 800,
     "inheritVelocity": true,
     "damage": 1,
-    "lifetime": 0.55,
+    "lifetime": 1.1,
     "radius": 2.5,
     "mass": 0.4,
     "gravity": true,
@@ -61,7 +61,8 @@
     "thrustMultiplier": 0.45,
     "maxSpeedMultiplier": 0.55,
     "turnMultiplier": 2.4,
-    "damageMultiplier": 2
+    "damageMultiplier": 2,
+    "lifetimeMultiplier": 0.5
   },
   "ai": {
     "preferredRange": 290

@@ -17,7 +17,7 @@ const listed = (page: Page, i: number) => column(page, i).locator('.ships li[dat
 test('each picked ship\'s card stands beside its own column, follows the keys, and gives way to the ship under the mouse', async ({ page }) => {
   await page.setViewportSize(WIDE);
   await openGame(page);
-  for (const [i, key] of [[0, 'KeyS'], [1, 'ArrowDown']] as const) {
+  for (const [i, key] of [[0, 'KeyS'], [1, 'KeyK']] as const) {
     await press(page, key);
     await expect(card(page, i).locator('h3')).toContainText((await ship(page, i)).name);
   }
@@ -55,7 +55,7 @@ test('each picked ship\'s card stands beside its own column, follows the keys, a
 
 test('every ship\'s card fits beside the columns, over nothing else', async ({ page }) => {
   await openGame(page);
-  for (const [width, height] of [[960, 768], [1024, 768], [1100, 768], [1280, 720], [1340, 650], [1366, 650], [1440, 900], [1920, 1080]]) {
+  for (const [width, height] of [[960, 768], [1024, 768], [1100, 768], [1280, 720], [1340, 650], [1358, 768], [1366, 650], [1440, 900], [1920, 1080]]) {
     await page.setViewportSize({ width, height });
     const wrong = await page.evaluate(() => {
       const k = window.kirbyMelee, wrong: string[] = [];
@@ -75,6 +75,7 @@ test('every ship\'s card fits beside the columns, over nothing else', async ({ p
             const lines = document.createRange();
             lines.selectNodeContents(r.children[1]);
             if (value.width < 30 && lines.getClientRects().length > 1) wrong.push(`${s.id} ${i}: broken up: ${r.textContent}`);
+            if (r.textContent!.startsWith('Crew cost') && r.getBoundingClientRect().height > 25) wrong.push(`${s.id} ${i}: on two lines: ${r.textContent}`);
             if (value.top < label.bottom && value.left - label.right < 7) wrong.push(`${s.id} ${i}: ${r.textContent}`);
           }
         }
@@ -234,7 +235,7 @@ test('online, sorting and filtering are this browser\'s own, and leave the oppon
   expect(await sent()).toBe(again + 1);
   // Either set of keys moves this player's own pick through the list as sorted.
   const ids = await listed(page, 0);
-  await press(page, 'ArrowDown');
+  await press(page, 'KeyK');
   expect((await ship(page, 0)).id).toBe(ids[ids.indexOf('red_marlin') + 1]);
 });
 

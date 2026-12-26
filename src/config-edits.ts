@@ -15,11 +15,11 @@ import type { Json, ReadJson, ShipConfig, TweakFiles } from './types.ts';
 
 const FIXED_FILES: [path: string, label: string][] = [
   ['config/game.json', 'Game rules'],
-  ['config/controls.json', 'Controls'],
   ['config/sound.json', 'Sound'],
   ['config/net.json', 'Online play'],
   ['config/teams.json', 'Team battles'],
   ['config/gauntlet.json', 'Gauntlet'],
+  ['config/campaign.json', 'Campaign'],
   ['config/ships/index.json', 'Ship list'],
 ];
 export const SHIP_LIST = 'config/ships/index.json';

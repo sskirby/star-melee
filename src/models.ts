@@ -30,7 +30,8 @@ export type Engine = number[];
 export interface Hull {
   group: THREE.Group;
   engines: Engine[];
-  update?: (time: number, ship?: Ship) => void;
+  /** `clawOut`: the claw it throws has left the ship. */
+  update?: (time: number, ship?: Ship, clawOut?: boolean) => void;
 }
 /** Builds one hull style from a ship's `model` block and the toolkit. */
 export type HullBuilder = (m: ModelConfig, k: Toolkit) => Hull;
@@ -41,7 +42,7 @@ export interface ShipModel {
   body: THREE.Group;
   flames: THREE.Mesh[];
   shield: THREE.Mesh<THREE.SphereGeometry, THREE.MeshBasicMaterial>;
-  update(time: number, ship?: Ship): void;
+  update(time: number, ship?: Ship, clawOut?: boolean): void;
   /** The parts `update` moves, blinks or hides, in the order they were built. */
   moving: THREE.Object3D[];
 }
@@ -502,9 +503,9 @@ export function buildShipModel(cfg: ModelledShip): ShipModel {
   return {
     root: inner, body: group, flames, shield, moving,
     /** Animate moving parts and blink the nav lights. */
-    update(time: number, ship?: Ship) {
+    update(time: number, ship?: Ship, clawOut?: boolean) {
       for (const b of blinkers) b.visible = ((time * 0.8 + b.userData.phase) % 1) < 0.18;
-      update?.(time, ship);
+      update?.(time, ship, clawOut);
     },
   };
 }

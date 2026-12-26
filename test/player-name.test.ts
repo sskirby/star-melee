@@ -4,7 +4,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { cleanName, MAX_NAME, typedName } from '../src/player-name.ts';
 import { openGame, type BareGame } from './bare-game.ts';
-import type { NetLink } from '../src/net.ts';
+import { SPECTATOR, type NetLink } from '../src/net.ts';
 import { PROTOCOL_VERSION, type Received, type StartInfo } from '../src/protocol.ts';
 
 test('a name keeps its letters, in any script, and loses what would not show or would spoil the line it stands in', () => {
@@ -35,13 +35,13 @@ test('a name being typed may end in a space, and grows no longer than a name may
   assert.deepEqual(typedName('fifteen letters🇨🇦'), { before: 'fifteen letters', after: '' }, 'a flag is two, and stays whole');
 });
 
-/** Online with someone who only says what the test does: as host (0), guest (1) or spectator (2). */
+/** Online with someone who only says what the test does: as host (0), guest (1) or SPECTATOR. */
 function goOnline(p: BareGame, me: number) {
   const sent: { type: string; name?: string }[] = [];
   p.game.connectOnline({ send: (m: { type: string }) => { sent.push(m); }, close() {} } as unknown as NetLink, me, 'TEST');
   const o = p.game.online!;
   const { game: { config } } = p;
-  const start = { seed: 1, mode: 'duel', ships: config.ships.slice(0, 2).map((s) => s.id), teams: null, hazards: 'normal', delayTicks: 3, tune: config.net, hashEvery: 60 } as StartInfo;
+  const start = { seed: 1, mode: 'duel', ships: config.ships.slice(0, 2).map((s) => s.id), teams: null, hazards: 'normal', delayTicks: 3, tune: config.net, hashEvery: 60, countdown: 0 } as StartInfo;
   return {
     o, sent,
     hears: (msg: object) => o.receive(msg as Received),
@@ -105,7 +105,7 @@ test('without a name, or with one that is none, they are the opponent as ever', 
 });
 
 test('a spectator sees both names, and "Player 2" for a player who gave none', async () => {
-  const p = await openGame(), { hears, fight, o } = goOnline(p, 2);
+  const p = await openGame(), { hears, fight, o } = goOnline(p, SPECTATOR);
   hears({ type: 'name', who: 0, name: LONGEST });
   assert.match(p.text('players'), new RegExp(`${LONGEST}.*Player 2`));
   hears({ type: 'name', who: 1, name: 'Sean' });
@@ -126,9 +126,9 @@ test('a team battle\'s screens name the teams', async () => {
   hears({ type: 'name', who: 1, name: 'Sean' });
   const [a, b] = p.game.config.ships.map((s) => s.id);
   fight([[a, b], [a, b]]);
-  p.game.endDuel({ winner: 1, crew: [0, 5], energy: [null, 5] } as never);
+  p.game.teamBattle.fightOver({ winner: 1, crew: [0, 5], energy: [null, 5] } as never);
   assert.match(p.text('between'), /^Sean won the duel.*Your team · 1 left.*Sean's team · 2 left/);
-  p.game.endDuel({ winner: 1, crew: [0, 5], energy: [null, 5] } as never);
+  p.game.teamBattle.fightOver({ winner: 1, crew: [0, 5], energy: [null, 5] } as never);
   assert.match(p.text('over'), /^Sean's team wins!/);
 });
 
@@ -210,13 +210,13 @@ test('every message about the other player names them', async () => {
   const [a] = game.config.ships.map((s) => s.id);
   hears({ type: 'away', who: 1, away: false });
   fight([[a, a], [a, a]]);
-  game.endDuel({ winner: 1, crew: [0, 5], energy: [null, 5] } as never);
+  game.teamBattle.fightOver({ winner: 1, crew: [0, 5], energy: [null, 5] } as never);
   hears({ type: 'next', k: 1 });
   says('between', /Sean is ready\./);
 });
 
 test('a spectator is told by name who switched away, paused or is back', async () => {
-  const p = await openGame(), { game } = p, { hears, fight, o } = goOnline(p, 2);
+  const p = await openGame(), { game } = p, { hears, fight, o } = goOnline(p, SPECTATOR);
   hears({ type: 'name', who: 0, name: 'Ann' });
   hears({ type: 'name', who: 1, name: 'Sean' });
   fight();

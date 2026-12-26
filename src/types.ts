@@ -41,11 +41,17 @@ export type NonNegative = number;
 export type Count = number;
 
 /**
- * How many times, where a big number costs nothing.
+ * How many times or points, where a big number costs nothing.
  * @asType integer
  * @minimum 0
  */
 export type WholeNumber = number;
+/**
+ * A whole number, at least 1.
+ * @asType integer
+ * @minimum 1
+ */
+export type PositiveWhole = number;
 
 /** [min, max] */
 export type Range = [number, number];
@@ -80,7 +86,7 @@ export interface AsteroidLayouts {
 
 // ---------------------------------------------------------------- abilities
 
-export type StatusKind = 'invert' | 'freeze' | 'shutdown';
+export type StatusKind = 'invert' | 'scramble' | 'freeze' | 'shutdown';
 export interface StatusConfig { kind: StatusKind; duration: NonNegative }
 
 /** Fields every ability has. */
@@ -100,7 +106,7 @@ export type { ShieldAbility } from './abilities/shield.ts';
 export type { BlinkAbility } from './abilities/blink.ts';
 export type { TeleportAbility } from './abilities/teleport.ts';
 export type { RewindAbility } from './abilities/rewind.ts';
-export type { SummonAbility, DroneType } from './abilities/summon.ts';
+export type { SummonAbility, DroneType, LimpetConfig } from './abilities/summon.ts';
 export type { BuffAbility, StatMultipliers } from './abilities/buff.ts';
 export type { AreaAbility, PulseLook } from './abilities/area.ts';
 export type { CloakAbility } from './abilities/cloak.ts';
@@ -242,13 +248,12 @@ export interface CentralBodyType {
   land?: number;
   iceCaps?: number;
   glow?: number;
-  /** @maximum 1 */
   rings?: NonNegative;
   rotationSpeed?: Degrees;
   asteroidColors?: Color[];
 }
 
-export interface CameraConfig { minViewHeight: Positive; margin: NonNegative; followSpeed: NonNegative }
+export interface CameraConfig { minViewHeight: Positive; maxViewHeight: Positive; margin: NonNegative; followSpeed: NonNegative; swingSpeed: Positive; zoomSpeed: Positive }
 
 export interface StartPosition { x: number; y: number; angle?: Degrees }
 
@@ -291,8 +296,8 @@ export interface GameConfig {
     restitution: NonNegative;
     damagePerSpeed: NonNegative;
     minDamage: NonNegative;
-    /** Inside `radiusMultiplier` central-body radii, a ship's engine is stronger and may pass its top speed: `thrustMultiplier` x and up to `maxSpeedMultiplier` x at the surface, falling linearly to 1x at the edge. */
-    slingshot?: { radiusMultiplier: NonNegative; maxSpeedMultiplier: NonNegative; thrustMultiplier: NonNegative };
+    /** Inside `radiusMultiplier` central-body radii, a ship that dives is pulled `fallMultiplier` x as hard, and its engine is stronger and may pass its top speed: `thrustMultiplier` x and up to `maxSpeedMultiplier` x at the surface, falling linearly to 1x at the edge. */
+    slingshot?: { radiusMultiplier: NonNegative; maxSpeedMultiplier: NonNegative; thrustMultiplier: NonNegative; fallMultiplier: NonNegative };
     /** Stars' flares. */
     solarFlares?: SolarFlareConfig;
     /** Black holes' jets. */
@@ -362,9 +367,17 @@ export interface GameConfig {
   match: {
     /** @minItems 2 */
     startPositions: StartPosition[];
+    teamStartPositions: {
+      /** @minItems 3 */
+      blue: StartPosition[];
+      /** @minItems 3 */
+      orange: StartPosition[];
+    };
     startOrbiting: boolean;
     endDelay: NonNegative;
     replaySeconds: Positive;
+    /** How a player's next ship comes into a fight that goes on. */
+    gate: { waitSeconds: NonNegative; openSeconds: NonNegative; topSpeedFraction: NonNegative; guardSeconds: NonNegative };
   };
   ai: {
     aimErrorDegrees: Degrees;
@@ -394,13 +407,18 @@ export interface GameConfig {
      * @maximum 100000
      */
     starCount: number;
-    showGravityRings: boolean;
     /** @minItems 2 */
     playerColors: Color[];
+    teamColors: {
+      /** @minItems 3 */
+      blue: Color[];
+      /** @minItems 3 */
+      orange: Color[];
+    };
+    /** @minItems 1 */
+    rebelColors: Color[];
     showPlayerRings: boolean;
-    showShipGauges: boolean;
-    showWayOut: boolean;
-    /** Seconds the player ring takes to close in onto each ship at the start of a duel; 0 turns it off. */
+    /** Seconds the player ring takes to close in onto each ship that a person flies at the start of a duel; 0 turns it off. */
     startHighlightSeconds: number;
     camera: CameraConfig;
     bloom: { strength: number; radius: number; threshold: number };
@@ -429,10 +447,9 @@ export interface QualityConfig {
 
 /** game.json "roasts": end-of-round jokes about a ship that crashed itself to death (src/roast.ts). */
 export interface RoastsConfig {
-  enabled: boolean;
   /** Only a crash at least this share of the ship's own top speed (maxSpeed) gets a roast: 0.5 = half. */
   topSpeedFraction: number;
-  /** Lines for crashing into the central body / an asteroid. {ship}, {body} and {speed} are filled in. */
+  /** Lines for crashing into the central body (or a singularity) / an asteroid. {ship}, {body} and {speed} are filled in. */
   centralBody: string[];
   asteroid: string[];
 }
@@ -449,6 +466,9 @@ export interface ControlsConfig {
   mute?: KeyCode;
   mode?: KeyCode;
   replay?: KeyCode;
+  ark?: KeyCode;
+  retreat?: KeyCode;
+  settings?: KeyCode;
 }
 
 /** The net.json settings that decide the input delay: the host's apply to both players (StartInfo.tune). */
@@ -484,10 +504,11 @@ export interface NetConfig {
 }
 
 export interface TeamsConfig {
-  defaultBudget: NonNegative;
-  minBudget: NonNegative;
-  maxBudget: Positive;
-  budgetStep: Positive;
+  defaultBudget: WholeNumber;
+  meleeBudget: WholeNumber;
+  minBudget: WholeNumber;
+  maxBudget: PositiveWhole;
+  budgetStep: PositiveWhole;
   allowDuplicates: boolean;
   duplicateGap: WholeNumber;
   /**
@@ -511,7 +532,55 @@ export interface UpgradeStats {
   maxSpeed?: Positive;
   turnRate?: Positive;
   abilityCost?: Positive;
+  primaryCost?: Positive;
 }
+
+/** What an upgrade of the gauntlet builds into a ship that changes how it plays (src/sim/gear.ts). */
+export interface Gear {
+  swing?: {
+    angle: Degrees;
+    /** @minimum 3 */
+    shots: Count;
+  };
+  bankShot?: { bounces: Count };
+  mineLayer?: {
+    damage: Positive;
+    triggerRadius: Positive;
+    lifetime: Positive;
+    /** @minimum 0.1 */
+    every: number;
+  };
+  hotExhaust?: {
+    damage: Positive;
+    radius: Positive;
+    lifetime: Positive;
+    /** @minimum 0.05 */
+    every: number;
+  };
+  ram?: {
+    damage: Positive;
+    /** @minimum 1 @maximum 360 */
+    arc: Degrees;
+  };
+}
+
+/** What a signature of the campaign builds into a ship (src/sim/gear.ts). */
+export interface SignatureGear {
+  maw?: {
+    crew: Positive;
+    /** @minimum 1 @maximum 360 */
+    arc: Degrees;
+  };
+}
+
+/** A ship as it flies: with what the gauntlet's upgrades and its signature built into it, if any. */
+export type FittedShip = ShipConfig & {
+  gear?: Gear & SignatureGear;
+  /** It is the Dominion's flagship. */
+  flagship?: FlagshipFit;
+  /** The crew it still has as it enters the fight, if not all of them. (A campaign's ships are fitted so, as those in reserve have lost some too.) */
+  aboard?: number;
+};
 
 export interface GauntletUpgrade {
   /** @pattern ^[A-Za-z0-9_-]{1,64}$ */
@@ -521,7 +590,8 @@ export interface GauntletUpgrade {
   icon: string;
   description: string;
   limit: Count;
-  multiply: UpgradeStats;
+  multiply?: UpgradeStats;
+  fit?: Gear;
 }
 
 /** One fight of a gauntlet: who comes, and where. */
@@ -547,6 +617,11 @@ export interface GauntletConfig {
    * @minimum 0
    * @maximum 1
    */
+  towedCrew: number;
+  /**
+   * @minimum 0
+   * @maximum 1
+   */
   repair: number;
   /**
    * How many choices there are after a win: a repair and upgrades.
@@ -561,6 +636,547 @@ export interface GauntletConfig {
     skill: Record<Skill, NonNegative>;
   };
   upgrades: GauntletUpgrade[];
+}
+
+/** What a place of the campaign gives. */
+export interface CampaignGoods {
+  metal?: Count;
+  crew?: Count;
+}
+
+/** Who fights for a place of the campaign. */
+export interface CampaignGuards {
+  /**
+   * @minimum 0
+   * @maximum 1
+   */
+  chance?: number;
+  /** How many there are: near where the ark starts, and near the flagship. */
+  ships: CountRange;
+  /** The balance scores they may have. */
+  score: NonNegativeRange;
+  /**
+   * The ships they are drawn from, in place of the Dominion's.
+   * @minItems 1
+   */
+  from?: ShipId[];
+  skill: Skill;
+  hazards: HazardLevel;
+  /** @maximum 6 */
+  platforms?: Count;
+  /** @maximum 60 */
+  mines?: Count;
+  holdOut?: { seconds: Positive; first: NonNegative; every: NonNegative; toTheEnd?: boolean };
+  ambush?: boolean;
+  tug?: { falls: boolean };
+  setting?: { shower?: boolean; asteroids?: Positive; powerUps?: Positive };
+}
+
+/** What something at a place brings. */
+export type PlaceGift = CampaignGoods & { blueprints?: Count; improvements?: Count; rareImprovements?: Count; refits?: Count; plans?: Count };
+/** What stopping a whole convoy brings: ace pilots too. */
+export type ConvoyGift = PlaceGift & { aces?: Count };
+
+/** Transports that the guards escort: what the option gives is for each one that is stopped, and there is more for all of them. */
+export interface ConvoyGuard {
+  /**
+   * @asType integer
+   * @minimum 1
+   * @maximum 12
+   */
+  transports: number;
+  all?: ConvoyGift;
+}
+
+/** Who guards a place of the campaign's map. */
+export type PlaceGuards = CampaignGuards & {
+  multiply?: UpgradeStats;
+  convoy?: ConvoyGuard;
+  duel?: boolean;
+  joins?: boolean;
+  lends?: boolean;
+  /** They are those of the option before. */
+  same?: boolean;
+};
+
+/** What there is for sale at a market, and what it costs. */
+export interface MarketLot {
+  takes: CampaignGoods;
+  gives: CampaignGoods & { probes?: Count; blueprint?: boolean; refit?: boolean };
+}
+
+/** The smugglers' market (src/market.ts). */
+export interface CampaignMarket {
+  swaps: { takes: CampaignGoods; gives: CampaignGoods }[];
+  table: Count;
+  shop: {
+    stock: Count;
+    /** @asType integer @minimum 1 */
+    every: number;
+    goods: MarketLot[];
+  };
+  deals: MarketLot[];
+}
+
+/** Something to do at a place of the campaign. */
+export interface CampaignOption {
+  name: string;
+  guards?: PlaceGuards;
+  gives?: PlaceGift;
+  /** Hexes around the place. */
+  uncovers?: Count;
+  /** Places. */
+  tells?: Count;
+  trades?: boolean;
+  slows?: {
+    moves: Count;
+    /** @asType integer @minimum 1 */
+    turns: number;
+  };
+  holds?: boolean;
+  quest?: boolean;
+  market?: CampaignMarket;
+}
+
+/** An orbital defense platform (src/sim/platforms.ts). */
+export interface PlatformConfig {
+  radius: Positive;
+  hp: Positive;
+  height: Positive;
+  orbitSpeed: Degrees;
+  /** @minimum 0 */
+  turnRate: Degrees;
+  /** @minimum 0 */
+  aimTurnRate: Degrees;
+  aimSeconds: Positive;
+  restSeconds: Positive;
+  range: Positive;
+  damage: NonNegative;
+  width: Positive;
+  color: Color;
+}
+
+/** The transports of a convoy, and the way they go (src/sim/convoy.ts). */
+export interface ConvoyConfig {
+  radius: Positive;
+  hp: Positive;
+  speed: Positive;
+  first: NonNegative;
+  every: Positive;
+  aside: NonNegative;
+  color: Color;
+}
+
+/** A wreck to tow away, the line and the gates (src/sim/tug.ts). */
+export interface TugConfig {
+  radius: Positive;
+  mass: Positive;
+  height: NonNegative;
+  reach: NonNegative;
+  line: Positive;
+  snaps: Positive;
+  /**
+   * @minimum 0.05
+   * @maximum 1
+   */
+  turnMultiplier: number;
+  gate: Positive;
+  /** @minimum 50 */
+  fallsFrom: number;
+  /**
+   * @minimum 0
+   * @maximum 1
+   */
+  drag: number;
+  color: Color;
+}
+
+/** What makes a ship the Dominion's flagship: a hull several times as big, in parts, and a fight in three phases (src/sim/flagship.ts). */
+export interface FlagshipFit {
+  size: Positive;
+  radius: Positive;
+  mass: Positive;
+  hp: { nose: Positive; battery: Positive; hangar: Positive; engines: Positive };
+  crewPerPart: NonNegative;
+  nose: {
+    /** @minimum 0 @maximum 360 */
+    arc: Degrees;
+    /** @minimum 0 */
+    turnRate: Degrees;
+    /** @minimum 0 */
+    aimTurnRate: Degrees;
+    aimSeconds: Positive; restSeconds: Positive; range: Positive; damage: NonNegative; width: Positive; energyCost: NonNegative; color: Color;
+  };
+  battery: {
+    every: Positive;
+    /** @asType integer @minimum 1 @maximum 20 */
+    shots: number;
+    /** @minimum 0 @maximum 360 */
+    spread: Degrees;
+    damage: NonNegative; speed: Positive; range: Positive; energyCost: NonNegative; color: Color;
+  };
+  hangar: {
+    every: Positive;
+    /** @asType integer @minimum 1 @maximum 12 */
+    count: number;
+    /** @asType integer @minimum 1 @maximum 24 */
+    maxActive: number;
+    crew: Positive; seconds: Positive; speed: Positive;
+    /** @minimum 0 */
+    turnRate: Degrees;
+    damage: NonNegative; fireCooldown: Positive; color: Color;
+  };
+  crippled: { thrust: NonNegative; turnRate: NonNegative };
+  rage: {
+    /** @minimum 0 @maximum 1 */
+    crewShare: number;
+    shieldSeconds: NonNegative; thrust: Positive; maxSpeed: Positive; ramDamage: NonNegative;
+  };
+}
+
+/** The mines of a minefield (src/sim/mines.ts). */
+export interface MineConfig {
+  radius: Positive;
+  hp: Positive;
+  height: NonNegative;
+  width: NonNegative;
+  orbitSpeed: Degrees;
+  trigger: Positive;
+  fuseSeconds: Positive;
+  blast: Positive;
+  damage: NonNegative;
+  color: Color;
+}
+
+/** How ships that lie in wait come in (src/sim/ambush.ts). */
+export interface AmbushConfig {
+  after: Positive;
+  warning: Positive;
+  away: Positive;
+}
+
+/** The gate that a side leaves a fight through (src/sim/way-out.ts). */
+export interface WayOutConfig {
+  away: Positive;
+  openSeconds: Positive;
+  radius: Positive;
+}
+
+/** What the ark can do for its ships in a battle, once (src/ark-help.ts). */
+export interface CampaignHelp {
+  crate: { name: string; crewShare: NonNegative; seconds: Positive; color: Color };
+  volley: {
+    /** @asType integer @minimum 1 @maximum 6 */
+    rows: number;
+    /** @asType integer @minimum 1 @maximum 30 */
+    shells: number;
+    spacing: Positive;
+    behind: NonNegative;
+    damage: NonNegative;
+    speed: Positive;
+    seconds: Positive;
+    radius: Positive;
+    color: Color;
+  };
+}
+
+/** How a place looks on the map. */
+export type PlaceLook = 'planet' | 'mine' | 'derelict' | 'wrecks' | 'station' | 'call' | 'patrol' | 'convoy' | 'gate' | 'shipyard' | 'listeningPost' | 'refugees' | 'nest' | 'market' | 'rival' | 'vault';
+
+/** A kind of place on the campaign's map. */
+export interface CampaignPlace {
+  /** @pattern ^[A-Za-z0-9_-]{1,64}$ */
+  id: string;
+  look: PlaceLook;
+  planet?: string;
+  /** @minItems 1 */
+  names: string[];
+  /** What is read about it until the ark has been there. */
+  fromAfar?: string;
+  description: string;
+  count: Count;
+  /** Only some maps have it (map.rare). */
+  rare?: boolean;
+  /**
+   * How far from the ark's start to the flagship: 0 is the start, 1 the flagship.
+   * @minItems 2
+   * @maxItems 2
+   */
+  where: NonNegativeRange;
+  /**
+   * @minItems 1
+   * @maxItems 4
+   */
+  options: CampaignOption[];
+  eachTurn?: CampaignGoods;
+  alarm: NonNegative;
+  weakens?: UpgradeStats;
+  lastBattle?: {
+    fewerEscorts?: Count;
+    noShield?: boolean;
+    rebels?: {
+      score: NonNegativeRange;
+      skill: Skill;
+      /** @minimum 0.01 @maximum 1 */
+      crew: number;
+    };
+  };
+  /** Hexes a turn, for ships that go about. */
+  moves?: Count;
+  /** They look for nobody, and let the ark come to them. */
+  peaceful?: boolean;
+  gate?: boolean;
+  hears?: boolean;
+}
+
+/** What lies between the places of the campaign's map (src/terrain.ts). */
+export interface CampaignTerrain {
+  /** @pattern ^[A-Za-z0-9_-]{1,64}$ */
+  id: string;
+  look: 'star' | 'blackHole' | 'nebula' | 'belt' | 'storm';
+  name: string;
+  description: string;
+  count: Count;
+  /** @asType integer @minimum 1 @maximum 30 */
+  hexes: number;
+  /**
+   * @minItems 2
+   * @maxItems 2
+   */
+  where: NonNegativeRange;
+  blocks?: boolean;
+  leads?: boolean;
+  swing?: Count;
+  stops?: boolean;
+  sight?: Count;
+  hides?: boolean;
+  calms?: NonNegative;
+  keepsOut?: boolean;
+  drifts?: Count;
+  battle?: {
+    body?: CentralBodyKind;
+    asteroids?: Positive;
+    regen?: Positive;
+    hazards?: HazardLevel;
+    ambush?: boolean;
+  };
+}
+
+
+/** What a quest brings at its end. */
+export type CampaignGift = PlaceGift & {
+  ship?: boolean;
+  blueprint?: boolean;
+  /** @maximum 1 */
+  weakens?: Positive;
+  alarm?: NonNegative;
+};
+
+/** An odd rule that battles have while a quest is on: what it does to every ship on both sides, and to the arena. */
+export interface CampaignOddity {
+  name: string;
+  text: string;
+  multiply?: Omit<UpgradeStats, 'crew'>;
+  setting?: { body?: CentralBodyKind; shower?: boolean; asteroids?: Positive };
+}
+
+/** One step of a quest: exactly one of `go`, `track`, `give`, `fight`, `lend`, `hold` and `choose` (src/quests.ts). */
+export interface CampaignStep {
+  text: string;
+  go?: { distance: CountRange; terrain?: string };
+  track?: { distance: CountRange };
+  give?: { name: string; metal: NonNegative; crew: NonNegative };
+  fight?: {
+    name: string;
+    foe?: string;
+    guards: CampaignGuards;
+    ship?: boolean;
+    fly?: 'first' | 'ship';
+    /**
+     * What is different about the guards of each battle after the first.
+     * @minItems 1
+     */
+    rounds?: { score: NonNegativeRange; skill: CampaignGuards['skill'] }[];
+  };
+  /** @asType integer @minimum 1 */
+  lend?: number;
+  /** @asType integer @minimum 1 */
+  hold?: number;
+  /**
+   * @minItems 2
+   * @maxItems 3
+   */
+  choose?: { name: string; text: string; gives: CampaignGift }[];
+}
+
+/** A short job for the ark: a card that a call on the map leads to. */
+export interface CampaignQuest {
+  /** @pattern ^[A-Za-z0-9_-]{1,64}$ */
+  id: string;
+  name: string;
+  text: string;
+  ship?: string;
+  /**
+   * @minItems 2
+   * @maxItems 2
+   */
+  score?: NonNegativeRange;
+  /** @asType integer @minimum 1 */
+  turns: number;
+  hunted?: boolean;
+  /** Battles have one of `quests.oddities` while it is on. */
+  odd?: boolean;
+  /** Which kind of place (id) comes after the ark, and after how many turns another one does. */
+  chased?: {
+    by: string;
+    /** @asType integer @minimum 1 */
+    every: number;
+  };
+  /**
+   * @minItems 1
+   * @maxItems 3
+   */
+  steps: CampaignStep[];
+  gives?: CampaignGift;
+  failed: string;
+}
+
+/** An improvement of a blueprint that only the campaign has. */
+export interface CampaignImprovement {
+  /** @pattern ^[A-Za-z0-9_-]{1,64}$ */
+  id: string;
+  name: string;
+  /** @pattern ^[Mm][MmLlHhVvCcSsQqTtAaZz0-9 ,.\-]*$ */
+  icon: string;
+  description: string;
+  build: { metal: Positive; crew: Positive };
+  /** @asType integer @minimum 1 */
+  room: number;
+}
+
+/** What a signature changes about an ability: any of its settings, for an ability of this type only. */
+export interface SignatureChange { type: AbilityType; [setting: string]: Json }
+
+/** The improvement that only the blueprint of one ship can get: something new that the ship can do. */
+export interface CampaignSignature {
+  ship: string;
+  name: string;
+  description: string;
+  change: { primary?: SignatureChange; secondary?: SignatureChange; gear?: SignatureGear };
+}
+
+/** Something that makes the ark better, for good. */
+export interface CampaignRefit {
+  /** @pattern ^[A-Za-z0-9_-]{1,64}$ */
+  id: string;
+  name: string;
+  /** @pattern ^[Mm][MmLlHhVvCcSsQqTtAaZz0-9 ,.\-]*$ */
+  icon: string;
+  description: string;
+  metal: NonNegative;
+  rare?: boolean;
+  adds?: { moves?: Count; sight?: Count; signals?: Count; docks?: Count; probes?: Count; metal?: Count };
+  /** @minimum 0 @maximum 1 */
+  alarm?: number;
+  unseen?: Count;
+  soonerAces?: Count;
+  /** @minimum 0 @maximum 1 */
+  saves?: number;
+}
+
+/** config/campaign.json. */
+export interface CampaignConfig {
+  map: {
+    /** @asType integer @minimum 7 @maximum 31 */
+    width: number;
+    /** @asType integer @minimum 5 @maximum 21 */
+    height: number;
+    spacing: Count;
+    rare: Count;
+    worlds: Count;
+  };
+  ark: {
+    ship: ShipId;
+    moves: Count;
+    sight: Count;
+    signals: Count;
+    docks: Count;
+    eachTurn: { metal: Count; crew: Count };
+  };
+  start: {
+    metal: Count;
+    crew: Count;
+    ships: ShipId[];
+  };
+  /** @asType integer @minimum 1 @maximum 3 */
+  wing: number;
+  countdown: NonNegative;
+  retreat: WayOutConfig;
+  alarm: { max: Positive; eachTurn: NonNegative };
+  patrols: { sight: Count; huntFrom: NonNegative };
+  raids: {
+    from: NonNegative;
+    /** @asType integer @minimum 1 */
+    every: number;
+    by: string;
+  };
+  probes: {
+    carried: Count;
+    /** @asType integer @minimum 1 */
+    every: number;
+  };
+  terrain: CampaignTerrain[];
+  blueprints: {
+    /** @asType integer @minimum 1 */
+    scans: number;
+    room: Count;
+    /** @asType integer @minimum 1 @maximum 6 */
+    choices: number;
+    signatures: Count;
+    grafts: {
+      /** @minimum 0 @maximum 1 */
+      chance: number;
+      /** @asType integer @minimum 1 */
+      room: number;
+      does: Record<string, string>;
+    };
+    /** @uniqueItems true */
+    upgrades: string[];
+    /** @uniqueItems true */
+    rare: string[];
+  };
+  improvements: CampaignImprovement[];
+  signatures: CampaignSignature[];
+  refits: CampaignRefit[];
+  platforms: PlatformConfig;
+  mines: MineConfig;
+  convoys: ConvoyConfig;
+  tugs: TugConfig;
+  ambushes: AmbushConfig;
+  help: CampaignHelp;
+  aces: {
+    /** @asType integer @minimum 1 */
+    wins: number;
+    /** @asType integer @minimum 1 @maximum 6 */
+    choices: number;
+    /** @minItems 1 */
+    names: string[];
+    /** @uniqueItems true */
+    perks: string[];
+  };
+  quests: { carried: Count; oddities: CampaignOddity[]; list: CampaignQuest[] };
+  dominion: ShipId[];
+  flagship: {
+    name: string;
+    ship: ShipId;
+    /** @minimum 1 */
+    moves: Count;
+    fit: FlagshipFit;
+    multiply: UpgradeStats;
+    escorts: CampaignGuards;
+  };
+  /** @minItems 1 */
+  places: CampaignPlace[];
 }
 
 /** config/sound.json. */
@@ -585,6 +1201,7 @@ export interface Config {
   net: NetConfig;
   teams: TeamsConfig;
   gauntlet: GauntletConfig;
+  campaign: CampaignConfig;
 }
 
 /** Reads a JSON file by its path from the project root (fetch in the browser, fs in Node). */

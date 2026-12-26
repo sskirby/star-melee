@@ -6,7 +6,7 @@ import assert from 'node:assert/strict';
 import { World } from '../src/sim.ts';
 import { ability } from './helpers.ts';
 import { AIPilot } from '../src/ai.ts';
-import { ships, calm, weightless, duel, hold, run, byId } from './arena.ts';
+import { ships, calm, weightless, duel, hold, run, byId, withAbility } from './arena.ts';
 import type { Ship } from '../src/sim.ts';
 import type { Input, ShipConfig, Slot } from '../src/types.ts';
 import { radians } from '../src/angles.ts';
@@ -112,7 +112,7 @@ test('a secondary\'s wait between uses leaves the primary free to fire', () => {
 });
 
 test('energy, not a cooldown, limits firing', () => {
-  const { w, s } = duel('torch_corvette', 'iron_swarm');
+  const { w, s } = duel('talon_interceptor', 'iron_swarm');
   s.angle = radians(Math.PI / 2);
   s.energy = 3;
   let fired = 0;
@@ -128,6 +128,82 @@ test('burst crystal shatters into shards on release', () => {
   for (let i = 0; i < 10; i++) w.step([{ primary: true }]);
   w.step([{}]);
   assert.equal(w.projectiles.filter((p) => p.look === 'shard').length, ability(s.cfg, 'primary', 'projectile').burst?.count);
+});
+
+/** Seconds the storm's key is held, and where the storm opens then: how far it flew (null if it is still flying), how many opened. */
+function stormHeldFor(seconds: number) {
+  const { w, s } = duel('psion_arbiter', 'iron_swarm', { rules: weightless });
+  s.angle = radians(Math.PI / 2);
+  const from = { x: s.x, y: s.y };
+  hold(w, seconds, [{ secondary: true }]);
+  const early = w.zones.length;
+  w.step([{}]);
+  return { early, zones: w.zones.length, flying: w.projectiles.length, flew: w.zones.length ? w.arena.distance(from, w.zones[0]) - s.r : null };
+}
+
+test('a psionic storm flies on while its key is held, and opens where it is let go', () => {
+  const { speed } = ability(byId('psion_arbiter'), 'secondary', 'projectile');
+  for (const seconds of [0.25, 1, 1.75]) {
+    const { early, zones, flying, flew } = stormHeldFor(seconds);
+    assert.deepEqual([early, zones, flying], [0, 1, 0], `held ${seconds} s`);
+    assert.ok(Math.abs(flew! - speed * seconds) < speed * 0.05, `held ${seconds} s, it flew ${flew}`);
+  }
+});
+
+test('a psionic storm whose key stays down opens at the end of its range, once', () => {
+  const { speed, lifetime } = ability(byId('psion_arbiter'), 'secondary', 'projectile');
+  const { early, zones, flying, flew } = stormHeldFor(lifetime + 0.5); // (long enough for a second one, if holding fired again)
+  assert.deepEqual([early, zones, flying], [1, 1, 0]);
+  assert.ok(Math.abs(flew! - speed * lifetime) < speed * 0.05, `it flew ${flew}`);
+});
+
+test('a gravity well that waits for its key opens on release too', () => {
+  const { w } = duel('singularity_frigate', 'iron_swarm', { aCfg: withAbility('singularity_frigate', 'secondary', { burstOnRelease: true }), rules: weightless });
+  hold(w, 0.2, [{ secondary: true }]);
+  assert.equal(w.wells.length, 0);
+  w.step([{}]);
+  assert.deepEqual([w.wells.length, w.projectiles.length], [1, 0]);
+});
+
+test('letting go does not end the flight of a storm that was charged up, or that carries a blast', () => {
+  const ends = (patch: object, seconds: number) => {
+    const { w } = duel('psion_arbiter', 'iron_swarm', { aCfg: withAbility('psion_arbiter', 'secondary', { lifetime: 0.5, ...patch }), rules: weightless });
+    w.ships[0].angle = radians(Math.PI / 2);
+    hold(w, seconds, [{ secondary: true }]);
+    w.step([{}]);
+    return { zones: w.zones.length, blasts: w.events.filter((e) => e.type === 'explosion').length, flying: w.projectiles.length };
+  };
+  const bomb = { explode: { radius: 50, damage: 1 } };
+  assert.deepEqual(ends(bomb, 0.2), { zones: 0, blasts: 0, flying: 1 });
+  assert.deepEqual(ends(bomb, 0.6), { zones: 0, blasts: 1, flying: 0 });
+  assert.deepEqual(ends({ holdCharge: { maxTime: 1, maxMultiplier: 2 } }, 0.2), { zones: 0, blasts: 0, flying: 1 });
+});
+
+test('a shutdown opens the storm in flight, and a key held all through it does not fire another', () => {
+  for (const id of ['psion_arbiter', 'shard_lattice']) {
+    const slot = id === 'psion_arbiter' ? 'secondary' : 'primary';
+    const { w, s } = duel(id, 'iron_swarm', { rules: weightless });
+    s.angle = radians(Math.PI / 2);
+    const step = (down: boolean) => w.step([{ [slot]: down }]);
+    const shots = () => w.events.filter((e) => e.type === 'ability' && e.id === s.id).length;
+    for (let i = 0; i < 10; i++) step(true);
+    s.status.shutdown = 0.2;
+    step(true);
+    assert.equal(w.projectiles.some((p) => p.ability === s.cfg[slot]), false, `${id}: let go of`);
+    for (let i = 0; i < 0.5 / w.dt; i++) step(true);
+    assert.equal(shots(), 1, id);
+    step(false); step(true);
+    assert.equal(shots(), 2, `${id}: a new press fires`);
+  }
+  // A charged shot doesn't end on release, so it charges anew, as others do.
+  const charges = [true, false].map((burstOnRelease) => {
+    const { w, s } = duel('psion_arbiter', 'iron_swarm', { aCfg: withAbility('psion_arbiter', 'secondary', { burstOnRelease, holdCharge: { maxTime: 1, maxMultiplier: 2 } }), rules: weightless });
+    hold(w, 0.1, [{ secondary: true }]);
+    s.status.shutdown = 0.2;
+    hold(w, 0.5, [{ secondary: true }]);
+    return !!s.holdCharge;
+  });
+  assert.deepEqual(charges, [true, true]);
 });
 
 test('holding the burst crystal key keeps one crystal until release', () => {
@@ -205,11 +281,12 @@ test('a battery never holds more than its maximum', () => {
 });
 
 test('a ship charging a beam or spooling up a jump can use nothing else until it is done', () => {
-  const slow = (id: string, slot: Slot, other: ShipConfig['primary']): ShipConfig => ({ ...byId(id), [slot === 'primary' ? 'secondary' : 'primary']: other });
+  const slow = (id: string, slot: Slot, other: ShipConfig['primary'], cfg = byId(id)): ShipConfig => ({ ...cfg, [slot === 'primary' ? 'secondary' : 'primary']: other });
   const gun = byId('iron_swarm').primary, chargedGun = byId('red_marlin').primary;
+  const lance = withAbility('veiled_crescent', 'primary', { firesOnRelease: false }); // (one that is held leaves the other free)
   const cases = [
-    [slow('veiled_crescent', 'primary', byId('tomb_scythe').secondary), 'primary', 'charging'],
-    [slow('veiled_crescent', 'primary', chargedGun), 'primary', 'charging'],
+    [slow('veiled_crescent', 'primary', byId('tomb_scythe').secondary, lance), 'primary', 'charging'],
+    [slow('veiled_crescent', 'primary', chargedGun, lance), 'primary', 'charging'],
     [slow('chrome_raider', 'secondary', gun), 'secondary', 'spool'],
     [slow('chrome_raider', 'secondary', chargedGun), 'secondary', 'spool'],
   ] as const;

@@ -1,87 +1,127 @@
-// The How to play screen, opened from the menu: what a new player needs to know before the first fight.
-// It says how the shipped config plays, apart from the keys, which are the ones in use. The README's
+// The How to play screen, opened from the menu or the pause screen: what a new player needs to know before the first fight.
+// It says how the shipped config plays, apart from the keys and the power-ups, which are the ones in use. The README's
 // opening and Controls sections say the same at more length: keep the two in step.
 
-import { useEffect, useLayoutEffect, useRef, useState } from 'react';
+import { useEffect, useRef } from 'react';
 import type { ReactNode } from 'react';
-import { keyLabel } from './input.ts';
-import { BAR_BUTTON, Button, cx, Overlay, playerColor, Title } from './ui-kit.tsx';
+import { keyLabel } from './key-letters.ts';
+import { hasHazard, MINIATURE, type MiniatureHazard } from './miniature.ts';
+import { PowerUpIcon } from './power-up-ui.tsx';
+import { powerUpEffect } from './power-up-words.ts';
+import { SidePage } from './side-page.tsx';
+import { cx, playerColor, Section } from './ui-kit.tsx';
 import type { Game } from './main.ts';
 
 /** What the menu's Hazards switch does (src/hazard-level.ts). */
 export const HAZARDS_HELP = 'High brings more asteroids, more stars and black holes, bigger planets, and more frequent flares and jets. Low brings less of it all.';
 
+/** How a run of the gauntlet goes (src/gauntlet.ts), against so many ships. */
+export const gauntletHelp = (fights: number): string =>
+  (fights === 1 ? 'One computer ship. ' : `${fights} ever harder computer ships, until you lose yours. Crew carries over, and each win brings a repair or a lasting upgrade. `) +
+  'Stronger opponents, a weaker ship and more crew left earn more points.';
+
+/** How it goes for two (src/coop.ts), against so many pairs. */
+export const coopHelp = (fights: number): string =>
+  `Two players side by side against ${fights === 1 ? 'a pair of computer ships' : `${fights} ever stronger pairs. Each has their own crew and upgrades`}. ` +
+  'A ship that is lost is towed home if its partner wins. With both lost, the run is over.';
+
+/** How the daily run differs (src/day.ts). */
+export const DAILY_HELP = 'Everyone flies the same ship today, against the same opponents and with the same upgrades to pick from. Fly it as often as you like: your best run counts.';
+
+/** What the campaign is about, on the menu, where it has the room of the other modes' words: two lines. */
+export const CAMPAIGN_INTRO = 'Lead an ark ship through a galaxy that the Dominion holds, turn by turn. Build a fleet from the ships you beat, and destroy the flagship before it comes for you. How to play tells you more.';
+/** ...and in full, on the How to play screen (src/campaign.ts). */
+export const CAMPAIGN_HELP = 'Lead an ark ship through a galaxy that the Dominion holds, turn by turn. Find metal and crew, scan the ships you beat until you can build them, improve them, build a fleet, and beat the flagship before it comes for you. Some planets make it weaker once you free them. Metal makes the ark itself better as well, and old shipyards have rare parts for it. Once in each battle that you fly it can help: call it, then pick a repair crate, a volley, or a ship of your reserve early. A ship that wins a few battles is an ace, with a perk of its own. Calls for help lead to quests. Some battles are won by lasting: keep a ship alive until the clock runs out. Stars, black holes, nebulas, asteroid belts and storms help or hinder the ark, and the Dominion\'s ships use two gates: click one to read how. Probes uncover the map in a straight line. Dots on the map show where its ships are headed.';
+
 /** One subject: a heading and a few short sentences. */
 const Topic = ({ title, className, children }: { title: string; className?: string; children: ReactNode }) => (
-  <section className={cx('rounded-lg border border-line bg-panel/85 px-3.5 py-2.5 phone:px-3 phone:py-2 [&_p]:m-0 [&_p+p]:mt-1.5', className)}>
-    <h2 className="m-0 mb-1 text-md text-gold">{title}</h2>
-    {children}
-  </section>);
+  <Section title={title} className={cx('phone:py-2 [&_p]:m-0 [&_p+p]:mt-1.5', className)}>{children}</Section>);
 
-export function HowToPlay({ g }: { g: Game }) {
-  // For the keyboard. (Not autoFocus, which would scroll a small window down to where the button belongs.)
-  const back = useRef<HTMLButtonElement>(null);
-  useLayoutEffect(() => { back.current?.focus({ preventScroll: true }); }, []);
-  // The arrows are a player's keys, so the browser leaves them to the game: scroll with them here.
-  useEffect(() => {
-    const onKey = (e: KeyboardEvent) => {
-      const way = { ArrowUp: -1, ArrowDown: 1 }[e.key];
-      if (!way) return;
-      e.preventDefault();
-      back.current?.closest('#how-to-play')?.scrollBy(0, way * 40);
-    };
-    window.addEventListener('keydown', onKey);
-    return () => window.removeEventListener('keydown', onKey);
-  }, []);
-  // Only in a window that scrolls does the button need something behind it.
-  const [scrolls, setScrolls] = useState(false);
-  const measure = () => { const el = back.current?.closest('#how-to-play'); if (el) setScrolls(el.scrollHeight > el.clientHeight); };
-  useLayoutEffect(measure);
-  useEffect(() => { window.addEventListener('resize', measure); return () => window.removeEventListener('resize', measure); }, []);
+/** What a hazard does, beside a small fight in which one catches a ship. */
+const Hazard = ({ g, of, children }: { g: Game; of: MiniatureHazard; children: ReactNode }) => (
+  <div className="flex items-center gap-2.5" data-hazard={of}>
+    {hasHazard(g.config, of) && <HazardPicture g={g} of={of} />}
+    <p className="min-w-0 flex-1">{children}</p>
+  </div>);
+
+function HazardPicture({ g, of }: { g: Game; of: MiniatureHazard }) {
+  const canvas = useRef<HTMLCanvasElement>(null), { config } = g;
+  useEffect(() => g.addMiniature(canvas.current!, of), [g, config, of]);
+  return <canvas ref={canvas} aria-hidden="true" style={MINIATURE} className="flex-none rounded-md border border-line bg-space" />;
+}
+
+/** `wait`: over a pause online, why the match stands still, in place of the title and always in view. */
+export function HowToPlay({ g, wait }: { g: Game; wait?: ReactNode }) {
   return (
-    <Overlay id="how-to-play" dim="dark" bar={!!g.online} dense>
-      <Title>How to play</Title>
-      {/* No cell is left empty: ten in two columns, nine in three, where Hazards is beside Flying, the other tall one. */}
-      <div className="grid w-[1000px] max-w-[96vw] shrink-0 grid-cols-1 gap-3 min-[560px]:grid-cols-2 min-[900px]:grid-cols-3 phone:gap-2">
-        <Topic title="Goal" className="min-[560px]:max-[899px]:col-span-2"><p>Take the other ship's crew down to zero, and it explodes. Crew doesn't grow back by itself. Alone? Try the <b>Gauntlet</b>.</p></Topic>
-        <Topic title="Energy"><p>Both of your ship's abilities use energy. It refills by itself, faster on some ships than on others.</p></Topic>
-        <Topic title="Power-ups"><p>Now and then one drifts in close to the planet. It moves to a ship that comes near, and gives crew, energy, a shield, double damage or speed.</p></Topic>
+    <SidePage g={g} id="how-to-play" title="How to play" closeId="btn-how-close" wait={wait}>
+      {/* No cell is left empty, in two columns or four. In four, the power-ups fill the last one from top to bottom. */}
+      <div className="grid w-[1310px] max-w-[96vw] shrink-0 grid-cols-1 gap-3 min-[560px]:grid-cols-2 min-[900px]:grid-cols-4 phone:gap-2">
+        <Topic title="Goal" className="min-[900px]:col-span-2"><p>Take the other ship's crew down to zero, and it explodes. Crew doesn't grow back. Alone? Try the <b>Gauntlet</b> or <b>Campaign</b>. To learn a ship, make Player 2 a <b>Target</b>.</p></Topic>
+        <Topic title="Energy"><p>Both of your ship's abilities use energy. It refills by itself, faster on some ships.</p></Topic>
         <Topic title="Flying" className="min-[560px]:col-span-2">
           {g.touchUi ? <TouchHelp /> : <KeysHelp g={g} />}
-          <p>Nothing slows you down in space: let go of thrust and you keep drifting. To stop, turn round and thrust the other way.</p>
-          <p>The arena has no walls. Fly off one edge and you come back on the opposite one.</p>
+          <p>Let go of thrust and you keep drifting. To stop, turn round and thrust the other way.</p>
+          <p>Fly off one edge of the arena and you come back on the opposite one.</p>
         </Topic>
-        <Topic title="Gravity" className="min-[900px]:order-2 min-[900px]:col-span-2">
-          <p>The planet in the middle pulls in ships, asteroids and solid shots, and crashing into it costs crew: more, the faster you hit. If you are in too deep to climb straight out, an arrow by your ship shows which way to thrust.</p>
+        <Topic title="Gravity">
+          <p>The planet in the middle pulls in ships, asteroids and solid shots. Crashing into it costs crew: the faster, the more. In too deep to climb straight out? An arrow by your ship shows which way to thrust.</p>
         </Topic>
-        <Topic title="Slingshot" className="min-[900px]:order-2"><p>Inside the dashed ring around the planet, your engine is stronger and can push you past your top speed. Dive in, thrust, and shoot out the other side.</p></Topic>
-        <Topic title="Hazards" className="min-[560px]:max-[899px]:col-span-2 min-[900px]:order-1">
-          <p>Stars throw flares that shut ships down. Black holes fire jets that fling them away. Both burn up missiles, mines and drones. The area is marked first.</p>
-          <p><b>Hazards</b> on the menu: {HAZARDS_HELP}</p>
+        <Topic title="Hazards" className="min-[560px]:col-span-2 min-[560px]:max-[900px]:order-1">
+          <div className="grid gap-x-4 gap-y-2 min-[560px]:grid-cols-2">
+            <Hazard g={g} of="flare"><b>Stars</b> throw flares that shut ships down.</Hazard>
+            <Hazard g={g} of="jets"><b>Black holes</b> fire jets that fling ships away.</Hazard>
+          </div>
+          <p className="mt-1.5!">The area is marked first. Both burn up missiles, mines and drones. <b>Hazards</b> on the menu: {HAZARDS_HELP}</p>
+        </Topic>
+        <Topic title="Slingshot"><p>Inside the dashed ring around the planet, you fall faster and your engine can push you past your top speed. Dive in, thrust, and shoot out the other side.</p></Topic>
+        <PowerUps g={g} />
+        {/* The menu says this over the ship list, except on a phone, which has no room for it there. */}
+        <Topic title="Gauntlet" className="order-3 [display:none] phone:block min-[560px]:col-span-2 min-[900px]:col-span-4">
+          <p>{gauntletHelp(g.config.gauntlet.fights.length)}</p>
+          <p><b>Today's run</b>: {DAILY_HELP}</p>
+        </Topic>
+        <Topic title="Campaign" className="order-3 [display:none] phone:block min-[560px]:col-span-2 min-[900px]:col-span-4">
+          <p>{CAMPAIGN_HELP}</p>
         </Topic>
       </div>
-      {/* Always in view, however far a small window has to scroll. It reaches down over the overlay's own padding, so that no text shows under it. */}
-      <div className={cx('sticky z-1 flex w-full shrink-0 justify-center', g.online ? '-bottom-14 -mb-14 pb-14' : '-bottom-3 -mb-3 pb-3 phone:-bottom-1.5 phone:-mb-1.5 phone:pb-1.5', scrolls && 'bg-veil/90')}>
-        <Button id="btn-how-close" big ref={back} className={BAR_BUTTON} onClick={() => g.showHowToPlay(false)}>Back to the menu {!g.touchUi && <small>(Esc)</small>}</Button>
-      </div>
-    </Overlay>);
+    </SidePage>);
+}
+
+/** Every power-up there can be: its picture, and exactly what it does. */
+function PowerUps({ g }: { g: Game }) {
+  const { enabled, kinds } = g.config.game.powerUps, some = enabled ? kinds.filter((k) => k.weight > 0) : [];
+  return (
+    <Topic title="Power-ups" className="order-2 min-[560px]:col-span-2 min-[900px]:order-none min-[900px]:col-span-1 min-[900px]:col-start-4 min-[900px]:row-span-3 min-[900px]:row-start-1">
+      {some.length === 0 ? <p>The game's settings have them turned off.</p> : <>
+        <p>Now and then one drifts in close to the planet. It moves to a ship that comes near, and the first to touch it has it.</p>
+        <ul className="m-0 mt-2.5 grid list-none gap-x-4 gap-y-2.5 p-0 min-[560px]:grid-cols-2 min-[900px]:grid-cols-1 phone:mt-2 phone:gap-y-2">
+          {some.map((what, i) => (
+            <li key={i} className="flex items-start gap-2.5">
+              <PowerUpIcon what={what} className="size-9 flex-none" />
+              <div className="min-w-0 wrap-anywhere"><b style={{ color: what.color }}>{what.name}</b><br />{powerUpEffect(what)}</div>
+            </li>))}
+        </ul>
+      </>}
+    </Topic>);
 }
 
 /** What each player's keys do in a fight. Online a player flies with either set. */
 function KeysHelp({ g }: { g: Game }) {
   const { players, pause } = g.config.controls;
+  // (A team's colours are for those who are there: without a player 2 theirs is the usual one, unless player 1 has that.)
+  const [first, second] = g.config.game.render.playerColors, colors = g.inTeams && !g.crowd[1]?.human ? [g.colors[0], g.colors[0] === second ? first : second] : g.colors;
   return (
     <>
       <table className="mb-1.5 w-full text-left [&_td]:pr-2 [&_td]:wrap-anywhere [&_th]:pr-2 [&_th]:font-normal">
         <thead className="text-xs opacity-70"><tr><th></th><th>Turn</th><th>Thrust</th><th>Primary</th><th>Special</th></tr></thead>
         <tbody>
           {players.map((k, i) => (
-            <tr key={i} className="font-bold" style={playerColor(g.colors[i])}>
+            <tr key={i} className="font-bold" style={playerColor(colors[i])}>
               <th className="text-(--pc)">Player {i + 1}</th><td>{keyLabel(k.left)} / {keyLabel(k.right)}</td><td>{keyLabel(k.thrust)}</td><td>{keyLabel(k.primary)}</td><td>{keyLabel(k.secondary)}</td>
             </tr>))}
         </tbody>
       </table>
-      <p>{g.online && 'Online, you can use either set. '}Most abilities repeat while their key is held. {pause && pause !== 'Escape' ? `Esc or ${keyLabel(pause)}` : 'Esc'} pauses.</p>
+      <p>{g.online && 'Online, use either set. '}Most abilities repeat while held. {pause && pause !== 'Escape' ? `Esc or ${keyLabel(pause)}` : 'Esc'} pauses.</p>
     </>);
 }
 

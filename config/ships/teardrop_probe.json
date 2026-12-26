@@ -3,7 +3,7 @@
   "name": "Teardrop Probe",
   "inspiration": "The Three-Body Problem (Trisolaran probe)",
   "role": "Unstoppable needle",
-  "description": "A mirror-perfect drop of strong-interaction matter. Nothing stops it, and nothing it fires stops either.",
+  "description": "A mirror-perfect drop of strong-interaction matter. Its needles go straight through hulls and rocks.",
   "score": 24,
   "crew": 16,
   "crewMax": 16,
@@ -36,7 +36,8 @@
     "mass": 1,
     "gravity": true,
     "look": "needle",
-    "pierces": true
+    "pierces": true,
+    "stoppedByShots": true
   },
   "secondary": {
     "name": "Strong-Interaction Dive",

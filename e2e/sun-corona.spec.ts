@@ -93,7 +93,7 @@ test('no sun\'s glow, black hole\'s disc or gravity well has a seam to its left,
     };
     const sun = await seam(start('star') as never), hole = await seam(start('blackHole').children[1] as never);
     const world = k.world!, [owner] = world.ships;
-    world.add(world.wells, { id: world.nextId++, kind: 'well', owner, x: 0, y: 900, vx: 0, vy: 0, GM: 0, radius: 300, softening: 40, t: 5, duration: 5, color: '#b080ff', alive: true });
+    world.add(world.wells, { id: world.nextId++, kind: 'well', owner, r: 0, x: 0, y: 900, vx: 0, vy: 0, GM: 0, radius: 300, softening: 40, t: 5, duration: 5, color: '#b080ff', alive: true });
     k.setRendering(true);
     for (let i = 0; i < 30; i++) k.tick(1 / 60);
     k.setRendering(false);

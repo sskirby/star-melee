@@ -3,7 +3,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import * as fc from 'fast-check';
 import { check } from './property.ts';
-import { config, ships } from './arena.ts';
+import { config, seated, ships } from './arena.ts';
 import { AIPilot } from '../src/ai.ts';
 import { unpackInput } from '../src/net.ts';
 import { hashWorld } from '../src/netstate.ts';
@@ -25,9 +25,9 @@ test('a replay plays every step as it was, wherever it jumps to, with people or 
   // Where the timeline is dragged to, one place after another.
   jumps: fc.array(fc.double({ min: 0, max: 1, noNaN: true }), { maxLength: 6 }),
 }), ({ seed, keys, crew, jumps, ...rest }) => {
-  const setup = { game: config, ships: rest.ships, humans: rest.humans, skills: rest.skills, options: { hazardLevel: rest.hazardLevel, crew: crew ?? undefined } };
-  const world = new World(config, setup.ships, { ...setup.options, seed });
-  const pilots = world.ships.map((s, i) => (setup.humans[i] ? null : new AIPilot(world, s, setup.skills[i])));
+  const setup = { game: config, seats: seated(rest.ships, { humans: rest.humans, skills: rest.skills, crew: crew ?? undefined }), options: { hazardLevel: rest.hazardLevel } };
+  const world = new World(config, setup.seats, { ...setup.options, seed });
+  const pilots = world.ships.map((s, i) => (setup.seats[i].human ? null : new AIPilot(world, s, setup.seats[i].skill)));
   const recording = new Recording(setup, world);
   const hashes: number[] = [];
   for (const held of keys) for (let i = 0; i < 30 && !world.over; i++) {

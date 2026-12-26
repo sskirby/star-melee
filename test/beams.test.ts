@@ -4,12 +4,16 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { World } from '../src/sim.ts';
 import { ability } from './helpers.ts';
-import { still, weightless, byId, duel, run, hold, withAbility } from './arena.ts';
+import { still, weightless, byId, duel, run, hold, withAbility, seated } from './arena.ts';
 import { beamReach } from '../src/beam-shape.ts';
 import { attachTether } from '../src/sim/ships.ts';
+import { together } from '../src/sim/damage.ts';
+import { spawnProjectile } from '../src/sim/projectiles.ts';
+import { arcsOnTo, trackedTarget } from '../src/sim/beams.ts';
 import type { Drone, SimEvent } from '../src/sim.ts';
+import type { HitBy } from '../src/entities.ts';
 import type { Ability, Input } from '../src/types.ts';
-import { radians, degrees, toRadians } from '../src/angles.ts';
+import { radians, degrees, fromDegrees, toRadians } from '../src/angles.ts';
 
 test('tractor beam pulls the enemy closer', () => {
   const { w, s, t } = duel('dominion_wedge', 'iron_swarm');
@@ -62,11 +66,11 @@ test('a siphon tendril hits what its writhing band touches, not just its centre 
 });
 
 test('a beam hurts what its glow touches, as wide as it is drawn', () => {
-  const beam = ability(byId('concord_explorer'), 'primary', 'beam');
+  const beam = ability(byId('ragnarok_ark'), 'primary', 'beam');
   const reach = beamReach(beam.look, beam.width!, 120, beam.range);
   assert.ok(reach > 4, `reach ${reach}`);
   for (const [off, hit] of [[reach - 1, true], [reach + 1, false]] as const) {
-    const { w, s, t } = duel('concord_explorer', 'dominion_wedge');
+    const { w, s, t } = duel('ragnarok_ark', 'dominion_wedge');
     t.x = s.r + 120; t.y = 400 + t.r + off;
     w.step([{ primary: true }]);
     assert.equal(t.crew < t.cfg.crew, hit, `${off} beside the line`);
@@ -75,13 +79,13 @@ test('a beam hurts what its glow touches, as wide as it is drawn', () => {
 
 test('a beam stops at the hull it hits, not at the edge of its glow', () => {
   for (const look of ['phaser', 'ion', 'slice']) {
-    const { w, s, t } = duel('concord_explorer', 'dominion_wedge', { aCfg: withAbility('concord_explorer', 'primary', { look }) });
+    const { w, s, t } = duel('ragnarok_ark', 'dominion_wedge', { aCfg: withAbility('ragnarok_ark', 'primary', { look }) });
     t.x = s.r + 200;
     const stop = w.fireBeam(s, ability(s.cfg, 'primary', 'beam'), s.angle);
     assert.ok(Math.abs(stop - (200 - t.r)) < 1e-6, `${look} stopped at ${stop}, hull at ${200 - t.r}`);
   }
   // One it only grazes stops it level with the target's centre.
-  const { w, s, t } = duel('concord_explorer', 'dominion_wedge');
+  const { w, s, t } = duel('ragnarok_ark', 'dominion_wedge');
   const beam = ability(s.cfg, 'primary', 'beam');
   t.x = s.r + 200; t.y = 400 + t.r + beamReach(beam.look, beam.width!, 200, beam.range) - 1;
   const stop = w.fireBeam(s, beam, s.angle);
@@ -91,18 +95,19 @@ test('a beam stops at the hull it hits, not at the edge of its glow', () => {
 
 test('a beam that grazes a missile or a drone takes it down', () => {
   // A seeker torpedo (radius 5) passing just off the lance's line.
-  const { w, s, t } = duel('concord_explorer', 'talon_interceptor');
+  const { w, s, t } = duel('ragnarok_ark', 'talon_interceptor');
   t.x = 600; t.angle = radians(Math.PI);
   w.step([{}, { secondary: true }]);
   const torp = w.projectiles.find((p) => p.shootable)!;
   const beam = ability(s.cfg, 'primary', 'beam');
   torp.x = s.r + 150; torp.y = 400 + torp.r + beamReach(beam.look, beam.width!, 150, beam.range) - 1;
   torp.vx = torp.vy = 0;
+  t.x = 300;
   w.fireBeam(s, beam, s.angle);
   assert.equal(torp.alive, false);
   assert.equal(t.crew, t.cfg.crew, 'the torpedo stopped the beam');
 
-  const w2 = new World(still, [byId('concord_explorer'), byId('bastion_carrier')], { seed: 3 });
+  const w2 = new World(still, [byId('ragnarok_ark'), byId('bastion_carrier')], { seed: 3 });
   const [g, c] = w2.ships;
   g.x = -1200; g.y = 800; g.vx = g.vy = 0; g.angle = radians(0);
   c.x = 1200; c.y = -800; c.vx = c.vy = 0; c.energy = 99;
@@ -145,25 +150,166 @@ test('a held energy projector burns crew over time and costs energy', () => {
   assert.ok(s.energy < s.cfg.energy.max - ab.drainPerSecond * 0.5);
 });
 
-test('beams hit enemy drones and stop on them', () => {
-  const w = new World(still, [byId('concord_explorer'), byId('bastion_carrier')], { seed: 3 });
-  const [g, c] = w.ships;
-  g.x = -1200; g.y = 800; g.vx = g.vy = 0; g.angle = radians(0);
-  c.x = 1200; c.y = -800; c.vx = c.vy = 0; c.energy = 99;
-  const beam = ability(g.cfg, 'primary', 'beam');
-  w.useAbility(c, 'secondary');
-  const [d, ...rest] = w.drones as [Drone, ...Drone[]];
-  for (const r of rest) r.alive = false;
-  d.x = g.x + g.r + 60; d.y = g.y; d.vx = d.vy = 0;
-  d.crew = beam.damage;
-  const reach = w.fireBeam(g, beam, g.angle);
-  assert.equal(d.alive, false);
-  assert.ok(reach < 60, `beam should stop at the drone, reached ${reach}`);
+/** A Concord Explorer (at 0, 800, facing right) with enemies this far off, this many degrees round from its nose, after a step with its beam on. */
+function tracking(...foes: { id?: string; at: number; degreesOff: number; cloaked?: boolean }[]) {
+  const w = new World(weightless, seated([byId('concord_explorer'), ...foes.map((f) => byId(f.id ?? 'dominion_wedge'))], { sides: [0, ...foes.map(() => 1)] }), { seed: 2 });
+  const [s, ...ts] = w.ships;
+  Object.assign(s, { x: 0, y: 800, vx: 0, vy: 0, angle: radians(0) });
+  ts.forEach((t, i) => {
+    w.arena.placeFrom(t, s, fromDegrees(foes[i].degreesOff), foes[i].at);
+    t.vx = t.vy = 0;
+    if (foes[i].cloaked) t.cloak = 9;
+  });
+  w.step([{ primary: true }]);
+  return { w, s, ts, aim: s.channelAim / fromDegrees(1) };
+}
+
+test('a held beam that tracks swings to stay on an enemy in its arc, and no further', () => {
+  const near = (a: number, b: number) => assert.ok(Math.abs(a - b) < 1e-6, `${a}, not ${b}`);
+  near(tracking({ at: 300, degreesOff: 9 }).aim, 9);
+  near(tracking({ at: 300, degreesOff: -9 }).aim, -9);
+  near(tracking({ at: 300, degreesOff: 14 }).aim, 11.25); // only its hull is in the arc: the beam stops at the arc's edge
+  near(tracking({ at: 300, degreesOff: 40 }).aim, 0);
+  near(tracking({ at: 700, degreesOff: 9 }).aim, 0); // out of range
+  near(tracking({ at: 300, degreesOff: 9, cloaked: true }).aim, 0);
+  // Over the arc the beam reaches the hull it points at.
+  const { s, ts } = tracking({ at: 300, degreesOff: 9 });
+  near(s.channelLength, 300 - s.r - ts[0].r);
+});
+
+test('a held beam that tracks goes for the nearest ship in its arc, whatever is nearer outside it or is only a drone', () => {
+  const { aim } = tracking({ at: 400, degreesOff: 8 }, { at: 250, degreesOff: -8 }, { at: 150, degreesOff: 90 });
+  assert.ok(Math.abs(aim + 8) < 1e-6, String(aim));
+  const { w, s, ts } = tracking({ id: 'bastion_carrier', at: 400, degreesOff: 8 });
+  w.useAbility(ts[0], 'secondary');
+  for (const [i, d] of w.drones.entries()) { d.vx = d.vy = 0; w.arena.placeFrom(d, s, fromDegrees(i ? 180 : -8), 200); }
+  const ab = ability(s.cfg, 'primary', 'channel');
+  assert.equal(trackedTarget(w, s, ab)?.target, ts[0]);
+  w.arena.placeFrom(ts[0], s, fromDegrees(90), 400);
+  assert.equal(trackedTarget(w, s, ab)?.target, w.drones[0], 'the drone, with no ship there');
+  assert.equal(trackedTarget(w, s, { ...ab, trackArc: degrees(0) }), null);
+});
+
+test('a held beam that tracks swings to whatever it could hit from the edge of its arc, and to the limit of its range', () => {
+  for (const at of [92, 110, 200, 450]) for (let degreesOff = 0; degreesOff < 70; degreesOff++) {
+    const { w, s, ts: [t] } = tracking({ at, degreesOff });
+    const ab = ability(s.cfg, 'primary', 'channel');
+    const edge = Math.min(degreesOff, ab.trackArc / 2), { crew } = t;
+    w.fireBeam(s, { ...ab, damage: 1 }, fromDegrees(edge));
+    assert.equal(!!trackedTarget(w, s, ab), t.crew < crew, `${at} off at ${degreesOff}`);
+  }
+  const reach = (gap: number) => { const w = tracking({ at: 300, degreesOff: 9 }), [t] = w.ts, ab = ability(w.s.cfg, 'primary', 'channel'); w.w.arena.placeFrom(t, w.s, fromDegrees(9), w.s.r + t.r + ab.range + gap); return !!trackedTarget(w.w, w.s, ab); };
+  assert.deepEqual([reach(-2), reach(12)], [true, false]);
+});
+
+test('a held beam that tracks takes a decoy for a ship: the nearer of the two, before any other drone', () => {
+  const w = new World(weightless, [byId('concord_explorer'), byId('red_marlin')], { seed: 2 }), [s, t] = w.ships;
+  Object.assign(s, { x: 0, y: 800, angle: radians(0) });
+  w.useAbility(t, 'secondary');
+  const [decoy] = w.drones, ab = ability(s.cfg, 'primary', 'channel');
+  const fighter = { ...decoy, id: w.nextId++, type: 'fighter' as const, r: 7 };
+  w.drones.push(fighter);
+  const goesFor = (ship: number, lure: number) => {
+    w.arena.placeFrom(t, s, fromDegrees(5), ship); w.arena.placeFrom(decoy, s, fromDegrees(-5), lure); w.arena.placeFrom(fighter, s, radians(0), 100);
+    return trackedTarget(w, s, ab)?.target;
+  };
+  assert.equal(goesFor(400, 300), decoy);
+  assert.equal(goesFor(300, 400), t);
+  assert.equal(goesFor(900, 300), decoy);
+});
+
+test('a held beam that tracks burns an enemy flying across its arc all the while, and a rock in between stops it', () => {
+  const burnt = (rock: boolean) => {
+    const { w, s, t } = duel('concord_explorer', 'dominion_wedge', { rules: weightless });
+    const ab = ability(s.cfg, 'primary', 'channel');
+    if (rock) Object.assign(w.spawnAsteroid({ x: 90, y: 400, r: 30, vx: 0, vy: 0 }), { hp: 1e6 });
+    for (let i = 0; i < 1 / w.dt; i++) {
+      w.arena.placeFrom(t, s, fromDegrees(-10 + 20 * i * w.dt), 300);
+      t.vx = t.vy = 0;
+      w.step([{ primary: true }]);
+    }
+    return { lost: t.cfg.crew - t.crew, ab };
+  };
+  const { lost, ab } = burnt(false);
+  assert.ok(lost >= ab.damagePerSecond - 1 && lost <= ab.damagePerSecond, `lost ${lost}`);
+  assert.equal(burnt(true).lost, 0);
+});
+
+/** An enemy's shot of each kind, a Bastion Carrier's fighter and a boarder in a row in front of a ship, `gap` apart, and the enemy behind them all. */
+function rowOfShots(id: string, gap = 25) {
+  const { w, s, t } = duel(id, 'bastion_carrier', { rules: weightless });
+  const shots = (['talon_interceptor', 'teardrop_probe', 'singularity_frigate', 'grid_lightjet'] as const)
+    .map((from) => spawnProjectile(w, t, { x: 0, y: 900, angle: radians(0), speed: 0, ab: { ...ability(byId(from), 'primary', 'projectile'), returns: undefined } }));
+  t.energy = 99;
+  w.useAbility(t, 'secondary');
+  const drones = w.drones.slice(0, 2);
+  w.drones = drones;
+  drones[1].type = 'boarder'; drones[1].crew = 3;
+  const row = [...shots, ...drones];
+  w.step([{}, {}]); // (a beam passes shots fired in the same step)
+  row.forEach((e, i) => Object.assign(e, { x: s.x + s.r + 20 + i * gap, y: s.y, vx: 0, vy: 0 }));
+  Object.assign(t, { x: s.x + s.r + 30 + row.length * gap + t.r, y: s.y, vx: 0, vy: 0 });
+  assert.ok(row.length === 6 && row.every((e) => e.alive));
+  return { w, s, t, row };
+}
+
+test('a beam destroys the enemy shot or drone it hits, of any kind and however weak the beam is, and ends there', () => {
+  for (const id of ['ragnarok_ark', 'formic_breaker', 'golden_improbability', 'wraithsong_corsair']) {
+    const { w, s, t, row } = rowOfShots(id);
+    const { crew } = t;
+    row.forEach((e, i) => {
+      w.drainEvents();
+      w.fireBeam(s, ability(s.cfg, 'primary', 'beam'), s.angle);
+      assert.deepEqual(row.map((r) => r.alive), row.map((_, j) => j > i), id);
+      assert.equal(w.drainEvents().find((v) => v.type === 'beam')?.on?.id, e.id, 'where it ends');
+    });
+    assert.equal(t.crew, crew);
+    w.fireBeam(s, ability(s.cfg, 'primary', 'beam'), s.angle);
+    assert.ok(t.crew < crew, 'with nothing left in the way');
+  }
+});
+
+test('a piercing beam destroys every enemy shot and drone along its line and hits the ship behind them', () => {
+  for (const [id, slot] of [['fold_navigator', 'primary'], ['veiled_crescent', 'primary'], ['dawnstar_battleship', 'secondary']] as const) {
+    const { w, s, t, row } = rowOfShots(id);
+    const { crew } = t, beam = ability(s.cfg, slot, 'beam');
+    w.fireBeam(s, beam, s.angle);
+    assert.deepEqual(row.map((e) => e.alive), row.map(() => false), id);
+    assert.equal(t.crew, crew - beam.damage, id);
+  }
+});
+
+test('a held beam destroys what it meets at once, not only when its damage is due', () => {
+  for (const [id, slot] of [['concord_explorer', 'primary'], ['zealot_lantern', 'secondary']] as const) {
+    const { w, s, row } = rowOfShots(id);
+    row.forEach((e, i) => {
+      w.step([{ [slot]: true }]);
+      assert.equal(s.channelOn, e.id);
+      assert.deepEqual(row.map((r) => r.alive), row.map((_, j) => j > i), id);
+    });
+  }
+});
+
+test("a beam leaves its own side's shots and drones alone", () => {
+  const { w, s, t, row } = rowOfShots('ragnarok_ark');
+  for (const e of row) e.owner = s;
+  w.fireBeam(s, ability(s.cfg, 'primary', 'beam'), s.angle);
+  assert.ok(row.every((e) => e.alive));
+  assert.ok(t.crew < t.cfg.crew);
+});
+
+test('a bomb that a beam destroys goes off', () => {
+  const { w, s, t } = duel('ragnarok_ark', 'chrome_raider', { rules: weightless });
+  const shell = spawnProjectile(w, t, { x: s.x + 200, y: s.y, angle: radians(0), speed: 0, ab: ability(t.cfg, 'primary', 'projectile') });
+  t.y += 600;
+  w.fireBeam(s, ability(s.cfg, 'primary', 'beam'), s.angle);
+  assert.equal(shell.alive, false);
+  assert.ok(w.drainEvents().some((e) => e.type === 'explosion' && e.what === 'blast'));
 });
 
 test('a psionic arc leaps from the enemy to nearby targets', () => {
   const { w, s, t } = duel('psion_arbiter', 'dominion_wedge');
-  const rocks = [w.spawnAsteroid({ r: 15, x: 250, y: 520, vx: 0, vy: 0 }), w.spawnAsteroid({ r: 15, x: 330, y: 620, vx: 0, vy: 0 })];
+  const rocks = [w.spawnAsteroid({ r: 15, x: 250, y: 520, vx: 0, vy: 0 }), w.spawnAsteroid({ r: 15, x: 320, y: 600, vx: 0, vy: 0 })];
   const hp = rocks.map((a) => a.hp);
   let arcs = 0;
   w.onEvent = (e: SimEvent) => { if (e.type === 'beam' && e.arc) arcs++; };
@@ -171,6 +317,165 @@ test('a psionic arc leaps from the enemy to nearby targets', () => {
   assert.equal(t.crew, t.cfg.crew - ability(s.cfg, 'primary', 'beam').damage);
   assert.equal(arcs, 2);
   rocks.forEach((a, i) => assert.ok(!a.alive || a.hp < hp[i]));
+});
+
+/** A Psion Arbiter's beam fired at a line-up: `gaps` apart from hull to hull, going up from a rock that it hits first, 200 ahead. Says which rocks were hit. */
+function lightningUp(gaps: number[], patch: object = {}): boolean[] {
+  const { w, s, t } = duel('psion_arbiter', 'dominion_wedge', { aCfg: withAbility('psion_arbiter', 'primary', patch) });
+  t.x = -900;
+  const r = 15;
+  let y = 400;
+  const rocks = [0, ...gaps.map((gap) => gap + 2 * r)].map((up) => w.spawnAsteroid({ r, x: 200, y: (y += up), vx: 0, vy: 0 }));
+  for (const a of rocks) a.hp = a.maxHp = 99;
+  w.fireBeam(s, ability(s.cfg, 'primary', 'beam'), s.angle);
+  return rocks.map((a) => a.hp < 99);
+}
+
+test('each arc of the Psion Arbiter\'s lightning leaps half as far as the one before, from hull to hull, and the first half as far as the beam', () => {
+  const beam = ability(byId('psion_arbiter'), 'primary', 'beam');
+  const reach = [1, 2, 3, 4, 5].map((n) => beam.range / 2 ** n);
+  assert.deepEqual(lightningUp(reach.map((d) => d - 1)), [true, true, true, true, true, true]);
+  reach.forEach((_, i) => {
+    const hit = lightningUp(reach.map((d, k) => (k === i ? d + 1 : d - 1)));
+    assert.deepEqual(hit, hit.map((_, k) => k <= i), `arc ${i + 1} falls short`);
+  });
+});
+
+test('the Psion Arbiter\'s lightning arcs at most 5 times', () => {
+  assert.deepEqual(lightningUp([1, 1, 1, 1, 1, 1, 1]), [true, true, true, true, true, true, false, false]);
+});
+
+test('lightning without a rangeFactor leaps as far every time', () => {
+  assert.deepEqual(lightningUp([90, 90, 90, 110], { chain: { jumps: 5, range: 100 } }), [true, true, true, true, false]);
+});
+
+test('lightning arcs on from a missile that it shoots down', () => {
+  const { w, s, t } = duel('psion_arbiter', 'talon_interceptor');
+  t.x = 600; t.angle = radians(Math.PI);
+  w.step([{}, { secondary: true }]);
+  const torp = w.projectiles.find((p) => p.shootable)!;
+  Object.assign(torp, { x: 200, y: 400, vx: 0, vy: 0 });
+  Object.assign(t, { x: 200, y: 500 });
+  w.fireBeam(s, ability(s.cfg, 'primary', 'beam'), s.angle);
+  assert.equal(torp.alive, false);
+  assert.equal(t.crew, t.cfg.crew - ability(s.cfg, 'primary', 'beam').damage);
+});
+
+test('arcsOnTo passes over what the beams before it hit', () => {
+  const { w, s, t } = duel('psion_arbiter', 'talon_interceptor', { rules: weightless });
+  const ab = { ...ability(s.cfg, 'primary', 'beam'), chain: { jumps: 1, range: 100 } };
+  const [near] = [240, 300].map((x) => spawnProjectile(w, t, { x, y: 400, angle: radians(0), speed: 0, ab: ability(t.cfg, 'primary', 'projectile') }));
+  Object.assign(t, { x: 300, y: 480 });
+  assert.equal(arcsOnTo(w, s, ab, s.angle, ab.width, t), false, 'it arcs from the nearer bolt to the further one');
+  assert.equal(arcsOnTo(w, s, ab, s.angle, ab.width, t, new Set([near.id])), true, 'gone by then, so from the further one');
+  w.fireBeam(s, ab, s.angle, { hitSet: new Set([near.id]) });
+  assert.ok(t.crew < t.cfg.crew);
+});
+
+test('a drone that two beams hit in one step blows up once, and so does one that two arcs reach', () => {
+  for (const arc of [false, true]) {
+    const { w, s, t } = duel('psion_arbiter', 'bastion_carrier', { rules: weightless });
+    t.energy = 99;
+    w.useAbility(t, 'secondary');
+    const [drone] = w.drones;
+    w.drones = [drone];
+    Object.assign(t, { x: 900, y: 900 });
+    Object.assign(drone, { x: 200, y: arc ? 460 : 400 });
+    if (arc) Object.assign(w.spawnAsteroid({ x: 200, y: 400, r: 20, vx: 0, vy: 0 }), { hp: 99 });
+    w.drainEvents();
+    together(w, () => { for (let i = 0; i < 2; i++) w.fireBeam(s, ability(s.cfg, 'primary', 'beam'), s.angle); });
+    assert.equal(drone.alive, false);
+    assert.equal(w.drainEvents().filter((e) => e.type === 'explosion' && e.what === 'drone').length, 1);
+  }
+});
+
+test('lightning arcs on to any shot, and destroys any drone it arcs to', () => {
+  const { w, s, t } = duel('psion_arbiter', 'bastion_carrier', { rules: weightless });
+  const bolt = spawnProjectile(w, t, { x: 0, y: 900, angle: radians(0), speed: 0, ab: ability(byId('talon_interceptor'), 'primary', 'projectile') });
+  t.energy = 99;
+  w.useAbility(t, 'secondary');
+  w.step([{}, {}]); // (a beam passes shots fired in the same step)
+  const [drone] = w.drones;
+  drone.crew = 9; w.drones = [drone];
+  Object.assign(bolt, { x: t.x, y: t.y + t.r + 40, vx: 0, vy: 0 });
+  Object.assign(drone, { x: t.x, y: t.y + t.r + 80 });
+  w.fireBeam(s, ability(s.cfg, 'primary', 'beam'), s.angle);
+  assert.deepEqual([bolt.alive, drone.alive], [false, false]);
+});
+
+test('lightning arcs on from where it strikes the central body, but not through it', () => {
+  const struck = (x: number, y: number) => {
+    const { w, s, t } = duel('psion_arbiter', 'talon_interceptor');
+    const { r } = w.centralBody;
+    Object.assign(s, { x: -r - 200, y: 0 });
+    Object.assign(t, { x: x * (r + t.r + 5), y: y * (r + t.r + 5) });
+    const arcs: { x: number; y: number }[] = [];
+    w.onEvent = (e: SimEvent) => { if (e.type === 'beam' && e.arc) arcs.push(e); };
+    w.fireBeam(s, ability(s.cfg, 'primary', 'beam'), s.angle);
+    for (const a of arcs) assert.ok(Math.hypot(a.x + r, a.y) < 1e-6, 'it leaves from the surface');
+    assert.equal(arcs.length, t.crew < t.cfg.crew ? 1 : 0);
+    return arcs.length > 0;
+  };
+  assert.equal(struck(-0.9, 0.44), true, 'on the near side');
+  assert.equal(struck(0, 1), false, 'round the side');
+});
+
+test('lightning does not go through the central body from a rock either', () => {
+  const hit = (degreesRound: number) => {
+    const { w, s, t } = duel('psion_arbiter', 'talon_interceptor');
+    const { r } = w.centralBody, rock = 10;
+    Object.assign(s, { x: -r - 300, y: 0 });
+    Object.assign(w.spawnAsteroid({ r: rock, x: -r - rock - 20, y: 0, vx: 0, vy: 0 }), { hp: 99 });
+    const out = r + t.r + 5, way = toRadians(degrees(degreesRound));
+    Object.assign(t, { x: Math.cos(way) * out, y: Math.sin(way) * out });
+    // Far enough for any place round the body.
+    w.fireBeam(s, { ...ability(s.cfg, 'primary', 'beam'), chain: { jumps: 5, range: 999 } }, s.angle);
+    return t.crew < t.cfg.crew;
+  };
+  assert.deepEqual([140, 90, 0, -90, -140].map(hit), [true, false, false, false, true]);
+});
+
+test('a piercing beam does not hit a ship again with the arc from what it went through first', () => {
+  const beam = ability(byId('psion_arbiter'), 'primary', 'beam');
+  const { w, s, t } = duel('psion_arbiter', 'talon_interceptor', { aCfg: withAbility('psion_arbiter', 'primary', { pierces: true }) });
+  w.spawnAsteroid({ r: 15, x: 130, y: 400, vx: 0, vy: 0 });
+  w.fireBeam(s, ability(s.cfg, 'primary', 'beam'), s.angle);
+  assert.equal(t.crew, t.cfg.crew - beam.damage);
+});
+
+test('arcsOnTo foresees that a piercing beam does not arc to what it goes through', () => {
+  for (const second of [210, 160]) { // where the second rock is: on the beam's line, or 40 above it
+    const { w, s, t } = duel('psion_arbiter', 'talon_interceptor', { aCfg: withAbility('psion_arbiter', 'primary', { pierces: true, chain: { jumps: 5, range: 110 } }), rules: weightless });
+    Object.assign(t, { x: 270, y: 470 });
+    for (const [x, y] of [[90, 400], [second, second === 210 ? 400 : 440]]) Object.assign(w.spawnAsteroid({ r: 10, x, y, vx: 0, vy: 0 }), { hp: 99 });
+    const beam = ability(s.cfg, 'primary', 'beam'), foreseen = arcsOnTo(w, s, beam, s.angle, beam.width, t);
+    w.fireBeam(s, beam, s.angle);
+    assert.equal(t.crew < t.cfg.crew, foreseen);
+    assert.equal(foreseen, second === 160);
+  }
+});
+
+test('lightning reaches a ship that is in front of the central body', () => {
+  const { w, s, t } = duel('psion_arbiter', 'talon_interceptor');
+  const { r } = w.centralBody;
+  Object.assign(s, { x: -r - 400, y: 0 });
+  Object.assign(w.spawnAsteroid({ r: 10, x: -r - 200, y: 0, vx: 0, vy: 0 }), { hp: 99 });
+  Object.assign(t, { x: -r - 60, y: 20 });
+  w.fireBeam(s, ability(s.cfg, 'primary', 'beam'), s.angle);
+  assert.ok(t.crew < t.cfg.crew);
+});
+
+test('a sweeping beam arcs on from the central body once, not at every step', () => {
+  const { w, s, t } = duel('psion_arbiter', 'talon_interceptor', { aCfg: withAbility('psion_arbiter', 'primary', { sweepArc: degrees(10), sweepTime: 0.5 }), rules: weightless });
+  const { r } = w.centralBody;
+  Object.assign(s, { x: -r - s.r - 150, y: 0 }); t.x = 1500;
+  const rocks = Array.from({ length: 16 }, (_, i) => w.spawnAsteroid({ r: 6, x: -r - 10 - 14 * (i % 4), y: (i < 8 ? 1 : -1) * (60 + 14 * (Math.floor(i / 4) % 2)), vx: 0, vy: 0 }));
+  for (const a of rocks) a.hp = a.maxHp = 99;
+  let arcs = 0;
+  w.onEvent = (e: SimEvent) => { if (e.type === 'beam' && e.arc) arcs++; };
+  w.step([{ primary: true }]);
+  hold(w, 0.6, [{}], s, t, ...rocks);
+  assert.equal(arcs, 5);
 });
 
 test('a light wall burns a ship that flies through it and stops shots', () => {
@@ -191,12 +496,35 @@ test('a light wall burns a ship that flies through it and stops shots', () => {
   assert.equal(t.crew, crew - ability(s.cfg, 'secondary', 'channel').trail!.damage);
 });
 
+test('a beam says what it ended on, for drawing it up to that', () => {
+  const { w, s, t } = duel('ragnarok_ark', 'dominion_wedge'), beam = ability(s.cfg, 'primary', 'beam');
+  const on = (ab = beam) => { w.drainEvents(); w.fireBeam(s, ab, s.angle); return w.drainEvents().flatMap((e) => (e.type === 'beam' ? [e.on?.id] : [])); };
+  assert.deepEqual(on(), [t.id]);
+  assert.deepEqual(on({ ...beam, pierces: true }), [undefined], 'it goes on through');
+  const rock = w.spawnAsteroid({ x: (s.x + t.x) / 2, y: s.y, vx: 0, vy: 0, r: 20 });
+  rock.hp = 1e6;
+  assert.deepEqual(on(), [rock.id]);
+  rock.alive = false; t.y += 500;
+  assert.deepEqual(on(), [undefined], 'nothing there');
+});
+
+test('a held beam knows what it ends on', () => {
+  const { w, s, t } = duel('concord_explorer', 'dominion_wedge');
+  w.step([{ primary: true }]);
+  assert.equal(s.channelOn, t.id);
+  t.y += 1000;
+  w.step([{ primary: true }]);
+  assert.equal(s.channelOn, null);
+});
+
 test('a beam hit is marked as a beam, so it can sound like one', () => {
   const { w } = duel('mire_leech', 'dominion_wedge');
-  let by: unknown;
+  let by: HitBy | undefined;
   w.onEvent = (e: SimEvent) => { if (e.type === 'hit') by = e.by; };
   w.step([{ primary: true }]);
-  assert.deepEqual(by, { look: 'beam', kinetic: false });
+  const { beam, ...rest } = by!;
+  assert.deepEqual(rest, { look: 'beam', kinetic: false });
+  assert.equal(beam!.on!.id, w.ships[1].id); // (and where it went, for its sparks)
 });
 
 test('a shield or invulnerability stops a beam stealing crew or draining energy', () => {
@@ -318,7 +646,7 @@ test('a ship that jumps while laying a light wall starts a new one where it land
 
 test('a beam stops at the central body, even one that pierces', () => {
   for (const pierces of [false, true]) {
-    const { w, s, t } = duel('concord_explorer', 'dominion_wedge');
+    const { w, s, t } = duel('ragnarok_ark', 'dominion_wedge');
     s.x = -200; t.x = 200; s.y = t.y = 0; // the planet in between
     const reach = w.fireBeam(s, { ...ability(s.cfg, 'primary', 'beam'), pierces }, s.angle);
     assert.ok(Math.abs(reach - (200 - s.r - w.centralBody.r)) < 1e-6, `reached ${reach}`);
@@ -396,7 +724,7 @@ test('a klaw\'s line tugs both ships alike, and snaps when either dies', () => {
 
 test('a holo-field dodges beams by its chance', () => {
   for (const evadeChance of [0, 1]) {
-    const { w, s, t } = duel('concord_explorer', 'wraithsong_corsair');
+    const { w, s, t } = duel('ragnarok_ark', 'wraithsong_corsair');
     t.buff = { ab: { ...ability(t.cfg, 'secondary', 'buff'), evadeChance }, t: 3 };
     w.fireBeam(s, ability(s.cfg, 'primary', 'beam'), s.angle);
     assert.equal(t.crew < t.cfg.crew, evadeChance === 0, `chance ${evadeChance}`);

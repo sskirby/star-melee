@@ -4,7 +4,7 @@
   "inspiration": "Stargate (Asgard warship)",
   "role": "Transporter artillery",
   "description": "A grey warship that beams a bomb right beside its enemy, then lets them try to outrun it.",
-  "score": 25,
+  "score": 21,
   "crew": 26,
   "crewMax": 26,
   "energy": {
@@ -42,7 +42,7 @@
     "speed": 0,
     "inheritVelocity": true,
     "damage": 0,
-    "lifetime": 1.5,
+    "lifetime": 2.5,
     "radius": 6,
     "mass": 0,
     "gravity": false,

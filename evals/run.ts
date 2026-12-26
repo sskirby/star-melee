@@ -31,8 +31,10 @@ const words: Verdicts = new Map(names.map((name) => [name, { rude: nameToShow(na
 const judges = new Map([['Word list', words]]);
 const notes: string[] = [];
 
-for (const model of models) {
-  const { verdicts, tokens, problems, gaveUp } = await askAll(new Anthropic({ maxRetries: 5, timeout: 60_000 }), model, names);
+// One client for all: GitHub's sign-in token (.github/workflows/evals.yml) is good for one use.
+const client = models.length ? new Anthropic({ maxRetries: 5, timeout: 60_000 }) : null;
+for (const model of client ? models : []) {
+  const { verdicts, tokens, problems, gaveUp } = await askAll(client!, model, names);
   judges.set(model, verdicts);
   judges.set(`Word list, then ${model}`, either(words, verdicts));
   notes.push(`${model}: ${tokens.input} tokens in and ${tokens.output} out, in all.`);

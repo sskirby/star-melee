@@ -38,7 +38,7 @@ Agents are the largest cost of a PR, so use these and no more:
 The PR has to exist, because the findings go on it. Push everything, then:
 
 - Note the PR number and the commit you're reviewing
-  (`gh api repos/sskirby/kirby-melee/pulls/<number> --jq .head.sha`).
+  (`gh api 'repos/{owner}/{repo}/pulls/<number>' --jq .head.sha`; `gh` fills in the braces itself, in a checkout of the project's own repository).
 - Write the briefing for the reviewer that gets one: what the change is for, how it works, what must stay true,
   and where you'd attack it (the orders of events, ships, screen sizes or slow networks it may not have
   thought of). Give facts and places to look, not your belief that something is fine.
@@ -47,7 +47,7 @@ Reviewers and challengers run code to prove things. Each works in its own checko
 outside the repository's folder (inside it, a running `mise run serve` reloads the page of whoever is playing):
 
 ```sh
-git fetch https://github.com/sskirby/kirby-melee pull/<number>/head   # works from a fork too
+git fetch origin pull/<number>/head   # for a PR from a fork too, but origin has to be the project's own repository
 git worktree add --detach /tmp/review-<number>-<name> <sha>
 cd /tmp/review-<number>-<name> && npm ci
 E2E_PORT=<port> npx playwright test <spec>   # browser tests, on the agent's own port
@@ -110,7 +110,7 @@ Post one review on the PR, before fixing anything, with each surviving finding a
 Write it to a file outside the repository, named after the PR, and send it:
 
 ```sh
-gh api repos/sskirby/kirby-melee/pulls/<number>/reviews --input /tmp/review-<number>.json
+gh api 'repos/{owner}/{repo}/pulls/<number>/reviews' --input /tmp/review-<number>.json
 ```
 
 ```json
@@ -141,9 +141,9 @@ For each finding that stands:
 1. Write a test that reproduces it, or extend one that nearly does, and **run it to see it fail**.
 2. Fix it, and see the test pass.
 3. Reply to the comment with the commit and the test's name
-   (`gh api repos/sskirby/kirby-melee/pulls/<number>/comments/<comment id>/replies -f body=...`).
+   (`gh api 'repos/{owner}/{repo}/pulls/<number>/comments/<comment id>/replies' -f body=...`).
    For findings in the review's body, post one comment on the PR that says the same for each
-   (`gh api repos/sskirby/kirby-melee/issues/<number>/comments -f body=...`).
+   (`gh api 'repos/{owner}/{repo}/issues/<number>/comments' -f body=...`).
 
 - A mistake in prose has nothing to test: fix it and say so in the reply. If a wrong
   command or list could be checked by a test, write the test.

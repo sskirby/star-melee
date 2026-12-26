@@ -3,16 +3,19 @@
  "type": "object",
  "properties": {
   "defaultBudget": {
-   "$ref": "#/definitions/NonNegative"
+   "$ref": "#/definitions/WholeNumber"
+  },
+  "meleeBudget": {
+   "$ref": "#/definitions/WholeNumber"
   },
   "minBudget": {
-   "$ref": "#/definitions/NonNegative"
+   "$ref": "#/definitions/WholeNumber"
   },
   "maxBudget": {
-   "$ref": "#/definitions/Positive"
+   "$ref": "#/definitions/PositiveWhole"
   },
   "budgetStep": {
-   "$ref": "#/definitions/Positive"
+   "$ref": "#/definitions/PositiveWhole"
   },
   "allowDuplicates": {
    "type": "boolean"
@@ -40,6 +43,7 @@
  },
  "required": [
   "defaultBudget",
+  "meleeBudget",
   "minBudget",
   "maxBudget",
   "budgetStep",
@@ -53,17 +57,18 @@
  ],
  "additionalProperties": false,
  "definitions": {
-  "NonNegative": {
-   "type": "number",
-   "minimum": 0
-  },
-  "Positive": {
-   "type": "number",
-   "exclusiveMinimum": 0
-  },
   "WholeNumber": {
    "type": "integer",
-   "description": "How many times, where a big number costs nothing.",
+   "description": "How many times or points, where a big number costs nothing.",
+   "minimum": 0
+  },
+  "PositiveWhole": {
+   "type": "integer",
+   "description": "A whole number, at least 1.",
+   "minimum": 1
+  },
+  "NonNegative": {
+   "type": "number",
    "minimum": 0
   }
  },

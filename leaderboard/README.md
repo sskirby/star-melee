@@ -8,9 +8,12 @@ pressed, and came to the points it shows.
 | The run as it is sent | `src/sent-run.ts`, with its keys from `src/run-keys.ts` |
 | The game's side: loading the list, sending a run, and the service's address | `src/leaderboard.ts` |
 | The runs that were sent and haven't arrived | `src/unsent-runs.ts` |
+| The runs finished with no name, which wait for one | `src/held-runs.ts` |
 | The secrets with which a browser can delete the runs it sent | `src/sent-runs.ts` |
 | The service that takes runs and gives out the list, a Cloudflare Worker | `leaderboard/worker.ts` |
 | Its database, Cloudflare's D1 | `leaderboard/migrations/` |
+| The days of the daily run | `src/day.ts`, and in the game `src/daily.ts` |
+| The ships and fights it is drawn from | `leaderboard/roster.ts` |
 | Playing a run again | `src/gauntlet-replay.ts`, started by `tools/replay-run.ts` |
 | What GitHub's jobs do with the database and the replays | `tools/leaderboard.ts` |
 | Which balance version a release has | `tools/balance.ts` |
@@ -19,7 +22,8 @@ pressed, and came to the points it shows.
 
 ## How a run gets on the list
 
-1. The game sends it to the service with a name. The service stores it as `unchecked` if it could be a run, its name
+1. The game sends it to the service with a name: by itself as the run ends if the player has one, or else once they
+   type one and press the button. A run finished with no name is kept for a week, and goes once one is given on the gauntlet's menu, or as the next run starts. The service stores it as `unchecked` if it could be a run, its name
    is fit to show and it wasn't sent before. The same run under the same name gets the same answer again, as the
    first may have got lost, but is stored once. The game keeps the run in the browser until the service has answered,
    and tries again by itself, on later visits too (`src/unsent-runs.ts`). After three failed tries it shows a button
@@ -47,6 +51,24 @@ UPDATE runs SET status = 'unchecked', taken = 0, breakdowns = 0, retry_at = 0 WH
 
 A replay can't tell who pressed the keys, or how fast the game ran while they did.
 
+## The daily run
+
+`GET /runs/daily` says what everyone flies today, and gives the day's list: the best run of each name. The first to ask on a
+day has the service draw its seed, its ship (none of the last week's) and its opponents, which stay in the table `days`. So a release halfway through the day
+changes nobody's opponents, though a ship whose stats changed flies with its new ones. Each run is checked with the release it
+was played on, as any other.
+
+A day begins at 05:00 UTC, midnight in Toronto (1 AM in summer). Daily runs are sent, checked and deleted like others, but have a `day`, and are not
+on the list of all runs. As everyone has the same seed, a daily run's `seed` is only a number that tells one try from another, and the same keys are taken once a day, also after that run was erased: their hash stays until the day goes. A release from before there were daily runs can't send one.
+
+## What is kept
+
+- **Daily runs**: today's and those of the six days before (`DAYS_KEPT`). Older ones are deleted every hour.
+- **Runs that passed their check**: the best 500 of each season, and the best 500 on its newest balance version. The others are deleted 30 days
+  after they were sent, once a day.
+- **Runs that failed it**: the newest 1,000.
+- **Deleted runs**: their ship and seed (below).
+
 ## The balance version
 
 Each run on the list shows the balance version it was flown on. Runs on older versions than the game's are dimmed, and
@@ -56,7 +78,7 @@ raise it. The site's build and the job that checks runs both count it, which tak
 
 ## When something is wrong
 
-The owner hears of it from Sentry (project `kirby-melee`, environment `leaderboard`):
+The owner hears of it from Sentry (project `star-melee`, environment `leaderboard`):
 
 | Report | The check |
 |---|---|
@@ -64,16 +86,36 @@ The owner hears of it from Sentry (project `kirby-melee`, environment `leaderboa
 | Runs came to other points than they were sent with: somebody cheats, or our replay differs from the game | stays green |
 | The check itself failed | is red, and the next starts on the hour. No run is held to blame |
 | GitHub doesn't start the check, for example because the token has run out. Looked at once an hour, while runs wait | |
+| The service's timer can't start the check, delete old runs or count them. Said once an hour | |
 
 To tell the runs' faults from its own, the check also replays `tools/good-run.json`, a run that is known to be good,
 whenever a run doesn't pass. If that one doesn't pass either, the check itself has failed.
 
 Sentry keeps each kind in one issue. Resolve it when it is dealt with, and it comes back when it happens again.
 
+## How it is doing
+
+`GET /runs/health` answers in numbers, and names nobody. It is for what Sentry doesn't say: that a run only waits,
+that it failed for another reason than those above, or that old ones aren't deleted. The service's timer counts them on the hour, so asking costs next to nothing.
+A nightly health check, a scheduled task of the owner's outside this repository, reads it.
+
+| Part | What it says | Normal |
+|---|---|---|
+| `runs.at` | When the rest of `runs` was counted, in ms since 1970 | In the last hour or so |
+| `runs.waiting` | Runs not checked yet, and the seconds the oldest has waited | None, or a few minutes |
+| `runs.retrying` | The same for runs whose replay broke down | None, or up to three hours |
+| `runs.live` | Runs that went live in the last 24 hours, how many of those after a replay that broke down, and the seconds the others took: the middle one and the slowest | About a minute |
+| `runs.failed` | Runs that failed their check in the last 24 hours, by reason | None |
+| `runs.stored` | All runs by status, how many of them are daily ones, and the size of their keys in bytes | At most about 1,000 `failed`, and 500 `unchecked` |
+| `runs.overdue` | Daily runs and days that should have been deleted | 0 |
+| `cleanUp` | When the runs on no list were last deleted, and how many went | At the last midnight UTC |
+
+Runs that were deleted or taken off since count only in `stored`. Those that the owner has checked again (the SQL above) count from when they were first sent.
+
 ## A new list
 
 Raise `SEASON` in `src/sent-run.ts` when a change to the balance or the points makes new runs unfair to compare with
-old ones. Runs played on that release or a later one go on a new list. The old lists stay in the database, and the
+old ones. Runs played on that release or a later one go on a new list. The best runs of the old lists stay in the database, and the
 service still gives them out (`/runs?season=1`), but the game shows only the newest.
 
 ## Taking an entry off
@@ -85,8 +127,12 @@ shows them. In the database, that erases the run as a player's own deletion does
 
 There are no accounts. The game makes a random secret for each run it sends, keeps it in the browser, and sends it along.
 The database has only the secret's SHA-256 hash. **Delete my runs** sends the secrets, and the service erases the runs whose
-hashes match: everything but the ship and seed, which stop the same run from being sent again. Runs that are waiting or
+hashes match: everything but the ship and seed, which stop the same run from being sent again, and a daily run's day and the hash of its keys, which do the same for that. Runs that are waiting or
 failed go too, and those that haven't arrived aren't sent any more.
+
+The list gives out the first 16 characters of each run's hash (`mark`), by which the browser that has the secret knows the
+run as its own, whatever name it was sent under. It can't delete anything, and as each run has its own secret, it doesn't
+say that two runs are one player's.
 
 - The service may still give a deleted run out for up to a minute.
 - Cloudflare can bring the database back as it was on any of the last 7 days (30 on the paid plan), deleted runs too. That can't
@@ -118,7 +164,7 @@ page has a button to enable it again, and the runs that were waiting are then ch
 
 The free plan allows 100,000 requests a day, and 100,000 rows written and 5 million read. A full list is up to 200 rows, the best 100 of all and
 the best 100 on the newest balance version, so
-the service gives the same answer out again for a minute. Beyond the limits it answers with errors until midnight UTC,
+the service gives the same answer out again for a minute. A day's list reads all runs of that day, for each name's best. Beyond the limits it answers with errors until midnight UTC,
 and nothing is charged.
 
 ## Trying it locally
@@ -126,7 +172,7 @@ and nothing is charged.
 From this folder, after `npm ci`:
 
 ```sh
-npx wrangler d1 migrations apply kirby-melee-leaderboard --local
+npx wrangler d1 migrations apply star-melee-leaderboard --local
 npx wrangler dev
 ```
 

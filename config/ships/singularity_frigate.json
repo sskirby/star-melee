@@ -3,7 +3,7 @@
   "name": "Singularity Frigate",
   "inspiration": "Mass Effect (stealth frigate)",
   "role": "Gravity manipulator",
-  "description": "Fires mass-accelerator slugs and a charge that tears open a short-lived gravity well, dragging ships, rocks and slugs into it.",
+  "description": "Fires mass-accelerator slugs and a charge that tears open a short-lived black hole, which drags in ships, rocks and slugs to crash into it.",
   "score": 24,
   "crew": 20,
   "crewMax": 20,
@@ -54,7 +54,8 @@
       "strength": 4000000,
       "radius": 420,
       "duration": 3.5,
-      "softening": 40
+      "softening": 40,
+      "coreRadius": 15
     }
   },
   "ai": {

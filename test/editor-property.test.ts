@@ -4,7 +4,7 @@ import assert from 'node:assert/strict';
 import * as fc from 'fast-check';
 import { check } from './property.ts';
 import { applyTweak, diffPatch, mergePatch, tweakFor } from '../src/tweaks.ts';
-import { diffHunks, diffLines, revertHunk } from '../src/linediff.ts';
+import { diffHunks, revertHunk } from '../src/linediff.ts';
 import { jsonPathAt } from '../src/jsonpath.ts';
 import type { Json } from '../src/types.ts';
 
@@ -41,13 +41,14 @@ test('ship list: with its saved tweak it is the list as edited, and ships the ga
 test('change markers: putting back every change gives the original', () => {
   const text = fc.array(fc.constantFrom('a', 'b', 'c', '', '}'), { maxLength: 12 }).map((lines) => lines.join('\n'));
   return check(fc.tuple(text, text), ([before, after]) => {
-    const hunks = diffHunks(diffLines(before, after));
+    const hunks = diffHunks(before, after);
     assert.equal(hunks.reduceRight(revertHunk, after), before, 'all at once, from the last');
-    // As the editor's Revert buttons do it: one at a time, comparing again after each.
+    // As the editor's restore arrows do it: one at a time, comparing again after each. (That can find another change: CodeMirror's
+    // comparison is not always the shortest. Each time, more of the text from the top is as it was.)
     let text = after;
-    for (let left = hunks.length; text !== before; left--) {
-      assert.ok(left > 0, `still ${JSON.stringify(text)} after reverting each of ${hunks.length}`);
-      text = revertHunk(text, diffHunks(diffLines(before, text))[0]);
+    for (let left = before.split('\n').length + after.split('\n').length; text !== before; left--) {
+      assert.ok(left > 0, `still ${JSON.stringify(text)} after that many`);
+      text = revertHunk(text, diffHunks(before, text)[0]);
     }
   }, { runs: 2000 });
 });

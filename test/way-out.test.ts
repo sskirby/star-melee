@@ -9,7 +9,7 @@ import { angleOf, fromDegrees, normAngle, radians, turned, type Radians } from '
 import { onTheWayOut, wayOut, type LastWay } from '../src/way-out.ts';
 import { engineThrust } from '../src/sim/ships.ts';
 import { byId, config, ships, still } from './arena.ts';
-import type { ShipConfig } from '../src/types.ts';
+import type { GameConfig, ShipConfig } from '../src/types.ts';
 
 /** How long `cfg` takes to get out of the biggest black hole (its jets left out) by following the arrow, `gap` above the surface at first, circling at `vy` and diving at `dive`. */
 function secondsOut(cfg: ShipConfig, gap: number, vy: number, dive = 0): number {
@@ -46,9 +46,12 @@ test('every ship that follows the arrow gets out of the well, from the surface u
   assert.deepEqual(stuck, []);
 });
 
+/** A weaker slingshot zone than the game's, which leaves the slowest ship's engine weaker than gravity well above the surface, and no extra pull on a fall. */
+const weakZone = { ...still, centralBody: { ...still.centralBody, slingshot: { radiusMultiplier: 4.6, maxSpeedMultiplier: 4, thrustMultiplier: 2, fallMultiplier: 1 } } };
+
 /** A Dominion Wedge round a plain planet, moved to `d` out with this speed. */
-function wedge(d = 250, vx = 0, vy = 0) {
-  const w = new World(still, [byId('dominion_wedge')], { seed: 1 }), [s] = w.ships;
+function wedge(d = 250, vx = 0, vy = 0, rules: GameConfig = weakZone) {
+  const w = new World(rules, [byId('dominion_wedge')], { seed: 1 }), [s] = w.ships;
   Object.assign(s, { x: d, y: 0, vx, vy });
   return { w, s };
 }
@@ -123,6 +126,67 @@ test('an arrow that shows stays until the ship is clearly getting out, so it doe
   s.vy = Math.sqrt((vx * vx + 2 * w.GM * (1 / near - 1 / 300)) / ((300 / near) ** 2 - 1));
   assert.equal(wayOut(w, s), null);
   assert.ok(wayOut(w, s, { shown: true }));
+});
+
+test('a falling ship has the arrow if it would hit the surface, counting the harder pull on a fall', () => {
+  const pulled = (fallMultiplier: number) => ({ ...weakZone, centralBody: { ...weakZone.centralBody, slingshot: { ...weakZone.centralBody.slingshot, fallMultiplier } } });
+  let onlyPulled = 0;
+  for (let vy = 100; vy <= 500; vy += 10) {
+    const shows = [1, 3].map((fallMultiplier) => {
+      const { w, s } = wedge(300, -500, vy, pulled(fallMultiplier)), arrow = !!wayOut(w, s), crew = s.crew;
+      // What coasting comes to: the surface, or out to where the engine is stronger than gravity.
+      let gap = Infinity;
+      for (let t = 0; t < 5 && s.crew === crew && Math.hypot(s.x, s.y) < 400; t += w.dt) { w.step([{}]); gap = Math.min(gap, Math.hypot(s.x, s.y) - w.centralBody.r - s.r); }
+      if (s.crew === crew && gap < 4) return arrow; // too near the line to call
+      assert.equal(arrow, s.crew < crew, `at ${vy} across, pulled ${fallMultiplier} times as hard`);
+      return arrow;
+    });
+    if (shows[1] && !shows[0]) onlyPulled++;
+  }
+  assert.ok(onlyPulled > 0, 'the harder pull makes a difference to some');
+});
+
+test('round a body so heavy that a slow engine beats gravity only in the middle of the zone, the arrow stays on through a fall', () => {
+  for (const id of ['bastion_carrier', 'nova_ascendant', 'basilica_dreadnought']) {
+    const theme = structuredClone(rollTheme(config, 1)), size = 1.25;
+    Object.assign(theme.centralBody, { kind: 'planet', radius: config.centralBody.radius * size, mass: config.centralBody.mass * size ** 3 * 1.6 });
+    const w = new World(still, [byId(id)], { seed: 1, theme }), [s] = w.ships, { r } = w.centralBody;
+    const beats = (radii: number) => engineThrust(w, s, radii * r) > w.GM / (radii * r) ** 2;
+    assert.deepEqual([1.5, 3.5, 4.6, 6].map(beats), [false, true, false, true], `${id}: the case this is about`);
+    // Falling from rest above the zone, straight in, until the surface.
+    Object.assign(s, { x: r * 4.7, y: 0, vx: 0, vy: 0, angle: radians(0) });
+    const last: LastWay = { shown: false }, crew = s.crew;
+    for (let i = 0; i < 10 / w.dt && s.crew === crew; i++) {
+      const way = wayOut(w, s, last);
+      assert.ok(way, `${id}: no arrow ${(s.x / r).toFixed(2)} radii out`);
+      last.shown = true; last.side = way.side;
+      w.step([{}]);
+    }
+    assert.ok(s.crew < crew, 'it fell all the way');
+  }
+});
+
+test('a ship at rest has an arrow only if gravity beats its engine there or further out, whatever the body', () => {
+  const seen = { arrow: 0, none: 0 };
+  // (The last body is one round which the slowest engines only just win at the zone's edge.)
+  const themes = [...Array.from({ length: 40 }, (_, i) => rollTheme(config, i + 1)), rollTheme(withHazardLevel(config, 'low'), 597)];
+  for (const [body, theme] of themes.entries()) for (const cfg of ships) {
+    const w = new World(still, [cfg], { seed: 1, theme }), [s] = w.ships, surface = w.centralBody.r + s.r;
+    w.hazards = [];
+    /** Whether a ship at rest here sinks, engine on. */
+    const sinks = (d: number) => { const e = { x: d, y: 0, vx: 0, vy: 0 }; w.applyGravity(e); return -e.vx > engineThrust(w, s, d) * w.dt; };
+    let last = 0; // the furthest out that it does
+    for (let d = surface; d < 1200; d += 1) if (sinks(d)) last = d;
+    for (const gap of [0, 50, 180, 350]) {
+      const d = surface + gap;
+      if (gap && Math.abs(d - last) < 2) continue; // too near the line to call
+      Object.assign(s, { x: d, y: 0, vx: 0, vy: 0 });
+      const arrow = !!wayOut(w, s);
+      assert.equal(arrow, d <= last, `${cfg.id}, body ${body + 1}, ${gap} up`);
+      seen[arrow ? 'arrow' : 'none']++;
+    }
+  }
+  assert.ok(seen.arrow > 100 && seen.none > 100, JSON.stringify(seen));
 });
 
 test('the arrow points the way the ship circles, and keeps its side when it slows', () => {

@@ -7,7 +7,7 @@
 // It circles slower than anything else could out there (orbitSpeedMultiplier), so that a pilot can
 // catch it: the central body pulls it only as hard as that speed needs. An ion jet or a
 // singularity throws it about like everything else.
-// Shots and rocks pass through it.
+// Shots and rocks pass through it, but for a claw on a chain, which brings it to its ship (claw.ts).
 
 import { FULL_TURN, radians } from '../angles.ts';
 import type { World } from '../sim.ts';
@@ -22,13 +22,14 @@ const PLACES = 32;
 /** How long until the next one starts to arrive, or the first of a duel. */
 export function powerUpWait(world: World, first = false): number {
   const { firstInterval, interval } = world.game.powerUps, [least, most] = first ? firstInterval : interval;
-  return world.rng.range(least, most);
+  return world.rng.range(least, most) / (world.theme.powerUps ?? 1);
 }
 
 /** One step of the wait for a power-up, and of the one that is here. */
 export function updatePowerUps(world: World): void {
   const cfg = world.game.powerUps, { dt } = world;
   for (const p of world.powerUps) {
+    if (!p.alive || p.held) continue; // a claw has brought it home, or is about to (src/sim/claw.ts)
     easePull(world, p);
     world.integrate(p, true);
     if (p.presence === undefined) drawIn(world, p);
@@ -36,20 +37,21 @@ export function updatePowerUps(world: World): void {
       p.presence = arrived(p.presence, dt, cfg.arrivalSeconds);
     } else {
       const taker = whoTakes(world, p);
-      if (taker) { p.alive = false; take(world, p, taker); continue; }
+      if (taker) { take(world, p, taker); continue; }
       p.t -= dt;
     }
-    if (p.t <= 0 || world.arena.touching(p, world.centralBody)) {
+    if (p.t <= 0 || !world.clearOfBodies(p, p.r)) {
       p.alive = false;
       world.emit({ type: 'powerUp', phase: 'gone', x: p.x, y: p.y, color: p.what.color });
     }
   }
-  if (world.powerUps.some((p) => !p.alive)) {
-    world.powerUps = world.powerUps.filter((p) => p.alive);
+  const gone = world.powerUps.filter((p) => !p.alive);
+  if (gone.length) world.powerUps = world.powerUps.filter((p) => p.alive);
+  if (gone.some((p) => !p.sent)) {
     world.powerUpTimer = powerUpWait(world);
   }
   // (Once a ship is lost there is nothing left to fight over.)
-  if (!cfg.enabled || world.powerUps.length || world.endTimer !== null) return;
+  if (!cfg.enabled || world.powerUps.some((p) => !p.sent) || world.endTimer !== null) return;
   world.powerUpTimer -= dt;
   if (world.powerUpTimer <= 0) spawnPowerUp(world);
 }
@@ -89,7 +91,7 @@ function drawIn(world: World, p: PowerUp): void {
 }
 
 /** The velocity of a power-up that circles the central body from `at`, the way round that the ships start on. */
-function orbitVelocity(world: World, at: Point): { vx: number; vy: number } {
+export function orbitVelocity(world: World, at: Point): { vx: number; vy: number } {
   const { arena, centralBody } = world;
   const dx = arena.dx(centralBody, at), dy = arena.dy(centralBody, at), d = hypot(dx, dy);
   const v = d > 0 ? Math.sqrt(world.GM / d) * world.game.powerUps.orbitSpeedMultiplier : 0;
@@ -126,14 +128,15 @@ function rollKind(world: World): PowerUpKind | null {
   return kinds.find((k) => (roll -= k.weight) < 0) ?? kinds.findLast((k) => k.weight > 0)!;
 }
 
-/** Somewhere `distance` from the central body, about as far from every ship. */
+/** Somewhere `distance` from the central body, about as far from every ship, and not on a singularity (if there is anywhere else). */
 function fairSpot(world: World, distance: number): Point {
   const start = world.rng();
   let best: Point | null = null, least = Infinity;
+  const onWell = (at: Point) => world.wells.some((w) => w.r > 0 && world.arena.touching({ ...at, r: world.game.powerUps.radius }, w));
   for (let i = 0; i < PLACES; i++) {
     const spot = world.arena.pointFrom(world.centralBody, radians((start + i / PLACES) * FULL_TURN), distance);
     const far = world.ships.filter((s) => s.alive).map((s) => world.arena.distance(s, spot));
-    const unfair = Math.max(...far) - Math.min(...far);
+    const unfair = Math.max(...far) - Math.min(...far) + (onWell(spot) ? world.arena.width : 0);
     if (!best || unfair < least) { best = spot; least = unfair; }
   }
   return best!;
@@ -156,7 +159,9 @@ function nearestShip(world: World, p: PowerUp, counts: (s: Ship) => boolean = ()
   return near;
 }
 
-function take(world: World, p: PowerUp, s: Ship): void {
+/** The ship has it: what that does for it. */
+export function take(world: World, p: PowerUp, s: Ship): void {
+  p.alive = false;
   const { what } = p;
   // A share of its full crew, so that it is worth as much to a small ship as to a big one.
   if (what.crewShare) s.crew = Math.min(s.crewMax, s.crew + Math.max(1, Math.round(s.cfg.crew * what.crewShare)));

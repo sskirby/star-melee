@@ -17,6 +17,7 @@ export const paradox: HullBuilder = (m, k) => {
   const brass = k.plain('#b08a4a', { roughness: 0.5, metalness: 0.85 });
   const win = k.glow(m.accent, 0.95, 0.95);
   const box = k.moving(new THREE.Group());
+  box.userData.steady = true;
   g.add(box);
   k.mesh(k.rbox(0.6, 0.6, 0.62, 0.015), blue, [0, 0, 0], box);
   // Plinth: two steps, and the machinery under the floor.

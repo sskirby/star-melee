@@ -19,8 +19,9 @@
     "minDamage": 1,
     "slingshot": {
       "radiusMultiplier": 4.6,
-      "maxSpeedMultiplier": 4,
-      "thrustMultiplier": 2
+      "maxSpeedMultiplier": 6,
+      "thrustMultiplier": 6,
+      "fallMultiplier": 2
     },
     "solarFlares": {
       "interval": [6, 10],
@@ -414,10 +415,10 @@
     "pullSpeed": 400,
     "kinds": [
       { "name": "Repair crate", "weight": 1, "color": "#5fd68a", "crewShare": 0.25 },
-      { "name": "Power cell", "weight": 1, "color": "#5fa8ff", "energyShare": 1, "seconds": 8, "regenMultiplier": 2 },
-      { "name": "Shield", "weight": 1, "color": "#c9a0ff", "shieldSeconds": 5 },
-      { "name": "Double damage", "weight": 1, "color": "#ff5a4a", "seconds": 6, "damageMultiplier": 2 },
-      { "name": "Overdrive", "weight": 1, "color": "#ffc247", "seconds": 8, "thrustMultiplier": 2, "maxSpeedMultiplier": 1.5, "turnMultiplier": 1.5 }
+      { "name": "Power cell", "weight": 1, "color": "#5fa8ff", "energyShare": 1, "seconds": 16, "regenMultiplier": 2 },
+      { "name": "Shield", "weight": 1, "color": "#c9a0ff", "shieldSeconds": 10 },
+      { "name": "Double damage", "weight": 1, "color": "#ff5a4a", "seconds": 12, "damageMultiplier": 2 },
+      { "name": "Overdrive", "weight": 1, "color": "#ffc247", "seconds": 16, "thrustMultiplier": 2, "maxSpeedMultiplier": 1.5, "turnMultiplier": 1.5 }
     ]
   },
   "hazardMultipliers": {
@@ -432,7 +433,6 @@
     "asteroidDamagePerImpulse": 0.00046
   },
   "roasts": {
-    "enabled": true,
     "topSpeedFraction": 0.5,
     "centralBody": [
       "{ship} tried to land on {body} at {speed} km/s. {body} said no.",
@@ -474,11 +474,63 @@
         "x": 780,
         "y": 450,
         "angle": 210
+      },
+      {
+        "x": 780,
+        "y": -450,
+        "angle": 150
+      },
+      {
+        "x": -780,
+        "y": 450,
+        "angle": -30
       }
     ],
+    "teamStartPositions": {
+      "blue": [
+        {
+          "x": -540,
+          "y": -450,
+          "angle": 30
+        },
+        {
+          "x": -540,
+          "y": 450,
+          "angle": -30
+        },
+        {
+          "x": -900,
+          "y": 0,
+          "angle": 0
+        }
+      ],
+      "orange": [
+        {
+          "x": 540,
+          "y": 450,
+          "angle": 210
+        },
+        {
+          "x": 540,
+          "y": -450,
+          "angle": 150
+        },
+        {
+          "x": 900,
+          "y": 0,
+          "angle": 180
+        }
+      ]
+    },
     "startOrbiting": true,
     "endDelay": 2.5,
-    "replaySeconds": 10
+    "replaySeconds": 10,
+    "gate": {
+      "waitSeconds": 3,
+      "openSeconds": 1.5,
+      "topSpeedFraction": 0.5,
+      "guardSeconds": 1
+    }
   },
   "ai": {
     "aimErrorDegrees": 6,
@@ -495,19 +547,39 @@
   "render": {
     "cameraFov": 32,
     "starCount": 2400,
-    "showGravityRings": true,
     "playerColors": [
       "#4fd1ff",
-      "#ff7a59"
+      "#ff7a59",
+      "#8be36b",
+      "#ff8fd0"
+    ],
+    "teamColors": {
+      "blue": [
+        "#4fd1ff",
+        "#6f8dff",
+        "#3fe0c5",
+        "#b9d2ff"
+      ],
+      "orange": [
+        "#ff7a59",
+        "#ffc14d",
+        "#ff7fa8"
+      ]
+    },
+    "rebelColors": [
+      "#9be564",
+      "#5fd68b",
+      "#d2f59a"
     ],
     "showPlayerRings": true,
-    "showShipGauges": true,
-    "showWayOut": true,
     "startHighlightSeconds": 1.6,
     "camera": {
       "minViewHeight": 700,
+      "maxViewHeight": 1800,
       "margin": 200,
-      "followSpeed": 3
+      "followSpeed": 3,
+      "swingSpeed": 350,
+      "zoomSpeed": 0.25
     },
     "bloom": {
       "strength": 0.75,

@@ -7,6 +7,11 @@
 //    rim, lit from inside by lightning that strikes somewhere new every moment.
 //  - flakView:  a flak burst (Bastion Carrier's Flak Screen). A hot flash that
 //    blooms into a ragged puff of grey smoke, glinting with shrapnel while it hangs.
+//  - fireView:  a lick of the burning trail a hot exhaust leaves.
+//  - tearView:  a tear in spacetime. A jagged slit of starlit dark with a bright rim,
+//    in a ripple of bent space that shows how far it slows things.
+//  - foldView:  the way back from a fold (Fold Navigator's signature). A dent in space, inside a
+//    ring of light that runs out as the way closes.
 //  - Pulses:    expanding area blasts (Deflector Pulse, Shutdown Field, Effector),
 //    each with its own look: a hexagonal shield ripple, an EMP that throws arcs
 //    of lightning, or rings of turning glyphs.
@@ -23,6 +28,7 @@ import { freeMaterial, freeTree } from '../dispose.ts';
 import type { PulseLook } from '../types.ts';
 import { FULL_TURN } from '../angles.ts';
 import { rampUp, rampDown, drain, flicker } from '../curves.ts';
+import { TEAR_CLOSES } from '../sim/fields.ts';
 import { Emission } from '../emission.ts';
 
 /** Value noise and fbm, shared by the shaders below. */
@@ -65,7 +71,7 @@ export interface FieldView {
 
 /** How far out the well's glow reaches, as a share of its pull radius. */
 const WELL_EXTENT = 0.48;
-/** Event horizon radius in world units. */
+/** Event horizon radius of a well with no black hole to crash into, in world units. */
 const HORIZON = 15;
 
 const WELL_DISC = /* glsl */ `
@@ -103,9 +109,9 @@ const WELL_SHADOW = /* glsl */ `
   }
 `;
 
-export function wellView(color: THREE.ColorRepresentation, radius: number): FieldView {
+export function wellView(color: THREE.ColorRepresentation, radius: number, core = 0): FieldView {
   const extent = radius * WELL_EXTENT;
-  const horizon = { value: HORIZON / extent };
+  const horizon = { value: (core || HORIZON) / extent };
   const fade = { value: 0 };
   const time = { value: 0 };
   const g = new THREE.Group();
@@ -125,6 +131,7 @@ export function wellView(color: THREE.ColorRepresentation, radius: number): Fiel
       fade.value = Math.min(open, close);
       const s = Math.min(1, 0.35 + 0.65 * open) * (0.4 + 0.6 * close);
       g.scale.setScalar(extent * s);
+      horizon.value = (core || HORIZON) / (extent * (core ? s : 1)); // (a black hole is as big as what it stops, however small the glow)
     },
     dispose: () => freeTree(g),
   };
@@ -294,6 +301,120 @@ export function flakView(color: THREE.ColorRepresentation, radius: number, seed:
       u.fade.value = rampUp(1 - life, 0.45);
     },
     dispose: () => freeTree(g),
+  };
+}
+
+// ------------------------------------------------------------------ fire
+
+/** How much wider than the fire that burns its picture is, as its edge is ragged and fades out. */
+const FIRE_EXTENT = 1.7;
+
+const FIRE = /* glsl */ `
+  uniform vec3 color; uniform float time, fade, heat, seed;
+  varying vec2 vUv;
+  ${NOISE}
+  void main() {
+    float r = length(vUv);
+    float lick = fbm(vUv * 2.6 + vec2(seed, seed * 1.7 - time * 1.6));
+    float body = smoothstep(0.95, 0.15, r + (lick - 0.45) * 0.9);
+    vec3 c = mix(color, vec3(1.0, 0.85, 0.5), heat * body * 0.7);
+    gl_FragColor = vec4(c * (0.5 + 0.7 * lick + 0.6 * heat), body * fade);
+  }`;
+
+export function fireView(color: THREE.ColorRepresentation, radius: number, seed: number): FieldView {
+  const u = { color: { value: new THREE.Color(color) }, time: { value: 0 }, fade: { value: 0 }, heat: { value: 1 }, seed: { value: (seed % 97) * 1.37 } };
+  const size = 2 * radius * FIRE_EXTENT;
+  const mesh = new THREE.Mesh(new THREE.PlaneGeometry(size, size), shader(FIRE, u));
+  return {
+    obj: mesh,
+    update(age, life) {
+      u.time.value = age;
+      u.heat.value = rampDown(life, 0.35);
+      u.fade.value = 0.75 * rampUp(1 - life, 0.6);
+    },
+    dispose: () => freeTree(mesh),
+  };
+}
+
+// ------------------------------------------------------------------ tear
+
+/** Seconds a tear takes to rip open. */
+const TEAR_OPENS = 0.35;
+
+const TEAR = /* glsl */ `
+  uniform vec3 color; uniform float time, open, seed;
+  varying vec2 vUv;
+  ${NOISE}
+  void main() {
+    float r = length(vUv);
+    if (r > 1.0) discard;
+    float th = atan(vUv.y, vUv.x);
+    // Slow rings creep inward out to where it slows things, bent by the noise like light round a lens.
+    float bent = r + 0.10 * (fbmRound(th, 3.0, vec2(seed, time * 0.25)) - 0.5);
+    float rings = pow(0.5 + 0.5 * sin(bent * 26.0 + time * 1.5), 6.0) * smoothstep(0.15, 0.5, r) * (1.0 - smoothstep(0.8, 1.0, r));
+    float edge = exp(-sq((bent - 0.93) / 0.022));
+    // The slit: ragged along its length, and pointed at both ends.
+    float along = vUv.x / 0.74, jag = 0.16 * (fbm(vec2(vUv.x * 5.0 + seed, seed)) - 0.5) + 0.05 * (noise(vec2(vUv.x * 19.0, seed + time * 0.4)) - 0.5);
+    float halfWidth = 0.15 * open * max(0.0, 1.0 - along * along) * (0.75 + 0.5 * noise(vec2(vUv.x * 8.0 + seed, 3.0)));
+    float off = abs(vUv.y - jag) - halfWidth;
+    float inside = smoothstep(0.012, -0.012, off) * step(abs(along), 1.0);
+    float rim = exp(-max(0.0, off) * 26.0) * smoothstep(1.05, 0.7, abs(along)) * (1.0 - inside);
+    // Another sky shows through it.
+    vec2 cell = floor(vUv * 26.0), at = fract(vUv * 26.0) - 0.5;
+    float star = step(0.86, hash(cell + seed)) * smoothstep(0.35, 0.0, length(at)) * (0.6 + 0.4 * sin(time * 5.0 + hash(cell) * 40.0));
+    vec3 beyond = color * 0.30 * fbm(vUv * 5.0 + time * 0.15 + seed) + vec3(1.0) * star;
+    vec3 c = beyond * inside * 1.4 + mix(color, vec3(1.0), 0.55) * rim * 1.9 + color * (rings * 0.16 + edge * 0.55);
+    gl_FragColor = vec4(c * open, 1.0);
+  }`;
+
+/** `duration`: how long the whole of its life is, as it opens and closes in the same time however long that is. */
+export function tearView(color: THREE.ColorRepresentation, radius: number, seed: number, duration: number): FieldView {
+  const u = { color: { value: new THREE.Color(color) }, time: { value: 0 }, open: { value: 0 }, seed: { value: (seed % 97) * 1.37 } };
+  const mesh = new THREE.Mesh(new THREE.PlaneGeometry(2 * radius, 2 * radius), shader(TEAR, u));
+  mesh.rotation.z = (seed % 13) * 0.48;
+  mesh.position.z = 1;
+  return {
+    obj: mesh,
+    update(time, life) {
+      u.time.value = time;
+      u.open.value = Math.min(rampUp(life * duration, TEAR_OPENS), rampUp((1 - life) * duration, TEAR_CLOSES));
+    },
+    dispose: () => freeTree(mesh),
+  };
+}
+
+// ------------------------------------------------------------------ way back
+
+const FOLD = /* glsl */ `
+  uniform vec3 color; uniform float time, left;
+  varying vec2 vUv;
+  ${SQ}
+  void main() {
+    float r = length(vUv);
+    if (r > 1.0) discard;
+    float th = atan(vUv.x, vUv.y);
+    // Creases that turn as they sink into the middle.
+    float crease = pow(0.5 + 0.5 * sin(th * 6.0 + log(max(r, 0.02)) * 7.0 + time * 4.0), 8.0) * smoothstep(0.05, 0.3, r) * (1.0 - smoothstep(0.55, 0.8, r));
+    float core = exp(-sq(r / 0.09));
+    // The ring runs out clockwise from the top.
+    float turn = fract(th / 6.2831853);
+    float ring = exp(-sq((r - 0.88) / 0.035)) * (turn < left ? 1.0 : 0.10);
+    float tip = exp(-sq((r - 0.88) / 0.07)) * exp(-sq((turn - left) / 0.012));
+    vec3 c = color * (crease * 0.55 + ring * 1.5) + vec3(1.0) * (core * 0.9 + tip * 1.2);
+    gl_FragColor = vec4(c, 1.0);
+  }`;
+
+export function foldView(color: THREE.ColorRepresentation, radius: number): FieldView {
+  const u = { color: { value: new THREE.Color(color) }, time: { value: 0 }, left: { value: 1 } };
+  const mesh = new THREE.Mesh(new THREE.PlaneGeometry(2 * radius, 2 * radius), shader(FOLD, u));
+  mesh.position.z = 1;
+  return {
+    obj: mesh,
+    update(time, life) {
+      u.time.value = time;
+      u.left.value = 1 - life;
+    },
+    dispose: () => freeTree(mesh),
   };
 }
 

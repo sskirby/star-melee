@@ -1,0 +1,37 @@
+// What a gauntlet for one (src/modes/gauntlet.ts) and one for two (src/modes/coop.ts) have in common: fight after fight,
+// with something to choose after each win, and a list of this browser's best runs.
+
+import { resultCue } from '../fight-cues.ts';
+import type { RunRecord } from '../gauntlet.ts';
+import type { HeldAction } from '../match-flow.ts';
+import { GameMode } from './mode.ts';
+
+export abstract class RunMode extends GameMode {
+  override readonly inParts = true;
+  /** The run being flown, or whose result is on screen. */
+  abstract readonly run: { readonly over: boolean; readonly cleared: boolean } | null;
+  /** When it began: which run it is in the list of best runs. */
+  protected startedAt = 0;
+  override readonly playersChoose = true;
+
+  /** The list of best runs that the run on screen may be in, best first. */
+  abstract get itsBestRuns(): readonly RunRecord[];
+
+  /** Where the run on screen stands in that list: 0 is the best, -1 not in it. */
+  get rank(): number { return this.itsBestRuns.findIndex((r) => r.at === this.startedAt); }
+
+  /** Are runs kept in the list of best runs? Not with tweaked rules or ships: they could be made as easy as you like. */
+  get keepsRuns(): boolean { return !this.game.tweaksInUse; }
+
+  // (Its button is on the gauntlet's menu, whether for one or two.)
+  mayHold(action: HeldAction): boolean { return action === 'deleteRuns' && this.game.overlay === 'menu'; }
+  held(): void { this.game.gauntlet.deleteSent(); }
+
+  /** A fight is won: have the screen up that offers something for it. */
+  protected offer(): void {
+    const { game } = this;
+    game.state = 'between';
+    game.showUnasked('gauntlet');
+    game.playResult(resultCue([], [], true));
+  }
+}

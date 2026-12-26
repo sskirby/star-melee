@@ -31,6 +31,23 @@ function stretch(keys: number, steps: number): string {
   return bytes + String.fromCharCode(n);
 }
 
+/** Is this text just what a KeyLog writes? `readKeys` reads other texts as the same keys, by which one run could pass for several. */
+export function isKeyLog(text: string): boolean {
+  let bytes: string;
+  try { bytes = atob(text); } catch { return false; }
+  if (btoa(bytes) !== text) return false;
+  let before = -1, held = -1;
+  for (let i = 0; i < bytes.length; i++) {
+    const byte = bytes.charCodeAt(i), first = held < 0;
+    if (first) held = byte % KEYS;
+    if (byte >= 128) continue;
+    if ((byte === 0 && !first) || held === before) return false; // (a number with a zero in front, or one stretch cut in two)
+    before = held;
+    held = -1;
+  }
+  return held < 0;
+}
+
 /** The packed keys of each step, from a KeyLog's text. Throws if it isn't one, or has more than `most` steps: it may come from anyone. */
 export function readKeys(text: string, most: number): Uint8Array {
   const bytes = atob(text), stretches: [keys: number, steps: number][] = [];

@@ -41,6 +41,10 @@ export function abilityOfType<T extends AbilityType>(cfg: Pick<ShipConfig, Slot>
   return undefined;
 }
 
+/** All of the ship's abilities of `type`. */
+export const abilitiesOfType = <T extends AbilityType>(cfg: Pick<ShipConfig, Slot>, type: T): Extract<Ability, { type: T }>[] =>
+  SLOTS.flatMap((slot) => (cfg[slot]?.type === type ? [cfg[slot] as Extract<Ability, { type: T }>] : []));
+
 /** What a field of an ability of this type is for, or undefined if it has no such field. */
 export function abilityField(type: string, field: string): FieldInfo<unknown, unknown> | undefined {
   const kind = Object.hasOwn(ABILITIES, type) ? ABILITIES[type as AbilityType] : undefined;

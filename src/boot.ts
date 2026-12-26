@@ -4,12 +4,14 @@
 import { fromTweaks, loadConfig, browserReadJson, DownloadError } from './config.ts';
 import { describeProblems, type Problem } from './schema.ts';
 import { TweakStore, tweakedReadJson } from './tweaks.ts';
+import { adoptSettings } from './settings.ts';
 import { clearStarting, markStarting, neverStarted } from './starting.ts';
 import { takeRoomToReopen } from './choices.ts';
 import { NoWebGLError } from './render.ts';
 import { normalizeCode } from './net.ts';
 import { forgetInvite, invitedTo } from './online.ts';
 import { asReported, loadErrorReporting, reportError, reportPlayerProblem, setOwnShips, startTelemetry } from './telemetry.ts';
+import { stopZoom } from './screen.ts';
 import { renderFatal } from './ui.tsx';
 import { Game } from './main.ts';
 import { $ } from './element.ts';
@@ -21,11 +23,13 @@ declare global {
 }
 
 async function boot() {
+  stopZoom();
   startTelemetry(); // visitor count now; error reporting once the menu is up (src/telemetry.ts)
   // Saved config tweaks apply on top of the files in config/. ?notweaks skips them for one visit.
   const store = new TweakStore();
   const tweaksOff = new URLSearchParams(location.search).has('notweaks');
   const saved = store.load(); // once: it says what an update of the tweaks had to drop (store.warnings) only the first time
+  adoptSettings(store.settings);
   const tweaks = tweaksOff ? {} : saved;
   const tweaked = Object.keys(tweaks).length;
   if (tweaked && neverStarted()) {

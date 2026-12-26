@@ -1,6 +1,6 @@
 name: Check the live site
 
-# Plays the game at https://sskirby.github.io/kirby-melee/ (live/site.spec.ts). pages.yml calls it
+# Plays the game at https://sskirby.github.io/star-melee/ (live/site.spec.ts). pages.yml calls it
 # after each deploy; a PR that changes the check runs it on the site as it is.
 
 on:
@@ -24,8 +24,9 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 10
     steps:
-      - uses: actions/checkout@v4
-      - uses: jdx/mise-action@v2 # Node version from mise.toml
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+      - uses: jdx/mise-action@c37c93293d6b742fc901e1406b8f764f6fb19dac # v2.4.4: Node version from mise.toml
+        with: { version: 2026.12.11 }
       - run: npm ci
       - run: npx playwright install chromium --only-shell
       - run: npx playwright test --config playwright.live.config.ts

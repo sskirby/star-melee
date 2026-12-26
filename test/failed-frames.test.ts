@@ -38,6 +38,7 @@ function connect({ game }: BareGame, me: 0 | 1): string[] {
 test('a few failed frames do not stop a local match, and each error is reported once', async () => {
   const { p, k, stopped } = await running();
   k.startMatch({ ships: ['talon_interceptor', 'bastion_carrier'], humans: [true, true], seed: 1 });
+  k.startsIn = 0; // (past the countdown)
   const world = k.world!, { step } = world;
   let left = 3;
   world.step = function (inputs) { if (left-- > 0) fails()(); step.call(this, inputs); };
@@ -85,7 +86,7 @@ test('a frame that fails at the end of a team duel does not record it twice', as
   Object.assign(k.world!, { over: true, winner: 0 });
   loop(p, 9);
   assert.deepEqual(reports, ['frame test error']);
-  assert.equal(k.teamMatch!.duels.length, 1);
+  assert.equal(k.teamBattle.match!.duels.length, 1);
   assert.ok(p.shows('between'));
 });
 
@@ -101,7 +102,7 @@ test('a game that stops in an online room tells the other side goodbye', async (
 test('one failed frame ends an online match, with a message', async (t) => {
   t.mock.method(console, 'error', () => {}); // (the error is told there too)
   const { p, k, stopped } = await running(), sent = connect(p, 1);
-  k.online!.beginMatch({ seed: 1, mode: 'duel', ships: ['talon_interceptor', 'bastion_carrier'], hazards: 'normal', delayTicks: 3, hashEvery: 60 } as Parameters<NonNullable<typeof k.online>['beginMatch']>[0]);
+  k.online!.beginMatch({ seed: 1, mode: 'duel', ships: ['talon_interceptor', 'bastion_carrier'], hazards: 'normal', delayTicks: 3, hashEvery: 60, countdown: 0 } as Parameters<NonNullable<typeof k.online>['beginMatch']>[0]);
   assert.equal(k.state, 'playing');
   assert.ok(sent.includes('hello'));
   k.holdOn = () => { delete (k as Partial<typeof k>).holdOn; fails()(); }; // part of a frame that no other check covers
@@ -109,4 +110,29 @@ test('one failed frame ends an online match, with a message', async (t) => {
   assert.equal(p.text('toast'), 'Something went wrong in the online game, so it ended.');
   assert.ok(p.shows('menu'));
   assert.deepEqual([k.online, stopped], [null, []]);
+});
+
+test('a game that stops while the config editor is on its way says so at once, and the editor stays away', async () => {
+  const { p, k, stopped } = await running(), editor = k.editor!;
+  let come!: () => void;
+  k.editor = undefined;
+  k.loadEditor = () => new Promise((resolve) => { come = () => resolve({ ConfigEditor: function () { return editor; } } as never); });
+  k.openEditor();
+  k.tick = k.ui.render = fails(); // (drawing the UI, too)
+  loop(p, 1000);
+  assert.deepEqual([goesOn, stopped], [false, ['frame test error']]);
+  come();
+  await new Promise((r) => setImmediate(r));
+  assert.deepEqual([k.editor, k.overlay, editor.edits.current], [editor, 'menu', null]);
+});
+
+test('a frame that began before the game last looked at the clock does no harm to the camera', async () => {
+  // (As the first one often does: the browser gives the time the frame began, and the game's clock starts while it runs.)
+  const { p, k } = await running();
+  k.setRendering(true);
+  loop(p, 1, -5);
+  loop(p, 10);
+  const { x, y, h } = k.renderer.view;
+  assert.ok([x, y, h].every(Number.isFinite), `the camera is at ${x}, ${y}, ${h} high`);
+  assert.deepEqual(reports, []);
 });

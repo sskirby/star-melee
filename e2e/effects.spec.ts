@@ -6,7 +6,7 @@ import { plainPictures } from './fakes/painter.ts';
 // Tiny: nothing is looked at, and software GL pays per pixel. (The shaders are still compiled.)
 test.use({ viewport: { width: 320, height: 200 } });
 
-test('every ability, status, hazard and power-up is drawn without an error', async ({ page }) => {
+test('every ability, status, hazard, power-up and gate is drawn without an error', async ({ page }) => {
   // A shader that fails to compile is only a console error in three.js.
   const errors: string[] = [];
   page.on('console', (m) => { if (m.type() === 'error') errors.push(m.text()); });
@@ -50,6 +50,8 @@ test('every ability, status, hazard and power-up is drawn without an error', asy
       bodies.add(w.theme.centralBody.kind);
       for (const h of w.hazards) for (const phase of ['warning', 'firing'] as const) { Object.assign(h, { phase, t: 2, duration: 2, front: w.centralBody.r + 100 }); draw(); }
     };
+    // The first ship has everything the gauntlet's upgrades can build in (its fire is lit as it thrusts).
+    Object.assign(k.config.ships[0], { gear: Object.assign({}, ...k.config.gauntlet.upgrades.map((u) => u.fit)) });
     // Every ship with each of its abilities, in one match, as building a hull takes most of the time.
     for (let i = 0; i < ids.length; i += 2) for (const slot of ['primary', 'secondary'] as const) {
       if (slot === 'primary') match(i, i + 1);
@@ -72,12 +74,13 @@ test('every ability, status, hazard and power-up is drawn without an error', asy
       play(0.05);
       draw();
     }
-    // A manoeuvre that turns the ship, which only a mod's does.
+    // A manoeuvre that turns the ship, which only a mod's does, and leaves a tear, which only a signature of the campaign does.
     const turner = ids.findIndex((_, i) => k.config.ships[i].secondary?.type === 'maneuver');
     match(turner, 1);
     const [pilot] = k.world!.ships;
-    pilot.cfg = { ...pilot.cfg, secondary: { ...pilot.cfg.secondary, rotate: 90 } as typeof pilot.cfg.secondary };
+    pilot.cfg = { ...pilot.cfg, secondary: { ...pilot.cfg.secondary, rotate: 90, tear: { radius: 100, duration: 5, most: 1, pace: 0.5, color: '#a98bff' } } as typeof pilot.cfg.secondary };
     k.world!.useAbility(pilot, 'secondary');
+    k.world!.zones.push({ ...k.world!.zones[0], id: k.world!.nextId++, look: 'fold' }); // the way back that another leaves
     draw();
     for (let seed = 100; bodies.size < 3 && seed < 600; seed++) match(0, seed);
     const w = k.world!, [a, b] = w.ships;
@@ -85,11 +88,14 @@ test('every ability, status, hazard and power-up is drawn without an error', asy
     b.status.shutdown = 2;
     a.boost = { what: w.game.powerUps.kinds[0], t: 5, duration: 5 };
     w.powerUpTimer = 0;
+    w.gates.push({ id: w.nextId++, kind: 'gate', player: 0, x: a.x + 300, y: a.y, r: 60, t: 0.5 });
     play(0.05);
     draw();
-    return { bodies: [...bodies].sort(), looks: [...looks.keys()], undrawn: [...looks].filter(([, drawn]) => !drawn).map(([name]) => name), unused: ids.length * 2 - used.size, programs: gl.info.programs!.length };
+    const gate = !!k.renderer.views.get(w.gates[0].id)?.obj.visible;
+    return { gate, bodies: [...bodies].sort(), looks: [...looks.keys()], undrawn: [...looks].filter(([, drawn]) => !drawn).map(([name]) => name), unused: ids.length * 2 - used.size, programs: gl.info.programs!.length };
   });
   expect(seen.bodies).toEqual(['blackHole', 'planet', 'star']);
+  expect(seen.gate).toBe(true);
   expect(seen.unused).toBe(0);
   expect(seen.looks).toContain('drone decoy of red_marlin');
   expect(seen.undrawn).toEqual([]);

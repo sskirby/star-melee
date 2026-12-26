@@ -1,17 +1,17 @@
 // What a recording of a fight holds, and which part of it a replay shows (src/replay.ts).
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { config, still, byId } from './arena.ts';
+import { config, still, byId, seated } from './arena.ts';
 import { AIPilot } from '../src/ai.ts';
 import { hashWorld, loadWorld, saveWorld, type WorldState } from '../src/netstate.ts';
 import { Recording, Replay } from '../src/replay.ts';
 import { World } from '../src/sim.ts';
-import type { Skill } from '../src/skill.ts';
+import type { Seat } from '../src/seats.ts';
 
 /** A fight in which player 1 thrusts for `seconds` and then player 2's ship is lost. */
 function fight(seconds: number) {
-  const setup = { game: still, ships: [byId('bastion_carrier'), byId('talon_interceptor')], humans: [true, true], options: {} };
-  const world = new World(still, setup.ships, { seed: 2 });
+  const setup = { game: still, seats: seated([byId('bastion_carrier'), byId('talon_interceptor')], { humans: [true, true] }), options: {} };
+  const world = new World(still, setup.seats, { seed: 2 });
   const recording = new Recording(setup, world);
   const step = () => { const keys = [{ thrust: true }, {}]; recording.addInputs(keys); world.step(keys); };
   for (let i = 0; i < Math.round(seconds / world.dt); i++) step();
@@ -64,19 +64,22 @@ test('going to another moment is unheard and leaves no events, and is where it w
 });
 
 test('what a computer pilot carries from step to step is all in its memory, which leads a long fight the same way', () => {
-  const setup = { game: config, ships: [byId('talon_interceptor'), byId('bastion_carrier')], humans: [false, false], skills: ['easy', 'easy'] as Skill[], options: {} };
-  const world = new World(config, setup.ships, { seed: 3 });
+  // (With a second ship each, which their pilots take over: the first one's has a gun that points backwards.)
+  const seats: Seat[] = [{ ship: byId('talon_interceptor'), skill: 'easy', reserves: [byId('ravager_hulk')] }, { ship: byId('bastion_carrier'), skill: 'easy', reserves: [byId('talon_interceptor')] }];
+  const setup = { game: config, seats, options: {} };
+  const world = new World(config, seats, { seed: 3 });
   const pilots = world.ships.map((s) => new AIPilot(world, s, 'easy'));
   const recording = new Recording(setup, world);
   const fields = () => Object.fromEntries(Object.entries(pilots[0]).filter(([, v]) => typeof v !== 'object' || v === pilots[0].decision).map(([k, v]) => [k, JSON.stringify(v)]));
   const first = fields(), changed = new Set<string>(), hashes: number[] = [];
-  while (!world.over && hashes.length < 60 / world.dt) {
+  while (!world.over && hashes.length < 90 / world.dt) {
     const inputs = pilots.map((p) => p.update());
     recording.addInputs(inputs);
     world.step(inputs);
     hashes.push(hashWorld(world));
     for (const [k, v] of Object.entries(fields())) if (v !== first[k]) changed.add(k);
   }
+  assert.ok(world.ships.some((s) => s.nth === 1), 'a second ship came');
   assert.deepEqual([...changed].sort(), Object.keys(pilots[0].memory()).sort());
   const replay = new Replay(recording);
   replay.seek(1);

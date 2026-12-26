@@ -1,9 +1,10 @@
+import { seated } from './arena.ts';
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { loadConfig } from '../src/config.ts';
 import { World } from '../src/sim.ts';
 import { AIPilot } from '../src/ai.ts';
-import { drawTeam, teamScore, TeamMatch, checkTeam, checkDuelResult, teamFits } from '../src/teams.ts';
+import { drawTeam, redrawTeam, teamScore, TeamMatch, checkTeam, checkDuelResult, teamFits } from '../src/teams.ts';
 import { makeRng } from '../src/util.ts';
 import { cpuTime, readJson, shipById } from './helpers.ts';
 import type { Slot } from '../src/types.ts';
@@ -55,6 +56,44 @@ test('a team just within the slack counts, with decimal scores too', () => {
   assert.deepEqual([...drawn].sort(), ['a', 'b']);
 });
 
+test('the ships kept stay in their places while the others are drawn anew', () => {
+  const team = drawTeam(ships, 100, rules, makeRng(3)), others = new Set<string>();
+  for (let seed = 0; seed < 100; seed++) {
+    const next = redrawTeam(ships, 100, rules, { team, kept: [1, 3] }, makeRng(seed));
+    assert.deepEqual([next.kept, next.team[1], next.team[3]], [[1, 3], team[1], team[3]]);
+    assert.ok(teamFits(next.team, 100, ships, rules) && 100 - teamScore(next.team, byId) < 14, `${next.team}`);
+    others.add(next.team[0]);
+  }
+  assert.ok(others.size > 10, `${others.size} ships came first`);
+  // The last one, too, for which dearer ships before it may leave no room: a draw without those counts.
+  const long = ['iron_swarm', 'veiled_crescent', 'paradox_box', 'scrap_krusha', 'tomb_scythe'];
+  for (let seed = 0; seed < 300; seed++) assert.deepEqual(redrawTeam(ships, 100, rules, { team: long, kept: [4] }, makeRng(seed)).kept, [4], `seed ${seed}`);
+});
+
+test('a budget too small for the ships kept lets go of the last of them', () => {
+  const team = ['talon_interceptor', 'red_marlin', 'basilica_dreadnought'], [first, second] = team.map((id) => byId(id).score);
+  const next = redrawTeam(ships, first + second, rules, { team, kept: [0, 1, 2] }, makeRng(1));
+  assert.deepEqual(next, { team: team.slice(0, 2), kept: [0, 1] });
+  assert.deepEqual(redrawTeam(ships, 5, rules, { team, kept: [0] }, makeRng(1)).kept, [], 'nor the only one');
+  assert.deepEqual(redrawTeam(ships.filter((s) => s.id !== team[0]), 60, rules, { team, kept: [0] }, makeRng(1)).kept, [], 'nor one that is no longer there');
+  const left = redrawTeam(ships.filter((s) => s.id !== team[0]), 60, rules, { team, kept: [0, 1] }, makeRng(1));
+  assert.deepEqual(left.kept.map((at) => left.team[at]), [team[1]], '...but the others stay');
+});
+
+test('decimal scores that just fit are not let go for how they add up', () => {
+  const scores = { a: 2.6, b: 0.6, c: 2.8 }, all = Object.entries(scores).map(([id, score]) => ({ id, score })), team = ['a', 'b', 'c', 'a', 'b', 'c'];
+  const three = { ...rules, duplicateGap: 2 };
+  assert.ok(teamFits(team, 12, all, three));
+  assert.deepEqual(redrawTeam(all, 12, three, { team, kept: [0, 1, 3, 5] }, makeRng(0)), { team, kept: [0, 1, 3, 5] });
+});
+
+test('letting go of many ships at once takes no longer than a few draws', () => {
+  const many = Array.from({ length: 120 }, (_, i) => ({ id: `s${i}`, score: 4 })), endless = { ...rules, drawAttempts: 1000 };
+  const team = many.slice(0, 64).map((s) => s.id), kept = team.map((_, at) => at), began = cpuTime();
+  assert.equal(redrawTeam(many, 20, endless, { team, kept }, makeRng(1)).kept.length, 5);
+  assert.ok(cpuTime() - began < 300); // (over 600 ms, a round of draws for each)
+});
+
 test('draws are random but repeatable from a seed', () => {
   const a = drawTeam(ships, 100, rules, makeRng(1));
   const b = drawTeam(ships, 100, rules, makeRng(1));
@@ -94,13 +133,13 @@ test('duplicates only when allowed, and spaced out by duplicateGap', () => {
 
 test('the survivor keeps its damage and faces the next ship', () => {
   const m = new TeamMatch([['a1', 'a2'], ['b1', 'b2', 'b3']], rules);
-  assert.deepEqual(m.nextDuel(), { ids: ['a1', 'b1'], crew: [null, null], energy: [null, null] });
+  assert.deepEqual(m.nextDuel(), [{ id: 'a1', crew: null, energy: null }, { id: 'b1', crew: null, energy: null }]);
   assert.equal(m.record({ crew: [5, 0] }).winner, 0);
-  assert.deepEqual(m.nextDuel().ids, ['a1', 'b2']);
-  assert.deepEqual(m.nextDuel().crew, [5, null]);
+  assert.deepEqual(m.nextDuel().map((s) => s.id), ['a1', 'b2']);
+  assert.deepEqual(m.nextDuel().map((s) => s.crew), [5, null]);
   m.record({ crew: [0, 3] });
-  assert.deepEqual(m.nextDuel().ids, ['a2', 'b2']);
-  assert.deepEqual(m.nextDuel().crew, [null, 3]);
+  assert.deepEqual(m.nextDuel().map((s) => s.id), ['a2', 'b2']);
+  assert.deepEqual(m.nextDuel().map((s) => s.crew), [null, 3]);
   assert.equal(m.over, false);
   assert.equal(m.remaining(0), 1);
   m.record({ crew: [0, 2] });
@@ -112,7 +151,7 @@ test('the survivor keeps its damage and faces the next ship', () => {
 test('mutual destruction brings in both next ships, and can draw the battle', () => {
   const m = new TeamMatch([['a1', 'a2'], ['b1', 'b2']], rules);
   assert.equal(m.record({ crew: [0, 0] }).winner, -1);
-  assert.deepEqual(m.nextDuel().ids, ['a2', 'b2']);
+  assert.deepEqual(m.nextDuel().map((s) => s.id), ['a2', 'b2']);
   m.record({ crew: [0, 0] });
   assert.equal(m.over, true);
   assert.equal(m.winner, -1);
@@ -121,21 +160,21 @@ test('mutual destruction brings in both next ships, and can draw the battle', ()
 test('survivorKeepsCrew false heals the survivor; survivorKeepsEnergy carries energy', () => {
   const healed = new TeamMatch([['a'], ['b1', 'b2']], { ...rules, survivorKeepsCrew: false });
   healed.record({ crew: [4, 0], energy: [3, 0] });
-  assert.deepEqual(healed.nextDuel().crew, [null, null]);
-  assert.deepEqual(healed.nextDuel().energy, [null, null]);
+  assert.deepEqual(healed.nextDuel().map((s) => s.crew), [null, null]);
+  assert.deepEqual(healed.nextDuel().map((s) => s.energy), [null, null]);
   const drained = new TeamMatch([['a'], ['b1', 'b2']], { ...rules, survivorKeepsEnergy: true });
   drained.record({ crew: [4, 0], energy: [3, 0] });
-  assert.deepEqual(drained.nextDuel().energy, [3, null]);
+  assert.deepEqual(drained.nextDuel().map((s) => s.energy), [3, null]);
 });
 
 test('a world can start ships with carried-over crew and energy', () => {
-  const w = new World(quiet, [ships[0], ships[1]], { seed: 1, crew: [3, null], energy: [1, null] });
+  const w = new World(quiet, seated([ships[0], ships[1]], { crew: [3, null], energy: [1, null] }), { seed: 1 });
   assert.equal(w.ships[0].crew, 3);
   assert.equal(w.ships[0].energy, 1);
   assert.equal(w.ships[1].crew, ships[1].crew);
   assert.equal(w.ships[1].energy, ships[1].energy.max);
   // A mod's or another player's odd numbers are held to what the ship can have.
-  const odd = new World(quiet, [ships[0], ships[1]], { seed: 1, crew: [0, 999], energy: [-5, 999] });
+  const odd = new World(quiet, seated([ships[0], ships[1]], { crew: [0, 999], energy: [-5, 999] }), { seed: 1 });
   assert.deepEqual(odd.ships.map((s) => s.crew), [1, ships[1].crewMax ?? ships[1].crew]);
   assert.deepEqual(odd.ships.map((s) => s.energy), [0, ships[1].energy.max]);
 });
@@ -146,14 +185,14 @@ test('a whole AI team battle runs to the end', () => {
   const m = new TeamMatch(teams, rules);
   /** Fights the next duel until it is over. Two pilots can circle each other for ever, so it starts again from another seed if they do. */
   const fight = () => {
-    const { ids, crew, energy } = m.nextDuel();
+    const seats = m.nextDuel().map(({ id, crew, energy }) => ({ ship: byId(id), crew, energy }));
     for (let seed = 100 + m.duels.length; seed < 1000; seed += 100) {
-      const w = new World(quiet, ids.map(byId), { seed, crew, energy });
+      const w = new World(quiet, seats, { seed });
       const pilots = w.ships.map((s) => new AIPilot(w, s));
       for (let i = 0; i < 180 / w.dt && !w.over; i++) { w.step(pilots.map((p) => p.update())); w.events.length = 0; }
       if (w.over) return w;
     }
-    throw new Error(`${ids.join(' vs ')} never finishes`);
+    throw new Error(`${seats.map((s) => s.ship.id).join(' vs ')} never finishes`);
   };
   while (!m.over) {
     const w = fight();

@@ -70,7 +70,7 @@ export const smooth = (e0: number, e1: number, x: number) => { const t = Math.mi
 /** One texture (or part of one) to make. */
 export type TextureJob =
   | { kind: 'planet'; spec: PlanetSpec; seed: number; face: number; size: number }
-  | { kind: 'sky'; sky: SkySpec; y0: number; y1: number }
+  | { kind: 'sky'; sky: SkySpec; y0: number; y1: number; /** The whole picture's, if not SKY_H. */ height?: number }
   | { kind: 'galaxy'; galaxy: GalaxySpec }
   | { kind: 'plating'; plating: PlatingKind }
   | { kind: 'skin'; skin: SkinKind }
@@ -89,7 +89,7 @@ export type JobReply = { id: number; result: AnyResult } | { id: number; error: 
 export function runHere(job: TextureJob): AnyResult {
   switch (job.kind) {
     case 'planet': return planetPixels(job.spec, job.seed, job.face, job.size);
-    case 'sky': return skyPixels(job.sky, job.y0, job.y1);
+    case 'sky': return skyPixels(job.sky, job.y0, job.y1, job.height);
     case 'galaxy': return galaxyPixels(job.galaxy);
     case 'plating': return platingPixels(job.plating);
     case 'skin': return skinPixels(job.skin);

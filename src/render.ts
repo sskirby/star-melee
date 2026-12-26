@@ -12,22 +12,24 @@ import { Pass } from 'three/addons/postprocessing/Pass.js';
 import { UnrealBloomPass } from 'three/addons/postprocessing/UnrealBloomPass.js';
 import { OutputPass } from 'three/addons/postprocessing/OutputPass.js';
 import { RoomEnvironment } from 'three/addons/environments/RoomEnvironment.js';
-import { cameraShakes } from './camera-shake.ts';
+import { lowDetail, settings } from './settings.ts';
 import { prepareSurfaces, type ShipModel } from './models.ts';
 import { prepareRocks, type Rock } from './rocks.ts';
 import { jobsInFlight } from './texture-jobs.ts';
 import { forgetKept, freeMaterial, freeTree, keepShadersOf, markShared } from './dispose.ts';
 import { Explosions, preparePuffs } from './explosions.ts';
 import { BetweenSteps } from './between-steps.ts';
+import type { Drift } from './foresight.ts';
 import { ParticlePool, type Particle } from './particle-pool.ts';
 import { AbilityFx } from './fx/auras.ts';
 import { Pulses } from './fx/fields.ts';
 import { RockChunks } from './fx/rock-chunks.ts';
 import { Ground } from './fx/ground.ts';
 import { instantBeam, type FxHost } from './fx/beams.ts';
+import { hullAlong } from './fx/hull-line.ts';
 import { ShipYard } from './ship-yard.ts';
 import type { RockLook } from './views/view.ts';
-import { builtFrom, drawables, makeView, rockLook, hot, STATUS_COLORS, type Drawable, type EntityView, type AsteroidView, type ShipView } from './views/index.ts';
+import { builtFrom, drawables, makeView, rockLook, hot, STATUS_COLORS, type Drawable, type EntityView, AsteroidView, type ShipView } from './views/index.ts';
 import { CentralBodyView } from './views/central-body.ts';
 import { EMPTY_SPACE } from './skygen.ts';
 import { skyDrift, SkyView } from './views/sky.ts';
@@ -36,10 +38,13 @@ import { rollTheme, type Theme } from './theme.ts';
 import { makeRng, type Rng } from './util.ts';
 import { Arena } from './arena.ts';
 import { abilityOfType } from './abilities/index.ts';
-import { edgeSpot, follow, followWorld, maxViewHeight, screenSpots, type Spot } from './framing.ts';
+import { follow, followWorld, heldBy, isCrowd, maxViewHeight, OwnView, screenSpots, wayOut, type Spot, type View } from './framing.ts';
 import { FULL_TURN, fromDegrees } from './angles.ts';
-import type { PowerUp, Ship, SimEvent, World } from './sim.ts';
-import type { CameraConfig, Color, GameConfig, QualityConfig } from './types.ts';
+import { fightColors } from './sides.ts';
+import { towerOf } from './sim/tug.ts';
+import type { Ship, SimEvent, World } from './sim.ts';
+import type { BeamLine, HitBy, Point } from './entities.ts';
+import type { CameraConfig, Color, GameConfig, PowerUpKind, QualityConfig } from './types.ts';
 import { rampUp } from './curves.ts';
 import { ShaderGate } from './shader-gate.ts';
 
@@ -58,6 +63,18 @@ function openGpu(canvas: HTMLCanvasElement): THREE.WebGLRenderer {
   }
 }
 
+/** Light a scene as the arena is. (How much the environment map adds, too: the map itself is the renderer's.) */
+export function addLights(scene: THREE.Scene): void {
+  scene.add(new THREE.HemisphereLight('#9fb4ff', '#1a1020', 0.45));
+  const sun = new THREE.DirectionalLight('#fff1dc', 1.7);
+  sun.position.set(-1, 1.2, 2);
+  scene.add(sun);
+  const rim = new THREE.DirectionalLight('#6fa8ff', 0.7);
+  rim.position.set(1.2, -1, 0.6);
+  scene.add(rim);
+  scene.environmentIntensity = 0.25;
+}
+
 /** A short-lived mesh (beam, flash, ring); `update` gets 0..1 through its life. */
 interface Effect { obj: THREE.Object3D; t: number; duration: number; update: (k: number) => void; dispose?: () => void }
 
@@ -70,12 +87,11 @@ const PARTICLE_REACH = 9;
 /**
  * How to draw on this device: game.json render.quality.low on phones and
  * tablets, whose GPUs can't fill a high-density screen through bloom and
- * multisampling at a steady frame rate, and .high elsewhere (or whichever one there is). ?quality=low or
- * ?quality=high in the address forces either.
+ * multisampling at a steady frame rate, and .high elsewhere (or whichever one there is), unless the player's
+ * settings say which (src/settings.ts).
  */
 function drawSettings(game: GameConfig): QualityConfig & { lowPower: boolean } {
-  const q = new URLSearchParams(location.search).get('quality');
-  const lowPower = q ? q === 'low' : window.matchMedia('(pointer: coarse)').matches;
+  const lowPower = lowDetail();
   const { low, high } = game.render.quality;
   return { lowPower, ...(lowPower ? low ?? high : high ?? low)! };
 }
@@ -110,11 +126,28 @@ export class Renderer {
   camera: THREE.PerspectiveCamera;
   bgCamera: THREE.PerspectiveCamera;
   /** Camera center and visible height, eased each frame. */
-  view: { x: number; y: number; h: number };
+  view: View;
+  /** The view of everyone in the fight, and what a player in a crowd sees of it: `view` is one of the two. */
+  private everyone: View;
+  private own = new OwnView();
   shake = 0;
   revealCloaked: ReadonlySet<number> = new Set();
-  /** The ships flown from this screen: an ability refused for want of energy shows on these. */
-  ownShips: ReadonlySet<number> = new Set();
+  /** The players flying from this screen: an ability refused for want of energy shows on their ships. */
+  ownSeats: ReadonlySet<number> = new Set();
+  /** The one whose ship stays in view, if a single player flies from this screen. */
+  followed: number | null = null;
+  /** The players that people fly (see ViewHost). */
+  people: ReadonlySet<number> = new Set();
+  /** The one of them who is gone, if any (see ViewHost). */
+  wingman: number | null = null;
+  /** The players whose ships are pointed out among the others, if any (see ViewHost). */
+  pointedOut: ReadonlySet<number> | null = null;
+  /** What the countdown adds to the fight's clock (see ViewHost). */
+  waited = 0;
+  /** The fight being drawn, and each player's colour in it. */
+  private fight?: World;
+  colors: readonly Color[] = [];
+  get teamed(): boolean { return !!this.fight?.teamed; }
   /** Those of them being steered (see ViewHost). */
   steered: ReadonlySet<number> = new Set();
   /** Where the camera is for the middle copy of the arena, while the copies are drawn. */
@@ -127,7 +160,7 @@ export class Renderer {
   /** Builds new shaders ahead of the frame that draws them. */
   shaders: ShaderGate;
   bloomPass: UnrealBloomPass;
-  /** Drawing with game.json render.quality.low (a phone or tablet). */
+  /** Drawing with game.json render.quality.low (a phone or tablet, or by the player's settings). */
   lowPower: boolean;
   /** What sparks and wreckage bounce off: the central body. */
   ground: Ground;
@@ -196,7 +229,7 @@ export class Renderer {
     this.camera = new THREE.PerspectiveCamera(fov, this.arena.width / this.arena.height, 10, 20000);
     this.bgCamera = new THREE.PerspectiveCamera(fov, this.arena.width / this.arena.height, 10, 20000);
     this.bgCamera.position.set(0, 0, 1000);
-    this.view = { x: 0, y: 0, h: this.arena.height };
+    this.view = this.everyone = { x: 0, y: 0, h: this.arena.height };
     this.scene.add(this.root);
     // drawScenes draws the scene several times a frame with nothing in it
     // moving in between, so it places everything itself, once.
@@ -204,16 +237,9 @@ export class Renderer {
 
     // Lighting: a warm key "sun", a cool rim from the opposite side, soft fill,
     // and a studio environment map so metal hulls catch highlights.
-    this.scene.add(new THREE.HemisphereLight('#9fb4ff', '#1a1020', 0.45));
-    const sun = new THREE.DirectionalLight('#fff1dc', 1.7);
-    sun.position.set(-1, 1.2, 2);
-    this.scene.add(sun);
-    const rim = new THREE.DirectionalLight('#6fa8ff', 0.7);
-    rim.position.set(1.2, -1, 0.6);
-    this.scene.add(rim);
+    addLights(this.scene);
     // The environment map itself is built at the first drawn frame (see prepare).
     this.scene.environment = gpu?.environment ?? null;
-    this.scene.environmentIntensity = 0.25;
 
     const { bloom } = game.render;
     this.lowPower = draw.lowPower;
@@ -282,6 +308,11 @@ export class Renderer {
     const w = window.innerWidth, h = window.innerHeight;
     this.followDensity();
     this.gl.setSize(w, h);
+    this.sizeView(w, h);
+  }
+
+  /** Draw pictures of this many CSS pixels. */
+  protected sizeView(w: number, h: number): void {
     this.composer.setPixelRatio(this.gl.getPixelRatio());
     this.composer.setSize(w, h);
     this.aspect = w / h;
@@ -290,11 +321,14 @@ export class Renderer {
     this.bgCamera.updateProjectionMatrix();
   }
 
+  /** The height of what it is shown in, in CSS pixels, which the size of the stars goes by. */
+  get windowHeight(): number { return window.innerHeight; }
+
   /** Draw as finely as the screen shows (up to the quality's limit): it changes with the browser's zoom, or when the window moves to another screen. */
   followDensity(): void {
     const density = window.devicePixelRatio, ratio = Math.min(density, this.maxPixelRatio);
     if (ratio !== this.gl.getPixelRatio()) this.gl.setPixelRatio(ratio);
-    this.sky?.setWindow(ratio, window.innerHeight);
+    this.sky?.setWindow(ratio, this.windowHeight);
     // A new screen can come without a resize. The query matches only this density, so each change needs a new one.
     this.densityChange?.removeEventListener('change', this.onResize);
     this.densityChange = window.matchMedia(`(resolution: ${density}dppx)`);
@@ -318,18 +352,43 @@ export class Renderer {
     return screenSpots(this.arena, this.view, window.innerWidth, window.innerHeight, ships);
   }
 
-  /** Where to point from the edge of the screen to a power-up that is out of view (edgeSpot in src/framing.ts). */
-  powerUpPointer(p: PowerUp): ReturnType<typeof edgeSpot> { return edgeSpot(this.arena, this.view, window.innerWidth, window.innerHeight, p); }
+  /** Where the ship is on the screen as last drawn. Null before it has been, and when it is out of view. */
+  spotOf(ship: Ship): Spot | null {
+    const view = this.shipView(ship.id);
+    return (view && screenSpots(this.arena, this.view, window.innerWidth, window.innerHeight, [{ x: view.obj.position.x, y: view.obj.position.y, r: view.reach }])[0]) ?? null;
+  }
+
+  /** What is out of view and pointed to from the edge of the screen, and which way it is: a power-up, one that was sent before others, the transport that is furthest on its way (unless another is in view), and each ship (`player`), unless it is cloaked, or lost. */
+  outOfView(world: World): { player?: number; what?: PowerUpKind; transport?: Color; wayOut?: number; wreck?: Color; goal?: number; way: Point }[] {
+    const pointed: { player?: number; what?: PowerUpKind; transport?: Color; wayOut?: number; wreck?: Color; goal?: number; thing: Point & { r: number } }[] = world.powerUps.toSorted((a, b) => Number(!!b.sent) - Number(!!a.sent)).map((thing) => ({ what: thing.what, thing }));
+    for (const s of world.ships) if (s.alive && (s.cloak <= 0 || this.revealCloaked.has(s.id))) pointed.push({ player: s.player, thing: s });
+    const out = (thing: Point & { r: number }) => wayOut(this.arena, this.view, window.innerWidth, window.innerHeight, thing);
+    const [lead] = world.transports.toSorted((a, b) => b.gone - a.gone);
+    if (lead && world.transports.every(out)) pointed.push({ transport: lead.spec.color, thing: lead });
+    for (const h of world.endTimer === null ? world.hulks : []) {
+      const tower = towerOf(world, h), ours = tower && !this.ownSeats.has(tower.player) ? undefined : tower;
+      if (!ours) pointed.push({ wreck: h.spec.color, thing: h });
+      // (Whoever tows it is shown the way to go, unless that is out.)
+      else if (world.leaving !== ours.side) for (const g of world.gates) if (g.goal && world.sides[g.player] === ours.side) pointed.push({ goal: g.player, thing: g });
+    }
+    for (const g of world.gates) if (g.exit && world.endTimer === null) pointed.push({ wayOut: g.player, thing: g });
+    return pointed.flatMap(({ thing, ...of }) => {
+      const way = out(thing);
+      return way ? [{ ...of, way }] : [];
+    }).filter(({ what }, i, all) => !what || i === all.findIndex((p) => p.what)); // (there is one arrow for them)
+  }
 
   /** Largest visible height that never shows more than one copy of the arena. */
   maxViewHeight(): number {
     return maxViewHeight(this.arena, this.aspect);
   }
 
-  /** Frame the ships in play (framedShips, taking the short way across the wrap), easing toward the target. */
+  /** Frame the ships in play (framed, taking the short way across the wrap), easing toward the target. */
   updateCamera(world: World | null | undefined, dt: number, snap = false): void {
-    if (world) followWorld(this.view, world, this.camCfg, this.aspect, dt, snap);
-    else follow(this.view, this.arena, [], this.camCfg, this.aspect, dt, snap);
+    if (!world) return follow(this.view = this.everyone, this.arena, [], this.camCfg, this.aspect, dt, snap);
+    followWorld(this.everyone, world, this.camCfg, this.aspect, dt, snap);
+    this.view = this.own;
+    this.own.update(this.everyone, this.arena, this.followed !== null ? heldBy(world, this.followed) : undefined, this.camCfg, this.aspect, dt, snap, isCrowd(world));
   }
 
   /**
@@ -358,7 +417,7 @@ export class Renderer {
     this.root.add(this.centralBody.obj);
     this.ground.r = theme.centralBody.radius;
     if (this.sky) { this.bgScene.remove(this.sky.obj); this.sky.dispose(); }
-    this.sky = new SkyView(this.game, theme.background, this.gl.getPixelRatio(), window.innerHeight);
+    this.sky = new SkyView(this.game, theme.background, this.gl.getPixelRatio(), this.windowHeight);
     this.bgScene.add(this.sky.obj);
   }
 
@@ -408,7 +467,7 @@ export class Renderer {
 
   /** Shake the camera this hard, unless it is already shaking harder. It dies away by itself. Not at all for players who have that off. */
   shakeAtLeast(amount: number): void {
-    if (cameraShakes()) this.shake = Math.max(this.shake, amount);
+    if (settings().cameraShake) this.shake = Math.max(this.shake, amount);
   }
 
   /** Something blew up: a ship, a bomb, a mine or a rock. */
@@ -441,8 +500,8 @@ export class Renderer {
       // Chunks of it tumble away through its dust, and its pieces look like it. (One that broke before it was ever
       // drawn has no view, but may be a piece itself.)
       const look = e.id === undefined ? undefined : (this.views.get(e.id) as AsteroidView | undefined) ?? this.rockPieces.get(e.id);
-      const { vx = 0, vy = 0, color = new THREE.Color(e.color) } = look ?? {};
-      if (look) for (const id of e.pieces ?? []) this.rockPieces.set(id, { kind: look.kind, color, vx, vy });
+      const { vx = 0, vy = 0 } = e, color = look?.color ?? new THREE.Color(e.color);
+      if (look) for (const id of e.pieces ?? []) this.rockPieces.set(id, { kind: look.kind, color });
       this.rockChunks.burst(e.x, e.y, e.size, color, vx, vy);
       this.explosions.dust(e.x, e.y, e.size, color, vx, vy);
       this.spawnParticles(e.x, e.y, 24, '#ffb070', 120, 0.5, vx, vy);
@@ -467,22 +526,27 @@ export class Renderer {
         case 'explosion':
           this.explode(e, world);
           break;
-        case 'hit':
-          this.spawnParticles(e.x, e.y, 10 + e.amount * 6, '#ffcf8a', 120, 0.45);
+        case 'hit': {
+          const { x, y } = this.struckAt(e);
+          this.spawnParticles(x, y, 10 + e.amount * 6, '#ffcf8a', 120, 0.45);
           this.shakeAtLeast(Math.min(6, e.amount * 1.5));
           this.shipView(e.id)?.hit(e.amount, e.by?.look === 'beam');
           break;
+        }
         case 'refused':
-          if (this.ownShips.has(e.id)) this.shipView(e.id)?.refuse();
+          if (world.ships.some((s) => s.id === e.id && this.ownSeats.has(s.player))) this.shipView(e.id)?.refuse();
           break;
         case 'deflect': {
+          const { x, y } = this.struckAt(e);
           const s = world.ships.find((sh) => sh.id === e.id);
-          this.spawnParticles(e.x, e.y, 14, (s && ((s.shield > 0 && abilityOfType(s.cfg, 'shield')) || s.cfg.secondary)?.color) ?? '#88bbff', 140, 0.4);
+          this.spawnParticles(x, y, 14, (s && ((s.shield > 0 && abilityOfType(s.cfg, 'shield')) || s.cfg.secondary)?.color) ?? '#88bbff', 140, 0.4);
           break;
         }
-        case 'impact':
-          this.spawnParticles(e.x, e.y, 8, e.color, 80, 0.35);
+        case 'impact': {
+          const { x, y } = this.struckAt(e);
+          this.spawnParticles(x, y, 8, e.color, 80, 0.35);
           break;
+        }
         case 'fizzle':
           this.spawnParticles(e.x, e.y, 3, e.color, 30, 0.25);
           break;
@@ -579,14 +643,22 @@ export class Renderer {
           break;
         }
         case 'beam': {
-          const fx = instantBeam(this.fxHost, e);
+          const length = this.beamLength(e);
+          const fx = instantBeam(this.fxHost, { ...e, length });
           const follow = e.arc ? null : this.beamAnchor(e, world);
           this.effects.push({ ...fx, t: 0, update: (k) => { fx.update(k); follow?.(fx.obj); } });
-          this.spawnParticles(e.x + Math.cos(e.angle) * e.length, e.y + Math.sin(e.angle) * e.length, 6, e.color, 80, 0.3);
+          this.spawnParticles(e.x + Math.cos(e.angle) * length, e.y + Math.sin(e.angle) * length, 6, e.color, 80, 0.3);
           break;
         }
       }
     }
+  }
+
+  /** Views are about to be made for this world. */
+  private meet(world: World): void {
+    if (world === this.fight) return;
+    this.fight = world;
+    this.colors = fightColors(world);
   }
 
   /** The view that draws an entity, made now if this is the first time it is asked for. */
@@ -599,9 +671,35 @@ export class Renderer {
 
   /** What the beam effects (src/fx/beams.ts) draw with. */
   get fxHost(): FxHost {
-    return this._fxHost ??= { root: this.root, sprite: this.sprite, rng: () => this.rng(), particles: (...a) => this.spawnParticles(...a), arena: this.arena };
+    return this._fxHost ??= { root: this.root, sprite: this.sprite, rng: () => this.rng(), particles: (...a) => this.spawnParticles(...a), arena: this.arena, toHull: (...a) => this.toHull(...a) };
   }
   _fxHost?: FxHost;
+
+  /** Where the sparks of something struck fly from. A beam strikes at the edge of a thing's circle: they fly from the hull, where the beam is drawn to end. */
+  private struckAt({ x, y, by }: Point & { by?: HitBy }): Point {
+    const beam = by?.beam;
+    if (!beam) return { x, y };
+    const on = this.beamLength(beam) - beam.length;
+    return { x: x + Math.cos(beam.angle) * on, y: y + Math.sin(beam.angle) * on };
+  }
+
+  /** How long to draw a beam that was fired. */
+  beamLength({ on, x, y, angle, length }: BeamLine): number { return this.toHull(on?.id, x, y, angle, length, on); }
+
+  /**
+   * How long to draw a beam from (x, y) that ends after `length` at the edge of the circle that thing `on` counts as, so
+   * that it reaches its hull instead. `at`: where that was then, if not where it is now (it may have jumped, or be gone).
+   * Shots and small drones all but fill their circles, and a shield's bubble stops a beam at the edge, so those stay as they are.
+   */
+  toHull(on: number | null | undefined, x: number, y: number, angle: number, length: number, at?: Point): number {
+    const view = on == null ? undefined : this.views.get(on), world = this.fight;
+    if (!view?.hull || !world) return length;
+    if (world.ships.some((s) => s.id === on && s.shield > 0)) return length;
+    const is = (e: { id: number }) => e.id === on;
+    const place = at ?? world.ships.find(is) ?? world.asteroids.find(is) ?? world.drones.find(is);
+    if (!place) return length;
+    return hullAlong(view.obj, view.hull, this.arena.dx(place, { x, y }), this.arena.dy(place, { x, y }), angle) ?? length;
+  }
 
   /**
    * A beam's fading afterglow outlives the step that fired it, and the ship
@@ -640,6 +738,7 @@ export class Renderer {
    * for this frame, and the views of things that are gone taken away.
    */
   sync(world: World, frameDt: number): void {
+    this.meet(world);
     if (world.loads !== this.loadsSeen) { this.loadsSeen = world.loads; this.refitViews(world); }
     const live = new Set<number>();
     for (const e of drawables(world)) {
@@ -726,6 +825,17 @@ export class Renderer {
     this.shake = 0;
   }
 
+  /** The pieces of broken rocks and what each looks like, as `rockPieces` of a renderer that takes over in the middle of a fight. */
+  brokenRocks(): Map<number, RockLook> {
+    const looks = new Map(this.rockPieces);
+    for (const [id, view] of this.views) {
+      if (!(view instanceof AsteroidView)) continue;
+      const own = rockLook(id, this.theme);
+      if (view.kind !== own.kind || !view.color.equals(own.color)) looks.set(id, { kind: view.kind, color: view.color });
+    }
+    return looks;
+  }
+
   /**
    * The same fight goes on from another moment: forget all that was still playing out. The ships keep their models,
    * which are slow to build (80 ms for two), and start afresh. `runOn` then shows what led up to the new moment.
@@ -743,6 +853,7 @@ export class Renderer {
 
   /** Bring the scene `dt` seconds on, up to where the world is now, without drawing it. */
   runOn(world: World, dt: number): void {
+    this.meet(world);
     this.handleEvents(world.drainEvents(), world);
     this.sync(world, dt);
     this.updateParticles(dt);
@@ -769,17 +880,19 @@ export class Renderer {
   /**
    * Draw a frame. `frameDt` is how far the picture moves on: 0 while the game stands still. `realDt` is the time since
    * the last frame, for what goes on regardless: the sky's pictures fading in as they arrive. `share` is how far to
-   * draw the world from the step before its last (0) to its last (1): see src/between-steps.ts.
+   * draw the world from the step before its last (0) to its last (1): see src/between-steps.ts. `drift`: ships, by id, to be
+   * drawn this far from their places.
    */
-  render(world: World | null | undefined, frameDt: number, realDt = frameDt, share = 1): void {
+  render(world: World | null | undefined, frameDt: number, realDt = frameDt, share = 1, drift?: ReadonlyMap<number, Drift>): void {
     preparePuffs(this.gl); // first: they are quick, and an explosion has no fire without them
     this.prepare();
     this.buildTheme();
     this.rocks ??= prepareRocks(this.gl); // (after the sky and central body, which show first)
     if (world) {
+      this.meet(world);
       this.handleEvents(world.drainEvents(), world);
       if (this.betweenSteps?.world !== world) this.betweenSteps = new BetweenSteps(world);
-      this.betweenSteps.draw(share, () => this.moveOn(world, frameDt, realDt));
+      this.betweenSteps.draw(share, () => this.moveOn(world, frameDt, realDt), drift);
     } else this.moveOn(null, frameDt, realDt);
     this.shake *= Math.pow(0.02, frameDt);
     const sx = (this.rng() - 0.5) * this.shake, sy = (this.rng() - 0.5) * this.shake;

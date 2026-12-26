@@ -136,7 +136,7 @@ test('between the duels of a team battle a screen reader hears who won, but not 
   const said = announced(p), button = p.text('btn-next');
   assert.ok(said.includes(heading(p, 'between')), said);
   assert.match(said, /is lost\./);
-  assert.ok(said.includes(`Next: ${game.teamMatch!.nextDuel().ids.map((id) => game.ship(id).name).join(' vs ')}.`), said);
+  assert.ok(said.includes(`Next: ${game.teamBattle.match!.nextDuel().map(({ id }) => game.ship(id).name).join(' vs ')}.`), said);
   p.tick(90);
   assert.notEqual(p.text('btn-next'), button);
   assert.equal(announced(p), said);
@@ -261,6 +261,22 @@ test('a match that starts, or rules that change, during a replay end it', async 
     assert.deepEqual([game.replay, game.resultWorld, !!game.recording?.complete], [null, null, false], what);
     assert.notEqual(game.world, old, what);
     if (what === 'match') assert.ok(!p.shows('replay'));
+  }
+});
+
+test('a replay\'s sounds are told when it goes into slow motion and back', async () => {
+  const p = await openGame(), { game } = p, paces = new Set<number | undefined>();
+  fight(p);
+  watch(p);
+  game.sound.update = (_world, _view, _told, pace) => { paces.add(pace); };
+  for (const pace of [1, 0.5, 1]) {
+    const { time } = game.world!;
+    p.tick(5);
+    assert.deepEqual([...paces], [pace]);
+    assert.ok(Math.abs(game.world!.time - time - 5 / 60 * pace) < 0.02, 'as fast as it is shown');
+    paces.clear();
+    p.press('KeyH');
+    paces.clear();
   }
 });
 

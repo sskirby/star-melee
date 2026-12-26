@@ -11,21 +11,28 @@ import { normAngle, times, turned, type Radians } from './angles.ts';
 import { lerp } from './curves.ts';
 import { drawables } from './views/index.ts';
 import type { World } from './sim.ts';
+import type { Drift } from './foresight.ts';
 
 /** How far something can be pushed or carried in one step on top of its own speed, in arena units. What goes further has jumped (a blink), and is drawn where it is now. */
 const PUSH = 15;
 /** The same for turning, in radians a step: past this it is a flip or a bounce, not steering. */
 const FLIP = 0.5;
+/** And for a held beam that swings to stay on its target: past this it has gone to another one. */
+const SWUNG = 0.15;
 
 /** Every other number that moves something drawn a little each step, and whether going from `was` to `is` is a fresh start, not to be drawn part-way. */
 const JUMPED = {
   /** How far a flare's front has got. */
   front: (was: number, is: number) => is < was,
-  /** The time a hazard, a cloud, a well or a wall has left. */
+  /** The time a hazard, a cloud, a well or a wall has left, or a beam to charge. */
   t: (was: number, is: number) => is > was,
+  /** How long a platform still aims for. */
+  aim: (was: number, is: number) => is > was || is === 0,
   /** How far a held beam reaches: it may meet something else. */
   channelLength: (was: number, is: number) => Math.abs(is - was) > PUSH,
-  /** A klaw's chain. */
+  /** Which way it points, off the nose: it may have locked on to something else. */
+  channelAim: (was: number, is: number) => Math.abs(is - was) > SWUNG,
+  /** A klaw's chain, and a held beam from where it bounced. */
   length: (was: number, is: number) => Math.abs(is - was) > PUSH,
   /** How much of a rock is there. */
   presence: () => false,
@@ -33,7 +40,7 @@ const JUMPED = {
 type Amount = keyof typeof JUMPED;
 const AMOUNTS = Object.keys(JUMPED) as Amount[];
 
-/** Whatever of a thing is drawn part-way. (A chain has only a length.) */
+/** Whatever of a thing is drawn part-way. (A chain has only a length, and a held beam from where it bounced that and an angle.) */
 interface Pose extends Partial<Record<Amount, number>> { x?: number; y?: number; angle?: Radians }
 interface Thing extends Pose { id?: number; vx?: number; vy?: number }
 interface Move { thing: Thing; before: Pose; now: Pose }
@@ -71,7 +78,11 @@ export class BetweenSteps {
     this.loads = world.loads;
     this.nextId = world.nextId;
     for (const thing of drawables(world)) this.add(thing);
-    for (const s of world.ships) if (s.tether) this.add(s.tether);
+    for (const s of world.ships) {
+      if (s.tether) this.add(s.tether);
+      if (s.charging) this.add(s.charging); // (its glow grows with it)
+      if (s.channelBounce) this.add(s.channelBounce);
+    }
   }
 
   add(thing: Thing): Move {
@@ -81,8 +92,26 @@ export class BetweenSteps {
     return move;
   }
 
-  /** Call `draw` with the world as it was a `share` (0 to 1) of the way from the step before the last to the last. */
-  draw(share: number, draw: () => void): void {
+  /**
+   * Call `draw` with the world as it was a `share` (0 to 1) of the way from the step before the last to the last, and
+   * each ship in `drift` that far from its place.
+   */
+  draw(share: number, draw: () => void, drift?: ReadonlyMap<number, Drift>): void {
+    this.drawBetween(share, drift?.size ? () => this.drawAside(draw, drift) : draw);
+  }
+
+  private drawAside(draw: () => void, drift: ReadonlyMap<number, Drift>): void {
+    const { ships, arena } = this.world, now = ships.map((s) => ({ x: s.x, y: s.y, angle: s.angle }));
+    for (const s of ships) {
+      const d = drift.get(s.id);
+      if (!d) continue;
+      arena.place(s, s.x + d.x, s.y + d.y);
+      s.angle = turned(s.angle, d.angle);
+    }
+    try { draw(); } finally { ships.forEach((s, i) => { ({ x: s.x, y: s.y, angle: s.angle } = now[i]); }); }
+  }
+
+  private drawBetween(share: number, draw: () => void): void {
     const { world, moves } = this;
     if (share >= 1 || !this.count || this.loads !== world.loads) { draw(); return; }
     const known = this.count, { time, dt } = world;

@@ -14,6 +14,11 @@ test('saved choices that make no sense are left out, and the rest kept', () => {
     { mode: 'duel', players: [{}, {}, { ship: 'b' }] });
 });
 
+test('budgets saved with a fraction, before they had to be whole numbers, are rounded', () => {
+  assert.deepEqual(parseLocalChoices('{"extras":[10.4,-0.6],"players":[{"budget":99.5}],"crowd":[{"budget":60.4}]}'),
+    { extras: [10, -1], players: [{ budget: 100 }], crowd: [{ budget: 60 }] });
+});
+
 test('a tab asks for its own seat again, whichever room another tab plays in, and a new tab for the browser\'s last', () => {
   const store = (kept: Map<string, string>) => ({ getItem: (k: string) => kept.get(k) ?? null, setItem: (k: string, v: string) => { kept.set(k, v); } }) as Storage;
   const browser = new Map<string, string>(), tabs = [new Map<string, string>(), new Map<string, string>(), new Map<string, string>()];

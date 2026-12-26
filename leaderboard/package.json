@@ -1,5 +1,5 @@
 {
-  "name": "kirby-melee-leaderboard",
+  "name": "star-melee-leaderboard",
   "private": true,
   "type": "module",
   "description": "What the leaderboard's service is deployed and tried with. Apart from the game's packages, which every CI job installs",

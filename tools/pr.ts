@@ -4,7 +4,7 @@
 //
 //   node tools/pr.ts ci 144           wait for CI on the PR's last commit; if it fails, show each failed test
 //   node tools/pr.ts merge 144        wait for the checks and for its turn, bring in main, squash-merge if all is in order, then do `live`
-//   node tools/pr.ts live <commit>    wait until that commit of main is deployed and the live site has been played
+//   node tools/pr.ts live <commit>    wait until that commit of main is deployed and the live site has been played, then look for new errors in Sentry
 //   node tools/pr.ts clean <branch>   once its PR is merged: stop the branch's local server, remove its worktree, delete it
 //
 // `merge` only checks that a PR is ready. Whether an agent may merge it at all is for the owner to say
@@ -17,11 +17,11 @@ import { setTimeout as sleep } from 'node:timers/promises';
 import { promisify, stripVTControlCharacters } from 'node:util';
 import { bringIn, Conflict, MESSAGE, settledIn } from './bring-in-main.ts';
 import { Place } from './merge-queue.ts';
+import { lookForErrors } from './new-errors.ts';
 import type { Ask } from './merge-queue.ts';
-import { byUs, carried, hasStamp, missing, STAMPS } from './stamp.ts';
+import { byUs, carried, GH_FROM, hasStamp, missing, REPO, STAMPS } from './stamp.ts';
 import type { Review } from './stamp.ts';
 
-const REPO = 'repos/sskirby/kirby-melee';
 const POLL_SECONDS = Number(process.env.PR_POLL_SECONDS ?? 10); // (the tests are in more of a hurry)
 const GIVE_UP_MINUTES = 20, GIVE_UP_QUEUE_MINUTES = 120;
 /** How many times to look for a check, or a deploy, that GitHub is bound to start, before its absence means something. */
@@ -105,7 +105,7 @@ const CHECKS = /^(\.github\/workflows\/|tools\/(pr|stamp|merge-queue|bring-in-ma
 
 // ---- Cleaning up after a merge ----
 
-const run = (cmd: string, args: string[], cwd?: string): string => execFileSync(cmd, args, { cwd, encoding: 'utf8', stdio: ['ignore', 'pipe', 'pipe'], maxBuffer: 256 * 1024 * 1024 }).trim();
+const run = (cmd: string, args: string[], cwd?: string): string => execFileSync(cmd, args, { ...(cmd === 'gh' ? GH_FROM : { cwd }), encoding: 'utf8', stdio: ['ignore', 'pipe', 'pipe'], maxBuffer: 256 * 1024 * 1024 }).trim();
 const succeeds = (cmd: string, args: string[], cwd?: string): boolean => spawnSync(cmd, args, { cwd }).status === 0;
 
 /** The process ids of the game's servers (tools/serve.ts) running in a folder or one inside it. */
@@ -181,7 +181,7 @@ async function get(url: string): Promise<string> {
 const ask: Ask = async <T>(method: string, url: string, fields: Record<string, string> = {}) => {
   for (let tries = 1; ; tries++) {
     try {
-      const { stdout } = await promisify(execFile)('gh', ['api', '-X', method, `${REPO}/${url}`, ...Object.entries(fields).flatMap(([k, v]) => ['-f', `${k}=${v}`])], { encoding: 'utf8', maxBuffer: 64 * 1024 * 1024 });
+      const { stdout } = await promisify(execFile)('gh', ['api', '-X', method, `${REPO}/${url}`, ...Object.entries(fields).flatMap(([k, v]) => ['-f', `${k}=${v}`])], { ...GH_FROM, encoding: 'utf8', maxBuffer: 64 * 1024 * 1024 });
       return (stdout.trim() ? JSON.parse(stdout) : undefined) as T;
     } catch (e) {
       const why = (e as { stderr?: string }).stderr?.trim() || String(e);
@@ -194,7 +194,7 @@ const json = async <T>(url: string): Promise<T> => JSON.parse(await get(url)) as
 
 interface Pull {
   number: number; title: string; state: string; draft: boolean; merged: boolean; mergeable_state: string;
-  body: string | null; author_association: string; head: { sha: string; ref: string; repo: { full_name: string } | null }; base: { ref: string };
+  body: string | null; author_association: string; head: { sha: string; ref: string; repo: { full_name: string } | null }; base: { ref: string; repo: { full_name: string } };
 }
 const pull = (number: string) => json<Pull>(`pulls/${number}`);
 
@@ -274,7 +274,7 @@ async function live(commit: string): Promise<void> {
     return run?.status === 'completed' ? run : undefined;
   });
   const which = deploy.head_sha === commit ? commit.slice(0, 7) : `${deploy.head_sha.slice(0, 7)}, which came after ${commit.slice(0, 7)},`;
-  if (deploy.conclusion === 'success') { console.log(`${which} is live, and the check of the live site passed.`); return; }
+  if (deploy.conclusion === 'success') { console.log(`${which} is live, and the check of the live site passed.\n${lookForErrors()}`); return; }
   const { jobs } = await json<{ jobs: Check[] }>(`actions/runs/${deploy.id}/jobs?per_page=100`);
   throw new Stop(`The deploy of ${which} ended in ${deploy.conclusion}: ${deploy.html_url}\n\n${await explain(standing(jobs, []).failed)}\n
 What to do is in CLAUDE.md, Merging. To run what failed once more:
@@ -367,7 +367,7 @@ async function withMain(number: string, head: string): Promise<string> {
   const pr = await pull(number);
   still(pr, head);
   if (pr.mergeable_state !== 'dirty' && !await behind(head)) return head;
-  if (pr.head.repo?.full_name !== REPO.replace('repos/', '')) throw new Stop(`PR ${number} comes from a fork, so merge main into it there.`);
+  if (pr.head.repo?.full_name !== pr.base.repo.full_name) throw new Stop(`PR ${number} comes from a fork, so merge main into it there.`);
   const root = clone();
   const main = run('git', ['ls-remote', 'origin', 'refs/heads/main'], root).split(/\s/)[0];
   fetch(root, 'refs/heads/main', `refs/heads/${pr.head.ref}`);
@@ -407,7 +407,7 @@ async function finishMove(pr: Pull): Promise<boolean> {
 }
 
 async function clean(branch: string): Promise<void> {
-  const pulls = await json<{ merged_at: string | null; head: { sha: string }; number: number }[]>(`pulls?state=all&head=sskirby:${encodeURIComponent(branch)}&per_page=100`);
+  const pulls = await json<{ merged_at: string | null; head: { sha: string }; number: number }[]>(`pulls?state=all&head={owner}:${encodeURIComponent(branch)}&per_page=100`);
   if (branch === 'main' || !pulls.length || !pulls[0].merged_at) throw new Stop(`The newest PR of ${branch} isn't merged, so it stays.`);
   const root = clone();
   // GitHub has deleted the branch by now, but keeps the PR's commits under this name.

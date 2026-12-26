@@ -6,7 +6,7 @@
   "inputDelayMs": 100,
   "adaptiveDelay": true,
   "minInputDelayMs": 50,
-  "maxInputDelayMs": 300,
+  "maxInputDelayMs": 400,
   "delayMarginMs": 30,
   "delayWindowSeconds": 10,
   "hashCheckSeconds": 1,

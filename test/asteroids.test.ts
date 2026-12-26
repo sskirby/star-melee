@@ -149,7 +149,7 @@ test('the belt stays off the arena edges and out of the slingshot ring, and ship
   for (const [radius, pair, seed] of radii.flatMap((r) => [[r, ['basilica_dreadnought', 'iron_swarm'], 1], [r, ['iron_swarm', 'dominion_wedge'], 2], [r, ['iron_swarm', 'iron_swarm'], 3]] as const)) {
     const theme = structuredClone(rollTheme(config, seed));
     theme.asteroidField = { layout: 'belt', turn: 1, radius };
-    const w = new World(config, pair.map(byId), { seed, theme });
+    const w = new World(config, [...pair, ...pair].map(byId), { seed, theme });
     const reach = beltReach(w)!;
     assert.ok(reach.outer > radius + belt.width / 2 && reach.inner < radius - belt.width / 2);
     // A real margin to the edges, so a bump doesn't send a rock over the seam.
@@ -423,4 +423,18 @@ test('a rock growing in or shrinking away is drawn smaller, so nothing touches i
   // Once whole it is solid again.
   while (rock.presence !== undefined) w.step([]);
   assert.ok(w.solidAsteroids().includes(rock));
+});
+
+test('a shower\'s rock does not leave near a ship that the view of everyone is still on its way to', () => {
+  const leaves = (n: number, x: number) => {
+    const w = new World({ ...game, asteroids: { ...game.asteroids, layout: 'shower', count: [1, 1], splitMinRadius: 999 } }, ships.slice(0, n), { seed: 5 });
+    w.ships.forEach((s, i) => Object.assign(s, { x: i ? i * 100 - 2300 : 1500, y: i ? 0 : 1000, vx: 0, vy: 0 }));
+    w.sight = { wide: { x: -2200, y: 0, h: 400 }, square: { x: -2200, y: 0, h: 800 } }; // as after the others came together
+    const [a] = w.asteroids;
+    Object.assign(a, { x, y: 1200, lapped: true });
+    w.step([]);
+    return !!a.leaving;
+  };
+  assert.deepEqual([leaves(2, 1500), leaves(4, 1500)], [false, false]);
+  assert.deepEqual([leaves(2, 0), leaves(4, 0)], [true, true], 'but it does far from them all');
 });

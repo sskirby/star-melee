@@ -2,15 +2,19 @@
 // abilities it is using, and grapple lines.
 
 import { degrees, normAngle, times, toRadians, turned, turnIn } from '../angles.ts';
-import { inverseMass, kick, limitSpeed, moveApart, speedAlong, speedOf } from '../motion.ts';
+import { inverseMass, kick, limitSpeed, moveApart, pullPerDistance, speedAlong, speedOf, speedToward } from '../motion.ts';
 import { SLOTS } from '../abilities/index.ts';
+import { endsOnRelease } from '../abilities/projectile.ts';
 import { EMPTY_INPUT, TRAIL_STEP, afterTurns } from './common.ts';
-import { continueSalvo, endBursts, chargeShot, useAbility, release, channel, isSwitchedOn, jump } from './abilities.ts';
+import { continueSalvo, endBursts, chargeBeam, chargeShot, useAbility, release, channel, isSwitchedOn, jump, jumpBack } from './abilities.ts';
+import { updateGear } from './gear.ts';
 import { fireBeam } from './beams.ts';
+import { flagshipMultiplier } from './flagship.ts';
+import { paceOf } from './fields.ts';
 import { damageShip, isGuarded, settle } from './damage.ts';
 import type { World } from '../sim.ts';
-import type { Ability, Color, Input, Slot, StatMultipliers, StatusConfig, TetherConfig } from '../types.ts';
-import type { Moving, Ship, Target, Turns } from '../entities.ts';
+import type { Ability, Color, Input, ProjectileAbility, Slot, StatMultipliers, StatusConfig, TetherConfig } from '../types.ts';
+import type { Body, Moving, Ship, Target, Turns } from '../entities.ts';
 import { rampUp } from '../curves.ts';
 import { cos, hypot, sin } from '../trig.ts';
 
@@ -23,7 +27,7 @@ type Keys = Readonly<Partial<Input>>;
  * What would spoil the ship's own shot (a jump, a cloak...) comes after it, if both keys are down.
  */
 export function takeTurns(world: World, inputs: readonly (Keys | undefined)[]): void {
-  const turns: Turns = { after: [], strikes: [], dying: new Set(), firstNew: world.nextId, rocks: world.solidAsteroids() };
+  const turns: Turns = { after: [], strikes: [], dying: new Set(), firstNew: world.nextId, wrecks: new Set(), chains: [] };
   world.turns = turns;
   const all = (part: (world: World, s: Ship, keys: Keys) => void) => {
     world.ships.forEach((s, i) => { if (s.alive) part(world, s, inputs[i] ?? EMPTY_INPUT); });
@@ -39,9 +43,12 @@ export function takeTurns(world: World, inputs: readonly (Keys | undefined)[]): 
 }
 
 /** What the ship obeys of its pilot's keys: status effects scramble or cut them. */
-function obeyed(s: Ship, keys: Keys): Keys {
-  if (s.status.shutdown > 0) return EMPTY_INPUT;
-  return s.status.invert > 0 ? { ...keys, left: keys.right, right: keys.left } : keys;
+const obeyed = (s: Ship, keys: Keys): Keys => (s.status.shutdown > 0 ? EMPTY_INPUT : swapped(s, keys));
+
+/** The keys as a status effect has them mixed up. */
+function swapped({ status }: Ship, keys: Keys): Keys {
+  if (status.scramble > 0) return { ...keys, left: keys.right, right: keys.left, primary: keys.secondary, secondary: keys.primary };
+  return status.invert > 0 ? { ...keys, left: keys.right, right: keys.left } : keys;
 }
 
 /** The first part of a ship's turn: its timers, damage over time, steering, thrust and flight. */
@@ -53,6 +60,7 @@ function moveShip(world: World, s: Ship, keys: Keys): void {
   s.cd.secondary = Math.max(0, s.cd.secondary - dt);
   s.shield = Math.max(0, s.shield - dt);
   s.invuln = Math.max(0, s.invuln - dt);
+  s.arriving = Math.max(0, s.arriving - dt);
   s.centralBodyHitCooldown = Math.max(0, s.centralBodyHitCooldown - dt);
   if (s.boost) {
     s.boost.t -= dt;
@@ -69,6 +77,7 @@ function moveShip(world: World, s: Ship, keys: Keys): void {
   }
   const buff = s.buff?.ab;
   s.wallHitCooldown = Math.max(0, s.wallHitCooldown - dt);
+  if (s.burnCooldown) s.burnCooldown = Math.max(0, s.burnCooldown - dt);
   for (const k of Object.keys(s.status) as (keyof Ship['status'])[]) s.status[k] = Math.max(0, s.status[k] - dt);
   updateDots(world, s);
   if (s.status.shutdown > 0) s.holdCharge = null; // a charge being built up drains away
@@ -80,7 +89,8 @@ function moveShip(world: World, s: Ship, keys: Keys): void {
 
   s.thrusting = !!input.thrust;
   if (s.thrusting) burnEngine(world, s, s, dt);
-  world.integrate(s, !buff?.ignoreGravity);
+  flyOn(world, s, !buff?.ignoreGravity);
+  if (c.gear) updateGear(world, s);
   if (s.trail) {
     s.trailTimer -= dt;
     if (s.trailTimer <= 0) {
@@ -93,12 +103,15 @@ function moveShip(world: World, s: Ship, keys: Keys): void {
 
 /** The second part: what changes the ship itself, or where it is. */
 function switchOn(world: World, s: Ship, keys: Keys): void {
+  let landed = false;
   if (s.spool) {
     s.spool.t -= world.dt;
     if (s.spool.t <= 0) {
-      const ab = s.spool.ab;
+      const { ab, back } = s.spool;
       s.spool = null;
-      jump(world, s, ab, ab);
+      landed = true;
+      if (back) jumpBack(world, s, ab, back);
+      else jump(world, s, ab, ab);
     }
   }
   const input = obeyed(s, keys);
@@ -107,6 +120,7 @@ function switchOn(world: World, s: Ship, keys: Keys): void {
     const ab = s.cfg[slot];
     // (What the first does counts only once both ships are done, so what it rules out is judged here.)
     if (!ab || !input[slot] || !isSwitchedOn(ab) || waitsForShot(s, slot, input) || (used && (used === 'teleport' || used === ab.type))) continue;
+    if (landed && ab.type === 'teleport' && ab.wayBack > 0) continue; // (its way back only opens, or closes, at the end of this step)
     if (useAbility(world, s, slot, justPressed(s, slot))) used = ab.type;
   }
 }
@@ -122,9 +136,9 @@ export const justPressed = (s: Ship, slot: Slot) => !s.prev[slot] && !s.heldOver
 
 /** The last part: everything that does something to others. */
 function attack(world: World, s: Ship, keys: Keys): void {
-  const c = s.cfg, input = obeyed(s, keys);
+  const c = s.cfg, input = obeyed(s, keys), pressing = swapped(s, keys);
   let after: { slot: Slot; pressed: boolean } | null = null;
-  updateOngoing(world, s);
+  updateOngoing(world, s, input);
   for (const slot of SLOTS) {
     const ab = c[slot];
     if (!ab) continue;
@@ -140,11 +154,13 @@ function attack(world: World, s: Ship, keys: Keys): void {
     } else if (ab.type === 'projectile' && ab.holdCharge) {
       chargeShot(world, s, ab, slot, held);
     } else if (held && !s.heldShot[slot]) {
-      // A crystal that bursts on release is one shot per press: holding the
-      // key keeps that one crystal flying instead of auto-repeating.
+      // A shot that bursts or opens on release is one per press: holding the
+      // key keeps that one flying instead of auto-repeating.
       if (useAbility(world, s, slot, pressed) && ab.type === 'projectile' && ab.burstOnRelease) s.heldShot[slot] = true;
     }
-    if (!held) s.heldShot[slot] = false;
+    // (A shutdown lets go of the shot in flight, but a key still down after it doesn't fire another.)
+    const down = ab.type === 'projectile' && endsOnRelease(ab) ? !!pressing[slot] : held;
+    if (!down) s.heldShot[slot] = false;
     if (!held && was) release(world, s, slot);
   }
   // (Unless a hit destroys it or shuts it down first.)
@@ -153,7 +169,7 @@ function attack(world: World, s: Ship, keys: Keys): void {
     afterTurns(world, () => { if (s.alive && s.status.shutdown <= 0) useAbility(world, s, slot, pressed); }, 4);
   }
   // A shutdown lets go of every key for the pilot. One that was down before it and still is hasn't been pressed anew.
-  const heldOver = (slot: Slot) => !!keys[slot] && (!!s.prev[slot] || !!s.heldOver?.[slot]);
+  const heldOver = (slot: Slot) => !!pressing[slot] && (!!s.prev[slot] || !!s.heldOver?.[slot]);
   s.heldOver = s.status.shutdown > 0 ? { primary: heldOver('primary'), secondary: heldOver('secondary') } : null;
   s.prev = { ...input };
 }
@@ -178,12 +194,40 @@ export function burnEngine(world: World, s: Ship, body: Moving, dt: number): voi
   limitSpeed(body, Math.max(before, maxSpeed * world.slingshotMultiplier('maxSpeedMultiplier', distance)));
 }
 
-/** Buffs, a transformed mode and power-ups multiply a ship's thrust, top speed, turning and damage. */
+/** How steep a fall (the share of a ship's speed that is straight down) gets no extra pull in the slingshot zone. An orbit this uneven or less stays as it is. */
+const ORBITING = 0.3;
+
+/**
+ * Moves a ship on by one step (of `dt` seconds), under gravity or not: the ship itself, or a copy of it in a forecast.
+ * In the slingshot zone the central body pulls a ship harder while it falls, and as usual while it climbs, so a dive
+ * leaves it faster than it came. The steeper the fall, the more of the extra it gets: a ship that circles gets none, or
+ * each time round would add speed until it crashed or was flung out.
+ */
+export function flyOn(world: World, body: Moving, gravity: boolean, dt = world.dt): void {
+  const extra = (world.game.centralBody.slingshot?.fallMultiplier ?? 1) - 1;
+  if (gravity && extra && world.inSlingshotZone(body)) {
+    const dx = world.arena.dx(body, world.centralBody), dy = world.arena.dy(body, world.centralBody);
+    const distance = hypot(dx, dy), falling = speedToward(body.vx, body.vy, dx, dy, distance);
+    const steepness = falling > 0 ? (falling / speedOf(body) - ORBITING) / (1 - ORBITING) : 0;
+    if (steepness > 0) kick(body, dx, dy, pullPerDistance(world.GM, distance * distance, world.game.physics.gravitySoftening) * extra * steepness * dt * paceOf(world, body));
+  }
+  world.integrate(body, gravity, dt);
+}
+
+/** Buffs, a transformed mode, power-ups, limpets, boarders and the state of a flagship multiply a ship's thrust, top speed, turning and damage. */
 export function statMultiplier(s: Ship, key: keyof StatMultipliers): number {
   let m = s.buff?.ab[key] ?? 1;
   if (s.mode) m *= s.modeAb?.[key] ?? 1;
   if (s.boost) m *= s.boost.what[key] ?? 1;
+  if (s.limpets && key !== 'damageMultiplier') for (const { does } of s.limpets) m *= does[key];
+  if (s.flagship) m *= flagshipMultiplier(s, key);
+  if (s.towing !== undefined && key === 'turnMultiplier') m *= s.towing;
   return m;
+}
+
+/** How long a shot of this ability lasts if the ship fires it now (0 = until something destroys it): a transformed mode can change that. */
+export function shotLifetime(s: Ship, ab: ProjectileAbility): number {
+  return s.mode && s.modeAb ? ab.lifetime * s.modeAb.lifetimeMultiplier : ab.lifetime;
 }
 
 /** Damage over time (corrosion) ticking away on a ship. */
@@ -202,7 +246,8 @@ export function updateDots(world: World, s: Ship): void {
 }
 
 /** Put a status effect ({ kind, duration }) on a ship that a hit got through to. */
-export function applyStatus(world: World, t: Target, st: StatusConfig | null | undefined, color: Color): void {
+export function applyStatus(world: World, at: Target, st: StatusConfig | null | undefined, color: Color): void {
+  const t = at.kind === 'part' ? at.owner : at; // (what hits a part of the flagship works on all of it)
   if (!st || t.kind !== 'ship' || !t.alive || isGuarded(t)) return;
   t.status[st.kind] = Math.max(t.status[st.kind] ?? 0, st.duration);
   if (st.kind === 'shutdown') { t.channel = null; t.tractorTarget = null; t.charging = null; t.sweep = null; endBursts(t); t.spool = null; }
@@ -210,23 +255,15 @@ export function applyStatus(world: World, t: Target, st: StatusConfig | null | u
 }
 
 /** Attacks that play out over time: charging beams, sweeps and bursts of shots. */
-export function updateOngoing(world: World, s: Ship): void {
+export function updateOngoing(world: World, s: Ship, input: Keys): void {
   const dt = world.dt;
-  if (s.charging) {
-    s.charging.t -= dt;
-    if (s.charging.t <= 0) {
-      const { ab, mult = 1 } = s.charging;
-      s.charging = null;
-      // A beam fed by the whole battery is wider as well as harder-hitting.
-      fireBeam(world, s, ab, s.angle, { mult, width: (ab.width ?? 3) * Math.sqrt(mult) });
-    }
-  }
+  chargeBeam(world, s, !!s.charging && !!input[s.charging.slot]);
   if (s.sweep) {
     const sw = s.sweep;
     sw.t += dt;
     const k = rampUp(sw.t, sw.ab.sweepTime);
     const angle = turned(s.angle, toRadians(degrees(sw.ab.sweepArc / 2 - sw.ab.sweepArc * k)));
-    fireBeam(world, s, sw.ab, angle, { hitSet: sw.hit, visualDuration: dt * 2.5, mult: sw.mult });
+    fireBeam(world, s, sw.ab, sw.off ? turned(angle, sw.off) : angle, { hitSet: sw.hit, visualDuration: dt * 2.5, mult: sw.mult });
     if (k >= 1) s.sweep = null;
   }
   for (const slot of SLOTS) continueSalvo(world, s, slot);
@@ -252,16 +289,20 @@ export function updateTether(world: World, s: Ship): void {
     return;
   }
   T.length = Math.max(T.minLength, T.length - T.reel * world.dt);
+  tighten(world, s, t, T.length, T.length > T.minLength ? -T.reel : 0);
+}
+
+/** A line of that length between two things: once taut, it pulls them together, and has them part no faster than `want` (closing in, if that is below 0). */
+export function tighten(world: World, s: Body, t: Body, length: number, want: number): void {
   const dx = world.arena.dx(s, t), dy = world.arena.dy(s, t);
   const d = hypot(dx, dy);
-  if (d <= T.length || d === 0) return;
+  if (d <= length || d === 0) return;
   const nx = dx / d, ny = dy / d;
   const ia = inverseMass(s), ib = inverseMass(t), tot = ia + ib;
-  const over = (d - T.length) * 0.5; // ease back to length over a few steps
+  const over = (d - length) * 0.5; // ease back to length over a few steps
   moveApart(world.arena, s, t, nx, ny, -over, ia / tot, ib / tot);
   // Relative speed along the line: positive means drifting apart. Reeling wants them closing.
   const sep = speedAlong(t, s, nx, ny);
-  const want = T.length > T.minLength ? -T.reel : 0;
   if (sep <= want) return;
   const impulse = (sep - want) / tot;
   kick(s, nx, ny, impulse * ia);

@@ -2,7 +2,7 @@
 <html lang="en">
 <head>
   <meta charset="utf-8">
-  <title>Kirby Melee ship gallery</title>
+  <title>Star Melee ship gallery</title>
   <!-- Every ship model side by side, lit like the game, for working on hulls.
        Run `mise run serve` and open /tools/ship-gallery.html (dev server only).
        ?view=top looks straight down like the game; ?spin=0 stops the turntable;
@@ -72,10 +72,11 @@
     let items;
     if (params.has('props')) {
       const owner = (id) => ships.find((s) => s.id === id) ?? ships[0];
-      const shot = (look, id, slot = 'primary') => {
+      const { playerColors } = game.render;
+      const shot = (look, id, slot = 'primary', player) => {
         const cfg = owner(id), ab = cfg[slot];
-        const p = buildProjectile(look, ab.color, cfg.model);
-        return { name: `${look} (${cfg.name})`, root: p.obj, update: (t, dt) => animateParts(p.anim, t, dt, 1) };
+        const p = buildProjectile(look, ab.color, cfg.model, player);
+        return { name: look === 'mine' ? 'mine (Mine layer upgrade)' : `${look} (${cfg.name})`, root: p.obj, update: (t, dt) => animateParts(p.anim, t, dt, 1) };
       };
       items = [
         ...ROCKS.map(({ kind }, i) => {
@@ -85,11 +86,11 @@
         }),
         ...DRONE_TYPES.map((type) => {
           const cfg = ships.find((s) => s.secondary?.drone === type) ?? ships[0];
-          const d = buildDrone(type, cfg.secondary.color, cfg.model);
+          const d = buildDrone(type, playerColors[0], cfg.model);
           return { name: `${type} drone (${cfg.name})`, root: d.obj, update: (t, dt) => animateParts(d.anim, t, dt, 1) };
         }),
-        shot('slug', 'bastion_carrier'), shot('missile', 'talon_interceptor', 'secondary'), shot('crystal', 'shard_lattice'),
-        shot('mine', 'mire_leech', 'secondary'), shot('shard', 'shard_lattice'),
+        shot('slug', 'bastion_carrier'), shot('missile', 'talon_interceptor', 'secondary', playerColors[0]), shot('crystal', 'shard_lattice'),
+        shot('mine', 'mire_leech', 'secondary', playerColors[0]), shot('shard', 'shard_lattice'),
       ];
       for (const it of items) it.root.scale.setScalar(SIZE * 0.8);
     } else if (params.has('planets')) {

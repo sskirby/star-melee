@@ -17,12 +17,14 @@ import os from 'node:os';
 import path from 'node:path';
 import { asSentRun, type SentRun } from '../src/sent-run.ts';
 import type { PlayedRun } from '../src/gauntlet-replay.ts';
+import type { DayRun } from '../src/day.ts';
 import { ERASE } from '../leaderboard/erase.ts';
 import { balanceOf } from './balance.ts';
 import { report } from '../leaderboard/report.ts';
 import type { Verdict } from './replay-run.ts';
 
-const DATABASE = 'kirby-melee-leaderboard';
+/** What Cloudflare calls both the service and its database. */
+const NAME = 'star-melee-leaderboard';
 const WRANGLER_CONFIG = new URL('../leaderboard/wrangler.json', import.meta.url);
 /** The most runs fetched in one go. */
 const AT_ONCE = 200;
@@ -41,7 +43,7 @@ const KEEP_FAILED = 1000;
 const DAY_MS = 24 * 60 * 60 * 1000;
 
 /** A run that waits to be checked: without its name, as the file is open to anyone who can see the repository's jobs. */
-export interface Waiting extends SentRun { id: number; sentAt: number }
+export interface Waiting extends SentRun { id: number; sentAt: number; /** What everyone flew on its day, for a daily run. */ of?: DayRun }
 /**
  * What came of a run. `balance`: the balance version of its release, if that can be told. `broken`: its replay broke down,
  * which says nothing about the run. `late`: there was no time for it.
@@ -69,7 +71,7 @@ async function cloudflare<T>(method: 'GET' | 'POST' | 'PUT', at: string, body?: 
 }
 
 const databaseId = async (): Promise<string | undefined> =>
-  (await cloudflare<{ uuid: string; name: string }[]>('GET', `/d1/database?name=${DATABASE}`)).find((d) => d.name === DATABASE)?.uuid;
+  (await cloudflare<{ uuid: string; name: string }[]>('GET', `/d1/database?name=${NAME}`)).find((d) => d.name === NAME)?.uuid;
 
 async function connect(): Promise<Query> {
   const id = await databaseId();
@@ -87,7 +89,7 @@ export async function prepare(wranglerConfig: URL | string = WRANGLER_CONFIG): P
     throw e;
   });
   if (!address?.subdomain) await cloudflare('PUT', '/workers/subdomain', { subdomain: SUBDOMAIN });
-  const id = await databaseId() ?? (await cloudflare<{ uuid: string }>('POST', '/d1/database', { name: DATABASE })).uuid;
+  const id = await databaseId() ?? (await cloudflare<{ uuid: string }>('POST', '/d1/database', { name: NAME })).uuid;
   const config = JSON.parse(readFileSync(wranglerConfig, 'utf8'));
   config.d1_databases[0].database_id = id;
   writeFileSync(wranglerConfig, JSON.stringify(config, null, 2));
@@ -109,8 +111,11 @@ export async function take(query: Query, now: number, random = Math.random): Pro
     batch = again.slice(0, Math.ceil(again.length / 2));
   }
   const ids = batch.slice(0, AT_ONCE).map((r) => r.id as number);
-  const rows = await query(`UPDATE runs SET taken = 1 WHERE status = 'unchecked' AND id IN (SELECT value FROM json_each(?)) RETURNING id, release, ship, seed, picks, keys, points, sent_at`, JSON.stringify(ids));
-  return rows.sort((a, b) => (a.id as number) - (b.id as number)).map(({ sent_at, picks, ...r }) => ({ ...r, picks: JSON.parse(picks as string), sentAt: sent_at }) as unknown as Waiting);
+  const rows = await query(`UPDATE runs SET taken = 1 WHERE status = 'unchecked' AND id IN (SELECT value FROM json_each(?)) RETURNING id, release, ship, seed, picks, keys, points, sent_at, day`, JSON.stringify(ids));
+  const days = rows.some((r) => r.day !== null) ? (await query('SELECT day, seed, ship, opponents FROM days')).map((d) => ({ ...d, opponents: JSON.parse(d.opponents as string) }) as unknown as DayRun) : [];
+  return rows.sort((a, b) => (a.id as number) - (b.id as number)).map(({ sent_at, picks, day, ...r }) => ({
+    ...r, picks: JSON.parse(picks as string), sentAt: sent_at, ...(day !== null && { day, of: days.find((d) => d.day === day) }),
+  }) as unknown as Waiting);
 }
 
 const count = (n: unknown): n is number => Number.isSafeInteger(n) && (n as number) >= 0;
@@ -136,16 +141,16 @@ export async function save(query: Query, verdicts: Checked[], now = Date.now()):
   for (const v of verdicts) {
     if ('late' in v) { await query(`UPDATE runs SET taken = 0 WHERE id = ? AND status = 'unchecked'`, v.id); continue; }
     if ('broken' in v) {
-      await query(`UPDATE runs SET taken = 0, breakdowns = breakdowns + 1, retry_at = ?, status = CASE WHEN breakdowns + 1 >= ${BREAKDOWNS} THEN 'failed' ELSE status END, problem = ?
-        WHERE id = ? AND status = 'unchecked' AND taken = 1`, now + RETRY_MS, v.problem, v.id);
+      await query(`UPDATE runs SET taken = 0, breakdowns = breakdowns + 1, retry_at = ?, checked_at = ?, status = CASE WHEN breakdowns + 1 >= ${BREAKDOWNS} THEN 'failed' ELSE status END, problem = ?
+        WHERE id = ? AND status = 'unchecked' AND taken = 1`, now + RETRY_MS, now, v.problem, v.id);
       continue;
     }
-    if ('problem' in v) { await query(`UPDATE runs SET status = 'failed', problem = ? WHERE id = ? AND status = 'unchecked'`, v.problem, v.id); continue; }
+    if ('problem' in v) { await query(`UPDATE runs SET status = 'failed', problem = ?, checked_at = ? WHERE id = ? AND status = 'unchecked'`, v.problem, now, v.id); continue; }
     const { season, points, won, of, upgrades, repairs } = v.played;
     await query(
       `UPDATE runs SET status = CASE WHEN points = ? THEN 'shown' ELSE 'failed' END, problem = CASE WHEN points = ? THEN NULL ELSE 'said ' || points || ' points' END,
-        points = ?, season = ?, won = ?, of = ?, upgrades = ?, repairs = ?, balance = ? WHERE id = ? AND status = 'unchecked'`,
-      points, points, points, season, won, of, JSON.stringify(upgrades), repairs, v.balance, v.id);
+        points = ?, season = ?, won = ?, of = ?, upgrades = ?, repairs = ?, balance = ?, checked_at = ? WHERE id = ? AND status = 'unchecked'`,
+      points, points, points, season, won, of, JSON.stringify(upgrades), repairs, v.balance, now, v.id);
   }
   // (Asked at the end, so that a job that is run again after it died halfway reports them all.)
   const failed = await query(`SELECT id FROM runs WHERE status = 'failed' AND problem LIKE 'said %' AND id IN (SELECT value FROM json_each(?))`, JSON.stringify(verdicts.map((v) => v.id)));
@@ -192,7 +197,7 @@ const GOOD_RUN = new URL('./good-run.json', import.meta.url);
 /** Play each run again, each release in a checkout of its own. Throws if it is the check itself that goes wrong. */
 export function check(repo: string, runs: Waiting[], { main, first, good = JSON.parse(readFileSync(GOOD_RUN, 'utf8')) as SentRun, replaySeconds = REPLAY_SECONDS, minutes = CHECK_MINUTES }: { main?: string; first?: string; good?: SentRun; replaySeconds?: number; minutes?: number } = {}): Checked[] {
   const folder = mkdtempSync(path.join(os.tmpdir(), 'releases-')), balances = new Map<string, number | null>();
-  const verdict = ({ id, sentAt, ...sent }: Waiting): Checked => {
+  const verdict = ({ id, sentAt, of, ...sent }: Waiting): Checked => {
     const run = asSentRun(sent);
     if (!run) return { id, problem: 'not a run' };
     const problem = releaseProblem(repo, run.release, sentAt, main);
@@ -206,7 +211,9 @@ export function check(repo: string, runs: Waiting[], { main, first, good = JSON.
       }
     }
     if (!existsSync(path.join(game, 'src/gauntlet-replay.ts'))) return { id, problem: 'a release from before there was a leaderboard' };
-    const played = spawnSync(process.execPath, [path.join(import.meta.dirname, 'replay-run.ts'), game], { input: JSON.stringify(run), encoding: 'utf8', timeout: replaySeconds * 1000, killSignal: 'SIGKILL' });
+    // (Such a release would take no notice of the day, and play whatever the sender chose.)
+    if (run.day !== undefined && !existsSync(path.join(game, 'src/day.ts'))) return { id, problem: 'a release from before there were daily runs' };
+    const played = spawnSync(process.execPath, [path.join(import.meta.dirname, 'replay-run.ts'), game], { input: JSON.stringify({ ...run, of }), encoding: 'utf8', timeout: replaySeconds * 1000, killSignal: 'SIGKILL' });
     if ((played.error as NodeJS.ErrnoException | undefined)?.code === 'ETIMEDOUT') return { id, problem: 'its replay takes too long', broken: true };
     // The run's doing, the machine's (out of memory, say) or ours: that release doesn't load. Either way the others still have to be checked.
     if (played.status !== 0) {

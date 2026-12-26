@@ -3,8 +3,8 @@
   "name": "Formic Breaker",
   "inspiration": "Ender's Game (fleet monitor)",
   "role": "Chain-reaction siege",
-  "description": "Built around a molecular disruptor: in a rock field one shot sets off a chain reaction. Its flash rifle locks the helm.",
-  "score": 18,
+  "description": "Built around a molecular disruptor: rocks, missiles and other solid things its blast destroys blow up in turn. Its flash rifle locks the helm.",
+  "score": 21,
   "crew": 28,
   "crewMax": 28,
   "energy": {
@@ -26,7 +26,7 @@
   "primary": {
     "name": "Flash Rifle",
     "type": "beam",
-    "energyCost": 3,
+    "energyCost": 2,
     "color": "#bfe8ff",
     "range": 400,
     "damage": 1,
@@ -53,7 +53,7 @@
     "look": "disruptor",
     "explode": {
       "radius": 70,
-      "damage": 5,
+      "damage": 10,
       "push": 0,
       "chain": {
         "radiusPerSize": 5

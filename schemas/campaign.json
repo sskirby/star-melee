@@ -1,0 +1,2596 @@
+{
+ "$schema": "http://json-schema.org/draft-07/schema#",
+ "type": "object",
+ "properties": {
+  "map": {
+   "type": "object",
+   "properties": {
+    "width": {
+     "type": "integer",
+     "minimum": 7,
+     "maximum": 31
+    },
+    "height": {
+     "type": "integer",
+     "minimum": 5,
+     "maximum": 21
+    },
+    "spacing": {
+     "$ref": "#/definitions/Count"
+    },
+    "rare": {
+     "$ref": "#/definitions/Count"
+    },
+    "worlds": {
+     "$ref": "#/definitions/Count"
+    }
+   },
+   "required": [
+    "width",
+    "height",
+    "spacing",
+    "rare",
+    "worlds"
+   ],
+   "additionalProperties": false,
+   "patternProperties": {
+    "^_": {}
+   }
+  },
+  "ark": {
+   "type": "object",
+   "properties": {
+    "ship": {
+     "$ref": "#/definitions/ShipId"
+    },
+    "moves": {
+     "$ref": "#/definitions/Count"
+    },
+    "sight": {
+     "$ref": "#/definitions/Count"
+    },
+    "signals": {
+     "$ref": "#/definitions/Count"
+    },
+    "docks": {
+     "$ref": "#/definitions/Count"
+    },
+    "eachTurn": {
+     "type": "object",
+     "properties": {
+      "metal": {
+       "$ref": "#/definitions/Count"
+      },
+      "crew": {
+       "$ref": "#/definitions/Count"
+      }
+     },
+     "required": [
+      "metal",
+      "crew"
+     ],
+     "additionalProperties": false,
+     "patternProperties": {
+      "^_": {}
+     }
+    }
+   },
+   "required": [
+    "ship",
+    "moves",
+    "sight",
+    "signals",
+    "docks",
+    "eachTurn"
+   ],
+   "additionalProperties": false,
+   "patternProperties": {
+    "^_": {}
+   }
+  },
+  "start": {
+   "type": "object",
+   "properties": {
+    "metal": {
+     "$ref": "#/definitions/Count"
+    },
+    "crew": {
+     "$ref": "#/definitions/Count"
+    },
+    "ships": {
+     "type": "array",
+     "items": {
+      "$ref": "#/definitions/ShipId"
+     }
+    }
+   },
+   "required": [
+    "metal",
+    "crew",
+    "ships"
+   ],
+   "additionalProperties": false,
+   "patternProperties": {
+    "^_": {}
+   }
+  },
+  "wing": {
+   "type": "integer",
+   "minimum": 1,
+   "maximum": 3
+  },
+  "countdown": {
+   "$ref": "#/definitions/NonNegative"
+  },
+  "retreat": {
+   "$ref": "#/definitions/WayOutConfig"
+  },
+  "alarm": {
+   "type": "object",
+   "properties": {
+    "max": {
+     "$ref": "#/definitions/Positive"
+    },
+    "eachTurn": {
+     "$ref": "#/definitions/NonNegative"
+    }
+   },
+   "required": [
+    "max",
+    "eachTurn"
+   ],
+   "additionalProperties": false,
+   "patternProperties": {
+    "^_": {}
+   }
+  },
+  "patrols": {
+   "type": "object",
+   "properties": {
+    "sight": {
+     "$ref": "#/definitions/Count"
+    },
+    "huntFrom": {
+     "$ref": "#/definitions/NonNegative"
+    }
+   },
+   "required": [
+    "sight",
+    "huntFrom"
+   ],
+   "additionalProperties": false,
+   "patternProperties": {
+    "^_": {}
+   }
+  },
+  "raids": {
+   "type": "object",
+   "properties": {
+    "from": {
+     "$ref": "#/definitions/NonNegative"
+    },
+    "every": {
+     "type": "integer",
+     "minimum": 1
+    },
+    "by": {
+     "type": "string"
+    }
+   },
+   "required": [
+    "from",
+    "every",
+    "by"
+   ],
+   "additionalProperties": false,
+   "patternProperties": {
+    "^_": {}
+   }
+  },
+  "probes": {
+   "type": "object",
+   "properties": {
+    "carried": {
+     "$ref": "#/definitions/Count"
+    },
+    "every": {
+     "type": "integer",
+     "minimum": 1
+    }
+   },
+   "required": [
+    "carried",
+    "every"
+   ],
+   "additionalProperties": false,
+   "patternProperties": {
+    "^_": {}
+   }
+  },
+  "terrain": {
+   "type": "array",
+   "items": {
+    "$ref": "#/definitions/CampaignTerrain"
+   }
+  },
+  "blueprints": {
+   "type": "object",
+   "properties": {
+    "scans": {
+     "type": "integer",
+     "minimum": 1
+    },
+    "room": {
+     "$ref": "#/definitions/Count"
+    },
+    "choices": {
+     "type": "integer",
+     "minimum": 1,
+     "maximum": 6
+    },
+    "signatures": {
+     "$ref": "#/definitions/Count"
+    },
+    "grafts": {
+     "type": "object",
+     "properties": {
+      "chance": {
+       "type": "number",
+       "minimum": 0,
+       "maximum": 1
+      },
+      "room": {
+       "type": "integer",
+       "minimum": 1
+      },
+      "does": {
+       "type": "object",
+       "additionalProperties": {
+        "type": "string"
+       },
+       "patternProperties": {
+        "^_": {}
+       }
+      }
+     },
+     "required": [
+      "chance",
+      "room",
+      "does"
+     ],
+     "additionalProperties": false,
+     "patternProperties": {
+      "^_": {}
+     }
+    },
+    "upgrades": {
+     "type": "array",
+     "items": {
+      "type": "string"
+     },
+     "uniqueItems": true
+    },
+    "rare": {
+     "type": "array",
+     "items": {
+      "type": "string"
+     },
+     "uniqueItems": true
+    }
+   },
+   "required": [
+    "scans",
+    "room",
+    "choices",
+    "signatures",
+    "grafts",
+    "upgrades",
+    "rare"
+   ],
+   "additionalProperties": false,
+   "patternProperties": {
+    "^_": {}
+   }
+  },
+  "improvements": {
+   "type": "array",
+   "items": {
+    "$ref": "#/definitions/CampaignImprovement"
+   }
+  },
+  "signatures": {
+   "type": "array",
+   "items": {
+    "$ref": "#/definitions/CampaignSignature"
+   }
+  },
+  "refits": {
+   "type": "array",
+   "items": {
+    "$ref": "#/definitions/CampaignRefit"
+   }
+  },
+  "platforms": {
+   "$ref": "#/definitions/PlatformConfig"
+  },
+  "mines": {
+   "$ref": "#/definitions/MineConfig"
+  },
+  "convoys": {
+   "$ref": "#/definitions/ConvoyConfig"
+  },
+  "tugs": {
+   "$ref": "#/definitions/TugConfig"
+  },
+  "ambushes": {
+   "$ref": "#/definitions/AmbushConfig"
+  },
+  "help": {
+   "$ref": "#/definitions/CampaignHelp"
+  },
+  "aces": {
+   "type": "object",
+   "properties": {
+    "wins": {
+     "type": "integer",
+     "minimum": 1
+    },
+    "choices": {
+     "type": "integer",
+     "minimum": 1,
+     "maximum": 6
+    },
+    "names": {
+     "type": "array",
+     "items": {
+      "type": "string"
+     },
+     "minItems": 1
+    },
+    "perks": {
+     "type": "array",
+     "items": {
+      "type": "string"
+     },
+     "uniqueItems": true
+    }
+   },
+   "required": [
+    "wins",
+    "choices",
+    "names",
+    "perks"
+   ],
+   "additionalProperties": false,
+   "patternProperties": {
+    "^_": {}
+   }
+  },
+  "quests": {
+   "type": "object",
+   "properties": {
+    "carried": {
+     "$ref": "#/definitions/Count"
+    },
+    "oddities": {
+     "type": "array",
+     "items": {
+      "$ref": "#/definitions/CampaignOddity"
+     }
+    },
+    "list": {
+     "type": "array",
+     "items": {
+      "$ref": "#/definitions/CampaignQuest"
+     }
+    }
+   },
+   "required": [
+    "carried",
+    "oddities",
+    "list"
+   ],
+   "additionalProperties": false,
+   "patternProperties": {
+    "^_": {}
+   }
+  },
+  "dominion": {
+   "type": "array",
+   "items": {
+    "$ref": "#/definitions/ShipId"
+   }
+  },
+  "flagship": {
+   "type": "object",
+   "properties": {
+    "name": {
+     "type": "string"
+    },
+    "ship": {
+     "$ref": "#/definitions/ShipId"
+    },
+    "moves": {
+     "$ref": "#/definitions/Count",
+     "minimum": 1
+    },
+    "fit": {
+     "$ref": "#/definitions/FlagshipFit"
+    },
+    "multiply": {
+     "$ref": "#/definitions/UpgradeStats"
+    },
+    "escorts": {
+     "$ref": "#/definitions/CampaignGuards"
+    }
+   },
+   "required": [
+    "name",
+    "ship",
+    "moves",
+    "fit",
+    "multiply",
+    "escorts"
+   ],
+   "additionalProperties": false,
+   "patternProperties": {
+    "^_": {}
+   }
+  },
+  "places": {
+   "type": "array",
+   "items": {
+    "$ref": "#/definitions/CampaignPlace"
+   },
+   "minItems": 1
+  }
+ },
+ "required": [
+  "map",
+  "ark",
+  "start",
+  "wing",
+  "countdown",
+  "retreat",
+  "alarm",
+  "patrols",
+  "raids",
+  "probes",
+  "terrain",
+  "blueprints",
+  "improvements",
+  "signatures",
+  "refits",
+  "platforms",
+  "mines",
+  "convoys",
+  "tugs",
+  "ambushes",
+  "help",
+  "aces",
+  "quests",
+  "dominion",
+  "flagship",
+  "places"
+ ],
+ "additionalProperties": false,
+ "description": "config/campaign.json.",
+ "definitions": {
+  "Count": {
+   "type": "integer",
+   "description": "How many of something. The limit is far above any use, and there so that a slip can't freeze the page.",
+   "minimum": 0,
+   "maximum": 500
+  },
+  "ShipId": {
+   "type": "string",
+   "pattern": "^[A-Za-z0-9_-]{1,64}$"
+  },
+  "NonNegative": {
+   "type": "number",
+   "minimum": 0
+  },
+  "WayOutConfig": {
+   "type": "object",
+   "properties": {
+    "away": {
+     "$ref": "#/definitions/Positive"
+    },
+    "openSeconds": {
+     "$ref": "#/definitions/Positive"
+    },
+    "radius": {
+     "$ref": "#/definitions/Positive"
+    }
+   },
+   "required": [
+    "away",
+    "openSeconds",
+    "radius"
+   ],
+   "additionalProperties": false,
+   "description": "The gate that a side leaves a fight through (src/sim/way-out.ts).",
+   "patternProperties": {
+    "^_": {}
+   }
+  },
+  "Positive": {
+   "type": "number",
+   "exclusiveMinimum": 0
+  },
+  "CampaignTerrain": {
+   "type": "object",
+   "properties": {
+    "id": {
+     "type": "string",
+     "pattern": "^[A-Za-z0-9_-]{1,64}$"
+    },
+    "look": {
+     "type": "string",
+     "enum": [
+      "star",
+      "blackHole",
+      "nebula",
+      "belt",
+      "storm"
+     ]
+    },
+    "name": {
+     "type": "string"
+    },
+    "description": {
+     "type": "string"
+    },
+    "count": {
+     "$ref": "#/definitions/Count"
+    },
+    "hexes": {
+     "type": "integer",
+     "minimum": 1,
+     "maximum": 30
+    },
+    "where": {
+     "$ref": "#/definitions/NonNegativeRange",
+     "minItems": 2,
+     "maxItems": 2
+    },
+    "blocks": {
+     "type": "boolean"
+    },
+    "leads": {
+     "type": "boolean"
+    },
+    "swing": {
+     "$ref": "#/definitions/Count"
+    },
+    "stops": {
+     "type": "boolean"
+    },
+    "sight": {
+     "$ref": "#/definitions/Count"
+    },
+    "hides": {
+     "type": "boolean"
+    },
+    "calms": {
+     "$ref": "#/definitions/NonNegative"
+    },
+    "keepsOut": {
+     "type": "boolean"
+    },
+    "drifts": {
+     "$ref": "#/definitions/Count"
+    },
+    "battle": {
+     "type": "object",
+     "properties": {
+      "body": {
+       "$ref": "#/definitions/CentralBodyKind"
+      },
+      "asteroids": {
+       "$ref": "#/definitions/Positive"
+      },
+      "regen": {
+       "$ref": "#/definitions/Positive"
+      },
+      "hazards": {
+       "$ref": "#/definitions/HazardLevel"
+      },
+      "ambush": {
+       "type": "boolean"
+      }
+     },
+     "additionalProperties": false,
+     "patternProperties": {
+      "^_": {}
+     }
+    }
+   },
+   "required": [
+    "id",
+    "look",
+    "name",
+    "description",
+    "count",
+    "hexes",
+    "where"
+   ],
+   "additionalProperties": false,
+   "description": "What lies between the places of the campaign's map (src/terrain.ts).",
+   "patternProperties": {
+    "^_": {}
+   }
+  },
+  "NonNegativeRange": {
+   "type": "array",
+   "items": {
+    "$ref": "#/definitions/NonNegative"
+   },
+   "minItems": 2,
+   "maxItems": 2,
+   "description": "[min, max]"
+  },
+  "CentralBodyKind": {
+   "type": "string",
+   "enum": [
+    "planet",
+    "star",
+    "blackHole"
+   ],
+   "description": "What sits in the middle of the arena."
+  },
+  "HazardLevel": {
+   "type": "string",
+   "enum": [
+    "low",
+    "normal",
+    "high"
+   ]
+  },
+  "CampaignImprovement": {
+   "type": "object",
+   "properties": {
+    "id": {
+     "type": "string",
+     "pattern": "^[A-Za-z0-9_-]{1,64}$"
+    },
+    "name": {
+     "type": "string"
+    },
+    "icon": {
+     "type": "string",
+     "pattern": "^[Mm][MmLlHhVvCcSsQqTtAaZz0-9 ,.\\-]*$"
+    },
+    "description": {
+     "type": "string"
+    },
+    "build": {
+     "type": "object",
+     "properties": {
+      "metal": {
+       "$ref": "#/definitions/Positive"
+      },
+      "crew": {
+       "$ref": "#/definitions/Positive"
+      }
+     },
+     "required": [
+      "metal",
+      "crew"
+     ],
+     "additionalProperties": false,
+     "patternProperties": {
+      "^_": {}
+     }
+    },
+    "room": {
+     "type": "integer",
+     "minimum": 1
+    }
+   },
+   "required": [
+    "id",
+    "name",
+    "icon",
+    "description",
+    "build",
+    "room"
+   ],
+   "additionalProperties": false,
+   "description": "An improvement of a blueprint that only the campaign has.",
+   "patternProperties": {
+    "^_": {}
+   }
+  },
+  "CampaignSignature": {
+   "type": "object",
+   "properties": {
+    "ship": {
+     "type": "string"
+    },
+    "name": {
+     "type": "string"
+    },
+    "description": {
+     "type": "string"
+    },
+    "change": {
+     "type": "object",
+     "properties": {
+      "primary": {
+       "$ref": "#/definitions/SignatureChange"
+      },
+      "secondary": {
+       "$ref": "#/definitions/SignatureChange"
+      },
+      "gear": {
+       "$ref": "#/definitions/SignatureGear"
+      }
+     },
+     "additionalProperties": false,
+     "patternProperties": {
+      "^_": {}
+     }
+    }
+   },
+   "required": [
+    "ship",
+    "name",
+    "description",
+    "change"
+   ],
+   "additionalProperties": false,
+   "description": "The improvement that only the blueprint of one ship can get: something new that the ship can do.",
+   "patternProperties": {
+    "^_": {}
+   }
+  },
+  "SignatureChange": {
+   "type": "object",
+   "properties": {
+    "type": {
+     "$ref": "#/definitions/AbilityType"
+    }
+   },
+   "required": [
+    "type"
+   ],
+   "additionalProperties": {
+    "$ref": "#/definitions/Json"
+   },
+   "description": "What a signature changes about an ability: any of its settings, for an ability of this type only.",
+   "patternProperties": {
+    "^_": {}
+   }
+  },
+  "AbilityType": {
+   "type": "string",
+   "enum": [
+    "projectile",
+    "beam",
+    "channel",
+    "shield",
+    "blink",
+    "teleport",
+    "rewind",
+    "summon",
+    "buff",
+    "area",
+    "cloak",
+    "maneuver",
+    "transform",
+    "improbability"
+   ]
+  },
+  "Json": {
+   "description": "Any parsed JSON value. Code that edits config generically (tweaks, migrations) works on these."
+  },
+  "SignatureGear": {
+   "type": "object",
+   "properties": {
+    "maw": {
+     "type": "object",
+     "properties": {
+      "crew": {
+       "$ref": "#/definitions/Positive"
+      },
+      "arc": {
+       "$ref": "#/definitions/Degrees",
+       "minimum": 1,
+       "maximum": 360
+      }
+     },
+     "required": [
+      "crew",
+      "arc"
+     ],
+     "additionalProperties": false,
+     "patternProperties": {
+      "^_": {}
+     }
+    }
+   },
+   "additionalProperties": false,
+   "description": "What a signature of the campaign builds into a ship (src/sim/gear.ts).",
+   "patternProperties": {
+    "^_": {}
+   }
+  },
+  "Degrees": {
+   "type": "number",
+   "description": "An angle in degrees (or a turn rate in degrees per second), as the config files give it."
+  },
+  "CampaignRefit": {
+   "type": "object",
+   "properties": {
+    "id": {
+     "type": "string",
+     "pattern": "^[A-Za-z0-9_-]{1,64}$"
+    },
+    "name": {
+     "type": "string"
+    },
+    "icon": {
+     "type": "string",
+     "pattern": "^[Mm][MmLlHhVvCcSsQqTtAaZz0-9 ,.\\-]*$"
+    },
+    "description": {
+     "type": "string"
+    },
+    "metal": {
+     "$ref": "#/definitions/NonNegative"
+    },
+    "rare": {
+     "type": "boolean"
+    },
+    "adds": {
+     "type": "object",
+     "properties": {
+      "moves": {
+       "$ref": "#/definitions/Count"
+      },
+      "sight": {
+       "$ref": "#/definitions/Count"
+      },
+      "signals": {
+       "$ref": "#/definitions/Count"
+      },
+      "docks": {
+       "$ref": "#/definitions/Count"
+      },
+      "probes": {
+       "$ref": "#/definitions/Count"
+      },
+      "metal": {
+       "$ref": "#/definitions/Count"
+      }
+     },
+     "additionalProperties": false,
+     "patternProperties": {
+      "^_": {}
+     }
+    },
+    "alarm": {
+     "type": "number",
+     "minimum": 0,
+     "maximum": 1
+    },
+    "unseen": {
+     "$ref": "#/definitions/Count"
+    },
+    "soonerAces": {
+     "$ref": "#/definitions/Count"
+    },
+    "saves": {
+     "type": "number",
+     "minimum": 0,
+     "maximum": 1
+    }
+   },
+   "required": [
+    "id",
+    "name",
+    "icon",
+    "description",
+    "metal"
+   ],
+   "additionalProperties": false,
+   "description": "Something that makes the ark better, for good.",
+   "patternProperties": {
+    "^_": {}
+   }
+  },
+  "PlatformConfig": {
+   "type": "object",
+   "properties": {
+    "radius": {
+     "$ref": "#/definitions/Positive"
+    },
+    "hp": {
+     "$ref": "#/definitions/Positive"
+    },
+    "height": {
+     "$ref": "#/definitions/Positive"
+    },
+    "orbitSpeed": {
+     "$ref": "#/definitions/Degrees"
+    },
+    "turnRate": {
+     "$ref": "#/definitions/Degrees",
+     "minimum": 0
+    },
+    "aimTurnRate": {
+     "$ref": "#/definitions/Degrees",
+     "minimum": 0
+    },
+    "aimSeconds": {
+     "$ref": "#/definitions/Positive"
+    },
+    "restSeconds": {
+     "$ref": "#/definitions/Positive"
+    },
+    "range": {
+     "$ref": "#/definitions/Positive"
+    },
+    "damage": {
+     "$ref": "#/definitions/NonNegative"
+    },
+    "width": {
+     "$ref": "#/definitions/Positive"
+    },
+    "color": {
+     "$ref": "#/definitions/Color"
+    }
+   },
+   "required": [
+    "radius",
+    "hp",
+    "height",
+    "orbitSpeed",
+    "turnRate",
+    "aimTurnRate",
+    "aimSeconds",
+    "restSeconds",
+    "range",
+    "damage",
+    "width",
+    "color"
+   ],
+   "additionalProperties": false,
+   "description": "An orbital defense platform (src/sim/platforms.ts).",
+   "patternProperties": {
+    "^_": {}
+   }
+  },
+  "Color": {
+   "type": "string",
+   "pattern": "^#(?:[0-9a-fA-F]{3,4}|[0-9a-fA-F]{6}|[0-9a-fA-F]{8})$"
+  },
+  "MineConfig": {
+   "type": "object",
+   "properties": {
+    "radius": {
+     "$ref": "#/definitions/Positive"
+    },
+    "hp": {
+     "$ref": "#/definitions/Positive"
+    },
+    "height": {
+     "$ref": "#/definitions/NonNegative"
+    },
+    "width": {
+     "$ref": "#/definitions/NonNegative"
+    },
+    "orbitSpeed": {
+     "$ref": "#/definitions/Degrees"
+    },
+    "trigger": {
+     "$ref": "#/definitions/Positive"
+    },
+    "fuseSeconds": {
+     "$ref": "#/definitions/Positive"
+    },
+    "blast": {
+     "$ref": "#/definitions/Positive"
+    },
+    "damage": {
+     "$ref": "#/definitions/NonNegative"
+    },
+    "color": {
+     "$ref": "#/definitions/Color"
+    }
+   },
+   "required": [
+    "radius",
+    "hp",
+    "height",
+    "width",
+    "orbitSpeed",
+    "trigger",
+    "fuseSeconds",
+    "blast",
+    "damage",
+    "color"
+   ],
+   "additionalProperties": false,
+   "description": "The mines of a minefield (src/sim/mines.ts).",
+   "patternProperties": {
+    "^_": {}
+   }
+  },
+  "ConvoyConfig": {
+   "type": "object",
+   "properties": {
+    "radius": {
+     "$ref": "#/definitions/Positive"
+    },
+    "hp": {
+     "$ref": "#/definitions/Positive"
+    },
+    "speed": {
+     "$ref": "#/definitions/Positive"
+    },
+    "first": {
+     "$ref": "#/definitions/NonNegative"
+    },
+    "every": {
+     "$ref": "#/definitions/Positive"
+    },
+    "aside": {
+     "$ref": "#/definitions/NonNegative"
+    },
+    "color": {
+     "$ref": "#/definitions/Color"
+    }
+   },
+   "required": [
+    "radius",
+    "hp",
+    "speed",
+    "first",
+    "every",
+    "aside",
+    "color"
+   ],
+   "additionalProperties": false,
+   "description": "The transports of a convoy, and the way they go (src/sim/convoy.ts).",
+   "patternProperties": {
+    "^_": {}
+   }
+  },
+  "TugConfig": {
+   "type": "object",
+   "properties": {
+    "radius": {
+     "$ref": "#/definitions/Positive"
+    },
+    "mass": {
+     "$ref": "#/definitions/Positive"
+    },
+    "height": {
+     "$ref": "#/definitions/NonNegative"
+    },
+    "reach": {
+     "$ref": "#/definitions/NonNegative"
+    },
+    "line": {
+     "$ref": "#/definitions/Positive"
+    },
+    "snaps": {
+     "$ref": "#/definitions/Positive"
+    },
+    "turnMultiplier": {
+     "type": "number",
+     "minimum": 0.05,
+     "maximum": 1
+    },
+    "gate": {
+     "$ref": "#/definitions/Positive"
+    },
+    "fallsFrom": {
+     "type": "number",
+     "minimum": 50
+    },
+    "drag": {
+     "type": "number",
+     "minimum": 0,
+     "maximum": 1
+    },
+    "color": {
+     "$ref": "#/definitions/Color"
+    }
+   },
+   "required": [
+    "radius",
+    "mass",
+    "height",
+    "reach",
+    "line",
+    "snaps",
+    "turnMultiplier",
+    "gate",
+    "fallsFrom",
+    "drag",
+    "color"
+   ],
+   "additionalProperties": false,
+   "description": "A wreck to tow away, the line and the gates (src/sim/tug.ts).",
+   "patternProperties": {
+    "^_": {}
+   }
+  },
+  "AmbushConfig": {
+   "type": "object",
+   "properties": {
+    "after": {
+     "$ref": "#/definitions/Positive"
+    },
+    "warning": {
+     "$ref": "#/definitions/Positive"
+    },
+    "away": {
+     "$ref": "#/definitions/Positive"
+    }
+   },
+   "required": [
+    "after",
+    "warning",
+    "away"
+   ],
+   "additionalProperties": false,
+   "description": "How ships that lie in wait come in (src/sim/ambush.ts).",
+   "patternProperties": {
+    "^_": {}
+   }
+  },
+  "CampaignHelp": {
+   "type": "object",
+   "properties": {
+    "crate": {
+     "type": "object",
+     "properties": {
+      "name": {
+       "type": "string"
+      },
+      "crewShare": {
+       "$ref": "#/definitions/NonNegative"
+      },
+      "seconds": {
+       "$ref": "#/definitions/Positive"
+      },
+      "color": {
+       "$ref": "#/definitions/Color"
+      }
+     },
+     "required": [
+      "name",
+      "crewShare",
+      "seconds",
+      "color"
+     ],
+     "additionalProperties": false,
+     "patternProperties": {
+      "^_": {}
+     }
+    },
+    "volley": {
+     "type": "object",
+     "properties": {
+      "rows": {
+       "type": "integer",
+       "minimum": 1,
+       "maximum": 6
+      },
+      "shells": {
+       "type": "integer",
+       "minimum": 1,
+       "maximum": 30
+      },
+      "spacing": {
+       "$ref": "#/definitions/Positive"
+      },
+      "behind": {
+       "$ref": "#/definitions/NonNegative"
+      },
+      "damage": {
+       "$ref": "#/definitions/NonNegative"
+      },
+      "speed": {
+       "$ref": "#/definitions/Positive"
+      },
+      "seconds": {
+       "$ref": "#/definitions/Positive"
+      },
+      "radius": {
+       "$ref": "#/definitions/Positive"
+      },
+      "color": {
+       "$ref": "#/definitions/Color"
+      }
+     },
+     "required": [
+      "rows",
+      "shells",
+      "spacing",
+      "behind",
+      "damage",
+      "speed",
+      "seconds",
+      "radius",
+      "color"
+     ],
+     "additionalProperties": false,
+     "patternProperties": {
+      "^_": {}
+     }
+    }
+   },
+   "required": [
+    "crate",
+    "volley"
+   ],
+   "additionalProperties": false,
+   "description": "What the ark can do for its ships in a battle, once (src/ark-help.ts).",
+   "patternProperties": {
+    "^_": {}
+   }
+  },
+  "CampaignOddity": {
+   "type": "object",
+   "properties": {
+    "name": {
+     "type": "string"
+    },
+    "text": {
+     "type": "string"
+    },
+    "multiply": {
+     "type": "object",
+     "properties": {
+      "energy": {
+       "$ref": "#/definitions/Positive"
+      },
+      "regen": {
+       "$ref": "#/definitions/Positive"
+      },
+      "thrust": {
+       "$ref": "#/definitions/Positive"
+      },
+      "maxSpeed": {
+       "$ref": "#/definitions/Positive"
+      },
+      "turnRate": {
+       "$ref": "#/definitions/Positive"
+      },
+      "abilityCost": {
+       "$ref": "#/definitions/Positive"
+      },
+      "primaryCost": {
+       "$ref": "#/definitions/Positive"
+      }
+     },
+     "additionalProperties": false,
+     "patternProperties": {
+      "^_": {}
+     }
+    },
+    "setting": {
+     "type": "object",
+     "properties": {
+      "body": {
+       "$ref": "#/definitions/CentralBodyKind"
+      },
+      "shower": {
+       "type": "boolean"
+      },
+      "asteroids": {
+       "$ref": "#/definitions/Positive"
+      }
+     },
+     "additionalProperties": false,
+     "patternProperties": {
+      "^_": {}
+     }
+    }
+   },
+   "required": [
+    "name",
+    "text"
+   ],
+   "additionalProperties": false,
+   "description": "An odd rule that battles have while a quest is on: what it does to every ship on both sides, and to the arena.",
+   "patternProperties": {
+    "^_": {}
+   }
+  },
+  "CampaignQuest": {
+   "type": "object",
+   "properties": {
+    "id": {
+     "type": "string",
+     "pattern": "^[A-Za-z0-9_-]{1,64}$"
+    },
+    "name": {
+     "type": "string"
+    },
+    "text": {
+     "type": "string"
+    },
+    "ship": {
+     "type": "string"
+    },
+    "score": {
+     "$ref": "#/definitions/NonNegativeRange",
+     "minItems": 2,
+     "maxItems": 2
+    },
+    "turns": {
+     "type": "integer",
+     "minimum": 1
+    },
+    "hunted": {
+     "type": "boolean"
+    },
+    "odd": {
+     "type": "boolean",
+     "description": "Battles have one of `quests.oddities` while it is on."
+    },
+    "chased": {
+     "type": "object",
+     "properties": {
+      "by": {
+       "type": "string"
+      },
+      "every": {
+       "type": "integer",
+       "minimum": 1
+      }
+     },
+     "required": [
+      "by",
+      "every"
+     ],
+     "additionalProperties": false,
+     "description": "Which kind of place (id) comes after the ark, and after how many turns another one does.",
+     "patternProperties": {
+      "^_": {}
+     }
+    },
+    "steps": {
+     "type": "array",
+     "items": {
+      "$ref": "#/definitions/CampaignStep"
+     },
+     "minItems": 1,
+     "maxItems": 3
+    },
+    "gives": {
+     "$ref": "#/definitions/CampaignGift"
+    },
+    "failed": {
+     "type": "string"
+    }
+   },
+   "required": [
+    "id",
+    "name",
+    "text",
+    "turns",
+    "steps",
+    "failed"
+   ],
+   "additionalProperties": false,
+   "description": "A short job for the ark: a card that a call on the map leads to.",
+   "patternProperties": {
+    "^_": {}
+   }
+  },
+  "CampaignStep": {
+   "type": "object",
+   "properties": {
+    "text": {
+     "type": "string"
+    },
+    "go": {
+     "type": "object",
+     "properties": {
+      "distance": {
+       "$ref": "#/definitions/CountRange"
+      },
+      "terrain": {
+       "type": "string"
+      }
+     },
+     "required": [
+      "distance"
+     ],
+     "additionalProperties": false,
+     "patternProperties": {
+      "^_": {}
+     }
+    },
+    "track": {
+     "type": "object",
+     "properties": {
+      "distance": {
+       "$ref": "#/definitions/CountRange"
+      }
+     },
+     "required": [
+      "distance"
+     ],
+     "additionalProperties": false,
+     "patternProperties": {
+      "^_": {}
+     }
+    },
+    "give": {
+     "type": "object",
+     "properties": {
+      "name": {
+       "type": "string"
+      },
+      "metal": {
+       "$ref": "#/definitions/NonNegative"
+      },
+      "crew": {
+       "$ref": "#/definitions/NonNegative"
+      }
+     },
+     "required": [
+      "name",
+      "metal",
+      "crew"
+     ],
+     "additionalProperties": false,
+     "patternProperties": {
+      "^_": {}
+     }
+    },
+    "fight": {
+     "type": "object",
+     "properties": {
+      "name": {
+       "type": "string"
+      },
+      "foe": {
+       "type": "string"
+      },
+      "guards": {
+       "$ref": "#/definitions/CampaignGuards"
+      },
+      "ship": {
+       "type": "boolean"
+      },
+      "fly": {
+       "type": "string",
+       "enum": [
+        "first",
+        "ship"
+       ]
+      },
+      "rounds": {
+       "type": "array",
+       "items": {
+        "type": "object",
+        "properties": {
+         "score": {
+          "$ref": "#/definitions/NonNegativeRange"
+         },
+         "skill": {
+          "$ref": "#/definitions/Skill"
+         }
+        },
+        "required": [
+         "score",
+         "skill"
+        ],
+        "additionalProperties": false,
+        "patternProperties": {
+         "^_": {}
+        }
+       },
+       "description": "What is different about the guards of each battle after the first.",
+       "minItems": 1
+      }
+     },
+     "required": [
+      "name",
+      "guards"
+     ],
+     "additionalProperties": false,
+     "patternProperties": {
+      "^_": {}
+     }
+    },
+    "lend": {
+     "type": "integer",
+     "minimum": 1
+    },
+    "hold": {
+     "type": "integer",
+     "minimum": 1
+    },
+    "choose": {
+     "type": "array",
+     "items": {
+      "type": "object",
+      "properties": {
+       "name": {
+        "type": "string"
+       },
+       "text": {
+        "type": "string"
+       },
+       "gives": {
+        "$ref": "#/definitions/CampaignGift"
+       }
+      },
+      "required": [
+       "name",
+       "text",
+       "gives"
+      ],
+      "additionalProperties": false,
+      "patternProperties": {
+       "^_": {}
+      }
+     },
+     "minItems": 2,
+     "maxItems": 3
+    }
+   },
+   "required": [
+    "text"
+   ],
+   "additionalProperties": false,
+   "description": "One step of a quest: exactly one of `go`, `track`, `give`, `fight`, `lend`, `hold` and `choose` (src/quests.ts).",
+   "patternProperties": {
+    "^_": {}
+   }
+  },
+  "CountRange": {
+   "type": "array",
+   "items": {
+    "$ref": "#/definitions/Count"
+   },
+   "minItems": 2,
+   "maxItems": 2,
+   "description": "[min, max]"
+  },
+  "CampaignGuards": {
+   "type": "object",
+   "properties": {
+    "chance": {
+     "type": "number",
+     "minimum": 0,
+     "maximum": 1
+    },
+    "ships": {
+     "$ref": "#/definitions/CountRange",
+     "description": "How many there are: near where the ark starts, and near the flagship."
+    },
+    "score": {
+     "$ref": "#/definitions/NonNegativeRange",
+     "description": "The balance scores they may have."
+    },
+    "from": {
+     "type": "array",
+     "items": {
+      "$ref": "#/definitions/ShipId"
+     },
+     "description": "The ships they are drawn from, in place of the Dominion's.",
+     "minItems": 1
+    },
+    "skill": {
+     "$ref": "#/definitions/Skill"
+    },
+    "hazards": {
+     "$ref": "#/definitions/HazardLevel"
+    },
+    "platforms": {
+     "$ref": "#/definitions/Count",
+     "maximum": 6
+    },
+    "mines": {
+     "$ref": "#/definitions/Count",
+     "maximum": 60
+    },
+    "holdOut": {
+     "type": "object",
+     "properties": {
+      "seconds": {
+       "$ref": "#/definitions/Positive"
+      },
+      "first": {
+       "$ref": "#/definitions/NonNegative"
+      },
+      "every": {
+       "$ref": "#/definitions/NonNegative"
+      },
+      "toTheEnd": {
+       "type": "boolean"
+      }
+     },
+     "required": [
+      "seconds",
+      "first",
+      "every"
+     ],
+     "additionalProperties": false,
+     "patternProperties": {
+      "^_": {}
+     }
+    },
+    "ambush": {
+     "type": "boolean"
+    },
+    "tug": {
+     "type": "object",
+     "properties": {
+      "falls": {
+       "type": "boolean"
+      }
+     },
+     "required": [
+      "falls"
+     ],
+     "additionalProperties": false,
+     "patternProperties": {
+      "^_": {}
+     }
+    },
+    "setting": {
+     "type": "object",
+     "properties": {
+      "shower": {
+       "type": "boolean"
+      },
+      "asteroids": {
+       "$ref": "#/definitions/Positive"
+      },
+      "powerUps": {
+       "$ref": "#/definitions/Positive"
+      }
+     },
+     "additionalProperties": false,
+     "patternProperties": {
+      "^_": {}
+     }
+    }
+   },
+   "required": [
+    "ships",
+    "score",
+    "skill",
+    "hazards"
+   ],
+   "additionalProperties": false,
+   "description": "Who fights for a place of the campaign.",
+   "patternProperties": {
+    "^_": {}
+   }
+  },
+  "Skill": {
+   "type": "string",
+   "enum": [
+    "easy",
+    "normal",
+    "hard"
+   ]
+  },
+  "CampaignGift": {
+   "type": "object",
+   "additionalProperties": false,
+   "properties": {
+    "ship": {
+     "type": "boolean"
+    },
+    "blueprint": {
+     "type": "boolean"
+    },
+    "weakens": {
+     "$ref": "#/definitions/Positive",
+     "maximum": 1
+    },
+    "alarm": {
+     "$ref": "#/definitions/NonNegative"
+    },
+    "blueprints": {
+     "$ref": "#/definitions/Count"
+    },
+    "improvements": {
+     "$ref": "#/definitions/Count"
+    },
+    "rareImprovements": {
+     "$ref": "#/definitions/Count"
+    },
+    "refits": {
+     "$ref": "#/definitions/Count"
+    },
+    "plans": {
+     "$ref": "#/definitions/Count"
+    },
+    "metal": {
+     "$ref": "#/definitions/Count"
+    },
+    "crew": {
+     "$ref": "#/definitions/Count"
+    }
+   },
+   "description": "What a quest brings at its end.",
+   "patternProperties": {
+    "^_": {}
+   }
+  },
+  "FlagshipFit": {
+   "type": "object",
+   "properties": {
+    "size": {
+     "$ref": "#/definitions/Positive"
+    },
+    "radius": {
+     "$ref": "#/definitions/Positive"
+    },
+    "mass": {
+     "$ref": "#/definitions/Positive"
+    },
+    "hp": {
+     "type": "object",
+     "properties": {
+      "nose": {
+       "$ref": "#/definitions/Positive"
+      },
+      "battery": {
+       "$ref": "#/definitions/Positive"
+      },
+      "hangar": {
+       "$ref": "#/definitions/Positive"
+      },
+      "engines": {
+       "$ref": "#/definitions/Positive"
+      }
+     },
+     "required": [
+      "nose",
+      "battery",
+      "hangar",
+      "engines"
+     ],
+     "additionalProperties": false,
+     "patternProperties": {
+      "^_": {}
+     }
+    },
+    "crewPerPart": {
+     "$ref": "#/definitions/NonNegative"
+    },
+    "nose": {
+     "type": "object",
+     "properties": {
+      "arc": {
+       "$ref": "#/definitions/Degrees",
+       "minimum": 0,
+       "maximum": 360
+      },
+      "turnRate": {
+       "$ref": "#/definitions/Degrees",
+       "minimum": 0
+      },
+      "aimTurnRate": {
+       "$ref": "#/definitions/Degrees",
+       "minimum": 0
+      },
+      "aimSeconds": {
+       "$ref": "#/definitions/Positive"
+      },
+      "restSeconds": {
+       "$ref": "#/definitions/Positive"
+      },
+      "range": {
+       "$ref": "#/definitions/Positive"
+      },
+      "damage": {
+       "$ref": "#/definitions/NonNegative"
+      },
+      "width": {
+       "$ref": "#/definitions/Positive"
+      },
+      "energyCost": {
+       "$ref": "#/definitions/NonNegative"
+      },
+      "color": {
+       "$ref": "#/definitions/Color"
+      }
+     },
+     "required": [
+      "arc",
+      "turnRate",
+      "aimTurnRate",
+      "aimSeconds",
+      "restSeconds",
+      "range",
+      "damage",
+      "width",
+      "energyCost",
+      "color"
+     ],
+     "additionalProperties": false,
+     "patternProperties": {
+      "^_": {}
+     }
+    },
+    "battery": {
+     "type": "object",
+     "properties": {
+      "every": {
+       "$ref": "#/definitions/Positive"
+      },
+      "shots": {
+       "type": "integer",
+       "minimum": 1,
+       "maximum": 20
+      },
+      "spread": {
+       "$ref": "#/definitions/Degrees",
+       "minimum": 0,
+       "maximum": 360
+      },
+      "damage": {
+       "$ref": "#/definitions/NonNegative"
+      },
+      "speed": {
+       "$ref": "#/definitions/Positive"
+      },
+      "range": {
+       "$ref": "#/definitions/Positive"
+      },
+      "energyCost": {
+       "$ref": "#/definitions/NonNegative"
+      },
+      "color": {
+       "$ref": "#/definitions/Color"
+      }
+     },
+     "required": [
+      "every",
+      "shots",
+      "spread",
+      "damage",
+      "speed",
+      "range",
+      "energyCost",
+      "color"
+     ],
+     "additionalProperties": false,
+     "patternProperties": {
+      "^_": {}
+     }
+    },
+    "hangar": {
+     "type": "object",
+     "properties": {
+      "every": {
+       "$ref": "#/definitions/Positive"
+      },
+      "count": {
+       "type": "integer",
+       "minimum": 1,
+       "maximum": 12
+      },
+      "maxActive": {
+       "type": "integer",
+       "minimum": 1,
+       "maximum": 24
+      },
+      "crew": {
+       "$ref": "#/definitions/Positive"
+      },
+      "seconds": {
+       "$ref": "#/definitions/Positive"
+      },
+      "speed": {
+       "$ref": "#/definitions/Positive"
+      },
+      "turnRate": {
+       "$ref": "#/definitions/Degrees",
+       "minimum": 0
+      },
+      "damage": {
+       "$ref": "#/definitions/NonNegative"
+      },
+      "fireCooldown": {
+       "$ref": "#/definitions/Positive"
+      },
+      "color": {
+       "$ref": "#/definitions/Color"
+      }
+     },
+     "required": [
+      "every",
+      "count",
+      "maxActive",
+      "crew",
+      "seconds",
+      "speed",
+      "turnRate",
+      "damage",
+      "fireCooldown",
+      "color"
+     ],
+     "additionalProperties": false,
+     "patternProperties": {
+      "^_": {}
+     }
+    },
+    "crippled": {
+     "type": "object",
+     "properties": {
+      "thrust": {
+       "$ref": "#/definitions/NonNegative"
+      },
+      "turnRate": {
+       "$ref": "#/definitions/NonNegative"
+      }
+     },
+     "required": [
+      "thrust",
+      "turnRate"
+     ],
+     "additionalProperties": false,
+     "patternProperties": {
+      "^_": {}
+     }
+    },
+    "rage": {
+     "type": "object",
+     "properties": {
+      "crewShare": {
+       "type": "number",
+       "minimum": 0,
+       "maximum": 1
+      },
+      "shieldSeconds": {
+       "$ref": "#/definitions/NonNegative"
+      },
+      "thrust": {
+       "$ref": "#/definitions/Positive"
+      },
+      "maxSpeed": {
+       "$ref": "#/definitions/Positive"
+      },
+      "ramDamage": {
+       "$ref": "#/definitions/NonNegative"
+      }
+     },
+     "required": [
+      "crewShare",
+      "shieldSeconds",
+      "thrust",
+      "maxSpeed",
+      "ramDamage"
+     ],
+     "additionalProperties": false,
+     "patternProperties": {
+      "^_": {}
+     }
+    }
+   },
+   "required": [
+    "size",
+    "radius",
+    "mass",
+    "hp",
+    "crewPerPart",
+    "nose",
+    "battery",
+    "hangar",
+    "crippled",
+    "rage"
+   ],
+   "additionalProperties": false,
+   "description": "What makes a ship the Dominion's flagship: a hull several times as big, in parts, and a fight in three phases (src/sim/flagship.ts).",
+   "patternProperties": {
+    "^_": {}
+   }
+  },
+  "UpgradeStats": {
+   "type": "object",
+   "properties": {
+    "crew": {
+     "$ref": "#/definitions/Positive"
+    },
+    "energy": {
+     "$ref": "#/definitions/Positive"
+    },
+    "regen": {
+     "$ref": "#/definitions/Positive"
+    },
+    "thrust": {
+     "$ref": "#/definitions/Positive"
+    },
+    "maxSpeed": {
+     "$ref": "#/definitions/Positive"
+    },
+    "turnRate": {
+     "$ref": "#/definitions/Positive"
+    },
+    "abilityCost": {
+     "$ref": "#/definitions/Positive"
+    },
+    "primaryCost": {
+     "$ref": "#/definitions/Positive"
+    }
+   },
+   "additionalProperties": false,
+   "description": "What an upgrade of the gauntlet multiplies: a ship's stats, and what its abilities cost.",
+   "patternProperties": {
+    "^_": {}
+   }
+  },
+  "CampaignPlace": {
+   "type": "object",
+   "properties": {
+    "id": {
+     "type": "string",
+     "pattern": "^[A-Za-z0-9_-]{1,64}$"
+    },
+    "look": {
+     "$ref": "#/definitions/PlaceLook"
+    },
+    "planet": {
+     "type": "string"
+    },
+    "names": {
+     "type": "array",
+     "items": {
+      "type": "string"
+     },
+     "minItems": 1
+    },
+    "fromAfar": {
+     "type": "string",
+     "description": "What is read about it until the ark has been there."
+    },
+    "description": {
+     "type": "string"
+    },
+    "count": {
+     "$ref": "#/definitions/Count"
+    },
+    "rare": {
+     "type": "boolean",
+     "description": "Only some maps have it (map.rare)."
+    },
+    "where": {
+     "$ref": "#/definitions/NonNegativeRange",
+     "description": "How far from the ark's start to the flagship: 0 is the start, 1 the flagship.",
+     "minItems": 2,
+     "maxItems": 2
+    },
+    "options": {
+     "type": "array",
+     "items": {
+      "$ref": "#/definitions/CampaignOption"
+     },
+     "minItems": 1,
+     "maxItems": 4
+    },
+    "eachTurn": {
+     "$ref": "#/definitions/CampaignGoods"
+    },
+    "alarm": {
+     "$ref": "#/definitions/NonNegative"
+    },
+    "weakens": {
+     "$ref": "#/definitions/UpgradeStats"
+    },
+    "lastBattle": {
+     "type": "object",
+     "properties": {
+      "fewerEscorts": {
+       "$ref": "#/definitions/Count"
+      },
+      "noShield": {
+       "type": "boolean"
+      },
+      "rebels": {
+       "type": "object",
+       "properties": {
+        "score": {
+         "$ref": "#/definitions/NonNegativeRange"
+        },
+        "skill": {
+         "$ref": "#/definitions/Skill"
+        },
+        "crew": {
+         "type": "number",
+         "minimum": 0.01,
+         "maximum": 1
+        }
+       },
+       "required": [
+        "score",
+        "skill",
+        "crew"
+       ],
+       "additionalProperties": false,
+       "patternProperties": {
+        "^_": {}
+       }
+      }
+     },
+     "additionalProperties": false,
+     "patternProperties": {
+      "^_": {}
+     }
+    },
+    "moves": {
+     "$ref": "#/definitions/Count",
+     "description": "Hexes a turn, for ships that go about."
+    },
+    "peaceful": {
+     "type": "boolean",
+     "description": "They look for nobody, and let the ark come to them."
+    },
+    "gate": {
+     "type": "boolean"
+    },
+    "hears": {
+     "type": "boolean"
+    }
+   },
+   "required": [
+    "id",
+    "look",
+    "names",
+    "description",
+    "count",
+    "where",
+    "options",
+    "alarm"
+   ],
+   "additionalProperties": false,
+   "description": "A kind of place on the campaign's map.",
+   "patternProperties": {
+    "^_": {}
+   }
+  },
+  "PlaceLook": {
+   "type": "string",
+   "enum": [
+    "planet",
+    "mine",
+    "derelict",
+    "wrecks",
+    "station",
+    "call",
+    "patrol",
+    "convoy",
+    "gate",
+    "shipyard",
+    "listeningPost",
+    "refugees",
+    "nest",
+    "market",
+    "rival",
+    "vault"
+   ],
+   "description": "How a place looks on the map."
+  },
+  "CampaignOption": {
+   "type": "object",
+   "properties": {
+    "name": {
+     "type": "string"
+    },
+    "guards": {
+     "$ref": "#/definitions/PlaceGuards"
+    },
+    "gives": {
+     "$ref": "#/definitions/PlaceGift"
+    },
+    "uncovers": {
+     "$ref": "#/definitions/Count",
+     "description": "Hexes around the place."
+    },
+    "tells": {
+     "$ref": "#/definitions/Count",
+     "description": "Places."
+    },
+    "trades": {
+     "type": "boolean"
+    },
+    "slows": {
+     "type": "object",
+     "properties": {
+      "moves": {
+       "$ref": "#/definitions/Count"
+      },
+      "turns": {
+       "type": "integer",
+       "minimum": 1
+      }
+     },
+     "required": [
+      "moves",
+      "turns"
+     ],
+     "additionalProperties": false,
+     "patternProperties": {
+      "^_": {}
+     }
+    },
+    "holds": {
+     "type": "boolean"
+    },
+    "quest": {
+     "type": "boolean"
+    },
+    "market": {
+     "$ref": "#/definitions/CampaignMarket"
+    }
+   },
+   "required": [
+    "name"
+   ],
+   "additionalProperties": false,
+   "description": "Something to do at a place of the campaign.",
+   "patternProperties": {
+    "^_": {}
+   }
+  },
+  "PlaceGuards": {
+   "type": "object",
+   "additionalProperties": false,
+   "properties": {
+    "multiply": {
+     "$ref": "#/definitions/UpgradeStats"
+    },
+    "convoy": {
+     "$ref": "#/definitions/ConvoyGuard"
+    },
+    "duel": {
+     "type": "boolean"
+    },
+    "joins": {
+     "type": "boolean"
+    },
+    "lends": {
+     "type": "boolean"
+    },
+    "same": {
+     "type": "boolean",
+     "description": "They are those of the option before."
+    },
+    "chance": {
+     "type": "number",
+     "minimum": 0,
+     "maximum": 1
+    },
+    "ships": {
+     "$ref": "#/definitions/CountRange",
+     "description": "How many there are: near where the ark starts, and near the flagship."
+    },
+    "score": {
+     "$ref": "#/definitions/NonNegativeRange",
+     "description": "The balance scores they may have."
+    },
+    "from": {
+     "type": "array",
+     "items": {
+      "$ref": "#/definitions/ShipId"
+     },
+     "description": "The ships they are drawn from, in place of the Dominion's.",
+     "minItems": 1
+    },
+    "skill": {
+     "$ref": "#/definitions/Skill"
+    },
+    "hazards": {
+     "$ref": "#/definitions/HazardLevel"
+    },
+    "platforms": {
+     "$ref": "#/definitions/Count",
+     "maximum": 6
+    },
+    "mines": {
+     "$ref": "#/definitions/Count",
+     "maximum": 60
+    },
+    "holdOut": {
+     "type": "object",
+     "properties": {
+      "seconds": {
+       "$ref": "#/definitions/Positive"
+      },
+      "first": {
+       "$ref": "#/definitions/NonNegative"
+      },
+      "every": {
+       "$ref": "#/definitions/NonNegative"
+      },
+      "toTheEnd": {
+       "type": "boolean"
+      }
+     },
+     "required": [
+      "seconds",
+      "first",
+      "every"
+     ],
+     "additionalProperties": false,
+     "patternProperties": {
+      "^_": {}
+     }
+    },
+    "ambush": {
+     "type": "boolean"
+    },
+    "tug": {
+     "type": "object",
+     "properties": {
+      "falls": {
+       "type": "boolean"
+      }
+     },
+     "required": [
+      "falls"
+     ],
+     "additionalProperties": false,
+     "patternProperties": {
+      "^_": {}
+     }
+    },
+    "setting": {
+     "type": "object",
+     "properties": {
+      "shower": {
+       "type": "boolean"
+      },
+      "asteroids": {
+       "$ref": "#/definitions/Positive"
+      },
+      "powerUps": {
+       "$ref": "#/definitions/Positive"
+      }
+     },
+     "additionalProperties": false,
+     "patternProperties": {
+      "^_": {}
+     }
+    }
+   },
+   "required": [
+    "hazards",
+    "score",
+    "ships",
+    "skill"
+   ],
+   "description": "Who guards a place of the campaign's map.",
+   "patternProperties": {
+    "^_": {}
+   }
+  },
+  "ConvoyGuard": {
+   "type": "object",
+   "properties": {
+    "transports": {
+     "type": "integer",
+     "minimum": 1,
+     "maximum": 12
+    },
+    "all": {
+     "$ref": "#/definitions/ConvoyGift"
+    }
+   },
+   "required": [
+    "transports"
+   ],
+   "additionalProperties": false,
+   "description": "Transports that the guards escort: what the option gives is for each one that is stopped, and there is more for all of them.",
+   "patternProperties": {
+    "^_": {}
+   }
+  },
+  "ConvoyGift": {
+   "type": "object",
+   "additionalProperties": false,
+   "properties": {
+    "aces": {
+     "$ref": "#/definitions/Count"
+    },
+    "blueprints": {
+     "$ref": "#/definitions/Count"
+    },
+    "improvements": {
+     "$ref": "#/definitions/Count"
+    },
+    "rareImprovements": {
+     "$ref": "#/definitions/Count"
+    },
+    "refits": {
+     "$ref": "#/definitions/Count"
+    },
+    "plans": {
+     "$ref": "#/definitions/Count"
+    },
+    "metal": {
+     "$ref": "#/definitions/Count"
+    },
+    "crew": {
+     "$ref": "#/definitions/Count"
+    }
+   },
+   "description": "What stopping a whole convoy brings: ace pilots too.",
+   "patternProperties": {
+    "^_": {}
+   }
+  },
+  "PlaceGift": {
+   "type": "object",
+   "additionalProperties": false,
+   "properties": {
+    "blueprints": {
+     "$ref": "#/definitions/Count"
+    },
+    "improvements": {
+     "$ref": "#/definitions/Count"
+    },
+    "rareImprovements": {
+     "$ref": "#/definitions/Count"
+    },
+    "refits": {
+     "$ref": "#/definitions/Count"
+    },
+    "plans": {
+     "$ref": "#/definitions/Count"
+    },
+    "metal": {
+     "$ref": "#/definitions/Count"
+    },
+    "crew": {
+     "$ref": "#/definitions/Count"
+    }
+   },
+   "description": "What something at a place brings.",
+   "patternProperties": {
+    "^_": {}
+   }
+  },
+  "CampaignMarket": {
+   "type": "object",
+   "properties": {
+    "swaps": {
+     "type": "array",
+     "items": {
+      "type": "object",
+      "properties": {
+       "takes": {
+        "$ref": "#/definitions/CampaignGoods"
+       },
+       "gives": {
+        "$ref": "#/definitions/CampaignGoods"
+       }
+      },
+      "required": [
+       "takes",
+       "gives"
+      ],
+      "additionalProperties": false,
+      "patternProperties": {
+       "^_": {}
+      }
+     }
+    },
+    "table": {
+     "$ref": "#/definitions/Count"
+    },
+    "shop": {
+     "type": "object",
+     "properties": {
+      "stock": {
+       "$ref": "#/definitions/Count"
+      },
+      "every": {
+       "type": "integer",
+       "minimum": 1
+      },
+      "goods": {
+       "type": "array",
+       "items": {
+        "$ref": "#/definitions/MarketLot"
+       }
+      }
+     },
+     "required": [
+      "stock",
+      "every",
+      "goods"
+     ],
+     "additionalProperties": false,
+     "patternProperties": {
+      "^_": {}
+     }
+    },
+    "deals": {
+     "type": "array",
+     "items": {
+      "$ref": "#/definitions/MarketLot"
+     }
+    }
+   },
+   "required": [
+    "swaps",
+    "table",
+    "shop",
+    "deals"
+   ],
+   "additionalProperties": false,
+   "description": "The smugglers' market (src/market.ts).",
+   "patternProperties": {
+    "^_": {}
+   }
+  },
+  "CampaignGoods": {
+   "type": "object",
+   "properties": {
+    "metal": {
+     "$ref": "#/definitions/Count"
+    },
+    "crew": {
+     "$ref": "#/definitions/Count"
+    }
+   },
+   "additionalProperties": false,
+   "description": "What a place of the campaign gives.",
+   "patternProperties": {
+    "^_": {}
+   }
+  },
+  "MarketLot": {
+   "type": "object",
+   "properties": {
+    "takes": {
+     "$ref": "#/definitions/CampaignGoods"
+    },
+    "gives": {
+     "type": "object",
+     "additionalProperties": false,
+     "properties": {
+      "probes": {
+       "$ref": "#/definitions/Count"
+      },
+      "blueprint": {
+       "type": "boolean"
+      },
+      "refit": {
+       "type": "boolean"
+      },
+      "metal": {
+       "$ref": "#/definitions/Count"
+      },
+      "crew": {
+       "$ref": "#/definitions/Count"
+      }
+     },
+     "patternProperties": {
+      "^_": {}
+     }
+    }
+   },
+   "required": [
+    "takes",
+    "gives"
+   ],
+   "additionalProperties": false,
+   "description": "What there is for sale at a market, and what it costs.",
+   "patternProperties": {
+    "^_": {}
+   }
+  }
+ },
+ "patternProperties": {
+  "^_": {}
+ }
+}

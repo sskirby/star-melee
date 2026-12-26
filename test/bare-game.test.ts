@@ -21,3 +21,13 @@ test('the screen is what the game last drew, not what it should have drawn', asy
   p.game.render();
   assert.match(p.text('players'), /pts spent/);
 });
+
+test('a ship that is to be destroyed is, whatever protects it', async () => {
+  for (const guard of ['arriving', 'shield', 'invuln'] as const) {
+    const p = await openGame();
+    p.press('Enter');
+    p.game.world!.ships[1][guard] = 9;
+    p.destroy(1);
+    assert.equal(p.game.state, 'over', guard);
+  }
+});

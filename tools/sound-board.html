@@ -2,7 +2,7 @@
 <html lang="en">
 <head>
   <meta charset="utf-8">
-  <title>Kirby Melee sound board</title>
+  <title>Star Melee sound board</title>
   <!-- Every recipe in config/sound.json with a play button, for working on sounds.
        Run `mise run serve` and open /tools/sound-board.html (dev server only).
        Edit config/sound.json and press "Reload recipes" to hear the change.
@@ -37,7 +37,7 @@
   <script type="module">
     import { Sound } from '../src/audio.ts';
 
-    const MAIN_URL = 'https://raw.githubusercontent.com/sskirby/kirby-melee/main/config/sound.json';
+    const MAIN_URL = 'https://raw.githubusercontent.com/sskirby/star-melee/main/config/sound.json';
     const board = document.getElementById('board');
     const status = document.getElementById('status');
     let ctx = null;

@@ -3,8 +3,8 @@
   "name": "Concord Explorer",
   "inspiration": "Star Trek (Federation)",
   "role": "Balanced all-rounder",
-  "description": "Steady hitscan beam and a panic button that swats away incoming fire.",
-  "score": 21,
+  "description": "Holds a steady beam that follows an enemy in front of it, and has a panic button that swats away incoming fire.",
+  "score": 24,
   "crew": 20,
   "crewMax": 20,
   "energy": {
@@ -25,13 +25,15 @@
   },
   "primary": {
     "name": "Lance Beam",
-    "type": "beam",
-    "energyCost": 4,
+    "type": "channel",
+    "energyCost": 0,
     "color": "#ffa040",
+    "drainPerSecond": 11,
     "range": 450,
-    "damage": 2,
+    "pullForce": 0,
+    "damagePerSecond": 4,
+    "trackArc": 22.5,
     "width": 3.4,
-    "duration": 0.12,
     "look": "phaser"
   },
   "secondary": {

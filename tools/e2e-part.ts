@@ -1,7 +1,7 @@
 #!/usr/bin/env node
 // Run one part of the browser tests, for CI, which spreads them over several machines.
 //
-//   node tools/e2e-part.ts 3 8               # the third of eight parts
+//   node tools/e2e-part.ts 3 6               # the third of six parts
 //   node tools/e2e-part.ts times <run ids>   # note the slow tests again, from the logs of green runs of the Tests workflow
 //
 // The machines should finish together, as CI waits for the last. So the slow tests are dealt out first, the
@@ -69,7 +69,7 @@ function usage(): never {
 }
 
 if (import.meta.main && process.argv[2] === 'times') {
-  const get = (path: string) => execFileSync('gh', ['api', `repos/sskirby/kirby-melee/actions/${path}`], { encoding: 'utf8', maxBuffer: 256 * 1024 * 1024 });
+  const get = (path: string) => execFileSync('gh', ['api', `repos/{owner}/{repo}/actions/${path}`], { cwd: import.meta.dirname, encoding: 'utf8', maxBuffer: 256 * 1024 * 1024 });
   const runs = process.argv.slice(3);
   if (!runs.length || !runs.every((r) => /^\d+$/.test(r))) usage();
   const slow = slowIn(runs.map((run) => {

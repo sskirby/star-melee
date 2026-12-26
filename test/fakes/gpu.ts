@@ -9,6 +9,7 @@ export function fakeGpu(): Gpu {
     setClearColor() {}, setSize() {}, dispose() {}, initTexture() {},
     getPixelRatio: () => ratio,
     setPixelRatio(to: number) { ratio = to; },
+    domElement: { width: 1280, height: 720 }, getViewport() {}, setViewport() {},
     getSize: (size: THREE.Vector2) => size.set(window.innerWidth, window.innerHeight),
     info: { programs: [] },
     properties: { get: () => ({}) }, // what three.js keeps on a material it has drawn

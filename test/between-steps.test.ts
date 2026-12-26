@@ -1,11 +1,15 @@
 // What is drawn between two steps of the simulation (src/between-steps.ts).
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { duel, run, weightless } from './arena.ts';
+import { byId, duel, run, weightless } from './arena.ts';
+import { ability, readJson } from './helpers.ts';
+import { loadConfig } from '../src/config.ts';
 import { BetweenSteps } from '../src/between-steps.ts';
 import { hashWorld, loadWorld, saveWorld } from '../src/netstate.ts';
 import { radians } from '../src/angles.ts';
-import type { World } from '../src/sim.ts';
+import { World } from '../src/sim.ts';
+
+const { campaign: { platforms } } = await loadConfig(readJson);
 
 /** What `read` says of the world as it is drawn a `share` of the way through its last step. */
 function drawn<T>(between: BetweenSteps, share: number, read: () => T): T {
@@ -39,16 +43,21 @@ test('a turn is drawn part-way, the short way round, and so are a flare, a held 
   const { w, s, t, between } = setup();
   w.hazards.push({ id: 900, kind: 'hazard', type: 'flare', phase: 'firing', x: 0, y: 0, t: 1, duration: 1, angle: radians(0), front: 100, caught: [], color: '#ffffff', alive: true });
   s.angle = radians(Math.PI - 0.01);
-  s.channelLength = 200;
+  s.channelLength = 200; s.channelAim = radians(0.1); s.channelBounce = { angle: radians(2), length: 60, on: null };
   s.tether = { target: t, t: 1, reel: 0, minLength: 0, length: 80 };
+  s.charging = { ab: { ...ability(byId('veiled_crescent'), 'primary', 'beam') }, slot: 'primary', t: 0.4 };
   between.remember();
+  s.charging.t = 0.3;
+  assert.ok(Math.abs(drawn(between, 0.5, () => s.charging!.t) - 0.35) < 1e-9, 'a charge');
   s.angle = radians(-Math.PI + 0.01);
-  s.channelLength = 204;
+  s.channelLength = 204; s.channelAim = radians(0.2); Object.assign(s.channelBounce, { angle: 2.1, length: 64 });
   s.tether.length = 78;
   w.hazards[0].front = 102;
   w.hazards[0].t = 0.5;
   assert.ok(Math.abs(Math.cos(drawn(between, 0.5, () => s.angle)) + 1) < 1e-9);
   assert.equal(drawn(between, 0.5, () => s.channelLength), 202);
+  assert.ok(Math.abs(drawn(between, 0.5, () => s.channelAim) - 0.15) < 1e-9);
+  assert.deepEqual(drawn(between, 0.5, () => [Math.round(s.channelBounce!.angle * 1000), s.channelBounce!.length]), [2050, 62]);
   assert.equal(drawn(between, 0.5, () => s.tether!.length), 79);
   assert.deepEqual(drawn(between, 0.5, () => [w.hazards[0].front, w.hazards[0].t]), [101, 0.75]);
   // However fast the config has a flare go. The next one starts afresh.
@@ -73,8 +82,9 @@ test('what jumps is drawn where it went, never in between', () => {
   const from = s.x;
   s.x = from + 300; s.angle = radians(Math.PI * 0.9); s.channelLength = 400;
   for (const share of [0, 0.5]) assert.deepEqual(drawn(between, share, () => [s.x, s.angle, s.channelLength]), [from + 300, Math.PI * 0.9, 400]);
-  // A flip on the spot too, and a beam's new length.
-  s.x = from;
+  // A flip on the spot too, and a beam's new length and target.
+  s.x = from; s.channelAim = radians(0.3);
+  assert.equal(drawn(between, 0.5, () => s.channelAim), 0.3);
   assert.deepEqual(drawn(between, 0.5, () => [s.angle, s.channelLength]), [Math.PI * 0.9, 400]);
 });
 
@@ -114,4 +124,28 @@ test('a new shot is drawn as far behind as the ship that fired it, and flies on 
   w.step();
   assert.ok(Math.abs(at(0.1) - last - 0.2 * step) < 0.01, `${at(0.1) - last}`);
   assert.ok(s.alive);
+});
+
+test('a ship that is to be drawn aside from its place is, and nothing of that stays', () => {
+  const { w, s, t, between } = setup();
+  s.vx = 240;
+  w.step();
+  const before = JSON.stringify(saveWorld(w)), drift = new Map([[s.id, { x: 30, y: -20, angle: radians(0.5) }]]);
+  for (const share of [0, 0.5, 1]) {
+    const plain = drawn(between, share, () => [s.x, s.y, s.angle, t.x]);
+    let seen: number[] = [];
+    between.draw(share, () => { seen = [s.x, s.y, s.angle, t.x]; }, drift);
+    assert.deepEqual(seen, [plain[0] + 30, plain[1] - 20, plain[2] + 0.5, plain[3]]);
+    assert.equal(JSON.stringify(saveWorld(w)), before);
+  }
+});
+
+test('the time that a platform still aims for runs down smoothly, but starts and ends at once', () => {
+  const w = new World(weightless, [byId('iron_swarm'), byId('chrome_raider')], { seed: 2, platforms: { side: 1, count: 1, spec: platforms } }), [p] = w.platforms, between = new BetweenSteps(w);
+  for (const [was, is, half] of [[1, 0.5, 0.75], [0, 1, 1], [0.5, 0, 0]]) {
+    p.aim = was;
+    between.remember();
+    p.aim = is;
+    assert.equal(drawn(between, 0.5, () => p.aim), half);
+  }
 });

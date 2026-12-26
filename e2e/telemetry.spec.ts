@@ -59,7 +59,7 @@ test.describe('a player with a ship of their own', () => {
     await page.evaluate(() => window.kirbyMelee.showMenu());
     await page.click('#btn-tweaks');
     await page.locator('#tweaks .files button[title^="config/ships/my_secret_ship.json"]').click();
-    await page.locator('#tweaks textarea').click();
+    await page.locator('#tweaks .cm-content').click();
     await page.keyboard.type(' ');
     await page.evaluate(() => setTimeout(() => { throw new Error('test error of config/ships/my_secret_ship.json'); }));
     await expect.poll(() => errorsSent(bodies), { timeout: 15000 }).toContain('test error of config/ships/custom.json');
@@ -94,10 +94,10 @@ test.describe('errors before error reporting has loaded', () => {
       bodies.push(route.request().postData() ?? '');
       return route.fulfill({ status: 200, body: '{}' });
     });
-    // Hold back every script but the game's own until we say so: that is Sentry.
+    // Hold back Sentry's library until we say so.
     let release!: () => void;
     const released = new Promise<void>((r) => { release = r; });
-    await page.route(/\/assets\/(?!index-|texture-worker)[\w-]+\.js$/, async (route) => { await released; await route.continue(); });
+    await page.route(/\/assets\/sentry-[\w-]+\.js$/, async (route) => { await released; await route.continue(); });
 
     await openGame(page, { query: '?telemetry' });
     await page.evaluate(() => {
@@ -190,7 +190,7 @@ test('opening an invite link sends its room code to neither GoatCounter nor Sent
   expect(await page.evaluate(() => document.referrer)).toContain('QWXYZ');
   await page.waitForFunction(() => '__SENTRY__' in window);
   // Sentry has sent the page load and what a match measured.
-  await page.evaluate(() => { const k = window.kirbyMelee; k.setRendering(false); k.trackMatch(); for (let i = 0; i < 40; i++) k.matchStats!.frame(16); k.endTracking('quit'); });
+  await page.evaluate(() => { const k = window.kirbyMelee; k.setRendering(false); k.enter(k.duel); k.trackMatch(); for (let i = 0; i < 40; i++) k.matchStats!.frame(16); k.endTracking('quit'); });
   await expect.poll(async () => { await sendNow(page); return ['pageload', 'game.match'].filter((op) => !bodies.some((b) => b.includes(`"${op}"`))); }, { timeout: 45_000 }).toEqual([]);
   expect(sent.some((s) => s.includes('goatcounter.com'))).toBe(true);
   expect(sent.flatMap((s) => s.match(/.{0,80}QWXYZ/g) ?? [])).toEqual([]);

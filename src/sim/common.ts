@@ -3,11 +3,12 @@
 import type { Radians } from '../angles.ts';
 import type { Ability, BeamAbility, DroneType, Input, ProjectileAbility, TeleportAbility } from '../types.ts';
 import type { World } from '../sim.ts';
-import type { Asteroid, Drone, CentralBody, Projectile, Ship, ShotSpec } from '../entities.ts';
+import type { Ray } from '../ray.ts';
+import type { Asteroid, Drone, Mine, Part, Platform, Projectile, Ship, ShotSpec, SolidBody, Transport } from '../entities.ts';
 
 export const EMPTY_INPUT: Readonly<Input> = Object.freeze({ thrust: false, left: false, right: false, primary: false, secondary: false });
 export const TRAIL_STEP = 0.05; // seconds between the position samples a rewind jumps back to
-export const LATCHING = new Set<DroneType>(['leech', 'swarmer', 'boarder']); // drones that go for the hull itself
+export const LATCHING = new Set<DroneType>(['leech', 'swarmer', 'boarder', 'limpet']); // drones that go for the hull itself
 
 
 /** How a shot is launched (see spawnProjectile). */
@@ -23,6 +24,8 @@ export interface ShotLaunch {
   size?: number;
   damage?: number;
   mult?: number;
+  /** How long it lasts, if not as long as `ab` says. */
+  lifetime?: number;
   theta?: Radians;
   noFriendly?: boolean;
 }
@@ -34,10 +37,16 @@ export type BeamSpec = Pick<BeamAbility, 'range' | 'damage' | 'color'> & Partial
 export type JumpSpec = Pick<TeleportAbility, 'destination' | 'color'> & Partial<Omit<TeleportAbility, 'type'>>;
 
 /**
- * Anything a beam can stop on or hurt: enemy ships and drones (both hurt by
- * `damage`), asteroids, shots it can shoot down, and the central body, which only blocks it.
+ * Anything a beam can stop on or hurt: enemy ships and platforms (both hurt by
+ * `damage`), asteroids, shots and drones, which it destroys, and the central body and singularities, which only block it.
  */
-export type BeamTarget = CentralBody | Ship | Drone | Asteroid | Projectile;
+export type BeamTarget = SolidBody | Ship | Drone | Asteroid | Projectile | Platform | Transport | Mine | Part;
+
+/** Is this the central body, or a singularity? */
+export const isSolidBody = (t: { kind: string }): t is SolidBody => t.kind === 'centralBody' || t.kind === 'well';
+
+/** How far along this line, up to `range`, before the central body or a singularity stops what goes along it. */
+export const clearLength = (world: World, line: Ray, range: number): number => Math.min(range, ...world.solidBodies().map((b) => line.entry(b, b.r, range) ?? range));
 
 /**
  * Whether a shot or drone is one the ship launched itself with this ability. Its owner and ability
@@ -65,5 +74,8 @@ export function withAttacks(world: World, act: () => void): void {
 
 /** Whether a shot or drone was launched in the turns the ships are taking. No beam aims at or hits it: the ship that comes later would see it, and the first not. */
 export const isNew = (world: World, e: { id: number }) => !!world.turns && e.id >= world.turns.firstNew;
+
+/** Whether a shot flies free: nothing touches a claw that holds on to a ship. */
+export const isLoose = (p: Projectile): boolean => p.alive && !p.grip;
 
 export const isCloaked = (t: { kind: string } & Partial<Pick<Ship, 'cloak'>>) => t.kind === 'ship' && (t.cloak ?? 0) > 0;

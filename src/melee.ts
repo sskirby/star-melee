@@ -1,0 +1,402 @@
+// Host: the seats of a melee, an online match of two to four players who all fight at once (OnlineSession.melee).
+// Everyone else in the room is at the other end of a channel: whoever joined first of the session's `link`, the others came
+// as spectators. The first three of them have a seat, and the rest watch. There are no empty seats: the players are
+// Game.crowd, from the host on, and when one leaves the picker those after them move up.
+//
+// The host tells everyone of the picker with 'view', which says whose seat is whose, and of each match with 'match'. A
+// player says what they picked with 'pick', and sends keys as a duel's guest does. Any of them can ask for
+// another mode ('ask-mode'). In a melee between two teams, whose ships the host draws, a player asks it for others, or for
+// the other side ('ask-fleet'). Only the host changes the hazards, what teams may cost, and the computers' seats.
+//
+// A match waits for nobody. The computer flies for a player who is lost, looks elsewhere or falls too far behind (Lockstep.leave),
+// until they are back: then they get the match as it stands, and go on. Who joins again with the token they had their seat with is the same
+// player. Whoever is still gone when the match ends has lost their seat.
+
+import { AIPilot } from './ai.ts';
+import { makeRng, type Rng } from './util.ts';
+import { cleanName } from './player-name.ts';
+import { otherRelease, type Release } from './release.ts';
+import { sideSizes } from './fleets.ts';
+import { teamFits } from './teams.ts';
+import { MELEE_SEATS, type PlayerPick } from './match-flow.ts';
+import { seatNames } from './seats.ts';
+import type { Channel, Lockstep } from './net.ts';
+import type { OnlineSession } from './online.ts';
+import { isInt, isNum, type NetMessage, type PilotInfo, type Received } from './protocol.ts';
+
+/** A player who lost touch gets the match back at most this often (ms): sending it takes a while. */
+const GIVE_BACK_MS = 2000;
+/** The start of a match waits this many seconds for a player who says nothing, who may still be building ships. */
+export const START_PATIENCE = 10;
+
+interface Seat {
+  /** Null for the host's own, the computer's, and that of a player who is lost. */
+  ch: Channel | null;
+  /** What the player asked to join with (Channel.token): whoever brings it again is the same one. '' if nobody can. */
+  token: string;
+  /** performance.now() when they last lost touch with the match. */
+  leftAt: number;
+  /** The last of the player's picks that has come (they number them). */
+  heard: number;
+  /** Their copy of the game is newer than ours, so they leave after the match. */
+  newer?: boolean;
+}
+
+const seatFor = (ch: Channel | null = null): Seat => ({ ch, token: ch?.token ?? '', leftAt: 0, heard: 0 });
+
+export class MeleeRoom {
+  private readonly session: OnlineSession;
+  /** By their place in Game.crowd. */
+  readonly seats: Seat[] = [];
+  /** Who flies each ship of the last match that began, if they are still there. (When it is over, those in the room may move up.) */
+  private flyers: (Channel | null)[] = [];
+  /** ...and the computer, for whoever isn't. */
+  private pilots: (AIPilot | null)[] = [];
+  private rng: Rng = makeRng(0);
+  /** How many watch, as everyone was last told. */
+  private watching = -1;
+
+  constructor(session: OnlineSession) {
+    this.session = session;
+    const g = session.game;
+    g.crowd = [];
+    this.sit(g.newcomer(true), seatFor());
+    this.sayMyName();
+    this.fill();
+  }
+
+  private get crowd(): PlayerPick[] { return this.session.game.crowd; }
+  /** A match is under way, so nobody moves up. */
+  private get playing(): boolean { return this.session.game.state === 'playing'; }
+
+  /** The seat of whoever is at the other end of `ch`, or -1. */
+  seatOf(ch: Channel): number { return this.seats.findIndex((s) => s.ch === ch); }
+
+  /** Whether whoever asks to join with this token has a seat, or had it when they were lost. */
+  isTheirs(token: string | undefined): boolean { return !!token && this.seats.some((s) => s.token === token); }
+
+  /** The last pick that has come from there. */
+  heardOf(ch: Channel): number { return this.seats[this.seatOf(ch)]?.heard ?? 0; }
+
+  /** Everyone at the other end of a channel, with a seat or not, who plays by our config. */
+  private *everyone(): Generator<Channel> {
+    const { link, linkLost, guestConfig, configHash, spectators } = this.session;
+    if (!linkLost && guestConfig === configHash) yield link;
+    for (const sp of spectators) if (sp.ready) yield sp.ch;
+  }
+
+  private sit(pick: PlayerPick, seat: Seat): void {
+    this.crowd.push(pick);
+    this.seats.push(seat);
+  }
+
+  private unseat(i: number): void {
+    this.crowd.splice(i, 1);
+    this.seats.splice(i, 1);
+  }
+
+  /** The host looks elsewhere, or is back: in a match, which stands still meanwhile, everyone is told at once. */
+  hostAway(away: boolean): void {
+    this.session.away[0] = this.crowd[0].away = away;
+    if (away) this.session.wentAway[0] = true;
+    if (this.playing) this.send({ type: 'away', who: 0, away });
+    else this.tell();
+  }
+
+  sayMyName(): void { this.crowd[0].name = this.session.game.myName; }
+
+  /**
+   * Whoever is at the other end of `ch` may have a seat still, on a connection that we have yet to miss (`left`). Once we hear from that one again
+   * it is somebody else, from another tab of the same browser: `seatLate`.
+   */
+  maybeSeated(ch: Channel): boolean {
+    const { session } = this;
+    return !!ch.token && this.seats.some((s) => s.ch && s.token === ch.token && session.heardFrom(s.ch) <= session.cameAt(ch));
+  }
+
+  /** Every now and then: a seat for whoever had to wait until we knew that they are somebody else. */
+  seatLate(): void {
+    if (this.playing || (this.crowd.length >= MELEE_SEATS && this.crowd.every((p) => p.human))) return;
+    for (const ch of this.everyone()) if (this.seatOf(ch) < 0 && !this.maybeSeated(ch)) { this.tell(); return; }
+  }
+
+  /** Give a seat to whoever has none, as long as there are any: a computer makes room for a person. */
+  fill(): void {
+    if (this.playing) return;
+    for (const ch of this.everyone()) {
+      if (this.seatOf(ch) >= 0 || this.maybeSeated(ch)) continue;
+      let side: number | undefined; // (of the computer that they replace)
+      if (this.crowd.length >= MELEE_SEATS) {
+        const computer = this.crowd.findLastIndex((p) => !p.human);
+        if (computer < 0) break;
+        ({ side } = this.crowd[computer]);
+        this.unseat(computer);
+      }
+      this.sit(this.session.game.newcomer(true, { side }), seatFor(ch));
+    }
+  }
+
+  /** The room changed: seat whoever can be, and show everyone the picker. */
+  tell(): void {
+    this.fill();
+    if (!this.playing) this.session.game.settleTeams();
+    this.session.names = seatNames(this.crowd);
+    for (const ch of this.everyone()) ch.send(this.session.view(ch));
+    this.countWatchers();
+    this.session.game.render();
+  }
+
+  private countWatchers(): void {
+    if (this.watcherCount === this.watching) return;
+    this.watching = this.watcherCount;
+    this.session.sendWatchers();
+  }
+
+  addComputer(): void {
+    if (this.playing || this.crowd.length >= MELEE_SEATS) return;
+    this.sit(this.session.game.newcomer(false), seatFor());
+    this.crowd[0].ready = false; // (or it would start a match at once, if the host was ready with nobody to fight)
+    this.tell();
+  }
+
+  removeComputer(i: number): void {
+    if (this.playing || this.crowd[i]?.human !== false) return;
+    this.unseat(i);
+    this.tell();
+    this.session.maybeStart(); // (the others may be ready)
+  }
+
+  /** Whoever is at the other end of `ch` plays by our config now, and is told of everything. In a match they come back to their seat, if it was theirs, or watch. */
+  arrived(ch: Channel): void {
+    const { session } = this;
+    if (this.seatOf(ch) < 0 && ch.token) {
+      const i = this.seats.findIndex((s) => s.token === ch.token && (!s.ch || session.quiet(s.ch)));
+      if (i >= 0) { this.takeOver(i, ch); return; }
+    }
+    if (!this.playing) { this.tell(); return; }
+    ch.send(session.view(ch));
+    if (this.seatOf(ch) >= 0) this.giveBack(this.seatOf(ch));
+    else { session.flushFeed(); this.sendMatch(ch); }
+    this.countWatchers();
+  }
+
+  /** Whoever has seat i goes on from another connection. */
+  private takeOver(i: number, ch: Channel): void {
+    const seat = this.seats[i], old = seat.ch, { session } = this;
+    seat.ch = ch;
+    seat.heard = 0;
+    if (old) session.hangUpOn(old);
+    if (!this.playing) { this.crowd[i].ready = false; this.tell(); return; }
+    this.flyFor(i); // (their page was lost, though nobody had noticed)
+    this.flyers[i] = ch;
+    ch.send(session.view(ch));
+    this.giveBack(i);
+    this.countWatchers();
+  }
+
+  /** Whoever is at the other end of `ch` is gone. `forGood`: they said so. */
+  left(ch: Channel, forGood: boolean): void {
+    const i = this.seatOf(ch), { session } = this;
+    if (i < 0) return;
+    const seat = this.seats[i], name = session.nameOf(i);
+    seat.ch = null;
+    this.flyers = this.flyers.map((c) => (c === ch ? null : c));
+    // They may be here already, let in to watch as we had yet to notice.
+    const back = [...this.everyone()].find((c) => this.seatOf(c) < 0 && !!c.token && c.token === seat.token);
+    if (back) { this.takeOver(i, back); return; }
+    if (this.playing) {
+      if (forGood) seat.token = '';
+      this.flyFor(i);
+      session.game.toast(`${name} ${forGood ? 'left' : 'lost the connection'}, so the computer flies their ship.`);
+      return;
+    }
+    this.unseat(i);
+    if (seat.newer) session.game.toast(`Your copy of the game is older than ${name}'s, who can't play on with you. Reload the page for the latest version, then host again.`, 30000, true);
+    else session.game.toast(`${name} left.`);
+    this.tell();
+    session.maybeStart(); // (as above)
+  }
+
+  // ------------------------------------------------------------ what players say
+
+  /** A message from a player. Returns whether it was one of a melee's. */
+  receive(ch: Channel, msg: Received): boolean {
+    const i = this.seatOf(ch), pick = this.crowd[i], { session } = this;
+    switch (msg.type) {
+      case 'in': {
+        const { lock } = session, ship = this.flyers.indexOf(ch);
+        if (ship < 0 || !lock) return true;
+        if (!lock.isGone(ship)) lock.receive(msg, ship);
+        // Their page plays again after all, though the match has long gone on without them.
+        else if (this.playing && !pick.away && performance.now() - this.seats[i].leftAt > GIVE_BACK_MS) this.giveBack(i);
+        return true;
+      }
+      case 'resync':
+        if (!this.flyers.includes(ch)) {
+          if (ch !== session.link) return false; // (a spectator's)
+          if (session.lock && this.playing) session.sendWorld(ch);
+          return true;
+        }
+        session.lock?.receive(msg, this.flyers.indexOf(ch));
+        return true;
+      case 'pick': if (pick) this.picked(i, msg); return true;
+      case 'name':
+        if (!pick) return true;
+        pick.name = cleanName(msg.name);
+        this.tell();
+        return true;
+      case 'away':
+        if (!pick || typeof msg.away !== 'boolean') return true;
+        pick.away = msg.away;
+        if (this.playing) { if (msg.away) this.flyFor(i); else this.giveBack(i); }
+        else this.tell();
+        return true;
+      case 'ask-mode':
+        if (pick && !this.playing && (msg.mode === 'duel' || msg.mode === 'team' || msg.mode === 'gauntlet')) session.game.setMode(msg.mode);
+        else if (pick && !this.playing && msg.mode === 'melee' && typeof msg.teams === 'boolean') session.game.setTwoTeams(msg.teams);
+        return true;
+      case 'ask-fleet': if (pick && !this.playing) this.askedForFleet(i, msg); return true;
+      // The hazards are the host's, and a mode is asked for in a melee (above): they chose before they heard that this is a melee.
+      case 'mode': case 'hazards':
+        if (ch === session.link) session.settingCounts(msg.type, msg.n); // (the only one who had a say)
+        if (!this.playing) ch.send(session.view(ch));
+        return true;
+      default: return false;
+    }
+  }
+
+  /** A player wants something else for their team. One that the ships have changed for since they asked didn't mean these. */
+  private askedForFleet(i: number, msg: Extract<Received, { type: 'ask-fleet' }>): void {
+    const g = this.session.game, side = this.crowd[i].side!, team = g.inTeams ? g.fleets[side].team : null;
+    if (!team || String(msg.team) !== String(team)) return;
+    if (msg.what === 'draw') g.drawSide(side);
+    else if (msg.what === 'switch') g.changeSide(i);
+    else if (msg.what === 'keep' && isInt(msg.at) && msg.at in team) g.keepInSide(side, msg.at, msg.on === true);
+  }
+
+  private picked(i: number, msg: Extract<Received, { type: 'pick' }>): void {
+    const { session } = this, g = session.game, pick = this.crowd[i];
+    if (msg.mode !== 'melee') return; // from before they heard that this is one
+    if (isInt(msg.n)) this.seats[i].heard = msg.n; // (even if it comes to nothing: then they are to see what stands)
+    // One from before the last match began, or before they heard what their team may cost now, is followed by another.
+    if (this.playing || msg.round !== session.matches) return;
+    if (g.inTeams || msg.terms !== undefined) { this.saidReady(i, msg.ready === true && this.sawTeam(i, msg)); return; }
+    if (msg.budget !== pick.budget) return;
+    const { team } = session.checkPick(msg, pick);
+    const fits = !!team && teamFits(team, pick.budget, g.config.ships, g.config.teams);
+    if (fits) pick.team = team;
+    this.saidReady(i, msg.ready === true && fits && msg.hazards === g.hazardLevel);
+  }
+
+  /** Whether a player of two teams has said so of the teams as they are now. */
+  private sawTeam(i: number, msg: Extract<Received, { type: 'pick' }>): boolean {
+    const { game: g } = this.session, { side } = this.crowd[i];
+    return g.inTeams && msg.hazards === g.hazardLevel && msg.terms === g.teamTerms(side!);
+  }
+
+  private saidReady(i: number, ready: boolean): void {
+    const { session } = this, g = session.game, pick = this.crowd[i], before = pick.ready;
+    pick.ready = ready;
+    if (pick.ready && !before) g.notify(`${session.nameOf(i)} is ready`);
+    this.tell();
+    session.maybeStart();
+  }
+
+  // ------------------------------------------------------------ a match
+
+  /** Why no match can start yet, but for those who are not ready: there is nobody to fight. */
+  get tooFew(): boolean { return this.crowd.length < 2; }
+
+  /** Whether everyone is ready for a match, with a team that they may have. (The computers always are.) */
+  get allReady(): boolean {
+    const g = this.session.game, { ships, teams } = g.config, here = new Set(this.everyone());
+    const fits = (i: number) => { const { team, budget } = g.fleetOf(i); return teamFits(team, budget, ships, teams, g.inTeams ? sideSizes(this.crowd)[this.crowd[i].side!] : 1); };
+    return !this.tooFew && this.crowd.every((p, i) => (!p.human || (!!p.ready && (!i || here.has(this.seats[i].ch!)))) && fits(i));
+  }
+
+  /** Who flies each ship of the next match. */
+  get pilotInfo(): PilotInfo[] { return this.crowd.map(({ name = '', human, skill }) => ({ name, human, skill })); }
+
+  /** A match begins with this lockstep: tell everyone. */
+  begin(lock: Lockstep): void {
+    this.pilots = this.crowd.map(() => null);
+    this.flyers = this.seats.map((s) => s.ch);
+    this.rng = makeRng(lock.seed); // (of its own: the world's is the same on every screen, where no computer flies)
+    lock.autopilot = (p) => this.pilotOf(p, lock).update();
+    lock.onLeftBehind = (p) => this.flyFor(p);
+    this.crowd.forEach((p, i) => { if (i && (!this.seats[i].ch || p.away)) this.flyFor(i, lock); });
+    for (const ch of this.everyone()) ch.send(this.session.matchMessage(false, ch));
+    this.crowd.forEach((p, i) => { if (p.lost) this.send({ type: 'away', who: i, away: true }); });
+  }
+
+  /** The match as it stands, for someone who comes into it. */
+  private sendMatch(ch: Channel): void {
+    ch.send(this.session.matchMessage(true, ch));
+    this.crowd.forEach((p, i) => { if (p.lost) ch.send({ type: 'away', who: i, away: true }); });
+    ch.send({ type: 'away', who: 0, away: !!this.crowd[0].away });
+  }
+
+  private pilotOf(p: number, lock: Lockstep): AIPilot {
+    const { human, skill } = this.crowd[p];
+    return this.pilots[p] ??= Object.assign(new AIPilot(lock.world, lock.world.ships[p], human ? 'normal' : skill), { rng: this.rng });
+  }
+
+  /** The computer flies this player's ship from now on. */
+  private flyFor(i: number, lock = this.session.lock): void {
+    if (!lock) return;
+    if (!lock.isGone(i)) lock.leave(i);
+    this.pilots[i] = null; // (one from before would go on where it left off)
+    this.seats[i].leftAt = performance.now();
+    if (!this.crowd[i].human) return;
+    this.crowd[i].lost = true;
+    this.send({ type: 'away', who: i, away: true });
+    this.session.game.render();
+  }
+
+  /** A player is back in the match, on their channel: they get it as it stands. */
+  private giveBack(i: number): void {
+    const { lock } = this.session, { ch } = this.seats[i];
+    if (!lock || !ch || !this.crowd[i].lost) return;
+    this.session.flushFeed();
+    lock.rejoin(i);
+    this.crowd[i].lost = false;
+    this.send({ type: 'away', who: i, away: false });
+    this.sendMatch(ch);
+    this.session.game.render();
+  }
+
+  /** The match has stood still for this many seconds: go on without those who say nothing. */
+  waited(seconds: number): void {
+    const { lock } = this.session;
+    if (lock && seconds > START_PATIENCE) for (const p of lock.unheard) this.flyFor(p);
+  }
+
+  /** The match is over: whoever has not come back is out, and whoever came meanwhile gets a seat. */
+  ended(): void {
+    const { session } = this;
+    for (let i = this.crowd.length - 1; i > 0; i--) if (this.crowd[i].human && !this.seats[i].ch) this.unseat(i);
+    session.game.crowd = this.crowd.map((p) => ({ ...p, lost: false })); // (the result still says for whom the computer flew)
+    this.tell();
+    // Whoever came back to the match with another copy of the game can't play the next with us. Our hello tells their page so, which leaves.
+    for (const sp of session.spectators) {
+      if (sp.release === undefined || !otherRelease(session.game.release, sp.release)) continue;
+      const at = (sp.release as Partial<Release> | null)?.at, seat = this.seats[this.seatOf(sp.ch)];
+      if (seat) seat.newer = isNum(at) && at > session.game.release.at;
+      session.greet(sp.ch, true);
+    }
+  }
+
+  /** Something for one of the players of the match, or for everyone. */
+  send(msg: NetMessage, to?: number): void {
+    if (to !== undefined) this.flyers[to]?.send(msg);
+    else for (const ch of this.everyone()) ch.send(msg);
+  }
+
+  /** ...or for those who only watch it. */
+  sendToWatchers(msg: NetMessage): void {
+    for (const ch of this.everyone()) if (this.seatOf(ch) < 0) ch.send(msg);
+  }
+
+  /** How many are watching. */
+  get watcherCount(): number { return [...this.everyone()].filter((ch) => this.seatOf(ch) < 0).length; }
+}

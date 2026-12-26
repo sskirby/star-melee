@@ -16,8 +16,6 @@ import { registerHooks } from 'node:module';
 import { readdir, readFile } from 'node:fs/promises';
 import { afterEach } from 'node:test';
 import assert from 'node:assert/strict';
-import { createElement } from 'react';
-import { renderToStaticMarkup } from 'react-dom/server';
 import { transformWithOxc } from 'vite';
 import { loadConfig } from '../src/config.ts';
 import { EffectComposer } from 'three/addons/postprocessing/EffectComposer.js';
@@ -26,6 +24,7 @@ import { fakeGpu } from './fakes/gpu.ts';
 import { fakeEditor } from './fakes/editor.ts';
 import { newPage, type Page } from './fakes/page.ts';
 import { readJson } from './helpers.ts';
+import { htmlOf } from './react.ts';
 import type { Game as RealGame } from '../src/main.ts';
 import type { TweakFiles } from '../src/types.ts';
 
@@ -46,6 +45,7 @@ registerHooks({
 newPage(); // (some of the game's files look at the page as they load)
 const { Game } = await import('../src/main.ts');
 const { App } = await import('../src/ui.tsx');
+const { rereadSettings } = await import('../src/settings.ts');
 
 const shipped = await loadConfig(readJson);
 
@@ -72,7 +72,7 @@ function elements(html: string, attribute: string): string[] {
 class Screen {
   html = '';
   game: RealGame | null = null;
-  render(): void { if (this.game) this.html = renderToStaticMarkup(createElement(App, { g: this.game })); }
+  render(): void { if (this.game) this.html = htmlOf(App, { g: this.game }); }
 }
 
 /** The game, and the players at it. */
@@ -98,7 +98,7 @@ export class BareGame {
 
   private key(type: 'keydown' | 'keyup', code: string, repeat = false) {
     const holds = (name: string) => [...this.held].some((c) => c.startsWith(name));
-    return this.page.window.send(type, { code, repeat, ctrlKey: holds('Control'), metaKey: holds('Meta') });
+    return this.page.window.send(type, { code, repeat, ctrlKey: holds('Control'), metaKey: holds('Meta'), shiftKey: holds('Shift'), altKey: holds('Alt') });
   }
 
   /** Hold a key down (by `code`). Again while it is held is the system repeating it. */
@@ -151,10 +151,19 @@ export class BareGame {
   /** Whether the element with this id is on the screen. */
   shows(id: string): boolean { return this.all(`id="${id}"`).length > 0; }
 
+  /** Destroy these players' ships, whatever protects them just now: a gate, or a power-up they drifted into. */
+  strike(...players: number[]): void {
+    const world = this.game.world!;
+    for (const i of players) {
+      Object.assign(world.ships[i], { arriving: 0, shield: 0, invuln: 0 });
+      world.damageShip(world.ships[i], 999);
+    }
+  }
+
   /** Destroy these players' ships, and play on until the match or duel is called. */
   destroy(...players: number[]): void {
-    const world = this.game.world!;
-    for (const i of players) world.damageShip(world.ships[i], 999);
+    this.tickUntil(() => this.game.startsIn <= 0, 200); // (it may count down first)
+    this.strike(...players);
     this.tickUntil(() => this.game.state !== 'playing', 300);
   }
 }
@@ -164,7 +173,7 @@ let open: RealGame | null = null;
 function close(): void {
   if (open?.online || open?.overlay === 'online') open.leaveOnline({ quiet: true });
   clearTimeout(open?.toastTimer); // (or it would keep Node waiting)
-  open?.leaderboard.stop(); // (as would this)
+  open?.gauntlet.leaderboard.stop(); // (as would this)
   open = null;
 }
 afterEach(close);
@@ -174,12 +183,16 @@ EffectComposer.prototype.render = () => {};
 
 /**
  * Open the game's menu, with these saved tweaks. Its clock stands still but for `tick`. `saved`: what the
- * browser remembers from before (localStorage), such as `page.localStorage.all()` of an earlier game.
+ * browser remembers from before (localStorage), such as `page.localStorage.all()` of an earlier game. `query`: the address's, such as '?fps'. `userAgent`: what the browser calls itself. `touch`: on a phone or tablet. `printed`: what it says is on the keys, by `code`.
+ * A fight begins at once, and goes on at once after a pause: only with `countdown` does it count down first, as for players.
  */
-export async function openGame({ tweaks: files = {}, saved = {} }: { tweaks?: TweakFiles; saved?: Record<string, string> } = {}): Promise<BareGame> {
+export async function openGame({ tweaks: files = {}, saved = {}, query = '', userAgent, touch, printed, countdown = false }: { tweaks?: TweakFiles; saved?: Record<string, string>; query?: string; userAgent?: string; touch?: boolean; printed?: Record<string, string>; countdown?: boolean } = {}): Promise<BareGame> {
   close();
-  const page = newPage(saved), tweaked = Object.keys(files).length;
+  const page = newPage(saved, userAgent, touch, printed), tweaked = Object.keys(files).length;
+  page.location.url.search = query;
+  rereadSettings();
   const config = tweaked ? await loadConfig(tweakedReadJson(readJson, files)) : structuredClone(shipped);
+  if (!countdown) config.campaign.countdown = 0;
   const screen = new Screen();
   const game = new Game(config, { files, tweaked, saved: tweaked }, { gpu: fakeGpu(), ui: screen, editor: fakeEditor });
   game.setManual();

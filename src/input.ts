@@ -1,7 +1,7 @@
 // Keyboard state for any number of players sharing one keyboard.
 
 import { goFullScreen } from './screen.ts';
-import { boundKeys } from './key-names.ts';
+import { ARROWS, boundKeys } from './key-names.ts';
 import type { ControlsConfig, Input } from './types.ts';
 import type { Radians } from './angles.ts';
 
@@ -13,7 +13,23 @@ export class Keyboard {
   /** Keys whose press did something on a screen, and not let go yet: they do nothing in the fight that this may have started. */
   private spent = new Set<string>();
   /** What counts as Enter on the screens: the numpad's too, unless controls.json gives it something else to do. */
-  private enterKeys: string[];
+  private enterKeys: string[] = [];
+  /** The Enter that consumeEnter() took, until it is let go (or that may go unnoticed). */
+  private heldEnter: string | null = null;
+  /** Every key that the game does something with, which the browser then leaves alone. */
+  private gameKeys = new Set<string>();
+  /** The function key that opens the settings, if one does and nobody flies with it. */
+  private settingsKey: string | undefined;
+  /** Ctrl and Cmd belong to the browser, unless a player flies with them. */
+  private ctrlIsShortcut = true;
+  private metaIsShortcut = true;
+  /** AltGr is held. Windows says that Ctrl is too, which is no shortcut if a player flies with AltGr. */
+  private altGr = false;
+  /** Who gets the next key, while it wants one, as the Keys page does. The key does nothing else until it is let go. */
+  capture: { wants(): boolean; take(code: string): void } | null = null;
+  private captured = new Set<string>();
+  /** A Ctrl, Alt, Shift or Cmd held while a key is wanted. It is the one if it comes up again before another goes down: Windows sends a Ctrl before AltGr, and Alt+Tab leaves the page. */
+  private modifier: string | null = null;
   /** Keys pressed since last poll (for menus/pause). */
   pressed = new Set<string>();
   /** Keys let go since last poll. One that is only no longer in `down` may still be held: losing the focus empties that. */
@@ -29,20 +45,19 @@ export class Keyboard {
   /** `fighting`: whether a fight is on. Tab moves the focus between the page's buttons except then, when no button should take the keys. */
   constructor(controls: ControlsConfig, fighting: () => boolean = () => false) {
     this.controls = controls;
-    const gameKeys = new Set(controls.players.flatMap((p) => boundKeys(p).map(([, key]) => key)));
-    if (controls.pause) gameKeys.add(controls.pause);
-    if (controls.mute) gameKeys.add(controls.mute);
-    if (controls.mode) gameKeys.add(controls.mode);
-    if (controls.replay) gameKeys.add(controls.replay);
-    this.enterKeys = gameKeys.has('NumpadEnter') ? ['Enter'] : ['Enter', 'NumpadEnter'];
-    const binds = (key: 'Control' | 'Meta') => gameKeys.has(`${key}Left`) || gameKeys.has(`${key}Right`);
-    const ctrlIsShortcut = !binds('Control'), metaIsShortcut = !binds('Meta');
+    this.use(controls);
     window.addEventListener('keydown', (e) => {
+      const { gameKeys, ctrlIsShortcut, metaIsShortcut } = this;
+      if (this.captures(e)) { e.preventDefault(); e.stopImmediatePropagation(); return; }
+      if (e.code.startsWith('Meta')) this.heldEnter = null; // (a Mac doesn't say when it comes up with Cmd down)
       // Ctrl+F or Cmd+D is for the browser, not a press of F or D (unless a player flies with Ctrl or Cmd itself).
-      if ((e.ctrlKey && ctrlIsShortcut) || (e.metaKey && metaIsShortcut)) {
+      if (e.code === 'AltRight') this.altGr = true;
+      if ((e.ctrlKey && ctrlIsShortcut && !(this.altGr && gameKeys.has('AltRight'))) || (e.metaKey && metaIsShortcut)) {
         if (!e.metaKey) this.shortcutKeys.add(e.code);
         return;
       }
+      // So does Shift+F10, which opens a menu, and an F10 that an input method turns what is being typed into other letters with.
+      if (isFunctionKey(e.code) && (e.isComposing || e.keyCode === 229 || ((e.shiftKey || e.altKey) && e.code === this.settingsKey))) return;
       if (!e.repeat) this.spent.delete(e.code);
       if (pressesButton(e)) { this.spent.add(e.code); return; }
       if (e.code === 'Tab' && fighting()) e.preventDefault();
@@ -53,14 +68,45 @@ export class Keyboard {
       this.down.add(e.code);
     });
     window.addEventListener('keyup', (e) => {
+      if (this.captured.delete(e.code)) e.preventDefault(); // or Space presses the button that has the focus
+      if (this.modifier === e.code) { this.modifier = null; if (this.capture?.wants()) this.capture.take(e.code); }
       this.released.add(e.code);
+      if (e.code === this.heldEnter) this.heldEnter = null;
+      if (e.code === 'AltRight') this.altGr = false;
       for (const keys of [this.down, this.shortcutKeys, this.spent]) keys.delete(e.code);
       // Ctrl comes up with a flight key still down: from now on it flies.
       if (e.code.startsWith('Control') && !e.ctrlKey) { for (const code of this.shortcutKeys) this.down.add(code); this.shortcutKeys.clear(); }
       // Browsers on a Mac never say that a key came up while Cmd was down: take it that all did.
-      if (e.code.startsWith('Meta') && metaIsShortcut) this.down.clear();
+      if (e.code.startsWith('Meta') && this.metaIsShortcut) this.down.clear();
     });
-    window.addEventListener('blur', () => { this.down.clear(); this.shortcutKeys.clear(); this.touch = []; });
+    window.addEventListener('blur', () => { this.modifier = this.heldEnter = null; this.altGr = false; this.captured.clear(); this.down.clear(); this.shortcutKeys.clear(); this.touch = []; });
+  }
+
+  /** Does this press go to `capture`? */
+  private captures({ code, repeat, ctrlKey, metaKey }: KeyboardEvent): boolean {
+    if (repeat) return this.captured.has(code);
+    this.captured.delete(code);
+    this.modifier = null;
+    if (!this.capture?.wants()) return false;
+    const modifier = /^(Control|Alt|Shift|Meta)/.test(code);
+    if ((ctrlKey || metaKey) && !modifier) return false; // the browser's: Ctrl+R
+    this.captured.add(code);
+    if (modifier) this.modifier = code; else this.capture.take(code);
+    return true;
+  }
+
+  /** Play with these keys from now on. */
+  use(controls: ControlsConfig): void {
+    this.controls = controls;
+    const { players, pause, mute, mode, replay, ark, retreat, settings } = controls;
+    const keys = [...players.flatMap((p) => boundKeys(p).map(([, key]) => key)), pause, mute, mode, replay, ark, retreat, settings].filter((k) => k !== undefined);
+    this.gameKeys = new Set([...keys, ...Object.values(ARROWS)]);
+    const flown = players.some((p) => boundKeys(p).some(([, key]) => key === settings));
+    this.settingsKey = settings && isFunctionKey(settings) && !flown ? settings : undefined;
+    this.enterKeys = keys.includes('NumpadEnter') ? ['Enter'] : ['Enter', 'NumpadEnter'];
+    const binds = (key: 'Control' | 'Meta') => keys.includes(`${key}Left`) || keys.includes(`${key}Right`);
+    this.ctrlIsShortcut = !binds('Control');
+    this.metaIsShortcut = !binds('Meta');
   }
 
   /** The input object the simulation expects, for player `i`. */
@@ -90,10 +136,23 @@ export class Keyboard {
    * Ask only where Enter means that, never in a fight.
    */
   consumeEnter(): boolean {
-    const pressed = this.enterKeys.filter((key) => this.consume(key));
-    for (const key of pressed) if (this.down.delete(key)) this.spent.add(key);
-    return pressed.length > 0;
+    const [key] = this.enterKeys.filter((key) => this.consumeForScreen(key));
+    if (key) this.heldEnter = this.spent.has(key) ? key : null; // (it may have come up already)
+    return !!key;
   }
+
+  /** Is the Enter that consumeEnter() took still held? */
+  get enterHeld(): boolean { return this.heldEnter !== null; }
+
+  /** The same as consumeEnter() for a player's own key, on a screen that a fight may follow. */
+  consumeForScreen(code: string): boolean {
+    const pressed = this.consume(code);
+    if (pressed && this.down.delete(code)) this.spent.add(code);
+    return pressed;
+  }
+
+  /** Does this key do what Enter does on the screens? */
+  isEnter(code: string): boolean { return this.enterKeys.includes(code); }
 
   /**
    * Like consume(), but a held key also counts each time it repeats, at the
@@ -110,20 +169,6 @@ export class Keyboard {
   clearPressed() { this.pressed.clear(); this.released.clear(); this.typed.clear(); }
 }
 
-/** Human-readable key name for the help text. */
-export function keyLabel(code: string): string {
-  return code
-    .replace(/^Key/, '')
-    .replace(/^Digit/, '')
-    .replace(/^Arrow(.*)/, (_, d: string) => ({ Up: '↑', Down: '↓', Left: '←', Right: '→' } as Record<string, string>)[d] ?? d)
-    .replace('Period', '.')
-    .replace('Slash', '/')
-    .replace('Comma', ',')
-    .replace('Semicolon', ';')
-    .replace('Minus', '-')
-    .replace('Equal', '=');
-}
-
 /**
  * Calls `onAway` when whoever is playing here can't be any more: the page is hidden, its window loses
  * the focus, or a touch screen turns upright (where RotateNote covers the game). One of these often comes
@@ -135,13 +180,18 @@ export function watchLookAway(onAway: () => void): void {
   window.matchMedia('(orientation: portrait) and (pointer: coarse)').addEventListener('change', (e) => { if (e.matches) onAway(); });
 }
 
-/** How long Esc, or a button, is held where a tap is not enough (HoldButton in src/ui-kit.tsx). */
+/** How long Esc, Enter or a button is held where a tap is not enough (HoldButton in src/ui-kit.tsx). */
 export const HOLD_SECONDS = 1;
 
 /** Enter or Space on a button that has the focus presses that button, so it is not a key press for the game. */
 const pressesButton = (e: KeyboardEvent): boolean => e.target instanceof HTMLButtonElement && ['Enter', 'NumpadEnter', 'Space'].includes(e.code);
 
-const isTextBox = (target: EventTarget | null): boolean => target instanceof HTMLInputElement || target instanceof HTMLTextAreaElement;
+/** F1, F10 and such, which type nothing: a text box leaves them to the game. */
+export const isFunctionKey = (code: string): boolean => /^F\d/.test(code);
+
+/** (The config editor's is an element that can be edited.) */
+export const isTextBox = (target: EventTarget | null): boolean =>
+  target instanceof HTMLInputElement || target instanceof HTMLTextAreaElement || (target instanceof HTMLElement && target.isContentEditable);
 
 /**
  * Calls `onChange(true)` when the player starts using a touch screen and

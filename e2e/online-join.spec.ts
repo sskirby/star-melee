@@ -156,7 +156,7 @@ test('the buttons and lines that come up when the other player is gone: who stil
     k.connectOnline(Object.assign(window.__link, { token: 'secret', holdSeat: () => 'back' }) as unknown as NetLink, 0, 'ABCDE');
     const o = k.online!, { adaptiveDelay, minInputDelayMs, maxInputDelayMs, delayMarginMs, delayWindowSeconds } = k.config.net;
     o.beginMatch({
-      seed: 1, mode: 'team', ships: [ids[0], ids[2]], teams: [[ids[0], ids[1]], [ids[2], ids[3]]], hazards: 'normal', delayTicks: 6, hashEvery: 60,
+      seed: 1, mode: 'team', ships: [ids[0], ids[2]], teams: [[ids[0], ids[1]], [ids[2], ids[3]]], hazards: 'normal', delayTicks: 6, hashEvery: 60, countdown: 0,
       tune: { adaptiveDelay, minInputDelayMs, maxInputDelayMs, delayMarginMs, delayWindowSeconds },
     });
     o.duelOver({ winner: 0, crew: [5, 0], energy: [5, 0] } as Parameters<typeof o.duelOver>[0]);
@@ -171,7 +171,7 @@ test('the buttons and lines that come up when the other player is gone: who stil
   await fakeLink(page, '__link', '__relay');
   await page.evaluate(() => {
     const k = window.kirbyMelee;
-    k.connectOnline(window.__link as unknown as NetLink, 2, 'QWXYZ');
+    k.connectOnline(window.__link as unknown as NetLink, -1, 'QWXYZ'); // (SPECTATOR in src/net.ts)
     window.__link.deliver({ type: 'view', mode: 'duel', hazards: 'normal', menu: true, waiting: true, picks: k.picks.map((p) => ({ ship: p.ship, ready: false, budget: p.budget, team: p.team })) });
   });
   await page.click('#btn-take-seat');
@@ -198,7 +198,7 @@ test('an invite link pasted in the code box leaves its code there, and a code of
   await expect(status(page)).toHaveText('A room code has 5 letters and digits.');
   await expect(status(page)).toHaveClass(/text-error/);
   expect(await page.evaluate(() => window.__peers?.length ?? 0), 'nobody was asked').toBe(0);
-  await page.fill('#join-code', 'https://sskirby.github.io/kirby-melee/?join=QWXYZ');
+  await page.fill('#join-code', 'https://sskirby.github.io/star-melee/?join=QWXYZ');
   await expect(page.locator('#join-code')).toHaveValue('QWXYZ');
   await page.click('#online-join button[type=submit]');
   await expect(status(page)).toHaveText('Connecting to the host...');

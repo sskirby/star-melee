@@ -35,7 +35,9 @@ export function wait(ms: number): void {
 /** This much time goes by while no page's timers run: they are all asleep. */
 export function sleepThrough(ms: number): void { now += ms; }
 
+/** The config files, but with no countdown: a match begins at once, and goes on at once after a pause. */
 export const shipped = await loadConfig(readJson);
+shipped.campaign.countdown = 0;
 
 /** One end of a connection between two browsers. Like a NetLink, it keeps what arrives before anyone listens. */
 export class RoomLink implements Channel {
@@ -87,6 +89,12 @@ export class RoomLink implements Channel {
     this.kept = true;
     return state;
   }
+  /** Host: the seat goes to nobody: Room.watch, from now on. */
+  closeSeat(): BrokerState {
+    const state = this.freeSeat();
+    this.seatFree = false;
+    return state;
+  }
   /** Host: the seat is free, for Room.join. What was sent before still arrives. */
   freeSeat(): BrokerState {
     this.kept = false;
@@ -129,8 +137,9 @@ export function connection(): [RoomLink, RoomLink] {
 
 /** A browser with these tweaks saved, not online yet. */
 export async function browser(files: TweakFiles = {}): Promise<FakeGame> {
-  const n = Object.keys(files).length;
-  return new FakeGame(n ? await loadConfig(tweakedReadJson(readJson, files)) : shipped, { files });
+  const config = Object.keys(files).length ? await loadConfig(tweakedReadJson(readJson, files)) : shipped;
+  if (!files['config/campaign.json']) config.campaign.countdown = 0;
+  return new FakeGame(config, { files });
 }
 
 /** Whoever sits at one of the browsers. */
@@ -204,8 +213,9 @@ export class Room<H extends Player = FakeGame, G extends Player = FakeGame, W ex
     for (let moved = true; moved;) {
       moved = false;
       for (const l of this.links) while (l.deliver()) moved = true;
+      // (A moment later in a browser: OnlineSession.viewCame. In a melee they may have something to say to it.)
+      if (!moved) for (const g of [this.guest, ...this.watchers]) if (g.online?.newestView) { g.online.showNewestView(); moved = true; }
     }
-    for (const w of this.watchers) w.online?.showNewestView(); // (a moment later in a browser: OnlineSession.viewCame)
   }
 
   /** Settle until `done`, for what takes time besides messages: loading the host's tweaks. */
@@ -229,16 +239,26 @@ export class Room<H extends Player = FakeGame, G extends Player = FakeGame, W ex
   /**
    * Everyone plays for this long on a screen of `rate` frames a second, with each message (pings too) under way for `lag`
    * seconds, or as long as it says for one sent then. `seen` is called after each frame.
-   * The guest draws only every `guestFrames`th of them, and the host every `hostFrames`th.
+   * The guest draws only every `guestFrames`th of them, and the host every `hostFrames`th. While `stands` says so, the
+   * page of player 0 or 1 stands still, and then has one long frame, as the real loop plays it (Game.frame).
    */
-  play(seconds: number, rate: number, lag: number | ((at: number) => number), seen: () => void = () => {}, guestFrames = 1, hostFrames = 1): void {
+  play(seconds: number, rate: number, lag: number | ((at: number) => number), seen: () => void = () => {}, guestFrames = 1, hostFrames = 1, stands: (at: number, player: number) => boolean = () => false): void {
+    const missed = [0, 0];
+    const tick = (p: 0 | 1, dt: number) => {
+      if (stands(i / rate, p)) { missed[p] += dt; return; }
+      const g = p ? this.guest : this.host, passed = missed[p] + dt;
+      missed[p] = 0;
+      if (g.online) g.online.asleep += Math.max(0, passed - 0.1);
+      g.tick(Math.min(0.1, passed));
+    };
+    let i = 0;
     const due = new Map<RoomLink, number[]>(this.links.map((l) => [l, l.sending.map(() => 0)]));
-    for (let i = 0; i < seconds * rate; i++) {
+    for (; i < seconds * rate; i++) {
       const at = i / rate;
       wait(1000 / rate);
-      if (i % hostFrames === 0) this.host.tick(hostFrames / rate);
+      if (i % hostFrames === 0) tick(0, hostFrames / rate);
       for (const g of this.watchers) g.tick(1 / rate);
-      if (i % guestFrames === 0) this.guest.tick(guestFrames / rate);
+      if (i % guestFrames === 0) tick(1, guestFrames / rate);
       for (const [l, times] of due) {
         while (times.length < l.sending.length) times.push(at + (typeof lag === 'number' ? lag : lag(at)));
         while (times.length && times[0] <= at) { times.shift(); l.deliver(); }

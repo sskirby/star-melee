@@ -11,6 +11,7 @@ const root = fileURLToPath(new URL('..', import.meta.url));
 
 /** schemas/<name>: the type of the file it describes. */
 const FILES = {
+  'campaign.json': 'CampaignConfig',
   'controls.json': 'ControlsConfig',
   'game.json': 'GameConfig',
   'gauntlet.json': 'GauntletConfig',

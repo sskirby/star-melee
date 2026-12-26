@@ -4,7 +4,7 @@ import type { Page } from '@playwright/test';
 
 const heard = (page: Page) => page.locator('#announcer');
 
-test('explosions shake the camera unless the system asks for less motion, and the pause screen has a switch that is remembered', async ({ page }) => {
+test('explosions shake the camera unless the system asks for less motion, and the switch on the Settings page is remembered', async ({ page }) => {
   await openGame(page); // with reduced motion, as every test here (playwright.config.ts)
   const fight = () => page.evaluate(() => {
     const k = window.kirbyMelee;
@@ -24,7 +24,8 @@ test('explosions shake the camera unless the system asks for less motion, and th
   await page.emulateMedia({ reducedMotion: 'no-preference' });
   expect(await shake()).toBeGreaterThan(0);
 
-  await page.evaluate(() => window.kirbyMelee.togglePause());
+  const open = () => page.evaluate(() => { const k = window.kirbyMelee; k.togglePause(); k.openSidePage('settings'); });
+  await open();
   const group = page.getByRole('group', { name: 'Camera shake' });
   const on = group.getByRole('button', { name: 'On' }), off = group.getByRole('button', { name: 'Off' });
   await expect(on).toHaveAttribute('aria-pressed', 'true');
@@ -38,7 +39,7 @@ test('explosions shake the camera unless the system asks for less motion, and th
   await waitForGame(page);
   await fight();
   expect(await shake(), 'after a reload').toBeGreaterThan(0);
-  await page.evaluate(() => window.kirbyMelee.togglePause());
+  await open();
   await off.click();
   await page.emulateMedia({ reducedMotion: 'no-preference' });
   expect(await shake()).toBe(0);

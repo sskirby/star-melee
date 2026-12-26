@@ -4,24 +4,31 @@
 (* spectator feed from src/online.ts, as a TLA+ model for the TLC model    *)
 (* checker. Run it with `mise run tla`.                                    *)
 (*                                                                         *)
-(* Three browsers: the host H (player 1, the authority), the guest G       *)
-(* (player 2) and one spectator S. They talk over WebRTC data channels,    *)
-(* which PeerJS opens reliable and ordered, so each direction is a FIFO    *)
-(* queue; messages can sit in it for any length of time, and every         *)
-(* browser runs at its own pace (a hidden tab stops running altogether).   *)
+(* Three browsers: the host H (player 1, the authority, who sets the       *)
+(* pace), the guest G (player 2) and one spectator S. They talk over       *)
+(* WebRTC data channels, which PeerJS opens reliable and ordered, so each  *)
+(* direction is a FIFO queue; messages can sit in it for any length of     *)
+(* time, and every browser runs at its own pace (a hidden tab stops        *)
+(* running altogether).                                                    *)
 (*                                                                         *)
-(* The players' keys ('in') go on a channel of their own that never        *)
-(* resends and keeps no order. Every frame, each player sends again all    *)
-(* the inputs the other has not acknowledged (each message says how far    *)
-(* its sender has the other's: `ack`), so an input lost on the way comes   *)
-(* in a later copy. The model takes that as given and leaves out the       *)
-(* copies and acknowledgements (test/net.test.ts covers those): an input   *)
-(* already scheduled reaches the other player at any later moment, in any  *)
-(* order, alongside the other messages, which keep their own order          *)
-(* (action RecvKey). That holds as long as the sender keeps sending them   *)
-(* until acknowledged, also once its own match is over (Game.frame), and   *)
-(* each lockstep takes only keys stamped with its own duel's seed: the     *)
-(* model plays one duel, so neither is in it.                              *)
+(* The host plays each tick with the keys of the guest's it has, and none  *)
+(* it waits for: what the guest asked for too late counts with the next    *)
+(* tick. Only once it is Alone ticks past the last tick it heard the guest *)
+(* was at does it wait, unless there is something of the guest's to play.  *)
+(* The guest plays what the host says it played.                           *)
+(*                                                                         *)
+(* The guest's keys ('in') and the host's word on what it played ('ticks') *)
+(* go on a channel of their own that never resends and keeps no order.     *)
+(* Every frame, each sends again all that the other has not acknowledged,  *)
+(* so what was lost on the way comes in a later copy. The model takes that *)
+(* as given and leaves out the copies and acknowledgements                 *)
+(* (test/net.test.ts covers those): what one has reaches the other at any  *)
+(* later moment, a tick at a time and in order (actions RecvKey, RecvTick  *)
+(* and HearFrom), alongside the other messages, which keep their own       *)
+(* order. That holds as long as both keep sending until acknowledged, also *)
+(* once the host's match is over (Game.frame), and each lockstep takes     *)
+(* only what is stamped with its own duel's seed: the model plays one      *)
+(* duel, so neither is in it.                                              *)
 (*                                                                         *)
 (* What is left out: the world itself. A world is "the host's world at     *)
 (* this tick" or "drifted" (`bad`): floating-point maths can round         *)
@@ -29,30 +36,43 @@
 (* silently drift at any moment (action Drift). A world's fingerprint      *)
 (* matches the host's exactly when its copy has not drifted, provided both *)
 (* played the same inputs, which is checked separately (InputsAgree).      *)
-(* Each player's input is abstracted to the bits that steer the protocol:  *)
-(* "N" (none), "P" (asks to pause) or "R" (asks to resume).                *)
+(* Each player's input at a tick is abstracted to what steers the          *)
+(* protocol, a set with what it asks for: nothing, {"P"} (to pause) or     *)
+(* {"R"} (to resume).                                                      *)
 (*                                                                         *)
-(* Both players start with the same input delay, then each retunes its own *)
-(* at any moment (it follows the ping in the code): longer at once, the    *)
-(* gap filled with the input held last; shorter a tick at a time.          *)
+(* The world stands still for Count ticks as the match begins, and each    *)
+(* time it goes on after a pause. Ticks go on meanwhile, as in a pause.    *)
 (*                                                                         *)
-(* The guest's page may reload, or its connection may be lost, at any     *)
-(* moment (action Drop): what is on its way between the players is lost,  *)
-(* and so is all the guest knew. Once the host notices (Hold) its match   *)
-(* stands still and its lockstep starts afresh from the tick it is at: no *)
-(* key or acknowledgement from before counts any more. Back in its seat   *)
-(* (Return), the guest gets the host's world and starts from there too,   *)
-(* with a pause as the first input both sides take for granted.           *)
+(* The guest schedules its keys some way ahead of the tick it plays, by a  *)
+(* delay that follows the lag, and by its own clock while the host's word  *)
+(* is late. The model lets it schedule the next one at any moment, up to   *)
+(* Ahead ticks ahead.                                                      *)
 (*                                                                         *)
-(* Names follow the code: tick, inputs (inp), myHashes (myH), hostHashes   *)
-(* (hostH), awaitingSnapshot (awaiting), pendingSnapshot (pending), fed.   *)
+(* With Company there are other guests, who keep the host playing. They are *)
+(* not in the model, as the host deals with each guest apart: it plays on  *)
+(* however long this one is silent, and whether it is there or not. It     *)
+(* stops only where it would lose ticks that this guest lacks: there it    *)
+(* leaves it behind (Leave), as if its connection had been lost. A guest   *)
+(* who is back (Return) goes on from the tick that the others are at,      *)
+(* without a pause.                                                        *)
+(*                                                                         *)
+(* The guest's page may reload, or its connection may be lost, at any      *)
+(* moment (action Drop): what is on its way between the players is lost,   *)
+(* and so is all the guest knew. Once the host notices (Hold) its match    *)
+(* stands still. As the guest is back in its seat (Return), the host       *)
+(* pauses the match and starts its lockstep afresh from there: no key or   *)
+(* acknowledgement from before counts any more. The guest gets the host's  *)
+(* world and starts from the same tick.                                    *)
+(*                                                                         *)
+(* Names follow the code: tick, inputs (inp), own, late, theirsTo,         *)
+(* lastRemoteTick (heard), myHashes (myH), hostHashes (hostH),             *)
+(* awaitingSnapshot (awaiting), pendingSnapshot (pending), fed.            *)
 (***************************************************************************)
 EXTENDS Naturals, Sequences, TLC
 
 CONSTANTS
-  Delay,       \* delayTicks at the start: how far ahead local input is scheduled
-  MaxDelay,    \* the longest delay a player may retune to (MAX_DELAY_TICKS)
-  MaxRetunes,  \* delay changes, in all
+  Ahead,       \* how far ahead of the tick it plays the guest may schedule its keys (MAX_DELAY_TICKS and a little)
+  Alone,       \* ticks the host plays on without hearing that the guest does (ALONE_SECONDS)
   HashEvery,   \* hashEvery: ticks between fingerprint checks
   History,     \* HISTORY_TICKS: input history kept, and the "near tick" window
   FeedAhead,   \* how far ahead of its tick a spectator takes fed inputs (4 * HISTORY_TICKS)
@@ -60,6 +80,8 @@ CONSTANTS
   MaxPresses,  \* pause / resume key presses, and pages going out of sight, in all
   MaxDrift,    \* times a copy may drift, in all
   Spectating,  \* whether a spectator joins
+  Count,       \* ticks counted down as the match begins, and each time it goes on after a pause (Lockstep.countdown)
+  Company,     \* whether other guests play too, who keep the host going
   MaxDrops,    \* times the guest's page is lost and comes back, in all
   Drifters     \* the copies that may drift: a subset of {G, S} (fewer keeps a check quick)
 
@@ -69,57 +91,66 @@ S == 2
 Nodes == {H, G, S}
 Copies == {G, S}           \* the browsers that check against the host
 None == "none"
-TickRange == 0 .. (MaxTick + MaxDelay)
+TickRange == 0 .. (MaxTick + Ahead)
 Chans == {"HG", "GH", "HS", "SH"}
 ToHost(n) == IF n = G THEN "GH" ELSE "SH"
 FromHost(n) == IF n = G THEN "HG" ELSE "HS"
-Other(p) == 1 - p
 
 VARIABLES
   node,      \* each browser's Lockstep (a record, see InitNode)
   chan,      \* the four one-way message queues
   specReady, \* host: the spectator has asked to watch (Spectator.ready)
   joined,    \* spectator: has sent 'watch'
-  sent,      \* per player: one past the last tick whose input it has sent (scheduledTo)
-  delay,     \* per player: its delayTicks now
-  retunes,   \* delay changes so far
-  feedHigh,  \* host: one past the last tick fed to the spectator
+  own,       \* guest: tick -> what it asked for with that tick's keys: "N" (nothing), "P" or "R"
+  sent,      \* guest: one past the last tick whose keys it has scheduled (scheduledTo)
+  theirsTo,  \* host: the first of the guest's ticks whose keys have not come
+  late,      \* host: the latest thing the guest asked for with keys that came too late, or "N"
+  heard,     \* host: the tick the guest is at, as last heard (lastRemoteTick)
+  begun,     \* host: the guest has begun this match
+  asked,     \* the last thing the guest asked for that the host has played, for checking
   presses,   \* pause / resume presses so far
   drifts,    \* drifts so far
-  link,      \* between the players: "up", "down" (the guest is gone, unnoticed) or "held" (the host waits for it)
+  link,      \* between the players: "up", "down" (the guest is gone, unnoticed) or "held" (the host waits for it, or with Company plays on without it)
   drops      \* times the guest was lost so far
 
+keyVars == <<own, sent>>
+hostVars == <<theirsTo, late, heard, begun, asked>>
 linkVars == <<link, drops>>
-vars == <<node, chan, specReady, joined, sent, delay, retunes, feedHigh, presses, drifts, linkVars>>
+vars == <<node, chan, specReady, joined, keyVars, hostVars, presses, drifts, linkVars>>
 
 Empty == [t \in TickRange |-> None]
-NoSnap == [on |-> FALSE, n |-> 0, p |-> FALSE]
-FirstTicks == [t \in TickRange |-> IF t < Delay THEN "N" ELSE None]
+NoInputs == [t \in TickRange |-> {None}]     \* {None}: no input here
+NoSnap == [on |-> FALSE, n |-> 0, p |-> FALSE, goes |-> 0]
+Ask(k) == IF k = "N" THEN {} ELSE {k}
 
 InitNode(n) ==
   [ tick     |-> 0,
     paused   |-> FALSE,
-    inp      |-> [q \in {0, 1} |-> IF n = S THEN Empty ELSE FirstTicks],
+    goes     |-> Count,        \* goesAt: the first tick in which the world moves again
+    inp      |-> [q \in {0, 1} |-> NoInputs], \* what was played, and at the host, what the guest sent for later
     req      |-> "N",          \* request: what this player asks for with its next input
     bad      |-> FALSE,        \* this copy has drifted from the host's world
     myH      |-> Empty,        \* tick -> "ok" / "bad": own fingerprint, not yet compared
     hostH    |-> {},           \* ticks with a host fingerprint, not yet compared
     awaiting |-> FALSE,
-    pending  |-> NoSnap,       \* [on, n, p]: a snapshot that arrived for a tick still ahead
+    pending  |-> NoSnap,       \* [on, n, p, goes]: a snapshot that arrived for a tick still ahead
     started  |-> n # S,        \* spectator, or a guest who was lost: has a match (startAt)
     fed      |-> 0,
-    played   |-> [t \in TickRange |-> <<>>], \* tick -> <<input 1, input 2, paused after>>, for checking
-    broken   |-> FALSE ]       \* a resync replay found an input missing
+    played   |-> [t \in TickRange |-> <<>>], \* tick -> <<input 1, input 2, paused after, whether the world moved>>, for checking
+    broken   |-> FALSE ]       \* a step or a resync replay found an input missing
 
 Init ==
   /\ node = [n \in Nodes |-> InitNode(n)]
   /\ chan = [c \in Chans |-> <<>>]
   /\ specReady = FALSE
   /\ joined = FALSE
-  /\ sent = [p \in {H, G} |-> Delay]
-  /\ delay = [p \in {H, G} |-> Delay]
-  /\ retunes = 0
-  /\ feedHigh = 0
+  /\ own = Empty
+  /\ sent = 0
+  /\ theirsTo = 0
+  /\ late = "N"
+  /\ heard = 0
+  /\ begun = FALSE
+  /\ asked = "N"
   /\ presses = 0
   /\ drifts = 0
   /\ link = "up"
@@ -140,20 +171,21 @@ BasicStep(s) ==
       i0  == s.inp[0][t]
       i1  == s.inp[1][t]
       ask == IF s.paused THEN "R" ELSE "P"
-      p2  == IF i0 = ask \/ i1 = ask THEN ~s.paused ELSE s.paused
+      p2  == IF ask \in i0 \cup i1 THEN ~s.paused ELSE s.paused
+      goes2 == IF s.paused /\ ~p2 THEN t + Count ELSE s.goes
       old == t + 1 - History
-      inp2 == IF old >= 0 THEN [q \in {0, 1} |-> [s.inp[q] EXCEPT ![old] = None]] ELSE s.inp
-  IN [s EXCEPT !.paused = p2, !.tick = t + 1, !.inp = inp2,
-                !.played[t] = <<i0, i1, p2>>,
-                !.broken = @ \/ i0 = None \/ i1 = None]
+      inp2 == IF old >= 0 THEN [q \in {0, 1} |-> [s.inp[q] EXCEPT ![old] = {None}]] ELSE s.inp
+  IN [s EXCEPT !.paused = p2, !.goes = goes2, !.tick = t + 1, !.inp = inp2,
+                !.played[t] = <<i0, i1, p2, ~p2 /\ t >= goes2>>,
+                !.broken = @ \/ None \in i0 \cup i1]
 
 RECURSIVE Replay(_, _)
 Replay(s, now) == IF s.tick >= now THEN s ELSE Replay(BasicStep(s), now)
 
 (* applySnapshot: take the host's world at tick n, then replay our own later ticks on top. *)
-Apply(s, n, p) ==
+Apply(s, n, p, goes) ==
   Replay([s EXCEPT !.pending = NoSnap, !.awaiting = FALSE, !.myH = Empty, !.hostH = {},
-                   !.bad = FALSE, !.tick = n, !.paused = p], s.tick)
+                   !.bad = FALSE, !.tick = n, !.paused = p, !.goes = goes], s.tick)
 
 (* compareHashes; returns the new state and the messages to send. *)
 Compare(s, t, n) ==
@@ -171,7 +203,7 @@ FullStep(s, n) ==
   LET t  == s.tick
       s1 == BasicStep(s)
       s2 == IF s1.pending.on /\ s1.pending.n = s1.tick
-              THEN Apply(s1, s1.pending.n, s1.pending.p) ELSE s1
+              THEN Apply(s1, s1.pending.n, s1.pending.p, s1.pending.goes) ELSE s1
       nt == s2.tick
       hashTick == nt % HashEvery = 0
       feed == IF n = H /\ specReady
@@ -190,90 +222,81 @@ FullStep(s, n) ==
 -----------------------------------------------------------------------------
 (* Actions *)
 
+(* The host decides on both inputs for its next tick (Lockstep.settle): what it asks for itself, `mine`, and what came from
+   the guest, or if that asks for nothing, what it asked for late. *)
+Settle(mine) ==
+  LET s == node[H]
+      t == s.tick
+      came == IF None \in s.inp[1][t] THEN {} ELSE s.inp[1][t]
+  IN [s EXCEPT !.inp[0][t] = Ask(mine), !.inp[1][t] = IF came = {} THEN Ask(late) ELSE came, !.req = "N"]
+
+(* It plays that tick. *)
+Play(mine) ==
+  LET s == Settle(mine)
+      r == FullStep(s, H)
+  IN /\ node' = [node EXCEPT ![H] = r.s]
+     /\ chan' = Send(chan, r.out)
+     /\ late' = "N"
+     /\ asked' = IF s.inp[1][s.tick] = {} THEN asked ELSE CHOOSE k \in s.inp[1][s.tick] : TRUE
+
+(* Lockstep.advance for the host. *)
+HostStep ==
+  /\ node[H].tick < MaxTick
+  /\ \/ Company /\ link = "held"
+     \/ /\ begun /\ link # "held"
+        /\ node[H].tick < heard + History - 1
+        /\ Company \/ node[H].tick < heard + Alone \/ theirsTo > node[H].tick \/ late # "N"
+  /\ Play(node[H].req)
+  /\ UNCHANGED <<specReady, joined, keyVars, theirsTo, heard, begun, presses, drifts>>
+
 (* A player presses pause (or resume): Game.togglePause. *)
 Press(p) ==
   /\ presses < MaxPresses
-  /\ node[p].started /\ link # "held"
+  /\ node[p].started /\ (link # "held" \/ (Company /\ p = H))
   /\ node[p].tick < MaxTick
   /\ node' = [node EXCEPT ![p].req = IF node[p].paused THEN "R" ELSE "P"]
   /\ presses' = presses + 1
-  /\ UNCHANGED <<chan, specReady, joined, sent, delay, retunes, feedHigh, drifts>>
+  /\ UNCHANGED <<chan, specReady, joined, keyVars, hostVars, drifts>>
 
-(* A player's page goes out of sight: Lockstep.pauseNow. It asks for a pause with this tick's input at once, as
-   it plays no more until it is back. With that input scheduled already, the request waits for the next one. *)
-LookAway(p) ==
-  LET s   == node[p]
-      t   == s.tick + delay[p]
-      from == sent[p]
-  IN /\ presses < MaxPresses
-     /\ s.started
-     /\ s.tick < MaxTick
-     /\ IF from <= t
-          THEN /\ node' = [node EXCEPT ![p].req = "N",
-                                      ![p].inp[p] = [k \in TickRange |-> IF k = t THEN "P"
-                                                                        ELSE IF from <= k /\ k < t THEN "N"
-                                                                        ELSE s.inp[p][k]]]
-               /\ sent' = [sent EXCEPT ![p] = t + 1]
-          ELSE /\ node' = [node EXCEPT ![p].req = "P"]
-               /\ UNCHANGED sent
-     /\ presses' = presses + 1
-     /\ UNCHANGED <<chan, specReady, joined, delay, retunes, feedHigh, drifts>>
+(* The host's page goes out of sight: it plays a tick with a pause at once, as it plays no more until it is back (Lockstep.pauseNow).
+   It does so with its next tick as it hears that the guest's has (Lockstep.guestLooksAway), in case the guest's own request is lost for a while. *)
+HostLooksAway ==
+  /\ presses < MaxPresses
+  /\ node[H].tick < MaxTick /\ ~node[H].paused
+  /\ Company /\ link # "held" => node[H].tick < heard + History - 1 \* (or it leaves the guest behind first)
+  /\ Play("P")
+  /\ presses' = presses + 1
+  /\ UNCHANGED <<specReady, joined, keyVars, theirsTo, heard, begun, drifts>>
 
-(* Lockstep.advance for a player: schedule this frame's input, then play a tick if the other's input is in.
-   After the delay grew, the ticks between the last one scheduled and this one get the input held last,
-   without its pause or resume request ("N"); after it shrank, this tick is already scheduled. *)
-Advance(p) ==
-  LET s   == node[p]
-      t   == s.tick + delay[p]
-      from == sent[p]
-      new == from <= t
-      s1  == IF new THEN [s EXCEPT !.inp[p] = [k \in TickRange |-> IF k = t THEN s.req
-                                                                 ELSE IF from <= k /\ k < t THEN "N"
-                                                                 ELSE s.inp[p][k]],
-                                   !.req = "N"]
-             ELSE s
-      can == s1.inp[Other(p)][s.tick] # None
-      r   == IF can THEN FullStep(s1, p) ELSE [s |-> s1, out |-> <<>>]
-  IN /\ s.tick < MaxTick
-     /\ s.started /\ link # "held"
-     /\ new \/ can
-     /\ node' = [node EXCEPT ![p] = r.s]
-     /\ chan' = Send(chan, r.out)
-     /\ sent' = IF new THEN [sent EXCEPT ![p] = t + 1] ELSE sent
-     /\ feedHigh' = IF can /\ p = H /\ specReady THEN s.tick + 1 ELSE feedHigh
-     /\ UNCHANGED <<specReady, joined, delay, retunes, presses, drifts>>
+(* The guest's does: it asks for a pause with the next keys it has yet to send, unless the last ones did. *)
+GuestLooksAway ==
+  /\ presses < MaxPresses
+  /\ node[G].started /\ node[G].tick < MaxTick
+  /\ sent <= node[G].tick + Ahead
+  /\ IF sent > 0 /\ own[sent - 1] = "P" THEN UNCHANGED keyVars
+     ELSE own' = [own EXCEPT ![sent] = "P"] /\ sent' = sent + 1
+  /\ node' = [node EXCEPT ![G].req = "N"]
+  /\ presses' = presses + 1
+  /\ UNCHANGED <<chan, specReady, joined, hostVars, drifts>>
 
-(* Lockstep.retune, to a longer delay: at once. *)
-Lengthen(p) ==
-  /\ retunes < MaxRetunes
-  /\ node[p].started /\ link # "held"
-  /\ node[p].tick < MaxTick
-  /\ \E d \in (delay[p] + 1) .. MaxDelay : delay' = [delay EXCEPT ![p] = d]
-  /\ retunes' = retunes + 1
-  /\ UNCHANGED <<node, chan, specReady, joined, sent, feedHigh, presses, drifts>>
+(* Lockstep.scheduleNext for the guest: this moment's keys go with a tick further on. *)
+Schedule ==
+  /\ node[G].started /\ node[G].tick < MaxTick
+  /\ sent < node[G].tick + Ahead
+  /\ own' = [own EXCEPT ![sent] = node[G].req]
+  /\ sent' = sent + 1
+  /\ node' = [node EXCEPT ![G].req = "N"]
+  /\ UNCHANGED <<chan, specReady, joined, hostVars, presses, drifts>>
 
-(* Lockstep.retune, to a shorter delay: a tick at a time, and not while the last one's skip is still to come.
-   (The code also waits for an advance that sent keys after a skip; that only keeps keys fresh, so the
-   model allows more than the code does.) *)
-Shorten(p) ==
-  /\ retunes < MaxRetunes
-  /\ node[p].started /\ link # "held"
-  /\ node[p].tick < MaxTick
-  /\ delay[p] > 1
-  /\ sent[p] <= node[p].tick + delay[p]
-  /\ delay' = [delay EXCEPT ![p] = @ - 1]
-  /\ retunes' = retunes + 1
-  /\ UNCHANGED <<node, chan, specReady, joined, sent, feedHigh, presses, drifts>>
-
-(* Lockstep.advance for the spectator: play a tick once the host has fed both inputs for it. *)
-Watch ==
-  LET s == node[S]
-      r == FullStep(s, S)
+(* Lockstep.advance for the guest and the spectator: play a tick once the host has said how it went. *)
+Follow(n) ==
+  LET s == node[n]
+      r == FullStep(s, n)
   IN /\ s.started /\ s.tick < MaxTick
-     /\ s.inp[0][s.tick] # None /\ s.inp[1][s.tick] # None
-     /\ node' = [node EXCEPT ![S] = r.s]
+     /\ None \notin s.inp[0][s.tick]
+     /\ node' = [node EXCEPT ![n] = r.s]
      /\ chan' = Send(chan, r.out)
-     /\ UNCHANGED <<specReady, joined, sent, delay, retunes, feedHigh, presses, drifts>>
+     /\ UNCHANGED <<specReady, joined, keyVars, hostVars, presses, drifts>>
 
 (* Someone opens the invite link after the guest: they ask to watch. *)
 Join ==
@@ -281,7 +304,7 @@ Join ==
   /\ ~joined
   /\ joined' = TRUE
   /\ chan' = [chan EXCEPT !["SH"] = Append(@, [type |-> "watch"])]
-  /\ UNCHANGED <<node, specReady, sent, delay, retunes, feedHigh, presses, drifts>>
+  /\ UNCHANGED <<node, specReady, keyVars, hostVars, presses, drifts>>
 
 (* A guest's or spectator's world drifts from the host's (different rounding). *)
 Drift(n) ==
@@ -290,27 +313,48 @@ Drift(n) ==
   /\ node[n].started /\ ~node[n].bad
   /\ node' = [node EXCEPT ![n].bad = TRUE]
   /\ drifts' = drifts + 1
-  /\ UNCHANGED <<chan, specReady, joined, sent, delay, retunes, feedHigh, presses>>
+  /\ UNCHANGED <<chan, specReady, joined, keyVars, hostVars, presses>>
 
 (* Taking the next message off a queue: c is the queue, m the message. *)
 Deliver(c, m, s2, out, sr) ==
   /\ node' = [node EXCEPT ![IF c \in {"HG"} THEN G ELSE IF c = "HS" THEN S ELSE H] = s2]
   /\ chan' = Send([chan EXCEPT ![c] = Tail(@)], out)
   /\ specReady' = sr
-  /\ UNCHANGED <<joined, sent, delay, retunes, feedHigh, presses, drifts>>
+  /\ UNCHANGED <<joined, keyVars, hostVars, presses, drifts>>
 
-(* Lockstep.receive 'in': player p's input for tick t reaches the other player, if it is for a tick near
-   theirs (one further on comes again in a later copy; one already played is no longer needed). *)
-RecvKey(p, t) ==
-  LET me == Other(p)
-      s  == node[me]
-  IN /\ link = "up" /\ node[G].started   \* (a guest still without the match drops them; they come again)
-     /\ t < sent[p]
-     /\ s.inp[p][t] = None
-     /\ t >= s.tick
-     /\ t + 1 <= s.tick + 2 * MaxDelay + History
-     /\ node' = [node EXCEPT ![me].inp[p][t] = node[p].inp[p][t]]
-     /\ UNCHANGED <<chan, specReady, joined, sent, delay, retunes, feedHigh, presses, drifts>>
+(* Among other guests, what this one asked for more than Alone ticks ago does not count if it comes after a silence: the
+   others have played on. (The model does not time the silence, so it tries both.) *)
+TooOld(t) == Company /\ node[H].tick - t > Alone /\ node[H].tick > t
+
+(* Lockstep.receive 'in': the guest's keys for the next tick the host has none for (takeKeys). *)
+RecvKey ==
+  \E old \in {FALSE, TooOld(theirsTo)} :
+  LET k == own[theirsTo]
+  IN /\ link = "up" /\ node[G].started
+     /\ theirsTo < sent
+     /\ theirsTo' = theirsTo + 1
+     /\ begun' = TRUE
+     /\ IF theirsTo >= node[H].tick
+          THEN node' = [node EXCEPT ![H].inp[1][theirsTo] = Ask(k)] /\ UNCHANGED late
+          ELSE late' = (IF k = "N" \/ old THEN late ELSE k) /\ UNCHANGED node
+     /\ own' = IF old THEN [own EXCEPT ![theirsTo] = "N"] ELSE own \* (as if it had not asked, for RequestsCount)
+     /\ UNCHANGED <<chan, specReady, joined, sent, heard, asked, presses, drifts>>
+
+(* ...and the tick the guest says it is at. *)
+HearFrom ==
+  /\ link = "up" /\ node[G].started
+  /\ ~begun \/ heard < node[G].tick
+  /\ begun' = TRUE
+  /\ heard' = node[G].tick
+  /\ UNCHANGED <<node, chan, specReady, joined, keyVars, theirsTo, late, asked, presses, drifts>>
+
+(* Lockstep.receive 'ticks': what the host played at the next tick the guest does not know of (takeTick). *)
+RecvTick ==
+  LET t == node[G].fed
+  IN /\ link = "up" /\ node[G].started
+     /\ t < node[H].tick
+     /\ node' = [node EXCEPT ![G].inp = [q \in {0, 1} |-> [@[q] EXCEPT ![t] = node[H].inp[q][t]]], ![G].fed = t + 1]
+     /\ UNCHANGED <<chan, specReady, joined, keyVars, hostVars, presses, drifts>>
 
 (* 'hash' at a guest or spectator. *)
 RecvHash(c, n, m) ==
@@ -324,14 +368,14 @@ RecvHash(c, n, m) ==
    far behind it has fallen. *)
 RecvSnap(c, n, m) ==
   LET s == node[n]
-      asked == s.awaiting /\ ~s.pending.on
+      wanted == s.awaiting /\ ~s.pending.on
       \* Older than the input history (the keys, on a channel of their own, ran on ahead of it): ask again.
       old == m.n < s.tick - History + 1
-      take == asked /\ ~old /\ (n = S \/ m.n <= s.tick + History)
+      take == wanted /\ ~old /\ (n = S \/ m.n <= s.tick + History)
       s2 == IF ~take THEN s
-            ELSE IF m.n <= s.tick \/ n = S THEN [Apply(s, m.n, m.p) EXCEPT !.fed = IF m.n > @ THEN m.n ELSE @]
-            ELSE [s EXCEPT !.pending = [on |-> TRUE, n |-> m.n, p |-> m.p]]
-  IN Deliver(c, m, s2, IF asked /\ old THEN << <<ToHost(n), [type |-> "resync"]>> >> ELSE <<>>, specReady)
+            ELSE IF m.n <= s.tick \/ n = S THEN [Apply(s, m.n, m.p, m.goes) EXCEPT !.fed = IF m.n > @ THEN m.n ELSE @]
+            ELSE [s EXCEPT !.pending = [on |-> TRUE, n |-> m.n, p |-> m.p, goes |-> m.goes]]
+  IN Deliver(c, m, s2, IF wanted /\ old THEN << <<ToHost(n), [type |-> "resync"]>> >> ELSE <<>>, specReady)
 
 (* 'feed' at the spectator: both players' inputs for a tick. One too far ahead to keep means this
    spectator has fallen far behind (its tab was hidden, say): it asks for the host's world instead. *)
@@ -348,44 +392,62 @@ RecvFeed(m) ==
 (* 'match' at the spectator (OnlineSession.watchMatch, then startAt). *)
 RecvMatch(m) ==
   Deliver("HS", m,
-          [node[S] EXCEPT !.tick = m.n, !.fed = m.n, !.paused = m.p, !.started = TRUE,
-                          !.bad = FALSE, !.inp = [q \in {0, 1} |-> Empty],
+          [node[S] EXCEPT !.tick = m.n, !.fed = m.n, !.paused = m.p, !.goes = m.goes, !.started = TRUE,
+                          !.bad = FALSE, !.inp = [q \in {0, 1} |-> NoInputs],
                           !.myH = Empty, !.hostH = {}, !.awaiting = FALSE, !.pending = NoSnap],
           <<>>, specReady)
+
+(* What the guest had scheduled for tick n and later is not played (forgetKeys). *)
+Forget(n) == [t \in TickRange |-> IF t >= n THEN {None} ELSE node[H].inp[1][t]]
 
 (* The guest's page or its connection is gone. What it had played is forgotten with it: the host's
    match is the one that goes on. *)
 Drop ==
   /\ link = "up" /\ drops < MaxDrops /\ node[H].tick < MaxTick
   /\ link' = "down" /\ drops' = drops + 1
-  /\ node' = [node EXCEPT ![G] = [InitNode(G) EXCEPT !.started = FALSE, !.inp = [q \in {0, 1} |-> Empty]]]
+  /\ node' = [node EXCEPT ![G] = [InitNode(G) EXCEPT !.started = FALSE]]
   /\ chan' = [chan EXCEPT !["HG"] = <<>>, !["GH"] = <<>>]
-  /\ UNCHANGED <<specReady, joined, sent, delay, retunes, feedHigh, presses, drifts>>
+  /\ own' = Empty /\ sent' = 0
+  /\ UNCHANGED <<specReady, joined, hostVars, presses, drifts>>
 
-(* The inputs both players take for granted from tick n on, with an input delay of d: a pause as it starts. *)
-Restart(n, d) ==
-  [q \in {0, 1} |-> [t \in TickRange |-> IF t < n \/ t >= n + d THEN None ELSE IF q = G /\ t = n THEN "P" ELSE "N"]]
-
-(* The host notices (OnlineSession.hold): its lockstep starts afresh from where it stands (Lockstep.startAt). *)
+(* The host notices (OnlineSession.hold). *)
 Hold ==
   /\ link = "down" /\ node[H].tick < MaxTick
   /\ link' = "held"
-  /\ node' = [node EXCEPT ![H].inp = Restart(node[H].tick, delay[H]), ![H].req = "N"]
-  /\ sent' = [sent EXCEPT ![H] = node[H].tick + delay[H]]
-  /\ UNCHANGED <<chan, specReady, joined, delay, retunes, feedHigh, presses, drifts, drops>>
+  /\ IF Company THEN node' = [node EXCEPT ![H].inp[1] = Forget(node[H].tick)] /\ late' = "N" \* (Lockstep.leave)
+     ELSE UNCHANGED <<node, late>>
+  /\ UNCHANGED <<chan, specReady, joined, keyVars, theirsTo, heard, begun, asked, presses, drifts, drops>>
 
-(* The guest is back in its seat, and gets the match as it stands (OnlineSession.sendGame). *)
+(* The others have played on for so long that the host would soon lack ticks this guest has yet to hear of: it goes on
+   without it (Lockstep.leave). The guest has to join again, which its page does as if it had been lost. *)
+Leave ==
+  /\ Company /\ link \in {"up", "down"} /\ begun
+  /\ node[H].tick >= heard + History - 1
+  /\ link' = "held"
+  /\ node' = [node EXCEPT ![G] = [InitNode(G) EXCEPT !.started = FALSE], ![H].inp[1] = Forget(node[H].tick)]
+  /\ chan' = [chan EXCEPT !["HG"] = <<>>, !["GH"] = <<>>]
+  /\ own' = Empty /\ sent' = 0 /\ late' = "N"
+  /\ UNCHANGED <<specReady, joined, theirsTo, heard, begun, asked, presses, drifts, drops>>
+
+(* The guest is back in its seat: the host pauses for it, starts its lockstep afresh (Lockstep.pauseFor, startAt), and
+   sends the match as it stands (OnlineSession.sendGame). *)
 Return ==
-  /\ link = "held" /\ link' = "up"
-  /\ chan' = [chan EXCEPT !["HG"] = <<[type |-> "match", n |-> node[H].tick, p |-> node[H].paused, d |-> delay[H]]>>,
-                          !["GH"] = <<>>]
-  /\ delay' = [delay EXCEPT ![G] = delay[H]]
-  /\ sent' = [sent EXCEPT ![G] = node[H].tick + delay[H]]
-  /\ UNCHANGED <<node, specReady, joined, retunes, feedHigh, presses, drifts, drops>>
+  LET s == node[H]
+      t == s.tick
+      r == IF s.paused \/ Company THEN [s |-> s, out |-> <<>>]
+           ELSE FullStep([s EXCEPT !.inp[0][t] = {}, !.inp[1][t] = {"P"}], H)
+      n == r.s.tick
+  IN /\ link = "held" /\ link' = "up"
+     /\ node' = [node EXCEPT ![H] = IF Company THEN [s EXCEPT !.inp[1] = Forget(t)] \* (Lockstep.rejoin: the others' keys still count)
+                                    ELSE [r.s EXCEPT !.inp = [q \in {0, 1} |-> NoInputs], !.req = "N"]]
+     /\ chan' = [Send(chan, r.out) EXCEPT !["HG"] = <<[type |-> "match", n |-> n, p |-> r.s.paused, goes |-> r.s.goes]>>, !["GH"] = <<>>]
+     /\ theirsTo' = n /\ heard' = n /\ late' = "N" /\ begun' = Company /\ asked' = "N"
+     /\ own' = Empty /\ sent' = n
+     /\ UNCHANGED <<specReady, joined, presses, drifts, drops>>
 
 (* 'match' at the returning guest (OnlineSession.watchMatch, then Lockstep.startAt). *)
 RecvBack(m) ==
-  Deliver("HG", m, [InitNode(G) EXCEPT !.tick = m.n, !.paused = m.p, !.inp = Restart(m.n, m.d)], <<>>, specReady)
+  Deliver("HG", m, [InitNode(G) EXCEPT !.tick = m.n, !.fed = m.n, !.paused = m.p, !.goes = m.goes], <<>>, specReady)
 
 Receive(c) ==
   /\ chan[c] # <<>>
@@ -394,12 +456,12 @@ Receive(c) ==
        CASE c \in {"HG", "HS"} /\ m.type = "hash" -> RecvHash(c, IF c = "HG" THEN G ELSE S, m)
          [] c \in {"HG", "HS"} /\ m.type = "snap" -> RecvSnap(c, IF c = "HG" THEN G ELSE S, m)
          [] c = "GH" /\ m.type = "resync" ->
-              Deliver(c, m, node[H], << <<"HG", [type |-> "snap", n |-> node[H].tick, p |-> node[H].paused]>> >>, specReady)
+              Deliver(c, m, node[H], << <<"HG", [type |-> "snap", n |-> node[H].tick, p |-> node[H].paused, goes |-> node[H].goes]>> >>, specReady)
          \* OnlineSession.fromSpectator: 'resync' gets the world as it is now; 'watch' gets the running match.
          [] c = "SH" /\ m.type = "resync" ->
-              Deliver(c, m, node[H], << <<"HS", [type |-> "snap", n |-> node[H].tick, p |-> node[H].paused]>> >>, specReady)
+              Deliver(c, m, node[H], << <<"HS", [type |-> "snap", n |-> node[H].tick, p |-> node[H].paused, goes |-> node[H].goes]>> >>, specReady)
          [] c = "SH" /\ m.type = "watch" ->
-              /\ Deliver(c, m, node[H], << <<"HS", [type |-> "match", n |-> node[H].tick, p |-> node[H].paused]>> >>, TRUE)
+              /\ Deliver(c, m, node[H], << <<"HS", [type |-> "match", n |-> node[H].tick, p |-> node[H].paused, goes |-> node[H].goes]>> >>, TRUE)
          [] c = "HS" /\ m.type = "feed"   -> RecvFeed(m)
          [] c = "HS" /\ m.type = "match"  -> RecvMatch(m)
          [] c = "HG" /\ m.type = "match"  -> RecvBack(m)
@@ -408,18 +470,19 @@ Receive(c) ==
 Done ==
   /\ node[H].tick = MaxTick
   \* (A guest lost so late that the host, with the keys it had, still played to the end has no match to come back to.)
-  /\ node[G].tick = MaxTick \/ link = "down"
+  /\ node[G].tick = MaxTick \/ link = "down" \/ (Company /\ link = "held")
   /\ \A c \in Chans : chan[c] = <<>> \/ (link = "down" /\ c = "HG")
   /\ ~joined \/ node[S].tick = MaxTick
 
 Next ==
-  \/ /\ \/ \E p \in {H, G} : Press(p) \/ LookAway(p) \/ Advance(p) \/ Lengthen(p) \/ Shorten(p)
-        \/ \E p \in {H, G}, t \in TickRange : RecvKey(p, t)
-        \/ Watch \/ Join
-        \/ \E n \in Copies : Drift(n)
+  \/ /\ \/ HostStep \/ HostLooksAway \/ GuestLooksAway \/ Schedule
+        \/ \E p \in {H, G} : Press(p)
+        \/ RecvKey \/ HearFrom \/ RecvTick
+        \/ \E n \in Copies : Follow(n) \/ Drift(n)
+        \/ Join
         \/ \E c \in Chans : Receive(c)
      /\ UNCHANGED linkVars
-  \/ Drop \/ Hold \/ Return
+  \/ Drop \/ Hold \/ Leave \/ Return
   \/ Done /\ UNCHANGED vars
 
 Spec == Init /\ [][Next]_vars
@@ -427,7 +490,7 @@ Spec == Init /\ [][Next]_vars
 -----------------------------------------------------------------------------
 (* What must always hold *)
 
-(* Every browser plays the same two inputs at every tick, and is paused (or not) after it alike. *)
+(* Every browser plays the same two inputs at every tick, is paused (or not) after it alike, and has its world move in it or not. *)
 InputsAgree ==
   \A a, b \in Nodes, t \in TickRange :
     node[a].played[t] # <<>> /\ node[b].played[t] # <<>> => node[a].played[t] = node[b].played[t]
@@ -435,13 +498,21 @@ InputsAgree ==
 (* Both players are in the match, and neither has just been lost. *)
 Together == link = "up" /\ node[G].started
 
-(* Neither player gets ahead of the other by more than the other's input delay (plus the tick being played). *)
+(* The guest never gets ahead of the host, and the host leaves it behind by no more than it may play alone, the keys
+   the guest had sent, and a tick for each thing asked for late (or as the host looked away). *)
 LeadBound == Together =>
-  /\ node[H].tick <= node[G].tick + delay[G] + 1
-  /\ node[G].tick <= node[H].tick + delay[H] + 1
+  /\ node[G].tick <= node[G].fed /\ node[G].fed <= node[H].tick
+  /\ node[H].tick <= node[G].tick + (IF Company THEN History ELSE Alone + Ahead + 1 + presses)
 
-(* A player never schedules input further ahead than its delay (plus the tick being played). *)
-ScheduledWithinDelay == \A p \in {H, G} : node[p].started => sent[p] <= node[p].tick + delay[p] + 1
+(* Whatever the guest asked for last counts, however late it came. *)
+RequestsCount ==
+  link = "up" /\ node[G].started /\ theirsTo = sent /\ late = "N" /\ node[H].tick >= sent =>
+    \A t \in TickRange : own[t] \in {"P", "R"} /\ (\A u \in TickRange : u > t => own[u] \in {None, "N"}) => asked = own[t]
+
+(* Once the others play on without a guest, nothing it had scheduled or asked for is played, nor once it is back. *)
+LeftIsForgotten == Company =>
+  /\ link = "held" => late = "N"
+  /\ \A t \in TickRange : t >= node[H].tick /\ (link = "held" \/ t >= theirsTo) => node[H].inp[1][t] = {None}
 
 (* A resync's replay always finds the inputs it needs. *)
 ReplayComplete == \A n \in Nodes : ~node[n].broken
@@ -458,18 +529,15 @@ ResyncAnswered ==
   \A n \in Copies :
     node[n].awaiting => node[n].pending.on \/ InFlight(ToHost(n), "resync") \/ InFlight(FromHost(n), "snap")
 
-HasInput(n, q, t) == node[n].inp[q][t] # None
-
-(* Every input a player still has to play is either here or still kept by the other player, who sends
-   it again every frame until it is acknowledged. Otherwise it waits forever. (A spectator that waits
-   forever shows up as a deadlock: it never reaches Done.) *)
-NoLostInputs == Together =>
-  /\ \A t \in node[G].tick .. (sent[H] - 1) : HasInput(G, 0, t) \/ HasInput(H, 0, t)
-  /\ \A t \in node[H].tick .. (sent[G] - 1) : HasInput(H, 1, t) \/ HasInput(G, 1, t)
+(* Every tick the guest has yet to hear of is still kept by the host, who sends it again every frame until it is
+   acknowledged. Otherwise it waits forever. (A spectator that waits forever shows up as a deadlock: it never reaches Done.) *)
+NoLostTicks == Together =>
+  \A t \in node[G].fed .. (node[H].tick - 1), q \in {0, 1} : None \notin node[H].inp[q][t]
 
 TypeOK ==
   /\ \A n \in Nodes : node[n].tick \in 0 .. MaxTick
-  /\ \A p \in {H, G} : delay[p] \in 1 .. MaxDelay
+  /\ theirsTo <= sent \/ link # "up"
+  /\ late \in {"N", "P", "R"}
   /\ link \in {"up", "down", "held"}
   /\ presses \in 0 .. MaxPresses /\ drifts \in 0 .. MaxDrift
 =============================================================================

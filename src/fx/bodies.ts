@@ -97,7 +97,7 @@ const STAR_VERTEX = /* glsl */ `
 `;
 
 /** How far the corona reaches, in star radii. */
-const CORONA = 2.6;
+export const CORONA = 2.6;
 
 const STAR_CORONA = /* glsl */ `
   uniform vec3 color; uniform float time; uniform float inner;
@@ -149,7 +149,7 @@ export function starView(p: Theme['centralBody']): BodyView {
 // ------------------------------------------------------------------ black hole
 
 /** How far the accretion disc reaches, in horizon radii. */
-const DISC = 2.8;
+export const DISC = 2.8;
 
 const HOLE_DISC = /* glsl */ `
   uniform vec3 inner, outer, ring; uniform float time; uniform float horizon;

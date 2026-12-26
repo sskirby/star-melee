@@ -18,7 +18,7 @@ const parts = new WeakMap<THREE.Object3D, HullPart[]>();
 /** What a mesh made by `mergeHull` was made from (nothing, for any other mesh). */
 export const partsOf = (mesh: THREE.Object3D): HullPart[] | undefined => parts.get(mesh);
 
-/** Mark an object the hull's `update` moves, turns, scales or hides: it stays its own, and only what is inside it is merged together. */
+/** Mark an object the hull's `update` moves, turns, scales or hides: it stays its own, and only what is inside it is merged together. (Set `userData.steady` on one that hardly moves, so that limpets sit on it: src/views/limpets.ts.) */
 export function markMoving<T extends THREE.Object3D>(o: T): T {
   o.userData.moving = true;
   return o;

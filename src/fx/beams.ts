@@ -1,4 +1,4 @@
-// How beams, held beams, light walls and the Grabba Klaw cable are drawn.
+// How beams, held beams, light walls and the Grabba Klaw's chain are drawn.
 //
 // Every beam is a ribbon: a flat strip that follows a path (straight, a jagged
 // lightning bolt, or a whipping tendril), shaded by one shader that draws a hot
@@ -7,15 +7,16 @@
 // from LOOKS / HELD_LOOKS below, so a mod can give its beam any of them.
 
 import * as THREE from 'three';
-import type { Ship, Wall } from '../entities.ts';
+import type { Projectile, Ship, Wall } from '../entities.ts';
 import type { ChannelAbility, Color } from '../types.ts';
 import { BEAM_GLOW, BOLT_TAPER, TENDRIL, tendrilRibbon, tendrilWave } from '../beam-shape.ts';
-import { angleOf } from '../angles.ts';
+import { angleOf, normAngle, turned, type Radians } from '../angles.ts';
 import { freeMaterial, markShared } from '../dispose.ts';
 import type { Arena } from '../arena.ts';
-import { flicker, lerp, wave } from '../curves.ts';
+import { approach, flicker, lerp, wave } from '../curves.ts';
 import { Emission } from '../emission.ts';
 import { lookUp } from '../util.ts';
+import { CLAW_EYE, CLAW_HEIGHT, CLAW_SCALE } from '../claw-shape.ts';
 
 /** How an instant beam looks. Widths are in multiples of the beam's width. */
 export interface BeamStyle {
@@ -75,7 +76,7 @@ export const LOOKS: Record<string, BeamStyle> = {
 };
 
 /** Held beams (channel abilities), by `look`. */
-export const HELD_LOOKS = ['tractor', 'web', 'projector'] as const;
+export const HELD_LOOKS = ['tractor', 'web', 'projector', 'phaser'] as const;
 
 // ---------------------------------------------------------------- the ribbon shader
 
@@ -191,6 +192,13 @@ function straight(len: number, segs: number): number[] {
   return p;
 }
 
+/** A straight ribbon of `len`, then another of `len2` that turns off by `turn`, each in `segs` steps. The corner is there twice, so that both keep their width up to it. */
+function bent(len: number, turn: Radians, len2: number, segs: number): number[] {
+  const p = straight(len, segs), dx = Math.cos(turn), dy = Math.sin(turn);
+  for (let i = 0; i <= segs; i++) p.push(len + (dx * len2 * i) / segs, (dy * len2 * i) / segs);
+  return p;
+}
+
 /** A jagged bolt from (x0, y0) to (x1, y1) by midpoint displacement. */
 export function boltPath(x0: number, y0: number, x1: number, y1: number, rng: () => number, rough = 0.32, levels = 5): number[] {
   let pts = [x0, y0, x1, y1];
@@ -217,13 +225,18 @@ export interface FxHost {
   rng: () => number;
   particles: (x: number, y: number, count: number, color: Color, speed: number, life: number, vx?: number, vy?: number) => void;
   arena: Arena;
+  /** How long to draw a beam that the simulation ended after `length`, at the edge of the thing with the id `on`, so that it reaches it. */
+  toHull: (on: number | null | undefined, x: number, y: number, angle: number, length: number) => number;
 }
 
 /** A short-lived effect, run by the renderer's effect list. */
 export interface BeamEffect { obj: THREE.Object3D; duration: number; update: (k: number) => void; dispose: () => void }
 
 /** The fields of a 'beam' event this needs. */
-export interface BeamShot { x: number; y: number; angle: number; length: number; color: Color; width: number; duration: number; look?: string; arc?: boolean }
+/** How high above the arena a beam is drawn. */
+export const BEAM_HEIGHT = 6;
+
+export interface BeamShot { x: number; y: number; angle: number; length: number; color: Color; width: number; duration: number; look?: string; arc?: boolean; flash?: boolean }
 
 
 function flare(host: FxHost, color: Color, size: number): THREE.Sprite {
@@ -236,7 +249,7 @@ function flare(host: FxHost, color: Color, size: number): THREE.Sprite {
 export function instantBeam(host: FxHost, e: BeamShot): BeamEffect {
   const style = lookUp(LOOKS, e.look ?? 'laser') ?? LOOKS.laser;
   const g = new THREE.Group();
-  g.position.set(e.x, e.y, 6);
+  g.position.set(e.x, e.y, BEAM_HEIGHT);
   g.rotation.z = e.angle;
   const mat = beamMaterial(e.color, style);
   const u = mat.uniforms;
@@ -284,7 +297,7 @@ export function instantBeam(host: FxHost, e: BeamShot): BeamEffect {
     layRibbon(ribbon(e.look === 'slice' || style.ripple || style.bands ? 24 : 2), straight(len, e.look === 'slice' || style.ripple || style.bands ? 23 : 1), () => hw);
   }
 
-  const muzzle = e.arc ? null : flare(host, e.color, e.width * style.muzzle);
+  const muzzle = e.arc && !e.flash ? null : flare(host, e.color, e.width * style.muzzle);
   const impact = flare(host, e.color, e.width * style.impact);
   impact.position.x = len;
   if (muzzle) g.add(muzzle);
@@ -333,6 +346,9 @@ export function instantBeam(host: FxHost, e: BeamShot): BeamEffect {
   };
 }
 
+/** How quickly the end of a held beam follows the hull it is on, so that a tentacle that crosses it doesn't make it jump. */
+const FOLLOW_RATE = 15;
+
 /** How many sparks a burning beam throws off what it hits, per second. */
 const BURN_SPARK_RATE = 30;
 
@@ -344,8 +360,13 @@ export class HeldBeam {
   mat = beamMaterial('#ffffff');
   muzzle: THREE.Sprite;
   tip: THREE.Sprite;
+  /** Where it bounces off something. */
+  corner: THREE.Sprite;
   look: string | null = null;
   sparks = new Emission();
+  /** What it was last drawn onto (and whether by a bounce), and how much further than the simulation had it end. */
+  private onto?: string;
+  private extra = 0;
 
   constructor(host: FxHost) {
     this.host = host;
@@ -353,7 +374,8 @@ export class HeldBeam {
     m.frustumCulled = false;
     this.muzzle = flare(host, '#ffffff', 10);
     this.tip = flare(host, '#ffffff', 10);
-    this.group.add(m, this.muzzle, this.tip);
+    this.corner = flare(host, '#ffffff', 10);
+    this.group.add(m, this.muzzle, this.tip, this.corner);
     this.group.visible = false;
     host.root.add(this.group);
   }
@@ -373,6 +395,8 @@ export class HeldBeam {
       web: [0.06, 0.6, 0, [1, 0, 0], [60, 120, 0.35], [3, 90, 3], 0.22],
       // A burning beam: a hot rippling core with two strands spiralling round it.
       projector: [0.16, 0.7, 0.2, [44, 700, 0.35], [24, 900, 0.3], [2, 40, 40], 0.45],
+      // A phaser held on: a rippling core inside a thick sheath, like the instant one (LOOKS.phaser).
+      phaser: [0.24, 0.7, 0, [38, 900, 0.5], [26, 700, 0.25], [0, 1, 0], 0.55],
     };
     const [core, white, crackle, ripple, bands, strands, glow] = lookUp(knobs, look) ?? knobs.tractor;
     u.uCore.value = core; u.uWhite.value = white; u.uCrackle.value = crackle; u.uGlow.value = glow;
@@ -381,26 +405,43 @@ export class HeldBeam {
     u.uStrands.value.set(strands[0], strands[1], strands[2]);
   }
 
+  /** How long to draw its last leg, from (x, y), which the simulation ended after `length` on the thing `on`. */
+  private follow(on: number | null, bounced: boolean, x: number, y: number, angle: number, length: number, dt: number): number {
+    const extra = this.host.toHull(on, x, y, angle, length) - length, onto = `${on}:${bounced}`;
+    this.extra = onto === this.onto ? approach(this.extra, extra, FOLLOW_RATE, dt) : extra;
+    this.onto = onto;
+    return Math.max(0, length + this.extra);
+  }
+
   update(s: Ship, time: number, dt: number): void {
     const ch = s.alive ? s.channel : null;
     this.group.visible = !!ch && !ch.trail;
-    if (!ch || ch.trail) return;
+    if (!ch || ch.trail) { this.onto = undefined; return; }
     this.setLook(ch);
     const u = this.mat.uniforms;
     u.uTime.value = time;
     const look = this.look!.split(':')[0];
     const color = ch.color;
-    let len: number, ang = s.angle, ox = s.x, oy = s.y, near: number, far: number;
+    let len: number, ang = s.angle, ox = s.x, oy = s.y, near: number, far: number, onward = 0;
     this.tip.visible = true;
+    const bounce = ch.damagePerSecond > 0 ? s.channelBounce : null;
+    this.corner.visible = !!bounce;
     if (ch.damagePerSecond > 0) {
-      // Out from the nose to whatever it is burning.
-      ox += Math.cos(s.angle) * s.r; oy += Math.sin(s.angle) * s.r;
-      len = Math.max(1, s.channelLength);
-      near = far = (ch.width ?? 4) * BEAM_GLOW.projector;
+      // Out from the hull to whatever it is burning.
+      ang = turned(s.angle, s.channelAim);
+      ox += Math.cos(ang) * s.r; oy += Math.sin(ang) * s.r;
+      // (One that bounces turns where it met the edge.)
+      len = Math.max(1, bounce ? s.channelLength : this.follow(s.channelOn, false, ox, oy, ang, s.channelLength, dt));
+      near = far = (ch.width ?? 4) * (lookUp(BEAM_GLOW, look) ?? BEAM_GLOW.projector);
       u.uOpacity.value = 0.6 + 0.08 * wave(time, 60);
       this.muzzle.scale.setScalar((ch.width ?? 4) * (3.5 + 0.7 * wave(time, 47)));
       this.tip.scale.setScalar((ch.width ?? 4) * (4 + 2 * flicker(time, s.id)));
-      this.host.particles(ox + Math.cos(ang) * len, oy + Math.sin(ang) * len, this.sparks.due(BURN_SPARK_RATE, dt), color, 80, 0.3);
+      const end = { x: ox + Math.cos(ang) * len, y: oy + Math.sin(ang) * len };
+      if (bounce) {
+        onward = this.follow(bounce.on, true, end.x, end.y, bounce.angle, bounce.length, dt);
+        end.x += Math.cos(bounce.angle) * onward; end.y += Math.sin(bounce.angle) * onward;
+      }
+      this.host.particles(end.x, end.y, this.sparks.due(BURN_SPARK_RATE, dt), color, 80, 0.3);
     } else {
       const t = s.tractorTarget;
       if (t) {
@@ -414,25 +455,32 @@ export class HeldBeam {
       this.muzzle.scale.setScalar(s.r * (look === 'web' ? 1.1 : 0.9));
       this.tip.scale.setScalar((t?.r ?? 20) * (look === 'web' ? 3 : 2.6) * (1 + 0.08 * wave(time, 12)));
     }
-    this.group.position.set(ox, oy, look === 'projector' ? 6 : 2);
+    this.group.position.set(ox, oy, ch.damagePerSecond > 0 ? 6 : 2);
     this.group.rotation.z = ang;
-    this.tip.position.x = len;
-    u.uLen.value = len;
-    layRibbon(this.geo, straight(len, 31), (sAlong, total) => lerp(near, far, sAlong / Math.max(1, total)));
-    for (const f of [this.muzzle, this.tip]) f.material.color.set(color).multiplyScalar(look === 'projector' ? 1.4 : 0.8);
+    // One ribbon all the way, bent where it bounces.
+    const path = bounce ? bent(len, normAngle(bounce.angle - ang), onward, 15) : straight(len, 31);
+    this.tip.position.set(path[path.length - 2], path[path.length - 1], 0);
+    this.corner.position.x = len;
+    this.corner.scale.copy(this.muzzle.scale);
+    u.uLen.value = len + onward;
+    layRibbon(this.geo, path, (sAlong, total) => lerp(near, far, sAlong / Math.max(1, total)));
+    for (const f of [this.muzzle, this.tip, this.corner]) f.material.color.set(color).multiplyScalar(ch.damagePerSecond > 0 ? 1.4 : 0.8);
   }
 
   dispose(): void {
     this.host.root.remove(this.group);
     this.geo.dispose(); freeMaterial(this.mat);
-    freeMaterial(this.muzzle.material); freeMaterial(this.tip.material);
+    freeMaterial(this.muzzle.material); freeMaterial(this.tip.material); freeMaterial(this.corner.material);
   }
 }
 
-/** The Grabba Klaw's chain: metal links that sag when slack and hum when taut. */
+/** The Grabba Klaw's chain, from the ship's crane to its claw: heavy links that snake as it runs out, sag when slack and hum when taut. */
 export class KlawChain {
-  static LINK = 5.2;
+  static LINK = 7.4;
   static MAX = 160;
+  /** Where it leaves the ship: this far ahead of its middle, in radii, and this high. */
+  static CRANE = 0.55;
+  static HEIGHT = 13;
   host: FxHost;
   mesh: THREE.InstancedMesh;
   dummy = new THREE.Object3D();
@@ -440,34 +488,42 @@ export class KlawChain {
   constructor(host: FxHost) {
     this.host = host;
     // An oval link, long along x.
-    const link = new THREE.TorusGeometry(1, 0.34, 6, 12);
-    link.scale(2.6, 1.6, 1.6);
-    this.mesh = new THREE.InstancedMesh(link, new THREE.MeshStandardMaterial({ color: '#b8b0a0', emissive: '#3a3228', roughness: 0.3, metalness: 0.9 }), KlawChain.MAX);
+    const link = new THREE.TorusGeometry(1, 0.3, 6, 14);
+    link.scale(4.3, 2.5, 2.5);
+    this.mesh = new THREE.InstancedMesh(link, new THREE.MeshStandardMaterial({ color: '#ffffff', emissive: '#2c241c', roughness: 0.4, metalness: 0.75 }), KlawChain.MAX);
+    // Rust has got into some of them.
+    for (let i = 0; i < KlawChain.MAX; i++) this.mesh.setColorAt(i, new THREE.Color(i % 7 === 3 || i % 11 === 5 ? '#a8623a' : i % 2 ? '#a9a294' : '#cfc7b6'));
     this.mesh.frustumCulled = false;
     this.mesh.visible = false;
     host.root.add(this.mesh);
   }
 
-  update(s: Ship, time: number): void {
-    const tether = s.alive ? s.tether : null;
-    this.mesh.visible = !!tether;
-    if (!tether) return;
-    const t = tether.target;
-    const dx = this.host.arena.dx(s, t), dy = this.host.arena.dy(s, t);
+  /** `claw`: the ship's claw, while it is out. */
+  update(s: Ship, claw: Projectile | undefined, time: number): void {
+    const tether = s.alive ? s.tether : null, end = claw ?? tether?.target;
+    this.mesh.visible = s.alive && !!end;
+    if (!this.mesh.visible || !end) return;
+    const from = this.host.arena.pointFrom(s, s.angle, s.r * KlawChain.CRANE);
+    let dx = this.host.arena.dx(from, end), dy = this.host.arena.dy(from, end);
+    if (claw) { // up to the eye at its back
+      const eye = claw.r * CLAW_SCALE * CLAW_EYE;
+      dx += Math.cos(claw.angle) * eye; dy += Math.sin(claw.angle) * eye;
+    }
     const d = Math.hypot(dx, dy) || 1;
     const ux = dx / d, uy = dy / d;
     // Slack line bows out to one side (as much as its extra length allows); a taut one thrums.
-    const slack = Math.max(0, tether.length - d);
+    const slack = tether ? Math.max(0, tether.length - this.host.arena.distance(s, tether.target)) : 0;
     const bow = slack > 1 ? Math.min(d * 0.35, Math.sqrt(slack * d) * 0.45) : wave(time, 55) * 1.2;
-    const n = Math.min(KlawChain.MAX, Math.max(2, Math.round((d + slack * 0.5) / KlawChain.LINK)));
-    let px = s.x, py = s.y;
+    const snake = claw && !claw.returning ? Math.min(9, d * 0.04) : 0;
+    const n = Math.min(KlawChain.MAX, Math.max(1, Math.round((d + slack * 0.5) / KlawChain.LINK)));
+    let px = from.x, py = from.y;
     for (let i = 0; i < n; i++) {
       const k = (i + 0.5) / n;
-      const side = bow * Math.sin(Math.PI * k);
-      const x = s.x + dx * k - uy * side, y = s.y + dy * k + ux * side;
+      const side = bow * Math.sin(Math.PI * k) + snake * Math.sin(Math.PI * k) * wave(time, 26, -k * d * 0.03);
+      const x = from.x + dx * k - uy * side, y = from.y + dy * k + ux * side;
       const a = i === 0 ? Math.atan2(dy, dx) : Math.atan2(y - py, x - px);
       px = x; py = y;
-      this.dummy.position.set(x, y, 1.5);
+      this.dummy.position.set(x, y, lerp(KlawChain.HEIGHT, claw ? CLAW_HEIGHT : 1.5, k));
       // Every other link turned on edge, like a real chain.
       // ('ZYX' turns the link about its own long axis first, then points it along the chain.)
       this.dummy.rotation.set(i % 2 ? Math.PI / 2 : 0, 0, a, 'ZYX');

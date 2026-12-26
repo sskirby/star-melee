@@ -5,7 +5,8 @@ import { AIPilot } from '../src/ai.ts';
 import { World } from '../src/sim.ts';
 import { hashWorld } from '../src/netstate.ts';
 import type { Skill } from '../src/skill.ts';
-import { byId, config, still } from './arena.ts';
+import { byId, config, still, withAbility, seated } from './arena.ts';
+import { ability } from './helpers.ts';
 import { radians } from '../src/angles.ts';
 import type { GameConfig, SkillLevel } from '../src/types.ts';
 
@@ -81,7 +82,7 @@ test('a pilot that spares its energy attacks in bursts, and spends about its sha
 });
 
 test('energy the enemy drains does not count as spent, nor does a team battle starting on a low battery', () => {
-  const w = new World(still, [byId('talon_interceptor'), byId('dominion_wedge')], { seed: 2, energy: [2, null] });
+  const w = new World(still, seated([byId('talon_interceptor'), byId('dominion_wedge')], { energy: [2, null] }), { seed: 2 });
   const [s, t] = w.ships, pilot = new AIPilot(w, s, 'easy');
   pilot.update();
   assert.equal(pilot.spent, 0);
@@ -144,6 +145,13 @@ test('while it holds its fire, a pilot still gets clear of the central body, and
   // The Red Marlin charges its shot: letting go would fire it.
   const charging = holding('red_marlin', (w) => { w.step([{ primary: true }]); Object.assign(w.ships[0], { x: 0, y: 1100, vx: 0, vy: 0 }); });
   assert.deepEqual(charging.map((d) => d.primary), [true, true]);
+  // The Veiled Crescent holds its lance: letting go too soon would waste it. A beam that charges by itself needs no key.
+  const lance = (firesOnRelease: boolean) => holding('veiled_crescent', (w) => {
+    const [s] = w.ships;
+    s.cfg = withAbility('veiled_crescent', 'primary', { firesOnRelease });
+    s.charging = { ab: ability(s.cfg, 'primary', 'beam'), slot: 'primary', t: 0.3 };
+  })[1].primary;
+  assert.deepEqual([lance(true), lance(false)], [true, false]);
   // The Shard Lattice holds its crystal until it is near the enemy: letting go bursts it.
   const crystal = holding('shard_lattice', (w) => { w.step([{ primary: true }]); Object.assign(w.ships[1], { x: 450 }); });
   assert.deepEqual(crystal.map((d) => d.primary), [true, true]);
@@ -156,4 +164,17 @@ test('while it holds its fire, a pilot still gets clear of the central body, and
   // Any other special waits too.
   const web = holding('stasis_warden', (w) => { w.ships[1].angle = radians(0); }); // facing away, as it webs no other
   assert.deepEqual(web.map((d) => d.secondary), [true, false]);
+});
+
+test('a pilot that spares its energy still lets the rocks on its claw fly, as that is free', () => {
+  const w = new World(still, [byId('scrap_krusha'), byId('dominion_wedge')], { seed: 2 }), [s, t] = w.ships;
+  Object.assign(s, { x: 0, y: 1100, vx: 0, vy: 0 }); Object.assign(t, { x: 400, y: 1100 });
+  const pilot = new AIPilot(w, s, 'easy'), sit = {} as Parameters<AIPilot['mayUse']>[1];
+  assert.ok(w.useAbility(s, 'secondary'));
+  const [claw] = w.projectiles, rock = w.spawnAsteroid({ x: 90, y: 1100, r: 14, vx: 0, vy: 0 });
+  pilot.holdingFire = true;
+  assert.equal(pilot.mayUse('secondary', sit), false, 'no throwing');
+  Object.assign(claw, { whirl: { turned: 0, at: radians(0), radius: 90 }, returning: true, spun: true });
+  rock.held = { by: claw.id, side: s.side, x: 14, y: 0 };
+  assert.equal(pilot.mayUse('secondary', sit), true);
 });

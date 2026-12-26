@@ -5,6 +5,9 @@ export function clamp(v: number, lo: number, hi: number): number {
   return v < lo ? lo : v > hi ? hi : v;
 }
 
+/** "A", "A and B", "A, B and C". */
+export const listed = (names: readonly string[]): string => (names.length < 2 ? names.join('') : `${names.slice(0, -1).join(', ')} and ${names.at(-1)}`);
+
 /** A number to at most two decimal places, as the player reads it: 2.5, or 0.3 for 0.1 + 0.2. */
 export const short = (v: number): string => String(+v.toFixed(2));
 
@@ -39,6 +42,9 @@ export function makeRng(seed = Date.now()): Rng {
   return next;
 }
 
+/** A list in an order that `rng` draws. */
+export const shuffled = <T>(list: readonly T[], rng: Rng): T[] => list.map((item) => ({ item, at: rng() })).sort((a, b) => a.at - b.at).map(({ item }) => item);
+
 /** The table's own entry of this name. A plain `table[name]` also finds what every object has, such as `constructor`: use this for a name from a config file. */
 export function lookUp<T>(table: Record<string, T>, name: string): T | undefined {
   return Object.hasOwn(table, name) ? table[name] : undefined;
@@ -57,3 +63,12 @@ export function deepMerge(base: any, over: any): any {
   }
   return out;
 }
+
+/**
+ * Whether this is why `import('./file.ts')` failed: the browser could not get the file, whether the connection dropped or
+ * a new release has replaced it. Otherwise the file came and has a bug. Only the words tell them apart: Chrome's and Edge's
+ * "Failed to fetch dynamically imported module", Firefox's "error loading..." and Safari's "Importing a module script failed",
+ * or of a page that came in its place (a hotel's sign-in) "'text/html' is not a valid JavaScript MIME type".
+ */
+export const notDownloaded = (err: unknown): boolean =>
+  err instanceof TypeError && /(fetch|loading) dynamically imported module|importing a module script failed|not a valid JavaScript MIME type/i.test(err.message);

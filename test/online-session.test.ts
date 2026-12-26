@@ -385,7 +385,7 @@ test('the host refuses a guest team over its budget, and unreadies when the gues
   host.online!.receive(pickOf(guest, { team: [cheapest], ready: true }));
   assert.deepEqual([host.state, readies(host), host.picks[1].team], ['menu', [false, true], [cheapest]]);
   host.online!.setReady();
-  assert.deepEqual([host.state, host.teamMatch?.teams[1].map((s) => s.id)], ['playing', [cheapest]]);
+  assert.deepEqual([host.state, host.teamBattle.match?.teams[1].map((s) => s.id)], ['playing', [cheapest]]);
 });
 
 test('hazard level changes that cross settle on one level, and a "ready" given at another level does not count', async () => {
@@ -548,6 +548,7 @@ test('every screen compares fingerprints as often as the host\'s settings say, w
   // Only a whole number of ticks is taken from the host...
   const o = r.guest.online!;
   assert.deepEqual([0, -5, 1.5, 'x', null, 60].filter((hashEvery) => o.checkStart({ ...o.start!, type: 'start', hashEvery })), [60]);
+  assert.deepEqual([0, -5, 1.5, 'x', null, 360].filter((countdown) => o.checkStart({ ...o.start!, type: 'start', countdown })), [0, 360]);
   // ...and it never sends anything else, however long it asks for.
   r.host.showMenu();
   r.host.config.net = { ...r.host.config.net, hashCheckSeconds: 1e307 };
@@ -630,28 +631,6 @@ test('only an answer to a ping of ours counts as a round trip, and only once', a
   wait(50);
   for (const t of [ts + 1e6, -5, 0, ts, ts]) session.receive({ type: 'pong', ts: t });
   assert.deepEqual(session.rtts, [50]);
-});
-
-test('the input delay follows the ping: a quick link starts and plays with a shorter delay than the fixed 100 ms', async () => {
-  const r = await room();
-  for (const g of [r.host, r.guest]) { g.online!.rtts = []; g.online!.measured(20); }
-  r.ready();
-  r.run(90);
-  // 10 + 30 ms is under net.minInputDelayMs: 50 ms, 6 ticks (12 = net.inputDelayMs, before anything is measured).
-  const delays = () => [r.host, r.guest].map((g) => g.online!.lock!.delayTicks);
-  assert.deepEqual([r.host.online!.start!.delayTicks, r.guest.online!.start!.delayTicks, ...delays()], [6, 6, 6, 6]);
-  // The link slows down mid-match, for the guest only, and recovers. One slow answer could be a hiccup.
-  const guest = r.guest.online!;
-  guest.measured(200);
-  r.run(10);
-  assert.deepEqual(delays(), [6, 6]);
-  guest.measured(200);
-  r.run(10);
-  assert.deepEqual(delays(), [6, 16], '100 + 30 ms');
-  guest.rtts = [20];
-  r.run(60);
-  assert.deepEqual(delays(), [6, 6]);
-  inStep(r);
 });
 
 test('the host starts no match while it edits its tweaks, or while they load', async () => {
@@ -837,15 +816,13 @@ test('a team battle\'s last duel can only be replayed where it went as the host 
 /** End the host's match with its last keys lost on the way: the guest has its ending, but is held up short of it. */
 async function endWithoutLastKeys(): Promise<Room> {
   const r = await duelUnderway();
-  // The host's keys stop getting through. The guest can play up to the last ones it was sent, then waits.
-  r.hostLink.loses = (m) => m.type === 'in';
-  const { tick, scheduledTo } = r.host.online!.lock!;
-  // The host's duel ends two ticks after that. It gets there on the keys the guest sent before it was held up,
-  // which reach at least the shortest input delay (6 ticks) further.
-  destroy(r.host, 1, scheduledTo + 2 - tick);
+  // What the host plays stops getting through. The guest can play up to the last tick it was told of, then waits.
+  r.hostLink.loses = (m) => m.type === 'ticks';
+  const { tick } = r.host.online!.lock!;
+  destroy(r.host, 1, 6);
   r.runUntil(() => r.host.state === 'over', 'the host\'s match is over');
   r.run(20);
-  assert.deepEqual([r.guest.state, r.guest.online!.lock!.tick], ['playing', scheduledTo], 'the guest waits for keys that were lost');
+  assert.deepEqual([r.guest.state, r.guest.online!.lock!.tick], ['playing', tick], 'the guest waits for ticks that were lost');
   return r;
 }
 
@@ -963,7 +940,7 @@ test('a team battle goes on to its next duel once both players are ready, the wi
   for (const g of r.all((g) => g)) assert.deepEqual(shipIds(g), [first, lost]);
   finishDuel(r, 1, 3);
   assert.deepEqual(states(r), ['between', 'between', 'between']);
-  for (const g of r.all((g) => g)) assert.deepEqual(g.teamMatch!.duels.map((d) => [d.winner, d.crew]), [[0, [3, 0]]]);
+  for (const g of r.all((g) => g)) assert.deepEqual(g.teamBattle.match!.duels.map((d) => [d.winner, d.crew]), [[0, [3, 0]]]);
 
   host.online!.sendNextReady();
   r.run(5);
@@ -986,10 +963,10 @@ test('a team battle goes on to its next duel once both players are ready, the wi
   finishDuel(r, 1, 2);
   assert.deepEqual(states(r), ['over', 'over', 'over']);
   assert.ok(host.online!.sameAgain && guest.online!.sameAgain, 'a rematch is the same battle again');
-  for (const g of r.all((g) => g)) assert.deepEqual([g.teamMatch!.winner, g.teamMatch!.duels], [0, host.teamMatch!.duels]);
+  for (const g of r.all((g) => g)) assert.deepEqual([g.teamBattle.match!.winner, g.teamBattle.match!.duels], [0, host.teamBattle.match!.duels]);
   r.ready();
   assert.deepEqual(states(r), ['playing', 'playing', 'playing']);
-  for (const g of r.all((g) => g)) assert.deepEqual([shipIds(g), g.teamMatch!.duels], [[first, lost], []]);
+  for (const g of r.all((g) => g)) assert.deepEqual([shipIds(g), g.teamBattle.match!.duels], [[first, lost], []]);
 });
 
 test('a duel\'s result that comes while no duel is on is ignored', async () => {
@@ -998,13 +975,13 @@ test('a duel\'s result that comes while no duel is on is ignored', async () => {
   finishDuel(r, 1, 3);
   say(1);
   assert.deepEqual(states(r), ['between', 'between', 'between']);
-  for (const g of r.all((g) => g)) assert.equal(g.teamMatch!.duels.length, 1);
+  for (const g of r.all((g) => g)) assert.equal(g.teamBattle.match!.duels.length, 1);
   for (const g of [r.host, r.guest]) g.online!.sendNextReady();
   r.settle();
   finishDuel(r, 1, 2);
   say(2); // the battle is over
   assert.deepEqual(states(r), ['over', 'over', 'over']);
-  for (const g of r.all((g) => g)) assert.deepEqual([!!g.online, g.teamMatch!.duels.length], [true, 2]);
+  for (const g of r.all((g) => g)) assert.deepEqual([!!g.online, g.teamBattle.match!.duels.length], [true, 2]);
   assert.deepEqual([...r.guest.online!.odd], ['duel'], 'noted');
   r.ready();
   assert.deepEqual(states(r), ['playing', 'playing', 'playing']);
@@ -1036,8 +1013,8 @@ test('a duel of a team battle ends as the host says, though the guest\'s copy dr
   checksOff(r);
   destroy(r.host, 0, 20); // only there
   r.runUntil(() => states(r).every((s) => s === 'between'), 'the duel is over for everyone');
-  assert.equal(r.host.teamMatch!.duels[0].winner, 1);
-  for (const g of r.all((g) => g)) assert.deepEqual(g.teamMatch!.duels, r.host.teamMatch!.duels);
+  assert.equal(r.host.teamBattle.match!.duels[0].winner, 1);
+  for (const g of r.all((g) => g)) assert.deepEqual(g.teamBattle.match!.duels, r.host.teamBattle.match!.duels);
 });
 
 test('someone who arrives in the second duel of a team battle gets its standings and carried crew', async () => {
@@ -1049,7 +1026,7 @@ test('someone who arrives in the second duel of a team battle gets its standings
   r.watch(await browser());
   r.settle();
   const late = r.watchers[1];
-  assert.deepEqual([late.state, shipIds(late), late.teamMatch!.duels], ['playing', shipIds(r.host), r.host.teamMatch!.duels]);
+  assert.deepEqual([late.state, shipIds(late), late.teamBattle.match!.duels], ['playing', shipIds(r.host), r.host.teamBattle.match!.duels]);
   r.run(150);
   inStep(r);
   assert.deepEqual(crews(late), crews(r.host));
@@ -1315,7 +1292,7 @@ test('a guest lost between two duels of a team battle gets the standings back, a
   r.host.online!.sendNextReady();
   assert.equal(r.host.state, 'between');
   const back = await backAgain(r);
-  assert.deepEqual([back.state, back.teamMatch!.duels, back.online!.next], ['between', r.host.teamMatch!.duels, { me: false, them: true }]);
+  assert.deepEqual([back.state, back.teamBattle.match!.duels, back.online!.next], ['between', r.host.teamBattle.match!.duels, { me: false, them: true }]);
   back.online!.sendNextReady();
   r.settle();
   r.run(60);
@@ -1323,7 +1300,7 @@ test('a guest lost between two duels of a team battle gets the standings back, a
   // And in the middle of the second.
   r.hostLink.drop();
   const again = await backAgain(r);
-  assert.deepEqual([again.teamMatch!.duels, crews(again)], [r.host.teamMatch!.duels, crews(r.host)]);
+  assert.deepEqual([again.teamBattle.match!.duels, crews(again)], [r.host.teamBattle.match!.duels, crews(r.host)]);
   again.online!.lock!.request = 'resume';
   r.run(60);
   inStep(r);
@@ -1557,19 +1534,19 @@ test('spectators hear that the guest is lost, also those who come during the wai
   assert.deepEqual(r.watchers.map((w) => w.online!.resumed), [false, false, false]);
 });
 
-test('a guest who comes back once the host\'s input delay has grown plays by that delay', async () => {
+test('a guest who comes back once the connection has slowed down starts with an input delay for that', async () => {
   const r = await withToken();
-  const { lock } = r.host.online!;
-  const first = lock!.delayTicks;
-  lock!.retune(first + 10);
-  r.run(5);
-  assert.ok(lock!.delayTicks > first);
+  const host = r.host.online!, first = host.start!.delayTicks;
   r.hostLink.drop();
-  const back = await backAgain(r);
-  assert.equal(back.online!.start!.delayTicks, lock!.delayTicks);
+  const back = await browser();
+  r.rejoin(back);
+  for (let i = 0; i < 2; i++) host.measured(165); // (as the pings that came before the guest had our config)
+  await r.until(() => !!back.online!.lock, 'the guest is back in the match');
+  assert.equal(first, 12);
+  assert.equal(back.online!.start!.delayTicks, 24, '165 + 30 ms');
   back.online!.lock!.request = 'resume';
   r.run(120);
-  assert.ok(r.host.online!.lock!.tick > lock!.delayTicks * 2);
+  assert.ok(host.lock!.tick > 48);
   inStep(r);
 });
 
@@ -1831,8 +1808,7 @@ test('a host whose guest has gone silent mid-match sees how long is left, and ca
   assert.equal(s.givesUpIn, left - 1);
   r.watch(back);
   r.settle();
-  r.host.tick(3); // (one step that finds none of the guest's keys)
-  r.host.tick(3);
+  for (let i = 0; i < 8; i++) r.host.tick(0.5); // (it plays on for a second, and then waits)
   assert.ok(s.mayStopWaiting);
   r.guest.online!.stalled = s.stalled;
   assert.equal(r.guest.online!.mayStopWaiting, false, 'only the host has a room to go back to');
@@ -1921,7 +1897,7 @@ test('a team battle the other player leaves between duels stays on its standings
   finish(r, 'between');
   r.guest.leaveOnline();
   r.settle();
-  assert.deepEqual([r.host.state, r.host.parted?.reason, r.host.teamMatch!.duels.length], ['between', 'Your opponent left the game.', 1]);
+  assert.deepEqual([r.host.state, r.host.parted?.reason, r.host.teamBattle.match!.duels.length], ['between', 'Your opponent left the game.', 1]);
   const { betweenTimer } = r.host;
   r.run(60);
   assert.equal(r.host.betweenTimer, betweenTimer, 'no next duel is on its way');
@@ -1961,21 +1937,27 @@ test('the pause of a page that went out of sight gets through though its first k
   r.guestLink.loses = (m) => m.type === 'in';
   r.guest.hide();
   r.settle();
+  // The word that they are away comes on the channel that loses nothing, and pauses the match by itself.
+  r.host.tick(1 / 60);
+  assert.deepEqual([r.host.online!.lock!.paused, r.host.online!.lock!.pausedBy], [true, 1]);
   r.guestLink.loses = () => false;
-  for (let i = 0; i < 60; i++) r.host.tick(1 / 60);
-  assert.equal(r.host.online!.lock!.paused, false);
   r.pass(1);
   r.run(30);
   assert.equal(r.host.online!.lock!.paused, true);
+  r.guest.hide(false);
+  r.run(10);
+  r.host.online!.lock!.request = 'resume';
+  r.run(30);
+  assert.ok(!r.host.online!.lock!.paused && !r.guest.online!.lock!.paused, 'and is no reason to pause again');
+  inStep(r);
 });
 
 test('looking away while the match stands still, or as the other player goes on, still ends in a pause', async () => {
-  // The guest had sent its keys for this tick already, so there was no room for the request.
   const r = await duelUnderway();
   for (let i = 0; i < 60; i++) r.guest.tick(1 / 60);
   const lock = r.guest.online!.lock!, sent = lock.scheduledTo;
   for (let i = 0; i < 5; i++) for (const hidden of [true, false]) r.guest.hide(hidden);
-  assert.equal(lock.scheduledTo, sent, 'no further ahead of the other player, however often it happens');
+  assert.equal(lock.scheduledTo, sent + 1, 'no further ahead of the other player, however often it happens');
   r.guest.hide();
   r.run(5);
   r.guest.hide(false);
@@ -2251,7 +2233,7 @@ test('someone who comes to watch between two duels, or once it is all over, sees
   const late = await browser();
   r.watch(late);
   r.settle();
-  assert.deepEqual([late.state, late.teamMatch!.duels], ['between', r.host.teamMatch!.duels]);
+  assert.deepEqual([late.state, late.teamBattle.match!.duels], ['between', r.host.teamBattle.match!.duels]);
   assert.deepEqual(shipIds(late), shipIds(r.host));
   for (const g of [r.host, r.guest]) g.online!.sendNextReady();
   r.settle();
@@ -2421,6 +2403,211 @@ test('ships move evenly on both screens of a match with lag, or after a hiccup, 
     });
     assert.ok(frames > 2 * rate, `${rate} Hz, ${name}: ${frames} frames`);
     assert.ok(uneven.every((n) => n <= frames * 0.02), `${rate} Hz, ${name}: ${uneven} of ${frames} frames (host, guest) moved ships unevenly`);
+  }
+});
+
+test('the guest\'s input delay follows the lag, and the host\'s stays short', async () => {
+  const r = await room();
+  r.host.online!.rtts = [];
+  r.host.online!.measured(10);
+  r.ready();
+  // 10 + 30 ms is under net.minInputDelayMs: 50 ms, 6 ticks (12 = net.inputDelayMs, before anything is measured).
+  const delays = () => [r.host, r.guest].map((g) => g.online!.lock!.delayTicks);
+  assert.deepEqual([r.host.online!.start!.delayTicks, r.guest.online!.start!.delayTicks, ...delays()], [6, 6, 6, 6]);
+  const between = (least: number, most: number, why: string) => {
+    const [host, guest] = delays();
+    assert.equal(host, 6);
+    assert.ok(guest >= least && guest <= most, `${why}: ${guest} ticks`);
+  };
+  r.play(5, 60, 0.005);
+  between(6, 10, 'a quick link');
+  // One slow second could be a hiccup.
+  r.play(0.3, 60, 0.1);
+  r.play(0.5, 60, 0.005);
+  between(6, 10, 'after a hiccup');
+  r.play(14, 60, 0.075);
+  between(18, 28, '150 ms there and back, and the frames between');
+  const { lateTicks } = r.host.online!.lock!;
+  r.play(5, 60, 0.075);
+  assert.equal(r.host.online!.lock!.lateTicks, lateTicks, 'enough for every key to be in time');
+  r.play(30, 60, 0.005);
+  between(6, 10, 'a quick link again');
+  assert.ok(r.guest.online!.lock!.backlog <= 4, 'and it shows the fight as soon as it may');
+  r.run(2);
+  inStep(r);
+});
+
+test('after either page stands still for a moment, the guest\'s input delay is soon as before, and its keys in time', async () => {
+  for (const who of [0, 1]) for (const long of [0.3, 0.8]) {
+    const r = await room();
+    r.host.online!.setReady();
+    r.guest.online!.setReady();
+    r.play(15, 60, 0.02);
+    const lock = r.guest.online!.lock!, before = lock.delayTicks, name = `${who ? 'the guest' : 'the host'} for ${long} s`;
+    r.play(long + 1.5, 60, 0.02, () => {}, 1, 1, (at, p) => p === who && at < long);
+    const host = r.host.online!.lock!, { lateTicks } = host;
+    r.play(4, 60, 0.02, () => assert.ok(lock.delayTicks <= before + 3, `${name}: ${before} ticks before, then ${lock.delayTicks}`));
+    assert.ok(host.lateTicks - lateTicks < 40, `${name}: ${host.lateTicks - lateTicks} ticks of 480 without its keys`);
+    assert.ok(lock.backlog <= 4, `${name}: the guest is ${lock.backlog} ticks behind the host's word`);
+  }
+});
+
+test('after no word has come for a moment, the guest is soon as close behind the host as before', async () => {
+  for (const [quiet, way] of [[0.4, 0.03], [0.8, 0.03], [1, 0.1]] as const) {
+    const r = await room();
+    r.host.online!.setReady();
+    r.guest.online!.setReady();
+    r.play(15, 60, way);
+    const lock = r.guest.online!.lock!, before = lock.delayTicks;
+    let frames = 0;
+    // (In one go: whatever is on its way when a play() ends comes at once.)
+    r.play(quiet + 8, 60, (at) => (at < quiet ? quiet + way - at : way), () => {
+      if (++frames / 60 < quiet + 3) return;
+      assert.ok(lock.delayTicks <= before + 4 && lock.backlog <= 6, `${quiet} s: ${before} ticks before, then ${lock.delayTicks}, and ${lock.backlog} in hand`);
+    });
+  }
+});
+
+test('on a network with many short gaps, the guest keeps the ticks in hand that carry it over them', async () => {
+  const gap = 0.1;
+  const r = await room();
+  r.host.online!.setReady();
+  r.guest.online!.setReady();
+  r.play(10, 60, 0.03);
+  const gaps: number[] = [];
+  let seed = 1;
+  const random = () => (seed = (seed * 48271) % 2147483647) / 2147483647;
+  for (let t = 0; t < 40; t += gap) gaps.push(t += 0.1 + random() * 1.9);
+  // Nothing gets through a gap: it all comes at its end.
+  const lag = (at: number) => {
+    const start = gaps.find((from) => at >= from && at < from + gap);
+    return start === undefined ? 0.03 : start + gap - at + 0.03;
+  };
+  const lock = r.guest.online!.lock!;
+  let frames = 0, still = 0, last = lock.tick;
+  r.play(40, 60, lag, () => {
+    if (++frames > 600 && lock.tick === last) still++; // (it has ten seconds to get used to them)
+    last = lock.tick;
+  });
+  assert.ok(still <= 20, `the guest's fight stood still for ${still} of ${frames - 600} frames`);
+});
+
+test('a host whose page stands still again and again costs the guest\'s keys no more time', async () => {
+  const r = await room();
+  r.host.online!.setReady();
+  r.guest.online!.setReady();
+  r.play(10, 60, 0.015);
+  const before = r.guest.online!.lock!.delayTicks;
+  let longest = 0;
+  r.play(25, 60, 0.015, () => { longest = Math.max(longest, r.guest.online!.lock!.delayTicks); }, 1, 1, (at, p) => p === 0 && at % 3 < 0.2);
+  assert.ok(longest <= before + 4, `${before} ticks before, then up to ${longest}`);
+});
+
+test('few of the guest\'s keys are late as a match begins, whatever the lag', async () => {
+  for (const lag of [0.03, 0.05, 0.1]) {
+    const r = await room();
+    r.play(3, 60, lag); // (a few pings)
+    r.host.online!.setReady();
+    r.guest.online!.setReady();
+    r.play(10, 60, lag);
+    const { lateTicks } = r.host.online!.lock!;
+    assert.ok(lateTicks < 60, `a lag of ${lag} s: ${lateTicks} ticks without them`);
+  }
+});
+
+test('a guest who looked away is soon as close behind the host as before', async () => {
+  const r = await room();
+  r.host.online!.setReady();
+  r.guest.online!.setReady();
+  r.play(15, 60, 0.015);
+  const lock = r.guest.online!.lock!, before = lock.delayTicks;
+  r.guest.hide();
+  r.play(5, 60, 0.015, () => {}, 1, 1, (at, p) => p === 1 && at < 4);
+  r.guest.hide(false);
+  r.play(1, 60, 0.015);
+  r.host.online!.lock!.request = 'resume';
+  r.play(9, 60, 0.015);
+  assert.ok(!lock.paused);
+  assert.ok(lock.delayTicks <= before + 3 && lock.backlog <= 4, `${before} ticks before, then ${lock.delayTicks}, and ${lock.backlog} in hand`);
+});
+
+test('with adaptiveDelay off, both players\' delays are the one in the settings, whatever the lag', async () => {
+  const r = await room({ host: { 'config/net.json': { adaptiveDelay: false, inputDelayMs: 150 } } });
+  r.host.online!.setReady();
+  r.guest.online!.setReady();
+  r.play(6, 60, 0.02);
+  assert.deepEqual([r.host, r.guest].map((g) => g.online!.lock!.delayTicks), [18, 18]);
+});
+
+test('the guest\'s keys are in time on screens of any two speeds, and when its page stood still twice in a row', async () => {
+  for (const [rate, guestFrames, hostFrames] of [[60, 1, 1], [120, 2, 1], [120, 1, 2], [60, 2, 1], [144, 3, 1]] as const) {
+    const r = await room(), name = `host ${rate / hostFrames}, guest ${rate / guestFrames} frames a second`;
+    r.host.online!.setReady();
+    r.guest.online!.setReady();
+    const play = (seconds: number, seen?: () => void, stands?: (at: number, p: number) => boolean) => r.play(seconds, rate, 0.04, seen, guestFrames, hostFrames, stands);
+    play(12);
+    const host = r.host.online!.lock!, guest = r.guest.online!.lock!, { lateTicks } = host, before = guest.delayTicks;
+    play(10);
+    assert.ok(host.lateTicks - lateTicks <= 12, `${name}: ${host.lateTicks - lateTicks} of 1200 ticks without them`);
+    play(3, undefined, (at, p) => p === 1 && at < 0.5);
+    play(3, undefined, (at, p) => p === 1 && at < 0.5);
+    play(5, () => assert.ok(guest.delayTicks <= before + 4, `${name}: ${before} ticks before, then ${guest.delayTicks}`));
+  }
+});
+
+test('a guest whose page stands still again and again, or has under 10 frames a second, keeps up with the host', async () => {
+  for (const [name, slow, stands] of [['0.2 s every 3 s', 1, (at: number, p: number) => p === 1 && at % 3 < 0.2], ['7.5 frames a second', 8, () => false], ['5 frames a second', 12, () => false]] as const) {
+    const slowed = slow > 1 ? Math.round(120 / (60 / slow)) : 0; // ticks in one of its frames
+    const r = await room();
+    r.host.online!.setReady();
+    r.guest.online!.setReady();
+    const behind: number[] = [];
+    r.play(30, 60, 0.015, () => { if (r.guest.online!.lock) behind.push(r.host.online!.lock!.tick - r.guest.online!.lock.tick); }, slow, 1, stands);
+    const usual = behind.slice(behind.length / 2).sort((a, b) => a - b)[Math.floor(behind.length / 4)];
+    assert.ok(usual <= 20 + slowed / 2, `${name}: usually ${usual} ticks behind the host`);
+    assert.ok(r.guest.online!.lock!.delayTicks <= 16 + slowed, `${name}: a delay of ${r.guest.online!.lock!.delayTicks} ticks`);
+    const { lateTicks } = r.host.online!.lock!;
+    r.play(10, 60, 0.015, () => {}, slow);
+    assert.ok(r.host.online!.lock!.lateTicks - lateTicks < 24, `${name}: ${r.host.online!.lock!.lateTicks - lateTicks} of 1200 ticks without its keys`);
+  }
+});
+
+test('the next duel of a team battle starts with the input delay the last one needed', async () => {
+  const r = await teamBattle(3), lag = 0.05;
+  checksOff(r);
+  r.play(16, 60, lag);
+  const settled = r.guest.online!.lock!.delayTicks;
+  for (let duel = 1; duel < 3; duel++) {
+    const was = r.guest.online!.lock;
+    r.all((g) => { g.world!.ships[0].crew = g.world!.ships[0].crewMax; destroy(g, 1, 20); });
+    r.play(2, 60, lag);
+    assert.deepEqual([r.host.state, r.guest.state], ['between', 'between']);
+    for (const g of [r.host, r.guest]) g.online!.sendNextReady();
+    r.play(0.5, 60, lag);
+    assert.notEqual(r.guest.online!.lock, was);
+    let longest = 0;
+    r.play(8, 60, lag, () => { longest = Math.max(longest, r.guest.online!.lock!.delayTicks); });
+    assert.ok(longest <= settled + 4, `${settled} ticks, then up to ${longest}`);
+  }
+});
+
+test('a tap counts at any moment, also as a match with a long lag begins or while no word comes', async () => {
+  for (const [lag, quiet] of [[0.2, 0], [0.03, 0.9]] as const) for (let tap = 0.05; tap < 1.3; tap += 0.09) {
+    const r = await room();
+    r.host.online!.setReady();
+    r.guest.online!.setReady();
+    const start = quiet ? 4 : 0, taps: number[] = [];
+    if (start) r.play(start, 60, lag);
+    let began = -1, at = 0, held = 0;
+    r.hostLink.loses = (m) => m.type === 'ticks' && at >= start && at < start + quiet;
+    r.play(3.5, 60, lag, () => {
+      at = start + (at < start ? 0 : at - start + 1 / 60);
+      const { lock } = r.host.online!;
+      if (lock && !taps.length) { taps.push(0); const was = lock.onTick; lock.onTick = (t, a, b) => { was?.(t, a, b); const fire = b & 8; if (fire && !held) taps[0]++; held = fire; }; }
+      if (r.guest.online!.lock && began < 0) began = at;
+      r.guest.held = { ...r.guest.held, primary: began >= 0 && at >= began + tap && at < began + tap + 0.08 };
+    });
+    assert.deepEqual(taps, [1], `a lag of ${lag} s, no word for ${quiet} s, a tap at ${tap.toFixed(2)} s`);
   }
 });
 

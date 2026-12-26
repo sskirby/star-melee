@@ -12,7 +12,7 @@ export interface UnsentRun {
   run: SentRun;
   /** What to send it under. */
   name: string;
-  /** When the player sent it. */
+  /** When it was first sent. */
   at: number;
   /** How often sending it without being asked has failed. */
   tries: number;
@@ -47,9 +47,9 @@ export class UnsentRuns extends SavedList<UnsentRun> {
   /** This run as it is now, unless it is gone. */
   find(run: SentRun): UnsentRun | undefined { return this.read().find((u) => sameRun(u.run, run)); }
 
-  /** Keep a run until it arrives. One that is there already gets this name. */
-  add(run: SentRun, name: string): UnsentRun {
-    const before = this.find(run), unsent = { run, name, at: before?.at ?? Date.now(), tries: before?.tries ?? 0 };
+  /** Keep a run until it arrives. One that is there already gets this name. `at`: when it was first meant to go, if not now. */
+  add(run: SentRun, name: string, at = Date.now()): UnsentRun {
+    const before = this.find(run), unsent = { run, name, at: before?.at ?? at, tries: before?.tries ?? 0 };
     this.write(before ? this.all.map((u) => (u === before ? unsent : u)) : [...this.all, unsent]);
     return unsent;
   }

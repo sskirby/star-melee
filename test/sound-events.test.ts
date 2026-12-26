@@ -5,10 +5,16 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { fakeSound } from './fakes/synth.ts';
 import { readJson } from './helpers.ts';
-import { byId, duel, ships } from './arena.ts';
+import { byId, duel, ships, withAbility } from './arena.ts';
 import { loadConfig } from '../src/config.ts';
 import { Synth } from '../src/audio.ts';
+import { degrees, toRadians } from '../src/angles.ts';
+import { summon } from '../src/sim/abilities.ts';
+import { updateDrone } from '../src/sim/drones.ts';
+import { spawnProjectile, updateProjectile } from '../src/sim/projectiles.ts';
 import type { SimEvent } from '../src/sim.ts';
+import type { Drone, Hazard } from '../src/entities.ts';
+import type { BeamAbility, ProjectileAbility, SummonAbility, TeleportAbility } from '../src/types.ts';
 
 const { sound: shipped } = await loadConfig(readJson);
 
@@ -20,7 +26,7 @@ function listening() {
   sound.play = (name) => { if (name) names.push(name); return null; };
   const loopSound = sound.loopSound.bind(sound);
   sound.loopSound = (name, _ship, key = name) => { if (name) names.push(name); return key; };
-  sound.ownShips = new Set([d.s.id]);
+  sound.ownSeats = new Set([d.s.player]);
   /** What these events, one after another, play. */
   const hear = (...events: SimEvent[]) => {
     for (const e of events) sound.onEvent(e, d.w);
@@ -45,7 +51,7 @@ test('each kind of event plays its sound', () => {
       [{ type: 'ability', id: s.id, slot: 'secondary', ability: 'buff' }, ['afterburner']], // the ship's own "sound"
       [{ type: 'ability', id: t.id, slot: 'secondary', ability: 'maneuver' }, ['flip']],
     ],
-    charge: [[{ type: 'charge', id: s.id, slot: 'primary', time: 1, color }, ['charge']]],
+    charge: [[{ type: 'charge', id: s.id, slot: 'primary', time: 1, color }, []]], // heard while the ship charges: see below
     refused: [
       [{ type: 'refused', id: s.id, slot: 'primary' }, ['dryFire']],
       [{ type: 'refused', id: t.id, slot: 'primary' }, []], // not flown from this screen
@@ -60,16 +66,17 @@ test('each kind of event plays its sound', () => {
     board: [[{ type: 'board', ...ship }, ['klawHit']]],
     status: [[{ type: 'status', kind: 'shutdown', ...ship }, ['status']]],
     hazard: [
-      [hazard('flare', 'warning'), ['flareBuild']], [hazard('flare', 'firing'), ['flareBurst']],
-      [hazard('jets', 'warning'), ['jetBuild']], [hazard('jets', 'firing'), ['jetBlast']],
+      [hazard('flare', 'warning'), []], [hazard('flare', 'firing'), ['flareBurst']],
+      [hazard('jets', 'warning'), []], [hazard('jets', 'firing'), ['jetBlast']],
     ],
     powerUp: [
       [{ type: 'powerUp', phase: 'arriving', ...at }, ['powerUpArrive']], [{ type: 'powerUp', phase: 'gone', ...at }, ['fizzle']],
       [{ type: 'powerUp', phase: 'taken', ...ship }, ['powerUpTake']],
     ],
+    gate: [[{ type: 'gate', player: 0, x: 0, y: 0 }, ['gateArrive']]],
     dock: [[{ type: 'dock', crew: 1, ...ship }, ['heal']]],
     transform: [[{ type: 'transform', mode: 1, ...ship }, []]], // heard through the ability that did it
-    spool: [[{ type: 'spool', time: 1, ...ship }, ['spool']]],
+    spool: [[{ type: 'spool', time: 1, ...ship }, []]],
     improbable: [[{ type: 'improbable', kind: 'tea', ...ship }, ['improbable']]],
     blink: [[{ type: 'blink', fromX: 0, fromY: 0, by: blink, ...ship }, ['blink']]],
     impact: [
@@ -83,7 +90,7 @@ test('each kind of event plays its sound', () => {
     flak: [[{ type: 'flak', radius: 50, ...at }, ['flakBurst']]],
     pulse: [[{ type: 'pulse', radius: 50, look: 'plain', ...at }, ['pulse']]],
     explosion: [[explosion('ship'), ['shipExplosion']], [explosion('asteroid'), ['rockBreak']], [explosion('drone'), ['explosion']]],
-    fizzle: [[{ type: 'fizzle', ...at }, ['fizzle']]],
+    fizzle: [[{ type: 'fizzle', ...at }, ['fizzle']], [{ type: 'fizzle', spent: true, ...at }, []]],
     beam: [[{ type: 'beam', ...at, angle, length: 100, color, width: 2, duration: 0.1, owner: s.id }, ['laser']]],
     decloak: [[{ type: 'decloak', ...ship }, ['decloak']]],
     tether: [[{ type: 'tether', ...ship }, ['klawHit']]],
@@ -103,6 +110,47 @@ test('each kind of event plays its sound', () => {
       assert.deepEqual(hear(event), want, JSON.stringify(event));
     }
   }
+});
+
+test('a shot whose time runs out is silent, unless something comes of it', () => {
+  const { w, s, sound, names } = listening();
+  /** The kinds of events, and the sounds, as a shot of this ship reaches the end of its time. */
+  const end = (id: string, slot: 'primary' | 'secondary') => {
+    w.events.length = 0;
+    const ab = byId(id)[slot] as ProjectileAbility;
+    // (Going away from both ships, high above the planet.)
+    const p = spawnProjectile(w, s, { x: 0, y: 1000, angle: toRadians(degrees(90)), ab, ability: ab });
+    p.age = p.lifetime - w.dt / 2;
+    updateProjectile(w, p);
+    assert.equal(p.alive, false);
+    for (const e of w.events) sound.onEvent(e, w);
+    return [w.events.map((e) => e.type), names.splice(0)];
+  };
+  assert.deepEqual(end('iron_swarm', 'primary'), [['fizzle'], []], 'a bolt');
+  assert.deepEqual(end('talon_interceptor', 'secondary'), [['fizzle'], []], 'a missile');
+  assert.deepEqual(end('shard_lattice', 'primary'), [['impact'], ['impactKinetic']], 'a crystal that bursts');
+  assert.deepEqual(end('ragnarok_ark', 'secondary'), [['explosion'], ['explosion']], 'a bomb');
+});
+
+test('a drone that is flung at a hull is silent as its time runs out too, unless it got there', () => {
+  const { w, s, t, sound, names } = listening();
+  const end = (id: string, on: Partial<Drone> = {}, change: object = {}) => {
+    s.cfg = withAbility(id, 'secondary', change);
+    w.drones.length = 0;
+    summon(w, s, s.cfg.secondary as SummonAbility);
+    const d = w.drones[0];
+    Object.assign(d, { x: 0, y: 1000, life: w.dt / 2, offX: 0, offY: 0, ...on });
+    w.events.length = 0;
+    updateDrone(w, d);
+    assert.equal(d.alive, false);
+    for (const e of w.events) sound.onEvent(e, w);
+    assert.deepEqual(w.events.map((e) => e.type), ['fizzle']); // still seen
+    return names.splice(0);
+  };
+  for (const id of ['hive_kraken', 'mire_leech', 'shard_lattice']) assert.deepEqual(end(id), [], id);
+  assert.deepEqual(end('shard_lattice', { attached: t }), ['fizzle'], 'a leech that lets go of its ship');
+  assert.deepEqual(end('ravager_hulk', { returning: true }, { crewFromShip: false }), ['fizzle'], 'a mod\'s boarders, without crew, on their way back from a ship');
+  assert.deepEqual(end('red_marlin'), ['fizzle'], 'a decoy that has gone');
 });
 
 test('each kind of weapon and ability plays its sound', () => {
@@ -127,38 +175,56 @@ test('each kind of weapon and ability plays its sound', () => {
   assert.deepEqual(Object.keys(shipped.events!).filter((k) => k.startsWith('ability.')).sort(), listed.sort());
 });
 
-test('a hazard\'s sound lasts as long as what it announces', () => {
-  const { w, s } = duel('iron_swarm', 'starwing_brawler');
-  const { sound, synth } = fakeSound(shipped);
-  // The warning's length reaches the synth...
-  sound.onEvent({ type: 'hazard', hazard: 'flare', phase: 'warning', angle: s.angle, time: 2.5, x: 0, y: 0, color: '#fff' }, w);
-  assert.deepEqual(synth.played.map((p) => p.end - p.start), [2.5]);
-  // ...which makes a "time" layer that long...
+test('a build-up\'s sound lasts as long as what it announces', () => {
+  // The time left reaches the synth (test/sound.test.ts), which makes a "time" layer that long...
   const lasts = Synth.prototype.voice.call({ note: (_v: unknown, _out: unknown, t0: number, dur: number) => t0 + dur } as unknown as Synth,
     { duration: 'time' }, null as never, 0, 0, { time: 2.5 });
   assert.equal(lasts, 2.5);
   // ...and every build-up has one.
-  for (const event of ['hazard.flare.warning', 'hazard.jets.warning', 'charge', 'spool']) {
+  for (const event of ['hazard.flare.warning', 'hazard.jets.warning', 'charge', 'spool', 'gate.opening']) {
     const recipe = shipped.sounds![shipped.events![event] as string];
     assert.ok((recipe.layers ?? [recipe]).some((layer) => layer.duration === 'time'), event);
   }
+  // Those with a swell stay loud until it comes, also in slow motion, or in a mod where it takes longer.
+  for (const name of ['gateOpen', 'flareBuild', 'jetBuild']) for (const layer of shipped.sounds![name].layers!) if (layer.duration === 'time') assert.ok(layer.hold! >= 10, name);
 });
 
-test('the end of a fight, a guest joining and sound coming on each have their sound', () => {
+test('the end of a fight, a guest joining, a ship built and sound coming on each have their sound', () => {
   const { sound, names } = listening();
   for (const cue of ['over', 'over.loss', 'over.draw', 'over.duel'] as const) sound.result(cue);
   sound.joined();
+  sound.built();
   sound.sample();
-  assert.deepEqual(names, ['victory', 'defeat', 'stalemate', 'duelOver', 'duelOver', 'blip']);
+  assert.deepEqual(names, ['victory', 'defeat', 'stalemate', 'duelOver', 'duelOver', 'dockShip', 'blip']);
 });
 
-test('engines, held abilities, a looping weapon, a shield running out and low crew are heard', () => {
+test('engines, opening gates, charges, spool-ups, warnings of flares and jets, held abilities, a looping weapon, a shield running out and low crew are heard', () => {
   const { w, s, t, sound, names, loopSound } = listening();
   const heardNow = () => { sound.update(w); return names.splice(0).sort(); };
   s.shield = 1;
   assert.deepEqual(heardNow(), []);
   s.shield = 0; s.crew = 1;
   assert.deepEqual(heardNow(), ['lowCrewAlarm', 'shieldDown']);
+
+  w.gates = [{ id: 99, kind: 'gate', player: 0, x: 0, y: 0, r: 50, t: 1 }];
+  assert.deepEqual(heardNow(), ['gateOpen']);
+  w.gates = [];
+
+  const beam = byId('veiled_crescent').primary as BeamAbility, jump = byId('chrome_raider').secondary as TeleportAbility;
+  s.charging = { ab: beam, slot: 'primary', t: 1 };
+  assert.deepEqual(heardNow(), ['charge']);
+  s.charging = null;
+  s.spool = { ab: jump, t: 0.5 };
+  assert.deepEqual(heardNow(), ['spool']);
+  s.spool = null;
+  for (const [type, sounds] of [['flare', ['flareBuild']], ['jets', ['jetBuild']]] as const) {
+    const h: Hazard = { id: 98, kind: 'hazard', type, phase: 'warning', x: 0, y: 0, t: 3, duration: 3, angle: s.angle, front: 0, caught: [], color: '#fff', alive: true };
+    w.hazards = [h];
+    assert.deepEqual(heardNow(), sounds);
+    h.phase = 'calm';
+    assert.deepEqual(heardNow(), []);
+  }
+  w.hazards = [];
 
   s.thrusting = t.thrusting = true;
   assert.deepEqual(heardNow(), ['engine', 'engine']);
