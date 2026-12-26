@@ -41,6 +41,6 @@ so does one that was out when the program was stopped.
 | The folder of a run | `entries.ts` |
 
 - All models get the same brief, the same reports, the same rounds, and are asked to think equally hard.
-- An answer may have 128,000 tokens, or 64,000 from Google's models, as Gemini Helium can't write more.
+- An answer may have 128,000 tokens. Google's models write up to 65,536 for one request, so they are asked to go on.
 - The arenas of the practice fights are new every round, and the same for everybody.
 - If a model refuses, its round is lost. No other model answers for it.

@@ -191,12 +191,12 @@ test('the program of an answer is its last block that makes a think', () => {
 });
 
 test('the brief has the guide, the abilities and the practice ships, and doesn\'t name the ships that count', async () => {
-  const text = await brief(64_000);
+  const text = await brief();
   for (const part of ['# Writing a pilot', '### `summon`', '"stepsPerDecision"', '"powerUps"', ...PRACTICE_SHIPS.map((id) => `"id":"${id}"`)]) assert.ok(text.includes(part), part);
   for (const id of RATED_SHIPS) assert.ok(!text.includes(id), id);
   assert.match(text, /"repeatsPerSecond":8/);
   assert.match(text, /12 arenas against each of the three.* makes 72 fights/);
-  assert.match(text, /may have 64000 tokens/);
+  assert.match(text, /may have 128000 tokens/);
   assert.doesNotMatch(text, /config-reference\.md|preferredRange|model\.color/);
 });
 
@@ -300,7 +300,8 @@ test('Claude\'s answer goes back with its thoughts, and one that it refused does
 test('the most that a question can cost has room for all it reads, and for the dearest that OpenRouter may pick', () => {
   assert.ok(mostItCosts(opus, 'x'.repeat(2e6)) >= costOf(opus, { read: 0, stored: 1e6, written: 128_000 }));
   assert.ok(mostItCosts(astra, []) >= costOf(astra, { read: 0, written: 128_000 }) * 1.1 - 1e-9);
-  assert.ok(mostItCosts(helium, []) < costOf(helium, { read: 0, written: 65_000 }) * 1.1);
+  // Google's models read it all again to go on.
+  assert.ok(mostItCosts(helium, 'x'.repeat(2e5)) >= (costOf(helium, { read: 100_000, written: 65_536 }) + costOf(helium, { read: 165_536, written: 128_000 - 65_536 })) * 1.1);
 });
 
 const quick = [1, 1], usage = { usage: { prompt_tokens: 1, completion_tokens: 1, cost: 0.01 } }, busy = { status: 503, events: [{ error: { message: 'busy' } }] };
@@ -343,6 +344,32 @@ test('a refusal through OpenRouter is one, encrypted thoughts stay apart, and an
   const { cut, message: thoughts } = await askModel(opus, hello);
   assert.deepEqual([cut, thoughts], ['length', null]);
 }));
+
+test('a Google model goes on where it stopped, as one answer, until it has written all that it may', () => {
+  const token = (data: string) => ({ type: 'reasoning.encrypted', id: 'gemini-continuation', index: 0, data }), spent = (cost: number) => ({ usage: { prompt_tokens: 1, completion_tokens: 60_000, cost } });
+  const thought = (text: string) => ({ choices: [{ delta: { reasoning_details: [{ type: 'reasoning.text', index: 0, text }] } }] });
+  const stops = (data: string, content = '', native_finish_reason = 'CONTINUATION') => ({ choices: [{ delta: { content, reasoning_details: [token(data)] }, finish_reason: 'length', native_finish_reason }] });
+  const ends = { choices: [{ delta: { content: ' you' }, finish_reason: 'stop' }] };
+  return serve([
+    { events: [thought('Hm.'), { choices: [{ delta: { reasoning_details: [token('early')] } }] }, stops('late', 'Hi'), spent(1)] },
+    busy, { events: [thought('So.'), ends, spent(2)] },
+    { events: [stops('a'), spent(1)] }, { events: [stops('b', 'Hi'), spent(2)] },
+    { events: [stops('a', 'Hi', 'MAX_TOKENS'), spent(1)] },
+    { events: [stops('a'), spent(1)] }, { status: 402, events: [{ error: { message: 'no credit' } }] },
+  ], async (asked) => {
+    assert.deepEqual(await askModel(helium, hello, quick), {
+      text: 'Hi you', cut: null, written: 120_000, dollars: 3,
+      message: { role: 'assistant', content: 'Hi you', reasoning_details: [{ type: 'reasoning.text', index: 0, text: 'Hm.' }, { type: 'reasoning.text', index: 1, text: 'So.' }] },
+    });
+    assert.deepEqual(asked[2].body, { ...asked[0].body, messages: [...hello, { role: 'assistant', content: 'Hi', reasoning_details: [token('late')] }] });
+    // Two parts are all it gets, and one if that was as long as an answer may be.
+    for (const [dollars, requests] of [[3, 5], [1, 6]]) {
+      const { cut, ...answer } = await askModel(helium, hello, quick);
+      assert.deepEqual([cut, answer.dollars, asked.length], ['length', dollars, requests]);
+    }
+    await assert.rejects(askModel(helium, hello, quick), (e: Failed) => e.charged && /no credit/.test(e.message));
+  });
+});
 
 test('a question that never left costs nothing, and one that broke off on its way may have', async () => {
   const real = globalThis.fetch, was = process.env.OPENROUTER_API_KEY;
