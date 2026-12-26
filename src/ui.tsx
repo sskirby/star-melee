@@ -807,8 +807,15 @@ function CrowdHud({ g, hidden, low, labelled }: GameProps & { hidden: boolean; l
     </div>);
 }
 
-/** At the edge of the screen: the name of a power-up, a transport, a wreck or a gate that is out of view, or of the player whose ship is, and an arrow the way it is. Game.updateEdgePointers moves them, clear of whatever is marked `data-keep-clear`: mark anything new that stays on screen in a fight. They are over a phone's controls, which have the edges there, and let touches through. */
-const EdgePointers = ({ g }: GameProps) => <><EdgePointer id="power-up-pointer" /><EdgePointer id="transport-pointer" /><EdgePointer id="gate-pointer" /><EdgePointer id="wreck-pointer" />{g.world?.ships.map((_, i) => <EdgePointer key={i} id={`ship-pointer-${i}`} brief />)}</>;
+/** At the edge of the screen: the name of a power-up, a transport, a wreck, a ship to protect or a gate that is out of view, or of the player whose ship is, and an arrow the way it is. Game.updateEdgePointers moves them, clear of whatever is marked `data-keep-clear`: mark anything new that stays on screen in a fight. They are over a phone's controls, which have the edges there, and let touches through. */
+const EdgePointers = ({ g }: GameProps) => <><EdgePointer id="power-up-pointer" /><EdgePointer id="transport-pointer" /><EdgePointer id="gate-pointer" /><EdgePointer id="wreck-pointer" /><EdgePointer id="ward-pointer" />{g.world?.ward && <RockMarks />}{g.world?.ships.map((_, i) => <EdgePointer key={i} id={`ship-pointer-${i}`} brief />)}</>;
+
+/** The rocks that will hit a ship to protect, at most this many: an arrow where the path of one comes into view, and how many seconds it takes. Game.updateRockMarks moves them. */
+const MOST_MARKS = 12;
+const RockMarks = () => (
+  <div id="rock-marks" aria-hidden="true" className="pointer-events-none absolute inset-0 z-14 text-lg leading-none font-bold tabular-nums [text-shadow:0_0_4px_#050812,0_0_2px_#050812,0_0_2px_#050812] phone:text-base">
+    {Array.from({ length: MOST_MARKS }, (_, i) => <div key={i} className="absolute top-0 left-0" hidden><span className="absolute top-0 left-0">➤</span><span className="absolute top-0 left-0"></span></div>)}
+  </div>);
 
 /** A `brief` one is only the arrow on a phone, where a name would cover much of the fight. */
 const EdgePointer = ({ id, brief }: { id: string; brief?: boolean }) => (

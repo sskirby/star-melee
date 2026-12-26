@@ -28,6 +28,7 @@ import { shipsToCome, updateGates } from './sim/gates.ts';
 import type { AmbushPlan } from './sim/ambush.ts';
 import { placeTug, updateTug, type TugPlan } from './sim/tug.ts';
 import { convoyThrough, huntersOf, placeConvoy, updateConvoys, type ConvoyPlan } from './sim/convoy.ts';
+import { placeWard, updateWards, wardLost, type WardPlan } from './sim/ward.ts';
 import { isDecided, updateHoldOut, type HoldOut } from './sim/hold-out.ts';
 import { seatOf, type Seat, type Seated } from './seats.ts';
 import { placesInTeam, TEAMS } from './sides.ts';
@@ -37,7 +38,7 @@ import { takeTurns, updateTether } from './sim/ships.ts';
 import { moveClaws } from './sim/claw.ts';
 import { hypot } from './trig.ts';
 import type { BeamAbility, CameraConfig, FittedShip, GameConfig, Input, ShipConfig, Slot, WayOutConfig } from './types.ts';
-import type { Asteroid, Drone, Gate, Hazard, Mine, Moving, CentralBody, Convoy, Hulk, Part, Platform, Point, PowerUp, Projectile, Ship, SimEvent, SolidBody, Target, Transport, Turns, Wall, Well, Zone } from './entities.ts';
+import type { Asteroid, Drone, Gate, Hazard, Mine, Moving, CentralBody, Convoy, Hulk, Part, Platform, Point, PowerUp, Projectile, Ship, SimEvent, SolidBody, Target, Transport, Turns, Wall, Ward, Well, Zone } from './entities.ts';
 
 export type * from './entities.ts';
 
@@ -65,6 +66,8 @@ export interface WorldOptions {
   ambush?: AmbushPlan;
   /** A wreck to tow through a gate of one's own, or that only one side is after, before it falls (default: none). */
   tug?: TugPlan;
+  /** A ship to protect from rocks for as long as its side has to last (`holdOut`, to the end). If it is lost, so is the battle (default: none). */
+  ward?: WardPlan;
   /** A side may leave the fight, through a gate like this (default: nobody can). */
   wayOut?: WayOutConfig;
   /** Nobody runs out of ships: the last of each player's comes again and again, so the fight never ends (default: no). Such a world can't be saved (src/netstate.ts). */
@@ -86,9 +89,9 @@ export class WorldFullError extends Error {}
 const WALLS_PER_BODY = 10;
 
 /** How many things there are in a world, or a saved one. */
-export function bodiesIn(w: Record<'ships' | 'projectiles' | 'drones' | 'asteroids' | 'wells' | 'zones' | 'walls' | 'hazards' | 'powerUps' | 'gates' | 'platforms' | 'mines' | 'transports' | 'convoys' | 'hulks' | 'parts' | 'asteroidRespawnTimers', unknown[]>): number {
+export function bodiesIn(w: Record<'ships' | 'projectiles' | 'drones' | 'asteroids' | 'wells' | 'zones' | 'walls' | 'hazards' | 'powerUps' | 'gates' | 'platforms' | 'mines' | 'transports' | 'convoys' | 'hulks' | 'wards' | 'parts' | 'asteroidRespawnTimers', unknown[]>): number {
   return w.ships.length + w.projectiles.length + w.drones.length + w.asteroids.length + w.wells.length + w.zones.length
-    + w.walls.length / WALLS_PER_BODY + w.hazards.length + w.powerUps.length + w.gates.length + w.asteroidRespawnTimers.length + w.platforms.length + w.mines.length + w.transports.length + w.convoys.length + w.hulks.length + w.parts.length;
+    + w.walls.length / WALLS_PER_BODY + w.hazards.length + w.powerUps.length + w.gates.length + w.asteroidRespawnTimers.length + w.platforms.length + w.mines.length + w.transports.length + w.convoys.length + w.hulks.length + w.wards.length + w.parts.length;
 }
 
 export class World {
@@ -126,6 +129,7 @@ export class World {
   leaving: number | null = null;
   readonly wayOut?: WayOutConfig;
   readonly tug?: TugPlan;
+  readonly ward?: WardPlan;
   /** Whether each side is a team that shares its ships (WorldOptions.teamFleets), rather than each player bringing their own. */
   readonly teamed: boolean;
   /** Which side each player fights for. */
@@ -160,6 +164,9 @@ export class World {
   transports: Transport[] = [];
   /** The wreck to tow away, and the side that has: -1 if it fell. */
   hulks: Hulk[] = [];
+  wards: Ward[] = [];
+  /** Where that ship was, once it is destroyed or has jumped away. */
+  wardGone: Point & { id: number; r: number } | null = null;
   towedBy: number | null = null;
   /** The parts of the Dominion's flagship that haven't been shot off. */
   parts: Part[] = [];
@@ -223,6 +230,7 @@ export class World {
     this.ambush = opts.ambush;
     this.wayOut = opts.wayOut;
     this.tug = opts.tug;
+    this.ward = opts.ward;
     this.sides = sides;
     this.placesInTeam = placesInTeam(sides);
     this.fleets = seats.map(({ ship, joins, reserves = [] }, i) => (joins ? undefined : teamFleets?.[sides[i]]) ?? [ship, ...reserves]);
@@ -242,6 +250,7 @@ export class World {
       const { arrives: at = 0, joins } = seats[i];
       Object.assign(s, { alive: false, nth: 0, ...(at > 0 ? { onCall: 'called', lostFor: waitSeconds - at } : { onCall: joins ? 'waits' : 'free' }) });
     });
+    if (opts.ward) placeWard(this, opts.ward); // (before the camera and the rocks, which look where it is)
     this.camera = game.render.camera;
     this.sight = newSight(this.arena, this.ships, this.camera);
     for (let i = 0; i < this.theme.asteroidCount; i++) this.spawnAsteroid(undefined, 'start');
@@ -479,6 +488,7 @@ export class World {
     updatePowerUps(this);
     for (const s of this.ships) if (s.tether) updateTether(this, s);
     updateTug(this);
+    updateWards(this);
     moveClaws(this);
 
     collide(this);
@@ -516,7 +526,7 @@ export class World {
       this.endTimer -= this.dt;
       if (this.endTimer <= 0) {
         this.over = true;
-        this.winner = this.held ? this.doneBy() : this.sidesLeft()[0] ?? this.gotAway();
+        this.winner = this.held ? this.doneBy() : wardLost(this) ? -1 : this.sidesLeft()[0] ?? this.gotAway();
         this.emit({ type: 'over', winner: this.winner });
       }
     }

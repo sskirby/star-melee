@@ -149,12 +149,14 @@ export function destroyAsteroid(world: World, a: Asteroid, canSplit: boolean): v
     for (let i = 0; i < n; i++) {
       const th = radians(base + (i * FULL_TURN) / n);
       const kick = 40 + world.rng() * 40;
-      pieces.push(world.spawnAsteroid({
+      const piece = world.spawnAsteroid({
         r,
         ...world.arena.pointFrom(a, th, r),
         vx: a.vx + cos(th) * kick,
         vy: a.vy + sin(th) * kick,
-      }).id);
+      });
+      if (a.sent) piece.sent = true;
+      pieces.push(piece.id);
     }
   }
 }
