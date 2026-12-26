@@ -134,8 +134,13 @@ test('ticks that pile up long after the last hold-up are played a little faster 
   g.play(0.8, { silent: true });
   g.play(12);
   g.ahead(12);
-  assert.ok(g.play(2.5) > usual + 8);
-  near(g.play(10), usual, 3, 'ticks in hand later');
+  let before = usual + 12;
+  for (let half = 1; half <= 25; half++) {
+    const now = g.play(0.5);
+    assert.ok(now > before - 9, `${before} ticks in hand, and ${now} half a second later`); // (a tenth of 60, and up to a frame's)
+    before = now;
+  }
+  near(before, usual, 3, 'ticks in hand later');
 });
 
 test('a screen of few frames a second goes on owing what its last frame could not play, and a fast one lets go of it', () => {
@@ -147,14 +152,14 @@ test('a screen of few frames a second goes on owing what its last frame could no
   }
 });
 
-test('a new fight goes as if there had been none before, whatever state the last one ended in', () => {
+test('a new fight goes as if there had been none before, however the last one ended', () => {
   const before: [string, (g: ReturnType<typeof guest>) => void][] = [
     ['stalled', (g) => { g.play(0.8, { silent: true }); }],
     ['asleep', (g) => { g.pace.asleep = 0.9; g.pace.begin(FRAME, STEP, 1, 10); }], // it ended before the frame's first tick
     ['just asleep', (g) => { g.pace.asleep = 0.9; }],
     ['with ticks to spare', (g) => { g.play(1, { asleep: 0 }); for (let i = 0; i < 290; i++) g.frame(20); }],
     ['in a hurry', (g) => { for (let i = 0; i < 330; i++) g.frame(20); }],
-    ['halfway a second', (g) => { for (let i = 0; i < 30; i++) g.frame(0, FRAME / 4); }],
+    ['halfway through a second', (g) => { g.play(1.5); }],
     ['soon after a stall', (g) => { g.play(0.8, { silent: true }); g.play(2); }],
   ];
   for (const [name, last] of before) for (const inHand of [2, 9, 20]) {
