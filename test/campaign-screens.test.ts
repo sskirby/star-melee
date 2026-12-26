@@ -491,6 +491,7 @@ test('a battle won: the ships that are lost are gone, crew stays as it is, and t
   p.tick(60);
   p.press('Enter');
   assert.equal(game.overlay, 'campaign');
+  assert.deepEqual(game.fightNames, ['', ''], 'nobody of that battle');
   assert.match(p.text('hex-info'), new RegExp(`^${planet.name} ?Yours\\.`));
   assert.match(p.text('map-news'), /^You got/);
   const [, brawler] = game.campaign!.state.fleet, came = p.text('map-news'); // (read again from what is kept)

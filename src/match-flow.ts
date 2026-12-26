@@ -1372,6 +1372,7 @@ export abstract class MatchFlow {
 
   private showMap(campaign: Campaign): void {
     this.campaign = campaign;
+    this.fightNames = NO_NAMES;
     this.fightCrowd = null;
     this.state = 'between';
     this.setOverlay('campaign');

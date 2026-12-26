@@ -135,7 +135,7 @@ export class TeamMatch {
     return left[0] ? 0 : left[1] ? 1 : -1;
   }
 
-  /** The two ships of the next duel: { ids, crew, energy }, where null means full. */
+  /** The two ships of the next duel: each with the crew and energy it has left, where null means full. */
   nextDuel(): { id: string; crew: number | null; energy: number | null }[] {
     return this.teams.map((t, p) => { const { id, crew, energy } = t[this.next[p]]; return { id, crew, energy }; });
   }

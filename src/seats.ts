@@ -38,7 +38,8 @@ export interface Seat {
 /** Someone's seat, or just a ship: then there is nothing else to say of it. */
 export type Seated = Seat | FittedShip;
 
-const isSeat = (s: Seated): s is Seat => 'ship' in s;
+/** (By what every ship has: a mod's may have a stray `ship` in it too, as settings the game doesn't know are let through.) */
+const isSeat = (s: Seated): s is Seat => !('id' in s);
 export const seatOf = (s: Seated): Seat => (isSeat(s) ? s : { ship: s });
 
 /** The seats of teams that share their ships: each player starts in the first of their side's fleet, in the order of its players. */
