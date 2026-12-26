@@ -430,9 +430,29 @@ test('by keyboard on the map, a button that goes leaves the focus somewhere usef
   expect(await focused()).toBe('BODY');
   await at('map-aim-off').press('Enter');
   await expect(at('map-aim')).toBeFocused();
+  await at('map-aim').press('Enter');
+  await page.keyboard.press('Escape');
+  await tick(page);
+  await expect(at('map-aim')).toBeFocused();
   // By mouse nothing takes the focus, or Space and Enter would press it.
   await at('map-build').click();
   await at('map-build-done').click();
+  expect(await focused()).toBe('BODY');
+
+  // "Move here" goes as it is pressed: a second Enter opens the list of ships, and doesn't end the turn.
+  const turnNow = () => page.evaluate(() => window.kirbyMelee.campaign.run!.state.turn), before = await turnNow();
+  await change((g) => { const c = g.campaign.run!, { row, col } = c.state.ark; Object.assign(c.state, { moved: 0, acted: false }); g.campaign.pointAt([{ row, col: col + 1 }, { row, col: col - 1 }, { row: row + 1, col }, { row: row - 1, col }].find((h) => c.canMove(h) && !c.placeAt(h))!); });
+  await at('map-move').press('Enter');
+  await expect(at('map-build')).toBeFocused();
+  await page.keyboard.press('Enter');
+  await tick(page, 2);
+  await expect(at('map-build-done')).toBeFocused();
+  await page.keyboard.press('Enter');
+  expect(await turnNow()).toBe(before);
+  // But whoever goes on to another hex by the map's keys goes on with those: Space is for that hex, and not for a button.
+  await change((g) => { const c = g.campaign.run!, { row, col } = c.state.ark; c.state.moved = 0; g.campaign.pointAt([{ row, col: col + 1 }, { row, col: col - 1 }].find((h) => c.canMove(h))!); });
+  await at('map-move').focus();
+  await change((g) => { const { row, col } = g.campaign.run!.state.ark; g.campaign.pointAt({ row, col }); });
   expect(await focused()).toBe('BODY');
 
   // A second Enter on a button that sends crew ends no turn, whether the ship is full by then or the ark has nobody left.
@@ -728,4 +748,26 @@ test('the map shows its ships and places, and fits beside its panel on a compute
   await expect(page.locator('#campaign-panel li').first()).toHaveAttribute('title', 'iron_swarm, Iron Swarm');
   await page.locator('#campaign-panel li').first().hover();
   await expect(page.locator('#ship-tip')).toContainText('Iron Swarm, Gyros');
+});
+
+test('by keyboard in a long list of ships to build, the focused button is clear of the ones in the corner', async ({ page }) => {
+  await noPixels(page);
+  await page.setViewportSize({ width: 1280, height: 720 });
+  await openGame(page);
+  await page.evaluate(() => {
+    const g = window.kirbyMelee;
+    g.setMode('campaign'); g.campaign.startNew(7);
+    Object.assign(g.campaign.run!.state, { blueprints: g.config.ships.map((s) => s.id), metal: 999, crew: 999 });
+    g.campaign.showList('ships');
+  });
+  const corner = (await page.locator('#btn-settings').boundingBox())!;
+  let scrolled = 0;
+  await page.locator('#map-build-done').focus();
+  for (let i = 0; i < 20; i++) {
+    await page.keyboard.press('Tab');
+    const { bottom, right, top } = await page.evaluate(() => { const { bottom, right } = document.activeElement!.getBoundingClientRect(); return { bottom, right, top: document.querySelector('#map-panel')!.scrollTop }; });
+    scrolled = Math.max(scrolled, top);
+    if (right > corner.x) expect(bottom).toBeLessThanOrEqual(corner.y);
+  }
+  expect(scrolled).toBeGreaterThan(0);
 });

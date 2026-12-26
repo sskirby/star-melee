@@ -1576,3 +1576,13 @@ test('rebels join the last battle under names and colours of their own, and thos
   assert.doesNotMatch(side, /Rebel 3/);
   assert.deepEqual(c.state.rebels, others);
 });
+
+test('a hex in two storms, which a tweak can lay over each other, says so once', async () => {
+  const { p, c } = await campaign(), storm = c.rules.terrain.find((t) => t.id === 'storm')!;
+  const terrain = c.state.terrain!, lies = terrain.find((t) => t.kind === 'storm')!, at = lies.hexes.find((h) => c.terrain.every((t) => t.kind === 'storm' || !t.hexes.some((x) => sameHex(x, h))) && !c.placeAt(h))!;
+  terrain.push(structuredClone(lies));
+  c.state.seen.push(...hexesOf(c.rules.map).keys());
+  assert.equal(c.terrainAt(at).length, 2);
+  p.game.campaign.pointAt(at);
+  assert.equal(p.text('hex-info').split(storm.name).length, 2);
+});

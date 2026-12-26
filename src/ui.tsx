@@ -47,7 +47,7 @@ import type { TweakStore } from './tweaks.ts';
 import { clock, short } from './util.ts';
 import type { Ability, Color, PlayerKeys, ShipConfig, Slot } from './types.ts';
 import {
-  Badge, BAR_BUTTON, Button, cx, Float, Hint, HoldButton, Logo, Note, Overlay, playerColor, SheetBox, Slider, Sub, SwitchButton, SwitchRow, TextInput, Title, useKeysTakeFocus,
+  Badge, BAR_BUTTON, Button, cx, Float, Hint, HoldButton, isAgain, Logo, Note, Overlay, playerColor, SheetBox, Slider, Sub, SwitchButton, SwitchRow, TextInput, Title, useKeysTakeFocus, type Click,
 } from './ui-kit.tsx';
 
 /** What mountUi gives the game. */
@@ -98,7 +98,7 @@ export function renderFatal(container: HTMLElement, { title, message, store, rel
     <Overlay id="fatal">
       <div role="alert" className="flex flex-col items-center gap-3.5">
         <Title>{title}</Title>
-        <pre className="max-w-[80vw] rounded-md border border-danger bg-fatal p-3.5 whitespace-pre-wrap">{message}</pre>
+        <pre className="max-w-[80vw] rounded-md border border-danger bg-fatal p-3.5 whitespace-pre-wrap select-text">{message}</pre>
       </div>
       {store && (
         <div className="flex flex-col items-center gap-2">
@@ -143,7 +143,7 @@ export function App({ g }: GameProps) {
                                                                ov === null && g.touchUi && (g.campaign.mayAskArk || g.campaign.mayRetreat) && 'phone:top-22' /* under the ark's buttons */,
                                                                // While a room code is typed its box is at the top: the toast keeps out of the way, as long as the box is up.
                                                                '[body:has(#join-code[data-typing])_&]:top-auto [body:has(#join-code[data-typing])_&]:bottom-3')}>
-            <span className="whitespace-pre-line">{g.toastText}</span>
+            <span className="whitespace-pre-line select-text">{g.toastText}</span>
             {g.toastAction && <Button id="btn-toast-action" className="shrink-0" onClick={g.toastAction.run}>{g.toastAction.label}</Button>}
           </Float>)}
         <div data-keep-clear className="absolute right-3 bottom-3 z-5 flex items-end gap-1.5">
@@ -314,12 +314,12 @@ const NetWait = ({ g, className, row, leave }: GameProps & { className: string; 
       {!g.waitMenu && !g.sidePage && <CarryOn g={g} className="pointer-events-auto text-base font-normal" />}
       {g.online?.mayStopWaiting && <HoldButton g={g} action="stopWaiting" hotkey={g.sidePage ? undefined /* there Esc goes back */ : 'Esc'} id="btn-stop-waiting" className="pointer-events-auto text-base font-normal">{stopWaiting(g)}</HoldButton>}
       {/* No pause gets through to an opponent gone quiet, so by touch this is the way out. Not at a mere hiccup: a thumb may be coming down there. */}
-      {leave && !g.waitMenu /* which has its own */ && g.online?.longStalled && <Button id="btn-wait-leave" className="pointer-events-auto text-base font-normal" onClick={() => g.leaveOnline()}>Leave</Button>}
+      {leave && !g.waitMenu /* which has its own */ && g.online?.longStalled && <Button id="btn-wait-leave" className="pointer-events-auto text-base font-normal" onClick={leaveBy(g)}>Leave</Button>}
     </div>
     {g.waitMenu && (
       <div className="pointer-events-auto flex flex-wrap justify-center gap-3 text-base font-normal">
         <Button id="btn-keep-waiting" selected={g.pauseChoice === 0} onClick={() => g.toggleWaitMenu()}>Keep waiting <Shortcut g={g}>Esc</Shortcut></Button>
-        <Button id="btn-wait-leave" selected={g.pauseChoice === 1} onClick={() => g.quitMatch()}>Leave online game</Button>
+        <Button id="btn-wait-leave" selected={g.pauseChoice === 1} onClick={leaveBy(g, () => g.quitMatch())}>Leave online game</Button>
       </div>)}
   </div>);
 
@@ -334,11 +334,15 @@ const watchingNote = (g: Game): string => `You're watching this game. ${g.mode =
   ? 'The other player left: take their place, or stay and watch whoever does.'
   : 'The match starts when both players are ready.'}`;
 
+/** The last click that left an online game. The menu comes up under it, so the second of a double one is not for what is there now. */
+let leftBy: Click<null> | null = null;
+const leaveBy = (g: Game, leave = () => g.leaveOnline()) => (e: ReactMouseEvent) => { leftBy = { x: e.clientX, y: e.clientY, at: e.timeStamp, there: null }; leave(); };
+
 function Menu({ g }: GameProps) {
   const { intro, introClass, IntroSwitch, Switch, columns, columnsClass, go, notYet, tapHint } = menuScreens(g), melee = g.mode === 'melee';
   const note = tweaksNote(g);
   return (
-    <Overlay id="menu" dim="dark" bar={!!g.online} dense>
+    <Overlay id="menu" dim="dark" bar={!!g.online} dense onClickCapture={(e) => { if (isAgain(e, leftBy)) e.stopPropagation(); }}>
       <HowToPlayButton g={g} />
       {/* On a phone the name, the switches and the full-screen button share one row, beside the How to play button. */}
       <div className="contents phone:flex phone:w-full phone:shrink-0 phone:items-center phone:justify-center phone:gap-3 phone:max-[850px]:gap-2 phone:pr-2 phone:pl-13 phone:max-[660px]:[&_button]:text-xs">
@@ -691,7 +695,7 @@ function Online({ g }: GameProps) {
               ? <Button key="reload" id="btn-lobby-reload" big autoFocus={g.dialogGrace <= 0} onClick={() => location.reload()}>Reload</Button>
               : !u.back?.reload && <Button key="host" id="btn-host" big autoFocus={!u.joinCode} onClick={() => u.host()}>Host a game</Button>}
             <p className="m-0 mt-1.5 opacity-70">{u.back?.reload ? 'Or join with another code' : "or join a friend's game"}</p>
-            <form id="online-join" className="flex gap-2" onSubmit={(e) => { e.preventDefault(); u.submit(); }}>
+            <form id="online-join" className="flex gap-2" onSubmit={(e) => { e.preventDefault(); if (typing) box.current?.blur(); /* a phone's keyboard goes, which would cover what comes of it */ u.submit(); }}>
               <TextInput id="join-code" ref={box} data-typing={typing || undefined} className="w-[150px] scroll-mt-2 text-center tracking-[3px] uppercase" placeholder="Room code" autoComplete="off" spellCheck="false" value={u.joinCode}
                      onChange={(e) => u.setJoinCode(e.target.value)}
                      onFocus={() => { clearTimeout(down.current); setTyping(window.matchMedia('(pointer: coarse)').matches); }}
@@ -701,9 +705,9 @@ function Online({ g }: GameProps) {
               <Button type="submit">Join</Button>
             </form>
           </div>)}
-      <p id="online-status" className={cx('m-0 min-h-5 max-w-[520px] shrink-0 text-center', u.error ? 'text-error' : 'opacity-85')}>{u.status}</p>
+      <p id="online-status" className={cx('m-0 min-h-5 max-w-[520px] shrink-0 text-center select-text', u.error ? 'text-error' : 'opacity-85')}>{u.status}</p>
       {watchersNote(g) && <p id="room-watchers" className="m-0 opacity-80">{watchersNote(g)}</p>}
-      <Button id="btn-online-cancel" onClick={() => g.leaveOnline()}>Cancel <Shortcut g={g}>Esc</Shortcut></Button>
+      <Button id="btn-online-cancel" onClick={leaveBy(g)}>Cancel <Shortcut g={g}>Esc</Shortcut></Button>
       {typing && <div className="h-full shrink-0" />}
     </Overlay>);
 }
@@ -732,7 +736,7 @@ function NetInfo({ g, flying }: GameProps & { flying: boolean }) {
   return (
     // One line if it fits between the screen's edge and the buttons in the corner, so that they and Leave never overlap.
     <Float id="net-info" at="bottom" className="flex w-max max-w-[calc(100vw-22rem)] max-[620px]:max-w-[calc(100vw-15rem)] items-center gap-2 border-line bg-space/65 py-1 pr-1.5 pl-2.5 text-xs">
-      <span>{netInfoText(g.online)}</span> {!(g.touchUi && (g.overlay === 'between' || g.overlay === 'gauntlet') && !g.spectating) && <Button id="btn-leave" className="px-2 py-0.5 text-xs" onClick={() => g.leaveOnline()}>Leave</Button>}
+      <span>{netInfoText(g.online)}</span> {!(g.touchUi && (g.overlay === 'between' || g.overlay === 'gauntlet') && !g.spectating) && <Button id="btn-leave" className="px-2 py-0.5 text-xs" onClick={leaveBy(g)}>Leave</Button>}
     </Float>);
 }
 

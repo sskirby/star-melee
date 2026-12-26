@@ -6,7 +6,7 @@
 // the CSS variable --pc, which classes like `text-(--pc)` read.
 
 import { useEffect, useRef } from 'react';
-import type { ComponentProps, CSSProperties, PointerEvent as ReactPointerEvent, ReactNode, Ref, TouchEvent as ReactTouchEvent } from 'react';
+import type { ComponentProps, CSSProperties, MouseEvent, PointerEvent as ReactPointerEvent, ReactNode, Ref, TouchEvent as ReactTouchEvent } from 'react';
 import type { Color } from './types.ts';
 import type { Spot } from './framing.ts';
 import type { Game } from './main.ts';
@@ -20,6 +20,16 @@ export const cx = (...names: (string | false | null | undefined)[]) => names.fil
 /** Sets a player's colour as the CSS variable --pc. */
 export const playerColor = (color: Color) => ({ '--pc': color }) as CSSProperties;
 
+// ---------------------------------------------------------------- double clicks
+
+/** The most time between the two clicks of a double one, and how far apart they may be, in pixels: a finger doesn't come down twice in quite the same place. */
+const DOUBLE = { ms: 500, px: 30 };
+/** A click with the mouse or a finger: where, when, and what `there` was at that spot before it did anything. */
+export interface Click<T> { x: number; y: number; at: number; there: T }
+/** Is this the second click of a double one, or the third of three? (`detail` counts them by the system's own idea of a double click, and is 0 for a key.) */
+export const isAgain = (e: MouseEvent, last: Click<unknown> | null): last is NonNullable<typeof last> =>
+  !!last && e.detail > 0 && (e.detail > 1 || e.timeStamp - last.at < DOUBLE.ms) && Math.hypot(e.clientX - last.x, e.clientY - last.y) < DOUBLE.px;
+
 // ---------------------------------------------------------------- screens
 
 /**
@@ -28,10 +38,10 @@ export const playerColor = (color: Color) => ({ '--pc': color }) as CSSPropertie
  * `bar`: a status bar (a Float) is at the bottom of the screen, so what the overlay holds ends above it.
  * `dense`: on a phone, less room is left between things and around them, and scrolling to something keeps it clear of a bar of buttons at the bottom.
  */
-export function Overlay({ id, dim = 'light', clear, bar, dense, children }: Children & { id: string; dim?: 'light' | 'dark'; clear?: readonly Spot[]; bar?: boolean; dense?: boolean }) {
+export function Overlay({ id, dim = 'light', clear, bar, dense, onClickCapture, children }: Children & { id: string; onClickCapture?: (e: MouseEvent) => void; dim?: 'light' | 'dark'; clear?: readonly Spot[]; bar?: boolean; dense?: boolean }) {
   const veil = dim === 'dark' ? 'bg-veil/55' : 'bg-veil/45';
   return (
-    <div id={id} className={cx('isolate absolute inset-0 flex flex-col items-center justify-center-safe gap-3.5 overflow-y-auto pt-3', bar ? 'pb-14' : 'pb-3', dense && cx('phone:gap-1.5 phone:pt-1.5', bar ? 'phone:scroll-pb-26' : 'phone:scroll-pb-14 phone:pb-1.5'))}>
+    <div id={id} onClickCapture={onClickCapture} className={cx('isolate absolute inset-0 flex flex-col items-center justify-center-safe gap-3.5 overflow-y-auto pt-3', bar ? 'pb-14' : 'pb-3', dense && cx('phone:gap-1.5 phone:pt-1.5', bar ? 'phone:scroll-pb-26' : 'phone:scroll-pb-14 phone:pb-1.5'))}>
       {/* The dimming, behind what the overlay holds; `clear` cuts holes in it (and only in it). */}
       <div className={cx('veil fixed inset-0 -z-10 backdrop-blur-[1px]', veil)} style={clear?.length ? holes(clear) : undefined} />
       {children}

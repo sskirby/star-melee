@@ -262,3 +262,58 @@ test('only a reload opens an outdated host\'s room again: not one after Cancel, 
   // (Its tweaks are marked as perhaps to blame for a hang only until the menu is there: no frame would take off a second mark.)
   expect(await page.evaluate(() => [window.kirbyMelee.tweaks.tweaked, document.documentElement.dataset.marks])).toEqual([1, 'x']);
 });
+
+test.describe('on a phone', () => {
+  test.use({ viewport: { width: 667, height: 331 }, hasTouch: true, isMobile: true });
+
+  test('the keyboard goes as a code is sent with its return key, and what is wrong with the code shows', async ({ page }) => {
+    await noPixels(page);
+    await openGame(page);
+    await page.locator('#btn-online').tap();
+    await page.locator('#join-code').tap();
+    await expect(page.locator('#join-code')).toHaveAttribute('data-typing', 'true');
+    await page.keyboard.type('abc');
+    await page.keyboard.press('Enter');
+    await expect(status(page)).toHaveText(/5 letters/);
+    await expect(page.locator('#join-code')).not.toBeFocused();
+    await expect(page.locator('#join-code')).not.toHaveAttribute('data-typing');
+    await expect(status(page)).toBeInViewport({ ratio: 1 });
+  });
+
+  test('a double tap on what leaves a game presses nothing on the menu that comes up under it', async ({ page }) => {
+    await noPixels(page);
+    await openGame(page);
+    const overlay = () => page.evaluate(() => window.kirbyMelee.overlay);
+    await page.evaluate(() => { window.kirbyMelee.connectOnline({ send() {}, close() {} } as unknown as NetLink, 1, 'TEST'); });
+    // Wherever the menu has a button under it: put that one there.
+    const { x, y } = await page.locator('#btn-leave').evaluate((b) => { const r = b.getBoundingClientRect(); return { x: r.x + r.width / 2, y: r.y + r.height / 2 }; });
+    await page.addStyleTag({ content: `#btn-online { position: fixed; left: ${x - 40}px; top: ${y - 20}px; width: 80px; height: 40px; z-index: 99; }` });
+    await page.evaluate(() => { const at = performance.now(); Object.defineProperty(Event.prototype, 'timeStamp', { configurable: true, get: () => at + (window as unknown as { later?: number }).later! || at }); });
+    await page.touchscreen.tap(x, y);
+    await expect(page.locator('#btn-online')).toBeVisible();
+    await page.touchscreen.tap(x, y);
+    expect(await overlay()).toBe('menu');
+    // A tap a moment later is meant for it.
+    await page.evaluate(() => { (window as unknown as { later?: number }).later = 600; });
+    await page.waitForTimeout(550); // (the browser counts the clicks of a double one by a clock of its own)
+    await page.touchscreen.tap(x, y);
+    expect(await overlay()).toBe('online');
+  });
+
+  test('a thumb held on the game\'s words selects none, but what people copy can be selected', async ({ page }) => {
+    await noPixels(page);
+    await openGame(page);
+    const select = (sel: string) => page.locator(sel).first().evaluate((el) => {
+      getSelection()!.removeAllRanges();
+      getSelection()!.selectAllChildren(el);
+      return [getComputedStyle(el).userSelect, getSelection()!.toString() !== ''];
+    });
+    expect(await select('#mode-tabs button')).toEqual(['none', false]);
+    await page.locator('#btn-online').tap();
+    await page.evaluate(() => window.kirbyMelee.toast('Oh no.'));
+    expect(await select('#online p')).toEqual(['none', false]);
+    expect(await select('#toast span')).toEqual(['text', true]);
+    expect((await select('#online-status'))[0]).toBe('text');
+    expect((await select('#join-code'))[0]).toBe('text');
+  });
+});

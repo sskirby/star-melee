@@ -477,6 +477,12 @@ export const MIGRATIONS: Migration[] = [
     note: 'the campaign\'s meteor shower gets worse and worse (setting.storm)',
     run: (m) => m.transform('config/campaign.json', 'quests.list', (list) => (Array.isArray(list) ? list.map(withStorm) : list)),
   },
+  {
+    note: 'each drone has a whole number of crew: a fraction made or lost crew as one docked',
+    run: (m) => {
+      for (const slot of ['primary', 'secondary']) m.transform('config/ships/*.json', `${slot}.droneCrew`, (v) => (typeof v === 'number' ? Math.max(1, Math.round(v)) : v));
+    },
+  },
 ];
 
 export const CONFIG_VERSION = 1 + MIGRATIONS.length;
