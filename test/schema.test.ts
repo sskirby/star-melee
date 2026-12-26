@@ -197,6 +197,7 @@ test('settings that contradict each other are pointed out, but can be played wit
   assert.match(await harmless({ [GAME]: { powerUps: { orbitRadii: [4, 3] } } }), /powerUps\.orbitRadii\[0\] \(4\) must not be more than/);
   assert.equal(await harmless({ 'config/ships/nova_ascendant.json': { primary: { autoAim: false } } }), 'config/ships/nova_ascendant.json: primary.everyShot does nothing without autoAim\nconfig/ships/nova_ascendant.json: primary.everyAsteroid does nothing without autoAim');
   assert.equal(await harmless({ 'config/ships/veiled_crescent.json': { primary: { chargeTime: 0, firesOnRelease: false } } }), 'config/ships/veiled_crescent.json: primary.glowRadius does nothing without chargeTime');
+  assert.equal(await harmless({ 'config/ships/veiled_crescent.json': { primary: { glowRadius: 0 } } }), 'config/ships/veiled_crescent.json: primary.glowCost does nothing without glowRadius');
   assert.equal(await harmless({ 'config/ships/concord_explorer.json': { primary: { damagePerSecond: 0 } } }), 'config/ships/concord_explorer.json: primary.trackArc does nothing without damagePerSecond, or with a trail');
   const nova = 'config/ships/nova_ascendant.json';
   assert.equal(await harmless({ [nova]: { secondary: { explode: { proximity: 300 } } } }), `${nova}: secondary.explode.proximity (300) must not be more than explode.radius (240); the rest does nothing`);

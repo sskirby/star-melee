@@ -312,6 +312,7 @@ function contradictions({ game, net, teams, gauntlet, campaign, ships }: Config)
   for (const { id, primary, secondary } of ships) for (const [slot, ab] of Object.entries({ primary, secondary })) {
     for (const field of ['everyShot', 'everyAsteroid'] as const) if (ab?.type === 'beam' && ab[field] && !ab.autoAim) problems.push({ where: `config/ships/${id}.json: ${slot}.${field}`, message: 'does nothing without autoAim', harmless: true });
     if (ab?.type === 'beam' && ab.glowRadius > 0 && !ab.chargeTime && !ab.firesOnRelease) problems.push({ where: `config/ships/${id}.json: ${slot}.glowRadius`, message: 'does nothing without chargeTime', harmless: true });
+    if (ab?.type === 'beam' && ab.glowCost > 0 && !ab.glowRadius) problems.push({ where: `config/ships/${id}.json: ${slot}.glowCost`, message: 'does nothing without glowRadius', harmless: true });
     if (ab?.type === 'channel' && ab.trackArc > 0 && !(ab.damagePerSecond > 0 && !ab.trail)) problems.push({ where: `config/ships/${id}.json: ${slot}.trackArc`, message: 'does nothing without damagePerSecond, or with a trail', harmless: true });
     if (ab?.type === 'projectile' && ab.explode?.proximity) {
       const { proximity, radius } = ab.explode, where = `config/ships/${id}.json: ${slot}.explode.proximity`;

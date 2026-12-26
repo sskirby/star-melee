@@ -170,6 +170,7 @@ test('an upgrade changes every stat it names, and leaves the ship it came from a
   assert.equal(ability(built, 'secondary', 'channel').drainPerSecond, ability(wedge, 'secondary', 'channel').drainPerSecond / 2);
   const marlin = upgraded(shipById(ships, 'red_marlin'), { abilityCost: 0.5 }), disc = upgraded(shipById(ships, 'grid_lightjet'), { abilityCost: 0.5 });
   assert.deepEqual([ability(marlin, 'primary', 'projectile').holdCharge!.drainPerSecond, ability(disc, 'primary', 'projectile').returns!.refund], [3, 1.5], 'charging up, and a disc caught');
+  assert.equal(ability(upgraded(shipById(ships, 'veiled_crescent'), { abilityCost: 0.5 }), 'primary', 'beam').glowCost, 1, 'what a glow stops');
   assert.equal(upgraded(shipById(ships, 'mire_leech'), { crew: 2 }).crewMax, 60);
   const { fit } = campaign.flagship, cheap = upgraded({ ...wedge, flagship: fit }, { abilityCost: 0.5 }).flagship!;
   assert.deepEqual([cheap.nose.energyCost, cheap.battery.energyCost], [fit.nose.energyCost / 2, fit.battery.energyCost / 2], 'the parts of the Dominion\'s flagship too');

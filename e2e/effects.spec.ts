@@ -119,11 +119,11 @@ test('the shapes of a flak cloud are freed when it goes', async ({ page }) => {
       k.setRendering(true);
       k.tick(1 / 60);
       const clouds = count();
+      // End them at once: in the time they would hang there, something else could be drawn for the first time (a rock's chips).
+      for (const z of w.zones) z.t = 0;
+      k.tick(1 / 60);
       k.setRendering(false);
-      while (w.zones.length) k.tick(1 / 60);
-      k.setRendering(true);
-      for (let i = 0; i < 20; i++) k.tick(1 / 60);
-      k.setRendering(false);
+      if (w.zones.length) throw new Error('The clouds are still there.');
       return [clouds, count()];
     };
     volley();

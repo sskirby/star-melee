@@ -124,12 +124,24 @@ test('every ship\'s stat card has words for every setting (no [object Object])',
   const ab = ships.map((s) => s.primary).find((a) => a?.type === 'projectile' && a.returns) as Extract<Ability, { type: 'projectile' }>;
   const glows = ships.filter((s) => [s.primary, s.secondary].some((one) => one && cardRows(one).some(([label]) => label.startsWith('Glow')))).map((s) => s.id);
   assert.deepEqual(glows, ['veiled_crescent'], 'no card claims a glow that does nothing');
+  const lance = ships.find((s) => s.id === 'veiled_crescent')!.primary;
+  const glowRows = (glowRadius: number) => cardRows({ ...lance, glowRadius } as Ability).filter(([label]) => label.startsWith('Glow')).length;
+  assert.deepEqual([glowRows(26), glowRows(0)], [2, 0]);
   const value = (one: Ability, name: string) => cardRows(one).find(([label]) => label === name)?.[1];
   assert.deepEqual([[90, -90], [90, -90, 0]].map((sides) => value({ ...ab, sides } as Ability, 'Fires')), ['broadsides', 'left, right, ahead']);
   const letGo = (patch: object) => cardRows({ ...ab, ...patch }).some(([label]) => label === 'Flies until');
   const zone = { radius: 1, damagePerSecond: 1, duration: 1 }, holdCharge = { maxTime: 1, maxMultiplier: 2 };
   assert.deepEqual([{ burstOnRelease: true, zone }, { burstOnRelease: false, zone }, { burstOnRelease: true }, { burstOnRelease: true, zone, holdCharge }].map(letGo), [true, false, false, false], 'only a shot that letting go ends');
   assert.ok(cardRows({ ...ab, returns: { after: 1 } }).some(([, v]) => v === 'refunds 0'), 'a disc without a refund');
+});
+
+test('the stat card says how wide a cloud, a blast, a storm and a gravity well are from side to side, not from the middle', () => {
+  const widths = (id: string, slot: 'primary' | 'secondary', field: 'flak' | 'explode' | 'zone' | 'well') => {
+    const ab = ability(byId(id), slot, 'projectile');
+    const said = cardRows(ab).map(([, v]) => /(\d+) wide/.exec(String(v))?.[1]).find(Boolean);
+    return [Number(said), 2 * ab[field]!.radius];
+  };
+  for (const [said, across] of [widths('bastion_carrier', 'primary', 'flak'), widths('nova_ascendant', 'secondary', 'explode'), widths('psion_arbiter', 'secondary', 'zone'), widths('singularity_frigate', 'secondary', 'well')]) assert.equal(said, across);
 });
 
 test('docs/config-reference.md is up to date (mise run docs)', async () => {
