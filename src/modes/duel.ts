@@ -7,9 +7,10 @@ import { shipAfter, swapShip } from '../sim/gates.ts';
 import { forSeats } from '../tally.ts';
 import { reportedShip } from '../telemetry.ts';
 import type { ShipConfig } from '../types.ts';
-import { GameMode } from './mode.ts';
+import { GameMode, type ModeId } from './mode.ts';
 
 export class DuelMode extends GameMode {
+  readonly id: ModeId = 'duel';
   override readonly keepsScore: boolean = true;
 
   start(seed?: number): void {
@@ -32,6 +33,7 @@ export class DuelMode extends GameMode {
 
 /** Player 1 against a target. It never ends: whoever is lost comes back. */
 export class PracticeMode extends DuelMode {
+  override readonly id = 'practice';
   override readonly keepsScore = false;
 
   override start(seed?: number): void {

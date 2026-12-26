@@ -94,11 +94,11 @@ test('a run never costs more than its cap, whatever the answers cost', () => wit
 }));
 
 test('a question that broke off counts for all it can have cost, one that was turned away for nothing, and both are asked again', () => withFolder(async (folder) => {
-  await enter(folder, [opus.id], 2);
-  const [{ messages }] = await loadEntries(folder), most = mostItCosts(opus, messages);
-  let n = 0;
-  const { answered, problems } = await askAll(folder, 100, async () => { throw n++ ? new Failed('no such key', { charged: false }) : new Failed('broke off', { charged: true }); });
-  assert.deepEqual([answered, problems.sort()], [0, [`${opus.id}-1: broke off`, `${opus.id}-2: no such key`]]);
+  await enter(folder, [opus.id, astra.id], 1);
+  const most = mostItCosts(opus, (await loadEntries(folder)).find((e) => e.contestant === opus.id)!.messages);
+  // (By who is asked, not by which is asked first: each is saved before it is asked, and either save can end first.)
+  const { answered, problems } = await askAll(folder, 100, async (c) => { throw c === opus ? new Failed('broke off', { charged: true }) : new Failed('no such key', { charged: false }); });
+  assert.deepEqual([answered, problems.sort()], [0, [`${opus.id}-1: broke off`, `${astra.id}-1: no such key`].sort()]);
   assert.equal(spentOn(await loadEntries(folder)), most);
   assert.equal((await askAll(folder, 100, async () => says(''))).answered, 2);
 }));

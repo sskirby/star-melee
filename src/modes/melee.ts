@@ -8,6 +8,7 @@ import type { PlayerKeys, ShipConfig } from '../types.ts';
 import { GameMode } from './mode.ts';
 
 export class MeleeMode extends GameMode {
+  readonly id = 'melee';
   start(seed?: number): void {
     const { game } = this, { crowd, inTeams } = game;
     game.enter(this);

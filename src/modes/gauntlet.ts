@@ -16,6 +16,7 @@ import type { Input, PlayerKeys, ShipConfig } from '../types.ts';
 import { RunMode } from './run.ts';
 
 export class GauntletMode extends RunMode {
+  readonly id = 'gauntlet';
   run: GauntletRun | null = null;
   /** On the menu, today's run was picked rather than a ship of the player's own. */
   todayPicked = false;

@@ -10,6 +10,7 @@ import { subvertShot } from '../src/sim/abilities.ts';
 import { applyStatus } from '../src/sim/ships.ts';
 import { World } from '../src/sim.ts';
 import type { Ship, SimEvent } from '../src/sim.ts';
+import type { Asteroid } from '../src/entities.ts';
 import { hashWorld, loadWorld, saveWorld } from '../src/netstate.ts';
 import type { Ability, Input, ShipConfig, Slot } from '../src/types.ts';
 import { courseOf } from '../src/motion.ts';
@@ -934,6 +935,56 @@ test('with no shots in range, point defense fires one laser, at a ship', () => {
   Object.assign(t, { x: s.x + 200, y: s.y });
   assert.equal(fire(), 1);
   assert.equal(t.crew, t.cfg.crew - 1);
+});
+
+test('point-defense lasers fire at every asteroid in range too, besides shots or else a ship, for the price of one', () => {
+  const rocksAt = (w: World, s: Ship, places: number[][]) => places.map(([x, y, r = 12]) => w.spawnAsteroid({ x: s.x + x, y: s.y + y, vx: 0, vy: 0, r }));
+  for (const foe of ['shot', 'ship', 'nothing']) {
+    const { w, s, t, bolts, fire, spent } = underFire(foe === 'shot' ? [{ x: 0, y: -150 }] : []);
+    if (foe === 'ship') Object.assign(t, { x: s.x, y: s.y - 200 });
+    const rocks = rocksAt(w, s, [[150, 0], [0, 200], [600, 0]]);
+    assert.equal(fire(), foe === 'nothing' ? 2 : 3, foe);
+    assert.deepEqual(rocks.map((a) => a.alive), [false, false, true], 'the last is out of range');
+    assert.deepEqual(bolts.map((b) => b.alive), foe === 'shot' ? [false] : []);
+    assert.equal(t.crew, t.cfg.crew - (foe === 'ship' ? 1 : 0));
+    assert.ok(Math.abs(spent() - cost) < 0.1, `${spent()} energy`);
+  }
+  // A big one takes several presses, however many lasers it stops.
+  const { w, s, fire } = underFire([{ x: 250, y: 0 }]), [big] = rocksAt(w, s, [[150, 0, 34]]);
+  assert.equal(fire(), 2);
+  assert.equal(big.hp, big.maxHp - 1);
+  // Without the setting, none.
+  const plain = underFire([], { everyAsteroid: false });
+  rocksAt(plain.w, plain.s, [[150, 0]]);
+  assert.equal(plain.fire(), 0);
+});
+
+test('point-defense lasers don\'t fire at an asteroid that nothing can hit yet, or that the central body hides', () => {
+  const { w, s, fire, spent } = underFire([]), body = w.centralBody;
+  const rock = w.spawnAsteroid({ x: s.x + 150, y: s.y, vx: 0, vy: 0, r: 12 });
+  rock.presence = 0.1;
+  assert.equal(fire(), 0);
+  w.arena.place(s, body.x - body.r - s.r - 10, body.y);
+  w.arena.place(rock, body.x + body.r + 13, body.y);
+  delete rock.presence;
+  const rocks = () => w.autoTargets(s, { ...ability(s.cfg, 'primary', 'beam'), range: 1000 }).filter((t) => t.kind === 'asteroid');
+  assert.deepEqual(rocks(), []);
+  // One that shows past its edge, but whose middle, where the laser goes, does not.
+  w.arena.place(rock, body.x, body.y + body.r + 5);
+  w.arena.place(s, body.x - body.r - s.r - 60, body.y);
+  assert.deepEqual(rocks(), []);
+  w.arena.place(rock, s.x - 150, s.y);
+  assert.deepEqual(rocks(), [rock]);
+  assert.ok(spent() <= 0);
+});
+
+test('point-defense lasers leave alone a rock on a claw of their own side, not one on the enemy\'s', () => {
+  for (const mine of [true, false]) {
+    const { w, s, t } = underFire([]);
+    const rock = w.spawnAsteroid({ x: s.x + 150, y: s.y, vx: 0, vy: 0, r: 12 });
+    rock.held = { side: (mine ? s : t).side } as Asteroid['held'];
+    assert.deepEqual(w.autoTargets(s, ability(s.cfg, 'primary', 'beam')), mine ? [] : [rock]);
+  }
 });
 
 test('a nova bomb hurts everyone in the blast, its owner too', () => {
