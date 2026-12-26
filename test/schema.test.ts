@@ -248,26 +248,26 @@ test('any range the wrong way round is pointed out, wherever it is', async () =>
   for (const field of ['debrisSpeed', 'debrisSpin', 'debrisLife']) {
     assert.equal(await harmless({ [GAME]: { render: { explosion: { [field]: [9, 2] } } } }), `${GAME}: render.explosion.${field}[0] (9) must not be more than render.explosion.${field}[1] (2)`);
   }
-  assert.equal(await harmless({ [file]: { flagship: { escorts: { ...flagship.escorts, ships: [3, 1] } } } }), `${file}: flagship.escorts.ships[0] (3) must not be more than flagship.escorts.ships[1] (1)`);
-  const changed = structuredClone({ places, quests });
-  changed.places[guarded].options[0].guards!.ships = [3, 1];
-  changed.quests.list[hunt].steps[0].fight!.guards.ships = [4, 2];
-  assert.equal(await harmless({ [file]: { places: changed.places } }), `${file}: places[${guarded}].options[0].guards.ships[0] (3) must not be more than places[${guarded}].options[0].guards.ships[1] (1)`);
-  assert.equal(await harmless({ [file]: { quests: changed.quests } }), `${file}: quests.list[${hunt}].steps[0].fight.guards.ships[0] (4) must not be more than quests.list[${hunt}].steps[0].fight.guards.ships[1] (2)`);
+  // (How many guards there are goes from the one number to the other, so there may be fewer further on.)
+  const fewer = structuredClone({ places, quests, flagship });
+  fewer.places[guarded].options[0].guards!.ships = fewer.quests.list[hunt].steps[0].fight!.guards.ships = fewer.flagship.escorts.ships = [3, 1];
+  assert.equal(await harmless({ [file]: fewer }), '');
   assert.equal(await harmless({ [GAME]: { asteroids: { count: [4, 4] } } }), '', 'the same number twice');
   await assert.rejects(load({ [GAME]: { asteroids: { count: ['9', 3] } } }), /asteroids\.count\[0\] must be a whole number/);
+  await assert.rejects(load({ [GAME]: { asteroids: { count: [{ toString: 1 }, 3] } } }), /asteroids\.count\[0\] must be a whole number, not an object/);
 });
 
-test('every pair of numbers in these files is a type whose name ends in Range, so that the checker knows it for one', () => {
-  // (Not in sound.json: a frequency may go from high to low.)
+test('every pair of numbers in the config is a type whose name ends in Range, so that the checker knows it for one, or in Ends', () => {
+  // (But in sound.json, where any frequency may go from high to low.)
   const pairs: string[] = [];
-  const visit = (s: unknown, at: string) => {
+  const visit = (s: unknown, at: string, root: Schema) => {
     if (typeof s !== 'object' || s === null) return;
-    const { type, minItems, maxItems } = s as Schema;
-    if (type === 'array' && minItems === 2 && maxItems === 2 && !/\.definitions\.\w*Range$/.test(at)) pairs.push(at);
-    for (const [key, part] of Object.entries(s)) visit(part, `${at}.${key}`);
+    const { type, minItems, maxItems, items } = s as Schema;
+    const of = items?.$ref ? root.definitions![items.$ref.replace('#/definitions/', '')].type : items?.type;
+    if (type === 'array' && minItems === 2 && maxItems === 2 && of !== 'string' && !/\.definitions\.\w*(Range|Ends)$/.test(at)) pairs.push(at);
+    for (const [key, part] of Object.entries(s)) visit(part, `${at}.${key}`, root);
   };
-  for (const file of ['game.json', 'campaign.json', 'gauntlet.json', 'net.json', 'teams.json']) visit(JSON.parse(configSchemas()[file as never]), file);
+  for (const [file, text] of Object.entries(configSchemas())) if (file !== 'sound.json') visit(JSON.parse(text), file, JSON.parse(text));
   assert.deepEqual(pairs, []);
 });
 

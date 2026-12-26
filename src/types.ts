@@ -62,6 +62,8 @@ export type NonNegativeRange = [NonNegative, NonNegative];
 export type PositiveRange = [Positive, Positive];
 /** [min, max] */
 export type CountRange = [Count, Count];
+/** [at the one end, at the other]: either may be the greater. */
+export type CountEnds = [Count, Count];
 
 /** The ways a match's asteroids can be laid out (config `asteroids.layouts`). */
 export type AsteroidLayout = 'belt' | 'shower';
@@ -675,7 +677,7 @@ export interface CampaignGuards {
    */
   chance?: number;
   /** How many there are: near where the ark starts, and near the flagship. */
-  ships: CountRange;
+  ships: CountEnds;
   /** The balance scores they may have. */
   score: NonNegativeRange;
   /**

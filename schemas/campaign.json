@@ -1567,7 +1567,7 @@
      "maximum": 1
     },
     "ships": {
-     "$ref": "#/definitions/CountRange",
+     "$ref": "#/definitions/CountEnds",
      "description": "How many there are: near where the ark starts, and near the flagship."
     },
     "score": {
@@ -1673,6 +1673,15 @@
    "patternProperties": {
     "^_": {}
    }
+  },
+  "CountEnds": {
+   "type": "array",
+   "items": {
+    "$ref": "#/definitions/Count"
+   },
+   "minItems": 2,
+   "maxItems": 2,
+   "description": "[at the one end, at the other]: either may be the greater."
   },
   "Skill": {
    "type": "string",
@@ -2332,7 +2341,7 @@
      "maximum": 1
     },
     "ships": {
-     "$ref": "#/definitions/CountRange",
+     "$ref": "#/definitions/CountEnds",
      "description": "How many there are: near where the ark starts, and near the flagship."
     },
     "score": {
