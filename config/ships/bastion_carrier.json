@@ -42,7 +42,7 @@
     "flak": {
       "radius": 45,
       "damage": 1,
-      "duration": 0.6,
+      "duration": 1,
       "shellScale": 0.5
     }
   },
