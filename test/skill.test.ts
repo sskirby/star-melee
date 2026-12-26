@@ -3,9 +3,10 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { AIPilot } from '../src/ai.ts';
 import { World } from '../src/sim.ts';
+import { timeToMeet } from '../src/motion.ts';
 import { hashWorld } from '../src/netstate.ts';
 import type { Skill } from '../src/skill.ts';
-import { byId, config, still, withAbility, seated } from './arena.ts';
+import { byId, config, still, weightless, withAbility, seated } from './arena.ts';
 import { ability } from './helpers.ts';
 import { radians } from '../src/angles.ts';
 import type { GameConfig, SkillLevel } from '../src/types.ts';
@@ -26,7 +27,7 @@ function fight(game: GameConfig, ids: [string, string], skills: [Skill?, Skill?]
 
 test('normal is the config as written, whatever the levels say, and so is a level that changes nothing', () => {
   const plain = hashWorld(fight(still, ['talon_interceptor', 'hive_kraken'], [], 4, 15));
-  const same = { reactionTimeMultiplier: 1, aimErrorMultiplier: 1, energyShare: 1 };
+  const same = { reactionTimeMultiplier: 1, aimErrorMultiplier: 1, energyShare: 1, leadsExactly: false };
   assert.equal(hashWorld(fight(rules({ energyShare: 0 }), ['talon_interceptor', 'hive_kraken'], ['normal', 'normal'], 4, 15)), plain);
   assert.equal(hashWorld(fight(rules(same), ['talon_interceptor', 'hive_kraken'], ['easy', 'easy'], 4, 15)), plain);
   assert.notEqual(hashWorld(fight(still, ['talon_interceptor', 'hive_kraken'], ['easy', 'normal'], 4, 15)), plain);
@@ -177,4 +178,56 @@ test('a pilot that spares its energy still lets the rocks on its claw fly, as th
   Object.assign(claw, { whirl: { turned: 0, at: radians(0), radius: 90 }, returning: true, spun: true });
   rock.held = { by: claw.id, side: s.side, x: 14, y: 0 };
   assert.equal(pilot.mayUse('secondary', sit), true);
+});
+
+/** Two ships in open space, the first about to be flown by a pilot of this level, the other `distance` to its right and flying at (vx, vy). */
+function chase(id: string, distance: number, vx: number, vy: number, skill: Skill) {
+  const w = new World(weightless, [byId(id), byId('ravager_hulk')], { seed: 1 }), [s, t] = w.ships;
+  Object.assign(s, { x: 300, y: 300, vx: 0, vy: 0, angle: radians(0) });
+  w.arena.placeFrom(t, s, radians(0), distance);
+  Object.assign(t, { vx, vy });
+  const pilot = new AIPilot(w, s, skill);
+  pilot.aimError = radians(0);
+  return { w, s, t, pilot };
+}
+
+test('a hard pilot\'s shot meets a target that flies away or comes nearer, where a normal one\'s goes by', () => {
+  /** How near the middle of the target the first shot of the main gun passes, if it is fired where the pilot points. */
+  const passes = (vx: number, vy: number, skill: Skill) => {
+    const { w, s, t, pilot } = chase('red_marlin', 350, vx, vy, skill), gun = ability(s.cfg, 'primary', 'projectile');
+    s.angle = pilot.leadFor(gun, t);
+    const shot = { ...w.arena.pointFrom(s, s.angle, 0), vx: gun.speed * Math.cos(s.angle), vy: gun.speed * Math.sin(s.angle) };
+    let near = Infinity;
+    for (let i = 0; i < gun.lifetime * 100; i++) {
+      near = Math.min(near, w.arena.distance(shot, t));
+      for (const o of [shot, t]) w.arena.shift(o, o.vx / 100, o.vy / 100);
+    }
+    return near;
+  };
+  for (const [vx, vy] of [[200, 200], [-200, 250]]) {
+    assert.ok(passes(vx, vy, 'hard') < 6, `hard ${passes(vx, vy, 'hard')}`);
+    assert.ok(passes(vx, vy, 'normal') > 25, `normal ${passes(vx, vy, 'normal')}`);
+  }
+});
+
+test('a hard pilot fires its second gun by that gun\'s own lead, a normal one by the lead of its main gun', () => {
+  // The claw flies at 900, the main gun's shots at 600.
+  const throws = (skill: Skill, aimedFor: 'primary' | 'secondary') => {
+    const { s, t, pilot } = chase('scrap_krusha', 300, 0, 300, skill);
+    s.angle = pilot.leadFor(s.cfg[aimedFor], t);
+    pilot.aimError = radians(0);
+    pilot.level = { ...pilot.level, aimErrorMultiplier: 0 };
+    return pilot.think().secondary;
+  };
+  assert.deepEqual([throws('hard', 'primary'), throws('hard', 'secondary')], [false, true]);
+  assert.deepEqual([throws('normal', 'primary'), throws('normal', 'secondary')], [true, false]);
+});
+
+test('the time to meet a target: head on, in pursuit, across, and one that is never caught', () => {
+  assert.equal(timeToMeet(100, 0, -50, 0, 50), 1);
+  assert.equal(timeToMeet(100, 0, 50, 0, 100), 2);
+  assert.equal(timeToMeet(40, 0, 0, 30, 50), 1);
+  assert.equal(timeToMeet(100, 0, -150, 0, 50), 0.5, 'faster than the shot, but on its way here');
+  for (const speed of [50, 49]) assert.equal(timeToMeet(100, 0, 50, 0, speed), 100 / speed, 'as if it stood still');
+  assert.equal(timeToMeet(0, 0, 10, 0, 50), 0);
 });

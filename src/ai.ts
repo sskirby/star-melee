@@ -15,7 +15,7 @@ import type { Asteroid, FlagshipState, Moving, SolidBody, Transport, Ward } from
 import { SLOTS } from './abilities/index.ts';
 import { goesAllRound } from './abilities/projectile.ts';
 import { skillLevel, type Skill } from './skill.ts';
-import { aimAgainstDrift, courseOf, separationAfter, speedOf, speedToward, timeOfClosestApproach } from './motion.ts';
+import { aimAgainstDrift, courseOf, separationAfter, speedOf, speedToward, timeOfClosestApproach, timeToMeet } from './motion.ts';
 import { EMPTY_INPUT, isOwn } from './sim/common.ts';
 import { lightPasses } from './sim/beams.ts';
 import { whirledRocks } from './sim/claw.ts';
@@ -609,15 +609,19 @@ export class AIPilot {
     if (distance > preferred && linedUp && closingSpeed < c.maxSpeed * CLOSE_IN_SPEED) steer.thrust = true;
   }
 
-  /** Which way to point to hit the target with this weapon, give or take our aim: a shot is led, to where the target will be when it gets there. */
+  /**
+   * Which way to point to hit the target with this weapon, give or take our aim: a shot is led, to where the target will be when it gets there.
+   * By the time it takes to where the target is now, unless this level leads exactly: that falls short of one that flies away, and overshoots one that comes nearer.
+   */
   leadFor(weapon: Ability | undefined, target: Target): Radians {
     const { arena } = this.world, s = this.ship;
     let aimX = arena.dx(s, target), aimY = arena.dy(s, target);
     if (weapon?.type === 'projectile' && weapon.speed > 0) {
       const pace = paceOf(this.world, target); // (it may be in a tear of ours)
-      const rvx = target.vx * pace - (weapon.inheritVelocity ? s.vx : 0);
-      const rvy = target.vy * pace - (weapon.inheritVelocity ? s.vy : 0);
-      const flightTime = Math.min(hypot(aimX, aimY) / weapon.speed, shotLifetime(s, weapon));
+      const exact = this.level.leadsExactly, share = weapon.inheritVelocity ? (exact ? weapon.inheritFraction ?? 1 : 1) : 0;
+      const rvx = target.vx * pace - s.vx * share;
+      const rvy = target.vy * pace - s.vy * share;
+      const flightTime = Math.min(exact ? timeToMeet(aimX, aimY, rvx, rvy, weapon.speed) : hypot(aimX, aimY) / weapon.speed, shotLifetime(s, weapon));
       aimX += rvx * flightTime;
       aimY += rvy * flightTime;
     }
