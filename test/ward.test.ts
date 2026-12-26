@@ -11,8 +11,9 @@ import { framed, unseen } from '../src/framing.ts';
 import { MOST_ASTEROIDS } from '../src/hazard-level.ts';
 import { hashWorld, loadWorld, saveWorld } from '../src/netstate.ts';
 import { hasFoes, questsOf } from '../src/quests.ts';
-import { markHue, markSpot } from '../src/rock-marks.ts';
+import { markHue, markSpot, type Sides } from '../src/rock-marks.ts';
 import { fromNow, incoming, lookOf, LOOK_AHEAD, wardLost } from '../src/sim/ward.ts';
+import { destroyAsteroid } from '../src/sim/damage.ts';
 import { battleTheme } from '../src/terrain.ts';
 import type { WardView } from '../src/views/ward.ts';
 import type { Asteroid } from '../src/entities.ts';
@@ -223,9 +224,12 @@ test('the rocks sent come besides the arena\'s own, there are never too many, an
   w.step();
   assert.equal(w.asteroidRespawnTimers.length, 3, 'those that are lost come back');
   while (w.asteroids.length < MOST_ASTEROIDS) w.spawnAsteroid({ x: 0, y: 1500, vx: 0, vy: 0, r: 1 }).sent = true;
-  const { nextId } = w;
+  const { nextId } = w, big = w.asteroids.find((a) => a.sent)!;
   w.step();
   assert.ok(!w.asteroids.some((a) => a.id >= nextId && a.sent), 'no more than there may be');
+  destroyAsteroid(w, Object.assign(big, { r: 50 }), true);
+  const pieces = w.asteroids.filter((a) => a.id >= nextId);
+  assert.ok(pieces.length > 1 && pieces.every((a) => a.sent), 'nor do their pieces count as the arena\'s own');
   const v = battle({ change: { rocks: { ...spec.rocks, first: 0.5 } } });
   v.damageShip(v.ships[0], 999);
   until(v, () => v.over);
@@ -282,6 +286,8 @@ test('the seconds stay readable: with the rock, inside the window, clear of the 
   assert.deepEqual(mark([[800, 20], [900, 450]]), { x: 800, y: 64, way: null }, 'below it, at the top of the window');
   const panel = { left: 700, top: 300, width: 200, height: 130 };
   assert.deepEqual(mark([[800, 450], [900, 450]], [panel]), { x: 800, y: 494, way: null }, 'or under a panel');
+  const sides: Sides = new WeakMap(), kept = (taken: (typeof panel)[]) => markSpot(arena, view, { rock, seconds: 5, path: [at(800, 450), at(900, 450)] }, 1600, 900, taken, sides)!.y;
+  assert.deepEqual([kept([]), kept([panel]), kept([])], [406, 494, 494], 'and it does not hop back at once');
   const corner = mark([[-10, -10], [900, 450]])!;
   assert.ok(corner.x >= 26 && corner.y >= 26, `${corner.x}, ${corner.y}`);
   // It ends off the edge, and under a panel.
@@ -361,9 +367,16 @@ test('in the game: it is drawn with its marks and lanes, and the result says how
     g.renderer.view = { ...camera, x: e.x + 2000, h: 500 };
     assert.equal(wards(), 1);
     g.renderer.view = camera;
+    // A jump in a replay keeps the ship, which is slow to build, and forecasts afresh.
+    const before = view.rocks;
+    g.renderer.cut(w, new Map());
+    g.tick(0.001);
+    assert.equal(g.renderer.views.get(e.id), view);
+    assert.notEqual(view.rocks, before);
     let freed = false;
     view.lanes.mesh.geometry.addEventListener('dispose', () => { freed = true; });
     if (how === 'destroyed') e.hp = 0.01;
+    assert.equal(battleResult(Object.assign(atIt(), { state: { ...c.state, fleet: [] } }), 'lost', false, false, true, false, null, false).sub, 'The ark falls back, without a ship left. Build more.');
     if (how === 'alone') for (const s of w.ships) w.damageShip(s, 9999);
     if (saved) w.time = 59.9;
     for (let i = 0; i < 60 * 40 && g.state !== 'over'; i++) { for (const s of w.ships) s.invuln = how === 'alone' ? 0 : 9; g.tick(1 / 60); }

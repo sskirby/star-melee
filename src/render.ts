@@ -38,7 +38,7 @@ import { rollTheme, type Theme } from './theme.ts';
 import { makeRng, type Rng } from './util.ts';
 import { Arena } from './arena.ts';
 import { abilityOfType } from './abilities/index.ts';
-import { markSpot, type MarkSpot } from './rock-marks.ts';
+import { markSpot, type MarkSpot, type Sides } from './rock-marks.ts';
 import { WardView } from './views/ward.ts';
 import type { Box } from './ui-layout.ts';
 import { follow, followWorld, heldBy, isCrowd, maxViewHeight, OwnView, screenSpots, wayOut, type Spot, type View } from './framing.ts';
@@ -178,6 +178,7 @@ export class Renderer {
   betweenSteps?: BetweenSteps;
   /** Entity id -> the view that draws it (src/views). */
   views = new Map<number, EntityView<Drawable>>();
+  private markSides: Sides = new WeakMap();
   /** Entity id -> what a thing its view fits is like (builtFrom, src/views/index.ts). */
   viewsBuiltFrom = new Map<number, string>();
   /** The world's `loads` when its views were last checked against it (refitViews). */
@@ -387,7 +388,7 @@ export class Renderer {
     const [ward] = world.wards, view = ward && this.views.get(ward.id);
     if (!(view instanceof WardView) || !view.rocks.length) return [];
     const boxes = taken();
-    return view.marked(world).flatMap((one) => { const spot = markSpot(this.arena, this.view, one, window.innerWidth, window.innerHeight, boxes); return spot ? [{ ...spot, seconds: one.seconds }] : []; });
+    return view.marked(world).flatMap((one) => { const spot = markSpot(this.arena, this.view, one, window.innerWidth, window.innerHeight, boxes, this.markSides); return spot ? [{ ...spot, seconds: one.seconds }] : []; });
   }
 
   /** Largest visible height that never shows more than one copy of the arena. */

@@ -163,6 +163,9 @@ export class WardView implements EntityView<Ward> {
     host.root.add(this.obj);
   }
 
+  /** The replay jumps: the same ship, with another forecast. */
+  cut(): void { this.seen = -Infinity; }
+
   update(e: Ward, world: World): void {
     this.hull.rotation.z = e.angle;
     this.model.update(world.time);

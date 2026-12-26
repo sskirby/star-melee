@@ -5,7 +5,7 @@
 import type { Arena } from './arena.ts';
 import { angleOf, type Radians } from './angles.ts';
 import { clamp01, lerp } from './curves.ts';
-import type { Point } from './entities.ts';
+import type { Asteroid, Point } from './entities.ts';
 import type { View } from './framing.ts';
 import type { Incoming } from './sim/ward.ts';
 import type { Box } from './ui-layout.ts';
@@ -35,14 +35,18 @@ function onScreen(arena: Arena, view: View, { path }: Incoming, width: number, h
   return spots.reverse();
 }
 
+/** On which side of each rock its seconds were last: above, below, left or right. They stay there while there is room, rather than hop about. */
+export type Sides = WeakMap<Asteroid, number>;
+
 /** Where to write the seconds for this rock. Null if neither it nor any of its path is in view. `taken`: what else is on the screen. */
-export function markSpot(arena: Arena, view: View, one: Incoming, width: number, height: number, taken: readonly Box[] = []): MarkSpot | null {
+export function markSpot(arena: Arena, view: View, one: Incoming, width: number, height: number, taken: readonly Box[] = [], sides: Sides = new WeakMap()): MarkSpot | null {
   const spots = onScreen(arena, view, one, width, height), [rock] = spots, r = one.rock.r * height / view.h;
   const clear = ({ x, y }: Point) => x > EDGE && x < width - EDGE && y > EDGE && y < height - EDGE
     && !taken.some((b) => x > b.left - CLEAR && x < b.left + b.width + CLEAR && y > b.top - CLEAR && y < b.top + b.height + CLEAR);
   if (rock.x > -r && rock.x < width + r && rock.y > -r && rock.y < height + r) {
-    const by = r + ABOVE, above = { x: rock.x, y: rock.y - by }, beside = [above, { x: rock.x, y: rock.y + by }, { x: rock.x - by, y: rock.y }, { x: rock.x + by, y: rock.y }];
-    const { x, y } = beside.find(clear) ?? above;
+    const by = r + ABOVE, beside = [{ x: rock.x, y: rock.y - by }, { x: rock.x, y: rock.y + by }, { x: rock.x - by, y: rock.y }, { x: rock.x + by, y: rock.y }];
+    const last = sides.get(one.rock) ?? 0, side = clear(beside[last]) ? last : Math.max(0, beside.findIndex(clear)), { x, y } = beside[side];
+    sides.set(one.rock, side);
     return { x: clamp(x, EDGE, width - EDGE), y: clamp(y, EDGE, height - EDGE), way: null };
   }
   // Back from its end, or the last of it that is in view, as far as it is in view all the way.
