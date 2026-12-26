@@ -178,6 +178,7 @@ const rows: Row[] = [
   { ship: 'umbral_weaver', slot: 'primary', type: 'beam', decision: 'sweeps a beam across an enemy inside its arc', press: enemyAt(250, 25), leave: enemyAt(250, 40) },
   { ship: 'nova_ascendant', slot: 'primary', type: 'beam', decision: 'fires a beam that aims itself when anything is in range', press: enemyAt(300, 180), leave: enemyAt(500) },
   { ship: 'nova_ascendant', slot: 'primary', type: 'beam', decision: 'does not spend its lasers on asteroids alone', press: both(enemyAt(300, 180), rockAt(200, 90)), leave: both(enemyAt(500), rockAt(200, 90)) },
+  { ship: 'nova_ascendant', slot: 'primary', type: 'beam', decision: 'does not fire at a shielded enemy for the sake of an asteroid', press: both(enemyAt(250), rockAt(200, 90)), leave: both(enemyAt(250), rockAt(200, 90), enemyShield(5)) },
   { ship: 'nova_ascendant', slot: 'primary', type: 'beam', decision: 'keeps its lasers for every shot until one is about to hit', press: shotAt(80), leave: shotAt(200) },
   { ship: 'nova_ascendant', slot: 'primary', type: 'beam', decision: 'does not wait for a mine, which may never come nearer', press: shotAt(200, { triggerRadius: 30, vy: 0 }), leave: shotAt(200, { vy: 0 }) },
   { ship: 'nova_ascendant', slot: 'primary', type: 'beam', decision: 'shoots a bomb down before its blast would reach', press: shotAt(250, NOVA), leave: shotAt(250) },
@@ -286,6 +287,7 @@ const rows: Row[] = [
   { ship: 'basilica_dreadnought', slot: 'secondary', type: 'buff', decision: 'rams once its prow is on the enemy', press: enemyAt(400), leave: enemyAt(400, 30) },
   { ship: 'wraithsong_corsair', slot: 'secondary', type: 'buff', decision: 'raises its holo-field against a shot about to hit', press: shotAt(100), leave: shotAt(500) },
   { ship: 'tomb_scythe', slot: 'secondary', type: 'shield', decision: 'shields against lightning that would arc to it from an asteroid', press: lightningAt(180), leave: lightningAt(500) },
+  { ship: 'tomb_scythe', slot: 'secondary', type: 'shield', decision: 'does not shield against lightning for every asteroid that would arc to it from one behind another', press: lightningForRocks(400), leave: lightningForRocks(300, 400) },
   { ship: 'tomb_scythe', slot: 'secondary', type: 'shield', decision: 'does not shield against lightning that is spent on another asteroid first', press: lightningAt(180), leave: lightningAt(180, 1) },
   { ship: 'tomb_scythe', slot: 'secondary', type: 'shield', decision: 'does not shield against a plain beam that hits an asteroid beside it', press: lightningAt(180), leave: both(lightningAt(180), ({ t }) => { t.cfg = byId('concord_explorer'); }) },
   { ship: 'tomb_scythe', slot: 'secondary', type: 'shield', decision: 'does not shield against lightning from a beam that will aim itself elsewhere', press: lightningAt(180), leave: both(lightningAt(180), ({ w, s, t }) => {
@@ -526,6 +528,14 @@ function lightningForShots(near: number, far: number): Setup {
       w.arena.placeFrom(w.projectiles.at(-1)!, t, fromDegrees(angle), distance);
     }
   });
+}
+/** An enemy whose lightning goes for every asteroid, with asteroids this far from it on the line to us. We are 100 beyond the edge of one at 400. */
+function lightningForRocks(...distances: number[]): Setup {
+  return ({ w, s, t }) => {
+    beamBears(90, 'psion_arbiter', 520 + s.r)({ w, s, t });
+    t.cfg = withAbility('psion_arbiter', 'primary', { autoAim: true, everyAsteroid: true, range: 400, chain: { jumps: 1, range: 140 } });
+    for (const d of distances) w.arena.placeFrom(w.spawnAsteroid({ x: 0, y: 0, vx: 0, vy: 0, r: 20 }), t, fromDegrees(180), d);
+  };
 }
 /** An Umbral Weaver in the middle of its sweep, which has or hasn't hit us yet, with this much energy left. */
 function sweeping(hitUs: boolean, left: number): Setup {

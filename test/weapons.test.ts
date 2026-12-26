@@ -959,6 +959,21 @@ test('point-defense lasers fire at every asteroid in range too, besides shots or
   assert.equal(plain.fire(), 0);
 });
 
+test('point-defense lasers don\'t fire at an asteroid that nothing can hit yet, or that the central body hides', () => {
+  const { w, s, fire, spent } = underFire([]), body = w.centralBody;
+  const rock = w.spawnAsteroid({ x: s.x + 150, y: s.y, vx: 0, vy: 0, r: 12 });
+  rock.presence = 0.1;
+  assert.equal(fire(), 0);
+  w.arena.place(s, body.x - body.r - s.r - 10, body.y);
+  w.arena.place(rock, body.x + body.r + 13, body.y);
+  delete rock.presence;
+  const rocks = () => w.autoTargets(s, { ...ability(s.cfg, 'primary', 'beam'), range: 1000 }).filter((t) => t.kind === 'asteroid');
+  assert.deepEqual(rocks(), []);
+  w.arena.place(rock, s.x - 150, s.y);
+  assert.deepEqual(rocks(), [rock]);
+  assert.ok(spent() <= 0);
+});
+
 test('point-defense lasers leave alone a rock on a claw of their own side, not one on the enemy\'s', () => {
   for (const mine of [true, false]) {
     const { w, s, t } = underFire([]);
