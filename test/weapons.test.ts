@@ -215,11 +215,12 @@ test('the glow of a lance takes energy for each crew it saves, and lets through 
   assert.equal(Math.round((w.energyUsed[s.player] ?? 0) - used), 4, 'counted as used');
   assert.deepEqual(stopping(20, [bolt, missile]), { took: 10, left: 0 });
   assert.deepEqual(stopping(20, [acid]), { took: 6, left: 0 }, 'with its corrosion');
+  assert.deepEqual(stopping(20, [acid], 2), { took: 12, left: 0 }, 'which is stronger too');
   assert.deepEqual(stopping(20, [bolt], 1.2), { took: 4, left: 0 }, 'whole crew');
   assert.deepEqual(stopping(3, [bolt]), { took: 0, left: 1 }, 'not enough');
   assert.deepEqual(stopping(5, [missile, bolt]), { took: 4, left: 1 }, 'enough for the smaller one');
   assert.deepEqual(stopping(20, [{ ...bolt, damage: 0 }]), { took: 2, left: 0 }, 'no damage counts as one crew');
-  assert.deepEqual(stopping(20, [{ ...bolt, hitPoints: 2 }]), { took: 0, left: 1 }, 'only worn down');
+  assert.deepEqual(stopping(20, [{ ...bolt, hitPoints: 2 }]), { took: 4, left: 1 }, 'for each hit it takes');
   for (const goesOff of [shotOf('nova_ascendant', 'secondary'), shotOf('bastion_carrier')]) assert.deepEqual(stopping(20, [goesOff]), { took: 0, left: 0 }, 'goes off all the same');
   s.shield = 9;
   assert.deepEqual(stopping(20, [bolt]), { took: 0, left: 0 }, 'behind a shield it saves nothing');
@@ -239,7 +240,7 @@ test('the glow of a lance pays for a drone by its crew, or a swarmer\'s damage, 
   assert.deepEqual(stopping(5, 'boarder'), { took: 0, alive: true });
 });
 
-test('two glows of different sides that touch the same shot both pay for it', () => {
+test('two glows of different sides that touch the same shot or drone both pay for it, and it is destroyed once', () => {
   const w = new World(weightless, seated(['veiled_crescent', 'veiled_crescent', 'starwing_brawler'].map(byId), { sides: [0, 1, 2] }), { seed: 2 }), [a, b, foe] = w.ships;
   Object.assign(a, { x: -60, y: 900, vx: 0, vy: 0, angle: radians(0) }); Object.assign(b, { x: 60, y: 900, vx: 0, vy: 0, angle: toRadians(degrees(180)) });
   Object.assign(foe, { x: 0, y: -900 });
@@ -251,6 +252,12 @@ test('two glows of different sides that touch the same shot both pay for it', ()
   w.step(held);
   assert.deepEqual([w.projectiles.length, a.energy], [0, b.energy]);
   assert.ok(a.energy < 17);
+  assert.ok(w.useAbility(Object.assign(foe, { cfg: withAbility('ravager_hulk', 'secondary', { count: 1, crewFromShip: false }), energy: 99 }), 'secondary'));
+  Object.assign(w.drones[0], { x: 0, y: 900, vx: 0, vy: 0 });
+  a.energy = b.energy = 20;
+  w.drainEvents();
+  w.step(held);
+  assert.deepEqual([w.drones.length, a.energy, w.events.filter((e) => e.type === 'explosion').length], [0, b.energy, 1]);
 });
 
 test('a shot stopped in the middle of the charge can use up what the rest of it needs, and the charge is lost', () => {

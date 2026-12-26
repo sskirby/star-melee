@@ -297,10 +297,10 @@ function crewSaved(e: Projectile | Drone): number {
 
 /**
  * The energy a glow takes to stop this shot or drone (glowCost, for each crew saved). A bomb or a flak shell costs nothing, as it
- * isn't stopped: it goes off there. Nor does a hit that a shot lives through (hitPoints).
+ * isn't stopped: it goes off there. A shot that takes several hits (hitPoints) costs this for each.
  */
 const priceToStop = (e: Projectile | Drone, glowCost: number): number =>
-  (e.kind === 'projectile' && (e.explode || e.flak || e.hitPoints > 1) ? 0 : glowCost * crewSaved(e));
+  (e.kind === 'projectile' && (e.explode || e.flak) ? 0 : glowCost * crewSaved(e));
 
 /**
  * The glow of a charging beam (glowRadius) destroys the enemy shots and drones that touch it, for as long as the ship has the energy
@@ -310,7 +310,7 @@ export function glowsBurn(world: World): void {
   const glowing = world.ships.filter((s) => s.alive && glowReach(s) > 0);
   if (!glowing.length) return;
   together(world, () => {
-    // (All pay before anything is gone, so that of two whose glows touch the same shot the first doesn't pay for both.)
+    // (All pay before anything is gone: two whose glows touch the same shot, allies too, both pay, whichever comes first.)
     const burnt = glowing.flatMap((s) => {
       const reach = glowReach(s), glowCost = isGuarded(s) ? 0 : s.charging!.ab.glowCost, at = world.arena.pointFrom(s, s.angle, GLOW_AT * s.r);
       return [...world.projectiles.filter(isLoose), ...world.drones].filter((e) => {
