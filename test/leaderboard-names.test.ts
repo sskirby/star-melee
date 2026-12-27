@@ -23,7 +23,7 @@ function claude() {
     const name = JSON.parse((messages[0].content as string).replace(/^[^"]*/, '')) as string;
     models.push(model);
     asked.push(name);
-    if (it.down) throw new Error('overloaded');
+    if (it.down) throw new Error(`overloaded by ${name}`);
     return { stop_reason: name.includes('unspeakable') ? 'refusal' : 'end_turn', usage: { input_tokens: 1, output_tokens: 1 }, content: [{ type: 'text', text: JSON.stringify({ why: '', rude: name.toLowerCase().includes('bad') }) }] } as unknown as Awaited<ReturnType<Client['messages']['create']>>;
   } } };
   return Object.assign(it, { client });
@@ -156,6 +156,14 @@ test('the owner hears that Claude does not answer, but not the names', async (t)
   assert.equal(l.reports.length, 1);
   assert.ok(l.reports[0].includes('Claude gave no verdict on 1 of 1 leaderboard names'), l.reports[0]);
   assert.ok(!l.reports[0].includes('bad name'));
+});
+
+test('the job\'s log says why Claude does not answer, but not the names', async (t) => {
+  const l = leaderboard(t), said = t.mock.method(console, 'error', () => {});
+  l.judge.down = true;
+  await l.send(1, 'bad name');
+  await l.check([1]);
+  assert.deepEqual(said.mock.calls.map((c) => c.arguments), [['overloaded by (a name)']]);
 });
 
 test('the timer starts a check for a name that is still to be judged, once its hour is over', async (t) => {

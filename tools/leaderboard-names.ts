@@ -80,8 +80,11 @@ export async function judgeNames(query: Query, client: Client, verdicts: Checked
   problems.delete(REFUSED);
   const unanswered = names.filter((name) => !said.has(name) && !unspeakable.includes(name));
   if (unanswered.length) {
+    // (In the job's log too: Sentry blanks out whatever speaks of tokens, such as a sign-in that fails. A name of a letter or two is no secret, and would tear the words apart.)
+    const why = [...problems.keys()].map((problem) => names.filter((name) => name.length > 2).reduce((text, name) => text.replaceAll(name, '(a name)'), problem));
+    for (const problem of why) console.error(problem);
     await query('UPDATE runs SET name_retry_at = ? WHERE judged = 0 AND COALESCE(wanted, name) IN (SELECT value FROM json_each(?))', now + RETRY_MS, JSON.stringify(unanswered));
-    await report('names-not-judged', `Claude gave no verdict on ${unanswered.length} of ${names.length} leaderboard names`, { problems: [...problems.keys()], job: thisJob() });
+    await report('names-not-judged', `Claude gave no verdict on ${unanswered.length} of ${names.length} leaderboard names`, { problems: why, job: thisJob() });
   }
   return { judged: names.length - unanswered.length, rude, unanswered: unanswered.length };
 }
