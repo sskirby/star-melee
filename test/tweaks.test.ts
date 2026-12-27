@@ -183,6 +183,12 @@ test('controls, sound, connection and campaign tweaks do not count as changing t
   for (const path of ['config/game.json', 'config/teams.json', 'config/gauntlet.json', 'config/ships/index.json', 'config/ships/my_ship.json']) assert.equal(countFightFiles({ [path]: {}, 'config/sound.json': {} }), 1, path);
 });
 
+test('tweaked signatures or grafts count as changing the fight, as the gauntlet has them', () => {
+  assert.equal(countFightFiles({ 'config/campaign.json': { signatures: [] } }), 1);
+  assert.equal(countFightFiles({ 'config/campaign.json': { blueprints: { grafts: { room: 1 } } } }), 1);
+  assert.equal(countFightFiles({ 'config/campaign.json': { blueprints: { room: 1 } } }), 0);
+});
+
 test('tweaks to more files than any mod has are refused', () => {
   const files = (n: number) => Object.fromEntries(Array.from({ length: n }, (_, i) => [`config/ships/ship_${i}.json`, {}]));
   assert.doesNotThrow(() => checkTweakFiles(files(300)));

@@ -677,6 +677,16 @@ export interface GauntletConfig {
    */
   repair: number;
   /**
+   * @minimum 0
+   * @maximum 1
+   */
+  signature: number;
+  /**
+   * @minimum 0
+   * @maximum 1
+   */
+  graft: number;
+  /**
    * How many choices there are after a win: a repair and upgrades.
    * @asType integer
    * @minimum 1

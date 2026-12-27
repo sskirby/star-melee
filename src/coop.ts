@@ -4,14 +4,14 @@
 //
 // Like a run for one, all of it follows from its seed, the ships, the choices and the keys pressed. No DOM, so the tests run it in Node.
 
-import { GauntletRun, parseRuns, withRun, type Offer, type RunRecord } from './gauntlet.ts';
+import { GauntletRun, parseRuns, withRun, type Offer, type RunConfig, type RunRecord } from './gauntlet.ts';
 import { hashText } from './net.ts';
 import { drawOpponents } from './opponents.ts';
 import { makeRng } from './util.ts';
 import { teamSeats, type Seat } from './seats.ts';
 import type { HazardLevel } from './hazard-level.ts';
 import type { Skill } from './skill.ts';
-import type { FittedShip, GauntletConfig, ShipConfig } from './types.ts';
+import type { FittedShip, ShipConfig } from './types.ts';
 
 /** Which side each ship of a fight is on (src/sides.ts): the players', then the computer's. */
 export const COOP_SIDES: readonly number[] = [0, 0, 1, 1];
@@ -25,11 +25,12 @@ export class CoopRun {
   towed: readonly boolean[] = [false, false];
 
   /** The pairs are drawn as the ships of a run for one are, without either player's own, from the same scores. */
-  constructor([a, b]: readonly ShipConfig[], ships: readonly ShipConfig[], rules: GauntletConfig, seed: number) {
+  constructor([a, b]: readonly ShipConfig[], config: RunConfig, seed: number) {
+    const { ships, gauntlet: rules } = config;
     const others = ships.filter((s) => s.id !== b.id);
     const pairs = drawOpponents(a, others.length ? others : ships, rules.fights.flatMap((f) => [f, f]), makeRng(seed >>> 0));
     // (The seeds differ, or both would be offered the same.)
-    const run = (ship: ShipConfig, i: number) => new GauntletRun(ship, ships, rules, i ? parseInt(hashText(`${seed} ${i}`), 16) : seed, pairs.filter((_, k) => k % 2 === i));
+    const run = (ship: ShipConfig, i: number) => new GauntletRun(ship, config, i ? parseInt(hashText(`${seed} ${i}`), 16) : seed, pairs.filter((_, k) => k % 2 === i));
     this.runs = [run(a, 0), run(b, 1)];
   }
 
@@ -85,10 +86,10 @@ export class CoopRun {
     return [a, b];
   }
 
-  /** What a computer flying for player i settles on: repairs with less than half its crew left, else any of the rest. */
+  /** What a computer flying for player i settles on: repairs with less than half its crew left, else any of the rest. Never a graft: it may be flying for somebody who comes back, and wants their own special. */
   computersPick(i: number): number {
     const { crew, ship, seed, won } = this.runs[i], offers = this.offers(i), repairs = offers.findIndex((o) => 'repair' in o);
-    const rest = offers.flatMap((_, k) => (k === repairs ? [] : [k]));
+    const rest = offers.flatMap((o, k) => (k === repairs || ('upgrade' in o && o.upgrade.graft) ? [] : [k]));
     return crew < ship.crew / 2 || !rest.length ? Math.max(0, repairs) : rest[Math.floor(makeRng((seed + won) >>> 0)() * rest.length)];
   }
 }

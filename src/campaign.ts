@@ -8,7 +8,7 @@
 // Pure TypeScript with no DOM, so the tests and tools run it in Node.
 
 import { improved, improvementsOf, isGraft, perksOf, signatureId, takes, type Improvement } from './improvements.ts';
-import { suits, upgraded, withUpgrade } from './gauntlet.ts';
+import { suits, upgraded, withUpgrade } from './upgrades.ts';
 import { hexDistance, hexesOf, hexToward, wayTo, sameHex, type Hex } from './hex.ts';
 import { teamSeats, type Seat } from './seats.ts';
 import { placesInTeam } from './sides.ts';

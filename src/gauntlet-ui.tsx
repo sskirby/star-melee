@@ -11,13 +11,15 @@ import { scrollToShow } from './ui-layout.ts';
 import { dayName } from './day.ts';
 import type { DayList } from './daily.ts';
 import type { CoopRecord, CoopRun } from './coop.ts';
-import { combined, type GauntletRun, type Offer, type RunRecord } from './gauntlet.ts';
+import { upgradeById, type GauntletRun, type Offer, type RunRecord } from './gauntlet.ts';
+import type { Fitting } from './improvements.ts';
+import { combined } from './upgrades.ts';
 import { PlayerNameBox } from './player-name-box.tsx';
 import { goesLater, mayPress, TRIES_ALONE, type Deleting, type Leaderboard, type Renaming, type Sending } from './leaderboard.ts';
 import { isRude } from './rude-names.ts';
 import { LISTED, type ShownRun } from './sent-run.ts';
 import type { Over } from './unsent-runs.ts';
-import type { GauntletUpgrade, UpgradeStats } from './types.ts';
+import type { UpgradeStats } from './types.ts';
 import type { Game } from './main.ts';
 import type { CoopMode } from './modes/coop.ts';
 import type { GauntletMode } from './modes/gauntlet.ts';
@@ -162,8 +164,8 @@ export const nameTimes = (name: string, times: number): string => (times > 1 ? `
 
 /** What was picked in a run: "Tuned reactor ×2, Gyros, 1 repair", with their icons. */
 function Picks({ g, run: { upgrades, repairs }, unknown, who }: GameProps & { unknown: string; who?: string; run: Pick<RunRecord, 'upgrades' | 'repairs'> }) {
-  const known = (id: string) => g.config.gauntlet.upgrades.find((u) => u.id === id);
-  const picks = counted(upgrades.map(known)).map(([u, times]) => ({ text: nameTimes(u?.name ?? unknown, times), icon: u?.icon }));
+  const known = new Map(upgrades.map((id) => [id, upgradeById(g.config, id)]));
+  const picks = counted(upgrades.map((id) => known.get(id))).map(([u, times]) => ({ text: nameTimes(u?.name ?? unknown, u?.graft ? 1 : times), icon: u?.icon }));
   if (repairs) picks.push({ text: `${repairs} repair${repairs === 1 ? '' : 's'}`, icon: REPAIR_ICON });
   return (
     <span className="picks mt-0.5 block pl-7 text-xs opacity-80 phone:pl-5.5">{who && `${who}: `}
@@ -347,14 +349,14 @@ const STAT_NAMES: Record<keyof UpgradeStats, string> = {
 };
 
 /** The upgrades the ship has, each with how often it was picked, and what they come to: "energy refill +56%, turning +6%". Null without any. */
-export function builtIn({ upgrades, ship, base }: GauntletRun): { picked: [GauntletUpgrade, number][]; effects: string } | null {
+export function builtIn({ fitted: upgrades, ship, base }: GauntletRun): { picked: [Fitting, number][]; effects: string } | null {
   if (!upgrades.length) return null;
   const all = { ...combined(upgrades), crew: ship.crew / base.crew, energy: ship.energy.max / base.energy.max }; // (whole numbers: each upgrade rounds them)
   const effects = (Object.keys(STAT_NAMES) as (keyof UpgradeStats)[]).flatMap((stat) => {
     const percent = Math.round(((all[stat] ?? 1) - 1) * 100);
     return percent ? [`${STAT_NAMES[stat]} ${percent > 0 ? '+' : '−'}${Math.abs(percent)}%`] : [];
   });
-  effects.push(...counted(upgrades.filter((u) => u.fit)).map(([u]) => u.name.toLowerCase()));
+  effects.push(...counted(upgrades.filter((u) => u.fit || u.signature || u.graft)).map(([u]) => u.name.toLowerCase()));
   return { picked: counted(upgrades), effects: effects.join(', ') || 'no change' };
 }
 
@@ -384,6 +386,13 @@ export function useFreshPress(g: Game): Press {
   });
 }
 
+/** That a fight is won, and what for: under one another, or side by side where there is little height. */
+export const Won = ({ color, title, sub }: { color: string; title: string; sub: string }) => (
+  <div className="flex flex-col items-center gap-3.5 low:flex-row low:items-baseline low:gap-4">
+    <Title small color={color}>{title}</Title>
+    <p className="gained m-0 text-lg text-gold tabular-nums phone:text-md phone:leading-tight">{sub}</p>
+  </div>);
+
 /** What is built into the ship so far, if anything: a picture of each upgrade, and what they come to. */
 export function Upgrades({ run, label = 'Your upgrades', className }: { run: GauntletRun; label?: string; className?: string }) {
   const built = builtIn(run);
@@ -410,23 +419,23 @@ function GauntletBetween({ g }: GameProps) {
   const [{ left, right }] = players, built = builtIn(run);
   return (
     <Overlay id="gauntlet-between" dense>
-      <Title small color={g.colors[0]}>{wonTitle(run)}</Title>
-      <p className="gained m-0 text-lg phone:text-md text-gold tabular-nums">{wonSub(run.gained.points, run.points)}</p>
+      <Won color={g.colors[0]} title={wonTitle(run)} sub={wonSub(run.gained.points, run.points)} />
       <Roasts g={g} />
       <Sub>{crewLine(run)}</Sub>
       <Upgrades run={run} className="max-w-[min(96vw,44rem)] items-center text-center [&>ul]:justify-center" />
-      <div className="offers flex max-w-[96vw] items-stretch justify-center gap-3 max-[500px]:flex-col phone:gap-2">
+      {/* (On a phone the special of the beaten ship lies across, below the others.) */}
+      <div className="offers flex max-w-[96vw] items-stretch justify-center gap-3 max-[500px]:flex-col phone:flex-wrap phone:gap-1.5">
         {offersOf(run).map((offer, i) => {
-          const { name, what, icon } = offerText(run, offer);
+          const { name, what, icon } = offerText(run, offer), graft = 'upgrade' in offer && !!offer.upgrade.graft;
           return (
             <Button key={i} data-offer={i} selected={g.gauntlet.choice === i} onFocus={() => choose(i)} {...press(() => g.gauntlet.choose(i))}
-                    className="flex w-60 flex-col items-center gap-1 px-3 py-3 phone:gap-0 max-[500px]:w-72 phone:px-2 phone:py-1.5">
-              <span className="flex items-center gap-2 text-lg font-bold phone:leading-tight">{icon && <Icon d={icon} className="size-5 text-gold phone:size-4" />}{name}</span>
-              <span className="text-sm opacity-80 phone:text-xs">{what}</span>
+                    className={cx('flex w-60 flex-col items-center gap-1 px-3 py-3 max-[500px]:w-72 phone:px-2 phone:py-1', graft ? 'phone:w-full phone:flex-row phone:gap-3 phone:text-left' : 'phone:w-[31%] phone:grow phone:gap-0')}>
+              <span className="flex flex-none items-center gap-2 text-lg font-bold phone:text-md phone:leading-tight">{icon && <Icon d={icon} className="size-5 text-gold phone:size-4" />}{name}</span>
+              <span className="text-sm opacity-80 phone:text-xs phone:leading-tight">{what}</span>
             </Button>);
         })}
       </div>
-      <p className="next m-0 text-center text-md">Next: <b className="cursor-help" data-tip-ship={run.fight.ship.id} style={{ color: g.colors[1] }}>{run.fight.ship.name}</b>{nextLine(run).slice(run.fight.ship.name.length)}</p>
+      <p className="next m-0 text-center text-md phone:text-sm phone:leading-tight">Next: <b className="cursor-help" data-tip-ship={run.fight.ship.id} style={{ color: g.colors[1] }}>{run.fight.ship.name}</b>{nextLine(run).slice(run.fight.ship.name.length)}</p>
       {/* (A phone needs the room for the upgrades, and who has some knows how this goes.) */}
       <Hint className={cx(built && 'phone:[display:none]')}>{g.touchUi ? 'Tap one, and the next fight starts.' : `${keyLabel(left)} and ${keyLabel(right)} choose, Enter confirms. The next fight starts at once.`}</Hint>
       <LeaveRun g={g} />

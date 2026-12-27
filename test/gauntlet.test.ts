@@ -1,7 +1,8 @@
 // The rules of a gauntlet run (src/gauntlet.ts).
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { BEST_RUNS, combined, GauntletRun, parseRuns, suits, upgraded, withRun, withUpgrade, type RunRecord } from '../src/gauntlet.ts';
+import { BEST_RUNS, GauntletRun, parseRuns, rulesHash, withRun, type RunRecord } from '../src/gauntlet.ts';
+import { combined, suits, upgraded, withUpgrade } from '../src/upgrades.ts';
 import { parseLocalChoices } from '../src/choices.ts';
 import { loadConfig } from '../src/config.ts';
 import { ABILITY_DEFAULTS } from '../src/config-defaults.ts';
@@ -9,10 +10,10 @@ import { byId } from './arena.ts';
 import { ability, readJson, shipById } from './helpers.ts';
 import type { ChannelAbility, FittedShip, GauntletConfig, GauntletUpgrade, ShipConfig, UpgradeStats } from '../src/types.ts';
 
-const { ships, gauntlet, campaign } = await loadConfig(readJson);
+const config = await loadConfig(readJson), { ships, gauntlet, campaign } = config;
 const talon = shipById(ships, 'talon_interceptor');
 
-const start = (ship: ShipConfig = talon, rules: Partial<GauntletConfig> = {}, seed = 5) => new GauntletRun(ship, ships, { ...gauntlet, ...rules }, seed);
+const start = (ship: ShipConfig = talon, rules: Partial<GauntletConfig> = {}, seed = 5) => new GauntletRun(ship, { ...config, gauntlet: { ...gauntlet, ...rules } }, seed);
 const upgrade = (id: string, multiply: UpgradeStats, limit = 1): GauntletUpgrade => ({ id, name: id, icon: 'M0 0h24v24z', description: id, limit, multiply });
 const names = (run: GauntletRun) => run.offers.map((o) => ('repair' in o ? 'repair' : o.upgrade.id));
 
@@ -62,8 +63,8 @@ test('with no ship in the range the nearest score comes, and ships come again on
   const [a, b] = [{ ...talon, id: 'a', score: 5 }, { ...talon, id: 'b', score: 9 }];
   const fight = { skill: 'easy', hazards: 'low' } as const;
   const rules: GauntletConfig = { ...gauntlet, fights: [{ ...fight, score: [10, 20] }, { ...fight, score: [10, 20] }, { ...fight, score: [0, 5] }] };
-  assert.deepEqual(new GauntletRun(talon, [talon, a, b], rules, 1).opponents.map((s) => s.id), ['b', 'a', 'a']);
-  assert.deepEqual(new GauntletRun(talon, [talon], rules, 1).opponents.map((s) => s.id), Array(3).fill(talon.id), 'your own, if it is the only one');
+  assert.deepEqual(new GauntletRun(talon, { ...config, ships: [talon, a, b], gauntlet: rules }, 1).opponents.map((s) => s.id), ['b', 'a', 'a']);
+  assert.deepEqual(new GauntletRun(talon, { ...config, ships: [talon], gauntlet: rules }, 1).opponents.map((s) => s.id), Array(3).fill(talon.id), 'your own, if it is the only one');
 });
 
 /** A run that gets a quarter of its crew back with every win and half with a repair, after a first fight that left 2 of 12. */
@@ -100,7 +101,7 @@ test('a ship gets back no more than all its crew, and with all of it is offered 
   run.record(11);
   assert.equal(run.crew, 12);
   assert.ok(!names(run).includes('repair'));
-  assert.equal(run.offers.length, gauntlet.choices);
+  assert.equal(names(run).filter((id) => !id.startsWith('graft:')).length, gauntlet.choices);
 });
 
 test('crew stolen past the full number is kept', () => {
@@ -145,7 +146,7 @@ test('winning every fight clears the gauntlet', () => {
 const worth = ({ score = 20, crew = 12, skill = 'easy' as 'easy' | 'hard', foeScore = 20 }) => {
   const foe = { ...talon, id: 'foe', score: foeScore };
   const rules: GauntletConfig = { ...gauntlet, fights: [{ score: [0, 99], skill, hazards: 'low' }], points: { win: 100, crewLeft: 0.5, skill: { easy: 1, normal: 2, hard: 3 } } };
-  const run = new GauntletRun({ ...talon, score }, [foe], rules, 1);
+  const run = new GauntletRun({ ...talon, score }, { ...config, ships: [foe], gauntlet: rules }, 1);
   run.record(crew);
   return run.points;
 };
@@ -162,7 +163,7 @@ for (const [name, of, points] of [
 
 /** A run with two upgrades, one of them to be had twice, that took the first offer after every win up to the last. */
 function cleared() {
-  const run = start(talon, { upgrades: [upgrade('once', { regen: 2 }), upgrade('twice', { thrust: 2 }, 2)] });
+  const run = start(talon, { signature: 0, graft: 0, upgrades: [upgrade('once', { regen: 2 }), upgrade('twice', { thrust: 2 }, 2)] });
   const taken: string[] = [], offers: string[][] = [];
   while (!run.over) {
     run.record(12);
@@ -340,7 +341,143 @@ test('the swing suits a gun, but not a beam that is held on, nor the Ark\'s spec
 
 test('a run offers none of the upgrades that would do nothing for its ship', () => {
   const bare = layer();
-  const run = new GauntletRun(bare, ships, { ...gauntlet, choices: 6, upgrades: gauntlet.upgrades.filter((u) => u.fit) }, 1);
+  const run = start(bare, { signature: 0, graft: 0, choices: 6, upgrades: gauntlet.upgrades.filter((u) => u.fit) }, 1);
   run.record(bare.crew);
   assert.deepEqual(names(run).sort(), ['exhaust', 'ram', 'swing']);
+});
+
+// ---------------------------------------------------------------- signatures, and the specials of beaten ships
+
+/** A run of one ship after another, with a signature and a graft offered after every win and no other upgrades. The first is won. */
+function beaten(ship: ShipConfig, foes: string[], rules: Partial<GauntletConfig> = {}): GauntletRun {
+  const run = new GauntletRun(ship, { ...config, gauntlet: { ...gauntlet, signature: 1, graft: 1, upgrades: [], ...rules } }, 5, foes.map((id) => shipById(ships, id)));
+  run.record(ship.crew);
+  return run;
+}
+/** Take this upgrade, and win the next fight. */
+function takeAndWin(run: GauntletRun, id: string): void {
+  assert.ok(run.take(names(run).indexOf(id)), `${id} among ${names(run)}`);
+  run.record(run.ship.crew);
+}
+const FOES = ['chrome_raider', 'red_marlin', 'kharr_raptor', 'umbral_weaver', 'hex_bloom'];
+const swarm = shipById(ships, 'iron_swarm');
+
+test('a win offers the special of the ship just beaten, beside the usual choices', () => {
+  const run = beaten(talon, FOES, { signature: 0, upgrades: gauntlet.upgrades });
+  assert.equal(run.offers.length, gauntlet.choices + 1);
+  assert.equal(names(run).at(-1), 'graft:chrome_raider');
+});
+
+test('a graft puts that special in place of the ship\'s own', () => {
+  const run = beaten(talon, FOES);
+  run.take(names(run).indexOf('graft:chrome_raider'));
+  assert.deepEqual(run.ship.secondary, shipById(ships, 'chrome_raider').secondary);
+  assert.deepEqual(run.ship.primary, talon.primary);
+});
+
+test('upgrades from before a graft make the new special better too', () => {
+  const run = beaten(talon, FOES, { upgrades: [upgrade('focus', { abilityCost: 0.5 })] });
+  takeAndWin(run, 'focus');
+  run.take(names(run).indexOf('graft:red_marlin'));
+  assert.equal(run.ship.secondary!.energyCost, shipById(ships, 'red_marlin').secondary!.energyCost * 0.5);
+});
+
+test('a later graft takes the place of the one before, and says so', () => {
+  const run = beaten(talon, FOES);
+  takeAndWin(run, 'graft:chrome_raider');
+  const last = run.offers.at(-1)!;
+  assert.ok('upgrade' in last && last.upgrade.description.endsWith('In place of your Jump Drive'));
+  run.take(names(run).indexOf('graft:red_marlin'));
+  assert.deepEqual(run.ship.secondary, shipById(ships, 'red_marlin').secondary);
+  assert.deepEqual(run.fitted.map((u) => u.id), ['graft:red_marlin']);
+  assert.deepEqual(run.upgrades.map((u) => u.id), ['graft:chrome_raider', 'graft:red_marlin'], 'both picks are kept');
+});
+
+test('the special that the ship has already is not offered again', () => {
+  const run = beaten(talon, ['chrome_raider', 'chrome_raider', 'red_marlin']);
+  takeAndWin(run, 'graft:chrome_raider');
+  assert.ok(!names(run).includes('graft:chrome_raider'));
+});
+
+test('a special that the battery can\'t hold the energy for is not offered', () => {
+  const small = { ...talon, energy: { ...talon.energy, max: 1 } };
+  assert.ok(!names(beaten(small, ['nova_ascendant', 'red_marlin'])).includes('graft:nova_ascendant'));
+});
+
+test('a bigger battery makes room for a special that takes more energy', () => {
+  const bomb = shipById(ships, 'nova_ascendant').secondary!.energyCost!, small = { ...talon, energy: { ...talon.energy, max: bomb - 1 } };
+  const run = beaten(small, ['nova_ascendant', 'nova_ascendant', 'red_marlin'], { upgrades: [upgrade('battery', { energy: 2 })] });
+  assert.ok(!names(run).includes('graft:nova_ascendant'));
+  takeAndWin(run, 'battery');
+  assert.ok(names(run).includes('graft:nova_ascendant'));
+});
+
+test('a graft says what the special does', () => {
+  const offer = beaten(talon, FOES).offers.at(-1)!;
+  assert.ok('upgrade' in offer && offer.upgrade.description.startsWith(campaign.blueprints.grafts.does.chrome_raider), JSON.stringify(offer));
+});
+
+test('with nothing else left a graft can be left alone', () => {
+  assert.deepEqual(names(beaten(talon, FOES, { signature: 0 })), ['repair', 'graft:chrome_raider']);
+});
+
+test('a ship\'s own signature is among the choices until it is taken', () => {
+  const run = beaten(swarm, FOES);
+  assert.ok(names(run).includes('signature:iron_swarm'));
+  takeAndWin(run, 'signature:iron_swarm');
+  assert.ok(!names(run).includes('signature:iron_swarm'));
+});
+
+test('a signature of the special is not offered once a graft has replaced that', () => {
+  const run = beaten(swarm, FOES);
+  takeAndWin(run, 'graft:chrome_raider');
+  assert.ok(!names(run).includes('signature:iron_swarm'));
+});
+
+test('a signature takes one of the usual places', () => {
+  const run = beaten(swarm, FOES, { graft: 0, upgrades: gauntlet.upgrades });
+  assert.equal(run.offers.length, gauntlet.choices);
+  assert.ok(names(run).includes('signature:iron_swarm'));
+});
+
+test('a signature changes the ship as in the campaign', () => {
+  const run = beaten(swarm, FOES);
+  run.take(names(run).indexOf('signature:iron_swarm'));
+  assert.equal((run.ship.secondary as { kamikaze?: number }).kamikaze, 8);
+});
+
+test('a ship whose signature is for its special keeps that special', () => {
+  const run = beaten(swarm, FOES);
+  takeAndWin(run, 'signature:iron_swarm');
+  assert.ok(!names(run).some((id) => id.startsWith('graft:')));
+});
+
+test('a signature of the main gun and a graft go together, whichever comes first', () => {
+  const raider = shipById(ships, 'chrome_raider'), foes = ['red_marlin', 'red_marlin', 'red_marlin'], both = ['signature:chrome_raider', 'graft:red_marlin'];
+  const built = [both, both.toReversed()].map((ids) => {
+    const run = beaten(raider, foes);
+    takeAndWin(run, ids[0]);
+    run.take(names(run).indexOf(ids[1]));
+    return run.ship;
+  });
+  assert.deepEqual(built[0], built[1]);
+  assert.equal(built[0].secondary!.name, shipById(ships, 'red_marlin').secondary!.name);
+  assert.notDeepEqual(built[0].primary, raider.primary);
+});
+
+test('whether a win offers a signature or a graft follows from the seed', () => {
+  const offered = () => Array.from({ length: 40 }, (_, seed) => {
+    const run = start(swarm, { signature: 0.5, graft: 0.5, upgrades: [] }, seed);
+    run.record(swarm.crew);
+    return names(run).join();
+  });
+  assert.deepEqual(offered(), offered());
+  assert.ok(new Set(offered().map((ids) => `${ids.includes('signature:')} ${ids.includes('graft:')}`)).size === 4, 'each without the other, both and neither');
+});
+
+test('tweaked signatures or grafts make another gauntlet, and the rest of the campaign doesn\'t', () => {
+  const { blueprints } = campaign;
+  assert.notEqual(rulesHash({ ...config, campaign: { ...campaign, signatures: [] } }), rulesHash(config));
+  assert.notEqual(rulesHash({ ...config, campaign: { ...campaign, blueprints: { ...blueprints, grafts: { ...blueprints.grafts, does: {} } } } }), rulesHash(config));
+  assert.equal(rulesHash({ ...config, campaign: { ...campaign, places: [] } }), rulesHash(config));
 });

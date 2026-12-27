@@ -96,7 +96,7 @@ export class GauntletMode extends RunMode {
 
   /** One run: today's, or with player 1's ship. The same seed brings the same opponents and offers. */
   start(seed = Math.floor(Math.random() * 2 ** 32)): void {
-    const { game } = this, { ships, gauntlet } = game.config, todays = this.today ? this.todaysShips : null, { run } = this.daily;
+    const { game } = this, todays = this.today ? this.todaysShips : null, { run } = this.daily;
     const ship = todays?.ship ?? game.ship(game.resolveShips()[0]);
     game.enter(this);
     game.trackMatch();
@@ -107,7 +107,7 @@ export class GauntletMode extends RunMode {
     this.nameGiven();
     this.runOf = todays && { day: run!.day, attempt: seed };
     if (todays) countEvent('gauntlet/daily');
-    this.run = new GauntletRun(ship, ships, gauntlet, todays ? run!.seed : seed, todays?.opponents);
+    this.run = new GauntletRun(ship, game.config, todays ? run!.seed : seed, todays?.opponents);
     this.startFight(this.run);
   }
 

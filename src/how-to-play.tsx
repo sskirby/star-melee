@@ -17,7 +17,7 @@ export const HAZARDS_HELP = 'High brings more asteroids, stars, black holes, pla
 
 /** How a run of the gauntlet goes (src/gauntlet.ts), against so many ships. */
 export const gauntletHelp = (fights: number): string =>
-  (fights === 1 ? 'One computer ship. ' : `${fights} ever harder computer ships, until you lose yours. Crew carries over, and each win brings a repair or a lasting upgrade. `) +
+  (fights === 1 ? 'One computer ship. ' : `${fights} ever harder computer ships, until you lose yours. Crew carries over, and each win brings a repair, a lasting upgrade or the special of the ship you beat. `) +
   'Stronger opponents, a weaker ship and more crew left earn more points.';
 
 /** How it goes for two (src/coop.ts), against so many pairs. */

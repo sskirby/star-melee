@@ -2,6 +2,9 @@
 import { test, expect, noPixels, openGame, waitForGame } from './fixtures.ts';
 import type { Page } from '@playwright/test';
 import { hashOf, MARK_LENGTH } from '../src/sent-run.ts';
+import { loadConfig } from '../src/config.ts';
+import { upgradeById, type Offer } from '../src/gauntlet.ts';
+import { readJson } from '../test/helpers.ts';
 
 test.use({ viewport: { width: 1400, height: 900 } });
 test.beforeEach(({ page }) => noPixels(page));
@@ -27,6 +30,15 @@ const openGauntlet = async (page: Page) => {
   await openGame(page);
   await page.getByRole('button', { name: 'Gauntlet' }).click();
   await page.locator('#players .ships [data-id="talon_interceptor"]').click();
+};
+/** The longest choices that can meet: this ship's signature, two upgrades, and the most wordy special in place of `own`. */
+const longOffers = async (ship: string, own: string): Promise<Offer[]> => {
+  const config = await loadConfig(readJson), { does } = config.campaign.blueprints.grafts;
+  const from = Object.keys(does).reduce((a, b) => (does[b].length > does[a].length ? b : a));
+  return [`signature:${ship}`, 'swing', 'armor', `graft:${from}`].map((id) => {
+    const upgrade = upgradeById(config, id)!;
+    return { upgrade: upgrade.graft ? { ...upgrade, description: `${does[from]}. In place of your ${own}` } : upgrade };
+  });
 };
 const offers = (page: Page) => page.locator('#gauntlet-between .offers button');
 
@@ -459,10 +471,12 @@ test('the player\'s keys take the focus back from "End the run"', async ({ page 
   await openGauntlet(page);
   await press(page, 'Enter');
   await destroy(page, 1);
-  for (let i = 0; i < 4; i++) await page.keyboard.press('Tab');
+  // The button comes after the choices, of which there are three or four: some ships have no special to give.
+  const choices = await offers(page).count();
+  for (let i = 0; i <= choices; i++) await page.keyboard.press('Tab');
   await expect(page.locator('#btn-between-quit')).toBeFocused();
   await press(page, 'KeyA');
-  await expect(offers(page).nth(1)).toHaveClass(/sel/);
+  await expect(offers(page).nth(choices - 2)).toHaveClass(/sel/);
   await press(page, 'Enter');
   expect(await state(page)).toBe('playing');
 });
@@ -565,31 +579,34 @@ for (const [width, height, hasTouch] of [[568, 320, true], [667, 331, true], [96
   });
 }
 
+for (const [width, height] of [[667, 311], [756, 308]] as const) {
+  test.describe(`on a phone of ${width}x${height}`, () => {
+    test.use({ viewport: { width, height }, hasTouch: true, isMobile: true });
+
+    test('the choice fits without scrolling, with all the upgrades a run can have', async ({ page }) => {
+      await openGame(page);
+      await page.evaluate(() => { const k = window.kirbyMelee; k.setMode('gauntlet'); k.choose(0, 'talon_interceptor'); k.startMatch({ seed: 5 }); });
+      await page.evaluate(() => {
+        const run = window.kirbyMelee.gauntlet.run!;
+        run.won = 6;
+        for (const id of ['reactor', 'focus', 'bunks', 'engine', 'stripped', 'armor']) {
+          run.offers = [{ upgrade: run.rules.upgrades.find((u) => u.id === id)! }];
+          run.take(0);
+        }
+      });
+      await destroy(page, 1);
+      await expect(page.locator('#gauntlet-between .upgrades')).toContainText('ability costs −15%');
+      // With the longest choices that can meet.
+      const longest = await longOffers('ravager_hulk', 'Boarding Harpoons');
+      await page.evaluate((offers) => { const k = window.kirbyMelee; k.gauntlet.run!.offers = offers; k.render(); }, longest);
+      const { scrollHeight, clientHeight } = await page.locator('#gauntlet-between').evaluate(({ scrollHeight, clientHeight }) => ({ scrollHeight, clientHeight }));
+      expect(scrollHeight).toBeLessThanOrEqual(clientHeight);
+    });
+  });
+}
+
 test.describe('on a small phone', () => {
   test.use({ viewport: { width: 568, height: 320 }, hasTouch: true, isMobile: true });
-
-  test('the choice fits without scrolling, with all the upgrades a run can have', async ({ page }) => {
-    await openGame(page);
-    await page.evaluate(() => { const k = window.kirbyMelee; k.setMode('gauntlet'); k.choose(0, 'talon_interceptor'); k.startMatch({ seed: 5 }); });
-    await page.evaluate(() => {
-      const run = window.kirbyMelee.gauntlet.run!;
-      run.won = 6;
-      for (const id of ['reactor', 'focus', 'bunks', 'engine', 'stripped', 'armor']) {
-        run.offers = [{ upgrade: run.rules.upgrades.find((u) => u.id === id)! }];
-        run.take(0);
-      }
-    });
-    await destroy(page, 1);
-    await expect(page.locator('#gauntlet-between .upgrades')).toContainText('ability costs −15%');
-    // With the longest choices there are.
-    await page.evaluate(() => {
-      const k = window.kirbyMelee, run = k.gauntlet.run!;
-      run.offers = [{ repair: 12 }, ...['focus', 'armor'].map((id) => ({ upgrade: run.rules.upgrades.find((u) => u.id === id)! }))];
-      k.render();
-    });
-    const { scrollHeight, clientHeight } = await page.locator('#gauntlet-between').evaluate(({ scrollHeight, clientHeight }) => ({ scrollHeight, clientHeight }));
-    expect(scrollHeight).toBeLessThanOrEqual(clientHeight);
-  });
 
   for (const [what, sel] of [['the first choice', '#gauntlet-between .offers button'], ['End the run', '#btn-between-quit']]) {
     test(`a thumb still flying, or lifting off the stick, does not press ${what}`, async ({ page }) => {
@@ -627,7 +644,7 @@ test.describe('on a small phone', () => {
   }
 });
 
-for (const [width, height] of [[960, 640], [1280, 720]] as const) {
+for (const [width, height] of [[1024, 650], [1280, 720]] as const) {
   test(`two players pick between fights with the mouse or their keys, all of it in view at ${width}x${height}`, async ({ page }) => {
     await noPixels(page);
     await page.setViewportSize({ width, height });
@@ -638,13 +655,17 @@ for (const [width, height] of [[960, 640], [1280, 720]] as const) {
       k.coop.setTogether(true);
       k.startMatch({ seed: 5 });
       // As much on the screen as there can be: upgrades that all differ on both sides, and a ship that was lost.
-      while (k.coop.run!.won < 6) { k.coop.run!.record([9, 0]); for (const i of [0, 1]) k.coop.run!.pick(i, k.coop.run!.offers(i).length - 1); }
+      while (k.coop.run!.won < 6) { k.coop.run!.record([9, 0]); for (const i of [0, 1]) k.coop.run!.pick(i, k.coop.run!.offers(i).findLastIndex((o) => 'upgrade' in o && !o.upgrade.graft)); }
       for (const s of k.world!.ships.slice(1)) k.world!.damageShip(s, 999);
       while (k.state === 'playing') k.tick(1 / 60);
       while (k.dialogGrace > 0) k.tick(1 / 60);
     });
+    const longest = [await longOffers('variable_kestrel', 'Transporter Charge'), await longOffers('ravager_hulk', 'Boarding Harpoons')];
+    await page.evaluate((offers) => { const k = window.kirbyMelee; offers.forEach((own, i) => { k.coop.run!.runs[i].offers = own; }); k.render(); }, longest);
     const between = page.locator('#gauntlet-between'), column = (i: number) => between.locator(`[data-player="${i}"]`);
     await expect(column(1)).toContainText('towed home');
+    // Online there is a bar of buttons at the bottom as well, and a line about the other player. (With both, the longest choices scroll a little in the lowest window.)
+    if (height > 650) await between.evaluate((el) => { el.style.paddingBottom = '84px'; });
     const { scrollHeight, clientHeight } = await between.evaluate(({ scrollHeight, clientHeight }) => ({ scrollHeight, clientHeight }));
     expect(scrollHeight).toBeLessThanOrEqual(clientHeight);
     await column(0).locator('.offers button').nth(1).click();

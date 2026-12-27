@@ -6,7 +6,7 @@
  * Which list a run belongs on. Raise it when a change of the balance or of the points makes new runs unfair
  * to compare with old ones: a new list starts, and the old ones stay to look at.
  */
-export const SEASON = 1;
+export const SEASON = 2; // 2: signatures, and the specials of beaten ships
 
 /** What a run can be played again from (src/gauntlet-replay.ts), and what it is said to have come to. */
 export interface SentRun {

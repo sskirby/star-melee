@@ -25,6 +25,16 @@
    "minimum": 0,
    "maximum": 1
   },
+  "signature": {
+   "type": "number",
+   "minimum": 0,
+   "maximum": 1
+  },
+  "graft": {
+   "type": "number",
+   "minimum": 0,
+   "maximum": 1
+  },
   "choices": {
    "type": "integer",
    "description": "How many choices there are after a win: a repair and upgrades.",
@@ -86,6 +96,8 @@
   "crewBackPerWin",
   "towedCrew",
   "repair",
+  "signature",
+  "graft",
   "choices",
   "points",
   "upgrades"

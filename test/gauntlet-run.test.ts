@@ -5,6 +5,7 @@ import assert from 'node:assert/strict';
 import { readFile } from 'node:fs/promises';
 import { openGame, words, type BareGame } from './bare-game.ts';
 import { readJson } from './helpers.ts';
+import { graftOf } from '../src/improvements.ts';
 import type { NetLink } from '../src/net.ts';
 
 const TALON = 'talon_interceptor';
@@ -30,6 +31,14 @@ async function firstFight({ upgrades, ship = TALON, ...options }: Parameters<typ
 async function choosing(options?: Parameters<typeof firstFight>[0]): Promise<BareGame> {
   const p = await firstFight(options);
   win(p, 5);
+  return p;
+}
+/** The second fight, with the ship's signature, Rock drill. */
+async function withSignature(): Promise<BareGame> {
+  const p = await firstFight({ upgrades: [] });
+  p.game.gauntlet.run!.rules.signature = 1;
+  win(p, 5);
+  take(p, 'Rock drill');
   return p;
 }
 /** The result of a run that was lost in the second fight, after a repair. `points`: what it was worth before that. */
@@ -70,6 +79,8 @@ function offerOnly(p: BareGame, ...ids: string[]): void {
 
 // ---------------------------------------------------------------- what is on the screen
 
+/** What the special of the ship that they fight, or have just beaten, is called. */
+const theirSpecial = (p: BareGame): string => p.game.world!.ships[1].cfg.secondary!.name!;
 /** The choices on the screen, and which is highlighted. */
 const offers = (p: BareGame) => p.all('data-offer').map(words);
 const highlighted = (p: BareGame) => p.all('data-offer').findIndex((html) => /class="[^"]*\bsel\b/.test(html));
@@ -115,12 +126,17 @@ test('Enter starts the first of eight fights', async () => {
 
 // ---------------------------------------------------------------- between two fights
 
-test('a won fight brings three offers, a repair first, with the first highlighted', async () => {
+test('a won fight brings three offers, a repair first, and the special of the beaten ship as a fourth', async () => {
   const p = await choosing();
   assert.equal(p.title('gauntlet-between'), 'Fight 1 of 8 won');
-  assert.equal(offers(p).length, 3);
+  assert.equal(offers(p).length, 4);
   assert.ok(offers(p)[0].startsWith('Repair'));
-  assert.equal(highlighted(p), 0);
+  assert.ok(offers(p)[3].startsWith(theirSpecial(p)), offers(p)[3]);
+  assert.ok(offers(p)[3].endsWith('In place of your Seeker Torpedo'), offers(p)[3]);
+});
+
+test('the first offer is highlighted at first', async () => {
+  assert.equal(highlighted(await choosing()), 0);
 });
 
 test('before the first upgrade is taken none are listed', async () => {
@@ -223,6 +239,49 @@ test('an upgrade that changes how the ship plays is named with what the others c
   take(p, 'Tuned reactor');
   win(p);
   p.assertSays('announcer', 'In all: energy refill +25%, battering ram. Next:');
+});
+
+test('a graft is on the ship in the next fight, under its own name', async () => {
+  const p = await firstFight(), special = theirSpecial(p);
+  win(p);
+  take(p, special);
+  assert.equal(p.game.world!.ships[0].cfg.secondary!.name, special);
+});
+
+test('a graft is named with what the upgrades come to, and only the last one', async () => {
+  const p = await firstFight({ upgrades: [] }), special = () => theirSpecial(p), had: string[] = [];
+  for (let i = 0; i < 2; i++) { had.push(special()); win(p, 5); take(p, had[i]); }
+  win(p, 5);
+  p.assertSays('announcer', `Your upgrades: ${had[1]}. In all: ${had[1].toLowerCase()}. Next:`);
+});
+
+test('a signature is named with what the upgrades come to', async () => {
+  const p = await withSignature();
+  win(p, 5);
+  p.assertSays('announcer', 'Your upgrades: Rock drill. In all: rock drill. Next:');
+});
+
+test('the list of best runs names a signature', async () => {
+  const p = await withSignature();
+  p.destroy(0);
+  assert.ok(best(p)[0].endsWith('Rock drill'), best(p)[0]);
+});
+
+test('the list of best runs names a graft', async () => {
+  const p = await firstFight({ upgrades: [] }), special = theirSpecial(p);
+  win(p, 5);
+  take(p, special);
+  p.destroy(0);
+  assert.ok(best(p)[0].endsWith(special), best(p)[0]);
+});
+
+test('a graft taken twice, with another between, is on the list of best runs without a number', async () => {
+  const p = await firstFight();
+  p.game.gauntlet.run!.upgrades.push(...['red_marlin', 'chrome_raider', 'red_marlin'].map((id) => graftOf(p.game.shipById(id)!)!));
+  win(p, 5);
+  p.game.gauntlet.choose(0);
+  p.destroy(0);
+  assert.ok(best(p)[0].endsWith('Chaff Decoy, Jump Drive, 1 repair'), best(p)[0]);
 });
 
 test('between fights the upgrades are listed, with what they come to', async () => {
@@ -437,7 +496,7 @@ test('a fight that failed to start can be tried again', async () => {
 test('tweaks saved on the menu count in the run that is started next', async (t) => {
   const p = await menu();
   t.mock.method(globalThis, 'fetch', async (path: string) => new Response(await readFile(path)));
-  await p.game.applyTweaks({ 'config/gauntlet.json': { choices: 2 } });
+  await p.game.applyTweaks({ 'config/gauntlet.json': { choices: 2, graft: 0 } });
   p.press('Enter');
   win(p);
   assert.equal(offers(p).length, 2);

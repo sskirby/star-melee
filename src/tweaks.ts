@@ -126,9 +126,10 @@ export function tweakedReadJson(readJson: ReadJson, files: TweakFiles | null | u
   };
 }
 
-/** How many of these files are about the fight itself (its rules, ships, teams or gauntlet), not only one player's controls, sound or connection, or the campaign, of which other fights only have the countdown. */
+/** How many of these files are about the fight itself (its rules, ships, teams or gauntlet), not only one player's controls, sound or connection, or the campaign, of which other fights only have the countdown, and the gauntlet the signatures and grafts. */
 export const countFightFiles = (files: TweakFiles = {}): number =>
-  Object.keys(files).filter((path) => /^config\/(game\.json|teams\.json|gauntlet\.json|ships\/.*)$/.test(path)).length;
+  Object.entries(files).filter(([path, patch]) => /^config\/(game\.json|teams\.json|gauntlet\.json|ships\/.*)$/.test(path)
+    || (path === 'config/campaign.json' && isObj(patch) && ('signatures' in patch || (isObj(patch.blueprints) && 'grafts' in patch.blueprints)))).length;
 
 export const MAX_TWEAKS_BYTES = 512 * 1024;
 /** Each file is fetched and checked on its own: more than this is no real mod, only a long wait. */

@@ -62,11 +62,11 @@ test('today\'s run has the ship, opponents and seed that everyone has, whatever 
 });
 
 test('players of the same run are offered the same upgrades, whatever they picked before and whichever are new in the game', async () => {
-  const { game: { config: { ships, gauntlet } } } = await openGame(), ship = ships.find((s) => s.id === RUN.ship)!;
+  const { game: { config } } = await openGame(), { gauntlet } = config, ship = config.ships.find((s) => s.id === RUN.ship)!;
   const after = (picks: number[], rules = gauntlet) => {
-    const run = new GauntletRun(ship, ships, rules, 77);
+    const run = new GauntletRun(ship, { ...config, gauntlet: rules }, 77);
     const offered: string[][] = [];
-    for (const pick of picks) { run.record(run.ship.crew); offered.push(run.offers.flatMap((o) => ('upgrade' in o ? [o.upgrade.id] : []))); run.take(pick); }
+    for (const pick of picks) { run.record(run.ship.crew); offered.push(run.offers.flatMap((o) => ('upgrade' in o && !o.upgrade.graft ? [o.upgrade.id] : []))); run.take(pick); }
     return offered;
   };
   const a = after([0, 0, 0, 0]), b = after([2, 1, 2, 1]);
@@ -75,7 +75,7 @@ test('players of the same run are offered the same upgrades, whatever they picke
   a.forEach((ids, i) => assert.ok(ids.filter((id) => !b[i].includes(id)).length <= i, `win ${i + 1}`));
   const more = after([0], { ...gauntlet, upgrades: [{ ...gauntlet.upgrades[0], id: 'brand-new' }, ...gauntlet.upgrades] })[0];
   assert.ok(more.filter((id) => !a[0].includes(id) && id !== 'brand-new').length === 0);
-  assert.notDeepEqual(new GauntletRun(ship, ships, gauntlet, 78).opponents, [], 'and another seed has others');
+  assert.notDeepEqual(new GauntletRun(ship, config, 78).opponents, [], 'and another seed has others');
 });
 
 test('each try is sent with its day and a number of its own, and comes to the same when it is played again', async () => {

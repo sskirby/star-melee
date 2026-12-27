@@ -3,7 +3,7 @@
 // the gauntlet is started with has to come from GauntletRun.start, as in the game. No DOM and no npm packages.
 
 import { AIPilot } from './ai.ts';
-import { GauntletRun } from './gauntlet.ts';
+import { GauntletRun, type RunConfig } from './gauntlet.ts';
 import { unpackInput } from './net.ts';
 import { readKeys } from './run-keys.ts';
 import type { DayRun } from './day.ts';
@@ -16,7 +16,7 @@ import type { Config } from './types.ts';
 export interface PlayedRun { season: number; points: number; won: number; of: number; upgrades: string[]; repairs: number }
 
 /** Play it again. Throws if it can't have been played like this to its end. `of`: what everyone flew on its day, for a daily run. */
-export function playRun(config: Pick<Config, 'game' | 'ships' | 'gauntlet'>, { ship: id, seed, picks, keys: text, day, of }: SentRun & { of?: DayRun }): PlayedRun {
+export function playRun(config: RunConfig & Pick<Config, 'game'>, { ship: id, seed, picks, keys: text, day, of }: SentRun & { of?: DayRun }): PlayedRun {
   const find = (id: string) => {
     const ship = config.ships.find((s) => s.id === id);
     if (!ship) throw new Error('no such ship');
@@ -24,7 +24,7 @@ export function playRun(config: Pick<Config, 'game' | 'ships' | 'gauntlet'>, { s
   };
   const ship = find(id);
   if (day !== undefined && (of?.day !== day || of.ship !== id)) throw new Error('not the run of that day');
-  const keys = readKeys(text, MAX_RUN_STEPS), run = new GauntletRun(ship, config.ships, config.gauntlet, of?.seed ?? seed, of?.opponents.map(find));
+  const keys = readKeys(text, MAX_RUN_STEPS), run = new GauntletRun(ship, config, of?.seed ?? seed, of?.opponents.map(find));
   let step = 0, picked = 0;
   while (!run.over) {
     const { seats, seed: fightSeed, hazards } = run.start;

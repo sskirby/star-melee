@@ -32,7 +32,7 @@ export interface ReplayResult {
   hashes: Record<string, number>;
 }
 
-const { game, ships, gauntlet } = await loadConfig(readJson);
+const config = await loadConfig(readJson), { game, ships } = config;
 const { pairs, aiPairs, runs } = workerData as { pairs: [number, number][]; aiPairs: [number, number][]; runs: number[] };
 const out: ReplayResult = { failures: [], hashes: {} };
 for (const [i, j] of pairs) {
@@ -56,7 +56,7 @@ for (const [i, j] of aiPairs) {
   out.hashes[`ai: ${ships[i].id} vs ${ships[j].id}`] = hashWorld(world);
 }
 for (const i of runs) {
-  const run = new GauntletRun(ships[i], ships, gauntlet, 9000 + i), ends: number[] = [];
+  const run = new GauntletRun(ships[i], config, 9000 + i), ends: number[] = [];
   while (!run.over) {
     const { seats, seed, hazards } = run.start;
     const world = new World(game, seats, { hazardLevel: hazards, seed });
