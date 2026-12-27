@@ -9,11 +9,14 @@ import { Leaderboard } from '../leaderboard.ts';
 import type { PlayerPick } from '../match-flow.ts';
 import { packInput } from '../net.ts';
 import { KeyLog } from '../run-keys.ts';
-import { asSentRun, MAX_RUN_STEPS, type SentRun } from '../sent-run.ts';
+import { asSentRun, MAX_RUN_STEPS, type SentRun, type ShownRun } from '../sent-run.ts';
 import type { DuelResult } from '../teams.ts';
 import { countEvent } from '../telemetry.ts';
 import type { Input, PlayerKeys, ShipConfig } from '../types.ts';
 import { RunMode } from './run.ts';
+
+/** After a run was renamed, the lists are loaded again this often, and at most so many times: the check takes a minute or two. */
+const LOOK_MS = 30_000, LOOKS = 10;
 
 export class GauntletMode extends RunMode {
   readonly id = 'gauntlet';
@@ -34,6 +37,7 @@ export class GauntletMode extends RunMode {
   dayRuns: DayRuns[] = loadDayRuns();
   /** The best runs of every player, and how sending one goes. */
   readonly leaderboard = new Leaderboard(() => this.game.render());
+  private looking?: ReturnType<typeof setTimeout>;
   /** What everyone flies today, and the best runs of each day. */
   readonly daily = new Daily(() => this.game.render(), async (today) => {
     this.leaderboard.sent.forgetBefore(firstKept(today));
@@ -198,12 +202,31 @@ export class GauntletMode extends RunMode {
 
   /**
    * Runs that waited for a name go, if there is one now. Only where nobody is half way through typing it (it is saved
-   * with every key): as the box on the gauntlet's menu is left, and as a run starts.
+   * with every key): as the settings are left, and as a run starts.
    */
   nameGiven(): void { this.leaderboard.sendHeld(this.game.myName); }
 
   /** Send every run that was sent before and hasn't arrived. */
   resend(): void { void this.leaderboard.resend(this.game.myName); }
+
+  /** Give a run that was sent from this browser the name its player has now, and look out for it on the list. */
+  async rename(run: Pick<ShownRun, 'id' | 'mark'>): Promise<void> {
+    await this.leaderboard.rename(run, this.game.myName);
+    if (!this.leaderboard.renaming) this.lookForNames();
+  }
+
+  /** Load the lists again every so often, until no run waits for its new name, or the player has gone on. */
+  private lookForNames(times = LOOKS): void {
+    clearTimeout(this.looking);
+    this.looking = setTimeout(() => void (async () => {
+      if (this.game.overlay !== 'menu') return;
+      await this.reloadLists();
+      const { leaderboard, daily } = this;
+      if (times > 1 && [...leaderboard.runs ?? [], ...daily.list?.runs ?? []].some((r) => leaderboard.isMine(r) && leaderboard.isRenaming(r))) this.lookForNames(times - 1);
+    })(), LOOK_MS);
+  }
+
+  private async reloadLists(): Promise<void> { await Promise.all([this.leaderboard.runs && this.leaderboard.load('reload'), this.daily.reload()]); }
 
   /** Delete every run that was sent to the shared leaderboard from this browser. */
   deleteSent(): void { void this.leaderboard.deleteSent().then(() => { if (this.leaderboard.deleting === 'deleted') void this.daily.reload(); }); }
