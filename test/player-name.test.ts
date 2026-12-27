@@ -47,7 +47,7 @@ function goOnline(p: BareGame, me: number) {
   p.game.connectOnline({ send: (m: { type: string }) => { sent.push(m); }, close() {} } as unknown as NetLink, me, 'TEST');
   const o = p.game.online!;
   const { game: { config } } = p;
-  const start = { seed: 1, mode: 'duel', ships: config.ships.slice(0, 2).map((s) => s.id), teams: null, hazards: 'normal', delayTicks: 3, tune: config.net, hashEvery: 60, countdown: 0 } as StartInfo;
+  const start = { seed: 1, mode: 'duel', ships: config.ships.slice(0, 2).map((s) => s.id), teams: null, arena: { hazards: 'normal', rule: null }, delayTicks: 3, tune: config.net, hashEvery: 60, countdown: 0 } as StartInfo;
   return {
     o, sent,
     hears: (msg: object) => o.receive(msg as Received),
@@ -94,7 +94,7 @@ async function seanWon() {
 /** Sean asks for another match, as their page does: it says hello again, then that they are ready. */
 function seanIsReady({ game, hears, o }: Awaited<ReturnType<typeof hosting>>): void {
   hears({ type: 'hello', v: PROTOCOL_VERSION, release: game.release, config: o.configHash, n: 0 });
-  hears({ type: 'pick', ship: game.picks[1].ship, ready: true, budget: 100, team: [], round: 1, mode: 'duel', hazards: 'normal', menu: false });
+  hears({ type: 'pick', ship: game.picks[1].ship, ready: true, budget: 100, team: [], round: 1, mode: 'duel', arena: { hazards: 'normal', rule: null }, menu: false });
 }
 /** Sean won the first fight and lost the rematch. */
 async function oneEach() {

@@ -3,6 +3,7 @@
 // field or two spoiled, which get past the first checks, and any old values under a known name.
 // What honest messages do is in test/online-session.test.ts. A match's world is sent as it was, and
 // snapshots and tweaks not at all: test/net.test.ts and test/tweaks.test.ts test those.
+import { checkArena } from '../src/arena-choice.ts';
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import * as fc from 'fast-check';
@@ -49,8 +50,8 @@ function eavesdrop(): Record<Way, Msg[]> {
     r.host.world!.endTimer = r.host.world!.dt;
     r.runUntil(() => r.all((g) => g.state).every((s) => s === 'over' || s === 'between'), 'the duel has ended');
   };
-  r.host.setHazardLevel('high');
-  r.guest.setHazardLevel('low');
+  r.host.setArena({ hazards: 'high' });
+  r.guest.setArena({ hazards: 'low' });
   r.settle();
   r.ready();
   r.run(20);
@@ -88,7 +89,7 @@ function eavesdrop(): Record<Way, Msg[]> {
   for (const w of WAYS) said[w] = said[w].filter((m, i, all) => !['in', 'ticks', 'feed', 'ping', 'pong'].includes(m.type) || all.findIndex((o) => o.type === m.type) === i);
   // The guest ready for a first match, in either mode: the picks above were for other rounds and hazards.
   const { ship, budget, team } = r.guest.picks[1];
-  for (const mode of ['duel', 'team']) said['guest to host'].push(...Array<Msg>(4).fill({ type: 'pick', ship, budget, team, ready: true, round: 0, mode, hazards: 'normal' }));
+  for (const mode of ['duel', 'team']) said['guest to host'].push(...Array<Msg>(4).fill({ type: 'pick', ship, budget, team, ready: true, round: 0, mode, arena: { hazards: 'normal', rule: null } }));
   // Nobody drifted, so nobody asked for this.
   for (const w of ['guest to host', 'spectator to host'] as const) said[w].push({ type: 'resync' });
   return said;
@@ -193,7 +194,7 @@ function online(way: Way, place: Place): { g: FakeGame; sent: NetMessage[]; tell
   if (place.endsWith('another config') && me === 0) hear({ ...heard(from, 'hello'), config: 'old' });
   if (place.startsWith('ready for a ')) return { g, sent, tell };
   if (me === 0) {
-    hear({ ...heard(from, 'pick'), mode, hazards: g.hazardLevel, ready: true, round: 0 });
+    hear({ ...heard(from, 'pick'), mode, arena: g.arena, ready: true, round: 0 });
     g.online!.setReady();
   } else if (me === 1) hear(heard(from, 'start', (m) => m.mode === mode));
   else hear(heard(from, 'match', (m) => (m.start as Msg).mode === mode));
@@ -235,13 +236,13 @@ function picksAreAllowed(g: FakeGame) {
     if (g.mode === 'team' && p.ready && !g.online?.watching && i !== g.online?.me) assert.ok(teamFits(p.team, p.budget, ships, teams), `ready with ${p.team} for ${p.budget}`);
   }
   assert.ok(['duel', 'team'].includes(g.mode), `mode ${g.mode}`);
-  assert.ok(['low', 'normal', 'high'].includes(g.hazardLevel), `hazards ${g.hazardLevel}`);
+  assert.deepEqual(checkArena(g.arena), g.arena);
 }
 
 /** The messages that may start a match or duel, for each kind of listener... */
 const STARTS: Record<Way, string[]> = { 'guest to host': ['pick', 'next'], 'host to guest': ['start', 'next', 'match'], 'host to spectator': ['match'], 'spectator to host': [] };
 /** ...that may end one (the host's word on it can wait, until they send something from the picker)... */
-const ENDS: Record<Way, string[]> = { 'guest to host': [], 'host to guest': ['over', 'duel', 'pick', 'mode', 'hazards'], 'host to spectator': ['over', 'duel', 'view'], 'spectator to host': [] };
+const ENDS: Record<Way, string[]> = { 'guest to host': [], 'host to guest': ['over', 'duel', 'pick', 'mode', 'arena'], 'host to spectator': ['over', 'duel', 'view'], 'spectator to host': [] };
 /** ...and that may end the game. */
 const LEAVES: Record<Way, string[]> = { 'guest to host': ['hello', 'bye'], 'host to guest': ['hello', 'bye'], 'host to spectator': ['hello', 'bye'], 'spectator to host': [] };
 
@@ -283,7 +284,7 @@ for (const way of WAYS) {
     const { g, sent, tell } = online(way, place);
     for (const { m: written, frames } of msgs) {
       const m = JSON.parse(JSON.stringify(written)) as Msg; // as it travels
-      const session = g.online!, { lock, me, matches } = session, { state, mode, hazardLevel } = g;
+      const session = g.online!, { lock, me, matches } = session, { state, mode, arena } = g;
       const tick = lock?.tick, saidNext = session.next?.me, duels = g.teamBattle.match?.duels.length;
       const keys = lock && [...lock.inputs, lock.own].map((k) => [...k]), acked = lock ? ackedBy(lock) : 0, watching = session.watcherCount;
       const picks = structuredClone(g.picks);
@@ -320,14 +321,14 @@ for (const way of WAYS) {
             if (m.type !== (me === 0 ? 'in' : 'ticks') || m.w !== lock.seed) assert.deepEqual(lock.inputs.map((k) => [...k]), keys!.slice(0, 2), 'keys from another duel');
           }
         }
-        if (g.state === 'playing' || way === 'spectator to host') assert.deepEqual([g.mode, g.hazardLevel], [mode, hazardLevel], `${m.type} changed the rules`);
+        if (g.state === 'playing' || way === 'spectator to host') assert.deepEqual([g.mode, g.arena], [mode, arena], `${m.type} changed the rules`);
         if (g.teamBattle.match && g.teamBattle.match.duels.length !== duels) assert.deepEqual([state, m.k], ['playing', duels], 'the result of another duel');
       }
       if (me !== SPECTATOR && !began) {
         const mine = g.picks[me], theirs = g.picks[1 - me];
         assert.deepEqual({ ...mine, ready: false }, { ...picks[me], ready: false }, `${m.type} changed my pick`);
         assert.ok(!mine.ready || picks[me].ready, `${m.type} said I am ready`);
-        if (theirs.ready && !picks[1 - me].ready) assert.deepEqual([m.type, m.round, m.mode, m.hazards], ['pick', matches, g.mode, g.hazardLevel], 'they are ready for another game');
+        if (theirs.ready && !picks[1 - me].ready) assert.deepEqual([m.type, m.round, m.mode, checkArena(m.arena)], ['pick', matches, g.mode, g.arena], 'they are ready for another game');
         if (way === 'spectator to host') {
           assert.deepEqual(g.picks, picks);
           if (session.watcherCount > watching) assert.equal(session.spectators[0].config, session.configHash, 'they watch with another config');

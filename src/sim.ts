@@ -9,7 +9,7 @@ import { Arena } from './arena.ts';
 import { degrees, radians, toRadians, type Radians } from './angles.ts';
 import { kick, limitSpeed, pullPerDistance } from './motion.ts';
 import { rollTheme, type Theme } from './theme.ts';
-import { withHazardLevel, type HazardLevel } from './hazard-level.ts';
+import { withHazardLevel, type Hazards } from './hazard-level.ts';
 import { abilityOfType } from './abilities/index.ts';
 import { EMPTY_INPUT, TRAIL_STEP, isNew, type BeamSpec } from './sim/common.ts';
 import { useAbility } from './sim/abilities.ts';
@@ -47,8 +47,8 @@ export interface WorldOptions {
   seed?: number;
   /** Defaults to one rolled from the seed. */
   theme?: Theme;
-  /** How many hazards the arena has (default normal): scales `game` for this match (src/hazard-level.ts). */
-  hazardLevel?: HazardLevel;
+  /** How many hazards the arena has, or exactly which (default normal): scales `game` for this match (src/hazard-level.ts). */
+  hazardLevel?: Hazards;
   /**
    * Teams that share their ships: a list for each of two sides (every `Seat.side` is 0 or 1: src/sides.ts), of which its players start with the first, in their order.
    * Whoever loses a ship flies the next that nobody of theirs has flown. Replaces `Seat.reserves`.

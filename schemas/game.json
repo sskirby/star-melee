@@ -333,6 +333,73 @@
     "^_": {}
    }
   },
+  "customHazards": {
+   "type": "object",
+   "properties": {
+    "asteroidMultipliers": {
+     "type": "object",
+     "properties": {
+      "few": {
+       "$ref": "#/definitions/Positive"
+      },
+      "many": {
+       "$ref": "#/definitions/Positive"
+      },
+      "packed": {
+       "$ref": "#/definitions/Positive"
+      }
+     },
+     "required": [
+      "few",
+      "many",
+      "packed"
+     ],
+     "additionalProperties": false,
+     "patternProperties": {
+      "^_": {}
+     }
+    },
+    "flareMultipliers": {
+     "type": "object",
+     "properties": {
+      "rare": {
+       "$ref": "#/definitions/Positive"
+      },
+      "often": {
+       "$ref": "#/definitions/Positive"
+      }
+     },
+     "required": [
+      "rare",
+      "often"
+     ],
+     "additionalProperties": false,
+     "patternProperties": {
+      "^_": {}
+     }
+    },
+    "powerUpMultiplier": {
+     "$ref": "#/definitions/Positive"
+    }
+   },
+   "required": [
+    "asteroidMultipliers",
+    "flareMultipliers",
+    "powerUpMultiplier"
+   ],
+   "additionalProperties": false,
+   "description": "What the words for each hazard picked on its own come to (src/custom-hazards.ts).",
+   "patternProperties": {
+    "^_": {}
+   }
+  },
+  "arenaRules": {
+   "type": "array",
+   "items": {
+    "$ref": "#/definitions/ArenaRule"
+   },
+   "description": "The special rules to pick from for a fight (src/arena-choice.ts)."
+  },
   "collisions": {
    "type": "object",
    "properties": {
@@ -738,6 +805,8 @@
   "variety",
   "powerUps",
   "hazardMultipliers",
+  "customHazards",
+  "arenaRules",
   "collisions",
   "roasts",
   "combat",
@@ -1249,6 +1318,58 @@
    ],
    "additionalProperties": false,
    "description": "game.json powerUps.kinds[]: one kind of power-up. Each of its effects is left out if it doesn't have it.",
+   "patternProperties": {
+    "^_": {}
+   }
+  },
+  "ArenaRule": {
+   "type": "object",
+   "properties": {
+    "id": {
+     "type": "string"
+    },
+    "name": {
+     "type": "string"
+    },
+    "text": {
+     "type": "string"
+    },
+    "multiply": {
+     "type": "object",
+     "properties": {
+      "regen": {
+       "$ref": "#/definitions/Positive"
+      },
+      "thrust": {
+       "$ref": "#/definitions/Positive"
+      },
+      "maxSpeed": {
+       "$ref": "#/definitions/Positive"
+      },
+      "turnRate": {
+       "$ref": "#/definitions/Positive"
+      },
+      "abilityCost": {
+       "$ref": "#/definitions/Positive"
+      },
+      "primaryCost": {
+       "$ref": "#/definitions/Positive"
+      }
+     },
+     "additionalProperties": false,
+     "patternProperties": {
+      "^_": {}
+     }
+    }
+   },
+   "required": [
+    "id",
+    "name",
+    "text",
+    "multiply"
+   ],
+   "additionalProperties": false,
+   "description": "game.json arenaRules[]: a rule for every ship of a fight. (Crew and battery stay as they are: a team battle carries both over to the next duel, which may have another rule.)",
    "patternProperties": {
     "^_": {}
    }

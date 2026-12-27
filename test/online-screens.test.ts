@@ -15,6 +15,7 @@ import type { HazardLevel } from '../src/hazard-level.ts';
 import type { FakeGame } from './fakes/game.ts';
 import type { Game } from '../src/main.ts';
 import type { TweakFiles } from '../src/types.ts';
+import { NORMAL_CUSTOM } from '../src/custom-hazards.ts';
 
 const TALON = 'config/ships/talon_interceptor.json';
 
@@ -66,6 +67,22 @@ test('a guest\'s Esc brings up the pause at once, before the host has heard of i
   const { p, r } = await justPaused();
   assert.equal(p.game.onlinePaused, true);
   assert.equal(r.host.onlinePaused, false);
+});
+
+/** The same, under a special rule. */
+async function pausedUnderRule() {
+  const m = await dueling(async () => { const s = await joined(); s.r.host.setArena({ rule: 'slippery' }); s.r.settle(); return s; });
+  assert.equal(m.p.shows('fight-rule'), true);
+  m.p.press('Escape');
+  return m;
+}
+
+test('an online pause names the special rule of the fight', async () => {
+  (await pausedUnderRule()).p.assertSays('pause', 'Either of you can resume.', 'Slippery space');
+});
+
+test('the note of the rule that a fight begins with is not shown over an online pause screen', async () => {
+  assert.equal((await pausedUnderRule()).p.shows('fight-rule'), false);
 });
 
 test('the frame rate is not shown over an online pause screen', async () => {
@@ -209,7 +226,7 @@ async function watchingRematch() {
   const m = await watchingPicker();
   m.r.host.pick({ ship: 'talon_interceptor' });
   m.r.settle();
-  m.r.guest.setHazardLevel('high');
+  m.r.guest.setArena({ hazards: 'high' });
   m.r.run(2);
   m.r.ready();
   m.r.run(90);
@@ -276,7 +293,8 @@ test('in the picker a spectator sees the players\' choices, and is told when the
 test('in the picker a spectator can change neither the mode nor the hazards', async () => {
   const { p, game, r } = await watchingPicker();
   p.assertNeverSays('mode-tabs', 'switches');
-  for (const id of ['mode-tabs', 'hazard-level']) assert.match(p.html(`id="${id}"`), /<button[^>]* disabled/);
+  game.openSidePage('arena');
+  for (const id of ['mode-tabs', 'hazard-level', 'arena-rules']) assert.match(p.html(`id="${id}"`), /<button[^>]* disabled/);
   p.press('KeyT');
   r.run(5);
   assert.deepEqual([game.mode, r.host.mode, r.guest.mode], ['duel', 'duel', 'duel']);
@@ -284,9 +302,9 @@ test('in the picker a spectator can change neither the mode nor the hazards', as
 
 test('a spectator sees the hazards that a player picks', async () => {
   const { game, r } = await watchingPicker();
-  r.guest.setHazardLevel('high');
+  r.guest.setArena({ hazards: 'high' });
   r.run(2);
-  assert.equal(game.hazardLevel, 'high');
+  assert.equal(game.arena.hazards, 'high');
 });
 
 test('a spectator watches a rematch, with the ship and the hazards that the players picked', async () => {
@@ -434,8 +452,8 @@ test('changing the hazards or the mode takes back both players\' "ready", and le
     const ready = () => both.map((g) => g.picks.map((x) => !!x.ready));
     /** Here with the button. There as if it had one: both would save the choice in this one page's memory. */
     const pickHazards = (g: Game | FakeGame, level: HazardLevel) => {
-      g.setHazardLevel(level, { fromNet: g === them });
-      if (g === them) g.online!.settingChanged('hazards');
+      g.setArena({ ...g.arena, hazards: level }, { fromNet: g === them });
+      if (g === them) g.online!.settingChanged('arena');
     };
     for (const [changes, waits, seat, level] of [[p.game, them, 1 - me, 'high'], [them, p.game, me, 'low']] as const) {
       for (const change of [() => pickHazards(changes, level), () => changes.setMode(changes.mode === 'duel' ? 'team' : 'duel')]) {
@@ -447,9 +465,9 @@ test('changing the hazards or the mode takes back both players\' "ready", and le
         assert.deepEqual(ready(), [[false, false], [false, false]]);
       }
     }
-    assert.deepEqual(both.map((g) => [g.hazardLevel, g.mode]), [['low', 'duel'], ['low', 'duel']]);
+    assert.deepEqual(both.map((g) => [g.arena.hazards, g.mode]), [['low', 'duel'], ['low', 'duel']]);
     p.game.leaveOnline();
-    assert.equal(p.game.hazardLevel, 'high', 'the last level picked here');
+    assert.equal(p.game.arena.hazards, 'high', 'the last level picked here');
   }
 });
 
@@ -1453,7 +1471,7 @@ test('a spectator sent the picker many times at once draws it twice: the first, 
   wait(200);
   const o = game.online!, show = mock.method(o, 'showView');
   const pick = (budget: number) => ({ ship: 'red_marlin', ready: false, budget, team: ['red_marlin'] });
-  for (let i = 0; i < 100; i++) o.receive({ type: 'view', mode: 'team', hazards: 'normal', menu: true, picks: [pick(50 + i), pick(50 + i)] });
+  for (let i = 0; i < 100; i++) o.receive({ type: 'view', mode: 'team', arena: { hazards: 'normal', rule: null }, menu: true, picks: [pick(50 + i), pick(50 + i)] });
   wait(200);
   assert.deepEqual([show.mock.callCount(), game.picks[0].budget], [2, 149]);
 });
@@ -1848,4 +1866,48 @@ test('a guest whose page stalls as the match goes on, and a spectator who takes 
   }, 1, 1, (when, player) => player === 1 && when < 0.6);
   assert.equal(watcher.online!.lock!.resyncs, 1);
   assert.deepEqual(r.all((g) => g.countdown), ['2', '2', '2']);
+});
+
+/** Hazards that the other player picks one by one. */
+const THEIRS = { ...NORMAL_CUSTOM, centre: 'planet', platforms: 'two' } as const;
+/** This browser has joined a host who then picks this arena. (What the host's browser remembers of it is taken away: they share one here.) */
+async function joinedUnder(arena: Partial<Game['arena']>): Promise<Game> {
+  const { p, r, them } = await joined();
+  them.setArena(arena);
+  p.page.localStorage.removeItem('kirbyMelee.arena');
+  r.settle();
+  return p.game;
+}
+
+test('a player who changes only the hazards does not take over the other\'s special rule for later', async () => {
+  const game = await joinedUnder({ rule: 'slippery' });
+  game.setArena({ hazards: 'low' });
+  assert.deepEqual(game.arena, { hazards: 'low', rule: 'slippery' });
+  game.leaveOnline();
+  assert.deepEqual(game.arena, { hazards: 'low', rule: null });
+});
+
+test('a player who changes only the rule does not take over the other\'s hazards for later', async () => {
+  const game = await joinedUnder({ hazards: THEIRS });
+  game.setArena({ rule: 'samples' });
+  game.leaveOnline();
+  assert.deepEqual([game.arena, game.customHazards], [{ hazards: 'normal', rule: 'samples' }, NORMAL_CUSTOM]);
+});
+
+test('of the other\'s custom hazards a player takes over only those they changed themselves', async () => {
+  const game = await joinedUnder({ hazards: THEIRS });
+  game.setArena({ hazards: { ...THEIRS, platforms: 'one' } });
+  game.leaveOnline();
+  assert.deepEqual(game.arena, { hazards: { ...NORMAL_CUSTOM, platforms: 'one' }, rule: null });
+});
+
+test('the Arena panel closes when the host leaves and this player\'s own mode has none', async () => {
+  const p = await openGame(), { game } = p;
+  game.setMode('gauntlet');
+  const r = await meet(await browser(), game);
+  assert.equal(game.mode, 'duel');
+  game.openSidePage('arena');
+  r.host.leaveOnline();
+  r.settle();
+  assert.deepEqual([game.online, game.mode, p.shows('arena')], [null, 'gauntlet', false]);
 });

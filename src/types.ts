@@ -414,6 +414,10 @@ export interface GameConfig {
   };
   /** The hazard levels picked on the menu (low, normal, high): each one's multiplier on the arena's hazards (see src/hazard-level.ts). */
   hazardMultipliers: Record<'low' | 'normal' | 'high', NonNegative>;
+  /** What the words for each hazard picked on its own come to (src/custom-hazards.ts). */
+  customHazards: { asteroidMultipliers: Record<'few' | 'many' | 'packed', Positive>; flareMultipliers: Record<'rare' | 'often', Positive>; powerUpMultiplier: Positive };
+  /** The special rules to pick from for a fight (src/arena-choice.ts). */
+  arenaRules: ArenaRule[];
   collisions: { restitution: NonNegative; damagePerSpeed: NonNegative; minDamageSpeed: NonNegative; asteroidDamagePerImpulse: NonNegative };
   roasts: RoastsConfig;
   combat: { friendlyFire: boolean; projectileArmTime: NonNegative; repeatsPerSecond: Positive; secondaryRepeatsPerSecond: Positive; heldRestartSeconds: NonNegative };
@@ -586,6 +590,14 @@ export interface UpgradeStats {
   turnRate?: Positive;
   abilityCost?: Positive;
   primaryCost?: Positive;
+}
+
+/** game.json arenaRules[]: a rule for every ship of a fight. (Crew and battery stay as they are: a team battle carries both over to the next duel, which may have another rule.) */
+export interface ArenaRule {
+  id: string;
+  name: string;
+  text: string;
+  multiply: Omit<UpgradeStats, 'crew' | 'energy'>;
 }
 
 /** What an upgrade of the gauntlet builds into a ship that changes how it plays (src/sim/gear.ts). */

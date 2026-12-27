@@ -114,7 +114,7 @@ class Party {
       case 'other side': if (pick && g.state === 'menu') g.switchSide(me); break;
       case 'keep a ship': if (pick && g.state === 'menu' && g.inTeams) g.toggleKeepIn(pick.side!, frames % 2); break;
       case 'new ships for the team': if (pick && g.state === 'menu' && g.inTeams) g.redrawSide(pick.side!); break;
-      case 'hazards': if (host.state === 'menu') host.setHazardLevel(who % 2 ? 'high' : 'low'); break;
+      case 'hazards': if (host.state === 'menu') host.setArena({ hazards: who % 2 ? 'high' : 'low' }); break;
       case 'pause': if (g.state === 'playing' && !o.watching) g.togglePause(); break;
       case 'to the menu': if (g.state === 'over') g.showMenu(); break;
       case 'end the match': if (host.state === 'playing' && host.fightCrowd) endMatch(host); break;
@@ -178,7 +178,7 @@ test('whatever they do in a room, in any order, all see the same seats, teams an
     for (const g of here) {
       const what = (x: FakeGame) => x.crowd.map((c) => [c.team.join(), c.budget, c.name ?? '', c.human, c.skill, !!c.ready, !!c.away]);
       assert.deepEqual(what(g), what(host), `${g.myName} sees`);
-      assert.equal(g.hazardLevel, host.hazardLevel);
+      assert.equal(g.arena.hazards, host.arena.hazards);
       const teams = (x: FakeGame) => x.inTeams && [x.crowd.map((c) => c.side), x.fleets.map((f) => [f.team.join(), f.budget, x.keptOf(f).join()])];
       assert.deepEqual(teams(g), teams(host), `the teams ${g.myName} sees`);
       if (g.online!.me >= 0) assert.equal(g.crowd[g.online!.me].name, g.myName);

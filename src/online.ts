@@ -60,7 +60,7 @@ import { asReported, countEvent, reportError, reportOutOfTurn, reportOverLimit, 
 import { PROTOCOL_VERSION, isInt, isNum, type MatchMode, type NetMessage, type FleetView, type PickView, type PilotInfo, type Received, type StartInfo } from './protocol.ts';
 import { otherRelease, type Release } from './release.ts';
 import { isSkill } from './skill.ts';
-import { isHazardLevel } from './hazard-level.ts';
+import { checkArena, sameArena } from './arena-choice.ts';
 import { saveWorld, loadWorld } from './netstate.ts';
 import { Foresight } from './foresight.ts';
 import { Pacing } from './pacing.ts';
@@ -574,7 +574,7 @@ export class OnlineSession {
   /** Host: the config whose tweaks each connection was last sent, and how often it was sent any. */
   tweaksSent = new WeakMap<Channel, { config: string; n: number }>();
   /** How often the guest changed each of these in the menu: its own count, or on the host the latest it has taken. */
-  guestChanges = { mode: 0, hazards: 0 };
+  guestChanges = { mode: 0, arena: 0 };
   /** Host: the spectators. */
   spectators: Spectator[] = [];
   /** Host and spectators: the other player left, and the host waits for someone else to take the seat. */
@@ -682,8 +682,8 @@ export class OnlineSession {
 
   /** What the next match would be played with, to compare. */
   termsNow(): string {
-    const { mode, hazardLevel, picks, inTeams, fleets } = this.game;
-    return JSON.stringify([mode, hazardLevel, inTeams ? [picks.map((p) => p.side), fleets.map((f) => f.team)] : picks.map((p) => (this.game.withTeams ? p.team : p.ship))]);
+    const { mode, arena, picks, inTeams, fleets } = this.game;
+    return JSON.stringify([mode, arena, inTeams ? [picks.map((p) => p.side), fleets.map((f) => f.team)] : picks.map((p) => (this.game.withTeams ? p.team : p.ship))]);
   }
 
   /** A match now would be the last one again: against the same player, and nobody has changed anything in the picker. */
@@ -744,7 +744,7 @@ export class OnlineSession {
     game.picks.forEach((p) => { p.human = true; p.ready = false; });
     game.tally = NO_TALLY; // someone else to play (a guest who is back gets theirs with the match)
     // Both sides start in the host's mode.
-    if (me === 0) { this.sendSetting('mode'); this.sendSetting('hazards'); }
+    if (me === 0) { this.sendSetting('mode'); this.sendSetting('arena'); }
     this.sightChanged();
     this.cameUnseen = me === 0 && game.hidden;
     if (me === 0) game.opponentJoined();
@@ -1097,7 +1097,7 @@ export class OnlineSession {
   guestBack(): void {
     this.absence = 'back';
     this.guestConfig = '';
-    this.guestChanges = { mode: 0, hazards: 0 };
+    this.guestChanges = { mode: 0, arena: 0 };
     this.rtt = null;
     this.rtts = [];
     this.pings.clear();
@@ -1206,7 +1206,7 @@ export class OnlineSession {
       return;
     }
     this.sendSetting('mode');
-    this.sendSetting('hazards');
+    this.sendSetting('arena');
     this.link.send({ type: 'name', who: 0, name: this.names[0] });
     this.sendPick(); // (and the view, before what only makes sense in a mode for two)
     this.names.forEach((name, who) => this.broadcast({ type: 'name', who, name }));
@@ -1495,9 +1495,9 @@ export class OnlineSession {
     if (this.melee) {
       const picks = g.crowd.map(({ ship, ready, budget, team, human, skill, name = '', away = false, side }) => ({ ship, ready: !!ready, budget, team, human, skill, name, away, ...(g.twoTeams && { side }) }));
       const fleets = g.twoTeams ? { fleets: g.fleets.map((f) => ({ budget: f.budget, team: f.team, kept: g.keptOf(f) })) } : {};
-      return { type: 'view', mode: 'melee', hazards: g.hazardLevel, menu: g.state === 'menu', waiting: false, picks, you: to ? this.melee.seatOf(to) : SPECTATOR, round: this.matches, heard: to ? this.melee.heardOf(to) : 0, ...fleets };
+      return { type: 'view', mode: 'melee', arena: g.arena, menu: g.state === 'menu', waiting: false, picks, you: to ? this.melee.seatOf(to) : SPECTATOR, round: this.matches, heard: to ? this.melee.heardOf(to) : 0, ...fleets };
     }
-    return { type: 'view', mode: matchMode(g), hazards: g.hazardLevel, menu: g.state === 'menu' || (this.waiting && g.state !== 'over'), waiting: this.waiting, picks: g.picks.map((p) => ({ ship: p.ship, ready: !!p.ready, budget: p.budget, team: p.team })) };
+    return { type: 'view', mode: matchMode(g), arena: g.arena, menu: g.state === 'menu' || (this.waiting && g.state !== 'over'), waiting: this.waiting, picks: g.picks.map((p) => ({ ship: p.ship, ready: !!p.ready, budget: p.budget, team: p.team })) };
   }
 
   /** Host: the running match for spectators; `now` sends the world as it is (for someone arriving mid-match). */
@@ -1630,8 +1630,8 @@ export class OnlineSession {
         // Only what this mode plays with counts: a guest's team is drawn again when our tweaks reach it.
         const changed = g.mode === 'team' ? budget !== pick.budget || String(team) !== String(pick.team) : ship !== pick.ship;
         // A "ready" from before the guest had our latest tweaks (the host knows: guestConfig), or given at
-        // another hazard level or in the other mode, was for another game.
-        const current = (this.me === 1 || this.guestConfig === this.configHash) && msg.hazards === g.hazardLevel && msg.mode === g.mode;
+        // another arena or in the other mode, was for another game.
+        const current = (this.me === 1 || this.guestConfig === this.configHash) && sameArena(g.arena, msg.arena) && msg.mode === g.mode;
         const wasReady = pick.ready;
         Object.assign(pick, { ship, budget, team, ready: !!msg.ready && current && (fits || g.mode !== 'team') });
         this.noteReady(wasReady);
@@ -1674,16 +1674,16 @@ export class OnlineSession {
         if (this.me !== 0) this.outOfTurn(msg);
         else if (this.betweenMatches && msg.mode === 'melee') g.setMode('melee');
         break;
-      case 'hazards': {
+      case 'arena': {
         if (this.watching) break;
-        if (!this.hostMovedOn()) break; // or we would miss the level
-        if (!this.settingCounts('hazards', msg.n) || !this.betweenMatches) break;
-        const before = g.hazardLevel, wasReady = g.picks[them].ready;
-        g.setHazardLevel(msg.level, { fromNet: true });
+        if (!this.hostMovedOn()) break; // or we would miss it
+        if (!this.settingCounts('arena', msg.n) || !this.betweenMatches) break;
+        const before = g.arena, wasReady = g.picks[them].ready;
+        g.setArena(msg.arena, { fromNet: true });
         this.noteReady(wasReady);
-        if (this.me !== 0 && g.hazardLevel === before) break;
-        if (this.me === 0) this.sendSetting('hazards'); // as with the mode
-        // Our "ready" (cleared, if it changed) was for the level before: let the other side know.
+        if (this.me !== 0 && g.arena === before) break;
+        if (this.me === 0) this.sendSetting('arena'); // as with the mode
+        // Our "ready" (cleared, if it changed) was for the arena before: let the other side know.
         this.sendPick();
         break;
       }
@@ -1864,7 +1864,7 @@ export class OnlineSession {
     if (this.waiting) { this.away[1] = this.samePlayers = false; this.names[1] = ''; } // whoever comes next is another
     if (!this.betweenMatches) return;
     g.setMode(msg.mode, { fromNet: true });
-    g.setHazardLevel(msg.hazards, { fromNet: true });
+    g.setArena(msg.arena, { fromNet: true });
     msg.picks.forEach((sent: unknown, i) => {
       const v = (sent ?? {}) as SentPick & { ready?: unknown };
       const pick = g.picks[i], { ship, budget, team } = this.checkPick(v, pick);
@@ -1920,7 +1920,7 @@ export class OnlineSession {
     const mine = this.inMelee && !this.watching ? g.crowd[this.me] : undefined;
     if (!this.inMelee) g.crowd = [];
     g.setMode('melee', { fromNet: true });
-    g.setHazardLevel(msg.hazards, { fromNet: true });
+    g.setArena(msg.arena, { fromNet: true });
     this.matches = round;
     const away = mine ? !!this.away[this.me] : g.hidden; // (what we last said of ourselves: just seated, we say it below)
     this.me = you;
@@ -2084,8 +2084,8 @@ export class OnlineSession {
     this.link.send({ type: 'hello', v: PROTOCOL_VERSION, release: this.game.release, config: this.configHash, n: this.tweaksLoaded });
   }
 
-  /** This player changed the mode or the hazard level in the menu: tell the other side, and that we are no longer ready. */
-  settingChanged(what: 'mode' | 'hazards'): void {
+  /** This player changed the mode or the arena in the menu: tell the other side, and that we are no longer ready. */
+  settingChanged(what: 'mode' | 'arena'): void {
     if (this.me === 0 && this.inMelee !== !!this.melee) { this.meleeChanged(); return; }
     if (this.melee) { this.syncView(); return; }
     if (this.me === 1) this.guestChanges[what]++;
@@ -2099,17 +2099,17 @@ export class OnlineSession {
   /** ...nor of our team's ships, or of who is in it. */
   askFleet(what: 'draw' | 'keep' | 'switch', at?: number, on?: boolean): void { this.link.send({ type: 'ask-fleet', what, team: this.game.fleetOf(this.me).team, ...(at !== undefined && { at, on }) }); }
 
-  sendSetting(what: 'mode' | 'hazards'): void {
+  sendSetting(what: 'mode' | 'arena'): void {
     const g = this.game, n = this.guestChanges[what];
-    this.link.send(what === 'mode' ? { type: 'mode', mode: matchMode(g), n } : { type: 'hazards', level: g.hazardLevel, n });
+    this.link.send(what === 'mode' ? { type: 'mode', mode: matchMode(g), n } : { type: 'arena', arena: g.arena, n });
   }
 
   /**
-   * The other side's mode or hazard level came, with this count of the guest's changes. The host takes the
+   * The other side's mode or arena came, with this count of the guest's changes. The host takes the
    * guest's whenever it comes. The guest takes the host's only if the host had the guest's latest by then:
    * otherwise that one is about to replace it.
    */
-  settingCounts(what: 'mode' | 'hazards', n: unknown): boolean {
+  settingCounts(what: 'mode' | 'arena', n: unknown): boolean {
     const count = isInt(n) ? n : 0;
     if (this.me !== 0) return count >= this.guestChanges[what];
     this.guestChanges[what] = count;
@@ -2123,7 +2123,7 @@ export class OnlineSession {
     if (this.melee || !p) { this.syncView(); return; } // (no pick yet: a melee that has yet to seat us)
     if (this.inMelee) this.picksSaid++;
     const { inTeams } = this.game, { budget, team } = this.game.fleetOf(this.me);
-    this.link.send({ type: 'pick', ship: p.ship, ready: !!p.ready, budget, team, ...(inTeams && { terms: this.game.teamTerms(p.side!) }), round: this.matches, mode: matchMode(this.game), hazards: this.game.hazardLevel, menu: this.game.state === 'menu', ...(this.inMelee && { n: this.picksSaid }) });
+    this.link.send({ type: 'pick', ship: p.ship, ready: !!p.ready, budget, team, ...(inTeams && { terms: this.game.teamTerms(p.side!) }), round: this.matches, mode: matchMode(this.game), arena: this.game.arena, menu: this.game.state === 'menu', ...(this.inMelee && { n: this.picksSaid }) });
     this.syncView();
   }
 
@@ -2206,7 +2206,7 @@ export class OnlineSession {
       mode: matchMode(g),
       ships: sides ? starters(g.fleets.map((f) => f.team), sides) : this.melee ? g.crowd.map((p) => p.team[0]) : g.resolveShips(), // the host draws Random picks for both
       teams: !g.withTeams ? null : sides ? g.fleets.map((f) => f.team) : g.picks.map((p) => p.team),
-      hazards: g.hazardLevel,
+      arena: g.arena,
       // Within what the guest accepts (checkStart), or it would ignore the start and leave us waiting.
       delayTicks: this.guestDelay(),
       tune: pickTuning(g.config.net),
@@ -2227,8 +2227,8 @@ export class OnlineSession {
     const melee = msg.mode === 'melee', most = melee ? MELEE_SEATS : 2;
     const ships = checkTeam(msg.ships, isShip, most);
     if (!ships || ships.length < 2) return null;
-    const { seed, delayTicks, hazards, hashEvery, countdown } = msg;
-    if (!isHazardLevel(hazards)) return null;
+    const { seed, delayTicks, hashEvery, countdown } = msg, arena = checkArena(msg.arena);
+    if (!arena) return null;
     const tune = checkTuning(msg.tune);
     if (!tune) return null;
     if (!isInt(seed) || seed < 0 || seed > 0xffffffff) return null;
@@ -2246,21 +2246,21 @@ export class OnlineSession {
       const pilots = msg.pilots.map((p: { [K in keyof PilotInfo]?: unknown } | null): PilotInfo => ({ name: cleanName(p?.name), human: p?.human !== false, skill: isSkill(p?.skill) ? p.skill : 'normal' }));
       const sides = msg.sides === undefined ? undefined : checkSides(msg.sides, teams!);
       if (sides === null || (sides && sides.length !== ships.length)) return null;
-      return { seed, mode: 'melee', ships: sides ? starters(teams!, sides) : teams!.map((t) => t[0]), teams, hazards, delayTicks, tune, hashEvery, countdown, pilots, ...(sides && { sides }) };
+      return { seed, mode: 'melee', ships: sides ? starters(teams!, sides) : teams!.map((t) => t[0]), teams, arena, delayTicks, tune, hashEvery, countdown, pilots, ...(sides && { sides }) };
     }
     if (msg.mode === 'gauntlet') {
       const { at } = msg;
-      return isInt(at) && at > 0 ? { seed, mode: 'gauntlet', ships, teams, hazards, delayTicks, tune, hashEvery, countdown, at } : null;
+      return isInt(at) && at > 0 ? { seed, mode: 'gauntlet', ships, teams, arena, delayTicks, tune, hashEvery, countdown, at } : null;
     }
     const mode: MatchMode = teams ? 'team' : 'duel';
-    return { seed, mode, ships, teams, hazards, delayTicks, tune, hashEvery, countdown };
+    return { seed, mode, ships, teams, arena, delayTicks, tune, hashEvery, countdown };
   }
 
   /** Start a match on this screen; `results` are duels already fought (a spectator arriving mid-battle), `ended` says that this one has been too, `back` that we go on with one we were lost from, `tally` is the running score before it, if not our own count, and `run` is a gauntlet that has come as far as `results` (and this.taken). */
   beginMatch(start: StartInfo, results: DuelResult[] = [], { ended = false, back = false, tally = this.game.tally, run }: { ended?: boolean; back?: boolean; tally?: Tally; run?: CoopRun } = {}): void {
     const { seed, mode, ships, teams } = start;
     const g = this.game;
-    g.hazardLevel = start.hazards; // the host's, for this match (and the team battle's duels)
+    g.arena = start.arena; // the host's, for this match (and the team battle's duels)
     this.flies = this.me;
     if (mode === 'melee') { this.beginMelee(start, back); return; }
     ships.forEach((id, i) => { if (g.picks[i].ship !== RANDOM_SHIP) g.picks[i].ship = id; g.picks[i].human = true; });

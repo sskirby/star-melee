@@ -362,7 +362,7 @@ LeaveResult(p) ==
   /\ chan' = Push(chan, p, [type |-> "pick", ready |-> FALSE, round |-> m[p], cfg |-> IF p = H THEN hcfg ELSE gcfg, lvl |-> lvl[p]])
   /\ UNCHANGED <<m, k, seen, nextMe, nextThem, wover, drift, drifts, fate, result, grace, toggles, stale, cfgVars>>
 
-(* A player changes the hazard level in the picker (Game.setHazardLevel): neither is ready any more. *)
+(* A player changes the hazard level in the picker (MatchFlow.setArena): neither is ready any more. *)
 ChangeLevel(p) ==
   /\ st[p] = "menu" /\ levels < MaxLevels
   /\ levels' = levels + 1

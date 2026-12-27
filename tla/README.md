@@ -60,7 +60,7 @@ picker, and a guest who is lost in the middle of a match and comes back to it wi
 none of what it knew. The same goes for the fights of a gauntlet for two, between which each player settles on something, or
 takes it back, and the host says when both have; the host may have the computer fly on for a guest who is gone. The lockstep is abstracted to "a copy can only play on while the other
 side does". Switching between duel and team battle works just as
-the hazard level does, so the level stands for both. It leaves out spectators,
+the hazard level does, so the level stands for both, and for all else that is picked in the Arena panel, which goes in one message with it. It leaves out spectators,
 leaving (so a guest who never comes back, but from a gauntlet that the computer flies to its end) and pausing, and melees (`src/melee.ts`), in which the host alone says who has which seat and what
 is played: `test/melee-property.test.ts` tries those in random orders.
 

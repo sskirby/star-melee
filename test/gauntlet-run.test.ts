@@ -95,9 +95,9 @@ test('the gauntlet\'s menu has one player, and says that there are no runs yet',
   p.assertSays('gauntlet', 'None yet');
 });
 
-test('the menu hides the hazards switch, as each fight sets its own', async () => {
+test('the menu hides the Arena button, as each fight sets its own hazards', async () => {
   const p = await menu();
-  assert.match(p.html('id="hazard-level"'), /class="[^"]*\binvisible\b/);
+  assert.match(p.html('id="btn-arena"'), /class="[^"]*\binvisible\b/);
 });
 
 test('player 1\'s special key switches to today\'s run and back, never to a computer', async () => {
@@ -459,7 +459,7 @@ test('a gauntlet for one is not for an online room, which starts with a duel and
 
 test('each fight has the crew, pilot, hazards and seed the run says, whatever the menu was set to', async () => {
   const p = await openGame(), { game } = p;
-  game.setHazardLevel('high');
+  game.setArena({ hazards: 'high' });
   game.setHuman(0, false);
   for (const i of [0, 1]) game.setSkill(i, 'hard');
   game.setMode('gauntlet');
