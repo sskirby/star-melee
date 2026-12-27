@@ -43,7 +43,7 @@ export function optionText(c: Campaign, place: Place, option: CampaignOption, i:
   if (guardedByCaptain(c, place, i)) return `your first ship against theirs${(option.guards!.multiply?.crew ?? 1) < 1 ? ', short of crew' : ''}. The loser joins the winner`;
   const { guards } = option, { transports = 0, all = {} } = guards?.convoy ?? {}, n = place.guards[i].length, each = goodsText(option.gives ?? {});
   const told = placesToTell(c, option.tells ?? 0).length;
-  const more = [told && `${told === 1 ? 'one place' : `${told} places`} marked on your map`, option.uncovers && `a look at everything within ${hexesText(option.uncovers)}`].filter((s): s is string => !!s);
+  const more = [told && `${told === 1 ? 'one place' : `${told} places`} marked on your map`, option.uncovers && `a look at everything within ${hexesText(option.uncovers)}`, option.calms && `${option.calms} off the alarm`].filter((s): s is string => !!s);
   const gives = transports > 1 ? listed([each && `${each} for each of the ${transports} transports that you stop`, goodsText(all) && `${goodsText(all)} if you stop them all`, ...more].filter(Boolean)) : listed([each, goodsText(all), ...more].filter(Boolean));
   const slow = option.slows && option.slows.moves < c.ark.moves && `but the ark ${slowText(option.slows.moves, option.slows.turns)}`;
   const danger = !guards ? '' : c.isTrial(place, i) ? 'if you win' : surelyGuarded(c.kindOf(place).options, i) ? (n ? transports ? `escorted by ${shipsText(n)}` : `${shipsText(n)} to ${guards.holdOut ? `hold off for ${guards.holdOut.seconds} seconds${guards.holdOut.toTheEnd ? '' : ', or beat'}` : 'beat'}${n > c.enemyLaunches(place) ? `, ${['one', 'two', 'three'][c.enemyLaunches(place) - 1]} at a time` : ''}${place.weak ? ', short of crew' : ''}` : 'its guards are gone') : 'perhaps an ambush';
@@ -51,7 +51,7 @@ export function optionText(c: Campaign, place: Place, option: CampaignOption, i:
 }
 
 /** Does this option only tell of places, with none left to tell of? */
-const nothingToTell = (c: Campaign, { tells, guards, gives, uncovers, slows, holds }: CampaignOption): boolean => !!tells && !guards && !gives && !uncovers && !slows && !holds && !placesToTell(c, tells).length;
+const nothingToTell = (c: Campaign, { tells, guards, gives, uncovers, calms, slows, holds }: CampaignOption): boolean => !!tells && !guards && !gives && !uncovers && !calms && !slows && !holds && !placesToTell(c, tells).length;
 
 /** Is this option a duel with a captain who isn't the Dominion's? */
 const guardedByCaptain = (c: Campaign, place: Place, i: number): boolean => duelOf(c, place) === i;
@@ -364,7 +364,7 @@ export function outcomeText(came: Outcome | DominionNews, shipById: (id: string)
       came.came && outcomeText(came.came, shipById, questsAll),
     ].filter(Boolean).join(' ');
   }
-  const { metal, crew, blueprints, lost, scanned = [], offer, joined = [], weakened, quests = [], swung, blocked, through, probe, met, chasers = [], saved, aces = [], gone = [], gotOut = [], boarded = [], fitted = [], plans = [], convoy, noShipFor, uncovered, slowed, probes, swapped, rival, told, trial, towedOff } = came;
+  const { metal, crew, blueprints, lost, scanned = [], offer, joined = [], weakened, quests = [], swung, blocked, through, probe, met, chasers = [], saved, aces = [], gone = [], gotOut = [], boarded = [], fitted = [], plans = [], convoy, noShipFor, calmed, uncovered, slowed, probes, swapped, rival, told, trial, towedOff } = came;
   const names = (ids: string[]) => listed(ids.map((id) => shipById(id)?.name ?? id)), goods = goodsText({ metal, crew });
   return [
     through && (through === 'gate' ? 'The ark came out of the other gate.' : 'The ark came out of another black hole.'),
@@ -390,6 +390,7 @@ export function outcomeText(came: Outcome | DominionNews, shipById: (id: string)
     goods && `You got ${goods}.`,
     probes && `You got ${probesText(probes)}.`,
     swapped && `The blueprint of the ${names([swapped])} is theirs now.`,
+    calmed && `The alarm falls by ${Math.round(calmed * 10) / 10}.`,
     uncovered && 'What lies around here is on the map now.',
     slowed && `The ark ${slowText(slowed.moves, slowed.turns)}.`,
     blueprints.length > 0 && `You can now build the ${names(blueprints)}.`,

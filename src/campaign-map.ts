@@ -445,6 +445,7 @@ export class MapPainter {
     else if (kind.look === 'gate') gate(g, x, y, s * 0.72);
     else if (kind.look === 'convoy') convoy(g, x, y, s * 0.8);
     else if (kind.look === 'listeningPost') listeningPost(g, x, y, s * 0.68);
+    else if (kind.look === 'relay') relay(g, x, y, s * 0.72);
     else if (kind.look === 'refugees') refugees(g, x, y, s * 0.74);
     else if (kind.look === 'rival') { g.save(); g.translate(x, y); glow(g, s * 0.8, 'rgba(255,215,106,0.35)'); g.restore(); guardsOf(c, place).slice(0, 1).forEach((id) => picture(g, ship(id), x, y - s * 0.06, s * 1.15, -QUARTER_TURN * 0.4)); }
     else if (kind.look === 'vault') vault(g, x, y, s * 0.72);
@@ -553,6 +554,40 @@ function listeningPost(g: CanvasRenderingContext2D, x: number, y: number, r: num
   g.strokeStyle = '#eef3fa'; g.lineWidth = r * 0.05; g.stroke();
   for (const dx of [-0.42, 0.42]) line(dx, 0.02, 0, -0.52, '#aeb9ca', 0.04);
   g.beginPath(); g.arc(0, -r * 0.54, r * 0.08, 0, FULL_TURN); g.fillStyle = '#ff7a6b'; g.fill();
+  g.restore();
+}
+
+/** A relay station of the Dominion: a mast of girders on a platform, whose red signals go out both ways. `r`: half its height. */
+function relay(g: CanvasRenderingContext2D, x: number, y: number, r: number): void {
+  const line = (x0: number, y0: number, x1: number, y1: number, color: string, width: number) => { g.beginPath(); g.moveTo(x0 * r, y0 * r); g.lineTo(x1 * r, y1 * r); g.strokeStyle = color; g.lineWidth = width * r; g.stroke(); };
+  g.save();
+  g.translate(x, y);
+  g.lineCap = 'round';
+  // The platform: a slab with its lit upper side, and lamps on its edge.
+  g.beginPath(); g.moveTo(-r * 0.62, r * 0.62); g.lineTo(-r * 0.4, r * 0.44); g.lineTo(r * 0.4, r * 0.44); g.lineTo(r * 0.62, r * 0.62); g.lineTo(r * 0.42, r * 0.86); g.lineTo(-r * 0.42, r * 0.86); g.closePath();
+  g.fillStyle = '#3d4657'; g.fill();
+  g.beginPath(); g.moveTo(-r * 0.62, r * 0.62); g.lineTo(-r * 0.4, r * 0.44); g.lineTo(r * 0.4, r * 0.44); g.lineTo(r * 0.62, r * 0.62); g.closePath();
+  g.fillStyle = '#7f8ca2'; g.fill();
+  g.fillStyle = '#ff9a6b';
+  for (const dx of [-0.34, -0.06, 0.22]) g.fillRect(r * dx, r * 0.7, r * 0.12, r * 0.07);
+  // The mast: two legs that lean together, with struts between them.
+  const leg = (t: number) => 0.26 - 0.2 * t, up = (t: number) => 0.52 - 0.98 * t;
+  for (let k = 0; k < 4; k++) {
+    const a = k / 4, b = (k + 1) / 4, side = k % 2 ? 1 : -1;
+    line(side * leg(a), up(a), -side * leg(b), up(b), '#8d9ab0', 0.045);
+  }
+  for (const side of [-1, 1]) line(side * leg(0), up(0), side * leg(1), up(1), side < 0 ? '#dfe6f0' : '#aeb9ca', 0.075);
+  // What it sends, away to both sides, and the lamp at the top.
+  g.translate(0, -r * 0.56);
+  glow(g, r * 0.5, 'rgba(255,90,70,0.55)');
+  g.strokeStyle = '#ff7a6b'; g.lineWidth = r * 0.075;
+  const before = g.globalAlpha;
+  for (const [k, far] of [0.36, 0.6, 0.84].entries()) {
+    g.globalAlpha = before * (1 - k * 0.25);
+    for (const way of [0, Math.PI]) { g.beginPath(); g.arc(0, 0, r * far, way - 0.62, way + 0.62); g.stroke(); }
+  }
+  g.globalAlpha = before;
+  g.beginPath(); g.arc(0, 0, r * 0.13, 0, FULL_TURN); g.fillStyle = '#ffd2c4'; g.fill();
   g.restore();
 }
 

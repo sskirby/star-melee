@@ -2404,6 +2404,7 @@
     "gate",
     "shipyard",
     "listeningPost",
+    "relay",
     "refugees",
     "nest",
     "market",
@@ -2427,6 +2428,10 @@
     "uncovers": {
      "$ref": "#/definitions/Count",
      "description": "Hexes around the place."
+    },
+    "calms": {
+     "$ref": "#/definitions/Positive",
+     "description": "How much the alarm falls."
     },
     "tells": {
      "$ref": "#/definitions/Count",

@@ -411,6 +411,7 @@ campaign has a new map. It is saved in the browser after every step, and goes on
   or the next ship of your reserve early, as one more than your launch bays let fight. A crew that flies by itself calls for a crate, or what else you have, when your lead ship has lost half its people. In a duel that a quest asks for, you are on your own.
 - **The ark** gets better too, for metal, at any time: longer sensors, a faster drive, bigger docks, another probe, a sick bay, launch bays, help in a battle. Rare parts are at old shipyards. Copy the plans and be gone,
   and you can build the part from then on, or beat the guards and have one fitted for free.
+- **Relay stations** pass on every report about you. Knock one out, and the alarm falls by 3.
 - **Rare places** are different in every galaxy, which has only some of them. A **listening post** is won in a duel, your first ship against theirs: it uncovers all that lies around it, and while you hold it you hear
   every ship of the Dominion that goes about. A **refugee fleet** has many people for your crews, but the ark waits for them for three turns. A **beast's nest** has a Hive Kraken with twice its usual crew, and you pick what you fight it for.
 - **The smugglers' market** is in some galaxies, always open, and trading there takes none of your turn. It has one deal a turn, better or worse. You can always swap metal for crew, crew for metal, and a blueprint of yours

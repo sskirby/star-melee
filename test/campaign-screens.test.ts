@@ -1524,6 +1524,7 @@ test('a duel for a place that neither ship comes home from has still won it, and
 
 test('a beast\'s nest: one beast for two things to fight it for, and its strength is told from afar', async () => {
   const { p, c } = await withRare(), nest = c.state.places.find((x) => c.kindOf(x).look === 'nest')!;
+  c.state.terrain = []; // (no ambush)
   c.uncover(nest);
   p.game.campaign.pointAt(nest);
   assert.deepEqual([guardsOf(c, nest), factOf(c, nest)!.text], [['hive_kraken'], '1 ship']);

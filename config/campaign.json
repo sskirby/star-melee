@@ -6,7 +6,7 @@
   "enemyWing": { "two": 0.5, "three": 0.85 },
   "countdown": 3,
   "retreat": { "away": 1100, "openSeconds": 3, "radius": 70 },
-  "alarm": { "max": 20, "eachTurn": 0.5 },
+  "alarm": { "max": 20, "eachTurn": 0.3 },
   "patrols": { "sight": 3, "huntFrom": 12 },
   "raids": { "from": 6, "every": 4, "by": "raiders" },
   "probes": { "carried": 2, "every": 4 },
@@ -328,7 +328,7 @@
       "size": 180, "radius": 76, "mass": 900, "crewPerPart": 8,
       "hp": { "nose": 8, "battery": 8, "hangar": 8, "engines": 8 },
       "nose": { "arc": 70, "turnRate": 60, "aimTurnRate": 8, "aimSeconds": 1.2, "restSeconds": 4, "range": 1100, "damage": 5, "width": 18, "energyCost": 8, "color": "#ff6a3c" },
-      "battery": { "every": 2, "shots": 3, "spread": 14, "damage": 1, "speed": 480, "range": 750, "energyCost": 3, "color": "#7fff7f" },
+      "battery": { "every": 2.5, "shots": 3, "spread": 14, "damage": 2, "speed": 480, "range": 750, "energyCost": 3, "color": "#7fff7f" },
       "hangar": { "every": 6, "count": 2, "maxActive": 6, "crew": 2, "seconds": 20, "speed": 260, "turnRate": 180, "damage": 1, "fireCooldown": 0.9, "color": "#ff9a5c" },
       "crippled": { "thrust": 0.4, "turnRate": 0.5 },
       "rage": { "crewShare": 0.35, "shieldSeconds": 6, "thrust": 2, "maxSpeed": 1.4, "ramDamage": 6 }
@@ -401,7 +401,7 @@
       "eachTurn": { "metal": 4 }, "alarm": 1
     },
     {
-      "id": "derelict", "look": "derelict", "names": ["Silent Hope", "Last Lantern", "Grey Pilgrim", "Long Farewell"], "count": 2, "where": [0, 0.9],
+      "id": "derelict", "look": "derelict", "names": ["Silent Hope", "Last Lantern", "Grey Pilgrim", "Long Farewell"], "count": 1, "where": [0, 0.9],
       "fromAfar": "A dead ship with its lights still on. What is left aboard?",
       "description": "A dead ship with its lights still on. Its plans may still be in there, and so may something else.",
       "options": [
@@ -411,7 +411,7 @@
       "alarm": 0
     },
     {
-      "id": "wrecks", "look": "wrecks", "names": ["The Boneyard", "Broken Fleet", "Shattered Line"], "count": 2, "where": [0, 0.9],
+      "id": "wrecks", "look": "wrecks", "names": ["The Boneyard", "Broken Fleet", "Shattered Line"], "count": 1, "where": [0, 0.9],
       "fromAfar": "What is left of an old battle. Who knows what is still out there.",
       "description": "What is left of an old battle. Searching it takes a while, and somebody may notice.",
       "options": [{ "name": "Search the wrecks", "gives": { "metal": 15, "crew": 10 } }],
@@ -475,6 +475,13 @@
       "description": "From here the Dominion hears half the galaxy. Beat whoever is on duty, and you do.",
       "options": [{ "name": "Take the post", "guards": { "ships": [1, 1], "score": [14, 20], "skill": "normal", "hazards": "low", "duel": true }, "uncovers": 3, "holds": true }],
       "alarm": 1, "rare": true, "hears": true
+    },
+    {
+      "id": "relay", "look": "relay", "names": ["Red Whisper", "Long Voice", "Night Caller", "Tall Tale", "Loud Mast"], "count": 2, "where": [0.2, 0.85],
+      "fromAfar": "A mast on a platform, with red lights that never stop blinking. Who is it talking to?",
+      "description": "A relay station: every report about you goes through here. Knock it out, and the Dominion loses track of what it knew.",
+      "options": [{ "name": "Knock it out", "guards": { "ships": [1, 2], "score": [14, 20], "skill": "normal", "hazards": "low" }, "calms": 3 }],
+      "alarm": 0
     },
     {
       "id": "refugees", "look": "refugees", "names": ["The Long Column", "Lantern Fleet"], "count": 1, "where": [0.2, 0.8],
