@@ -50,7 +50,7 @@ export function builtFrom(e: Drawable): string {
     case 'platform': return [e.kind, e.side, e.r, e.spec.range, e.spec.color].join();
     case 'part': return [e.kind, e.name, e.r].join();
     case 'convoy': return [e.kind, e.x, e.y, e.angle, e.length].join();
-    case 'mine':
+    case 'mine': return [e.kind, e.r, e.spec.trigger, e.spec.color].join();
     case 'transport': return [e.kind, e.r, e.spec.color].join();
     case 'asteroid': return [e.kind, e.r].join();
     case 'well': return [e.kind, e.color, e.radius, e.r].join();

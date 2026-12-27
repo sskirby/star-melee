@@ -5,7 +5,7 @@
 // its size range, by the square root of the multiplier, since gravity grows
 // with the cube of the size),
 // makes flares and jets come more often (m times as many a minute: their calm
-// spell shrinks to fit), gives more planets a defense platform, and makes more
+// spell shrinks to fit), gives more planets a defense platform or a minefield, and makes more
 // asteroids (their count) come back sooner (their respawn delay).
 //
 // Pure data: no three.js, so the headless simulator can use it too.
@@ -59,6 +59,7 @@ export function withHazardLevel(game: GameConfig, level: HazardLevel): GameConfi
   }
   if (cb.ionJets) cb.ionJets.interval = quicker(cb.ionJets.interval, cb.ionJets.warning + cb.ionJets.duration);
   if (cb.defensePlatforms) cb.defensePlatforms.perPlanet = Math.min(MOST_PLATFORMS, cb.defensePlatforms.perPlanet * m);
+  if (cb.minefield) cb.minefield.share = Math.min(1, cb.minefield.share * m);
   const a = g.asteroids;
   a.count = [Math.min(MOST_ASTEROIDS, Math.round(a.count[0] * m)), Math.min(MOST_ASTEROIDS, Math.round(a.count[1] * m))];
   a.respawnDelay /= m;

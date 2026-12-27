@@ -125,13 +125,15 @@ function fightTheFlagship(p: BareGame, c: Campaign, crewFlies = false) {
   p.game.campaign.onMap((x) => x.attackFlagship(), crewFlies);
   return p.game.world!;
 }
-test('a battle round a planet has no platforms that are nobody\'s', async () => {
-  const { p, c } = await campaign();
-  p.game.config.game.centralBody.defensePlatforms!.perPlanet = 1;
-  const w = fightTheFlagship(p, c);
-  assert.equal(w.theme.centralBody.kind, 'planet');
-  assert.deepEqual(w.platforms.filter((x) => x.side === NOBODY), []);
-});
+for (const what of ['platforms', 'mines'] as const) {
+  test(`a battle round a planet has no ${what} but the campaign's own`, async () => {
+    const { p, c } = await campaign(), { defensePlatforms, minefield } = p.game.config.game.centralBody;
+    defensePlatforms!.perPlanet = minefield!.share = 1;
+    const w = fightTheFlagship(p, c);
+    assert.equal(w.theme.centralBody.kind, 'planet');
+    assert.deepEqual(w[what].filter((x) => x.side === NOBODY), []);
+  });
+}
 
 /** A battle that has just begun with its countdown, and a key held down from before it. */
 async function countingDown() {

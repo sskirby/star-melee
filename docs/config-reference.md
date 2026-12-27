@@ -409,6 +409,19 @@ The rules of the fight and how the arena looks. Units: distance in arena units, 
 | `centralBody.defensePlatforms.damage` | Crew that the beam costs. |
 | `centralBody.defensePlatforms.width` | How wide the beam is. |
 | `centralBody.defensePlatforms.color` | Colour of the beam, the lights and the ring (#hex). |
+| `centralBody.minefield` | A belt of mines that circles some planets and is nobody's. A mine blows up on any ship that comes close, and when it is shot or an asteroid hits it. Stars, black holes, the campaign (which has minefields of its own) and the practice range have none. |
+| `centralBody.minefield.share` | Which part of the planets have one, times the hazard level's multiplier: 0.3 is three in ten, 1 is all of them. |
+| `centralBody.minefield.count` | How many mines there are in it. None is laid where a ship starts. |
+| `centralBody.minefield.radius` | How big one is. |
+| `centralBody.minefield.hp` | How much damage it takes before it blows up. |
+| `centralBody.minefield.height` | How far above the surface the belt begins. |
+| `centralBody.minefield.width` | How wide the belt is from there. |
+| `centralBody.minefield.orbitSpeed` | Degrees a second that they go round. Below 0 is the other way. |
+| `centralBody.minefield.trigger` | How close a ship has to come to set one off, drawn as a ring. |
+| `centralBody.minefield.fuseSeconds` | How long after that it blows up. |
+| `centralBody.minefield.blast` | How far the blast reaches. It sets off other mines, too. |
+| `centralBody.minefield.damage` | Crew that it costs each ship in the blast. An asteroid that hit it loses as many hit points. |
+| `centralBody.minefield.color` | Colour of its lights (#hex). |
 | `asteroids` | The rocks: how many, how big, how tough, and how they are laid out. |
 | `asteroids.count` | How many rocks a match starts with: a [min, max] range rolled per match ([n, n] for exactly n). |
 | `asteroids.minRadius` | Smallest rock radius. |
@@ -477,7 +490,7 @@ The rules of the fight and how the arena looks. Units: distance in arena units, 
 | `powerUps.kinds[].maxSpeedMultiplier` | Meanwhile multiplies its top speed (under thrust). |
 | `powerUps.kinds[].turnMultiplier` | Meanwhile multiplies its turn rate. |
 | `powerUps.kinds[].damageMultiplier` | Meanwhile multiplies the damage of its shots and beams (not of its drones). |
-| `hazardMultipliers` | The Hazards switch on the menu (online, both players share one): each level's multiplier m on the arena's hazards for a match. Stars' and black holes' weights (variety.centralBodyTypes) and the asteroid count are multiplied by m; solar flares and ion jets come m times as often (their calm spell shrinks or grows to fit; the warning and the flare or jets themselves last as long as ever); a planet has m times as many defense platforms on average; asteroids.respawnDelay is divided by m; and how far variety.centralBodyRadiusMultiplier reaches past 1x is multiplied by the square root of m (gravity grows with the cube of the size). At 1 a match is the config as written. |
+| `hazardMultipliers` | The Hazards switch on the menu (online, both players share one): each level's multiplier m on the arena's hazards for a match. Stars' and black holes' weights (variety.centralBodyTypes) and the asteroid count are multiplied by m; solar flares and ion jets come m times as often (their calm spell shrinks or grows to fit; the warning and the flare or jets themselves last as long as ever); a planet has m times as many defense platforms on average, and m times as many planets have a minefield; asteroids.respawnDelay is divided by m; and how far variety.centralBodyRadiusMultiplier reaches past 1x is multiplied by the square root of m (gravity grows with the cube of the size). At 1 a match is the config as written. |
 | `hazardMultipliers.low` | The multiplier for low hazards. |
 | `hazardMultipliers.normal` | The multiplier for normal hazards (1: the config as written). |
 | `hazardMultipliers.high` | The multiplier for high hazards. |

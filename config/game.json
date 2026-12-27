@@ -57,6 +57,20 @@
       "damage": 4,
       "width": 14,
       "color": "#ffc23c"
+    },
+    "minefield": {
+      "share": 0.3,
+      "count": 16,
+      "radius": 16,
+      "hp": 1,
+      "height": 330,
+      "width": 160,
+      "orbitSpeed": 6,
+      "trigger": 70,
+      "fuseSeconds": 0.5,
+      "blast": 110,
+      "damage": 3,
+      "color": "#ff9b3d"
     }
   },
   "asteroids": {

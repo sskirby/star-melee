@@ -1,10 +1,12 @@
-// Minefields (WorldOptions.mines): a belt of mines that nobody owns circles the central body. One that a ship of any side
+// Minefields: a belt of mines that nobody owns circles the central body in some of the campaign's battles
+// (WorldOptions.mines), and some planets in other fights (game.json centralBody.minefield). One that a ship of any side
 // comes close to is set off, and blows up a moment later: it hurts every ship and drone near it, and sets off the mines
 // there. Shooting it does the same at once, and so does a rock that hits it, which the blast hurts too. Drones that touch one
 // do nothing to it, and nothing pushes it.
 
 import { FULL_TURN, radians, toRadians, turned, turnIn } from '../angles.ts';
 import { drain } from '../curves.ts';
+import { makeRng } from '../util.ts';
 import { cos, sin } from '../trig.ts';
 import { afterTurns, NOBODY } from './common.ts';
 import { damage, damageAsteroid } from './damage.ts';
@@ -21,8 +23,8 @@ const UNEVEN = 0.35;
 const START_CLEARANCE = 110;
 
 /** Spread them round the central body, no two at quite the same height, with a gap where a ship starts. */
-export function placeMines(world: World, { count, spec }: Minefield): void {
-  const { rng, centralBody: body } = world, first = rng() * FULL_TURN;
+export function placeMines(world: World, { count, spec }: Minefield, rng: () => number = world.rng): void {
+  const { centralBody: body } = world, first = rng() * FULL_TURN;
   for (let i = 0; i < count; i++) {
     const orbit = radians(first + ((i + (rng() * 2 - 1) * UNEVEN) * FULL_TURN) / count), out = body.r + spec.height + rng() * spec.width;
     const m: Mine = { id: world.nextId++, kind: 'mine', side: NOBODY, spec, orbit, out, x: 0, y: 0, vx: 0, vy: 0, r: spec.radius, mass: 0, alive: true, hp: spec.hp, fuse: 0 };
@@ -31,6 +33,17 @@ export function placeMines(world: World, { count, spec }: Minefield): void {
     if (world.asteroids.some((a) => world.arena.touching(m, a))) continue; // (it would go off at once)
     world.add(world.mines, m);
   }
+}
+
+/** Sets the draws of which planets have a minefield, and where its mines are, apart from a match's other draws. */
+const MINES_SEED = 0x2c1b3c6d;
+
+/** Some planets have a minefield, by the match's seed. Never a star or a black hole, which have hazards of their own. */
+export function placePlanetMines(world: World): void {
+  const cfg = world.game.centralBody.minefield;
+  if (!cfg || world.theme.centralBody.kind !== 'planet') return;
+  const { share, count, ...spec } = cfg, draw = makeRng((world.seed ^ MINES_SEED) >>> 0);
+  if (draw() < share) placeMines(world, { count, spec }, draw);
 }
 
 function move(world: World, m: Mine): void {
