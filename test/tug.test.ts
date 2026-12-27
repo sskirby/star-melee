@@ -380,6 +380,7 @@ function atWreck(rules = campaign) {
   const c = wellEquipped(Campaign.start(rules, ships, 3)), y = c.state.places.find((p) => p.kind === 'tug')!;
   c.state.terrain = [];
   c.state.ark = { row: y.row, col: y.col };
+  c.uncover(y);
   return { c, y };
 }
 

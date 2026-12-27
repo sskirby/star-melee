@@ -152,12 +152,13 @@ test('what makes no sense for a captain is pointed out', async () => {
   assert.match(await over([fight, { name: 'Rob', gives: { metal: 9 }, guards: { ...fight.guards!, joins: false, same: true } }]), /\[0\]\.guards\.joins needs/);
   assert.match(await over([fight, fight]), /\[1\]\.guards\.joins does nothing, as the place has a captain already/);
   assert.match(await over([{ ...trade, uncovers: 2 }, fight]), /\[0\]\.trades leaves no room/);
+  assert.match(await over([{ ...trade, calms: 2 }, fight]), /\[0\]\.trades leaves no room/);
   assert.match(await over([{ ...trade, quest: true }, fight]), /\[0\]\.trades leaves no room/);
   assert.match(await over([{ ...fight, gives: { metal: 9 } }]), /\[0\]\.guards\.joins leaves no room/);
   assert.match(await over([{ ...trade, guards: { ...fight.guards!, joins: false } }, fight]), /\[0\]\.trades does nothing with guards/);
   assert.match(await over([{ ...talk, quest: true }]), /\[0\]\.tells does nothing beside a quest/);
   const { market } = shipped.places.find((p) => p.id === 'market')!.options.find((o) => o.market)!;
-  assert.equal(await over([{ name: 'Market', market, tells: 3, trades: true }]).then((s) => s.split('\n').map((line) => /does nothing beside a market/.test(line)).join()), 'true,true');
+  assert.equal(await over([{ name: 'Market', market, tells: 3, trades: true, calms: 2 }]).then((s) => s.split('\n').map((line) => /does nothing beside a market/.test(line)).join()), 'true,true,true');
 });
 
 /** The same as `met`, with the place changed first. */

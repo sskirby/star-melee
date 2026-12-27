@@ -227,7 +227,7 @@ test('a cargo has every patrol after the ark, and can be handed over or opened',
     c.state.places.pop();
     go(at);
     const { metal, alarm } = c.state, came = choose(c, q, ending)!;
-    assert.deepEqual([c.state.metal - metal, came.blueprints.length, c.state.alarm - alarm], ending ? [0, 2, 2] : [80, 0, 0]);
+    assert.deepEqual([c.state.metal - metal, came.blueprints.length, +(c.state.alarm - alarm).toFixed(3)], ending ? [0, 2, 2] : [80, 0, 0]);
   }
 });
 

@@ -1072,7 +1072,7 @@ The campaign: an ark ship explores a map of hexes turn by turn, takes places fro
 | `flagship.escorts.hazards` | How many hazards the last battle has: "low", "normal" or "high". |
 | `places` | The kinds of places on the map. |
 | `places[].id` | A name for the game to tell it by: every kind needs its own. |
-| `places[].look` | How it looks on the map: "planet", "mine", "derelict", "wrecks", "station", "call", "patrol", "convoy", "gate", "shipyard", "listeningPost", "refugees", "nest", "market", "rival" or "vault". |
+| `places[].look` | How it looks on the map: "planet", "mine", "derelict", "wrecks", "station", "call", "patrol", "convoy", "gate", "shipyard", "listeningPost", "relay", "refugees", "nest", "market", "rival" or "vault". |
 | `places[].planet` | Which kind of planet it is, if it looks like one: a `type` of game.json variety.centralBodyTypes. Any, if left out. |
 | `places[].names` | Names for these places. Each is used once, until all have been. |
 | `places[].fromAfar` | What the player reads about it until the ark has been there. What it gives is not told before that either. A general line, if left out. |
@@ -1122,6 +1122,7 @@ The campaign: an ark ship explores a map of hexes turn by turn, takes places fro
 | `places[].options[].gives.improvements` | Improvements for a blueprint. For each the player picks one of a few, and the blueprint that gets it. |
 | `places[].options[].gives.rareImprovements` | The same, but signatures of ships that the ark can build, as far as there are any left to get, and then rare ones (blueprints.rare). |
 | `places[].options[].uncovers` | Everything within this many hexes of the place is uncovered. |
+| `places[].options[].calms` | The alarm falls by this much, but not below 0. It doesn't bring the flagship back home. |
 | `places[].options[].tells` | So many of the nearest places that the player hasn't seen are uncovered. |
 | `places[].options[].trades` | Give a ship of the fleet, whichever the player picks, for that of the captain there (`guards.joins` of another option). |
 | `places[].options[].slows` | The ark is slow for some turns after it. |

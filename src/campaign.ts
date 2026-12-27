@@ -228,6 +228,8 @@ export interface Outcome {
   boarded?: Ace[];
   /** The ark swung past a star: how many more hexes it can go. */
   swung?: number;
+  /** The alarm fell by this much. */
+  calmed?: number;
   /** What lies around the place is uncovered. */
   uncovered?: boolean;
   /** The ark is slower for some turns. */
@@ -736,14 +738,16 @@ export class Campaign {
 
   /** What an option brings, once nobody is in the way. `beaten`: the ships that were. `stopped`: how many transports were, if it is a convoy, each of which brings that. */
   private gain(place: Place, option: number, beaten: string[], stopped?: number): Outcome {
-    const { state } = this, kind = this.kindOf(place), { gives = {}, holds, guards, uncovers = 0, slows, tells = 0 } = kind.options[option], { transports, all = {} } = guards?.convoy ?? {};
+    const { state } = this, kind = this.kindOf(place), { gives = {}, holds, guards, uncovers = 0, calms = 0, slows, tells = 0 } = kind.options[option], { transports, all = {} } = guards?.convoy ?? {};
     const each = Object.fromEntries(Object.entries(gives).map(([what, n]) => [what, n * (transports ? stopped ?? transports : 1)])) as ConvoyGift;
     const got = transports && (stopped ?? transports) >= transports ? sum(each, all) : each;
     const nothingStopped = !!transports && stopped === 0, around = nothingStopped ? 0 : uncovers, slow = nothingStopped ? undefined : slows, told = nothingStopped ? [] : placesToTell(this, tells);
     if (around) for (const h of this.hexes) if (hexDistance(h, place) <= around) this.explore(h);
     for (const p of told) this.explore(p);
     if (slow) state.slowed = { moves: slow.moves, until: state.turn + slow.turns };
-    const came = { ...this.give({ ...got, alarm: kind.alarm }, beaten), ...(around ? { uncovered: true } : {}), ...(told.length ? { told: { name: place.name, marked: told.length, gone: !holds } } : {}), ...(slow && slow.moves < this.ark.moves ? { slowed: { ...slow } } : {}), ...(transports ? { convoy: { stopped: stopped ?? transports, of: transports } } : {}) };
+    const given = this.give({ ...got, alarm: kind.alarm }, beaten), calmed = nothingStopped ? 0 : Math.min(calms, state.alarm);
+    this.alert(-calmed);
+    const came = { ...given, ...(calmed ? { calmed } : {}), ...(around ? { uncovered: true } : {}), ...(told.length ? { told: { name: place.name, marked: told.length, gone: !holds } } : {}), ...(slow && slow.moves < this.ark.moves ? { slowed: { ...slow } } : {}), ...(transports ? { convoy: { stopped: stopped ?? transports, of: transports } } : {}) };
     if (kind.alarm) this.spot();
     if (holds && !nothingStopped) place.held = true; else this.remove(place);
     return came;
@@ -827,8 +831,8 @@ export class Campaign {
     return this.state.blueprints.includes(id) ? null : { id, has: this.state.scans?.[id] ?? 0, needs: this.rules.blueprints.scans };
   }
 
-  /** The alarm rises. */
-  private alert(by: number): void { this.state.alarm = Math.min(this.rules.alarm.max, this.state.alarm + by); }
+  /** The alarm rises, or falls. */
+  private alert(by: number): void { this.state.alarm = clamp(Math.round((this.state.alarm + by) * 1000) / 1000, 0, this.rules.alarm.max); } // (ten times 0.3 is a little less than 3, which would show as 2)
   /** The Dominion knows where the ark is now. */
   private spot(): void { this.state.trail = this.state.spotted = this.state.ark; }
 
@@ -1506,7 +1510,7 @@ export class Campaign {
     delete state.stuck;
     const { left, next, extra = 0 } = this.probes;
     if (state.probes && left - extra < this.ark.probes && state.turn >= next) state.probes = { ...state.probes, left: left + 1, next: state.turn + probes.every };
-    if (calms) state.alarm = Math.max(0, state.alarm - calms);
+    if (calms) this.alert(-calms);
     const odd = hasOdd(this);
     if (!calms) this.alert(this.refits.reduce((n, r) => n * (r.alarm ?? 1), this.rules.alarm.eachTurn));
     const came = nextTurn(this);

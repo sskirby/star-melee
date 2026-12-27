@@ -148,7 +148,7 @@ test('a campaign by mouse: set off, move over the map, build a ship, fly a battl
   expect(await page.evaluate(() => { const c = window.kirbyMelee.campaign.run!; return c.state.fleet.map((f) => c.shortOf(f)); })).toEqual([0, 0, 0, 0]);
 
   await page.evaluate(() => {
-    const g = window.kirbyMelee, c = g.campaign.run!, { row, col } = c.state.places.find((p) => c.kindOf(p).look === 'planet')!;
+    const g = window.kirbyMelee, c = g.campaign.run!, { row, col } = c.state.places.filter((p) => c.kindOf(p).look === 'planet').sort((p, q) => q.col - p.col)[0]; // (far enough along for all its guards to fight at once)
     c.state.ark = { row, col };
     c.state.seen.push(row * c.rules.map.width + col);
     c.state.places = c.state.places.filter((p) => !c.kindOf(p).moves); // (nobody comes by)

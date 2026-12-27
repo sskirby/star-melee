@@ -1524,6 +1524,7 @@ test('a duel for a place that neither ship comes home from has still won it, and
 
 test('a beast\'s nest: one beast for two things to fight it for, and its strength is told from afar', async () => {
   const { p, c } = await withRare(), nest = c.state.places.find((x) => c.kindOf(x).look === 'nest')!;
+  c.state.terrain = []; // (no ambush)
   c.uncover(nest);
   p.game.campaign.pointAt(nest);
   assert.deepEqual([guardsOf(c, nest), factOf(c, nest)!.text], [['hive_kraken'], '1 ship']);
@@ -1544,6 +1545,8 @@ test('what an option at a place says about slowing the ark, uncovering the map a
   const { p, c } = await withRare(), place = c.state.places.find((x) => c.kindOf(x).look === 'refugees')!, kind = c.kindOf(place), [, base] = c.kindOf(c.state.places.find((x) => c.kindOf(x).look === 'nest')!).options;
   const says = (...options: CampaignOption[]) => { kind.options = options; place.guards = options.map((o) => (o.guards ? ['iron_swarm'] : [])); return options.map((o, i) => optionText(c, place, o, i)); };
   assert.deepEqual(says({ name: '', slows: { moves: 0, turns: 2 } }, { name: '', slows: { moves: 9, turns: 2 } }), ['but the ark goes nowhere for 2 turns', '']);
+  for (const p of c.state.places) c.uncover(p);
+  assert.deepEqual(says({ name: '', tells: 2 }, { name: '', tells: 2, calms: 2.5 }), ['they know of nothing that you don\'t', '2.5 off the alarm']);
   const { same: _, ...guards } = base.guards!, convoy = { transports: 3 };
   assert.deepEqual(says({ name: '', guards: { ...guards, convoy }, gives: { crew: 5 }, uncovers: 2 }), ['5 crew for each of the 3 transports that you stop and a look at everything within 2 hexes, escorted by 1 ship']);
   // An ambush is as uncertain for an option with the same guards, and no fact gives it away.

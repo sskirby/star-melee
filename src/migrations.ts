@@ -504,6 +504,11 @@ export const MIGRATIONS: Migration[] = [
     note: 'the campaign\'s ark can have escape pods for its aces',
     run: (m) => m.transform('config/campaign.json', 'refits', (refits) => (!Array.isArray(refits) || refits.some((r) => isObj(r) && r.id === PODS.id) ? refits : [...refits, PODS])),
   },
+  {
+    note: 'the campaign has relay stations, which lower the alarm, in place of one derelict and one field of wrecks',
+    run: (m) => m.transform('config/campaign.json', 'places', (places) => (!Array.isArray(places) || places.some((p) => isObj(p) && p.id === RELAY.id) ? places
+      : [...places.map((p) => (isObj(p) && (p.id === 'derelict' || p.id === 'wrecks') && p.count === 2 ? { ...p, count: 1 } : p)), RELAY])), // (there is no room for more places)
+  },
 ];
 
 export const CONFIG_VERSION = 1 + MIGRATIONS.length;
@@ -894,6 +899,15 @@ const COLD_START: Json = {
   ],
   gives: { metal: 60 },
   failed: 'The ship never got to jump.',
+};
+
+/** For migration 44: relay stations, as they came. */
+const RELAY: { [key: string]: Json } = {
+  id: 'relay', look: 'relay', names: ['Red Whisper', 'Long Voice', 'Night Caller', 'Tall Tale', 'Loud Mast'], count: 2, where: [0.2, 0.85],
+  fromAfar: 'A mast on a platform, with red lights that never stop blinking. Who is it talking to?',
+  description: 'A relay station: every report about you goes through here. Knock it out, and the alarm falls. It won\'t bring back a flagship that has left home.',
+  options: [{ name: 'Knock it out', guards: { ships: [1, 2], score: [14, 20], skill: 'normal', hazards: 'low' }, calms: 3 }],
+  alarm: 0,
 };
 
 /** For migration 43: escape pods, as they came. */

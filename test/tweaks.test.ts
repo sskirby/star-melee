@@ -540,7 +540,7 @@ test('migration 20: tweaked places of the campaign get stations to hold, and twe
   const from = (s: object, had = list.filter((q) => q.id !== 'shower-season')) => ({ [file]: { places: [s], quests: { list: had } } }) as unknown as Parameters<typeof migrateTweaks>[0];
   const run = (tweaks: ReturnType<typeof from>) => {
     const now = migrateTweaks(tweaks, 19).files[file] as unknown as { places: typeof places; quests: { list: typeof list } };
-    return { ...now, places: now.places.filter((p) => !['convoy', 'kraken', 'tug'].includes(p.id) && !p.rare && !p.lastBattle), quests: { list: now.quests.list.filter((q) => !['egg', 'improbable-cargo', 'tow-job', 'tournament', 'ghost-signal'].includes(q.id)) } }; // (those are of later migrations)
+    return { ...now, places: now.places.filter((p) => !['convoy', 'kraken', 'tug', 'relay'].includes(p.id) && !p.rare && !p.lastBattle), quests: { list: now.quests.list.filter((q) => !['egg', 'improbable-cargo', 'tow-job', 'tournament', 'ghost-signal'].includes(q.id)) } }; // (those are of later migrations)
   };
   const now = run(from(old));
   assert.deepEqual(now, { places: [{ ...asFirst(station), count: 2 }], quests: { list: [...list.filter((q) => q.id !== 'shower-season'), asFirst(list.find((q) => q.id === 'shower-season'))] } });
@@ -946,6 +946,16 @@ test('migration 43: a tweaked list of the ark\'s parts gets the escape pods', as
   const migrated = (list: object[]) => migrateTweaks({ [file]: { refits: list as Json[] } }, 42).files;
   assert.deepEqual(migrated(others), { [file]: { refits: [...others, pods] } });
   assert.deepEqual(migrated([{ ...pods, metal: 1 }]), { [file]: { refits: [{ ...pods, metal: 1 }] } });
+});
+
+test('migration 44: tweaked places of the campaign get the relay stations, which take the place of a derelict and some wrecks', async () => {
+  const file = 'config/campaign.json', { places } = (await loadConfig(fsRead)).campaign, relay = places.find((p) => p.id === 'relay')!;
+  const migrated = (list: object[]) => migrateTweaks({ [file]: { places: list as Json[] } }, 43).files[file] as unknown as { places: typeof places };
+  const before = places.filter((p) => p !== relay).map((p) => (['derelict', 'wrecks'].includes(p.id) ? { ...p, count: 2 } : p)), now = migrated(before).places;
+  assert.deepEqual([...now].sort((a, b) => a.id.localeCompare(b.id)), [...places].sort((a, b) => a.id.localeCompare(b.id)));
+  const own = places.filter((p) => p.id === 'wrecks').map((p) => ({ ...p, count: 5 }));
+  assert.deepEqual(migrated(own).places, [...own, relay], 'a number of the player\'s own stays');
+  assert.deepEqual(migrated([{ ...relay, count: 1 }, ...before]).places, [{ ...relay, count: 1 }, ...before]);
 });
 
 test('keys saved as a tweak become the player\'s own, as they were, but not from someone else\'s file', () => {

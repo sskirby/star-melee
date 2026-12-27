@@ -219,16 +219,16 @@ function contradictions({ game, net, teams, gauntlet, campaign, ships }: Config)
   campaign.places.forEach((p, i) => p.options.forEach((option, k) => {
     if (!option.market) return;
     const say = (field: string, message: string) => problems.push({ where: `config/campaign.json: places[${i}].options[${k}].${field}`, message, harmless: true });
-    for (const field of ['guards', 'gives', 'uncovers', 'tells', 'trades', 'slows', 'holds', 'quest'] as const) if (option[field]) say(field, 'does nothing beside a market, which is always open');
+    for (const field of ['guards', 'gives', 'uncovers', 'calms', 'tells', 'trades', 'slows', 'holds', 'quest'] as const) if (option[field]) say(field, 'does nothing beside a market, which is always open');
     if (p.options.findIndex((o) => o.market) < k) say('market', 'does nothing, as the place has a market already');
   }));
   campaign.places.forEach((p, i) => {
     const say = (k: number, field: string, message: string) => problems.push({ where: `config/campaign.json: places[${i}].options[${k}].${field}`, message, harmless: true });
     const duel = captainsOption(p);
-    p.options.forEach(({ guards, trades, tells, holds, gives, uncovers, slows, quest, market }, k) => {
+    p.options.forEach(({ guards, trades, tells, holds, gives, uncovers, calms, slows, quest, market }, k) => {
       if (market) return;
       if (guards?.joins && duel !== k) say(k, 'guards.joins', duel < 0 ? 'needs a place without `moves`, `duel` and one ship ([1, 1]), and no `chance`, `same`, `holdOut`, `tug` or `convoy`, or it does nothing' : 'does nothing, as the place has a captain already');
-      if ((trades || duel === k) && (tells || holds || gives || uncovers || slows || quest)) say(k, trades ? 'trades' : 'guards.joins', 'leaves no room for anything else that the option does');
+      if ((trades || duel === k) && (tells || holds || gives || uncovers || calms || slows || quest)) say(k, trades ? 'trades' : 'guards.joins', 'leaves no room for anything else that the option does');
       if (trades && (guards || duel < 0)) say(k, 'trades', guards ? 'does nothing with guards' : 'does nothing without a captain: a duel with `joins` among the options');
       if (guards?.lends && !isTrial(p, k)) say(k, 'guards.lends', 'needs a place without `moves`, `duel` and one ship ([1, 1]), and no `holds`, `chance`, `same`, `joins`, `multiply`, `platforms`, `ambush`, `holdOut`, `tug` or `convoy`, or it does nothing');
       if (tells && quest) say(k, 'tells', 'does nothing beside a quest');

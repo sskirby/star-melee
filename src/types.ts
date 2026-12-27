@@ -754,6 +754,8 @@ export interface CampaignOption {
   gives?: PlaceGift;
   /** Hexes around the place. */
   uncovers?: Count;
+  /** How much the alarm falls. */
+  calms?: Positive;
   /** Places. */
   tells?: Count;
   trades?: boolean;
@@ -932,7 +934,7 @@ export interface CampaignHelp {
 }
 
 /** How a place looks on the map. */
-export type PlaceLook = 'planet' | 'mine' | 'derelict' | 'wrecks' | 'station' | 'call' | 'patrol' | 'convoy' | 'gate' | 'shipyard' | 'listeningPost' | 'refugees' | 'nest' | 'market' | 'rival' | 'vault';
+export type PlaceLook = 'planet' | 'mine' | 'derelict' | 'wrecks' | 'station' | 'call' | 'patrol' | 'convoy' | 'gate' | 'shipyard' | 'listeningPost' | 'relay' | 'refugees' | 'nest' | 'market' | 'rival' | 'vault';
 
 /** A kind of place on the campaign's map. */
 export interface CampaignPlace {
