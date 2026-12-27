@@ -780,6 +780,7 @@ test('after the matchmaking server was lost and found again, Enter moves the hos
   alone(p, 1.1);
   p.press('Enter');
   assert.equal(p.text('online-status'), 'Waiting for your opponent to join...');
+  assert.equal(p.text('room-code'), 'TEST');
 });
 
 test('the fight stays on the host\'s screen, standing still, whatever keys were meant for something else', async () => {
@@ -951,6 +952,14 @@ test('the box closes by itself once the match goes on, and Esc has paused nothin
   const { p, r } = await leaveBox();
   r.runUntil(() => !p.shows('btn-wait-leave'), 'the match goes on');
   assert.deepEqual([p.game.onlinePaused, p.game.online!.lock!.request], [false, null]);
+});
+
+test('after the box has closed by itself, Esc opens it again the next time the match stands still', async () => {
+  const { p, r } = await leaveBox();
+  r.runUntil(() => !p.shows('btn-wait-leave'), 'the match goes on');
+  alone(p, 1.5);
+  p.press('Escape');
+  assert.equal(p.shows('btn-wait-leave'), true);
 });
 
 test('the keys pick "Leave online game" in that box, which goes to the menu', async () => {

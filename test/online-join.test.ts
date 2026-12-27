@@ -512,6 +512,17 @@ test('the next guest\'s connection closing is passed on to its session', async (
   link.close();
 });
 
+test('a connection closing is passed on while the matchmaking server is lost', async () => {
+  const { link, got, listen, peer, second } = await seatPassedOn();
+  listen('second');
+  got.length = 0;
+  peer.drop();
+  second.close();
+  await tick();
+  assert.deepEqual(got, ['second closed']);
+  link.close();
+});
+
 test('a seat freed while the matchmaking server is lost is taken once the server is back', async () => {
   const { link, peer, begun, knock, first } = await hostWithGuest();
   peer.drop();

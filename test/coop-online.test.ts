@@ -986,6 +986,11 @@ for (const [me, seat] of (['host', 'guest'] as const).entries()) {
     assert.ok(p.text('announcer').includes('picked'), p.text('announcer'));
   });
 
+  test(`the ${seat} can still leave the run after picking`, async () => {
+    const { p } = await picked();
+    assert.equal(p.text('btn-between-quit'), 'Leave online game (hold Esc)');
+  });
+
   test(`the next fight begins in step for the ${seat} once the other picks too`, async () => {
     const { p, r } = await picked();
     (me ? r.host : r.guest).coop.choose(them, 0);
@@ -1103,6 +1108,56 @@ async function playsAlone() {
   p.tick(5);
   return lost;
 }
+test('a guest whose host is lost is told that the run waits, and that the game tries to get back', async () => {
+  const { p } = await guestLosesHost();
+  assert.equal(p.text('stopped'), 'The run waitsLost the connection to Ann. Trying to get back to them...Carry on with a computer wingman (Enter)End the run (Esc)');
+  p.assertSays('announcer', 'The run waits. Lost the connection to Ann.');
+});
+
+test('a guest who cannot get back into the run is told so', async () => {
+  const { p } = await gaveUpGettingBack();
+  p.assertSays('stopped', 'Lost the connection to Ann. Could not get back into the fight.');
+});
+
+test('Enter has a guest who lost their host play on alone', async () => {
+  const { p, game } = await playsAlone();
+  assert.ok(!p.shows('stopped'));
+  assert.equal(game.state, 'playing');
+});
+
+for (const key of ['KeyW', 'KeyI']) {
+  test(`a guest playing on alone flies their ship with ${key}`, async () => {
+    const { p, game } = await playsAlone();
+    p.down(key);
+    p.tick(2);
+    assert.equal(game.world!.ships[1].thrusting, true);
+  });
+}
+
+/** ...whose player then looks at another window. */
+async function looksAway() {
+  const lost = await playsAlone();
+  lost.p.blur();
+  return lost;
+}
+
+test('a run played alone pauses when its player looks away, as a run at home does', async () => {
+  const { game } = await looksAway();
+  assert.equal(game.state, 'paused');
+});
+
+test('the pause of a run played alone offers to end the run, and tells of no connection', async () => {
+  const { p } = await looksAway();
+  p.assertSays('pause', 'End the run');
+  assert.ok(!p.shows('net-info'));
+});
+
+test('Esc resumes a run played alone', async () => {
+  const { p, game } = await looksAway();
+  p.press('Escape');
+  assert.equal(game.state, 'playing');
+});
+
 test('a run played alone to its end says whose connection was lost, offers no rematch, and is left with Esc', async () => {
   const { p, game } = await playsAlone();
   p.strike(0, 1);

@@ -364,6 +364,7 @@ test('with both held keys down, the primary goes first, and only it is paid for'
 
 test('the held secondary takes hold again once the primary\'s key is let go', () => {
   const { step } = beamAndWeb();
+  step('secondary');
   step('primary', 'secondary');
   assert.equal(step('secondary').ran, web);
 });

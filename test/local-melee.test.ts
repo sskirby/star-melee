@@ -318,15 +318,20 @@ test('a rematch of a melee has the same teams', async () => {
   assert.deepEqual(game.world!.fleets.map((f) => f.map((s) => s.id).join()), teams);
 });
 
-// Who wins is named by their seat, whoever has been in the seats before.
-for (const { after, seating, lost, says } of [
-  { after: 'two computers and player 1', seating: [], lost: [0, 1], says: 'Computer 3 wins!' },
-  { after: 'player 2 joined', seating: ['add'], lost: [0, 2, 3], says: 'Player 2 wins!' },
-  { after: 'player 2 came and went', seating: ['add', 'remove'], lost: [0, 2], says: 'Computer 2 wins!' },
+// Who wins is named by their seat, whoever sat there in an earlier fight.
+for (const { after, earlier, since, lost, says } of [
+  { after: 'a fight that player 1 won', earlier: [], since: [], lost: [0, 1], says: 'Computer 3 wins!' },
+  { after: 'a fight before player 2 joined', earlier: [], since: ['add'], lost: [0, 2, 3], says: 'Player 2 wins!' },
+  { after: 'a fight before player 2 left', earlier: ['add'], since: ['remove'], lost: [0, 2], says: 'Computer 2 wins!' },
 ]) {
-  test(`with ${after}, the result says "${says}"`, async () => {
+  test(`after ${after}, the result says "${says}"`, async () => {
     const { p, game } = await melee();
-    for (const change of seating) change === 'add' ? game.addSeat('player 2') : game.removeSeat(1);
+    const change = (seating: string[]) => { for (const one of seating) one === 'add' ? game.addSeat('player 2') : game.removeSeat(1); };
+    change(earlier);
+    game.startMatch({ seed: 3 });
+    lose(p, ...game.crowd.map((_, i) => i).slice(1));
+    game.showMenu();
+    change(since);
     game.startMatch({ seed: 3 });
     lose(p, ...lost);
     assert.ok(p.text('over').includes(says), p.text('over'));

@@ -1171,6 +1171,28 @@ test('a duel\'s result that comes between two duels is ignored, and noted', asyn
   assert.deepEqual([...r.guest.online!.odd], ['duel']);
 });
 
+/** A duel\'s result came between the two duels, and the second was fought after it. */
+async function foughtAfterStray() {
+  const battle = await firstDuelWon(), { r } = battle;
+  hearOfDuel(r, 1);
+  for (const g of [r.host, r.guest]) g.online!.sendNextReady();
+  r.settle();
+  finishDuel(r, 1, 2);
+  return battle;
+}
+
+test('after a duel\'s result came between two duels, the next one is fought and its result counts', async () => {
+  const { r } = await foughtAfterStray();
+  assert.deepEqual(states(r), ['over', 'over', 'over']);
+  for (const g of r.all((g) => g)) assert.equal(g.teamBattle.match!.duels.length, 2);
+});
+
+test('a battle with a stray result between its duels can be played again', async () => {
+  const { r } = await foughtAfterStray();
+  r.ready();
+  assert.deepEqual(states(r), ['playing', 'playing', 'playing']);
+});
+
 test('a duel\'s result that comes once the battle is over is ignored, and noted', async () => {
   const { r } = await battleWon();
   hearOfDuel(r, 2);
