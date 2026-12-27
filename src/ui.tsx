@@ -724,8 +724,8 @@ function Online({ g }: GameProps) {
               <Button type="submit">Join</Button>
             </form>
           </div>)}
-      <p id="online-status" className={cx('m-0 min-h-5 max-w-[520px] shrink-0 text-center select-text phone:max-w-[600px] phone:text-sm', u.error ? 'text-error' : 'opacity-85')}>{u.status}</p>
-      {watchersNote(g) && <p id="room-watchers" className="m-0 opacity-80 phone:text-sm">{watchersNote(g)}</p>}
+      <p id="online-status" className={cx('m-0 min-h-5 max-w-[520px] shrink-0 text-center select-text phone:max-w-[600px] phone:text-xs', u.error ? 'text-error' : 'opacity-85')}>{u.status}</p>
+      {watchersNote(g) && <p id="room-watchers" className="m-0 opacity-80 phone:text-xs">{watchersNote(g)}</p>}
       <Button id="btn-online-cancel" onClick={leaveBy(() => g.leaveOnline())}>Cancel <Shortcut g={g}>Esc</Shortcut></Button>
       {typing && <div className="h-full shrink-0" />}
     </Overlay>);
