@@ -40,6 +40,7 @@ test('a campaign by mouse: set off, move over the map, build a ship, fly a battl
   await page.locator('#map-aim-off').click();
   await page.locator('#map-move').click();
   expect(await ark()).toEqual(to);
+  await page.evaluate(() => { const g = window.kirbyMelee, run = g.campaign.run!; run.state.moved = run.ark.moves; g.render(); }); // (all its moves, so that a click is enough)
   await page.locator('#map-end').click();
   // The button that was clicked doesn't take the Space that is meant for the map, and nothing scrolls by it: not the map either,
   // which Tab goes to where it is larger than its room.

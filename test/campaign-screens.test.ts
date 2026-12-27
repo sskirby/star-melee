@@ -48,6 +48,17 @@ function arkAt(p: BareGame, c: Campaign, look: string): Place {
   p.game.render();
   return place;
 }
+/** The ark has used up its moves for the turn. */
+function haveMoved(p: BareGame, c: Campaign): void {
+  c.state.moved = c.ark.moves;
+  p.game.render();
+}
+/** Hold Enter for as long as it takes to end a turn that the ark could still use. */
+function holdEnter(p: BareGame): void {
+  p.down('Enter');
+  p.tick(70);
+  p.up('Enter');
+}
 /** Go on with other rules and ships, as after a tweak on the menu. */
 function play(p: BareGame, { game, ships, teams, gauntlet, campaign: rules }: Config): void {
   p.game.ownConfig = { game, ships, teams, gauntlet, campaign: rules };
@@ -267,8 +278,31 @@ test('the cursor stops at the edge of the map', async () => {
   assert.equal(p.game.campaign.cursor.col, 0);
 });
 
-test('Enter ends the turn where there is nothing to do', async () => {
+test('while the ark can still move, the turn asks for Enter to be held', async () => {
   const { p, c } = await campaign();
+  assert.equal(p.text('map-end'), 'End turn (hold Enter)');
+  p.press('Enter');
+  assert.equal(c.state.turn, 1);
+});
+
+test('an ark that is kept where it is has no moves to hold Enter for', async () => {
+  const { p, c } = await campaign();
+  c.state.stuck = true;
+  p.game.render();
+  assert.equal(p.text('map-end'), 'End turn (Enter)');
+});
+
+test('a second press of Enter ends no other turn, as the ark can move again', async () => {
+  const { p, c } = await campaign();
+  haveMoved(p, c);
+  p.press('Enter');
+  p.press('Enter');
+  assert.equal(c.state.turn, 2);
+});
+
+test('Enter ends the turn once the ark has moved and there is nothing to do', async () => {
+  const { p, c } = await campaign();
+  haveMoved(p, c);
   assert.equal(p.buttons('map-panel')[0], 'End turn (Enter)');
   p.press('Enter');
   assert.equal(c.state.turn, 2);
@@ -281,18 +315,18 @@ test('Space does not end a turn in which there is nothing to do', async () => {
   assert.equal(c.state.turn, 1);
 });
 
-test('Enter ends the turn also when the ark could move to the cursor, and leaves it where it is', async () => {
+test('holding Enter ends the turn also when the ark could move to the cursor, and leaves it where it is', async () => {
   const { p, c } = await campaign(), ark = { ...c.state.ark };
   p.press('KeyD');
-  assert.deepEqual(p.buttons('map-panel').slice(0, 2), ['Move here (Space)', 'End turn (Enter)']);
-  p.press('Enter');
+  assert.deepEqual(p.buttons('map-panel').slice(0, 2), ['Move here (Space)', 'End turn (hold Enter)']);
+  holdEnter(p);
   assert.deepEqual([c.state.turn, c.state.ark], [2, ark]);
 });
 
 test('however often Space is pressed it moves the ark, and ends no turn', async () => {
   const { p, c } = await campaign(), { col } = c.state.ark;
   p.press('KeyD');
-  p.press('Enter');
+  holdEnter(p);
   c.state.places = [];
   p.press('KeyD');
   p.press('Space');
@@ -487,14 +521,14 @@ test('while a battle waits there is no turn to end, held or not', async () => {
   assert.equal(p.game.holdButton('endTurn'), false);
 });
 
-test('a way through a black hole is no work that is left to do', async () => {
+test('a way through a black hole is a move that is left to make', async () => {
   const { p, c } = await campaign(), hole = c.terrain.find((t) => c.terrainOf(t).leads)!;
   c.state.ark = { ...hole.hexes[0] };
   c.state.places = [];
   p.game.campaign.mapCursor = null;
   p.game.render();
   assertStarts(p, 'map-through', 'Go back through');
-  assert.equal(p.text('map-end'), 'End turn (Enter)');
+  assert.equal(p.text('map-end'), 'End turn (hold Enter)');
 });
 
 /** A campaign with these controls changed. */
@@ -1439,7 +1473,8 @@ test('the list of quests says what to do next, and how long is left', async () =
 });
 
 test('once a quest is taken on, the ark can go on', async () => {
-  const { p } = await smuggling();
+  const { p, c } = await smuggling();
+  haveMoved(p, c);
   assert.equal(p.text('map-end'), 'End turn (Enter)');
 });
 
@@ -2108,7 +2143,7 @@ test('with two quests already, a call says that the ark can take on no more', as
   const { p, c } = await campaign(), call = arkAt(p, c, 'call'), quest = { step: 0, at: { row: 0, col: 0 }, until: 9 };
   call.quest = { id: 'lifeboat' };
   c.state.quests = [{ ...quest, id: 'smugglers-run' }, { ...quest, id: 'old-friends', ship: 'mire_leech' }];
-  p.game.render();
+  haveMoved(p, c);
   p.assertSays('campaign', 'You have 2 quests already');
   assert.equal(p.text('map-end'), 'End turn (Enter)');
 });
@@ -2116,7 +2151,7 @@ test('with two quests already, a call says that the ark can take on no more', as
 test('a call that is over says that nobody is calling any more', async () => {
   const { p, c } = await campaign(), call = arkAt(p, c, 'call');
   delete call.quest;
-  p.game.render();
+  haveMoved(p, c);
   p.assertSays('hex-info', 'Nobody is calling any more');
   assert.equal(p.text('map-end'), 'End turn (Enter)');
 });
@@ -2644,7 +2679,7 @@ async function caughtByAPatrol() {
   c.state.places = [patrol];
   c.kindOf(patrol).options[0].guards!.chance = 0.5; // (as a mod may have it: they are here now)
   p.game.campaign.pointAt({ row: 0, col: 12 }); // (whatever the player was looking at)
-  p.press('Enter');
+  holdEnter(p);
   return { p, c, patrol };
 }
 

@@ -96,14 +96,6 @@ test('on a computer, the second click of a double one is only for what was there
     await setOff(page, { row: 4, col: 7 }); // (with three ships again, for the steps below)
   });
 
-  await test.step('"End turn", which is then for the next turn: only one ends', async () => {
-    const turn = () => page.evaluate(() => window.kirbyMelee.campaign.run!.state.turn), now = await turn();
-    await page.evaluate(() => window.kirbyMelee.campaign.pointAt(window.kirbyMelee.campaign.run!.state.ark));
-    await later(page, 1000);
-    await page.locator('#map-end').dblclick();
-    expect(await turn()).toBe(now + 1);
-  });
-
   await test.step('"Move here", where "End turn" comes up: the turn goes on', async () => {
     await page.evaluate(() => window.kirbyMelee.campaign.run!.endTurn());
     const turn = () => page.evaluate(() => window.kirbyMelee.campaign.run!.state.turn), now = await turn();
