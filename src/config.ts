@@ -180,14 +180,15 @@ function unknownHulls(files: string[], ships: ShipConfig[]): Problem[] {
 
 const POWER_UP_MULTIPLIERS = ['damageMultiplier', 'regenMultiplier', 'thrustMultiplier', 'maxSpeedMultiplier', 'turnMultiplier'] as const satisfies (keyof PowerUpKind)[];
 
-/** Settings that are fine on their own but not together, which a schema can't say. None stops the game. */
+/** Settings that are fine on their own but not together, which a schema can't say. (The two ends of a range are checked by its type: checkValue.) None stops the game. */
 function contradictions({ game, net, teams, gauntlet, campaign, ships }: Config): Problem[] {
   const { asteroids, centralBody, powerUps, variety } = game;
   const { list } = campaign.quests;
-  const pairs: [file: string, low: string, high: string, range: readonly (number | undefined)[] | undefined][] = [
+  const pairs: [file: string, low: string, high: string, range: [number, number]][] = [
     ['config/game.json', 'asteroids.minRadius', 'asteroids.maxRadius', [asteroids.minRadius, asteroids.maxRadius]],
     ['config/game.json', 'match.gate.openSeconds', 'match.gate.waitSeconds', [game.match.gate.openSeconds, game.match.gate.waitSeconds]],
     ['config/game.json', 'render.camera.minViewHeight', 'render.camera.maxViewHeight', [game.render.camera.minViewHeight, game.render.camera.maxViewHeight]],
+    ['config/campaign.json', 'enemyWing.two', 'enemyWing.three', [campaign.enemyWing.two, campaign.enemyWing.three]],
     ['config/campaign.json', 'ambushes.warning', 'ambushes.after', [campaign.ambushes.warning, campaign.ambushes.after]],
     ['config/teams.json', 'minBudget', 'maxBudget', [teams.minBudget, teams.maxBudget]],
     ['config/teams.json', 'minBudget', 'defaultBudget', [teams.minBudget, teams.defaultBudget]],
@@ -195,35 +196,8 @@ function contradictions({ game, net, teams, gauntlet, campaign, ships }: Config)
     ['config/teams.json', 'minBudget', 'meleeBudget', [teams.minBudget, teams.meleeBudget]],
     ['config/teams.json', 'meleeBudget', 'maxBudget', [teams.meleeBudget, teams.maxBudget]],
     ['config/net.json', 'minInputDelayMs', 'maxInputDelayMs', [net.minInputDelayMs, net.maxInputDelayMs]],
-    ...gauntlet.fights.map(({ score }, i): (typeof pairs)[number] => ['config/gauntlet.json', `fights[${i}].score[0]`, `fights[${i}].score[1]`, score]),
-    ...([['speed', campaign.wards.rocks.speed], ['radius', campaign.wards.rocks.radius], ['boulders.radius', campaign.wards.rocks.boulders.radius]] as const).map(([at, range]): (typeof pairs)[number] => ['config/campaign.json', `wards.rocks.${at}[0]`, `wards.rocks.${at}[1]`, range]),
-    ['config/campaign.json', 'flagship.escorts.setting.storm.boulders.radius[0]', 'flagship.escorts.setting.storm.boulders.radius[1]', campaign.flagship.escorts.setting?.storm?.boulders.radius],
-    ['config/campaign.json', 'flagship.escorts.score[0]', 'flagship.escorts.score[1]', campaign.flagship.escorts.score],
-    ...campaign.places.flatMap(({ where, options, lastBattle }, i): (typeof pairs) => [
-      ['config/campaign.json', `places[${i}].where[0]`, `places[${i}].where[1]`, where],
-      ['config/campaign.json', `places[${i}].lastBattle.rebels.score[0]`, `places[${i}].lastBattle.rebels.score[1]`, lastBattle?.rebels?.score],
-      ...options.map(({ guards }, k): (typeof pairs)[number] => ['config/campaign.json', `places[${i}].options[${k}].guards.score[0]`, `places[${i}].options[${k}].guards.score[1]`, guards?.score]),
-      ...options.map(({ guards }, k): (typeof pairs)[number] => ['config/campaign.json', `places[${i}].options[${k}].guards.setting.storm.boulders.radius[0]`, `places[${i}].options[${k}].guards.setting.storm.boulders.radius[1]`, guards?.setting?.storm?.boulders.radius]),
-    ]),
-    ...campaign.terrain.map(({ where }, i): (typeof pairs)[number] => ['config/campaign.json', `terrain[${i}].where[0]`, `terrain[${i}].where[1]`, where]),
-    ...list.flatMap(({ score, steps }, i): (typeof pairs) => ([
-      ['score', score],
-      ...steps.flatMap(({ go, track, fight }, n) => [[`steps[${n}].go.distance`, go?.distance], [`steps[${n}].track.distance`, track?.distance], [`steps[${n}].fight.guards.score`, fight?.guards.score], [`steps[${n}].fight.guards.setting.storm.boulders.radius`, fight?.guards.setting?.storm?.boulders.radius], ...(fight?.rounds ?? []).map(({ score }, k) => [`steps[${n}].fight.rounds[${k}].score`, score] as const)] as const),
-    ] as const).map(([field, range]) => ['config/campaign.json', `quests.list[${i}].${field}[0]`, `quests.list[${i}].${field}[1]`, range])),
-    ...([
-      ['asteroids.count', asteroids.count],
-      ['asteroids.layouts.belt.radius', asteroids.layouts.belt?.radius],
-      ['asteroids.layouts.belt.orbitalFraction', asteroids.layouts.belt?.orbitalFraction],
-      ['asteroids.layouts.shower.speed', asteroids.layouts.shower?.speed],
-      ['centralBody.solarFlares.interval', centralBody.solarFlares?.interval],
-      ['centralBody.ionJets.interval', centralBody.ionJets?.interval],
-      ['powerUps.firstInterval', powerUps.firstInterval],
-      ['powerUps.interval', powerUps.interval],
-      ['powerUps.orbitRadii', powerUps.orbitRadii],
-      ['variety.centralBodyRadiusMultiplier', variety.centralBodyRadiusMultiplier],
-    ] as const).map(([field, range]): [string, string, string, typeof range] => ['config/game.json', `${field}[0]`, `${field}[1]`, range]),
   ];
-  const problems: Problem[] = pairs.flatMap(([file, low, high, range]) => (range && range[0]! > range[1]!
+  const problems: Problem[] = pairs.flatMap(([file, low, high, range]) => (range[0] > range[1]
     ? [{ where: `${file}: ${low}`, message: `(${range[0]}) must not be more than ${high} (${range[1]})`, harmless: true }] : []));
   const ids = gauntlet.upgrades.map((u) => u.id);
   problems.push(...ids.flatMap((id, i): Problem[] => (ids.indexOf(id) < i
@@ -275,6 +249,9 @@ function contradictions({ game, net, teams, gauntlet, campaign, ships }: Config)
   const refits = campaign.refits.map((r) => r.id);
   problems.push(...refits.flatMap((id, i): Problem[] => (refits.indexOf(id) < i
     ? [{ where: `config/campaign.json: refits[${i}].id`, message: `is the same as refits[${refits.indexOf(id)}].id, which is then the only one of them`, harmless: true }] : [])));
+  campaign.refits.forEach(({ after = [] }, i) => after.forEach((id, k) => {
+    if (!refits.includes(id)) problems.push({ where: `config/campaign.json: refits[${i}].after[${k}]`, message: `is "${id}", which is not the id of one of the refits`, harmless: true });
+  }));
   const { by } = campaign.raids, raiders = campaign.places.find((p) => p.id === by);
   if (!raiders?.moves || !raiders.options.some((o) => o.guards)) problems.push({ where: 'config/campaign.json: raids.by', message: `is "${by}", which is not a place with moves and guards, so no raiders come`, harmless: true });
   campaign.improvements.forEach(({ id }, i) => {

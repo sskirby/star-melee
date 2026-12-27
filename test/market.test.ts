@@ -245,6 +245,7 @@ async function atMarket(): Promise<{ p: BareGame; c: Campaign }> {
   const c = p.game.campaign.run!, place = c.state.places.find((x) => x.kind === 'market')!, beside = c.freeHexes.find((h) => h.row === place.row && Math.abs(h.col - place.col) === 1)!;
   c.state.ark = beside;
   c.state.terrain = [];
+  c.state.metal = 40;
   p.game.campaign.onMap((x) => x.move({ row: place.row, col: place.col }));
   return { p, c };
 }

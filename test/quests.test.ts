@@ -1175,3 +1175,52 @@ test('two things that came at once are added up', () => {
   assert.deepEqual(both({ ...nothing(), metal: 1, crew: 2, blueprints: ['a'], lost: ['x'], offer: true, joined: ['j'] }, { ...nothing(), metal: 3, crew: 4, blueprints: ['b'], joined: ['k'] }),
     { metal: 4, crew: 6, blueprints: ['a', 'b'], lost: ['x'], offer: true, joined: ['j', 'k'] });
 });
+
+const waiting = () => [{ name: 'Plan B', wins: 4 }];
+const told = (o: Outcome | null | undefined) => outcomeText(o!, (id) => ships.find((s) => s.id === id), shipped.quests.list);
+
+test('an ace who waits leaves the ship of a tournament alone until it is home, and the player is told of the ship they get', () => {
+  const at = entered(), { c, q } = at;
+  c.state.fleet = [c.state.fleet[0]];
+  c.state.waiting = waiting();
+  round(at, 6);
+  assert.deepEqual([q.entered!.name, c.state.waiting], [undefined, waiting()]);
+  round(at, 6);
+  const came = round(at, 6);
+  assert.deepEqual([came.boarded, c.state.waiting], [undefined, waiting()], 'it has won three itself by then, and is an ace');
+  assert.equal(c.state.fleet[0].wins, 3);
+});
+
+test('an ace who waits gets the ship that a quest gives', () => {
+  const c = start(), call = callOf(c);
+  c.state.wrecked = ['iron_swarm'];
+  c.state.ark = c.state.from = { row: call.row, col: call.col };
+  call.quest = { id: 'old-friends', ship: 'iron_swarm' };
+  c.act(0);
+  const [q] = c.state.quests!;
+  c.state.fleet = c.state.fleet.slice(0, 1).map((s) => ({ ...s, name: 'Last Word', wins: 3 }));
+  c.state.waiting = waiting();
+  go({ c, q });
+  assert.ok(c.fightFor(q));
+  const came = c.settle([[5], c.battle!.teamFleets[1].map(() => 0)], 1);
+  assert.deepEqual([came.boarded, c.state.fleet.map((s) => s.name), c.state.waiting], [[{ id: 'iron_swarm', name: 'Plan B' }], ['Last Word', 'Plan B'], undefined]);
+  assert.match(told(came), /Plan B flies the Iron Swarm now\./);
+});
+
+test('what came of two things tells of the pods of both', () => {
+  const [a, b] = ['A', 'B'].map((name) => ({ ...nothing(), gotOut: [name], boarded: [{ id: 'iron_swarm', name }] }));
+  const all = both(a, b)!;
+  assert.deepEqual([all.gotOut, all.boarded!.map((s) => s.name)], [['A', 'B'], ['A', 'B']]);
+});
+
+test('an ace who waits gets the ship that comes home from a quest, and the news of the turn says so', () => {
+  const c = start(), [first] = c.state.fleet;
+  c.state.fleet = [{ ...first, name: 'Last Word', wins: 3 }];
+  c.state.waiting = waiting();
+  const card = shipped.quests.list.find((q) => q.steps.some((s) => s.lend))!;
+  c.state.quests = [{ id: card.id, step: card.steps.findIndex((s) => s.lend), at: { row: 0, col: 0 }, until: 20, lent: { id: 'starwing_brawler', crew: 9, wins: 2, back: c.state.turn + 1 } }];
+  const news = c.endTurn();
+  assert.ok(news && news.came);
+  assert.match(told(news.came), /Plan B flies the Starwing Brawler now\./);
+  assert.deepEqual(c.state.fleet.map((s) => [s.name, s.wins]), [['Last Word', 3], ['Plan B', 4]]);
+});

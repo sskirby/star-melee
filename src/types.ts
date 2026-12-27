@@ -53,12 +53,19 @@ export type WholeNumber = number;
  */
 export type PositiveWhole = number;
 
+// A type whose name ends in Range is a list of two, and the checker points out one the wrong way round (src/schema.ts).
 /** [min, max] */
 export type Range = [number, number];
 /** [min, max] */
 export type NonNegativeRange = [NonNegative, NonNegative];
 /** [min, max] */
+export type PositiveRange = [Positive, Positive];
+/** [min, max] */
 export type CountRange = [Count, Count];
+/** [at the one end, at the other]: either may be the greater. */
+export type CountEnds = [Count, Count];
+/** [at the one end, at the other]: either may be the greater. */
+export type PositiveEnds = [Positive, Positive];
 
 /** The ways a match's asteroids can be laid out (config `asteroids.layouts`). */
 export type AsteroidLayout = 'belt' | 'shower';
@@ -100,7 +107,7 @@ export interface StormConfig {
      */
     share: NonNegative;
     /** How big one is, at random in this range. */
-    radius: [Positive, Positive];
+    radius: PositiveRange;
   };
 }
 
@@ -351,7 +358,7 @@ export interface GameConfig {
     layouts: AsteroidLayouts;
   };
   variety: {
-    centralBodyRadiusMultiplier: [Positive, Positive];
+    centralBodyRadiusMultiplier: PositiveRange;
     /**
      * @minimum -10
      * @maximum 10
@@ -672,7 +679,7 @@ export interface CampaignGuards {
    */
   chance?: number;
   /** How many there are: near where the ark starts, and near the flagship. */
-  ships: CountRange;
+  ships: CountEnds;
   /** The balance scores they may have. */
   score: NonNegativeRange;
   /**
@@ -821,14 +828,14 @@ export interface WardConfig {
   damagePerRadius: NonNegative;
   rocks: {
     first: NonNegative;
-    every: [Positive, Positive];
+    every: PositiveEnds;
     away: Positive;
     speed: NonNegativeRange;
     radius: NonNegativeRange;
     boulders: {
       /** @maximum 1 */
       share: NonNegative;
-      radius: [Positive, Positive];
+      radius: PositiveRange;
     };
   };
   color: Color;
@@ -1118,13 +1125,18 @@ export interface CampaignRefit {
   description: string;
   metal: NonNegative;
   rare?: boolean;
-  adds?: { moves?: Count; sight?: Count; signals?: Count; docks?: Count; probes?: Count; metal?: Count };
+  /** @minItems 1 */
+  after?: string[];
+  adds?: { moves?: Count; sight?: Count; signals?: Count; docks?: Count; probes?: Count; metal?: Count; wing?: Count; calls?: Count };
+  help?: 'crate' | 'volley' | 'reserve';
   /** @minimum 0 @maximum 1 */
   alarm?: number;
   unseen?: Count;
   soonerAces?: Count;
   /** @minimum 0 @maximum 1 */
   saves?: number;
+  /** @minimum 0 @maximum 1 */
+  pods?: number;
 }
 
 /** config/campaign.json. */
@@ -1153,6 +1165,12 @@ export interface CampaignConfig {
   };
   /** @asType integer @minimum 1 @maximum 3 */
   wing: number;
+  enemyWing: {
+    /** @minimum 0 @maximum 1 */
+    two: number;
+    /** @minimum 0 @maximum 1 */
+    three: number;
+  };
   countdown: NonNegative;
   retreat: WayOutConfig;
   alarm: { max: Positive; eachTurn: NonNegative };
@@ -1201,6 +1219,7 @@ export interface CampaignConfig {
   aces: {
     /** @asType integer @minimum 1 */
     wins: number;
+    ranks: Count[];
     /** @asType integer @minimum 1 @maximum 6 */
     choices: number;
     /** @minItems 1 */

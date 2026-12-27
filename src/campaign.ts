@@ -30,7 +30,8 @@ import { drawTerrain, drifted, isSolid, terrainFits, type BattleSetting, type Te
 import type { HazardLevel } from './hazard-level.ts';
 import type { Ship, World } from './sim.ts';
 import type { Skill } from './skill.ts';
-import type { CampaignHelp, CampaignConfig, CampaignGift, CampaignGoods, CampaignGuards, CampaignOption, CampaignPlace, CampaignRefit, CampaignTerrain, ConvoyGift, FittedShip, GauntletUpgrade, ShipConfig, WayOutConfig } from './types.ts';
+import type { ArkHelp } from './ark-help.ts';
+import type { CampaignConfig, CampaignGift, CampaignGoods, CampaignGuards, CampaignOption, CampaignPlace, CampaignRefit, CampaignTerrain, ConvoyGift, FittedShip, GauntletUpgrade, ShipConfig, WayOutConfig } from './types.ts';
 
 /** A ship of the ark's fleet, with the crew it has left. */
 export interface FleetShip {
@@ -41,8 +42,13 @@ export interface FleetShip {
   /** An ace has a name, and an improvement of its own: `perks` are those it can still choose from. */
   name?: string;
   perk?: string;
+  /** The perks it got for more wins, after that first one. */
+  more?: string[];
   perks?: string[];
 }
+/** An ace who has no ship: all that is theirs and not the ship's. */
+export type Pilot = Omit<FleetShip, 'id' | 'crew'>;
+const pilotOf = ({ id: _, crew: __, ...pilot }: FleetShip): Pilot => pilot;
 
 /** A place on the map. */
 export interface Place extends Hex {
@@ -100,6 +106,12 @@ export interface CampaignState {
   busy?: boolean;
   /** What makes the ark better (rules.refits, by id). */
   refits?: string[];
+  /** It began with one ship in battle and without the ark's help, which are bought. A campaign from before that has been given them all (`parseCampaign`). */
+  grows?: boolean;
+  /** Two players fly the battles (left out for one, or the crew). Kept, so that a battle under way is the same after the page is loaded again. */
+  pilots?: 2;
+  /** Aces who got home without their ship, and wait for another. */
+  waiting?: Pilot[];
   /** Rare ones that it has the plans of. */
   plans?: string[];
   /** It goes no more than this many hexes a turn, up to and with this turn. */
@@ -175,8 +187,8 @@ export interface CampaignBattle {
   ward?: WardPlan;
   /** The battle is won by lasting this long. */
   holdOut?: HoldOut;
-  /** The ark can help, once. Not in a duel of a quest's. */
-  help?: CampaignHelp;
+  /** The ark can help, if it has any of the parts for that. Not in a duel of a quest's. */
+  help?: ArkHelp;
 }
 
 /** A ship (id) that can't be built yet, how many scans of it there are and how many it needs. */
@@ -211,6 +223,9 @@ export interface Outcome {
   /** Ships that are aces now, by their names, and aces that were lost. */
   aces?: Ace[];
   gone?: string[];
+  /** The names of aces who got out of a ship that was lost, and aces who waited and have a ship now. */
+  gotOut?: string[];
+  boarded?: Ace[];
   /** The ark swung past a star: how many more hexes it can go. */
   swung?: number;
   /** What lies around the place is uncovered. */
@@ -245,7 +260,7 @@ export interface Outcome {
 
 /** A part of the ark: what it is called, and what it does. */
 type Found = Pick<CampaignRefit, 'name' | 'description'>;
-export interface Ace { id: string; name: string }
+export interface Ace { id: string; name: string; /** It was one already, and has another perk to choose for so many wins. */ wins?: number }
 
 /** What the Dominion did at the end of a turn, as far as the player can know. */
 export interface DominionNews {
@@ -280,10 +295,13 @@ const PATROL_SEED = 0x9a7;
 const STORM_SEED = 0x51d;
 /** The same for the names and perks of aces. */
 const ACE_SEED = 0x3ace;
+const POD_SEED = 0x90d5;
 /** The same for rare parts of the ark. */
 const REFIT_SEED = 0x4ef1;
 /** The same for the rebels. */
 const REBEL_SEED = 0x7eb;
+/** The most ships of a side that fight at the same time. */
+const MOST_LAUNCHES = 3;
 /** The least number of hexes that a patrol goes before it turns. */
 const PATROL_LEG = 3;
 
@@ -296,6 +314,9 @@ export class Campaign {
   readonly improvements: readonly Improvement[];
   /** All that a ship of its own can get, as an ace. */
   readonly perks: readonly GauntletUpgrade[];
+  /** How many players fly the battles to come: each has a ship in it from the start, whatever launch bays there are. */
+  get pilots(): number { return this.state.pilots ?? 1; }
+  set pilots(n: number) { if (n === 2) this.state.pilots = 2; else delete this.state.pilots; }
 
   /** Go on with a campaign from its state. `upgrades`: the gauntlet's, which blueprints can get. */
   constructor(rules: CampaignConfig, ships: readonly ShipConfig[], state: CampaignState, upgrades: readonly GauntletUpgrade[] = []) {
@@ -321,7 +342,7 @@ export class Campaign {
     for (let again = 0; again < redraws && crowded(places); again++) places = drawPlaces(rules, ships, ark, flagship, rng);
     const campaign = new Campaign(rules, ships, {
       version: 1, seed: seed >>> 0, width, turn: 1, metal: rules.start.metal, crew: rules.start.crew, alarm: 0,
-      ark, from: ark, moved: 0, acted: false,
+      ark, from: ark, moved: 0, acted: false, grows: true,
       fleet: fleet.map(({ id, crew }) => ({ id, crew })), blueprints: [...new Set(fleet.map((s) => s.id))],
       seen: [], noticed: [], places, flagship,
       escorts: drawGuards(rules.flagship.escorts, rng(), rules, ships, rng), battle: null, battles: 0, over: null,
@@ -349,7 +370,7 @@ export class Campaign {
   isKnown(place: Place): boolean { return !!place.visited || place.held || sameHex(place, this.state.ark); }
   /** What the ark can do, with all that makes it better. */
   get ark(): Required<NonNullable<CampaignRefit['adds']>> {
-    const { ark, probes } = this.rules, all = { moves: ark.moves, sight: ark.sight, signals: ark.signals, docks: ark.docks, probes: probes.carried, metal: ark.eachTurn.metal };
+    const { ark, probes, wing } = this.rules, all = { moves: ark.moves, sight: ark.sight, signals: ark.signals, docks: ark.docks, probes: probes.carried, metal: ark.eachTurn.metal, wing, calls: 1 };
     for (const { adds = {} } of this.refits) for (const k of Object.keys(all) as (keyof typeof all)[]) all[k] += adds[k] ?? 0;
     return all;
   }
@@ -359,14 +380,26 @@ export class Campaign {
   get refits(): CampaignRefit[] { return this.parts.filter((r) => this.state.refits?.includes(r.id)); }
   /** Is there a rare part that the ark doesn't have? */
   get hasPartsToFind(): boolean { return this.parts.some((r) => r.rare && !this.refits.includes(r)); }
-  /** What the player can see in the list: all but rare ones that nobody has found. */
-  get knownRefits(): CampaignRefit[] { return this.parts.filter((r) => !r.rare || this.refits.includes(r) || this.state.plans?.includes(r.id)); }
+  /** What the player can see in the list: all but rare ones that nobody has found, those that need another first, and launch bays that would be one too many. */
+  get knownRefits(): CampaignRefit[] { return this.parts.filter((r) => this.refits.includes(r) || (!(r.adds?.wing && this.ark.wing >= MOST_LAUNCHES) && (!r.rare || this.state.plans?.includes(r.id)) && (!r.after || r.after.some((id) => this.refits.some((one) => one.id === id))))); }
+  /** How many ships of the fleet fight at the same time. */
+  get launches(): number { return clamp(Math.max(this.ark.wing, this.pilots), 1, MOST_LAUNCHES); }
+  /** How many ships the enemies have in a battle at this hex at a time. */
+  enemyLaunches({ col }: Hex): number {
+    const { map: { width }, enemyWing: { two, three } } = this.rules, across = col / (width - 1);
+    return across >= three ? MOST_LAUNCHES : across >= two ? 2 : 1;
+  }
+  /** What the ark can do in a battle, if it has the parts for anything. */
+  private get help(): ArkHelp | undefined {
+    const kinds = [...new Set(this.refits.flatMap((r) => r.help ?? []))];
+    return kinds.length ? { ...this.rules.help, kinds, calls: this.ark.calls } : undefined;
+  }
   /** Is this quest (id) under way, or could somebody still call for it? */
   private mayCome(id: string): boolean {
     return questsOf(this).some((q) => q.id === id) || (!this.state.called?.includes(id) && this.state.places.some((p) => (p.quest ? p.quest.id === id : this.kindOf(p).options.some((o) => o.quest))));
   }
   /** Is there a place on the map, or a quest that isn't over, that has rare parts? */
-  get hasRareParts(): boolean { return this.parts.some((r) => !this.knownRefits.includes(r)) && [...this.state.places.filter((p) => !p.held).flatMap((p) => this.kindOf(p).options), ...this.rules.quests.list.filter(({ id }) => this.mayCome(id)).flatMap((q) => [q, ...q.steps.flatMap((s) => s.choose ?? [])])]
+  get hasRareParts(): boolean { return this.parts.some((r) => r.rare && !this.knownRefits.includes(r)) && [...this.state.places.filter((p) => !p.held).flatMap((p) => this.kindOf(p).options), ...this.rules.quests.list.filter(({ id }) => this.mayCome(id)).flatMap((q) => [q, ...q.steps.flatMap((s) => s.choose ?? [])])]
       .some((from) => [from.gives, 'guards' in from ? from.guards?.convoy?.all : undefined].some((g) => g?.refits || g?.plans) || ('market' in from && [...from.market!.shop.goods, ...from.market!.deals].some((lot) => lot.gives.refit)));
   }
   canRefit(id: string): boolean {
@@ -882,7 +915,7 @@ export class Campaign {
     // (The battle for a planet is round a planet, not whatever is in the middle elsewhere, unless there is a star beside it. So is one to protect a ship: a star's flares would hide what is marked.)
     const { regen = 1, hazards: level = hazards, ambush: inWait = false, ...setting } = { ...(protects || (at && this.kindOf(at.place).look === 'planet') ? { body: 'planet' as const } : {}), ...arena, ...this.setting, ...odd.setting };
     const changes = [...(regen === 1 ? [] : [{ regen }]), ...(odd.multiply ? [odd.multiply] : [])], changed = (s: FittedShip) => changes.reduce(upgraded, s), teamFleets = [mine, theirs].map((ships) => ships.map(changed));
-    const sides = teamFleets.flatMap((ships, side) => ships.slice(0, this.rules.wing).map(() => side));
+    const sides = teamFleets.flatMap((ships, side) => ships.slice(0, side ? (battle === 'flagship' ? MOST_LAUNCHES : this.enemyLaunches(this.state.ark)) : this.launches).map(() => side));
     // (One twist at a time: what the place itself has comes before the ambush that the terrain makes of a battle.)
     const waits = ambush ?? (inWait && !!at && !duel && !platforms && !mines), { ambushes } = this.rules;
     // (One kind of late arrival at most: the first ships of whoever comes one by one, or of an ambush.)
@@ -890,7 +923,8 @@ export class Campaign {
     const arrival = (place: number) => (lasts ? { arrives: lasts.first + lasts.every * place } : ambushed ? { arrives: ambushes.after } : {});
     const places = placesInTeam(sides), rebels = battle === 'flagship' ? this.shipsOf(this.rebels).map(changed) : [];
     const seats: CampaignBattle['seats'] = teamSeats(teamFleets, sides).map((seat, i) => ({ ...seat, ...(seat.side ? { skill, ...arrival(places[i]) } : { skill: 'normal' }) }));
-    if (mine.length > this.rules.wing) seats.push({ ship: teamFleets[0][this.rules.wing], side: 0, skill: 'normal', empty: true });
+    const help = fight?.fly || duel ? undefined : this.help;
+    if (help?.kinds!.includes('reserve')) for (const ship of teamFleets[0].slice(this.launches, this.launches + help.calls!)) seats.push({ ship, side: 0, skill: 'normal', empty: true });
     const { crew: share = 1, skill: theirSkill = 'normal' } = this.changes.find((c) => c.rebels)?.rebels ?? {};
     seats.push(...rebels.map((s, i) => ({ ship: { ...s, aboard: Math.ceil(s.crew * share) }, side: 0, skill: theirSkill, joins: PHASES - rebels.length + i + 1 }))); // (with fewer left, they come later)
     return {
@@ -903,7 +937,7 @@ export class Campaign {
       ...(protects ? { ward: { side: 0, spec: this.rules.wards, look: lookOf(this.ships.find((s) => s.id === this.rules.wards.ship) ?? this.ships[0]) } } : {}),
       ...(ambushed ? { ambush: { side: 1, spec: ambushes } } : {}),
       // (Nobody leaves a duel with a captain, as its loser goes over to the winner, nor a trial, where nothing is at stake.)
-      ...(at && (this.captainFought(at) || this.isTrial(at.place, at.option)) ? {} : { wayOut: this.rules.retreat }), ...(fight?.fly || duel ? {} : { help: this.rules.help }),
+      ...(at && (this.captainFought(at) || this.isTrial(at.place, at.option)) ? {} : { wayOut: this.rules.retreat }), ...(help ? { help } : {}),
     };
   }
 
@@ -925,7 +959,10 @@ export class Campaign {
   }
 
   /** The battle is over, with this much crew left in each ship of both sides (`crewLeft`), after this many of ours came in (`flewIn`). `held`: ours lasted, or the convoy is through, whoever of theirs is left. `stopped`: how many of its transports ours have stopped. `rebels`: those who are left (ids). `taken`: the others have towed the wreck away. Returns what came of it. */
-  settle([ours, theirs]: readonly (readonly number[])[], flew = this.rules.wing, held = false, stopped = 0, rebels = this.rebels, taken = false): Outcome {
+  settle(crew: readonly (readonly number[])[], flew = this.launches, held = false, stopped = 0, rebels = this.rebels, taken = false): Outcome {
+    return both(this.settled(crew, flew, held, stopped, rebels, taken), this.board())!; // (once all that came of it is in the fleet)
+  }
+  private settled([ours, theirs]: readonly (readonly number[])[], flew: number, held: boolean, stopped: number, rebels: string[], taken: boolean): Outcome {
     const { state } = this, cause = state.battle;
     if (!cause) throw new Error('There is no battle to settle.');
     const quest = this.questOf(cause);
@@ -987,7 +1024,7 @@ export class Campaign {
    * The fleet after a battle, with this much crew left in its first ships, of which this many came in. Returns those lost (ids),
    * people who came aboard the ark, and what else there is to tell.
    */
-  private comeHome(crew: readonly number[], flew: number, won: boolean): Pick<Outcome, 'lost' | 'saved' | 'aces' | 'gone'> & { rescued: number } {
+  private comeHome(crew: readonly number[], flew: number, won: boolean): Pick<Outcome, 'lost' | 'saved' | 'aces' | 'gone' | 'gotOut'> & { rescued: number } {
     const { state } = this, flown = state.fleet.slice(0, crew.length), sunk = flown.filter((_, i) => !(crew[i] > 0)), lost = sunk.map((s) => s.id);
     // (Crew that a ship took from others and has no place for go to the ark.)
     const full = flown.map((s) => this.builtAs(s).crew), rescued = full.reduce((sum, most, i) => sum + Math.max(0, crew[i] - most), 0);
@@ -998,8 +1035,26 @@ export class Campaign {
     state.crew += rescued + saved;
     if (lost.length) (state.wrecked ??= []).push(...lost);
     if (won) for (const s of fought) s.wins = (s.wins ?? 0) + 1;
-    const aces = this.honourAll(), gone = sunk.flatMap((s) => s.name ?? []);
-    return { lost, rescued, ...(saved ? { saved } : {}), ...(aces.length ? { aces } : {}), ...(gone.length ? { gone } : {}) };
+    const pods = this.refits.reduce((sum, r) => sum + (r.pods ?? 0), 0), out = sunk.filter((s) => s.name && this.rngFor(POD_SEED + state.battles * 7 + flown.indexOf(s))() < pods);
+    if (out.length) (state.waiting ??= []).push(...out.map(pilotOf));
+    const aces = this.honourAll(), gone = sunk.flatMap((s) => (out.includes(s) ? [] : s.name ?? [])), gotOut = out.map((s) => s.name!);
+    return { lost, rescued, ...(saved ? { saved } : {}), ...(aces.length ? { aces } : {}), ...(gone.length ? { gone } : {}), ...(gotOut.length ? { gotOut } : {}) };
+  }
+
+  /** Aces without a ship each take over one of the fleet that has no ace, those with the fewest wins first. (Crew for their bunks come from the ark, as for any ship that is short, and those without a bunk go there.) */
+  board(): Outcome | null {
+    const { state } = this, free = state.over ? [] : state.fleet.filter((s) => !s.name).sort((a, b) => (a.wins ?? 0) - (b.wins ?? 0)).slice(0, state.waiting?.length ?? 0);
+    for (const ship of free) {
+      delete ship.wins;
+      Object.assign(ship, state.waiting!.shift());
+      // (Those that were still to choose from were for another ship.)
+      if (ship.perks) this.offerPerks(ship);
+      const over = Math.max(0, ship.crew - this.builtAs(ship).crew);
+      ship.crew -= over;
+      state.crew += over;
+    }
+    if (!state.waiting?.length) delete state.waiting;
+    return free.length ? { ...nothing(), boarded: free.map(({ id, name }) => ({ id, name: name! })) } : null;
   }
 
   /** Every ship there is of the ark's: the fleet, and those that are away for a quest. */
@@ -1008,17 +1063,31 @@ export class Campaign {
   /** How many battles a ship has to win to be an ace. */
   get winsForAce(): number { return Math.max(1, this.refits.reduce((n, r) => n - (r.soonerAces ?? 0), this.rules.aces.wins)); }
   /** Also those that are lent, or have had enough wins since a tweak or a part asks for fewer. */
-  private honourAll(): Ace[] { return this.allShips.filter((s) => !s.name && (s.wins ?? 0) >= this.winsForAce).map((s) => this.honour(s)); }
+  private honourAll(): Ace[] {
+    return this.allShips.flatMap((s) => {
+      if (!s.name) return (s.wins ?? 0) >= this.winsForAce ? [this.honour(s)] : [];
+      return !s.perks && this.perksOf(s).length <= this.rules.aces.ranks.filter((n) => (s.wins ?? 0) >= n).length && this.offerPerks(s) ? [{ id: s.id, name: s.name, wins: s.wins }] : [];
+    });
+  }
+  /** At how many wins this ship gets its next perk, if it does. */
+  nextRank({ name, wins = 0 }: FleetShip): number | undefined { return name ? this.rules.aces.ranks.toSorted((a, b) => a - b).find((n) => n > wins) : this.winsForAce; }
 
   /** Make a ship an ace: it gets a name that no other has, and perks to choose one of. */
   private honour(ship: FleetShip): Ace {
-    const { names, choices } = this.rules.aces, taken = this.allShips.map((s) => s.name), rng = this.rngFor(ACE_SEED + this.state.battles * 7 + this.allShips.indexOf(ship));
-    const good = names.filter(Boolean), open = good.filter((n) => !taken.includes(n)), built = this.builtOf(ship.id);
+    const { names } = this.rules.aces, taken = [...this.allShips, ...this.state.waiting ?? []].map((s) => s.name), rng = this.aceRng(ship);
+    const good = names.filter(Boolean), open = good.filter((n) => !taken.includes(n));
     ship.name = shuffled(open.length ? open : good, rng)[0] ?? this.shipOf(ship.id)!.name;
-    // (Whatever its blueprint has of the same: a perk comes on top.)
-    const perks = shuffled(this.perks.filter((p) => suits(built, p)), rng).slice(0, choices);
-    if (perks.length) ship.perks = perks.map((p) => p.id);
+    this.offerPerks(ship, rng);
     return { id: ship.id, name: ship.name };
+  }
+  private aceRng(ship: FleetShip): Rng { return this.rngFor(ACE_SEED + this.state.battles * 7 + this.allShips.indexOf(ship)); }
+  /** A few perks that this ace hasn't, to choose one of. Returns whether there are any. */
+  private offerPerks(ship: FleetShip, rng: Rng = this.aceRng(ship)): boolean {
+    const built = this.builtOf(ship.id), has = this.perksOf(ship);
+    // (Whatever its blueprint has of the same: a perk comes on top.)
+    const perks = shuffled(this.perks.filter((p) => suits(built, p) && !has.includes(p)), rng).slice(0, this.rules.aces.choices);
+    if (perks.length) ship.perks = perks.map((p) => p.id); else delete ship.perks;
+    return !!perks.length;
   }
 
   /** The first ace that has a perk to choose, and what there is. */
@@ -1031,7 +1100,8 @@ export class Campaign {
   choosePerk(id: string): boolean {
     const { ship } = this.newAce ?? {};
     if (!ship?.perks!.includes(id)) return false;
-    this.rebuild([ship], () => { ship.perk = id; delete ship.perks; });
+    this.rebuild([ship], () => { if (ship.perk) (ship.more ??= []).push(id); else ship.perk = id; delete ship.perks; });
+    this.honourAll(); // (it may have won enough for two)
     return true;
   }
   /** Change what these ships are like. Crew for new bunks come with it, but for a ship between two rounds of a quest's, which nobody mends, and those that have no bunk any more go to the ark. */
@@ -1044,7 +1114,8 @@ export class Campaign {
       ship.crew = crew;
     }
   }
-  perkOf({ perk }: FleetShip): GauntletUpgrade | undefined { return this.perks.find((p) => p.id === perk); }
+  /** The perks of this ace, in the order it got them. */
+  perksOf({ perk, more = [] }: FleetShip): GauntletUpgrade[] { return [perk, ...more].flatMap((id) => this.perks.find((p) => p.id === id) ?? []); }
 
   /** The battle of a quest is over. It is won once all others are gone, if a ship that is borrowed for it, or that has more rounds to fly, is still there. Otherwise that was the quest. */
   private settleQuest(q: QuestState, ours: readonly number[], theirs: readonly number[], flew: number, held: boolean): Outcome {
@@ -1099,7 +1170,7 @@ export class Campaign {
   builtOf(id: string): FittedShip { return improved(this.shipOf(id)!, this.improvementsOf(id)); }
   /** A ship of the fleet as it is: an ace has its own name and perk. */
   builtAs(ship: FleetShip): FittedShip {
-    const perk = this.perkOf(ship), built = this.builtOf(ship.id), as = perk ? withUpgrade(built, perk) : built;
+    const built = this.builtOf(ship.id), as = this.perksOf(ship).filter((p) => suits(built, p)).reduce(withUpgrade, built); // (one from another ship may be nothing for this)
     return ship.name ? { ...as, name: ship.name } : as;
   }
   /** The ships that the ark can't build yet, with a balance score in this range. */
@@ -1107,7 +1178,7 @@ export class Campaign {
   private shipsOf(ids: readonly string[]): ShipConfig[] { return ids.flatMap((id) => this.shipOf(id) ?? []); }
 
   /** The ships that start in the next battle. */
-  get wing(): ShipConfig[] { return this.state.fleet.slice(0, this.rules.wing).map((s) => this.builtAs(s)); }
+  get wing(): ShipConfig[] { return this.state.fleet.slice(0, this.launches).map((s) => this.builtAs(s)); }
 
   /** What building a ship takes: metal for its balance score, and a full crew, or as much of it as there is (`crewFor`). */
   costOf(id: string): Required<CampaignGoods> {
@@ -1440,7 +1511,7 @@ export class Campaign {
     if (!calms) this.alert(this.refits.reduce((n, r) => n * (r.alarm ?? 1), this.rules.alarm.eachTurn));
     const came = nextTurn(this);
     openStalls(this);
-    const news = this.dominionMoves(), all = both(came, news.came ?? null);
+    const news = this.dominionMoves(), all = both(both(came, news.came ?? null), this.board());
     if (state.battle && odd) state.odd = true; // (as the player was told)
     return { ...news, ...(all ? { came: all } : {}) };
   }
@@ -1550,6 +1621,11 @@ export function parseCampaign(text: string | null, rules: CampaignConfig, ships:
   const campaign = new Campaign(rules, ships, s, upgrades);
   // (A ship may have room for fewer than it had, after a tweak or in a newer release.)
   for (const ship of campaign.allShips) ship.crew = Math.min(ship.crew, campaign.builtAs(ship).crew);
+  // (A campaign from before launch bays and the ark's help were bought has them all.)
+  if (!s.grows) {
+    s.refits = [...new Set([...s.refits ?? [], ...rules.refits.filter((r) => r.help || r.adds?.wing).map((r) => r.id)])];
+    s.grows = true;
+  }
   campaign.tidy(); // (as a tweak may ask for fewer scans, or leave less room)
   return campaign;
 }
@@ -1565,7 +1641,7 @@ function fits(s: CampaignState, rules: CampaignConfig, ships: readonly ShipConfi
   const kind = (p: Place) => rules.places.find((k) => k.id === p.kind);
   const here = s.places.find((p) => sameHex(p, s.ark)), offered = [...improvementsOf(rules, upgrades, ships).map((i) => i.id), ...ships.map((ship) => signatureId(ship.id)) /* (a tweak may have left a ship without its own: the game does without) */], known = (ids: string[]) => ids.every((id) => offered.includes(id) || isGraft(id) /* (nor need the ship that it is from be there any more) */);
   const perks = perksOf(rules, upgrades).map((p) => p.id);
-  const aceFits = (f: FleetShip) => (f.wins === undefined || count(f.wins)) && (f.name === undefined || typeof f.name === 'string') && (f.perk === undefined || perks.includes(f.perk)) && (f.perks === undefined || (f.perks.length > 0 && f.perks.every((id) => perks.includes(id))));
+  const aceFits = (f: Pilot) => (f.wins === undefined || count(f.wins)) && (f.name === undefined || typeof f.name === 'string') && (f.perk === undefined || perks.includes(f.perk)) && (f.more === undefined || (!!f.perk && f.more.every((id) => perks.includes(id)))) && (f.perks === undefined || (f.perks.length > 0 && f.perks.every((id) => perks.includes(id))));
   const { quests = [] } = s, fleet = s.fleet.length > 0;
   const foughtFor = (id: string): boolean => {
     const q = quests.find((one) => one.id === id), fight = q && rules.quests.list.find((one) => one.id === id)!.steps[q.step].fight;
@@ -1575,7 +1651,7 @@ function fits(s: CampaignState, rules: CampaignConfig, ships: readonly ShipConfi
     ? fleet && s.places.some((p) => p.goal && sameHex(p, cause.caughtBy) && kind(p)?.moves && fightOf(p) >= 0)
     : !!here && !here.held && here.guards[cause.option]?.length > 0 && (fleet || (here.guards[cause.option].length === 1 && isTrial(kind(here)!, cause.option))));
   return s.version === 1 && s.width === width && [s.seed, s.turn, s.moved, s.battles].every(count) && [s.metal, s.crew, s.alarm].every(amount)
-    && typeof s.acted === 'boolean' && [undefined, true].includes(s.busy) && [undefined, true].includes(s.odd) && [s.ark, s.from, s.flagship].every(onMap)
+    && typeof s.acted === 'boolean' && [undefined, true].includes(s.busy) && [undefined, true].includes(s.grows) && [undefined, 2].includes(s.pilots) && (s.waiting ?? []).every((f) => !!f.name && aceFits(f)) && [undefined, true].includes(s.odd) && [s.ark, s.from, s.flagship].every(onMap)
     && shipIds(s.fleet.map((f) => f.id)) && s.fleet.every((f) => Number.isFinite(f.crew) && f.crew > 0)
     && [...s.fleet, ...quests.flatMap((q) => q.lent ?? q.entered ?? [])].every(aceFits) && partIds([...s.refits ?? [], ...s.plans ?? []])
     && shipIds(s.blueprints) && shipIds(s.escorts) && shipIds(s.rebels ?? [])

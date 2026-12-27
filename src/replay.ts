@@ -3,13 +3,13 @@
 // No DOM or three.js in here: Game (src/main.ts) shows a replay, on the result screen's behalf.
 
 import { AIPilot, type PilotMemory } from './ai.ts';
-import { sendHelp, type HelpKind } from './ark-help.ts';
+import { sendHelp, type ArkHelp, type HelpKind } from './ark-help.ts';
 import { packInput, unpackInput } from './net.ts';
 import { loadWorld, saveWorld, type WorldState } from './netstate.ts';
 import { World, type WorldOptions } from './sim.ts';
 import { callWayOut } from './sim/way-out.ts';
 import type { Seat } from './seats.ts';
-import type { CampaignHelp, GameConfig, Input } from './types.ts';
+import type { GameConfig, Input } from './types.ts';
 
 /** What a fight is built from, but for its seed. */
 export interface FightSetup {
@@ -17,7 +17,7 @@ export interface FightSetup {
   seats: Seat[];
   options: Omit<WorldOptions, 'seed'>;
   /** What the ark's help does, in a battle of the campaign. */
-  help?: CampaignHelp;
+  help?: ArkHelp;
 }
 
 /** The host plays at most a frame's steps past the end of a fight before it says how it ended (OnlineSession.step). */

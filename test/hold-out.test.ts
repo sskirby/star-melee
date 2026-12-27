@@ -17,7 +17,7 @@ import type { CampaignConfig, CampaignGuards } from '../src/types.ts';
 import { byId, calm, run, weightless, seated } from './arena.ts';
 import { openGame } from './bare-game.ts';
 import { worldOf } from './campaign-player.ts';
-import { readJson } from './helpers.ts';
+import { readJson, wellEquipped } from './helpers.ts';
 
 const { campaign, ships, game } = await loadConfig(readJson);
 const A = byId('iron_swarm'), B = byId('chrome_raider'), C = byId('talon_interceptor');
@@ -193,7 +193,7 @@ const station = campaign.places.find((p) => p.id === 'station')!, { holdOut } = 
 function there(guards: string[], over: Partial<CampaignGuards> = {}): Campaign {
   const rules: CampaignConfig = { ...structuredClone(campaign), terrain: [], places: [{ ...structuredClone(station), count: 1 }] };
   Object.assign(rules.places[0].options[0].guards!, over);
-  const c = Campaign.start(rules, ships, 1), [p] = c.state.places;
+  const c = wellEquipped(Campaign.start(rules, ships, 1)), [p] = c.state.places;
   c.state.ark = { row: p.row, col: p.col };
   p.visited = true;
   p.guards = [guards];
@@ -254,7 +254,7 @@ test('the clock counts down over the fight, and the result strikes out only the 
   const p = await openGame();
   p.game.setMode('campaign');
   p.game.campaign.startNew(2);
-  const c = p.game.campaign.run!, at = c.state.places.find((x) => x.kind === 'station')!;
+  const c = wellEquipped(p.game.campaign.run!), at = c.state.places.find((x) => x.kind === 'station')!;
   c.state.ark = { row: at.row, col: at.col };
   Object.assign(at, { visited: true, guards: [[A.id, B.id]] });
   p.game.campaign.onMap((x) => x.act(0));
@@ -280,7 +280,7 @@ async function shower(theirs: number) {
   const p = await openGame();
   p.game.setMode('campaign');
   p.game.campaign.startNew(2);
-  const { state } = p.game.campaign.run!, card = campaign.quests.list.find((q) => q.id === 'shower-season')!;
+  const { state } = wellEquipped(p.game.campaign.run!), card = campaign.quests.list.find((q) => q.id === 'shower-season')!;
   state.quests = [{ id: card.id, step: card.steps.findIndex((s) => s.fight), at: { ...state.ark }, until: 99, guards: Array(theirs).fill(A.id) }];
   p.game.campaign.onMap((c) => c.fightFor(c.state.quests![0]));
   p.game.startsIn = 0;

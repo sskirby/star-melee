@@ -53,8 +53,8 @@ adding to that file or writing a helper of your own.
 - **New way to play:** those two files, a `ModeId` (`src/modes/mode.ts`), the object in `MatchFlow` and its line in `picked`, and its line in `src/mode-screens.ts`. A tab of
   its own on the menu also takes a `Mode`, with its place in `MODES` and, if it is never online, in `isOnlineMode` (`src/modes.ts`). Online, also a `MatchMode`
   (`src/protocol.ts`) and what `beginMatch` (`src/online.ts`) does for it.
-- **Computer pilot:** `src/ai.ts`. Give a new threshold a named constant at the
-  top of the file.
+- **Computer pilot:** `src/ai.ts` for how it flies, `src/ai/<ability type>.ts` for when it uses each ability, and
+  `src/ai/threats.ts` for what it sees coming. Give a new threshold a named constant at the top of the file.
 - **Pilots written by others** (AI models): `pilots/README.md`. Their code only ever runs in the sandbox of `src/guest-pilot.ts`. What they
   see is in `src/pilot-view.ts`: a new kind of thing that a pilot should know of goes there and in `pilots/PILOTS.md`.
   The page where they fight (`arena.html`) is `src/arena-page.tsx`, apart from the game's own UI. Each deploy flies its fights.
@@ -62,8 +62,8 @@ adding to that file or writing a helper of your own.
   `Drawable`, `drawables` and `build` in `src/views/index.ts`. A new list on
   `World` also goes in `STATE_KEYS` and `hashWorld` (`src/netstate.ts`). Nothing
   fails if you forget: it isn't drawn, or online play loses it.
-- **Ability type:** the steps at the top of `src/abilities/index.ts`, and a case
-  in `want` (`src/ai.ts`), or the computer pilot never uses it.
+- **Ability type:** the steps at the top of `src/abilities/index.ts`, and a file
+  in `src/ai/`, listed in `rules.ts` there, or this doesn't type-check.
 - **Hull type:** a file in `src/hulls/`, registered in `src/hulls/index.ts` and `names.ts`,
   using the toolkit from `src/models.ts`, the parts in `src/hulls/parts.ts` and
   the curved shapes in `src/hulls/shapes.ts`. Look at it in
@@ -91,6 +91,8 @@ checked against, so the type is the check. Never edit a schema by hand.
 
 - **Numbers:** use `Positive`, `NonNegative` or `Count` (`src/types.ts`), or
   `@minimum`/`@maximum` in a comment on the field, where others break the game.
+- **A [min, max]:** `Range`, `NonNegativeRange`, `PositiveRange` or `CountRange`: one the wrong way round is then pointed out.
+  Two numbers of which either may be the greater: a type whose name ends in `Ends`.
 - **Defaults:** only the value in `config/`, never a copy in the code: a setting that a tweak or a mod leaves
   out is filled in from there (`fillIn`, `src/schema.ts`). For ships, in `src/config-defaults.ts` or the ability's file.
 - **Optional:** `?` only if leaving it out means something (no solar flares), or in the items of a list.
