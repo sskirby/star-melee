@@ -454,6 +454,7 @@ export interface GameConfig {
      * @minProperties 1
      */
     quality: { high?: QualityConfig; low?: QualityConfig };
+    batterySaver: { maxFramesPerSecond: Positive; maxPixelRatio: Positive };
     galaxyCount: Count;
     distantGalaxyCount: Count;
     /** None, or none with a colour in it: a sky without a nebula. */
@@ -751,6 +752,7 @@ export interface CampaignOption {
   name: string;
   guards?: PlaceGuards;
   gives?: PlaceGift;
+  left?: 'ace' | 'blueprint' | 'part' | 'scrap';
   /** Hexes around the place. */
   uncovers?: Count;
   /** How much the alarm falls. */
@@ -933,7 +935,7 @@ export interface CampaignHelp {
 }
 
 /** How a place looks on the map. */
-export type PlaceLook = 'planet' | 'mine' | 'derelict' | 'wrecks' | 'station' | 'call' | 'patrol' | 'convoy' | 'gate' | 'shipyard' | 'listeningPost' | 'relay' | 'refugees' | 'nest' | 'market' | 'rival' | 'vault';
+export type PlaceLook = 'planet' | 'mine' | 'derelict' | 'wrecks' | 'station' | 'call' | 'patrol' | 'convoy' | 'gate' | 'shipyard' | 'listeningPost' | 'relay' | 'refugees' | 'nest' | 'market' | 'rival' | 'vault' | 'lastArk';
 
 /** A kind of place on the campaign's map. */
 export interface CampaignPlace {
@@ -949,6 +951,8 @@ export interface CampaignPlace {
   count: Count;
   /** Only some maps have it (map.rare). */
   rare?: boolean;
+  /** The id of another place. */
+  insteadOf?: string;
   /**
    * How far from the ark's start to the flagship: 0 is the start, 1 the flagship.
    * @minItems 2
@@ -993,6 +997,14 @@ export interface CampaignFaction {
   /** @minItems 1 */
   homes: string[];
   ships: { small: ShipId[]; middle: ShipId[]; great: ShipId[] };
+}
+
+/** How much more than usual the ships of a size are worth in the campaign (src/factions.ts, `sized`). */
+export interface CampaignSize {
+  metal: Positive;
+  /** (What abilities cost isn't among them: a graft would bring its own.) */
+  multiply: Omit<UpgradeStats, 'abilityCost' | 'primaryCost'>;
+  dominion: ShipId[];
 }
 
 /** What lies between the places of the campaign's map (src/terrain.ts). */
@@ -1265,6 +1277,7 @@ export interface CampaignConfig {
   };
   quests: { carried: Count; oddities: CampaignOddity[]; list: CampaignQuest[] };
   dominion: ShipId[];
+  sizes: { middle: CampaignSize; great: CampaignSize };
   factions: {
     reach: Count;
     apart: Count;

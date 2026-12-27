@@ -8,7 +8,7 @@ import path from 'node:path';
 import worker, { type Health } from '../leaderboard/worker.ts';
 import * as exported from '../leaderboard/worker.ts';
 import { senderOf } from '../leaderboard/sender.ts';
-import { nameToShow } from '../leaderboard/names.ts';
+import { nameToShow } from '../src/rude-names.ts';
 import { check, prepare, readVerdicts, releaseProblem, remove, reportRuns, save, take, type Checked, type Query } from '../tools/leaderboard.ts';
 import { leaderboardDatabase } from './fakes/d1.ts';
 import { dayAt } from '../src/day.ts';
@@ -544,6 +544,7 @@ test('the timer asks no more once all are checked', async (t) => {
   const s = await oneWaits(t);
   s.github.latest = 'completed';
   await save(s.query, [passes(1)]);
+  await s.query('UPDATE runs SET judged = 1'); // (names that aren't start one too: test/leaderboard-names.test.ts)
   await s.timer();
   assert.equal(s.github.asked, 1);
 });
@@ -844,10 +845,15 @@ for (const [what, at, init, status] of [
   });
 }
 
+test('the word list has no lookbehind, which the game could not even start with on an older iPhone', () => {
+  assert.ok(!/\(\?<[=!]/.test(readFileSync(new URL('../src/rude-names.ts', import.meta.url), 'utf8')));
+});
+
 test('names are made fit to show, and rude ones are refused', () => {
   for (const name of ['Dickens', 'Essex', 'grape', 'Cassandra', 'Hancock', 'shiitake', 'Con', 'Niger', 'Poorna', 'Poornima', 'MC Rapper', 'Annal', 'Pennis', 'Kikelomo', 'Penistone', 'Pornchai', 'Ewan Kerr', 'Orbit Chief',
-    'Nikki Kelly', 'Open Issue', 'Ana L', 'Ace 5', 'J. R. R. Tolkien', '李雷', 'Zoë K']) assert.equal(nameToShow(name), name);
-  for (const name of ['FUCK', 'fuuuck', 'f.u.c.k', 'f u c k off', 'sh1t', 'big d1ck', 'fück', 'KKK', 'KKKK', 'assshole', 'niggger', 'Dicks', 'Cocks', 'cocksucker', 'Shits', 'Shitface', 'rapists', 'xXcuntXx']) assert.equal(nameToShow(name), null, name);
+    'Nikki Kelly', 'Open Issue', 'Ana L', 'Ace 5', 'J. R. R. Tolkien', '李雷', 'Zoë K',
+    'Scunthorpe', 'Snigger', 'Cockburn', 'Moby Dick', 'Pussy Cat', 'Scunthorpe1', 'Snigger!']) assert.equal(nameToShow(name), name);
+  for (const name of ['FUCK', 'fuuuck', 'f.u.c.k', 'f u c k off', 'sh1t', 'fück', 'KKK', 'KKKK', 'assshole', 'niggger', 'xXn1ggerXx', 'cocksucker', 'Shits', 'Shitface', 'rapists', 'xXcuntXx', 'fag', 'retards', 'pedo', 'sniggerfuck']) assert.equal(nameToShow(name), null, name);
   assert.equal(nameToShow('  a\u202eb\u200b\n c '), 'ab c');
   for (const nothing of ['', ' ', '\u200b', '\u3164', undefined, 5]) assert.equal(nameToShow(nothing), null);
 });

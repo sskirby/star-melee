@@ -448,6 +448,7 @@ for (const [what, tweak, says] of [
     `starts[1].id is "${wing.id}", which another start has, so this one is left out`, 'starts[1].refits[0] is "nothing", which is not the id of one of the refits', 'starts[1].ace needs a ship in ships');
   says('a start called "first", with a ship that is not in the list', { starts: [{ ...wing, id: 'first', ships: ['raft'] }] }, 'starts[0].id is "first", which another start has, so this one is left out', 'starts[0].ships[0] is "raft", which is not a ship in the ship list');
   says('escorts\' scores the wrong way round', { flagship: { escorts: { score: [9, 8] } } }, 'flagship.escorts.score[0] (9) must not be more than flagship.escorts.score[1] (8)');
+  says('a great ship that is not in the list', { sizes: { great: { dominion: ['raft'] } } }, 'sizes.great.dominion[0] is "raft", which is not a ship in the ship list');
   says('ships of the start, the Dominion and the flagship that are not in the list', { dominion: ['nobody'], start: { ships: ['somebody'] }, flagship: { ship: 'ghost' } },
     'start.ships[0] is "somebody", which is not a ship in the ship list',
     'dominion[0] is "nobody", which is not a ship in the ship list',
@@ -459,6 +460,14 @@ for (const [what, tweak, says] of [
   const [star, hole] = campaign.terrain, [, ...oneGate] = campaign.places;
   says('terrain the wrong way round, and two of one id', { terrain: [{ ...star, where: [1, 0] }, { ...hole, id: star.id }] }, 'terrain[0].where[0] (1) must not be more than terrain[0].where[1] (0)', 'terrain[1].id is the same as terrain[0].id, which is then used for both');
   says('drifting terrain that the ark cannot be in', { terrain: [{ ...hole, drifts: 1 }] }, 'terrain[0].drifts does nothing with blocks or leads: only what the ark can be in drifts');
+  const wreck = campaign.places.find((p) => p.insteadOf)!, wrecks = campaign.places.find((p) => p.id === wreck.insteadOf)!;
+  says('a place that stands in for one that there is not', { places: [a, b, raiders, { ...wreck, insteadOf: 'nowhere' }] }, 'places[3].insteadOf is "nowhere", which is not a place that every map has and that is no homeworld, so this one never comes');
+  for (const [what, change] of [['may be on no map', { count: 0 }], ['is rare', { rare: true }], ['is a homeworld', { homeworld: true }]] as const) {
+    says(`a place that stands in for one that ${what}`, { places: [a, b, raiders, { ...wrecks, ...change }, wreck] }, 'places[4].insteadOf is "wrecks", which is not a place that every map has and that is no homeworld, so this one never comes');
+  }
+  says('more than one of a place that stands in for another', { places: [a, b, raiders, wrecks, { ...wreck, count: 2 }] }, 'places[4].count does nothing beside insteadOf, as there is one wreck at most');
+  says('two places that stand in for the same one', { places: [a, b, raiders, wrecks, wreck, { ...wreck, id: 'another' }] }, 'places[5].insteadOf does nothing, as another place has it already');
+  says('an option for what a last ark left, at a place without one', { places: [{ ...a, options: [{ ...option, left: 'ace' }] }, b, raiders] }, 'places[0].options[0].left does nothing at a place without insteadOf, so the option is never there');
   says('a gate with one end', { places: oneGate }, 'places have 1 with `gate`, and a gate has two ends');
   const [part] = campaign.refits;
   says('a refit twice', { starts: [], refits: [part, part] }, `refits[1].id is the same as refits[0].id, which is then the only one of them`);

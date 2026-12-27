@@ -279,6 +279,17 @@ test('high detail that was set by hand counts on a phone too', async () => {
   assert.equal((await nextVisit()).game.renderer.lowPower, false);
 });
 
+test('Save battery is a detail of its own, drawn as low and kept for the next visit', async () => {
+  const p = await openGame(), { game } = p;
+  game.openSidePage('settings');
+  game.changeSetting('detail', 'battery');
+  assert.deepEqual([pressed(p, 'Detail'), game.renderer.lowPower], [['Save battery'], true]);
+  p.assertSays('settings', 'Detail', '30 fps, less sharp');
+  const next = await openGame({ saved: p.page.localStorage.all() });
+  assert.equal(next.game.renderer.lowPower, true);
+  assert.equal(settings().detail, 'battery');
+});
+
 test('the camera shake picked before there was a Settings page still counts, and nonsense does not', async () => {
   await openGame({ saved: { 'kirbyMelee.cameraShake': 'off' } });
   assert.equal(settings().cameraShake, false);

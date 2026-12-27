@@ -34,6 +34,7 @@ import { rematchCrowdNote, ShipsLeft, sidesOfHud } from './melee-ui.tsx';
 import { HAZARDS_HELP, HowToPlay } from './how-to-play.tsx';
 import { nameBoxInUse, PlayerNameBox } from './player-name-box.tsx';
 import { RotateNote, TouchControls } from './touch-ui.tsx';
+import { shipCard } from './campaign-words.ts';
 import { pickedCardRoom, pickedCardSide, pickedCardTop, placeShipTip, placeTipLeft, ROOM_FOR_CARDS } from './ui-layout.ts';
 import { canGoFullScreen, goFullScreen, homeScreenSteps } from './screen.ts';
 import { KeysPage } from './keys-ui.tsx';
@@ -502,7 +503,7 @@ function Pause({ g }: GameProps) {
     <Overlay id="pause" bar={!!g.online} clear={g.shown ? g.renderer.shipSpots(g.shown) : []}>
       {/* The menu in the middle, each fighting ship's full sheet beside it on its player's side; on a narrower screen (with room for a scrollbar) the sheets go side by side below it. */}
       <div className="flex max-w-full flex-wrap items-start justify-center gap-x-6 gap-y-3.5 px-3">
-        <div className={cx('flex basis-full flex-col items-center gap-3.5', ships.length < 3 && 'xl:basis-auto')}>
+        <div className={cx('flex basis-full flex-col items-center gap-3.5 phone:gap-1.5', ships.length < 3 && 'xl:basis-auto')}>
           <PauseMenu g={g} />
         </div>
         {ships.map((s, i) => !s.onCall && (
@@ -604,8 +605,8 @@ function Over({ g }: GameProps) {
       <Roasts g={g} />
       {Sides && <Sides g={g} />}
       {/* (Just above the big button, which stays in view: what pressing it did shows only here. So it can lie over the teams.) */}
-      {!g.parted && <Note className={cx(g.online && !g.spectating && 'sticky bottom-14 z-1 rounded-sm text-center not-empty:bg-space/85 not-empty:px-3')}>{rematchNote(g)}</Note>}
-      <TakeSeat g={g} />
+      {!g.parted && <Note className={cx(g.online && (!g.spectating || g.online.waiting) && 'sticky bottom-14 z-1 rounded-sm text-center not-empty:bg-space/85 not-empty:px-3')}>{rematchNote(g)}</Note>}
+      <TakeSeat g={g} className="sticky bottom-0 z-1" />
       {/* (Named after the match that ended: online, the other player may have switched the mode since.) */}
       {g.parted ? <PartedButtons g={g} why /> : !g.spectating && (
         <>
@@ -692,9 +693,9 @@ function Online({ g }: GameProps) {
       <label className="flex shrink-0 items-center gap-2">Your name <PlayerNameBox g={g} id="lobby-name" className="w-[190px]" placeholder="Optional" /></label>
       {u.code
         ? (
-          <div className="flex flex-col items-center gap-1.5">
+          <div className="flex flex-col items-center gap-1.5 phone:gap-0.5">
             <Sub>Your room code</Sub>
-            <div id="room-code" className="text-5xl font-black tracking-[12px] text-gold select-all [text-shadow:0_0_16px_#ff9a3a]">{u.code}</div>
+            <div id="room-code" className="text-5xl font-black tracking-[12px] text-gold select-all phone:text-4xl phone:leading-none [text-shadow:0_0_16px_#ff9a3a]">{u.code}</div>
             <Sub>Send your friend the code, or this link:</Sub>
             <div className="flex gap-1.5">
               <TextInput id="invite-link" className="w-[340px] text-xs" readOnly value={u.link} />
@@ -724,8 +725,8 @@ function Online({ g }: GameProps) {
               <Button type="submit">Join</Button>
             </form>
           </div>)}
-      <p id="online-status" className={cx('m-0 min-h-5 max-w-[520px] shrink-0 text-center select-text', u.error ? 'text-error' : 'opacity-85')}>{u.status}</p>
-      {watchersNote(g) && <p id="room-watchers" className="m-0 opacity-80">{watchersNote(g)}</p>}
+      <p id="online-status" className={cx('m-0 min-h-5 max-w-[520px] shrink-0 text-center select-text phone:max-w-[600px] phone:text-xs', u.error ? 'text-error' : 'opacity-85')}>{u.status}</p>
+      {watchersNote(g) && <p id="room-watchers" className="m-0 opacity-80 phone:text-xs">{watchersNote(g)}</p>}
       <Button id="btn-online-cancel" onClick={leaveBy(() => g.leaveOnline())}>Cancel <Shortcut g={g}>Esc</Shortcut></Button>
       {typing && <div className="h-full shrink-0" />}
     </Overlay>);
@@ -1069,13 +1070,9 @@ function ShipCards({ g }: GameProps) {
     if (card.scrollHeight > card.clientHeight) card.dataset.brief = '';
     put(placeTipLeft(boxes()));
   }, [hover]);
-  // (Of the ark's own ships: as it builds them.)
-  const ark = hover?.el.dataset.tipOwn !== undefined ? g.campaign.run ?? g.campaign.kept : null;
-  const own = ark?.state.fleet[Number(hover?.el.dataset.tipOwn || NaN)], perks = own && own.id === hover?.id ? ark!.perksOf(own) : [];
-  const s = hover && (g.shipById(hover.id) && (own?.id === hover.id ? ark?.builtAs(own) : ark?.builtOf(hover.id)) || g.shipById(hover.id));
-  const top = !ark || !s ? [] : [own?.id === s.id && own.name && g.shipById(s.id)!.name, ...perks.map((one) => one.name), ...ark.improvementsOf(s.id).map((one) => one.name)].filter(Boolean);
+  const { ship: s = null, top = [] } = hover ? shipCard(g, hover.id, hover.el.dataset.tipOwn) ?? {} : {};
   if (picking) return sheets.map(({ i, s }) => s && <PickedSheet key={i} g={g} i={i} s={s} hovered={i === hovered} />);
-  if (!s) return null;
+  if (!s || !hover) return null;
   return (
     <SheetBox id="ship-tip" ref={tip}
          className={cx('fixed z-20 max-h-[calc(100dvh-24px)] w-[300px] overflow-y-auto',

@@ -448,6 +448,25 @@
     "$ref": "#/definitions/ShipId"
    }
   },
+  "sizes": {
+   "type": "object",
+   "properties": {
+    "middle": {
+     "$ref": "#/definitions/CampaignSize"
+    },
+    "great": {
+     "$ref": "#/definitions/CampaignSize"
+    }
+   },
+   "required": [
+    "middle",
+    "great"
+   ],
+   "additionalProperties": false,
+   "patternProperties": {
+    "^_": {}
+   }
+  },
   "factions": {
    "type": "object",
    "properties": {
@@ -598,6 +617,7 @@
   "aces",
   "quests",
   "dominion",
+  "sizes",
   "factions",
   "flagship",
   "places"
@@ -2140,6 +2160,58 @@
     "^_": {}
    }
   },
+  "CampaignSize": {
+   "type": "object",
+   "properties": {
+    "metal": {
+     "$ref": "#/definitions/Positive"
+    },
+    "multiply": {
+     "type": "object",
+     "properties": {
+      "crew": {
+       "$ref": "#/definitions/Positive"
+      },
+      "energy": {
+       "$ref": "#/definitions/Positive"
+      },
+      "regen": {
+       "$ref": "#/definitions/Positive"
+      },
+      "thrust": {
+       "$ref": "#/definitions/Positive"
+      },
+      "maxSpeed": {
+       "$ref": "#/definitions/Positive"
+      },
+      "turnRate": {
+       "$ref": "#/definitions/Positive"
+      }
+     },
+     "additionalProperties": false,
+     "description": "(What abilities cost isn't among them: a graft would bring its own.)",
+     "patternProperties": {
+      "^_": {}
+     }
+    },
+    "dominion": {
+     "type": "array",
+     "items": {
+      "$ref": "#/definitions/ShipId"
+     }
+    }
+   },
+   "required": [
+    "metal",
+    "multiply",
+    "dominion"
+   ],
+   "additionalProperties": false,
+   "description": "How much more than usual the ships of a size are worth in the campaign (src/factions.ts, `sized`).",
+   "patternProperties": {
+    "^_": {}
+   }
+  },
   "CampaignFaction": {
    "type": "object",
    "properties": {
@@ -2549,6 +2621,10 @@
      "type": "boolean",
      "description": "Only some maps have it (map.rare)."
     },
+    "insteadOf": {
+     "type": "string",
+     "description": "The id of another place."
+    },
     "where": {
      "$ref": "#/definitions/NonNegativeRange",
      "description": "How far from the ark's start to the flagship: 0 is the start, 1 the flagship.",
@@ -2666,7 +2742,8 @@
     "nest",
     "market",
     "rival",
-    "vault"
+    "vault",
+    "lastArk"
    ],
    "description": "How a place looks on the map."
   },
@@ -2681,6 +2758,15 @@
     },
     "gives": {
      "$ref": "#/definitions/PlaceGift"
+    },
+    "left": {
+     "type": "string",
+     "enum": [
+      "ace",
+      "blueprint",
+      "part",
+      "scrap"
+     ]
     },
     "uncovers": {
      "$ref": "#/definitions/Count",

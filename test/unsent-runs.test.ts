@@ -735,6 +735,19 @@ test('a run finished with no name is kept, and goes once one is given on the men
   assert.equal(asked.length, 1);
 });
 
+test('leaving the settings, where the name is, sends a run that waited for one', async () => {
+  const { p: { game }, mine } = await nameless();
+  answer = taken;
+  game.showMenu();
+  game.openSidePage('settings');
+  game.setMyName('Ann');
+  await pass(3);
+  assert.equal(asked.length, 0, 'it may be half typed');
+  game.openSidePage(null);
+  await pass(3);
+  assert.deepEqual(asked, [[mine.seed, 'Ann']]);
+});
+
 test('held runs go as the next run starts, or with a run that is sent, and not just because the page opens', async () => {
   const { p, mine } = await nameless();
   answer = taken;

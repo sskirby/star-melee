@@ -262,7 +262,7 @@ test('every quest pays more than a battle does, however it ends, as it takes sev
   const patrol = shipped.places.find((p) => p.id === 'patrol')!.options[0].gives!.metal!, battle = patrol + price('blueprint') / shipped.blueprints.scans; // (and a scan)
   const worthOf: Record<string, number> = { metal: 1, crew: perCrew, blueprints: price('blueprint'), blueprint: price('blueprint'), refits: price('refit'), improvements: patrol, rareImprovements: 2 * patrol, weakens: 0, alarm: 0 };
   for (const { id, ship, score: [least, most] = [0, Infinity], steps, gives } of shipped.quests.list) {
-    const about = ships.filter((s) => (ship === 'new' ? s.score >= least && s.score <= most : ship === 'lost' || s.id === ship)), cheapest = Math.min(...about.map((s) => s.score + s.crew * perCrew));
+    const about = ships.filter((s) => (ship === 'new' ? s.score >= least && s.score <= most : ship === 'lost' || s.id === ship)), campaign = Campaign.start(shipped, ships, 1), cheapest = Math.min(...about.map((s) => campaign.costOf(s.id)).map((cost) => cost.metal + cost.crew * perCrew));
     const endings = steps.flatMap((s) => s.choose?.map((e) => e.gives) ?? []), costs = steps.reduce((n, { give }) => n + (give ? give.metal + give.crew * perCrew : 0), 0);
     for (const g of endings.length ? endings : [gives!]) {
       const worth = Object.entries(g).reduce((n, [what, much]) => {
@@ -318,7 +318,7 @@ test('the egg: a black hole hatches it, by whichever end, and the Krakens after 
     Object.assign(d.state, { ark: { row: at.row, col: at.col - 1 }, places: d.state.places.map((p) => ({ ...p, row: 0, col: 0 })) });
     const came = d.move(at) as Outcome;
     assert.deepEqual([came.through, came.joined, came.quests], ['hole', ['hive_kraken'], [{ id: 'egg', how: 'done' }]]);
-    assert.deepEqual([d.state.places, d.state.quests, d.state.fleet.at(-1)], [[], [], { id: 'hive_kraken', crew: shipById(ships, 'hive_kraken').crew }]);
+    assert.deepEqual([d.state.places, d.state.quests, d.state.fleet.at(-1)], [[], [], { id: 'hive_kraken', crew: d.builtOf('hive_kraken').crew }]);
   }
 });
 

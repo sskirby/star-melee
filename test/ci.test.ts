@@ -88,13 +88,30 @@ test('one check of the leaderboard runs at a time, however many runs are sent', 
 
 test('a check of the leaderboard runs on one machine, one job after another', () => {
   assert.match(checking, jobAfter('replay', 'fetch'));
-  assert.match(checking, jobAfter('save', 'replay'));
+  assert.match(checking, jobAfter('save', '\\[fetch, replay\\]'));
   assert.doesNotMatch(checking, /matrix:/);
 });
 
 test('whichever job of a leaderboard check fails or runs out of time, the owner hears of it', () => {
   assert.match(checking, ON_FAILURE);
   assert.match(checking, /node tools\/leaderboard\.ts failed$/m);
+});
+
+test('whatever goes wrong with the names, the check saves the runs, and says so', () => {
+  const save = /^  save:\n([\s\S]*?)^  failed:/m.exec(read('.github/workflows/leaderboard-check.yml'))![1], steps = save.split(/^      - /m);
+  const names = steps.filter((s) => /leaderboard-names\.ts|npm ci/.test(s));
+  assert.equal(names.length, 4);
+  for (const step of names) assert.match(step, /continue-on-error: true\n {8}timeout-minutes: \d\n/);
+  assert.match(names[3], /^if: contains\(steps\.\*\.outcome, 'failure'\)\n/);
+  assert.match(names[3], /leaderboard-names\.ts failed verdicts\.json/);
+  assert.match(steps.at(-1)!, /^if: needs\.fetch\.outputs\.runs != '0'\n {8}run: node tools\/leaderboard\.ts save/);
+});
+
+test('new names are judged also when no run waits', () => {
+  const checking = read('.github/workflows/leaderboard-check.yml');
+  assert.match(checking, /needs\.replay\.result == 'skipped' && needs\.fetch\.outputs\.names != '0'/);
+  assert.match(checking, /^ {6}names: \$\{\{ steps\.fetch\.outputs\.names \}\}$/m);
+  assert.match(read('tools/leaderboard.ts'), /GITHUB_OUTPUT, `runs=\$\{runs\.length\}\\nnames=\$\{names\.length\}\\n`/);
 });
 
 const LISTING = `Listing tests:
