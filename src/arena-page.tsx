@@ -13,7 +13,7 @@ import { RELEASE } from './release.ts';
 import type { SavedFight, SavedFights } from './saved-fight.ts';
 import { countEvent, loadErrorReporting, reportError, reportPlayerProblem, startTelemetry } from './telemetry.ts';
 import type { Config } from './types.ts';
-import { Button, cx, playerColor, Slider, SmallLogo } from './ui-kit.tsx';
+import { Button, cx, makerColor, playerColor, Slider, SmallLogo } from './ui-kit.tsx';
 import { clock } from './util.ts';
 
 declare global {
@@ -23,9 +23,6 @@ declare global {
 
 const CODE = 'https://github.com/sskirby/star-melee/tree/main/pilots';
 const pilot = (id: string): ArenaPilot => WATCHED.find((p) => p.id === id)!;
-/** A colour for each maker, to tell their models apart in the chart. */
-const MAKERS: Record<string, string> = { Anthropic: 'bg-anthropic', OpenAI: 'bg-openai', Google: 'bg-google' };
-const colorOf = (p: ArenaPilot): string => MAKERS[p.maker ?? ''] ?? 'bg-computer';
 
 type Pair = readonly [string, string];
 /** A fight that somebody wins comes before one that nobody does, and a longer one before a shorter: the first is what a visitor sees. */
@@ -169,7 +166,7 @@ function Report({ can = () => false, watch }: { can?: (id: string) => boolean; w
             <div className={cx(!p.maker && 'opacity-65')}><b className="font-semibold">{p.name}</b>{p.maker && <span className="block text-sm opacity-70">{p.maker}{p.dollars ? `, $${p.dollars.toFixed(2)}` : ''}</span>}</div>
             <div className="relative h-6" role="img" aria-label={`Between ${p.low} and ${p.high}`} title={`Between ${p.low} and ${p.high}`}>
               <i className="absolute top-2.5 h-1 rounded bg-edge" style={{ left: at(p.low), width: `${(100 * (p.high - p.low)) / wide}%` }} />
-              <i className={cx('absolute top-1 size-4 -translate-x-1/2 rounded-full max-sm:top-2 max-sm:size-2', colorOf(p))} style={{ left: at(p.rating) }} />
+              <i className={cx('absolute top-1 size-4 -translate-x-1/2 rounded-full max-sm:top-2 max-sm:size-2', makerColor(p))} style={{ left: at(p.rating) }} />
             </div>
             <b className="text-right tabular-nums">{p.rating}</b>
             {WATCHED.includes(p) && can(p.id) ? <Button className="min-h-10 px-2 max-sm:hidden" onClick={() => watch?.(p.id)}>Watch</Button> : <span className="max-sm:hidden" />}

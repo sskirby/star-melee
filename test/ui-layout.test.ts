@@ -1,7 +1,7 @@
 // Where the ship stat card goes, and how far a list scrolls to a card (src/ui-layout.ts).
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { circleMeetsBox, pickedCardSide, pickedCardTop, placeShipTip, placeTipLeft, ROOM_FOR_CARDS, scrollToShow } from '../src/ui-layout.ts';
+import { circleMeetsBox, pickedCardRoom, pickedCardSide, pickedCardTop, placeShipTip, placeTipLeft, ROOM_FOR_CARDS, scrollToShow } from '../src/ui-layout.ts';
 
 const screen = { width: 1400, height: 900 }, card = { width: 300, height: 400 };
 const row = (top: number) => ({ left: 0, top, width: 380, height: 80 });
@@ -53,11 +53,14 @@ test('a picked ship\'s card stays beside its column, in what room there is, and 
     assert.ok(card.left >= 8 && card.left + card.width <= least.width - 8, 'on screen');
     assert.ok(card.left + card.width < left || card.left > left + column, 'not over its column');
   }
-  assert.equal(pickedCardTop({ height: 400, column: box(0), screen: wide, i: 0 }), 200); // level with the column
-  assert.equal(pickedCardTop({ height: 540, column: box(0), screen: least, i: 0 }), 700 - 12 - 540); // too tall for that
-  assert.equal(pickedCardTop({ height: 540, column: box(1), screen: least, i: 1 }), 700 - 56 - 540); // the sound button is under this one
-  assert.equal(pickedCardTop({ height: 900, column: box(0), screen: least, i: 0 }), 56); // the How to play button is over this one
-  assert.equal(pickedCardTop({ height: 900, column: box(1), screen: least, i: 1 }), 12);
+  const top = (height: number, i: number, screen: { width: number; height: number }, under?: number) => pickedCardTop({ height, column: box(i), room: pickedCardRoom({ screen, i, under }) });
+  assert.equal(top(400, 0, wide), 200); // level with the column
+  assert.equal(top(540, 0, least), 700 - 12 - 540); // too tall for that
+  assert.equal(top(540, 1, least), 700 - 56 - 540); // the sound button is under this one
+  assert.equal(top(540, 0, least, 640), 640 - 12 - 540); // and the link to the pilot arena under the first, in some windows
+  assert.equal(top(400, 0, wide, 2000), 200); // (but not while it is scrolled out of view)
+  assert.equal(top(900, 0, least), 56); // the How to play button is over this one
+  assert.equal(top(900, 1, least), 12);
 });
 
 test('a circle meets a box from inside it, over an edge, and at a corner only once it reaches the corner itself', () => {

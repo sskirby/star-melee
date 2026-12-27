@@ -791,6 +791,19 @@ test('on a phone the menu fits the screen, with Fight! at the bottom and the lis
   }
 });
 
+test('on a phone the link to the pilot arena is in the bar, beside the buttons, with who leads', async ({ page }) => {
+  await openGame(page);
+  const link = page.locator('#arena-link');
+  for (const [width, height] of [[932, 430], [844, 390], [667, 331], [568, 320]]) {
+    await page.setViewportSize({ width, height });
+    await expect(link).toHaveText(/^AI pilot arena .+ leads/);
+    const [a, fight, bar] = await Promise.all([link, page.locator('#btn-fight'), page.locator('#menu-bar')].map(async (l) => (await l.boundingBox())!)), at = `${width}x${height}`;
+    expect(a.x, at).toBeGreaterThan(0);
+    expect(a.x + a.width, at).toBeLessThan(fight.x);
+    expect([a.y >= bar.y, a.y + a.height <= bar.y + bar.height, bar.height < 60], at).toEqual([true, true, true]);
+  }
+});
+
 test('a phone has no room for the filter box and sort, but a tablet\'s keyboard does not take the box from under it', async ({ page }) => {
   await openGame(page);
   const box = page.locator('.find').first();
@@ -1055,12 +1068,12 @@ test('a player who left full screen gets it back with a button, on the menu or t
   const full = () => page.evaluate(() => !!document.fullscreenElement);
   const button = page.locator('.btn-fullscreen');
   await expect(button).toBeVisible();
-  await page.locator('#menu .hint.main').tap(); // the first touch asks by itself
+  await page.locator('#menu .player h2').first().tap(); // the first touch asks by itself
   await expect.poll(full).toBe(true);
   await expect(button).toHaveCount(0);
   await page.evaluate(() => document.exitFullscreen());
   await expect(button).toBeVisible();
-  await page.locator('#menu .hint.main').tap(); // but only the first
+  await page.locator('#menu .player h2').first().tap(); // but only the first
   await page.waitForTimeout(200);
   expect(await full()).toBe(false);
   await button.tap();
@@ -1088,7 +1101,7 @@ test('opened from its home screen icon, the game has no full-screen button and a
   });
   await openGame(page);
   await expect(page.locator('.btn-fullscreen')).toHaveCount(0);
-  await page.locator('#menu .hint.main').tap();
+  await page.locator('#menu .player h2').first().tap();
   await page.waitForTimeout(200);
   expect(await page.evaluate(() => !!document.fullscreenElement)).toBe(false);
 });
@@ -1103,6 +1116,7 @@ test.describe('on an iPhone', () => {
     const hint = page.locator('.home-hint');
     await expect(page.locator('#menu .home-hint')).toContainText('Add to Home Screen');
     await expect(page.locator('.btn-fullscreen')).toHaveCount(0);
+    await expect(page.locator('#arena-link'), 'there is room for one').toBeHidden();
     await page.evaluate(() => { const k = window.kirbyMelee; k.setRendering(false); k.startMatch({ seed: 1 }); k.tick(1 / 60); k.togglePause(); });
     await expect(page.locator('#pause .home-hint')).toBeVisible();
     for (const width of [568, 605, 660]) {
@@ -1113,10 +1127,10 @@ test.describe('on an iPhone', () => {
     await page.evaluate(() => window.kirbyMelee.quitMatch());
     await hint.getByRole('button').tap();
     await expect(hint).toHaveCount(0);
-    await expect(page.locator('#menu .hint.main')).toBeVisible();
+    await expect(page.locator('#arena-link')).toBeVisible();
     await page.reload();
     await waitForGame(page);
-    await expect(page.locator('#menu .hint.main')).toBeVisible();
+    await expect(page.locator('#arena-link')).toBeVisible();
     await expect(hint).toHaveCount(0);
   });
 });

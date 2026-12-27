@@ -91,6 +91,16 @@ test('Enter on a button that has the focus presses that, and fires nothing until
   }
 });
 
+test('Enter on a link that has the focus opens it, and starts no fight', async () => {
+  const p = await openGame(), { game } = p, { window } = p.page;
+  window.send('keydown', { code: 'Enter', target: new HTMLAnchorElement() });
+  p.tick();
+  assert.equal(game.overlay, 'menu');
+  window.send('keyup', { code: 'Enter' });
+  p.press('Enter');
+  assert.equal(game.overlay, null);
+});
+
 test('Enter takes the choice on the pause screen for a player who flies with it too', async () => {
   for (const keys of [{ thrust: 'Enter' }, { down: 'Enter' }]) {
     const p = await withKeys(keys), { game } = p;
