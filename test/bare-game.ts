@@ -4,7 +4,7 @@
 //
 // - Keys go to the game as from a keyboard: `press`, `down`, `up`.
 // - A button's job is a call of the game's own method, as in its onClick (src/ui.tsx).
-// - `text` and `html` read the screen as the game last drew it: a change that it forgets to draw
+// - `text`, `title`, `facts` and `html` read the screen as the game last drew it: a change that it forgets to draw
 //   (Game.render) isn't there. Words that the styles hide are. React's effects don't run.
 //
 // - `game.renderer` keeps the real scene, with its ships, shots and effects, for the tests that turn it on
@@ -144,6 +144,36 @@ export class BareGame {
 
   /** The words in the element with this id. */
   text(id: string): string { return words(this.html(`id="${id}"`)); }
+
+  /** The heading of the element with this id. */
+  title(id: string): string {
+    const heading = /<h([12])\b.*?<\/h\1>/s.exec(this.html(`id="${id}"`));
+    assert.ok(heading, `a heading in ${id}`);
+    return words(heading[0]);
+  }
+
+  /** What the campaign's panel lists of the hex under the cursor, such as `{ Talk: '3 places marked on your map' }`. */
+  facts(): Record<string, string> {
+    const rows = this.html('id="hex-info"').matchAll(/(<dt.*?<\/dt>)(<dd.*?<\/dd>)/gs);
+    return Object.fromEntries([...rows].map(([, what, is]) => [words(what), words(is)]));
+  }
+
+  /** Fail unless the element with this id says each of these, as written here and in this order. */
+  assertSays(id: string, ...parts: string[]): void {
+    const text = this.text(id);
+    let from = 0;
+    for (const part of parts) {
+      const at = text.indexOf(part, from);
+      assert.ok(at >= 0, `"${part}" is not in ${id}${text.includes(part) ? ' at that point' : ''}, which says: ${text}`);
+      from = at + part.length;
+    }
+  }
+
+  /** Fail if the element with this id says any of these. */
+  assertNeverSays(id: string, ...parts: string[]): void {
+    const text = this.text(id);
+    for (const part of parts) assert.ok(!text.includes(part), `"${part}" is in ${id}, which says: ${text}`);
+  }
 
   /** The words on the buttons in the element with this id. */
   buttons(id: string): string[] { return [...this.html(`id="${id}"`).matchAll(/<button.*?<\/button>/gs)].map(([b]) => words(b)); }
