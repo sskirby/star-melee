@@ -9,7 +9,6 @@ import { ArenaPlayer } from './arena-player.ts';
 import { browserReadJson, DownloadError, loadConfig } from './config.ts';
 import { $ } from './element.ts';
 import { NoWebGLError } from './render.ts';
-import { RELEASE } from './release.ts';
 import type { SavedFight, SavedFights } from './saved-fight.ts';
 import { countEvent, loadErrorReporting, reportError, reportPlayerProblem, startTelemetry } from './telemetry.ts';
 import type { Config } from './types.ts';
@@ -28,6 +27,9 @@ type Pair = readonly [string, string];
 /** A fight that somebody wins comes before one that nobody does, and a longer one before a shorter: the first is what a visitor sees. */
 const better = (a: SavedFight, b: SavedFight) => Number(b.points !== 0.5) - Number(a.points !== 0.5) || b.seconds - a.seconds;
 const between = (fights: readonly SavedFight[], pair: Pair) => fights.filter(({ seats: [a, b] }) => (a === pair[0] && b === pair[1]) || (a === pair[1] && b === pair[0]));
+
+/** (A fight may be cut short because the game's rules have changed since it was saved: src/saved-fight.ts.) */
+const outcome = (winner: ArenaPlayer['winner'], fight: SavedFight) => (winner === 'unknown' ? 'The recording ends here' : winner === 'nobody' ? 'Nobody wins' : `${pilot(fight.seats[winner]).name} wins`);
 
 /** Whom this pilot has a fight with: `first` if it does, else the best of the others. */
 const opponentOf = (fights: readonly SavedFight[], id: string, first?: string): string | undefined =>
@@ -81,7 +83,7 @@ function Page({ config, fights, fail }: { config: Config; fights: readonly Saved
   const { playerColors } = config.game.render, seatOf = (side: number) => (fight.seats[0] === pair[0] ? side : 1 - side);
   const colors = [0, 1].map((side) => playerColors[seatOf(side)]);
   const { current: p } = player, ship = config.ships.find((s) => s.id === fight.ship)!;
-  const won = !p?.ended || p.winner === null ? null : pilot(fight.seats[p.winner]), models = pair.map(pilot).filter((x) => x.maker);
+  const models = pair.map(pilot).filter((x) => x.maker);
   return (
     <main className="mx-auto max-w-6xl px-4 pb-16">
       <Header />
@@ -89,7 +91,7 @@ function Page({ config, fights, fail }: { config: Config; fights: readonly Saved
       <div ref={stage} id="stage" className="relative w-full overflow-hidden rounded-lg border border-line bg-black max-sm:flex max-sm:flex-wrap sm:aspect-video sm:max-h-[74vh]">
         <div className="relative w-full max-sm:order-1 max-sm:aspect-4/3 max-sm:max-h-[60vh] sm:absolute sm:inset-0">
           <canvas ref={canvas} className="absolute inset-0 block" aria-label={`${pilot(pair[0]).name} against ${pilot(pair[1]).name}, both in ${ship.name}`} role="img" />
-          {p?.ended && <p id="outcome" className="pointer-events-none absolute inset-x-0 top-1/2 m-0 -translate-y-1/2 text-center text-3xl font-bold [text-shadow:0_2px_12px_#000]">{won ? `${won.name} wins` : 'Nobody wins'}</p>}
+          {p?.ended && <p id="outcome" className="pointer-events-none absolute inset-x-0 top-1/2 m-0 -translate-y-1/2 text-center text-3xl font-bold [text-shadow:0_2px_12px_#000]">{outcome(p.winner, fight)}</p>}
         </div>
         {[0, 1].map((side) => (
           <div key={side} className={cx(`side${side}`, 'pointer-events-none border-line px-2 py-1.5 transition-opacity duration-500 max-sm:w-1/2 sm:absolute sm:top-2.5 sm:w-[42%] sm:max-w-64 sm:rounded-md sm:border sm:bg-space/70 [&.dead]:opacity-35', side ? 'right-2.5 border-r-3 border-r-(--pc) text-right sm:border-r-3' : 'left-2.5 border-l-3 border-l-(--pc) sm:border-l-3')} style={playerColor(colors[side])}>
@@ -175,7 +177,7 @@ function Report({ can = () => false, watch }: { can?: (id: string) => boolean; w
       <p className="mt-3 text-sm opacity-70">Dot: the rating. Line: where the true one lies, 19 times in 20, as far as the luck of the fights goes. Dollars: what the model cost to write its pilot. {RATED.fights.toLocaleString('en')} fights on {RATED.date}{RATED.balance ? `, balance version ${RATED.balance} of the game` : ''}.</p>
       <h2 className="mt-8 mb-2 text-xl">How it works</h2>
       <Text>Each model got a brief and five rounds. After each round its pilot fought the game's own three pilots, and the model read how that went before it wrote the next version. Each has one pilot here, so another try might do better or worse. Claude Fable 5.2 and Google's three wrote theirs a little later than the others, from a slightly clearer brief, and were also told how long their program was. Gemini 4 Carbon and Gemini Helium had written one before with less room for their answers, which doesn't count here. The game's hard pilot has learned to aim better since they all practised against it.</Text>
-      <Text>The programs run in a sandbox, with a limit on what they may work out. They see what a player sees, and press the same keys. The fights on this page are flown anew for each version of the game, so they aren't the ones that were rated.</Text>
+      <Text>The programs run in a sandbox, with a limit on what they may work out. They see what a player sees, and press the same keys. The fights on this page were flown afterwards, to be watched, so they aren't the ones that were rated.</Text>
       <Text><a className="text-gold underline underline-offset-4" href={CODE}>Read the pilots' code, and how to write one</a></Text>
     </section>);
 }
@@ -196,21 +198,18 @@ function showFrame({ replay }: ArenaPlayer, stage: HTMLElement, inOrder: boolean
   part('#clock').textContent = at;
 }
 
-/** The fights were flown by the rules of another release than this page has: it comes from the browser's cache, just after an update. */
-class OutdatedError extends Error {}
-
 async function boot(): Promise<void> {
   startTelemetry();
   const root = createRoot($('#arena'));
   const fail = (err: unknown) => {
-    const theirs = err instanceof NoWebGLError || err instanceof DownloadError || err instanceof OutdatedError;
+    const theirs = err instanceof NoWebGLError || err instanceof DownloadError;
     root.render(<Failed why={(err as Error).message} />);
     (theirs ? reportPlayerProblem : reportError)(err as Error, { where: 'arena' });
   };
   try {
     const [config, saved] = await Promise.all([loadConfig(browserReadJson), browserReadJson('arena-fights.json') as Promise<unknown> as Promise<SavedFights>]);
-    if (saved.release !== RELEASE.id) throw new OutdatedError('The game was updated just now: reload the page.');
-    const fights = saved.fights.filter(({ seats }) => seats.every((id) => WATCHED.some((p) => p.id === id))).sort(better);
+    // (A mod may have left ships out.)
+    const fights = saved.fights.filter(({ seats, ship }) => seats.every((id) => WATCHED.some((p) => p.id === id)) && config.ships.some((s) => s.id === ship)).sort(better);
     if (!fights.length) throw new Error('There are none.');
     root.render(<Page config={config} fights={fights} fail={fail} />);
   } catch (err) { fail(err); }

@@ -46,6 +46,11 @@ description = "Rate pilots written by others against each other and the computer
 depends = ["install"]
 run = "node pilots/run.ts"
 
+[tasks.arena-fights]
+description = "Fly the fights that the pilot arena's page shows anew, or `check` how many still go as they did (pilots/README.md)"
+depends = ["install"]
+run = "node tools/arena-fights.ts"
+
 [tasks.bench]
 description = "Time the simulation step over headless AI-vs-AI fights (and print a hash of how they ended)"
 run = "node tools/bench.ts"
