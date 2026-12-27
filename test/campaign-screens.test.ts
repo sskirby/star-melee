@@ -1224,15 +1224,21 @@ async function atGarrison(): Promise<BareGame> {
   return p;
 }
 
-test('the panel shows which ships fight at once, and which wait', async () => {
-  const p = await atGarrison(), [first, waiting] = p.html('id="hex-info"').split('>then<');
-  assert.match(p.text('at-once'), /^Two of three fight at a time, against \w+ of yours$/);
-  assert.deepEqual([first, waiting].map((html) => [...html.matchAll(/data-tip-ship="(\w+)"/g)].map(([, id]) => id)), [['iron_swarm', 'chrome_raider'], ['mire_leech']]);
+/** The ships in the panel, as [their ids, whether they are dimmed]. */
+const shipsShown = (p: BareGame): [string, boolean][] => [...p.html('id="hex-info"').matchAll(/<li data-tip-ship="(\w+)"[^>]*class="([^"]*)"/g)].map(([, id, look]) => [id, look.split(' ').includes('opacity-60')]);
+
+test('the panel says how many ships fight at once', async () => {
+  const p = await atGarrison();
+  assert.equal(p.text('at-once'), 'Two of three fight at a time, against three of yours');
+});
+
+test('the ships that wait are dimmed, after those that fight', async () => {
+  assert.deepEqual(shipsShown(await atGarrison()), [['iron_swarm', false], ['chrome_raider', false], ['mire_leech', true]]);
 });
 
 test('a screen reader hears how many fight at a time', async () => {
   const p = await atGarrison();
-  assert.match(p.text('announcer'), /Mire Leech\. Two of three fight at a time, against \w+ of yours\./);
+  p.assertSays('announcer', 'Mire Leech. Two of three fight at a time, against three of yours.');
 });
 
 test('the flagship has no stat card, which would be of an ordinary ship of its kind', async () => {

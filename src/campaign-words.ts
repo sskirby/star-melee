@@ -63,7 +63,7 @@ export function optionText(c: Campaign, place: Place, option: CampaignOption, i:
   const gives = transports > 1 ? listed([each && `${each} for each of the ${transports} transports that you stop`, goodsText(all) && `${goodsText(all)} if you stop them all`, ...more].filter(Boolean)) : listed([each, goodsText(all), ...more].filter(Boolean));
   const slow = option.slows && option.slows.moves < c.ark.moves && `but the ark ${slowText(option.slows.moves, option.slows.turns)}`;
   // (At the wreck of the last ark the same guards are in the way of every option, which its description says.)
-  const danger = !guards || option.left ? '' : c.isTrial(place, i) ? 'if you win' : surelyGuarded(c.kindOf(place).options, i) ? (n ? transports ? `escorted by ${shipsText(n)}` : `${shipsText(n)} to ${guards.holdOut ? `hold off for ${guards.holdOut.seconds} seconds${guards.holdOut.toTheEnd ? '' : ', or beat'}` : 'beat'}${n > c.enemyLaunches(place) ? `, ${['one', 'two', 'three'][c.enemyLaunches(place) - 1]} at a time` : ''}${place.weak ? ', short of crew' : ''}` : 'its guards are gone') : 'perhaps an ambush';
+  const danger = !guards || option.left ? '' : c.isTrial(place, i) ? 'if you win' : surelyGuarded(c.kindOf(place).options, i) ? (n ? transports ? `escorted by ${shipsText(n)}` : `${shipsText(n)} to ${guards.holdOut ? `hold off for ${guards.holdOut.seconds} seconds${guards.holdOut.toTheEnd ? '' : ', or beat'}` : 'beat'}${place.weak ? ', short of crew' : ''}` : 'its guards are gone') : 'perhaps an ambush';
   return [gives, slow, danger].filter(Boolean).join(', ');
 }
 
@@ -161,8 +161,8 @@ export const placesWithFact = (c: Campaign): Place[] => c.state.places.filter((p
 export interface AtOnce { theirs: number; ours: number }
 
 /** How many fight at a time in a battle at a hex against this many ships. Nothing for one ship, which needs no words. */
-function atOnce(c: Campaign, at: Hex, ships: number, most = c.enemyLaunches(at), launches = c.launches): Pick<HexInfo, 'atOnce'> {
-  return ships > 1 ? { atOnce: { theirs: Math.min(ships, most), ours: Math.min(c.state.fleet.length, launches) } } : {};
+function atOnce(c: Campaign, at: Hex, ships: number, most = c.enemyLaunches(at), ours = Math.min(c.state.fleet.length, c.launches)): Pick<HexInfo, 'atOnce'> {
+  return ships > 1 ? { atOnce: { theirs: Math.min(ships, most), ours } } : {};
 }
 /** The same for the guards of a place, unless they are of several battles. */
 function guardsAtOnce(c: Campaign, place: Place, at: Hex = place): Pick<HexInfo, 'atOnce'> {
@@ -245,10 +245,18 @@ function oddFacts(c: Campaign): [string, string][] {
   return odd ? [[ODD, `${odd.name}. ${odd.text}`]] : [];
 }
 
+/** Who is in the battle that is on, and how many fight at a time: known by then, whoever else is at that hex. (The flagship's panel has its ships.) */
+function battleShips(c: Campaign, shipById: (id: string) => ShipConfig | undefined): Pick<HexInfo, 'ships' | 'atOnce'> | undefined {
+  const { battle } = c;
+  if (!battle || c.state.battle === 'flagship') return undefined;
+  const theirs = battle.teamFleets[1], seats = battle.seats.filter((s) => !s.empty), fly = (side: number) => seats.filter((s) => s.side === side).length;
+  return { ships: theirs.flatMap((s) => shipById(s.id) ?? []), ...atOnce(c, c.state.ark, theirs.length, fly(1), fly(0)) };
+}
+
 /** What the player knows of a hex. If a battle is on there, its odd rule comes first. */
 export function hexInfo(c: Campaign, at: Hex, shipById: (id: string) => ShipConfig | undefined): HexInfo {
-  const info = knownOf(c, at, shipById);
-  return { ...info, facts: [...(c.state.battle && sameHex(at, c.state.ark) ? oddFacts(c) : []), ...signalFacts(c, at), ...spaceFacts(c, at), ...info.facts] };
+  const info = knownOf(c, at, shipById), on = !!c.state.battle && sameHex(at, c.state.ark);
+  return { ...info, ...(on ? battleShips(c, shipById) : {}), facts: [...(on ? oddFacts(c) : []), ...signalFacts(c, at), ...spaceFacts(c, at), ...info.facts] };
 }
 
 /** Whose space a hex is in, once it is seen. */
@@ -279,7 +287,7 @@ export function trustText({ rules: { factions: { trust: { battle, quest, home } 
 
 function knownOf(c: Campaign, at: Hex, shipById: (id: string) => ShipConfig | undefined): HexInfo {
   const { state } = c, place = c.placeAt(at), seen = c.isSeen(at), lies = terrainFacts(c, at), named = (ids: string[]) => ids.flatMap((id) => shipById(id) ?? []);
-  if (c.caughtBy && sameHex(at, state.ark)) return { title: 'Caught!', text: 'These ships have caught the ark. Beat them, and the turn is yours.', facts: lies, ships: named(c.battle!.teamFleets[1].map((s) => s.id)), ...atOnce(c, at, c.battle!.teamFleets[1].length) };
+  if (c.caughtBy && sameHex(at, state.ark)) return { title: 'Caught!', text: 'These ships have caught the ark. Beat them, and the turn is yours.', facts: lies, ships: [] /* (hexInfo has them) */ };
   const caught = state.battle === 'flagship' && !sameHex(state.ark, state.flagship) && sameHex(at, state.ark);
   if (caught || sameHex(at, state.flagship)) {
     const { flagship, hunter } = c, { escorts, rebels } = c, weak = state.places.filter((p) => c.weakens(p)), held = weak.filter((p) => p.held).length;
