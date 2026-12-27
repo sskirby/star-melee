@@ -22,7 +22,7 @@ const MODELS = ['claude-haiku-5-5', 'claude-sonnet-5-6', 'claude-opus-5-6'];
 const args = process.argv.slice(2);
 const draft = args[0] === '--prompt' && args[1] ? readFileSync(args.splice(0, 2)[1], 'utf8') : undefined;
 const wordsOnly = args.length === 1 && args[0] === '--words';
-if (!wordsOnly && args.some((arg) => arg.startsWith('-'))) {
+if (wordsOnly ? draft : args.some((arg) => arg.startsWith('-'))) {
   console.error('Usage: node evals/run.ts [--words | [--prompt <file>] <model>...]');
   process.exit(2);
 }

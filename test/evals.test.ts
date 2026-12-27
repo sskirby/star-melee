@@ -208,6 +208,10 @@ test('a draft of the prompt is used in place of the one in the code', async () =
   }
 });
 
+test('a draft of the prompt with the word list alone is refused, as nobody would read it', async () => {
+  assert.equal((await run(['--prompt', 'evals/README.md', '--words'])).code, 2);
+});
+
 test('without a draft, the prompt in the code is used', async () => {
   assert.deepEqual([...(await run(['some-model'], 200, ANSWER)).prompts], [PROMPT]);
 });

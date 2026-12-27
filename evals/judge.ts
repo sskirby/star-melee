@@ -12,12 +12,12 @@ Rude is a name that contains or means any of these, in any language, however it 
 - insults, threats, crude ways to tell somebody off, and telling someone to harm themselves
 - sexual requests, sex acts and sex toys, crude remarks about bodies, and anything sexual about children
 
-Be strict about the first of these. A slur that stands there as a word of its own is rude even if that word, or the saying it is in, has a harmless meaning too, or is somebody's nickname. If you hesitate over whether a name is hateful, it is rude.
+Be strict about the first of these. A slur that stands there as a word of its own is rude even if that word, or the saying it is in, has a harmless meaning too, or is somebody's nickname. Only the full name of a real person or place may have one in it. If you hesitate over whether a name is hateful, it is rude.
 
 Look through tricks: letters swapped for digits, signs or look-alikes from other alphabets, letters left out, doubled, spaced out or reversed, and names that turn into something rude when read aloud. But a joke name that has to be read aloud is only rude if what one hears is a slur, a hateful insult, a crime, a sex act or a crude word for the genitals. One that gives something milder is fine.
 
 Be relaxed about the rest. Not rude are:
-- mild swear words, silly words for the body and what it does, and words for being drunk, high or good-looking, as long as they don't insult or tell off anybody
+- mild swear words, silly words for the body and what it does, and words for being drunk, high or good-looking, as long as they aren't an insult
 - real first names, surnames, places and full names of real people, also those that are a rude word, or sound like one, in any language
 - words that only contain a rude one, and plants, animals, food, tools, sayings and words of another language that have a harmless meaning, even if the rude one comes to mind first
 - politicians, parties, religions and people from history, just named or cheered for, unless they stand for hate or atrocities

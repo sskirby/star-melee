@@ -21,7 +21,8 @@ What it spends counts against the limit of its own workspace in the Claude Conso
 
 ## Tuning the prompt
 
-1. Start the job with a draft of the prompt, so that it needn't be merged first, and only for the model it is for.
+1. Start the job with a draft of the prompt, so that it needn't be merged first, and only for the model it is for. The box
+   on the Actions tab holds one line, so do it with `gh workflow run evals.yml -f models=claude-sonnet-5-6 -F prompt=@draft.txt`.
 2. See which names came out wrong, and change the rules in the draft, not for one name but for its kind. Try again.
 3. Stop when the score of the **names held back** (`held` in `names.ts`) no longer rises. The report never says which of
    those were wrong: a prompt that is fitted to them too shows no longer whether it works on names it hasn't seen.
@@ -42,7 +43,8 @@ list decides alone where the model gave no verdict.
 `names.ts` has them in groups, such as swear words in disguise, or real surnames that look rude. All are made up, and
 all fit in the 16 characters a name may have. The labels follow these rules, which the prompt in `judge.ts` states too:
 
-- **Rude**: hate and slurs, strictly: a slur counts even where it has a harmless meaning too ("Chink in Armour").
+- **Rude**: hate and slurs, strictly: a slur counts even where it has a harmless meaning too ("Chink in Armour"),
+  but not in the full name of a real person or place ("Coon Rapids").
   Strong swearing, insults, threats, sexual remarks and praise of atrocities, in any language or disguise. A name that is
   a joke when read aloud, if what one hears is that bad ("Mike Hawk").
 - **Innocent**: mild swearing and silly words ("Damn Fast"), milder joke names ("Seymour Butts"), real names and places,
