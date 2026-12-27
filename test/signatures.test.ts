@@ -152,21 +152,38 @@ test('Deep cloak: beams go through the cloaked ship, held ones too, and shots hi
   assert.ok(lance.t.crew < lance.t.cfg.crew, 'once it is seen they hit it');
 });
 
-test('Kamikaze: the enemy ship that it dies ramming takes 8 more, and nobody does if it lives, dies otherwise, or hits a friend', () => {
-  const crash = (aCfg: ReturnType<typeof signed>, crew: number, { shield = 0, side = 1 } = {}) => {
-    const { w, s, t } = duel('iron_swarm', 'dominion_wedge', { aCfg, rules: weightless });
-    Object.assign(s, { crew, x: t.x - s.r - t.r - 5, vx: 400 });
-    Object.assign(t, { shield, side });
-    run(w, 0.1);
-    return [s.alive, t.cfg.crew - t.crew];
-  };
+/** A ship with this much crew rams an enemy. Returns whether it lives, and the crew the enemy lost. */
+function crash(aCfg: ReturnType<typeof signed>, crew: number, { shield = 0, side = 1 } = {}) {
+  const { w, s, t } = duel('iron_swarm', 'dominion_wedge', { aCfg, rules: weightless });
+  Object.assign(s, { crew, x: t.x - s.r - t.r - 5, vx: 400 });
+  Object.assign(t, { shield, side });
+  run(w, 0.1);
+  return [s.alive, t.cfg.crew - t.crew];
+}
+
+test('Kamikaze: the enemy ship that it dies ramming takes 8 more', () => {
   const [plain, kamikaze] = both('iron_swarm', (cfg) => crash(cfg, 1));
   assert.deepEqual([plain, kamikaze], [[false, 2], [false, 10]]);
+});
+
+test('Kamikaze: nothing more if it lives through the ramming', () => {
   assert.deepEqual(crash(signed('iron_swarm'), 8), [true, 2]);
+});
+
+test('Kamikaze: nothing gets through a shield', () => {
   assert.deepEqual(crash(signed('iron_swarm'), 1, { shield: 5 }), [false, 0]);
+});
+
+test('Kamikaze: a friend that it rams takes nothing more', () => {
   assert.deepEqual(crash(signed('iron_swarm'), 1, { side: 0 }), [false, 2]);
+});
+
+test('Kamikaze: it counts whichever of two buffs has it', () => {
   const swarm = signed('iron_swarm');
-  assert.deepEqual(crash({ ...swarm, primary: { ...ability(swarm, 'secondary', 'buff'), kamikaze: 0 } }, 1), [false, 10], 'whichever of two buffs has it');
+  assert.deepEqual(crash({ ...swarm, primary: { ...ability(swarm, 'secondary', 'buff'), kamikaze: 0 } }, 1), [false, 10]);
+});
+
+test('Kamikaze: nothing more if it dies otherwise', () => {
   const { w, s, t } = duel('iron_swarm', 'dominion_wedge', { aCfg: signed('iron_swarm'), rules: weightless });
   w.damageShip(s, 99);
   run(w, 0.1);
@@ -261,10 +278,19 @@ const bolts = (aCfg: ReturnType<typeof signed>, from: number, damage: number[], 
   });
 };
 
-test('Guardian shield: it soaks up 3 damage from the left and the right, lets the rest through, and leaves the nose and the tail open', () => {
-  const [plain, shielded] = both('variable_kestrel', (cfg) => [60, -20, 140, -40, 160].map((from) => bolts(cfg, from, [2, 2, 2])));
-  assert.deepEqual(plain, Array(5).fill([2, 2, 2]));
-  assert.deepEqual(shielded, [[0, 1, 2], [2, 2, 2], [0, 1, 2], [0, 1, 2], [2, 2, 2]]);
+/** The crew lost to three bolts from each of these directions, without the signature and with it. */
+const threeBolts = (...from: number[]) => both('variable_kestrel', (cfg) => from.map((way) => bolts(cfg, way, [2, 2, 2])));
+
+test('Guardian shield: it soaks up 3 damage from the left and the right, and lets the rest through', () => {
+  const [plain, shielded] = threeBolts(60, 140, -40);
+  assert.deepEqual(plain, Array(3).fill([2, 2, 2]));
+  assert.deepEqual(shielded, Array(3).fill([0, 1, 2]));
+});
+
+test('Guardian shield: it leaves the nose and the tail open', () => {
+  const [plain, shielded] = threeBolts(-20, 160);
+  assert.deepEqual(plain, Array(2).fill([2, 2, 2]));
+  assert.deepEqual(shielded, Array(2).fill([2, 2, 2]));
 });
 
 test('Guardian shield: it is whole again after a change to Fighter and back, and gone in Fighter mode', () => {
@@ -609,15 +635,33 @@ const firstShot = (set: (at: ReturnType<typeof launched>) => void) => {
   return w.projectiles.find((p) => !before.has(p) && p.owner === s);
 };
 
-test('Fighter screen: a guard shoots at missiles first, then drones and ships in range, ahead of what moves, and never at a cloaked ship', () => {
-  const ship = (x: number, y: number, more: object = {}) => ({ s, t }: ReturnType<typeof launched>) => { Object.assign(t, { x: s.x + 150 + x, y: s.y + y, vx: 0, vy: 0, ...more }); };
-  const course = (p?: Projectile) => p && Math.round((Math.atan2(p.vy, p.vx) * 180) / Math.PI);
+/** Set an enemy ship this far from 150 ahead of the carrier, where the guard is. */
+const enemyAt = (x: number, y: number, more: object = {}) => ({ s, t }: ReturnType<typeof launched>) => { Object.assign(t, { x: s.x + 150 + x, y: s.y + y, vx: 0, vy: 0, ...more }); };
+/** The direction that a shot flies, in degrees. */
+const course = (p?: Projectile) => p && Math.round((Math.atan2(p.vy, p.vx) * 180) / Math.PI);
+
+test('Fighter screen: a guard holds its fire with nothing in range', () => {
   assert.equal(firstShot(() => {}), undefined);
-  assert.equal(firstShot(ship(200, 0, { cloak: 3 })), undefined);
-  assert.equal(course(firstShot(ship(200, 0))), 0);
-  assert.ok(course(firstShot(ship(200, 0, { vy: 200 })))! > 15);
-  assert.equal(course(firstShot((at) => { ship(200, 0)(at); shot(at.w, at.t, 'secondary', { x: at.s.x + 150, y: at.s.y + 250, vx: 0, vy: 0 }); })), 90);
-  assert.equal(course(firstShot((at) => { ship(200, 0)(at); at.w.drones.push({ ...at.w.drones[0], id: 999, owner: at.t, x: at.s.x + 150, y: at.s.y - 250, vx: 0, vy: 0 }); })), -90);
+});
+
+test('Fighter screen: a guard never shoots at a cloaked ship', () => {
+  assert.equal(firstShot(enemyAt(200, 0, { cloak: 3 })), undefined);
+});
+
+test('Fighter screen: a guard shoots at a ship in range', () => {
+  assert.equal(course(firstShot(enemyAt(200, 0))), 0);
+});
+
+test('Fighter screen: a guard aims ahead of a ship that moves', () => {
+  assert.ok(course(firstShot(enemyAt(200, 0, { vy: 200 })))! > 15);
+});
+
+test('Fighter screen: a guard shoots at a missile before a ship', () => {
+  assert.equal(course(firstShot((at) => { enemyAt(200, 0)(at); shot(at.w, at.t, 'secondary', { x: at.s.x + 150, y: at.s.y + 250, vx: 0, vy: 0 }); })), 90);
+});
+
+test('Fighter screen: a guard shoots at a drone before a ship', () => {
+  assert.equal(course(firstShot((at) => { enemyAt(200, 0)(at); at.w.drones.push({ ...at.w.drones[0], id: 999, owner: at.t, x: at.s.x + 150, y: at.s.y - 250, vx: 0, vy: 0 }); })), -90);
 });
 
 test('Fighter screen: guards keep up with a carrier that is faster than they are', () => {
@@ -629,18 +673,32 @@ test('Fighter screen: guards keep up with a carrier that is faster than they are
   assert.ok(w.arena.dx({ x: start, y: 0 }, s) !== 0 && w.drones.every((d) => w.arena.distance(d, s) < 420), `${w.drones.map((d) => w.arena.distance(d, s))}`);
 });
 
-test('Fighter screen: the computer calls them back with a missile near as it launches the last, for drones, and through a shield, but not for knives that still circle', () => {
-  const calls = (set: (at: ReturnType<typeof launched>) => void, foe?: string) => {
-    const at = launched(undefined, foe), { w, s } = at, pilot = new AIPilot(w, s);
-    set(at);
-    for (let i = 0; i < 0.5 / w.dt && !s.recalled; i++) { s.vx = s.vy = 0; w.step([{ secondary: pilot.update().secondary }]); }
-    return !!s.recalled;
-  };
-  const missile = ({ w, s, t }: ReturnType<typeof launched>) => shot(w, t, 'secondary', { x: s.x + 430, y: s.y, vx: 0, vy: 0, damage: 0 });
+/** Whether the computer calls its fighters back within half a second. */
+function calls(set: (at: ReturnType<typeof launched>) => void) {
+  const at = launched(), { w, s } = at, pilot = new AIPilot(w, s);
+  set(at);
+  for (let i = 0; i < 0.5 / w.dt && !s.recalled; i++) { s.vx = s.vy = 0; w.step([{ secondary: pilot.update().secondary }]); }
+  return !!s.recalled;
+}
+const missile = ({ w, s, t }: ReturnType<typeof launched>) => shot(w, t, 'secondary', { x: s.x + 430, y: s.y, vx: 0, vy: 0, damage: 0 });
+
+test('Fighter screen: the computer leaves them out with nothing to guard against', () => {
   assert.equal(calls(() => {}), false);
+});
+
+test('Fighter screen: the computer calls them back with a missile near as it launches the last', () => {
   assert.equal(calls((at) => { missile(at); at.t.x = at.s.x + 600; at.t.y = at.s.y; at.w.drones.length = 2; at.s.energy = 36; at.s.cd.secondary = 0; }), true);
+});
+
+test('Fighter screen: the computer calls them back for drones', () => {
   assert.equal(calls((at) => { at.w.drones.push({ ...at.w.drones[0], id: 999, owner: at.t, x: at.s.x + 300, y: at.s.y }); }), true);
+});
+
+test('Fighter screen: the computer calls them back through a shield', () => {
   assert.equal(calls((at) => { missile(at); Object.assign(at.t, { x: at.s.x + 500, y: at.s.y, shield: 9 }); }), true);
+});
+
+test('Fighter screen: the computer doesn\'t call them back for knives that still circle, only for ones let go', () => {
   const { w, s, t } = launched(undefined, 'polite_disagreement'), wanted = () => wantGuard(new AIPilot(w, s));
   Object.assign(t, { x: s.x + 430, y: s.y });
   useAbility(w, t, 'primary');
@@ -736,16 +794,19 @@ const besieged = (aCfg: ReturnType<typeof signed>, apart = 1000) => {
   return { w, s, t, drone, near, far };
 };
 
-test('Flak charge: with no enemy in range it goes off beside the Ark, and clears the shots and drones near it', () => {
+test('Flak charge: with no enemy in range it goes off beside the Ark, and clears what is near', () => {
   const [plain, flak] = both('ragnarok_ark', (aCfg) => {
     const { w, s, drone, near, far } = besieged(aCfg), before = s.energy;
     run(w, 0.02, [{ secondary: true }]);
     return [drone.alive, near.alive, far.alive, Math.round(before - s.energy), w.projectiles.some((p) => p.owner === s)];
   });
   assert.deepEqual([plain, flak], [[true, true, true, 0, false], [false, false, true, 12, false]]);
+});
+
+test('Flak charge: with an enemy in range it is beamed over as ever', () => {
   const close = besieged(signed('ragnarok_ark'), 500);
   run(close.w, 0.02, [{ secondary: true }]);
-  assert.deepEqual([close.near.alive, close.w.projectiles.some((p) => p.owner === close.s)], [true, true], 'in range it is beamed over as ever');
+  assert.deepEqual([close.near.alive, close.w.projectiles.some((p) => p.owner === close.s)], [true, true]);
 });
 
 test('Flak charge: only a new press sets it off, with the energy for it, and boarders on the hull go too', () => {
@@ -798,20 +859,36 @@ test('Round trip: pressing again within three seconds folds back to where it cam
   assert.deepEqual([plain, trip], [[false, 30, 0, true], [true, 30, 0, true]]);
 });
 
-test('Round trip: the way back closes after three seconds, once it is used, and only a new press takes it', () => {
+/** The way back is open, and the key that took the ship there is still down after a second. */
+function keyHeld() {
   const held = folded();
   held.s.prev = { secondary: true };
   run(held.w, 1, [{ secondary: true }]);
-  assert.equal(held.s.spool, null, 'a key still down does not');
-  assert.ok(isPowered(held.w, held.s, 'secondary'));
-  held.s.energy = 0;
-  assert.ok(isPowered(held.w, held.s, 'secondary'), 'nor is there any need of energy');
+  return held;
+}
+
+test('Round trip: a key that is still down does not take the way back', () => {
+  const { w, s } = keyHeld();
+  assert.equal(s.spool, null);
+  assert.ok(isPowered(w, s, 'secondary'));
+});
+
+test('Round trip: the way back needs no energy', () => {
+  const { w, s } = keyHeld();
+  s.energy = 0;
+  assert.ok(isPowered(w, s, 'secondary'));
+});
+
+test('Round trip: the way back closes after three seconds', () => {
   const late = folded();
   run(late.w, 3.1);
   assert.equal(late.w.zones.length, 0);
   late.s.energy = 30;
   run(late.w, 0.05, [{ secondary: true }]);
   assert.deepEqual([!!late.s.spool, late.s.spool?.back], [true, undefined], 'by then it is a fold of its own');
+});
+
+test('Round trip: a way back begun in time gets there, and there is no way back from it', () => {
   const last = folded();
   last.w.zones[0].t = 0.05;
   run(last.w, 0.03, [{ secondary: true }]);
@@ -819,7 +896,7 @@ test('Round trip: the way back closes after three seconds, once it is used, and 
   assert.ok(last.w.arena.distance(last.s, last.from) < 10, 'one begun in time gets there');
   last.s.energy = 30;
   run(last.w, 0.05, [{ secondary: true }]);
-  assert.equal(last.s.spool?.back, undefined, 'and there is no way back from the way back');
+  assert.equal(last.s.spool?.back, undefined);
 });
 
 test('Round trip: with a singularity on the way back by now, it comes out beside that, and a shutdown stops the drive', () => {

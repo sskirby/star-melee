@@ -27,24 +27,56 @@ function battle(seed = 1, rules = weightless): World {
   return w;
 }
 
-test('nobody is there at first, then two gates open on both sides, for as long as they are said to, and the ships come through', () => {
-  for (let seed = 1; seed <= 20; seed++) {
-    const w = battle(seed), [me] = w.ships;
-    run(w, spec.after - spec.warning - 0.1);
-    assert.deepEqual([w.gates.length, w.ships.filter((s) => s.alive).length, w.endTimer], [0, 2, null], 'the fight goes on');
-    run(w, 0.2);
-    assert.equal(w.gates.length, 2);
-    const ways = w.gates.map((g) => Math.sign(w.arena.dx(me, g)));
-    assert.deepEqual(ways.toSorted(), [-1, 1], `${seed}`);
+/** A moment before the gates of the ambush are due. */
+function waiting(seed: number): World {
+  const w = battle(seed);
+  run(w, spec.after - spec.warning - 0.1);
+  return w;
+}
+/** The two gates have just opened. */
+function gatesOpen(seed: number): World {
+  const w = waiting(seed);
+  run(w, 0.2);
+  assert.equal(w.gates.length, 2, `seed ${seed}`);
+  return w;
+}
+const SEEDS = Array.from({ length: 20 }, (_, i) => i + 1);
+
+test('nobody is there at first, and the fight goes on', () => {
+  for (const seed of SEEDS) {
+    const w = waiting(seed);
+    assert.deepEqual([w.gates.length, w.ships.filter((s) => s.alive).length, w.endTimer], [0, 2, null], `seed ${seed}`);
+  }
+});
+
+test('then two gates open, one on each side of the ship', () => {
+  for (const seed of SEEDS) {
+    const w = gatesOpen(seed), [me] = w.ships;
+    assert.deepEqual(w.gates.map((g) => Math.sign(w.arena.dx(me, g))).toSorted(), [-1, 1], `seed ${seed}`);
+  }
+});
+
+test('the gates open some way off, to the sides of the ship', () => {
+  for (const seed of SEEDS) {
+    const w = gatesOpen(seed), [me] = w.ships;
     for (const g of w.gates) {
       const away = w.arena.distance(me, g);
       assert.ok(away > spec.away - 60 && away < spec.away * 1.25 + 60, `${away}`);
       assert.ok(Math.abs(w.arena.dx(me, g)) > Math.abs(w.arena.dy(me, g)), 'to the sides, where the screen is widest');
-      assert.equal(g.open, spec.warning);
     }
+  }
+});
+
+test('the gates open for as long as the warning lasts', () => {
+  for (const seed of SEEDS) assert.deepEqual(gatesOpen(seed).gates.map((g) => g.open), [spec.warning, spec.warning], `seed ${seed}`);
+});
+
+test('once the warning is over, the ships in wait come through', () => {
+  for (const seed of SEEDS) {
+    const w = gatesOpen(seed);
     run(w, spec.warning);
-    assert.deepEqual(w.ships.map((s) => s.alive), [true, true, true, true]);
-    assert.deepEqual(w.ships.map((s) => s.nth), [0, 1, 0, 1]);
+    assert.deepEqual(w.ships.map((s) => s.alive), [true, true, true, true], `seed ${seed}`);
+    assert.deepEqual(w.ships.map((s) => s.nth), [0, 1, 0, 1], `seed ${seed}`);
   }
 });
 
