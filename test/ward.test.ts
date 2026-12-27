@@ -207,6 +207,16 @@ test('computer pilots keep rocks off it: far fewer reach it than with nobody the
   assert.ok(guarded < alone * 0.6, `${Math.round(guarded)} damage with them, ${Math.round(alone)} without`);
 });
 
+test('a pilot whose lasers aim themselves fires them at a rock on its way to the ship', () => {
+  const w = battle({ fleet: [byId('nova_ascendant')], change: NO_ROCKS }), [s] = w.ships, [e] = w.wards, pilot = new AIPilot(w, s);
+  const rock = rockAt(w, 500, 60), hp = rock.hp;
+  // (Beside the rock's path and at rest, so that it is no danger to the pilot itself.)
+  const out = w.arena.bearing(w.centralBody, e), side = out + Math.PI / 2;
+  Object.assign(s, w.arena.pointFrom(w.arena.pointFrom(e, out, 400), side as typeof out, 150), { vx: 0, vy: 0, angle: side });
+  while (w.time < 1) w.step([pilot.update()]);
+  assert.ok(rock.hp < hp, 'no laser hit it');
+});
+
 test('two pilots go for two rocks, and one with nothing to do comes back to the ship', () => {
   const w = battle({ fleet: [A, A], change: NO_ROCKS }), [e] = w.wards, [a, b] = w.ships, [p, q] = w.ships.map((s) => new AIPilot(w, s, 'normal')), out = w.arena.bearing(w.centralBody, e);
   Object.assign(a, w.arena.pointFrom(e, out, 300));

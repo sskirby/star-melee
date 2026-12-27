@@ -35,13 +35,15 @@ export interface Click<T> { x: number; y: number; at: number; there: T }
 export const isAgain = (e: MouseEvent, last: Click<unknown> | null): last is NonNullable<typeof last> =>
   !!last && e.detail > 0 && (e.detail > 1 || e.timeStamp - last.at < DOUBLE.ms) && Math.hypot(e.clientX - last.x, e.clientY - last.y) < DOUBLE.px;
 
-/** The last click that left a game for the menu. */
+/** The last click that left a screen for the menu or the campaign's map. */
 let leftBy: Click<null> | null = null;
-/** What a button does that leaves a game for the menu, which then comes up under the mouse or finger. */
+/** What a button does that leaves a screen for the menu or the map, which then comes up under the mouse or finger. */
 export const leaveBy = (leave: () => void) => (e: MouseEvent): void => { leftBy = { x: e.clientX, y: e.clientY, at: e.timeStamp, there: null }; leave(); };
-/** Is this the second click of a double one that left a game, and so not for what the menu has there? Only just after it: whoever clicks on there later means it. */
+/** Is this the second click of a double one that left a screen, and so not for what the next one has there? Only just after it: whoever clicks on there later means it. */
 export const isStillLeaving = (e: Pick<MouseEvent, 'detail' | 'timeStamp' | 'clientX' | 'clientY'>): boolean =>
   !!leftBy && e.detail > 0 && e.timeStamp - leftBy.at < DOUBLE.ms && Math.hypot(e.clientX - leftBy.x, e.clientY - leftBy.y) < DOUBLE.px;
+/** For a screen that comes up like that: such a click does nothing on it. */
+export const stopIfLeaving = (e: MouseEvent): void => { if (isStillLeaving(e)) { e.stopPropagation(); e.preventDefault(); /* (or a link still opens) */ } };
 
 // ---------------------------------------------------------------- screens
 

@@ -2,7 +2,7 @@
 // test/campaign-screens.test.ts; its rules: test/campaign.test.ts.)
 import { test, expect, hold, noPixels, openGame, waitForGame } from './fixtures.ts';
 import { plainPictures } from './fakes/painter.ts';
-import { mapSize, placeOf } from '../src/campaign-map.ts';
+import { hexAt, mapSize, placeOf } from '../src/campaign-map.ts';
 import type { Page } from '@playwright/test';
 
 const tick = (page: Page, n = 1) => page.evaluate((n) => { for (let i = 0; i < n; i++) window.kirbyMelee.tick(1 / 60); }, n);
@@ -521,6 +521,35 @@ test('by keyboard on the map, a button that goes leaves the focus somewhere usef
   await page.locator('#fleet li').nth(2).getByRole('button', { name: 'Crew +2' }).click();
   await expect(page.locator('#fleet').getByText(/Full|Crew/)).toHaveCount(0);
   expect(await turn()).toBe(now);
+});
+
+test.describe('on a small phone, where the menu\'s big button is over the map', () => {
+  test.use({ viewport: { width: 667, height: 311 }, hasTouch: true, isMobile: true });
+  for (const twice of [true, false]) {
+    test(`${twice ? 'a double click on Continue moves nothing on the map that comes up under it' : 'a double click there once the map is up moves the ark'}`, async ({ page }) => {
+      await noPixels(page);
+      await openGame(page);
+      await page.evaluate(() => { const g = window.kirbyMelee; g.setMode('campaign'); g.campaign.startNew(7); g.showMenu(); g.render(); });
+      const { x, y, width, height } = (await page.locator('#btn-fight').boundingBox())!, at = { x: x + width / 2, y: y + height / 2 };
+      await page.evaluate(() => window.kirbyMelee.startMatch());
+      // The ark beside the hex that is under the button, in an open galaxy without a place in it.
+      const box = (await page.locator('#map').boundingBox())!, map = await page.evaluate(() => window.kirbyMelee.campaign.run!.rules.map);
+      const under = hexAt(map, mapSize(map, box), at.x - box.x, at.y - box.y)!;
+      const ark = { row: under.row, col: under.col - 1 }, now = () => page.evaluate(() => window.kirbyMelee.campaign.run!.state.ark);
+      await page.evaluate((ark) => {
+        const g = window.kirbyMelee;
+        g.campaign.onMap(({ state, rules }) => { Object.assign(state, { terrain: [], places: [], noticed: [], ark, from: ark, seen: Array.from({ length: rules.map.width * rules.map.height }, (_, i) => i) }); }); // (and saves it)
+        g.campaign.pointAt(ark);
+        g.showMenu();
+      }, ark);
+      await later(page);
+      if (!twice) { await page.mouse.click(at.x, at.y); await later(page); }
+      await page.mouse.dblclick(at.x, at.y);
+      await expect(page.locator('#campaign')).toBeVisible();
+      if (twice) expect(await now()).toEqual(ark);
+      else expect(await now()).not.toEqual(ark);
+    });
+  }
 });
 
 test('the second click of a double one is not for what the first has brought under it, and the panel shows another hex from its top', async ({ page }) => {

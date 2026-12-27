@@ -18,7 +18,7 @@ import { sameHex } from './hex.ts';
 import { cardOf, lookAt, questsOf, questText, roundsOf, stepOf } from './quests.ts';
 import { canGraft, type Improvement } from './improvements.ts';
 import { scoreText } from './teams.ts';
-import { Badge, Button, Card, CardList, cx, Detail, Hint, HoldButton, isAgain, ListHeading, Panel, playerColor, SwitchButton, SwitchRow, useKeysTakeFocus, type Click } from './ui-kit.tsx';
+import { Badge, Button, Card, CardList, cx, Detail, Hint, HoldButton, isAgain, leaveBy, ListHeading, Panel, playerColor, stopIfLeaving, SwitchButton, SwitchRow, useKeysTakeFocus, type Click } from './ui-kit.tsx';
 import type { Campaign, FleetShip } from './campaign.ts';
 import type { Game } from './main.ts';
 import type { CampaignStart, GauntletUpgrade, KeyCode, ShipConfig } from './types.ts';
@@ -188,7 +188,7 @@ function CampaignScreen({ g }: GameProps) {
     return true;
   };
   return (
-    <div id="campaign" className="absolute inset-0 flex flex-col bg-space">
+    <div id="campaign" className="absolute inset-0 flex flex-col bg-space" onClickCapture={stopIfLeaving} onDoubleClickCapture={stopIfLeaving}>
       <TopBar g={g} c={c} />
       <div className="flex min-h-0 flex-1 max-[720px]:flex-col phone:flex-row!">
         <GalaxyMap g={g} c={c} />
@@ -213,7 +213,7 @@ function TopBar({ g, c }: MapProps) {
         <span className="block h-2 w-28 overflow-hidden rounded-sm bg-track phone:w-16"><span className="block h-full bg-muted" style={{ width: `${(100 * alarm) / max}%` }} /></span>
         {Math.floor(alarm)} of {max}
       </span>
-      <Button id="btn-map-menu" className="ml-auto phone:py-1" onClick={() => g.showMenu()}>Menu {!g.touchUi && <small>(Esc)</small>}</Button>
+      <Button id="btn-map-menu" className="ml-auto phone:py-1" onClick={leaveBy(() => g.showMenu())}>Menu {!g.touchUi && <small>(Esc)</small>}</Button>
     </div>);
 }
 
