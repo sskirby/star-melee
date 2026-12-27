@@ -132,28 +132,41 @@ test('rewind puts the ship back where it was seconds ago', () => {
   assert.equal(s.crew, s.cfg.crew - 3); // time travel doesn't bring the crew back
 });
 
-test('a transformation flips once per press and changes how the ship flies and hits', () => {
+/** A Variable Kestrel that has just transformed, its key still down. */
+function transformed() {
   const { w, s, t } = duel('variable_kestrel', 'dominion_wedge');
   const ab = ability(s.cfg, 'secondary', 'transform');
-  const gun = ability(s.cfg, 'primary', 'projectile');
   w.step([{ secondary: true }]);
+  return { w, s, t, ab };
+}
+
+test('a transformation flips once per press, not again while the key is held', () => {
+  const { w, s } = transformed();
   assert.equal(s.mode, 1);
-  run(w, 0.5, [{ secondary: true }]); // still held: no flicker back
+  run(w, 0.5, [{ secondary: true }]);
   assert.equal(s.mode, 1);
-  // Guardian mode turns faster and its gunpod hits harder.
-  const a0 = s.angle;
+});
+
+test('a second press transforms a ship back', () => {
+  const { w, s } = transformed();
+  run(w, 1); // past its cooldown
+  w.step([{ secondary: true }]);
+  assert.equal(s.mode, 0);
+});
+
+test('a transformed ship turns faster', () => {
+  const { w, s, ab } = transformed(), a0 = s.angle;
   w.step([{ left: true }]);
   assert.ok(Math.abs(s.angle - a0 - s.cfg.turnRate * ab.turnMultiplier * Math.PI / 180 * w.dt) < 1e-9);
-  s.angle = radians(0);
+});
+
+test('a transformed ship\'s gunpod hits harder', () => {
+  const { w, s, t, ab } = transformed(), gun = ability(s.cfg, 'primary', 'projectile');
   const hits: number[] = [];
   w.onEvent = (e: SimEvent) => { if (e.type === 'hit') hits.push(e.amount); };
   hold(w, 0.4, [{ primary: true }], s, t);
   assert.ok(hits.length > 0);
   for (const amount of hits) assert.equal(amount, gun.damage * ab.damageMultiplier);
-  s.energy = s.cfg.energy.max; // the bursts took most of it
-  w.step([{}]);
-  w.step([{ secondary: true }]);
-  assert.equal(s.mode, 0);
 });
 
 test('the gunpod reaches twice as far in fighter mode as in Guardian mode', () => {
@@ -300,8 +313,10 @@ test('the first shot out of a cloak hits harder, and only the first', () => {
   assert.ok(second.every((d) => d === damage), `${second}`);
 });
 
-test('a buff multiplies thrust, top speed, turning and damage while it lasts', () => {
-  const boost = { thrustMultiplier: 3, maxSpeedMultiplier: 1.6, turnMultiplier: 2, damageMultiplier: 4, duration: 1.5 };
+const boost = { thrustMultiplier: 3, maxSpeedMultiplier: 1.6, turnMultiplier: 2, damageMultiplier: 4, duration: 1.5 };
+
+/** A ship with a buff to use, and ways to measure what the buff changes. */
+function withBoost() {
   const { w, s } = duel('iron_swarm', 'dominion_wedge', { aCfg: withAbility('iron_swarm', 'secondary', boost), rules: weightless });
   const { thrust, turnRate, maxSpeed } = s.cfg;
   /** One step of thrust and one of turning, from rest and clear of the slingshot zone: how much faster and how far round, and the damage of a shot. */
@@ -315,16 +330,35 @@ test('a buff multiplies thrust, top speed, turning and damage while it lasts', (
     return [gained / (thrust * w.dt), turned / (toRadians(turnRate) * w.dt), w.projectiles[0].damage / ability(s.cfg, 'primary', 'projectile').damage]
       .map((x) => Math.round(x * 1e6) / 1e6);
   };
-  /** The speed a second of thrust reaches. */
-  const topSpeed = () => { s.x = -1500; s.y = 900; s.vx = maxSpeed * 0.9; s.vy = 0; s.angle = radians(0); run(w, 1, [{ thrust: true }]); return s.vx; };
+  /** The speed a second of thrust reaches, over the ship's own top speed. */
+  const topSpeed = () => { s.x = -1500; s.y = 900; s.vx = maxSpeed * 0.9; s.vy = 0; s.angle = radians(0); run(w, 1, [{ thrust: true }]); return s.vx / maxSpeed; };
+  return { w, s, measure, topSpeed };
+}
+
+test('before its buff a ship thrusts, turns and hits as its config says, up to its own top speed', () => {
+  const { measure, topSpeed } = withBoost();
   assert.deepEqual(measure(), [1, 1, 1]);
-  assert.ok(Math.abs(topSpeed() - maxSpeed) < 1e-6);
+  assert.ok(Math.abs(topSpeed() - 1) < 1e-9);
+});
+
+test('a buff multiplies thrust, turning and damage', () => {
+  const { w, measure } = withBoost();
   w.step([{ secondary: true }]);
   assert.deepEqual(measure(), [3, 2, 4]);
-  assert.ok(Math.abs(topSpeed() - maxSpeed * 1.6) < 1e-6);
-  run(w, 0.6);
+});
+
+test('a buff raises top speed', () => {
+  const { w, topSpeed } = withBoost();
+  w.step([{ secondary: true }]);
+  assert.ok(Math.abs(topSpeed() - 1.6) < 1e-9);
+});
+
+test('a buff ends after its time', () => {
+  const { w, s, measure } = withBoost();
+  w.step([{ secondary: true }]);
+  run(w, boost.duration + 0.1);
   assert.equal(s.buff, null);
-  assert.deepEqual(measure(), [1, 1, 1], 'back to normal');
+  assert.deepEqual(measure(), [1, 1, 1]);
 });
 
 test('phasing out stops the ship dead and lets it hang there, whatever the gravity', () => {

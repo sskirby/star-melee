@@ -74,18 +74,38 @@ test('where every tick has to wait, the clock lets go of what it owes, instead o
   assert.ok(s.clock.acc < STEP, `${s.clock.acc} s owed`);
 });
 
-test('the notice of a wait comes up after a while, and stays for as long once the match goes on', () => {
+test('the notice of a wait comes up after a while', () => {
   const s = screen(0);
   s.play(0.4, 0);
   assert.equal(s.pace.waitShown, 0);
   s.play(0.2, 0);
   assert.ok(s.pace.waitShown > 0);
+});
+
+/** A screen whose notice of a wait is up, and whose match has just gone on. */
+function goneOn() {
+  const s = screen(0);
+  s.play(0.6, 0);
   s.play(0.4);
+  return s;
+}
+
+test('the notice of a wait stays for as long as it took to come up once the match goes on', () => {
+  const s = goneOn();
   assert.ok(s.pace.waitShown > 0);
   s.play(0.2);
   assert.equal(s.pace.waitShown, 0);
-  s.pace.standStill(FRAME, 0.5); // a guest who is known to be gone: at once
+});
+
+test('a wait for a guest who is known to be gone is noticed at once', () => {
+  const s = screen(0);
+  s.pace.standStill(FRAME, 0.5);
   assert.ok(s.pace.waitShown > 0);
+});
+
+test('going on drops the wait and its notice', () => {
+  const s = screen(0);
+  s.play(0.6, 0);
   s.pace.goOn();
   assert.deepEqual([s.pace.stalled, s.pace.waitShown], [0, 0]);
 });
@@ -112,22 +132,38 @@ function guest(me = 1) {
   };
 }
 
-test('a guest held up for once makes up for it at once, whether by the network or its own page; if it happens again soon, it keeps what it has in hand', () => {
-  for (const [name, holdUp] of [
-    ['the network', (g: ReturnType<typeof guest>) => g.play(0.8, { silent: true })],
-    ['its page', (g: ReturnType<typeof guest>) => g.play(FRAME, { asleep: 1.6 })],
-  ] as const) {
+for (const [name, holdUp] of [
+  ['the network', (g: ReturnType<typeof guest>) => g.play(0.8, { silent: true })],
+  ['its own page', (g: ReturnType<typeof guest>) => g.play(FRAME, { asleep: 1.6 })],
+] as const) {
+  /** A guest that was held up once, and has played on for three seconds. `usual`: the ticks it had in hand before. */
+  const heldUp = () => {
     const g = guest(), usual = g.play(12);
     holdUp(g);
-    near(g.play(3), usual, 3, `${name}, once: ticks in hand`);
+    return { g, usual, after: g.play(3) };
+  };
+
+  test(`a guest held up once by ${name} makes up for it at once`, () => {
+    const { usual, after } = heldUp();
+    near(after, usual, 3, 'ticks in hand');
+  });
+
+  test(`a guest held up again soon by ${name} keeps what it has in hand`, () => {
+    const { g, usual } = heldUp();
     holdUp(g);
     const again = g.play(3);
-    assert.ok(again > usual + 15, `${name}, again: ${again} ticks in hand, ${usual} before`);
+    assert.ok(again > usual + 15, `${again} ticks in hand, ${usual} before`);
+  });
+
+  test(`a guest held up again by ${name} long after makes up for it at once again`, () => {
+    const { g, usual } = heldUp();
+    holdUp(g);
+    g.play(3);
     g.play(20);
     holdUp(g);
-    near(g.play(3), usual, 3, `${name}, long after: ticks in hand`);
-  }
-});
+    near(g.play(3), usual, 3, 'ticks in hand');
+  });
+}
 
 test('ticks that pile up long after the last hold-up are played a little faster than time, not at once', () => {
   const g = guest(), usual = g.play(12);

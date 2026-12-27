@@ -118,27 +118,38 @@ test('with every guest silent, the host waits', () => {
   assert.ok(host.tick - from > 200, 'one of them is enough');
 });
 
-test('a guest ten seconds behind is left behind, told nothing more and not listened to, until it joins again', () => {
-  const { host, sides, held, still, play, played, sent, mail } = company(3);
+/** A match of three, one of whose guests, thrusting, fell silent 9.5 seconds ago. `left`: who the host has left behind. */
+function silentGuest() {
+  const match = company(3), { host, held, still, play } = match;
   held[2] = keys({ thrust: true });
   play(1);
   const left: number[] = [];
   host.onLeftBehind = (p) => left.push(p);
   still.add(2);
   play(9.5);
-  assert.deepEqual(left, []);
+  return { ...match, left };
+}
+/** ...until the host left it behind. `sent[2]` has what it was sent since. */
+function leftBehind() {
+  const match = silentGuest(), { sent, play } = match;
   play(1);
-  assert.deepEqual(left, [2]);
   sent[2].length = 0;
   play(1);
-  assert.deepEqual([...new Set(sent[2])], ['hash'], 'no more ticks'); // (those go to everybody)
+  return match;
+}
+/** ...and then it was heard from after all. */
+function heardFromAgain() {
+  const match = leftBehind(), { host, play } = match;
   const { tick } = host;
   host.receive({ type: 'in', w: host.seed, t: host.guests[1].theirsTo, b: Array(host.tick - host.guests[1].theirsTo + 100).fill(THRUST), at: tick, ack: tick }, 2);
   host.receive({ type: 'resync' }, 2);
   host.guestLooksAway(2);
   play(0.5);
-  assert.deepEqual([host.guests[1].theirsTo < tick, host.paused, played.at(-1)![2], sent[2].includes('snap')], [true, false, 0, false]);
-  // It joins again, and gets the world as it is now.
+  return { ...match, tick };
+}
+/** ...and joined again, with the world as it was by then, and played for two seconds. `from`: the host's tick as it joined. */
+function joinedAgain() {
+  const match = heardFromAgain(), { host, sides, still, play, mail } = match;
   const back = sides[2] = new Lockstep({ world: fight(3), me: 2, delayTicks: 8, hashEvery: 60, send: sides[2].send });
   mail[2].length = 0;
   loadWorld(back.world, wire(saveWorld(host.world)));
@@ -147,7 +158,29 @@ test('a guest ten seconds behind is left behind, told nothing more and not liste
   still.clear();
   const from = host.tick;
   play(2);
-  assert.ok(host.tick - from > 230, 'nobody waited for it');
+  return { ...match, back, from };
+}
+
+test('a guest is left behind once it is ten seconds behind, and not before', () => {
+  const { left, play } = silentGuest();
+  assert.deepEqual(left, []);
+  play(1);
+  assert.deepEqual(left, [2]);
+});
+
+test('a guest left behind is sent no more ticks', () => {
+  const { sent } = leftBehind();
+  assert.deepEqual([...new Set(sent[2])], ['hash']); // (those go to everybody)
+});
+
+test('a guest left behind is not listened to', () => {
+  const { host, played, sent, tick } = heardFromAgain();
+  assert.deepEqual([host.guests[1].theirsTo < tick, host.paused, played.at(-1)![2], sent[2].includes('snap')], [true, false, 0, false]);
+});
+
+test('a guest left behind who joins again plays on with the others, in step, and nobody waits for it', () => {
+  const { host, played, back, from } = joinedAgain();
+  assert.ok(host.tick - from > 230, `${host.tick - from} ticks`);
   assert.equal(played.at(-1)![2], THRUST);
   assert.equal(back.resyncs, 0);
   sameAsHost(host, back);

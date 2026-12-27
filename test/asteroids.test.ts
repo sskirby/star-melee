@@ -13,7 +13,7 @@ import { beltReach } from '../src/sim/asteroids.ts';
 import { newSight, outOfSight } from '../src/framing.ts';
 import { config, ships, game, calm, weightless, byId, run } from './arena.ts';
 import type { Asteroid } from '../src/sim.ts';
-import { angleOf, normAngle, radians, toRadians, type Radians } from '../src/angles.ts';
+import { angleOf, normAngle, toRadians, type Radians } from '../src/angles.ts';
 import { playerCameras } from './cameras.ts';
 
 test('with respawn off, asteroids can be shot to nothing and do not come back', () => {
@@ -27,27 +27,46 @@ test('with respawn off, asteroids can be shot to nothing and do not come back', 
   assert.equal(w.asteroids.length, 0);
 });
 
-test('a shot rock breaks into smaller ones flying apart, a pebble and one that hits the central body just break', () => {
-  const { splitMinRadius } = game.asteroids, fragments = 2; // two fly off in opposite directions
-  const w = new World({ ...weightless, asteroids: { ...weightless.asteroids, fragments } }, [ships[0], ships[1]], { seed: 1 });
-  const at = { x: 800, y: 800, vx: 200, vy: 100 };
-  const big = w.spawnAsteroid({ ...at, r: splitMinRadius });
+const AT = { x: 800, y: 800, vx: 200, vy: 100 }, PIECES = 2; // two fly off in opposite directions
+/** A weightless world with no rock in it yet but those the game put there. */
+const rockWorld = () => new World({ ...weightless, asteroids: { ...weightless.asteroids, fragments: PIECES } }, [ships[0], ships[1]], { seed: 1 });
+/** A rock just big enough to split, a step after it was shot to bits. */
+function shotApart() {
+  const w = rockWorld(), big = w.spawnAsteroid({ ...AT, r: game.asteroids.splitMinRadius });
   w.damageAsteroid(big, big.hp);
   w.step([]);
-  assert.equal(w.asteroids.length, fragments);
+  return { w, big };
+}
+
+test('a shot rock breaks into smaller ones beside where it was', () => {
+  const { w, big } = shotApart();
+  assert.equal(w.asteroids.length, PIECES);
   for (const a of w.asteroids) {
-    assert.ok(a.r < big.r && a.mass * fragments < big.mass);
+    assert.ok(a.r < big.r && a.mass * PIECES < big.mass);
     assert.ok(w.arena.distance(a, big) < big.r * 2);
   }
-  const mean = (k: 'vx' | 'vy') => w.asteroids.reduce((n, a) => n + a[k], 0) / fragments;
-  assert.ok(Math.abs(mean('vx') - at.vx) < 30 && Math.abs(mean('vy') - at.vy) < 30, 'carried on by the rock\'s own speed');
-  const [a, b] = w.asteroids, apart = w.arena.distance(a, b);
-  run(w, 0.2);
-  assert.ok(w.arena.distance(a, b) > apart + 0.2 * 80 * 0.95, 'flying apart, each at 40 or more');
+});
 
-  w.asteroids = [];
-  const pebble = w.spawnAsteroid({ ...at, r: splitMinRadius - 1 });
+test('the pieces of a shot rock carry on with its speed', () => {
+  const { w } = shotApart(), mean = (k: 'vx' | 'vy') => w.asteroids.reduce((n, a) => n + a[k], 0) / w.asteroids.length;
+  assert.ok(Math.abs(mean('vx') - AT.vx) < 30 && Math.abs(mean('vy') - AT.vy) < 30, `${mean('vx')}, ${mean('vy')}`);
+});
+
+test('the pieces of a shot rock fly apart, each at 40 or more', () => {
+  const { w } = shotApart(), [a, b] = w.asteroids, apart = w.arena.distance(a, b);
+  run(w, 0.2);
+  assert.ok(w.arena.distance(a, b) > apart + 0.2 * 80 * 0.95);
+});
+
+test('a shot rock too small to split just breaks', () => {
+  const w = rockWorld(), pebble = w.spawnAsteroid({ ...AT, r: game.asteroids.splitMinRadius - 1 });
   w.damageAsteroid(pebble, pebble.hp);
+  w.step([]);
+  assert.equal(w.asteroids.length, 0);
+});
+
+test('a rock that hits the central body just breaks', () => {
+  const w = rockWorld();
   w.spawnAsteroid({ x: w.centralBody.r + 20, y: 0, vx: 0, vy: 0, r: 30 });
   w.step([]);
   assert.equal(w.asteroids.length, 0);
@@ -117,91 +136,142 @@ function seenLeaving(w: World, step: () => void, cameras: ReturnType<typeof play
     .map((a) => `rock ${a.id} at ${a.x.toFixed(0)}, ${a.y.toFixed(0)} (seen on a ${cameras.seeing(a)!.toFixed(2)} window)`);
 }
 
-test('an asteroid belt is a ring round the planet, all orbiting the same way, and stays one', () => {
-  const belt = game.asteroids.layouts.belt!;
-  const radii = new Set<number>();
-  for (const seed of [1, 2, 3]) {
-    const w = field('belt', seed);
-    const f = w.theme.asteroidField;
-    assert.equal(f.layout, 'belt');
-    if (f.layout !== 'belt') continue;
-    assert.ok(f.radius >= belt.radius[0] && f.radius <= belt.radius[1], `seed ${seed}: belt radius ${f.radius}`);
-    radii.add(f.radius);
-    const check = (slack: number) => {
-      for (const a of w.asteroids) {
-        const d = w.arena.distance(a, w.centralBody);
-        assert.ok(Math.abs(d - f.radius) <= belt.width / 2 + slack, `seed ${seed}: rock ${d} from the planet`);
-        // Which way round it goes: the sign of the cross product of position and velocity.
-        const turn = Math.sign(w.arena.dx(w.centralBody, a) * a.vy - w.arena.dy(w.centralBody, a) * a.vx);
-        assert.equal(turn, f.turn, `seed ${seed}: a rock going the wrong way round`);
-      }
-    };
-    check(0);
-    run(w, 20);
-    assert.ok(w.asteroids.length >= 15, `seed ${seed}: only ${w.asteroids.length} rocks left`);
-    check(120); // collisions nudge a few, but the ring holds
+/** A match with a belt, and where that is. */
+function belted(seed: number) {
+  const w = field('belt', seed), f = w.theme.asteroidField;
+  assert.ok(f.layout === 'belt');
+  return { w, f };
+}
+/** Every rock is in the ring, give or take `slack`, and going its way round. */
+function ringed({ w, f }: ReturnType<typeof belted>, slack: number, seed: number) {
+  const { width } = game.asteroids.layouts.belt!;
+  assert.ok(w.asteroids.length >= 15, `seed ${seed}: only ${w.asteroids.length} rocks`);
+  for (const a of w.asteroids) {
+    const d = w.arena.distance(a, w.centralBody);
+    assert.ok(Math.abs(d - f.radius) <= width / 2 + slack, `seed ${seed}: rock ${d} from the planet`);
+    // Which way round it goes: the sign of the cross product of position and velocity.
+    const turn = Math.sign(w.arena.dx(w.centralBody, a) * a.vy - w.arena.dy(w.centralBody, a) * a.vx);
+    assert.equal(turn, f.turn, `seed ${seed}: a rock going the wrong way round`);
   }
-  assert.equal(radii.size, 3, 'the belt radius is rolled per match');
+}
+
+test('an asteroid belt is a ring round the planet, its rocks all orbiting the same way', () => {
+  const { radius } = game.asteroids.layouts.belt!;
+  for (const seed of [1, 2, 3]) {
+    const belt = belted(seed);
+    assert.ok(belt.f.radius >= radius[0] && belt.f.radius <= radius[1], `seed ${seed}: belt radius ${belt.f.radius}`);
+    ringed(belt, 0, seed);
+  }
 });
 
-test('the belt stays off the arena edges and out of the slingshot ring, and ships start clear of it', () => {
+test('an asteroid belt stays a ring', () => {
+  for (const seed of [1, 2, 3]) {
+    const belt = belted(seed);
+    run(belt.w, 20);
+    ringed(belt, 120, seed); // collisions nudge a few, but the ring holds
+  }
+});
+
+test('the radius of the belt is rolled for each match', () => {
+  assert.equal(new Set([1, 2, 3].map((seed) => belted(seed).f.radius)).size, 3);
+});
+
+/** Matches with belts of every radius, with big and small hulls together, on small and big planets. */
+let belts: { radius: number; w: World; reach: NonNullable<ReturnType<typeof beltReach>> }[] | undefined;
+function everyBelt() {
   const belt = config.asteroids.layouts.belt!;
-  const [, hi] = config.variety!.centralBodyRadiusMultiplier!;
   const radii = Array.from({ length: 13 }, (_, i) => belt.radius[0] + ((belt.radius[1] - belt.radius[0]) * i) / 12);
-  // Big and small hulls together, on small and big planets.
-  for (const [radius, pair, seed] of radii.flatMap((r) => [[r, ['basilica_dreadnought', 'iron_swarm'], 1], [r, ['iron_swarm', 'dominion_wedge'], 2], [r, ['iron_swarm', 'iron_swarm'], 3]] as const)) {
+  return (belts ??= radii.flatMap((r) => [[r, ['basilica_dreadnought', 'iron_swarm'], 1], [r, ['iron_swarm', 'dominion_wedge'], 2], [r, ['iron_swarm', 'iron_swarm'], 3]] as const).map(([radius, pair, seed]) => {
     const theme = structuredClone(rollTheme(config, seed));
     theme.asteroidField = { layout: 'belt', turn: 1, radius };
     const w = new World(config, [...pair, ...pair].map(byId), { seed, theme });
-    const reach = beltReach(w)!;
-    assert.ok(reach.outer > radius + belt.width / 2 && reach.inner < radius - belt.width / 2);
-    // A real margin to the edges, so a bump doesn't send a rock over the seam.
+    return { radius, w, reach: beltReach(w)! };
+  }));
+}
+
+test('the belt stays well off the arena edges, so that a bump sends no rock over the seam', () => {
+  const { width } = config.asteroids.layouts.belt!;
+  for (const { radius, reach } of everyBelt()) {
+    assert.ok(reach.outer > radius + width / 2 && reach.inner < radius - width / 2);
     assert.ok(reach.outer + 100 < Math.min(config.arena.width, config.arena.height) / 2, `a belt at ${radius} comes near the arena edge (${reach.outer})`);
-    config.match.startPositions.forEach((p, i) => {
-      const s = w.ships[i];
-      const d = w.arena.distance(w.centralBody, s);
+  }
+});
+
+test('ships start clear of the belt, and not too close to the planet', () => {
+  for (const { radius, w, reach } of everyBelt()) {
+    config.match.startPositions.forEach((_, i) => {
+      const s = w.ships[i], d = w.arena.distance(w.centralBody, s);
       assert.ok(d - s.r > reach.outer || d + s.r < reach.inner, `belt at ${radius}: ship ${i} starts ${d} from the planet, in the belt's reach ${reach.inner}-${reach.outer}`);
       assert.ok(d > w.centralBody.r * 3, `belt at ${radius}: ship ${i} starts ${d} from the planet, too close`);
-      // On the same line from the planet as its configured spot.
-      assert.ok(Math.abs(normAngle(w.arena.bearing(w.centralBody, s) - w.arena.bearing(w.centralBody, p))) < 1e-9);
-      // The ship isn't moved when the belt leaves its configured spot clear (by the biggest hull's size).
-      const pd = Math.hypot(p.x, p.y), big = Math.max(...w.ships.map((x) => x.r));
+    });
+  }
+});
+
+test('ships start on the line from the planet to their configured spots', () => {
+  for (const { w } of everyBelt()) {
+    config.match.startPositions.forEach((p, i) => {
+      assert.ok(Math.abs(normAngle(w.arena.bearing(w.centralBody, w.ships[i]) - w.arena.bearing(w.centralBody, p))) < 1e-9);
+    });
+  }
+});
+
+test('a ship starts on its configured spot when the belt leaves that clear', () => {
+  for (const { w, reach } of everyBelt()) {
+    const big = Math.max(...w.ships.map((x) => x.r)); // by the biggest hull's size
+    config.match.startPositions.forEach((p, i) => {
+      const s = w.ships[i], pd = Math.hypot(p.x, p.y);
       if (pd - big >= reach.outer + 100 || pd + big <= reach.inner - 100) assert.ok(Math.abs(s.x - p.x) < 1e-9 && Math.abs(s.y - p.y) < 1e-9);
     });
-    // Both on the same side of the belt, nearer each other through the middle than round the arena's edges.
+  }
+});
+
+test('ships start on the same side of the belt, nearer each other through the middle than round the arena\'s edges', () => {
+  for (const { radius, w, reach } of everyBelt()) {
     const [a, b] = w.ships;
     assert.equal(w.arena.distance(w.centralBody, a) < reach.inner, w.arena.distance(w.centralBody, b) < reach.inner, `belt at ${radius}: ships start on opposite sides of it`);
     assert.ok(Math.hypot(a.x - b.x, a.y - b.y) <= w.arena.distance(a, b) + 1e-6, `belt at ${radius}: ships start nearer round the edges`);
   }
-  // The ring itself starts outside the biggest planet's slingshot ring.
+});
+
+test('the belt starts outside the biggest planet\'s slingshot ring', () => {
+  const belt = config.asteroids.layouts.belt!, [, hi] = config.variety!.centralBodyRadiusMultiplier!;
   const inner = belt.radius[0] - belt.width / 2;
   assert.ok(inner > config.centralBody.radius * hi * config.centralBody.slingshot!.radiusMultiplier, `belt inner edge ${inner} inside the slingshot ring`);
 });
 
-test('the belt radius is held to what the arena allows', () => {
+/** The game's config with a belt of these radii in an arena of this size. */
+function withBelt(arena: { width: number; height: number }, radius: [number, number]): GameConfig {
   const belt = config.asteroids.layouts.belt!;
-  assert.ok(belt.radius[1] <= largestBeltRadius(config), 'the shipped range fits the shipped arena');
-  assert.ok(belt.radius[0] >= smallestBeltRadius(config), 'the shipped range clears the biggest slingshot ring');
+  return { ...config, arena, asteroids: { ...config.asteroids, layout: 'belt' as const, layouts: { ...config.asteroids.layouts, belt: { ...belt, radius } } } };
+}
+
+test('the shipped range of belt radii is one that the shipped arena allows', () => {
+  const { radius } = config.asteroids.layouts.belt!;
+  assert.ok(radius[1] <= largestBeltRadius(config), 'it fits the arena');
+  assert.ok(radius[0] >= smallestBeltRadius(config), 'it clears the biggest slingshot ring');
+});
+
+test('a belt asked for too big or too small is still rolled off the edges and outside the slingshot ring', () => {
+  const belt = config.asteroids.layouts.belt!;
   const slingshot = config.centralBody.radius * config.variety!.centralBodyRadiusMultiplier![1] * config.centralBody.slingshot!.radiusMultiplier;
-  const withBelt = (arena: { width: number; height: number }, radius: [number, number]) =>
-    ({ ...config, arena, asteroids: { ...config.asteroids, layout: 'belt' as const, layouts: { ...config.asteroids.layouts, belt: { ...belt, radius } } } });
-  // Ask for far too big, or far too small, a belt: every roll still keeps its reach off the edges and the ring outside the slingshot ring.
   for (const arena of [{ width: 3840, height: 2160 }, { width: 3000, height: 2400 }, { width: 2400, height: 3000 }]) {
     for (const radius of [[700, 5000], [10, 200], [10, 5000]] as [number, number][]) {
       const tweaked = withBelt(arena, radius);
       for (let seed = 1; seed <= 30; seed++) {
         const f = rollTheme(tweaked, seed).asteroidField;
-        assert.equal(f.layout, 'belt');
-        if (f.layout !== 'belt') continue;
+        assert.ok(f.layout === 'belt');
         const reach = beltReachAt(tweaked, f.radius);
         assert.ok(reach.outer + BELT_EDGE_MARGIN <= Math.min(arena.width, arena.height) / 2 + 1e-6, `${arena.width}x${arena.height}: belt at ${f.radius} too near the edge`);
         assert.ok(f.radius - belt.width / 2 >= slingshot - 1e-6, `${arena.width}x${arena.height}: belt at ${f.radius} starts inside the slingshot ring`);
       }
     }
   }
-  // An arena with no room for a belt between the slingshot ring and its edges gets showers.
+});
+
+test('an arena with no room for a belt between the slingshot ring and its edges gets showers', () => {
+  const { radius } = config.asteroids.layouts.belt!;
   for (const arena of [{ width: 2400, height: 1600 }, { width: 600, height: 400 }]) {
-    for (let seed = 1; seed <= 10; seed++) assert.equal(rollTheme(withBelt(arena, belt.radius), seed).asteroidField.layout, 'shower');
+    for (let seed = 1; seed <= 10; seed++) assert.equal(rollTheme(withBelt(arena, radius), seed).asteroidField.layout, 'shower');
   }
 });
 
@@ -222,20 +292,33 @@ test('a layout taken out of the config is never rolled, and with neither left th
   assert.ok(w.asteroids.length && w.asteroids.every((a) => speedOf(a) >= 100 - 1e-9 && speedOf(a) <= 150 + 1e-9));
 });
 
-test('a meteor shower comes one way, and its rocks leave only once they have wrapped and are out of sight', () => {
+/** A watched shower, and how far off its heading something flies. */
+function showered(seed: number, options: Parameters<typeof field>[2] = {}) {
+  const w = watched(field('shower', seed, options)), f = w.theme.asteroidField;
+  assert.ok(f.layout === 'shower');
+  const offCourse = (a: { vx: number; vy: number }) => Math.abs(normAngle(angleOf(a.vx, a.vy) - f.heading));
+  return { w, heading: f.heading, offCourse };
+}
+
+test('a meteor shower comes one way, each rock at a speed of its own', () => {
   const shower = game.asteroids.layouts.shower!;
-  let rocks = 0, left = 0, stayed = 0, still = 0, onCourse = 0;
   for (const seed of [5, 6, 7, 8]) {
-    const w = watched(field('shower', seed, { respawn: false }));
-    const f = w.theme.asteroidField;
-    assert.equal(f.layout, 'shower');
-    const heading = f.layout === 'shower' ? f.heading : radians(0);
-    const offCourse = (a: { vx: number; vy: number }) => Math.abs(normAngle(angleOf(a.vx, a.vy) - heading));
+    const { w, offCourse } = showered(seed, { respawn: false });
+    assert.equal(w.asteroids.length, 20);
     for (const a of w.asteroids) {
       assert.ok(offCourse(a) <= toRadians(shower.spread!) + 1e-9);
       const speed = Math.hypot(a.vx, a.vy);
       assert.ok(speed >= shower.speed[0] && speed <= shower.speed[1]);
     }
+  }
+});
+
+// Kept as one test: flying the four showers takes about a second.
+test('a shower\'s rocks pass through, and leave only once they have wrapped and are out of sight', () => {
+  const shower = game.asteroids.layouts.shower!;
+  let rocks = 0, left = 0, stayed = 0, still = 0, onCourse = 0;
+  for (const seed of [5, 6, 7, 8]) {
+    const { w, offCourse } = showered(seed, { respawn: false });
     const first = new Set(w.asteroids.map((a) => a.id));
     // Long enough for every rock to cross the arena and wrap: nearly all are new ones by then.
     // Rocks that hit the planet stay gone (respawn is off here); the rest are replaced as they leave.
@@ -264,7 +347,8 @@ test('a meteor shower comes one way, and its rocks leave only once they have wra
   assert.ok(onCourse >= still * 0.5, `only ${onCourse} of ${still} on course`);
 });
 
-test('a shower rock that wraps in sight of a ship keeps flying, whole, until it is out of sight', () => {
+/** A shower's only rock, just wrapped round an edge that the ships can see. */
+function wrappedInSight() {
   // The ships watch from just inside the right edge, so the seam there is on screen.
   const w = watched(field('shower', 8, { count: [1, 1], respawn: false }), { x: game.arena.width / 2 - 300, y: 0 });
   const a = w.asteroids[0];
@@ -273,14 +357,23 @@ test('a shower rock that wraps in sight of a ship keeps flying, whole, until it 
   a.vx = 250; a.vy = 0;
   stepWatched(w);
   assert.ok(a.x < 0, 'wrapped to the left edge');
-  assert.ok(a.lapped && !a.leaving && a.presence === undefined, 'still whole and in play');
   assert.ok(!unseen(w, a), 'the test means it to be in sight');
+  return { w, a };
+}
+
+test('a shower rock that wraps in sight of a ship keeps flying, whole', () => {
+  const { w, a } = wrappedInSight();
+  assert.ok(a.lapped && !a.leaving && a.presence === undefined);
   assert.equal(w.solidAsteroids().length, 1);
+});
+
+test('a shower rock that has wrapped leaves once out of sight, and a new one comes in for it', () => {
+  const { w, a } = wrappedInSight();
   let steps = 0;
   while (!a.leaving && steps++ < 20 / w.dt) stepWatched(w);
-  assert.ok(a.leaving, 'it leaves once out of sight');
+  assert.ok(a.leaving);
   assert.ok(unseen(w, a));
-  assert.equal(w.asteroids.filter((r) => !r.leaving).length, 1, 'and a new one comes in for it');
+  assert.equal(w.asteroids.filter((r) => !r.leaving).length, 1);
 });
 
 test('no shower rock starts to leave on a player\'s screen when a ship dies and the camera swings to the other', () => {
@@ -329,25 +422,36 @@ test('with no ships to frame, the camera shows the whole arena, so shower rocks 
   assert.equal(w.asteroids.length, w.theme.asteroidCount - destroyed);
 });
 
-test('destroyed rocks respawn after the delay, by default and in a shower too', () => {
-  assert.equal(config.asteroids.respawn, true, 'game.json respawns asteroids');
-  for (const layout of ['belt', 'shower'] as const) {
+test('game.json respawns asteroids', () => assert.equal(config.asteroids.respawn, true));
+
+for (const layout of ['belt', 'shower'] as const) {
+  const whole = (w: World) => w.asteroids.filter((a) => !a.leaving).length;
+  /** A rock shot, and then time enough for another to have come in its place. */
+  const respawned = () => {
     const w = field(layout, 7);
-    const target = w.asteroids[0];
-    w.damageAsteroid(target, 999);
+    w.damageAsteroid(w.asteroids[0], 999);
     w.step([]);
-    const short = w.asteroids.filter((a) => !a.leaving).length;
-    assert.equal(short, w.theme.asteroidCount - 1, `${layout}: the shot rock is gone`);
+    const short = whole(w);
     run(w, game.asteroids.respawnDelay - 0.5);
-    assert.ok(w.asteroids.filter((a) => !a.leaving).length <= w.theme.asteroidCount - 1, `${layout}: back too soon`);
-    const full = () => w.asteroids.filter((a) => !a.leaving).length === w.theme.asteroidCount;
-    for (let i = 0; i < 1 / w.dt && !full(); i++) w.step([]);
-    assert.ok(full(), `${layout}: not back after the delay`);
+    const early = whole(w);
+    for (let i = 0; i < 1 / w.dt && whole(w) !== w.theme.asteroidCount; i++) w.step([]);
     const back: Asteroid = w.asteroids.at(-1)!; // the newest rock
-    assert.ok((back.presence ?? 1) < 0.1, `${layout}: popped up at full size`);
-    for (const a of w.asteroids) if (a !== back && a.alive) assert.ok(!w.arena.touching(back, a), `${layout}: came back on top of another rock`);
-  }
-});
+    return { w, short, early, back };
+  };
+
+  test(`a destroyed rock of a ${layout} comes back after the delay, not before`, () => {
+    const { w, short, early } = respawned(), count = w.theme.asteroidCount;
+    assert.equal(short, count - 1, 'the shot rock is gone');
+    assert.ok(early <= count - 1, 'back too soon');
+    assert.equal(whole(w), count, 'not back after the delay');
+  });
+
+  test(`a rock that comes back in a ${layout} grows in, clear of the others`, () => {
+    const { w, back } = respawned();
+    assert.ok((back.presence ?? 1) < 0.1, 'popped up at full size');
+    for (const a of w.asteroids) if (a !== back && a.alive) assert.ok(!w.arena.touching(back, a), 'came back on top of another rock');
+  });
+}
 
 test('a shower rock shot as it crosses the far edge is not counted as passing through', () => {
   const w = field('shower', 8, { respawn: false });
@@ -360,30 +464,50 @@ test('a shower rock shot as it crosses the far edge is not counted as passing th
   assert.equal(w.asteroids.filter((r) => !r.leaving).length, w.theme.asteroidCount - 1, 'no replacement for a shot rock with respawn off');
 });
 
-test('a meteor shower comes in at the upwind edge, out of sight', () => {
-  const w = watched(field('shower', 6));
-  const f = w.theme.asteroidField;
-  const heading = f.layout === 'shower' ? f.heading : radians(0);
-  const seen = new Set(w.asteroids.map((a) => a.id));
-  let arrivals = 0;
+/** Twenty seconds of a watched shower, with each new rock as it was first seen. */
+let arrived: ReturnType<typeof flyShower> | undefined;
+const showerArrivals = () => (arrived ??= flyShower());
+function flyShower() {
+  const { w, heading } = showered(6);
+  const seen = new Set(w.asteroids.map((a) => a.id)), arrivals: { rock: Asteroid; unseen: boolean }[] = [];
   for (let i = 0; i < 20 / w.dt; i++) {
     stepWatched(w);
     for (const a of w.asteroids) {
       if (seen.has(a.id)) continue;
       seen.add(a.id);
-      arrivals++;
-      assert.ok(unseen(w, a), `arrived in sight, at ${a.x.toFixed(0)}, ${a.y.toFixed(0)}`);
-      assert.ok((a.presence ?? 1) < 0.1, 'a new rock grows in rather than popping up');
-      const atSide = Math.abs(Math.abs(a.x) - w.arena.width / 2) < 10, atEnd = Math.abs(Math.abs(a.y) - w.arena.height / 2) < 10;
-      assert.ok(atSide || atEnd, `arrived at ${a.x}, ${a.y}, not at an edge`);
-      // Upwind: moving into the arena from that edge.
-      if (atSide) assert.equal(Math.sign(a.vx), -Math.sign(a.x));
-      else assert.equal(Math.sign(a.vy), -Math.sign(a.y));
-      assert.ok(Math.cos(angleOf(a.vx, a.vy) - heading) > 0.9, 'flying the shower\'s way');
+      arrivals.push({ rock: { ...a }, unseen: unseen(w, a) });
     }
   }
-  assert.ok(arrivals > 5, `only ${arrivals} new rocks in 20 s`);
-  // A rock that wrapped and went out of sight shrinks away over a few steps rather than vanishing.
+  assert.ok(arrivals.length > 5, `only ${arrivals.length} new rocks in 20 s`);
+  return { w, heading, arrivals };
+}
+
+test('the new rocks of a meteor shower come in out of sight', () => {
+  for (const { rock: a, unseen: hidden } of showerArrivals().arrivals) assert.ok(hidden, `arrived in sight, at ${a.x.toFixed(0)}, ${a.y.toFixed(0)}`);
+});
+
+test('a new shower rock grows in rather than popping up', () => {
+  for (const { rock } of showerArrivals().arrivals) assert.ok((rock.presence ?? 1) < 0.1);
+});
+
+test('a meteor shower comes in at the upwind edges', () => {
+  const { w, arrivals } = showerArrivals();
+  for (const { rock: a } of arrivals) {
+    const atSide = Math.abs(Math.abs(a.x) - w.arena.width / 2) < 10, atEnd = Math.abs(Math.abs(a.y) - w.arena.height / 2) < 10;
+    assert.ok(atSide || atEnd, `arrived at ${a.x}, ${a.y}, not at an edge`);
+    // Upwind: moving into the arena from that edge.
+    if (atSide) assert.equal(Math.sign(a.vx), -Math.sign(a.x));
+    else assert.equal(Math.sign(a.vy), -Math.sign(a.y));
+  }
+});
+
+test('new shower rocks fly the shower\'s way', () => {
+  const { heading, arrivals } = showerArrivals();
+  for (const { rock: a } of arrivals) assert.ok(Math.cos(angleOf(a.vx, a.vy) - heading) > 0.9);
+});
+
+test('a shower rock that wrapped and went out of sight shrinks away rather than vanishing', () => {
+  const { w } = showerArrivals();
   let leaving: Asteroid | undefined;
   for (let i = 0; i < 10 / w.dt && !(leaving = w.asteroids.find((a) => a.leaving)); i++) stepWatched(w);
   assert.ok(leaving, 'a rock on its way out');
@@ -460,24 +584,61 @@ function stormy(storm: StormConfig | undefined, { asteroids = {}, seed = 3 }: { 
 }
 const STORM: StormConfig = { seconds: 20, asteroids: 4, speed: 2, boulders: { share: 0.5, radius: [50, 75] } };
 
-test('a storm brings more rocks, faster ones and boulders, evenly until it is at its worst', () => {
-  const { w, came } = stormy(STORM), plain = stormy(undefined), { minRadius, maxRadius, layouts } = game.asteroids, [slow, fast] = layouts.shower!.speed;
-  assert.equal(w.theme.asteroidField.layout, 'shower', 'a storm is a shower, whether or not it says so');
-  assert.deepEqual(w.asteroids, plain.w.asteroids, 'it starts like any other');
-  const early = came(8), share = (all: Asteroid[]) => all.filter((a) => a.r > maxRadius).length / all.length;
-  assert.ok(early.length > 5 && early.every((a) => speedOf(a) <= fast * 1.41), 'not at full speed at once');
+/** A storm flown until it is at its worst: the rocks that came early and late in it, and how many there were half way and at the end. */
+let storm: ReturnType<typeof flyStorm> | undefined;
+const stormFlown = () => (storm ??= flyStorm());
+function flyStorm() {
+  const { w, came } = stormy(STORM);
+  const early = came(8);
   came(2);
-  assert.ok(w.asteroids.length >= 20 && w.asteroids.length <= 32, `half way there, ${w.asteroids.length} rocks`);
+  const halfWay = w.asteroids.length;
   came(14);
-  const late = came(12), speeds = late.map(speedOf);
-  assert.ok(late.length > 10 && share(early) < share(late) * 0.7, `boulders: ${share(early)}, then ${share(late)}`);
-  assert.ok(speeds.every((v) => v >= slow * 2 - 0.01 && v <= fast * 2 + 0.01), 'twice as fast');
-  assert.ok(share(late) > 0.2 && share(late) < 0.8);
-  assert.ok(late.every((a) => (a.r >= minRadius && a.r <= maxRadius) || (a.r >= 50 && a.r <= 75)));
-  const whole = w.asteroids.filter((a) => !a.leaving).length;
-  assert.ok(whole >= 34 && whole <= 60, `four times as many, and pieces: ${whole}`);
+  const late = came(12);
+  return { early, halfWay, late, whole: w.asteroids.filter((a) => !a.leaving).length };
+}
+const boulderShare = (all: Asteroid[]) => all.filter((a) => a.r > game.asteroids.maxRadius).length / all.length;
+const [slowest, fastest] = game.asteroids.layouts.shower!.speed;
+
+test('a storm is a shower, whether or not it says so', () => assert.equal(stormy(STORM).w.theme.asteroidField.layout, 'shower'));
+
+test('a storm starts like any other shower', () => assert.deepEqual(stormy(STORM).w.asteroids, stormy(undefined).w.asteroids));
+
+test('a storm is not at full speed at once', () => {
+  const { early } = stormFlown();
+  assert.ok(early.length > 5 && early.every((a) => speedOf(a) <= fastest * 1.41));
+});
+
+test('a storm has more rocks by half way', () => {
+  const { halfWay } = stormFlown();
+  assert.ok(halfWay >= 20 && halfWay <= 32, `${halfWay} rocks`);
+});
+
+test('a storm at its worst has four times as many rocks, and pieces', () => {
+  const { whole } = stormFlown();
+  assert.ok(whole >= 34 && whole <= 60, `${whole}`);
+});
+
+test('a storm at its worst has rocks twice as fast', () => {
+  const { late } = stormFlown(), speeds = late.map(speedOf);
+  assert.ok(late.length > 10 && speeds.every((v) => v >= slowest * 2 - 0.01 && v <= fastest * 2 + 0.01));
+});
+
+test('a storm brings more boulders the longer it has gone on', () => {
+  const { early, late } = stormFlown();
+  assert.ok(late.length > 10 && boulderShare(early) < boulderShare(late) * 0.7, `${boulderShare(early)}, then ${boulderShare(late)}`);
+  assert.ok(boulderShare(late) > 0.2 && boulderShare(late) < 0.8);
+});
+
+test('a storm\'s boulders are of the size it gives, and its other rocks of the usual size', () => {
+  const { minRadius, maxRadius } = game.asteroids;
+  const { late } = stormFlown();
+  assert.ok(late.length > 10 && late.every((a) => (a.r >= minRadius && a.r <= maxRadius) || (a.r >= 50 && a.r <= 75)));
+});
+
+test('without a storm a shower gets no faster and has no boulders', () => {
+  const plain = stormy(undefined);
   plain.came(24);
-  assert.ok(plain.came(12).every((a) => a.r <= maxRadius && speedOf(a) <= fast + 0.01), 'none of that without a storm');
+  assert.ok(plain.came(12).every((a) => a.r <= game.asteroids.maxRadius && speedOf(a) <= fastest + 0.01));
 });
 
 test('a storm has as many rocks at its worst whatever else brings more of them, and never more than the game takes', () => {
