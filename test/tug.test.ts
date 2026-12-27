@@ -379,6 +379,7 @@ const TOW_JOB = (c: Campaign) => ({ id: 'tow-job', step: 1, at: { ...c.state.ark
 function atWreck(rules = campaign) {
   const c = wellEquipped(Campaign.start(rules, ships, 3)), y = c.state.places.find((p) => p.kind === 'tug')!;
   c.state.terrain = [];
+  c.state.factions = []; // (so that no trust brings blueprints of its own)
   c.state.ark = { row: y.row, col: y.col };
   c.uncover(y);
   return { c, y };
@@ -431,6 +432,7 @@ test('at a place no wreck falls, and what lies in wait in the terrain leaves it 
 test('a tow job with a time to last, as a mod may have it, is about that, and is won by beating them too', () => {
   const c = Campaign.start(changed({}, { holdOut: { seconds: 60, first: 0, every: 10 } }), ships, 3);
   c.state.terrain = [];
+  c.state.factions = []; // (so that no trust brings blueprints of its own)
   c.state.quests = [TOW_JOB(c)];
   c.fightFor(questsOf(c)[0]);
   assert.equal(c.battle!.tug, undefined);
@@ -488,6 +490,7 @@ test('in the game: a ship that burns up is a tow job lost', async () => {
   g.campaign.startNew(3);
   const c = g.campaign.run!;
   c.state.terrain = [];
+  c.state.factions = []; // (so that no trust brings blueprints of its own)
   c.state.quests = [TOW_JOB(c)];
   const n = c.state.fleet.length;
   g.campaign.onMap((one) => one.fightFor(questsOf(one)[0]));

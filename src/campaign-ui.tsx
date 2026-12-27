@@ -7,10 +7,11 @@ import type { ComponentProps, MouseEvent, ReactNode } from 'react';
 import { canHelp, hasHelp, HELP_KINDS, nextInReserve, type HelpKind } from './ark-help.ts';
 import { keyLabel } from './key-letters.ts';
 import { hexAt, MapPainter, placeOf, type MapSize } from './campaign-map.ts';
-import { actionsAt, battleResult, END_TURN, enteredText, goodsText, hasWorkLeft, HEADED, hexInfo, holdText, mayEndTurn, ODD, oddText, SIGNAL, signalText, outcomeText, partText, progressText, startText, PROBE_TEXT, probeWayText, scansText, shipsLeft, trialResult, turnsText, whyNot, type MapAction, placesWithFact, lotText, marketNews, marketText, newGoodsText } from './campaign-words.ts';
+import { actionsAt, battleResult, END_TURN, enteredText, goodsText, hasWorkLeft, HEADED, hexInfo, holdText, inSentence, mayEndTurn, nextShipText, ODD, oddText, SIGNAL, signalText, outcomeText, partText, pickText, progressText, startText, PROBE_TEXT, probeWayText, scansText, shipsLeft, trialResult, trustText, turnsText, whyNot, type MapAction, placesWithFact, lotText, marketNews, marketText, newGoodsText } from './campaign-words.ts';
 import { isOpen, startsOf } from './campaign-starts.ts';
 import { buy, canBuy, canPay, isOfUse, marketOf, onTheTable, swapGoods, swapPlans, type Lot } from './market.ts';
 import { shipTrade } from './rival.ts';
+import { factionCard, knownFactions, shipPick, SIZES } from './factions.ts';
 import { listed } from './util.ts';
 import { Icon } from './gauntlet-ui.tsx';
 import { sameHex } from './hex.ts';
@@ -105,6 +106,8 @@ function campaignNews(g: Game): string {
   const c = g.campaign.run;
   if (!c) return '';
   if (g.campaign.list === 'ace' && c.newAce) return [g.campaign.improvedNow, news(g), aceText(c, c.newAce.ship), ...c.newAce.perks.map((one) => `${one.name}: ${one.description}.`)].filter(Boolean).join(' ');
+  const pick = g.campaign.list === 'pick' && shipPick(c);
+  if (pick) return [news(g), `${pick.faction.name}: choose a ship. ${pickText(pick)}`, ...pick.ships.map((s) => `${s.name}.`)].filter(Boolean).join(' ');
   if (g.campaign.list === 'ships') return `Build ships. ${buildText(g, c)}`;
   if (g.campaign.list === 'ark') return [g.campaign.improvedNow, news(g), arkText(c), ...c.knownRefits.filter((one) => !c.refits.includes(one)).map((one) => `${one.name}, ${one.metal} metal: ${partText(c, one)}.`)].filter(Boolean).join(' ');
   if (g.campaign.list === 'market' && marketOf(c)) return [news(g), marketNews(c)].filter(Boolean).join(' ');
@@ -121,7 +124,7 @@ const news = (g: Game): string => [g.campaign.news && outcomeText(g.campaign.new
 
 type List = NonNullable<Game['campaign']['list']> | 'improvements' | 'probe';
 /** The buttons of the map's panel that open its lists. */
-const OPENERS: Record<List, string> = { ships: 'map-build', ark: 'map-ark', ace: 'map-ace', market: 'map-trade', rival: 'map-trade-ships', improvements: 'map-improve', probe: 'map-aim' };
+const OPENERS: Record<List, string> = { ships: 'map-build', ark: 'map-ark', ace: 'map-ace', pick: 'map-pick', market: 'map-trade', rival: 'map-trade-ships', improvements: 'map-improve', probe: 'map-aim' };
 
 /**
  * The map's panel starts at its top for another hex or list, and not where the last one was scrolled to. Where the focus goes:
@@ -180,7 +183,7 @@ function CampaignScreen({ g }: GameProps) {
       <div className="flex min-h-0 flex-1 max-[720px]:flex-col phone:flex-row!">
         <GalaxyMap g={g} c={c} />
         <aside ref={panel} id="map-panel" onClickCapture={(e) => { if (!mayClick(e)) e.stopPropagation(); }} className="flex w-[340px] flex-none flex-col gap-3 overflow-y-auto border-l border-line bg-panel px-4 pt-3 pb-14 scroll-pb-14 max-[720px]:h-1/2 max-[720px]:w-auto max-[720px]:border-t max-[720px]:border-l-0 phone:h-auto! phone:w-[270px]! phone:gap-2 phone:border-t-0! phone:border-l! phone:px-3 phone:pt-2 phone:text-xs">
-          {g.campaign.list === 'ships' ? <BuildList g={g} c={c} /> : g.campaign.list === 'ark' ? <ArkList g={g} c={c} /> : g.campaign.list === 'ace' && c.newAce ? <AcePanel g={g} c={c} /> : g.campaign.list === 'market' && marketOf(c) ? <MarketPanel g={g} c={c} /> : g.campaign.list === 'rival' && shipTrade(c) ? <TradePanel g={g} c={c} /> : g.campaign.improving !== null && c.choices.length > 0 ? <ImproveList g={g} c={c} /> : g.campaign.probing ? <ProbePanel g={g} c={c} /> : <HexPanel g={g} c={c} />}
+          {g.campaign.list === 'ships' ? <BuildList g={g} c={c} /> : g.campaign.list === 'ark' ? <ArkList g={g} c={c} /> : g.campaign.list === 'ace' && c.newAce ? <AcePanel g={g} c={c} /> : g.campaign.list === 'pick' && shipPick(c) ? <PickPanel g={g} c={c} /> : g.campaign.list === 'market' && marketOf(c) ? <MarketPanel g={g} c={c} /> : g.campaign.list === 'rival' && shipTrade(c) ? <TradePanel g={g} c={c} /> : g.campaign.improving !== null && c.choices.length > 0 ? <ImproveList g={g} c={c} /> : g.campaign.probing ? <ProbePanel g={g} c={c} /> : <HexPanel g={g} c={c} />}
         </aside>
       </div>
     </div>);
@@ -262,7 +265,7 @@ const mapKeys = ({ steering: [one, ...rest] }: Game): KeyCode[] =>
 
 /** What is known of the hex under the cursor, what can be done, and the fleet. */
 function HexPanel({ g, c }: MapProps) {
-  const { title, text, facts, ships } = hexInfo(c, g.campaign.cursor, (id) => g.shipById(id)), actions = actionsAt(c, g.campaign.cursor), why = whyNot(c, g.campaign.cursor), said = news(g), boss = !!ships[0] && 'flagship' in ships[0];
+  const { title, text, facts, ships } = hexInfo(c, g.campaign.cursor, (id) => g.shipById(id)), actions = actionsAt(c, g.campaign.cursor), why = whyNot(c, g.campaign.cursor), said = news(g), pick = shipPick(c), boss = !!ships[0] && 'flagship' in ships[0];
   return (
     <>
       <div id="hex-info">
@@ -279,6 +282,7 @@ function HexPanel({ g, c }: MapProps) {
       </div>
       {why && <Hint className="text-sm phone:text-2xs">{why}</Hint>}
       {c.newAce && <Button id="map-ace" className="self-start border-gold! text-gold" onClick={() => g.campaign.showList('ace')}>Choose a perk for {c.newAce.ship.name}</Button>}
+      {pick && <Button id="map-pick" className="self-start border-gold! text-gold" onClick={() => g.campaign.showList('pick')}>Choose a ship from {inSentence(pick.faction.name)}</Button>}
       {c.choices.length > 0 && !c.state.battle && <Button id="map-improve" className="self-start border-gold! text-gold" onClick={() => g.campaign.showImprovements('')}>Choose an improvement</Button>}
       <div className="flex flex-wrap gap-2 phone:gap-1.5">
         {actions.map((a, i) => <ActionButton key={a.id} g={g} a={a} main={!i} hotkey={i ? undefined : 'Space'} />)}
@@ -289,6 +293,7 @@ function HexPanel({ g, c }: MapProps) {
       </div>
       {said && <p id="map-news" className="m-0 text-gold">{said}</p>}
       <QuestList g={g} c={c} />
+      <TrustList c={c} />
       <FleetList g={g} c={c} />
       <SwitchRow id="who-flies" label="Battles">
         {/* (Two need a keyboard.) */}
@@ -600,6 +605,47 @@ function AcePanel({ g, c }: MapProps) {
           </li>))}
       </CardList>
     </>);
+}
+
+/** The player chooses which ship a faction shares. */
+function PickPanel({ g, c }: MapProps) {
+  const pick = shipPick(c)!, { faction, ships } = pick, since = useRef(0), said = news(g);
+  // (As for an ace's perks: the second click of a double one is not for ships that nobody has seen yet.)
+  useEffect(() => { since.current = performance.now(); }, [ships.map((s) => s.id).join()]);
+  return (
+    <>
+      <div className="flex items-center justify-between gap-2"><h2 className="m-0 text-xl phone:text-md" style={{ color: faction.color }}>{faction.name}</h2><Button id="map-pick-later" onClick={() => g.campaign.showList(null)}>Later</Button></div>
+      {said && <p className="m-0 text-gold">{said}</p>}
+      <p className="m-0 text-sm opacity-75 phone:text-2xs">{pickText(pick)}</p>
+      <CardList className="m-0 flex-none list-none overflow-visible p-0">
+        {ships.map((s) => (
+          <li key={s.id}>
+            <Button type="button" id={`pick-${s.id}`} data-tip-ship={s.id} onClick={() => { if (performance.now() - since.current > TOO_SOON) g.campaign.pickShip(s.id); }} className="flex w-full items-center gap-2.5 rounded-md border border-line bg-field px-2.5 py-2 text-left hover:border-card-hover phone:py-1">
+              <ShipPicture g={g} s={s} className="size-14 flex-none phone:size-10" />
+              <span className="min-w-0"><b className="block">{s.name}</b><Detail>{listed([s.primary, s.secondary].flatMap((ab) => ab?.name ?? []))}. Building one takes {c.costOf(s.id).metal} metal and {c.costOf(s.id).crew} crew.</Detail></span>
+            </Button>
+          </li>))}
+      </CardList>
+    </>);
+}
+
+/** The factions whose space the ark has come upon: how far they trust it, and what for. */
+function TrustList({ c }: { c: Campaign }) {
+  const known = knownFactions(c);
+  if (!known.length) return null;
+  return (
+    <section id="trust" className="flex flex-col gap-1.5">
+      <ListHeading>Who trusts you</ListHeading>
+      {known.map((f) => {
+        const { name, color, description } = factionCard(c, f.id);
+        return (
+          <div key={f.id} title={description} className="rounded-md border border-line bg-field px-2.5 py-1.5 phone:py-1">
+            <span className="flex items-baseline justify-between gap-2"><b style={{ color }}>{name}</b><span className="text-xs whitespace-nowrap phone:text-2xs"><span aria-hidden="true" className="tracking-widest" style={{ color }}>{SIZES.map((_, i) => (i < f.step ? '●' : '○')).join('')}</span> Trust {f.trust}</span></span>
+            <Detail>{nextShipText(c, f)}</Detail>
+          </div>);
+      })}
+      <Detail>{trustText(c)}</Detail>
+    </section>);
 }
 
 /** Over a ship's picture: how many scans of it the ark has, as long as it can't build one. */

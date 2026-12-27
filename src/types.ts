@@ -979,6 +979,20 @@ export interface CampaignPlace {
   peaceful?: boolean;
   gate?: boolean;
   hears?: boolean;
+  /** A faction's (factions.list). */
+  homeworld?: boolean;
+}
+
+/** Those who hold a part of the campaign's galaxy, and what they fly (src/factions.ts). */
+export interface CampaignFaction {
+  /** @pattern ^[A-Za-z0-9_-]{1,64}$ */
+  id: string;
+  name: string;
+  description: string;
+  color: Color;
+  /** @minItems 1 */
+  homes: string[];
+  ships: { small: ShipId[]; middle: ShipId[]; great: ShipId[] };
 }
 
 /** What lies between the places of the campaign's map (src/terrain.ts). */
@@ -1251,6 +1265,13 @@ export interface CampaignConfig {
   };
   quests: { carried: Count; oddities: CampaignOddity[]; list: CampaignQuest[] };
   dominion: ShipId[];
+  factions: {
+    reach: Count;
+    apart: Count;
+    steps: { small: Positive; middle: Positive; great: Positive };
+    trust: { battle: Count; quest: Count; home: Count; homeLost: Count };
+    list: CampaignFaction[];
+  };
   flagship: {
     name: string;
     ship: ShipId;

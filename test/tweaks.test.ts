@@ -967,6 +967,19 @@ test('migration 45: the rebels keep the first of their tweaked colours, and thei
   assert.deepEqual(told('Mine'), { [file]: { places: [{ ...world, description: 'Mine' }] } }, 'words of the player\'s own stay');
 });
 
+test('migration 46: the colonies in tweaked places of the campaign are homeworlds, and there are three, unless the player has set another number', async () => {
+  const file = 'config/campaign.json', { places } = (await loadConfig(fsRead)).campaign, colony = places.find((p) => p.id === 'colony')!, { homeworld: _, ...plain } = colony;
+  const migrated = (list: object[]) => migrateTweaks({ [file]: { places: list as Json[] } }, 45).files[file] as unknown as { places: typeof places };
+  const before = { ...plain, count: 2, description: colony.description.replace('A world', 'A colony') };
+  assert.notEqual(before.description, colony.description);
+  assert.deepEqual(migrated(places.map((p) => (p === colony ? before : p))).places, places);
+  const nest = places.find((p) => p.id === 'nest')!;
+  assert.deepEqual(migrated([{ ...nest, names: ['The Brood', 'Mother of Spores'] }]).places, [nest], 'the nest makes way for the faction of that name');
+  const own = { ...before, count: 5, description: 'Mine.' };
+  assert.deepEqual(migrated([own]).places, [{ ...own, homeworld: true }]);
+  assert.deepEqual(migrated([{ ...colony, homeworld: false }]).places, [{ ...colony, homeworld: false }]);
+});
+
 test('keys saved as a tweak become the player\'s own, as they were, but not from someone else\'s file', () => {
   const one = { thrust: 'KeyW', down: 'KeyS', left: 'KeyA', right: 'KeyD', primary: 'KeyF', secondary: 'KeyG' };
   const two = { thrust: 'ArrowUp', down: 'ArrowDown', left: 'ArrowLeft', right: 'ArrowRight', primary: 'Period', secondary: 'Slash' };

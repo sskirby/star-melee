@@ -406,8 +406,8 @@ test('by keyboard on the map, a button that goes leaves the focus somewhere usef
   const change = (what: (g: Window['kirbyMelee']) => void) => page.evaluate(`(${what})(window.kirbyMelee); window.kirbyMelee.render()`);
   const at = (id: string) => page.locator(`#${id}`), focused = () => page.evaluate(() => document.activeElement!.id || document.activeElement!.tagName);
   // Each list takes the focus as it opens, and gives it back to the button that opened it: by its own button or by Esc.
-  await change((g) => { const c = g.campaign.run!; c.state.offers = [['engine', 'gyros', 'mass']]; Object.assign(c.state.fleet[0], { name: 'Old Grudge', perks: ['gyros', 'engine', 'bunks'] }); });
-  for (const [opener, done] of [['map-build', 'map-build-done'], ['map-ark', 'map-ark-done'], ['map-ace', 'map-ace-later'], ['map-improve', 'map-improve-later']]) {
+  await change((g) => { const c = g.campaign.run!; c.state.offers = [['engine', 'gyros', 'mass']]; Object.assign(c.state.fleet[0], { name: 'Old Grudge', perks: ['gyros', 'engine', 'bunks'] }); Object.assign(c.state.factions![0], { trust: 4, step: 1 }); });
+  for (const [opener, done] of [['map-build', 'map-build-done'], ['map-ark', 'map-ark-done'], ['map-ace', 'map-ace-later'], ['map-pick', 'map-pick-later'], ['map-improve', 'map-improve-later']]) {
     await at(opener).press('Enter');
     await expect(at(done)).toBeFocused();
     await page.keyboard.press('Enter');
@@ -418,6 +418,16 @@ test('by keyboard on the map, a button that goes leaves the focus somewhere usef
     await tick(page);
     await expect(at(opener)).toBeFocused();
   }
+  // So does choosing a ship from a faction, to "Build ships" as there is no other to choose. (A click as the list comes up isn't for what is in it.)
+  await page.evaluate(() => { performance.now = () => 1e9; }); // (no time passes)
+  await at('map-pick').press('Enter');
+  await page.locator('[id^="pick-"]').first().press('Enter');
+  await expect(at('map-pick-later')).toBeVisible();
+  await page.evaluate(() => { performance.now = () => 1e9 + 450; });
+  await page.locator('[id^="pick-"]').first().press('Enter');
+  await expect(at('map-build')).toBeFocused();
+  await expect(at('map-news')).toHaveText(/You can now build the /);
+  await page.evaluate(() => { delete (performance as Partial<Performance>).now; }); // (the browser's own is back)
   // Picking an improvement goes back too, and to "Build ships" with nothing left to choose. A step on the way stays in the list.
   await change((g) => { g.campaign.run!.state.offers = [['engine', 'gyros', 'mass'], ['engine', 'gyros', 'mass']]; });
   await at('map-improve').press('Enter');
@@ -654,6 +664,22 @@ test('the map shows its ships and places, and fits beside its panel on a compute
   };
   await expect.poll(() => dots(true), { timeout: 30_000 }).toBeGreaterThan(90);
   await expect.poll(() => dots(false), { timeout: 30_000 }).toBeLessThan(60);
+
+  // A faction's space has its colour, as far as it is uncovered.
+  await page.evaluate(() => {
+    const g = window.kirbyMelee, { state, rules: { map: { width } } } = g.campaign.run!;
+    state.factions = [{ id: 'brood', home: { row: 8, col: 6 }, trust: 0, step: 0 }];
+    state.seen.push(8 * width + 7);
+    g.render();
+  });
+  /** How much more green than red there is in the middle of a hex. */
+  const green = (h: { row: number; col: number }) => spot(page, h).then((at) => page.evaluate(([x, y]) => {
+    const canvas = document.querySelector<HTMLCanvasElement>('#map')!, box = canvas.getBoundingClientRect(), k = canvas.width / box.width;
+    const [r, g] = canvas.getContext('2d')!.getImageData((x - box.left) * k, (y - box.top) * k, 1, 1).data;
+    return g - r;
+  }, [at.x, at.y] as const));
+  await expect.poll(async () => { await tick(page, 8); return green({ row: 8, col: 7 }); }, { timeout: 30_000 }).toBeGreaterThan(20);
+  expect(await green({ row: 8, col: 5 })).toBeLessThan(10);
 
   // A research station has a picture.
   await page.evaluate(() => { const g = window.kirbyMelee, { state, rules: { map: { width } } } = g.campaign.run!; state.places = [{ ...state.places[0], kind: 'station', name: '', row: 8, col: 4, goal: undefined, guards: [[]] }]; state.seen.push(8 * width + 4); g.render(); });

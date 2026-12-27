@@ -6,6 +6,7 @@ import { canHelp, crewCallsFor, hasHelp, HELP_KINDS, nextInReserve, type HelpKin
 import { Campaign, howItWent, type DominionNews, type FleetShip, type Outcome } from '../campaign.ts';
 import { actionsAt, END_TURN, hasWorkLeft, mayEndTurn, type MapAction } from '../campaign-words.ts';
 import { FIRST_START, isOpen, NO_RECORD, startsOf, StartsStore, withCampaign, type StartsRecord } from '../campaign-starts.ts';
+import { pickShip, shipPick } from '../factions.ts';
 import { resultCue } from '../fight-cues.ts';
 import { sameHex, type Hex } from '../hex.ts';
 import type { HeldAction } from '../match-flow.ts';
@@ -77,8 +78,8 @@ export class CampaignMode extends GameMode {
   // (What the map's panel shows.)
   /** The hex the player looks at on the map. Null: the ark's. */
   mapCursor: Hex | null = null;
-  /** The list in the map's panel: the ships that can be built, what makes the ark better, or the perks of a new ace. */
-  list: 'ships' | 'ark' | 'ace' | 'market' | 'rival' | null = null;
+  /** The list in the map's panel: the ships that can be built, what makes the ark better, the perks of a new ace, or the ships that a faction shares. */
+  list: 'ships' | 'ark' | 'ace' | 'pick' | 'market' | 'rival' | null = null;
   /** The blueprint (ship id) that the player wants from the market's table, while they pick one to give. */
   wanted: string | null = null;
   /** The player is picking a way to send a probe. */
@@ -271,6 +272,13 @@ export class CampaignMode extends GameMode {
     const { ship, perks } = this.run?.newAce ?? {}, one = perks?.find((p) => p.id === perk);
     if (!ship || !one) return;
     this.onMap((c) => { c.choosePerk(perk); this.improvedNow = `${ship.name} has ${one.name} now.`; this.list = c.newAce ? 'ace' : null; });
+  }
+
+  /** Take this ship (id) from the faction that shares one, and go on to the next choice if there is one. */
+  pickShip(id: string): void {
+    const pick = this.run && shipPick(this.run);
+    if (!pick?.ships.some((s) => s.id === id)) return;
+    this.onMap((c) => { const came = pickShip(c, id); this.list = shipPick(c) ? 'pick' : null; return came; });
   }
 
   /** Pick a blueprint on the market's table (ship id), to choose which of the ark's goes for it, or none (null). */
