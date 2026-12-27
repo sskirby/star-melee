@@ -6,6 +6,7 @@
 //   node tools/untested.ts src/sim/claw.ts                       # only this file, or those in a folder
 //   node tools/untested.ts --tests test/claw.test.ts,test/ai.test.ts   # by these tests instead
 //   node tools/untested.ts --base 09bbffe~1                      # what differs from another commit
+//   node tools/untested.ts --minutes 120                         # with more time than the usual 20 minutes
 //
 // The tests it runs are those that the branch changes, and those that are named after the broken file or are among a few that import it. Quick
 // ones go first; slower ones only get what those let pass, for as long as there is time. It names what it left out, and changed files that no test is about.
@@ -79,7 +80,7 @@ export interface Round { tests: string[]; files?: string[] }
 export const SLOW = 3;
 /** One that takes longer than this is only run if it is asked for. */
 const TOO_SLOW = 90;
-/** After this many minutes it stops, and lists what is unnoticed by then (if the first tests are done). */
+/** After this many minutes, unless it is told another number, it stops, and lists what is unnoticed by then (if the first tests are done). */
 const MINUTES = 20;
 
 /** The rounds in which test files (with the seconds each takes) are run: the quick ones, then each slow one on the files it is about, then each slow one on
@@ -110,9 +111,12 @@ const wasNoticed = (m: Mutant) => m.status !== 'Survived' && m.status !== 'NoCov
 /** What tells one break of a file from the others. */
 const keyOf = (m: Mutant) => JSON.stringify([m.mutatorName, m.replacement, m.location]);
 
-/** The places of the breaks that no test noticed, as Stryker takes them. */
+/** The place of a break, as Stryker takes it. */
+const placeOf = (file: string, { location: { start, end } }: Mutant) => `${file}:${start.line}:${start.column - 1}-${end.line}:${end.column - 1}`;
+
+/** The places of the breaks that no test noticed. */
 export const unnoticedPlaces = (report: Report): string[] => [...new Set(Object.entries(report.files).flatMap(([file, { mutants }]) => mutants.filter((m) => !wasNoticed(m) && wasTried(m))
-  .map(({ location: { start, end } }) => `${file}:${start.line}:${start.column - 1}-${end.line}:${end.column - 1}`)))];
+  .map((m) => placeOf(file, m))))];
 
 /** The first report, with what became of the breaks that were tried again by other tests. (Those also tried some that lie inside of these.) */
 export function together(first: Report, again: Report): Report {
@@ -129,12 +133,49 @@ const isBefore = (a: Place, b: Place) => a.line < b.line || (a.line === b.line &
 const isSame = (a: Mutant, b: Mutant) => JSON.stringify(a.location) === JSON.stringify(b.location);
 const isInside = (a: Mutant, b: Mutant) => !isSame(a, b) && !isBefore(a.location.start, b.location.start) && !isBefore(b.location.end, a.location.end);
 
+/** What came of a run, in numbers: tools/untested-record.ts puts them on the pull request. */
+export interface Totals {
+  /** The breaks that were tried, those of them that no test noticed, and at how many places (lines of the list) those are. */
+  tried: number; unnoticed: number; places: number;
+  /** How many of the unnoticed breaks some test never got to, for lack of time. */
+  unfinished: number;
+  minutes: number;
+}
+
+/** The breaks of a file that no test noticed, and those of them that don't lie inside of another. */
+function missedIn(mutants: Mutant[]) {
+  const missed = mutants.filter((m) => wasTried(m) && !wasNoticed(m));
+  return { missed, outer: missed.filter((m) => !missed.some((o) => isInside(m, o))) };
+}
+
+/** The numbers of a report. `slow`: the tests that ran out of time, `had`: the places that each test did try and let pass. */
+export function totals(report: Report, slow: string[], had: ReadonlyMap<string, ReadonlySet<string>>, minutes: number): Totals {
+  const out: Totals = { tried: 0, unnoticed: 0, places: 0, unfinished: 0, minutes };
+  for (const [file, { mutants }] of Object.entries(report.files)) {
+    const { missed, outer } = missedIn(mutants);
+    out.tried += mutants.filter(wasTried).length;
+    out.unnoticed += missed.length;
+    out.places += new Set(outer.map((m) => placeOf(file, m))).size;
+    out.unfinished += missed.filter((m) => slow.some((test) => !had.get(test)?.has(placeOf(file, m)))).length;
+  }
+  return out;
+}
+
+/** How the last line of the output starts, which has the totals. */
+const RECORD = 'For the record: ';
+export const recordLine = (t: Totals): string => RECORD + JSON.stringify(t);
+/** The totals in what this printed, if it came to a list. */
+export function recordIn(output: string): Totals | undefined {
+  const line = output.trim().split('\n').at(-1)!;
+  return line.startsWith(RECORD) ? JSON.parse(line.slice(RECORD.length)) as Totals : undefined;
+}
+
 /** What the person who ran this reads: the places whose breaks no test noticed, and the totals. What lies inside of such a place is only counted. */
 export function summary(report: Report): string {
   const lines: string[] = [];
   let tried = 0, unnoticed = 0;
   for (const [file, { source, mutants }] of Object.entries(report.files)) {
-    const missed = mutants.filter((m) => wasTried(m) && !wasNoticed(m)), outer = missed.filter((m) => !missed.some((o) => isInside(m, o)));
+    const { missed, outer } = missedIn(mutants);
     tried += mutants.filter(wasTried).length;
     unnoticed += missed.length;
     for (const m of outer.toSorted((a, b) => Number(isBefore(b.location.start, a.location.start)) - Number(isBefore(a.location.start, b.location.start)))) {
@@ -269,7 +310,7 @@ export async function inTurn(places: string[], rounds: Round[], breakThem: (plac
       break;
     }
   }
-  return { report, ran: [...ran], failing: [...failing], late: [...late] };
+  return { report, ran: [...ran], failing: [...failing], late: [...late], tried };
 }
 
 /** The test files in what was given to --tests. */
@@ -280,8 +321,9 @@ export function testsNamed(list: string, all: ReadonlyMap<string, string>): stri
 }
 
 async function main(): Promise<void> {
-  const deadline = Date.now() + MINUTES * 60_000;
-  const { values, positionals } = parseArgs({ allowPositionals: true, options: { base: { type: 'string' }, tests: { type: 'string' } } });
+  const { values, positionals } = parseArgs({ allowPositionals: true, options: { base: { type: 'string' }, tests: { type: 'string' }, minutes: { type: 'string', default: String(MINUTES) } } });
+  const minutes = Number(values.minutes), started = Date.now(), deadline = started + minutes * 60_000;
+  if (!(minutes > 0)) throw new Unable('--minutes takes a number');
   if (!existsSync(join(ROOT, 'node_modules'))) throw new Unable('Install the packages first: mise run install, or npm ci');
   let base = values.base;
   if (!base) {
@@ -302,13 +344,16 @@ async function main(): Promise<void> {
   const { times, failing, tooSlow } = await timesOf(tests, asked ? Infinity : TOO_SLOW);
   const rounds = asked ? [...times.keys()].map((test) => ({ tests: [test] })) : inRounds(times, own, filesOf);
   const places = broken.flatMap(([file, ranges]) => ranges.map(([from, to]) => `${file}:${from}-${to}`));
-  const { report, ran, failing: failingThere, late } = await inTurn(places, rounds, (left, round, half) => breakAll(left, round, half ? (Date.now() + deadline) / 2 : deadline, !!asked));
+  const { report, ran, failing: failingThere, late, tried } = await inTurn(places, rounds, (left, round, half) => breakAll(left, round, half ? (Date.now() + deadline) / 2 : deadline, !!asked));
   if (failing.length) console.log(`Left out, as they fail with nothing broken: ${failing.join(', ')}`);
   if (failingThere.length) console.log(`Left out, as they fail in the copy that the breaking is done in, which has no git: ${failingThere.join(', ')}`);
   if (tooSlow.length) console.log(`Left out, as they take over ${TOO_SLOW} seconds: ${tooSlow.join(', ')}`);
   if (late.length) console.log(`No time to try these on everything: ${late.join(', ')}`);
-  if (!report) throw new Unable(late.length ? `Nothing to tell after ${MINUTES} minutes: name fewer files, those that matter most, or quicker tests` : 'No test was left to run: mend these, or name others with --tests');
+  if (!report) throw new Unable(late.length ? `Nothing to tell after ${minutes} minutes: name fewer files, those that matter most, or quicker tests` : 'No test was left to run: mend these, or name others with --tests');
+  const record = totals(report, [...late, ...tooSlow], tried, Math.ceil((Date.now() - started) / 60_000));
   console.log(`Tests: ${ran.join(', ')}\n${summary(report)}`);
+  if (record.unfinished) console.log(`${record.unfinished} of those were not tried by every test, for lack of time`);
+  console.log(recordLine(record));
 }
 
 if (import.meta.main) {

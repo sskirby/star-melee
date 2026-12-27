@@ -7,7 +7,7 @@ import { mkdtempSync, readFileSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { changedLines, failingIn, inRounds, inTurn, MANY, node, planned, SLOW, summary, testsAbout, testsNamed, together, unnoticedPlaces, type Report, type Round } from '../tools/untested.ts';
+import { changedLines, failingIn, inRounds, inTurn, MANY, node, planned, SLOW, summary, testsAbout, testsNamed, together, totals, unnoticedPlaces, type Report, type Round } from '../tools/untested.ts';
 
 /** A diff of one file, with these headers of hunks. */
 const diffOf = (file: string, ...hunks: string[]) => [`diff --git a/${file} b/${file}`, `--- a/${file}`, `+++ b/${file}`, ...hunks].join('\n');
@@ -318,4 +318,25 @@ test('a slow test that no other waits for gets all the time', async () => {
 test('a test that was late with its own files, and then tried all that was left, is not named as late', async () => {
   const { late } = await turns(['quick', { tests: ['slow'], files: ['src/b.ts'] }, 'slower', 'slow'], { quick: [BOTH], slow: ['late', SURVIVED], slower: [BOTH] });
   assert.deepEqual(late, []);
+});
+
+/** The totals of BOTH after 3 minutes, when these tests ran out of time and each test had let these places pass. */
+const totalsOf = (slow: string[], had: Record<string, string[]> = {}) => totals(BOTH, slow, new Map(Object.entries(had).map(([test, places]) => [test, new Set(places)])), 3);
+
+test('the totals count breaks, and the places they are at', () => {
+  const report = reported(at(5, 15), at(5, 10), at(5, 10), at(14, 15, 'Killed'), at(1, 2, 'Ignored'));
+  assert.deepEqual(totals(report, [], new Map(), 3), { tried: 4, unnoticed: 3, places: 1, unfinished: 0, minutes: 3 });
+});
+
+test('a break that a test had no time for counts as unfinished', () => {
+  assert.equal(totalsOf(['slow'], { quick: [A, B] }).unfinished, 2);
+});
+
+test('a break that the slow test did try before its time was up is finished', () => {
+  assert.equal(totalsOf(['slow'], { slow: [B] }).unfinished, 1);
+});
+
+test('each test is remembered by what it let pass', async () => {
+  const { tried } = await turns(['quick', 'slow'], { quick: [BOTH], slow: [SURVIVED] });
+  assert.deepEqual(tried, new Map([['quick', new Set([A, B])], ['slow', new Set([A])]]));
 });
