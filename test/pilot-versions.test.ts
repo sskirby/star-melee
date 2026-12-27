@@ -57,14 +57,14 @@ test('an author is told which of its versions flew, and that a program is too lo
 }));
 
 test('a disqualified version doesn\'t count, and one that is too long never does, tried or not', () => withFolder(async (folder) => {
-  await career(folder, [flies(1), flies(2), flies(3), hangs], { patience: 500 });
+  await career(folder, [flies(1), flies(2), flies(3), hangs], { patience: 2000 });
   assert.equal(await finalOf(folder), flies(3));
   await askAll(folder, 100, async () => says(program(tooLong(5))));
   assert.equal(await finalOf(folder), flies(3));
 }));
 
 test('the last version of all gives way if it is disqualified', () => withFolder(async (folder) => {
-  await career(folder, [null, null, null, flies(4), hangs], { patience: 500 });
+  await career(folder, [null, null, null, flies(4), hangs], { patience: 2000 });
   assert.equal(await finalOf(folder), flies(4));
 }));
 

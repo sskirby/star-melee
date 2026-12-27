@@ -267,11 +267,12 @@ test('a lost connection does not hide an error of the service that comes after',
 });
 
 test('a menu that does not show today\'s run asks nothing as a day ends', async (t) => {
-  const p = await openWhile(new Error('offline')), later = p.game.gauntlet.daily.ends + HOUR;
+  const p = await openToday(), later = p.game.gauntlet.daily.ends + HOUR;
   p.game.gauntlet.setToday(false);
   t.mock.method(Date, 'now', () => later);
   asked = [];
   p.tick(5);
+  await loaded(p); // (it would be asked a moment after the tick, not during it)
   assert.deepEqual(asked, []);
 });
 

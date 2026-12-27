@@ -403,6 +403,18 @@ for (const [what, said, told, reported] of [
   });
 }
 
+test('what could not be deleted is deleted by pressing again', async () => {
+  const p = await menu();
+  await p.game.gauntlet.leaderboard.send(run(1), 'Ann');
+  answer = () => new Error('offline');
+  p.game.gauntlet.deleteSent();
+  await settle();
+  answer = usual;
+  p.game.gauntlet.deleteSent();
+  await settle();
+  assert.deepEqual(kept(p), []);
+});
+
 test('many runs go in several requests', async () => {
   const secrets = Array.from({ length: 450 }, (_, i) => i.toString(16).padStart(32, '0'));
   const p = await menu({ [KEY]: JSON.stringify(secrets.map((secret, seed) => ({ ship: 'x', seed, secret }))) });

@@ -1248,6 +1248,7 @@ test('the arrow turns green once the ship points the way it shows, and keeps the
 
 test('there is no arrow while the ship is cloaked, or once it is out of the well', async () => {
   const { s, later } = await sinking();
+  assert.ok(later()[0]);
   s.cloak = 1;
   assert.equal(later()[0], null, 'it would give a cloaked ship away');
   s.cloak = 0;

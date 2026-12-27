@@ -338,7 +338,7 @@ test('a spectator is told by name who switched away', async () => {
   const { p, game, hears, o } = await watchingPause();
   o.lock!.paused = false;
   o.pace.waitShown = 1;
+  game.render(); // (the wait shows: from here on only the message draws the page)
   hears({ type: 'away', who: 0, away: true });
-  game.render();
   assertStarts(p, 'net-wait', 'Ann switched away');
 });

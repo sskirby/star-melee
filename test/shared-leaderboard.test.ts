@@ -319,6 +319,13 @@ test('an empty list says that nobody is on it', async () => {
   assert.ok(words(html()).includes('Nobody is on it yet'), words(html()));
 });
 
+test('a list from before is still shown after it couldn\'t be loaded again', async () => {
+  const { board, html } = await sharedList();
+  board.runs = [RUN];
+  board.down = true;
+  assert.equal(items(html()).length, 1, words(html()));
+});
+
 /** A list with four runs, of which only the first is the player's: the same name and the same run as their best. */
 async function fourRuns() {
   const list = await sharedList(), { id, name, ...best } = RUN;

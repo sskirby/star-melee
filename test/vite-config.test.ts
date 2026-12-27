@@ -31,10 +31,12 @@ test('the dev server neither restarts at an edit of config/ nor needs it to be r
   assert.deepEqual(dependencies.filter((d) => /(^|\/)(src|config|schemas)\//.test(d)), [], 'files that restart it');
 });
 
-test('a build knows the balance version', async () => {
-  const { config } = await noRelease();
-  assert.equal(config.define!.__BALANCE__, JSON.stringify(balanceOf(path.dirname(FILE))));
-});
+for (const [build, itsConfig] of [['a release', release], ['a build that is no release', noRelease]] as const) {
+  test(`${build} knows the balance version`, async () => {
+    const { config } = await itsConfig();
+    assert.equal(config.define!.__BALANCE__, JSON.stringify(balanceOf(path.dirname(FILE))));
+  });
+}
 
 test('a build that is no release has no hash of the rules', async () => assert.equal((await noRelease()).config.define!.__RULES__, '""'));
 

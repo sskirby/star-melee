@@ -410,9 +410,10 @@ test('tweaks that a newer version of the game saved are not imported over', asyn
 });
 
 test('tweaks that a newer version of the game saved can\'t be exported here', async () => {
-  const { tab } = await newerSaved();
+  const { b, tab, newer } = await newerSaved();
   assert.equal(tab.edits.export(), null);
   assert.ok(tab.said.includes('only that version can export them'), tab.said);
+  assert.equal(b.saved.get(TWEAKS_KEY), newer);
 });
 
 test('importing tweaks from an older version says what they lost, before playing with the rest', async () => {
