@@ -6,6 +6,7 @@ import { Campaign, type Outcome, parseCampaign } from '../src/campaign.ts';
 import { actionsAt, factOf, goodsText, hexInfo, outcomeText } from '../src/campaign-words.ts';
 import { loadConfig } from '../src/config.ts';
 import { tweakedReadJson } from '../src/tweaks.ts';
+import { sized } from '../src/factions.ts';
 import { readJson } from './helpers.ts';
 import type { CampaignConfig, CampaignPlace } from '../src/types.ts';
 
@@ -44,9 +45,9 @@ function onTrial() {
 }
 
 test('the player is lent the same ship as the enemy flies, whatever the ark has', () => {
-  const { id, battle: { teamFleets: [ours, theirs], seats, help } } = onTrial();
+  const { c, id, battle: { teamFleets: [ours, theirs], seats, help } } = onTrial();
   assert.deepEqual([ours, seats.map((s) => s.side), help], [theirs, [0, 1], undefined]);
-  assert.deepEqual(ours, [shipById(id)]);
+  assert.deepEqual(ours, [sized(c.rules, shipById(id)!)]);
 });
 
 test('nobody leaves a trial', () => {

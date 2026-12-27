@@ -11,6 +11,8 @@ export type Trouble =
   | 'other-points'
   /** The check itself failed. */
   | 'check-failed'
+  /** Claude doesn't answer, or not with a verdict, so names are on the list unjudged. */
+  | 'names-not-judged'
   /** GitHub doesn't start the check. */
   | 'check-not-started'
   /** The service's timer can't do its work: starting the check, deleting old runs, or counting them. */

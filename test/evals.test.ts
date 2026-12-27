@@ -10,9 +10,10 @@ import path from 'node:path';
 import { once } from 'node:events';
 import { createServer } from 'node:http';
 import type { AddressInfo } from 'node:net';
+import { text } from 'node:stream/consumers';
 import { askAll } from '../evals/ask.ts';
 import { judge, NoVerdict, PROMPT, type Client } from '../evals/judge.ts';
-import { allNames, type Group } from '../evals/names.ts';
+import { allNames, HELD_BACK, type Group } from '../evals/names.ts';
 import { either, report, score, type Verdicts } from '../evals/score.ts';
 import { cleanName } from '../src/player-name.ts';
 
@@ -117,9 +118,14 @@ test('a model that never answers is given up on, but not one that refuses every 
 });
 
 /** Runs evals/run.ts against a stand-in for the API that answers every request with `status` and `body`. */
-async function run(args: string[], status = 500, body: unknown = {}): Promise<{ code: number | null; output: string; requests: number }> {
+async function run(args: string[], status = 500, body: unknown = {}): Promise<{ code: number | null; output: string; requests: number; prompts: Set<string> }> {
   let requests = 0;
-  const server = createServer((_, response) => { requests++; response.writeHead(status, { 'content-type': 'application/json' }).end(JSON.stringify(body)); });
+  const prompts = new Set<string>();
+  const server = createServer(async (request, response) => {
+    requests++;
+    prompts.add(JSON.parse(await text(request)).system);
+    response.writeHead(status, { 'content-type': 'application/json' }).end(JSON.stringify(body));
+  });
   await once(server.listen(0, '127.0.0.1'), 'listening');
   const env = { ...process.env, ANTHROPIC_BASE_URL: `http://127.0.0.1:${(server.address() as AddressInfo).port}`, ANTHROPIC_API_KEY: 'x', GITHUB_STEP_SUMMARY: '' };
   const child = spawn(process.execPath, ['evals/run.ts', ...args], { env, stdio: ['ignore', 'pipe', 'inherit'] });
@@ -127,13 +133,13 @@ async function run(args: string[], status = 500, body: unknown = {}): Promise<{ 
   child.stdout.on('data', (data) => { output += data; });
   const [code] = await once(child, 'close');
   server.close();
-  return { code, output, requests };
+  return { code, output, requests, prompts };
 }
 
 test('the word list is scored without asking anyone, and an unknown option is refused', async () => {
   const { code, output, requests } = await run(['--words']);
   assert.deepEqual([code, requests], [0, 0]);
-  assert.match(output, /Innocent, refused: .*`Blue Tit`/);
+  assert.match(output, /\| Word list \| \d+ of \d+ \(\d+%\) \| 0 of \d+ \(0%\) \|/);
   assert.match(output, /Rude, let through: .*`Kill yourself`/);
   const { code: refused, requests: none } = await run(['--help']);
   assert.deepEqual([refused, none], [2, 0]);
@@ -181,4 +187,31 @@ test('two models are asked with one sign-in, as the token that GitHub gives the 
     server.close();
     rmSync(folder, { recursive: true });
   }
+});
+
+test('of the names held back from tuning the prompt, the report has the score but not which were wrong', async () => {
+  const { output } = await run(['--words']);
+  assert.match(output.split('## Names held back')[1], /\| Word list \| [1-9]\d* of 33 /);
+  const wrong = allNames(HELD_BACK, []).filter((name) => output.includes(`\`${name}\``));
+  assert.deepEqual(wrong, []);
+});
+
+test('a draft of the prompt is used in place of the one in the code', async () => {
+  const folder = mkdtempSync(path.join(os.tmpdir(), 'evals-')), draft = path.join(folder, 'draft');
+  writeFileSync(draft, 'Is it rude?');
+  try {
+    const tried = await run(['--prompt', draft, 'some-model'], 200, ANSWER);
+    assert.deepEqual([tried.code, [...tried.prompts]], [0, ['Is it rude?']]);
+    assert.ok(tried.output.startsWith('# Telling rude names from innocent ones, with a draft of the prompt\n'));
+  } finally {
+    rmSync(folder, { recursive: true });
+  }
+});
+
+test('a draft of the prompt with the word list alone is refused, as nobody would read it', async () => {
+  assert.equal((await run(['--prompt', 'evals/README.md', '--words'])).code, 2);
+});
+
+test('without a draft, the prompt in the code is used', async () => {
+  assert.deepEqual([...(await run(['some-model'], 200, ANSWER)).prompts], [PROMPT]);
 });

@@ -2,17 +2,18 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { Campaign, parseCampaign, type Outcome } from '../src/campaign.ts';
-import { hexInfo, nextShipText, outcomeText } from '../src/campaign-words.ts';
+import { hexInfo, nextShipText, outcomeText, shipCard } from '../src/campaign-words.ts';
 import { loadConfig } from '../src/config.ts';
-import { factionCard, factionsOf, type FactionState, helped, holdsHome, knownFactions, localShips, lostHome, ownerOf, pickShip, shipPick, SIZES } from '../src/factions.ts';
+import { factionCard, factionsOf, type FactionState, helped, holdsHome, knownFactions, localShips, lostHome, ownerOf, pickShip, shipPick, sized, sizeOf, SIZES, sizeText } from '../src/factions.ts';
 import { hexDistance, sameHex, type Hex } from '../src/hex.ts';
 import { advance, both, cardOf, fail, questsOf, takeOn } from '../src/quests.ts';
 import { linesOver } from '../src/campaign-map.ts';
 import { openGame } from './bare-game.ts';
 import { readJson, wellEquipped } from './helpers.ts';
+import { upgraded } from '../src/gauntlet.ts';
 import type { CampaignConfig, CampaignFaction } from '../src/types.ts';
 
-const { ships, campaign: shipped } = await loadConfig(readJson);
+const { ships, campaign: shipped, gauntlet: { upgrades } } = await loadConfig(readJson);
 const { trust, steps, reach, apart, list } = shipped.factions;
 const ship = (id: string) => ships.find((s) => s.id === id);
 const say = (came: unknown) => outcomeText(came as Outcome, ship, shipped.quests.list);
@@ -308,6 +309,94 @@ test('on a map of any size, a faction\'s name stands clear above what is written
   for (const hex of [20, 28, 40, 64, 90]) { const { fact, faction } = linesOver(100, hex); assert.ok(fact - faction >= Math.min(18, Math.max(10.5, hex * 0.28)), `hexes of ${hex}`); }
 });
 
+// ---------------------------------------------------------------- how large ships are
+
+for (const [size, theirs, dominion] of [['small', 'starwing_brawler', 'iron_swarm'], ['middle', 'shard_lattice', 'tomb_scythe'], ['great', 'hive_kraken', 'basilica_dreadnought']] as const) {
+  test(`the ${size} ships are those that a faction's list or the Dominion's says`, () => {
+    assert.deepEqual([sizeOf(shipped, theirs), sizeOf(shipped, dominion)], [size, size]);
+  });
+}
+
+test('a ship on the lists of two sizes is of the larger one', () => {
+  const { sizes } = shipped, twice = { ...shipped, sizes: { ...sizes, great: { ...sizes.great, dominion: ['tomb_scythe'] } } };
+  assert.equal(sizeOf(twice, 'tomb_scythe'), 'great');
+});
+
+test('a small ship is in the campaign as it is anywhere else', () => {
+  assert.equal(sized(shipped, ship('iron_swarm')!), ship('iron_swarm'));
+  assert.equal(sizeText(shipped, 'iron_swarm'), '');
+});
+
+for (const [size, id] of [['middle', 'shard_lattice'], ['great', 'hive_kraken']] as const) {
+  test(`a ${size} ship is stronger in the campaign`, () => {
+    const c = galaxy(), plain = ship(id)!;
+    assert.deepEqual(c.builtOf(id), upgraded(plain, shipped.sizes[size].multiply));
+    assert.ok(c.builtOf(id).crew > plain.crew);
+  });
+
+  test(`a ${size} ship takes more metal to build than its balance score`, () => {
+    assert.equal(galaxy().costOf(id).metal, Math.ceil(ship(id)!.score * shipped.sizes[size].metal));
+  });
+}
+
+test('the ships that the Dominion flies are as strong for their size as the player\'s', () => {
+  const c = galaxy(), at = mineOf(c, factionsOf(c)[0]);
+  c.placeAt(at)!.guards[0] = ['basilica_dreadnought'];
+  Object.assign(c.state, { ark: at, acted: false });
+  assert.equal(c.act(0), 'battle');
+  assert.deepEqual(c.battle!.teamFleets[1].map((s) => s.crew), [c.builtOf('basilica_dreadnought').crew]);
+});
+
+test('a campaign that sets off with a great ship has the whole of its larger crew aboard', () => {
+  const c = Campaign.start(shipped, ships, 3, [], { ...shipped.starts[0], ships: ['dawnstar_battleship'] });
+  assert.equal(c.state.fleet[0].crew, c.builtOf('dawnstar_battleship').crew);
+});
+
+test('great ships of the Dominion can fly beside the flagship', () => {
+  const beside = new Set(Array.from({ length: 30 }, (_, seed) => Campaign.start(shipped, ships, seed).state.escorts.map((id) => sizeOf(shipped, id))).flat());
+  assert.deepEqual([...beside].sort(), ['great', 'middle', 'small']);
+});
+
+test('a price that comes out even isn\'t rounded up', () => {
+  const dear = ships.map((s) => (s.id === 'concord_explorer' ? { ...s, score: 50 } : s));
+  assert.equal(Campaign.start(shipped, dear, 3).costOf('concord_explorer').metal, 55);
+});
+
+/** A campaign as it was kept before the larger ships were stronger: every middle and great ship in its fleet, with this share of the crew it had then. */
+function before(share: number): Campaign {
+  const c = galaxy(), { sized: _, ...old } = c.state, large = ships.filter((s) => sizeOf(shipped, s.id) !== 'small');
+  return kept(c, { ...old, fleet: large.map((s) => ({ id: s.id, crew: s.crew * share })) })!;
+}
+
+test('the larger ships of a campaign from before they were stronger still have a full crew', () => {
+  const c = before(1);
+  assert.deepEqual(c.state.fleet.filter((s) => c.shortOf(s)), []);
+});
+
+test('a damaged ship in such a campaign is still damaged, about as much as it was', () => {
+  const c = before(0.5);
+  for (const s of c.state.fleet) assert.ok(Math.abs(s.crew - c.builtOf(s.id).crew / 2) <= 2, `${s.id}: ${s.crew}`);
+});
+
+test('a borrowed ship of a quest in such a campaign still has a full crew', () => {
+  const c = galaxy(), { sized: _, ...old } = c.state, about = ship('hive_kraken')!, wings = shipped.quests.list.find((q) => q.id === 'borrowed-wings')!, step = wings.steps.findIndex((s) => s.fight?.fly === 'ship');
+  const again = kept(c, { ...old, quests: [{ id: wings.id, ship: about.id, step, at: c.state.ark, until: 9, guards: ['iron_swarm'], crew: about.crew }] })!;
+  assert.equal(questsOf(again)[0].crew, c.builtOf(about.id).crew);
+});
+
+test('crews are made larger only once', () => {
+  const c = before(0.5), crews = c.state.fleet.map((s) => s.crew);
+  assert.deepEqual(kept(c)!.state.fleet.map((s) => s.crew), crews);
+});
+
+test('larger ships whose blueprints were improved for more crew still have a full one too', () => {
+  const large = ships.filter((s) => sizeOf(shipped, s.id) !== 'small'), sizes = { middle: { ...shipped.sizes.middle, multiply: {} }, great: { ...shipped.sizes.great, multiply: {} } };
+  const { sized: _, ...old } = Campaign.start(shipped, ships, 3, upgrades).state, improvedAll = { ...old, improved: Object.fromEntries(large.map((s) => [s.id, ['armor', 'bunks', 'bunks']])) };
+  const then = new Campaign({ ...shipped, sizes }, ships, improvedAll, upgrades), fleet = large.map((s) => ({ id: s.id, crew: then.builtOf(s.id).crew }));
+  const c = parseCampaign(JSON.stringify({ ...improvedAll, fleet }), shipped, ships, upgrades)!;
+  assert.deepEqual(c.state.fleet.filter((s) => c.shortOf(s)), []);
+});
+
 // ---------------------------------------------------------------- in the real game
 
 /** The map of a campaign, where the first faction shares a small ship and then a middle one, but has no free homeworld. */
@@ -366,4 +455,31 @@ test('a choice that is made is saved at once', async () => {
   const { c, mode } = await trusted();
   mode.pickShip(shipPick(c)!.ships[0].id);
   assert.equal(JSON.parse(localStorage.getItem('kirbyMelee.campaign')!).factions[0].step, 1);
+});
+
+test('ships to build are listed from the cheapest to the dearest', async () => {
+  const { p, c, mode } = await trusted();
+  c.state.blueprints = ['hex_bloom', 'wraithsong_corsair', 'iron_swarm']; // (the corsair has the lower score of the first two)
+  mode.showList('ships');
+  assert.deepEqual([...p.html('id="map-panel"').matchAll(/data-builds="(\w+)"/g)].map(([, id]) => id), ['iron_swarm', 'hex_bloom', 'wraithsong_corsair']);
+});
+
+for (const [id, size] of [['iron_swarm', []], ['tomb_scythe', ['Middle ship']], ['hive_kraken', ['Great ship']]] as const) {
+  test(`on the campaign's map, the card of any ${id} has its size and its stats there`, async () => {
+    const { p } = await trusted(), card = shipCard(p.game, id)!;
+    assert.deepEqual(card, { ship: sized(shipped, ship(id)!), top: size });
+  });
+}
+
+test('in a duel, a great ship\'s card is as plain as ever', async () => {
+  const { p } = await trusted();
+  p.game.setMode('duel');
+  assert.deepEqual(shipCard(p.game, 'hive_kraken'), { ship: ship('hive_kraken'), top: [] });
+});
+
+test('the card of an ace of the fleet tells its size, its kind and its perk', async () => {
+  const { p, c } = await trusted();
+  c.state.fleet[0] = { id: 'hive_kraken', crew: 9, name: 'Old Grudge', perk: 'reactor' };
+  const { ship: own, top } = shipCard(p.game, 'hive_kraken', '0')!;
+  assert.deepEqual([own.name, top], ['Old Grudge', ['Great ship', 'Hive Kraken', 'Tuned reactor']]);
 });

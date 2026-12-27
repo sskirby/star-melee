@@ -586,6 +586,7 @@
       "high": { "maxPixelRatio": 2, "bloom": true, "multisample": true },
       "low": { "maxPixelRatio": 2, "bloom": false, "multisample": false }
     },
+    "batterySaver": { "maxFramesPerSecond": 30, "maxPixelRatio": 1.5 },
     "galaxyCount": 8,
     "nebulaPalettes": [
       [

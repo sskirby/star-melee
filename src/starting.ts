@@ -4,11 +4,13 @@
 //
 // sessionStorage may be blocked: then nothing is remembered, and nothing is offered.
 
+import { keep } from './storage.ts';
+
 const KEY = 'kirbyMelee.starting';
 
 /** The page may hang from here on. */
 export function markStarting(): void {
-  try { sessionStorage.setItem(KEY, '1'); } catch { /* blocked */ }
+  keep(KEY, '1', 'sessionStorage');
 }
 
 /** It did not hang, or there is no start under way any more. */

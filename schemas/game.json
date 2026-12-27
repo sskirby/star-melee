@@ -661,6 +661,25 @@
       "^_": {}
      }
     },
+    "batterySaver": {
+     "type": "object",
+     "properties": {
+      "maxFramesPerSecond": {
+       "$ref": "#/definitions/Positive"
+      },
+      "maxPixelRatio": {
+       "$ref": "#/definitions/Positive"
+      }
+     },
+     "required": [
+      "maxFramesPerSecond",
+      "maxPixelRatio"
+     ],
+     "additionalProperties": false,
+     "patternProperties": {
+      "^_": {}
+     }
+    },
     "galaxyCount": {
      "$ref": "#/definitions/Count"
     },
@@ -692,6 +711,7 @@
     "camera",
     "bloom",
     "quality",
+    "batterySaver",
     "galaxyCount",
     "distantGalaxyCount",
     "nebulaPalettes",

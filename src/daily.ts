@@ -127,7 +127,7 @@ export class Daily {
     await this.load();
   }
 
-  /** Runs were deleted, so every list may have changed. */
+  /** Runs were deleted or renamed, so every list may have changed. */
   async reload(): Promise<void> {
     if (this.today === null) return;
     for (const day of [...this.days.keys()]) if (day !== this.day && day !== this.today) this.days.delete(day);

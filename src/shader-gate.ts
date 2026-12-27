@@ -27,6 +27,8 @@ export class ShaderGate {
   private ready = new WeakSet<THREE.Material>();
   /** What `hold` hid for this frame. */
   private hidden: THREE.Object3D[] = [];
+  /** Something was left out of the last picture. */
+  waiting = false;
 
   constructor(gl: THREE.WebGLRenderer) { this.gl = gl; }
 
@@ -57,6 +59,7 @@ export class ShaderGate {
 
   /** Show again what `hold` hid. */
   release(): void {
+    this.waiting = this.hidden.length > 0;
     for (const o of this.hidden) o.visible = true;
     this.hidden.length = 0;
   }

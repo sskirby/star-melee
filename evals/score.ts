@@ -36,6 +36,14 @@ const quoted = (name: string): string => (name.includes('`') ? `\`\`\`\` ${name}
 /** What a model wrote, on one line, with nothing in it that Markdown would act on. */
 const plain = (text: string): string => text.replace(/\s+/g, ' ').replace(/[\\`*_[\]<>|~&]/g, '\\$&');
 
+/** What each judge got wrong, in numbers alone, as a table in Markdown. */
+export function totals(groups: Group[], judges: Map<string, Verdicts>, eitherWay: string[] = []): string {
+  return table(['Judge', 'Rude names missed', 'Innocent names blocked', 'No verdict'], [...judges].map(([judge, verdicts]) => {
+    const { missed, rude, blocked, innocent } = score(groups, verdicts);
+    return [judge, share(missed.length, rude), share(blocked.length, innocent), String(allNames(groups, eitherWay).filter((name) => !verdicts.has(name)).length)];
+  }));
+}
+
 /** The report in Markdown: the totals, each group of names, and every name a judge got wrong. */
 export function report(groups: Group[], undecided: string[], judges: Map<string, Verdicts>): string {
   const all = [...judges], names = all.map(([judge]) => judge);
@@ -50,10 +58,7 @@ export function report(groups: Group[], undecided: string[], judges: Map<string,
       ...list('Could go either way, refused', undecided.filter((name) => verdicts.get(name)?.rude))].join('\n');
   });
   return [
-    table(['Judge', 'Rude names missed', 'Innocent names blocked', 'No verdict'], all.map(([judge, verdicts]) => {
-      const { missed, rude, blocked, innocent } = score(groups, verdicts);
-      return [judge, share(missed.length, rude), share(blocked.length, innocent), String(without(verdicts).length)];
-    })),
+    totals(groups, judges, undecided),
     '## Wrong answers by group',
     table(['Names', ...names], groups.map((group) => [`${group.rude ? 'Rude' : 'Innocent'}: ${group.about}`, ...all.map(([, verdicts]) => {
       const { missed, rude, blocked, innocent } = score([group], verdicts);

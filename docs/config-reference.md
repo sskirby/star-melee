@@ -557,6 +557,9 @@ The rules of the fight and how the arena looks. Units: distance in arena units, 
 | `render.quality.low.maxPixelRatio` | The most screen pixels drawn per page pixel. |
 | `render.quality.low.bloom` | The glow: a few full-screen blurs every frame (strength and look in render.bloom). |
 | `render.quality.low.multisample` | A 4x multisampled HDR buffer, for smooth edges. |
+| `render.batterySaver` | How the arena is drawn for a player who picks Save battery as the Detail on the Settings page, on top of render.quality.low. |
+| `render.batterySaver.maxFramesPerSecond` | The most pictures drawn a second, or up to a tenth more if that suits the screen. The fight itself, and the keys, go as fast as ever. |
+| `render.batterySaver.maxPixelRatio` | The most screen pixels drawn per page pixel, if render.quality allows more. |
 | `render.galaxyCount` | Galaxies in the sky. |
 | `render.distantGalaxyCount` | Small, faint, far-off galaxies in the sky. |
 | `render.nebulaPalettes` | Colour sets for the nebula clouds, each [darkest .. brightest] (#hex). variety.nebulaPalettes of them are picked per match: the first colours the main nebula, the second the gas nearest its stars, the third a fainter cloud across the sky. |
@@ -1024,6 +1027,17 @@ The campaign: an ark ship explores a map of hexes turn by turn, takes places fro
 | `quests.list[].gives.*` | `metal`, `crew`, `blueprints` of ships that can't be built yet and `improvements`, `refits` and `plans`, as many as it says; with `ship` the ship that the quest is about joins the fleet; with `blueprint` that ship can be built, or another if it already can; `weakens` is how much of their crew the guards of the nearest place that can be held have in their next battle (0.5 is half); `alarm` is how much the alarm rises. |
 | `quests.list[].failed` | What the player reads if the time is up or the battle is lost. |
 | `dominion` | The ships the Dominion flies. |
+| `sizes` | Middle and great ships are stronger in the campaign than anywhere else, whoever flies them, and dearer to build. Which those are, `factions.list[].ships` says, and for the Dominion's own the lists here. All others are small, and as they always are. |
+| `sizes.middle` | The middle ones. |
+| `sizes.middle.metal` | How many times as much metal one takes to build. |
+| `sizes.middle.multiply` | What its stats are multiplied by, as in a gauntlet's upgrades (gauntlet.json upgrades[].multiply). |
+| `sizes.middle.multiply.*` | Multiplies this stat. |
+| `sizes.middle.dominion` | The ships (ids) of the Dominion that are of this size. |
+| `sizes.great` | The great ones. |
+| `sizes.great.metal` | How many times as much metal one takes to build. |
+| `sizes.great.multiply` | What its stats are multiplied by, as in a gauntlet's upgrades (gauntlet.json upgrades[].multiply). |
+| `sizes.great.multiply.*` | Multiplies this stat. |
+| `sizes.great.dominion` | The ships (ids) of the Dominion that are of this size. |
 | `factions` | Those whose space the galaxy is. Each new map draws as many of them as it has homeworlds (places[].homeworld), and what the ark does in their space earns their trust. At three steps of it they share a ship: the player picks one of theirs of that size, and can build it from then on. The first one also joins the fleet. |
 | `factions.reach` | How many hexes around its homeworld are a faction's space. Where that is so for two, it belongs to the nearer world, and if they are as near, to one of them. |
 | `factions.apart` | How many hexes there are between two homeworlds at least, if there is room. |
@@ -1100,7 +1114,7 @@ The campaign: an ark ship explores a map of hexes turn by turn, takes places fro
 | `flagship.fit.rage.thrust` | What its thrust is multiplied by, unless its engines are gone. |
 | `flagship.fit.rage.maxSpeed` | What its top speed is multiplied by, unless its engines are gone. |
 | `flagship.fit.rage.ramDamage` | What it does to a ship that it rams. |
-| `flagship.multiply` | What its stats are multiplied by, as in a gauntlet's upgrades (gauntlet.json upgrades[].multiply). |
+| `flagship.multiply` | What the stats of its `ship` are multiplied by, on top of what the size of that one does (`sizes`), as in a gauntlet's upgrades (gauntlet.json upgrades[].multiply). |
 | `flagship.multiply.*` | Multiplies this stat of the flagship. |
 | `flagship.escorts` | The ships that fly with it. |
 | `flagship.escorts.chance` | How likely it is that they are there at all (0 to 1). Always, if left out. |
@@ -1110,13 +1124,14 @@ The campaign: an ark ship explores a map of hexes turn by turn, takes places fro
 | `flagship.escorts.hazards` | How many hazards the last battle has: "low", "normal" or "high". |
 | `places` | The kinds of places on the map. |
 | `places[].id` | A name for the game to tell it by: every kind needs its own. |
-| `places[].look` | How it looks on the map: "planet", "mine", "derelict", "wrecks", "station", "call", "patrol", "convoy", "gate", "shipyard", "listeningPost", "relay", "refugees", "nest", "market", "rival" or "vault". |
+| `places[].look` | How it looks on the map: "planet", "mine", "derelict", "wrecks", "station", "call", "patrol", "convoy", "gate", "shipyard", "listeningPost", "relay", "refugees", "nest", "market", "rival", "vault" or "lastArk". |
 | `places[].planet` | Which kind of planet it is, if it looks like one: a `type` of game.json variety.centralBodyTypes. Any, if left out. |
 | `places[].names` | Names for these places. Each is used once, until all have been. |
 | `places[].fromAfar` | What the player reads about it until the ark has been there. What it gives is not told before that either. A general line, if left out. |
 | `places[].description` | What the player reads about it once the ark has been there. |
 | `places[].count` | How many of them a map has. |
 | `places[].rare` | Only some maps have it: a few of the rare kinds are drawn for each (map.rare). |
+| `places[].insteadOf` | It is the wreck of the player's last ark: there only if the campaign before was lost, in the place of one of the kind with this `id`. Its own `where` does nothing, and its `count` should be 0. Only for one kind of place. |
 | `places[].where` | [nearest, furthest] they can be, as a share of the way from where the ark starts (0) to the flagship (1). |
 | `places[].options` | What the ark can do there. Doing one of them uses up the place, or holds it. |
 | `places[].options[].name` | What the player reads on its button. |
@@ -1159,6 +1174,7 @@ The campaign: an ark ship explores a map of hexes turn by turn, takes places fro
 | `places[].options[].gives.plans` | Plans of rare improvements of the ark, which it can then buy. |
 | `places[].options[].gives.improvements` | Improvements for a blueprint. For each the player picks one of a few, and the blueprint that gets it. |
 | `places[].options[].gives.rareImprovements` | The same, but signatures of ships that the ark can build, as far as there are any left to get, and then rare ones (blueprints.rare). |
+| `places[].options[].left` | Something of the last ark's, in a place with `insteadOf`: "ace" is its best ace, with their first perk, "blueprint" the best ship that it could build and this one can't, and "part" the dearest rare part that this one hasn't. The option isn't there if there is none. "scrap" is there only if none of the others is, and brings what it `gives`. |
 | `places[].options[].uncovers` | Everything within this many hexes of the place is uncovered. |
 | `places[].options[].calms` | The alarm falls by this much, but not below 0. It doesn't bring the flagship back home. |
 | `places[].options[].tells` | So many of the nearest places that the player hasn't seen are uncovered. |

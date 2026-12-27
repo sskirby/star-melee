@@ -15,6 +15,7 @@
 import { CONFIG_VERSION, migrateTweaks } from './migrations.ts';
 import { DownloadError } from './config.ts';
 import { fillIn, kindOf } from './schema.ts';
+import { BlockedError, browserStorage, keepIn } from './storage.ts';
 import type { Migration } from './migrations.ts';
 import type { Settings } from './settings.ts';
 import type { Json, ReadJson, TweakFiles } from './types.ts';
@@ -175,11 +176,6 @@ export function parseTweaks(text: string, migrations?: Migration[]): { files: Tw
 /** The parts of localStorage TweakStore uses. */
 export type TweakStorage = Pick<Storage, 'getItem' | 'setItem' | 'removeItem'>;
 
-/** This browser's localStorage, or null if it is set to block saved data (then even reading `localStorage` throws). */
-function browserStorage(): TweakStorage | null {
-  try { return globalThis.localStorage ?? null; } catch { return null; }
-}
-
 /** Saved tweaks in localStorage (or any object with getItem / setItem / removeItem). */
 export class TweakStore {
   /** Null when the browser blocks saved data: there are no saved tweaks, and saving some throws. */
@@ -226,10 +222,10 @@ export class TweakStore {
   /** Throws a readable error if the browser won't keep them. */
   save(files: TweakFiles): void {
     if (!Object.keys(files).length) { this.clear(); return; }
-    if (!this.storage) throw new Error('This browser is set to block saved data, so your tweaks could not be saved. Allow it for this site, then try again.');
     try {
-      this.storage.setItem(this.key, JSON.stringify(exportTweaks(files, this.configVersion)));
+      keepIn(this.storage, this.key, JSON.stringify(exportTweaks(files, this.configVersion)));
     } catch (e) {
+      if (e instanceof BlockedError) throw new Error('This browser is set to block saved data, so your tweaks could not be saved. Allow it for this site, then try again.');
       throw new Error(`The browser would not save your tweaks: ${(e as Error).message}`);
     }
   }

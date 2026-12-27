@@ -345,6 +345,17 @@ next to the utilities (`ship-card`, `sel`, `lost`, `p0`...) are hooks for the
 tests and `updateHud`; keep them. The config editor keeps ordinary CSS in
 `styles.css`, since it builds its DOM from HTML strings.
 
+## Supported screens
+
+- **Computers:** screens of 1024x768 and up, in a window of at least 1024x650 (the browser's own bars take the rest).
+- **Phones, held sideways:** those sold since 2022. Check at 667x311 (iPhone SE: the narrowest) and 756x308 (Android phones before they go full
+  screen: the lowest), which is what their browsers leave. Upright, the game only asks to be turned.
+  The iPhone SE is about 2.5% of phones in North America and Europe (2026). If keeping it working gets in the way, the owner would rather drop it: ask.
+- **Tablets, held sideways:** all, as they are larger than those.
+
+A layout fault that only shows on a smaller screen or in a smaller window is not a bug: don't fix it, report it or put it on the backlog, and don't write
+tests for such sizes. (Keep those there are, unless they get in the way.)
+
 ## Changing the config format
 
 Players save config tweaks in their browser (Tweak config on the menu), stored
@@ -373,3 +384,4 @@ The owner relies on these reports to see how the game does, so report whatever g
   dropped connection, a browser without WebGL. Tell the player what to do, too. Kinds of online failure are sorted in
   `PLAYERS_TO_MEND` (`src/net.ts`).
 - Not sure which? Report an error. Report a thing once, not every frame, and never what players typed or a room code.
+- **Saving in the browser** goes through `keep` (`src/storage.ts`), never `setItem`: it reports what the browser refuses.

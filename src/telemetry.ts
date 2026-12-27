@@ -23,6 +23,7 @@ import { RANDOM_SHIP } from './picks.ts';
 import { ConfigError } from './schema.ts';
 import { lowDetail } from './settings.ts';
 import { SENTRY_DSN } from './sentry-dsn.ts';
+import { whenNotKept, type NotKept } from './storage.ts';
 
 /** GoatCounter's counting address for this site (https://<code>.goatcounter.com/count). */
 const GOATCOUNTER = 'https://star-melee.goatcounter.com/count';
@@ -58,13 +59,13 @@ const on = typeof location !== 'undefined' && telemetryOn();
 type Sentry = typeof import('./sentry.ts');
 let sentry: Sentry | null = null;
 /** Errors thrown before Sentry loaded, sent once it has. */
-const early: { err: unknown; tags?: Record<string, string> }[] = [];
+const early: { err: unknown; tags?: Record<string, string>; fingerprint?: string[] }[] = [];
 
 // An error before Sentry has loaded is kept, and loads it at once: the game
 // may never reach the point where it would load it otherwise.
 function keepEarly(e: ErrorEvent) { keep(e.error ?? e.message); }
 function keepEarlyRejection(e: PromiseRejectionEvent) { keep(e.reason); }
-function keep(err: unknown, tags?: Record<string, string>) { early.push({ err, tags }); void loadErrorReporting(); }
+function keep(err: unknown, tags?: Record<string, string>, fingerprint?: string[]) { early.push({ err, tags, fingerprint }); void loadErrorReporting(); }
 
 /** Start reporting: count the page view now; Sentry loads when the menu is up (loadErrorReporting) or at the first error. */
 export function startTelemetry(): void {
@@ -113,7 +114,7 @@ async function loadSentry(): Promise<void> {
     window.removeEventListener('error', keepEarly);
     window.removeEventListener('unhandledrejection', keepEarlyRejection);
   }
-  for (const { err, tags } of early.splice(0)) sentry.captureException(err, { tags });
+  for (const { err, ...rest } of early.splice(0)) sentry.captureException(err, rest);
 }
 
 /** Have every report say what it is played on. Again whenever that changes: the player can set how finely to draw. */
@@ -155,12 +156,14 @@ export function asReported(err: unknown): unknown {
 
 /**
  * Report an error the game caught itself (and so the global handlers never see): one that only we can mend, by changing
- * the code or the configuration. What a player can mend goes to reportPlayerProblem.
+ * the code or the configuration. What a player can mend goes to reportPlayerProblem. `issue`: a name for all errors that
+ * are the same problem to us, wherever in the code they arise. Without one, Sentry tells them apart by their stack.
  */
-export function reportError(err: unknown, context: Record<string, string> = {}): void {
+export function reportError(err: unknown, context: Record<string, string> = {}, issue?: string): void {
+  const fingerprint = issue === undefined ? undefined : [issue];
   if (!on) return;
-  if (sentry) sentry.captureException(asReported(err), { tags: context });
-  else if (SENTRY_DSN) keep(asReported(err), context);
+  if (sentry) sentry.captureException(asReported(err), { tags: context, fingerprint });
+  else if (SENTRY_DSN) keep(asReported(err), context, fingerprint);
 }
 
 /**
@@ -170,6 +173,16 @@ export function reportError(err: unknown, context: Record<string, string> = {}):
 export function reportPlayerProblem(problem: Error, context: Record<string, string>): void {
   logWarning(problem.message, { ...context, ...(problem.cause !== undefined && { cause: String(problem.cause) }) });
 }
+
+/**
+ * The browser didn't keep something that the game saved (src/storage.ts). If it is set to block saved data, that is the
+ * player's to change. Otherwise it is an error: most likely the storage is full, and we may be what fills it.
+ */
+export function reportNotKept({ key, where, refusal, held, ours }: NotKept): void {
+  if (refusal === null) reportPlayerProblem(new Error('The browser is set to block saved data'), { key, where });
+  else reportError(new Error('The browser refused to save something', { cause: refusal }), { key, where, why: refusal instanceof Error ? refusal.name : String(refusal), held: `${held}`, ours: `${ours}` }, 'storage-refused');
+}
+whenNotKept(reportNotKept);
 
 /** A warning in Sentry's logs. It may come before Sentry has loaded, and loads it. */
 function logWarning(line: string, attributes: Record<string, string>): void {
@@ -225,7 +238,7 @@ export class MatchStats {
   /** From here on it is drawn at this quality. Its figures then say nothing about either. */
   changeQuality(quality: string): void { this.info.quality = this.frames ? 'mixed' : quality; }
 
-  /** One drawn frame of play that took `ms` milliseconds. */
+  /** One frame of play that took `ms` milliseconds, as the browser counts them: a player who saves battery sees every other one or so, but this is how well the device keeps up. */
   frame(ms: number): void {
     if (ms <= 0 || ms > 1000) return; // a hidden tab or a pause, not a frame
     this.frames++;

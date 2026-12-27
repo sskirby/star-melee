@@ -61,11 +61,28 @@ test('one check of the leaderboard runs at a time, on one machine, however many 
   const checking = read('.github/workflows/leaderboard-check.yml');
   assert.match(checking, /^concurrency:\n  group: leaderboard-check(?: #[^\n]*)?\n\n/m); // the whole workflow's, the same for every run of it, and stopping none
   assert.match(checking, /^  replay:\n    needs: fetch$/m);
-  assert.match(checking, /^  save:\n    needs: replay$/m);
+  assert.match(checking, /^  save:\n    needs: \[fetch, replay\]$/m);
   assert.doesNotMatch(checking, /matrix:/);
   // Whichever of them fails or runs out of time, the owner hears of it.
   assert.match(checking, /^  failed:\n    needs: \[fetch, replay, save\]\n    if: always\(\) && \(contains\(needs\.\*\.result, 'failure'\) \|\| contains\(needs\.\*\.result, 'cancelled'\)\)\n/m);
   assert.match(checking, /node tools\/leaderboard\.ts failed$/m);
+});
+
+test('whatever goes wrong with the names, the check saves the runs, and says so', () => {
+  const save = /^  save:\n([\s\S]*?)^  failed:/m.exec(read('.github/workflows/leaderboard-check.yml'))![1], steps = save.split(/^      - /m);
+  const names = steps.filter((s) => /leaderboard-names\.ts|npm ci/.test(s));
+  assert.equal(names.length, 4);
+  for (const step of names) assert.match(step, /continue-on-error: true\n {8}timeout-minutes: \d\n/);
+  assert.match(names[3], /^if: contains\(steps\.\*\.outcome, 'failure'\)\n/);
+  assert.match(names[3], /leaderboard-names\.ts failed verdicts\.json/);
+  assert.match(steps.at(-1)!, /^if: needs\.fetch\.outputs\.runs != '0'\n {8}run: node tools\/leaderboard\.ts save/);
+});
+
+test('new names are judged also when no run waits', () => {
+  const checking = read('.github/workflows/leaderboard-check.yml');
+  assert.match(checking, /needs\.replay\.result == 'skipped' && needs\.fetch\.outputs\.names != '0'/);
+  assert.match(checking, /^ {6}names: \$\{\{ steps\.fetch\.outputs\.names \}\}$/m);
+  assert.match(read('tools/leaderboard.ts'), /GITHUB_OUTPUT, `runs=\$\{runs\.length\}\\nnames=\$\{names\.length\}\\n`/);
 });
 
 const LISTING = `Listing tests:
