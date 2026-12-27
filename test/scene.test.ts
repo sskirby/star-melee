@@ -21,12 +21,13 @@ import type { GateView } from '../src/views/gate.ts';
 import type { PropView } from '../src/views/props.ts';
 import type { HulkView } from '../src/views/hulk.ts';
 import { damageTransport } from '../src/sim/convoy.ts';
+import { NOBODY } from '../src/sim/common.ts';
 import { TEAR_CLOSES } from '../src/sim/fields.ts';
 import { FireView, FoldView, TearView } from '../src/views/fields.ts';
 import type { AsteroidView } from '../src/views/asteroid.ts';
 import type { SolidMesh } from '../src/views/view.ts';
 import type { Drone, Limpet, PowerUp, Projectile, Ship } from '../src/entities.ts';
-import type { PowerUpKind, TweakFiles } from '../src/types.ts';
+import type { PlatformConfig, PowerUpKind, TweakFiles } from '../src/types.ts';
 
 const NO_KEYS = { thrust: false, left: false, right: false, primary: false, secondary: false };
 
@@ -1685,6 +1686,20 @@ test('a part of the flagship that is shot off is gone from its hull, with its gu
   damage(w, nose, 1000, boss.x, boss.y);
   play(k, 0.1);
   assert.ok(!girders());
+});
+
+test('a ring shows how far a platform shoots that is nobody\'s, and there is none round one of a side', async () => {
+  const { game: k } = await openGame(), { ships, campaign, game } = k.config, { defensePlatforms } = game.centralBody;
+  const outermost = (side: number, spec: PlatformConfig) => {
+    k.newWorld(seated(ships.slice(0, 2), { humans: [true, true] }), 2, { defenses: false, platforms: { side, count: 1, spec } });
+    k.state = 'playing';
+    k.setRendering(true);
+    play(k, 1);
+    const rings = (k.renderer.views.get(k.world!.platforms[0].id)!.obj.children as Mesh<BufferGeometry>[]).filter((m) => m.geometry?.type === 'RingGeometry');
+    return rings.map((m) => (m.geometry as RingGeometry).parameters.outerRadius);
+  };
+  assert.deepEqual(outermost(NOBODY, defensePlatforms!), [defensePlatforms!.range]);
+  assert.deepEqual(outermost(1, campaign.platforms), []);
 });
 
 test('a platform shows its aiming line only while it aims, up to the planet at most, and goes when it is shot down', async () => {

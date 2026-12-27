@@ -7,6 +7,8 @@ import type { Ray } from '../ray.ts';
 import type { Asteroid, Drone, Mine, Part, Platform, Projectile, Ship, ShotSpec, SolidBody, Transport } from '../entities.ts';
 
 export const EMPTY_INPUT: Readonly<Input> = Object.freeze({ thrust: false, left: false, right: false, primary: false, secondary: false });
+/** The side of what belongs to no player (a mine, a neutral platform), so it is everybody's enemy. */
+export const NOBODY = -1;
 export const TRAIL_STEP = 0.05; // seconds between the position samples a rewind jumps back to
 export const LATCHING = new Set<DroneType>(['leech', 'swarmer', 'boarder', 'limpet']); // drones that go for the hull itself
 
@@ -40,6 +42,9 @@ export type JumpSpec = Pick<TeleportAbility, 'destination' | 'color'> & Partial<
  * Anything a beam can stop on or hurt: enemy ships and platforms (both hurt by
  * `damage`), asteroids, shots and drones, which it destroys, and the central body and singularities, which only block it.
  */
+/** Who fires a beam: a ship, or a platform, which has none of a ship's gear or crew. */
+export type Gunner = Ship | Platform;
+
 export type BeamTarget = SolidBody | Ship | Drone | Asteroid | Projectile | Platform | Transport | Mine | Part;
 
 /** Is this the central body, or a singularity? */

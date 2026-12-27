@@ -321,6 +321,7 @@ test('normal hazards are the config as written; low and high scale the hazards b
     }
     assert.deepEqual(g.asteroids.count, config.asteroids.count.map((n) => Math.round(n * m)));
     assert.equal(g.asteroids.respawnDelay, config.asteroids.respawnDelay / m);
+    assert.equal(g.centralBody.defensePlatforms!.perPlanet, config.centralBody.defensePlatforms!.perPlanet * m);
     // Everything else is as it was, and the config itself is untouched.
     assert.equal(g.centralBody.solarFlares!.warning, config.centralBody.solarFlares!.warning);
     assert.deepEqual(g.physics, config.physics);

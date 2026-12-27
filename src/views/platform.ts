@@ -1,6 +1,6 @@
 // An orbital defense platform (src/sim/platforms.ts): an armoured drum with a ring of lights, four solar panels on arms
 // and one heavy gun. While it aims, a dashed line shows where its beam will go, and fills up from the muzzle until it
-// fires. A small bar under it says how much it can still take.
+// fires. A small bar under it says how much it can still take. One that is nobody's has a ring as far out as it shoots.
 
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
@@ -9,12 +9,14 @@ import { freeTree } from '../dispose.ts';
 import { AimingLine } from '../fx/aiming-line.ts';
 import { BEAM_HEIGHT } from '../fx/beams.ts';
 import { kit } from '../models.ts';
-import { reachOf } from '../sim/platforms.ts';
+import { isNeutral, reachOf } from '../sim/platforms.ts';
 import { hot, type EntityView, type ViewHost } from './view.ts';
 import type { Platform, World } from '../sim.ts';
 
 /** The bar, in radii of the platform: how wide and high it is, and how far below the middle. */
 const BAR = { width: 1.7, height: 0.16, below: 1.75 };
+/** The ring round a platform that is nobody's, as far out as it aims at ships. */
+const RING_WIDTH = 4;
 /** The bar shows over the ships that pass, and over the aiming line. */
 const ON_TOP = { depthTest: false }, IN_FRONT = 12;
 
@@ -55,6 +57,8 @@ export class PlatformView implements EntityView<Platform> {
     [back, this.left].forEach((m, i) => { m.renderOrder = IN_FRONT + i; });
     for (const m of [back, this.left]) m.position.set((-width / 2) * e.r, -below * e.r, 0);
     this.obj.add(body, this.line.obj, back, this.left);
+    // One that fires at everyone shows how near is too near.
+    if (isNeutral(e)) this.obj.add(new THREE.Mesh(new THREE.RingGeometry(range - RING_WIDTH, range, 128), flat(0.22, 1.2)));
     host.root.add(this.obj);
   }
 

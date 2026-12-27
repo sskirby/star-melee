@@ -1,13 +1,15 @@
-// Orbital defense platforms (WorldOptions.platforms): they circle the central body on one side's behalf, turn their
+// Orbital defense platforms: they circle the central body on one side's behalf (WorldOptions.platforms), or are nobody's,
+// round some planets, and fire at any ship that comes near (game.json centralBody.defensePlatforms). They turn their
 // gun on the nearest enemy, draw an aiming line for a while, and then fire a heavy beam down it. Shooting them down
 // stops that, but doesn't win a fight: only ships count. Nobody flies them, and nothing pushes them off their way.
 
 import { FULL_TURN, fromDegrees, normAngle, radians, times, toRadians, turned, turnIn, within } from '../angles.ts';
 import { drain } from '../curves.ts';
+import { makeRng } from '../util.ts';
 import { Ray } from '../ray.ts';
 import { cos, sin } from '../trig.ts';
 import { shootAlong } from './beams.ts';
-import { clearLength, isCloaked } from './common.ts';
+import { clearLength, isCloaked, NOBODY } from './common.ts';
 import type { World } from '../sim.ts';
 import type { Mine, Part, Platform, Transport } from '../entities.ts';
 import type { PlatformConfig } from '../types.ts';
@@ -29,6 +31,23 @@ export function placePlatforms(world: World, { side, count, spec }: PlatformGuar
   }
 }
 
+/** Sets the draw of how many platforms a planet has apart from a match's other draws. */
+const PLATFORM_SEED = 0x51ed270b;
+
+/** Round some planets there are platforms that nobody owns: so many on average, by the match's seed. Never round a star or a black hole, which have hazards of their own. */
+export function placeDefenses(world: World): void {
+  const cfg = world.game.centralBody.defensePlatforms;
+  if (!cfg || world.theme.centralBody.kind !== 'planet') return;
+  const { perPlanet, ...spec } = cfg, count = Math.floor(perPlanet + makeRng((world.seed ^ PLATFORM_SEED) >>> 0)());
+  if (count) placePlatforms(world, { side: NOBODY, count, spec });
+}
+
+/** Does it belong to no player, and so fire at everyone? */
+export const isNeutral = (p: Platform): boolean => p.side === NOBODY;
+
+/** Is there anybody to give the word to fire? One of nobody's needs no word, but holds its fire once the fight is decided, as mines do. */
+const isManned = (world: World, p: Platform): boolean => (isNeutral(p) ? world.endTimer === null : world.ships.some((s) => s.alive && s.side === p.side));
+
 /** Put a platform where its orbit has it now. */
 function move(world: World, p: Platform): void {
   const { centralBody: body } = world, out = body.r + p.spec.height, speed = toRadians(p.spec.orbitSpeed) * out;
@@ -46,9 +65,9 @@ export function updatePlatforms(world: World): void {
     if (!p.alive) continue;
     p.orbit = turned(p.orbit, turnIn(p.spec.orbitSpeed, dt));
     move(world, p);
-    const crew = world.ships.find((s) => s.alive && s.side === p.side), foe = world.enemyOf(p);
+    const foe = world.enemyOf(p);
     // (Nobody gives the word to fire any more, or there is nobody to fire at.)
-    if (!crew || !foe || isCloaked(foe)) { p.aim = 0; continue; }
+    if (!isManned(world, p) || !foe || isCloaked(foe)) { p.aim = 0; continue; }
     const off = normAngle(world.arena.bearing(p, foe) - p.angle), most = turnIn(p.aim > 0 ? p.spec.aimTurnRate : p.spec.turnRate, dt);
     p.angle = turned(p.angle, within(off, most) ? off : times(most, Math.sign(off)));
     if (p.aim > 0) {
@@ -56,7 +75,7 @@ export function updatePlatforms(world: World): void {
       if (p.aim > 0) continue;
       p.rest = p.spec.restSeconds;
       const { damage, range, width, color } = p.spec;
-      shootAlong(world, crew, { damage, range, width, color, look: 'ion', pierces: false }, aimingLine(world, p), p.angle);
+      shootAlong(world, p, { damage, range, width, color, look: 'ion', pierces: false }, aimingLine(world, p), p.angle);
       continue;
     }
     p.rest = drain(p.rest, dt);
