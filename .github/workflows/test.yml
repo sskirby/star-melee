@@ -56,7 +56,7 @@ jobs:
       - id: libraries
         env:
           BEFORE: ${{ github.event_name == 'push' && github.event.before || 'HEAD^' }}
-        run: git diff --quiet "$BEFORE" -- package-lock.json leaderboard/package-lock.json .npmrc leaderboard/.npmrc || echo changed=true >> "$GITHUB_OUTPUT"
+        run: git diff --quiet "$BEFORE" -- package-lock.json leaderboard/package-lock.json tools/stryker/package-lock.json .npmrc leaderboard/.npmrc tools/stryker/.npmrc || echo changed=true >> "$GITHUB_OUTPUT"
       - uses: jdx/mise-action@c37c93293d6b742fc901e1406b8f764f6fb19dac # v2.4.4: Node version from mise.toml
         if: steps.libraries.outputs.changed
         with: { version: 2026.12.11 }

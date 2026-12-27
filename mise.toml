@@ -27,6 +27,11 @@ description = "Run the unit tests, or some of them, and print the failures (tool
 depends = ["install"]
 run = "node tools/test.ts"
 
+[tasks.untested]
+description = "Break what this branch changed in src/ in small ways, and list what the tests about it don't notice (tools/untested.ts)"
+depends = ["install"]
+run = "node tools/untested.ts"
+
 [tasks.explore]
 description = "Try the random-case tests (test/property.ts) on new cases, 50 times as many as `test` does"
 depends = ["install"]
