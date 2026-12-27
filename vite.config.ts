@@ -5,10 +5,12 @@
 // modder can edit the files of a built copy (or the player's saved tweaks can
 // patch them) without rebuilding. The build copies the folder as-is.
 // (src/shipped-config.ts has a copy of its own, for what a mod leaves out.)
+import { execFile } from 'node:child_process';
 import { cpSync } from 'node:fs';
 import { readFile } from 'node:fs/promises';
 import path from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
+import { promisify } from 'node:util';
 import tailwindcss from '@tailwindcss/vite';
 import { defineConfig, type Plugin } from 'vite';
 import { balanceOf } from './tools/balance.ts';
@@ -23,6 +25,24 @@ function copyConfig(): Plugin {
     apply: 'build',
     configResolved(config) { outDir = path.resolve(config.root, config.build.outDir); },
     writeBundle() { cpSync(path.join(root, 'config'), path.join(outDir, 'config'), { recursive: true }); },
+  };
+}
+
+/** The dev server flies the pilot arena's fights when its page first asks for them. (A deploy does it after the build: .github/workflows/pages.yml.) */
+function arenaFights(): Plugin {
+  let flown: Promise<string> | undefined;
+  return {
+    name: 'star-melee:arena-fights',
+    apply: 'serve',
+    configureServer(server) {
+      // An edit to what may decide them has them flown again, at the next reload.
+      server.watcher.on('all', (_event, file) => { if (/^(src|config|pilots)[\\/]/.test(path.relative(root, file))) flown = undefined; });
+      server.middlewares.use('/arena-fights.json', (_request, response, next) => {
+        // (In a program of its own, so that Vite doesn't restart whenever a file changes that decides fights.)
+        flown ??= promisify(execFile)(process.execPath, [path.join(root, 'tools/arena-fights.ts'), '-'], { maxBuffer: 1e8 }).then(({ stdout }) => stdout);
+        flown.then((json) => { response.setHeader('Content-Type', 'application/json'); response.end(json); }, (err: unknown) => { flown = undefined; next(err); });
+      });
+    },
   };
 }
 
@@ -53,7 +73,7 @@ export default defineConfig({
     // three.js, React and CodeMirror get a file each, which keeps its name, and so its place in players' browsers, when a release
     // changes only the game. (three.js's gets a new one when the game uses more or less of it: it holds only what is used.
     // Sentry and PeerJS, loaded later, have files of their own as it is, which share nothing with the game's.)
-    rolldownOptions: { output: { codeSplitting: { groups: [
+    rolldownOptions: { input: ['index.html', 'arena.html'], output: { codeSplitting: { groups: [
       { name: 'three', test: /[\\/]node_modules[\\/]three[\\/]/ },
       { name: 'react', test: /[\\/]node_modules[\\/](react|react-dom|scheduler)[\\/]/ },
       // (Loaded only with the config editor.)
@@ -67,5 +87,5 @@ export default defineConfig({
   // The commit this build is made from, and when: which release a page runs (src/release.ts).
   define: { __RELEASE__: JSON.stringify(process.env.GITHUB_SHA ?? 'dev'), __BUILT__: String(Date.now()), __RULES__: JSON.stringify(await releaseRules()), __BALANCE__: JSON.stringify(balanceOf(root)) },
   // Tailwind writes the CSS for the utility classes the UI uses (styles.css imports it).
-  plugins: [tailwindcss(), copyConfig()],
+  plugins: [tailwindcss(), copyConfig(), arenaFights()],
 });

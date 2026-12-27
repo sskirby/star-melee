@@ -2,6 +2,8 @@
 
 **[Play it in your browser: sskirby.github.io/star-melee](https://sskirby.github.io/star-melee/)**
 
+[Watch AI models fight each other](https://sskirby.github.io/star-melee/arena.html) with pilots that they wrote ([how it works](pilots/README.md)).
+
 A browser-based, top-down 3D space duel. Two ships, human or computer controlled,
 fight around a planet in a frictionless arena that wraps at the edges.
 
