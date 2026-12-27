@@ -389,7 +389,7 @@ function Menu({ g }: GameProps) {
           {/* (A phone has room for one of them, or the bar would grow over the lists.) */}
           <div className={cx('contents', note && 'phone:[display:none]')}>
             {g.homeHint && !g.online
-              ? <HomeScreenHint g={g} className="phone:max-[680px]:max-w-64" /* clear of the sound button */ />
+              ? <HomeScreenHint g={g} />
               : g.spectating
               ? <Hint className="spectating">{watchingNote(g)}</Hint>
               : g.online?.me === 0 && !melee && g.online.watcherCount > 0
@@ -450,9 +450,9 @@ const FullScreenButton = ({ g, className, children }: GameProps & { className?: 
   : null);
 
 /** An iPhone has no full-screen button, so say how to get it, until the player closes this. */
-const HomeScreenHint = ({ g, className }: GameProps & { className?: string }) => (g.homeHint
+const HomeScreenHint = ({ g }: GameProps) => (g.homeHint
   ? (
-    <p className={cx('home-hint m-0 flex items-center gap-1.5 text-gold', className)}>
+    <p className="home-hint m-0 flex items-center gap-1.5 text-gold phone:max-[680px]:max-w-64" /* clear of the sound button */>
       <span>For full screen: {homeScreenSteps()}</span>
       <Button aria-label="Close this hint" className="shrink-0 border-transparent bg-transparent px-2.5" onClick={() => g.closeHomeHint()}>✕</Button>
     </p>)
@@ -502,7 +502,7 @@ function Pause({ g }: GameProps) {
     <Overlay id="pause" bar={!!g.online} clear={g.shown ? g.renderer.shipSpots(g.shown) : []}>
       {/* The menu in the middle, each fighting ship's full sheet beside it on its player's side; on a narrower screen (with room for a scrollbar) the sheets go side by side below it. */}
       <div className="flex max-w-full flex-wrap items-start justify-center gap-x-6 gap-y-3.5 px-3">
-        <div className={cx('flex basis-full flex-col items-center gap-3.5 phone:gap-2', ships.length < 3 && 'xl:basis-auto')}>
+        <div className={cx('flex basis-full flex-col items-center gap-3.5 phone:gap-1.5', ships.length < 3 && 'xl:basis-auto')}>
           <PauseMenu g={g} />
         </div>
         {ships.map((s, i) => !s.onCall && (
@@ -724,8 +724,8 @@ function Online({ g }: GameProps) {
               <Button type="submit">Join</Button>
             </form>
           </div>)}
-      <p id="online-status" className={cx('m-0 min-h-5 max-w-[520px] shrink-0 text-center select-text', u.error ? 'text-error' : 'opacity-85')}>{u.status}</p>
-      {watchersNote(g) && <p id="room-watchers" className="m-0 opacity-80">{watchersNote(g)}</p>}
+      <p id="online-status" className={cx('m-0 min-h-5 max-w-[520px] shrink-0 text-center select-text phone:max-w-[600px] phone:text-sm', u.error ? 'text-error' : 'opacity-85')}>{u.status}</p>
+      {watchersNote(g) && <p id="room-watchers" className="m-0 opacity-80 phone:text-sm">{watchersNote(g)}</p>}
       <Button id="btn-online-cancel" onClick={leaveBy(() => g.leaveOnline())}>Cancel <Shortcut g={g}>Esc</Shortcut></Button>
       {typing && <div className="h-full shrink-0" />}
     </Overlay>);

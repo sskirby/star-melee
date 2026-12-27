@@ -348,8 +348,9 @@ tests and `updateHud`; keep them. The config editor keeps ordinary CSS in
 ## Supported screens
 
 - **Computers:** screens of 1024x768 and up, in a window of at least 1024x650 (the browser's own bars take the rest).
-- **Phones, held sideways:** those sold since 2022. The least room their browsers leave is 667x311 (iPhone SE), and 712x327 or 756x308 on the
-  next smallest. Upright, the game only asks to be turned.
+- **Phones, held sideways:** those sold since 2022. Check at 667x311 (iPhone SE: the narrowest) and 756x308 (Android phones before they go full
+  screen: the lowest), which is what their browsers leave. Upright, the game only asks to be turned.
+- **Tablets, held sideways:** all, as they are larger than those.
 
 A layout fault that only shows on a smaller screen or in a smaller window is not a bug: don't fix it, report it or put it on the backlog, and don't write
 tests for such sizes. (Keep those there are, unless they get in the way.)

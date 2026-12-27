@@ -388,17 +388,26 @@ test.describe('on the smallest phone that we support', () => {
     return top >= 0 && bottom <= end && el.contains(document.elementFromPoint(x + width / 2, (top + bottom) / 2));
   };
 
-  test('a host whose guest has left sees all of Cancel', async ({ page }) => {
-    await noPixels(page);
-    await openGame(page);
-    await page.evaluate(() => {
-      const k = window.kirbyMelee;
-      k.lobby.reopen({ send() {}, close() {} } as unknown as NetLink, 'ABCDE', 'The other player left.', 'back');
-      k.setOverlay('online');
-    });
-    await expect(page.locator('#online-status')).toContainText('Your room is still open');
-    expect(await page.locator('#btn-online-cancel').evaluate(inView)).toBe(true);
-  });
+  for (const watchers of [0, 2]) {
+    for (const [width, height] of [[667, 311], [756, 308]]) {
+      test(`a host whose guest has left sees all of Cancel, with ${watchers} watching, ${width}x${height}`, async ({ page }) => {
+        await page.setViewportSize({ width, height });
+        await noPixels(page);
+        await openGame(page);
+        await page.evaluate((watchers) => {
+          const k = window.kirbyMelee, link = { send() {}, close() {} } as unknown as NetLink;
+          k.connectOnline(link, 0, 'ABCDE');
+          Object.defineProperty(k.online, 'watcherCount', { value: watchers });
+          k.lobby.reopen(link, 'ABCDE', 'The other player left.', 'back');
+          k.setOverlay('online');
+        }, watchers);
+        await expect(page.locator('#online-status')).toContainText('Your room is still open');
+        await expect(page.locator('#room-watchers')).toHaveCount(watchers ? 1 : 0);
+        const { y, height: tall } = (await page.locator('#btn-online-cancel').boundingBox())!;
+        expect(y + tall).toBeLessThanOrEqual(height);
+      });
+    }
+  }
 
   test('how to get full screen on an iPhone is clear of the status line of an online match that is paused', async ({ page }) => {
     await noPixels(page);

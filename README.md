@@ -149,7 +149,7 @@ so one phone is one player: choosing Human for one player makes the other a
 computer. Two people can share a tablet that has a keyboard: press any key on it, and both
 can be human.
 
-Play with the phone held sideways. Any phone from 2022 or later will do, down to an iPhone SE.
+Play with the phone held sideways. Phones sold since 2022 are supported, down to the size of an iPhone SE.
 The first tap asks for full screen where
 the browser allows it (Android, iPads), and a button on the menu and the pause screen asks
 again after you leave it; on an iPhone, Share → Add to Home Screen
