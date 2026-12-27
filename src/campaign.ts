@@ -334,7 +334,7 @@ const REBEL_SEED = 0x7eb;
 /** How many rebels there are at first. */
 const REBELS = 2;
 /** The most ships of a side that fight at the same time. */
-const MOST_LAUNCHES = 3;
+export const MOST_LAUNCHES = 3;
 /** The least number of hexes that a patrol goes before it turns. */
 const PATROL_LEG = 3;
 

@@ -454,6 +454,7 @@ export interface GameConfig {
      * @minProperties 1
      */
     quality: { high?: QualityConfig; low?: QualityConfig };
+    batterySaver: { maxFramesPerSecond: Positive; maxPixelRatio: Positive };
     galaxyCount: Count;
     distantGalaxyCount: Count;
     /** None, or none with a colour in it: a sky without a nebula. */

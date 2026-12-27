@@ -238,7 +238,7 @@ export class MatchStats {
   /** From here on it is drawn at this quality. Its figures then say nothing about either. */
   changeQuality(quality: string): void { this.info.quality = this.frames ? 'mixed' : quality; }
 
-  /** One drawn frame of play that took `ms` milliseconds. */
+  /** One frame of play that took `ms` milliseconds, as the browser counts them: a player who saves battery sees every other one or so, but this is how well the device keeps up. */
   frame(ms: number): void {
     if (ms <= 0 || ms > 1000) return; // a hidden tab or a pause, not a frame
     this.frames++;

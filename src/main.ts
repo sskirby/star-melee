@@ -9,7 +9,9 @@ import type { ConfigEditor, ConfigEditorOptions } from './editor.ts';
 import { World } from './sim.ts';
 import { firstVisit, homeHintClosed, saveHomeHintClosed, saveRoomToReopen, takeRoomToReopen } from './choices.ts';
 import { Renderer, type Gpu } from './render.ts';
-import { lowDetail, setSetting, settings, type Settings } from './settings.ts';
+import { DrawPace } from './draw-pace.ts';
+import type { Drift } from './foresight.ts';
+import { lowDetail, savingBattery, setSetting, settings, type Settings } from './settings.ts';
 import { Miniature, type MiniatureHazard } from './miniature.ts';
 import { HOLD_SECONDS, Keyboard, watchLookAway, watchTouch } from './input.ts';
 import { needsHomeScreen, ScreenLight, watchFullScreen } from './screen.ts';
@@ -142,6 +144,8 @@ export class Game extends MatchFlow {
   screenLight = new ScreenLight();
   /** The frame rate, for whoever has that on: frames drawn in the last half second, per second. */
   fps = { frames: 0, since: 0, text: '' };
+  /** Which frames the arena is drawn in. */
+  private pace = new DrawPace();
 
   /** `standIns`: for the unit tests, which have neither a GPU nor a page to draw on (test/bare-game.ts). */
   constructor(config: Config, tweaks: TweakInfo = {}, standIns?: { gpu: Gpu; ui: Ui; editor: (options: ConfigEditorOptions) => ConfigEditor }) {
@@ -303,18 +307,20 @@ export class Game extends MatchFlow {
 
   /** The player sets something on the Settings page. It counts at once. */
   changeSetting<K extends keyof Settings>(key: K, value: Settings[K]): void {
+    const drawnAs = this.drawnAs(), saving = savingBattery();
     setSetting(key, value);
     this.useKeys(); // (which another tab may have changed: it comes along)
     if (key === 'letters' && !this.rebinding) this.keyNote = ''; // (it says the old names)
-    // How finely to draw is settled as a renderer is made.
+    if (savingBattery() !== saving) this.renderer.resize();
+    // The rest of how finely to draw is settled as a renderer is made.
     if (lowDetail() !== this.renderer.lowPower) {
       const rocks = this.renderer.brokenRocks(), world = this.shown;
       this.renewRenderer();
       this.renderer.rockPieces = rocks;
       if (world) this.dressArena(world);
-      this.matchStats?.changeQuality(this.renderer.lowPower ? 'low' : 'high');
       describeDevice();
     }
+    if (this.drawnAs() !== drawnAs) this.matchStats?.changeQuality(this.drawnAs());
     this.render();
   }
 
@@ -466,12 +472,15 @@ export class Game extends MatchFlow {
   playResult(cue: ResultCue): void { this.sound.result(cue); }
   silence(): void { this.sound.reset(); }
 
+  /** How finely, for the reports. */
+  private drawnAs(): string { return savingBattery() ? 'saving battery' : this.renderer.lowPower ? 'low' : 'high'; }
+
   /** A match starts (here or online): count it, and start measuring how smoothly it draws. */
   trackMatch(): void {
     if (this.matchStats) reportMatch(this.matchStats, 'quit');
     const mode = this.current!, humans = mode.people();
     const who = this.practice.on ? 'practice' : this.online ? (this.online.watching ? 'watching' : 'online') : ['ai-vs-ai', 'vs-ai', 'two-players'][humans];
-    const quality = this.renderer.lowPower ? 'low' : 'high';
+    const quality = this.drawnAs();
     countEvent(`match/${this.mode}${this.inTeams ? '-teams' : ''}/${who}`);
     this.matchStats = new MatchStats({
       mode: this.mode,
@@ -868,9 +877,8 @@ export class Game extends MatchFlow {
     if (this.online) this.online.pace.asleep += passed - dt;
     this.last = now;
     const f = this.fps;
-    f.frames++;
     if (now - f.since >= 500) {
-      f.text = `${Math.round((f.frames * 1000) / (now - f.since))} fps`;
+      f.text = `${Math.round(Math.min((f.frames * 1000) / (now - f.since), this.mostPictures))} fps`;
       f.frames = 0;
       f.since = now;
     }
@@ -1076,12 +1084,13 @@ export class Game extends MatchFlow {
     if (this.state === 'menu') this.menuKeys();
     this.keys.clearPressed();
 
+    const real = dt;
     if (this.replay?.slow) dt *= SLOW_MOTION;
     const running = !(this.replay && (this.replay.still || this.sidePage)) && this.running;
     this.advance(dt);
 
-    if (this.online) this.online.playable(() => this.show(dt, running));
-    else this.show(dt, running);
+    if (this.online) this.online.playable(() => this.show(dt, running, real));
+    else this.show(dt, running, real);
   }
 
   playWorld(dt: number): void {
@@ -1089,14 +1098,36 @@ export class Game extends MatchFlow {
     else super.playWorld(dt);
   }
 
+  /**
+   * How much time the arena's next picture has to move on by, or null if this frame needs none (src/draw-pace.ts).
+   * `real`: seconds since the last frame. `passed`: those that the arena moved on. `settling`: the last picture was not yet of a pause at rest. `drift`: how far from its place each ship is drawn.
+   */
+  private pictureDue(real: number, passed: number, settling: boolean, drift?: ReadonlyMap<number, Drift>): { real: number; passed: number } | null {
+    const r = this.renderer, world = this.shown;
+    // Ships can still move though no time passes: in an online pause a guest's glide to where they really were.
+    const places = passed ? '' : world?.ships.map((s) => { const d = drift?.get(s.id); return [s.x + (d?.x ?? 0), s.y + (d?.y ?? 0), 100 * (s.angle + (d?.angle ?? 0))].map((n) => n.toFixed(1)); }).join();
+    const due = this.pace.due({
+      real, passed, most: this.mostPictures,
+      arriving: settling || r.arriving || this.miniatures.size > 0, // (they draw on the arena's canvas)
+      on: [r, r.sized, world],
+      looks: [world?.time, places, r.waited, [...r.revealCloaked].join(), settings()],
+    });
+    if (due || this.pace.still) this.fps.frames++; // (a picture that stands still is as good as drawn)
+    return due;
+  }
+
+  /** The most pictures of the arena drawn a second. */
+  private get mostPictures(): number { return savingBattery() ? this.config.game.render.batterySaver.maxFramesPerSecond : Infinity; }
+
   /** Draw the world, play its sounds and bring the HUD up to date. `running`: time passes in this state. */
-  show(dt: number, running: boolean): void {
+  show(dt: number, running: boolean, real = dt): void {
     if (this.replay?.jumped && this.overlay === 'replay') return; // it is between two moments: keep the picture of the last
     // A paused picture holds still, the camera too (and a shake would go on where it stands, never dying away),
     // so the ships stay where the pause screen leaves them clear. One waiting for an opponent gone quiet
     // moves only as far as the match does.
     const standstill = this.onlinePaused || this.netWaiting();
     const passed = (!running && !this.choosing /* the last explosion still fades */) || this.onlinePaused || this.resuming ? 0 : standstill ? this.online!.played : dt;
+    const settling = !passed && this.renderer.shake !== 0;
     if (!passed) this.renderer.shake = 0;
     this.renderer.revealCloaked = this.state === 'paused' ? this.playersShips() : NO_SHIPS;
     this.renderer.wingman = this.online?.wingman ?? null;
@@ -1106,11 +1137,14 @@ export class Game extends MatchFlow {
     const world = this.shown, ahead = world !== this.world ? this.online!.ahead! : null;
     if (passed && this.world) this.stepShare = ahead ? ahead.share : rampUp(this.acc, this.world.dt);
     if (this.rendering && this.mode === 'campaign' && (this.overlay === 'campaign' || this.overlay === 'menu')) this.portraits.work();
-    if (this.rendering && this.overlay !== 'campaign' /* which hides the arena */) {
+    const drawing = this.rendering && this.overlay !== 'campaign'; // (which hides the arena)
+    const due = drawing ? this.pictureDue(real, passed, settling, ahead?.drift) : null;
+    if (!drawing) this.fps.frames++;
+    if (due) {
       for (const m of this.miniatures) { // (first: they draw where the frame then goes)
-        try { m.show(dt); } catch (err) { this.miniatures.delete(m); globalThis.reportError(err); } // the game does without it
+        try { m.show(due.real); } catch (err) { this.miniatures.delete(m); globalThis.reportError(err); } // the game does without it
       }
-      this.renderer.render(world, passed, dt, this.stepShare, ahead?.drift);
+      this.renderer.render(world, due.passed, due.real, this.stepShare, ahead?.drift);
     }
     this.sound.setAmbient(this.state === 'menu');
     this.holdSound();
@@ -1121,8 +1155,8 @@ export class Game extends MatchFlow {
       this.sound.update(world, v && { x: v.x, width: v.h * (this.renderer.aspect ?? 16 / 9) }, this.world?.ships, this.replay?.slow ? SLOW_MOTION : 1);
     }
     this.updateHud();
-    // Redraw the UI when something that changes on its own does: which ship each player has, the countdown to a fight, what is held (Esc, Enter or a button), the countdown between duels, the one for a silent opponent, the online status line. And once an online pause's first picture is drawn, whose ships the pause screen leaves clear.
-    const live = [this.world?.ships.map((s) => s.id), this.campaign.mayRetreat, this.countdown, this.onlinePaused, this.hold && this.holdProgress(this.hold.action), this.state === 'between' && [Math.ceil(this.betweenTimer), this.online?.absence && this.online.givesUpIn, this.countdownPaused, this.leaveHint], this.online && netInfoText(this.online), this.netWaiting() && [this.online!.givesUpIn, this.online!.longStalled]].join('|');
+    // Redraw the UI when something that changes on its own does: which ship each player has, the countdown to a fight, what is held (Esc, Enter or a button), the countdown between duels, the one for a silent opponent, the online status line. And once a pause's first picture is drawn, whose ships the pause screen leaves clear.
+    const live = [this.world?.ships.map((s) => s.id), this.campaign.mayRetreat, this.countdown, this.onlinePaused, (this.state === 'paused' || this.onlinePaused) && this.pace.still, this.hold && this.holdProgress(this.hold.action), this.state === 'between' && [Math.ceil(this.betweenTimer), this.online?.absence && this.online.givesUpIn, this.countdownPaused, this.leaveHint], this.online && netInfoText(this.online), this.netWaiting() && [this.online!.givesUpIn, this.online!.longStalled]].join('|');
     if (live !== this.live) { this.live = live; this.render(); }
   }
 
