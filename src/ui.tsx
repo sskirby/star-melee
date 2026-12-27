@@ -28,6 +28,7 @@ import { nextShips } from './team-ui.tsx';
 import { pickedNews } from './coop-ui.tsx';
 import { deletingNews, RunLine, sendingNews, unsentNews } from './gauntlet-ui.tsx';
 import { ArkBar, HoldClock } from './campaign-ui.tsx';
+import { guardClicks } from './double-clicks.ts';
 import { isAgainstComputer } from './modes.ts';
 import { cardRows, energyPrice, SLOTS } from './abilities/index.ts';
 import { rematchCrowdNote, ShipsLeft, sidesOfHud } from './melee-ui.tsx';
@@ -49,7 +50,7 @@ import type { TweakStore } from './tweaks.ts';
 import { clock, short } from './util.ts';
 import type { Ability, Color, PlayerKeys, ShipConfig, Slot } from './types.ts';
 import {
-  Badge, BAR_BUTTON, Button, cx, Float, Hint, HoldButton, isStillLeaving, leaveBy, Logo, makerColor, Note, Overlay, playerColor, SheetBox, Slider, Sub, SwitchButton, SwitchRow, TextInput, Title, useKeysTakeFocus,
+  Badge, BAR_BUTTON, Button, cx, Float, Hint, HoldButton, Logo, makerColor, Note, Overlay, playerColor, SheetBox, Slider, Sub, SwitchButton, SwitchRow, TextInput, Title, useKeysTakeFocus,
 } from './ui-kit.tsx';
 
 /** What mountUi gives the game. */
@@ -73,6 +74,7 @@ export function mountUi(container: HTMLElement, game: Game): Ui {
     try { flushSync(() => root.render(<App g={game} />)); } finally { drawing = false; }
     if (thrown) { const { err } = thrown; thrown = null; throw err; }
   };
+  guardClicks(() => game.everyClickCounts);
   const onButton = (e: Event) => !!(e.target as Element | null)?.closest?.('button, a');
   // Enter presses the button that Tab moved to, but once: held down, it would go on to press what the next screen puts there.
   container.addEventListener('keydown', (e) => { if (e.key === 'Enter' && e.repeat && onButton(e)) e.preventDefault(); });
@@ -318,12 +320,12 @@ const NetWait = ({ g, className, row, leave }: GameProps & { className: string; 
       {!g.waitMenu && !g.sidePage && <CarryOn g={g} className="pointer-events-auto text-base font-normal" />}
       {g.online?.mayStopWaiting && <HoldButton g={g} action="stopWaiting" hotkey={g.sidePage ? undefined /* there Esc goes back */ : 'Esc'} id="btn-stop-waiting" className="pointer-events-auto text-base font-normal">{stopWaiting(g)}</HoldButton>}
       {/* No pause gets through to an opponent gone quiet, so by touch this is the way out. Not at a mere hiccup: a thumb may be coming down there. */}
-      {leave && !g.waitMenu /* which has its own */ && g.online?.longStalled && <Button id="btn-wait-leave" className="pointer-events-auto text-base font-normal" onClick={leaveBy(() => g.leaveOnline())}>Leave</Button>}
+      {leave && !g.waitMenu /* which has its own */ && g.online?.longStalled && <Button id="btn-wait-leave" className="pointer-events-auto text-base font-normal" onClick={() => g.leaveOnline()}>Leave</Button>}
     </div>
     {g.waitMenu && (
       <div className="pointer-events-auto flex flex-wrap justify-center gap-3 text-base font-normal">
         <Button id="btn-keep-waiting" selected={g.pauseChoice === 0} onClick={() => g.toggleWaitMenu()}>Keep waiting <Shortcut g={g}>Esc</Shortcut></Button>
-        <Button id="btn-wait-leave" selected={g.pauseChoice === 1} onClick={leaveBy(() => g.quitMatch())}>Leave online game</Button>
+        <Button id="btn-wait-leave" selected={g.pauseChoice === 1} onClick={() => g.quitMatch()}>Leave online game</Button>
       </div>)}
   </div>);
 
@@ -376,7 +378,7 @@ function Menu({ g }: GameProps) {
       {/* (In a narrow window there is no room beside those, so they stay above them.) */}
       <div id="menu-bar" className={cx('relative flex w-full shrink-0 flex-col items-center gap-3.5 beside:grid beside:grid-cols-[1fr_auto_1fr] beside:justify-items-center beside:[&_p]:col-span-3 phone:sticky phone:bottom-0 phone:z-1 phone:bg-veil/90 phone:grid phone:w-full phone:grid-cols-[1fr_auto_1fr] phone:gap-3 phone:px-3', !g.touchUi && !g.online && 'max-[420px]:pb-8' /* (where the arena's link isn't there to keep them above) */)}>
         <div className="flex items-center gap-3 beside:col-start-2 phone:col-start-2">
-          {!g.spectating && <Button id="btn-fight" big className={cx(BAR_BUTTON, 'max-[481px]:px-4 aria-disabled:opacity-50')} aria-disabled={notYet?.(g) || undefined} onClick={g.mode === 'campaign' ? leaveBy(() => g.startMatch()) /* for the map */ : () => g.startMatch()}><SteadyLabel g={g} widest={offlineOnline(g, 'Continue', 'Not ready')}>{offlineOnline(g, go?.(g) ?? 'Fight!', g.online && g.picks[g.online.me]?.ready ? 'Not ready' : 'Ready!')}</SteadyLabel></Button>}
+          {!g.spectating && <Button id="btn-fight" big className={cx(BAR_BUTTON, 'max-[481px]:px-4 aria-disabled:opacity-50')} aria-disabled={notYet?.(g) || undefined} onClick={() => g.startMatch()}><SteadyLabel g={g} widest={offlineOnline(g, 'Continue', 'Not ready')}>{offlineOnline(g, go?.(g) ?? 'Fight!', g.online && g.picks[g.online.me]?.ready ? 'Not ready' : 'Ready!')}</SteadyLabel></Button>}
           <TakeSeat g={g} className={BAR_BUTTON} />
           {!g.online && <Button id="btn-online" className="phone:py-2" onClick={() => g.lobby.open()}>Play online</Button>}
           {/* Online, the host's tweaks are everyone's: only the host changes them. A phone has no room for the editor. */}
@@ -549,7 +551,7 @@ function PauseMenu({ g }: GameProps) {
       {!g.spectating && <Button id="btn-resume" big className="disabled:opacity-50" disabled={g.online?.theirAway || !!g.online?.awaited /* not until they are back */} selected={g.pauseChoice === 0} onFocus={() => choose(0)} onClick={() => g.togglePause()}>Resume <Shortcut g={g}>Esc</Shortcut></Button>}
       {/* (The full-screen button goes once pressed, and must not bring Quit under the finger.) */}
       <div className={g.touchUi ? 'grid min-h-9.5 grid-cols-[1fr_auto_1fr] items-center gap-3' : 'flex gap-3'}>
-        <Button id="btn-quit" className="col-start-2" selected={g.pauseChoice === 1} onFocus={() => choose(1)} onClick={leaveBy(() => g.quitMatch())}>{offlineOnline(g, matchScreens(g).quit ?? 'Quit to menu', 'Leave online game')}</Button>
+        <Button id="btn-quit" className="col-start-2" selected={g.pauseChoice === 1} onFocus={() => choose(1)} onClick={() => g.quitMatch()}>{offlineOnline(g, matchScreens(g).quit ?? 'Quit to menu', 'Leave online game')}</Button>
         <FullScreenButton g={g} className="whitespace-nowrap">Full screen</FullScreenButton>
       </div>
       <HomeScreenHint g={g} />
@@ -613,10 +615,10 @@ function Over({ g }: GameProps) {
       {g.parted ? <PartedButtons g={g} why /> : !g.spectating && (
         <>
           {/* (Always in view, as on a phone big teams are taller than the screen. Smaller in a narrow window, to stop short of the sound button, which lies over this row in a small one.) */}
-          {again && <Button id="btn-rematch" big className="sticky bottom-0 z-1 max-[640px]:px-4 max-[640px]:text-md" onClick={leaveBy(() => g.startMatch())}>{more(g)} <Shortcut g={g}>Enter</Shortcut></Button>}
+          {again && <Button id="btn-rematch" big className="sticky bottom-0 z-1 max-[640px]:px-4 max-[640px]:text-md" onClick={() => g.startMatch()}>{more(g)} <Shortcut g={g}>Enter</Shortcut></Button>}
           {again
-            ? <Button id="btn-menu" onClick={leaveBy(() => g.showMenu())}>{back(g)} <Shortcut g={g}>Esc</Shortcut></Button>
-            : <Button id="btn-menu" big className="sticky bottom-0 z-1" onClick={leaveBy(() => g.showMenu())}>To the picker <Shortcut g={g}>Enter</Shortcut></Button>}
+            ? <Button id="btn-menu" onClick={() => g.showMenu()}>{back(g)} <Shortcut g={g}>Esc</Shortcut></Button>
+            : <Button id="btn-menu" big className="sticky bottom-0 z-1" onClick={() => g.showMenu()}>To the picker <Shortcut g={g}>Enter</Shortcut></Button>}
         </>)}
       {g.canReplay && <Button id="btn-replay" onClick={() => g.watchReplay()}>Watch replay{lastFight && ` of ${lastFight}`} {g.replayKey && <Shortcut g={g}>{keyLabel(g.replayKey)}</Shortcut>}</Button>}
     </Overlay>);
@@ -729,7 +731,7 @@ function Online({ g }: GameProps) {
           </div>)}
       <p id="online-status" className={cx('m-0 min-h-5 max-w-[520px] shrink-0 text-center select-text phone:max-w-[600px] phone:text-xs', u.error ? 'text-error' : 'opacity-85')}>{u.status}</p>
       {watchersNote(g) && <p id="room-watchers" className="m-0 opacity-80 phone:text-xs">{watchersNote(g)}</p>}
-      <Button id="btn-online-cancel" onClick={leaveBy(() => g.leaveOnline())}>Cancel <Shortcut g={g}>Esc</Shortcut></Button>
+      <Button id="btn-online-cancel" onClick={() => g.leaveOnline()}>Cancel <Shortcut g={g}>Esc</Shortcut></Button>
       {typing && <div className="h-full shrink-0" />}
     </Overlay>);
 }
@@ -758,7 +760,7 @@ function NetInfo({ g, flying }: GameProps & { flying: boolean }) {
   return (
     // One line if it fits between the screen's edge and the buttons in the corner, so that they and Leave never overlap.
     <Float id="net-info" at="bottom" className="flex w-max max-w-[calc(100vw-22rem)] max-[620px]:max-w-[calc(100vw-15rem)] items-center gap-2 border-line bg-space/65 py-1 pr-1.5 pl-2.5 text-xs">
-      <span className="select-text">{netInfoText(g.online)}</span> {!(g.touchUi && (g.overlay === 'between' || g.overlay === 'gauntlet') && !g.spectating) && <Button id="btn-leave" className="px-2 py-0.5 text-xs" onClick={leaveBy(() => g.leaveOnline())}>Leave</Button>}
+      <span className="select-text">{netInfoText(g.online)}</span> {!(g.touchUi && (g.overlay === 'between' || g.overlay === 'gauntlet') && !g.spectating) && <Button id="btn-leave" className="px-2 py-0.5 text-xs" onClick={() => g.leaveOnline()}>Leave</Button>}
     </Float>);
 }
 
@@ -1005,7 +1007,6 @@ function ShipCards({ g }: GameProps) {
     let mouse = '', resting = false;
     const tap = (e: MouseEvent) => {
       if (!touch) { resting = true; return; }
-      if (isStillLeaving(e)) return;
       const on = e.target as Element | null;
       const el = on?.closest?.('[data-no-tip]') ? null : on?.closest?.<HTMLElement>('[data-tip-ship]') ?? null;
       // But a stylus hovers on its way to a tap, over the card it is opening: on that ship's own row, the tap is the ship's.

@@ -6,7 +6,7 @@
 // the CSS variable --pc, which classes like `text-(--pc)` read.
 
 import { useEffect, useRef } from 'react';
-import type { ComponentProps, CSSProperties, MouseEvent, PointerEvent as ReactPointerEvent, ReactNode, Ref, TouchEvent as ReactTouchEvent } from 'react';
+import type { ComponentProps, CSSProperties, PointerEvent as ReactPointerEvent, ReactNode, Ref, TouchEvent as ReactTouchEvent } from 'react';
 import { keyLabel } from './key-letters.ts';
 import type { Color } from './types.ts';
 import type { Spot } from './framing.ts';
@@ -25,29 +25,6 @@ export const playerColor = (color: Color) => ({ '--pc': color }) as CSSPropertie
 const MAKERS: Record<string, string> = { Anthropic: 'bg-anthropic', OpenAI: 'bg-openai', Google: 'bg-google' };
 export const makerColor = ({ maker = '' }: { maker?: string }): string => MAKERS[maker] ?? 'bg-computer';
 
-// ---------------------------------------------------------------- double clicks
-
-/** The most time between the two clicks of a double one, and how far apart they may be, in pixels: a finger doesn't come down twice in quite the same place. */
-const DOUBLE = { ms: 500, px: 30 };
-/** A click with the mouse or a finger: where, when, and what `there` was at that spot before it did anything. */
-export interface Click<T> { x: number; y: number; at: number; there: T }
-/** Is this the second click of a double one, or the third of three? (`detail` counts them by the system's own idea of a double click, and is 0 for a key.) */
-export const isAgain = (e: MouseEvent, last: Click<unknown> | null): last is NonNullable<typeof last> =>
-  !!last && e.detail > 0 && (e.detail > 1 || e.timeStamp - last.at < DOUBLE.ms) && Math.hypot(e.clientX - last.x, e.clientY - last.y) < DOUBLE.px;
-
-/** The last click that left a screen for another. */
-let leftBy: Click<null> | null = null;
-/** What a button does that leaves a screen for another, which then comes up under the mouse or finger. */
-export const leaveBy = (leave: () => void) => (e: MouseEvent): void => { leftBy = { x: e.clientX, y: e.clientY, at: e.timeStamp, there: null }; leave(); };
-/** Is this the second click of a double one that left a screen, and so not for what the next one has there? Only just after it: whoever clicks on there later means it. */
-export const isStillLeaving = (e: Pick<MouseEvent, 'detail' | 'timeStamp' | 'clientX' | 'clientY'>): boolean =>
-  !!leftBy && e.detail > 0 && e.timeStamp - leftBy.at < DOUBLE.ms && Math.hypot(e.clientX - leftBy.x, e.clientY - leftBy.y) < DOUBLE.px;
-/** For a screen that comes up like that, as every Overlay does: such a click does nothing on it. */
-export const stopIfLeaving = (e: MouseEvent): void => {
-  if (isStillLeaving(e)) { e.stopPropagation(); e.preventDefault(); /* (or a link still opens) */ }
-  else if (e.detail > 0) leftBy = null; // (one that is meant, so the next is no second of the one before it)
-};
-
 // ---------------------------------------------------------------- screens
 
 /**
@@ -60,7 +37,7 @@ export const stopIfLeaving = (e: MouseEvent): void => {
 export function Overlay({ id, dim = 'light', clear, bar, dense, tight, children }: Children & { id: string; dim?: 'light' | 'dark'; clear?: readonly Spot[]; bar?: boolean; dense?: boolean; tight?: boolean }) {
   const veil = dim === 'dark' ? 'bg-veil/55' : 'bg-veil/45';
   return (
-    <div id={id} onClickCapture={stopIfLeaving} className={cx('isolate absolute inset-0 flex flex-col items-center justify-center-safe gap-3.5 overflow-y-auto pt-3', bar ? 'pb-14' : 'pb-3', tight && 'low:gap-2', dense && cx('phone:gap-1.5 phone:pt-1.5', bar ? 'phone:scroll-pb-26' : 'phone:scroll-pb-14 phone:pb-1.5'))}>
+    <div id={id} className={cx('isolate absolute inset-0 flex flex-col items-center justify-center-safe gap-3.5 overflow-y-auto pt-3', bar ? 'pb-14' : 'pb-3', tight && 'low:gap-2', dense && cx('phone:gap-1.5 phone:pt-1.5', bar ? 'phone:scroll-pb-26' : 'phone:scroll-pb-14 phone:pb-1.5'))}>
       {/* The dimming, behind what the overlay holds; `clear` cuts holes in it (and only in it). */}
       <div className={cx('veil fixed inset-0 -z-10 backdrop-blur-[1px]', veil)} style={clear?.length ? holes(clear) : undefined} />
       {children}

@@ -120,6 +120,8 @@ export class Game extends MatchFlow {
   /** A frame failed while the config editor was open: says so, once the player has finished there. */
   stoppedBehindEditor?: () => void;
   manual = false;
+  /** The rule about double clicks is off (src/double-clicks.ts): for browser tests, which click faster than anyone could. */
+  everyClickCounts = false;
   rendering = true;
   /** The little fights on the page now (How to play). */
   readonly miniatures = new Set<Miniature>();

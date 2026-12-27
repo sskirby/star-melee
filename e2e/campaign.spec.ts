@@ -2,17 +2,16 @@
 // test/campaign-screens.test.ts; its rules: test/campaign.test.ts.)
 import { test, expect, hold, noPixels, openGame, waitForGame } from './fixtures.ts';
 import { plainPictures } from './fakes/painter.ts';
-import { hexAt, mapSize, placeOf } from '../src/campaign-map.ts';
+import { mapSize, placeOf } from '../src/campaign-map.ts';
 import type { Page } from '@playwright/test';
 
 const tick = (page: Page, n = 1) => page.evaluate((n) => { for (let i = 0; i < n; i++) window.kirbyMelee.tick(1 / 60); }, n);
 /**
  * Stop the page's clock, `ms` later than it was, for the dates of its events too: long enough, unless told otherwise, that a click
- * is no longer the second of a double one, or too soon to be meant. It only goes on by this, so a slow machine changes nothing.
+ * is no longer the second of a double one. It only goes on by this, so a slow machine changes nothing.
  */
 const later = (page: Page, ms = 550) => page.evaluate((ms) => {
-  const at = performance.now() + ms;
-  performance.now = () => at;
+  const at = new Event('now').timeStamp + ms;
   Object.defineProperty(Event.prototype, 'timeStamp', { configurable: true, get: () => at });
 }, ms);
 /** Where a hex is on the page. */
@@ -41,7 +40,6 @@ test('a campaign by mouse: set off, move over the map, build a ship, fly a battl
   await page.locator('#map-aim-off').click();
   await page.locator('#map-move').click();
   expect(await ark()).toEqual(to);
-  await page.waitForTimeout(550); // (sooner, it would be the second click of a double one)
   await page.locator('#map-end').click();
   // The button that was clicked doesn't take the Space that is meant for the map, and nothing scrolls by it: not the map either,
   // which Tab goes to where it is larger than its room.
@@ -82,7 +80,6 @@ test('a campaign by mouse: set off, move over the map, build a ship, fly a battl
   const give = page.getByRole('button', { name: 'Player 2 flies this ship' }).nth(2);
   await give.click();
   expect(await page.evaluate(() => window.kirbyMelee.campaign.run!.state.fleet[1].id)).toBe(third);
-  await page.waitForTimeout(550); // (or it would be the second click of a double one)
   await give.click(); // back again, as the two have swapped
   expect(await page.locator('#fleet li button, #who-flies button').evaluateAll((all) => all.filter((b) => b.getBoundingClientRect().right > (b.closest('li') ?? document.querySelector('#fleet li')!).getBoundingClientRect().right + 0.5).length)).toBe(0);
   await page.getByRole('button', { name: 'One flies' }).click();
@@ -277,9 +274,7 @@ test('a campaign by mouse: set off, move over the map, build a ship, fly a battl
     w.ships.forEach((s, i) => { if (w.sides[i]) w.damageShip(s, 999); else s.invuln = 99; });
   });
   await tick(page, 240);
-  // (The second click of a double one picks no hex of the map that comes up under it.)
-  await later(page);
-  await page.getByRole('button', { name: 'To the map' }).dblclick();
+  await page.getByRole('button', { name: 'To the map' }).click();
   expect(await page.evaluate(() => window.kirbyMelee.campaign.mapCursor)).toBeNull();
   await expect(page.locator('#hex-info')).toContainText('Yours.');
   await page.locator('#btn-map-menu').click();
@@ -308,10 +303,7 @@ test('the smugglers\' market by mouse: a deal, a swap, a blueprint for another, 
     g.render();
   });
   const has = () => page.evaluate(() => { const { metal, crew } = window.kirbyMelee.campaign.run!.state; return [metal, crew]; }), said = page.locator('#market-said');
-  // (A click counts again once the list has stood still for a moment.)
-  const still = () => page.waitForTimeout(450);
   await page.locator('#map-trade').click();
-  await still();
   await page.locator('#market-deal').dblclick();
   expect(await has()).toEqual([35, 67]);
   await expect(said, 'the second click takes nothing back').toHaveText('You got 7 crew.');
@@ -321,25 +313,14 @@ test('the smugglers\' market by mouse: a deal, a swap, a blueprint for another, 
   // A blueprint by keyboard, which keeps its place.
   const first = page.locator('[id^="market-plans-"]').first();
   await first.press('Enter');
-  await still();
   await page.locator('[id^="market-give-"]').first().press('Enter');
   await expect(first).toHaveText('Swapped');
   await expect(first).toBeFocused();
-  await still();
-  // One by mouse. The list moves as the picked card opens and closes: a second click right after gives and buys nothing, whatever has come up under it.
+  // One by mouse.
   const plans = page.locator('[id^="market-plans-"]').last(), blueprints = () => page.evaluate(() => window.kirbyMelee.campaign.run!.state.blueprints.join()), had = await blueprints();
-  const twice = (first: string, second: string) => page.evaluate(async ([first, second]) => {
-    const last = (what: string) => [...document.querySelectorAll<HTMLElement>(what)].at(-1);
-    last(first)!.click();
-    while (!last(second)) await new Promise(requestAnimationFrame);
-    last(second)!.click();
-  }, [first, second]);
-  await twice('[id^="market-plans-"]', '[id^="market-give-"]');
-  await still();
-  expect(await blueprints()).toBe(had);
-  await twice('[id^="market-give-"]', '#market-buy-0');
+  await plans.click();
+  await page.locator('[id^="market-give-"]').last().click();
   await expect(plans).toHaveText('Swapped');
-  await still();
   expect(await blueprints()).not.toBe(had);
   expect(await has()).toEqual([45, 52]);
   await page.locator('#market-buy-0').click();
@@ -368,36 +349,13 @@ test('a rival captain by mouse: a ship of the fleet for theirs', async ({ page }
     g.campaign.pointAt(place);
   });
   const fleet = () => page.evaluate(() => window.kirbyMelee.campaign.run!.state.fleet.map((f) => f.name ?? f.id));
-  // The second click of a double one gives nothing away, whatever has come up under it.
-  await page.evaluate(async () => {
-    document.getElementById('map-trade-ships')!.click();
-    while (!document.getElementById('trade-ship-0')) await new Promise(requestAnimationFrame);
-    document.getElementById('trade-ship-0')!.click();
-  });
-  await later(page);
-  expect(await fleet()).toEqual(['iron_swarm', 'chrome_raider', 'starwing_brawler']);
-  await page.locator('#map-trade-off').click();
-  await later(page);
   // By keyboard the focus goes in and comes back.
   await page.locator('#map-trade-ships').press('Enter');
   await expect(page.locator('#map-trade-off')).toBeFocused();
-  await later(page);
   await page.keyboard.press('Enter');
   await expect(page.locator('#map-trade-ships')).toBeFocused();
-  await later(page);
   await page.locator('#map-trade-ships').click();
-  await later(page);
-  // Nor does it send crew to the fleet, which comes up where the list was.
-  const crew = await page.evaluate(async () => {
-    const c = window.kirbyMelee.campaign.run!;
-    for (const f of c.state.fleet) f.crew = 1;
-    document.getElementById('trade-ship-0')!.click();
-    while (!document.getElementById('map-crew-all')) await new Promise(requestAnimationFrame);
-    const before = c.state.crew;
-    document.getElementById('map-crew-all')!.click();
-    return [before, c.state.crew];
-  });
-  expect(crew[1]).toBe(crew[0]);
+  await page.locator('#trade-ship-0').click();
   expect(await fleet()).toEqual(['Magpie', 'chrome_raider', 'starwing_brawler']);
   await expect(page.locator('#map-news')).toContainText('Magpie flies for you now');
 });
@@ -421,12 +379,8 @@ test('by keyboard on the map, a button that goes leaves the focus somewhere usef
     await tick(page);
     await expect(at(opener)).toBeFocused();
   }
-  // So does choosing a ship from a faction, to "Build ships" as there is no other to choose. (A click as the list comes up isn't for what is in it.)
-  await page.evaluate(() => { performance.now = () => 1e9; }); // (no time passes)
+  // So does choosing a ship from a faction, to "Build ships" as there is no other to choose.
   await at('map-pick').press('Enter');
-  await page.locator('[id^="pick-"]').first().press('Enter');
-  await expect(at('map-pick-later')).toBeVisible();
-  await page.evaluate(() => { performance.now = () => 1e9 + 450; });
   await page.locator('[id^="pick-"]').first().press('Enter');
   await expect(at('map-build')).toBeFocused();
   await expect(at('map-news')).toHaveText(/You can now build the /);
@@ -526,141 +480,24 @@ test('by keyboard on the map, a button that goes leaves the focus somewhere usef
   expect(await turn()).toBe(now);
 });
 
-test.describe('on a small phone', () => {
-  test.use({ viewport: { width: 667, height: 311 }, hasTouch: true, isMobile: true });
-
-  /** The menu, with a campaign to go on with in which the ark can reach the hex that comes up under "Continue": where that button is, and the hexes. */
-  async function besideContinue(page: Page) {
-    await noPixels(page);
-    await openGame(page);
-    await page.evaluate(() => { const g = window.kirbyMelee; g.setMode('campaign'); g.campaign.startNew(7); g.showMenu(); });
-    const { x, y, width, height } = (await page.locator('#btn-fight').boundingBox())!, button = { x: x + width / 2, y: y + height / 2 };
-    await page.evaluate(() => window.kirbyMelee.startMatch());
-    const box = (await page.locator('#map').boundingBox())!, map = await page.evaluate(() => window.kirbyMelee.campaign.run!.rules.map);
-    const under = hexAt(map, mapSize(map, box), button.x - box.x, button.y - box.y)!, ark = { row: under.row, col: under.col - 1 };
-    await page.evaluate((ark) => {
-      const g = window.kirbyMelee;
-      g.campaign.onMap(({ state, rules }) => { Object.assign(state, { terrain: [], places: [], noticed: [], ark, from: ark, seen: Array.from({ length: rules.map.width * rules.map.height }, (_, i) => i) }); }); // (and saves it)
-      g.showMenu();
-    }, ark);
-    await later(page);
-    return { button, ark };
-  }
-
-  test('a double click on Continue picks no hex of the map that comes up under it, nor moves the ark', async ({ page }) => {
-    const { button, ark } = await besideContinue(page);
-    const now = () => page.evaluate(() => { const { cursor, run } = window.kirbyMelee.campaign; return { cursor, ark: run!.state.ark }; });
-    await page.mouse.dblclick(button.x, button.y);
-    await expect(page.locator('#campaign')).toBeVisible();
-    expect(await now()).toEqual({ cursor: ark, ark });
-    // Once it is up, a click there is meant.
-    await later(page);
-    await page.mouse.click(button.x, button.y);
-    expect((await now()).cursor).not.toEqual(ark);
-  });
-
-  test('the ark stays where it is after a double click that is slow, but one to the system, and began on Continue', async ({ page }) => {
-    const { button, ark } = await besideContinue(page);
-    await page.mouse.click(button.x, button.y);
-    await expect(page.locator('#campaign')).toBeVisible();
-    await later(page);
-    await page.mouse.down({ clickCount: 2 });
-    await page.mouse.up({ clickCount: 2 });
-    expect(await page.evaluate(() => window.kirbyMelee.campaign.run!.state.ark)).toEqual(ark);
-  });
-
-  test('a double click on the map\'s Menu button presses nothing on the menu', async ({ page }) => {
-    await noPixels(page);
-    await openGame(page);
-    await page.evaluate(() => { const g = window.kirbyMelee; g.setMode('campaign'); g.campaign.startNew(7); });
-    const { x, y, width, height } = (await page.locator('#btn-map-menu').boundingBox())!;
-    // Put the menu's first tab, for duels, under it.
-    await page.addStyleTag({ content: `#mode-tabs button:first-of-type { position: fixed !important; left: ${x}px; top: ${y}px; width: ${width}px; height: ${height}px; z-index: 99; }` });
-    await later(page);
-    await page.mouse.dblclick(x + width / 2, y + height / 2);
-    await expect(page.locator('#menu')).toBeVisible();
-    expect(await page.evaluate(() => window.kirbyMelee.mode)).toBe('campaign');
-  });
-});
-
-test('the second click of a double one is not for what the first has brought under it, and the panel shows another hex from its top', async ({ page }) => {
+test('a double click on a hex by the edge goes there though the map scrolls, and the panel shows another hex from its top', async ({ page }) => {
   await noPixels(page);
   await page.setViewportSize({ width: 700, height: 500 }); // where the map is larger than its room
   await openGame(page);
-  /** The ark in the middle of an open galaxy without a place in it, or with a mine beside the ark. */
-  const start = async (mine = false) => {
+  /** The ark in the middle of an open galaxy without a place in it. */
+  const start = async () => {
     await later(page); // (what is clicked now is no second click of one before)
-    await page.evaluate((mine) => {
+    await page.evaluate(() => {
       const g = window.kirbyMelee;
       g.setMode('campaign');
       g.campaign.startNew(7);
-      const { state, rules } = g.campaign.run!, { names } = rules.places.find((p) => p.id === 'mine')!, ark = { row: 4, col: 6 };
-      Object.assign(state, { terrain: [], ark, from: ark, noticed: [], seen: Array.from({ length: rules.map.width * rules.map.height }, (_, i) => i) });
-      state.places = mine ? [{ row: 4, col: 7, kind: 'mine', name: names[0], held: false, guards: [['iron_swarm']] }] : [];
+      const { state, rules } = g.campaign.run!, ark = { row: 4, col: 6 };
+      Object.assign(state, { terrain: [], places: [], ark, from: ark, noticed: [], seen: Array.from({ length: rules.map.width * rules.map.height }, (_, i) => i) });
       g.campaign.pointAt({ row: 4, col: 7 });
-    }, mine);
+    });
   };
-  const now = () => page.evaluate(() => { const g = window.kirbyMelee, { ark, turn, battle } = g.campaign.run!.state; return { ark, turn, fights: g.state !== 'between' || !!battle }; });
+  const ark = () => page.evaluate(() => window.kirbyMelee.campaign.run!.state.ark);
 
-  // "Move here" only moves: it doesn't end the turn as well, or attack the mine.
-  for (const mine of [false, true]) {
-    await start(mine);
-    await page.locator('#map-move').dblclick();
-    expect(await now()).toEqual({ ark: { row: 4, col: 7 }, turn: 1, fights: false });
-  }
-  // Once there has been time to read what the button under the mouse is now, it works.
-  await later(page);
-  await page.getByRole('button', { name: '(Space)' }).click();
-  expect(await now()).not.toEqual({ ark: { row: 4, col: 7 }, turn: 1, fights: false });
-  /** Clicks at the middle of a button, `every` so many milliseconds. */
-  const press = async (id: string, times: number, every: number) => {
-    const { x, y, width, height } = (await page.locator(id).boundingBox())!;
-    for (let i = 0; i < times; i++) { if (i) await later(page, every); await page.mouse.click(x + width / 2, y + height / 2); }
-  };
-  // Nor do a slow double click, by the system's idea of one too, or three quick ones, or a double tap beside a finger that rests on the screen, which browsers send no click for.
-  await start();
-  await press('#map-move', 2, 420);
-  expect(await now()).toEqual({ ark: { row: 4, col: 7 }, turn: 1, fights: false });
-  await start();
-  await page.locator('#map-move').click();
-  await later(page);
-  await page.mouse.down({ clickCount: 2 });
-  await page.mouse.up({ clickCount: 2 });
-  expect(await now()).toEqual({ ark: { row: 4, col: 7 }, turn: 1, fights: false });
-  await start();
-  await press('#map-move', 3, 280);
-  expect(await now()).toEqual({ ark: { row: 4, col: 7 }, turn: 1, fights: false });
-  await start();
-  await page.locator('#map-move').evaluate((b) => {
-    const { x, y } = b.getBoundingClientRect(), touch = (identifier: number, target: Element) => new Touch({ identifier, target, clientX: x + 9, clientY: y + 9 });
-    for (let i = 0; i < 2; i++) {
-      const on = document.elementFromPoint(x + 9, y + 9)!, rests = touch(1, document.body), tap = touch(2, on);
-      on.dispatchEvent(new TouchEvent('touchstart', { bubbles: true, cancelable: true, touches: [rests, tap], changedTouches: [tap] }));
-      on.dispatchEvent(new TouchEvent('touchend', { bubbles: true, cancelable: true, touches: [rests], changedTouches: [tap] }));
-    }
-  });
-  expect(await now()).toEqual({ ark: { row: 4, col: 7 }, turn: 1, fights: false });
-  // It is the same for one turn, one ship to lead (whose place in the list the next one takes) and one lent, and a probe, which waits for its way.
-  await start();
-  await page.evaluate(() => window.kirbyMelee.campaign.pointAt(window.kirbyMelee.campaign.run!.state.ark));
-  await press('#map-end', 2, 100);
-  expect((await now()).turn).toBe(2);
-  const fleet = () => page.evaluate(() => window.kirbyMelee.campaign.run!.state.fleet.map((f) => f.id));
-  await start();
-  const [one, two, three] = await fleet();
-  await page.locator('#fleet').getByRole('button', { name: 'Lead' }).last().dblclick();
-  expect(await fleet()).toEqual([three, one, two]);
-  await start(); // (two of one kind)
-  await page.evaluate(() => { const g = window.kirbyMelee, { state } = g.campaign.run!; state.fleet = [{ id: 'iron_swarm', crew: 8 }, { id: 'iron_swarm', crew: 7 }]; g.render(); });
-  await page.locator('#fleet').getByRole('button', { name: 'Lead' }).dblclick();
-  expect(await page.evaluate(() => window.kirbyMelee.campaign.run!.state.fleet.map((f) => f.crew))).toEqual([7, 8]);
-  await start();
-  await page.evaluate(() => { const g = window.kirbyMelee, { state } = g.campaign.run!; state.quests = [{ id: 'trojan-freighter', step: 0, at: state.ark, until: 20 }]; g.campaign.pointAt(state.ark); });
-  await page.locator('[id^=map-lend]').first().dblclick();
-  expect([await now(), (await fleet()).length, await page.evaluate(() => window.kirbyMelee.campaign.list)]).toEqual([{ ark: { row: 4, col: 6 }, turn: 1, fights: false }, 2, null]);
-  await start();
-  await page.locator('#map-aim').dblclick();
-  expect(await page.evaluate(() => [window.kirbyMelee.campaign.probing, window.kirbyMelee.campaign.run!.probes.left])).toEqual([true, 2]);
   // A hex by the edge of the room: the first click scrolls the map to show all of it, and the ark still goes to that one.
   await start();
   const room = page.locator('#map-room'), to = { row: 6, col: 6 }, scrolled = () => room.evaluate((r) => r.scrollTop);
@@ -668,14 +505,14 @@ test('the second click of a double one is not for what the first has brought und
   const { x, y } = await spot(page, to);
   await page.mouse.dblclick(x, y);
   expect(await scrolled()).toBeGreaterThan(20);
-  expect((await now()).ark).toEqual(to);
+  expect(await ark()).toEqual(to);
 
   // A quick click on one hex and a double one on the next, close by, are for two hexes.
   await start();
   const [a, b] = [await spot(page, { row: 4, col: 7 }), await spot(page, { row: 4, col: 8 })], edge = (a.x + b.x) / 2;
   await page.mouse.click(edge - 6, a.y);
   await page.mouse.dblclick(edge + 6, a.y);
-  expect((await now()).ark).toEqual({ row: 4, col: 8 });
+  expect(await ark()).toEqual({ row: 4, col: 8 });
 
   // For another hex the panel starts at its top, where that one's buttons are, however far it was scrolled down.
   await start();
@@ -848,12 +685,7 @@ test('the map shows its ships and places, and fits beside its panel on a compute
   await page.locator('#refit-docks').press('Enter');
   await expect(page.locator('#refit-docks')).toHaveText('Aboard');
   await expect(page.locator('#refit-docks')).toBeFocused();
-  // A double click on a perk is for one ace, not also for the next.
-  await page.evaluate(() => { const g = window.kirbyMelee; for (const s of g.campaign.run!.state.fleet) Object.assign(s, { name: s.id, perk: undefined, perks: ['gyros', 'engine', 'bunks'] }); g.campaign.showList('ace'); });
-  await page.waitForTimeout(500); // (as long as it takes to look at the list)
-  await page.locator('#perk-gyros').dblclick();
-  expect(await page.evaluate(() => window.kirbyMelee.campaign.run!.state.fleet.map((s) => s.perk))).toEqual(['gyros', undefined, undefined]);
-  await page.evaluate(() => window.kirbyMelee.showMenu());
+  await page.evaluate(() => { const g = window.kirbyMelee; Object.assign(g.campaign.run!.state.fleet[0], { name: 'iron_swarm', perk: 'gyros' }); g.showMenu(); });
   await expect(page.locator('#campaign-panel li').first()).toHaveAttribute('title', 'iron_swarm, Iron Swarm');
   await page.locator('#campaign-panel li').first().hover();
   await expect(page.locator('#ship-tip')).toContainText('Iron Swarm, Gyros');

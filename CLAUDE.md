@@ -345,6 +345,10 @@ next to the utilities (`ship-card`, `sel`, `lost`, `p0`...) are hooks for the
 tests and `updateHud`; keep them. The config editor keeps ordinary CSS in
 `styles.css`, since it builds its DOM from HTML strings.
 
+**Double clicks** need nothing on a button or screen, and no test of their own: `src/double-clicks.ts` drops the second click of one, on the whole page,
+unless what the first was on is still there. Only where a list makes way for another like it, give it a `key`, so that its buttons are new ones.
+In browser tests every click counts, unless the test calls `doubleClicks(page)` before `openGame`.
+
 ## Supported screens
 
 - **Computers:** screens of 1024x768 and up, in a window of at least 1024x650 (the browser's own bars take the rest).
