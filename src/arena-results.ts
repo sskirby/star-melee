@@ -49,9 +49,5 @@ const models = ARENA_PILOTS.filter((p) => p.maker);
 /** The best of the models, and how many there are, for the game's menu. */
 export const LEADER = models[0], MODELS = models.length;
 
-/** A colour for each maker, to tell their models apart. */
-const MAKERS: Record<string, string> = { Anthropic: 'bg-anthropic', OpenAI: 'bg-openai', Google: 'bg-google' };
-export const makerColor = (p: ArenaPilot): string => MAKERS[p.maker ?? ''] ?? 'bg-computer';
-
 /** Those whose fights can be watched: the models, and the best of the game's own pilots. */
 export const WATCHED: readonly ArenaPilot[] = ARENA_PILOTS.filter((p) => !p.skill || p.skill === 'hard');

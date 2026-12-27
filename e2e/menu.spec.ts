@@ -165,6 +165,7 @@ test('in a small window the gear and the sound button, at its widest, cover none
 test('the link to the pilot arena covers nothing, whatever the window and mode, and opens its page', async ({ page }) => {
   await openGame(page);
   const link = page.locator('#arena-link');
+  await expect(link.locator('.rounded-full'), 'in the colour of its maker').not.toHaveCSS('background-color', 'rgba(0, 0, 0, 0)');
   for (const touch of [false, true]) for (const [width, height] of [[640, 480], [700, 700], [900, 600], [961, 600], [1041, 600], [1100, 620], [1024, 768], [1180, 820], [1280, 720], [1280, 800], [1920, 1080]]) {
     if (touch && height < 500) continue; // (a phone, where it is in the bar: touch.spec.ts)
     await page.setViewportSize({ width, height });

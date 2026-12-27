@@ -20,6 +20,10 @@ export const cx = (...names: (string | false | null | undefined)[]) => names.fil
 /** Sets a player's colour as the CSS variable --pc. */
 export const playerColor = (color: Color) => ({ '--pc': color }) as CSSProperties;
 
+/** A colour for each maker of the AI models in the pilot arena, to tell them apart. */
+const MAKERS: Record<string, string> = { Anthropic: 'bg-anthropic', OpenAI: 'bg-openai', Google: 'bg-google' };
+export const makerColor = ({ maker = '' }: { maker?: string }): string => MAKERS[maker] ?? 'bg-computer';
+
 // ---------------------------------------------------------------- double clicks
 
 /** The most time between the two clicks of a double one, and how far apart they may be, in pixels: a finger doesn't come down twice in quite the same place. */

@@ -4,7 +4,7 @@
 import { useEffect, useLayoutEffect, useReducer, useRef, useState } from 'react';
 import type { ReactNode } from 'react';
 import { createRoot } from 'react-dom/client';
-import { ARENA_PILOTS, makerColor, RATED, WATCHED, type ArenaPilot } from './arena-results.ts';
+import { ARENA_PILOTS, RATED, WATCHED, type ArenaPilot } from './arena-results.ts';
 import { ArenaPlayer } from './arena-player.ts';
 import { browserReadJson, DownloadError, loadConfig } from './config.ts';
 import { $ } from './element.ts';
@@ -13,7 +13,7 @@ import { RELEASE } from './release.ts';
 import type { SavedFight, SavedFights } from './saved-fight.ts';
 import { countEvent, loadErrorReporting, reportError, reportPlayerProblem, startTelemetry } from './telemetry.ts';
 import type { Config } from './types.ts';
-import { Button, cx, playerColor, Slider, SmallLogo } from './ui-kit.tsx';
+import { Button, cx, makerColor, playerColor, Slider, SmallLogo } from './ui-kit.tsx';
 import { clock } from './util.ts';
 
 declare global {
