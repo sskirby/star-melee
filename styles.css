@@ -4,6 +4,7 @@
 @import "tailwindcss" source(none);
 @source "./src/*.tsx";
 @source "./index.html";
+@source "./arena.html";
 /* Words in the code that only look like class names. */
 @source not inline("visible container transform invert hidden");
 
@@ -34,6 +35,10 @@
   --color-crew: #5fd68a;         /* bright ends of the HUD bars */
   --color-energy: #5fa8ff;
   --color-field: #0b1120;        /* text inputs */
+  --color-anthropic: #ff9a6b;    /* the makers of the pilots in the arena's chart */
+  --color-openai: #7ee0b5;
+  --color-google: #8fb4ff;
+  --color-computer: #8a94ad;
   --color-gold: #ffd27a;         /* notes, online status, headings */
   --color-error: #ff8a8a;
   --color-muted: #ff6b6b;
@@ -97,6 +102,10 @@
     body { -webkit-user-select: none; user-select: none; }
     input, textarea, #tweaks { -webkit-user-select: text; user-select: text; }
   }
+  /* The pilot arena's page (arena.html) is for reading: it scrolls as any page does, fingers can zoom it, and its words can be selected. */
+  html.reading, .reading body { height: auto; overflow: visible; }
+  .reading body { -webkit-user-select: text; user-select: text; }
+  .reading, .reading :not(.touch-none) { touch-action: auto; }
   body { color: var(--color-ink); font: 14px/1.4 system-ui, -apple-system, "Segoe UI", sans-serif; }
   h1, h2, h3, h4 { font-weight: 700; }
   button { font: inherit; cursor: pointer; border: 1px solid var(--color-edge); background: var(--color-btn); color: var(--color-ink); padding: 6px 14px; border-radius: 6px; }

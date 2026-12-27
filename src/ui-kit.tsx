@@ -79,6 +79,9 @@ export function Logo() {
     </h1>);
 }
 
+/** The same on a page for reading, without the glow and no heading of its own. */
+export const SmallLogo = () => <span className="font-black tracking-[3px]">STAR <span className="text-[#ff7a59]">MELEE</span></span>;
+
 /** A screen's headline, in a player's colour when one won. */
 export const Title = ({ color, small, children }: Children & { color?: Color; small?: boolean }) =>
   <h1 className={cx('m-0 max-w-[96vw] text-center text-4xl tracking-[2px] wrap-anywhere' /* a player's name may be in it */, small && 'phone:text-2xl phone:leading-none')} style={color ? { color } : undefined}>{children}</h1>;

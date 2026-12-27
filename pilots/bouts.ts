@@ -6,6 +6,8 @@
 import { loadRoster, type Killer } from '../tools/fights.ts';
 import { AIPilot } from '../src/ai.ts';
 import { World } from '../src/sim.ts';
+import { packInput } from '../src/net.ts';
+import { packKeys } from '../src/saved-fight.ts';
 import { GuestPilot, type Faults } from '../src/guest-pilot.ts';
 import type { Ship } from '../src/entities.ts';
 import type { CentralBodyKind, GameConfig, Input, ShipConfig } from '../src/types.ts';
@@ -31,7 +33,7 @@ export const MAX_SECONDS = 180;
 export interface End { crew: number; killer: Killer | null }
 
 /** One fight to fly: the entrants (their places in the list) in the order of their seats. Fights with the same `arena` are the same but for who sits where. */
-export interface Bout { seats: [number, number]; ship: string; seed: number; arena: number }
+export interface Bout { seats: [number, number]; ship: string; seed: number; arena: number; /** Keep what each pilot pressed. */ record?: boolean }
 
 export interface Result extends Bout {
   /** What the first seat got: 1 for a win, 0 for a loss, a half for a draw. */
@@ -43,6 +45,8 @@ export interface Result extends Bout {
   /** What went wrong with each pilot, and what it logged. */
   faults: [Faults, Faults];
   logs: [string[], string[]];
+  /** What each pressed, if that was asked for: see packKeys in src/saved-fight.ts. */
+  keys?: [number[], number[]];
 }
 
 /** All fights of everybody against everybody else: `arenas` for each pair, each flown twice. The ships take turns. */
@@ -60,12 +64,12 @@ type Roster = Awaited<ReturnType<typeof loadRoster>>;
 export async function flyBout({ game, ships }: Roster, entrants: readonly Entrant[], bout: Bout, onThinking?: (seat: number | null) => void): Promise<Result> {
   const ship = ships.find((s) => s.id === bout.ship);
   if (!ship) throw new Error(`No such ship: ${bout.ship}`);
-  return { ...bout, ...await duel(game, ship, bout.seats.map((n) => entrants[n]), bout.seed, onThinking) };
+  return { ...bout, ...await duel(game, ship, bout.seats.map((n) => entrants[n]), bout, onThinking) };
 }
 
 const endOf = (s: Ship): End => ({ crew: Math.max(0, s.crew), killer: s.alive ? null : s.crashedInto?.what ?? 'combat' });
 
-async function duel(game: GameConfig, ship: ShipConfig, seats: readonly Entrant[], seed: number, onThinking?: (seat: number | null) => void): Promise<Omit<Result, keyof Bout>> {
+async function duel(game: GameConfig, ship: ShipConfig, seats: readonly Entrant[], { seed, record }: Bout, onThinking?: (seat: number | null) => void): Promise<Omit<Result, keyof Bout>> {
   const world = new World(game, [ship, ship], { seed });
   const guests: (GuestPilot | null)[] = [], pilots: { update(): Input }[] = [];
   for (const [n, { code, skill }] of seats.entries()) {
@@ -74,9 +78,12 @@ async function duel(game: GameConfig, ship: ShipConfig, seats: readonly Entrant[
     pilots.push(guest ?? new AIPilot(world, world.ships[n], skill));
   }
   const steps = Math.round(MAX_SECONDS / world.dt);
+  const pressed: [number[], number[]] = [[], []];
   // The world is over a moment after a ship dies, so a kill at the last moment gets to finish.
   for (let i = 0; !world.over && (i < steps || world.ships.some((s) => !s.alive)); i++) {
-    world.step(pilots.map((p) => p.update()));
+    const inputs = pilots.map((p) => p.update());
+    if (record) for (const seat of [0, 1]) pressed[seat].push(packInput(inputs[seat]));
+    world.step(inputs);
     world.events.length = 0;
   }
   const won = world.winners(), both = <T>(of: (g: GuestPilot | null) => T): [T, T] => [of(guests[0]), of(guests[1])];
@@ -84,5 +91,6 @@ async function duel(game: GameConfig, ship: ShipConfig, seats: readonly Entrant[
     points: won.length ? (won.includes(0) ? 1 : 0) : 0.5, seconds: world.time, body: world.theme.centralBody.kind,
     ends: [endOf(world.ships[0]), endOf(world.ships[1])],
     faults: both((g) => g?.faults ?? { count: 0, first: null, grounded: false }), logs: both((g) => g?.log() ?? []),
+    ...(record ? { keys: [packKeys(pressed[0]), packKeys(pressed[1])] } : {}),
   };
 }
