@@ -89,6 +89,13 @@ test('on a computer, the second click of a double one is only for what was there
     expect((await fleet()).map((f) => f.id)).toEqual([three, one, two]);
   });
 
+  await test.step('"Lead" of one of two ships that are alike', async () => {
+    await page.evaluate(() => { const g = window.kirbyMelee; g.campaign.run!.state.fleet = [{ id: 'iron_swarm', crew: 1 }, { id: 'iron_swarm', crew: 1, wins: 1 }]; g.render(); });
+    await page.locator('#fleet').getByRole('button', { name: 'Lead' }).dblclick();
+    expect((await fleet()).map((f) => f.wins)).toEqual([1, undefined]);
+    await setOff(page, { row: 4, col: 7 });
+  });
+
   await test.step('"Move here", where "End turn" comes up: the turn goes on', async () => {
     await page.evaluate(() => window.kirbyMelee.campaign.run!.endTurn());
     const turn = () => page.evaluate(() => window.kirbyMelee.campaign.run!.state.turn), now = await turn();
@@ -158,6 +165,21 @@ test('on a computer, the second click of a double one is only for what was there
     await later(page, 100);
     await page.mouse.click(second.x + 9, second.y + 3);
     await expect(page.locator('.path')).toHaveText('config/teams.json');
+  });
+
+  await test.step('"Delete ship", which is then "Restore default" for the ship list: that stays as it is', async () => {
+    const button = page.locator('.btn-default'), listed = () => page.evaluate(() => JSON.parse(window.kirbyMelee.editor!.edits.text).ships.filter((id: string) => id.startsWith('copy')));
+    await page.evaluate(async () => {
+      const { edits } = window.kirbyMelee.editor!;
+      for (const id of ['copy_a', 'copy_b']) { await edits.select('config/ships/iron_swarm.json'); await edits.copyShip(id); }
+    });
+    await expect(button).toHaveText('Delete ship');
+    await later(page, 1000);
+    await button.click();
+    await expect(button).toHaveText('Restore default');
+    await button.click();
+    await page.waitForTimeout(200); // (for the file that it would fetch)
+    expect(await listed()).toEqual(['copy_a']);
   });
 
   await test.step('"Reset all tweaks", which then asks to be sure: nothing is lost yet', async () => {

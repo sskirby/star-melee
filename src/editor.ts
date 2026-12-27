@@ -196,7 +196,9 @@ export class ConfigEditor implements EditsView {
     was.textContent = path;
     $(this.root, '.newship').hidden = !path.startsWith('config/ships/') || path === SHIP_LIST;
     this.showHelp();
-    $(this.root, '.btn-default').textContent = edits.defaultText ? 'Restore default' : 'Delete ship';
+    const fallBack = $(this.root, '.btn-default');
+    fallBack.textContent = edits.defaultText ? 'Restore default' : 'Delete ship';
+    fallBack.dataset.for = path; // (once the ship is gone, it is for the ship list: src/double-clicks.ts)
     const mine = edits.saved[path];
     $(this.root, '.mine').hidden = mine === undefined;
     $(this.root, '.mine pre').textContent = mine === undefined ? '' : JSON.stringify(mine, null, 2);

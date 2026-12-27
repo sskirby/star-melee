@@ -382,13 +382,21 @@ function FleetList({ g, c }: MapProps) {
     </section>);
 }
 
+const shipNumbers = new WeakMap<FleetShip, number>();
+let numbered = 0;
+/** Tells one ship of the fleet from another, however alike: for buttons that are the next ship's once this one has moved. */
+function shipNumber(f: FleetShip): number {
+  const n = shipNumbers.get(f) ?? ++numbered;
+  shipNumbers.set(f, n);
+  return n;
+}
+
 /** More than this don't fit under a ship's picture. */
 const MOST_STARS = 4;
 
 function FleetCard({ g, c, f, role, at }: MapProps & { f: FleetShip; role: string; /** Its place in the fleet. */ at: number }) {
   const { blue: colors } = g.config.game.render.teamColors; // (as in the battle)
   const s = c.builtAs(f), short = c.shortOf(f), perks = c.perksOf(f), wins = c.winsForAce, rank = f.name ? c.nextRank(f) : undefined, kind = g.shipById(f.id)!.name;
-  const order = c.state.fleet.map((one) => `${one.name ?? one.id} ${one.crew}`).join(); // (a button that changes it is then for the next ship in this place)
   return (
     <Card data-tip-ship={s.id} data-tip-own={c.state.fleet.indexOf(f)} className="flex items-center gap-2 px-2! py-1!">
       <span className="relative flex-none">
@@ -404,9 +412,9 @@ function FleetCard({ g, c, f, role, at }: MapProps & { f: FleetShip; role: strin
       <span data-no-tip className="flex flex-none gap-1">
         {!c.state.battle && <CrewButton need={short} has={c.state.crew} title={`Send up to ${short} people from the ark`} onClick={() => g.campaign.onFleet((x) => x.fill(f))} />}
         {g.campaign.twoFly && !c.state.battle && c.state.fleet.length > 1 && ([0, 1] as const).map((p) => (
-          <Button key={p} data-for={order} className={cx(SMALL, 'font-bold text-(--pc) aria-pressed:border-(--pc) aria-pressed:bg-(--pc) aria-pressed:text-black')} style={playerColor(colors[p])}
+          <Button key={p} data-for={shipNumber(f)} className={cx(SMALL, 'font-bold text-(--pc) aria-pressed:border-(--pc) aria-pressed:bg-(--pc) aria-pressed:text-black')} style={playerColor(colors[p])}
                   aria-pressed={at === p} aria-label={`Player ${p + 1} flies this ship`} title={`Player ${p + 1} flies this one`} onClick={() => g.campaign.onFleet((x) => x.assign(f, p))}>P{p + 1}</Button>))}
-        {!g.campaign.twoFly && at > 0 && !c.state.battle && <Button data-for={order} className={SMALL} title="Put this ship first: the one you fly" onClick={() => g.campaign.onFleet((x) => x.lead(f))}>Lead</Button>}
+        {!g.campaign.twoFly && at > 0 && !c.state.battle && <Button data-for={shipNumber(f)} className={SMALL} title="Put this ship first: the one you fly" onClick={() => g.campaign.onFleet((x) => x.lead(f))}>Lead</Button>}
       </span>
     </Card>);
 }
