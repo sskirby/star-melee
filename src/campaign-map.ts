@@ -450,7 +450,7 @@ export class MapPainter {
   private paintHome(g: CanvasRenderingContext2D, { id, step }: FactionState, spot: Spot): void {
     const { name, color } = factionCard(this.view!.campaign, id), { x, y, hex: s } = spot;
     onMap(g, spot, () => { g.beginPath(); g.arc(0, 0, s * 0.84, 0, FULL_TURN); g.strokeStyle = color; g.lineWidth = 2.5; g.stroke(); });
-    write(g, `${name.replace(/^The /, '')} ${SIZES.map((_, i) => (i < step ? '●' : '○')).join('')}`, x, y - s * 1.02, s * 0.3, color, true, s * 3);
+    write(g, `${name.replace(/^The /, '')} ${SIZES.map((_, i) => (i < step ? '●' : '○')).join('')}`, x, y - s * (HOVER + 0.56) - letters(s * 0.28) * 1.05, s * 0.3, color, true, s * 3); // (a line above the fact)
   }
 
   private paintPlace(g: CanvasRenderingContext2D, place: Place, spot: Spot): void {
@@ -820,9 +820,12 @@ function glow(g: CanvasRenderingContext2D, r: number, color: Color): void {
   g.fillRect(-r, -r, r * 2, r * 2);
 }
 
+/** How large words are written: never too small to read, or larger than they need to be. */
+const letters = (size: number): number => clamp(size, 10.5, 18);
+
 /** Words around a spot, with a dark edge so that they can be read over anything. `within`: a long name is drawn narrower to fit. */
 function write(g: CanvasRenderingContext2D, text: string, x: number, y: number, size: number, color: Color, bold = false, within?: number): void {
-  g.font = `${bold ? 700 : 500} ${clamp(size, 10.5, 18)}px system-ui, sans-serif`;
+  g.font = `${bold ? 700 : 500} ${letters(size)}px system-ui, sans-serif`;
   if (text === '?') g.font = `700 ${size}px system-ui, sans-serif`;
   g.textAlign = 'center';
   g.lineJoin = 'round';

@@ -4,9 +4,9 @@ import assert from 'node:assert/strict';
 import { Campaign, parseCampaign, type Outcome } from '../src/campaign.ts';
 import { hexInfo, nextShipText, outcomeText } from '../src/campaign-words.ts';
 import { loadConfig } from '../src/config.ts';
-import { factionCard, factionsOf, type FactionState, helped, holdsHome, knownFactions, localShips, ownerOf, pickShip, shipPick, SIZES } from '../src/factions.ts';
+import { factionCard, factionsOf, type FactionState, helped, holdsHome, knownFactions, localShips, lostHome, ownerOf, pickShip, shipPick, SIZES } from '../src/factions.ts';
 import { hexDistance, sameHex, type Hex } from '../src/hex.ts';
-import { cardOf, fail, questsOf, takeOn, advance } from '../src/quests.ts';
+import { advance, both, cardOf, fail, questsOf, takeOn } from '../src/quests.ts';
 import { readJson, wellEquipped } from './helpers.ts';
 import type { CampaignConfig, CampaignFaction } from '../src/types.ts';
 
@@ -147,14 +147,50 @@ test('ships that the ark can build already are left out, and if that is all of t
   c.learnFrom('ravager_hulk');
   captains.trust = steps.middle;
   assert.deepEqual(shipPick(c)!.ships.map((s) => s.id), ['scrap_krusha', 'red_marlin']);
+  c.learnFrom('scrap_krusha');
+  c.learnFrom('red_marlin');
+  assert.deepEqual([shipPick(c)!.ships.length, pickShip(c, 'red_marlin')!.joined], [3, ['red_marlin']], 'at a later step too');
 });
 
-test('a size that a tweak has left without ships is passed over', () => {
+test('a size that a tweak has left without ships is passed over, and never promised', () => {
   const factions = structuredClone(shipped.factions);
   for (const f of factions.list) f.ships.small = ['no_such_ship'];
   const c = galaxy(undefined, { factions }), [f] = factionsOf(c);
+  assert.equal(nextShipText(c, f), `They share a middle ship at ${steps.middle} trust.`);
   f.trust = steps.middle;
-  assert.deepEqual([shipPick(c)!.ships.map((s) => s.id).includes('red_marlin'), f.step], [true, 1]);
+  assert.deepEqual([shipPick(c)!.ships.map((s) => s.id).includes('red_marlin'), pickShip(c, 'red_marlin')!.joined, f.step], [true, ['red_marlin'], 2]);
+  factionCard(c, f.id).ships.great = [];
+  assert.equal(nextShipText(c, f), 'They have shared all they will.');
+});
+
+test('a convoy that got away earns no trust, and one that lost a transport does', () => {
+  for (const stopped of [0, 1]) {
+    const c = galaxy(undefined, { places: shipped.places.filter((p) => ['colony', 'convoy'].includes(p.id)) }), [f] = factionsOf(c), at = c.hexes.find((h) => ownerOf(c, h) === f && !c.placeAt(h))!;
+    const convoy = c.state.places.find((p) => p.kind === 'convoy')!;
+    Object.assign(convoy, at, { visited: true, guards: [['iron_swarm']] });
+    Object.assign(c.state, { ark: at, from: at, acted: false });
+    assert.equal(c.act(0), 'battle');
+    assert.equal(c.settle([[5, 5, 5], [5]], 1, true, stopped).trust?.length, stopped || undefined);
+    assert.equal(f.trust, stopped);
+  }
+});
+
+test('a step that was reached stays so, though trust is lost before the ship is chosen', () => {
+  const c = galaxy(), [f] = factionsOf(c);
+  Object.assign(f, { trust: steps.middle, step: 1 });
+  const offered = shipPick(c)!.ships;
+  assert.equal(lostHome(c, c.placeAt(f.home)!)!.trust![0].now, steps.middle - 1);
+  assert.deepEqual(shipPick(c)!.ships, offered);
+  assert.equal(nextShipText(c, f), 'They will share a ship with you now.');
+  assert.ok(parseCampaign(JSON.stringify(c.state), c.rules, ships));
+  pickShip(c, 'red_marlin');
+  assert.equal(shipPick(c), null);
+});
+
+test('what two things earn at once is told of both, and the choice it brings once', () => {
+  const c = galaxy(), [f] = factionsOf(c), came = both(helped(c, f.id), helped(c, f.id))!;
+  assert.equal(came.trust!.length, 2);
+  assert.equal(say(came), 'The Free Captains: +2 trust, 2 now. The Free Captains: +2 trust, 4 now. The Free Captains will share a ship with you: choose which.');
 });
 
 test('a quest done that was called for in their space earns trust, wherever it ends, and one that failed none', () => {

@@ -13,7 +13,6 @@ import { hexDistance, hexesOf, hexToward, wayTo, sameHex, type Hex } from './hex
 import { teamSeats, type Seat } from './seats.ts';
 import { placesInTeam } from './sides.ts';
 import { lastFlown, partnersOf } from './sim/gates.ts';
-import { PHASES } from './sim/flagship.ts';
 import type { AmbushPlan } from './sim/ambush.ts';
 import type { ConvoyPlan } from './sim/convoy.ts';
 import type { TugPlan } from './sim/tug.ts';
@@ -308,6 +307,8 @@ const POD_SEED = 0x90d5;
 const REFIT_SEED = 0x4ef1;
 /** The same for the rebels. */
 const REBEL_SEED = 0x7eb;
+/** How many rebels there are at first. */
+const REBELS = 2;
 /** The most ships of a side that fight at the same time. */
 const MOST_LAUNCHES = 3;
 /** The least number of hexes that a patrol goes before it turns. */
@@ -857,14 +858,14 @@ export class Campaign {
     return escorts.slice(0, Math.max(0, escorts.length - this.changes.reduce((n, c) => n + (c.fewerEscorts ?? 0), 0)));
   }
 
-  /** The rebels who would join in against the flagship now (ids): one for each phase, but for those that were lost. */
+  /** The rebels who would join in against the flagship now, one at a time (ids): REBELS, but for those that were lost. */
   get rebels(): string[] {
     const { rebels } = this.changes.find((c) => c.rebels) ?? {}, free = this.ships.filter((s) => !this.rules.dominion.includes(s.id));
     if (!rebels) return [];
-    // (Three different ones, if there are as many: of those that fit, or else the nearest to that.)
+    // (Different ones, if there are as many: of those that fit, or else the nearest to that.)
     const [min, max] = rebels.score, off = (s: ShipConfig) => Math.max(0, min - s.score, s.score - max);
     const drawn = shuffled(free.length ? free : this.ships, makeRng(this.state.seed + REBEL_SEED)).sort((a, b) => off(a) - off(b));
-    return this.state.rebels ?? Array.from({ length: PHASES }, (_, i) => drawn[i % drawn.length].id);
+    return this.state.rebels ?? Array.from({ length: REBELS }, (_, i) => drawn[i % drawn.length].id);
   }
 
   /** The flagship as it is now, weaker for every place held that keeps it strong. */
@@ -938,7 +939,8 @@ export class Campaign {
     const help = fight?.fly || duel ? undefined : this.help;
     if (help?.kinds!.includes('reserve')) for (const ship of teamFleets[0].slice(this.launches, this.launches + help.calls!)) seats.push({ ship, side: 0, skill: 'normal', empty: true });
     const { crew: share = 1, skill: theirSkill = 'normal' } = this.changes.find((c) => c.rebels)?.rebels ?? {};
-    seats.push(...rebels.map((s, i) => ({ ship: { ...s, aboard: Math.ceil(s.crew * share) }, side: 0, skill: theirSkill, joins: PHASES - rebels.length + i + 1 }))); // (with fewer left, they come later)
+    const [rebel, ...reserves] = rebels.map((s) => ({ ...s, aboard: Math.ceil(s.crew * share) }));
+    if (rebel) seats.push({ ship: rebel, reserves, side: 0, skill: theirSkill, joins: true }); // (one at a time, or they win it by themselves)
     return {
       seats, teamFleets, hazards: level, seed: (seed + battles * SEED_STEP) >>> 0, ...(Object.keys(setting).length ? { setting } : {}),
       ...(platforms ? { platforms: { side: 1, count: platforms, spec: this.rules.platforms } } : {}),
@@ -1029,7 +1031,7 @@ export class Campaign {
       state.moved += this.movesUnused;
       state.acted = false;
     }
-    const trust = place.held && isHome(this, place) ? null : wonAt(this, place); // (that has counted)
+    const trust = (place.held && isHome(this, place)) /* (that has counted) */ || (convoy && !stopped) /* (which is nothing won) */ ? null : wonAt(this, place);
     return both({ metal: 0, crew: rescued, blueprints: learnt, lost, ...home, ...this.scanned(beaten) }, both(both(gained, trust), retreat))!;
   }
 
@@ -1607,7 +1609,7 @@ export const flewIn = (world: World, side: number): number => 1 + lastFlown(flee
 /** The ships of a side in this battle, but for those of rebels who joined in. */
 const fleetOf = (world: World, side: number): Ship[] => partnersOf(world, world.ships.find((s) => s.side === side)!);
 /** The rebels (ids) that weren't destroyed in this battle. */
-export const rebelsLeft = (world: World): string[] => world.ships.filter((s, i) => world.seats[i].joins && (s.alive || s.left || s.onCall)).map((s) => s.cfg.id);
+export const rebelsLeft = (world: World): string[] => world.ships.flatMap((s, i) => (world.seats[i].joins ? world.fleets[i].filter((_, k) => k > s.nth || (k === s.nth && (s.alive || s.left || s.onCall))) : [])).map((s) => s.id);
 
 /** How a battle went, as `Campaign.settle` takes it. */
 export const howItWent = (world: World): Parameters<Campaign['settle']> =>

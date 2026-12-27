@@ -510,9 +510,18 @@ export const MIGRATIONS: Migration[] = [
       : [...places.map((p) => (isObj(p) && (p.id === 'derelict' || p.id === 'wrecks') && p.count === 2 ? { ...p, count: 1 } : p)), RELAY])), // (there is no room for more places)
   },
   {
-    note: 'the campaign\'s colonies are the homeworlds of factions, and there are three',
+    note: 'the rebels of the campaign\'s last battle come one at a time, and have one colour',
+    run: (m) => {
+      m.transform('config/game.json', 'render.rebelColors', (colors) => (Array.isArray(colors) ? colors[0] : colors));
+      m.rename('config/game.json', 'render.rebelColors', 'render.rebelColor');
+      m.transform('config/campaign.json', 'places', (places) => (!Array.isArray(places) ? places : places.map((p) => (isObj(p) && p.description === REBELS_BEFORE ? { ...p, description: REBELS_NOW } : p))));
+    },
+  },
+  {
+    note: 'the campaign\'s colonies are the homeworlds of factions, and there are three, and no nest has a faction\'s name',
     run: (m) => m.transform('config/campaign.json', 'places', (places) => (!Array.isArray(places) ? places
-      : places.map((p) => (isObj(p) && p.id === 'colony' && p.homeworld === undefined ? { ...p, homeworld: true, ...(p.count === 2 ? { count: 3 } : {}), ...(p.description === COLONY ? { description: COLONY.replace('colony', 'world') } : {}) } : p)))),
+      : places.map((p) => (isObj(p) && p.id === 'colony' && p.homeworld === undefined ? { ...p, homeworld: true, ...(p.count === 2 ? { count: 3 } : {}), ...(p.description === COLONY ? { description: COLONY.replace('colony', 'world') } : {}) }
+        : isObj(p) && p.id === 'nest' && Array.isArray(p.names) ? { ...p, names: p.names.map((name) => (name === 'The Brood' ? 'The Clutch' : name)) } : p)))),
   },
 ];
 
@@ -906,7 +915,10 @@ const COLD_START: Json = {
   failed: 'The ship never got to jump.',
 };
 
-/** For migration 45: what the player read about a colony. */
+/** For migration 45: what was said of the rebels' world, and what is since. */
+const REBELS_BEFORE = 'This world never gave in. Free it, and three rebel ships fight on your side against the flagship.', REBELS_NOW = 'This world never gave in. Free it, and two rebel ships fight on your side against the flagship, one after the other.';
+
+/** For migration 46: what the player read about a colony. */
 const COLONY = 'A colony that the Dominion holds down. Its people will join your crews.';
 
 /** For migration 44: relay stations, as they came. */

@@ -566,11 +566,7 @@
         "#ff7fa8"
       ]
     },
-    "rebelColors": [
-      "#9be564",
-      "#5fd68b",
-      "#d2f59a"
-    ],
+    "rebelColor": "#9be564",
     "showPlayerRings": true,
     "startHighlightSeconds": 1.6,
     "camera": {

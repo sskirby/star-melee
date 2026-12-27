@@ -20,6 +20,8 @@ export interface FactionState {
   /** Where its homeworld is. */
   home: Hex;
   trust: number;
+  /** The most there has been of it, if some was lost since: a step that was reached stays so. */
+  most?: number;
   /** How many of the steps have brought their ship. */
   step: number;
   /** The ark has freed its homeworld, even if it was lost since. */
@@ -50,7 +52,7 @@ export function settleFactions({ factions, places: kinds }: CampaignConfig, plac
 /** Whose space a hex is in: that of the nearest homeworld, if it is near enough. */
 export function ownerOf(c: Campaign, at: Hex): FactionState | undefined {
   const far = (f: FactionState) => hexDistance(f.home, at);
-  return factionsOf(c).filter((f) => far(f) <= c.rules.factions.reach).sort((a, b) => far(a) - far(b))[0];
+  return factionsOf(c).filter((f) => far(f) <= c.rules.factions.reach).sort((a, b) => far(a) - far(b) || a.home.col - b.home.col)[0];
 }
 
 /** Those whose space the ark has seen something of: the player knows of no others. */
@@ -65,20 +67,22 @@ const shipsOf = (c: Campaign, f: FactionState, sizes: readonly (typeof SIZES)[nu
 /** The ships (ids) that plans found here are of, before any others: small and middle ones of whoever's space it is. The great ones take trust. */
 export const localShips = (c: Campaign, at: Hex): string[] => { const f = ownerOf(c, at); return f ? shipsOf(c, f, ['small', 'middle']).map((s) => s.id) : []; };
 
-/** What the next step takes: so much trust, and for a great ship a homeworld that is free. Null if there is none left. */
-export function nextStep(c: Campaign, f: FactionState): { trust: number; home: boolean } | null {
-  const size = SIZES[f.step];
-  return size ? { trust: c.rules.factions.steps[size], home: size === 'great' } : null;
+/** A step: which one, its size of ship, those there are, and what it takes: so much trust, and for a great ship a homeworld that is free. */
+interface Step { nth: number; size: (typeof SIZES)[number]; ships: ShipConfig[]; trust: number; home: boolean }
+
+/** The next step of a faction, past any that a tweak has left without ships. Null if there is none left. */
+export function nextStep(c: Campaign, f: FactionState): Step | null {
+  const steps = SIZES.map((size, nth): Step => ({ nth, size, ships: shipsOf(c, f, [size]), trust: c.rules.factions.steps[size], home: size === 'great' }));
+  return steps.find((step) => step.nth >= f.step && step.ships.length > 0) ?? null;
 }
+export const hasReached = ({ trust, most = 0 }: FactionState, step: Step): boolean => Math.max(trust, most) >= step.trust;
 
 /** The choice that a faction gives now, if a step is reached. The first ship joins the fleet, and so does one of ships that the ark can all build already. */
 function pickFrom(c: Campaign, f: FactionState): ShipPick | null {
-  for (let next = nextStep(c, f); next && f.trust >= next.trust && (!next.home || holdsHome(c, f)); next = nextStep(c, f)) {
-    const all = shipsOf(c, f, [SIZES[f.step]]), fresh = all.filter((s) => !c.state.blueprints.includes(s.id));
-    if (all.length) return { faction: factionCard(c, f.id), ships: fresh.length ? fresh : all, joins: !f.step || !fresh.length };
-    f.step++; // (a tweak has left it no ship of that size)
-  }
-  return null;
+  const next = nextStep(c, f);
+  if (!next || !hasReached(f, next) || (next.home && !holdsHome(c, f))) return null;
+  const fresh = next.ships.filter((s) => !c.state.blueprints.includes(s.id));
+  return { faction: factionCard(c, f.id), ships: fresh.length ? fresh : next.ships, joins: !f.step || !fresh.length };
 }
 
 /** The first ship there is to choose now. */
@@ -90,7 +94,7 @@ export function shipPick(c: Campaign): ShipPick | null {
 
 function share(c: Campaign, f: FactionState, ship: ShipConfig, joins: boolean): Outcome {
   const isNew = !c.state.blueprints.includes(ship.id);
-  f.step++;
+  f.step = nextStep(c, f)!.nth + 1;
   if (isNew) c.learnFrom(ship.id);
   if (joins) c.state.fleet.push({ id: ship.id, crew: c.builtOf(ship.id).crew });
   return { ...nothing(), blueprints: isNew ? [ship.id] : [], ...(joins ? { joined: [ship.id] } : {}) };
@@ -115,6 +119,7 @@ export function pickShip(c: Campaign, id: string): Outcome | null {
 function trust(c: Campaign, f: FactionState | undefined, by: number): Outcome | null {
   if (!f || !by) return null;
   const was = f.trust;
+  if (by < 0) f.most = Math.max(was, f.most ?? 0);
   f.trust = Math.max(0, was + by);
   return both(f.trust === was ? null : { ...nothing(), trust: [{ name: factionCard(c, f.id).name, by: f.trust - was, now: f.trust }] }, by > 0 ? takeSteps(c, f) : null);
 }
@@ -139,4 +144,4 @@ export const lostHome = (c: Campaign, place: Place): Outcome | null => (isHome(c
 
 /** Are these factions that a campaign with these rules could have? May throw if they are nothing like factions. */
 export const factionsFit = (all: readonly FactionState[], { factions: { list } }: CampaignConfig, { count, onMap }: { count: (n: unknown) => boolean; onMap: (h: Hex) => boolean }): boolean =>
-  new Set(all.map((f) => f.id)).size === all.length && all.every((f) => list.some((one) => one.id === f.id) && onMap(f.home) && Number.isFinite(f.trust) && f.trust >= 0 && count(f.step) && f.step <= SIZES.length && [undefined, true].includes(f.freed));
+  new Set(all.map((f) => f.id)).size === all.length && all.every((f) => list.some((one) => one.id === f.id) && onMap(f.home) && Number.isFinite(f.trust) && f.trust >= 0 && (f.most === undefined || (Number.isFinite(f.most) && f.most >= 0)) && count(f.step) && f.step <= SIZES.length && [undefined, true].includes(f.freed));

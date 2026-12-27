@@ -7,6 +7,7 @@
 
 import { useEffect, useRef } from 'react';
 import type { ComponentProps, CSSProperties, MouseEvent, PointerEvent as ReactPointerEvent, ReactNode, Ref, TouchEvent as ReactTouchEvent } from 'react';
+import { keyLabel } from './key-letters.ts';
 import type { Color } from './types.ts';
 import type { Spot } from './framing.ts';
 import type { Game } from './main.ts';
@@ -216,6 +217,9 @@ export function useKeysTakeFocus(codes: readonly (string | undefined)[]): void {
     return () => window.removeEventListener('keydown', onKey);
   }, [all]);
 }
+
+/** What a key is called, in a line of text. (A lone ' or ; is easy to miss, so signs have a box.) */
+export const Key = ({ code }: { code: string }) => { const name = keyLabel(code); return <b className={cx(/^[!-/:-@[-`]$/.test(name) && 'rounded-sm border border-edge px-1')}>{name}</b>; };
 
 /** One half of a two-button switch (Duel / Team battle, Human / Computer): lit up in --pc while pressed. */
 export function SwitchButton({ pressed, className, ...props }: ComponentProps<'button'> & { pressed: boolean }) {

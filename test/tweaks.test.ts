@@ -958,12 +958,23 @@ test('migration 44: tweaked places of the campaign get the relay stations, which
   assert.deepEqual(migrated([{ ...relay, count: 1 }, ...before]).places, [{ ...relay, count: 1 }, ...before]);
 });
 
-test('migration 45: the colonies in tweaked places of the campaign are homeworlds, and there are three, unless the player has set another number', async () => {
+test('migration 45: the rebels keep the first of their tweaked colours, and their world says that they come one at a time', async () => {
+  const migrated = (render: { [key: string]: Json }) => migrateTweaks({ 'config/game.json': { render } }, 44).files;
+  assert.deepEqual(migrated({ rebelColors: ['#112233', '#445566'], maxZoom: 2 }), { 'config/game.json': { render: { rebelColor: '#112233', maxZoom: 2 } } });
+  assert.deepEqual(migrated({ maxZoom: 2 }), { 'config/game.json': { render: { maxZoom: 2 } } });
+  const file = 'config/campaign.json', { places } = (await loadConfig(fsRead)).campaign, world = places.find((p) => p.lastBattle?.rebels)!, told = (description: string) => migrateTweaks({ [file]: { places: [{ ...world, description }] as unknown as Json[] } }, 44).files;
+  assert.deepEqual(told('This world never gave in. Free it, and three rebel ships fight on your side against the flagship.'), { [file]: { places: [world] } });
+  assert.deepEqual(told('Mine'), { [file]: { places: [{ ...world, description: 'Mine' }] } }, 'words of the player\'s own stay');
+});
+
+test('migration 46: the colonies in tweaked places of the campaign are homeworlds, and there are three, unless the player has set another number', async () => {
   const file = 'config/campaign.json', { places } = (await loadConfig(fsRead)).campaign, colony = places.find((p) => p.id === 'colony')!, { homeworld: _, ...plain } = colony;
-  const migrated = (list: object[]) => migrateTweaks({ [file]: { places: list as Json[] } }, 44).files[file] as unknown as { places: typeof places };
+  const migrated = (list: object[]) => migrateTweaks({ [file]: { places: list as Json[] } }, 45).files[file] as unknown as { places: typeof places };
   const before = { ...plain, count: 2, description: colony.description.replace('A world', 'A colony') };
   assert.notEqual(before.description, colony.description);
   assert.deepEqual(migrated(places.map((p) => (p === colony ? before : p))).places, places);
+  const nest = places.find((p) => p.id === 'nest')!;
+  assert.deepEqual(migrated([{ ...nest, names: ['The Brood', 'Mother of Spores'] }]).places, [nest], 'the nest makes way for the faction of that name');
   const own = { ...before, count: 5, description: 'Mine.' };
   assert.deepEqual(migrated([own]).places, [{ ...own, homeworld: true }]);
   assert.deepEqual(migrated([{ ...colony, homeworld: false }]).places, [{ ...colony, homeworld: false }]);

@@ -419,11 +419,15 @@ test('by keyboard on the map, a button that goes leaves the focus somewhere usef
     await expect(at(opener)).toBeFocused();
   }
   // So does choosing a ship from a faction, to "Build ships" as there is no other to choose. (A click as the list comes up isn't for what is in it.)
+  await page.evaluate(() => { performance.now = () => 1e9; }); // (no time passes)
   await at('map-pick').press('Enter');
-  await page.waitForTimeout(450);
+  await page.locator('[id^="pick-"]').first().press('Enter');
+  await expect(at('map-pick-later')).toBeVisible();
+  await page.evaluate(() => { performance.now = () => 1e9 + 450; });
   await page.locator('[id^="pick-"]').first().press('Enter');
   await expect(at('map-build')).toBeFocused();
   await expect(at('map-news')).toHaveText(/You can now build the /);
+  await page.evaluate(() => { delete (performance as Partial<Performance>).now; }); // (the browser's own is back)
   // Picking an improvement goes back too, and to "Build ships" with nothing left to choose. A step on the way stays in the list.
   await change((g) => { g.campaign.run!.state.offers = [['engine', 'gyros', 'mass'], ['engine', 'gyros', 'mass']]; });
   await at('map-improve').press('Enter');
@@ -660,6 +664,22 @@ test('the map shows its ships and places, and fits beside its panel on a compute
   };
   await expect.poll(() => dots(true), { timeout: 30_000 }).toBeGreaterThan(90);
   await expect.poll(() => dots(false), { timeout: 30_000 }).toBeLessThan(60);
+
+  // A faction's space has its colour, as far as it is uncovered.
+  await page.evaluate(() => {
+    const g = window.kirbyMelee, { state, rules: { map: { width } } } = g.campaign.run!;
+    state.factions = [{ id: 'brood', home: { row: 8, col: 6 }, trust: 0, step: 0 }];
+    state.seen.push(8 * width + 7);
+    g.render();
+  });
+  /** How much more green than red there is in the middle of a hex. */
+  const green = (h: { row: number; col: number }) => spot(page, h).then((at) => page.evaluate(([x, y]) => {
+    const canvas = document.querySelector<HTMLCanvasElement>('#map')!, box = canvas.getBoundingClientRect(), k = canvas.width / box.width;
+    const [r, g] = canvas.getContext('2d')!.getImageData((x - box.left) * k, (y - box.top) * k, 1, 1).data;
+    return g - r;
+  }, [at.x, at.y] as const));
+  await expect.poll(async () => { await tick(page, 8); return green({ row: 8, col: 7 }); }, { timeout: 30_000 }).toBeGreaterThan(20);
+  expect(await green({ row: 8, col: 5 })).toBeLessThan(10);
 
   // A research station has a picture.
   await page.evaluate(() => { const g = window.kirbyMelee, { state, rules: { map: { width } } } = g.campaign.run!; state.places = [{ ...state.places[0], kind: 'station', name: '', row: 8, col: 4, goal: undefined, guards: [[]] }]; state.seen.push(8 * width + 4); g.render(); });

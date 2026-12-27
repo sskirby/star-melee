@@ -534,7 +534,7 @@ The rules of the fight and how the arena looks. Units: distance in arena units, 
 | `render.teamColors` | The colours of the players in a melee of two teams, used wherever playerColors are in other fights. The orange team's rings are diamonds, too. |
 | `render.teamColors.blue` | The blue team's colours, one per player. |
 | `render.teamColors.orange` | The orange team's colours, one per player. |
-| `render.rebelColors` | The colours of the rebels who join in the campaign's last battle, one for each phase of it. |
+| `render.rebelColor` | The colour of the rebels who join in the campaign's last battle. |
 | `render.showPlayerRings` | The coloured ring under each ship that shows whose it is. In a campaign battle that you fly, your own ship has a bright one besides, and the others' are dimmed. |
 | `render.startHighlightSeconds` | At the start of each duel the player ring starts wide and closes in onto the ship, trailing fading copies of itself, so players can find their ships: how many seconds that takes (0 turns it off). Only ships that people fly have it, not the computer's. In a campaign battle it plays during the countdown. Needs showPlayerRings. |
 | `render.camera` | How the camera follows the fight. In a meteor shower, rocks that have crossed the arena leave where no camera sees them, so this can change those fights. |
@@ -588,7 +588,7 @@ The keyboard keys a player has until they pick others on the Settings page's Key
 | `mute` | Turn sound off and on. Key codes are KeyboardEvent.code values, like "KeyW", "ArrowUp" or "Period" (https://developer.mozilla.org/docs/Web/API/UI_Events/Keyboard_event_code_values). |
 | `mode` | In the menu: switch between a single duel and a team battle. Key codes are KeyboardEvent.code values, like "KeyW", "ArrowUp" or "Period" (https://developer.mozilla.org/docs/Web/API/UI_Events/Keyboard_event_code_values). |
 | `replay` | On the result screen: watch the end of the fight again. Key codes are KeyboardEvent.code values, like "KeyW", "ArrowUp" or "Period" (https://developer.mozilla.org/docs/Web/API/UI_Events/Keyboard_event_code_values). |
-| `ark` | In a battle of the campaign: call the ark for help, and then 1, 2 or 3 for which. Key codes are KeyboardEvent.code values, like "KeyW", "ArrowUp" or "Period" (https://developer.mozilla.org/docs/Web/API/UI_Events/Keyboard_event_code_values). |
+| `ark` | In a battle of the campaign: call the ark for help, and then 1, 2 or 3 for which (4, 5 or 6 if one of those has another use). Key codes are KeyboardEvent.code values, like "KeyW", "ArrowUp" or "Period" (https://developer.mozilla.org/docs/Web/API/UI_Events/Keyboard_event_code_values). |
 | `retreat` | In a battle of the campaign: held for a second, a gate opens some way off for your ships to leave it through (campaign.json `retreat`). Key codes are KeyboardEvent.code values, like "KeyW", "ArrowUp" or "Period" (https://developer.mozilla.org/docs/Web/API/UI_Events/Keyboard_event_code_values). |
 | `settings` | On every screen but a fight: open the Settings page, and close it again. Key codes are KeyboardEvent.code values, like "KeyW", "ArrowUp" or "Period" (https://developer.mozilla.org/docs/Web/API/UI_Events/Keyboard_event_code_values). |
 
@@ -1009,7 +1009,7 @@ The campaign: an ark ship explores a map of hexes turn by turn, takes places fro
 | `quests.list[].failed` | What the player reads if the time is up or the battle is lost. |
 | `dominion` | The ships the Dominion flies. |
 | `factions` | Those whose space the galaxy is. Each new map draws as many of them as it has homeworlds (places[].homeworld), and what the ark does in their space earns their trust. At three steps of it they share a ship: the player picks one of theirs of that size, and can build it from then on. The first one also joins the fleet. |
-| `factions.reach` | How many hexes around its homeworld are a faction's space. Where two are as near, it belongs to the nearer world. |
+| `factions.reach` | How many hexes around its homeworld are a faction's space. Where that is so for two, it belongs to the nearer world, and if they are as near, to the one that is further left on the map. |
 | `factions.apart` | How many hexes there are between two homeworlds at least, if there is room. |
 | `factions.steps` | How much trust each step takes. |
 | `factions.steps.small` | For a small ship. |
@@ -1186,8 +1186,8 @@ The campaign: an ark ship explores a map of hexes turn by turn, takes places fro
 | `places[].lastBattle` | What else is different in the battle against the flagship while you hold the place. |
 | `places[].lastBattle.fewerEscorts` | So many of its escorts stay away. |
 | `places[].lastBattle.noShield` | Its shield doesn't come back when it is badly damaged. |
-| `places[].lastBattle.rebels` | Three rebel ships fight on your side, one from each phase of the battle on. Those that are destroyed are gone for good. |
-| `places[].lastBattle.rebels.score` | [min, max] balance score of each. They are three different ships of others than the Dominion, if there are as many. |
+| `places[].lastBattle.rebels` | Two rebel ships fight on your side, one at a time: the second comes when the first is destroyed. Those that are destroyed are gone for good. |
+| `places[].lastBattle.rebels.score` | [min, max] balance score of each. They are two different ships of others than the Dominion, if there are as many. |
 | `places[].lastBattle.rebels.crew` | The share of its full crew that each comes with (up to 1). |
 | `places[].lastBattle.rebels.skill` | How well computers fly them: "easy", "normal" or "hard". |
 
