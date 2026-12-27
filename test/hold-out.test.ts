@@ -15,7 +15,7 @@ import { damageShip } from '../src/sim/damage.ts';
 import { battleTheme } from '../src/terrain.ts';
 import type { CampaignConfig, CampaignGuards } from '../src/types.ts';
 import { byId, calm, run, weightless, seated } from './arena.ts';
-import { openGame } from './bare-game.ts';
+import { openGame, type BareGame } from './bare-game.ts';
 import { worldOf } from './campaign-player.ts';
 import { readJson, wellEquipped } from './helpers.ts';
 
@@ -62,17 +62,49 @@ test('beating one early brings none of the others early, and a ship that is left
   }
 });
 
-test('once the time is up the enemies who are left fly off, and it is won', () => {
+/** A moment before the time is up. */
+function lastMoments(): World {
   const w = battle();
   run(w, 9.8);
+  return w;
+}
+/** The time has just run out. */
+function timeUp(): World {
+  const w = lastMoments();
   w.drainEvents();
-  assert.deepEqual([w.held, w.ships.map((s) => s.alive)], [false, [true, true, true, true]]);
   run(w, 0.4);
-  assert.deepEqual([w.held, w.ships.map((s) => s.alive), w.ships.map((s) => !!s.left)], [true, [true, true, false, false], [false, false, true, true]]);
-  assert.equal(w.gates.length, 2, 'each through a gate that closes behind it');
-  assert.deepEqual(w.drainEvents().flatMap((e) => (e.type === 'gate' ? [e.player] : [])), [2, 3], 'which can be heard');
+  return w;
+}
+/** And the fight's last moments are over. */
+function heldOut(): World {
+  const w = timeUp();
   end(w);
+  return w;
+}
+
+test('until the time is up everybody is still fighting', () => {
+  const w = lastMoments();
+  assert.deepEqual([w.held, w.ships.map((s) => s.alive)], [false, [true, true, true, true]]);
+});
+
+test('once the time is up the enemies who are left fly off', () => {
+  const w = timeUp();
+  assert.deepEqual([w.held, w.ships.map((s) => s.alive), w.ships.map((s) => !!s.left)], [true, [true, true, false, false], [false, false, true, true]]);
+});
+
+test('each enemy who flies off goes through a gate, which can be heard', () => {
+  const w = timeUp();
+  assert.equal(w.gates.length, 2, 'each through a gate that closes behind it');
+  assert.deepEqual(w.drainEvents().flatMap((e) => (e.type === 'gate' ? [e.player] : [])), [2, 3]);
+});
+
+test('a battle that lasted until the time was up is won', () => {
+  const w = heldOut();
   assert.deepEqual([w.over, w.winner], [true, 0]);
+});
+
+test('enemies who flew off don\'t come back, and don\'t count as beaten', () => {
+  const w = heldOut();
   assert.equal(w.ships.filter((s) => s.alive).length, 2, 'and nobody comes back');
   assert.ok(crewLeft(w, 1).every((n) => n > 0), 'they weren\'t beaten');
 });
@@ -211,16 +243,45 @@ test('at a station the ships come one after the other, and the clock is for the 
   assert.equal(holdText(w), `Hold out: ${holdOut!.seconds} s`);
 });
 
-test('a battle that is held is won, and only the ships that were beaten give a scan', () => {
-  const c = there([C.id, B.id]), [option] = station.options, { guards } = option;
-  assert.match(optionText(c, c.state.places[0], option, 0), /2 ships to hold off for 60 seconds, or beat$/);
-  assert.match(optionText(c, c.state.places[0], { ...option, guards: { ...guards!, holdOut: { ...holdOut!, toTheEnd: true } } }, 0), /2 ships to hold off for 60 seconds$/);
+/** What the choice to fight at the station is said to be, when the enemies are these. */
+function fightSays(over: Partial<CampaignGuards> = {}): string {
+  const c = there([C.id, B.id]), [option] = station.options;
+  return optionText(c, c.state.places[0], { ...option, guards: { ...option.guards!, ...over } }, 0);
+}
+/** The station's battle was held, with one of the two enemies beaten. */
+function heldStation() {
+  const c = there([C.id, B.id]);
   c.act(0);
-  const came = c.settle([c.state.fleet.map((s) => s.crew), [0, B.crew]], 2, true);
-  assert.deepEqual(came.scanned?.map((s) => s.id), [C.id]);
-  assert.equal(c.choices.length > 0, true, 'the scientists are aboard');
-  assert.ok(c.state.fleet.every((s, i) => (s.wins ?? 0) === (i < 2 ? 1 : 0)), 'and it counts towards an ace');
-  assert.equal(c.state.places.length, 0, 'and the station is empty');
+  return { c, came: c.settle([c.state.fleet.map((s) => s.crew), [0, B.crew]], 2, true) };
+}
+
+test('the choice says that the ships can be held off for the time, or beaten', () => {
+  const says = fightSays();
+  assert.ok(says.endsWith('2 ships to hold off for 60 seconds, or beat'), says);
+});
+
+test('where the fight goes to the end, the choice says only that the ships are to be held off', () => {
+  const says = fightSays({ holdOut: { ...holdOut!, toTheEnd: true } });
+  assert.ok(says.endsWith('2 ships to hold off for 60 seconds'), says);
+});
+
+test('after holding out, only the enemy ships that were beaten give a scan', () => {
+  assert.deepEqual(heldStation().came.scanned?.map((s) => s.id), [C.id]);
+});
+
+test('holding out wins what the station has, and empties it', () => {
+  const { c } = heldStation();
+  assert.ok(c.choices.length > 0, 'the scientists are aboard');
+  assert.equal(c.state.places.length, 0);
+});
+
+test('a battle that was held counts towards an ace for those who flew', () => {
+  const { c } = heldStation();
+  assert.ok(c.state.fleet.every((s, i) => (s.wins ?? 0) === (i < 2 ? 1 : 0)));
+});
+
+test('the result says whether you held out or beat them all', () => {
+  const { c } = heldStation();
   assert.equal(battleResult(c, 'won', true).title, 'You held out');
   assert.equal(battleResult(c, 'won').title, 'Battle won');
 });
@@ -250,6 +311,10 @@ test('Shower season is won by a ship that is still there when the time is up, an
 
 // ---------------------------------------------------------------- on the screen
 
+/** The ships that the result strikes out. */
+const struckOut = (p: BareGame) => [...p.html('id="over"').matchAll(/lost line-through[^>]*>([^<]+)/g)].map((m) => m[1]);
+
+// (One test for the clock and the result, as the fight takes seconds.)
 test('the clock counts down over the fight, and the result strikes out only the ships that were beaten', async () => {
   const p = await openGame();
   p.game.setMode('campaign');
@@ -271,8 +336,8 @@ test('the clock counts down over the fight, and the result strikes out only the 
   world!.ships[first].invuln = 0;
   damageShip(world!, world!.ships[first], 999);
   safely(() => p.shows('over'));
-  assert.match(p.html('id="over"'), /You held out/);
-  assert.deepEqual([...p.html('id="over"').matchAll(/lost line-through[^>]*>([^<]+)/g)].map((m) => m[1]), [A.name]);
+  p.assertSays('over', 'You held out');
+  assert.deepEqual(struckOut(p), [A.name]);
 });
 
 /** The real game in the battle of Shower season, with this many ships of the Dominion. */
@@ -305,6 +370,7 @@ test('a ship that never came is not struck out', async () => {
   assert.equal(p.html('id="over"').match(/lost line-through/g)?.length, 3);
 });
 
+// (One test, as getting to the replay takes seconds.)
 test('the clock is there in the fight alone, not over a pause or a replay', async () => {
   const { p, world, safely } = await shower(1);
   p.tick(1);

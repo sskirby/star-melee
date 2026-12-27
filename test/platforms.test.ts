@@ -49,14 +49,30 @@ test('platforms are spread round the planet and circle it at their height', () =
   assert.ok(Math.abs(w.arena.distance(p, w.centralBody) - out) < 1e-6);
 });
 
-test('a platform draws its line for a while before it fires, and then rests', () => {
+/** A platform and the ship it aims at, the moment after it has fired. */
+function justFired() {
+  const one = guarded(), { w } = one;
+  events(w, shipped.aimSeconds + 0.1);
+  return one;
+}
+
+test('a platform draws its line for a while before it fires', () => {
   const { w, s, p } = guarded(), crew = s.crew;
   events(w, shipped.aimSeconds - 0.1);
   assert.ok(p.aim > 0);
   assert.equal(s.crew, crew, 'only a warning yet');
+});
+
+test('a platform fires once it has aimed', () => {
+  const { w, s, p } = guarded(), crew = s.crew;
+  events(w, shipped.aimSeconds - 0.1);
   events(w, 0.2);
   assert.equal(s.crew, crew - shipped.damage);
   assert.equal(p.aim, 0);
+});
+
+test('a platform rests after it has fired, and then aims again', () => {
+  const { w, p } = justFired();
   events(w, shipped.restSeconds - 0.3);
   assert.equal(p.aim, 0, 'it rests');
   events(w, 0.5);
@@ -218,38 +234,68 @@ test('a fight is won while platforms are left, and they stand down', () => {
   assert.equal(s.crew, s.cfg.crew);
 });
 
-test('a ship bounces off a platform, which stays on its way; only an enemy\'s ram hurts it', () => {
-  for (const [id, side, hurts] of [['chrome_raider', 0, false], ['basilica_dreadnought', 0, true], ['basilica_dreadnought', 1, false]] as const) {
-    const { w, p } = guarded({ a: byId(id), b: byId(id), spec: { damage: 0 } }), s = w.ships[side], { x, y } = p, keys = id === 'chrome_raider' ? {} : { primary: true, secondary: true };
-    Object.assign(s, { x: p.x + 100, y: p.y, vx: -300, angle: radians(Math.PI), energy: s.cfg.energy.max });
-    w.ships[1 - side].x = -1500;
-    run(w, 0.6, side ? [{}, keys] : [keys]);
+/** A ship flown into a platform that does no damage of its own, and the platform and where that was. */
+function flownInto(id: string, side: number) {
+  const { w, p } = guarded({ a: byId(id), b: byId(id), spec: { damage: 0 } }), s = w.ships[side], { x, y } = p, keys = id === 'chrome_raider' ? {} : { primary: true, secondary: true };
+  Object.assign(s, { x: p.x + 100, y: p.y, vx: -300, angle: radians(Math.PI), energy: s.cfg.energy.max });
+  w.ships[1 - side].x = -1500;
+  run(w, 0.6, side ? [{}, keys] : [keys]);
+  return { w, s, p, was: [x, y] };
+}
+const RAMS = [['chrome_raider', 0, false], ['basilica_dreadnought', 0, true], ['basilica_dreadnought', 1, false]] as const;
+
+test('a ship bounces off a platform, which stays on its way', () => {
+  for (const [id, side] of RAMS) {
+    const { w, s, p, was } = flownInto(id, side);
     assert.ok(w.arena.distance(s, p) >= s.r + p.r - 1, `${id} is not inside it`);
-    assert.deepEqual([p.x, p.y], [x, y]);
+    assert.deepEqual([p.x, p.y], was);
+  }
+});
+
+test('only an enemy\'s ram hurts a platform', () => {
+  for (const [id, side, hurts] of RAMS) {
+    const { p } = flownInto(id, side);
     assert.equal(p.hp < p.maxHp, hurts, `${id} of side ${side}`);
   }
 });
 
-test('a hard bump costs a ship crew but not the platform, whatever its side, and rocks and drones bounce off', () => {
-  for (const i of [0, 1]) {
-    const { w, p } = guarded({ a: byId('basilica_dreadnought'), b: byId('basilica_dreadnought'), spec: { damage: 0 } }), s = w.ships[i];
-    s.x = p.x + 100; s.y = p.y; s.vx = -600;
-    run(w, 0.3);
+/** A ship of this seat flown hard into a platform that does no damage of its own. */
+function bumpedHard(seat: number) {
+  const { w, p } = guarded({ a: byId('basilica_dreadnought'), b: byId('basilica_dreadnought'), spec: { damage: 0 } }), s = w.ships[seat];
+  s.x = p.x + 100; s.y = p.y; s.vx = -600;
+  run(w, 0.3);
+  return { s, p };
+}
+/** A platform that does no damage, with one rock in the world. */
+function platformAndRock() {
+  const w = new World({ ...weightless, asteroids: { ...weightless.asteroids, count: [1, 1] } }, [byId('red_marlin'), byId('chrome_raider')], { seed: 2, platforms: { side: 1, count: 1, spec: { ...shipped, orbitSpeed: degrees(0), damage: 0 } } }), [p] = w.platforms, [rock] = w.asteroids;
+  return { w, p, rock };
+}
+
+test('a hard bump against a platform costs a ship of either side crew, but not the platform', () => {
+  for (const seat of [0, 1]) {
+    const { s, p } = bumpedHard(seat);
     assert.ok(s.crew < s.cfg.crew);
     assert.equal(p.hp, p.maxHp);
   }
-  const w = new World({ ...weightless, asteroids: { ...weightless.asteroids, count: [1, 1] } }, [byId('red_marlin'), byId('chrome_raider')], { seed: 2, platforms: { side: 1, count: 1, spec: { ...shipped, orbitSpeed: degrees(0), damage: 0 } } }), [p] = w.platforms, [rock] = w.asteroids;
+});
+
+test('a rock bounces off a platform', () => {
+  const { w, p, rock } = platformAndRock();
   Object.assign(rock, { x: p.x + 150, y: p.y, vx: -200, vy: 0 });
   run(w, 1);
-  assert.ok(rock.vx > 0, 'a rock');
-  const [s] = w.ships;
+  assert.ok(rock.vx > 0);
+});
+
+test('a drone bounces off a platform, and does it no harm', () => {
+  const { w, p, rock } = platformAndRock(), [s] = w.ships;
   w.useAbility(s, (['primary', 'secondary'] as const).find((slot) => s.cfg[slot]!.type === 'summon')!);
   const [drone] = w.drones;
   assert.ok(drone);
   rock.x = -2000;
   Object.assign(drone, { x: p.x + 60, y: p.y, vx: -200, vy: 0 });
   w.step([{}]);
-  assert.ok(w.arena.distance(drone, p) >= drone.r + p.r - 1 && drone.vx > 0, 'a drone');
+  assert.ok(w.arena.distance(drone, p) >= drone.r + p.r - 1 && drone.vx > 0);
   assert.equal(p.hp, p.maxHp);
 });
 
@@ -355,28 +401,57 @@ test('no gate opens on a platform', () => {
   assert.deepEqual(close, []);
 });
 
-test('battles for the Dominion\'s worlds that weaken the flagship have platforms on its side, and others have none', () => {
-  let planets = 0;
-  for (const kind of campaign.places) kind.options.forEach((o, option) => {
-    if (!o.guards) return;
+/** Every battle that the campaign has for a place of the Dominion's: the campaign as the fight begins, the choice that led to it, and its world. */
+function* everyGuardedBattle() {
+  for (const kind of campaign.places) for (const [option, o] of kind.options.entries()) {
+    if (!o.guards) continue;
     const c = Campaign.start({ ...campaign, map: { ...campaign.map, worlds: 9 } }, ships, 3, upgrades), at = c.state.places.findIndex((p) => p.kind === kind.id);
-    if (at < 0) return;
+    if (at < 0) continue;
     const { row, col } = c.state.places[at];
     Object.assign(c.state, { ark: { row, col } });
     c.state.places[at].visited = true;
     c.uncover(c.state.ark);
     c.act(option);
-    if (!c.battle) return;
-    const w = worldOf(game, c.battle);
-    assert.equal(w.platforms.length, o.guards.platforms ?? 0, kind.id);
+    if (c.battle) yield { c, at, option, kind, platforms: o.guards.platforms, w: worldOf(game, c.battle) };
+  }
+}
+function guardedBattles() {
+  const all = [...everyGuardedBattle()];
+  assert.ok(all.length >= 5, `${all.length} battles`);
+  return all;
+}
+const defenses = (c: Campaign, find: Parameters<typeof hexInfo>[2]) => hexInfo(c, c.state.ark, find).facts?.find(([name]) => name === 'Defenses');
+
+test('battles for the Dominion\'s worlds that weaken the flagship have platforms on its side, and others have none', () => {
+  let planets = 0;
+  for (const { kind, platforms, w } of guardedBattles()) {
+    assert.equal(w.platforms.length, platforms ?? 0, kind.id);
     assert.ok(w.platforms.every((p) => p.side === 1));
-    if (o.guards.platforms) { planets++; assert.equal(kind.look, 'planet'); }
-    if (kind.look === 'planet') assert.equal(battleTheme(game, 'normal', c.battle.seed, c.battle.setting)!.centralBody!.kind ?? 'planet', c.setting.body ?? 'planet', 'round a planet, unless there is a star or a black hole beside it');
-    const told = hexInfo(c, c.state.ark, (id) => ships.find((s) => s.id === id)).facts?.find(([name]) => name === 'Defenses')?.[1];
-    assert.equal(told, o.guards.platforms ? '2 beam platforms. They aim before they fire: get out of the line.' : undefined);
+    if (platforms) { planets++; assert.equal(kind.look, 'planet'); }
+  }
+  assert.equal(planets, 5);
+});
+
+test('a battle for one of the Dominion\'s planets is fought round a planet, unless there is a star or a black hole beside it', () => {
+  let seen = 0;
+  for (const { c, kind } of guardedBattles()) {
+    if (kind.look !== 'planet') continue;
+    seen++;
+    assert.equal(battleTheme(game, 'normal', c.battle!.seed, c.battle!.setting)!.centralBody!.kind ?? 'planet', c.setting.body ?? 'planet');
+  }
+  assert.ok(seen);
+});
+
+test('the panel tells of a place\'s platforms while its guards are there', () => {
+  for (const { c, platforms } of guardedBattles()) {
+    assert.equal(defenses(c, (id) => ships.find((s) => s.id === id))?.[1], platforms ? '2 beam platforms. They aim before they fire: get out of the line.' : undefined);
+  }
+});
+
+test('the panel tells of no platforms once nobody is left who fires them', () => {
+  for (const { c, at, option } of guardedBattles()) {
     c.state.battle = null;
     c.state.places[at].guards[option] = [];
-    assert.equal(hexInfo(c, c.state.ark, () => undefined).facts?.some(([name]) => name === 'Defenses'), false, 'nobody is left who fires them');
-  });
-  assert.equal(planets, 5);
+    assert.equal(defenses(c, () => undefined), undefined);
+  }
 });

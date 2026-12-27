@@ -51,22 +51,54 @@ test('the distance between hexes is the number of steps between neighbours', () 
 
 /** Does this kind of shipped place weaken the flagship? */
 const weakens = (id: string) => { const { weakens, lastBattle } = shipped.places.find((k) => k.id === id)!; return !!weakens || !!lastBattle; };
-test('every map has all the places, each on a hex of its own, apart and as far along as they should be', () => {
-  for (let seed = 0; seed < 100; seed++) {
-    const { state } = Campaign.start(shipped, ships, seed), spots = [state.ark, state.flagship, ...state.places];
-    assert.equal(new Set(state.places.map((p) => p.kind).filter((id) => shipped.places.find((k) => k.id === id)!.rare)).size, shipped.map.rare);
-    assert.equal(new Set(state.places.filter((p) => weakens(p.kind)).map((p) => p.kind)).size, shipped.map.worlds);
+let shippedMaps: CampaignState[] | undefined;
+/** A hundred maps of the shipped campaign. They take about a second to deal out, so the tests of them share them. */
+const maps = () => (shippedMaps ??= Array.from({ length: 100 }, (_, seed) => Campaign.start(shipped, ships, seed).state));
+const kindOf = (id: string) => shipped.places.find((k) => k.id === id)!;
+
+test('every map has so many rare places, and so many worlds that weaken the flagship', () => {
+  for (const [seed, state] of maps().entries()) {
+    assert.equal(new Set(state.places.map((p) => p.kind).filter((id) => kindOf(id).rare)).size, shipped.map.rare, `seed ${seed}`);
+    assert.equal(new Set(state.places.filter((p) => weakens(p.kind)).map((p) => p.kind)).size, shipped.map.worlds, `seed ${seed}`);
+  }
+});
+
+test('every map has all the places of its kinds, with names that are used once while they last', () => {
+  for (const [seed, state] of maps().entries()) {
     for (const kind of shipped.places.filter((k) => !(k.rare || weakens(k.id)) || state.places.some((p) => p.kind === k.id))) {
       const mine = state.places.filter((p) => p.kind === kind.id);
       assert.equal(mine.length, kind.count, `${kind.id}, seed ${seed}`);
       assert.equal(new Set(mine.map((p) => p.name)).size, Math.min(kind.count, kind.names.length), 'names are used once');
-      for (const p of mine) {
-        const from = hexDistance(p, state.ark), along = from / (from + hexDistance(p, state.flagship));
-        assert.ok(along >= kind.where[0] && along <= kind.where[1], `${p.name} is ${along} of the way, seed ${seed}`);
-        assert.ok(p.row >= 0 && p.row < shipped.map.height && p.col >= 0 && p.col < shipped.map.width);
-        p.guards.forEach((ids, i) => ids.forEach((id) => assert.ok((kind.options[i].guards!.from ?? shipped.dominion).includes(id), id)));
-      }
     }
+  }
+});
+
+test('every place is on the map, as far along the way as its kind should be', () => {
+  for (const [seed, state] of maps().entries()) {
+    for (const p of state.places) {
+      const kind = kindOf(p.kind), from = hexDistance(p, state.ark), along = from / (from + hexDistance(p, state.flagship));
+      assert.ok(along >= kind.where[0] && along <= kind.where[1], `${p.name} is ${along} of the way, seed ${seed}`);
+      assert.ok(p.row >= 0 && p.row < shipped.map.height && p.col >= 0 && p.col < shipped.map.width);
+    }
+  }
+});
+
+test('a place is guarded only by ships that may guard it', () => {
+  let guards = 0;
+  for (const state of maps()) {
+    for (const p of state.places) {
+      p.guards.forEach((ids, i) => ids.forEach((id) => {
+        assert.ok((kindOf(p.kind).options[i].guards!.from ?? shipped.dominion).includes(id), id);
+        guards++;
+      }));
+    }
+  }
+  assert.ok(guards > 0, 'some places are guarded');
+});
+
+test('the places, the ark and the flagship are all apart', () => {
+  for (const [seed, state] of maps().entries()) {
+    const spots = [state.ark, state.flagship, ...state.places];
     spots.forEach((a, i) => spots.slice(0, i).forEach((b) => assert.ok(hexDistance(a, b) >= shipped.map.spacing, `seed ${seed}`)));
   }
 });
@@ -87,22 +119,68 @@ test('there are more guards near the flagship', () => {
   assert.deepEqual(state.places.map((p) => p.guards[0].length), [1, 3]);
 });
 
-test('the ark moves two hexes a turn, uncovers what is near and notices what is further', () => {
+/** A new campaign with its one place six hexes to the right of the ark, not yet noticed. `at` is so many hexes to the right of where the ark began. */
+function sixOff() {
   const c = Campaign.start(rules(), ships, 1), { ark } = c.state, at = (cols: number) => ({ row: ark.row, col: ark.col + cols });
   const [spot] = c.state.places;
   Object.assign(spot, at(6));
   c.state.noticed = [];
+  return { c, at, spot };
+}
+/** The ark has moved one hex toward it. */
+function oneHexOn() {
+  const s = sixOff();
+  assert.ok(s.c.move(s.at(1)));
+  return s;
+}
+/** And another. */
+function twoHexesOn() {
+  const s = oneHexOn();
+  assert.ok(s.c.move(s.at(2)));
+  return s;
+}
+
+test('the ark sees two hexes around it, and no further', () => {
+  const { c, at } = sixOff();
   assert.ok(c.isSeen(at(2)) && !c.isSeen(at(3)));
-  assert.equal(c.move(at(0)), false, 'nowhere');
-  assert.equal(c.move(at(3)), false, 'too far');
-  assert.equal(c.move({ row: ark.row, col: -1 }), false, 'off the map');
-  assert.ok(c.move(at(1)));
+});
+
+for (const [where, cols] of [['to where it is', 0], ['three hexes at once', 3]] as const) {
+  test(`the ark can't move ${where}, and loses no move over it`, () => {
+    const { c, at } = sixOff();
+    assert.deepEqual([c.move(at(cols)), c.movesLeft], [false, 2]);
+  });
+}
+
+test('the ark can\'t move off the map, and loses no move over it', () => {
+  const { c } = sixOff();
+  assert.deepEqual([c.move({ row: c.state.ark.row, col: -1 }), c.movesLeft], [false, 2]);
+});
+
+test('a move uncovers what is near where it goes', () => {
+  const { c, at } = oneHexOn();
   assert.ok(c.isSeen(at(3)));
+});
+
+test('a move notices what is further, without showing what it is', () => {
+  const { c, spot } = oneHexOn();
   assert.ok(c.isNoticed(spot) && !c.isSeen(spot), 'something is there');
+});
+
+test('after one hex the ark can go one more this turn, not two', () => {
+  const { c, at } = oneHexOn();
   assert.equal(c.movesLeft, 1);
   assert.equal(c.move(at(3)), false);
   assert.ok(c.move(at(2)));
+});
+
+test('after two hexes the ark has no move left', () => {
+  const { c } = twoHexesOn();
   assert.equal(c.movesLeft, 0);
+});
+
+test('a new turn gives the ark its two moves again', () => {
+  const { c } = twoHexesOn();
   assert.ok(c.endTurn());
   assert.equal(c.movesLeft, 2);
 });
@@ -179,26 +257,51 @@ test('a place can uncover all that lies around it, and what is there is noticed 
   for (const p of c.state.places) assert.equal(c.isNoticed(p), hexDistance(p, ark) <= 3);
 });
 
-test('a place can lower the alarm, but not below nothing, and not if nobody was beaten', () => {
-  const relay = place({ alarm: 0, options: [{ name: 'Knock it out', calms: 3, guards }] }), c = there({ places: [relay] }), { trail } = c.state;
+/** A place whose guards take 3 off the alarm when they are beaten. */
+const relay = place({ alarm: 0, options: [{ name: 'Knock it out', calms: 3, guards }] });
+/** The relay is beaten, with the alarm at 10. `trail` and `hunt` are what they were before. */
+function relayBeaten() {
+  const c = there({ places: [relay] }), { trail } = c.state;
   Object.assign(c.state, { alarm: 10, hunt: { goal: null } });
   const hunt = c.state.hunt;
   c.act(0);
-  const lost = Campaign.start(rules({ places: [relay] }), ships, 1);
-  assert.equal(optionText(lost, lost.state.places[0], relay.options[0], 0).split(',')[0], '3 off the alarm');
   const came = c.settle([c.state.fleet.map(() => 5), c.battle!.teamFleets[1].map(() => 0)]);
-  assert.deepEqual([came.calmed, c.state.alarm, c.state.trail, c.state.hunt], [3, 7, trail, hunt], 'the flagship doesn\'t go home for it, and nobody has seen the ark');
-  assert.match(outcomeText(came, () => undefined, []), /The alarm falls by 3\./);
-  const low = there({ places: [place({ options: [{ name: 'Search', calms: 3 }] })] });
-  low.state.alarm = 1.5;
-  const some = low.act(0) as Outcome;
-  assert.deepEqual([some.calmed, low.state.alarm], [2.5, 0], 'what is done there counts first');
-  const none = there({ places: [place({ alarm: 0, options: [{ name: 'Search', calms: 3 }] })] }), nobody = none.act(0) as Outcome;
-  assert.deepEqual([nobody.calmed, none.state.alarm], [undefined, 0]);
-  const away = there({ places: [place({ alarm: 0, options: [{ name: 'Stop', calms: 3, guards: { ...guards, convoy: { transports: 2 } } }] })] });
-  away.state.alarm = 5;
-  away.act(0);
-  assert.deepEqual([away.settle([[8, 12], [3]], 2, true, 0).calmed, away.state.alarm], [undefined, 5]);
+  return { c, came, trail, hunt };
+}
+
+test('an option that lowers the alarm says by how much', () => {
+  const c = Campaign.start(rules({ places: [relay] }), ships, 1);
+  assert.equal(optionText(c, c.state.places[0], relay.options[0], 0).split(',')[0], '3 off the alarm');
+});
+
+test('a place can lower the alarm, once its guards are beaten', () => {
+  const { c, came } = relayBeaten(), words = outcomeText(came, () => undefined, []);
+  assert.deepEqual([came.calmed, c.state.alarm], [3, 7]);
+  assert.ok(words.includes('The alarm falls by 3.'), words);
+});
+
+test('a lower alarm does not send the flagship home, or show where the ark is', () => {
+  const { c, trail, hunt } = relayBeaten();
+  assert.deepEqual([c.state.trail, c.state.hunt], [trail, hunt]);
+});
+
+test('the alarm does not fall below nothing, and what is done at the place raises it first', () => {
+  const c = there({ places: [place({ options: [{ name: 'Search', calms: 3 }] })] });
+  c.state.alarm = 1.5;
+  const came = c.act(0) as Outcome;
+  assert.deepEqual([came.calmed, c.state.alarm], [2.5, 0]);
+});
+
+test('with no alarm, there is none to lower', () => {
+  const c = there({ places: [place({ alarm: 0, options: [{ name: 'Search', calms: 3 }] })] }), came = c.act(0) as Outcome;
+  assert.deepEqual([came.calmed, c.state.alarm], [undefined, 0]);
+});
+
+test('the alarm does not fall where the guards were not beaten', () => {
+  const c = there({ places: [place({ alarm: 0, options: [{ name: 'Stop', calms: 3, guards: { ...guards, convoy: { transports: 2 } } }] })] });
+  c.state.alarm = 5;
+  c.act(0);
+  assert.deepEqual([c.settle([[8, 12], [3]], 2, true, 0).calmed, c.state.alarm], [undefined, 5]);
 });
 
 test('the alarm that rises a little every turn shows as what it adds up to', () => {
@@ -242,16 +345,33 @@ test('while the ark holds a place that hears them, it knows of every ship that g
 
 const guarded = (over: Partial<CampaignPlace> = {}) => place({ options: [{ name: 'Fight', guards: { ...guards, ships: [2, 2] }, gives: { metal: 7 }, holds: true }], ...over });
 
-test('a battle starts with the fleet as it is, and nothing else can be done until it is settled', () => {
+/** A battle against two guards, with the second ship of the fleet down to 5 crew. */
+function fighting() {
   const c = there({ places: [guarded()] });
   c.state.fleet[1].crew = 5;
   assert.equal(c.act(0), 'battle');
-  const { seats, teamFleets } = c.battle!;
+  return c;
+}
+
+test('a battle has the fleet on one side and the guards on the other', () => {
+  const { seats } = fighting().battle!;
   assert.deepEqual(seats.map((s) => [s.ship.id, s.side, s.skill]), [['iron_swarm', 0, 'normal'], ['chrome_raider', 0, 'normal'], ['iron_swarm', 1, 'easy'], ['iron_swarm', 1, 'easy']]);
-  assert.deepEqual(teamFleets[0].map((s) => s.aboard), [8, 5]);
+});
+
+test('a battle starts with the crew that each ship of the fleet has', () => {
+  const c = fighting();
+  assert.deepEqual(c.battle!.teamFleets[0].map((s) => s.aboard), [8, 5]);
   assert.deepEqual(worldOf(game, c.battle!).ships.map((s) => s.crew), [8, 5, 8, 8]);
+});
+
+test('nothing else can be done until a battle is settled', () => {
+  const c = fighting();
   assert.deepEqual([c.endTurn(), c.canBuild('iron_swarm'), c.fillAll(), c.movesLeft, c.act(0)], [false, false, 0, 0, null]);
-  assert.deepEqual(c.battle, c.battle, 'the same whenever it is asked for');
+});
+
+test('a battle is the same whenever it is asked for', () => {
+  const c = fighting();
+  assert.deepEqual(c.battle, c.battle);
 });
 
 test('in a duel the first ship of the fleet fights alone, without help from the ark', () => {
@@ -409,72 +529,140 @@ test('a ship that has room for fewer people since the campaign was kept is full,
   assert.deepEqual(parseCampaign(JSON.stringify(c.state), c.rules, smaller)!.state.fleet.map((s) => s.crew), [5, raider.crew]);
 });
 
-test('an early attack that fails is not the end, and its escorts stay beaten; beating them all wins', () => {
+/** An early attack on the flagship that was lost, after one of its escorts was beaten. */
+function attackFailed() {
   const c = Campaign.start(rules(), ships, 1);
   c.state.ark = { ...c.state.flagship };
   assert.ok(c.attackFlagship());
   c.settle([[0, 0], [50, 0, 3]]);
-  assert.deepEqual([c.state.over, c.state.escorts.length, sameHex(c.state.ark, c.state.flagship)], [null, 1, false]);
+  return c;
+}
+/** A second attack, with a new ship, that beats all that is left. */
+function flagshipBeaten() {
+  const c = attackFailed();
   c.state.fleet = [{ id: 'iron_swarm', crew: 8 }];
   c.state.ark = { ...c.state.flagship };
   c.endTurn();
   assert.ok(c.attackFlagship());
   c.settle([[1], [0, 0]]);
+  return c;
+}
+
+test('an early attack that fails is not the end, and its escorts stay beaten', () => {
+  const c = attackFailed();
+  assert.deepEqual([c.state.over, c.state.escorts.length, sameHex(c.state.ark, c.state.flagship)], [null, 1, false]);
+});
+
+test('beating the flagship and all its escorts wins', () => {
+  const c = flagshipBeaten();
   assert.equal(c.state.over, 'won');
+});
+
+test('nothing can be done in a campaign that is won', () => {
+  const c = flagshipBeaten();
   assert.deepEqual([c.endTurn(), c.canAttackFlagship, c.canBuild('iron_swarm')], [false, false, false]);
 });
 
 // ---------------------------------------------------------------- the fleet
 
-test('a ship costs metal for its score and a full crew, needs a blueprint and a dock', () => {
+test('a ship can\'t be built without its blueprint', () => {
   const c = Campaign.start(rules(), ships, 1);
-  assert.equal(c.build('dominion_wedge'), false, 'no blueprint');
+  assert.deepEqual([c.build('dominion_wedge'), c.state.metal, c.state.crew], [false, 40, 60]);
+});
+
+test('a ship costs metal for its score, and a full crew', () => {
+  const c = Campaign.start(rules(), ships, 1);
   assert.ok(c.build('iron_swarm'));
   assert.deepEqual([c.state.metal, c.state.crew, c.state.fleet.at(-1)], [40 - swarm.score, 60 - swarm.crew, { id: 'iron_swarm', crew: swarm.crew }]);
+});
+
+test('a ship can\'t be built with too little metal', () => {
+  const c = Campaign.start(rules(), ships, 1);
   c.state.metal = swarm.score - 1;
-  assert.equal(c.build('iron_swarm'), false, 'too little metal');
-  c.state.metal = 1000;
-  c.state.crew = 0;
-  assert.equal(c.build('iron_swarm'), false, 'nobody to fly it');
-  c.state.crew = 1000;
+  assert.equal(c.build('iron_swarm'), false);
+});
+
+test('a ship can\'t be built with nobody to fly it', () => {
+  const c = Campaign.start(rules(), ships, 1);
+  Object.assign(c.state, { metal: 1000, crew: 0 });
+  assert.equal(c.build('iron_swarm'), false);
+});
+
+test('ships can be built until every dock is taken', () => {
+  const c = Campaign.start(rules(), ships, 1);
+  Object.assign(c.state, { metal: 1000, crew: 1000 });
   while (c.build('iron_swarm'));
   assert.equal(c.state.fleet.length, shipped.ark.docks);
 });
 
-test('a ship can be built with less than a full crew, and gets the rest later', () => {
+/** An Iron Swarm built with only 5 people aboard the ark. `built` is the newest ship of the fleet. */
+function builtShort() {
   const c = Campaign.start(rules(), ships, 1), built = () => c.state.fleet.at(-1)!;
   Object.assign(c.state, { metal: 1000, crew: 5 });
   assert.ok(c.build('iron_swarm'));
-  assert.deepEqual([c.state.crew, built()], [0, { id: 'iron_swarm', crew: 5 }]);
-  assert.equal(c.shortOf(built()), swarm.crew - 5);
-  assert.deepEqual([c.canBuild('iron_swarm'), c.build('iron_swarm')], [false, false]);
-  c.state.crew = 20;
-  assert.equal(c.fill(built()), swarm.crew - 5);
-  // One whose blueprint takes fewer people to build flies with the same part of its crew as there are people for.
-  c.state.improved = { iron_swarm: ['automation'] };
+  return { c, built };
+}
+/** An Iron Swarm that is improved so that it takes fewer people to build: `needs` of them. */
+function automatedSwarm() {
+  const c = Campaign.start(rules(), ships, 1), built = () => c.state.fleet.at(-1)!;
+  Object.assign(c.state, { metal: 1000, improved: { iron_swarm: ['automation'] } });
   const { crew: needs } = c.costOf('iron_swarm');
   assert.ok(needs < swarm.crew);
+  return { c, built, needs };
+}
+
+test('a ship can be built with less than a full crew', () => {
+  const { c, built } = builtShort();
+  assert.deepEqual([c.state.crew, built()], [0, { id: 'iron_swarm', crew: 5 }]);
+  assert.equal(c.shortOf(built()), swarm.crew - 5);
+});
+
+test('with nobody aboard the ark, no more ships can be built', () => {
+  const { c } = builtShort();
+  assert.deepEqual([c.canBuild('iron_swarm'), c.build('iron_swarm')], [false, false]);
+});
+
+test('a ship that was built short gets the rest of its crew later', () => {
+  const { c, built } = builtShort();
+  c.state.crew = 20;
+  assert.equal(c.fill(built()), swarm.crew - 5);
+});
+
+test('a ship that takes fewer people to build flies with the same part of its crew as there are people for', () => {
+  const { c, built, needs } = automatedSwarm();
   c.state.crew = needs - 1;
   assert.ok(c.build('iron_swarm'));
   assert.deepEqual([c.state.crew, built().crew], [0, Math.floor((swarm.crew * (needs - 1)) / needs)]);
+});
+
+test('with one person to build it, such a ship flies with one', () => {
+  const { c, built } = automatedSwarm();
   c.state.crew = 1;
   assert.ok(c.build('iron_swarm'));
   assert.equal(built().crew, 1);
 });
 
-test('with other rules too, a ship built short is never cheaper to fill up, and holds no more than its crew', () => {
-  /** What a ship with this crew takes and gets from an ark with so many people, if building takes `times` as many. */
-  const build = (crew: number, has: number, times = 1) => {
-    const own = rules(), c = Campaign.start({ ...own, improvements: own.improvements.map((i) => ({ ...i, build: { metal: 1, crew: times } })) }, ships.map((s) => (s === swarm ? { ...s, crew } : s)), 1);
-    Object.assign(c.state, { crew: has, metal: 1000, improved: times === 1 ? {} : { iron_swarm: ['automation'] } });
-    return c.build('iron_swarm') ? [c.state.fleet.at(-1)!.crew, c.state.crew] : null;
-  };
-  assert.deepEqual(build(7.5, 7.5), [7.5, 0]);
-  assert.deepEqual(build(3.3, 3), [3, 0]);
-  assert.deepEqual(build(0.5, 0.9)?.[0], 0.5);
-  assert.deepEqual(build(8, 24, 3), [8, 0]);
-  assert.deepEqual(build(8, 20, 3), [4, 0], 'the 16 that it takes on top come first');
-  assert.equal(build(8, 16, 3), null);
+/** What a ship with this crew takes and gets from an ark with so many people, if building takes `times` as many: its crew, and who is left. */
+function buildShort(crew: number, has: number, times = 1) {
+  const own = rules(), c = Campaign.start({ ...own, improvements: own.improvements.map((i) => ({ ...i, build: { metal: 1, crew: times } })) }, ships.map((s) => (s === swarm ? { ...s, crew } : s)), 1);
+  Object.assign(c.state, { crew: has, metal: 1000, improved: times === 1 ? {} : { iron_swarm: ['automation'] } });
+  return c.build('iron_swarm') ? [c.state.fleet.at(-1)!.crew, c.state.crew] : null;
+}
+
+for (const [what, crew, has, times, gets] of [
+  ['a crew of 7.5 takes all 7.5', 7.5, 7.5, 1, [7.5, 0]],
+  ['a crew of 3.3 built by 3 has 3', 3.3, 3, 1, [3, 0]],
+  ['a crew of 8 that takes 24 to build is full with 24', 8, 24, 3, [8, 0]],
+  ['the 16 that building takes on top come first, and 4 are left to fly', 8, 20, 3, [4, 0]],
+  ['with no more than the 16 on top, nothing is built', 8, 16, 3, null],
+] as const) {
+  test(`with other rules too, ${what}`, () => {
+    assert.deepEqual(buildShort(crew, has, times), gets);
+  });
+}
+
+test('with other rules too, a ship holds no more than its crew', () => {
+  assert.deepEqual(buildShort(0.5, 0.9)?.[0], 0.5);
 });
 
 test('the ark crews a ship that has lost some, as far as its people go, and any ship can lead', () => {
@@ -577,13 +765,30 @@ test('a patrol is only noticed while it is near or on an uncovered hex', () => {
   assert.ok(c.isNoticed(p) && c.isSeen(p));
 });
 
-test('a patrol that runs into the ark begins a battle, which costs the ark nothing of its turn if it wins', () => {
-  const c = galaxy([{ row: 4, col: 4, goal: { row: 4, col: 0 } }]);
+/** A patrol two hexes off, on its way past the ark. */
+const comingFor = () => galaxy([{ row: 4, col: 4, goal: { row: 4, col: 0 } }]);
+/** It has run into the ark. */
+function ranInto() {
+  const c = comingFor();
+  c.endTurn();
+  c.endTurn();
+  return c;
+}
+
+test('a patrol that runs into the ark begins a battle', () => {
+  const c = comingFor();
   assert.equal((c.endTurn() as DominionNews).caught, false);
   assert.equal((c.endTurn() as DominionNews).caught, true);
   assert.deepEqual([c.caughtBy, c.battle!.teamFleets[1].map((s) => s.id), c.movesLeft, c.endTurn()], [c.state.places[0], ['iron_swarm'], 0, false]);
-  const again = parseCampaign(JSON.stringify(c.state), c.rules, ships)!;
+});
+
+test('a battle with a patrol is still on after the campaign is kept and read again', () => {
+  const c = ranInto(), again = parseCampaign(JSON.stringify(c.state), c.rules, ships)!;
   assert.deepEqual(again.battle, c.battle);
+});
+
+test('winning against a patrol that ran into the ark costs the ark nothing of its turn', () => {
+  const c = ranInto();
   assert.equal(c.settle([[8, 12], [0]]).metal, 20);
   assert.deepEqual([c.state.places, c.movesLeft, spot(c.state.ark)], [[], 2, [4, 2]]);
 });
@@ -598,22 +803,48 @@ test('an ark that loses to a patrol gets away beside it, and one without ships i
   assert.deepEqual(spot(p), [4, 2]);
 });
 
-test('moving onto ships of the Dominion is an attack on them, and nothing gets past them without one', () => {
-  const at = { row: 4, col: 3 }, fresh = () => galaxy([{ ...at, goal: { row: 4, col: 8 } }]), c = fresh();
+/** A patrol beside the ark. */
+const BESIDE = { row: 4, col: 3 };
+const patrolAhead = () => galaxy([{ ...BESIDE, goal: { row: 4, col: 8 } }]);
+/** The ark has moved onto it. */
+function attacking() {
+  const c = patrolAhead();
+  assert.equal(c.move(BESIDE), true);
+  return c;
+}
+
+test('nothing gets past ships of the Dominion without an attack, unless the ark can go around', () => {
+  const c = patrolAhead();
   assert.ok(!c.reach.has(4 * shipped.map.width + 4), 'the hex behind them is too far to go around them');
   assert.ok(c.canMove({ row: 3, col: 3 }));
-  assert.equal(c.move(at), true);
+});
+
+test('moving onto ships of the Dominion is an attack on them', () => {
+  const c = attacking();
   assert.deepEqual([c.state.battle, c.caughtBy, c.state.acted, c.battle!.teamFleets[1].map((s) => s.id)], [{ option: 0 }, null, true, ['iron_swarm']]);
+});
+
+test('an attack on ships of the Dominion is still on after the campaign is kept and read again', () => {
+  const c = attacking();
   assert.ok(parseCampaign(JSON.stringify(c.state), c.rules, ships)!.battle);
+});
+
+test('an ark that wins its attack is where the ships were, and has moved for this turn', () => {
+  const c = attacking();
   assert.equal(c.settle([[8, 12], [0]]).metal, 20);
   assert.deepEqual([c.state.places, spot(c.state.ark), c.movesLeft], [[], [4, 3], 0]);
-  const lost = fresh();
-  lost.move(at);
-  lost.settle([[0, 0], [5]]);
-  assert.deepEqual([spot(lost.state.ark), lost.state.places.length], [[4, 2], 1], 'it falls back to where it came from');
-  const beaten = fresh();
-  beaten.state.places[0].guards = [[]];
-  assert.deepEqual([beaten.move({ row: 4, col: 4 }), beaten.state.battle], [true, null], 'nobody is left there');
+});
+
+test('an ark that loses its attack falls back to where it came from', () => {
+  const c = attacking();
+  c.settle([[0, 0], [5]]);
+  assert.deepEqual([spot(c.state.ark), c.state.places.length], [[4, 2], 1]);
+});
+
+test('where nobody is left of the ships, the ark goes past without a battle', () => {
+  const c = patrolAhead();
+  c.state.places[0].guards = [[]];
+  assert.deepEqual([c.move({ row: 4, col: 4 }), c.state.battle], [true, null]);
 });
 
 test('an ark that runs into ships of the Dominion in the dark has to fight them there', () => {
@@ -625,16 +856,36 @@ test('an ark that runs into ships of the Dominion in the dark has to fight them 
   assert.deepEqual([spot(c.state.ark), c.state.moved, c.state.battle], [spot(way[0]), 1, { option: 0 }]);
 });
 
-test('an ark without ships can\'t go onto ships of the Dominion or past them, but it can leave them', () => {
-  const at = { row: 4, col: 3 }, c = galaxy([{ ...at, goal: at }, { kind: 'mine', row: 3, col: 2 }], { fleet: [] });
-  assert.deepEqual([c.canMove(at), c.move(at), c.canMove({ row: 4, col: 4 }), c.state.moved], [false, false, false, 0]);
-  assert.ok(c.canMove({ row: 3, col: 2 }), 'a place with guards is no such thing');
-  c.state.ark = at;
+/** An ark with no ships, beside a patrol and near a mine with guards. */
+const noShips = () => galaxy([{ ...BESIDE, goal: BESIDE }, { kind: 'mine', row: 3, col: 2 }], { fleet: [] });
+/** An ark with no ships, and a patrol two hexes off that nobody has seen. */
+const noShipsInTheDark = () => galaxy([{ row: 4, col: 4 }], { fleet: [], seen: [] });
+
+test('an ark without ships can\'t go onto ships of the Dominion or past them', () => {
+  const c = noShips();
+  assert.deepEqual([c.canMove(BESIDE), c.move(BESIDE), c.canMove({ row: 4, col: 4 }), c.state.moved], [false, false, false, 0]);
+});
+
+test('an ark without ships can still go to a place with guards', () => {
+  const c = noShips();
+  assert.ok(c.canMove({ row: 3, col: 2 }));
+});
+
+test('an ark without ships can leave ships of the Dominion that it is with', () => {
+  const c = noShips();
+  c.state.ark = BESIDE;
   assert.equal(c.move({ row: 4, col: 4 }), true);
-  const dark = galaxy([{ row: 4, col: 4 }], { fleet: [], seen: [] });
-  assert.ok(dark.canMove({ row: 4, col: 4 }), 'which gives nothing away');
-  assert.equal((dark.move({ row: 4, col: 4 }) as Outcome).blocked, 'Patrol');
-  assert.deepEqual([hexDistance(dark.state.ark, { row: 4, col: 4 }), dark.state.moved, dark.state.battle, dark.isSeen({ row: 4, col: 4 })], [1, 1, null, true]);
+});
+
+test('ships of the Dominion that nobody has seen are not given away by where the ark can go', () => {
+  const c = noShipsInTheDark();
+  assert.ok(c.canMove({ row: 4, col: 4 }));
+});
+
+test('an ark without ships stops short of ships of the Dominion that it did not see', () => {
+  const c = noShipsInTheDark();
+  assert.equal((c.move({ row: 4, col: 4 }) as Outcome).blocked, 'Patrol');
+  assert.deepEqual([hexDistance(c.state.ark, { row: 4, col: 4 }), c.state.moved, c.state.battle, c.isSeen({ row: 4, col: 4 })], [1, 1, null, true]);
 });
 
 test('an attack beside a star begins at once, and leaves no swing round it', () => {
@@ -773,16 +1024,58 @@ test('ships that are where the ark is catch it once it has a fleet again', () =>
 
 const FULL = shipped.alarm.max;
 
-test('once the alarm is full the flagship and every patrol go where the ark was last seen, however long ago, and the ark can go on', () => {
+/** The alarm a turn short of full. The ark was seen at `seen`, and has gone since. */
+function nearlyFull() {
   const seen = { row: 4, col: 2 }, c = galaxy([{ row: 0, col: 8, goal: { row: 0, col: 12 } }], { ark: { row: 8, col: 0 }, alarm: FULL - 0.6, spotted: seen });
+  return { c, seen };
+}
+/** It is full. */
+function alarmFull() {
+  const s = nearlyFull();
+  s.c.endTurn();
+  s.c.endTurn();
+  return s;
+}
+/** The flagship has been on its way for a turn. */
+function flagshipUnderWay() {
+  const s = alarmFull();
+  s.c.endTurn();
+  return s;
+}
+
+test('nothing hunts the ark before the alarm is full', () => {
+  const { c } = nearlyFull();
   assert.ok(!(c.endTurn() as DominionNews).hunt && !c.hunted && !c.hunter);
-  assert.deepEqual([(c.endTurn() as DominionNews).hunt, spot(c.state.flagship)], [true, [4, 11]], 'the player sees where it is headed before it goes');
+});
+
+test('once the alarm is full the flagship hunts, and the player sees where it is headed before it goes', () => {
+  const { c } = nearlyFull();
+  c.endTurn();
+  assert.deepEqual([(c.endTurn() as DominionNews).hunt, spot(c.state.flagship)], [true, [4, 11]]);
+});
+
+test('once the alarm is full the flagship and every patrol go where the ark was last seen, however long ago', () => {
+  const { c, seen } = alarmFull();
   assert.deepEqual([c.hunter!.goal, c.patrols[0].goal], [seen, seen]);
+});
+
+test('a hunted ark can go on', () => {
+  const { c } = alarmFull();
   assert.deepEqual([c.movesLeft, c.canProbe, c.canAttackFlagship, c.canDoQuests], [2, true, false, true]);
-  assert.equal((c.endTurn() as DominionNews).hunt, undefined, 'it is news once');
+});
+
+test('that the flagship has set out is news only once', () => {
+  const { c } = alarmFull();
+  assert.equal((c.endTurn() as DominionNews).hunt, undefined);
+});
+
+test('a flagship that hunts goes one hex a turn', () => {
+  const { c } = flagshipUnderWay();
   assert.deepEqual([spot(c.state.flagship), c.turnsOf(c.hunter!)], [[4, 10], 8]);
-  // Kept and gone on with later, it is still on its way.
-  const later = parseCampaign(JSON.stringify(c.state), c.rules, ships)!;
+});
+
+test('a flagship that hunts is still on its way after the campaign is kept and gone on with', () => {
+  const { c } = flagshipUnderWay(), later = parseCampaign(JSON.stringify(c.state), c.rules, ships)!;
   later.endTurn();
   assert.deepEqual(spot(later.state.flagship), [4, 9]);
 });
@@ -1015,20 +1308,38 @@ const offered = (...ids: string[]) => {
   return c;
 };
 
-test('a research station has a choice of improvements, each good for a blueprint, the same ones for the same campaign', () => {
-  const at = () => {
-    const c = Campaign.start(rules({ places: [place({ options: [{ name: 'Learn', gives: { improvements: 2 } }] })] }), ships, 1, upgrades), { row, col } = c.state.places[0];
-    c.state.ark = { row, col };
-    assert.deepEqual(c.act(0), { metal: 0, crew: 0, blueprints: [], lost: [], offer: true });
-    return c;
-  };
-  const c = at();
-  assert.deepEqual(c.state.offers, at().state.offers);
+/** A campaign that has learnt two improvements at a research station. `came` is what the visit brought. */
+function atAStation() {
+  const c = Campaign.start(rules({ places: [place({ options: [{ name: 'Learn', gives: { improvements: 2 } }] })] }), ships, 1, upgrades), { row, col } = c.state.places[0];
+  c.state.ark = { row, col };
+  return { c, came: c.act(0) };
+}
+
+test('a research station offers a choice of improvements', () => {
+  const { came } = atAStation();
+  assert.deepEqual(came, { metal: 0, crew: 0, blueprints: [], lost: [], offer: true });
+});
+
+test('a station that gives two improvements offers two choices of three', () => {
+  const { c } = atAStation();
   assert.deepEqual(c.state.offers!.map((ids) => new Set(ids).size), [3, 3]);
+});
+
+test('the same campaign is offered the same improvements', () => {
+  const { c } = atAStation();
+  assert.deepEqual(c.state.offers, atAStation().c.state.offers);
+});
+
+test('each improvement on offer is of use to a blueprint', () => {
+  const { c } = atAStation();
+  assert.equal(c.choices.length, 3);
   for (const { id } of c.choices) assert.ok(c.state.blueprints.some((ship) => c.canImprove(ship, id)), id);
-  const [{ id }] = c.choices;
+});
+
+test('after one improvement is taken, the next choice is up', () => {
+  const { c } = atAStation(), [{ id }] = c.choices;
   assert.ok(c.improve(c.state.blueprints.find((ship) => c.canImprove(ship, id))!, id));
-  assert.equal(c.state.offers!.length, 1, 'on to the second choice');
+  assert.equal(c.state.offers!.length, 1);
 });
 
 test('without anything that a blueprint can take there is no choice', () => {
@@ -1038,22 +1349,58 @@ test('without anything that a blueprint can take there is no choice', () => {
   assert.deepEqual(c.choices, []);
 });
 
-test('an improvement is for all ships of a kind: those in the fleet, those built later, and in battle', () => {
-  const c = offered('bunks', 'armor'), { crew } = swarm, before = c.state.crew;
+/** The Iron Swarm, with 2 of its crew left, gets extra bunks. `more` is how many more it holds, `before` the people aboard the ark before. */
+function bunksTaken() {
+  const c = offered('bunks', 'armor'), before = c.state.crew;
   c.state.fleet[0].crew = 2;
-  assert.ok(!c.improve('iron_swarm', 'engine'), 'only one that is on offer');
-  assert.ok(!c.improve(LEECH, 'bunks'), 'only for a blueprint it has');
   assert.ok(c.improve('iron_swarm', 'bunks'));
-  const more = c.builtOf('iron_swarm').crew - crew;
+  return { c, before, more: c.builtOf('iron_swarm').crew - swarm.crew };
+}
+
+test('only an improvement that is on offer can be taken, and the offer stays', () => {
+  const c = offered('bunks', 'armor');
+  assert.ok(!c.improve('iron_swarm', 'engine'));
+  assert.ok(c.improve('iron_swarm', 'bunks'));
+});
+
+test('only a ship that the ark has the blueprint of can be improved', () => {
+  const c = offered('bunks', 'armor');
+  assert.ok(!c.improve(LEECH, 'bunks'));
+});
+
+test('people come aboard a ship with its new bunks, at no cost to the ark', () => {
+  const { c, before, more } = bunksTaken();
   assert.ok(more > 0);
-  assert.deepEqual([all(c), c.state.crew], [[2 + more, raider.crew], before], 'people come aboard with the bunks');
-  assert.deepEqual(c.costOf('iron_swarm'), { metal: swarm.score, crew: crew + more });
-  assert.equal(c.wing[0].crew, crew + more);
-  c.state.ark = { ...c.state.flagship };
-  c.attackFlagship();
-  assert.equal(c.battle!.teamFleets[0][0].crew, crew + more);
+  assert.deepEqual([all(c), c.state.crew], [[2 + more, raider.crew], before]);
+});
+
+test('a ship that is built later has the improvement too', () => {
+  const { c, more } = bunksTaken();
+  assert.deepEqual(c.costOf('iron_swarm'), { metal: swarm.score, crew: swarm.crew + more });
+  assert.equal(c.wing[0].crew, swarm.crew + more);
+});
+
+/** The improved ship is in battle with the flagship. */
+function bunksInBattle() {
+  const s = bunksTaken();
+  s.c.state.ark = { ...s.c.state.flagship };
+  s.c.attackFlagship();
+  return s;
+}
+
+test('an improved ship is improved in battle', () => {
+  const { c, more } = bunksInBattle();
+  assert.equal(c.battle!.teamFleets[0][0].crew, swarm.crew + more);
+});
+
+test('once one improvement of a choice is taken, the others are gone', () => {
+  const { c } = bunksTaken();
   assert.deepEqual([c.choices, c.canImprove('iron_swarm', 'armor')], [[], false]);
-  assert.ok(parseCampaign(JSON.stringify(c.state), rules(), ships, upgrades), 'more crew than an ordinary one is fine');
+});
+
+test('a kept campaign may have more crew in a ship than an ordinary one holds', () => {
+  const { c } = bunksInBattle();
+  assert.ok(parseCampaign(JSON.stringify(c.state), rules(), ships, upgrades));
 });
 
 test('people without a bunk after an improvement go back to the ark', () => {
@@ -1110,20 +1457,44 @@ test('an improvement with the id of an upgrade is offered once', () => {
   assert.deepEqual(missing.improvements.filter((i) => !i.graft).map((i) => i.name), [own.name], 'one that no upgrade has is the campaign\'s own');
 });
 
-test('a ship that is cheaper to build is as strong, and mass production takes the room of two', () => {
+/** The Chrome Raider takes fewer people to build. */
+function automatedRaider() {
   const c = offered('automation');
   c.improve('chrome_raider', 'automation');
+  return c;
+}
+/** And it is mass-produced too. */
+function massProducedRaider() {
+  const c = automatedRaider();
+  c.state.offers = [['mass']];
+  assert.ok(c.improve('chrome_raider', 'mass'));
+  return c;
+}
+
+test('a ship that is cheaper to build is as strong', () => {
+  const c = automatedRaider();
   assert.deepEqual([c.costOf('chrome_raider').crew, c.builtOf('chrome_raider').crew], [Math.ceil(raider.crew * 0.67), raider.crew]);
   c.state.metal = 1000;
   c.build('chrome_raider');
   assert.equal(c.state.fleet.at(-1)!.crew, raider.crew);
-  c.state.offers = [['mass']];
-  assert.ok(c.improve('chrome_raider', 'mass'));
+});
+
+test('a ship that is mass-produced costs less metal', () => {
+  const c = massProducedRaider();
   assert.equal(c.costOf('chrome_raider').metal, Math.ceil(raider.score * 0.75));
+});
+
+test('mass production takes the room of two improvements', () => {
+  const c = massProducedRaider();
   c.state.offers = [['engine', 'mass']];
   assert.deepEqual(['engine', 'mass'].map((id) => c.canImprove('chrome_raider', id)), [false, false], 'it is full');
+});
+
+test('a ship with room for one improvement takes no mass production', () => {
+  const c = massProducedRaider();
+  c.state.offers = [['engine', 'mass']];
   c.state.improved!.iron_swarm = ['engine', 'gyros'];
-  assert.deepEqual(['engine', 'mass'].map((id) => c.canImprove('iron_swarm', id)), [true, false], 'room for one, not for two');
+  assert.deepEqual(['engine', 'mass'].map((id) => c.canImprove('iron_swarm', id)), [true, false]);
 });
 
 test('a choice that nothing can take any more is dropped', () => {
@@ -1179,42 +1550,83 @@ test('a signature changes the abilities of its ship to others that the game can 
   }
 });
 
-test('one of the improvements to choose from is a signature, always of a ship that the ark can build', () => {
-  const learn = (over: Partial<CampaignConfig['blueprints']>, turn: number, state: Partial<CampaignState> = {}) => {
-    const c = Campaign.start(rules({ blueprints: { ...shipped.blueprints, ...over }, places: [place({ options: [{ name: 'Learn', gives: { improvements: 1 } }] })] }), ships, 1, upgrades), { row, col } = c.state.places[0];
-    Object.assign(c.state, { ark: { row, col }, turn }, state);
-    c.act(0);
-    return { c, own: c.choices.filter((i) => i.signature).map((i) => i.signature!.ship) };
-  };
+/** A campaign that has just learnt an improvement, with these rules for blueprints. `own`: whose signatures are on offer. */
+function learnt(over: Partial<CampaignConfig['blueprints']> = {}, turn = 1, state: Partial<CampaignState> = {}) {
+  const c = Campaign.start(rules({ blueprints: { ...shipped.blueprints, ...over }, places: [place({ options: [{ name: 'Learn', gives: { improvements: 1 } }] })] }), ships, 1, upgrades), { row, col } = c.state.places[0];
+  Object.assign(c.state, { ark: { row, col }, turn }, state);
+  c.act(0);
+  return { c, own: c.choices.filter((i) => i.signature).map((i) => i.signature!.ship) };
+}
+
+test('one of the improvements to choose from is a signature, of any ship that the ark can build', () => {
   const seen = new Set<string>();
   for (let turn = 1; turn < 30; turn++) {
-    const { c, own } = learn({}, turn);
+    const { c, own } = learnt({}, turn);
     assert.deepEqual([c.choices.length, own.length], [3, 1]);
     seen.add(own[0]);
   }
   assert.deepEqual([...seen].sort(), ['chrome_raider', 'iron_swarm'], 'now one, now the other');
-  assert.equal(learn({ signatures: 0 }, 1).own.length, 0);
-  assert.equal(learn({ signatures: 3 }, 1).own.length, 2, 'as many as there are');
-  assert.equal(learn({ signatures: 3, choices: 1 }, 1).c.choices.length, 1);
-  const { own, c } = learn({}, 1, { improved: { iron_swarm: ['signature:iron_swarm'], chrome_raider: ['signature:chrome_raider'] } });
-  assert.deepEqual([own.length, c.choices.length], [0, 3], 'none that a blueprint has already');
-  const [first] = learn({}, 1).own, other = first === 'iron_swarm' ? 'chrome_raider' : 'iron_swarm';
-  assert.deepEqual(learn({}, 1, { offers: [[`signature:${first}`, 'engine']] }).c.state.offers!.map((ids) => ids.filter((id) => id.startsWith('signature:'))), [[`signature:${first}`], [`signature:${other}`]], 'nor one that another list has');
 });
 
-test('a signature is for its own ship only, once, and what else the blueprint has makes it better, whichever came first', () => {
-  const golden = shipById(ships, 'golden_improbability'), c = offered('signature:golden_improbability', 'focus');
-  c.state.blueprints.push(golden.id);
-  assert.deepEqual(['iron_swarm', golden.id].map((id) => c.canImprove(id, 'signature:golden_improbability')), [false, true]);
-  c.improve(golden.id, 'focus');
+test('no signature is offered if the config asks for none', () => {
+  assert.equal(learnt({ signatures: 0 }).own.length, 0);
+});
+
+test('only as many signatures are offered as there are', () => {
+  assert.equal(learnt({ signatures: 3 }).own.length, 2);
+});
+
+test('a choice of one is one, however many signatures the config asks for', () => {
+  assert.equal(learnt({ signatures: 3, choices: 1 }).c.choices.length, 1);
+});
+
+test('a signature that a blueprint has already is not offered again', () => {
+  const { own, c } = learnt({}, 1, { improved: { iron_swarm: ['signature:iron_swarm'], chrome_raider: ['signature:chrome_raider'] } });
+  assert.deepEqual([own.length, c.choices.length], [0, 3]);
+});
+
+test('a signature that waits in another choice is not offered again', () => {
+  const [first] = learnt().own, other = first === 'iron_swarm' ? 'chrome_raider' : 'iron_swarm';
+  const { c } = learnt({}, 1, { offers: [[`signature:${first}`, 'engine']] });
+  assert.deepEqual(c.state.offers!.map((ids) => ids.filter((id) => id.startsWith('signature:'))), [[`signature:${first}`], [`signature:${other}`]]);
+});
+
+const GOLDEN = shipById(ships, 'golden_improbability');
+/** The Golden Improbability has an upgrade that saves energy, and then its signature. */
+function goldenSigned() {
+  const c = offered('signature:golden_improbability', 'focus');
+  c.state.blueprints.push(GOLDEN.id);
+  c.improve(GOLDEN.id, 'focus');
   c.state.offers = [['signature:golden_improbability']];
-  assert.ok(c.improve(golden.id, 'signature:golden_improbability'));
-  assert.equal(c.builtOf(golden.id).secondary!.energyCost, 5 * 0.85);
+  assert.ok(c.improve(GOLDEN.id, 'signature:golden_improbability'));
+  return c;
+}
+
+test('a signature is for its own ship only', () => {
+  const c = offered('signature:golden_improbability', 'focus');
+  c.state.blueprints.push(GOLDEN.id);
+  assert.deepEqual(['iron_swarm', GOLDEN.id].map((id) => c.canImprove(id, 'signature:golden_improbability')), [false, true]);
+});
+
+test('what a blueprint had already makes its signature better', () => {
+  const c = goldenSigned();
+  assert.equal(c.builtOf(GOLDEN.id).secondary!.energyCost, 5 * 0.85);
+});
+
+test('a blueprint takes its signature only once', () => {
+  const c = goldenSigned();
   c.state.offers = [['signature:golden_improbability']];
-  assert.ok(!c.canImprove(golden.id, 'signature:golden_improbability'));
-  const kept = parseCampaign(JSON.stringify(c.state), rules(), ships, upgrades)!;
-  assert.equal(kept.builtOf(golden.id).secondary!.energyCost, 5 * 0.85, 'after a reload too');
-  assert.equal(golden.secondary!.energyCost, 10, 'the ship of others is as it was');
+  assert.ok(!c.canImprove(GOLDEN.id, 'signature:golden_improbability'));
+});
+
+test('a signature is still there after a reload', () => {
+  const c = goldenSigned(), kept = parseCampaign(JSON.stringify(c.state), rules(), ships, upgrades)!;
+  assert.equal(kept.builtOf(GOLDEN.id).secondary!.energyCost, 5 * 0.85);
+});
+
+test('a signature changes nothing of the ship that others fly', () => {
+  goldenSigned();
+  assert.equal(GOLDEN.secondary!.energyCost, 10);
 });
 
 test('a signature that its ship has no room for any more drops out of the lists that wait, and an ordinary improvement stays', () => {
@@ -1226,61 +1638,162 @@ test('a signature that its ship has no room for any more drops out of the lists 
   assert.deepEqual(c.state.offers, [['armor', 'bunks']]);
 });
 
-test('a campaign goes on without the signature of a ship that a tweak has left without one, and has it again afterwards', () => {
+/** A kept campaign, `saved`, read with a tweak that leaves two ships without a signature: one that it has, and one on offer. */
+function signaturesTweakedAway() {
   const c = offered('signature:iron_swarm', 'engine'), without = rules({ signatures: rules().signatures.filter((s) => s.ship !== 'chrome_raider' && s.ship !== 'iron_swarm') });
   c.state.improved = { chrome_raider: ['signature:chrome_raider'] };
   c.state.offers!.push(['signature:iron_swarm', 'gyros']);
-  const saved = JSON.stringify(c.state), tweaked = parseCampaign(saved, without, ships, upgrades)!;
+  const saved = JSON.stringify(c.state);
+  return { saved, tweaked: parseCampaign(saved, without, ships, upgrades)! };
+}
+/** An engine and gyros have since gone to the ship that lost its signature, and the campaign is read without the tweak. */
+function tweakUndone() {
+  const { tweaked } = signaturesTweakedAway();
+  tweaked.improve('chrome_raider', 'engine');
+  tweaked.state.improved!.chrome_raider.push('gyros');
+  return parseCampaign(JSON.stringify(tweaked.state), rules(), ships, upgrades)!;
+}
+
+test('a campaign goes on without the signature of a ship that a tweak has left without one', () => {
+  const { tweaked } = signaturesTweakedAway();
   assert.deepEqual([tweaked.choices.map((i) => i.id), tweaked.builtOf('chrome_raider')], [['engine'], improved(raider, [])]);
+});
+
+test('the room of a signature that a tweak has taken away is kept', () => {
+  const { tweaked } = signaturesTweakedAway();
   assert.equal(tweaked.roomLeft('chrome_raider'), 2);
   assert.ok(tweaked.improve('chrome_raider', 'engine'));
   tweaked.state.improved!.chrome_raider.push('gyros');
-  assert.ok(!tweaked.canImprove('chrome_raider', 'gyros'), 'its room is kept');
+  assert.ok(!tweaked.canImprove('chrome_raider', 'gyros'));
   assert.equal(tweaked.roomLeft('chrome_raider'), 0);
-  assert.deepEqual(parseCampaign(JSON.stringify(tweaked.state), rules(), ships, upgrades)!.improvementsOf('chrome_raider').map((i) => i.id), ['signature:chrome_raider', 'engine', 'gyros']);
-  assert.deepEqual(parseCampaign(JSON.stringify(tweaked.state), rules(), ships, upgrades)!.choices.map((i) => i.id), ['signature:iron_swarm', 'gyros'], 'so are the choices');
-  assert.equal(parseCampaign(saved.replaceAll('signature:iron_swarm', 'signature:raft'), rules(), ships, upgrades), null, 'nonsense is still refused');
+});
+
+test('a ship has its signature again once the tweak is gone', () => {
+  assert.deepEqual(tweakUndone().improvementsOf('chrome_raider').map((i) => i.id), ['signature:chrome_raider', 'engine', 'gyros']);
+});
+
+test('a signature is on offer again once the tweak is gone', () => {
+  assert.deepEqual(tweakUndone().choices.map((i) => i.id), ['signature:iron_swarm', 'gyros']);
+});
+
+test('a kept campaign with a signature of no ship at all is refused', () => {
+  const { saved } = signaturesTweakedAway();
+  assert.equal(parseCampaign(saved.replaceAll('signature:iron_swarm', 'signature:raft'), rules(), ships, upgrades), null);
 });
 
 // ---------------------------------------------------------------- grafts
 
 const nova = shipById(ships, 'nova_ascendant'), KLAW = 'graft:scrap_krusha';
 
-test('a graft gives a blueprint the special of another, in place of its own, and what else it has makes that better', () => {
-  const c = offered(KLAW), klaw = shipById(ships, 'scrap_krusha').secondary!;
+const klawSpecial = () => shipById(ships, 'scrap_krusha').secondary!;
+/** The Klaw is on offer, and the Chrome Raider saves energy already. */
+function klawOffered() {
+  const c = offered(KLAW);
   c.state.blueprints.push('scrap_krusha');
   c.state.improved = { chrome_raider: ['focus'] };
-  assert.deepEqual(['chrome_raider', 'scrap_krusha'].map((id) => c.canImprove(id, KLAW)), [true, false], 'not to itself');
+  return c;
+}
+/** The Chrome Raider got it. */
+function raiderGrafted() {
+  const c = klawOffered();
   assert.ok(c.improve('chrome_raider', KLAW));
-  assert.deepEqual([c.builtOf('chrome_raider'), c.roomLeft('chrome_raider')], [improved({ ...raider, secondary: klaw, description: 'Flies with the special of the Scrap Krusha, in place of its own.' }, [c.improvements.find((i) => i.id === 'focus')!]), 0]);
-  assert.equal(c.builtOf('chrome_raider').secondary!.energyCost, klaw.energyCost! * 0.85);
-  const kept = parseCampaign(JSON.stringify(c.state), rules(), ships, upgrades)!;
-  assert.equal(kept.builtOf('chrome_raider').secondary!.name, klaw.name, 'after a reload too');
-  assert.equal(raider.secondary!.name, 'Jump Drive', 'the ship of others is as it was');
+  return c;
+}
+
+test('a graft can\'t go to the ship that it comes from', () => {
+  const c = klawOffered();
+  assert.deepEqual(['chrome_raider', 'scrap_krusha'].map((id) => c.canImprove(id, KLAW)), [true, false]);
+});
+
+test('a graft gives a blueprint the special of another in place of its own, and takes room', () => {
+  const c = raiderGrafted(), focus = c.improvements.find((i) => i.id === 'focus')!;
+  assert.deepEqual([c.builtOf('chrome_raider'), c.roomLeft('chrome_raider')], [improved({ ...raider, secondary: klawSpecial(), description: 'Flies with the special of the Scrap Krusha, in place of its own.' }, [focus]), 0]);
+});
+
+test('what else a blueprint has makes its grafted special better', () => {
+  const c = raiderGrafted();
+  assert.equal(c.builtOf('chrome_raider').secondary!.energyCost, klawSpecial().energyCost! * 0.85);
+});
+
+test('a graft is still there after a reload', () => {
+  const c = raiderGrafted(), kept = parseCampaign(JSON.stringify(c.state), rules(), ships, upgrades)!;
+  assert.equal(kept.builtOf('chrome_raider').secondary!.name, klawSpecial().name);
+});
+
+test('a graft changes nothing of the ship that others fly', () => {
+  raiderGrafted();
+  assert.equal(raider.secondary!.name, 'Jump Drive');
+});
+
+test('a graft of a special without a name is called after its ship', () => {
   const nameless = Campaign.start(rules(), [swarm, { ...raider, secondary: { ...raider.secondary!, name: '' } }], 1, upgrades);
   assert.equal(nameless.improvements.find((i) => i.id === 'graft:chrome_raider')!.name, 'Special of the Chrome Raider');
 });
 
-test('a blueprint takes one graft, none too big for its battery, and none in place of a special that its signature needs', () => {
-  const c = Campaign.start(rules({ signatures: shipped.signatures, blueprints: { ...shipped.blueprints, room: 9 } }), ships, 1, upgrades), may = (ship: string, graft: string, improvements: string[] = []) => {
+/** A campaign with every blueprint and room for plenty. `may` says whether a ship that has these improvements could take another. */
+function anyGraft() {
+  const c = Campaign.start(rules({ signatures: shipped.signatures, blueprints: { ...shipped.blueprints, room: 9 } }), ships, 1, upgrades);
+  const may = (ship: string, graft: string, improvements: string[] = []) => {
     c.state.blueprints = ships.map((s) => s.id);
     Object.assign(c.state, { offers: [[graft]], improved: { [ship]: improvements } });
     return c.canImprove(ship, graft);
   };
+  return { c, may };
+}
+
+test('a blueprint takes no graft that is too big for its battery', () => {
+  const { may } = anyGraft();
   assert.ok(nova.secondary!.energyCost! > swarm.energy.max);
-  assert.deepEqual([may(swarm.id, 'graft:nova_ascendant'), may(raider.id, 'graft:nova_ascendant'), may(raider.id, KLAW, ['graft:nova_ascendant'])], [false, true, false]);
-  assert.deepEqual([[], ['battery'], ['battery', 'battery']].map((has) => may(swarm.id, 'graft:nova_ascendant', has)), [false, false, true], 'with the batteries it has');
-  assert.equal(may(swarm.id, 'graft:shard_lattice', ['focus', 'focus']), true, 'or for less energy');
-  assert.equal(takes({ ...swarm, secondary: undefined }, [], c.improvements.find((i) => i.id === KLAW)!, 9), false, 'nor in place of nothing');
-  // The Talon Interceptor's signature is about its special, the Chrome Raider's about its guns.
+  assert.deepEqual([may(swarm.id, 'graft:nova_ascendant'), may(raider.id, 'graft:nova_ascendant')], [false, true]);
+});
+
+test('a blueprint takes only one graft', () => {
+  const { may } = anyGraft();
+  assert.equal(may(raider.id, KLAW, ['graft:nova_ascendant']), false);
+});
+
+test('the batteries that a blueprint has count for what graft it can take', () => {
+  const { may } = anyGraft();
+  assert.deepEqual([[], ['battery'], ['battery', 'battery']].map((has) => may(swarm.id, 'graft:nova_ascendant', has)), [false, false, true]);
+});
+
+test('a graft that takes less energy for what a blueprint has fits its battery', () => {
+  const { may } = anyGraft();
+  assert.equal(may(swarm.id, 'graft:shard_lattice', ['focus', 'focus']), true);
+});
+
+test('a graft can\'t take the place of a special where there is none', () => {
+  const { c } = anyGraft();
+  assert.equal(takes({ ...swarm, secondary: undefined }, [], c.improvements.find((i) => i.id === KLAW)!, 9), false);
+});
+
+// The Talon Interceptor's signature is about its special, the Chrome Raider's about its guns.
+test('a graft can\'t replace a special that the blueprint\'s signature needs', () => {
+  const { may } = anyGraft();
   assert.deepEqual([may('talon_interceptor', KLAW), may('talon_interceptor', KLAW, ['signature:talon_interceptor']), may('chrome_raider', KLAW, ['signature:chrome_raider'])], [true, false, true]);
+});
+
+test('a signature that needs a special can\'t follow a graft that replaced it', () => {
+  const { may } = anyGraft();
   assert.deepEqual([may('talon_interceptor', 'signature:talon_interceptor', [KLAW]), may('chrome_raider', 'signature:chrome_raider', [KLAW])], [false, true]);
-  // (What a signature does to a special that has gone is not done to the new one, however the two came together.)
+});
+
+// (However the two came together.)
+test('what a signature does to a special that has gone is not done to the new one', () => {
+  const { c } = anyGraft();
   const talon = shipById(ships, 'talon_interceptor'), klaw = c.improvements.find((i) => i.id === KLAW)!;
   assert.deepEqual(improved(talon, [signatureOf(c, talon.id), klaw]).secondary, klaw.graft!.special);
-  // Whether an upgrade is any use goes by the new special: shots that bounce, for a ship that had none.
+});
+
+test('whether an upgrade is any use goes by the grafted special', () => {
+  const { c } = anyGraft();
+  // (Shots that bounce, for a ship that had none.)
   const unarmed = { ...shipById(ships, 'fold_navigator'), primary: undefined }, [torpedo, bank] = ['graft:talon_interceptor', 'bank'].map((id) => c.improvements.find((i) => i.id === id)!);
   assert.deepEqual([[], [torpedo]].map((has) => takes(unarmed, has, bank, 9)), [false, true]);
+});
+
+test('a graft replaces the special and leaves what the signature does to the guns', () => {
+  const { c } = anyGraft();
   const both = improved(raider, ['signature:chrome_raider', KLAW].map((id) => c.improvements.find((i) => i.id === id)!));
   assert.deepEqual([both.primary, both.secondary!.name], [improved(raider, [signatureOf(c, raider.id)]).primary, 'Grabba Klaw']);
 });
@@ -1302,22 +1815,59 @@ test('now and then one of the improvements to choose from is a graft, of a ship 
   assert.deepEqual(turns.flatMap((turn) => learn({ ...shipped.blueprints.grafts, chance: 1 }, turn, { rareImprovements: 1 }, { signatures: [], blueprints: { ...shipped.blueprints, rare: [] } })), []);
 });
 
-test('a graft that no blueprint can take waits for one that can, and one whose ship is gone is kept in the save, with its room', () => {
+/** A graft of the Chrome Raider waits, and no blueprint can take it just now. */
+function graftWaiting() {
   const c = offered('engine');
   c.state.improved = { iron_swarm: ['armor'], chrome_raider: ['engine', 'gyros'] };
   c.state.offers!.push(['graft:chrome_raider', 'armor']);
   assert.ok(c.improve('iron_swarm', 'engine'));
+  return c;
+}
+/** The Iron Swarm has that graft since. */
+function swarmGrafted() {
+  const c = graftWaiting();
+  c.state.blueprints.push('starwing_brawler');
+  c.state.improved = { iron_swarm: ['graft:chrome_raider'] };
+  return c;
+}
+/** The campaign read where the Chrome Raider has no special. */
+const readBare = (c: Campaign) => parseCampaign(JSON.stringify(c.state), rules(), ships.map((s) => (s === raider ? { ...s, secondary: undefined } : s)), upgrades)!;
+/** A graft of the Talon Interceptor is on offer, read where a mod has taken the whole Chrome Raider away. */
+function raiderTakenAway() {
+  const c = swarmGrafted();
+  Object.assign(c.state, { blueprints: ['iron_swarm', 'talon_interceptor'], fleet: [], offers: [['graft:talon_interceptor', 'armor']] });
+  return parseCampaign(JSON.stringify(c.state), rules({ blueprints: { ...shipped.blueprints, room: 5 } }), ships.filter((s) => s !== raider), upgrades)!;
+}
+
+test('a graft that no blueprint can take stays on offer', () => {
+  const c = graftWaiting();
   assert.deepEqual(c.state.offers, [['graft:chrome_raider', 'armor']]);
+});
+
+test('a graft that waited can go to a blueprint that can take it', () => {
+  const c = graftWaiting();
   c.state.blueprints.push('starwing_brawler');
   assert.ok(c.canImprove('starwing_brawler', 'graft:chrome_raider'));
-  c.state.improved = { iron_swarm: ['graft:chrome_raider'] };
-  const bare = parseCampaign(JSON.stringify(c.state), rules(), ships.map((s) => (s === raider ? { ...s, secondary: undefined } : s)), upgrades)!;
+});
+
+test('a ship whose graft has lost its special flies with its own', () => {
+  const bare = readBare(swarmGrafted());
   assert.equal(bare.builtOf('iron_swarm').secondary!.name, swarm.secondary!.name);
+});
+
+test('a graft is back once its special is', () => {
+  const bare = readBare(swarmGrafted());
   assert.equal(parseCampaign(JSON.stringify(bare.state), rules(), ships, upgrades)!.builtOf('iron_swarm').secondary!.name, 'Jump Drive');
-  // A mod may take the whole ship away. Its graft still counts, or there would be two once the ship is back.
-  Object.assign(c.state, { blueprints: ['iron_swarm', 'talon_interceptor'], fleet: [], offers: [['graft:talon_interceptor', 'armor']] });
-  const without = parseCampaign(JSON.stringify(c.state), rules({ blueprints: { ...shipped.blueprints, room: 5 } }), ships.filter((s) => s !== raider), upgrades)!;
-  assert.deepEqual([without.improvementsOf('iron_swarm'), without.roomLeft('iron_swarm'), without.canImprove('iron_swarm', 'graft:talon_interceptor'), without.canImprove('iron_swarm', 'armor')], [[], 3, false, true]);
+});
+
+// (Or there would be two grafts once the ship is back.)
+test('a graft whose ship is gone is kept in the save, and still takes its room', () => {
+  const c = raiderTakenAway();
+  assert.deepEqual([c.improvementsOf('iron_swarm'), c.roomLeft('iron_swarm'), c.canImprove('iron_swarm', 'graft:talon_interceptor'), c.canImprove('iron_swarm', 'armor')], [[], 3, false, true]);
+});
+
+test('a signature does not change the special of a graft that is gone', () => {
+  const without = raiderTakenAway();
   const jet = { ...without.state, blueprints: ['grid_lightjet'], improved: { grid_lightjet: ['graft:chrome_raider'] }, offers: [['signature:grid_lightjet']] };
-  assert.ok(!parseCampaign(JSON.stringify(jet), rules(), ships.filter((s) => s !== raider), upgrades)!.canImprove('grid_lightjet', 'signature:grid_lightjet'), 'nor does it change a special that is gone');
+  assert.ok(!parseCampaign(JSON.stringify(jet), rules(), ships.filter((s) => s !== raider), upgrades)!.canImprove('grid_lightjet', 'signature:grid_lightjet'));
 });

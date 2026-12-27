@@ -219,14 +219,27 @@ test('one that falls spirals down in a while, burns up, and then the others have
   }
 });
 
-test('beating the others doesn\'t save one that falls, and they can\'t hook it', () => {
-  const w = battle({ falls: true }), [a, , c] = w.ships;
+/** A wreck that falls, with both of the others beaten. */
+function othersBeaten() {
+  const w = battle({ falls: true });
+  beat(w, 2, 3);
+  run(w, 5);
+  return w;
+}
+
+test('the others can\'t hook a wreck that falls', () => {
+  const w = battle({ falls: true }), [, , c] = w.ships;
   beside(w, c);
   run(w, 0.1);
   assert.equal(w.hulk.by, null);
-  beat(w, 2, 3);
-  run(w, 5);
-  assert.equal(w.endTimer, null);
+});
+
+test('beating the others doesn\'t end a fight over a wreck that falls', () => {
+  assert.equal(othersBeaten().endTimer, null);
+});
+
+test('a wreck that falls is saved by hooking it and towing it home, also with the others beaten', () => {
+  const w = othersBeaten(), [a] = w.ships;
   beside(w, a);
   run(w, 0.1);
   assert.equal(w.hulk.by, a.id);
@@ -235,17 +248,23 @@ test('beating the others doesn\'t save one that falls, and they can\'t hook it',
   run(w, 0.1);
   end(w);
   assert.deepEqual([w.towedBy, w.winner], [0, 0]);
+});
+
+test('a wreck that falls is lost with nobody left to save it', () => {
   const lost = battle({ falls: true });
   beat(lost, 0, 1);
   end(lost);
-  assert.deepEqual([lost.over, lost.winner], [true, 1], 'with nobody left to save it');
+  assert.deepEqual([lost.over, lost.winner], [true, 1]);
+});
+
+test('a wreck that falls is not saved by leaving the battle', () => {
   const gone = battle({ falls: true, wayOut: campaign.retreat });
   callWayOut(gone, 0);
   run(gone, campaign.retreat.openSeconds + 0.1);
   for (const s of gone.ships.slice(0, 2)) { const g = gone.gates.find((x) => x.exit)!; gone.arena.place(s, g.x, g.y); }
   beat(gone, 2, 3);
   end(gone);
-  assert.notEqual(gone.winner, 0, 'nor by leaving');
+  assert.notEqual(gone.winner, 0);
 });
 
 test('a gate to tow to is no gate that a ship comes through', () => {
@@ -274,7 +293,8 @@ test('it plays the same from a snapshot, and a made-up side is refused', () => {
   assert.equal(bodiesIn(w), bodiesIn({ ...w, hulks: [] }) + 1);
 });
 
-test('computers fetch it, tow it home, and go for the one that tows it', () => {
+// (One test for what ten whole fights show, as flying them takes seconds.)
+test('computers fetch the wreck and tow it home', () => {
   const by = [0, 0], hooks: number[] = [];
   for (let seed = 1; seed <= 10; seed++) {
     const w = battle({ rules: game, seed }), pilots = w.ships.map((s, i) => new AIPilot(w, s, 'normal'));
@@ -285,13 +305,34 @@ test('computers fetch it, tow it home, and go for the one that tows it', () => {
   }
   assert.ok(hooks.every((t) => t > 0 && t < 15), `${hooks}`);
   assert.ok(by[0] + by[1] >= 8, `${by} of 10 towed home, as nobody can be hurt`);
+});
+
+/** One of the others has the wreck on its line. `d`, the other of them, is near the first of ours. */
+function towedByFoe() {
   const w = battle({ rules: game }), [a, , c, d] = w.ships;
   beside(w, c);
   run(w, 0.05);
   w.arena.place(d, a.x + 150, a.y);
-  assert.equal(new AIPilot(w, a, 'normal').thief(), c, 'before one that is nearer');
-  assert.equal(new AIPilot(w, d, 'normal').thief(), null, 'not one of their own');
-  assert.equal(new AIPilot(w, a, 'normal').wreckToFetch(), null, 'and it is not to be fetched');
+  return { w, a, c, d };
+}
+
+test('a computer goes for the enemy that tows the wreck, before one that is nearer', () => {
+  const { w, a, c } = towedByFoe();
+  assert.equal(new AIPilot(w, a, 'normal').thief(), c);
+});
+
+test('a computer doesn\'t go for one of its own side that tows the wreck', () => {
+  const { w, d } = towedByFoe();
+  assert.equal(new AIPilot(w, d, 'normal').thief(), null);
+});
+
+test('a computer doesn\'t fetch a wreck that an enemy tows', () => {
+  const { w, a } = towedByFoe();
+  assert.equal(new AIPilot(w, a, 'normal').wreckToFetch(), null);
+});
+
+test('only the ship that tows is slowed down', () => {
+  const { w, a, c } = towedByFoe();
   assert.ok(shareOfPush(w, c) < 1 && shareOfPush(w, a) === 1);
 });
 
@@ -385,27 +426,65 @@ function atWreck(rules = campaign) {
   return { c, y };
 }
 
-test('a wreck on the map says what the battle is about, and whoever tows it away has it', () => {
+/** The ark's ships have won the tug of war over the wreck. `metal` and `ships`: what the ark had before. */
+function wonTug() {
+  const { c, y } = atWreck();
+  c.act(0);
+  const metal = c.state.metal, count = c.state.fleet.length, came = c.settle([[8, 8, 8], [9, 9]], 3, true);
+  return { c, y, metal, count, came };
+}
+
+test('a wreck on the map says what the battle is about', () => {
   const { c, y } = atWreck(), [option] = kind.options;
-  assert.match(optionText(c, y, option, 0), /^40 metal and 1 blueprint, 2 ships to beat$/);
+  assert.equal(optionText(c, y, option, 0), '40 metal and 1 blueprint, 2 ships to beat');
   assert.ok(hexInfo(c, y, (id) => ships.find((s) => s.id === id)).facts.some(([what]) => what === 'Tug of war'));
+});
+
+test('going for a wreck on the map begins a tug of war', () => {
+  const { c } = atWreck();
   assert.ok(c.act(0));
   assert.deepEqual(c.battle!.tug, { side: 0, spec });
-  const { metal } = c.state, n = c.state.fleet.length, came = c.settle([[8, 8, 8], [9, 9]], 3, true);
+});
+
+test('whoever tows a wreck away has what it holds', () => {
+  const { c, metal, count, came } = wonTug();
   assert.equal(c.state.metal - metal, 40);
   assert.equal(came.blueprints.length, 1);
-  assert.equal(c.state.fleet.length, n);
+  assert.equal(c.state.fleet.length, count);
+});
+
+test('a wreck that was towed away is gone from the map, and the result says so', () => {
+  const { c, y } = wonTug();
   assert.ok(!c.state.places.includes(y));
   assert.equal(battleResult(c, 'won', true, false, false, false, 0).title, 'Towed away');
 });
 
-test('if the others tow it away it is gone, and nothing comes of it, but our ships are home and the ark stays', () => {
+/** The others have towed the wreck away, with our ships unhurt. `metal` and `ark`: as before. */
+function theyTowed() {
   const { c, y } = atWreck();
   c.act(0);
   const { metal, ark } = c.state, came = c.settle([[8, 8, 8], [9, 9]], 3, false, 0, [], true);
-  assert.deepEqual([c.state.metal, c.state.fleet.length, c.state.ark, c.state.battle, came.blueprints], [metal, 3, ark, null, []]);
+  return { c, y, metal, ark, came };
+}
+
+test('a wreck that the others tow away brings nothing', () => {
+  const { c, metal, came } = theyTowed();
+  assert.deepEqual([c.state.metal, came.blueprints], [metal, []]);
+});
+
+test('after the others have towed a wreck away, our ships are home and the ark stays', () => {
+  const { c, ark } = theyTowed();
+  assert.deepEqual([c.state.fleet.length, c.state.ark, c.state.battle], [3, ark, null]);
+});
+
+test('a wreck that the others tow away is gone from the map', () => {
+  const { c, y } = theyTowed();
   assert.ok(!c.state.places.includes(y));
-  assert.match(outcomeText(came, (id) => ships.find((s) => s.id === id), campaign.quests.list), new RegExp(`The Dominion has towed ${y.name} away`));
+});
+
+test('the player reads that the Dominion has towed the wreck away', () => {
+  const { c, y, came } = theyTowed(), says = outcomeText(came, (id) => ships.find((s) => s.id === id), campaign.quests.list);
+  assert.ok(says.includes(`The Dominion has towed ${y.name} away`), says);
   assert.equal(battleResult(c, 'lost', true, false, false, false, 1).title, 'They got the wreck');
 });
 

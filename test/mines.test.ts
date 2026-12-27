@@ -24,15 +24,34 @@ function field(count = 1, { a = byId('chrome_raider'), b = byId('dominion_wedge'
   return w;
 }
 
-test('they circle the central body in a belt, spread all round it', () => {
-  const w = field(16, { change: { orbitSpeed: spec.orbitSpeed } }), { centralBody: body, arena } = w, far = () => w.mines.map((m) => arena.distance(m, body) - body.r), before = far(), [m] = w.mines, was = { x: m.x, y: m.y };
-  assert.ok(before.every((d) => d >= spec.height - 0.01 && d <= spec.height + spec.width + 0.01));
+/** A field of sixteen mines that go round, and how high over the central body each is. */
+function circling() {
+  const w = field(16, { change: { orbitSpeed: spec.orbitSpeed } }), { centralBody: body, arena } = w;
+  const heights = () => w.mines.map((m) => arena.distance(m, body) - body.r);
+  return { w, arena, heights };
+}
+
+test('mines lie in a belt round the central body', () => {
+  assert.ok(circling().heights().every((d) => d >= spec.height - 0.01 && d <= spec.height + spec.width + 0.01));
+});
+
+test('mines are spread all round the central body', () => {
+  const { w } = circling();
   for (const x of [-1, 1]) for (const y of [-1, 1]) assert.ok(w.mines.some((one) => one.x * x > 0 && one.y * y > 0));
+});
+
+test('mines circle the central body, each at its height', () => {
+  const { w, arena, heights } = circling(), before = heights(), [m] = w.mines, was = { x: m.x, y: m.y };
   run(w, 5);
   assert.ok(arena.distance(m, was) > 50);
-  far().forEach((d, i) => assert.ok(Math.abs(d - before[i]) < 0.01));
+  heights().forEach((d, i) => assert.ok(Math.abs(d - before[i]) < 0.01));
   assert.equal(w.mines.length, 16);
-  // (Pilots go by its speed to see where it will be.)
+});
+
+// Pilots go by its speed to see where it will be.
+test('a mine\'s speed says where it will be', () => {
+  const { w } = circling(), [m] = w.mines;
+  run(w, 5);
   const at = { x: m.x, y: m.y };
   run(w, w.dt);
   assert.ok(Math.abs((m.x - at.x) / w.dt - m.vx) < 0.5 && Math.abs((m.y - at.y) / w.dt - m.vy) < 0.5);
@@ -108,16 +127,30 @@ test('drones in the blast are hurt, but do not set one off by touching it', () =
   assert.equal(d.alive, false);
 });
 
-test('a rock that hits one sets it off at once, and the blast hurts the rock and the ships near it', () => {
+/** A rock flying at a mine, not yet there, with one ship within reach of its blast. */
+function rockComing() {
   const w = field(), [m] = w.mines, [me, foe] = w.ships;
   w.arena.place(me, m.x, m.y + spec.blast + me.r - 2);
   me.vx = me.vy = 0;
   const rock = w.spawnAsteroid({ r: 40, x: m.x - m.r - 40 - 20, y: m.y, vx: 200, vy: 0 }), hp = rock.hp = 50;
   m.fuse = 9; // (even with its fuse burning already)
+  return { w, me, foe, rock, hp };
+}
+
+test('a rock that hits a mine sets it off at once, and not before it touches', () => {
+  const { w } = rockComing();
   run(w, 0.05);
-  assert.deepEqual([w.mines.length, rock.hp], [1, hp], 'only close');
+  assert.equal(w.mines.length, 1, 'only close');
   run(w, 0.1);
-  assert.deepEqual([w.mines.length, rock.hp], [0, hp - spec.damage]);
+  assert.equal(w.mines.length, 0);
+});
+
+test('the blast of a mine hurts the rock that hit it and the ships near it', () => {
+  const { w, me, foe, rock, hp } = rockComing();
+  run(w, 0.05);
+  assert.equal(rock.hp, hp, 'only close');
+  run(w, 0.1);
+  assert.equal(rock.hp, hp - spec.damage);
   assert.deepEqual([me.crew, foe.crew], [me.cfg.crew - spec.damage, foe.cfg.crew]);
 });
 
@@ -216,19 +249,35 @@ test('a computer pilot flies round a mine, not only past it', () => {
   assert.equal(steers(-spec.blast, 0, 50, true).fires, false, 'too near');
 });
 
-test('a saved world has its mines, counts them, and plays on the same', () => {
-  const w = field(12, { change: { orbitSpeed: spec.orbitSpeed } }), other = field(12), [m] = w.mines;
+/** A field that goes round, one of its mines set off and its fuse burning. */
+function fusing() {
+  const w = field(12, { change: { orbitSpeed: spec.orbitSpeed } }), [m] = w.mines;
   w.arena.place(w.ships[0], m.x, m.y);
   run(w, 0.1);
   assert.ok(m.fuse > 0);
+  return w;
+}
+
+test('a saved world has its mines, and plays on the same', () => {
+  const w = fusing(), other = field(12);
   loadWorld(other, JSON.parse(JSON.stringify(saveWorld(w))));
   assert.equal(hashWorld(other), hashWorld(w));
   run(w, 3); run(other, 3);
   assert.equal(hashWorld(other), hashWorld(w));
+});
+
+test('mines count among a world\'s bodies', () => {
+  const w = fusing();
   assert.equal(bodiesIn(w) - bodiesIn({ ...w, mines: [] } as unknown as World), w.mines.length);
-  const now = hashWorld(w);
+});
+
+test('where a mine is, its hit points and its fuse are in a world\'s fingerprint', () => {
+  const w = fusing(), now = hashWorld(w);
   for (const k of ['x', 'hp', 'fuse'] as const) { const one = w.mines[0], old = one[k]; one[k] = old + 1; assert.notEqual(hashWorld(w), now, k); one[k] = old; }
-  const { mines: _, ...without } = JSON.parse(JSON.stringify(saveWorld(w)));
+});
+
+test('a saved world without its list of mines is refused', () => {
+  const { mines: _, ...without } = JSON.parse(JSON.stringify(saveWorld(fusing())));
   assert.throws(() => loadWorld(field(12), without), /without its lists/);
 });
 

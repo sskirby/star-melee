@@ -38,44 +38,113 @@ function into(w: World, s: Ship): void {
 /** Until the fight is over. */
 const toTheEnd = (w: World) => run(w, w.game.match.endDelay + 0.1);
 
-test('a gate opens some way off, clear of everything, and then stands open', () => {
-  for (let seed = 1; seed <= 20; seed++) {
-    const w = battle({ seed, mines: { count: 16, spec: campaign.mines } }, calm), [a, , c, d] = w.ships;
-    assert.ok(callWayOut(w, 0));
-    const gate = wayOutOf(w, 0)!, far = (at: { x: number; y: number }) => w.arena.distance(gate, at);
-    assert.ok(Math.abs(far(a) - away) < 1);
-    assert.ok(far(w.centralBody) > w.centralBody.r + gate.r + 100);
-    for (const m of w.mines) assert.ok(far(w.centralBody) - w.arena.distance(m, w.centralBody) > m.spec.trigger + gate.r, 'out of the belt');
-    assert.ok(Math.min(far(c), far(d)) > away / 2, 'not at the enemy');
-    assert.ok(!callWayOut(w, 0), 'only once');
+const SEEDS = Array.from({ length: 20 }, (_, i) => i + 1);
+/** The way out has just been called, round a planet with a belt of mines. `far`: how far from the gate something is. */
+function called(seed: number) {
+  const w = battle({ seed, mines: { count: 16, spec: campaign.mines } }, calm);
+  assert.ok(callWayOut(w, 0));
+  const gate = wayOutOf(w, 0)!;
+  return { w, gate, far: (at: { x: number; y: number }) => w.arena.distance(gate, at) };
+}
+
+test('a gate opens some way off', () => {
+  for (const seed of SEEDS) {
+    const { w, far } = called(seed);
+    assert.ok(Math.abs(far(w.ships[0]) - away) < 1, `seed ${seed}`);
   }
+});
+
+test('a gate opens clear of the planet and of the mines', () => {
+  for (const seed of SEEDS) {
+    const { w, gate, far } = called(seed);
+    assert.ok(far(w.centralBody) > w.centralBody.r + gate.r + 100, `seed ${seed}`);
+    assert.ok(w.mines.length);
+    for (const m of w.mines) assert.ok(far(w.centralBody) - w.arena.distance(m, w.centralBody) > m.spec.trigger + gate.r, 'out of the belt');
+  }
+});
+
+test('a gate doesn\'t open at the enemy', () => {
+  for (const seed of SEEDS) {
+    const { w, far } = called(seed), [, , c, d] = w.ships;
+    assert.ok(Math.min(far(c), far(d)) > away / 2, `seed ${seed}`);
+  }
+});
+
+test('the way out can be called only once', () => {
+  for (const seed of SEEDS) assert.ok(!callWayOut(called(seed).w, 0), `seed ${seed}`);
+});
+
+/** The first ship waits at the gate, a moment before it opens. */
+function atClosedGate(): World {
   const w = battle();
   callWayOut(w, 0);
   into(w, w.ships[0]);
   run(w, openSeconds - 0.1);
-  assert.ok(w.ships[0].alive, 'not open yet');
+  return w;
+}
+
+test('nobody gets away before the gate is open', () => {
+  const w = atClosedGate();
+  assert.ok(w.ships[0].alive);
   assert.equal(holdText(w), 'Gate opens in 1 s');
+});
+
+test('an open gate stands open until the ships fly into it', () => {
+  const w = atClosedGate();
   Object.assign(w.ships[0], { x: 0, y: -1000 });
   run(w, 20);
   assert.deepEqual([wayOutOf(w, 0)!.t, w.endTimer, stillHere(w)], [0, null, 2]);
   assert.equal(holdText(w), 'Into the gate: 2 to go');
 });
 
-test('ships that reach it leave with the crew they have, nobody comes in after them, and once all are away the others have won', () => {
+/** The first ship, with 3 crew, has flown into the open gate. */
+function oneAway() {
   const w = battle(), [a, b] = w.ships;
   a.crew = 3;
   callWayOut(w, 0);
   run(w, openSeconds + 0.1);
   into(w, a);
   run(w, 0.05);
-  assert.deepEqual([a.alive, a.left, w.endTimer, holdText(w)], [false, true, null, 'Into the gate: 1 to go']);
+  return { w, a, b };
+}
+/** Some time later the second one has too. */
+function bothAway(): World {
+  const { w, b } = oneAway();
   run(w, w.game.match.gate.waitSeconds + 1);
-  assert.equal(w.ships[0], a, 'nobody takes its place');
   into(w, b);
   run(w, 0.05);
-  assert.deepEqual([w.endTimer !== null, holdText(w)], [true, '']);
+  return w;
+}
+/** And the fight is over. */
+function fightLeft(): World {
+  const w = bothAway();
   toTheEnd(w);
+  return w;
+}
+
+test('a ship that reaches the gate has got away, and the fight goes on for the other', () => {
+  const { w, a } = oneAway();
+  assert.deepEqual([a.alive, a.left, w.endTimer, holdText(w)], [false, true, null, 'Into the gate: 1 to go']);
+});
+
+test('nobody comes in to take the place of a ship that got away', () => {
+  const { w, a } = oneAway();
+  run(w, w.game.match.gate.waitSeconds + 1);
+  assert.equal(w.ships[0], a);
+});
+
+test('once all ships are away, the fight is ending', () => {
+  const w = bothAway();
+  assert.deepEqual([w.endTimer !== null, holdText(w)], [true, '']);
+});
+
+test('once all ships are away, the others have won', () => {
+  const w = fightLeft();
   assert.deepEqual([w.over, w.winner, w.held, wayOutOf(w, 0)], [true, 1, false, undefined]);
+});
+
+test('ships that get away keep the crew they had, and those in reserve stay at home', () => {
+  const w = fightLeft();
   assert.deepEqual(crewLeft(w, 0), [3, B.crew, B.crew, A.crew], 'those in reserve stayed at home');
   assert.equal(flewIn(w, 0), 2);
 });
@@ -95,7 +164,8 @@ test('who is shot down on the way is lost, and no enemy gets through it', () => 
   assert.deepEqual([w.over, w.winner, crewLeft(w, 0).slice(0, 2)], [true, 1, [a.crew, 0]]);
 });
 
-test('a ship that was on its way in turns back, and the ark can send none', () => {
+/** A ship was lost, and the gate of the next one, which takes its place, is opening. */
+function nextArriving() {
   const sides = [0, 0, 0, 1, 1], teamFleets = [[A, B, B, A], [B, B, A]];
   const w = new World(weightless, teamSeats(teamFleets, sides).map((s, i) => ({ ...s, empty: i === sides.length - 1 })), { seed: 2, teamFleets, wayOut: campaign.retreat }), [a, b] = w.ships;
   for (const s of w.ships) s.invuln = 99;
@@ -105,14 +175,36 @@ test('a ship that was on its way in turns back, and the ark can send none', () =
   const { waitSeconds, openSeconds: opens } = w.game.match.gate;
   run(w, waitSeconds - opens / 2);
   assert.ok(w.gates.some((g) => g.t > 0), 'its gate is opening');
+  return { w, a };
+}
+/** Then the way out was called, and there has been time for that ship to come. */
+function calledOff() {
+  const all = nextArriving(), { w } = all;
+  callWayOut(w, 0);
+  run(w, 0.1);
+  run(w, w.game.match.gate.waitSeconds + 1);
+  return all;
+}
+
+test('a gate that is opening closes again once the way out is called', () => {
+  const { w } = nextArriving();
   callWayOut(w, 0);
   const [gate] = w.gates.filter((g) => !g.exit), before = gate.t;
   run(w, 0.1);
   assert.ok(gate.t > before, 'back to closed');
-  run(w, waitSeconds + 1);
+});
+
+test('a ship that was on its way in does not come once the way out is called', () => {
+  const { w, a } = calledOff();
   assert.deepEqual([w.gates.length, w.ships[1].alive, a.alive], [1, false, true]);
-  assert.ok(!sendHelp(w, 'reserve', campaign.help));
-  assert.deepEqual(crewLeft(w, 0), [A.crew, 0, B.crew, A.crew]);
+});
+
+test('the ark can send no ship once the way out is called', () => {
+  assert.ok(!sendHelp(calledOff().w, 'reserve', campaign.help));
+});
+
+test('the ships that never came in stay with the fleet', () => {
+  assert.deepEqual(crewLeft(calledOff().w, 0), [A.crew, 0, B.crew, A.crew]);
 });
 
 test('those left behind can still win, also when the last ships of both sides go at once', () => {
@@ -306,7 +398,8 @@ test('nor does it jump when it would have, with an enemy in sight that looks awa
   assert.deepEqual([jumps(false), jumps(true)], [true, false]);
 });
 
-test('a snapshot has it, and so has a replay, at the same moment', () => {
+/** A fight that was recorded, with the way out called after a second and a half. */
+function recorded() {
   const options = { seed: 2, teamFleets: [[A, B, B, A], [B, B, A]], wayOut: campaign.retreat }, seats = teamSeats(options.teamFleets, SIDES).map((s) => ({ ...s, human: true }));
   const world = new World(calm, seats, options), recording = new Recording({ game: calm, seats, options }, world);
   for (let i = 0; i < 600; i++) {
@@ -315,15 +408,30 @@ test('a snapshot has it, and so has a replay, at the same moment', () => {
     recording.addInputs(inputs);
     world.step(inputs);
   }
-  assert.ok(!recording.callWayOut());
-  const replay = new Replay(recording);
+  return { world, recording };
+}
+const snapshot = (w: World) => JSON.parse(JSON.stringify(saveWorld(w)));
+
+test('a recording calls the way out only once', () => {
+  assert.ok(!recorded().recording.callWayOut());
+});
+
+test('a replay calls the way out at the same moment', () => {
+  const { world, recording } = recorded(), replay = new Replay(recording);
   for (let i = 0; i < 600; i++) replay.advance();
   assert.equal(hashWorld(replay.world), hashWorld(world));
   assert.equal(replay.world.leaving, 0);
-  const other = battle(), saved = JSON.parse(JSON.stringify(saveWorld(world)));
-  loadWorld(other, saved);
+});
+
+test('a snapshot has the way out', () => {
+  const { world } = recorded(), other = battle();
+  loadWorld(other, snapshot(world));
   assert.deepEqual([other.leaving, wayOutOf(other, 0)], [0, wayOutOf(world, 0)]);
-  assert.throws(() => loadWorld(other, { ...saved, leaving: 7 }), /leaves/);
+});
+
+test('a snapshot with a side that cannot be leaving is refused', () => {
+  const saved = snapshot(recorded().world);
+  assert.throws(() => loadWorld(battle(), { ...saved, leaving: 7 }), /leaves/);
 });
 
 test('the ark falls back, the ships keep their crew, and who guards the place stays, but for those that were beaten', () => {
@@ -354,21 +462,17 @@ async function flown(crewFlies = false, tweak: object = {}) {
   return { p, c, world };
 }
 
-test('its key has to be held for a moment, and then whoever flies into the gate has got away', async () => {
-  const { p, c, world } = await flown(), count = c.state.fleet.length;
-  assert.equal(p.text('btn-retreat'), 'Retreat (hold Q)');
-  p.down('KeyQ');
-  p.tick(30);
-  p.up('KeyQ');
-  p.tick(60);
-  assert.deepEqual([world.leaving, p.shows('hold-clock')], [null, false], 'a tap does nothing');
+/** The retreat key was held for long enough. */
+async function retreating() {
+  const all = await flown(), { p } = all;
   p.down('KeyQ');
   p.tick(70);
   p.up('KeyQ');
-  assert.equal(world.leaving, 0);
-  assert.ok(!p.shows('btn-retreat') && p.shows('btn-ark'), 'once, and the ark still helps');
-  assert.match(p.text('hold-clock'), /^Gate opens in \d s$/);
-  const gate = wayOutOf(world, 0)!;
+  return all;
+}
+/** Then the gate opened, one of the two ships was lost, and the other flew into the gate. `count`: ships before. */
+async function gotAway() {
+  const all = await retreating(), { p, c, world } = all, count = c.state.fleet.length, gate = wayOutOf(world, 0)!;
   p.tick(60 * openSeconds);
   assert.equal(p.game.state, 'playing');
   // (One of them doesn't make it.)
@@ -377,10 +481,56 @@ test('its key has to be held for a moment, and then whoever flies into the gate 
   world.damageShip(mine[1], 9999);
   for (const s of mine) if (s.alive) world.arena.place(s, gate.x, gate.y);
   p.tick(60 * 4);
+  return { ...all, count };
+}
+
+test('the retreat button says to hold its key', async () => {
+  const { p } = await flown();
+  assert.equal(p.text('btn-retreat'), 'Retreat (hold Q)');
+});
+
+test('a tap of the retreat key does nothing', async () => {
+  const { p, world } = await flown();
+  p.down('KeyQ');
+  p.tick(30);
+  p.up('KeyQ');
+  p.tick(60);
+  assert.deepEqual([world.leaving, p.shows('hold-clock')], [null, false]);
+});
+
+test('after a tap, holding the retreat key still calls the way out', async () => {
+  const { p, world } = await flown();
+  p.down('KeyQ');
+  p.tick(30);
+  p.up('KeyQ');
+  p.tick(60);
+  p.down('KeyQ');
+  p.tick(70);
+  p.up('KeyQ');
+  assert.equal(world.leaving, 0);
+});
+
+test('holding the retreat key calls the way out, and the screen counts down to the gate', async () => {
+  const { p, world } = await retreating();
+  assert.equal(world.leaving, 0);
+  assert.match(p.text('hold-clock'), /^Gate opens in \d s$/);
+});
+
+test('once the way out is called, the retreat button goes, and the ark still helps', async () => {
+  const { p } = await retreating();
+  assert.ok(!p.shows('btn-retreat') && p.shows('btn-ark'));
+});
+
+test('whoever flies into the gate has got away, and the result says so', async () => {
+  const { p, count } = await gotAway();
   assert.equal(p.game.state, 'over');
-  assert.match(p.text('over'), new RegExp(`You got away.*${count - 1} ships left\\. The ark falls back\\.`));
+  p.assertSays('over', 'You got away', `${count - 1} ships left. The ark falls back.`);
+});
+
+test('after a retreat the fleet has lost what didn\'t get away, and the ark has left the place', async () => {
+  const { c, count } = await gotAway();
   assert.equal(c.state.fleet.length, count - 1);
-  assert.ok(!c.placeAt(c.state.ark)?.guards.flat().length, 'away from there');
+  assert.ok(!c.placeAt(c.state.ark)?.guards.flat().length);
 });
 
 test('those that stay can win it, and then it is no retreat', async () => {
