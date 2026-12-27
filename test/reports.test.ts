@@ -176,6 +176,12 @@ test('a match drawn to save battery is told apart in the reports', async () => {
   game.changeSetting('saveBattery', true);
   game.startMatch({ seed: 1 });
   assert.equal(game.matchStats!.info.quality, 'high, saving battery');
+});
+
+test('a match in which a player stops saving battery counts as neither', async () => {
+  const { game } = await openGame();
+  game.changeSetting('saveBattery', true);
+  game.startMatch({ seed: 1 });
   game.matchStats!.frame(16);
   game.changeSetting('saveBattery', false);
   assert.equal(game.matchStats!.info.quality, 'mixed');

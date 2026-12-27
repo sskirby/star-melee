@@ -5,7 +5,7 @@
 /** A picture that stands still is still drawn this often (seconds), in case it changed in a way that nobody here knew of. */
 const STILL_SECONDS = 1;
 /** A frame that comes this much too early (share of the time between two pictures) counts as in time: screens don't keep time exactly. */
-const EARLY = 0.1;
+export const EARLY = 0.1;
 
 export interface Moment {
   /** Seconds since the last frame. */
@@ -16,36 +16,39 @@ export interface Moment {
   most: number;
   /** Something still arrives that changes the picture by itself. */
   arriving: boolean;
+  /** What the last picture is of and on: with another of these there is none yet, so one is due at once, whatever the limit. */
+  on: readonly unknown[];
   /** All else that the picture depends on. */
   looks: readonly unknown[];
 }
+
+const same = (a: readonly unknown[], b: readonly unknown[]): boolean => a.length === b.length && a.every((one, i) => Object.is(one, b[i]));
 
 export class DrawPace {
   /** Since the last picture. */
   #real = 0;
   #passed = 0;
+  /** The last picture's. */
   #arriving = true;
-  #now = true;
+  #on?: readonly unknown[];
   #looks: readonly unknown[] = [];
   /** The last picture shows the arena as it stands. */
   still = false;
 
   /** How much time the picture that is due now has to move on by, or null if none is. */
-  due({ real, passed, most, arriving, looks }: Moment): { real: number; passed: number } | null {
+  due({ real, passed, most, arriving, on, looks }: Moment): { real: number; passed: number } | null {
     this.#real += real;
     this.#passed += passed;
-    if (!this.#now && this.#real < (1 - EARLY) / most) return null;
-    const same = this.still && !passed && !arriving && !this.#arriving && looks.length === this.#looks.length && looks.every((one, i) => Object.is(one, this.#looks[i]));
-    if (!this.#now && same && this.#real < STILL_SECONDS) return null;
-    this.#now = false;
+    if (this.#on && same(on, this.#on)) {
+      if (this.#real < (1 - EARLY) / most) return null;
+      if (this.still && !passed && !arriving && !this.#arriving && same(looks, this.#looks) && this.#real < STILL_SECONDS) return null;
+    }
     const since = { real: this.#real, passed: this.#passed };
-    this.still = !passed;
+    this.still = !since.passed;
     this.#real = this.#passed = 0;
     this.#arriving = arriving;
+    this.#on = on;
     this.#looks = looks;
     return since;
   }
-
-  /** The next frame gets a picture, whatever the last one showed. */
-  renew(): void { this.#now = true; }
 }
