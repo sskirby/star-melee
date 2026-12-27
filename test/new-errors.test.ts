@@ -12,18 +12,40 @@ test('new errors are those met in the last day, for the first time or again afte
   assert.deepEqual(found.map((i) => i.shortId), ['A', 'C']);
 });
 
-test('the report names each new error, and keeps what a visitor wrote short and on one line', () => {
-  const said = report('200', JSON.stringify([issue('A', { title: `one\n\u009btwo\u202e${'!'.repeat(500)}` })]), NOW);
-  assert.match(said, /^NEW ERRORS .*\nA, 3 times, .*"one  two !+" https:\/\/sentry\.example\/A$/);
-  assert.ok(said.length < 600);
-  assert.match(report('200', JSON.stringify(Array.from({ length: 8 }, (_, i) => issue(`X${i}`))), NOW), /\n\.\.\.and 3 more$/);
-  assert.match(report('200', '[]', NOW), /no new error/);
+/** What is said when Sentry answers with these errors. */
+const about = (issues: Issue[]) => report('200', JSON.stringify(issues), NOW);
+/** An error whose title a visitor filled with line breaks, control characters and a lot of text. */
+const rude = () => issue('A', { title: `one\n\u009btwo\u202e${'!'.repeat(500)}` });
+
+test('the report names each new error, with how often it was met and where to look', () => {
+  const [heading, line, ...more] = about([rude()]).split('\n');
+  assert.ok(heading.startsWith('NEW ERRORS '), heading);
+  assert.ok(line.startsWith('A, 3 times, ') && line.endsWith(' https://sentry.example/A'), line);
+  assert.deepEqual(more, []);
 });
 
-test('without an answer from Sentry it says that nobody looked, not that all is well', () => {
-  for (const [status, body] of [['401', '{"detail":"Invalid token"}'], ['', ''], ['200', '<html>'], ['200', '{}'], ['200', '[null]'], ['x'.repeat(2000), '']]) {
-    const said = report(status, body, NOW);
-    assert.match(said, /^Nobody looked/);
-    assert.ok(said.length < 200);
-  }
+test('what a visitor wrote is kept short and on one line', () => {
+  const said = about([rude()]);
+  assert.match(said, /"one  two !+"/);
+  assert.ok(said.length < 600);
+});
+
+test('a long list of errors is cut off, and says how many more there are', () => {
+  const said = about(Array.from({ length: 8 }, (_, i) => issue(`X${i}`)));
+  assert.ok(said.endsWith('\n...and 3 more'), said);
+});
+
+test('with no new error the report says so', () => assert.ok(about([]).includes('no new error')));
+
+for (const [answer, status, body] of [
+  ['a refused token', '401', '{"detail":"Invalid token"}'],
+  ['nothing', '', ''],
+  ['a web page', '200', '<html>'],
+  ['something other than a list', '200', '{}'],
+  ['a list of nothing', '200', '[null]'],
+  ['an endless status', 'x'.repeat(2000), ''],
+] as const) test(`when Sentry answers with ${answer}, it says that nobody looked, not that all is well`, () => {
+  const said = report(status, body, NOW);
+  assert.ok(said.startsWith('Nobody looked'), said);
+  assert.ok(said.length < 200);
 });

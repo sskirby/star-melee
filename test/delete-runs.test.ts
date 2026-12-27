@@ -47,33 +47,97 @@ async function menu(saved: Record<string, string> = {}): Promise<BareGame> {
   return p;
 }
 
-test('each run is sent with a secret of its own, and those are all it takes to delete them', async () => {
+/** The gauntlet's menu, after a run was sent and the next one begun. */
+async function sentOne() {
   const p = await menu(), { leaderboard } = p.game.gauntlet;
-  assert.equal(shown(p), '');
   await leaderboard.send(run(1), 'Ann');
   leaderboard.nextRun();
-  assert.match(shown(p), /^1 run sent from this browser\. Deleting it is for good\..*Delete my runs \(hold\)$/);
-  await leaderboard.send(run(2), 'Ann');
-  const secrets = kept(p).map((k) => k.secret);
+  return p;
+}
+/** The same after a second run. */
+async function sentTwo() {
+  const p = await sentOne();
+  await p.game.gauntlet.leaderboard.send(run(2), 'Ann');
+  return p;
+}
+const secretsOf = (p: BareGame) => kept(p).map((k) => k.secret);
+/** The next visit after that, with the list loaded. */
+async function nextVisit() {
+  const before = await sentTwo(), p = await menu(before.page.localStorage.all());
+  await p.game.gauntlet.leaderboard.load();
+  return Object.assign(p, { secrets: secretsOf(before) });
+}
+/** The button for deleting was pressed. `asked` counts from the press. */
+async function deleting() {
+  const p = await nextVisit();
+  asked = [];
+  p.game.gauntlet.deleteSent();
+  return p;
+}
+/** The same once the service has deleted them. */
+async function deleted() {
+  const p = await deleting();
+  await settle();
+  return p;
+}
+const listed = (p: BareGame) => p.game.gauntlet.leaderboard.runs!.map((r) => r.id);
+
+test('before any run is sent there is nothing to delete', async () => {
+  assert.equal(shown(await menu()), '');
+});
+
+test('after a run is sent, the gauntlet offers to delete it', async () => {
+  const said = shown(await sentOne());
+  assert.ok(said.startsWith('1 run sent from this browser. Deleting it is for good.'), said);
+  assert.ok(said.endsWith('Delete my runs (hold)'), said);
+});
+
+test('each run is sent with a secret of its own, which the browser keeps', async () => {
+  const p = await sentTwo(), secrets = secretsOf(p);
   assert.deepEqual(asked.map((a) => a.body.secret), secrets);
   assert.equal(new Set(secrets).size, 2);
-  const later = await menu(p.page.localStorage.all());
-  await later.game.gauntlet.leaderboard.load();
-  assert.match(shown(later), /2 runs sent/);
-  asked = [];
-  later.game.gauntlet.deleteSent();
-  assert.match(shown(later), /Deleting…/);
-  later.game.gauntlet.deleteSent();
+});
+
+test('the next visit still has the runs to delete', async () => {
+  const says = shown(await nextVisit());
+  assert.ok(says.includes('2 runs sent'), says);
+});
+
+test('the secrets are all it takes to delete the runs', async () => {
+  const p = await deleted();
+  assert.deepEqual(asked, [{ url: '/runs/delete', body: { secrets: p.secrets } }]);
+});
+
+test('while runs are being deleted the player is told so, and pressing again asks for nothing', async () => {
+  const p = await deleting();
+  assert.ok(shown(p).includes('Deleting…'), shown(p));
+  p.game.gauntlet.deleteSent();
   await settle();
-  assert.deepEqual(asked, [{ url: '/runs/delete', body: { secrets } }]);
-  assert.deepEqual([kept(later), shown(later)], [[], 'Your runs are deleted.']);
-  assert.match(later.text('announcer'), /Your runs are deleted/);
-  assert.deepEqual(later.game.gauntlet.leaderboard.runs!.map((r) => r.id), [500]);
-  await later.game.gauntlet.leaderboard.load(); // the service may still give the old list out
-  assert.deepEqual(later.game.gauntlet.leaderboard.runs!.map((r) => r.id), [500]);
+  assert.equal(asked.length, 1);
+});
+
+test('once the runs are deleted the player is told, and the browser forgets their secrets', async () => {
+  const p = await deleted();
+  assert.deepEqual([kept(p), shown(p)], [[], 'Your runs are deleted.']);
+  p.assertSays('announcer', 'Your runs are deleted');
+});
+
+test('deleted runs leave the list, also when the service still gives the old list out', async () => {
+  const p = await deleted();
+  assert.deepEqual(listed(p), [500]);
+  await p.game.gauntlet.leaderboard.load(); // the service may still give the old list out
+  assert.deepEqual(listed(p), [500]);
+});
+
+test('deleting runs is counted', async () => {
+  await deleted();
   assert.ok(counted.includes('leaderboard/deleted'));
-  later.game.gauntlet.leaderboard.nextRun();
-  assert.equal(shown(later), '');
+});
+
+test('that the runs are deleted is no longer said after the next run', async () => {
+  const p = await deleted();
+  p.game.gauntlet.leaderboard.nextRun();
+  assert.equal(shown(p), '');
 });
 
 test('a run tried again has the secret it had, as the first try may have arrived', async () => {
@@ -130,20 +194,29 @@ test('a run on its way arrives before it is deleted, and those that wait are not
   assert.equal(p.page.localStorage.getItem('kirbyMelee.unsentRuns'), null);
 });
 
-test('a run on its way from another tab is deleted once it arrives, and can be deleted later if that fails', async () => {
-  for (const works of [true, false]) {
-    asked = [];
-    const p = await menu(), { leaderboard } = p.game.gauntlet;
-    let reply = (_: object): void => {};
-    answer = () => new Promise((r) => { reply = r; });
-    const sending = leaderboard.send(run(1), 'Ann'), [{ secret }] = kept(p);
-    p.page.localStorage.removeItem(KEY); // which the other tab does
-    answer = works ? usual : () => new Error('offline');
-    reply({ taken: true, deletable: true });
-    await sending;
-    assert.deepEqual(asked.slice(1), [{ url: '/runs/delete', body: { secrets: [secret] } }]);
-    assert.deepEqual(kept(p).map((k) => k.secret), works ? [] : [secret]);
-  }
+/** A run on its way, whose secret another tab takes to delete. Then it arrives, and the service deletes it or not. */
+async function deletedOnItsWay(works: boolean) {
+  const p = await menu(), { leaderboard } = p.game.gauntlet;
+  let reply = (_: object): void => {};
+  answer = () => new Promise((r) => { reply = r; });
+  const sending = leaderboard.send(run(1), 'Ann'), [{ secret }] = kept(p);
+  p.page.localStorage.removeItem(KEY); // which the other tab does
+  answer = works ? usual : () => new Error('offline');
+  reply({ taken: true, deletable: true });
+  await sending;
+  return { p, secret };
+}
+
+test('a run on its way as another tab deletes it is deleted once it arrives', async () => {
+  const { p, secret } = await deletedOnItsWay(true);
+  assert.deepEqual(asked.slice(1), [{ url: '/runs/delete', body: { secrets: [secret] } }]);
+  assert.deepEqual(secretsOf(p), []);
+});
+
+test('such a run can be deleted later if deleting it fails', async () => {
+  const { p, secret } = await deletedOnItsWay(false);
+  assert.deepEqual(asked.slice(1), [{ url: '/runs/delete', body: { secrets: [secret] } }]);
+  assert.deepEqual(secretsOf(p), [secret]);
 });
 
 test('a run sent while others are being deleted is not one of them', async () => {
@@ -154,7 +227,7 @@ test('a run sent while others are being deleted is not one of them', async () =>
   p.game.gauntlet.deleteSent();
   await settle();
   leaderboard.nextRun(); // (which forgets how deleting went, but not that it goes on)
-  assert.match(shown(p), /Deleting…/);
+  assert.ok(shown(p).includes('Deleting…'), shown(p));
   await leaderboard.send(run(2), 'Ann');
   reply({ deleted: [1] });
   await settle();
@@ -174,7 +247,7 @@ test('nor is one that is sent while those on their way are waited for', async ()
   await settle();
   assert.deepEqual(asked.slice(2).map((a) => a.body), [{ secrets: [asked[0].body.secret] }]);
   assert.deepEqual(kept(p).map((k) => k.seed), [2]);
-  assert.match(shown(p), /^1 run sent from this browser/, 'and not that it is deleted');
+  assert.ok(shown(p).startsWith('1 run sent from this browser'), 'and not that it is deleted');
 });
 
 test('only runs that the service has with their secret count as deletable', async () => {
@@ -199,8 +272,8 @@ test('runs deleted unsent are not said to be sent', async () => {
   reply({ error: 'full' });
   await settle();
   assert.deepEqual(asked.map((a) => a.url), ['/runs', '/runs/delete']);
-  assert.doesNotMatch(p.text('gauntlet'), /All your runs are sent/);
-  assert.doesNotMatch(p.text('announcer'), /All your runs are sent/);
+  p.assertNeverSays('gauntlet', 'All your runs are sent');
+  p.assertNeverSays('announcer', 'All your runs are sent');
 });
 
 test('nor are those that another tab deleted', async () => {
@@ -217,7 +290,7 @@ test('nor are those that another tab deleted', async () => {
     reply({ taken: true, deletable: true });
     await settle();
     assert.ok(!p.game.gauntlet.leaderboard.resending);
-    assert.doesNotMatch(p.text('gauntlet'), /All your runs are sent/);
+    p.assertNeverSays('gauntlet', 'All your runs are sent');
   }
 });
 
@@ -232,7 +305,7 @@ test('nor when the other tab could not delete those that were sent before, whose
   reply(new Error('offline'));
   await settle();
   assert.equal(kept(p).length, 1);
-  assert.doesNotMatch(p.text('gauntlet'), /All your runs are sent/);
+  p.assertNeverSays('gauntlet', 'All your runs are sent');
 
   answer = () => new Error('offline');
   await leaderboard.send(run(2), 'Ann');
@@ -255,27 +328,31 @@ test('the run on screen that another tab deleted is not said to be sent, and can
   assert.equal(leaderboard.sending, 'taken');
 });
 
-test('what became of the others is still told when another tab deleted one, or this page sent one by itself', async () => {
-  const stuck = (...seeds: number[]) => ({ 'kirbyMelee.unsentRuns': JSON.stringify(seeds.map((seed) => ({ run: run(seed), name: 'Ann', at: Date.now(), tries: 3 }))) });
+/** A menu with these runs, which have failed for long, being sent again. Run 1 waits for `reply`. */
+async function sendingStuck(...seeds: number[]) {
   let reply = (_: object): void => {};
-  answer = (_, body) => (body.seed === 1 ? new Promise((r) => { reply = r; }) : usual(_, body));
-  const p = await menu(stuck(1, 2, 3)), { leaderboard } = p.game.gauntlet;
+  answer = (url, body) => (body.seed === 1 ? new Promise((r) => { reply = r; }) : usual(url, body));
+  const p = await menu({ 'kirbyMelee.unsentRuns': JSON.stringify(seeds.map((seed) => ({ run: run(seed), name: 'Ann', at: Date.now(), tries: 3 }))) });
   p.game.setMyName('Ann');
   p.game.gauntlet.resend();
   await settle();
+  return { p, leaderboard: p.game.gauntlet.leaderboard, arrive: (said: object) => reply(said) };
+}
+
+test('what became of the others is still told when another tab deleted one of them', async () => {
+  const { leaderboard, arrive } = await sendingStuck(1, 2, 3);
   leaderboard.unsent.remove(run(2)); // (deleted before it was ever tried)
-  reply({ error: 'not-a-run' });
+  arrive({ error: 'not-a-run' });
   await settle();
   assert.ok(leaderboard.unstuck);
+});
 
-  const q = await menu(stuck(1, 2));
-  q.game.setMyName('Ann');
-  q.game.gauntlet.resend();
+test('what became of the others is still told when this page sent one of them by itself', async () => {
+  const { p, leaderboard, arrive } = await sendingStuck(1, 2);
+  await leaderboard.send(run(2), 'Bob');
+  arrive({ taken: true, deletable: true });
   await settle();
-  await q.game.gauntlet.leaderboard.send(run(2), 'Bob');
-  reply({ taken: true, deletable: true });
-  await settle();
-  assert.match(q.text('gauntlet'), /All your runs are sent/);
+  p.assertSays('gauntlet', 'All your runs are sent');
 });
 
 test('after deleting, the list is asked for again, past what the browser kept of it', async () => {
@@ -293,7 +370,7 @@ test('what another tab sent or deleted shows here too', async () => {
   const p = await menu();
   p.page.localStorage.setItem(KEY, JSON.stringify([{ ship: 'x', seed: 1, secret: 'a'.repeat(32) }]));
   p.page.window.send('storage');
-  assert.match(shown(p), /^1 run sent/);
+  assert.ok(shown(p).startsWith('1 run sent'), shown(p));
   p.page.localStorage.removeItem(KEY);
   p.page.window.send('storage');
   assert.equal(shown(p), '');
@@ -307,21 +384,35 @@ test('the same seed with another ship is another run', async () => {
   assert.notEqual(asked[0].body.secret, asked[1].body.secret);
 });
 
-test('what could not be deleted stays to be tried again, and the player hears why', async () => {
-  const p = await menu();
-  await p.game.gauntlet.leaderboard.send(run(1), 'Ann');
-  for (const [said, told, reported] of [
-    [new Error('offline'), /can't be reached/, [0, 1]], [{ error: 'too-often' }, /in a minute/, [0, 0]], ['cut off', /can't be reached/, [0, 1]], ['<html>Bad gateway', /can't be reached/, [1, 0]],
-  ] as const) {
+for (const [what, said, told, reported] of [
+  ['with the service out of reach', new Error('offline'), 'can\'t be reached', [0, 1]],
+  ['when too much was asked', { error: 'too-often' }, 'in a minute', [0, 0]],
+  ['with the answer cut off', 'cut off', 'can\'t be reached', [0, 1]],
+  ['with an answer that is a page', '<html>Bad gateway', 'can\'t be reached', [1, 0]],
+] as const) {
+  test(`what could not be deleted ${what} stays to be tried again, and the player hears why`, async () => {
+    const p = await menu();
+    await p.game.gauntlet.leaderboard.send(run(1), 'Ann');
     clearReports();
     answer = () => said;
     p.game.gauntlet.deleteSent();
     await settle();
-    assert.match(shown(p), told);
-    assert.match(shown(p), /Delete my runs/);
+    assert.ok(shown(p).includes(told) && shown(p).includes('Delete my runs'), shown(p));
     assert.equal(kept(p).length, 1);
     assert.deepEqual([errors.length, logs.length], reported, 'only what is ours to mend is an error');
-  }
+  });
+}
+
+test('what could not be deleted is deleted by pressing again', async () => {
+  const p = await menu();
+  await p.game.gauntlet.leaderboard.send(run(1), 'Ann');
+  answer = () => new Error('offline');
+  p.game.gauntlet.deleteSent();
+  await settle();
+  answer = usual;
+  p.game.gauntlet.deleteSent();
+  await settle();
+  assert.deepEqual(kept(p), []);
 });
 
 test('many runs go in several requests', async () => {

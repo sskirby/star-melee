@@ -16,28 +16,46 @@ const DT = 1 / 60;
 /** Plays until the hazard has let go this many seconds ago. */
 function playTo(s: Scene, since: number): void { while (s.since < since) assert.equal(s.play(DT), false); }
 
-for (const hazard of ['flare', 'jets'] as const) test(`a ship flies into the marked path of the ${hazard}, is caught, and it all starts again`, () => {
-  const s = new HazardScene(config, hazard), first = s.world, [ship] = first.ships, { hazards: [h], centralBody: body } = first;
-  assert.equal(h.type, hazard);
-  assert.equal(h.phase, 'warning');
-  assert.ok(ship.y < body.y - 100, 'it starts below');
-  playTo(s, -0.1);
-  assert.equal(h.phase, 'warning');
-  assert.ok(ship.thrusting);
-  assert.ok(Math.abs(ship.y - body.y) < 20, 'and is in the middle of it in time');
-  const { x } = ship;
-  playTo(s, 0.6);
-  if (hazard === 'flare') {
-    assert.ok(ship.status.shutdown > 0);
-    assert.equal(ship.thrusting, false, 'its engine is out');
-  } else assert.ok(ship.x > x + 100, 'flung away');
-  assert.ok(ship.alive);
-  let again = false;
-  for (let t = 0; t < 3 && !again; t += DT) again = s.play(DT);
-  assert.ok(again);
-  assert.notEqual(s.world, first);
-  assert.equal(s.world.hazards[0].phase, 'warning');
-});
+for (const hazard of ['flare', 'jets'] as const) {
+  /** The picture of this hazard, played until it has let go this many seconds ago (below 0: that long before it does). */
+  const scene = (since?: number) => {
+    const s = new HazardScene(config, hazard), first = s.world, [ship] = first.ships, { hazards: [h], centralBody: body } = first;
+    if (since !== undefined) playTo(s, since);
+    return { s, first, ship, h, body };
+  };
+
+  test(`the picture of the ${hazard} starts with the hazard's warning, and a ship below it`, () => {
+    const { ship, h, body } = scene();
+    assert.deepEqual([h.type, h.phase], [hazard, 'warning']);
+    assert.ok(ship.y < body.y - 100, 'it starts below');
+  });
+
+  test(`a ship flies into the middle of the marked path of the ${hazard} while it is still warned of`, () => {
+    const { ship, h, body } = scene(-0.1);
+    assert.equal(h.phase, 'warning');
+    assert.ok(ship.thrusting);
+    assert.ok(Math.abs(ship.y - body.y) < 20, 'and is in the middle of it in time');
+  });
+
+  test(`a ship that the ${hazard} catches ${hazard === 'flare' ? 'loses its engine' : 'is flung away'}, and lives`, () => {
+    const { s, ship } = scene(-0.1), { x } = ship;
+    playTo(s, 0.6);
+    if (hazard === 'flare') {
+      assert.ok(ship.status.shutdown > 0);
+      assert.equal(ship.thrusting, false, 'its engine is out');
+    } else assert.ok(ship.x > x + 100, 'flung away');
+    assert.ok(ship.alive);
+  });
+
+  test(`after the ship is caught by the ${hazard}, it all starts again`, () => {
+    const { s, first } = scene(0.6);
+    let again = false;
+    for (let t = 0; t < 3 && !again; t += DT) again = s.play(DT);
+    assert.ok(again);
+    assert.notEqual(s.world, first);
+    assert.equal(s.world.hazards[0].phase, 'warning');
+  });
+}
 
 test('standing still, it shows the ship as it is caught', () => {
   const s = new HazardScene(config, 'flare');
@@ -70,21 +88,42 @@ test('a game without a hazard has no picture of it', () => {
   assert.deepEqual(has((c) => { c.game.variety.centralBodyTypes = []; }), [false, false]);
 });
 
-test('the game draws it 30 times a second while it is in sight, and not once it is gone', async () => {
+/** A game with a little fight of a flare added to a page. `second` plays for a second and returns how often it was drawn. */
+async function withPicture() {
   const { game: k } = await openGame();
-  let drawn = 0, top = 10;
-  const picture = { width: 0, height: 0, getContext: () => ({ drawImage() { drawn++; } }), getBoundingClientRect: () => ({ top, bottom: top + MINIATURE.height }) };
+  const seen = { drawn: 0, top: 10 };
+  const picture = { width: 0, height: 0, getContext: () => ({ drawImage() { seen.drawn++; } }), getBoundingClientRect: () => ({ top: seen.top, bottom: seen.top + MINIATURE.height }) };
   const end = k.addMiniature(picture as unknown as HTMLCanvasElement, 'flare');
-  const second = () => { drawn = 0; for (let i = 0; i < 60; i++) k.tick(DT); return drawn; };
-  assert.equal(second(), 0, 'nothing is drawn at all');
-  k.setRendering(true);
-  assert.ok(Math.abs(second() - 30) <= 1, `${drawn}`);
+  const second = () => { seen.drawn = 0; for (let i = 0; i < 60; i++) k.tick(DT); return seen.drawn; };
+  return { k, picture, seen, end, second };
+}
+/** The same, with the game drawing. */
+async function drawing() {
+  const shown = await withPicture();
+  shown.k.setRendering(true);
+  return shown;
+}
+
+test('no little fight is drawn while the game draws nothing', async () => assert.equal((await withPicture()).second(), 0));
+
+test('the game draws a little fight 30 times a second while it is in sight, at its size', async () => {
+  const { picture, second } = await drawing(), drawn = second();
+  assert.ok(Math.abs(drawn - 30) <= 1, `${drawn}`);
   assert.deepEqual([picture.width, picture.height], [MINIATURE.width, MINIATURE.height]);
-  top = 5000;
-  assert.equal(second(), 0, 'out of sight');
-  top = 10;
+});
+
+test('a little fight that is out of sight is not drawn', async () => {
+  const { seen, second } = await drawing();
+  second();
+  seen.top = 5000;
+  assert.equal(second(), 0);
+});
+
+test('a little fight that is gone from the page is not drawn, and is let go', async () => {
+  const { k, end, second } = await drawing();
+  second();
   end();
-  assert.equal(second(), 0, 'gone');
+  assert.equal(second(), 0);
   assert.equal(k.miniatures.size, 0);
 });
 

@@ -6,68 +6,105 @@ import { circleMeetsBox, pickedCardRoom, pickedCardSide, pickedCardTop, placeShi
 const screen = { width: 1400, height: 900 }, card = { width: 300, height: 400 };
 const row = (top: number) => ({ left: 0, top, width: 380, height: 80 });
 
-test('the stat card sits on the outer side of the column, level with the row', () => {
-  // Player 1's column on the left half: the card goes to its left.
-  assert.deepEqual(placeShipTip({ card, row: row(300), column: { left: 330, top: 100, width: 380, height: 700 }, screen }), { left: 18, top: 140 });
-  // Player 2's column on the right half: to its right.
-  assert.deepEqual(placeShipTip({ card, row: row(300), column: { left: 740, top: 100, width: 380, height: 700 }, screen }), { left: 1088, top: 140 });
+/** Where the card of a ship goes, beside a column that starts at `left`. */
+const tip = (left: number) => placeShipTip({ card, row: row(300), column: { left, top: 100, width: 380, height: 700 }, screen });
+
+test('for a column on the left half of the screen, the stat card is to its left, level with the row', () => {
+  assert.deepEqual(tip(330), { left: 18, top: 140 });
 });
 
-test('it stays on screen: over its own column when there is no room beside it, and clear of the edges', () => {
-  const narrow = { width: 915, height: 411 };
+test('for a column on the right half of the screen, the stat card is to its right, level with the row', () => {
+  assert.deepEqual(tip(740), { left: 1088, top: 140 });
+});
+
+const narrow = { width: 915, height: 411 };
+
+test('with no room beside its column, the stat card goes over it, in from the edge and up from the bottom', () => {
   const p1 = placeShipTip({ card, row: row(380), column: { left: 40, top: 0, width: 380, height: 400 }, screen: narrow });
-  assert.deepEqual(p1, { left: 12, top: 411 - 400 - 12 }); // pushed in from the left edge, and up from the bottom
-  const p2 = placeShipTip({ card, row: row(-50), column: { left: 495, top: 0, width: 380, height: 400 }, screen: narrow });
-  assert.equal(p2.left, 915 - 12 - 300); // pulled in from the right edge
-  assert.equal(p2.top, -1); // a card taller than the room keeps its bottom on screen
+  assert.deepEqual(p1, { left: 12, top: 411 - 400 - 12 });
 });
 
-test('on the campaign\'s map the card stands left of the panel, or above one as wide as the screen', () => {
-  const column = { left: 1060, top: 50, width: 340, height: 850 }, size = { width: 300, maxHeight: 876 };
-  assert.deepEqual(placeTipLeft({ card, row: row(300), column, screen }), { left: 748, top: 140, ...size });
-  assert.deepEqual(placeTipLeft({ card, row: row(880), column, screen }), { left: 748, top: 488, ...size }); // up from the bottom
+test('a stat card at the right edge is pulled in, and one taller than the room keeps its bottom on screen', () => {
+  const p2 = placeShipTip({ card, row: row(-50), column: { left: 495, top: 0, width: 380, height: 400 }, screen: narrow });
+  assert.deepEqual(p2, { left: 915 - 12 - 300, top: -1 });
+});
+
+/** The panel of the campaign's map on a wide screen, and the size of a card there. */
+const MAP = { column: { left: 1060, top: 50, width: 340, height: 850 }, size: { width: 300, maxHeight: 876 } };
+
+test('on the campaign\'s map the card stands left of the panel, level with the row', () => {
+  assert.deepEqual(placeTipLeft({ card, row: row(300), column: MAP.column, screen }), { left: 748, top: 140, ...MAP.size });
+});
+
+test('on the campaign\'s map a card for a low row is moved up from the bottom', () => {
+  assert.deepEqual(placeTipLeft({ card, row: row(880), column: MAP.column, screen }), { left: 748, top: 488, ...MAP.size });
+});
+
+test('under a map panel as wide as the screen, the card stands above it', () => {
   const upright = { row: row(500), column: { left: 0, top: 400, width: 640, height: 400 }, screen: { width: 640, height: 800 } };
   assert.deepEqual(placeTipLeft({ card: { width: 300, height: 320 }, ...upright }), { left: 170, top: 68, width: 300, maxHeight: 376 });
-  // A small phone on its side: narrower.
+});
+
+test('on a small phone on its side the card on the map is narrower', () => {
   assert.deepEqual(placeTipLeft({ card, row: row(100), column: { left: 298, top: 0, width: 270, height: 320 }, screen: { width: 568, height: 320 } }), { left: 12, top: 12, width: 274, maxHeight: 296 });
 });
 
-test('a list scrolls just far enough to show a row, and not at all for one it shows already', () => {
-  const list = { top: 100, height: 200 };
-  assert.equal(scrollToShow({ top: 150, height: 50 }, list), 0);
-  assert.equal(scrollToShow({ top: 60, height: 50 }, list), -40); // above: its top comes to the list's top
-  assert.equal(scrollToShow({ top: 280, height: 50 }, list), 30); // below: its bottom comes to the list's bottom
-  assert.equal(scrollToShow({ top: 280, height: 250 }, list), 180); // taller than the list: from its top
+for (const [what, top, height, by] of [
+  ['that it shows already', 150, 50, 0],
+  ['above it, until its top is at the list\'s top', 60, 50, -40],
+  ['below it, until its bottom is at the list\'s bottom', 280, 50, 30],
+  ['taller than it, from its top', 280, 250, 180],
+] as const) test(`a list scrolls just far enough to show a row ${what}`, () => assert.equal(scrollToShow({ top, height }, { top: 100, height: 200 }), by));
+
+const wide = { width: 1600, height: 900 };
+/** The narrowest window that has cards for picked ships. */
+const least = { width: ROOM_FOR_CARDS, height: 700 };
+/** A column of ships that starts at `left`. */
+const picks = (left: number) => ({ left, top: 200, width: 380, height: 500 });
+
+test('a picked ship\'s card stays beside its column, on the outer side', () => {
+  assert.deepEqual(pickedCardSide({ column: picks(406), screen: wide }), { left: 94, width: 300 });
+  assert.deepEqual(pickedCardSide({ column: picks(814), screen: wide }), { left: 1206, width: 300 });
 });
 
-test('a picked ship\'s card stays beside its column, in what room there is, and clear of the sound button', () => {
-  const box = (left: number) => ({ left, top: 200, width: 380, height: 500 });
-  const wide = { width: 1600, height: 900 };
-  assert.deepEqual(pickedCardSide({ column: box(406), screen: wide }), { left: 94, width: 300 });
-  assert.deepEqual(pickedCardSide({ column: box(814), screen: wide }), { left: 1206, width: 300 });
-  // The narrowest window that has them: two columns 12 px apart in the middle.
-  const least = { width: ROOM_FOR_CARDS, height: 700 }, column = 305, side = (ROOM_FOR_CARDS - 2 * column - 12) / 2;
-  for (const left of [side, side + column + 12]) {
-    const card = pickedCardSide({ column: { ...box(left), width: column }, screen: least });
-    assert.ok(card.width >= 150, `${card.width} px wide`);
-    assert.ok(card.left >= 8 && card.left + card.width <= least.width - 8, 'on screen');
-    assert.ok(card.left + card.width < left || card.left > left + column, 'not over its column');
-  }
-  const top = (height: number, i: number, screen: { width: number; height: number }, under?: number) => pickedCardTop({ height, column: box(i), room: pickedCardRoom({ screen, i, under }) });
-  assert.equal(top(400, 0, wide), 200); // level with the column
-  assert.equal(top(540, 0, least), 700 - 12 - 540); // too tall for that
-  assert.equal(top(540, 1, least), 700 - 56 - 540); // the sound button is under this one
-  assert.equal(top(540, 0, least, 640), 640 - 12 - 540); // and the link to the pilot arena under the first, in some windows
-  assert.equal(top(400, 0, wide, 2000), 200); // (but not while it is scrolled out of view)
-  assert.equal(top(900, 0, least), 56); // the How to play button is over this one
-  assert.equal(top(900, 1, least), 12);
+for (const i of [0, 1]) test(`in the narrowest window that has them, the card of player ${i + 1} takes what room there is beside its column`, () => {
+  // Two columns 12 px apart in the middle.
+  const column = 305, side = (ROOM_FOR_CARDS - 2 * column - 12) / 2, left = [side, side + column + 12][i];
+  const card = pickedCardSide({ column: { ...picks(left), width: column }, screen: least });
+  assert.ok(card.width >= 150, `${card.width} px wide`);
+  assert.ok(card.left >= 8 && card.left + card.width <= least.width - 8, 'on screen');
+  assert.ok(card.left + card.width < left || card.left > left + column, 'not over its column');
 });
 
-test('a circle meets a box from inside it, over an edge, and at a corner only once it reaches the corner itself', () => {
-  const box = { left: 100, top: 100, width: 50, height: 50 };
-  assert.equal(circleMeetsBox({ x: 125, y: 125, r: 5 }, box), true);
-  assert.equal(circleMeetsBox({ x: 92, y: 125, r: 10 }, box), true);
-  assert.equal(circleMeetsBox({ x: 88, y: 125, r: 10 }, box), false);
-  assert.equal(circleMeetsBox({ x: 157, y: 157, r: 11 }, box), true);
-  assert.equal(circleMeetsBox({ x: 159, y: 159, r: 11 }, box), false);
+/** How far down the card of this height is, for player `i`. `under`: where the link to the pilot arena ends. */
+const cardTop = (height: number, i: number, screen: { width: number; height: number }, under?: number) => pickedCardTop({ height, column: picks(i), room: pickedCardRoom({ screen, i, under }) });
+
+test('a picked ship\'s card is level with its column', () => {
+  assert.equal(cardTop(400, 0, wide), 200);
+  assert.equal(cardTop(400, 0, wide, 2000), 200, 'also while the link to the pilot arena is scrolled out of view');
 });
+
+test('a picked ship\'s card that is too tall to be level with its column ends above the bottom of the screen', () => {
+  assert.equal(cardTop(540, 0, least), 700 - 12 - 540);
+});
+
+test('a picked ship\'s card keeps clear of the sound button, under the second player\'s', () => {
+  assert.equal(cardTop(540, 1, least), 700 - 56 - 540);
+});
+
+test('a picked ship\'s card keeps clear of the link to the pilot arena, under the first player\'s in some windows', () => {
+  assert.equal(cardTop(540, 0, least, 640), 640 - 12 - 540);
+});
+
+test('a picked ship\'s card as tall as the screen keeps clear of the How to play button, over the first player\'s', () => {
+  assert.equal(cardTop(900, 0, least), 56);
+  assert.equal(cardTop(900, 1, least), 12);
+});
+
+for (const [where, x, y, r, meets] of [
+  ['from inside it', 125, 125, 5, true],
+  ['over an edge', 92, 125, 10, true],
+  ['short of an edge', 88, 125, 10, false],
+  ['once it reaches the corner itself', 157, 157, 11, true],
+  ['short of the corner, though past both edges\' lines', 159, 159, 11, false],
+] as const) test(`a circle ${meets ? 'meets' : 'does not meet'} a box ${where}`, () => assert.equal(circleMeetsBox({ x, y, r }, { left: 100, top: 100, width: 50, height: 50 }), meets));

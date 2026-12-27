@@ -22,6 +22,7 @@ async function replaying(match: { ships: string[]; seed: number }, held: number,
   return { p, k, go };
 }
 
+// (Each of these plays a fight to its end and its replay through, which takes 2 seconds: what there is to see is seen in one go.)
 test('after a jump the picture is of that moment alone, even paused', async () => {
   // Player 1 raises a shield 3 s in, for a moment, and falls to the other in the end.
   const { p, k, go } = await replaying({ ships: ['tomb_scythe', 'bastion_carrier'], seed: 5 }, 10), { renderer: r } = k;
