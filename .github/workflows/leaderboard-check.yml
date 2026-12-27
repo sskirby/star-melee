@@ -117,6 +117,7 @@ jobs:
           # (Good for five minutes and one sign-in, which is all this takes.)
           curl -sSf --retry 3 -H "Authorization: bearer $ACTIONS_ID_TOKEN_REQUEST_TOKEN" "$ACTIONS_ID_TOKEN_REQUEST_URL&audience=https://api.anthropic.com" |
             jq -er .value > "$ANTHROPIC_IDENTITY_TOKEN_FILE"
+          echo "::add-mask::$(cat "$ANTHROPIC_IDENTITY_TOKEN_FILE")" # (or an error that repeats it would show it in this log)
           node tools/leaderboard-names.ts ask verdicts.json
       - if: contains(steps.*.outcome, 'failure')
         continue-on-error: true
