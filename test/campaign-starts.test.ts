@@ -98,7 +98,7 @@ test('what a browser kept is read whatever it is', () => {
 
 test('a start is told in words', () => {
   assert.equal(startText(rules, ships, startOf(rules, 'wing-leaders')), 'Talon Interceptor and Red Marlin. No metal, 50 crew. The ark has: second launch bay.');
-  assert.match(startText(rules, ships, startOf(rules, 'deserters')), /The alarm starts at 5 of 20\.$/);
+  assert.match(startText(rules, ships, startOf(rules, 'deserters')), /The alarm starts at 4 of 20\.$/);
   assert.match(startText(rules, ships, startOf(rules, 'flight-academy')), /The first ship has an ace\./);
 });
 
