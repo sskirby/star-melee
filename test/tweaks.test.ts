@@ -770,7 +770,7 @@ test('a browser that blocks saved data has no tweaks, and says so when asked to 
   t.after(() => { if (before) Object.defineProperty(globalThis, 'localStorage', before); else delete (globalThis as { localStorage?: unknown }).localStorage; });
   const store = new TweakStore();
   assert.deepEqual(store.load(), {});
-  assert.throws(() => store.save({ 'config/game.json': {} }), /set to block saved data/);
+  assert.throws(() => store.save({ 'config/game.json': {} }), /Allow it for this site/);
   store.save({});
   store.clear();
 });
@@ -991,6 +991,14 @@ test('migration 46: the colonies in tweaked places of the campaign are homeworld
   const own = { ...before, count: 5, description: 'Mine.' };
   assert.deepEqual(migrated([own]).places, [{ ...own, homeworld: true }]);
   assert.deepEqual(migrated([{ ...colony, homeworld: false }]).places, [{ ...colony, homeworld: false }]);
+});
+
+test('migration 48: the beast of a tweaked nest has less extra crew, unless the player has set another number', async () => {
+  const file = 'config/campaign.json', { places } = (await loadConfig(fsRead)).campaign, nest = places.find((p) => p.id === 'nest')!;
+  const crewed = (crew: number) => ({ ...nest, options: nest.options.map((o) => ({ ...o, guards: { ...o.guards, multiply: { crew } } })) });
+  const migrated = (place: object) => migrateTweaks({ [file]: { places: [place] as Json[] } }, 47).files[file] as unknown as { places: typeof places };
+  assert.deepEqual(migrated({ ...crewed(2), description: nest.description.replace('harder to kill than', 'twice as hard to kill as') }).places, [nest]);
+  assert.deepEqual(migrated({ ...crewed(3), description: 'Mine.' }).places, [{ ...crewed(3), description: 'Mine.' }]);
 });
 
 test('keys saved as a tweak become the player\'s own, as they were, but not from someone else\'s file', () => {

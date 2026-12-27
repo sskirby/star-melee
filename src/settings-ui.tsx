@@ -7,7 +7,7 @@ import { KEY_LAYOUTS } from './key-layouts.ts';
 import { keyLabel } from './key-letters.ts';
 import { PlayerNameBox } from './player-name-box.tsx';
 import { isRude } from './rude-names.ts';
-import { DETAILS, settings, type Detail, type Settings } from './settings.ts';
+import { DETAILS, savingBattery, settings, type Detail, type Settings } from './settings.ts';
 import { SidePage } from './side-page.tsx';
 import { Button, cx, Section, Slider, SwitchButton } from './ui-kit.tsx';
 
@@ -36,14 +36,14 @@ export const SettingsGear = ({ g }: GameProps) => (
 /** Low enough on a phone for all of it to fit. */
 const LOW = 'phone:py-1 phone:[&>h2]:mb-0 phone:[&>h2]:text-sm';
 
-/** One setting: its name, a word on it, and what sets it. */
+/** One setting: its name, a word on it, and what sets it, which goes below where there is no room beside. */
 const Row = ({ label, hint, children }: { label: string; hint?: ReactNode; children: ReactNode }) => (
-  <div role="group" aria-label={label} className="flex min-h-10 items-center justify-between gap-4 phone:min-h-8 phone:gap-2">
-    <div className="min-w-0">
+  <div role="group" aria-label={label} className="flex min-h-10 flex-wrap items-center gap-x-4 phone:min-h-8 phone:gap-x-2">
+    <div className="min-w-20 flex-1">
       <div className="text-sm font-semibold">{label}</div>
       {hint && <div className="text-xs opacity-65 phone:text-2xs">{hint}</div>}
     </div>
-    <div className="flex shrink-0 [--pc:var(--color-gold)] [&>button]:px-3 [&>button]:py-1 [&>button]:text-xs">{children}</div>
+    <div className="ml-auto flex shrink-0 [--pc:var(--color-gold)] [&>button]:px-3 [&>button]:py-1 [&>button]:text-xs">{children}</div>
   </div>);
 
 /** The settings that are on or off. */
@@ -58,7 +58,7 @@ const OnOff = ({ g, of, label, hint }: GameProps & { of: Switch; label: string; 
 export const FrameRate = ({ className }: { className: string }) => settings().frameRate
   && <div id="fps" data-keep-clear className={cx('pointer-events-none font-mono text-md font-bold text-gold [text-shadow:0_0_4px_#000]', className)}></div>;
 
-const DETAIL_NAMES: Readonly<Record<Detail, string>> = { auto: 'Auto', high: 'High', low: 'Low' };
+const DETAIL_NAMES: Readonly<Record<Detail, string>> = { auto: 'Auto', high: 'High', low: 'Low', battery: 'Save battery' };
 
 export function SettingsPage({ g, wait }: GameProps & { wait?: ReactNode }) {
   // Whether the camera shakes follows the system's own setting until the player says otherwise.
@@ -68,7 +68,7 @@ export function SettingsPage({ g, wait }: GameProps & { wait?: ReactNode }) {
     lessMotion.addEventListener('change', changed);
     return () => lessMotion.removeEventListener('change', changed);
   }, []);
-  const silent = g.sound.status === 'off'; // (the config has no sound at all)
+  const { batterySaver } = g.config.game.render, silent = g.sound.status === 'off'; // (the config has no sound at all)
   return (
     <SidePage g={g} id="settings" title="Settings" closeId="btn-settings-close" wait={wait}>
       <div className="grid w-[900px] max-w-[96vw] shrink-0 grid-cols-1 gap-3 min-[640px]:grid-cols-2 phone:gap-2">
@@ -80,7 +80,7 @@ export function SettingsPage({ g, wait }: GameProps & { wait?: ReactNode }) {
         </div>
         <Section title="Picture" className={LOW}>
           <OnOff g={g} of="cameraShake" label="Camera shake" hint="When something blows up" />
-          <Row label="Detail" hint="Low runs faster on slow devices">
+          <Row label="Detail" hint={savingBattery() ? `${batterySaver.maxFramesPerSecond} fps, less sharp` : 'Low for slow devices'}>
             {DETAILS.map((d) => <SwitchButton key={d} pressed={settings().detail === d} onClick={() => g.changeSetting('detail', d)}>{DETAIL_NAMES[d]}</SwitchButton>)}
           </Row>
           <OnOff g={g} of="frameRate" label="Show frame rate" hint={settings().frameRate ? <FrameRate className="" /> : 'In a fight'} />

@@ -384,3 +384,4 @@ The owner relies on these reports to see how the game does, so report whatever g
   dropped connection, a browser without WebGL. Tell the player what to do, too. Kinds of online failure are sorted in
   `PLAYERS_TO_MEND` (`src/net.ts`).
 - Not sure which? Report an error. Report a thing once, not every frame, and never what players typed or a room code.
+- **Saving in the browser** goes through `keep` (`src/storage.ts`), never `setItem`: it reports what the browser refuses.
