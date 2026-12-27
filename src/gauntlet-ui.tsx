@@ -13,7 +13,8 @@ import type { DayList } from './daily.ts';
 import type { CoopRecord, CoopRun } from './coop.ts';
 import { combined, type GauntletRun, type Offer, type RunRecord } from './gauntlet.ts';
 import { PlayerNameBox } from './player-name-box.tsx';
-import { goesLater, mayPress, TRIES_ALONE, type Deleting, type Leaderboard, type Sending } from './leaderboard.ts';
+import { goesLater, mayPress, TRIES_ALONE, type Deleting, type Leaderboard, type Renaming, type Sending } from './leaderboard.ts';
+import { isRude } from './rude-names.ts';
 import { LISTED, type ShownRun } from './sent-run.ts';
 import type { Over } from './unsent-runs.ts';
 import type { GauntletUpgrade, UpgradeStats } from './types.ts';
@@ -39,6 +40,9 @@ export const crewText = (crew: number): string => `${crew} crew`;
 function GauntletPanel({ g }: GameProps) {
   // (The daily run is about the others, so theirs is the list it opens with.)
   const [everyone, setEveryone] = useState({ own: false, today: true }), which = g.gauntlet.today ? 'today' : 'own', shared = everyone[which];
+  const { leaderboard } = g.gauntlet;
+  // (Whether one of the player's names was replaced is in the list.)
+  useEffect(() => { if (leaderboard.sent.all.some((s) => s.arrived)) void leaderboard.load(); }, [leaderboard]);
   const show = (on: boolean) => setEveryone({ ...everyone, [which]: on });
   return (
     // (contain: as tall as the ship list beside it, however long its own list, so that switching lists moves nothing.)
@@ -48,7 +52,8 @@ function GauntletPanel({ g }: GameProps) {
         <SwitchButton pressed={shared} onClick={() => show(true)}>Leaderboard</SwitchButton>
       </div>
       <UnsentNote g={g} askName={!shared} className="mb-1.5 flex-none" />
-      {shared && <SendAs g={g} />}
+      {!shared && <ReplacedNote g={g} askName />}
+      {shared && <><SendAs g={g} /><NameRefused g={g} unless={g.gauntlet.leaderboard.renaming === 'name' || g.gauntlet.leaderboard.unsent.waiting.some((u) => u.badName)} /><ReplacedNote g={g} /></>}
       {g.gauntlet.today ? <DayRuns g={g} shared={shared} className={LIST_IN_PANEL} />
         : shared ? <SharedRuns g={g} className={LIST_IN_PANEL} /> : <BestRuns g={g} className={LIST_IN_PANEL} />}
       {shared && <DeleteRuns g={g} />}
@@ -182,7 +187,10 @@ function BestRuns({ g, day, className }: GameProps & { day?: number; className: 
 const SendAs = ({ g }: GameProps) => (
   <label id="send-as" onBlur={() => { if (document.hasFocus()) g.gauntlet.nameGiven(); }} /* (not as the window is left, half way through a name) */
          onMouseDown={(e) => { if (!(e.target as Element).matches('input')) e.preventDefault(); }} /* (nor by a click on these words) */
-         className="mb-1.5 flex flex-none items-center gap-2 text-sm phone:text-xs">Send my runs as <PlayerNameBox g={g} id="board-name" label="Send my runs as" className="h-7 min-w-0 flex-1" next={() => document.getElementById('btn-resend')} /></label>);
+         className="mb-1.5 flex flex-none items-center gap-2 text-sm phone:text-xs">Send my runs as <PlayerNameBox g={g} id="board-name" label="Send my runs as" className="h-7 min-w-0 flex-1" next={() => document.getElementById('btn-resend') ?? document.getElementById('btn-rename')} /></label>);
+
+/** Said while a name is typed that the leaderboard would refuse at once. `unless`: something nearby says so already. */
+const NameRefused = ({ g, unless }: GameProps & { unless?: boolean }) => (isRude(g.myName) && !unless ? <p role="status" className="name-refused m-0 mb-1.5 flex-none text-sm text-gold phone:text-xs">{SENT.name}</p> : null);
 
 /** Every player's best runs, those from this browser marked, each with the balance version it was flown on. */
 export function SharedRuns({ g, className }: GameProps & { className: string }) {
@@ -530,6 +538,37 @@ function UnsentNote({ g, askName = false, className }: GameProps & { askName?: b
     </div>);
 }
 
+const RENAMING: Record<Exclude<NonNullable<Renaming>, 'renaming'>, string> = {
+  renamed: 'Thanks! The new name shows within a few minutes.',
+  nameless: SENT.nameless,
+  name: SENT.name,
+  'too-often': 'Too many tries at once. Try again in a minute.',
+  down: 'The leaderboard can\'t be reached right now. Try again later.',
+};
+
+/** On the menu: that the leaderboard shows runs of this player under a stand-in, or how choosing another name went. */
+export function replacedNews(g: Game): string {
+  const { replaced, leaderboard: { renaming } } = g.gauntlet;
+  if (g.overlay !== 'menu' || g.mode !== 'gauntlet' || g.coop.isPicked) return '';
+  if (renaming && renaming !== 'renaming' && (replaced.length || renaming === 'renamed')) return RENAMING[renaming];
+  if (!replaced.length) return '';
+  const [{ name }] = replaced;
+  return replaced.length === 1 ? `Your run is listed as ${name}, because the name on it looked rude. Choose another.` : `${replaced.length} of your runs are listed under a name like ${name}, because the name on them looked rude. Choose another.`;
+}
+
+/** Nothing, unless a name was replaced: then a box for another. `askName`: there is no box for the name on screen yet. */
+function ReplacedNote({ g, askName = false }: GameProps & { askName?: boolean }) {
+  const news = replacedNews(g), { renaming } = g.gauntlet.leaderboard, busy = renaming === 'renaming', ask = g.gauntlet.replaced.length > 0;
+  const { button, ref, left } = useFocusAfter();
+  return (
+    <div {...left} className={cx('replaced outline-none', news ? 'mb-1.5 flex flex-none flex-wrap items-center gap-x-2 gap-y-1 text-sm phone:text-xs' : 'absolute')}>
+      {news && <span className={cx('min-w-0 flex-1 text-gold wrap-anywhere', askName ? 'basis-full' : 'basis-40')}>{news}</span>}
+      {ask && askName && !busy && <PlayerNameBox g={g} id="another-name" label="Another name" placeholder="Another name" className="w-36" next={() => button.current} />}
+      {ask && <Button ref={ref} id="btn-rename" className="px-2 py-0.5 aria-disabled:opacity-50" aria-disabled={busy} onClick={() => g.gauntlet.rename()}>{busy ? 'Renaming…' : 'Rename'}</Button>}
+      {ask && askName && <NameRefused g={g} unless={renaming === 'name'} />}
+    </div>);
+}
+
 /** Send the run to the shared leaderboard, under the player's name. With one, it went by itself, and there is only what goes wrong. */
 function SendRun({ g }: GameProps) {
   const { sending, byItself } = g.gauntlet.leaderboard, { button, ref, left } = useFocusAfter();
@@ -543,6 +582,7 @@ function SendRun({ g }: GameProps) {
           {/* (Never `disabled`: it would lose the focus, and the next Enter is for a new run.) */}
           <Button ref={ref} id="btn-send-run" className="aria-disabled:opacity-50" aria-disabled={sending === 'sending'} onClick={() => g.gauntlet.send()}>Send to the leaderboard</Button>
         </div>)}
+      {mayPress(sending) && <NameRefused g={g} unless={sending === 'name'} />}
       {sending && !unsaid(g.gauntlet.leaderboard) && <p {...left} className="sent outline-none m-0 max-w-md text-center text-gold">{sentText(sending, g.gauntlet.leaderboard.unsent.kept, !!g.gauntlet.runOf)}</p>}
       <UnsentNote g={g} />
     </div>);

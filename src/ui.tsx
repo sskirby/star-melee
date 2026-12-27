@@ -26,7 +26,7 @@ import { headline } from './mode-ui.ts';
 import { pickerHeight, SHIP_TAP_HINT } from './picker-ui.tsx';
 import { nextShips } from './team-ui.tsx';
 import { pickedNews } from './coop-ui.tsx';
-import { deletingNews, RunLine, sendingNews, unsentNews } from './gauntlet-ui.tsx';
+import { deletingNews, replacedNews, RunLine, sendingNews, unsentNews } from './gauntlet-ui.tsx';
 import { ArkBar, HoldClock } from './campaign-ui.tsx';
 import { isAgainstComputer } from './modes.ts';
 import { cardRows, energyPrice, SLOTS } from './abilities/index.ts';
@@ -251,6 +251,7 @@ function Announcer({ g }: GameProps) {
     tally: g.overlay === 'over' || g.overlay === 'replay' /* or it is read again afterwards */ ? matchScreens(g).scoreNews(g) : '',
     sending: g.overlay === 'over' || g.overlay === 'replay' ? sendingNews(g) : '',
     unsent: unsentNews(g),
+    replaced: replacedNews(g),
     deleting: g.overlay === 'menu' && g.mode === 'gauntlet' && !g.coop.isPicked ? deletingNews(g) : '',
     picked: g.overlay === 'gauntlet' ? pickedNews(g) : '',
     roasts: result ? roastLines(g).join(' ') : '',

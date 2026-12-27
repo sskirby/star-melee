@@ -1,5 +1,5 @@
-// Asks a Claude model whether a player's name is rude. Only the evals use it so far (README.md): the leaderboard still
-// goes by its word list (leaderboard/names.ts).
+// Asks a Claude model whether a player's name is rude. The leaderboard goes by it (tools/leaderboard-names.ts),
+// and the evals measure how well it does (README.md).
 
 import type Anthropic from '@anthropic-ai/sdk';
 

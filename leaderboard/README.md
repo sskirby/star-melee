@@ -16,6 +16,8 @@ pressed, and came to the points it shows.
 | The ships and fights it is drawn from | `leaderboard/roster.ts` |
 | Playing a run again | `src/gauntlet-replay.ts`, started by `tools/replay-run.ts` |
 | What GitHub's jobs do with the database and the replays | `tools/leaderboard.ts` |
+| The words that no name may have | `src/rude-names.ts` |
+| Having Claude judge the names | `tools/leaderboard-names.ts`, with the prompt from `evals/judge.ts` |
 | Which balance version a release has | `tools/balance.ts` |
 | The jobs | `.github/workflows/leaderboard-*.yml` |
 | Reports to Sentry when something is wrong | `leaderboard/report.ts` |
@@ -51,6 +53,25 @@ UPDATE runs SET status = 'unchecked', taken = 0, breakdowns = 0, retry_at = 0 WH
 
 A replay can't tell who pressed the keys, or how fast the game ran while they did.
 
+## Rude names
+
+1. The service refuses a name that has one of the most blatant words in it (`src/rude-names.ts`), and the game says so while it is typed.
+2. Before the check puts a run on the list, it asks Claude whether the name is rude. Claude gets the name and nothing else. A
+   name that was judged before isn't asked about again. `evals/README.md` says how well this works, and what it costs.
+3. A run whose name is rude is listed as "Pilot" and a number. The gauntlet's menu tells its player, who can choose another name. That one is judged
+   before anyone sees it, in a check that the service starts for it.
+
+If Claude gives no answer, the run goes on the list as it is, Sentry hears of it (below), and the name is judged an hour later.
+
+The refused name stays in the database (`refused`), to see what Claude gets wrong. To let one through after all, for later runs too:
+
+```sql
+UPDATE runs SET name = refused, refused = NULL, wanted = NULL, judged = 1 WHERE refused = 'the name';
+```
+
+Claude knows the job by the token that GitHub gives it, so there is no key. In the Claude Console it has a workspace, a service account
+and a federation rule of its own, whose ids are in the workflow. The workspace's limit is the most that this can cost. Once it is reached, names are listed unjudged.
+
 ## The daily run
 
 `GET /runs/daily` says what everyone flies today, and gives the day's list: the best run of each name. The first to ask on a
@@ -84,6 +105,7 @@ The owner hears of it from Sentry (project `star-melee`, environment `leaderboar
 |---|---|
 | The replay of some runs broke down | stays green, and the other runs are saved |
 | Runs came to other points than they were sent with: somebody cheats, or our replay differs from the game | stays green |
+| Claude gave no verdict on some names: it can't be reached, the workspace's limit is reached, or the sign-in is wrong | stays green, and the runs are saved |
 | The check itself failed | is red, and the next starts on the hour. No run is held to blame |
 | GitHub doesn't start the check, for example because the token has run out. Looked at once an hour, while runs wait | |
 | The service's timer can't start the check, delete old runs or count them. Said once an hour | |

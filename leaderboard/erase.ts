@@ -6,4 +6,5 @@
  */
 export const ERASE = `name = '', release = '', picks = '', keys = '', points = 0, sent_at = 0, secret_hash = NULL,
   season = NULL, won = NULL, of = NULL, upgrades = NULL, repairs = NULL, balance = NULL, problem = NULL,
-  taken = 0, breakdowns = 0, retry_at = 0, checked_at = NULL`;
+  taken = 0, breakdowns = 0, retry_at = 0, checked_at = NULL,
+  judged = 0, refused = NULL, wanted = NULL, name_retry_at = 0`;

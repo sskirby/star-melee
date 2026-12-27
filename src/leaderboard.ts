@@ -22,6 +22,8 @@ const TOO_OFTEN_MS = 60_000;
 const RESUME_MS = 3_000;
 /** How long the player is told that runs are no longer stuck, in ms. */
 const TOLD_MS = 6_000;
+/** A list may be this old: for so long, a run that got another name may still seem to have a stand-in. */
+const LIST_LAGS_MS = 3 * 60_000;
 /** After this many failed tries, the player gets a button. */
 export const TRIES_ALONE = 3;
 /** The leaderboard refuses runs of a release that was replaced longer ago than this (OLD_RELEASE_DAYS, tools/leaderboard.ts). */
@@ -31,6 +33,8 @@ const TOO_OLD_MS = 7 * 24 * 60 * 60_000;
 export type Sending = null | 'sending' | Outcome | 'nameless';
 /** How deleting the runs that were sent goes ('down': it was not done, as far as we know). */
 export type Deleting = null | 'deleting' | 'deleted' | 'too-often' | 'down';
+/** How choosing another name for the runs with a stand-in goes ('nameless': there was no name; 'name': it can't be that one). */
+export type Renaming = null | 'renaming' | 'renamed' | 'nameless' | 'name' | 'too-often' | 'down';
 type Outcome = 'taken' | Refusal | 'down';
 /** After these, sending the same run once more changes nothing. */
 const SETTLED: readonly Sending[] = ['taken', 'sent-before', 'not-a-run', 'day-over'];
@@ -74,6 +78,10 @@ export class Leaderboard {
   deleting: Deleting = null;
   /** The entries that were deleted: a list that was made before that may still come. */
   readonly gone = new Set<number>();
+  renaming: Renaming = null;
+  /** When the runs that got another name did, by their ids. */
+  private readonly renamed = new Map<number, number>();
+  private renamedTimer?: ReturnType<typeof setTimeout>;
   /** The unsent runs are being sent because the player pressed the button for it. */
   resending = false;
   /** Runs were stuck and are no more, so the player is told how all of them stand, for a moment (`tell`). */
@@ -121,6 +129,27 @@ export class Leaderboard {
   /** Work out the marks of the runs sent from here. A page that isn't served securely (a preview on another machine) has no means to. */
   async findMine(): Promise<void> {
     try { this.mine = new Set(await Promise.all(this.sent.read().map(async (s) => (await hashOf(s.secret)).slice(0, MARK_LENGTH)))); } catch { /* no mark, then */ }
+  }
+
+  /** Those of these runs that were sent from here and have a stand-in for their name, which was found rude. */
+  replaced(runs: readonly ShownRun[]): ShownRun[] {
+    return runs.filter((r) => r.standIn === true && !!r.mark && this.mine.has(r.mark) && !this.gone.has(r.id) && Date.now() - (this.renamed.get(r.id) ?? -Infinity) > LIST_LAGS_MS);
+  }
+
+  /** Ask for this name for those runs. It takes the leaderboard a few minutes to look at it. */
+  async rename(runs: readonly ShownRun[], name: string): Promise<void> {
+    if (this.renaming === 'renaming') return;
+    clearTimeout(this.renamedTimer);
+    this.renaming = name ? 'renaming' : 'nameless';
+    this.changed();
+    if (!name) return;
+    const marks = new Set(runs.map((r) => r.mark)), secrets: string[] = [];
+    for (const { secret } of this.sent.read()) if (marks.has((await hashOf(secret)).slice(0, MARK_LENGTH))) secrets.push(secret);
+    const ids = await renameRuns(secrets.slice(0, MAX_DELETED), name);
+    this.renaming = typeof ids === 'string' ? ids : ids.length ? 'renamed' : 'name';
+    if (typeof ids !== 'string') for (const id of ids) this.renamed.set(id, Date.now());
+    if (this.renaming === 'renamed') this.renamedTimer = setTimeout(() => { this.renaming = null; this.changed(); }, TOLD_MS);
+    this.changed();
   }
 
   private show(runs: readonly ShownRun[]): void { this.runs = runs.filter((r) => !this.gone.has(r.id)); }
@@ -186,7 +215,7 @@ export class Leaderboard {
   }
 
   /** Stop trying. */
-  stop(): void { clearTimeout(this.timer); clearTimeout(this.toldTimer); }
+  stop(): void { clearTimeout(this.timer); clearTimeout(this.toldTimer); clearTimeout(this.renamedTimer); }
 
   /** Say that runs are no longer stuck, for a moment, or no more. */
   private tell(unstuck: boolean): void {
@@ -359,19 +388,28 @@ async function post(run: SentRun, name: string, { secret }: SecretOfRun): Promis
 
 /** Have the service erase the runs with these secrets. Returns the ids of those it had, or why it didn't. */
 async function eraseRuns(secrets: string[]): Promise<number[] | 'too-often' | 'down'> {
+  const ids = await change('delete', { secrets }, 'deleted');
+  return ids === 'name' ? 'down' : ids;
+}
+/** The same to give those with a stand-in another name. */
+const renameRuns = (secrets: string[], name: string) => change('rename', { secrets, name }, 'renamed');
+
+/** Have the service do something to runs of this player. `done`: where in its answer their ids are. */
+async function change(what: 'delete' | 'rename', body: object, done: 'deleted' | 'renamed'): Promise<number[] | 'too-often' | 'name' | 'down'> {
   let text: string, status: number;
   try {
-    const res = await fetch(`${LEADERBOARD_URL}/delete`, { method: 'POST', body: JSON.stringify({ secrets }), signal: AbortSignal.timeout(GIVE_UP_MS) });
+    const res = await fetch(`${LEADERBOARD_URL}/${what}`, { method: 'POST', body: JSON.stringify(body), signal: AbortSignal.timeout(GIVE_UP_MS) });
     ({ status } = res);
     text = await res.text();
   } catch (cause) {
-    reportPlayerProblem(new Error('The leaderboard could not be reached to delete runs', { cause }), {});
+    reportPlayerProblem(new Error(`The leaderboard could not be reached to ${what} runs`, { cause }), {});
     return 'down';
   }
-  let said: { deleted?: unknown; error?: unknown } | null = null;
+  let said: { deleted?: unknown; renamed?: unknown; error?: unknown } | null = null;
   try { said = JSON.parse(text); } catch { /* not the service's */ }
-  if (Array.isArray(said?.deleted)) return said.deleted.filter(whole);
-  if (said?.error === 'too-often') return said.error;
-  reportError(new Error('Runs can\'t be deleted from the leaderboard'), { why: `${status}` });
+  const ids = said?.[done];
+  if (Array.isArray(ids)) return ids.filter(whole);
+  if (said?.error === 'too-often' || (said?.error === 'name' && what === 'rename')) return said.error;
+  reportError(new Error(`Runs can't be ${done}${what === 'delete' ? ' from' : ' on'} the leaderboard`), { why: `${status}` });
   return 'down';
 }

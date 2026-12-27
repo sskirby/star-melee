@@ -3,10 +3,13 @@
 //
 //   node tools/leaderboard.ts prepare                    make what the account lacks (the database, a web address), and tell wrangler which database it is
 //   node tools/leaderboard.ts fetch <runs.json>          take runs to check now, and write them to a file
+//                                                        and say how many there are, and how many names on the list Claude is to judge
 //   node tools/leaderboard.ts replay <runs.json> <verdicts.json>   play each again, with the release it was played on
 //   node tools/leaderboard.ts save <verdicts.json>       put those that came to the same points on the list
 //   node tools/leaderboard.ts failed                     tell the owner that the check failed
 //   node tools/leaderboard.ts remove                     take the entries of the name and points that "Remove a leaderboard entry" was started with off it, and erase them
+//
+// What Claude says of the names is tools/leaderboard-names.ts.
 //
 // All but `replay` and `failed` need $CLOUDFLARE_API_TOKEN and $CLOUDFLARE_ACCOUNT_ID. `replay` works on what strangers sent, so
 // it must never have the token: it gets a file, and leaves one.
@@ -73,7 +76,7 @@ async function cloudflare<T>(method: 'GET' | 'POST' | 'PUT', at: string, body?: 
 const databaseId = async (): Promise<string | undefined> =>
   (await cloudflare<{ uuid: string; name: string }[]>('GET', `/d1/database?name=${NAME}`)).find((d) => d.name === NAME)?.uuid;
 
-async function connect(): Promise<Query> {
+export async function connect(): Promise<Query> {
   const id = await databaseId();
   if (!id) throw new Error('there is no database yet: deploy the leaderboard first');
   return async (sql, ...params) => (await cloudflare<{ results: Row[] }[]>('POST', `/d1/database/${id}/query`, { sql, params }))[0].results;
@@ -118,6 +121,15 @@ export async function take(query: Query, now: number, random = Math.random): Pro
   }) as unknown as Waiting);
 }
 
+/**
+ * The names that Claude is to judge now, each once: those of runs on the list, a new one that their player chose first, and
+ * those of the runs with these ids, which are about to get on it.
+ */
+export async function unjudged(query: Query, now: number, ids: number[] = []): Promise<string[]> {
+  const rows = await query(`SELECT DISTINCT COALESCE(wanted, name) AS name FROM runs WHERE judged = 0 AND name_retry_at <= ? AND (status = 'shown' OR (status = 'unchecked' AND id IN (SELECT value FROM json_each(?)))) ORDER BY id DESC`, now, JSON.stringify(ids));
+  return rows.map((r) => r.name as string);
+}
+
 const count = (n: unknown): n is number => Number.isSafeInteger(n) && (n as number) >= 0;
 
 /** What `replay` left in its file, checked: the job that wrote it worked on what strangers sent. */
@@ -158,7 +170,7 @@ export async function save(query: Query, verdicts: Checked[], now = Date.now()):
 }
 
 /** Where to read on. */
-const thisJob = (): string => `${process.env.GITHUB_SERVER_URL}/${process.env.GITHUB_REPOSITORY}/actions/runs/${process.env.GITHUB_RUN_ID}`;
+export const thisJob = (): string => `${process.env.GITHUB_SERVER_URL}/${process.env.GITHUB_REPOSITORY}/actions/runs/${process.env.GITHUB_RUN_ID}`;
 
 /** Tell the owner about runs that something is wrong with, or with our replay of them. The check itself is fine. `other`: those that came to other points. */
 export async function reportRuns(verdicts: Checked[], other: number[]): Promise<void> {
@@ -251,10 +263,10 @@ export function check(repo: string, runs: Waiting[], { main, first, good = JSON.
 async function main([command, ...files]: string[]): Promise<void> {
   if (command === 'prepare') { await prepare(); return; }
   if (command === 'fetch') {
-    const runs = await take(await connect(), Date.now());
+    const query = await connect(), runs = await take(query, Date.now()), names = await unjudged(query, Date.now());
     writeFileSync(files[0], JSON.stringify(runs));
-    console.log(`${runs.length} to check`);
-    if (process.env.GITHUB_OUTPUT) appendFileSync(process.env.GITHUB_OUTPUT, `runs=${runs.length}\n`);
+    console.log(`${runs.length} to check, ${names.length} names to judge`);
+    if (process.env.GITHUB_OUTPUT) appendFileSync(process.env.GITHUB_OUTPUT, `runs=${runs.length}\nnames=${names.length}\n`);
     return;
   }
   if (command === 'replay') {

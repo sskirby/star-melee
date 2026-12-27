@@ -6,6 +6,10 @@ name: Check the leaderboard's runs
 # Three jobs, because the runs come from strangers: `replay` works on them and never has the token, and the two that
 # have it never play a run. The check is red only when something is wrong with the check: a run
 # whose replay breaks down is saved as such, and the owner hears of both through Sentry.
+#
+# `save` also has Claude judge the names of the runs it puts on the list, and new ones that players chose. Claude knows this job by
+# the token that GitHub gives it, as in evals.yml, and it has a service account and a workspace of its own. If Claude can't be asked, the
+# runs go on the list all the same.
 
 on:
   schedule:
@@ -25,6 +29,7 @@ jobs:
     timeout-minutes: 5
     outputs:
       runs: ${{ steps.fetch.outputs.runs }}
+      names: ${{ steps.fetch.outputs.names }}
     steps:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
       - uses: jdx/mise-action@c37c93293d6b742fc901e1406b8f764f6fb19dac # v2.4.4: Node version from mise.toml
@@ -65,17 +70,55 @@ jobs:
           retention-days: 1
 
   save:
-    needs: replay
+    needs: [fetch, replay]
+    # After the replays, or without any if there are only names to judge.
+    if: ${{ !cancelled() && needs.fetch.result == 'success' && (needs.replay.result == 'success' || (needs.replay.result == 'skipped' && needs.fetch.outputs.names != '0')) }}
     runs-on: ubuntu-latest
-    timeout-minutes: 5
+    timeout-minutes: 8
+    permissions:
+      contents: read
+      id-token: write
     steps:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
       - uses: jdx/mise-action@c37c93293d6b742fc901e1406b8f764f6fb19dac # v2.4.4: Node version from mise.toml
         with: { version: 2026.12.11 }
-      - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4.3.0
+      - if: needs.fetch.outputs.runs != '0'
+        uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4.3.0
         with:
           name: verdicts
-      - run: node tools/leaderboard.ts save verdicts.json
+      # The names first, so that nobody sees a rude one. Whatever goes wrong with them holds up no run.
+      - id: names
+        continue-on-error: true
+        timeout-minutes: 1
+        run: node tools/leaderboard-names.ts known verdicts.json
+        env:
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          CLOUDFLARE_ACCOUNT_ID: ${{ vars.CLOUDFLARE_ACCOUNT_ID }}
+      - id: library
+        if: steps.names.outcome == 'success' && steps.names.outputs.left != '0'
+        continue-on-error: true
+        timeout-minutes: 2
+        run: npm ci --ignore-scripts
+      - if: steps.library.outcome == 'success'
+        continue-on-error: true
+        timeout-minutes: 3
+        shell: bash
+        env:
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          CLOUDFLARE_ACCOUNT_ID: ${{ vars.CLOUDFLARE_ACCOUNT_ID }}
+          # (These say who we are, and are no secret.)
+          ANTHROPIC_FEDERATION_RULE_ID: TODO_RULE
+          ANTHROPIC_ORGANIZATION_ID: 961a2a4d-e6b7-8128-8000-049dab5ab4ae
+          ANTHROPIC_SERVICE_ACCOUNT_ID: TODO_ACCOUNT
+          ANTHROPIC_WORKSPACE_ID: TODO_WORKSPACE
+          ANTHROPIC_IDENTITY_TOKEN_FILE: ${{ runner.temp }}/identity
+        run: |
+          # (Good for five minutes and one sign-in, which is all this takes.)
+          curl -sSf --retry 3 -H "Authorization: bearer $ACTIONS_ID_TOKEN_REQUEST_TOKEN" "$ACTIONS_ID_TOKEN_REQUEST_URL&audience=https://api.anthropic.com" |
+            jq -er .value > "$ANTHROPIC_IDENTITY_TOKEN_FILE"
+          node tools/leaderboard-names.ts ask verdicts.json
+      - if: needs.fetch.outputs.runs != '0'
+        run: node tools/leaderboard.ts save verdicts.json
         env:
           CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
           CLOUDFLARE_ACCOUNT_ID: ${{ vars.CLOUDFLARE_ACCOUNT_ID }}

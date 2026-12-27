@@ -32,6 +32,8 @@ export interface ShownRun {
   mark?: string | null;
   /** The balance version it was flown on (tools/balance.ts), if that is known. */
   balance: number | null;
+  /** Claude found the name rude that it was sent under, so `name` is a stand-in until its player chooses another. */
+  standIn?: true;
 }
 
 /** How many runs the list shows. */

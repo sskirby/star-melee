@@ -1,6 +1,7 @@
 // The gauntlet's screens in a browser: buttons, focus, layout and touch. (A run's flow: test/gauntlet-run.test.ts; its rules: test/gauntlet.test.ts.)
 import { test, expect, noPixels, openGame, waitForGame } from './fixtures.ts';
 import type { Page } from '@playwright/test';
+import { hashOf, MARK_LENGTH } from '../src/sent-run.ts';
 
 test.use({ viewport: { width: 1400, height: 900 } });
 test.beforeEach(({ page }) => noPixels(page));
@@ -101,6 +102,26 @@ test('today\'s run by mouse: see who comes and the list of the day and of the da
   await page.locator('#btn-menu').click();
   await page.getByRole('button', { name: 'Pick a ship' }).click();
   await expect(page.locator('#players .ships [data-id="talon_interceptor"]')).toHaveClass(/sel/);
+});
+
+test('a player whose name was replaced on the leaderboard is told on the menu, and types another', async ({ page }) => {
+  const secret = '1'.repeat(32), asked: unknown[] = [];
+  const run = { id: 1, name: 'Pilot 4821', ship: 'red_marlin', points: 900, won: 6, of: 8, upgrades: [], repairs: 0, at: 0, balance: 1, mark: (await hashOf(secret)).slice(0, MARK_LENGTH), standIn: true };
+  await page.route(/workers\.dev\/runs/, (route) => {
+    const rename = route.request().url().endsWith('/rename');
+    if (rename) asked.push(route.request().postDataJSON());
+    return route.fulfill({ json: rename ? { renamed: [1] } : { runs: [run] }, headers: { 'access-control-allow-origin': '*' } });
+  });
+  await page.addInitScript((secret) => localStorage.setItem('kirbyMelee.sentRuns', JSON.stringify([{ ship: 'red_marlin', seed: 1, secret, arrived: true }])), secret);
+  await openGauntlet(page);
+  await expect(page.locator('.replaced')).toContainText('Your run is listed as Pilot 4821');
+  await page.locator('#another-name').fill('Juno');
+  await page.keyboard.press('Enter');
+  await expect(page.locator('#btn-rename')).toBeFocused();
+  await page.keyboard.press('Enter');
+  await expect(page.locator('.replaced')).toHaveText('Thanks! The new name shows within a few minutes.');
+  await expect(page.locator('.replaced')).toBeFocused(); // or the next Enter would start a run
+  expect(asked).toEqual([{ secrets: [secret], name: 'Juno' }]);
 });
 
 test('the leaderboard: look at it from the menu, and send a run to it under a typed name', async ({ page }) => {
