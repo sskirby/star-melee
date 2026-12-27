@@ -2,11 +2,12 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { Campaign, flewIn, parseCampaign, type FleetShip, type Outcome } from '../src/campaign.ts';
-import { actionsAt, optionText, outcomeText, partText } from '../src/campaign-words.ts';
+import { actionsAt, atOnceText, hexInfo, optionText, outcomeText, partText } from '../src/campaign-words.ts';
 import { loadConfig } from '../src/config.ts';
 import { lend, nextTurn, questsOf } from '../src/quests.ts';
 import { worldOf } from './campaign-player.ts';
 import { readJson, shipById } from './helpers.ts';
+import { hexesOf } from '../src/hex.ts';
 import type { CampaignConfig, CampaignGift, CampaignPlace } from '../src/types.ts';
 
 const { ships, game, campaign: shipped, gauntlet: { upgrades } } = await loadConfig(readJson);
@@ -144,6 +145,82 @@ test('a bay that brings two players nothing by itself says so, and none is sold 
   assert.deepEqual([wide.launches, wide.canRefit('bay-3')], [3, false]);
   wide.state.refits!.push('bay-3');
   assert.equal(wide.launches, 3, 'never a fourth');
+});
+
+/** What the panel says of how many fight at a time where the ark is, once that is seen: '' if nothing. */
+const saysAtOnce = (c: Campaign): string => {
+  c.state.seen = [...hexesOf(c.rules.map).keys()];
+  const { ships: there, atOnce } = hexInfo(c, c.state.ark, (id) => shipById(ships, id));
+  return atOnce ? Object.values(atOnceText(atOnce, there.length)).join(', ') : '';
+};
+/** That it is what the battle at the ark is like, once it is on. */
+function assertTrue(c: Campaign): void {
+  const { atOnce } = hexInfo(c, c.state.ark, (id) => shipById(ships, id));
+  assert.deepEqual([atOnce!.ours, atOnce!.theirs], [0, 1].map((side) => sides(c).filter((s) => s === side).length));
+}
+
+for (const [col, guards, bays, says] of [
+  [1, 3, [], 'One of three fights at a time, against one of yours'],
+  [6, 3, ['bay-2'], 'Two of three fight at a time, against two of yours'],
+  [6, 2, [], 'Both fight at once, against one of yours'],
+  [11, 3, ['bay-2', 'bay-3'], 'All three fight at once, against three of yours'],
+  [11, 8, [], 'Three of 8 fight at a time, against one of yours'],
+] as const) {
+  test(`${guards} guards in column ${col}: "${says}", and so they do`, () => {
+    const c = begun(col, guards);
+    c.state.refits = [...bays];
+    assert.equal(saysAtOnce(c), says);
+    c.act(0);
+    assertTrue(c);
+  });
+}
+
+test('nothing is said of how many fight at a time where only one ship is in the way', () => {
+  assert.equal(saysAtOnce(begun(11, 1)), '');
+});
+
+test('no more of the fleet fight at a time than there are', () => {
+  const c = begun(11);
+  c.state.refits = ['bay-2', 'bay-3'];
+  c.state.fleet.length = 2;
+  assert.equal(saysAtOnce(c), 'All three fight at once, against two of yours');
+  c.state.fleet = [];
+  assert.equal(saysAtOnce(c), 'All three fight at once, ', 'and none of yours needs no words');
+});
+
+test('three of the flagship\'s side fight at a time, wherever it is', () => {
+  const c = begun();
+  c.state.ark = { ...c.state.flagship = { row: 2, col: 3 } };
+  assert.equal(saysAtOnce(c), 'Three of four fight at a time, against one of yours');
+  c.attackFlagship();
+  assertTrue(c);
+});
+
+test('ships that have caught the ark fight as many at a time as is usual where it is', () => {
+  const c = begun(1), [place] = c.state.places;
+  c.state.ark = { row: 4, col: 6 };
+  place.goal = { ...c.state.ark };
+  c.state.battle = { caughtBy: { row: place.row, col: place.col } };
+  assert.equal(saysAtOnce(c), 'Two of three fight at a time, against one of yours');
+  assertTrue(c);
+});
+
+test('guards of two battles at one place are not counted together', () => {
+  const [{ guards }] = spot({}, true).options, c = begun(1, 2, { places: [{ ...spot(), options: [{ name: 'One', guards }, { name: 'Other', guards }] }] });
+  c.state.places[0].guards = [['iron_swarm', 'iron_swarm'], ['iron_swarm']];
+  assert.equal(saysAtOnce(c), '');
+  c.state.places[0].guards[1] = [];
+  assert.equal(saysAtOnce(c), 'One of two fights at a time, against one of yours', 'once one of them is won');
+});
+
+test('in a quest with a borrowed ship only that one flies', () => {
+  const c = begun(1);
+  c.state.places = [];
+  c.state.refits = ['bay-2'];
+  c.state.quests = [{ id: 'borrowed-wings', ship: 'mire_leech', step: 0, at: { ...c.state.ark }, until: 9, guards: ['iron_swarm', 'iron_swarm'] }];
+  assert.equal(saysAtOnce(c), 'One of two fights at a time, against one of yours');
+  c.state.battle = { quest: 'borrowed-wings' };
+  assertTrue(c);
 });
 
 test('the further to the right, the more ships the enemies have in a battle at a time, and the flagship always has three', () => {

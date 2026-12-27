@@ -1213,11 +1213,33 @@ test('ships that the ark runs into are shown on the map first, and fought from t
   assert.equal(p.game.state, 'playing');
 });
 
+/** The panel shows a planet in the middle of the map with three guards, of whom two fight at a time. */
+async function atGarrison(): Promise<BareGame> {
+  const { p, c } = await campaign(), planet = arkAt(p, c, 'planet');
+  Object.assign(planet, { col: 6, guards: planet.guards.map(() => ['iron_swarm', 'chrome_raider', 'mire_leech']) });
+  Object.assign(c.rules, { enemyWing: { two: 0.5, three: 0.85 } });
+  c.state.places = [planet];
+  c.state.ark = { row: planet.row, col: 5 };
+  p.game.campaign.pointAt(planet);
+  return p;
+}
+
+test('the panel shows which ships fight at once, and which wait', async () => {
+  const p = await atGarrison(), [first, waiting] = p.html('id="hex-info"').split('>then<');
+  assert.match(p.text('at-once'), /^Two of three fight at a time, against \w+ of yours$/);
+  assert.deepEqual([first, waiting].map((html) => [...html.matchAll(/data-tip-ship="(\w+)"/g)].map(([, id]) => id)), [['iron_swarm', 'chrome_raider'], ['mire_leech']]);
+});
+
+test('a screen reader hears how many fight at a time', async () => {
+  const p = await atGarrison();
+  assert.match(p.text('announcer'), /Mire Leech\. Two of three fight at a time, against \w+ of yours\./);
+});
+
 test('the flagship has no stat card, which would be of an ordinary ship of its kind', async () => {
   const { p, c } = await campaign();
   p.game.campaign.pointAt(c.state.flagship);
   const [, ships] = p.html('id="hex-info"').split('Ships there');
-  assert.equal([...ships.matchAll(/<li/g)].length, 1 + c.state.escorts.length);
+  assert.equal([...ships.matchAll(/<li[^>]* title=/g)].length, 1 + c.state.escorts.length);
   assert.equal([...ships.matchAll(/data-tip-ship/g)].length, c.state.escorts.length);
 });
 

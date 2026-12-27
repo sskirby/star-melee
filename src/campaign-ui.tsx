@@ -2,12 +2,12 @@
 // rules are in src/campaign.ts, what there is to say and do in src/campaign-words.ts, and the map's picture in
 // src/campaign-map.ts. src/modes/campaign.ts runs it.
 
-import { useEffect, useLayoutEffect, useRef, useState } from 'react';
+import { Fragment, useEffect, useLayoutEffect, useRef, useState } from 'react';
 import type { ComponentProps, MouseEvent, ReactNode } from 'react';
 import { canHelp, hasHelp, HELP_KINDS, nextInReserve, type HelpKind } from './ark-help.ts';
 import { keyLabel } from './key-letters.ts';
 import { hexAt, MapPainter, placeOf, type MapSize } from './campaign-map.ts';
-import { actionsAt, battleResult, END_TURN, enteredText, goodsText, hasWorkLeft, HEADED, hexInfo, holdText, inSentence, mayEndTurn, nextShipText, ODD, oddText, SIGNAL, signalText, outcomeText, partText, pickText, progressText, startText, PROBE_TEXT, probeWayText, scansText, shipsLeft, trialResult, trustText, turnsText, whyNot, type MapAction, placesWithFact, lotText, marketNews, marketText, newGoodsText } from './campaign-words.ts';
+import { actionsAt, atOnceText, battleResult, END_TURN, enteredText, goodsText, hasWorkLeft, HEADED, hexInfo, holdText, inSentence, mayEndTurn, nextShipText, ODD, oddText, SIGNAL, signalText, outcomeText, partText, pickText, progressText, startText, PROBE_TEXT, probeWayText, scansText, shipsLeft, trialResult, trustText, turnsText, whyNot, type MapAction, placesWithFact, type HexInfo, lotText, marketNews, marketText, newGoodsText } from './campaign-words.ts';
 import { isOpen, startsOf } from './campaign-starts.ts';
 import { buy, canBuy, canPay, isOfUse, marketOf, onTheTable, swapGoods, swapPlans, type Lot } from './market.ts';
 import { shipTrade } from './rival.ts';
@@ -114,8 +114,8 @@ function campaignNews(g: Game): string {
   if (g.campaign.list === 'rival' && shipTrade(c)) return `${tradeText(c)} Your ships: ${listed(c.state.fleet.map((f) => c.builtAs(f).name))}.`;
   if (g.campaign.improving !== null) return [g.campaign.improvedNow, news(g), 'Improve a blueprint.', ...c.choices.map((one) => `${one.name}${one.signature ? `, only for the ${g.shipById(one.signature.ship)!.name}` : one.graft ? `, a graft from the ${one.graft.from.name}` : ''}: ${one.description}.`)].filter(Boolean).join(' ');
   if (g.campaign.probing) return ['Send a probe.', PROBE_TEXT, probeWayText(c, g.campaign.cursor)].filter(Boolean).join(' ');
-  const { title, text, facts, ships, quest } = hexInfo(c, g.campaign.cursor, (id) => g.shipById(id));
-  return [g.campaign.improvedNow, `Turn ${c.state.turn}.`, news(g), `${title}${sameHex(g.campaign.cursor, c.state.ark) ? ', where the ark is' : ''}. ${text}`, ...facts.filter(([what]) => quest || what === HEADED || what === ODD || what === SIGNAL).map(([what, that]) => `${what}${what === HEADED ? '' : ':'} ${that.replace(/\.$/, '')}.`), ships.length > 0 && `Ships: ${ships.map((s) => s.name).join(', ')}.`, whyNot(c, g.campaign.cursor)].filter(Boolean).join(' ');
+  const { title, text, facts, ships, atOnce, quest } = hexInfo(c, g.campaign.cursor, (id) => g.shipById(id));
+  return [g.campaign.improvedNow, `Turn ${c.state.turn}.`, news(g), `${title}${sameHex(g.campaign.cursor, c.state.ark) ? ', where the ark is' : ''}. ${text}`, ...facts.filter(([what]) => quest || what === HEADED || what === ODD || what === SIGNAL).map(([what, that]) => `${what}${what === HEADED ? '' : ':'} ${that.replace(/\.$/, '')}.`), ships.length > 0 && `Ships: ${ships.map((s) => s.name).join(', ')}.`, atOnce && `${Object.values(atOnceText(atOnce, ships.length)).filter(Boolean).join(', ')}.`, whyNot(c, g.campaign.cursor)].filter(Boolean).join(' ');
 }
 
 const unlockedText = ({ campaign: { unlockedNow } }: Game): string => (unlockedNow.length ? `You unlocked ${unlockedNow.length > 1 ? 'new starts' : 'a new start'} for your next campaigns: ${listed(unlockedNow.map((s) => s.name))}.` : '');
@@ -263,9 +263,25 @@ const EndTurn = ({ g, c, main }: MapProps & { main: boolean }) => {
 const mapKeys = ({ steering: [one, ...rest] }: Game): KeyCode[] =>
   (['left', 'right', 'thrust', 'down'] as const).map((k) => [one, ...[...rest].reverse()].map((keys) => keys[k]).find((key) => key && key !== 'Space')).filter((k) => k !== undefined);
 
+/** The ships at a hex. If only some of them fight at a time, those that wait are dimmed, after the others. */
+function ShipsThere({ g, c, ships, atOnce }: MapProps & Pick<HexInfo, 'ships' | 'atOnce'>) {
+  const boss = 'flagship' in ships[0], first = atOnce?.theirs ?? ships.length, said = atOnce && atOnceText(atOnce, ships.length);
+  return (
+    <>
+      {said && <p id="at-once" className="m-0 mt-2 text-sm phone:mt-1 phone:text-2xs"><b className="text-error">{said.who}</b>{said.against && <span className="opacity-70">, {said.against}</span>}</p>}
+      <ul aria-label="Ships there" className={cx('m-0 flex list-none flex-wrap items-center gap-1.5 p-0 phone:mt-1', said ? 'mt-1' : 'mt-2')}>
+        {ships.map((s, i) => (
+          <Fragment key={i}>
+            {i === first && <li aria-hidden="true" className="text-xs opacity-70 phone:text-2xs">then</li>}
+            <li data-tip-ship={i || !boss ? s.id : undefined /* the flagship isn't what the card says */} title={s.name} className={cx('relative cursor-help rounded-md border bg-field p-0.5', i < first ? 'border-danger' : 'border-line opacity-60')}><ShipPicture g={g} s={s} className="block size-11 phone:size-8" />{(i || !boss) && <ScanMark c={c} s={s} />}</li>
+          </Fragment>))}
+      </ul>
+    </>);
+}
+
 /** What is known of the hex under the cursor, what can be done, and the fleet. */
 function HexPanel({ g, c }: MapProps) {
-  const { title, text, facts, ships } = hexInfo(c, g.campaign.cursor, (id) => g.shipById(id)), actions = actionsAt(c, g.campaign.cursor), why = whyNot(c, g.campaign.cursor), said = news(g), pick = shipPick(c), boss = !!ships[0] && 'flagship' in ships[0];
+  const { title, text, facts, ships, atOnce } = hexInfo(c, g.campaign.cursor, (id) => g.shipById(id)), actions = actionsAt(c, g.campaign.cursor), why = whyNot(c, g.campaign.cursor), said = news(g), pick = shipPick(c);
   return (
     <>
       <div id="hex-info">
@@ -275,10 +291,7 @@ function HexPanel({ g, c }: MapProps) {
           <dl className="m-0 mt-2 grid grid-cols-[auto_1fr] gap-x-3 gap-y-1 text-sm phone:mt-1 phone:text-2xs">
             {facts.map(([what, is], i) => <div key={i} className="contents"><dt className="opacity-70">{what}</dt><dd className="m-0">{is}</dd></div>)}
           </dl>)}
-        {ships.length > 0 && (
-          <ul aria-label="Ships there" className="m-0 mt-2 flex list-none flex-wrap gap-1.5 p-0 phone:mt-1">
-            {ships.map((s, i) => <li key={i} data-tip-ship={i || !boss ? s.id : undefined /* the flagship isn't what the card says */} title={s.name} className="relative cursor-help rounded-md border border-danger bg-field p-0.5"><ShipPicture g={g} s={s} className="block size-11 phone:size-8" />{(i || !boss) && <ScanMark c={c} s={s} />}</li>)}
-          </ul>)}
+        {ships.length > 0 && <ShipsThere g={g} c={c} ships={ships} atOnce={atOnce} />}
       </div>
       {why && <Hint className="text-sm phone:text-2xs">{why}</Hint>}
       {c.newAce && <Button id="map-ace" className="self-start border-gold! text-gold" onClick={() => g.campaign.showList('ace')}>Choose a perk for {c.newAce.ship.name}</Button>}
