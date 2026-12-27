@@ -5,10 +5,14 @@ import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { CONTESTANTS } from '../pilots/authors/contestants.ts';
 import type { Answer } from '../pilots/authors/models.ts';
+import type { Limits } from '../pilots/pool.ts';
 
 export const opus = CONTESTANTS.find((c) => c.id === 'claude-opus-5.6')!, astra = CONTESTANTS.find((c) => c.via === 'openrouter')!, helium = CONTESTANTS.find((c) => c.id === 'gemini-helium')!;
 export const says = (text: string, more: Partial<Answer> = {}): Answer => ({ text, cut: null, message: { role: 'assistant', content: text }, dollars: 0.01, written: 10, ...more });
 export const program = (code: string) => `Here it is.\n\n\`\`\`js\n${code}\n\`\`\`\n`;
+
+/** For tests that ask what an author hears or which version counts, not how a fight goes: a moment of each fight, in one arena, on one thread (starting one costs more than such a fight). */
+export const BRIEFLY = { arenas: 1, seconds: 1, threads: 1 } satisfies Limits & { arenas: number };
 
 export async function withFolder(what: (folder: string) => Promise<void>): Promise<void> {
   const folder = await mkdtemp(path.join(tmpdir(), 'authors-'));
