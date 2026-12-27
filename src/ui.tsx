@@ -49,7 +49,7 @@ import type { TweakStore } from './tweaks.ts';
 import { clock, short } from './util.ts';
 import type { Ability, Color, PlayerKeys, ShipConfig, Slot } from './types.ts';
 import {
-  Badge, BAR_BUTTON, Button, cx, Float, Hint, HoldButton, isStillLeaving, leaveBy, Logo, makerColor, Note, Overlay, playerColor, SheetBox, Slider, stopIfLeaving, Sub, SwitchButton, SwitchRow, TextInput, Title, useKeysTakeFocus,
+  Badge, BAR_BUTTON, Button, cx, Float, Hint, HoldButton, isStillLeaving, leaveBy, Logo, makerColor, Note, Overlay, playerColor, SheetBox, Slider, Sub, SwitchButton, SwitchRow, TextInput, Title, useKeysTakeFocus,
 } from './ui-kit.tsx';
 
 /** What mountUi gives the game. */
@@ -342,7 +342,7 @@ function Menu({ g }: GameProps) {
   const { intro, introClass, IntroSwitch, Switch, columns, columnsClass, go, notYet, tapHint } = menuScreens(g), melee = g.mode === 'melee';
   const note = tweaksNote(g);
   return (
-    <Overlay id="menu" dim="dark" bar={!!g.online} dense onClickCapture={stopIfLeaving}>
+    <Overlay id="menu" dim="dark" bar={!!g.online} dense>
       <HowToPlayButton g={g} />
       {/* On a phone the name, the switches and the full-screen button share one row, beside the How to play button. */}
       <div className="contents phone:flex phone:w-full phone:shrink-0 phone:items-center phone:justify-center phone:gap-3 phone:max-[850px]:gap-2 phone:pr-2 phone:pl-13 phone:max-[660px]:[&_button]:text-xs">

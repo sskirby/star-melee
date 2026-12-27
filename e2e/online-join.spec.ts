@@ -343,6 +343,26 @@ test.describe('on a phone', () => {
     }
   });
 
+  test('a double tap on Back from the settings presses nothing on the result that comes up under it', async ({ page }) => {
+    await noPixels(page);
+    await openGame(page);
+    await page.evaluate(() => {
+      const g = window.kirbyMelee;
+      Object.defineProperty(Event.prototype, 'timeStamp', { configurable: true, get: () => 1e6 }); // (so that a slow machine changes nothing)
+      g.startMatch();
+      const w = g.world!;
+      w.ships[1].alive = false;
+      w.endTimer = w.dt / 2;
+      for (let i = 0; i < 2; i++) g.tick(1 / 60);
+      g.openSidePage('settings');
+    });
+    const { x, y, width, height } = (await page.locator('#btn-settings-close').boundingBox())!;
+    await page.addStyleTag({ content: `#btn-rematch { position: fixed !important; left: ${x}px; top: ${y}px; width: ${width}px; height: ${height}px; z-index: 99; }` });
+    for (let i = 0; i < 2; i++) await page.touchscreen.tap(x + width / 2, y + height / 2);
+    await expect(page.locator('#over')).toBeVisible();
+    expect(await page.evaluate(() => window.kirbyMelee.state)).toBe('over');
+  });
+
   test('a thumb held on the game\'s words selects none, but what people copy can be selected', async ({ page }) => {
     await noPixels(page);
     await openGame(page);

@@ -188,7 +188,7 @@ function CampaignScreen({ g }: GameProps) {
     return true;
   };
   return (
-    <div id="campaign" className="absolute inset-0 flex flex-col bg-space" onClickCapture={stopIfLeaving} onDoubleClickCapture={stopIfLeaving}>
+    <div id="campaign" className="absolute inset-0 flex flex-col bg-space" onClickCapture={stopIfLeaving}>
       <TopBar g={g} c={c} />
       <div className="flex min-h-0 flex-1 max-[720px]:flex-col phone:flex-row!">
         <GalaxyMap g={g} c={c} />

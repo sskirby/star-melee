@@ -3,6 +3,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { Mesh, RingGeometry } from 'three';
+import { QUARTER_TURN, turned } from '../src/angles.ts';
 import { World, type WorldOptions } from '../src/sim.ts';
 import { AIPilot } from '../src/ai.ts';
 import { Campaign, crewLeft, howItWent, parseCampaign } from '../src/campaign.ts';
@@ -211,8 +212,8 @@ test('a pilot whose lasers aim themselves fires them at a rock on its way to the
   const w = battle({ fleet: [byId('nova_ascendant')], change: NO_ROCKS }), [s] = w.ships, [e] = w.wards, pilot = new AIPilot(w, s);
   const rock = rockAt(w, 500, 60), hp = rock.hp;
   // (Beside the rock's path and at rest, so that it is no danger to the pilot itself.)
-  const out = w.arena.bearing(w.centralBody, e), side = out + Math.PI / 2;
-  Object.assign(s, w.arena.pointFrom(w.arena.pointFrom(e, out, 400), side as typeof out, 150), { vx: 0, vy: 0, angle: side });
+  const out = w.arena.bearing(w.centralBody, e), side = turned(out, QUARTER_TURN);
+  Object.assign(s, w.arena.pointFrom(w.arena.pointFrom(e, out, 400), side, 150), { vx: 0, vy: 0, angle: side });
   while (w.time < 1) w.step([pilot.update()]);
   assert.ok(rock.hp < hp, 'no laser hit it');
 });

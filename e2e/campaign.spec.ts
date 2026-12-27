@@ -277,7 +277,10 @@ test('a campaign by mouse: set off, move over the map, build a ship, fly a battl
     w.ships.forEach((s, i) => { if (w.sides[i]) w.damageShip(s, 999); else s.invuln = 99; });
   });
   await tick(page, 240);
-  await page.getByRole('button', { name: 'To the map' }).click();
+  // (The second click of a double one picks no hex of the map that comes up under it.)
+  await later(page);
+  await page.getByRole('button', { name: 'To the map' }).dblclick();
+  expect(await page.evaluate(() => window.kirbyMelee.campaign.mapCursor)).toBeNull();
   await expect(page.locator('#hex-info')).toContainText('Yours.');
   await page.locator('#btn-map-menu').click();
   await page.reload();
@@ -523,33 +526,51 @@ test('by keyboard on the map, a button that goes leaves the focus somewhere usef
   expect(await turn()).toBe(now);
 });
 
-test.describe('on a small phone, where the menu\'s big button is over the map', () => {
+test.describe('on a small phone', () => {
   test.use({ viewport: { width: 667, height: 311 }, hasTouch: true, isMobile: true });
-  for (const twice of [true, false]) {
-    test(`${twice ? 'a double click on Continue moves nothing on the map that comes up under it' : 'a double click there once the map is up moves the ark'}`, async ({ page }) => {
-      await noPixels(page);
-      await openGame(page);
-      await page.evaluate(() => { const g = window.kirbyMelee; g.setMode('campaign'); g.campaign.startNew(7); g.showMenu(); g.render(); });
-      const { x, y, width, height } = (await page.locator('#btn-fight').boundingBox())!, at = { x: x + width / 2, y: y + height / 2 };
-      await page.evaluate(() => window.kirbyMelee.startMatch());
-      // The ark beside the hex that is under the button, in an open galaxy without a place in it.
-      const box = (await page.locator('#map').boundingBox())!, map = await page.evaluate(() => window.kirbyMelee.campaign.run!.rules.map);
-      const under = hexAt(map, mapSize(map, box), at.x - box.x, at.y - box.y)!;
-      const ark = { row: under.row, col: under.col - 1 }, now = () => page.evaluate(() => window.kirbyMelee.campaign.run!.state.ark);
-      await page.evaluate((ark) => {
-        const g = window.kirbyMelee;
-        g.campaign.onMap(({ state, rules }) => { Object.assign(state, { terrain: [], places: [], noticed: [], ark, from: ark, seen: Array.from({ length: rules.map.width * rules.map.height }, (_, i) => i) }); }); // (and saves it)
-        g.campaign.pointAt(ark);
-        g.showMenu();
-      }, ark);
-      await later(page);
-      if (!twice) { await page.mouse.click(at.x, at.y); await later(page); }
-      await page.mouse.dblclick(at.x, at.y);
-      await expect(page.locator('#campaign')).toBeVisible();
-      if (twice) expect(await now()).toEqual(ark);
-      else expect(await now()).not.toEqual(ark);
-    });
+
+  /** The menu, with a campaign to go on with in which the ark can reach the hex that comes up under "Continue": where that button is, and the hexes. */
+  async function besideContinue(page: Page) {
+    await noPixels(page);
+    await openGame(page);
+    await page.evaluate(() => { const g = window.kirbyMelee; g.setMode('campaign'); g.campaign.startNew(7); g.showMenu(); });
+    const { x, y, width, height } = (await page.locator('#btn-fight').boundingBox())!, button = { x: x + width / 2, y: y + height / 2 };
+    await page.evaluate(() => window.kirbyMelee.startMatch());
+    const box = (await page.locator('#map').boundingBox())!, map = await page.evaluate(() => window.kirbyMelee.campaign.run!.rules.map);
+    const under = hexAt(map, mapSize(map, box), button.x - box.x, button.y - box.y)!, ark = { row: under.row, col: under.col - 1 };
+    await page.evaluate((ark) => {
+      const g = window.kirbyMelee;
+      g.campaign.onMap(({ state, rules }) => { Object.assign(state, { terrain: [], places: [], noticed: [], ark, from: ark, seen: Array.from({ length: rules.map.width * rules.map.height }, (_, i) => i) }); }); // (and saves it)
+      g.showMenu();
+    }, ark);
+    await later(page);
+    return { button, ark };
   }
+
+  test('a double click on Continue picks no hex of the map that comes up under it, nor moves the ark', async ({ page }) => {
+    const { button, ark } = await besideContinue(page);
+    const now = () => page.evaluate(() => { const { cursor, run } = window.kirbyMelee.campaign; return { cursor, ark: run!.state.ark }; });
+    await page.mouse.dblclick(button.x, button.y);
+    await expect(page.locator('#campaign')).toBeVisible();
+    expect(await now()).toEqual({ cursor: ark, ark });
+    // Once it is up, a click there is meant.
+    await later(page);
+    await page.mouse.click(button.x, button.y);
+    expect((await now()).cursor).not.toEqual(ark);
+  });
+
+  test('a double click on the map\'s Menu button presses nothing on the menu', async ({ page }) => {
+    await noPixels(page);
+    await openGame(page);
+    await page.evaluate(() => { const g = window.kirbyMelee; g.setMode('campaign'); g.campaign.startNew(7); });
+    const { x, y, width, height } = (await page.locator('#btn-map-menu').boundingBox())!;
+    // Put the menu's first tab, for duels, under it.
+    await page.addStyleTag({ content: `#mode-tabs button:first-of-type { position: fixed !important; left: ${x}px; top: ${y}px; width: ${width}px; height: ${height}px; z-index: 99; }` });
+    await later(page);
+    await page.mouse.dblclick(x + width / 2, y + height / 2);
+    await expect(page.locator('#menu')).toBeVisible();
+    expect(await page.evaluate(() => window.kirbyMelee.mode)).toBe('campaign');
+  });
 });
 
 test('the second click of a double one is not for what the first has brought under it, and the panel shows another hex from its top', async ({ page }) => {
