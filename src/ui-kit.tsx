@@ -20,6 +20,10 @@ export const cx = (...names: (string | false | null | undefined)[]) => names.fil
 /** Sets a player's colour as the CSS variable --pc. */
 export const playerColor = (color: Color) => ({ '--pc': color }) as CSSProperties;
 
+/** A colour for each maker of the AI models in the pilot arena, to tell them apart. */
+const MAKERS: Record<string, string> = { Anthropic: 'bg-anthropic', OpenAI: 'bg-openai', Google: 'bg-google' };
+export const makerColor = ({ maker = '' }: { maker?: string }): string => MAKERS[maker] ?? 'bg-computer';
+
 // ---------------------------------------------------------------- double clicks
 
 /** The most time between the two clicks of a double one, and how far apart they may be, in pixels: a finger doesn't come down twice in quite the same place. */
@@ -78,6 +82,9 @@ export function Logo() {
       STAR <span className="text-[#ff7a59] [text-shadow:0_0_18px_#ff5533]">MELEE</span>
     </h1>);
 }
+
+/** The same on a page for reading, without the glow and no heading of its own. */
+export const SmallLogo = () => <span className="font-black tracking-[3px]">STAR <span className="text-[#ff7a59]">MELEE</span></span>;
 
 /** A screen's headline, in a player's colour when one won. */
 export const Title = ({ color, small, children }: Children & { color?: Color; small?: boolean }) =>

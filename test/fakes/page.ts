@@ -88,7 +88,7 @@ export function newPage(saved: Record<string, string> = {}, userAgent = 'Node', 
   const globals = { ...page, navigator: { userAgent, language: 'en', ...(printed && { keyboard: { getLayoutMap: async () => new Map(Object.entries(printed)) } }) }, Worker: IdleWorker };
   for (const [name, value] of Object.entries(globals)) Object.defineProperty(globalThis, name, { value, configurable: true, writable: true });
   // Nothing here is one of these, but the game asks.
-  for (const name of ['HTMLElement', 'HTMLButtonElement', 'HTMLInputElement', 'HTMLSelectElement', 'HTMLTextAreaElement']) Object.assign(globalThis, { [name]: class {} });
+  for (const name of ['HTMLElement', 'HTMLButtonElement', 'HTMLAnchorElement', 'HTMLInputElement', 'HTMLSelectElement', 'HTMLTextAreaElement']) Object.assign(globalThis, { [name]: class {} });
   return page;
 }
 export type Page = ReturnType<typeof newPage>;

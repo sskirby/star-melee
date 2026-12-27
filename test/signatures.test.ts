@@ -4,6 +4,8 @@ import assert from 'node:assert/strict';
 import { loadConfig } from '../src/config.ts';
 import { withChange } from '../src/improvements.ts';
 import { AIPilot } from '../src/ai.ts';
+import { wantGuard } from '../src/ai/summon.ts';
+import { beamOnMe } from '../src/ai/threats.ts';
 import { runOut, spawnProjectile } from '../src/sim/projectiles.ts';
 import { ability, readJson, shipById } from './helpers.ts';
 import { byId, duel, run, weightless, withAbility, seated } from './arena.ts';
@@ -240,7 +242,7 @@ test('the computer does not count on a friend in Deep cloak to stop a beam', () 
     const w = new World(weightless, seated([byId('golden_improbability'), byId('iron_swarm'), cover], { sides: [0, 1, 1] }), { seed: 2 });
     w.ships.forEach((s, i) => Object.assign(s, { x: [0, 200, 100][i], y: 400, vx: 0, vy: 0, angle: 0 }));
     w.ships[2].cloak = 5;
-    return !new AIPilot(w, w.ships[1]).beamOnMe();
+    return !beamOnMe(new AIPilot(w, w.ships[1]));
   });
   assert.deepEqual(covered, [true, false]);
 });
@@ -554,6 +556,13 @@ test('Fighter screen: the computer calls them back for a missile, and sends them
   assert.equal(pressed(), true);
 });
 
+test('Fighter screen: with nothing coming the computer leaves them out, though it has the energy for more and the enemy is near', () => {
+  const { w, s, t } = launched(undefined, 'dominion_wedge');
+  Object.assign(t, { x: s.x + 600, y: s.y });
+  s.energy = s.cfg.energy.max;
+  assert.equal(new AIPilot(w, s).update().secondary, false);
+});
+
 test('Fighter screen: fighters on their way home to dock can\'t be called back, and the next ones go for the enemy', () => {
   const { w, s } = launched();
   for (const d of w.drones) d.returning = true;
@@ -632,7 +641,7 @@ test('Fighter screen: the computer calls them back with a missile near as it lau
   assert.equal(calls((at) => { missile(at); at.t.x = at.s.x + 600; at.t.y = at.s.y; at.w.drones.length = 2; at.s.energy = 36; at.s.cd.secondary = 0; }), true);
   assert.equal(calls((at) => { at.w.drones.push({ ...at.w.drones[0], id: 999, owner: at.t, x: at.s.x + 300, y: at.s.y }); }), true);
   assert.equal(calls((at) => { missile(at); Object.assign(at.t, { x: at.s.x + 500, y: at.s.y, shield: 9 }); }), true);
-  const { w, s, t } = launched(undefined, 'polite_disagreement'), wanted = () => new AIPilot(w, s).wantGuard();
+  const { w, s, t } = launched(undefined, 'polite_disagreement'), wanted = () => wantGuard(new AIPilot(w, s));
   Object.assign(t, { x: s.x + 430, y: s.y });
   useAbility(w, t, 'primary');
   assert.deepEqual([w.projectiles.some((p) => p.orbit), wanted()], [true, false]);
@@ -831,6 +840,16 @@ test('the computer folds back once it has no energy left to shoot, and never by 
   const back = (set: (at: ReturnType<typeof folded>) => void) => { const at = folded(); at.s.energy = 30; set(at); return !!new AIPilot(at.w, at.s).update().secondary; };
   assert.deepEqual([back(() => {}), back(({ s }) => { s.energy = 1; }), back(({ s }) => { s.energy = 1; s.prev = { secondary: true }; })], [false, true, false]);
   assert.equal(back(({ w, s, t }) => { shot(w, t, 'primary', { x: s.x + 60, y: s.y, vx: s.vx - 400, vy: s.vy }); }), false, 'the drive is too slow for that');
+});
+
+test('the computer stays where it folded to while it can shoot, with the energy and the room for another jump', () => {
+  const { w, s, t } = folded();
+  run(w, 1.5);
+  Object.assign(t, { x: s.x + 800, y: s.y });
+  Object.assign(s, { angle: t.angle, energy: s.cfg.energy.max });
+  s.cd.secondary = 0;
+  w.time = 9;
+  assert.equal(new AIPilot(w, s).update().secondary, false);
 });
 
 /** A Polite Disagreement with this many knives round it. */
@@ -1107,12 +1126,11 @@ test('the computer in a Rock eater goes for no rock close to the planet, or a lo
 test('the computer lets go of the key before each fold that leaves a way back', () => {
   const { w, s, t } = duel('fold_navigator', 'dominion_wedge', { aCfg: signed('fold_navigator'), rules: weightless }), ab = ability(s.cfg, 'secondary', 'teleport');
   const wants = (secondary: boolean) => {
-    const pilot = new AIPilot(w, s);
-    pilot.wantTeleport = () => true;
     s.prev = { secondary };
-    return !!pilot.update().secondary;
+    return !!new AIPilot(w, s).update().secondary;
   };
-  t.x = s.x + 400;
+  t.x = s.x + 800; // worth a fold, once the match has been on for a while
+  w.time = 5;
   assert.ok(ab.wayBack);
   assert.deepEqual([wants(false), wants(true)], [true, false]);
 });

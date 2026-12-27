@@ -71,8 +71,14 @@ export function pickedCardSide({ column, screen }: { column: Box; screen: { widt
   return { left: outerIsLeft ? column.left - gap - width : right + gap, width };
 }
 
-/** ...and how far down player i's is, once it is that wide and so has its height. */
-export function pickedCardTop({ height, column, screen, i }: { height: number; column: Box; screen: { height: number }; i: number }): number {
-  const [over, under] = i === 0 ? [CORNER, MARGIN] : [MARGIN, CORNER];
-  return Math.max(over, Math.min(column.top, screen.height - under - height));
+/**
+ * ...and between which heights player i's stays. `under`: how far up the window something reaches that is under it (the link to
+ * the pilot arena), if anything is.
+ */
+export function pickedCardRoom({ screen, i, under }: { screen: { height: number }; i: number; under?: number }): { over: number; under: number } {
+  return i === 0 ? { over: CORNER, under: Math.min(screen.height, under ?? Infinity) - MARGIN } : { over: MARGIN, under: screen.height - CORNER };
 }
+
+/** ...and how far down it is, once it is that wide and so has its height. */
+export const pickedCardTop = ({ height, column, room }: { height: number; column: Box; room: { over: number; under: number } }): number =>
+  Math.max(room.over, Math.min(column.top, room.under - height));
