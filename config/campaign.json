@@ -541,10 +541,10 @@
     {
       "id": "nest", "look": "nest", "names": ["The Clutch", "Mother of Spores"], "count": 1, "where": [0.35, 0.95],
       "fromAfar": "Something huge is asleep there, among things that glow. Or it isn't asleep.",
-      "description": "A beast as old as the stars around it guards its eggs here, and it is far harder to kill than others of its kind. Between them lie the wrecks of all who came before you.",
+      "description": "A beast as old as the stars around it guards its eggs here, and it is harder to kill than others of its kind. Between them lie the wrecks of all who came before you.",
       "options": [
-        { "name": "Fight it for the wrecks", "guards": { "ships": [1, 1], "score": [0, 100], "from": ["hive_kraken"], "multiply": { "crew": 1.5 }, "skill": "normal", "hazards": "low" }, "gives": { "metal": 50 } },
-        { "name": "Fight it for an egg", "guards": { "ships": [1, 1], "score": [0, 100], "from": ["hive_kraken"], "multiply": { "crew": 1.5 }, "skill": "normal", "hazards": "low", "same": true }, "gives": { "blueprints": 1 } }
+        { "name": "Fight it for the wrecks", "guards": { "ships": [1, 1], "score": [0, 100], "from": ["hive_kraken"], "multiply": { "crew": 1.2 }, "skill": "normal", "hazards": "low" }, "gives": { "metal": 50 } },
+        { "name": "Fight it for an egg", "guards": { "ships": [1, 1], "score": [0, 100], "from": ["hive_kraken"], "multiply": { "crew": 1.2 }, "skill": "normal", "hazards": "low", "same": true }, "gives": { "blueprints": 1 } }
       ],
       "alarm": 0, "rare": true
     },

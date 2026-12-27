@@ -998,7 +998,8 @@ export interface CampaignFaction {
 /** How much more than usual the ships of a size are worth in the campaign (src/factions.ts, `sized`). */
 export interface CampaignSize {
   metal: Positive;
-  multiply: UpgradeStats;
+  /** (What abilities cost isn't among them: a graft would bring its own.) */
+  multiply: Omit<UpgradeStats, 'abilityCost' | 'primaryCost'>;
   dominion: ShipId[];
 }
 

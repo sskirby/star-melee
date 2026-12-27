@@ -1534,13 +1534,13 @@ test('a beast\'s nest: one beast for two things to fight it for, and its strengt
   c.uncover(nest);
   p.game.campaign.pointAt(nest);
   assert.deepEqual([guardsOf(c, nest), factOf(c, nest)!.text], [['hive_kraken'], '1 ship']);
-  assert.match(p.text('hex-info'), /Its crew ?1\.5 times as many as usual/);
+  assert.match(p.text('hex-info'), /Its crew ?1\.2 times as many as usual/);
   assert.doesNotMatch(p.text('hex-info'), /metal|blueprint/);
   arkAt(p, c, 'nest');
   assert.match(p.text('hex-info'), /Fight it for the wrecks ?50 metal, 1 ship to beat ?Fight it for an egg ?1 blueprint, 1 ship to beat/);
   p.game.campaign.onMap((x) => x.act(1));
   const beast = p.game.world!.ships.findIndex((s) => s.cfg.id === 'hive_kraken');
-  assert.equal(p.game.world!.ships[beast].crew, Math.round(1.5 * c.builtOf('hive_kraken').crew));
+  assert.equal(p.game.world!.ships[beast].crew, Math.round(1.2 * c.builtOf('hive_kraken').crew));
   p.game.startsIn = 0;
   lose(p, beast);
   assert.match(p.text('battle-news'), /You can now build the Hive Kraken\./);

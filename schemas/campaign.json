@@ -2167,7 +2167,32 @@
      "$ref": "#/definitions/Positive"
     },
     "multiply": {
-     "$ref": "#/definitions/UpgradeStats"
+     "type": "object",
+     "properties": {
+      "crew": {
+       "$ref": "#/definitions/Positive"
+      },
+      "energy": {
+       "$ref": "#/definitions/Positive"
+      },
+      "regen": {
+       "$ref": "#/definitions/Positive"
+      },
+      "thrust": {
+       "$ref": "#/definitions/Positive"
+      },
+      "maxSpeed": {
+       "$ref": "#/definitions/Positive"
+      },
+      "turnRate": {
+       "$ref": "#/definitions/Positive"
+      }
+     },
+     "additionalProperties": false,
+     "description": "(What abilities cost isn't among them: a graft would bring its own.)",
+     "patternProperties": {
+      "^_": {}
+     }
     },
     "dominion": {
      "type": "array",
@@ -2183,40 +2208,6 @@
    ],
    "additionalProperties": false,
    "description": "How much more than usual the ships of a size are worth in the campaign (src/factions.ts, `sized`).",
-   "patternProperties": {
-    "^_": {}
-   }
-  },
-  "UpgradeStats": {
-   "type": "object",
-   "properties": {
-    "crew": {
-     "$ref": "#/definitions/Positive"
-    },
-    "energy": {
-     "$ref": "#/definitions/Positive"
-    },
-    "regen": {
-     "$ref": "#/definitions/Positive"
-    },
-    "thrust": {
-     "$ref": "#/definitions/Positive"
-    },
-    "maxSpeed": {
-     "$ref": "#/definitions/Positive"
-    },
-    "turnRate": {
-     "$ref": "#/definitions/Positive"
-    },
-    "abilityCost": {
-     "$ref": "#/definitions/Positive"
-    },
-    "primaryCost": {
-     "$ref": "#/definitions/Positive"
-    }
-   },
-   "additionalProperties": false,
-   "description": "What an upgrade of the gauntlet multiplies: a ship's stats, and what its abilities cost.",
    "patternProperties": {
     "^_": {}
    }
@@ -2558,6 +2549,40 @@
    ],
    "additionalProperties": false,
    "description": "What makes a ship the Dominion's flagship: a hull several times as big, in parts, and a fight in three phases (src/sim/flagship.ts).",
+   "patternProperties": {
+    "^_": {}
+   }
+  },
+  "UpgradeStats": {
+   "type": "object",
+   "properties": {
+    "crew": {
+     "$ref": "#/definitions/Positive"
+    },
+    "energy": {
+     "$ref": "#/definitions/Positive"
+    },
+    "regen": {
+     "$ref": "#/definitions/Positive"
+    },
+    "thrust": {
+     "$ref": "#/definitions/Positive"
+    },
+    "maxSpeed": {
+     "$ref": "#/definitions/Positive"
+    },
+    "turnRate": {
+     "$ref": "#/definitions/Positive"
+    },
+    "abilityCost": {
+     "$ref": "#/definitions/Positive"
+    },
+    "primaryCost": {
+     "$ref": "#/definitions/Positive"
+    }
+   },
+   "additionalProperties": false,
+   "description": "What an upgrade of the gauntlet multiplies: a ship's stats, and what its abilities cost.",
    "patternProperties": {
     "^_": {}
    }

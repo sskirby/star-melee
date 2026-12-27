@@ -11,10 +11,11 @@ import { hexDistance, sameHex, type Hex } from './hex.ts';
 import { canHear, choose, cardOf, couldBe, giveFor, handsFull, hasFoes, hasSpot, lacksShip, lend, mayFight, mayGive, mayLend, oddityOf, questsHere, questsOf, questText, roundsOf, stepOf, takeReading, tellsMore, toLend, walkAway, withNames, type QuestState } from './quests.ts';
 import { isOfUse, marketOf, onTheTable, type Lot } from './market.ts';
 import { captainOf, duelOf, placesToTell, type RivalNews, shipTrade } from './rival.ts';
-import { factionCard, type FactionState, hasReached, holdsHome, nextStep, ownerOf, type ShipPick } from './factions.ts';
+import { factionCard, type FactionState, hasReached, holdsHome, nextStep, ownerOf, type ShipPick, sized, sizeText } from './factions.ts';
 import { trialOf } from './vault.ts';
 import { listed } from './util.ts';
 import { guardsOwner, surelyGuarded, type Campaign, type DominionNews, type FleetShip, type Mover, type Outcome, type Place, type Scanned } from './campaign.ts';
+import type { Mode } from './modes.ts';
 import type { StartsRecord } from './campaign-starts.ts';
 import type { CampaignConfig, CampaignGift, CampaignOption, CampaignQuest, CampaignRefit, CampaignStart, ConvoyGift, ShipConfig } from './types.ts';
 
@@ -515,4 +516,17 @@ function flagshipText(world: World | null | undefined): string {
   if (!world || !boss?.alive || world.endTimer !== null) return '';
   const { phase } = boss.flagship!, escorts = escortsLeft(world, boss);
   return ['', `Shielded: beat its ${escorts === 1 ? 'last escort' : `${escorts} escorts`}`, 'Shield down: shoot it apart', 'Desperate: don\'t get rammed'][phase === 1 && !escorts ? 2 : phase]; // (the last escort can go before the flagship has noticed)
+}
+
+/**
+ * What the card of a ship shows: its stats, and a line over them. `own`: it is one of the ark's, as the ark builds it, and
+ * perhaps which one of the fleet. In the campaign the larger ships are stronger, whoever has them. Null if there is no such ship.
+ */
+export function shipCard({ mode, config: { ships, campaign: rules }, campaign: { run, kept } }: { mode: Mode; config: { ships: readonly ShipConfig[]; campaign: CampaignConfig }; campaign: { run: Campaign | null; kept: Campaign | null } }, id: string, own?: string): { ship: ShipConfig; top: string[] } | null {
+  const plain = ships.find((s) => s.id === id), ark = own === undefined ? null : run ?? kept;
+  if (!plain) return null;
+  const at = ark?.state.fleet[Number(own || NaN)], one = at?.id === id ? at : undefined, size = mode === 'campaign' ? sizeText(rules, id) : '';
+  if (!ark) return { ship: mode === 'campaign' ? sized(rules, plain) : plain, top: size ? [size] : [] };
+  const ship = one ? ark.builtAs(one) : ark.builtOf(id);
+  return { ship, top: [size, one?.name ? plain.name : '', ...(one ? ark.perksOf(one) : []).map((p) => p.name), ...ark.improvementsOf(id).map((i) => i.name)].filter(Boolean) };
 }

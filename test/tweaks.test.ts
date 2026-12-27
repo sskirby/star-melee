@@ -984,7 +984,7 @@ test('migration 47: the beast of a tweaked nest has less extra crew, unless the 
   const file = 'config/campaign.json', { places } = (await loadConfig(fsRead)).campaign, nest = places.find((p) => p.id === 'nest')!;
   const crewed = (crew: number) => ({ ...nest, options: nest.options.map((o) => ({ ...o, guards: { ...o.guards, multiply: { crew } } })) });
   const migrated = (place: object) => migrateTweaks({ [file]: { places: [place] as Json[] } }, 46).files[file] as unknown as { places: typeof places };
-  assert.deepEqual(migrated({ ...crewed(2), description: nest.description.replace('far harder to kill than', 'twice as hard to kill as') }).places, [nest]);
+  assert.deepEqual(migrated({ ...crewed(2), description: nest.description.replace('harder to kill than', 'twice as hard to kill as') }).places, [nest]);
   assert.deepEqual(migrated({ ...crewed(3), description: 'Mine.' }).places, [{ ...crewed(3), description: 'Mine.' }]);
 });
 

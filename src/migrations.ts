@@ -527,7 +527,7 @@ export const MIGRATIONS: Migration[] = [
     note: 'great ships are stronger in the campaign, so the beast of its nest has less extra crew',
     run: (m) => m.transform('config/campaign.json', 'places', (places) => (!Array.isArray(places) ? places : places.map((p) => {
       if (!isObj(p) || p.id !== 'nest' || !Array.isArray(p.options)) return p;
-      const options = p.options.map((o) => (isObj(o) && isObj(o.guards) && isObj(o.guards.multiply) && o.guards.multiply.crew === 2 ? { ...o, guards: { ...o.guards, multiply: { ...o.guards.multiply, crew: 1.5 } } } : o));
+      const options = p.options.map((o) => (isObj(o) && isObj(o.guards) && isObj(o.guards.multiply) && o.guards.multiply.crew === 2 ? { ...o, guards: { ...o.guards, multiply: { ...o.guards.multiply, crew: 1.2 } } } : o));
       return { ...p, options, ...(p.description === NEST_BEFORE ? { description: NEST_NOW } : {}) };
     }))),
   },
@@ -958,7 +958,7 @@ const KEYS_BEFORE: readonly PlayerKeys[] = [
 ];
 
 const NEST_BEFORE = 'A beast as old as the stars around it guards its eggs here, and it is twice as hard to kill as others of its kind. Between them lie the wrecks of all who came before you.';
-const NEST_NOW = 'A beast as old as the stars around it guards its eggs here, and it is far harder to kill than others of its kind. Between them lie the wrecks of all who came before you.';
+const NEST_NOW = 'A beast as old as the stars around it guards its eggs here, and it is harder to kill than others of its kind. Between them lie the wrecks of all who came before you.';
 
 export interface MigrateResult {
   files: TweakFiles;
