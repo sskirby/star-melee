@@ -14,9 +14,9 @@ concurrency:
 jobs:
   # Jobs side by side, so the wait is the slowest of them rather than all.
   unit:
-    # Everything on ARM, on three machines that should finish together (tools/unit-part.ts deals the files out): there the same
-    # tests took 54 to 60 s in run after run, while GitHub's x64 machines, of several kinds, took up to twice as long in one as in
-    # another. On x64 only what tells whether fights come out the same on both: the saved fights and the maths they use (src/trig.ts).
+    # Everything on ARM, on three machines that should finish together (tools/unit-part.ts deals the files out). GitHub's x64 machines
+    # are of several kinds, and the slowest takes twice as long over a share as the fastest. On x64 only what tells whether fights
+    # come out the same on both: the saved fights and the maths they use (src/trig.ts).
     runs-on: ${{ matrix.os }}
     timeout-minutes: 10
     strategy:
