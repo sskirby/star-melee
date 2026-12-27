@@ -26,7 +26,7 @@ export const SIZE = 2.2;
 /** How long it takes to close behind the ship, in seconds. */
 export const CLOSING_SECONDS = 0.6;
 
-/** Those who share their ships with the player of this one, and that one: for a ship that joined in with one of its own (Seat.joins), only itself. */
+/** Those who share their ships with the player of this one, and that one: for one who joined in with ships of their own (Seat.joins), only itself. */
 export const partnersOf = (world: World, s: Ship): Ship[] => world.ships.filter((p) => world.fleets[p.player] === world.fleets[s.player]);
 
 /**

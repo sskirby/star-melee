@@ -304,7 +304,7 @@ export class CampaignMode extends GameMode {
     this.news = null;
     const { foeName, here } = campaign, foe = foeName === true ? 'Dominion' : foeName, alone = foeName !== true && seats.filter((s) => s.side).length === 1;
     this.foes = here && captainOf(campaign, here)?.name === foeName ? foe : `The ${foe}`; // (a captain goes by a name of their own)
-    const nameOf = ({ side, joins }: Seat, i: number) => (side ? (alone ? foe : `${foe} ${places[i] + 1}`) : joins ? `Rebel ${joins}` : isHuman(0, i) ? '' : `Wing ${places[i] + 1}`);
+    const nameOf = ({ side, joins }: Seat, i: number) => (side ? (alone ? foe : `${foe} ${places[i] + 1}`) : joins ? 'Rebel' : isHuman(0, i) ? '' : `Wing ${places[i] + 1}`);
     this.help = start.help ? 'ready' : null;
     this.calls = start.help?.calls ?? 1;
     this.takeOvers = [];

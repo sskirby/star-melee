@@ -608,11 +608,8 @@
       "^_": {}
      }
     },
-    "rebelColors": {
-     "type": "array",
-     "items": {
-      "$ref": "#/definitions/Color"
-     },
+    "rebelColor": {
+     "$ref": "#/definitions/Color",
      "minItems": 1
     },
     "showPlayerRings": {
@@ -690,7 +687,7 @@
     "starCount",
     "playerColors",
     "teamColors",
-    "rebelColors",
+    "rebelColor",
     "showPlayerRings",
     "startHighlightSeconds",
     "camera",

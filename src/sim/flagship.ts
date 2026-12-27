@@ -42,8 +42,6 @@ export const STERN = 0.75;
 const BATTERY_ARC = toRadians(degrees(85));
 /** The nose gun starts to aim once it points this close to its target. */
 const ON_TARGET = toRadians(degrees(6));
-/** How many phases its battle has. */
-export const PHASES = 3;
 /** Seconds between two rams that hurt: the hull has many places to bump into. */
 const RAM_EVERY = 0.8;
 /** The shield is kept this many seconds from running out while there are escorts. */
