@@ -34,55 +34,118 @@ test('a beam flashes where a gun fires it, a ship\'s or not, but not where it on
   assert.deepEqual([flares({}), flares({ arc: true }), flares({ arc: true, flash: true })], [2, 1, 2]);
 });
 
-test('a held beam is drawn where it burns: out of the hull along its aim, and as wide as its look', async () => {
-  const { game, ships } = await loadConfig(readJson);
+const loaded = await loadConfig(readJson);
+
+/** A phaser held 200 long, just drawn: its ship, its parts, where it last sparked, and a hull that can grow under its end. */
+function heldPhaser() {
+  const { game, ships } = loaded;
   const w = new World(game, [ships.find((s) => s.id === 'concord_explorer')!, ships[0]], { seed: 1 }), [s] = w.ships;
-  let further = 0;
-  let sparks = { x: 0, y: 0 };
-  const beam = new HeldBeam({ root: new THREE.Object3D(), sprite: new THREE.Texture(), rng: () => 0.5, particles: (x, y) => { sparks = { x, y }; }, arena: w.arena, toHull: (on, _x, _y, _angle, length) => length + (on === 5 ? 30 : on === 6 ? further : 0) });
+  const at = { sparks: { x: 0, y: 0 }, further: 0 };
+  const beam = new HeldBeam({ root: new THREE.Object3D(), sprite: new THREE.Texture(), rng: () => 0.5, particles: (x, y) => { at.sparks = { x, y }; }, arena: w.arena, toHull: (on, _x, _y, _angle, length) => length + (on === 5 ? 30 : on === 6 ? at.further : 0) });
   const ab = s.cfg.primary as ChannelAbility;
   Object.assign(s, { x: 100, y: 50, angle: radians(1), channel: ab, channelAim: radians(0.15), channelLength: 200 });
-  beam.update(s, 1, 1 / 60);
+  const draw = (seconds = 1 / 60) => beam.update(s, 1, seconds);
+  draw();
+  return { s, ab, beam, at, draw };
+}
+const bounce = (on: number | null) => ({ angle: radians(1.15 + 2), length: 90, on });
+/** The same bounced, to go on from there, up and back. */
+function bouncedPhaser() {
+  const one = heldPhaser();
+  one.s.channelBounce = bounce(null);
+  one.draw();
+  return one;
+}
+
+test('a held beam is drawn out of the hull along its aim', () => {
+  const { s, beam } = heldPhaser();
   assert.ok(Math.abs(beam.group.rotation.z - 1.15) < 1e-9);
   assert.ok(Math.abs(beam.group.position.x - (100 + Math.cos(1.15) * s.r)) < 1e-9);
+});
+
+test('a held beam is drawn as wide as its look', () => {
+  const { ab, beam } = heldPhaser();
   beam.geo.computeBoundingBox();
   assert.ok(Math.abs(beam.geo.boundingBox!.max.y - ab.width * BEAM_GLOW.phaser) < 1e-3);
-  // One that bounced goes on from there, up and back.
-  s.channelBounce = { angle: radians(1.15 + 2), length: 90, on: null };
-  beam.update(s, 1, 1 / 60);
+});
+
+test('a bounced beam goes on from its corner', () => {
+  const { beam } = bouncedPhaser();
   assert.equal(beam.corner.visible, true);
   assert.deepEqual([beam.corner.position.x, beam.corner.scale.x, beam.corner.material.color.r], [200, beam.muzzle.scale.x, beam.muzzle.material.color.r]);
-  const tip = beam.group.localToWorld(beam.tip.position.clone());
-  assert.ok(Math.hypot(sparks.x - tip.x, sparks.y - tip.y) < 1e-6, 'it sparks where it ends');
   assert.ok(beam.tip.position.distanceTo(new THREE.Vector3(200 + 90 * Math.cos(2), 90 * Math.sin(2), 0)) < 1e-9);
   assert.equal(beam.mat.uniforms.uLen.value, 290);
-  const at = beam.geo.attributes.position, middle = (i: number) => [(at.getX(2 * i) + at.getX(2 * i + 1)) / 2, (at.getY(2 * i) + at.getY(2 * i + 1)) / 2];
+});
+
+test('a bounced beam sparks where it ends', () => {
+  const { beam, at } = bouncedPhaser(), tip = beam.group.localToWorld(beam.tip.position.clone());
+  assert.ok(Math.hypot(at.sparks.x - tip.x, at.sparks.y - tip.y) < 1e-6);
+});
+
+test('a bounced beam turns sharply at its corner, and is as wide after it', () => {
+  const { ab, beam } = bouncedPhaser(), at = beam.geo.attributes.position;
+  const middle = (i: number) => [(at.getX(2 * i) + at.getX(2 * i + 1)) / 2, (at.getY(2 * i) + at.getY(2 * i + 1)) / 2];
   assert.ok(Math.hypot(middle(15)[0] - 200, middle(15)[1]) < 1e-3 && Math.hypot(middle(16)[0] - 200, middle(16)[1]) < 1e-3);
-  assert.ok(Math.abs(Math.hypot(at.getX(33) - at.getX(32), at.getY(33) - at.getY(32)) - 2 * ab.width * BEAM_GLOW.phaser) < 1e-3, 'as wide after the corner');
-  // A tractor beam in the other slot has none, whatever the last beam left.
+  assert.ok(Math.abs(Math.hypot(at.getX(33) - at.getX(32), at.getY(33) - at.getY(32)) - 2 * ab.width * BEAM_GLOW.phaser) < 1e-3);
+});
+
+test('a beam that does no damage has no corner, whatever the last beam left', () => {
+  const { s, ab, beam, draw } = bouncedPhaser();
   s.channel = { ...ab, damagePerSecond: 0 };
-  beam.update(s, 1, 1 / 60);
+  draw();
   assert.equal(beam.corner.visible, false);
-  s.channel = ab;
-  // It goes on to the hull of what it ends on, but turns where the simulation has it bounce.
-  s.channelBounce = { angle: radians(1.15 + 2), length: 90, on: 5 }; s.channelOn = 5;
-  beam.update(s, 1, 1 / 60);
+});
+
+/** The bounced beam ending on a hull 30 beyond where it would. */
+function onAHull() {
+  const one = bouncedPhaser(), { s, draw } = one;
+  s.channelBounce = bounce(5); s.channelOn = 5;
+  draw();
+  return one;
+}
+
+test('a bounced beam goes on to the hull of what it ends on, but turns where the simulation has it bounce', () => {
+  const { beam } = onAHull();
   assert.deepEqual([beam.corner.position.x, beam.mat.uniforms.uLen.value], [200, 320]);
+});
+
+/** The same with the bounce gone, the beam straight again. */
+function straightOnAHull() {
+  const one = onAHull(), { s, draw } = one;
   s.channelBounce = null;
-  beam.update(s, 1, 1 / 60);
-  assert.equal(beam.tip.position.x, 230);
-  // Its end glides after a hull that changes shape, but is on another one at once.
+  draw();
+  return one;
+}
+
+test('a straight beam goes on to the hull of what it ends on', () => assert.equal(straightOnAHull().beam.tip.position.x, 230));
+
+test('a beam\'s end is on another hull at once', () => {
+  const { s, beam, draw } = straightOnAHull();
   s.channelOn = 6;
-  beam.update(s, 1, 1 / 60);
+  draw();
   assert.equal(beam.tip.position.x, 200);
-  further = 10;
-  beam.update(s, 1, 1 / 60);
-  assert.ok(beam.tip.position.x > 200 && beam.tip.position.x < 205);
-  beam.update(s, 1, 1);
+});
+
+test('a beam\'s end glides after a hull that changes shape', () => {
+  const { s, beam, at, draw } = straightOnAHull();
+  s.channelOn = 6;
+  draw();
+  at.further = 10;
+  draw();
+  assert.ok(beam.tip.position.x > 200 && beam.tip.position.x < 205, `${beam.tip.position.x}`);
+  draw(1);
   assert.ok(Math.abs(beam.tip.position.x - 210) < 0.01);
+});
+
+test('a beam that no longer bounces has no corner', () => {
+  const { s, beam, draw } = straightOnAHull();
   s.channelOn = null;
-  beam.update(s, 1, 1 / 60);
+  draw();
   assert.equal(beam.corner.visible, false);
+});
+
+test('a phaser and a tractor beam are drawn each in its own way', () => {
+  const { ab, beam } = heldPhaser();
   const knobs = (look: string) => { beam.setLook({ ...ab, look }); return beam.mat.uniforms.uCore.value; };
   assert.notEqual(knobs('phaser'), knobs('tractor'));
 });

@@ -66,28 +66,42 @@ test('crew reaching zero destroys the ship and ends the match', () => {
   assert.equal(w.winner, 0);
 });
 
-test('ships that die together, or within the end delay of each other, draw, and the match is over only after the delay', () => {
-  /** Destroys player 1's ship at once and player 2's `later` seconds after (null = never), and steps until the match ends. */
-  const end = (later: number | null) => {
-    const w = new World(calm, [ships[0], ships[1]], { seed: 1 });
-    const overs: (number | null)[] = [];
-    w.onEvent = (e) => { if (e.type === 'over') overs.push(e.winner); };
-    w.damageShip(w.ships[0], 999);
-    let took = 0;
-    while (!w.over && took < 10) {
-      if (later !== null && took >= later) w.damageShip(w.ships[1], 999);
-      w.step([]);
-      took += w.dt;
-      if (!w.over) assert.equal(w.winner, null, 'undecided until then');
-    }
-    assert.ok(Math.abs(took - game.match.endDelay) < 0.05, `over after ${took} s`);
-    run(w, 0.1);
-    assert.deepEqual(overs, [w.winner], 'announced once');
-    return w.winner;
-  };
-  assert.equal(end(0), -1, 'in the same step');
-  assert.equal(end(game.match.endDelay - 0.1), -1, 'just within the delay');
-  assert.equal(end(null), 1, 'the other ship lived');
+/** Destroys player 1's ship at once and player 2's `later` seconds after (null = never), and steps until the match ends. */
+function endOfMatch(later: number | null) {
+  const w = new World(calm, [ships[0], ships[1]], { seed: 1 });
+  const announced: (number | null)[] = [], early: (number | null)[] = [];
+  w.onEvent = (e) => { if (e.type === 'over') announced.push(e.winner); };
+  w.damageShip(w.ships[0], 999);
+  let took = 0;
+  while (!w.over && took < 10) {
+    if (later !== null && took >= later) w.damageShip(w.ships[1], 999);
+    w.step([]);
+    took += w.dt;
+    if (!w.over) early.push(w.winner);
+  }
+  run(w, 0.1);
+  return { winner: w.winner, took, early, announced };
+}
+const DRAWS: [string, number | null, number][] = [
+  ['ships that die in the same step draw', 0, -1],
+  ['ships that die within the end delay of each other draw', game.match.endDelay - 0.1, -1],
+  ['a ship that outlives the end delay wins', null, 1],
+];
+for (const [name, later, winner] of DRAWS) test(name, () => assert.equal(endOfMatch(later).winner, winner));
+
+test('a match is over only after the end delay, and undecided until then', () => {
+  for (const [name, later] of DRAWS) {
+    const { took, early } = endOfMatch(later);
+    assert.ok(Math.abs(took - game.match.endDelay) < 0.05, `${name}: over after ${took} s`);
+    assert.ok(early.length && early.every((winner) => winner === null), name);
+  }
+});
+
+test('the end of a match is announced once', () => {
+  for (const [name, later] of DRAWS) {
+    const { winner, announced } = endOfMatch(later);
+    assert.deepEqual(announced, [winner], name);
+  }
 });
 
 /** One step of two ships in each other's sights with these keys down, after `ready` has set them up: `a` as player 1, then as player 2. What `read` says of each. */
@@ -166,27 +180,52 @@ test('a shot let go of bursts in the step it is shot down in, and a pulse turns 
   assert.deepEqual(shards('polite_disagreement', { secondary: true }, 'b'), [count, count], 'turned by an effector');
 });
 
-test('a ship that fires as it cloaks, jumps or dives fires first, from where it was, and one that boosts or shields does so first', () => {
-  const both = (id: string, ready?: (a: Ship, b: Ship, w: World) => void) => bothWays(byId(id), byId('dominion_wedge'), [BOTH, {}], (s, w) => ({ s, w, shot: w.projectiles.find((p) => p.owner === s) }), ready).map((r) => r.a);
-  for (const { s, shot } of both('kharr_raptor')) {
+/** A ship of this kind pressing fire and its other ability in one step, in both orders: what it and its shot are like after. */
+const fireAndUse = (id: string, ready?: (a: Ship, b: Ship, w: World) => void) =>
+  bothWays(byId(id), byId('dominion_wedge'), [BOTH, {}], (s, w) => ({ s, w, shot: w.projectiles.find((p) => p.owner === s) }), ready).map((r) => r.a);
+
+test('a ship that fires as it cloaks fires an ordinary shot first, and stays cloaked', () => {
+  for (const { s, shot } of fireAndUse('kharr_raptor')) {
     assert.ok(s.cloak > 1, 'the cloak stays on');
-    assert.equal(shot!.damage, ability(s.cfg, 'primary', 'projectile').damage, 'an ordinary shot');
+    assert.equal(shot!.damage, ability(s.cfg, 'primary', 'projectile').damage);
   }
-  for (const { s, w, shot } of both('teardrop_probe')) assert.ok(w.arena.distance(s, shot!) > ability(s.cfg, 'secondary', 'blink').distance / 2, 'the shot leaves from before the dive');
-  for (const { s, shot } of both('chrome_raider')) assert.ok(shot && s.spool, 'fires, and starts its jump');
-  for (const { s, w } of both('golden_improbability', (s) => { s.energy = ability(s.cfg, 'primary', 'beam').energyCost + 1; })) {
-    assert.ok(w.events.some((e) => e.type === 'beam') && s.energy < 2, 'with energy for one, the gun');
+});
+
+test('a ship that fires as it dives fires first, from where it was', () => {
+  for (const { s, w, shot } of fireAndUse('teardrop_probe')) assert.ok(w.arena.distance(s, shot!) > ability(s.cfg, 'secondary', 'blink').distance / 2);
+});
+
+test('a ship that fires as it jumps fires, and starts its jump', () => {
+  for (const { s, shot } of fireAndUse('chrome_raider')) assert.ok(shot && s.spool);
+});
+
+test('a ship with energy for its gun or its other ability alone fires the gun', () => {
+  for (const { s, w } of fireAndUse('golden_improbability', (s) => { s.energy = ability(s.cfg, 'primary', 'beam').energyCost + 1; })) {
+    assert.ok(w.events.some((e) => e.type === 'beam') && s.energy < 2);
   }
-  for (const { s } of both('tomb_scythe')) assert.ok(s.shield > 0);
-  for (const { s, w } of both('kharr_raptor', (s) => { s.cloak = 3; })) {
-    assert.ok(s.cloak > 3 && w.events.some((e) => e.type === 'decloak'), 'one that fires from its cloak puts on a new one');
+});
+
+test('a ship that fires as it shields gets its shield up', () => {
+  for (const { s } of fireAndUse('tomb_scythe')) assert.ok(s.shield > 0);
+});
+
+test('a ship that fires from its cloak puts on a new one', () => {
+  for (const { s, w } of fireAndUse('kharr_raptor', (s) => { s.cloak = 3; })) {
+    assert.ok(s.cloak > 3 && w.events.some((e) => e.type === 'decloak'));
   }
-  // Destroyed or shut down as it fires, it does not get to the other one, nor pay for it.
+});
+
+test('a ship destroyed as it fires does not get to its other ability, nor pay for it', () => {
   const raptor = bothWays(byId('kharr_raptor'), byId('mire_leech'), [BOTH, FIRE], (s, w) => ({ alive: s.alive, spent: Math.round(s.cfg.energy.max - s.energy), cloaks: w.events.filter((e) => e.type === 'cloak').length }), (a) => { a.crew = 1; });
   assert.deepEqual(raptor.map((r) => r.a), same({ alive: false, spent: ability(byId('kharr_raptor'), 'primary', 'projectile').energyCost, cloaks: 0 }));
-  // With energy for the gun alone, the player is told so once.
+});
+
+test('a ship with energy for its gun alone is told once that it can\'t use the other', () => {
   const told = bothWays(byId('kharr_raptor'), byId('dominion_wedge'), [BOTH, {}], (_, w) => w.events.filter((e) => e.type === 'refused').length, (a) => { a.energy = ability(a.cfg, 'primary', 'projectile').energyCost + 1; });
   assert.deepEqual(told.map((r) => r.a), [1, 1]);
+});
+
+test('a ship shut down as it fires does not start its jump', () => {
   const raider = bothWays(byId('chrome_raider'), byId('hex_bloom'), [BOTH, { secondary: true }], (s, w) => ({ stopped: s.status.shutdown > 0, spool: s.spool, shots: w.projectiles.length }), (a, b) => { b.x = a.x + (b.x > a.x ? 150 : -150); });
   for (const { a } of raider) assert.ok(a.stopped && !a.spool && a.shots > 0, JSON.stringify(a));
 });
@@ -520,18 +559,22 @@ test('hitting the central body hurts by the speed, with a moment\'s grace before
   assert.equal(crash(35), minDamage, 'a slow one');
 });
 
-test('thrust passes top speed only inside the slingshot zone', () => {
-  const zone = config.centralBody.slingshot!;
-  assert.ok(zone.radiusMultiplier > 0 && zone.maxSpeedMultiplier > 1, 'game.json turns the slingshot on');
-  const noGravity = { ...calm, physics: { ...calm.physics, gravitationalConstant: 0 }, match: { ...calm.match, startOrbiting: false } };
-  // Outside the zone, thrust stops at top speed.
+const zone = config.centralBody.slingshot!;
+const noGravity = { ...calm, physics: { ...calm.physics, gravitationalConstant: 0 }, match: { ...calm.match, startOrbiting: false } };
+
+test('game.json turns the slingshot on', () => assert.ok(zone.radiusMultiplier > 0 && zone.maxSpeedMultiplier > 1));
+
+test('outside the slingshot zone, thrust stops at top speed', () => {
   const far = new World(noGravity, [byId('zealot_lantern')], { seed: 1 });
   const f = far.ships[0];
   f.x = far.centralBody.x + 1000; f.y = far.centralBody.y; f.vx = f.vy = 0; f.angle = radians(Math.PI / 2);
   let farTop = 0;
   for (let i = 0; i < 3 / far.dt; i++) { far.step([{ thrust: true }]); farTop = Math.max(farTop, Math.hypot(f.vx, f.vy)); }
   assert.ok(farTop <= f.cfg.maxSpeed + 1e-6, `outside: ${farTop} > ${f.cfg.maxSpeed}`);
-  // Inside it, thrust keeps pushing: burn straight across the zone past the planet.
+});
+
+test('inside the slingshot zone, thrust passes top speed, up to the zone\'s cap', () => {
+  // Burn straight across the zone past the planet.
   const w = new World(noGravity, [byId('zealot_lantern')], { seed: 1 });
   const s = w.ships[0];
   const x = w.centralBody.r + s.r + 10, edge = w.centralBody.r * zone.radiusMultiplier;
@@ -545,10 +588,12 @@ test('thrust passes top speed only inside the slingshot zone', () => {
   }
   assert.ok(top > s.cfg.maxSpeed * 1.2, `inside the zone thrust reached only ${top}`);
   assert.ok(top <= s.cfg.maxSpeed * zone.maxSpeedMultiplier + 1e-6);
-  // The cap rises in a straight line from 1x at the zone's edge to the full multiplier at the surface.
+});
+
+test('the slingshot\'s cap on speed rises in a straight line from the zone\'s edge to the surface', () => {
+  const w = new World(noGravity, [byId('zealot_lantern')], { seed: 1 });
   const at = (radii: number) => w.slingshotMultiplier('maxSpeedMultiplier', w.centralBody.r * radii);
-  assert.equal(at(zone.radiusMultiplier), 1);
-  assert.equal(at(zone.radiusMultiplier + 1), 1);
+  assert.deepEqual([at(zone.radiusMultiplier), at(zone.radiusMultiplier + 1)], [1, 1], 'none from the edge out');
   assert.ok(Math.abs(at(1) - zone.maxSpeedMultiplier) < 1e-9);
   assert.ok(Math.abs(at((zone.radiusMultiplier + 1) / 2) - (1 + zone.maxSpeedMultiplier) / 2) < 1e-9);
 });

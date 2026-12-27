@@ -47,20 +47,29 @@ test('the point-of-view gun swaps the target\'s left and right', () => {
   assert.ok(t.angle > a1, 'back to normal');
 });
 
-test('a shutdown field leaves the enemy drifting with no controls', () => {
+/** An enemy just caught in a shutdown field. */
+function caughtInAField() {
   const { w, s, t } = duel('hex_bloom', 'talon_interceptor');
   w.step([{ secondary: true }, {}]);
   assert.ok(t.status.shutdown > 0);
-  const e = t.energy;
+  return { w, s, t };
+}
+
+test('a shutdown field leaves the enemy drifting with no controls', () => {
+  const { w, t } = caughtInAField(), e = t.energy;
   w.step([{}, { thrust: true, left: true, primary: true }]);
   assert.ok(t.vx <= 0, 'no thrust (only the planet pulling)');
   assert.equal(t.angle, 0);
   assert.equal(w.projectiles.length, 0);
   assert.ok(t.energy >= e);
+});
+
+test('a shutdown ends, and the ship\'s systems come back up', () => {
+  const { w, s, t } = caughtInAField();
   run(w, ability(s.cfg, 'secondary', 'area').status!.duration);
   const v0 = t.vx;
   w.step([{}, { thrust: true }]);
-  assert.ok(t.vx > v0 + 1, 'systems back up');
+  assert.ok(t.vx > v0 + 1);
 });
 
 test('the effector turns enemy missiles and drones on their owner', () => {
@@ -301,26 +310,38 @@ function shutDownWhile(cfg: ShipConfig, slot: 'primary' | 'secondary') {
   return { ...d, shutdown: () => { d.w.useAbility(d.s, 'secondary'); assert.ok(d.t.status.shutdown > 0); } };
 }
 
-test('a shutdown cuts short whatever the ship was charging, sweeping, spooling or holding', () => {
-  const cases = [['veiled_crescent', 'primary', 'charging'], ['umbral_weaver', 'primary', 'sweep'], ['chrome_raider', 'secondary', 'spool'],
-    ['dominion_wedge', 'secondary', 'channel'], ['red_marlin', 'primary', 'holdCharge']] as const;
-  for (const [id, slot, what] of cases) {
+const CUT_SHORT = [['veiled_crescent', 'primary', 'charging', 'a charge'], ['umbral_weaver', 'primary', 'sweep', 'a sweep'], ['chrome_raider', 'secondary', 'spool', 'a jump spooling up'],
+  ['dominion_wedge', 'secondary', 'channel', 'a held ability'], ['red_marlin', 'primary', 'holdCharge', 'a held charge']] as const;
+for (const [id, slot, what, doing] of CUT_SHORT) {
+  /** A ship shut down as it was using its ability, and what it then finishes. */
+  const shutDown = () => {
     const { w, s, t, shutdown } = shutDownWhile(byId(id), slot);
     assert.ok(t[what], `${id} is using it`);
     shutdown();
-    if (what !== 'holdCharge') assert.equal(t[what], null, `${id} ${what}, at once`); // a held charge drains away on the next step
-    assert.equal(t.tractorTarget, null);
     let done = 0;
     w.onEvent = (e: SimEvent) => { if (e.type === 'beam' || e.type === 'blink' || e.type === 'ability') done++; };
-    w.step([{}, {}]);
-    assert.equal(t[what], null, `${id} ${what}`);
-    run(w, ability(s.cfg, 'secondary', 'area').status!.duration + 1);
-    assert.equal(done, 0, `${id} does not finish it afterwards`);
-    assert.equal(w.projectiles.length, 0, id);
-  }
-});
+    return { w, s, t, finished: () => done };
+  };
 
-test('a pulse pushes ships, enemy drones, rocks and kinetic shots away, wipes out energy shots and spares its own side', () => {
+  test(`a shutdown cuts short ${doing}`, () => {
+    const { w, t } = shutDown();
+    if (what !== 'holdCharge') assert.equal(t[what], null, 'at once'); // a held charge drains away on the next step
+    assert.equal(t.tractorTarget, null);
+    w.step([{}, {}]);
+    assert.equal(t[what], null);
+  });
+
+  test(`${doing} cut short by a shutdown is not finished afterwards`, () => {
+    const { w, s, finished } = shutDown();
+    w.step([{}, {}]);
+    run(w, ability(s.cfg, 'secondary', 'area').status!.duration + 1);
+    assert.equal(finished(), 0);
+    assert.equal(w.projectiles.length, 0);
+  });
+}
+
+/** A pulse just set off among an enemy ship, both sides' drones and shots, a rock in reach and one out of it. */
+function pulsed() {
   const carrier = { ...byId('concord_explorer'), primary: byId('hive_kraken').secondary }; // with drones of its own
   const { w, s, t } = duel('concord_explorer', 'bastion_carrier', { aCfg: carrier, rules: weightless });
   const ab = ability(s.cfg, 'secondary', 'area');
@@ -339,16 +360,35 @@ test('a pulse pushes ships, enemy drones, rocks and kinetic shots away, wipes ou
   const rock = w.spawnAsteroid({ x: s.x, y: s.y - 120, vx: 0, vy: 0, r: 20 });
   const farRock = w.spawnAsteroid({ x: s.x, y: s.y - ab.radius - 25, vx: 0, vy: 0, r: 20 });
   assert.ok(w.useAbility(s, 'secondary'));
-  const v = (e: { vx: number; vy: number }) => [Math.round(e.vx) + 0, Math.round(e.vy) + 0];
-  assert.deepEqual(v(t), [ab.push, 0]);
-  assert.deepEqual(v(enemyDrone), [0, ab.push]);
-  assert.deepEqual(v(rock), [0, -ab.push / 2], 'rocks half as hard');
-  assert.deepEqual(v(kinetic), [-ab.push, 0]);
-  assert.ok(kinetic.alive);
-  assert.equal(energy.alive, false);
-  assert.deepEqual([v(ownDrone), v(own), ownEnergy.alive], [[0, 0], [0, 0], true]);
-  assert.deepEqual(v(farRock), [0, 0], 'out of reach');
+  return { ab, t, enemyDrone, ownDrone, kinetic, energy, own, ownEnergy, rock, farRock };
+}
+const velocity = (e: { vx: number; vy: number }) => [Math.round(e.vx) + 0, Math.round(e.vy) + 0];
+
+test('a pulse pushes enemy ships and drones away', () => {
+  const { ab, t, enemyDrone } = pulsed();
+  assert.deepEqual(velocity(t), [ab.push, 0]);
+  assert.deepEqual(velocity(enemyDrone), [0, ab.push]);
 });
+
+test('a pulse pushes rocks away, half as hard', () => {
+  const { ab, rock } = pulsed();
+  assert.deepEqual(velocity(rock), [0, -ab.push / 2]);
+});
+
+test('a pulse pushes kinetic shots away', () => {
+  const { ab, kinetic } = pulsed();
+  assert.deepEqual(velocity(kinetic), [-ab.push, 0]);
+  assert.ok(kinetic.alive);
+});
+
+test('a pulse wipes out energy shots', () => assert.equal(pulsed().energy.alive, false));
+
+test('a pulse spares its own side\'s drones and shots', () => {
+  const { ownDrone, own, ownEnergy } = pulsed();
+  assert.deepEqual([velocity(ownDrone), velocity(own), ownEnergy.alive], [[0, 0], [0, 0], true]);
+});
+
+test('a pulse does not reach a rock beyond its radius', () => assert.deepEqual(velocity(pulsed().farRock), [0, 0]));
 
 test('a flak cloud hits a rock once however long it stays', () => {
   const { w, flak } = flakVolley(1500);

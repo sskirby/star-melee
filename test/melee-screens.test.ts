@@ -31,39 +31,106 @@ const ready = (r: Pick<Room, 'settle'>, who: { online: FakeGame['online'] }[]) =
 const columns = (p: BareGame) => p.all('data-player="').filter((h) => h.startsWith('<section')).map(words);
 const boxes = (p: BareGame) => words(p.html('id="hud"'));
 
-test('the host\'s menu has a column for each player, budgets for all, and buttons for the seats that are open', async () => {
-  const { p, r } = await melee(2, 0), { game } = p;
+/** The host's menu of a melee that one guest has joined. */
+const hostMenu = () => melee(2, 0);
+/** The same once the host has added a computer. */
+async function withComputer() {
+  const m = await hostMenu();
+  m.p.game.online!.melee!.addComputer();
+  return m;
+}
+const assertStarts = (text: string, start: string) => assert.ok(text.startsWith(start), `not "${start}..." but: ${text}`);
+
+test('the host\'s menu has a column for each player', async () => {
+  const { p } = await hostMenu();
   assert.equal(columns(p).length, 2);
-  assert.match(columns(p)[0], /^Player 1 \(you\)/);
-  assert.match(columns(p)[1], /^BoChoosing/);
-  assert.match(p.text('open-seats'), /2 open seats.*TEST/);
-  assert.deepEqual(p.buttons('open-seats').slice(-1), ['Add computer']);
-  game.online!.melee!.addComputer();
-  assert.match(columns(p)[2], /^Computer 3EasyNormalHard✕/);
-  assert.match(p.text('open-seats'), /1 open seat/);
-  assert.equal(p.all('title="Bigger budget"').length, 3);
-  assert.equal(p.all('title="Draw ').length, 2, 'new teams for the host and the computer only');
-  game.online!.melee!.addComputer();
-  assert.equal(p.shows('open-seats'), false);
-  game.setSkill(2, 'hard');
-  r.settle();
-  assert.equal(r.guest.crowd[2].skill, 'hard');
-  assert.match(p.text('announcer'), /Computer 3: .*skill Hard/);
+  assertStarts(columns(p)[0], 'Player 1 (you)');
+  assertStarts(columns(p)[1], 'BoChoosing');
 });
 
-test('a guest\'s menu: their own team and the mode are theirs to change, and the host\'s switches are off', async () => {
-  const { p, r } = await melee(3, 2);
-  assert.match(columns(p)[2], /^Player 3 \(you\)/);
-  assert.match(columns(p)[0], /^AnaHost, choosing/);
+test('the host\'s menu counts the open seats and gives the room code for them', async () => {
+  const { p } = await hostMenu();
+  p.assertSays('open-seats', '2 open seats', 'TEST');
+});
+
+test('the host\'s menu offers to add a computer to an open seat', async () => {
+  const { p } = await hostMenu();
+  assert.deepEqual(p.buttons('open-seats').slice(-1), ['Add computer']);
+});
+
+test('a computer that the host adds takes a column of its own and one of the open seats', async () => {
+  const { p } = await withComputer();
+  assertStarts(columns(p)[2], 'Computer 3EasyNormalHard✕');
+  p.assertSays('open-seats', '1 open seat');
+});
+
+test('the host can change every budget', async () => {
+  const { p } = await withComputer();
+  assert.equal(p.all('title="Bigger budget"').length, 3);
+});
+
+test('the host can draw new teams for their own seat and the computer\'s, not for a guest\'s', async () => {
+  const { p } = await withComputer();
+  assert.equal(p.all('title="Draw ').length, 2);
+});
+
+test('a melee with every seat taken has no open seats to show', async () => {
+  const { p } = await withComputer();
+  p.game.online!.melee!.addComputer();
+  assert.equal(p.shows('open-seats'), false);
+});
+
+/** The host's menu with two computers, the first of them set to hard. */
+async function hardComputer() {
+  const m = await withComputer();
+  m.p.game.online!.melee!.addComputer();
+  m.p.game.setSkill(2, 'hard');
+  m.r.settle();
+  return m;
+}
+
+test('the skill that the host gives a computer reaches the guest', async () => {
+  const { r } = await hardComputer();
+  assert.equal(r.guest.crowd[2].skill, 'hard');
+});
+
+test('a screen reader hears how well a computer flies', async () => {
+  const { p } = await hardComputer();
+  p.assertSays('announcer', 'Computer 3: ', 'skill Hard');
+});
+
+/** The menu of the third player in a melee, a guest. */
+const guestMenu = () => melee(3, 2);
+
+test('a guest\'s own column is marked, and the host\'s says that they are choosing', async () => {
+  const { p } = await guestMenu();
+  assertStarts(columns(p)[2], 'Player 3 (you)');
+  assertStarts(columns(p)[0], 'AnaHost, choosing');
+});
+
+test('a guest can change no budget, and draw only their own team', async () => {
+  const { p } = await guestMenu();
   assert.equal(p.all('title="Bigger budget"').length, 0);
   assert.equal(p.all('title="Draw ').length, 1);
-  assert.doesNotMatch(p.html('id="mode-tabs"'), /disabled=""/);
+});
+
+test('a guest can change the mode, but not the host\'s switches', async () => {
+  const { p } = await guestMenu();
+  assert.ok(!p.html('id="mode-tabs"').includes('disabled=""'), p.html('id="mode-tabs"'));
   assert.match(p.html('id="hazard-level"'), /disabled=""[^>]*>High/);
-  assert.match(p.text('open-seats'), /1 open seat.*TEST/);
+});
+
+test('a guest sees the open seat and the room code, with no button to fill it', async () => {
+  const { p } = await guestMenu();
+  p.assertSays('open-seats', '1 open seat', 'TEST');
   assert.deepEqual(p.buttons('open-seats'), []);
+});
+
+test('a screen reader hears who is ready and who is still choosing', async () => {
+  const { p, r } = await guestMenu();
   ready(r, [r.guest]);
-  assert.match(p.text('announcer'), /Bo: 60 points, .*ready\./);
-  assert.match(p.text('announcer'), /Ana: choosing\./);
+  p.assertSays('announcer', 'Bo: 60 points, ', 'ready.');
+  p.assertSays('announcer', 'Ana: choosing.');
 });
 
 for (const [at, name] of [[0, 'the host'], [2, 'the third player']] as const) test(`in the fight ${name}'s own box is first, with their keys, and the others are beside it with their ships still to come`, async () => {
@@ -82,7 +149,7 @@ for (const [at, name] of [[0, 'the host'], [2, 'the third player']] as const) te
 test('a spectator of a melee sees everyone\'s box, two on each side, and that they get the next free seat', async () => {
   const { p, r, everyone } = await melee(5, 4);
   assert.equal(p.game.online!.me, SPECTATOR);
-  assert.match(p.text('menu'), /You're watching this game\. You play as soon as there is a free seat\./);
+  p.assertSays('menu', 'You\'re watching this game. You play as soon as there is a free seat.');
   ready(r, everyone.slice(0, 4));
   r.run(20);
   assert.match(boxes(p), /Ana.*Bo.*Cy.*Di/);
@@ -115,18 +182,33 @@ test('everyone sees for whom the computer flies, until they are back', async () 
   assert.doesNotMatch(boxes(p), /\(CPU\)/);
 });
 
-test('a melee paused by one of them says by whom, and that any of them can resume', async () => {
+/** A melee that the second player has paused, as the third sees it. */
+async function pausedByBo() {
   const { p, r, everyone } = await melee(3, 2);
   ready(r, everyone);
   r.run(20);
   r.guest.togglePause();
   r.run(20);
-  assert.match(p.text('pause'), /Bo paused the game\. Any player can resume\./);
+  return { p, r };
+}
+
+test('a melee paused by one of them says by whom, and that any of them can resume', async () => {
+  const { p } = await pausedByBo();
+  p.assertSays('pause', 'Bo paused the game. Any player can resume.');
+});
+
+test('a player can read How to play while a melee is paused', async () => {
+  const { p } = await pausedByBo();
   p.game.openSidePage('howToPlay');
   assert.deepEqual([p.shows('how-to-play'), p.shows('pause')], [true, false]);
+});
+
+test('a fight that another player resumes goes on for who reads How to play, too', async () => {
+  const { p, r } = await pausedByBo();
+  p.game.openSidePage('howToPlay');
   r.guest.togglePause();
   r.run(20);
-  assert.deepEqual([!!p.game.sidePage, p.shows('pause')], [false, false], 'the fight goes on for those who read, too');
+  assert.deepEqual([!!p.game.sidePage, p.shows('pause')], [false, false]);
 });
 
 /** Everything of these players is lost, and the melee ends. */
@@ -140,38 +222,75 @@ function lose(r: { host: { world: FakeGame['world'] }; run(n: number): void }, p
   for (let i = 0; i < 2000 && p.game.state !== 'over'; i++) r.run(1);
 }
 
-test('the result says who won with what, lists every team, and tells who wants a rematch', async () => {
+/** A melee that the host, Ana, has just won, as the third player sees it. */
+async function anaWon() {
   const { p, r, everyone } = await melee(3, 2);
   ready(r, everyone);
   r.run(20);
   lose(r, p, [1, 2]);
-  const over = p.text('over');
-  assert.match(over, /^Ana wins!/);
-  assert.match(over, /left/);
+  return { p, r };
+}
+
+test('the result of a melee says who won, and with what left', async () => {
+  const { p } = await anaWon(), over = p.text('over');
+  assertStarts(over, 'Ana wins!');
+  assert.ok(over.includes('left'), over);
+});
+
+test('the result of a melee lists every team, and marks those that are out', async () => {
+  const { p } = await anaWon();
   assert.equal(p.html('id="over"').match(/class="[^"]*\bside\b/g)!.length, 3);
   assert.equal([...p.html('id="over"').matchAll(/<li[^>]*\blost\b/g)].length >= 2, true);
-  assert.match(over, /Rematch with the same teams.*Change teams/);
-  ready(r, [r.host, r.guest]);
-  assert.match(p.text('over'), /Ana and Bo want a rematch\./);
+});
+
+test('the result of a melee offers a rematch with the same teams, or to change them', async () => {
+  const { p } = await anaWon();
+  p.assertSays('over', 'Rematch with the same teams', 'Change teams');
+});
+
+/** The same once the host and the second player have asked for a rematch. */
+async function twoWantRematch() {
+  const m = await anaWon();
+  ready(m.r, [m.r.host, m.r.guest]);
+  return m;
+}
+
+test('the result of a melee tells who wants a rematch', async () => {
+  const { p } = await twoWantRematch();
+  p.assertSays('over', 'Ana and Bo want a rematch.');
+});
+
+test('the rematch of a melee starts once the last player wants it too', async () => {
+  const { p, r } = await twoWantRematch();
   p.game.startMatch();
   r.settle();
   assert.equal(p.game.state, 'playing');
 });
 
-test('who waits for a rematch is told for whom, and that the teams have changed', async () => {
+/** A melee that the host has won, and asked for a rematch of. */
+async function hostWaits() {
   const { p, r, everyone } = await melee(3, 0);
   ready(r, everyone);
   r.run(20);
   lose(r, p, [1, 2]);
-  assert.match(p.text('over'), /^You win!/);
+  assertStarts(p.text('over'), 'You win!');
   p.game.startMatch();
   r.settle();
-  assert.match(p.text('over'), /Waiting for Bo and Cy\.\.\./);
+  return { p, r };
+}
+
+test('who waits for a rematch is told for whom', async () => {
+  const { p } = await hostWaits();
+  p.assertSays('over', 'Waiting for Bo and Cy...');
+});
+
+test('who waits for a rematch is told that the teams have changed', async () => {
+  const { p, r } = await hostWaits();
   const guest = r.guest, team = String(guest.crowd[1].team);
   guest.showMenu();
   for (let i = 0; i < 20 && String(guest.crowd[1].team) === team; i++) guest.reroll(1); // (a draw may be the same ships again)
   r.settle();
-  assert.match(p.text('over'), /have changed for the next match.*To the picker/);
+  p.assertSays('over', 'have changed for the next match', 'To the picker');
 });
 
 test('a winner whose last ship goes down in the same moment, with more to come, wins with those', async () => {
@@ -189,10 +308,10 @@ test('a winner whose last ship goes down in the same moment, with more to come, 
 
 test('a host with someone watching a duel hears of the melee, until they pick it', async () => {
   const { p, r } = await melee(3, 0);
-  assert.doesNotMatch(p.text('menu-bar'), /Someone is watching/);
+  p.assertNeverSays('menu-bar', 'Someone is watching');
   p.game.setMode('duel');
   r.settle();
-  assert.match(p.text('menu-bar'), /Someone is watching\. In a Melee, up to four can play at once\./);
+  p.assertSays('menu-bar', 'Someone is watching. In a Melee, up to four can play at once.');
 });
 
 test('a guest still reading the result sees it as it was, though the host has changed the room or gone back to duels', async () => {
@@ -225,31 +344,33 @@ test('the host, reading the result, is not told that the wrong player changed th
   third.setMode('duel');
   r.settle();
   assert.deepEqual([p.game.state, p.game.mode], ['over', 'duel']);
-  assert.match(p.text('over'), /Another player has changed the next match\./);
-  assert.doesNotMatch(p.text('over'), /Bo is back in the picker/);
+  p.assertSays('over', 'Another player has changed the next match.');
+  p.assertNeverSays('over', 'Bo is back in the picker');
   r.guest.showMenu();
   r.settle();
-  assert.match(p.text('over'), /Bo is back in the picker, and has changed/);
+  p.assertSays('over', 'Bo is back in the picker, and has changed');
 });
 
-test('a fight that stands still says whom the host waits for, and by touch a guest can leave it', async () => {
+test('a fight that stands still says whom the host waits for', async () => {
   const { p, r, everyone } = await melee(3, 0);
   ready(r, everyone);
   r.run(20);
   r.guestLink.drop();
   r.watchers[0].tick = () => {};
   for (let i = 0; i < 600 && !p.game.online!.longStalled; i++) r.run(1);
-  assert.match(p.text('net-wait'), /^Waiting for Cy\.\.\.$/);
+  assert.equal(p.text('net-wait'), 'Waiting for Cy...');
+});
 
-  const q = await melee(3, 2);
-  ready(q.r, q.everyone);
-  q.r.run(20);
-  (q.r.host as FakeGame).tick = () => {};
-  q.r.run(200);
-  q.p.game.touchUi = true;
-  q.p.game.render();
-  assert.match(q.p.text('net-wait'), /^Waiting for Ana\.\.\./);
-  assert.ok(q.p.shows('btn-wait-leave'));
+test('by touch a guest can leave a fight that stands still', async () => {
+  const { p, r, everyone } = await melee(3, 2);
+  ready(r, everyone);
+  r.run(20);
+  (r.host as FakeGame).tick = () => {};
+  r.run(200);
+  p.game.touchUi = true;
+  p.game.render();
+  assertStarts(p.text('net-wait'), 'Waiting for Ana...');
+  assert.ok(p.shows('btn-wait-leave'));
 });
 
 test('while the host looks elsewhere, a player is told so and can\'t resume', async () => {
@@ -258,7 +379,7 @@ test('while the host looks elsewhere, a player is told so and can\'t resume', as
   r.run(20);
   (r.host as FakeGame).hide();
   r.run(20);
-  assert.match(p.text('pause'), /Ana switched away\. You can go on once they are back\./);
+  p.assertSays('pause', 'Ana switched away. You can go on once they are back.');
   assert.match(p.html('id="btn-resume"'), /disabled=""/);
 });
 
@@ -266,8 +387,8 @@ test('once the room code no longer works, the host\'s menu does not offer it', a
   const { p, r } = await melee(3, 0);
   r.hostLink.broker = 'gone';
   p.game.render();
-  assert.match(p.text('open-seats'), /Your room code has stopped working: host again to let others in/);
-  assert.doesNotMatch(p.text('open-seats'), /TEST|Copy link/);
+  p.assertSays('open-seats', 'Your room code has stopped working: host again to let others in');
+  p.assertNeverSays('open-seats', 'TEST', 'Copy link');
   assert.doesNotMatch(p.text('net-info'), /TEST/);
   p.game.lobby.brokerChanged(r.hostLink as unknown as NetLink, 'gone');
   assert.match(p.text('toast'), /nobody else can join/);

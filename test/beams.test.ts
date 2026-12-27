@@ -692,35 +692,48 @@ test('a tractor beam reaches as far as its range and tugs its own ship back just
   }
 });
 
-test('a klaw\'s line tugs both ships alike, and snaps when either dies', () => {
-  const hooked = () => {
-    const d = duel('scrap_krusha', 'zealot_lantern', { rules: weightless });
-    d.t.x = 300;
-    d.w.step([{ secondary: true }]);
-    for (let i = 0; i < 1 / d.w.dt && !d.s.tether; i++) d.w.step([{}]);
-    assert.equal(d.s.tether?.target, d.t);
-    return d;
-  };
-  const { w, s, t } = hooked();
+/** Two ships that a klaw's line has just joined. */
+const onTheLine = () => {
+  const d = duel('scrap_krusha', 'zealot_lantern', { rules: weightless });
+  d.t.x = 300;
+  d.w.step([{ secondary: true }]);
+  for (let i = 0; i < 1 / d.w.dt && !d.s.tether; i++) d.w.step([{}]);
+  assert.equal(d.s.tether?.target, d.t);
+  return d;
+};
+/** The same, stretched and then left a moment, with where their middle and momentum were as it was stretched. */
+const stretchedLine = () => {
+  const d = onTheLine(), { w, s, t } = d;
   const momentum = () => s.vx * s.mass + t.vx * t.mass;
   const middle = () => (s.x * s.mass + t.x * t.mass) / (s.mass + t.mass);
   const before = momentum(); // the claw's own push
-  const drift = before / (s.mass + t.mass);
-  t.x += 40; // stretched
+  t.x += 40;
   const stretched = middle(), since = w.time;
   run(w, 0.3);
-  assert.ok(w.arena.distance(s, t) < s.tether!.length + 5, 'eased back to the line\'s length');
-  assert.ok(Math.abs(middle() - stretched - drift * (w.time - since)) < 1e-6, 'the lighter ship moved further, so their middle flew on undisturbed');
-  assert.ok(s.vx > 20 && t.vx < -20, `reeled together (${s.vx}, ${t.vx})`);
-  assert.ok(Math.abs(momentum() - before) < 1e-6, 'equal and opposite');
+  return { ...d, momentum, middle, before, stretched, since };
+};
 
-  for (const dies of ['s', 't'] as const) {
-    const d = hooked();
+test('a stretched klaw\'s line eases back to its length, reeling both ships together', () => {
+  const { w, s, t } = stretchedLine();
+  assert.ok(w.arena.distance(s, t) < s.tether!.length + 5);
+  assert.ok(s.vx > 20 && t.vx < -20, `(${s.vx}, ${t.vx})`);
+});
+
+test('a klaw\'s line tugs both ships equally, so that the lighter one moves further', () => {
+  const { w, s, t, momentum, middle, before, stretched, since } = stretchedLine();
+  const drift = before / (s.mass + t.mass);
+  assert.ok(Math.abs(middle() - stretched - drift * (w.time - since)) < 1e-6, 'their middle flew on undisturbed');
+  assert.ok(Math.abs(momentum() - before) < 1e-6, 'equal and opposite');
+});
+
+for (const [dies, who] of [['s', 'its owner'], ['t', 'its target']] as const) {
+  test(`a klaw's line snaps when ${who} dies`, () => {
+    const d = onTheLine();
     d.w.damageShip(d[dies], 999);
     d.w.step([{}]);
-    assert.equal(d.s.tether, null, dies === 's' ? 'its owner died' : 'its target died');
-  }
-});
+    assert.equal(d.s.tether, null);
+  });
+}
 
 test('a holo-field dodges beams by its chance', () => {
   for (const evadeChance of [0, 1]) {

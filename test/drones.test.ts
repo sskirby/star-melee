@@ -171,7 +171,8 @@ test('a boarder whose time runs out while latched on lets go, so the planet can 
   assert.equal(d.alive, false);
 });
 
-test('boarders leave a ship that blows up, and fly home', () => {
+/** Boarders that had all latched on to an enemy, a step after it blew up. */
+function boardersOffAWreck() {
   const { w, s, t } = duel('ravager_hulk', 'dominion_wedge');
   const ab = ability(s.cfg, 'secondary', 'summon');
   t.x = 400;
@@ -180,12 +181,25 @@ test('boarders leave a ship that blows up, and fly home', () => {
   assert.ok(w.drones.length === ab.count && w.drones.every((d) => d.attached === t));
   w.damageShip(t, 999);
   hold(w, w.dt, [{}], s, t);
+  return { w, s, t, ab };
+}
+
+test('boarders leave a ship that blows up, clear of its wreck, and head home', () => {
+  const { w, t, ab } = boardersOffAWreck();
   assert.equal(w.drones.length, ab.count);
-  for (const d of w.drones) assert.ok(d.returning && !d.attached && !w.arena.touching(d, t), 'clear of the wreck');
-  assert.equal(TeamMatch.resultOf(w).crew[0], s.cfg.crew, 'they count for the next duel before they are back');
+  for (const d of w.drones) assert.ok(d.returning && !d.attached && !w.arena.touching(d, t));
+});
+
+test('boarders on their way home already count for the next duel', () => {
+  const { w, s } = boardersOffAWreck();
+  assert.equal(TeamMatch.resultOf(w).crew[0], s.cfg.crew);
+});
+
+test('boarders from a wreck all get home', () => {
+  const { w, s, t } = boardersOffAWreck();
   hold(w, 4, [{}], s, t);
   assert.equal(w.drones.length, 0);
-  assert.equal(s.crew, s.cfg.crew, 'everyone came home');
+  assert.equal(s.crew, s.cfg.crew);
 });
 
 test('boarders that did not come off the ship add no crew to it when they come home', () => {
@@ -538,13 +552,28 @@ test('a hull has room for only so many limpets, and a shield throws them off', (
   assert.deepEqual([shielded.t.limpets, shielded.w.drones.length], [undefined, 0]);
 });
 
-test('limpets keep their place on a hull that turns, and are in a saved world and its fingerprint', () => {
-  const { w, t } = clamp(1, (s) => { s.angle = radians(Math.PI / 2); }); // hit in its right side, seen from its nose up
-  const [on] = t.limpets!;
-  assert.ok(Math.abs(on.x) < 5 && on.y > t.r / 2, `${on.x}, ${on.y}`);
+/** A ship with a limpet in its right side, seen from its nose up. */
+const limpeted = () => clamp(1, (s) => { s.angle = radians(Math.PI / 2); });
+/** A copy of that world, loaded from a save of it. */
+function savedAndLoaded() {
+  const one = limpeted(), { w } = one;
   const copy = new World(weightless, w.ships.map((s) => s.cfg), { seed: 2 });
   loadWorld(copy, JSON.parse(JSON.stringify(saveWorld(w))));
+  return { ...one, copy };
+}
+
+test('limpets keep their place on a hull that turns', () => {
+  const [on] = limpeted().t.limpets!;
+  assert.ok(Math.abs(on.x) < 5 && on.y > limpeted().t.r / 2, `${on.x}, ${on.y}`);
+});
+
+test('limpets are in a saved world', () => {
+  const { t, copy } = savedAndLoaded();
   assert.deepEqual(copy.ships[1].limpets, t.limpets);
+});
+
+test('limpets are in a world\'s fingerprint', () => {
+  const { w, copy } = savedAndLoaded();
   assert.equal(hashWorld(copy), hashWorld(w));
   copy.ships[1].limpets = [];
   assert.notEqual(hashWorld(copy), hashWorld(w));

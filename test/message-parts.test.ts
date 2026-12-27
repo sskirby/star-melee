@@ -18,17 +18,20 @@ const bytes = (m: unknown) => new TextEncoder().encode(JSON.stringify(m)).byteLe
 const joinAll = (parts: unknown[], joiner = new PartJoiner()) => parts.map((p) => joiner.take(wire(p))).filter((m) => m !== undefined);
 const part = (s: unknown, last: unknown = false) => ({ type: 'part', s, last });
 
-test('a short message goes as it is; a long one in parts PeerJS takes, whatever is in it', () => {
+test('a short message goes as it is', () => {
   const ping: NetMessage = { type: 'ping', ts: 1 };
   assert.deepEqual(inParts(ping), [ping]);
-  for (const text of ['"', '\\', '\n', '\u0001', 'é', '船', '🚀', 'x🚀']) {
+});
+
+for (const text of ['"', '\\', '\n', '\u0001', 'é', '船', '🚀', 'x🚀']) {
+  test(`a long message full of ${JSON.stringify(text)} goes in parts that PeerJS takes, and arrives whole`, () => {
     const msg: NetMessage = { type: 'tweaks', files: { 'config/game.json': { name: text.repeat(20_000) } }, configVersion: 1, config: 'abc', n: 1 };
     const parts = inParts(msg);
     assert.ok(parts.length > 1);
-    for (const p of parts) assert.ok(bytes(p) < 16300, `${JSON.stringify(text)}: ${bytes(p)} bytes`);
+    for (const p of parts) assert.ok(bytes(p) < 16300, `${bytes(p)} bytes`);
     assert.deepEqual(joinAll(parts), [msg]);
-  }
-});
+  });
+}
 
 test('a message just as long as a part, and one just longer, both arrive', () => {
   const empty = { type: 'hello' as const, v: 1, release: { id: 'one', at: 1 }, n: 0, config: '' };
@@ -46,20 +49,22 @@ test('the most tweaks a browser can store still arrive, so a guest that can\'t u
   assert.equal(joinAll(inParts(msg)).length, 1);
 });
 
-test('broken parts, and a message that never ends, are dropped, and the next message still arrives', () => {
-  const full = 'x'.repeat(PART_CHARS);
-  const good: NetMessage = { type: 'hello', v: 1, release: { id: 'one', at: 1 }, config: 'y'.repeat(3 * PART_CHARS), n: 0 };
-  const bad: Record<string, unknown[]> = {
-    'not JSON': [part(full), part('', true)],
-    'no text': [part(7), part('{}', true)],
-    'no text at the end': [part(full), part(undefined, true)],
-    'a part too long': [part(full + 'x'), part('{}', true)],
-    'a last part too long': [part(JSON.stringify(good) + ' '.repeat(PART_CHARS), true)],
-    'a tiny part that is not the last': [part('{'), part('}', true)],
-    'more than is ever kept': [...Array.from({ length: MAX_JOINED_CHARS / PART_CHARS + 1 }, () => part(' '.repeat(PART_CHARS))), part('{}', true)],
-  };
-  for (const [what, parts] of Object.entries(bad)) assert.deepEqual(joinAll([...parts, ...inParts(good)]), [good], what);
-});
+const full = 'x'.repeat(PART_CHARS);
+const good: NetMessage = { type: 'hello', v: 1, release: { id: 'one', at: 1 }, config: 'y'.repeat(3 * PART_CHARS), n: 0 };
+
+for (const [what, broken] of [
+  ['parts that are not JSON', () => [part(full), part('', true)]],
+  ['a part with no text', () => [part(7), part('{}', true)]],
+  ['a last part with no text', () => [part(full), part(undefined, true)]],
+  ['a part too long', () => [part(full + 'x'), part('{}', true)]],
+  ['a last part too long', () => [part(JSON.stringify(good) + ' '.repeat(PART_CHARS), true)]],
+  ['a tiny part that is not the last', () => [part('{'), part('}', true)]],
+  ['more than is ever kept of a message that never ends', () => [...Array.from({ length: MAX_JOINED_CHARS / PART_CHARS + 1 }, () => part(' '.repeat(PART_CHARS))), part('{}', true)]],
+] as const) {
+  test(`${what}: dropped, and the next message still arrives`, () => {
+    assert.deepEqual(joinAll([...broken(), ...inParts(good)]), [good]);
+  });
+}
 
 /** A host's and a guest's NetLink, connected by the fake PeerJS. `deliver` passes on what each has sent. */
 async function links() {
@@ -111,10 +116,11 @@ test('an error PeerJS reports once connected is passed on by its type alone: its
 /** A Paradox Box mirror match: each carries a trail of where it has been, so its saved world is over PeerJS's limit. */
 const paradoxMirror = () => new World(config, [byId('paradox_box'), byId('paradox_box')], { seed: 3 });
 
-test('a Paradox Box mirror match that drifts is corrected, though its world is too big for one message', async () => {
+/** A match between `links`, whose guest's world has drifted after 400 frames and been played on for 100. `parts`: how often the guest heard more was coming. */
+async function drifted() {
   const { host, guest, deliver } = await links();
-  let parts = 0;
-  guest.onPart = () => parts++;
+  const heard = { parts: 0 };
+  guest.onPart = () => heard.parts++;
   const [h, g] = [host, guest].map((link, me) => {
     const lock = new Lockstep({ world: paradoxMirror(), me, delayTicks: 12, hashEvery: 60, send: (m) => link.send(m) });
     link.onMessage = (m) => { lock.receive(m); };
@@ -131,13 +137,22 @@ test('a Paradox Box mirror match that drifts is corrected, though its world is t
   assert.ok(bytes({ type: 'snap', n: h.tick, s: saveWorld(h.world), p: false }) >= 16300, 'the world is too big for PeerJS');
   g.world.ships[0].x += 0.001;
   run(100);
+  host.close(); guest.close();
+  return { h, g, heard };
+}
+
+test('a guest hears that more is on its way while a world too big for one message arrives', async () => {
+  const { heard } = await drifted();
+  assert.ok(heard.parts >= 3, `${heard.parts}`);
+});
+
+test('a Paradox Box mirror match that drifts is corrected, though its world is too big for one message', async () => {
+  const { h, g } = await drifted();
   assert.equal(g.resyncs, 1);
   assert.equal(g.awaitingSnapshot, false);
-  assert.ok(parts >= 3, 'the guest hears that more is on its way');
   while (g.backlog) g.stepOnce();
   assert.equal(g.tick, h.tick);
   assert.equal(hashWorld(g.world), hashWorld(h.world));
-  host.close(); guest.close();
 });
 
 test('a spectator\'s connection carries a big world too', () => {

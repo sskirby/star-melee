@@ -318,56 +318,112 @@ const holding = (id: string, energy: number, rules = weightless) => {
   return { w, s, t, ab, step, regen: s.cfg.energy.regenPerSecond };
 };
 
-test('with a held ability in each slot, each key runs its own, and the primary goes first', () => {
-  const beam = ability(byId('zealot_lantern'), 'secondary', 'channel'), web = ability(byId('stasis_warden'), 'secondary', 'channel'), wall = ability(byId('grid_lightjet'), 'secondary', 'channel');
-  const fly = (primary: typeof beam, secondary: typeof beam) => {
-    const base = byId('zealot_lantern');
-    const { w, s, t } = duel('zealot_lantern', 'dominion_wedge', { rules: weightless, aCfg: { ...base, primary, secondary } });
-    /** What one step with these keys down ran, and what it cost. */
-    return { w, s, t, step: (...keys: Slot[]) => { const before = s.energy; w.step([Object.fromEntries(keys.map((k) => [k, true]))]); return { ran: s.channel, cost: before - s.energy }; } };
-  };
-  {
-    const { w, s, t, step } = fly(beam, web);
-    s.cfg = { ...s.cfg, energy: { ...s.cfg.energy, regenPerSecond: 0 } };
-    const crew = t.crew;
-    for (let i = 0; i < 1 / w.dt; i++) assert.equal(step('primary').ran, beam);
-    assert.ok(t.crew < crew, 'the beam burns');
-    assert.equal(step('secondary').ran, web);
-    assert.equal(s.tractorTarget, t);
-    const both = step('primary', 'secondary');
-    assert.equal(both.ran, beam);
-    assert.ok(Math.abs(both.cost - beam.drainPerSecond * w.dt) < 1e-9, 'only what runs is paid for');
-    assert.equal(s.tractorTarget, null, 'the web has let go');
-    assert.equal(step('secondary').ran, web, 'and takes hold again');
-    // On a battery with enough for the web but not for the beam to come back.
-    const low = () => { s.energy = 0; step('primary', 'secondary'); s.energy = web.drainPerSecond * w.heldRestartSeconds; };
-    low();
-    assert.equal(step('primary', 'secondary').ran, null, 'the primary still goes first while it waits for the battery');
-    assert.equal(step('secondary').ran, web);
+const beam = ability(byId('zealot_lantern'), 'secondary', 'channel'), web = ability(byId('stasis_warden'), 'secondary', 'channel'), wall = ability(byId('grid_lightjet'), 'secondary', 'channel');
+/** A ship with these two held abilities, and what one step with some keys down ran, and what it cost. */
+function fly(primary: typeof beam, secondary: typeof beam) {
+  const base = byId('zealot_lantern');
+  const { w, s, t } = duel('zealot_lantern', 'dominion_wedge', { rules: weightless, aCfg: { ...base, primary, secondary } });
+  const step = (...keys: Slot[]) => { const before = s.energy; w.step([Object.fromEntries(keys.map((k) => [k, true]))]); return { ran: s.channel, cost: before - s.energy }; };
+  return { w, s, t, step };
+}
+/** A held beam on the primary and a web on the secondary, with no energy coming in. */
+function beamAndWeb() {
+  const one = fly(beam, web);
+  one.s.cfg = { ...one.s.cfg, energy: { ...one.s.cfg.energy, regenPerSecond: 0 } };
+  return one;
+}
+/** The same after both keys went down on an empty battery, with enough by now for the web but not for the beam to come back. */
+function waitingForTheBeam() {
+  const one = beamAndWeb(), { w, s, step } = one;
+  s.energy = 0;
+  step('primary', 'secondary');
+  s.energy = web.drainPerSecond * w.heldRestartSeconds;
+  return one;
+}
 
-    // A press of the secondary counts, though it has to wait for the primary's key.
-    s.energy = 0;
-    step('secondary');
-    step('primary');
-    w.drainEvents();
-    step('primary', 'secondary');
-    assert.ok(w.drainEvents().some((e) => e.type === 'refused' && e.slot === 'secondary'));
-    s.energy = web.drainPerSecond * 0.5;
-    assert.equal(step('secondary').ran, web, 'pressed anew, it runs on what there is');
-  }
-  for (const [primary, secondary, slot] of [[wall, web, 'primary'], [web, wall, 'secondary']] as const) {
+test('with a held ability in each slot, the primary key runs its own', () => {
+  const { w, t, step } = beamAndWeb(), { crew } = t;
+  for (let i = 0; i < 1 / w.dt; i++) assert.equal(step('primary').ran, beam);
+  assert.ok(t.crew < crew, 'the beam burns');
+});
+
+test('with a held ability in each slot, the secondary key runs its own', () => {
+  const { s, t, step } = beamAndWeb();
+  assert.equal(step('secondary').ran, web);
+  assert.equal(s.tractorTarget, t);
+});
+
+test('with both held keys down, the primary goes first, and only it is paid for', () => {
+  const { w, s, step } = beamAndWeb();
+  step('secondary');
+  const both = step('primary', 'secondary');
+  assert.equal(both.ran, beam);
+  assert.ok(Math.abs(both.cost - beam.drainPerSecond * w.dt) < 1e-9, `${both.cost}`);
+  assert.equal(s.tractorTarget, null, 'the web has let go');
+});
+
+test('the held secondary takes hold again once the primary\'s key is let go', () => {
+  const { step } = beamAndWeb();
+  step('secondary');
+  step('primary', 'secondary');
+  assert.equal(step('secondary').ran, web);
+});
+
+test('a held primary still goes first while it waits for the battery', () => {
+  const { step } = waitingForTheBeam();
+  assert.equal(step('primary', 'secondary').ran, null);
+});
+
+test('a held secondary runs while the primary waits for the battery, once the primary\'s key is let go', () => {
+  const { step } = waitingForTheBeam();
+  step('primary', 'secondary');
+  assert.equal(step('secondary').ran, web);
+});
+
+/** The secondary pressed on an empty battery, and then held while the primary's key goes first. */
+function secondaryPressedWhileThePrimaryHasIt() {
+  const one = beamAndWeb(), { w, s, step } = one;
+  s.energy = 0;
+  step('secondary');
+  step('primary');
+  w.drainEvents();
+  step('primary', 'secondary');
+  return one;
+}
+
+test('a press of the held secondary counts, though it has to wait for the primary\'s key', () => {
+  assert.ok(secondaryPressedWhileThePrimaryHasIt().w.drainEvents().some((e) => e.type === 'refused' && e.slot === 'secondary'));
+});
+
+test('a held secondary pressed anew runs on what energy there is', () => {
+  const { s, step } = secondaryPressedWhileThePrimaryHasIt();
+  s.energy = web.drainPerSecond * 0.5;
+  assert.equal(step('secondary').ran, web);
+});
+
+for (const [primary, secondary, slot] of [[wall, web, 'primary'], [web, wall, 'secondary']] as const) {
+  /** A wall laid with the key of its slot, then off while the other key is held, then on again. */
+  const laidTwice = () => {
     const { w, s, t, step } = fly(primary, secondary);
     t.x = 2000; // out of the way
     s.vx = 300;
     for (let i = 0; i < 0.5 / w.dt; i++) step(slot);
     const laid = w.walls.length;
-    assert.ok(laid > 3, `a wall in the ${slot} slot is laid`);
     for (let i = 0; i < 0.5 / w.dt; i++) step(slot === 'primary' ? 'secondary' : 'primary');
     for (let i = 0; i < 0.2 / w.dt; i++) step(slot);
+    return { w, laid };
+  };
+
+  test(`a wall in the ${slot} slot is laid with its own key, and again after the other key`, () => {
+    const { w, laid } = laidTwice();
+    assert.ok(laid > 3, `${laid}`);
     assert.ok(w.walls.length > laid, 'laid again');
-    assert.ok(w.walls.every((x) => Math.hypot(x.dx, x.dy) < 30), 'and none across the gap where it was off');
-  }
-});
+  });
+
+  test(`a wall in the ${slot} slot is not laid across the gap where it was off`, () => {
+    assert.ok(laidTwice().w.walls.every((x) => Math.hypot(x.dx, x.dy) < 30));
+  });
+}
 
 test('short presses of a held beam burn as much for their energy as one long one', () => {
   const crewPerEnergy = (press: number) => {
@@ -473,14 +529,24 @@ test('a light wall that cut out starts afresh, with no wall across the gap', () 
   assert.ok(gaps >= 1, 'it did cut out and come back');
 });
 
-test('a gun held along with a cut-out ability can keep the battery too low for it; letting go of the gun brings it back', () => {
+/** A held ability, and how long it runs in all with these keys held for so long. */
+function cutOut() {
   const { w, s, ab } = holding('zealot_lantern', 0);
   const onFor = (seconds: number, input: Partial<Input>) => {
     let n = 0;
     for (let i = 0; i < seconds / w.dt; i++) { w.step([input]); if (s.channel === ab) n++; }
     return n * w.dt;
   };
-  assert.equal(onFor(10, { primary: true, secondary: true }), 0);
+  return onFor;
+}
+
+test('a gun held along with a cut-out ability can keep the battery too low for it', () => {
+  assert.equal(cutOut()(10, { primary: true, secondary: true }), 0);
+});
+
+test('letting go of the gun brings back a cut-out ability that it kept off', () => {
+  const onFor = cutOut();
+  onFor(10, { primary: true, secondary: true });
   assert.ok(onFor(5, { secondary: true }) > 0.5);
 });
 

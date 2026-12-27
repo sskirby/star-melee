@@ -443,32 +443,58 @@ test('bank shot: an instant beam says it ended on a rock unless it bounces off t
   assert.deepEqual(on(1200, 800), [first.id], 'the enemy is behind it');
 });
 
-test('bank shot: a held beam bounces for as long as it is held, and burns no more for it', () => {
-  const { w, s, t } = pair('zealot_lantern', ['bank'], 'dominion_wedge');
-  const burn = ability(s.cfg, 'secondary', 'channel'), { crew } = t;
+/** A held beam that has burned for a second off the central body, at an enemy it can only reach that way, with the crew the enemy had. */
+function banked(gear: Parameters<typeof pair>[1] = ['bank']) {
+  const { w, s, t } = pair('zealot_lantern', gear, 'dominion_wedge'), { crew } = t;
   s.x = -300; s.y = 0; t.x = -300; t.y = 300;
   hold(w, 1, SPECIAL, s, t);
-  assert.ok(crew - t.crew >= burn.damagePerSecond - 1 && crew - t.crew <= burn.damagePerSecond, `lost ${crew - t.crew}`);
+  return { w, s, t, lost: crew - t.crew };
+}
+
+test('bank shot: a held beam burns as hard after its bounce', () => {
+  const { s, lost } = banked(), { damagePerSecond } = ability(s.cfg, 'secondary', 'channel');
+  assert.ok(lost >= damagePerSecond - 1 && lost <= damagePerSecond, `lost ${lost}`);
+});
+
+test('bank shot: a held beam that meets the central body bounces off it at the enemy', () => {
+  const { w, s, t } = banked();
   const nose = -300 + s.r + s.channelLength; // where it meets the central body
   assert.ok(Math.abs(nose + w.centralBody.r) < 1, String(nose));
   assert.ok(Math.abs(s.channelBounce!.angle - w.arena.bearing({ x: nose, y: 0 }, t)) < 0.02);
   assert.ok(Math.abs(s.channelBounce!.length - (w.arena.distance({ x: nose, y: 0 }, t) - t.r)) < 1);
   assert.deepEqual([s.channelOn, s.channelBounce!.on], [null, t.id]);
-  // The same one from step to step, so that it is drawn smoothly in between. It goes when the beam meets nothing.
-  const bounce = s.channelBounce;
+});
+
+// So that it is drawn smoothly in between.
+test('bank shot: a held beam keeps the same bounce from step to step', () => {
+  const { w, s, t } = banked(), bounce = s.channelBounce;
   hold(w, 0.05, SPECIAL, s, t);
   assert.equal(s.channelBounce, bounce);
-  // Let go and pressed again, it starts afresh.
+});
+
+/** The same beam let go and pressed again. */
+function pressedAgain() {
+  const one = banked(), { w, s, t } = one, bounce = s.channelBounce;
   run(w, 0.1);
   hold(w, 1 / 60, SPECIAL, s, t);
+  return { ...one, bounce };
+}
+
+test('bank shot: a held beam let go and pressed again bounces afresh', () => {
+  const { s, bounce } = pressedAgain();
   assert.ok(s.channelBounce && s.channelBounce !== bounce);
+});
+
+test('bank shot: a held beam that no longer meets anything has no bounce', () => {
+  const { w, s, t } = pressedAgain();
   s.angle = radians(Math.PI);
   hold(w, 0.05, SPECIAL, s, t);
   assert.equal(s.channelBounce, null);
-  const plain = pair('zealot_lantern', [], 'dominion_wedge');
-  plain.s.x = -300; plain.s.y = 0; plain.t.x = -300; plain.t.y = 300;
-  hold(plain.w, 1, SPECIAL, plain.s, plain.t);
-  assert.deepEqual([plain.s.channelBounce, plain.t.crew], [null, plain.t.cfg.crew]);
+});
+
+test('a held beam does not bounce without bank shot', () => {
+  const { s, t } = banked([]);
+  assert.deepEqual([s.channelBounce, t.crew], [null, t.cfg.crew]);
 });
 
 test('bank shot: a beam that goes through the enemy and bounces hits it once', () => {

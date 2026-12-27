@@ -76,79 +76,147 @@ function readyMeanwhile(r: Hosted): void {
 }
 const playing = (r: Hosted) => { r.run(3); assert.deepEqual([r.host.state, r.guest.state], ['playing', 'playing']); };
 
-test('the host changes its tweaks after the others joined: the guest and spectators get them, and so does a spectator who arrives mid-match', async () => {
+/** This browser hosts with a wider arena, the guest has a tweak of its own, and a spectator has come: both play by the host's tweaks. */
+async function watchedHost() {
   const { p, r } = await hosting({ host: { 'config/game.json': { arena: { width: 3000 } } }, guest: { [TALON]: { crew: 1 } } });
-  const { game } = p, { edits } = game.editor!, watcher = await browser();
+  const watcher = await browser();
   r.watch(watcher);
   await r.until(() => width(watcher) === 3000 && width(r.guest) === 3000, 'both have the host\'s tweaks');
-  assert.equal(p.shows('btn-online'), false);
+  return { p, r, game: p.game, edits: p.game.editor!.edits, watcher };
+}
+/** The same with the editor open on a ship, by a host who had said "ready". */
+async function editing() {
+  const m = await watchedHost();
+  m.game.online!.setReady();
+  await openTalon(m.p);
+  m.r.settle();
+  return m;
+}
+/** The same once the guest has said "ready", for the game as it is, and the host has saved more crew for the ship. */
+async function savedShip() {
+  const m = await editing();
+  m.r.ready();
+  write(m.p, (talon) => ({ ...talon, crew: 30 }));
+  m.edits.save();
+  await settled(m.p);
+  return m;
+}
+/** The same with the editor closed, and the new tweaks with everyone. */
+async function sent() {
+  const m = await savedShip();
+  m.game.editor!.close();
+  await m.r.until(() => crew(m.r.guest) === 30 && crew(m.watcher) === 30, 'both have the new ones');
+  return m;
+}
 
-  // The host is ready, then opens the editor: that takes back its "ready", so no match starts while it edits,
-  // even when the guest readies (for the game as it is) and the host presses ready by hand.
-  game.online!.setReady();
-  await openTalon(p);
-  r.settle();
+test('a host with others in the room has no button to play online', async () => {
+  const { p } = await watchedHost();
+  assert.equal(p.shows('btn-online'), false);
+});
+
+test('opening the config editor takes back the host\'s "ready", and no match starts while it is open', async () => {
+  const { r, game } = await editing();
   assert.equal(game.picks[0].ready, false);
-  r.ready();
+  r.ready(); // (the guest for the game as it is, and the host by hand)
   r.run(5);
   assert.deepEqual(game.picks.map((x) => x.ready), [true, true]);
   assert.deepEqual([game.state, game.overlay], ['menu', 'tweaks']);
+});
 
-  // It changes a ship and saves: applied here without reloading (that would drop the game).
+// (Kept in one: each step of a save, with three screens to set up.)
+test('a save in an online game applies without a reload, which would drop it, on top of the host\'s other tweaks', async () => {
+  const { p, game, edits } = await editing();
   assert.equal(edits.saveName, 'Save & apply');
   write(p, (talon) => ({ ...talon, crew: 30 }));
   edits.save();
   await settled(p);
-  assert.match(edits.said.text, /^Saved\. Sent to your opponent/);
-  assert.deepEqual([crew(game), width(game)], [30, 3000], 'the tweaks it had are kept');
+  assert.ok(edits.said.text.startsWith('Saved. Sent to your opponent'), edits.said.text);
+  assert.deepEqual([crew(game), width(game)], [30, 3000]);
   game.editor!.close();
-  assert.match(p.text('tweaks-note'), /your config tweaks \(2 files\)/);
-  await r.until(() => crew(r.guest) === 30 && crew(watcher) === 30, 'both have the new ones');
+  p.assertSays('tweaks-note', 'your config tweaks (2 files)');
+});
+
+test('what the host saves reaches the guest and the spectator, who are told of it', async () => {
+  const { r, watcher } = await sent();
   assert.deepEqual([width(r.guest), width(watcher)], [3000, 3000]);
   assert.match(r.guest.toastText!, /host changed the config/);
+});
 
-  // The guest's "ready" was for the old rules: the host readying doesn't start a match on it.
+test('a save takes back the guest\'s "ready", which was for the old rules', async () => {
+  const { r, game } = await sent();
   assert.equal(game.picks[1].ready, false);
   game.online!.setReady();
   r.run(5);
   assert.equal(game.state, 'menu');
-  // Nor does a "ready" the guest sent before it had the latest tweaks count, though it arrives after they were sent.
+});
+
+/** The same once the host has saved again, and a "ready" that the guest sent before it had that has arrived. */
+async function lateReady() {
+  const m = await sent(), { game } = m;
   await game.applyTweaks({ ...game.tweaks.files, 'config/game.json': { arena: { width: 3200 } } });
   const { ship, budget, team } = game.picks[1];
   game.online!.receive({ type: 'pick', ship, ready: true, budget, team, round: game.online!.matches, mode: game.mode, hazards: game.hazardLevel });
-  assert.equal(game.picks[1].ready, false);
-  await r.until(() => width(r.guest) === 3200 && width(watcher) === 3200, 'both have those too');
+  return m;
+}
 
-  // Ready again, a duel starts on all three screens under the new rules, and stays in sync.
+test('a "ready" that the guest sent before it had the latest tweaks does not count, though it arrives after them', async () => {
+  const { game } = await lateReady();
+  assert.equal(game.picks[1].ready, false);
+});
+
+/** A duel under the new rules. */
+async function newDuel() {
+  const m = await lateReady(), { r, game, watcher } = m;
+  await r.until(() => width(r.guest) === 3200 && width(watcher) === 3200, 'both have those too');
   game.choose(0, 'talon_interceptor');
   r.guest.pick({ ship: 'talon_interceptor' });
   r.settle();
   r.ready();
   r.run(90);
+  return m;
+}
+
+test('a duel then runs by the new rules on all three screens', async () => {
+  const { r } = await newDuel();
   assert.deepEqual(r.all((g) => g.world!.ships.map((s) => s.cfg.crew)), [[30, 30], [30, 30], [30, 30]]);
-  // Someone who arrives mid-match gets the host's latest tweaks too, and watches in step.
-  const late = await browser();
+});
+
+test('someone who arrives in the middle of it gets the host\'s latest tweaks too, and watches in step', async () => {
+  const { p, r, game, watcher } = await newDuel(), late = await browser();
   r.watch(late);
   await r.until(() => late.state === 'playing', 'they see the match');
   r.run(150); // over two fingerprint checks
   assert.deepEqual(late.world!.ships.map((s) => s.cfg.crew), [30, 30]);
   assert.ok(late.online!.lock!.tick > game.online!.lock!.tick - 30);
   assert.deepEqual([r.guest, watcher, late].map((g) => g.online!.lock!.resyncs), [0, 0, 0]);
-  assert.match(p.text('net-info'), /2 watching/);
+  p.assertSays('net-info', '2 watching');
 });
 
-test('with the config editor open, nothing behind it can be reached, such as Leave; closed, everything can again', async () => {
+/** How many buttons and boxes of the page can be reached. */
+const reachable = (p: BareGame) => p.all('').filter((el) => /^<(button|input)/.test(el)).length - p.all('inert=""').reduce((n, behind) => n + (behind.match(/<(button|input)\b/g) ?? []).length, 0);
+/** A host with the config editor open. */
+async function hostEditing() {
   const { p } = await hosting();
-  const reachable = () => p.all('').filter((el) => /^<(button|input)/.test(el)).length - p.all('inert=""').reduce((n, behind) => n + (behind.match(/<(button|input)\b/g) ?? []).length, 0);
-  assert.equal(p.shows('btn-leave'), true);
-  assert.ok(reachable() > 0);
   await openTalon(p);
+  return p;
+}
+
+test('with the config editor open, nothing behind it can be reached, such as Leave', async () => {
+  const p = await hostEditing();
   assert.equal(p.shows('btn-leave'), true);
-  assert.equal(reachable(), 0);
-  assert.ok(!p.html('inert=""').includes('id="announcer"'), 'what a screen reader hears of the room is still read out');
-  assert.ok(!p.html('inert=""').includes('id="rotate-note"'), 'the note that lies over the editor still stops a finger');
+  assert.equal(reachable(p), 0);
+});
+
+test('behind the editor a screen reader still hears of the room, and the note that lies over it still stops a finger', async () => {
+  const behind = (await hostEditing()).html('inert=""');
+  assert.ok(!behind.includes('id="announcer"'), behind);
+  assert.ok(!behind.includes('id="rotate-note"'), behind);
+});
+
+test('closing the config editor lets everything be reached again', async () => {
+  const p = await hostEditing();
   p.game.closeEditor();
-  assert.ok(reachable() > 0);
+  assert.ok(reachable(p) > 0);
 });
 
 test('only the host can change the config online', async () => {
@@ -286,29 +354,48 @@ test('both players ready while a save that changes nothing for the game loads: t
   playing(r);
 });
 
-test('the host\'s game ends while its tweaks load: a match it starts on its own plays on, and the next one has them', async () => {
+const talons = (game: Game) => game.startMatch({ ships: ['talon_interceptor', 'talon_interceptor'], humans: [true, true] });
+const crews = (game: Game) => game.world!.ships.map((s) => s.cfg.crew);
+/** A host who saved, left, and started a match on their own before the save was done, which it is now. `before`: the crew until then. */
+async function savedDuringOwnMatch() {
   const { p } = await hosting(), { game } = p, before = crew(game);
   const release = await saveTalonAndClose(p, (talon) => ({ ...talon, crew: 30 }));
-  const crews = () => game.world!.ships.map((s) => s.cfg.crew);
-  const start = () => game.startMatch({ ships: ['talon_interceptor', 'talon_interceptor'], humans: [true, true] });
   game.leaveOnline();
-  start();
+  talons(game);
   release();
   await settled(p);
+  return { p, game, before };
+}
+
+test('a match that the host starts on their own while tweaks load plays on as it was', async () => {
+  const { p, game, before } = await savedDuringOwnMatch();
   assert.equal(game.tweaks.tweaked, 1);
   p.tick(10);
   assert.equal(game.state, 'playing');
-  assert.deepEqual(crews(), [before, before]);
-  start(); // as a rematch does
-  assert.deepEqual(crews(), [30, 30]);
-  // Loaded during a match the player then quits, they apply in the picker; loaded in the picker, at once.
+  assert.deepEqual(crews(game), [before, before]);
+});
+
+test('the next match has the tweaks that loaded during the last one', async () => {
+  const { game } = await savedDuringOwnMatch();
+  talons(game); // as a rematch does
+  assert.deepEqual(crews(game), [30, 30]);
+});
+
+test('tweaks that load during a match that the player then quits apply in the picker', async () => {
+  const { game } = await savedDuringOwnMatch();
+  talons(game);
   await game.applyTweaks({ [TALON]: { crew: 31 } });
   assert.equal(crew(game), 30);
   game.quitMatch();
   assert.equal(crew(game), 31);
+});
+
+test('tweaks that load in the picker apply at once, with the menu\'s demo still flying', async () => {
+  const { game } = await savedDuringOwnMatch();
+  game.quitMatch();
   await game.applyTweaks({ [TALON]: { crew: 32 } });
   assert.equal(crew(game), 32);
-  assert.ok(game.world, 'the menu\'s demo');
+  assert.ok(game.world);
 });
 
 test('a host that joins another game while its tweaks load plays with that host\'s config, and has its own tweaks back after', async () => {
@@ -345,7 +432,8 @@ test('tweaks reset while an earlier save is still loading stay reset', async () 
   assert.equal(JSON.parse(edits.text).crew, before);
 });
 
-test('edits made while an earlier save is still loading are kept, unsaved, until they are saved too', async () => {
+/** A host who saved, then edited the file again before that save was done, which it is now. `text`: what they had written. */
+async function editedDuringSave() {
   const { p } = await hosting(), { edits } = p.game.editor!;
   const release = await saveTalonAndClose(p, (talon) => ({ ...talon, crew: 30 }));
   p.game.openEditor();
@@ -355,58 +443,93 @@ test('edits made while an earlier save is still loading are kept, unsaved, until
   const { text } = edits;
   release();
   await settled(p);
-  assert.match(edits.said.text, /^Saved\. Sent to your opponent/);
+  return { p, edits, text };
+}
+
+test('edits made while an earlier save is still loading stay in the editor, unsaved', async () => {
+  const { p, edits, text } = await editedDuringSave();
+  assert.ok(edits.said.text.startsWith('Saved. Sent to your opponent'), edits.said.text);
   assert.equal(edits.text, text);
   assert.deepEqual([...edits.drafts.keys()], [TALON]);
   assert.deepEqual(saved(p), { [TALON]: { crew: 30 } });
+});
+
+test('edits made during a save are saved by the next one, with what that one saved', async () => {
+  const { p, edits } = await editedDuringSave();
   edits.save();
   await settled(p);
   assert.deepEqual(saved(p), { [TALON]: { crew: 30, mass: 9.5 } });
   assert.equal(edits.drafts.size, 0);
 });
 
-test('a save that finishes once its player is in another game applies without reloading the page away from it', async () => {
-  const p = await openGame(), { game } = p;
-  const rejoin = async () => meet(game, await browser());
-  const both = (r: Hosted, now: number) => r.until(() => crew(game) === now && crew(r.guest) === now, `both have ${now}`);
-  // Saved while hosting; then the host leaves, looks into the editor offline, and hosts again.
-  await rejoin();
-  let release = await saveTalonAndClose(p, (talon) => ({ ...talon, crew: 30 }));
-  game.leaveOnline();
+/** How often the editor has had the page loaded afresh, which would take its player out of the game. */
+const reloads = (p: BareGame) => (p.game.editor as unknown as { reloads: number }).reloads;
+/** The save is on both screens. */
+const onBoth = (r: Hosted, now: number) => r.until(() => crew(r.host) === now && crew(r.guest) === now, `both have ${now}`);
+/** A save by a player who is not online, not done until `release` is called. */
+async function savingOffline(more: number) {
+  const p = await openGame(), release = await saveTalonAndClose(p, (talon) => ({ ...talon, crew: more }));
+  return { p, game: p.game, release };
+}
+/** The same by a host, who then leaves. */
+async function savingAsHostWhoLeaves(more: number) {
+  const p = await openGame();
+  await meet(p.game, await browser());
+  const release = await saveTalonAndClose(p, (talon) => ({ ...talon, crew: more }));
+  p.game.leaveOnline();
+  return { p, game: p.game, release };
+}
+
+test('a save that finishes once its host has left, looked into the editor and hosts again, reaches the new guest without a reload', async () => {
+  const { p, game, release } = await savingAsHostWhoLeaves(30);
   game.openEditor();
   game.editor!.close();
-  let r = new Room(game, await browser());
+  const r = new Room(game, await browser());
   release();
-  await both(r, 30);
-  // Saved while hosting; then the host leaves, and is still in the menu.
-  release = await saveTalonAndClose(p, (talon) => ({ ...talon, crew: 29 }));
-  game.leaveOnline();
+  await onBoth(r, 30);
+  assert.equal(reloads(p), 0);
+});
+
+test('a save that finishes once its host has left applies in the menu, without a reload', async () => {
+  const { p, game, release } = await savingAsHostWhoLeaves(29);
   release();
   await settled(p);
   assert.equal(crew(game), 29);
-  // Saved offline; then the player hosts.
-  release = await saveTalonAndClose(p, (talon) => ({ ...talon, crew: 31 }));
-  r = new Room(game, await browser());
+  assert.equal(reloads(p), 0);
+});
+
+test('a save made offline that finishes once its player hosts reaches the guest, without a reload', async () => {
+  const { p, game, release } = await savingOffline(31), r = new Room(game, await browser());
   release();
-  await both(r, 31);
-  // Saved offline; then the player starts a match on their own: it plays on, and the menu after it has them.
-  game.leaveOnline();
-  release = await saveTalonAndClose(p, (talon) => ({ ...talon, crew: 32 }));
+  await onBoth(r, 31);
+  assert.equal(reloads(p), 0);
+});
+
+test('a save that finishes during a match of its player\'s own leaves it be, and applies in the menu after it', async () => {
+  const { p, game, release } = await savingOffline(32);
   game.startMatch();
   release();
   await settled(p);
   assert.equal(game.state, 'playing');
   game.quitMatch();
   assert.equal(crew(game), 32);
-  // Saved offline; then the player opens the dialog to play online.
-  release = await saveTalonAndClose(p, (talon) => ({ ...talon, crew: 33 }));
+  assert.equal(reloads(p), 0);
+});
+
+test('a save that finishes with the Play online dialog open applies and leaves the dialog up', async () => {
+  const { p, game, release } = await savingOffline(33);
   void game.lobby.open();
   release();
   await settled(p);
   assert.equal(crew(game), 33);
   assert.equal(p.shows('btn-host'), true);
-  // Some settings need the page loaded afresh: with the editor closed, the game itself says so.
-  await game.applyTweaks({ 'config/sound.json': { masterVolume: 0.1 } });
-  assert.match(p.text('toast'), /take effect when you next load the page/);
-  assert.equal((game.editor as unknown as { reloads: number }).reloads, 0);
+  assert.equal(reloads(p), 0);
+});
+
+// Some settings need the page loaded afresh.
+test('with the editor closed, the game itself says that a tweak takes effect on the next load, and does not reload', async () => {
+  const p = await openGame();
+  await p.game.applyTweaks({ 'config/sound.json': { masterVolume: 0.1 } });
+  p.assertSays('toast', 'take effect when you next load the page');
+  assert.equal(reloads(p), 0);
 });
