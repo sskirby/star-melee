@@ -9,7 +9,6 @@ import { ArenaPlayer } from './arena-player.ts';
 import { browserReadJson, DownloadError, loadConfig } from './config.ts';
 import { $ } from './element.ts';
 import { NoWebGLError } from './render.ts';
-import { RELEASE } from './release.ts';
 import type { SavedFight, SavedFights } from './saved-fight.ts';
 import { countEvent, loadErrorReporting, reportError, reportPlayerProblem, startTelemetry } from './telemetry.ts';
 import type { Config } from './types.ts';
@@ -175,7 +174,7 @@ function Report({ can = () => false, watch }: { can?: (id: string) => boolean; w
       <p className="mt-3 text-sm opacity-70">Dot: the rating. Line: where the true one lies, 19 times in 20, as far as the luck of the fights goes. Dollars: what the model cost to write its pilot. {RATED.fights.toLocaleString('en')} fights on {RATED.date}{RATED.balance ? `, balance version ${RATED.balance} of the game` : ''}.</p>
       <h2 className="mt-8 mb-2 text-xl">How it works</h2>
       <Text>Each model got a brief and five rounds. After each round its pilot fought the game's own three pilots, and the model read how that went before it wrote the next version. Each has one pilot here, so another try might do better or worse. Claude Fable 5.2 and Google's three wrote theirs a little later than the others, from a slightly clearer brief, and were also told how long their program was. Gemini 4 Carbon and Gemini Helium had written one before with less room for their answers, which doesn't count here. The game's hard pilot has learned to aim better since they all practised against it.</Text>
-      <Text>The programs run in a sandbox, with a limit on what they may work out. They see what a player sees, and press the same keys. The fights on this page are flown anew for each version of the game, so they aren't the ones that were rated.</Text>
+      <Text>The programs run in a sandbox, with a limit on what they may work out. They see what a player sees, and press the same keys. The fights on this page were flown afterwards, to be watched, so they aren't the ones that were rated.</Text>
       <Text><a className="text-gold underline underline-offset-4" href={CODE}>Read the pilots' code, and how to write one</a></Text>
     </section>);
 }
@@ -196,20 +195,16 @@ function showFrame({ replay }: ArenaPlayer, stage: HTMLElement, inOrder: boolean
   part('#clock').textContent = at;
 }
 
-/** The fights were flown by the rules of another release than this page has: it comes from the browser's cache, just after an update. */
-class OutdatedError extends Error {}
-
 async function boot(): Promise<void> {
   startTelemetry();
   const root = createRoot($('#arena'));
   const fail = (err: unknown) => {
-    const theirs = err instanceof NoWebGLError || err instanceof DownloadError || err instanceof OutdatedError;
+    const theirs = err instanceof NoWebGLError || err instanceof DownloadError;
     root.render(<Failed why={(err as Error).message} />);
     (theirs ? reportPlayerProblem : reportError)(err as Error, { where: 'arena' });
   };
   try {
     const [config, saved] = await Promise.all([loadConfig(browserReadJson), browserReadJson('arena-fights.json') as Promise<unknown> as Promise<SavedFights>]);
-    if (saved.release !== RELEASE.id) throw new OutdatedError('The game was updated just now: reload the page.');
     const fights = saved.fights.filter(({ seats }) => seats.every((id) => WATCHED.some((p) => p.id === id))).sort(better);
     if (!fights.length) throw new Error('There are none.');
     root.render(<Page config={config} fights={fights} fail={fail} />);

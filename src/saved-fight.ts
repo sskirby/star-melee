@@ -1,6 +1,6 @@
 // A fight of the pilot arena as it is kept in a file: its seed, its ships and what was pressed, from which the game plays it
-// again (src/replay.ts). It holds for the release whose rules it was flown by and no other, so each release flies its own
-// (tools/arena-fights.ts).
+// again (src/replay.ts). Once the game's rules have changed it may go another way than it did, and the page shows it as it goes now.
+// tools/arena-fights.ts flies them anew, and tells how many still go as they did.
 
 import { Recording } from './replay.ts';
 import type { Seat } from './seats.ts';
@@ -9,11 +9,7 @@ import { World } from './sim.ts';
 import type { GameConfig, ShipConfig } from './types.ts';
 
 /** The file that the arena's page fetches. */
-export interface SavedFights {
-  /** The release whose rules they were flown by (src/release.ts). */
-  release: string;
-  fights: SavedFight[];
-}
+export interface SavedFights { fights: SavedFight[] }
 
 export interface SavedFight {
   /** Who flies, by their ids in pilots/arena/results.json. */

@@ -11,9 +11,9 @@ import { flyBout, type Entrant } from '../pilots/bouts.ts';
 import { ARENA_PILOTS, RATED, WATCHED, type SavedRatings } from '../src/arena-results.ts';
 import { GuestPilot } from '../src/guest-pilot.ts';
 import { Replay } from '../src/replay.ts';
-import { packKeys, recordingOf, unpackKeys } from '../src/saved-fight.ts';
+import { packKeys, recordingOf, unpackKeys, type SavedFight, type SavedFights } from '../src/saved-fight.ts';
 import { World } from '../src/sim.ts';
-import { arenaBouts } from '../tools/arena-fights.ts';
+import { arenaBouts, goesAsItDid } from '../tools/arena-fights.ts';
 import { loadRoster } from '../tools/fights.ts';
 
 const arena = new URL('../pilots/arena/', import.meta.url);
@@ -43,6 +43,34 @@ test('every two pilots have three fights to watch, in different ships, and neith
     assert.deepEqual([theirs.length, new Set(theirs.map((f) => f.ship)).size, new Set(theirs.map((f) => f.seats[0])).size], [3, 3, 2]);
   }
   assert.equal(new Set(bouts.map((b) => b.ship)).size, 6);
+});
+
+const saved = (JSON.parse(await readFile(new URL('../public/arena-fights.json', import.meta.url), 'utf8')) as SavedFights).fights;
+
+test('every two pilots to watch have three saved fights', () => {
+  for (const [n, { id: a }] of WATCHED.entries()) for (const { id: b } of WATCHED.slice(n + 1)) {
+    const theirs = saved.filter(({ seats }) => seats.includes(a) && seats.includes(b));
+    assert.equal(theirs.length, 3, `${a} and ${b}: fly them with \`mise run arena-fights\``);
+  }
+});
+
+test('the saved fights are in ships that there are', () => {
+  assert.deepEqual(saved.filter(({ ship }) => !shipped.ships.some((s) => s.id === ship)), []);
+});
+
+/** A fight just flown by these rules, that the first seat wins. */
+async function won(): Promise<SavedFight> {
+  const code = await readFile(new URL('../pilots/examples/hunter.js', import.meta.url), 'utf8');
+  const { keys, points, seconds } = await flyBout(shipped, [{ name: 'hunter', code }, { name: 'easy', skill: 'easy' }], { seats: [0, 1], ship: 'torch_corvette', seed: 11, arena: 0, record: true });
+  assert.equal(points, 1);
+  return { seats: ['hunter', 'computer: easy'], ship: 'torch_corvette', seed: 11, keys: keys!, points, seconds };
+}
+
+test('a saved fight goes as it did while the rules are the same', async () => assert.ok(goesAsItDid(shipped, await won())));
+
+test('a saved fight that now ends otherwise doesn\'t go as it did', async () => {
+  const { game, ships } = shipped, tougher = ships.map((s) => ({ ...s, crew: s.crew * 100 }));
+  assert.ok(!goesAsItDid({ game, ships: tougher }, await won()));
 });
 
 test('a rating is saved as the page reads it', async (t) => {

@@ -5,7 +5,7 @@
 Node is pinned in `mise.toml` and managed with mise. Run Node tools through it
 (`mise run <task>` or `mise exec -- node ...`) so you get the pinned version;
 if Node is missing, `mise install` fetches it. Tasks: `serve`, `build`,
-`preview`, `test`, `explore`, `typecheck`, `simulate`, `pilots`, `bench`, `e2e`, `live`, `stamp`, `pr`, `before-after`, `tla`, `record-replays`, `evals`, `docs` (the ones that need packages run `npm ci`
+`preview`, `test`, `explore`, `typecheck`, `simulate`, `pilots`, `arena-fights`, `bench`, `e2e`, `live`, `stamp`, `pr`, `before-after`, `tla`, `record-replays`, `evals`, `docs` (the ones that need packages run `npm ci`
 first when the lockfile changed).
 
 The game is built with Vite (`vite.config.ts`) into `dist/`, which GitHub
@@ -57,7 +57,7 @@ adding to that file or writing a helper of your own.
   `src/ai/threats.ts` for what it sees coming. Give a new threshold a named constant at the top of the file.
 - **Pilots written by others** (AI models): `pilots/README.md`. Their code only ever runs in the sandbox of `src/guest-pilot.ts`. What they
   see is in `src/pilot-view.ts`: a new kind of thing that a pilot should know of goes there and in `pilots/PILOTS.md`.
-  The page where they fight (`arena.html`) is `src/arena-page.tsx`, apart from the game's own UI. Each deploy flies its fights.
+  The page where they fight (`arena.html`) is `src/arena-page.tsx`, apart from the game's own UI. Its fights are saved: `mise run arena-fights` flies them anew.
 - **New kind of thing in the world:** a view class in `src/views/`, added to
   `Drawable`, `drawables` and `build` in `src/views/index.ts`. A new list on
   `World` also goes in `STATE_KEYS` and `hashWorld` (`src/netstate.ts`). Nothing

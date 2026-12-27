@@ -19,7 +19,7 @@ mise run pilots one.js --logs                 # and what the pilot logged in its
 | Many fights at once, and stopping a pilot that hangs | `pilots/pool.ts`, `pilots/bout-worker.ts` |
 | The ratings | `pilots/ratings.ts` |
 | The arena's page: who took part, the ratings, and playing the fights | `pilots/arena/`, `arena.html`, `src/arena-page.tsx` |
-| The fights that the page shows, flown anew at each deploy | `tools/arena-fights.ts` |
+| The fights that the page shows, and flying them anew | `public/arena-fights.json`, `tools/arena-fights.ts` |
 | AI models that write pilots | [`pilots/authors/`](authors/README.md) |
 
 ## The arena's page
@@ -30,8 +30,17 @@ mise run pilots one.js --logs                 # and what the pilot logged in its
 node pilots/run.ts pilots/arena/*.js --rated --save pilots/arena/results.json
 ```
 
-A new pilot also needs its line in `pilots/arena/pilots.json`. In a checkout the page is at `/arena.html` of `mise run serve`, and takes
-about half a minute to open the first time, as its fights are flown then.
+A new pilot also needs its line in `pilots/arena/pilots.json`. In a checkout the page is at `/arena.html` of `mise run serve`.
+
+The fights to watch are saved as the keys that each pilot pressed. After a change to the game's rules some may go another way than they
+did: a pilot then presses keys that no longer fit, and may miss or fall. Nothing flies them again by itself:
+
+```sh
+mise run arena-fights check   # how many still go as they did (some seconds)
+mise run arena-fights         # flies them all anew, by the rules of this checkout (about a minute), to commit
+```
+
+After a new pilot or a new rating they have to be flown anew: a test says so if any two pilots have none.
 
 ## How pilots are rated
 
