@@ -429,6 +429,7 @@ test('a new turn has work again, and asks for a hold', async () => {
   c.state.acted = true;
   p.game.render();
   p.press('Enter');
+  haveMoved(p, c); // (so that only its work counts)
   assert.equal(p.game.holdButton('endTurn'), true);
 });
 
