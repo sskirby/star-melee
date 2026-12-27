@@ -2,7 +2,12 @@
 // The breaking itself is StrykerJS's, which CI doesn't install.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { changedLines, inRounds, summary, testsAbout, together, unnoticedPlaces, type Report } from '../tools/untested.ts';
+import { spawnSync } from 'node:child_process';
+import { mkdtempSync, readFileSync, rmSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
+import { fileURLToPath } from 'node:url';
+import { changedLines, failingIn, inRounds, MANY, node, planned, SLOW, summary, testsAbout, together, unnoticedPlaces, type Report } from '../tools/untested.ts';
 
 /** A diff of one file, with these headers of hunks. */
 const diffOf = (file: string, ...hunks: string[]) => [`diff --git a/${file} b/${file}`, `--- a/${file}`, `+++ b/${file}`, ...hunks].join('\n');
@@ -33,21 +38,102 @@ test('a test named after a file is about it, though it imports others', () => {
   assert.deepEqual(testsAbout('src/sim/mines.ts', TESTS), ['test/mines.test.ts']);
 });
 
+test('a test that is named after a file and imports it counts once', () => {
+  assert.deepEqual(testsAbout('src/sim/claw.ts', TESTS), ['test/claw.test.ts']);
+});
+
+/** So many tests that import the World. */
+const importing = (count: number) => new Map(Array.from({ length: count }, (_, i) => [`test/${i}.test.ts`, 'import { World } from \'../src/sim.ts\';']));
+
+test('a few tests that import a file are all about it', () => {
+  assert.equal(testsAbout('src/sim.ts', importing(MANY)).length, MANY);
+});
+
 test('what many tests import makes none of them a test about it', () => {
-  const many = new Map(Array.from({ length: 30 }, (_, i) => [`test/${i}.test.ts`, 'import { World } from \'../src/sim.ts\';']));
-  assert.deepEqual(testsAbout('src/sim.ts', many), []);
+  assert.deepEqual(testsAbout('src/sim.ts', importing(MANY + 1)), []);
 });
 
-test('quick tests come first, then those that take longer', () => {
-  assert.deepEqual(inRounds(new Map([['slow', 8], ['quick', 1], ['quick too', 2]])).rounds, [['quick', 'quick too'], ['slow']]);
+/** What is broken, and by which tests, when a branch changes line 1 of these files. */
+const plan = (files: string[], asked?: string[]) => planned(new Map(files.map((file) => [file, [[1, 1]]])), TESTS, asked);
+const filesOf = ({ broken }: ReturnType<typeof plan>) => broken.map(([file]) => file);
+
+test('only code in src/ is broken, without the descriptions of the config', () => {
+  assert.deepEqual(filesOf(plan(['README.md', 'tools/pr.ts', 'src/ui.tsx', 'src/config-fields/game.ts', 'src/styles.css'])), ['src/ui.tsx']);
 });
 
-test('tests that take very long are left out, and said to be', () => {
-  assert.deepEqual(inRounds(new Map([['quick', 1], ['for ever', 60]])), { rounds: [['quick']], tooSlow: ['for ever'] });
+test('a file that only lost lines is not broken', () => {
+  assert.deepEqual(filesOf(planned(new Map([['src/sim.ts', []]]), TESTS)), []);
 });
 
-test('tests that were asked for are run however long they take', () => {
-  assert.deepEqual(inRounds(new Map([['for ever', 60]]), Infinity), { rounds: [['for ever']], tooSlow: [] });
+for (const [how, path] of [['its name', 'src/sim/claw.ts'], ['./ in front', './src/sim/claw.ts'], ['its folder', 'src/sim/'], ['its full path', fileURLToPath(new URL('../src/sim/claw.ts', import.meta.url))]]) {
+  test(`one file can be asked for by ${how}`, () => {
+    assert.deepEqual(filesOf(plan(['src/sim.ts', 'src/sim/claw.ts'], [path])), ['src/sim/claw.ts']);
+  });
+}
+
+test('asking for a file that has not changed is refused, not answered with an empty list', () => {
+  assert.throws(() => plan(['src/sim.ts'], ['src/sim.ts', 'src/smi.ts']), /has changed in src\/smi\.ts$/);
+});
+
+test('the tests that the branch changed are told from the others', () => {
+  const { own, about } = plan(['src/sim.ts', 'src/sim/claw.ts', 'test/claw.test.ts']);
+  assert.deepEqual({ own, about }, { own: ['test/claw.test.ts'], about: ['test/mines.test.ts'] });
+});
+
+test('a changed file that no test is about is named', () => {
+  assert.deepEqual(plan(['src/sim.ts', 'src/ai.ts']).alone, ['src/ai.ts']);
+});
+
+test('quick tests run together, then the slow ones one by one, the quickest first', () => {
+  assert.deepEqual(inRounds(new Map([['slower', SLOW + 5], ['slow', SLOW + 1], ['quick', 1], ['just quick', SLOW]])), [['quick', 'just quick'], ['slow'], ['slower']]);
+});
+
+test("among the slow tests, the branch's own go first", () => {
+  assert.deepEqual(inRounds(new Map([['slow', SLOW + 1], ['own', SLOW + 5]]), ['own']), [['own'], ['slow']]);
+});
+
+test('a test that fails before anything is broken is found in what Stryker says', () => {
+  const log = 'Running test/ai.test.ts and test/pr.test.ts\nERROR One or more tests failed in the initial test run:\n\ttest/pr.test.ts\n\t\tno git here';
+  assert.deepEqual(failingIn(log, ['test/ai.test.ts', 'test/pr.test.ts']), ['test/pr.test.ts']);
+});
+
+test('no test is blamed when Stryker stops for another reason', () => {
+  assert.deepEqual(failingIn('ERROR out of memory in test/ai.test.ts', ['test/ai.test.ts']), []);
+});
+
+const sleep = (ms: number) => new Promise((done) => { setTimeout(done, ms); });
+
+/** Runs what starts an endless loop in a process of its own, and gives the loop's process id, once it has been stopped or its parent has ended. */
+async function loopStartedBy(parentGoesOn: boolean) {
+  const folder = mkdtempSync(join(tmpdir(), 'loop-')), file = join(folder, 'pid');
+  const script = `const loop = require('child_process').spawn(process.execPath, ['-e', 'for (;;) {}']);
+    require('fs').writeFileSync(${JSON.stringify(file)}, String(loop.pid));
+    ${parentGoesOn ? '' : 'process.exit(0);'}`;
+  const ended = await node(['-e', script], 'ignore', 1500), pid = Number(readFileSync(file, 'utf8'));
+  rmSync(folder, { recursive: true });
+  return { ended, pid };
+}
+
+/** Whether a process ends within some seconds, without being stopped here. (One that was killed goes a moment later.) */
+async function isGone(pid: number) {
+  for (let i = 0; i < 100; i++) {
+    // (Without an init, as in some containers, one that has ended stays on the list as a zombie, Z.)
+    const { stdout } = spawnSync('ps', ['-o', 'stat=', '-p', String(pid)], { encoding: 'utf8' });
+    if (!stdout.trim() || stdout.startsWith('Z')) return true;
+    await sleep(50);
+  }
+  process.kill(pid, 'SIGKILL');
+  return false;
+}
+
+test('what runs too long is stopped with all that it started', async () => {
+  const { ended, pid } = await loopStartedBy(true);
+  assert.deepEqual({ ended, gone: await isGone(pid) }, { ended: 'late', gone: true });
+});
+
+test('what ends by itself leaves nothing running either', async () => {
+  const { ended, pid } = await loopStartedBy(false);
+  assert.deepEqual({ ended, gone: await isGone(pid) }, { ended: 0, gone: true });
 });
 
 const SOURCE = 'const a = 1;\nif (a > 0 && b) go();\n';
@@ -56,24 +142,52 @@ const broken = (status: string, replacement = 'true') => ({ status, replacement,
 const said = (...mutants: Report['files'][string]['mutants']) => summary({ files: { 'src/a.ts': { source: SOURCE, mutants } } });
 
 test('a break that no test noticed is shown with its line, and what became of the code', () => {
-  assert.equal(said(broken('Survived')), 'src/a.ts:2  a > 0  ->  true\n1 breaks tried, 1 that no test noticed');
+  assert.equal(said(broken('Survived')), 'src/a.ts:2  a > 0  ->  true\n1 breaks tried, 1 that these tests did not notice');
 });
 
 test('a break in code that no test runs says so', () => {
-  assert.ok(said(broken('NoCoverage')).startsWith('src/a.ts:2  a > 0  ->  true  (these tests never run it)\n'));
+  assert.ok(said(broken('NoCoverage')).startsWith('src/a.ts:2  a > 0  ->  true  (not run, unless in a worker or a process of its own)\n'));
 });
 
 test('a break that a test noticed, or that hung it, is only counted', () => {
-  assert.equal(said(broken('Killed'), broken('Timeout')), '2 breaks tried, 0 that no test noticed');
+  assert.equal(said(broken('Killed'), broken('Timeout')), '2 breaks tried, 0 that these tests did not notice');
 });
 
-test('a break that was left out is not counted as tried', () => {
-  assert.equal(said(broken('Ignored')), '0 breaks tried, 0 that no test noticed');
+for (const status of ['Ignored', 'CompileError', 'RuntimeError']) test(`a break that Stryker calls ${status} is not counted as tried`, () => {
+  assert.equal(said(broken(status)), '0 breaks tried, 0 that these tests did not notice');
 });
 
 test('code over several lines is shown on one', () => {
   const over = { ...broken('Survived', '{}'), location: { start: { line: 1, column: 7 }, end: { line: 2, column: 4 } } };
   assert.ok(said(over).startsWith('src/a.ts:1  a = 1; if  ->  {}\n'));
+});
+
+/** The same break at these columns of line 2. */
+const at = (from: number, to: number, status = 'Survived') => ({ ...broken(status), location: { start: { line: 2, column: from }, end: { line: 2, column: to } } });
+
+test('the list goes by the order of the code', () => {
+  const first = { ...at(7, 8), location: { start: { line: 1, column: 7 }, end: { line: 1, column: 8 } } };
+  assert.deepEqual(said(at(14, 15), at(5, 6), first).split('\n').slice(0, 3), ['src/a.ts:1  a  ->  true', 'src/a.ts:2  a  ->  true', 'src/a.ts:2  b  ->  true']);
+});
+
+test('several breaks of one place share a line', () => {
+  assert.ok(said(broken('Survived', 'true'), broken('Survived', 'a >= 0')).startsWith('src/a.ts:2  a > 0  ->  true  or  a >= 0\n2 breaks tried, 2'));
+});
+
+test('breaks inside of a place that no test notices are only counted', () => {
+  assert.ok(said(at(5, 15), at(5, 10), at(14, 15)).startsWith('src/a.ts:2  a > 0 && b  ->  true  (and 2 more inside)\n3 breaks tried, 3'));
+});
+
+test('a break inside of a place that a test notices is shown', () => {
+  assert.ok(said(at(5, 15, 'Killed'), at(5, 10)).startsWith('src/a.ts:2  a > 0  ->  true\n'));
+});
+
+test('long code is cut short', () => {
+  assert.ok(said(broken('Survived', 'x'.repeat(200))).split('\n')[0].endsWith('xxx...'));
+});
+
+test('a break that puts nothing in place is shown by its kind', () => {
+  assert.ok(said({ ...broken('Survived'), replacement: undefined }).includes('->  ConditionalExpression'));
 });
 
 /** A report on SOURCE with these breaks. */
@@ -89,17 +203,23 @@ test('two breaks of one place are tried again as one', () => {
 });
 
 test('a break that other tests notice after all is not listed', () => {
-  assert.equal(summary(together(reported(broken('Survived')), reported(broken('Killed')))), '1 breaks tried, 0 that no test noticed');
+  assert.equal(summary(together(reported(broken('Survived')), reported(broken('Killed')))), '1 breaks tried, 0 that these tests did not notice');
 });
 
 test('a break stays noticed, whatever other tests make of its place', () => {
-  assert.equal(summary(together(reported(broken('Killed')), reported(broken('Survived')))), '1 breaks tried, 0 that no test noticed');
+  assert.equal(summary(together(reported(broken('Killed')), reported(broken('Survived')))), '1 breaks tried, 0 that these tests did not notice');
 });
 
-test('a break is told from another of the same place', () => {
-  assert.ok(summary(together(reported(broken('Survived', 'true')), reported(broken('Killed', 'false')))).endsWith('1 breaks tried, 1 that no test noticed'));
+for (const [other, change] of Object.entries({ 'at the same place': { replacement: 'false' }, 'of another kind': { mutatorName: 'BooleanLiteral' }, 'elsewhere': { location: at(14, 15).location } })) {
+  test(`a break is told from one ${other}`, () => {
+    assert.ok(summary(together(reported(broken('Survived')), reported({ ...broken('Killed'), ...change }))).endsWith('1 breaks tried, 1 that these tests did not notice'));
+  });
+}
+
+test('a file that later tests did not try again stays as it was', () => {
+  assert.deepEqual(together(reported(broken('Survived')), { files: {} }), reported(broken('Survived')));
 });
 
 test('what the first tests never run, and others run without noticing, is not said to be never run', () => {
-  assert.ok(!summary(together(reported(broken('NoCoverage')), reported(broken('Survived')))).includes('never run'));
+  assert.ok(!summary(together(reported(broken('NoCoverage')), reported(broken('Survived')))).includes('not run'));
 });

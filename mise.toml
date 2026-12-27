@@ -28,7 +28,7 @@ depends = ["install"]
 run = "node tools/test.ts"
 
 [tasks.untested]
-description = "Break what this branch changed in src/ in small ways, and list what no unit test notices (tools/untested.ts)"
+description = "Break what this branch changed in src/ in small ways, and list what the tests about it don't notice (tools/untested.ts)"
 depends = ["install"]
 run = "node tools/untested.ts"
 

@@ -81,7 +81,7 @@ checks that (`tools/library-age.ts`), so that a hijacked one is likely to be fou
 
 `mise run test` and `mise run simulate` match `npm test` and `npm run simulate`.
 `mise run untested` breaks what a branch changed in `src/` in many small ways, one at a time, and
-lists what no unit test notices (`tools/untested.ts`, with [StrykerJS](https://stryker-mutator.io)).
+lists what the tests about those files don't notice (`tools/untested.ts`, with [StrykerJS](https://stryker-mutator.io)).
 `mise run e2e` builds the game and runs the browser UI tests on that build with
 Playwright (run `npx playwright install chromium` once first). `mise run
 typecheck` (or `npm run typecheck`) checks the TypeScript. `mise run explore`

@@ -57,15 +57,16 @@ git worktree remove --force /tmp/review-<number>-<name>   # when it's done, run 
 Tell each agent to run only the tests it needs, since CI runs them all, to send long output to a file and read
 the part that matters, and to answer with its findings alone: no summary of the change, no list of what was fine.
 
-If the PR changes `src/`, start this in a checkout of your own like theirs, in the background, before the reviewers. It lists changes that no
-unit test notices, so that nobody has to look for those by hand:
+If the PR changes `src/`, start this in a checkout of your own like theirs, in the background, before the reviewers. It lists changes that the
+tests about them don't notice, so that nobody has to look for those by hand:
 
 ```sh
-node tools/untested.ts > /tmp/untested-<number>.txt
+mise exec -- node tools/untested.ts > /tmp/untested-<number>.txt 2>&1   # plain node where mise is missing
 ```
 
-Give the list to the reviewer with your briefing. It takes ten minutes at most. If it says that it wasn't done by then, name the files that matter
-most (`node tools/untested.ts src/sim/claw.ts`), and tell the reviewer which ones it left out.
+Give all it says to the reviewer with your briefing: the files that no test is about and the tests it left out matter as much as the list. It takes
+about ten minutes at most. If it ends without a list, do as its last line says, such as naming the files that matter most
+(`tools/untested.ts src/sim/claw.ts`) or the tests to run (`--tests test/claw.test.ts`).
 
 Give each agent its name and its own port: 20000 + 10 × the PR number, plus 1, 2, 3... (21141 is the first agent
 on PR 114). On the same port, one agent's tests can run against another's build, or another review's.
@@ -86,8 +87,9 @@ A full review has these two, neither shown the other's findings:
    `CLAUDE.md` rules in the diff and the code it touches, with no briefing.
 2. **Opus, a fresh agent with your briefing**, told to break the change: run it, try the cases in the
    briefing and others it thinks of, and go through the list of `tools/untested.ts`: which of these breaks would a player or contributor notice, and
-   does no other test catch them (it ran only the tests it names)? Those are findings, one for each piece of code. The rest is dropped without a word. By hand it only
-   undoes what the tool can't: a plain call left out, config, words, and what the browser tests cover.
+   does no other test catch them (it ran only the tests it names)? Those are findings, one for each piece of code. The rest is dropped without a word. By hand it undoes
+   what the tool never tries: numbers, words, plain assignments and calls, lines that were only taken out, an expression of which only a part changed,
+   config, what the browser tests cover, and files that no test is about.
    It also holds every new or changed test in `test/` against "Tests that are easy to read" in `CLAUDE.md`.
 
 A small one has only the second, on Sonnet.

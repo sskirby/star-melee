@@ -1,7 +1,7 @@
 {
   "name": "star-melee-untested",
   "private": true,
-  "description": "Mutation testing for tools/untested.ts, with a lockfile of its own so that neither the game nor CI installs it",
+  "description": "Mutation testing for tools/untested.ts, with a lockfile of its own so that neither the game nor CI installs it. The overrides are for security advisories in what Stryker asks for: take one out once npm audit is quiet without it",
   "dependencies": {
     "@stryker-mutator/core": "10.2.0",
     "@stryker-mutator/tap-runner": "10.2.0"

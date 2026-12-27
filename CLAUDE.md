@@ -165,7 +165,7 @@ CI runs these on every PR, except where noted. In a new checkout, run `mise run 
 
 - `mise run typecheck`
 - `mise run test`: unit tests (`test/*.test.ts`).
-- `mise run untested`: not on CI. Breaks what your branch changed in `src/` in small ways, and lists what no unit test notices (`tools/untested.ts`). The review runs it too.
+- `mise run untested`: not on CI. Breaks what your branch changed in `src/` in small ways, and lists what the tests about those files don't notice (`tools/untested.ts`). The review runs it too.
 - `mise run e2e`: browser tests (`e2e/*.spec.ts`, Playwright) on a build of
   their own. Run `npx playwright install chromium` once first. A server already on
   their port is tested instead, whatever it built, so set `E2E_PORT` to run them

@@ -7,26 +7,34 @@
 //   node tools/untested.ts --tests test/claw.test.ts,test/ai.test.ts   # by these tests instead
 //   node tools/untested.ts --base 09bbffe~1                      # what differs from another commit
 //
-// The tests it runs are those that the branch changes, and those that are named after the broken file or are among a few that import it. Another
-// test may notice what is listed (slow ones are left out, and named), and some breaks change nothing that matters, so look at each. It doesn't see config files,
-// words on the screen, a plain call that is left out, or what only the browser tests cover. New files count once git knows them (`git add`).
+// The tests it runs are those that the branch changes, and those that are named after the broken file or are among a few that import it. Quick
+// ones go first; slower ones only get what those let pass, for as long as there is time. It names what it left out, and changed files that no test is about.
+//
+// Look at each line of the list: another test may notice that break, and some breaks change nothing that matters. And look by hand at what it never tries: numbers,
+// words, plain assignments and calls, lines that are only taken out, an expression of which only a part is on changed lines, config files, and
+// what only browser tests cover. New files count once git knows them (`git add`).
 //
 // The breaking is done by StrykerJS (stryker-mutator.io), which tools/stryker/ installs the first time, apart from the game's packages.
 
-import { execFileSync, spawn } from 'node:child_process';
+import { execFileSync, spawn, type ChildProcess } from 'node:child_process';
 import { once } from 'node:events';
-import { existsSync, mkdtempSync, openSync, readFileSync, readdirSync, realpathSync, rmSync, statSync, symlinkSync, writeFileSync } from 'node:fs';
+import { closeSync, copyFileSync, existsSync, mkdtempSync, openSync, readFileSync, readdirSync, realpathSync, renameSync, rmSync, statSync, symlinkSync, writeFileSync } from 'node:fs';
 import { availableParallelism, tmpdir } from 'node:os';
-import { basename, join } from 'node:path';
+import { basename, join, relative, resolve, sep } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { parseArgs } from 'node:util';
 
+/** What stops this through no fault of its own: only its message is shown. */
+class Unable extends Error {}
+
 const ROOT = fileURLToPath(new URL('..', import.meta.url)), STRYKER = join(ROOT, 'tools/stryker');
 
+type Ranges = [from: number, to: number][];
+
 /** The lines that a `git diff -U0` adds or changes, for each file. */
-export function changedLines(diff: string): Map<string, [from: number, to: number][]> {
-  const files = new Map<string, [number, number][]>();
-  let ranges: [number, number][] = [], inHeader = true;
+export function changedLines(diff: string): Map<string, Ranges> {
+  const files = new Map<string, Ranges>();
+  let ranges: Ranges = [], inHeader = true;
   for (const line of diff.split('\n')) {
     if (line.startsWith('diff --git ')) inHeader = true;
     else if (inHeader && line.startsWith('+++ b/')) files.set(line.slice('+++ b/'.length), ranges = []);
@@ -40,7 +48,7 @@ export function changedLines(diff: string): Map<string, [from: number, to: numbe
 }
 
 /** What more test files than this import is the ground for many tests (the World, the types), so importing it doesn't make a test one about it. */
-const MANY = 8;
+export const MANY = 8;
 
 /** Which of these tests (path -> text) are about a source file: they have its name or import it, if not too many do. */
 export function testsAbout(file: string, tests: ReadonlyMap<string, string>): string[] {
@@ -51,19 +59,31 @@ export function testsAbout(file: string, tests: ReadonlyMap<string, string>): st
 
 const wasTried = (m: Mutant) => m.status !== 'Ignored' && m.status !== 'CompileError' && m.status !== 'RuntimeError';
 
-/** Test files that take longer than this many seconds only get the breaks that the quicker ones let pass... */
-const SLOW = 3;
-/** ...and those that take longer than this are left out, unless they are asked for. */
-const TOO_SLOW = 12;
-
-/** The test files in the order they are run in: first those that are quick, then the others, for what those let pass. */
-export function inRounds(times: ReadonlyMap<string, number>, tooSlow = TOO_SLOW): { rounds: string[][]; tooSlow: string[] } {
-  const between = (from: number, to: number) => [...times].filter(([, s]) => s > from && s <= to).map(([file]) => file);
-  return { rounds: [between(0, SLOW), between(SLOW, tooSlow)].filter((r) => r.length), tooSlow: between(tooSlow, Infinity) };
+/** What to break and by which tests: the changed files of src/ (or those of them that are asked for), the tests that the branch changed (`own`), the
+ *  others that are about these files (`about`), and the files that no test is about (`alone`). `all` has the text of each test file. */
+export function planned(changed: ReadonlyMap<string, Ranges>, all: ReadonlyMap<string, string>, asked: string[] = []) {
+  const can = [...changed].filter(([file, ranges]) => /^src\/(?!config-fields\/).*\.tsx?$/.test(file) && ranges.length); // (config-fields/ is all words)
+  const wanted = asked.map((path) => relative(ROOT, resolve(ROOT, path)).split(sep).join('/')), isIn = (file: string, path: string) => file === path || file.startsWith(`${path}/`);
+  const none = asked.filter((_, i) => !can.some(([file]) => isIn(file, wanted[i])));
+  if (none.length) throw new Unable(`Nothing in src/ that can be broken has changed in ${none.join(', ')}`);
+  const broken = can.filter(([file]) => !asked.length || wanted.some((path) => isIn(file, path)));
+  const own = [...changed.keys()].filter((file) => all.has(file)), testsOf = broken.map(([file]) => ({ file, tests: testsAbout(file, all) }));
+  return { broken, own, about: [...new Set(testsOf.flatMap(({ tests }) => tests))].filter((t) => !own.includes(t)), alone: testsOf.filter(({ tests }) => !tests.length).map(({ file }) => file) };
 }
 
-/** After this many minutes it stops, and says what it knows by then. */
+/** Test files that take at most this many seconds are run together, first. The others follow one by one, and only get what is still unnoticed. */
+export const SLOW = 3;
+/** One that takes longer than this is only run if it is asked for. */
+const TOO_SLOW = 90;
+/** After this many minutes it stops, and lists what is unnoticed by then (if the first tests are done). */
 const MINUTES = 9;
+
+/** The test files (with the seconds each takes) in the order they are run in: the quick ones, then the branch's own, then the others, quickest first. */
+export function inRounds(times: ReadonlyMap<string, number>, own: string[] = []): string[][] {
+  const quick = [...times].filter(([, s]) => s <= SLOW).map(([file]) => file);
+  const slow = [...times].filter(([, s]) => s > SLOW).toSorted(([a, s], [b, t]) => Number(own.includes(b)) - Number(own.includes(a)) || s - t).map(([file]) => [file]);
+  return quick.length ? [quick, ...slow] : slow;
+}
 
 interface Place { line: number; column: number }
 interface Mutant { status: string; replacement?: string; mutatorName: string; location: { start: Place; end: Place } }
@@ -99,108 +119,171 @@ export function together(first: Report, again: Report): Report {
   })) };
 }
 
-/** What the person who ran this reads: each break that no test noticed, and the totals. */
+const isBefore = (a: Place, b: Place) => a.line < b.line || (a.line === b.line && a.column < b.column);
+const isSame = (a: Mutant, b: Mutant) => JSON.stringify(a.location) === JSON.stringify(b.location);
+const isInside = (a: Mutant, b: Mutant) => !isSame(a, b) && !isBefore(a.location.start, b.location.start) && !isBefore(b.location.end, a.location.end);
+
+/** What the person who ran this reads: the places whose breaks no test noticed, and the totals. What lies inside of such a place is only counted. */
 export function summary(report: Report): string {
   const lines: string[] = [];
   let tried = 0, unnoticed = 0;
   for (const [file, { source, mutants }] of Object.entries(report.files)) {
-    for (const m of mutants.toSorted((a, b) => a.location.start.line - b.location.start.line || a.location.start.column - b.location.start.column)) {
-      if (!wasTried(m)) continue;
-      tried++;
-      if (wasNoticed(m)) continue;
-      unnoticed++;
-      lines.push(`${file}:${m.location.start.line}  ${short(between(source, m.location))}  ->  ${short(m.replacement ?? m.mutatorName)}${m.status === 'NoCoverage' ? '  (these tests never run it)' : ''}`);
+    const missed = mutants.filter((m) => wasTried(m) && !wasNoticed(m)), outer = missed.filter((m) => !missed.some((o) => isInside(m, o)));
+    tried += mutants.filter(wasTried).length;
+    unnoticed += missed.length;
+    for (const m of outer.toSorted((a, b) => Number(isBefore(b.location.start, a.location.start)) - Number(isBefore(a.location.start, b.location.start)))) {
+      const here = outer.filter((o) => isSame(o, m));
+      if (here[0] !== m) continue;
+      const within = missed.filter((o) => isInside(o, m)).length;
+      lines.push(`${file}:${m.location.start.line}  ${short(between(source, m.location))}  ->  ${here.map((o) => short(o.replacement ?? o.mutatorName, 60)).join('  or  ')}`
+        + (within ? `  (and ${within} more inside)` : '') + (here.every((o) => o.status === 'NoCoverage') ? `  (${NEVER_RUN})` : ''));
     }
   }
-  return [...lines, `${tried} breaks tried, ${unnoticed} that no test noticed`].join('\n');
+  return [...lines, `${tried} breaks tried, ${unnoticed} that these tests did not notice`].join('\n');
+}
+
+/** Stryker sees what a test runs in its own process, and tries no break that is outside of that. */
+const NEVER_RUN = 'not run, unless in a worker or a process of its own';
+
+// Everything started here has a process group of its own, so that it can be stopped with all that it started: a break can make an endless loop.
+const running = new Set<ChildProcess>(), folders = new Set<string>();
+
+const stop = (child: ChildProcess) => { try { process.kill(-child.pid!, 'SIGKILL'); } catch { /* it has ended, with all of its group */ } };
+
+/** Run Node with these arguments. Gives the exit code, or 'late' if it had to be stopped, after `ms`. */
+export async function node(args: string[], out: 'ignore' | number, ms: number): Promise<number | null | 'late'> {
+  const child = spawn(process.execPath, args, { cwd: ROOT, stdio: ['ignore', out, out], detached: true });
+  running.add(child);
+  let late = false;
+  const timer = setTimeout(() => { late = true; stop(child); }, Math.min(Math.max(0, ms), 2 ** 31 - 1));
+  const [code] = await once(child, 'exit') as [number | null];
+  clearTimeout(timer);
+  stop(child);
+  running.delete(child);
+  return late ? 'late' : code;
+}
+
+function cleanUp(): void {
+  running.forEach(stop);
+  for (const folder of folders) rmSync(folder, { recursive: true, force: true, maxRetries: 5 });
 }
 
 const git = (...args: string[]) => execFileSync('git', args, { cwd: ROOT, encoding: 'utf8', maxBuffer: 1e9 });
 
-/** Install Stryker, unless what is there is what the lockfile says. */
+/** Install Stryker, unless what is there is what the lockfile says. In a folder beside it first, so that nobody finds half of it. */
 function install(): void {
-  const installed = join(STRYKER, 'node_modules/.package-lock.json');
-  if (existsSync(installed) && statSync(installed).mtimeMs > statSync(join(STRYKER, 'package-lock.json')).mtimeMs) return;
-  execFileSync('npm', ['ci', '--ignore-scripts', '--no-audit', '--no-fund'], { cwd: STRYKER, stdio: ['ignore', 'ignore', 'inherit'] });
+  const modules = join(STRYKER, 'node_modules'), installed = join(modules, '.package-lock.json');
+  const isThere = () => existsSync(installed) && statSync(installed).mtimeMs > statSync(join(STRYKER, 'package-lock.json')).mtimeMs;
+  if (isThere()) return;
+  const beside = mkdtempSync(join(STRYKER, '.installing-'));
+  folders.add(beside);
+  for (const file of ['package.json', 'package-lock.json', '.npmrc']) copyFileSync(join(STRYKER, file), join(beside, file));
+  execFileSync('npm', ['ci', '--ignore-scripts', '--no-audit', '--no-fund'], { cwd: beside, stdio: ['ignore', 'ignore', 'inherit'] });
+  if (isThere()) return; // (another run was first)
+  rmSync(modules, { recursive: true, force: true });
+  renameSync(join(beside, 'node_modules'), modules);
 }
 
-/** How long each of these test files takes, in seconds. One that fails with nothing broken would seem to notice everything, so that ends it. */
-async function timesOf(tests: string[]): Promise<Map<string, number>> {
-  const times = new Map<string, number>(), waiting = [...tests], failed: string[] = [];
+/** How long each of these test files takes, in seconds, those that fail with nothing broken, and those that take longer than `most` seconds. */
+async function timesOf(tests: string[], most: number) {
+  const times = new Map<string, number>(), waiting = [...tests], failing: string[] = [], tooSlow: string[] = [];
   await Promise.all(Array.from({ length: availableParallelism() }, async () => {
     for (let file = waiting.shift(); file; file = waiting.shift()) {
-      const start = performance.now(), [status] = await once(spawn(process.execPath, ['--test', file], { cwd: ROOT, stdio: 'ignore' }), 'exit') as [number | null];
-      if (status !== 0) failed.push(file);
-      times.set(file, (performance.now() - start) / 1000);
+      const start = performance.now(), code = await node(['--test', file], 'ignore', most * 1000);
+      if (code === 'late') tooSlow.push(file);
+      else if (code !== 0) failing.push(file);
+      else times.set(file, (performance.now() - start) / 1000);
     }
   }));
-  if (failed.length) throw new Error(`Fails before anything is broken: ${failed.join(', ')}`);
-  return times;
+  return { times, failing, tooSlow };
 }
 
-/** Break these places (`file:from-to`), each time running these tests, and say how it went. Nothing, if that isn't done by `deadline` (`Date.now()`). */
-async function breakAll(places: string[], tests: string[], deadline: number): Promise<Report | undefined> {
+/** Break these places (`file:from-to`), each time running these tests, and say how it went: 'late' if that isn't done by `deadline` (`Date.now()`), or
+ *  the tests that fail in Stryker's copy of the checkout, which has no git. `everyTest`: also those that seem not to run the broken code. */
+async function breakAll(places: string[], tests: string[], deadline: number, everyTest: boolean): Promise<Report | 'late' | string[]> {
   const work = mkdtempSync(join(tmpdir(), 'untested-')), config = join(work, 'config.json'), report = join(work, 'report.json'), log = join(work, 'log.txt');
+  folders.add(work);
   symlinkSync(realpathSync(join(ROOT, 'node_modules')), join(work, 'node_modules')); // (Stryker finds none that is a link itself; Node looks here too)
   writeFileSync(config, JSON.stringify({
     testRunner: 'tap', plugins: [join(STRYKER, 'node_modules/@stryker-mutator/tap-runner/dist/src/index.js')], checkers: [],
     tap: { testFiles: tests, nodeArgs: ['--test-reporter=tap', '-r', '{{hookFile}}', '{{testFile}}'] },
     mutate: places, mutator: { excludedMutations: ['StringLiteral'] }, // (mostly words, which a test would only repeat)
-    coverageAnalysis: 'perTest', concurrency: availableParallelism(), disableTypeChecks: false,
+    coverageAnalysis: everyTest ? 'off' : 'perTest', concurrency: availableParallelism(), disableTypeChecks: false,
     ignorePatterns: ['dist', '.verify', '.claude', 'tools/stryker', 'test-results'], tempDirName: join(work, 'sandbox'), symlinkNodeModules: false,
     reporters: ['json'], jsonReporter: { fileName: report }, allowConsoleColors: false,
   }));
   const out = openSync(log, 'w');
-  const stryker = spawn(process.execPath, [join(STRYKER, 'node_modules/@stryker-mutator/core/bin/stryker.js'), 'run', config], { cwd: ROOT, stdio: ['ignore', out, out] });
-  // When this is stopped, Stryker goes too, and leaves nothing behind.
-  let late = false;
-  const stop = () => { stryker.kill(); void once(stryker, 'exit').then(() => { rmSync(work, { recursive: true, force: true }); process.exit(1); }); };
-  const timer = setTimeout(() => { late = true; stryker.kill(); }, Math.max(0, deadline - Date.now()));
-  process.once('SIGTERM', stop).once('SIGINT', stop);
-  const [status] = await once(stryker, 'exit') as [number | null];
-  process.off('SIGTERM', stop).off('SIGINT', stop);
-  clearTimeout(timer);
-  if (late) {
-    rmSync(work, { recursive: true, force: true, maxRetries: 5 });
-    return undefined;
-  }
-  if (status !== 0 || !existsSync(report)) {
-    console.error(readFileSync(log, 'utf8').trim().split('\n').slice(-15).join('\n'));
-    throw new Error(`Stryker could not finish. All it said is in ${log}`);
-  }
-  const found = JSON.parse(readFileSync(report, 'utf8')) as Report;
-  rmSync(work, { recursive: true, force: true });
-  return found;
+  const code = await node([join(STRYKER, 'node_modules/@stryker-mutator/core/bin/stryker.js'), 'run', config], out, deadline - Date.now());
+  closeSync(out);
+  if (code === 'late') return 'late';
+  if (code === 0 && existsSync(report)) return JSON.parse(readFileSync(report, 'utf8')) as Report;
+  const said = readFileSync(log, 'utf8'), failing = failingIn(said, tests);
+  if (failing.length) return failing;
+  folders.delete(work);
+  throw new Unable(`${said.trim().split('\n').slice(-15).join('\n')}\nStryker could not finish. All it said is in ${log}`);
+}
+
+/** The tests that Stryker's log says fail before anything is broken. */
+export function failingIn(log: string, tests: string[]): string[] {
+  const from = log.indexOf('failed in the initial test run');
+  return from < 0 ? [] : tests.filter((test) => log.includes(test, from));
 }
 
 async function main(): Promise<void> {
   const deadline = Date.now() + MINUTES * 60_000;
   const { values, positionals } = parseArgs({ allowPositionals: true, options: { base: { type: 'string' }, tests: { type: 'string' } } });
+  if (!existsSync(join(ROOT, 'node_modules'))) throw new Unable('Install the packages first: mise run install, or npm ci');
   let base = values.base;
   if (!base) {
     git('fetch', '--quiet', 'origin', 'main');
     base = git('merge-base', 'HEAD', 'FETCH_HEAD').trim();
   }
-  const wanted = (file: string) => !positionals.length || positionals.some((p) => file === p || file.startsWith(`${p.replace(/\/$/, '')}/`));
+  const all = new Map(readdirSync(join(ROOT, 'test')).filter((f) => f.endsWith('.test.ts')).map((f) => [`test/${f}`, readFileSync(join(ROOT, 'test', f), 'utf8')]));
   const changed = changedLines(git('diff', '-U0', '--no-color', '--no-ext-diff', '--src-prefix=a/', '--dst-prefix=b/', base, '--'));
-  const broken = [...changed].filter(([file, ranges]) => /^src\/(?!config-fields\/).*\.tsx?$/.test(file) && ranges.length && wanted(file)); // (config-fields/ is all words)
+  const { broken, own, about, alone } = planned(changed, all, positionals.map((path) => resolve(path)));
   if (!broken.length) { console.log('No changed lines in src/ to break.'); return; }
 
-  const all = new Map(readdirSync(join(ROOT, 'test')).filter((f) => f.endsWith('.test.ts')).map((f) => [`test/${f}`, readFileSync(join(ROOT, 'test', f), 'utf8')]));
-  const own = [...changed.keys()].filter((f) => all.has(f)), about = [...new Set(broken.flatMap(([file]) => testsAbout(file, all)))].filter((t) => !own.includes(t));
-  const tests = values.tests?.split(',') ?? [...own, ...about];
-  if (!tests.length) throw new Error('No test is about these files: name some with --tests');
-  const times = await timesOf(tests), { rounds, tooSlow } = inRounds(times, values.tests ? Infinity : TOO_SLOW);
-  if (!rounds.length) throw new Error(`Only slow tests are about these files (${tooSlow.join(', ')}): name some with --tests`);
-  console.log(`Breaking ${broken.map(([file]) => file).join(', ')}\nTests: ${rounds.flat().join(', ')}${tooSlow.length ? `\nLeft out, as they are slow: ${tooSlow.join(', ')}` : ''}`);
+  const asked = values.tests?.split(',').map((t) => t.trim()), unknown = asked?.filter((t) => !all.has(t)) ?? [], tests = asked ?? [...own, ...about];
+  if (unknown.length) throw new Unable(`No such test: ${unknown.join(', ')} (name them like test/claw.test.ts)`);
+  console.log(`Breaking ${broken.map(([file]) => file).join(', ')}`);
+  if (alone.length && !asked) console.log(`No test is about ${alone.join(', ')}, so many others may notice what is listed there: try the likeliest with --tests`);
+  if (!tests.length) throw new Unable('No test to run: name some with --tests');
 
   install();
+  const { times, failing, tooSlow: leftOut } = await timesOf(tests, asked ? Infinity : TOO_SLOW), ran: string[] = [];
   const places = broken.flatMap(([file, ranges]) => ranges.map(([from, to]) => `${file}:${from}-${to}`));
-  const first = await breakAll(places, rounds[0], deadline);
-  if (!first) throw new Error(`Not done after ${MINUTES} minutes: name fewer files, those that matter most`);
-  const left = unnoticedPlaces(first), again = rounds[1] && left.length ? await breakAll(left, rounds[1], deadline) : { files: {} };
-  if (!again) console.log(`No time was left for ${rounds[1].join(', ')}: these may notice some of what follows`);
-  console.log(summary(again ? together(first, again) : first));
+  let report: Report | undefined;
+  for (let round of inRounds(times, own)) {
+    const left = report ? unnoticedPlaces(report) : places;
+    if (!left.length) break;
+    // One that surely takes longer than there is time for would only keep the others from their turn.
+    const needs = left.length * Math.max(...round.map((t) => times.get(t)!)) * 1000 / availableParallelism();
+    if (report && needs > deadline - Date.now()) { leftOut.push(...round); continue; }
+    let result = await breakAll(left, round, deadline, !!asked);
+    if (Array.isArray(result)) {
+      const bad = result;
+      failing.push(...bad);
+      round = round.filter((t) => !bad.includes(t));
+      if (!round.length) continue;
+      result = await breakAll(left, round, deadline, !!asked);
+    }
+    if (Array.isArray(result)) throw new Unable(`These fail only at times: ${result.join(', ')}`);
+    if (result === 'late') { leftOut.push(...round); continue; }
+    report = report ? together(report, result) : result;
+    ran.push(...round);
+  }
+  if (failing.length) console.log(`Left out, as they fail with nothing broken (some need git, which the copy they run in lacks): ${failing.join(', ')}`);
+  if (leftOut.length) console.log(`Left out, as there was no time: ${leftOut.join(', ')}`);
+  if (!report) throw new Unable(`Nothing to tell after ${MINUTES} minutes: name fewer files, those that matter most, or quicker tests`);
+  console.log(`Tests: ${ran.join(', ')}\n${summary(report)}`);
 }
 
-if (import.meta.main) await main();
+if (import.meta.main) {
+  process.on('exit', cleanUp);
+  for (const signal of ['SIGTERM', 'SIGINT', 'SIGHUP'] as const) process.on(signal, () => process.exit(1));
+  await main().catch((error: unknown) => {
+    if (!(error instanceof Unable)) throw error;
+    console.log(error.message);
+    process.exitCode = 1;
+  });
+}
