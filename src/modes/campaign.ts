@@ -11,7 +11,8 @@ import { resultCue } from '../fight-cues.ts';
 import { sameHex, type Hex } from '../hex.ts';
 import type { HeldAction } from '../match-flow.ts';
 import { NO_NAMES } from '../player-name.ts';
-import { both } from '../quests.ts';
+import { both, nothing } from '../quests.ts';
+import { leftBy, type LastArk } from '../last-ark.ts';
 import { captainOf, tradeShip } from '../rival.ts';
 import { CampaignStore } from '../saved-campaign.ts';
 import type { Seat } from '../seats.ts';
@@ -155,6 +156,9 @@ export class CampaignMode extends GameMode {
     this.game.render();
   }
 
+  /** What the campaign that is kept leaves for the next one to find, if it was lost. Nothing from tweaked rules or ships, which could make that anything, unless they are still in use. */
+  get leaves(): LastArk | undefined { return this.kept && (!this.kept.state.tweaked || this.game.fightTweaked === 'yes') ? leftBy(this.kept) : undefined; }
+
   /** Begin a campaign, in place of any other. */
   startNew(seed = Math.floor(Math.random() * 2 ** 32)): void {
     countEvent('campaign/start');
@@ -162,13 +166,13 @@ export class CampaignMode extends GameMode {
     game.mode = 'campaign';
     const { from } = this;
     if (game.fightTweaked === 'no') countEvent(`campaign/from/${from.id}`);
-    this.kept = Campaign.start(campaign, ships, seed, gauntlet.upgrades, from);
+    this.kept = Campaign.start(campaign, ships, seed, gauntlet.upgrades, from, this.leaves);
     this.pickedStart = null;
     this.unlockedNow = [];
     this.freshStarts = [];
     this.unfit = false;
     this.keep(this.kept);
-    this.news = null;
+    this.news = this.kept.state.lastArk ? { ...nothing(), wreckAhead: true } : null;
     this.showMap(this.kept);
   }
 

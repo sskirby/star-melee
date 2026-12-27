@@ -540,7 +540,7 @@ test('migration 20: tweaked places of the campaign get stations to hold, and twe
   const from = (s: object, had = list.filter((q) => q.id !== 'shower-season')) => ({ [file]: { places: [s], quests: { list: had } } }) as unknown as Parameters<typeof migrateTweaks>[0];
   const run = (tweaks: ReturnType<typeof from>) => {
     const now = migrateTweaks(tweaks, 19).files[file] as unknown as { places: typeof places; quests: { list: typeof list } };
-    return { ...now, places: now.places.filter((p) => !['convoy', 'kraken', 'tug', 'relay'].includes(p.id) && !p.rare && !p.lastBattle), quests: { list: now.quests.list.filter((q) => !['egg', 'improbable-cargo', 'tow-job', 'tournament', 'ghost-signal'].includes(q.id)) } }; // (those are of later migrations)
+    return { ...now, places: now.places.filter((p) => !['convoy', 'kraken', 'tug', 'relay', 'last-ark'].includes(p.id) && !p.rare && !p.lastBattle), quests: { list: now.quests.list.filter((q) => !['egg', 'improbable-cargo', 'tow-job', 'tournament', 'ghost-signal'].includes(q.id)) } }; // (those are of later migrations)
   };
   const now = run(from(old));
   assert.deepEqual(now, { places: [{ ...asFirst(station), count: 2 }], quests: { list: [...list.filter((q) => q.id !== 'shower-season'), asFirst(list.find((q) => q.id === 'shower-season'))] } });
@@ -951,10 +951,11 @@ test('migration 43: a tweaked list of the ark\'s parts gets the escape pods', as
 test('migration 44: tweaked places of the campaign get the relay stations, which take the place of a derelict and some wrecks', async () => {
   const file = 'config/campaign.json', { places } = (await loadConfig(fsRead)).campaign, relay = places.find((p) => p.id === 'relay')!;
   const migrated = (list: object[]) => migrateTweaks({ [file]: { places: list as Json[] } }, 43).files[file] as unknown as { places: typeof places };
+  const wreck = places.find((p) => p.id === 'last-ark')!; // (of a later migration)
   const before = places.filter((p) => p !== relay).map((p) => (['derelict', 'wrecks'].includes(p.id) ? { ...p, count: 2 } : p)), now = migrated(before).places;
   assert.deepEqual([...now].sort((a, b) => a.id.localeCompare(b.id)), [...places].sort((a, b) => a.id.localeCompare(b.id)));
   const own = places.filter((p) => p.id === 'wrecks').map((p) => ({ ...p, count: 5 }));
-  assert.deepEqual(migrated(own).places, [...own, relay], 'a number of the player\'s own stays');
+  assert.deepEqual(migrated(own).places, [...own, relay, wreck], 'a number of the player\'s own stays');
   assert.deepEqual(migrated([{ ...relay, count: 1 }, ...before]).places, [{ ...relay, count: 1 }, ...before]);
 });
 
@@ -962,22 +963,30 @@ test('migration 45: the rebels keep the first of their tweaked colours, and thei
   const migrated = (render: { [key: string]: Json }) => migrateTweaks({ 'config/game.json': { render } }, 44).files;
   assert.deepEqual(migrated({ rebelColors: ['#112233', '#445566'], maxZoom: 2 }), { 'config/game.json': { render: { rebelColor: '#112233', maxZoom: 2 } } });
   assert.deepEqual(migrated({ maxZoom: 2 }), { 'config/game.json': { render: { maxZoom: 2 } } });
-  const file = 'config/campaign.json', { places } = (await loadConfig(fsRead)).campaign, world = places.find((p) => p.lastBattle?.rebels)!, told = (description: string) => migrateTweaks({ [file]: { places: [{ ...world, description }] as unknown as Json[] } }, 44).files;
-  assert.deepEqual(told('This world never gave in. Free it, and three rebel ships fight on your side against the flagship.'), { [file]: { places: [world] } });
-  assert.deepEqual(told('Mine'), { [file]: { places: [{ ...world, description: 'Mine' }] } }, 'words of the player\'s own stay');
+  const file = 'config/campaign.json', { places } = (await loadConfig(fsRead)).campaign, world = places.find((p) => p.lastBattle?.rebels)!, wreck = places.find((p) => p.id === 'last-ark')! /* (of a later migration) */, told = (description: string) => migrateTweaks({ [file]: { places: [{ ...world, description }, wreck] as unknown as Json[] } }, 44).files;
+  assert.deepEqual(told('This world never gave in. Free it, and three rebel ships fight on your side against the flagship.'), { [file]: { places: [world, wreck] } });
+  assert.deepEqual(told('Mine'), { [file]: { places: [{ ...world, description: 'Mine' }, wreck] } }, 'words of the player\'s own stay');
+});
+
+test('migration 47: tweaked places of the campaign get the wreck of the last ark, unless they have one', async () => {
+  const file = 'config/campaign.json', { places } = (await loadConfig(fsRead)).campaign, wreck = places.find((p) => p.insteadOf)!, others = places.filter((p) => p !== wreck);
+  const migrated = (list: object[]) => migrateTweaks({ [file]: { places: list as Json[] } }, 46).files;
+  assert.deepEqual(migrated(others), { [file]: { places: [...others, wreck] } });
+  assert.deepEqual(migrated([{ ...wreck, count: 2 }]), { [file]: { places: [{ ...wreck, count: 2 }] } });
 });
 
 test('migration 46: the colonies in tweaked places of the campaign are homeworlds, and there are three, unless the player has set another number', async () => {
   const file = 'config/campaign.json', { places } = (await loadConfig(fsRead)).campaign, colony = places.find((p) => p.id === 'colony')!, { homeworld: _, ...plain } = colony;
   const migrated = (list: object[]) => migrateTweaks({ [file]: { places: list as Json[] } }, 45).files[file] as unknown as { places: typeof places };
+  const wreck = places.find((p) => p.id === 'last-ark')!; // (of a later migration)
   const before = { ...plain, count: 2, description: colony.description.replace('A world', 'A colony') };
   assert.notEqual(before.description, colony.description);
   assert.deepEqual(migrated(places.map((p) => (p === colony ? before : p))).places, places);
   const nest = places.find((p) => p.id === 'nest')!;
-  assert.deepEqual(migrated([{ ...nest, names: ['The Brood', 'Mother of Spores'] }]).places, [nest], 'the nest makes way for the faction of that name');
+  assert.deepEqual(migrated([{ ...nest, names: ['The Brood', 'Mother of Spores'] }]).places, [nest, wreck], 'the nest makes way for the faction of that name');
   const own = { ...before, count: 5, description: 'Mine.' };
-  assert.deepEqual(migrated([own]).places, [{ ...own, homeworld: true }]);
-  assert.deepEqual(migrated([{ ...colony, homeworld: false }]).places, [{ ...colony, homeworld: false }]);
+  assert.deepEqual(migrated([own]).places, [{ ...own, homeworld: true }, wreck]);
+  assert.deepEqual(migrated([{ ...colony, homeworld: false }]).places, [{ ...colony, homeworld: false }, wreck]);
 });
 
 test('keys saved as a tweak become the player\'s own, as they were, but not from someone else\'s file', () => {
