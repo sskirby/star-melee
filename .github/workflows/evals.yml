@@ -6,6 +6,9 @@ name: Evals
 
 on:
   workflow_dispatch:
+    inputs:
+      models:
+        description: The Claude models to ask, with spaces between them. Empty for those in evals/run.ts
 
 permissions:
   contents: read
@@ -27,6 +30,7 @@ jobs:
       - run: npm ci --ignore-scripts
       - shell: bash
         env:
+          MODELS: ${{ inputs.models }}
           # (These say who we are, and are no secret.)
           ANTHROPIC_FEDERATION_RULE_ID: fdrl_014ncdcyHT8GsLqJrhfrGKyw
           ANTHROPIC_ORGANIZATION_ID: 961a2a4d-e6b7-8128-8000-049dab5ab4ae
@@ -43,4 +47,4 @@ jobs:
           identify
           while sleep 120; do identify || true; done &
           trap "kill $!" EXIT
-          node evals/run.ts
+          node evals/run.ts $MODELS
