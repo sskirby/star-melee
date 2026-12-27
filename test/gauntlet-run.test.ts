@@ -158,11 +158,11 @@ test('the steering keys move the highlight', async () => {
 });
 
 test('Enter takes the highlighted choice', async () => {
-  const p = await choosing();
+  const p = await choosing(), run = p.game.gauntlet.run!, [, second] = run.offers;
+  assert.ok('upgrade' in second);
   p.press('KeyD');
-  p.press('KeyA');
   p.press('Enter');
-  assert.equal(p.game.gauntlet.run!.repairs, 1, 'the first offer');
+  assert.deepEqual(run.upgrades, [second.upgrade]);
 });
 
 test('after the choice comes the fight that was announced', async () => {
