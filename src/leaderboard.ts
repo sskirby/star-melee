@@ -80,6 +80,8 @@ export class Leaderboard {
   readonly gone = new Set<number>();
   /** How giving the run with this id another name goes, or why it didn't. */
   renaming: { id: number; name: string; how: Renaming } | null = null;
+  /** The run whose line the player left to change their name in the settings: it is open again when they are back. */
+  leftAt: number | null = null;
   /** The names that runs were given here, and when, by the runs' ids. */
   private readonly renamed = new Map<number, { name: string; at: number }>();
   /** The unsent runs are being sent because the player pressed the button for it. */

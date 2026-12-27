@@ -24,7 +24,7 @@ function claude() {
     models.push(model);
     asked.push(name);
     if (it.down) throw new Error('overloaded');
-    return { stop_reason: name.includes('unspeakable') ? 'refusal' : 'end_turn', usage: { input_tokens: 1, output_tokens: 1 }, content: [{ type: 'text', text: JSON.stringify({ why: '', rude: name.includes('bad') }) }] } as unknown as Awaited<ReturnType<Client['messages']['create']>>;
+    return { stop_reason: name.includes('unspeakable') ? 'refusal' : 'end_turn', usage: { input_tokens: 1, output_tokens: 1 }, content: [{ type: 'text', text: JSON.stringify({ why: '', rude: name.toLowerCase().includes('bad') }) }] } as unknown as Awaited<ReturnType<Client['messages']['create']>>;
   } } };
   return Object.assign(it, { client });
 }
@@ -85,7 +85,7 @@ test('a run whose name is rude goes on the list under a stand-in, and says so', 
 test('every run with the same rude name has the same stand-in, in capitals too', async (t) => {
   const l = leaderboard(t);
   await l.send(1, 'bad name');
-  await l.send(2, 'bad name');
+  await l.send(2, 'Bad Name');
   await l.check([1, 2]);
   await l.send(3, 'BAD name');
   await l.check([3]);
@@ -297,6 +297,31 @@ test('the player\'s other runs of that day get the new name too, or they would b
   assert.deepEqual((await l.query('SELECT name FROM runs ORDER BY id')).map((r) => r.name), ['Bob', 'Bob', 'Ann']);
 });
 
+test('a run of that day under another name keeps it, as somebody else may have flown it here', async (t) => {
+  const l = await flownDaily(t);
+  await l.query("UPDATE runs SET name = 'Zoe' WHERE id = 2");
+  await l.rename(1, 'Bob', 2);
+  await l.check();
+  assert.deepEqual((await l.query('SELECT name FROM runs ORDER BY id')).map((r) => r.name), ['Bob', 'Zoe', 'Ann']);
+});
+
+test('a run of that day that is still to be checked gets the new name too', async (t) => {
+  const l = await flownDaily(t);
+  await l.send(4, 'Ann');
+  await l.query('UPDATE runs SET day = 7 WHERE id = 4');
+  await l.rename(1, 'Bob', 4);
+  await l.check([4]);
+  assert.deepEqual((await l.query('SELECT name FROM runs WHERE id = 4')).map((r) => r.name), ['Bob']);
+});
+
+test('a player who is called like a stand-in changes nothing for the run that has it', async (t) => {
+  const l = await replaced(t), [{ name }] = await l.list();
+  await l.send(2, name);
+  await l.check([2]);
+  assert.deepEqual(l.judge.asked, [name]);
+  assert.deepEqual((await l.list()).map((r) => !!r.standIn), [true, false]);
+});
+
 test('a run that is of no day takes no others along', async (t) => {
   const l = await flownDaily(t);
   await l.query('UPDATE runs SET day = NULL');
@@ -370,6 +395,15 @@ test('a deleted run keeps nothing of its names', async (t) => {
   await l.ask('/runs/delete', { secrets: [secretOf(1)] });
   const [{ name, refused, wanted, stand_in }] = await l.query('SELECT * FROM runs');
   assert.deepEqual([name, refused, wanted, stand_in], ['', null, null, 0]);
+});
+
+test('a name that is fine on one run is so on the next, though it was refused in capitals', async (t) => {
+  const l = await replaced(t);
+  await l.query("UPDATE runs SET refused = 'BAD NAME'");
+  await l.query("INSERT INTO runs (name, release, ship, seed, picks, keys, points, sent_at, status, judged) VALUES ('bad name', '', 's', 9, '', '', 0, 0, 'shown', 1)");
+  await l.send(2, 'bad name');
+  assert.equal(await settleKnown(l.query, [passes(3)]), 0);
+  assert.equal((await l.query('SELECT stand_in FROM runs WHERE id = 3'))[0].stand_in, 0);
 });
 
 test('the owner can let a name through after all, for later runs too', async (t) => {

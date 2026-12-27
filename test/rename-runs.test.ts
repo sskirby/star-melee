@@ -159,13 +159,11 @@ test('while one run is being renamed, no other can be', async () => {
   assert.equal(renames.length, 1);
 });
 
-test('a run that is no longer on the leaderboard goes from the list', async () => {
-  const p = await player();
+test('the player hears it if the run is no longer on the leaderboard', async () => {
   said = { body: { renamed: false } };
-  runs = [runs[1]];
-  await renamed(await entry(1), p);
+  const p = await renamed();
   assert.deepEqual(p.game.gauntlet.leaderboard.renaming, { id: 1, name: 'Juno', how: 'gone' });
-  assert.deepEqual(p.game.gauntlet.leaderboard.runs!.map((r) => r.id), [2]);
+  assert.ok(list(p, 1).includes('This run is no longer on the leaderboard.'));
 });
 
 test('why a run wasn\'t renamed is forgotten once the player has another name', async () => {

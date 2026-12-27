@@ -277,7 +277,7 @@ async function take(request: Request, env: Env, context: Context): Promise<Respo
 
 /**
  * Take another name for the run that was sent with this secret, but not one that was found rude on it. Claude judges it before anyone sees it.
- * `sameDay`: the secrets of the player's other runs of that day, which get it too, or the day's list would have them twice.
+ * `sameDay`: the secrets of other runs of that day from the same browser. Those with the same name get the new one too, or the day's list would have the player twice.
  */
 async function rename(request: Request, env: Env, context: Context): Promise<Response> {
   if (!(await env.DELETING.limit(senderIn(request))).success) return refuse(429, 'too-often');
@@ -285,12 +285,12 @@ async function rename(request: Request, env: Env, context: Context): Promise<Res
   if (!isSecret(secret) || !Array.isArray(sameDay) || sameDay.length > MAX_DELETED || !sameDay.every(isSecret)) return answer(400, { error: 'secret' });
   if (!name) return refuse(400, 'name');
   const hash = await hashOf(secret);
-  const run = await env.DB.prepare(`SELECT day, lower(refused) IS lower(?) AS rude FROM runs WHERE status = 'shown' AND secret_hash = ?`).bind(name, hash).first<{ day: number | null; rude: number }>();
+  const run = await env.DB.prepare(`SELECT name, day, lower(refused) IS lower(?) AS rude FROM runs WHERE status = 'shown' AND secret_hash = ?`).bind(name, hash).first<{ name: string; day: number | null; rude: number }>();
   if (!run) return answer(200, { renamed: false });
   if (run.rude) return refuse(400, 'name');
   const others = await unjudged(env, Date.now());
-  await env.DB.prepare(`UPDATE runs SET wanted = ?1, judged = 0, name_retry_at = 0 WHERE status = 'shown' AND lower(refused) IS NOT lower(?1) AND (secret_hash = ?2 OR (day = ?3 AND secret_hash IN (SELECT value FROM json_each(?4))))`)
-    .bind(name, hash, run.day, JSON.stringify(await Promise.all(sameDay.map(hashOf)))).all();
+  await env.DB.prepare(`UPDATE runs SET wanted = ?1, judged = 0, name_retry_at = 0 WHERE lower(refused) IS NOT lower(?1) AND ((status = 'shown' AND secret_hash = ?2) OR (status IN ('shown', 'unchecked') AND day = ?3 AND lower(name) = lower(?5) AND secret_hash IN (SELECT value FROM json_each(?4))))`)
+    .bind(name, hash, run.day, JSON.stringify(await Promise.all(sameDay.map(hashOf))), run.name).all();
   lists.delete(env.DB);
   // (As for new runs: only the first in line asks, and the timer sees to the rest.)
   if (!others) context.waitUntil(startCheck(env, false));

@@ -64,7 +64,7 @@ A replay can't tell who pressed the keys, or how fast the game ran while they di
 
 A name that Claude won't talk about at all counts as rude. If it gives no answer, the run goes on the list as it is, Sentry hears of it (below), and the name is judged an hour later.
 
-The refused name stays in the database (`refused`), to see what Claude gets wrong. To let one through after all, for later runs too:
+The refused name stays in the database (`refused`), to see what Claude gets wrong. To let one through after all, for later runs too (as long as a run on the list has it):
 
 ```sql
 UPDATE runs SET name = CASE WHEN stand_in THEN refused ELSE name END, refused = NULL, stand_in = 0 WHERE refused = 'the name';

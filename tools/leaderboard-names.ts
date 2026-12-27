@@ -58,8 +58,14 @@ export async function settleKnown(query: Query, verdicts: Checked[], now = Date.
 /** Ask Claude about the names that are left. Those that got no verdict wait an hour, and the owner hears of it. */
 export async function judgeNames(query: Query, client: Client, verdicts: Checked[], now = Date.now()): Promise<{ judged: number; rude: number; unanswered: number }> {
   const names = (await unjudged(query, now, verdicts)).slice(0, AT_ONCE);
+  const standIns = new Map<string, string>(); // (the same one in capitals)
   let rude = 0;
-  const standIn = async (name: string) => { rude++; await refuse(query, [[name, newStandIn()]]); };
+  const standIn = async (name: string) => {
+    const key = name.toLowerCase(), known = standIns.get(key) ?? newStandIn();
+    standIns.set(key, known);
+    rude++;
+    await refuse(query, [[name, known]]);
+  };
   // (Each is noted as it comes, so that none is lost, or paid for twice, if the job runs out of time.)
   const { verdicts: said, problems } = await askAll(client, JUDGE, names, undefined, (name, v) => (v.rude ? standIn(name) : accept(query, [name])));
   // A name that Claude won't even talk about is no name for the list.

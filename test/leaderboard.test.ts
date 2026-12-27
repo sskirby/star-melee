@@ -526,6 +526,10 @@ test('the service answers nothing else, and exports nothing else, or Cloudflare 
   assert.equal((await ask('/runs/health', { method: 'POST' })).status, 405);
 });
 
+test('the word list has no lookbehind, which the game could not even start with on an older iPhone', () => {
+  assert.ok(!/\(\?<[=!]/.test(readFileSync(new URL('../src/rude-names.ts', import.meta.url), 'utf8')));
+});
+
 test('names are made fit to show, and rude ones are refused', () => {
   for (const name of ['Dickens', 'Essex', 'grape', 'Cassandra', 'Hancock', 'shiitake', 'Con', 'Niger', 'Poorna', 'Poornima', 'MC Rapper', 'Annal', 'Pennis', 'Kikelomo', 'Penistone', 'Pornchai', 'Ewan Kerr', 'Orbit Chief',
     'Nikki Kelly', 'Open Issue', 'Ana L', 'Ace 5', 'J. R. R. Tolkien', '李雷', 'Zoë K',

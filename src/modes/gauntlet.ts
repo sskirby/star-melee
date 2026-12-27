@@ -213,7 +213,6 @@ export class GauntletMode extends RunMode {
   async rename(run: Pick<ShownRun, 'id' | 'mark'>): Promise<void> {
     await this.leaderboard.rename(run, this.game.myName);
     if (!this.leaderboard.renaming) this.lookForNames();
-    else if (this.leaderboard.renaming.how === 'gone') await this.reloadLists();
   }
 
   /** Load the lists again every so often, until no run waits for its new name, or the player has gone on. */

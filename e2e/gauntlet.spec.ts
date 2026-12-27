@@ -119,9 +119,7 @@ test('a player sees a mark on a run whose name was replaced, and gives it theirs
   await page.locator('.shared-runs li').getByRole('button').click();
   await page.getByRole('button', { name: 'Set my name' }).click();
   await page.locator('#settings-name').fill('Juno');
-  await page.locator('#btn-settings-close').click();
-  await page.getByRole('button', { name: 'Leaderboard' }).click();
-  await page.locator('.shared-runs li').getByRole('button').click();
+  await page.locator('#btn-settings-close').click(); // (back to the same line)
   await page.locator('#btn-rename').focus();
   await page.keyboard.press('Enter');
   await expect(page.locator('.rename-run')).toHaveText('It will be called Juno soon.');

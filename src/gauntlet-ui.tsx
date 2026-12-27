@@ -39,7 +39,7 @@ export const crewText = (crew: number): string => `${crew} crew`;
 /** Beside the ship list, where the second player's would be: the best runs so far. */
 function GauntletPanel({ g }: GameProps) {
   // (The daily run is about the others, so theirs is the list it opens with.)
-  const [everyone, setEveryone] = useState({ own: false, today: true }), which = g.gauntlet.today ? 'today' : 'own', shared = everyone[which];
+  const [everyone, setEveryone] = useState({ own: g.gauntlet.leaderboard.leftAt !== null, today: true }), which = g.gauntlet.today ? 'today' : 'own', shared = everyone[which];
   const show = (on: boolean) => setEveryone({ ...everyone, [which]: on });
   return (
     // (contain: as tall as the ship list beside it, however long its own list, so that switching lists moves nothing.)
@@ -251,7 +251,8 @@ const NoRuns = ({ children }: { children: ReactNode }) => <p className="none m-0
  * (Exported for the tests, which open a line that way.) `sameShip`: they all flew the same, so it goes unsaid. `now`: the balance version of this game, which dims the runs flown on older ones.
  */
 export function RunList<R extends Omit<ShownRun, 'name' | 'balance'> & Partial<Pick<ShownRun, 'name' | 'balance'> & Pick<CoopRecord, 'partner'>>>({ g, runs, marked, first, now = null, sameShip, className }: GameProps & { runs: readonly R[]; sameShip?: boolean; marked: (run: R) => boolean; first?: number; now?: number | null; className: string }) {
-  const [open, setOpen] = useState(first);
+  const [open, setOpen] = useState(first ?? g.gauntlet.leaderboard.leftAt ?? undefined);
+  useEffect(() => { g.gauntlet.leaderboard.leftAt = null; }, [g]);
   const list = useRef<HTMLUListElement>(null), shown = useRef<HTMLLIElement>(null);
   // Low in the list, what a press opens would be out of sight. (On a phone it is the whole panel that scrolls.)
   useLayoutEffect(() => {
@@ -306,7 +307,7 @@ function RenameRun({ g, run }: GameProps & { run: { id: number; name?: string; m
       {says && <span role="status" className="basis-full text-gold">{how ? NOT_RENAMED[how] : refused ? NOT_RENAMED.name : 'This name is a placeholder, as the one on this run looked rude.'}</span>}
       {/* (Never `disabled`: see SendRun.) */}
       {may && <Button ref={ref} id="btn-rename" className="max-w-full px-2 py-0.5 wrap-anywhere aria-disabled:opacity-50" aria-disabled={busy} onClick={() => void g.gauntlet.rename(run)}>{busy && renaming.id === run.id ? 'Renaming…' : <>Rename to <bdi>{name}</bdi></>}</Button>}
-      {says && (run.standIn || refused) && how !== 'gone' && <Button id="btn-change-name" className="px-2 py-0.5" onClick={() => g.openSidePage('settings')}>{name ? 'Change my name' : 'Set my name'}</Button>}
+      {says && (run.standIn || refused) && how !== 'gone' && <Button id="btn-change-name" className="px-2 py-0.5" onClick={() => { leaderboard.leftAt = run.id; g.openSidePage('settings'); }}>{name ? 'Change my name' : 'Set my name'}</Button>}
     </div>);
 }
 

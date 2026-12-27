@@ -79,7 +79,10 @@ test('whatever goes wrong with the names, the check saves the runs, and says so'
 });
 
 test('new names are judged also when no run waits', () => {
-  assert.match(read('.github/workflows/leaderboard-check.yml'), /needs\.replay\.result == 'skipped' && needs\.fetch\.outputs\.names != '0'/);
+  const checking = read('.github/workflows/leaderboard-check.yml');
+  assert.match(checking, /needs\.replay\.result == 'skipped' && needs\.fetch\.outputs\.names != '0'/);
+  assert.match(checking, /^ {6}names: \$\{\{ steps\.fetch\.outputs\.names \}\}$/m);
+  assert.match(read('tools/leaderboard.ts'), /GITHUB_OUTPUT, `runs=\$\{runs\.length\}\\nnames=\$\{names\.length\}\\n`/);
 });
 
 const LISTING = `Listing tests:
