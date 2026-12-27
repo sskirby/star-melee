@@ -64,9 +64,10 @@ tests about them don't notice, so that nobody has to look for those by hand:
 mise exec -- node tools/untested.ts > /tmp/untested-<number>.txt 2>&1   # plain node where mise is missing
 ```
 
-A small change takes a few minutes, a large one up to about 20, so don't wait for it: name the file in the briefing, for that reviewer to read last. The files
-that no test is about and the tests it left out matter as much as the list. The last line gives the totals once it is done. If it ends without a
-list, that line says what to do, such as naming the files that matter most (`node tools/untested.ts src/sim/claw.ts`) or the tests to run
+A small change takes a few minutes, a large one up to about 20, so start the reviewers without it: name the file in the briefing, for that reviewer to read
+last. It is done when its last line gives the totals ("40 breaks tried..."). If it isn't by the time the reviewer ends, go through the list
+yourself once it is, before step 3. The files that no test is about and the tests it left out matter as much as the list. If it ends without a list,
+its last line says what to do, such as naming the files that matter most (`node tools/untested.ts src/sim/claw.ts`) or the tests to run
 (`--tests test/claw.test.ts`).
 
 Give each agent its name and its own port: 20000 + 10 × the PR number, plus 1, 2, 3... (21141 is the first agent

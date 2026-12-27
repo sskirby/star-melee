@@ -238,22 +238,37 @@ export function failingIn(log: string, tests: string[]): string[] {
   return tests.length === 1 ? tests : tests.filter((test) => log.includes(`\n\t${test}\n`) || log.includes(`Error running file "${test}"`));
 }
 
-/** Let one round of tests after another try what is still unnoticed. `breakThem` is `breakAll`, for these places and tests, in the time for this round:
- *  all there is for the first and the last, and `half` for the others, so that none of them takes it all from the rest. */
+/** Let one round of tests after another try what is still unnoticed, and what they haven't tried yet. `breakThem` is `breakAll`, for these places and tests,
+ *  in all the time that is left, or `half` of it: the first tests and the last get all, and the others half, so that none takes it all from the rest.
+ *  One that needs more gets a second turn after the others. */
 export async function inTurn(places: string[], rounds: Round[], breakThem: (places: string[], tests: string[], half: boolean) => Promise<Report | 'late' | string[]>) {
-  const ran = new Set<string>(), failing = new Set<string>(), late = new Set<string>();
+  const ran = new Set<string>(), failing = new Set<string>(), late = new Set<string>(), tried = new Map<string, Set<string>>();
   let report: Report | undefined;
-  for (const [i, { tests, files }] of rounds.entries()) {
-    // (The first to finish tries everything, as a break that isn't in its report would be forgotten.)
-    const left = report ? unnoticedPlaces(report).filter((place) => !files || files.some((file) => place.startsWith(`${file}:`))) : places;
-    for (let trying = tests.filter((t) => !failing.has(t)); left.length && trying.length; trying = trying.filter((t) => !failing.has(t))) {
-      const result = await breakThem(left, trying, i > 0 && i < rounds.length - 1);
+  const waiting: (Round & { again?: boolean })[] = [...rounds];
+  for (let round = waiting.shift(), isFirst = true; round; round = waiting.shift(), isFirst = false) {
+    const { files, again } = round;
+    for (;;) {
+      const tests = round.tests.filter((t) => !failing.has(t));
+      // (The first to finish tries everything, as a break that isn't in its report would be forgotten.)
+      const left = report ? unnoticedPlaces(report).filter((place) => (!files || files.some((file) => place.startsWith(`${file}:`))) && !tests.every((t) => tried.get(t)?.has(place))) : places;
+      if (!left.length || !tests.length) break;
+      const half = !isFirst && !again && waiting.some((other) => other.tests.some((t) => !tests.includes(t)));
+      const result = await breakThem(left, tests, half);
       if (Array.isArray(result)) {
         for (const test of result) failing.add(test);
         continue;
       }
-      for (const test of trying) (result === 'late' ? late : ran).add(test);
-      if (result !== 'late') report = report ? together(report, result) : result;
+      if (result === 'late') {
+        if (half) waiting.push({ ...round, again: true });
+        else for (const test of tests) late.add(test);
+        break;
+      }
+      const passed = unnoticedPlaces(result);
+      for (const test of tests) {
+        ran.add(test);
+        tried.set(test, new Set([...tried.get(test) ?? [], ...passed]));
+      }
+      report = report ? together(report, result) : result;
       break;
     }
   }

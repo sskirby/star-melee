@@ -255,48 +255,67 @@ test('what the first tests never run, and others run without noticing, is not sa
   assert.ok(!summary(together(reported(broken('NoCoverage')), reported(broken('Survived')))).includes('not run'));
 });
 
-/** Lets these rounds of tests try the condition in SOURCE, where each round ends as told, and says what was asked for each time too. */
-async function turns(rounds: (string[] | Round)[], ends: Record<string, Report | 'late' | string[]>) {
-  const tries: [string, string][] = [], halves: boolean[] = [];
-  const result = await inTurn(['src/a.ts:2-2'], rounds.map((round) => Array.isArray(round) ? { tests: round } : round), async (places, tests, half) => {
-    tries.push([places.join(), tests.join()]);
-    halves.push(half);
-    return ends[tests.join()];
-  });
-  return { ...result, tries, halves };
-}
 const SURVIVED = reported(broken('Survived')), KILLED = reported(broken('Killed'));
+/** A report on two files, src/a.ts and src/b.ts, where nothing was noticed. */
+const BOTH: Report = { files: { ...SURVIVED.files, 'src/b.ts': SURVIVED.files['src/a.ts'] } };
+const A = 'src/a.ts:2:4-2:9', B = 'src/b.ts:2:4-2:9', ALL = 'all of it';
+
+/** Lets these rounds of tests try ALL. Each turn of a test (or tests, 'a+b') ends as told, one after the other. Also says who tried what, and with how much time. */
+async function turns(rounds: (string | Round)[], ends: Record<string, (Report | 'late' | string[])[]>) {
+  const tries: string[] = [], times: string[] = [];
+  const result = await inTurn([ALL], rounds.map((round) => typeof round === 'string' ? { tests: round.split('+') } : round), async (places, tests, half) => {
+    const who = tests.join('+');
+    tries.push(`${who}: ${places.join()}`);
+    times.push(`${who}: ${half ? 'half' : 'all'}`);
+    return ends[who].shift()!;
+  });
+  return { ...result, tries, times };
+}
 
 test('later tests only try what the first ones let pass', async () => {
-  assert.deepEqual((await turns([['quick'], ['slow']], { quick: SURVIVED, slow: KILLED })).tries, [['src/a.ts:2-2', 'quick'], ['src/a.ts:2:4-2:9', 'slow']]);
+  assert.deepEqual((await turns(['quick', 'slow'], { quick: [SURVIVED], slow: [KILLED] })).tries, [`quick: ${ALL}`, `slow: ${A}`]);
 });
 
 test('once all is noticed, no other test is run', async () => {
-  assert.deepEqual((await turns([['quick'], ['slow']], { quick: KILLED })).ran, ['quick']);
+  assert.deepEqual((await turns(['quick', 'slow'], { quick: [KILLED] })).ran, ['quick']);
 });
 
 test('tests that fail with nothing broken are left out, and the others still run', async () => {
-  const { ran, failing } = await turns([['a', 'bad', 'worse']], { 'a,bad,worse': ['bad'], 'a,worse': ['worse'], a: SURVIVED });
+  const { ran, failing } = await turns(['a+bad+worse'], { 'a+bad+worse': [['bad']], 'a+worse': [['worse']], a: [SURVIVED] });
   assert.deepEqual({ ran, failing }, { ran: ['a'], failing: ['bad', 'worse'] });
 });
 
+test('a round of which every test fails does not stop the next', async () => {
+  assert.deepEqual((await turns(['bad', 'good'], { bad: [['bad']], good: [KILLED] })).ran, ['good']);
+});
+
 test('what was found is kept when later tests run out of time', async () => {
-  const { report, late } = await turns([['quick'], ['slow']], { quick: SURVIVED, slow: 'late' });
+  const { report, late } = await turns(['quick', 'slow'], { quick: [SURVIVED], slow: ['late'] });
   assert.deepEqual({ report, late }, { report: SURVIVED, late: ['slow'] });
 });
 
-test('a round of which every test fails does not stop the next', async () => {
-  assert.deepEqual((await turns([['bad'], ['good']], { bad: ['bad'], good: KILLED })).ran, ['good']);
-});
-
 test('a round for some files does not try the others', async () => {
-  assert.deepEqual((await turns([['quick'], { tests: ['slow'], files: ['src/b.ts'] }], { quick: SURVIVED })).ran, ['quick']);
+  assert.deepEqual((await turns(['quick', { tests: ['slow'], files: ['src/b.ts'] }], { quick: [BOTH], slow: [BOTH] })).tries, [`quick: ${ALL}`, `slow: ${B}`]);
 });
 
-test('a slow test only gets half of the time that is left, unless it is the last', async () => {
-  assert.deepEqual((await turns([['quick'], ['slow'], ['slower']], { quick: SURVIVED, slow: SURVIVED, slower: SURVIVED })).halves, [false, true, false]);
+test('a test does not try again what it let pass', async () => {
+  const { tries } = await turns(['quick', { tests: ['slow'], files: ['src/b.ts'] }, 'slow'], { quick: [BOTH], slow: [{ files: { 'src/b.ts': BOTH.files['src/b.ts'] } }, SURVIVED] });
+  assert.deepEqual(tries, [`quick: ${ALL}`, `slow: ${B}`, `slow: ${A}`]);
 });
 
 test('the first tests that finish try every file, whichever they are about', async () => {
-  assert.deepEqual((await turns([{ tests: ['slow'], files: ['src/b.ts'] }], { slow: SURVIVED })).tries, [['src/a.ts:2-2', 'slow']]);
+  assert.deepEqual((await turns(['quick', { tests: ['slow'], files: ['src/b.ts'] }], { quick: ['late'], slow: [BOTH] })).tries, [`quick: ${ALL}`, `slow: ${ALL}`]);
+});
+
+test('the first tests and the last get all the time that is left, and the others half', async () => {
+  assert.deepEqual((await turns(['quick', 'slow', 'slower'], { quick: [BOTH], slow: [BOTH], slower: [BOTH] })).times, ['quick: all', 'slow: half', 'slower: all']);
+});
+
+test('a slow test that no other waits for gets all the time', async () => {
+  assert.deepEqual((await turns(['quick', { tests: ['slow'], files: ['src/b.ts'] }, 'slow'], { quick: [BOTH], slow: ['late', 'late'] })).times, ['quick: all', 'slow: all', 'slow: all']);
+});
+
+test('a test for which half the time was too little gets the rest once the others are done', async () => {
+  const { times, late } = await turns(['quick', 'slow', 'slower'], { quick: [BOTH], slow: ['late', SURVIVED], slower: [BOTH] });
+  assert.deepEqual({ times, late }, { times: ['quick: all', 'slow: half', 'slower: half', 'slow: all'], late: [] });
 });
