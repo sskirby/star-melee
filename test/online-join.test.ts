@@ -45,6 +45,8 @@ async function joining(link: TestLink, code = 'ABCDE') {
   return { result, peer, conn: peer.conns[0] };
 }
 
+const assertSays = (text: string, part: string) => assert.ok(text.includes(part), `"${part}" is not in: ${text}`);
+
 async function failure(p: Promise<unknown>): Promise<JoinError> {
   const err = await p.then(() => assert.fail('should not have connected'), (e: unknown) => e);
   assert.ok(err instanceof JoinError, `a JoinError, not ${String(err)}`);
@@ -66,7 +68,7 @@ test('no route between the two networks fails at once, not after the timeout, an
   conn.emit('error', { type: 'negotiation-failed', message: 'Negotiation of connection to test-ABCDE failed.' });
   const err = await failure(result);
   assert.deepEqual([err.stage, err.kind], ['connect', 'negotiation-failed']);
-  assert.match(err.message, /direct connection/);
+  assertSays(err.message, 'direct connection');
 });
 
 test('a connection that closes before it opens is a connection that could not get through', async () => {
@@ -81,7 +83,7 @@ test('a connection that never opens times out at the connect step', async () => 
   const { result } = await joining(new TestLink(IMPATIENT));
   const err = await failure(result);
   assert.deepEqual([err.stage, err.kind], ['connect', 'timeout']);
-  assert.match(err.message, /direct connection/);
+  assertSays(err.message, 'direct connection');
 });
 
 test('the matchmaking server: no answer, or an error, fail at the server step', async () => {
@@ -93,11 +95,11 @@ test('the matchmaking server: no answer, or an error, fail at the server step', 
   FakePeer.server = (peer) => peer.emit('error', { type: 'network', message: 'Lost connection to server.' });
   err = await failure(new TestLink().join('ABCDE'));
   assert.deepEqual([err.stage, err.kind], ['server', 'network']);
-  assert.match(err.message, /internet connection/);
+  assertSays(err.message, 'internet connection');
 
   FakePeer.server = (peer) => peer.emit('error', { type: 'browser-incompatible', message: '' });
   err = await failure(new TestLink().join('ABCDE'));
-  assert.match(err.message, /This browser cannot/);
+  assertSays(err.message, 'This browser cannot');
   FakePeer.server = (peer) => peer.emit('open');
 });
 
@@ -371,49 +373,76 @@ test('someone who asked while another was taking the seat gets it if that one go
   link.close();
 });
 
-test('the host answers only once the joiner asks: Chromium can lose what it says on a connection before that', async () => {
+// Chromium can lose what is said on a connection before the other side asks.
+/** A host, and how many sessions it has begun. `connect`: someone's connection to it opens, and says nothing yet. */
+async function hosting() {
   const link = new TestLink();
-  let joined = 0;
+  const begun = { joins: 0 };
   FakePeer.made = [];
-  await link.host(() => joined++);
-  const peer = FakePeer.made.at(-1)!;
-  const guest = new FakeConn();
-  peer.emit('connection', guest);
-  guest.opens();
-  await sleep(20);
-  assert.deepEqual([guest.sent, joined], [[], 0], 'nothing said, and the session waits: nothing may come before the welcome');
+  await link.host(() => begun.joins++);
+  const connect = async () => {
+    const conn = new FakeConn();
+    FakePeer.made.at(-1)!.emit('connection', conn);
+    conn.opens();
+    await sleep(20);
+    return conn;
+  };
+  return { link, begun, connect };
+}
+/** ...whose guest has joined. */
+async function hostingAGuest() {
+  const host = await hosting();
+  const guest = await host.connect();
   guest.emit('data', { type: 'ask' });
   await tick();
-  assert.deepEqual([guest.sent, joined], [[{ type: 'welcome', role: 'play' }], 1]);
+  return host;
+}
 
-  // A spectator, and someone turned away, are answered when they ask too.
+test('a host says nothing to a joiner, and begins no session, until the joiner asks', async () => {
+  const { link, begun, connect } = await hosting();
+  const guest = await connect();
+  assert.deepEqual([guest.sent, begun.joins], [[], 0]); // (nothing may come before the welcome)
+  guest.close(); // (or the host would go on waiting for them to ask)
+  link.close();
+});
+
+test('a host welcomes a player once they ask', async () => {
+  const { link, begun, connect } = await hosting();
+  const guest = await connect();
+  guest.emit('data', { type: 'ask' });
+  await tick();
+  assert.deepEqual([guest.sent, begun.joins], [[{ type: 'welcome', role: 'play' }], 1]);
+  link.close();
+});
+
+test('a host takes a spectator only once they ask', async () => {
+  const { link, connect } = await hostingAGuest();
   const spectators: Channel[] = [];
   link.onSpectator = (ch) => { spectators.push(ch); return true; };
-  const watcher = new FakeConn();
-  peer.emit('connection', watcher);
-  watcher.opens();
-  await sleep(20);
+  const watcher = await connect();
   assert.equal(spectators.length, 0);
   watcher.emit('data', { type: 'ask' });
   assert.equal(spectators.length, 1);
+  link.close();
+});
+
+test('a host turns someone away only once they ask', async () => {
+  const { link, connect } = await hostingAGuest();
   link.onSpectator = () => false;
-  const turnedAway = new FakeConn();
-  peer.emit('connection', turnedAway);
-  turnedAway.opens();
-  await sleep(20);
+  const turnedAway = await connect();
   assert.deepEqual(turnedAway.sent, []);
   turnedAway.emit('data', { type: 'ask' });
   assert.deepEqual(turnedAway.sent, [{ type: 'full' }]);
   link.close();
 });
 
-test('a host whose guest has gone gives the seat to the next to join, on the same code, and passes on nothing of the first', async () => {
+/** A host whose guest has joined. `knock`: someone joins, and the host's session (if any) has yet to begin. */
+async function hostWithGuest() {
   const link = new TestLink({ ...NET, connectTimeoutSeconds: 60 });
-  let joins = 0;
+  const begun = { joins: 0 };
   FakePeer.made = [];
-  await link.host(() => joins++);
+  await link.host(() => begun.joins++);
   const peer = FakePeer.made.at(-1)!;
-  /** Someone joins, and the host's session (if any) has yet to begin. */
   const knock = async () => {
     const conn = new FakeConn();
     peer.emit('connection', conn);
@@ -423,46 +452,86 @@ test('a host whose guest has gone gives the seat to the next to join, on the sam
     await tick();
     return conn;
   };
-  const got: string[] = [], soFar = () => got.slice();
+  /** What the host's sessions were passed. */
+  const got: string[] = [];
+  const listen = (who: string) => {
+    link.onMessage = (m) => got.push(`${who} ${m.type}`);
+    link.onClose = () => got.push(`${who} closed`);
+  };
   const first = await knock();
-  link.onMessage = (m) => got.push(`first ${m.type}`);
-  link.onClose = () => got.push('first closed');
-  assert.equal(link.freeSeat(), 'back');
-  first.emit('data', { type: 'ping', ts: 1 }); // still on its way
-
-  assert.equal(link.seatFree, true);
+  listen('first');
+  return { link, peer, begun, knock, got, listen, first };
+}
+/** ...and the seat was freed with a message of theirs still on its way, and the next joined and said hello. */
+async function seatPassedOn() {
+  const host = await hostWithGuest(), { link, knock, first } = host;
+  link.freeSeat();
+  first.emit('data', { type: 'ping', ts: 1 });
   const second = await knock();
-  assert.equal(link.seatFree, false);
-  assert.equal(joins, 2);
-  assert.deepEqual(second.sent, [{ type: 'welcome', role: 'play' }]);
   second.emit('data', { type: 'hello', v: 1, config: '' });
-  await sleep(250);
-  assert.equal(first.open, false, 'hung up on, once what it was told had time to arrive');
-  assert.equal(link.conn, second as unknown);
-  assert.deepEqual(soFar(), []);
-  link.onMessage = (m) => got.push(`second ${m.type}`);
-  link.onClose = () => got.push('second closed');
-  assert.deepEqual(soFar(), ['second hello'], 'what came before its session began was kept for it');
+  return { ...host, second };
+}
 
-  // A guest whose connection closes; and the matchmaking server lost during a game.
-  peer.drop();
+test('a host whose guest has gone has the seat free for the next, on the same code', async () => {
+  const { link } = await hostWithGuest();
+  assert.equal(link.freeSeat(), 'back');
+  assert.equal(link.seatFree, true);
+  link.close();
+});
+
+test('the next to join takes the free seat', async () => {
+  const { link, begun, second } = await seatPassedOn();
+  assert.deepEqual([link.seatFree, begun.joins, second.sent], [false, 2, [{ type: 'welcome', role: 'play' }]]);
+  link.close();
+});
+
+test('the guest who had the seat is hung up on, once what it was told had time to arrive', async () => {
+  const { link, first, second } = await seatPassedOn();
+  await sleep(250);
+  assert.equal(first.open, false);
+  assert.equal(link.conn, second as unknown);
+  link.close();
+});
+
+test('nothing of the first guest is passed on to the next one\'s session, which gets what came before it began', async () => {
+  const { link, got, listen } = await seatPassedOn();
+  await sleep(250);
+  assert.deepEqual(got, []);
+  listen('second');
+  assert.deepEqual(got, ['second hello']);
+  link.close();
+});
+
+test('the next guest\'s connection closing is passed on to its session', async () => {
+  const { link, got, listen, second } = await seatPassedOn();
+  listen('second');
+  got.length = 0;
   second.close();
   await tick();
-  assert.deepEqual(soFar(), ['second hello', 'second closed']);
+  assert.deepEqual(got, ['second closed']);
+  link.close();
+});
+
+test('a seat freed while the matchmaking server is lost is taken once the server is back', async () => {
+  const { link, peer, begun, knock, first } = await hostWithGuest();
+  peer.drop();
+  first.close();
+  await tick();
   assert.equal(link.freeSeat(), 'lost');
   peer.emit('open');
   assert.equal(link.broker, 'back');
   await knock();
-  assert.equal(joins, 3);
+  assert.equal(begun.joins, 2);
   link.close();
 });
 
-test('a seat kept for a guest lost mid-match goes only to who brings its token; others watch, also while the guest is still there', async () => {
+/** A host that takes spectators, whose guest joined with the token 'mine'. `knock`: someone joins with this one. */
+async function guestWithToken() {
   const link = new TestLink({ ...NET, connectTimeoutSeconds: 60 });
-  let joins = 0;
+  const begun = { joins: 0 };
   const watching: (string | undefined)[] = [];
   FakePeer.made = [];
-  await link.host(() => { joins++; });
+  await link.host(() => { begun.joins++; });
   link.onSpectator = (ch) => { watching.push(ch.token); return true; };
   const knock = async (token?: unknown) => {
     const conn = new FakeConn();
@@ -473,32 +542,79 @@ test('a seat kept for a guest lost mid-match goes only to who brings its token; 
     return conn;
   };
   const first = await knock('mine');
-  assert.deepEqual([joins, link.token, first.sent], [1, 'mine', [{ type: 'welcome', role: 'play' }]]);
-  await knock('mine'); // (another tab of the same browser)
+  return { link, begun, watching, knock, first };
+}
+/** ...and was lost, with the seat kept, after another tab of theirs and a stranger came to watch. */
+async function seatKept() {
+  const host = await guestWithToken(), { link, knock } = host;
+  await knock('mine');
   await knock('other');
-  assert.deepEqual([joins, watching], [1, ['mine', 'other']]);
-
   assert.equal(link.holdSeat(), 'back');
+  return host;
+}
+/** ...and came back. */
+async function tokenBrought() {
+  const host = await seatKept();
+  const back = await host.knock('mine');
+  return { ...host, back };
+}
+
+test('the first to join gets the seat, and their token is remembered', async () => {
+  const { link, begun, first } = await guestWithToken();
+  assert.deepEqual([begun.joins, link.token, first.sent], [1, 'mine', [{ type: 'welcome', role: 'play' }]]);
+  link.close();
+});
+
+// (The first of them is another tab of the same browser.)
+test('while the guest is still there, whoever comes watches, also with the guest\'s token', async () => {
+  const { link, begun, watching, knock } = await guestWithToken();
+  await knock('mine');
+  await knock('other');
+  assert.deepEqual([begun.joins, watching], [1, ['mine', 'other']]);
+  link.close();
+});
+
+test('a seat kept for a guest lost mid-match is not free', async () => {
+  const { link } = await seatKept();
   assert.equal(link.seatFree, false);
+  link.close();
+});
+
+test('a kept seat goes to nobody who brings no token, or another: they watch', async () => {
+  const { link, begun, watching, knock } = await seatKept();
   for (const token of ['other', undefined, 5, '', 'x'.repeat(65)]) await knock(token);
-  assert.deepEqual([joins, watching.length], [1, 7]);
-  const back = await knock('mine');
-  assert.deepEqual([joins, back.sent, link.conn, link.kept, link.seatFree], [2, [{ type: 'welcome', role: 'play', back: true }], back, false, false]);
+  assert.deepEqual([begun.joins, watching.length], [1, 7]);
+  link.close();
+});
+
+test('the guest who brings the token of a kept seat gets it back', async () => {
+  const { link, begun, back } = await tokenBrought();
+  assert.deepEqual([begun.joins, back.sent, link.conn, link.kept, link.seatFree], [2, [{ type: 'welcome', role: 'play', back: true }], back, false, false]);
+  link.close();
+});
+
+test('the old connection of a guest who is back is hung up on, and the new one is not', async () => {
+  const { link, first, back } = await tokenBrought();
   await sleep(250);
   assert.deepEqual([first.open, back.open], [false, true]);
+  link.close();
+});
 
-  // Lost, but not noticed until it knocks.
+test('a guest lost without the host noticing gets the seat as it knocks', async () => {
+  const { link, begun, knock } = await guestWithToken();
   link.onReturn = () => { link.holdSeat(); return true; };
   await knock('mine');
-  assert.equal(joins, 3);
+  assert.equal(begun.joins, 2);
+  link.close();
+});
 
-  // Given up on: the seat is anyone's, though strangers knocked meanwhile, and the token worth nothing more.
-  link.holdSeat();
+test('a seat given up on is anyone\'s, though strangers knocked meanwhile, and the token is worth nothing more', async () => {
+  const { link, begun, knock } = await seatKept();
   await knock('other');
   link.freeSeat();
   assert.deepEqual([link.seatFree, link.token], [true, '']);
   await knock();
-  assert.equal(joins, 4);
+  assert.equal(begun.joins, 2);
   link.close();
 });
 
@@ -613,29 +729,39 @@ test('keys go both ways on their own channel with someone who came after the sec
 test('anything else PeerJS throws keeps its own words', () => {
   const e = joinError('server', { type: 'invalid-key', message: 'API KEY "x" is invalid' });
   assert.deepEqual([e.stage, e.kind], ['server', 'invalid-key']);
-  assert.match(e.message, /API KEY/);
+  assertSays(e.message, 'API KEY');
   assert.equal(joinError('connect', new Error('boom')).kind, 'error');
 });
 
-test('players can mend a wrong code, an old copy, their connection or browser; anything else is an error, as is a matchmaking server out of reach', () => {
+test('what players can mend themselves, such as a wrong code or an old copy, is told apart from errors', () => {
   const theirs = ['peer-unavailable', 'full', 'timeout', 'older', 'newer', 'version', 'load', 'download', 'lost', 'network', 'socket-closed', 'disconnected', 'closed', 'negotiation-failed', 'connection-closed', 'browser-incompatible'];
   const ours = ['server-error', 'socket-error', 'codes-taken', 'config', 'tweaks', 'webrtc', 'message-too-big', 'not-open-yet', 'invalid-key', 'error'];
   assert.deepEqual([...theirs, ...ours].filter((kind) => playersCanMend(kind)), theirs);
-  // Until the matchmaking server is reached, it may be down. After that, it is the connection that dropped.
-  for (const kind of ['timeout', 'network', 'socket-closed', 'disconnected']) {
-    assert.deepEqual(['server', 'connect', 'answer'].map((stage) => playersCanMend(kind, stage)), [false, true, true], kind);
-  }
-  assert.equal(playersCanMend('lost', 'server'), true, 'a host that had reached it');
 });
 
-test('invite codes stay out of addresses sent in reports', () => {
-  assert.equal(withoutInviteCode('https://x/kirby-melee/?join=ABCDE'), 'https://x/kirby-melee/');
-  assert.equal(withoutInviteCode('https://x/?join=ABCDE&telemetry'), 'https://x/?telemetry');
-  assert.equal(withoutInviteCode('https://x/?a=1&join=AB&b=2#h'), 'https://x/?a=1&b=2#h');
-  assert.equal(withoutInviteCode('https://x/?quality=low'), 'https://x/?quality=low');
-  assert.equal(withoutInviteCode('https://x/?join=AB&join=CD&b=2'), 'https://x/?b=2');
-  assert.equal(withoutInviteCode('Failed https://x/?a=1&join=ABCDE\n  at f (a.js:1)'), 'Failed https://x/?a=1&\n  at f (a.js:1)', 'the text after an address stays');
+// Until the matchmaking server is reached, it may be down. After that, it is the connection that dropped.
+for (const kind of ['timeout', 'network', 'socket-closed', 'disconnected']) {
+  test(`${kind}: an error while reaching the matchmaking server, and the player's to mend once it has been reached`, () => {
+    assert.deepEqual(['server', 'connect', 'answer'].map((stage) => playersCanMend(kind, stage)), [false, true, true]);
+  });
+}
+
+test('a host that loses a matchmaking server it had reached can mend that itself', () => {
+  assert.equal(playersCanMend('lost', 'server'), true);
 });
+
+for (const [what, sent, kept] of [
+  ['an address', 'https://x/kirby-melee/?join=ABCDE', 'https://x/kirby-melee/'],
+  ['the first of two settings', 'https://x/?join=ABCDE&telemetry', 'https://x/?telemetry'],
+  ['a setting among others, with a fragment', 'https://x/?a=1&join=AB&b=2#h', 'https://x/?a=1&b=2#h'],
+  ['an address without one', 'https://x/?quality=low', 'https://x/?quality=low'],
+  ['two codes', 'https://x/?join=AB&join=CD&b=2', 'https://x/?b=2'],
+  ['an error\'s text, where what follows the address stays', 'Failed https://x/?a=1&join=ABCDE\n  at f (a.js:1)', 'Failed https://x/?a=1&\n  at f (a.js:1)'],
+] as const) {
+  test(`invite codes stay out of reports: ${what}`, () => {
+    assert.equal(withoutInviteCode(sent), kept);
+  });
+}
 
 test('invite codes stay out of everything else in a report, however deep', () => {
   const span = { name: '/', attributes: { 'url.full': { value: 'https://x/?join=ABCDE' } }, breadcrumbs: [{ message: 'Could not connect to peer kirby-melee-ABCDE' }], release: 'kirby-melee-tweaks' };

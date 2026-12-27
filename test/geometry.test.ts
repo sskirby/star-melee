@@ -8,42 +8,57 @@ import { Ray } from '../src/ray.ts';
 import { angularRadius, fromDegrees, radians, within } from '../src/angles.ts';
 import { separationAfter, speedToward, timeOfClosestApproach } from '../src/motion.ts';
 
-test('the arena wraps: the short way between points, and positions folded back in', () => {
-  const arena = new Arena(1600, 1000);
+const wrapping = () => new Arena(1600, 1000);
+
+test('the short way between two points goes across the arena\'s edge when that is nearer', () => {
+  const arena = wrapping(), a = { x: 700, y: 400 }, b = { x: -700, y: -400 };
   assert.equal(arena.shortX(900), -700);
-  assert.equal(arena.wrapX(810), -790);
-  assert.equal(arena.wrapX(-810), 790);
-  const a = { x: 700, y: 400 }, b = { x: -700, y: -400 };
-  assert.equal(arena.dx(a, b), 200); // across the right edge, not 1400 back to the left
-  assert.equal(arena.dy(a, b), 200);
+  assert.deepEqual([arena.dx(a, b), arena.dy(a, b)], [200, 200]); // across the right edge, not 1400 back to the left
   assert.equal(arena.distance(a, b), Math.hypot(200, 200));
-  assert.ok(arena.touching({ ...a, r: 150 }, { ...b, r: 150 }));
-  assert.ok(!arena.touching({ ...a, r: 100 }, { ...b, r: 100 }));
-  assert.ok(arena.touching({ ...a, r: 100 }, { ...b, r: 100 }, 100));
-  const p = { x: 790, y: 0 };
+});
+
+test('a position past an edge of the arena is folded back in', () => {
+  const arena = wrapping(), p = { x: 790, y: 0 };
+  assert.deepEqual([arena.wrapX(810), arena.wrapX(-810)], [-790, 790]);
   arena.shift(p, 20, 0);
   assert.equal(p.x, -790);
   assert.deepEqual(arena.pointFrom({ x: 790, y: 0 }, radians(0), 20), { x: -790, y: 0 });
 });
 
-test('a ray says how far along and aside things are, and where it first touches them', () => {
-  const arena = new Arena(1600, 1000);
-  const ray = new Ray(arena, 0, 0, radians(0)); // straight along +x
-  const rock = { x: 300, y: 40 };
+test('things touch across the arena\'s edge when within their radii, and any margin', () => {
+  const arena = wrapping(), a = { x: 700, y: 400 }, b = { x: -700, y: -400 };
+  assert.ok(arena.touching({ ...a, r: 150 }, { ...b, r: 150 }));
+  assert.ok(!arena.touching({ ...a, r: 100 }, { ...b, r: 100 }));
+  assert.ok(arena.touching({ ...a, r: 100 }, { ...b, r: 100 }, 100));
+});
+
+/** A ray straight along +x from the middle of the arena. */
+const alongX = () => new Ray(new Arena(1600, 1000), 0, 0, radians(0));
+
+test('a ray says how far along and aside things are', () => {
+  const ray = alongX(), rock = { x: 300, y: 40 };
   assert.equal(ray.along(rock), 300);
   assert.equal(ray.aside(rock), 40);
   assert.deepEqual(ray.pointAt(120), { x: 120, y: 0 });
-  assert.equal(ray.entry(rock, 50, 500), 270);    // enters the circle 30 short of its centre
-  assert.equal(ray.entry(rock, 30, 500), null);   // passes 40 to the side of a radius of 30
-  assert.equal(ray.entry(rock, 50, 200), null);   // too short to reach it
-  assert.equal(ray.entry({ x: 10, y: 0 }, 50, 500), 0); // starts inside it
-  assert.equal(ray.entry({ x: -40, y: 0 }, 50, 500), 0); // centre behind the start, but still overlapping it
-  assert.equal(ray.entry({ x: 530, y: 0 }, 50, 500), 480); // centre past the end, reaching back over it
-  // Off a corner: within 50 of the end both along and aside, but 57 from the end point itself.
-  assert.equal(ray.entry({ x: 540, y: 40 }, 50, 500), null);
-  assert.equal(ray.entry({ x: -40, y: 40 }, 50, 500), null);
-  // Across the right-hand edge: 700 is only 100 away from -800 the short way.
-  assert.equal(new Ray(arena, 700, 0, radians(0)).along({ x: -700, y: 0 }), 200);
+});
+
+/** A circle's centre, its radius and the length of a ray, and how far along the ray first touches it (null if it doesn't). */
+const ENTRIES: [string, { x: number; y: number }, number, number, number | null][] = [
+  ['touches a circle where it enters it, 30 short of the centre', { x: 300, y: 40 }, 50, 500, 270],
+  ['passes to the side of a smaller circle', { x: 300, y: 40 }, 30, 500, null],
+  ['can be too short to reach a circle', { x: 300, y: 40 }, 50, 200, null],
+  ['touches at once a circle that it starts inside', { x: 10, y: 0 }, 50, 500, 0],
+  ['touches at once a circle centred behind it that overlaps its start', { x: -40, y: 0 }, 50, 500, 0],
+  ['touches a circle centred past its end that reaches back over it', { x: 530, y: 0 }, 50, 500, 480],
+  // Within 50 of the end both along and aside, but 57 from the end point itself.
+  ['misses a circle off a corner of its end', { x: 540, y: 40 }, 50, 500, null],
+  ['misses a circle off a corner of its start', { x: -40, y: 40 }, 50, 500, null],
+];
+for (const [what, centre, radius, length, entry] of ENTRIES) test(`a ray ${what}`, () => assert.equal(alongX().entry(centre, radius, length), entry));
+
+test('a ray measures the short way, across the arena\'s edge', () => {
+  // 700 is only 100 away from -800 the short way.
+  assert.equal(new Ray(new Arena(1600, 1000), 700, 0, radians(0)).along({ x: -700, y: 0 }), 200);
 });
 
 test('distance to a line segment is to its nearest point, ends included', () => {
@@ -54,13 +69,19 @@ test('distance to a line segment is to its nearest point, ends included', () => 
   assert.equal(arena.distanceToSegment({ x: -30, y: -40 }, start, 100, 0), 50); // before the start
 });
 
-test('closest approach: when two things pass, how near, and how fast a gap is closing', () => {
+test('closest approach: when two things pass, and how near', () => {
   // A rock 100 ahead and 30 to the side, coming straight back at us at 50 a second.
   assert.equal(timeOfClosestApproach(100, 30, -50, 0), 2);
   assert.equal(separationAfter(100, 30, -50, 0, 2), 30);
-  assert.ok(timeOfClosestApproach(100, 30, 50, 0) < 0);        // going away: the closest moment is past
-  assert.equal(timeOfClosestApproach(100, 30, 0.5, 0), Infinity); // hardly moving relative to us
-  assert.equal(speedToward(30, 40, 100, 0, 100), 30);  // only the part of our speed that points at it counts
+});
+
+test('closest approach: for things going apart it is past, and for things hardly moving it never comes', () => {
+  assert.ok(timeOfClosestApproach(100, 30, 50, 0) < 0);
+  assert.equal(timeOfClosestApproach(100, 30, 0.5, 0), Infinity);
+});
+
+test('a gap closes only by the part of the speed that points at it', () => {
+  assert.equal(speedToward(30, 40, 100, 0, 100), 30);
   assert.equal(speedToward(-30, 40, 100, 0, 100), -30);
 });
 

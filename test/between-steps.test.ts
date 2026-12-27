@@ -39,7 +39,8 @@ test('a fast ship moves as far in every frame on screens of any speed', () => {
   }
 });
 
-test('a turn is drawn part-way, the short way round, and so are a flare, a held beam and a chain', () => {
+/** A flare, a turning ship, a held beam that bounces, a chain and a charge, as they were and then one step on. */
+function stepOn() {
   const { w, s, t, between } = setup();
   w.hazards.push({ id: 900, kind: 'hazard', type: 'flare', phase: 'firing', x: 0, y: 0, t: 1, duration: 1, angle: radians(0), front: 100, caught: [], color: '#ffffff', alive: true });
   s.angle = radians(Math.PI - 0.01);
@@ -48,23 +49,52 @@ test('a turn is drawn part-way, the short way round, and so are a flare, a held 
   s.charging = { ab: { ...ability(byId('veiled_crescent'), 'primary', 'beam') }, slot: 'primary', t: 0.4 };
   between.remember();
   s.charging.t = 0.3;
-  assert.ok(Math.abs(drawn(between, 0.5, () => s.charging!.t) - 0.35) < 1e-9, 'a charge');
   s.angle = radians(-Math.PI + 0.01);
   s.channelLength = 204; s.channelAim = radians(0.2); Object.assign(s.channelBounce, { angle: 2.1, length: 64 });
   s.tether.length = 78;
   w.hazards[0].front = 102;
   w.hazards[0].t = 0.5;
-  assert.ok(Math.abs(Math.cos(drawn(between, 0.5, () => s.angle)) + 1) < 1e-9);
-  assert.equal(drawn(between, 0.5, () => s.channelLength), 202);
-  assert.ok(Math.abs(drawn(between, 0.5, () => s.channelAim) - 0.15) < 1e-9);
-  assert.deepEqual(drawn(between, 0.5, () => [Math.round(s.channelBounce!.angle * 1000), s.channelBounce!.length]), [2050, 62]);
-  assert.equal(drawn(between, 0.5, () => s.tether!.length), 79);
-  assert.deepEqual(drawn(between, 0.5, () => [w.hazards[0].front, w.hazards[0].t]), [101, 0.75]);
-  // However fast the config has a flare go. The next one starts afresh.
+  const half = <T>(read: () => T) => drawn(between, 0.5, read);
+  return { w, s, half };
+}
+
+test('a charge is drawn part-way', () => {
+  const { s, half } = stepOn();
+  assert.ok(Math.abs(half(() => s.charging!.t) - 0.35) < 1e-9);
+});
+
+test('a turn is drawn part-way, the short way round', () => {
+  const { s, half } = stepOn();
+  assert.ok(Math.abs(Math.cos(half(() => s.angle)) + 1) < 1e-9);
+});
+
+test('a held beam and its bounce are drawn part-way', () => {
+  const { s, half } = stepOn();
+  assert.equal(half(() => s.channelLength), 202);
+  assert.ok(Math.abs(half(() => s.channelAim) - 0.15) < 1e-9);
+  assert.deepEqual(half(() => [Math.round(s.channelBounce!.angle * 1000), s.channelBounce!.length]), [2050, 62]);
+});
+
+test('a chain is drawn part-way', () => {
+  const { s, half } = stepOn();
+  assert.equal(half(() => s.tether!.length), 79);
+});
+
+test('a flare is drawn part-way', () => {
+  const { w, half } = stepOn();
+  assert.deepEqual(half(() => [w.hazards[0].front, w.hazards[0].t]), [101, 0.75]);
+});
+
+test('a flare is drawn part-way however fast the config has it go', () => {
+  const { w, half } = stepOn();
   w.hazards[0].front = 500;
-  assert.equal(drawn(between, 0.5, () => w.hazards[0].front), 300);
+  assert.equal(half(() => w.hazards[0].front), 300);
+});
+
+test('the next flare is drawn afresh, not on from the last', () => {
+  const { w, half } = stepOn();
   Object.assign(w.hazards[0], { front: 0, t: 8 });
-  assert.deepEqual(drawn(between, 0.5, () => [w.hazards[0].front, w.hazards[0].t]), [0, 8]);
+  assert.deepEqual(half(() => [w.hazards[0].front, w.hazards[0].t]), [0, 8]);
 });
 
 test('a ship crossing the edge is drawn at the edge, not half the arena away', () => {

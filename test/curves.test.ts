@@ -7,22 +7,20 @@ import { FULL_TURN } from '../src/angles.ts';
 
 const near = (a: number, b: number) => assert.ok(Math.abs(a - b) < 1e-9, `${a} is not ${b}`);
 
-test('lerp and clamp01: part of the way between two values, and kept within 0 to 1', () => {
-  assert.equal(lerp(10, 20, 0), 10);
-  assert.equal(lerp(10, 20, 0.5), 15);
-  assert.equal(lerp(10, 20, 1), 20);
-  assert.equal(clamp01(-0.2), 0);
-  assert.equal(clamp01(0.3), 0.3);
-  assert.equal(clamp01(7), 1);
+test('lerp goes part of the way between two values', () => {
+  assert.deepEqual([lerp(10, 20, 0), lerp(10, 20, 0.5), lerp(10, 20, 1)], [10, 15, 20]);
 });
 
-test('ramps rise or fall in a straight line and then hold', () => {
-  assert.equal(rampUp(0, 2), 0);
-  assert.equal(rampUp(1, 2), 0.5);
-  assert.equal(rampUp(5, 2), 1);
-  assert.equal(rampDown(0, 2), 1);
-  assert.equal(rampDown(1, 2), 0.5);
-  assert.equal(rampDown(5, 2), 0);
+test('clamp01 keeps a value within 0 to 1', () => {
+  assert.deepEqual([clamp01(-0.2), clamp01(0.3), clamp01(7)], [0, 0.3, 1]);
+});
+
+test('a ramp up rises in a straight line and then holds', () => {
+  assert.deepEqual([rampUp(0, 2), rampUp(1, 2), rampUp(5, 2)], [0, 0.5, 1]);
+});
+
+test('a ramp down falls in a straight line and then holds', () => {
+  assert.deepEqual([rampDown(0, 2), rampDown(1, 2), rampDown(5, 2)], [1, 0.5, 0]);
 });
 
 test('a wave swings between -1 and 1, once every full turn of rate times time', () => {
@@ -33,15 +31,17 @@ test('a wave swings between -1 and 1, once every full turn of rate times time', 
   near(wave(2.5, 4), wave(2.5 + FULL_TURN / 4, 4)); // and it repeats
 });
 
-test('a flicker jumps about between 0 and 1, holds still when time does, and differs from one phase to the next', () => {
+test('a flicker jumps about between 0 and 1, a new value 60 times a second', () => {
   const seen = Array.from({ length: 600 }, (_, i) => flicker((i + 0.5) / 60));
   assert.ok(seen.every((v) => v >= 0 && v < 1));
   assert.ok(Math.min(...seen) < 0.05 && Math.max(...seen) > 0.95);
   assert.ok(Math.abs(seen.reduce((a, b) => a + b) / seen.length - 0.5) < 0.05);
-  assert.ok(new Set(seen).size > 590, 'a new value 60 times a second');
-  assert.equal(flicker(3.001), flicker(3.002));
-  assert.notEqual(flicker(3, 1), flicker(3, 2));
+  assert.ok(new Set(seen).size > 590);
 });
+
+test('a flicker holds still when time does', () => assert.equal(flicker(3.001), flicker(3.002)));
+
+test('a flicker differs from one phase to the next', () => assert.notEqual(flicker(3, 1), flicker(3, 2)));
 
 test('a quickening pulse speeds up steadily from its first rate to its last', () => {
   const beats = (t: number) => quickening(t, 3, 1, 2) / FULL_TURN;

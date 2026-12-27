@@ -29,6 +29,7 @@ const version = (at = 'HEAD') => balanceOf(repo, at, first);
 /** What this commit adds to the version. */
 const adds = (files: Record<string, unknown>) => { const was = version()!; commit(files); return version()! - was; };
 
+// One test for them all: counting the version runs git over the whole history, for a second or more at a time.
 test('the balance version goes up with each commit that changes the fights or the points, and with no other', () => {
   assert.equal(version(), 1);
   const shown = commit({ [FIGHTS]: '2' });

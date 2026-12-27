@@ -73,22 +73,23 @@ test('the arrow counts on the stronger engine a ship has in the slingshot zone',
   assert.ok(at(300, 50)); // and to only 315
 });
 
-test('no arrow for a ship that is gone, shut down, or that gravity does not hold', () => {
-  const { w, s } = wedge();
-  assert.ok(wayOut(w, s));
-  s.status.shutdown = 1;
-  assert.equal(wayOut(w, s), null);
-  s.status.shutdown = 0;
-  const buff = (patch: object) => { s.buff = { t: 1, ab: { thrustMultiplier: 1, ignoreGravity: false, ...patch } } as unknown as typeof s.buff; };
-  buff({ ignoreGravity: true });
-  assert.equal(wayOut(w, s), null);
-  buff({ thrustMultiplier: 3 }); // over 180 against a pull of 127
-  assert.equal(wayOut(w, s), null);
-  buff({});
-  assert.ok(wayOut(w, s));
-  s.alive = false;
-  assert.equal(wayOut(w, s), null);
-});
+const buffed = (patch: object) => (s: World['ships'][0]) => { s.buff = { t: 1, ab: { thrustMultiplier: 1, ignoreGravity: false, ...patch } } as unknown as typeof s.buff; };
+/** What is done to a ship that would have the arrow, and whether it then has one. */
+const HELD: [string, (s: World['ships'][0]) => void, boolean][] = [
+  ['a ship that gravity holds has the arrow', () => {}, true],
+  ['a ship that is shut down has no arrow', (s) => { s.status.shutdown = 1; }, false],
+  ['a ship that gravity does not hold has no arrow', buffed({ ignoreGravity: true }), false],
+  ['a ship whose engine a buff makes stronger than the pull has no arrow', buffed({ thrustMultiplier: 3 }), false], // over 180 against a pull of 127
+  ['a ship with a buff that changes neither still has the arrow', buffed({}), true],
+  ['a ship that is gone has no arrow', (s) => { s.alive = false; }, false],
+];
+for (const [name, change, arrow] of HELD) {
+  test(name, () => {
+    const { w, s } = wedge();
+    change(s);
+    assert.equal(!!wayOut(w, s), arrow);
+  });
+}
 
 /** How far out the engine of `s` starts to beat gravity. */
 function crossover(w: World, s: World['ships'][0]): number {
@@ -97,7 +98,7 @@ function crossover(w: World, s: World['ships'][0]): number {
   return d;
 }
 
-test('an arrow that shows stays until the ship is clearly getting out, so it does not flicker', () => {
+test('an arrow that shows stays on a climbing ship until it is clearly getting out, so it does not flicker', () => {
   // Climbing just fast enough to reach the height where its engine beats gravity.
   const { w, s } = wedge(200);
   s.vx = 1.002 * Math.sqrt(2 * w.GM * (1 / 200 - 1 / crossover(w, s)));
@@ -105,21 +106,31 @@ test('an arrow that shows stays until the ship is clearly getting out, so it doe
   assert.ok(wayOut(w, s, { shown: true }));
   s.vx *= 1.2;
   assert.equal(wayOut(w, s, { shown: true }), null);
-  // Hovering where its engine just beats gravity.
-  const top = crossover(w, s);
-  Object.assign(s, { x: top + 2, vx: 0 });
+});
+
+test('an arrow that shows stays on a ship hovering where its engine just beats gravity', () => {
+  const { w, s } = wedge(200), top = crossover(w, s);
+  s.x = top + 2;
   assert.equal(wayOut(w, s), null);
   assert.ok(wayOut(w, s, { shown: true }));
   s.x = top * 1.25;
   assert.equal(wayOut(w, s, { shown: true }), null);
-  // Circling a little above that height, clearly on its way to where the arrow goes (1.25 times as far out).
-  Object.assign(s, { x: top * 1.09, vx: 0, vy: 0 });
+});
+
+// Where the arrow goes is 1.25 times as far out as where the engine beats gravity.
+test('an arrow that shows stays on a circling ship until it is clearly on its way to where the arrow goes', () => {
+  const { w, s } = wedge(200), top = crossover(w, s);
+  s.x = top * 1.09;
   const furthest = (r: number) => Math.sqrt(2 * w.GM * (1 / s.x - 1 / r) / (1 - (s.x / r) ** 2)); // the speed across that coasts out to r
   s.vy = furthest(top * 1.22);
   assert.ok(wayOut(w, s, { shown: true }));
   s.vy = furthest(top * 1.28);
   assert.equal(wayOut(w, s, { shown: true }), null);
-  // Falling fast enough to come back out as far, past the body with a little to spare: `vy` misses it by 5.
+});
+
+// Past the body with a little to spare: `vy` misses it by 5.
+test('an arrow that shows stays on a ship falling fast enough to come back out as far', () => {
+  const { w, s } = wedge(200);
   const near = w.centralBody.r + s.r + 5, vx = -500;
   s.x = 300;
   s.vx = vx;

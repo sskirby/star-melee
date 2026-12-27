@@ -26,27 +26,35 @@ const FUNCTIONS = {
   hypot: { ours: hypot, theirs: Math.hypot, sizes: [1, 5000] },
 };
 
-test('they agree with Math to about the last digit', () => {
-  for (const [name, { ours, theirs, sizes }] of Object.entries(FUNCTIONS)) {
+for (const [name, { ours, theirs, sizes }] of Object.entries(FUNCTIONS)) {
+  test(`${name} agrees with Math to about the last digit`, () => {
     for (const size of sizes) for (const [value, a, b] of sampled(ours, size)) {
       const expected = theirs(a, b);
       // Exponentials and lengths get large and small, so theirs is a share of the value. Past its limit, a huge angle is folded less exactly.
       const slack = name === 'exp' || name === 'hypot' ? expected * 1e-15 : size > 1e6 ? 1e-9 : 1e-15;
       if (!(Math.abs(value - expected) <= slack)) assert.fail(`${name}(${a}, ${b}) is ${value}, not ${expected}`);
     }
-  }
+  });
+}
+
+test('sin and cos agree with Math at the quarter turns', () => {
   for (const x of [0, Math.PI / 4, Math.PI / 2, Math.PI, -Math.PI]) {
     assert.ok(Math.abs(sin(x) - Math.sin(x)) < 2e-16);
     assert.ok(Math.abs(cos(x) - Math.cos(x)) < 2e-16);
   }
+});
+
+test('atan2 agrees with Math on the axes and diagonals, and at its limits', () => {
   for (const [y, x] of [[0, 0], [0, -1], [-0, -1], [1, 0], [-1, 0], [1, 1], [1, -1], [-1, -1]]) assert.equal(atan2(y, x), Math.atan2(y, x));
   for (const [y, x] of [[Infinity, Infinity], [Infinity, -Infinity], [-Infinity, -Infinity], [-Infinity, 5], [5, -Infinity], [1e308, -1], [-1e25, -1]]) assert.equal(atan2(y, x), Math.atan2(y, x));
-  assert.equal(hypot(-3, 4), 5);
-  assert.equal(hypot(0, 0), 0);
-  assert.equal(exp(0), 1);
-  assert.equal(exp(-1000), 0);
-  assert.equal(exp(1000), Infinity);
-  assert.ok(Number.isNaN(sin(NaN)) && Number.isNaN(atan2(NaN, 1)) && Number.isNaN(atan2(NaN, NaN)) && Number.isNaN(exp(NaN)));
+});
+
+test('hypot gives whole lengths exactly', () => assert.deepEqual([hypot(-3, 4), hypot(0, 0)], [5, 0]));
+
+test('exp ends exactly at 1, nothing and infinity', () => assert.deepEqual([exp(0), exp(-1000), exp(1000)], [1, 0, Infinity]));
+
+test('what is no number gives no number', () => {
+  assert.ok([sin(NaN), atan2(NaN, 1), atan2(NaN, NaN), exp(NaN)].every(Number.isNaN));
 });
 
 test('large exponentials are worked out here too, not by the machine', (t) => {
