@@ -71,6 +71,10 @@ for (const [how, path] of [['its name', 'src/sim/claw.ts'], ['./ in front', './s
   });
 }
 
+test('the changed files that were not asked for are counted, but not those that are never broken', () => {
+  assert.equal(plan(['src/sim.ts', 'src/ai.ts', 'src/sim/claw.ts', 'README.md'], ['src/ai.ts']).leftAlone, 2);
+});
+
 test('asking for a file that has not changed is refused, not answered with an empty list', () => {
   assert.throws(() => plan(['src/sim.ts'], ['src/sim.ts', 'src/smi.ts']), /has changed in src\/smi\.ts$/);
 });
@@ -321,11 +325,11 @@ test('a test that was late with its own files, and then tried all that was left,
 });
 
 /** The totals of BOTH after 3 minutes, when these tests ran out of time and each test had let these places pass. */
-const totalsOf = (slow: string[], had: Record<string, string[]> = {}) => totals(BOTH, slow, new Map(Object.entries(had).map(([test, places]) => [test, new Set(places)])), 3);
+const totalsOf = (slow: string[], had: Record<string, string[]> = {}) => totals(BOTH, slow, new Map(Object.entries(had).map(([test, places]) => [test, new Set(places)])), 0, 3);
 
 test('the totals count breaks, and the places they are at', () => {
   const report = reported(at(5, 15), at(5, 10), at(5, 10), at(14, 15, 'Killed'), at(1, 2, 'Ignored'));
-  assert.deepEqual(totals(report, [], new Map(), 3), { tried: 4, unnoticed: 3, places: 1, unfinished: 0, minutes: 3 });
+  assert.deepEqual(totals(report, [], new Map(), 2, 3), { tried: 4, unnoticed: 3, places: 1, unfinished: 0, leftAlone: 2, minutes: 3 });
 });
 
 test('a break that a test had no time for counts as unfinished', () => {

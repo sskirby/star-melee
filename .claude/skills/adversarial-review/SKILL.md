@@ -68,7 +68,7 @@ A small change takes a few minutes, a large one up to about 20, so start the rev
 last. It is done when its last line starts "For the record:". If it isn't by the time the reviewer ends, go through the list
 yourself once it is, before step 3. The files that no test is about and the tests it left out matter as much as the list. If it ends without a list,
 its last line says what to do, such as naming the files that matter most (`node tools/untested.ts src/sim/claw.ts`) or the tests to run
-(`--tests test/claw.test.ts`).
+(`--tests test/claw.test.ts`). Send that run to the same file: it then has the run that gave a list, for the record in step 4.
 
 Give each agent its name and its own port: 20000 + 10 × the PR number, plus 1, 2, 3... (21141 is the first agent
 on PR 114). On the same port, one agent's tests can run against another's build, or another review's.

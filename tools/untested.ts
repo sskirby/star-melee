@@ -60,7 +60,7 @@ export function testsAbout(file: string, tests: ReadonlyMap<string, string>): st
 
 const wasTried = (m: Mutant) => m.status !== 'Ignored' && m.status !== 'CompileError' && m.status !== 'RuntimeError';
 
-/** What to break and by which tests: the changed files of src/ (or those of them that are asked for), the tests that the branch changed (`own`), the
+/** What to break and by which tests: the changed files of src/ (or those of them that are asked for, and how many are then `leftAlone`), the tests that the branch changed (`own`), the
  *  others that are about these files (`about`), and the files that no test is about (`alone`). `filesOf`: which files a test is about. `all` has the text of each test file. */
 export function planned(changed: ReadonlyMap<string, Ranges>, all: ReadonlyMap<string, string>, asked: string[] = []) {
   const can = [...changed].filter(([file, ranges]) => /^src\/(?!config-fields\/).*\.tsx?$/.test(file) && ranges.length); // (config-fields/ is all words)
@@ -70,7 +70,7 @@ export function planned(changed: ReadonlyMap<string, Ranges>, all: ReadonlyMap<s
   const broken = can.filter(([file]) => !asked.length || wanted.some((path) => isIn(file, path)));
   const own = [...changed.keys()].filter((file) => all.has(file)), testsOf = broken.map(([file]) => ({ file, tests: testsAbout(file, all) }));
   const filesOf = (test: string) => testsOf.filter(({ tests }) => tests.includes(test)).map(({ file }) => file);
-  return { broken, own, filesOf, about: [...new Set(testsOf.flatMap(({ tests }) => tests))].filter((t) => !own.includes(t)), alone: testsOf.filter(({ tests }) => !tests.length).map(({ file }) => file) };
+  return { broken, leftAlone: can.length - broken.length, own, filesOf, about: [...new Set(testsOf.flatMap(({ tests }) => tests))].filter((t) => !own.includes(t)), alone: testsOf.filter(({ tests }) => !tests.length).map(({ file }) => file) };
 }
 
 /** Tests that are run together, on the breaks in these files, or in all. */
@@ -139,6 +139,8 @@ export interface Totals {
   tried: number; unnoticed: number; places: number;
   /** How many of the unnoticed breaks some test never got to, for lack of time. */
   unfinished: number;
+  /** How many changed files it was told to leave alone, by naming others. */
+  leftAlone: number;
   minutes: number;
 }
 
@@ -149,8 +151,8 @@ function missedIn(mutants: Mutant[]) {
 }
 
 /** The numbers of a report. `slow`: the tests that ran out of time, `had`: the places that each test did try and let pass. */
-export function totals(report: Report, slow: string[], had: ReadonlyMap<string, ReadonlySet<string>>, minutes: number): Totals {
-  const out: Totals = { tried: 0, unnoticed: 0, places: 0, unfinished: 0, minutes };
+export function totals(report: Report, slow: string[], had: ReadonlyMap<string, ReadonlySet<string>>, leftAlone: number, minutes: number): Totals {
+  const out: Totals = { tried: 0, unnoticed: 0, places: 0, unfinished: 0, leftAlone, minutes };
   for (const [file, { mutants }] of Object.entries(report.files)) {
     const { missed, outer } = missedIn(mutants);
     out.tried += mutants.filter(wasTried).length;
@@ -332,7 +334,7 @@ async function main(): Promise<void> {
   }
   const all = new Map(readdirSync(join(ROOT, 'test')).filter((f) => f.endsWith('.test.ts')).map((f) => [`test/${f}`, readFileSync(join(ROOT, 'test', f), 'utf8')]));
   const changed = changedLines(git('diff', '-U0', '--no-color', '--no-ext-diff', '--src-prefix=a/', '--dst-prefix=b/', base, '--'));
-  const { broken, own, about, alone, filesOf } = planned(changed, all, positionals.map((path) => resolve(path)));
+  const { broken, leftAlone, own, about, alone, filesOf } = planned(changed, all, positionals.map((path) => resolve(path)));
   if (!broken.length) { console.log('No changed lines in src/ to break.'); return; }
 
   const asked = values.tests === undefined ? undefined : testsNamed(values.tests, all), tests = asked ?? [...own, ...about];
@@ -350,7 +352,7 @@ async function main(): Promise<void> {
   if (tooSlow.length) console.log(`Left out, as they take over ${TOO_SLOW} seconds: ${tooSlow.join(', ')}`);
   if (late.length) console.log(`No time to try these on everything: ${late.join(', ')}`);
   if (!report) throw new Unable(late.length ? `Nothing to tell after ${minutes} minutes: name fewer files, those that matter most, or quicker tests` : 'No test was left to run: mend these, or name others with --tests');
-  const record = totals(report, [...late, ...tooSlow], tried, Math.ceil((Date.now() - started) / 60_000));
+  const record = totals(report, [...late, ...tooSlow], tried, leftAlone, Math.ceil((Date.now() - started) / 60_000));
   console.log(`Tests: ${ran.join(', ')}\n${summary(report)}`);
   if (record.unfinished) console.log(`${record.unfinished} of those were not tried by every test, for lack of time`);
   console.log(recordLine(record));

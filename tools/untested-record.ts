@@ -26,7 +26,7 @@ const START = '**Mutation testing**: ', NO_LIST = 'no list (', FINDINGS = '; fin
 /** The line for a pull request's description. */
 export function lineOf({ run, findings, valid, missed }: Record): string {
   const did = typeof run === 'string' ? `${NO_LIST}${run.replace(/\s+/g, ' ').trim()})`
-    : `${run.tried} breaks tried, ${run.unnoticed} unnoticed at ${run.places} places, ${run.unfinished} of them not tried by every test, ${run.minutes} min`;
+    : `${run.tried} breaks tried, ${run.unnoticed} unnoticed at ${run.places} places, ${run.unfinished} of them not tried by every test, ${run.leftAlone} changed files left out, ${run.minutes} min`;
   return `${START}${did}${FINDINGS}${findings}, valid: ${valid}, valid ones it missed: ${missed}`;
 }
 
@@ -37,10 +37,10 @@ export function recordOf(body: string): Record | undefined {
   if (!found) return undefined;
   const [findings, valid, missed] = found.slice(2).map(Number), did = found[1];
   if (did.startsWith(NO_LIST)) return { run: did.slice(NO_LIST.length, -1), findings, valid, missed };
-  const numbers = /^(\d+) breaks tried, (\d+) unnoticed at (\d+) places, (\d+) of them not tried by every test, (\d+) min$/.exec(did);
+  const numbers = /^(\d+) breaks tried, (\d+) unnoticed at (\d+) places, (\d+) of them not tried by every test, (\d+) changed files left out, (\d+) min$/.exec(did);
   if (!numbers) return undefined;
-  const [tried, unnoticed, places, unfinished, minutes] = numbers.slice(1).map(Number);
-  return { run: { tried, unnoticed, places, unfinished, minutes }, findings, valid, missed };
+  const [tried, unnoticed, places, unfinished, leftAlone, minutes] = numbers.slice(1).map(Number);
+  return { run: { tried, unnoticed, places, unfinished, leftAlone, minutes }, findings, valid, missed };
 }
 
 /** The description with this record, in place of an older one or below the stamps at its top. */
@@ -59,12 +59,12 @@ export function sumOf(records: { number: number; record: Record }[]): string {
   if (!records.length) return 'No pull request with a record.';
   const runs = records.flatMap(({ number, record: { run } }) => typeof run === 'string' ? [] : [{ number, ...run }]), of = (what: keyof Totals) => total(runs.map((r) => r[what]));
   const findings = total(records.map((r) => r.record.findings)), valid = total(records.map((r) => r.record.valid)), missed = total(records.map((r) => r.record.missed));
-  const unfinished = runs.filter((r) => r.unfinished), without = records.filter((r) => typeof r.record.run === 'string');
+  const unfinished = runs.filter((r) => r.unfinished || r.leftAlone), without = records.filter((r) => typeof r.record.run === 'string');
   return [
     `${records.length} pull requests, ${runs.length} with a list: ${of('tried')} breaks tried, ${of('unnoticed')} unnoticed at ${of('places')} places, ${of('minutes')} minutes`,
     `Of ${findings} findings from the lists, ${valid} were valid${share(valid, findings)}`,
     `Of ${valid + missed} valid findings about untested code, the lists had ${valid}${share(valid, valid + missed)}`,
-    `Not finished: ${unfinished.map((r) => `#${r.number} (${r.unfinished} breaks)`).join(', ') || 'none'}`,
+    `Not finished: ${unfinished.map((r) => `#${r.number} (${[r.unfinished && `${r.unfinished} breaks`, r.leftAlone && `${r.leftAlone} files`].filter(Boolean).join(', ')})`).join(', ') || 'none'}`,
     ...(without.length ? [`No list: ${without.map((r) => `#${r.number} (${r.record.run})`).join(', ')}`] : []),
   ].join('\n');
 }
@@ -72,7 +72,7 @@ export function sumOf(records: { number: number; record: Record }[]): string {
 /** What a run printed, as the record has it. */
 export const runIn = (output: string): Totals | string => recordIn(output) ?? (output.trim().split('\n').at(-1) || 'it printed nothing');
 
-interface Pull { number: number; body: string | null; merged_at: string | null; updated_at: string; author_association: string }
+export interface Pull { number: number; body: string | null; merged_at: string | null; updated_at: string; author_association: string }
 
 const gh = <T>(...args: string[]) => JSON.parse(execFileSync('gh', ['api', ...args], { ...GH_FROM, encoding: 'utf8', maxBuffer: 1e9 })) as T;
 
@@ -81,12 +81,15 @@ function fail(why: string): never {
   process.exit(1);
 }
 
-/** The pull requests merged since then, newest first. Anyone can open one here and write a record in it: only ours count. */
+/** Which of these count: those merged since then, and only ours, as anyone can open one here and write a record in it. */
+export const counted = (pulls: Pull[], since: number): Pull[] => pulls.filter((p) => p.merged_at && Date.parse(p.merged_at) >= since && byUs(p));
+
+/** The pull requests that count, from GitHub. */
 function mergedSince(since: number): Pull[] {
   const out: Pull[] = [];
   for (let page = 1; ; page++) {
     const pulls = gh<Pull[]>(`${REPO}/pulls?state=closed&sort=updated&direction=desc&per_page=100&page=${page}`);
-    out.push(...pulls.filter((p) => p.merged_at && Date.parse(p.merged_at) >= since && byUs(p)));
+    out.push(...counted(pulls, since));
     if (pulls.length < 100 || Date.parse(pulls.at(-1)!.updated_at) < since) return out;
   }
 }
