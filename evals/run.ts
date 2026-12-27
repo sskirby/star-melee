@@ -11,7 +11,7 @@
 
 import Anthropic from '@anthropic-ai/sdk';
 import { appendFileSync, readFileSync } from 'node:fs';
-import { nameToShow } from '../leaderboard/names.ts';
+import { nameToShow } from '../src/rude-names.ts';
 import { askAll } from './ask.ts';
 import { allNames, EITHER_WAY, HELD_BACK, TUNING } from './names.ts';
 import { either, report, totals, type Verdicts } from './score.ts';

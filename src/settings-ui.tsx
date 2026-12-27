@@ -6,6 +6,7 @@ import type { Game } from './main.ts';
 import { KEY_LAYOUTS } from './key-layouts.ts';
 import { keyLabel } from './key-letters.ts';
 import { PlayerNameBox } from './player-name-box.tsx';
+import { isRude } from './rude-names.ts';
 import { DETAILS, savingBattery, settings, type Detail, type Settings } from './settings.ts';
 import { SidePage } from './side-page.tsx';
 import { Button, cx, Section, Slider, SwitchButton } from './ui-kit.tsx';
@@ -72,7 +73,7 @@ export function SettingsPage({ g, wait }: GameProps & { wait?: ReactNode }) {
     <SidePage g={g} id="settings" title="Settings" closeId="btn-settings-close" wait={wait}>
       <div className="grid w-[900px] max-w-[96vw] shrink-0 grid-cols-1 gap-3 min-[640px]:grid-cols-2 phone:gap-2">
         <div className="flex flex-col gap-2.5 phone:gap-2">
-          <Section title="You" className={cx(LOW, silent && 'flex-1')}><Row label="Your name" hint="For online play and the leaderboard"><PlayerNameBox g={g} id="settings-name" className="w-40 py-1" /></Row>
+          <Section title="You" className={cx(LOW, silent && 'flex-1')}><Row label="Your name" hint={isRude(g.myName) ? <span role="status" className="name-refused text-gold">Can't go on the leaderboard</span> : 'For online play and the leaderboard'}><PlayerNameBox g={g} id="settings-name" className="w-40 py-1" /></Row>
             {!g.touchOnly && <Row label="Keys" hint={KEY_LAYOUTS[settings().keyLayout].name}><Button id="btn-keys" onClick={() => g.openSidePage('keys')}>Change keys</Button></Row>}
           </Section>
           {!silent && <Section title="Sound" className={cx(LOW, 'flex-1')}><Row label="Volume"><VolumeSlider g={g} /></Row></Section>}

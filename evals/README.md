@@ -1,8 +1,7 @@
 # Evals: telling rude names from innocent ones
 
-The shared leaderboard refuses rude names with a word list (`leaderboard/names.ts`), which can't tell what a name
-means. This measures how well it does, and how well Claude models do on the same names. Nothing in the game or
-the leaderboard uses a model.
+The shared leaderboard refuses the most blatant names with a word list (`src/rude-names.ts`), and has Claude judge the others
+(`tools/leaderboard-names.ts`). This measures how well the list does, and how well Claude models do on the same names.
 
 ```sh
 mise run evals                                      # the word list, and a small, a middle and a large model

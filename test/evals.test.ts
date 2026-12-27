@@ -139,7 +139,7 @@ async function run(args: string[], status = 500, body: unknown = {}): Promise<{ 
 test('the word list is scored without asking anyone, and an unknown option is refused', async () => {
   const { code, output, requests } = await run(['--words']);
   assert.deepEqual([code, requests], [0, 0]);
-  assert.match(output, /Innocent, refused: .*`Blue Tit`/);
+  assert.match(output, /\| Word list \| \d+ of \d+ \(\d+%\) \| 0 of \d+ \(0%\) \|/);
   assert.match(output, /Rude, let through: .*`Kill yourself`/);
   const { code: refused, requests: none } = await run(['--help']);
   assert.deepEqual([refused, none], [2, 0]);
