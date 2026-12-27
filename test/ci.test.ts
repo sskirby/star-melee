@@ -35,20 +35,22 @@ test('CI checks the TLA+ models again whenever something they are checked with c
   assert.deepEqual(imports.filter((i) => !i.startsWith('node:')), []);
 });
 
-/** A machine of the unit tests: its system, and the files it runs. */
-const UNIT_MACHINE = /^ +- \{ os: (\S+), files: '(.+?)' \}$/gm;
-/** The step that runs a machine's share of them, and this file on each. */
-const RUN_SHARE = /^        run: npm test -- test\/ci\.test\.ts '\$\{\{ matrix\.files \}\}'$/m;
+/** A machine of the unit tests: its system, and what it runs. */
+const UNIT_MACHINE = /^ +- \{ os: (\S+), run: (.+?) \}$/gm;
+/** What the machines with this system run. */
+const unitRuns = (system: string) => [...workflow.matchAll(UNIT_MACHINE)].filter(([, os]) => os === system).map(([, , run]) => run);
 
-test('CI runs every unit test file once, and those that show whether fights are the same on every processor on ARM too', () => {
-  const machines = [...workflow.matchAll(UNIT_MACHINE)].map(([, os, files]) => ({ os, files }));
-  const all = globSync('test/*.test.ts', { cwd: root }).sort();
-  assert.ok(all.length > 50);
-  const on = (os: string) => machines.filter((m) => m.os === os).flatMap((m) => globSync(m.files, { cwd: root })).sort();
-  assert.deepEqual(on('ubuntu-latest'), all);
-  assert.deepEqual(on('ubuntu-24.04-arm'), ['test/replays.test.ts', 'test/trig.test.ts']);
-  assert.match(workflow, RUN_SHARE);
+test('CI has one x64 machine for each part of the unit tests', () => {
+  const runs = unitRuns('ubuntu-latest');
+  assert.ok(runs.length > 1);
+  assert.deepEqual(runs, runs.map((_, i) => `node tools/unit-part.ts ${i + 1} ${runs.length}`));
 });
+
+test('the tests that show whether fights are the same on every processor run on ARM too', () => {
+  assert.deepEqual(unitRuns('ubuntu-24.04-arm'), ['npm test -- test/replays.test.ts test/trig.test.ts']);
+});
+
+test('each machine of the unit tests runs its own', () => assert.ok(workflow.includes('        run: ${{ matrix.run }}\n')));
 
 /** A checkout with all of the history, as it goes on after `actions/checkout`. */
 const ALL_HISTORY = /^@\S+.*\n +with:\n(?: +ref:.*\n)? +fetch-depth: 0/;

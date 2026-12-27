@@ -4,8 +4,7 @@
 //   node tools/e2e-part.ts 3 6               # the third of six parts
 //   node tools/e2e-part.ts times <run ids>   # note the slow tests again, from the logs of green runs of the Tests workflow
 //
-// The machines should finish together, as CI waits for the last. So the slow tests are dealt out first, the
-// slowest one before the others, each to the machine with the least to do. How long they take is in
+// The tests are dealt out by how long they take (tools/deal.ts). How long the slow ones take is in
 // e2e/slow-tests.json, and any test that isn't there counts as an ordinary one. A list that is out of date only makes the
 // parts less even: every test still runs. A test's time also depends on the machine, and on the test before it (what that
 // drew may still be on its way), so note them from three runs or so.
@@ -15,6 +14,7 @@ import { mkdtempSync, readFileSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { stripVTControlCharacters } from 'node:util';
+import { noted, shareOf } from './deal.ts';
 
 /** How many tests a `playwright test --list` says it found. */
 export const total = (listing: string): number => Number(/^Total: (\d+) tests? in /m.exec(listing)?.[1] ?? 0);
@@ -32,16 +32,7 @@ const named = (line: string): string => line.replace(/^\[\w+\] › (?:e2e\/)?([^
 export function deal(listing: string, part: number, parts: number, slow: Record<string, unknown> = JSON.parse(readFileSync(SLOW_TESTS, 'utf8')) as Record<string, unknown>): string[] {
   const tests = listing.split('\n').filter((line) => line.includes(' › ')).map((line) => line.trim());
   if (!tests.length || tests.length !== total(listing)) throw new Error(`Read ${tests.length} tests from a list of ${total(listing)}: has the format of playwright's --list changed?`);
-  const seconds = new Map(tests.map((test) => {
-    const noted = slow[named(test)];
-    return [test, typeof noted === 'number' && noted > 0 ? noted : ORDINARY_SECONDS];
-  }));
-  const work = Array<number>(parts).fill(0), mine = new Set<string>();
-  for (const test of tests.toSorted((a, b) => seconds.get(b)! - seconds.get(a)!)) { // (equals keep their order, so every machine deals alike)
-    const to = work.indexOf(Math.min(...work));
-    work[to] += seconds.get(test)!;
-    if (to === part - 1) mine.add(test);
-  }
+  const mine = new Set(shareOf(tests, (test) => noted(slow, named(test), ORDINARY_SECONDS), part, parts));
   return tests.filter((test) => mine.has(test));
 }
 
