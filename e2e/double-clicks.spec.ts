@@ -74,6 +74,8 @@ test.describe('on a small phone', () => {
 
 // (Steps of one test, as opening the page takes about a second.)
 test('on a computer, the second click of a double one is only for what was there at the first', async ({ page }) => {
+  /** After it, a press of "End turn" is enough. */
+  const oneMoveLeft = () => page.evaluate(() => { const { state, ark } = window.kirbyMelee.campaign.run!; state.moved = ark.moves - 1; });
   const fleet = () => page.evaluate(() => window.kirbyMelee.campaign.run!.state.fleet);
 
   await test.step('a hex of the map, which stays: the ark goes there', async () => {
@@ -97,7 +99,7 @@ test('on a computer, the second click of a double one is only for what was there
   });
 
   await test.step('"Move here", where "End turn" comes up: the turn goes on', async () => {
-    await page.evaluate(() => window.kirbyMelee.campaign.run!.endTurn());
+    await oneMoveLeft();
     const turn = () => page.evaluate(() => window.kirbyMelee.campaign.run!.state.turn), now = await turn();
     await page.evaluate(() => window.kirbyMelee.campaign.pointAt({ row: 4, col: 8 }));
     await later(page, 1000);
@@ -108,7 +110,8 @@ test('on a computer, the second click of a double one is only for what was there
 
   await test.step('the same beside a finger that rests on the screen, where the page makes the clicks itself', async () => {
     const run = () => page.evaluate(() => { const { ark: { col }, turn } = window.kirbyMelee.campaign.run!.state; return { col, turn }; });
-    await page.evaluate(() => { const { run } = window.kirbyMelee.campaign; run!.endTurn(); window.kirbyMelee.campaign.pointAt({ row: 4, col: 9 }); });
+    await oneMoveLeft();
+    await page.evaluate(() => window.kirbyMelee.campaign.pointAt({ row: 4, col: 9 }));
     const { turn } = await run(), at = await middle(page, '#map-move');
     await later(page, 1000);
     await page.evaluate(({ x, y }) => {

@@ -311,6 +311,7 @@ test('Enter ends the turn once the ark has moved and there is nothing to do', as
 
 test('Space does not end a turn in which there is nothing to do', async () => {
   const { p, c } = await campaign();
+  haveMoved(p, c);
   p.press('Space');
   assert.equal(c.state.turn, 1);
 });
@@ -339,7 +340,7 @@ test('however often Space is pressed it moves the ark, and ends no turn', async 
 async function atAPlanet() {
   const { p, c } = await campaign(), planet = arkAt(p, c, 'planet');
   c.state.places = [planet]; // (nobody comes by)
-  p.game.render();
+  haveMoved(p, c); // (so that only its work is left)
   return { p, c };
 }
 /** Hold Enter for half a second, and look at another window. */
@@ -525,6 +526,8 @@ test('a way through a black hole is a move that is left to make', async () => {
   const { p, c } = await campaign(), hole = c.terrain.find((t) => c.terrainOf(t).leads)!;
   c.state.ark = { ...hole.hexes[0] };
   c.state.places = [];
+  c.state.terrain!.push({ kind: 'star', hexes: hexesOf(c.rules.map).filter((h) => hexDistance(h, hole.hexes[0]) === 1) }); // (it can go nowhere else)
+  c.state.seen = [...hexesOf(c.rules.map).keys()];
   p.game.campaign.mapCursor = null;
   p.game.render();
   assertStarts(p, 'map-through', 'Go back through');

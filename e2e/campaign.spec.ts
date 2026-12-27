@@ -423,7 +423,7 @@ test('by keyboard on the map, a button that goes leaves the focus somewhere usef
 
   // "Move here" goes as it is pressed: a second Enter opens the list of ships, and doesn't end the turn.
   const turnNow = () => page.evaluate(() => window.kirbyMelee.campaign.run!.state.turn), before = await turnNow();
-  await change((g) => { const c = g.campaign.run!, { row, col } = c.state.ark; Object.assign(c.state, { moved: 0, acted: false }); g.campaign.pointAt([{ row, col: col + 1 }, { row, col: col - 1 }, { row: row + 1, col }, { row: row - 1, col }].find((h) => c.canMove(h) && !c.placeAt(h))!); });
+  await change((g) => { const c = g.campaign.run!, { row, col } = c.state.ark; Object.assign(c.state, { moved: c.ark.moves - 1, acted: false }); g.campaign.pointAt([{ row, col: col + 1 }, { row, col: col - 1 }, { row: row + 1, col }, { row: row - 1, col }].find((h) => c.canMove(h) && !c.placeAt(h))!); });
   await at('map-move').press('Enter');
   await expect(at('map-build')).toBeFocused();
   await page.keyboard.press('Enter');
