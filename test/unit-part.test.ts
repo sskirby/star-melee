@@ -2,17 +2,18 @@
 import { test, type TestContext } from 'node:test';
 import assert from 'node:assert/strict';
 import { spawnSync } from 'node:child_process';
-import { existsSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { existsSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
+import { fileURLToPath } from 'node:url';
 import { dealFiles, unitFiles } from '../tools/unit-part.ts';
 
 const root = new URL('../', import.meta.url);
 const files = ['a', 'b', 'c', 'd'].map((f) => `test/${f}.test.ts`);
 
-test('every unit test file runs on one machine', () => {
-  assert.ok(unitFiles().length > 150);
-  for (const parts of [1, 3, 7]) assert.deepEqual(Array.from({ length: parts }, (_, i) => dealFiles(unitFiles(), i + 1, parts)).flat().sort(), unitFiles(), `${parts} parts`);
+test('every unit test file is dealt to one machine', () => {
+  const all = readdirSync(new URL('test/', root)).filter((f) => f.endsWith('.test.ts')).map((f) => `test/${f}`).sort();
+  for (const parts of [1, 3, 7]) assert.deepEqual(Array.from({ length: parts }, (_, i) => dealFiles(unitFiles(), i + 1, parts)).flat().sort(), all, `${parts} parts`);
 });
 
 test('a slow file gets a machine to itself while the others share one', () => {
@@ -30,44 +31,52 @@ test('the list of slow unit test files names real ones', () => { // or none woul
   assert.ok(found.length > slow.length / 2, `only ${found.length} of ${slow.length} are still there: note them again with \`mise exec -- node tools/unit-part.ts times\``);
 });
 
-/** Runs test files with this code, one at a time and in this order, as a machine of CI does. */
-function runFiles(t: TestContext, codes: string[]) {
+const PASSES = "test('fine', () => {});", FAILS = "test('bad', () => { throw new Error('no energy'); });";
+
+/** Runs a part of the unit tests, as a machine of CI does, in a folder with these test files (their names and code) and one of CI's own checks. */
+function runPart(t: TestContext, files: Record<string, string>, part = '1', parts = '1', slow = {}) {
   const folder = mkdtempSync(join(tmpdir(), 'unit-part-'));
   t.after(() => rmSync(folder, { recursive: true }));
-  // (Names the wrong way round: by name, the last would come first.)
-  const paths = codes.map((code, i) => {
-    const file = join(folder, `${9 - i}.test.mjs`);
-    writeFileSync(file, `import { test } from 'node:test';\n${code}\n`);
-    return file;
-  });
-  const program = join(folder, 'machine.mjs');
-  writeFileSync(program, `import os from 'node:os'; import { syncBuiltinESMExports } from 'node:module';
-    os.availableParallelism = () => 1; syncBuiltinESMExports();
-    const { runInOrder } = await import(${JSON.stringify(new URL('tools/unit-part.ts', root).href)});
-    process.exitCode = await runInOrder(${JSON.stringify(paths)}) ? 0 : 1;`);
+  mkdirSync(join(folder, 'test'));
+  writeFileSync(join(folder, 'test/slow-files.json'), JSON.stringify(slow));
+  for (const [name, code] of Object.entries({ ci: "test('CI is checked', () => {});", ...files })) writeFileSync(join(folder, `test/${name}.test.ts`), `import { test } from 'node:test';\n${code}\n`);
   const { NODE_TEST_CONTEXT: _, ...env } = process.env; // (or it would think that it is a test file itself)
-  const { status, stdout } = spawnSync(process.execPath, [program], { encoding: 'utf8', env });
-  return { status, stdout };
+  const { status, stdout, stderr } = spawnSync(process.execPath, [fileURLToPath(new URL('tools/unit-part.ts', root)), part, parts], { cwd: folder, encoding: 'utf8', env });
+  return { status, stdout, stderr };
 }
 
-test('the files start in the order they were dealt, not by name', (t) => {
-  const { status, stdout } = runFiles(t, ["test('slowest', () => {});", "test('next', () => {});"]);
-  assert.equal(status, 0, stdout);
-  assert.ok(stdout.indexOf('slowest') < stdout.indexOf('next'), stdout);
+test('a machine whose tests all pass, passes', (t) => assert.equal(runPart(t, { a: PASSES }).status, 0));
+
+test('the slowest file starts first, whatever its name', (t) => {
+  const { stdout } = runPart(t, { a: "test('quick', () => {});", z: "test('slow', () => {});" }, '1', '1', { 'test/z.test.ts': 60 });
+  assert.ok(stdout.indexOf('✔ slow') < stdout.indexOf('✔ quick'), stdout);
 });
 
-test('a failed test fails the machine, and is named at the end', (t) => {
-  const { status, stdout } = runFiles(t, ["test('bad', () => { throw new Error('broken'); });", "test('good', () => {});"]);
-  assert.equal(status, 1);
-  assert.ok(stdout.split('✖ failing tests:')[1]?.includes('broken'), stdout);
+test('a machine runs its own part, not that of another', (t) => {
+  const two = { a: "test('of the first', () => {});", z: "test('of the second', () => {});" }, slow = { 'test/a.test.ts': 60, 'test/z.test.ts': 50 };
+  const { stdout } = runPart(t, two, '2', '2', slow);
+  assert.ok(stdout.includes('✔ of the second'), stdout);
+  assert.ok(!stdout.includes('of the first'), stdout);
 });
 
-for (const [what, code] of [['does not load', "import './missing.mjs';"], ['stops half way', "test('it', () => {}); process.exit(3);"]]) {
-  test(`a file that ${what} fails the machine`, (t) => assert.equal(runFiles(t, [code]).status, 1));
+test('every machine checks CI itself, or losing the one that does would go unseen', (t) => {
+  const slow = { 'test/a.test.ts': 60 }; // (alone on the first machine, but for that check)
+  assert.ok(runPart(t, { a: PASSES, b: PASSES }, '1', '2', slow).stdout.includes('✔ CI is checked'));
+});
+
+for (const [what, code] of [['with a failed test', FAILS], ['that does not load', "import './missing.ts';"], ['that stops half way', "test('it', () => {}); process.exit(3);"]]) {
+  test(`a file ${what} fails the machine`, (t) => assert.equal(runPart(t, { a: code, b: PASSES }).status, 1));
 }
 
-test('a part that does not exist is refused', () => {
-  const { status, stderr } = spawnSync(process.execPath, ['tools/unit-part.ts', '4', '3'], { cwd: root, encoding: 'utf8' });
-  assert.equal(status, 1);
-  assert.ok(stderr.startsWith('Usage: '), stderr);
+test('a failed test is listed at the end with why', (t) => {
+  const failures = runPart(t, { a: FAILS, b: PASSES }).stdout.split('✖ failing tests:')[1];
+  assert.ok(failures.includes('✖ bad') && failures.includes('no energy'), failures);
 });
+
+for (const [part, parts] of [['4', '3'], ['0', '3'], ['1.5', '3'], ['9', '9']]) {
+  test(`part ${part} of ${parts}, with two files in all, is refused`, (t) => {
+    const { status, stderr } = runPart(t, { a: PASSES }, part, parts);
+    assert.equal(status, 1);
+    assert.ok(stderr.startsWith('No such part.'), stderr);
+  });
+}

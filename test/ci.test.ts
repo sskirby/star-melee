@@ -47,7 +47,7 @@ test('CI has one x64 machine for each part of the unit tests', () => {
 });
 
 test('the tests that show whether fights are the same on every processor run on ARM too', () => {
-  assert.deepEqual(unitRuns('ubuntu-24.04-arm'), ['npm test -- test/replays.test.ts test/trig.test.ts']);
+  assert.deepEqual(unitRuns('ubuntu-24.04-arm'), ['npm test -- test/ci.test.ts test/replays.test.ts test/trig.test.ts']);
 });
 
 test('each machine of the unit tests runs its own', () => assert.ok(workflow.includes('        run: ${{ matrix.run }}\n')));
