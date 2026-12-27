@@ -22,14 +22,10 @@ jobs:
       fail-fast: false
       matrix:
         include: # (test/ci.test.ts checks that no part is left out, and runs on every machine, or losing its own would go unseen)
-          - { os: ubuntu-latest, lab: 1, run: 'time node tools/unit-part.ts 1 3' }
-          - { os: ubuntu-latest, lab: 1, run: 'time npm test -- test/replays.test.ts; time LAB_SKIP=test/replays.test.ts node tools/unit-part.ts 1 3' }
-          - { os: ubuntu-latest, lab: 1, run: 'time LAB_WORKERS=2 node tools/unit-part.ts 1 3' }
-          - { os: ubuntu-latest, lab: 1, run: 'time node tools/unit-part.ts 2 3' }
-          - { os: ubuntu-latest, lab: 2, run: 'time node tools/unit-part.ts 1 3' }
-          - { os: ubuntu-latest, lab: 2, run: 'time npm test -- test/replays.test.ts; time LAB_SKIP=test/replays.test.ts node tools/unit-part.ts 1 3' }
-          - { os: ubuntu-latest, lab: 2, run: 'time LAB_WORKERS=2 node tools/unit-part.ts 1 3' }
-          - { os: ubuntu-latest, lab: 2, run: 'time node tools/unit-part.ts 2 3' }
+          - { os: ubuntu-latest, run: node tools/unit-part.ts 1 3 }
+          - { os: ubuntu-latest, run: node tools/unit-part.ts 2 3 }
+          - { os: ubuntu-latest, run: node tools/unit-part.ts 3 3 }
+          - { os: ubuntu-24.04-arm, run: npm test -- test/ci.test.ts test/replays.test.ts test/trig.test.ts }
     steps:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
       - uses: jdx/mise-action@c37c93293d6b742fc901e1406b8f764f6fb19dac # v2.4.4: Node version from mise.toml
@@ -38,7 +34,7 @@ jobs:
       - name: Type check
         run: npx tsc -p .
       - name: Unit tests
-        run: lscpu | grep Model.name; ${{ matrix.run }}
+        run: ${{ matrix.run }}
 
   # Whether a pull request (or a push to main) changes anything the TLA+ models are checked with, and whether it brings in
   # library versions that are too new.
@@ -96,7 +92,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        part: [1]
+        part: [1, 2, 3, 4, 5, 6]
     steps:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
       - uses: jdx/mise-action@c37c93293d6b742fc901e1406b8f764f6fb19dac # v2.4.4: Node version from mise.toml

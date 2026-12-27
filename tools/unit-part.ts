@@ -95,5 +95,5 @@ if (import.meta.main && process.argv[2] === 'times') {
     console.error('No such part. Usage: node tools/unit-part.ts <part> <parts> [seconds to wait]\n       node tools/unit-part.ts times');
     process.exit(1);
   }
-  process.exitCode = await runInOrder([...new Set([...mine, ON_EACH])].filter((f) => f !== process.env.LAB_SKIP), patience) ? 0 : 1;
+  process.exitCode = await runInOrder([...new Set([...mine, ON_EACH])], patience) ? 0 : 1;
 }
