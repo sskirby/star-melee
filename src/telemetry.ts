@@ -23,6 +23,7 @@ import { RANDOM_SHIP } from './picks.ts';
 import { ConfigError } from './schema.ts';
 import { lowDetail } from './settings.ts';
 import { SENTRY_DSN } from './sentry-dsn.ts';
+import { whenNotKept, type NotKept } from './storage.ts';
 
 /** GoatCounter's counting address for this site (https://<code>.goatcounter.com/count). */
 const GOATCOUNTER = 'https://star-melee.goatcounter.com/count';
@@ -170,6 +171,16 @@ export function reportError(err: unknown, context: Record<string, string> = {}):
 export function reportPlayerProblem(problem: Error, context: Record<string, string>): void {
   logWarning(problem.message, { ...context, ...(problem.cause !== undefined && { cause: String(problem.cause) }) });
 }
+
+/**
+ * The browser didn't keep something that the game saved (src/storage.ts). If it is set to block saved data, that is the
+ * player's to change. Otherwise it is an error: most likely the storage is full, and we may be what fills it.
+ */
+export function reportNotKept({ key, refusal, held, ours }: NotKept): void {
+  if (refusal === null) reportPlayerProblem(new Error('The browser is set to block saved data'), { key });
+  else reportError(new Error('The browser refused to save something', { cause: refusal }), { key, why: refusal instanceof Error ? refusal.name : String(refusal), held: `${held}`, ours: `${ours}` });
+}
+whenNotKept(reportNotKept);
 
 /** A warning in Sentry's logs. It may come before Sentry has loaded, and loads it. */
 function logWarning(line: string, attributes: Record<string, string>): void {

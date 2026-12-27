@@ -2,6 +2,7 @@
 // goes on where it was after the page closes. There is one: a new campaign takes its place.
 
 import { parseCampaign, type Campaign } from './campaign.ts';
+import { keep } from './storage.ts';
 import type { Config } from './types.ts';
 
 const KEY = 'kirbyMelee.campaign';
@@ -29,7 +30,7 @@ export class CampaignStore {
   clear(): void { this.write('null'); }
 
   private write(text: string): void {
-    try { localStorage.setItem(KEY, text); this.unsaved = null; } catch { this.unsaved = text; }
+    this.unsaved = keep(KEY, text) ? null : text;
   }
 }
 
