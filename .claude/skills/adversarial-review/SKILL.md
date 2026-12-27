@@ -66,7 +66,7 @@ mise exec -- node tools/untested.ts > /tmp/untested-<number>.txt 2>&1   # plain 
 
 Give all it says to the reviewer with your briefing: the files that no test is about and the tests it left out matter as much as the list. It takes
 about ten minutes at most. If it ends without a list, do as its last line says, such as naming the files that matter most
-(`tools/untested.ts src/sim/claw.ts`) or the tests to run (`--tests test/claw.test.ts`).
+(`node tools/untested.ts src/sim/claw.ts`) or the tests to run (`--tests test/claw.test.ts`).
 
 Give each agent its name and its own port: 20000 + 10 × the PR number, plus 1, 2, 3... (21141 is the first agent
 on PR 114). On the same port, one agent's tests can run against another's build, or another review's.

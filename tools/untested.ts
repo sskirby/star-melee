@@ -146,6 +146,7 @@ export function summary(report: Report): string {
 const NEVER_RUN = 'not run, unless in a worker or a process of its own';
 
 // Everything started here has a process group of its own, so that it can be stopped with all that it started: a break can make an endless loop.
+// Only when this is itself killed with SIGKILL does that go on, and has to be stopped by hand.
 const running = new Set<ChildProcess>(), folders = new Set<string>();
 
 const stop = (child: ChildProcess) => { try { process.kill(-child.pid!, 'SIGKILL'); } catch { /* it has ended, with all of its group */ } };
@@ -182,6 +183,7 @@ function install(): void {
   if (isThere()) return; // (another run was first)
   rmSync(modules, { recursive: true, force: true });
   renameSync(join(beside, 'node_modules'), modules);
+  rmSync(beside, { recursive: true });
 }
 
 /** How long each of these test files takes, in seconds, those that fail with nothing broken, and those that take longer than `most` seconds. */
@@ -199,16 +201,17 @@ async function timesOf(tests: string[], most: number) {
 }
 
 /** Break these places (`file:from-to`), each time running these tests, and say how it went: 'late' if that isn't done by `deadline` (`Date.now()`), or
- *  the tests that fail in Stryker's copy of the checkout, which has no git. `everyTest`: also those that seem not to run the broken code. */
-async function breakAll(places: string[], tests: string[], deadline: number, everyTest: boolean): Promise<Report | 'late' | string[]> {
+ *  the tests that fail in Stryker's copy of the checkout, which has no git. `asked`: on every break, also those that seem not to run the broken code. */
+async function breakAll(places: string[], tests: string[], deadline: number, asked: boolean): Promise<Report | 'late' | string[]> {
   const work = mkdtempSync(join(tmpdir(), 'untested-')), config = join(work, 'config.json'), report = join(work, 'report.json'), log = join(work, 'log.txt');
   folders.add(work);
   symlinkSync(realpathSync(join(ROOT, 'node_modules')), join(work, 'node_modules')); // (Stryker finds none that is a link itself; Node looks here too)
   writeFileSync(config, JSON.stringify({
-    testRunner: 'tap', plugins: [join(STRYKER, 'node_modules/@stryker-mutator/tap-runner/dist/src/index.js')], checkers: [],
+    // (The tap runner always goes by what a test runs in its own process. A command doesn't, but takes all of its tests as one.)
+    testRunner: asked ? 'command' : 'tap', commandRunner: { command: `"${process.execPath}" --test ${tests.join(' ')}` }, plugins: [join(STRYKER, 'node_modules/@stryker-mutator/tap-runner/dist/src/index.js')], checkers: [],
     tap: { testFiles: tests, nodeArgs: ['--test-reporter=tap', '-r', '{{hookFile}}', '{{testFile}}'] },
     mutate: places, mutator: { excludedMutations: ['StringLiteral'] }, // (mostly words, which a test would only repeat)
-    coverageAnalysis: everyTest ? 'off' : 'perTest', concurrency: availableParallelism(), disableTypeChecks: false,
+    coverageAnalysis: asked ? 'off' : 'perTest', concurrency: availableParallelism(), disableTypeChecks: false,
     ignorePatterns: ['dist', '.verify', '.claude', 'tools/stryker', 'test-results'], tempDirName: join(work, 'sandbox'), symlinkNodeModules: false,
     reporters: ['json'], jsonReporter: { fileName: report }, allowConsoleColors: false,
   }));
@@ -217,16 +220,48 @@ async function breakAll(places: string[], tests: string[], deadline: number, eve
   closeSync(out);
   if (code === 'late') return 'late';
   if (code === 0 && existsSync(report)) return JSON.parse(readFileSync(report, 'utf8')) as Report;
-  const said = readFileSync(log, 'utf8'), failing = failingIn(said, tests);
+  const said = readFileSync(log, 'utf8'), failing = failingIn(said, tests); // (a command runs one file at a time)
   if (failing.length) return failing;
   folders.delete(work);
   throw new Unable(`${said.trim().split('\n').slice(-15).join('\n')}\nStryker could not finish. All it said is in ${log}`);
 }
 
-/** The tests that Stryker's log says fail before anything is broken. */
+/** The tests that Stryker's log says fail before anything is broken. (It stops at the first.) */
 export function failingIn(log: string, tests: string[]): string[] {
   const from = log.indexOf('failed in the initial test run');
-  return from < 0 ? [] : tests.filter((test) => log.includes(test, from));
+  return from < 0 ? [] : tests.length === 1 ? tests : tests.filter((test) => log.includes(test, from));
+}
+
+/** Let one round of tests after another try what is still unnoticed. `breakThem` is `breakAll`, for these places and tests. */
+export async function inTurn(places: string[], rounds: string[][], breakThem: (places: string[], tests: string[]) => Promise<Report | 'late' | string[]>) {
+  const ran: string[] = [], failing: string[] = [], late: string[] = [];
+  let report: Report | undefined;
+  for (const round of rounds) {
+    const left = report ? unnoticedPlaces(report) : places;
+    let tests = round;
+    while (left.length && tests.length) {
+      const result = await breakThem(left, tests);
+      if (Array.isArray(result)) {
+        failing.push(...result);
+        tests = tests.filter((t) => !result.includes(t));
+        continue;
+      }
+      if (result === 'late') late.push(...tests);
+      else {
+        report = report ? together(report, result) : result;
+        ran.push(...tests);
+      }
+      break;
+    }
+  }
+  return { report, ran, failing, late };
+}
+
+/** The test files in what was given to --tests. */
+export function testsNamed(list: string, all: ReadonlyMap<string, string>): string[] {
+  const tests = list.split(',').map((t) => t.trim()), unknown = tests.filter((t) => !all.has(t));
+  if (unknown.length) throw new Unable(`No such test: ${unknown.join(', ')} (name them like test/claw.test.ts)`);
+  return tests;
 }
 
 async function main(): Promise<void> {
@@ -243,38 +278,21 @@ async function main(): Promise<void> {
   const { broken, own, about, alone } = planned(changed, all, positionals.map((path) => resolve(path)));
   if (!broken.length) { console.log('No changed lines in src/ to break.'); return; }
 
-  const asked = values.tests?.split(',').map((t) => t.trim()), unknown = asked?.filter((t) => !all.has(t)) ?? [], tests = asked ?? [...own, ...about];
-  if (unknown.length) throw new Unable(`No such test: ${unknown.join(', ')} (name them like test/claw.test.ts)`);
+  const asked = values.tests === undefined ? undefined : testsNamed(values.tests, all), tests = asked ?? [...own, ...about];
   console.log(`Breaking ${broken.map(([file]) => file).join(', ')}`);
   if (alone.length && !asked) console.log(`No test is about ${alone.join(', ')}, so many others may notice what is listed there: try the likeliest with --tests`);
   if (!tests.length) throw new Unable('No test to run: name some with --tests');
 
   install();
-  const { times, failing, tooSlow: leftOut } = await timesOf(tests, asked ? Infinity : TOO_SLOW), ran: string[] = [];
+  const { times, failing, tooSlow } = await timesOf(tests, asked ? Infinity : TOO_SLOW);
+  const rounds = asked ? [...times.keys()].map((test) => [test]) : inRounds(times, own);
   const places = broken.flatMap(([file, ranges]) => ranges.map(([from, to]) => `${file}:${from}-${to}`));
-  let report: Report | undefined;
-  for (let round of inRounds(times, own)) {
-    const left = report ? unnoticedPlaces(report) : places;
-    if (!left.length) break;
-    // One that surely takes longer than there is time for would only keep the others from their turn.
-    const needs = left.length * Math.max(...round.map((t) => times.get(t)!)) * 1000 / availableParallelism();
-    if (report && needs > deadline - Date.now()) { leftOut.push(...round); continue; }
-    let result = await breakAll(left, round, deadline, !!asked);
-    if (Array.isArray(result)) {
-      const bad = result;
-      failing.push(...bad);
-      round = round.filter((t) => !bad.includes(t));
-      if (!round.length) continue;
-      result = await breakAll(left, round, deadline, !!asked);
-    }
-    if (Array.isArray(result)) throw new Unable(`These fail only at times: ${result.join(', ')}`);
-    if (result === 'late') { leftOut.push(...round); continue; }
-    report = report ? together(report, result) : result;
-    ran.push(...round);
-  }
-  if (failing.length) console.log(`Left out, as they fail with nothing broken (some need git, which the copy they run in lacks): ${failing.join(', ')}`);
-  if (leftOut.length) console.log(`Left out, as there was no time: ${leftOut.join(', ')}`);
-  if (!report) throw new Unable(`Nothing to tell after ${MINUTES} minutes: name fewer files, those that matter most, or quicker tests`);
+  const { report, ran, failing: failingThere, late } = await inTurn(places, rounds, (left, round) => breakAll(left, round, deadline, !!asked));
+  if (failing.length) console.log(`Left out, as they fail with nothing broken: ${failing.join(', ')}`);
+  if (failingThere.length) console.log(`Left out, as they fail in the copy that the breaking is done in, which has no git: ${failingThere.join(', ')}`);
+  if (tooSlow.length) console.log(`Left out, as they take over ${TOO_SLOW} seconds: ${tooSlow.join(', ')}`);
+  if (late.length) console.log(`Left out, as there was no time: ${late.join(', ')}`);
+  if (!report) throw new Unable(late.length ? `Nothing to tell after ${MINUTES} minutes: name fewer files, those that matter most, or quicker tests` : 'No test was left to run: mend these, or name others with --tests');
   console.log(`Tests: ${ran.join(', ')}\n${summary(report)}`);
 }
 

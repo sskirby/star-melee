@@ -7,7 +7,7 @@ import { mkdtempSync, readFileSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { changedLines, failingIn, inRounds, MANY, node, planned, SLOW, summary, testsAbout, together, unnoticedPlaces, type Report } from '../tools/untested.ts';
+import { changedLines, failingIn, inRounds, inTurn, MANY, node, planned, SLOW, summary, testsAbout, testsNamed, together, unnoticedPlaces, type Report } from '../tools/untested.ts';
 
 /** A diff of one file, with these headers of hunks. */
 const diffOf = (file: string, ...hunks: string[]) => [`diff --git a/${file} b/${file}`, `--- a/${file}`, `+++ b/${file}`, ...hunks].join('\n');
@@ -84,6 +84,19 @@ test('a changed file that no test is about is named', () => {
   assert.deepEqual(plan(['src/sim.ts', 'src/ai.ts']).alone, ['src/ai.ts']);
 });
 
+test('tests are named with commas between them, and spaces if you like', () => {
+  assert.deepEqual(testsNamed('test/claw.test.ts, test/mines.test.ts', TESTS), ['test/claw.test.ts', 'test/mines.test.ts']);
+});
+
+test('the name of a test that does not exist is refused', () => {
+  assert.throws(() => testsNamed('test/claw.test.ts,test/nope.test.ts', TESTS), /^Error: No such test: test\/nope\.test\.ts /);
+});
+
+test('a test about two changed files is run once', () => {
+  const both = new Map([['test/both.test.ts', "'../src/sim.ts' '../src/ai.ts'"]]);
+  assert.deepEqual(planned(new Map([['src/sim.ts', [[1, 1]]], ['src/ai.ts', [[1, 1]]]]), both).about, ['test/both.test.ts']);
+});
+
 test('quick tests run together, then the slow ones one by one, the quickest first', () => {
   assert.deepEqual(inRounds(new Map([['slower', SLOW + 5], ['slow', SLOW + 1], ['quick', 1], ['just quick', SLOW]])), [['quick', 'just quick'], ['slow'], ['slower']]);
 });
@@ -95,6 +108,10 @@ test("among the slow tests, the branch's own go first", () => {
 test('a test that fails before anything is broken is found in what Stryker says', () => {
   const log = 'Running test/ai.test.ts and test/pr.test.ts\nERROR One or more tests failed in the initial test run:\n\ttest/pr.test.ts\n\t\tno git here';
   assert.deepEqual(failingIn(log, ['test/ai.test.ts', 'test/pr.test.ts']), ['test/pr.test.ts']);
+});
+
+test('a test that was run alone is the one that fails, though its name is not said', () => {
+  assert.deepEqual(failingIn('ERROR One or more tests failed in the initial test run:\n\tAll tests', ['test/pr.test.ts']), ['test/pr.test.ts']);
 });
 
 test('no test is blamed when Stryker stops for another reason', () => {
@@ -222,4 +239,37 @@ test('a file that later tests did not try again stays as it was', () => {
 
 test('what the first tests never run, and others run without noticing, is not said to be never run', () => {
   assert.ok(!summary(together(reported(broken('NoCoverage')), reported(broken('Survived')))).includes('not run'));
+});
+
+/** Lets these rounds of tests try the condition in SOURCE, where each round ends as told, and says what was asked for each time too. */
+async function turns(rounds: string[][], ends: Record<string, Report | 'late' | string[]>) {
+  const tries: [string, string][] = [];
+  const result = await inTurn(['src/a.ts:2-2'], rounds, async (places, tests) => {
+    tries.push([places.join(), tests.join()]);
+    return ends[tests.join()];
+  });
+  return { ...result, tries };
+}
+const SURVIVED = reported(broken('Survived')), KILLED = reported(broken('Killed'));
+
+test('later tests only try what the first ones let pass', async () => {
+  assert.deepEqual((await turns([['quick'], ['slow']], { quick: SURVIVED, slow: KILLED })).tries, [['src/a.ts:2-2', 'quick'], ['src/a.ts:2:4-2:9', 'slow']]);
+});
+
+test('once all is noticed, no other test is run', async () => {
+  assert.deepEqual((await turns([['quick'], ['slow']], { quick: KILLED })).ran, ['quick']);
+});
+
+test('tests that fail with nothing broken are left out, and the others still run', async () => {
+  const { ran, failing } = await turns([['a', 'bad', 'worse']], { 'a,bad,worse': ['bad'], 'a,worse': ['worse'], a: SURVIVED });
+  assert.deepEqual({ ran, failing }, { ran: ['a'], failing: ['bad', 'worse'] });
+});
+
+test('what was found is kept when later tests run out of time', async () => {
+  const { report, late } = await turns([['quick'], ['slow']], { quick: SURVIVED, slow: 'late' });
+  assert.deepEqual({ report, late }, { report: SURVIVED, late: ['slow'] });
+});
+
+test('a round of which every test fails does not stop the next', async () => {
+  assert.deepEqual((await turns([['bad'], ['good']], { bad: ['bad'], good: KILLED })).ran, ['good']);
 });
