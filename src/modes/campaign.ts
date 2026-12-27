@@ -49,6 +49,8 @@ export class CampaignMode extends GameMode {
   kept: Campaign | null = null;
   /** There is one, but it doesn't fit the ships and rules in use, so it can't be played for now. */
   unfit = false;
+  /** What a lost campaign that these rules don't allow any more still leaves for the next one. */
+  private lost: LastArk | undefined;
   private readonly store = new CampaignStore();
   /** Which ways to set off the player has unlocked, and what they have done for the others. */
   record: StartsRecord = NO_RECORD;
@@ -96,9 +98,10 @@ export class CampaignMode extends GameMode {
 
   /** Find the campaign that this browser keeps, under the rules in use now. */
   read(): void {
-    const { campaign, unfit } = this.store.load(this.game.config);
+    const { campaign, unfit, leaves, tweaked } = this.store.load(this.game.config);
     this.kept = campaign;
     this.unfit = unfit;
+    this.lost = campaign || tweaked && this.game.fightTweaked !== 'yes' ? undefined : leaves;
     this.record = this.startsStore.load();
   }
 
@@ -157,7 +160,11 @@ export class CampaignMode extends GameMode {
   }
 
   /** What the campaign that is kept leaves for the next one to find, if it was lost. Nothing from tweaked rules or ships, which could make that anything, unless they are still in use. */
-  get leaves(): LastArk | undefined { return this.kept && (!this.kept.state.tweaked || this.game.fightTweaked === 'yes') ? leftBy(this.kept) : undefined; }
+  get leaves(): LastArk | undefined {
+    if (!this.kept) return this.lost;
+    const { state, rules, ships } = this.kept;
+    return !state.tweaked || this.game.fightTweaked === 'yes' ? leftBy(state, rules, ships) : undefined;
+  }
 
   /** Begin a campaign, in place of any other. */
   startNew(seed = Math.floor(Math.random() * 2 ** 32)): void {

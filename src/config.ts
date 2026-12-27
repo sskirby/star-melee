@@ -2,6 +2,7 @@
 // only has to specify what it changes. Works in the browser (fetch) and in Node (fs).
 
 import { speaksOfShip } from './quests.ts';
+import { wreckOf } from './last-ark.ts';
 import { captainsOption } from './rival.ts';
 import { isTrial } from './vault.ts';
 import { startsOf } from './campaign-starts.ts';
@@ -245,8 +246,11 @@ function contradictions({ game, net, teams, gauntlet, campaign, ships }: Config)
   }));
   campaign.places.forEach((p, i) => {
     const say = (field: string, message: string) => problems.push({ where: `config/campaign.json: places[${i}].${field}`, message, harmless: true });
-    if (p.insteadOf !== undefined && !campaign.places.some((o) => o.id === p.insteadOf && o.insteadOf === undefined)) say('insteadOf', `is "${p.insteadOf}", which is not the id of another place, so this one never comes`);
-    else if (p.insteadOf !== undefined && campaign.places.findIndex((o) => o.insteadOf !== undefined) < i) say('insteadOf', 'does nothing, as another place has it already');
+    if (p.insteadOf !== undefined) {
+      if (campaign.places.findIndex((o) => o.insteadOf !== undefined) < i) say('insteadOf', 'does nothing, as another place has it already');
+      else if (!wreckOf(campaign)) say('insteadOf', `is "${p.insteadOf}", which is not a place that every map has and that is no homeworld, so this one never comes`);
+      if (p.count) say('count', 'does nothing beside insteadOf, as there is one wreck at most');
+    }
     p.options.forEach((o, k) => { if (o.left && p.insteadOf === undefined) say(`options[${k}].left`, 'does nothing at a place without insteadOf, so the option is never there'); });
   });
   campaign.terrain.forEach((t, i) => {

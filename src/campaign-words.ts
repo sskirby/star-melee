@@ -56,13 +56,13 @@ export function optionText(c: Campaign, place: Place, option: CampaignOption, i:
   if (option.trades) return 'one of yours for theirs, captain and all';
   if (nothingToTell(c, option)) return 'they know of nothing that you don\'t';
   if (guardedByCaptain(c, place, i)) return `your first ship against theirs${(option.guards!.multiply?.crew ?? 1) < 1 ? ', short of crew' : ''}. The loser joins the winner`;
-  if (nothingLeft(c, place, i)) return 'there is none';
   const { guards } = option, { transports = 0, all = {} } = guards?.convoy ?? {}, n = place.guards[i].length, each = listed([leftText(c, place, i), goodsText(option.gives ?? {})].filter(Boolean));
   const told = placesToTell(c, option.tells ?? 0).length;
   const more = [told && `${told === 1 ? 'one place' : `${told} places`} marked on your map`, option.uncovers && `a look at everything within ${hexesText(option.uncovers)}`, option.calms && `${option.calms} off the alarm`].filter((s): s is string => !!s);
   const gives = transports > 1 ? listed([each && `${each} for each of the ${transports} transports that you stop`, goodsText(all) && `${goodsText(all)} if you stop them all`, ...more].filter(Boolean)) : listed([each, goodsText(all), ...more].filter(Boolean));
   const slow = option.slows && option.slows.moves < c.ark.moves && `but the ark ${slowText(option.slows.moves, option.slows.turns)}`;
-  const danger = !guards ? '' : c.isTrial(place, i) ? 'if you win' : surelyGuarded(c.kindOf(place).options, i) ? (n ? transports ? `escorted by ${shipsText(n)}` : `${shipsText(n)} to ${guards.holdOut ? `hold off for ${guards.holdOut.seconds} seconds${guards.holdOut.toTheEnd ? '' : ', or beat'}` : 'beat'}${n > c.enemyLaunches(place) ? `, ${['one', 'two', 'three'][c.enemyLaunches(place) - 1]} at a time` : ''}${place.weak ? ', short of crew' : ''}` : 'its guards are gone') : 'perhaps an ambush';
+  // (At the wreck of the last ark the same guards are in the way of every option, which its description says.)
+  const danger = !guards || option.left ? '' : c.isTrial(place, i) ? 'if you win' : surelyGuarded(c.kindOf(place).options, i) ? (n ? transports ? `escorted by ${shipsText(n)}` : `${shipsText(n)} to ${guards.holdOut ? `hold off for ${guards.holdOut.seconds} seconds${guards.holdOut.toTheEnd ? '' : ', or beat'}` : 'beat'}${n > c.enemyLaunches(place) ? `, ${['one', 'two', 'three'][c.enemyLaunches(place) - 1]} at a time` : ''}${place.weak ? ', short of crew' : ''}` : 'its guards are gone') : 'perhaps an ambush';
   return [gives, slow, danger].filter(Boolean).join(', ');
 }
 
@@ -454,7 +454,7 @@ export function outcomeText(came: Outcome | DominionNews, shipById: (id: string)
     gone.length > 0 && `${listed(gone)} won\'t come home.`,
     saved && `The sick bay saved ${saved} of the crew.`,
     ...aces.map(({ id, name, wins }) => (wins ? `${name} has won ${wins} battles, and gets another perk.` : `The ${names([id])} is an ace now: ${name}.`)),
-    found && `${found} was in the wreck, alive.${boarded.some((b) => b.name === found) ? '' : ' The next ship without an ace is theirs.'}`,
+    found && `${found} was in the wreck, alive.${boarded.some((b) => b.name === found) ? '' : ' They wait for a ship without an ace.'}`,
     ...gotOut.filter((name) => !boarded.some((b) => b.name === name)).map((name) => `${name} got home in a pod.`),
     ...boarded.map(({ id, name }) => `${name} ${gotOut.includes(name) ? 'got home in a pod, and ' : ''}flies the ${names([id])} now.`),
     noShipFor && `${noShipFor === 1 ? 'An ace pilot was' : `${noShipFor} ace pilots were`} aboard, but you have no ship without one.`,

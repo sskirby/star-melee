@@ -24,7 +24,7 @@ import { factionsFit, type FactionState, freed, isHome, localShips, lostHome, se
 import { openStalls, stallsFit, type Stalls } from './market.ts';
 import { isTrial, settleTrial } from './vault.ts';
 import { FIRST_START, startOf } from './campaign-starts.ts';
-import { betterAce, type LastArk, lastArkFits, leftAt, nothingLeft, putWreck, save } from './last-ark.ts';
+import { betterAce, type LastArk, lastArkFits, leftAt, nothingLeft, putWreck, save, SCAVENGERS } from './last-ark.ts';
 import { captainsShip, duelOf, placesToTell, type RivalNews, settleDuel } from './rival.ts';
 import type { Minefield } from './sim/mines.ts';
 import type { PlatformGuard } from './sim/platforms.ts';
@@ -374,7 +374,7 @@ export class Campaign {
     for (let again = 0; again < redraws && crowded(places); again++) places = drawPlaces(rules, ships, ark, flagship, rng, again >= redraws / 4);
     const factions = settleFactions(rules, places, seed);
     // (Whatever else the map has is as it would be without.)
-    const wreck = !!last && putWreck(rules, places, ark, flagship, (kind, near) => guardsFor(kind, near, rules, ships, makeRng(seed + WRECK_SEED)));
+    const wreck = !!last && putWreck(last, rules, places, ark, flagship, (kind, near) => guardsFor(kind, near, rules, ships, makeRng(seed + WRECK_SEED)));
     const campaign = new Campaign(rules, ships, {
       version: 1, seed: seed >>> 0, width, turn: 1, metal: from.metal, crew: from.crew, alarm: from.alarm ?? 0,
       ark, from: ark, moved: 0, acted: false, grows: true,
@@ -444,8 +444,10 @@ export class Campaign {
   }
   /** Is there a place on the map, or a quest that isn't over, that has rare parts? */
   get hasRareParts(): boolean { return this.parts.some((r) => r.rare && !this.knownRefits.includes(r)) && [...this.state.places.filter((p) => !p.held).flatMap((p) => this.kindOf(p).options), ...this.rules.quests.list.filter(({ id }) => this.mayCome(id)).flatMap((q) => [q, ...q.steps.flatMap((s) => s.choose ?? [])])]
-      .some((from) => [from.gives, 'guards' in from ? from.guards?.convoy?.all : undefined].some((g) => g?.refits || g?.plans) || ('market' in from && [...from.market!.shop.goods, ...from.market!.deals].some((lot) => lot.gives.refit)));
+      .some((from) => [from.gives, 'guards' in from ? from.guards?.convoy?.all : undefined].some((g) => g?.refits || g?.plans) || ('market' in from && [...from.market!.shop.goods, ...from.market!.deals].some((lot) => lot.gives.refit)))
+      || this.hasPartInWreck;
   }
+  private get hasPartInWreck(): boolean { return this.state.places.some((p) => this.kindOf(p).options.some((_, i) => leftAt(this, p, i)?.part)); }
   canRefit(id: string): boolean {
     const one = this.knownRefits.find((r) => r.id === id);
     return this.free && !!one && !this.refits.includes(one) && this.state.metal >= one.metal;
@@ -616,7 +618,7 @@ export class Campaign {
   /** Who the battle that is on is with, if they aren't the Dominion's: the name. True if they are. */
   get foeName(): string | true {
     const { battle } = this.state, at = battle && this.foughtAt(battle), quest = battle && this.questOf(battle);
-    return quest ? stepOf(this, quest).fight!.foe || true : at && (at.place.after || this.captainFought(at) || this.isTrial(at.place, at.option)) ? at.place.name : true;
+    return quest ? stepOf(this, quest).fight!.foe || true : at && (at.place.after || this.captainFought(at) || this.isTrial(at.place, at.option)) ? at.place.name : at && this.kindOf(at.place).insteadOf !== undefined ? SCAVENGERS : true;
   }
 
   /** The ark comes to a hex. Returns what came of that. */
@@ -831,6 +833,7 @@ export class Campaign {
     const { state } = this, gone = state.places.indexOf(place);
     if (gone < 0) return; // (gone already, with the quest they were after the ark for)
     state.places.splice(gone, 1);
+    if (this.kindOf(place).insteadOf !== undefined) delete state.lastArk;
     state.noticed = state.noticed.filter((i) => i !== gone).map((i) => (i > gone ? i - 1 : i));
   }
 
@@ -1026,7 +1029,7 @@ export class Campaign {
       const beaten = theirs[0] > 0 ? [] : at.place.guards[at.option], learnt = this.scan(beaten);
       return both({ ...nothing(), blueprints: learnt, ...this.scanned(beaten) }, settleTrial(this, at.place, ours[0] > 0, () => this.gain(at.place, at.option, beaten)))!;
     }
-    const convoy = at && this.kindOf(at.place).options[at.option].guards!.convoy, { lost, rescued, ...home } = this.comeHome(ours, flew, convoy ? held && stopped > 0 : held || theirs.every((n) => !(n > 0)));
+    const { fallen } = state, convoy = at && this.kindOf(at.place).options[at.option].guards!.convoy, { lost, rescued, ...home } = this.comeHome(ours, flew, convoy ? held && stopped > 0 : held || theirs.every((n) => !(n > 0)));
     const beaten = (at ? at.place.guards[at.option] : this.escorts).filter((_, i) => !(theirs[at ? i : i + 1] > 0));
     /** Nothing is won, but for scans of the ships that were beaten. */
     const none = (): Outcome => ({ metal: 0, crew: rescued, blueprints: this.scan(beaten), lost, ...home, ...this.scanned(beaten) });
@@ -1044,7 +1047,7 @@ export class Campaign {
     const { place, option } = at!, guards = place.guards[option];
     if (this.captainFought(at!)) {
       const came = settleDuel(this, place, ours[0], theirs[0]);
-      if (came.rival!.how === 'lost') state.wrecked!.pop(); // (their ship now: nobody else finds the wreck)
+      if (came.rival!.how === 'lost') { state.wrecked!.pop(); state.fallen = fallen; } // (their ship now, ace and all: nobody else finds the wreck)
       return both(none(), both(came, came.rival!.how === 'lost' || !state.fleet.length ? this.fallBack() : null))!;
     }
     if (taken) {
@@ -1718,7 +1721,7 @@ function fits(s: CampaignState, rules: CampaignConfig, ships: readonly ShipConfi
     && typeof s.acted === 'boolean' && [undefined, true].includes(s.busy) && [undefined, true].includes(s.grows) && [undefined, 2].includes(s.pilots) && ['string', 'undefined'].includes(typeof s.start) && (s.questsDone === undefined || count(s.questsDone)) && partIds(s.given ?? []) && [undefined, true].includes(s.tweaked) && (s.waiting ?? []).every((f) => !!f.name && aceFits(f)) && [undefined, true].includes(s.odd) && [s.ark, s.from, s.flagship].every(onMap)
     && shipIds(s.fleet.map((f) => f.id)) && s.fleet.every((f) => Number.isFinite(f.crew) && f.crew > 0)
     && [...s.fleet, ...quests.flatMap((q) => q.lent ?? q.entered ?? [])].every(aceFits) && partIds([...s.refits ?? [], ...s.plans ?? []])
-    && (s.fallen === undefined || aceFits(s.fallen)) && (s.lastArk === undefined || lastArkFits(s.lastArk, { aceFits, shipIds, partIds }))
+    && (s.fallen === undefined || (typeof s.fallen.name === 'string' && (s.fallen.wins === undefined || count(s.fallen.wins)))) && (s.lastArk === undefined || lastArkFits(s.lastArk))
     && shipIds(s.blueprints) && shipIds(s.escorts) && shipIds(s.rebels ?? [])
     && shipIds(Object.keys(s.scans ?? {})) && Object.values(s.scans ?? {}).every(count)
     && shipIds(Object.keys(s.improved ?? {})) && Object.values(s.improved ?? {}).every(known) && (s.offers ?? []).every((ids) => ids.length > 0 && known(ids))

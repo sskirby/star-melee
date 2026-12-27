@@ -6,6 +6,7 @@ import { Campaign, type CampaignState, parseCampaign, type Place } from '../src/
 import { actionsAt, hexInfo, outcomeText } from '../src/campaign-words.ts';
 import { loadConfig } from '../src/config.ts';
 import { type LastArk, leftBy } from '../src/last-ark.ts';
+import { hexDistance } from '../src/hex.ts';
 import type { CampaignConfig } from '../src/types.ts';
 import { readJson } from './helpers.ts';
 
@@ -20,15 +21,24 @@ const [ACE, PLANS, PART, METAL] = [0, 1, 2, 3];
 // ---------------------------------------------------------------- what a lost campaign leaves
 
 /** What a campaign that ended this way leaves, with this in its state. */
-function leaves(state: Partial<CampaignState>, over: CampaignState['over'] = 'lost'): LastArk | undefined {
+function leaves(state: Partial<CampaignState>, over: CampaignState['over'] = 'lost', changed: CampaignConfig = rules): LastArk | undefined {
   const c = begin();
   Object.assign(c.state, state, { over });
-  return leftBy(c);
+  return leftBy(c.state, changed, ships);
 }
 
 for (const over of ['won', null] as const) {
   test(`a campaign that is ${over ?? 'under way'} leaves no wreck`, () => assert.equal(leaves({}, over), undefined));
 }
+
+test('a lost ark leaves no wreck if no map has a field of wrecks', () => {
+  assert.equal(leaves({}, 'lost', { ...rules, places: rules.places.map((p) => (p.id === 'wrecks' ? { ...p, count: 0 } : p)) }), undefined);
+});
+
+test('what the rules don\'t have any more is not left', () => {
+  const { blueprints, refits } = leaves({ blueprints: ['gone', 'chrome_raider'], refits: ['gone', 'smelter'] })!;
+  assert.deepEqual([blueprints, refits], [['chrome_raider'], ['smelter']]);
+});
 
 test('a lost ark leaves its blueprints, the best ship first', () => {
   assert.deepEqual(leaves({ blueprints: ['chrome_raider', 'dawnstar_battleship', 'concord_explorer'] })!.blueprints, ['dawnstar_battleship', 'concord_explorer', 'chrome_raider']);
@@ -52,9 +62,9 @@ test('a lost ark that never had an ace leaves none', () => {
 });
 
 /** The last battle, with the fleet's first ship an ace, ends with this much crew in each of its ships. */
-function lastBattle(crew: number[], refits: string[] = []): Campaign {
-  const c = begin(), { state } = c;
-  Object.assign(state, { hunt: { goal: state.ark }, ark: { ...state.flagship }, refits });
+function lastBattle(crew: number[], refits: string[] = [], more: Partial<CampaignState> = {}, changed = rules): Campaign {
+  const c = begin(undefined, changed), { state } = c;
+  Object.assign(state, { ...more, hunt: { goal: state.ark }, ark: { ...state.flagship }, refits });
   state.fleet = crew.map((_, i) => ({ id: 'chrome_raider', crew: 5, ...(i ? {} : { ...PENNY, wins: 4 }) }));
   assert.ok(c.attackFlagship());
   c.settle([crew, [50]]);
@@ -62,7 +72,29 @@ function lastBattle(crew: number[], refits: string[] = []): Campaign {
 }
 
 test('an ace who is lost in the last battle can be found in the wreck', () => {
-  assert.deepEqual(leftBy(lastBattle([0]))!.ace, PENNY);
+  assert.deepEqual(leftBy(lastBattle([0]).state, rules, ships)!.ace, PENNY);
+});
+
+test('of two aces lost with their ships, the one with more wins is left', () => {
+  const after = (best: string, wins: number) => lastBattle([0, 5], [], { fallen: { name: best, wins } }).state.fallen!.name;
+  assert.equal(after('Last Word', 6), 'Last Word');
+  assert.equal(after('Last Word', 2), PENNY.name);
+});
+
+test('an ace who got out in a pod is not among the lost', () => {
+  const { state } = lastBattle([0, 5], ['pods'], {}, { ...rules, refits: rules.refits.map((r) => (r.pods ? { ...r, pods: 1 } : r)) });
+  assert.equal(state.fleet[0].name, PENNY.name); // (who took over the ship that is left)
+  assert.equal(state.fallen, undefined);
+});
+
+test('an ace who lost a duel went with the captain who won it, and is not in the wreck', () => {
+  const c = begin(), rival = rules.places.find((p) => p.id === 'rival')!, duel = rival.options.findIndex((o) => o.guards?.joins), [at] = c.state.places;
+  Object.assign(at, { ...c.state.ark, kind: 'rival', name: 'Magpie', guards: rival.options.map((_, i) => (i === duel ? ['chrome_raider'] : [])) });
+  Object.assign(c.state.fleet[0], { ...PENNY, wins: 4 });
+  assert.equal(c.act(duel), 'battle');
+  c.settle([[0], [5]], 1);
+  assert.equal(c.state.fleet.length, 2);
+  assert.equal(c.state.fallen, undefined);
 });
 
 test('an ace who comes home from a battle is not among the lost', () => {
@@ -113,6 +145,31 @@ test('a map without a field of wrecks has no room for it', () => {
   assert.equal(c.state.lastArk, undefined);
 });
 
+test('a wreck far from the start has more guards than one near it', () => {
+  const guards = Array.from({ length: 40 }, (_, seed) => Campaign.start(rules, ships, seed, upgrades, undefined, RICH)).map((c) => {
+    const at = wreckOf(c), from = hexDistance(at, c.state.ark);
+    return { along: from / (from + hexDistance(at, c.state.flagship)), n: at.guards[0].length };
+  });
+  for (const { along, n } of guards) assert.equal(n, along >= 0.5 ? 2 : 1, `${along} of the way`);
+});
+
+test('a rival captain has another name than the ace in the wreck', () => {
+  const name = rules.places.find((p) => p.id === 'rival')!.names[0], withRival = (last?: LastArk) => Array.from({ length: 40 }, (_, seed) => Campaign.start(rules, ships, seed, upgrades, undefined, last)).flatMap((c) => c.state.places.filter((p) => p.kind === 'rival'));
+  assert.ok(withRival().some((p) => p.name === name));
+  assert.ok(!withRival({ ...RICH, ace: { name } }).some((p) => p.name === name));
+});
+
+test('a wreck that names what a tweak took away since doesn\'t spoil the campaign', () => {
+  const { state } = begin({ ace: { name: 'Plan B', perk: 'gone' }, blueprints: ['gone'], refits: ['gone'] });
+  assert.ok(parseCampaign(JSON.stringify(state), rules, ships, upgrades));
+});
+
+test('junk in place of what is in the wreck is no campaign', () => {
+  const { state } = begin(RICH);
+  assert.equal(parseCampaign(JSON.stringify({ ...state, lastArk: { blueprints: [3], refits: [] } }), rules, ships, upgrades), null);
+  assert.equal(parseCampaign(JSON.stringify({ ...state, fallen: { name: 3 } }), rules, ships, upgrades), null);
+});
+
 test('a campaign with a wreck is the same after it was kept', () => {
   const { state } = begin(RICH);
   assert.deepEqual(parseCampaign(JSON.stringify(state), rules, ships, upgrades)?.state, state);
@@ -126,18 +183,17 @@ test('the same scavengers guard all that is in the wreck', () => {
 
 test('the player reads what there is to save once the ark is there', () => {
   const c = atWreck(RICH, { guarded: true });
-  wreckOf(c).guards = wreckOf(c).guards.map(() => ['chrome_raider']);
   assert.deepEqual(facts(c), {
-    'Wake the ace': 'Lucky Penny is alive in there: energy refills 25% faster, 1 ship to beat',
-    'Save the plans': 'the blueprint of the Dawnstar Battleship, 1 ship to beat',
-    'Take out the rare part': 'the smelter: three more metal every turn, 1 ship to beat',
+    'Wake the ace': 'Lucky Penny is alive in there: energy refills 25% faster',
+    'Save the plans': 'the blueprint of the Dawnstar Battleship',
+    'Take out the rare part': 'the smelter: three more metal every turn',
   });
 });
 
 test('an ark that had nothing special can be stripped for metal', () => {
   const c = atWreck({ blueprints: [], refits: [] }), { metal } = c.state;
   assert.deepEqual(labels(c), ['Strip it for metal']);
-  assert.deepEqual(facts(c), { 'Strip it for metal': '30 metal, its guards are gone' });
+  assert.deepEqual(facts(c), { 'Strip it for metal': '30 metal' });
   saved(c, METAL);
   assert.equal(c.state.metal, metal + 30);
 });
@@ -163,7 +219,7 @@ test('an ace from the wreck takes over a ship, with their perk', () => {
 test('an ace from the wreck waits if there is no ship for them', () => {
   const c = atWreck();
   c.state.fleet = [];
-  assert.equal(saved(c, ACE), 'Lucky Penny was in the wreck, alive. The next ship without an ace is theirs.');
+  assert.equal(saved(c, ACE), 'Lucky Penny was in the wreck, alive. They wait for a ship without an ace.');
   assert.equal(c.state.waiting![0].name, PENNY.name);
 });
 
@@ -177,14 +233,13 @@ test('an ace from the wreck who never chose a perk does so now', () => {
 test('the wins of an ace from the wreck don\'t count as won in this campaign', () => {
   const c = atWreck();
   saved(c, ACE);
-  assert.equal(c.state.fleet[0].wins, c.state.fleet[0].winsElsewhere);
+  assert.equal(c.state.fleet[0].wins, rules.aces.wins);
+  assert.equal(c.state.fleet[0].winsElsewhere, rules.aces.wins);
 });
 
 test('no new ace gets the name of the one in the wreck', () => {
-  const c = atWreck({ ...RICH, ace: { name: rules.aces.names[0] } });
-  Object.assign(c.rules, { aces: { ...rules.aces, names: rules.aces.names.slice(0, 2) } });
+  const c = begin({ ...RICH, ace: { name: rules.aces.names[0] } }, { ...rules, aces: { ...rules.aces, names: rules.aces.names.slice(0, 2) } });
   c.give({ aces: 1 }, []);
-  Object.assign(c.rules, { aces: rules.aces });
   assert.equal(c.state.fleet[0].name, rules.aces.names[1]);
 });
 
@@ -202,12 +257,35 @@ test('the rare part is the dearest that the ark hasn\'t, and works at once', () 
   assert.ok(c.refits.some((r) => r.id === 'school'));
 });
 
-test('the wreck breaks up once one thing is saved', () => {
-  for (const option of [ACE, PLANS, PART]) {
+for (const [what, option] of [['the ace', ACE], ['the plans', PLANS], ['the part', PART]] as const) {
+  test(`the wreck breaks up with all else in it once ${what} is saved`, () => {
     const c = atWreck();
     saved(c, option);
     assert.equal(wreckOf(c), undefined);
-  }
+    assert.equal(c.state.lastArk, undefined);
+  });
+}
+
+test('an ace whose perk is no more chooses another', () => {
+  const c = atWreck({ ...RICH, ace: { name: 'Plan B', perk: 'gone' } });
+  saved(c, ACE);
+  assert.equal(c.newAce!.ship.name, 'Plan B');
+});
+
+test('the best ship that is left is one that there still is', () => {
+  const c = atWreck({ ...RICH, blueprints: ['gone', 'concord_explorer'] });
+  assert.equal(facts(c)['Save the plans'], 'the blueprint of the Concord Explorer');
+});
+
+test('a rare part in the wreck is one that is out there to be found', () => {
+  assert.ok(atWreck().hasRareParts);
+  assert.ok(!atWreck({ ...RICH, refits: [] }).hasRareParts);
+});
+
+test('those who guard the wreck are scavengers, not the Dominion', () => {
+  const c = atWreck(RICH, { guarded: true });
+  c.act(ACE);
+  assert.equal(c.foeName, 'Scavengers');
 });
 
 test('the scavengers have to be beaten first', () => {
@@ -251,6 +329,11 @@ test('after a campaign that was won there is no wreck', async () => {
   const p = await after({ over: 'won' });
   assert.ok(!hasWreck(p));
   p.assertNeverSays('campaign', AHEAD);
+});
+
+test('a lost campaign that doesn\'t fit the rules any more still leaves a wreck', async () => {
+  const p = await after({ over: 'lost', escorts: ['a ship that is no more'] });
+  assert.ok(hasWreck(p));
 });
 
 test('a campaign that was given up leaves no wreck', async () => {

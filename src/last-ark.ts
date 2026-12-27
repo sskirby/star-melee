@@ -4,7 +4,7 @@
 
 import { hexDistance, type Hex } from './hex.ts';
 import { nothing } from './quests.ts';
-import type { Campaign, Outcome, Pilot, Place } from './campaign.ts';
+import type { Campaign, CampaignState, Outcome, Pilot, Place } from './campaign.ts';
 import type { CampaignConfig, CampaignPlace, CampaignRefit, ShipConfig } from './types.ts';
 
 /** What was aboard an ark that was lost. */
@@ -20,44 +20,49 @@ export interface LastArk {
 /** What there is to save for an option: one of these. */
 export interface Left { ace?: Pilot; ship?: ShipConfig; part?: CampaignRefit }
 
-const wreckOf = ({ places }: CampaignConfig): CampaignPlace | undefined => places.find((p) => p.insteadOf !== undefined);
+/** What the battle for it calls those who have found it. */
+export const SCAVENGERS = 'Scavengers';
+
+/** The kind of place that the wreck is, if it can come: in the place of one that every map has, and that no faction calls home. */
+export function wreckOf({ places }: CampaignConfig): CampaignPlace | undefined {
+  const wreck = places.find((p) => p.insteadOf !== undefined);
+  return wreck && places.some((p) => p.id === wreck.insteadOf && p.insteadOf === undefined && p.count > 0 && !p.rare && !p.homeworld) ? wreck : undefined;
+}
 
 /** The better of two aces: the one with more wins. */
 export const betterAce = (a: Pilot | undefined, b: Pilot): Pilot => (a && (a.wins ?? 0) >= (b.wins ?? 0) ? a : b);
 
-/** What this campaign leaves for the next one to find. Nothing, unless it was lost. */
-export function leftBy(c: Campaign): LastArk | undefined {
-  const { state, rules, ships } = c;
-  if (state.over !== 'lost' || !wreckOf(rules)) return undefined;
-  const best = [...state.fallen ? [state.fallen] : [], ...state.waiting ?? []].reduce<Pilot | undefined>(betterAce, undefined);
-  const score = (id: string) => ships.find((s) => s.id === id)!.score;
+/** What a campaign with this state leaves for the next one to find. Nothing, unless it was lost. (These rules may have come after it: whatever they don't have any more is left out.) */
+export function leftBy({ over, fallen, waiting = [], blueprints, refits = [] }: CampaignState, rules: CampaignConfig, ships: readonly ShipConfig[]): LastArk | undefined {
+  if (over !== 'lost' || !wreckOf(rules)) return undefined;
+  const best = [...fallen ? [fallen] : [], ...waiting].reduce<Pilot | undefined>(betterAce, undefined);
   return {
     ...(best ? { ace: { name: best.name, ...(best.perk ? { perk: best.perk } : {}) } } : {}),
-    blueprints: state.blueprints.toSorted((a, b) => score(b) - score(a)),
-    refits: c.refits.filter((r) => r.rare).sort((a, b) => b.metal - a.metal).map((r) => r.id),
+    blueprints: ships.filter((s) => blueprints.includes(s.id)).sort((a, b) => b.score - a.score).map((s) => s.id),
+    refits: rules.refits.filter((r) => r.rare && refits.includes(r.id)).sort((a, b) => b.metal - a.metal).map((r) => r.id),
   };
 }
 
 /** Put the wreck on a map, in the place of what the config says. `guards`: draws them, for how far along the way (0 to 1) it is. Returns whether there was a place for it. */
-export function putWreck(rules: CampaignConfig, places: Place[], ark: Hex, flagship: Hex, guards: (kind: CampaignPlace, near: number) => string[][]): boolean {
+export function putWreck({ ace }: LastArk, rules: CampaignConfig, places: Place[], ark: Hex, flagship: Hex, guards: (kind: CampaignPlace, near: number) => string[][]): boolean {
   const kind = wreckOf(rules), place = kind && places.find((p) => p.kind === kind.insteadOf);
   if (!place) return false;
   const start = hexDistance(place, ark);
   Object.assign(place, { kind: kind.id, name: kind.names[0], guards: guards(kind, start / (start + hexDistance(place, flagship))) });
+  // (An ace who was a rival captain once is not also the one of this map, whom it has by the name of the place.)
+  for (const p of places) if (p.name === ace?.name) p.name = rules.places.find((k) => k.id === p.kind)!.names.find((name) => name !== p.name) ?? p.name;
   return true;
 }
 
 /** What there is to save for this option of a place. Null if it is not about that, or there is nothing (any more) that the ark hasn't. */
 export function leftAt(c: Campaign, place: Place, option: number): Left | null {
   const { lastArk, blueprints } = c.state, { left } = c.kindOf(place).options[option];
-  if (!left || !lastArk || left === 'scrap') return null;
-  if (left === 'ace') return lastArk.ace ? { ace: lastArk.ace } : null;
-  if (left === 'blueprint') {
-    const ship = c.ships.find((s) => s.id === lastArk.blueprints.find((id) => !blueprints.includes(id)));
-    return ship ? { ship } : null;
-  }
-  const part = c.rules.refits.find((r) => r.id === lastArk.refits.find((id) => c.lacksPart(id)));
-  return part ? { part } : null;
+  if (!lastArk) return null;
+  // (A tweak may have taken away a ship or a part since.)
+  const first = <T>(ids: string[], of: (id: string) => T | undefined): T | undefined => ids.flatMap((id) => of(id) ?? [])[0];
+  const ship = left === 'blueprint' && first(lastArk.blueprints, (id) => c.ships.find((s) => s.id === id && !blueprints.includes(id)));
+  const part = left === 'part' && first(lastArk.refits, (id) => c.rules.refits.find((r) => r.id === id && c.lacksPart(id)));
+  return left === 'ace' && lastArk.ace ? { ace: lastArk.ace } : ship ? { ship } : part ? { part } : null;
 }
 
 /** Is this option about something of the last ark's that isn't there? (Its scrap is only for whoever finds nothing else in it.) */
@@ -74,13 +79,14 @@ export function save(c: Campaign, { ace, ship, part }: Left): Outcome {
     c.learnFrom(ship.id);
     return { ...nothing(), blueprints: [ship.id] };
   }
-  const wins = c.winsForAce, [any] = c.perks;
-  // (One who never got to choose a perk does so now: `board` draws them anew.)
-  (state.waiting ??= []).push({ ...ace, wins, winsElsewhere: wins, ...(!ace!.perk && any ? { perks: [any.id] } : {}) });
-  delete state.lastArk!.ace;
+  const wins = c.winsForAce, [any] = c.perks, perk = c.perks.find((p) => p.id === ace!.perk)?.id;
+  // (One who never got to choose a perk, or whose perk is no more, does so now: `board` draws them anew.)
+  (state.waiting ??= []).push({ name: ace!.name, wins, winsElsewhere: wins, ...(perk ? { perk } : any ? { perks: [any.id] } : {}) });
   return { ...nothing(), found: ace!.name };
 }
 
-/** Is this what could have been aboard? */
-export const lastArkFits = ({ ace, blueprints, refits }: LastArk, { aceFits, shipIds, partIds }: { aceFits: (ace: Pilot) => boolean; shipIds: (ids: string[]) => boolean; partIds: (ids: string[]) => boolean }): boolean =>
-  (ace === undefined || (typeof ace.name === 'string' && aceFits(ace))) && shipIds(blueprints) && partIds(refits);
+/** Is this anything like what could have been aboard? (It may name what a tweak has taken away since: that is left out.) */
+export function lastArkFits({ ace, blueprints, refits }: LastArk): boolean {
+  const names = (list: unknown[]) => list.every((id) => typeof id === 'string');
+  return (ace === undefined || (typeof ace.name === 'string' && names([ace.perk ?? '']))) && names(blueprints) && names(refits);
+}

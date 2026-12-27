@@ -525,7 +525,7 @@ export const MIGRATIONS: Migration[] = [
   },
   {
     note: 'the campaign has the wreck of your last ark, after one that you lost',
-    run: (m) => m.transform('config/campaign.json', 'places', (places) => (!Array.isArray(places) || places.some((p) => isObj(p) && p.id === LAST_ARK.id) ? places : [...places, LAST_ARK])),
+    run: (m) => m.transform('config/campaign.json', 'places', (places) => (!Array.isArray(places) || places.some((p) => isObj(p) && p.id === LAST_ARK.id) || !places.some((p) => isObj(p) && p.id === LAST_ARK.insteadOf) ? places : [...places, LAST_ARK])),
   },
 ];
 
@@ -928,7 +928,7 @@ const LAST_ARK: { [key: string]: Json } = {
   where: [0, 0.9],
   insteadOf: 'wrecks',
   fromAfar: 'The wreck of an ark, with your own markings on it. Somebody else has found it too.',
-  description: 'The ark that you lost, with scavengers all over it. Drive them off, and there is time to save one thing before it breaks up.',
+  description: 'The ark that you lost. Drive the scavengers off, and save one thing before it breaks up.',
   options: [
     { name: 'Wake the ace', guards: { ships: [1, 2], score: [15, 22], from: ['scrap_krusha', 'ravager_hulk', 'chrome_raider', 'torch_corvette'], skill: 'normal', hazards: 'low' }, left: 'ace' },
     { name: 'Save the plans', guards: { same: true, ships: [1, 2], score: [15, 22], skill: 'normal', hazards: 'low' }, left: 'blueprint' },

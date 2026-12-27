@@ -474,7 +474,7 @@ test('migration 12: tweaks to the shots of the Concord Explorer\'s old beam are 
 
 test('migration 14: tweaked places of the campaign get patrols that move and raiders', async () => {
   const file = 'config/campaign.json', { places } = (await loadConfig(fsRead)).campaign;
-  const old = places.filter((p) => !['raiders', 'kraken'].includes(p.id)).map(({ moves, ...p }) => ({ ...p, count: p.gate ? p.count : 2 })) as unknown as Json[];
+  const old = places.filter((p) => !['raiders', 'kraken'].includes(p.id)).map(({ moves, ...p }) => ({ ...p, count: p.gate || p.insteadOf ? p.count : 2 })) as unknown as Json[];
   const { files } = migrateTweaks({ [file]: { places: old } }, 13), problems: string[] = [];
   const { campaign } = await loadConfig(tweakedReadJson(fsRead, files), (ps) => problems.push(...ps.map((p) => p.message)));
   assert.deepEqual(campaign.places.filter((p) => p.moves).map((p) => [p.id, p.count]), [['patrol', 2], ['raiders', 0], ['kraken', 0]]);
@@ -493,7 +493,7 @@ function asFirst<T>(of: T): T {
 test('migration 15: tweaked places of the campaign get research stations, and patrols that give scans alone', async () => {
   const file = 'config/campaign.json', { places } = (await loadConfig(fsRead)).campaign, flying = ['patrol', 'raiders'];
   const old = places.filter((p) => p.id !== 'station').map((p) => ({
-    ...p, count: p.gate ? p.count : 2, ...(flying.includes(p.id) ? { description: p.description.replace('for scans of their ships', 'the plans of one of their ships'), options: p.options.map((o) => ({ ...o, gives: { ...o.gives, blueprints: 1 } })) } : {}),
+    ...p, count: p.gate || p.insteadOf ? p.count : 2, ...(flying.includes(p.id) ? { description: p.description.replace('for scans of their ships', 'the plans of one of their ships'), options: p.options.map((o) => ({ ...o, gives: { ...o.gives, blueprints: 1 } })) } : {}),
   }));
   const { files } = migrateTweaks({ [file]: { places: old as unknown as Json[] } }, 14), problems: string[] = [];
   const { campaign } = await loadConfig(tweakedReadJson(fsRead, files), (ps) => problems.push(...ps.map((p) => p.message)));
@@ -509,7 +509,7 @@ test('migration 15: tweaked places of the campaign get research stations, and pa
 
 test('migration 16: tweaked places of the campaign get calls for help', async () => {
   const file = 'config/campaign.json', { places } = (await loadConfig(fsRead)).campaign, call = places.find((p) => p.id === 'call')!;
-  const old = places.filter((p) => p !== call).map((p) => ({ ...p, count: 1 })) as unknown as Json[], { files } = migrateTweaks({ [file]: { places: old } }, 15), problems: string[] = [];
+  const old = places.filter((p) => p !== call).map((p) => ({ ...p, count: Math.min(p.count, 1) })) as unknown as Json[], { files } = migrateTweaks({ [file]: { places: old } }, 15), problems: string[] = [];
   const { campaign } = await loadConfig(tweakedReadJson(fsRead, files), (ps) => problems.push(...ps.map((p) => p.message)));
   assert.deepEqual(campaign.places, [...old, call]);
   assert.deepEqual(problems, []);
@@ -518,7 +518,7 @@ test('migration 16: tweaked places of the campaign get calls for help', async ()
 
 test('migration 18: tweaked places of the campaign get the two gates', async () => {
   const file = 'config/campaign.json', { places } = (await loadConfig(fsRead)).campaign, gates = places.filter((p) => p.gate);
-  const old = places.filter((p) => !p.gate).map((p) => ({ ...p, count: 1 })) as unknown as Json[], { files } = migrateTweaks({ [file]: { places: old } }, 17), problems: string[] = [];
+  const old = places.filter((p) => !p.gate).map((p) => ({ ...p, count: Math.min(p.count, 1) })) as unknown as Json[], { files } = migrateTweaks({ [file]: { places: old } }, 17), problems: string[] = [];
   const { campaign } = await loadConfig(tweakedReadJson(fsRead, files), (ps) => problems.push(...ps.map((p) => p.message)));
   assert.deepEqual([gates.length, campaign.places], [2, [...old, ...gates]]);
   assert.deepEqual(problems, []);
@@ -963,9 +963,9 @@ test('migration 45: the rebels keep the first of their tweaked colours, and thei
   const migrated = (render: { [key: string]: Json }) => migrateTweaks({ 'config/game.json': { render } }, 44).files;
   assert.deepEqual(migrated({ rebelColors: ['#112233', '#445566'], maxZoom: 2 }), { 'config/game.json': { render: { rebelColor: '#112233', maxZoom: 2 } } });
   assert.deepEqual(migrated({ maxZoom: 2 }), { 'config/game.json': { render: { maxZoom: 2 } } });
-  const file = 'config/campaign.json', { places } = (await loadConfig(fsRead)).campaign, world = places.find((p) => p.lastBattle?.rebels)!, wreck = places.find((p) => p.id === 'last-ark')! /* (of a later migration) */, told = (description: string) => migrateTweaks({ [file]: { places: [{ ...world, description }, wreck] as unknown as Json[] } }, 44).files;
-  assert.deepEqual(told('This world never gave in. Free it, and three rebel ships fight on your side against the flagship.'), { [file]: { places: [world, wreck] } });
-  assert.deepEqual(told('Mine'), { [file]: { places: [{ ...world, description: 'Mine' }, wreck] } }, 'words of the player\'s own stay');
+  const file = 'config/campaign.json', { places } = (await loadConfig(fsRead)).campaign, world = places.find((p) => p.lastBattle?.rebels)!, told = (description: string) => migrateTweaks({ [file]: { places: [{ ...world, description }] as unknown as Json[] } }, 44).files;
+  assert.deepEqual(told('This world never gave in. Free it, and three rebel ships fight on your side against the flagship.'), { [file]: { places: [world] } });
+  assert.deepEqual(told('Mine'), { [file]: { places: [{ ...world, description: 'Mine' }] } }, 'words of the player\'s own stay');
 });
 
 test('migration 47: tweaked places of the campaign get the wreck of the last ark, unless they have one', async () => {
@@ -975,18 +975,22 @@ test('migration 47: tweaked places of the campaign get the wreck of the last ark
   assert.deepEqual(migrated([{ ...wreck, count: 2 }]), { [file]: { places: [{ ...wreck, count: 2 }] } });
 });
 
+test('migration 47: tweaked places without the wrecks that it stands in for do not get it', async () => {
+  const places = [{ id: 'mine', count: 1 }] as unknown as Json[];
+  assert.deepEqual(migrateTweaks({ 'config/campaign.json': { places } }, 46).files, { 'config/campaign.json': { places } });
+});
+
 test('migration 46: the colonies in tweaked places of the campaign are homeworlds, and there are three, unless the player has set another number', async () => {
   const file = 'config/campaign.json', { places } = (await loadConfig(fsRead)).campaign, colony = places.find((p) => p.id === 'colony')!, { homeworld: _, ...plain } = colony;
   const migrated = (list: object[]) => migrateTweaks({ [file]: { places: list as Json[] } }, 45).files[file] as unknown as { places: typeof places };
-  const wreck = places.find((p) => p.id === 'last-ark')!; // (of a later migration)
   const before = { ...plain, count: 2, description: colony.description.replace('A world', 'A colony') };
   assert.notEqual(before.description, colony.description);
   assert.deepEqual(migrated(places.map((p) => (p === colony ? before : p))).places, places);
   const nest = places.find((p) => p.id === 'nest')!;
-  assert.deepEqual(migrated([{ ...nest, names: ['The Brood', 'Mother of Spores'] }]).places, [nest, wreck], 'the nest makes way for the faction of that name');
+  assert.deepEqual(migrated([{ ...nest, names: ['The Brood', 'Mother of Spores'] }]).places, [nest], 'the nest makes way for the faction of that name');
   const own = { ...before, count: 5, description: 'Mine.' };
-  assert.deepEqual(migrated([own]).places, [{ ...own, homeworld: true }, wreck]);
-  assert.deepEqual(migrated([{ ...colony, homeworld: false }]).places, [{ ...colony, homeworld: false }, wreck]);
+  assert.deepEqual(migrated([own]).places, [{ ...own, homeworld: true }]);
+  assert.deepEqual(migrated([{ ...colony, homeworld: false }]).places, [{ ...colony, homeworld: false }]);
 });
 
 test('keys saved as a tweak become the player\'s own, as they were, but not from someone else\'s file', () => {
