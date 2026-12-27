@@ -450,7 +450,7 @@ export class MapPainter {
   private paintHome(g: CanvasRenderingContext2D, { id, step }: FactionState, spot: Spot): void {
     const { name, color } = factionCard(this.view!.campaign, id), { x, y, hex: s } = spot;
     onMap(g, spot, () => { g.beginPath(); g.arc(0, 0, s * 0.84, 0, FULL_TURN); g.strokeStyle = color; g.lineWidth = 2.5; g.stroke(); });
-    write(g, `${name.replace(/^The /, '')} ${SIZES.map((_, i) => (i < step ? '●' : '○')).join('')}`, x, y - s * (HOVER + 0.56) - letters(s * 0.28) * 1.05, s * 0.3, color, true, s * 3); // (a line above the fact)
+    write(g, `${name.replace(/^The /, '')} ${SIZES.map((_, i) => (i < step ? '●' : '○')).join('')}`, x, linesOver(y, s).faction, s * 0.3, color, true, s * 3);
   }
 
   private paintPlace(g: CanvasRenderingContext2D, place: Place, spot: Spot): void {
@@ -482,7 +482,7 @@ export class MapPainter {
     const owner = factionsOf(c).find((f) => sameHex(f.home, place) && kind.homeworld);
     if (owner) this.paintHome(g, owner, spot);
     const fact = factOf(c, place);
-    if (fact) write(g, fact.text, x, y - s * 0.56, s * 0.28, TONES[fact.tone], true);
+    if (fact) write(g, fact.text, x, linesOver(spot.y, s).fact, s * 0.28, TONES[fact.tone], true);
     write(g, place.name, x, spot.y + s * 0.82, s * 0.3, place.held ? OURS : INK, false, s * 1.75);
   }
 }
@@ -822,6 +822,12 @@ function glow(g: CanvasRenderingContext2D, r: number, color: Color): void {
 
 /** How large words are written: never too small to read, or larger than they need to be. */
 const letters = (size: number): number => clamp(size, 10.5, 18);
+
+/** Where the words over a place go, whose hex is `s` large with its middle at `y`: a fact, and over it the name of the faction whose homeworld it is. */
+export function linesOver(y: number, s: number): { fact: number; faction: number } {
+  const fact = y - s * (HOVER + 0.56);
+  return { fact, faction: fact - letters(s * 0.28) * 1.05 };
+}
 
 /** Words around a spot, with a dark edge so that they can be read over anything. `within`: a long name is drawn narrower to fit. */
 function write(g: CanvasRenderingContext2D, text: string, x: number, y: number, size: number, color: Color, bold = false, within?: number): void {

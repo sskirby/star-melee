@@ -7,6 +7,8 @@ import { loadConfig } from '../src/config.ts';
 import { factionCard, factionsOf, type FactionState, helped, holdsHome, knownFactions, localShips, lostHome, ownerOf, pickShip, shipPick, SIZES } from '../src/factions.ts';
 import { hexDistance, sameHex, type Hex } from '../src/hex.ts';
 import { advance, both, cardOf, fail, questsOf, takeOn } from '../src/quests.ts';
+import { linesOver } from '../src/campaign-map.ts';
+import { openGame } from './bare-game.ts';
 import { readJson, wellEquipped } from './helpers.ts';
 import type { CampaignConfig, CampaignFaction } from '../src/types.ts';
 
@@ -66,25 +68,46 @@ test('every ship is a faction\'s or the Dominion\'s, once', () => {
   for (const f of list) for (const size of SIZES) assert.ok(f.ships[size].length, `${f.id} has a ${size} ship`);
 });
 
-test('a battle won in their space earns trust, the first step brings a ship to choose, and that joins the fleet', () => {
-  const c = galaxy(), [f] = factionsOf(c), n = c.state.fleet.length, came = win(c, mineOf(c, f));
+test('a battle won in their space earns trust', () => {
+  const c = galaxy(), came = win(c, mineOf(c, factionsOf(c)[0]));
   assert.deepEqual([came.trust, came.toPick], [[{ name: 'The Free Captains', by: trust.battle, now: trust.battle }], ['The Free Captains']]);
-  assert.match(say(came), /The Free Captains: \+1 trust, 1 now\. The Free Captains will share a ship with you: choose which\./);
-  const pick = shipPick(c)!;
+  assert.ok(say(came).endsWith('The Free Captains: +1 trust, 1 now. The Free Captains will share a ship with you: choose which.'), say(came));
+});
+
+/** The Free Captains trust the ark enough for a small ship, and nothing is chosen yet. */
+function choosing() {
+  const c = galaxy(), [f] = factionsOf(c);
+  f.trust = steps.small;
+  return { c, f };
+}
+
+test('the first step brings a small ship to choose, which will join the fleet', () => {
+  const pick = shipPick(choosing().c)!;
   assert.deepEqual([pick.ships.map((s) => s.id), pick.joins], [['variable_kestrel', 'kharr_raptor'], true]);
-  assert.equal(pickShip(c, 'hive_kraken'), null, 'only one of those');
-  const got = pickShip(c, 'kharr_raptor')!;
+});
+
+test('only a ship that they share can be chosen', () => {
+  const { c, f } = choosing();
+  assert.equal(pickShip(c, 'hive_kraken'), null);
+  assert.equal(f.step, 0);
+});
+
+test('the ship that is chosen first joins the fleet with a full crew, and more can be built', () => {
+  const { c, f } = choosing(), n = c.state.fleet.length, got = pickShip(c, 'kharr_raptor')!;
   assert.deepEqual([got.blueprints, got.joined, f.step], [['kharr_raptor'], ['kharr_raptor'], 1]);
   assert.deepEqual(c.state.fleet.slice(n), [{ id: 'kharr_raptor', crew: c.builtOf('kharr_raptor').crew }]);
   assert.ok(known(c, 'kharr_raptor') && !known(c, 'variable_kestrel'));
   assert.equal(shipPick(c), null);
 });
 
-test('a battle lost, or won in nobody\'s space, earns nothing', () => {
+test('a battle lost earns nothing', () => {
   const c = galaxy(), [f] = factionsOf(c), at = mineOf(c, f);
   Object.assign(c.state, { ark: at, acted: false });
   c.act(0);
   assert.equal(c.settle([c.state.fleet.map(() => 0), [5]]).trust, undefined);
+});
+
+test('a battle won in nobody\'s space earns nothing', () => {
   const wild = galaxy(), nobodys = wild.hexes.find((h) => !ownerOf(wild, h) && !wild.placeAt(h))!;
   wild.state.places.push({ ...nobodys, kind: 'mine', name: 'Pit', held: false, guards: [['iron_swarm']] });
   assert.equal(win(wild, nobodys).trust, undefined);
@@ -112,7 +135,7 @@ test('freeing a homeworld counts by itself, most the first time, and losing it c
   c.rules.places.push(shipped.places.find((p) => p.id === 'raiders')!);
   const news = c.endTurn();
   assert.ok(news && news.taken.includes(home.name));
-  assert.match(say(news), /The Free Captains: −1 trust, 2 now\./);
+  assert.ok(say(news).includes('The Free Captains: −1 trust, 2 now.'), say(news));
   assert.deepEqual([holdsHome(c, f), f.trust], [false, trust.home - trust.homeLost]);
   assert.equal(win(c, f.home).trust![0].by, trust.battle);
   assert.ok(f.trust <= trust.home);
@@ -234,16 +257,24 @@ test('there is nothing to choose while a battle is on', () => {
   assert.deepEqual([shipPick(c), pickShip(c, 'kharr_raptor')], [null, null]);
 });
 
-test('trust is kept with the campaign, and one from before there were factions goes on without', () => {
-  const c = galaxy(), [f] = factionsOf(c);
-  win(c, mineOf(c, f));
-  const again = (state: object) => parseCampaign(JSON.stringify(state), c.rules, ships);
-  assert.deepEqual(again(c.state)!.state.factions, c.state.factions);
-  const { factions, ...old } = structuredClone(c.state), before = again(old)!;
+const kept = (c: Campaign, state: object = c.state) => parseCampaign(JSON.stringify(state), c.rules, ships);
+
+test('trust is kept with the campaign', () => {
+  const c = galaxy();
+  win(c, mineOf(c, factionsOf(c)[0]));
+  assert.deepEqual(kept(c)!.state.factions, c.state.factions);
+});
+
+test('a campaign from before there were factions goes on without', () => {
+  const c = galaxy(), [f] = factionsOf(c), { factions: _, ...old } = c.state, before = kept(c, old)!;
   assert.deepEqual([factionsOf(before), knownFactions(before), shipPick(before), ownerOf(before, f.home)], [[], [], null, undefined]);
   assert.equal(win(before, before.state.places.find((p) => p.kind === 'colony')!).trust, undefined);
-  for (const wrong of [{ id: 'nobody' }, { trust: -1 }, { trust: null }, { step: 4 }, { home: { row: 99, col: 0 } }, { freed: 1 }]) assert.equal(again({ ...old, factions: [{ ...factions![0], ...wrong }] }), null, JSON.stringify(wrong));
-  assert.equal(again({ ...old, factions: [factions![0], factions![0]] }), null);
+});
+
+test('a campaign whose factions make no sense isn\'t gone on with', () => {
+  const c = galaxy(), { factions } = c.state;
+  for (const wrong of [{ id: 'nobody' }, { trust: -1 }, { trust: null }, { step: 4 }, { most: -1 }, { most: 'all' }, { home: { row: 99, col: 0 } }, { freed: 1 }]) assert.equal(kept(c, { ...c.state, factions: [{ ...factions![0], ...wrong }] }), null, JSON.stringify(wrong));
+  assert.equal(kept(c, { ...c.state, factions: [factions![0], factions![0]] }), null);
 });
 
 test('without factions, or with fewer than there are homeworlds, the other worlds are places like any', () => {
@@ -262,4 +293,76 @@ test('a tweak is told of factions with the same id, steps out of order and ships
   const told: string[] = [];
   await loadConfig(async (path) => (path === 'config/campaign.json' ? { ...await readJson(path) as object, factions } : readJson(path)), (problems) => told.push(...problems.map((p) => p.where)));
   assert.deepEqual(told.toSorted(), ['factions.list[1].id', 'factions.list[2].ships.great[0]', 'factions.steps.great'].map((w) => `config/campaign.json: ${w}`));
+});
+
+test('the odd rule of a battle is told before whose space it is in', () => {
+  const c = galaxy(), [f] = factionsOf(c), at = mineOf(c, f);
+  Object.assign(c.state, { ark: at, acted: false });
+  c.uncover(at);
+  c.act(0);
+  c.state.odd = true;
+  assert.deepEqual(hexInfo(c, at, ship).facts.slice(0, 2).map(([what]) => what), ['Odd rule', 'Space of']);
+});
+
+test('on a map of any size, a faction\'s name stands clear above what is written over its homeworld', () => {
+  for (const hex of [20, 28, 40, 64, 90]) { const { fact, faction } = linesOver(100, hex); assert.ok(fact - faction >= Math.min(18, Math.max(10.5, hex * 0.28)), `hexes of ${hex}`); }
+});
+
+// ---------------------------------------------------------------- in the real game
+
+/** The map of a campaign, where the first faction shares a small ship and then a middle one, but has no free homeworld. */
+async function trusted() {
+  const p = await openGame(), { game } = p;
+  game.setMode('campaign');
+  game.campaign.startNew(7);
+  const c = game.campaign.run!, [f] = factionsOf(c);
+  c.uncover(f.home);
+  f.trust = steps.great;
+  game.render();
+  return { p, c, f, mode: game.campaign, name: factionCard(c, f.id).name };
+}
+
+test('the panel says who trusts the ark, and has a button for the ship to choose', async () => {
+  const { p, name } = await trusted();
+  p.assertSays('trust', 'Who trusts you', name, '○○○', 'Trust 7', 'They will share a ship with you now.');
+  assert.equal(p.text('map-pick'), `Choose a ship from ${name.replace('The', 'the')}`);
+});
+
+test('the list of ships to choose from is read out too', async () => {
+  const { p, c, mode, name } = await trusted();
+  mode.showList('pick');
+  assert.equal(p.title('map-panel'), name);
+  p.assertSays('announcer', `${name}: choose a ship. The one you choose joins your fleet`, ...shipPick(c)!.ships.map((s) => s.name));
+});
+
+test('the choice can wait: Escape closes the list', async () => {
+  const { p, f, mode } = await trusted();
+  mode.showList('pick');
+  p.press('Escape');
+  assert.deepEqual([mode.list, f.step, p.shows('map-pick')], [null, 0, true]);
+});
+
+test('a ship that isn\'t on the list can\'t be chosen', async () => {
+  const { f, mode } = await trusted();
+  mode.pickShip('no_such_ship');
+  assert.equal(f.step, 0);
+});
+
+test('with one ship chosen, the list goes on to the next, and closes after the last', async () => {
+  const { p, c, mode } = await trusted();
+  mode.showList('pick');
+  const first = shipPick(c)!.ships[0];
+  mode.pickShip(first.id);
+  assert.deepEqual([c.state.fleet.at(-1)!.id, mode.list], [first.id, 'pick']);
+  const second = shipPick(c)!.ships[0];
+  mode.pickShip(second.id);
+  assert.equal(mode.list, null);
+  p.assertSays('map-news', `You can now build the ${second.name}.`);
+  p.assertSays('trust', 'They share a great ship once their homeworld is free.');
+});
+
+test('a choice that is made is saved at once', async () => {
+  const { c, mode } = await trusted();
+  mode.pickShip(shipPick(c)!.ships[0].id);
+  assert.equal(JSON.parse(localStorage.getItem('kirbyMelee.campaign')!).factions[0].step, 1);
 });

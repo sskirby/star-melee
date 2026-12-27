@@ -1009,7 +1009,7 @@ The campaign: an ark ship explores a map of hexes turn by turn, takes places fro
 | `quests.list[].failed` | What the player reads if the time is up or the battle is lost. |
 | `dominion` | The ships the Dominion flies. |
 | `factions` | Those whose space the galaxy is. Each new map draws as many of them as it has homeworlds (places[].homeworld), and what the ark does in their space earns their trust. At three steps of it they share a ship: the player picks one of theirs of that size, and can build it from then on. The first one also joins the fleet. |
-| `factions.reach` | How many hexes around its homeworld are a faction's space. Where that is so for two, it belongs to the nearer world, and if they are as near, to the one that is further left on the map. |
+| `factions.reach` | How many hexes around its homeworld are a faction's space. Where that is so for two, it belongs to the nearer world, and if they are as near, to one of them. |
 | `factions.apart` | How many hexes there are between two homeworlds at least, if there is room. |
 | `factions.steps` | How much trust each step takes. |
 | `factions.steps.small` | For a small ship. |

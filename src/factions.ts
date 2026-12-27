@@ -49,10 +49,10 @@ export function settleFactions({ factions, places: kinds }: CampaignConfig, plac
   });
 }
 
-/** Whose space a hex is in: that of the nearest homeworld, if it is near enough. */
+/** Whose space a hex is in: that of the nearest homeworld, if it is near enough. (Of two as near, the one that was placed first.) */
 export function ownerOf(c: Campaign, at: Hex): FactionState | undefined {
   const far = (f: FactionState) => hexDistance(f.home, at);
-  return factionsOf(c).filter((f) => far(f) <= c.rules.factions.reach).sort((a, b) => far(a) - far(b) || a.home.col - b.home.col)[0];
+  return factionsOf(c).filter((f) => far(f) <= c.rules.factions.reach).sort((a, b) => far(a) - far(b))[0];
 }
 
 /** Those whose space the ark has seen something of: the player knows of no others. */
