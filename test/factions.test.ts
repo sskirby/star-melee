@@ -42,25 +42,41 @@ function mineOf(c: Campaign, f: FactionState): Hex {
 }
 const known = (c: Campaign, id: string) => c.state.blueprints.includes(id);
 
-test('every galaxy has three factions, each around a homeworld with a name of theirs, apart from each other', () => {
-  const drawn = new Set<string>();
-  for (let seed = 0; seed < 150; seed++) {
-    const c = Campaign.start(shipped, ships, seed), all = factionsOf(c);
-    assert.equal(new Set(all.map((f) => f.id)).size, 3, `seed ${seed}`);
-    all.forEach((f, i) => {
-      drawn.add(f.id);
+const seeds = Array.from({ length: 150 }, (_, seed) => seed);
+/** Many galaxies, each with its factions. (Dealt out once, as it takes about a second. Nothing here changes them.) */
+const galaxies = seeds.map((seed) => Campaign.start(shipped, ships, seed)).map((c, seed) => ({ seed, c, all: factionsOf(c) }));
+
+test('every galaxy has three different factions', () => {
+  for (const { seed, all } of galaxies) assert.equal(new Set(all.map((f) => f.id)).size, 3, `seed ${seed}`);
+});
+
+test('every faction is in some galaxy', () => {
+  assert.equal(new Set(galaxies.flatMap(({ all }) => all.map((f) => f.id))).size, list.length);
+});
+
+test('each faction begins at a homeworld with a name of theirs, and with no trust', () => {
+  for (const { seed, c, all } of galaxies) {
+    for (const f of all) {
       const home = c.placeAt(f.home)!;
-      assert.ok(c.kindOf(home).homeworld && factionCard(c, f.id).homes.includes(home.name));
+      assert.ok(c.kindOf(home).homeworld && factionCard(c, f.id).homes.includes(home.name), `seed ${seed}: ${home.name}`);
       assert.deepEqual([f.trust, f.step], [0, 0]);
-      all.slice(0, i).forEach((o) => assert.ok(hexDistance(f.home, o.home) >= apart, `seed ${seed}`));
-    });
-    for (const h of c.hexes) {
-      const far = all.map((f) => hexDistance(f.home, h)), least = Math.min(...far), owner = ownerOf(c, h);
-      assert.equal(!!owner, least <= reach);
-      if (owner) assert.equal(hexDistance(owner.home, h), least);
     }
   }
-  assert.equal(drawn.size, list.length);
+});
+
+test('the homeworlds of a galaxy are apart from each other', () => {
+  for (const { seed, all } of galaxies) {
+    all.forEach((f, i) => all.slice(0, i).forEach((o) => assert.ok(hexDistance(f.home, o.home) >= apart, `seed ${seed}`)));
+  }
+});
+
+test('a hex belongs to the faction whose homeworld is nearest, if that is within reach', () => {
+  for (const { seed, c, all } of galaxies) {
+    for (const h of c.hexes) {
+      const least = Math.min(...all.map((f) => hexDistance(f.home, h))), owner = ownerOf(c, h);
+      assert.equal(owner ? hexDistance(owner.home, h) : null, least <= reach ? least : null, `seed ${seed}`);
+    }
+  }
 });
 
 test('every ship is a faction\'s or the Dominion\'s, once', () => {
@@ -125,19 +141,37 @@ test('where they have one ship of a size it is given at once, and later ones are
   assert.deepEqual([pick.blueprints, pick.joined, c.state.fleet.length], [['hex_bloom'], undefined, n + 1]);
 });
 
-test('freeing a homeworld counts by itself, most the first time, and losing it costs some: nobody gains by that', () => {
-  const c = galaxy(), [f] = factionsOf(c), home = c.placeAt(f.home)!;
+test('freeing a homeworld earns more trust than another battle', () => {
+  const c = galaxy(), [f] = factionsOf(c);
   assert.deepEqual(win(c, f.home).trust, [{ name: 'The Free Captains', by: trust.home, now: trust.home }]);
+  assert.ok(trust.home > trust.battle);
   assert.ok(holdsHome(c, f) && f.freed);
-  // Raiders one hex away take it back.
+});
+
+/** The first faction's homeworld was freed, and raiders have taken it back. */
+function homeTakenBack() {
+  const c = galaxy(), [f] = factionsOf(c), home = c.placeAt(f.home)!;
+  win(c, f.home);
   const beside = c.hexes.find((h) => hexDistance(h, home) === 1 && !c.placeAt(h))!;
   c.state.ark = { row: 0, col: 0 };
   c.state.places.push({ ...beside, kind: 'raiders', name: 'Raiders', held: false, raid: true, goal: f.home, guards: [['iron_swarm']] });
   c.rules.places.push(shipped.places.find((p) => p.id === 'raiders')!);
-  const news = c.endTurn();
-  assert.ok(news && news.taken.includes(home.name));
-  assert.ok(say(news).includes('The Free Captains: −1 trust, 2 now.'), say(news));
+  return { c, f, home, news: c.endTurn() || null };
+}
+
+test('a homeworld that is lost again costs some trust', () => {
+  const { c, f } = homeTakenBack();
   assert.deepEqual([holdsHome(c, f), f.trust], [false, trust.home - trust.homeLost]);
+});
+
+test('the player is told of a lost homeworld, and of the trust that it cost', () => {
+  const { home, news } = homeTakenBack();
+  assert.ok(news?.taken.includes(home.name));
+  assert.ok(say(news).includes('The Free Captains: −1 trust, 2 now.'), say(news));
+});
+
+test('nobody gains by losing a homeworld and freeing it again', () => {
+  const { c, f } = homeTakenBack();
   assert.equal(win(c, f.home).trust![0].by, trust.battle);
   assert.ok(f.trust <= trust.home);
 });

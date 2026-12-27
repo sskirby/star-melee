@@ -1206,23 +1206,23 @@ test('migration 46: a colony that the player made no homeworld stays none', asyn
 /** The places of the campaign, that of the last ark's wreck, and what migration 47 makes of tweaked places. */
 async function wreckPlaces() {
   const { places } = (await loadConfig(fsRead)).campaign, wreck = places.find((p) => p.insteadOf)!;
-  const migrated = (list: object[]) => (migrateTweaks({ 'config/campaign.json': { places: list as Json[] } }, 46).files['config/campaign.json'] as unknown as { places: typeof places }).places;
+  const migrated = (list: object[]) => migrateTweaks({ 'config/campaign.json': { places: list as Json[] } }, 46).files;
   return { places, wreck, migrated };
 }
 
 test('migration 47: tweaked places of the campaign get the wreck of the last ark', async () => {
   const { places, wreck, migrated } = await wreckPlaces(), others = places.filter((p) => p !== wreck);
-  assert.deepEqual(migrated(others), [...others, wreck]);
+  assert.deepEqual(migrated(others), { 'config/campaign.json': { places: [...others, wreck] } });
 });
 
 test('migration 47: tweaked places that have the wreck keep their own', async () => {
   const { wreck, migrated } = await wreckPlaces();
-  assert.deepEqual(migrated([{ ...wreck, count: 2 }]), [{ ...wreck, count: 2 }]);
+  assert.deepEqual(migrated([{ ...wreck, count: 2 }]), { 'config/campaign.json': { places: [{ ...wreck, count: 2 }] } });
 });
 
 test('migration 47: tweaked places without the wrecks that it stands in for do not get it', async () => {
   const { migrated } = await wreckPlaces();
-  assert.deepEqual(migrated([{ id: 'mine', count: 1 }]), [{ id: 'mine', count: 1 }]);
+  assert.deepEqual(migrated([{ id: 'mine', count: 1 }]), { 'config/campaign.json': { places: [{ id: 'mine', count: 1 }] } });
 });
 
 /** The nest of the campaign, the same with this much extra crew for its beast, and what migration 48 makes of a tweaked one. */
