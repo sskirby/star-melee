@@ -17,6 +17,9 @@ test('a player picks a layout, sees it on the keyboard, and changes a key by cli
   await expect(drawn('KeyI'), 'lit while pressed').toHaveAttribute('data-lit');
   await page.keyboard.up('KeyI');
   await expect(drawn('KeyI')).not.toHaveAttribute('data-lit');
+  await keys.getByRole('button', { name: 'Far apart' }).click();
+  await expect(drawn('Digit2')).toHaveText('2thrust');
+  await expect(drawn('ArrowDown'), 'below a flat key').toHaveText('↓primary');
   await keys.getByRole('button', { name: 'With number pad' }).click();
   await expect(drawn('Numpad1')).toHaveText('1primary');
   await keys.getByRole('button', { name: 'AZERTY' }).click();
@@ -44,7 +47,7 @@ test('a player picks a layout, sees it on the keyboard, and changes a key by cli
 test('it fits a laptop\'s window, and in a small one the way back stays in view', async ({ page }) => {
   await openGame(page);
   await page.evaluate(() => { const k = window.kirbyMelee; k.openSidePage('keys'); k.pickKeyLayout('numpad'); });
-  for (const [width, height] of [[1920, 1000], [1366, 650], [1280, 600], [900, 600], [640, 400], [500, 700]]) {
+  for (const [width, height] of [[1920, 1000], [1366, 650], [1280, 600], [900, 600], [640, 400], [500, 700], [360, 640]]) {
     await page.setViewportSize({ width, height });
     const [down, sideways] = await page.locator('#keys').evaluate((el) => [el.scrollHeight - el.clientHeight, el.scrollWidth - el.clientWidth]), at = `${width}x${height}`;
     if (width >= 900) expect(down, `${at}: scrolls`).toBe(0);

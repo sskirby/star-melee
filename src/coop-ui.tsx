@@ -4,9 +4,8 @@
 import { useLayoutEffect, useRef } from 'react';
 import { builtIn, crewLine, Icon, nameTimes, offerText, RUN_SCREENS, Upgrades, useFreshPress, wonSub, wonTitle } from './gauntlet-ui.tsx';
 import { coopHelp } from './how-to-play.tsx';
-import { keyLabel } from './key-letters.ts';
 import { SKILL_NAMES } from './skill.ts';
-import { Button, cx, Hint, Overlay, Panel, Title, useKeysTakeFocus } from './ui-kit.tsx';
+import { Button, cx, Hint, Key, Overlay, Panel, Title, useKeysTakeFocus } from './ui-kit.tsx';
 import type { CoopRun } from './coop.ts';
 import type { Game } from './main.ts';
 import type { PlayerKeys } from './types.ts';
@@ -21,7 +20,7 @@ const PLAYERS = [0, 1] as const;
 /** What the keys of player i do here: up and down, as the offers are under one another, or left and right for a player without a key for down. */
 const KeysOf = ({ keys: { thrust, down, left, right, primary } }: { keys: PlayerKeys }) => {
   const [before, after] = down ? [thrust, down] : [left, right];
-  return <><b>{keyLabel(before)}</b> and <b>{keyLabel(after)}</b>, then <b>{keyLabel(primary)}</b></>;
+  return <><Key code={before} /> and <Key code={after} />, then <Key code={primary} /></>;
 };
 
 /** What to call player i: online they may have a name. */

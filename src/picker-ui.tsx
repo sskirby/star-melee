@@ -3,7 +3,6 @@
 import { useLayoutEffect, useRef, type KeyboardEvent as ReactKeyboardEvent, type ReactNode } from 'react';
 import type { Fleet } from './fleets.ts';
 import { isFunctionKey } from './input.ts';
-import { keyLabel } from './key-letters.ts';
 import type { Game } from './main.ts';
 import { MODES, type Mode } from './modes.ts';
 import { isFilter, RANDOM_SHIP, SHIP_SORTS } from './picks.ts';
@@ -11,7 +10,7 @@ import { PlayerNameBox } from './player-name-box.tsx';
 import { SKILL_NAMES, SKILLS } from './skill.ts';
 import { scoreText, teamScore } from './teams.ts';
 import type { ShipConfig } from './types.ts';
-import { Badge, Button, Card, CardList, cx, Detail, Panel, Role, SwitchButton, TextInput } from './ui-kit.tsx';
+import { Badge, Button, Card, CardList, cx, Detail, Key, Panel, Role, SwitchButton, TextInput } from './ui-kit.tsx';
 import { scrollToShow } from './ui-layout.ts';
 
 type GameProps = { g: Game };
@@ -43,9 +42,6 @@ export function rowNews(g: Game, i: number): string {
   if (!g.withTeams || g.touchUi || pick.row === undefined || (g.online && i !== g.online.me)) return '';
   return `Player ${i + 1} is on ${row ? g.ship(g.fleetOf(i).team[row - 1]).name : 'the budget'}.`;
 }
-
-/** (A lone ' or ; is easy to miss, so signs have a box.) */
-const Key = ({ code }: { code: string }) => { const name = keyLabel(code); return <b className={cx(/^[!-/:-@[-`]$/.test(name) && 'rounded-sm border border-edge px-1')}>{name}</b>; };
 
 /** A mode's own column: what it is called, `switches` in place of Human and Computer (null: nobody else can fly here, so not even room for them), `person`: a computer never flies, and what there is to pick, in place of the list of ships. */
 interface ColumnProps extends PlayerProps { title?: string; switches?: ReactNode; person?: boolean; list?: ReactNode }
