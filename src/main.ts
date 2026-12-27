@@ -10,6 +10,7 @@ import { World } from './sim.ts';
 import { firstVisit, homeHintClosed, saveHomeHintClosed, saveRoomToReopen, takeRoomToReopen } from './choices.ts';
 import { Renderer, type Gpu } from './render.ts';
 import { DrawPace } from './draw-pace.ts';
+import type { Drift } from './foresight.ts';
 import { lowDetail, setSetting, settings, type Settings } from './settings.ts';
 import { Miniature, type MiniatureHazard } from './miniature.ts';
 import { HOLD_SECONDS, Keyboard, watchLookAway, watchTouch } from './input.ts';
@@ -1099,15 +1100,17 @@ export class Game extends MatchFlow {
 
   /**
    * How much time the arena's next picture has to move on by, or null if this frame needs none (src/draw-pace.ts).
-   * `real`: seconds since the last frame. `passed`: those that the arena moved on. `settling`: the last picture was not yet of a pause at rest.
+   * `real`: seconds since the last frame. `passed`: those that the arena moved on. `settling`: the last picture was not yet of a pause at rest. `drift`: how far from its place each ship is drawn.
    */
-  private pictureDue(real: number, passed: number, settling: boolean): { real: number; passed: number } | null {
+  private pictureDue(real: number, passed: number, settling: boolean, drift?: ReadonlyMap<number, Drift>): { real: number; passed: number } | null {
     const r = this.renderer, world = this.shown;
+    // Ships can still move though no time passes: in an online pause a guest's glide to where they really were.
+    const places = passed ? '' : world?.ships.map((s) => { const d = drift?.get(s.id); return [s.x + (d?.x ?? 0), s.y + (d?.y ?? 0), 100 * (s.angle + (d?.angle ?? 0))].map((n) => n.toFixed(1)); }).join();
     const due = this.pace.due({
       real, passed, most: this.mostPictures,
       arriving: settling || r.arriving || this.miniatures.size > 0, // (they draw on the arena's canvas)
       on: [r, r.sized, world],
-      looks: [world?.time, r.waited, [...r.revealCloaked].join(), settings()],
+      looks: [world?.time, places, r.waited, [...r.revealCloaked].join(), settings()],
     });
     if (due || this.pace.still) this.fps.frames++; // (a picture that stands still is as good as drawn)
     return due;
@@ -1135,7 +1138,7 @@ export class Game extends MatchFlow {
     if (passed && this.world) this.stepShare = ahead ? ahead.share : rampUp(this.acc, this.world.dt);
     if (this.rendering && this.mode === 'campaign' && (this.overlay === 'campaign' || this.overlay === 'menu')) this.portraits.work();
     const drawing = this.rendering && this.overlay !== 'campaign'; // (which hides the arena)
-    const due = drawing ? this.pictureDue(real, passed, settling) : null;
+    const due = drawing ? this.pictureDue(real, passed, settling, ahead?.drift) : null;
     if (!drawing) this.fps.frames++;
     if (due) {
       for (const m of this.miniatures) { // (first: they draw where the frame then goes)

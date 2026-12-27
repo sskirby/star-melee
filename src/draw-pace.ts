@@ -32,7 +32,7 @@ export class DrawPace {
   #arriving = true;
   #on?: readonly unknown[];
   #looks: readonly unknown[] = [];
-  /** The last picture shows the arena as it stands. */
+  /** The last picture shows the arena at rest: it was like the one before. */
   still = false;
 
   /** How much time the picture that is due now has to move on by, or null if none is. */
@@ -44,7 +44,7 @@ export class DrawPace {
       if (this.still && !passed && !arriving && !this.#arriving && same(looks, this.#looks) && this.#real < STILL_SECONDS) return null;
     }
     const since = { real: this.#real, passed: this.#passed };
-    this.still = !since.passed;
+    this.still = !since.passed && same(looks, this.#looks);
     this.#real = this.#passed = 0;
     this.#arriving = arriving;
     this.#on = on;
