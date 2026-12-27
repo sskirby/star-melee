@@ -107,10 +107,10 @@ test('a file that uses several cores counts for each of them', () => assert.equa
 
 test('a file that waits counts for as long as it does', () => assert.equal(coreSeconds('7.0 0.5 0.1\n'), 7));
 
-/** Times six files, of which the first fails at once. The others take a while, and then write down that they ended. Four run at a time. */
+/** Times six files, of which the first fails at once. The others take a while, and then write down that they ended. Four run at a time, so the fifth and sixth (ci and d) are still to come. */
 function timeWithFailure(t: TestContext) {
   const slow = (name: string) => `import { writeFileSync } from 'node:fs'; test('it', async () => { await new Promise((r) => setTimeout(r, 1500)); writeFileSync('${name} ended', ''); });`;
-  const folder = smallFolder(t, { a: FAILS, b: slow('b'), d: slow('d'), e: slow('e'), f: slow('f') }, { mine: 9 });
+  const folder = smallFolder(t, { a: FAILS, b1: slow('b1'), b2: slow('b2'), b3: slow('b3'), d: slow('d') }, { mine: 9 });
   return { ...tool(folder, 'times'), folder };
 }
 
@@ -123,5 +123,5 @@ test('timing the files names the one that fails, and leaves the list as it was',
 
 test('timing the files waits for those beside one that fails, and starts no more', (t) => {
   const { folder } = timeWithFailure(t);
-  assert.deepEqual(readdirSync(folder).filter((f) => f.endsWith('ended')), ['b ended', 'd ended']);
+  assert.deepEqual(readdirSync(folder).filter((f) => f.endsWith('ended')), ['b1 ended', 'b2 ended', 'b3 ended']);
 });
