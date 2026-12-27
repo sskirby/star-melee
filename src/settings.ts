@@ -5,16 +5,14 @@
 import { loadSettings, saveSettings } from './choices.ts';
 import type { KeyLayout, Letters, OwnKeys } from './key-layouts.ts';
 
-export type Detail = 'auto' | 'high' | 'low';
-export const DETAILS: readonly Detail[] = ['auto', 'high', 'low'];
+export type Detail = 'auto' | 'high' | 'low' | 'battery';
+export const DETAILS: readonly Detail[] = ['auto', 'high', 'low', 'battery'];
 
 export interface Settings {
   /** Explosions shake the camera. */
   cameraShake: boolean;
-  /** How finely to draw: game.json render.quality.high or .low, or whichever suits the device. */
+  /** How finely to draw: game.json render.quality.high or .low, or whichever suits the device. 'battery': low, with fewer frames a second and fewer pixels (render.batterySaver). */
   detail: Detail;
-  /** Draw fewer frames a second, and fewer pixels: game.json render.batterySaver. */
-  saveBattery: boolean;
   /** Show the frames drawn a second. */
   frameRate: boolean;
   /** Crew and energy as arcs around each ship. */
@@ -49,7 +47,7 @@ function asked(): Partial<Settings> {
 let address = asked();
 
 const worked = (): Settings => ({
-  detail: 'auto', saveBattery: false, frameRate: false, shipGauges: true, gravityRings: true, wayOut: true, roasts: true, keyLayout: 'any', customKeys: null, letters: 'auto',
+  detail: 'auto', frameRate: false, shipGauges: true, gravityRings: true, wayOut: true, roasts: true, keyLayout: 'any', customKeys: null, letters: 'auto',
   ...picked, ...address,
   /** Unless the player says so, not for one whose system asks for less motion, which can change at any time. */
   get cameraShake() { return picked.cameraShake ?? !lessMotion?.matches; },
@@ -83,8 +81,11 @@ export function rereadSettings(): void {
   now = worked();
 }
 
+/** Draw fewer frames a second, and fewer pixels, for a battery's sake? */
+export const savingBattery = (): boolean => settings().detail === 'battery';
+
 /** Draw as for a phone or tablet, whose GPUs are much slower? */
 export function lowDetail(): boolean {
   const { detail } = settings();
-  return detail === 'auto' ? window.matchMedia('(pointer: coarse)').matches : detail === 'low';
+  return detail === 'auto' ? window.matchMedia('(pointer: coarse)').matches : detail !== 'high';
 }

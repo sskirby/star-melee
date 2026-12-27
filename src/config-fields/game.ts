@@ -225,7 +225,7 @@ export const GAME_DOCS: FileDocs = {
     'render.quality.low': 'Settings for phones and tablets (touch screens).',
     ...quality('high'),
     ...quality('low'),
-    'render.batterySaver': 'How the arena is drawn for a player who turns on Save battery on the Settings page, on top of render.quality.',
+    'render.batterySaver': 'How the arena is drawn for a player who picks Save battery as the Detail on the Settings page, on top of render.quality.low.',
     'render.batterySaver.maxFramesPerSecond': 'The most pictures drawn a second, or up to a tenth more if that suits the screen. The fight itself, and the keys, go as fast as ever.',
     'render.batterySaver.maxPixelRatio': 'The most screen pixels drawn per page pixel, if render.quality allows more.',
     'render.galaxyCount': 'Galaxies in the sky.',

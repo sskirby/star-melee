@@ -557,7 +557,7 @@ The rules of the fight and how the arena looks. Units: distance in arena units, 
 | `render.quality.low.maxPixelRatio` | The most screen pixels drawn per page pixel. |
 | `render.quality.low.bloom` | The glow: a few full-screen blurs every frame (strength and look in render.bloom). |
 | `render.quality.low.multisample` | A 4x multisampled HDR buffer, for smooth edges. |
-| `render.batterySaver` | How the arena is drawn for a player who turns on Save battery on the Settings page, on top of render.quality. |
+| `render.batterySaver` | How the arena is drawn for a player who picks Save battery as the Detail on the Settings page, on top of render.quality.low. |
 | `render.batterySaver.maxFramesPerSecond` | The most pictures drawn a second, or up to a tenth more if that suits the screen. The fight itself, and the keys, go as fast as ever. |
 | `render.batterySaver.maxPixelRatio` | The most screen pixels drawn per page pixel, if render.quality allows more. |
 | `render.galaxyCount` | Galaxies in the sky. |

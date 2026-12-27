@@ -73,6 +73,8 @@ test('it fits a laptop\'s window, and in a small one the way back stays in view'
     if (width >= 800) expect(down, `${at}: scrolls`).toBe(0);
     expect(sideways, `${at}: scrolls sideways`).toBe(0);
     await expect(page.locator('#btn-settings-close')).toBeInViewport({ ratio: 1 });
+    const words = await page.getByRole('group', { name: 'Detail' }).locator('> div').first().boundingBox();
+    expect(words!.height, `${at}: the word on Detail is squeezed`).toBeLessThan(60);
   }
 });
 

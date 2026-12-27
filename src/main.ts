@@ -11,7 +11,7 @@ import { firstVisit, homeHintClosed, saveHomeHintClosed, saveRoomToReopen, takeR
 import { Renderer, type Gpu } from './render.ts';
 import { DrawPace } from './draw-pace.ts';
 import type { Drift } from './foresight.ts';
-import { lowDetail, setSetting, settings, type Settings } from './settings.ts';
+import { lowDetail, savingBattery, setSetting, settings, type Settings } from './settings.ts';
 import { Miniature, type MiniatureHazard } from './miniature.ts';
 import { HOLD_SECONDS, Keyboard, watchLookAway, watchTouch } from './input.ts';
 import { needsHomeScreen, ScreenLight, watchFullScreen } from './screen.ts';
@@ -307,11 +307,11 @@ export class Game extends MatchFlow {
 
   /** The player sets something on the Settings page. It counts at once. */
   changeSetting<K extends keyof Settings>(key: K, value: Settings[K]): void {
-    const drawnAs = this.drawnAs(), { saveBattery } = settings();
+    const drawnAs = this.drawnAs(), saving = savingBattery();
     setSetting(key, value);
     this.useKeys(); // (which another tab may have changed: it comes along)
     if (key === 'letters' && !this.rebinding) this.keyNote = ''; // (it says the old names)
-    if (settings().saveBattery !== saveBattery) this.renderer.resize();
+    if (savingBattery() !== saving) this.renderer.resize();
     // The rest of how finely to draw is settled as a renderer is made.
     if (lowDetail() !== this.renderer.lowPower) {
       const rocks = this.renderer.brokenRocks(), world = this.shown;
@@ -473,7 +473,7 @@ export class Game extends MatchFlow {
   silence(): void { this.sound.reset(); }
 
   /** How finely, for the reports. */
-  private drawnAs(): string { return `${this.renderer.lowPower ? 'low' : 'high'}${settings().saveBattery ? ', saving battery' : ''}`; }
+  private drawnAs(): string { return savingBattery() ? 'saving battery' : this.renderer.lowPower ? 'low' : 'high'; }
 
   /** A match starts (here or online): count it, and start measuring how smoothly it draws. */
   trackMatch(): void {
@@ -1117,7 +1117,7 @@ export class Game extends MatchFlow {
   }
 
   /** The most pictures of the arena drawn a second. */
-  private get mostPictures(): number { return settings().saveBattery ? this.config.game.render.batterySaver.maxFramesPerSecond : Infinity; }
+  private get mostPictures(): number { return savingBattery() ? this.config.game.render.batterySaver.maxFramesPerSecond : Infinity; }
 
   /** Draw the world, play its sounds and bring the HUD up to date. `running`: time passes in this state. */
   show(dt: number, running: boolean, real = dt): void {

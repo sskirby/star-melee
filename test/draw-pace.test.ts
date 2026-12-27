@@ -233,7 +233,7 @@ test('a fight goes on being drawn after a pause', async () => {
 /** A game whose player saves battery. */
 async function savingBattery(): Promise<BareGame> {
   const p = await openGame();
-  p.game.changeSetting('saveBattery', true);
+  p.game.changeSetting('detail', 'battery');
   return p;
 }
 
@@ -296,7 +296,7 @@ test('a replay that is stopped is drawn again when it goes to another moment', a
 
 for (const frames of [10, 11]) test(`saving battery, the countdown's first number flies out of the ship after ${frames} frames of the menu`, async () => {
   const p = await openGame({ countdown: true }), { game } = p;
-  game.changeSetting('saveBattery', true);
+  game.changeSetting('detail', 'battery');
   game.setRendering(true);
   p.tick(frames);
   game.startMatch({ ships: ['talon_interceptor', 'bastion_carrier'], humans: [true, true], seed: 3 });
@@ -350,15 +350,15 @@ for (const frames of [30, 31]) test(`saving battery, an online pause ${frames} f
   assert.ok(screen.includes(`circle at ${Math.round(spot.x)}px ${Math.round(spot.y)}px`), `${spot.x}, ${spot.y} in ${screen.slice(0, 500)}`);
 });
 
-test('saving battery, fewer pixels are drawn on a dense screen, at once and until it is turned off', async () => {
+test('saving battery, fewer pixels are drawn on a dense screen, at once and until another detail is picked', async () => {
   const p = await openGame(), { game } = p, ratio = () => game.renderer.gl.getPixelRatio();
   window.devicePixelRatio = 3;
   try {
     game.renderer.resize();
     assert.equal(ratio(), 2);
-    game.changeSetting('saveBattery', true);
+    game.changeSetting('detail', 'battery');
     assert.equal(ratio(), 1.5);
-    game.changeSetting('saveBattery', false);
+    game.changeSetting('detail', 'low');
     assert.equal(ratio(), 2);
   } finally { window.devicePixelRatio = 1; }
 });
