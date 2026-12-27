@@ -258,10 +258,10 @@ export interface Ship extends Body {
   /** Seconds since it was lost. */
   lostFor: number;
   /**
-   * A seat that nobody has flown from yet: 'free' for a ship that is called in early (src/ark-help.ts), 'waits' for one that
-   * joins in later by itself (Seat.joins), and 'called' from then until that is there.
+   * A seat that nobody has flown from yet: 'free' for a ship that is called in early (src/ark-help.ts), and 'called' for one that
+   * is on its way, from the start (Seat.arrives, Seat.joins) or since then, until that is there.
    */
-  onCall?: 'free' | 'called' | 'waits';
+  onCall?: 'free' | 'called';
   /** It is gone, but was not destroyed: it flew off (src/sim/hold-out.ts). */
   left?: boolean;
   thrusting: boolean;

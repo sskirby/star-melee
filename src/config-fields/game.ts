@@ -206,7 +206,7 @@ export const GAME_DOCS: FileDocs = {
     'render.teamColors': 'The colours of the players in a melee of two teams, used wherever playerColors are in other fights. The orange team\'s rings are diamonds, too.',
     'render.teamColors.blue': 'The blue team\'s colours, one per player.',
     'render.teamColors.orange': 'The orange team\'s colours, one per player.',
-    'render.rebelColors': 'The colours of the rebels who join in the campaign\'s last battle, one for each phase of it.',
+    'render.rebelColor': 'The colour of the rebels who join in the campaign\'s last battle.',
     'render.showPlayerRings': 'The coloured ring under each ship that shows whose it is. In a campaign battle that you fly, your own ship has a bright one besides, and the others\' are dimmed.',
     'render.startHighlightSeconds': 'At the start of each duel the player ring starts wide and closes in onto the ship, trailing fading copies of itself, so players can find their ships: how many seconds that takes (0 turns it off). Only ships that people fly have it, not the computer\'s. In a campaign battle it plays during the countdown. Needs showPlayerRings.',
     'render.camera': 'How the camera follows the fight. In a meteor shower, rocks that have crossed the arena leave where no camera sees them, so this can change those fights.',

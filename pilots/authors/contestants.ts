@@ -24,6 +24,7 @@ export const CONTESTANTS: readonly Contestant[] = [
   { id: 'gpt-6.3-astra', via: 'openrouter', model: 'openai/gpt-6.3-astra', price: { read: 8, written: 40 }, long: { over: 272_000, price: { read: 16, written: 60 } } },
   { id: 'gpt-6.2-sol', via: 'openrouter', model: 'openai/gpt-6.2-sol', price: { read: 2, written: 10 }, long: { over: 272_000, price: { read: 4, written: 15 } } },
   { id: 'gemini-4-carbon', via: 'openrouter', model: 'google/gemini-4-carbon', price: { read: 4, written: 20 }, atOnce: 65_536 },
+  { id: 'gemini-4-neon', via: 'openrouter', model: 'google/gemini-4-neon', price: { read: 3, written: 15 }, atOnce: 65_536 },
   { id: 'gemini-helium', via: 'openrouter', model: 'google/gemini-helium', price: { read: 1.5, written: 7.5 }, atOnce: 65_536 },
 ];
 
