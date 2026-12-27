@@ -290,6 +290,8 @@ for (const [what, files, lines] of [
   ['an arc for a beam that does no damage', { 'config/ships/concord_explorer.json': { primary: { damagePerSecond: 0 } } }, inFile('config/ships/concord_explorer.json', 'primary.trackArc does nothing without damagePerSecond, or with a trail')],
   ['a proximity beyond the blast', { [NOVA]: { secondary: { explode: { proximity: 300 } } } }, inFile(NOVA, 'secondary.explode.proximity (300) must not be more than explode.radius (240); the rest does nothing')],
   ['a proximity with a fuse', { [NOVA]: { secondary: { fuse: true } } }, inFile(NOVA, 'secondary.explode.proximity does nothing with a fuse')],
+  ['two arena rules of one id, and one with the id of the surprise', { [GAME]: { arenaRules: ['fast', 'fast', 'surprise'].map((id) => ({ id, name: 'Fast', text: 'Faster.', multiply: { thrust: 2 } })) } },
+    inFile(GAME, 'arenaRules[1].id is the same as arenaRules[0].id, which is then used for both', 'arenaRules[2].id is "surprise", which stands for any of them, so it is never the only one')],
   ['power-ups that are switched off, however they are', { [GAME]: { powerUps: { enabled: false, radius: 400 } } }, []],
   ['a power-up whose multipliers have no time', { [GAME]: { powerUps: { kinds } } }, inFile(GAME, 'powerUps.kinds[0] ("Rage") has multipliers that do nothing: they need seconds, how long they last')],
   ['power-ups that have their time', { [GAME]: { powerUps: { kinds: [{ ...kinds[0], seconds: 5 }, { name: 'Ward', weight: 1, color: '#ff0000', shieldSeconds: 3, thrustMultiplier: 2 }] } } }, []],

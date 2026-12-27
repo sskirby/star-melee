@@ -2,7 +2,7 @@
 // a page, and a replay's controls. The page around it: src/arena-page.tsx.
 
 import type { SavedFight } from './saved-fight.ts';
-import { recordingOf } from './saved-fight.ts';
+import { recordingOf, winnerOf } from './saved-fight.ts';
 import { rampUp } from './curves.ts';
 import { unpackInput } from './net.ts';
 import { Renderer } from './render.ts';
@@ -46,8 +46,8 @@ export class ArenaPlayer {
   private inSight = true;
   /** How long the arena has moved on since the fight. */
   private since = 0;
-  /** The seat that won, once the fight has been shown to its end. Null if nobody did. */
-  winner: number | null = null;
+  /** Who wins the fight, by its seat. */
+  winner: ReturnType<typeof winnerOf> = 'unknown';
 
   constructor(canvas: HTMLCanvasElement, config: Config) {
     this.config = config;
@@ -62,6 +62,7 @@ export class ArenaPlayer {
     this.fight = fight;
     this.replay = new Replay(recordingOf(this.config.game, this.config.ships, fight, skills));
     this.replay.paused = paused;
+    this.winner = winnerOf(this.replay.recording);
     this.ended = false;
     this.renderer.reset();
     this.renderer.setTheme(this.replay.world.theme);
@@ -123,7 +124,6 @@ export class ArenaPlayer {
     this.onFrame();
     if (replay.over && !replay.held && !this.ended) {
       this.ended = true;
-      this.winner = world.winners()[0] ?? null; // (now: later its ship may still fall into something)
       this.onChange();
     }
   }

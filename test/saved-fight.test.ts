@@ -6,14 +6,14 @@ import { mkdtemp, readdir, readFile, rm } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { promisify } from 'node:util';
-import { still } from './arena.ts';
+import { still, weightless } from './arena.ts';
 import { flyBout, type Entrant } from '../pilots/bouts.ts';
 import { ARENA_PILOTS, RATED, WATCHED, type SavedRatings } from '../src/arena-results.ts';
 import { GuestPilot } from '../src/guest-pilot.ts';
 import { Replay } from '../src/replay.ts';
-import { packKeys, recordingOf, unpackKeys } from '../src/saved-fight.ts';
+import { LONGEST_FIGHT, packKeys, recordingOf, unpackKeys, winnerOf, type SavedFight, type SavedFights } from '../src/saved-fight.ts';
 import { World } from '../src/sim.ts';
-import { arenaBouts } from '../tools/arena-fights.ts';
+import { arenaBouts, flyArenaFights, goesAsItDid } from '../tools/arena-fights.ts';
 import { loadRoster } from '../tools/fights.ts';
 
 const arena = new URL('../pilots/arena/', import.meta.url);
@@ -43,6 +43,68 @@ test('every two pilots have three fights to watch, in different ships, and neith
     assert.deepEqual([theirs.length, new Set(theirs.map((f) => f.ship)).size, new Set(theirs.map((f) => f.seats[0])).size], [3, 3, 2]);
   }
   assert.equal(new Set(bouts.map((b) => b.ship)).size, 6);
+});
+
+const saved = (JSON.parse(await readFile(new URL('../public/arena-fights.json', import.meta.url), 'utf8')) as SavedFights).fights;
+
+test('every two pilots to watch have three saved fights', () => {
+  for (const [n, { id: a }] of WATCHED.entries()) for (const { id: b } of WATCHED.slice(n + 1)) {
+    const theirs = saved.filter(({ seats }) => seats.includes(a) && seats.includes(b));
+    assert.equal(theirs.length, 3, `${a} and ${b}: fly them with \`mise run arena-fights\``);
+  }
+});
+
+test('the saved fights are in ships that there are', () => {
+  assert.deepEqual(saved.filter(({ ship }) => !shipped.ships.some((s) => s.id === ship)), []);
+});
+
+const hunter = await readFile(new URL('../pilots/examples/hunter.js', import.meta.url), 'utf8');
+
+/** A fight just flown by the shipped rules, against the easy computer pilot in the second seat. */
+async function flown(seed: number): Promise<SavedFight> {
+  const { keys, points, seconds } = await flyBout(shipped, [{ name: 'hunter', code: hunter }, { name: 'easy', skill: 'easy' }], { seats: [0, 1], ship: 'torch_corvette', seed, arena: 0, record: true });
+  return { seats: ['hunter', 'computer: easy'], ship: 'torch_corvette', seed, keys: keys!, points, seconds };
+}
+/** Fights by who won them. (Without the computer pilot at its skill, the last two go another way.) */
+const FIRST_WON = await flown(4), SECOND_WON = await flown(1), BOTH_DIED = await flown(2);
+const { game, ships } = shipped;
+const tougher = ships.map((s) => ({ ...s, crew: s.crew * 100 })), frail = ships.map((s) => ({ ...s, crew: 1 }));
+const played = (fight: SavedFight, rules = game, roster = ships) => recordingOf(rules, roster, fight, [undefined, 'easy']);
+
+for (const [name, fight, points] of [['the first seat won', FIRST_WON, 1], ['the second seat won', SECOND_WON, 0], ['nobody won', BOTH_DIED, 0.5]] as const) {
+  test(`a saved fight that ${name} goes as it did while the rules are the same`, () => {
+    assert.equal(fight.points, points);
+    assert.ok(goesAsItDid(shipped, fight));
+  });
+  test(`a saved fight that ${name} doesn't go as it did once both survive it`, () => assert.ok(!goesAsItDid({ game, ships: tougher }, fight)));
+}
+
+test('a saved fight in a ship that is gone doesn\'t go as it did', () => {
+  assert.ok(!goesAsItDid({ game, ships: ships.filter((s) => s.id !== FIRST_WON.ship) }, FIRST_WON));
+});
+
+test('a fight whose end takes longer than when it was saved gets to finish', () => {
+  const { endDelay } = game.match, recording = played(FIRST_WON, { ...game, match: { ...game.match, endDelay: endDelay + 1 } });
+  assert.equal(winnerOf(recording), 0);
+  assert.ok(Math.abs(recording.world.time - FIRST_WON.seconds - 1) < 0.1, String(recording.world.time));
+});
+
+test('a fight that is decided sooner than when it was saved stops then', () => {
+  const recording = played(FIRST_WON, game, frail);
+  assert.ok(recording.world.over);
+  assert.ok(recording.steps * recording.world.dt < FIRST_WON.seconds - 1, String(recording.steps));
+});
+
+test('nobody knows who wins when the keys run out with both still flying', () => assert.equal(winnerOf(played(FIRST_WON, game, tougher)), 'unknown'));
+
+test('nobody wins a fight that lasted as long as one may', () => {
+  const steps = Math.round(LONGEST_FIGHT / game.physics.timestep), idle = [0, steps];
+  const recording = recordingOf(weightless, ships, { ...FIRST_WON, keys: [idle, idle], points: 0.5, seconds: LONGEST_FIGHT }, [undefined, undefined]);
+  assert.equal(winnerOf(recording), 'nobody');
+});
+
+test('the arena\'s fights aren\'t saved when a pilot takes too long', async () => {
+  await assert.rejects(flyArenaFights({ patience: 1, seconds: 1, threads: 2 }), /Took too long: .*Nothing was saved/);
 });
 
 test('a rating is saved as the page reads it', async (t) => {

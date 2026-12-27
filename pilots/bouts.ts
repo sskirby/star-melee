@@ -7,7 +7,7 @@ import { loadRoster, type Killer } from '../tools/fights.ts';
 import { AIPilot } from '../src/ai.ts';
 import { World } from '../src/sim.ts';
 import { packInput } from '../src/net.ts';
-import { packKeys } from '../src/saved-fight.ts';
+import { LONGEST_FIGHT, packKeys } from '../src/saved-fight.ts';
 import { GuestPilot, type Faults } from '../src/guest-pilot.ts';
 import type { Ship } from '../src/entities.ts';
 import type { CentralBodyKind, GameConfig, Input, ShipConfig } from '../src/types.ts';
@@ -27,7 +27,7 @@ export const PRACTICE_SHIPS = ['talon_interceptor', 'iron_swarm', 'tomb_scythe',
 export const RATED_SHIPS = ['torch_corvette', 'wraithsong_corsair', 'hive_kraken', 'teardrop_probe', 'polite_disagreement', 'psion_arbiter'] as const;
 
 /** A fight nobody has won by now is a draw. */
-export const MAX_SECONDS = 180;
+export const MAX_SECONDS = LONGEST_FIGHT;
 
 /** The crew a ship had left, and what destroyed it, if anything did. */
 export interface End { crew: number; killer: Killer | null }

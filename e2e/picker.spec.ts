@@ -66,7 +66,7 @@ test('every ship\'s card fits beside the columns, over nothing else', async ({ p
           const el = document.querySelector<HTMLElement>(`.picked-sheet.p${i}`)!, c = el.getBoundingClientRect();
           if (c.width < (innerWidth < 1340 ? 150 : 265)) wrong.push(`${s.id} ${i}: ${c.width} px wide`);
           if (c.left < 0 || c.top < 0 || c.right > innerWidth || c.bottom > innerHeight || el.scrollHeight > el.clientHeight || el.scrollWidth > el.clientWidth) wrong.push(`${s.id} ${i}: cut short`);
-          for (const sel of ['[data-player="0"]', '[data-player="1"]', '#mode-tabs', '#hazard-level', '#btn-fight', '#sound-toggle']) {
+          for (const sel of ['[data-player="0"]', '[data-player="1"]', '#mode-tabs', '#btn-arena', '#btn-fight', '#sound-toggle']) {
             const b = box(sel);
             if (c.left < b.right && c.right > b.left && c.top < b.bottom && c.bottom > b.top) wrong.push(`${s.id} ${i}: over ${sel}`);
           }

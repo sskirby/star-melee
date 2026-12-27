@@ -245,7 +245,7 @@ test('where it scrolls, no text shows under or around the way back, nor does the
 test('the button is in the corner, clear of the rest of the menu, and long key names stay on the screen', async ({ page }) => {
   const side = { thrust: 'BracketLeft', down: 'BracketRight', left: 'NumpadDivide', right: 'NumpadSubtract', primary: 'MediaTrackPrevious', secondary: 'MediaTrackNext' };
   await openGame(page, { tweaks: { 'config/controls.json': { players: [side, side] } } });
-  await expect(page.locator('#hazard-level')).toHaveAttribute('title', /High brings more asteroids/);
+  await expect(page.locator('#btn-arena')).toHaveAttribute('title', /special rule/);
   await page.evaluate(() => { const k = window.kirbyMelee; k.newHere = true; k.choose(0, 'bastion_carrier'); k.render(); }); // a ship with a tall card
   for (const [width, height] of [[1920, 1000], [1435, 900], [1366, 650], [1110, 900], [1109, 600], [960, 900], [960, 600], [861, 900], [800, 600], [701, 600], [640, 600], [500, 700]]) {
     await page.setViewportSize({ width, height });
@@ -274,7 +274,7 @@ test.describe('on a phone', () => {
     for (const [width, height] of [[844, 390], [734, 343], [721, 343], [667, 331], [661, 331], [660, 331], [568, 320]]) {
       await page.setViewportSize({ width, height });
       const at = `${width}x${height}`, box = async (sel: string) => await page.locator(sel).boundingBox();
-      const how = (await box('#btn-how'))!, logo = await box('#menu h1'), modes = (await box('#mode-tabs'))!, hazards = (await box('#hazard-level'))!;
+      const how = (await box('#btn-how'))!, logo = await box('#menu h1'), modes = (await box('#mode-tabs'))!, hazards = (await box('#btn-arena'))!;
       expect(how.x, at).toBeLessThan(12);
       expect(how.y, at).toBeLessThan(12);
       expect(how.width, `${at}: a question mark`).toBeLessThan(40);

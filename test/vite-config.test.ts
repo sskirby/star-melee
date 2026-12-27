@@ -1,6 +1,8 @@
 // The build's own settings (vite.config.ts).
-import { test } from 'node:test';
+import { test, type TestContext } from 'node:test';
 import assert from 'node:assert/strict';
+import { existsSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
+import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { build, loadConfigFromFile, type Rolldown } from 'vite';
@@ -31,12 +33,26 @@ test('the dev server neither restarts at an edit of config/ nor needs it to be r
   assert.deepEqual(dependencies.filter((d) => /(^|\/)(src|config|schemas)\//.test(d)), [], 'files that restart it');
 });
 
-for (const [build, itsConfig] of [['a release', release], ['a build that is no release', noRelease]] as const) {
-  test(`${build} knows the balance version`, async () => {
-    const { config } = await itsConfig();
-    assert.equal(config.define!.__BALANCE__, JSON.stringify(balanceOf(path.dirname(FILE))));
-  });
+test('a release knows the balance version', async () => {
+  const { config } = await release();
+  assert.equal(config.define!.__BALANCE__, JSON.stringify(balanceOf(path.dirname(FILE))));
+});
+
+test('a build that is no release has no balance version', async () => assert.equal((await noRelease()).config.define!.__BALANCE__, 'null'));
+
+/** Does loading the config for this commit, or for no release, ask git anything? (A git of our own notes it. In CI's shallow clone the balance version is null either way.) */
+async function asksGit(t: TestContext, sha?: string): Promise<boolean> {
+  const folder = mkdtempSync(path.join(tmpdir(), 'vite-config-')), asked = path.join(folder, 'asked'), { PATH } = process.env;
+  t.after(() => { process.env.PATH = PATH; rmSync(folder, { recursive: true }); });
+  writeFileSync(path.join(folder, 'git'), `#!/bin/sh\n: > '${asked}'\nexit 1\n`, { mode: 0o755 });
+  process.env.PATH = `${folder}${path.delimiter}${PATH}`;
+  await loaded(sha);
+  return existsSync(asked);
 }
+
+test('a release counts its balance version in git', async (t) => assert.ok(await asksGit(t, 'a'.repeat(40))));
+
+test('a local build or server starts without waiting for git', async (t) => assert.ok(!await asksGit(t)));
 
 test('a build that is no release has no hash of the rules', async () => assert.equal((await noRelease()).config.define!.__RULES__, '""'));
 
