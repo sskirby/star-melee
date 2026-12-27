@@ -431,6 +431,8 @@ in the browser. With tweaks to the rules or ships in use, nothing is unlocked. T
   Or fight a duel, your first ship against theirs, without the ark's help: the loser joins the winner.
 - **A vault** is in some galaxies, older than the Dominion. It lends you a ship for one duel with another just like it, so none of yours is at stake. Pass, and you pick an improvement
   for a blueprint: a signature that only its ship can have, or another that changes how a ship plays. Fail, and it shuts for good.
+- **Your last ark** is somewhere on the map if you lost the campaign before this one, broken, in the place of a field of wrecks. Drive the scavengers off, and save one thing from it: its best ace with their first perk, the plans of the best ship
+  that you can't build yet, or a rare part. If it had none of these, there is still its metal. It is there for that one campaign, and only after a loss.
 - **Aces** are ships that have been in three battles you won. They get a name of their own, and you pick one of three perks for them, another at six wins and a third at ten.
   All that is lost with the ship, unless the ark has **escape pods**: then an ace has an even chance to get home, and takes over a ship without one.
 - **Quests** come from calls for help on the map. Go there to hear what it is about, and take it on if you like: a hex to reach, a duel, a ship to lend, a choice at the end.
