@@ -4,12 +4,15 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { clickRule, type Click, type Target } from '../src/double-clicks.ts';
 
-const CONTINUE = { thing: 'Continue' }, MAP = { thing: 'the map' };
+const CONTINUE = { thing: 'Continue', use: '' }, MAP = { thing: 'the map', use: '' }, BESIDE = 10;
 
-/** A page with `first` all over it, clicked at (0, 0) after 1000 milliseconds. `click` tells whether another there counts, after `at` milliseconds in all. */
-function clicked(first: Target) {
-  const page = { shows: first };
-  const counts = clickRule((x) => x < 1000 ? page.shows : { thing: 'the edge' });
+/** A page with `first` on it, and `beside` from `BESIDE` pixels on, clicked at (0, 0) after 1000 milliseconds. `click` tells whether another there counts, after `at` milliseconds in all. */
+function clicked(first: Target, beside = first) {
+  const page = { first, beside };
+  const counts = clickRule({
+    at: (x) => x < BESIDE ? page.first : page.beside,
+    all: () => new Map([page.first, page.beside].map(({ thing, use }) => [thing, use])),
+  });
   const click = (more: Partial<Click> & { at: number }) => counts({ x: 0, y: 0, detail: 1, ...more });
   assert.ok(click({ at: 1000 }));
   return { page, click };
@@ -17,7 +20,7 @@ function clicked(first: Target) {
 /** The first click led from the menu to the map. */
 function onTheMap() {
   const { page, click } = clicked(CONTINUE);
-  page.shows = MAP;
+  page.first = page.beside = MAP;
   return click;
 }
 
@@ -52,17 +55,29 @@ test('after a click somewhere else, one at the first spot is meant too', () => {
 });
 
 test('a button that stays takes every click, however quick', () => {
-  const { click } = clicked({ thing: '+' });
+  const { click } = clicked({ thing: '+', use: '' });
   assert.deepEqual([1100, 1200, 1300].map((at) => click({ at })), [true, true, true]);
 });
 
-test('a second click is not for a button that has become another', () => {
-  const { page, click } = clicked({ thing: 'a button', id: 'move' });
-  page.shows = { thing: 'a button', id: 'end' };
+test('a second click is not for a button that stays but is for something else now', () => {
+  const { page, click } = clicked({ thing: 'Remove', use: 'computer 2' });
+  page.first = page.beside = { thing: 'Remove', use: 'computer 3' };
   assert.ok(!click({ at: 1200 }));
 });
 
-test('what has changed at the first spot counts, not what is beside it', () => {
-  const { click } = clicked(CONTINUE);
-  assert.ok(click({ at: 1200, x: 1000 }));
+test('a second click is not for what has come up beside a button that stays', () => {
+  const { page, click } = clicked(CONTINUE);
+  page.beside = MAP;
+  assert.ok(!click({ at: 1200, x: BESIDE }));
+});
+
+test('nor for what has slid under it from beside, where the first was', () => {
+  const { page, click } = clicked(CONTINUE, MAP);
+  page.first = MAP;
+  assert.ok(!click({ at: 1200 }));
+});
+
+test('a quick click on the next button counts, if both were there all along', () => {
+  const { click } = clicked(CONTINUE, MAP);
+  assert.ok(click({ at: 1200, x: BESIDE }));
 });

@@ -379,12 +379,15 @@ test('by keyboard on the map, a button that goes leaves the focus somewhere usef
     await tick(page);
     await expect(at(opener)).toBeFocused();
   }
+  // "Lead" keeps it, for the ship that has taken the place of the one that leads now.
+  const lead = page.locator('#fleet').getByRole('button', { name: 'Lead' }).last();
+  await lead.press('Enter');
+  await expect(lead).toBeFocused();
   // So does choosing a ship from a faction, to "Build ships" as there is no other to choose.
   await at('map-pick').press('Enter');
   await page.locator('[id^="pick-"]').first().press('Enter');
   await expect(at('map-build')).toBeFocused();
   await expect(at('map-news')).toHaveText(/You can now build the /);
-  await page.evaluate(() => { delete (performance as Partial<Performance>).now; }); // (the browser's own is back)
   // Picking an improvement goes back too, and to "Build ships" with nothing left to choose. A step on the way stays in the list.
   await change((g) => { g.campaign.run!.state.offers = [['engine', 'gyros', 'mass'], ['engine', 'gyros', 'mass']]; });
   await at('map-improve').press('Enter');

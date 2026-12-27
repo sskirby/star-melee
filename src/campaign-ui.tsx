@@ -242,7 +242,7 @@ function GalaxyMap({ g, c }: MapProps) {
 
 /** `hotkey`: the key that does it too (CampaignMode.choosingKeys). */
 const ActionButton = ({ g, a, main, hotkey }: GameProps & { a: MapAction; main: boolean; hotkey?: 'Space' | 'Enter' }) => (
-  <Button id={`map-${a.id}`} big={main} className={cx(main && 'px-4! text-md!')} onClick={() => g.campaign.doOnMap(a)}>{a.label}{hotkey && !g.touchUi && <small> ({hotkey})</small>}</Button>);
+  <Button id={`map-${a.id}`} data-for={a.label} big={main} className={cx(main && 'px-4! text-md!')} onClick={() => g.campaign.doOnMap(a)}>{a.label}{hotkey && !g.touchUi && <small> ({hotkey})</small>}</Button>);
 
 const EndTurn = ({ g, c, main }: MapProps & { main: boolean }) => {
   const work = hasWorkLeft(c), big = main && !work;
@@ -376,19 +376,10 @@ function FleetList({ g, c }: MapProps) {
       </div>
       {fleet.length === 0 && <p className="m-0">{shipsLeft(c) ? 'No others. Build some.' : 'No ships. Build some.'}</p>}
       <CardList className="m-0 flex-none list-none overflow-visible p-0">
-        {fleet.map((f, i) => <FleetCard key={shipKey(f)} g={g} c={c} f={f} role={i < (g.campaign.twoFly ? 2 : 0) ? `Player ${i + 1}` : !i && !g.campaign.crewFlies ? 'You' : i < wing ? 'Wing' : 'Reserve'} at={i} />)}
+        {fleet.map((f, i) => <FleetCard key={i} g={g} c={c} f={f} role={i < (g.campaign.twoFly ? 2 : 0) ? `Player ${i + 1}` : !i && !g.campaign.crewFlies ? 'You' : i < wing ? 'Wing' : 'Reserve'} at={i} />)}
       </CardList>
       {(c.state.waiting ?? []).map((ace, i) => <p key={i} className="m-0 text-sm phone:text-2xs"><span className="text-gold">★ {ace.name}</span> waits for a ship.</p>)}
     </section>);
-}
-
-const shipKeys = new WeakMap<FleetShip, number>();
-let shipsKeyed = 0;
-/** A React key for one ship of the fleet, wherever in it: with its place as the key, another ship's buttons would become its own (src/double-clicks.ts). */
-function shipKey(f: FleetShip): number {
-  const key = shipKeys.get(f) ?? shipsKeyed++;
-  shipKeys.set(f, key);
-  return key;
 }
 
 /** More than this don't fit under a ship's picture. */
@@ -397,6 +388,7 @@ const MOST_STARS = 4;
 function FleetCard({ g, c, f, role, at }: MapProps & { f: FleetShip; role: string; /** Its place in the fleet. */ at: number }) {
   const { blue: colors } = g.config.game.render.teamColors; // (as in the battle)
   const s = c.builtAs(f), short = c.shortOf(f), perks = c.perksOf(f), wins = c.winsForAce, rank = f.name ? c.nextRank(f) : undefined, kind = g.shipById(f.id)!.name;
+  const order = c.state.fleet.map((one) => `${one.name ?? one.id} ${one.crew}`).join(); // (a button that changes it is then for the next ship in this place)
   return (
     <Card data-tip-ship={s.id} data-tip-own={c.state.fleet.indexOf(f)} className="flex items-center gap-2 px-2! py-1!">
       <span className="relative flex-none">
@@ -412,9 +404,9 @@ function FleetCard({ g, c, f, role, at }: MapProps & { f: FleetShip; role: strin
       <span data-no-tip className="flex flex-none gap-1">
         {!c.state.battle && <CrewButton need={short} has={c.state.crew} title={`Send up to ${short} people from the ark`} onClick={() => g.campaign.onFleet((x) => x.fill(f))} />}
         {g.campaign.twoFly && !c.state.battle && c.state.fleet.length > 1 && ([0, 1] as const).map((p) => (
-          <Button key={p} className={cx(SMALL, 'font-bold text-(--pc) aria-pressed:border-(--pc) aria-pressed:bg-(--pc) aria-pressed:text-black')} style={playerColor(colors[p])}
+          <Button key={p} data-for={order} className={cx(SMALL, 'font-bold text-(--pc) aria-pressed:border-(--pc) aria-pressed:bg-(--pc) aria-pressed:text-black')} style={playerColor(colors[p])}
                   aria-pressed={at === p} aria-label={`Player ${p + 1} flies this ship`} title={`Player ${p + 1} flies this one`} onClick={() => g.campaign.onFleet((x) => x.assign(f, p))}>P{p + 1}</Button>))}
-        {!g.campaign.twoFly && at > 0 && !c.state.battle && <Button className={SMALL} title="Put this ship first: the one you fly" onClick={() => g.campaign.onFleet((x) => x.lead(f))}>Lead</Button>}
+        {!g.campaign.twoFly && at > 0 && !c.state.battle && <Button data-for={order} className={SMALL} title="Put this ship first: the one you fly" onClick={() => g.campaign.onFleet((x) => x.lead(f))}>Lead</Button>}
       </span>
     </Card>);
 }
@@ -605,10 +597,10 @@ function AcePanel({ g, c }: MapProps) {
     <>
       <div className="flex items-center justify-between gap-2"><h2 className="m-0 text-xl phone:text-md">★ {ship.name}</h2><Button id="map-ace-later" onClick={() => g.campaign.showList(null)}>Later</Button></div>
       <div className="flex items-center gap-2.5"><ShipPicture g={g} s={g.shipById(ship.id)!} className="size-14 flex-none phone:size-10" /><p className="m-0 text-sm opacity-75 phone:text-2xs">Your {g.shipById(ship.id)!.name}. {aceText(c, ship)}</p></div>
-      <CardList key={shipKey(ship)} className="m-0 flex-none list-none overflow-visible p-0">
+      <CardList className="m-0 flex-none list-none overflow-visible p-0">
         {perks.map((one) => (
           <li key={one.id}>
-            <Button type="button" id={`perk-${one.id}`} onClick={() => g.campaign.choosePerk(one.id)} className="flex w-full items-center gap-2.5 rounded-md border border-line bg-field px-2.5 py-2 text-left hover:border-card-hover phone:py-1">
+            <Button type="button" id={`perk-${one.id}`} data-for={ship.name} onClick={() => g.campaign.choosePerk(one.id)} className="flex w-full items-center gap-2.5 rounded-md border border-line bg-field px-2.5 py-2 text-left hover:border-card-hover phone:py-1">
               <Icon d={one.icon} className="size-6 text-gold phone:size-5" />
               <span className="min-w-0"><b className="block">{one.name}</b><Detail>{one.description}</Detail></span>
             </Button>
@@ -625,7 +617,7 @@ function PickPanel({ g, c }: MapProps) {
       <div className="flex items-center justify-between gap-2"><h2 className="m-0 text-xl phone:text-md" style={{ color: faction.color }}>{faction.name}</h2><Button id="map-pick-later" onClick={() => g.campaign.showList(null)}>Later</Button></div>
       {said && <p className="m-0 text-gold">{said}</p>}
       <p className="m-0 text-sm opacity-75 phone:text-2xs">{pickText(pick)}</p>
-      <CardList key={ships.map((s) => s.id).join()} className="m-0 flex-none list-none overflow-visible p-0">
+      <CardList className="m-0 flex-none list-none overflow-visible p-0">
         {ships.map((s) => (
           <li key={s.id}>
             <Button type="button" id={`pick-${s.id}`} data-tip-ship={s.id} onClick={() => g.campaign.pickShip(s.id)} className="flex w-full items-center gap-2.5 rounded-md border border-line bg-field px-2.5 py-2 text-left hover:border-card-hover phone:py-1">

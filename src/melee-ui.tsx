@@ -40,7 +40,7 @@ function SeatHead({ g, i, skill, keys }: PlayerProps & { skill: ReactNode; keys:
 const RemoveSeat = ({ g, i }: PlayerProps) => {
   const who = g.picks[i].human ? 'player' : 'computer';
   return g.mayRemoveSeat(i)
-    ? <Button className="remove px-2 py-0.5 text-xs phone:px-1 phone:text-2xs" aria-label={`Remove ${who} ${i + 1}`} title={`Remove this ${who}`} onClick={() => g.removeSeat(i)}>✕</Button>
+    ? <Button data-for={g.crowd.length} className="remove px-2 py-0.5 text-xs phone:px-1 phone:text-2xs" aria-label={`Remove ${who} ${i + 1}`} title={`Remove this ${who}`} onClick={() => g.removeSeat(i)}>✕</Button>
     : null;
 };
 
@@ -72,13 +72,13 @@ function Pilots({ g, side }: GameProps & { side: number }) {
             ? <ChipButton className="skill" label={`Skill of ${seatName(g, i)}: ${SKILL_NAMES[pick.skill]}. Change it`} onClick={() => g.setSkill(i, SKILLS[(SKILLS.indexOf(pick.skill) + 1) % SKILLS.length])}>{SKILL_NAMES[pick.skill]}</ChipButton>
             : <span className="opacity-75">{SKILL_NAMES[pick.skill]}</span>)}
           {g.mayPick(i) && <ChipButton className="switch disabled:opacity-35" disabled={!g.maySwitchSide(i)} label={`Move ${seatName(g, i)} to the ${TEAM_NAMES[1 - side].toLowerCase()}`} onClick={() => g.switchSide(i)}>⇄</ChipButton>}
-          {g.mayRemoveSeat(i) && <ChipButton className="remove" label={`Remove ${seatName(g, i)}`} onClick={() => g.removeSeat(i)}>✕</ChipButton>}
+          {g.mayRemoveSeat(i) && <ChipButton data-for={g.crowd.length} className="remove" label={`Remove ${seatName(g, i)}`} onClick={() => g.removeSeat(i)}>✕</ChipButton>}
         </li>))}
     </ul>);
 }
 
-const ChipButton = ({ label, className, disabled, onClick, children }: { label: string; className: string; disabled?: boolean; onClick: () => void; children: ReactNode }) => (
-  <Button className={cx('px-2 py-0.5 text-xs phone:px-1.5 phone:py-0 phone:text-2xs', className)} aria-label={label} title={label} disabled={disabled} onClick={onClick}>{children}</Button>);
+const ChipButton = ({ label, className, children, ...props }: { label: string; className: string; disabled?: boolean; onClick: () => void; children: ReactNode; 'data-for'?: number }) => (
+  <Button className={cx('px-2 py-0.5 text-xs phone:px-1.5 phone:py-0 phone:text-2xs', className)} aria-label={label} title={label} {...props}>{children}</Button>);
 
 /** The seats that nobody has: how to fill them. */
 function OpenSeats({ g }: GameProps) {

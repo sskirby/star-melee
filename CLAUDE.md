@@ -346,7 +346,7 @@ tests and `updateHud`; keep them. The config editor keeps ordinary CSS in
 `styles.css`, since it builds its DOM from HTML strings.
 
 **Double clicks** need nothing on a button or screen, and no test of their own: `src/double-clicks.ts` drops the second click of one, on the whole page,
-unless what the first was on is still there. Only where a list makes way for another like it, give it a `key`, so that its buttons are new ones.
+unless what the first was on is still there. Only a button that stays but is then for something else (✕ in a list, for the next one) needs a `data-for` that says for what.
 In browser tests every click counts, unless the test calls `doubleClicks(page)` before `openGame`.
 
 ## Supported screens

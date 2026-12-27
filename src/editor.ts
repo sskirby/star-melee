@@ -41,6 +41,8 @@ export class ConfigEditor implements EditsView {
   root: HTMLElement;
   edits: ConfigEdits;
   onClose?: () => void;
+  /** The button of each file in the list, by its path. */
+  fileButtons = new Map<string, HTMLButtonElement>();
   text!: ConfigText;
   /** Tab was pressed outside the text box last, so if the box has the focus, it came by Tab: another Tab moves on. */
   tabbing = false;
@@ -164,10 +166,12 @@ export class ConfigEditor implements EditsView {
   showFiles(files: ListedFile[]): void {
     const nav = $(this.root, '.files'), { saved, current, drafts } = this.edits;
     const focused = nav.contains(document.activeElement);
-    nav.innerHTML = '';
+    nav.replaceChildren();
     files.forEach(({ path, label, ship, unlisted }, i) => {
       if (ship && !files[i - 1].ship) nav.insertAdjacentHTML('beforeend', '<h3>Ships</h3>');
-      const b = document.createElement('button');
+      // (The same button each time, or a quick click on the next file would not count: src/double-clicks.ts.)
+      const b = this.fileButtons.get(path) ?? document.createElement('button');
+      this.fileButtons.set(path, b);
       b.textContent = label;
       const n = path in saved ? countChanges(saved[path]) : 0;
       if (n) b.insertAdjacentHTML('beforeend', ` <span class="count" title="${n} tweaked value${n === 1 ? '' : 's'}">${n}</span>`);
@@ -176,7 +180,7 @@ export class ConfigEditor implements EditsView {
       b.classList.toggle('tweaked', path in saved);
       b.classList.toggle('draft', drafts.has(path));
       b.classList.toggle('unlisted', !!unlisted);
-      b.addEventListener('click', () => this.edits.select(path));
+      b.onclick = () => this.edits.select(path);
       nav.appendChild(b);
     });
     // The button that was clicked is gone, and with nothing in the editor focused its keys (Ctrl+S, Esc) wouldn't work.
@@ -299,8 +303,9 @@ export class ConfigEditor implements EditsView {
     // Two clicks instead of a confirm() dialog.
     if (!btn.classList.contains('armed')) {
       btn.classList.add('armed');
+      btn.dataset.for = 'sure'; // (so a double click is only the first of the two: src/double-clicks.ts)
       btn.textContent = 'Click again to reset everything';
-      setTimeout(() => { btn.classList.remove('armed'); btn.textContent = 'Reset all tweaks'; }, 4000);
+      setTimeout(() => { btn.classList.remove('armed'); delete btn.dataset.for; btn.textContent = 'Reset all tweaks'; }, 4000);
       return;
     }
     this.edits.reset();
