@@ -38,13 +38,13 @@ export type BeamSpec = Pick<BeamAbility, 'range' | 'damage' | 'color'> & Partial
 /** Where a jump goes (a jump drive, or an improbable jump). */
 export type JumpSpec = Pick<TeleportAbility, 'destination' | 'color'> & Partial<Omit<TeleportAbility, 'type'>>;
 
+/** Who fires a beam: a ship, or a platform, which has none of a ship's gear or crew. */
+export type Gunner = Ship | Platform;
+
 /**
  * Anything a beam can stop on or hurt: enemy ships and platforms (both hurt by
  * `damage`), asteroids, shots and drones, which it destroys, and the central body and singularities, which only block it.
  */
-/** Who fires a beam: a ship, or a platform, which has none of a ship's gear or crew. */
-export type Gunner = Ship | Platform;
-
 export type BeamTarget = SolidBody | Ship | Drone | Asteroid | Projectile | Platform | Transport | Mine | Part;
 
 /** Is this the central body, or a singularity? */

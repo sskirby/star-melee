@@ -794,6 +794,7 @@ export interface PlatformConfig {
   aimTurnRate: Degrees;
   aimSeconds: Positive;
   restSeconds: Positive;
+  /** @maximum 10000 */
   range: Positive;
   damage: NonNegative;
   width: Positive;

@@ -59,7 +59,7 @@ what your ship does from `match.ship`. What each field of an ability means is in
 | `gravitySoftening`, `slingshot`, `absoluteMaxSpeed` | See the rules above |
 | `flares` | A star's flares: `spreadDegrees` (the whole width of the wedge), `reach` (from the middle of the star), `speed` and `thickness` of the front, `warning` (seconds), `disableSeconds` |
 | `jets` | A black hole's jets: `width`, `reach` (from the middle), `push` (the acceleration at the start of a jet, which falls to 0 at its end), `warning` and `duration` (seconds), `precessionDegreesPerSecond` (how fast they turn) |
-| `platforms` | A planet's armed platforms: `range` and `width` of the beam, `damage`, `aimSeconds` (how long one aims before it fires), `aimTurnRate` (degrees a second that its gun still turns while it aims), `restSeconds` (between two shots) |
+| `platforms` | A planet's armed platforms: `range` (it aims at a ship whose middle is nearer than this to its own; the beam goes as far from the muzzle, which is `r` ahead) and `width` of the beam, `damage`, `aimSeconds` (how long one aims before it fires), `aimTurnRate` (degrees a second that its gun still turns while it aims), `restSeconds` (between two shots) |
 
 ## What `think` sees: `view`
 

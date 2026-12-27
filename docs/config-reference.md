@@ -404,8 +404,8 @@ The rules of the fight and how the arena looks. Units: distance in arena units, 
 | `centralBody.defensePlatforms.turnRate` | Degrees a second that the gun turns to find a ship. |
 | `centralBody.defensePlatforms.aimTurnRate` | Degrees a second that it still turns while it aims. The lower, the easier it is to fly out of the line. |
 | `centralBody.defensePlatforms.aimSeconds` | How long it aims before it fires. |
-| `centralBody.defensePlatforms.restSeconds` | How long it waits after a shot, and at the start of a match, before it aims again. |
-| `centralBody.defensePlatforms.range` | How far the beam reaches, drawn as a ring. It aims at nobody further off. |
+| `centralBody.defensePlatforms.restSeconds` | How long it waits after a shot before it aims again. At the start of a match it waits as long; if a planet has several, only the last one does, and the others start earlier, one by one. |
+| `centralBody.defensePlatforms.range` | How near a ship has to come before it takes aim, drawn as a ring. The beam reaches just as far, but from the muzzle, so a little past the ring. |
 | `centralBody.defensePlatforms.damage` | Crew that the beam costs. |
 | `centralBody.defensePlatforms.width` | How wide the beam is. |
 | `centralBody.defensePlatforms.color` | Colour of the beam, the lights and the ring (#hex). |

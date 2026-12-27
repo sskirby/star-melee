@@ -50,8 +50,8 @@ const nameOf = (ev: SimEvent) => [ev.type, 'id' in ev ? ev.id : '', 'owner' in e
 
 const namesNobody = (ev: SimEvent) => !('id' in ev && ev.id !== undefined) && !('owner' in ev) && !('player' in ev);
 
-/** What is shown only once the host has said so: a ship's end, and the fight's. */
-const needsWord = (ev: SimEvent) => ev.type === 'over' || (ev.type === 'explosion' && ev.what === 'ship');
+/** What is shown only once the host has said so: a ship's end, and the fight's. (A platform goes off like a ship, but names none.) */
+const needsWord = (ev: SimEvent) => ev.type === 'over' || (ev.type === 'explosion' && ev.what === 'ship' && ev.id !== undefined);
 
 export class Foresight {
   readonly lock: Lockstep;

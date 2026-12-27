@@ -1735,27 +1735,44 @@ test('the petals of a platform open while it charges, and fold again once it has
 
 test('only the platform that aims lights up', async () => {
   const { platforms: [p, other], spec, draw } = await besidePlatforms();
-  const lights = (q: Platform) => {
-    let brightest = 0;
-    draw(q).traverse((o) => { if (o instanceof Mesh && o.material instanceof MeshBasicMaterial && o.material.userData.live) brightest = o.material.color.r; });
-    return brightest;
-  };
   p.aim = spec.aimSeconds / 2;
   other.aim = 0;
-  assert.ok(lights(p) > lights(other) * 1.4, `${lights(p)} and ${lights(other)}`);
+  const [aiming, resting] = [p, other].map(draw).map((model) => { // (both are drawn before either is looked at)
+    let red = 0;
+    model.traverse((o) => { if (o instanceof Mesh && o.material instanceof MeshBasicMaterial && o.material.userData.live) red = o.material.color.r; });
+    return red;
+  });
+  assert.ok(aiming > resting * 1.4, `${aiming} and ${resting}`);
 });
 
-test('platforms share their shapes, which stay when one is shot down', async () => {
-  const { k, platforms: [p, other], draw } = await besidePlatforms();
-  const shapes = (q: Platform) => { const all: BufferGeometry[] = []; draw(q).traverse((o) => { if (o instanceof Mesh) all.push(o.geometry); }); return all; };
-  const its = shapes(p);
-  assert.ok(its.length && its.every((g, i) => g === shapes(other)[i]));
+/** The shapes that a platform's model is made of. */
+function shapesOf(model: Object3D) {
+  const all: BufferGeometry[] = [];
+  model.traverse((o) => { if (o instanceof Mesh) all.push(o.geometry); });
+  assert.ok(all.length);
+  return all;
+}
+
+test('platforms share their shapes', async () => {
+  const { platforms: [p, other], draw } = await besidePlatforms(), its = shapesOf(draw(other));
+  assert.ok(shapesOf(draw(p)).every((shape, i) => shape === its[i]));
+});
+
+test('a platform that is shot down leaves the shapes to the others', async () => {
+  const { k, platforms: [p], draw } = await besidePlatforms();
   let freed = 0;
-  for (const g of its) g.addEventListener('dispose', () => freed++);
+  for (const shape of shapesOf(draw(p))) shape.addEventListener('dispose', () => freed++);
   p.alive = false;
   play(k, 2);
   assert.equal(freed, 0);
 });
+
+for (const [what, change] of [['range', { range: 300 }], ['color', { color: '#00ff00' }]] as const) {
+  test(`a platform with another ${what} needs another view`, async () => {
+    const { builtFrom } = await import('../src/views/index.ts'), { platforms: [p] } = await besidePlatforms();
+    assert.notEqual(builtFrom({ ...p, spec: { ...p.spec, ...change } }), builtFrom(p));
+  });
+}
 
 test('a platform shows its aiming line only while it aims, up to the planet at most, and goes when it is shot down', async () => {
   const { game: k } = await openGame(), { ships, campaign } = k.config;

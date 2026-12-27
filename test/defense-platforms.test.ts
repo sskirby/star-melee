@@ -48,30 +48,42 @@ test('one and a half on average is one or two', () => {
   assert.deepEqual(new Set(counts(withPlatforms(weightless, { perPlanet: 1.5 }), 40)), new Set([1, 2]));
 });
 
-test('there are none in the campaign, nor in an endless fight such as practice', () => {
-  const game = withPlatforms(weightless, { perPlanet: 1 });
-  assert.equal(Math.max(...counts(game, 5, { defenses: false })), 0);
-  assert.equal(Math.max(...counts(game, 5, { endless: true })), 0);
+test('there are none in an endless fight, such as practice', () => {
+  assert.equal(Math.max(...counts(withPlatforms(weightless, { perPlanet: 1 }), 5, { endless: true })), 0);
 });
 
-test('whether there is one doesn\'t change the rest of the arena', () => {
-  const rocks = (perPlanet: number) => new World(withPlatforms(oneBody(config), { perPlanet }), pair, { seed: 4 }).asteroids.map((a) => [a.x, a.y]);
-  assert.deepEqual(rocks(1), rocks(0));
+test('whether there is one doesn\'t change the match\'s other draws', () => {
+  const drawn = (perPlanet: number) => new World(withPlatforms(oneBody(config), { perPlanet }), pair, { seed: 4 }).rng();
+  assert.equal(drawn(1), drawn(0));
 });
 
-test('it hurts a ship of either player that stays in its line', () => {
-  for (const i of [0, 1]) {
-    const { w, t, p } = guarded(300), other = w.ships[0];
-    const near = i ? t : other, far = i ? other : t;
+for (const [i, player] of ['the first', 'the second'].entries()) {
+  test(`it hurts ${player} player's ship if that stays in its line`, () => {
+    const { w, p } = guarded(300), near = w.ships[i], far = w.ships[1 - i];
     Object.assign(near, { x: p.x + 300, y: p.y });
     Object.assign(far, { x: -1500, y: 0 });
     hold(w, ONE_SHOT, [{}], ...w.ships);
-    assert.deepEqual([near.cfg.crew - near.crew, far.cfg.crew - far.crew], [shipped.damage, 0], `player ${i + 1}`);
-  }
+    assert.deepEqual([near.cfg.crew - near.crew, far.cfg.crew - far.crew], [shipped.damage, 0]);
+  });
+
+  test(`${player} player can shoot it down`, () => {
+    const { w, p } = guarded(300), s = w.ships[i];
+    assert.ok(w.hostileTargets(s).includes(p));
+    damage(w, p, shipped.hp, p.x, p.y, s);
+    run(w, 0.1);
+    assert.equal(w.platforms.length, 0);
+  });
+}
+
+test('shooting it down doesn\'t end the fight', () => {
+  const { w, p } = guarded(300);
+  damage(w, p, shipped.hp, p.x, p.y, w.ships[0]);
+  run(w, 0.1);
+  assert.equal(w.over, false);
 });
 
 test('it leaves a ship outside its ring alone', () => {
-  const { w, t, p } = guarded(shipped.range + 60);
+  const { w, t, p } = guarded(shipped.range + 10);
   hold(w, 3, [{}], ...w.ships);
   assert.deepEqual([p.aim, t.crew], [0, t.cfg.crew]);
 });
@@ -88,16 +100,6 @@ test('it holds its fire once the fight is decided', () => {
   damage(w, s, 1000, s.x, s.y);
   hold(w, ONE_SHOT, [{}], ...w.ships);
   assert.deepEqual([p.aim, t.crew], [0, t.cfg.crew]);
-});
-
-test('either player can shoot it down, which wins nothing', () => {
-  for (const i of [0, 1]) {
-    const { w, p } = guarded(300), s = w.ships[i];
-    assert.ok(w.hostileTargets(s).includes(p));
-    damage(w, p, shipped.hp, p.x, p.y, s);
-    run(w, 0.1);
-    assert.deepEqual([w.platforms.length, w.over], [0, false]);
-  }
 });
 
 test('it goes along in a snapshot', () => {

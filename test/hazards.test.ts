@@ -364,6 +364,11 @@ test('a big hazard multiplier does not ask for more asteroids than can be moved 
   assert.deepEqual(game.asteroids.count, [500, 500]);
 });
 
+test('nor for more defense platforms than a planet may have', () => {
+  const game = withHazardLevel({ ...config, hazardMultipliers: { ...config.hazardMultipliers, high: 1000 } }, 'high');
+  assert.equal(game.centralBody.defensePlatforms!.perPlanet, 20);
+});
+
 test('normal (1x) hazards are the config as written', () => assert.equal(withHazardLevel(config, 'normal'), config));
 
 /** Low and high hazards, with the shipped multipliers and with others: the config each makes. */
