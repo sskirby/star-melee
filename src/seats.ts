@@ -5,7 +5,7 @@
 
 import { starters } from './sides.ts';
 import type { Skill } from './skill.ts';
-import type { FittedShip, ShipConfig } from './types.ts';
+import type { FittedShip } from './types.ts';
 
 export interface Seat {
   /** The ship that starts here: the first of several, with `reserves` or a team's fleet (WorldOptions.teamFleets). */
@@ -23,14 +23,14 @@ export interface Seat {
   /** ...and the energy. */
   energy?: number | null;
   /** The ships that its player has after the first, which come through a gate one by one as they lose them (default: none). */
-  reserves?: readonly ShipConfig[];
+  reserves?: readonly FittedShip[];
   /** When the ship comes in, through a gate, in seconds from the start (default: it is there at once). For teams that share their ships. */
   arrives?: number;
   /**
-   * Its player brings a ship of their own to a team that shares its ships, and only that one. It comes through a gate beside
-   * their side's first ship when the enemy's flagship gets to this phase (src/sim/flagship.ts). Missing for all others.
+   * Its player brings ships of their own (and `reserves`) to a team that shares its ships. The first comes through a gate beside
+   * their side's first ship, which opens as the fight starts, and each other one when the last is lost.
    */
-  joins?: number;
+  joins?: boolean;
   /** There is no ship here yet: one comes in when it is called (src/ark-help.ts). For a team that shares its ships. */
   empty?: boolean;
 }

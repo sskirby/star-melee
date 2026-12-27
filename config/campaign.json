@@ -382,7 +382,7 @@
     {
       "id": "rebel-world", "look": "planet", "planet": "water", "names": ["Ember", "Defiance", "Last Stand"], "count": 1, "where": [0.4, 0.8],
       "fromAfar": "A world that the Dominion holds. What its people could do for you, you will learn there.",
-      "description": "This world never gave in. Free it, and three rebel ships fight on your side against the flagship.",
+      "description": "This world never gave in. Free it, and two rebel ships fight on your side against the flagship, one after the other.",
       "options": [{ "name": "Free the planet", "guards": { "ships": [2, 3], "score": [14, 24], "skill": "normal", "hazards": "normal", "platforms": 2 }, "gives": { "crew": 15 }, "holds": true }],
       "eachTurn": { "metal": 2, "crew": 3 }, "alarm": 2, "lastBattle": { "rebels": { "score": [14, 22], "skill": "normal", "crew": 0.5 } }
     },

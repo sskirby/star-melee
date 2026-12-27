@@ -534,7 +534,7 @@ The rules of the fight and how the arena looks. Units: distance in arena units, 
 | `render.teamColors` | The colours of the players in a melee of two teams, used wherever playerColors are in other fights. The orange team's rings are diamonds, too. |
 | `render.teamColors.blue` | The blue team's colours, one per player. |
 | `render.teamColors.orange` | The orange team's colours, one per player. |
-| `render.rebelColors` | The colours of the rebels who join in the campaign's last battle, one for each phase of it. |
+| `render.rebelColor` | The colour of the rebels who join in the campaign's last battle. |
 | `render.showPlayerRings` | The coloured ring under each ship that shows whose it is. In a campaign battle that you fly, your own ship has a bright one besides, and the others' are dimmed. |
 | `render.startHighlightSeconds` | At the start of each duel the player ring starts wide and closes in onto the ship, trailing fading copies of itself, so players can find their ships: how many seconds that takes (0 turns it off). Only ships that people fly have it, not the computer's. In a campaign battle it plays during the countdown. Needs showPlayerRings. |
 | `render.camera` | How the camera follows the fight. In a meteor shower, rocks that have crossed the arena leave where no camera sees them, so this can change those fights. |
@@ -1163,8 +1163,8 @@ The campaign: an ark ship explores a map of hexes turn by turn, takes places fro
 | `places[].lastBattle` | What else is different in the battle against the flagship while you hold the place. |
 | `places[].lastBattle.fewerEscorts` | So many of its escorts stay away. |
 | `places[].lastBattle.noShield` | Its shield doesn't come back when it is badly damaged. |
-| `places[].lastBattle.rebels` | Three rebel ships fight on your side, one from each phase of the battle on. Those that are destroyed are gone for good. |
-| `places[].lastBattle.rebels.score` | [min, max] balance score of each. They are three different ships of others than the Dominion, if there are as many. |
+| `places[].lastBattle.rebels` | Two rebel ships fight on your side, one at a time: the second comes when the first is destroyed. Those that are destroyed are gone for good. |
+| `places[].lastBattle.rebels.score` | [min, max] balance score of each. They are two different ships of others than the Dominion, if there are as many. |
 | `places[].lastBattle.rebels.crew` | The share of its full crew that each comes with (up to 1). |
 | `places[].lastBattle.rebels.skill` | How well computers fly them: "easy", "normal" or "hard". |
 
