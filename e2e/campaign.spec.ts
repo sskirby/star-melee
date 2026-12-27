@@ -29,6 +29,7 @@ test('a campaign by mouse: set off, move over the map, build a ship, fly a battl
   await expect(page.locator('#campaign-panel')).toContainText('A new campaign');
   await page.locator('#btn-fight').click();
   await page.evaluate(() => window.kirbyMelee.campaign.startNew(7)); // always the same galaxy
+  await page.evaluate(() => { window.kirbyMelee.campaign.run!.state.refits = ['bay-2', 'bay-3', 'crates', 'guns', 'scramble']; });
   const ark = () => page.evaluate(() => window.kirbyMelee.campaign.run!.state.ark), start = await ark(), to = { row: start.row, col: start.col + 1 };
 
   const { x, y } = await spot(page, to);
@@ -147,7 +148,7 @@ test('a campaign by mouse: set off, move over the map, build a ship, fly a battl
   expect(await page.evaluate(() => { const c = window.kirbyMelee.campaign.run!; return c.state.fleet.map((f) => c.shortOf(f)); })).toEqual([0, 0, 0, 0]);
 
   await page.evaluate(() => {
-    const g = window.kirbyMelee, c = g.campaign.run!, { row, col } = c.state.places.find((p) => c.kindOf(p).look === 'planet')!;
+    const g = window.kirbyMelee, c = g.campaign.run!, { row, col } = c.state.places.filter((p) => c.kindOf(p).look === 'planet').sort((p, q) => q.col - p.col)[0]; // (far enough along for all its guards to fight at once)
     c.state.ark = { row, col };
     c.state.seen.push(row * c.rules.map.width + col);
     c.state.places = c.state.places.filter((p) => !c.kindOf(p).moves); // (nobody comes by)
@@ -430,9 +431,51 @@ test('by keyboard on the map, a button that goes leaves the focus somewhere usef
   expect(await focused()).toBe('BODY');
   await at('map-aim-off').press('Enter');
   await expect(at('map-aim')).toBeFocused();
+  await at('map-aim').press('Enter');
+  await page.keyboard.press('Escape');
+  await tick(page);
+  await expect(at('map-aim')).toBeFocused();
+  // Not to who goes on by mouse, nor once Space has sent it: that key may still be down, and would press the button.
+  await at('map-aim').press('Enter');
+  await at('map-aim-off').click();
+  expect(await focused()).toBe('BODY');
+  await at('map-aim').press('Enter');
+  await page.keyboard.down('Space');
+  await tick(page);
+  await page.keyboard.down('Space');
+  await page.keyboard.up('Space');
+  expect(await page.evaluate(() => { const { probing, run } = window.kirbyMelee.campaign; return [probing, run!.probes.left]; })).toEqual([false, 1]);
   // By mouse nothing takes the focus, or Space and Enter would press it.
   await at('map-build').click();
   await at('map-build-done').click();
+  expect(await focused()).toBe('BODY');
+
+  // "Move here" goes as it is pressed: a second Enter opens the list of ships, and doesn't end the turn.
+  const turnNow = () => page.evaluate(() => window.kirbyMelee.campaign.run!.state.turn), before = await turnNow();
+  await change((g) => { const c = g.campaign.run!, { row, col } = c.state.ark; Object.assign(c.state, { moved: 0, acted: false }); g.campaign.pointAt([{ row, col: col + 1 }, { row, col: col - 1 }, { row: row + 1, col }, { row: row - 1, col }].find((h) => c.canMove(h) && !c.placeAt(h))!); });
+  await at('map-move').press('Enter');
+  await expect(at('map-build')).toBeFocused();
+  await page.keyboard.press('Enter');
+  await tick(page, 2);
+  await expect(at('map-build-done')).toBeFocused();
+  await page.keyboard.press('Enter');
+  expect(await turnNow()).toBe(before);
+  // Nor when the ark ends on another hex than the one it was sent to, as something unseen was in its way.
+  await change((g) => {
+    const c = g.campaign.run!, { row } = c.state.ark, col = c.state.ark.col;
+    c.state.moved = 0;
+    c.state.places = c.state.places.filter((p) => p.row !== row || Math.abs(p.col - col) > 3);
+    c.state.terrain = [{ kind: 'star', hexes: [{ row, col: col + 2 }] }];
+    c.state.seen = c.state.seen.filter((i) => i !== c.hexes.findIndex((h) => h.row === row && h.col === col + 2));
+    g.campaign.pointAt({ row, col: col + 2 });
+  });
+  await at('map-move').press('Enter');
+  await expect(at('map-news')).toContainText('in the ark\'s way');
+  await expect(at('map-build')).toBeFocused();
+  // But whoever goes on to another hex by the map's keys goes on with those: Space is for that hex, and not for a button.
+  await change((g) => { const c = g.campaign.run!, { row, col } = c.state.ark; c.state.moved = 0; g.campaign.pointAt([{ row, col: col + 1 }, { row, col: col - 1 }].find((h) => c.canMove(h))!); });
+  await at('map-move').focus();
+  await change((g) => { const { row, col } = g.campaign.run!.state.ark; g.campaign.pointAt({ row, col }); });
   expect(await focused()).toBe('BODY');
 
   // A second Enter on a button that sends crew ends no turn, whether the ship is full by then or the ark has nobody left.
@@ -728,4 +771,26 @@ test('the map shows its ships and places, and fits beside its panel on a compute
   await expect(page.locator('#campaign-panel li').first()).toHaveAttribute('title', 'iron_swarm, Iron Swarm');
   await page.locator('#campaign-panel li').first().hover();
   await expect(page.locator('#ship-tip')).toContainText('Iron Swarm, Gyros');
+});
+
+test('by keyboard in a long list of ships to build, the focused button is clear of the ones in the corner', async ({ page }) => {
+  await noPixels(page);
+  await page.setViewportSize({ width: 1280, height: 720 });
+  await openGame(page);
+  await page.evaluate(() => {
+    const g = window.kirbyMelee;
+    g.setMode('campaign'); g.campaign.startNew(7);
+    Object.assign(g.campaign.run!.state, { blueprints: g.config.ships.map((s) => s.id), metal: 999, crew: 999 });
+    g.campaign.showList('ships');
+  });
+  const corner = (await page.locator('#btn-settings').boundingBox())!;
+  let scrolled = 0;
+  await page.locator('#map-build-done').focus();
+  for (let i = 0; i < 20; i++) {
+    await page.keyboard.press('Tab');
+    const { bottom, right, top } = await page.evaluate(() => { const { bottom, right } = document.activeElement!.getBoundingClientRect(); return { bottom, right, top: document.querySelector('#map-panel')!.scrollTop }; });
+    scrolled = Math.max(scrolled, top);
+    if (right > corner.x) expect(bottom).toBeLessThanOrEqual(corner.y);
+  }
+  expect(scrolled).toBeGreaterThan(0);
 });

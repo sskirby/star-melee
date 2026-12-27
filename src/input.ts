@@ -183,8 +183,9 @@ export function watchLookAway(onAway: () => void): void {
 /** How long Esc, Enter or a button is held where a tap is not enough (HoldButton in src/ui-kit.tsx). */
 export const HOLD_SECONDS = 1;
 
-/** Enter or Space on a button that has the focus presses that button, so it is not a key press for the game. */
-const pressesButton = (e: KeyboardEvent): boolean => e.target instanceof HTMLButtonElement && ['Enter', 'NumpadEnter', 'Space'].includes(e.code);
+/** Enter or Space on a button that has the focus presses that button, as Enter opens a link, so it is not a key press for the game. */
+const pressesButton = (e: KeyboardEvent): boolean =>
+  (e.target instanceof HTMLButtonElement || (e.target instanceof HTMLAnchorElement && e.code !== 'Space')) && ['Enter', 'NumpadEnter', 'Space'].includes(e.code);
 
 /** F1, F10 and such, which type nothing: a text box leaves them to the game. */
 export const isFunctionKey = (code: string): boolean => /^F\d/.test(code);

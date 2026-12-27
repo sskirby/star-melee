@@ -3,6 +3,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { openGame, type BareGame } from './bare-game.ts';
 import { Campaign, parseCampaign } from '../src/campaign.ts';
+import { hexDistance } from '../src/hex.ts';
 import { loadConfig } from '../src/config.ts';
 import { buy, canBuy, marketOf, onTheTable, swapGoods, swapPlans, type Lot } from '../src/market.ts';
 import { hasWorkLeft, lotText, marketNews } from '../src/campaign-words.ts';
@@ -242,9 +243,10 @@ async function atMarket(): Promise<{ p: BareGame; c: Campaign }> {
   const p = await openGame({ tweaks: { 'config/campaign.json': { map: { rare: 99 } } } });
   p.game.setMode('campaign');
   p.game.campaign.startNew(7);
-  const c = p.game.campaign.run!, place = c.state.places.find((x) => x.kind === 'market')!, beside = c.freeHexes.find((h) => h.row === place.row && Math.abs(h.col - place.col) === 1)!;
+  const c = p.game.campaign.run!, place = c.state.places.find((x) => x.kind === 'market')!, beside = c.freeHexes.find((h) => hexDistance(h, place) === 1)!;
   c.state.ark = beside;
   c.state.terrain = [];
+  c.state.metal = 40;
   p.game.campaign.onMap((x) => x.move({ row: place.row, col: place.col }));
   return { p, c };
 }

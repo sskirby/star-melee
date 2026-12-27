@@ -372,7 +372,7 @@ export function giveFor(c: Campaign, q: QuestState): Outcome | null {
 }
 
 /** Is there anybody to beat in the battle of a quest? The guards of a card may be there only at times. */
-export const hasFoes = (c: Campaign, q: QuestState): boolean => !!stepOf(c, q).fight?.ship || !!q.guards?.length;
+export const hasFoes = (c: Campaign, q: QuestState): boolean => { const { fight } = stepOf(c, q); return !!fight?.ship || !!fight?.guards.ward || !!q.guards?.length; };
 
 /** Can the battle of a quest begin now? The later rounds of a fight are no more work for the ark than the first. */
 export function mayFight(c: Campaign, q: QuestState): boolean {
@@ -385,7 +385,7 @@ export const nothing = (): Outcome => ({ metal: 0, crew: 0, blueprints: [], lost
 /** Two things that came of one step, as one. */
 export function both(a: Outcome | null, b: Outcome | null): Outcome | null {
   if (!a || !b) return a ?? b;
-  const lists = ['scanned', 'joined', 'quests', 'aces', 'gone', 'fitted', 'plans'] as const;
+  const lists = ['scanned', 'joined', 'quests', 'aces', 'gone', 'gotOut', 'boarded', 'fitted', 'plans'] as const;
   return {
     ...a, ...b, metal: a.metal + b.metal, crew: a.crew + b.crew, blueprints: [...a.blueprints, ...b.blueprints], lost: [...a.lost, ...b.lost],
     ...Object.fromEntries(lists.flatMap((k) => (a[k] || b[k] ? [[k, [...a[k] ?? [], ...b[k] ?? []]]] : []))),

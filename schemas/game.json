@@ -212,12 +212,7 @@
    "type": "object",
    "properties": {
     "centralBodyRadiusMultiplier": {
-     "type": "array",
-     "items": {
-      "$ref": "#/definitions/Positive"
-     },
-     "minItems": 2,
-     "maxItems": 2
+     "$ref": "#/definitions/PositiveRange"
     },
     "massExponent": {
      "type": "number",
@@ -945,6 +940,15 @@
     "^_": {}
    }
   },
+  "PositiveRange": {
+   "type": "array",
+   "items": {
+    "$ref": "#/definitions/Positive"
+   },
+   "minItems": 2,
+   "maxItems": 2,
+   "description": "[min, max]"
+  },
   "CentralBodyType": {
    "type": "object",
    "properties": {
@@ -1160,12 +1164,16 @@
      "type": "number",
      "minimum": 0,
      "maximum": 1
+    },
+    "leadsExactly": {
+     "type": "boolean"
     }
    },
    "required": [
     "reactionTimeMultiplier",
     "aimErrorMultiplier",
-    "energyShare"
+    "energyShare",
+    "leadsExactly"
    ],
    "additionalProperties": false,
    "description": "What a skill level does to the computer pilot (see src/skill.ts).",

@@ -53,12 +53,19 @@ export type WholeNumber = number;
  */
 export type PositiveWhole = number;
 
+// A type whose name ends in Range is a list of two, and the checker points out one the wrong way round (src/schema.ts).
 /** [min, max] */
 export type Range = [number, number];
 /** [min, max] */
 export type NonNegativeRange = [NonNegative, NonNegative];
 /** [min, max] */
+export type PositiveRange = [Positive, Positive];
+/** [min, max] */
 export type CountRange = [Count, Count];
+/** [at the one end, at the other]: either may be the greater. */
+export type CountEnds = [Count, Count];
+/** [at the one end, at the other]: either may be the greater. */
+export type PositiveEnds = [Positive, Positive];
 
 /** The ways a match's asteroids can be laid out (config `asteroids.layouts`). */
 export type AsteroidLayout = 'belt' | 'shower';
@@ -100,7 +107,7 @@ export interface StormConfig {
      */
     share: NonNegative;
     /** How big one is, at random in this range. */
-    radius: [Positive, Positive];
+    radius: PositiveRange;
   };
 }
 
@@ -286,6 +293,7 @@ export interface SkillLevel {
    * @maximum 1
    */
   energyShare: number;
+  leadsExactly: boolean;
 }
 
 export interface GameConfig {
@@ -351,7 +359,7 @@ export interface GameConfig {
     layouts: AsteroidLayouts;
   };
   variety: {
-    centralBodyRadiusMultiplier: [Positive, Positive];
+    centralBodyRadiusMultiplier: PositiveRange;
     /**
      * @minimum -10
      * @maximum 10
@@ -672,7 +680,7 @@ export interface CampaignGuards {
    */
   chance?: number;
   /** How many there are: near where the ark starts, and near the flagship. */
-  ships: CountRange;
+  ships: CountEnds;
   /** The balance scores they may have. */
   score: NonNegativeRange;
   /**
@@ -689,6 +697,7 @@ export interface CampaignGuards {
   holdOut?: { seconds: Positive; first: NonNegative; every: NonNegative; toTheEnd?: boolean };
   ambush?: boolean;
   tug?: { falls: boolean };
+  ward?: boolean;
   setting?: { shower?: boolean; asteroids?: Positive; powerUps?: Positive; storm?: StormConfig };
 }
 
@@ -745,6 +754,8 @@ export interface CampaignOption {
   gives?: PlaceGift;
   /** Hexes around the place. */
   uncovers?: Count;
+  /** How much the alarm falls. */
+  calms?: Positive;
   /** Places. */
   tells?: Count;
   trades?: boolean;
@@ -808,6 +819,28 @@ export interface TugConfig {
    * @maximum 1
    */
   drag: number;
+  color: Color;
+}
+
+/** A ship to protect until its jump drive is ready, and the rocks that are on their way to it (src/sim/ward.ts). */
+export interface WardConfig {
+  ship: ShipId;
+  radius: Positive;
+  hp: Positive;
+  height: NonNegative;
+  damagePerRadius: NonNegative;
+  rocks: {
+    first: NonNegative;
+    every: PositiveEnds;
+    away: Positive;
+    speed: NonNegativeRange;
+    radius: NonNegativeRange;
+    boulders: {
+      /** @maximum 1 */
+      share: NonNegative;
+      radius: PositiveRange;
+    };
+  };
   color: Color;
 }
 
@@ -901,7 +934,7 @@ export interface CampaignHelp {
 }
 
 /** How a place looks on the map. */
-export type PlaceLook = 'planet' | 'mine' | 'derelict' | 'wrecks' | 'station' | 'call' | 'patrol' | 'convoy' | 'gate' | 'shipyard' | 'listeningPost' | 'refugees' | 'nest' | 'market' | 'rival' | 'vault';
+export type PlaceLook = 'planet' | 'mine' | 'derelict' | 'wrecks' | 'station' | 'call' | 'patrol' | 'convoy' | 'gate' | 'shipyard' | 'listeningPost' | 'relay' | 'refugees' | 'nest' | 'market' | 'rival' | 'vault';
 
 /** A kind of place on the campaign's map. */
 export interface CampaignPlace {
@@ -1095,13 +1128,18 @@ export interface CampaignRefit {
   description: string;
   metal: NonNegative;
   rare?: boolean;
-  adds?: { moves?: Count; sight?: Count; signals?: Count; docks?: Count; probes?: Count; metal?: Count };
+  /** @minItems 1 */
+  after?: string[];
+  adds?: { moves?: Count; sight?: Count; signals?: Count; docks?: Count; probes?: Count; metal?: Count; wing?: Count; calls?: Count };
+  help?: 'crate' | 'volley' | 'reserve';
   /** @minimum 0 @maximum 1 */
   alarm?: number;
   unseen?: Count;
   soonerAces?: Count;
   /** @minimum 0 @maximum 1 */
   saves?: number;
+  /** @minimum 0 @maximum 1 */
+  pods?: number;
 }
 
 /** config/campaign.json. */
@@ -1130,6 +1168,12 @@ export interface CampaignConfig {
   };
   /** @asType integer @minimum 1 @maximum 3 */
   wing: number;
+  enemyWing: {
+    /** @minimum 0 @maximum 1 */
+    two: number;
+    /** @minimum 0 @maximum 1 */
+    three: number;
+  };
   countdown: NonNegative;
   retreat: WayOutConfig;
   alarm: { max: Positive; eachTurn: NonNegative };
@@ -1172,11 +1216,13 @@ export interface CampaignConfig {
   mines: MineConfig;
   convoys: ConvoyConfig;
   tugs: TugConfig;
+  wards: WardConfig;
   ambushes: AmbushConfig;
   help: CampaignHelp;
   aces: {
     /** @asType integer @minimum 1 */
     wins: number;
+    ranks: Count[];
     /** @asType integer @minimum 1 @maximum 6 */
     choices: number;
     /** @minItems 1 */

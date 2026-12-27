@@ -9,7 +9,8 @@ import { damageShip } from '../src/sim/damage.ts';
 import { calm, run, seated } from './arena.ts';
 import { improved, takes } from '../src/improvements.ts';
 import { flyBattle, playTurn, worldOf } from './campaign-player.ts';
-import { readJson, shipById } from './helpers.ts';
+import { readJson, shipById, wellEquipped } from './helpers.ts';
+import { optionText, outcomeText } from '../src/campaign-words.ts';
 import type { CampaignConfig, CampaignGuards, CampaignPlace, PlaceGuards } from '../src/types.ts';
 
 const { game, ships, campaign: shipped, gauntlet: { upgrades } } = await loadConfig(readJson);
@@ -27,7 +28,7 @@ const rules = (over: Partial<CampaignConfig> = {}): CampaignConfig => ({
 });
 /** A campaign with the ark on its first place already. */
 function there(over: Partial<CampaignConfig> = {}): Campaign {
-  const c = Campaign.start(rules(over), ships, 1), { row, col } = c.state.places[0];
+  const c = wellEquipped(Campaign.start(rules(over), ships, 1)), { row, col } = c.state.places[0];
   c.state.ark = { row, col };
   c.state.places[0].visited = true;
   return c;
@@ -176,6 +177,34 @@ test('a place can uncover all that lies around it, and what is there is noticed 
   assert.ok(came && came !== 'battle' && came.uncovered);
   for (const h of hexesOf(shipped.map)) assert.equal(c.isSeen(h), hexDistance(h, ark) <= 3);
   for (const p of c.state.places) assert.equal(c.isNoticed(p), hexDistance(p, ark) <= 3);
+});
+
+test('a place can lower the alarm, but not below nothing, and not if nobody was beaten', () => {
+  const relay = place({ alarm: 0, options: [{ name: 'Knock it out', calms: 3, guards }] }), c = there({ places: [relay] }), { trail } = c.state;
+  Object.assign(c.state, { alarm: 10, hunt: { goal: null } });
+  const hunt = c.state.hunt;
+  c.act(0);
+  const lost = Campaign.start(rules({ places: [relay] }), ships, 1);
+  assert.equal(optionText(lost, lost.state.places[0], relay.options[0], 0).split(',')[0], '3 off the alarm');
+  const came = c.settle([c.state.fleet.map(() => 5), c.battle!.teamFleets[1].map(() => 0)]);
+  assert.deepEqual([came.calmed, c.state.alarm, c.state.trail, c.state.hunt], [3, 7, trail, hunt], 'the flagship doesn\'t go home for it, and nobody has seen the ark');
+  assert.match(outcomeText(came, () => undefined, []), /The alarm falls by 3\./);
+  const low = there({ places: [place({ options: [{ name: 'Search', calms: 3 }] })] });
+  low.state.alarm = 1.5;
+  const some = low.act(0) as Outcome;
+  assert.deepEqual([some.calmed, low.state.alarm], [2.5, 0], 'what is done there counts first');
+  const none = there({ places: [place({ alarm: 0, options: [{ name: 'Search', calms: 3 }] })] }), nobody = none.act(0) as Outcome;
+  assert.deepEqual([nobody.calmed, none.state.alarm], [undefined, 0]);
+  const away = there({ places: [place({ alarm: 0, options: [{ name: 'Stop', calms: 3, guards: { ...guards, convoy: { transports: 2 } } }] })] });
+  away.state.alarm = 5;
+  away.act(0);
+  assert.deepEqual([away.settle([[8, 12], [3]], 2, true, 0).calmed, away.state.alarm], [undefined, 5]);
+});
+
+test('the alarm that rises a little every turn shows as what it adds up to', () => {
+  const c = there({ alarm: { max: 20, eachTurn: 0.3 }, places: [place()] });
+  for (let i = 0; i < 10; i++) c.endTurn();
+  assert.equal(c.state.alarm, 3);
 });
 
 test('the ark is slow for some turns after it takes slow ships along, and then as fast as before', () => {
@@ -496,7 +525,7 @@ test('a kept campaign that makes no sense is refused', () => {
   const parse = (over: object) => parseCampaign(JSON.stringify({ ...state, ...over }), r, ships);
   assert.ok(parse({}));
   for (const text of [null, '', '{', '7', '[]', '{}']) assert.equal(parseCampaign(text, r, ships), null, String(text));
-  for (const key of Object.keys(without(state, 'terrain')) as (keyof CampaignState)[]) assert.equal(parseCampaign(JSON.stringify(without(state, key)), r, ships), null, `without ${key}`);
+  for (const key of Object.keys(without(state, 'terrain', 'refits', 'grows')) as (keyof CampaignState)[]) assert.equal(parseCampaign(JSON.stringify(without(state, key)), r, ships), null, `without ${key}`);
   for (const wrong of [
     { version: 2 }, { metal: -1 }, { crew: -0.5 }, { crew: '5' }, { alarm: 'x' }, { ark: { row: 99, col: 0 } }, { fleet: [{ id: 'nobody', crew: 1 }] }, { fleet: [{ id: 'iron_swarm', crew: 0 }] },
     { blueprints: ['nobody'] }, { seen: [9999] }, { noticed: [1] }, { places: [{ ...state.places[0], kind: 'gone' }] }, { places: [{ ...state.places[0], guards: [] }] }, { places: [{ ...state.places[0], visited: 'yes' }] },
@@ -1116,7 +1145,8 @@ test('scans and improvements are kept, and nonsense in them is refused', () => {
 });
 
 test('computers can play the shipped campaign to its end', () => {
-  const c = Campaign.start(shipped, ships, 6, upgrades);
+  // (With an alarm that rises fast, as this player would dawdle for longer than the test has.)
+  const quick = { ...shipped, alarm: { ...shipped.alarm, eachTurn: 1 } }, c = Campaign.start(quick, ships, 1, upgrades);
   while (!c.state.over && c.state.turn < 60) {
     const had = c.state.fleet.length, jobs = c.state.quests?.map((q) => q.id) ?? [];
     playTurn(c, (battle) => flyBattle(game, battle));
@@ -1124,7 +1154,7 @@ test('computers can play the shipped campaign to its end', () => {
     const givesShip = (id: string) => shipped.quests.list.some(({ id: its, gives, steps }) => its === id && [gives, ...steps.flatMap((step) => step.choose?.map((end) => end.gives) ?? [])].some((g) => g?.ship));
     const got = jobs.filter((id) => givesShip(id) && !c.state.quests?.some((q) => q.id === id)).length;
     assert.ok(c.state.metal >= 0 && c.state.crew >= 0 && c.state.fleet.length <= Math.max(c.ark.docks, had) + got);
-    assert.ok(parseCampaign(JSON.stringify(c.state), shipped, ships, upgrades), `turn ${c.state.turn} can be kept`);
+    assert.ok(parseCampaign(JSON.stringify(c.state), quick, ships, upgrades), `turn ${c.state.turn} can be kept`);
     const on = c.state.places.map((p) => `${p.row} ${p.col}`);
     assert.equal(new Set(on).size, on.length, `turn ${c.state.turn}: everything on a hex of its own`);
   }

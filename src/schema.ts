@@ -186,6 +186,7 @@ export function checkValue(value: unknown, root: Schema, file: string): Problem[
         v.forEach((x, i) => { if (seen.has(x)) add(`is in the list twice: ${show(x)}`, false, `${at}[${i}]`, x); seen.add(x); });
       }
       if (s.items) v.forEach((x, i) => visit(x, s.items!, `${at}[${i}]`));
+      if (name?.endsWith('Range') && typeof v[0] === 'number' && typeof v[1] === 'number' && v[0] > v[1]) add(`(${v[0]}) must not be more than ${at}[1] (${v[1]})`, true, `${at}[0]`);
     } else if (isObj(v) && s.type === 'object') {
       const inside = (key: string) => (at ? `${at}.${short(key)}` : short(key));
       const known = s.properties ?? {};

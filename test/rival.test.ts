@@ -44,7 +44,7 @@ test('a captain is an ace with a perk, in the ship that guards the place', () =>
   assert.equal(captain.id, rival(c).guards[DUEL][0]);
   assert.ok(c.winsForAce);
   assert.equal(captain.wins, c.winsForAce);
-  assert.ok(c.perkOf(captain));
+  assert.equal(c.perksOf(captain).length, 1);
 });
 
 test('a captain is the same however often one looks, and after the campaign is loaded again', () => {
@@ -376,6 +376,7 @@ const ODD: [what: string, says: string, options: unknown[], place?: object][] = 
   ['a captain whose guards another option shares', `[0].${JOINS_NEEDS}`, [fights, { ...duelWith({ joins: false, same: true }), name: 'Rob', gives: { metal: 9 } }]],
   ['a second captain', '[1].guards.joins does nothing, as the place has a captain already', [fights, fights]],
   ['a trade that uncovers something', '[0].trades leaves no room', [{ ...trades, uncovers: 2 }, fights]],
+  ['a trade that calms the alarm', '[0].trades leaves no room', [{ ...trades, calms: 2 }, fights]],
   ['a trade for a quest', '[0].trades leaves no room', [{ ...trades, quest: true }, fights]],
   ['a duel that gives something', '[0].guards.joins leaves no room', [{ ...fights, gives: { metal: 9 } }]],
   ['a trade with guards', '[0].trades does nothing with guards', [{ ...trades, guards: duelWith({ joins: false }).guards }, fights]],
@@ -388,9 +389,9 @@ for (const [what, says, options, place] of ODD) {
   });
 }
 
-test('talking and trading at a market are both pointed out', async () => {
-  const said = await saidOf([{ name: 'Market', market: MARKET, tells: 3, trades: true }]);
-  assert.equal(said.length, 2);
+test('talking, trading and calming the alarm at a market are all pointed out', async () => {
+  const said = await saidOf([{ name: 'Market', market: MARKET, tells: 3, trades: true, calms: 2 }]);
+  assert.equal(said.length, 3);
   assert.ok(said.every((line) => line.includes('does nothing beside a market')));
 });
 

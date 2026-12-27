@@ -2,14 +2,16 @@
 // fly off (WorldOptions.holdOut). Beating them all before that wins too, as anywhere, unless it is `toTheEnd`.
 
 import { SIZE } from './gates.ts';
+import { wardLost } from './ward.ts';
 import type { World } from '../sim.ts';
 
 /** Which side has to last, and for how many seconds: also with no enemy left, if it goes on `toTheEnd`. */
 export interface HoldOut { side: number; seconds: number; toTheEnd?: boolean }
 
-/** Is the fight decided: only one side is left, or it has lasted? With a convoy or a wreck that falls, once nobody is left to see to that, or it is through. */
+/** Is the fight decided: only one side is left, or it has lasted, or lost what it had to protect? With a convoy or a wreck that falls, once nobody is left to see to that, or it is through. */
 export function isDecided(world: World): boolean {
   const left = world.sidesLeft(), { holdOut, held } = world;
+  if (wardLost(world)) return true;
   if (world.convoys.length) return held || !left.includes(world.tasked!);
   if (world.tug?.falls) return held || !left.includes(world.tug.side);
   return held || (left.length <= 1 && !(holdOut?.toTheEnd && left[0] === holdOut.side));
@@ -22,7 +24,7 @@ export const secondsToHold = ({ holdOut, held, time, endTimer }: Pick<World, 'ho
 /** One step of it: once the time is up, and somebody has lasted, their enemies leave, each through a gate that closes behind it. */
 export function updateHoldOut(world: World): void {
   const { holdOut } = world;
-  if (!holdOut || secondsToHold(world) !== 0 || !world.sidesLeft().includes(holdOut.side)) return;
+  if (!holdOut || secondsToHold(world) !== 0 || wardLost(world) || !world.sidesLeft().includes(holdOut.side)) return;
   flyOff(world, holdOut.side);
 }
 

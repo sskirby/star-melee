@@ -481,6 +481,34 @@ export const MIGRATIONS: Migration[] = [
     note: 'the campaign\'s quests pay more than a battle does',
     run: (m) => m.transform('config/campaign.json', 'quests.list', (list) => (Array.isArray(list) ? list.map(withMorePay) : list)),
   },
+  {
+    note: 'the campaign has a quest to protect a ship from rocks',
+    run: (m) => m.transform('config/campaign.json', 'quests.list', (list) => (!Array.isArray(list) || list.some((q) => isObj(q) && q.id === 'cold-start') ? list : [...list, COLD_START])),
+  },
+  {
+    note: 'each drone has a whole number of crew: a fraction made or lost crew as one docked',
+    run: (m) => {
+      const whole = (v: Json): Json => (typeof v === 'number' ? Math.max(1, Math.round(v)) : v), slots = ['primary', 'secondary'];
+      for (const slot of slots) m.transform('config/ships/*.json', `${slot}.droneCrew`, whole);
+      m.transform('config/campaign.json', 'signatures', (list) => (!Array.isArray(list) ? list : list.map((one) => {
+        if (!isObj(one) || !isObj(one.change)) return one;
+        return { ...one, change: Object.fromEntries(Object.entries(one.change).map(([k, v]) => [k, slots.includes(k) && isObj(v) && 'droneCrew' in v ? { ...v, droneCrew: whole(v.droneCrew) } : v])) };
+      })));
+    },
+  },
+  {
+    note: 'the campaign\'s ark buys launch bays and what it can do in a battle, and its sick bay costs more',
+    run: (m) => m.transform('config/campaign.json', 'refits', (refits) => (!Array.isArray(refits) ? refits : [...BATTLE_PARTS.filter((one) => !refits.some((r) => isObj(r) && isObj(one) && r.id === one.id)), ...refits.map((r) => (isObj(r) && r.id === 'sickbay' && r.metal === 15 ? { ...r, metal: 35 } : r))])),
+  },
+  {
+    note: 'the campaign\'s ark can have escape pods for its aces',
+    run: (m) => m.transform('config/campaign.json', 'refits', (refits) => (!Array.isArray(refits) || refits.some((r) => isObj(r) && r.id === PODS.id) ? refits : [...refits, PODS])),
+  },
+  {
+    note: 'the campaign has relay stations, which lower the alarm, in place of one derelict and one field of wrecks',
+    run: (m) => m.transform('config/campaign.json', 'places', (places) => (!Array.isArray(places) || places.some((p) => isObj(p) && p.id === RELAY.id) ? places
+      : [...places.map((p) => (isObj(p) && (p.id === 'derelict' || p.id === 'wrecks') && p.count === 2 ? { ...p, count: 1 } : p)), RELAY])), // (there is no room for more places)
+  },
 ];
 
 export const CONFIG_VERSION = 1 + MIGRATIONS.length;
@@ -860,6 +888,40 @@ const GHOST_SIGNAL: Json = {
   gives: { rareImprovements: 1 },
   failed: 'The voice has got to zero.',
 };
+
+/** The quest of migration 40. */
+const COLD_START: Json = {
+  id: 'cold-start', name: 'Cold start', turns: 6,
+  text: '"Our jump drive takes a minute to power up, and we can\'t move until it has. Now there are rocks on their way to us. Can you keep them off?"',
+  steps: [
+    { text: 'Find the ship that is stuck.', go: { distance: [2, 4] } },
+    { text: 'Keep the rocks off the ship for 60 seconds, until its jump drive is ready. Shoot them, or knock them off their course. The paths of those that will hit it are marked, and how many seconds they take.', fight: { name: 'Keep the rocks off', guards: { ships: [0, 0], score: [14, 20], skill: 'normal', hazards: 'low', holdOut: { seconds: 60, first: 0, every: 0, toTheEnd: true }, ward: true, ambush: false, setting: { shower: true, asteroids: 1, powerUps: 1 } } } },
+  ],
+  gives: { metal: 60 },
+  failed: 'The ship never got to jump.',
+};
+
+/** For migration 44: relay stations, as they came. */
+const RELAY: { [key: string]: Json } = {
+  id: 'relay', look: 'relay', names: ['Red Whisper', 'Long Voice', 'Night Caller', 'Tall Tale', 'Loud Mast'], count: 2, where: [0.2, 0.85],
+  fromAfar: 'A mast on a platform, with red lights that never stop blinking. Who is it talking to?',
+  description: 'A relay station: every report about you goes through here. Knock it out, and the alarm falls. It won\'t bring back a flagship that has left home.',
+  options: [{ name: 'Knock it out', guards: { ships: [1, 2], score: [14, 20], skill: 'normal', hazards: 'low' }, calms: 3 }],
+  alarm: 0,
+};
+
+/** For migration 43: escape pods, as they came. */
+const PODS = { id: 'pods', name: 'Escape pods', icon: 'M12 1.500c3 2 4.500 5 4.500 9.500v5h-9v-5c0-4.500 1.500-7.500 4.500-9.500zM12 7a2 2 0 1 0 0 4 2 2 0 0 0 0-4zM8 17.500h2.500V22H8zM13.500 17.500H16V22h-2.500z', description: 'An ace whose ship is lost has an even chance to get home, and takes over another', metal: 20, pods: 0.5 };
+
+/** For migration 42: launch bays and the ark's help in a battle, as they came. */
+const BATTLE_PARTS: readonly Json[] = [
+  { id: 'bay-2', name: 'Second launch bay', icon: 'M7 4l5 15-5-3.500-5 3.500zM17 4l5 15-5-3.500-5 3.500z', description: 'Two ships of the fleet fight at the same time', metal: 30, adds: { wing: 1 } },
+  { id: 'bay-3', name: 'Third launch bay', icon: 'M12 1l4 11-4-2.500-4 2.500zM5.500 10l4 12-4-2.500-4 2.500zM18.500 10l4 12-4-2.500-4 2.500z', description: 'Three ships of the fleet fight at the same time', metal: 40, after: ['bay-2'], adds: { wing: 1 } },
+  { id: 'crates', name: 'Repair crates', icon: 'M3 3h18v2.500H3zM3 18.500h18V21H3zM3 5.500h2.500v13H3zM18.500 5.500H21v13h-2.500zM10.750 8h2.500v8h-2.500zM8 10.750h8v2.500H8z', description: 'Call the ark in a battle, and it sends a crate that brings back half a crew', metal: 10, help: 'crate' },
+  { id: 'guns', name: 'Main guns', icon: 'M2 4h11l6 2-6 2H2zM6 11h11l6 2-6 2H6zM2 18h11l6 2-6 2H2z', description: 'Call the ark in a battle, and it fires a volley right across the arena', metal: 10, help: 'volley' },
+  { id: 'scramble', name: 'Scramble', icon: 'M12 1a11 11 0 1 0 0 22 11 11 0 0 0 0-22zM12 3.500a8.500 8.500 0 1 1 0 17 8.500 8.500 0 0 1 0-17zM12 6l4.500 11-4.500-2.500-4.500 2.500z', description: 'Call the ark in a battle, and the next ship of the reserve comes in early', metal: 10, help: 'reserve' },
+  { id: 'standby', name: 'Battle stations', icon: 'M3 4h18v12h-9l-5 5v-5H3zM7 8.500h10v-1.500H7zM7 12.500h7V11H7z', description: 'The ark can be called twice in a battle, not once', metal: 20, after: ['crates', 'guns', 'scramble'], adds: { calls: 1 } },
+];
 
 /** The keys both players had until they could pick them. */
 const KEYS_BEFORE: readonly PlayerKeys[] = [

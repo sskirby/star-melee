@@ -16,6 +16,7 @@ import { useLayoutEffect, useRef, useState, useEffect, useSyncExternalStore } fr
 import type { CSSProperties, MouseEvent as ReactMouseEvent, ReactNode } from 'react';
 import { createRoot, type Root } from 'react-dom/client';
 import { flushSync } from 'react-dom';
+import { LEADER, MODELS } from './arena-results.ts';
 import { isFunctionKey, isTextBox } from './input.ts';
 import { keyLabel } from './key-letters.ts';
 import { CarryOn, isLong, leaveHintNote, offlineOnline, othersName, PartedButtons, partedNote, roastLines, Roasts, Shortcut, stopWaiting, waitingForThem, waitReason, whoIsLost } from './between-ui.tsx';
@@ -33,7 +34,7 @@ import { rematchCrowdNote, ShipsLeft, sidesOfHud } from './melee-ui.tsx';
 import { HAZARDS_HELP, HowToPlay } from './how-to-play.tsx';
 import { nameBoxInUse, PlayerNameBox } from './player-name-box.tsx';
 import { RotateNote, TouchControls } from './touch-ui.tsx';
-import { pickedCardSide, pickedCardTop, placeShipTip, placeTipLeft, ROOM_FOR_CARDS } from './ui-layout.ts';
+import { pickedCardRoom, pickedCardSide, pickedCardTop, placeShipTip, placeTipLeft, ROOM_FOR_CARDS } from './ui-layout.ts';
 import { canGoFullScreen, goFullScreen, homeScreenSteps } from './screen.ts';
 import { KeysPage } from './keys-ui.tsx';
 import { FrameRate, SettingsGear, SettingsPage, VolumeSlider } from './settings-ui.tsx';
@@ -47,7 +48,7 @@ import type { TweakStore } from './tweaks.ts';
 import { clock, short } from './util.ts';
 import type { Ability, Color, PlayerKeys, ShipConfig, Slot } from './types.ts';
 import {
-  Badge, BAR_BUTTON, Button, cx, Float, Hint, HoldButton, Logo, Note, Overlay, playerColor, SheetBox, Slider, Sub, SwitchButton, SwitchRow, TextInput, Title, useKeysTakeFocus,
+  Badge, BAR_BUTTON, Button, cx, Float, Hint, HoldButton, isStillLeaving, leaveBy, Logo, makerColor, Note, Overlay, playerColor, SheetBox, Slider, Sub, SwitchButton, SwitchRow, TextInput, Title, useKeysTakeFocus,
 } from './ui-kit.tsx';
 
 /** What mountUi gives the game. */
@@ -71,10 +72,10 @@ export function mountUi(container: HTMLElement, game: Game): Ui {
     try { flushSync(() => root.render(<App g={game} />)); } finally { drawing = false; }
     if (thrown) { const { err } = thrown; thrown = null; throw err; }
   };
-  const onButton = (e: Event) => !!(e.target as Element | null)?.closest?.('button');
+  const onButton = (e: Event) => !!(e.target as Element | null)?.closest?.('button, a');
   // Enter presses the button that Tab moved to, but once: held down, it would go on to press what the next screen puts there.
   container.addEventListener('keydown', (e) => { if (e.key === 'Enter' && e.repeat && onButton(e)) e.preventDefault(); });
-  // The mouse never gives a button the focus (and takes it from where it was), or Enter and Space would press that button again.
+  // The mouse never gives a button (or a link) the focus (and takes it from where it was), or Enter and Space would press that button again.
   container.addEventListener('mousedown', (e) => { if (onButton(e)) { e.preventDefault(); (document.activeElement as HTMLElement | null)?.blur(); } });
   // Screens give a button the focus for the keyboard, and browsers ring it even after a tap or a click. styles.css leaves
   // the ring out while a pointer was used last. A touch screen starts that way: no key has been pressed yet.
@@ -98,7 +99,7 @@ export function renderFatal(container: HTMLElement, { title, message, store, rel
     <Overlay id="fatal">
       <div role="alert" className="flex flex-col items-center gap-3.5">
         <Title>{title}</Title>
-        <pre className="max-w-[80vw] rounded-md border border-danger bg-fatal p-3.5 whitespace-pre-wrap">{message}</pre>
+        <pre className="max-w-[80vw] rounded-md border border-danger bg-fatal p-3.5 whitespace-pre-wrap select-text">{message}</pre>
       </div>
       {store && (
         <div className="flex flex-col items-center gap-2">
@@ -143,7 +144,7 @@ export function App({ g }: GameProps) {
                                                                ov === null && g.touchUi && (g.campaign.mayAskArk || g.campaign.mayRetreat) && 'phone:top-22' /* under the ark's buttons */,
                                                                // While a room code is typed its box is at the top: the toast keeps out of the way, as long as the box is up.
                                                                '[body:has(#join-code[data-typing])_&]:top-auto [body:has(#join-code[data-typing])_&]:bottom-3')}>
-            <span className="whitespace-pre-line">{g.toastText}</span>
+            <span className="whitespace-pre-line select-text">{g.toastText}</span>
             {g.toastAction && <Button id="btn-toast-action" className="shrink-0" onClick={g.toastAction.run}>{g.toastAction.label}</Button>}
           </Float>)}
         <div data-keep-clear className="absolute right-3 bottom-3 z-5 flex items-end gap-1.5">
@@ -314,12 +315,12 @@ const NetWait = ({ g, className, row, leave }: GameProps & { className: string; 
       {!g.waitMenu && !g.sidePage && <CarryOn g={g} className="pointer-events-auto text-base font-normal" />}
       {g.online?.mayStopWaiting && <HoldButton g={g} action="stopWaiting" hotkey={g.sidePage ? undefined /* there Esc goes back */ : 'Esc'} id="btn-stop-waiting" className="pointer-events-auto text-base font-normal">{stopWaiting(g)}</HoldButton>}
       {/* No pause gets through to an opponent gone quiet, so by touch this is the way out. Not at a mere hiccup: a thumb may be coming down there. */}
-      {leave && !g.waitMenu /* which has its own */ && g.online?.longStalled && <Button id="btn-wait-leave" className="pointer-events-auto text-base font-normal" onClick={() => g.leaveOnline()}>Leave</Button>}
+      {leave && !g.waitMenu /* which has its own */ && g.online?.longStalled && <Button id="btn-wait-leave" className="pointer-events-auto text-base font-normal" onClick={leaveBy(() => g.leaveOnline())}>Leave</Button>}
     </div>
     {g.waitMenu && (
       <div className="pointer-events-auto flex flex-wrap justify-center gap-3 text-base font-normal">
         <Button id="btn-keep-waiting" selected={g.pauseChoice === 0} onClick={() => g.toggleWaitMenu()}>Keep waiting <Shortcut g={g}>Esc</Shortcut></Button>
-        <Button id="btn-wait-leave" selected={g.pauseChoice === 1} onClick={() => g.quitMatch()}>Leave online game</Button>
+        <Button id="btn-wait-leave" selected={g.pauseChoice === 1} onClick={leaveBy(() => g.quitMatch())}>Leave online game</Button>
       </div>)}
   </div>);
 
@@ -338,7 +339,7 @@ function Menu({ g }: GameProps) {
   const { intro, introClass, IntroSwitch, Switch, columns, columnsClass, go, notYet, tapHint } = menuScreens(g), melee = g.mode === 'melee';
   const note = tweaksNote(g);
   return (
-    <Overlay id="menu" dim="dark" bar={!!g.online} dense>
+    <Overlay id="menu" dim="dark" bar={!!g.online} dense onClickCapture={(e) => { if (isStillLeaving(e)) { e.stopPropagation(); e.preventDefault(); /* (or a link still opens) */ } }}>
       <HowToPlayButton g={g} />
       {/* On a phone the name, the switches and the full-screen button share one row, beside the How to play button. */}
       <div className="contents phone:flex phone:w-full phone:shrink-0 phone:items-center phone:justify-center phone:gap-3 phone:max-[850px]:gap-2 phone:pr-2 phone:pl-13 phone:max-[660px]:[&_button]:text-xs">
@@ -370,8 +371,8 @@ function Menu({ g }: GameProps) {
       <div id="players" className={cx('flex max-w-[96vw] gap-7 narrow:gap-3 min-[960px]:max-[1435px]:gap-3 phone:min-h-(--phone-least)! phone:w-full phone:max-w-none phone:flex-1 phone:gap-2 phone:px-2', columnsClass)} style={{ height: pickerHeight(g), minHeight: pickerHeight(g, 'min(46vh, 180px)'), '--phone-least': leastPhonePickerHeight(g) } as CSSProperties}>{columns(g)}</div>
       {/* On a phone the buttons are always at the bottom, with the notes to their left and as much room for the gear and the sound button to their right. */}
       {/* (In a narrow window there is no room beside those, so they stay above them.) */}
-      <div id="menu-bar" className={cx('flex shrink-0 flex-col items-center gap-3.5 phone:sticky phone:bottom-0 phone:z-1 phone:bg-veil/90 phone:grid phone:w-full phone:grid-cols-[1fr_auto_1fr] phone:gap-3 phone:px-3', !g.touchUi && !g.online && 'max-[1040px]:pb-8 phone:pb-0!' /* (a phone with a keyboard) */)}>
-        <div className="flex items-center gap-3 phone:col-start-2">
+      <div id="menu-bar" className={cx('relative flex w-full shrink-0 flex-col items-center gap-3.5 beside:grid beside:grid-cols-[1fr_auto_1fr] beside:justify-items-center beside:[&_p]:col-span-3 phone:sticky phone:bottom-0 phone:z-1 phone:bg-veil/90 phone:grid phone:w-full phone:grid-cols-[1fr_auto_1fr] phone:gap-3 phone:px-3', !g.touchUi && !g.online && 'max-[420px]:pb-8' /* (where the arena's link isn't there to keep them above) */)}>
+        <div className="flex items-center gap-3 beside:col-start-2 phone:col-start-2">
           {!g.spectating && <Button id="btn-fight" big className={cx(BAR_BUTTON, 'max-[481px]:px-4 aria-disabled:opacity-50')} aria-disabled={notYet?.(g) || undefined} onClick={() => g.startMatch()}><SteadyLabel g={g} widest={offlineOnline(g, 'Continue', 'Not ready')}>{offlineOnline(g, go?.(g) ?? 'Fight!', g.online && g.picks[g.online.me]?.ready ? 'Not ready' : 'Ready!')}</SteadyLabel></Button>}
           <TakeSeat g={g} className={BAR_BUTTON} />
           {!g.online && <Button id="btn-online" className="phone:py-2" onClick={() => g.lobby.open()}>Play online</Button>}
@@ -384,7 +385,8 @@ function Menu({ g }: GameProps) {
               {/* Tweaks saved on a phone need a way back out. */}
               {!!g.tweaks.saved && (!g.online || g.online.me === 0) && <Button id="btn-tweaks-saved" className="ml-1.5 px-2 py-0.5 [display:none] phone:[display:inline-block]" onClick={() => g.openEditor()}>Change</Button>}
             </Note>)}
-          {/* (A phone has room for one of the two, or the bar would grow over the lists.) */}
+          <ArenaLink g={g} className={cx(note || g.homeHint ? 'phone:[display:none]' : 'phone:block')} />
+          {/* (A phone has room for one of them, or the bar would grow over the lists.) */}
           <div className={cx('contents', note && 'phone:[display:none]')}>
             {g.homeHint && !g.online
               ? <HomeScreenHint g={g} />
@@ -395,7 +397,7 @@ function Menu({ g }: GameProps) {
               : g.online
               ? <Hint>{!g.touchUi ? 'Online: pick with either set of keys' : g.withTeams ? 'Online: keep the ships you like' : 'Online: tap your ship'}, then press ready. {melee ? 'The match starts when everyone is.' : 'The match starts when you both are.'}</Hint>
               : g.touchUi
-              ? <Hint className={cx('hint main', !tapHint && 'invisible' /* it holds the room */)}>{tapHint?.(g) ?? SHIP_TAP_HINT}</Hint>
+              ? <Hint className={cx('hint main phone:[display:none]' /* (the link has its place) */, !tapHint && 'invisible' /* it holds the room */)}>{tapHint?.(g) ?? SHIP_TAP_HINT}</Hint>
               : null}
           </div>
         </div>
@@ -408,6 +410,21 @@ const SteadyLabel = ({ g, widest, children }: GameProps & { widest: string; chil
   <span data-widest={g.touchUi ? widest : `${widest} (Enter)`} className={cx('inline-grid justify-items-center whitespace-nowrap after:invisible after:h-0 after:content-[attr(data-widest)] phone:after:[display:none]', !g.touchUi && 'after:text-lg' /* (between the size of the words and that of the key) */)}>
     <span>{children} <Shortcut g={g}>Enter</Shortcut></span>
   </span>);
+
+/**
+ * The way to the pilot arena's page. In the bottom left corner with the best of its models (level with the big buttons, not fixed, if the window is too
+ * short to be sure that the menu stays clear of it there), or without in a narrower window, beside those buttons or under them. On a phone beside them, with it.
+ * Not online, as it leaves the game.
+ */
+const ArenaLink = ({ g, className }: GameProps & { className?: string }) => (g.online ? null : (
+  <a id="arena-link" href="arena.html" className={cx('-mt-1.5 rounded-md border border-edge bg-btn px-3.5 py-1.5 text-ink no-underline hover:border-edge-hover focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-focus max-[420px]:[display:none]',
+                                                      'max-[700px]:ml-3 max-[700px]:self-start' /* (the gear and the sound button have the rest of that line) */,
+                                                      'beside:col-start-1 beside:row-start-1 beside:mt-0 beside:self-center beside:justify-self-end',
+                                                      'corner:absolute corner:bottom-0 corner:left-3 corner:mt-0 corner:py-1 corner:text-xs corner:not-short:fixed corner:not-short:bottom-3',
+                                                      'phone:static phone:m-0 phone:w-fit phone:px-2.5 phone:py-1 phone:text-2xs', className)}>
+    <span className="block corner:font-bold phone:font-bold">AI pilot arena</span>{' '}
+    <span className="[display:none] truncate opacity-75 corner:block phone:block"><span className={cx('mr-1.5 inline-block size-2 rounded-full', makerColor(LEADER))} />{LEADER.name} leads<span className="phone:[display:none]"> the {MODELS} AI models</span></span>
+  </a>));
 
 /** For a spectator, once a player has left: play in their place. */
 const TakeSeat = ({ g, className }: GameProps & { className?: string }) => (g.spectating && g.online?.waiting
@@ -529,7 +546,7 @@ function PauseMenu({ g }: GameProps) {
       {!g.spectating && <Button id="btn-resume" big className="disabled:opacity-50" disabled={g.online?.theirAway || !!g.online?.awaited /* not until they are back */} selected={g.pauseChoice === 0} onFocus={() => choose(0)} onClick={() => g.togglePause()}>Resume <Shortcut g={g}>Esc</Shortcut></Button>}
       {/* (The full-screen button goes once pressed, and must not bring Quit under the finger.) */}
       <div className={g.touchUi ? 'grid min-h-9.5 grid-cols-[1fr_auto_1fr] items-center gap-3' : 'flex gap-3'}>
-        <Button id="btn-quit" className="col-start-2" selected={g.pauseChoice === 1} onFocus={() => choose(1)} onClick={() => g.quitMatch()}>{offlineOnline(g, matchScreens(g).quit ?? 'Quit to menu', 'Leave online game')}</Button>
+        <Button id="btn-quit" className="col-start-2" selected={g.pauseChoice === 1} onFocus={() => choose(1)} onClick={leaveBy(() => g.quitMatch())}>{offlineOnline(g, matchScreens(g).quit ?? 'Quit to menu', 'Leave online game')}</Button>
         <FullScreenButton g={g} className="whitespace-nowrap">Full screen</FullScreenButton>
       </div>
       <HomeScreenHint g={g} />
@@ -691,7 +708,13 @@ function Online({ g }: GameProps) {
               ? <Button key="reload" id="btn-lobby-reload" big autoFocus={g.dialogGrace <= 0} onClick={() => location.reload()}>Reload</Button>
               : !u.back?.reload && <Button key="host" id="btn-host" big autoFocus={!u.joinCode} onClick={() => u.host()}>Host a game</Button>}
             <p className="m-0 mt-1.5 opacity-70">{u.back?.reload ? 'Or join with another code' : "or join a friend's game"}</p>
-            <form id="online-join" className="flex gap-2" onSubmit={(e) => { e.preventDefault(); u.submit(); }}>
+            <form id="online-join" tabIndex={-1} className="flex gap-2 outline-none" onSubmit={(e) => { e.preventDefault(); if (typing) e.currentTarget.focus(); /* a phone's keyboard goes, which would cover what comes of it */ u.submit(); }}
+                  // Whoever types on after that has a keyboard of their own: it goes in the box, and presses none of the game's keys.
+                  onKeyDown={(e) => {
+                    if (e.target !== e.currentTarget || ['Tab', 'Escape', 'Shift', 'Control', 'Alt', 'Meta'].includes(e.key) || isFunctionKey(e.code)) return;
+                    e.stopPropagation();
+                    if (!e.repeat) box.current?.focus(); // (a return key still held would send the code over and over)
+                  }}>
               <TextInput id="join-code" ref={box} data-typing={typing || undefined} className="w-[150px] scroll-mt-2 text-center tracking-[3px] uppercase" placeholder="Room code" autoComplete="off" spellCheck="false" value={u.joinCode}
                      onChange={(e) => u.setJoinCode(e.target.value)}
                      onFocus={() => { clearTimeout(down.current); setTyping(window.matchMedia('(pointer: coarse)').matches); }}
@@ -701,9 +724,9 @@ function Online({ g }: GameProps) {
               <Button type="submit">Join</Button>
             </form>
           </div>)}
-      <p id="online-status" className={cx('m-0 min-h-5 max-w-[520px] shrink-0 text-center', u.error ? 'text-error' : 'opacity-85')}>{u.status}</p>
+      <p id="online-status" className={cx('m-0 min-h-5 max-w-[520px] shrink-0 text-center select-text', u.error ? 'text-error' : 'opacity-85')}>{u.status}</p>
       {watchersNote(g) && <p id="room-watchers" className="m-0 opacity-80">{watchersNote(g)}</p>}
-      <Button id="btn-online-cancel" onClick={() => g.leaveOnline()}>Cancel <Shortcut g={g}>Esc</Shortcut></Button>
+      <Button id="btn-online-cancel" onClick={leaveBy(() => g.leaveOnline())}>Cancel <Shortcut g={g}>Esc</Shortcut></Button>
       {typing && <div className="h-full shrink-0" />}
     </Overlay>);
 }
@@ -732,7 +755,7 @@ function NetInfo({ g, flying }: GameProps & { flying: boolean }) {
   return (
     // One line if it fits between the screen's edge and the buttons in the corner, so that they and Leave never overlap.
     <Float id="net-info" at="bottom" className="flex w-max max-w-[calc(100vw-22rem)] max-[620px]:max-w-[calc(100vw-15rem)] items-center gap-2 border-line bg-space/65 py-1 pr-1.5 pl-2.5 text-xs">
-      <span>{netInfoText(g.online)}</span> {!(g.touchUi && (g.overlay === 'between' || g.overlay === 'gauntlet') && !g.spectating) && <Button id="btn-leave" className="px-2 py-0.5 text-xs" onClick={() => g.leaveOnline()}>Leave</Button>}
+      <span className="select-text">{netInfoText(g.online)}</span> {!(g.touchUi && (g.overlay === 'between' || g.overlay === 'gauntlet') && !g.spectating) && <Button id="btn-leave" className="px-2 py-0.5 text-xs" onClick={leaveBy(() => g.leaveOnline())}>Leave</Button>}
     </Float>);
 }
 
@@ -807,8 +830,15 @@ function CrowdHud({ g, hidden, low, labelled }: GameProps & { hidden: boolean; l
     </div>);
 }
 
-/** At the edge of the screen: the name of a power-up, a transport, a wreck or a gate that is out of view, or of the player whose ship is, and an arrow the way it is. Game.updateEdgePointers moves them, clear of whatever is marked `data-keep-clear`: mark anything new that stays on screen in a fight. They are over a phone's controls, which have the edges there, and let touches through. */
-const EdgePointers = ({ g }: GameProps) => <><EdgePointer id="power-up-pointer" /><EdgePointer id="transport-pointer" /><EdgePointer id="gate-pointer" /><EdgePointer id="wreck-pointer" />{g.world?.ships.map((_, i) => <EdgePointer key={i} id={`ship-pointer-${i}`} brief />)}</>;
+/** At the edge of the screen: the name of a power-up, a transport, a wreck, a ship to protect or a gate that is out of view, or of the player whose ship is, and an arrow the way it is. Game.updateEdgePointers moves them, clear of whatever is marked `data-keep-clear`: mark anything new that stays on screen in a fight. They are over a phone's controls, which have the edges there, and let touches through. */
+const EdgePointers = ({ g }: GameProps) => <><EdgePointer id="power-up-pointer" /><EdgePointer id="transport-pointer" /><EdgePointer id="gate-pointer" /><EdgePointer id="wreck-pointer" /><EdgePointer id="ward-pointer" />{g.world?.ward && <RockMarks />}{g.world?.ships.map((_, i) => <EdgePointer key={i} id={`ship-pointer-${i}`} brief />)}</>;
+
+/** The rocks that will hit a ship to protect, at most this many: an arrow where the path of one comes into view, and how many seconds it takes. Game.updateRockMarks moves them. */
+const MOST_MARKS = 12;
+const RockMarks = () => (
+  <div id="rock-marks" aria-hidden="true" className="pointer-events-none absolute inset-0 z-14 text-lg leading-none font-bold tabular-nums [text-shadow:0_0_4px_#050812,0_0_2px_#050812,0_0_2px_#050812] phone:text-base">
+    {Array.from({ length: MOST_MARKS }, (_, i) => <div key={i} className="absolute top-0 left-0" hidden><span className="absolute top-0 left-0">➤</span><span className="absolute top-0 left-0"></span></div>)}
+  </div>);
 
 /** A `brief` one is only the arrow on a phone, where a name would cover much of the fight. */
 const EdgePointer = ({ id, brief }: { id: string; brief?: boolean }) => (
@@ -972,6 +1002,7 @@ function ShipCards({ g }: GameProps) {
     let mouse = '', resting = false;
     const tap = (e: MouseEvent) => {
       if (!touch) { resting = true; return; }
+      if (isStillLeaving(e)) return;
       const on = e.target as Element | null;
       const el = on?.closest?.('[data-no-tip]') ? null : on?.closest?.<HTMLElement>('[data-tip-ship]') ?? null;
       // But a stylus hovers on its way to a tap, over the card it is opening: on that ship's own row, the tap is the ship's.
@@ -1040,9 +1071,9 @@ function ShipCards({ g }: GameProps) {
   }, [hover]);
   // (Of the ark's own ships: as it builds them.)
   const ark = hover?.el.dataset.tipOwn !== undefined ? g.campaign.run ?? g.campaign.kept : null;
-  const own = ark?.state.fleet[Number(hover?.el.dataset.tipOwn || NaN)], perk = own && own.id === hover?.id ? ark?.perkOf(own) : undefined;
+  const own = ark?.state.fleet[Number(hover?.el.dataset.tipOwn || NaN)], perks = own && own.id === hover?.id ? ark!.perksOf(own) : [];
   const s = hover && (g.shipById(hover.id) && (own?.id === hover.id ? ark?.builtAs(own) : ark?.builtOf(hover.id)) || g.shipById(hover.id));
-  const top = !ark || !s ? [] : [own?.id === s.id && own.name && g.shipById(s.id)!.name, perk?.name, ...ark.improvementsOf(s.id).map((one) => one.name)].filter(Boolean);
+  const top = !ark || !s ? [] : [own?.id === s.id && own.name && g.shipById(s.id)!.name, ...perks.map((one) => one.name), ...ark.improvementsOf(s.id).map((one) => one.name)].filter(Boolean);
   if (picking) return sheets.map(({ i, s }) => s && <PickedSheet key={i} g={g} i={i} s={s} hovered={i === hovered} />);
   if (!s) return null;
   return (
@@ -1066,11 +1097,13 @@ function PickedSheet({ g, i, s, hovered }: PlayerProps & { s: ShipConfig; hovere
     if (!el || !column) return;
     const screen = { width: window.innerWidth, height: window.innerHeight };
     const { left, width } = pickedCardSide({ column, screen });
-    Object.assign(el.style, { left: `${left}px`, width: `${width}px` });
+    const link = document.querySelector('#arena-link')?.getBoundingClientRect();
+    const room = pickedCardRoom({ screen, i, under: link && link.width && link.left < left + width && link.right > left ? link.top : undefined });
+    Object.assign(el.style, { left: `${left}px`, width: `${width}px`, maxHeight: `${room.under - room.over}px` });
     // One too tall for the window keeps to the numbers. (If they don't fit either, it scrolls.)
     delete el.dataset.brief;
     if (el.scrollHeight > el.clientHeight) el.dataset.brief = '';
-    el.style.top = `${pickedCardTop({ height: el.offsetHeight, column, screen, i })}px`;
+    el.style.top = `${pickedCardTop({ height: el.offsetHeight, column, room })}px`;
   };
   useLayoutEffect(place);
   useEffect(() => {
@@ -1079,7 +1112,7 @@ function PickedSheet({ g, i, s, hovered }: PlayerProps & { s: ShipConfig; hovere
     return () => { window.removeEventListener('resize', place); document.removeEventListener('scroll', place, true); };
   }, []);
   return (
-    <SheetBox ref={box} color={g.colors[i]} data-ship={s.id} className={cx('picked-sheet fixed z-4 max-h-[calc(100dvh-68px)] overflow-y-auto', `p${i}`, hovered && 'hovered')}>
+    <SheetBox ref={box} color={g.colors[i]} data-ship={s.id} className={cx('picked-sheet fixed z-4 overflow-y-auto', `p${i}`, hovered && 'hovered')}>
       <div className="@container"><ShipSheet s={s} /></div>
     </SheetBox>);
 }

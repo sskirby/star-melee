@@ -1166,7 +1166,7 @@
      "$ref": "#/definitions/Count"
     },
     "droneCrew": {
-     "$ref": "#/definitions/Positive"
+     "$ref": "#/definitions/PositiveWhole"
     },
     "droneLifetime": {
      "$ref": "#/definitions/NonNegative"
@@ -1236,6 +1236,11 @@
     "limpet",
     "decoy"
    ]
+  },
+  "PositiveWhole": {
+   "type": "integer",
+   "description": "A whole number, at least 1.",
+   "minimum": 1
   },
   "LimpetConfig": {
    "type": "object",

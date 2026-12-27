@@ -43,7 +43,7 @@ export function captainOf(c: Campaign, place: Place): FleetShip | null {
 export function captainsShip(c: Campaign, place: Place): FittedShip | null {
   const captain = captainOf(c, place), ship = c.ships.find((s) => s.id === captain?.id);
   if (!captain || !ship) return null;
-  const perk = c.perkOf(captain);
+  const [perk] = c.perksOf(captain);
   return perk ? withUpgrade(ship, perk) : ship;
 }
 

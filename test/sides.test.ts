@@ -4,6 +4,8 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { World } from '../src/sim.ts';
 import { AIPilot } from '../src/ai.ts';
+import { bombsUs } from '../src/ai/projectile.ts';
+import { beingSought } from '../src/ai/threats.ts';
 import { hashWorld, loadWorld, saveWorld } from '../src/netstate.ts';
 import { collideWalls } from '../src/sim/fields.ts';
 import { shootDown, spawnProjectile } from '../src/sim/projectiles.ts';
@@ -148,11 +150,11 @@ test('a pilot is not wary of an ally\'s drones, or of its homing shots crossing 
     w.projectiles = [];
     w.ships[2].angle = radians(w.arena.bearing(s, w.ships[2])); // facing away, so that its guns are no reason to hold the bomb
     Object.assign(drone, { x: s.x + 100, y: s.y });
-    assert.equal(pilot.beingSought(), !allied, 'drones');
+    assert.equal(beingSought(pilot), !allied, 'drones');
     w.drones = [];
     const missile = ability(byId('talon_interceptor'), 'secondary', 'projectile');
     spawnProjectile(w, other, { x: s.x + 300, y: s.y + 300, angle: radians(0), ab: missile });
-    assert.equal(pilot.bombsUs(ability(s.cfg, 'secondary', 'projectile'), w.ships[2]), !allied, 'shots');
+    assert.equal(bombsUs(pilot, ability(s.cfg, 'secondary', 'projectile'), w.ships[2]), !allied, 'shots');
   }
 });
 

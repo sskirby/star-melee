@@ -119,6 +119,29 @@
    "minimum": 1,
    "maximum": 3
   },
+  "enemyWing": {
+   "type": "object",
+   "properties": {
+    "two": {
+     "type": "number",
+     "minimum": 0,
+     "maximum": 1
+    },
+    "three": {
+     "type": "number",
+     "minimum": 0,
+     "maximum": 1
+    }
+   },
+   "required": [
+    "two",
+    "three"
+   ],
+   "additionalProperties": false,
+   "patternProperties": {
+    "^_": {}
+   }
+  },
   "countdown": {
    "$ref": "#/definitions/NonNegative"
   },
@@ -322,6 +345,9 @@
   "tugs": {
    "$ref": "#/definitions/TugConfig"
   },
+  "wards": {
+   "$ref": "#/definitions/WardConfig"
+  },
   "ambushes": {
    "$ref": "#/definitions/AmbushConfig"
   },
@@ -334,6 +360,12 @@
     "wins": {
      "type": "integer",
      "minimum": 1
+    },
+    "ranks": {
+     "type": "array",
+     "items": {
+      "$ref": "#/definitions/Count"
+     }
     },
     "choices": {
      "type": "integer",
@@ -357,6 +389,7 @@
    },
    "required": [
     "wins",
+    "ranks",
     "choices",
     "names",
     "perks"
@@ -450,6 +483,7 @@
   "ark",
   "start",
   "wing",
+  "enemyWing",
   "countdown",
   "retreat",
   "alarm",
@@ -465,6 +499,7 @@
   "mines",
   "convoys",
   "tugs",
+  "wards",
   "ambushes",
   "help",
   "aces",
@@ -843,6 +878,13 @@
     "rare": {
      "type": "boolean"
     },
+    "after": {
+     "type": "array",
+     "items": {
+      "type": "string"
+     },
+     "minItems": 1
+    },
     "adds": {
      "type": "object",
      "properties": {
@@ -863,12 +905,26 @@
       },
       "metal": {
        "$ref": "#/definitions/Count"
+      },
+      "wing": {
+       "$ref": "#/definitions/Count"
+      },
+      "calls": {
+       "$ref": "#/definitions/Count"
       }
      },
      "additionalProperties": false,
      "patternProperties": {
       "^_": {}
      }
+    },
+    "help": {
+     "type": "string",
+     "enum": [
+      "crate",
+      "volley",
+      "reserve"
+     ]
     },
     "alarm": {
      "type": "number",
@@ -882,6 +938,11 @@
      "$ref": "#/definitions/Count"
     },
     "saves": {
+     "type": "number",
+     "minimum": 0,
+     "maximum": 1
+    },
+    "pods": {
      "type": "number",
      "minimum": 0,
      "maximum": 1
@@ -1118,6 +1179,113 @@
    "patternProperties": {
     "^_": {}
    }
+  },
+  "WardConfig": {
+   "type": "object",
+   "properties": {
+    "ship": {
+     "$ref": "#/definitions/ShipId"
+    },
+    "radius": {
+     "$ref": "#/definitions/Positive"
+    },
+    "hp": {
+     "$ref": "#/definitions/Positive"
+    },
+    "height": {
+     "$ref": "#/definitions/NonNegative"
+    },
+    "damagePerRadius": {
+     "$ref": "#/definitions/NonNegative"
+    },
+    "rocks": {
+     "type": "object",
+     "properties": {
+      "first": {
+       "$ref": "#/definitions/NonNegative"
+      },
+      "every": {
+       "$ref": "#/definitions/PositiveEnds"
+      },
+      "away": {
+       "$ref": "#/definitions/Positive"
+      },
+      "speed": {
+       "$ref": "#/definitions/NonNegativeRange"
+      },
+      "radius": {
+       "$ref": "#/definitions/NonNegativeRange"
+      },
+      "boulders": {
+       "type": "object",
+       "properties": {
+        "share": {
+         "$ref": "#/definitions/NonNegative",
+         "maximum": 1
+        },
+        "radius": {
+         "$ref": "#/definitions/PositiveRange"
+        }
+       },
+       "required": [
+        "share",
+        "radius"
+       ],
+       "additionalProperties": false,
+       "patternProperties": {
+        "^_": {}
+       }
+      }
+     },
+     "required": [
+      "first",
+      "every",
+      "away",
+      "speed",
+      "radius",
+      "boulders"
+     ],
+     "additionalProperties": false,
+     "patternProperties": {
+      "^_": {}
+     }
+    },
+    "color": {
+     "$ref": "#/definitions/Color"
+    }
+   },
+   "required": [
+    "ship",
+    "radius",
+    "hp",
+    "height",
+    "damagePerRadius",
+    "rocks",
+    "color"
+   ],
+   "additionalProperties": false,
+   "description": "A ship to protect until its jump drive is ready, and the rocks that are on their way to it (src/sim/ward.ts).",
+   "patternProperties": {
+    "^_": {}
+   }
+  },
+  "PositiveEnds": {
+   "type": "array",
+   "items": {
+    "$ref": "#/definitions/Positive"
+   },
+   "minItems": 2,
+   "maxItems": 2,
+   "description": "[at the one end, at the other]: either may be the greater."
+  },
+  "PositiveRange": {
+   "type": "array",
+   "items": {
+    "$ref": "#/definitions/Positive"
+   },
+   "minItems": 2,
+   "maxItems": 2,
+   "description": "[min, max]"
   },
   "AmbushConfig": {
    "type": "object",
@@ -1567,7 +1735,7 @@
      "maximum": 1
     },
     "ships": {
-     "$ref": "#/definitions/CountRange",
+     "$ref": "#/definitions/CountEnds",
      "description": "How many there are: near where the ark starts, and near the flagship."
     },
     "score": {
@@ -1640,6 +1808,9 @@
       "^_": {}
      }
     },
+    "ward": {
+     "type": "boolean"
+    },
     "setting": {
      "type": "object",
      "properties": {
@@ -1674,6 +1845,15 @@
     "^_": {}
    }
   },
+  "CountEnds": {
+   "type": "array",
+   "items": {
+    "$ref": "#/definitions/Count"
+   },
+   "minItems": 2,
+   "maxItems": 2,
+   "description": "[at the one end, at the other]: either may be the greater."
+  },
   "Skill": {
    "type": "string",
    "enum": [
@@ -1706,12 +1886,7 @@
        "maximum": 1
       },
       "radius": {
-       "type": "array",
-       "items": {
-        "$ref": "#/definitions/Positive"
-       },
-       "minItems": 2,
-       "maxItems": 2,
+       "$ref": "#/definitions/PositiveRange",
        "description": "How big one is, at random in this range."
       }
      },
@@ -2229,6 +2404,7 @@
     "gate",
     "shipyard",
     "listeningPost",
+    "relay",
     "refugees",
     "nest",
     "market",
@@ -2252,6 +2428,10 @@
     "uncovers": {
      "$ref": "#/definitions/Count",
      "description": "Hexes around the place."
+    },
+    "calms": {
+     "$ref": "#/definitions/Positive",
+     "description": "How much the alarm falls."
     },
     "tells": {
      "$ref": "#/definitions/Count",
@@ -2328,7 +2508,7 @@
      "maximum": 1
     },
     "ships": {
-     "$ref": "#/definitions/CountRange",
+     "$ref": "#/definitions/CountEnds",
      "description": "How many there are: near where the ark starts, and near the flagship."
     },
     "score": {
@@ -2400,6 +2580,9 @@
      "patternProperties": {
       "^_": {}
      }
+    },
+    "ward": {
+     "type": "boolean"
     },
     "setting": {
      "type": "object",

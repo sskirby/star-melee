@@ -518,13 +518,15 @@ The rules of the fight and how the arena looks. Units: distance in arena units, 
 | `ai.minimumAimToleranceDegrees.dive` | A damaging blink. |
 | `ai.skillLevels` | The Skill switch on the menu, one for each computer player: what Easy and Hard do to the settings above. Normal is those settings as they are. |
 | `ai.skillLevels.easy` | The easy pilot: it thinks less often, aims worse and spares its energy. |
-| `ai.skillLevels.hard` | The hard pilot: it thinks more often and aims better. |
+| `ai.skillLevels.hard` | The hard pilot: it thinks more often, aims better and leads its target exactly. |
 | `ai.skillLevels.easy.reactionTimeMultiplier` | ai.reactionTime is multiplied by this. Well above 1, a ship that turns fast swings past its target and wobbles. |
 | `ai.skillLevels.easy.aimErrorMultiplier` | ai.aimErrorDegrees is multiplied by this. |
-| `ai.skillLevels.easy.energyShare` | The share of the energy its battery takes in that it lets itself use, from 0 to 1. Below 1 it attacks in bursts and holds its fire in between, and meanwhile doesn't shield or dodge shots, though it still uses abilities that get it clear of the central body, its hazards and asteroids. It never makes up for more than half a battery, so a beam that takes the whole battery goes over the share. This weakens every ship; the other two do little to ships with homing shots or drones. |
+| `ai.skillLevels.easy.energyShare` | The share of the energy its battery takes in that it lets itself use, from 0 to 1. Below 1 it attacks in bursts and holds its fire in between, and meanwhile doesn't shield or dodge shots, though it still uses abilities that get it clear of the central body, its hazards and asteroids. It never makes up for more than half a battery, so a beam that takes the whole battery goes over the share. This weakens every ship; slower and worse aim do little to ships with homing shots or drones. |
+| `ai.skillLevels.easy.leadsExactly` | true: it aims each gun at where its shot and the target will meet, if both fly straight on (homing shots aside), and turns to a second gun that reaches the target when its main gun doesn't. false: it goes by how long a shot takes to where the target is now, which falls short of one that flies away, and fires most second guns by the aim of the first. |
 | `ai.skillLevels.hard.reactionTimeMultiplier` | ai.reactionTime is multiplied by this. Well above 1, a ship that turns fast swings past its target and wobbles. |
 | `ai.skillLevels.hard.aimErrorMultiplier` | ai.aimErrorDegrees is multiplied by this. |
-| `ai.skillLevels.hard.energyShare` | The share of the energy its battery takes in that it lets itself use, from 0 to 1. Below 1 it attacks in bursts and holds its fire in between, and meanwhile doesn't shield or dodge shots, though it still uses abilities that get it clear of the central body, its hazards and asteroids. It never makes up for more than half a battery, so a beam that takes the whole battery goes over the share. This weakens every ship; the other two do little to ships with homing shots or drones. |
+| `ai.skillLevels.hard.energyShare` | The share of the energy its battery takes in that it lets itself use, from 0 to 1. Below 1 it attacks in bursts and holds its fire in between, and meanwhile doesn't shield or dodge shots, though it still uses abilities that get it clear of the central body, its hazards and asteroids. It never makes up for more than half a battery, so a beam that takes the whole battery goes over the share. This weakens every ship; slower and worse aim do little to ships with homing shots or drones. |
+| `ai.skillLevels.hard.leadsExactly` | true: it aims each gun at where its shot and the target will meet, if both fly straight on (homing shots aside), and turns to a second gun that reaches the target when its main gun doesn't. false: it goes by how long a shot takes to where the target is now, which falls short of one that flies away, and fires most second guns by the aim of the first. |
 | `render` | How the arena is drawn: camera, sky, glow and effects. Looks only, but for `camera`. |
 | `render.cameraFov` | The camera's field of view, in degrees (smaller is flatter, more like a map). |
 | `render.starCount` | Background stars. |
@@ -745,7 +747,10 @@ The campaign: an ark ship explores a map of hexes turn by turn, takes places fro
 | `start.metal` | Metal, which builds ships. |
 | `start.crew` | People aboard the ark, who crew new ships and take the place of those lost. |
 | `start.ships` | The ships of the fleet. Their blueprints are known too, so more of them can be built. |
-| `wing` | The most ships of each side that fight at the same time. The others wait in reserve. |
+| `wing` | How many of your ships fight at the same time, before the ark has more launch bays (refits[].adds.wing). The others wait in reserve. With two players there are always at least two, and never more than three. |
+| `enemyWing` | How many ships the enemies have in a battle at a time: one near the left edge of the map, and more further to the right. The flagship always has three. |
+| `enemyWing.two` | How far across the map (0 is the left edge, 1 the right) they begin to have two. |
+| `enemyWing.three` | How far across the map they begin to have three. |
 | `retreat` | Leaving a battle, once in each: a gate opens some way off, and the ships that reach it get away. The reserve stays at home, and the ark falls back. Not in a duel with a captain (`joins`) or a trial (`lends`). |
 | `retreat.away` | How far from the ark's first ship the gate is. |
 | `retreat.openSeconds` | How long it takes to open. Then it stands open until the battle is over. |
@@ -821,6 +826,7 @@ The campaign: an ark ship explores a map of hexes turn by turn, takes places fro
 | `refits[].description` | What the player reads about it. |
 | `refits[].metal` | The metal it costs. |
 | `refits[].rare` | It isn't for sale until the ark has found the plans of it, or it is found whole (places[].options[].gives). |
+| `refits[].after` | It is only for sale once the ark has one of these others (their `id`). |
 | `refits[].adds` | What the ark has more of from then on, as in `ark` and `probes`. |
 | `refits[].adds.moves` | Hexes that it goes in a turn. |
 | `refits[].adds.sight` | Hexes around it that it uncovers. |
@@ -828,10 +834,14 @@ The campaign: an ark ship explores a map of hexes turn by turn, takes places fro
 | `refits[].adds.docks` | Docks. |
 | `refits[].adds.probes` | Probes that it carries. |
 | `refits[].adds.metal` | Metal that comes in every turn. |
+| `refits[].adds.wing` | Ships that fight at the same time (wing), up to three. |
+| `refits[].adds.calls` | Times that you can call the ark in a battle, on top of the first. |
+| `refits[].help` | What the ark can do in a battle from then on, when you call it (help): "crate", "volley" or "reserve", the next ship of the reserve early. |
 | `refits[].alarm` | Multiplies how much the alarm rises by itself every turn. |
 | `refits[].unseen` | The Dominion's ships see the ark from this many hexes less, but always from beside it (patrols.sight). |
 | `refits[].soonerAces` | How many wins less a ship needs to be an ace, but always one. |
 | `refits[].saves` | The part of the crew lost in a battle that comes back to the ark (0.5 is half). |
+| `refits[].pods` | How likely an ace whose ship is lost is to get home (0.5 is every other time). They keep their name, wins and perks, and take over a ship without an ace. |
 | `platforms` | Armed platforms that circle a world and fight for the guards of the Dominion (places[].options[].guards.platforms). They aim for a while, along a line that all can see, and then fire a heavy beam. A battle is won without beating them. |
 | `platforms.radius` | How big one is. |
 | `platforms.hp` | How much damage it takes. |
@@ -876,11 +886,27 @@ The campaign: an ark ship explores a map of hexes turn by turn, takes places fro
 | `tugs.fallsFrom` | As `height`, for a wreck that falls (50 or more, or it burns up at once). |
 | `tugs.drag` | How much of its speed a wreck that falls loses each second, while nobody tows it (0 to 1). The more, the sooner it is down. |
 | `tugs.color` | Colour of its lights and of the arrow to it. |
+| `wards` | A ship to protect until its jump drive is ready (quests.list[].steps[].fight.guards.ward), and the rocks that are on their way to it. |
+| `wards.ship` | The ship (id) that it looks like. It doesn't fly, and has no weapons. |
+| `wards.radius` | How big it is. |
+| `wards.hp` | How much damage it takes. Only rocks hurt it. |
+| `wards.height` | How far from the surface of the central body it is. |
+| `wards.damagePerRadius` | How much damage a rock does to it, for each unit of the rock's radius. The rock breaks up. |
+| `wards.rocks` | The rocks that are sent at it, one after another, besides those that are there anyway. None comes while there are 500 in all. |
+| `wards.rocks.first` | After how many seconds the first one comes in. |
+| `wards.rocks.every` | [at the start, near the end] how many seconds there are between them. |
+| `wards.rocks.away` | How far from it they come in. The further, the longer the warning. |
+| `wards.rocks.speed` | [min, max] how fast they are. |
+| `wards.rocks.radius` | [min, max] how big they are. |
+| `wards.rocks.boulders` | Some of them are boulders. |
+| `wards.rocks.boulders.share` | The share of them that are: 0.1 is one in ten. |
+| `wards.rocks.boulders.radius` | [min, max] how big a boulder is. |
+| `wards.color` | Colour of its ring, its bar and the arrow to it. |
 | `ambushes` | How ships that lie in wait come in (places[].options[].guards.ambush, terrain[].battle.ambush). |
 | `ambushes.after` | After how many seconds they come. |
 | `ambushes.warning` | How many of those their gates are open for everyone to see before that. |
 | `ambushes.away` | How far from the ark's first ship the gates are, at least. |
-| `help` | What the ark can do for your ships, once in each battle: a repair crate, a volley, or the next ship of the reserve early. |
+| `help` | What the ark can do for your ships when you call it in a battle, once it has the parts for that (refits[].help). |
 | `help.crate` | A crate that appears by your ship. Whoever touches it first has it. |
 | `help.crate.name` | What it is called. |
 | `help.crate.crewShare` | How much crew it gives, as a share of a full crew. |
@@ -898,6 +924,7 @@ The campaign: an ark ship explores a map of hexes turn by turn, takes places fro
 | `help.volley.color` | Their colour. |
 | `aces` | Ships of the fleet that have won battles, and get a name and a perk of their own for it. |
 | `aces.wins` | How many battles a ship has to win, and to come home from. |
+| `aces.ranks` | At how many wins an ace gets another perk, in order. |
 | `aces.choices` | How many perks there are to choose from. |
 | `aces.names` | The names that they get. |
 | `aces.perks` | The gauntlet's upgrades that can be a perk: the `id` of each (gauntlet.json upgrades[]). One that isn't there is never offered. A perk comes on top of what the ship's blueprint has, beyond an upgrade's `limit` too. |
@@ -953,6 +980,7 @@ The campaign: an ark ship explores a map of hexes turn by turn, takes places fro
 | `quests.list[].steps[].fight.guards.ambush` | They lie in wait: they come in after a while, through gates on both sides of the ark's ships (`ambushes`). Not with `holdOut`, a convoy or `tug`. |
 | `quests.list[].steps[].fight.guards.tug` | The battle is about a wreck (`tugs`): a ship hooks it on a line and tows it to a gate. Not with `holdOut` or a convoy. |
 | `quests.list[].steps[].fight.guards.tug.falls` | The wreck comes down on the central body, and only the player is after it: beating the guards doesn't end the battle. Otherwise each side has a gate, and the wreck is whose gate it goes through. Beating the others wins too. |
+| `quests.list[].steps[].fight.guards.ward` | There is a ship to protect (`wards`): rocks are on their way to it, and the battle is lost if it is. Needs `holdOut` with `toTheEnd`, which says how long. There may be no guards at all. |
 | `quests.list[].steps[].fight.guards.setting` | What is special about the arena. |
 | `quests.list[].steps[].fight.guards.setting.shower` | The rocks fly in from outside, all one way. |
 | `quests.list[].steps[].fight.guards.setting.asteroids` | How many times as many rocks there are. |
@@ -1038,13 +1066,13 @@ The campaign: an ark ship explores a map of hexes turn by turn, takes places fro
 | `flagship.multiply.*` | Multiplies this stat of the flagship. |
 | `flagship.escorts` | The ships that fly with it. |
 | `flagship.escorts.chance` | How likely it is that they are there at all (0 to 1). Always, if left out. |
-| `flagship.escorts.ships` | [least, most] ships. |
+| `flagship.escorts.ships` | How many ships: a random number between these two. |
 | `flagship.escorts.score` | [min, max] balance score of each. |
 | `flagship.escorts.skill` | How well computers fly them, and the flagship: "easy", "normal" or "hard". |
 | `flagship.escorts.hazards` | How many hazards the last battle has: "low", "normal" or "high". |
 | `places` | The kinds of places on the map. |
 | `places[].id` | A name for the game to tell it by: every kind needs its own. |
-| `places[].look` | How it looks on the map: "planet", "mine", "derelict", "wrecks", "station", "call", "patrol", "convoy", "gate", "shipyard", "listeningPost", "refugees", "nest", "market", "rival" or "vault". |
+| `places[].look` | How it looks on the map: "planet", "mine", "derelict", "wrecks", "station", "call", "patrol", "convoy", "gate", "shipyard", "listeningPost", "relay", "refugees", "nest", "market", "rival" or "vault". |
 | `places[].planet` | Which kind of planet it is, if it looks like one: a `type` of game.json variety.centralBodyTypes. Any, if left out. |
 | `places[].names` | Names for these places. Each is used once, until all have been. |
 | `places[].fromAfar` | What the player reads about it until the ark has been there. What it gives is not told before that either. A general line, if left out. |
@@ -1094,6 +1122,7 @@ The campaign: an ark ship explores a map of hexes turn by turn, takes places fro
 | `places[].options[].gives.improvements` | Improvements for a blueprint. For each the player picks one of a few, and the blueprint that gets it. |
 | `places[].options[].gives.rareImprovements` | The same, but signatures of ships that the ark can build, as far as there are any left to get, and then rare ones (blueprints.rare). |
 | `places[].options[].uncovers` | Everything within this many hexes of the place is uncovered. |
+| `places[].options[].calms` | The alarm falls by this much, but not below 0. It doesn't bring the flagship back home. |
 | `places[].options[].tells` | So many of the nearest places that the player hasn't seen are uncovered. |
 | `places[].options[].trades` | Give a ship of the fleet, whichever the player picks, for that of the captain there (`guards.joins` of another option). |
 | `places[].options[].slows` | The ark is slow for some turns after it. |

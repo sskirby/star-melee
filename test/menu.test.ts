@@ -4,6 +4,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { readdirSync, readFileSync } from 'node:fs';
 import { openGame, words, type BareGame } from './bare-game.ts';
+import { ARENA_PILOTS } from '../src/arena-results.ts';
 import type { NetLink } from '../src/net.ts';
 
 /** Play online with someone who never says a word: enough to see this side's screens. */
@@ -237,6 +238,15 @@ test('by touch the menu says how to pick a ship wherever there is one to pick', 
   assert.deepEqual([hint(), hidden()], [PICK, false], 'gauntlet for two');
   game.setMode('campaign');
   assert.equal(hidden(), true, 'nothing to tap');
+});
+
+test('the menu says which AI model leads the pilot arena, with a link there, but not online', async () => {
+  const p = await openGame(), link = () => p.all('id="arena-link"');
+  assert.match(link()[0], /href="arena.html"/);
+  const best = Math.max(...ARENA_PILOTS.filter((x) => x.maker).map((x) => x.rating)), { name } = ARENA_PILOTS.find((x) => x.maker && x.rating === best)!;
+  assert.equal(words(link()[0]), `AI pilot arena ${name} leads the ${ARENA_PILOTS.filter((x) => x.maker).length} AI models`);
+  goOnline(p);
+  assert.deepEqual(link(), [], 'it would leave the game');
 });
 
 /** Which players are human, and whether player 2 is a target. */

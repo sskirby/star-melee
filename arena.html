@@ -1,0 +1,35 @@
+<!DOCTYPE html>
+<html lang="en" class="reading">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Star Melee: AI pilot arena</title>
+  <meta name="description" content="AI models wrote programs that fly spaceships. Watch them fight each other, and see who is best.">
+  <link rel="icon" href="icon.svg?v=3" type="image/svg+xml">
+  <link rel="icon" href="icon-32.png?v=3" type="image/png" sizes="32x32">
+  <link rel="apple-touch-icon" href="icon-180.png?v=3">
+  <meta name="theme-color" content="#000000">
+  <link rel="stylesheet" href="styles.css">
+  <noscript><style>#loading-wait { display: none }</style></noscript>
+  <script>
+    // The page's own code did not arrive, so nothing in it can say so. (As in index.html.)
+    addEventListener('error', (e) => {
+      const wait = document.getElementById('loading-wait');
+      if (!wait || !(e.target instanceof HTMLScriptElement)) return;
+      wait.hidden = true;
+      document.getElementById('loading-failed').hidden = false;
+    }, true);
+  </script>
+</head>
+<body>
+  <div id="arena">
+    <p id="loading-wait" class="p-6">Loading...</p>
+    <noscript><p class="px-6">This page needs JavaScript. Turn it on for this site, then reload the page.</p></noscript>
+    <div id="loading-failed" class="p-6" role="alert" hidden>
+      <p class="mb-3.5">The page could not be downloaded. Check your internet connection, then reload.</p>
+      <button onclick="location.reload()">Reload</button>
+    </div>
+  </div>
+  <script type="module" src="src/arena-page.tsx"></script>
+</body>
+</html>

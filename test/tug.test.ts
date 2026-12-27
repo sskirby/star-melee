@@ -19,7 +19,7 @@ import type { GameConfig, ShipConfig } from '../src/types.ts';
 import { byId, calm, run, weightless } from './arena.ts';
 import { openGame } from './bare-game.ts';
 import { flyBattle, worldOf } from './campaign-player.ts';
-import { readJson } from './helpers.ts';
+import { readJson, wellEquipped } from './helpers.ts';
 
 const { campaign, ships, game } = await loadConfig(readJson), spec = campaign.tugs, kind = campaign.places.find((p) => p.id === 'tug')!;
 const A = byId('iron_swarm'), B = byId('chrome_raider'), SIDES = [0, 0, 1, 1], GO = { thrust: true };
@@ -377,9 +377,10 @@ const TOW_JOB = (c: Campaign) => ({ id: 'tow-job', step: 1, at: { ...c.state.ark
 
 /** An ark at the wreck, with three ships. */
 function atWreck(rules = campaign) {
-  const c = Campaign.start(rules, ships, 3), y = c.state.places.find((p) => p.kind === 'tug')!;
+  const c = wellEquipped(Campaign.start(rules, ships, 3)), y = c.state.places.find((p) => p.kind === 'tug')!;
   c.state.terrain = [];
   c.state.ark = { row: y.row, col: y.col };
+  c.uncover(y);
   return { c, y };
 }
 
