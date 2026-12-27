@@ -309,7 +309,7 @@ export class CampaignMode extends GameMode {
     else this.onMap(a.run);
   }
 
-  /** On the campaign's map: either player's keys move the cursor, Space does the first thing there is to do there, and Enter ends the turn: apart, so that nobody ends one by mistake. While the ark could still do something where it is, Enter has to be held. */
+  /** On the campaign's map: either player's keys move the cursor, Space does the first thing there is to do there, and Enter ends the turn: apart, so that nobody ends one by mistake. While the ark could still move, or do something where it is, Enter has to be held. */
   choosingKeys(): void {
     const { game } = this, { keys } = game, campaign = this.run!;
     const act = keys.consumeForScreen('Space'), end = keys.consumeEnter(); // first, as in Game.pauseKeys

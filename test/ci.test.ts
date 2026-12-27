@@ -40,14 +40,14 @@ const UNIT_MACHINE = /^ +- \{ os: (\S+), run: (.+?) \}$/gm;
 /** What the machines with this system run. */
 const unitRuns = (system: string) => [...workflow.matchAll(UNIT_MACHINE)].filter(([, os]) => os === system).map(([, , run]) => run);
 
-test('CI has one x64 machine for each part of the unit tests', () => {
-  const runs = unitRuns('ubuntu-latest');
+test('CI has one ARM machine for each part of the unit tests', () => {
+  const runs = unitRuns('ubuntu-24.04-arm');
   assert.ok(runs.length > 1);
   assert.deepEqual(runs, runs.map((_, i) => `node tools/unit-part.ts ${i + 1} ${runs.length}`));
 });
 
-test('the tests that show whether fights are the same on every processor run on ARM too', () => {
-  assert.deepEqual(unitRuns('ubuntu-24.04-arm'), ['npm test -- test/ci.test.ts test/replays.test.ts test/trig.test.ts']);
+test('the tests that show whether fights are the same on every processor run on x64 too', () => {
+  assert.deepEqual(unitRuns('ubuntu-latest'), ['npm test -- test/ci.test.ts test/replays.test.ts test/trig.test.ts']);
 });
 
 test('each machine of the unit tests runs its own', () => assert.ok(workflow.includes('        run: ${{ matrix.run }}\n')));

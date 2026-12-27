@@ -189,7 +189,7 @@ page, no server access needed (so it also works on the GitHub Pages copy).
   edits not saved yet (blue) and removed lines (red); hover a marker to see the default, and click its ↺ to put just that change back.
   A ruler on the right shows every change in the file; click a mark to jump to it.
 - **Copy ship** (on a ship's page) adds a new ship based on that one.
-- **Restore default** undoes your changes to one file; **Reset all tweaks** undoes all of them.
+- **Restore default** undoes your changes to one file; **Reset all tweaks**, held for a second, undoes all of them.
 - **Export tweaks** downloads them as one JSON file; **Import tweaks** replaces yours with such a file.
 - Online, the host's config wins: when you join a game, the host's tweaks are sent
   to you and you play with them until you leave (your own saved tweaks are not
@@ -421,7 +421,7 @@ Five of them have a faction behind them, one for each faction. You get three of 
 first turn. It trusts you a step already, so the ship that others give you to begin with doesn't come on top. The other factions take more trust for each step. You unlock such a start by all three steps of trust with that faction in one campaign.
 
 - **The map** is dark where the ark hasn't been. A **?** is a signal: something is there. Click a hex, or move over the map with your flying keys, to read what
-  is known of it: who guards a place you can see from afar, what it gives only once the ark has been there. Space or the big button does what can be done there, and Enter ends the turn: while the ark could still do something where it is, only holding Enter or the End turn button does. The ark goes a few hexes a turn and works at one place a turn.
+  is known of it: who guards a place you can see from afar, what it gives only once the ark has been there. Space or the big button does what can be done there, and Enter ends the turn: while the ark could still move, or do something where it is, only holding Enter or the End turn button does. The ark goes a few hexes a turn and works at one place a turn.
 - **Terrain** lies between the places. The ark swings past a star for more hexes, comes out of another black hole than it went in, feels its way through asteroid belts, and hides from the Dominion in
   nebulas and in the ion storm that drifts across the map. Lie low in a nebula for a whole turn and the alarm falls. Battles there have flares, jets, more rocks or less energy. The Dominion's patrols go in at one gate and
   come out at the other, until you capture one: then the ark does. A **probe** uncovers a straight line of hexes until it hits something, and the ark builds a new one every few turns.
