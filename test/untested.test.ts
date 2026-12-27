@@ -110,6 +110,11 @@ test('a test that fails before anything is broken is found in what Stryker says'
   assert.deepEqual(failingIn(log, ['test/ai.test.ts', 'test/pr.test.ts']), ['test/pr.test.ts']);
 });
 
+test('a test file that breaks off is found in what Stryker says, not one that its error mentions', () => {
+  const log = 'ERROR One or more tests resulted in an error:\n\tError running file "test/pr.test.ts". Tap process exited with code 1.\n at test/ai.test.ts';
+  assert.deepEqual(failingIn(log, ['test/ai.test.ts', 'test/pr.test.ts']), ['test/pr.test.ts']);
+});
+
 test('a test that was run alone is the one that fails, though its name is not said', () => {
   assert.deepEqual(failingIn('ERROR One or more tests failed in the initial test run:\n\tAll tests', ['test/pr.test.ts']), ['test/pr.test.ts']);
 });

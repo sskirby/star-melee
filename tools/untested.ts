@@ -228,8 +228,8 @@ async function breakAll(places: string[], tests: string[], deadline: number, ask
 
 /** The tests that Stryker's log says fail before anything is broken. (It stops at the first.) */
 export function failingIn(log: string, tests: string[]): string[] {
-  const from = log.indexOf('failed in the initial test run');
-  return from < 0 ? [] : tests.length === 1 ? tests : tests.filter((test) => log.includes(test, from));
+  if (!['One or more tests failed in the initial test run', 'One or more tests resulted in an error', 'Initial test run timed out'].some((what) => log.includes(what))) return [];
+  return tests.length === 1 ? tests : tests.filter((test) => log.includes(`\n\t${test}\n`) || log.includes(`Error running file "${test}"`));
 }
 
 /** Let one round of tests after another try what is still unnoticed. `breakThem` is `breakAll`, for these places and tests. */
