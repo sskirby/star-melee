@@ -23,6 +23,11 @@ test('a minefield has as many mines as the config says', () => {
   assert.ok(counts(withField(calm, { share: 1, count: 5 }), 20).includes(5));
 });
 
+test('few mines are missing where ships start and rocks are, and there are never too many', () => {
+  const all = counts(withField(oneBody(config), { share: 1 }), 40);
+  assert.ok(all.every((n) => n <= shipped.count && n >= shipped.count / 2), all.join());
+});
+
 test('its mines are what the config says', () => {
   const [m] = new World(withField(oneBody(config), { share: 1, damage: 7, trigger: 50 as Positive }), pair, { seed: 1 }).mines;
   assert.deepEqual([m.spec.damage, m.spec.trigger], [7, 50]);
