@@ -475,6 +475,11 @@ for (const key of ['Digit1', 'Digit2', 'Digit3']) {
   });
 }
 
+test('7 to 9 pick what the ark does if players fly with one of 1 to 3 and one of 4 to 6', async () => {
+  const keys = await helpKeysWith((one, two) => ({ players: [{ ...one, primary: 'Digit1' }, { ...two, primary: 'Digit5' }] }));
+  assert.deepEqual(keys, ['Digit7', 'Digit8', 'Digit9']);
+});
+
 test('what the ark does has whichever digits are free if no three together are', async () => {
   const keys = await helpKeysWith((one, two) => ({ players: [{ ...one, primary: 'Digit1' }, { ...two, primary: 'Digit5' }], mute: 'Digit9' }));
   assert.deepEqual(keys, ['Digit2', 'Digit3', 'Digit4']);

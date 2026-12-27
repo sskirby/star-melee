@@ -123,11 +123,23 @@ test('a layout leaves the keys of a mod\'s third player alone', () => {
   assert.deepEqual(controlsFor({ keyLayout: 'apart', customKeys: null }, { ...controls, players: [one, two, third] }).players[2], third);
 });
 
+test('a layout moves no shortcut onto a key that a mod\'s third player flies with', () => {
+  const third = { thrust: 'KeyY', left: 'F2', right: 'F3', primary: 'F4', secondary: 'F6' };
+  assert.equal(controlsFor({ keyLayout: 'apart', customKeys: null }, { ...controls, players: [one, two, third] }).mode, controls.mode);
+});
+
+test('far apart, the menu and the result screen go by the moved shortcuts', async () => {
+  const { game } = await farApart();
+  assert.deepEqual([game.modeKey, game.replayKey], ['KeyY', 'KeyV']);
+});
+
+/** The keys that How to play draws a box around. */
+const boxed = (p: BareGame): string[] => [...p.html('id="how-to-play"').matchAll(/<b class="[^"]*border[^"]*">([^<]+)</g)].map(([, name]) => name);
+
 test('How to play puts a box around a key that is a sign, so that / is told from the line between two keys', async () => {
   const p = await farApart();
   p.game.openSidePage('howToPlay');
-  const table = p.html('id="how-to-play"');
-  for (const sign of [',', '/']) assert.ok(new RegExp(`<b class="[^"]*border[^"]*">${sign}</b>`).test(table), sign);
+  assert.deepEqual(boxed(p), [',', '/']);
 });
 
 test('a key pressed while the page waits for one is the new key, and does nothing else', async () => {

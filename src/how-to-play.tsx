@@ -117,7 +117,7 @@ function KeysHelp({ g }: { g: Game }) {
         <tbody>
           {players.map((k, i) => (
             <tr key={i} className="font-bold" style={playerColor(colors[i])}>
-              <th className="text-(--pc)">Player {i + 1}</th><td><Key code={k.left} /> / <Key code={k.right} /></td><td>{keyLabel(k.thrust)}</td><td>{keyLabel(k.primary)}</td><td>{keyLabel(k.secondary)}</td>
+              <th className="text-(--pc)">Player {i + 1}</th><td><Key code={k.left} /> / <Key code={k.right} /></td><td><Key code={k.thrust} /></td><td><Key code={k.primary} /></td><td><Key code={k.secondary} /></td>
             </tr>))}
         </tbody>
       </table>
