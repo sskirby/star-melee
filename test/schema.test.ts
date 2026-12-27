@@ -447,6 +447,9 @@ for (const [what, tweak, says] of [
   says('a second start of the same id, with a refit that there is not and an ace without a ship', { starts: [wing, { ...wing, ships: [], ace: true, refits: ['nothing'] }] },
     `starts[1].id is "${wing.id}", which another start has, so this one is left out`, 'starts[1].refits[0] is "nothing", which is not the id of one of the refits', 'starts[1].ace needs a ship in ships');
   says('a start called "first", with a ship that is not in the list', { starts: [{ ...wing, id: 'first', ships: ['raft'] }] }, 'starts[0].id is "first", which another start has, so this one is left out', 'starts[0].ships[0] is "raft", which is not a ship in the ship list');
+  says('a start with a faction that there is not', { starts: [{ ...wing, patron: 'nobody' }] }, 'starts[0].patron is "nobody", which is not the id of one of factions.list, so this start is left out');
+  says('nothing about the faction of a start in a campaign without factions', { starts: [{ ...wing, patron: 'alliance' }], factions: { ...campaign.factions, list: [] } });
+  says('a start unlocked by trust that does not say whose', { starts: [{ ...wing, unlock: { by: 'trust', count: 3, text: 'Be trusted' } }] }, 'starts[0].unlock.by is "trust", which needs a patron to say whose');
   says('escorts\' scores the wrong way round', { flagship: { escorts: { score: [9, 8] } } }, 'flagship.escorts.score[0] (9) must not be more than flagship.escorts.score[1] (8)');
   says('a great ship that is not in the list', { sizes: { great: { dominion: ['raft'] } } }, 'sizes.great.dominion[0] is "raft", which is not a ship in the ship list');
   says('ships of the start, the Dominion and the flagship that are not in the list', { dominion: ['nobody'], start: { ships: ['somebody'] }, flagship: { ship: 'ghost' } },

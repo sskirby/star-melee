@@ -742,16 +742,22 @@ test('the computer pilot closes in on a distant enemy, and stops burning once ne
   assert.equal(steering(both(enemyAt(700), rushingIn)).thrust, false, 'fast enough');
 });
 
-test('the computer Ravager Hulk, whose gun points backwards, flies nose first at a distant enemy and turns its tail to a near one', () => {
-  const keys = (...setup: Setup[]) => { const { left, right, thrust } = steering(both(...setup), 'ravager_hulk'); return { turns: left || right, thrust }; };
-  assert.deepEqual(keys(enemyAt(700)), { turns: false, thrust: true }, 'far, nose first');
-  assert.deepEqual(keys(enemyAt(700, 180)), { turns: true, thrust: false }, 'far, tail first: no burning away from it');
-  assert.deepEqual(keys(enemyAt(200, 180)), { turns: false, thrust: false }, 'near, tail first');
-  assert.deepEqual(keys(enemyAt(200)), { turns: true, thrust: false }, 'near, nose first');
+/** How far the enemy is and how far round from our nose, how fast we drift at it, and whether the Hulk then turns and burns. */
+const HULK: [string, Setup[], boolean, boolean][] = [
+  ['flies nose first at a distant enemy', [enemyAt(700)], false, true],
+  ['does not burn away from a distant enemy behind it, but turns', [enemyAt(700, 180)], true, false],
+  ['holds still with its tail to a near enemy', [enemyAt(200, 180)], false, false],
+  ['turns its tail to a near enemy ahead', [enemyAt(200)], true, false],
   // Turning round takes it 2.25 seconds: at 150 a second it starts some 340 before its fighting distance of 220.
-  assert.deepEqual(keys(enemyAt(500), drifting(150)), { turns: true, thrust: false }, 'arriving');
-  assert.deepEqual(keys(enemyAt(620), drifting(150)), { turns: false, thrust: true }, 'not there yet');
-});
+  ['turns round in time as it arrives at an enemy', [enemyAt(500), drifting(150)], true, false],
+  ['flies on while it is still too soon to turn round', [enemyAt(620), drifting(150)], false, true],
+];
+for (const [what, setup, turns, thrust] of HULK) {
+  test(`the computer Ravager Hulk, whose gun points backwards, ${what}`, () => {
+    const { left, right, thrust: burns } = steering(both(...setup), 'ravager_hulk');
+    assert.deepEqual({ turns: left || right, thrust: burns }, { turns, thrust });
+  });
+}
 
 test('the computer Ravager Hulk keeps its tail to an enemy that charges at it', () => {
   const charged = both(enemyAt(500, 180), enemyDrifting(200));
@@ -823,18 +829,23 @@ test('a ship with a gun that points backwards aims its storm, which does not, ah
   assert.equal(think(at).left, true);
 });
 
-test('the computer Basilica Dreadnought leans in at an enemy beyond the reach of its broadside, and is side-on to one within it', () => {
-  // Which way it turns with an enemy at rest this far off, `side` degrees to its left.
-  const turns = (distance: number, side: number) => { const { left, right, thrust } = steering(both(enemyAt(distance, side), energy(5)), 'basilica_dreadnought'); return `${left ? 'left' : right ? 'right' : 'neither'}${thrust ? ', burning' : ''}`; };
-  assert.equal(turns(900, 90), 'left, burning', 'side-on to it');
-  assert.equal(turns(900, 60), 'neither, burning', 'leaning in');
-  assert.equal(turns(900, 45), 'right, burning', 'leaning in too far');
-  assert.equal(turns(900, -90), 'right, burning', 'with the other deck');
-  assert.equal(turns(900, -60), 'neither, burning');
-  assert.equal(turns(600, 90), 'neither, burning', 'within reach');
-  assert.equal(turns(600, 60), 'right, burning');
-  assert.equal(turns(630, 90), 'neither, burning', 'just past where it fires, ready to');
-});
+/** An enemy at rest this far off and `side` degrees to the left, and which way the Dreadnought turns. */
+const BROADSIDE: [string, number, number, string][] = [
+  ['is side-on to an enemy beyond the reach of its broadside, on its left', 900, 90, 'left, burning'],
+  ['leans in at an enemy beyond reach', 900, 60, 'neither, burning'],
+  ['turns back when it leans in too far', 900, 45, 'right, burning'],
+  ['is side-on to an enemy beyond reach, with its other deck', 900, -90, 'right, burning'],
+  ['leans in at an enemy beyond reach on its right', 900, -60, 'neither, burning'],
+  ['stays side-on to an enemy within reach', 600, 90, 'neither, burning'],
+  ['turns side-on to an enemy within reach', 600, 60, 'right, burning'],
+  ['is side-on, ready to fire, to an enemy just past where it fires', 630, 90, 'neither, burning'],
+];
+for (const [what, distance, side, does] of BROADSIDE) {
+  test(`the computer Basilica Dreadnought ${what}`, () => {
+    const { left, right, thrust } = steering(both(enemyAt(distance, side), energy(5)), 'basilica_dreadnought');
+    assert.equal(`${left ? 'left' : right ? 'right' : 'neither'}${thrust ? ', burning' : ''}`, does);
+  });
+}
 
 test('a computer ship whose guns point backwards or sideways closes in on an enemy that waits for it', () => {
   const none: Input = { thrust: false, left: false, right: false, primary: false, secondary: false };
@@ -1150,39 +1161,44 @@ test('how far off the computer pilot may aim and still fire is a setting', () =>
   assert.equal(fires(4, degrees(2)), false, 'a tighter one holds fire (the target itself spans under 3 degrees)');
 });
 
-test('the computer pilot reacts to a shot that will hurt it, not to one that will pass wide', () => {
+/**
+ * One enemy shot `ahead` to our right, flying left at 400 a second (from 200, half a second away), passing `clear` beyond our hull:
+ * does the pilot take it for one that is coming?
+ */
+function threatens(clear: number | 'dead on', extra: Record<string, unknown> = {}, ahead = 200): boolean {
   const { w, s, t } = duel('formic_breaker', 'starwing_brawler'); // Starwing Brawler's gun fires one plain shot
-  const pilot = new AIPilot(w, s);
   const plain = { homing: null, drift: null, orbit: null, returns: null, explode: null, zone: null, well: null, triggerRadius: 0 };
-  /** One enemy shot 200 to our right, flying left at 400 a second: half a second away, passing `clear` beyond our hull. */
-  const threat = (clear: number, extra: Record<string, unknown> = {}) => {
-    w.projectiles.length = 0;
-    t.energy = t.cfg.energy.max;
-    t.cd.primary = 0;
-    w.useAbility(t, 'primary');
-    assert.equal(w.projectiles.length, 1);
-    Object.assign(w.projectiles[0], { x: s.x + 200, y: s.y + s.r + clear, vx: -400, vy: 0 }, plain, extra);
-    return incoming(pilot, 1);
-  };
-  assert.equal(threat(-s.r), true, 'dead on');
-  assert.equal(threat(0), true, 'clipping the hull');
-  assert.equal(threat(100), false, 'a plain shot passing 100 clear');
-  assert.equal(threat(100, { vx: 400 }), false, 'flying away');
-  // Things that can hurt from further off, or can still turn in, count although they would pass 100 clear.
-  assert.equal(threat(100, { triggerRadius: 150 }), true, 'a mine with a 150 trigger');
-  assert.equal(threat(100, { explode: { radius: 150, damage: 5 } }), true, 'a bomb with a 150 blast');
-  assert.equal(threat(100, { explode: { radius: 60, damage: 5 } }), false, 'a bomb whose blast falls short');
-  assert.equal(threat(200, { x: s.x + 900, explode: { radius: 240, damage: 5 } }), false, 'a bomb still too far off to touch us');
-  assert.equal(threat(200, { x: s.x + 550, explode: { radius: 240, damage: 5, proximity: 220 } }), true, 'one whose trigger we reach sooner than its hull');
-  assert.equal(threat(200, { x: s.x + 550, explode: { radius: 240, damage: 5 } }), false, 'the same with no trigger');
-  assert.equal(threat(200, { x: s.x + 550, triggerRadius: 40, explode: { radius: 240, damage: 5, proximity: 220 } }), true, 'one with a mine\'s trigger too: the wider counts');
-  assert.equal(threat(100, { zone: { radius: 150 } }), true, 'a shot that leaves a storm');
-  assert.equal(threat(100, { well: { radius: 150 } }), true, 'a shot that leaves a gravity well');
-  assert.equal(threat(100, { homing: { turnRate: 90 } }), true, 'a homing shot');
-  assert.equal(threat(100, { drift: { acceleration: 100 } }), true, 'a drifting shot');
-  assert.equal(threat(100, { orbit: { radius: 50 } }), true, 'an orbiting shot');
-  assert.equal(threat(100, { returns: { after: 1 } }), true, 'a disc that comes back');
-});
+  t.energy = t.cfg.energy.max;
+  t.cd.primary = 0;
+  w.useAbility(t, 'primary');
+  assert.equal(w.projectiles.length, 1);
+  Object.assign(w.projectiles[0], { x: s.x + ahead, y: s.y + s.r + (clear === 'dead on' ? -s.r : clear), vx: -400, vy: 0 }, plain, extra);
+  return incoming(new AIPilot(w, s), 1);
+}
+const bomb = (radius: number, proximity?: number) => ({ explode: { radius, damage: 5, proximity } });
+/** Things that can hurt from further off, or can still turn in, count although they would pass 100 clear. */
+const SHOTS: [string, boolean, Parameters<typeof threatens>][] = [
+  ['a shot dead on', true, ['dead on']],
+  ['a shot that clips its hull', true, [0]],
+  ['a plain shot passing 100 clear', false, [100]],
+  ['a shot flying away', false, [100, { vx: 400 }]],
+  ['a mine with a 150 trigger', true, [100, { triggerRadius: 150 }]],
+  ['a bomb with a 150 blast', true, [100, bomb(150)]],
+  ['a bomb whose blast falls short', false, [100, bomb(60)]],
+  ['a bomb still too far off to touch it', false, [200, bomb(240), 900]],
+  ['a bomb whose trigger it reaches sooner than its hull', true, [200, bomb(240, 220), 550]],
+  ['the same bomb with no trigger', false, [200, bomb(240), 550]],
+  ['a bomb with a mine\'s trigger too, of which the wider counts', true, [200, { ...bomb(240, 220), triggerRadius: 40 }, 550]],
+  ['a shot that leaves a storm', true, [100, { zone: { radius: 150 } }]],
+  ['a shot that leaves a gravity well', true, [100, { well: { radius: 150 } }]],
+  ['a homing shot', true, [100, { homing: { turnRate: 90 } }]],
+  ['a drifting shot', true, [100, { drift: { acceleration: 100 } }]],
+  ['an orbiting shot', true, [100, { orbit: { radius: 50 } }]],
+  ['a disc that comes back', true, [100, { returns: { after: 1 } }]],
+];
+for (const [what, coming, shot] of SHOTS) {
+  test(`the computer pilot ${coming ? 'reacts to' : 'takes no notice of'} ${what}`, () => assert.equal(threatens(...shot), coming));
+}
 
 test('the computer pilot knows when a nova that waits for its owner to get clear goes off', () => {
   /** A nova thrown at an enemy this far ahead: when does it hurt it, and what do both pilots make of that? */
@@ -1303,20 +1319,54 @@ test('the pilot folds in with a jump that lands far back, or a ship that fights 
   for (const preferredRange of [0, 100]) assert.ok(folds({ ...navigator, ai: { ...navigator.ai, preferredRange } }), `${preferredRange}`);
 });
 
-test('while its fold spools up, the pilot turns the way the enemy faces and catches up with it that way', () => {
+/** A Fold Navigator starting to fold toward an enemy at rest dead ahead, which has turned its nose to our left. */
+function folding() {
   const at = scene(byId('fold_navigator'));
-  both(enemyAt(800), enemyFacing(60), energy(5))(at); // dead ahead of us, its nose turned to our left, and too little energy to fold
-  assert.deepEqual([think(at).left, think(at).thrust], [false, true], 'before: straight at the enemy');
+  both(enemyAt(800), enemyFacing(60), energy(5))(at); // too little energy to fold again
   at.s.spool = { ab: ability(at.s.cfg, 'secondary', 'teleport'), t: 0.5 };
-  assert.deepEqual([think(at).left, think(at).thrust], [true, false], 'the enemy is at rest: flying toward it would end in its back');
+  return at;
+}
+/** The same with the enemy flying off the way it faces. */
+function foldingAfterAFlyer() {
+  const at = folding();
   Object.assign(at.t, { vx: 60, vy: 100 });
-  assert.deepEqual([think(at).left, think(at).thrust], [true, true]);
+  return at;
+}
+const turnsAndBurns = (at: Scene) => [think(at).left, think(at).thrust];
+
+test('before its fold spools up, the pilot flies straight at the enemy', () => {
+  const at = folding();
+  at.s.spool = null;
+  assert.deepEqual(turnsAndBurns(at), [false, true]);
+});
+
+// Flying toward it would end in its back.
+test('while its fold spools up, the pilot turns the way an enemy at rest faces, without burning', () => {
+  assert.deepEqual(turnsAndBurns(folding()), [true, false]);
+});
+
+test('while its fold spools up, the pilot catches up with an enemy the way that one flies', () => {
+  assert.deepEqual(turnsAndBurns(foldingAfterAFlyer()), [true, true]);
+});
+
+test('while its fold spools up, the pilot stops burning once faster than the enemy', () => {
+  const at = foldingAfterAFlyer();
   Object.assign(at.s, { vx: 90, vy: 150 });
-  assert.equal(think(at).thrust, false, 'faster than the enemy already');
+  assert.equal(think(at).thrust, false);
+});
+
+test('while its fold spools up, the pilot turns right after an enemy that faces that way', () => {
+  const at = foldingAfterAFlyer();
+  Object.assign(at.s, { vx: 90, vy: 150 });
   enemyFacing(-60)(at);
   assert.equal(think(at).right, true);
+});
+
+test('while its fold spools up, the pilot turns the way the enemy is turning', () => {
+  const at = foldingAfterAFlyer();
+  Object.assign(at.s, { vx: 90, vy: 150 });
   both(enemyFacing(0), enemyTurning('left'))(at);
-  assert.equal(think(at).left, true, 'and the way it is turning');
+  assert.equal(think(at).left, true);
 });
 
 test('the pilot starts to line up in the same thought as it folds', () => {
@@ -1363,18 +1413,24 @@ test('in a melee the computer pilot uses its evasive field against the beam of a
   assert.equal(evades((other) => { other.angle = LEFT; }), false, 'turned away');
 });
 
-test('in a melee the computer pilot does not throw a nova that another enemy would shoot down beside it', () => {
-  const throws = (second: string, setup?: SecondEnemy) => withASecondEnemy('nova_ascendant', 'dominion_wedge', 420, second, setup).secondary;
-  assert.equal(throws('dominion_wedge'), false);
-  assert.equal(throws('dominion_wedge', (other) => { other.angle = LEFT; }), true, 'its guns point away');
-  assert.equal(throws('dominion_wedge', (other) => { other.x = -1800; }), true, 'too far off to matter');
-  const behindTheOther: SecondEnemy = (other) => { Object.assign(other, { x: 600, angle: LEFT }); };
-  assert.equal(throws('teardrop_probe', behindTheOther), false, 'a gun that reaches past the target');
-  assert.equal(throws('umbral_weaver', behindTheOther), true, 'one that does not reach');
-  // The one it throws at may fly on toward the nova, so its gun counts even from a little out of reach.
-  assert.equal(withASecondEnemy('nova_ascendant', 'ravager_hulk', 450, 'dominion_wedge', (other) => { other.angle = LEFT; }).secondary, false);
-  assert.equal(withASecondEnemy('nova_ascendant', 'ravager_hulk', 450, 'dominion_wedge', (other, near) => { other.angle = LEFT; near.angle = radians(Math.PI / 2); }).secondary, true);
-});
+const behindTheOther: SecondEnemy = (other) => { Object.assign(other, { x: 600, angle: LEFT }); };
+const pointsAway: SecondEnemy = (other) => { other.angle = LEFT; };
+/** The enemy thrown at and how far off it is, the second enemy and where, and whether the pilot throws its nova. */
+const NOVAS: [string, string, number, string, SecondEnemy | undefined, boolean][] = [
+  ['does not throw a nova that another enemy would shoot down beside it', 'dominion_wedge', 420, 'dominion_wedge', undefined, false],
+  ['throws a nova past an enemy whose guns point away', 'dominion_wedge', 420, 'dominion_wedge', pointsAway, true],
+  ['throws a nova with a second enemy too far off to matter', 'dominion_wedge', 420, 'dominion_wedge', (other) => { other.x = -1800; }, true],
+  ['does not throw a nova within reach of a gun beyond the target', 'dominion_wedge', 420, 'teardrop_probe', behindTheOther, false],
+  ['throws a nova that the gun beyond the target does not reach', 'dominion_wedge', 420, 'umbral_weaver', behindTheOther, true],
+  // The one it throws at may fly on toward the nova.
+  ['counts the gun of the one it throws at from a little out of reach', 'ravager_hulk', 450, 'dominion_wedge', pointsAway, false],
+  ['throws a nova at an enemy a little out of reach whose gun points away', 'ravager_hulk', 450, 'dominion_wedge', (other, near) => { other.angle = LEFT; near.angle = radians(Math.PI / 2); }, true],
+];
+for (const [what, target, distance, second, setup, throws] of NOVAS) {
+  test(`in a melee the computer pilot ${what}`, () => {
+    assert.equal(withASecondEnemy('nova_ascendant', target, distance, second, setup).secondary, throws);
+  });
+}
 
 test('a rock that the pilot lets fly hits an enemy that flies past, though it goes no faster than anything may once it is loose', () => {
   let thrown = 0;

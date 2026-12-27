@@ -35,43 +35,103 @@ test('the team battle tab shows teams', async () => {
   assert.doesNotMatch(p.text('players'), /surprise me/, 'no ship lists');
 });
 
-test('in a team battle the keys move over the ships, keep them, draw the others anew and set the budget', async () => {
+/** A team battle's menu, and player i's pick in it. */
+async function teamMenu(i: number) {
   const p = await openGame(), { game } = p;
   game.setMode('team');
-  for (const [i, [up, down, left, right, fire]] of [['KeyW', 'KeyS', 'KeyA', 'KeyD', 'KeyF'], ['KeyI', 'KeyK', 'KeyJ', 'KeyL', 'Semicolon']].entries()) {
-    const pick = game.picks[i], { team, budget } = pick;
-    const other = game.picks[1 - i], others = () => [other.team, other.budget, game.teamRow(other), game.keptOf(other)], before = others(), theirs = other.team;
-    const hears = (words: string) => assert.ok(p.text('announcer').includes(`Player ${i + 1} is on ${words}.`), p.text('announcer'));
-    assert.ok(!p.text('announcer').includes(`Player ${i + 1} is on`), 'before any key');
+  return { p, game, pick: game.picks[i] };
+}
+/** The same with the player on their second ship. */
+async function onSecondShip(i: number, down: string) {
+  const m = await teamMenu(i);
+  m.p.press(down);
+  return m;
+}
+/** The same with the player gone up from there to the budget, and one press more. */
+async function onBudget(i: number, up: string, down: string) {
+  const m = await onSecondShip(i, down);
+  for (let n = 0; n < 3; n++) m.p.press(up);
+  return m;
+}
+const isOn = (p: BareGame, i: number, what: string) => p.assertSays('announcer', `Player ${i + 1} is on ${what}.`);
+
+for (const [i, [up, down, left, right, fire]] of [['KeyW', 'KeyS', 'KeyA', 'KeyD', 'KeyF'], ['KeyI', 'KeyK', 'KeyJ', 'KeyL', 'Semicolon']].entries()) {
+  const who = `player ${i + 1}`;
+
+  test(`${who}'s down key moves to their second ship, on the screen and read out`, async () => {
+    const { p, game, pick } = await teamMenu(i), [, second] = pick.team;
+    p.assertNeverSays('announcer', `Player ${i + 1} is on`); // before any key
     p.press(down);
-    hears(game.ship(team[1]).name);
-    assert.ok(p.all('aria-current="true"').some((card) => card.includes(`data-tip-ship="${team[1]}"`)));
+    isOn(p, i, game.ship(second).name);
+    assert.ok(p.all('aria-current="true"').some((card) => card.includes(`data-tip-ship="${second}"`)));
+  });
+
+  test(`${who}'s fire key keeps the ship that they are on`, async () => {
+    const { p, game, pick } = await onSecondShip(i, down);
     p.press(fire);
     assert.deepEqual(game.keptOf(pick), [1]);
-    assert.ok(p.text('announcer').includes(`${game.ship(team[1]).name} (kept)`));
+    p.assertSays('announcer', `${game.ship(pick.team[1]).name} (kept)`);
+  });
+
+  test(`${who}'s left and right keys draw the other ships anew, around the one that is kept`, async () => {
+    const { p, pick } = await onSecondShip(i, down), { team } = pick;
+    p.press(fire);
     const drawn: string[] = [];
     for (let n = 0; n < 5; n++) { p.press(n % 2 ? left : right); assert.equal(pick.team[1], team[1]); drawn.push(pick.team.join()); }
     assert.ok(drawn.some((ships) => ships !== team.join()), 'the others are drawn anew'); // (one draw can repeat the team by chance)
+  });
+
+  test(`${who}'s fire key lets a kept ship go again`, async () => {
+    const { p, game, pick } = await onSecondShip(i, down);
     p.press(fire);
-    assert.deepEqual(game.keptOf(pick), [], 'let go of again');
-    // Up past the first ship is the budget.
-    for (let n = 0; n < 3; n++) p.press(up);
-    hears('the budget');
+    p.press(right);
+    p.press(fire);
+    assert.deepEqual(game.keptOf(pick), []);
+  });
+
+  test(`${who} finds the budget above the first ship, and no further`, async () => {
+    const { p } = await onBudget(i, up, down);
+    isOn(p, i, 'the budget');
+  });
+
+  test(`${who}'s fire key keeps nothing on the budget`, async () => {
+    const { p, game, pick } = await onBudget(i, up, down), { budget } = pick;
     p.press(fire);
     assert.deepEqual([game.teamRow(pick), pick.budget, game.keptOf(pick)], [0, budget, []]);
+  });
+
+  test(`${who}'s left and right keys change the budget by a step`, async () => {
+    const { p, game, pick } = await onBudget(i, up, down), { budget } = pick, { budgetStep } = game.config.teams;
     p.press(right);
-    assert.equal(pick.budget, budget + game.config.teams.budgetStep);
+    assert.equal(pick.budget, budget + budgetStep);
     p.press(left); p.press(left);
-    assert.equal(pick.budget, budget - game.config.teams.budgetStep);
+    assert.equal(pick.budget, budget - budgetStep);
+  });
+
+  test(`${who}'s down key goes no further than the last ship`, async () => {
+    const { p, game, pick } = await onBudget(i, up, down);
     for (let n = 0; n < 20; n++) p.press(down);
-    assert.equal(game.teamRow(pick), pick.team.length, 'the last ship');
+    assert.equal(game.teamRow(pick), pick.team.length);
+  });
+
+  test(`${who} is left on the last ship when a smaller budget buys fewer`, async () => {
+    const { p, game, pick } = await onBudget(i, up, down);
+    for (let n = 0; n < 20; n++) p.press(down);
     while (pick.budget > game.config.teams.minBudget) game.stepBudget(i, -1);
-    hears(game.ship(pick.team.at(-1)!).name);
+    isOn(p, i, game.ship(pick.team.at(-1)!).name);
+  });
+
+  test(`none of ${who}'s keys touch the other player's team`, async () => {
+    const { p, game, pick } = await teamMenu(i);
+    const other = game.picks[1 - i], others = () => [other.team, other.budget, game.teamRow(other), game.keptOf(other)], before = others(), theirs = other.team;
+    for (const key of [down, fire, right, left, right, left, right, fire, up, up, up, fire, right, left, left]) p.press(key);
+    for (let n = 0; n < 20; n++) p.press(down);
+    while (pick.budget > game.config.teams.minBudget) game.stepBudget(i, -1);
     // (Not that the two teams differ: at the smallest budget both can draw the same one ship.)
-    assert.deepEqual(others(), before, 'the other player\'s team is left alone');
+    assert.deepEqual(others(), before);
     assert.equal(other.team, theirs, 'and not drawn again, even to the same ships');
-  }
-});
+  });
+}
 
 test('what is kept counts for the team it was said of', async () => {
   const { game } = await openGame(), [pick] = game.picks;
@@ -86,25 +146,61 @@ test('what is kept counts for the team it was said of', async () => {
   assert.deepEqual(game.keptOf(pick), []);
 });
 
-test('how to fly and how a gauntlet goes are told once, not all over the menu', async () => {
-  const p = await openGame(), rules = /8 ever harder computer ships.*Crew carries over/;
-  for (const mode of ['duel', 'team', 'gauntlet'] as const) {
-    p.game.setMode(mode);
-    assert.doesNotMatch(p.text('menu'), /In battle|Esc pauses|toggles sound|changes ships and rules/, mode);
-    assert.ok(p.buttons('menu').includes('Tweak config'), 'the way to the config editor stays');
-  }
-  assert.match(p.text('menu'), rules);
-  assert.doesNotMatch(p.text('gauntlet'), /crew|Upgrades|points/, 'the best runs stand alone');
+/** How a gauntlet goes, as the game tells it. */
+const RULES = ['8 ever harder computer ships', 'Crew carries over'];
+async function gauntletMenu() {
+  const p = await openGame();
+  p.game.setMode('gauntlet');
+  return p;
+}
+async function howToPlay() {
+  const p = await gauntletMenu();
   p.game.openSidePage('howToPlay');
-  assert.match(p.text('how-to-play'), /Esc pauses/);
-  assert.deepEqual(p.buttons('how-to-play'), ['Back to the menu (Esc)']);
-  assert.match(p.text('how-to-play'), rules); // (seen on a phone only: e2e/how-to-play.spec.ts)
-  p.game.openSidePage(null);
+  return p;
+}
+/** A gauntlet's first fight, paused. */
+async function pausedFight() {
+  const p = await gauntletMenu();
   p.game.startMatch({ seed: 1 });
   p.press('Escape');
-  assert.ok(p.shows('btn-how'), 'which has the keys');
-  assert.doesNotMatch(p.text('pause'), /toggles sound/);
-  assert.match(p.html('id="sound-toggle"'), /title="[^"]*\(M\)"/, 'the sound button names its key');
+  return p;
+}
+
+for (const mode of ['duel', 'team', 'gauntlet'] as const) test(`the ${mode} menu leaves out how to fly, but not the way to the config editor`, async () => {
+  const p = await openGame();
+  p.game.setMode(mode);
+  p.assertNeverSays('menu', 'In battle', 'Esc pauses', 'toggles sound', 'changes ships and rules');
+  assert.ok(p.buttons('menu').includes('Tweak config'));
+});
+
+test('the gauntlet\'s menu says how a gauntlet goes', async () => {
+  (await gauntletMenu()).assertSays('menu', ...RULES);
+});
+
+test('the best gauntlet runs stand alone, without the rules', async () => {
+  (await gauntletMenu()).assertNeverSays('gauntlet', 'crew', 'Upgrades', 'points');
+});
+
+test('How to play has the keys', async () => {
+  (await howToPlay()).assertSays('how-to-play', 'Esc pauses');
+});
+
+test('How to play says how a gauntlet goes too', async () => {
+  (await howToPlay()).assertSays('how-to-play', ...RULES); // (seen on a phone only: e2e/how-to-play.spec.ts)
+});
+
+test('How to play has one button, back to the menu', async () => {
+  assert.deepEqual((await howToPlay()).buttons('how-to-play'), ['Back to the menu (Esc)']);
+});
+
+test('a pause leaves the keys to How to play, which it offers', async () => {
+  const p = await pausedFight();
+  assert.ok(p.shows('btn-how'));
+  p.assertNeverSays('pause', 'toggles sound');
+});
+
+test('the sound button names its key', async () => {
+  assert.match((await pausedFight()).html('id="sound-toggle"'), /title="[^"]*\(M\)"/);
 });
 
 test('a gauntlet of a single fight is not told as several', async () => {
@@ -115,9 +211,12 @@ test('a gauntlet of a single fight is not told as several', async () => {
   assert.doesNotMatch(p.text('menu'), /computer ships/);
 });
 
+/** The button that is pressed in the element with this id. */
+const pressedIn = (p: BareGame, id: string) => words(p.html(`id="${id}"`).match(/<button[^>]* aria-pressed="true".*?<\/button>/)![0]);
+
 test('the hazards switch sets the arena\'s hazards for the next match, and the browser remembers it', async () => {
   let p = await openGame();
-  const pressed = () => words(p.html('id="hazard-level"').match(/<button[^>]* aria-pressed="true".*?<\/button>/)![0]);
+  const pressed = () => pressedIn(p, 'hazard-level');
   const respawnDelay = () => {
     p.game.startMatch({ ships: p.game.config.ships.slice(0, 2).map((s) => s.id), seed: 1 });
     return p.game.world!.game.asteroids.respawnDelay;
@@ -133,30 +232,45 @@ test('the hazards switch sets the arena\'s hazards for the next match, and the b
   assert.equal(pressed(), 'High');
 });
 
-test('the next visit starts with the mode, ships, opponents and budgets of the last', async () => {
-  let p = await openGame();
-  const again = async (picks?: string) => { p = await openGame({ saved: { ...p.page.localStorage.all(), ...(picks && { [PICKS]: picks }) } }); return shown(p); };
-  const start = shown(p), { ships, teams } = p.game.config;
-
+/** A menu where ships, opponents, the mode and a budget have been changed, by mouse and by key. `start`: what it was set to before. */
+async function changedMenu() {
+  const p = await openGame(), start = shown(p);
   p.game.choose(0, 'red_marlin'); // by mouse
   p.press('KeyI'); // by key
   p.game.setHuman(1, true);
   p.press('KeyT');
   p.game.stepBudget(1, -1);
-  const set = shown(p);
+  return { p, start, set: shown(p) };
+}
+/** The next visit from that browser, with `picks` in place of what it remembers of the menu. */
+const nextVisit = (p: BareGame, picks?: string) => openGame({ saved: { ...p.page.localStorage.all(), ...(picks && { [PICKS]: picks }) } });
+
+test('the next visit starts with the mode, ships, opponents and budgets of the last', async () => {
+  const { p, start, set } = await changedMenu(), { ships, teams } = p.game.config;
   assert.deepEqual(set, { mode: 'team', picks: [
     { ship: 'red_marlin', human: true, budget: start.picks[0].budget },
     { ship: ships[0].id, human: true, budget: start.picks[1].budget - teams.budgetStep },
   ] });
-  assert.deepEqual(await again(), set);
-  assert.ok(worth(p)[1] <= set.picks[1].budget, 'the team drawn fits the budget');
+  assert.deepEqual(shown(await nextVisit(p)), set);
+});
 
-  // Random is remembered; a ship that is gone and a budget out of range are not.
-  assert.deepEqual(await again(JSON.stringify({ mode: 'duel', players: [{ ship: 'random', budget: 1e9 }, { ship: 'scrapped', human: false }] })), { mode: 'duel', picks: [
+test('the team drawn on the next visit fits the budget', async () => {
+  const { p, set } = await changedMenu(), next = await nextVisit(p);
+  assert.ok(worth(next)[1] <= set.picks[1].budget);
+});
+
+test('Random is remembered, but not a ship that is gone, and a budget out of range is brought into it', async () => {
+  const { p, start } = await changedMenu(), { teams } = p.game.config;
+  const next = await nextVisit(p, JSON.stringify({ mode: 'duel', players: [{ ship: 'random', budget: 1e9 }, { ship: 'scrapped', human: false }] }));
+  assert.deepEqual(shown(next), { mode: 'duel', picks: [
     { ship: 'random', human: true, budget: teams.maxBudget },
     start.picks[1],
   ] });
-  assert.deepEqual(await again('[broken'), start);
+});
+
+test('a memory of the menu that can\'t be read counts as none', async () => {
+  const { p, start } = await changedMenu();
+  assert.deepEqual(shown(await nextVisit(p, '[broken')), start);
 });
 
 test('a bigger budget comes back with a team worth it, and one left alone follows the default', async () => {
@@ -220,24 +334,29 @@ test('picks made by key are remembered', async () => {
   assert.deepEqual(p.game.localChoices.players.map((c) => ({ ship: c?.ship, human: c?.human })), picks.map(({ ship, human }) => ({ ship, human })));
 });
 
-test('by touch the menu says how to pick a ship wherever there is one to pick', async () => {
-  const p = await openGame({ touch: true }), { game } = p;
-  const hint = () => p.all('class="hint main').map(words), hidden = () => p.all('class="hint main')[0].includes('invisible');
-  const PICK = ['Tap a ship to pick it and see its stats.'], TEAM = ['Tap a ship to see its stats. Keep the ones you like, and New team redraws the rest.'];
-  assert.deepEqual([hint(), hidden()], [PICK, false], 'duel');
-  game.setTarget();
-  assert.deepEqual([hint(), hidden()], [PICK, false], 'practice');
-  for (const [mode, said] of [['team', TEAM], ['melee', TEAM], ['gauntlet', PICK]] as const) {
-    game.setMode(mode);
-    assert.deepEqual([hint(), hidden()], [said, false], mode);
-  }
-  game.gauntlet.setToday(true);
-  assert.deepEqual([hint(), hidden()], [['Tap a ship to see its stats.'], false], 'daily run');
-  game.gauntlet.setToday(false);
-  game.coop.setTogether(true);
-  assert.deepEqual([hint(), hidden()], [PICK, false], 'gauntlet for two');
-  game.setMode('campaign');
-  assert.equal(hidden(), true, 'nothing to tap');
+const PICK = 'Tap a ship to pick it and see its stats.', TEAM = 'Tap a ship to see its stats. Keep the ones you like, and New team redraws the rest.';
+const hintHidden = (p: BareGame) => p.all('class="hint main')[0].includes('invisible');
+
+for (const [where, set, said] of [
+  ['a duel', () => {}, PICK],
+  ['practice', (game) => game.setTarget(), PICK],
+  ['a team battle', (game) => game.setMode('team'), TEAM],
+  ['a melee', (game) => game.setMode('melee'), TEAM],
+  ['a gauntlet', (game) => game.setMode('gauntlet'), PICK],
+  ['a gauntlet for two', (game) => { game.setMode('gauntlet'); game.coop.setTogether(true); }, PICK],
+  ['the daily run', (game) => { game.setMode('gauntlet'); game.gauntlet.setToday(true); }, 'Tap a ship to see its stats.'],
+] as [string, (game: BareGame['game']) => void, string][]) {
+  test(`by touch the menu of ${where} says how to pick a ship there`, async () => {
+    const p = await openGame({ touch: true });
+    set(p.game);
+    assert.deepEqual([p.all('class="hint main').map(words), hintHidden(p)], [[said], false]);
+  });
+}
+
+test('by touch the campaign\'s menu, with no ship to pick, has no hint', async () => {
+  const p = await openGame({ touch: true });
+  p.game.setMode('campaign');
+  assert.equal(hintHidden(p), true);
 });
 
 test('the menu says which AI model leads the pilot arena, with a link there, but not online', async () => {
@@ -252,20 +371,48 @@ test('the menu says which AI model leads the pilot arena, with a link there, but
 /** Which players are human, and whether player 2 is a target. */
 const pilots = ({ game }: BareGame) => [...game.picks.map((pick) => (pick.human ? 'human' : 'computer')), ...(game.practising ? ['target'] : [])];
 
-test('on a touch screen one player at most is human', async () => {
-  const p = await openGame({ touch: true }), { game } = p;
-  assert.deepEqual(pilots(p), ['human', 'computer']);
-  game.setHuman(1, true);
+/** The menu on a phone or tablet. */
+const touchMenu = () => openGame({ touch: true });
+/** The same once player 2 has been made human. */
+async function secondHuman() {
+  const p = await touchMenu();
+  p.game.setHuman(1, true);
+  return p;
+}
+
+test('on a touch screen the menu starts with one human', async () => {
+  assert.deepEqual(pilots(await touchMenu()), ['human', 'computer']);
+});
+
+test('on a touch screen player 2 becoming human hands player 1 to the computer, and that is remembered', async () => {
+  const p = await secondHuman();
   assert.deepEqual(pilots(p), ['computer', 'human']);
-  assert.deepEqual(game.localChoices.players.map((c) => c?.human), [false, true]);
-  game.setHuman(0, true);
+  assert.deepEqual(p.game.localChoices.players.map((c) => c?.human), [false, true]);
+});
+
+test('on a touch screen player 1 becoming human again hands player 2 to the computer', async () => {
+  const p = await secondHuman();
+  p.game.setHuman(0, true);
   assert.deepEqual(pilots(p), ['human', 'computer']);
-  game.setTarget();
+});
+
+test('on a touch screen a target to practise on is no second human', async () => {
+  const p = await touchMenu();
+  p.game.setTarget();
   assert.deepEqual(pilots(p), ['human', 'computer', 'target']);
-  game.setHuman(1, true);
+});
+
+test('on a touch screen a human takes over from the target, and player 1 goes to the computer', async () => {
+  const p = await touchMenu();
+  p.game.setTarget();
+  p.game.setHuman(1, true);
   assert.deepEqual(pilots(p), ['computer', 'human']);
-  game.setHuman(1, false);
-  assert.deepEqual(pilots(p), ['computer', 'computer'], 'none is fine, to watch');
+});
+
+test('on a touch screen both players may be computers, to watch', async () => {
+  const p = await secondHuman();
+  p.game.setHuman(1, false);
+  assert.deepEqual(pilots(p), ['computer', 'computer']);
 });
 
 test('a tablet with a keyboard has room for two from the first key press, even once touched again', async () => {
@@ -277,18 +424,32 @@ test('a tablet with a keyboard has room for two from the first key press, even o
   assert.deepEqual(pilots(p), ['human', 'human']);
 });
 
-test('two humans remembered from a keyboard are one on a touch screen, and the first key does what the menu shows', async () => {
-  const two = JSON.stringify({ mode: 'duel', players: [{ human: true }, { human: true }] });
-  const visit = () => openGame({ touch: true, saved: { [PICKS]: two } });
-  let p = await visit();
-  assert.deepEqual(pilots(p), ['human', 'computer']);
+/** A visit by touch, from a browser that remembers two humans from a keyboard. */
+const touchVisit = () => openGame({ touch: true, saved: { [PICKS]: JSON.stringify({ mode: 'duel', players: [{ human: true }, { human: true }] }) } });
+/** The same after playing online and leaving. */
+async function backFromOnline() {
+  const p = await touchVisit();
   goOnline(p);
   p.game.leaveOnline();
-  assert.deepEqual(pilots(p), ['human', 'computer'], 'after playing online too');
-  p.press('Quote');
-  assert.deepEqual(pilots(p), ['human', 'human'], 'player 2\'s key makes them human again');
+  return p;
+}
 
-  p = await visit();
+test('two humans remembered from a keyboard are one on a touch screen', async () => {
+  assert.deepEqual(pilots(await touchVisit()), ['human', 'computer']);
+});
+
+test('they are still one there after playing online', async () => {
+  assert.deepEqual(pilots(await backFromOnline()), ['human', 'computer']);
+});
+
+test('the first press of player 2\'s key makes them human again, as the menu says it will', async () => {
+  const p = await backFromOnline();
+  p.press('Quote');
+  assert.deepEqual(pilots(p), ['human', 'human']);
+});
+
+test('a first press of Enter starts the match as the menu shows it, with one human', async () => {
+  const p = await touchVisit();
   p.press('Enter');
   assert.deepEqual(p.game.controllers.map((c) => 'human' in c), [true, false]);
 });
@@ -357,30 +518,30 @@ test('a save that fails after the config editor has closed is told on the menu, 
   assert.equal(p.all('id="toast"').length, 0);
   p.game.setOverlay('menu');
   p.game.saveFailed('No room.');
-  assert.match(p.text('toast'), /Your tweaks were not applied\. No room\./);
+  p.assertSays('toast', 'Your tweaks were not applied. No room.');
 });
 
-test('on an iPhone, every browser that can add the game to the home screen says how', async () => {
-  const iPhone = (browser: string) => `Mozilla/5.0 (iPhone; CPU iPhone OS 18_7 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) ${browser}`;
-  const plain = 'For full screen: Share → Add to Home Screen', dots = 'For full screen: ••• → Share → Add to Home Screen';
-  const cases: [string, string | null][] = [
-    [iPhone('CriOS/143.0.7499.92 Mobile/15E148 Safari/604.1'), plain], // Chrome
-    [iPhone('FxiOS/146.0 Mobile/15E148 Safari/605.1.15'), plain],
-    [iPhone('Version/18.0 EdgiOS/143.0.3650.75 Mobile/15E148 Safari/604.1'), plain],
-    [iPhone('Version/26.0 EdgiOS/143.0.3650.75 Mobile/15E148 Safari/604.1'), plain],
-    [iPhone('EdgiOS/143.0.3650.75 Version/26.0 Mobile/15E148 Safari/604.1'), plain],
-    [iPhone('Version/18.5 Mobile/15E148 Safari/604.1'), plain],
-    [iPhone('Version/26.0 Mobile/15E148 Safari/604.1'), dots],
-    [iPhone('Mobile/15E148 Instagram 400.0.0'), null], // inside an app, which can't
-    ['Mozilla/5.0 (Linux; Android 10; K) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/143.0.0.0 Mobile Safari/537.36', null],
-  ];
-  for (const [userAgent, tip] of cases) {
+const iPhone = (browser: string) => `Mozilla/5.0 (iPhone; CPU iPhone OS 18_7 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) ${browser}`;
+const PLAIN = 'For full screen: Share → Add to Home Screen', DOTS = 'For full screen: ••• → Share → Add to Home Screen';
+
+for (const [browser, userAgent, tip] of [
+  ['Chrome on an iPhone', iPhone('CriOS/143.0.7499.92 Mobile/15E148 Safari/604.1'), PLAIN],
+  ['Firefox on an iPhone', iPhone('FxiOS/146.0 Mobile/15E148 Safari/605.1.15'), PLAIN],
+  ['Edge on an iPhone (Version 18)', iPhone('Version/18.0 EdgiOS/143.0.3650.75 Mobile/15E148 Safari/604.1'), PLAIN],
+  ['Edge on an iPhone (Version 26)', iPhone('Version/26.0 EdgiOS/143.0.3650.75 Mobile/15E148 Safari/604.1'), PLAIN],
+  ['Edge on an iPhone (Version after its own name)', iPhone('EdgiOS/143.0.3650.75 Version/26.0 Mobile/15E148 Safari/604.1'), PLAIN],
+  ['Safari 18.5 on an iPhone', iPhone('Version/18.5 Mobile/15E148 Safari/604.1'), PLAIN],
+  ['Safari 26 on an iPhone', iPhone('Version/26.0 Mobile/15E148 Safari/604.1'), DOTS],
+  ['a browser inside an app, which can\'t add it,', iPhone('Mobile/15E148 Instagram 400.0.0'), null],
+  ['Chrome on Android', 'Mozilla/5.0 (Linux; Android 10; K) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/143.0.0.0 Mobile Safari/537.36', null],
+] as const) {
+  test(`${browser} ${tip ? `says to add the game to the home screen with "${tip.slice('For full screen: '.length)}"` : 'says nothing of the home screen'}, on the menu and in a pause`, async () => {
     const p = await openGame({ userAgent });
     const shown = () => p.all('class="home-hint').map((html) => words(html).replace(/ ?✕$/, ''));
-    assert.deepEqual(shown(), tip ? [tip] : [], `menu: ${userAgent}`);
+    assert.deepEqual(shown(), tip ? [tip] : [], 'menu');
     p.game.startMatch({ seed: 1 });
     p.tick();
     p.game.togglePause();
-    assert.deepEqual(shown(), tip ? [tip] : [], `paused: ${userAgent}`);
-  }
-});
+    assert.deepEqual(shown(), tip ? [tip] : [], 'paused');
+  });
+}

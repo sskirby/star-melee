@@ -132,17 +132,18 @@ test('in a small window a campaign with a large fleet scrolls in its box rather 
 
 test('a new campaign: a click picks how to set off, and what that means stays in view, also in a small window and on a phone', async ({ page }) => {
   await noPixels(page);
-  await page.addInitScript(() => localStorage.setItem('kirbyMelee.campaignStarts', JSON.stringify({ unlocked: ['wing-leaders', 'one-small-ship'] })));
+  await page.addInitScript(() => localStorage.setItem('kirbyMelee.campaignStarts', JSON.stringify({ unlocked: ['wing-leaders', 'one-small-ship', 'with-unlikely', 'with-alliance'] })));
   await openGame(page);
   await page.getByRole('button', { name: 'Campaign' }).click();
   for (const [width, height] of [[1280, 720], [800, 600], [640, 720], [734, 340]]) {
     await page.setViewportSize({ width, height });
     const box = async (sel: string) => (await page.locator(sel).boundingBox())!, bottom = async (sel: string) => { const b = await box(sel); return b.y + b.height; };
-    for (const [id, name] of [['wing-leaders', 'Wing leaders'], ['one-small-ship', 'One small ship'], ['first', 'Refugees']]) {
+    for (const [id, name] of [['wing-leaders', 'Wing leaders'], ['one-small-ship', 'One small ship'], ['with-unlikely', 'The Unlikely'], ['first', 'Refugees'], ['with-alliance', 'The Old Alliance']]) {
       await page.locator(`#start-${id}`).focus(); // (as Tab does)
       expect(await bottom(`#start-${id}`), `${name} is clear of what is said about the one picked, ${width}x${height}`).toBeLessThanOrEqual((await box('#campaign-start')).y + 1);
       await page.locator(`#start-${id}`).click();
       await expect(page.locator('#campaign-start b')).toHaveText(name);
+      expect(await bottom(`#start-${id}`), `${name} is clear of it once picked, ${width}x${height}`).toBeLessThanOrEqual((await box('#campaign-start')).y + 1);
       expect(await bottom('#campaign-start')).toBeLessThanOrEqual((await box('#btn-fight')).y);
     }
     await expect(page.locator('#start-deserters')).toBeDisabled();
@@ -150,13 +151,28 @@ test('a new campaign: a click picks how to set off, and what that means stays in
     const under = await page.locator('#campaign-panel').evaluate((panel) => {
       panel.scrollTop = 0;
       const { left, width, bottom } = panel.getBoundingClientRect();
-      return [0.12, 0.37, 0.62, 0.87].map((x) => document.elementFromPoint(left + width * x, bottom - 4)?.closest('#campaign-starts')?.id);
+      return [0.12, 0.37, 0.62, 0.87].map((x) => document.elementFromPoint(left + width * x, bottom - 4)?.closest('#campaign-starts, #campaign-patrons')?.id);
     });
     expect(under, `${width}x${height}`).toEqual(Array(4).fill(undefined));
   }
   await page.locator('#start-wing-leaders').click();
   await page.locator('#btn-fight').click();
   expect(await page.evaluate(() => window.kirbyMelee.campaign.run!.state.fleet.map((s) => s.id))).toEqual(['talon_interceptor', 'red_marlin']);
+});
+
+test.describe('on the smallest phone', () => {
+  test.use({ viewport: { width: 667, height: 311 }, hasTouch: true, isMobile: true });
+
+  test('a tap on a way to set off leaves all the words on its card in view, whatever is said about it', async ({ page }) => {
+    await noPixels(page);
+    await page.addInitScript(() => localStorage.setItem('kirbyMelee.campaignStarts', JSON.stringify({ unlocked: ['with-alliance'] })));
+    await openGame(page);
+    await page.getByRole('button', { name: 'Campaign' }).tap();
+    await page.locator('#start-with-alliance').tap();
+    await expect(page.locator('#campaign-start b')).toHaveText('The Old Alliance');
+    const words = (await page.locator('#start-with-alliance > span').last().boundingBox())!, about = (await page.locator('#campaign-start').boundingBox())!;
+    expect(words.y + words.height).toBeLessThanOrEqual(about.y);
+  });
 });
 
 test('online in a short window, the status bar covers neither the Ready button nor the hint', async ({ page }) => {
