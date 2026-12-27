@@ -314,7 +314,8 @@ function mesh<G extends THREE.BufferGeometry, M extends THREE.Material | THREE.M
 
 // ---------------------------------------------------------------- toolkit
 
-function toolkit(m: ModelConfig, seed: number) {
+/** What hulls are built with: materials in the colours of `m`, shapes and parts. `seed` decides where its machinery lands. */
+export function toolkit(m: ModelConfig, seed: number) {
   const rng = makeRng(seed);
   const blinkers: THREE.Mesh[] = [];
   const k = {

@@ -388,7 +388,7 @@ export class CampaignMode extends GameMode {
     this.help = start.help ? 'ready' : null;
     this.calls = start.help?.calls ?? 1;
     this.takeOvers = [];
-    game.newWorld(seats.map((seat, i) => ({ ...seat, human: isHuman(seat.side, i), name: nameOf(seat, i) })), seed, start);
+    game.newWorld(seats.map((seat, i) => ({ ...seat, human: isHuman(seat.side, i), name: nameOf(seat, i) })), seed, { ...start, defenses: false }); // (its worlds have platforms of a side of their own)
     game.trackMatch(); // (which counts who flies in it)
     game.fightCrowd = seats.map(({ side, skill }, i) => ({ ...game.firstChoice(1), side, human: isHuman(side, i), skill, team: start.teamFleets[side].map((s) => s.id), filter: '' }));
     game.beginPlaying();

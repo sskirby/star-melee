@@ -21,7 +21,7 @@ import { boulderRadius, moveAsteroids, placeAsteroid, startClearOfBelt, updateAs
 import { lureOf, quarryOf, updateDrone } from './sim/drones.ts';
 import { endParts, isBehindEscorts, moveParts, updateFlagships } from './sim/flagship.ts';
 import { placeMines, updateMines, type Minefield } from './sim/mines.ts';
-import { placePlatforms, structures, updatePlatforms, type PlatformGuard } from './sim/platforms.ts';
+import { placeDefenses, placePlatforms, structures, updatePlatforms, type PlatformGuard } from './sim/platforms.ts';
 import { paceOf, updateZones } from './sim/fields.ts';
 import { addJetPush, makeHazard, updateHazards } from './sim/hazards.ts';
 import { shipsToCome, updateGates } from './sim/gates.ts';
@@ -56,6 +56,8 @@ export interface WorldOptions {
   teamFleets?: readonly (readonly ShipConfig[])[];
   /** A side wins once it has lasted for so long (default: only by beating the others). */
   holdOut?: HoldOut;
+  /** Whether a planet may have platforms that are nobody's (game.json centralBody.defensePlatforms). Default: yes, but in an endless fight. */
+  defenses?: boolean;
   /** Armed platforms that circle the central body for one side (default: none). */
   platforms?: PlatformGuard;
   /** A belt of mines that circles the central body, and is nobody's (default: none). */
@@ -256,6 +258,7 @@ export class World {
     for (let i = 0; i < this.theme.asteroidCount; i++) this.spawnAsteroid(undefined, 'start');
     this.powerUpTimer = powerUpWait(this, true);
     if (opts.platforms) placePlatforms(this, opts.platforms);
+    if (opts.defenses ?? !this.endless) placeDefenses(this);
     if (opts.mines) placeMines(this, opts.mines);
     if (opts.convoy) placeConvoy(this, opts.convoy);
     if (opts.tug) placeTug(this, opts.tug);
@@ -452,7 +455,7 @@ export class World {
   }
 
   /** Things an enemy weapon can damage: ships, platforms, transports, mines and drones not owned by `owner`'s side (bar a drone launched in this same turn). */
-  hostileTargets(owner: Ship): Target[] {
+  hostileTargets(owner: { side: number }): Target[] {
     const out: Target[] = [];
     for (const s of this.ships) if (s.alive && s.side !== owner.side) out.push(s);
     for (const d of this.drones) if (d.alive && d.owner.side !== owner.side && !isNew(this, d)) out.push(d);
