@@ -459,6 +459,18 @@
       "alarm": 1
     },
     {
+      "id": "last-ark", "look": "lastArk", "names": ["Your last ark"], "count": 0, "where": [0, 0.9], "insteadOf": "wrecks",
+      "fromAfar": "The wreck of an ark, with your own markings on it. Somebody else has found it too.",
+      "description": "The ark that you lost. Drive the scavengers off, and save one thing before it breaks up.",
+      "options": [
+        { "name": "Wake the ace", "guards": { "ships": [1, 2], "score": [15, 22], "from": ["scrap_krusha", "ravager_hulk", "chrome_raider", "torch_corvette"], "skill": "normal", "hazards": "low" }, "left": "ace" },
+        { "name": "Save the plans", "guards": { "same": true, "ships": [1, 2], "score": [15, 22], "skill": "normal", "hazards": "low" }, "left": "blueprint" },
+        { "name": "Take out the rare part", "guards": { "same": true, "ships": [1, 2], "score": [15, 22], "skill": "normal", "hazards": "low" }, "left": "part" },
+        { "name": "Strip it for metal", "guards": { "same": true, "ships": [1, 2], "score": [15, 22], "skill": "normal", "hazards": "low" }, "left": "scrap", "gives": { "metal": 30 } }
+      ],
+      "alarm": 0
+    },
+    {
       "id": "station", "look": "station", "names": ["Halden Station", "The Lyceum", "Far Meridian", "Station Nine"], "count": 3, "where": [0.15, 0.9],
       "fromAfar": "A research station, with ships of the Dominion all around it. What are they after?",
       "description": "The Dominion wants the scientists of this station. Hold its ships off while they pack, and they will improve one of your blueprints.",

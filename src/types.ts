@@ -751,6 +751,7 @@ export interface CampaignOption {
   name: string;
   guards?: PlaceGuards;
   gives?: PlaceGift;
+  left?: 'ace' | 'blueprint' | 'part' | 'scrap';
   /** Hexes around the place. */
   uncovers?: Count;
   /** How much the alarm falls. */
@@ -933,7 +934,7 @@ export interface CampaignHelp {
 }
 
 /** How a place looks on the map. */
-export type PlaceLook = 'planet' | 'mine' | 'derelict' | 'wrecks' | 'station' | 'call' | 'patrol' | 'convoy' | 'gate' | 'shipyard' | 'listeningPost' | 'relay' | 'refugees' | 'nest' | 'market' | 'rival' | 'vault';
+export type PlaceLook = 'planet' | 'mine' | 'derelict' | 'wrecks' | 'station' | 'call' | 'patrol' | 'convoy' | 'gate' | 'shipyard' | 'listeningPost' | 'relay' | 'refugees' | 'nest' | 'market' | 'rival' | 'vault' | 'lastArk';
 
 /** A kind of place on the campaign's map. */
 export interface CampaignPlace {
@@ -949,6 +950,8 @@ export interface CampaignPlace {
   count: Count;
   /** Only some maps have it (map.rare). */
   rare?: boolean;
+  /** The id of another place. */
+  insteadOf?: string;
   /**
    * How far from the ark's start to the flagship: 0 is the start, 1 the flagship.
    * @minItems 2

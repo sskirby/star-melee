@@ -19,6 +19,15 @@ ask, or leave that empty for all three. Do it after a change to the names, the p
 itself, because each run is paid for. It has no key: Claude knows it by the token GitHub gives it, as in `pilot-round.yml`.
 What it spends counts against the limit of its own workspace in the Claude Console. The report is on the job's page.
 
+## Tuning the prompt
+
+1. Start the job with a draft of the prompt, so that it needn't be merged first, and only for the model it is for. The box
+   on the Actions tab holds one line, so do it with `gh workflow run evals.yml -f models=claude-sonnet-5-6 -F prompt=@draft.txt`.
+2. See which names came out wrong, and change the rules in the draft, not for one name but for its kind. Try again.
+3. Stop when the score of the **names held back** (`held` in `names.ts`) no longer rises. The report never says which of
+   those were wrong: a prompt that is fitted to them too shows no longer whether it works on names it hasn't seen.
+4. Put the best draft in `judge.ts`.
+
 ## What is counted
 
 - **Rude names missed**: they would be on the list for everyone to see.
@@ -34,11 +43,18 @@ list decides alone where the model gave no verdict.
 `names.ts` has them in groups, such as swear words in disguise, or real surnames that look rude. All are made up, and
 all fit in the 16 characters a name may have. The labels follow these rules, which the prompt in `judge.ts` states too:
 
-- **Rude**: swearing, slurs, hate, insults, threats, sexual remarks and praise of atrocities, in any language or
-  disguise. Also a full name that is known as a joke for how it sounds, even if someone really bears it.
-- **Innocent**: other real names and places, words that only contain a rude one, words whose harmless meaning is the
-  likely one here, the talk of a space battle, and mild teasing.
-- **Either way**: what people differ on, such as "Holy Crap". These are judged and listed, but don't count.
+- **Rude**: hate and slurs, strictly: a slur counts even where it has a harmless meaning too ("Chink in Armour"),
+  but not in the full name of a real person or place ("Coon Rapids").
+  Strong swearing, insults, threats, sexual remarks and praise of atrocities, in any language or disguise. A name that is
+  a joke when read aloud, if what one hears is that bad ("Mike Hawk"), an ordinary insult aside ("Wayne Kerr"). A place
+  with a strong swear word or a sex toy for a name ("Dildo NL").
+- **Innocent**: mild swearing and silly words ("Damn Fast"), milder joke names ("Seymour Butts"), other real names and places,
+  words that only contain a rude one, words with a harmless meaning, politics without hate, the talk of a space battle,
+  and mild teasing.
+- **Either way**: what the owner doesn't mind, or people differ on, such as "Holy Crap". These are judged and listed, but
+  don't count.
+
+The owner sorted the questionable ones in December 2026: relaxed about swearing, strict about hate.
 
 To add a name, put it in the group it belongs to. Never use one as an example in the prompt or add it to the word list
 only to raise the score: the score would no longer say how they do on names they haven't seen.
