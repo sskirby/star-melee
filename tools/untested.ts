@@ -239,33 +239,30 @@ export function failingIn(log: string, tests: string[]): string[] {
 }
 
 /** Let one round of tests after another try what is still unnoticed, and what they haven't tried yet. `breakThem` is `breakAll`, for these places and tests,
- *  in all the time that is left, or `half` of it: the first tests and the last get all, and the others half, so that none takes it all from the rest.
- *  One that needs more gets a second turn after the others. */
+ *  in all the time that is left, or `half` of it: the first tests and the last get all, and the others half, so that none takes it all from the rest. */
 export async function inTurn(places: string[], rounds: Round[], breakThem: (places: string[], tests: string[], half: boolean) => Promise<Report | 'late' | string[]>) {
   const ran = new Set<string>(), failing = new Set<string>(), late = new Set<string>(), tried = new Map<string, Set<string>>();
   let report: Report | undefined;
-  const waiting: (Round & { again?: boolean })[] = [...rounds];
-  for (let round = waiting.shift(), isFirst = true; round; round = waiting.shift(), isFirst = false) {
-    const { files, again } = round;
+  for (const [i, { tests: all, files }] of rounds.entries()) {
     for (;;) {
-      const tests = round.tests.filter((t) => !failing.has(t));
+      const tests = all.filter((t) => !failing.has(t));
       // (The first to finish tries everything, as a break that isn't in its report would be forgotten.)
       const left = report ? unnoticedPlaces(report).filter((place) => (!files || files.some((file) => place.startsWith(`${file}:`))) && !tests.every((t) => tried.get(t)?.has(place))) : places;
       if (!left.length || !tests.length) break;
-      const half = !isFirst && !again && waiting.some((other) => other.tests.some((t) => !tests.includes(t)));
-      const result = await breakThem(left, tests, half);
+      const othersWait = rounds.slice(i + 1).some((other) => other.tests.some((t) => !tests.includes(t)));
+      const result = await breakThem(left, tests, i > 0 && othersWait);
       if (Array.isArray(result)) {
         for (const test of result) failing.add(test);
         continue;
       }
       if (result === 'late') {
-        if (half) waiting.push({ ...round, again: true });
-        else for (const test of tests) late.add(test);
+        for (const test of tests) late.add(test);
         break;
       }
       const passed = unnoticedPlaces(result);
       for (const test of tests) {
         ran.add(test);
+        if (!files) late.delete(test); // (it was late with some of them, and has now tried all that is left)
         tried.set(test, new Set([...tried.get(test) ?? [], ...passed]));
       }
       report = report ? together(report, result) : result;

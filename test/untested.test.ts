@@ -315,7 +315,7 @@ test('a slow test that no other waits for gets all the time', async () => {
   assert.deepEqual((await turns(['quick', { tests: ['slow'], files: ['src/b.ts'] }, 'slow'], { quick: [BOTH], slow: ['late', 'late'] })).times, ['quick: all', 'slow: all', 'slow: all']);
 });
 
-test('a test for which half the time was too little gets the rest once the others are done', async () => {
-  const { times, late } = await turns(['quick', 'slow', 'slower'], { quick: [BOTH], slow: ['late', SURVIVED], slower: [BOTH] });
-  assert.deepEqual({ times, late }, { times: ['quick: all', 'slow: half', 'slower: half', 'slow: all'], late: [] });
+test('a test that was late with its own files, and then tried all that was left, is not named as late', async () => {
+  const { late } = await turns(['quick', { tests: ['slow'], files: ['src/b.ts'] }, 'slower', 'slow'], { quick: [BOTH], slow: ['late', SURVIVED], slower: [BOTH] });
+  assert.deepEqual(late, []);
 });
