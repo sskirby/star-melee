@@ -901,8 +901,7 @@
      "$ref": "#/definitions/Positive"
     },
     "range": {
-     "$ref": "#/definitions/Positive",
-     "maximum": 10000
+     "$ref": "#/definitions/Positive"
     },
     "damage": {
      "$ref": "#/definitions/NonNegative"

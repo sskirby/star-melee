@@ -1715,6 +1715,12 @@ async function besidePlatforms() {
 /** How far each petal of a platform's gun is swung out. */
 const petals = (model: Object3D) => model.children.filter((o) => o.type === 'Group').map((o) => Math.abs(o.rotation.z));
 
+test('a beam with an absurd reach has an aiming line of no more than 400 dashes', async () => {
+  const { AimingLine } = await import('../src/fx/aiming-line.ts');
+  const [dashes] = new AimingLine('#ffffff', 1e6).obj.children as Mesh<BufferGeometry>[];
+  assert.equal(dashes.geometry.index!.count / 6, 400);
+});
+
 test('all of a platform turns to where it aims', async () => {
   const { platforms: [p], draw } = await besidePlatforms();
   p.angle = 1.25 as Radians;

@@ -885,7 +885,7 @@ The campaign: an ark ship explores a map of hexes turn by turn, takes places fro
 | `platforms.aimTurnRate` | Degrees a second that it still turns while it aims. |
 | `platforms.aimSeconds` | How long it aims before it fires. |
 | `platforms.restSeconds` | How long it waits after a shot before it aims again. |
-| `platforms.range` | How far the beam reaches. It aims at nobody further off. |
+| `platforms.range` | How near a ship has to come before it takes aim. The beam reaches just as far, but from the muzzle. |
 | `platforms.damage` | Crew that the beam costs. |
 | `platforms.width` | How wide the beam is. |
 | `platforms.color` | Colour of the beam and the lights. |

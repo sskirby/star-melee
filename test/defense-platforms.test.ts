@@ -73,14 +73,15 @@ for (const [i, player] of ['the first', 'the second'].entries()) {
     run(w, 0.1);
     assert.equal(w.platforms.length, 0);
   });
+
+  test(`${player} player doesn't win the fight by shooting it down`, () => {
+    const { w, p } = guarded(300);
+    damage(w, p, shipped.hp, p.x, p.y, w.ships[i]);
+    run(w, 0.1);
+    assert.equal(w.over, false);
+  });
 }
 
-test('shooting it down doesn\'t end the fight', () => {
-  const { w, p } = guarded(300);
-  damage(w, p, shipped.hp, p.x, p.y, w.ships[0]);
-  run(w, 0.1);
-  assert.equal(w.over, false);
-});
 
 test('it leaves a ship outside its ring alone', () => {
   const { w, t, p } = guarded(shipped.range + 10);
