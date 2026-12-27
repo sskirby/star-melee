@@ -4,7 +4,7 @@
 
 import { loadConfig, readJsonWithin } from './config.ts';
 import { countFightFiles, tweakedReadJson } from './tweaks.ts';
-import { isCustom } from './arena-choice.ts';
+import { isCustom, SURPRISE } from './arena-choice.ts';
 import { isAgainstComputer } from './modes.ts';
 import { placePointers } from './edge-pointers.ts';
 import type { ConfigEditor, ConfigEditorOptions } from './editor.ts';
@@ -477,8 +477,11 @@ export class Game extends MatchFlow {
   /** How finely, for the reports. */
   private drawnAs(): string { return savingBattery() ? 'saving battery' : this.renderer.lowPower ? 'low' : 'high'; }
 
-  /** What the reports call a special rule. (One of a player's own is theirs.) */
-  private reportedRule(rule: string | null): string { return rule && this.fightTweaked === 'yes' ? 'tweaked' : rule ?? 'none'; }
+  /** What the reports call a special rule. (Never by an id that a player made up, here or online, which may be there still once the tweak is gone.) */
+  private reportedRule(rule: string | null): string {
+    if (rule === null || rule === SURPRISE) return rule ?? 'none';
+    return this.fightTweaked === 'yes' ? 'tweaked' : this.config.game.arenaRules.some((r) => r.id === rule) ? rule : 'none';
+  }
 
   /** A match starts (here or online): count it, and start measuring how smoothly it draws. */
   trackMatch(): void {
@@ -489,7 +492,8 @@ export class Game extends MatchFlow {
     countEvent(`match/${this.mode}${this.inTeams ? '-teams' : ''}/${who}`);
     if (!isAgainstComputer(this.mode)) {
       if (isCustom(this.arena.hazards)) countEvent('arena/custom');
-      if (this.arena.rule) countEvent(`arena/rule/${this.reportedRule(this.arena.rule)}`);
+      const rule = this.reportedRule(this.arena.rule);
+      if (rule !== 'none') countEvent(`arena/rule/${rule}`);
     }
     this.matchStats = new MatchStats({
       mode: this.mode,

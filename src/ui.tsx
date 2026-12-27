@@ -135,9 +135,11 @@ export function App({ g }: GameProps) {
         {((ov === null && !g.onlinePaused) || (ov === 'replay' && !g.sidePage)) && <EdgePointers g={g} />}
         {ov === null && g.campaign.takeOvers.length > 0 && <TakingOver g={g} />}
         {ov === null && g.countdown && <StartCountdown g={g} />}
-        {ov === null && !g.onlinePaused && g.newRule && <Float id="fight-rule" at="bottom" className="pointer-events-none bottom-14 w-max max-w-[60vw] border-gold bg-space/80 px-3.5 py-1.5 text-center text-sm phone:top-14 phone:bottom-auto phone:py-1 phone:text-xs" /* (on a phone under the pause button, clear of the thumbs) */><b className="text-gold">{g.newRule.name}</b> {g.newRule.text}</Float>}
-        {g.sidePage ? <SidePages g={g} wait={paused && g.netWaiting() && <NetWait g={g} row className="bottom-0" />} /> : <Screen g={g} paused={paused} />}
-        {g.online && !g.online.closed && ov !== 'online' && <NetInfo g={g} flying={flying} />}
+        {ov === null && !g.onlinePaused && g.newRule && <Float id="fight-rule" at="bottom" className={cx('pointer-events-none bottom-14 w-max max-w-[60vw] border-gold bg-space/80 px-3.5 py-1.5 text-center text-sm phone:bottom-auto phone:py-1 phone:text-xs', g.practice.on ? 'phone:top-27' : 'phone:top-14') /* (on a phone under the pause button, and the buttons for another ship, clear of the thumbs) */}><b className="text-gold">{g.newRule.name}</b> {g.newRule.text}</Float>}
+        {/* (The menu stays as it is under the Arena panels, its lists where they were scrolled to.) */}
+        {(!g.sidePage || g.pickingArena) && <div className="contents" inert={g.pickingArena}><Screen g={g} paused={paused} /></div>}
+        {g.sidePage && <SidePages g={g} wait={paused && g.netWaiting() && <NetWait g={g} row className="bottom-0" />} />}
+        {!(g.pickingArena && g.touchUi) /* (nor is there room for this) */ && g.online && !g.online.closed && ov !== 'online' && <NetInfo g={g} flying={flying} />}
         {/* (While paused it has its place on that screen.) */}
         {g.netWaiting() && !g.onlinePaused && <NetWait g={g} leave={flying} className="pointer-events-none top-[40%] z-20 phone:top-18" />}
         {g.toastText && (
@@ -330,7 +332,7 @@ const NetWait = ({ g, className, row, leave }: GameProps & { className: string; 
 
 /** What Game.sidePage says. `wait`: as SidePage takes it. */
 const SidePages = ({ g, wait }: GameProps & { wait?: ReactNode }) =>
-  (g.pickingArena ? <><div className="contents" inert><Menu g={g} /></div>{g.sidePage === 'arena' ? <ArenaPanel g={g} /> : <CustomHazardsPanel g={g} />}</> : g.sidePage === 'settings' ? <SettingsPage g={g} wait={wait} /> : g.sidePage === 'keys' ? <KeysPage g={g} wait={wait} /> : <HowToPlay g={g} wait={wait} />);
+  (g.sidePage === 'arena' ? <ArenaPanel g={g} /> : g.sidePage === 'customHazards' ? <CustomHazardsPanel g={g} /> : g.sidePage === 'settings' ? <SettingsPage g={g} wait={wait} /> : g.sidePage === 'keys' ? <KeysPage g={g} wait={wait} /> : <HowToPlay g={g} wait={wait} />);
 
 const LOADING_TWEAKS = 'Loading your saved tweaks. No match can start until they have loaded.';
 
@@ -535,7 +537,8 @@ function PauseMenu({ g }: GameProps) {
       <div className="relative">
         <div className={cx('flex flex-col items-center gap-3.5', g.netWaiting() && 'invisible')}>
           <Title>Paused</Title>
-          {pauseNote(g) ? <Sub>{pauseNote(g)}</Sub> : g.fightRule && <Sub>{g.fightRule.name}: {g.fightRule.text}</Sub>}
+          {pauseNote(g) && <Sub>{pauseNote(g)}</Sub>}
+          {g.fightRule && <Sub>{g.fightRule.name}: {g.fightRule.text}</Sub>}
         </div>
         {g.netWaiting() && <NetWait g={g} row className="bottom-0" />}
       </div>

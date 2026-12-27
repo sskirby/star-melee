@@ -5,6 +5,7 @@ import { RANDOM_SHIP, stepPick } from '../picks.ts';
 import type { World } from '../sim.ts';
 import { shipAfter, swapShip } from '../sim/gates.ts';
 import { forSeats } from '../tally.ts';
+import { shipUnder } from '../arena-choice.ts';
 import { reportedShip } from '../telemetry.ts';
 import type { ShipConfig } from '../types.ts';
 import { GameMode, type ModeId } from './mode.ts';
@@ -65,7 +66,7 @@ export class PracticeMode extends DuelMode {
     if (!this.on || game.state !== 'playing') return;
     const next = this.shipBeside(dir);
     game.picks[0].ship = next.id;
-    swapShip(game.world!, 0, next);
+    swapShip(game.world!, 0, shipUnder(game.fightRule, next));
     game.rememberChoices();
     game.render();
   }

@@ -42,6 +42,10 @@ export function counts(key: CustomKey, { centre, asteroids }: CustomHazards): bo
   return key !== 'layout' || asteroids !== 'none';
 }
 
+/** `own`, with whatever is changed between `was` and `now`. */
+export const changedIn = (own: CustomHazards, was: CustomHazards, now: CustomHazards): CustomHazards =>
+  ({ ...own, ...Object.fromEntries(CUSTOM_KEYS.filter((key) => now[key] !== was[key]).map((key) => [key, now[key]])) });
+
 /** Which third of the sizes a match can roll. */
 const THIRDS = { small: 0, medium: 1, large: 2 } as const;
 const PLATFORMS = { none: 0, one: 1, two: 2 } as const;
@@ -51,8 +55,6 @@ export function withCustomHazards(game: GameConfig, pick: CustomHazards): GameCo
   const g = structuredClone(game), { variety: v, centralBody: cb, asteroids: a, powerUps, customHazards: by } = g;
   const kinds = v.centralBodyTypes.filter((t) => (t.kind ?? 'planet') === pick.centre);
   if (kinds.length) v.centralBodyTypes = kinds;
-  // (A kind that a mod has given no weight would never be drawn, even as the only one.)
-  if (kinds.length && kinds.every((t) => t.weight === 0)) for (const t of kinds) t.weight = 1;
   if (pick.size !== 'any') {
     const [lo, hi] = v.centralBodyRadiusMultiplier, third = (hi - lo) / 3, n = THIRDS[pick.size];
     v.centralBodyRadiusMultiplier = [lo + third * n, n === 2 ? hi : lo + third * (n + 1)];

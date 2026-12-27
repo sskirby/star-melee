@@ -15,6 +15,7 @@ import type { HazardLevel } from '../src/hazard-level.ts';
 import type { FakeGame } from './fakes/game.ts';
 import type { Game } from '../src/main.ts';
 import type { TweakFiles } from '../src/types.ts';
+import { NORMAL_CUSTOM } from '../src/custom-hazards.ts';
 
 const TALON = 'config/ships/talon_interceptor.json';
 
@@ -66,6 +67,22 @@ test('a guest\'s Esc brings up the pause at once, before the host has heard of i
   const { p, r } = await justPaused();
   assert.equal(p.game.onlinePaused, true);
   assert.equal(r.host.onlinePaused, false);
+});
+
+/** The same, under a special rule. */
+async function pausedUnderRule() {
+  const m = await dueling(async () => { const s = await joined(); s.r.host.setArena({ rule: 'slippery' }); s.r.settle(); return s; });
+  assert.equal(m.p.shows('fight-rule'), true);
+  m.p.press('Escape');
+  return m;
+}
+
+test('an online pause names the special rule of the fight', async () => {
+  (await pausedUnderRule()).p.assertSays('pause', 'Either of you can resume.', 'Slippery space');
+});
+
+test('the note of the rule that a fight begins with is not shown over an online pause screen', async () => {
+  assert.equal((await pausedUnderRule()).p.shows('fight-rule'), false);
 });
 
 test('the frame rate is not shown over an online pause screen', async () => {
@@ -1849,4 +1866,37 @@ test('a guest whose page stalls as the match goes on, and a spectator who takes 
   }, 1, 1, (when, player) => player === 1 && when < 0.6);
   assert.equal(watcher.online!.lock!.resyncs, 1);
   assert.deepEqual(r.all((g) => g.countdown), ['2', '2', '2']);
+});
+
+/** Hazards that the other player picks one by one. */
+const THEIRS = { ...NORMAL_CUSTOM, centre: 'planet', platforms: 'two' } as const;
+/** This browser has joined a host who then picks this arena. (What the host's browser remembers of it is taken away: they share one here.) */
+async function joinedUnder(arena: Partial<Game['arena']>): Promise<Game> {
+  const { p, r, them } = await joined();
+  them.setArena(arena);
+  p.page.localStorage.removeItem('kirbyMelee.arena');
+  r.settle();
+  return p.game;
+}
+
+test('a player who changes only the hazards does not take over the other\'s special rule for later', async () => {
+  const game = await joinedUnder({ rule: 'slippery' });
+  game.setArena({ hazards: 'low' });
+  assert.deepEqual(game.arena, { hazards: 'low', rule: 'slippery' });
+  game.leaveOnline();
+  assert.deepEqual(game.arena, { hazards: 'low', rule: null });
+});
+
+test('a player who changes only the rule does not take over the other\'s hazards for later', async () => {
+  const game = await joinedUnder({ hazards: THEIRS });
+  game.setArena({ rule: 'samples' });
+  game.leaveOnline();
+  assert.deepEqual([game.arena, game.customHazards], [{ hazards: 'normal', rule: 'samples' }, NORMAL_CUSTOM]);
+});
+
+test('of the other\'s custom hazards a player takes over only those they changed themselves', async () => {
+  const game = await joinedUnder({ hazards: THEIRS });
+  game.setArena({ hazards: { ...THEIRS, platforms: 'one' } });
+  game.leaveOnline();
+  assert.deepEqual(game.arena, { hazards: { ...NORMAL_CUSTOM, platforms: 'one' }, rule: null });
 });

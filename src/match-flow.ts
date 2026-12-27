@@ -11,7 +11,7 @@ import { loadArena, loadLocalChoices, loadName, saveArena, saveLocalChoices, sav
 import { resultCue, type ResultCue } from './fight-cues.ts';
 import { COOP_SIDES } from './coop.ts';
 import { battleTheme, type BattleSetting } from './terrain.ts';
-import { checkArena, isCustom, ruleOf, sameArena, underRule, type ArenaChoice } from './arena-choice.ts';
+import { checkArena, isCustom, ownArena, ruleOf, sameArena, underRule, type ArenaChoice } from './arena-choice.ts';
 import type { CustomHazards } from './custom-hazards.ts';
 import type { HazardLevel } from './hazard-level.ts';
 import { isAgainstComputer, isMode, isOnlineMode, MODES, type Mode } from './modes.ts';
@@ -508,15 +508,22 @@ export abstract class MatchFlow {
     const arena = checkArena(fromNet ? change : { ...this.arena, ...change as Partial<ArenaChoice> });
     if (!arena || (!fromNet && !this.maySetArena)) return;
     if (!sameArena(arena, this.arena)) {
-      this.arena = arena;
+      const was = this.arena;
+      this.showArena(arena);
       for (const p of this.picks) p.ready = false;
       if (!fromNet) {
-        if (isCustom(arena.hazards)) this.customHazards = arena.hazards;
-        saveArena(arena, this.customHazards);
+        const own = ownArena({ arena: this.online ? loadArena().arena : was, custom: this.customHazards }, was, arena);
+        this.customHazards = own.custom;
+        saveArena(own.arena, own.custom);
         this.online?.settingChanged('arena');
       }
     }
     this.render();
+  }
+
+  private showArena(arena: ArenaChoice): void {
+    this.arena = arena;
+    if (!isCustom(arena.hazards) && this.sidePage === 'customHazards') this.sidePage = 'arena'; // (that panel shows hazards picked one by one, which these aren't)
   }
 
   /** Is the Arena panel up, or the one for each hazard? */
@@ -1224,7 +1231,7 @@ export abstract class MatchFlow {
   keepRoom(room: OnlineSession, reason: string, broker: BrokerState, stay: boolean): void {
     this.online = room;
     this.notify(null);
-    this.arena = loadArena().arena; // as on leaving
+    this.showArena(loadArena().arena); // as on leaving
     for (const p of this.picks) p.ready = false;
     this.lobby.reopen(room.link as NetLink, room.code, reason, broker);
     if (stay) {
@@ -1292,7 +1299,7 @@ export abstract class MatchFlow {
     }
     this.fightCrowd = null;
     if (o) { this.tally = NO_TALLY; this.fightNames = NO_NAMES; } // it was against them
-    this.arena = loadArena().arena; // the other player's pick was only for playing together
+    this.showArena(loadArena().arena); // the other player's pick was only for playing together
     if (!quiet) this.world = null; // what is left of the match may be broken, and showMenu starts a demo
     // A guest who played with the host's config goes back to their own.
     if (this.config.game !== this.ownConfig.game) { this.useGameConfig(this.ownConfig); if (quiet) this.startDemo(); }

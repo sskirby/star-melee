@@ -3,6 +3,7 @@
 // same, and may look even if they may not change it.) What the choices do: src/arena-choice.ts, src/custom-hazards.ts.
 
 import { useLayoutEffect, useRef, type ReactNode } from 'react';
+import { FULL_TURN } from './angles.ts';
 import { isCustom, SURPRISE } from './arena-choice.ts';
 import { counts, CUSTOM_CHOICES, CUSTOM_KEYS, type CustomHazards, type CustomKey } from './custom-hazards.ts';
 import { HAZARD_LEVELS, type Hazards } from './hazard-level.ts';
@@ -38,7 +39,7 @@ function PanelBox({ g, id, title, before, beside, children }: GameProps & { id: 
   const done = useRef<HTMLButtonElement>(null);
   useLayoutEffect(() => { done.current?.focus({ preventScroll: true }); }, []);
   return (
-    <Overlay id={id} dim="dark" bar={!!g.online} dense>
+    <Overlay id={id} dim="dark" bar={!!g.online && !g.touchUi} dense>
       <section role="dialog" aria-label={title} className="w-[900px] max-w-[96vw] shrink-0 rounded-xl border border-t-4 border-line border-t-gold bg-sheet/96 px-5.5 py-4 shadow-[0_8px_30px_rgb(0_0_0/0.6)] phone:px-3 phone:py-1.5">
         <div className="mb-3 flex flex-wrap items-center gap-x-4 gap-y-2 phone:mb-1.5 phone:gap-x-3">
           {before}
@@ -102,7 +103,7 @@ export function CustomHazardsPanel({ g }: GameProps) {
 // ---------------------------------------------------------------- the map
 
 const MID = { x: 100, y: 100 };
-const spot = (turn: number, out: number) => ({ x: MID.x + Math.cos(turn * 2 * Math.PI) * out, y: MID.y + Math.sin(turn * 2 * Math.PI) * out });
+const spot = (turn: number, out: number) => ({ x: MID.x + Math.cos(turn * FULL_TURN) * out, y: MID.y + Math.sin(turn * FULL_TURN) * out });
 /** Far from even, but the same every time. */
 const uneven = (n: number, of: number): number => (n * 0.618034 * of) % of;
 
@@ -119,30 +120,30 @@ function ArenaMap({ hazards: h }: { hazards: CustomHazards }) {
   const flares = h.centre === 'star' ? WEDGES[h.flares] : 0, jets = h.centre === 'blackHole' && h.flares !== 'off';
   const platforms = planet && h.platforms !== 'none' ? h.platforms === 'one' ? 1 : 2 : 0;
   return (
-    <div className="flex min-h-40 flex-col rounded-lg border border-line bg-[#050816] phone:min-h-0 max-[599px]:[display:none]">
+    <div className="flex min-h-40 flex-col rounded-lg border border-line bg-space phone:min-h-0 max-[599px]:[display:none]">
       {/* (Placed so that the rows beside it say how high it is.) */}
       <div className="relative flex-1"><svg viewBox="0 0 200 200" className="absolute inset-0 size-full" role="img" aria-label="A sketch of this arena">
         <defs>
-          <radialGradient id="map-planet" cx=".35" cy=".3"><stop offset="0" stopColor="#7ec8ff" /><stop offset="1" stopColor="#153a66" /></radialGradient>
-          <radialGradient id="map-star"><stop offset="0" stopColor="#fff6cf" /><stop offset=".6" stopColor="#ffc23c" /><stop offset="1" stopColor="#ff7a1a" /></radialGradient>
+          <radialGradient id="map-planet" cx=".35" cy=".3"><stop offset="0" className="[stop-color:var(--color-energy)]" /><stop offset="1" className="[stop-color:var(--color-accent)]" /></radialGradient>
+          <radialGradient id="map-star"><stop offset="0" className="[stop-color:var(--color-white)]" /><stop offset=".6" className="[stop-color:var(--color-gold)]" /><stop offset="1" className="[stop-color:var(--color-ember)]" /></radialGradient>
         </defs>
-        <g className="rocks" fill="#a29a8e" opacity={h.layout === 'any' ? MAYBE : 1}>
+        <g className="rocks fill-rock stroke-rock" strokeWidth="0" opacity={h.layout === 'any' ? MAYBE : 1}>
           {rocks.map((i) => {
             if (h.layout !== 'shower') { const { x, y } = spot(i / rocks.length, 72 + uneven(i, 14)); return <circle key={i} cx={x} cy={y} r={2 + (i % 3)} />; }
             const x = 12 + uneven(i, 176), y = 10 + uneven(i * 7 + 3, 180);
-            return <g key={i}><path d={`M${x} ${y}l-9 -5`} stroke="#a29a8e" strokeWidth="1" opacity=".6" /><circle cx={x} cy={y} r={2 + (i % 3)} /></g>;
+            return <g key={i}><path d={`M${x} ${y}l-9 -5`} strokeWidth="1" opacity=".6" /><circle cx={x} cy={y} r={2 + (i % 3)} /></g>;
           })}
         </g>
-        {Array.from({ length: flares }, (_, i) => { const a = spot(i / 3 + 0.05, 62), b = spot(i / 3 + 0.17, 62); return <path key={i} className="flare" d={`M${MID.x} ${MID.y}L${a.x} ${a.y}A62 62 0 0 1 ${b.x} ${b.y}Z`} fill="#ff9b3d" opacity=".5" />; })}
-        {jets && <path className="jets" d="M96 100L88 20h24L104 100L112 180h-24z" fill="#8f7bff" opacity={{ off: 0, rare: 0.3, normal: 0.5, often: 0.85 }[h.flares]} transform="rotate(25 100 100)" />}
-        {planet && h.minefield !== 'off' && <g className="mines" fill="#ff9b3d" opacity={h.minefield === 'on' && !anyBody ? 1 : MAYBE}>{Array.from({ length: 10 }, (_, i) => { const { x, y } = spot(i / 10, r + 15); return <circle key={i} cx={x} cy={y} r="2.2" />; })}</g>}
+        {Array.from({ length: flares }, (_, i) => { const a = spot(i / 3 + 0.05, 62), b = spot(i / 3 + 0.17, 62); return <path key={i} className="flare fill-ember" d={`M${MID.x} ${MID.y}L${a.x} ${a.y}A62 62 0 0 1 ${b.x} ${b.y}Z`} opacity=".5" />; })}
+        {jets && <path className="jets fill-jet" d="M96 100L88 20h24L104 100L112 180h-24z" opacity={{ off: 0, rare: 0.3, normal: 0.5, often: 0.85 }[h.flares]} transform="rotate(25 100 100)" />}
+        {planet && h.minefield !== 'off' && <g className="mines fill-ember" opacity={h.minefield === 'on' && !anyBody ? 1 : MAYBE}>{Array.from({ length: 10 }, (_, i) => { const { x, y } = spot(i / 10, r + 15); return <circle key={i} cx={x} cy={y} r="2.2" />; })}</g>}
         {h.centre === 'blackHole'
-          ? <g><circle cx="100" cy="100" r={r + 5} fill="none" stroke="#c9b8ff" strokeWidth="3" opacity=".7" /><circle cx="100" cy="100" r={r} fill="#000" /></g>
-          : <circle cx="100" cy="100" r={r} fill={anyBody ? 'none' : h.centre === 'star' ? 'url(#map-star)' : 'url(#map-planet)'} stroke={anyBody || h.size === 'any' ? '#dfe6ff' : 'none'} strokeDasharray="3 4" opacity={anyBody ? 0.7 : 1} />}
-        {anyBody && <text x="100" y="107" textAnchor="middle" fontSize="20" fill="#dfe6ff" opacity=".7">?</text>}
-        {Array.from({ length: platforms }, (_, i) => { const { x, y } = spot(i / 2 + 0.64, r + 26); return <rect key={i} className="platform" x={x - 6} y={y - 3} width="12" height="6" fill="#ffc23c" transform={`rotate(${40 + i * 180} ${x} ${y})`} opacity={h.platforms === 'maybe' || anyBody ? MAYBE : 1} />; })}
-        {Array.from({ length: DROPS[h.powerUps] }, (_, i) => { const { x, y } = spot(i / 3 + 0.3, r + 34); return <rect key={i} className="drop" x={x - 3.5} y={y - 3.5} width="7" height="7" fill="#5dffa0" transform={`rotate(45 ${x} ${y})`} />; })}
-        <path d="M12 60l14 6-14 6 4-6z" fill="#4fd1ff" /><path d="M188 128l-14 6 14 6-4-6z" fill="#ff7a59" />
+          ? <g><circle cx="100" cy="100" r={r + 5} className="fill-none stroke-jet" strokeWidth="3" opacity=".7" /><circle cx="100" cy="100" r={r} className="fill-black" /></g>
+          : <circle cx="100" cy="100" r={r} fill={anyBody ? 'none' : h.centre === 'star' ? 'url(#map-star)' : 'url(#map-planet)'} className={anyBody || h.size === 'any' ? 'stroke-ink' : undefined} strokeDasharray="3 4" opacity={anyBody ? 0.7 : 1} />}
+        {anyBody && <text x="100" y="107" textAnchor="middle" fontSize="20" className="fill-ink" opacity=".7">?</text>}
+        {Array.from({ length: platforms }, (_, i) => { const { x, y } = spot(i / 2 + 0.64, r + 26); return <rect key={i} className="platform fill-gold" x={x - 6} y={y - 3} width="12" height="6" transform={`rotate(${40 + i * 180} ${x} ${y})`} opacity={h.platforms === 'maybe' || anyBody ? MAYBE : 1} />; })}
+        {Array.from({ length: DROPS[h.powerUps] }, (_, i) => { const { x, y } = spot(i / 3 + 0.3, r + 34); return <rect key={i} className="drop fill-crew" x={x - 3.5} y={y - 3.5} width="7" height="7" transform={`rotate(45 ${x} ${y})`} />; })}
+        <path d="M12 60l14 6-14 6 4-6z" className="fill-energy" /><path d="M188 128l-14 6 14 6-4-6z" className="fill-muted" />
       </svg></div>
       <p className="m-0 px-2 pb-1.5 text-center text-xs opacity-60 phone:pb-0.5 phone:text-2xs">Faint: only in some fights</p>
     </div>);

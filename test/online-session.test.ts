@@ -649,7 +649,7 @@ test('spectators see the picker as the players do, and what they send changes no
   watcher.online!.setReady();
   watcher.setMode('team');
   watcher.setArena({ hazards: 'low' });
-  for (const m of [pickOf(r.guest, { ready: false, ship: r.guest.config.ships[3].id }), { type: 'mode', mode: 'team' }, { type: 'hazards', level: 'low' }]) theirs.send(m as NetMessage);
+  for (const m of [pickOf(r.guest, { ready: false, ship: r.guest.config.ships[3].id }), { type: 'mode', mode: 'team' }, { type: 'arena', arena: { hazards: 'low', rule: null } }]) theirs.send(m as NetMessage);
   r.settle();
   assert.deepEqual(shown(r.host), before);
   assert.deepEqual(shown(r.guest), before);
@@ -3438,4 +3438,32 @@ test('a "ready" given for other custom hazards does not count', async () => {
   assert.equal(readies(host)[1], false);
   host.online!.receive(pickOf(guest, { ready: true }));
   assert.equal(readies(host)[1], true);
+});
+
+test('a host whose guest has left has its own arena again', async () => {
+  const r = await room(), { host, guest } = r;
+  guest.setArena(ODD_ARENA);
+  r.settle();
+  assert.deepEqual(host.arena, ODD_ARENA);
+  guest.leaveOnline();
+  r.settle();
+  assert.deepEqual(host.arena, { hazards: 'normal', rule: null });
+});
+
+test('the panel for each hazard gives way to the Arena panel when the other player picks a level', async () => {
+  const r = await room(), { host, guest } = r;
+  guest.setArena(ODD_ARENA);
+  guest.openSidePage('customHazards');
+  r.settle();
+  host.setArena({ hazards: 'high' });
+  r.settle();
+  assert.equal(guest.sidePage, 'arena');
+});
+
+test('the Arena panel closes when the other player picks a mode without one', async () => {
+  const r = await room(), { host, guest } = r;
+  guest.openSidePage('arena');
+  host.setMode('gauntlet');
+  r.settle();
+  assert.deepEqual([guest.mode, guest.sidePage], ['gauntlet', null]);
 });

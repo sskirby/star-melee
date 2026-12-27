@@ -16,6 +16,8 @@ async function custom(saved?: Record<string, string>): Promise<BareGame> {
 }
 /** What is pressed in a row of it. */
 const picked = (p: BareGame, row: string) => p.html(`data-hazard="${row}"`).match(/<button[^>]* aria-pressed="true".*?<\/button>/g)!.map(words);
+/** The ids of the rules that are marked as picked. */
+const rulesPicked = (p: BareGame) => p.html('id="arena-rules"').split('<button').filter((b) => b.includes('aria-pressed="true"')).map((b) => b.split('data-rule="')[1].split('"')[0]);
 /** A duel, begun. */
 const fight = (p: BareGame, seed = 1) => { p.game.startMatch({ ships: ['iron_swarm', 'chrome_raider'], seed }); return p.game.world!; };
 
@@ -33,7 +35,7 @@ test('the panel offers the usual rules, each special one and a surprise, with th
   p.game.openSidePage('arena');
   p.assertSays('arena-rules', 'Standard', 'Slippery space', 'Bottomless batteries', 'Free samples', 'Surprise me');
   p.game.setArena({ rule: 'samples' });
-  assert.deepEqual(p.html('id="arena-rules"').match(/<button[^>]* aria-pressed="true"[^>]*/g)!.map((b) => /data-rule="(\w+)"/.exec(b)![1]), ['samples']);
+  assert.deepEqual(rulesPicked(p), ['samples']);
 });
 
 test('Esc goes back from the custom hazards to the arena, and from there to the menu', async () => {
@@ -112,14 +114,28 @@ test('a special rule goes for every ship of a melee of two teams', async () => {
   assert.ok(game.world!.fleets.flat().every((s) => s.thrust === 2 * game.shipById(s.id)!.thrust));
 });
 
-test('the players are told of the rule as the fight begins, and whenever it is paused', async () => {
+/** A duel with free samples has just begun. */
+async function sampling(): Promise<BareGame> {
   const p = await openGame();
   p.game.setArena({ rule: 'samples' });
   fight(p);
   p.tick();
-  p.assertSays('fight-rule', 'Free samples', 'Every ability costs half the energy.');
+  return p;
+}
+
+test('the players are told of the rule as the fight begins', async () => {
+  (await sampling()).assertSays('fight-rule', 'Free samples', 'Every ability costs half the energy.');
+});
+
+test('some seconds into the fight the rule is told no more', async () => {
+  const p = await sampling();
+  assert.equal(p.shows('fight-rule'), true);
   p.tick(5 * 60);
   assert.equal(p.shows('fight-rule'), false);
+});
+
+test('a pause names the rule', async () => {
+  const p = await sampling();
   p.game.togglePause();
   p.assertSays('pause', 'Free samples');
 });

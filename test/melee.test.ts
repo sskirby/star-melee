@@ -99,6 +99,14 @@ test('a new budget takes back the ready of whoever has it', async () => {
   for (const g of r.all((g) => g)) assert.ok(!g.crowd[2].ready);
 });
 
+test('a ready said before new hazards had arrived does not count', async () => {
+  const r = await melee(3), third = r.watchers[0];
+  third.online!.setReady();
+  r.host.setArena({ hazards: 'high' });
+  r.settle();
+  assert.deepEqual(r.all((g) => [g.arena.hazards, !!g.crowd[2].ready]), [['high', false], ['high', false], ['high', false]]);
+});
+
 test('new hazards reach everyone in a melee, and take back ready', async () => {
   const { r } = await thirdReady();
   assert.ok(r.host.crowd[2].ready);

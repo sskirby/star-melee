@@ -207,3 +207,47 @@ test('a match in which a player stops saving battery counts as neither', async (
   game.changeSetting('detail', 'low');
   assert.equal(game.matchStats!.info.quality, 'mixed');
 });
+
+/** What the reports say of the arena of a duel that begins now: what is counted, and what goes with the match. */
+function arenaReported({ game }: Awaited<ReturnType<typeof openGame>>) {
+  game.startMatch({ seed: 1 });
+  const { hazards, rule } = game.matchStats!.info;
+  return { counted: counted.filter((x) => x.startsWith('arena/')), hazards, rule };
+}
+
+test('a match is reported with its hazard level, and nothing is counted of the usual arena', async () => {
+  assert.deepEqual(arenaReported(await openGame()), { counted: [], hazards: 'normal', rule: 'none' });
+});
+
+test('hazards picked one by one are counted, and reported as custom', async () => {
+  const p = await openGame();
+  p.game.setArena({ hazards: { ...p.game.customHazards, centre: 'star' } });
+  assert.deepEqual(arenaReported(p), { counted: ['arena/custom'], hazards: 'custom', rule: 'none' });
+});
+
+test('a special rule is counted and reported', async () => {
+  const p = await openGame();
+  p.game.setArena({ rule: 'slippery' });
+  assert.deepEqual(arenaReported(p), { counted: ['arena/rule/slippery'], hazards: 'normal', rule: 'slippery' });
+});
+
+test('a duel under a surprise is reported with the rule that was drawn', async () => {
+  const p = await openGame();
+  p.game.setArena({ rule: 'surprise' });
+  assert.deepEqual(arenaReported(p).counted, ['arena/rule/surprise']);
+  p.destroy(1);
+  assert.equal(logs.find((l) => l.line.startsWith('duel '))!.attributes.rule, p.game.fightRule!.id);
+});
+
+test('a rule that a player made up is never named in the reports', async () => {
+  const p = await openGame({ tweaks: { 'config/game.json': { arenaRules: [{ id: 'my secret', name: 'Mine', text: 'Fast.', multiply: { thrust: 3 } }] } } });
+  p.game.setArena({ rule: 'my secret' });
+  const { counted, rule } = arenaReported(p);
+  assert.deepEqual([p.game.fightRule!.id, counted, rule], ['my secret', ['arena/rule/tweaked'], 'tweaked']);
+});
+
+test('nor is it once the tweak is gone, though it is still remembered', async () => {
+  const p = await openGame({ saved: { 'kirbyMelee.arena': '{"hazards":"normal","rule":"my secret"}' } });
+  assert.equal(p.game.arena.rule, 'my secret');
+  assert.deepEqual(arenaReported(p), { counted: [], hazards: 'normal', rule: 'none' });
+});

@@ -369,12 +369,12 @@ test('the switches and the full-screen button are in one row on small phones, be
   await page.context().close();
 });
 
-test('on a computer the mode switches, their key hint and the hazards switch stay clear of each other', async ({ page }) => {
+test('on a computer the mode switches, their key hint and the Arena button stay clear of each other', async ({ page }) => {
   await noPixels(page);
   await openGame(page);
   for (const width of [900, 959, 960, 1109, 1110, 1279, 1280, 1435, 1920]) {
     await page.setViewportSize({ width, height: 720 });
-    const [tabs, hazards] = await page.evaluate(() => ['#mode-tabs', '#btn-arena'].map((q) => [...document.querySelector(q)!.children].map((el) => el.getBoundingClientRect()).filter((r) => r.width)
+    const [tabs, hazards] = await page.evaluate(() => ['#mode-tabs > *', '#btn-arena'].map((q) => [...document.querySelectorAll(q)].map((el) => el.getBoundingClientRect()).filter((r) => r.width)
       .map(({ left, right, top }) => ({ left, right, top }))));
     if (tabs[0].top !== hazards[0].top && Math.abs(tabs[0].top - hazards[0].top) > 20) continue; // below each other
     expect(tabs.at(-1)!.right, `${width}`).toBeLessThan(hazards[0].left);

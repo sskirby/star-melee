@@ -2,12 +2,12 @@
 // (src/hazard-level.ts, src/custom-hazards.ts), and a special rule that goes for every ship (game.json `arenaRules`).
 // Online both players share one.
 
-import { checkCustom, type CustomHazards } from './custom-hazards.ts';
+import { changedIn, checkCustom, type CustomHazards } from './custom-hazards.ts';
 import { isHazardLevel, type Hazards } from './hazard-level.ts';
 import { upgraded } from './upgrades.ts';
 import { makeRng } from './util.ts';
 import type { Seat } from './seats.ts';
-import type { ArenaRule, FittedShip } from './types.ts';
+import type { ArenaRule, FittedShip, ShipConfig } from './types.ts';
 
 export interface ArenaChoice {
   hazards: Hazards;
@@ -35,6 +35,18 @@ export const sameArena = (a: ArenaChoice, b: unknown): boolean => JSON.stringify
 
 export const isCustom = (hazards: Hazards): hazards is CustomHazards => typeof hazards === 'object';
 
+/**
+ * What a browser remembers once its player has changed `was` into `now`: only what they changed, as the rest may be the
+ * other player's. `own` is what it remembered of the last pick and of the hazards picked one by one.
+ */
+export function ownArena(own: { arena: ArenaChoice; custom: CustomHazards }, was: ArenaChoice, now: ArenaChoice): { arena: ArenaChoice; custom: CustomHazards } {
+  const rule = now.rule === was.rule ? own.arena.rule : now.rule;
+  if (JSON.stringify(now.hazards) === JSON.stringify(was.hazards)) return { arena: { ...own.arena, rule }, custom: own.custom };
+  if (!isCustom(now.hazards)) return { arena: { hazards: now.hazards, rule }, custom: own.custom };
+  const custom = isCustom(was.hazards) ? changedIn(own.custom, was.hazards, now.hazards) : now.hazards;
+  return { arena: { hazards: custom, rule }, custom };
+}
+
 /** Sets the draw of a surprise apart from a match's other draws. */
 const RULE_SEED = 0x3f84d5b5;
 
@@ -43,10 +55,13 @@ export function ruleOf(rules: readonly ArenaRule[], rule: string | null, seed: n
   return rule === SURPRISE ? rules[Math.floor(makeRng((seed ^ RULE_SEED) >>> 0)() * rules.length)] : rules.find((r) => r.id === rule);
 }
 
+/** This ship as the rule makes it. */
+export const shipUnder = (rule: ArenaRule | null, ship: ShipConfig): ShipConfig => (rule ? upgraded(ship, rule.multiply) : ship);
+
 /** The same seats and fleets, with every ship as the rule makes it. (One that is in both stays the same in both.) */
-export function underRule<F extends readonly (readonly FittedShip[])[] | undefined>({ multiply }: ArenaRule, seats: readonly Seat[], teamFleets: F): { seats: Seat[]; teamFleets: F } {
+export function underRule<F extends readonly (readonly FittedShip[])[] | undefined>(rule: ArenaRule, seats: readonly Seat[], teamFleets: F): { seats: Seat[]; teamFleets: F } {
   const made = new Map<FittedShip, FittedShip>();
-  const better = (ship: FittedShip): FittedShip => { if (!made.has(ship)) made.set(ship, upgraded(ship, multiply)); return made.get(ship)!; };
+  const better = (ship: FittedShip): FittedShip => { if (!made.has(ship)) made.set(ship, shipUnder(rule, ship)); return made.get(ship)!; };
   return {
     seats: seats.map((seat) => ({ ...seat, ship: better(seat.ship), ...(seat.reserves && { reserves: seat.reserves.map(better) }) })),
     teamFleets: teamFleets?.map((fleet) => fleet.map(better)) as F,
