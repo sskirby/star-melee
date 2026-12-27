@@ -45,14 +45,13 @@ async function runInOrder(files: string[], patience: number): Promise<boolean> {
   const tests = run({ files, concurrency: availableParallelism(), signal: stop.signal });
   // (These two come at once. The rest is held back until the files before it have ended.)
   tests.on('test:dequeue', ({ name, nesting }) => { if (!nesting && files.includes(name)) running.add(name); });
-  tests.on('test:complete', ({ name }) => { running.delete(name); });
+  tests.on('test:complete', ({ name, nesting }) => { if (!nesting) running.delete(name); });
   tests.on('test:summary', ({ file, success }) => { if (file === undefined) passed = success; }); // (each file has one too)
   const report = tests.compose(spec);
   report.pipe(process.stdout);
   const late = setTimeout(() => {
     console.error(`Stopped after ${patience} seconds, while running: ${[...running].join(', ')}`);
     stop.abort();
-    setTimeout(() => process.exit(1), 1000); // (in case even that doesn't end it)
   }, patience * 1000);
   await once(report, 'end');
   clearTimeout(late);

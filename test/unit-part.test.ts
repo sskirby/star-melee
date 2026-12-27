@@ -46,7 +46,7 @@ function smallFolder(t: TestContext, files: Record<string, string>, slow = {}) {
 /** Runs the tool in that folder. */
 function tool(cwd: string, ...args: string[]) {
   const { NODE_TEST_CONTEXT: _, ...env } = process.env; // (or it would think that it is a test file itself)
-  return spawnSync(process.execPath, [fileURLToPath(new URL('tools/unit-part.ts', root)), ...args], { cwd, encoding: 'utf8', env });
+  return spawnSync(process.execPath, [fileURLToPath(new URL('tools/unit-part.ts', root)), ...args], { cwd, encoding: 'utf8', env, timeout: 40_000 });
 }
 
 /** Runs a part of these test files, as a machine of CI does. */
@@ -88,11 +88,18 @@ for (const [part, parts] of [['4', '3'], ['0', '3'], ['1.5', '3'], ['9', '9']]) 
   });
 }
 
+/** Runs a file that hangs like this, for 2 seconds. Its process writes its number down first. */
+function runHanging(t: TestContext, code: string) {
+  const folder = smallFolder(t, { a: PASSES, hangs: `import { writeFileSync } from 'node:fs'; writeFileSync('pid', String(process.pid));\n${code}` });
+  return { ...tool(folder, '1', '1', '2'), pid: Number(readFileSync(join(folder, 'pid'), 'utf8')) };
+}
+
 for (const [what, code] of [['a test that never ends', "test('it', () => new Promise(() => { setInterval(() => {}, 1000); }));"], ['an endless loop', 'for (;;);']]) {
-  test(`${what} is stopped in the end, and its file named`, (t) => {
-    const { status, stderr } = tool(smallFolder(t, { a: PASSES, hangs: code }), '1', '1', '2');
+  test(`${what} fails the machine in the end, and its file is named and stopped`, (t) => {
+    const { status, stderr, pid } = runHanging(t, code);
     assert.equal(status, 1);
     assert.equal(stderr, 'Stopped after 2 seconds, while running: test/hangs.test.ts\n');
+    assert.throws(() => process.kill(pid, 0), { code: 'ESRCH' }, 'it still runs');
   });
 }
 
@@ -100,11 +107,21 @@ test('a file that uses several cores counts for each of them', () => assert.equa
 
 test('a file that waits counts for as long as it does', () => assert.equal(coreSeconds('7.0 0.5 0.1\n'), 7));
 
-test('timing the files stops at one that fails, once those beside it have ended, and leaves the list as it was', (t) => {
-  const folder = smallFolder(t, { a: FAILS, b: "import { writeFileSync } from 'node:fs'; test('it', async () => { await new Promise((r) => setTimeout(r, 700)); writeFileSync('ended', ''); });" }, { mine: 9 });
-  const { status, stderr } = tool(folder, 'times');
+/** Times six files, of which the first fails at once. The others take a while, and then write down that they ended. Four run at a time. */
+function timeWithFailure(t: TestContext) {
+  const slow = (name: string) => `import { writeFileSync } from 'node:fs'; test('it', async () => { await new Promise((r) => setTimeout(r, 1500)); writeFileSync('${name} ended', ''); });`;
+  const folder = smallFolder(t, { a: FAILS, b: slow('b'), d: slow('d'), e: slow('e'), f: slow('f') }, { mine: 9 });
+  return { ...tool(folder, 'times'), folder };
+}
+
+test('timing the files names the one that fails, and leaves the list as it was', (t) => {
+  const { status, stderr, folder } = timeWithFailure(t);
   assert.equal(status, 1);
   assert.ok(stderr.includes('Failed, which says nothing about how long it takes: test/a.test.ts'), stderr);
-  assert.ok(existsSync(join(folder, 'ended')));
   assert.equal(readFileSync(join(folder, 'test/slow-files.json'), 'utf8'), '{"mine":9}');
+});
+
+test('timing the files waits for those beside one that fails, and starts no more', (t) => {
+  const { folder } = timeWithFailure(t);
+  assert.deepEqual(readdirSync(folder).filter((f) => f.endsWith('ended')), ['b ended', 'd ended']);
 });
