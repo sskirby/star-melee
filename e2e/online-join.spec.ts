@@ -291,7 +291,7 @@ test.describe('on a phone', () => {
     await expect(status(page)).toBeInViewport({ ratio: 1 });
   });
 
-  test('a double tap on what leaves a game presses nothing on the menu that comes up under it', async ({ page }) => {
+  test('a double tap on what leaves a screen presses nothing on the menu that comes up under it', async ({ page }) => {
     await noPixels(page);
     await openGame(page);
     // The events' times are the test's own, so that a slow machine changes nothing.
@@ -319,6 +319,9 @@ test.describe('on a phone', () => {
       ['#btn-wait-leave', () => waiting(false)],
       ['#btn-wait-leave', () => waiting(true)], // the one in the box with Keep waiting
       ['#btn-quit', () => show((g) => { g.startMatch(); g.togglePause(); })],
+      ['#btn-menu', () => show((g) => { g.startMatch(); const w = g.world!; w.ships[1].alive = false; w.endTimer = w.dt / 2; g.tick(1 / 60); g.tick(1 / 60); })],
+      ['#btn-settings-close', () => show((g) => g.openSidePage('settings'))],
+      ['#btn-how-close', () => show((g) => g.openSidePage('howToPlay'))],
     ];
     for (const [button, open] of ways) {
       await page.evaluate(() => document.querySelector('#under')?.remove());
@@ -338,6 +341,26 @@ test.describe('on a phone', () => {
       await expect(page.locator('#ship-tip'), button).toBeVisible();
       await page.keyboard.press('Shift'); // closes the card
     }
+  });
+
+  test('a double tap on Back from the settings presses nothing on the result that comes up under it', async ({ page }) => {
+    await noPixels(page);
+    await openGame(page);
+    await page.evaluate(() => {
+      const g = window.kirbyMelee;
+      Object.defineProperty(Event.prototype, 'timeStamp', { configurable: true, get: () => 1e6 }); // (so that a slow machine changes nothing)
+      g.startMatch();
+      const w = g.world!;
+      w.ships[1].alive = false;
+      w.endTimer = w.dt / 2;
+      for (let i = 0; i < 2; i++) g.tick(1 / 60);
+      g.openSidePage('settings');
+    });
+    const { x, y, width, height } = (await page.locator('#btn-settings-close').boundingBox())!;
+    await page.addStyleTag({ content: `#btn-rematch { position: fixed !important; left: ${x}px; top: ${y}px; width: ${width}px; height: ${height}px; z-index: 99; }` });
+    for (let i = 0; i < 2; i++) await page.touchscreen.tap(x + width / 2, y + height / 2);
+    await expect(page.locator('#over')).toBeVisible();
+    expect(await page.evaluate(() => window.kirbyMelee.state)).toBe('over');
   });
 
   test('a thumb held on the game\'s words selects none, but what people copy can be selected', async ({ page }) => {

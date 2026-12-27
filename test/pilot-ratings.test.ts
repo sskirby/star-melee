@@ -100,6 +100,14 @@ test('a fight that nobody has won in time is a draw', async () => {
   assert.ok(Math.abs(seconds - MAX_SECONDS) < 0.1, String(seconds));
 });
 
+test('fights can be given less time, which the pilots are told', async () => {
+  const asks: Entrant = { name: 'asks', code: 'function start({ seconds }) { log(seconds); } function think() {}' };
+  const { results: [{ points, seconds, logs }] } = await flyAll([asks, idle], schedule(2, ['iron_swarm'], 1, 1), { threads: 1, seconds: 1 });
+  assert.equal(points, 0.5);
+  assert.ok(Math.abs(seconds - 1) < 0.1, String(seconds));
+  assert.deepEqual(logs[0], ['1']);
+});
+
 test('the example pilot beats one that does nothing, and holds its own against the easy computer', async () => {
   const { results: flown, disqualified } = await flyAll([hunter, idle, easy], schedule(3, PRACTICE_SHIPS, 6, 1000));
   assert.deepEqual(disqualified, []);
@@ -157,7 +165,7 @@ test('the command tells pilots of the same name apart, prints what they logged, 
       await mkdir(path.dirname(file));
       await writeFile(file, `function think({ time }) { if (!time) log('I am ${n}'); }`);
     }
-    const run = (...args: string[]) => spawnSync(process.execPath, [fileURLToPath(at('run.ts')), ...files, '--arenas', '1', '--logs', ...args], { encoding: 'utf8' });
+    const run = (...args: string[]) => spawnSync(process.execPath, [fileURLToPath(at('run.ts')), ...files, '--arenas', '1', '--threads', '1', '--logs', ...args], { encoding: 'utf8' });
     const [one, two] = [run('--rated'), run('--seed', '5')];
     for (const { stdout } of [one, two]) for (const [n, file] of files.entries()) assert.ok(stdout.includes(`${file} logged, against `) && stdout.includes(`:\nI am ${n}\n`), stdout);
     assert.ok(two.stdout.includes('with seed 5, in talon_interceptor.'), two.stdout);

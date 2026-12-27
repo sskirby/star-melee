@@ -18,7 +18,7 @@ import { sameHex } from './hex.ts';
 import { cardOf, lookAt, questsOf, questText, roundsOf, stepOf } from './quests.ts';
 import { canGraft, type Improvement } from './improvements.ts';
 import { scoreText } from './teams.ts';
-import { Badge, Button, Card, CardList, cx, Detail, Hint, HoldButton, isAgain, ListHeading, Panel, playerColor, SwitchButton, SwitchRow, useKeysTakeFocus, type Click } from './ui-kit.tsx';
+import { Badge, Button, Card, CardList, cx, Detail, Hint, HoldButton, isAgain, leaveBy, ListHeading, Panel, playerColor, stopIfLeaving, SwitchButton, SwitchRow, useKeysTakeFocus, type Click } from './ui-kit.tsx';
 import type { Campaign, FleetShip } from './campaign.ts';
 import type { Game } from './main.ts';
 import type { CampaignStart, GauntletUpgrade, KeyCode, ShipConfig } from './types.ts';
@@ -188,7 +188,7 @@ function CampaignScreen({ g }: GameProps) {
     return true;
   };
   return (
-    <div id="campaign" className="absolute inset-0 flex flex-col bg-space">
+    <div id="campaign" className="absolute inset-0 flex flex-col bg-space" onClickCapture={stopIfLeaving}>
       <TopBar g={g} c={c} />
       <div className="flex min-h-0 flex-1 max-[720px]:flex-col phone:flex-row!">
         <GalaxyMap g={g} c={c} />
@@ -213,12 +213,12 @@ function TopBar({ g, c }: MapProps) {
         <span className="block h-2 w-28 overflow-hidden rounded-sm bg-track phone:w-16"><span className="block h-full bg-muted" style={{ width: `${(100 * alarm) / max}%` }} /></span>
         {Math.floor(alarm)} of {max}
       </span>
-      <Button id="btn-map-menu" className="ml-auto phone:py-1" onClick={() => g.showMenu()}>Menu {!g.touchUi && <small>(Esc)</small>}</Button>
+      <Button id="btn-map-menu" className="ml-auto phone:py-1" onClick={leaveBy(() => g.showMenu())}>Menu {!g.touchUi && <small>(Esc)</small>}</Button>
     </div>);
 }
 
 function GalaxyMap({ g, c }: MapProps) {
-  const canvas = useRef<HTMLCanvasElement>(null), room = useRef<HTMLDivElement>(null), painter = useRef<MapPainter>(null), size = useRef<MapSize>(null), clicked = useRef<Click<{ left: number; top: number }>>(null);
+  const canvas = useRef<HTMLCanvasElement>(null), room = useRef<HTMLDivElement>(null), painter = useRef<MapPainter>(null), size = useRef<MapSize>(null), clicked = useRef<Click<{ left: number; top: number }>>(null), again = useRef(false);
   const { cursor } = g.campaign;
   /** Keep a hex in view on a map that is larger than its room. */
   const reveal = (h: typeof cursor, middle = false) => {
@@ -249,12 +249,14 @@ function GalaxyMap({ g, c }: MapProps) {
       <canvas ref={canvas} id="map" role="img" aria-label="Map of the galaxy" className="m-auto block flex-none cursor-pointer"
               onClick={(e) => {
                 // (The first click of a double one may have scrolled the map to keep its hex in view: the second is for what was there before that.)
-                const there = isAgain(e, clicked.current) ? clicked.current.there : e.currentTarget.getBoundingClientRect();
+                again.current = isAgain(e, clicked.current);
+                const there = again.current ? clicked.current!.there : e.currentTarget.getBoundingClientRect();
                 clicked.current = { x: e.clientX, y: e.clientY, at: e.timeStamp, there };
                 const h = hexAt(c.rules.map, size.current!, e.clientX - there.left, e.clientY - there.top, placesWithFact(c));
                 if (h) g.campaign.pointAt(h);
               }}
-              onDoubleClick={() => { if (!g.campaign.probing && c.canMove(g.campaign.cursor)) g.campaign.onMap((x) => x.move(g.campaign.cursor)); }} />
+              /* (A slow double one may have begun on the button that led here: only one with both clicks on the map counts.) */
+              onDoubleClick={() => { if (again.current && !g.campaign.probing && c.canMove(g.campaign.cursor)) g.campaign.onMap((x) => x.move(g.campaign.cursor)); }} />
     </div>);
 }
 
