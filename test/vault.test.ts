@@ -6,6 +6,7 @@ import { Campaign, type Outcome, parseCampaign } from '../src/campaign.ts';
 import { actionsAt, factOf, goodsText, hexInfo, outcomeText } from '../src/campaign-words.ts';
 import { loadConfig } from '../src/config.ts';
 import { tweakedReadJson } from '../src/tweaks.ts';
+import { sized } from '../src/factions.ts';
 import { readJson } from './helpers.ts';
 import type { CampaignConfig, CampaignPlace } from '../src/types.ts';
 
@@ -42,7 +43,7 @@ test('the player is lent the same ship as the enemy flies, whatever the ark has'
   const { teamFleets: [ours, theirs], seats, help, wayOut } = c.battle!;
   assert.equal(wayOut, undefined, 'nobody leaves it');
   assert.deepEqual([ours, seats.map((s) => s.side), help], [theirs, [0, 1], undefined]);
-  assert.deepEqual(ours, [shipById(id)]);
+  assert.deepEqual(ours, [sized(c.rules, shipById(id)!)]);
   assert.equal(c.foeName, vault(c).name, 'they are not the Dominion\'s');
   assert.deepEqual(parseCampaign(JSON.stringify(c.state), c.rules, ships, upgrades)!.battle, c.battle, 'and after a reload');
 });
