@@ -35,6 +35,9 @@ const shipToBuild = (action: `build ${string}`): string => action.slice('build '
 /** A player who lost their ship, `from`, gets one that the crew flies, `seat`: from when in the fight, and once they fly it, until when the screen says so. */
 export interface TakeOver { player: number; from: number; seat: number; since: number; until: number | null }
 
+/** The keys that may pick what the ark does (CampaignMode.helpKey). */
+const THREES = [[1, 2, 3], [4, 5, 6], [7, 8, 9]].map((three) => three.map((n) => `Digit${n}`));
+
 export class CampaignMode extends GameMode {
   readonly id = 'campaign';
   /** The campaign being played: its map is on screen (MatchFlow.choosing), or a battle of it or that one's result. */
@@ -448,10 +451,11 @@ export class CampaignMode extends GameMode {
     const { ark, retreat, pause, mute, mode } = this.game.config.controls;
     return [ark, pause, mute, mode].includes(retreat) ? undefined : this.game.unlessFlown(retreat);
   }
-  /** The key for what the ark can do at this place in the list, while it is up. */
+  /** The key for what the ark can do at this place in the list, while it is up: 1, 2 and 3, or the next three if one of those does something else. If there are no such three, whichever digits are free. */
   helpKey(i: number): string | undefined {
-    const { ark, pause, mute, mode } = this.game.config.controls, key = `Digit${i + 1}`;
-    return [ark, pause, mute, mode].includes(key) ? undefined : this.game.unlessFlown(key);
+    const { ark, retreat, pause, mute, mode } = this.game.config.controls;
+    const free = (key: string) => ![ark, retreat, pause, mute, mode].includes(key) && !!this.game.unlessFlown(key);
+    return (THREES.find((three) => three.every(free)) ?? THREES.flat().filter(free))[i];
   }
 
   fightKeys(): void {

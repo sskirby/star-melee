@@ -7,20 +7,30 @@ import type { Settings } from './settings.ts';
 import type { ControlsConfig, KeyCode, PlayerKeys } from './types.ts';
 
 /** `any`: config/controls.json as it is. It fits every keyboard. */
-export type KeyLayout = 'any' | 'numpad' | 'custom';
+export type KeyLayout = 'any' | 'apart' | 'numpad' | 'custom';
 export const KEY_LAYOUTS: Readonly<Record<KeyLayout, { name: string; what: string }>> = {
   any: { name: 'Any keyboard', what: 'Fits laptops too. Both players fly with the left hand.' },
+  apart: { name: 'Far apart', what: 'Fits laptops too. Player 1 at the back left, player 2 at the front right.' },
   numpad: { name: 'With number pad', what: 'More room between players. Both fly with the left hand.' },
   custom: { name: 'Custom', what: 'Your own: click a key, then press another.' },
 };
 export const isKeyLayout = (v: unknown): v is KeyLayout => typeof v === 'string' && Object.hasOwn(KEY_LAYOUTS, v);
 
-/** Player 2's keys in the layout with the number pad. The rest are as in config/controls.json. */
-const ON_THE_PAD: PlayerKeys = { ...ARROWS, primary: 'Numpad1', secondary: 'Numpad2' };
-
 /** The keys that are nobody's in particular. */
 export const GAME_KEYS = ['pause', 'mute', 'mode', 'replay', 'ark', 'retreat', 'settings'] as const;
 export type GameKey = (typeof GAME_KEYS)[number];
+
+/** What the other layouts have in place of config/controls.json's keys: those of the first two players, and where the game's own go that make way for them. */
+const CHANGES: Readonly<Record<Exclude<KeyLayout, 'any' | 'custom'>, { players: readonly (PlayerKeys | null)[] } & { [use in GameKey]?: KeyCode }>> = {
+  apart: {
+    players: [
+      { thrust: 'Digit2', down: 'KeyW', left: 'KeyQ', right: 'KeyE', primary: 'KeyR', secondary: 'KeyT' },
+      { thrust: 'KeyL', down: 'Period', left: 'Comma', right: 'Slash', primary: 'ArrowDown', secondary: 'ArrowRight' },
+    ],
+    mode: 'KeyY', replay: 'KeyV', ark: 'KeyA', retreat: 'KeyB',
+  },
+  numpad: { players: [null, { ...ARROWS, primary: 'Numpad1', secondary: 'Numpad2' }] },
+};
 
 /** A player's own keys. What it leaves out is as in config/controls.json; null is no key at all. */
 export type OwnKeys = { players?: PlayerKeys[] } & { [use in GameKey]?: KeyCode | null };
@@ -56,8 +66,11 @@ export function controlsFor({ keyLayout, customKeys }: Pick<Settings, 'keyLayout
     return { ...shipped, players, ...Object.fromEntries(game) };
   }
   if (keyLayout === 'any') return shipped;
-  const [one, , ...more] = shipped.players;
-  return { ...shipped, players: [one, ON_THE_PAD, ...more] };
+  const { players: theirs, ...moved } = CHANGES[keyLayout], players = shipped.players.map((keys, i) => theirs[i] ?? keys);
+  const flown = players.flatMap((keys) => Object.values(keys)), taken = [...flown, ...GAME_KEYS.map((use) => shipped[use])];
+  // (Only a key that a player now flies with moves, and not onto another: a mod may have given these uses keys of its own.)
+  const game = GAME_KEYS.flatMap((use) => (flown.includes(shipped[use]!) && moved[use] && !taken.includes(moved[use]) ? [[use, moved[use]]] : []));
+  return { ...shipped, players, ...Object.fromEntries(game) };
 }
 
 /** What is printed on the keys (src/key-letters.ts). `auto`: as the browser says (Chrome and Edge do), or else QWERTY. */
