@@ -2887,6 +2887,11 @@ test('a perk that is put off is still on offer on the map', async () => {
   assert.ok(p.buttons('map-panel').includes(`Choose a perk for ${ship.name}`));
 });
 
+test('the perks are said to be for the next ace once one is picked, so a double click picks none for that one', async () => {
+  const { p, c } = await perkPicked(), whose = [...p.html('id="map-panel"').matchAll(/data-for="([^"]*)"/g)].map(([, name]) => name);
+  assert.deepEqual(whose, c.newAce!.perks.map(() => c.newAce!.ship.name));
+});
+
 test('the ace gets the perk that is picked, a screen reader hears it, and the next ace is up', async () => {
   const { p, ship, perk } = await perkPicked();
   assert.equal(ship.perk, perk.id);
