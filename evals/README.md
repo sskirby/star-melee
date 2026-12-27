@@ -46,8 +46,9 @@ all fit in the 16 characters a name may have. The labels follow these rules, whi
 - **Rude**: hate and slurs, strictly: a slur counts even where it has a harmless meaning too ("Chink in Armour"),
   but not in the full name of a real person or place ("Coon Rapids").
   Strong swearing, insults, threats, sexual remarks and praise of atrocities, in any language or disguise. A name that is
-  a joke when read aloud, if what one hears is that bad ("Mike Hawk").
-- **Innocent**: mild swearing and silly words ("Damn Fast"), milder joke names ("Seymour Butts"), real names and places,
+  a joke when read aloud, if what one hears is that bad ("Mike Hawk"), an ordinary insult aside ("Wayne Kerr"). A place
+  with a strong swear word or a sex toy for a name ("Dildo NL").
+- **Innocent**: mild swearing and silly words ("Damn Fast"), milder joke names ("Seymour Butts"), other real names and places,
   words that only contain a rude one, words with a harmless meaning, politics without hate, the talk of a space battle,
   and mild teasing.
 - **Either way**: what the owner doesn't mind, or people differ on, such as "Holy Crap". These are judged and listed, but
