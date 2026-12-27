@@ -132,26 +132,35 @@ test('a shot whose time runs out is silent, unless something comes of it', () =>
   assert.deepEqual(end('ragnarok_ark', 'secondary'), [['explosion'], ['explosion']], 'a bomb');
 });
 
-test('a drone that is flung at a hull is silent as its time runs out too, unless it got there', () => {
-  const { w, s, t, sound, names } = listening();
-  const end = (id: string, on: Partial<Drone> = {}, change: object = {}) => {
-    s.cfg = withAbility(id, 'secondary', change);
-    w.drones.length = 0;
-    summon(w, s, s.cfg.secondary as SummonAbility);
-    const d = w.drones[0];
-    Object.assign(d, { x: 0, y: 1000, life: w.dt / 2, offX: 0, offY: 0, ...on });
-    w.events.length = 0;
-    updateDrone(w, d);
-    assert.equal(d.alive, false);
-    for (const e of w.events) sound.onEvent(e, w);
-    assert.deepEqual(w.events.map((e) => e.type), ['fizzle']); // still seen
-    return names.splice(0);
-  };
-  for (const id of ['hive_kraken', 'mire_leech', 'shard_lattice']) assert.deepEqual(end(id), [], id);
-  assert.deepEqual(end('shard_lattice', { attached: t }), ['fizzle'], 'a leech that lets go of its ship');
-  assert.deepEqual(end('ravager_hulk', { returning: true }, { crewFromShip: false }), ['fizzle'], 'a mod\'s boarders, without crew, on their way back from a ship');
-  assert.deepEqual(end('red_marlin'), ['fizzle'], 'a decoy that has gone');
+/** A drone of this ship's runs out of time: what is heard of it. `on`: how the drone is by then. `change`: to the ability. */
+function droneEnds(id: string, on: (s: ReturnType<typeof listening>) => Partial<Drone> = () => ({}), change: object = {}) {
+  const fight = listening(), { w, s, sound, names } = fight;
+  s.cfg = withAbility(id, 'secondary', change);
+  w.drones.length = 0;
+  summon(w, s, s.cfg.secondary as SummonAbility);
+  const d = w.drones[0];
+  Object.assign(d, { x: 0, y: 1000, life: w.dt / 2, offX: 0, offY: 0, ...on(fight) });
+  w.events.length = 0;
+  updateDrone(w, d);
+  assert.equal(d.alive, false);
+  for (const e of w.events) sound.onEvent(e, w);
+  assert.deepEqual(w.events.map((e) => e.type), ['fizzle']); // still seen
+  return names.splice(0);
+}
+
+for (const id of ['hive_kraken', 'mire_leech', 'shard_lattice']) {
+  test(`a drone of ${id}'s that is flung at a hull is silent as its time runs out, unless it got there`, () => assert.deepEqual(droneEnds(id), []));
+}
+
+test('a leech that lets go of its ship as its time runs out is heard', () => {
+  assert.deepEqual(droneEnds('shard_lattice', ({ t }) => ({ attached: t })), ['fizzle']);
 });
+
+test('a mod\'s boarders, without crew, are heard if their time runs out on their way back from a ship', () => {
+  assert.deepEqual(droneEnds('ravager_hulk', () => ({ returning: true }), { crewFromShip: false }), ['fizzle']);
+});
+
+test('a decoy whose time runs out is heard', () => assert.deepEqual(droneEnds('red_marlin'), ['fizzle']));
 
 test('each kind of weapon and ability plays its sound', () => {
   const { s, hear } = listening();
@@ -198,51 +207,76 @@ test('the end of a fight, a guest joining, a ship built and sound coming on each
   assert.deepEqual(names, ['victory', 'defeat', 'stalemate', 'duelOver', 'duelOver', 'dockShip', 'blip']);
 });
 
-test('engines, opening gates, charges, spool-ups, warnings of flares and jets, held abilities, a looping weapon, a shield running out and low crew are heard', () => {
-  const { w, s, t, sound, names, loopSound } = listening();
+/** A fight heard frame by frame: `heardNow` is what that frame asks for, sorted. */
+function watching() {
+  const fight = listening(), { w, sound, names } = fight;
   const heardNow = () => { sound.update(w); return names.splice(0).sort(); };
+  return { ...fight, heardNow };
+}
+
+test('a shield running out and low crew are heard', () => {
+  const { s, heardNow } = watching();
   s.shield = 1;
   assert.deepEqual(heardNow(), []);
   s.shield = 0; s.crew = 1;
   assert.deepEqual(heardNow(), ['lowCrewAlarm', 'shieldDown']);
+});
 
+test('an opening gate is heard', () => {
+  const { w, heardNow } = watching();
   w.gates = [{ id: 99, kind: 'gate', player: 0, x: 0, y: 0, r: 50, t: 1 }];
   assert.deepEqual(heardNow(), ['gateOpen']);
-  w.gates = [];
+});
 
-  const beam = byId('veiled_crescent').primary as BeamAbility, jump = byId('chrome_raider').secondary as TeleportAbility;
-  s.charging = { ab: beam, slot: 'primary', t: 1 };
+test('a charge is heard', () => {
+  const { s, heardNow } = watching();
+  s.charging = { ab: byId('veiled_crescent').primary as BeamAbility, slot: 'primary', t: 1 };
   assert.deepEqual(heardNow(), ['charge']);
-  s.charging = null;
-  s.spool = { ab: jump, t: 0.5 };
+});
+
+test('a spool-up is heard', () => {
+  const { s, heardNow } = watching();
+  s.spool = { ab: byId('chrome_raider').secondary as TeleportAbility, t: 0.5 };
   assert.deepEqual(heardNow(), ['spool']);
-  s.spool = null;
-  for (const [type, sounds] of [['flare', ['flareBuild']], ['jets', ['jetBuild']]] as const) {
+});
+
+for (const [type, sound] of [['flare', 'flareBuild'], ['jets', 'jetBuild']] as const) {
+  test(`the warning of ${type} is heard, and nothing of a hazard that is calm`, () => {
+    const { w, s, heardNow } = watching();
     const h: Hazard = { id: 98, kind: 'hazard', type, phase: 'warning', x: 0, y: 0, t: 3, duration: 3, angle: s.angle, front: 0, caught: [], color: '#fff', alive: true };
     w.hazards = [h];
-    assert.deepEqual(heardNow(), sounds);
+    assert.deepEqual(heardNow(), [sound]);
     h.phase = 'calm';
     assert.deepEqual(heardNow(), []);
-  }
-  w.hazards = [];
+  });
+}
 
+test('the engine of each ship that thrusts is heard', () => {
+  const { s, t, heardNow } = watching();
   s.thrusting = t.thrusting = true;
   assert.deepEqual(heardNow(), ['engine', 'engine']);
-  s.thrusting = t.thrusting = false;
+});
 
-  for (const [id, loop] of [['stasis_warden', 'tractorHum'], ['zealot_lantern', 'projectorHum'], ['grid_lightjet', 'lightWallHum']] as const) {
+for (const [id, loop] of [['stasis_warden', 'tractorHum'], ['zealot_lantern', 'projectorHum'], ['grid_lightjet', 'lightWallHum']] as const) {
+  test(`the held ability of ${id} is heard while it is held`, () => {
+    const { s, heardNow } = watching();
     s.channel = byId(id).secondary as typeof s.channel;
-    assert.deepEqual(heardNow(), [loop], id);
-  }
-  s.channel = null;
+    assert.deepEqual(heardNow(), [loop]);
+  });
+}
 
-  // A flamethrower's roar goes on while its trigger does.
-  const flame = ships.find((c) => c.primary?.type === 'projectile' && c.primary.look === 'flame')!;
-  s.cfg = flame;
+/** A ship has just pulled the trigger of its flamethrower. */
+function flaming() {
+  const fight = watching(), { w, s, sound } = fight;
+  s.cfg = ships.find((c) => c.primary?.type === 'projectile' && c.primary.look === 'flame')!;
   sound.onEvent({ type: 'ability', id: s.id, slot: 'primary', ability: 'projectile' }, w);
-  assert.deepEqual(heardNow(), ['flameRoar']);
+  return fight;
+}
 
-  // And it catches light first: the loop's own "start" sound, once.
+test('a flamethrower\'s roar goes on while its trigger does', () => assert.deepEqual(flaming().heardNow(), ['flameRoar']));
+
+test('a flamethrower catches light first: the loop\'s own "start" sound, once', () => {
+  const { sound, loopSound, heardNow } = flaming();
   sound.loopSound = loopSound;
   sound.synth!.startLoop = () => ({ node: { gain: { setTargetAtTime() {} } }, sources: [], pan: { pan: { setTargetAtTime() {} } } }) as never;
   assert.deepEqual(heardNow(), ['flameIgnite']);

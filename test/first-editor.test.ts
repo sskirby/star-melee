@@ -26,23 +26,38 @@ async function unopened() {
   return { p, game, asked, made };
 }
 
-test('until the editor has come, the page says so, to screen readers too, and is replaced by it', async () => {
-  const { p, game, asked } = await unopened();
-  game.openEditor();
-  assert.match(p.text('tweaks-loading'), /Loading the config editor/);
-  assert.match(p.text('announcer'), /Loading the config editor/);
+/** The editor was asked for, and its code is on the way. */
+async function opening() {
+  const all = await unopened();
+  all.game.openEditor();
+  return all;
+}
+
+test('until the editor has come, the page says so, to screen readers too, with a way out', async () => {
+  const { p } = await opening();
+  p.assertSays('tweaks-loading', 'Loading the config editor');
+  p.assertSays('announcer', 'Loading the config editor');
   assert.equal(p.buttons('tweaks-loading').length, 1);
+});
+
+test('the editor takes the place of the loading page once it has come', async () => {
+  const { p, game, asked } = await opening();
   await asked[0].come();
   assert.ok(!p.shows('tweaks-loading'));
   assert.equal(game.editor!.edits.current, 'config/game.json');
+});
+
+test('the editor\'s code is fetched once', async () => {
+  const { game, asked } = await opening();
+  await asked[0].come();
   game.closeEditor();
   assert.equal(game.overlay, 'menu');
   game.openEditor();
-  assert.equal(asked.length, 1, 'fetched once');
+  assert.equal(asked.length, 1);
 });
 
-test('the player need not wait for it: Esc or Close goes back, and it does not open once it has come', async () => {
-  for (const leave of ['Esc', 'Close']) {
+for (const leave of ['Esc', 'Close']) {
+  test(`the player need not wait for the editor: ${leave} goes back, and it does not open once it has come`, async () => {
     const { p, game, asked, made } = await unopened();
     game.openEditor();
     if (leave === 'Esc') p.press('Escape'); else game.closeEditor();
@@ -52,32 +67,35 @@ test('the player need not wait for it: Esc or Close goes back, and it does not o
     for (const a of asked) await a.come();
     assert.deepEqual([game.overlay, game.editor!.edits.current], ['menu', null]);
     assert.equal(made.length, 1, 'one editor, however often it was asked for');
-  }
-});
+  });
+}
 
 test('an editor that never comes is told on the menu, with a Reload button, and is not an error of ours', async () => {
   const { p, game, asked } = await unopened();
   game.openEditor();
   await asked[0].fail(OFFLINE);
   assert.equal(game.overlay, 'menu');
-  assert.match(p.text('toast'), /Could not load the config editor\. .*Reload/);
+  p.assertSays('toast', 'Could not load the config editor. ', 'Reload');
   assert.deepEqual([errors.length, logs.map((l) => l.line)], [0, ['The config editor did not load']]);
 });
 
+const BUG = new TypeError("Cannot read properties of null (reading 'boom')");
+
 test('an editor that comes with a bug is reported as an error, and the player is not told to mend it', async () => {
-  const { p, game, asked } = await unopened(), bug = new TypeError("Cannot read properties of null (reading 'boom')");
-  game.openEditor();
-  await asked[0].fail(bug);
+  const { p, game, asked } = await opening();
+  await asked[0].fail(BUG);
   assert.equal(game.overlay, 'menu');
-  assert.match(p.text('toast'), /Something went wrong in the config editor/);
-  assert.doesNotMatch(p.text('toast'), /connection|Reload/);
-  assert.deepEqual([errors.map((e) => e.err), logs.length], [[bug], 0]);
-  // The same for one that fails as it is built.
-  clearReports();
-  game.loadEditor = async () => ({ ConfigEditor: function () { throw bug; } }) as never;
+  p.assertSays('toast', 'Something went wrong in the config editor');
+  p.assertNeverSays('toast', 'connection', 'Reload');
+  assert.deepEqual([errors.map((e) => e.err), logs.length], [[BUG], 0]);
+});
+
+test('an editor that fails as it is built is reported as an error', async () => {
+  const { game } = await unopened();
+  game.loadEditor = async () => ({ ConfigEditor: function () { throw BUG; } }) as never;
   game.openEditor();
   await new Promise((r) => setImmediate(r));
-  assert.deepEqual([game.overlay, errors.map((e) => e.err)], ['menu', [bug]]);
+  assert.deepEqual([game.overlay, errors.map((e) => e.err)], ['menu', [BUG]]);
 });
 
 test('an editor that fails to come after the player went on to a fight leaves the fight alone', async () => {
@@ -96,8 +114,8 @@ test('an online host whose editor does not come keeps the room: no Reload button
   assert.equal(game.overlay, 'tweaks');
   await asked[0].fail(OFFLINE);
   assert.ok(game.online);
-  assert.match(p.text('toast'), /after this room, reload the page/);
-  assert.doesNotMatch(p.text('toast'), /Reload/);
+  p.assertSays('toast', 'after this room, reload the page');
+  p.assertNeverSays('toast', 'Reload');
 });
 
 test('an editor that comes once the player is in another host\'s game lists the player\'s own ships', async () => {

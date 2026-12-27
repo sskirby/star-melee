@@ -128,18 +128,25 @@ test('the fights that a pilot flew before it was disqualified don\'t count', asy
   assert.deepEqual(flown.map((r) => r.seats), [[0, 2], [2, 0]]);
 });
 
-test('the command rates pilots, and says what is wrong with one or with how it was called', () => {
-  const run = (...args: string[]) => spawnSync(process.execPath, [fileURLToPath(at('run.ts')), ...args], { encoding: 'utf8' });
-  const good = run(fileURLToPath(at('examples/hunter.js')), '--arenas', '1');
-  assert.equal(good.status, 0, good.stderr);
-  assert.match(good.stdout, /^12 fights, with seed 1000, in talon_interceptor\./);
-  assert.match(good.stdout, /^computer: normal +1000 /m);
-  assert.match(good.stdout, /^hunter .* 0$/m);
-  for (const [args, complaint] of [[[], /Which pilots/], [['nowhere.js'], /Can't read nowhere.js/], [['x.js', '--arenas', '0'], /--arenas must be/], [['x.js', '--arena', '2'], /--arena/]] as const) {
-    const bad = run(...args);
-    assert.equal(bad.status, 1);
-    assert.match(bad.stderr, complaint);
-  }
+const command = (...args: string[]) => spawnSync(process.execPath, [fileURLToPath(at('run.ts')), ...args], { encoding: 'utf8' });
+
+test('the command rates pilots', () => {
+  const { status, stderr, stdout } = command(fileURLToPath(at('examples/hunter.js')), '--arenas', '1');
+  assert.equal(status, 0, stderr);
+  assert.match(stdout, /^12 fights, with seed 1000, in talon_interceptor\./);
+  assert.match(stdout, /^computer: normal +1000 /m);
+  assert.match(stdout, /^hunter .* 0$/m);
+});
+
+for (const [what, args, complaint] of [
+  ['no pilot named', [], /Which pilots/],
+  ['a pilot that can\'t be read', ['nowhere.js'], /Can't read nowhere.js/],
+  ['no arenas to fight in', ['x.js', '--arenas', '0'], /--arenas must be/],
+  ['an option there is none of', ['x.js', '--arena', '2'], /--arena/],
+] as const) test(`the command says what is wrong with ${what}`, () => {
+  const { status, stderr } = command(...args);
+  assert.equal(status, 1);
+  assert.match(stderr, complaint);
 });
 
 test('the command tells pilots of the same name apart, prints what they logged, and draws the seed of a rating by lot', async () => {
@@ -153,7 +160,7 @@ test('the command tells pilots of the same name apart, prints what they logged, 
     const run = (...args: string[]) => spawnSync(process.execPath, [fileURLToPath(at('run.ts')), ...files, '--arenas', '1', '--logs', ...args], { encoding: 'utf8' });
     const [one, two] = [run('--rated'), run('--seed', '5')];
     for (const { stdout } of [one, two]) for (const [n, file] of files.entries()) assert.ok(stdout.includes(`${file} logged, against `) && stdout.includes(`:\nI am ${n}\n`), stdout);
-    assert.match(two.stdout, /with seed 5, in talon_interceptor\./);
+    assert.ok(two.stdout.includes('with seed 5, in talon_interceptor.'), two.stdout);
     assert.ok(Number(/with seed (\d+), in torch_corvette\./.exec(one.stdout)![1]) > 5000, one.stdout);
   } finally { await rm(dir, { recursive: true }); }
 });

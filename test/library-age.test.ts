@@ -11,10 +11,13 @@ const week = { days: 7, exempt: [] };
 const lib = (name: string, version: string) => ({ name, version, resolved: `https://registry.npmjs.org/${name}/-/${name.split('/').pop()}-${version}.tgz`, integrity: 'sha512-x', bundled: false });
 const lock = (packages: Record<string, object>) => JSON.stringify({ packages: { '': { name: 'game' }, ...packages } });
 
+/** A file that says which versions npm installs. */
+const LOCKFILE = /(^|\/)(package-lock|npm-shrinkwrap)\.json$/;
+
 test('every folder with a lockfile makes npm wait a week for new versions', () => {
   // npm would read an npm-shrinkwrap.json instead of the lockfile beside it.
   const files = spawnSync('git', ['ls-files', '-co', '--exclude-standard'], { cwd: root, encoding: 'utf8' }).stdout.split('\n');
-  assert.deepEqual(files.filter((f) => /(^|\/)(package-lock|npm-shrinkwrap)\.json$/.test(f)).sort(), FOLDERS.map((f) => `${f}package-lock.json`).sort());
+  assert.deepEqual(files.filter((f) => LOCKFILE.test(f)).sort(), FOLDERS.map((f) => `${f}package-lock.json`).sort());
   for (const folder of FOLDERS) assert.equal(rules(readFileSync(new URL(`${folder}.npmrc`, root), 'utf8')).days, 7);
 });
 
@@ -53,7 +56,8 @@ test('a changed lockfile is checked for what is new in it, the libraries of libr
 test('what comes inside another package\'s file has no address, and is as old as npm says, as npm may download it after all', () => {
   const [inside] = added(undefined, lock({ 'node_modules/a/node_modules/@b/b': { version: '1.0.0', inBundle: true } }));
   assert.equal(problem(inside, { '1.0.0': '2020-01-01T00:00:00Z' }, week, NOW), undefined);
-  assert.match(problem(inside, { '1.0.0': '2026-12-24T00:00:00Z' }, week, NOW)!, /@b\/b 1\.0\.0 is less than 7 days old/);
+  const tooNew = problem(inside, { '1.0.0': '2026-12-24T00:00:00Z' }, week, NOW)!;
+  assert.ok(tooNew.includes('@b/b 1.0.0 is less than 7 days old'), tooNew);
   assert.ok(problem({ ...inside, resolved: 'https://example.com/b.tgz' }, { '1.0.0': '2020-01-01T00:00:00Z' }, week, NOW));
   // npm would go to these addresses.
   for (const odd of [{ name: 'b@https://example.com/b.tgz?' }, { version: 'https://example.com/b.tgz' }]) {
@@ -65,7 +69,8 @@ test('what comes inside another package\'s file has no address, and is as old as
 test('a version waits until it is a week old, unless its package is exempt', () => {
   const published = { '1.0.0': '2026-12-18T11:00:00Z', '1.0.1': '2026-12-18T13:00:00Z' };
   assert.equal(problem(lib('vite', '1.0.0'), published, week, NOW), undefined);
-  assert.match(problem(lib('vite', '1.0.1'), published, week, NOW)!, /vite 1\.0\.1 is less than 7 days old: it can be used from 2026-12-25T13:00/);
+  const waiting = problem(lib('vite', '1.0.1'), published, week, NOW)!;
+  assert.ok(waiting.includes('vite 1.0.1 is less than 7 days old: it can be used from 2026-12-25T13:00'), waiting);
   assert.equal(problem(lib('vite', '1.0.1'), published, { days: 7, exempt: ['vite'] }, NOW), undefined);
   assert.ok(problem(lib('vite', '1.0.1'), published, { days: 7, exempt: ['three'] }, NOW));
 });
@@ -101,12 +106,23 @@ function run(days: number, versions = 'time') {
   return spawnSync(process.execPath, ['--import', `data:text/javascript,${encodeURIComponent(npm)}`, 'tools/library-age.ts', nothing], { cwd: fileURLToPath(root), encoding: 'utf8' });
 }
 
-test('the tool fails when a lockfile has a version that is too new or was taken down, and only then', () => {
-  const old = run(8), young = run(6), gone = run(8, '{}');
-  assert.equal(old.status, 0, old.stderr);
-  assert.match(old.stdout, /^package-lock\.json: \d{3} new versions, 0 refused\nleaderboard\/package-lock\.json: \d+ new versions, 0 refused\n$/);
-  assert.equal(young.status, 1);
-  assert.match(young.stderr, /^leaderboard\/package-lock\.json: wrangler \S+ is less than 7 days old/m);
-  assert.equal(gone.status, 1);
-  assert.match(gone.stderr, /isn't on npm/);
+/** What the tool says of the two lockfiles when nothing is wrong with them. */
+const ALL_ACCEPTED = /^package-lock\.json: \d{3} new versions, 0 refused\nleaderboard\/package-lock\.json: \d+ new versions, 0 refused\n$/;
+
+test('the tool passes lockfiles whose versions are all old enough, and counts them', () => {
+  const { status, stdout, stderr } = run(8);
+  assert.equal(status, 0, stderr);
+  assert.match(stdout, ALL_ACCEPTED);
+});
+
+test('the tool fails when a lockfile has a version that is too new, and names it', () => {
+  const { status, stderr } = run(6);
+  assert.equal(status, 1);
+  assert.match(stderr, /^leaderboard\/package-lock\.json: wrangler \S+ is less than 7 days old/m);
+});
+
+test('the tool fails when a lockfile has a version that was taken down', () => {
+  const { status, stderr } = run(8, '{}');
+  assert.equal(status, 1);
+  assert.ok(stderr.includes('isn\'t on npm'), stderr);
 });

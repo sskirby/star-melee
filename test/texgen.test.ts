@@ -6,19 +6,26 @@ import { makeRng } from '../src/util.ts';
 import { skyPalettes } from '../src/views/sky.ts';
 
 for (const kind of NEBULA_KINDS) {
-  test(`a sky of ${kind} made in bands matches one made whole, with gas, dust and bare sky in it`, () => {
-    const H = 135, spec = { kind, palettes: [['#1a0b3a', '#c04f9e', '#ff9a8b'], ['#06213a', '#b8f3e0']], seed: 5 };
-    const whole = skyPixels(spec, 0, H, H), cuts = [0, 40, 41, H];
+  const H = 135, spec = { kind, palettes: [['#1a0b3a', '#c04f9e', '#ff9a8b'], ['#06213a', '#b8f3e0']], seed: 5 };
+  let painted: ReturnType<typeof skyPixels> | undefined;
+  const whole = () => painted ??= skyPixels(spec, 0, H, H);
+
+  test(`a sky of ${kind} made in bands matches one made whole, and another seed makes another sky`, () => {
+    const cuts = [0, 40, 41, H];
     const joined = Buffer.concat(cuts.slice(1).map((y1, i) => Buffer.from(skyPixels(spec, cuts[i], y1, H))));
-    assert.ok(joined.equals(Buffer.from(whole)));
+    assert.ok(joined.equals(Buffer.from(whole())));
     assert.ok(!joined.equals(Buffer.from(skyPixels({ ...spec, seed: 6 }, 0, H, H))), 'another seed is another sky');
+  });
+
+  test(`a sky of ${kind} has gas, dust and bare sky in it, and no glare to hide the ships`, () => {
+    const sky = whole();
     let gas = 0, dust = 0, bare = 0, glaring = 0;
-    for (let i = 0; i < whole.length; i += 4) {
-      const light = (whole[i] + whole[i + 1] + whole[i + 2]) / 3;
-      if (whole[i + 3] > 200 && light < 60) dust++; else if (light > 60) gas++; else if (light < 25) bare++;
+    for (let i = 0; i < sky.length; i += 4) {
+      const light = (sky[i] + sky[i + 1] + sky[i + 2]) / 3;
+      if (sky[i + 3] > 200 && light < 60) dust++; else if (light > 60) gas++; else if (light < 25) bare++;
       if (light > 200) glaring++;
     }
-    const share = (n: number) => n / (whole.length / 4);
+    const share = (n: number) => n / (sky.length / 4);
     assert.ok(share(gas) > 0.03, `gas ${share(gas)}`);
     assert.ok(share(dust) > 0.02, `dust ${share(dust)}`);
     assert.ok(share(bare) > 0.1, `bare sky ${share(bare)}`);

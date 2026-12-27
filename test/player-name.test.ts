@@ -7,8 +7,11 @@ import { openGame, type BareGame } from './bare-game.ts';
 import { SPECTATOR, type NetLink } from '../src/net.ts';
 import { PROTOCOL_VERSION, type Received, type StartInfo } from '../src/protocol.ts';
 
-test('a name keeps its letters, in any script, and loses what would not show or would spoil the line it stands in', () => {
+test('a name keeps its letters, in any script', () => {
   for (const name of ['Sean', 'Zoë K.', '李小龍', 'שלום', 'สมชาย', 'ကျော်', 'སྒྲོལ་མ', 'पढ़ूँ', 'ශ්\u200dරී', 'علی\u200cرضا', 'خانهٔ\u200cها', '👨\u200d👩\u200d👧 ❤\ufe0f', '1\ufe0f\u20e3', '👍🏽', '🇨🇦', 'Youssef', 'Player One', '🚀 Ace', '<b>&amp;', '7']) assert.equal(cleanName(name), name);
+});
+
+test('a name loses what would not show, or would spoil the line it stands in', () => {
   for (const [sent, name] of [
     ['  Sean \t\n Kirby ', 'Sean Kirby'], // spaces of every kind are one
     ['Se\u200ban\u0000\u0007', 'Sean'], // zero width, control
@@ -24,6 +27,9 @@ test('a name keeps its letters, in any script, and loses what would not show or 
     ['You', ''], [' player 2', ''], ['P1', ''], // the game's own words for players
     ['fifteen letters more', 'fifteen letters'], // no space left at the cut
   ]) assert.equal(cleanName(sent), name, JSON.stringify(sent.slice(0, 40)));
+});
+
+test('what is not a string is no name', () => {
   for (const junk of [undefined, null, 7, true, {}, ['Sean'], { toString: () => 'Sean' }]) assert.equal(cleanName(junk), '');
 });
 
@@ -57,67 +63,130 @@ function lose(p: BareGame, loser: number): void {
 }
 const LONGEST = 'W'.repeat(MAX_NAME);
 
-test('the opponent\'s name stands for them in the menu, the fight and the result, and "You" for this player', async () => {
-  const p = await openGame({ saved: { 'kirbyMelee.name': 'Ann' } }), { game } = p;
-  const { hears, fight, o } = goOnline(p, 0);
-  assert.match(p.text('players'), /Player 1 \(you\).*Player 2 \(online\)/);
-  hears({ type: 'name', who: 1, name: 'Sean' });
-  assert.match(p.text('players'), /Player 1 \(you\).*Sean \(online\)/);
-  assert.match(p.text('announcer'), /Sean: choosing\./);
-  hears({ type: 'away', who: 1, away: true });
-  assert.match(p.text('players'), /Sean \(online, switched away\)/);
-  hears({ type: 'away', who: 1, away: false });
+/** The words with this id start with `first`, and go on to say the rest, in this order. */
+function assertStarts(p: BareGame, id: string, first: string, ...later: string[]): void {
+  assert.ok(p.text(id).startsWith(first), p.text(id));
+  p.assertSays(id, first, ...later);
+}
+/** Hosting, with a name of one's own and an opponent who has given none. */
+async function hosting() {
+  const p = await openGame({ saved: { 'kirbyMelee.name': 'Ann' } });
+  return { p, game: p.game, ...goOnline(p, 0) };
+}
+/** The same once the opponent has said that they are Sean. */
+async function withSean() {
+  const here = await hosting();
+  here.hears({ type: 'name', who: 1, name: 'Sean' });
+  return here;
+}
+/** A fight against Sean is on. */
+async function fighting() {
+  const here = await withSean();
+  here.fight();
+  return here;
+}
+/** Sean has won the first fight. */
+async function seanWon() {
+  const here = await fighting();
+  lose(here.p, 0);
+  return here;
+}
+/** Sean asks for another match, as their page does: it says hello again, then that they are ready. */
+function seanIsReady({ game, hears, o }: Awaited<ReturnType<typeof hosting>>): void {
+  hears({ type: 'hello', v: PROTOCOL_VERSION, release: game.release, config: o.configHash, n: 0 });
+  hears({ type: 'pick', ship: game.picks[1].ship, ready: true, budget: 100, team: [], round: 1, mode: 'duel', hazards: 'normal', menu: false });
+}
+/** Sean won the first fight and lost the rematch. */
+async function oneEach() {
+  const here = await seanWon();
+  seanIsReady(here);
+  here.fight();
+  lose(here.p, 1);
+  return here;
+}
 
-  fight();
-  assert.match(p.text('hud'), /^P1 .*\(you\).*Sean /);
+test('until the opponent gives a name, they are "Player 2" and this player "Player 1 (you)"', async () => {
+  const { p } = await hosting();
+  p.assertSays('players', 'Player 1 (you)', 'Player 2 (online)');
+});
+
+test('the opponent\'s name stands for them in the menu', async () => {
+  const { p } = await withSean();
+  p.assertSays('players', 'Player 1 (you)', 'Sean (online)');
+  p.assertSays('announcer', 'Sean: choosing.');
+});
+
+test('an opponent who switched away is still named', async () => {
+  const { p, hears } = await withSean();
+  hears({ type: 'away', who: 1, away: true });
+  p.assertSays('players', 'Sean (online, switched away)');
+});
+
+test('the opponent\'s name stands for them over the fight, and this player is "(you)"', async () => {
+  const { p } = await fighting();
+  assertStarts(p, 'hud', 'P1 ', '(you)', 'Sean ');
+});
+
+test('the pause screen names the opponent who paused', async () => {
+  const { p, game, o } = await fighting();
   o.lock!.paused = true;
   o.lock!.pausedBy = 1;
   game.render();
-  assert.match(p.text('pause'), /Sean paused the game\. Either of you can resume\./);
-  assert.match(p.text('pause'), /Player 1 \(you\).*Sean \(online\)/);
-  o.lock!.paused = false;
-
-  lose(p, 0);
-  assert.match(p.text('over'), /^Sean wins!/);
-  assert.equal(p.text('tally'), 'You 0 – 1 Sean');
-  hears({ type: 'hello', v: PROTOCOL_VERSION, release: game.release, config: o.configHash, n: 0 });
-  hears({ type: 'pick', ship: game.picks[1].ship, ready: true, budget: 100, team: [], round: 1, mode: 'duel', hazards: 'normal', menu: false });
-  assert.match(p.text('over'), /Sean wants a rematch\./);
-  fight();
-  lose(p, 1);
-  assert.match(p.text('over'), /^You win!/);
-  hears({ type: 'bye' });
-  assert.match(p.text('over'), /^You win!.*Sean left the game\./);
-  assert.equal(p.text('tally'), 'You 1 – 1 Sean', 'the result keeps the name of whoever played');
+  p.assertSays('pause', 'Sean paused the game. Either of you can resume.');
+  p.assertSays('pause', 'Player 1 (you)', 'Sean (online)');
 });
 
-test('without a name, or with one that is none, they are the opponent as ever', async () => {
-  for (const name of [null, '', '\u200b', 7]) {
+test('the result names the winner, and the tally has "You" for this player', async () => {
+  const { p } = await seanWon();
+  assertStarts(p, 'over', 'Sean wins!');
+  assert.equal(p.text('tally'), 'You 0 – 1 Sean');
+});
+
+test('the opponent is named when they want a rematch', async () => {
+  const here = await seanWon();
+  seanIsReady(here);
+  here.p.assertSays('over', 'Sean wants a rematch.');
+});
+
+test('the winner reads "You win!"', async () => {
+  const { p } = await oneEach();
+  assertStarts(p, 'over', 'You win!');
+});
+
+test('the result says who left, and the tally keeps their name', async () => {
+  const { p, hears } = await oneEach();
+  hears({ type: 'bye' });
+  assertStarts(p, 'over', 'You win!', 'Sean left the game.');
+  assert.equal(p.text('tally'), 'You 1 – 1 Sean');
+});
+
+for (const [what, name] of [['no name', null], ['an empty name', ''], ['a name with nothing to see', '\u200b'], ['a number for a name', 7]] as const) {
+  test(`an opponent with ${what} is the opponent as ever`, async () => {
     const p = await openGame(), { hears, fight } = goOnline(p, 1);
     if (name !== null) hears({ type: 'name', who: 0, name });
-    assert.match(p.text('players'), /Player 1 \(online\).*Player 2 \(you\)/);
+    p.assertSays('players', 'Player 1 (online)', 'Player 2 (you)');
     fight();
-    assert.match(p.text('hud'), /^P1 /);
+    assertStarts(p, 'hud', 'P1 ');
     lose(p, 1);
-    assert.match(p.text('over'), /^You lose/);
+    assertStarts(p, 'over', 'You lose');
     assert.equal(p.text('tally'), 'Your opponent 1 – 0 You');
-  }
-});
+  });
+}
 
 test('a spectator sees both names, and "Player 2" for a player who gave none', async () => {
   const p = await openGame(), { hears, fight, o } = goOnline(p, SPECTATOR);
   hears({ type: 'name', who: 0, name: LONGEST });
-  assert.match(p.text('players'), new RegExp(`${LONGEST}.*Player 2`));
+  p.assertSays('players', LONGEST, 'Player 2');
   hears({ type: 'name', who: 1, name: 'Sean' });
   fight();
-  assert.match(p.text('hud'), new RegExp(`^${LONGEST} .*Sean `));
+  assertStarts(p, 'hud', `${LONGEST} `, 'Sean ');
   hears({ type: 'absent', absent: true });
   o.pace.waitShown = 1;
   p.game.render();
-  assert.match(p.text('net-wait'), /^Sean lost connection\./);
+  assertStarts(p, 'net-wait', 'Sean lost connection.');
   hears({ type: 'absent', absent: false });
   lose(p, 1);
-  assert.match(p.text('over'), new RegExp(`^${LONGEST} wins!`));
+  assertStarts(p, 'over', `${LONGEST} wins!`);
   assert.equal(p.text('tally'), `${LONGEST} 1 – 0 Sean`);
 });
 
@@ -127,19 +196,19 @@ test('a team battle\'s screens name the teams', async () => {
   const [a, b] = p.game.config.ships.map((s) => s.id);
   fight([[a, b], [a, b]]);
   p.game.teamBattle.fightOver({ winner: 1, crew: [0, 5], energy: [null, 5] } as never);
-  assert.match(p.text('between'), /^Sean won the duel.*Your team · 1 left.*Sean's team · 2 left/);
+  assertStarts(p, 'between', 'Sean won the duel', 'Your team · 1 left', 'Sean\'s team · 2 left');
   p.game.teamBattle.fightOver({ winner: 1, crew: [0, 5], energy: [null, 5] } as never);
-  assert.match(p.text('over'), /^Sean's team wins!/);
+  assertStarts(p, 'over', 'Sean\'s team wins!');
 });
 
 test('two at one keyboard, and one against the computer, are named as ever', async () => {
   const p = await openGame({ saved: { 'kirbyMelee.name': 'Ann' } }), { game } = p;
-  assert.match(p.text('players'), /Player 1.*Player 2/);
+  p.assertSays('players', 'Player 1', 'Player 2');
   assert.equal(p.all('id="picker-name"').length, 0);
   game.startMatch({ ships: game.config.ships.slice(0, 2).map((s) => s.id), humans: [true, true], seed: 1 });
   p.destroy(0);
-  assert.match(p.text('over'), /^Player 2 wins!/);
-  assert.doesNotMatch(p.text('over'), /Ann/);
+  assertStarts(p, 'over', 'Player 2 wins!');
+  p.assertNeverSays('over', 'Ann');
 });
 
 test('a name from the last online game is gone from the fights here after it', async () => {
@@ -148,9 +217,9 @@ test('a name from the last online game is gone from the fights here after it', a
   fight();
   game.leaveOnline();
   game.startMatch({ ships: game.config.ships.slice(0, 2).map((s) => s.id), humans: [true, false], seed: 1 });
-  assert.match(p.text('hud'), /P1 .*P2 /);
+  p.assertSays('hud', 'P1 ', 'P2 ');
   p.destroy(0);
-  assert.match(p.text('over'), /^You lose/);
+  assertStarts(p, 'over', 'You lose');
 });
 
 test('the browser remembers the name, as far as it is one, and forgets it once the box is emptied', async () => {
@@ -160,7 +229,7 @@ test('the browser remembers the name, as far as it is one, and forgets it once t
   p = await openGame({ saved: p.page.localStorage.all() });
   assert.equal(p.game.myName, 'Sean');
   p.game.lobby.open();
-  assert.match(p.html('id="lobby-name"'), /value="Sean"/);
+  assert.ok(p.html('id="lobby-name"').includes('value="Sean"'), p.html('id="lobby-name"'));
   p.game.setMyName('');
   p = await openGame({ saved: p.page.localStorage.all() });
   assert.equal(p.game.myName, '');
@@ -178,44 +247,71 @@ test('a name changed in the picker is told once the box is left, and only if it 
   assert.deepEqual(told(), ['', 'Sean']);
 });
 
-test('every message about the other player names them', async () => {
-  const p = await openGame(), { game } = p, { hears, fight, o } = goOnline(p, 0);
-  hears({ type: 'name', who: 1, name: 'Sean' });
-  const says = (id: string, text: RegExp) => { game.render(); assert.match(p.text(id), text); };
-  fight();
+type Here = Awaited<ReturnType<typeof fighting>>;
+/** The fight holds for Sean, as `change` makes it. */
+function waiting({ o, game }: Here, change: () => void = () => {}): void {
   o.pace.waitShown = 1;
-  says('net-wait', /^Waiting for Sean\.\.\./);
-  o.absence = 'back';
-  says('net-wait', /^Sean is coming back\.\.\./);
-  o.absence = null;
-  hears({ type: 'away', who: 1, away: true });
-  says('net-wait', /^Sean switched away/);
-  o.pace.waitShown = 0;
+  change();
+  game.render();
+}
+/** The fight is paused while Sean is switched away. */
+function pausedAway({ o, game, hears }: Here): void {
   o.lock!.paused = true;
-  says('pause', /Sean switched away\. You can go on once they are back\./);
-  hears({ type: 'away', who: 1, away: false });
-  o.resumed = true;
-  says('pause', /Sean is back\. Either of you can resume\./);
-  o.resumed = o.lock!.paused = false;
-  lose(p, 1);
-  assert.match(p.html('id="tally"'), /<bdi[^>]*>Sean<\/bdi>/, 'a name that runs the other way swaps no numbers');
-  game.picks[0].ready = true;
-  says('over', /Waiting for Sean\.\.\./);
   hears({ type: 'away', who: 1, away: true });
-  says('over', /Waiting for Sean, who switched away\.\.\./);
-  game.picks[0].ready = false;
-  o.matches = 0;
-  says('over', /Sean has joined, and is in the picker\./);
+  game.render();
+}
+/** The fight is won, this player is ready for another, and Sean is switched away or not. */
+function readyAgain({ p, game, hears }: Here, away = false): void {
+  lose(p, 1);
+  game.picks[0].ready = true;
+  if (away) hears({ type: 'away', who: 1, away: true });
+  game.render();
+}
+for (const [when, happens, id, message] of [
+  ['while the fight waits for them', (h) => waiting(h), 'net-wait', 'Waiting for Sean...'],
+  ['while they come back', (h) => waiting(h, () => { h.o.absence = 'back'; }), 'net-wait', 'Sean is coming back...'],
+  ['while the fight waits because they switched away', (h) => waiting(h, () => h.hears({ type: 'away', who: 1, away: true })), 'net-wait', 'Sean switched away'],
+  ['on the pause screen while they are switched away', pausedAway, 'pause', 'Sean switched away. You can go on once they are back.'],
+  ['on the pause screen once they are back', (h) => {
+    pausedAway(h);
+    h.hears({ type: 'away', who: 1, away: false });
+    h.o.resumed = true;
+    h.game.render();
+  }, 'pause', 'Sean is back. Either of you can resume.'],
+  ['on the result while a rematch waits for them', (h) => readyAgain(h), 'over', 'Waiting for Sean...'],
+  ['on the result while a rematch waits because they switched away', (h) => readyAgain(h, true), 'over', 'Waiting for Sean, who switched away...'],
+  ['on the result once they are back in the picker', ({ p, game, hears, o }) => {
+    lose(p, 1);
+    hears({ type: 'away', who: 1, away: true });
+    o.matches = 0;
+    game.render();
+  }, 'over', 'Sean has joined, and is in the picker.'],
+] as [string, (h: Here) => void, string, string][]) {
+  test(`the opponent is named ${when}`, async () => {
+    const here = await fighting();
+    happens(here);
+    const text = here.p.text(id);
+    assert.ok(id === 'net-wait' ? text.startsWith(message) : text.includes(message), text);
+  });
+}
 
-  const [a] = game.config.ships.map((s) => s.id);
-  hears({ type: 'away', who: 1, away: false });
+test('a name that runs the other way cannot swap the numbers of the tally', async () => {
+  const { p } = await fighting();
+  lose(p, 1);
+  assert.match(p.html('id="tally"'), /<bdi[^>]*>Sean<\/bdi>/);
+});
+
+test('the opponent is named once they are ready for the next duel of a team battle', async () => {
+  const { p, game, hears, fight } = await withSean(), [a] = game.config.ships.map((s) => s.id);
   fight([[a, a], [a, a]]);
   game.teamBattle.fightOver({ winner: 1, crew: [0, 5], energy: [null, 5] } as never);
   hears({ type: 'next', k: 1 });
-  says('between', /Sean is ready\./);
+  game.render();
+  p.assertSays('between', 'Sean is ready.');
 });
 
-test('a spectator is told by name who switched away, paused or is back', async () => {
+/** Watching Ann, who has paused the fight, against Sean. */
+async function watchingPause() {
   const p = await openGame(), { game } = p, { hears, fight, o } = goOnline(p, SPECTATOR);
   hears({ type: 'name', who: 0, name: 'Ann' });
   hears({ type: 'name', who: 1, name: 'Sean' });
@@ -223,12 +319,26 @@ test('a spectator is told by name who switched away, paused or is back', async (
   o.lock!.paused = true;
   o.lock!.pausedBy = 0;
   game.render();
-  assert.match(p.text('pause'), /Ann paused the game\./);
+  return { p, game, hears, o };
+}
+
+test('a spectator is told by name who paused', async () => {
+  const { p } = await watchingPause();
+  p.assertSays('pause', 'Ann paused the game.');
+});
+
+test('a spectator is told that the game goes on once a player is back', async () => {
+  const { p, game, o } = await watchingPause();
   o.resumed = true;
   game.render();
-  assert.match(p.text('pause'), /Sean is back\. The game goes on/);
+  p.assertSays('pause', 'Sean is back. The game goes on');
+});
+
+test('a spectator is told by name who switched away', async () => {
+  const { p, game, hears, o } = await watchingPause();
   o.lock!.paused = false;
   o.pace.waitShown = 1;
+  game.render(); // (the wait shows: from here on only the message draws the page)
   hears({ type: 'away', who: 0, away: true });
-  assert.match(p.text('net-wait'), /^Ann switched away/);
+  assertStarts(p, 'net-wait', 'Ann switched away');
 });

@@ -36,21 +36,41 @@ test('a mod with a single ship has a run for two as well', () => {
   assert.equal(run.length, gauntlet.fights.length);
 });
 
-test('a fight starts with both ships on one side, each with its own crew and upgrades, and the pair on the other', () => {
+/** The second fight: 7 and 5 crew were left of the first, then player 1 took an upgrade and player 2 the repair. */
+function secondFight() {
   const run = start();
   run.record([7, 5]);
   const repairs = run.runs.map((r) => (r.offers[0] as { repair: number }).repair);
   take(run, 1, 0);
-  const { seats, teamFleets, hazards, seed } = run.start, { fight } = run, flown = seats.map((s) => s.ship);
-  assert.deepEqual(flown, [run.runs[0].ship, run.runs[1].ship, ...fight.ships]);
+  return { run, repairs };
+}
+
+test('a fight starts with the two players\' ships on one side and the pair on the other', () => {
+  const { run } = secondFight(), { seats, teamFleets } = run.start, flown = seats.map((s) => s.ship);
+  assert.deepEqual(flown, [run.runs[0].ship, run.runs[1].ship, ...run.fight.ships]);
   assert.deepEqual(teamFleets, [flown.slice(0, 2), flown.slice(2)]);
   assert.deepEqual(seats.map((s) => s.side), [0, 0, 1, 1]);
-  assert.deepEqual(seats.slice(2).map((s) => s.crew), [undefined, undefined]);
+});
+
+test('each of the two starts a fight with their own crew, and the pair with a full one', () => {
+  const { run, repairs } = secondFight(), { seats } = run.start;
   assert.equal(seats[1].crew, 5 + 3 + repairs[1], 'what was left, a fifth back, and the repair');
-  assert.deepEqual([seats[2].skill, seats[3].skill, hazards], [gauntlet.fights[1].skill, gauntlet.fights[1].skill, gauntlet.fights[1].hazards]);
+  assert.deepEqual(seats.slice(2).map((s) => s.crew), [undefined, undefined]);
+});
+
+test('each of the two starts a fight with their own upgrades', () => {
+  const { run } = secondFight();
   assert.equal(run.runs[0].upgrades.length, 1);
   assert.equal(run.runs[1].upgrades.length, 0);
-  assert.notEqual(seed, start().fight.seed, 'every fight has a seed of its own');
+});
+
+test('the pair flies at the fight\'s skill, among its hazards', () => {
+  const { seats, hazards } = secondFight().run.start, { skill, hazards: expected } = gauntlet.fights[1];
+  assert.deepEqual([seats[2].skill, seats[3].skill, hazards], [skill, skill, expected]);
+});
+
+test('every fight has a seed of its own', () => {
+  assert.notEqual(secondFight().run.start.seed, start().fight.seed);
 });
 
 test('a ship lost in a fight that its partner wins is towed home with a little crew, and the run goes on', () => {
@@ -100,26 +120,56 @@ test('all eight won clears it, with one ship lost in the last fight too', () => 
   assert.deepEqual([run.cleared, run.lost, run.won, run.towed[1]], [true, false, gauntlet.fights.length, true]);
 });
 
-test('each settles on an offer of their own, may take it back, and the fight waits for both', () => {
+/** The offers after a first fight that both came through. */
+function choosing() {
   const run = start();
   run.record([5, 5]);
-  assert.notDeepEqual(names(run, 0), names(run, 1), 'they are not offered the same');
-  assert.equal(run.pick(0, 1), false);
-  assert.deepEqual(run.picked, [1, null]);
-  assert.equal(run.pick(0, 1), false);
-  assert.deepEqual(run.picked, [null, null], 'taken back');
-  assert.equal(run.pick(1, 9), false, 'there is no such offer');
-  assert.deepEqual(run.picked, [null, null]);
-  const second = names(run, 1)[2];
+  return run;
+}
+/** Both have picked, player 2 after changing their mind, so what they took counts. `second`: player 2's last pick. */
+function bothPicked() {
+  const run = choosing(), second = names(run, 1)[2];
   run.pick(1, 0);
   run.pick(1, 2);
-  assert.equal(run.pick(0, 0), true);
+  assert.equal(run.pick(0, 0), true, 'the second pick starts the fight');
+  return { run, second };
+}
+
+test('the two are not offered the same', () => {
+  const run = choosing();
+  assert.notDeepEqual(names(run, 0), names(run, 1));
+});
+
+test('the fight waits for both to pick', () => {
+  const run = choosing();
+  assert.equal(run.pick(0, 1), false);
+  assert.deepEqual(run.picked, [1, null]);
+});
+
+test('an offer picked again is taken back', () => {
+  const run = choosing();
+  run.pick(0, 1);
+  assert.equal(run.pick(0, 1), false);
+  assert.deepEqual(run.picked, [null, null]);
+});
+
+test('an offer that is not there cannot be picked', () => {
+  const run = choosing();
+  assert.equal(run.pick(1, 9), false);
+  assert.deepEqual(run.picked, [null, null]);
+});
+
+test('once both have picked, each gets what they picked last', () => {
+  const { run, second } = bothPicked();
   assert.deepEqual([run.runs[0].repairs, run.runs[1].upgrades.map((u) => u.id)], [1, [second]]);
   assert.deepEqual(run.picked, [null, null]);
-  // (Should the next fight fail to start, both can only say again that they are ready.)
+});
+
+test('should the next fight fail to start, both can only say again that they are ready', () => {
+  const { run } = bothPicked();
   assert.deepEqual([names(run, 0), names(run, 1)], [['repair'], ['repair']]);
   assert.equal(take(run), true);
-  assert.equal(run.runs[0].repairs, 1);
+  assert.equal(run.runs[0].repairs, 1, 'nothing more is repaired');
 });
 
 test('a run played the same way from the same seed is the same, and from another it isn\'t', () => {

@@ -29,46 +29,86 @@ async function onTheRange(ship = 'red_marlin', target = 'iron_swarm', open?: Par
   return p;
 }
 
-test('player 2\'s key goes round computer, human and target, and only a person has a target', async () => {
+const who = (p: BareGame) => [pilots(p), lit(p)];
+/** The menu, with a target picked for player 2. */
+async function targetPicked(): Promise<BareGame> {
   const p = await openGame();
-  assert.deepEqual([pilots(p), lit(p)], [['human', 'computer'], ['Computer']]);
-  p.press('Quote');
-  assert.deepEqual([pilots(p), lit(p)], [['human', 'human'], ['Human']]);
-  p.press('Quote');
-  assert.deepEqual([pilots(p), lit(p)], [['human', 'target'], ['Target']]);
-  assert.match(p.text('announcer'), /Player 2: [^.]*, target\./);
-  p.press('Quote');
-  assert.deepEqual([pilots(p), lit(p)], [['human', 'computer'], ['Computer']]);
+  p.game.setTarget();
+  return p;
+}
 
+test('the menu starts out with the computer flying for player 2', async () => {
+  assert.deepEqual(who(await openGame()), [['human', 'computer'], ['Computer']]);
+});
+
+test('player 2\'s key goes round human, target and computer', async () => {
+  const p = await openGame();
+  p.press('Quote');
+  assert.deepEqual(who(p), [['human', 'human'], ['Human']]);
+  p.press('Quote');
+  assert.deepEqual(who(p), [['human', 'target'], ['Target']]);
+  p.press('Quote');
+  assert.deepEqual(who(p), [['human', 'computer'], ['Computer']]);
+});
+
+test('a target is announced', async () => {
+  const p = await openGame();
+  p.press('Quote');
+  p.press('Quote');
+  assert.match(p.text('announcer'), /Player 2: [^.]*, target\./);
+});
+
+test('choosing the target makes player 1 a person', async () => {
+  const p = await openGame();
   p.game.setHuman(0, false);
   p.game.setTarget();
-  assert.deepEqual(pilots(p), ['human', 'target'], 'choosing it makes player 1 a person');
+  assert.deepEqual(pilots(p), ['human', 'target']);
+});
+
+test('the target goes when the computer flies for player 1', async () => {
+  const p = await targetPicked();
   p.press('KeyG');
-  assert.deepEqual(pilots(p), ['computer', 'computer'], 'it goes when the computer flies for them');
-  p.game.setTarget();
+  assert.deepEqual(pilots(p), ['computer', 'computer']);
+});
+
+test('a click on Computer takes the target away', async () => {
+  const p = await targetPicked();
   p.game.setHuman(1, false);
-  assert.deepEqual(pilots(p), ['human', 'computer'], 'by click');
+  assert.deepEqual(pilots(p), ['human', 'computer']);
 });
 
 test('player 2\'s key leaves the target out while the computer flies for player 1, who stays one', async () => {
   const p = await openGame();
   p.press('KeyG');
-  assert.doesNotMatch(p.text('menu'), /CPU\/target/, 'and the hint does not promise one');
+  p.assertNeverSays('menu', 'CPU/target'); // (the hint does not promise one)
   p.press('Quote');
   assert.deepEqual(pilots(p), ['computer', 'human']);
   p.press('Quote');
   assert.deepEqual(pilots(p), ['computer', 'computer']);
 });
 
-test('only player 2 is offered a target, and with it there is no skill to choose and the menu says what it is', async () => {
-  const p = await openGame(), { game } = p;
-  const skill = () => /class="skill[^>]*visibility:visible/.test(p.html('data-player="1"'));
-  assert.doesNotMatch(p.html('data-player="0"'), /<button[^>]*>Target/);
-  assert.match(p.html('data-player="1"'), /<button[^>]*>Target/);
-  assert.match(words(p.html('data-player="1"')), /human\/CPU\/target/);
-  assert.deepEqual([skill(), /never shoots back/.test(p.text('menu'))], [true, false]);
-  game.setTarget();
-  assert.deepEqual([skill(), /never shoots back/.test(p.text('menu'))], [false, true]);
+const offersTarget = (p: BareGame, player: number) => /<button[^>]*>Target/.test(p.html(`data-player="${player}"`));
+const skillShown = (p: BareGame) => /class="skill[^>]*visibility:visible/.test(p.html('data-player="1"'));
+
+test('only player 2 is offered a target', async () => {
+  const p = await openGame();
+  assert.equal(offersTarget(p, 0), false);
+  assert.equal(offersTarget(p, 1), true);
+  assert.ok(words(p.html('data-player="1"')).includes('human/CPU/target'), words(p.html('data-player="1"')));
+});
+
+test('the computer has a skill to choose, and the target none', async () => {
+  const p = await openGame();
+  assert.equal(skillShown(p), true);
+  p.game.setTarget();
+  assert.equal(skillShown(p), false);
+});
+
+test('the menu says that a target never shoots back, once it is picked', async () => {
+  const p = await openGame();
+  p.assertNeverSays('menu', 'never shoots back');
+  p.game.setTarget();
+  p.assertSays('menu', 'never shoots back');
 });
 
 test('a click on Computer in a team battle, where it is lit already, leaves the duel its target', async () => {
@@ -92,28 +132,42 @@ test('a match asked for by its ships or teams is no practice', async () => {
   }
 });
 
-test('there is a target in a duel only: a team battle, the gauntlet and online play have none', async () => {
-  const p = await openGame(), { game } = p;
-  game.setTarget();
-  for (const mode of ['team', 'gauntlet'] as const) {
+for (const [name, mode] of [['a team battle', 'team'], ['the gauntlet', 'gauntlet']] as const) {
+  test(`there is no target in ${name}: the computer flies against the player`, async () => {
+    const p = await targetPicked(), { game } = p;
     game.setMode(mode);
-    assert.doesNotMatch(p.text('players'), /Target/, mode);
-    assert.equal(game.practising, false, mode);
+    p.assertNeverSays('players', 'Target');
+    assert.equal(game.practising, false);
     p.press('Enter');
-    assert.deepEqual([game.practice.on, game.controllers.map((c) => Object.keys(c)[0])], [false, ['human', 'ai']], mode);
-    game.showMenu();
-  }
-  game.setMode('team');
+    assert.deepEqual([game.practice.on, game.controllers.map((c) => Object.keys(c)[0])], [false, ['human', 'ai']]);
+  });
+}
+
+test('in a team battle player 2\'s key leaves the target out', async () => {
+  const p = await targetPicked();
+  p.game.setMode('team');
   p.press('Quote');
   p.press('Quote');
-  assert.deepEqual(pilots(p), ['human', 'computer'], 'its key leaves it out');
-  game.setMode('duel');
-  game.setTarget();
-  game.connectOnline({ send() {}, close() {}, onMessage() {}, onClose() {} }, 0, 'ABCDE');
-  assert.equal(game.practising, false);
-  assert.doesNotMatch(p.text('players'), /Target/);
-  game.leaveOnline();
-  assert.deepEqual(pilots(p), ['human', 'target'], 'back');
+  assert.deepEqual(pilots(p), ['human', 'computer']);
+});
+
+/** Online, as the host, with a target picked before. */
+async function onlineAfterTarget(): Promise<BareGame> {
+  const p = await targetPicked();
+  p.game.connectOnline({ send() {}, close() {}, onMessage() {}, onClose() {} }, 0, 'ABCDE');
+  return p;
+}
+
+test('there is no target in online play', async () => {
+  const p = await onlineAfterTarget();
+  assert.equal(p.game.practising, false);
+  p.assertNeverSays('players', 'Target');
+});
+
+test('the target is back after online play', async () => {
+  const p = await onlineAfterTarget();
+  p.game.leaveOnline();
+  assert.deepEqual(pilots(p), ['human', 'target']);
 });
 
 test('the target is remembered between visits, but not one for the computer to fly against', async () => {
@@ -126,24 +180,48 @@ test('the target is remembered between visits, but not one for the computer to f
   assert.deepEqual(pilots(p), ['human', 'target']);
 });
 
-test('the target presses nothing, and whoever is lost comes back: no result ever comes up', async () => {
-  // (a set field: on some, the drifting target is lost on its own too, and is one gate ahead)
-  const p = await onTheRange(undefined, undefined, undefined, 5), { game } = p;
-  for (const key of ['KeyI', 'KeyJ', 'Semicolon', 'Quote']) p.down(key); // (player 2's keys fly nobody)
-  const world = game.world!, angle = world.ships[1].angle;
-  p.tick(120);
-  assert.deepEqual([world.ships[1].angle, world.energyUsed[1] ?? 0], [angle, 0]);
+// (a set field: on some, the drifting target is lost on its own too, and is one gate ahead)
+const onASetField = () => onTheRange(undefined, undefined, undefined, 5);
+/** On the range, after the target and then the player's ship were lost, twice each, and came back each time. */
+async function afterLosses() {
+  const p = await onASetField(), { game } = p, world = game.world!;
   for (let n = 1; n <= 2; n++) for (const i of [1, 0]) {
     p.strike(i);
     p.tick(60 * 5);
     assert.deepEqual([game.state, world.ships[i].alive, world.ships[i].nth], ['playing', true, n]);
   }
-  assert.equal(game.world, world);
-  assert.deepEqual([game.recording, logs.length], [null, 0], 'nothing is recorded, or reported as a duel');
-  assert.equal(game.matchStats!.info.ships, undefined, 'they change');
+  return Object.assign(p, { world });
+}
+
+test('the target presses nothing: player 2\'s keys fly nobody', async () => {
+  const p = await onASetField();
+  for (const key of ['KeyI', 'KeyJ', 'Semicolon', 'Quote']) p.down(key);
+  const world = p.game.world!, { angle } = world.ships[1];
+  p.tick(120);
+  assert.deepEqual([world.ships[1].angle, world.energyUsed[1] ?? 0], [angle, 0]);
+});
+
+test('whoever is lost on the range comes back, and no result comes up', async () => {
+  const p = await afterLosses(); // (which checks each return)
+  assert.equal(p.game.world, p.world, 'the same fight goes on');
+});
+
+test('practising is not recorded, or reported as a duel', async () => {
+  const { game } = await afterLosses();
+  assert.deepEqual([game.recording, logs.length], [null, 0]);
+  assert.equal(game.matchStats!.info.ships, undefined, 'the ships change');
+});
+
+test('the pause screen of the range has "You" and "Target", not "Player 2"', async () => {
+  const p = await onASetField();
   p.press('Escape');
-  assert.match(p.text('pause'), /You.*Target/);
-  assert.doesNotMatch(p.text('pause'), /Player 2/);
+  p.assertSays('pause', 'You', 'Target');
+  p.assertNeverSays('pause', 'Player 2');
+});
+
+test('quitting the range leaves no score, and counts as practice', async () => {
+  const p = await afterLosses(), { game } = p;
+  p.press('Escape');
   game.quitMatch();
   assert.deepEqual([game.state, game.practice.on, game.tally.wins.join()], ['menu', false, '0,0']);
   assert.deepEqual(counted, ['match/duel/practice']);
@@ -160,30 +238,66 @@ test('a duel after practising is an ordinary one', async () => {
   assert.ok(game.canReplay);
 });
 
-test('N and B, or the buttons, go through the ships as the menu lists them, and the menu has the last one picked', async () => {
+/** On the range in the Red Marlin, with the menu's list filtered to "marlin" and sorted by name. `ids`: all ships in that order. */
+async function sortedByName() {
   const p = await onTheRange(), { game } = p;
   game.showMenu();
   game.setSort(0, 'name');
   game.setFilter(0, 'marlin');
   p.press('Enter');
-  const ids = game.duelChoices({ ...game.picks[0], filter: '' }).filter((id) => id !== RANDOM_SHIP), at = ids.indexOf('red_marlin');
+  const ids = game.duelChoices({ ...game.picks[0], filter: '' }).filter((id) => id !== RANDOM_SHIP);
+  return { p, game, ids, at: ids.indexOf('red_marlin') };
+}
+
+test('the range has a button for the previous ship and one for the next', async () => {
+  const { p } = await sortedByName();
   assert.deepEqual(p.buttons('practice-bar'), ['‹ Previous ship (B)', 'Next ship (N) ›']);
+});
+
+test('N takes the next ship as the menu sorts them, whatever its filter, and says which', async () => {
+  const { p, game, ids, at } = await sortedByName();
   p.press('KeyN');
   assert.equal(flown(p), ids[at + 1]);
-  assert.ok(p.text('announcer').includes(`You fly the ${game.ship(ids[at + 1]).name}.`));
-  assert.ok(p.text('hud').includes(`You ${game.ship(ids[at + 1]).name}`));
-  p.press('KeyB');
+  p.assertSays('announcer', `You fly the ${game.ship(ids[at + 1]).name}.`);
+  p.assertSays('hud', `You ${game.ship(ids[at + 1]).name}`);
+});
+
+test('B takes the previous ship', async () => {
+  const { p, ids, at } = await sortedByName();
   p.press('KeyB');
   assert.equal(flown(p), ids[at - 1]);
+});
+
+test('the button for the next ship does what N does', async () => {
+  const { p, game } = await sortedByName();
+  p.press('KeyB');
   game.practice.stepShip(1);
   assert.equal(flown(p), 'red_marlin');
+});
+
+test('stepping through every ship comes round to the first', async () => {
+  const { p, ids } = await sortedByName();
   for (let i = 0; i < ids.length; i++) p.press('KeyN');
-  assert.equal(flown(p), 'red_marlin', 'round the end');
+  assert.equal(flown(p), 'red_marlin');
+});
+
+/** Paused, after a step to the next ship. */
+async function pausedAfterStep() {
+  const range = await sortedByName();
+  range.p.press('KeyN');
+  range.p.press('Escape');
+  return range;
+}
+
+test('N changes no ship while the range is paused, and the buttons are gone', async () => {
+  const { p, ids, at } = await pausedAfterStep();
   p.press('KeyN');
-  p.press('Escape');
-  p.press('KeyN');
-  assert.equal(flown(p), ids[at + 1], 'not while paused');
+  assert.equal(flown(p), ids[at + 1]);
   assert.equal(p.shows('practice-bar'), false);
+});
+
+test('the menu has the ship last flown on the range picked', async () => {
+  const { game, ids, at } = await pausedAfterStep();
   game.quitMatch();
   assert.equal(game.picks[0].ship, ids[at + 1]);
   assert.equal(game.localChoices.players[0].ship, ids[at + 1]);

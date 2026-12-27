@@ -57,19 +57,33 @@ for (const look of LOOKS) {
   });
 }
 
-test('seas glint, and what lights up at night suits the world', () => {
-  const share = (faces: PlanetPixels[], layer: 'surface' | 'relief', over = 128) => {
-    let n = 0;
-    for (const f of faces) for (let i = 3; i < f[layer].length; i += 4) if (f[layer][i] > over) n++;
-    return n / (faces.length * SIZE * SIZE);
-  };
-  const terran = whole({ look: 'terran', colors: COLORS }), water = whole({ look: 'water', colors: COLORS }), gas = whole({ look: 'gas', colors: COLORS });
-  assert.ok(share(terran, 'surface') > 0.2 && share(water, 'surface') > share(terran, 'surface'), 'open water');
-  assert.ok(share(whole({ look: 'terran', colors: COLORS, land: 0.3 }), 'surface') < share(terran, 'surface'), 'more land is less sea');
-  assert.equal(share(gas, 'surface', 0), 0);
-  assert.equal(share(gas, 'relief', 0), 0);
-  assert.ok(share(whole({ look: 'magma', colors: COLORS }), 'relief') > 0.05, 'lava');
-  for (const f of terran) for (let i = 3; i < f.surface.length; i += 4) assert.ok(f.surface[i] < 128 || f.relief[i] === 0, 'no city stands in the sea');
+/** How much of a planet is above `over` in the fourth channel of a picture: the glint of the surface, or the lights of the relief. */
+function share(faces: PlanetPixels[], layer: 'surface' | 'relief', over = 128): number {
+  let n = 0;
+  for (const f of faces) for (let i = 3; i < f[layer].length; i += 4) if (f[layer][i] > over) n++;
+  return n / (faces.length * SIZE * SIZE);
+}
+let painted: PlanetPixels[] | undefined;
+const terranPlanet = () => painted ??= whole({ look: 'terran', colors: COLORS });
+
+test('seas glint: a terran planet has open water, and an ocean world more', () => {
+  const terran = share(terranPlanet(), 'surface');
+  assert.ok(terran > 0.2 && share(whole({ look: 'water', colors: COLORS }), 'surface') > terran);
+});
+
+test('a planet with more land has less sea', () => {
+  assert.ok(share(whole({ look: 'terran', colors: COLORS, land: 0.3 }), 'surface') < share(terranPlanet(), 'surface'));
+});
+
+test('a gas giant has nothing that glints, and nothing that lights up at night', () => {
+  const gas = whole({ look: 'gas', colors: COLORS });
+  assert.deepEqual([share(gas, 'surface', 0), share(gas, 'relief', 0)], [0, 0]);
+});
+
+test('lava lights up a magma planet at night', () => assert.ok(share(whole({ look: 'magma', colors: COLORS }), 'relief') > 0.05));
+
+test('no city stands in the sea', () => {
+  for (const f of terranPlanet()) for (let i = 3; i < f.surface.length; i += 4) assert.ok(f.surface[i] < 128 || f.relief[i] === 0);
 });
 
 test('a gas giant has a great spot, in the north and turned to the eye at the start, and belts of its odd colours', () => {

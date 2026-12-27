@@ -9,14 +9,16 @@ import { World } from '../src/sim.ts';
 import { callWayOut } from '../src/sim/way-out.ts';
 import type { BeamAbility, Input, TeleportAbility } from '../src/types.ts';
 
-test('a weapon hit plays the most specific sound the events list has', () => {
+for (const [what, event, shot, sound] of [
+  ['a hit by nothing in particular', 'hit', undefined, 'thud'],
+  ['a hit by a shot with no sound of its own', 'hit', { look: 'bolt', kinetic: false }, 'thud'],
+  ['a kinetic hit', 'hit', { look: 'slug', kinetic: true }, 'clang'],
+  ['a hit by a claw, which is kinetic too', 'hit', { look: 'claw', kinetic: true }, 'grab'],
+  ['a hit by a beam', 'hit', { look: 'beam', kinetic: false }, 'sizzle'],
+  ['an event that the list lacks', 'impact', { look: 'slug', kinetic: true }, undefined],
+] as const) test(`${what} plays the most specific sound the events list has`, () => {
   const s = new Sound(soundConfig({ enabled: false, events: { hit: 'thud', 'hit.kinetic': 'clang', 'hit.beam': 'sizzle', 'hit.claw': 'grab' } }));
-  assert.equal(s.weaponSound('hit'), 'thud');
-  assert.equal(s.weaponSound('hit', { look: 'bolt', kinetic: false }), 'thud');
-  assert.equal(s.weaponSound('hit', { look: 'slug', kinetic: true }), 'clang');
-  assert.equal(s.weaponSound('hit', { look: 'claw', kinetic: true }), 'grab');
-  assert.equal(s.weaponSound('hit', { look: 'beam', kinetic: false }), 'sizzle');
-  assert.equal(s.weaponSound('impact', { look: 'slug', kinetic: true }), undefined);
+  assert.equal(s.weaponSound(event, shot), sound);
 });
 
 /** A fight heard through a fake synth: `play` steps it, a frame at a time, with player 1's keys. */
@@ -51,27 +53,29 @@ test('a charge held to the end plays its sound out', () => {
   assert.equal(synth.played[0].fadedAt, null);
 });
 
-test('a jump that comes off plays its spool-up out; one lost to a shutdown, or to the ship blowing up, falls silent', () => {
-  const spooling = () => {
-    const h = heard('chrome_raider', 'iron_swarm');
-    h.s.energy = h.s.cfg.energy.max;
-    h.play(0.05, { secondary: true });
-    assert.equal(h.synth.sounding().length, 1);
-    return h;
-  };
-  const jumped = spooling();
-  jumped.play(1);
-  assert.equal(jumped.synth.played[0].fadedAt, null);
+/** A ship whose jump is spooling up, and heard doing so. */
+function spoolingUp() {
+  const h = heard('chrome_raider', 'iron_swarm');
+  h.s.energy = h.s.cfg.energy.max;
+  h.play(0.05, { secondary: true });
+  assert.equal(h.synth.sounding().length, 1);
+  return h;
+}
 
-  const shutDown = spooling();
-  shutDown.s.spool = null;
-  shutDown.play(0.02);
-  assert.equal(shutDown.synth.sounding().length, 0);
+test('a jump that comes off plays its spool-up out', () => {
+  const h = spoolingUp();
+  h.play(1);
+  assert.equal(h.synth.played[0].fadedAt, null);
+});
 
-  const dead = spooling();
-  dead.w.damageShip(dead.s, 999);
-  dead.play(0.02);
-  assert.equal(dead.synth.sounding().length, 0);
+for (const [what, lose] of [
+  ['a shutdown', (h: ReturnType<typeof heard>) => { h.s.spool = null; }],
+  ['the ship blowing up', (h: ReturnType<typeof heard>) => h.w.damageShip(h.s, 999)],
+] as const) test(`the spool-up of a jump that is lost to ${what} falls silent`, () => {
+  const h = spoolingUp();
+  lose(h);
+  h.play(0.02);
+  assert.equal(h.synth.sounding().length, 0);
 });
 
 /** A fight of four, each with a ship to come, in which only gates are heard opening. `lose` has a player lose their ship. */
@@ -355,18 +359,27 @@ test('the end of a match plays the sound for how it ended, or plain "over" in a 
   assert.deepEqual(names, ['fanfare', 'dirge', 'fanfare', 'fanfare']);
 });
 
-test('only the ships flown from this screen are heard refusing a shot or running low on crew; any shield is heard running out', () => {
+/** Two ships, of which the first is flown from this screen. */
+function oneFlownHere() {
   const { w, s, t } = duel('tomb_scythe', 'tomb_scythe');
   const { sound, names } = named({ refused: 'click', lowCrew: 'alarm', shieldDown: 'down' });
   sound.ownSeats = new Set([s.player]);
-  for (const ship of [s, t]) {
-    sound.onEvent({ type: 'refused', id: ship.id, slot: 'primary' }, w);
-    ship.shield = 1;
-  }
+  return { w, s, t, sound, names };
+}
+
+test('only the ships flown from this screen are heard refusing a shot', () => {
+  const { w, s, t, sound, names } = oneFlownHere();
+  for (const ship of [s, t]) sound.onEvent({ type: 'refused', id: ship.id, slot: 'primary' }, w);
+  assert.deepEqual(names, ['click']);
+});
+
+test('only the ships flown from this screen are heard running low on crew, and any shield is heard running out', () => {
+  const { w, s, t, sound, names } = oneFlownHere();
+  for (const ship of [s, t]) ship.shield = 1;
   sound.update(w);
   for (const ship of [s, t]) { ship.shield = 0; ship.crew = 1; }
   sound.update(w);
-  assert.deepEqual(names, ['click', 'down', 'alarm', 'down']);
+  assert.deepEqual(names, ['down', 'alarm', 'down']);
 });
 
 test('what happened before sound was on is not heard once it is', () => {
@@ -383,23 +396,38 @@ test('what happened before sound was on is not heard once it is', () => {
   assert.deepEqual(names, []);
 });
 
-test('a pause does not set the low crew alarm off again; a new fight starts afresh', () => {
+/** A ship whose alarm for low crew has sounded. `at`: it has this share of its crew, and the sound hears of it. */
+function alarmed() {
   const { w, s } = duel('bastion_carrier', 'iron_swarm');
   const { sound, names } = named({ lowCrew: 'alarm' });
   sound.newFight(new Set([s.player]));
   const at = (share: number) => { s.crew = s.cfg.crew * share; sound.update(w); };
   at(1); at(0.2); at(0.3);
+  assert.deepEqual(names, ['alarm']);
+  return { s, sound, names, at };
+}
+
+test('a pause does not set the low crew alarm off again', () => {
+  const { sound, names, at } = alarmed();
   sound.reset();
   at(0.3); at(0.2);
   assert.deepEqual(names, ['alarm']);
+});
+
+test('crew lost as play resumes after a pause sets the low crew alarm off', () => {
+  const { sound, names, at } = alarmed();
   at(1);
   sound.reset();
   at(0.2);
-  assert.deepEqual(names, ['alarm', 'alarm'], 'crew lost as play resumes');
+  assert.deepEqual(names, ['alarm', 'alarm']);
+});
+
+test('a new fight starts afresh: a ship that begins it low on crew does not set the alarm off', () => {
+  const { s, sound, names, at } = alarmed();
   at(1);
   sound.newFight(new Set([s.player]));
   at(0.1);
-  assert.deepEqual(names, ['alarm', 'alarm']);
+  assert.deepEqual(names, ['alarm']);
 });
 
 test('turned down to nothing, the volume from before comes back, even where nothing can be saved', () => {

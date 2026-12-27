@@ -42,25 +42,50 @@ test('catching up leads to the part to show and leaves no events to draw or hear
   assert.equal(replay.world.time, at, 'no further than the fight went');
 });
 
-test('going to another moment is unheard and leaves no events, and is where it was asked to be at once', () => {
+/**
+ * A replay is sent here and there along a fight, back and forth, past both ends too. `asked` is looked at as soon as it has
+ * been told where to go, and `there` once it has caught up, with how many seconds of the fight it showed the picture.
+ */
+function goAbout(asked: (at: number, replay: Replay) => void, there: (at: number, replay: Replay, shown: number) => void) {
   const { recording } = fight(6);
   const replay = new Replay(recording, 1);
-  let heard = 0;
-  replay.world.onEvent = () => { heard++; };
+  const seen = { heard: 0 };
+  replay.world.onEvent = () => { seen.heard++; };
   for (const [to, at] of [[0.5, 0.5], [0.1, 0.1], [1, 1], [-1, 0], [2, 1]]) {
     replay.seek(to);
-    assert.ok(Math.abs(replay.position - at) < 1e-3, `sent to ${to}`);
+    asked(at, replay);
     while (!replay.ready) replay.catchUp(1000);
     let shown = 0;
     replay.land((dt) => { shown += dt; });
-    assert.ok(Math.abs(shown - Math.min(1, at * replay.length)) < 0.01, `the second before ${at} is shown to the picture`);
-    assert.ok(Math.abs(replay.position - at) < 1e-3, `gone to ${to}`);
-    assert.ok(Math.abs(replay.world.time - at * replay.length) < 0.01);
-    assert.equal(replay.world.events.length, 0);
+    there(at, replay, shown);
   }
-  assert.equal(heard, 0);
+  return { replay, seen };
+}
+
+test('a replay is where it was asked to be at once, before it has caught up', () => {
+  goAbout((at, replay) => assert.ok(Math.abs(replay.position - at) < 1e-3, `sent to ${at}`), () => {});
+});
+
+test('a replay that is sent to another moment gets there', () => {
+  goAbout(() => {}, (at, replay) => {
+    assert.ok(Math.abs(replay.position - at) < 1e-3, `gone to ${at}`);
+    assert.ok(Math.abs(replay.world.time - at * replay.length) < 0.01);
+  });
+});
+
+test('going to another moment shows the picture the second before it', () => {
+  goAbout(() => {}, (at, replay, shown) => assert.ok(Math.abs(shown - Math.min(1, at * replay.length)) < 0.01, `before ${at}: ${shown}`));
+});
+
+test('going to another moment is unheard and leaves no events', () => {
+  const { seen } = goAbout(() => {}, (_, replay) => assert.equal(replay.world.events.length, 0));
+  assert.equal(seen.heard, 0);
+});
+
+test('a replay sent past its end is over, and what plays on is heard again', () => {
+  const { replay } = goAbout(() => {}, () => {});
   assert.ok(replay.over);
-  assert.ok(replay.world.onEvent, 'what plays on is heard again');
+  assert.ok(replay.world.onEvent);
 });
 
 test('what a computer pilot carries from step to step is all in its memory, which leads a long fight the same way', () => {
