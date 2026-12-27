@@ -195,6 +195,8 @@ export class Renderer {
   densityChange: MediaQueryList | null = null;
   /** The most pixels drawn per CSS pixel each way, however dense the screen (quality.maxPixelRatio). */
   maxPixelRatio: number;
+  /** How many times `resize` ran: each wipes the canvas. */
+  sized = 0;
   theme!: Theme;
   themeKey?: string;
   /** The theme buildTheme() last checked. */
@@ -309,6 +311,7 @@ export class Renderer {
   // ---------------------------------------------------------------- setup
 
   resize(): void {
+    this.sized++;
     const w = window.innerWidth, h = window.innerHeight;
     this.followDensity();
     this.gl.setSize(w, h);
@@ -330,7 +333,7 @@ export class Renderer {
 
   /** Draw as finely as the screen shows (up to the quality's limit): it changes with the browser's zoom, or when the window moves to another screen. */
   followDensity(): void {
-    const density = window.devicePixelRatio, ratio = Math.min(density, this.maxPixelRatio);
+    const density = window.devicePixelRatio, ratio = Math.min(density, this.maxPixelRatio, settings().saveBattery ? this.game.render.batterySaver.maxPixelRatio : Infinity);
     if (ratio !== this.gl.getPixelRatio()) this.gl.setPixelRatio(ratio);
     this.sky?.setWindow(ratio, this.windowHeight);
     // A new screen can come without a resize. The query matches only this density, so each change needs a new one.
@@ -341,6 +344,9 @@ export class Renderer {
 
   /** Texture jobs still being made in the workers: each changes the picture when it arrives. */
   get texturesPending(): number { return jobsInFlight(); }
+
+  /** The picture changes by itself, even while the arena stands still: something is still being made, or fades in. */
+  get arriving(): boolean { return !this.prepared || this.texturesPending > 0 || this.shaders.waiting || !!this.sky?.fadeIns.length; }
 
   /**
    * Where each live ship, with its player ring and gauges, is on the screen as last drawn (the pause screen's dimming

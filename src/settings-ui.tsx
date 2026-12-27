@@ -37,10 +37,10 @@ const LOW = 'phone:py-1 phone:[&>h2]:mb-0 phone:[&>h2]:text-sm';
 
 /** One setting: its name, a word on it, and what sets it. */
 const Row = ({ label, hint, children }: { label: string; hint?: ReactNode; children: ReactNode }) => (
-  <div role="group" aria-label={label} className="flex min-h-10 items-center justify-between gap-4 phone:min-h-8 phone:gap-2">
+  <div role="group" aria-label={label} className="flex min-h-10 items-center justify-between gap-4 phone:min-h-7 phone:gap-2">
     <div className="min-w-0">
-      <div className="text-sm font-semibold">{label}</div>
-      {hint && <div className="text-xs opacity-65 phone:text-2xs">{hint}</div>}
+      <div className="text-sm font-semibold phone:leading-tight">{label}</div>
+      {hint && <div className="text-xs opacity-65 phone:text-2xs phone:leading-tight">{hint}</div>}
     </div>
     <div className="flex shrink-0 [--pc:var(--color-gold)] [&>button]:px-3 [&>button]:py-1 [&>button]:text-xs">{children}</div>
   </div>);
@@ -67,7 +67,7 @@ export function SettingsPage({ g, wait }: GameProps & { wait?: ReactNode }) {
     lessMotion.addEventListener('change', changed);
     return () => lessMotion.removeEventListener('change', changed);
   }, []);
-  const silent = g.sound.status === 'off'; // (the config has no sound at all)
+  const { batterySaver } = g.config.game.render, silent = g.sound.status === 'off'; // (the config has no sound at all)
   return (
     <SidePage g={g} id="settings" title="Settings" closeId="btn-settings-close" wait={wait}>
       <div className="grid w-[900px] max-w-[96vw] shrink-0 grid-cols-1 gap-3 min-[640px]:grid-cols-2 phone:gap-2">
@@ -82,6 +82,7 @@ export function SettingsPage({ g, wait }: GameProps & { wait?: ReactNode }) {
           <Row label="Detail" hint="Low runs faster on slow devices">
             {DETAILS.map((d) => <SwitchButton key={d} pressed={settings().detail === d} onClick={() => g.changeSetting('detail', d)}>{DETAIL_NAMES[d]}</SwitchButton>)}
           </Row>
+          <OnOff g={g} of="saveBattery" label="Save battery" hint={`${batterySaver.maxFramesPerSecond} frames a second, less sharp`} />
           <OnOff g={g} of="frameRate" label="Show frame rate" hint={settings().frameRate ? <FrameRate className="" /> : 'In a fight'} />
         </Section>
         <Section title="In a fight" className={cx(LOW, 'min-[640px]:col-span-2')}>

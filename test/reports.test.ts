@@ -170,3 +170,13 @@ test('once a player changes how finely to draw, reports say so, and a match draw
   game.startMatch({ seed: 1 });
   assert.equal(game.matchStats!.info.quality, 'high');
 });
+
+test('a match drawn to save battery is told apart in the reports', async () => {
+  const { game } = await openGame();
+  game.changeSetting('saveBattery', true);
+  game.startMatch({ seed: 1 });
+  assert.equal(game.matchStats!.info.quality, 'high, saving battery');
+  game.matchStats!.frame(16);
+  game.changeSetting('saveBattery', false);
+  assert.equal(game.matchStats!.info.quality, 'mixed');
+});

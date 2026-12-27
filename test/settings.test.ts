@@ -155,13 +155,14 @@ test('the gear names no key that the screen uses for something else', async () =
 test('a switch shows what is set, and the next visit has it', async () => {
   const p = await openGame(), { game } = p;
   game.openSidePage('settings');
-  const all = ['Camera shake', 'Detail', 'Show frame rate', 'Crew and energy around ships', 'Rings showing gravity', 'Arrow out of deep gravity', 'Jokes about crashes'];
-  assert.deepEqual(all.map((label) => pressed(p, label)), [['On'], ['Auto'], ['Off'], ['On'], ['On'], ['On'], ['On']]);
+  const all = ['Camera shake', 'Detail', 'Save battery', 'Show frame rate', 'Crew and energy around ships', 'Rings showing gravity', 'Arrow out of deep gravity', 'Jokes about crashes'];
+  assert.deepEqual(all.map((label) => pressed(p, label)), [['On'], ['Auto'], ['Off'], ['Off'], ['On'], ['On'], ['On'], ['On']]);
   assert.equal(p.shows('fps'), false);
   for (const key of ['cameraShake', 'shipGauges', 'gravityRings', 'wayOut', 'roasts'] as const) game.changeSetting(key, false);
+  game.changeSetting('saveBattery', true);
   game.changeSetting('frameRate', true);
   game.changeSetting('detail', 'high');
-  const now = [['Off'], ['High'], ['On'], ['Off'], ['Off'], ['Off'], ['Off']];
+  const now = [['Off'], ['High'], ['On'], ['On'], ['Off'], ['Off'], ['Off'], ['Off']];
   assert.deepEqual(all.map((label) => pressed(p, label)), now);
   assert.equal(p.shows('fps'), true);
   const next = await openGame({ saved: p.page.localStorage.all(), touch: true });

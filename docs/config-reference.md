@@ -557,6 +557,9 @@ The rules of the fight and how the arena looks. Units: distance in arena units, 
 | `render.quality.low.maxPixelRatio` | The most screen pixels drawn per page pixel. |
 | `render.quality.low.bloom` | The glow: a few full-screen blurs every frame (strength and look in render.bloom). |
 | `render.quality.low.multisample` | A 4x multisampled HDR buffer, for smooth edges. |
+| `render.batterySaver` | How the arena is drawn for a player who turns on Save battery on the Settings page, on top of render.quality. |
+| `render.batterySaver.maxFramesPerSecond` | The most pictures drawn a second. The fight itself, and the keys, go as fast as ever. |
+| `render.batterySaver.maxPixelRatio` | The most screen pixels drawn per page pixel, if render.quality allows more. |
 | `render.galaxyCount` | Galaxies in the sky. |
 | `render.distantGalaxyCount` | Small, faint, far-off galaxies in the sky. |
 | `render.nebulaPalettes` | Colour sets for the nebula clouds, each [darkest .. brightest] (#hex). variety.nebulaPalettes of them are picked per match: the first colours the main nebula, the second the gas nearest its stars, the third a fainter cloud across the sky. |
