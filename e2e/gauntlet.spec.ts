@@ -104,24 +104,28 @@ test('today\'s run by mouse: see who comes and the list of the day and of the da
   await expect(page.locator('#players .ships [data-id="talon_interceptor"]')).toHaveClass(/sel/);
 });
 
-test('a player whose name was replaced on the leaderboard is told on the menu, and types another', async ({ page }) => {
+test('a player sees a mark on a run whose name was replaced, and renames it in its line', async ({ page }) => {
   const secret = '1'.repeat(32), asked: unknown[] = [];
   const run = { id: 1, name: 'Pilot 4821', ship: 'red_marlin', points: 900, won: 6, of: 8, upgrades: [], repairs: 0, at: 0, balance: 1, mark: (await hashOf(secret)).slice(0, MARK_LENGTH), standIn: true };
   await page.route(/workers\.dev\/runs/, (route) => {
     const rename = route.request().url().endsWith('/rename');
     if (rename) asked.push(route.request().postDataJSON());
-    return route.fulfill({ json: rename ? { renamed: [1] } : { runs: [run] }, headers: { 'access-control-allow-origin': '*' } });
+    return route.fulfill({ json: rename ? { renamed: true } : { runs: [run] }, headers: { 'access-control-allow-origin': '*' } });
   });
   await page.addInitScript((secret) => localStorage.setItem('kirbyMelee.sentRuns', JSON.stringify([{ ship: 'red_marlin', seed: 1, secret, arrived: true }])), secret);
   await openGauntlet(page);
-  await expect(page.locator('.replaced')).toContainText('Your run is listed as Pilot 4821');
-  await page.locator('#another-name').fill('Juno');
+  await page.getByRole('button', { name: 'Leaderboard' }).click();
+  await expect(page.locator('.stand-in')).toHaveAttribute('title', /looked rude/);
+  await page.locator('.shared-runs li').getByRole('button').click();
+  await page.locator('#rename-to').fill('Juno');
   await page.keyboard.press('Enter');
   await expect(page.locator('#btn-rename')).toBeFocused();
   await page.keyboard.press('Enter');
-  await expect(page.locator('.replaced')).toHaveText('Thanks! The new name shows within a few minutes.');
-  await expect(page.locator('.replaced')).toBeFocused(); // or the next Enter would start a run
-  expect(asked).toEqual([{ secrets: [secret], name: 'Juno' }]);
+  await expect(page.locator('.rename-run')).toHaveText('It will be called Juno within a few minutes.');
+  await expect(page.locator('.rename-run')).toBeFocused(); // or the next Enter would start a run
+  await expect(page.locator('.stand-in')).toHaveCount(0);
+  expect(asked).toEqual([{ secret, name: 'Juno' }]);
+  expect(await page.evaluate(() => window.kirbyMelee.myName)).toBe(''); // the player's own name is another matter
 });
 
 test('the leaderboard: look at it from the menu, and send a run to it under a typed name', async ({ page }) => {

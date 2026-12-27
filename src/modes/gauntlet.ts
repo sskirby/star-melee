@@ -9,7 +9,7 @@ import { Leaderboard } from '../leaderboard.ts';
 import type { PlayerPick } from '../match-flow.ts';
 import { packInput } from '../net.ts';
 import { KeyLog } from '../run-keys.ts';
-import { asSentRun, MAX_RUN_STEPS, type SentRun, type ShownRun } from '../sent-run.ts';
+import { asSentRun, MAX_RUN_STEPS, type SentRun } from '../sent-run.ts';
 import type { DuelResult } from '../teams.ts';
 import { countEvent } from '../telemetry.ts';
 import type { Input, PlayerKeys, ShipConfig } from '../types.ts';
@@ -204,12 +204,6 @@ export class GauntletMode extends RunMode {
 
   /** Send every run that was sent before and hasn't arrived. */
   resend(): void { void this.leaderboard.resend(this.game.myName); }
-
-  /** The runs of this player that are listed under a stand-in, as far as the lists that were loaded say. */
-  get replaced(): ShownRun[] { return this.leaderboard.replaced([...this.leaderboard.runs ?? [], ...this.daily.allRuns]); }
-
-  /** Ask for the player's name, as it is now, on those. */
-  rename(): void { void this.leaderboard.rename(this.replaced, this.game.myName); }
 
   /** Delete every run that was sent to the shared leaderboard from this browser. */
   deleteSent(): void { void this.leaderboard.deleteSent().then(() => { if (this.leaderboard.deleting === 'deleted') void this.daily.reload(); }); }

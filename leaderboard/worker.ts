@@ -4,7 +4,7 @@
 //   GET  /runs/daily      what everyone flies today, and the best run of each player who has. ?day=20811 for one of the days before
 //   GET  /runs/health     whether runs get through and old ones are deleted, in numbers (Health below), for whoever looks after the game
 //   POST /runs            a finished run ({ name, secret, ...SentRun }), which nobody sees until its replay came to the same points
-//   POST /runs/rename     { secrets, name }: another name for those of these runs that have a stand-in, once Claude has judged it ({ renamed: ids })
+//   POST /runs/rename     { secret, name }: another name for the run that was sent with this, once Claude has judged it ({ renamed: whether there is one that may have it })
 //   POST /runs/delete     { secrets }: erases the runs that were sent with these, and says which those were ({ deleted: ids })
 //
 // Cloudflare refuses a Worker that exports anything but its default (types are fine).
@@ -275,27 +275,26 @@ async function take(request: Request, env: Env, context: Context): Promise<Respo
   return answer(202, { taken: true, deletable: !!hash });
 }
 
-const areSecrets = (s: unknown): s is string[] => Array.isArray(s) && s.length <= MAX_DELETED && s.every(isSecret);
-
-/** Take another name than the refused one for the runs that were sent with these secrets and have a stand-in. Claude judges it before anyone sees it. */
+/** Take another name for the run that was sent with this secret, but not the one that was found rude on it. Claude judges it before anyone sees it. */
 async function rename(request: Request, env: Env, context: Context): Promise<Response> {
   if (!(await env.DELETING.limit(senderIn(request))).success) return refuse(429, 'too-often');
-  const { secrets, name: typed } = (await jsonOf(request) ?? {}) as { secrets?: unknown; name?: unknown }, name = nameToShow(typed);
-  if (!areSecrets(secrets)) return answer(400, { error: 'secrets' });
+  const { secret, name: typed } = (await jsonOf(request) ?? {}) as { secret?: unknown; name?: unknown }, name = nameToShow(typed);
+  if (!isSecret(secret)) return answer(400, { error: 'secret' });
   if (!name) return refuse(400, 'name');
-  const { results } = await env.DB.prepare(`UPDATE runs SET wanted = ?1, judged = 0, name_retry_at = 0 WHERE status = 'shown' AND refused <> ?1 AND secret_hash IN (SELECT value FROM json_each(?2)) RETURNING id`)
-    .bind(name, JSON.stringify(await Promise.all(secrets.map(hashOf)))).all<{ id: number }>();
-  lists.delete(env.DB);
+  const renamed = await env.DB.prepare(`UPDATE runs SET wanted = ?1, judged = 0, name_retry_at = 0 WHERE status = 'shown' AND refused IS NOT ?1 AND secret_hash = ?2 RETURNING id`).bind(name, await hashOf(secret)).first();
   // (As for new runs: only the first in line asks, and the timer sees to the rest.)
-  if (results.length && await unjudged(env, Date.now()) === results.length) context.waitUntil(startCheck(env, false));
-  return answer(200, { renamed: results.map((r) => r.id) });
+  if (renamed) {
+    lists.delete(env.DB);
+    if (await unjudged(env, Date.now()) === 1) context.waitUntil(startCheck(env, false));
+  }
+  return answer(200, { renamed: !!renamed });
 }
 
 /** Erase the runs that were sent with these secrets, whatever came of them. Those that no run has don't matter. */
 async function erase(request: Request, env: Env): Promise<Response> {
   if (!(await env.DELETING.limit(senderIn(request))).success) return refuse(429, 'too-often');
   const secrets = ((await jsonOf(request)) as { secrets?: unknown } | null)?.secrets;
-  if (!areSecrets(secrets)) return answer(400, { error: 'secrets' });
+  if (!Array.isArray(secrets) || secrets.length > MAX_DELETED || !secrets.every(isSecret)) return answer(400, { error: 'secrets' });
   const { results } = await env.DB.prepare(`UPDATE runs SET status = 'deleted', ${ERASE} WHERE secret_hash IN (SELECT value FROM json_each(?)) RETURNING id`)
     .bind(JSON.stringify(await Promise.all(secrets.map(hashOf)))).all<{ id: number }>();
   lists.delete(env.DB); // (Other copies of this Worker may give them out for up to a minute more.)

@@ -58,8 +58,6 @@ export class Daily {
   get day(): number | null { return this.looking ?? this.today; }
   /** Its list, once it is loaded. */
   get list(): DayList | null { return this.day === null ? null : this.days.get(this.day) ?? null; }
-  /** The runs of every day that was loaded. */
-  get allRuns(): ShownRun[] { return [...this.days.values()].flatMap((d) => d.runs); }
   /** Is there a day to go to, this many days on? */
   has(step: number): boolean { return this.day !== null && this.today !== null && this.day + step <= this.today && this.day + step >= firstKept(this.today); }
 

@@ -39,7 +39,7 @@ function leaderboard(t: TestContext) {
   const ask = async (at: string, body?: object) => {
     const res = await worker.fetch(new Request(`https://scores.test${at}`, body && { method: 'POST', body: JSON.stringify(body) }), env(), { waitUntil: (w) => { work.push(w); } });
     await Promise.all(work);
-    return { status: res.status, body: await res.json() as { error?: string; renamed?: number[]; runs?: ShownRun[] } };
+    return { status: res.status, body: await res.json() as { error?: string; renamed?: boolean; runs?: ShownRun[] } };
   };
   const send = (id: number, name: string) => ask('/runs', { ...RUN, seed: id, name, secret: secretOf(id) });
   /** The job's part after the replays, of which those of these runs passed. */
@@ -50,7 +50,7 @@ function leaderboard(t: TestContext) {
   };
   const list = async () => (await ask(`/runs?season=${SEASON}`)).body.runs!.sort((a, b) => a.id - b.id);
   const names = async () => (await list()).map((r) => r.name);
-  const rename = (id: number, name: string) => ask('/runs/rename', { secrets: [secretOf(id)], name });
+  const rename = (id: number, name: string) => ask('/runs/rename', { secret: secretOf(id), name });
   const timer = (at: number) => worker.scheduled({ scheduledTime: at }, env());
   return { query, judge, started, reports, ask, send, check, list, names, rename, timer };
 }
@@ -151,7 +151,7 @@ test('the timer starts a check for a name that is still to be judged, once its h
 
 test('a new name for a replaced one is seen only once it is judged', async (t) => {
   const l = await replaced(t);
-  assert.deepEqual((await l.rename(1, 'Ann')).body, { renamed: [1] });
+  assert.deepEqual((await l.rename(1, 'Ann')).body, { renamed: true });
   const [waiting] = await l.list();
   assert.equal(waiting.name, standInFor('bad name'));
   assert.ok(!waiting.standIn, 'its player is not asked again meanwhile');
@@ -181,16 +181,38 @@ test('a new name with a word that is always rude is refused at once', async (t) 
 
 test('only who sent a run can rename it', async (t) => {
   const l = await replaced(t);
-  assert.deepEqual((await l.rename(2, 'Ann')).body, { renamed: [] });
-  assert.equal((await l.ask('/runs/rename', { secrets: ['x'], name: 'Ann' })).status, 400);
+  assert.deepEqual((await l.rename(2, 'Ann')).body, { renamed: false });
+  assert.equal((await l.ask('/runs/rename', { secret: 'x', name: 'Ann' })).status, 400);
   assert.equal((await l.ask('/runs/rename')).status, 405);
 });
 
-test('a name that was not replaced stays', async (t) => {
+/** Run 1 is on the list as "Ann". */
+async function listed(t: TestContext) {
   const l = leaderboard(t);
   await l.send(1, 'Ann');
   await l.check([1]);
-  assert.deepEqual((await l.rename(1, 'Bob')).body, { renamed: [] });
+  return l;
+}
+
+test('a run whose name was fine can be renamed too, and keeps that until the new one is judged', async (t) => {
+  const l = await listed(t);
+  assert.deepEqual((await l.rename(1, 'Bob')).body, { renamed: true });
+  assert.deepEqual(await l.names(), ['Ann']);
+  await l.check();
+  assert.deepEqual(await l.names(), ['Bob']);
+});
+
+test('a run that is renamed to something rude gets a stand-in', async (t) => {
+  const l = await listed(t);
+  await l.rename(1, 'bad name');
+  await l.check();
+  assert.deepEqual((await l.list()).map((r) => [r.name, r.standIn]), [[standInFor('bad name'), true]]);
+});
+
+test('a run can\'t get the name back that was found rude on it', async (t) => {
+  const l = await replaced(t);
+  assert.deepEqual((await l.rename(1, 'bad name')).body, { renamed: false });
+  assert.equal((await l.list())[0].standIn, true);
 });
 
 test('a run sent again after its name was replaced gets the same answer', async (t) => {

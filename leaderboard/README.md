@@ -58,8 +58,9 @@ A replay can't tell who pressed the keys, or how fast the game ran while they di
 1. The service refuses a name that has one of the most blatant words in it (`src/rude-names.ts`), and the game says so while it is typed.
 2. Before the check puts a run on the list, it asks Claude whether the name is rude. Claude gets the name and nothing else. A
    name that was judged before isn't asked about again. `evals/README.md` says how well this works, and what it costs.
-3. A run whose name is rude is listed as "Pilot" and a number. The gauntlet's menu tells its player, who can choose another name. That one is judged
-   before anyone sees it, in a check that the service starts for it.
+3. A run whose name is rude is listed as "Pilot" and a number. On the list, its player sees a pencil beside it, with a note that says why.
+4. Players can rename any run they sent from the same browser, in its line on the list. The new name is judged
+   before anyone sees it, in a check that the service starts for it. A rude one gets a stand-in too.
 
 If Claude gives no answer, the run goes on the list as it is, Sentry hears of it (below), and the name is judged an hour later.
 
