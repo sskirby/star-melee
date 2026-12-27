@@ -43,14 +43,19 @@ export function TouchControls({ g, p }: { g: Game; p: number }) {
         <FireButton id="touch-secondary" size="size-[72px]" on={!!held.secondary} set={(on) => hold({ secondary: on })}>{name('secondary')}</FireButton>
         <FireButton id="touch-primary" size="size-[92px] mb-10" on={!!held.primary} set={(on) => hold({ primary: on })}>{name('primary')}</FireButton>
       </div>
-      {/* A finger pauses as it lifts: browsers send no click for a tap while another finger (the one on the stick) is down.
-          preventDefault stops the click that a tap on its own would add. */}
-      <button id="touch-pause" type="button" data-keep-clear aria-label="Pause"
-              className="pointer-events-auto absolute top-2.5 left-1/2 size-11 -translate-x-1/2 rounded-full border border-edge bg-space/60 text-lg font-bold"
-              onTouchEnd={(e) => { e.preventDefault(); if (endedOn(e)) g.pauseOrWait(); }}
-              onClick={() => g.pauseOrWait()}>II</button>
+      <PauseButton g={g} />
     </div>);
 }
+
+/**
+ * The pause button, also for whoever only watches computers fight here. A finger pauses as it lifts: browsers send no click for a tap while
+ * another finger (the one on the stick) is down. preventDefault stops the click that a tap on its own would add.
+ */
+export const PauseButton = ({ g }: { g: Game }) => (
+  <button id="touch-pause" type="button" data-keep-clear aria-label="Pause"
+          className={cx('pointer-events-auto absolute top-2.5 left-1/2 z-10 size-11 -translate-x-1/2 rounded-full border border-edge bg-space/60 text-lg font-bold', NO_GESTURES)}
+          onTouchEnd={(e) => { e.preventDefault(); if (endedOn(e)) g.pauseOrWait(); }}
+          onClick={() => g.pauseOrWait()}>II</button>);
 
 /**
  * The aiming stick. It floats: it centres where the thumb lands in the lower
