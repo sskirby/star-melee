@@ -15,7 +15,7 @@ import type { Asteroid, FlagshipState, Moving, SolidBody, Transport, Ward } from
 import { SLOTS } from './abilities/index.ts';
 import { goesAllRound } from './abilities/projectile.ts';
 import { skillLevel, type Skill } from './skill.ts';
-import { aimAgainstDrift, courseOf, separationAfter, speedOf, speedToward, timeOfClosestApproach } from './motion.ts';
+import { aimAgainstDrift, courseOf, separationAfter, speedOf, speedToward, timeOfClosestApproach, timeToMeet } from './motion.ts';
 import { EMPTY_INPUT, isOwn } from './sim/common.ts';
 import { lightPasses } from './sim/beams.ts';
 import { whirledRocks } from './sim/claw.ts';
@@ -33,6 +33,7 @@ import type { Press, AbilityRules } from './ai/rule.ts';
 import { DEFAULT_PREFERRED_RANGE, type Steering, Situation } from './ai/situation.ts';
 import { lasts, guardLeft, isHeldReady, isWeapon, shootsAhead, stormOf, isDefence, burns, shotCost, abilityRange } from './ai/weapons.ts';
 import { canHold } from './ai/channel.ts';
+import { hasOwnLead } from './ai/projectile.ts';
 import { facingAfter } from './ai/teleport.ts';
 import { RULES } from './ai/rules.ts';
 
@@ -579,6 +580,12 @@ export class AIPilot {
       // Beyond the reach of its main gun, it aims the storm instead, when it can throw one.
       if (!s.charging && distance > abilityRange(s, weapon) + target.r && this.canThrow(storm)) { aim = throwAt; gunAngle = radians(0); }
     }
+    // So does a level that leads exactly with any second gun that reaches further.
+    const second = c.secondary;
+    if (second !== weapon && hasOwnLead(this, second) && !s.charging && s.energy >= second.energyCost && distance > abilityRange(s, weapon) + target.r && distance < abilityRange(s, second) + target.r) {
+      aim = this.leadFor(second, target);
+      gunAngle = radians(0);
+    }
     sit.target = target;
     sit.distance = distance;
     sit.aimOff = normAngle(aim - s.angle);
@@ -609,11 +616,15 @@ export class AIPilot {
     if (distance > preferred && linedUp && closingSpeed < c.maxSpeed * CLOSE_IN_SPEED) steer.thrust = true;
   }
 
-  /** Which way to point to hit the target with this weapon, give or take our aim: a shot is led, to where the target will be when it gets there. */
+  /**
+   * Which way to point to hit the target with this weapon, give or take our aim: a shot is led, to where the target will be when it gets there.
+   * By the time it takes to where the target is now, unless this level leads exactly: that falls short of one that flies away, and overshoots one that comes nearer.
+   */
   leadFor(weapon: Ability | undefined, target: Target): Radians {
     const { arena } = this.world, s = this.ship;
     let aimX = arena.dx(s, target), aimY = arena.dy(s, target);
     if (weapon?.type === 'projectile' && weapon.speed > 0) {
+      if (this.level.leadsExactly && !weapon.homing) return turned(this.leadExactly(weapon, target), this.aimError); // (one that homes in speeds up and turns on its way)
       const pace = paceOf(this.world, target); // (it may be in a tear of ours)
       const rvx = target.vx * pace - (weapon.inheritVelocity ? s.vx : 0);
       const rvy = target.vy * pace - (weapon.inheritVelocity ? s.vy : 0);
@@ -622,6 +633,21 @@ export class AIPilot {
       aimY += rvy * flightTime;
     }
     return turned(angleOf(aimX, aimY), this.aimError);
+  }
+
+  /** Which way to point for this shot and the target to meet, if both fly straight on (gravity left out). */
+  leadExactly(weapon: ProjectileAbility, target: Target): Radians {
+    const { arena, game } = this.world, s = this.ship, pace = paceOf(this.world, target);
+    const dx = arena.dx(s, target), dy = arena.dy(s, target), tvx = target.vx * pace, tvy = target.vy * pace;
+    const share = weapon.inheritVelocity ? weapon.inheritFraction ?? 1 : 0, vx = s.vx * share, vy = s.vy * share;
+    const muzzle = weapon.muzzles?.[0]?.x ?? s.r, longest = shotLifetime(s, weapon) || Infinity;
+    let time = Math.min(timeToMeet(dx, dy, tvx - vx, tvy - vy, weapon.speed, muzzle), longest);
+    const aim = angleOf(dx + (tvx - vx) * time, dy + (tvy - vy) * time);
+    const top = Math.max(game.physics.absoluteMaxSpeed, weapon.speed);
+    if (weapon.tether /* which nothing slows */ || hypot(vx + cos(aim) * weapon.speed, vy + sin(aim) * weapon.speed) <= top) return aim;
+    // Our own speed on top of the shot's is more than anything can fly: it goes the same way, but only that fast.
+    time = Math.min(timeToMeet(dx, dy, tvx, tvy, top, muzzle), longest);
+    return aimAgainstDrift(dx + tvx * time, dy + tvy * time, vx, vy, weapon.speed);
   }
 
   /** Where to meet a rock to eat, when we are short of crew and can be there in a moment; null if there is none, or nothing to eat it with. */

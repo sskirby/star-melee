@@ -293,6 +293,7 @@ export interface SkillLevel {
    * @maximum 1
    */
   energyShare: number;
+  leadsExactly: boolean;
 }
 
 export interface GameConfig {
