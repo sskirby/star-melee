@@ -79,7 +79,7 @@ export function SettingsPage({ g, wait }: GameProps & { wait?: ReactNode }) {
         </div>
         <Section title="Picture" className={LOW}>
           <OnOff g={g} of="cameraShake" label="Camera shake" hint="When something blows up" />
-          <Row label="Detail" hint={savingBattery() ? `${batterySaver.maxFramesPerSecond} frames a second, less sharp` : 'Low runs faster on slow devices'}>
+          <Row label="Detail" hint={savingBattery() ? `${batterySaver.maxFramesPerSecond} fps, less sharp` : 'Low for slow devices'}>
             {DETAILS.map((d) => <SwitchButton key={d} pressed={settings().detail === d} onClick={() => g.changeSetting('detail', d)}>{DETAIL_NAMES[d]}</SwitchButton>)}
           </Row>
           <OnOff g={g} of="frameRate" label="Show frame rate" hint={settings().frameRate ? <FrameRate className="" /> : 'In a fight'} />

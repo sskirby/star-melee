@@ -175,6 +175,7 @@ test('Save battery is a detail of its own, drawn as low and kept for the next vi
   game.openSidePage('settings');
   game.changeSetting('detail', 'battery');
   assert.deepEqual([pressed(p, 'Detail'), game.renderer.lowPower], [['Save battery'], true]);
+  p.assertSays('settings', 'Detail', '30 fps, less sharp');
   const next = await openGame({ saved: p.page.localStorage.all() });
   assert.equal(next.game.renderer.lowPower, true);
   assert.equal(settings().detail, 'battery');

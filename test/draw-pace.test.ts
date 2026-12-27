@@ -355,6 +355,7 @@ test('saving battery, fewer pixels are drawn on a dense screen, at once and unti
   window.devicePixelRatio = 3;
   try {
     game.renderer.resize();
+    game.changeSetting('detail', 'low'); // (Save battery then needs no new renderer)
     assert.equal(ratio(), 2);
     game.changeSetting('detail', 'battery');
     assert.equal(ratio(), 1.5);

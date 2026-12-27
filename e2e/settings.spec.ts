@@ -67,14 +67,17 @@ test('what a player had set in the tweaks is taken over, and stays after a reloa
 test('it fits a laptop\'s window, and in a small one the way back stays in view', async ({ page }) => {
   await openGame(page);
   await page.locator('#btn-settings').click();
-  for (const [width, height] of [[1920, 1000], [1280, 600], [900, 600], [800, 600], [640, 400], [500, 700]]) {
+  for (const [width, height] of [[1920, 1000], [1280, 600], [900, 600], [800, 600], [820, 600], [640, 400], [500, 700], [410, 800]]) {
     await page.setViewportSize({ width, height });
     const [down, sideways] = await over(page), at = `${width}x${height}`;
     if (width >= 800) expect(down, `${at}: scrolls`).toBe(0);
     expect(sideways, `${at}: scrolls sideways`).toBe(0);
     await expect(page.locator('#btn-settings-close')).toBeInViewport({ ratio: 1 });
-    const words = await page.getByRole('group', { name: 'Detail' }).locator('> div').first().boundingBox();
-    expect(words!.height, `${at}: the word on Detail is squeezed`).toBeLessThan(60);
+    for (const pick of ['Save battery', 'Auto']) {
+      await page.getByRole('button', { name: pick }).click();
+      const words = await page.getByRole('group', { name: 'Detail' }).locator('> div').first().boundingBox();
+      expect(words!.height, `${at}, ${pick}: the words on Detail are squeezed`).toBeLessThan(60);
+    }
   }
 });
 
