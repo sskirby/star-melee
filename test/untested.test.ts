@@ -7,7 +7,7 @@ import { mkdtempSync, readFileSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { changedLines, failingIn, inRounds, inTurn, MANY, node, planned, SLOW, summary, testsAbout, testsNamed, together, unnoticedPlaces, type Report } from '../tools/untested.ts';
+import { changedLines, failingIn, inRounds, inTurn, MANY, node, planned, SLOW, summary, testsAbout, testsNamed, together, unnoticedPlaces, type Report, type Round } from '../tools/untested.ts';
 
 /** A diff of one file, with these headers of hunks. */
 const diffOf = (file: string, ...hunks: string[]) => [`diff --git a/${file} b/${file}`, `--- a/${file}`, `+++ b/${file}`, ...hunks].join('\n');
@@ -98,11 +98,20 @@ test('a test about two changed files is run once', () => {
 });
 
 test('quick tests run together, then the slow ones one by one, the quickest first', () => {
-  assert.deepEqual(inRounds(new Map([['slower', SLOW + 5], ['slow', SLOW + 1], ['quick', 1], ['just quick', SLOW]])), [['quick', 'just quick'], ['slow'], ['slower']]);
+  assert.deepEqual(inRounds(new Map([['slower', SLOW + 5], ['slow', SLOW + 1], ['quick', 1], ['just quick', SLOW]])), [{ tests: ['quick', 'just quick'] }, { tests: ['slow'] }, { tests: ['slower'] }]);
 });
 
 test("among the slow tests, the branch's own go first", () => {
-  assert.deepEqual(inRounds(new Map([['slow', SLOW + 1], ['own', SLOW + 5]]), ['own']), [['own'], ['slow']]);
+  assert.deepEqual(inRounds(new Map([['slow', SLOW + 1], ['own', SLOW + 5]]), ['own']), [{ tests: ['own'] }, { tests: ['slow'] }]);
+});
+
+test('every slow test first tries the files it is about, before any of them tries the rest', () => {
+  const about = (name: string) => name === 'claw' ? ['src/sim/claw.ts'] : [];
+  assert.deepEqual(inRounds(new Map([['any', SLOW + 1], ['claw', SLOW + 5]]), [], about), [{ tests: ['claw'], files: ['src/sim/claw.ts'] }, { tests: ['any'] }, { tests: ['claw'] }]);
+});
+
+test('a test is about the changed files that it is named after or imports', () => {
+  assert.deepEqual(plan(['src/sim.ts', 'src/sim/mines.ts', 'src/ai.ts']).filesOf('test/mines.test.ts'), ['src/sim.ts', 'src/sim/mines.ts']);
 });
 
 test('a test that fails before anything is broken is found in what Stryker says', () => {
@@ -247,13 +256,14 @@ test('what the first tests never run, and others run without noticing, is not sa
 });
 
 /** Lets these rounds of tests try the condition in SOURCE, where each round ends as told, and says what was asked for each time too. */
-async function turns(rounds: string[][], ends: Record<string, Report | 'late' | string[]>) {
-  const tries: [string, string][] = [];
-  const result = await inTurn(['src/a.ts:2-2'], rounds, async (places, tests) => {
+async function turns(rounds: (string[] | Round)[], ends: Record<string, Report | 'late' | string[]>) {
+  const tries: [string, string][] = [], halves: boolean[] = [];
+  const result = await inTurn(['src/a.ts:2-2'], rounds.map((round) => Array.isArray(round) ? { tests: round } : round), async (places, tests, half) => {
     tries.push([places.join(), tests.join()]);
+    halves.push(half);
     return ends[tests.join()];
   });
-  return { ...result, tries };
+  return { ...result, tries, halves };
 }
 const SURVIVED = reported(broken('Survived')), KILLED = reported(broken('Killed'));
 
@@ -277,4 +287,16 @@ test('what was found is kept when later tests run out of time', async () => {
 
 test('a round of which every test fails does not stop the next', async () => {
   assert.deepEqual((await turns([['bad'], ['good']], { bad: ['bad'], good: KILLED })).ran, ['good']);
+});
+
+test('a round for some files does not try the others', async () => {
+  assert.deepEqual((await turns([['quick'], { tests: ['slow'], files: ['src/b.ts'] }], { quick: SURVIVED })).ran, ['quick']);
+});
+
+test('a slow test only gets half of the time that is left, unless it is the last', async () => {
+  assert.deepEqual((await turns([['quick'], ['slow'], ['slower']], { quick: SURVIVED, slow: SURVIVED, slower: SURVIVED })).halves, [false, true, false]);
+});
+
+test('the first tests that finish try every file, whichever they are about', async () => {
+  assert.deepEqual((await turns([{ tests: ['slow'], files: ['src/b.ts'] }], { slow: SURVIVED })).tries, [['src/a.ts:2-2', 'slow']]);
 });

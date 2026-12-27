@@ -60,7 +60,7 @@ export function testsAbout(file: string, tests: ReadonlyMap<string, string>): st
 const wasTried = (m: Mutant) => m.status !== 'Ignored' && m.status !== 'CompileError' && m.status !== 'RuntimeError';
 
 /** What to break and by which tests: the changed files of src/ (or those of them that are asked for), the tests that the branch changed (`own`), the
- *  others that are about these files (`about`), and the files that no test is about (`alone`). `all` has the text of each test file. */
+ *  others that are about these files (`about`), and the files that no test is about (`alone`). `filesOf`: which files a test is about. `all` has the text of each test file. */
 export function planned(changed: ReadonlyMap<string, Ranges>, all: ReadonlyMap<string, string>, asked: string[] = []) {
   const can = [...changed].filter(([file, ranges]) => /^src\/(?!config-fields\/).*\.tsx?$/.test(file) && ranges.length); // (config-fields/ is all words)
   const wanted = asked.map((path) => relative(ROOT, resolve(ROOT, path)).split(sep).join('/')), isIn = (file: string, path: string) => file === path || file.startsWith(`${path}/`);
@@ -68,21 +68,27 @@ export function planned(changed: ReadonlyMap<string, Ranges>, all: ReadonlyMap<s
   if (none.length) throw new Unable(`Nothing in src/ that can be broken has changed in ${none.join(', ')}`);
   const broken = can.filter(([file]) => !asked.length || wanted.some((path) => isIn(file, path)));
   const own = [...changed.keys()].filter((file) => all.has(file)), testsOf = broken.map(([file]) => ({ file, tests: testsAbout(file, all) }));
-  return { broken, own, about: [...new Set(testsOf.flatMap(({ tests }) => tests))].filter((t) => !own.includes(t)), alone: testsOf.filter(({ tests }) => !tests.length).map(({ file }) => file) };
+  const filesOf = (test: string) => testsOf.filter(({ tests }) => tests.includes(test)).map(({ file }) => file);
+  return { broken, own, filesOf, about: [...new Set(testsOf.flatMap(({ tests }) => tests))].filter((t) => !own.includes(t)), alone: testsOf.filter(({ tests }) => !tests.length).map(({ file }) => file) };
 }
+
+/** Tests that are run together, on the breaks in these files, or in all. */
+export interface Round { tests: string[]; files?: string[] }
 
 /** Test files that take at most this many seconds are run together, first. The others follow one by one, and only get what is still unnoticed. */
 export const SLOW = 3;
 /** One that takes longer than this is only run if it is asked for. */
 const TOO_SLOW = 90;
 /** After this many minutes it stops, and lists what is unnoticed by then (if the first tests are done). */
-const MINUTES = 9;
+const MINUTES = 20;
 
-/** The test files (with the seconds each takes) in the order they are run in: the quick ones, then the branch's own, then the others, quickest first. */
-export function inRounds(times: ReadonlyMap<string, number>, own: string[] = []): string[][] {
+/** The rounds in which test files (with the seconds each takes) are run: the quick ones, then each slow one on the files it is about, then each slow one on
+ *  the rest. Among the slow, the branch's own go first, then the quickest. */
+export function inRounds(times: ReadonlyMap<string, number>, own: string[] = [], filesOf: (test: string) => string[] = () => []): Round[] {
   const quick = [...times].filter(([, s]) => s <= SLOW).map(([file]) => file);
-  const slow = [...times].filter(([, s]) => s > SLOW).toSorted(([a, s], [b, t]) => Number(own.includes(b)) - Number(own.includes(a)) || s - t).map(([file]) => [file]);
-  return quick.length ? [quick, ...slow] : slow;
+  const slow = [...times].filter(([, s]) => s > SLOW).toSorted(([a, s], [b, t]) => Number(own.includes(b)) - Number(own.includes(a)) || s - t).map(([file]) => file);
+  const first = slow.map((test) => ({ tests: [test], files: filesOf(test) })).filter(({ files }) => files.length);
+  return [...(quick.length ? [{ tests: quick }] : []), ...first, ...slow.map((test) => ({ tests: [test] }))];
 }
 
 interface Place { line: number; column: number }
@@ -232,29 +238,26 @@ export function failingIn(log: string, tests: string[]): string[] {
   return tests.length === 1 ? tests : tests.filter((test) => log.includes(`\n\t${test}\n`) || log.includes(`Error running file "${test}"`));
 }
 
-/** Let one round of tests after another try what is still unnoticed. `breakThem` is `breakAll`, for these places and tests. */
-export async function inTurn(places: string[], rounds: string[][], breakThem: (places: string[], tests: string[]) => Promise<Report | 'late' | string[]>) {
-  const ran: string[] = [], failing: string[] = [], late: string[] = [];
+/** Let one round of tests after another try what is still unnoticed. `breakThem` is `breakAll`, for these places and tests, in the time for this round:
+ *  all there is for the first and the last, and `half` for the others, so that none of them takes it all from the rest. */
+export async function inTurn(places: string[], rounds: Round[], breakThem: (places: string[], tests: string[], half: boolean) => Promise<Report | 'late' | string[]>) {
+  const ran = new Set<string>(), failing = new Set<string>(), late = new Set<string>();
   let report: Report | undefined;
-  for (const round of rounds) {
-    const left = report ? unnoticedPlaces(report) : places;
-    let tests = round;
-    while (left.length && tests.length) {
-      const result = await breakThem(left, tests);
+  for (const [i, { tests, files }] of rounds.entries()) {
+    // (The first to finish tries everything, as a break that isn't in its report would be forgotten.)
+    const left = report ? unnoticedPlaces(report).filter((place) => !files || files.some((file) => place.startsWith(`${file}:`))) : places;
+    for (let trying = tests.filter((t) => !failing.has(t)); left.length && trying.length; trying = trying.filter((t) => !failing.has(t))) {
+      const result = await breakThem(left, trying, i > 0 && i < rounds.length - 1);
       if (Array.isArray(result)) {
-        failing.push(...result);
-        tests = tests.filter((t) => !result.includes(t));
+        for (const test of result) failing.add(test);
         continue;
       }
-      if (result === 'late') late.push(...tests);
-      else {
-        report = report ? together(report, result) : result;
-        ran.push(...tests);
-      }
+      for (const test of trying) (result === 'late' ? late : ran).add(test);
+      if (result !== 'late') report = report ? together(report, result) : result;
       break;
     }
   }
-  return { report, ran, failing, late };
+  return { report, ran: [...ran], failing: [...failing], late: [...late] };
 }
 
 /** The test files in what was given to --tests. */
@@ -275,7 +278,7 @@ async function main(): Promise<void> {
   }
   const all = new Map(readdirSync(join(ROOT, 'test')).filter((f) => f.endsWith('.test.ts')).map((f) => [`test/${f}`, readFileSync(join(ROOT, 'test', f), 'utf8')]));
   const changed = changedLines(git('diff', '-U0', '--no-color', '--no-ext-diff', '--src-prefix=a/', '--dst-prefix=b/', base, '--'));
-  const { broken, own, about, alone } = planned(changed, all, positionals.map((path) => resolve(path)));
+  const { broken, own, about, alone, filesOf } = planned(changed, all, positionals.map((path) => resolve(path)));
   if (!broken.length) { console.log('No changed lines in src/ to break.'); return; }
 
   const asked = values.tests === undefined ? undefined : testsNamed(values.tests, all), tests = asked ?? [...own, ...about];
@@ -285,13 +288,13 @@ async function main(): Promise<void> {
 
   install();
   const { times, failing, tooSlow } = await timesOf(tests, asked ? Infinity : TOO_SLOW);
-  const rounds = asked ? [...times.keys()].map((test) => [test]) : inRounds(times, own);
+  const rounds = asked ? [...times.keys()].map((test) => ({ tests: [test] })) : inRounds(times, own, filesOf);
   const places = broken.flatMap(([file, ranges]) => ranges.map(([from, to]) => `${file}:${from}-${to}`));
-  const { report, ran, failing: failingThere, late } = await inTurn(places, rounds, (left, round) => breakAll(left, round, deadline, !!asked));
+  const { report, ran, failing: failingThere, late } = await inTurn(places, rounds, (left, round, half) => breakAll(left, round, half ? (Date.now() + deadline) / 2 : deadline, !!asked));
   if (failing.length) console.log(`Left out, as they fail with nothing broken: ${failing.join(', ')}`);
   if (failingThere.length) console.log(`Left out, as they fail in the copy that the breaking is done in, which has no git: ${failingThere.join(', ')}`);
   if (tooSlow.length) console.log(`Left out, as they take over ${TOO_SLOW} seconds: ${tooSlow.join(', ')}`);
-  if (late.length) console.log(`Left out, as there was no time: ${late.join(', ')}`);
+  if (late.length) console.log(`No time to try these on everything: ${late.join(', ')}`);
   if (!report) throw new Unable(late.length ? `Nothing to tell after ${MINUTES} minutes: name fewer files, those that matter most, or quicker tests` : 'No test was left to run: mend these, or name others with --tests');
   console.log(`Tests: ${ran.join(', ')}\n${summary(report)}`);
 }
