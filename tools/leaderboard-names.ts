@@ -63,6 +63,13 @@ export async function settleKnown(query: Query, verdicts: Checked[], now = Date.
   return names.length - fine.length - rude.length;
 }
 
+/** What the sign-in, the network and the judge (evals/judge.ts) say, which never holds a name: the sign-in isn't told any. */
+const NAMELESS = /^(?:Token exchange failed|Failed to reach token|Connection error|Request timed out|stopped by |the answer has )/;
+
+/** What went wrong, for anyone to read. Of an answer that may repeat what it was asked, only its status and the kind of error. */
+export const reasonOf = (problem: string): string =>
+  (NAMELESS.test(problem) ? problem : [/^\d{3}\b/.exec(problem)?.[0], /"type":"(\w+_error)"/.exec(problem)?.[1] ?? 'another error'].filter(Boolean).join(' '));
+
 /** Ask Claude about the names that are left. Those that got no verdict wait an hour, and the owner hears of it. */
 export async function judgeNames(query: Query, client: Client, verdicts: Checked[], now = Date.now()): Promise<{ judged: number; rude: number; unanswered: number }> {
   const names = (await unjudged(query, now, verdicts)).slice(0, AT_ONCE);
@@ -80,8 +87,8 @@ export async function judgeNames(query: Query, client: Client, verdicts: Checked
   problems.delete(REFUSED);
   const unanswered = names.filter((name) => !said.has(name) && !unspeakable.includes(name));
   if (unanswered.length) {
-    // (In the job's log too: Sentry blanks out whatever speaks of tokens, such as a sign-in that fails. A name of a letter or two is no secret, and would tear the words apart.)
-    const why = [...problems.keys()].map((problem) => names.filter((name) => name.length > 2).reduce((text, name) => text.replaceAll(name, '(a name)'), problem));
+    // (In the job's log too: Sentry blanks out whatever speaks of tokens, such as a sign-in that fails.)
+    const why = [...new Set([...problems.keys()].map(reasonOf))];
     for (const problem of why) console.error(problem);
     await query('UPDATE runs SET name_retry_at = ? WHERE judged = 0 AND COALESCE(wanted, name) IN (SELECT value FROM json_each(?))', now + RETRY_MS, JSON.stringify(unanswered));
     await report('names-not-judged', `Claude gave no verdict on ${unanswered.length} of ${names.length} leaderboard names`, { problems: why, job: thisJob() });

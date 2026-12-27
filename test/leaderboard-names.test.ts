@@ -4,7 +4,7 @@ import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import worker from '../leaderboard/worker.ts';
 import { passing, save, unjudged, type Checked } from '../tools/leaderboard.ts';
-import { JUDGE, judgeNames, postpone, settleKnown } from '../tools/leaderboard-names.ts';
+import { JUDGE, judgeNames, postpone, reasonOf, settleKnown } from '../tools/leaderboard-names.ts';
 import type { Client } from '../evals/judge.ts';
 import { SEASON, type SentRun, type ShownRun } from '../src/sent-run.ts';
 import { leaderboardDatabase } from './fakes/d1.ts';
@@ -23,7 +23,7 @@ function claude() {
     const name = JSON.parse((messages[0].content as string).replace(/^[^"]*/, '')) as string;
     models.push(model);
     asked.push(name);
-    if (it.down) throw new Error(`overloaded by ${name}`);
+    if (it.down) throw new Error(`529 {"type":"error","error":{"type":"overloaded_error","message":"Not now, ${name}"}}`);
     return { stop_reason: name.includes('unspeakable') ? 'refusal' : 'end_turn', usage: { input_tokens: 1, output_tokens: 1 }, content: [{ type: 'text', text: JSON.stringify({ why: '', rude: name.toLowerCase().includes('bad') }) }] } as unknown as Awaited<ReturnType<Client['messages']['create']>>;
   } } };
   return Object.assign(it, { client });
@@ -163,8 +163,15 @@ test('the job\'s log says why Claude does not answer, but not the names', async 
   l.judge.down = true;
   await l.send(1, 'bad name');
   await l.check([1]);
-  assert.deepEqual(said.mock.calls.map((c) => c.arguments), [['overloaded by (a name)']]);
+  assert.deepEqual(said.mock.calls.map((c) => c.arguments), [['529 overloaded_error']]);
 });
+
+test('a sign-in that fails is told in full, as no name goes with it', () => {
+  const said = 'Token exchange failed with status 401: {"error":"invalid_grant"} Ensure your federation rule matches your identity token.';
+  assert.equal(reasonOf(said), said);
+});
+
+test('an error that nobody has seen before is not repeated, as it may hold a name', () => assert.equal(reasonOf('no such thing as Ann'), 'another error'));
 
 test('the timer starts a check for a name that is still to be judged, once its hour is over', async (t) => {
   const l = leaderboard(t), now = Date.now();
