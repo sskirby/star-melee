@@ -89,6 +89,8 @@ for (const [what, comes, id, over, change] of [
   ['the trojan freighter doesn\'t come up where the guards are weak already', false, 'trojan-freighter', {}, (c: Campaign) => { for (const p of c.state.places) p.weak = 0.5; }],
   ['borrowed wings come up while there is a ship to lend', true, 'borrowed-wings', {}, noChange],
   ['borrowed wings don\'t come up with no ship of their score', false, 'borrowed-wings', { score: [900, 901] }, noChange],
+  ['the smuggler\'s run comes up while there is a ship to learn', true, 'smugglers-run', {}, (c: Campaign) => { c.state.blueprints = ships.slice(1).map((s) => s.id); }],
+  ['the smuggler\'s run doesn\'t come up once you can build every ship', false, 'smugglers-run', {}, (c: Campaign) => { c.state.blueprints = ships.map((s) => s.id); }],
   ['a quest about a ship that isn\'t there doesn\'t come up', false, 'last-duel', { ship: 'nobody' }, noChange],
   ['a duel without a ship to be about doesn\'t come up', false, 'last-duel', { ship: undefined }, noChange],
   ['a quest with nothing to do doesn\'t come up', false, 'lifeboat', { steps: [{ text: 'nothing to do' }] }, noChange],
@@ -194,6 +196,11 @@ test('a blueprint that is known by the end is another', () => {
   c.state.blueprints.push('kharr_raptor');
   const { blueprints: [other] } = choose(c, q, 1)!;
   assert.ok(other && other !== 'kharr_raptor');
+});
+
+test('the words of the last duel say that a blueprint you have by the end is another', () => {
+  const { c, q } = duelWon(), { text } = stepOf(c, q).choose![1];
+  assert.ok(text.includes('or another ship if you can build it already'), text);
 });
 
 test('a battle that is lost ends the quest, and the ships that weren\'t in it are fine', () => {
@@ -1401,6 +1408,15 @@ test('of ships of one kind the last is lent', () => {
   c.state.fleet = [{ id: 'iron_swarm', crew: 5 }, { id: 'iron_swarm', crew: 2 }];
   lend(c, q, 'iron_swarm');
   assert.deepEqual([crews(c), q.lent!.crew], [[5], 2]);
+});
+
+test('a smuggler who calls already is gone once you can build every ship', () => {
+  const c = start(), call = callOf(c);
+  call.quest = { id: 'smugglers-run' };
+  c.state.ark = { row: call.row, col: call.col - 1 };
+  c.state.blueprints = ships.map((s) => s.id);
+  c.move(call);
+  assert.notEqual(call.quest?.id, 'smugglers-run');
 });
 
 test('what somebody calls for is another quest once the player has done without it', () => {

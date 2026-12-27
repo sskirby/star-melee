@@ -5,7 +5,7 @@
 //   node pilots/authors/practise.ts <folder>
 
 import { COMPUTERS, PRACTICE_SHIPS, schedule, type Bout, type Result } from '../bouts.ts';
-import { flyAll } from '../pool.ts';
+import { flyAll, type Limits } from '../pool.ts';
 import { report } from './brief.ts';
 import { PRACTICE_ARENAS, ROUNDS } from './contestants.ts';
 import { codeOf, countingRound, isDone, loadEntries, saveEntry, type Entry } from './entries.ts';
@@ -17,7 +17,7 @@ const FIRST_SEED = 100_000, SEEDS_A_ROUND = 1000;
 export const practiceBouts = (pilots: number, arenas: number, round: number): Bout[] =>
   schedule(pilots + COMPUTERS.length, PRACTICE_SHIPS, arenas, FIRST_SEED + SEEDS_A_ROUND * round).filter(({ seats: [a, b] }) => (a < pilots) !== (b < pilots));
 
-export async function practise(folder: string, { arenas = PRACTICE_ARENAS, ...limits }: { arenas?: number; patience?: number } = {}): Promise<number> {
+export async function practise(folder: string, { arenas = PRACTICE_ARENAS, ...limits }: { arenas?: number } & Limits = {}): Promise<number> {
   const all = await loadEntries(folder), due = all.filter((e) => !e.asked && !isDone(e));
   // (Again, in case the one that asked died just before it wrote the pilots that count.)
   for (const e of all) await saveEntry(folder, e);

@@ -10,7 +10,7 @@ import { fileURLToPath } from 'node:url';
 import type { AddressInfo } from 'node:net';
 import { askAll, enter } from '../pilots/authors/ask.ts';
 import { practiceBouts, practise } from '../pilots/authors/practise.ts';
-import { astra, helium, opus, program, says, withFolder } from './authors.ts';
+import { astra, BRIEFLY, helium, opus, program, says, withFolder } from './authors.ts';
 import { brief, report } from '../pilots/authors/brief.ts';
 import { CONTESTANTS, costOf, mostItCosts, mostParts, ROUNDS } from '../pilots/authors/contestants.ts';
 import { alone, codeIn, isDone, loadEntries, saveEntry, spentOn } from '../pilots/authors/entries.ts';
@@ -34,7 +34,7 @@ function assertInOrder(text: string, ...parts: string[]): void {
 }
 
 /**
- * A run of two authors through all its rounds (flying them takes seconds): `rounds` has what asking and practising gave
+ * A run of two authors through all its rounds (trying out their programs takes seconds): `rounds` has what asking and practising gave
  * in each, `seen` what opus had been sent each time it was asked, and `told(n)` what it was told after round n.
  */
 const season = once(async () => {
@@ -49,7 +49,7 @@ const season = once(async () => {
   let after: unknown, final: string[] = [], entries: Awaited<ReturnType<typeof loadEntries>> = [];
   await withFolder(async (folder) => {
     await enter(folder, [opus.id, astra.id], 1);
-    for (let round = 1; round <= ROUNDS; round++) rounds.push([await askAll(folder, 100, ask), await practise(folder, { arenas: 1 })]);
+    for (let round = 1; round <= ROUNDS; round++) rounds.push([await askAll(folder, 100, ask), await practise(folder, BRIEFLY)]);
     after = await askAll(folder, 100, ask);
     final = await Promise.all((await readdir(path.join(folder, 'final'))).sort().map((f) => readFile(path.join(folder, 'final', f), 'utf8')));
     entries = await loadEntries(folder);
@@ -74,6 +74,11 @@ test('what was said to an author before never changes', async () => {
 
 test('after a round an author hears how its pilot fought, and how many rounds it has left', async () => {
   assertInOrder((await season()).told(1), 'After round 1 of 5', 'computer: hard', 'Your code never went wrong', 'opus 1', 'you have 3 rounds left');
+});
+
+test('practice fights can be given less time', async () => {
+  const told = (await season()).told(1);
+  assert.ok(told.includes('Drawn after 1.0 s'), told);
 });
 
 test('an author is told how long its program is, and how long it may be', async () => {
@@ -114,7 +119,7 @@ test('pilots practise against the computer pilots alone, in new arenas every rou
 test('an author hears that its pilot was disqualified', () => withFolder(async (folder) => {
   await enter(folder, [opus.id], 1);
   await askAll(folder, 100, async () => says(program('function think() { [].indexOf.call({ length: 2 ** 53 - 1 }, 1); }')));
-  await practise(folder, { arenas: 1, patience: 500 });
+  await practise(folder, { ...BRIEFLY, patience: 500 });
   const told = JSON.stringify((await loadEntries(folder))[0].messages.at(-1));
   assert.ok(told.includes('was disqualified: its code ran for far too long'), told);
 }));
@@ -199,7 +204,7 @@ test('to enter a run again changes nothing, and a pilot that counts is written a
   await enter(folder, [opus.id], 1);
   assert.deepEqual(await loadEntries(folder), [done]);
   await rm(path.join(folder, 'final'), { recursive: true });
-  await practise(folder);
+  await practise(folder, BRIEFLY);
   assert.deepEqual(await readdir(path.join(folder, 'final')), [`${opus.id}-1.js`]);
 }));
 

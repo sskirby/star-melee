@@ -35,13 +35,18 @@ export interface Click<T> { x: number; y: number; at: number; there: T }
 export const isAgain = (e: MouseEvent, last: Click<unknown> | null): last is NonNullable<typeof last> =>
   !!last && e.detail > 0 && (e.detail > 1 || e.timeStamp - last.at < DOUBLE.ms) && Math.hypot(e.clientX - last.x, e.clientY - last.y) < DOUBLE.px;
 
-/** The last click that left a game for the menu. */
+/** The last click that left a screen for another. */
 let leftBy: Click<null> | null = null;
-/** What a button does that leaves a game for the menu, which then comes up under the mouse or finger. */
+/** What a button does that leaves a screen for another, which then comes up under the mouse or finger. */
 export const leaveBy = (leave: () => void) => (e: MouseEvent): void => { leftBy = { x: e.clientX, y: e.clientY, at: e.timeStamp, there: null }; leave(); };
-/** Is this the second click of a double one that left a game, and so not for what the menu has there? Only just after it: whoever clicks on there later means it. */
+/** Is this the second click of a double one that left a screen, and so not for what the next one has there? Only just after it: whoever clicks on there later means it. */
 export const isStillLeaving = (e: Pick<MouseEvent, 'detail' | 'timeStamp' | 'clientX' | 'clientY'>): boolean =>
   !!leftBy && e.detail > 0 && e.timeStamp - leftBy.at < DOUBLE.ms && Math.hypot(e.clientX - leftBy.x, e.clientY - leftBy.y) < DOUBLE.px;
+/** For a screen that comes up like that, as every Overlay does: such a click does nothing on it. */
+export const stopIfLeaving = (e: MouseEvent): void => {
+  if (isStillLeaving(e)) { e.stopPropagation(); e.preventDefault(); /* (or a link still opens) */ }
+  else if (e.detail > 0) leftBy = null; // (one that is meant, so the next is no second of the one before it)
+};
 
 // ---------------------------------------------------------------- screens
 
@@ -52,10 +57,10 @@ export const isStillLeaving = (e: Pick<MouseEvent, 'detail' | 'timeStamp' | 'cli
  * `tight`: in a low window, less room is left between things.
  * `dense`: on a phone, less room is left between things and around them, and scrolling to something keeps it clear of a bar of buttons at the bottom.
  */
-export function Overlay({ id, dim = 'light', clear, bar, dense, tight, onClickCapture, children }: Children & { id: string; onClickCapture?: (e: MouseEvent) => void; dim?: 'light' | 'dark'; clear?: readonly Spot[]; bar?: boolean; dense?: boolean; tight?: boolean }) {
+export function Overlay({ id, dim = 'light', clear, bar, dense, tight, children }: Children & { id: string; dim?: 'light' | 'dark'; clear?: readonly Spot[]; bar?: boolean; dense?: boolean; tight?: boolean }) {
   const veil = dim === 'dark' ? 'bg-veil/55' : 'bg-veil/45';
   return (
-    <div id={id} onClickCapture={onClickCapture} className={cx('isolate absolute inset-0 flex flex-col items-center justify-center-safe gap-3.5 overflow-y-auto pt-3', bar ? 'pb-14' : 'pb-3', tight && 'low:gap-2', dense && cx('phone:gap-1.5 phone:pt-1.5', bar ? 'phone:scroll-pb-26' : 'phone:scroll-pb-14 phone:pb-1.5'))}>
+    <div id={id} onClickCapture={stopIfLeaving} className={cx('isolate absolute inset-0 flex flex-col items-center justify-center-safe gap-3.5 overflow-y-auto pt-3', bar ? 'pb-14' : 'pb-3', tight && 'low:gap-2', dense && cx('phone:gap-1.5 phone:pt-1.5', bar ? 'phone:scroll-pb-26' : 'phone:scroll-pb-14 phone:pb-1.5'))}>
       {/* The dimming, behind what the overlay holds; `clear` cuts holes in it (and only in it). */}
       <div className={cx('veil fixed inset-0 -z-10 backdrop-blur-[1px]', veil)} style={clear?.length ? holes(clear) : undefined} />
       {children}

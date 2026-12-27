@@ -863,6 +863,25 @@ test('How to play does not open over a fight that goes on', async () => {
   assert.equal(p.game.sidePage, null);
 });
 
+for (const [what, humans] of [['two computers', [false, false]], ['a player and a computer', [true, false]]] as const) {
+  test(`by touch, a fight between ${what} has a pause button`, async () => {
+    const p = await openGame(), { game } = p;
+    game.touchUi = true;
+    game.picks.forEach((pick, i) => { pick.human = humans[i]; });
+    game.startMatch();
+    assert.ok(p.shows('touch-pause'));
+  });
+}
+
+test('without touch, a fight between two computers has no pause button: Esc does it', async () => {
+  const p = await openGame(), { game } = p;
+  for (const pick of game.picks) pick.human = false;
+  game.startMatch();
+  assert.ok(!p.shows('touch-pause'));
+  p.press('Escape');
+  assert.ok(p.shows('pause'));
+});
+
 test('the pause screen has Resume and then Quit, as Tab goes through them', async () => {
   assert.deepEqual((await paused()).buttons('pause').slice(0, 4), ['Resume (Esc)', 'Quit to menu']);
 });

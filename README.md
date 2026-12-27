@@ -30,6 +30,8 @@ fight around a planet in a frictionless arena that wraps at the edges.
   in trouble can lose them there.
 - About every second planet has a **defense platform** circling it, which is nobody's. When a ship comes inside its ring,
   it draws a line at it for a second and then fires a heavy beam down it, so fly out of the line, or lead your enemy in. It can be shot down.
+- Three planets in ten have a **minefield**: a belt of mines that circle them and are nobody's. One goes off half a second after a ship comes
+  inside its ring, which costs 3 crew to everybody close by and sets off the mines next to it. Shoot one from afar to clear the way, or as an enemy passes it.
 - **Power-ups** drift in close to the planet, about as far from one ship as from the other: the first about
   10 seconds into a fight, and each one after that 30 seconds after the last is taken or gone. They circle
   slowly, move toward the nearest ship once one comes close, and leave if nobody takes them for 20 seconds.

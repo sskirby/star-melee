@@ -26,7 +26,7 @@ import { TEAR_CLOSES } from '../src/sim/fields.ts';
 import { FireView, FoldView, TearView } from '../src/views/fields.ts';
 import type { AsteroidView } from '../src/views/asteroid.ts';
 import type { SolidMesh } from '../src/views/view.ts';
-import type { Drone, Limpet, Platform, PowerUp, Projectile, Ship } from '../src/entities.ts';
+import type { Drone, Limpet, Mine, Platform, PowerUp, Projectile, Ship } from '../src/entities.ts';
 import type { PlatformConfig, PowerUpKind, TweakFiles } from '../src/types.ts';
 
 const NO_KEYS = { thrust: false, left: false, right: false, primary: false, secondary: false };
@@ -2343,6 +2343,12 @@ test('a platform that is shot down leaves the shapes to the others', async () =>
   p.alive = false;
   play(k, 2);
   assert.equal(freed, 0);
+});
+
+test('a mine with another trigger needs another view, as its ring is as wide', async () => {
+  const { builtFrom } = await import('../src/views/index.ts'), spec = (await openGame()).game.config.campaign.mines;
+  const mine = (trigger: number) => builtFrom({ kind: 'mine', r: spec.radius, spec: { ...spec, trigger } } as Mine);
+  assert.notEqual(mine(200), mine(70));
 });
 
 for (const [what, change] of [['range', { range: 300 }], ['color', { color: '#00ff00' }]] as const) {

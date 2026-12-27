@@ -43,6 +43,7 @@ function think(view) {
 - Rocks hurt ships that run into them, and stop shots. Power-ups help whoever touches them first.
 - A star sends out flares: a wedge whose front moves outward and shuts down each ship it passes over, unless a shield or invulnerability is on. A black hole has two opposite jets, which push ships away. Both give a warning first (`view.hazards`). `match.flares` and `match.jets` say how large and strong they are.
 - Some planets have an armed platform circling them, which belongs to nobody. It draws a line at the nearest ship within its range for a moment, and then fires a beam down it: get out of the line (`view.platforms`). You can shoot it down, but that doesn't win the fight. `match.platforms` says how far and hard it shoots.
+- Some planets have a belt of mines circling them, which belong to nobody (`view.mines`). One is set off by any ship that comes within `match.mines.trigger` of it, and blows up `fuseSeconds` later. The blast hurts every ship within `blast`, and sets off the mines there. Shooting one blows it up at once, and so does an asteroid that hits it.
 
 Both ships of a fight are of the same kind. Your pilot is tried out with some ships and then rated with **others**, so read
 what your ship does from `match.ship`. What each field of an ability means is in
@@ -60,6 +61,7 @@ what your ship does from `match.ship`. What each field of an ability means is in
 | `flares` | A star's flares: `spreadDegrees` (the whole width of the wedge), `reach` (from the middle of the star), `speed` and `thickness` of the front, `warning` (seconds), `disableSeconds` |
 | `jets` | A black hole's jets: `width`, `reach` (from the middle), `push` (the acceleration at the start of a jet, which falls to 0 at its end), `warning` and `duration` (seconds), `precessionDegreesPerSecond` (how fast they turn) |
 | `platforms` | A planet's armed platforms: `range` (it aims at a ship whose middle is nearer than this to its own; the beam goes as far from the muzzle, which is `r` ahead) and `width` of the beam, `damage`, `aimSeconds` (how long one aims before it fires), `aimTurnRate` (degrees a second that its gun still turns while it aims), `restSeconds` (between two shots) |
+| `mines` | A planet's mines: `trigger` (how near a ship's hull has to come to set one off), `fuseSeconds` (how long until it then blows up), `blast` (how near a ship's hull has to be to be hurt), `damage` |
 
 ## What `think` sees: `view`
 
@@ -76,6 +78,7 @@ what your ship does from `match.ship`. What each field of an ability means is in
 | `walls` | Pieces of a light wall: `mine`, from `x`, `y` along `dx`, `dy`, `left` |
 | `hazards` | A star's flare or a black hole's jets, from the middle of the body. Empty while they are calm. `type` (`flare` or `jets`), `phase` (`warning` or `firing`), `left` (seconds of this phase), `angle` (the middle of the flare, or one of the two opposite jets), `front` (how far out a firing flare has come, or else 0) |
 | `platforms` | Armed platforms round a planet, which fire at both ships: place, speed, `r`, `hp`, `angle` (where the gun points), `aim` (seconds until it fires, or 0 while it doesn't aim) |
+| `mines` | A planet's mines, which go off at both ships: place, speed, `r`, `hp`, `fuse` (seconds until it blows up, or 0 while nothing has set it off) |
 | `powerUps` | `name`, place, speed, `r`, `left` (seconds until it goes), `arriving` (seconds until it can be taken, 0 once it can) |
 
 Place is `x` and `y`, speed is `vx` and `vy`, and `r` is the radius. `mine` says whether it belongs to you.

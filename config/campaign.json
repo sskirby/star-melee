@@ -201,7 +201,7 @@
           { "text": "One ship each, the first of your fleet against the {ship}.", "fight": { "name": "Begin the duel", "ship": true, "fly": "first", "guards": { "ships": [0, 0], "score": [14, 22], "skill": "normal", "hazards": "low" } } },
           { "text": "The {ship} drifts, beaten. The captain waits for what you will do.", "choose": [
             { "name": "Spare the captain", "text": "They fly for you from now on, in their own ship.", "gives": { "ship": true, "metal": 30 } },
-            { "name": "Take the ship apart", "text": "You learn how to build one.", "gives": { "blueprint": true, "metal": 30 } }
+            { "name": "Take the ship apart", "text": "You learn how to build one, or another ship if you can build it already.", "gives": { "blueprint": true, "metal": 30 } }
           ] }
         ],
         "failed": "The captain leaves, and won't call again."
