@@ -4,6 +4,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { openGame, type BareGame } from './bare-game.ts';
 import { frameTime, headingTo, hexAt, mapSize, placeOf } from '../src/campaign-map.ts';
+import { NO_RECORD, StartsStore } from '../src/campaign-starts.ts';
 import { battleResult, factOf, guardsOf, optionText, outcomeText, placesWithFact } from '../src/campaign-words.ts';
 import { asPicture } from '../src/portraits.ts';
 import { hexDistance, hexesOf, sameHex } from '../src/hex.ts';
@@ -18,9 +19,11 @@ const { keptCampaignNews } = await import('../src/campaign-ui.tsx'); // (which o
 
 const KEPT = 'kirbyMelee.campaign';
 
-/** A campaign on the map, always the same one. */
+/** A campaign on the map, always the same one. (The player has unlocked every start before, so no news speaks of them: test/campaign-starts.test.ts is about those.) */
 async function campaign(options?: Parameters<typeof openGame>[0]): Promise<{ p: BareGame; c: Campaign }> {
   const p = await openGame(options);
+  p.game.campaign.record = { ...NO_RECORD, unlocked: p.game.config.campaign.starts.map((s) => s.id) };
+  new StartsStore().save(p.game.campaign.record);
   p.game.setMode('campaign');
   p.game.campaign.startNew(7);
   return { p, c: wellEquipped(p.game.campaign.run!) };
@@ -1265,15 +1268,18 @@ test('online play leaves the campaign, doesn\'t offer it, and a host\'s tweaks c
   assert.match(p.text('campaign-panel'), /doesn't fit/);
 });
 
-test('holding "Give it up" begins a new campaign', async () => {
+test('holding "Give it up" ends the campaign, and the menu offers the ways to set off on another', async () => {
   const { p, c } = await campaign(), { game } = p;
   game.campaign.onMap((x) => x.endTurn());
   game.showMenu();
   assert.ok(game.holdButton('newCampaign'));
   p.tick(120);
-  assert.equal(game.overlay, 'campaign');
-  assert.notEqual(game.campaign.run!.state.seed, c.state.seed);
-  assert.equal(game.campaign.run!.state.turn, 1);
+  assert.equal(game.overlay, 'menu');
+  assert.match(p.text('campaign-panel'), /^A new campaign/);
+  assert.equal((await openGame({ saved: { [KEPT]: localStorage.getItem(KEPT)! } })).game.campaign.kept, null);
+  p.tick(60);
+  p.press('Enter');
+  assert.notEqual(p.game.campaign.run?.state.seed, c.state.seed);
 });
 
 test('the panel says where ships of the Dominion are headed, and which places they come for', async () => {

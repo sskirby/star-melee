@@ -43,6 +43,27 @@ test('a battle of the campaign is counted by who really flies in it', async () =
   }
 });
 
+test('a new campaign is counted with the start it sets off from', async () => {
+  const { game: { campaign } } = await openGame({ saved: { 'kirbyMelee.campaignStarts': '{"unlocked":["deserters"]}' } });
+  campaign.pickStart('deserters');
+  campaign.startNew(7);
+  assert.deepEqual(counted, ['campaign/start', 'campaign/from/deserters']);
+});
+
+test('with a tweak to the campaign the start is not counted, as a player may have named it', async () => {
+  const { game: { campaign } } = await openGame({ tweaks: { 'config/campaign.json': { start: { metal: 200 } } } });
+  campaign.startNew(7);
+  assert.deepEqual(counted, ['campaign/start']);
+});
+
+test('a start is counted when it is unlocked, once', async () => {
+  const { game: { campaign } } = await openGame();
+  campaign.startNew(7);
+  campaign.run!.state.metal = 200;
+  for (const bay of ['bay-2', 'bay-3', 'crates']) campaign.onMap((c) => c.refit(bay));
+  assert.deepEqual(counted.filter((x) => x.startsWith('campaign/unlocked/')), ['campaign/unlocked/wing-leaders']);
+});
+
 test('a melee at one keyboard is counted too', async () => {
   const { game } = await openGame();
   game.setMode('melee');
