@@ -4,7 +4,7 @@
 
 import { availableParallelism } from 'node:os';
 import { Worker } from 'node:worker_threads';
-import type { Bout, Entrant, Result } from './bouts.ts';
+import { MAX_SECONDS, type Bout, type Entrant, type Result } from './bouts.ts';
 import type { Orders } from './bout-worker.ts';
 
 /**
@@ -17,7 +17,10 @@ const LOOKS = 60;
 
 export interface Flown { results: Result[]; /** Those who took too long: their places in the list. */ disqualified: number[] }
 
-export async function flyAll(entrants: Entrant[], bouts: readonly Bout[], { threads = availableParallelism(), patience = PATIENCE } = {}): Promise<Flown> {
+/** `seconds`: when a fight nobody has won is a draw. */
+export interface Limits { threads?: number; patience?: number; seconds?: number }
+
+export async function flyAll(entrants: Entrant[], bouts: readonly Bout[], { threads = availableParallelism(), patience = PATIENCE, seconds = MAX_SECONDS }: Limits = {}): Promise<Flown> {
   const flown: Result[] = [], out = new Set<number>();
   let next = 0;
   // (Bouts of somebody who is out are skipped. If two pilots hang, and one of them only against the other, how the threads take turns can decide whether it is found out.)
@@ -26,7 +29,7 @@ export async function flyAll(entrants: Entrant[], bouts: readonly Bout[], { thre
   const lane = async (): Promise<void> => {
     while (next < bouts.length) await new Promise<void>((resolve, reject) => {
       const thinking = new Int32Array(new SharedArrayBuffer(4));
-      const worker = new Worker(new URL('./bout-worker.ts', import.meta.url), { workerData: { entrants, thinking } satisfies Orders });
+      const worker = new Worker(new URL('./bout-worker.ts', import.meta.url), { workerData: { entrants, thinking, seconds } satisfies Orders });
       let at = -1, found = [0, 0];
       const done = (error?: unknown) => { clearInterval(watch); void worker.terminate(); if (error) reject(error as Error); else resolve(); };
       const more = () => {

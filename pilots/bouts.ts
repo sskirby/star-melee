@@ -61,23 +61,23 @@ export function schedule(entrants: number, ships: readonly string[], arenas: num
 
 type Roster = Awaited<ReturnType<typeof loadRoster>>;
 
-export async function flyBout({ game, ships }: Roster, entrants: readonly Entrant[], bout: Bout, onThinking?: (seat: number | null) => void): Promise<Result> {
+export async function flyBout({ game, ships }: Roster, entrants: readonly Entrant[], bout: Bout, onThinking?: (seat: number | null) => void, seconds = MAX_SECONDS): Promise<Result> {
   const ship = ships.find((s) => s.id === bout.ship);
   if (!ship) throw new Error(`No such ship: ${bout.ship}`);
-  return { ...bout, ...await duel(game, ship, bout.seats.map((n) => entrants[n]), bout, onThinking) };
+  return { ...bout, ...await duel(game, ship, bout.seats.map((n) => entrants[n]), bout, seconds, onThinking) };
 }
 
 const endOf = (s: Ship): End => ({ crew: Math.max(0, s.crew), killer: s.alive ? null : s.crashedInto?.what ?? 'combat' });
 
-async function duel(game: GameConfig, ship: ShipConfig, seats: readonly Entrant[], { seed, record }: Bout, onThinking?: (seat: number | null) => void): Promise<Omit<Result, keyof Bout>> {
+async function duel(game: GameConfig, ship: ShipConfig, seats: readonly Entrant[], { seed, record }: Bout, most: number, onThinking?: (seat: number | null) => void): Promise<Omit<Result, keyof Bout>> {
   const world = new World(game, [ship, ship], { seed });
   const guests: (GuestPilot | null)[] = [], pilots: { update(): Input }[] = [];
   for (const [n, { code, skill }] of seats.entries()) {
-    const guest = code === undefined ? null : await GuestPilot.board(world, n, code, { seconds: MAX_SECONDS, onThinking: (at) => onThinking?.(at ? n : null) });
+    const guest = code === undefined ? null : await GuestPilot.board(world, n, code, { seconds: most, onThinking: (at) => onThinking?.(at ? n : null) });
     guests.push(guest);
     pilots.push(guest ?? new AIPilot(world, world.ships[n], skill));
   }
-  const steps = Math.round(MAX_SECONDS / world.dt);
+  const steps = Math.round(most / world.dt);
   const pressed: [number[], number[]] = [[], []];
   // The world is over a moment after a ship dies, so a kill at the last moment gets to finish.
   for (let i = 0; !world.over && (i < steps || world.ships.some((s) => !s.alive)); i++) {
