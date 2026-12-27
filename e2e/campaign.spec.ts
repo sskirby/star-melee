@@ -559,6 +559,16 @@ test.describe('on a small phone', () => {
     expect((await now()).cursor).not.toEqual(ark);
   });
 
+  test('the ark stays where it is after a double click that is slow, but one to the system, and began on Continue', async ({ page }) => {
+    const { button, ark } = await besideContinue(page);
+    await page.mouse.click(button.x, button.y);
+    await expect(page.locator('#campaign')).toBeVisible();
+    await later(page);
+    await page.mouse.down({ clickCount: 2 });
+    await page.mouse.up({ clickCount: 2 });
+    expect(await page.evaluate(() => window.kirbyMelee.campaign.run!.state.ark)).toEqual(ark);
+  });
+
   test('a double click on the map\'s Menu button presses nothing on the menu', async ({ page }) => {
     await noPixels(page);
     await openGame(page);

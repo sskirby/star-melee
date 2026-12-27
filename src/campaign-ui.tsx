@@ -218,7 +218,7 @@ function TopBar({ g, c }: MapProps) {
 }
 
 function GalaxyMap({ g, c }: MapProps) {
-  const canvas = useRef<HTMLCanvasElement>(null), room = useRef<HTMLDivElement>(null), painter = useRef<MapPainter>(null), size = useRef<MapSize>(null), clicked = useRef<Click<{ left: number; top: number }>>(null);
+  const canvas = useRef<HTMLCanvasElement>(null), room = useRef<HTMLDivElement>(null), painter = useRef<MapPainter>(null), size = useRef<MapSize>(null), clicked = useRef<Click<{ left: number; top: number }>>(null), again = useRef(false);
   const { cursor } = g.campaign;
   /** Keep a hex in view on a map that is larger than its room. */
   const reveal = (h: typeof cursor, middle = false) => {
@@ -249,12 +249,14 @@ function GalaxyMap({ g, c }: MapProps) {
       <canvas ref={canvas} id="map" role="img" aria-label="Map of the galaxy" className="m-auto block flex-none cursor-pointer"
               onClick={(e) => {
                 // (The first click of a double one may have scrolled the map to keep its hex in view: the second is for what was there before that.)
-                const there = isAgain(e, clicked.current) ? clicked.current.there : e.currentTarget.getBoundingClientRect();
+                again.current = isAgain(e, clicked.current);
+                const there = again.current ? clicked.current!.there : e.currentTarget.getBoundingClientRect();
                 clicked.current = { x: e.clientX, y: e.clientY, at: e.timeStamp, there };
                 const h = hexAt(c.rules.map, size.current!, e.clientX - there.left, e.clientY - there.top, placesWithFact(c));
                 if (h) g.campaign.pointAt(h);
               }}
-              onDoubleClick={() => { if (!g.campaign.probing && c.canMove(g.campaign.cursor)) g.campaign.onMap((x) => x.move(g.campaign.cursor)); }} />
+              /* (A slow double one may have begun on the button that led here: only one with both clicks on the map counts.) */
+              onDoubleClick={() => { if (again.current && !g.campaign.probing && c.canMove(g.campaign.cursor)) g.campaign.onMap((x) => x.move(g.campaign.cursor)); }} />
     </div>);
 }
 
