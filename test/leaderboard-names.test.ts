@@ -2,9 +2,11 @@
 import { test, type TestContext } from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
+import Anthropic from '@anthropic-ai/sdk';
 import worker from '../leaderboard/worker.ts';
 import { passing, save, unjudged, type Checked } from '../tools/leaderboard.ts';
 import { JUDGE, judgeNames, postpone, reasonOf, settleKnown } from '../tools/leaderboard-names.ts';
+import { askAll } from '../evals/ask.ts';
 import type { Client } from '../evals/judge.ts';
 import { SEASON, type SentRun, type ShownRun } from '../src/sent-run.ts';
 import { leaderboardDatabase } from './fakes/d1.ts';
@@ -23,7 +25,7 @@ function claude() {
     const name = JSON.parse((messages[0].content as string).replace(/^[^"]*/, '')) as string;
     models.push(model);
     asked.push(name);
-    if (it.down) throw new Error(`529 {"type":"error","error":{"type":"overloaded_error","message":"Not now, ${name}"}}`);
+    if (it.down) throw new Error(`529 Not now, ${name} (path: /v1/messages, type: overloaded_error)`);
     return { stop_reason: name.includes('unspeakable') ? 'refusal' : 'end_turn', usage: { input_tokens: 1, output_tokens: 1 }, content: [{ type: 'text', text: JSON.stringify({ why: '', rude: name.toLowerCase().includes('bad') }) }] } as unknown as Awaited<ReturnType<Client['messages']['create']>>;
   } } };
   return Object.assign(it, { client });
@@ -170,6 +172,18 @@ test('a sign-in that fails is told in full, as no name goes with it', () => {
   const said = 'Token exchange failed with status 401: {"error":"invalid_grant"} Ensure your federation rule matches your identity token.';
   assert.equal(reasonOf(said), said);
 });
+
+for (const [what, answer, told] of [
+  ['Claude is overloaded', () => Response.json({ type: 'error', error: { type: 'overloaded_error', message: 'Not now, Ann' } }, { status: 529 }), /^529 overloaded_error$/],
+  ['the credit has run out', () => Response.json({ type: 'error', error: { type: 'invalid_request_error', message: 'No credit for Ann' } }, { status: 400 }), /^400 invalid_request_error$/],
+  ['the network is down', () => { throw new TypeError('fetch failed'); }, /^Connection to api\.anthropic\.com failed/],
+] as const) {
+  test(`what Anthropic's library says is told as far as it can't hold a name: ${what}`, async () => {
+    const client = new Anthropic({ apiKey: 'x', maxRetries: 0, fetch: async () => answer() });
+    const { problems } = await askAll(client, JUDGE, ['Ann']);
+    assert.match([...problems.keys()].map(reasonOf).join(), told);
+  });
+}
 
 test('an error that nobody has seen before is not repeated, as it may hold a name', () => assert.equal(reasonOf('no such thing as Ann'), 'another error'));
 

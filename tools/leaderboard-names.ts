@@ -64,11 +64,11 @@ export async function settleKnown(query: Query, verdicts: Checked[], now = Date.
 }
 
 /** What the sign-in, the network and the judge (evals/judge.ts) say, which never holds a name: the sign-in isn't told any. */
-const NAMELESS = /^(?:Token exchange failed|Failed to reach token|Connection error|Request timed out|stopped by |the answer has )/;
+const NAMELESS = /^(?:Token exchange failed|Failed to reach token|Connection to \S+ failed: |Request to \S+ timed out|stopped by |the answer has )/;
 
 /** What went wrong, for anyone to read. Of an answer that may repeat what it was asked, only its status and the kind of error. */
 export const reasonOf = (problem: string): string =>
-  (NAMELESS.test(problem) ? problem : [/^\d{3}\b/.exec(problem)?.[0], /"type":"(\w+_error)"/.exec(problem)?.[1] ?? 'another error'].filter(Boolean).join(' '));
+  (NAMELESS.test(problem) ? problem : [/^\d{3}\b/.exec(problem)?.[0], /, type: (\w+_error)\)/.exec(problem)?.[1] ?? 'another error'].filter(Boolean).join(' '));
 
 /** Ask Claude about the names that are left. Those that got no verdict wait an hour, and the owner hears of it. */
 export async function judgeNames(query: Query, client: Client, verdicts: Checked[], now = Date.now()): Promise<{ judged: number; rude: number; unanswered: number }> {
