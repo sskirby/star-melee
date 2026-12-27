@@ -351,3 +351,13 @@ test('the new ship is drawn in place of the old, which leaves nothing behind', a
   assert.equal(game.renderer.shipView(was), undefined);
   assert.ok(game.renderer.shipView(game.world!.ships[0].id));
 });
+
+test('under a special rule the next ship has it too', async () => {
+  const p = await openGame(), { game } = p;
+  game.setArena({ rule: 'slippery' });
+  game.setTarget();
+  p.press('Enter');
+  p.press('KeyN');
+  const [{ cfg }] = game.world!.ships;
+  assert.equal(cfg.thrust, 2 * game.shipById(cfg.id)!.thrust);
+});

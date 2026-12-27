@@ -6,12 +6,13 @@
 // The host tells everyone of the picker with 'view', which says whose seat is whose, and of each match with 'match'. A
 // player says what they picked with 'pick', and sends keys as a duel's guest does. Any of them can ask for
 // another mode ('ask-mode'). In a melee between two teams, whose ships the host draws, a player asks it for others, or for
-// the other side ('ask-fleet'). Only the host changes the hazards, what teams may cost, and the computers' seats.
+// the other side ('ask-fleet'). Only the host changes the arena, what teams may cost, and the computers' seats.
 //
 // A match waits for nobody. The computer flies for a player who is lost, looks elsewhere or falls too far behind (Lockstep.leave),
 // until they are back: then they get the match as it stands, and go on. Who joins again with the token they had their seat with is the same
 // player. Whoever is still gone when the match ends has lost their seat.
 
+import { sameArena } from './arena-choice.ts';
 import { AIPilot } from './ai.ts';
 import { makeRng, type Rng } from './util.ts';
 import { cleanName } from './player-name.ts';
@@ -256,8 +257,8 @@ export class MeleeRoom {
         else if (pick && !this.playing && msg.mode === 'melee' && typeof msg.teams === 'boolean') session.game.setTwoTeams(msg.teams);
         return true;
       case 'ask-fleet': if (pick && !this.playing) this.askedForFleet(i, msg); return true;
-      // The hazards are the host's, and a mode is asked for in a melee (above): they chose before they heard that this is a melee.
-      case 'mode': case 'hazards':
+      // The arena is the host's, and a mode is asked for in a melee (above): they chose before they heard that this is a melee.
+      case 'mode': case 'arena':
         if (ch === session.link) session.settingCounts(msg.type, msg.n); // (the only one who had a say)
         if (!this.playing) ch.send(session.view(ch));
         return true;
@@ -285,13 +286,13 @@ export class MeleeRoom {
     const { team } = session.checkPick(msg, pick);
     const fits = !!team && teamFits(team, pick.budget, g.config.ships, g.config.teams);
     if (fits) pick.team = team;
-    this.saidReady(i, msg.ready === true && fits && msg.hazards === g.hazardLevel);
+    this.saidReady(i, msg.ready === true && fits && sameArena(g.arena, msg.arena));
   }
 
   /** Whether a player of two teams has said so of the teams as they are now. */
   private sawTeam(i: number, msg: Extract<Received, { type: 'pick' }>): boolean {
     const { game: g } = this.session, { side } = this.crowd[i];
-    return g.inTeams && msg.hazards === g.hazardLevel && msg.terms === g.teamTerms(side!);
+    return g.inTeams && sameArena(g.arena, msg.arena) && msg.terms === g.teamTerms(side!);
   }
 
   private saidReady(i: number, ready: boolean): void {

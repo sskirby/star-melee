@@ -8,7 +8,7 @@ import type { AsteroidView } from '../src/views/asteroid.ts';
 /** The replay of this fight against the computer, as it starts, with its scene kept. Player 1 holds the special key for `held` frames, 3 seconds in. */
 async function replaying(match: { ships: string[]; seed: number }, held: number, hazards = 'normal') {
   const p = await openGame(), { game: k } = p;
-  k.hazardLevel = hazards as typeof k.hazardLevel;
+  k.arena.hazards = hazards as typeof k.arena.hazards;
   k.startMatch({ ...match, humans: [true, false], skills: ['normal', 'hard'] });
   p.tick(180);
   p.down('KeyG');

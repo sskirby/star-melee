@@ -6,14 +6,18 @@
 // with the cube of the size),
 // makes flares and jets come more often (m times as many a minute: their calm
 // spell shrinks to fit), gives more planets a defense platform or a minefield, and makes more
-// asteroids (their count) come back sooner (their respawn delay).
+// asteroids (their count) come back sooner (their respawn delay). A player can
+// also pick each hazard on its own: src/custom-hazards.ts.
 //
 // Pure data: no three.js, so the headless simulator can use it too.
 
+import { withCustomHazards, type CustomHazards } from './custom-hazards.ts';
 import { reachIn } from './sim/hazards.ts';
 import type { GameConfig, Range } from './types.ts';
 
 export type HazardLevel = 'low' | 'normal' | 'high';
+/** A level, or each hazard picked on its own. */
+export type Hazards = HazardLevel | CustomHazards;
 
 /** The levels, as the menu lists them. */
 export const HAZARD_LEVELS: readonly HazardLevel[] = ['low', 'normal', 'high'];
@@ -28,16 +32,18 @@ export const MOST_ASTEROIDS = 500;
 /** The same for a planet's defense platforms (`perPlanet`, src/types.ts). */
 export const MOST_PLATFORMS = 20;
 
-/** The multiplier a level stands for in this config. */
-export function hazardMultiplier(game: GameConfig, level: HazardLevel): number {
+/** The multiplier a level stands for in this config. (Hazards picked one by one have none.) */
+export function hazardMultiplier(game: GameConfig, level: Hazards): number {
+  if (typeof level === 'object') return 1;
   return game.hazardMultipliers[level] || LEAST_MULTIPLIER;
 }
 
 /**
- * `game` with its hazards scaled for `level`. At a multiplier of 1 (normal)
+ * `game` with its hazards scaled for `level`, or as they were picked one by one. At a multiplier of 1 (normal)
  * it is `game` itself, untouched, so a normal match is exactly what the config says.
  */
-export function withHazardLevel(game: GameConfig, level: HazardLevel): GameConfig {
+export function withHazardLevel(game: GameConfig, level: Hazards): GameConfig {
+  if (typeof level === 'object') return withCustomHazards(game, level);
   const m = hazardMultiplier(game, level);
   if (m === 1) return game;
   const g = structuredClone(game);
@@ -48,9 +54,21 @@ export function withHazardLevel(game: GameConfig, level: HazardLevel): GameConfi
   // would be 8x the pull, and even 1.5x is more than the slowest ships can climb out of.
   const [lo, hi] = v.centralBodyRadiusMultiplier;
   if (hi > 1) v.centralBodyRadiusMultiplier = [lo, Math.max(lo, 1 + (hi - 1) * Math.sqrt(m))];
+  sooner(g, m);
+  const cb = g.centralBody;
+  if (cb.defensePlatforms) cb.defensePlatforms.perPlanet = Math.min(MOST_PLATFORMS, cb.defensePlatforms.perPlanet * m);
+  if (cb.minefield) cb.minefield.share = Math.min(1, cb.minefield.share * m);
+  const a = g.asteroids;
+  a.count = [Math.min(MOST_ASTEROIDS, Math.round(a.count[0] * m)), Math.min(MOST_ASTEROIDS, Math.round(a.count[1] * m))];
+  a.respawnDelay /= m;
+  return g;
+}
+
+/** Make this config's flares and jets come `m` times as often. */
+export function sooner(g: GameConfig, m: number): void {
   // A whole cycle (calm, warning, then the flare or the jets) takes 1/m as long, so they
   // come m times as often; only the calm spell can give, and it can't go below nothing.
-  const cb = g.centralBody, quicker = (interval: Range, rest: number): Range =>
+  const { centralBody: cb } = g, quicker = (interval: Range, rest: number): Range =>
     [Math.max(0, (interval[0] + rest) / m - rest), Math.max(0, (interval[1] + rest) / m - rest)];
   // A flare lasts as long as its front takes to roll from the surface to its reach (a body of the configured size).
   if (cb.solarFlares) {
@@ -58,10 +76,4 @@ export function withHazardLevel(game: GameConfig, level: HazardLevel): GameConfi
     f.interval = quicker(f.interval, f.warning + (reachIn(g.arena, f.reach) - cb.radius) / f.speed);
   }
   if (cb.ionJets) cb.ionJets.interval = quicker(cb.ionJets.interval, cb.ionJets.warning + cb.ionJets.duration);
-  if (cb.defensePlatforms) cb.defensePlatforms.perPlanet = Math.min(MOST_PLATFORMS, cb.defensePlatforms.perPlanet * m);
-  if (cb.minefield) cb.minefield.share = Math.min(1, cb.minefield.share * m);
-  const a = g.asteroids;
-  a.count = [Math.min(MOST_ASTEROIDS, Math.round(a.count[0] * m)), Math.min(MOST_ASTEROIDS, Math.round(a.count[1] * m))];
-  a.respawnDelay /= m;
-  return g;
 }

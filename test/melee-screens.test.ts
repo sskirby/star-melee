@@ -117,6 +117,7 @@ test('a guest can change no budget, and draw only their own team', async () => {
 test('a guest can change the mode, but not the host\'s switches', async () => {
   const { p } = await guestMenu();
   assert.ok(!p.html('id="mode-tabs"').includes('disabled=""'), p.html('id="mode-tabs"'));
+  p.game.openSidePage('arena');
   assert.match(p.html('id="hazard-level"'), /disabled=""[^>]*>High/);
 });
 

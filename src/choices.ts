@@ -1,14 +1,15 @@
-// The menu choices this browser remembers between visits: the hazard level, and for local play the
+// The menu choices this browser remembers between visits: the arena (its hazards and its special rule), and for local play the
 // mode, the seats of a melee and each player's ship, budget, how their ship list is sorted, whether a person or the computer flies it or it is a target, and how well the computer does. Read and written
 // here; the MatchFlow (match-flow.ts) and the Game (main.ts) say when, and check them against the config. Nothing of
-// that is remembered from the menu of an online game, and neither is a hazard level the other player picks there.
+// that is remembered from the menu of an online game, and neither is an arena the other player picks there.
 // Also the player's name, the best runs of the gauntlet and of the last days' daily runs, what is set on the Settings page, whether this browser has been here before, whether an iPhone player has closed the hint about the home screen, the online seat this browser last had,
 // and the room that a host whose page reloads for an update opens again.
 //
 // localStorage may be blocked or hold anything (private mode, an older version of the game), so
 // everything read is checked, and whatever doesn't fit is left out.
 
-import { isHazardLevel, type HazardLevel } from './hazard-level.ts';
+import { checkArena, USUAL_ARENA, type ArenaChoice } from './arena-choice.ts';
+import { checkCustom, NORMAL_CUSTOM, type CustomHazards } from './custom-hazards.ts';
 import { isSkill } from './skill.ts';
 import { isShipSort } from './picks.ts';
 import { DAYS_KEPT } from './day.ts';
@@ -22,6 +23,8 @@ import type { PlayerPick } from './match-flow.ts';
 import type { Settings } from './settings.ts';
 import { checkKeys, isKeyLayout, isLetters } from './key-layouts.ts';
 
+const ARENA_KEY = 'kirbyMelee.arena';
+/** Where the hazard level was kept, before there was more to pick for the arena. */
 const HAZARD_KEY = 'kirbyMelee.hazards';
 const LOCAL_KEY = 'kirbyMelee.picks';
 const SETTINGS_KEY = 'kirbyMelee.settings';
@@ -59,13 +62,14 @@ function read(key: string): string | null {
   try { return localStorage.getItem(key); } catch { return null; }
 }
 
-/** The hazard level this browser last picked (normal the first time). */
-export function loadHazardLevel(): HazardLevel {
-  const saved = read(HAZARD_KEY);
-  return isHazardLevel(saved) ? saved : 'normal';
+/** The arena this browser last picked (the usual one the first time), and the hazards it last picked one by one, which are kept while a level is picked. */
+export function loadArena(): { arena: ArenaChoice; custom: CustomHazards } {
+  let saved: any;
+  try { saved = JSON.parse(read(ARENA_KEY) ?? 'null'); } catch { saved = null; }
+  return { arena: checkArena(saved) ?? checkArena({ hazards: read(HAZARD_KEY) }) ?? { ...USUAL_ARENA }, custom: checkCustom(saved?.custom) ?? { ...NORMAL_CUSTOM } };
 }
 
-export function saveHazardLevel(level: HazardLevel): void { keep(HAZARD_KEY, level); }
+export function saveArena(arena: ArenaChoice, custom: CustomHazards): void { keep(ARENA_KEY, JSON.stringify({ ...arena, custom })); }
 
 /** The name this browser's player gave themselves, or '' if none. */
 export const loadName = (): string => cleanName(read(NAME_KEY));
