@@ -28,10 +28,9 @@ import { nextShips } from './team-ui.tsx';
 import { pickedNews } from './coop-ui.tsx';
 import { deletingNews, RunLine, sendingNews, unsentNews } from './gauntlet-ui.tsx';
 import { ArkBar, HoldClock } from './campaign-ui.tsx';
-import { isAgainstComputer } from './modes.ts';
 import { cardRows, energyPrice, SLOTS } from './abilities/index.ts';
 import { rematchCrowdNote, ShipsLeft, sidesOfHud } from './melee-ui.tsx';
-import { HAZARDS_HELP, HowToPlay } from './how-to-play.tsx';
+import { HowToPlay } from './how-to-play.tsx';
 import { nameBoxInUse, PlayerNameBox } from './player-name-box.tsx';
 import { PauseButton, RotateNote, TouchControls } from './touch-ui.tsx';
 import { shipCard } from './campaign-words.ts';
@@ -39,7 +38,7 @@ import { pickedCardRoom, pickedCardSide, pickedCardTop, placeShipTip, placeTipLe
 import { canGoFullScreen, goFullScreen, homeScreenSteps } from './screen.ts';
 import { KeysPage } from './keys-ui.tsx';
 import { FrameRate, SettingsGear, SettingsPage, VolumeSlider } from './settings-ui.tsx';
-import { HAZARD_LEVELS } from './hazard-level.ts';
+import { ArenaButton, ArenaPanel, CustomHazardsPanel } from './arena-panel.tsx';
 import { SKILL_NAMES } from './skill.ts';
 import type { Game } from './main.ts';
 import type { TakeOver } from './modes/campaign.ts';
@@ -49,7 +48,7 @@ import type { TweakStore } from './tweaks.ts';
 import { clock, short } from './util.ts';
 import type { Ability, Color, PlayerKeys, ShipConfig, Slot } from './types.ts';
 import {
-  Badge, BAR_BUTTON, Button, cx, Float, Hint, HoldButton, isStillLeaving, leaveBy, Logo, makerColor, Note, Overlay, playerColor, SheetBox, Slider, Sub, SwitchButton, SwitchRow, TextInput, Title, useKeysTakeFocus,
+  Badge, BAR_BUTTON, Button, cx, Float, Hint, HoldButton, isStillLeaving, leaveBy, Logo, makerColor, Note, Overlay, playerColor, SheetBox, Slider, Sub, SwitchButton, TextInput, Title, useKeysTakeFocus,
 } from './ui-kit.tsx';
 
 /** What mountUi gives the game. */
@@ -136,6 +135,7 @@ export function App({ g }: GameProps) {
         {((ov === null && !g.onlinePaused) || (ov === 'replay' && !g.sidePage)) && <EdgePointers g={g} />}
         {ov === null && g.campaign.takeOvers.length > 0 && <TakingOver g={g} />}
         {ov === null && g.countdown && <StartCountdown g={g} />}
+        {ov === null && !g.onlinePaused && g.newRule && <Float id="fight-rule" at="bottom" className="pointer-events-none bottom-14 w-max max-w-[60vw] border-gold bg-space/80 px-3.5 py-1.5 text-center text-sm phone:top-14 phone:bottom-auto phone:py-1 phone:text-xs" /* (on a phone under the pause button, clear of the thumbs) */><b className="text-gold">{g.newRule.name}</b> {g.newRule.text}</Float>}
         {g.sidePage ? <SidePages g={g} wait={paused && g.netWaiting() && <NetWait g={g} row className="bottom-0" />} /> : <Screen g={g} paused={paused} />}
         {g.online && !g.online.closed && ov !== 'online' && <NetInfo g={g} flying={flying} />}
         {/* (While paused it has its place on that screen.) */}
@@ -148,7 +148,8 @@ export function App({ g }: GameProps) {
             <span className="whitespace-pre-line select-text">{g.toastText}</span>
             {g.toastAction && <Button id="btn-toast-action" className="shrink-0" onClick={g.toastAction.run}>{g.toastAction.label}</Button>}
           </Float>)}
-        <div data-keep-clear className="absolute right-3 bottom-3 z-5 flex items-end gap-1.5">
+        {/* (A phone has no room for them beside the Arena panels.) */}
+        <div data-keep-clear className={cx('absolute right-3 bottom-3 z-5 flex items-end gap-1.5', g.pickingArena && 'phone:[display:none]')}>
           {gear && <SettingsGear g={g} />}
           {g.sound.status !== 'off' && <SoundToggle g={g} short={gear} />}
         </div>
@@ -284,7 +285,7 @@ const isBetween = (g: Game): boolean => g.overlay === 'between' || g.overlay ===
 /** What the screen that is up says first. */
 function screenNews(g: Game): string {
   if (g.practice.on && g.overlay === null) return `You fly the ${g.flownBy(0)?.name}.`;
-  if (g.sidePage) return { settings: 'Settings.', keys: `Keys. ${g.keyNote}`, howToPlay: 'How to play.' }[g.sidePage];
+  if (g.sidePage) return { settings: 'Settings.', keys: `Keys. ${g.keyNote}`, howToPlay: 'How to play.', arena: 'Arena.', customHazards: 'Custom hazards.' }[g.sidePage];
   if (g.overlay === 'pause' || g.onlinePaused) return `Paused. ${whoIsLost(g) ? '' /* waitNews says so */ : pauseNote(g)}`;
   if (g.overlay === 'stopped') return `${stoppedTitle(g)}. ${partedNote(g)}`;
   if (g.overlay === 'tweaks' && !g.editor) return LOADING_EDITOR;
@@ -329,7 +330,7 @@ const NetWait = ({ g, className, row, leave }: GameProps & { className: string; 
 
 /** What Game.sidePage says. `wait`: as SidePage takes it. */
 const SidePages = ({ g, wait }: GameProps & { wait?: ReactNode }) =>
-  (g.sidePage === 'settings' ? <SettingsPage g={g} wait={wait} /> : g.sidePage === 'keys' ? <KeysPage g={g} wait={wait} /> : <HowToPlay g={g} wait={wait} />);
+  (g.pickingArena ? <><div className="contents" inert><Menu g={g} /></div>{g.sidePage === 'arena' ? <ArenaPanel g={g} /> : <CustomHazardsPanel g={g} />}</> : g.sidePage === 'settings' ? <SettingsPage g={g} wait={wait} /> : g.sidePage === 'keys' ? <KeysPage g={g} wait={wait} /> : <HowToPlay g={g} wait={wait} />);
 
 const LOADING_TWEAKS = 'Loading your saved tweaks. No match can start until they have loaded.';
 
@@ -354,8 +355,8 @@ function Menu({ g }: GameProps) {
               <SwitchButton key={mode} pressed={g.mode === mode} disabled={!g.mayPickMode} onClick={() => g.setMode(mode)}>{MODE_NAMES[mode]}</SwitchButton>))}
             <span className="ml-2.5 text-xs whitespace-nowrap opacity-60 empty:[display:none] max-[1436px]:[display:none]">{g.modeKey && !g.touchUi && g.mayPickMode ? `${keyLabel(g.modeKey)} switches` : ''}</span>
           </div>
-          {/* (Each fight of the gauntlet has its own hazards. The picker keeps its room there, so the tabs stay under the finger.) */}
-          <div className="grid items-center [&>*]:col-start-1 [&>*]:row-start-1"><HazardPicker g={g} />{Switch && <Switch g={g} />}</div>
+          {/* (Each fight of the gauntlet has its own hazards. The button keeps its room there, so the tabs stay under the finger.) */}
+          <div className="grid items-center [&>*]:col-start-1 [&>*]:row-start-1"><ArenaButton g={g} />{Switch && <Switch g={g} />}</div>
         </div>
         <FullScreenButton g={g} className="absolute top-3 right-3 phone:static" />
       </div>
@@ -461,14 +462,6 @@ const HomeScreenHint = ({ g }: GameProps) => (g.homeHint
     </p>)
   : null);
 
-/** How many hazards the arena has: low, normal or high (game.json hazardMultipliers). */
-const HazardPicker = ({ g }: GameProps) => (
-  <SwitchRow id="hazard-level" label="Hazards" title={HAZARDS_HELP} className={cx('w-80 phone:w-auto phone:gap-2 phone:max-[900px]:[&>span]:[display:none]', !g.touchUi && 'min-[960px]:max-[1110px]:w-52 min-[960px]:max-[1110px]:[&>span]:[display:none]', isAgainstComputer(g.mode) && 'invisible')}>
-    {HAZARD_LEVELS.map((level) => (
-      <SwitchButton key={level} data-level={level} pressed={g.hazardLevel === level} disabled={!g.maySetHazards}
-                    onClick={() => g.setHazardLevel(level)}>{level[0].toUpperCase() + level.slice(1)}</SwitchButton>))}
-  </SwitchRow>);
-
 const MODE_NAMES: Readonly<Record<Mode, ReactNode>> = { duel: 'Duel', team: <>Team<span className="phone:max-[830px]:[display:none]"> battle</span></>, melee: 'Melee', gauntlet: 'Gauntlet', campaign: 'Campaign' };
 
 function tweaksNote(g: Game): string {
@@ -542,7 +535,7 @@ function PauseMenu({ g }: GameProps) {
       <div className="relative">
         <div className={cx('flex flex-col items-center gap-3.5', g.netWaiting() && 'invisible')}>
           <Title>Paused</Title>
-          {pauseNote(g) && <Sub>{pauseNote(g)}</Sub>}
+          {pauseNote(g) ? <Sub>{pauseNote(g)}</Sub> : g.fightRule && <Sub>{g.fightRule.name}: {g.fightRule.text}</Sub>}
         </div>
         {g.netWaiting() && <NetWait g={g} row className="bottom-0" />}
       </div>

@@ -14,6 +14,7 @@ import { boundKeys, isKeyName, suggestKey } from './key-names.ts';
 import { ABILITY_TYPES, SLOTS } from './abilities/index.ts';
 import { shotsPerUse } from './abilities/projectile.ts';
 import { isSolid } from './terrain.ts';
+import { SURPRISE } from './arena-choice.ts';
 import { withChange } from './improvements.ts';
 import type { Ability, Config, Json, PowerUpKind, ReadJson, ShipConfig, ShipList } from './types.ts';
 
@@ -201,6 +202,12 @@ function contradictions({ game, net, teams, gauntlet, campaign, ships }: Config)
   ];
   const problems: Problem[] = pairs.flatMap(([file, low, high, range]) => (range[0] > range[1]
     ? [{ where: `${file}: ${low}`, message: `(${range[0]}) must not be more than ${high} (${range[1]})`, harmless: true }] : []));
+  const rules = game.arenaRules.map((r) => r.id);
+  rules.forEach((id, i) => {
+    const say = (message: string) => problems.push({ where: `config/game.json: arenaRules[${i}].id`, message, harmless: true });
+    if (id === SURPRISE) say(`is "${SURPRISE}", which stands for any of them, so it is never the only one`);
+    else if (rules.indexOf(id) < i) say(`is the same as arenaRules[${rules.indexOf(id)}].id, which is then used for both`);
+  });
   const ids = gauntlet.upgrades.map((u) => u.id);
   problems.push(...ids.flatMap((id, i): Problem[] => (ids.indexOf(id) < i
     ? [{ where: `config/gauntlet.json: upgrades[${i}].id`, message: `is the same as upgrades[${ids.indexOf(id)}].id, so the two share one limit`, harmless: true }] : [])));

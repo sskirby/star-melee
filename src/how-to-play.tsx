@@ -12,9 +12,6 @@ import { SidePage } from './side-page.tsx';
 import { cx, Key, playerColor, Section } from './ui-kit.tsx';
 import type { Game } from './main.ts';
 
-/** What the menu's Hazards switch does (src/hazard-level.ts). */
-export const HAZARDS_HELP = 'High brings more asteroids, stars, black holes, platforms, mines, flares, jets and bigger planets. Low brings less.';
-
 /** How a run of the gauntlet goes (src/gauntlet.ts), against so many ships. */
 export const gauntletHelp = (fights: number): string =>
   (fights === 1 ? 'One computer ship. ' : `${fights} ever harder computer ships, until you lose yours. Crew carries over, and each win brings a repair, a lasting upgrade or the special of the ship you beat. `) +
@@ -71,7 +68,7 @@ export function HowToPlay({ g, wait }: { g: Game; wait?: ReactNode }) {
             <Hazard g={g} of="flare"><b>Stars</b> throw flares that shut ships down.</Hazard>
             <Hazard g={g} of="jets"><b>Black holes</b> fire jets that fling ships away.</Hazard>
           </div>
-          <p className="mt-1.5!">Marked first, both burn up missiles, mines and drones. <b>Platforms</b> fire inside their ring, <b>mines</b> go off near ships. <b>Hazards</b> on the menu: {HAZARDS_HELP}</p>
+          <p className="mt-1.5!">Marked first, both burn up missiles, mines and drones. <b>Platforms</b> fire inside their ring, <b>mines</b> go off near ships. <b>Arena</b> on the menu says how many there are, or exactly which, and has special rules.</p>
         </Topic>
         <Topic title="Slingshot"><p>Inside the dashed ring around the planet, you fall faster and your engine can push you past your top speed. Dive in, thrust, and shoot out the other side.</p></Topic>
         <PowerUps g={g} />

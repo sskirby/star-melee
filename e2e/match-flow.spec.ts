@@ -106,9 +106,11 @@ const tabTo = async (page: Page, id: string) => {
 test('a team battle goes from the picker through its duels to the result', async ({ page }) => {
   await openGame(page);
   await page.getByRole('button', { name: 'Team battle' }).click();
-  await page.locator('#hazard-level').getByRole('button', { name: 'High' }).click();
+  await page.locator('#btn-arena').click();
+  await page.locator('#arena').getByRole('button', { name: 'High' }).click();
+  await page.locator('#btn-arena-done').click();
   await page.locator('#btn-fight').click();
-  expect(await page.evaluate(() => window.kirbyMelee.hazardLevel)).toBe('high');
+  expect(await page.evaluate(() => window.kirbyMelee.arena.hazards)).toBe('high');
   const duels = await page.evaluate(() => window.kirbyMelee.picks[1].team.length);
   expect(duels).toBeGreaterThan(1);
   for (let left = duels - 1; left > 0; left--) {

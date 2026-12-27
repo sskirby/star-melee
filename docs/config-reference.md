@@ -490,10 +490,25 @@ The rules of the fight and how the arena looks. Units: distance in arena units, 
 | `powerUps.kinds[].maxSpeedMultiplier` | Meanwhile multiplies its top speed (under thrust). |
 | `powerUps.kinds[].turnMultiplier` | Meanwhile multiplies its turn rate. |
 | `powerUps.kinds[].damageMultiplier` | Meanwhile multiplies the damage of its shots and beams (not of its drones). |
-| `hazardMultipliers` | The Hazards switch on the menu (online, both players share one): each level's multiplier m on the arena's hazards for a match. Stars' and black holes' weights (variety.centralBodyTypes) and the asteroid count are multiplied by m; solar flares and ion jets come m times as often (their calm spell shrinks or grows to fit; the warning and the flare or jets themselves last as long as ever); a planet has m times as many defense platforms on average, and m times as many planets have a minefield; asteroids.respawnDelay is divided by m; and how far variety.centralBodyRadiusMultiplier reaches past 1x is multiplied by the square root of m (gravity grows with the cube of the size). At 1 a match is the config as written. |
+| `hazardMultipliers` | The Hazards switch in the Arena panel of the menu (online, both players share one): each level's multiplier m on the arena's hazards for a match. Stars' and black holes' weights (variety.centralBodyTypes) and the asteroid count are multiplied by m; solar flares and ion jets come m times as often (their calm spell shrinks or grows to fit; the warning and the flare or jets themselves last as long as ever); a planet has m times as many defense platforms on average, and m times as many planets have a minefield; asteroids.respawnDelay is divided by m; and how far variety.centralBodyRadiusMultiplier reaches past 1x is multiplied by the square root of m (gravity grows with the cube of the size). At 1 a match is the config as written. |
 | `hazardMultipliers.low` | The multiplier for low hazards. |
 | `hazardMultipliers.normal` | The multiplier for normal hazards (1: the config as written). |
 | `hazardMultipliers.high` | The multiplier for high hazards. |
+| `customHazards` | What the words mean when each hazard is picked on its own (Custom, in the Arena panel of the menu). Whatever is left at Any, Maybe or Normal is as the rest of this file has it. |
+| `customHazards.asteroidMultipliers` | How many times as many asteroids there are, which also come back that many times as fast. |
+| `customHazards.asteroidMultipliers.few` | For Few. |
+| `customHazards.asteroidMultipliers.many` | For Many. |
+| `customHazards.asteroidMultipliers.packed` | For Packed. |
+| `customHazards.flareMultipliers` | How many times as often solar flares and ion jets come. |
+| `customHazards.flareMultipliers.rare` | For Rare. |
+| `customHazards.flareMultipliers.often` | For Often. |
+| `customHazards.powerUpMultiplier` | How many times as soon the next power-up comes, for Many. |
+| `arenaRules` | The special rules in the Arena panel of the menu, for duels, team battles and melees. The one that is picked goes for every ship. "Surprise me" draws one of them for each fight. |
+| `arenaRules[].id` | What saved choices and online games call it. "surprise" is taken. |
+| `arenaRules[].name` | What it is called. |
+| `arenaRules[].text` | What it does, in a few words. |
+| `arenaRules[].multiply` | What the stats of every ship are multiplied by. |
+| `arenaRules[].multiply.*` | Multiplies this stat. |
 | `collisions` | Bumps between ships, asteroids and drones. |
 | `collisions.restitution` | How bouncy: 0 = dead stop, 1 = no speed lost. |
 | `collisions.damagePerSpeed` | Ship against ship: crew lost = closing speed (how fast the two come together, along the line between their centres) x this, at least 1. |
@@ -705,7 +720,7 @@ The gauntlet: one player flies one ship against a line of ever stronger computer
 | `fights` | The fights of a run, first to last. Winning them all clears the gauntlet. |
 | `fights[].score` | [min, max] balance score of the ship that comes, or for two players of both ships. One is drawn at random from those that have not come yet in this run. If none is left in this range, the nearest score comes. |
 | `fights[].skill` | How well the computer flies it: "easy", "normal" or "hard" (game.json ai.skillLevels). |
-| `fights[].hazards` | How many hazards the arena has: "low", "normal" or "high" (game.json hazardMultipliers). The menu's Hazards switch does not apply to a gauntlet. |
+| `fights[].hazards` | How many hazards the arena has: "low", "normal" or "high" (game.json hazardMultipliers). What is picked in the menu's Arena panel does not apply to a gauntlet. |
 | `crewBackPerWin` | Share of the ship's full crew that comes back after every win, whatever is picked (0 to 1). |
 | `towedCrew` | For two players: a ship that is lost in a fight its partner wins is towed home with this share of its full crew (0 to 1), and at least one. What every win brings (crewBackPerWin) comes on top. For the points of that fight, this is its crew left. |
 | `repair` | Share of the ship's full crew that picking the repair brings back, on top of crewBackPerWin (0 to 1). |

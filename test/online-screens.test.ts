@@ -209,7 +209,7 @@ async function watchingRematch() {
   const m = await watchingPicker();
   m.r.host.pick({ ship: 'talon_interceptor' });
   m.r.settle();
-  m.r.guest.setHazardLevel('high');
+  m.r.guest.setArena({ hazards: 'high' });
   m.r.run(2);
   m.r.ready();
   m.r.run(90);
@@ -276,7 +276,8 @@ test('in the picker a spectator sees the players\' choices, and is told when the
 test('in the picker a spectator can change neither the mode nor the hazards', async () => {
   const { p, game, r } = await watchingPicker();
   p.assertNeverSays('mode-tabs', 'switches');
-  for (const id of ['mode-tabs', 'hazard-level']) assert.match(p.html(`id="${id}"`), /<button[^>]* disabled/);
+  game.openSidePage('arena');
+  for (const id of ['mode-tabs', 'hazard-level', 'arena-rules']) assert.match(p.html(`id="${id}"`), /<button[^>]* disabled/);
   p.press('KeyT');
   r.run(5);
   assert.deepEqual([game.mode, r.host.mode, r.guest.mode], ['duel', 'duel', 'duel']);
@@ -284,9 +285,9 @@ test('in the picker a spectator can change neither the mode nor the hazards', as
 
 test('a spectator sees the hazards that a player picks', async () => {
   const { game, r } = await watchingPicker();
-  r.guest.setHazardLevel('high');
+  r.guest.setArena({ hazards: 'high' });
   r.run(2);
-  assert.equal(game.hazardLevel, 'high');
+  assert.equal(game.arena.hazards, 'high');
 });
 
 test('a spectator watches a rematch, with the ship and the hazards that the players picked', async () => {
@@ -434,8 +435,8 @@ test('changing the hazards or the mode takes back both players\' "ready", and le
     const ready = () => both.map((g) => g.picks.map((x) => !!x.ready));
     /** Here with the button. There as if it had one: both would save the choice in this one page's memory. */
     const pickHazards = (g: Game | FakeGame, level: HazardLevel) => {
-      g.setHazardLevel(level, { fromNet: g === them });
-      if (g === them) g.online!.settingChanged('hazards');
+      g.setArena({ ...g.arena, hazards: level }, { fromNet: g === them });
+      if (g === them) g.online!.settingChanged('arena');
     };
     for (const [changes, waits, seat, level] of [[p.game, them, 1 - me, 'high'], [them, p.game, me, 'low']] as const) {
       for (const change of [() => pickHazards(changes, level), () => changes.setMode(changes.mode === 'duel' ? 'team' : 'duel')]) {
@@ -447,9 +448,9 @@ test('changing the hazards or the mode takes back both players\' "ready", and le
         assert.deepEqual(ready(), [[false, false], [false, false]]);
       }
     }
-    assert.deepEqual(both.map((g) => [g.hazardLevel, g.mode]), [['low', 'duel'], ['low', 'duel']]);
+    assert.deepEqual(both.map((g) => [g.arena.hazards, g.mode]), [['low', 'duel'], ['low', 'duel']]);
     p.game.leaveOnline();
-    assert.equal(p.game.hazardLevel, 'high', 'the last level picked here');
+    assert.equal(p.game.arena.hazards, 'high', 'the last level picked here');
   }
 });
 
@@ -1453,7 +1454,7 @@ test('a spectator sent the picker many times at once draws it twice: the first, 
   wait(200);
   const o = game.online!, show = mock.method(o, 'showView');
   const pick = (budget: number) => ({ ship: 'red_marlin', ready: false, budget, team: ['red_marlin'] });
-  for (let i = 0; i < 100; i++) o.receive({ type: 'view', mode: 'team', hazards: 'normal', menu: true, picks: [pick(50 + i), pick(50 + i)] });
+  for (let i = 0; i < 100; i++) o.receive({ type: 'view', mode: 'team', arena: { hazards: 'normal', rule: null }, menu: true, picks: [pick(50 + i), pick(50 + i)] });
   wait(200);
   assert.deepEqual([show.mock.callCount(), game.picks[0].budget], [2, 149]);
 });

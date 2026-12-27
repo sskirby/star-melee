@@ -11,6 +11,7 @@ import { PROTOCOL_VERSION, type NetMessage, type Received } from '../src/protoco
 import type { Release } from '../src/release.ts';
 import type { Channel } from '../src/net.ts';
 import { hashWorld } from '../src/netstate.ts';
+import { NORMAL_CUSTOM } from '../src/custom-hazards.ts';
 import { Replay } from '../src/replay.ts';
 import type { TweakFiles } from '../src/types.ts';
 
@@ -20,7 +21,7 @@ const width = (width: number): TweakFiles => ({ 'config/game.json': { arena: { w
 /** The pick `g`'s player would send, with these changes. */
 const pickOf = (g: FakeGame, change: Partial<Extract<Received, { type: 'pick' }>> = {}): Received => {
   const { ship, budget, team } = g.picks[g.online!.me];
-  return { type: 'pick', ship, ready: false, budget, team, round: g.online!.matches, mode: g.mode, hazards: g.hazardLevel, ...change };
+  return { type: 'pick', ship, ready: false, budget, team, round: g.online!.matches, mode: g.mode, arena: g.arena, ...change };
 };
 /** Fail unless `text` says each of these, in this order. */
 function assertSays(text: string | null | undefined, ...parts: string[]) {
@@ -516,24 +517,24 @@ test('the host refuses a guest team over its budget, and unreadies when the gues
 test('hazard level changes that cross settle on one level, and a "ready" given at another level does not count', async () => {
   const r = await room();
   const { host, guest } = r;
-  const levels = () => r.all((g) => g.hazardLevel);
+  const levels = () => r.all((g) => g.arena.hazards);
   // The guest picks Low and the host High at the same moment: each change is on its way when the other is made.
-  guest.setHazardLevel('low');
-  host.setHazardLevel('high');
+  guest.setArena({ hazards: 'low' });
+  host.setArena({ hazards: 'high' });
   while (r.hostLink.deliver());
-  assert.equal(guest.hazardLevel, 'low', 'its own, which the host has yet to hear of');
+  assert.equal(guest.arena.hazards, 'low', 'its own, which the host has yet to hear of');
   r.settle();
   // Both end on the guest's Low, which reached the host last, not one on each.
   assert.deepEqual(levels(), ['low', 'low']);
 
   // A "ready" the guest gave at the level before doesn't count once the level has changed.
-  host.online!.receive(pickOf(guest, { ready: true, hazards: 'high' }));
+  host.online!.receive(pickOf(guest, { ready: true, arena: { hazards: 'high', rule: null } }));
   assert.equal(readies(host)[1], false);
   // The guest readies at Low; the host changes the level: the guest is no longer ready, on either screen.
   guest.online!.setReady();
   r.settle();
   assert.equal(readies(host)[1], true);
-  host.setHazardLevel('normal');
+  host.setArena({ hazards: 'normal' });
   r.settle();
   assert.deepEqual([levels(), readies(host), readies(guest)], [['normal', 'normal'], [false, false], [false, false]]);
 });
@@ -590,7 +591,7 @@ test('switches between duel and team battle that cross settle on one, for a spec
 test('the guest\'s latest mode and hazard level stand, and so does its "ready", however late the host hears of the ones before', async () => {
   for (const change of [
     (g: FakeGame, first: boolean) => g.setMode(first ? 'team' : 'duel'),
-    (g: FakeGame, first: boolean) => g.setHazardLevel(first ? 'high' : 'normal'),
+    (g: FakeGame, first: boolean) => g.setArena({ hazards: first ? 'high' : 'normal' }),
   ]) {
     const r = await room();
     r.settle();
@@ -599,13 +600,13 @@ test('the guest\'s latest mode and hazard level stand, and so does its "ready", 
     change(r.guest, false);
     r.guest.online!.setReady();
     while (r.hostLink.deliver());
-    assert.deepEqual([r.guest.mode, r.guest.hazardLevel, readies(r.guest)[1]], ['duel', 'normal', true]);
+    assert.deepEqual([r.guest.mode, r.guest.arena.hazards, readies(r.guest)[1]], ['duel', 'normal', true]);
     r.settle();
-    assert.deepEqual([r.host.mode, r.host.hazardLevel, readies(r.host)[1]], ['duel', 'normal', true]);
+    assert.deepEqual([r.host.mode, r.host.arena.hazards, readies(r.host)[1]], ['duel', 'normal', true]);
     // The host's next change is news again.
     change(r.host, true);
     r.settle();
-    assert.deepEqual([r.guest.mode, r.guest.hazardLevel], [r.host.mode, r.host.hazardLevel]);
+    assert.deepEqual([r.guest.mode, r.guest.arena.hazards], [r.host.mode, r.host.arena.hazards]);
     assert.deepEqual(readies(r.guest), [false, false]);
   }
 });
@@ -616,16 +617,16 @@ test('a change of mode or hazard level that reaches the host once the match has 
   r.settle();
   r.host.online!.setReady(); // the match begins, and the guest changes its mind before it hears
   r.guest.setMode('team');
-  r.guest.setHazardLevel('high');
+  r.guest.setArena({ hazards: 'high' });
   r.settle();
-  assert.deepEqual([states(r), r.guest.mode, r.guest.hazardLevel], [['playing', 'playing'], 'duel', 'normal']);
+  assert.deepEqual([states(r), r.guest.mode, r.guest.arena.hazards], [['playing', 'playing'], 'duel', 'normal']);
   r.host.showMenu(); // (as after the match)
   r.guest.showMenu();
   r.settle();
   r.host.setMode('team');
-  r.host.setHazardLevel('high');
+  r.host.setArena({ hazards: 'high' });
   r.settle();
-  assert.deepEqual([r.guest.mode, r.guest.hazardLevel], ['team', 'high']);
+  assert.deepEqual([r.guest.mode, r.guest.arena.hazards], ['team', 'high']);
 });
 
 test('spectators see the picker as the players do, and what they send changes nothing', async () => {
@@ -636,18 +637,18 @@ test('spectators see the picker as the players do, and what they send changes no
   assert.deepEqual([r.host, r.guest].map((g) => g.online!.watcherCount), [1, 1]);
   r.host.pick({ ship: 'random' });
   r.guest.pick({ ship: r.guest.config.ships[9].id });
-  r.guest.setHazardLevel('high');
+  r.guest.setArena({ hazards: 'high' });
   r.settle(); // (the guest has to see the host's pick, or its "ready" is taken back)
   r.guest.online!.setReady();
   r.settle();
-  const shown = (g: FakeGame) => [g.mode, g.hazardLevel, g.picks.map((p) => [p.ship, !!p.ready, p.budget, p.team])];
+  const shown = (g: FakeGame) => [g.mode, g.arena.hazards, g.picks.map((p) => [p.ship, !!p.ready, p.budget, p.team])];
   assert.deepEqual(shown(watcher), shown(r.host));
   assert.deepEqual(readies(watcher), [false, true]);
 
   const before = structuredClone(shown(r.host));
   watcher.online!.setReady();
   watcher.setMode('team');
-  watcher.setHazardLevel('low');
+  watcher.setArena({ hazards: 'low' });
   for (const m of [pickOf(r.guest, { ready: false, ship: r.guest.config.ships[3].id }), { type: 'mode', mode: 'team' }, { type: 'hazards', level: 'low' }]) theirs.send(m as NetMessage);
   r.settle();
   assert.deepEqual(shown(r.host), before);
@@ -791,7 +792,7 @@ test('someone who arrives during a match watches it live from there, and the rem
   r.guest.showMenu();
   r.settle();
   assert.deepEqual(states(r), ['menu', 'menu', 'menu']);
-  r.guest.setHazardLevel('high');
+  r.guest.setArena({ hazards: 'high' });
   r.settle();
   r.ready();
   r.run(90);
@@ -978,9 +979,9 @@ test('a guest that lost the host\'s last keys sees the ending once the host leav
 test('a guest that lost the host\'s last keys still takes a hazard level or a mode that comes with the match over', async () => {
   let r = await endWithoutLastKeys();
   // The guest changed the level just as the host started the match. That gets to the host only now, and it says it back.
-  r.host.online!.receive({ type: 'hazards', level: 'high' });
+  r.host.online!.receive({ type: 'arena', arena: { hazards: 'high', rule: null } });
   r.settle();
-  assert.deepEqual([r.host.hazardLevel, r.guest.hazardLevel, r.guest.state], ['high', 'high', 'over']);
+  assert.deepEqual([r.host.arena.hazards, r.guest.arena.hazards, r.guest.state], ['high', 'high', 'over']);
   assert.deepEqual(r.guest.endings, r.host.endings);
   r = await endWithoutLastKeys();
   r.host.setMode('team');
@@ -992,8 +993,8 @@ test('a guest that has to leave, as the host\'s ending cannot be loaded, takes n
   t.mock.method(console, 'error', () => {}); // the ending is logged there
   const { ships } = await browser().then((g) => g.config);
   for (const next of [
-    { type: 'mode', mode: 'team' }, { type: 'hazards', level: 'high' },
-    { type: 'pick', ship: ships[5].id, ready: true, budget: 100, team: [ships[5].id], round: 1, mode: 'duel', hazards: 'normal' },
+    { type: 'mode', mode: 'team' }, { type: 'arena', arena: { hazards: 'high', rule: null } },
+    { type: 'pick', ship: ships[5].id, ready: true, budget: 100, team: [ships[5].id], round: 1, mode: 'duel', arena: { hazards: 'normal', rule: null } },
   ] as Received[]) {
     const r = await duelUnderway();
     const { guest } = r, session = guest.online!, before = guest.picks[0].ship;
@@ -1001,7 +1002,7 @@ test('a guest that has to leave, as the host\'s ending cannot be loaded, takes n
     assert.equal(guest.online, session, 'the ending is for a tick still to come');
     session.receive(next);
     assertStarts(guest.left!.reason, 'Could not load the end of the match');
-    assert.deepEqual([guest.online, guest.mode, guest.hazardLevel, guest.picks[0].ship], [null, 'duel', 'normal', before], next.type);
+    assert.deepEqual([guest.online, guest.mode, guest.arena.hazards, guest.picks[0].ship], [null, 'duel', 'normal', before], next.type);
   }
 });
 
@@ -1377,10 +1378,10 @@ test('a guest whose own config differs gets back into the match under the host\'
   const guest = await browser();
   r.rejoin(guest);
   guest.online!.setReady();
-  guest.setHazardLevel('low');
+  guest.setArena({ hazards: 'low' });
   await r.until(() => r.host.online!.absence === null, 'the guest has the match');
   r.settle();
-  assert.deepEqual([guest.state, guest.config.game.arena.width, guest.hazardLevel], ['playing', 3000, 'normal']);
+  assert.deepEqual([guest.state, guest.config.game.arena.width, guest.arena.hazards], ['playing', 3000, 'normal']);
   guest.online!.lock!.request = 'resume';
   r.run(120);
   inStep(r);
@@ -2444,7 +2445,7 @@ test('the guest and spectators read the result on when the host leaves', async (
 test('nothing that still arrives changes a result that the host left', async () => {
   const { r, next, watcher } = await hostLeftAtResult();
   next.online!.receive({ type: 'mode', mode: 'team' });
-  watcher.online!.receive({ type: 'view', mode: 'team', hazards: 'low', menu: true, waiting: false, picks: [{}, {}] });
+  watcher.online!.receive({ type: 'view', mode: 'team', arena: { hazards: 'low', rule: null }, menu: true, waiting: false, picks: [{}, {}] });
   r.pass(2);
   assert.deepEqual([next.state, next.mode, watcher.state, watcher.mode], ['over', 'duel', 'over', 'duel']);
 });
@@ -2721,7 +2722,7 @@ test('the tab takes it back when the other, ready, leaves', async () => {
 for (const [what, change] of [
   ['changes ship', (g: FakeGame) => g.pick({ ship: g.config.ships[7].id })],
   ['changes the mode', (g: FakeGame) => g.setMode('team')],
-  ['changes the hazards', (g: FakeGame) => g.setHazardLevel('high')],
+  ['changes the hazards', (g: FakeGame) => g.setArena({ hazards: 'high' })],
 ] as const) {
   test(`a tab not looked at since a guest came says again that they came when they are ready no more, as one ${what}`, async () => {
     const { q, next } = await cameUnseen();
@@ -2826,7 +2827,7 @@ test('only a player says that they looked away, or the host for both to a specta
 });
 
 test('each player knows on the result screen that the other went back to the picker, and whether a rematch would still be the same match', async () => {
-  for (const change of [(g: FakeGame) => g.setMode('team'), (g: FakeGame) => g.pick({ ship: g.config.ships[7].id }), (g: FakeGame) => g.setHazardLevel('high')]) {
+  for (const change of [(g: FakeGame) => g.setMode('team'), (g: FakeGame) => g.pick({ ship: g.config.ships[7].id }), (g: FakeGame) => g.setArena({ hazards: 'high' })]) {
     const r = await duelUnderway();
     finish(r);
     const seen = () => [r.guest.online!.themInPicker, r.guest.online!.sameAgain];
@@ -3031,19 +3032,19 @@ test('a guest that has to leave as the picker comes up with new tweaks takes the
 
 test('a view of the picker without both picks does nothing', async () => {
   const { watcher } = await watchingToLeave();
-  watcher.online!.showView({ type: 'view', mode: 'team', hazards: 'high', menu: true, picks: [] } as never);
+  watcher.online!.showView({ type: 'view', mode: 'team', arena: { hazards: 'high', rule: null }, menu: true, picks: [] } as never);
   assert.ok(watcher.online);
 });
 
 test('a spectator that has to leave as a view brings up the picker takes nothing more of the view', async () => {
   const { watcher } = await watchingToLeave();
-  watcher.online!.showView({ type: 'view', mode: 'team', hazards: 'high', menu: true, picks: [{}, {}] } as never);
-  assert.deepEqual([watcher.online, watcher.mode, watcher.hazardLevel], [null, 'duel', 'normal']);
+  watcher.online!.showView({ type: 'view', mode: 'team', arena: { hazards: 'high', rule: null }, menu: true, picks: [{}, {}] } as never);
+  assert.deepEqual([watcher.online, watcher.mode, watcher.arena.hazards], [null, 'duel', 'normal']);
 });
 
 test('a spectator that has to leave as a waiting picker is drawn is told why, not that the players left', async () => {
   const { watcher, session } = await watchingToLeave();
-  session.newestView = { type: 'view', mode: 'duel', hazards: 'normal', menu: true, picks: [{}, {}] } as never;
+  session.newestView = { type: 'view', mode: 'duel', arena: { hazards: 'normal', rule: null }, menu: true, picks: [{}, {}] } as never;
   session.take({ type: 'bye' });
   assert.equal(watcher.online, null);
   assert.equal(watcher.left!.reason, 'too much');
@@ -3412,4 +3413,29 @@ test('spectators know the host by the name it has now, whatever it does while it
     assert.deepEqual(r.watchers.filter((w) => w.online).map((w) => w.online!.names[0]), r.watchers.filter((w) => w.online).map(() => now));
     assert.equal(r.guest.online!.names[0], now);
   }
+});
+
+const ODD_ARENA = { hazards: { ...NORMAL_CUSTOM, centre: 'planet', asteroids: 'packed', platforms: 'two' } as const, rule: 'slippery' };
+
+test('hazards picked one by one and a special rule are both players\', and go for the fight on both screens', async () => {
+  const r = await room();
+  r.guest.setArena(ODD_ARENA);
+  r.settle();
+  assert.deepEqual(r.all((g) => g.arena), [ODD_ARENA, ODD_ARENA]);
+  r.ready();
+  r.run(5);
+  assert.deepEqual(r.all(({ world }) => [world!.platforms.length, world!.ships.map((s) => s.cfg.thrust / shipped.ships.find((o) => o.id === s.cfg.id)!.thrust)]), Array(2).fill([2, [2, 2]]));
+  assert.equal(r.host.fightRule?.id, 'slippery');
+  r.run(300);
+  assert.deepEqual(r.all((g) => g.online!.lock!.resyncs), [0, 0], 'the two fights drifted apart'); // (they are compared every second)
+});
+
+test('a "ready" given for other custom hazards does not count', async () => {
+  const r = await room(), { host, guest } = r;
+  host.setArena(ODD_ARENA);
+  r.settle();
+  host.online!.receive(pickOf(guest, { ready: true, arena: { ...ODD_ARENA, hazards: { ...ODD_ARENA.hazards, platforms: 'one' } } }));
+  assert.equal(readies(host)[1], false);
+  host.online!.receive(pickOf(guest, { ready: true }));
+  assert.equal(readies(host)[1], true);
 });

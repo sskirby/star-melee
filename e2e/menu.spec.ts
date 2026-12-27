@@ -346,7 +346,7 @@ test('a visit without tweaks does not forget what was picked with them', async (
 test('the mode and hazards switches and both columns fit across a small phone held sideways', async ({ page }) => {
   await page.setViewportSize({ width: 667, height: 375 });
   await openGame(page);
-  for (const sel of ['#mode-tabs', '#hazard-level', '.player:first-child', '.player:last-child']) {
+  for (const sel of ['#mode-tabs', '#btn-arena', '.player:first-child', '.player:last-child']) {
     const box = (await page.locator(sel).boundingBox())!;
     expect(box.x, sel).toBeGreaterThanOrEqual(0);
     expect(box.x + box.width, sel).toBeLessThanOrEqual(667);
@@ -360,7 +360,7 @@ test('the switches and the full-screen button are in one row on small phones, be
   await openGame(page);
   for (const [width, height] of [[568, 320], [667, 375], [701, 343], [721, 343], [740, 360], [800, 360], [844, 390], [896, 414]]) {
     await page.setViewportSize({ width, height });
-    const row = await page.evaluate(() => ['#btn-how', '#menu h1', '#mode-tabs', '#hazard-level', '#menu .btn-fullscreen'].map((q) => document.querySelector(q)!.getBoundingClientRect()).filter((r) => r.width).map(({ left, right }) => [left, right]));
+    const row = await page.evaluate(() => ['#btn-how', '#menu h1', '#mode-tabs', '#btn-arena', '#menu .btn-fullscreen'].map((q) => document.querySelector(q)!.getBoundingClientRect()).filter((r) => r.width).map(({ left, right }) => [left, right]));
     for (const [i, [left, right]] of row.entries()) {
       expect(left, `${i} at ${width}`).toBeGreaterThanOrEqual(i ? row[i - 1][1] : 0);
       expect(right, `${i} at ${width}`).toBeLessThanOrEqual(width);
@@ -374,7 +374,7 @@ test('on a computer the mode switches, their key hint and the hazards switch sta
   await openGame(page);
   for (const width of [900, 959, 960, 1109, 1110, 1279, 1280, 1435, 1920]) {
     await page.setViewportSize({ width, height: 720 });
-    const [tabs, hazards] = await page.evaluate(() => ['#mode-tabs', '#hazard-level'].map((q) => [...document.querySelector(q)!.children].map((el) => el.getBoundingClientRect()).filter((r) => r.width)
+    const [tabs, hazards] = await page.evaluate(() => ['#mode-tabs', '#btn-arena'].map((q) => [...document.querySelector(q)!.children].map((el) => el.getBoundingClientRect()).filter((r) => r.width)
       .map(({ left, right, top }) => ({ left, right, top }))));
     if (tabs[0].top !== hazards[0].top && Math.abs(tabs[0].top - hazards[0].top) > 20) continue; // below each other
     expect(tabs.at(-1)!.right, `${width}`).toBeLessThan(hazards[0].left);

@@ -137,7 +137,7 @@ test('online games that go over a limit, in what they ask of the page or in time
   const p = await openGame(), { game } = p, ships = game.config.ships.slice(0, 2).map((s) => s.id) as [string, string];
   const match = () => {
     game.connectOnline(nobody(), 1, 'TEST');
-    game.online!.beginMatch({ seed: 1, mode: 'duel', ships, teams: null, hazards: 'normal', delayTicks: 6, hashEvery: 60, countdown: 0, tune: { adaptiveDelay: false, minInputDelayMs: 50, maxInputDelayMs: 300, delayMarginMs: 30, delayWindowSeconds: 10 } } satisfies StartInfo);
+    game.online!.beginMatch({ seed: 1, mode: 'duel', ships, teams: null, arena: { hazards: 'normal', rule: null }, delayTicks: 6, hashEvery: 60, countdown: 0, tune: { adaptiveDelay: false, minInputDelayMs: 50, maxInputDelayMs: 300, delayMarginMs: 30, delayWindowSeconds: 10 } } satisfies StartInfo);
     game.online!.lock!.takeTick(0, 0); // as the host played it
     game.online!.lock!.takeTick(0, 0);
   };

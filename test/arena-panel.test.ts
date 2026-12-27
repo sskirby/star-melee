@@ -1,0 +1,161 @@
+// The Arena button of the menu and its two panels (src/arena-panel.tsx), what is picked there (MatchFlow.setArena) and what
+// comes of it in a fight, in the real game. What each hazard and rule does: test/custom-hazards.test.ts. Online: test/online-session.test.ts.
+import { test } from 'node:test';
+import assert from 'node:assert/strict';
+import { openGame, words, type BareGame } from './bare-game.ts';
+import { NORMAL_CUSTOM } from '../src/custom-hazards.ts';
+
+const ARENA_KEY = 'kirbyMelee.arena';
+/** The game with the panel for each hazard open, by way of the other. */
+async function custom(saved?: Record<string, string>): Promise<BareGame> {
+  const p = await openGame(saved ? { saved } : {});
+  p.game.openSidePage('arena');
+  p.game.setArena({ hazards: p.game.customHazards });
+  p.game.openSidePage('customHazards');
+  return p;
+}
+/** What is pressed in a row of it. */
+const picked = (p: BareGame, row: string) => p.html(`data-hazard="${row}"`).match(/<button[^>]* aria-pressed="true".*?<\/button>/g)!.map(words);
+/** A duel, begun. */
+const fight = (p: BareGame, seed = 1) => { p.game.startMatch({ ships: ['iron_swarm', 'chrome_raider'], seed }); return p.game.world!; };
+
+test('the button on the menu says what is picked', async () => {
+  const p = await openGame(), says = () => p.text('btn-arena');
+  assert.equal(says(), 'Arena:Normal hazards▾');
+  p.game.setArena({ rule: 'slippery' });
+  assert.equal(says(), 'Arena:Slippery space, normal hazards▾');
+  p.game.setArena({ rule: null, hazards: { ...NORMAL_CUSTOM } });
+  assert.equal(says(), 'Arena:Custom hazards▾');
+});
+
+test('the panel offers the usual rules, each special one and a surprise, with the one that is picked marked', async () => {
+  const p = await openGame();
+  p.game.openSidePage('arena');
+  p.assertSays('arena-rules', 'Standard', 'Slippery space', 'Bottomless batteries', 'Free samples', 'Surprise me');
+  p.game.setArena({ rule: 'samples' });
+  assert.deepEqual(p.html('id="arena-rules"').match(/<button[^>]* aria-pressed="true"[^>]*/g)!.map((b) => /data-rule="(\w+)"/.exec(b)![1]), ['samples']);
+});
+
+test('Esc goes back from the custom hazards to the arena, and from there to the menu', async () => {
+  const p = await custom();
+  p.press('Escape');
+  assert.deepEqual([p.shows('custom-hazards'), p.shows('arena')], [false, true]);
+  p.press('Escape');
+  assert.deepEqual([p.shows('arena'), p.game.overlay], [false, 'menu']);
+});
+
+test('keys reach nothing on the menu under the panel', async () => {
+  const p = await custom(), ships = p.game.picks.map((x) => x.ship);
+  for (const key of ['KeyS', 'KeyT', 'ArrowDown']) p.press(key);
+  assert.deepEqual([p.game.mode, p.game.picks.map((x) => x.ship)], ['duel', ships]);
+});
+
+test('with a planet picked, the row for flares is off and those for mines and platforms are on', async () => {
+  const p = await custom(), off = (row: string) => p.html(`data-hazard="${row}"`).includes('disabled=""');
+  p.game.setArena({ hazards: { ...NORMAL_CUSTOM, centre: 'planet' } });
+  assert.deepEqual(['flares', 'minefield', 'platforms'].map(off), [true, false, false]);
+  p.game.setArena({ hazards: { ...NORMAL_CUSTOM, centre: 'star' } });
+  assert.deepEqual(['flares', 'minefield', 'platforms'].map(off), [false, true, true]);
+});
+
+test('the map shows what is picked', async () => {
+  const p = await custom(), on = (part: string) => p.all(`class="${part}"`).length;
+  p.game.setArena({ hazards: { ...NORMAL_CUSTOM, centre: 'planet', minefield: 'on', platforms: 'two', powerUps: 'many' } });
+  assert.deepEqual(['mines', 'platform', 'drop', 'flare', 'jets'].map(on), [1, 2, 3, 0, 0]);
+  p.game.setArena({ hazards: { ...NORMAL_CUSTOM, centre: 'star', platforms: 'two', powerUps: 'off' } });
+  assert.deepEqual(['mines', 'platform', 'drop', 'flare', 'jets'].map(on), [0, 0, 0, 2, 0]);
+});
+
+test('a fight has the hazards that were picked', async () => {
+  const p = await custom();
+  p.game.setArena({ hazards: { ...NORMAL_CUSTOM, centre: 'planet', platforms: 'two', asteroids: 'none' } });
+  const w = fight(p);
+  assert.deepEqual([w.theme.centralBody.kind, w.platforms.length, w.asteroids.length], ['planet', 2, 0]);
+});
+
+test('custom hazards are there again after a level was picked, and on the next visit', async () => {
+  let p = await custom();
+  p.game.setArena({ hazards: { ...NORMAL_CUSTOM, centre: 'star', size: 'large' } });
+  p.game.setArena({ hazards: 'low' });
+  p = await custom(p.page.localStorage.all());
+  assert.deepEqual([picked(p, 'centre'), picked(p, 'size'), picked(p, 'layout')], [['Star'], ['Large'], ['Any']]);
+});
+
+test('the browser remembers the rule and the hazards', async () => {
+  let p = await openGame();
+  p.game.setArena({ rule: 'samples', hazards: 'high' });
+  p = await openGame({ saved: p.page.localStorage.all() });
+  assert.deepEqual(p.game.arena, { hazards: 'high', rule: 'samples' });
+});
+
+test('a hazard level saved before there was an Arena button still counts', async () => {
+  assert.deepEqual((await openGame({ saved: { 'kirbyMelee.hazards': 'low' } })).game.arena, { hazards: 'low', rule: null });
+});
+
+for (const junk of ['{', '5', '{"hazards":{"centre":"moon"},"rule":null}']) test(`a saved arena that reads ${junk} is the usual one`, async () => {
+  const { arena, customHazards } = (await openGame({ saved: { [ARENA_KEY]: junk } })).game;
+  assert.deepEqual([arena, customHazards], [{ hazards: 'normal', rule: null }, NORMAL_CUSTOM]);
+});
+
+test('a special rule goes for both ships of a duel', async () => {
+  const p = await openGame();
+  p.game.setArena({ rule: 'slippery' });
+  assert.deepEqual(fight(p).ships.map((s) => s.cfg.thrust / p.game.shipById(s.cfg.id)!.thrust), [2, 2]);
+});
+
+test('a special rule goes for every ship of a melee of two teams', async () => {
+  const p = await openGame(), { game } = p;
+  game.setArena({ rule: 'slippery' });
+  game.setMode('melee');
+  game.setTwoTeams(true);
+  game.startMatch({ seed: 1 });
+  assert.ok(game.world!.fleets.flat().every((s) => s.thrust === 2 * game.shipById(s.id)!.thrust));
+});
+
+test('the players are told of the rule as the fight begins, and whenever it is paused', async () => {
+  const p = await openGame();
+  p.game.setArena({ rule: 'samples' });
+  fight(p);
+  p.tick();
+  p.assertSays('fight-rule', 'Free samples', 'Every ability costs half the energy.');
+  p.tick(5 * 60);
+  assert.equal(p.shows('fight-rule'), false);
+  p.game.togglePause();
+  p.assertSays('pause', 'Free samples');
+});
+
+test('nothing is said of a rule in a fight without one', async () => {
+  const p = await openGame();
+  fight(p);
+  p.tick();
+  assert.equal(p.shows('fight-rule'), false);
+});
+
+test('a surprise is told by its real name', async () => {
+  const p = await openGame();
+  p.game.setArena({ rule: 'surprise' });
+  fight(p);
+  p.tick();
+  assert.ok(p.game.config.game.arenaRules.some((r) => p.text('fight-rule').startsWith(r.name)), p.text('fight-rule'));
+});
+
+test('a gauntlet has neither the rule nor the hazards that were picked for other fights', async () => {
+  const p = await openGame(), { game } = p;
+  game.setArena({ rule: 'slippery', hazards: { ...NORMAL_CUSTOM, asteroids: 'packed' } });
+  game.setMode('gauntlet');
+  game.startMatch({ seed: 1 });
+  const [mine] = game.world!.ships;
+  assert.deepEqual([game.fightRule, mine.cfg.thrust], [null, game.shipById(mine.cfg.id)!.thrust]);
+  assert.notEqual(game.world!.game.asteroids.respawnDelay, game.config.game.asteroids.respawnDelay / 3);
+});
+
+test('a replay shows the fight under its rule', async () => {
+  const p = await openGame();
+  p.game.setArena({ rule: 'slippery' });
+  const w = fight(p), { thrust } = w.ships[0].cfg;
+  p.destroy(1);
+  p.game.setArena({ rule: null });
+  p.game.watchReplay();
+  p.tickUntil(() => !!p.game.replay, 60);
+  assert.equal(p.game.shown!.ships[0].cfg.thrust, thrust);
+});

@@ -15,7 +15,7 @@ const goOnline = (page: Page, name: string) => page.evaluate((name) => {
 const fight = (teams: boolean) => {
   const g = window.kirbyMelee, { config } = g;
   const long = [...config.ships].sort((a, b) => b.name.length - a.name.length)[0].id;
-  g.online!.beginMatch({ seed: 1, mode: teams ? 'team' : 'duel', ships: [long, long], teams: teams ? [[long, long], [long, long]] : null, hazards: 'normal', delayTicks: 3, tune: config.net, hashEvery: 60, countdown: 0 } as StartInfo);
+  g.online!.beginMatch({ seed: 1, mode: teams ? 'team' : 'duel', ships: [long, long], teams: teams ? [[long, long], [long, long]] : null, arena: { hazards: 'normal', rule: null }, delayTicks: 3, tune: config.net, hashEvery: 60, countdown: 0 } as StartInfo);
 };
 const told = (page: Page) => page.evaluate(() => (window as unknown as { told: string[] }).told);
 

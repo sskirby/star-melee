@@ -7,12 +7,14 @@
 // main.ts, called through one of the abstract methods if it can't wait for the next frame.
 
 import { AIPilot } from './ai.ts';
-import { loadHazardLevel, loadLocalChoices, loadName, saveHazardLevel, saveLocalChoices, saveName, type LocalChoices, type PlayerChoice, type RoomToReopen, type SeatChoice } from './choices.ts';
+import { loadArena, loadLocalChoices, loadName, saveArena, saveLocalChoices, saveName, type LocalChoices, type PlayerChoice, type RoomToReopen, type SeatChoice } from './choices.ts';
 import { resultCue, type ResultCue } from './fight-cues.ts';
 import { COOP_SIDES } from './coop.ts';
 import { battleTheme, type BattleSetting } from './terrain.ts';
-import { isHazardLevel, type HazardLevel } from './hazard-level.ts';
-import { isMode, isOnlineMode, MODES, type Mode } from './modes.ts';
+import { checkArena, isCustom, ruleOf, sameArena, underRule, type ArenaChoice } from './arena-choice.ts';
+import type { CustomHazards } from './custom-hazards.ts';
+import type { HazardLevel } from './hazard-level.ts';
+import { isAgainstComputer, isMode, isOnlineMode, MODES, type Mode } from './modes.ts';
 import { CampaignMode } from './modes/campaign.ts';
 import { CoopMode } from './modes/coop.ts';
 import { DuelMode, PracticeMode } from './modes/duel.ts';
@@ -38,7 +40,7 @@ import { boundKeys } from './key-names.ts';
 import type { BrokerState, Channel, NetLink } from './net.ts';
 import { cleanName, NO_NAMES } from './player-name.ts';
 import type { ArkHelp } from './ark-help.ts';
-import type { Config, Input, PlayerKeys, ShipConfig, TweakFiles } from './types.ts';
+import type { ArenaRule, Config, Input, PlayerKeys, ShipConfig, TweakFiles } from './types.ts';
 
 /**
  * What takes holding a button (HoldButton) or its key, as it can't be undone: build a ship (its id) in a campaign, leave a team battle or a gauntlet run, between its
@@ -107,7 +109,7 @@ export const percent = (n: number, max: number): number => Math.round((100 * n) 
 
 /** What else a fight starts with than who sits where. */
 export interface FightStart extends Omit<WorldOptions, 'seed' | 'hazardLevel' | 'theme' | 'endless' | 'maxBodies'> {
-  /** (Default: as the menu has it.) */
+  /** (Default: as the menu has them, with its special rule.) */
   hazards?: HazardLevel;
   /** What is special about the arena, in a battle of the campaign, and what the ark's help does. */
   setting?: BattleSetting;
@@ -116,6 +118,8 @@ export interface FightStart extends Omit<WorldOptions, 'seed' | 'hazardLevel' | 
   practice?: boolean;
 }
 
+/** How many seconds of a fight its special rule stays on screen, after the countdown. */
+const RULE_SECONDS = 4;
 /** How many seconds "Go!" stays once a counted-down fight has begun. */
 const GO_SECONDS = 0.8;
 
@@ -154,8 +158,12 @@ export abstract class MatchFlow {
   mode: Mode = 'duel';
   /** Only touch has been used on this phone or tablet, and its one aiming stick flies one ship: at most one player is human. A key press shows that there is a keyboard. */
   touchOnly = false;
-  /** How many hazards the arena has (picked on the menu, remembered in this browser; online, both players share one). */
-  hazardLevel: HazardLevel = loadHazardLevel();
+  /** The hazards and the special rule (picked on the menu, remembered in this browser; online, both players share them). */
+  arena: ArenaChoice = loadArena().arena;
+  /** The hazards last picked one by one here, for when they are wanted again. */
+  customHazards: CustomHazards = loadArena().custom;
+  /** The special rule of the fight that is on, if it has one. */
+  fightRule: ArenaRule | null = null;
   /** The ways to play (src/modes/)... */
   readonly duel = new DuelMode(this);
   readonly practice = new PracticeMode(this);
@@ -171,7 +179,7 @@ export abstract class MatchFlow {
   /** The screen that is up. */
   overlay: Overlay = 'menu';
   /** This is up in place of whichever screen that is (`overlay` stays as it was). */
-  sidePage: 'howToPlay' | 'settings' | 'keys' | null = null;
+  sidePage: 'howToPlay' | 'settings' | 'keys' | 'arena' | 'customHazards' | null = null;
   /** The connection to the other browser, while playing online. */
   online: OnlineSession | null = null;
   /** Seconds for which Esc still does nothing in the online dialog, after it came up unasked (keepRoom), nor any key for `parted`. The dialog takes no focus then either. */
@@ -437,6 +445,7 @@ export abstract class MatchFlow {
       this.mode = mode;
       if (mode === 'melee' && !this.online && !this.crowd.length) this.sitDown();
       if (mode === 'melee') this.settleTeams();
+      if (isAgainstComputer(mode) && this.pickingArena) this.sidePage = null; // (it has none to pick; online the other player may do this)
       for (const p of this.picks) p.ready = false;
       if (!fromNet) this.online?.settingChanged('mode');
       this.rememberChoices();
@@ -460,8 +469,8 @@ export abstract class MatchFlow {
   /** Whether the mode is this browser's to change: online any player's. */
   get mayPickMode(): boolean { return !this.spectating; }
 
-  /** ...and the hazards, which in a melee are the host's. */
-  get maySetHazards(): boolean { return !this.online || this.online.me === 0 || (!this.spectating && this.mode !== 'melee'); }
+  /** ...and the arena, which in a melee is the host's. */
+  get maySetArena(): boolean { return !this.online || this.online.me === 0 || (!this.spectating && this.mode !== 'melee'); }
 
   /** The mode that the key goes on to. */
   get nextMode(): Mode { return this.modes[(this.modes.indexOf(this.mode) + 1) % this.modes.length]; }
@@ -494,18 +503,24 @@ export abstract class MatchFlow {
   /** Whether player i's side is this browser's to change, as mayPick, and there is someone left for the team they would leave. */
   maySwitchSide(i: number): boolean { return this.mayPick(i) && sideSizes(this.crowd)[this.crowd[i].side!] > 1; }
 
-  /** Pick the hazard level: here, or from the other player online (which isn't saved as this browser's own choice). */
-  setHazardLevel(level: unknown, { fromNet = false } = {}): void {
-    if (!isHazardLevel(level)) return;
-    if (!fromNet && !this.maySetHazards) return;
-    if (level !== this.hazardLevel) {
-      this.hazardLevel = level;
+  /** Pick the hazards, the special rule or both: here, or from the other player online (which isn't saved as this browser's own choice). */
+  setArena(change: unknown, { fromNet = false } = {}): void {
+    const arena = checkArena(fromNet ? change : { ...this.arena, ...change as Partial<ArenaChoice> });
+    if (!arena || (!fromNet && !this.maySetArena)) return;
+    if (!sameArena(arena, this.arena)) {
+      this.arena = arena;
       for (const p of this.picks) p.ready = false;
-      if (!fromNet) saveHazardLevel(level);
-      if (!fromNet) this.online?.settingChanged('hazards');
+      if (!fromNet) {
+        if (isCustom(arena.hazards)) this.customHazards = arena.hazards;
+        saveArena(arena, this.customHazards);
+        this.online?.settingChanged('arena');
+      }
     }
     this.render();
   }
+
+  /** Is the Arena panel up, or the one for each hazard? */
+  get pickingArena(): boolean { return this.sidePage === 'arena' || this.sidePage === 'customHazards'; }
 
   /** This player typed a name. It is saved as it is typed; the other side hears of it once it is done (OnlineSession.sayName). */
   setMyName(text: string): void {
@@ -904,9 +919,12 @@ export abstract class MatchFlow {
 
   // ---------------------------------------------------------------- matches
 
-  newWorld(seats: Seat[], seed = Math.floor(Math.random() * 2 ** 32), { hazards: hazardLevel = this.hazardLevel, setting, practice = false, help, ...rules }: FightStart = {}): void {
+  newWorld(seats: Seat[], seed = Math.floor(Math.random() * 2 ** 32), { hazards, setting, practice = false, help, ...rules }: FightStart = {}): void {
     this.fightNames = seats.map((s) => s.name ?? '');
     this.fightCrowd = null; // (a mode with more than two in it sets it)
+    const hazardLevel = hazards ?? this.arena.hazards;
+    this.fightRule = (hazards === undefined && ruleOf(this.config.game.arenaRules, this.arena.rule, seed)) || null;
+    if (this.fightRule) ({ seats, teamFleets: rules.teamFleets } = underRule(this.fightRule, seats, rules.teamFleets));
     const theme = battleTheme(this.config.game, hazardLevel, seed, setting);
     const setup: FightSetup = { game: this.config.game, seats, help, options: { ...rules, endless: practice, hazardLevel, theme, maxBodies: this.online ? MAX_BODIES : undefined } };
     const world = new World(setup.game, setup.seats, { ...setup.options, seed });
@@ -984,6 +1002,9 @@ export abstract class MatchFlow {
     if (this.online) return this.online.start!.countdown * this.world!.dt;
     return this.playersHere().length ? this.config.campaign.countdown : 0;
   }
+
+  /** The special rule of this fight, as long as its players are told. */
+  get newRule(): ArenaRule | null { return this.state === 'playing' && (this.shown?.time ?? Infinity) < RULE_SECONDS ? this.fightRule : null; }
 
   /** On to the fight, after its countdown if it has one. */
   beginPlaying() {
@@ -1203,7 +1224,7 @@ export abstract class MatchFlow {
   keepRoom(room: OnlineSession, reason: string, broker: BrokerState, stay: boolean): void {
     this.online = room;
     this.notify(null);
-    this.hazardLevel = loadHazardLevel(); // as on leaving
+    this.arena = loadArena().arena; // as on leaving
     for (const p of this.picks) p.ready = false;
     this.lobby.reopen(room.link as NetLink, room.code, reason, broker);
     if (stay) {
@@ -1271,7 +1292,7 @@ export abstract class MatchFlow {
     }
     this.fightCrowd = null;
     if (o) { this.tally = NO_TALLY; this.fightNames = NO_NAMES; } // it was against them
-    this.hazardLevel = loadHazardLevel(); // the other player's pick was only for playing together
+    this.arena = loadArena().arena; // the other player's pick was only for playing together
     if (!quiet) this.world = null; // what is left of the match may be broken, and showMenu starts a demo
     // A guest who played with the host's config goes back to their own.
     if (this.config.game !== this.ownConfig.game) { this.useGameConfig(this.ownConfig); if (quiet) this.startDemo(); }
