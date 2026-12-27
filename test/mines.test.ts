@@ -8,6 +8,7 @@ import { hexInfo } from '../src/campaign-words.ts';
 import { loadConfig } from '../src/config.ts';
 import { hashWorld, loadWorld, saveWorld } from '../src/netstate.ts';
 import { bodiesIn, World } from '../src/sim.ts';
+import { damage } from '../src/sim/damage.ts';
 import { updateMines } from '../src/sim/mines.ts';
 import type { Count, MineConfig } from '../src/types.ts';
 import { byId, run, weightless, seated } from './arena.ts';
@@ -189,6 +190,15 @@ test('nothing is set off once the fight is decided', () => {
   w.spawnAsteroid({ r: 20, x: m.x, y: m.y, vx: 0, vy: 0 });
   run(w, 1);
   assert.equal(w.mines.length, 1);
+});
+
+test('a mine that blows up once the fight is decided sets off no other', () => {
+  const w = field(2), [m, next] = w.mines, [, loser] = w.ships;
+  Object.assign(next, { orbit: m.orbit, out: m.out + spec.blast - 10 });
+  m.fuse = 0.1;
+  damage(w, loser, 1000, loser.x, loser.y);
+  run(w, 1);
+  assert.deepEqual([w.mines.length, w.mines[0].fuse], [1, 0]);
 });
 
 test('a bomb with a proximity trigger is not set off by a mine', () => {

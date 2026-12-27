@@ -117,6 +117,9 @@
     "defensePlatforms": {
      "$ref": "#/definitions/DefensePlatformConfig",
      "description": "Some planets' armed platforms."
+    },
+    "minefield": {
+     "$ref": "#/definitions/MinefieldConfig"
     }
    },
    "required": [
@@ -940,6 +943,76 @@
     "^_": {}
    }
   },
+  "MinefieldConfig": {
+   "type": "object",
+   "properties": {
+    "radius": {
+     "$ref": "#/definitions/Positive"
+    },
+    "hp": {
+     "$ref": "#/definitions/Positive"
+    },
+    "height": {
+     "$ref": "#/definitions/NonNegative"
+    },
+    "width": {
+     "$ref": "#/definitions/NonNegative"
+    },
+    "orbitSpeed": {
+     "$ref": "#/definitions/Degrees"
+    },
+    "trigger": {
+     "$ref": "#/definitions/Positive"
+    },
+    "fuseSeconds": {
+     "$ref": "#/definitions/Positive"
+    },
+    "blast": {
+     "$ref": "#/definitions/Positive"
+    },
+    "damage": {
+     "$ref": "#/definitions/NonNegative"
+    },
+    "color": {
+     "$ref": "#/definitions/Color"
+    },
+    "share": {
+     "type": "number",
+     "description": "Which part of the planets have one.",
+     "minimum": 0,
+     "maximum": 1
+    },
+    "count": {
+     "$ref": "#/definitions/Count",
+     "description": "How many mines there are in it."
+    }
+   },
+   "required": [
+    "blast",
+    "color",
+    "count",
+    "damage",
+    "fuseSeconds",
+    "height",
+    "hp",
+    "orbitSpeed",
+    "radius",
+    "share",
+    "trigger",
+    "width"
+   ],
+   "additionalProperties": false,
+   "description": "game.json centralBody.minefield: the belt of mines round some planets (src/sim/mines.ts).",
+   "patternProperties": {
+    "^_": {}
+   }
+  },
+  "Count": {
+   "type": "integer",
+   "description": "How many of something. The limit is far above any use, and there so that a slip can't freeze the page.",
+   "minimum": 0,
+   "maximum": 500
+  },
   "CountRange": {
    "type": "array",
    "items": {
@@ -948,12 +1021,6 @@
    "minItems": 2,
    "maxItems": 2,
    "description": "[min, max]"
-  },
-  "Count": {
-   "type": "integer",
-   "description": "How many of something. The limit is far above any use, and there so that a slip can't freeze the page.",
-   "minimum": 0,
-   "maximum": 500
   },
   "AsteroidLayout": {
    "type": "string",

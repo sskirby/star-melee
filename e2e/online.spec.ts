@@ -448,8 +448,8 @@ test('while the other player\'s game has gone quiet, the ships standing still ma
   await connect(host, guest);
   await host.page.keyboard.press('Shift'); // browsers only start audio after a key press or click
   await host.page.waitForFunction(() => window.kirbyMelee.sound.ready);
-  // (Always the same arena: the host flies blind for some seconds, and in some it would crash.)
-  await host.page.evaluate(() => { crypto.getRandomValues = (into) => { (into as unknown as Uint32Array).fill(1); return into; }; });
+  // (Always the same arena, without mines: the host flies blind for some seconds, and in some it would crash.)
+  await host.page.evaluate(() => { crypto.getRandomValues = (into) => { (into as unknown as Uint32Array).fill(9); return into; }; });
   await host.page.evaluate(() => window.kirbyMelee.online!.setReady());
   await guest.page.evaluate(() => window.kirbyMelee.online!.setReady());
   await host.page.keyboard.down('KeyW');

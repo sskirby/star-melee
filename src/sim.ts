@@ -20,7 +20,7 @@ import { followSight, framed, newSight, type Sight } from './framing.ts';
 import { boulderRadius, moveAsteroids, placeAsteroid, startClearOfBelt, updateAsteroidSupply } from './sim/asteroids.ts';
 import { lureOf, quarryOf, updateDrone } from './sim/drones.ts';
 import { endParts, isBehindEscorts, moveParts, updateFlagships } from './sim/flagship.ts';
-import { placeMines, updateMines, type Minefield } from './sim/mines.ts';
+import { placeMines, placePlanetMines, updateMines, type Minefield } from './sim/mines.ts';
 import { placeDefenses, placePlatforms, structures, updatePlatforms, type PlatformGuard } from './sim/platforms.ts';
 import { paceOf, updateZones } from './sim/fields.ts';
 import { addJetPush, makeHazard, updateHazards } from './sim/hazards.ts';
@@ -56,7 +56,7 @@ export interface WorldOptions {
   teamFleets?: readonly (readonly ShipConfig[])[];
   /** A side wins once it has lasted for so long (default: only by beating the others). */
   holdOut?: HoldOut;
-  /** Whether a planet may have platforms that are nobody's (game.json centralBody.defensePlatforms). Default: yes, but in an endless fight. */
+  /** Whether a planet may have platforms and mines that are nobody's (game.json centralBody.defensePlatforms and .minefield). Default: yes, but in an endless fight. */
   defenses?: boolean;
   /** Armed platforms that circle the central body for one side (default: none). */
   platforms?: PlatformGuard;
@@ -258,7 +258,7 @@ export class World {
     for (let i = 0; i < this.theme.asteroidCount; i++) this.spawnAsteroid(undefined, 'start');
     this.powerUpTimer = powerUpWait(this, true);
     if (opts.platforms) placePlatforms(this, opts.platforms);
-    if (opts.defenses ?? !this.endless) placeDefenses(this);
+    if (opts.defenses ?? !this.endless) { placeDefenses(this); placePlanetMines(this); }
     if (opts.mines) placeMines(this, opts.mines);
     if (opts.convoy) placeConvoy(this, opts.convoy);
     if (opts.tug) placeTug(this, opts.tug);

@@ -247,6 +247,18 @@ export interface DefensePlatformConfig extends PlatformConfig {
   perPlanet: number;
 }
 
+/** game.json centralBody.minefield: the belt of mines round some planets (src/sim/mines.ts). */
+export interface MinefieldConfig extends MineConfig {
+  /**
+   * Which part of the planets have one.
+   * @minimum 0
+   * @maximum 1
+   */
+  share: number;
+  /** How many mines there are in it. */
+  count: Count;
+}
+
 /** game.json powerUps.kinds[]: one kind of power-up. Each of its effects is left out if it doesn't have it. */
 export interface PowerUpKind {
   name: string;
@@ -342,6 +354,7 @@ export interface GameConfig {
     ionJets?: IonJetConfig;
     /** Some planets' armed platforms. */
     defensePlatforms?: DefensePlatformConfig;
+    minefield?: MinefieldConfig;
   };
   asteroids: {
     /** How many asteroids a match starts with: a [min, max] range rolled per match ([n, n] for exactly n). */

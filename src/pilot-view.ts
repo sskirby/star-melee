@@ -18,7 +18,7 @@ const thousandth = (n: number) => Math.round(n * 1000) / 1000;
 /** What a pilot is told before the match starts. */
 export function matchInfo(world: World, seat: number, rules: { stepsPerDecision: number; seconds: number }) {
   const { game } = world, about = ({ cfg: { model: _model, ai: _ai, ...ship } }: Ship) => ship;
-  const { slingshot, solarFlares, ionJets, defensePlatforms: guns } = game.centralBody;
+  const { slingshot, solarFlares, ionJets, defensePlatforms: guns, minefield: field } = game.centralBody;
   const hazard = <T extends { reach: number; interval: unknown; color: unknown }>({ interval: _interval, color: _color, ...rest }: T) => ({ ...rest, reach: reachIn(world.arena, rest.reach) });
   return {
     ship: about(world.ships[seat]),
@@ -34,6 +34,7 @@ export function matchInfo(world: World, seat: number, rules: { stepsPerDecision:
     flares: solarFlares ? hazard(solarFlares) : null,
     jets: ionJets ? hazard(ionJets) : null,
     platforms: guns ? { range: guns.range, damage: guns.damage, width: guns.width, aimSeconds: guns.aimSeconds, aimTurnRate: guns.aimTurnRate, restSeconds: guns.restSeconds } : null,
+    mines: field ? { trigger: field.trigger, fuseSeconds: field.fuseSeconds, blast: field.blast, damage: field.damage } : null,
   };
 }
 
@@ -86,6 +87,7 @@ export function pilotView(world: World, seat: number) {
       };
     }),
     platforms: world.platforms.filter((p) => p.alive).map((p) => ({ ...moving(p), r: p.r, hp: p.hp, angle: thousandth(p.angle), aim: thousandth(p.aim) })),
+    mines: world.mines.filter((m) => m.alive).map((m) => ({ ...moving(m), r: m.r, hp: m.hp, fuse: thousandth(m.fuse) })),
     powerUps: world.powerUps.filter((p) => p.alive).map((p) => {
       // (Its own clock starts once it has arrived.)
       const arriving = (1 - (p.presence ?? 1)) * world.game.powerUps.arrivalSeconds;
