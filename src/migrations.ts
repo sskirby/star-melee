@@ -500,6 +500,10 @@ export const MIGRATIONS: Migration[] = [
     note: 'the campaign\'s ark buys launch bays and what it can do in a battle, and its sick bay costs more',
     run: (m) => m.transform('config/campaign.json', 'refits', (refits) => (!Array.isArray(refits) ? refits : [...BATTLE_PARTS.filter((one) => !refits.some((r) => isObj(r) && isObj(one) && r.id === one.id)), ...refits.map((r) => (isObj(r) && r.id === 'sickbay' && r.metal === 15 ? { ...r, metal: 35 } : r))])),
   },
+  {
+    note: 'the campaign\'s ark can have escape pods for its aces',
+    run: (m) => m.transform('config/campaign.json', 'refits', (refits) => (!Array.isArray(refits) || refits.some((r) => isObj(r) && r.id === PODS.id) ? refits : [...refits, PODS])),
+  },
 ];
 
 export const CONFIG_VERSION = 1 + MIGRATIONS.length;
@@ -891,6 +895,9 @@ const COLD_START: Json = {
   gives: { metal: 60 },
   failed: 'The ship never got to jump.',
 };
+
+/** For migration 43: escape pods, as they came. */
+const PODS = { id: 'pods', name: 'Escape pods', icon: 'M12 1.500c3 2 4.500 5 4.500 9.500v5h-9v-5c0-4.500 1.500-7.500 4.500-9.500zM12 7a2 2 0 1 0 0 4 2 2 0 0 0 0-4zM8 17.500h2.500V22H8zM13.500 17.500H16V22h-2.500z', description: 'An ace whose ship is lost has an even chance to get home, and takes over another', metal: 20, pods: 0.5 };
 
 /** For migration 42: launch bays and the ark's help in a battle, as they came. */
 const BATTLE_PARTS: readonly Json[] = [
