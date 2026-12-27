@@ -1216,8 +1216,8 @@ test('migration 47: tweaked places of the campaign get the wreck of the last ark
 });
 
 test('migration 47: tweaked places that have the wreck keep their own', async () => {
-  const { wreck, migrated } = await wreckPlaces();
-  assert.deepEqual(migrated([{ ...wreck, count: 2 }]), { 'config/campaign.json': { places: [{ ...wreck, count: 2 }] } });
+  const { wreck, migrated } = await wreckPlaces(), own = [{ id: wreck.insteadOf }, { ...wreck, count: 2 }];
+  assert.deepEqual(migrated(own), { 'config/campaign.json': { places: own } });
 });
 
 test('migration 47: tweaked places without the wrecks that it stands in for do not get it', async () => {
