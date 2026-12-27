@@ -15,6 +15,7 @@ on:
       - config/ships/** # the daily run is drawn from them
       - config/gauntlet.json
       - src/player-name.ts
+      - src/rude-names.ts
       - src/run-keys.ts
       - src/util.ts
       - src/sentry-dsn.ts

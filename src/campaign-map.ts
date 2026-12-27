@@ -472,6 +472,7 @@ export class MapPainter {
     else if (kind.look === 'refugees') refugees(g, x, y, s * 0.74);
     else if (kind.look === 'rival') { g.save(); g.translate(x, y); glow(g, s * 0.8, 'rgba(255,215,106,0.35)'); g.restore(); guardsOf(c, place).slice(0, 1).forEach((id) => picture(g, ship(id), x, y - s * 0.06, s * 1.15, -QUARTER_TURN * 0.4)); }
     else if (kind.look === 'vault') vault(g, x, y, s * 0.72);
+    else if (kind.look === 'lastArk') brokenArk(g, ship(c.rules.ark.ship), x, y, s * 1.45);
     else if (kind.look === 'market') market(g, x, y, s * 0.72);
     else if (kind.look === 'nest') { eggs(g, x, y, s * 0.8); guardsOf(c, place).slice(0, 1).forEach((id) => picture(g, ship(id), x, y - s * 0.12, s * 1.15, -QUARTER_TURN * 0.6)); }
     else if (kind.look === 'call') beacon(g, x, y, s * 0.6);
@@ -485,6 +486,26 @@ export class MapPainter {
     if (fact) write(g, fact.text, x, linesOver(spot.y, s).fact, s * 0.28, TONES[fact.tone], true);
     write(g, place.name, x, spot.y + s * 0.82, s * 0.3, place.held ? OURS : INK, false, s * 1.75);
   }
+}
+
+/** The wreck of an ark: its picture in two halves that have drifted apart, one of them still glowing where it broke. `size`: how long it was. */
+function brokenArk(g: CanvasRenderingContext2D, ark: Parameters<typeof picture>[1], x: number, y: number, size: number): void {
+  g.save();
+  g.translate(x, y);
+  glow(g, size * 0.42, 'rgba(255,140,60,0.5)');
+  g.globalAlpha *= 0.75;
+  for (const side of [-1, 1]) {
+    g.save();
+    g.translate(side * size * 0.1, side * size * 0.07);
+    g.rotate(side * 0.28 - 0.35);
+    g.beginPath();
+    // (Along a jagged line across its middle.)
+    for (const [dx, dy] of [[1, -1], [0.05, -1], [-0.06, -0.16], [0.07, -0.05], [-0.05, 0.07], [0.04, 0.17], [-0.02, 1], [1, 1]] as const) g.lineTo((side > 0 ? dx : dx - (dx === 1 ? 2 : 0)) * size, dy * size);
+    g.clip();
+    picture(g, ark, 0, 0, size);
+    g.restore();
+  }
+  g.restore();
 }
 
 /** Somebody who calls for help: a small beacon that sends out rings. `r`: how far they go. */

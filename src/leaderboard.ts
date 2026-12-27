@@ -22,6 +22,8 @@ const TOO_OFTEN_MS = 60_000;
 const RESUME_MS = 3_000;
 /** How long the player is told that runs are no longer stuck, in ms. */
 const TOLD_MS = 6_000;
+/** For this long after a run was renamed, a list that doesn't say so may just be an older one. */
+const OLD_LIST_MS = 90_000;
 /** After this many failed tries, the player gets a button. */
 export const TRIES_ALONE = 3;
 /** The leaderboard refuses runs of a release that was replaced longer ago than this (OLD_RELEASE_DAYS, tools/leaderboard.ts). */
@@ -31,6 +33,8 @@ const TOO_OLD_MS = 7 * 24 * 60 * 60_000;
 export type Sending = null | 'sending' | Outcome | 'nameless';
 /** How deleting the runs that were sent goes ('down': it was not done, as far as we know). */
 export type Deleting = null | 'deleting' | 'deleted' | 'too-often' | 'down';
+/** How giving a run another name goes ('name': it can't be that one; 'gone': the leaderboard hasn't got the run any more). */
+export type Renaming = 'renaming' | 'name' | 'gone' | 'too-often' | 'down';
 type Outcome = 'taken' | Refusal | 'down';
 /** After these, sending the same run once more changes nothing. */
 const SETTLED: readonly Sending[] = ['taken', 'sent-before', 'not-a-run', 'day-over'];
@@ -74,6 +78,12 @@ export class Leaderboard {
   deleting: Deleting = null;
   /** The entries that were deleted: a list that was made before that may still come. */
   readonly gone = new Set<number>();
+  /** How giving the run with this id another name goes, or why it didn't. */
+  renaming: { id: number; name: string; how: Renaming } | null = null;
+  /** The run whose line the player left to change their name in the settings: it is open again when they are back. */
+  leftAt: number | null = null;
+  /** The names that runs were given here, and when, by the runs' ids. */
+  private readonly renamed = new Map<number, { name: string; at: number }>();
   /** The unsent runs are being sent because the player pressed the button for it. */
   resending = false;
   /** Runs were stuck and are no more, so the player is told how all of them stand, for a moment (`tell`). */
@@ -122,6 +132,34 @@ export class Leaderboard {
   async findMine(): Promise<void> {
     try { this.mine = new Set(await Promise.all(this.sent.read().map(async (s) => (await hashOf(s.secret)).slice(0, MARK_LENGTH)))); } catch { /* no mark, then */ }
   }
+
+  /** Was this run sent from here, so that it can be renamed? (Whatever else tells whose it is, only its secret proves it.) */
+  isMine({ mark }: Pick<ShownRun, 'mark'>): boolean { return !!mark && this.mine.has(mark); }
+
+  /** Is this run to get another name, once the leaderboard has looked at it? */
+  isRenaming({ id, name, renaming }: Pick<ShownRun, 'id' | 'renaming'> & { name?: string }): boolean {
+    const given = this.renamed.get(id);
+    return !!renaming || (!!given && given.name !== name && Date.now() - given.at < OLD_LIST_MS);
+  }
+
+  /** That name, if it was given on this page. */
+  comingName(run: Parameters<Leaderboard['isRenaming']>[0]): string | null { return this.isRenaming(run) ? this.renamed.get(run.id)?.name ?? null : null; }
+
+  /** Ask for another name for a run of this player. The leaderboard looks at it before it shows it. */
+  async rename({ id, mark }: Pick<ShownRun, 'id' | 'mark'>, name: string): Promise<void> {
+    if (!name || this.renaming?.how === 'renaming') return;
+    const now = (how: Renaming | null) => { this.renaming = how && { id, name, how }; this.changed(); };
+    now('renaming');
+    const sent = this.sent.read(), marks = await Promise.all(sent.map(async (s) => (await hashOf(s.secret)).slice(0, MARK_LENGTH)));
+    const run = sent[marks.indexOf(mark ?? '')], sameDay = sent.filter((s) => s !== run && s.day !== undefined && s.day === run?.day).slice(-MAX_DELETED).map((s) => s.secret);
+    // (Without its secret, another tab has deleted it.)
+    const renamed = run ? await change('rename', { secret: run.secret, name, sameDay }, (said) => (typeof said.renamed === 'boolean' ? said.renamed : null)) : false;
+    if (renamed === true) this.renamed.set(id, { name, at: Date.now() });
+    now(renamed === true ? null : renamed || 'gone');
+  }
+
+  /** What went wrong with giving a run another name has been read. */
+  forgetRenaming(): void { if (this.renaming?.how !== 'renaming') this.renaming = null; }
 
   private show(runs: readonly ShownRun[]): void { this.runs = runs.filter((r) => !this.gone.has(r.id)); }
 
@@ -359,19 +397,26 @@ async function post(run: SentRun, name: string, { secret }: SecretOfRun): Promis
 
 /** Have the service erase the runs with these secrets. Returns the ids of those it had, or why it didn't. */
 async function eraseRuns(secrets: string[]): Promise<number[] | 'too-often' | 'down'> {
+  const ids = await change('delete', { secrets }, ({ deleted }) => (Array.isArray(deleted) ? deleted.filter(whole) : null));
+  return ids === 'name' ? 'down' : ids;
+}
+
+/** Have the service do something to runs of this player. `read`: finds what it did in its answer, or null. Returns that, or why it wasn't done. */
+async function change<T>(what: 'delete' | 'rename', body: object, read: (said: Record<string, unknown>) => T | null): Promise<T | 'too-often' | 'name' | 'down'> {
   let text: string, status: number;
   try {
-    const res = await fetch(`${LEADERBOARD_URL}/delete`, { method: 'POST', body: JSON.stringify({ secrets }), signal: AbortSignal.timeout(GIVE_UP_MS) });
+    const res = await fetch(`${LEADERBOARD_URL}/${what}`, { method: 'POST', body: JSON.stringify(body), signal: AbortSignal.timeout(GIVE_UP_MS) });
     ({ status } = res);
     text = await res.text();
   } catch (cause) {
-    reportPlayerProblem(new Error('The leaderboard could not be reached to delete runs', { cause }), {});
+    reportPlayerProblem(new Error(`The leaderboard could not be reached to ${what} runs`, { cause }), {});
     return 'down';
   }
-  let said: { deleted?: unknown; error?: unknown } | null = null;
-  try { said = JSON.parse(text); } catch { /* not the service's */ }
-  if (Array.isArray(said?.deleted)) return said.deleted.filter(whole);
-  if (said?.error === 'too-often') return said.error;
-  reportError(new Error('Runs can\'t be deleted from the leaderboard'), { why: `${status}` });
+  let said: Record<string, unknown> = {};
+  try { said = JSON.parse(text) ?? {}; } catch { /* not the service's */ }
+  const did = read(said);
+  if (did !== null) return did;
+  if (said.error === 'too-often' || (said.error === 'name' && what === 'rename')) return said.error;
+  reportError(new Error(what === 'delete' ? 'Runs can\'t be deleted from the leaderboard' : 'Runs can\'t be renamed on the leaderboard'), { why: `${status}` });
   return 'down';
 }

@@ -1,9 +1,11 @@
 // The ways to set off on a campaign (`start` and `starts` of config/campaign.json), and which of them the player has unlocked by
-// what they did in campaigns before. That is kept in this browser (localStorage), and nothing else of a campaign that is over.
+// what they did in campaigns before. That is kept in this browser (localStorage). Of a lost campaign
+// the next one can find the wreck, too (src/last-ark.ts).
 //
 // Pure TypeScript but for StartsStore, so the tests run it in Node.
 
 import type { Campaign } from './campaign.ts';
+import { keep } from './storage.ts';
 import type { CampaignConfig, CampaignFeat, CampaignStart } from './types.ts';
 
 /** The id of the start that is open to everybody, `start` in the config. */
@@ -73,6 +75,6 @@ export class StartsStore {
 
   save(record: StartsRecord): void {
     const text = JSON.stringify(record);
-    try { localStorage.setItem(KEY, text); this.unsaved = null; } catch { this.unsaved = text; }
+    this.unsaved = keep(KEY, text) ? null : text;
   }
 }

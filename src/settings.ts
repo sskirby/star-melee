@@ -5,13 +5,13 @@
 import { loadSettings, saveSettings } from './choices.ts';
 import type { KeyLayout, Letters, OwnKeys } from './key-layouts.ts';
 
-export type Detail = 'auto' | 'high' | 'low';
-export const DETAILS: readonly Detail[] = ['auto', 'high', 'low'];
+export type Detail = 'auto' | 'high' | 'low' | 'battery';
+export const DETAILS: readonly Detail[] = ['auto', 'high', 'low', 'battery'];
 
 export interface Settings {
   /** Explosions shake the camera. */
   cameraShake: boolean;
-  /** How finely to draw: game.json render.quality.high or .low, or whichever suits the device. */
+  /** How finely to draw: game.json render.quality.high or .low, or whichever suits the device. 'battery': low, with fewer frames a second and fewer pixels (render.batterySaver). */
   detail: Detail;
   /** Show the frames drawn a second. */
   frameRate: boolean;
@@ -81,8 +81,11 @@ export function rereadSettings(): void {
   now = worked();
 }
 
+/** Draw fewer frames a second, and fewer pixels, for a battery's sake? */
+export const savingBattery = (): boolean => settings().detail === 'battery';
+
 /** Draw as for a phone or tablet, whose GPUs are much slower? */
 export function lowDetail(): boolean {
   const { detail } = settings();
-  return detail === 'auto' ? window.matchMedia('(pointer: coarse)').matches : detail === 'low';
+  return detail === 'auto' ? window.matchMedia('(pointer: coarse)').matches : detail !== 'high';
 }

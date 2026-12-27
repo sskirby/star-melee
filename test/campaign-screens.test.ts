@@ -634,6 +634,18 @@ test('a signature says whose it is, and is offered to no other blueprint', async
   assert.match(p.text('fleet'), /Proximity fuses/);
 });
 
+test('why a great ship can\'t have a graft is told by the battery that it has in the campaign', async () => {
+  const p = await openGame({ tweaks: { 'config/ships/nova_ascendant.json': { secondary: { energyCost: 46 } } } }); // (a Dawnstar's holds 40, and 52 in the campaign)
+  p.game.setMode('campaign');
+  p.game.campaign.startNew(3);
+  const c = p.game.campaign.run!;
+  c.state.blueprints.push('dawnstar_battleship');
+  c.state.improved = { dawnstar_battleship: ['signature:dawnstar_battleship'] };
+  c.state.offers = [['graft:nova_ascendant', 'engine']];
+  p.game.campaign.showImprovements('graft:nova_ascendant');
+  p.assertSays('improve-ships', 'Dawnstar Battleship', 'Its Fast capacitors needs its own special');
+});
+
 test('a graft says whose special it is, what it takes the place of, and why a blueprint can\'t have it', async () => {
   const { p, c } = await campaign();
   c.state.blueprints.push('nova_ascendant', 'talon_interceptor');
@@ -1201,11 +1213,39 @@ test('ships that the ark runs into are shown on the map first, and fought from t
   assert.equal(p.game.state, 'playing');
 });
 
+/** The panel shows a planet in the middle of the map with three guards, of whom two fight at a time. */
+async function atGarrison(): Promise<BareGame> {
+  const { p, c } = await campaign(), planet = arkAt(p, c, 'planet');
+  Object.assign(planet, { col: 6, guards: planet.guards.map(() => ['iron_swarm', 'chrome_raider', 'mire_leech']) });
+  Object.assign(c.rules, { enemyWing: { two: 0.5, three: 0.85 } });
+  c.state.places = [planet];
+  c.state.ark = { row: planet.row, col: 5 };
+  p.game.campaign.pointAt(planet);
+  return p;
+}
+
+/** The ships in the panel, as [their ids, whether they are dimmed]. */
+const shipsShown = (p: BareGame): [string, boolean][] => [...p.html('id="hex-info"').matchAll(/<li data-tip-ship="(\w+)"[^>]*class="([^"]*)"/g)].map(([, id, look]) => [id, look.split(' ').includes('opacity-60')]);
+
+test('the panel says how many ships fight at once', async () => {
+  const p = await atGarrison();
+  assert.equal(p.text('at-once'), 'Two of three fight at a time, against three of yours');
+});
+
+test('the ships that wait are dimmed, after those that fight', async () => {
+  assert.deepEqual(shipsShown(await atGarrison()), [['iron_swarm', false], ['chrome_raider', false], ['mire_leech', true]]);
+});
+
+test('a screen reader hears how many fight at a time', async () => {
+  const p = await atGarrison();
+  p.assertSays('announcer', 'Mire Leech. Two of three fight at a time, against three of yours.');
+});
+
 test('the flagship has no stat card, which would be of an ordinary ship of its kind', async () => {
   const { p, c } = await campaign();
   p.game.campaign.pointAt(c.state.flagship);
   const [, ships] = p.html('id="hex-info"').split('Ships there');
-  assert.equal([...ships.matchAll(/<li/g)].length, 1 + c.state.escorts.length);
+  assert.equal([...ships.matchAll(/<li[^>]* title=/g)].length, 1 + c.state.escorts.length);
   assert.equal([...ships.matchAll(/data-tip-ship/g)].length, c.state.escorts.length);
 });
 
@@ -1534,13 +1574,13 @@ test('a beast\'s nest: one beast for two things to fight it for, and its strengt
   c.uncover(nest);
   p.game.campaign.pointAt(nest);
   assert.deepEqual([guardsOf(c, nest), factOf(c, nest)!.text], [['hive_kraken'], '1 ship']);
-  assert.match(p.text('hex-info'), /Its crew ?2 times as many as usual/);
+  assert.match(p.text('hex-info'), /Its crew ?1\.2 times as many as usual/);
   assert.doesNotMatch(p.text('hex-info'), /metal|blueprint/);
   arkAt(p, c, 'nest');
   assert.match(p.text('hex-info'), /Fight it for the wrecks ?50 metal, 1 ship to beat ?Fight it for an egg ?1 blueprint, 1 ship to beat/);
   p.game.campaign.onMap((x) => x.act(1));
   const beast = p.game.world!.ships.findIndex((s) => s.cfg.id === 'hive_kraken');
-  assert.equal(p.game.world!.ships[beast].crew, 2 * p.game.shipById('hive_kraken')!.crew);
+  assert.equal(p.game.world!.ships[beast].crew, Math.round(1.2 * c.builtOf('hive_kraken').crew));
   p.game.startsIn = 0;
   lose(p, beast);
   assert.match(p.text('battle-news'), /You can now build the Hive Kraken\./);

@@ -4,6 +4,7 @@
 //   GET  /runs/daily      what everyone flies today, and the best run of each player who has. ?day=20811 for one of the days before
 //   GET  /runs/health     whether runs get through and old ones are deleted, in numbers (Health below), for whoever looks after the game
 //   POST /runs            a finished run ({ name, secret, ...SentRun }), which nobody sees until its replay came to the same points
+//   POST /runs/rename     { secret, name, sameDay }: another name for the run that was sent with this, once Claude has judged it ({ renamed: whether it is on the list })
 //   POST /runs/delete     { secrets }: erases the runs that were sent with these, and says which those were ({ deleted: ids })
 //
 // Cloudflare refuses a Worker that exports anything but its default (types are fine).
@@ -14,10 +15,10 @@
 import { asSentRun, hashOf, isSecret, LISTED, MAX_DELETED, MAX_KEYS_LENGTH, MARK_LENGTH, SEASON, type Refusal, type ShownRun } from '../src/sent-run.ts';
 import { dayAt, endOf, firstKept, type DayRun } from '../src/day.ts';
 import { drawOpponents } from '../src/opponents.ts';
+import { nameToShow } from '../src/rude-names.ts';
 import { isKeyLog } from '../src/run-keys.ts';
 import { makeRng } from '../src/util.ts';
 import { ERASE } from './erase.ts';
-import { nameToShow } from './names.ts';
 import { report } from './report.ts';
 import { FIGHTS, SHIPS } from './roster.ts';
 import { senderOf } from './sender.ts';
@@ -35,7 +36,7 @@ export interface Env {
   DB: Database;
   /** Counts what each address sent in the last minute (wrangler.json). */
   SENDING: { limit(by: { key: string }): Promise<{ success: boolean }> };
-  /** The same for who asks to delete runs, so that someone who just sent two can delete them at once. */
+  /** The same for who asks to delete or rename runs, so that someone who just sent two can delete them at once. */
   DELETING: Env['SENDING'];
   /** A token of GitHub's that may start the repository's workflows. Without one, runs wait for GitHub's own timer, which can be hours late. */
   GITHUB_TOKEN?: string;
@@ -71,9 +72,9 @@ async function known(env: Env, key: string, ask: () => Promise<ShownRun[]>): Pro
 const list = async (env: Env, season: number): Promise<Response> => answer(200, { runs: await known(env, `season ${season}`, () => best(env, season)) }, 'public, max-age=60');
 
 /** The columns of a list. */
-const SHOWN = `id, name, ship, points, won, of, upgrades, repairs, sent_at AS at, balance, substr(secret_hash, 1, ${MARK_LENGTH}) AS mark`;
-type ShownRow = Omit<ShownRun, 'upgrades'> & { upgrades: string };
-const asShown = (r: ShownRow): ShownRun => ({ ...r, upgrades: JSON.parse(r.upgrades) as string[] });
+const SHOWN = `id, name, ship, points, won, of, upgrades, repairs, sent_at AS at, balance, substr(secret_hash, 1, ${MARK_LENGTH}) AS mark, stand_in AS standIn, wanted IS NOT NULL AS renaming`;
+type ShownRow = Omit<ShownRun, 'upgrades' | 'standIn' | 'renaming'> & { upgrades: string; standIn: number; renaming: number };
+const asShown = ({ standIn, renaming, ...r }: ShownRow): ShownRun => ({ ...r, upgrades: JSON.parse(r.upgrades) as string[], ...(standIn && { standIn: true as const }), ...(renaming && { renaming: true as const }) });
 
 async function best(env: Env, season: number): Promise<ShownRun[]> {
   const shown = `FROM runs WHERE status = 'shown' AND season = ? AND day IS NULL`;
@@ -233,6 +234,9 @@ async function startCheck({ GITHUB_TOKEN }: Env, time: boolean): Promise<void> {
 const waiting = async (env: Env, now: number) => (await env.DB.prepare(`SELECT COUNT(*) AS n, COUNT(CASE WHEN retry_at <= ?1 THEN 1 END) AS ready, MIN(CASE WHEN taken = 0 AND retry_at <= ?1 THEN id END) AS first FROM runs WHERE status = 'unchecked'`)
   .bind(now).first<{ n: number; ready: number; first: number | null }>())!;
 
+/** How many runs on the list have a name that Claude is to judge now: a new one from their player, or one that got no answer. */
+const unjudged = async (env: Env, now: number): Promise<number> => (await env.DB.prepare(`SELECT COUNT(*) AS n FROM runs WHERE status = 'shown' AND judged = 0 AND name_retry_at <= ?`).bind(now).first<{ n: number }>())!.n;
+
 const senderIn = (request: Request) => ({ key: senderOf(request.headers.get('cf-connecting-ip') ?? '') });
 
 async function take(request: Request, env: Env, context: Context): Promise<Response> {
@@ -259,7 +263,7 @@ async function take(request: Request, env: Env, context: Context): Promise<Respo
   ).bind(name, run.release, run.ship, run.seed, picks, run.keys, run.points, Date.now(), hash, day, fingerprint).first<{ id: number }>();
   if (!stored) {
     const before = await env.DB.prepare(
-      `SELECT status IN ('unchecked', 'shown') AND seed = ?1 AND name = ?3 AND release = ?4 AND picks = ?5 AND keys = ?6 AND points = ?7 AND day IS ?9 AS same, secret_hash = ?8 AS theirs FROM runs WHERE (seed = ?1 AND ship = ?2) OR (day = ?9 AND fingerprint = ?10) ORDER BY seed = ?1 DESC`,
+      `SELECT status IN ('unchecked', 'shown') AND seed = ?1 AND (name = ?3 OR refused = ?3) AND release = ?4 AND picks = ?5 AND keys = ?6 AND points = ?7 AND day IS ?9 AS same, secret_hash = ?8 AS theirs FROM runs WHERE (seed = ?1 AND ship = ?2) OR (day = ?9 AND fingerprint = ?10) ORDER BY seed = ?1 DESC`,
     ).bind(run.seed, run.ship, name, run.release, picks, run.keys, run.points, hash, day, fingerprint).first<{ same: number; theirs: number | null }>();
     if (!before) return refuse(503, 'full');
     // The answer to the first time may have got lost, so the same run once more gets the same answer.
@@ -269,6 +273,28 @@ async function take(request: Request, env: Env, context: Context): Promise<Respo
   // (Only the first in line asks, so a flood of runs asks once. The timer below sees to any that its check doesn't take.)
   if ((await waiting(env, Date.now())).first === stored.id) context.waitUntil(startCheck(env, false));
   return answer(202, { taken: true, deletable: !!hash });
+}
+
+/**
+ * Take another name for the run that was sent with this secret, but not one that was found rude on it. Claude judges it before anyone sees it.
+ * `sameDay`: the secrets of other runs of that day from the same browser. Those with the same name get the new one too, or the day's list would have the player twice.
+ */
+async function rename(request: Request, env: Env, context: Context): Promise<Response> {
+  if (!(await env.DELETING.limit(senderIn(request))).success) return refuse(429, 'too-often');
+  const { secret, name: typed, sameDay = [] } = (await jsonOf(request) ?? {}) as { secret?: unknown; name?: unknown; sameDay?: unknown }, name = nameToShow(typed);
+  if (!isSecret(secret) || !Array.isArray(sameDay) || sameDay.length > MAX_DELETED || !sameDay.every(isSecret)) return answer(400, { error: 'secret' });
+  if (!name) return refuse(400, 'name');
+  const hash = await hashOf(secret);
+  const run = await env.DB.prepare(`SELECT name, day, lower(refused) IS lower(?) AS rude FROM runs WHERE status = 'shown' AND secret_hash = ?`).bind(name, hash).first<{ name: string; day: number | null; rude: number }>();
+  if (!run) return answer(200, { renamed: false });
+  if (run.rude) return refuse(400, 'name');
+  const others = await unjudged(env, Date.now());
+  await env.DB.prepare(`UPDATE runs SET wanted = ?1, judged = 0, name_retry_at = 0 WHERE lower(refused) IS NOT lower(?1) AND ((status = 'shown' AND secret_hash = ?2) OR (status IN ('shown', 'unchecked') AND day = ?3 AND lower(name) = lower(?5) AND secret_hash IN (SELECT value FROM json_each(?4))))`)
+    .bind(name, hash, run.day, JSON.stringify(await Promise.all(sameDay.map(hashOf))), run.name).all();
+  lists.delete(env.DB);
+  // (As for new runs: only the first in line asks, and the timer sees to the rest.)
+  if (!others) context.waitUntil(startCheck(env, false));
+  return answer(200, { renamed: true });
 }
 
 /** Erase the runs that were sent with these secrets, whatever came of them. Those that no run has don't matter. */
@@ -286,6 +312,7 @@ export default {
   async fetch(request: Request, env: Env, context: Context): Promise<Response> {
     const url = new URL(request.url);
     if (url.pathname === '/runs/delete') return request.method === 'POST' ? erase(request, env) : answer(405, { error: 'method' });
+    if (url.pathname === '/runs/rename') return request.method === 'POST' ? rename(request, env, context) : answer(405, { error: 'method' });
     if (url.pathname === '/runs/daily') return request.method === 'GET' ? daily(env, url.searchParams.get('day')) : answer(405, { error: 'method' });
     if (url.pathname === '/runs/health') return request.method === 'GET' ? answer(200, await healthOf(env)) : answer(405, { error: 'method' });
     if (url.pathname !== '/runs') return answer(404, { error: 'not-found' });
@@ -298,7 +325,7 @@ export default {
     return answer(405, { error: 'method' });
   },
   /**
-   * Every five minutes (wrangler.json): runs still waiting had their check fail to start, or came too late for the last one.
+   * Every five minutes (wrangler.json): runs still waiting, or names not judged yet, had their check fail to start, or came too late for the last one.
    * If the last check failed, the next is started on the hour. The runs of days that are no longer kept go then too, and
    * once a day the runs that no list has. Then it counts how things stand, for `GET /runs/health`.
    */
@@ -311,7 +338,7 @@ export default {
         if (onTheHour) await report('timer-failed', `The leaderboard's timer could not ${what}`, { problem: String(e) });
       }
     };
-    await attempt('start the check', async () => { if ((await waiting(env, scheduledTime)).ready) await startCheck(env, onTheHour); });
+    await attempt('start the check', async () => { if ((await waiting(env, scheduledTime)).ready || await unjudged(env, scheduledTime)) await startCheck(env, onTheHour); });
     if (!onTheHour) return;
     await attempt('delete old days', async () => { for (const table of ['runs', 'days']) await env.DB.prepare(`DELETE FROM ${table} WHERE day < ?`).bind(firstKept(dayAt(scheduledTime))).all(); });
     if (scheduledTime % DAY_MS < TICK_MS) await attempt('delete runs that are on no list', () => tidy(env, scheduledTime)); // (once a day, as it reads every run)
