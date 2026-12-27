@@ -15,8 +15,8 @@ import { askAll } from './ask.ts';
 import { allNames, EITHER_WAY, GROUPS } from './names.ts';
 import { either, report, type Verdicts } from './score.ts';
 
-/** A small model and a large one. */
-const MODELS = ['claude-haiku-5-5', 'claude-opus-5-6'];
+/** A small model, a middle one and a large one. */
+const MODELS = ['claude-haiku-5-5', 'claude-sonnet-5-6', 'claude-opus-5-6'];
 
 const args = process.argv.slice(2), wordsOnly = args.length === 1 && args[0] === '--words';
 if (!wordsOnly && args.some((arg) => arg.startsWith('-'))) {
