@@ -120,7 +120,7 @@ export function loadSettings(): Partial<Settings> {
   try { saved = JSON.parse(read(SETTINGS_KEY) ?? 'null'); } catch { saved = null; }
   const shake = read(SHAKE_KEY), out: Partial<Settings> = shake === 'on' || shake === 'off' ? { cameraShake: shake === 'on' } : {};
   for (const key of ['cameraShake', 'frameRate', 'shipGauges', 'gravityRings', 'wayOut', 'roasts'] as const) if (typeof saved?.[key] === 'boolean') out[key] = saved[key];
-  if (['auto', 'high', 'low'].includes(saved?.detail)) out.detail = saved.detail;
+  if (['auto', 'high', 'low', 'battery'].includes(saved?.detail)) out.detail = saved.detail;
   if (isLetters(saved?.letters)) out.letters = saved.letters;
   const own = checkKeys(saved?.customKeys);
   if (own) out.customKeys = own;

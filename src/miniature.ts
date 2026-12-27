@@ -8,6 +8,7 @@
 
 import * as THREE from 'three';
 import { radians, times, turnIn } from './angles.ts';
+import { EARLY } from './draw-pace.ts';
 import { Renderer } from './render.ts';
 import { World } from './sim.ts';
 import type { Config, FittedShip, GameConfig } from './types.ts';
@@ -145,7 +146,7 @@ export class Miniature extends Renderer {
   /** `dt` seconds have passed: draw the next picture, if it is time for one and it is in sight. Call it before the game draws its frame, which covers what this leaves on the big canvas. */
   show(dt: number): void {
     this.due += dt;
-    if (this.due < 1 / FPS - 1e-3) return;
+    if (this.due < (1 - EARLY) / FPS) return;
     const passed = this.lessMotion.matches ? 0 : Math.min(this.due, 0.1);
     this.due = 0;
     const { top, bottom } = this.picture.getBoundingClientRect();
