@@ -533,9 +533,9 @@ export class AIPilot {
       const toAsteroid = angleOf(dx, dy), ahead = within(normAngle(toAsteroid - s.angle), ASTEROID_SHOT_ANGLE);
       if (a.kind === 'mine') {
         // Shoot it from outside its blast if there is time. Otherwise go round it, on the side that we would pass it on already.
-        // (A beam that aims itself reaches it only from its range, and goes for shots, drones and ships in range first, even a shielded one.)
+        // (A beam that aims itself reaches it only from its range, and goes for shots, drones and ships in range first, even a shielded one, and for a nearer mine.)
         const gun = s.cfg.primary, laser = gun?.type === 'beam' && gun.autoAim ? gun : null;
-        const reaches = !laser || hypot(dx, dy) - a.r <= laser.range, busy = !!laser && reaches && w.autoTargets(s, laser)[0]?.kind !== 'mine';
+        const reaches = !laser || hypot(dx, dy) - a.r <= laser.range, first = laser && w.autoTargets(s, laser).find((other) => other.kind !== 'asteroid'), busy = !!first && first !== a;
         const shoot = shootsAhead(gun) && s.energy >= gun.energyCost && hypot(dx, dy) > a.spec.blast + s.r && t > MINE_SHOOT_TIME && !busy;
         steer.heading = shoot ? toAsteroid : turned(toAsteroid, dx * rvy - dy * rvx > 0 ? times(QUARTER_TURN, -1) : QUARTER_TURN);
         steer.thrust = !shoot;

@@ -224,11 +224,12 @@ test('a computer pilot with lasers that aim themselves waits until they reach a 
   assert.deepEqual([fires(range + m.r + 5), fires(range + m.r - 5)], [false, true]);
 });
 
-/** A Nova Ascendant, whose lasers aim themselves, flies at a mine that they reach, with a shielded enemy this far to one side of it. Returns what its pilot does. */
-function novaAtMine(enemyAt: number) {
-  const w = field(1, { a: byId('nova_ascendant') }), [m] = w.mines, [me, foe] = w.ships;
-  w.arena.place(me, m.x - 250, m.y);
+/** A Nova Ascendant, whose lasers aim themselves, flies at a mine this far away, with a shielded enemy this far to one side of it, and maybe another mine to the other side. Returns what its pilot does about the mine ahead. */
+function novaAtMine({ mineAt = 250, enemyAt = 1000, otherMineAt = 0 }) {
+  const w = field(otherMineAt ? 2 : 1, { a: byId('nova_ascendant') }), [m, other] = w.mines, [me, foe] = w.ships;
+  w.arena.place(me, m.x - mineAt, m.y);
   w.arena.place(foe, me.x, me.y - enemyAt);
+  if (other) w.arena.place(other, me.x, me.y + otherMineAt);
   Object.assign(me, { vx: 150, vy: 0, angle: radians(0) });
   foe.shield = 5;
   const steer = { heading: null, thrust: false } as Parameters<AIPilot['avoidAsteroids']>[1];
@@ -236,13 +237,22 @@ function novaAtMine(enemyAt: number) {
   return { fires, thrust: steer.thrust };
 }
 
-test('a computer pilot whose lasers would go for a ship in range flies round a mine', () => {
-  assert.deepEqual(novaAtMine(200), { fires: false, thrust: true });
-});
+for (const [what, about, does] of [
+  ['would go for a ship in range flies round a mine', { enemyAt: 200 }, { fires: false, thrust: true }],
+  ['would go for a ship in range flies round a mine that they don\'t reach yet', { mineAt: 400, enemyAt: 200 }, { fires: false, thrust: true }],
+  ['would go for another mine flies round the one ahead', { otherMineAt: 140 }, { fires: false, thrust: true }],
+  ['reach only the mine shoots it', {}, { fires: true, thrust: false }],
+] as const) {
+  test(`a computer pilot whose lasers ${what}`, () => { assert.deepEqual(novaAtMine(about), does); });
+}
 
-test('a computer pilot whose lasers reach only the mine shoots it', () => {
-  assert.deepEqual(novaAtMine(1000), { fires: true, thrust: false });
-});
+for (const [what, away, fires] of [['leaves a mine alone that would catch it in its blast', -5, false], ['shoots a mine whose blast doesn\'t reach it', 5, true]] as const) {
+  test(`a computer pilot whose lasers aim themselves ${what}`, () => {
+    const w = field(1, { a: byId('nova_ascendant') }), [m] = w.mines, [me] = w.ships;
+    w.arena.place(me, m.x - (spec.blast + me.r + away), m.y);
+    assert.equal(new AIPilot(w, me, 'hard').think().primary, fires);
+  });
+}
 
 test('a computer pilot flies round a mine, not only past it', () => {
   const w = field(1, { change: { trigger: 70 as MineConfig['trigger'] } }), [m] = w.mines, [me, foe] = w.ships, pilot = new AIPilot(w, me, 'hard');

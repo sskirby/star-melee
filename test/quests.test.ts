@@ -1410,6 +1410,15 @@ test('of ships of one kind the last is lent', () => {
   assert.deepEqual([crews(c), q.lent!.crew], [[5], 2]);
 });
 
+test('a smuggler who calls already is gone once you can build every ship', () => {
+  const c = start(), call = callOf(c);
+  call.quest = { id: 'smugglers-run' };
+  c.state.ark = { row: call.row, col: call.col - 1 };
+  c.state.blueprints = ships.map((s) => s.id);
+  c.move(call);
+  assert.notEqual(call.quest?.id, 'smugglers-run');
+});
+
 test('what somebody calls for is another quest once the player has done without it', () => {
   const hear = (quest: Call, change: (c: Campaign) => void) => {
     const c = start(), call = callOf(c);
