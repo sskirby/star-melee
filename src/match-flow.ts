@@ -874,7 +874,7 @@ export abstract class MatchFlow {
   }
 
   setOverlay(name: Overlay): void {
-    if (name !== 'menu' || this.overlay !== 'menu') this.sidePage = null; // (the host's new tweaks, or the other player leaving, close it under no one who reads it)
+    if (name !== 'menu' || this.overlay !== 'menu' || (this.pickingArena && isAgainstComputer(this.mode))) this.sidePage = null; // (the host's new tweaks, or the other player leaving, close it under no one who reads it)
     this.overlay = name;
     this.render();
   }

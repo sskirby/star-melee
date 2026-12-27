@@ -1900,3 +1900,14 @@ test('of the other\'s custom hazards a player takes over only those they changed
   game.leaveOnline();
   assert.deepEqual(game.arena, { hazards: { ...NORMAL_CUSTOM, platforms: 'one' }, rule: null });
 });
+
+test('the Arena panel closes when the host leaves and this player\'s own mode has none', async () => {
+  const p = await openGame(), { game } = p;
+  game.setMode('gauntlet');
+  const r = await meet(await browser(), game);
+  assert.equal(game.mode, 'duel');
+  game.openSidePage('arena');
+  r.host.leaveOnline();
+  r.settle();
+  assert.deepEqual([game.online, game.mode, p.shows('arena')], [null, 'gauntlet', false]);
+});

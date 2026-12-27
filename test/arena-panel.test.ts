@@ -61,7 +61,7 @@ test('with a planet picked, the row for flares is off and those for mines and pl
 });
 
 test('the map shows what is picked', async () => {
-  const p = await custom(), on = (part: string) => p.all(`class="${part}"`).length;
+  const p = await custom(), on = (part: string) => p.all(`class="${part} `).length;
   p.game.setArena({ hazards: { ...NORMAL_CUSTOM, centre: 'planet', minefield: 'on', platforms: 'two', powerUps: 'many' } });
   assert.deepEqual(['mines', 'platform', 'drop', 'flare', 'jets'].map(on), [1, 2, 3, 0, 0]);
   p.game.setArena({ hazards: { ...NORMAL_CUSTOM, centre: 'star', platforms: 'two', powerUps: 'off' } });
