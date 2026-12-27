@@ -2,6 +2,7 @@
 // only has to specify what it changes. Works in the browser (fetch) and in Node (fs).
 
 import { speaksOfShip } from './quests.ts';
+import { wreckOf } from './last-ark.ts';
 import { captainsOption } from './rival.ts';
 import { isTrial } from './vault.ts';
 import { startsOf } from './campaign-starts.ts';
@@ -243,6 +244,15 @@ function contradictions({ game, net, teams, gauntlet, campaign, ships }: Config)
     if (guards?.ambush && (guards.convoy || guards.holdOut || guards.tug)) problems.push({ where: `config/campaign.json: places[${i}].options[${k}].guards.ambush`, message: `does nothing with ${guards.convoy ? 'a convoy' : guards.holdOut ? 'holdOut' : 'tug'}: a battle has one twist at a time`, harmless: true });
     if (guards?.same && !p.options[k - 1]?.guards) problems.push({ where: `config/campaign.json: places[${i}].options[${k}].guards.same`, message: 'does nothing, as there is no option with guards before it', harmless: true });
   }));
+  campaign.places.forEach((p, i) => {
+    const say = (field: string, message: string) => problems.push({ where: `config/campaign.json: places[${i}].${field}`, message, harmless: true });
+    if (p.insteadOf !== undefined) {
+      if (campaign.places.findIndex((o) => o.insteadOf !== undefined) < i) say('insteadOf', 'does nothing, as another place has it already');
+      else if (!wreckOf(campaign)) say('insteadOf', `is "${p.insteadOf}", which is not a place that every map has and that is no homeworld, so this one never comes`);
+      if (p.count) say('count', 'does nothing beside insteadOf, as there is one wreck at most');
+    }
+    p.options.forEach((o, k) => { if (o.left && p.insteadOf === undefined) say(`options[${k}].left`, 'does nothing at a place without insteadOf, so the option is never there'); });
+  });
   campaign.terrain.forEach((t, i) => {
     if (t.drifts && isSolid(t)) problems.push({ where: `config/campaign.json: terrain[${i}].drifts`, message: 'does nothing with blocks or leads: only what the ark can be in drifts', harmless: true });
   });

@@ -120,7 +120,7 @@ function campaignNews(g: Game): string {
 
 const unlockedText = ({ campaign: { unlockedNow } }: Game): string => (unlockedNow.length ? `You unlocked ${unlockedNow.length > 1 ? 'new starts' : 'a new start'} for your next campaigns: ${listed(unlockedNow.map((s) => s.name))}.` : '');
 const news = (g: Game): string => [g.campaign.news && outcomeText(g.campaign.news, (id) => g.shipById(id), g.config.campaign.quests.list),
-  unlockedText(g)].filter(Boolean).join(' ');
+  g.campaign.leaves && 'What is left of your ark will be on your next map. Look for the wreck.', unlockedText(g)].filter(Boolean).join(' ');
 
 type List = NonNullable<Game['campaign']['list']> | 'improvements' | 'probe';
 /** The buttons of the map's panel that open its lists. */

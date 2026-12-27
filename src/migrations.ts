@@ -524,6 +524,10 @@ export const MIGRATIONS: Migration[] = [
         : isObj(p) && p.id === 'nest' && Array.isArray(p.names) ? { ...p, names: p.names.map((name) => (name === 'The Brood' ? 'The Clutch' : name)) } : p)))),
   },
   {
+    note: 'the campaign has the wreck of your last ark, after one that you lost',
+    run: (m) => m.transform('config/campaign.json', 'places', (places) => (!Array.isArray(places) || places.some((p) => isObj(p) && p.id === LAST_ARK.id) || !places.some((p) => isObj(p) && p.id === LAST_ARK.insteadOf) ? places : [...places, LAST_ARK])),
+  },
+  {
     note: 'great ships are stronger in the campaign, so the beast of its nest has less extra crew',
     run: (m) => m.transform('config/campaign.json', 'places', (places) => (!Array.isArray(places) ? places : places.map((p) => {
       if (!isObj(p) || p.id !== 'nest' || !Array.isArray(p.options)) return p;
@@ -921,6 +925,25 @@ const COLD_START: Json = {
   ],
   gives: { metal: 60 },
   failed: 'The ship never got to jump.',
+};
+
+/** For migration 47: the wreck of the last ark, as it came. */
+const LAST_ARK: { [key: string]: Json } = {
+  id: 'last-ark',
+  look: 'lastArk',
+  names: ['Your last ark'],
+  count: 0,
+  where: [0, 0.9],
+  insteadOf: 'wrecks',
+  fromAfar: 'The wreck of an ark, with your own markings on it. Somebody else has found it too.',
+  description: 'The ark that you lost. Drive the scavengers off, and save one thing before it breaks up.',
+  options: [
+    { name: 'Wake the ace', guards: { ships: [1, 2], score: [15, 22], from: ['scrap_krusha', 'ravager_hulk', 'chrome_raider', 'torch_corvette'], skill: 'normal', hazards: 'low' }, left: 'ace' },
+    { name: 'Save the plans', guards: { same: true, ships: [1, 2], score: [15, 22], skill: 'normal', hazards: 'low' }, left: 'blueprint' },
+    { name: 'Take out the rare part', guards: { same: true, ships: [1, 2], score: [15, 22], skill: 'normal', hazards: 'low' }, left: 'part' },
+    { name: 'Strip it for metal', guards: { same: true, ships: [1, 2], score: [15, 22], skill: 'normal', hazards: 'low' }, left: 'scrap', gives: { metal: 30 } },
+  ],
+  alarm: 0,
 };
 
 /** For migration 45: what was said of the rebels' world, and what is since. */
