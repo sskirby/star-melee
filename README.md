@@ -97,9 +97,9 @@ sticks to syntax that can simply be erased (no `enum` or `namespace`).
 | Player 1 | A / D | W | F | G |
 | Player 2 | J / L | I | ; | ' |
 
-Both players fly with the left hand and fire with the right. The Keys page has three other layouts: **Far apart** (player 1 flies with Q, 2 and E and fires with R and T; player 2 flies with `,`, L and `/` and fires with ↓ and →), **With number pad** (player 2 has the arrows, and 1 and 2 on the number pad)
+Both players fly with the left hand and fire with the right. The Keys page has three other layouts: **Far apart** (player 1 flies with Q, 2 and E and fires with R and T; player 2 flies with `,`, L and `/` and fires with ↓ and →; Change mode moves to Y, Watch replay to V, Call the ark to A and Retreat to B), **With number pad** (player 2 has the arrows, and 1 and 2 on the number pad)
 and **Custom**, for which you click a key and press another. It draws the keys on a keyboard, and they are remembered between visits. Keys keep their places on every
-keyboard and are named after what is printed on them: Chrome and Edge know that by themselves, and elsewhere you can pick AZERTY or QWERTZ. The arrows also move the highlight in the pause menu, among a lone player's upgrades in the gauntlet and on the campaign's map.
+keyboard and are named after what is printed on them: Chrome and Edge know that by themselves, and elsewhere you can pick AZERTY or QWERTZ. The arrows that no player uses also move the highlight in the pause menu, among a lone player's upgrades in the gauntlet and on the campaign's map.
 
 In the ship picker each player uses their own keys: thrust (W / I) or left moves up
 the list, down (S / K) or right moves down, and special switches between human and computer (and for player 2 in a duel, a target). In a melee, whose seats have buttons, it switches sides if there are two teams. Holding an up or down key repeats it, at your system's key-repeat delay and rate.

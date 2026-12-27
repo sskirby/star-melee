@@ -20,7 +20,7 @@ export const isKeyLayout = (v: unknown): v is KeyLayout => typeof v === 'string'
 export const GAME_KEYS = ['pause', 'mute', 'mode', 'replay', 'ark', 'retreat', 'settings'] as const;
 export type GameKey = (typeof GAME_KEYS)[number];
 
-/** What the other layouts have in place of config/controls.json's keys: those of the first two players, and the game's own that make way for them. */
+/** What the other layouts have in place of config/controls.json's keys: those of the first two players, and where the game's own go that make way for them. */
 const CHANGES: Readonly<Record<Exclude<KeyLayout, 'any' | 'custom'>, { players: readonly (PlayerKeys | null)[] } & { [use in GameKey]?: KeyCode }>> = {
   apart: {
     players: [
@@ -66,8 +66,11 @@ export function controlsFor({ keyLayout, customKeys }: Pick<Settings, 'keyLayout
     return { ...shipped, players, ...Object.fromEntries(game) };
   }
   if (keyLayout === 'any') return shipped;
-  const { players, ...game } = CHANGES[keyLayout];
-  return { ...shipped, ...game, players: shipped.players.map((keys, i) => players[i] ?? keys) };
+  const { players: theirs, ...moved } = CHANGES[keyLayout], players = shipped.players.map((keys, i) => theirs[i] ?? keys);
+  const flown = players.flatMap((keys) => Object.values(keys)), taken = [...flown, ...GAME_KEYS.map((use) => shipped[use])];
+  // (Only a key that a player now flies with moves, and not onto another: a mod may have given these uses keys of its own.)
+  const game = GAME_KEYS.flatMap((use) => (flown.includes(shipped[use]!) && moved[use] && !taken.includes(moved[use]) ? [[use, moved[use]]] : []));
+  return { ...shipped, players, ...Object.fromEntries(game) };
 }
 
 /** What is printed on the keys (src/key-letters.ts). `auto`: as the browser says (Chrome and Edge do), or else QWERTY. */

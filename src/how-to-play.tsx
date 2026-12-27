@@ -9,7 +9,7 @@ import { hasHazard, MINIATURE, type MiniatureHazard } from './miniature.ts';
 import { PowerUpIcon } from './power-up-ui.tsx';
 import { powerUpEffect } from './power-up-words.ts';
 import { SidePage } from './side-page.tsx';
-import { cx, playerColor, Section } from './ui-kit.tsx';
+import { cx, Key, playerColor, Section } from './ui-kit.tsx';
 import type { Game } from './main.ts';
 
 /** What the menu's Hazards switch does (src/hazard-level.ts). */
@@ -117,7 +117,7 @@ function KeysHelp({ g }: { g: Game }) {
         <tbody>
           {players.map((k, i) => (
             <tr key={i} className="font-bold" style={playerColor(colors[i])}>
-              <th className="text-(--pc)">Player {i + 1}</th><td>{keyLabel(k.left)} / {keyLabel(k.right)}</td><td>{keyLabel(k.thrust)}</td><td>{keyLabel(k.primary)}</td><td>{keyLabel(k.secondary)}</td>
+              <th className="text-(--pc)">Player {i + 1}</th><td><Key code={k.left} /> / <Key code={k.right} /></td><td>{keyLabel(k.thrust)}</td><td>{keyLabel(k.primary)}</td><td>{keyLabel(k.secondary)}</td>
             </tr>))}
         </tbody>
       </table>

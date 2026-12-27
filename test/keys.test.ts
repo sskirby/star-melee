@@ -3,7 +3,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { openGame, type BareGame } from './bare-game.ts';
 import { readJson } from './helpers.ts';
-import { checkKeys, GAME_KEYS } from '../src/key-layouts.ts';
+import { checkKeys, controlsFor } from '../src/key-layouts.ts';
 import { keyLabel } from '../src/key-letters.ts';
 import { saveSettings } from '../src/choices.ts';
 import { setSetting, settings } from '../src/settings.ts';
@@ -58,33 +58,76 @@ test('a layout counts at once, in the picker and in a fight, and the next visit 
   assert.deepEqual(keys(next), controls);
 });
 
-test('far apart, both hands of each player still have their places, and what they took from the game has other keys', async () => {
-  const p = await keysPage(), { game } = p;
-  game.pickKeyLayout('apart');
-  const { players, ...rest } = keys(p), flown = players.flatMap((k) => Object.values(k)), others = GAME_KEYS.map((use) => rest[use]);
-  assert.deepEqual(players[1], { thrust: 'KeyL', down: 'Period', left: 'Comma', right: 'Slash', primary: 'ArrowDown', secondary: 'ArrowRight' });
-  assert.ok(!others.includes(undefined));
-  assert.equal(new Set([...flown, ...others]).size, flown.length + others.length, 'no key has two uses');
-  assert.deepEqual([game.modeKey, game.replayKey], ['KeyY', 'KeyV']);
-  game.openSidePage(null);
+/** The game with the layout that keeps the players far apart, and no page up. */
+async function farApart(): Promise<BareGame> {
+  const p = await keysPage();
+  p.game.pickKeyLayout('apart');
+  p.game.openSidePage(null);
+  return p;
+}
+
+test('far apart, player 1 has the back left of the keyboard and player 2 the front right', async () => {
+  assert.deepEqual(keys(await farApart()).players, [
+    { thrust: 'Digit2', down: 'KeyW', left: 'KeyQ', right: 'KeyE', primary: 'KeyR', secondary: 'KeyT' },
+    { thrust: 'KeyL', down: 'Period', left: 'Comma', right: 'Slash', primary: 'ArrowDown', secondary: 'ArrowRight' },
+  ]);
+});
+
+test('far apart, the shortcuts whose keys the players took have others, and the rest stay', async () => {
+  const { pause, mute, mode, replay, ark, retreat, settings: settingsKey } = keys(await farApart());
+  assert.deepEqual({ pause, mute, mode, replay, ark, retreat, settingsKey }, { pause: 'Escape', mute: 'KeyM', mode: 'KeyY', replay: 'KeyV', ark: 'KeyA', retreat: 'KeyB', settingsKey: 'F10' });
+});
+
+test('far apart, both ships fly and fire at once', async () => {
+  const p = await farApart(), { game } = p;
   game.startMatch({ ships: ['red_marlin', 'iron_swarm'], humans: [true, true], seed: 1 });
   for (const code of ['Digit2', 'KeyQ', 'KeyR', 'KeyL', 'Slash', 'ArrowDown']) p.down(code);
   assert.deepEqual(game.keys.player(0), { thrust: true, left: true, right: false, primary: true, secondary: false });
   assert.deepEqual(game.keys.player(1), { thrust: true, left: false, right: true, primary: true, secondary: false });
 });
 
-test('far apart, player 2\'s fire keys do nothing on the pause screen, where the other arrows still move', async () => {
-  const p = await keysPage(), { game } = p;
-  game.pickKeyLayout('apart');
-  game.openSidePage(null);
-  game.startMatch({ seed: 1 });
+/** Far apart, with the game paused. */
+async function pausedApart(): Promise<BareGame> {
+  const p = await farApart();
+  p.game.startMatch({ seed: 1 });
   p.press('Escape');
+  return p;
+}
+
+test('far apart, the arrow that fires moves no highlight', async () => {
+  const p = await pausedApart();
   p.press('ArrowDown');
-  assert.equal(game.pauseChoice, 0);
+  assert.equal(p.game.pauseChoice, 0);
+});
+
+test('far apart, an arrow that nobody uses still moves the highlight', async () => {
+  const p = await pausedApart();
   p.press('Period');
-  assert.equal(game.pauseChoice, 1);
+  assert.equal(p.game.pauseChoice, 1);
   p.press('ArrowUp');
-  assert.equal(game.pauseChoice, 0);
+  assert.equal(p.game.pauseChoice, 0);
+});
+
+test('a layout moves no shortcut onto a key that a mod uses for something else', () => {
+  const { mute, mode } = controlsFor({ keyLayout: 'apart', customKeys: null }, { ...controls, mute: 'KeyY' });
+  assert.deepEqual([mute, mode], ['KeyY', controls.mode]);
+});
+
+test('a layout leaves a shortcut that a mod moved or took away as it is', () => {
+  const { mode: _, ...noMode } = controls, { mode, ark } = controlsFor({ keyLayout: 'apart', customKeys: null }, { ...noMode, ark: 'KeyZ' });
+  assert.deepEqual([mode, ark], [undefined, 'KeyZ']);
+});
+
+test('a layout leaves the keys of a mod\'s third player alone', () => {
+  const third = { thrust: 'F1', left: 'F2', right: 'F3', primary: 'F4', secondary: 'F6' };
+  assert.deepEqual(controlsFor({ keyLayout: 'apart', customKeys: null }, { ...controls, players: [one, two, third] }).players[2], third);
+});
+
+test('How to play puts a box around a key that is a sign, so that / is told from the line between two keys', async () => {
+  const p = await farApart();
+  p.game.openSidePage('howToPlay');
+  const table = p.html('id="how-to-play"');
+  for (const sign of [',', '/']) assert.ok(new RegExp(`<b class="[^"]*border[^"]*">${sign}</b>`).test(table), sign);
 });
 
 test('a key pressed while the page waits for one is the new key, and does nothing else', async () => {

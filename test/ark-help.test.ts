@@ -17,6 +17,7 @@ import { byId, calm, config, hold, run, weightless } from './arena.ts';
 import { openWell, spawnProjectile } from '../src/sim/projectiles.ts';
 import { openGame } from './bare-game.ts';
 import { ability, readJson, wellEquipped } from './helpers.ts';
+import type { ControlsConfig, PlayerKeys } from '../src/types.ts';
 
 const { campaign, ships } = await loadConfig(readJson), { help } = campaign;
 const A = byId('iron_swarm'), B = byId('chrome_raider'), C = byId('talon_interceptor');
@@ -452,20 +453,46 @@ test('the ark\'s key gives way to whoever else has it, and says so', async () =>
     assert.equal(p.game.campaign.arkKey, undefined);
     set(shipped);
   }
-  for (const other of [{ mute: 'Digit1' }, { ark: 'Digit1' }, { pause: 'Digit1' }]) {
-    set(other);
-    assert.deepEqual([p.game.campaign.helpKey(0), p.game.campaign.helpKey(1)], [undefined, 'Digit2']);
-    set(shipped);
-  }
 });
 
-test('4 to 6 pick what the ark does for a player who flies with one of 1 to 3', async () => {
-  const { p, world } = await flown(), { game } = p;
-  game.pickKeyLayout('apart');
+/** The keys for what the ark can do, in a battle with some keys changed. */
+async function helpKeysWith(change: (one: PlayerKeys, two: PlayerKeys) => Partial<ControlsConfig>): Promise<(string | undefined)[]> {
+  const { p } = await flown(), { controls } = p.game.config;
+  Object.assign(controls, change(controls.players[0], controls.players[1]));
+  return [0, 1, 2].map((i) => p.game.campaign.helpKey(i));
+}
+const NEXT_THREE = ['Digit4', 'Digit5', 'Digit6'];
+
+for (const use of ['mute', 'ark', 'pause', 'mode', 'retreat'] as const) {
+  test(`4 to 6 pick what the ark does if one of 1 to 3 is the key for ${use}`, async () => {
+    assert.deepEqual(await helpKeysWith(() => ({ [use]: 'Digit1' })), NEXT_THREE);
+  });
+}
+
+for (const key of ['Digit1', 'Digit2', 'Digit3']) {
+  test(`4 to 6 pick what the ark does if a player flies with ${key}`, async () => {
+    assert.deepEqual(await helpKeysWith((one, two) => ({ players: [{ ...one, primary: key }, two] })), NEXT_THREE);
+  });
+}
+
+test('what the ark does has whichever digits are free if no three together are', async () => {
+  const keys = await helpKeysWith((one, two) => ({ players: [{ ...one, primary: 'Digit1' }, { ...two, primary: 'Digit5' }], mute: 'Digit9' }));
+  assert.deepEqual(keys, ['Digit2', 'Digit3', 'Digit4']);
+});
+
+test('far apart, the buttons for the ark\'s help name the keys that pick them', async () => {
+  const { p } = await flown();
+  p.game.pickKeyLayout('apart');
   p.press('KeyA');
   assert.deepEqual(['btn-help-crate', 'btn-help-volley', 'btn-ark'].map((id) => p.text(id)), ['Repair crate (4)', 'Volley (5)', 'Not now (A)']);
+});
+
+test('far apart, 4 asks the ark for a crate and 2, which is thrust, for nothing', async () => {
+  const { p, world } = await flown();
+  p.game.pickKeyLayout('apart');
+  p.press('KeyA');
   p.press('Digit2');
-  assert.ok(p.shows('btn-help-crate'), 'that is thrust');
+  assert.ok(p.shows('btn-help-crate'));
   p.press('Digit4');
   assert.equal(world.powerUps.length, 1);
 });

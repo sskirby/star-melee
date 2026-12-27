@@ -62,6 +62,8 @@ const ON_USED: Readonly<Record<keyof PlayerKeys, string>> = { left: 'left', righ
 
 const UNIT = 44;
 const px = (n: number) => n * UNIT;
+/** A laptop's flat arrows, but for the one that goes up: there is no room on them for what they do, so it is below them. */
+const isLow = ([, , y, , h = 1]: DrawnKey): boolean => h < 1 && y > 4;
 
 /** The players' keys on a keyboard, in their colours. They light up while pressed. */
 function Board({ g }: GameProps) {
@@ -77,15 +79,16 @@ function Board({ g }: GameProps) {
   }, []);
   const { controls, game } = g.config, keys = boardFor(controls), width = Math.max(...keys.map(([, x, , w = 1]) => x + w));
   return (
-    <svg id="keyboard" viewBox={`-2 -2 ${px(width) + 4} ${px(5) + 4}`} role="img" aria-label="A keyboard with each player's keys" className={cx('block h-auto w-full shrink-0', g.online ? 'max-h-[max(120px,min(38vh,100vh-476px))]' : 'max-h-[max(150px,min(38vh,100vh-430px))]')}>
+    <svg id="keyboard" viewBox={`-2 -2 ${px(width) + 4} ${px(5) + (keys.some((key) => isLow(key) && slotOf(controls, key[0])?.player !== undefined) ? 16 : 4)}`} role="img" aria-label="A keyboard with each player's keys" className={cx('block h-auto w-full shrink-0', g.online ? 'max-h-[max(120px,min(38vh,100vh-476px))]' : 'max-h-[max(150px,min(38vh,100vh-430px))]')}>
       {keys.map(([code, x, y, w = 1, h = 1]) => {
         const slot = slotOf(controls, code), flown = slot?.player !== undefined, waits = !!slot && sameSlot(g.rebinding, slot), lit = waits || (flown && down.has(code));
-        const middle = px(x + w / 2), room = flown && h >= 1;
+        const middle = px(x + w / 2), room = flown && h >= 1, below = flown && isLow([code, x, y, w, h]);
         return (
           <g key={code} data-key={code} data-lit={lit || undefined} className={cx(flown && 'cursor-pointer')} style={flown ? playerColor(game.render.playerColors[slot.player!]) : undefined} onClick={flown ? () => g.askForKey(slot) : undefined}>
             <rect x={px(x) + 2} y={px(y) + 2} width={px(w) - 4} height={px(h) - 4} rx="6" className={lit ? 'fill-gold stroke-gold' : 'fill-btn stroke-line'} />
             {flown && !lit && <rect x={px(x) + 2} y={px(y) + 2} width={px(w) - 4} height={px(h) - 4} rx="6" className="fill-(--pc)/25 stroke-(--pc)" />}
             <text x={middle} y={px(y + h / 2) + (room ? 0 : 4)} textAnchor="middle" className={cx(lit ? 'fill-black' : 'fill-ink', flown ? 'text-md font-bold' : 'text-xs opacity-50')}>{onKey(code)}</text>
+            {below && <text x={middle} y={px(5) + 10} textAnchor="middle" fontSize="10" className="fill-ink">{ON_USED[slot.use as keyof PlayerKeys]}</text>}
             {room && <text x={middle} y={px(y + h / 2) + 13} textAnchor="middle" fontSize="10" className={lit ? 'fill-black' : 'fill-ink'}>{ON_USED[slot.use as keyof PlayerKeys]}</text>}
           </g>);
       })}
@@ -105,7 +108,7 @@ const USES = ['left', 'right', 'thrust', 'down', 'primary', 'secondary'] as cons
 const Choice = ({ label, hint, children }: { label: string; hint: string; children: ReactNode }) => (
   <div role="group" aria-label={label} className="flex flex-col items-start gap-y-1">
     <div><div className="text-sm font-semibold">{label}</div><div className="text-xs opacity-65">{hint}</div></div>
-    <div className="flex shrink-0 [--pc:var(--color-gold)] [&>button]:px-3 [&>button]:py-1 [&>button]:text-xs">{children}</div>
+    <div className="flex flex-wrap [--pc:var(--color-gold)] [&>button]:px-3 [&>button]:py-1 [&>button]:text-xs">{children}</div>
   </div>);
 
 export function KeysPage({ g, wait }: GameProps & { wait?: ReactNode }) {
