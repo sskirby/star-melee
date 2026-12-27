@@ -9,6 +9,8 @@ declare global {
   interface Window {
     /** Set by a test's script-injection payload if it ever runs, which it must not. */
     __pwned?: number;
+    /** Set by `doubleClicks`. */
+    doubleClickRule?: boolean;
     /** What a helper has to do to the game before its first frame (noReflections). */
     onGame?: (game: Window['kirbyMelee']) => void;
   }
@@ -30,7 +32,7 @@ export async function openGame(page: Page, { tweaks, site = '/', query = '', ref
     Object.defineProperty(window, 'kirbyMelee', {
       configurable: true,
       get: () => game,
-      set: (g: Window['kirbyMelee']) => { game = g; g.setManual(true); window.onGame?.(g); },
+      set: (g: Window['kirbyMelee']) => { game = g; g.setManual(true); g.everyClickCounts = !window.doubleClickRule; window.onGame?.(g); },
     });
   });
   if (tweaks) {
@@ -45,6 +47,12 @@ export async function openGame(page: Page, { tweaks, site = '/', query = '', ref
   await page.goto(`${site}${query}`, { referer });
   if (wait) await waitForGame(page, countdown);
 }
+
+/**
+ * Before `openGame`, in a test of double clicks: the page drops the second click of one that is not for what is there now
+ * (src/double-clicks.ts), as it does for players. Without this every click counts, as tests click faster than anyone could.
+ */
+export const doubleClicks = (page: Page): Promise<unknown> => page.addInitScript(() => { window.doubleClickRule = true; });
 
 /** Hold a button that takes more than a click (HoldButton) with the mouse, for as long as it needs. */
 export async function hold(page: Page, button: Locator): Promise<void> {

@@ -44,10 +44,10 @@ import type { ArenaRule, Config, Input, PlayerKeys, ShipConfig, TweakFiles } fro
 
 /**
  * What takes holding a button (HoldButton) or its key, as it can't be undone: build a ship (its id) in a campaign, leave a team battle or a gauntlet run, between its
- * duels, give up on a silent opponent, as the host of a match that stands still, delete this browser's runs from the leaderboard, give up a campaign for a new one, or end a
- * campaign's turn while the ark could still do something where it is.
+ * duels, give up on a silent opponent, as the host of a match that stands still, delete this browser's runs from the leaderboard, give up a campaign for a new one, end a
+ * campaign's turn while the ark could still do something, or drop all config tweaks.
  */
-export type HeldAction = 'leave' | 'stopWaiting' | 'deleteRuns' | 'newCampaign' | 'endTurn' | 'retreat' | `build ${string}`;
+export type HeldAction = 'leave' | 'stopWaiting' | 'deleteRuns' | 'newCampaign' | 'endTurn' | 'retreat' | 'resetTweaks' | `build ${string}`;
 
 /** 'stopped': an online fight that stands still for good, as the other side has gone. */
 export type GameState = 'menu' | 'playing' | 'paused' | 'between' | 'over' | 'stopped';

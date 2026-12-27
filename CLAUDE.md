@@ -346,6 +346,11 @@ next to the utilities (`ship-card`, `sel`, `lost`, `p0`...) are hooks for the
 tests and `updateHud`; keep them. The config editor keeps ordinary CSS in
 `styles.css`, since it builds its DOM from HTML strings.
 
+**Double clicks** need nothing on a button or screen, and no test of their own: `src/double-clicks.ts` drops the second click of one, on the whole page,
+unless what the first was on is still there. Only a button that stays but is then for something else (an ace's perk, for the next ace), **and does what can't be undone**, needs a
+`data-for` that says for what. A double click that is easily undone (✕ on a computer in a melee, "Lead") is no bug: don't fix, report or test it. What can't be undone and is easily pressed by mistake is a `HoldButton`.
+In browser tests every click counts, unless the test calls `doubleClicks(page)` before `openGame`.
+
 ## Supported screens
 
 - **Computers:** screens of 1024x768 and up, in a window of at least 1024x650 (the browser's own bars take the rest).
