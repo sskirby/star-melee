@@ -1,7 +1,16 @@
 {
   "map": { "width": 13, "height": 9, "spacing": 2, "rare": 3, "worlds": 2 },
   "ark": { "ship": "ragnarok_ark", "moves": 2, "sight": 2, "signals": 5, "docks": 6, "eachTurn": { "metal": 2, "crew": 4 } },
-  "start": { "metal": 25, "crew": 60, "ships": ["iron_swarm", "chrome_raider", "starwing_brawler"] },
+  "start": { "name": "Refugees", "description": "Three small ships that got away. Nobody expects much of you.", "metal": 25, "crew": 60, "ships": ["iron_swarm", "chrome_raider", "starwing_brawler"] },
+  "starts": [
+    { "id": "wing-leaders", "name": "Wing leaders", "description": "Two fighters that go into battle side by side from the first day. They hit hard, and don't last long.", "metal": 0, "crew": 50, "ships": ["talon_interceptor", "red_marlin"], "refits": ["bay-2"], "unlock": { "by": "bays", "count": 3, "text": "Buy the third launch bay" } },
+    { "id": "survey-ship", "name": "Survey ship", "description": "The ark sees further and goes further than any other. Its fleet has some catching up to do.", "metal": 0, "crew": 50, "ships": ["variable_kestrel", "iron_swarm"], "refits": ["drive", "sensors", "probe"], "unlock": { "by": "quests", "count": 1, "text": "Finish a quest" } },
+    { "id": "last-of-the-line", "name": "Last of the line", "description": "One great ship, and nobody to fly beside it. Lose it early, and there is no metal for another.", "metal": 0, "crew": 40, "ships": ["dawnstar_battleship"], "unlock": { "by": "wins", "count": 5, "text": "Win five battles with one ship" } },
+    { "id": "scrapyard", "name": "Scrapyard", "description": "One ship, held together by hope, and a smelter that makes metal out of anything. Poor now, rich later.", "metal": 10, "crew": 40, "ships": ["scrap_krusha"], "refits": ["smelter"], "unlock": { "by": "parts", "count": 10, "text": "Fit ten parts to the ark" } },
+    { "id": "flight-academy", "name": "Flight academy", "description": "An ace leads the way, and teaches: your other pilots become aces sooner.", "metal": 20, "crew": 60, "ships": ["starwing_brawler", "iron_swarm"], "ace": true, "refits": ["school"], "unlock": { "by": "aces", "count": 3, "text": "Have three aces at once" } },
+    { "id": "deserters", "name": "Deserters", "description": "Good ships that used to be the Dominion's. It wants them back, and is on the alert already.", "metal": 20, "crew": 60, "ships": ["dominion_wedge", "veiled_crescent", "iron_swarm"], "alarm": 5, "unlock": { "by": "worlds", "count": 2, "text": "Free two Dominion worlds in one campaign" } },
+    { "id": "one-small-ship", "name": "One small ship", "description": "No fleet, hardly any metal, and a galaxy to free. For those who think the others are too easy.", "metal": 10, "crew": 30, "ships": ["iron_swarm"], "unlock": { "by": "starts", "count": 3, "text": "Win from three different starts" } }
+  ],
   "wing": 1,
   "enemyWing": { "two": 0.5, "three": 0.85 },
   "countdown": 3,

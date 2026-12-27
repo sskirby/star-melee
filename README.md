@@ -400,6 +400,11 @@ A guest who comes back gets their ship back, also from the computer. A guest who
 Pick **Campaign** at the top of the menu to lead an ark ship through a galaxy that the Dominion holds, turn by turn. Every
 campaign has a new map. It is saved in the browser after every step, and goes on from there; there is one at a time.
 
+You pick how to set off. At first there is one way, with three small ships. The others begin with other ships or with parts on the ark, and each
+has a weak side too: little metal, few ships, or an alarm that has begun to rise. You unlock them by what you do in a campaign, also in
+one that you lose, such as winning five battles with one ship or finishing a quest; the menu says what each asks for and how far you have come. That is kept
+in the browser. With tweaks to the rules or ships in use, nothing is unlocked. They are `start` and `starts` in `config/campaign.json`.
+
 - **The map** is dark where the ark hasn't been. A **?** is a signal: something is there. Click a hex, or move over the map with your flying keys, to read what
   is known of it: who guards a place you can see from afar, what it gives only once the ark has been there. Space or the big button does what can be done there, and Enter ends the turn: while the ark could still do something where it is, only holding Enter or the End turn button does. The ark goes a few hexes a turn and works at one place a turn.
 - **Terrain** lies between the places. The ark swings past a star for more hexes, comes out of another black hole than it went in, feels its way through asteroid belts, and hides from the Dominion in

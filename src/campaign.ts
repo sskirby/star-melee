@@ -23,6 +23,7 @@ import { clamp, makeRng, shuffled, type Rng } from './util.ts';
 import { advance, arrive, both, type Call, callFits, cardOf, drawQuest, fail, guardsNow, handsFull, hasFoes, hasOdd, mayFight, nextRound, nextTurn, nothing, oddityOf, type QuestNews, questsFit, questsHere, questsOf, type QuestState, roundsOf, sendChasers, stepOf, stillCalled, takeOn } from './quests.ts';
 import { openStalls, stallsFit, type Stalls } from './market.ts';
 import { isTrial, settleTrial } from './vault.ts';
+import { FIRST_START, startOf } from './campaign-starts.ts';
 import { captainsShip, duelOf, placesToTell, type RivalNews, settleDuel } from './rival.ts';
 import type { Minefield } from './sim/mines.ts';
 import type { PlatformGuard } from './sim/platforms.ts';
@@ -31,7 +32,7 @@ import type { HazardLevel } from './hazard-level.ts';
 import type { Ship, World } from './sim.ts';
 import type { Skill } from './skill.ts';
 import type { ArkHelp } from './ark-help.ts';
-import type { CampaignConfig, CampaignGift, CampaignGoods, CampaignGuards, CampaignOption, CampaignPlace, CampaignRefit, CampaignTerrain, ConvoyGift, FittedShip, GauntletUpgrade, ShipConfig, WayOutConfig } from './types.ts';
+import type { CampaignConfig, CampaignGift, CampaignGoods, CampaignGuards, CampaignOption, CampaignPlace, CampaignRefit, CampaignStart, CampaignTerrain, ConvoyGift, FittedShip, GauntletUpgrade, ShipConfig, WayOutConfig } from './types.ts';
 
 /** A ship of the ark's fleet, with the crew it has left. */
 export interface FleetShip {
@@ -152,6 +153,10 @@ export interface CampaignState {
   escorts: string[];
   /** The rebels (ids) that are left to join in the battle against it. All that there were at first, if left out. */
   rebels?: string[];
+  /** The way it set off (`id` of a start in the rules). The one that is open to all, if left out. */
+  start?: string;
+  /** How many quests were finished. */
+  questsDone?: number;
   battle: Cause | null;
   /** The battle that is on has an odd rule, though the quest that made it so ended as the turn began. */
   odd?: boolean;
@@ -330,26 +335,33 @@ export class Campaign {
     this.perks = perksOf(rules, upgrades);
   }
 
-  /** A new campaign, on the map that this seed gives. */
-  static start(rules: CampaignConfig, ships: readonly ShipConfig[], seed: number, upgrades: readonly GauntletUpgrade[] = []): Campaign {
+  /** A new campaign, on the map that this seed gives. `from`: how it sets off. */
+  static start(rules: CampaignConfig, ships: readonly ShipConfig[], seed: number, upgrades: readonly GauntletUpgrade[] = [], from: CampaignStart = startOf(rules, undefined)): Campaign {
     const rng = makeRng(seed), { width, height } = rules.map;
     // The ark starts at the left, in the middle rows, and the flagship is at the right.
     const ark = { row: Math.floor(rng.range(height * 0.3, height * 0.7)), col: 1 };
     const flagship = { row: Math.floor(rng.range(1, height - 1)), col: width - 2 };
-    const mine = rules.start.ships.flatMap((id) => ships.find((s) => s.id === id) ?? []).slice(0, rules.ark.docks);
+    const mine = from.ships.flatMap((id) => ships.find((s) => s.id === id) ?? []).slice(0, rules.ark.docks);
     const fleet = mine.length ? mine : [cheapest(ships)];
     const crowded = (all: Place[]) => all.some((p, i) => [ark, flagship, ...all.slice(0, i)].some((o) => hexDistance(p, o) < rules.map.spacing));
     let places = drawPlaces(rules, ships, ark, flagship, rng);
     const redraws = redrawsOf(width * height, places.length);
     for (let again = 0; again < redraws && crowded(places); again++) places = drawPlaces(rules, ships, ark, flagship, rng);
     const campaign = new Campaign(rules, ships, {
-      version: 1, seed: seed >>> 0, width, turn: 1, metal: rules.start.metal, crew: rules.start.crew, alarm: 0,
+      version: 1, seed: seed >>> 0, width, turn: 1, metal: from.metal, crew: from.crew, alarm: from.alarm ?? 0,
       ark, from: ark, moved: 0, acted: false, grows: true,
       fleet: fleet.map(({ id, crew }) => ({ id, crew })), blueprints: [...new Set(fleet.map((s) => s.id))],
       seen: [], noticed: [], places, flagship,
       escorts: drawGuards(rules.flagship.escorts, rng(), rules, ships, rng), battle: null, battles: 0, over: null,
       terrain: drawTerrain(rules, places, ark, flagship, seed),
+      ...(from.id === FIRST_START ? {} : { start: from.id }),
+      ...(from.refits?.length ? { refits: [...new Set(from.refits.filter((id) => rules.refits.some((r) => r.id === id)))] } : {}),
     }, upgrades);
+    if (from.ace) {
+      const [first] = campaign.state.fleet;
+      first.wins = campaign.winsForAce;
+      campaign.honour(first);
+    }
     campaign.look();
     campaign.aim();
     return campaign;
@@ -1655,7 +1667,7 @@ function fits(s: CampaignState, rules: CampaignConfig, ships: readonly ShipConfi
     ? fleet && s.places.some((p) => p.goal && sameHex(p, cause.caughtBy) && kind(p)?.moves && fightOf(p) >= 0)
     : !!here && !here.held && here.guards[cause.option]?.length > 0 && (fleet || (here.guards[cause.option].length === 1 && isTrial(kind(here)!, cause.option))));
   return s.version === 1 && s.width === width && [s.seed, s.turn, s.moved, s.battles].every(count) && [s.metal, s.crew, s.alarm].every(amount)
-    && typeof s.acted === 'boolean' && [undefined, true].includes(s.busy) && [undefined, true].includes(s.grows) && [undefined, 2].includes(s.pilots) && (s.waiting ?? []).every((f) => !!f.name && aceFits(f)) && [undefined, true].includes(s.odd) && [s.ark, s.from, s.flagship].every(onMap)
+    && typeof s.acted === 'boolean' && [undefined, true].includes(s.busy) && [undefined, true].includes(s.grows) && [undefined, 2].includes(s.pilots) && ['string', 'undefined'].includes(typeof s.start) && (s.questsDone === undefined || count(s.questsDone)) && (s.waiting ?? []).every((f) => !!f.name && aceFits(f)) && [undefined, true].includes(s.odd) && [s.ark, s.from, s.flagship].every(onMap)
     && shipIds(s.fleet.map((f) => f.id)) && s.fleet.every((f) => Number.isFinite(f.crew) && f.crew > 0)
     && [...s.fleet, ...quests.flatMap((q) => q.lent ?? q.entered ?? [])].every(aceFits) && partIds([...s.refits ?? [], ...s.plans ?? []])
     && shipIds(s.blueprints) && shipIds(s.escorts) && shipIds(s.rebels ?? [])

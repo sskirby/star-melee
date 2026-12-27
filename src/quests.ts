@@ -237,6 +237,7 @@ export function advance(c: Campaign, q: QuestState, gives?: CampaignGift): Outco
   delete q.tried;
   if (!gives && ++q.step < cardOf(c, q.id).steps.length) { begin(c, q); return null; }
   end(c, q);
+  c.state.questsDone = (c.state.questsDone ?? 0) + 1;
   const gift = gives ?? cardOf(c, q.id).gives ?? {}, target = q.target && c.placeAt(q.target), weakens = target && canWeaken(c, target) && gift.weakens;
   if (weakens) target.weak = weakens;
   if (gift.ship && q.ship) c.state.fleet.push({ id: q.ship, crew: c.borrowed(q).aboard! });

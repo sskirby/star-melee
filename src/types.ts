@@ -1143,6 +1143,28 @@ export interface CampaignRefit {
 }
 
 /** config/campaign.json. */
+export type CampaignFeat = 'bays' | 'parts' | 'wins' | 'aces' | 'quests' | 'worlds' | 'starts';
+
+/** A way to set off on a campaign. */
+export interface CampaignStart {
+  /** @pattern ^[A-Za-z0-9_-]{1,64}$ */
+  id: string;
+  name: string;
+  description: string;
+  metal: Count;
+  crew: Count;
+  ships: ShipId[];
+  ace?: boolean;
+  refits?: string[];
+  alarm?: NonNegative;
+  unlock?: {
+    by: CampaignFeat;
+    /** @asType integer @minimum 1 */
+    count: number;
+    text: string;
+  };
+}
+
 export interface CampaignConfig {
   map: {
     /** @asType integer @minimum 7 @maximum 31 */
@@ -1161,11 +1183,8 @@ export interface CampaignConfig {
     docks: Count;
     eachTurn: { metal: Count; crew: Count };
   };
-  start: {
-    metal: Count;
-    crew: Count;
-    ships: ShipId[];
-  };
+  start: { name: string; description: string; metal: Count; crew: Count; ships: ShipId[] };
+  starts: CampaignStart[];
   /** @asType integer @minimum 1 @maximum 3 */
   wing: number;
   enemyWing: {
