@@ -3,6 +3,7 @@
 
 import { parseCampaign, type Campaign, type CampaignState } from './campaign.ts';
 import { type LastArk, lastArkFits, leftBy } from './last-ark.ts';
+import { keep } from './storage.ts';
 import type { Config } from './types.ts';
 
 const KEY = 'kirbyMelee.campaign';
@@ -34,7 +35,7 @@ export class CampaignStore {
   clear(): void { this.write('null'); }
 
   private write(text: string): void {
-    try { localStorage.setItem(KEY, text); this.unsaved = null; } catch { this.unsaved = text; }
+    this.unsaved = keep(KEY, text) ? null : text;
   }
 }
 
