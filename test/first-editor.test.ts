@@ -1,5 +1,5 @@
 // The first time the config editor is opened, when its code is still to be fetched (Game.openEditor in src/main.ts).
-// The editor from then on: test/online-tweaks.test.ts, e2e/editor.spec.ts.
+// And its "Reset all tweaks", which the game times. The editor from then on: test/online-tweaks.test.ts, e2e/editor.spec.ts.
 import { clearReports, errors, logs } from './fakes/reports.ts'; // (first: see there)
 import { beforeEach, test } from 'node:test';
 import assert from 'node:assert/strict';

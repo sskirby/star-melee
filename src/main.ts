@@ -329,7 +329,7 @@ export class Game extends MatchFlow {
   }
 
   setOverlay(name: Overlay): void {
-    $('#tweaks').hidden = name !== 'tweaks' || !this.editor; // the config editor is drawn by editor.ts, not ui.tsx (but for LoadingEditor)
+    $('#tweaks').hidden = name !== 'tweaks' || !this.editor; // the config editor is drawn by editor.ts, not ui.tsx (but for LoadingEditor and "Reset all tweaks")
     if (name === 'pause') this.renderer.revealCloaked = this.playersShips(); // for the pause screen's first look, before the next frame
     super.setOverlay(name);
   }

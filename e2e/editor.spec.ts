@@ -116,6 +116,7 @@ test('restore default and reset all', async ({ page }) => {
 
   await openEditor(page);
   const reset = page.locator('#tweaks .btn-reset');
+  await page.evaluate(() => window.kirbyMelee.setRendering(false)); // (or each step below draws a frame)
   await reset.dblclick();
   await expect(reset).toHaveText('Reset all tweaks (hold)');
   // By the keyboard, let go too soon: the editor keeps its keys from the game, but not that one.

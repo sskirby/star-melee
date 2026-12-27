@@ -10,7 +10,7 @@
 //
 // Two things stay outside React on purpose: what changes every frame, which
 // Game.updateHud writes directly (the HUD bars, and what dims the HUD's
-// ability labels and dims or hides the touch controls), and the config editor (editor.ts).
+// ability labels and dims or hides the touch controls), and the config editor (editor.ts), all but its "Reset all tweaks".
 
 import { useLayoutEffect, useRef, useState, useEffect, useSyncExternalStore } from 'react';
 import type { CSSProperties, MouseEvent as ReactMouseEvent, ReactNode } from 'react';
@@ -115,7 +115,7 @@ export function renderFatal(container: HTMLElement, { title, message, store, rel
 
 // ---------------------------------------------------------------- the whole UI
 
-/** Everything on the screen but the 3D view and the config editor. (Exported for the unit tests, which read its words: test/bare-game.ts.) */
+/** Everything on the screen but the 3D view and the config editor, of which only "Reset all tweaks" is here. (Exported for the unit tests, which read its words: test/bare-game.ts.) */
 export function App({ g }: GameProps) {
   const ov = g.overlay;
   const hud = !(ov === 'over' && !g.world) && ov !== 'menu' && ov !== 'online' && ov !== 'tweaks' && ov !== 'campaign';
