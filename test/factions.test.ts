@@ -328,10 +328,11 @@ test('the panel says who trusts the ark, and has a button for the ship to choose
   assert.equal(p.text('map-pick'), `Choose a ship from ${name.replace('The', 'the')}`);
 });
 
-test('the list of ships to choose from is read out too', async () => {
+test('the list of ships to choose from says what comes of it, and is read out too', async () => {
   const { p, c, mode, name } = await trusted();
   mode.showList('pick');
   assert.equal(p.title('map-panel'), name);
+  p.assertSays('map-panel', 'The one you choose joins your fleet');
   p.assertSays('announcer', `${name}: choose a ship. The one you choose joins your fleet`, ...shipPick(c)!.ships.map((s) => s.name));
 });
 
