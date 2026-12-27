@@ -125,8 +125,11 @@ const hasTerrain = (c: Campaign, { steps }: CampaignQuest): boolean => steps.eve
   return !!nearest && (i > 0 || (n >= go.distance[0] && n <= go.distance[1]));
 });
 
-/** Is there still a rare part to win, or a blueprint with room for a rare improvement, if that is what a quest gives? */
-const hasPrize = (c: Campaign, card: CampaignQuest): boolean => (!gifts(card).some((g) => g.refits) || c.hasPartsToFind) && (!gifts(card).some((g) => g.rareImprovements) || c.hasRoomToImprove);
+/** Is there still a rare part to win, a ship to learn, or a blueprint with room for a rare improvement, if that is what a quest gives? */
+const hasPrize = (c: Campaign, card: CampaignQuest): boolean => {
+  const given = gifts(card);
+  return (!given.some((g) => g.refits) || c.hasPartsToFind) && (!given.some((g) => g.blueprints) || c.newShips().length > 0) && (!given.some((g) => g.rareImprovements) || c.hasRoomToImprove);
+};
 
 /** Could this quest be taken on now, as far as what it is about goes? */
 function makesSense(c: Campaign, card: CampaignQuest): boolean {
