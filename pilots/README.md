@@ -40,7 +40,10 @@ mise run arena-fights check   # how many still go as they did (some seconds)
 mise run arena-fights         # flies them all anew, by the rules of this checkout (about a minute), to commit
 ```
 
-After a new pilot or a new rating they have to be flown anew: a test says so if any two pilots have none.
+A fight may then have another winner, which the page says, or both may still fly when the keys run out: "The recording ends here".
+
+Fly them anew after adding a pilot, or changing one's code or rating it again. Only a pilot without fights fails a test: nothing
+notices that the fights are by a pilot's older code.
 
 ## How pilots are rated
 

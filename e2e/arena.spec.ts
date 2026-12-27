@@ -104,6 +104,15 @@ test('a fight plays at once, other pilots can be picked, and it can be stopped a
   await expect(async () => { await page.keyboard.press('End'); expect(await page.evaluate(() => scrollY)).toBeGreaterThan(100); }).toPass();
 });
 
+test('a fight whose keys run out before it is decided says so', async ({ page }) => {
+  const [fight] = await fly([one.id, two.id]);
+  await serve(page, [{ ...fight, keys: [[0, 60], [0, 60]] }]);
+  await noPixels(page);
+  await page.goto('/arena.html?quality=low');
+  await page.getByRole('slider').press('End');
+  await expect(page.locator('#outcome')).toHaveText('The recording ends here');
+});
+
 test('on an upright phone the names and buttons don\'t cover the arena', async ({ page }) => {
   await page.setViewportSize({ width: 390, height: 844 });
   await serve(page, await fly([one.id, two.id]));
@@ -127,6 +136,9 @@ test('without its fights, or 3D graphics, the page says so and still has the rat
   await page.route('**/arena-fights.json', (route) => route.fulfill({ status: 404 }));
   await shows('404');
   await serve(page, []);
+  await shows('none');
+  // A mod has left out the ship of the only fight.
+  await serve(page, [{ ...(await fly([one.id, two.id]))[0], ship: 'gone' }]);
   await shows('none');
   const fights = await fly([two.id, three.id]);
   // The best has no fight.

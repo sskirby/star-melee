@@ -2,11 +2,16 @@
 // again (src/replay.ts). Once the game's rules have changed it may go another way than it did, and the page shows it as it goes now.
 // tools/arena-fights.ts flies them anew, and tells how many still go as they did.
 
+import { AIPilot } from './ai.ts';
+import { unpackInput } from './net.ts';
 import { Recording } from './replay.ts';
 import type { Seat } from './seats.ts';
 import type { Skill } from './skill.ts';
 import { World } from './sim.ts';
 import type { GameConfig, ShipConfig } from './types.ts';
+
+/** After this many seconds a fight that nobody has won is a draw. */
+export const LONGEST_FIGHT = 180;
 
 /** The file that the arena's page fetches. */
 export interface SavedFights { fights: SavedFight[] }
@@ -37,14 +42,31 @@ export function unpackKeys(packed: readonly number[]): number[] {
   return steps;
 }
 
-/** The fight, to play again with a Replay. `skills`: how well each seat's computer pilot flies, if one flew there. */
+/**
+ * The fight, to play again with a Replay. `skills`: how well each seat's computer pilot flies, if one flew there.
+ *
+ * It is flown here once, unseen, as by today's rules it may be decided sooner than it was, and stops then, or a little later than
+ * the keys last, and gets to finish. Who won: winnerOf.
+ */
 export function recordingOf(game: GameConfig, ships: readonly ShipConfig[], fight: SavedFight, skills: readonly (Skill | undefined)[]): Recording {
   const ship = ships.find((s) => s.id === fight.ship);
   if (!ship) throw new Error(`No such ship: ${fight.ship}`);
   // (A computer pilot flies again: it draws from the world's random numbers.)
   const seats = skills.map((skill): Seat => (skill ? { ship, skill } : { ship, human: true }));
-  const recording = new Recording({ game, seats, options: {} }, new World(game, seats, { seed: fight.seed }));
+  const world = new World(game, seats, { seed: fight.seed }), recording = new Recording({ game, seats, options: {} }, world);
+  const pilots = skills.map((skill, n) => (skill ? new AIPilot(world, world.ships[n], skill) : null));
   const [one, two] = fight.keys.map(unpackKeys);
-  one.forEach((keys, step) => { recording.add([keys, two[step]]); });
+  for (let step = 0; !world.over && (step < one.length || world.endTimer !== null); step++) {
+    const keys = [one[step] ?? 0, two[step] ?? 0];
+    recording.add(keys);
+    world.step(pilots.map((p, n) => p?.update() ?? unpackInput(keys[n])));
+    world.events.length = 0;
+  }
   return recording;
+}
+
+/** The seat that won a fight of recordingOf. Unknown: by today's rules both still fly when the keys run out. */
+export function winnerOf({ world }: Recording): number | 'nobody' | 'unknown' {
+  if (!world.over && world.time < LONGEST_FIGHT - world.dt) return 'unknown';
+  return world.winners()[0] ?? 'nobody';
 }
