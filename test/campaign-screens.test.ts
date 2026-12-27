@@ -2704,7 +2704,7 @@ test('a screen reader hears what each improvement of the ark costs and does', as
 test('the list of what makes the ark better tells the metal there is, and where rare parts come from', async () => {
   const { p } = await arkList();
   assertStarts(p, 'map-panel', 'Improve the arkDone');
-  p.assertSays('map-panel', 'You have 20 metal. Rare parts are out there to be found.', 'Second launch bay', 'Longer sensors');
+  p.assertSays('map-panel', 'You have 20 metal. Rare parts are out there to be found.Second launch bay', 'Longer sensors');
 });
 
 test('a rare part is not listed before the ark has its plans', async () => {
@@ -2787,7 +2787,7 @@ test('back on the map, the perks of a new ace are up', async () => {
 test('the panel says whose perk is to be picked, to a screen reader too', async () => {
   const { p, ship } = await acesOnTheMap();
   assertStarts(p, 'map-panel', `★ ${ship.name}`);
-  p.assertSays('map-panel', `★ ${ship.name}`, `Your Iron Swarm. ${ship.name} is an ace. Pick a perk`);
+  p.assertSays('map-panel', `★ ${ship.name}`, 'Later', `Your Iron Swarm. ${ship.name} is an ace. Pick a perk`);
   p.assertSays('announcer', 'is an ace. Pick a perk that is all its own.');
 });
 
