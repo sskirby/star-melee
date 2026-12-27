@@ -63,6 +63,15 @@ test('a disqualified version doesn\'t count, and one that is too long never does
   assert.equal(await finalOf(folder), flies(3));
 }));
 
+test('a version that loses all its fights still counts', () => withFolder(async (folder) => {
+  await career(folder, [flies(1)]);
+  await askAll(folder, 100, async () => says(program(flies(2))));
+  await practise(folder, { arenas: 1, threads: 1 }); // (to the end, as nobody has lost after a moment)
+  const told = (await loadEntries(folder))[0].messages.at(-1) as { content: string };
+  assert.ok(told.content.includes('| talon_interceptor | 0 | 0 | 6 |'), told.content);
+  assert.equal(await finalOf(folder), flies(2));
+}));
+
 test('the last version of all gives way if it is disqualified', () => withFolder(async (folder) => {
   await career(folder, [null, null, null, flies(4), hangs], { patience: 2000 });
   assert.equal(await finalOf(folder), flies(4));

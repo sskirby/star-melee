@@ -100,10 +100,12 @@ test('a fight that nobody has won in time is a draw', async () => {
   assert.ok(Math.abs(seconds - MAX_SECONDS) < 0.1, String(seconds));
 });
 
-test('fights can be given less time', async () => {
-  const { results: [{ points, seconds }] } = await flyAll([idle, idle], schedule(2, ['iron_swarm'], 1, 1), { threads: 1, seconds: 1 });
+test('fights can be given less time, which the pilots are told', async () => {
+  const asks: Entrant = { name: 'asks', code: 'function start({ seconds }) { log(seconds); } function think() {}' };
+  const { results: [{ points, seconds, logs }] } = await flyAll([asks, idle], schedule(2, ['iron_swarm'], 1, 1), { threads: 1, seconds: 1 });
   assert.equal(points, 0.5);
   assert.ok(Math.abs(seconds - 1) < 0.1, String(seconds));
+  assert.deepEqual(logs[0], ['1']);
 });
 
 test('the example pilot beats one that does nothing, and holds its own against the easy computer', async () => {

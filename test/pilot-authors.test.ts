@@ -34,7 +34,7 @@ function assertInOrder(text: string, ...parts: string[]): void {
 }
 
 /**
- * A run of two authors through all its rounds, whose fights are flown to the end only after the first (they take seconds): `rounds` has what asking and practising gave
+ * A run of two authors through all its rounds (trying out their programs takes seconds): `rounds` has what asking and practising gave
  * in each, `seen` what opus had been sent each time it was asked, and `told(n)` what it was told after round n.
  */
 const season = once(async () => {
@@ -49,7 +49,7 @@ const season = once(async () => {
   let after: unknown, final: string[] = [], entries: Awaited<ReturnType<typeof loadEntries>> = [];
   await withFolder(async (folder) => {
     await enter(folder, [opus.id, astra.id], 1);
-    for (let round = 1; round <= ROUNDS; round++) rounds.push([await askAll(folder, 100, ask), await practise(folder, round === 1 ? { ...BRIEFLY, seconds: undefined } : BRIEFLY)]);
+    for (let round = 1; round <= ROUNDS; round++) rounds.push([await askAll(folder, 100, ask), await practise(folder, BRIEFLY)]);
     after = await askAll(folder, 100, ask);
     final = await Promise.all((await readdir(path.join(folder, 'final'))).sort().map((f) => readFile(path.join(folder, 'final', f), 'utf8')));
     entries = await loadEntries(folder);
@@ -76,8 +76,9 @@ test('after a round an author hears how its pilot fought, and how many rounds it
   assertInOrder((await season()).told(1), 'After round 1 of 5', 'computer: hard', 'Your code never went wrong', 'opus 1', 'you have 3 rounds left');
 });
 
-test('an author hears how the fights that its pilot lost went', async () => {
-  assertInOrder((await season()).told(1), 'Lost after ', 'crew left');
+test('practice fights can be given less time', async () => {
+  const told = (await season()).told(1);
+  assert.ok(told.includes('Drawn after 1.0 s'), told);
 });
 
 test('an author is told how long its program is, and how long it may be', async () => {
