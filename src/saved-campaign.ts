@@ -23,8 +23,12 @@ export class CampaignStore {
     return { campaign, unfit: !campaign && underWay(text) };
   }
 
-  save({ state }: Campaign): void {
-    const text = JSON.stringify(state);
+  save({ state }: Campaign): void { this.write(JSON.stringify(state)); }
+
+  /** The player gives it up: there is none any more. */
+  clear(): void { this.write('null'); }
+
+  private write(text: string): void {
     try { localStorage.setItem(KEY, text); this.unsaved = null; } catch { this.unsaved = text; }
   }
 }

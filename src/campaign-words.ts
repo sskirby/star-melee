@@ -15,7 +15,8 @@ import { factionCard, type FactionState, hasReached, holdsHome, nextStep, ownerO
 import { trialOf } from './vault.ts';
 import { listed } from './util.ts';
 import { guardsOwner, surelyGuarded, type Campaign, type DominionNews, type FleetShip, type Mover, type Outcome, type Place, type Scanned } from './campaign.ts';
-import type { CampaignGift, CampaignOption, CampaignQuest, CampaignRefit, ConvoyGift, ShipConfig } from './types.ts';
+import type { StartsRecord } from './campaign-starts.ts';
+import type { CampaignConfig, CampaignGift, CampaignOption, CampaignQuest, CampaignRefit, CampaignStart, ConvoyGift, ShipConfig } from './types.ts';
 
 const lowerFirst = (text: string): string => text.charAt(0).toLowerCase() + text.slice(1);
 export const turnsText = (n: number): string => `${n} turn${n === 1 ? '' : 's'}`;
@@ -36,6 +37,18 @@ export const goodsText = ({ metal = 0, crew = 0, blueprints = 0, improvements = 
 /** What a part does for the ark. (A launch bay gives two players nothing at once, as they have a ship each without it.) */
 export const partText = (c: Campaign, one: CampaignRefit): string =>
   (one.adds?.wing && !c.refits.includes(one) && c.ark.wing + one.adds.wing <= c.launches ? `${one.description}, which two players have already. The next bay needs this one` : one.description);
+
+/** What a campaign begins with, for the player to pick from. */
+export function startText(rules: CampaignConfig, ships: readonly ShipConfig[], { ships: ids, metal, crew, refits = [], ace, alarm }: CampaignStart): string {
+  const names = ids.flatMap((id) => ships.find((s) => s.id === id)?.name ?? []), parts = rules.refits.filter((r) => refits.includes(r.id)).map((r) => r.name.toLowerCase());
+  return [names.length && `${listed(names)}.`, `${metal || 'No'} metal, ${crew} crew.`, parts.length && `The ark has: ${listed(parts)}.`, ace && 'The first ship has an ace.', alarm && `The alarm starts at ${alarm} of ${rules.alarm.max}.`].filter(Boolean).join(' ');
+}
+/** How far the player has come with what unlocks a start. Empty if that says nothing. */
+export function progressText(rules: CampaignConfig, { best }: StartsRecord, { unlock }: CampaignStart): string {
+  const done = best[unlock!.by] ?? 0;
+  if (unlock!.count < 2 || done <= (unlock!.by === 'bays' ? rules.wing : 0)) return '';
+  return unlock!.by === 'starts' ? `${done} of ${unlock!.count}` : `Best so far: ${done}`;
+}
 
 /** One line about a thing the ark can do: what it brings, and who is in the way as far as the player may know. */
 export function optionText(c: Campaign, place: Place, option: CampaignOption, i: number): string {

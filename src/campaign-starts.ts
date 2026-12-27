@@ -1,0 +1,78 @@
+// The ways to set off on a campaign (`start` and `starts` of config/campaign.json), and which of them the player has unlocked by
+// what they did in campaigns before. That is kept in this browser (localStorage), and nothing else of a campaign that is over.
+//
+// Pure TypeScript but for StartsStore, so the tests run it in Node.
+
+import type { Campaign } from './campaign.ts';
+import type { CampaignConfig, CampaignFeat, CampaignStart } from './types.ts';
+
+/** The id of the start that is open to everybody, `start` in the config. */
+export const FIRST_START = 'first';
+
+/** All starts, the one that is always open first. (Of those with the same id, only the first.) */
+export const startsOf = ({ start, starts }: CampaignConfig): CampaignStart[] => [{ ...start, id: FIRST_START }, ...starts].filter(({ id }, i, all) => all.findIndex((s) => s.id === id) === i);
+/** The start with this id, or the first one if there is none. */
+export const startOf = (rules: CampaignConfig, id: string | undefined): CampaignStart => startsOf(rules).find((s) => s.id === id) ?? startsOf(rules)[0];
+
+/** What the player has done so far. */
+export interface StartsRecord {
+  /** The starts (ids) that they have unlocked: those stay so, whatever the config asks for later. */
+  unlocked: string[];
+  /** The starts (ids) from which they have won a campaign. */
+  won: string[];
+  /** The most they have done of each kind of thing in one campaign. */
+  best: Partial<Record<CampaignFeat, number>>;
+}
+export const NO_RECORD: StartsRecord = { unlocked: [], won: [], best: {} };
+
+const bought = (c: Campaign) => c.refits.filter(({ id }) => !startOf(c.rules, c.state.start).refits?.includes(id) && !c.state.given?.includes(id));
+
+/** How far a campaign has come, for each kind of thing that can unlock a start. (`starts` is about all campaigns.) */
+const FEATS: Record<Exclude<CampaignFeat, 'starts'>, (c: Campaign) => number> = {
+  // (What the ark set off with, or was given, is no work of the player's.)
+  bays: (c) => bought(c).reduce((n, r) => n + (r.adds?.wing ?? 0), c.rules.wing),
+  parts: (c) => bought(c).length,
+  wins: (c) => Math.max(0, ...c.allShips.map((s) => (s.wins ?? 0) - (s.winsElsewhere ?? 0))),
+  aces: (c) => c.allShips.filter((s) => s.name).length + (c.state.waiting?.length ?? 0),
+  quests: (c) => c.state.questsDone ?? 0,
+  worlds: (c) => c.state.places.filter((p) => p.held && (c.kindOf(p).weakens || c.kindOf(p).lastBattle)).length,
+};
+
+/** What the player has done, once this campaign counts too as it stands now. */
+export function withCampaign(record: StartsRecord, c: Campaign): StartsRecord {
+  const id = startOf(c.rules, c.state.start).id, won = c.state.over === 'won' && !record.won.includes(id) ? [...record.won, id] : record.won;
+  const best = { ...record.best, starts: won.length };
+  for (const [feat, of] of Object.entries(FEATS) as [keyof typeof FEATS, (c: Campaign) => number][]) best[feat] = Math.max(best[feat] ?? 0, of(c));
+  const next = { ...record, won, best };
+  return { ...next, unlocked: [...record.unlocked, ...startsOf(c.rules).filter((s) => !isOpen(record, s) && best[s.unlock!.by]! >= s.unlock!.count).map((s) => s.id)] };
+}
+
+export const isOpen = ({ unlocked }: StartsRecord, { id, unlock }: CampaignStart): boolean => !unlock || unlocked.includes(id);
+
+/** What this browser kept, whatever it is. */
+export function parseRecord(text: string | null): StartsRecord {
+  let kept: Partial<Record<keyof StartsRecord, unknown>> | null;
+  try { kept = JSON.parse(text ?? 'null'); } catch { return NO_RECORD; }
+  if (!kept || typeof kept !== 'object') return NO_RECORD;
+  const ids = (list: unknown) => (Array.isArray(list) ? [...new Set(list.filter((id) => typeof id === 'string'))] : []);
+  const best = kept.best && typeof kept.best === 'object' ? Object.fromEntries(Object.entries(kept.best).filter(([, n]) => Number.isSafeInteger(n) && n > 0)) : {};
+  return { unlocked: ids(kept.unlocked), won: ids(kept.won), best };
+}
+
+const KEY = 'kirbyMelee.campaignStarts';
+
+export class StartsStore {
+  /** What the browser wouldn't take (storage blocked or full). It lasts until the page closes. */
+  private unsaved: string | null = null;
+
+  load(): StartsRecord {
+    let text = this.unsaved;
+    try { text ??= localStorage.getItem(KEY); } catch { /* blocked */ }
+    return parseRecord(text);
+  }
+
+  save(record: StartsRecord): void {
+    const text = JSON.stringify(record);
+    try { localStorage.setItem(KEY, text); this.unsaved = null; } catch { this.unsaved = text; }
+  }
+}

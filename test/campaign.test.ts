@@ -24,7 +24,7 @@ const PLAIN: CampaignConfig['signatures'] = [
   { ship: 'golden_improbability', name: 'Infinite tea', description: 'The Improbability Drive takes half the energy', change: { secondary: { type: 'improbability', energyCost: 5 } } },
 ];
 const rules = (over: Partial<CampaignConfig> = {}): CampaignConfig => ({
-  ...structuredClone(shipped), signatures: [...shipped.signatures.filter((s) => !PLAIN.some((one) => one.ship === s.ship)), ...PLAIN], start: { metal: 40, crew: 60, ships: ['iron_swarm', 'chrome_raider'] }, dominion: ['iron_swarm'], terrain: [], places: [place()], ...over,
+  ...structuredClone(shipped), signatures: [...shipped.signatures.filter((s) => !PLAIN.some((one) => one.ship === s.ship)), ...PLAIN], start: { ...shipped.start, metal: 40, crew: 60, ships: ['iron_swarm', 'chrome_raider'] }, dominion: ['iron_swarm'], terrain: [], places: [place()], ...over,
 });
 /** A campaign with the ark on its first place already. */
 function there(over: Partial<CampaignConfig> = {}): Campaign {
@@ -317,7 +317,7 @@ test('two things to do with the same guards: who beats them for one has beaten t
 });
 
 test('at most three of a side fight at once', () => {
-  const c = there({ places: [guarded()], start: { metal: 0, crew: 0, ships: Array(5).fill('iron_swarm') } });
+  const c = there({ places: [guarded()], start: { ...shipped.start, metal: 0, crew: 0, ships: Array(5).fill('iron_swarm') } });
   c.act(0);
   assert.deepEqual([c.battle!.seats.map((s) => s.side), c.battle!.teamFleets[0].length], [[0, 0, 0, 1, 1, 0], 5]);
   assert.deepEqual(c.battle!.seats.map((s) => !!s.empty), [false, false, false, false, false, true], 'the last seat is for a ship that the ark sends in early');

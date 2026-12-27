@@ -321,6 +321,10 @@ test('campaign settings that can not go together are pointed out, but can be pla
   await said({ ambushes: { warning: 9 } }, `ambushes.warning (9) must not be more than ambushes.after (${campaign.ambushes.after})`);
   const { places } = (await loadConfig(fsRead)).campaign, world = places.findIndex((p) => p.lastBattle?.rebels);
   await said({ places: places.map((p, i) => (i === world ? { ...p, lastBattle: { rebels: { ...p.lastBattle!.rebels!, score: [20, 14] } } } : p)) }, `places[${world}].lastBattle.rebels.score[0] (20) must not be more than places[${world}].lastBattle.rebels.score[1] (14)`);
+  const [, wing] = (await loadConfig(fsRead)).campaign.starts;
+  await said({ starts: [wing, { ...wing, ships: [], ace: true, refits: ['nothing'] }] },
+    `starts[1].id is "${wing.id}", which another start has, so this one is left out`, 'starts[1].refits[0] is "nothing", which is not the id of one of the refits', 'starts[1].ace needs a ship in ships');
+  await said({ starts: [{ ...wing, id: 'first', ships: ['raft'] }] }, 'starts[0].id is "first", which another start has, so this one is left out', 'starts[0].ships[0] is "raft", which is not a ship in the ship list');
   await said({ flagship: { escorts: { score: [9, 8] } } }, 'flagship.escorts.score[0] (9) must not be more than flagship.escorts.score[1] (8)');
   await said({ dominion: ['nobody'], start: { ships: ['somebody'] }, flagship: { ship: 'ghost' } },
     'start.ships[0] is "somebody", which is not a ship in the ship list',
@@ -335,8 +339,8 @@ test('campaign settings that can not go together are pointed out, but can be pla
   await said({ terrain: [{ ...hole, drifts: 1 }] }, 'terrain[0].drifts does nothing with blocks or leads: only what the ark can be in drifts');
   await said({ places: oneGate }, 'places have 1 with `gate`, and a gate has two ends');
   const [part] = campaign.refits;
-  await said({ refits: [part, part] }, `refits[1].id is the same as refits[0].id, which is then the only one of them`);
-  await said({ refits: [{ ...part, after: ['garage'] }] }, 'refits[0].after[0] is "garage", which is not the id of one of the refits');
+  await said({ starts: [], refits: [part, part] }, `refits[1].id is the same as refits[0].id, which is then the only one of them`);
+  await said({ starts: [], refits: [{ ...part, after: ['garage'] }] }, 'refits[0].after[0] is "garage", which is not the id of one of the refits');
   await said({ enemyWing: { two: 0.9, three: 0.5 } }, 'enemyWing.two (0.9) must not be more than enemyWing.three (0.5)');
   const [own] = campaign.improvements;
   await said({ blueprints: { upgrades: ['engine', 'mass'] } });

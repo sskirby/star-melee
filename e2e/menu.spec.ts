@@ -130,6 +130,35 @@ test('in a small window a campaign with a large fleet scrolls in its box rather 
   expect(await bottom('#btn-new-campaign'), 'Give it up can be reached').toBeLessThanOrEqual((await page.locator('#btn-fight').boundingBox())!.y);
 });
 
+test('a new campaign: a click picks how to set off, and what that means stays in view, also in a small window and on a phone', async ({ page }) => {
+  await noPixels(page);
+  await page.addInitScript(() => localStorage.setItem('kirbyMelee.campaignStarts', JSON.stringify({ unlocked: ['wing-leaders', 'one-small-ship'] })));
+  await openGame(page);
+  await page.getByRole('button', { name: 'Campaign' }).click();
+  for (const [width, height] of [[1280, 720], [800, 600], [640, 720], [734, 340]]) {
+    await page.setViewportSize({ width, height });
+    const box = async (sel: string) => (await page.locator(sel).boundingBox())!, bottom = async (sel: string) => { const b = await box(sel); return b.y + b.height; };
+    for (const [id, name] of [['wing-leaders', 'Wing leaders'], ['one-small-ship', 'One small ship'], ['first', 'Refugees']]) {
+      await page.locator(`#start-${id}`).focus(); // (as Tab does)
+      expect(await bottom(`#start-${id}`), `${name} is clear of what is said about the one picked, ${width}x${height}`).toBeLessThanOrEqual((await box('#campaign-start')).y + 1);
+      await page.locator(`#start-${id}`).click();
+      await expect(page.locator('#campaign-start b')).toHaveText(name);
+      expect(await bottom('#campaign-start')).toBeLessThanOrEqual((await box('#btn-fight')).y);
+    }
+    await expect(page.locator('#start-deserters')).toBeDisabled();
+    // Nothing of the list shows below what is said about the one picked, at the edge of the panel.
+    const under = await page.locator('#campaign-panel').evaluate((panel) => {
+      panel.scrollTop = 0;
+      const { left, width, bottom } = panel.getBoundingClientRect();
+      return [0.12, 0.37, 0.62, 0.87].map((x) => document.elementFromPoint(left + width * x, bottom - 4)?.closest('#campaign-starts')?.id);
+    });
+    expect(under, `${width}x${height}`).toEqual(Array(4).fill(undefined));
+  }
+  await page.locator('#start-wing-leaders').click();
+  await page.locator('#btn-fight').click();
+  expect(await page.evaluate(() => window.kirbyMelee.campaign.run!.state.fleet.map((s) => s.id))).toEqual(['talon_interceptor', 'red_marlin']);
+});
+
 test('online in a short window, the status bar covers neither the Ready button nor the hint', async ({ page }) => {
   await openGame(page, { tweaks: { 'config/game.json': { arena: { width: 4700 } } } });
   await goOnline(page);

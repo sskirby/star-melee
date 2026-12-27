@@ -91,6 +91,12 @@
   "start": {
    "type": "object",
    "properties": {
+    "name": {
+     "type": "string"
+    },
+    "description": {
+     "type": "string"
+    },
     "metal": {
      "$ref": "#/definitions/Count"
     },
@@ -105,6 +111,8 @@
     }
    },
    "required": [
+    "name",
+    "description",
     "metal",
     "crew",
     "ships"
@@ -112,6 +120,12 @@
    "additionalProperties": false,
    "patternProperties": {
     "^_": {}
+   }
+  },
+  "starts": {
+   "type": "array",
+   "items": {
+    "$ref": "#/definitions/CampaignStart"
    }
   },
   "wing": {
@@ -560,6 +574,7 @@
   "map",
   "ark",
   "start",
+  "starts",
   "wing",
   "enemyWing",
   "countdown",
@@ -600,9 +615,98 @@
    "type": "string",
    "pattern": "^[A-Za-z0-9_-]{1,64}$"
   },
+  "CampaignStart": {
+   "type": "object",
+   "properties": {
+    "id": {
+     "type": "string",
+     "pattern": "^[A-Za-z0-9_-]{1,64}$"
+    },
+    "name": {
+     "type": "string"
+    },
+    "description": {
+     "type": "string"
+    },
+    "metal": {
+     "$ref": "#/definitions/Count"
+    },
+    "crew": {
+     "$ref": "#/definitions/Count"
+    },
+    "ships": {
+     "type": "array",
+     "items": {
+      "$ref": "#/definitions/ShipId"
+     }
+    },
+    "ace": {
+     "type": "boolean"
+    },
+    "refits": {
+     "type": "array",
+     "items": {
+      "type": "string"
+     }
+    },
+    "alarm": {
+     "$ref": "#/definitions/NonNegative"
+    },
+    "unlock": {
+     "type": "object",
+     "properties": {
+      "by": {
+       "$ref": "#/definitions/CampaignFeat"
+      },
+      "count": {
+       "type": "integer",
+       "minimum": 1
+      },
+      "text": {
+       "type": "string"
+      }
+     },
+     "required": [
+      "by",
+      "count",
+      "text"
+     ],
+     "additionalProperties": false,
+     "patternProperties": {
+      "^_": {}
+     }
+    }
+   },
+   "required": [
+    "id",
+    "name",
+    "description",
+    "metal",
+    "crew",
+    "ships"
+   ],
+   "additionalProperties": false,
+   "description": "A way to set off on a campaign.",
+   "patternProperties": {
+    "^_": {}
+   }
+  },
   "NonNegative": {
    "type": "number",
    "minimum": 0
+  },
+  "CampaignFeat": {
+   "type": "string",
+   "enum": [
+    "bays",
+    "parts",
+    "wins",
+    "aces",
+    "quests",
+    "worlds",
+    "starts"
+   ],
+   "description": "What a player can do in a campaign to unlock a start."
   },
   "WayOutConfig": {
    "type": "object",
