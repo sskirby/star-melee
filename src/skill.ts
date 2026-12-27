@@ -17,7 +17,7 @@ export const SKILL_NAMES: Readonly<Record<Skill, string>> = { easy: 'Easy', norm
 
 export const isSkill = (v: unknown): v is Skill => (SKILLS as readonly unknown[]).includes(v);
 
-const NORMAL: SkillLevel = { reactionTimeMultiplier: 1, aimErrorMultiplier: 1, energyShare: 1 };
+const NORMAL: SkillLevel = { reactionTimeMultiplier: 1, aimErrorMultiplier: 1, energyShare: 1, leadsExactly: false };
 
 /** What a level does to the pilot in this config. */
 export function skillLevel(game: GameConfig, skill: Skill): SkillLevel {

@@ -540,8 +540,8 @@
     "superweaponCharge": 0.8,
     "minimumAimToleranceDegrees": { "shot": 6, "chargedShot": 4, "beam": 5, "burn": 5, "dive": 5 },
     "skillLevels": {
-      "easy": { "reactionTimeMultiplier": 1.5, "aimErrorMultiplier": 1.5, "energyShare": 0.6 },
-      "hard": { "reactionTimeMultiplier": 0.25, "aimErrorMultiplier": 0, "energyShare": 1 }
+      "easy": { "reactionTimeMultiplier": 1.5, "aimErrorMultiplier": 1.5, "energyShare": 0.6, "leadsExactly": false },
+      "hard": { "reactionTimeMultiplier": 0.25, "aimErrorMultiplier": 0, "energyShare": 1, "leadsExactly": true }
     }
   },
   "render": {
