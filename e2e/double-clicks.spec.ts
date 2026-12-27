@@ -89,17 +89,26 @@ test('on a computer, the second click of a double one is only for what was there
     expect((await fleet()).map((f) => f.id)).toEqual([three, one, two]);
   });
 
-  await test.step('"Lead" of one of two ships that are alike', async () => {
+  await test.step('"Lead" of one of two ships that are alike: only the first leads', async () => {
     await page.evaluate(() => { const g = window.kirbyMelee; g.campaign.run!.state.fleet = [{ id: 'iron_swarm', crew: 1 }, { id: 'iron_swarm', crew: 1, wins: 1 }]; g.render(); });
     await page.locator('#fleet').getByRole('button', { name: 'Lead' }).dblclick();
     expect((await fleet()).map((f) => f.wins)).toEqual([1, undefined]);
-    await setOff(page, { row: 4, col: 7 });
+    await setOff(page, { row: 4, col: 7 }); // (with three ships again, for the steps below)
+  });
+
+  await test.step('"End turn", which is then for the next turn: only one ends', async () => {
+    const turn = () => page.evaluate(() => window.kirbyMelee.campaign.run!.state.turn), now = await turn();
+    await page.evaluate(() => window.kirbyMelee.campaign.pointAt(window.kirbyMelee.campaign.run!.state.ark));
+    await later(page, 1000);
+    await page.locator('#map-end').dblclick();
+    expect(await turn()).toBe(now + 1);
   });
 
   await test.step('"Move here", where "End turn" comes up: the turn goes on', async () => {
     await page.evaluate(() => window.kirbyMelee.campaign.run!.endTurn());
     const turn = () => page.evaluate(() => window.kirbyMelee.campaign.run!.state.turn), now = await turn();
     await page.evaluate(() => window.kirbyMelee.campaign.pointAt({ row: 4, col: 8 }));
+    await later(page, 1000);
     await page.locator('#map-move').dblclick();
     expect(await page.evaluate(() => window.kirbyMelee.campaign.run!.state.ark)).toMatchObject({ row: 4, col: 8 });
     expect(await turn()).toBe(now);

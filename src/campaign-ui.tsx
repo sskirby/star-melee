@@ -247,7 +247,7 @@ const ActionButton = ({ g, a, main, hotkey }: GameProps & { a: MapAction; main: 
 const EndTurn = ({ g, c, main }: MapProps & { main: boolean }) => {
   const work = hasWorkLeft(c), big = main && !work;
   return (
-    <HoldButton g={g} action="endTurn" hotkey="Enter" atOnce={work ? undefined : () => g.campaign.onMap(END_TURN.run)} id="map-end" big={big} className={cx(big && 'px-4! text-md!')}
+    <HoldButton g={g} action="endTurn" hotkey="Enter" atOnce={work ? undefined : () => g.campaign.onMap(END_TURN.run)} id="map-end" data-for={c.state.turn} big={big} className={cx(big && 'px-4! text-md!')}
                 title={work ? 'The ark can still do something here this turn' : undefined}>{END_TURN.label}</HoldButton>);
 };
 
