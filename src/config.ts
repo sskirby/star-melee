@@ -264,11 +264,13 @@ function contradictions({ game, net, teams, gauntlet, campaign, ships }: Config)
     if (!refits.includes(id)) problems.push({ where: `config/campaign.json: refits[${i}].after[${k}]`, message: `is "${id}", which is not the id of one of the refits`, harmless: true });
   }));
   const startIds = startsOf({ ...campaign, starts: [] }).concat(campaign.starts).map((s) => s.id);
-  campaign.starts.forEach(({ id, refits: has = [], ships: fleet, ace }, i) => {
+  campaign.starts.forEach(({ id, refits: has = [], ships: fleet, ace, patron, unlock }, i) => {
     const say = (field: string, message: string) => problems.push({ where: `config/campaign.json: starts[${i}].${field}`, message, harmless: true });
     if (startIds.indexOf(id) <= i) say('id', `is "${id}", which another start has, so this one is left out`);
     has.forEach((part, k) => { if (!refits.includes(part)) say(`refits[${k}]`, `is "${part}", which is not the id of one of the refits`); });
     if (ace && !fleet.length) say('ace', 'needs a ship in ships');
+    if (patron !== undefined && !campaign.factions.list.some((f) => f.id === patron)) say('patron', `is "${patron}", which is not the id of one of factions.list`);
+    if (unlock?.by === 'trust' && patron === undefined) say('unlock.by', 'is "trust", which needs a patron to say whose');
   });
   const { by } = campaign.raids, raiders = campaign.places.find((p) => p.id === by);
   if (!raiders?.moves || !raiders.options.some((o) => o.guards)) problems.push({ where: 'config/campaign.json: raids.by', message: `is "${by}", which is not a place with moves and guards, so no raiders come`, harmless: true });

@@ -20,7 +20,7 @@ import { lookOf, type WardPlan } from './sim/ward.ts';
 import type { HoldOut } from './sim/hold-out.ts';
 import { clamp, makeRng, shuffled, type Rng } from './util.ts';
 import { advance, arrive, both, type Call, callFits, cardOf, drawQuest, fail, guardsNow, handsFull, hasFoes, hasOdd, mayFight, nextRound, nextTurn, nothing, oddityOf, type QuestNews, questsFit, questsHere, questsOf, type QuestState, roundsOf, sendChasers, stepOf, stillCalled, takeOn } from './quests.ts';
-import { factionsFit, type FactionState, freed, isHome, localShips, lostHome, settleFactions, type TrustNews, wonAt } from './factions.ts';
+import { factionsFit, type FactionState, freed, isHome, localShips, lostHome, patronOf, settleFactions, type TrustNews, wonAt } from './factions.ts';
 import { openStalls, stallsFit, type Stalls } from './market.ts';
 import { isTrial, settleTrial } from './vault.ts';
 import { FIRST_START, startOf } from './campaign-starts.ts';
@@ -372,7 +372,7 @@ export class Campaign {
     let places = drawPlaces(rules, ships, ark, flagship, rng);
     const redraws = redrawsOf(width * height, places.length);
     for (let again = 0; again < redraws && crowded(places); again++) places = drawPlaces(rules, ships, ark, flagship, rng, again >= redraws / 4);
-    const factions = settleFactions(rules, places, seed);
+    const factions = settleFactions(rules, places, seed, from.patron);
     // (Whatever else the map has is as it would be without.)
     const wreck = !!last && putWreck(last, rules, places, ark, flagship, (kind, near) => guardsFor(kind, near, rules, ships, makeRng(seed + WRECK_SEED)));
     const campaign = new Campaign(rules, ships, {
@@ -392,6 +392,8 @@ export class Campaign {
       first.wins = first.winsElsewhere = campaign.winsForAce;
       campaign.honour(first);
     }
+    const patron = patronOf(campaign);
+    if (patron) campaign.state.seen.push(patron.home.row * width + patron.home.col);
     campaign.look();
     campaign.aim();
     return campaign;

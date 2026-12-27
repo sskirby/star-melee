@@ -406,6 +406,9 @@ has a weak side too: little metal, few ships, or an alarm that has begun to rise
 one that you lose, such as winning five battles with one ship or finishing a quest; the menu says what each asks for and how far you have come. That is kept
 in the browser. With tweaks to the rules or ships in use, nothing is unlocked. They are `start` and `starts` in `config/campaign.json`.
 
+Five of them have a faction behind them, one for each faction. You get three of its ships and no metal, it trusts you a step already, and its homeworld is on the map from the
+first turn. The other factions take more trust for each step. You unlock such a start by all three steps of trust with that faction in one campaign.
+
 - **The map** is dark where the ark hasn't been. A **?** is a signal: something is there. Click a hex, or move over the map with your flying keys, to read what
   is known of it: who guards a place you can see from afar, what it gives only once the ark has been there. Space or the big button does what can be done there, and Enter ends the turn: while the ark could still do something where it is, only holding Enter or the End turn button does. The ark goes a few hexes a turn and works at one place a turn.
 - **Terrain** lies between the places. The ark swings past a star for more hexes, comes out of another black hole than it went in, feels its way through asteroid belts, and hides from the Dominion in

@@ -21,7 +21,7 @@ import { scoreText } from './teams.ts';
 import { Badge, Button, Card, CardList, cx, Detail, Hint, HoldButton, isAgain, ListHeading, Panel, playerColor, SwitchButton, SwitchRow, useKeysTakeFocus, type Click } from './ui-kit.tsx';
 import type { Campaign, FleetShip } from './campaign.ts';
 import type { Game } from './main.ts';
-import type { GauntletUpgrade, KeyCode, ShipConfig } from './types.ts';
+import type { CampaignStart, GauntletUpgrade, KeyCode, ShipConfig } from './types.ts';
 import { Fleets } from './melee-ui.tsx';
 import { CAMPAIGN_INTRO } from './how-to-play.tsx';
 import { wardLost } from './sim/ward.ts';
@@ -56,30 +56,35 @@ const GiveUp = ({ g }: GameProps) => <div><HoldButton g={g} action="newCampaign"
 
 /** The ways to set off, to pick one of. Those that are locked show only the outlines of their ships, and what to do to unlock them. */
 function Starts({ g }: GameProps) {
-  const { campaign: { from, record, freshStarts }, config: { campaign: rules, ships } } = g, all = startsOf(rules);
+  const { campaign: { from, record }, config: { campaign: rules, ships } } = g, all = startsOf(rules), backed = all.filter((s) => s.patron);
   return (<>
     <p className="m-0 phone:text-xs">Every campaign has a new map, takes an hour or so, and is saved after every step. {all.some((s) => !isOpen(record, s)) && 'What you do in it unlocks other ways to set off.'}</p>
-    <ul id="campaign-starts" aria-label="How to set off" className="m-0 grid list-none grid-cols-4 gap-2 p-0 narrow:grid-cols-2 phone:gap-1.5">
-      {all.map((s) => {
-        const open = isOpen(record, s), progress = open ? '' : progressText(rules, record, s), picked = s.id === from.id;
-        return (
-          <li key={s.id} className="flex">
-            <Button id={`start-${s.id}`} aria-pressed={open ? picked : undefined} disabled={!open} onClick={() => g.campaign.pickStart(s.id)}
-                    className={cx('flex w-full flex-col items-center gap-1 rounded-md border bg-field px-1.5 py-2 text-center disabled:opacity-100 phone:gap-0.5 phone:py-1', picked ? 'border-gold' : 'border-line enabled:hover:border-card-hover')}>
-              <span className="flex h-12 items-center justify-center phone:h-8">{s.ships.slice(0, 4).map((id, i) => { const ship = g.shipById(id); return ship && <ShipPicture key={i} g={g} s={ship} className={cx('block size-12 phone:size-8', !open && '[filter:brightness(0)_invert(0.28)]')} />; })}</span>
-              <span className={cx('font-bold', picked && 'text-gold')}>{s.name}{freshStarts.includes(s.id) && <> <Badge>New</Badge></>}</span>
-              {!open && <span className="text-xs leading-tight opacity-75"><span className="sr-only">Locked. </span>{s.unlock!.text}</span>}
-              {progress && <span className="text-xs leading-tight text-energy">{progress}</span>}
-            </Button>
-          </li>);
-      })}
-    </ul>
+    <ul id="campaign-starts" aria-label="How to set off" className="m-0 grid list-none grid-cols-4 gap-2 p-0 narrow:grid-cols-2 phone:gap-1.5">{all.filter((s) => !s.patron).map((s) => <StartCard key={s.id} g={g} s={s} />)}</ul>
+    {backed.length > 0 && <>
+      <ListHeading>With a faction behind you</ListHeading>
+      <ul id="campaign-patrons" aria-label="With a faction behind you" className="m-0 grid list-none grid-cols-5 gap-2 p-0 max-[820px]:grid-cols-3 phone:grid-cols-5 narrow:grid-cols-2 phone:gap-1.5">{backed.map((s) => <StartCard key={s.id} g={g} s={s} />)}</ul>
+    </>}
     {/* In view all the time, also while the list above it scrolls under it. */}
     <div id="campaign-start" className="sticky -bottom-3.5 flex items-center gap-4 rounded-md border border-line bg-panel px-3 py-2.5 phone:-bottom-2 phone:gap-2.5 phone:py-1.5">
       {from.ships.slice(0, 4).map((id, i) => { const ship = g.shipById(id); return ship && <span key={i} data-tip-ship={id} className="flex-none cursor-help"><ShipPicture g={g} s={ship} className="block size-16 phone:size-9" /></span>; })}
       <div className="flex min-w-0 flex-col gap-1 phone:gap-0 phone:text-xs"><b className="text-gold">{from.name}</b><span>{from.description}</span><span className="opacity-75">{startText(rules, ships, from)}</span></div>
     </div>
   </>);
+}
+
+/** One way to set off, to pick, or with what unlocks it. */
+function StartCard({ g, s }: GameProps & { s: CampaignStart }) {
+  const { campaign: { from, record, freshStarts }, config: { campaign: rules } } = g, open = isOpen(record, s), progress = open ? '' : progressText(rules, record, s), picked = s.id === from.id;
+  return (
+    <li className="flex">
+      <Button id={`start-${s.id}`} aria-pressed={open ? picked : undefined} disabled={!open} onClick={() => g.campaign.pickStart(s.id)}
+              className={cx('flex w-full flex-col items-center gap-1 rounded-md border bg-field px-1.5 py-2 text-center disabled:opacity-100 phone:gap-0.5 phone:py-1', picked ? 'border-gold' : 'border-line enabled:hover:border-card-hover')}>
+        <span className="flex h-12 items-center justify-center phone:h-8">{s.ships.slice(0, 4).map((id, i) => { const ship = g.shipById(id); return ship && <ShipPicture key={i} g={g} s={ship} className={cx('block size-12 phone:size-8', !open && '[filter:brightness(0)_invert(0.28)]')} />; })}</span>
+        <span className={cx('font-bold', picked && 'text-gold')}>{s.name}{freshStarts.includes(s.id) && <> <Badge>New</Badge></>}</span>
+        {!open && <span className="text-xs leading-tight opacity-75"><span className="sr-only">Locked. </span>{s.unlock!.text}</span>}
+        {progress && <span className="text-xs leading-tight text-energy">{progress}</span>}
+      </Button>
+    </li>);
 }
 
 /** In place of the players' columns: the campaign to go on with, or what a new one is like. */

@@ -291,7 +291,7 @@ test('a tweak is told of factions with the same id, steps out of order and ships
   factions.list[2].ships.great = ['no_such_ship'];
   factions.steps.great = 2;
   const told: string[] = [];
-  await loadConfig(async (path) => (path === 'config/campaign.json' ? { ...await readJson(path) as object, factions } : readJson(path)), (problems) => told.push(...problems.map((p) => p.where)));
+  await loadConfig(async (path) => (path === 'config/campaign.json' ? { ...await readJson(path) as object, factions, starts: [] } : readJson(path)), (problems) => told.push(...problems.map((p) => p.where)));
   assert.deepEqual(told.toSorted(), ['factions.list[1].id', 'factions.list[2].ships.great[0]', 'factions.steps.great'].map((w) => `config/campaign.json: ${w}`));
 });
 

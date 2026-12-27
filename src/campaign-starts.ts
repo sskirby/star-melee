@@ -4,6 +4,7 @@
 //
 // Pure TypeScript but for StartsStore, so the tests run it in Node.
 
+import { factionsOf } from './factions.ts';
 import type { Campaign } from './campaign.ts';
 import type { CampaignConfig, CampaignFeat, CampaignStart } from './types.ts';
 
@@ -15,21 +16,28 @@ export const startsOf = ({ start, starts }: CampaignConfig): CampaignStart[] => 
 /** The start with this id, or the first one if there is none. */
 export const startOf = (rules: CampaignConfig, id: string | undefined): CampaignStart => startsOf(rules).find((s) => s.id === id) ?? startsOf(rules)[0];
 
+/** A kind of thing that unlocks a start. Trust is another one for each faction (id). */
+type Feat = Exclude<CampaignFeat, 'trust'> | `trust:${string}`;
+/** What unlocks this start, which has to be a locked one. */
+const featOf = ({ unlock, patron }: CampaignStart): Feat => (unlock!.by === 'trust' ? `trust:${patron}` : unlock!.by);
+/** The most the player has done in one campaign of what unlocks this start. */
+export const doneOf = ({ best }: StartsRecord, start: CampaignStart): number => best[featOf(start)] ?? 0;
+
 /** What the player has done so far. */
 export interface StartsRecord {
   /** The starts (ids) that they have unlocked: those stay so, whatever the config asks for later. */
   unlocked: string[];
   /** The starts (ids) from which they have won a campaign. */
   won: string[];
-  /** The most they have done of each kind of thing in one campaign. */
-  best: Partial<Record<CampaignFeat, number>>;
+  /** The most they have done of each kind of thing in one campaign, by `featOf`. */
+  best: Partial<Record<Feat, number>>;
 }
 export const NO_RECORD: StartsRecord = { unlocked: [], won: [], best: {} };
 
 const bought = (c: Campaign) => c.refits.filter(({ id }) => !startOf(c.rules, c.state.start).refits?.includes(id) && !c.state.given?.includes(id));
 
-/** How far a campaign has come, for each kind of thing that can unlock a start. (`starts` is about all campaigns.) */
-const FEATS: Record<Exclude<CampaignFeat, 'starts'>, (c: Campaign) => number> = {
+/** How far a campaign has come, for each kind of thing that can unlock a start. (`starts` is about all campaigns, and `trust` about each faction.) */
+const FEATS: Record<Exclude<CampaignFeat, 'starts' | 'trust'>, (c: Campaign) => number> = {
   // (What the ark set off with, or was given, is no work of the player's.)
   bays: (c) => bought(c).reduce((n, r) => n + (r.adds?.wing ?? 0), c.rules.wing),
   parts: (c) => bought(c).length,
@@ -42,10 +50,11 @@ const FEATS: Record<Exclude<CampaignFeat, 'starts'>, (c: Campaign) => number> = 
 /** What the player has done, once this campaign counts too as it stands now. */
 export function withCampaign(record: StartsRecord, c: Campaign): StartsRecord {
   const id = startOf(c.rules, c.state.start).id, won = c.state.over === 'won' && !record.won.includes(id) ? [...record.won, id] : record.won;
-  const best = { ...record.best, starts: won.length };
+  const best: StartsRecord['best'] = { ...record.best, starts: won.length };
   for (const [feat, of] of Object.entries(FEATS) as [keyof typeof FEATS, (c: Campaign) => number][]) best[feat] = Math.max(best[feat] ?? 0, of(c));
+  for (const f of factionsOf(c)) best[`trust:${f.id}`] = Math.max(best[`trust:${f.id}`] ?? 0, f.step);
   const next = { ...record, won, best };
-  return { ...next, unlocked: [...record.unlocked, ...startsOf(c.rules).filter((s) => !isOpen(record, s) && best[s.unlock!.by]! >= s.unlock!.count).map((s) => s.id)] };
+  return { ...next, unlocked: [...record.unlocked, ...startsOf(c.rules).filter((s) => !isOpen(record, s) && doneOf(next, s) >= s.unlock!.count).map((s) => s.id)] };
 }
 
 export const isOpen = ({ unlocked }: StartsRecord, { id, unlock }: CampaignStart): boolean => !unlock || unlocked.includes(id);

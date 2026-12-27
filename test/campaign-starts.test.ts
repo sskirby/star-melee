@@ -6,6 +6,7 @@ import { Campaign, parseCampaign } from '../src/campaign.ts';
 import { FIRST_START, isOpen, NO_RECORD, parseRecord, startOf, startsOf, withCampaign, type StartsRecord } from '../src/campaign-starts.ts';
 import { progressText, startText } from '../src/campaign-words.ts';
 import { loadConfig } from '../src/config.ts';
+import { factionsOf, knownFactions, nextStep, patronOf, shipPick } from '../src/factions.ts';
 import { advance } from '../src/quests.ts';
 import { captainOf } from '../src/rival.ts';
 import type { CampaignFeat, CampaignStart } from '../src/types.ts';
@@ -38,6 +39,72 @@ for (const s of startsOf(rules)) {
 test('the ships that a campaign begins with can be built again', () => {
   assert.deepEqual(begin('deserters').state.blueprints, startOf(rules, 'deserters').ships);
 });
+
+for (const { name, id, ships: theirs, patron } of rules.starts.filter((s) => s.patron)) {
+  const { ships: shared } = rules.factions.list.find((f) => f.id === patron)!;
+  test(`${name} sets off with three ships of theirs`, () => {
+    assert.equal(theirs.length, 3);
+    assert.deepEqual(theirs.filter((ship) => !Object.values(shared).flat().includes(ship)), []);
+  });
+
+  test(`${name} is in every galaxy that it sends an ark to`, () => {
+    for (let seed = 0; seed < 40; seed++) {
+      const { factions } = Campaign.start(rules, ships, seed, upgrades, startOf(rules, id)).state;
+      assert.equal(factions!.filter((f) => f.id === patron).length, 1, `seed ${seed}`);
+      assert.equal(new Set(factions!.map((f) => f.id)).size, 3, `seed ${seed}`);
+    }
+  });
+}
+
+/** The patron of a campaign that sets off with the Brood, and one of the others. */
+function withBrood() {
+  const c = begin('with-brood'), patron = patronOf(c)!;
+  return { c, patron, other: factionsOf(c).find((f) => f !== patron)! };
+}
+
+test('a patron trusts the ark a step already', () => {
+  const { patron } = withBrood();
+  assert.deepEqual([patron.id, patron.trust, patron.step], ['brood', rules.factions.steps.small, 1]);
+});
+
+test('a patron has no ship to choose from on the first turn', () => assert.equal(shipPick(withBrood().c), null));
+
+test('a patron shares its middle ship at the usual trust', () => {
+  const { c, patron } = withBrood();
+  assert.equal(nextStep(c, patron)!.size, 'middle');
+  assert.equal(nextStep(c, patron)!.trust, rules.factions.steps.middle);
+});
+
+test('the other factions take more trust for a step while there is a patron', () => {
+  const { c, other } = withBrood();
+  assert.equal(nextStep(c, other)!.trust, rules.factions.steps.small + rules.factions.wary);
+  assert.ok(rules.factions.wary > 0);
+});
+
+test('without a patron every faction takes the usual trust', () => {
+  const c = begin();
+  assert.deepEqual(factionsOf(c).map((f) => nextStep(c, f)!.trust), Array(3).fill(rules.factions.steps.small));
+});
+
+test('the homeworld of a patron is on the map from the first turn', () => {
+  const { c, patron } = withBrood();
+  assert.ok(c.isSeen(patron.home));
+  assert.ok(knownFactions(c).includes(patron));
+});
+
+test('a patron that the game doesn\'t have changes nothing', () => {
+  assert.deepEqual(modded({ patron: 'nobody' }).state.factions, modded({}).state.factions);
+});
+
+for (const [what, factions] of Object.entries({
+  'a patron that is junk': (all: object[]) => [{ ...all[0], patron: 'yes' }, ...all.slice(1)],
+  'two patrons': (all: object[]) => all.map((f) => ({ ...f, patron: true })),
+})) {
+  test(`a save with ${what} is no campaign`, () => {
+    const { state } = begin();
+    assert.equal(parseCampaign(JSON.stringify({ ...state, factions: factions(state.factions!) }), rules, ships, upgrades), null);
+  });
+}
 
 test('an ark that sets off with a second launch bay launches two ships', () => {
   assert.equal(begin('wing-leaders').launches, 2);
@@ -100,7 +167,7 @@ test('nothing but the first start is open at first', () => {
 for (const s of startsOf(rules)) test(`setting off as ${s.name} unlocks nothing by itself`, () => assert.deepEqual(opened(begin(s.id)), []));
 
 /** Does each kind of thing so many times in a campaign. */
-const DO: Record<Exclude<CampaignFeat, 'starts'>, (c: Campaign, n: number) => void> = {
+const DO: Record<Exclude<CampaignFeat, 'starts' | 'trust'>, (c: Campaign, n: number) => void> = {
   bays: (c, n) => { c.state.refits = ['bay-2', 'bay-3'].slice(0, n - 1); },
   parts: (c, n) => { c.state.refits = rules.refits.filter((r) => !r.adds?.wing).slice(0, n).map((r) => r.id); },
   wins: (c, n) => { c.state.fleet[1].wins = n; },
@@ -116,6 +183,28 @@ for (const by of Object.keys(DO) as (keyof typeof DO)[]) {
   test(`${name} stays locked just short of its feat`, () => assert.ok(!after(unlock!.count - 1).includes(id)));
   test(`${name} is unlocked in a campaign that is lost, too`, () => assert.deepEqual(after(unlock!.count, 'lost'), [id]));
 }
+
+const patronStarts = rules.starts.filter((s) => s.patron);
+/** A campaign in whose galaxy this faction (id) is, which has shared so many ships. */
+function trustedBy(id: string, step: number): Campaign {
+  const c = begin();
+  c.state.factions = [{ ...c.state.factions![0], id, step }];
+  return c;
+}
+
+test('every faction has a start with it behind the ark', () => {
+  assert.deepEqual(patronStarts.map((s) => s.patron), rules.factions.list.map((f) => f.id));
+});
+
+for (const { id, name, patron } of patronStarts) {
+  test(`${name} is unlocked by all three steps of their trust`, () => assert.deepEqual(opened(trustedBy(patron!, 3)), [id]));
+  test(`${name} stays locked at two steps of their trust`, () => assert.deepEqual(opened(trustedBy(patron!, 2)), []));
+}
+
+test('steps of trust with two factions don\'t add up', () => {
+  const record = withCampaign(NO_RECORD, trustedBy('brood', 2));
+  assert.deepEqual(opened(trustedBy('courts', 2), record), []);
+});
 
 test('an ace who waits for a ship counts as one', () => {
   const c = begin();
@@ -220,6 +309,16 @@ test('a start says that the alarm has begun to rise', () => {
 test('a start says that it has an ace', () => {
   const said = startText(rules, ships, startOf(rules, 'flight-academy'));
   assert.ok(said.includes('The first ship has an ace.'), said);
+});
+
+test('a start with a patron says what that is worth', () => {
+  assert.equal(startText(rules, ships, startOf(rules, 'with-brood')), 'Mire Leech, Umbral Weaver and Hex Bloom. No metal, 60 crew. They trust you already. Other factions will take longer.');
+});
+
+test('a locked start with a patron says how many steps of their trust the player had', () => {
+  const brood = startOf(rules, 'with-brood');
+  assert.equal(progressText(rules, withCampaign(NO_RECORD, trustedBy('brood', 2)), brood), '2 of 3');
+  assert.equal(progressText(rules, withCampaign(NO_RECORD, trustedBy('courts', 2)), brood), '');
 });
 
 test('a locked start says how far the player has come', () => {

@@ -16,7 +16,7 @@ import { leftAt, nothingLeft } from './last-ark.ts';
 import { trialOf } from './vault.ts';
 import { listed } from './util.ts';
 import { guardsOwner, surelyGuarded, type Campaign, type DominionNews, type FleetShip, type Mover, type Outcome, type Place, type Scanned } from './campaign.ts';
-import type { StartsRecord } from './campaign-starts.ts';
+import { doneOf, type StartsRecord } from './campaign-starts.ts';
 import type { CampaignConfig, CampaignGift, CampaignOption, CampaignQuest, CampaignRefit, CampaignStart, ConvoyGift, ShipConfig } from './types.ts';
 
 const lowerFirst = (text: string): string => text.charAt(0).toLowerCase() + text.slice(1);
@@ -40,15 +40,16 @@ export const partText = (c: Campaign, one: CampaignRefit): string =>
   (one.adds?.wing && !c.refits.includes(one) && c.ark.wing + one.adds.wing <= c.launches ? `${one.description}, which two players have already. The next bay needs this one` : one.description);
 
 /** What a campaign begins with, for the player to pick from. */
-export function startText(rules: CampaignConfig, ships: readonly ShipConfig[], { ships: ids, metal, crew, refits = [], ace, alarm }: CampaignStart): string {
+export function startText(rules: CampaignConfig, ships: readonly ShipConfig[], { ships: ids, metal, crew, refits = [], ace, alarm, patron }: CampaignStart): string {
   const names = ids.flatMap((id) => ships.find((s) => s.id === id)?.name ?? []), parts = rules.refits.filter((r) => refits.includes(r.id)).map((r) => r.name.toLowerCase());
-  return [names.length && `${listed(names)}.`, `${metal || 'No'} metal, ${crew} crew.`, parts.length && `The ark has: ${listed(parts)}.`, ace && 'The first ship has an ace.', alarm && `The alarm starts at ${alarm} of ${rules.alarm.max}.`].filter(Boolean).join(' ');
+  return [names.length && `${listed(names)}.`, `${metal || 'No'} metal, ${crew} crew.`, parts.length && `The ark has: ${listed(parts)}.`, ace && 'The first ship has an ace.', alarm && `The alarm starts at ${alarm} of ${rules.alarm.max}.`,
+    rules.factions.list.some((f) => f.id === patron) && 'They trust you already. Other factions will take longer.'].filter(Boolean).join(' ');
 }
 /** How far the player has come with what unlocks a start. Empty if that says nothing. */
-export function progressText(rules: CampaignConfig, { best }: StartsRecord, { unlock }: CampaignStart): string {
-  const done = best[unlock!.by] ?? 0;
+export function progressText(rules: CampaignConfig, record: StartsRecord, start: CampaignStart): string {
+  const { unlock } = start, done = doneOf(record, start);
   if (unlock!.count < 2 || done <= (unlock!.by === 'bays' ? rules.wing : 0)) return '';
-  return unlock!.by === 'starts' ? `${done} of ${unlock!.count}` : `Best so far: ${done}`;
+  return ['starts', 'trust'].includes(unlock!.by) ? `${done} of ${unlock!.count}` : `Best so far: ${done}`;
 }
 
 /** One line about a thing the ark can do: what it brings, and who is in the way as far as the player may know. */

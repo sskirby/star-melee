@@ -132,13 +132,13 @@ test('in a small window a campaign with a large fleet scrolls in its box rather 
 
 test('a new campaign: a click picks how to set off, and what that means stays in view, also in a small window and on a phone', async ({ page }) => {
   await noPixels(page);
-  await page.addInitScript(() => localStorage.setItem('kirbyMelee.campaignStarts', JSON.stringify({ unlocked: ['wing-leaders', 'one-small-ship'] })));
+  await page.addInitScript(() => localStorage.setItem('kirbyMelee.campaignStarts', JSON.stringify({ unlocked: ['wing-leaders', 'one-small-ship', 'with-unlikely'] })));
   await openGame(page);
   await page.getByRole('button', { name: 'Campaign' }).click();
   for (const [width, height] of [[1280, 720], [800, 600], [640, 720], [734, 340]]) {
     await page.setViewportSize({ width, height });
     const box = async (sel: string) => (await page.locator(sel).boundingBox())!, bottom = async (sel: string) => { const b = await box(sel); return b.y + b.height; };
-    for (const [id, name] of [['wing-leaders', 'Wing leaders'], ['one-small-ship', 'One small ship'], ['first', 'Refugees']]) {
+    for (const [id, name] of [['wing-leaders', 'Wing leaders'], ['one-small-ship', 'One small ship'], ['with-unlikely', 'The Unlikely'], ['first', 'Refugees']]) {
       await page.locator(`#start-${id}`).focus(); // (as Tab does)
       expect(await bottom(`#start-${id}`), `${name} is clear of what is said about the one picked, ${width}x${height}`).toBeLessThanOrEqual((await box('#campaign-start')).y + 1);
       await page.locator(`#start-${id}`).click();
@@ -150,7 +150,7 @@ test('a new campaign: a click picks how to set off, and what that means stays in
     const under = await page.locator('#campaign-panel').evaluate((panel) => {
       panel.scrollTop = 0;
       const { left, width, bottom } = panel.getBoundingClientRect();
-      return [0.12, 0.37, 0.62, 0.87].map((x) => document.elementFromPoint(left + width * x, bottom - 4)?.closest('#campaign-starts')?.id);
+      return [0.12, 0.37, 0.62, 0.87].map((x) => document.elementFromPoint(left + width * x, bottom - 4)?.closest('#campaign-starts, #campaign-patrons')?.id);
     });
     expect(under, `${width}x${height}`).toEqual(Array(4).fill(undefined));
   }
