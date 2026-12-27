@@ -17,6 +17,8 @@ test('a player picks a layout, sees it on the keyboard, and changes a key by cli
   await expect(drawn('KeyI'), 'lit while pressed').toHaveAttribute('data-lit');
   await page.keyboard.up('KeyI');
   await expect(drawn('KeyI')).not.toHaveAttribute('data-lit');
+  await keys.getByRole('button', { name: 'Far apart' }).click();
+  await expect(drawn('Digit2')).toHaveText('2thrust');
   await keys.getByRole('button', { name: 'With number pad' }).click();
   await expect(drawn('Numpad1')).toHaveText('1primary');
   await keys.getByRole('button', { name: 'AZERTY' }).click();

@@ -3,7 +3,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { openGame, type BareGame } from './bare-game.ts';
 import { readJson } from './helpers.ts';
-import { checkKeys } from '../src/key-layouts.ts';
+import { checkKeys, GAME_KEYS } from '../src/key-layouts.ts';
 import { keyLabel } from '../src/key-letters.ts';
 import { saveSettings } from '../src/choices.ts';
 import { setSetting, settings } from '../src/settings.ts';
@@ -56,6 +56,35 @@ test('a layout counts at once, in the picker and in a fight, and the next visit 
   assert.equal(keys(next).players[1].primary, 'Numpad1');
   next.game.pickKeyLayout('any');
   assert.deepEqual(keys(next), controls);
+});
+
+test('far apart, both hands of each player still have their places, and what they took from the game has other keys', async () => {
+  const p = await keysPage(), { game } = p;
+  game.pickKeyLayout('apart');
+  const { players, ...rest } = keys(p), flown = players.flatMap((k) => Object.values(k)), others = GAME_KEYS.map((use) => rest[use]);
+  assert.deepEqual(players[1], { thrust: 'KeyL', down: 'Period', left: 'Comma', right: 'Slash', primary: 'ArrowDown', secondary: 'ArrowRight' });
+  assert.ok(!others.includes(undefined));
+  assert.equal(new Set([...flown, ...others]).size, flown.length + others.length, 'no key has two uses');
+  assert.deepEqual([game.modeKey, game.replayKey], ['KeyY', 'KeyV']);
+  game.openSidePage(null);
+  game.startMatch({ ships: ['red_marlin', 'iron_swarm'], humans: [true, true], seed: 1 });
+  for (const code of ['Digit2', 'KeyQ', 'KeyR', 'KeyL', 'Slash', 'ArrowDown']) p.down(code);
+  assert.deepEqual(game.keys.player(0), { thrust: true, left: true, right: false, primary: true, secondary: false });
+  assert.deepEqual(game.keys.player(1), { thrust: true, left: false, right: true, primary: true, secondary: false });
+});
+
+test('far apart, player 2\'s fire keys do nothing on the pause screen, where the other arrows still move', async () => {
+  const p = await keysPage(), { game } = p;
+  game.pickKeyLayout('apart');
+  game.openSidePage(null);
+  game.startMatch({ seed: 1 });
+  p.press('Escape');
+  p.press('ArrowDown');
+  assert.equal(game.pauseChoice, 0);
+  p.press('Period');
+  assert.equal(game.pauseChoice, 1);
+  p.press('ArrowUp');
+  assert.equal(game.pauseChoice, 0);
 });
 
 test('a key pressed while the page waits for one is the new key, and does nothing else', async () => {

@@ -448,9 +448,10 @@ export class CampaignMode extends GameMode {
     const { ark, retreat, pause, mute, mode } = this.game.config.controls;
     return [ark, pause, mute, mode].includes(retreat) ? undefined : this.game.unlessFlown(retreat);
   }
-  /** The key for what the ark can do at this place in the list, while it is up. */
+  /** The key for what the ark can do at this place in the list, while it is up: 1, 2 and 3, or 4, 5 and 6 if a player flies with one of those. */
   helpKey(i: number): string | undefined {
-    const { ark, pause, mute, mode } = this.game.config.controls, key = `Digit${i + 1}`;
+    const { ark, pause, mute, mode } = this.game.config.controls, flown = HELP_KINDS.some((_, at) => !this.game.unlessFlown(`Digit${at + 1}`));
+    const key = `Digit${i + 1 + (flown ? HELP_KINDS.length : 0)}`;
     return [ark, pause, mute, mode].includes(key) ? undefined : this.game.unlessFlown(key);
   }
 

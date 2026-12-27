@@ -452,11 +452,22 @@ test('the ark\'s key gives way to whoever else has it, and says so', async () =>
     assert.equal(p.game.campaign.arkKey, undefined);
     set(shipped);
   }
-  for (const other of [{ mute: 'Digit1' }, { ark: 'Digit1' }, { pause: 'Digit1' }, { players: [{ ...one, primary: 'Digit1' }, ...others] }]) {
+  for (const other of [{ mute: 'Digit1' }, { ark: 'Digit1' }, { pause: 'Digit1' }]) {
     set(other);
     assert.deepEqual([p.game.campaign.helpKey(0), p.game.campaign.helpKey(1)], [undefined, 'Digit2']);
     set(shipped);
   }
+});
+
+test('4 to 6 pick what the ark does for a player who flies with one of 1 to 3', async () => {
+  const { p, world } = await flown(), { game } = p;
+  game.pickKeyLayout('apart');
+  p.press('KeyA');
+  assert.deepEqual(['btn-help-crate', 'btn-help-volley', 'btn-ark'].map((id) => p.text(id)), ['Repair crate (4)', 'Volley (5)', 'Not now (A)']);
+  p.press('Digit2');
+  assert.ok(p.shows('btn-help-crate'), 'that is thrust');
+  p.press('Digit4');
+  assert.equal(world.powerUps.length, 1);
 });
 
 test('keys saved before the ark had one: E stays what it was, and the ark goes without', async () => {
