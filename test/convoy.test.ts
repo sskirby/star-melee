@@ -4,6 +4,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { teamSeats } from '../src/seats.ts';
 import { AIPilot } from '../src/ai.ts';
+import { willTrip } from '../src/ai/projectile.ts';
 import { sendHelp } from '../src/ark-help.ts';
 import { radians } from '../src/angles.ts';
 import { Campaign, parseCampaign } from '../src/campaign.ts';
@@ -17,7 +18,7 @@ import { damageTransport, underWay } from '../src/sim/convoy.ts';
 import { arcsOnTo } from '../src/sim/beams.ts';
 import { damageShip, together } from '../src/sim/damage.ts';
 import { structures } from '../src/sim/platforms.ts';
-import { goOff } from '../src/sim/projectiles.ts';
+import { goOff, spawnProjectile } from '../src/sim/projectiles.ts';
 import type { CampaignConfig, ShipConfig } from '../src/types.ts';
 import { byId, calm, run, weightless, withAbility, seated } from './arena.ts';
 import { openGame } from './bare-game.ts';
@@ -169,6 +170,12 @@ test('a saved world counts the convoy, and must have its lists', () => {
   }
 });
 
+/** A shot of the escort's right beside this ship. */
+function shotBeside(w: World, me: World['ships'][0]): void {
+  const foe = w.ships[2], shot = spawnProjectile(w, foe, { x: 0, y: 0, angle: radians(0), ab: ability(foe.cfg, 'primary', 'projectile') });
+  Object.assign(shot, { homing: null, x: me.x, y: me.y - 60, vx: 0, vy: 0 });
+}
+
 /** One of each ability that asks for a ship: this pilot of it, close to a transport, with the escort far off or close by. */
 function besideTransport(ship: string | ShipConfig, foeNear: boolean): { w: World; me: World['ships'][0]; pilot: AIPilot } {
   const w = battle(1, { ours: [typeof ship === 'string' ? byId(ship) : ship, B], spec: { ...spec, speed: 1, hp: 1e6 } });
@@ -201,6 +208,25 @@ test('a computer pilot keeps from a transport what does nothing to it', () => {
   }
 });
 
+test('a computer pilot judges by the kind of its ability what is of use against a transport', () => {
+  // What it does with the transport `away` in front of it (or behind), and with a ship in its place.
+  const uses = (ship: string | ShipConfig, away: number, more: (w: World, me: World['ships'][0]) => void = () => {}) => [true, false].map((transport) => {
+    const { w, me } = besideTransport(ship, false), [t] = w.transports, pilot = new AIPilot(w, me, 'hard');
+    if (!transport) pilot.isTransport = () => false;
+    w.time = 9;
+    w.arena.place(me, t.x - away, t.y);
+    Object.assign(me, { angle: 0, energy: me.cfg.energy.max, invuln: 0 });
+    more(w, me);
+    return !!pilot.update().secondary;
+  });
+  const status = { kind: 'shutdown', duration: 2 } as const, one = shotBeside, two: typeof one = (w, me) => { one(w, me); one(w, me); };
+  assert.deepEqual(uses(withAbility('concord_explorer', 'secondary', { status, radius: 400 }), 200, two), [false, true], 'no crew to put a status on, whatever else is near');
+  assert.deepEqual(uses('fold_navigator', 700), [false, true], 'no use in getting behind it');
+  assert.deepEqual(uses('ragnarok_ark', 250), [false, true], 'nor in a bomb beside it');
+  assert.deepEqual(uses('grid_lightjet', -300), [true, true], 'but a light wall stops it');
+  assert.deepEqual(uses('polite_disagreement', 400, one), [true, true], 'and one shot of the escort is worth turning round');
+});
+
 test('a computer pilot foresees that its lightning arcs on to a transport', () => {
   const { w, me, pilot } = besideTransport('psion_arbiter', false), beam = ability(me.cfg, 'primary', 'beam'), [t] = w.transports;
   w.arena.place(me, t.x - 300, t.y - 80);
@@ -219,7 +245,7 @@ test('a computer pilot aims its bomb at a transport as one that doesn\'t fall', 
     w.arena.place(me, t.x - 500, t.y);
     Object.assign(me, { vx: 0, vy: 0, angle: radians(0) });
     const at = pilot.transportToStop()!;
-    return pilot.willTrip(bomb, transport ? at : { ...at, id: -1 });
+    return willTrip(pilot, bomb, transport ? at : { ...at, id: -1 });
   });
   assert.deepEqual(trips, [false, true]);
 });
