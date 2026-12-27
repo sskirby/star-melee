@@ -52,20 +52,47 @@ test('the flagship is huge, with five parts round its middle that go where it go
   for (const p of w.parts) assert.ok(w.arena.distance(p, b) + p.r <= hullReach(b) + fit.size * 0.1, p.name);
 });
 
-test('while an escort is left nothing hurts it, and only its nose gun fires', () => {
-  const { w, s, b, e, part } = facing({ escort: true });
-  still(w, 8);
+/** The battle has gone on for a while, with an escort left. */
+function escorted() {
+  const all = facing({ escort: true });
+  still(all.w, 8);
+  return all;
+}
+/** Then the escort was beaten. */
+function escortBeaten() {
+  const all = escorted();
+  beat(all.w, all.e);
+  return all;
+}
+
+test('while an escort is left, the flagship is shielded', () => {
+  const { w, b, part } = escorted();
   assert.equal(b.flagship!.phase, 1);
   assert.equal(holdText(w), 'Shielded: beat its last escort');
   assert.ok(isPartGuarded(part('nose')));
+});
+
+test('while an escort is left, nothing hurts the flagship or its parts', () => {
+  const { w, b, part } = escorted();
   for (const at of [b, part('port')]) damage(w, at, 50, at.x, at.y);
   assert.deepEqual([b.crew, part('port').hp], [b.cfg.crew, fit.hp.battery]);
+});
+
+test('while an escort is left, only the nose gun fires', () => {
+  const { w, s } = escorted();
   assert.ok(s.crew < s.cfg.crew, 'the nose gun');
   assert.equal(w.projectiles.length, 0, 'not the batteries');
-  beat(w, e);
+});
+
+test('once the last escort is beaten, the flagship\'s shield is down', () => {
+  const { w, b } = escortBeaten();
   assert.equal(b.flagship!.phase, 2);
   assert.equal(b.shield, 0);
   assert.equal(holdText(w), 'Shield down: shoot it apart');
+});
+
+test('once the last escort is beaten, the parts can be shot', () => {
+  const { w, part } = escortBeaten();
   damage(w, part('port'), 1, 0, 0);
   assert.equal(part('port').hp, fit.hp.battery - 1);
 });
@@ -86,49 +113,106 @@ test('the shield waits for escorts in reserve too', () => {
   assert.equal(b.flagship!.phase, 2);
 });
 
-test('badly damaged it gets its shield back for a moment, launches fighters, and its nose gun is silent', () => {
-  const { w, b, part } = facing();
+/** With no escort, the flagship has just been damaged badly. */
+function desperate() {
+  const all = facing(), { w, b } = all;
   still(w, 0.2);
   assert.equal(b.flagship!.phase, 2);
   b.crew = Math.floor(b.cfg.crew * fit.rage.crewShare);
   w.step([{}]);
-  assert.deepEqual([b.flagship!.phase, holdText(w)], [3, 'Desperate: don\'t get rammed']);
-  assert.ok(b.shield > fit.rage.shieldSeconds - 0.1);
+  return all;
+}
+/** Then, with its nose gun ready, it stayed so for as long as its shield lasts. `each` looks after every step. */
+function shieldSpent(each: (all: ReturnType<typeof facing>) => void = () => {}) {
+  const all = desperate(), { w, b, part } = all;
   still(w, 0.5);
-  assert.equal(w.drones.filter((d) => d.type === 'fighter').length, fit.hangar.count);
   part('nose').rest = 0;
-  for (let i = 0; i < fit.rage.shieldSeconds / w.dt; i++) { b.energy = b.cfg.energy.max; still(w, w.dt); assert.equal(part('nose').aim, 0, 'an enemy right ahead'); }
-  assert.equal(b.shield, 0);
-  still(w, 25);
-  assert.ok(w.drones.filter((d) => d.alive).length <= fit.hangar.maxActive);
-  assert.equal(b.flagship!.phase, 3, 'it stays so');
+  for (let i = 0; i < fit.rage.shieldSeconds / w.dt; i++) { b.energy = b.cfg.energy.max; still(w, w.dt); each(all); }
+  return all;
+}
+
+test('a flagship that is badly damaged turns desperate', () => {
+  const { w, b } = desperate();
+  assert.deepEqual([b.flagship!.phase, holdText(w)], [3, 'Desperate: don\'t get rammed']);
 });
 
-test('each part that is shot off costs it crew and what the part does', () => {
-  const lose = (name: PartName) => { const all = facing(); still(all.w, 0.1); const p = all.part(name), { crew } = all.b; damage(all.w, p, 1000, p.x, p.y); all.w.step([{}]); assert.equal(crew - all.b.crew, fit.crewPerPart, name); assert.deepEqual(all.b.flagship!.lost, [name]); assert.ok(!all.w.parts.includes(p)); return all; };
-  const nose = lose('nose');
-  nose.b.energy = nose.b.cfg.energy.max;
-  quiet(nose.w);
-  const { crew } = nose.s;
-  still(nose.w, 8);
-  assert.equal(nose.s.crew, crew, 'nothing else is fired ahead');
-  const hangar = lose('hangar');
-  hangar.b.crew = 5;
-  still(hangar.w, 3);
-  assert.equal(hangar.w.drones.length, 0);
-  const port = lose('port'), starboard = lose('starboard');
-  for (const [{ w, s, b }, fires] of [[port, false], [starboard, true]] as const) {
+test('a desperate flagship gets its shield back for a moment', () => {
+  assert.ok(desperate().b.shield > fit.rage.shieldSeconds - 0.1);
+  assert.equal(shieldSpent().b.shield, 0);
+});
+
+test('a desperate flagship launches fighters', () => {
+  const { w } = desperate();
+  still(w, 0.5);
+  assert.equal(w.drones.filter((d) => d.type === 'fighter').length, fit.hangar.count);
+});
+
+test('a desperate flagship\'s nose gun is silent', () => {
+  shieldSpent(({ part }) => assert.equal(part('nose').aim, 0, 'an enemy right ahead'));
+});
+
+test('a flagship stays desperate, with no more fighters out than it can have', () => {
+  const { w, b } = shieldSpent();
+  still(w, 25);
+  assert.ok(w.drones.filter((d) => d.alive).length <= fit.hangar.maxActive);
+  assert.equal(b.flagship!.phase, 3);
+});
+
+/** This part of the flagship has been shot off. `before`: the flagship's crew until then. */
+function shotOff(name: PartName) {
+  const all = facing();
+  still(all.w, 0.1);
+  const p = all.part(name), before = all.b.crew;
+  damage(all.w, p, 1000, p.x, p.y);
+  all.w.step([{}]);
+  return { ...all, gone: p, before };
+}
+for (const name of ['nose', 'hangar', 'port', 'starboard', 'engines'] as const) {
+  test(`shooting off the flagship's ${name} takes the part and costs it crew`, () => {
+    const { w, b, gone, before } = shotOff(name);
+    assert.equal(before - b.crew, fit.crewPerPart);
+    assert.deepEqual(b.flagship!.lost, [name]);
+    assert.ok(!w.parts.includes(gone));
+  });
+}
+
+test('without its nose gun the flagship fires nothing ahead', () => {
+  const { w, s, b } = shotOff('nose');
+  b.energy = b.cfg.energy.max;
+  quiet(w);
+  const { crew } = s;
+  still(w, 8);
+  assert.equal(s.crew, crew);
+});
+
+test('without its hangar the flagship launches no fighters, even desperate', () => {
+  const { w, b } = shotOff('hangar');
+  b.crew = 5;
+  still(w, 3);
+  assert.equal(w.drones.length, 0);
+});
+
+for (const [name, fires] of [['port', false], ['starboard', true]] as const) {
+  test(`without its ${name} battery the flagship ${fires ? 'still fires' : 'fires nothing'} to its left`, () => {
+    const { w, s, b } = shotOff(name);
     Object.assign(s, { x: b.x - 80, y: b.y + 450 });
     let shots = 0;
     for (let i = 0; i < 4 / w.dt; i++) { still(w, w.dt); shots = Math.max(shots, w.projectiles.length); }
-    assert.equal(shots > 0, fires, 'to its left');
-  }
-  const engines = lose('engines');
-  assert.equal(statMultiplier(engines.b, 'thrustMultiplier'), fit.crippled.thrust);
-  assert.equal(statMultiplier(engines.b, 'turnMultiplier'), fit.crippled.turnRate);
-  engines.b.crew = 5;
-  engines.w.step([{}]);
-  assert.equal(statMultiplier(engines.b, 'thrustMultiplier'), fit.crippled.thrust, 'not even desperate');
+    assert.equal(shots > 0, fires);
+  });
+}
+
+test('without its engines the flagship is slower to thrust and to turn', () => {
+  const { b } = shotOff('engines');
+  assert.equal(statMultiplier(b, 'thrustMultiplier'), fit.crippled.thrust);
+  assert.equal(statMultiplier(b, 'turnMultiplier'), fit.crippled.turnRate);
+});
+
+test('lost engines stay lost when the flagship is desperate', () => {
+  const { w, b } = shotOff('engines');
+  b.crew = 5;
+  w.step([{}]);
+  assert.equal(statMultiplier(b, 'thrustMultiplier'), fit.crippled.thrust);
 });
 
 test('with every part gone it fights on, and with its middle beaten all of it goes', () => {
@@ -245,7 +329,8 @@ test('its hull bounces off a singularity too', () => {
   assert.ok(b.vx > 0);
 });
 
-test('a flagship goes along in a snapshot, and is part of what two games compare', () => {
+/** A flagship that has lost its escort and a part, and a copy of the world loaded from its snapshot. */
+function copied() {
   const { w, b, part } = facing({ escort: true });
   still(w, 3);
   beat(w, w.ships[2]);
@@ -253,25 +338,44 @@ test('a flagship goes along in a snapshot, and is part of what two games compare
   still(w, 1);
   const copy = facing({ escort: true }).w;
   loadWorld(copy, JSON.parse(JSON.stringify(saveWorld(w))));
-  assert.equal(hashWorld(copy), hashWorld(w));
+  return { w, b, copy };
+}
+/** Both have then gone on, desperate. */
+function goneOn() {
+  const all = copied(), { w, copy } = all;
   for (const world of [w, copy]) { world.ships[1].crew = 10; run(world, 8); }
-  assert.equal(b.flagship!.phase, 3);
   assert.equal(hashWorld(copy), hashWorld(w));
-  assert.ok(copy.parts.length && copy.parts.every((p) => p.owner === copy.ships[1]));
-  const [p] = w.parts;
-  for (const field of ['hp', 'aim', 'rest'] as const) {
-    const was = p[field];
-    p[field] += 1;
-    assert.notEqual(hashWorld(copy), hashWorld(w), field);
-    p[field] = was;
-  }
-  for (const field of ['launch', 'ram'] as const) {
-    const was = b.flagship![field];
-    b.flagship![field] += 1;
-    assert.notEqual(hashWorld(copy), hashWorld(w), field);
-    b.flagship![field] = was;
-  }
+  return all;
+}
+
+test('a flagship goes along in a snapshot', () => {
+  const { w, copy } = copied();
+  assert.equal(hashWorld(copy), hashWorld(w));
 });
+
+test('a copy from a snapshot of a flagship goes on as the first game does', () => {
+  assert.equal(goneOn().b.flagship!.phase, 3);
+});
+
+test('the parts in a copy from a snapshot belong to its own flagship', () => {
+  const { copy } = goneOn();
+  assert.ok(copy.parts.length && copy.parts.every((p) => p.owner === copy.ships[1]));
+});
+
+for (const field of ['hp', 'aim', 'rest'] as const) {
+  test(`a flagship part's ${field} is part of what two games compare`, () => {
+    const { w, copy } = goneOn();
+    w.parts[0][field] += 1;
+    assert.notEqual(hashWorld(copy), hashWorld(w));
+  });
+}
+for (const field of ['launch', 'ram'] as const) {
+  test(`a flagship's ${field} is part of what two games compare`, () => {
+    const { w, b, copy } = goneOn();
+    b.flagship![field] += 1;
+    assert.notEqual(hashWorld(copy), hashWorld(w));
+  });
+}
 
 test('its pilot cruises behind the escorts and holds its fire, and goes for the enemy once it is desperate', () => {
   const flown = (phase: 1 | 2 | 3) => {
@@ -309,18 +413,32 @@ test('pilots go for the escorts first, as nothing hurts the flagship, and then f
   assert.equal(w.enemyOf(s), b);
 });
 
-test('a campaign ends with that battle: the flagship first, then its escorts, and it is won once it is gone', () => {
+/** The campaign's last battle, one step in. */
+function lastFight() {
   const c = wellEquipped(Campaign.start(campaign, ships, 3, upgrades));
   c.state.ark = { ...c.state.flagship };
   assert.ok(c.attackFlagship());
-  const battle = c.battle!, w = worldOf(game, battle);
+  const w = worldOf(game, c.battle!);
   w.step([{}]);
   const [b, ...escorts] = w.ships.filter((s) => s.side === 1);
+  return { c, w, b, escorts };
+}
+
+test('in the last battle of a campaign the flagship comes first, then its escorts', () => {
+  const { c, w, b, escorts } = lastFight();
   assert.equal(b.cfg.name, campaign.flagship.name);
   assert.equal(escorts.length, 2);
   assert.equal(w.fleets[b.player].length, 1 + c.state.escorts.length);
   assert.equal(w.parts.length, PART_NAMES.length);
-  assert.match(hexInfo(c, c.state.flagship, (id) => ships.find((s) => s.id === id)).text, /shield holds until its escorts/);
+});
+
+test('the map says that the flagship\'s shield holds until its escorts are gone', () => {
+  const { c } = lastFight(), { text } = hexInfo(c, c.state.flagship, (id) => ships.find((s) => s.id === id));
+  assert.ok(text.includes('shield holds until its escorts'), text);
+});
+
+test('a campaign is won once the flagship is gone', () => {
+  const { c } = lastFight();
   c.settle([[1], [0, 0, 0]], 1);
   assert.equal(c.state.over, 'won');
 });
@@ -511,16 +629,40 @@ function lastBattle(held: string[], fleet = 3) {
 }
 const told = (c: Campaign) => hexInfo(c, c.state.flagship, (id) => ships.find((s) => s.id === id));
 
-test('while the shipyard world is held two escorts stay away, and they are back once it is lost', () => {
-  const c = lastBattle(['shipyard-world']), all = [...c.state.escorts];
+/** The last battle of a campaign in which the shipyard world is held. `all`: the flagship's escorts. */
+function shipyardHeld() {
+  const c = lastBattle(['shipyard-world']);
+  return { c, all: [...c.state.escorts] };
+}
+/** That battle was fought, and the escort in it was beaten. */
+function escortFought() {
+  const all = shipyardHeld(), { c } = all;
+  c.attackFlagship();
+  c.settle([[1, 1, 1], [50, 0]]);
+  return all;
+}
+
+test('while the shipyard world is held, two of the three escorts stay away', () => {
+  const { c, all } = shipyardHeld();
   assert.equal(all.length, 3);
   assert.deepEqual(c.escorts, all.slice(0, 1));
   assert.equal(told(c).ships!.length, 2);
+});
+
+test('only the escort that is there flies in the last battle', () => {
+  const { c, all } = shipyardHeld();
   c.attackFlagship();
   assert.deepEqual(c.battle!.teamFleets[1].slice(1).map((s) => s.id), all.slice(0, 1));
-  c.settle([[1, 1, 1], [50, 0]]);
-  assert.deepEqual([c.escorts, c.state.escorts], [[], all.slice(1)], 'the one that was beaten is gone for good');
+});
+
+test('an escort that was beaten is gone for good, and its shield is not spoken of', () => {
+  const { c, all } = escortFought();
+  assert.deepEqual([c.escorts, c.state.escorts], [[], all.slice(1)]);
   assert.doesNotMatch(told(c).text, /shield/);
+});
+
+test('the escorts that stayed away are back once the shipyard world is lost', () => {
+  const { c, all } = escortFought();
   for (const p of c.state.places) p.held = false;
   assert.deepEqual(c.escorts, all.slice(1));
 });
@@ -546,87 +688,231 @@ test('while the shield world is held its shield doesn\'t come back in the last p
   }
 });
 
-test('while the rebel world is held two rebel ships are on the player\'s side, one at a time, with half their crew, and those that are lost stay lost', () => {
-  const c = lastBattle(['rebel-world']), rebels = c.rebels;
-  assert.ok(rebels.every((id) => byId(id).score >= 14 && byId(id).score <= 22));
-  assert.ok(!rebels.some((id) => campaign.dominion.includes(id)));
-  assert.deepEqual(told(c).facts!.find(([name]) => name === 'On your side'), ['On your side', '2 rebel ships']);
-  c.state.turn++;
-  assert.deepEqual(c.rebels, rebels, 'the same ones on every turn');
-  c.attackFlagship();
-  const { seats } = c.battle!;
-  assert.deepEqual(seats.map((s) => [s.side, s.joins]), [[0, undefined], [0, undefined], [0, undefined], [1, undefined], [1, undefined], [1, undefined], [0, true]]);
-  const theirs = (b: CampaignBattle) => b.seats.slice(6).flatMap((s) => [s.ship, ...s.reserves!]);
-  assert.deepEqual(theirs(c.battle!).map((s) => s.id), rebels);
-  for (const s of theirs(c.battle!)) assert.equal(s.aboard, Math.ceil(s.crew / 2));
-  const rebelWorld = c.rules.places.find((p) => p.lastBattle?.rebels)!, green = new Campaign({ ...c.rules, places: c.rules.places.map((p) => (p === rebelWorld ? { ...p, lastBattle: { rebels: { ...p.lastBattle!.rebels!, skill: 'easy' } } } : p)) }, ships, c.state, upgrades);
-  assert.deepEqual(green.battle!.seats.slice(6).map((s) => s.skill), ['easy']);
-  const regens = () => [...green.battle!.seats.map((s) => s.ship), ...theirs(green.battle!)].map((s) => s.energy.regenPerSecond), calm = regens();
-  Object.defineProperty(green, 'setting', { value: { regen: 0.5 } });
-  assert.deepEqual(regens(), calm.map((n) => n / 2), 'an ion storm is one for them too');
-  const { battles } = c.state, thrusts = c.battle!.seats.map((s) => s.ship.thrust);
-  c.state.odd = true;
-  while (oddityOf(c)!.name !== 'Slippery space') c.state.battles++;
-  assert.deepEqual(c.battle!.seats.map((s) => s.ship.thrust), thrusts.map((n) => n * 2), 'and so is an odd rule');
-  delete c.state.odd;
-  c.state.battles = battles;
-  assert.equal(parseCampaign(JSON.stringify({ ...c.state, rebels: ['nobody'] }), c.rules, ships, upgrades), null);
+/** The last battle of a campaign in which the rebel world is held is ahead. */
+function rebelsHeld() {
+  const c = lastBattle(['rebel-world']);
+  return { c, rebels: c.rebels };
+}
+/** That battle has begun. */
+function rebelsAttack() {
+  const all = rebelsHeld();
+  all.c.attackFlagship();
+  return all;
+}
+/** It was fought, and the first of the rebel ships was lost in it. `again`: the campaign as it is kept. */
+function oneRebelLost() {
+  const all = rebelsAttack(), { c, rebels } = all;
   c.settle([[1, 1, 1], [50, 0, 0, 5]], 3, false, 0, rebels.slice(1));
-  const again = parseCampaign(JSON.stringify(c.state), c.rules, ships, upgrades)!;
-  assert.deepEqual(again.rebels, rebels.slice(1));
-  assert.equal(told(again).facts!.find(([name]) => name === 'On your side')![1], '1 rebel ship');
+  return { ...all, again: parseCampaign(JSON.stringify(c.state), c.rules, ships, upgrades)! };
+}
+/** The next attack on the flagship, with a single ship. */
+function attackedAgain() {
+  const all = oneRebelLost(), { again } = all;
   again.state.fleet = [{ id: 'concord_explorer', crew: 5 }];
   Object.assign(again.state, { ark: { ...again.state.flagship }, acted: false });
   again.attackFlagship();
-  assert.deepEqual(again.battle!.seats.flatMap((s) => (s.joins ? [s.joins, s.ship.id, ...s.reserves!.map((r) => r.id)] : [])), [true, ...rebels.slice(1)]);
-  for (const p of again.state.places) p.held = false;
-  assert.deepEqual(again.rebels, [], 'none while the Dominion has their world');
+  return all;
+}
+/** The same campaign, with rules that make the rebels easy. */
+function easyRebels(c: Campaign): Campaign {
+  const rebelWorld = c.rules.places.find((p) => p.lastBattle?.rebels)!;
+  return new Campaign({ ...c.rules, places: c.rules.places.map((p) => (p === rebelWorld ? { ...p, lastBattle: { rebels: { ...p.lastBattle!.rebels!, skill: 'easy' } } } : p)) }, ships, c.state, upgrades);
+}
+/** The rebel ships of a battle: the one in its seat, and those that come after it. */
+const theirs = (b: CampaignBattle) => b.seats.slice(6).flatMap((s) => [s.ship, ...s.reserves!]);
+const onYourSide = (c: Campaign) => told(c).facts!.find(([name]) => name === 'On your side');
+
+test('the rebels fly two middling ships that are not the Dominion\'s', () => {
+  const { rebels } = rebelsHeld();
+  assert.equal(rebels.length, 2);
+  assert.ok(rebels.every((id) => byId(id).score >= 14 && byId(id).score <= 22));
+  assert.ok(!rebels.some((id) => campaign.dominion.includes(id)));
 });
 
-test('the two rebels are different ships, unless there are too few to draw from', () => {
-  const c = lastBattle(['rebel-world']), others = ships.map((s) => s.id).filter((id) => !campaign.dominion.includes(id));
+test('the map says that two rebel ships are on your side', () => {
+  assert.deepEqual(onYourSide(rebelsHeld().c), ['On your side', '2 rebel ships']);
+});
+
+test('the rebels are the same ones on every turn', () => {
+  const { c, rebels } = rebelsHeld();
+  c.state.turn++;
+  assert.deepEqual(c.rebels, rebels);
+});
+
+test('the rebels have one seat on the player\'s side, for one ship after the other', () => {
+  const { c, rebels } = rebelsAttack(), battle = c.battle!;
+  assert.deepEqual(battle.seats.map((s) => [s.side, s.joins]), [[0, undefined], [0, undefined], [0, undefined], [1, undefined], [1, undefined], [1, undefined], [0, true]]);
+  assert.deepEqual(theirs(battle).map((s) => s.id), rebels);
+});
+
+test('each rebel ship comes with half its crew', () => {
+  const rebelShips = theirs(rebelsAttack().c.battle!);
+  assert.equal(rebelShips.length, 2);
+  for (const s of rebelShips) assert.equal(s.aboard, Math.ceil(s.crew / 2));
+});
+
+test('a mod sets how well the rebels fly', () => {
+  assert.deepEqual(easyRebels(rebelsAttack().c).battle!.seats.slice(6).map((s) => s.skill), ['easy']);
+});
+
+test('an ion storm drains the rebels too', () => {
+  const stormy = easyRebels(rebelsAttack().c), regens = () => [...stormy.battle!.seats.map((s) => s.ship), ...theirs(stormy.battle!)].map((s) => s.energy.regenPerSecond), calmly = regens();
+  Object.defineProperty(stormy, 'setting', { value: { regen: 0.5 } });
+  assert.deepEqual(regens(), calmly.map((n) => n / 2));
+});
+
+test('an odd rule is one for the rebels too', () => {
+  const { c } = rebelsAttack(), thrusts = () => c.battle!.seats.map((s) => s.ship.thrust), plain = thrusts();
+  c.state.odd = true;
+  while (oddityOf(c)!.name !== 'Slippery space') c.state.battles++;
+  assert.deepEqual(thrusts(), plain.map((n) => n * 2));
+});
+
+test('a kept campaign with an unknown rebel ship is refused', () => {
+  const { c } = rebelsAttack();
+  assert.equal(parseCampaign(JSON.stringify({ ...c.state, rebels: ['nobody'] }), c.rules, ships, upgrades), null);
+});
+
+test('a rebel ship that is lost stays lost', () => {
+  const { again, rebels } = oneRebelLost();
+  assert.deepEqual(again.rebels, rebels.slice(1));
+  assert.equal(onYourSide(again)![1], '1 rebel ship');
+});
+
+test('in the next battle the rebel ship that is left has the seat', () => {
+  const { again, rebels } = attackedAgain(), seats = again.battle!.seats.filter((s) => s.joins);
+  assert.deepEqual(seats.map((s) => [s.ship.id, ...s.reserves!.map((x) => x.id)]), [rebels.slice(1)]);
+});
+
+test('there are no rebels while the Dominion has their world', () => {
+  const { again } = attackedAgain();
+  for (const p of again.state.places) p.held = false;
+  assert.deepEqual(again.rebels, []);
+});
+
+test('the two rebels are different ships', () => {
+  const c = lastBattle(['rebel-world']);
   for (c.state.seed = 0; c.state.seed < 100; c.state.seed++) assert.equal(new Set(c.rebels).size, 2, `seed ${c.state.seed}`);
+});
+
+test('with only one kind of ship to draw from, both rebels fly that', () => {
+  const c = lastBattle(['rebel-world']), others = ships.map((s) => s.id).filter((id) => !campaign.dominion.includes(id));
   const few = new Campaign({ ...c.rules, dominion: [...campaign.dominion, ...others.slice(1)] }, ships, c.state, upgrades);
   assert.deepEqual(few.rebels, [others[0], others[0]]);
 });
 
-test('one rebel ship at a time fights beside the player\'s, the next comes when it is lost, and the ark can still send one early', () => {
+/** The seat of the rebels in that battle, after the ark's own. */
+const REBEL = 7;
+/** The last battle has begun, with a fleet of four and the rebels on the player's side. `here`: which rebel ship is there. */
+function rebelFight() {
   const c = lastBattle(['rebel-world'], 4);
   c.attackFlagship();
   const battle = c.battle!, w = worldOf(game, battle), b = w.ships.find((s) => s.flagship)!;
-  assert.deepEqual([battle.seats.findIndex((s) => s.empty), battle.seats.findIndex((s) => s.joins), battle.seats.length], [6, 7, 8]);
-  const here = () => (w.ships[7].alive ? w.ships[7].cfg.id : null), wait = (seconds: number) => { for (const s of w.ships) s.invuln = 99; run(w, seconds); };
+  const here = () => (w.ships[REBEL].alive ? w.ships[REBEL].cfg.id : null), wait = (seconds: number) => { for (const s of w.ships) s.invuln = 99; run(w, seconds); };
   const beatAll = () => { for (const s of w.ships) if (s.side === 1 && s !== b && s.alive) { s.shield = s.invuln = s.arriving = 0; w.damageShip(s, 999); } };
-  const { waitSeconds, openSeconds } = game.match.gate;
+  const lose = (i: number) => { Object.assign(w.ships[i], { shield: 0, invuln: 0, arriving: 0 }); w.damageShip(w.ships[i], 999); };
+  return { c, battle, w, b, here, wait, beatAll, lose };
+}
+const { waitSeconds, openSeconds } = game.match.gate;
+/** The first rebel ship has come through its gate. */
+function firstRebelIn() {
+  const fight = rebelFight();
+  run(fight.w, 0.2);
+  fight.wait(openSeconds + 0.5);
+  return fight;
+}
+/** Then the ark sent the ship that it has in reserve. */
+function reserveSent() {
+  const fight = firstRebelIn(), { w, battle, wait } = fight;
+  assert.ok(sendHelp(w, 'reserve', battle.help!));
+  wait(waitSeconds + 1);
+  return fight;
+}
+/** Then the player's first ship was lost, and the enemies' escorts and those after them were beaten. */
+function secondPhase() {
+  const fight = reserveSent(), { wait, beatAll, lose } = fight;
+  lose(0);
+  beatAll();
+  wait(waitSeconds + 1);
+  beatAll();
+  wait(openSeconds + 0.5);
+  return fight;
+}
+/** Then the first rebel ship was lost, and the second has come. */
+function rebelLost() {
+  const fight = secondPhase();
+  fight.lose(REBEL);
+  fight.wait(waitSeconds + 0.5);
+  return fight;
+}
+
+test('as the last battle begins, the ark\'s seat is empty and no rebel ship is there', () => {
+  const { battle, here } = rebelFight();
+  assert.deepEqual([battle.seats.findIndex((s) => s.empty), battle.seats.findIndex((s) => s.joins), battle.seats.length], [6, REBEL, 8]);
   assert.equal(here(), null);
-  assert.deepEqual(rebelsLeft(w), c.rebels, 'who has yet to come is not lost');
+});
+
+test('a rebel ship that has yet to come is not lost', () => {
+  const { c, w } = rebelFight();
+  assert.deepEqual(rebelsLeft(w), c.rebels);
+});
+
+test('the gate of a rebel ship opens beside the player', () => {
+  const { w } = rebelFight();
   run(w, 0.2);
   assert.equal(w.gates.length, 1);
-  assert.ok(w.arena.distance(w.gates[0], w.ships[0]) < 900, 'its gate is beside the player');
-  wait(openSeconds + 0.5);
+  assert.ok(w.arena.distance(w.gates[0], w.ships[0]) < 900);
+});
+
+test('the first rebel ship comes in with half its crew', () => {
+  const { c, w, here } = firstRebelIn(), { crew, cfg } = w.ships[REBEL];
   assert.equal(here(), c.rebels[0]);
-  assert.equal(w.ships[7].crew, Math.ceil(w.ships[7].cfg.crew / 2));
+  assert.equal(crew, Math.ceil(cfg.crew / 2));
+});
+
+test('beside the rebels the ark can still send its own ship early', () => {
+  const { c, w, battle, wait } = firstRebelIn();
   assert.equal(nextInReserve(w)!.id, c.state.fleet[3].id, 'the ark sends its own ship, not a rebel');
   assert.ok(sendHelp(w, 'reserve', battle.help!));
   wait(waitSeconds + 1);
   assert.ok(!w.ships[6].onCall);
+});
+
+test('a ship that the ark sends early brings in no rebel', () => {
+  const { c, w, here } = reserveSent();
   assert.deepEqual([here(), flewIn(w, 0), crewLeft(w, 0).length], [c.rebels[0], 4, 4]);
-  Object.assign(w.ships[0], { shield: 0, invuln: 0, arriving: 0 });
-  w.damageShip(w.ships[0], 999);
-  assert.deepEqual(crewLeft(w, 0).map((n) => n > 0), [false, true, true, true], 'the crew of a rebel is not that of a ship of the fleet');
-  beatAll();
-  wait(waitSeconds + 1);
-  beatAll();
-  wait(openSeconds + 0.5);
-  assert.deepEqual([b.flagship!.phase, here(), w.ships.length], [2, c.rebels[0], 8], 'no second one as long as the first is there');
-  const loseRebel = () => { Object.assign(w.ships[7], { shield: 0, invuln: 0, arriving: 0 }); w.damageShip(w.ships[7], 999); };
-  loseRebel();
+});
+
+test('the crew of a rebel is not counted as that of a ship of the fleet', () => {
+  const { w, lose } = reserveSent();
+  lose(0);
+  assert.deepEqual(crewLeft(w, 0).map((n) => n > 0), [false, true, true, true]);
+});
+
+test('no second rebel ship comes as long as the first is there', () => {
+  const { c, w, b, here } = secondPhase();
+  assert.deepEqual([b.flagship!.phase, here(), w.ships.length], [2, c.rebels[0], 8]);
+});
+
+test('a rebel ship that is destroyed is lost at once', () => {
+  const { c, w, lose } = secondPhase();
+  lose(REBEL);
   assert.deepEqual(rebelsLeft(w), c.rebels.slice(1));
-  wait(waitSeconds + 0.5);
-  assert.deepEqual([here(), w.ships[7].crew, rebelsLeft(w)], [c.rebels[1], Math.ceil(w.ships[7].cfg.crew / 2), c.rebels.slice(1)]);
-  loseRebel();
+});
+
+test('the second rebel ship comes once the first is lost, with half its crew', () => {
+  const { c, w, here } = rebelLost(), { crew, cfg } = w.ships[REBEL];
+  assert.equal(here(), c.rebels[1]);
+  assert.equal(crew, Math.ceil(cfg.crew / 2));
+  assert.deepEqual(rebelsLeft(w), c.rebels.slice(1));
+});
+
+test('after the second rebel ship no other comes', () => {
+  const { w, here, wait, lose } = rebelLost();
+  lose(REBEL);
   wait(waitSeconds + 1);
-  assert.deepEqual([here(), rebelsLeft(w)], [null, []]);
+  assert.equal(here(), null);
+  assert.deepEqual(rebelsLeft(w), []);
 });
 
 test('the battle is lost with the last ship of the fleet and of the rebels', () => {
