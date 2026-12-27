@@ -7,7 +7,7 @@ import { registerHooks } from 'node:module';
 /** The events counted, by name, oldest first. */
 export const counted: string[] = [];
 /** The errors reported, each with its tags. */
-export const errors: { err: Error; tags: Record<string, string> }[] = [];
+export const errors: { err: Error; tags: Record<string, string>; fingerprint?: string[] }[] = [];
 /** The lines sent to Sentry's logs. */
 export const logs: { line: string; attributes: Record<string, string> }[] = [];
 /** The numbers sent to Sentry. */
@@ -39,7 +39,7 @@ export const device: { tags: Record<string, string>; attributes: Record<string, 
 export const setTags = (tags: Record<string, string>): void => { Object.assign(device.tags, tags); };
 export const getGlobalScope = () => ({ setAttributes(a: Record<string, string>): void { Object.assign(device.attributes, a); } });
 export const browserTracingIntegration = (): object => ({});
-export function captureException(err: Error, { tags = {} }: { tags?: Record<string, string> } = {}): void { errors.push({ err, tags }); }
+export function captureException(err: Error, { tags = {}, fingerprint }: { tags?: Record<string, string>; fingerprint?: string[] } = {}): void { errors.push({ err, tags, ...(fingerprint && { fingerprint }) }); }
 const log = (line: string, attributes: Record<string, string>): void => { logs.push({ line, attributes }); };
 export const logger = { info: log, warn: log };
 const measured = (name: string, value: number, { attributes }: { attributes: Record<string, string> }): void => { sent.push({ name, value, attributes }); };

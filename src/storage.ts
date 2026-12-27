@@ -5,10 +5,13 @@
 //
 // It imports nothing: what reports is told to it (whenNotKept), as src/telemetry.ts itself needs the saved settings.
 
+export type Where = 'localStorage' | 'sessionStorage';
+
 /** Something that the browser didn't keep. */
 export interface NotKept {
   /** What it was to be saved under. */
   key: string;
+  where: Where;
   /** What the browser said, or null if it is set to block saved data. */
   refusal: unknown;
   /** How many characters the storage holds, and how many of them are this game's. (Others at the same address share it.) */
@@ -17,40 +20,46 @@ export interface NotKept {
 }
 
 let tell: (what: NotKept) => void = () => {};
-/** One refusal is told of for each page: once the storage is full, everything after it is refused too. */
-let told = false;
+/** What was told of already: each thing once, as a campaign is saved again at every step. */
+const told = new Set<string>();
 
-/** What to do the first time from now on that the browser refuses to keep something. */
-export function whenNotKept(report: (what: NotKept) => void): void { tell = report; told = false; }
+/** What to do the first time from now on that the browser refuses to keep a thing. */
+export function whenNotKept(report: (what: NotKept) => void): void { tell = report; told.clear(); }
 
-function notKept(what: NotKept): void {
-  if (told) return;
-  told = true;
-  tell(what);
+function notKept(key: string, where: Where, refusal: unknown, storage: object = {}): void {
+  const what = refusal === null ? 'blocked' : `${where} ${key}`; // (a browser that blocks saved data takes nothing at all: one word is enough)
+  if (told.has(what)) return;
+  told.add(what);
+  tell({ key, where, refusal, ...sizeOf(storage) });
 }
 
 /** The browser's storage, or null if it is set to block saved data (then even reading `localStorage` throws). */
-export function browserStorage(which: 'localStorage' | 'sessionStorage' = 'localStorage'): Storage | null {
-  try { return globalThis[which] ?? null; } catch { return null; }
+export function browserStorage(where: Where = 'localStorage'): Storage | null {
+  try { return globalThis[where] ?? null; } catch { return null; }
 }
 
 /** Save this. False if the browser didn't: it blocks saved data, or its storage is full. */
-export function keep(key: string, value: string, which?: 'localStorage' | 'sessionStorage'): boolean {
-  try { keepIn(browserStorage(which), key, value); return true; } catch { return false; }
+export function keep(key: string, value: string, where?: Where): boolean {
+  try { keepIn(browserStorage(where), key, value, where); return true; } catch { return false; }
 }
 
 /** Save this in `storage`. Throws what the browser said if it didn't, or a BlockedError if there is no storage. */
-export function keepIn(storage: Pick<Storage, 'setItem'> | null, key: string, value: string): void {
+export function keepIn(storage: Pick<Storage, 'setItem'> | null, key: string, value: string, where: Where = 'localStorage'): void {
   if (!storage) {
-    notKept({ key, refusal: null, held: 0, ours: 0 });
+    notKept(key, where, null);
     throw new BlockedError('This browser is set to block saved data');
   }
   try {
     storage.setItem(key, value);
   } catch (refusal) {
-    notKept({ key, refusal, ...sizeOf(storage) });
+    notKept(key, where, refusal, storage);
     throw refusal;
   }
+}
+
+/** Keep nothing under this key any more. (Even a full storage does that.) */
+export function forget(key: string): void {
+  try { browserStorage()?.removeItem(key); } catch { /* nothing is lost by it */ }
 }
 
 export class BlockedError extends Error {}

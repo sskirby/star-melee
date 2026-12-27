@@ -5,8 +5,10 @@ import { afterEach, beforeEach, test, type TestContext } from 'node:test';
 import assert from 'node:assert/strict';
 import { readdir, readFile } from 'node:fs/promises';
 import { openGame } from './bare-game.ts';
+import { firstVisit } from '../src/choices.ts';
+import { HeldRuns } from '../src/held-runs.ts';
 import { CampaignStore } from '../src/saved-campaign.ts';
-import { keep, whenNotKept } from '../src/storage.ts';
+import { keep, whenNotKept, type Where } from '../src/storage.ts';
 import { loadErrorReporting, reportNotKept } from '../src/telemetry.ts';
 import { TweakStore } from '../src/tweaks.ts';
 import type { Campaign } from '../src/campaign.ts';
@@ -19,16 +21,16 @@ afterEach(() => whenNotKept(reportNotKept)); // (the next test is another visit.
 const settle = () => new Promise(setImmediate);
 
 /** The browser's storage is this, or can't even be looked at. */
-function storageIs(t: TestContext, get: () => unknown): void {
-  const before = Object.getOwnPropertyDescriptor(globalThis, 'localStorage');
-  Object.defineProperty(globalThis, 'localStorage', { configurable: true, get });
-  t.after(() => { if (before) Object.defineProperty(globalThis, 'localStorage', before); else Reflect.deleteProperty(globalThis, 'localStorage'); });
+function storageIs(t: TestContext, get: () => unknown, where: Where = 'localStorage'): void {
+  const before = Object.getOwnPropertyDescriptor(globalThis, where);
+  Object.defineProperty(globalThis, where, { configurable: true, get });
+  t.after(() => { if (before) Object.defineProperty(globalThis, where, before); else Reflect.deleteProperty(globalThis, where); });
 }
 
 /** The browser's storage holds this and has no room for more. */
-function full(t: TestContext, holds: Record<string, string> = {}): void {
+function full(t: TestContext, holds: Record<string, string> = {}, where?: Where): void {
   const storage = Object.create({ getItem: () => null, setItem() { throw new DOMException('Over the quota.', 'QuotaExceededError'); }, removeItem() {} });
-  storageIs(t, () => Object.assign(storage, holds));
+  storageIs(t, () => Object.assign(storage, holds), where);
 }
 
 const blocked = (t: TestContext) => storageIs(t, () => { throw new DOMException('Access is denied.', 'SecurityError'); });
@@ -47,19 +49,59 @@ test('the error says how much of the storage is ours', (t) => {
   assert.deepEqual([errors[0].tags.ours, errors[0].tags.held], ['40', '50']);
 });
 
-test('only the first refusal of a visit is reported', (t) => {
+test('a thing that is refused again and again is reported once', (t) => {
+  full(t);
+  for (const name of ['Ann', 'Bob', 'Cid']) keep('kirbyMelee.name', name);
+  assert.equal(errors.length, 1);
+});
+
+test('a campaign that is lost is reported even after something small was', (t) => {
+  full(t);
+  keep('kirbyMelee.visited', 'yes');
+  keep('kirbyMelee.campaign', '{}');
+  assert.deepEqual(errors.map(({ tags }) => tags.key), ['kirbyMelee.visited', 'kirbyMelee.campaign']);
+});
+
+test('all refusals are one issue in Sentry, whatever was being saved', (t) => {
   full(t);
   keep('kirbyMelee.name', 'Ann');
   keep('kirbyMelee.volume', '1');
-  assert.deepEqual(errors.map(({ tags }) => tags.key), ['kirbyMelee.name']);
+  assert.deepEqual(errors.map((e) => e.fingerprint), [['storage-refused'], ['storage-refused']]);
+});
+
+test('the error says which storage refused', (t) => {
+  full(t, {}, 'sessionStorage');
+  keep('kirbyMelee.seat', '{}', 'sessionStorage');
+  assert.equal(errors[0].tags.where, 'sessionStorage');
+});
+
+test('a list can be emptied in a storage where nothing works', (t) => {
+  const broken = () => { throw new Error('damaged'); };
+  storageIs(t, () => ({ getItem: broken, setItem: broken, removeItem: broken }));
+  const list = new HeldRuns();
+  list.write([]);
+  assert.deepEqual(list.read(), []);
+});
+
+test('it is no first visit if the browser can\'t remember it, as then every visit would be', (t) => {
+  full(t);
+  assert.equal(firstVisit(), false);
 });
 
 test('a browser that is set to block saved data goes to the logs, not to the errors', async (t) => {
   blocked(t);
   assert.equal(keep('kirbyMelee.name', 'Ann'), false);
   await settle();
-  assert.deepEqual(logs, [{ line: 'The browser is set to block saved data', attributes: { key: 'kirbyMelee.name' } }]);
+  assert.deepEqual(logs, [{ line: 'The browser is set to block saved data', attributes: { key: 'kirbyMelee.name', where: 'localStorage' } }]);
   assert.deepEqual(errors, []);
+});
+
+test('a browser that is set to block saved data is logged once', async (t) => {
+  blocked(t);
+  keep('kirbyMelee.name', 'Ann');
+  keep('kirbyMelee.volume', '1');
+  await settle();
+  assert.equal(logs.length, 1);
 });
 
 test('a campaign that can\'t be saved is reported', (t) => {

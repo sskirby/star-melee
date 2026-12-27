@@ -1,7 +1,7 @@
 // A list kept in this browser (localStorage), such as the runs waiting to be sent (src/unsent-runs.ts). Other tabs may
 // change it too, so it is read afresh before every change.
 
-import { browserStorage, keep } from './storage.ts';
+import { forget, keep } from './storage.ts';
 
 export class SavedList<T> {
   /** The list as this page last knew it. */
@@ -34,7 +34,7 @@ export class SavedList<T> {
     this.all = all;
     if (all.length) this.loose = keep(this.key, JSON.stringify(all)) ? [] : all;
     else {
-      browserStorage()?.removeItem(this.key); // (which even a full storage does)
+      forget(this.key);
       this.loose = [];
     }
   }

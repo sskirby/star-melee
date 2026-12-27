@@ -524,7 +524,6 @@ it is back; if it doesn't come back, the code stops working and the host hosts a
 you loaded the page at different times and the site was updated in between, the one with
 the older copy is told so and offered a reload. The live site reports each failure, without
 the room code, to Sentry: in its logs if players can mend it themselves, or else as an error (see `src/telemetry.ts`).
-It also reports the first time in a visit that the browser refuses to save something: as an error, or in the logs if the browser is set to block saved data.
 
 ## Balancing
 

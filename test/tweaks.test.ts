@@ -770,7 +770,7 @@ test('a browser that blocks saved data has no tweaks, and says so when asked to 
   t.after(() => { if (before) Object.defineProperty(globalThis, 'localStorage', before); else delete (globalThis as { localStorage?: unknown }).localStorage; });
   const store = new TweakStore();
   assert.deepEqual(store.load(), {});
-  assert.throws(() => store.save({ 'config/game.json': {} }), /set to block saved data/);
+  assert.throws(() => store.save({ 'config/game.json': {} }), /Allow it for this site/);
   store.save({});
   store.clear();
 });
