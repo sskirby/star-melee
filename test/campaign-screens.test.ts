@@ -12,6 +12,7 @@ import { takeOn, couldBe, lookAt, nothing, oddityOf, stepOf, walkAway } from '..
 import type { NetLink } from '../src/net.ts';
 import type { Campaign, Outcome, Place } from '../src/campaign.ts';
 import { NO_TALLY, withResult } from '../src/tally.ts';
+import { wellEquipped } from './helpers.ts';
 
 const { keptCampaignNews } = await import('../src/campaign-ui.tsx'); // (which only bare-game.ts makes Node able to read)
 
@@ -22,7 +23,7 @@ async function campaign(options?: Parameters<typeof openGame>[0]): Promise<{ p: 
   const p = await openGame(options);
   p.game.setMode('campaign');
   p.game.campaign.startNew(7);
-  return { p, c: p.game.campaign.run! };
+  return { p, c: wellEquipped(p.game.campaign.run!) };
 }
 /** Put the ark at the first place of a kind. */
 function arkAt(p: BareGame, c: Campaign, look: string): Place {
@@ -56,7 +57,7 @@ test('the menu offers a new campaign, then the one under way', async () => {
   assert.match(p.text('campaign'), /Turn 1/);
   p.press('Escape');
   assert.equal(p.game.overlay, 'menu');
-  assert.match(p.text('campaign-panel'), /^Your campaign ?Turn 1\. 3 ships, 40 metal, 60 crew, 0 places held\. Alarm 0 of 20\./);
+  assert.match(p.text('campaign-panel'), /^Your campaign ?Turn 1\. 3 ships, 25 metal, 60 crew, 0 places held\. Alarm 0 of 20\./);
   assert.equal(p.text('btn-fight'), 'Continue (Enter)');
   const { seed } = p.game.campaign.kept!.state;
   p.press('Enter');
@@ -823,8 +824,10 @@ test('the tournament on the panel: what it costs, who is next, how the ship is, 
   assert.match(p.text('hex-info'), /Your ship ?Plan B, the Iron Swarm, 3 of 8 crew/, 'also during the battle');
   p.game.campaign.news = c.settle([[2], [0]], 1);
   delete q.entered!.name;
+  for (const f of c.state.fleet) f.name = 'Taken';
+  c.state.waiting = [{ name: 'Last Word', wins: 5 }];
   p.game.campaign.onMap((x) => walkAway(x, x.state.quests![0]));
-  assert.match(p.text('map-news'), /The tournament: you walked away\. The Iron Swarm is back\./);
+  assert.match(p.text('map-news'), /The tournament: you walked away\. The Iron Swarm is back\. Last Word flies the Iron Swarm now\./, 'who waited gets it at once');
 });
 
 test('the ghost signal on the panel: the hexes it could come from, the readings, and a button for another', async () => {
@@ -1392,7 +1395,7 @@ test('the list of what makes the ark better: bought with metal, rare parts once 
   c.state.metal = 20;
   p.game.campaign.showList('ark');
   assert.match(p.text('announcer'), /Each works at once, and for good\. You have 20 metal\..* Bigger docks, 15 metal: Room for two more ships in the fleet\./);
-  assert.match(p.text('map-panel'), /^Improve the ark ?Done.*You have 20 metal\. Rare parts are out there to be found\. ?Longer sensors/);
+  assert.match(p.text('map-panel'), /^Improve the ark ?Done.*You have 20 metal\. Rare parts are out there to be found\. ?Second launch bay.*Longer sensors/);
   assert.doesNotMatch(p.text('map-panel'), /Smelter/);
   c.state.plans = ['smelter'];
   p.game.campaign.buyPart('docks');
@@ -1590,4 +1593,34 @@ test('a hex in two storms, which a tweak can lay over each other, says so once',
   for (const t of terrain) if (t.kind === 'storm') t.hexes.push({ row: place.row, col: place.col });
   p.game.campaign.pointAt({ row: place.row, col: place.col });
   assert.equal(p.text('hex-info').split(storm.name).length, 2);
+});
+
+test('the fleet shows who waits for a ship, and how far each is from the next perk; a new ship goes to the one who waits, and the map says so', async () => {
+  const { p, c } = await campaign(), [first] = c.state.fleet;
+  Object.assign(first, { name: 'Last Word', wins: 4, perk: 'battery' });
+  c.state.fleet = [first];
+  Object.assign(c.state, { waiting: [{ name: 'Plan B', wins: 10, perk: 'battery', more: ['reactor'] }], metal: 500, crew: 50 });
+  p.game.render();
+  assert.match(p.text('fleet'), /★ Plan B waits for a ship\./);
+  assert.match(p.text('fleet'), /4\/6/);
+  p.game.campaign.showList('ships');
+  assert.match(p.text('map-panel'), /docks are free/);
+  p.game.campaign.held(`build ${c.state.blueprints[0]}`);
+  assert.match(p.text('map-panel'), /^Build ships ?Done ?Plan B flies the .* now\. You have \d+ metal/, 'in the list, which stays open');
+  assert.match(p.text('announcer'), /Plan B flies the/);
+  p.press('Escape');
+  assert.match(p.text('map-news'), /^Plan B flies the .* now\.$/, 'and on the map');
+  p.game.campaign.showList('ships');
+  assert.match(p.text('map-panel'), /docks are free/, 'no old news');
+  p.press('Escape');
+  assert.doesNotMatch(p.text('fleet'), /waits for a ship/);
+  const [, ship] = c.state.fleet;
+  assert.equal(ship.name, 'Plan B');
+  ship.perks = ['engine'];
+  p.game.campaign.showList('ace');
+  assert.match(p.text('map-panel'), /Plan B has won 10 battles\. Pick another perk for it\./);
+  assert.doesNotMatch(p.text('map-panel'), /get home in its pod/);
+  c.state.refits = ['pods'];
+  p.game.render();
+  assert.match(p.text('map-panel'), /If the ship is lost, it may get home in its pod\./);
 });

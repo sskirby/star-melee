@@ -1054,9 +1054,9 @@ function ShipCards({ g }: GameProps) {
   }, [hover]);
   // (Of the ark's own ships: as it builds them.)
   const ark = hover?.el.dataset.tipOwn !== undefined ? g.campaign.run ?? g.campaign.kept : null;
-  const own = ark?.state.fleet[Number(hover?.el.dataset.tipOwn || NaN)], perk = own && own.id === hover?.id ? ark?.perkOf(own) : undefined;
+  const own = ark?.state.fleet[Number(hover?.el.dataset.tipOwn || NaN)], perks = own && own.id === hover?.id ? ark!.perksOf(own) : [];
   const s = hover && (g.shipById(hover.id) && (own?.id === hover.id ? ark?.builtAs(own) : ark?.builtOf(hover.id)) || g.shipById(hover.id));
-  const top = !ark || !s ? [] : [own?.id === s.id && own.name && g.shipById(s.id)!.name, perk?.name, ...ark.improvementsOf(s.id).map((one) => one.name)].filter(Boolean);
+  const top = !ark || !s ? [] : [own?.id === s.id && own.name && g.shipById(s.id)!.name, ...perks.map((one) => one.name), ...ark.improvementsOf(s.id).map((one) => one.name)].filter(Boolean);
   if (picking) return sheets.map(({ i, s }) => s && <PickedSheet key={i} g={g} i={i} s={s} hovered={i === hovered} />);
   if (!s) return null;
   return (

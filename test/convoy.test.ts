@@ -18,12 +18,12 @@ import { damageTransport, underWay } from '../src/sim/convoy.ts';
 import { arcsOnTo } from '../src/sim/beams.ts';
 import { damageShip, together } from '../src/sim/damage.ts';
 import { structures } from '../src/sim/platforms.ts';
-import { goOff } from '../src/sim/projectiles.ts';
+import { goOff, spawnProjectile } from '../src/sim/projectiles.ts';
 import type { CampaignConfig, ShipConfig } from '../src/types.ts';
 import { byId, calm, run, weightless, withAbility, seated } from './arena.ts';
 import { openGame } from './bare-game.ts';
 import { flyBattle } from './campaign-player.ts';
-import { ability, readJson } from './helpers.ts';
+import { ability, readJson, wellEquipped } from './helpers.ts';
 
 const { campaign, ships, game } = await loadConfig(readJson);
 const A = byId('iron_swarm'), B = byId('chrome_raider'), C = byId('talon_interceptor'), spec = campaign.convoys, kind = campaign.places.find((p) => p.id === 'convoy')!;
@@ -170,6 +170,12 @@ test('a saved world counts the convoy, and must have its lists', () => {
   }
 });
 
+/** A shot of the escort's right beside this ship. */
+function shotBeside(w: World, me: World['ships'][0]): void {
+  const foe = w.ships[2], shot = spawnProjectile(w, foe, { x: 0, y: 0, angle: radians(0), ab: ability(foe.cfg, 'primary', 'projectile') });
+  Object.assign(shot, { homing: null, x: me.x, y: me.y - 60, vx: 0, vy: 0 });
+}
+
 /** One of each ability that asks for a ship: this pilot of it, close to a transport, with the escort far off or close by. */
 function besideTransport(ship: string | ShipConfig, foeNear: boolean): { w: World; me: World['ships'][0]; pilot: AIPilot } {
   const w = battle(1, { ours: [typeof ship === 'string' ? byId(ship) : ship, B], spec: { ...spec, speed: 1, hp: 1e6 } });
@@ -200,6 +206,25 @@ test('a computer pilot keeps from a transport what does nothing to it', () => {
     }
     assert.equal(used, 0, `${ship.id} ${slot}`);
   }
+});
+
+test('a computer pilot judges by the kind of its ability what is of use against a transport', () => {
+  // What it does with the transport `away` in front of it (or behind), and with a ship in its place.
+  const uses = (ship: string | ShipConfig, away: number, more: (w: World, me: World['ships'][0]) => void = () => {}) => [true, false].map((transport) => {
+    const { w, me } = besideTransport(ship, false), [t] = w.transports, pilot = new AIPilot(w, me, 'hard');
+    if (!transport) pilot.isTransport = () => false;
+    w.time = 9;
+    w.arena.place(me, t.x - away, t.y);
+    Object.assign(me, { angle: 0, energy: me.cfg.energy.max, invuln: 0 });
+    more(w, me);
+    return !!pilot.update().secondary;
+  });
+  const status = { kind: 'shutdown', duration: 2 } as const, one = shotBeside, two: typeof one = (w, me) => { one(w, me); one(w, me); };
+  assert.deepEqual(uses(withAbility('concord_explorer', 'secondary', { status, radius: 400 }), 200, two), [false, true], 'no crew to put a status on, whatever else is near');
+  assert.deepEqual(uses('fold_navigator', 700), [false, true], 'no use in getting behind it');
+  assert.deepEqual(uses('ragnarok_ark', 250), [false, true], 'nor in a bomb beside it');
+  assert.deepEqual(uses('grid_lightjet', -300), [true, true], 'but a light wall stops it');
+  assert.deepEqual(uses('polite_disagreement', 400, one), [true, true], 'and one shot of the escort is worth turning round');
 });
 
 test('a computer pilot foresees that its lightning arcs on to a transport', () => {
@@ -360,7 +385,7 @@ type Spot = { x: number; y: number };
 function there(guards = [A.id, C.id], change: (rules: CampaignConfig) => void = () => {}): Campaign {
   const rules: CampaignConfig = { ...structuredClone(campaign), terrain: [], places: [{ ...structuredClone(kind), count: 1 }] };
   change(rules);
-  const c = Campaign.start(rules, ships, 1), [p] = c.state.places;
+  const c = wellEquipped(Campaign.start(rules, ships, 1)), [p] = c.state.places;
   c.state.ark = { row: p.row, col: p.col };
   p.guards = [guards];
   return c;
