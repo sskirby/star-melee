@@ -214,6 +214,7 @@ test('a hard pilot\'s shot meets a target that flies away or comes nearer, where
     ['comes nearer', single('red_marlin'), 'primary', 350, [-200, 250]],
     ['from a long hull', single('dominion_wedge'), 'primary', 300, [100, 280]],
     ['faster than anything can fly', single('torch_corvette', 'secondary'), 'secondary', 1000, [0, 200], [250, 200]],
+    ['a claw, which has no top speed', single('scrap_krusha', 'secondary'), 'secondary', 303, [-43, 281], [425, -204]],
     ['with half our speed', single('red_marlin', 'primary', { inheritFraction: 0.5 }), 'primary', 350, [0, 0], [0, 260]],
   ];
   for (const [what, ...shot] of cases) {
@@ -248,6 +249,13 @@ test('a hard pilot turns its second gun to an enemy out of reach of its main gun
   assert.deepEqual(turns('normal', 600), { turns: true, secondary: false });
   assert.deepEqual(turns('hard', 600, 5), { turns: true, secondary: false }, 'without the energy');
   assert.equal(turns('hard', 300).turns, true, 'in reach of its beam');
+  assert.equal(turns('hard', 1300).turns, true, 'out of reach of both');
+});
+
+test('a hard pilot leads as a normal one with shots that home in, and with one that lasts until it hits as with any other', () => {
+  const lead = (skill: Skill, ship: ShipConfig) => { const { s, t, pilot } = chase(ship, 300, [0, 250], skill); return pilot.leadFor(s.cfg.primary, t); };
+  assert.equal(lead('hard', byId('zealot_lantern')), lead('normal', byId('zealot_lantern')));
+  assert.equal(lead('hard', withAbility('red_marlin', 'primary', { lifetime: 0 })), lead('hard', byId('red_marlin')));
 });
 
 test('the time to meet a target: head on, in pursuit, across, from a muzzle, and one that is never caught', () => {

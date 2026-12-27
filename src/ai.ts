@@ -644,7 +644,7 @@ export class AIPilot {
     let time = Math.min(timeToMeet(dx, dy, tvx - vx, tvy - vy, weapon.speed, muzzle), longest);
     const aim = angleOf(dx + (tvx - vx) * time, dy + (tvy - vy) * time);
     const top = Math.max(game.physics.absoluteMaxSpeed, weapon.speed);
-    if (hypot(vx + cos(aim) * weapon.speed, vy + sin(aim) * weapon.speed) <= top) return aim;
+    if (weapon.tether /* which nothing slows */ || hypot(vx + cos(aim) * weapon.speed, vy + sin(aim) * weapon.speed) <= top) return aim;
     // Our own speed on top of the shot's is more than anything can fly: it goes the same way, but only that fast.
     time = Math.min(timeToMeet(dx, dy, tvx, tvy, top, muzzle), longest);
     return aimAgainstDrift(dx + tvx * time, dy + tvy * time, vx, vy, weapon.speed);
