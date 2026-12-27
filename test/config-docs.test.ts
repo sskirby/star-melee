@@ -29,60 +29,105 @@ test('every field the ships use is described', () => {
   assert.deepEqual(missing, []);
 });
 
-test('the config editor explains ship and ability fields', () => {
-  const marlin = raw.red_marlin;
-  const ship = 'config/ships/red_marlin.json';
-  assert.match(fieldHelp(ship, ['turnRate'], marlin)!.doc, /degrees per second/);
-  assert.match(fieldHelp(ship, ['energy', 'regenPerSecond'], marlin)!.doc, /regained per second/);
-  const type = marlin.primary.type;
-  assert.deepEqual(fieldHelp(ship, ['primary', 'damage'], marlin), { field: 'primary.damage', doc: abilityField(type, 'damage')!.doc });
-  assert.match(fieldHelp(ship, ['primary', 'type'], marlin)!.doc, new RegExp(`^${type}: .*One of ${ABILITY_TYPES.join(', ')}`));
-  assert.match(fieldHelp(ship, ['primary', 'nonsense'], marlin)!.doc, /ignores it/);
-  assert.match(fieldHelp(ship, ['nonsense'], marlin)!.doc, /ignores it/);
-  assert.match(fieldHelp(ship, [], marlin)!.doc, /One ship/);
+const marlin = raw.red_marlin;
+/** What the editor says of a setting in the Red Marlin's file. */
+const ofMarlin = (...path: JsonPath) => fieldHelp('config/ships/red_marlin.json', path, marlin)!;
+
+test('the config editor explains a ship\'s fields, also those inside its sections', () => {
+  assert.ok(ofMarlin('turnRate').doc.includes('degrees per second'), ofMarlin('turnRate').doc);
+  assert.ok(ofMarlin('energy', 'regenPerSecond').doc.includes('regained per second'), ofMarlin('energy', 'regenPerSecond').doc);
 });
 
-test('the config editor explains every field of the other files too', () => {
-  const at = (file: string, path: JsonPath) => fieldHelp(file, path, null);
+test('the config editor explains an ability\'s field as the ability describes it', () => {
+  assert.deepEqual(ofMarlin('primary', 'damage'), { field: 'primary.damage', doc: abilityField(marlin.primary.type, 'damage')!.doc });
+});
+
+test('the config editor says what an ability\'s type does, and which types there are', () => {
+  const { doc } = ofMarlin('primary', 'type');
+  assert.ok(doc.startsWith(`${marlin.primary.type}: `) && doc.includes(`One of ${ABILITY_TYPES.join(', ')}`), doc);
+});
+
+test('a key of a ship or of its ability that is no setting is said to be ignored', () => {
+  for (const { doc } of [ofMarlin('primary', 'nonsense'), ofMarlin('nonsense')]) assert.ok(doc.includes('ignores it'), doc);
+});
+
+test('the config editor explains a ship file as a whole', () => {
+  assert.ok(ofMarlin().doc.includes('One ship'), ofMarlin().doc);
+});
+
+/** What the editor says of a setting in one of the other files. */
+const at = (file: string, path: JsonPath) => fieldHelp(file, path, null)!;
+
+test('the config editor explains the fields of the other files too', () => {
   assert.deepEqual(at('config/teams.json', ['defaultBudget']), { field: 'defaultBudget', doc: FILE_DOCS['config/teams.json'].fields.defaultBudget });
-  assert.match(at('config/game.json', ['centralBody', 'slingshot', 'radiusMultiplier'])!.doc, /central-body radii/);
-  assert.match(at('config/game.json', ['physics', 'gravitySoftening'])!.doc, /Softens gravity/);
-  // Items of a list, and the keys of a free-form object.
-  assert.deepEqual(at('config/controls.json', ['players', 1, 'thrust'])?.field, 'players[1].thrust');
-  assert.equal(at('config/game.json', ['variety', 'centralBodyTypes', 3, 'glow'])?.field, 'variety.centralBodyTypes[3].glow');
-  assert.equal(at('config/sound.json', ['events', 'ability.projectile.bolt'])?.doc, FILE_DOCS['config/sound.json'].fields['events.*']);
-  assert.equal(at('config/game.json', ['render', 'quality', 'low', 'bloom'])?.doc, FILE_DOCS['config/game.json'].fields['render.quality.low.bloom']);
-  // A value deeper than any description shows the nearest one above it.
-  assert.equal(at('config/game.json', ['variety', 'centralBodyTypes', 0, 'palettes', 1, 2])?.field, 'variety.centralBodyTypes[0].palettes');
-  assert.equal(at('config/sound.json', ['sounds', 'blaster', 'freq'])?.field, 'sounds');
-  // A key that isn't a setting, among ones that are, says so.
-  assert.match(at('config/game.json', ['physics', 'gravity'])!.doc, /ignores it/);
-  assert.match(at('config/net.json', ['nonsense'])!.doc, /ignores it/);
-  // The whole file.
+  assert.ok(at('config/game.json', ['centralBody', 'slingshot', 'radiusMultiplier']).doc.includes('central-body radii'));
+  assert.ok(at('config/game.json', ['physics', 'gravitySoftening']).doc.includes('Softens gravity'));
+});
+
+test('a setting in an item of a list is named by the item\'s place', () => {
+  assert.deepEqual(at('config/controls.json', ['players', 1, 'thrust']).field, 'players[1].thrust');
+  assert.equal(at('config/game.json', ['variety', 'centralBodyTypes', 3, 'glow']).field, 'variety.centralBodyTypes[3].glow');
+});
+
+test('a key of a free-form object is explained by the description of any key there', () => {
+  assert.equal(at('config/sound.json', ['events', 'ability.projectile.bolt']).doc, FILE_DOCS['config/sound.json'].fields['events.*']);
+  assert.equal(at('config/game.json', ['render', 'quality', 'low', 'bloom']).doc, FILE_DOCS['config/game.json'].fields['render.quality.low.bloom']);
+});
+
+test('a value deeper than any description shows the nearest one above it', () => {
+  assert.equal(at('config/game.json', ['variety', 'centralBodyTypes', 0, 'palettes', 1, 2]).field, 'variety.centralBodyTypes[0].palettes');
+  assert.equal(at('config/sound.json', ['sounds', 'blaster', 'freq']).field, 'sounds');
+});
+
+test('a key that isn\'t a setting, among ones that are, says so', () => {
+  assert.ok(at('config/game.json', ['physics', 'gravity']).doc.includes('ignores it'));
+  assert.ok(at('config/net.json', ['nonsense']).doc.includes('ignores it'));
+});
+
+test('the config editor explains another file as a whole', () => {
   assert.deepEqual(at('config/net.json', []), { field: 'config/net.json', doc: FILE_DOCS['config/net.json'].about });
 });
 
-test('review fixes: optional fields are real, and typos inside lists or fixed sections are flagged', () => {
-  const at = (file: string, path: JsonPath) => fieldHelp(file, path, null)!;
-  assert.doesNotMatch(at('config/game.json', ['variety', 'centralBodyTypes', 0, 'glow']).doc, /ignores it/);
-  assert.match(at('config/game.json', ['centralBody', 'clouds']).doc, /ignores it/, 'looks belong to the central body types');
-  assert.deepEqual(at('config/controls.json', ['players', 0, 'thurst']), { field: 'players[0].thurst', doc: 'Not a setting the game knows: it ignores it.' });
-  assert.match(at('config/game.json', ['variety', 'centralBodyTypes', 2, 'nonsense']).doc, /ignores it/);
-  assert.match(at('config/game.json', ['render', 'quality', 'medium', 'bloom']).doc, /ignores it/);
-  assert.equal(at('config/game.json', ['render', 'quality', 'medium', 'bloom']).field, 'render.quality.medium');
+test('an optional field that the file leaves out is still a setting', () => {
+  assert.ok(!at('config/game.json', ['variety', 'centralBodyTypes', 0, 'glow']).doc.includes('ignores it'));
 });
 
-test('review fixes: descriptions say what the code does at the edges', () => {
-  const game = FILE_DOCS['config/game.json'].fields, sound = FILE_DOCS['config/sound.json'].fields;
-  assert.match(game['centralBody.slingshot.radiusMultiplier'], /1 or less = off/); // sim.ts slingshotMultiplier
-  assert.match(game['physics.gravitySoftening'], /√/);
-  assert.match(game['ai.lookAheadTime'], /central body/); // asteroids use ASTEROID_LOOK_AHEAD
-  assert.match(game['variety.nebulaPalettes'], /up to 3.*0 = 3 neighbours/); // theme.ts: nPal 0 -> null, and SkyView then starts anywhere in the list
-  assert.match(sound.events, /lightWall/);
-  assert.match(sound.events, /beam event/);
-  assert.match(FILE_DOCS['config/net.json'].fields.roomCodeAlphabet, /capital letters and digits/);
-  assert.match(FILE_DOCS['config/controls.json'].fields.pause, /Between duels/);
+test('looks on centralBody are ignored, as they belong to the central body types', () => {
+  assert.ok(at('config/game.json', ['centralBody', 'clouds']).doc.includes('ignores it'));
 });
+
+test('a misspelt key in an item of a list is flagged', () => {
+  assert.deepEqual(at('config/controls.json', ['players', 0, 'thurst']), { field: 'players[0].thurst', doc: 'Not a setting the game knows: it ignores it.' });
+  assert.ok(at('config/game.json', ['variety', 'centralBodyTypes', 2, 'nonsense']).doc.includes('ignores it'));
+});
+
+test('a key in a fixed section that has no such setting is flagged', () => {
+  const { field, doc } = at('config/game.json', ['render', 'quality', 'medium', 'bloom']);
+  assert.ok(doc.includes('ignores it'), doc);
+  assert.equal(field, 'render.quality.medium');
+});
+
+// What the code does at the edges, and the descriptions have to say.
+for (const [file, field, ...words] of [
+  ['config/game.json', 'centralBody.slingshot.radiusMultiplier', '1 or less = off'], // sim.ts slingshotMultiplier
+  ['config/game.json', 'physics.gravitySoftening', '√'],
+  ['config/game.json', 'ai.lookAheadTime', 'central body'], // asteroids use ASTEROID_LOOK_AHEAD
+  ['config/game.json', 'variety.nebulaPalettes', 'up to 3', '0 = 3 neighbours'], // theme.ts: nPal 0 -> null, and SkyView then starts anywhere in the list
+  ['config/sound.json', 'events', 'lightWall'],
+  ['config/sound.json', 'events', 'beam event'],
+  ['config/net.json', 'roomCodeAlphabet', 'capital letters and digits'],
+  ['config/controls.json', 'pause', 'Between duels'],
+] as const) {
+  test(`the description of ${field} in ${file} says "${words.join('", then "')}"`, () => {
+    const doc = FILE_DOCS[file].fields[field];
+    let from = 0;
+    for (const word of words) {
+      const found = doc.indexOf(word, from);
+      assert.ok(found >= 0, doc);
+      from = found + word.length;
+    }
+  });
+}
 
 /** Every path in a JSON value, written the way the descriptions name them ('players[].thrust'), up to `stop`. */
 function fieldPaths(value: Json, stop: (path: string) => boolean, prefix = ''): string[] {
@@ -116,23 +161,37 @@ test('every field of every config file is described, and every description names
   }
 });
 
+/** A shot that comes back, from whichever ship has one. */
+const disc = ships.map((s) => s.primary).find((a) => a?.type === 'projectile' && a.returns) as Extract<Ability, { type: 'projectile' }>;
+const rowOf = (one: Ability, name: string) => cardRows(one).find(([label]) => label === name)?.[1];
+const glowRows = (one: Ability) => cardRows(one).filter(([label]) => label.startsWith('Glow')).length;
+
 test('every ship\'s stat card has words for every setting (no [object Object])', () => {
   for (const s of ships) for (const ab of [s.primary, s.secondary]) {
     if (!ab) continue;
     for (const [label, v] of cardRows(ab)) assert.ok(v === null || typeof v !== 'object', `${s.id} ${ab.type} "${label}" shows an object`);
   }
-  const ab = ships.map((s) => s.primary).find((a) => a?.type === 'projectile' && a.returns) as Extract<Ability, { type: 'projectile' }>;
-  const glows = ships.filter((s) => [s.primary, s.secondary].some((one) => one && cardRows(one).some(([label]) => label.startsWith('Glow')))).map((s) => s.id);
-  assert.deepEqual(glows, ['veiled_crescent'], 'no card claims a glow that does nothing');
+});
+
+test('no card claims a glow that does nothing', () => {
+  const glows = ships.filter((s) => [s.primary, s.secondary].some((one) => one && glowRows(one))).map((s) => s.id);
+  assert.deepEqual(glows, ['veiled_crescent']);
   const lance = ships.find((s) => s.id === 'veiled_crescent')!.primary;
-  const glowRows = (glowRadius: number) => cardRows({ ...lance, glowRadius } as Ability).filter(([label]) => label.startsWith('Glow')).length;
-  assert.deepEqual([glowRows(26), glowRows(0)], [2, 0]);
-  const value = (one: Ability, name: string) => cardRows(one).find(([label]) => label === name)?.[1];
-  assert.deepEqual([[90, -90], [90, -90, 0]].map((sides) => value({ ...ab, sides } as Ability, 'Fires')), ['broadsides', 'left, right, ahead']);
-  const letGo = (patch: object) => cardRows({ ...ab, ...patch }).some(([label]) => label === 'Flies until');
+  assert.deepEqual([26, 0].map((glowRadius) => glowRows({ ...lance, glowRadius } as Ability)), [2, 0]);
+});
+
+test('a card says which ways a gun fires to its sides', () => {
+  assert.deepEqual([[90, -90], [90, -90, 0]].map((sides) => rowOf({ ...disc, sides } as Ability, 'Fires')), ['broadsides', 'left, right, ahead']);
+});
+
+test('a card says how long a shot flies only if letting go is what ends it', () => {
+  const letGo = (patch: object) => cardRows({ ...disc, ...patch }).some(([label]) => label === 'Flies until');
   const zone = { radius: 1, damagePerSecond: 1, duration: 1 }, holdCharge = { maxTime: 1, maxMultiplier: 2 };
-  assert.deepEqual([{ burstOnRelease: true, zone }, { burstOnRelease: false, zone }, { burstOnRelease: true }, { burstOnRelease: true, zone, holdCharge }].map(letGo), [true, false, false, false], 'only a shot that letting go ends');
-  assert.ok(cardRows({ ...ab, returns: { after: 1 } }).some(([, v]) => v === 'refunds 0'), 'a disc without a refund');
+  assert.deepEqual([{ burstOnRelease: true, zone }, { burstOnRelease: false, zone }, { burstOnRelease: true }, { burstOnRelease: true, zone, holdCharge }].map(letGo), [true, false, false, false]);
+});
+
+test('a card says that a disc without a refund refunds 0', () => {
+  assert.ok(cardRows({ ...disc, returns: { after: 1 } }).some(([, v]) => v === 'refunds 0'));
 });
 
 test('the stat card says how wide a cloud, a blast, a storm and a gravity well are from side to side, not from the middle', () => {
@@ -152,21 +211,26 @@ test('every ship says what it is like on its stat card', () => {
   assert.deepEqual(ships.filter((s) => !s.description?.trim()).map((s) => s.id), []);
 });
 
-test('an ability\'s energy cost is written short for the HUD', () => {
-  const all = ships.flatMap((s) => [s.primary, s.secondary]).filter((ab) => ab !== undefined);
-  const price = (name: string, patch = {}) => energyPrice({ ...all.find((ab) => ab.name === name)!, ...patch } as Ability);
-  assert.equal(price('Launch Strike Fighters', { energyCost: 14 }), '14');
-  assert.equal(price('Launch Strike Fighters', { energyCost: 0 }), '', 'free');
-  assert.equal(price('Tractor Beam', { drainPerSecond: 6 }), '6/s', 'held');
-  assert.equal(price('Tractor Beam', { drainPerSecond: 0 }), '', 'held for free');
-  assert.equal(price('Plasma Cannon', { energyCost: 2 }), '2+', 'holding the key charges it');
-  for (const holdCharge of [{ maxTime: 1, maxMultiplier: 3 }, { maxTime: 0, drainPerSecond: 6, maxMultiplier: 3 }]) {
-    assert.equal(price('Plasma Cannon', { energyCost: 2, holdCharge }), '2', 'charging takes nothing more');
-  }
-  assert.equal(price('Plasma Cannon', { energyCost: 0.1 + 0.2 }), '0.3+');
-  assert.equal(price('Tractor Beam', { drainPerSecond: 0.1 + 0.2 }), '0.3/s');
-  const lance = all.find((ab) => ab.type === 'beam' && ab.scalesWithEnergy)!;
-  assert.equal(energyPrice(lance), `${lance.energyCost}+`, 'takes the whole battery');
+const abilities = ships.flatMap((s) => [s.primary, s.secondary]).filter((ab) => ab !== undefined);
+/** What the HUD says of the shipped ability of this name, with these settings changed. */
+const price = (name: string, patch = {}) => energyPrice({ ...abilities.find((ab) => ab.name === name)!, ...patch } as Ability);
+for (const [what, name, patch, written] of [
+  ['as it is', 'Launch Strike Fighters', { energyCost: 14 }, '14'],
+  ['as nothing when it is free', 'Launch Strike Fighters', { energyCost: 0 }, ''],
+  ['by the second when held', 'Tractor Beam', { drainPerSecond: 6 }, '6/s'],
+  ['as nothing when held for free', 'Tractor Beam', { drainPerSecond: 0 }, ''],
+  ['with a plus when holding the key charges it', 'Plasma Cannon', { energyCost: 2 }, '2+'],
+  ['without a plus when a charge takes no more for the time held', 'Plasma Cannon', { energyCost: 2, holdCharge: { maxTime: 1, maxMultiplier: 3 } }, '2'],
+  ['without a plus when there is no time to charge', 'Plasma Cannon', { energyCost: 2, holdCharge: { maxTime: 0, drainPerSecond: 6, maxMultiplier: 3 } }, '2'],
+  ['without the tail of a sum that floating point leaves', 'Plasma Cannon', { energyCost: 0.1 + 0.2 }, '0.3+'],
+  ['without that tail by the second too', 'Tractor Beam', { drainPerSecond: 0.1 + 0.2 }, '0.3/s'],
+] as const) {
+  test(`an ability's energy cost is written for the HUD ${what}`, () => assert.equal(price(name, patch), written));
+}
+
+test('the HUD gives a beam that takes the whole battery its cost with a plus', () => {
+  const lance = abilities.find((ab) => ab.type === 'beam' && ab.scalesWithEnergy)!;
+  assert.equal(energyPrice(lance), `${lance.energyCost}+`);
 });
 
 test("a ship's card shows a crew cost only for drones that take crew off the ship", () => {

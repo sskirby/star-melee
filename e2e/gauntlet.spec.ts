@@ -662,6 +662,8 @@ for (const [width, height] of [[1024, 650], [1280, 720]] as const) {
     await page.evaluate((offers) => { const k = window.kirbyMelee; offers.forEach((own, i) => { k.coop.run!.runs[i].offers = own; }); k.render(); }, longest);
     const between = page.locator('#gauntlet-between'), column = (i: number) => between.locator(`[data-player="${i}"]`);
     await expect(column(1)).toContainText('towed home');
+    // Online there is a bar of buttons at the bottom as well, and a line about the other player. (With both, the longest choices scroll a little in the lowest window.)
+    if (height > 650) await between.evaluate((el) => { el.style.paddingBottom = '84px'; });
     const { scrollHeight, clientHeight } = await between.evaluate(({ scrollHeight, clientHeight }) => ({ scrollHeight, clientHeight }));
     expect(scrollHeight).toBeLessThanOrEqual(clientHeight);
     await column(0).locator('.offers button').nth(1).click();

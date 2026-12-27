@@ -5,7 +5,7 @@
 // its size range, by the square root of the multiplier, since gravity grows
 // with the cube of the size),
 // makes flares and jets come more often (m times as many a minute: their calm
-// spell shrinks to fit), and makes more
+// spell shrinks to fit), gives more planets a defense platform, and makes more
 // asteroids (their count) come back sooner (their respawn delay).
 //
 // Pure data: no three.js, so the headless simulator can use it too.
@@ -25,6 +25,8 @@ export const isHazardLevel = (v: unknown): v is HazardLevel => (HAZARD_LEVELS as
 
 /** However big the multiplier, no more asteroids than the config itself may ask for (Count, src/types.ts): more is too many to move in time. */
 export const MOST_ASTEROIDS = 500;
+/** The same for a planet's defense platforms (`perPlanet`, src/types.ts). */
+export const MOST_PLATFORMS = 20;
 
 /** The multiplier a level stands for in this config. */
 export function hazardMultiplier(game: GameConfig, level: HazardLevel): number {
@@ -56,6 +58,7 @@ export function withHazardLevel(game: GameConfig, level: HazardLevel): GameConfi
     f.interval = quicker(f.interval, f.warning + (reachIn(g.arena, f.reach) - cb.radius) / f.speed);
   }
   if (cb.ionJets) cb.ionJets.interval = quicker(cb.ionJets.interval, cb.ionJets.warning + cb.ionJets.duration);
+  if (cb.defensePlatforms) cb.defensePlatforms.perPlanet = Math.min(MOST_PLATFORMS, cb.defensePlatforms.perPlanet * m);
   const a = g.asteroids;
   a.count = [Math.min(MOST_ASTEROIDS, Math.round(a.count[0] * m)), Math.min(MOST_ASTEROIDS, Math.round(a.count[1] * m))];
   a.respawnDelay /= m;

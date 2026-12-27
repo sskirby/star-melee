@@ -133,23 +133,40 @@ test('plating on the centre line is cut down the middle and mirrored', () => {
   assert.ok(starboard > 0);
 });
 
-test('ships ordered ahead are ready to take, once each', () => {
-  const yard = new ShipYard(), [a, b, c] = ships;
-  yard.order([a, a, b]);
+/** A yard that has built these ships ahead, as ordered. */
+function builtAhead(...order: ShipConfig[]) {
+  const yard = new ShipYard();
+  yard.order(order);
   while (yard.buildNext());
-  const built = yard.ready.map((r) => r.model);
+  return yard;
+}
+
+test('ships ordered ahead are ready to take, once each', () => {
+  const [a, b] = ships, yard = builtAhead(a, a, b), built = yard.ready.map((r) => r.model);
   assert.equal(built.length, 3);
   assert.deepEqual([yard.take(a), yard.take(a), yard.take(b)], built, 'two of the same ship are two models');
   assert.equal(yard.ready.length, 0);
-  // A change of mind keeps what still fits and lets the rest go; a tweaked ship is another ship.
-  yard.order([a, b]);
-  while (yard.buildNext());
-  const kept = yard.ready[1].model;
+  yard.stop();
+});
+
+test('a new order keeps what still fits of the last one, and lets the rest go', () => {
+  const [a, b, c] = ships, yard = builtAhead(a, b), kept = yard.ready[1].model;
   yard.order([c, b]);
   assert.deepEqual(yard.ready.map((r) => r.model), [kept]);
+  yard.stop();
+});
+
+test('a tweaked ship is another ship than the one built ahead', () => {
+  const [, b] = ships, yard = builtAhead(b), kept = yard.ready[0].model;
   assert.notEqual(yard.take({ ...b, radius: b.radius + 5 }), kept);
   assert.equal(yard.take(b), kept);
-  assert.ok(yard.take(c), 'one that is not ready is built on the spot');
+  yard.stop();
+});
+
+test('a ship that is not ready is built on the spot', () => {
+  const [, , c] = ships, yard = new ShipYard();
+  yard.order([c]);
+  assert.ok(yard.take(c));
   yard.stop();
 });
 

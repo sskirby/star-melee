@@ -41,6 +41,7 @@ test('a frame that fails as a fight ends adds no key', async () => {
 });
 
 test('a run that was not played like that does not count', async () => {
+  // (one test: a run takes seconds to fly, and each change is played again)
   const { game } = await goodRun(), sent = game.gauntlet.toSend!, keys = [...readKeys(sent.keys, 1e6)];
   const text = (list: number[]) => { const log = new KeyLog(); for (const k of list) log.add(k); return log.text(); };
   const play = (change: Partial<SentRun>) => playRun(game.config, { ...sent, ...change });
@@ -56,6 +57,7 @@ test('a run that was not played like that does not count', async () => {
 });
 
 test('only a finished run of the game as released, with a win in it, can be sent', async () => {
+  // (one test: the run takes seconds to fly)
   const p = await goodRun(), { game } = p;
   assert.ok(game.gauntlet.toSend);
   const { release } = game, sendable = () => game.gauntlet['sendable'](game.gauntlet.run!);

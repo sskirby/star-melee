@@ -194,19 +194,45 @@ test('when one of four is lost, the camera keeps all of the others in view', () 
   }
 });
 
-test('with a wreck in view the way to each ship stays the one it was, whoever comes into the list or leaves it', () => {
+/** Ships along a line: `look` has the camera follow these, and returns the way it takes to each from the first. */
+function ways() {
   const arena = new Arena(4800, 2700), cam = config.render.camera, view: View = { x: 0, y: 0, h: 0 };
   const at = (id: number, x: number, alive = true) => ({ id, x, y: 0, r: 30, alive });
   const look = (...things: ReturnType<typeof at>[]) => { follow(view, arena, things, cam, 2, 1 / 60); return view.ways!.map((w) => Math.round(w.x)); };
+  return { at, look };
+}
+/** Three ships, of which the second is then lost, while the third flies on past half the arena's width. */
+function pastAWreck() {
+  const { at, look } = ways();
   assert.deepEqual(look(at(1, 0), at(2, 500), at(3, 2300)), [0, 500, 2300]);
-  // Ship 3 flies on past half the arena's width, with 2 a wreck. And then a gate takes the wreck's place.
-  assert.deepEqual(look(at(1, 0), at(2, 500, false), at(3, -2400)), [0, 500, 2400]);
+  const after = look(at(1, 0), at(2, 500, false), at(3, -2400));
+  return { at, look, after };
+}
+/** A wreck is in view when a gate comes, and then another wreck, and another gate. */
+function gatesBesideWrecks() {
+  const { at, look } = ways();
+  const first = look(at(1, 0), at(2, 1900), at(3, -2300), at(4, 2300));
+  const then = look(at(1, 0), at(2, 1900), at(3, -2300), at(4, 2300, false), at(5, -1800));
+  return { at, look, first, then };
+}
+
+test('with a wreck in view, the way to a ship that flies on past half the arena\'s width stays the one it was', () => {
+  assert.deepEqual(pastAWreck().after, [0, 500, 2400]);
+});
+
+test('the ways to the ships stay the ones they were when a gate takes a wreck\'s place', () => {
+  const { at, look } = pastAWreck();
   assert.deepEqual(look(at(1, 0), at(3, -2300), at(4, -2200), at(5, 0, false)), [0, 2500, 2600, 0]);
-  // A gate that comes while there is a wreck is put beside the others, though it is nearer the first ship the other way.
-  view.ways = undefined;
-  assert.deepEqual(look(at(1, 0), at(2, 1900), at(3, -2300), at(4, 2300)), [0, 1900, 2500, 2300]);
-  assert.deepEqual(look(at(1, 0), at(2, 1900), at(3, -2300), at(4, 2300, false), at(5, -1800)), [0, 1900, 2500, 2300, 3000]);
-  // From another first ship they are other ways altogether.
+});
+
+test('a gate that comes while there is a wreck is put beside the others, though it is nearer the first ship the other way', () => {
+  const { first, then } = gatesBesideWrecks();
+  assert.deepEqual(first, [0, 1900, 2500, 2300]);
+  assert.deepEqual(then, [0, 1900, 2500, 2300, 3000]);
+});
+
+test('from another first ship the ways are other ways altogether', () => {
+  const { at, look } = gatesBesideWrecks();
   assert.deepEqual(look(at(4, -2200), at(3, -2300), at(5, 0, false)), [0, -100, 2200]);
 });
 
@@ -254,50 +280,92 @@ test('three ships that are nearest one another across the arena\'s edge are fram
   assert.ok(Math.abs(all.x) > 1300, 'the middle of the two shorter gaps');
 });
 
-test('with everyone near, a player in a crowd sees them all; with them far apart no more than the limit, where their own ship is', () => {
+test('with everyone near, a player in a crowd sees them all', () => {
   const near = crowd([{ x: 0, y: 0 }, { x: 900, y: 0 }, { x: 0, y: 600 }, { x: 900, y: 600 }]);
   assert.deepEqual([near.own.x, near.own.y, near.own.h], [near.all.x, near.all.y, near.all.h]);
-  const far = crowd([{ x: -200, y: -850 }, { x: 100, y: 50 }, { x: 0, y: -700 }, { x: 200, y: 850 }]), { w, own, look, out, watch } = far, { maxViewHeight, margin } = w.camera;
-  assert.ok(far.all.h > maxViewHeight + 100);
-  for (const i of [0, 3]) {
-    watch(i);
-    look(0, true);
-    assert.equal(own.h, maxViewHeight);
-    assert.ok(out(w.ships[i]) <= -margin, `ship ${i}`);
-    assert.ok(out(w.ships[3 - i]) > 0, 'the one furthest off is not in view');
-  }
-  const before = { x: own.x, y: own.y, h: own.h };
-  own.update(far.all, w.arena, w.ships[0], w.camera, NaN, w.dt); // a window of no size
-  assert.deepEqual({ x: own.x, y: own.y, h: own.h }, before);
-  watch(-1); // someone who only watches, or whose ships are all lost
-  look(0, true);
-  assert.equal(own.h, far.all.h);
 });
 
-test('a player in a crowd whose own ship is lost keeps its wreck in view, then sees everyone, then their next one\'s gate, never at a jump', () => {
-  const { w, all, own, look, out } = crowd([{ x: -1000, y: -1000 }, { x: 1000, y: 200 }, { x: 0, y: -900 }, { x: 1000, y: 1000 }]);
-  let most = 0;
+/** A crowd too far apart for one player's view to hold. */
+const farApart = () => crowd([{ x: -200, y: -850 }, { x: 100, y: 50 }, { x: 0, y: -700 }, { x: 200, y: 850 }]);
+
+for (const i of [0, 3]) test(`with the crowd far apart, the player of ship ${i + 1} sees no more than the limit, where their own ship is`, () => {
+  const { w, all, own, look, out, watch } = farApart(), { maxViewHeight, margin } = w.camera;
+  assert.ok(all.h > maxViewHeight + 100);
+  watch(i);
+  look(0, true);
+  assert.equal(own.h, maxViewHeight);
+  assert.ok(out(w.ships[i]) <= -margin, 'their own is in view');
+  assert.ok(out(w.ships[3 - i]) > 0, 'the one furthest off is not');
+});
+
+test('a window of no size leaves a player\'s view as it was', () => {
+  const { w, all, own, look, watch } = farApart();
+  watch(3);
+  look(0, true);
+  const before = { x: own.x, y: own.y, h: own.h };
+  own.update(all, w.arena, w.ships[0], w.camera, NaN, w.dt);
+  assert.deepEqual({ x: own.x, y: own.y, h: own.h }, before);
+});
+
+test('someone who only watches a crowd, or whose ships are all lost, sees all that the view of everyone does', () => {
+  const { all, own, look, watch } = farApart();
+  watch(-1);
+  look(0, true);
+  assert.equal(own.h, all.h);
+});
+
+/** A player in a crowd has lost their ship. `watch` follows for some seconds, `most` being the furthest the view moved in a step. */
+function lostInCrowd() {
+  const player = crowd([{ x: -1000, y: -1000 }, { x: 1000, y: 200 }, { x: 0, y: -900 }, { x: 1000, y: 1000 }]), { w, own, look } = player;
+  const moved = { most: 0 };
   const watch = (seconds: number) => {
     for (let i = 0; i < seconds / w.dt; i++) {
       const was = { x: own.x, y: own.y, h: own.h };
       look();
-      most = Math.max(most, w.arena.distance(was, own), Math.abs(own.h - was.h));
+      moved.most = Math.max(moved.most, w.arena.distance(was, own), Math.abs(own.h - was.h));
     }
   };
   const [lost] = w.ships;
   Object.assign(lost, { alive: false, crew: 0, lostFor: 0.1 });
+  return { ...player, lost, watch, moved };
+}
+/** Some seconds on, the wreck has been looked at for long enough. */
+function lostAWhileAgo() {
+  const player = lostInCrowd();
+  player.watch(1);
+  player.lost.lostFor = 2;
+  player.watch(3);
+  return player;
+}
+/** The gate of their next ship has opened. */
+function nextGateOpen() {
+  const player = lostAWhileAgo(), gate = { id: 99, kind: 'gate', player: 0, x: 1000, y: -1000, r: 60, t: 1.5 } as const;
+  player.w.gates.push(gate);
+  player.watch(2);
+  return { ...player, gate };
+}
+
+test('a player in a crowd whose own ship is lost keeps its wreck in view', () => {
+  const { watch, out, lost } = lostInCrowd();
   watch(1);
   assert.ok(out(lost) < 0);
-  lost.lostFor = 2;
-  watch(3);
-  assert.ok(Math.abs(own.h - all.h) < 5, 'everyone');
-  const gate = { id: 99, kind: 'gate', player: 0, x: 1000, y: -1000, r: 60, t: 1.5 } as const;
-  w.gates.push(gate);
-  watch(2);
+});
+
+test('a while after losing their ship, a player in a crowd sees everyone', () => {
+  const { own, all } = lostAWhileAgo();
+  assert.ok(Math.abs(own.h - all.h) < 5, `${own.h} of ${all.h}`);
+});
+
+test('once the gate of their next ship opens, a player in a crowd has it in view, and the view stays with it', () => {
+  const { w, out, gate } = nextGateOpen();
   assert.ok(out(gate) < 0);
-  assert.equal(heldBy(w, 0)?.id, 99, 'the view stays with the gate');
-  assert.equal(heldBy(w, 1)?.id, w.ships[1].id);
-  assert.ok(most < 60, `at most ${most} in a step`);
+  assert.equal(heldBy(w, 0)?.id, 99);
+  assert.equal(heldBy(w, 1)?.id, w.ships[1].id, 'another player\'s view stays with their ship');
+});
+
+test('a player\'s view in a crowd never jumps on the way from their wreck to their next ship\'s gate', () => {
+  const { moved } = nextGateOpen();
+  assert.ok(moved.most < 60, `at most ${moved.most} in a step`);
 });
 
 test('a player\'s view in a crowd goes smoothly after a ship that jumps, or that flies round behind the middle of the others', () => {

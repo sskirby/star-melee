@@ -6,6 +6,8 @@ import { fakeSound } from './fakes/synth.ts';
 import { byId, duel } from './arena.ts';
 import { ability } from './helpers.ts';
 import { radians } from '../src/angles.ts';
+import { NOBODY } from '../src/sim/common.ts';
+import { placePlatforms } from '../src/sim/platforms.ts';
 import { spawnProjectile } from '../src/sim/projectiles.ts';
 import type { Input } from '../src/types.ts';
 import type { World } from '../src/sim.ts';
@@ -140,6 +142,26 @@ test('a ship that both sides have lost is seen to blow up once, where it was dra
   assert.equal(lock.resyncs, 0);
   play(4);
   assert.deepEqual([r.guest.state, booms.length], ['over', 1]);
+});
+
+/** The guest holds its fire key just in front of a platform that one hit destroys: how often it is drawn going off. */
+async function guestShootsPlatform() {
+  const { r, ahead, play } = await flying();
+  for (const w of [r.host.world!, r.guest.online!.lock!.world, ahead.world]) {
+    placePlatforms(w, { side: NOBODY, count: 1, spec: { ...r.host.config.game.centralBody.defensePlatforms!, hp: 1 } }, () => 0.5);
+    const [p] = w.platforms.slice(-1);
+    Object.assign(w.ships[1], { x: p.x - 150, y: p.y, vx: p.vx, vy: p.vy, angle: radians(0) });
+  }
+  let booms = 0;
+  r.guest.happened = (ev) => { if (ev.type === 'explosion' && ev.what === 'ship' && ahead.world.events.includes(ev)) booms++; };
+  r.guest.held = keys({ primary: true });
+  play(1);
+  return { ahead, booms };
+}
+
+test('a platform that the guest shoots down is seen to blow up, once', async () => {
+  const { ahead, booms } = await guestShootsPlatform();
+  assert.deepEqual([ahead.world.platforms.length, booms], [0, 1]);
 });
 
 /** A duel under way in which each player has a Red Marlin to come. */

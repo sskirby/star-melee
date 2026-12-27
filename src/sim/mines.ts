@@ -6,7 +6,7 @@
 import { FULL_TURN, radians, toRadians, turned, turnIn } from '../angles.ts';
 import { drain } from '../curves.ts';
 import { cos, sin } from '../trig.ts';
-import { afterTurns } from './common.ts';
+import { afterTurns, NOBODY } from './common.ts';
 import { damage, damageAsteroid } from './damage.ts';
 import type { World } from '../sim.ts';
 import type { Mine } from '../entities.ts';
@@ -15,8 +15,6 @@ import type { MineConfig } from '../types.ts';
 /** How many mines there are. */
 export interface Minefield { count: number; spec: MineConfig }
 
-/** The side of a mine: no player's, so it is everybody's enemy. */
-const NOBODY = -1;
 /** How far a mine may be from its even place on the way round, as a share of the gap between two. */
 const UNEVEN = 0.35;
 /** No mine is laid where it would be this close to going off at a ship, as the ships can start in the belt. */

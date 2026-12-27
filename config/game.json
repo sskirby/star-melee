@@ -42,6 +42,21 @@
       "push": 1350,
       "precessionDegreesPerSecond": 6,
       "color": "#8fd8ff"
+    },
+    "defensePlatforms": {
+      "perPlanet": 0.5,
+      "radius": 38,
+      "hp": 20,
+      "height": 330,
+      "orbitSpeed": 6,
+      "turnRate": 120,
+      "aimTurnRate": 14,
+      "aimSeconds": 1,
+      "restSeconds": 4,
+      "range": 450,
+      "damage": 4,
+      "width": 14,
+      "color": "#ffc23c"
     }
   },
   "asteroids": {

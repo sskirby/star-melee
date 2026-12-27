@@ -14,9 +14,15 @@ const script = (name: string, code: string) => {
   return file;
 };
 
-test('a check that fails or is killed stops the comparison, and one that works has its words shown', async (t) => {
+test('a check that fails stops the comparison, and says on which game and why', async () => {
   await assert.rejects(check(script('fails.ts', 'throw new Error("no ship")'), 'before', folder), /failed on the game before.*no ship/s);
+});
+
+test('a check that is killed stops the comparison', async () => {
   await assert.rejects(check(script('killed.ts', 'process.kill(process.pid, "SIGKILL")'), 'after', folder), /failed on the game after \(SIGKILL\)/);
+});
+
+test('what a check says is shown, but for the names of its pictures', async (t) => {
   const log = t.mock.method(console, 'log', () => {});
   await check(script('works.ts', 'console.log("crew", 12); console.log(process.env.VERIFY_OUT + "/a.jpg")'), 'after', folder);
   assert.deepEqual(log.mock.calls.map((c) => c.arguments), [['after: crew 12']]);

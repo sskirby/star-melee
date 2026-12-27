@@ -20,14 +20,22 @@ function step(p: ParticlePool<Dot>, dt: number): string[] {
   return written;
 }
 
-test('the particles still alive are written to the first places, with no gaps', () => {
+/** Six particles, half of which have just died. `written`: the names of the rest, by place. */
+function halfDied() {
   const p = pool(8, [1, 0.1, 1, 0.1, 0.1, 1]);
   const written = step(p, 0.5);
+  return { p, written };
+}
+
+test('the particles still alive are written to the first places, with no gaps', () => {
+  const { p, written } = halfDied();
   assert.equal(p.live, 3);
   assert.deepEqual([...written].sort(), ['p0', 'p2', 'p5']);
-  assert.equal(written.length, 3, 'every survivor is in one of the first three places');
-  assert.equal(Object.keys(written).length, 3);
-  // The dead ones' places are free again, and nothing alive was lost to make room.
+  assert.equal(Object.keys(written).length, 3, 'every survivor is in one of the first three places');
+});
+
+test('the places of dead particles are free again, and nothing alive is lost to make room', () => {
+  const { p } = halfDied();
   Object.assign(p.add(), { life: 1, name: 'new' });
   assert.deepEqual([...step(p, 0.1)].sort(), ['new', 'p0', 'p2', 'p5']);
 });
@@ -46,7 +54,8 @@ test('clearing forgets every particle', () => {
   assert.deepEqual(step(p, 0.1), []);
 });
 
-test('a batch draws and uploads only its live particles, and is culled by where they are', () => {
+/** A batch of points that shows a pool, one of whose four particles has just died. */
+function shownBatch() {
   const p = pool(100, [1, 1, 0.1, 1]);
   const geo = new THREE.BufferGeometry();
   geo.setAttribute('position', new THREE.BufferAttribute(new Float32Array(300), 3));
@@ -54,18 +63,32 @@ test('a batch draws and uploads only its live particles, and is culled by where 
   const batch = new THREE.Points(geo, new THREE.PointsMaterial());
   step(p, 0.5);
   p.show(batch, 1, 5);
+  return { p, geo, batch };
+}
+
+test('a batch draws only its live particles', () => {
+  const { geo, batch } = shownBatch();
   assert.equal(batch.visible, true);
-  assert.equal(batch.frustumCulled, true);
   assert.deepEqual(geo.drawRange, { start: 0, count: 3 });
+});
+
+test('a batch uploads only its live particles', () => {
+  const { geo } = shownBatch();
   const ranges = (name: string) => (geo.attributes[name] as THREE.BufferAttribute).updateRanges;
   assert.deepEqual(ranges('position'), [{ start: 0, count: 9 }]);
   assert.deepEqual(ranges('color'), [{ start: 0, count: 12 }]);
+});
+
+test('a batch is culled by where its particles are', () => {
+  const { geo, batch } = shownBatch(), s = geo.boundingSphere!;
+  assert.equal(batch.frustumCulled, true);
   // Survivors are at (0, 0), (10, -10) and (30, -30): the sphere holds them and their reach.
-  const s = geo.boundingSphere!;
   for (const [x, y] of [[0, 0], [10, -10], [30, -30]]) assert.ok(Math.hypot(x - s.center.x, y - s.center.y) + 5 <= s.radius + 1e-9);
   assert.ok(s.radius < 30, 'and is no bigger than it needs to be');
+});
 
-  // Nothing left alive: nothing to draw.
+test('a batch with nothing left alive is not drawn', () => {
+  const { p, batch } = shownBatch();
   step(p, 5);
   p.show(batch, 1, 5);
   assert.equal(batch.visible, false);

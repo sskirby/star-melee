@@ -11,38 +11,55 @@ const steer = (angle: number, target: number, step: number) => steerToward(normA
 const size = { ringRadius: 80, thrustRadius: 40, deadzone: 10 };
 const thumbAt = (dx: number, dy: number) => readStick({ centre: { x: 100, y: 100 }, thumb: { x: 100 + dx, y: 100 + dy } }, size);
 
-test('the stick points where the thumb is (screen y down, arena y up) and thrusts past the inner ring', () => {
-  assert.deepEqual(thumbAt(3, 4), { aim: null, thrust: false }); // resting thumb
-  const right = thumbAt(30, 0);
-  assert.ok(Math.abs(right.aim!) < 1e-9);
-  assert.equal(right.thrust, false);
-  const up = thumbAt(0, -60);
-  assert.ok(Math.abs(up.aim! - Math.PI / 2) < 1e-9);
-  assert.equal(up.thrust, true);
+test('a thumb that rests near the centre neither aims nor thrusts', () => {
+  assert.deepEqual(thumbAt(3, 4), { aim: null, thrust: false });
+});
+
+test('the stick points where the thumb is (screen y down, arena y up)', () => {
+  assert.ok(Math.abs(thumbAt(30, 0).aim!) < 1e-9);
+  assert.ok(Math.abs(thumbAt(0, -60).aim! - Math.PI / 2) < 1e-9);
   assert.ok(Math.abs(thumbAt(-50, 50).aim! - -3 * Math.PI / 4) < 1e-9);
 });
 
-test('the stick centres where the thumb lands, and its ring follows a thumb dragged past it', () => {
-  const pressed = pressStick({ x: 50, y: 60 });
-  assert.deepEqual(pressed, { centre: { x: 50, y: 60 }, thumb: { x: 50, y: 60 } });
-  assert.deepEqual(readStick(pressed, size), { aim: null, thrust: false });
+test('the stick thrusts once the thumb is past the inner ring', () => {
+  assert.equal(thumbAt(30, 0).thrust, false);
+  assert.equal(thumbAt(0, -60).thrust, true);
+});
 
-  const inside = dragStick(pressed, { x: 50, y: 0 }, 80); // 60 up: within the ring, which stays put
-  assert.deepEqual(inside.centre, { x: 50, y: 60 });
+const pressed = () => pressStick({ x: 50, y: 60 });
+/** A thumb that was dragged 60 up, within the ring, and then 160 up: the ring is pulled along to 80 behind it. */
+const draggedPast = () => dragStick(dragStick(pressed(), { x: 50, y: 0 }, 80), { x: 50, y: -100 }, 80);
 
-  const past = dragStick(inside, { x: 50, y: -100 }, 80); // 160 up: the ring is pulled along to 80 behind the thumb
-  assert.deepEqual(past, { centre: { x: 50, y: -20 }, thumb: { x: 50, y: -100 } });
-  assert.deepEqual(readStick(past, size), { aim: Math.PI / 2, thrust: true });
+test('the stick centres where the thumb lands', () => {
+  assert.deepEqual(pressed(), { centre: { x: 50, y: 60 }, thumb: { x: 50, y: 60 } });
+  assert.deepEqual(readStick(pressed(), size), { aim: null, thrust: false });
+});
 
-  const back = dragStick(past, { x: 50, y: -20 }, 80); // back to the (new) centre: coasting
+test('the ring stays put while the thumb is within it', () => {
+  assert.deepEqual(dragStick(pressed(), { x: 50, y: 0 }, 80).centre, { x: 50, y: 60 });
+});
+
+test('the ring follows a thumb dragged past it', () => {
+  assert.deepEqual(draggedPast(), { centre: { x: 50, y: -20 }, thumb: { x: 50, y: -100 } });
+  assert.deepEqual(readStick(draggedPast(), size), { aim: Math.PI / 2, thrust: true });
+});
+
+test('a thumb back at the ring\'s new centre coasts', () => {
+  const back = dragStick(draggedPast(), { x: 50, y: -20 }, 80);
   assert.deepEqual(readStick(back, size), { aim: null, thrust: false });
 });
 
-test('steering takes the short way round and settles on the heading without rocking', () => {
+test('steering takes the short way round', () => {
   assert.deepEqual(steer(0, 1, 0.05), { left: true, right: false });
   assert.deepEqual(steer(0, -1, 0.05), { left: false, right: true });
   assert.deepEqual(steer(3, -3, 0.05), { left: true, right: false }); // across ±π
-  assert.deepEqual(steer(1, 1.02, 0.05), { left: false, right: false }); // within half a step
+});
+
+test('steering turns neither way within half a step of the heading', () => {
+  assert.deepEqual(steer(1, 1.02, 0.05), { left: false, right: false });
+});
+
+test('steering settles on the heading without rocking', () => {
   for (const [from, to, rate] of [[0, 2, 240], [1, -2.5, 55], [-3, 3, 120]]) {
     const step = rate * DEG / 60;
     let a = from, turns = 0;

@@ -47,7 +47,7 @@ export function builtFrom(e: Drawable): string {
     case 'gate': return [e.kind, e.player].join();
     case 'hulk': return [e.kind, e.r].join();
     case 'ward': return [e.kind, e.r, e.look.id].join();
-    case 'platform': return [e.kind, e.side, e.r].join();
+    case 'platform': return [e.kind, e.side, e.r, e.spec.range, e.spec.color].join();
     case 'part': return [e.kind, e.name, e.r].join();
     case 'convoy': return [e.kind, e.x, e.y, e.angle, e.length].join();
     case 'mine':

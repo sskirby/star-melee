@@ -59,7 +59,7 @@ function PlayerOffers({ g, run, i, press }: GameProps & { run: CoopRun; i: numbe
     before.current = choice;
   }, [choice]);
   return (
-    <Panel color={g.colors[i]} data-player={i} className="flex min-w-0 flex-1 flex-col gap-2 px-3.5 py-3 short:gap-1.5 short:py-2 max-[700px]:px-2">
+    <Panel color={g.colors[i]} data-player={i} className="flex min-w-0 flex-1 flex-col gap-2 px-3.5 py-3 short:gap-1.5 short:py-2 low:gap-1 low:py-1.5 max-[700px]:px-2">
       <div className="flex flex-wrap items-baseline justify-between gap-x-3">
         <h2 className="m-0 min-w-0 truncate text-lg text-(--pc)">{nameOf(g, i)}{g.online && g.you === i && ' (you)'}</h2>
         <span className={cx('state text-sm', picked === null ? 'opacity-75' : 'font-bold text-crew')}>{picked !== null ? 'Ready' : !mine ? 'Choosing' : !g.touchUi && <KeysOf keys={keys} />}</span>
@@ -89,7 +89,7 @@ function CoopBetween({ g }: GameProps) {
   if (!run) return null;
   const [a, b] = run.fight.ships;
   return (
-    <Overlay id="gauntlet-between" bar={!!g.online && !g.parted} dense>
+    <Overlay id="gauntlet-between" bar={!!g.online && !g.parted} dense tight>
       <Won color={g.colors[0]} title={wonTitle(run)} sub={wonSub(run.gained, run.points)} />
       <Roasts g={g} />
       <div className="flex w-[900px] max-w-[96vw] shrink-0 items-stretch gap-4 max-[700px]:gap-2">

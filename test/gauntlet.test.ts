@@ -31,10 +31,18 @@ test('each fight brings another ship, with a score in its range, and never your 
   }
 });
 
-test('a run played the same way again offers the same, and the crew left and the upgrades picked change it', () => {
-  const play = (picks: number[], crew = 3) => { const run = start(); return picks.map((pick) => { run.record(crew); const got = names(run); run.take(pick); return got; }); };
-  assert.deepEqual(play([1, 2, 0]), play([1, 2, 0]));
-  assert.notDeepEqual(play([0], 12), play([0]));
+/** The offers of the first fights of a run that wins each with this much crew left, and takes these picks. */
+const offered = (picks: number[], crew = 3) => {
+  const run = start();
+  return picks.map((pick) => { run.record(crew); const got = names(run); run.take(pick); return got; });
+};
+
+test('a run played the same way again offers the same', () => {
+  assert.deepEqual(offered([1, 2, 0]), offered([1, 2, 0]));
+});
+
+test('the crew left changes what is offered', () => {
+  assert.notDeepEqual(offered([0], 12), offered([0]));
 });
 
 test('the same seed brings the same opponents and fights, however the run is played', () => {
@@ -59,20 +67,40 @@ test('with no ship in the range the nearest score comes, and ships come again on
   assert.deepEqual(new GauntletRun(talon, { ...config, ships: [talon], gauntlet: rules }, 1).opponents.map((s) => s.id), Array(3).fill(talon.id), 'your own, if it is the only one');
 });
 
-test('crew carries over, some comes back with every win, and a repair brings more', () => {
+/** A run that gets a quarter of its crew back with every win and half with a repair, after a first fight that left 2 of 12. */
+function hurt() {
   const run = start(talon, { crewBackPerWin: 0.25, repair: 0.5 });
   assert.equal(run.crew, 12);
   run.record(2);
+  return run;
+}
+
+test('crew carries over, and some comes back with every win', () => {
+  const run = hurt();
   assert.equal(run.crew, 5);
   assert.equal(run.gained.crew, 3);
+});
+
+test('a repair brings more crew back', () => {
+  const run = hurt();
   assert.equal(names(run)[0], 'repair');
   assert.ok(run.take(0));
   assert.equal(run.crew, 11);
+});
+
+test('a win brings one pick only', () => {
+  const run = hurt();
+  run.take(0);
   assert.deepEqual(run.offers, []);
-  assert.equal(run.take(0), false, 'one pick a win');
+  assert.equal(run.take(0), false);
+});
+
+test('a ship gets back no more than all its crew, and with all of it is offered no repair', () => {
+  const run = hurt();
+  run.take(0);
   run.record(11);
-  assert.equal(run.crew, 12, 'never more than all of them');
-  assert.ok(!names(run).includes('repair'), 'nothing to repair');
+  assert.equal(run.crew, 12);
+  assert.ok(!names(run).includes('repair'));
   assert.equal(names(run).filter((id) => !id.startsWith('graft:')).length, gauntlet.choices);
 });
 
@@ -114,34 +142,55 @@ test('winning every fight clears the gauntlet', () => {
   assert.equal(run.points, points, 'nothing after the end counts');
 });
 
-test('a win is worth more against a stronger ship or pilot, in a weaker ship, and with more crew left', () => {
-  const foe = { ...talon, id: 'foe', score: 20 };
-  const worth = ({ score = 20, crew = 12, skill = 'easy' as 'easy' | 'hard', foeScore = 20 } = {}) => {
-    const rules: GauntletConfig = { ...gauntlet, fights: [{ score: [0, 99], skill, hazards: 'low' }], points: { win: 100, crewLeft: 0.5, skill: { easy: 1, normal: 2, hard: 3 } } };
-    const run = new GauntletRun({ ...talon, score }, { ...config, ships: [{ ...foe, score: foeScore }], gauntlet: rules }, 1);
-    run.record(crew);
-    return run.points;
-  };
-  assert.equal(worth(), 150);
-  assert.equal(worth({ crew: 6 }), 125);
-  assert.equal(worth({ skill: 'hard' }), 450);
-  assert.equal(worth({ foeScore: 30 }), 225);
-  assert.equal(worth({ score: 10 }), 300);
-  assert.equal(worth({ score: 0 }), 3000, 'a ship a mod scores 0');
-});
+/** The points for one win of a ship with a score of 20 against another of 20, on easy, with all 12 crew left, unless said. */
+const worth = ({ score = 20, crew = 12, skill = 'easy' as 'easy' | 'hard', foeScore = 20 }) => {
+  const foe = { ...talon, id: 'foe', score: foeScore };
+  const rules: GauntletConfig = { ...gauntlet, fights: [{ score: [0, 99], skill, hazards: 'low' }], points: { win: 100, crewLeft: 0.5, skill: { easy: 1, normal: 2, hard: 3 } } };
+  const run = new GauntletRun({ ...talon, score }, { ...config, ships: [foe], gauntlet: rules }, 1);
+  run.record(crew);
+  return run.points;
+};
+for (const [name, of, points] of [
+  ['with all crew left against an equal is worth half as much again as the win', {}, 150],
+  ['with less crew left is worth less', { crew: 6 }, 125],
+  ['against a stronger pilot is worth more', { skill: 'hard' }, 450],
+  ['against a stronger ship is worth more', { foeScore: 30 }, 225],
+  ['in a weaker ship is worth more', { score: 10 }, 300],
+  ['in a ship that a mod scores 0 is still worth a number', { score: 0 }, 3000],
+] as const) {
+  test(`a win ${name}`, () => assert.equal(worth(of), points));
+}
 
-test('an upgrade is offered at most as often as its limit, and a run goes on when none is left', () => {
+/** A run with two upgrades, one of them to be had twice, that took the first offer after every win up to the last. */
+function cleared() {
   const run = start(talon, { signature: 0, graft: 0, upgrades: [upgrade('once', { regen: 2 }), upgrade('twice', { thrust: 2 }, 2)] });
-  const taken: string[] = [];
+  const taken: string[] = [], offers: string[][] = [];
   while (!run.over) {
     run.record(12);
-    assert.equal(new Set(names(run)).size, run.offers.length, 'no choice twice');
+    offers.push(names(run));
     if (run.over) break;
     taken.push(names(run)[0]);
     assert.ok(run.take(0));
   }
-  assert.deepEqual(taken.slice(0, 3).sort(), ['once', 'twice', 'twice']);
-  assert.deepEqual(new Set(taken.slice(3)), new Set(['repair']), 'only to carry on');
+  return { run, taken, offers };
+}
+
+test('no choice is offered twice at once', () => {
+  const { offers } = cleared();
+  assert.equal(offers.length, gauntlet.fights.length);
+  for (const offer of offers) assert.equal(new Set(offer).size, offer.length, `${offer}`);
+});
+
+test('an upgrade is offered at most as often as its limit', () => {
+  assert.deepEqual(cleared().taken.slice(0, 3).sort(), ['once', 'twice', 'twice']);
+});
+
+test('a run goes on with repairs when no upgrade is left', () => {
+  assert.deepEqual(new Set(cleared().taken.slice(3)), new Set(['repair']));
+});
+
+test('the upgrades taken are built into the ship flown, not into the one picked', () => {
+  const { run } = cleared();
   assert.equal(run.ship.thrust, talon.thrust * 4);
   assert.equal(run.ship.energy.regenPerSecond, talon.energy.regenPerSecond * 2);
   assert.equal(run.base, talon);
@@ -160,22 +209,50 @@ test('more crew comes aboard at once, and a ship with less room keeps no more th
   }
 });
 
-test('an upgrade changes every stat it names, and leaves the ship it came from alone', () => {
-  const before = structuredClone(ships);
-  const wedge = shipById(ships, 'dominion_wedge'); // its special is held
-  const built = upgraded(wedge, { crew: 2, energy: 2, regen: 2, thrust: 2, maxSpeed: 2, turnRate: 2, abilityCost: 0.5 });
+const wedge = shipById(ships, 'dominion_wedge'); // its special is held
+const cheaper = (ship: ShipConfig) => upgraded(ship, { abilityCost: 0.5 });
+
+test('an upgrade changes every stat it names', () => {
+  const built = upgraded(wedge, { crew: 2, energy: 2, regen: 2, thrust: 2, maxSpeed: 2, turnRate: 2 });
   assert.deepEqual(
     [built.crew, built.energy.max, built.energy.regenPerSecond, built.thrust, built.maxSpeed, built.turnRate],
     [wedge.crew, wedge.energy.max, wedge.energy.regenPerSecond, wedge.thrust, wedge.maxSpeed, wedge.turnRate].map((v) => v * 2));
+});
+
+test('cheaper abilities cost less to use and to hold', () => {
+  const built = cheaper(wedge);
   assert.equal(built.primary!.energyCost, wedge.primary!.energyCost / 2);
   assert.equal(ability(built, 'secondary', 'channel').drainPerSecond, ability(wedge, 'secondary', 'channel').drainPerSecond / 2);
-  const marlin = upgraded(shipById(ships, 'red_marlin'), { abilityCost: 0.5 }), disc = upgraded(shipById(ships, 'grid_lightjet'), { abilityCost: 0.5 });
-  assert.deepEqual([ability(marlin, 'primary', 'projectile').holdCharge!.drainPerSecond, ability(disc, 'primary', 'projectile').returns!.refund], [3, 1.5], 'charging up, and a disc caught');
-  assert.equal(ability(upgraded(shipById(ships, 'veiled_crescent'), { abilityCost: 0.5 }), 'primary', 'beam').glowCost, 1, 'what a glow stops');
+});
+
+test('cheaper abilities count for charging up, and for a disc caught', () => {
+  const marlin = cheaper(shipById(ships, 'red_marlin')), disc = cheaper(shipById(ships, 'grid_lightjet'));
+  assert.deepEqual([ability(marlin, 'primary', 'projectile').holdCharge!.drainPerSecond, ability(disc, 'primary', 'projectile').returns!.refund], [3, 1.5]);
+});
+
+test('cheaper abilities count for what a glow stops', () => {
+  assert.equal(ability(cheaper(shipById(ships, 'veiled_crescent')), 'primary', 'beam').glowCost, 1);
+});
+
+test('more crew gives a ship that steals crew more room for it too', () => {
   assert.equal(upgraded(shipById(ships, 'mire_leech'), { crew: 2 }).crewMax, 60);
-  const { fit } = campaign.flagship, cheap = upgraded({ ...wedge, flagship: fit }, { abilityCost: 0.5 }).flagship!;
-  assert.deepEqual([cheap.nose.energyCost, cheap.battery.energyCost], [fit.nose.energyCost / 2, fit.battery.energyCost / 2], 'the parts of the Dominion\'s flagship too');
+});
+
+test('cheaper abilities count for the parts of the Dominion\'s flagship too', () => {
+  const { fit } = campaign.flagship, cheap = cheaper({ ...wedge, flagship: fit } as ShipConfig).flagship!;
+  assert.deepEqual([cheap.nose.energyCost, cheap.battery.energyCost], [fit.nose.energyCost / 2, fit.battery.energyCost / 2]);
+});
+
+test('an upgrade leaves the ship it came from alone', () => {
+  const before = structuredClone(ships);
+  upgraded(wedge, { crew: 2, energy: 2, regen: 2, thrust: 2, maxSpeed: 2, turnRate: 2, abilityCost: 0.5 });
+  for (const id of ['red_marlin', 'grid_lightjet', 'veiled_crescent']) cheaper(shipById(ships, id));
+  upgraded(shipById(ships, 'mire_leech'), { crew: 2 });
+  cheaper({ ...wedge, flagship: campaign.flagship.fit } as ShipConfig);
   assert.deepEqual(ships, before);
+});
+
+test('an upgrade that names no stat changes nothing', () => {
   assert.deepEqual(upgraded(wedge, {}), wedge);
 });
 
@@ -232,21 +309,38 @@ test('upgrades that change how a ship plays are built into it side by side, and 
   assert.ok(!('gear' in talon));
 });
 
-test('every shipped upgrade suits every ship, but for a gun with no aim to swing or a beam that is held on, and none is offered that would do nothing', () => {
+/** A ship whose only weapon lays mines. */
+const layer = (): ShipConfig => ({ ...talon, primary: ability(byId('mine_layer'), 'secondary', 'projectile'), secondary: undefined });
+const fitted = (id: string) => gauntlet.upgrades.find((u) => u.id === id)!;
+
+test('every shipped upgrade suits every ship, but for the swing of a gun with no aim to swing', () => {
   const without: Record<string, string[]> = { swing: ['polite_disagreement', 'concord_explorer'] };
   for (const u of gauntlet.upgrades) for (const ship of ships) assert.equal(suits(ship, u), !without[u.id]?.includes(ship.id), `${u.id} on ${ship.id}`);
-  const layer = ability(byId('mine_layer'), 'secondary', 'projectile');
-  const bare: ShipConfig = { ...talon, primary: layer, secondary: undefined }; // its only weapon lays mines
-  const useless = gauntlet.upgrades.filter((u) => !suits(bare, u)).map((u) => u.id);
+});
+
+test('a ship that only lays mines is offered nothing for a gun that would do nothing for it', () => {
+  const useless = gauntlet.upgrades.filter((u) => !suits(layer(), u)).map((u) => u.id);
   assert.deepEqual(useless, ['bank', 'mines']);
+});
+
+test('a ship without a gun has nothing to swing', () => {
   assert.deepEqual(gauntlet.upgrades.filter((u) => !suits({ ...talon, primary: undefined }, u)).map((u) => u.id), ['swing']);
-  const bank = gauntlet.upgrades.find((u) => u.id === 'bank')!;
+});
+
+test('a beam that is held on and does no harm, or leaves a trail, is not offered banking', () => {
   for (const held of [{ damagePerSecond: 0 }, { damagePerSecond: 4, trail: { duration: 1, damage: 1 } }]) {
-    assert.ok(!suits({ ...bare, primary: { ...ABILITY_DEFAULTS.channel, ...held, type: 'channel' } as ChannelAbility }, bank));
+    assert.ok(!suits({ ...layer(), primary: { ...ABILITY_DEFAULTS.channel, ...held, type: 'channel' } as ChannelAbility }, fitted('bank')));
   }
-  const swing = { ...gauntlet.upgrades.find((u) => u.id === 'swing')!, multiply: undefined };
+});
+
+test('the swing suits a gun, but not a beam that is held on, nor the Ark\'s special, nor no weapon at all', () => {
+  const swing = { ...fitted('swing'), multiply: undefined };
   assert.ok(suits(talon, swing));
   for (const primary of [{ ...ABILITY_DEFAULTS.channel, type: 'channel' as const }, shipById(ships, 'ragnarok_ark').secondary, undefined]) assert.ok(!suits({ ...talon, primary }, swing));
+});
+
+test('a run offers none of the upgrades that would do nothing for its ship', () => {
+  const bare = layer();
   const run = start(bare, { signature: 0, graft: 0, choices: 6, upgrades: gauntlet.upgrades.filter((u) => u.fit) }, 1);
   run.record(bare.crew);
   assert.deepEqual(names(run).sort(), ['exhaust', 'ram', 'swing']);
