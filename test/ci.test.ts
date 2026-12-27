@@ -22,49 +22,78 @@ test('CI checks every TLA+ model, each on one machine', () => {
   assert.deepEqual(modules.filter((m) => !models.some((model) => model.startsWith(`${m}.`))), [], 'modules with no model to check');
 });
 
+/** The files whose change has CI check the TLA+ models again. */
+const MODELS_CHECKED_WHEN = /git diff --quiet "\$BEFORE" -- (.*?) \|\|/;
+/** What a TypeScript file imports, at the top or when it gets there. */
+const IMPORTS = /\bfrom\s+['"](.+?)['"]|\bimport\s*\(?\s*['"](.+?)['"]/g;
+
 test('CI checks the TLA+ models again whenever something they are checked with changes', () => {
-  assert.deepEqual(/git diff --quiet "\$BEFORE" -- (.*?) \|\|/.exec(workflow)![1].split(' '), ['tla', 'tools/tla.ts', 'mise.toml', '.github/workflows/test.yml']);
+  assert.deepEqual(MODELS_CHECKED_WHEN.exec(workflow)![1].split(' '), ['tla', 'tools/tla.ts', 'mise.toml', '.github/workflows/test.yml']);
   // The tool stands alone: a file of ours it imported would have to be on the list too.
-  const imports = [...read('tools/tla.ts').matchAll(/\bfrom\s+['"](.+?)['"]|\bimport\s*\(?\s*['"](.+?)['"]/g)].map((m) => m[1] ?? m[2]);
+  const imports = [...read('tools/tla.ts').matchAll(IMPORTS)].map((m) => m[1] ?? m[2]);
   assert.ok(imports.length > 3);
   assert.deepEqual(imports.filter((i) => !i.startsWith('node:')), []);
 });
 
+/** A machine of the unit tests: its system, and the files it runs. */
+const UNIT_MACHINE = /^ +- \{ os: (\S+), files: '(.+?)' \}$/gm;
+/** The step that runs a machine's share of them, and this file on each. */
+const RUN_SHARE = /^        run: npm test -- test\/ci\.test\.ts '\$\{\{ matrix\.files \}\}'$/m;
+
 test('CI runs every unit test file once, and those that show whether fights are the same on every processor on ARM too', () => {
-  const machines = [...workflow.matchAll(/^ +- \{ os: (\S+), files: '(.+?)' \}$/gm)].map(([, os, files]) => ({ os, files }));
+  const machines = [...workflow.matchAll(UNIT_MACHINE)].map(([, os, files]) => ({ os, files }));
   const all = globSync('test/*.test.ts', { cwd: root }).sort();
   assert.ok(all.length > 50);
   const on = (os: string) => machines.filter((m) => m.os === os).flatMap((m) => globSync(m.files, { cwd: root })).sort();
   assert.deepEqual(on('ubuntu-latest'), all);
   assert.deepEqual(on('ubuntu-24.04-arm'), ['test/replays.test.ts', 'test/trig.test.ts']);
-  assert.match(workflow, /^        run: npm test -- test\/ci\.test\.ts '\$\{\{ matrix\.files \}\}'$/m);
+  assert.match(workflow, RUN_SHARE);
 });
+
+/** A checkout with all of the history, as it goes on after `actions/checkout`. */
+const ALL_HISTORY = /^@\S+.*\n +with:\n(?: +ref:.*\n)? +fetch-depth: 0/;
 
 test('what counts the balance version has all of main\'s history', () => {
   for (const [file, before] of [['pages.yml', '- run: npx vite build'], ['leaderboard-check.yml', '- run: node tools/leaderboard.ts replay']]) {
     const job = read(`.github/workflows/${file}`).split(before)[0].split('actions/checkout').at(-1)!;
-    assert.match(job, /^@\S+.*\n +with:\n(?: +ref:.*\n)? +fetch-depth: 0/, file);
+    assert.match(job, ALL_HISTORY, file);
   }
 });
+
+/** The step that runs one machine's part of the browser tests. */
+const RUN_PART = /^        run: node tools\/e2e-part\.ts \$\{\{ matrix\.part \}\} \$\{\{ strategy\.job-total \}\}$/m;
 
 test('CI has one machine for each part of the browser tests', () => {
   const parts = /^        part: \[(.*?)\]$/m.exec(workflow)![1].split(', ').map(Number);
   assert.deepEqual(parts, parts.map((_, i) => i + 1));
-  assert.match(workflow, /^        run: node tools\/e2e-part\.ts \$\{\{ matrix\.part \}\} \$\{\{ strategy\.job-total \}\}$/m);
+  assert.match(workflow, RUN_PART);
 });
+
+/** A group for each PR, and for each commit on main, in which a new run stops the old one. */
+const ONE_RUN_A_PR = /^concurrency:\n  group: tests-\$\{\{ github\.event\.pull_request\.number \|\| github\.sha \}\}\n  cancel-in-progress: true$/m;
 
 test('a new push stops the tests of the PR\'s last one, but never those of another PR or of main', () => {
-  assert.match(workflow, /^concurrency:\n  group: tests-\$\{\{ github\.event\.pull_request\.number \|\| github\.sha \}\}\n  cancel-in-progress: true$/m);
+  assert.match(workflow, ONE_RUN_A_PR);
 });
 
-test('one check of the leaderboard runs at a time, on one machine, however many runs are sent', () => {
-  const checking = read('.github/workflows/leaderboard-check.yml');
-  assert.match(checking, /^concurrency:\n  group: leaderboard-check(?: #[^\n]*)?\n\n/m); // the whole workflow's, the same for every run of it, and stopping none
-  assert.match(checking, /^  replay:\n    needs: fetch$/m);
-  assert.match(checking, /^  save:\n    needs: replay$/m);
+const checking = read('.github/workflows/leaderboard-check.yml');
+/** The whole workflow's concurrency group: the same for every run of it, and stopping none. */
+const ONE_AT_A_TIME = /^concurrency:\n  group: leaderboard-check(?: #[^\n]*)?\n\n/m;
+/** The top of a job that waits for another one. */
+const jobAfter = (job: string, needs: string) => new RegExp(`^  ${job}:\\n    needs: ${needs}$`, 'm');
+/** The job that runs when any of the others failed or ran out of time. */
+const ON_FAILURE = /^  failed:\n    needs: \[fetch, replay, save\]\n    if: always\(\) && \(contains\(needs\.\*\.result, 'failure'\) \|\| contains\(needs\.\*\.result, 'cancelled'\)\)\n/m;
+
+test('one check of the leaderboard runs at a time, however many runs are sent', () => assert.match(checking, ONE_AT_A_TIME));
+
+test('a check of the leaderboard runs on one machine, one job after another', () => {
+  assert.match(checking, jobAfter('replay', 'fetch'));
+  assert.match(checking, jobAfter('save', 'replay'));
   assert.doesNotMatch(checking, /matrix:/);
-  // Whichever of them fails or runs out of time, the owner hears of it.
-  assert.match(checking, /^  failed:\n    needs: \[fetch, replay, save\]\n    if: always\(\) && \(contains\(needs\.\*\.result, 'failure'\) \|\| contains\(needs\.\*\.result, 'cancelled'\)\)\n/m);
+});
+
+test('whichever job of a leaderboard check fails or runs out of time, the owner hears of it', () => {
+  assert.match(checking, ON_FAILURE);
   assert.match(checking, /node tools\/leaderboard\.ts failed$/m);
 });
 
@@ -144,20 +173,34 @@ test('the "CI passed" job waits for every other job of the tests', () => {
   assert.deepEqual(/^    needs: \[(.*?)\]/m.exec(passed)?.[1].split(', ').sort(), names.sort());
 });
 
-test('the "CI passed" job always runs, and passes only if all the others did', () => {
-  assert.match(passed, /^    if: always\(\)/m); // GitHub counts a skipped check as passed
-  const script = /^        run: \|\n((?:          .*\n)+)/m.exec(passed)![1];
-  const exit = (results: Record<string, string>, models?: string) => {
-    const needs = Object.fromEntries(Object.entries({ unit: 'success', changes: 'success', tla: 'success', ui: 'success', ...results }).map(([job, result]) => [job, { result, outputs: job === 'changes' ? { models } : {} }]));
-    return spawnSync('bash', ['-e', '-c', script], { env: { ...process.env, NEEDS: JSON.stringify(needs) } }).status;
-  };
-  assert.equal(exit({}), 0);
-  assert.equal(exit({ tla: 'skipped' }), 0, 'no model changed');
-  assert.notEqual(exit({ tla: 'skipped' }, 'true'), 0, 'a model changed');
-  assert.notEqual(exit({ changes: 'failure', tla: 'skipped' }), 0, 'nobody knows whether a model changed');
-  for (const job of ['unit', 'changes', 'tla', 'ui']) for (const bad of ['failure', 'cancelled']) assert.notEqual(exit({ [job]: bad }), 0, `${job} ${bad}`);
-  for (const job of ['unit', 'changes', 'ui']) assert.notEqual(exit({ [job]: 'skipped' }), 0, `${job} skipped`);
-});
+/** The shell script of the "CI passed" job. */
+const PASSED_SCRIPT = /^        run: \|\n((?:          .*\n)+)/m;
+
+/**
+ * Runs that script as if the other jobs had ended like this (all well, but for `results`), and `models` were what the
+ * `changes` job said of the TLA+ models. Returns how it exits.
+ */
+function passedExit(results: Record<string, string>, models?: string) {
+  const needs = Object.fromEntries(Object.entries({ unit: 'success', changes: 'success', tla: 'success', ui: 'success', ...results }).map(([job, result]) => [job, { result, outputs: job === 'changes' ? { models } : {} }]));
+  return spawnSync('bash', ['-e', '-c', PASSED_SCRIPT.exec(passed)![1]], { env: { ...process.env, NEEDS: JSON.stringify(needs) } }).status;
+}
+
+// (GitHub counts a skipped check as passed.)
+test('the "CI passed" job always runs', () => assert.match(passed, /^    if: always\(\)/m));
+
+test('CI passes when all the other jobs did', () => assert.equal(passedExit({}), 0));
+
+test('CI passes without the TLA+ models when none changed', () => assert.equal(passedExit({ tla: 'skipped' }), 0));
+
+test('CI fails when the TLA+ models were skipped though one changed', () => assert.notEqual(passedExit({ tla: 'skipped' }, 'true'), 0));
+
+test('CI fails when nobody knows whether a TLA+ model changed', () => assert.notEqual(passedExit({ changes: 'failure', tla: 'skipped' }), 0));
+
+for (const job of ['unit', 'changes', 'tla', 'ui']) for (const bad of ['failure', 'cancelled']) {
+  test(`CI fails when the ${job} job ends in ${bad}`, () => assert.notEqual(passedExit({ [job]: bad }), 0));
+}
+
+for (const job of ['unit', 'changes', 'ui']) test(`CI fails when the ${job} job is skipped`, () => assert.notEqual(passedExit({ [job]: 'skipped' }), 0));
 
 /** A workflow without its comments. */
 const code = (file: string) => read(`.github/workflows/${file}`).replace(/(^|\s)#.*$/gm, '');
@@ -170,8 +213,11 @@ test('a PR is judged by main\'s copy of the stamps tool', () => {
   assert.match(code('stamps.yml'), /uses: actions\/checkout@\S+\s+with:\s+ref: main\s/);
 });
 
+/** Permissions that let a job set a commit's status. */
+const MAY_SET_STATUSES = /^permissions:\n(  .*\n)*  statuses: write\s/m;
+
 test('the job that looks for the stamps shows what it finds as their check, and may do so', () => {
-  assert.match(code('stamps.yml'), /^permissions:\n(  .*\n)*  statuses: write\s/m);
+  assert.match(code('stamps.yml'), MAY_SET_STATUSES);
   assert.match(code('stamps.yml'), /run: node tools\/stamp\.ts check .* --report\s/);
 });
 
@@ -181,16 +227,22 @@ test('the job that looks for the stamps has the name that tools/pr.ts knows, whi
   assert.notEqual(name, STAMPS); // or the job, which passes without the stamps, would pass for the check
 });
 
+/** The name of an artifact that a step uploads or deploys. */
+const ARTIFACT_NAME = /^          (?:artifact_)?name: ([^#\n]*[^#\n ])/gm;
+
 test('a deploy that is run again finds the site it uploaded, not the first try\'s too', () => {
-  const names = [...read('.github/workflows/pages.yml').matchAll(/^          (?:artifact_)?name: ([^#\n]*[^#\n ])/gm)].map((m) => m[1]);
+  const names = [...read('.github/workflows/pages.yml').matchAll(ARTIFACT_NAME)].map((m) => m[1]);
   assert.deepEqual(names, Array(3).fill('github-pages-${{ github.run_attempt }}')); // the upload, and both tries at deploying it
 });
+
+/** An import of one of our own files that is there when the code runs. */
+const OWN_IMPORT = /^import (?!type )[^;]*?from '(\.[^']+)'/gm;
 
 test('the leaderboard is deployed again when any file of its service changes', () => {
   const seen = new Set<string>(), visit = (file: string) => {
     if (seen.has(file)) return;
     seen.add(file);
-    if (file.endsWith('.ts')) for (const [, from] of read(file).matchAll(/^import (?!type )[^;]*?from '(\.[^']+)'/gm)) visit(new URL(from, new URL(file, root)).href.slice(root.href.length));
+    if (file.endsWith('.ts')) for (const [, from] of read(file).matchAll(OWN_IMPORT)) visit(new URL(from, new URL(file, root)).href.slice(root.href.length));
   };
   visit('leaderboard/worker.ts');
   assert.ok(seen.size > 40);
@@ -198,61 +250,117 @@ test('the leaderboard is deployed again when any file of its service changes', (
   assert.deepEqual([...seen].filter((f) => !listed.some((l) => (l.endsWith('/**') ? f.startsWith(l.slice(0, -2)) : f === l))), []);
 });
 
-test('the job that plays strangers\' leaderboard runs never has a secret, and the ones with the token never play a run', () => {
+/** A workflow that may only read the repository. */
+const READ_ONLY = /^permissions:\n  contents: read$/m;
+/** A job that can get at something: a secret, a token, or an author who is asked with one. */
+const HAS_ACCESS = /secrets\.|github\.token|id-token|authors\/ask\.ts/;
+/** A job that runs only once the Cloudflare account is set up, and on main. */
+const ONCE_SET_UP = /^    if: vars\.CLOUDFLARE_ACCOUNT_ID && github\.ref == 'refs\/heads\/main'$/m;
+/** A checkout of main with all its history. */
+const ALL_OF_MAIN = /ref: main\n\s+fetch-depth: 0/;
+
+/** The leaderboard check's workflow, and its three jobs that do the work. */
+function leaderboardCheck() {
   const workflow = code('leaderboard-check.yml'), jobs = workflow.split(/^  (?=\w+:$)/m).filter((j) => /^(fetch|replay|save):/.test(j));
   assert.equal(jobs.length, 3);
-  for (const job of jobs) {
+  const [fetch, replay] = jobs;
+  return { workflow, jobs, fetch, replay };
+}
+
+test('the job that plays strangers\' leaderboard runs never has a secret, and the ones with the token never play a run', () => {
+  for (const job of leaderboardCheck().jobs) {
     const plays = /leaderboard\.ts replay/.test(job);
     assert.equal(/secrets\.|github\.token/.test(job), !plays, job.split('\n')[0]);
   }
-  assert.match(workflow, /^permissions:\n  contents: read$/m);
-  const [fetch, replay] = jobs;
-  assert.match(replay, /ref: main\n\s+fetch-depth: 0/, 'or a release newer than the job would be unknown to it');
-  assert.match(replay, /if: needs\.fetch\.outputs\.runs != '0'/);
-  // Nothing happens before the account is set up.
-  for (const job of [fetch, code('leaderboard-remove.yml'), code('leaderboard-deploy.yml')]) assert.match(job, /^    if: vars\.CLOUDFLARE_ACCOUNT_ID && github\.ref == 'refs\/heads\/main'$/m);
-  // What a person or a stranger typed goes in through the environment, not into a command.
-  for (const f of ['leaderboard-check.yml', 'leaderboard-remove.yml', 'leaderboard-deploy.yml']) for (const [line] of code(f).matchAll(/run: .*/g)) assert.doesNotMatch(line, /\$\{\{/, f);
 });
 
-test('the jobs that fly pilots written by models have access to nothing, and the one that asks for them never flies any', () => {
-  const round = code('pilot-round.yml'), arena = code('pilot-arena.yml');
-  const jobs = [round, arena].flatMap((w) => w.split(/^jobs:\n/m)[1].split(/^  (?=[\w-]+:$)/m).filter((j) => j.includes('runs-on:')));
+test('the leaderboard check may only read the repository', () => assert.match(leaderboardCheck().workflow, READ_ONLY));
+
+// (Or a release newer than the job would be unknown to it.)
+test('leaderboard runs are played on a checkout of main with all its history', () => assert.match(leaderboardCheck().replay, ALL_OF_MAIN));
+
+test('no leaderboard run is played when none were fetched', () => assert.match(leaderboardCheck().replay, /if: needs\.fetch\.outputs\.runs != '0'/));
+
+test('nothing happens to the leaderboard before the account is set up', () => {
+  for (const job of [leaderboardCheck().fetch, code('leaderboard-remove.yml'), code('leaderboard-deploy.yml')]) assert.match(job, ONCE_SET_UP);
+});
+
+for (const file of ['leaderboard-check.yml', 'leaderboard-remove.yml', 'leaderboard-deploy.yml']) {
+  test(`${file}: what a person or a stranger typed goes in through the environment, not into a command`, () => {
+    for (const [line] of code(file).matchAll(/run: .*/g)) assert.doesNotMatch(line, /\$\{\{/);
+  });
+}
+
+const PILOT_WORKFLOWS = ['pilot-round.yml', 'pilot-arena.yml'];
+/** Each `run:` of a workflow, with the whole of a script of several lines. */
+const RUNS = /^ +(?:- )?run: (?:\|\n(?: {10}.*\n)+|.*)/gm;
+
+/** The jobs of the pilot workflows that have a machine of their own: the one that asks models, and those that fly. */
+function pilotJobs() {
+  const jobs = PILOT_WORKFLOWS.flatMap((f) => code(f).split(/^jobs:\n/m)[1].split(/^  (?=[\w-]+:$)/m).filter((j) => j.includes('runs-on:')));
   assert.deepEqual(jobs.map((j) => j.split(':')[0]), ['ask', 'practise', 'rate']);
-  for (const job of jobs) {
+  return jobs;
+}
+
+test('the jobs that fly pilots written by models have access to nothing, and the one that asks for them never flies any', () => {
+  for (const job of pilotJobs()) {
     const flies = /practise\.ts|pilots\/run\.ts/.test(job);
-    assert.equal(flies, !/secrets\.|github\.token|id-token|authors\/ask\.ts/.test(job), job.split(':')[0]);
+    assert.equal(flies, !HAS_ACCESS.test(job), job.split(':')[0]);
     if (flies) assert.doesNotMatch(job, /permissions:/);
   }
-  for (const w of [round, arena]) {
-    assert.match(w, /^permissions:\n  contents: read$/m);
-    for (const [line] of w.matchAll(/^ +(?:- )?run: (?:\|\n(?: {10}.*\n)+|.*)/gm)) assert.doesNotMatch(line, /\$\{\{/, 'what was typed goes in through the environment');
-  }
-  assert.equal(arena.match(/uses: .*pilot-round\.yml/g)!.length, ROUNDS);
-  assert.match(jobs[0], /if: github\.ref == 'refs\/heads\/main'/);
-  assert.doesNotMatch(jobs[0], /ANTHROPIC_API_KEY/, 'which the library would use in place of the job\'s own identity');
 });
+
+for (const file of PILOT_WORKFLOWS) {
+  test(`${file} may only read the repository`, () => assert.match(code(file), READ_ONLY));
+
+  test(`${file}: what was typed goes in through the environment, not into a command`, () => {
+    const runs = [...code(file).matchAll(RUNS)];
+    assert.ok(runs.length > 0);
+    for (const [line] of runs) assert.doesNotMatch(line, /\$\{\{/);
+  });
+}
+
+test('the pilot arena has as many rounds as the contest', () => assert.equal(code('pilot-arena.yml').match(/uses: .*pilot-round\.yml/g)!.length, ROUNDS));
+
+test('only a run on main asks models for pilots', () => assert.match(pilotJobs()[0], /if: github\.ref == 'refs\/heads\/main'/));
+
+// (The library would use a key in place of the job's own identity.)
+test('the job that asks models has no API key', () => assert.doesNotMatch(pilotJobs()[0], /ANTHROPIC_API_KEY/));
+
+/** An action of somebody else's that a workflow uses, with its line. */
+const USED_ACTION = /^[ -]*uses: (?!\.\/)(\S+).*$/gm;
+/** A commit, and the version it is, in a comment. */
+const BY_COMMIT = /@[0-9a-f]{40} # v\d+\.\d+\.\d+/;
+/** The setting that pins mise's version. */
+const MISE_VERSION = /with: \{ version: \d+\.\d+\.\d+ \}/;
 
 test('every GitHub Action is named by its commit, as a tag can be moved to other code, and mise by its version', () => {
   let found = 0;
   for (const f of readdirSync(new URL('.github/workflows/', root))) {
-    for (const [line, action] of read(`.github/workflows/${f}`).matchAll(/^[ -]*uses: (?!\.\/)(\S+).*$/gm)) {
+    for (const [line, action] of read(`.github/workflows/${f}`).matchAll(USED_ACTION)) {
       found++;
-      assert.match(line, /@[0-9a-f]{40} # v\d+\.\d+\.\d+/, `${f}: ${action}`);
+      assert.match(line, BY_COMMIT, `${f}: ${action}`);
     }
     // Without a version, the action takes the newest mise there is.
     const steps = code(f).split(/^ +- /m).filter((step) => step.includes('jdx/mise-action@'));
-    for (const step of steps) assert.match(step, /with: \{ version: \d+\.\d+\.\d+ \}/, f);
+    for (const step of steps) assert.match(step, MISE_VERSION, f);
   }
   assert.ok(found > 20);
 });
 
+/** The job that says what changed. */
+const CHANGES_JOB = /^  changes:\n(?:(?:    .*)?\n)+/m;
+/** The files that its step for libraries looks at. */
+const LIBRARY_FILES = /id: libraries\n[^]*?git diff --quiet "\$BEFORE" -- (.*?) \|\| echo changed=true/;
+/** The step that then checks the versions against the commit before. */
+const CHECK_AGES = /if: steps\.libraries\.outputs\.changed\n        env:\n          BEFORE: .*\n        run: node tools\/library-age\.ts "\$BEFORE"\n/;
+
 test('CI checks the age of new library versions whenever a lockfile or its .npmrc changes', () => {
-  const job = /^  changes:\n(?:(?:    .*)?\n)+/m.exec(code('test.yml'))![0];
+  const job = CHANGES_JOB.exec(code('test.yml'))![0];
   const files = FOLDERS.flatMap((f) => [`${f}package-lock.json`, `${f}.npmrc`]);
-  const listed = /id: libraries\n[^]*?git diff --quiet "\$BEFORE" -- (.*?) \|\| echo changed=true/.exec(job)![1].split(' ');
+  const listed = LIBRARY_FILES.exec(job)![1].split(' ');
   assert.deepEqual(listed.sort(), files.sort());
-  assert.match(job, /if: steps\.libraries\.outputs\.changed\n        env:\n          BEFORE: .*\n        run: node tools\/library-age\.ts "\$BEFORE"\n/);
+  assert.match(job, CHECK_AGES);
   // The commit without the change, for the list and the check alike (and the TLA+ models), which has to be there.
   const before = "${{ github.event_name == 'push' && github.event.before || 'HEAD^' }}";
   assert.deepEqual([...job.matchAll(/BEFORE: (.*)/g)].map((m) => m[1]), [before, before, before]);

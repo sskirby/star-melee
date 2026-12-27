@@ -131,17 +131,51 @@ test('duplicates only when allowed, and spaced out by duplicateGap', () => {
   }
 });
 
-test('the survivor keeps its damage and faces the next ship', () => {
-  const m = new TeamMatch([['a1', 'a2'], ['b1', 'b2', 'b3']], rules);
-  assert.deepEqual(m.nextDuel(), [{ id: 'a1', crew: null, energy: null }, { id: 'b1', crew: null, energy: null }]);
-  assert.equal(m.record({ crew: [5, 0] }).winner, 0);
-  assert.deepEqual(m.nextDuel().map((s) => s.id), ['a1', 'b2']);
-  assert.deepEqual(m.nextDuel().map((s) => s.crew), [5, null]);
+/** A battle of two ships against three. */
+const twoOnThree = () => new TeamMatch([['a1', 'a2'], ['b1', 'b2', 'b3']], rules);
+/** The same after a1 has beaten b1, with 5 crew left. */
+function firstDuelWon() {
+  const m = twoOnThree();
+  m.record({ crew: [5, 0] });
+  return m;
+}
+/** The same after b2 has then beaten a1, with 3 crew left. */
+function secondDuelLost() {
+  const m = firstDuelWon();
   m.record({ crew: [0, 3] });
-  assert.deepEqual(m.nextDuel().map((s) => s.id), ['a2', 'b2']);
-  assert.deepEqual(m.nextDuel().map((s) => s.crew), [null, 3]);
+  return m;
+}
+const ids = (m: TeamMatch) => m.nextDuel().map((s) => s.id);
+const crews = (m: TeamMatch) => m.nextDuel().map((s) => s.crew);
+
+test('a team battle starts with the first ship of each team, both as built', () => {
+  assert.deepEqual(twoOnThree().nextDuel(), [{ id: 'a1', crew: null, energy: null }, { id: 'b1', crew: null, energy: null }]);
+});
+
+test('a duel is won by the side with crew left', () => {
+  assert.equal(twoOnThree().record({ crew: [5, 0] }).winner, 0);
+});
+
+test('the survivor keeps its damage and faces the next ship', () => {
+  const m = firstDuelWon();
+  assert.deepEqual(ids(m), ['a1', 'b2']);
+  assert.deepEqual(crews(m), [5, null]);
+});
+
+test('the survivor of a later duel keeps its damage too', () => {
+  const m = secondDuelLost();
+  assert.deepEqual(ids(m), ['a2', 'b2']);
+  assert.deepEqual(crews(m), [null, 3]);
+});
+
+test('a battle goes on while both teams have a ship', () => {
+  const m = secondDuelLost();
   assert.equal(m.over, false);
   assert.equal(m.remaining(0), 1);
+});
+
+test('the team with ships left wins once the other has none', () => {
+  const m = secondDuelLost();
   m.record({ crew: [0, 2] });
   assert.equal(m.over, true);
   assert.equal(m.winner, 1);
@@ -157,24 +191,42 @@ test('mutual destruction brings in both next ships, and can draw the battle', ()
   assert.equal(m.winner, -1);
 });
 
-test('survivorKeepsCrew false heals the survivor; survivorKeepsEnergy carries energy', () => {
-  const healed = new TeamMatch([['a'], ['b1', 'b2']], { ...rules, survivorKeepsCrew: false });
-  healed.record({ crew: [4, 0], energy: [3, 0] });
-  assert.deepEqual(healed.nextDuel().map((s) => s.crew), [null, null]);
-  assert.deepEqual(healed.nextDuel().map((s) => s.energy), [null, null]);
-  const drained = new TeamMatch([['a'], ['b1', 'b2']], { ...rules, survivorKeepsEnergy: true });
-  drained.record({ crew: [4, 0], energy: [3, 0] });
-  assert.deepEqual(drained.nextDuel().map((s) => s.energy), [3, null]);
+/** A battle after the first team's ship has won a duel with 4 crew and 3 energy left. */
+function survived(changed: Partial<typeof rules>) {
+  const m = new TeamMatch([['a'], ['b1', 'b2']], { ...rules, ...changed });
+  m.record({ crew: [4, 0], energy: [3, 0] });
+  return m;
+}
+
+test('without survivorKeepsCrew the survivor is healed', () => {
+  assert.deepEqual(survived({ survivorKeepsCrew: false }).nextDuel().map((s) => s.crew), [null, null]);
 });
 
+test('without survivorKeepsEnergy the survivor starts with its usual energy', () => {
+  assert.deepEqual(survived({ survivorKeepsCrew: false }).nextDuel().map((s) => s.energy), [null, null]);
+});
+
+test('with survivorKeepsEnergy the survivor keeps its energy', () => {
+  assert.deepEqual(survived({ survivorKeepsEnergy: true }).nextDuel().map((s) => s.energy), [3, null]);
+});
+
+/** A world whose two ships start with these. */
+const carriedOver = (with_: Parameters<typeof seated>[1]) => new World(quiet, seated([ships[0], ships[1]], with_), { seed: 1 });
+
 test('a world can start ships with carried-over crew and energy', () => {
-  const w = new World(quiet, seated([ships[0], ships[1]], { crew: [3, null], energy: [1, null] }), { seed: 1 });
-  assert.equal(w.ships[0].crew, 3);
-  assert.equal(w.ships[0].energy, 1);
-  assert.equal(w.ships[1].crew, ships[1].crew);
-  assert.equal(w.ships[1].energy, ships[1].energy.max);
-  // A mod's or another player's odd numbers are held to what the ship can have.
-  const odd = new World(quiet, seated([ships[0], ships[1]], { crew: [0, 999], energy: [-5, 999] }), { seed: 1 });
+  const [first] = carriedOver({ crew: [3, null], energy: [1, null] }).ships;
+  assert.equal(first.crew, 3);
+  assert.equal(first.energy, 1);
+});
+
+test('a ship with nothing carried over starts with all its crew and energy', () => {
+  const [, second] = carriedOver({ crew: [3, null], energy: [1, null] }).ships;
+  assert.equal(second.crew, ships[1].crew);
+  assert.equal(second.energy, ships[1].energy.max);
+});
+
+test('a mod\'s or another player\'s odd numbers are held to what the ship can have', () => {
+  const odd = carriedOver({ crew: [0, 999], energy: [-5, 999] });
   assert.deepEqual(odd.ships.map((s) => s.crew), [1, ships[1].crewMax ?? ships[1].crew]);
   assert.deepEqual(odd.ships.map((s) => s.energy), [0, ships[1].energy.max]);
 });
@@ -245,26 +297,38 @@ test('online: every team drawTeam draws fits its budget', () => {
   assert.ok(teamFits(drawTeam(ships, 200, noDupes, rng), 200, ships, noDupes));
 });
 
-test('online: a team over its budget, or repeating a ship too soon, is refused', () => {
-  const sorted = ships.slice().sort((a, b) => a.score - b.score);
-  const cheap = sorted[0], dear = sorted[sorted.length - 1];
-  // Over budget, by one point.
-  const team = [dear.id, sorted[1].id];
-  assert.ok(teamFits(team, dear.score + sorted[1].score, ships, rules));
-  assert.ok(!teamFits(team, dear.score + sorted[1].score - 1, ships, rules));
-  // The whole roster with a small budget.
+const cheapestFirst = ships.slice().sort((a, b) => a.score - b.score);
+const cheap = cheapestFirst[0], dear = cheapestFirst[cheapestFirst.length - 1];
+/** A team that takes the cheapest ship twice, with `gap` other ships between the copies. */
+const GAP = 2, between = cheapestFirst.slice(1, 1 + GAP).map((s) => s.id);
+const spaced = [cheap.id, ...between, cheap.id];
+const dupes = { ...rules, allowDuplicates: true, duplicateGap: GAP };
+
+test('online: a team over its budget by one point is refused', () => {
+  const team = [dear.id, cheapestFirst[1].id], cost = dear.score + cheapestFirst[1].score;
+  assert.ok(teamFits(team, cost, ships, rules));
+  assert.ok(!teamFits(team, cost - 1, ships, rules));
+});
+
+test('online: the whole roster is refused on a small budget', () => {
   assert.ok(!teamFits(ships.map((s) => s.id), 100, ships, rules));
-  // A budget below every ship still allows one cheapest ship, but not a dearer one.
+});
+
+test('online: a budget below every ship still allows one cheapest ship, but not a dearer one', () => {
   assert.ok(teamFits([cheap.id], cheap.score - 1, ships, rules));
   assert.ok(!teamFits([dear.id], cheap.score - 1, ships, rules));
-  // Repeats: only with duplicates on, and with duplicateGap other ships between the copies.
-  const gap = 2, others = sorted.slice(1, 1 + gap).map((s) => s.id);
-  const spaced = [cheap.id, ...others, cheap.id];
-  const close = [cheap.id, ...others.slice(1), cheap.id];
-  const dupes = { ...rules, allowDuplicates: true, duplicateGap: gap };
+});
+
+test('online: a ship may come again after duplicateGap other ships, and no sooner', () => {
   assert.ok(teamFits(spaced, 999, ships, dupes));
-  assert.ok(!teamFits(close, 999, ships, dupes));
+  assert.ok(!teamFits([cheap.id, ...between.slice(1), cheap.id], 999, ships, dupes));
+});
+
+test('online: a repeated ship is refused with duplicates off', () => {
   assert.ok(!teamFits(spaced, 999, ships, { ...dupes, allowDuplicates: false }));
+});
+
+test('online: a ship that the game does not have is refused', () => {
   assert.ok(!teamFits(['no-such-ship'], 999, ships, rules));
 });
 

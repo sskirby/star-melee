@@ -130,30 +130,48 @@ async function run(args: string[], status = 500, body: unknown = {}): Promise<{ 
   return { code, output, requests };
 }
 
-test('the word list is scored without asking anyone, and an unknown option is refused', async () => {
+test('the word list is scored without asking anyone', async () => {
   const { code, output, requests } = await run(['--words']);
   assert.deepEqual([code, requests], [0, 0]);
-  assert.match(output, /Innocent, refused: .*`Blue Tit`/);
-  assert.match(output, /Rude, let through: .*`Kill yourself`/);
-  const { code: refused, requests: none } = await run(['--help']);
-  assert.deepEqual([refused, none], [2, 0]);
+  /** What a line of the output lists after its label. */
+  const listed = (label: string) => output.split('\n').find((l) => l.includes(label))?.split(label)[1] ?? '';
+  assert.ok(listed('Innocent, refused: ').includes('`Blue Tit`'), output);
+  assert.ok(listed('Rude, let through: ').includes('`Kill yourself`'), output);
+});
+
+test('an unknown option is refused, without asking anyone', async () => {
+  const { code, requests } = await run(['--help']);
+  assert.deepEqual([code, requests], [2, 0]);
 });
 
 const ANSWER = { type: 'message', role: 'assistant', content: [{ type: 'text', text: '{"why":"fine","rude":false}' }], stop_reason: 'end_turn', usage: { input_tokens: 5, output_tokens: 2 } };
 
-test('a run with a model that answers succeeds, and one with a wrong key fails', async () => {
-  const good = await run(['some-model'], 200, ANSWER);
-  assert.equal(good.code, 0);
-  assert.match(good.output, new RegExp(`some-model: ${names.length * 5} tokens in and ${names.length * 2} out`));
-  assert.match(good.output, /\| some-model \| \d+ of \d+ \(100%\) \| 0 of \d+ \(0%\) \| 0 \|/);
-  // One name refused by the model doesn't fail the run, and the word list decides on it.
-  const refusing = await run(['some-model'], 200, { ...ANSWER, stop_reason: 'refusal' });
-  assert.equal(refusing.code, 0);
-  const totals = (judge: string): string => new RegExp(`^\\| ${judge} \\| (.*) \\|$`, 'm').exec(refusing.output)![1];
+/** The row of totals of a model that got every name right: all the rude ones refused, no innocent one, and no problem. */
+const ALL_RIGHT = /\| some-model \| \d+ of \d+ \(100%\) \| 0 of \d+ \(0%\) \| 0 \|/;
+
+/** A run with a model that answers every name rightly, made once for the tests that look at it. */
+let answered: ReturnType<typeof run> | undefined;
+const goodRun = () => answered ??= run(['some-model'], 200, ANSWER);
+
+test('a run with a model that answers succeeds', async () => assert.equal((await goodRun()).code, 0));
+
+test('a run says what a model cost, with how it did in the table', async () => {
+  const { output } = await goodRun();
+  assert.ok(output.includes(`some-model: ${names.length * 5} tokens in and ${names.length * 2} out`), output);
+  assert.match(output, ALL_RIGHT);
+});
+
+test('names that a model refuses to judge don\'t fail the run, and the word list decides on them', async () => {
+  const { code, output } = await run(['some-model'], 200, { ...ANSWER, stop_reason: 'refusal' });
+  assert.equal(code, 0);
+  const totals = (judge: string): string => new RegExp(`^\\| ${judge} \\| (.*) \\|$`, 'm').exec(output)![1];
   assert.equal(totals('Word list, then some-model'), totals('Word list'));
-  const bad = await run(['some-model'], 401, { type: 'error', error: { type: 'authentication_error', message: 'invalid' } });
-  assert.equal(bad.code, 1);
-  assert.match(bad.output, /some-model stopped answering/);
+});
+
+test('a run with a wrong key fails', async () => {
+  const { code, output } = await run(['some-model'], 401, { type: 'error', error: { type: 'authentication_error', message: 'invalid' } });
+  assert.equal(code, 1);
+  assert.ok(output.includes('some-model stopped answering'), output);
 });
 
 test('two models are asked with one sign-in, as the token that GitHub gives the job is good for one use', async () => {

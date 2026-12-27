@@ -11,19 +11,36 @@ import { readJson } from './helpers.ts';
 
 const FILE = fileURLToPath(new URL('../vite.config.ts', import.meta.url));
 
-test('the dev server neither restarts at an edit of config/ nor needs it to be right, and a release knows its rules', async (t) => {
+/** Makes a thing when it is first asked for, and then gives the same one: loading the config or building takes seconds. */
+function once<T>(make: () => Promise<T>): () => Promise<T> {
+  let made: Promise<T> | undefined;
+  return () => (made ??= make());
+}
+
+/** The config as it is loaded by a build of the commit `sha`, or by one that is no release. */
+async function loaded(sha?: string) {
   const { GITHUB_SHA } = process.env;
-  t.after(() => { if (GITHUB_SHA === undefined) delete process.env.GITHUB_SHA; else process.env.GITHUB_SHA = GITHUB_SHA; });
-  const rules = async () => {
-    const { config, dependencies } = (await loadConfigFromFile({ command: 'build', mode: 'production' }, FILE))!;
-    assert.deepEqual(dependencies.filter((d) => /(^|\/)(src|config|schemas)\//.test(d)), [], 'files that restart it');
-    assert.equal(config.define!.__BALANCE__, JSON.stringify(balanceOf(path.dirname(FILE))));
-    return config.define!.__RULES__;
-  };
-  delete process.env.GITHUB_SHA;
-  assert.equal(await rules(), '""');
-  process.env.GITHUB_SHA = 'a'.repeat(40);
-  assert.equal(await rules(), JSON.stringify(rulesHash(await loadConfig(readJson))));
+  const set = (to: string | undefined) => { if (to === undefined) delete process.env.GITHUB_SHA; else process.env.GITHUB_SHA = to; };
+  set(sha);
+  try { return (await loadConfigFromFile({ command: 'build', mode: 'production' }, FILE))!; } finally { set(GITHUB_SHA); }
+}
+const noRelease = once(() => loaded()), release = once(() => loaded('a'.repeat(40)));
+
+test('the dev server neither restarts at an edit of config/ nor needs it to be right', async () => {
+  const { dependencies } = await noRelease();
+  assert.deepEqual(dependencies.filter((d) => /(^|\/)(src|config|schemas)\//.test(d)), [], 'files that restart it');
+});
+
+test('a build knows the balance version', async () => {
+  const { config } = await noRelease();
+  assert.equal(config.define!.__BALANCE__, JSON.stringify(balanceOf(path.dirname(FILE))));
+});
+
+test('a build that is no release has no hash of the rules', async () => assert.equal((await noRelease()).config.define!.__RULES__, '""'));
+
+test('a release knows its rules', async () => {
+  const { config } = await release();
+  assert.equal(config.define!.__RULES__, JSON.stringify(rulesHash(await loadConfig(readJson))));
 });
 
 /** The scripts of a build, which writes nothing. `line`: added to the game's code. */
@@ -38,23 +55,41 @@ async function scripts(line = ''): Promise<Rolldown.OutputChunk[]> {
 /** What a file of the build is made of. */
 const madeOf = (f: Rolldown.OutputChunk) => Object.entries(f.modules).filter(([, m]) => m.renderedLength).map(([id]) => id);
 
-test('a release that changes only the game leaves players the libraries they have, and Sentry comes without what the game never uses', async () => {
-  // (What the game and the pilot arena's page both use is in a file of its own, which Vite names after one of its modules.)
-  const OURS = ['arena', 'editor', 'element', 'index'];
-  const before = await scripts();
-  const again = async (line: string) => {
-    const after = (await scripts(line)).map((f) => f.fileName);
-    return before.filter((f) => !after.includes(f.fileName)).map((f) => f.name).sort();
-  };
-  assert.deepEqual(await again(`console.debug('an edited line');`), OURS, 'files to download again');
-  // (Of three.js, the build holds what the game uses.)
-  assert.deepEqual(await again(`import { TorusKnotGeometry } from 'three'; console.debug('an edited line', TorusKnotGeometry);`), [...OURS, 'three']);
-  assert.deepEqual(before.filter((f) => ['arena', 'element', 'index'].includes(f.name)).flatMap(madeOf).filter((id) => id.includes('/node_modules/')), [], 'libraries in the game\'s own files');
-  assert.deepEqual(before.flatMap(madeOf).filter((id) => /@sentry\/(replay|feedback)/.test(id)), []);
-  // What the page loads at the start leaves out the config editor, with the notes on every setting and its libraries.
-  const first = new Set([before.find((f) => f.isEntry && f.name === 'index')!.fileName]);
-  for (const name of first) for (const more of before.find((f) => f.fileName === name)!.imports) first.add(more);
-  const early = before.filter((f) => first.has(f.fileName)).flatMap(madeOf);
+const asItIs = once(() => scripts());
+/** The names of the files that players download again once this line is added to the game. */
+async function downloadedAgain(line: string) {
+  const before = await asItIs(), after = (await scripts(line)).map((f) => f.fileName);
+  return before.filter((f) => !after.includes(f.fileName)).map((f) => f.name).sort();
+}
+// (What the game and the pilot arena's page both use is in a file of its own, which Vite names after one of its modules.)
+const OURS = ['arena', 'editor', 'element', 'index'];
+/** A module of the config editor, or of a library other than those that the page needs at once. */
+const NOT_NEEDED_AT_ONCE = /\/src\/(editor|config-edits|config-text|config-docs|config-fields)\b|\/node_modules\/(?!three|react|scheduler)/;
+
+test('a release that changes only the game leaves players the libraries they have', async () => {
+  assert.deepEqual(await downloadedAgain(`console.debug('an edited line');`), OURS);
+});
+
+// (Of three.js, the build holds what the game uses.)
+test('a release that uses more of three.js has players download it again', async () => {
+  assert.deepEqual(await downloadedAgain(`import { TorusKnotGeometry } from 'three'; console.debug('an edited line', TorusKnotGeometry);`), [...OURS, 'three']);
+});
+
+test('the game\'s own files hold no library', async () => {
+  const own = (await asItIs()).filter((f) => ['arena', 'element', 'index'].includes(f.name));
+  assert.ok(own.length >= 3);
+  assert.deepEqual(own.flatMap(madeOf).filter((id) => id.includes('/node_modules/')), []);
+});
+
+test('Sentry comes without what the game never uses', async () => {
+  assert.deepEqual((await asItIs()).flatMap(madeOf).filter((id) => /@sentry\/(replay|feedback)/.test(id)), []);
+});
+
+test('what the page loads at the start leaves out the config editor, with the notes on every setting and its libraries', async () => {
+  const files = await asItIs();
+  const first = new Set([files.find((f) => f.isEntry && f.name === 'index')!.fileName]);
+  for (const name of first) for (const more of files.find((f) => f.fileName === name)!.imports) first.add(more);
+  const early = files.filter((f) => first.has(f.fileName)).flatMap(madeOf);
   assert.ok(early.some((id) => id.endsWith('/src/main.ts')));
-  assert.deepEqual(early.filter((id) => /\/src\/(editor|config-edits|config-text|config-docs|config-fields)\b|\/node_modules\/(?!three|react|scheduler)/.test(id)), []);
+  assert.deepEqual(early.filter((id) => NOT_NEEDED_AT_ONCE.test(id)), []);
 });

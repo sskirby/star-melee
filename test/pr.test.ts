@@ -1,4 +1,4 @@
-import { test } from 'node:test';
+import { describe, test, type TestContext } from 'node:test';
 import assert from 'node:assert/strict';
 import { execFileSync, spawn, spawnSync } from 'node:child_process';
 import type { ChildProcess } from 'node:child_process';
@@ -76,12 +76,21 @@ test('a job that failed some other way is shown by its type errors, or by its la
   assert.equal(shown.split('\n').length, 14);
 });
 
-test('a file that did not load, a model of online play and the check of the live site are shown with what is wrong', () => {
-  const loading = `✔ good (5ms)\nfile:///b.test.ts:2\nthrow new Error('config broken');\n      ^\n\nError: config broken\n    at file:///b.test.ts:2:7\n${'    at deeper (file:///b.test.ts:3:3)\n'.repeat(20)}\nNode.js v26.15.0\n✖ b.test.ts (102ms)\nℹ fail 1\n\n✖ failing tests:\n\ntest at b.test.ts:1:1\n✖ b.test.ts (102ms)\n  'test failed'\n##[error]Process completed with exit code 1.\n`;
-  assert.match(whatFailed(log(loading)), /^✖ b\.test\.ts.*Error: config broken/s);
-  const states = Array.from({ length: 60 }, (_, i) => `State ${i}`).join('\n');
-  assert.match(whatFailed(log(`✔ Match.Room: no errors\n✖ Match.Duel\nError: Invariant Agree is violated.\n${states}\n##[error]Process completed with exit code 1.\n`)), /^✖ Match\.Duel\nError: Invariant Agree is violated\./);
-  assert.match(whatFailed(log(`  1) site.spec.ts:9:1 › the site plays\n\n    Error: no menu\n\n  1 failed\n${states}\n##[error]Process completed with exit code 1.\n`)), /^ {2}1\) site\.spec\.ts:9:1 › the site plays\n {4}Error: no menu$/);
+/** A log that goes on long after what is wrong, and stops. */
+const states = Array.from({ length: 60 }, (_, i) => `State ${i}`).join('\n');
+const failedAt = (text: string) => log(`${text}\n##[error]Process completed with exit code 1.\n`);
+
+test('a test file that did not load is shown with its error', () => {
+  const loading = `✔ good (5ms)\nfile:///b.test.ts:2\nthrow new Error('config broken');\n      ^\n\nError: config broken\n    at file:///b.test.ts:2:7\n${'    at deeper (file:///b.test.ts:3:3)\n'.repeat(20)}\nNode.js v26.15.0\n✖ b.test.ts (102ms)\nℹ fail 1\n\n✖ failing tests:\n\ntest at b.test.ts:1:1\n✖ b.test.ts (102ms)\n  'test failed'`;
+  assert.match(whatFailed(failedAt(loading)), /^✖ b\.test\.ts.*Error: config broken/s);
+});
+
+test('a model of online play that failed is shown with what it found', () => {
+  assert.match(whatFailed(failedAt(`✔ Match.Room: no errors\n✖ Match.Duel\nError: Invariant Agree is violated.\n${states}`)), /^✖ Match\.Duel\nError: Invariant Agree is violated\./);
+});
+
+test('a failed check of the live site is shown with its error alone', () => {
+  assert.match(whatFailed(failedAt(`  1) site.spec.ts:9:1 › the site plays\n\n    Error: no menu\n\n  1 failed\n${states}`)), /^ {2}1\) site\.spec\.ts:9:1 › the site plays\n {4}Error: no menu$/);
 });
 
 test('a commit whose deploy came to nothing goes by the newest one', () => {
@@ -133,66 +142,92 @@ async function pr(answers: Record<string, unknown[]>, ...args: string[]) {
   } finally { rmSync(folder, { recursive: true, force: true }); }
 }
 
+/** Checks that the command said these words, in this order. */
+function assertInOrder(said: string, ...parts: string[]): void {
+  let at = 0;
+  for (const part of parts) {
+    const found = said.indexOf(part, at);
+    assert.ok(found >= 0, `${JSON.stringify(part)} in its place in ${said}`);
+    at = found + part.length;
+  }
+}
+/** How the command begins when a check of the commit failed. */
+const FAILED = 'Failed on aaaaaaa';
+
 test('merge waits for the checks, merges, and says that it is live', async () => {
   const running = [check(1, 'unit', null)];
   // The first stamp left its check waiting, and the job for the second is slow to start. A red job of the check's name is from before it was a status.
   const statuses = { [`commits/${HEAD}/statuses?per_page=100`]: [[], [stamps('pending')], [stamps('pending')], [stamps('success'), stamps('pending')]] };
   const { ok, said, merged } = await pr(github({}, [running, [...GREEN, check(4, 'Reviewed and verified', 'failure')]], statuses), 'merge', '7');
   assert.ok(ok && merged, said);
-  assert.match(said, /^Merged PR 7 .*\nbbbbbbb is live.*\nSentry has no new error/);
+  const [first, second, third] = said.split('\n');
+  assert.ok(first.startsWith('Merged PR 7 ') && second.startsWith('bbbbbbb is live') && third.startsWith('Sentry has no new error'), said);
 });
 
-test('merge waits a little for the stamps\' job to start again, then says what is wrong with their check', async () => {
-  const statuses = (...list: Status[]) => ({ [`commits/${HEAD}/statuses?per_page=100`]: [list] });
-  const cancelled = [...GREEN.slice(0, 2), check(3, 'Look for the stamps', 'cancelled')], old = check(4, 'Reviewed and verified', 'failure');
-  const again = await pr(github({}, [cancelled, cancelled, [...cancelled, check(5, 'Look for the stamps', 'success')]]), 'merge', '7');
-  assert.ok(again.ok && again.merged, again.said);
+const statusList = (...list: Status[]) => ({ [`commits/${HEAD}/statuses?per_page=100`]: [list] });
+/** The job that looks for the stamps was cancelled. */
+const CANCELLED = [...GREEN.slice(0, 2), check(3, 'Look for the stamps', 'cancelled')];
+/** A PR that gets a new commit while the command waits for its checks. */
+function pushedMeanwhile() {
+  const pushed = github({}, [[check(1, 'unit', null)]]), next = 'c'.repeat(40);
+  pushed['pulls/7'].push({ ...PULL, head: { sha: next } });
+  pushed[`commits/${next}/check-runs?per_page=100`] = [{ check_runs: [] }];
+  pushed[`commits/${next}/statuses?per_page=100`] = [[]];
+  return pushed;
+}
+
+describe('merge waits', { concurrency: true }, () => {
+  test('merge waits a little for the stamps\' job to start again', async () => {
+    const again = await pr(github({}, [CANCELLED, CANCELLED, [...CANCELLED, check(5, 'Look for the stamps', 'success')]]), 'merge', '7');
+    assert.ok(again.ok && again.merged, again.said);
+  });
+
   // CI is slow to be listed, for longer than the stamps' check gets once CI has passed.
-  const slow = await pr(github({}, [...Array.from({ length: 9 }, () => GREEN.slice(0, 1)), GREEN], { [`commits/${HEAD}/statuses?per_page=100`]: [...Array.from({ length: 9 }, () => [stamps('pending')]), [stamps('success')]] }), 'merge', '7');
-  assert.ok(slow.ok && slow.merged, slow.said);
-  const pushed = github({}, [[check(1, 'unit', null)]]);
-  pushed['pulls/7'].push({ ...PULL, head: { sha: 'c'.repeat(40) } });
-  pushed[`commits/${'c'.repeat(40)}/check-runs?per_page=100`] = [{ check_runs: [] }];
-  pushed[`commits/${'c'.repeat(40)}/statuses?per_page=100`] = [[]];
-  const cases: [RegExp, Record<string, unknown[]>][] = [
-    [/"Reviewed and verified" is still waiting \(It is pending\).*Edit the description/s, github({}, [GREEN], statuses(stamps('pending')))],
-    [/"Reviewed and verified" is still waiting \(it was never set\)/, github({}, [GREEN], statuses())],
-    [/^Failed on aaaaaaa.*Look for the stamps/s, github({}, [[...cancelled, old]], statuses(stamps('pending')))],
-    [/got a new commit meanwhile/, pushed],
-  ];
-  await Promise.all(cases.map(async ([why, answers]) => {
+  test('merge gives the stamps\' check its time from when CI has passed, however long that took', async () => {
+    const slow = await pr(github({}, [...Array.from({ length: 9 }, () => GREEN.slice(0, 1)), GREEN], { [`commits/${HEAD}/statuses?per_page=100`]: [...Array.from({ length: 9 }, () => [stamps('pending')]), [stamps('success')]] }), 'merge', '7');
+    assert.ok(slow.ok && slow.merged, slow.said);
+  });
+
+  for (const [what, words, answers] of [
+    ['its check goes on waiting', ['"Reviewed and verified" is still waiting (It is pending)', 'Edit the description'], github({}, [GREEN], statusList(stamps('pending')))],
+    ['its check was never set', ['"Reviewed and verified" is still waiting (it was never set)'], github({}, [GREEN], statusList())],
+    ['the stamps\' job stays cancelled', [FAILED, 'Look for the stamps'], github({}, [[...CANCELLED, check(4, 'Reviewed and verified', 'failure')]], statusList(stamps('pending')))],
+    ['the PR got a new commit meanwhile', ['got a new commit meanwhile'], pushedMeanwhile()],
+  ] as const) test(`merge gives up, and says what is wrong, when ${what}`, async () => {
     const { ok, said, merged } = await pr(answers, 'merge', '7');
-    assert.match(said, why);
+    assertInOrder(said, ...words);
+    if (words[0] === FAILED) assert.ok(said.startsWith(FAILED), said);
     assert.ok(!ok && !merged, said);
-  }));
+  });
 });
 
-test('merge refuses a PR that is not ready, or could have changed its own checks', async () => {
-  const red = [...GREEN.slice(0, 1), check(9, 'CI passed', 'failure'), GREEN[2]];
-  const files = (...list: object[]) => ({ 'pulls/7/files?per_page=100&page=1': [list] });
-  const many = Array.from({ length: 100 }, () => ({ filename: 'src/ai.ts' }));
-  const cases: [RegExp, Record<string, unknown[]>][] = [
-    [/no "Verified" stamp/, github({ body: STAMPED.split('\n')[0] }, [GREEN])],
-    [/^Failed on aaaaaaa/, github({}, [red])],
-    // The stamps' job broke, so their check goes on waiting.
-    [/^Failed on aaaaaaa.*Look for the stamps/s, github({}, [[...GREEN.slice(0, 2), check(3, 'Look for the stamps', 'failure')]], { [`commits/${HEAD}/statuses?per_page=100`]: [[stamps('pending')]] })],
-    [/goes into flak, not main/, github({ base: { ref: 'flak', repo: { full_name: 'sskirby/any-name' } } }, [GREEN])],
-    [/is a draft/, github({ draft: true }, [GREEN])],
-    [/outside the project/, github({ author_association: 'NONE' }, [GREEN])],
+const RED = [...GREEN.slice(0, 1), check(9, 'CI passed', 'failure'), GREEN[2]];
+const changes = (...list: object[]) => ({ 'pulls/7/files?per_page=100&page=1': [list] });
+const MANY = Array.from({ length: 100 }, () => ({ filename: 'src/ai.ts' }));
+
+describe('merge refuses', { concurrency: true }, () => {
+  for (const [what, words, answers] of [
+    ['that lacks a stamp', ['no "Verified" stamp'], github({ body: STAMPED.split('\n')[0] }, [GREEN])],
+    ['with a red check', [FAILED], github({}, [RED])],
+    // (So their check goes on waiting.)
+    ['whose stamps\' job broke', [FAILED, 'Look for the stamps'], github({}, [[...GREEN.slice(0, 2), check(3, 'Look for the stamps', 'failure')]], statusList(stamps('pending')))],
+    ['that goes into another branch than main', ['goes into flak, not main'], github({ base: { ref: 'flak', repo: { full_name: 'sskirby/any-name' } } }, [GREEN])],
+    ['that is a draft', ['is a draft'], github({ draft: true }, [GREEN])],
+    ['from outside the project', ['outside the project'], github({ author_association: 'NONE' }, [GREEN])],
     // (Main can't be brought into a fork, whether it is still there or not.)
-    [/comes from a fork/, github({ mergeable_state: 'dirty', head: { sha: HEAD, repo: { full_name: 'someone/any-name' } } }, [[]])],
-    [/comes from a fork/, github({ mergeable_state: 'dirty', head: { sha: HEAD, repo: null } }, [[]])],
-    [/changes \.github\/workflows\/test\.yml/, github({}, [GREEN], files({ filename: '.github/workflows/test.yml' }))],
-    [/changes old\.yml/, github({}, [GREEN], files({ filename: 'old.yml', previous_filename: '.github/workflows/test.yml' }))],
-    [/changes tools\/stamp\.ts/, github({}, [GREEN], { ...files(...many), 'pulls/7/files?per_page=100&page=2': [[{ filename: 'tools/stamp.ts' }]] })],
-    [/changes tools\/merge-queue\.ts/, github({}, [GREEN], files({ filename: 'tools/merge-queue.ts' }))],
-    [/changes tools\/bring-in-main\.ts/, github({}, [GREEN], files({ filename: 'tools/bring-in-main.ts' }))],
-  ];
-  await Promise.all(cases.map(async ([why, answers]) => {
+    ['from a fork, in conflict with main', ['comes from a fork'], github({ mergeable_state: 'dirty', head: { sha: HEAD, repo: { full_name: 'someone/any-name' } } }, [[]])],
+    ['from a fork that is gone', ['comes from a fork'], github({ mergeable_state: 'dirty', head: { sha: HEAD, repo: null } }, [[]])],
+    ['that changes a workflow', ['changes .github/workflows/test.yml'], github({}, [GREEN], changes({ filename: '.github/workflows/test.yml' }))],
+    ['that moves a workflow away', ['changes old.yml'], github({}, [GREEN], changes({ filename: 'old.yml', previous_filename: '.github/workflows/test.yml' }))],
+    ['that changes the stamps tool, on the second page of its files', ['changes tools/stamp.ts'], github({}, [GREEN], { ...changes(...MANY), 'pulls/7/files?per_page=100&page=2': [[{ filename: 'tools/stamp.ts' }]] })],
+    ['that changes the merge queue', ['changes tools/merge-queue.ts'], github({}, [GREEN], changes({ filename: 'tools/merge-queue.ts' }))],
+    ['that changes what brings main in', ['changes tools/bring-in-main.ts'], github({}, [GREEN], changes({ filename: 'tools/bring-in-main.ts' }))],
+  ] as const) test(`merge refuses a PR ${what}`, async () => {
     const { ok, said, merged } = await pr(answers, 'merge', '7');
-    assert.match(said, why);
+    assertInOrder(said, ...words);
+    if (words[0] === FAILED) assert.ok(said.startsWith(FAILED), said);
     assert.ok(!ok && !merged, said);
-  }));
+  });
 });
 
 test('a run that was stopped for a second one of the same commit is not taken for the answer', async () => {
@@ -210,98 +245,143 @@ test('a run that was stopped for a second one of the same commit is not taken fo
   assert.match(red.said, /^Failed on aaaaaaa/);
 });
 
-test('ci shows every failure, whatever became of the other jobs', async () => {
+describe('ci', { concurrency: true }, () => {
   const failed = { 'actions/jobs/1/logs': [log(`${'x'.repeat(2 << 20)}\n${BROWSER}  1 failed\n`)] };
-  const results: [boolean, RegExp, Record<string, unknown[]>][] = [
-    // Job 2 never started, so it has no log; and there is no "CI passed", as when the whole run is cancelled before it begins.
-    [false, /pausing dims the arena\n.*unit: \n\(It has no log/s, github({}, [[check(1, 'ui (1)', 'failure'), check(2, 'unit', 'cancelled')]], failed)],
-    [true, /^CI passed on aaaaaaa/, github({ mergeable_state: 'dirty' }, [GREEN])],
-    [false, /in conflict with main/, github({ mergeable_state: 'dirty' }, [[]])],
-    [true, /^CI passed on aaaaaaa/, github({}, [[...GREEN.slice(0, 2), check(3, 'Look for the stamps', 'failure'), check(4, 'Reviewed and verified', 'failure')]])],
-  ];
-  await Promise.all(results.map(async ([passes, words, answers]) => {
+
+  // Job 2 never started, so it has no log; and there is no "CI passed", as when the whole run is cancelled before it begins.
+  test('ci shows every failure, also of a run that was cancelled before "CI passed" began', async () => {
+    const { ok, said } = await pr(github({}, [[check(1, 'ui (1)', 'failure'), check(2, 'unit', 'cancelled')]], failed), 'ci', '7');
+    assertInOrder(said, 'pausing dims the arena\n', 'unit: \n(It has no log');
+    assert.equal(ok, false);
+  });
+
+  for (const [what, passes, words, answers] of [
+    ['passes a PR in conflict with main whose checks passed', true, 'CI passed on aaaaaaa', github({ mergeable_state: 'dirty' }, [GREEN])],
+    ['says that a PR with no checks is in conflict with main', false, 'in conflict with main', github({ mergeable_state: 'dirty' }, [[]])],
+    ['passes whatever the stamps\' job and check say', true, 'CI passed on aaaaaaa', github({}, [[...GREEN.slice(0, 2), check(3, 'Look for the stamps', 'failure'), check(4, 'Reviewed and verified', 'failure')]])],
+  ] as const) test(`ci ${what}`, async () => {
     const { ok, said } = await pr(answers, 'ci', '7');
-    assert.match(said, words);
+    assert.ok(passes ? said.startsWith(words) : said.includes(words), said);
     assert.equal(ok, passes);
-  }));
+  });
 });
 
-test('live says at once that a commit has no deploy, and how to repeat one that failed', async () => {
-  assert.match((await pr({ [`actions/workflows/pages.yml/runs?head_sha=${HEAD}&per_page=1`]: [{ workflow_runs: [] }] }, 'live', HEAD)).said, /aaaaaaa has no deploy/);
+test('live says at once that a commit has no deploy', async () => {
+  const { said } = await pr({ [`actions/workflows/pages.yml/runs?head_sha=${HEAD}&per_page=1`]: [{ workflow_runs: [] }] }, 'live', HEAD);
+  assert.ok(said.includes('aaaaaaa has no deploy'), said);
+});
+
+test('live says how to repeat a deploy that failed', async () => {
   const run = { workflow_runs: [{ ...DEPLOY, conclusion: 'failure' }] };
   const { ok, said } = await pr(github({}, [], {
     [`actions/workflows/pages.yml/runs?head_sha=${MERGED}&per_page=1`]: [run], 'actions/workflows/pages.yml/runs?branch=main&per_page=1': [run],
     'actions/runs/5/jobs?per_page=100': [{ jobs: [check(1, 'deploy', 'failure')] }],
   }), 'live', MERGED);
   assert.ok(!ok);
-  assert.match(said, /ended in failure.*runs\/5\/rerun-failed-jobs/s);
+  assertInOrder(said, 'ended in failure', 'runs/5/rerun-failed-jobs');
 });
 
 // ---- Cleaning up ----
 
-test('cleaning up after a merged branch stops its server and removes it, but never loses work', async () => {
+const git = (cwd: string, ...args: string[]) => execFileSync('git', ['-c', 'user.name=a', '-c', 'user.email=a@example.com', '-c', 'commit.gpgsign=false', ...args], { cwd, encoding: 'utf8', stdio: ['ignore', 'pipe', 'pipe'] }).trim();
+
+/** A main checkout and, in a worktree beside it, the branch `flak`, whose commit `merged` has been merged. */
+function mergedBranch(t: TestContext) {
   const temporary = realpathSync(mkdtempSync(path.join(tmpdir(), 'kirby-clean-')));
   const root = path.join(temporary, 'main'), tree = path.join(temporary, 'flak');
-  const git = (cwd: string, ...args: string[]) => execFileSync('git', ['-c', 'user.name=a', '-c', 'user.email=a@example.com', '-c', 'commit.gpgsign=false', ...args], { cwd, encoding: 'utf8', stdio: ['ignore', 'pipe', 'pipe'] }).trim();
+  t.after(() => rmSync(temporary, { recursive: true, force: true }));
+  mkdirSync(path.join(root, 'tools'), { recursive: true });
+  writeFileSync(path.join(root, 'tools/serve.ts'), 'console.log("up"); setInterval(() => {}, 1000);');
+  writeFileSync(path.join(root, '.gitignore'), 'inner/\n');
+  writeFileSync(path.join(root, 'tools/other.ts'), 'console.log("up"); setInterval(() => {}, 1000);');
+  git(root, 'init', '-q', '-b', 'main');
+  git(root, 'add', '.');
+  git(root, 'commit', '-q', '-m', 'one');
+  git(root, 'worktree', 'add', '-q', '-b', 'flak', tree);
+  git(tree, 'commit', '-q', '--allow-empty', '-m', 'two');
+  const merged = git(tree, 'rev-parse', 'HEAD');
+  /** Cleaning up this branch, merged at `commit`, is refused, and leaves the worktree where it is. */
+  const assertRefused = (why: RegExp, branch = 'flak', commit = merged) => {
+    assert.throws(() => cleanUp(root, branch, commit), why);
+    assert.ok(existsSync(tree));
+  };
+  return { root, tree, merged, assertRefused };
+}
+
+/** Servers running for that branch, from its root and from a folder in it, one for the main checkout, and another program. */
+async function withServers(t: TestContext) {
+  const repository = mergedBranch(t), { root, tree } = repository, children: ChildProcess[] = [];
+  t.after(() => { for (const child of children) child.kill(); });
   const node = async (cwd: string, file: string) => {
     const child = spawn(process.execPath, [file], { cwd, stdio: ['ignore', 'pipe', 'inherit'] });
     children.push(child);
     await once(child.stdout, 'data');
     return child;
   };
-  const children: ChildProcess[] = [];
-  try {
-    mkdirSync(path.join(root, 'tools'), { recursive: true });
-    writeFileSync(path.join(root, 'tools/serve.ts'), 'console.log("up"); setInterval(() => {}, 1000);');
-    writeFileSync(path.join(root, '.gitignore'), 'inner/\n');
-    writeFileSync(path.join(root, 'tools/other.ts'), 'console.log("up"); setInterval(() => {}, 1000);');
-    git(root, 'init', '-q', '-b', 'main');
-    git(root, 'add', '.');
-    git(root, 'commit', '-q', '-m', 'one');
-    git(root, 'worktree', 'add', '-q', '-b', 'flak', tree);
-    git(tree, 'commit', '-q', '--allow-empty', '-m', 'two');
-    const merged = git(tree, 'rev-parse', 'HEAD');
+  const server = await node(tree, 'tools/serve.ts'), inFolder = await node(path.join(tree, 'tools'), 'serve.ts');
+  const elsewhere = await node(root, 'tools/serve.ts'), other = await node(tree, 'tools/other.ts');
+  return { ...repository, server, inFolder, elsewhere, other };
+}
 
-    writeFileSync(path.join(tree, 'notes.txt'), 'unsaved');
-    assert.throws(() => cleanUp(root, 'flak', merged), /uncommitted changes/);
-    rmSync(path.join(tree, 'notes.txt'));
-    assert.throws(() => cleanUp(root, 'flak', git(root, 'rev-parse', 'main')), /has commits here/);
-    git(root, 'tag', 'flak', 'main'); // git takes a bare name for the tag's
-    assert.throws(() => cleanUp(root, 'flak', git(root, 'rev-parse', 'main')), /has commits here/);
-    git(root, 'tag', '-d', 'flak');
-    assert.throws(() => cleanUp(root, 'main', merged), /main checkout/);
-    git(tree, 'worktree', 'add', '-q', '-b', 'inner', path.join(tree, 'inner'));
-    assert.throws(() => cleanUp(root, 'flak', merged), /Another worktree is inside it/);
-    git(root, 'worktree', 'remove', path.join(tree, 'inner'));
-    assert.ok(existsSync(tree));
+test('cleaning up is refused where there are uncommitted changes', (t) => {
+  const { tree, assertRefused } = mergedBranch(t);
+  writeFileSync(path.join(tree, 'notes.txt'), 'unsaved');
+  assertRefused(/uncommitted changes/);
+});
 
-    const server = await node(tree, 'tools/serve.ts'), inFolder = await node(path.join(tree, 'tools'), 'serve.ts');
-    const elsewhere = await node(root, 'tools/serve.ts'), other = await node(tree, 'tools/other.ts');
-    git(root, 'worktree', 'lock', tree);
-    assert.throws(() => cleanUp(root, 'flak', merged), /is locked/);
-    assert.equal(server.signalCode, null, 'nothing was touched');
-    git(root, 'worktree', 'unlock', tree);
+test('cleaning up is refused for a branch with commits that were not merged', (t) => {
+  const { root, assertRefused } = mergedBranch(t);
+  assertRefused(/has commits here/, 'flak', git(root, 'rev-parse', 'main'));
+});
 
-    const stopped = Promise.all([once(server, 'exit'), once(inFolder, 'exit')]);
-    const did = cleanUp(root, 'flak', merged);
-    // Without lsof it can't find them, and says so.
-    if (!spawnSync('lsof', ['-v']).error) {
-      assert.equal(did.filter((d) => d.startsWith('stopped')).length, 2);
-      await stopped;
-    }
-    assert.deepEqual([elsewhere.signalCode, other.signalCode], [null, null], 'only the branch\'s own servers');
-    assert.ok(!existsSync(tree));
-    assert.equal(git(root, 'branch', '--list', 'flak'), '');
-    assert.deepEqual(cleanUp(root, 'flak', merged), [], 'nothing is left to do');
+// (Git takes a bare name for the tag's.)
+test('a tag named like the branch does not hide the commits that were not merged', (t) => {
+  const { root, assertRefused } = mergedBranch(t);
+  git(root, 'tag', 'flak', 'main');
+  assertRefused(/has commits here/, 'flak', git(root, 'rev-parse', 'main'));
+});
 
-    // A worktree whose folder is gone, and one that has the commit but not the branch.
-    git(root, 'worktree', 'add', '-q', '-b', 'gone', tree);
-    rmSync(tree, { recursive: true });
-    git(root, 'worktree', 'add', '-q', '--detach', `${tree}2`, 'gone');
-    assert.match(cleanUp(root, 'gone', merged).join(), /removed .*flak,deleted the local branch gone,left .*flak2/);
-    assert.ok(existsSync(`${tree}2`));
-  } finally {
-    for (const child of children) child.kill();
-    rmSync(temporary, { recursive: true, force: true });
+test('cleaning up is refused for the main checkout', (t) => mergedBranch(t).assertRefused(/main checkout/, 'main'));
+
+test('cleaning up is refused while another worktree is inside the branch\'s', (t) => {
+  const { tree, assertRefused } = mergedBranch(t);
+  git(tree, 'worktree', 'add', '-q', '-b', 'inner', path.join(tree, 'inner'));
+  assertRefused(/Another worktree is inside it/);
+});
+
+test('cleaning up a locked worktree is refused before anything is touched', async (t) => {
+  const { root, tree, server, assertRefused } = await withServers(t);
+  git(root, 'worktree', 'lock', tree);
+  assertRefused(/is locked/);
+  assert.equal(server.signalCode, null, 'its server runs on');
+});
+
+test('cleaning up stops the branch\'s own servers, and no others', async (t) => {
+  const { root, merged, server, inFolder, elsewhere, other } = await withServers(t);
+  const stopped = Promise.all([once(server, 'exit'), once(inFolder, 'exit')]);
+  const did = cleanUp(root, 'flak', merged);
+  // Without lsof it can't find them, and says so.
+  if (!spawnSync('lsof', ['-v']).error) {
+    assert.equal(did.filter((d) => d.startsWith('stopped')).length, 2);
+    await stopped;
   }
+  assert.deepEqual([elsewhere.signalCode, other.signalCode], [null, null]);
+});
+
+test('cleaning up removes the worktree and the local branch, and a second time finds nothing left to do', (t) => {
+  const { root, tree, merged } = mergedBranch(t);
+  cleanUp(root, 'flak', merged);
+  assert.ok(!existsSync(tree));
+  assert.equal(git(root, 'branch', '--list', 'flak'), '');
+  assert.deepEqual(cleanUp(root, 'flak', merged), []);
+});
+
+test('cleaning up a branch whose folder is gone leaves a checkout that has its commit but not the branch', (t) => {
+  const { root, tree, merged } = mergedBranch(t);
+  cleanUp(root, 'flak', merged);
+  git(root, 'worktree', 'add', '-q', '-b', 'gone', tree);
+  rmSync(tree, { recursive: true });
+  git(root, 'worktree', 'add', '-q', '--detach', `${tree}2`, 'gone');
+  assert.match(cleanUp(root, 'gone', merged).join(), /removed .*flak,deleted the local branch gone,left .*flak2/);
+  assert.ok(existsSync(`${tree}2`));
 });

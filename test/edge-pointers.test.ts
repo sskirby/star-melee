@@ -18,17 +18,24 @@ test('a pointer is right at the edge on every side, whatever its size, on the li
   assert.deepEqual(place([label(74, 38)]), [[1540, 780]], 'and into a corner');
 });
 
-test('it is further in only where something is in its way', () => {
-  const panel = box(10, 10, 260, 150);
-  assert.deepEqual(place([label(0, -5)], [panel]), [[800, 20]], 'nothing is there');
-  const [[x, y]] = place([label(-780, -390)], [panel]);
-  assert.ok(x - 50 > 270 || y - 10 > 160, `${x}, ${y}`);
-  assert.ok(x - 50 < 280 || y - 10 < 170, 'just clear of it');
-  assert.deepEqual(place([label(0, 5)], [box(500, 740, 600, 50)]), [[800, 740 - 4 - 10]], 'above a bar at the foot');
-  assert.deepEqual(place([label(0, 5)], [box(500, 690, 600, 60)]), [[800, 780]], 'or under it, where there is room');
-  assert.deepEqual(place([label(0, 5)], [box(500, 690, 600, 50), box(700, 760, 200, 30)]), [[800, 676]], 'above both of two bars');
+const PANEL = box(10, 10, 260, 150);
+
+test('a pointer is right at the edge where nothing is in its way, whatever else is on the screen', () => {
+  assert.deepEqual(place([label(0, -5)], [PANEL]), [[800, 20]]);
   assert.deepEqual(place([label(0, 5)], [box(750, 380, 100, 40)]), [[800, 780]], 'what lies over the middle of the window is no reason to stay there');
 });
+
+test('a pointer is further in where something is in its way, just clear of it', () => {
+  const [[x, y]] = place([label(-780, -390)], [PANEL]);
+  assert.ok(x - 50 > 270 || y - 10 > 160, `${x}, ${y}`);
+  assert.ok(x - 50 < 280 || y - 10 < 170, 'just clear of it');
+});
+
+for (const [where, bars, y] of [
+  ['above a bar at the foot', [box(500, 740, 600, 50)], 740 - 4 - 10],
+  ['under a bar near the foot, where there is room', [box(500, 690, 600, 60)], 780],
+  ['above both of two bars', [box(500, 690, 600, 50), box(700, 760, 200, 30)], 676],
+] as const) test(`a pointer goes ${where}`, () => assert.deepEqual(place([label(0, 5)], [...bars]), [[800, y]]));
 
 test('all the way round, on big and small windows, a pointer lies over nothing, is all on the screen, and is at the edge or up against something', () => {
   for (const [window, taken] of [
@@ -49,13 +56,23 @@ test('all the way round, on big and small windows, a pointer lies over nothing, 
   }
 });
 
-test('pointers that would lie over each other are moved apart, the nearer way that is clear of what is there', () => {
-  const ys = (pointers: Pointer[], taken: Box[] = []) => place(pointers, taken).map(([, y]) => y);
+const ys = (pointers: Pointer[], taken: Box[] = []) => place(pointers, taken).map(([, y]) => y);
+
+test('pointers that would lie over each other are moved apart', () => {
   assert.deepEqual(ys([label(5, 0), label(5, 0), label(5, 0)]), [400, 421, 379]);
   assert.deepEqual(ys([label(0, 5), label(0, 5)]), [780, 759]);
-  assert.deepEqual(place([label(0, -5, 30), label(200, -780, 30)]).map(([, y]) => y), [20, 20], 'side by side, where they fit');
+});
+
+test('pointers stay where they are if they don\'t lie over each other', () => {
+  assert.deepEqual(ys([label(0, -5, 30), label(200, -780, 30)]), [20, 20], 'side by side, where they fit');
+  assert.deepEqual(ys([label(5, 0), label(-5, 0)]), [400, 400]);
+});
+
+test('a pointer is moved the nearer way that is clear of what is there', () => {
   assert.deepEqual(ys([label(5, 0), label(5, 0)], [box(1500, 415, 90, 50)]), [400, 379], 'up: that box is below');
   assert.deepEqual(ys([label(5, 0), label(5, 0)], [box(1500, 415, 90, 50), box(1500, 200, 90, 185)]).map(Math.round), [400, 479], 'past it, and as clear of it as the first would be');
-  assert.deepEqual(ys([label(5, 0), label(5, 0)], [box(1500, 415, 90, 385), box(1500, 0, 90, 385)]), [400, 400], 'nowhere to go');
-  assert.deepEqual(ys([label(5, 0), label(-5, 0)]), [400, 400]);
+});
+
+test('a pointer with nowhere to go stays where it was', () => {
+  assert.deepEqual(ys([label(5, 0), label(5, 0)], [box(1500, 415, 90, 385), box(1500, 0, 90, 385)]), [400, 400]);
 });

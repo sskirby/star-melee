@@ -110,12 +110,21 @@ const turn = () => new Promise<void>((r) => { setImmediate(r); });
 const exported = (files: TweakFiles, configVersion = CONFIG_VERSION): string => JSON.stringify(exportTweaks(files, configVersion));
 const busy = (path: string) => () => { throw new Error(`Could not download ${path} (503)`); };
 const ship = (config: Config, id: string) => config.ships.find((s) => s.id === id);
+/** The editor's line of news says each of these, in this order. */
+function assertSaid(tab: { said: string }, ...parts: string[]): void {
+  let from = 0;
+  for (const part of parts) {
+    const at = tab.said.indexOf(part, from);
+    assert.ok(at >= 0, `"${part}" is not in: ${tab.said}`);
+    from = at + part.length;
+  }
+}
 
 test('invalid JSON and configs the game cannot load are refused', async () => {
   const b = new Browser(), tab = await b.edit('config/game.json'), { text } = tab;
   tab.change('"width": 4800', '"width": 4800,,');
   await tab.save();
-  assert.match(tab.said, /not valid JSON/);
+  assert.ok(tab.said.includes('not valid JSON'), tab.said);
   assert.ok(tab.edits.said.isError);
 
   await tab.edits.select(TALON);
@@ -123,7 +132,7 @@ test('invalid JSON and configs the game cannot load are refused', async () => {
   await tab.edits.select('config/game.json');
   tab.edits.edit(text);
   await tab.save();
-  assert.match(tab.said, /couldn't load this config.*primary\.type must be "projectile", .*, not "bogus"/);
+  assertSaid(tab, 'couldn\'t load this config', 'primary.type must be "projectile", ', ', not "bogus"');
   assert.equal(b.tweaks(), null);
 });
 
@@ -131,17 +140,17 @@ test('a null, which would be read as a removed field, is not saved', async () =>
   const b = new Browser(), tab = await b.edit(TALON);
   tab.change(/"crew": \d+/, '"crew": null');
   await tab.save();
-  assert.match(tab.said, /null values can't be saved \(at crew\)/);
+  assert.ok(tab.said.includes('null values can\'t be saved (at crew)'), tab.said);
   assert.equal(b.tweaks(), null);
 });
 
 test('saving or importing a config with a section that is none is refused', async () => {
   const b = new Browser(), tab = await b.edit('config/game.json');
   await tab.import(exported({ 'config/game.json': { render: 5 } }));
-  assert.match(tab.said, /render must be an object, not 5/);
+  assert.ok(tab.said.includes('render must be an object, not 5'), tab.said);
   tab.edits.edit(JSON.stringify({ ...JSON.parse(tab.text), match: [] }));
   await tab.save();
-  assert.match(tab.said, /match must be an object, not a list of 0/);
+  assert.ok(tab.said.includes('match must be an object, not a list of 0'), tab.said);
   assert.equal(b.tweaks(), null);
 });
 
@@ -149,7 +158,7 @@ test('saving numbers too big to fight with is refused', async () => {
   const b = new Browser(), tab = await b.edit(TALON);
   tab.edits.edit(JSON.stringify({ ...JSON.parse(tab.text), radius: 1e308 }));
   await tab.save();
-  assert.match(tab.said, /radius is too big a number for the game/);
+  assert.ok(tab.said.includes('radius is too big a number for the game'), tab.said);
   assert.equal(b.tweaks(), null);
 });
 
@@ -174,7 +183,7 @@ test('an import while a save is loading replaces it, but not what was typed afte
   tab.mass(9.5);
   const typed = tab.text;
   await release();
-  assert.match(tab.said, /^Imported/);
+  assert.ok(tab.said.startsWith('Imported'), tab.said);
   assert.deepEqual(b.tweaks(), { [TALON]: { crew: 31 } });
   assert.equal(tab.text, typed);
   assert.equal(tab.reloads, 0);
@@ -195,33 +204,41 @@ test('an import and a reset both drop the edits made before them', async () => {
   tab.mayReload = false;
   tab.crew(30);
   await tab.import(exported({ [TALON]: { crew: 31 } }));
-  assert.match(tab.said, /^Imported/);
-  assert.match(tab.text, /"crew": 31/);
+  assert.ok(tab.said.startsWith('Imported'), tab.said);
+  assert.ok(tab.text.includes('"crew": 31'), tab.text);
   tab.crew(32);
   tab.edits.reset();
   await tab.done();
-  assert.match(tab.said, /^All tweaks removed/);
-  assert.match(tab.text, /"crew": 12/);
+  assert.ok(tab.said.startsWith('All tweaks removed'), tab.said);
+  assert.ok(tab.text.includes('"crew": 12'), tab.text);
   assert.equal(tab.edits.drafts.size, 0);
 });
 
-test('edits typed while a save is loading are not lost to a reload, and a reset works at once', async () => {
+/** A setting was changed while the save of an earlier change was loading. `typed`: the text then. */
+async function typedWhileSaving() {
   const b = new Browser(), tab = await b.edit(TALON), release = tab.hold();
   tab.crew(30);
   await tab.startSave();
   tab.mass(9.5);
   const typed = tab.text;
   await release();
-  assert.match(tab.said, /^Saved\. They apply from the next match/);
+  return { b, tab, typed };
+}
+
+test('edits typed while a save is loading are not lost to a reload', async () => {
+  const { b, tab, typed } = await typedWhileSaving();
+  assert.ok(tab.said.startsWith('Saved. They apply from the next match'), tab.said);
   assert.equal(tab.reloads, 0);
   assert.equal(tab.text, typed);
   assert.deepEqual(b.tweaks(), { [TALON]: { crew: 30 } });
+});
 
-  const releaseAgain = tab.hold();
+test('a reset works at once, also while a save is under way', async () => {
+  const { b, tab } = await typedWhileSaving(), release = tab.hold();
   await tab.startSave();
   tab.edits.reset();
   assert.equal(b.tweaks(), null, 'before the save under way gets its answer');
-  await releaseAgain();
+  await release();
   assert.equal(b.tweaks(), null, 'and after');
 });
 
@@ -229,11 +246,11 @@ test('saving again before the page has reloaded adds to what was just saved', as
   const b = new Browser(), tab = await b.edit(TALON);
   tab.crew(30);
   await tab.save();
-  assert.match(tab.said, /Reloading/);
+  assert.ok(tab.said.includes('Reloading'), tab.said);
   await tab.edits.select(TEAMS);
   tab.change(/"defaultBudget": \d+/, '"defaultBudget": 41');
   await tab.save();
-  assert.match(tab.said, /Reloading/);
+  assert.ok(tab.said.includes('Reloading'), tab.said);
   assert.deepEqual(b.tweaks(), { [TALON]: { crew: 30 }, [TEAMS]: { defaultBudget: 41 } });
 });
 
@@ -242,50 +259,95 @@ test('a save the browser has no room for says so, and the next one still works',
   t.mock.method(b.storage, 'setItem', () => { throw new Error('The quota has been exceeded.'); }, { times: 1 });
   tab.crew(30);
   await tab.save();
-  assert.match(tab.said, /quota/);
-  assert.match(tab.failures[0], /quota/);
+  assert.ok(tab.said.includes('quota'), tab.said);
+  assert.ok(tab.failures[0].includes('quota'), tab.failures[0]);
   await tab.saveAndReload();
   assert.deepEqual(b.tweaks(), { [TALON]: { crew: 30 } });
 });
 
-test('a misspelt setting is asked about on save and pointed out on import, and does not get in the way of saving another file', async () => {
-  const misspelt = { [TALON]: { thurst: 300 } }, says = /talon_interceptor\.json: thurst is not a setting the game knows \(did you mean "thrust"\?\)/;
+const MISSPELT = { [TALON]: { thurst: 300 } };
+const SAYS_MISSPELT = 'talon_interceptor.json: thurst is not a setting the game knows (did you mean "thrust"?)';
+/** A friend's tweaks with a misspelt setting were imported. */
+async function misspeltImported() {
   const b = new Browser(), tab = await b.edit(TALON);
-  tab.edits.edit(JSON.stringify({ ...JSON.parse(tab.text), ...misspelt[TALON] }));
+  await tab.import(exported(MISSPELT));
+  return { b, tab };
+}
+
+test('a misspelt setting is asked about before it is saved', async () => {
+  const b = new Browser(), tab = await b.edit(TALON);
+  tab.edits.edit(JSON.stringify({ ...JSON.parse(tab.text), ...MISSPELT[TALON] }));
   await tab.save();
-  assert.match(tab.said, says);
+  assert.ok(tab.said.includes(SAYS_MISSPELT), tab.said);
   assert.ok(tab.edits.said.offer);
   assert.equal(b.tweaks(), null);
-  // A friend's tweaks can't be edited before they are in, so those are let in.
-  await tab.import(exported(misspelt));
-  assert.match(tab.said, /^Imported\. /);
-  assert.match(tab.said, says);
-  const next = await b.edit(TEAMS);
-  next.change('"budgetStep": 5', '"budgetStep": 10');
-  await next.saveAndReload();
-  assert.deepEqual(b.tweaks(), { ...misspelt, [TEAMS]: { budgetStep: 10 } });
 });
 
-test('mistakes the game can live with are saved only when the player says so, and only those', async () => {
-  const CONTROLS = 'config/controls.json', b = new Browser(), tab = await b.edit(CONTROLS);
+test('a misspelt setting is let in on import, and pointed out', async () => {
+  // A friend's tweaks can't be edited before they are in, so those are let in.
+  const { tab } = await misspeltImported();
+  assert.ok(tab.said.startsWith('Imported. ') && tab.said.includes(SAYS_MISSPELT), tab.said);
+});
+
+test('a misspelt setting does not get in the way of saving another file', async () => {
+  const { b } = await misspeltImported(), next = await b.edit(TEAMS);
+  next.change('"budgetStep": 5', '"budgetStep": 10');
+  await next.saveAndReload();
+  assert.deepEqual(b.tweaks(), { ...MISSPELT, [TEAMS]: { budgetStep: 10 } });
+});
+
+const CONTROLS = 'config/controls.json';
+/** A save was asked for with one mistake that the game can live with: a key that does not exist. */
+async function oneMistake() {
+  const b = new Browser(), tab = await b.edit(CONTROLS);
   tab.change('"Escape"', '"Esc"');
   await tab.save();
-  assert.match(tab.said, /pause is "Esc", which is not the name of a key \(did you mean "Escape"\?\)/);
-  assert.ok(tab.edits.said.offer);
-  // Another edit takes the offer back, as it was made for the text as it was.
-  tab.change('"KeyM"', '"KeyT"');
-  assert.ok(!tab.edits.said.offer);
-  await tab.save();
-  assert.match(tab.said, /pause is "Esc"[^]*mode is "KeyT", the same key as mute/);
-  // One more mistake, made since, is not covered by the offer.
+  return { b, tab };
+}
+/** And again with a second: the same key twice. */
+async function twoMistakes() {
+  const all = await oneMistake();
+  all.tab.change('"KeyM"', '"KeyT"');
+  await all.tab.save();
+  return all;
+}
+/** Those two were accepted, with a third made since. */
+async function threeMistakes() {
+  const all = await twoMistakes(), { tab } = all;
   tab.change('"KeyW"', '"KeyA"');
   await tab.save(tab.edits.doubts);
-  assert.match(tab.said, /players\[0\]\.left is "KeyA", the same key as players\[0\]\.thrust/);
-  assert.doesNotMatch(tab.said, /Esc/);
+  return all;
+}
+
+test('a mistake that the game can live with is asked about before it is saved', async () => {
+  const { b, tab } = await oneMistake();
+  assert.ok(tab.said.includes('pause is "Esc", which is not the name of a key (did you mean "Escape"?)'), tab.said);
+  assert.ok(tab.edits.said.offer);
   assert.equal(b.tweaks(), null);
-  // Accepting that too saves them all.
+});
+
+test('another edit takes the offer back, as it was made for the text as it was', async () => {
+  const { tab } = await oneMistake();
+  tab.change('"KeyM"', '"KeyT"');
+  assert.ok(!tab.edits.said.offer);
+});
+
+test('every mistake is asked about at once', async () => {
+  const { tab } = await twoMistakes();
+  assertSaid(tab, 'pause is "Esc"', 'mode is "KeyT", the same key as mute');
+});
+
+test('accepting the mistakes shown does not cover one made since, which is asked about alone', async () => {
+  const { b, tab } = await threeMistakes();
+  assert.ok(tab.said.includes('players[0].left is "KeyA", the same key as players[0].thrust'), tab.said);
+  assert.ok(!tab.said.includes('Esc'), tab.said);
+  assert.equal(b.tweaks(), null);
+});
+
+test('accepting the last mistake too saves them all', async () => {
+  const { b, tab } = await threeMistakes();
   await tab.save(tab.edits.doubts);
-  assert.match(tab.said, /^Saved\./);
+  assert.ok(tab.said.startsWith('Saved.'), tab.said);
   assert.equal(b.tweaks()?.[CONTROLS].pause, 'Esc');
 });
 
@@ -313,28 +375,44 @@ test('a save starts again from what another tab saved while it was being checked
   b.put({ 'config/game.json': {} }, CONFIG_VERSION + 1);
   const newer = b.saved.get(TWEAKS_KEY);
   await releaseAgain();
-  assert.match(tab.failures[0], /newer version of the game/);
+  assert.ok(tab.failures[0].includes('newer version of the game'), tab.failures[0]);
   assert.equal(b.saved.get(TWEAKS_KEY), newer);
 });
 
-test('tweaks from a newer version of the game are neither saved over nor imported', async () => {
+/** The editor is open, and then another tab, with a newer version of the game, saves. `newer`: what it saved. */
+async function newerSaved() {
+  const b = new Browser({ [TALON]: { crew: 20 } }), tab = await b.edit(TALON);
+  b.put({ [TALON]: { crew: 40 } }, CONFIG_VERSION + 1);
+  return { b, tab, newer: b.saved.get(TWEAKS_KEY) };
+}
+
+test('tweaks made for a newer version of the game are not imported, and those saved stay', async () => {
   const b = new Browser({ [TALON]: { crew: 20 } }), tab = await b.edit(TALON);
   await tab.import(exported({ [TALON]: { crew: 40 } }, CONFIG_VERSION + 1));
-  assert.match(tab.said, /made for a newer version/);
-  assert.deepEqual(b.tweaks(), { [TALON]: { crew: 20 } }, 'the ones there are still saved');
+  assert.ok(tab.said.includes('made for a newer version'), tab.said);
+  assert.deepEqual(b.tweaks(), { [TALON]: { crew: 20 } });
+});
 
-  b.put({ [TALON]: { crew: 40 } }, CONFIG_VERSION + 1);
-  const newer = b.saved.get(TWEAKS_KEY);
+test('tweaks that a newer version of the game saved are not saved over', async () => {
+  const { b, tab, newer } = await newerSaved();
   tab.crew(30);
   await tab.save();
-  assert.match(tab.said, /come from a newer version of the game, and this would overwrite them/);
-  assert.match(tab.text, /"crew": 30/);
-  tab.edits.status('');
-  await tab.import(exported({ [TEAMS]: { budgetStep: 10 } }));
-  assert.match(tab.said, /this would overwrite them/);
-  assert.equal(tab.edits.export(), null);
-  assert.match(tab.said, /only that version can export them/);
+  assert.ok(tab.said.includes('come from a newer version of the game, and this would overwrite them'), tab.said);
+  assert.ok(tab.text.includes('"crew": 30'), tab.text);
   assert.equal(b.saved.get(TWEAKS_KEY), newer);
+});
+
+test('tweaks that a newer version of the game saved are not imported over', async () => {
+  const { b, tab, newer } = await newerSaved();
+  await tab.import(exported({ [TEAMS]: { budgetStep: 10 } }));
+  assert.ok(tab.said.includes('this would overwrite them'), tab.said);
+  assert.equal(b.saved.get(TWEAKS_KEY), newer);
+});
+
+test('tweaks that a newer version of the game saved can\'t be exported here', async () => {
+  const { tab } = await newerSaved();
+  assert.equal(tab.edits.export(), null);
+  assert.ok(tab.said.includes('only that version can export them'), tab.said);
 });
 
 test('importing tweaks from an older version says what they lost, before playing with the rest', async () => {
@@ -342,7 +420,8 @@ test('importing tweaks from an older version says what they lost, before playing
   tab.crew(99); // the import takes the place of this too
   // (Version 2 dropped roasts.minSpeed.)
   await tab.import(exported({ 'config/game.json': { roasts: { minSpeed: 5 } }, [TALON]: { crew: 30 } }, 1));
-  assert.match(tab.said, /^Imported\. These were made for an older config format: .*minSpeed.*Press Save & reload to play with them\./s);
+  assert.ok(tab.said.startsWith('Imported. These were made for an older config format: '), tab.said);
+  assertSaid(tab, 'minSpeed', 'Press Save & reload to play with them.');
   assert.deepEqual(b.tweaks(), { [TALON]: { crew: 30 } });
   await tab.saveAndReload();
   assert.equal(ship(await b.config(), 'talon_interceptor')?.crew, 30);
@@ -359,21 +438,35 @@ test('a setting the game needs comes back when it is deleted, and one it can do 
   assert.equal(now.centralBody.solarFlares, undefined);
 });
 
-test('a ship the game gets later shows up for a player who copied one', async () => {
-  const later = 'zealot_lantern', all = await shipped(SHIP_LIST);
-  const b = new Browser();
-  b.server[SHIP_LIST] = () => ({ ships: all.ships.filter((id: string) => id !== later) });
+const LATER = 'zealot_lantern';
+/** A player copied a ship, in a version of the game that did not have `LATER` yet. */
+async function copiedEarlier() {
+  const all = await shipped(SHIP_LIST), b = new Browser();
+  b.server[SHIP_LIST] = () => ({ ships: all.ships.filter((id: string) => id !== LATER) });
   const tab = await b.edit(TALON);
   assert.ok(await tab.edits.copyShip('mine'));
   await tab.saveAndReload();
+  return b;
+}
+
+test('a copied ship is saved as one added to the ship list', async () => {
+  const b = await copiedEarlier();
   assert.deepEqual(b.tweaks()?.[SHIP_LIST], { ships: { added: ['mine'] } });
-  assert.equal(ship(await b.config(), later), undefined);
+  assert.equal(ship(await b.config(), LATER), undefined);
+});
+
+test('a ship the game gets later shows up for a player who copied one', async () => {
+  const b = await copiedEarlier();
   b.server = {};
   const config = await b.config();
-  assert.ok(ship(config, later));
+  assert.ok(ship(config, LATER));
   assert.equal(ship(config, 'mine')?.name, 'Talon Interceptor II');
-  // In the editor it is a list like any other.
-  assert.deepEqual(JSON.parse((await b.edit(SHIP_LIST)).text).ships.slice(-2), [later, 'mine']);
+});
+
+test('in the editor the ship list with a copied ship is a list like any other', async () => {
+  const b = await copiedEarlier();
+  b.server = {};
+  assert.deepEqual(JSON.parse((await b.edit(SHIP_LIST)).text).ships.slice(-2), [LATER, 'mine']);
 });
 
 test('ships added in two tabs are both kept in the ship list', async () => {
@@ -395,7 +488,7 @@ test('a ship deleted while its save is under way stays deleted', async () => {
   await tab.startSave();
   await tab.edits.restoreDefault(); // Delete ship
   await release();
-  assert.match(tab.said, /^Saved/);
+  assert.ok(tab.said.startsWith('Saved'), tab.said);
   await tab.save();
   assert.equal(b.tweaks(), null, 'nothing left that differs from the game');
 });
@@ -464,83 +557,121 @@ test('a first load that fails still lists the files to pick from', async () => {
   const b = new Browser(), PATH = 'config/game.json';
   b.server[PATH] = busy(PATH);
   const tab = await b.edit();
-  assert.match(tab.said, /game\.json \(503\)/);
+  assert.ok(tab.said.includes('game.json (503)'), tab.said);
   assert.ok(tab.files.some((f) => f.path === PATH));
   b.server = {};
   await tab.edits.select(PATH);
   assert.equal(tab.edits.shown, PATH);
-  assert.match(tab.text, /"arena"/);
+  assert.ok(tab.text.includes('"arena"'), tab.text);
 });
 
-test('a file that fails to load once is not taken for a ship of your own', async () => {
+/** Another ship was picked, and its file failed to load. `before`: the text shown when it was. */
+async function failedToLoad() {
   const b = new Browser(), tab = await b.edit(TALON), before = tab.text;
   b.server[WEDGE] = busy(WEDGE);
   const picked = tab.edits.select(WEDGE);
   assert.ok(tab.edits.loading);
   await picked;
-  assert.match(tab.said, /dominion_wedge\.json \(503\).*retry/);
+  return { b, tab, before };
+}
+
+test('a file that fails to load is said so, and the one that was open stays', async () => {
+  const { tab, before } = await failedToLoad();
+  assertSaid(tab, 'dominion_wedge.json (503)', 'retry');
   assert.equal(tab.edits.current, TALON);
   assert.equal(tab.text, before);
   assert.ok(!tab.edits.loading);
+});
+
+test('a file that fails to load once is not taken for a ship of your own', async () => {
+  const { b, tab } = await failedToLoad();
   b.server = {};
   await tab.edits.select(WEDGE);
   assert.equal(tab.edits.shown, WEDGE);
-  assert.match(tab.edits.defaultText, /"crew"/); // (Restore default, not Delete ship)
+  assert.ok(tab.edits.defaultText.includes('"crew"'), 'Restore default, not Delete ship');
 });
 
-test('a broken ship list is pointed out by Copy ship and Delete ship, which change nothing', async () => {
-  const b = new Browser(), tab = await b.edit(TALON);
-  await tab.edits.copyShip('mine');
-  const mine = tab.text;
-  for (const [list, says] of [['', /ship list first: it has no "ships" list/], ['{}', /ship list first: it has no "ships" list/], ['{,', /ship list first: .*JSON/]] as const) {
+for (const [what, list, says] of [['that is empty', '', 'it has no "ships" list'], ['without a list of ships', '{}', 'it has no "ships" list'], ['that is not JSON', '{,', 'JSON']] as const) {
+  test(`a ship list ${what} is pointed out by Copy ship and Delete ship, which change nothing`, async () => {
+    const b = new Browser(), tab = await b.edit(TALON);
+    await tab.edits.copyShip('mine');
+    const mine = tab.text;
     await tab.edits.select(SHIP_LIST);
     tab.edits.edit(list);
     await tab.edits.select('config/ships/mine.json');
     assert.equal(await tab.edits.copyShip('another'), false);
-    assert.match(tab.said, says);
+    assertSaid(tab, 'ship list first: ', says);
     tab.edits.status('');
     await tab.edits.restoreDefault();
-    assert.match(tab.said, says);
+    assertSaid(tab, 'ship list first: ', says);
     assert.equal(tab.text, mine);
     assert.ok(!tab.files.some((f) => f.path === 'config/ships/another.json'));
-  }
-});
+  });
+}
 
-test('a copied ship cannot take the place of one there is', async () => {
-  const b = new Browser(), tab = await b.edit(TALON), { edits } = tab, MINE = 'config/ships/my_talon.json';
-  const taken = async (id: string) => {
-    edits.status('');
-    assert.equal(await edits.copyShip(id), false);
-    assert.equal(tab.said, `There is already a ship called "${id}".`);
-  };
-  await taken('bastion_carrier');
-  await taken('index'); // a file there is, though it is no ship in the list
-  assert.equal(edits.drafts.size, 0);
-
-  // Nor of one copied a moment ago and not saved yet.
-  assert.ok(await edits.copyShip('my_talon'));
-  assert.equal(edits.shown, MINE);
+const MINE = 'config/ships/my_talon.json';
+/** Copying under this id is refused, as there is such a ship. */
+async function assertTaken(tab: Tab, id: string): Promise<void> {
+  tab.edits.status('');
+  assert.equal(await tab.edits.copyShip(id), false);
+  assert.equal(tab.said, `There is already a ship called "${id}".`);
+}
+/** A ship was copied as "my_talon" and changed, but not saved. */
+async function copiedMine() {
+  const b = new Browser(), tab = await b.edit(TALON);
+  assert.ok(await tab.edits.copyShip('my_talon'));
+  assert.equal(tab.edits.shown, MINE);
   tab.crew(30);
-  await edits.select(TALON);
-  await taken('my_talon');
-
-  // Nor of a saved one that has gone from the ship list. Once deleted, its id is free.
-  await edits.select(SHIP_LIST);
+  await tab.edits.select(TALON);
+  return { b, tab };
+}
+/** It was saved, and then left the ship list: its file is all that is left of it. */
+async function unlisted() {
+  const { b, tab } = await copiedMine();
+  await tab.edits.select(SHIP_LIST);
   await tab.save();
   assert.equal(b.tweaks()?.[MINE].crew, 30);
-  await edits.restoreDefault();
-  await edits.select(TALON);
-  await taken('my_talon');
-  assert.ok(tab.files.some((f) => f.path === MINE && f.unlisted), 'still there to pick');
-  await edits.select(MINE);
-  assert.match(tab.text, /"crew": 30/);
-  await edits.restoreDefault();
-  await edits.select(TALON);
-  assert.ok(await edits.copyShip('my_talon'));
+  await tab.edits.restoreDefault();
+  await tab.edits.select(TALON);
+  return { b, tab };
+}
 
-  // Nor of one another tab has saved since the editor opened.
+test('a ship cannot be copied under the id of one there is', async () => {
+  const tab = await new Browser().edit(TALON);
+  await assertTaken(tab, 'bastion_carrier');
+  await assertTaken(tab, 'index'); // a file there is, though it is no ship in the list
+  assert.equal(tab.edits.drafts.size, 0);
+});
+
+test('a ship cannot be copied under the id of one copied a moment ago and not saved yet', async () => {
+  const { tab } = await copiedMine();
+  await assertTaken(tab, 'my_talon');
+});
+
+test('a saved ship that has gone from the ship list keeps its id', async () => {
+  const { tab } = await unlisted();
+  await assertTaken(tab, 'my_talon');
+});
+
+test('a saved ship that has gone from the ship list is still there to pick', async () => {
+  const { tab } = await unlisted();
+  assert.ok(tab.files.some((f) => f.path === MINE && f.unlisted));
+  await tab.edits.select(MINE);
+  assert.ok(tab.text.includes('"crew": 30'), tab.text);
+});
+
+test('once a ship is deleted, its id is free', async () => {
+  const { tab } = await unlisted();
+  await tab.edits.select(MINE);
+  await tab.edits.restoreDefault();
+  await tab.edits.select(TALON);
+  assert.ok(await tab.edits.copyShip('my_talon'));
+});
+
+test('a ship cannot be copied under the id of one another tab has saved since the editor opened', async () => {
+  const b = new Browser(), tab = await b.edit(TALON);
   b.put({ 'config/ships/theirs.json': { id: 'theirs' } });
-  await taken('theirs');
+  await assertTaken(tab, 'theirs');
 });
 
 test('Copy ship and the field help go by the text that is shown, also when what was saved could not be applied', async () => {
@@ -555,21 +686,21 @@ test('Copy ship and the field help go by the text that is shown, also when what 
   assert.equal(b.tweaks()?.[TALON].crew, 30);
   assert.equal(tab.edits.helpAt(tab.text.indexOf('"energyCost"') + 1)?.field, 'primary.energyCost');
   assert.ok(await tab.edits.copyShip('mine'));
-  assert.match(tab.text, /"crew": 30/);
+  assert.ok(tab.text.includes('"crew": 30'), tab.text);
 });
 
 test('the editor explains the field under the cursor, in every kind of file', async () => {
   const tab = await new Browser().edit(TALON);
-  const explains = (needle: string, field: string, doc: RegExp) => {
+  const explains = (needle: string, field: string, doc: string) => {
     const help = tab.edits.helpAt(tab.text.indexOf(needle) + 1);
     assert.equal(help?.field, field);
-    assert.match(help!.doc, doc);
+    assert.ok(help!.doc.includes(doc), help!.doc);
   };
-  explains('"energyCost"', 'primary.energyCost', /Energy each use takes/);
+  explains('"energyCost"', 'primary.energyCost', 'Energy each use takes');
   await tab.edits.select(TEAMS);
-  explains('"defaultBudget"', 'defaultBudget', /The budget each player starts with/);
+  explains('"defaultBudget"', 'defaultBudget', 'The budget each player starts with');
   await tab.edits.select('config/game.json');
-  explains('"gravitySoftening"', 'physics.gravitySoftening', /Softens gravity/);
+  explains('"gravitySoftening"', 'physics.gravitySoftening', 'Softens gravity');
   tab.change('{', '{,'); // half-typed
-  explains('"gravitySoftening"', 'physics.gravitySoftening', /Softens gravity/);
+  explains('"gravitySoftening"', 'physics.gravitySoftening', 'Softens gravity');
 });

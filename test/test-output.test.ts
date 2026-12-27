@@ -24,14 +24,21 @@ test('tests that pass are only counted, but on CI each is listed', () => {
   assert.match(run([good], '1').said, /✔ flies .*✔ lands /s);
 });
 
-test('failures, skips and files that do not load are shown with why', () => {
-  const { status, said } = run([good, file('bad.test.ts', "test('fires', () => { throw new Error('no energy'); }); test('waits', { skip: 'no ship' }, () => {});"), file('broken.test.ts', 'export const broken = ;')]);
+/** A run with a test that passes, one that fails, one that is skipped and a file that does not load. Run once, for the tests below. */
+let mixed: ReturnType<typeof run> | undefined;
+const mixedRun = () => mixed ??= run([good, file('bad.test.ts', "test('fires', () => { throw new Error('no energy'); }); test('waits', { skip: 'no ship' }, () => {});"), file('broken.test.ts', 'export const broken = ;')]);
+
+test('a run with a failure fails, and does not list the tests that passed', () => {
+  const { status, said } = mixedRun();
   assert.notEqual(status, 0);
-  assert.match(said, /bad\.test\.ts:2:\d+\n✖ fires.*no energy/s);
-  assert.match(said, /waits.*no ship/);
-  assert.match(said, /broken\.test\.ts:2\n.*SyntaxError/s);
-  assert.doesNotMatch(said, /✔/);
+  assert.ok(!said.includes('✔'), said);
 });
+
+test('a failure is shown with where it is and why', () => assert.match(mixedRun().said, /bad\.test\.ts:2:\d+\n✖ fires.*no energy/s));
+
+test('a skipped test is shown with why', () => assert.match(mixedRun().said, /waits.*no ship/));
+
+test('a file that does not load is shown with why', () => assert.match(mixedRun().said, /broken\.test\.ts:2\n.*SyntaxError/s));
 
 test('options choose among the tests', () => assert.match(run([good, '--test-name-pattern=lands']).said, /^tests 1, pass 1,/));
 

@@ -52,25 +52,47 @@ test('PRs are merged one at a time, in the order they came', async () => {
   assert.equal(comments.length, 0);
 });
 
-test('a command that was stopped holds the queue up for some minutes at most, and one started again in time keeps its place', async () => {
-  const { ask, comments, at } = issue(), [stopped, next] = [1, 2].map((n) => new Place(ask, n));
+/** PRs 1 and 2 are in the queue, and a minute has passed. */
+async function twoWaiting() {
+  const queue = issue(), [stopped, next] = [1, 2].map((n) => new Place(queue.ask, n));
   await stopped.join();
   await next.join();
-  at.now += 60_000;
-  const again = new Place(ask, 1);
+  queue.at.now += 60_000;
+  return { ...queue, stopped, next };
+}
+/** Both of their commands have been silent for too long, and PR 3 comes. */
+async function bothLapsed() {
+  const queue = await twoWaiting(), late = new Place(queue.ask, 3); // (its new ticket tells the time)
+  queue.at.now += LOST_AFTER_SECONDS * 1000;
+  await late.resume();
+  return { ...queue, late };
+}
+
+test('a command that was stopped, and started again in time, keeps its place', async () => {
+  const { ask, comments } = await twoWaiting(), again = new Place(ask, 1);
   await again.resume();
   assert.deepEqual([await again.ahead(), comments.length], [[], 2]);
-  at.now += (LOST_AFTER_SECONDS + 1) * 1000;
-  const late = new Place(ask, 3); // (its new ticket tells the time)
-  await late.resume();
-  assert.equal(comments.length, 2, 'it had no place to take up');
+});
+
+test('a command that was stopped for too long has no place to take up again', async () => {
+  const { comments } = await bothLapsed();
+  assert.equal(comments.length, 2, 'only the two old tickets');
+});
+
+test('a command that was stopped holds the queue up for some minutes at most', async () => {
+  const { comments, late } = await bothLapsed();
   await late.join();
   assert.deepEqual(await late.ahead(), []);
   assert.equal(comments.length, 1);
-  // One that wasn't stopped after all finds its ticket gone, and joins again at the end.
+});
+
+test('a command that was not stopped after all finds its ticket gone, and joins again at the end', async () => {
+  const { comments, stopped, next, late } = await bothLapsed();
+  await late.join();
+  await late.ahead();
   assert.equal(await next.ahead(), undefined);
   assert.deepEqual(await next.ahead(), [3]);
-  for (const p of [stopped, next, again, late]) await p.leave();
+  for (const p of [stopped, next, late]) await p.leave();
   assert.equal(comments.length, 0);
 });
 
@@ -164,18 +186,20 @@ test('a ticket is renewed for as long as its PR waits', async (t: TestContext) =
 
 const version = (n: number, notes: string) => `export const PROTOCOL_VERSION = ${n}; // 2: team battles; 3: random ship${notes}`;
 
-test('the versions a PR adds to online play come after main\'s', () => {
-  const base = version(3, '');
-  assert.equal(nextVersion(base, version(4, '; 4: mine'), version(4, '; 4: theirs')), version(5, '; 4: theirs; 5: mine'));
-  assert.equal(nextVersion(base, version(5, '; 4: mine; 5: mine, too'), version(5, '; 4: theirs (one; two); 5: $& theirs')), version(7, '; 4: theirs (one; two); 5: $& theirs; 6: mine; 7: mine, too'));
+/** The line of the version before either side touched it. */
+const V3 = version(3, '');
+
+for (const [what, ours, theirs, result] of [
+  ['one version each: the PR\'s comes after main\'s', version(4, '; 4: mine'), version(4, '; 4: theirs'), version(5, '; 4: theirs; 5: mine')],
+  ['two versions each, with notes of any kind', version(5, '; 4: mine; 5: mine, too'), version(5, '; 4: theirs (one; two); 5: $& theirs'), version(7, '; 4: theirs (one; two); 5: $& theirs; 6: mine; 7: mine, too')],
   // If only one raised it, or neither, git does it.
-  assert.equal(nextVersion(base, version(4, '; 4: mine'), base), null);
-  assert.equal(nextVersion(base, base, version(4, '; 4: theirs')), null);
+  ['only the PR raised it: left to git', version(4, '; 4: mine'), V3, null],
+  ['only main raised it: left to git', V3, version(4, '; 4: theirs'), null],
   // What isn't understood is left to somebody.
-  assert.equal(nextVersion(base, version(4, ''), version(4, '; 4: theirs')), undefined);
-  assert.equal(nextVersion(base, version(4, ' (sic); 4: mine').replace('team', 'two'), version(4, '; 4: theirs')), undefined);
-  assert.equal(nextVersion(base, version(2, ''), version(4, '; 4: theirs')), undefined);
-});
+  ['the PR\'s has no note of the new version: left to somebody', version(4, ''), version(4, '; 4: theirs'), undefined],
+  ['the PR changed an older note: left to somebody', version(4, ' (sic); 4: mine').replace('team', 'two'), version(4, '; 4: theirs'), undefined],
+  ['the PR lowered it: left to somebody', version(2, ''), version(4, '; 4: theirs'), undefined],
+] as const) test(`the versions of online play, ${what}`, () => assert.equal(nextVersion(V3, ours, theirs), result));
 
 type Files = Record<string, string>;
 const VERSIONS = 'src/protocol.ts', FIGHTS = 'test/golden/replays.json';
@@ -256,7 +280,8 @@ test('a version that both raised to the same line is told apart all the same, an
   const { root, git, head, main } = repo(t, { ...four, [FIGHTS]: BASE[FIGHTS] + 'mine' }, { ...four, [FIGHTS]: `theirs${BASE[FIGHTS]}` });
   let recorded = 0;
   const { commit } = await bringIn(root, head, main, async () => { recorded++; });
-  assert.match(git('show', `${commit}:${VERSIONS}`), /VERSION = 5;.*; 4: new messages; 5: new messages$/m);
+  const protocol = git('show', `${commit}:${VERSIONS}`);
+  assert.ok(protocol.includes(`\n${version(5, '; 4: new messages; 5: new messages')}\n`), protocol);
   assert.equal(recorded, 1);
 });
 
@@ -296,7 +321,11 @@ test('the fights are recorded by the PR\'s own tests with main in it, and what g
   const { commit } = await bringIn(good.root, good.head, good.main);
   assert.equal(good.git('show', `${commit}:${FIGHTS}`), 'recorded');
   const bad = repo(t, { ...tool, ...fights(2) }, { ...recorder(`throw new Error('a ship is in two places');`), ...fights(3) });
-  await assert.rejects(bringIn(bad.root, bad.head, bad.main), (e) => e instanceof Conflict && /can't be recorded again[^]*a ship is in two places/.test(e.message));
+  await assert.rejects(bringIn(bad.root, bad.head, bad.main), (e) => {
+    assert.ok(e instanceof Conflict);
+    const at = e.message.indexOf('can\'t be recorded again');
+    return at >= 0 && e.message.indexOf('a ship is in two places', at) >= 0;
+  });
 });
 
 test('any other conflict is left to somebody, and named', async (t) => {
@@ -307,19 +336,35 @@ test('any other conflict is left to somebody, and named', async (t) => {
 
 // ---- The stamps ----
 
-test('stamps move along with main brought in, and say where the work was done', () => {
-  const [A, B, C, D] = ['a', 'b', 'c', 'd'].map((c) => c.repeat(40));
-  const body = withStamp(withStamp('Fixes it.', 'review', A, '4 fixed (all of them)'), 'verify', A, 'Played it');
-  const once = carried(body, A, B, D, ['PROTOCOL_VERSION is 5']);
+const [A, B, C, D] = ['a', 'b', 'c', 'd'].map((c) => c.repeat(40));
+/** The description of a PR whose commit A has both stamps. */
+const STAMPED_A = withStamp(withStamp('Fixes it.', 'review', A, '4 fixed (all of them)'), 'verify', A, 'Played it');
+/** The same after main up to D was brought in, which made commit B. */
+const movedOnce = () => carried(STAMPED_A, A, B, D, ['PROTOCOL_VERSION is 5']);
+const assertALineEnds = (text: string, end: string) => assert.ok(text.split('\n').some((line) => line.endsWith(end)), `a line that ends ${JSON.stringify(end)} in ${text}`);
+/** What a moved stamp says of where the work was done. */
+const DONE_AT_A = '(Done at aaaaaaa; since then the merge queue brought in main, up to ddddddd;';
+
+test('stamps move along with main brought in', () => {
+  const once = movedOnce();
   assert.ok(hasStamp(once, 'review', B) && hasStamp(once, 'verify', B) && !once.includes(A));
-  assert.match(once, /: 4 fixed \(all of them\) \(Done at aaaaaaa; since then the merge queue brought in main, up to ddddddd; PROTOCOL_VERSION is 5\.\)$/m);
-  const twice = carried(once, B, C, D, []);
-  assert.match(twice, /: Played it \(Done at aaaaaaa; since then the merge queue brought in main, up to ddddddd; PROTOCOL_VERSION is 5\.\)$/m);
-  assert.match(carried(once, B, C, D, ['PROTOCOL_VERSION is 6', 'the fights are recorded again']), /up to ddddddd; PROTOCOL_VERSION is 6; the fights are recorded again\.\)$/m);
-  assert.ok(twice.endsWith('Fixes it.'));
-  // A stamp for some other commit doesn't come along.
-  assert.equal(carried(body, B, C, D, []), body);
 });
+
+test('a stamp that moved says where the work was done, and what was settled', () => {
+  assertALineEnds(movedOnce(), `: 4 fixed (all of them) ${DONE_AT_A} PROTOCOL_VERSION is 5.)`);
+});
+
+test('a stamp that moves again still says where the work was done, and what was settled', () => {
+  assertALineEnds(carried(movedOnce(), B, C, D, []), `: Played it ${DONE_AT_A} PROTOCOL_VERSION is 5.)`);
+});
+
+test('what is settled again when a stamp moves again is said anew', () => {
+  assertALineEnds(carried(movedOnce(), B, C, D, ['PROTOCOL_VERSION is 6', 'the fights are recorded again']), 'up to ddddddd; PROTOCOL_VERSION is 6; the fights are recorded again.)');
+});
+
+test('stamps that move leave the rest of the description as it was', () => assert.ok(carried(movedOnce(), B, C, D, []).endsWith('Fixes it.')));
+
+test('a stamp for some other commit does not come along', () => assert.equal(carried(STAMPED_A, B, C, D, []), STAMPED_A));
 
 // ---- The whole of it, with git for real and a stand-in for GitHub ----
 
@@ -373,16 +418,32 @@ export default (args) => {
   return { ok, said, head: execFileSync('git', ['rev-parse', 'flak'], { cwd: r.origin, encoding: 'utf8' }).trim(), ...JSON.parse(readFileSync(state, 'utf8')) as { body: string; comments: unknown[]; merged: string | null } };
 }
 
-test('merge brings main into a PR that lacks it, moves its stamps, and merges what was tested', async (t) => {
+/** A PR that lacks what main has got is merged. Done once, for the tests below: it takes seconds. */
+let lacking: Promise<{ head: string; done: Awaited<ReturnType<typeof merge>>; pushed: string }> | undefined;
+const mergedLacking = (t: TestContext) => lacking ??= (async () => {
   const r = repo(t, { 'b.txt': 'mine\n' }, { 'c.txt': 'theirs\n' }), done = await merge(r, { slow: 500 });
+  return { head: r.head, done, pushed: r.git('ls-remote', 'origin', 'flak').split('\t')[0] };
+})();
+
+test('merge brings main into a PR that lacks it, and merges what was tested', async (t) => {
+  const { head, done, pushed } = await mergedLacking(t);
   assert.ok(done.ok, done.said);
-  assert.match(done.said, /^Brought main into PR 7 .*\nMerged PR 7 /);
-  assert.notEqual(done.merged, r.head);
-  assert.equal(done.merged, done.head);
-  assert.equal(r.git('ls-remote', 'origin', 'flak').split('\t')[0], done.merged);
-  assert.ok(hasStamp(done.body, 'review', done.merged!) && hasStamp(done.body, 'verify', done.merged!));
-  assert.deepEqual(done.comments, []);
+  assert.notEqual(done.merged, head);
+  assert.deepEqual([done.merged, pushed], [done.head, done.head]);
 });
+
+test('merge says that it brought main in, and then that it merged', async (t) => {
+  const [first, second] = (await mergedLacking(t)).done.said.split('\n');
+  assert.ok(first.startsWith('Brought main into PR 7 '), first);
+  assert.ok(second.startsWith('Merged PR 7 '), second);
+});
+
+test('merge moves the stamps to the commit with main in it', async (t) => {
+  const { done } = await mergedLacking(t);
+  assert.ok(hasStamp(done.body, 'review', done.merged!) && hasStamp(done.body, 'verify', done.merged!), done.body);
+});
+
+test('a PR that has been merged leaves no ticket in the queue', async (t) => assert.deepEqual((await mergedLacking(t)).done.comments, []));
 
 test('merge takes a PR as it is when main only has new prose', async (t) => {
   const r = repo(t, { 'b.txt': 'mine\n' }, { 'README.md': 'theirs\n', '.claude/skills/x/SKILL.md': 'theirs\n' }), done = await merge(r);
@@ -400,17 +461,26 @@ if (s.polls < 6) s.comments.unshift({ id: 6, body: ${JSON.stringify(ticketText(6
 else git('update-ref', 'refs/heads/main', '${r.main}');`;
   const done = await merge(r, { hook });
   assert.ok(done.ok, done.said);
-  assert.match(done.said, /^Waiting for its turn, after PR 6\.\nBrought main into PR 7 /);
+  assert.ok(done.said.startsWith('Waiting for its turn, after PR 6.\nBrought main into PR 7 '), done.said);
   assert.equal(execFileSync('git', ['show', `${done.merged}:c.txt`], { cwd: r.origin, encoding: 'utf8' }), 'PR 6\n');
 });
 
-test('merge stops, and lets the next PR have its turn, if the tests fail with main or it can\'t be brought in', async (t) => {
+/** A merge that stopped: nothing was merged, and its ticket is gone, so that the next PR has its turn. */
+function assertStopped({ ok, merged, comments, said }: Awaited<ReturnType<typeof merge>>) {
+  assert.deepEqual([ok, merged, comments], [false, null, []], said);
+}
+
+test('merge stops, and lets the next PR have its turn, if the tests fail with main', async (t) => {
   const red = await merge(repo(t, { 'b.txt': 'mine\n' }, { 'c.txt': 'theirs\n' }), { ci: 'failure' });
   assert.match(red.said, /Failed on [0-9a-f]{7} \(PR 7\)/);
+  assertStopped(red);
+});
+
+test('merge stops, and lets the next PR have its turn, if main can\'t be brought in', async (t) => {
   const r = repo(t, { 'a.txt': 'mine\n' }, { 'a.txt': 'theirs\n' }), conflict = await merge(r);
   assert.match(conflict.said, /needs somebody to merge main into it: .*a\.txt/);
   assert.equal(conflict.head, r.head, 'nothing is pushed');
-  for (const { ok, merged, comments } of [red, conflict]) assert.deepEqual([ok, merged, comments], [false, null, []]);
+  assertStopped(conflict);
 });
 
 test('merge goes on when GitHub fails to answer now and then', async (t) => {
@@ -421,20 +491,31 @@ test('merge goes on when GitHub fails to answer now and then', async (t) => {
   assert.deepEqual(done.comments, []);
 });
 
-test('merge tries again when main moved at the last moment, and gives up in the end', async (t) => {
-  const refuse = (times: number) => `if (url === 'pulls/7/merge' && (s.refused = (s.refused ?? 0) + 1) <= ${times}) fail('Base branch was modified. Review and try the merge again. (HTTP 405)');`;
-  const twice = await merge(repo(t, {}, {}), { hook: refuse(2) }), always = await merge(repo(t, {}, {}), { hook: refuse(99) });
+/** GitHub turns the merge down this many times, because main has just moved. */
+const refuse = (times: number) => `if (url === 'pulls/7/merge' && (s.refused = (s.refused ?? 0) + 1) <= ${times}) fail('Base branch was modified. Review and try the merge again. (HTTP 405)');`;
+
+test('merge tries again when main moved at the last moment', async (t) => {
+  const twice = await merge(repo(t, {}, {}), { hook: refuse(2) });
   assert.ok(twice.ok && twice.merged, twice.said);
-  assert.match(always.said, /Gave up on PR 7/);
+});
+
+test('merge gives up in the end if main keeps moving at the last moment', async (t) => {
+  const always = await merge(repo(t, {}, {}), { hook: refuse(99) });
+  assert.ok(always.said.includes('Gave up on PR 7'), always.said);
   assert.deepEqual([always.ok, always.comments], [false, []]);
-  // GitHub merged it, and only the answer was lost.
-  for (const why of ['Bad Gateway (HTTP 502)', 'unexpected EOF']) {
+});
+
+for (const why of ['Bad Gateway (HTTP 502)', 'unexpected EOF']) {
+  test(`merge sees that GitHub merged it when only the answer was lost: ${why}`, async (t) => {
     const lost = await merge(repo(t, {}, {}), { hook: `if (url === 'pulls/7/merge') { s.merged = fields.sha; fail('${why}'); }
 if (s.merged && url === 'pulls/7' && (s.asked = (s.asked ?? 0) + 1) > 1) pull = { state: 'closed', merged: true, merge_commit_sha: 'b'.repeat(40) };` });
     assert.ok(lost.ok, lost.said);
-    assert.match(lost.said, /^Merged PR 7 .*\nbbbbbbb is live/);
-  }
-  // Main moves while the tests run: what is merged has been tested with that too.
+    const [first, second] = lost.said.split('\n');
+    assert.ok(first.startsWith('Merged PR 7 ') && second.startsWith('bbbbbbb is live'), lost.said);
+  });
+}
+
+test('when main moves while the tests run, what is merged has been tested with that too', async (t) => {
   const r = repo(t, { 'b.txt': 'mine\n' }, { 'c.txt': 'theirs\n' });
   r.git('push', '--quiet', '--force', 'origin', 'main~1:main');
   const moved = await merge(r, { hook: `if (url.includes('/statuses') && (s.asked = (s.asked ?? 0) + 1) === 2) git('update-ref', 'refs/heads/main', '${r.main}');` });
@@ -451,7 +532,7 @@ if (s.lost && url.startsWith('issues/292/comments?') && ++s.lost > 6) s.comments
 if (url === 'pulls/7/merge' && s.comments.some((c) => c.id === 6)) fail('merged out of turn');`;
   const done = await merge(r, { hook });
   assert.ok(done.ok, done.said);
-  assert.match(done.said, /Waiting for its turn, after PR 6/);
+  assert.ok(done.said.includes('Waiting for its turn, after PR 6'), done.said);
 });
 
 test('merge stops if the PR is closed, pushed to, made a draft or sent elsewhere while it waits', async (t) => {
@@ -475,47 +556,66 @@ test('merge doesn\'t bring back a commit that was taken out of the PR meanwhile'
   assert.deepEqual([done.ok, done.merged, done.head, done.comments], [false, null, before, []], done.said);
 });
 
-test('a merge that was cut off after it brought in main can be run again', async (t) => {
+const NO_STAMP = 'Not ready to merge: no "Reviewed" stamp';
+
+/** A merge was cut off after it had pushed the commit with main in it, as GitHub would not let it move the stamps. */
+async function cutOff(t: TestContext) {
   const r = repo(t, { 'b.txt': 'mine\n' }, { 'c.txt': 'theirs\n' });
-  const hook = "if (url === 'pulls/7' && method === 'PATCH') fail('Forbidden (HTTP 403)');";
-  const cut = await merge(r, { hook });
+  const cut = await merge(r, { hook: "if (url === 'pulls/7' && method === 'PATCH') fail('Forbidden (HTTP 403)');" });
   assert.ok(!cut.ok && cut.head !== r.head, cut.said);
-  // What somebody has added to it since has no stamps.
+  return { r, cut };
+}
+
+test('a merge that was cut off after it brought in main can be run again', async (t) => {
+  const { r, cut } = await cutOff(t);
+  const again = await merge(r, { more: { body: cut.body }, slow: 500 });
+  assert.ok(again.ok, again.said);
+  assert.equal(again.merged, cut.head);
+  assert.ok(again.body.includes('played (Done at'), again.body);
+});
+
+test('what somebody has added to a merge that was cut off has no stamps', async (t) => {
+  const { r, cut } = await cutOff(t);
   r.git('fetch', '--quiet', 'origin', 'flak');
   r.git('checkout', '--quiet', '--detach', 'FETCH_HEAD');
   writeFileSync(path.join(r.root, 'more.txt'), 'more\n');
   r.git('add', '-A');
   r.git('commit', '--quiet', '--amend', '--no-edit');
   r.git('push', '--quiet', '--force', 'origin', 'HEAD:flak');
-  assert.match((await merge(r, { more: { body: cut.body } })).said, /Not ready to merge: no "Reviewed" stamp/);
-  r.git('push', '--quiet', '--force', 'origin', `${cut.head}:flak`);
-  const again = await merge(r, { more: { body: cut.body }, slow: 500 });
-  assert.ok(again.ok, again.said);
-  assert.equal(again.merged, cut.head);
-  assert.match(again.body, /played \(Done at/);
-  // Nobody's own merge of main gets the stamps like that.
+  const { said } = await merge(r, { more: { body: cut.body } });
+  assert.ok(said.includes(NO_STAMP), said);
+});
+
+test('somebody\'s own merge of main does not get the stamps like that', async (t) => {
   const own = repo(t, { 'b.txt': 'mine\n' }, { 'c.txt': 'theirs\n' });
   own.git('checkout', '--quiet', 'flak');
   own.git('merge', '--quiet', '-m', 'Merge main', 'main');
   own.git('push', '--quiet', 'origin', 'flak');
-  assert.match((await merge(own)).said, /Not ready to merge: no "Reviewed" stamp/);
-  // Nor does a merge of something else, whatever it is called.
+  const { said } = await merge(own);
+  assert.ok(said.includes(NO_STAMP), said);
+});
+
+test('nor does a merge of something else, whatever it is called', async (t) => {
   const other = repo(t, { 'b.txt': 'mine\n' }, {});
   other.git('checkout', '--quiet', '-b', 'other', 'main');
   other.commit({ 'unreviewed.txt': 'other\n' }, 'other');
   other.git('checkout', '--quiet', 'flak');
   other.git('merge', '--quiet', '-m', 'Merge main, by the merge queue', 'other');
   other.git('push', '--quiet', 'origin', 'flak');
-  assert.match((await merge(other)).said, /Not ready to merge: no "Reviewed" stamp/);
+  const { said } = await merge(other);
+  assert.ok(said.includes(NO_STAMP), said);
 });
 
-test('merge asks for the stamps on the commit it merges, and for its tests before it joins the queue', async (t) => {
+test('merge asks for the stamps on the commit it merges', async (t) => {
   const r = repo(t, { 'b.txt': 'mine\n' }, { 'c.txt': 'theirs\n' });
   const unstamped = await merge(r, { hook: "if (url.includes('/statuses') && head !== first) s.body = '';" });
-  assert.match(unstamped.said, /"Reviewed and verified" is still waiting/);
+  assert.ok(unstamped.said.includes('"Reviewed and verified" is still waiting'), unstamped.said);
   assert.equal(unstamped.merged, null);
+});
+
+test('merge asks for the PR\'s tests before it joins the queue', async (t) => {
   const red = await merge(repo(t, {}, {}), { hook: "if (url.includes('/check-runs')) { s.log = (s.log ?? 0) + s.comments.length; return { check_runs: [{ id: 2, name: 'unit', status: 'completed', conclusion: 'failure', html_url: '' }, { id: 3, name: 'CI passed', status: 'completed', conclusion: 'failure', html_url: '' }] }; }" });
-  assert.match(red.said, /^Failed on/);
+  assert.ok(red.said.startsWith('Failed on'), red.said);
   assert.equal((red as unknown as { log: number }).log, 0, 'it had no ticket yet');
 });
 

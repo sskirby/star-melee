@@ -39,11 +39,20 @@ const flies = (n: number) => `function think() { log('mine ${n}'); }`, tooLong =
 const hangs = 'function think() { [].indexOf.call({ length: 2 ** 53 - 1 }, 1); }';
 const throwsIn = (ship: string) => `function start(info) { if (info.ship.id === '${ship}') oh.no(); } function think() {}`;
 
+/** What an author is told when its round was lost, before the fights of the version that flew instead. */
+const LOST_ROUND = 'The round is lost.\n\nThe fights below are of your version from round 1.';
+/** Checks that an author is told this, and then, further on, of what the version of round 1 logged. */
+function assertFlewFirst(told: string, words: string): void {
+  const at = told.indexOf(words);
+  assert.ok(at >= 0 && told.indexOf('mine 1', at + words.length) >= 0, `${JSON.stringify(words)} and then what version 1 logged, in ${told}`);
+}
+
 test('an author is told which of its versions flew, and that a program is too long', () => withFolder(async (folder) => {
   const told = await career(folder, [flies(1), 'function start() { oh.no(); } function think() {}', null, tooLong(4)]);
-  assert.match(told[1], /your code couldn't be loaded, or `start` failed/);
-  assert.match(told[2], /no program in a ```js block\. The round is lost\.\n\nThe fights below are of your version from round 1\.[\s\S]*mine 1/);
-  assert.match(told[3], /Your program has 1000\d\d characters\. One with more than 100000 can't be loaded\. The round is lost\.\n\nThe fights below are of your version from round 1\.[\s\S]*mine 1/);
+  assert.ok(told[1].includes('your code couldn\'t be loaded, or `start` failed'), told[1]);
+  assertFlewFirst(told[2], `no program in a \`\`\`js block. ${LOST_ROUND}`);
+  assert.match(told[3], /Your program has 1000\d\d characters\./);
+  assertFlewFirst(told[3], `characters. One with more than 100000 can't be loaded. ${LOST_ROUND}`);
   assert.equal(await finalOf(folder), flies(1));
 }));
 
