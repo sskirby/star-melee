@@ -34,7 +34,7 @@ import { rematchCrowdNote, ShipsLeft, sidesOfHud } from './melee-ui.tsx';
 import { HAZARDS_HELP, HowToPlay } from './how-to-play.tsx';
 import { nameBoxInUse, PlayerNameBox } from './player-name-box.tsx';
 import { RotateNote, TouchControls } from './touch-ui.tsx';
-import { pickedCardSide, pickedCardTop, placeShipTip, placeTipLeft, ROOM_FOR_CARDS } from './ui-layout.ts';
+import { pickedCardRoom, pickedCardSide, pickedCardTop, placeShipTip, placeTipLeft, ROOM_FOR_CARDS } from './ui-layout.ts';
 import { canGoFullScreen, goFullScreen, homeScreenSteps } from './screen.ts';
 import { KeysPage } from './keys-ui.tsx';
 import { FrameRate, SettingsGear, SettingsPage, VolumeSlider } from './settings-ui.tsx';
@@ -371,8 +371,8 @@ function Menu({ g }: GameProps) {
       <div id="players" className={cx('flex max-w-[96vw] gap-7 narrow:gap-3 min-[960px]:max-[1435px]:gap-3 phone:min-h-(--phone-least)! phone:w-full phone:max-w-none phone:flex-1 phone:gap-2 phone:px-2', columnsClass)} style={{ height: pickerHeight(g), minHeight: pickerHeight(g, 'min(46vh, 180px)'), '--phone-least': leastPhonePickerHeight(g) } as CSSProperties}>{columns(g)}</div>
       {/* On a phone the buttons are always at the bottom, with the notes to their left and as much room for the gear and the sound button to their right. */}
       {/* (In a narrow window there is no room beside those, so they stay above them.) */}
-      <div id="menu-bar" className={cx('flex shrink-0 flex-col items-center gap-3.5 phone:sticky phone:bottom-0 phone:z-1 phone:bg-veil/90 phone:grid phone:w-full phone:grid-cols-[1fr_auto_1fr] phone:gap-3 phone:px-3', !g.touchUi && !g.online && 'max-[1040px]:pb-10 phone:pb-0!' /* (a phone with a keyboard) */)}>
-        <div className="flex items-center gap-3 phone:col-start-2">
+      <div id="menu-bar" className={cx('relative flex w-full shrink-0 flex-col items-center gap-3.5 beside:grid beside:grid-cols-[1fr_auto_1fr] beside:justify-items-center beside:[&_p]:col-span-3 phone:sticky phone:bottom-0 phone:z-1 phone:bg-veil/90 phone:grid phone:w-full phone:grid-cols-[1fr_auto_1fr] phone:gap-3 phone:px-3')}>
+        <div className="flex items-center gap-3 beside:col-start-2 phone:col-start-2">
           {!g.spectating && <Button id="btn-fight" big className={cx(BAR_BUTTON, 'max-[481px]:px-4 aria-disabled:opacity-50')} aria-disabled={notYet?.(g) || undefined} onClick={() => g.startMatch()}><SteadyLabel g={g} widest={offlineOnline(g, 'Continue', 'Not ready')}>{offlineOnline(g, go?.(g) ?? 'Fight!', g.online && g.picks[g.online.me]?.ready ? 'Not ready' : 'Ready!')}</SteadyLabel></Button>}
           <TakeSeat g={g} className={BAR_BUTTON} />
           {!g.online && <Button id="btn-online" className="phone:py-2" onClick={() => g.lobby.open()}>Play online</Button>}
@@ -411,12 +411,19 @@ const SteadyLabel = ({ g, widest, children }: GameProps & { widest: string; chil
     <span>{children} <Shortcut g={g}>Enter</Shortcut></span>
   </span>);
 
-/** The way to the pilot arena's page, in the bottom left corner, with the best of its models where there is room beside the buttons. Not online, as it leaves the game. */
+/**
+ * The way to the pilot arena's page. In the bottom left corner with the best of its models (level with the big buttons, not fixed, if the window is too
+ * short to be sure that the menu stays clear of it there), or without in a narrower window, beside those buttons or under them. On a phone beside them, with it.
+ * Not online, as it leaves the game.
+ */
 const ArenaLink = ({ g, className }: GameProps & { className?: string }) => (g.online ? null : (
-  <a id="arena-link" href="arena.html" className={cx('fixed bottom-3 left-3 z-5 max-w-full rounded-md border border-edge bg-btn px-3.5 py-1.5 text-ink no-underline hover:border-edge-hover focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-focus max-[420px]:[display:none]',
-                                                      'min-[1100px]:py-1 min-[1100px]:text-xs phone:static phone:w-fit phone:px-2.5 phone:py-1 phone:text-2xs', g.touchUi && '[@media(max-width:740px)_and_(min-height:501px)]:[display:none]' /* the hint is there */, className)}>
-    <span className="block min-[1100px]:font-bold phone:font-bold">AI pilot arena</span>{' '}
-    <span className="[display:none] truncate opacity-75 min-[1100px]:block phone:block"><span className={cx('mr-1.5 inline-block size-2 rounded-full', makerColor(LEADER))} />{LEADER.name} leads<span className="phone:[display:none]"> the {MODELS} AI models</span></span>
+  <a id="arena-link" href="arena.html" className={cx('-mt-1.5 rounded-md border border-edge bg-btn px-3.5 py-1.5 text-ink no-underline hover:border-edge-hover focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-focus max-[420px]:[display:none]',
+                                                      'max-[700px]:ml-3 max-[700px]:self-start' /* (the gear and the sound button have the rest of that line) */,
+                                                      'beside:col-start-1 beside:row-start-1 beside:mt-0 beside:self-center beside:justify-self-end',
+                                                      'corner:absolute corner:bottom-0 corner:left-3 corner:mt-0 corner:py-1 corner:text-xs corner:not-short:fixed corner:not-short:bottom-3',
+                                                      'phone:static phone:m-0 phone:w-fit phone:px-2.5 phone:py-1 phone:text-2xs', className)}>
+    <span className="block corner:font-bold phone:font-bold">AI pilot arena</span>{' '}
+    <span className="[display:none] truncate opacity-75 corner:block phone:block"><span className={cx('mr-1.5 inline-block size-2 rounded-full', makerColor(LEADER))} />{LEADER.name} leads<span className="phone:[display:none]"> the {MODELS} AI models</span></span>
   </a>));
 
 /** For a spectator, once a player has left: play in their place. */
@@ -1090,11 +1097,13 @@ function PickedSheet({ g, i, s, hovered }: PlayerProps & { s: ShipConfig; hovere
     if (!el || !column) return;
     const screen = { width: window.innerWidth, height: window.innerHeight };
     const { left, width } = pickedCardSide({ column, screen });
-    Object.assign(el.style, { left: `${left}px`, width: `${width}px` });
+    const link = document.querySelector('#arena-link')?.getBoundingClientRect();
+    const room = pickedCardRoom({ screen, i, under: link && link.width && link.left < left + width && link.right > left ? link.top : undefined });
+    Object.assign(el.style, { left: `${left}px`, width: `${width}px`, maxHeight: `${room.under - room.over}px` });
     // One too tall for the window keeps to the numbers. (If they don't fit either, it scrolls.)
     delete el.dataset.brief;
     if (el.scrollHeight > el.clientHeight) el.dataset.brief = '';
-    el.style.top = `${pickedCardTop({ height: el.offsetHeight, column, screen, i })}px`;
+    el.style.top = `${pickedCardTop({ height: el.offsetHeight, column, room })}px`;
   };
   useLayoutEffect(place);
   useEffect(() => {
@@ -1103,7 +1112,7 @@ function PickedSheet({ g, i, s, hovered }: PlayerProps & { s: ShipConfig; hovere
     return () => { window.removeEventListener('resize', place); document.removeEventListener('scroll', place, true); };
   }, []);
   return (
-    <SheetBox ref={box} color={g.colors[i]} data-ship={s.id} className={cx('picked-sheet fixed z-4 overflow-y-auto', i ? 'max-h-[calc(100dvh-68px)]' : 'max-h-[calc(100dvh-124px)]' /* (pickedCardTop) */, `p${i}`, hovered && 'hovered')}>
+    <SheetBox ref={box} color={g.colors[i]} data-ship={s.id} className={cx('picked-sheet fixed z-4 overflow-y-auto', `p${i}`, hovered && 'hovered')}>
       <div className="@container"><ShipSheet s={s} /></div>
     </SheetBox>);
 }

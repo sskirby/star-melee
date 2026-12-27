@@ -163,29 +163,36 @@ test('in a small window the gear and the sound button, at its widest, cover none
 });
 
 test('the link to the pilot arena covers nothing, whatever the window and mode, and opens its page', async ({ page }) => {
+  await noPixels(page);
   await openGame(page);
   const link = page.locator('#arena-link');
   await expect(link.locator('.rounded-full'), 'in the colour of its maker').not.toHaveCSS('background-color', 'rgba(0, 0, 0, 0)');
-  for (const touch of [false, true]) for (const [width, height] of [[640, 480], [700, 700], [900, 600], [961, 600], [1041, 600], [1100, 620], [1024, 768], [1180, 820], [1280, 720], [1280, 800], [1920, 1080]]) {
-    if (touch && height < 500) continue; // (a phone, where it is in the bar: touch.spec.ts)
+  await page.evaluate(() => { const k = window.kirbyMelee; k.setRendering(false); k.choose(0, 'nova_ascendant'); }); // (a tall card)
+  const sizes = [[430, 700], [640, 480], [640, 640], [700, 620], [768, 600], [900, 600], [961, 600], [1041, 600], [1100, 620], [1024, 768], [1180, 820], [1280, 500], [1280, 720], [1280, 800], [1280, 841], [1366, 650], [1440, 800], [1920, 1080]] as const;
+  for (const touch of [false, true]) for (const [width, height] of sizes) {
     await page.setViewportSize({ width, height });
-    for (const mode of ['duel', 'team', 'melee', 'gauntlet', 'campaign'] as const) {
+    for (const mode of ['duel', 'team', 'melee', 'gauntlet', 'campaign'] as const) for (const end of [false, true]) {
       await page.evaluate(([touch, mode]) => { const k = window.kirbyMelee; k.touchUi = touch; k.setMode(mode); k.render(); }, [touch, mode] as const);
-      await page.locator('#menu').evaluate((el) => { el.scrollTop = el.scrollHeight; });
-      const under = await link.evaluate((el) => { // (nothing, where it isn't shown)
-        const a = el.getBoundingClientRect();
-        return [...document.querySelectorAll('#menu button, #menu .hint:not(.invisible), #players > *, .picked-sheet, #btn-settings, #sound-toggle')].filter((other) => {
-          const b = other.getBoundingClientRect();
-          return b.width && a.left < b.right && b.left < a.right && a.top < b.bottom && b.top < a.bottom;
-        }).map((other) => other.id || other.className);
-      });
-      expect(under, `${mode} at ${width}x${height}${touch ? ' by touch' : ''}`).toEqual([]);
+      const met = await link.evaluate((el, end) => {
+        const menu = document.querySelector('#menu')!;
+        menu.scrollTop = end ? menu.scrollHeight : 0;
+        const meets = (a: DOMRect, b: DOMRect) => b.width && a.left < b.right && b.left < a.right && a.top < b.bottom && b.top < a.bottom;
+        // (Unscrolled, the gear and the sound button can lie over whatever is at the bottom of a small window.)
+        return [...document.querySelectorAll(`#btn-how, #menu-bar button, #menu .hint:not(.invisible), #players > *, .picked-sheet${end ? ', #btn-settings, #sound-toggle' : ''}`)]
+          .filter((other) => meets(el.getBoundingClientRect(), other.getBoundingClientRect())).map((other) => other.id || other.className);
+      }, end);
+      expect(met, `${mode} at ${width}x${height}${touch ? ' by touch' : ''}${end ? ', scrolled' : ''}`).toEqual([]);
     }
   }
+  // A click leaves it without the focus, or Enter would open it again for whoever comes back.
+  await page.setViewportSize({ width: 1280, height: 800 });
+  await link.evaluate((el) => el.addEventListener('click', (e) => e.preventDefault(), { once: true }));
+  await link.click();
+  await expect(link).not.toBeFocused();
   // Not for the second click of a double one that left a fight, whatever has come up under it.
   await page.evaluate(() => { const k = window.kirbyMelee; k.touchUi = false; k.setMode('duel'); k.setRendering(false); k.startMatch({ seed: 1 }); k.tick(1 / 60); k.togglePause(); });
   const quit = (await page.locator('#btn-quit').boundingBox())!;
-  const style = await page.addStyleTag({ content: `#arena-link { left: ${quit.x}px !important; top: ${quit.y}px !important; width: ${quit.width}px; height: ${quit.height}px; }` });
+  const style = await page.addStyleTag({ content: `#arena-link { position: fixed !important; left: ${quit.x}px !important; top: ${quit.y}px !important; width: ${quit.width}px; height: ${quit.height}px; }` });
   await page.locator('#btn-quit').dblclick();
   await expect(link).toBeVisible();
   await page.waitForTimeout(200);
