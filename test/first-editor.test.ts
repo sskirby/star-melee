@@ -16,6 +16,8 @@ beforeEach(clearReports);
 /** What browsers say of a file that did not come. */
 const OFFLINE = new TypeError('Failed to fetch dynamically imported module: https://example.com/assets/editor-abc.js');
 
+const TWEAKED = { 'config/ships/talon_interceptor.json': { crew: 7 } };
+
 /** A game that has not opened the editor yet. Each time it asks for the code, `come` or `fail` answers the last time. */
 async function unopened() {
   const p = await openGame(), { game } = p, asked: { come(): Promise<void>; fail(err: Error): Promise<void> }[] = [], made: ConfigEditorOptions[] = [];
@@ -126,6 +128,37 @@ test('an editor that comes once the player is in another host\'s game lists the 
   await asked[0].come();
   assert.notEqual(game.config, game.ownConfig);
   assert.equal(made[0].ships, game.ownConfig.ships);
+});
+
+/** The editor is open, over a saved tweak, and "Reset all tweaks" is being held. */
+async function resetting() {
+  const p = await openGame(), { game } = p;
+  game.editor!.edits.store.save(TWEAKED);
+  game.openEditor();
+  assert.ok(game.holdButton('resetTweaks'));
+  return { p, game };
+}
+
+test('"Reset all tweaks", held long enough, drops them all', async () => {
+  const { p, game } = await resetting();
+  p.tick(70);
+  assert.deepEqual(game.editor!.edits.store.load(), {});
+});
+
+test('"Reset all tweaks" let go too soon drops none', async () => {
+  const { p, game } = await resetting();
+  p.tick(20);
+  game.releaseButton('resetTweaks');
+  p.tick(70);
+  assert.deepEqual(game.editor!.edits.store.load(), TWEAKED);
+});
+
+test('"Reset all tweaks" drops none if the editor closes while it is held', async () => {
+  const { p, game } = await resetting();
+  p.tick(20);
+  p.press('Escape');
+  p.tick(70);
+  assert.deepEqual([game.overlay, game.editor!.edits.store.load()], ['menu', TWEAKED]);
 });
 
 test('a file that did not come is told apart from a bug in it, in each browser', () => {

@@ -41,8 +41,8 @@ export class ConfigEditor implements EditsView {
   root: HTMLElement;
   edits: ConfigEdits;
   onClose?: () => void;
-  /** The button of each file in the list, by its path. */
-  fileButtons = new Map<string, HTMLButtonElement>();
+  /** Where the game puts "Reset all tweaks", one of its buttons to hold (App in ui.tsx). */
+  resetPlace!: HTMLElement;
   text!: ConfigText;
   /** Tab was pressed outside the text box last, so if the box has the focus, it came by Tab: another Tab moves on. */
   tabbing = false;
@@ -99,7 +99,7 @@ export class ConfigEditor implements EditsView {
           <button class="btn-export" title="Download your saved tweaks to share or keep">Export tweaks</button>
           <button class="btn-import" title="Replace your tweaks with an exported file">Import tweaks</button>
           <input class="import-file" type="file" accept=".json,application/json" hidden>
-          <button class="btn-reset danger">Reset all tweaks</button>
+          <span class="reset"></span>
         </footer>
       </div>`;
     // Explains the field under the cursor (src/config-docs.ts), and what a line's default is, where the mouse is on its number.
@@ -132,7 +132,7 @@ export class ConfigEditor implements EditsView {
     $(r, '.btn-export').addEventListener('click', () => this.exportFile());
     $(r, '.btn-import').addEventListener('click', () => $(r, '.import-file').click());
     $(r, '.import-file').addEventListener('change', (e) => this.importFile(e.target as HTMLInputElement));
-    $(r, '.btn-reset').addEventListener('click', (e) => this.resetAll(e.currentTarget as HTMLButtonElement));
+    this.resetPlace = $(r, '.reset');
   }
 
   onKey(e: KeyboardEvent): void {
@@ -166,12 +166,10 @@ export class ConfigEditor implements EditsView {
   showFiles(files: ListedFile[]): void {
     const nav = $(this.root, '.files'), { saved, current, drafts } = this.edits;
     const focused = nav.contains(document.activeElement);
-    nav.replaceChildren();
+    nav.innerHTML = '';
     files.forEach(({ path, label, ship, unlisted }, i) => {
       if (ship && !files[i - 1].ship) nav.insertAdjacentHTML('beforeend', '<h3>Ships</h3>');
-      // (The same button each time, or a quick click on the next file would not count: src/double-clicks.ts.)
-      const b = this.fileButtons.get(path) ?? document.createElement('button');
-      this.fileButtons.set(path, b);
+      const b = document.createElement('button');
       b.textContent = label;
       const n = path in saved ? countChanges(saved[path]) : 0;
       if (n) b.insertAdjacentHTML('beforeend', ` <span class="count" title="${n} tweaked value${n === 1 ? '' : 's'}">${n}</span>`);
@@ -180,7 +178,7 @@ export class ConfigEditor implements EditsView {
       b.classList.toggle('tweaked', path in saved);
       b.classList.toggle('draft', drafts.has(path));
       b.classList.toggle('unlisted', !!unlisted);
-      b.onclick = () => this.edits.select(path);
+      b.addEventListener('click', () => this.edits.select(path));
       nav.appendChild(b);
     });
     // The button that was clicked is gone, and with nothing in the editor focused its keys (Ctrl+S, Esc) wouldn't work.
@@ -196,9 +194,7 @@ export class ConfigEditor implements EditsView {
     was.textContent = path;
     $(this.root, '.newship').hidden = !path.startsWith('config/ships/') || path === SHIP_LIST;
     this.showHelp();
-    const fallBack = $(this.root, '.btn-default');
-    fallBack.textContent = edits.defaultText ? 'Restore default' : 'Delete ship';
-    fallBack.dataset.for = path; // (once the ship is gone, it is for the ship list: src/double-clicks.ts)
+    $(this.root, '.btn-default').textContent = edits.defaultText ? 'Restore default' : 'Delete ship';
     const mine = edits.saved[path];
     $(this.root, '.mine').hidden = mine === undefined;
     $(this.root, '.mine pre').textContent = mine === undefined ? '' : JSON.stringify(mine, null, 2);
@@ -299,17 +295,5 @@ export class ConfigEditor implements EditsView {
     const file = input.files?.[0];
     input.value = '';
     if (file) this.edits.import(file);
-  }
-
-  resetAll(btn: HTMLButtonElement): void {
-    // Two clicks instead of a confirm() dialog.
-    if (!btn.classList.contains('armed')) {
-      btn.classList.add('armed');
-      btn.dataset.for = 'sure'; // (so a double click is only the first of the two: src/double-clicks.ts)
-      btn.textContent = 'Click again to reset everything';
-      setTimeout(() => { btn.classList.remove('armed'); delete btn.dataset.for; btn.textContent = 'Reset all tweaks'; }, 4000);
-      return;
-    }
-    this.edits.reset();
   }
 }

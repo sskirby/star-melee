@@ -87,7 +87,7 @@ const hello = (game: Game, more: object = {}) => ({ type: 'hello', v: PROTOCOL_V
 function start({ config: { ships, net } }: Game, mode: 'duel' | 'team' = 'duel'): StartInfo {
   const [a, b, c, d] = ships.map((s) => s.id), { adaptiveDelay, minInputDelayMs, maxInputDelayMs, delayMarginMs, delayWindowSeconds } = net;
   return {
-    seed: 1, mode, ships: [a, c], teams: mode === 'team' ? [[a, b], [c, d]] : null, hazards: 'normal', delayTicks: 6, hashEvery: 60, countdown: 0,
+    seed: 1, mode, ships: [a, c], teams: mode === 'team' ? [[a, b], [c, d]] : null, arena: { hazards: 'normal', rule: null }, delayTicks: 6, hashEvery: 60, countdown: 0,
     tune: { adaptiveDelay, minInputDelayMs, maxInputDelayMs, delayMarginMs, delayWindowSeconds },
   };
 }
@@ -469,7 +469,7 @@ test('a spectator told that the seat is free joins again, with the same code', a
 async function spectating() {
   const p = await openGame(), { game } = p, { link, says } = connected(p, SPECTATOR, 'QWXYZ');
   const view = (waiting: boolean) => {
-    says({ type: 'view', mode: 'duel', hazards: 'normal', menu: true, waiting, picks: game.picks.map(({ ship, budget, team }) => ({ ship, ready: false, budget, team })) });
+    says({ type: 'view', mode: 'duel', arena: { hazards: 'normal', rule: null }, menu: true, waiting, picks: game.picks.map(({ ship, budget, team }) => ({ ship, ready: false, budget, team })) });
     wait(100); // (it draws the host's picker only so often)
   };
   return { p, game, link, says, view };

@@ -490,7 +490,7 @@ test('nor does a ready that crosses a change of the other team, of the hazards, 
   };
   cross(() => r.host.switchSide(2), 'the computer goes over');
   cross(() => r.host.stepSideBudget(0, 1), 'more for the other team');
-  cross(() => r.host.setHazardLevel('high'), 'the hazards');
+  cross(() => r.host.setArena({ hazards: 'high' }), 'the hazards');
   cross(() => r.host.setTwoTeams(false), 'no teams');
   cross(() => r.host.setTwoTeams(true), 'teams');
 });

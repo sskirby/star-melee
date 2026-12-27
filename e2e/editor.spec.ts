@@ -1,6 +1,6 @@
 // The Tweak config editor on its page: the text box, its marks, buttons and keys, one trip through each thing it does, and
 // what the page says when the game can't start. What is drafted, checked and saved is tested in test/config-edits.test.ts.
-import { test, expect, openGame, waitForGame, editorText, setEditorText, savedTweaks, TWEAKS_KEY } from './fixtures.ts';
+import { test, expect, hold, openGame, waitForGame, editorText, setEditorText, savedTweaks, TWEAKS_KEY } from './fixtures.ts';
 import { readFile } from 'node:fs/promises';
 import { CONFIG_VERSION } from '../src/migrations.ts';
 import type { Page } from '@playwright/test';
@@ -115,9 +115,16 @@ test('restore default and reset all', async ({ page }) => {
   expect(await savedTweaks(page)).toEqual({ 'config/game.json': { arena: { width: 3000 } } });
 
   await openEditor(page);
-  await page.click('#tweaks .btn-reset');
-  await expect(page.locator('#tweaks .btn-reset')).toHaveText(/Click again/);
-  await Promise.all([page.waitForEvent('load'), page.click('#tweaks .btn-reset')]);
+  const reset = page.locator('#tweaks .btn-reset');
+  await reset.dblclick();
+  await expect(reset).toHaveText('Reset all tweaks (hold)');
+  // By the keyboard, let go too soon: the editor keeps its keys from the game, but not that one.
+  await reset.focus();
+  await page.keyboard.down('Enter');
+  await page.keyboard.up('Enter');
+  await page.evaluate(() => { for (let i = 0; i < 90; i++) window.kirbyMelee.tick(1 / 60); });
+  expect(await savedTweaks(page)).not.toBeNull();
+  await Promise.all([page.waitForEvent('load'), hold(page, reset)]);
   await waitForGame(page);
   expect(await savedTweaks(page)).toBeNull();
   expect(await page.evaluate(() => window.kirbyMelee.config.game.arena.width)).toBe(4800);

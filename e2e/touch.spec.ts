@@ -402,7 +402,7 @@ test('by touch the menus show no keys, and a tapped ship\'s stat card closes wit
 
   await p1.locator(`.ships li[data-id="${id}"]`).tap();
   await expect(tip).toBeVisible();
-  await page.locator('#hazard-level [data-level="normal"]').tap(); // anywhere else closes it too
+  await page.locator('#btn-arena').tap(); // anywhere else closes it too
   await expect(tip).toHaveCount(0);
 });
 
@@ -740,7 +740,7 @@ test('on a phone the running score stands beside the result, not over the button
 test('the mode and hazards switches share a line on a phone held sideways', async ({ page }) => {
   await page.setViewportSize({ width: 734, height: 343 });
   await openGame(page);
-  const [mode, hazards] = await Promise.all(['#mode-tabs', '#hazard-level'].map((sel) => page.locator(sel).boundingBox()));
+  const [mode, hazards] = await Promise.all(['#mode-tabs', '#btn-arena'].map((sel) => page.locator(sel).boundingBox()));
   expect(hazards!.y).toBeLessThan(mode!.y + mode!.height);
 });
 
@@ -753,7 +753,7 @@ test('on a phone the menu fits the screen, with Fight! at the bottom and the lis
     for (const [mode, list, least, target] of [['duel', '.ships', 90], ['duel', '.ships', 90, true], ['team', '.team-list', 55]] as const) {
       await page.evaluate(([m, target]) => { const k = window.kirbyMelee; k.setMode(m); if (target) k.setTarget(); else k.setHuman(1, false); }, [mode, target] as const);
       const at = `${mode} at ${width}x${height}`;
-      const fight = await box('#btn-fight'), players = await box('#players'), hazards = await box('#hazard-level'), gear = await box('#btn-settings'), online = await box('#btn-online');
+      const fight = await box('#btn-fight'), players = await box('#players'), hazards = await box('#btn-arena'), gear = await box('#btn-settings'), online = await box('#btn-online');
       expect(await page.locator('#menu').evaluate((el) => el.scrollHeight - el.clientHeight), `${at}: scrolls`).toBe(0);
       expect(await page.locator('#menu').evaluate((el) => el.scrollWidth - el.clientWidth), `${at}: scrolls sideways`).toBe(0);
       expect(fight.y + fight.height, at).toBeLessThanOrEqual(height);
@@ -892,7 +892,7 @@ test('on a phone a toast leaves the switches free, and the invisible READY tag l
     await page.evaluate(() => window.kirbyMelee.toast('The other player left. The host is waiting for someone to join, and you are still watching.'));
     for (const [width, height] of [[844, 390], [667, 331]]) {
       await page.setViewportSize({ width, height });
-      const toast = (await page.locator('#toast').boundingBox())!, bar = (await page.locator('#menu-bar').boundingBox())!, hazards = (await page.locator('#hazard-level').boundingBox())!;
+      const toast = (await page.locator('#toast').boundingBox())!, bar = (await page.locator('#menu-bar').boundingBox())!, hazards = (await page.locator('#btn-arena').boundingBox())!;
       expect(toast.y).toBeGreaterThan(hazards.y + hazards.height);
       expect(toast.y + toast.height).toBeLessThanOrEqual(bar.y);
     }

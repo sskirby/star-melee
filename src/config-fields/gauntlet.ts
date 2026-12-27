@@ -8,7 +8,7 @@ export const GAUNTLET_DOCS: FileDocs = {
     fights: 'The fights of a run, first to last. Winning them all clears the gauntlet.',
     'fights[].score': '[min, max] balance score of the ship that comes, or for two players of both ships. One is drawn at random from those that have not come yet in this run. If none is left in this range, the nearest score comes.',
     'fights[].skill': 'How well the computer flies it: "easy", "normal" or "hard" (game.json ai.skillLevels).',
-    'fights[].hazards': 'How many hazards the arena has: "low", "normal" or "high" (game.json hazardMultipliers). The menu\'s Hazards switch does not apply to a gauntlet.',
+    'fights[].hazards': 'How many hazards the arena has: "low", "normal" or "high" (game.json hazardMultipliers). What is picked in the menu\'s Arena panel does not apply to a gauntlet.',
     crewBackPerWin: 'Share of the ship\'s full crew that comes back after every win, whatever is picked (0 to 1).',
     towedCrew: 'For two players: a ship that is lost in a fight its partner wins is towed home with this share of its full crew (0 to 1), and at least one. What every win brings (crewBackPerWin) comes on top. For the points of that fight, this is its crew left.',
     repair: 'Share of the ship\'s full crew that picking the repair brings back, on top of crewBackPerWin (0 to 1).',

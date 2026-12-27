@@ -1,5 +1,5 @@
 // That the page goes by the rule about double clicks (src/double-clicks.ts), which is the same for every button: the rule itself is
-// tested in test/double-clicks.test.ts. A new button or screen needs no test here.
+// tested in test/double-clicks.test.ts. A new button or screen needs no test here, least of all one for what is easily undone.
 import type { Page } from '@playwright/test';
 import { doubleClicks, expect, noPixels, openGame, test } from './fixtures.ts';
 import { hexAt, mapSize, placeOf } from '../src/campaign-map.ts';
@@ -85,19 +85,6 @@ test('on a computer, the second click of a double one is only for what was there
     expect(await page.evaluate(() => window.kirbyMelee.campaign.run!.state.ark)).toMatchObject(to);
   });
 
-  await test.step('a ship\'s "Lead", where the next one\'s comes up: only the first leads', async () => {
-    const [one, two, three] = (await fleet()).map((f) => f.id);
-    await page.locator('#fleet').getByRole('button', { name: 'Lead' }).last().dblclick();
-    expect((await fleet()).map((f) => f.id)).toEqual([three, one, two]);
-  });
-
-  await test.step('"Lead" of one of two ships that are alike: only the first leads', async () => {
-    await page.evaluate(() => { const g = window.kirbyMelee; g.campaign.run!.state.fleet = [{ id: 'iron_swarm', crew: 1 }, { id: 'iron_swarm', crew: 1, wins: 1 }]; g.render(); });
-    await page.locator('#fleet').getByRole('button', { name: 'Lead' }).dblclick();
-    expect((await fleet()).map((f) => f.wins)).toEqual([1, undefined]);
-    await setOff(page, { row: 4, col: 7 }); // (with three ships again, for the steps below)
-  });
-
   await test.step('"Move here", where "End turn" comes up: the turn goes on', async () => {
     await oneMoveLeft();
     const turn = () => page.evaluate(() => window.kirbyMelee.campaign.run!.state.turn), now = await turn();
@@ -144,50 +131,5 @@ test('on a computer, the second click of a double one is only for what was there
     await expect(page.locator('#arena-link')).toBeVisible();
     await page.waitForTimeout(200); // (as long as the other page would take to come up)
     expect(page.url()).toBe(address);
-  });
-
-  await test.step('a computer\'s ✕, which is then the next one\'s: only the first goes', async () => {
-    await page.evaluate(() => { const g = window.kirbyMelee; g.setMode('melee'); g.setTwoTeams(false); for (let i = 0; i < 2; i++) g.addSeat('computer'); });
-    const seats = () => page.evaluate(() => window.kirbyMelee.crowd.length), had = await seats();
-    await page.getByRole('button', { name: 'Remove computer 2' }).dblclick();
-    expect(await seats()).toBe(had - 1);
-  });
-
-  await test.step('the sound button, which stays while its picture changes: on and off again', async () => {
-    const muted = () => page.evaluate(() => window.kirbyMelee.sound.muted), had = await muted();
-    await page.locator('#sound-toggle').dblclick();
-    expect(await muted()).toBe(had);
-  });
-
-  await test.step('files next to each other in the config editor: both open', async () => {
-    await page.locator('#btn-tweaks').click();
-    const file = (name: string) => page.locator('.files button', { hasText: name }), box = async (name: string) => (await file(name).boundingBox())!;
-    const [first, second] = [await box('Online play'), await box('Team battles')];
-    await later(page, 1000);
-    await page.mouse.click(first.x + 9, first.y + first.height - 3);
-    await expect(page.locator('.path')).toHaveText('config/net.json');
-    await later(page, 100);
-    await page.mouse.click(second.x + 9, second.y + 3);
-    await expect(page.locator('.path')).toHaveText('config/teams.json');
-  });
-
-  await test.step('"Delete ship", which is then "Restore default" for the ship list: that stays as it is', async () => {
-    const button = page.locator('.btn-default'), listed = () => page.evaluate(() => JSON.parse(window.kirbyMelee.editor!.edits.text).ships.filter((id: string) => id.startsWith('copy')));
-    await page.evaluate(async () => {
-      const { edits } = window.kirbyMelee.editor!;
-      for (const id of ['copy_a', 'copy_b']) { await edits.select('config/ships/iron_swarm.json'); await edits.copyShip(id); }
-    });
-    await expect(button).toHaveText('Delete ship');
-    await later(page, 1000);
-    await button.click();
-    await expect(button).toHaveText('Restore default');
-    await button.click();
-    await page.waitForTimeout(200); // (for the file that it would fetch)
-    expect(await listed()).toEqual(['copy_a']);
-  });
-
-  await test.step('"Reset all tweaks", which then asks to be sure: nothing is lost yet', async () => {
-    await page.locator('.btn-reset').dblclick();
-    await expect(page.locator('.btn-reset')).toHaveText('Click again to reset everything');
   });
 });

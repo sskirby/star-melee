@@ -76,9 +76,9 @@ async function thirdReady() {
 
 test('only the host changes the hazards and the budgets of a melee', async () => {
   const r = await melee(3), third = r.watchers[0];
-  for (const g of [r.guest, third]) { g.setHazardLevel('high'); g.stepBudget(g.online!.me, 1); }
+  for (const g of [r.guest, third]) { g.setArena({ hazards: 'high' }); g.stepBudget(g.online!.me, 1); }
   r.settle();
-  for (const g of r.all((g) => g)) assert.deepEqual([g.mode, g.hazardLevel, budgets(g)], ['melee', 'normal', [60, 60, 60]]);
+  for (const g of r.all((g) => g)) assert.deepEqual([g.mode, g.arena.hazards, budgets(g)], ['melee', 'normal', [60, 60, 60]]);
 });
 
 test('a budget that the host changes reaches everyone, with the team drawn for it', async () => {
@@ -99,12 +99,20 @@ test('a new budget takes back the ready of whoever has it', async () => {
   for (const g of r.all((g) => g)) assert.ok(!g.crowd[2].ready);
 });
 
+test('a ready said before new hazards had arrived does not count', async () => {
+  const r = await melee(3), third = r.watchers[0];
+  third.online!.setReady();
+  r.host.setArena({ hazards: 'high' });
+  r.settle();
+  assert.deepEqual(r.all((g) => [g.arena.hazards, !!g.crowd[2].ready]), [['high', false], ['high', false], ['high', false]]);
+});
+
 test('new hazards reach everyone in a melee, and take back ready', async () => {
   const { r } = await thirdReady();
   assert.ok(r.host.crowd[2].ready);
-  r.host.setHazardLevel('high');
+  r.host.setArena({ hazards: 'high' });
   r.settle();
-  assert.deepEqual(r.all((g) => [g.hazardLevel, !!g.crowd[2].ready]), [['high', false], ['high', false], ['high', false]]);
+  assert.deepEqual(r.all((g) => [g.arena.hazards, !!g.crowd[2].ready]), [['high', false], ['high', false], ['high', false]]);
 });
 
 const modes = (r: Room) => r.all((g) => g.mode);
@@ -138,7 +146,7 @@ test('whoever watches a melee cannot pick the mode', async () => {
 
 test('a third player of a melee may pick the mode but not the hazards, and whoever watches neither', async () => {
   const { third, fifth } = await guestPickedMelee();
-  assert.deepEqual([fifth.mayPickMode, third.mayPickMode, third.maySetHazards], [false, true, false]);
+  assert.deepEqual([fifth.mayPickMode, third.mayPickMode, third.maySetArena], [false, true, false]);
 });
 
 /** The same once the third player has picked a team battle instead. */
@@ -583,9 +591,9 @@ test('adding a computer takes back the host\'s ready, which nobody was there to 
 test('a host\'s picker in a mode that does not exist changes nothing', async () => {
   const r = await melee(2);
   r.hostLink.send({ ...r.host.online!.view(), mode: 'chess' } as unknown as Parameters<typeof r.hostLink.send>[0]);
-  r.hostLink.send({ type: 'view', mode: 'chess', hazards: 'low', menu: true, waiting: false, picks: [{}, {}] } as unknown as Parameters<typeof r.hostLink.send>[0]);
+  r.hostLink.send({ type: 'view', mode: 'chess', arena: { hazards: 'low', rule: null }, menu: true, waiting: false, picks: [{}, {}] } as unknown as Parameters<typeof r.hostLink.send>[0]);
   r.settle();
-  assert.deepEqual([r.guest.mode, r.guest.online!.me, r.guest.hazardLevel], ['melee', 1, 'normal']);
+  assert.deepEqual([r.guest.mode, r.guest.online!.me, r.guest.arena.hazards], ['melee', 1, 'normal']);
 });
 
 /** The third player's page joins again from a new one, with the token they had their seat with. */
@@ -839,8 +847,8 @@ test('what the host changes and changes back at once still takes back who was re
   const r = await melee(3), third = r.watchers[0];
   const same = () => { r.settle(); for (const g of r.all((g) => g)) assert.deepEqual(g.crowd.map((p) => [!!p.ready, p.budget, p.team.join()]), r.host.crowd.map((p) => [!!p.ready, p.budget, p.team.join()])); };
   ready(r, [r.guest, third]);
-  r.host.setHazardLevel('high');
-  r.host.setHazardLevel('normal');
+  r.host.setArena({ hazards: 'high' });
+  r.host.setArena({ hazards: 'normal' });
   same();
   assert.ok(!third.crowd[2].ready);
   ready(r, [r.guest, third]);

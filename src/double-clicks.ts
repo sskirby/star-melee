@@ -2,7 +2,8 @@
 // can have meant yet. So one rule holds for the whole page, and no button or screen has to think of it: the second click of a
 // double one counts only if what the first was on is still there, and what the second is on was there too.
 // (A button that stays but is for something else after a click, such as an ace's perk that is then the next ace's, says in
-// `data-for` what it is for: once that has changed, it counts as another.)
+// `data-for` what it is for: once that has changed, it counts as another. Only for what can't be undone: a second ship put
+// first, or a second computer taken out of a melee, is put right with a click.)
 
 /** The most time between the two clicks of a double one, and how far apart they may be, in pixels: a finger doesn't come down twice in quite the same place. */
 const DOUBLE = { ms: 500, px: 30 };

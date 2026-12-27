@@ -4,6 +4,8 @@
 
 import { loadConfig, readJsonWithin } from './config.ts';
 import { countFightFiles, tweakedReadJson } from './tweaks.ts';
+import { isCustom, SURPRISE } from './arena-choice.ts';
+import { isAgainstComputer } from './modes.ts';
 import { placePointers } from './edge-pointers.ts';
 import type { ConfigEditor, ConfigEditorOptions } from './editor.ts';
 import { World } from './sim.ts';
@@ -255,8 +257,8 @@ export class Game extends MatchFlow {
     super.openSidePage(page);
   }
 
-  /** Go back from the page that is up: from the keys to the settings they belong to. */
-  leaveSidePage(): void { this.openSidePage(this.sidePage === 'keys' ? 'settings' : null); }
+  /** Go back from the page that is up: from the keys to the settings they belong to, and from the hazards picked one by one to the rest of the arena. */
+  leaveSidePage(): void { this.openSidePage(this.sidePage === 'keys' ? 'settings' : this.sidePage === 'customHazards' ? 'arena' : null); }
 
   /** The gear in the corner, or its key: open the settings, or close them. */
   toggleSettings(): void { this.openSidePage(this.sidePage === 'settings' ? null : 'settings'); }
@@ -477,6 +479,12 @@ export class Game extends MatchFlow {
   /** How finely, for the reports. */
   private drawnAs(): string { return savingBattery() ? 'saving battery' : this.renderer.lowPower ? 'low' : 'high'; }
 
+  /** What the reports call a special rule. (Never by an id that a player made up, here or online, which may be there still once the tweak is gone.) */
+  private reportedRule(rule: string | null): string {
+    if (rule === null || rule === SURPRISE) return rule ?? 'none';
+    return this.fightTweaked === 'yes' ? 'tweaked' : this.config.game.arenaRules.some((r) => r.id === rule) ? rule : 'none';
+  }
+
   /** A match starts (here or online): count it, and start measuring how smoothly it draws. */
   trackMatch(): void {
     if (this.matchStats) reportMatch(this.matchStats, 'quit');
@@ -484,11 +492,17 @@ export class Game extends MatchFlow {
     const who = this.practice.on ? 'practice' : this.online ? (this.online.watching ? 'watching' : 'online') : ['ai-vs-ai', 'vs-ai', 'two-players'][humans];
     const quality = this.drawnAs();
     countEvent(`match/${this.mode}${this.inTeams ? '-teams' : ''}/${who}`);
+    if (!isAgainstComputer(this.mode)) {
+      if (isCustom(this.arena.hazards)) countEvent('arena/custom');
+      const rule = this.reportedRule(this.arena.rule);
+      if (rule !== 'none') countEvent(`arena/rule/${rule}`);
+    }
     this.matchStats = new MatchStats({
       mode: this.mode,
       players: who,
       quality,
       tweaked: this.fightTweaked,
+      ...(isAgainstComputer(this.mode) ? {} : { hazards: isCustom(this.arena.hazards) ? 'custom' : this.arena.hazards, rule: this.reportedRule(this.arena.rule) }),
       ...mode.startInfo(),
     }, who === 'online' ? new NetStats() : undefined);
   }
@@ -505,7 +519,7 @@ export class Game extends MatchFlow {
       seconds: world.time,
       // Who flew each ship: wins by a person against the computer say little about balance on their own.
       pilots: this.online ? ['human', 'human'] : this.controllers.map((c) => ('ai' in c ? (c.ai.skill === 'normal' ? 'ai' : `ai-${c.ai.skill}`) : 'human')),
-      info: { ...this.matchStats?.info ?? { mode: this.mode, tweaked: this.fightTweaked }, ...this.current?.reportInfo() },
+      info: { ...this.matchStats?.info ?? { mode: this.mode, tweaked: this.fightTweaked }, ...(this.fightRule && { rule: this.reportedRule(this.fightRule.id) }), ...this.current?.reportInfo() },
     });
   }
 
@@ -966,6 +980,7 @@ export class Game extends MatchFlow {
       case 'stopWaiting': return !!this.online?.mayStopWaiting; // the opponent isn't back, or given up on
       // Also if the next duel started meanwhile (online the other player may start it).
       case 'leave': return this.state === 'between' || this.state === 'playing';
+      case 'resetTweaks': return this.overlay === 'tweaks';
       default: return (this.current ?? this.picked).mayHold(action);
     }
   }
@@ -1010,6 +1025,7 @@ export class Game extends MatchFlow {
       switch (action) {
         case 'stopWaiting': this.online!.stopWaiting(); break;
         case 'leave': this.quitMatch(); break;
+        case 'resetTweaks': this.editor!.edits.reset(); break;
         default: (this.current ?? this.picked).held(action);
       }
       return;
@@ -1158,7 +1174,7 @@ export class Game extends MatchFlow {
     }
     this.updateHud();
     // Redraw the UI when something that changes on its own does: which ship each player has, the countdown to a fight, what is held (Esc, Enter or a button), the countdown between duels, the one for a silent opponent, the online status line. And once a pause's first picture is drawn, whose ships the pause screen leaves clear.
-    const live = [this.world?.ships.map((s) => s.id), this.campaign.mayRetreat, this.countdown, this.onlinePaused, (this.state === 'paused' || this.onlinePaused) && this.pace.still, this.hold && this.holdProgress(this.hold.action), this.state === 'between' && [Math.ceil(this.betweenTimer), this.online?.absence && this.online.givesUpIn, this.countdownPaused, this.leaveHint], this.online && netInfoText(this.online), this.netWaiting() && [this.online!.givesUpIn, this.online!.longStalled]].join('|');
+    const live = [this.world?.ships.map((s) => s.id), this.campaign.mayRetreat, this.countdown, this.newRule?.id, this.onlinePaused, (this.state === 'paused' || this.onlinePaused) && this.pace.still, this.hold && this.holdProgress(this.hold.action), this.state === 'between' && [Math.ceil(this.betweenTimer), this.online?.absence && this.online.givesUpIn, this.countdownPaused, this.leaveHint], this.online && netInfoText(this.online), this.netWaiting() && [this.online!.givesUpIn, this.online!.longStalled]].join('|');
     if (live !== this.live) { this.live = live; this.render(); }
   }
 

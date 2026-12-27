@@ -163,7 +163,7 @@ export function HoldButton({ g, action, hotkey, atOnce, steady, className, child
     const release = () => { until.abort(); g.releaseButton(action); };
     for (const type of ['pointerup', 'pointercancel'] as const) window.addEventListener(type, (e) => { if (e.pointerId === finger) release(); }, { signal }); // (not a thumb still resting from the fight)
     window.addEventListener('blur', release, { signal });
-    window.addEventListener('keyup', (e) => { if (isPress(e)) release(); }, { signal });
+    window.addEventListener('keyup', (e) => { if (isPress(e)) release(); }, { signal, capture: true }); // (the config editor keeps keys from the window)
   };
   return (
     <Button {...props} className={cx('select-none [-webkit-touch-callout:none] [-webkit-user-select:none]', className)}

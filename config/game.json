@@ -455,6 +455,46 @@
     "normal": 1,
     "high": 2
   },
+  "customHazards": {
+    "asteroidMultipliers": {
+      "few": 0.5,
+      "many": 2,
+      "packed": 3
+    },
+    "flareMultipliers": {
+      "rare": 0.5,
+      "often": 2
+    },
+    "powerUpMultiplier": 3
+  },
+  "arenaRules": [
+    {
+      "id": "slippery",
+      "name": "Slippery space",
+      "text": "Engines push twice as hard. Top speed and turning are 40% faster.",
+      "multiply": {
+        "thrust": 2,
+        "maxSpeed": 1.4,
+        "turnRate": 1.4
+      }
+    },
+    {
+      "id": "batteries",
+      "name": "Bottomless batteries",
+      "text": "Energy comes back three times as fast.",
+      "multiply": {
+        "regen": 3
+      }
+    },
+    {
+      "id": "samples",
+      "name": "Free samples",
+      "text": "Every ability costs half the energy.",
+      "multiply": {
+        "abilityCost": 0.5
+      }
+    }
+  ],
   "collisions": {
     "restitution": 0.7,
     "damagePerSpeed": 0.006,

@@ -113,7 +113,9 @@ The picked ship's stat card stands beside its player's column, in one narrow col
 T switches the menu between a single **Duel**, a **Team battle**, a **Melee**, the **Gauntlet** and the **Campaign** (the campaign isn't played online; `mode` in `controls.json`).
 Tab moves between the buttons outside a fight, and Enter or Space presses the one it is on.
 Each computer player has its own **Skill**: Easy, Normal or Hard. `ai.skillLevels` in `config/game.json` says what they do.
-The menu remembers its settings between visits: the mode, hazards, and each player's ship, budget, human, computer or target, skill, and how their ship list is sorted.
+The Arena button (duels, team battles and melees) sets how many hazards there are, or exactly which, and a special rule for every ship.
+
+The menu remembers its settings between visits: the mode, the arena, and each player's ship, budget, human, computer or target, skill, and how their ship list is sorted.
 **Target**, beside Human and Computer for player 2 in a duel, is for practising: it drifts and never shoots, and when it is destroyed
 another comes through a gate, as you do if you lose your own ship. N and B, or the buttons on the screen, change to the next ship of your list and the one before. Quit to menu on the pause screen (Esc) leaves.
 **Settings**, the gear beside the speaker in the corner or F10 (`settings` in `controls.json`), is there on every screen but a fight. It opens a page with what each player sets for themselves
@@ -185,7 +187,7 @@ page, no server access needed (so it also works on the GitHub Pages copy).
   edits not saved yet (blue) and removed lines (red); hover a marker to see the default, and click its ↺ to put just that change back.
   A ruler on the right shows every change in the file; click a mark to jump to it.
 - **Copy ship** (on a ship's page) adds a new ship based on that one.
-- **Restore default** undoes your changes to one file; **Reset all tweaks** undoes all of them.
+- **Restore default** undoes your changes to one file; **Reset all tweaks**, held for a second, undoes all of them.
 - **Export tweaks** downloads them as one JSON file; **Import tweaks** replaces yours with such a file.
 - Online, the host's config wins: when you join a game, the host's tweaks are sent
   to you and you play with them until you leave (your own saved tweaks are not
@@ -217,7 +219,8 @@ file does (the config editor shows the same note for the field under the cursor)
   black hole) and its hazards, asteroids, power-ups, collision damage, start positions, the computer
   pilot, the roasts on the result screen, and how it all looks (`render`). `variety` rolls
   each match's central body, asteroid colours and sky from its seed, and `hazardMultipliers`
-  sets what the menu's Hazards switch (low, normal, high) multiplies.
+  sets what the Hazards switch of the menu's Arena panel (low, normal, high) multiplies. `customHazards`
+  sets what its words for each hazard picked on its own come to, and `arenaRules` lists its special rules.
 - `config/controls.json`: the keys players have until they pick others (`KeyboardEvent.code` names), including `pause`, `mute` and `mode`. It isn't among the tweaks.
 - `config/teams.json`: team battle budgets and rules (see [Team battles](#team-battles)).
 - `config/gauntlet.json`: the gauntlet's fights, upgrades and points (see [Gauntlet](#gauntlet)).
@@ -347,7 +350,7 @@ Online any player can pick it once someone has joined. The first three people to
 The host can give an open seat to a computer pilot with **Add computer**, which makes room again for a person who comes.
 
 Everyone gets a random team that fits a budget (`meleeBudget` in `config/teams.json`, 60 to start with), and keeps or
-redraws ships as in a team battle. Any player can change the mode, and online only the host the budgets and the hazards. An online match starts once everyone is ready.
+redraws ships as in a team battle. Any player can change the mode, and online only the host the budgets and the arena. An online match starts once everyone is ready.
 When a ship is lost, its player's next one comes in through a gate, and the last player with ships left wins.
 
 **Sides** at the top of the menu makes it a fight of **Two teams**, in any split, instead of a **Free for all**. Each team has one

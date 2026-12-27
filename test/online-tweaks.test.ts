@@ -155,7 +155,7 @@ async function lateReady() {
   const m = await sent(), { game } = m;
   await game.applyTweaks({ ...game.tweaks.files, 'config/game.json': { arena: { width: 3200 } } });
   const { ship, budget, team } = game.picks[1];
-  game.online!.receive({ type: 'pick', ship, ready: true, budget, team, round: game.online!.matches, mode: game.mode, hazards: game.hazardLevel });
+  game.online!.receive({ type: 'pick', ship, ready: true, budget, team, round: game.online!.matches, mode: game.mode, arena: game.arena });
   return m;
 }
 
