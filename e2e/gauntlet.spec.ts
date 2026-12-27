@@ -471,10 +471,12 @@ test('the player\'s keys take the focus back from "End the run"', async ({ page 
   await openGauntlet(page);
   await press(page, 'Enter');
   await destroy(page, 1);
-  for (let i = 0; i < 4; i++) await page.keyboard.press('Tab');
+  // The button comes after the choices, of which there are three or four: some ships have no special to give.
+  const choices = await offers(page).count();
+  for (let i = 0; i <= choices; i++) await page.keyboard.press('Tab');
   await expect(page.locator('#btn-between-quit')).toBeFocused();
   await press(page, 'KeyA');
-  await expect(offers(page).nth(1)).toHaveClass(/sel/);
+  await expect(offers(page).nth(choices - 2)).toHaveClass(/sel/);
   await press(page, 'Enter');
   expect(await state(page)).toBe('playing');
 });
