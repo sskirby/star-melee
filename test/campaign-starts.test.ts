@@ -220,6 +220,12 @@ test('the third step takes the homeworld, too, however much they trust the ark',
   assert.ok(!opened(c).includes('with-alliance'));
 });
 
+test('a step that isn\'t reached holds up those after it, even if a mod has made them take less trust', () => {
+  const { steps } = rules.factions, odd = { ...rules, factions: { ...rules.factions, steps: { ...steps, middle: 99 } } };
+  const { state } = greatShipWaits('alliance'), c = new Campaign(odd, ships, { ...state, factions: [{ ...state.factions![0], step: 1 }] }, upgrades);
+  assert.equal(withCampaign(NO_RECORD, c).best['trust:alliance'], 1);
+});
+
 test('the most steps of trust in one campaign are kept', () => {
   const record = withCampaign(NO_RECORD, trustedBy('brood', 2));
   assert.equal(withCampaign(record, trustedBy('brood', 0)).best['trust:brood'], 2);

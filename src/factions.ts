@@ -104,7 +104,10 @@ export const hasReached = ({ trust, most = 0 }: FactionState, step: Step): boole
 
 const isDue = (c: Campaign, f: FactionState, step: Step): boolean => hasReached(f, step) && (!step.home || holdsHome(c, f));
 /** How many of a faction's steps the player has come to, also if the ship of one is still to be chosen. */
-export const stepsWon = (c: Campaign, f: FactionState): number => Math.max(f.step, ...stepsOf(c, f).filter((step) => isDue(c, f, step)).map((step) => step.nth + 1));
+export function stepsWon(c: Campaign, f: FactionState): number {
+  const left = stepsOf(c, f).filter((step) => step.nth >= f.step), short = left.findIndex((step) => !isDue(c, f, step)), won = short < 0 ? left : left.slice(0, short);
+  return won.length ? won[won.length - 1].nth + 1 : f.step;
+}
 
 /** The choice that a faction gives now, if a step is reached. The first ship joins the fleet, and so does one of ships that the ark can all build already. */
 function pickFrom(c: Campaign, f: FactionState): ShipPick | null {
