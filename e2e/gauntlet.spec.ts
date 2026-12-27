@@ -74,14 +74,29 @@ for (const [where, viewport, hasTouch] of [['a full list', { width: 960, height:
 }
 
 /** Have the service answer with these days' runs, today's first, each with one player on its list. */
-const answerDaily = async (page: Page) => {
+const answerDaily = async (page: Page, more: object = {}) => {
   const DAY = 20811, opponents = ['formic_breaker', 'torch_corvette', 'variable_kestrel', 'grid_lightjet', 'red_marlin', 'teardrop_probe', 'golden_improbability', 'zealot_lantern'];
   await page.route(/\/runs\/daily/, (route) => {
     const day = Number(new URL(route.request().url()).searchParams.get('day') ?? DAY), ship = day === DAY ? 'chrome_raider' : 'iron_swarm';
-    const run = { id: 1, name: day === DAY ? 'Vega' : 'Orbit', ship, points: 900, won: 6, of: 8, upgrades: [], repairs: 0, at: 0, balance: 1, mark: null };
+    const run = { id: 1, name: day === DAY ? 'Vega' : 'Orbit', ship, points: 900, won: 6, of: 8, upgrades: [], repairs: 0, at: 0, balance: 1, mark: null, ...more };
     return route.fulfill({ json: { today: DAY, left: 3_600_000, run: { day, seed: 3, ship, opponents }, runs: [run] }, headers: { 'access-control-allow-origin': '*' } });
   });
 };
+
+test('from the list of the day before to the settings for another name, and back to the same line', async ({ page }) => {
+  const secret = '1'.repeat(32), mark = (await hashOf(secret)).slice(0, MARK_LENGTH);
+  await answerDaily(page, { mark, standIn: true });
+  await page.addInitScript((secret) => localStorage.setItem('kirbyMelee.sentRuns', JSON.stringify([{ ship: 'iron_swarm', seed: 1, secret, arrived: true }])), secret);
+  await openGauntlet(page);
+  await page.getByRole('button', { name: 'Today\'s run' }).click();
+  await page.getByRole('button', { name: 'The day before' }).click();
+  await page.locator('.shared-runs li', { hasText: 'Orbit' }).getByRole('button').click();
+  await page.getByRole('button', { name: 'Set my name' }).click();
+  await page.locator('#settings-name').fill('Juno');
+  await page.locator('#btn-settings-close').click();
+  await expect(page.locator('#btn-rename')).toHaveText('Rename to Juno');
+  await expect(page.locator('.shared-runs li')).toContainText('Orbit');
+});
 
 test('today\'s run by mouse: see who comes and the list of the day and of the day before, fly it, and go back to picking a ship', async ({ page }) => {
   await answerDaily(page);

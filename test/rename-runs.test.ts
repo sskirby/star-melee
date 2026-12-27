@@ -160,8 +160,12 @@ test('while one run is being renamed, no other can be', async () => {
 });
 
 test('the player hears it if the run is no longer on the leaderboard', async () => {
+  const p = await player();
   said = { body: { renamed: false } };
-  const p = await renamed();
+  runs = [runs[1]]; // (loaded now, the list would take the line away, and the focus with it)
+  await renamed(p.game.gauntlet.leaderboard.runs![0], p);
+  assert.deepEqual(p.game.gauntlet.leaderboard.runs!.map((r) => r.id), [1, 2]);
+  runs = [...p.game.gauntlet.leaderboard.runs!];
   assert.deepEqual(p.game.gauntlet.leaderboard.renaming, { id: 1, name: 'Juno', how: 'gone' });
   assert.ok(list(p, 1).includes('This run is no longer on the leaderboard.'));
 });

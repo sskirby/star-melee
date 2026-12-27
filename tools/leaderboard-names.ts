@@ -26,8 +26,15 @@ const PATIENCE = { timeout: 10_000, maxRetries: 1 };
 /** How long to wait after no answer. */
 const RETRY_MS = 60 * 60_000;
 
-/** What a run is called in place of a rude name. (Drawn, not worked out from the name, or anyone could check a guess at that.) */
-const newStandIn = (): string => `Pilot ${randomInt(1000, 10_000)}`;
+/** What runs are called in place of rude names: the same for the same name, in capitals too. (Drawn, not worked out from the name, or anyone could check a guess at that.) */
+function newStandIns(): (name: string) => string {
+  const drawn = new Map<string, string>();
+  return (name) => {
+    const key = name.toLowerCase(), standIn = drawn.get(key) ?? `Pilot ${randomInt(1000, 10_000)}`;
+    drawn.set(key, standIn);
+    return standIn;
+  };
+}
 
 /** Note that these names are fine, for every run that has one or is to get it. */
 async function accept(query: Query, names: string[]): Promise<void> {
@@ -51,20 +58,19 @@ export async function settleKnown(query: Query, verdicts: Checked[], now = Date.
   const fine = known.filter((k) => k.fine), rude = known.filter((k) => k.rude && !k.fine);
   await accept(query, fine.map((k) => k.name as string));
   // (The same stand-in for the same name, so that a day's list still has each player once.)
-  await refuse(query, rude.map((k) => [k.name as string, k.standIn as string | null ?? newStandIn()]));
+  const newStandIn = newStandIns();
+  await refuse(query, rude.map((k) => [k.name as string, k.standIn as string | null ?? newStandIn(k.name as string)]));
   return names.length - fine.length - rude.length;
 }
 
 /** Ask Claude about the names that are left. Those that got no verdict wait an hour, and the owner hears of it. */
 export async function judgeNames(query: Query, client: Client, verdicts: Checked[], now = Date.now()): Promise<{ judged: number; rude: number; unanswered: number }> {
   const names = (await unjudged(query, now, verdicts)).slice(0, AT_ONCE);
-  const standIns = new Map<string, string>(); // (the same one in capitals)
+  const newStandIn = newStandIns();
   let rude = 0;
   const standIn = async (name: string) => {
-    const key = name.toLowerCase(), known = standIns.get(key) ?? newStandIn();
-    standIns.set(key, known);
     rude++;
-    await refuse(query, [[name, known]]);
+    await refuse(query, [[name, newStandIn(name)]]);
   };
   // (Each is noted as it comes, so that none is lost, or paid for twice, if the job runs out of time.)
   const { verdicts: said, problems } = await askAll(client, JUDGE, names, undefined, (name, v) => (v.rude ? standIn(name) : accept(query, [name])));

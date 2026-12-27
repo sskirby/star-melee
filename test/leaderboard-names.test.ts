@@ -92,6 +92,16 @@ test('every run with the same rude name has the same stand-in, in capitals too',
   assert.equal(new Set(await l.names()).size, 1);
 });
 
+test('so it is if the run that was refused with it has a fine name by now', async (t) => {
+  const l = await replaced(t);
+  await l.rename(1, 'Ann');
+  await l.check();
+  await l.send(2, 'bad name');
+  await l.send(3, 'Bad Name');
+  await l.check([2, 3]);
+  assert.equal(new Set((await l.names()).slice(1)).size, 1);
+});
+
 test('another rude name has another stand-in, which says nothing of the name', async (t) => {
   const stand = async () => { const l = leaderboard(t); for (const id of [1, 2, 3, 4]) await l.send(id, `bad ${id}`); await l.check([1, 2, 3, 4]); return l.names(); };
   assert.notDeepEqual(await stand(), await stand());

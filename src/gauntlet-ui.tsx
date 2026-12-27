@@ -78,7 +78,8 @@ const SKILL_COLOR: Record<Skill, string> = { easy: 'text-crew', normal: 'text-go
 /** In place of the ship list: the ship everyone flies today, and who comes. */
 function TodaysRun({ g, className }: GameProps & { className: string }) {
   const { daily } = g.gauntlet, ships = g.gauntlet.todaysShips;
-  useEffect(() => { void daily.loadToday(); }, [daily]);
+  const [back] = useState(g.gauntlet.leaderboard.leftAt !== null); // (from the settings, to the day that was on show)
+  useEffect(() => { void (back ? daily.load(undefined, null) : daily.loadToday()); }, [daily, back]);
   if (!ships) return <div className={className}><NoRuns>{notToday(g)} {daily.down && !daily.run && <Button className="px-2 py-0.5 aria-disabled:opacity-50" aria-disabled={daily.loading} onClick={() => void daily.loadToday()}>Try again</Button>}</NoRuns></div>;
   const { ship, opponents } = ships;
   return (
