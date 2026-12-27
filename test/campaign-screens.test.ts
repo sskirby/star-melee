@@ -634,6 +634,18 @@ test('a signature says whose it is, and is offered to no other blueprint', async
   assert.match(p.text('fleet'), /Proximity fuses/);
 });
 
+test('why a great ship can\'t have a graft is told by the battery that it has in the campaign', async () => {
+  const p = await openGame({ tweaks: { 'config/ships/nova_ascendant.json': { secondary: { energyCost: 46 } } } }); // (a Dawnstar's holds 40, and 52 in the campaign)
+  p.game.setMode('campaign');
+  p.game.campaign.startNew(3);
+  const c = p.game.campaign.run!;
+  c.state.blueprints.push('dawnstar_battleship');
+  c.state.improved = { dawnstar_battleship: ['signature:dawnstar_battleship'] };
+  c.state.offers = [['graft:nova_ascendant', 'engine']];
+  p.game.campaign.showImprovements('graft:nova_ascendant');
+  p.assertSays('improve-ships', 'Dawnstar Battleship', 'Its Fast capacitors needs its own special');
+});
+
 test('a graft says whose special it is, what it takes the place of, and why a blueprint can\'t have it', async () => {
   const { p, c } = await campaign();
   c.state.blueprints.push('nova_ascendant', 'talon_interceptor');

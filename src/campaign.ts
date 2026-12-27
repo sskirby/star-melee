@@ -1669,9 +1669,10 @@ export function parseCampaign(text: string | null, rules: CampaignConfig, ships:
   const campaign = new Campaign(rules, ships, s, upgrades);
   // (In a campaign from before the larger ships were stronger, a full ship stays full, and half a crew half of one.)
   if (!s.sized) {
-    const more = (id: string, crew: number) => { const size = sizeOf(rules, id); return size === 'small' ? crew : Math.ceil(crew * (rules.sizes[size].multiply.crew ?? 1)) + 1; }; // (1 over, as rounding may have cost one: what is too much goes below)
-    for (const ship of campaign.allShips) ship.crew = more(ship.id, ship.crew);
-    for (const q of questsOf(campaign)) if (q.ship && q.crew !== undefined) q.crew = Math.min(more(q.ship, q.crew), campaign.builtOf(q.ship).crew);
+    const { middle, great } = rules.sizes, as = new Campaign({ ...rules, sizes: { middle: { ...middle, multiply: {} }, great: { ...great, multiply: {} } } }, ships, s, upgrades);
+    const now = (crew: number, had: number, full: number) => (crew >= had ? full : Math.round((crew * full) / had) || crew);
+    for (const ship of campaign.allShips) ship.crew = now(ship.crew, as.builtAs(ship).crew, campaign.builtAs(ship).crew);
+    for (const q of questsOf(campaign)) if (q.ship && q.crew !== undefined) q.crew = now(q.crew, as.builtOf(q.ship).crew, campaign.builtOf(q.ship).crew);
     s.sized = true;
   }
   // (A ship may have room for fewer than it had, after a tweak or in a newer release.)

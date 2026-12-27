@@ -13,7 +13,7 @@ import { readJson, wellEquipped } from './helpers.ts';
 import { upgraded } from '../src/gauntlet.ts';
 import type { CampaignConfig, CampaignFaction } from '../src/types.ts';
 
-const { ships, campaign: shipped } = await loadConfig(readJson);
+const { ships, campaign: shipped, gauntlet: { upgrades } } = await loadConfig(readJson);
 const { trust, steps, reach, apart, list } = shipped.factions;
 const ship = (id: string) => ships.find((s) => s.id === id);
 const say = (came: unknown) => outcomeText(came as Outcome, ship, shipped.quests.list);
@@ -385,9 +385,16 @@ test('a borrowed ship of a quest in such a campaign still has a full crew', () =
 });
 
 test('crews are made larger only once', () => {
-  const c = galaxy();
-  c.state.fleet = [{ id: 'hive_kraken', crew: 10 }];
-  assert.equal(kept(kept(c)!)!.state.fleet[0].crew, 10);
+  const c = before(0.5), crews = c.state.fleet.map((s) => s.crew);
+  assert.deepEqual(kept(c)!.state.fleet.map((s) => s.crew), crews);
+});
+
+test('larger ships whose blueprints were improved for more crew still have a full one too', () => {
+  const large = ships.filter((s) => sizeOf(shipped, s.id) !== 'small'), sizes = { middle: { ...shipped.sizes.middle, multiply: {} }, great: { ...shipped.sizes.great, multiply: {} } };
+  const { sized: _, ...old } = Campaign.start(shipped, ships, 3, upgrades).state, improvedAll = { ...old, improved: Object.fromEntries(large.map((s) => [s.id, ['armor', 'bunks', 'bunks']])) };
+  const then = new Campaign({ ...shipped, sizes }, ships, improvedAll, upgrades), fleet = large.map((s) => ({ id: s.id, crew: then.builtOf(s.id).crew }));
+  const c = parseCampaign(JSON.stringify({ ...improvedAll, fleet }), shipped, ships, upgrades)!;
+  assert.deepEqual(c.state.fleet.filter((s) => c.shortOf(s)), []);
 });
 
 // ---------------------------------------------------------------- in the real game
