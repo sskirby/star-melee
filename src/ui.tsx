@@ -692,7 +692,7 @@ function Online({ g }: GameProps) {
       <label className="flex shrink-0 items-center gap-2">Your name <PlayerNameBox g={g} id="lobby-name" className="w-[190px]" placeholder="Optional" /></label>
       {u.code
         ? (
-          <div className="flex flex-col items-center gap-1.5">
+          <div className="flex flex-col items-center gap-1.5 phone:gap-0.5">
             <Sub>Your room code</Sub>
             <div id="room-code" className="text-5xl font-black tracking-[12px] text-gold select-all phone:text-4xl phone:leading-none [text-shadow:0_0_16px_#ff9a3a]">{u.code}</div>
             <Sub>Send your friend the code, or this link:</Sub>

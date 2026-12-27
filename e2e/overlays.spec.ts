@@ -398,7 +398,7 @@ test.describe('on the smallest phone that we support', () => {
           const k = window.kirbyMelee, link = { send() {}, close() {} } as unknown as NetLink;
           k.connectOnline(link, 0, 'ABCDE');
           Object.defineProperty(k.online, 'watcherCount', { value: watchers });
-          k.lobby.reopen(link, 'ABCDE', 'The other player left.', 'back');
+          k.lobby.reopen(link, 'ABCDE', 'Sam lost the connection and did not come back.', 'back');
           k.setOverlay('online');
         }, watchers);
         await expect(page.locator('#online-status')).toContainText('Your room is still open');
