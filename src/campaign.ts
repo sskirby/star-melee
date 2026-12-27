@@ -20,7 +20,7 @@ import { lookOf, type WardPlan } from './sim/ward.ts';
 import type { HoldOut } from './sim/hold-out.ts';
 import { clamp, makeRng, shuffled, type Rng } from './util.ts';
 import { advance, arrive, both, type Call, callFits, cardOf, drawQuest, fail, guardsNow, handsFull, hasFoes, hasOdd, mayFight, nextRound, nextTurn, nothing, oddityOf, type QuestNews, questsFit, questsHere, questsOf, type QuestState, roundsOf, sendChasers, stepOf, stillCalled, takeOn } from './quests.ts';
-import { factionsFit, type FactionState, freed, isHome, localShips, lostHome, settleFactions, type TrustNews, wonAt } from './factions.ts';
+import { factionsFit, type FactionState, freed, isHome, localShips, lostHome, settleFactions, sized, sizeOf, type TrustNews, wonAt } from './factions.ts';
 import { openStalls, stallsFit, type Stalls } from './market.ts';
 import { isTrial, settleTrial } from './vault.ts';
 import { FIRST_START, startOf } from './campaign-starts.ts';
@@ -112,6 +112,8 @@ export interface CampaignState {
   refits?: string[];
   /** It began with one ship in battle and without the ark's help, which are bought. A campaign from before that has been given them all (`parseCampaign`). */
   grows?: boolean;
+  /** The crews of its ships are as large as their size makes them in the campaign (`sizes`). Missing in one from before that. */
+  sized?: boolean;
   /** Two players fly the battles (left out for one, or the crew). Kept, so that a battle under way is the same after the page is loaded again. */
   pilots?: 2;
   /** Aces who got home without their ship, and wait for another. */
@@ -352,7 +354,7 @@ export class Campaign {
   /** Go on with a campaign from its state. `upgrades`: the gauntlet's, which blueprints can get. */
   constructor(rules: CampaignConfig, ships: readonly ShipConfig[], state: CampaignState, upgrades: readonly GauntletUpgrade[] = []) {
     this.rules = rules;
-    this.ships = ships;
+    this.ships = ships.map((s) => sized(rules, s));
     this.state = state;
     this.hexes = hexesOf(rules.map);
     this.improvements = improvementsOf(rules, upgrades, ships);
@@ -377,7 +379,7 @@ export class Campaign {
     const wreck = !!last && putWreck(last, rules, places, ark, flagship, (kind, near) => guardsFor(kind, near, rules, ships, makeRng(seed + WRECK_SEED)));
     const campaign = new Campaign(rules, ships, {
       version: 1, seed: seed >>> 0, width, turn: 1, metal: from.metal, crew: from.crew, alarm: from.alarm ?? 0,
-      ark, from: ark, moved: 0, acted: false, grows: true,
+      ark, from: ark, moved: 0, acted: false, grows: true, sized: true,
       fleet: fleet.map(({ id, crew }) => ({ id, crew })), blueprints: [...new Set(fleet.map((s) => s.id))],
       seen: [], noticed: [], places, flagship,
       escorts: drawGuards(rules.flagship.escorts, rng(), rules, ships, rng), battle: null, battles: 0, over: null,
@@ -387,6 +389,7 @@ export class Campaign {
       ...(refits.length ? { refits: refits.map((r) => r.id) } : {}),
       ...(factions.length ? { factions } : {}),
     }, upgrades);
+    for (const ship of campaign.state.fleet) ship.crew = campaign.builtAs(ship).crew; // (which its size may have made more)
     if (from.ace) {
       const [first] = campaign.state.fleet;
       first.wins = first.winsElsewhere = campaign.winsForAce;
@@ -1237,10 +1240,11 @@ export class Campaign {
   /** The ships that start in the next battle. */
   get wing(): ShipConfig[] { return this.state.fleet.slice(0, this.launches).map((s) => this.builtAs(s)); }
 
-  /** What building a ship takes: metal for its balance score, and a full crew, or as much of it as there is (`crewFor`). */
+  /** What building a ship takes: metal for its balance score and its size, and a full crew, or as much of it as there is (`crewFor`). */
   costOf(id: string): Required<CampaignGoods> {
-    const { score, crew } = this.builtOf(id), takes = this.improvementsOf(id).flatMap(({ build }) => build ?? []);
-    return { metal: Math.ceil(takes.reduce((n, by) => n * by.metal, score)), crew: takes.length ? Math.ceil(takes.reduce((n, by) => n * by.crew, crew)) : crew };
+    const { score, crew } = this.builtOf(id), takes = this.improvementsOf(id).flatMap(({ build }) => build ?? []), size = sizeOf(this.rules, id);
+    const metal = takes.reduce((n, by) => n * by.metal, size === 'small' ? score : score * this.rules.sizes[size].metal);
+    return { metal: Math.ceil(+metal.toFixed(6)) /* (50 * 1.1 is a little over 55) */, crew: takes.length ? Math.ceil(takes.reduce((n, by) => n * by.crew, crew)) : crew };
   }
 
   canBuild(id: string): boolean {
@@ -1685,6 +1689,14 @@ export function parseCampaign(text: string | null, rules: CampaignConfig, ships:
   const here = s.places.find((p) => sameHex(p, s.ark));
   if (here) here.visited = true;
   const campaign = new Campaign(rules, ships, s, upgrades);
+  // (In a campaign from before the larger ships were stronger, a full ship stays full, and half a crew half of one.)
+  if (!s.sized) {
+    const { middle, great } = rules.sizes, as = new Campaign({ ...rules, sizes: { middle: { ...middle, multiply: {} }, great: { ...great, multiply: {} } } }, ships, s, upgrades);
+    const now = (crew: number, had: number, full: number) => (crew >= had ? full : Math.round((crew * full) / had) || crew);
+    for (const ship of campaign.allShips) ship.crew = now(ship.crew, as.builtAs(ship).crew, campaign.builtAs(ship).crew);
+    for (const q of questsOf(campaign)) if (q.ship && q.crew !== undefined) q.crew = now(q.crew, as.builtOf(q.ship).crew, campaign.builtOf(q.ship).crew);
+    s.sized = true;
+  }
   // (A ship may have room for fewer than it had, after a tweak or in a newer release.)
   for (const ship of campaign.allShips) ship.crew = Math.min(ship.crew, campaign.builtAs(ship).crew);
   // (A campaign from before launch bays and the ark's help were bought has them all.)
@@ -1718,7 +1730,7 @@ function fits(s: CampaignState, rules: CampaignConfig, ships: readonly ShipConfi
     ? fleet && s.places.some((p) => p.goal && sameHex(p, cause.caughtBy) && kind(p)?.moves && fightOf(p) >= 0)
     : !!here && !here.held && here.guards[cause.option]?.length > 0 && (fleet || (here.guards[cause.option].length === 1 && isTrial(kind(here)!, cause.option))));
   return s.version === 1 && s.width === width && [s.seed, s.turn, s.moved, s.battles].every(count) && [s.metal, s.crew, s.alarm].every(amount)
-    && typeof s.acted === 'boolean' && [undefined, true].includes(s.busy) && [undefined, true].includes(s.grows) && [undefined, 2].includes(s.pilots) && ['string', 'undefined'].includes(typeof s.start) && (s.questsDone === undefined || count(s.questsDone)) && partIds(s.given ?? []) && [undefined, true].includes(s.tweaked) && (s.waiting ?? []).every((f) => !!f.name && aceFits(f)) && [undefined, true].includes(s.odd) && [s.ark, s.from, s.flagship].every(onMap)
+    && typeof s.acted === 'boolean' && [undefined, true].includes(s.busy) && [undefined, true].includes(s.grows) && [undefined, true].includes(s.sized) && [undefined, 2].includes(s.pilots) && ['string', 'undefined'].includes(typeof s.start) && (s.questsDone === undefined || count(s.questsDone)) && partIds(s.given ?? []) && [undefined, true].includes(s.tweaked) && (s.waiting ?? []).every((f) => !!f.name && aceFits(f)) && [undefined, true].includes(s.odd) && [s.ark, s.from, s.flagship].every(onMap)
     && shipIds(s.fleet.map((f) => f.id)) && s.fleet.every((f) => Number.isFinite(f.crew) && f.crew > 0)
     && [...s.fleet, ...quests.flatMap((q) => q.lent ?? q.entered ?? [])].every(aceFits) && partIds([...s.refits ?? [], ...s.plans ?? []])
     && (s.fallen === undefined || (typeof s.fallen.name === 'string' && ['string', 'undefined'].includes(typeof s.fallen.perk) && (s.fallen.wins === undefined || count(s.fallen.wins)))) && (s.lastArk === undefined || lastArkFits(s.lastArk))

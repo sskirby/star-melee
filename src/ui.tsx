@@ -34,6 +34,7 @@ import { rematchCrowdNote, ShipsLeft, sidesOfHud } from './melee-ui.tsx';
 import { HAZARDS_HELP, HowToPlay } from './how-to-play.tsx';
 import { nameBoxInUse, PlayerNameBox } from './player-name-box.tsx';
 import { RotateNote, TouchControls } from './touch-ui.tsx';
+import { shipCard } from './campaign-words.ts';
 import { pickedCardRoom, pickedCardSide, pickedCardTop, placeShipTip, placeTipLeft, ROOM_FOR_CARDS } from './ui-layout.ts';
 import { canGoFullScreen, goFullScreen, homeScreenSteps } from './screen.ts';
 import { KeysPage } from './keys-ui.tsx';
@@ -1069,13 +1070,9 @@ function ShipCards({ g }: GameProps) {
     if (card.scrollHeight > card.clientHeight) card.dataset.brief = '';
     put(placeTipLeft(boxes()));
   }, [hover]);
-  // (Of the ark's own ships: as it builds them.)
-  const ark = hover?.el.dataset.tipOwn !== undefined ? g.campaign.run ?? g.campaign.kept : null;
-  const own = ark?.state.fleet[Number(hover?.el.dataset.tipOwn || NaN)], perks = own && own.id === hover?.id ? ark!.perksOf(own) : [];
-  const s = hover && (g.shipById(hover.id) && (own?.id === hover.id ? ark?.builtAs(own) : ark?.builtOf(hover.id)) || g.shipById(hover.id));
-  const top = !ark || !s ? [] : [own?.id === s.id && own.name && g.shipById(s.id)!.name, ...perks.map((one) => one.name), ...ark.improvementsOf(s.id).map((one) => one.name)].filter(Boolean);
+  const { ship: s = null, top = [] } = hover ? shipCard(g, hover.id, hover.el.dataset.tipOwn) ?? {} : {};
   if (picking) return sheets.map(({ i, s }) => s && <PickedSheet key={i} g={g} i={i} s={s} hovered={i === hovered} />);
-  if (!s) return null;
+  if (!s || !hover) return null;
   return (
     <SheetBox id="ship-tip" ref={tip}
          className={cx('fixed z-20 max-h-[calc(100dvh-24px)] w-[300px] overflow-y-auto',
