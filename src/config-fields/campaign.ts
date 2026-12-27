@@ -36,7 +36,7 @@ export const CAMPAIGN_DOCS: FileDocs = {
     'starts[].ace': 'The first of these ships has an ace pilot, who has a perk to choose. Not so if left out.',
     'starts[].refits': 'What the ark has from the start that makes it better: the `id` of each (refits[]), rare ones too.',
     'starts[].alarm': 'How high the alarm is at the start. 0 if left out.',
-    'starts[].patron': 'The faction (`id` of one of factions.list) that is behind the ark. It is always in the galaxy, its homeworld is on the map from the first turn, and its first step of trust is done, without a ship to choose. The others take more trust for each step (factions.wary). Nobody if left out.',
+    'starts[].patron': 'The faction (`id` of one of factions.list) that is behind the ark. It is always in the galaxy, its homeworld is on the map from the first turn, and its first step of trust is done, without a ship to choose. The others take more trust for each step (factions.wary). Nobody if left out. Without this faction, or without homeworlds, the start is left out.',
     'starts[].unlock': 'What the player has to do first. Open to everybody if left out.',
     'starts[].unlock.by': 'What is counted: launch "bays", "parts" of the ark that it didn\'t set off with, "wins" of one ship, "aces" at the same time, "quests" that were finished, or "worlds" of the Dominion that are free, or steps of "trust" of the start\'s own `patron`, each in one campaign, won or lost. Or "starts": from how many different ones a campaign was won.',
     'starts[].unlock.count': 'How many it takes.',

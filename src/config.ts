@@ -269,7 +269,7 @@ function contradictions({ game, net, teams, gauntlet, campaign, ships }: Config)
     if (startIds.indexOf(id) <= i) say('id', `is "${id}", which another start has, so this one is left out`);
     has.forEach((part, k) => { if (!refits.includes(part)) say(`refits[${k}]`, `is "${part}", which is not the id of one of the refits`); });
     if (ace && !fleet.length) say('ace', 'needs a ship in ships');
-    if (patron !== undefined && !campaign.factions.list.some((f) => f.id === patron)) say('patron', `is "${patron}", which is not the id of one of factions.list`);
+    if (patron !== undefined && campaign.factions.list.length && !campaign.factions.list.some((f) => f.id === patron)) say('patron', `is "${patron}", which is not the id of one of factions.list, so this start is left out`);
     if (unlock?.by === 'trust' && patron === undefined) say('unlock.by', 'is "trust", which needs a patron to say whose');
   });
   const { by } = campaign.raids, raiders = campaign.places.find((p) => p.id === by);

@@ -62,7 +62,7 @@ export const factionCard = (c: Campaign, id: string): CampaignFaction => c.rules
 export const patronOf = (c: Campaign): FactionState | undefined => factionsOf(c).find((f) => f.patron);
 
 /** Give the homeworlds of a new map to factions, and their names with them. More worlds than there are factions stay as they are. The patron (id) is always there,
- *  a step up already: the small ships it shares are among those that the ark sets off with. */
+ *  a step up already: the ships that the ark sets off with are in place of the small one of that step. */
 export function settleFactions({ factions, places: kinds }: CampaignConfig, places: readonly Place[], seed: number, patron?: string): FactionState[] {
   const rng = makeRng((seed ^ FACTION_SEED) >>> 0), drawn = shuffled(factions.list.filter((f, i, all) => all.findIndex((one) => one.id === f.id) === i), rng);
   const there = [...drawn.filter((f) => f.id === patron), ...drawn.filter((f) => f.id !== patron)];
@@ -93,18 +93,23 @@ export const localShips = (c: Campaign, at: Hex): string[] => { const f = ownerO
 /** A step: which one, its size of ship, those there are, and what it takes: so much trust, and for a great ship a homeworld that is free. */
 interface Step { nth: number; size: (typeof SIZES)[number]; ships: ShipConfig[]; trust: number; home: boolean }
 
-/** The next step of a faction, past any that a tweak has left without ships. Null if there is none left. */
-export function nextStep(c: Campaign, f: FactionState): Step | null {
+/** The steps of a faction, but for any that a tweak has left without ships. */
+function stepsOf(c: Campaign, f: FactionState): Step[] {
   const more = !f.patron && patronOf(c) ? c.rules.factions.wary : 0;
-  const steps = SIZES.map((size, nth): Step => ({ nth, size, ships: shipsOf(c, f, [size]), trust: c.rules.factions.steps[size] + more, home: size === 'great' }));
-  return steps.find((step) => step.nth >= f.step && step.ships.length > 0) ?? null;
+  return SIZES.map((size, nth): Step => ({ nth, size, ships: shipsOf(c, f, [size]), trust: c.rules.factions.steps[size] + more, home: size === 'great' })).filter((step) => step.ships.length > 0);
 }
+/** The next step of a faction. Null if there is none left. */
+export const nextStep = (c: Campaign, f: FactionState): Step | null => stepsOf(c, f).find((step) => step.nth >= f.step) ?? null;
 export const hasReached = ({ trust, most = 0 }: FactionState, step: Step): boolean => Math.max(trust, most) >= step.trust;
+
+const isDue = (c: Campaign, f: FactionState, step: Step): boolean => hasReached(f, step) && (!step.home || holdsHome(c, f));
+/** How many of a faction's steps the player has come to, also if the ship of one is still to be chosen. */
+export const stepsWon = (c: Campaign, f: FactionState): number => Math.max(f.step, ...stepsOf(c, f).filter((step) => isDue(c, f, step)).map((step) => step.nth + 1));
 
 /** The choice that a faction gives now, if a step is reached. The first ship joins the fleet, and so does one of ships that the ark can all build already. */
 function pickFrom(c: Campaign, f: FactionState): ShipPick | null {
   const next = nextStep(c, f);
-  if (!next || !hasReached(f, next) || (next.home && !holdsHome(c, f))) return null;
+  if (!next || !isDue(c, f, next)) return null;
   const fresh = next.ships.filter((s) => !c.state.blueprints.includes(s.id));
   return { faction: factionCard(c, f.id), ships: fresh.length ? fresh : next.ships, joins: !f.step || !fresh.length };
 }

@@ -44,7 +44,7 @@ export const partText = (c: Campaign, one: CampaignRefit): string =>
 export function startText(rules: CampaignConfig, ships: readonly ShipConfig[], { ships: ids, metal, crew, refits = [], ace, alarm, patron }: CampaignStart): string {
   const names = ids.flatMap((id) => ships.find((s) => s.id === id)?.name ?? []), parts = rules.refits.filter((r) => refits.includes(r.id)).map((r) => r.name.toLowerCase());
   return [names.length && `${listed(names)}.`, `${metal || 'No'} metal, ${crew} crew.`, parts.length && `The ark has: ${listed(parts)}.`, ace && 'The first ship has an ace.', alarm && `The alarm starts at ${alarm} of ${rules.alarm.max}.`,
-    rules.factions.list.some((f) => f.id === patron) && 'They trust you already. Other factions will take longer.'].filter(Boolean).join(' ');
+    patron && 'They trust you already.', patron && rules.factions.wary > 0 && 'Other factions will take longer.'].filter(Boolean).join(' ');
 }
 /** How far the player has come with what unlocks a start. Empty if that says nothing. */
 export function progressText(rules: CampaignConfig, record: StartsRecord, start: CampaignStart): string {

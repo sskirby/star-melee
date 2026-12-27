@@ -76,9 +76,10 @@ test('a patron shares its middle ship at the usual trust', () => {
 });
 
 test('the other factions take more trust for a step while there is a patron', () => {
-  const { c, other } = withBrood();
-  assert.equal(nextStep(c, other)!.trust, rules.factions.steps.small + rules.factions.wary);
-  assert.ok(rules.factions.wary > 0);
+  const { c, other } = withBrood(), { steps, wary } = rules.factions;
+  assert.ok(wary > 0);
+  const asked = [0, 1, 2].map((step) => nextStep(c, { ...other, step })!.trust);
+  assert.deepEqual(asked, [steps.small + wary, steps.middle + wary, steps.great + wary]);
 });
 
 test('without a patron every faction takes the usual trust', () => {
@@ -201,6 +202,29 @@ for (const { id, name, patron } of patronStarts) {
   test(`${name} stays locked at two steps of their trust`, () => assert.deepEqual(opened(trustedBy(patron!, 2)), []));
 }
 
+/** A campaign just won in which this faction (id) has all the trust it takes, its homeworld is free, and it has shared two ships. */
+function greatShipWaits(id: string): Campaign {
+  const c = trustedBy(id, 2), [f] = c.state.factions!;
+  f.trust = rules.factions.steps.great;
+  c.placeAt(f.home)!.held = true;
+  c.state.over = 'won';
+  return c;
+}
+for (const { id, name, patron } of patronStarts) {
+  test(`${name} is unlocked by the third step even if its ship was never chosen`, () => assert.ok(opened(greatShipWaits(patron!)).includes(id)));
+}
+
+test('the third step takes the homeworld, too, however much they trust the ark', () => {
+  const c = greatShipWaits('alliance');
+  c.placeAt(c.state.factions![0].home)!.held = false;
+  assert.ok(!opened(c).includes('with-alliance'));
+});
+
+test('the most steps of trust in one campaign are kept', () => {
+  const record = withCampaign(NO_RECORD, trustedBy('brood', 2));
+  assert.equal(withCampaign(record, trustedBy('brood', 0)).best['trust:brood'], 2);
+});
+
 test('steps of trust with two factions don\'t add up', () => {
   const record = withCampaign(NO_RECORD, trustedBy('brood', 2));
   assert.deepEqual(opened(trustedBy('courts', 2), record), []);
@@ -315,6 +339,22 @@ test('a start with a patron says what that is worth', () => {
   assert.equal(startText(rules, ships, startOf(rules, 'with-brood')), 'Mire Leech, Umbral Weaver and Hex Bloom. No metal, 60 crew. They trust you already. Other factions will take longer.');
 });
 
+test('a start with a patron doesn\'t speak of other factions if a mod makes them as quick', () => {
+  const said = startText({ ...rules, factions: { ...rules.factions, wary: 0 } }, ships, startOf(rules, 'with-brood'));
+  assert.ok(said.endsWith('They trust you already.'), said);
+});
+
+for (const [what, over] of Object.entries({
+  'without its faction': { factions: { ...rules.factions, list: rules.factions.list.filter((f) => f.id !== 'brood') } },
+  'without homeworlds': { places: rules.places.filter((p) => !p.homeworld) },
+})) {
+  test(`a start with a patron is left out ${what}`, () => {
+    const ids = startsOf({ ...rules, ...over }).map((s) => s.id);
+    assert.ok(!ids.includes('with-brood'));
+    assert.ok(ids.includes('deserters'));
+  });
+}
+
 test('a locked start with a patron says how many steps of their trust the player had', () => {
   const brood = startOf(rules, 'with-brood');
   assert.equal(progressText(rules, withCampaign(NO_RECORD, trustedBy('brood', 2)), brood), '2 of 3');
@@ -388,6 +428,10 @@ for (const s of rules.starts) {
     p.assertSays(`start-${s.id}`, s.name, 'Unlocked.', s.unlock!.text);
   });
 }
+
+test('the starts with a patron are under a heading of their own', async () => {
+  (await menu()).assertSays('campaign-panel', 'One small ship', 'With a faction behind you', 'The Old Alliance');
+});
 
 test('the menu offers the first start until the player picks another', async () => {
   (await menu()).assertSays('campaign-start', 'Refugees');

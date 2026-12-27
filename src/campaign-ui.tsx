@@ -56,7 +56,12 @@ const GiveUp = ({ g }: GameProps) => <div><HoldButton g={g} action="newCampaign"
 
 /** The ways to set off, to pick one of. Those that are locked show only the outlines of their ships, and what to do to unlock them. */
 function Starts({ g }: GameProps) {
-  const { campaign: { from, record }, config: { campaign: rules, ships } } = g, all = startsOf(rules), backed = all.filter((s) => s.patron);
+  const { campaign: { from, record }, config: { campaign: rules, ships } } = g, all = startsOf(rules), backed = all.filter((s) => s.patron), shown = useRef(from.id);
+  // What is said about the one just picked may be longer, and would then cover the bottom of its card.
+  useEffect(() => {
+    if (shown.current !== from.id) document.getElementById(`start-${from.id}`)?.scrollIntoView({ block: 'nearest' });
+    shown.current = from.id;
+  }, [from.id]);
   return (<>
     <p className="m-0 phone:text-xs">Every campaign has a new map, takes an hour or so, and is saved after every step. {all.some((s) => !isOpen(record, s)) && 'What you do in it unlocks other ways to set off.'}</p>
     <ul id="campaign-starts" aria-label="How to set off" className="m-0 grid list-none grid-cols-4 gap-2 p-0 narrow:grid-cols-2 phone:gap-1.5">{all.filter((s) => !s.patron).map((s) => <StartCard key={s.id} g={g} s={s} />)}</ul>
@@ -91,7 +96,7 @@ function StartCard({ g, s }: GameProps & { s: CampaignStart }) {
 function CampaignPanel({ g }: GameProps) {
   const c = g.campaign.kept, on = c && !c.state.over;
   return (
-    <Panel color="var(--color-gold)" id="campaign-panel" className={cx('flex max-h-full max-w-[96vw] flex-col gap-3 self-start overflow-y-auto px-4 py-3.5 phone:mx-auto phone:gap-1.5 phone:px-3 phone:py-2', on || g.campaign.unfit ? 'w-[640px]' : 'w-[860px] scroll-pb-36 phone:scroll-pb-24')}>
+    <Panel color="var(--color-gold)" id="campaign-panel" className={cx('flex max-h-full max-w-[96vw] flex-col gap-3 self-start overflow-y-auto px-4 py-3.5 phone:mx-auto phone:gap-1.5 phone:px-3 phone:py-2', on || g.campaign.unfit ? 'w-[640px]' : 'w-[860px] scroll-pb-40 phone:scroll-pb-30')}>
       <h2 className="m-0 text-lg text-gold phone:text-md">{on || g.campaign.unfit ? 'Your campaign' : 'A new campaign'}</h2>
       {on ? (
         <>
