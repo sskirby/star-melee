@@ -63,24 +63,11 @@ test.describe('on a small phone', () => {
       const { row, col } = await start();
       await page.mouse.click(at.x, at.y);
       await expect(page.locator('#campaign')).toBeVisible();
+      await page.evaluate((to) => window.kirbyMelee.campaign.pointAt(to), { row, col: col + 1 }); // (picked by its keys, say)
       await later(page, 1000);
       await page.mouse.down({ clickCount: 2 });
       await page.mouse.up({ clickCount: 2 });
       expect(await page.evaluate(() => window.kirbyMelee.campaign.run!.state.ark)).toMatchObject({ row, col });
-    });
-
-    await test.step('Continue beside a finger that rests on the screen, where the page makes the clicks itself', async () => {
-      await start();
-      await page.evaluate(({ x, y }) => {
-        const touch = (identifier: number, target: Element) => new Touch({ identifier, target, clientX: x, clientY: y });
-        for (let i = 0; i < 2; i++) {
-          const on = document.elementFromPoint(x, y)!, rests = touch(1, document.body), tap = touch(2, on);
-          on.dispatchEvent(new TouchEvent('touchstart', { bubbles: true, cancelable: true, touches: [rests, tap], changedTouches: [tap] }));
-          on.dispatchEvent(new TouchEvent('touchend', { bubbles: true, cancelable: true, touches: [rests], changedTouches: [tap] }));
-        }
-      }, at);
-      await expect(page.locator('#campaign')).toBeVisible();
-      expect(await cursor()).toBeNull();
     });
   });
 });
@@ -109,6 +96,23 @@ test('on a computer, the second click of a double one is only for what was there
     await page.locator('#map-move').dblclick();
     expect(await page.evaluate(() => window.kirbyMelee.campaign.run!.state.ark)).toMatchObject({ row: 4, col: 8 });
     expect(await turn()).toBe(now);
+  });
+
+  await test.step('the same beside a finger that rests on the screen, where the page makes the clicks itself', async () => {
+    const run = () => page.evaluate(() => { const { ark: { col }, turn } = window.kirbyMelee.campaign.run!.state; return { col, turn }; });
+    await page.evaluate(() => { const { run } = window.kirbyMelee.campaign; run!.endTurn(); window.kirbyMelee.campaign.pointAt({ row: 4, col: 9 }); });
+    const { turn } = await run(), at = await middle(page, '#map-move');
+    await later(page, 1000);
+    await page.evaluate(({ x, y }) => {
+      const touch = (identifier: number, target: Element) => new Touch({ identifier, target, clientX: x, clientY: y });
+      for (let i = 0; i < 2; i++) {
+        const on = document.elementFromPoint(x, y)!, rests = touch(1, document.body), tap = touch(2, on);
+        on.dispatchEvent(new TouchEvent('touchstart', { bubbles: true, cancelable: true, touches: [rests, tap], changedTouches: [tap] }));
+        on.dispatchEvent(new TouchEvent('touchend', { bubbles: true, cancelable: true, touches: [rests], changedTouches: [tap] }));
+      }
+    }, at);
+    expect(await run()).toEqual({ col: 9, turn });
+    expect(await page.evaluate(({ x, y }) => document.elementFromPoint(x, y)?.closest('button')?.id, at)).toBe('map-end');
   });
 
   await test.step('an ace\'s perk, where the same one for the next ace comes up: only the first gets it', async () => {
@@ -148,7 +152,10 @@ test('on a computer, the second click of a double one is only for what was there
     await page.locator('#btn-tweaks').click();
     const file = (name: string) => page.locator('.files button', { hasText: name }), box = async (name: string) => (await file(name).boundingBox())!;
     const [first, second] = [await box('Online play'), await box('Team battles')];
+    await later(page, 1000);
     await page.mouse.click(first.x + 9, first.y + first.height - 3);
+    await expect(page.locator('.path')).toHaveText('config/net.json');
+    await later(page, 100);
     await page.mouse.click(second.x + 9, second.y + 3);
     await expect(page.locator('.path')).toHaveText('config/teams.json');
   });
