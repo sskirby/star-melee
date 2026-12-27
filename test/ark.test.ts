@@ -289,6 +289,14 @@ test('once a battle at a quest\'s hex is on, only who is in it is shown', () => 
   assert.deepEqual(hexInfo(c, c.state.ark, (id) => shipById(ships, id)).ships.map((s) => s.id), Array(3).fill('iron_swarm'));
 });
 
+test('nothing is said of the guards of a place while a battle with nobody in it is on there', () => {
+  const c = begun(1);
+  c.state.quests = [{ id: 'cold-start', ship: 'mire_leech', step: 1, at: { ...c.state.ark }, until: 9, guards: [] }];
+  assert.equal(saysAtOnce(c), 'One of three fights at a time, against one of yours');
+  c.state.battle = { quest: 'cold-start' };
+  assert.equal(saysAtOnce(c), '');
+});
+
 test('a borrowed ship counts for a player who has none', () => {
   const c = begun(1);
   Object.assign(c.state, { places: [], fleet: [], quests: [{ id: 'borrowed-wings', ship: 'mire_leech', step: 0, at: { ...c.state.ark }, until: 9, guards: PAIR }] });

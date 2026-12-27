@@ -250,7 +250,7 @@ function battleShips(c: Campaign, shipById: (id: string) => ShipConfig | undefin
   const { battle } = c;
   if (!battle || c.state.battle === 'flagship') return undefined;
   const theirs = battle.teamFleets[1], seats = battle.seats.filter((s) => !s.empty), fly = (side: number) => seats.filter((s) => s.side === side).length;
-  return { ships: theirs.flatMap((s) => shipById(s.id) ?? []), ...atOnce(c, c.state.ark, theirs.length, fly(1), fly(0)) };
+  return { ships: theirs.flatMap((s) => shipById(s.id) ?? []), atOnce: undefined, ...atOnce(c, c.state.ark, theirs.length, fly(1), fly(0)) };
 }
 
 /** What the player knows of a hex. If a battle is on there, its odd rule comes first. */
