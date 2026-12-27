@@ -1,7 +1,7 @@
 // The Play online dialog where it needs a browser: typing and focus, reloading the page, layout, and what reaches
 // Sentry and GoatCounter. What it says and does at every step is in test/online-dialog.test.ts.
 // PeerJS is replaced by a stand-in the test drives, so no matchmaking server is needed.
-import { test, expect, hold, openGame, noPixels, TWEAKS_KEY } from './fixtures.ts';
+import { test, expect, hold, openGame, waitForGame, noPixels, TWEAKS_KEY } from './fixtures.ts';
 import type { Page } from '@playwright/test';
 import type { Peer as PeerType } from 'peerjs';
 import { PROTOCOL_VERSION } from '../src/protocol.ts';
@@ -240,14 +240,14 @@ test('only a reload opens an outdated host\'s room again: not one after Cancel, 
   expect(await kept()).toBeNull();
   await page.click('#btn-online-cancel');
   await page.reload();
-  await expect(page.locator('#btn-online')).toBeVisible();
+  await waitForGame(page); // (the menu is on the page a paint before the game can be reached)
   expect(await shown()).toEqual(['menu', 'join', undefined]);
   await ask();
   await page.goto('/?join=FRIEN&notelemetry');
   await expect.poll(shown).toEqual(['online', 'join', undefined]);
   await expect(page.locator('#join-code')).toHaveValue('FRIEN');
   await page.goto('/?notelemetry');
-  await expect(page.locator('#btn-online')).toBeVisible();
+  await waitForGame(page);
   // One who has turned to another tab by now, whose page gets no more paints, opens it all the same.
   await ask();
   await page.addInitScript((key) => {
