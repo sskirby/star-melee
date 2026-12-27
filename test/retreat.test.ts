@@ -408,7 +408,7 @@ test('the headline is about the convoy that got through, or the fleet that was l
 
   // (Rebels who joined in are no ships of the fleet.)
   const q = await flown(), [a, ...rest] = q.world.ships;
-  Object.assign(q.world.seats[0], { joins: 1 });
+  Object.assign(q.world.seats[0], { joins: true });
   q.p.game.campaign.retreat();
   wayOutOf(q.world, 0)!.t = 0;
   for (const s of rest) if (s.side === 0) { s.invuln = 0; q.world.damageShip(s, 9999); }

@@ -932,7 +932,7 @@ export class Campaign {
     if (help?.kinds!.includes('reserve')) for (const ship of teamFleets[0].slice(this.launches, this.launches + help.calls!)) seats.push({ ship, side: 0, skill: 'normal', empty: true });
     const { crew: share = 1, skill: theirSkill = 'normal' } = this.changes.find((c) => c.rebels)?.rebels ?? {};
     const [rebel, ...reserves] = rebels.map((s) => ({ ...s, aboard: Math.ceil(s.crew * share) }));
-    if (rebel) seats.push({ ship: rebel, reserves, side: 0, skill: theirSkill, joins: 1 }); // (one at a time, or they win it by themselves)
+    if (rebel) seats.push({ ship: rebel, reserves, side: 0, skill: theirSkill, joins: true }); // (one at a time, or they win it by themselves)
     return {
       seats, teamFleets, hazards: level, seed: (seed + battles * SEED_STEP) >>> 0, ...(Object.keys(setting).length ? { setting } : {}),
       ...(platforms ? { platforms: { side: 1, count: platforms, spec: this.rules.platforms } } : {}),

@@ -1565,7 +1565,7 @@ test('rebels join the last battle under a name and a colour of their own, and th
   const [first, ...others] = c.rebels, name = game.shipById(first)!.name;
   game.campaign.onMap((x) => x.attackFlagship(), false);
   game.startsIn = 0;
-  const world = game.world!, seat = world.seats.findIndex((s) => s.joins === 1);
+  const world = game.world!, seat = world.seats.findIndex((s) => s.joins);
   assert.doesNotMatch(p.text('hud'), /Rebel/);
   for (const s of world.ships) s.invuln = 99;
   p.tickUntil(() => world.ships[seat].alive, 300);
@@ -1581,6 +1581,22 @@ test('rebels join the last battle under a name and a colour of their own, and th
   assert.match(side, new RegExp(`class="[^"]*lost[^"]*"[^>]*>${name} \\((<!-- -->)?Rebel`));
   assert.match(side, new RegExp(`class="cursor-help"[^>]*>${game.shipById(others[0])!.name} \\((<!-- -->)?Rebel`), 'not one that lives');
   assert.deepEqual(c.state.rebels, others);
+});
+
+test('a rebel who never came is not in the result of the last battle', async () => {
+  const { p, c } = await campaign(), { game } = p;
+  c.state.places.push({ row: 0, col: 0, kind: c.rules.places.find((k) => k.lastBattle?.rebels)!.id, name: 'Ember', held: true, visited: true, guards: [[]] });
+  c.state.ark = { ...c.state.flagship };
+  c.state.escorts.length = 2;
+  const names = c.rebels.map((id) => game.shipById(id)!.name);
+  game.campaign.onMap((x) => x.attackFlagship(), false);
+  game.startsIn = 0;
+  const world = game.world!, seat = world.seats.findIndex((s) => s.joins);
+  for (const s of world.ships) s.invuln = 99;
+  p.tickUntil(() => world.ships[seat].alive, 300);
+  lose(p, 3, 4, 5);
+  const [side] = p.all('class="fleets').join().split('The Dominion');
+  assert.deepEqual(names.map((name) => side.includes(`${name} (`)), [true, false]);
 });
 
 test('a hex in two storms, which a tweak can lay over each other, says so once', async () => {

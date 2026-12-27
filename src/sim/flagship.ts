@@ -68,7 +68,6 @@ const has = (s: Ship, name: PartName): boolean => !s.flagship!.lost.includes(nam
 export function fitFlagship(world: World, s: Ship): void {
   const { hp, size } = s.cfg.flagship!;
   s.flagship = { phase: 1, lost: [], launch: 0, ram: 0 };
-  callFriends(world, 1);
   for (const name of PART_NAMES) {
     const { kind, r } = PARTS[name];
     world.add(world.parts, { id: world.nextId++, kind: 'part', name, side: s.side, owner: s, angle: s.angle, x: 0, y: 0, vx: 0, vy: 0, r: r * size, mass: 0, alive: true, hp: hp[kind], maxHp: hp[kind], aim: 0, rest: 1 });
@@ -110,22 +109,14 @@ function changePhase(world: World, s: Ship): void {
   if (f.phase === 1) {
     if (escortsLeft(world, s)) { s.shield = Math.max(s.shield, HELD_UP); return; }
     f.phase = 2;
-    callFriends(world, 2);
     s.shield = 0;
     burstOut(world, s);
   }
   if (f.phase === 2 && s.crew <= s.cfg.crew * rage.crewShare) {
     f.phase = 3;
-    callFriends(world, 3);
     s.shield = Math.max(s.shield, rage.shieldSeconds);
     burstOut(world, s);
   }
-}
-
-/** Those who join in with this phase (Seat.joins) are on their way: their gates open at once. */
-function callFriends(world: World, phase: number): void {
-  const { waitSeconds, openSeconds } = world.game.match.gate;
-  world.ships.forEach((s, i) => { if (s.onCall === 'waits' && world.seats[i].joins === phase) Object.assign(s, { onCall: 'called', lostFor: waitSeconds - openSeconds }); });
 }
 
 /** A ripple over the whole hull, for all to see that a new phase has begun. It does nothing. */

@@ -609,8 +609,7 @@
      }
     },
     "rebelColor": {
-     "$ref": "#/definitions/Color",
-     "minItems": 1
+     "$ref": "#/definitions/Color"
     },
     "showPlayerRings": {
      "type": "boolean"

@@ -555,7 +555,7 @@ test('while the rebel world is held two rebel ships are on the player\'s side, o
   assert.deepEqual(c.rebels, rebels, 'the same ones on every turn');
   c.attackFlagship();
   const { seats } = c.battle!;
-  assert.deepEqual(seats.map((s) => [s.side, s.joins]), [[0, undefined], [0, undefined], [0, undefined], [1, undefined], [1, undefined], [1, undefined], [0, 1]]);
+  assert.deepEqual(seats.map((s) => [s.side, s.joins]), [[0, undefined], [0, undefined], [0, undefined], [1, undefined], [1, undefined], [1, undefined], [0, true]]);
   const theirs = (b: CampaignBattle) => b.seats.slice(6).flatMap((s) => [s.ship, ...s.reserves!]);
   assert.deepEqual(theirs(c.battle!).map((s) => s.id), rebels);
   for (const s of theirs(c.battle!)) assert.equal(s.aboard, Math.ceil(s.crew / 2));
@@ -578,7 +578,7 @@ test('while the rebel world is held two rebel ships are on the player\'s side, o
   again.state.fleet = [{ id: 'concord_explorer', crew: 5 }];
   Object.assign(again.state, { ark: { ...again.state.flagship }, acted: false });
   again.attackFlagship();
-  assert.deepEqual(again.battle!.seats.flatMap((s) => (s.joins ? [s.joins, s.ship.id, ...s.reserves!.map((r) => r.id)] : [])), [1, ...rebels.slice(1)]);
+  assert.deepEqual(again.battle!.seats.flatMap((s) => (s.joins ? [s.joins, s.ship.id, ...s.reserves!.map((r) => r.id)] : [])), [true, ...rebels.slice(1)]);
   for (const p of again.state.places) p.held = false;
   assert.deepEqual(again.rebels, [], 'none while the Dominion has their world');
 });
@@ -599,6 +599,7 @@ test('one rebel ship at a time fights beside the player\'s, the next comes when 
   const beatAll = () => { for (const s of w.ships) if (s.side === 1 && s !== b && s.alive) { s.shield = s.invuln = s.arriving = 0; w.damageShip(s, 999); } };
   const { waitSeconds, openSeconds } = game.match.gate;
   assert.equal(here(), null);
+  assert.deepEqual(rebelsLeft(w), c.rebels, 'who has yet to come is not lost');
   run(w, 0.2);
   assert.equal(w.gates.length, 1);
   assert.ok(w.arena.distance(w.gates[0], w.ships[0]) < 900, 'its gate is beside the player');

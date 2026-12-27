@@ -244,11 +244,11 @@ export class World {
       this.add(this.ships, s);
     });
     // (An empty seat has had none of the fleet's ships yet, whatever `nth` says: see `lastFlown`.)
-    const { waitSeconds } = game.match.gate;
+    const { waitSeconds, openSeconds } = game.match.gate;
     this.ships.forEach((s, i) => {
       if (!this.late[i]) return;
       const { arrives: at = 0, joins } = seats[i];
-      Object.assign(s, { alive: false, nth: 0, ...(at > 0 ? { onCall: 'called', lostFor: waitSeconds - at } : { onCall: joins ? 'waits' : 'free' }) });
+      Object.assign(s, { alive: false, nth: 0, ...(joins || at > 0 ? { onCall: 'called', lostFor: waitSeconds - (joins ? openSeconds : at) } : { onCall: 'free' }) });
     });
     if (opts.ward) placeWard(this, opts.ward); // (before the camera and the rocks, which look where it is)
     this.camera = game.render.camera;

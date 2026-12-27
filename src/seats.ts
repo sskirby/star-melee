@@ -28,9 +28,9 @@ export interface Seat {
   arrives?: number;
   /**
    * Its player brings ships of their own (and `reserves`) to a team that shares its ships. The first comes through a gate beside
-   * their side's first ship when the enemy's flagship gets to this phase (src/sim/flagship.ts), and each other one when the last is lost. Missing for all others.
+   * their side's first ship, which opens as the fight starts, and each other one when the last is lost.
    */
-  joins?: number;
+  joins?: boolean;
   /** There is no ship here yet: one comes in when it is called (src/ark-help.ts). For a team that shares its ships. */
   empty?: boolean;
 }

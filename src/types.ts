@@ -443,7 +443,6 @@ export interface GameConfig {
       /** @minItems 3 */
       orange: Color[];
     };
-    /** @minItems 1 */
     rebelColor: Color;
     showPlayerRings: boolean;
     /** Seconds the player ring takes to close in onto each ship that a person flies at the start of a duel; 0 turns it off. */
