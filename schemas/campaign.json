@@ -526,6 +526,9 @@
       "^_": {}
      }
     },
+    "wary": {
+     "$ref": "#/definitions/Count"
+    },
     "list": {
      "type": "array",
      "items": {
@@ -538,6 +541,7 @@
     "apart",
     "steps",
     "trust",
+    "wary",
     "list"
    ],
    "additionalProperties": false,
@@ -672,6 +676,9 @@
     "alarm": {
      "$ref": "#/definitions/NonNegative"
     },
+    "patron": {
+     "type": "string"
+    },
     "unlock": {
      "type": "object",
      "properties": {
@@ -724,6 +731,7 @@
     "aces",
     "quests",
     "worlds",
+    "trust",
     "starts"
    ],
    "description": "What a player can do in a campaign to unlock a start."

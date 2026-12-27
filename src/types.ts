@@ -1168,7 +1168,7 @@ export interface CampaignRefit {
 }
 
 /** What a player can do in a campaign to unlock a start. */
-export type CampaignFeat = 'bays' | 'parts' | 'wins' | 'aces' | 'quests' | 'worlds' | 'starts';
+export type CampaignFeat = 'bays' | 'parts' | 'wins' | 'aces' | 'quests' | 'worlds' | 'trust' | 'starts';
 
 /** A way to set off on a campaign. */
 export interface CampaignStart {
@@ -1182,6 +1182,7 @@ export interface CampaignStart {
   ace?: boolean;
   refits?: string[];
   alarm?: NonNegative;
+  patron?: string;
   unlock?: {
     by: CampaignFeat;
     /** @asType integer @minimum 1 */
@@ -1283,6 +1284,7 @@ export interface CampaignConfig {
     apart: Count;
     steps: { small: Positive; middle: Positive; great: Positive };
     trust: { battle: Count; quest: Count; home: Count; homeLost: Count };
+    wary: Count;
     list: CampaignFaction[];
   };
   flagship: {

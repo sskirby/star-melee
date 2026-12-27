@@ -42,6 +42,8 @@ export interface FactionState {
   step: number;
   /** The ark has freed its homeworld, even if it was lost since. */
   freed?: true;
+  /** The ark set off with it behind it (`patron` of a start): the others are slower to trust it. */
+  patron?: true;
 }
 
 /** Trust of a faction (its name) that was won or lost: how much, and how much there is now. */
@@ -56,12 +58,17 @@ const FACTION_SEED = 0xfac;
 export const factionsOf = (c: Campaign): readonly FactionState[] => c.state.factions ?? [];
 export const factionCard = (c: Campaign, id: string): CampaignFaction => c.rules.factions.list.find((f) => f.id === id)!;
 
-/** Give the homeworlds of a new map to factions, and their names with them. More worlds than there are factions stay as they are. */
-export function settleFactions({ factions, places: kinds }: CampaignConfig, places: readonly Place[], seed: number): FactionState[] {
-  const rng = makeRng((seed ^ FACTION_SEED) >>> 0), there = shuffled(factions.list.filter((f, i, all) => all.findIndex((one) => one.id === f.id) === i), rng);
+/** The faction that the ark set off with. */
+export const patronOf = (c: Campaign): FactionState | undefined => factionsOf(c).find((f) => f.patron);
+
+/** Give the homeworlds of a new map to factions, and their names with them. More worlds than there are factions stay as they are. The patron (id) is always there,
+ *  a step up already: the ships that the ark sets off with are in place of the small one of that step. */
+export function settleFactions({ factions, places: kinds }: CampaignConfig, places: readonly Place[], seed: number, patron?: string): FactionState[] {
+  const rng = makeRng((seed ^ FACTION_SEED) >>> 0), drawn = shuffled(factions.list.filter((f, i, all) => all.findIndex((one) => one.id === f.id) === i), rng);
+  const there = [...drawn.filter((f) => f.id === patron), ...drawn.filter((f) => f.id !== patron)];
   return places.filter((p) => kinds.find((k) => k.id === p.kind)!.homeworld).slice(0, there.length).map((p, i) => {
     p.name = there[i].homes[Math.floor(rng() * there[i].homes.length)];
-    return { id: there[i].id, home: { row: p.row, col: p.col }, trust: 0, step: 0 };
+    return { id: there[i].id, home: { row: p.row, col: p.col }, ...(there[i].id === patron ? { trust: factions.steps.small, step: 1, patron: true } : { trust: 0, step: 0 }) };
   });
 }
 
@@ -86,17 +93,26 @@ export const localShips = (c: Campaign, at: Hex): string[] => { const f = ownerO
 /** A step: which one, its size of ship, those there are, and what it takes: so much trust, and for a great ship a homeworld that is free. */
 interface Step { nth: number; size: (typeof SIZES)[number]; ships: ShipConfig[]; trust: number; home: boolean }
 
-/** The next step of a faction, past any that a tweak has left without ships. Null if there is none left. */
-export function nextStep(c: Campaign, f: FactionState): Step | null {
-  const steps = SIZES.map((size, nth): Step => ({ nth, size, ships: shipsOf(c, f, [size]), trust: c.rules.factions.steps[size], home: size === 'great' }));
-  return steps.find((step) => step.nth >= f.step && step.ships.length > 0) ?? null;
+/** The steps of a faction, but for any that a tweak has left without ships. */
+function stepsOf(c: Campaign, f: FactionState): Step[] {
+  const more = !f.patron && patronOf(c) ? c.rules.factions.wary : 0;
+  return SIZES.map((size, nth): Step => ({ nth, size, ships: shipsOf(c, f, [size]), trust: c.rules.factions.steps[size] + more, home: size === 'great' })).filter((step) => step.ships.length > 0);
 }
+/** The next step of a faction. Null if there is none left. */
+export const nextStep = (c: Campaign, f: FactionState): Step | null => stepsOf(c, f).find((step) => step.nth >= f.step) ?? null;
 export const hasReached = ({ trust, most = 0 }: FactionState, step: Step): boolean => Math.max(trust, most) >= step.trust;
+
+const isDue = (c: Campaign, f: FactionState, step: Step): boolean => hasReached(f, step) && (!step.home || holdsHome(c, f));
+/** How many of a faction's steps the player has come to, also if the ship of one is still to be chosen. */
+export function stepsWon(c: Campaign, f: FactionState): number {
+  const left = stepsOf(c, f).filter((step) => step.nth >= f.step), short = left.findIndex((step) => !isDue(c, f, step)), won = short < 0 ? left : left.slice(0, short);
+  return won.length ? won[won.length - 1].nth + 1 : f.step;
+}
 
 /** The choice that a faction gives now, if a step is reached. The first ship joins the fleet, and so does one of ships that the ark can all build already. */
 function pickFrom(c: Campaign, f: FactionState): ShipPick | null {
   const next = nextStep(c, f);
-  if (!next || !hasReached(f, next) || (next.home && !holdsHome(c, f))) return null;
+  if (!next || !isDue(c, f, next)) return null;
   const fresh = next.ships.filter((s) => !c.state.blueprints.includes(s.id));
   return { faction: factionCard(c, f.id), ships: fresh.length ? fresh : next.ships, joins: !f.step || !fresh.length };
 }
@@ -160,4 +176,4 @@ export const lostHome = (c: Campaign, place: Place): Outcome | null => (isHome(c
 
 /** Are these factions that a campaign with these rules could have? May throw if they are nothing like factions. */
 export const factionsFit = (all: readonly FactionState[], { factions: { list } }: CampaignConfig, { count, onMap }: { count: (n: unknown) => boolean; onMap: (h: Hex) => boolean }): boolean =>
-  new Set(all.map((f) => f.id)).size === all.length && all.every((f) => list.some((one) => one.id === f.id) && onMap(f.home) && Number.isFinite(f.trust) && f.trust >= 0 && (f.most === undefined || (Number.isFinite(f.most) && f.most >= 0)) && count(f.step) && f.step <= SIZES.length && [undefined, true].includes(f.freed));
+  new Set(all.map((f) => f.id)).size === all.length && all.every((f) => list.some((one) => one.id === f.id) && onMap(f.home) && Number.isFinite(f.trust) && f.trust >= 0 && (f.most === undefined || (Number.isFinite(f.most) && f.most >= 0)) && count(f.step) && f.step <= SIZES.length && [undefined, true].includes(f.freed) && [undefined, true].includes(f.patron)) && all.filter((f) => f.patron).length < 2;
