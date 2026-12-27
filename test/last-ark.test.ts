@@ -7,6 +7,7 @@ import { actionsAt, hexInfo, outcomeText } from '../src/campaign-words.ts';
 import { loadConfig } from '../src/config.ts';
 import { type LastArk, leftBy } from '../src/last-ark.ts';
 import { hexDistance } from '../src/hex.ts';
+import type { QuestState } from '../src/quests.ts';
 import type { CampaignConfig } from '../src/types.ts';
 import { readJson } from './helpers.ts';
 
@@ -55,6 +56,11 @@ test('an ace who waited for a ship is left with their name and first perk only',
 test('of two aces, the one with more wins is left', () => {
   assert.equal(leaves({ fallen: { name: 'Plan B', wins: 4 }, waiting: [{ name: 'Last Word', wins: 6 }] })!.ace!.name, 'Last Word');
   assert.equal(leaves({ fallen: { name: 'Plan B', wins: 6 }, waiting: [{ name: 'Last Word', wins: 4 }] })!.ace!.name, 'Plan B');
+});
+
+test('an ace whose ship was lent for a quest as the ark was lost is left', () => {
+  const lent = { id: 'chrome_raider', crew: 5, ...PENNY, wins: 4 };
+  assert.deepEqual(leaves({ quests: [{ id: 'borrowed-wings', step: 1, left: 1, at: { row: 0, col: 0 }, lent } as unknown as QuestState] })!.ace, PENNY);
 });
 
 test('a lost ark that never had an ace leaves none', () => {
@@ -167,7 +173,7 @@ test('a wreck that names what a tweak took away since doesn\'t spoil the campaig
 test('junk in place of what is in the wreck is no campaign', () => {
   const { state } = begin(RICH);
   assert.equal(parseCampaign(JSON.stringify({ ...state, lastArk: { blueprints: [3], refits: [] } }), rules, ships, upgrades), null);
-  assert.equal(parseCampaign(JSON.stringify({ ...state, fallen: { name: 3 } }), rules, ships, upgrades), null);
+  for (const fallen of [{ name: 3 }, { name: 'Plan B', perk: 5 }]) assert.equal(parseCampaign(JSON.stringify({ ...state, fallen }), rules, ships, upgrades), null);
 });
 
 test('a campaign with a wreck is the same after it was kept', () => {

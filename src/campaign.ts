@@ -1721,7 +1721,7 @@ function fits(s: CampaignState, rules: CampaignConfig, ships: readonly ShipConfi
     && typeof s.acted === 'boolean' && [undefined, true].includes(s.busy) && [undefined, true].includes(s.grows) && [undefined, 2].includes(s.pilots) && ['string', 'undefined'].includes(typeof s.start) && (s.questsDone === undefined || count(s.questsDone)) && partIds(s.given ?? []) && [undefined, true].includes(s.tweaked) && (s.waiting ?? []).every((f) => !!f.name && aceFits(f)) && [undefined, true].includes(s.odd) && [s.ark, s.from, s.flagship].every(onMap)
     && shipIds(s.fleet.map((f) => f.id)) && s.fleet.every((f) => Number.isFinite(f.crew) && f.crew > 0)
     && [...s.fleet, ...quests.flatMap((q) => q.lent ?? q.entered ?? [])].every(aceFits) && partIds([...s.refits ?? [], ...s.plans ?? []])
-    && (s.fallen === undefined || (typeof s.fallen.name === 'string' && (s.fallen.wins === undefined || count(s.fallen.wins)))) && (s.lastArk === undefined || lastArkFits(s.lastArk))
+    && (s.fallen === undefined || (typeof s.fallen.name === 'string' && ['string', 'undefined'].includes(typeof s.fallen.perk) && (s.fallen.wins === undefined || count(s.fallen.wins)))) && (s.lastArk === undefined || lastArkFits(s.lastArk))
     && shipIds(s.blueprints) && shipIds(s.escorts) && shipIds(s.rebels ?? [])
     && shipIds(Object.keys(s.scans ?? {})) && Object.values(s.scans ?? {}).every(count)
     && shipIds(Object.keys(s.improved ?? {})) && Object.values(s.improved ?? {}).every(known) && (s.offers ?? []).every((ids) => ids.length > 0 && known(ids))

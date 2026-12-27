@@ -33,13 +33,15 @@ export function wreckOf({ places }: CampaignConfig): CampaignPlace | undefined {
 export const betterAce = (a: Pilot | undefined, b: Pilot): Pilot => (a && (a.wins ?? 0) >= (b.wins ?? 0) ? a : b);
 
 /** What a campaign with this state leaves for the next one to find. Nothing, unless it was lost. (These rules may have come after it: whatever they don't have any more is left out.) */
-export function leftBy({ over, fallen, waiting = [], blueprints, refits = [] }: CampaignState, rules: CampaignConfig, ships: readonly ShipConfig[]): LastArk | undefined {
+export function leftBy({ over, fallen, waiting, quests, blueprints, refits }: CampaignState, rules: CampaignConfig, ships: readonly ShipConfig[]): LastArk | undefined {
   if (over !== 'lost' || !wreckOf(rules)) return undefined;
-  const best = [...fallen ? [fallen] : [], ...waiting].reduce<Pilot | undefined>(betterAce, undefined);
+  // (Also one whose ship is away for a quest: they never heard that the ark was gone.)
+  const aces = [...fallen ? [fallen] : [], ...waiting ?? [], ...(quests ?? []).flatMap((q) => q.lent ?? q.entered ?? []).filter((s) => s.name)];
+  const best = aces.reduce<Pilot | undefined>(betterAce, undefined);
   return {
     ...(best ? { ace: { name: best.name, ...(best.perk ? { perk: best.perk } : {}) } } : {}),
     blueprints: ships.filter((s) => blueprints.includes(s.id)).sort((a, b) => b.score - a.score).map((s) => s.id),
-    refits: rules.refits.filter((r) => r.rare && refits.includes(r.id)).sort((a, b) => b.metal - a.metal).map((r) => r.id),
+    refits: rules.refits.filter((r) => r.rare && refits?.includes(r.id)).sort((a, b) => b.metal - a.metal).map((r) => r.id),
   };
 }
 
