@@ -336,6 +336,8 @@ test('campaign settings that can not go together are pointed out, but can be pla
   await said({ places: oneGate }, 'places have 1 with `gate`, and a gate has two ends');
   const [part] = campaign.refits;
   await said({ refits: [part, part] }, `refits[1].id is the same as refits[0].id, which is then the only one of them`);
+  await said({ refits: [{ ...part, after: ['garage'] }] }, 'refits[0].after[0] is "garage", which is not the id of one of the refits');
+  await said({ enemyWing: { two: 0.9, three: 0.5 } }, 'enemyWing.two (0.9) must not be more than enemyWing.three (0.5)');
   const [own] = campaign.improvements;
   await said({ blueprints: { upgrades: ['engine', 'mass'] } });
   await said({ improvements: [{ ...own, id: 'engine' }, own, own] },

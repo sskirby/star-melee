@@ -17,7 +17,7 @@ import type { GameConfig } from '../src/types.ts';
 import { FULL_TURN, normAngle, radians } from '../src/angles.ts';
 import { byId, calm, run, weightless } from './arena.ts';
 import { openGame } from './bare-game.ts';
-import { readJson } from './helpers.ts';
+import { readJson, wellEquipped } from './helpers.ts';
 
 const { campaign, ships, game } = await loadConfig(readJson), { away, openSeconds } = campaign.retreat;
 const A = byId('iron_swarm'), B = byId('chrome_raider'), SIDES = [0, 0, 1, 1];
@@ -342,7 +342,7 @@ async function flown(crewFlies = false, tweak: object = {}) {
   const p = await openGame({ tweaks: { 'config/campaign.json': tweak } });
   p.game.setMode('campaign');
   p.game.campaign.startNew(7);
-  const c = p.game.campaign.run!, y = c.state.places.find((x) => x.kind === 'mine')!;
+  const c = wellEquipped(p.game.campaign.run!), y = c.state.places.find((x) => x.kind === 'mine')!;
   c.state.terrain = []; // (no ambush)
   c.state.ark = { row: y.row, col: y.col };
   y.guards = [[A.id, B.id]];

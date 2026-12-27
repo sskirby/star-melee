@@ -5,7 +5,7 @@ import assert from 'node:assert/strict';
 import { teamSeats, type Seat } from '../src/seats.ts';
 import { AIPilot } from '../src/ai.ts';
 import { degrees, toRadians } from '../src/angles.ts';
-import { canHelp, crewCallsFor, HELP_KINDS, nextInReserve, sendHelp } from '../src/ark-help.ts';
+import { canHelp, crewCallsFor, HELP_KINDS, nextInReserve, sendHelp, type HelpKind } from '../src/ark-help.ts';
 import { Campaign, crewLeft, flewIn } from '../src/campaign.ts';
 import { hashWorld } from '../src/netstate.ts';
 import { Recording, Replay } from '../src/replay.ts';
@@ -16,7 +16,7 @@ import { controlsFor } from '../src/key-layouts.ts';
 import { byId, calm, config, hold, run, weightless } from './arena.ts';
 import { openWell, spawnProjectile } from '../src/sim/projectiles.ts';
 import { openGame } from './bare-game.ts';
-import { ability, readJson } from './helpers.ts';
+import { ability, readJson, wellEquipped } from './helpers.ts';
 
 const { campaign, ships } = await loadConfig(readJson), { help } = campaign;
 const A = byId('iron_swarm'), B = byId('chrome_raider'), C = byId('talon_interceptor');
@@ -104,9 +104,9 @@ test('with no more than three ships there is none to send, and nothing can be ca
 
 test('a crew that flies by itself calls for a crate at half its people', () => {
   const w = battle(), [s] = w.ships;
-  assert.equal(crewCallsFor(w), null);
+  assert.equal(crewCallsFor(w, help), null);
   s.crew = Math.floor(s.crewMax / 2);
-  assert.equal(crewCallsFor(w), 'crate');
+  assert.equal(crewCallsFor(w, help), 'crate');
 });
 
 test('a replay has the ark\'s help in it at the same moment, also after a jump back', () => {
@@ -139,12 +139,13 @@ test('a replay has the ark\'s help in it at the same moment, also after a jump b
 });
 
 /** The real game in a battle with the Dominion's flagship, which the player flies, or the crew does. */
-async function flown({ fleet = 4, crewFlies = false, safe = true }: { fleet?: number; crewFlies?: boolean; safe?: boolean } = {}) {
+async function flown({ fleet = 4, crewFlies = false, safe = true, parts }: { fleet?: number; crewFlies?: boolean; safe?: boolean; /** What the ark has (everything, if left out). */ parts?: string[] } = {}) {
   const p = await openGame();
   p.game.setMode('campaign');
   p.game.startMatch();
   p.game.campaign.startNew(7);
-  const c = p.game.campaign.run!, [first] = c.state.fleet;
+  const c = wellEquipped(p.game.campaign.run!), [first] = c.state.fleet;
+  if (parts) c.state.refits = parts;
   while (c.state.fleet.length < fleet) c.state.fleet.push({ ...first });
   c.state.ark = { ...c.state.flagship };
   c.state.escorts.length = 2; // (all in the fight from the start)
@@ -207,6 +208,69 @@ test('a crew that flies has no button for it, and calls by itself', async () => 
   world.ships[0].crew = 1;
   p.tick(2);
   assert.equal(p.game.campaign.help, 'used');
+});
+
+test('without any part for it the ark can\'t be called, and otherwise only for what it has', async () => {
+  const { p } = await flown({ parts: ['bay-2'] });
+  assert.ok(!p.shows('btn-ark'));
+  p.press('KeyE');
+  assert.equal(p.game.campaign.help, null);
+  const some = await flown({ parts: ['guns'] });
+  some.p.press('KeyE');
+  assert.deepEqual(['btn-help-crate', 'btn-help-volley', 'btn-help-reserve'].map((id) => some.p.shows(id)), [false, true, false]);
+  some.p.press('Digit1');
+  assert.deepEqual([some.p.game.campaign.help, some.world.powerUps.length], ['asked', 0]);
+  some.p.press('Digit2');
+  assert.equal(some.p.game.campaign.help, 'used');
+});
+
+test('with battle stations it can be called twice', async () => {
+  const { p, world } = await flown({ parts: ['crates', 'guns', 'standby'] });
+  p.press('KeyE');
+  p.press('Digit2');
+  assert.deepEqual([p.game.campaign.help, p.text('btn-ark')], ['ready', 'Call the ark (E)']);
+  p.press('KeyE');
+  p.press('Digit1');
+  assert.deepEqual([p.game.campaign.help, p.shows('btn-ark'), world.powerUps.length], ['used', false, 1]);
+});
+
+test('a crew that may call twice waits with the second crate until the first is gone', () => {
+  const w = battle([A, B, C, C]);
+  w.ships[0].crew = 1;
+  assert.ok(sendHelp(w, 'crate', help));
+  assert.equal(crewCallsFor(w, help), null);
+  w.powerUps = [];
+  assert.equal(crewCallsFor(w, help), 'crate');
+});
+
+test('a second call can bring a second ship of the reserve, and with nobody left to send there is nothing to call for', async () => {
+  const { p, world } = await flown({ fleet: 5, parts: ['scramble', 'standby'] });
+  for (const left of [2, 1]) {
+    p.press('KeyE');
+    assert.match(p.text('btn-help-reserve'), /^Send in /, `${left} calls left`);
+    p.press('Digit3');
+    for (let i = 0; i < 60 * 5; i++) world.step([]);
+    assert.equal(world.ships.filter((s) => !s.side && s.alive).length, 4 - left);
+  }
+  assert.ok(!p.shows('btn-ark'));
+  assert.ok(!(await flown({ fleet: 3, parts: ['bay-2', 'bay-3', 'scramble'] })).p.shows('btn-ark'), 'nobody in reserve from the start');
+  assert.ok((await flown({ fleet: 3, parts: ['bay-2', 'bay-3', 'scramble', 'guns'] })).p.shows('btn-ark'), 'but there is a volley');
+});
+
+test('the crew calls for what the ark has, one thing at a time, and nobody gets what it hasn\'t', () => {
+  const w = battle([A, B, C, C]), only = (...kinds: HelpKind[]) => ({ ...help, kinds });
+  w.ships[0].crew = 1;
+  assert.equal(sendHelp(w, 'crate', only('volley')), false);
+  assert.deepEqual([only('volley'), only('volley', 'reserve'), only('reserve', 'crate')].map((has) => crewCallsFor(w, has)), ['volley', 'reserve', 'crate']);
+  assert.ok(sendHelp(w, 'reserve', help));
+  assert.equal(crewCallsFor(w, help), null, 'not while that ship is on its way');
+  const v = battle();
+  v.ships[0].crew = 1;
+  v.ships.find((s) => s.side)!.onCall = 'called';
+  assert.equal(crewCallsFor(v, only('volley')), 'volley', 'whoever of the enemies is still to come');
+  assert.ok(sendHelp(v, 'volley', help));
+  v.step([]);
+  assert.equal(crewCallsFor(v, only('volley')), null, 'nor two volleys at once');
 });
 
 test('the buttons keep up with the fight: no reserve is offered that has come in already, and none once it is decided', async () => {
@@ -346,7 +410,7 @@ test('the empty seat is on no screen until its ship is there: not in the boxes, 
 });
 
 test('there is no help in a quest\'s duel, and none before "Go!"', async () => {
-  const c = Campaign.start(campaign, ships, 3), [first] = c.state.fleet;
+  const c = wellEquipped(Campaign.start(campaign, ships, 3)), [first] = c.state.fleet;
   while (c.state.fleet.length < 5) c.state.fleet.push({ ...first });
   const card = campaign.quests.list.find((q) => q.id === 'last-duel')!, step = card.steps.findIndex((s) => s.fight);
   c.state.quests = [{ id: card.id, ship: 'kharr_raptor', step, at: { ...c.state.ark }, until: 99, guards: [] }];

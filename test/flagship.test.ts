@@ -17,7 +17,7 @@ import { statMultiplier } from '../src/sim/ships.ts';
 import { byId, hold, run, weightless, seated } from './arena.ts';
 import { worldOf } from './campaign-player.ts';
 import { openWell, spawnProjectile } from '../src/sim/projectiles.ts';
-import { ability, readJson } from './helpers.ts';
+import { ability, readJson, wellEquipped } from './helpers.ts';
 import type { Ship } from '../src/entities.ts';
 import type { BeamAbility, ChannelAbility, FittedShip, FlagshipFit, ShipConfig } from '../src/types.ts';
 
@@ -310,14 +310,14 @@ test('pilots go for the escorts first, as nothing hurts the flagship, and then f
 });
 
 test('a campaign ends with that battle: the flagship first, then its escorts, and it is won once it is gone', () => {
-  const c = Campaign.start(campaign, ships, 3, upgrades);
+  const c = wellEquipped(Campaign.start(campaign, ships, 3, upgrades));
   c.state.ark = { ...c.state.flagship };
   assert.ok(c.attackFlagship());
   const battle = c.battle!, w = worldOf(game, battle);
   w.step([{}]);
   const [b, ...escorts] = w.ships.filter((s) => s.side === 1);
   assert.equal(b.cfg.name, campaign.flagship.name);
-  assert.equal(escorts.length, campaign.wing - 1);
+  assert.equal(escorts.length, 2);
   assert.equal(w.fleets[b.player].length, 1 + c.state.escorts.length);
   assert.equal(w.parts.length, PART_NAMES.length);
   assert.match(hexInfo(c, c.state.flagship, (id) => ships.find((s) => s.id === id)).text, /shield holds until its escorts/);
@@ -326,10 +326,11 @@ test('a campaign ends with that battle: the flagship first, then its escorts, an
 });
 
 test('a battle with one ship of each side at a time can be won: there is no seat for its escorts while it flies', () => {
-  const c = Campaign.start({ ...campaign, wing: 1 }, ships, 3, upgrades);
+  const c = Campaign.start(campaign, ships, 3, upgrades);
   c.state.ark = { ...c.state.flagship };
   c.attackFlagship();
-  const w = worldOf(game, c.battle!), b = w.ships.find((s) => s.flagship)!;
+  const { seats, ...battle } = c.battle!, theirs = seats.findIndex((s) => s.side);
+  const w = worldOf(game, { ...battle, seats: seats.slice(0, theirs + 1) }), b = w.ships.find((s) => s.flagship)!;
   run(w, 5);
   assert.equal(b.flagship!.phase, 2);
   assert.equal(b.shield, 0);
@@ -502,7 +503,7 @@ test('a drone that latched on to its nose goes along as it turns, and lets go at
 
 /** A campaign just before the last battle, with a fleet of so many, that holds these worlds. */
 function lastBattle(held: string[], fleet = 3) {
-  const c = Campaign.start({ ...campaign, map: { ...campaign.map, worlds: 9 } }, ships, 3, upgrades);
+  const c = wellEquipped(Campaign.start({ ...campaign, map: { ...campaign.map, worlds: 9 } }, ships, 3, upgrades));
   for (const p of c.state.places) p.held = held.includes(p.kind);
   c.state.fleet = Array.from({ length: fleet }, () => ({ id: 'concord_explorer', crew: byId('concord_explorer').crew }));
   c.state.ark = { ...c.state.flagship };

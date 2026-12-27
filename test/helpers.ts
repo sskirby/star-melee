@@ -1,6 +1,7 @@
 // Shared bits for the unit tests (not a test file itself: `node --test` runs test/*.test.ts).
 import { readFile } from 'node:fs/promises';
 import { makeRng } from '../src/util.ts';
+import type { Campaign } from '../src/campaign.ts';
 import type { TweakStorage } from '../src/tweaks.ts';
 import type { Ability, AbilityType, Input, ReadJson, ShipConfig, Slot } from '../src/types.ts';
 
@@ -19,6 +20,12 @@ export function ability<T extends AbilityType>(cfg: ShipConfig, slot: Slot, type
   const ab = cfg[slot];
   if (ab?.type !== type) throw new Error(`${cfg.id} ${slot} is ${ab?.type ?? 'empty'}, not ${type}`);
   return ab as Extract<Ability, { type: T }>;
+}
+
+/** A campaign whose ark has every launch bay and can be called for anything, against enemies who have three ships in battle wherever it is. */
+export function wellEquipped(c: Campaign): Campaign {
+  c.state.refits = [...c.state.refits ?? [], ...c.rules.refits.filter((r) => r.help || r.adds?.wing).map((r) => r.id)];
+  return Object.assign(c, { rules: { ...c.rules, enemyWing: { two: 0, three: 0 } } });
 }
 
 /**

@@ -20,7 +20,7 @@ import type { Asteroid } from '../src/entities.ts';
 import { openGame } from './bare-game.ts';
 import { loadConfig } from '../src/config.ts';
 import { byId, calm, config } from './arena.ts';
-import { readJson } from './helpers.ts';
+import { readJson, wellEquipped } from './helpers.ts';
 
 const { campaign, ships } = await loadConfig(readJson), spec = campaign.wards, A = byId('starwing_brawler');
 
@@ -345,6 +345,7 @@ test('in the game: it is drawn with its marks and lanes, and the result says how
     g.campaign.startNew(3);
     const c = g.campaign.run!;
     Object.assign(c.state, atIt(g.config.campaign).state);
+    wellEquipped(c);
     g.campaign.onMap((one) => one.fightFor(questsOf(one)[0]), true);
     g.startsIn = 0;
     g.setRendering(true);

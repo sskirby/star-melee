@@ -23,7 +23,7 @@ import type { CampaignConfig, ShipConfig } from '../src/types.ts';
 import { byId, calm, run, weightless, withAbility, seated } from './arena.ts';
 import { openGame } from './bare-game.ts';
 import { flyBattle } from './campaign-player.ts';
-import { ability, readJson } from './helpers.ts';
+import { ability, readJson, wellEquipped } from './helpers.ts';
 
 const { campaign, ships, game } = await loadConfig(readJson);
 const A = byId('iron_swarm'), B = byId('chrome_raider'), C = byId('talon_interceptor'), spec = campaign.convoys, kind = campaign.places.find((p) => p.id === 'convoy')!;
@@ -385,7 +385,7 @@ type Spot = { x: number; y: number };
 function there(guards = [A.id, C.id], change: (rules: CampaignConfig) => void = () => {}): Campaign {
   const rules: CampaignConfig = { ...structuredClone(campaign), terrain: [], places: [{ ...structuredClone(kind), count: 1 }] };
   change(rules);
-  const c = Campaign.start(rules, ships, 1), [p] = c.state.places;
+  const c = wellEquipped(Campaign.start(rules, ships, 1)), [p] = c.state.places;
   c.state.ark = { row: p.row, col: p.col };
   p.guards = [guards];
   return c;
