@@ -33,16 +33,16 @@ node pilots/run.ts pilots/arena/*.js --rated --save pilots/arena/results.json
 A new pilot also needs its line in `pilots/arena/pilots.json`. In a checkout the page is at `/arena.html` of `mise run serve`.
 
 The fights to watch are saved as the keys that each pilot pressed. After a change to the game's rules some may go another way than they
-did: a pilot then presses keys that no longer fit, and may miss or fall. Nothing flies them again by itself:
+did: a pilot then presses keys that no longer fit, and may miss or fall. The page
+shows who wins now, or says "The recording ends here" if both still fly when the keys run out. A small change can do that to half of
+the fights, and nothing flies them again by itself:
 
 ```sh
 mise run arena-fights check   # how many still go as they did (some seconds)
 mise run arena-fights         # flies them all anew, by the rules of this checkout (about a minute), to commit
 ```
 
-A fight may then have another winner, which the page says, or both may still fly when the keys run out: "The recording ends here".
-
-Fly them anew after adding a pilot, or changing one's code or rating it again. Only a pilot without fights fails a test: nothing
+Fly them anew after adding a pilot, or changing one's code or rating it again. A pilot without fights fails a test, but nothing
 notices that the fights are by a pilot's older code.
 
 ## How pilots are rated

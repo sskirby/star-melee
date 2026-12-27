@@ -45,8 +45,8 @@ export function unpackKeys(packed: readonly number[]): number[] {
 /**
  * The fight, to play again with a Replay. `skills`: how well each seat's computer pilot flies, if one flew there.
  *
- * It is flown here once, unseen, as by today's rules it may be decided sooner than it was, and stops then, or a little later than
- * the keys last, and gets to finish. Who won: winnerOf.
+ * It is flown here once, unseen, to find its end by today's rules. That may come before the keys run out. If they run out between
+ * the deciding blow and the end, it goes on without them. Who won: winnerOf.
  */
 export function recordingOf(game: GameConfig, ships: readonly ShipConfig[], fight: SavedFight, skills: readonly (Skill | undefined)[]): Recording {
   const ship = ships.find((s) => s.id === fight.ship);
