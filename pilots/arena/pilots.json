@@ -6,5 +6,6 @@
   { "id": "gpt-6.3-astra", "name": "GPT-6.3 Astra", "maker": "OpenAI", "dollars": 6.20 },
   { "id": "gpt-6.2-sol", "name": "GPT-6.2 Sol", "maker": "OpenAI", "dollars": 1.81 },
   { "id": "gemini-4-carbon", "name": "Gemini 4 Carbon", "maker": "Google", "dollars": 6.07 },
+  { "id": "gemini-4-neon", "name": "Gemini 4 Neon", "maker": "Google", "dollars": 4.09 },
   { "id": "gemini-helium", "name": "Gemini Helium", "maker": "Google", "dollars": 1.26 }
 ]

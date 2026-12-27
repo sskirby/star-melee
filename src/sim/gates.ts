@@ -26,7 +26,7 @@ export const SIZE = 2.2;
 /** How long it takes to close behind the ship, in seconds. */
 export const CLOSING_SECONDS = 0.6;
 
-/** Those who share their ships with the player of this one, and that one: for a ship that joined in with one of its own (Seat.joins), only itself. */
+/** Those who share their ships with the player of this one, and that one: for one who joined in with ships of their own (Seat.joins), only itself. */
 export const partnersOf = (world: World, s: Ship): Ship[] => world.ships.filter((p) => world.fleets[p.player] === world.fleets[s.player]);
 
 /**
@@ -51,8 +51,8 @@ const isDue = (world: World, s: Ship): boolean => s.onCall === 'called' && (worl
 /** The place in their fleet of the last ship that these have flown: -1 while all of their seats are still empty. */
 export const lastFlown = (ships: readonly Pick<Ship, 'nth' | 'onCall'>[]): number => Math.max(-1, ...ships.filter((s) => !s.onCall).map((s) => s.nth));
 
-/** How many ships its player still has after this one: of a team's, those that no partner is waiting for already. None for one who has yet to join in, as nobody can count on that, nor once they are leaving. */
-export const shipsToCome = (world: World, s: Ship): number => (s.onCall === 'waits' || s.side === world.leaving ? 0 : world.endless ? Infinity : Math.max(0, world.fleets[s.player].length - placeAfter(world, s)));
+/** How many ships its player still has after this one: of a team's, those that no partner is waiting for already. None once they are leaving. */
+export const shipsToCome = (world: World, s: Ship): number => (s.side === world.leaving ? 0 : world.endless ? Infinity : Math.max(0, world.fleets[s.player].length - placeAfter(world, s)));
 
 /** The ship its player flies after this one, if any. */
 export function shipAfter(world: World, s: Ship): ShipConfig | undefined {
