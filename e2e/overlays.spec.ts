@@ -1,6 +1,7 @@
 // The menu and the overlays (drawn by src/ui.tsx) follow the game's state and drive it with clicks.
-import { test, expect, openGame } from './fixtures.ts';
+import { test, expect, noPixels, openGame } from './fixtures.ts';
 import type { Locator, Page } from '@playwright/test';
+import type { NetLink } from '../src/net.ts';
 
 test.use({ viewport: { width: 1400, height: 900 } });
 
@@ -375,5 +376,69 @@ test('a ship name too long for the HUD stays inside its panel', async ({ page })
     const box = (await page.locator(`#hud ${p} .ship`).boundingBox())!;
     expect(box.x, p).toBeGreaterThanOrEqual(panel.x);
     expect(box.x + box.width, p).toBeLessThanOrEqual(panel.x + panel.width);
+  }
+});
+
+test.describe('on the smallest phone that we support', () => {
+  test.use({ viewport: { width: 667, height: 311 }, hasTouch: true, isMobile: true }); // (an iPhone SE in Safari)
+
+  /** Is it on the screen before any scrolling, with nothing over it? */
+  const inView = (el: Element) => {
+    const { x, width, top, bottom } = el.getBoundingClientRect(), end = document.querySelector('#net-info')?.getBoundingClientRect().top ?? innerHeight;
+    return top >= 0 && bottom <= end && el.contains(document.elementFromPoint(x + width / 2, (top + bottom) / 2));
+  };
+
+  test('a host whose guest has left sees all of Cancel', async ({ page }) => {
+    await noPixels(page);
+    await openGame(page);
+    await page.evaluate(() => {
+      const k = window.kirbyMelee;
+      k.lobby.reopen({ send() {}, close() {} } as unknown as NetLink, 'ABCDE', 'The other player left.', 'back');
+      k.setOverlay('online');
+    });
+    await expect(page.locator('#online-status')).toContainText('Your room is still open');
+    expect(await page.locator('#btn-online-cancel').evaluate(inView)).toBe(true);
+  });
+
+  test('how to get full screen on an iPhone is clear of the status line of an online match that is paused', async ({ page }) => {
+    await noPixels(page);
+    await openGame(page);
+    await page.evaluate(() => {
+      Object.defineProperty(document, 'fullscreenEnabled', { value: false });
+      const k = window.kirbyMelee, define = (o: object, values: object) => { for (const [name, value] of Object.entries(values)) Object.defineProperty(o, name, { value }); };
+      k.homeHint = true;
+      k.startMatch();
+      const { world } = k;
+      k.connectOnline({ send() {}, close() {} } as unknown as NetLink, 0, 'ABCDE');
+      define(k.online!, { rtt: 38, paused: true, pausedBy: 1, lock: { pausedBy: 1, delayTicks: 3, world } });
+      define(k, { countdownSeconds: 0 });
+      k.state = 'playing';
+      k.setOverlay('pause');
+    });
+    await expect(page.locator('#pause')).toContainText('paused the game');
+    expect(await page.locator('#pause .home-hint span').evaluate(inView)).toBe(true);
+  });
+
+  for (const budget of [100, 300]) {
+    test(`whoever watches sees the button for the free place on the result screen without scrolling, after teams of ${budget} points`, async ({ page }) => {
+      await noPixels(page);
+      await openGame(page);
+      await page.evaluate((budget) => {
+        const k = window.kirbyMelee;
+        k.connectOnline({ send() {}, close() {} } as unknown as NetLink, -1 /* SPECTATOR */, 'TEST');
+        const watching = k.online!;
+        k.online = null;
+        k.setMode('team');
+        for (const pick of k.picks) while (pick.budget < budget) k.changeBudget(pick, 1);
+        k.startMatch();
+        while (k.state !== 'over') k.teamBattle.fightOver({ crew: [5, 0], energy: [5, 0] });
+        // (As if they had watched it online, and then a player left.)
+        Object.defineProperty(watching, 'waiting', { value: true });
+        k.online = watching;
+        k.render();
+      }, budget);
+      expect(await page.locator('#over #btn-take-seat').evaluate(inView), 'the button').toBe(true);
+      expect(await page.locator('#over').getByText('take their place').evaluate(inView), 'what it is for').toBe(true);
+    });
   }
 });

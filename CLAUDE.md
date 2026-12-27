@@ -345,6 +345,15 @@ next to the utilities (`ship-card`, `sel`, `lost`, `p0`...) are hooks for the
 tests and `updateHud`; keep them. The config editor keeps ordinary CSS in
 `styles.css`, since it builds its DOM from HTML strings.
 
+## Supported screens
+
+- **Computers:** screens of 1024x768 and up, in a window of at least 1024x650 (the browser's own bars take the rest).
+- **Phones, held sideways:** those sold since 2022. The least room their browsers leave is 667x311 (iPhone SE), and 712x327 or 756x308 on the
+  next smallest. Upright, the game only asks to be turned.
+
+A layout fault that only shows on a smaller screen or in a smaller window is not a bug: don't fix it, report it or put it on the backlog, and don't write
+tests for such sizes. (Keep those there are, unless they get in the way.)
+
 ## Changing the config format
 
 Players save config tweaks in their browser (Tweak config on the menu), stored

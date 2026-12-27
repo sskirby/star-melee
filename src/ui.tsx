@@ -389,7 +389,7 @@ function Menu({ g }: GameProps) {
           {/* (A phone has room for one of them, or the bar would grow over the lists.) */}
           <div className={cx('contents', note && 'phone:[display:none]')}>
             {g.homeHint && !g.online
-              ? <HomeScreenHint g={g} />
+              ? <HomeScreenHint g={g} className="phone:max-[680px]:max-w-64" /* clear of the sound button */ />
               : g.spectating
               ? <Hint className="spectating">{watchingNote(g)}</Hint>
               : g.online?.me === 0 && !melee && g.online.watcherCount > 0
@@ -450,9 +450,9 @@ const FullScreenButton = ({ g, className, children }: GameProps & { className?: 
   : null);
 
 /** An iPhone has no full-screen button, so say how to get it, until the player closes this. */
-const HomeScreenHint = ({ g }: GameProps) => (g.homeHint
+const HomeScreenHint = ({ g, className }: GameProps & { className?: string }) => (g.homeHint
   ? (
-    <p className="home-hint m-0 flex items-center gap-1.5 text-gold phone:max-[680px]:max-w-64" /* clear of the sound button */>
+    <p className={cx('home-hint m-0 flex items-center gap-1.5 text-gold', className)}>
       <span>For full screen: {homeScreenSteps()}</span>
       <Button aria-label="Close this hint" className="shrink-0 border-transparent bg-transparent px-2.5" onClick={() => g.closeHomeHint()}>✕</Button>
     </p>)
@@ -502,7 +502,7 @@ function Pause({ g }: GameProps) {
     <Overlay id="pause" bar={!!g.online} clear={g.shown ? g.renderer.shipSpots(g.shown) : []}>
       {/* The menu in the middle, each fighting ship's full sheet beside it on its player's side; on a narrower screen (with room for a scrollbar) the sheets go side by side below it. */}
       <div className="flex max-w-full flex-wrap items-start justify-center gap-x-6 gap-y-3.5 px-3">
-        <div className={cx('flex basis-full flex-col items-center gap-3.5', ships.length < 3 && 'xl:basis-auto')}>
+        <div className={cx('flex basis-full flex-col items-center gap-3.5 phone:gap-2', ships.length < 3 && 'xl:basis-auto')}>
           <PauseMenu g={g} />
         </div>
         {ships.map((s, i) => !s.onCall && (
@@ -604,8 +604,8 @@ function Over({ g }: GameProps) {
       <Roasts g={g} />
       {Sides && <Sides g={g} />}
       {/* (Just above the big button, which stays in view: what pressing it did shows only here. So it can lie over the teams.) */}
-      {!g.parted && <Note className={cx(g.online && !g.spectating && 'sticky bottom-14 z-1 rounded-sm text-center not-empty:bg-space/85 not-empty:px-3')}>{rematchNote(g)}</Note>}
-      <TakeSeat g={g} />
+      {!g.parted && <Note className={cx(g.online && (!g.spectating || g.online.waiting) && 'sticky bottom-14 z-1 rounded-sm text-center not-empty:bg-space/85 not-empty:px-3')}>{rematchNote(g)}</Note>}
+      <TakeSeat g={g} className="sticky bottom-0 z-1" />
       {/* (Named after the match that ended: online, the other player may have switched the mode since.) */}
       {g.parted ? <PartedButtons g={g} why /> : !g.spectating && (
         <>
@@ -694,7 +694,7 @@ function Online({ g }: GameProps) {
         ? (
           <div className="flex flex-col items-center gap-1.5">
             <Sub>Your room code</Sub>
-            <div id="room-code" className="text-5xl font-black tracking-[12px] text-gold select-all [text-shadow:0_0_16px_#ff9a3a]">{u.code}</div>
+            <div id="room-code" className="text-5xl font-black tracking-[12px] text-gold select-all phone:text-4xl phone:leading-none [text-shadow:0_0_16px_#ff9a3a]">{u.code}</div>
             <Sub>Send your friend the code, or this link:</Sub>
             <div className="flex gap-1.5">
               <TextInput id="invite-link" className="w-[340px] text-xs" readOnly value={u.link} />
