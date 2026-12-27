@@ -479,7 +479,7 @@
     {
       "id": "relay", "look": "relay", "names": ["Red Whisper", "Long Voice", "Night Caller", "Tall Tale", "Loud Mast"], "count": 2, "where": [0.2, 0.85],
       "fromAfar": "A mast on a platform, with red lights that never stop blinking. Who is it talking to?",
-      "description": "A relay station: every report about you goes through here. Knock it out, and the Dominion loses track of what it knew.",
+      "description": "A relay station: every report about you goes through here. Knock it out, and the alarm falls. It won't bring back a flagship that has left home.",
       "options": [{ "name": "Knock it out", "guards": { "ships": [1, 2], "score": [14, 20], "skill": "normal", "hazards": "low" }, "calms": 3 }],
       "alarm": 0
     },
