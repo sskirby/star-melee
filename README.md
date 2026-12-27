@@ -28,6 +28,8 @@ fight around a planet in a frictionless arena that wraps at the edges.
   and push ships, asteroids and kinetic shots away along them. Both burn up the drones they touch, and
   every homing missile, mine and nova bomb, whoever's they are, so a pilot
   in trouble can lose them there.
+- About every second planet has a **defense platform** circling it, which is nobody's. When a ship comes inside its ring,
+  it draws a line at it for a second and then fires a heavy beam down it, so fly out of the line, or lead your enemy in. It can be shot down.
 - **Power-ups** drift in close to the planet, about as far from one ship as from the other: the first about
   10 seconds into a fight, and each one after that 30 seconds after the last is taken or gone. They circle
   slowly, move toward the nearest ship once one comes close, and leave if nobody takes them for 20 seconds.

@@ -113,6 +113,10 @@
     "ionJets": {
      "$ref": "#/definitions/IonJetConfig",
      "description": "Black holes' jets."
+    },
+    "defensePlatforms": {
+     "$ref": "#/definitions/DefensePlatformConfig",
+     "description": "Some planets' armed platforms."
     }
    },
    "required": [
@@ -863,6 +867,75 @@
    ],
    "additionalProperties": false,
    "description": "game.json centralBody.ionJets: what a black hole throws at ships (src/sim/hazards.ts).",
+   "patternProperties": {
+    "^_": {}
+   }
+  },
+  "DefensePlatformConfig": {
+   "type": "object",
+   "properties": {
+    "radius": {
+     "$ref": "#/definitions/Positive"
+    },
+    "hp": {
+     "$ref": "#/definitions/Positive"
+    },
+    "height": {
+     "$ref": "#/definitions/Positive"
+    },
+    "orbitSpeed": {
+     "$ref": "#/definitions/Degrees"
+    },
+    "turnRate": {
+     "$ref": "#/definitions/Degrees",
+     "minimum": 0
+    },
+    "aimTurnRate": {
+     "$ref": "#/definitions/Degrees",
+     "minimum": 0
+    },
+    "aimSeconds": {
+     "$ref": "#/definitions/Positive"
+    },
+    "restSeconds": {
+     "$ref": "#/definitions/Positive"
+    },
+    "range": {
+     "$ref": "#/definitions/Positive"
+    },
+    "damage": {
+     "$ref": "#/definitions/NonNegative"
+    },
+    "width": {
+     "$ref": "#/definitions/Positive"
+    },
+    "color": {
+     "$ref": "#/definitions/Color"
+    },
+    "perPlanet": {
+     "type": "number",
+     "description": "How many a planet has on average: a match rolls the whole number below or above it.",
+     "minimum": 0,
+     "maximum": 20
+    }
+   },
+   "required": [
+    "aimSeconds",
+    "aimTurnRate",
+    "color",
+    "damage",
+    "height",
+    "hp",
+    "orbitSpeed",
+    "perPlanet",
+    "radius",
+    "range",
+    "restSeconds",
+    "turnRate",
+    "width"
+   ],
+   "additionalProperties": false,
+   "description": "game.json centralBody.defensePlatforms: the platforms round some planets, which are nobody's and fire at every ship that comes near (src/sim/platforms.ts).",
    "patternProperties": {
     "^_": {}
    }

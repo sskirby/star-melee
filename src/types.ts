@@ -237,6 +237,16 @@ export interface IonJetConfig {
   color: Color;
 }
 
+/** game.json centralBody.defensePlatforms: the platforms round some planets, which are nobody's and fire at every ship that comes near (src/sim/platforms.ts). */
+export interface DefensePlatformConfig extends PlatformConfig {
+  /**
+   * How many a planet has on average: a match rolls the whole number below or above it.
+   * @minimum 0
+   * @maximum 20
+   */
+  perPlanet: number;
+}
+
 /** game.json powerUps.kinds[]: one kind of power-up. Each of its effects is left out if it doesn't have it. */
 export interface PowerUpKind {
   name: string;
@@ -330,6 +340,8 @@ export interface GameConfig {
     solarFlares?: SolarFlareConfig;
     /** Black holes' jets. */
     ionJets?: IonJetConfig;
+    /** Some planets' armed platforms. */
+    defensePlatforms?: DefensePlatformConfig;
   };
   asteroids: {
     /** How many asteroids a match starts with: a [min, max] range rolled per match ([n, n] for exactly n). */
