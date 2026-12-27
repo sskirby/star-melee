@@ -7,6 +7,7 @@
 // (src/types.ts), what begins and ends it here, and its button in `questActions` (src/campaign-words.ts).
 
 import { hexDistance, sameHex, type Hex } from './hex.ts';
+import { helped, ownerOf } from './factions.ts';
 import { isSolid } from './terrain.ts';
 import { makeRng, shuffled } from './util.ts';
 import type { Campaign, FleetShip, Outcome, Place } from './campaign.ts';
@@ -28,6 +29,8 @@ export interface QuestState extends Call {
   step: number;
   /** Where that step is done. */
   at: Hex;
+  /** The faction (id) in whose space it was called for. */
+  from?: string;
   /** The turn in which it was taken on. (Campaigns kept by older releases don't have it.) */
   taken?: number;
   /** The last turn for it. */
@@ -152,7 +155,8 @@ export function stillCalled(c: Campaign, { id, ship, target }: Call): boolean {
 
 /** Take on the quest that is called for at a hex. */
 export function takeOn(c: Campaign, call: Call, { row, col }: Hex): void {
-  const { state } = c, card = cardOf(c, call.id), q: QuestState = { ...call, step: 0, at: { row, col }, taken: state.turn, until: state.turn + card.turns };
+  const { state } = c, card = cardOf(c, call.id), q: QuestState = { ...call, step: 0, at: { row, col }, taken: state.turn, until: state.turn + card.turns }, from = ownerOf(c, { row, col })?.id;
+  if (from) q.from = from;
   (state.called ??= []).push(call.id);
   if (card.ship === 'lost') state.wrecked = state.wrecked!.filter((id) => id !== call.ship);
   if (q.target) c.uncover(q.target);
@@ -237,14 +241,15 @@ export function advance(c: Campaign, q: QuestState, gives?: CampaignGift): Outco
   delete q.tried;
   if (!gives && ++q.step < cardOf(c, q.id).steps.length) { begin(c, q); return null; }
   end(c, q);
+  c.state.questsDone = (c.state.questsDone ?? 0) + 1;
   const gift = gives ?? cardOf(c, q.id).gives ?? {}, target = q.target && c.placeAt(q.target), weakens = target && canWeaken(c, target) && gift.weakens;
   if (weakens) target.weak = weakens;
   if (gift.ship && q.ship) c.state.fleet.push({ id: q.ship, crew: c.borrowed(q).aboard! });
   const came = c.give(gift, gift.blueprint && q.ship ? [q.ship] : [], gift.blueprint ? 1 : 0);
-  return {
+  return both({
     ...came, quests: [{ id: q.id, how: 'done' }, ...came.quests ?? []],
     ...(gift.ship && q.ship ? { joined: [q.ship] } : {}), ...(weakens ? { weakened: target.name } : {}),
-  };
+  }, helped(c, q.from));
 }
 
 function end(c: Campaign, q: QuestState): void {
@@ -385,7 +390,7 @@ export const nothing = (): Outcome => ({ metal: 0, crew: 0, blueprints: [], lost
 /** Two things that came of one step, as one. */
 export function both(a: Outcome | null, b: Outcome | null): Outcome | null {
   if (!a || !b) return a ?? b;
-  const lists = ['scanned', 'joined', 'quests', 'aces', 'gone', 'gotOut', 'boarded', 'fitted', 'plans'] as const;
+  const lists = ['scanned', 'joined', 'quests', 'aces', 'gone', 'gotOut', 'boarded', 'fitted', 'plans', 'trust', 'toPick'] as const;
   return {
     ...a, ...b, metal: a.metal + b.metal, crew: a.crew + b.crew, blueprints: [...a.blueprints, ...b.blueprints], lost: [...a.lost, ...b.lost],
     ...Object.fromEntries(lists.flatMap((k) => (a[k] || b[k] ? [[k, [...a[k] ?? [], ...b[k] ?? []]]] : []))),

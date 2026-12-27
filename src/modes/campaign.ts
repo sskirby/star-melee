@@ -5,11 +5,14 @@
 import { canHelp, crewCallsFor, hasHelp, HELP_KINDS, nextInReserve, type HelpKind } from '../ark-help.ts';
 import { Campaign, howItWent, type DominionNews, type FleetShip, type Outcome } from '../campaign.ts';
 import { actionsAt, END_TURN, hasWorkLeft, mayEndTurn, type MapAction } from '../campaign-words.ts';
+import { FIRST_START, isOpen, NO_RECORD, startsOf, StartsStore, withCampaign, type StartsRecord } from '../campaign-starts.ts';
+import { pickShip, shipPick } from '../factions.ts';
 import { resultCue } from '../fight-cues.ts';
 import { sameHex, type Hex } from '../hex.ts';
 import type { HeldAction } from '../match-flow.ts';
 import { NO_NAMES } from '../player-name.ts';
-import { both } from '../quests.ts';
+import { both, nothing } from '../quests.ts';
+import { leftBy, type LastArk } from '../last-ark.ts';
 import { captainOf, tradeShip } from '../rival.ts';
 import { CampaignStore } from '../saved-campaign.ts';
 import type { Seat } from '../seats.ts';
@@ -18,7 +21,7 @@ import type { World } from '../sim.ts';
 import { shipsToCome } from '../sim/gates.ts';
 import { canLeave } from '../sim/way-out.ts';
 import { countEvent } from '../telemetry.ts';
-import type { ShipConfig } from '../types.ts';
+import type { CampaignStart, ShipConfig } from '../types.ts';
 import { clamp } from '../util.ts';
 import { GameMode } from './mode.ts';
 
@@ -46,7 +49,17 @@ export class CampaignMode extends GameMode {
   kept: Campaign | null = null;
   /** There is one, but it doesn't fit the ships and rules in use, so it can't be played for now. */
   unfit = false;
+  /** What a lost campaign that these rules don't allow any more still leaves for the next one. */
+  private lost: LastArk | undefined;
   private readonly store = new CampaignStore();
+  /** Which ways to set off the player has unlocked, and what they have done for the others. */
+  record: StartsRecord = NO_RECORD;
+  private readonly startsStore = new StartsStore();
+  /** The start (id) that the player picked for the next campaign: until then, that of the last one. */
+  private pickedStart: string | null = null;
+  /** The starts that the last thing the player did has unlocked, and all (ids) that were since they last set off. */
+  unlockedNow: CampaignStart[] = [];
+  freshStarts: string[] = [];
   /** What came of the last thing the player did in it, until they do something else. */
   news: Outcome | DominionNews | null = null;
   /** The ark's crew flies the battles, and the player only watches. */
@@ -68,8 +81,8 @@ export class CampaignMode extends GameMode {
   // (What the map's panel shows.)
   /** The hex the player looks at on the map. Null: the ark's. */
   mapCursor: Hex | null = null;
-  /** The list in the map's panel: the ships that can be built, what makes the ark better, or the perks of a new ace. */
-  list: 'ships' | 'ark' | 'ace' | 'market' | 'rival' | null = null;
+  /** The list in the map's panel: the ships that can be built, what makes the ark better, the perks of a new ace, or the ships that a faction shares. */
+  list: 'ships' | 'ark' | 'ace' | 'pick' | 'market' | 'rival' | null = null;
   /** The blueprint (ship id) that the player wants from the market's table, while they pick one to give. */
   wanted: string | null = null;
   /** The player is picking a way to send a probe. */
@@ -85,21 +98,72 @@ export class CampaignMode extends GameMode {
 
   /** Find the campaign that this browser keeps, under the rules in use now. */
   read(): void {
-    const { campaign, unfit } = this.store.load(this.game.config);
+    const { campaign, unfit, leaves, tweaked } = this.store.load(this.game.config);
     this.kept = campaign;
     this.unfit = unfit;
+    this.lost = campaign || tweaked && this.game.fightTweaked !== 'yes' ? undefined : leaves;
+    this.record = this.startsStore.load();
   }
 
-  /** To the map: of the campaign under way, or of a new one if there is none or it is over. */
+  /** To the map: of the campaign under way, or of a new one if there is none. If the player has not seen the ways to set off since the last one, or there is a new one, first to the menu, to pick. */
   start(seed?: number): void {
-    this.read(); // (it may have gone on in another tab)
-    if (this.unfit) { // which the menu says
+    const toGoOn = this.kept && !this.kept.state.over;
+    this.read(); // (it may have gone on in another tab, or be over there)
+    const over = !this.kept || this.kept.state.over, unlocked = !!this.kept?.state.over && this.count(this.kept);
+    if (this.unfit /* which the menu says */ || (over && (this.game.state === 'over' || toGoOn || unlocked) /* and hasn't picked yet */)) {
       if (this.game.state !== 'menu') this.game.showMenu();
       else this.game.render();
       return;
     }
-    if (!this.kept || this.kept.state.over) { this.startNew(seed); return; }
-    this.showMap(this.kept);
+    if (over) this.startNew(seed);
+    else this.showMap(this.kept!);
+  }
+
+  /** How the next campaign sets off. */
+  get from(): CampaignStart {
+    const open = startsOf(this.game.config.campaign).filter((s) => isOpen(this.record, s)), last = this.pickedStart ?? this.kept?.state.start ?? FIRST_START;
+    return open.find((s) => s.id === last) ?? open[0];
+  }
+  pickStart(id: string): void {
+    this.pickedStart = id;
+    this.game.render();
+  }
+
+  /** Keep the campaign as it is now, and what the player has unlocked by it. */
+  private keep(campaign: Campaign): void {
+    if (this.game.fightTweaked === 'yes') campaign.state.tweaked = true;
+    this.store.save(campaign);
+    this.count(campaign);
+  }
+
+  /** What the player did in this campaign counts for the starts, unless it has or had tweaked rules or ships, which could make that as easy as you like. Returns whether it unlocks any. */
+  private count(campaign: Campaign): boolean {
+    if (campaign.state.tweaked || this.game.fightTweaked === 'yes') return false;
+    const was = this.startsStore.load() /* (another tab may have added to it) */, now = withCampaign(was, campaign);
+    this.record = now;
+    if (JSON.stringify(now) !== JSON.stringify(was)) this.startsStore.save(now);
+    const fresh = startsOf(campaign.rules).filter((s) => !isOpen(was, s) && isOpen(now, s));
+    this.unlockedNow = [...this.unlockedNow, ...fresh];
+    this.freshStarts = [...this.freshStarts, ...fresh.map((s) => s.id)];
+    for (const { id } of fresh) countEvent(`campaign/unlocked/${id}`);
+    return fresh.length > 0;
+  }
+
+  /** The player gives up the campaign that is kept, to pick how to set off on another. */
+  private giveUp(): void {
+    this.pickedStart ??= this.kept?.state.start ?? null;
+    if (this.kept) this.count(this.kept); // (one from an earlier release may not have been)
+    this.kept = null;
+    this.unfit = false;
+    this.store.clear();
+    this.game.render();
+  }
+
+  /** What the campaign that is kept leaves for the next one to find, if it was lost. Nothing from tweaked rules or ships, which could make that anything, unless they are still in use. */
+  get leaves(): LastArk | undefined {
+    if (!this.kept) return this.lost;
+    const { state, rules, ships } = this.kept;
+    return !state.tweaked || this.game.fightTweaked === 'yes' ? leftBy(state, rules, ships) : undefined;
   }
 
   /** Begin a campaign, in place of any other. */
@@ -107,10 +171,15 @@ export class CampaignMode extends GameMode {
     countEvent('campaign/start');
     const { game } = this, { campaign, ships, gauntlet } = game.config;
     game.mode = 'campaign';
-    this.kept = Campaign.start(campaign, ships, seed, gauntlet.upgrades);
+    const { from } = this;
+    if (game.fightTweaked === 'no') countEvent(`campaign/from/${from.id}`);
+    this.kept = Campaign.start(campaign, ships, seed, gauntlet.upgrades, from, this.leaves);
+    this.pickedStart = null;
+    this.unlockedNow = [];
+    this.freshStarts = [];
     this.unfit = false;
-    this.store.save(this.kept);
-    this.news = null;
+    this.keep(this.kept);
+    this.news = this.kept.state.lastArk ? { ...nothing(), wreckAhead: true } : null;
     this.showMap(this.kept);
   }
 
@@ -143,6 +212,7 @@ export class CampaignMode extends GameMode {
   onMap(what: (campaign: Campaign) => unknown, crewFlies = this.crewFlies): void {
     const { game, run: campaign } = this, at = campaign?.state.ark;
     this.improvedNow = '';
+    if (this.list !== 'ark') this.unlockedNow = []; // (while the player buys one part after the other, it stays)
     this.wanted = null;
     this.probing = false;
     game.hold = null; // what it was held for may be different now
@@ -152,7 +222,7 @@ export class CampaignMode extends GameMode {
     const news = came && typeof came === 'object' ? came as Outcome | DominionNews : null;
     this.boardedNow = campaign.battle ? null : campaign.board(); // (the ends of a battle and a turn do that themselves)
     this.news = this.boardedNow ? both(news && 'caught' in news ? null : news, this.boardedNow) : news;
-    this.store.save(campaign);
+    this.keep(campaign);
     if (campaign.battle && !(this.news && ('caught' in this.news || this.news.met)) /* the player sees first who has caught the ark, or whom it ran into */) this.startBattle(crewFlies);
     else if (campaign.state.over) this.overWithout(campaign);
     else game.render();
@@ -160,8 +230,8 @@ export class CampaignMode extends GameMode {
 
   /** The same for the buttons of the fleet. What the map says above them stays, so that they don't move away from under the finger. */
   onFleet(what: (campaign: Campaign) => unknown): void {
-    const { improvedNow, news } = this;
-    this.onMap((c) => { what(c); this.improvedNow = improvedNow; return news; });
+    const { improvedNow, unlockedNow, news } = this;
+    this.onMap((c) => { what(c); this.improvedNow = improvedNow; this.unlockedNow = unlockedNow; return news; });
   }
 
   /** The hex that the map's panel is about. */
@@ -213,6 +283,13 @@ export class CampaignMode extends GameMode {
     const { ship, perks } = this.run?.newAce ?? {}, one = perks?.find((p) => p.id === perk);
     if (!ship || !one) return;
     this.onMap((c) => { c.choosePerk(perk); this.improvedNow = `${ship.name} has ${one.name} now.`; this.list = c.newAce ? 'ace' : null; });
+  }
+
+  /** Take this ship (id) from the faction that shares one, and go on to the next choice if there is one. */
+  pickShip(id: string): void {
+    const pick = this.run && shipPick(this.run);
+    if (!pick?.ships.some((s) => s.id === id)) return;
+    this.onMap((c) => { const came = pickShip(c, id); this.list = shipPick(c) ? 'pick' : null; return came; });
   }
 
   /** Pick a blueprint on the market's table (ship id), to choose which of the ark's goes for it, or none (null). */
@@ -273,7 +350,7 @@ export class CampaignMode extends GameMode {
 
   held(action: HeldAction): void {
     if (isBuild(action)) this.onMap((c) => { if (c.build(shipToBuild(action))) this.game.shipBuilt(); });
-    else if (action === 'newCampaign') this.startNew();
+    else if (action === 'newCampaign') this.giveUp();
     else if (action === 'retreat') this.retreat();
     else if (action === 'endTurn') this.onMap(END_TURN.run);
   }
@@ -285,7 +362,7 @@ export class CampaignMode extends GameMode {
     this.crewFlies = who === 'crew';
     this.wingman = who === 'two';
     this.seatPilots();
-    if (this.run) this.store.save(this.run);
+    if (this.run) this.keep(this.run);
     this.game.render();
   }
 
@@ -413,7 +490,7 @@ export class CampaignMode extends GameMode {
     this.news = campaign.settle(...howItWent(this.game.world!));
     // (Player 1 lost theirs: player 2 keeps their own all the same. One that waits for the next round of a quest isn't lost.)
     if (this.twoFly && theirs && campaign.state.fleet[0] === theirs && !campaign.allShips.includes(first)) campaign.assign(theirs, 1);
-    this.store.save(campaign);
+    this.keep(campaign);
     if (campaign.state.over) countEvent(`campaign/${campaign.state.over}`);
     this.game.showResult();
   }

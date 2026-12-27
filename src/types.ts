@@ -752,6 +752,7 @@ export interface CampaignOption {
   name: string;
   guards?: PlaceGuards;
   gives?: PlaceGift;
+  left?: 'ace' | 'blueprint' | 'part' | 'scrap';
   /** Hexes around the place. */
   uncovers?: Count;
   /** How much the alarm falls. */
@@ -934,7 +935,7 @@ export interface CampaignHelp {
 }
 
 /** How a place looks on the map. */
-export type PlaceLook = 'planet' | 'mine' | 'derelict' | 'wrecks' | 'station' | 'call' | 'patrol' | 'convoy' | 'gate' | 'shipyard' | 'listeningPost' | 'relay' | 'refugees' | 'nest' | 'market' | 'rival' | 'vault';
+export type PlaceLook = 'planet' | 'mine' | 'derelict' | 'wrecks' | 'station' | 'call' | 'patrol' | 'convoy' | 'gate' | 'shipyard' | 'listeningPost' | 'relay' | 'refugees' | 'nest' | 'market' | 'rival' | 'vault' | 'lastArk';
 
 /** A kind of place on the campaign's map. */
 export interface CampaignPlace {
@@ -950,6 +951,8 @@ export interface CampaignPlace {
   count: Count;
   /** Only some maps have it (map.rare). */
   rare?: boolean;
+  /** The id of another place. */
+  insteadOf?: string;
   /**
    * How far from the ark's start to the flagship: 0 is the start, 1 the flagship.
    * @minItems 2
@@ -980,6 +983,28 @@ export interface CampaignPlace {
   peaceful?: boolean;
   gate?: boolean;
   hears?: boolean;
+  /** A faction's (factions.list). */
+  homeworld?: boolean;
+}
+
+/** Those who hold a part of the campaign's galaxy, and what they fly (src/factions.ts). */
+export interface CampaignFaction {
+  /** @pattern ^[A-Za-z0-9_-]{1,64}$ */
+  id: string;
+  name: string;
+  description: string;
+  color: Color;
+  /** @minItems 1 */
+  homes: string[];
+  ships: { small: ShipId[]; middle: ShipId[]; great: ShipId[] };
+}
+
+/** How much more than usual the ships of a size are worth in the campaign (src/factions.ts, `sized`). */
+export interface CampaignSize {
+  metal: Positive;
+  /** (What abilities cost isn't among them: a graft would bring its own.) */
+  multiply: Omit<UpgradeStats, 'abilityCost' | 'primaryCost'>;
+  dominion: ShipId[];
 }
 
 /** What lies between the places of the campaign's map (src/terrain.ts). */
@@ -1142,6 +1167,29 @@ export interface CampaignRefit {
   pods?: number;
 }
 
+/** What a player can do in a campaign to unlock a start. */
+export type CampaignFeat = 'bays' | 'parts' | 'wins' | 'aces' | 'quests' | 'worlds' | 'starts';
+
+/** A way to set off on a campaign. */
+export interface CampaignStart {
+  /** @pattern ^[A-Za-z0-9_-]{1,64}$ */
+  id: string;
+  name: string;
+  description: string;
+  metal: Count;
+  crew: Count;
+  ships: ShipId[];
+  ace?: boolean;
+  refits?: string[];
+  alarm?: NonNegative;
+  unlock?: {
+    by: CampaignFeat;
+    /** @asType integer @minimum 1 */
+    count: number;
+    text: string;
+  };
+}
+
 /** config/campaign.json. */
 export interface CampaignConfig {
   map: {
@@ -1161,11 +1209,8 @@ export interface CampaignConfig {
     docks: Count;
     eachTurn: { metal: Count; crew: Count };
   };
-  start: {
-    metal: Count;
-    crew: Count;
-    ships: ShipId[];
-  };
+  start: { name: string; description: string; metal: Count; crew: Count; ships: ShipId[] };
+  starts: CampaignStart[];
   /** @asType integer @minimum 1 @maximum 3 */
   wing: number;
   enemyWing: {
@@ -1232,6 +1277,14 @@ export interface CampaignConfig {
   };
   quests: { carried: Count; oddities: CampaignOddity[]; list: CampaignQuest[] };
   dominion: ShipId[];
+  sizes: { middle: CampaignSize; great: CampaignSize };
+  factions: {
+    reach: Count;
+    apart: Count;
+    steps: { small: Positive; middle: Positive; great: Positive };
+    trust: { battle: Count; quest: Count; home: Count; homeLost: Count };
+    list: CampaignFaction[];
+  };
   flagship: {
     name: string;
     ship: ShipId;

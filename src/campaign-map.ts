@@ -9,6 +9,7 @@ import { FULL_TURN, QUARTER_TURN, angleOf, turned, type Radians } from './angles
 import { hexCentre, hexDistance, hexesOf, sameHex, WAY_COUNT, type Hex } from './hex.ts';
 import { factOf, guardsOf } from './campaign-words.ts';
 import { cardOf, couldBe, hasSpot, questsOf, type QuestState } from './quests.ts';
+import { factionCard, factionsOf, type FactionState, ownerOf, SIZES } from './factions.ts';
 import { EMPTY_SPACE, NEBULA_KINDS, SKY_H, SKY_W, type SkySpec } from './skygen.ts';
 import { runBands } from './texture-jobs.ts';
 import { skyPalettes } from './views/sky.ts';
@@ -241,6 +242,7 @@ export class MapPainter {
       g.stroke();
     });
 
+    this.paintSpace(g, hexes);
     this.paintTerrain(g);
     this.paintSignals(g);
     if (view.probing && !sameHex(cursor, state.ark)) this.paintWays(g);
@@ -430,6 +432,27 @@ export class MapPainter {
     g.restore();
   }
 
+  /** Whose space the hexes are in, as far as they are uncovered: a tint, with no edge, as the hexes have theirs. */
+  private paintSpace(g: CanvasRenderingContext2D, hexes: readonly Hex[]): void {
+    const { campaign: c } = this.view!;
+    for (const [i, h] of hexes.entries()) {
+      const owner = this.uncovered[i] > 0 && c.isSeen(h) ? ownerOf(c, h) : undefined;
+      if (!owner) continue;
+      outline(g, h, this.size, 1);
+      g.globalAlpha = 0.24 * this.uncovered[i];
+      g.fillStyle = factionCard(c, owner.id).color;
+      g.fill();
+      g.globalAlpha = 1;
+    }
+  }
+
+  /** A homeworld has a ring in its faction's colour, and their name over it, with a dot for each step of trust. */
+  private paintHome(g: CanvasRenderingContext2D, { id, step }: FactionState, spot: Spot): void {
+    const { name, color } = factionCard(this.view!.campaign, id), { x, y, hex: s } = spot;
+    onMap(g, spot, () => { g.beginPath(); g.arc(0, 0, s * 0.84, 0, FULL_TURN); g.strokeStyle = color; g.lineWidth = 2.5; g.stroke(); });
+    write(g, `${name.replace(/^The /, '')} ${SIZES.map((_, i) => (i < step ? '●' : '○')).join('')}`, x, linesOver(y, s).faction, s * 0.3, color, true, s * 3);
+  }
+
   private paintPlace(g: CanvasRenderingContext2D, place: Place, spot: Spot): void {
     const { campaign: c, portraits, game, ships } = this.view!, { x, hex: s } = spot, y = spot.y - s * HOVER, kind = c.kindOf(place), here = sameHex(place, c.state.ark);
     // (The number of a place changes when another is used up, its spot on the map doesn't.)
@@ -449,6 +472,7 @@ export class MapPainter {
     else if (kind.look === 'refugees') refugees(g, x, y, s * 0.74);
     else if (kind.look === 'rival') { g.save(); g.translate(x, y); glow(g, s * 0.8, 'rgba(255,215,106,0.35)'); g.restore(); guardsOf(c, place).slice(0, 1).forEach((id) => picture(g, ship(id), x, y - s * 0.06, s * 1.15, -QUARTER_TURN * 0.4)); }
     else if (kind.look === 'vault') vault(g, x, y, s * 0.72);
+    else if (kind.look === 'lastArk') brokenArk(g, ship(c.rules.ark.ship), x, y, s * 1.45);
     else if (kind.look === 'market') market(g, x, y, s * 0.72);
     else if (kind.look === 'nest') { eggs(g, x, y, s * 0.8); guardsOf(c, place).slice(0, 1).forEach((id) => picture(g, ship(id), x, y - s * 0.12, s * 1.15, -QUARTER_TURN * 0.6)); }
     else if (kind.look === 'call') beacon(g, x, y, s * 0.6);
@@ -456,10 +480,32 @@ export class MapPainter {
     else if (kind.look === 'wrecks') for (const [k, dx, dy] of [[0, -0.32, -0.12], [1, 0.3, 0.2], [2, 0.12, -0.36]] as const) { g.globalAlpha = here ? 0.35 : 0.6; picture(g, ship(c.rules.dominion[(own + k) % Math.max(1, c.rules.dominion.length)]), x + dx * s, y + dy * s, s * 0.62, own + k * 2); }
     else guardsOf(c, place).slice(0, 2).forEach((id, k) => picture(g, ship(id), x + (k ? 0.34 : -0.26) * s, y + (k ? 0.18 : -0.12) * s, s * (k ? 0.75 : 0.95), -QUARTER_TURN));
     g.globalAlpha = 1;
+    const owner = factionsOf(c).find((f) => sameHex(f.home, place) && kind.homeworld);
+    if (owner) this.paintHome(g, owner, spot);
     const fact = factOf(c, place);
-    if (fact) write(g, fact.text, x, y - s * 0.56, s * 0.28, TONES[fact.tone], true);
+    if (fact) write(g, fact.text, x, linesOver(spot.y, s).fact, s * 0.28, TONES[fact.tone], true);
     write(g, place.name, x, spot.y + s * 0.82, s * 0.3, place.held ? OURS : INK, false, s * 1.75);
   }
+}
+
+/** The wreck of an ark: its picture in two halves that have drifted apart, one of them still glowing where it broke. `size`: how long it was. */
+function brokenArk(g: CanvasRenderingContext2D, ark: Parameters<typeof picture>[1], x: number, y: number, size: number): void {
+  g.save();
+  g.translate(x, y);
+  glow(g, size * 0.42, 'rgba(255,140,60,0.5)');
+  g.globalAlpha *= 0.75;
+  for (const side of [-1, 1]) {
+    g.save();
+    g.translate(side * size * 0.1, side * size * 0.07);
+    g.rotate(side * 0.28 - 0.35);
+    g.beginPath();
+    // (Along a jagged line across its middle.)
+    for (const [dx, dy] of [[1, -1], [0.05, -1], [-0.06, -0.16], [0.07, -0.05], [-0.05, 0.07], [0.04, 0.17], [-0.02, 1], [1, 1]] as const) g.lineTo((side > 0 ? dx : dx - (dx === 1 ? 2 : 0)) * size, dy * size);
+    g.clip();
+    picture(g, ark, 0, 0, size);
+    g.restore();
+  }
+  g.restore();
 }
 
 /** Somebody who calls for help: a small beacon that sends out rings. `r`: how far they go. */
@@ -795,9 +841,18 @@ function glow(g: CanvasRenderingContext2D, r: number, color: Color): void {
   g.fillRect(-r, -r, r * 2, r * 2);
 }
 
+/** How large words are written: never too small to read, or larger than they need to be. */
+const letters = (size: number): number => clamp(size, 10.5, 18);
+
+/** Where the words over a place go, whose hex is `s` large with its middle at `y`: a fact, and over it the name of the faction whose homeworld it is. */
+export function linesOver(y: number, s: number): { fact: number; faction: number } {
+  const fact = y - s * (HOVER + 0.56);
+  return { fact, faction: fact - letters(s * 0.28) * 1.05 };
+}
+
 /** Words around a spot, with a dark edge so that they can be read over anything. `within`: a long name is drawn narrower to fit. */
 function write(g: CanvasRenderingContext2D, text: string, x: number, y: number, size: number, color: Color, bold = false, within?: number): void {
-  g.font = `${bold ? 700 : 500} ${clamp(size, 10.5, 18)}px system-ui, sans-serif`;
+  g.font = `${bold ? 700 : 500} ${letters(size)}px system-ui, sans-serif`;
   if (text === '?') g.font = `700 ${size}px system-ui, sans-serif`;
   g.textAlign = 'center';
   g.lineJoin = 'round';

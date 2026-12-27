@@ -11,10 +11,14 @@ import { hexDistance, sameHex, type Hex } from './hex.ts';
 import { canHear, choose, cardOf, couldBe, giveFor, handsFull, hasFoes, hasSpot, lacksShip, lend, mayFight, mayGive, mayLend, oddityOf, questsHere, questsOf, questText, roundsOf, stepOf, takeReading, tellsMore, toLend, walkAway, withNames, type QuestState } from './quests.ts';
 import { isOfUse, marketOf, onTheTable, type Lot } from './market.ts';
 import { captainOf, duelOf, placesToTell, type RivalNews, shipTrade } from './rival.ts';
+import { factionCard, type FactionState, hasReached, holdsHome, nextStep, ownerOf, type ShipPick, sized, sizeText } from './factions.ts';
+import { leftAt, nothingLeft } from './last-ark.ts';
 import { trialOf } from './vault.ts';
 import { listed } from './util.ts';
 import { guardsOwner, surelyGuarded, type Campaign, type DominionNews, type FleetShip, type Mover, type Outcome, type Place, type Scanned } from './campaign.ts';
-import type { CampaignGift, CampaignOption, CampaignQuest, CampaignRefit, ConvoyGift, ShipConfig } from './types.ts';
+import type { Mode } from './modes.ts';
+import type { StartsRecord } from './campaign-starts.ts';
+import type { CampaignConfig, CampaignGift, CampaignOption, CampaignQuest, CampaignRefit, CampaignStart, ConvoyGift, ShipConfig } from './types.ts';
 
 const lowerFirst = (text: string): string => text.charAt(0).toLowerCase() + text.slice(1);
 export const turnsText = (n: number): string => `${n} turn${n === 1 ? '' : 's'}`;
@@ -36,18 +40,38 @@ export const goodsText = ({ metal = 0, crew = 0, blueprints = 0, improvements = 
 export const partText = (c: Campaign, one: CampaignRefit): string =>
   (one.adds?.wing && !c.refits.includes(one) && c.ark.wing + one.adds.wing <= c.launches ? `${one.description}, which two players have already. The next bay needs this one` : one.description);
 
+/** What a campaign begins with, for the player to pick from. */
+export function startText(rules: CampaignConfig, ships: readonly ShipConfig[], { ships: ids, metal, crew, refits = [], ace, alarm }: CampaignStart): string {
+  const names = ids.flatMap((id) => ships.find((s) => s.id === id)?.name ?? []), parts = rules.refits.filter((r) => refits.includes(r.id)).map((r) => r.name.toLowerCase());
+  return [names.length && `${listed(names)}.`, `${metal || 'No'} metal, ${crew} crew.`, parts.length && `The ark has: ${listed(parts)}.`, ace && 'The first ship has an ace.', alarm && `The alarm starts at ${alarm} of ${rules.alarm.max}.`].filter(Boolean).join(' ');
+}
+/** How far the player has come with what unlocks a start. Empty if that says nothing. */
+export function progressText(rules: CampaignConfig, { best }: StartsRecord, { unlock }: CampaignStart): string {
+  const done = best[unlock!.by] ?? 0;
+  if (unlock!.count < 2 || done <= (unlock!.by === 'bays' ? rules.wing : 0)) return '';
+  return unlock!.by === 'starts' ? `${done} of ${unlock!.count}` : `Best so far: ${done}`;
+}
+
 /** One line about a thing the ark can do: what it brings, and who is in the way as far as the player may know. */
 export function optionText(c: Campaign, place: Place, option: CampaignOption, i: number): string {
   if (option.trades) return 'one of yours for theirs, captain and all';
   if (nothingToTell(c, option)) return 'they know of nothing that you don\'t';
   if (guardedByCaptain(c, place, i)) return `your first ship against theirs${(option.guards!.multiply?.crew ?? 1) < 1 ? ', short of crew' : ''}. The loser joins the winner`;
-  const { guards } = option, { transports = 0, all = {} } = guards?.convoy ?? {}, n = place.guards[i].length, each = goodsText(option.gives ?? {});
+  const { guards } = option, { transports = 0, all = {} } = guards?.convoy ?? {}, n = place.guards[i].length, each = listed([leftText(c, place, i), goodsText(option.gives ?? {})].filter(Boolean));
   const told = placesToTell(c, option.tells ?? 0).length;
   const more = [told && `${told === 1 ? 'one place' : `${told} places`} marked on your map`, option.uncovers && `a look at everything within ${hexesText(option.uncovers)}`, option.calms && `${option.calms} off the alarm`].filter((s): s is string => !!s);
   const gives = transports > 1 ? listed([each && `${each} for each of the ${transports} transports that you stop`, goodsText(all) && `${goodsText(all)} if you stop them all`, ...more].filter(Boolean)) : listed([each, goodsText(all), ...more].filter(Boolean));
   const slow = option.slows && option.slows.moves < c.ark.moves && `but the ark ${slowText(option.slows.moves, option.slows.turns)}`;
-  const danger = !guards ? '' : c.isTrial(place, i) ? 'if you win' : surelyGuarded(c.kindOf(place).options, i) ? (n ? transports ? `escorted by ${shipsText(n)}` : `${shipsText(n)} to ${guards.holdOut ? `hold off for ${guards.holdOut.seconds} seconds${guards.holdOut.toTheEnd ? '' : ', or beat'}` : 'beat'}${n > c.enemyLaunches(place) ? `, ${['one', 'two', 'three'][c.enemyLaunches(place) - 1]} at a time` : ''}${place.weak ? ', short of crew' : ''}` : 'its guards are gone') : 'perhaps an ambush';
+  // (At the wreck of the last ark the same guards are in the way of every option, which its description says.)
+  const danger = !guards || option.left ? '' : c.isTrial(place, i) ? 'if you win' : surelyGuarded(c.kindOf(place).options, i) ? (n ? transports ? `escorted by ${shipsText(n)}` : `${shipsText(n)} to ${guards.holdOut ? `hold off for ${guards.holdOut.seconds} seconds${guards.holdOut.toTheEnd ? '' : ', or beat'}` : 'beat'}${n > c.enemyLaunches(place) ? `, ${['one', 'two', 'three'][c.enemyLaunches(place) - 1]} at a time` : ''}${place.weak ? ', short of crew' : ''}` : 'its guards are gone') : 'perhaps an ambush';
   return [gives, slow, danger].filter(Boolean).join(', ');
+}
+
+/** What an option saves from the wreck of the last ark, if it is about that. */
+function leftText(c: Campaign, place: Place, i: number): string {
+  const { ace, ship, part } = leftAt(c, place, i) ?? {}, perk = ace && c.perks.find((p) => p.id === ace.perk);
+  if (ace) return `${ace.name} is alive in there${perk ? `: ${lowerFirst(perk.description)}` : ''}`;
+  return ship ? `the blueprint of the ${ship.name}` : part ? `the ${lowerFirst(part.name)}: ${lowerFirst(part.description)}` : '';
 }
 
 /** Does this option only tell of places, with none left to tell of? */
@@ -173,7 +197,7 @@ function terrainInfo(c: Campaign, at: Hex): HexInfo {
 
 /** Where what is at a place is headed, and what there is to do there. */
 const workFacts = (c: Campaign, place: Place): [string, string][] =>
-  [...headedFacts(c, place), ...captainFacts(c, place), ...c.kindOf(place).options.flatMap((o, i): [string, string][] => (o.quest || o.market ? [] : [[o.name, optionText(c, place, o, i)]]))];
+  [...headedFacts(c, place), ...captainFacts(c, place), ...c.kindOf(place).options.flatMap((o, i): [string, string][] => (o.quest || o.market || nothingLeft(c, place, i) ? [] : [[o.name, optionText(c, place, o, i)]]))];
 
 /** Name of the fact that says what readings tell of a hex. */
 export const SIGNAL = 'Signal';
@@ -202,7 +226,33 @@ function oddFacts(c: Campaign): [string, string][] {
 /** What the player knows of a hex. If a battle is on there, its odd rule comes first. */
 export function hexInfo(c: Campaign, at: Hex, shipById: (id: string) => ShipConfig | undefined): HexInfo {
   const info = knownOf(c, at, shipById);
-  return { ...info, facts: [...(c.state.battle && sameHex(at, c.state.ark) ? oddFacts(c) : []), ...signalFacts(c, at), ...info.facts] };
+  return { ...info, facts: [...(c.state.battle && sameHex(at, c.state.ark) ? oddFacts(c) : []), ...signalFacts(c, at), ...spaceFacts(c, at), ...info.facts] };
+}
+
+/** Whose space a hex is in, once it is seen. */
+function spaceFacts(c: Campaign, at: Hex): [string, string][] {
+  const owner = c.isSeen(at) ? ownerOf(c, at) : undefined;
+  return owner ? [[sameHex(owner.home, at) ? 'Homeworld of' : 'Space of', inSentence(factionCard(c, owner.id).name)]] : [];
+}
+
+/** What the next ship of a faction takes, in a few words. */
+export function nextShipText(c: Campaign, f: FactionState): string {
+  const next = nextStep(c, f);
+  if (!next) return 'They have shared all they will.';
+  const short = !hasReached(f, next), home = next.home && !holdsHome(c, f);
+  if (!short && !home) return 'They will share a ship with you now.';
+  return `They share a ${next.size} ship ${[short && `at ${next.trust} trust`, home && `once ${f.freed ? 'you hold their homeworld again' : 'their homeworld is free'}`].filter(Boolean).join(', ')}.`;
+}
+
+/** What there is to choose from a faction, and what comes of it. */
+export const pickText = ({ joins }: ShipPick): string => (joins ? 'The one you choose joins your fleet with a full crew, and you can build more like it.' : 'You can build the one you choose from now on.');
+
+/** A faction's name within a sentence: "the Brood". */
+export const inSentence = (name: string): string => name.replace(/^The /, 'the ');
+
+/** How to earn trust. */
+export function trustText({ rules: { factions: { trust: { battle, quest, home } } } }: Campaign): string {
+  return `Win battles in their space (+${battle}), finish calls for help heard there (+${quest}) and free their homeworld (+${home}).`;
 }
 
 function knownOf(c: Campaign, at: Hex, shipById: (id: string) => ShipConfig | undefined): HexInfo {
@@ -267,7 +317,7 @@ export function actionsAt(c: Campaign, at: Hex, probing = false): MapAction[] {
   return [
     ...questsHere(c).flatMap((q) => questActions(c, q)),
     ...(c.canAttackFlagship && state.fleet.length ? [attack] : []),
-    ...c.options.flatMap((o, i): MapAction[] => (o.trades ? (shipTrade(c) ? [{ id: 'trade-ships', label: o.name, opens: 'rival', run: () => null }] : []) : c.needsShips(i) || nothingToTell(c, o) || o.market || (o.quest && (!c.here!.quest || handsFull(c))) ? [] : [{ id: `option-${i}`, label: o.name, fights: surelyGuarded(c.options, i) && c.here!.guards[i].length > 0, run: (x) => x.act(i) }])),
+    ...c.options.flatMap((o, i): MapAction[] => (o.trades ? (shipTrade(c) ? [{ id: 'trade-ships', label: o.name, opens: 'rival', run: () => null }] : []) : c.needsShips(i) || nothingLeft(c, c.here!, i) || nothingToTell(c, o) || o.market || (o.quest && (!c.here!.quest || handsFull(c))) ? [] : [{ id: `option-${i}`, label: o.name, fights: surelyGuarded(c.options, i) && c.here!.guards[i].length > 0, run: (x) => x.act(i) }])),
     ...(marketOf(c) ? [{ id: 'trade', label: c.kindOf(c.here!).options.find((o) => o.market)!.name, opens: 'market' as const, run: () => null }] : []),
     ...(c.exit ? [{ id: 'through', label: c.exit.through === 'gate' ? 'Go through the gate' : 'Go back through', run: (x: Campaign) => x.goThrough() }] : []),
     // (After the way through, which it would close: it is the ark's work for the turn.)
@@ -364,9 +414,10 @@ export function outcomeText(came: Outcome | DominionNews, shipById: (id: string)
       came.came && outcomeText(came.came, shipById, questsAll),
     ].filter(Boolean).join(' ');
   }
-  const { metal, crew, blueprints, lost, scanned = [], offer, joined = [], weakened, quests = [], swung, blocked, through, probe, met, chasers = [], saved, aces = [], gone = [], gotOut = [], boarded = [], fitted = [], plans = [], convoy, noShipFor, calmed, uncovered, slowed, probes, swapped, rival, told, trial, towedOff } = came;
+  const { metal, crew, blueprints, lost, scanned = [], offer, joined = [], weakened, quests = [], swung, blocked, through, probe, met, chasers = [], trust = [], toPick = [], saved, aces = [], gone = [], gotOut = [], boarded = [], fitted = [], plans = [], convoy, noShipFor, calmed, uncovered, slowed, probes, swapped, rival, told, trial, towedOff, found, wreckAhead } = came;
   const names = (ids: string[]) => listed(ids.map((id) => shipById(id)?.name ?? id)), goods = goodsText({ metal, crew });
   return [
+    wreckAhead && 'Your last ark is out there somewhere, broken. There may be something left in it to save.',
     through && (through === 'gate' ? 'The ark came out of the other gate.' : 'The ark came out of another black hole.'),
     blocked && `Something was in the ark\'s way: ${blocked}.`,
     met && (met === true ? 'Ships of the Dominion are in the ark\'s way!' : `The ${met} is in the ark\'s way!`),
@@ -384,7 +435,7 @@ export function outcomeText(came: Outcome | DominionNews, shipById: (id: string)
     rival && rivalText(rival, names),
     trial && (trial === 'passed' ? 'You passed the trial.' : 'The vault has seen enough, and shuts for good.'),
     told && `${told.name} marked ${told.marked === 1 ? 'a place' : `${told.marked} places`} on your map${told.gone ? ', and flew on' : ''}.`,
-    joined.length > 0 && `The ${names(joined)} is yours.`,
+    joined.length > 0 && `The ${names(joined)} ${joined.length > 1 ? 'are' : 'is'} yours.`,
     weakened && `Those who guard ${weakened} are short of crew now.`,
     convoy && (convoy.stopped ? `You stopped ${convoy.stopped >= convoy.of ? 'every transport' : `${convoy.stopped} of ${convoy.of} transports`}.` : 'Every transport got away.'),
     goods && `You got ${goods}.`,
@@ -398,10 +449,13 @@ export function outcomeText(came: Outcome | DominionNews, shipById: (id: string)
     ...fitted.map((one) => `The ark has a part that nobody builds any more. ${one.name}: ${one.description}.`),
     ...plans.map((one) => `You can now build this into the ark. ${one.name}: ${one.description}.`),
     offer && 'There is an improvement to choose for one of your blueprints.',
+    ...trust.map(({ name, by, now }) => `${name}: ${by > 0 ? '+' : '−'}${Math.abs(by)} trust, ${now} now.`),
+    ...[...new Set(toPick)].map((name) => `${name} will share a ship with you: choose which.`),
     lost.length > 0 && `You lost the ${names(lost)}.`,
     gone.length > 0 && `${listed(gone)} won\'t come home.`,
     saved && `The sick bay saved ${saved} of the crew.`,
     ...aces.map(({ id, name, wins }) => (wins ? `${name} has won ${wins} battles, and gets another perk.` : `The ${names([id])} is an ace now: ${name}.`)),
+    found && `${found} was in the wreck, alive.${boarded.some((b) => b.name === found) ? '' : ' They wait for a ship without an ace.'}`,
     ...gotOut.filter((name) => !boarded.some((b) => b.name === name)).map((name) => `${name} got home in a pod.`),
     ...boarded.map(({ id, name }) => `${name} ${gotOut.includes(name) ? 'got home in a pod, and ' : ''}flies the ${names([id])} now.`),
     noShipFor && `${noShipFor === 1 ? 'An ace pilot was' : `${noShipFor} ace pilots were`} aboard, but you have no ship without one.`,
@@ -473,4 +527,17 @@ function flagshipText(world: World | null | undefined): string {
   if (!world || !boss?.alive || world.endTimer !== null) return '';
   const { phase } = boss.flagship!, escorts = escortsLeft(world, boss);
   return ['', `Shielded: beat its ${escorts === 1 ? 'last escort' : `${escorts} escorts`}`, 'Shield down: shoot it apart', 'Desperate: don\'t get rammed'][phase === 1 && !escorts ? 2 : phase]; // (the last escort can go before the flagship has noticed)
+}
+
+/**
+ * What the card of a ship shows: its stats, and a line over them. `own`: it is one of the ark's, as the ark builds it, and
+ * perhaps which one of the fleet. In the campaign the larger ships are stronger, whoever has them. Null if there is no such ship.
+ */
+export function shipCard({ mode, config: { ships, campaign: rules }, campaign: { run, kept } }: { mode: Mode; config: { ships: readonly ShipConfig[]; campaign: CampaignConfig }; campaign: { run: Campaign | null; kept: Campaign | null } }, id: string, own?: string): { ship: ShipConfig; top: string[] } | null {
+  const plain = ships.find((s) => s.id === id), ark = own === undefined ? null : run ?? kept;
+  if (!plain) return null;
+  const at = ark?.state.fleet[Number(own || NaN)], one = at?.id === id ? at : undefined, size = mode === 'campaign' ? sizeText(rules, id) : '';
+  if (!ark) return { ship: mode === 'campaign' ? sized(rules, plain) : plain, top: size ? [size] : [] };
+  const ship = one ? ark.builtAs(one) : ark.builtOf(id);
+  return { ship, top: [size, one?.name ? plain.name : '', ...(one ? ark.perksOf(one) : []).map((p) => p.name), ...ark.improvementsOf(id).map((i) => i.name)].filter(Boolean) };
 }

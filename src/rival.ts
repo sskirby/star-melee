@@ -35,7 +35,7 @@ export function captainOf(c: Campaign, place: Place): FleetShip | null {
   const [id] = place.guards[duelOf(c, place)] ?? [], ship = c.ships.find((s) => s.id === id);
   if (!ship) return null;
   const { seed, width } = c.state, [perk] = shuffled(c.perks.filter((p) => suits(ship, p)), makeRng(seed + PERK_SEED + place.row * width + place.col));
-  const captain: FleetShip = { id, crew: ship.crew, name: place.name, wins: c.winsForAce, ...(perk ? { perk: perk.id } : {}) };
+  const captain: FleetShip = { id, crew: ship.crew, name: place.name, wins: c.winsForAce, winsElsewhere: c.winsForAce, ...(perk ? { perk: perk.id } : {}) };
   return { ...captain, crew: c.builtAs(captain).crew };
 }
 

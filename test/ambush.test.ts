@@ -134,6 +134,7 @@ test('in the real game the gates open on both sides of the player\'s ships', asy
   g.setMode('campaign');
   g.campaign.startNew(7);
   const c = g.campaign.run!, y = c.state.places.find((x) => x.kind === 'derelict')!, option = c.kindOf(y).options.findIndex((o) => o.guards);
+  Object.assign(y, c.freeHexes.find((h) => c.enemyLaunches(h) === 2)!); // (they come one by one near where the ark starts)
   c.state.ark = { row: y.row, col: y.col };
   y.guards[option] = [A.id, B.id];
   g.campaign.onMap((x) => x.act(option));

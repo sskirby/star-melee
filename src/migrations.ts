@@ -517,6 +517,24 @@ export const MIGRATIONS: Migration[] = [
       m.transform('config/campaign.json', 'places', (places) => (!Array.isArray(places) ? places : places.map((p) => (isObj(p) && p.description === REBELS_BEFORE ? { ...p, description: REBELS_NOW } : p))));
     },
   },
+  {
+    note: 'the campaign\'s colonies are the homeworlds of factions, and there are three, and no nest has a faction\'s name',
+    run: (m) => m.transform('config/campaign.json', 'places', (places) => (!Array.isArray(places) ? places
+      : places.map((p) => (isObj(p) && p.id === 'colony' && p.homeworld === undefined ? { ...p, homeworld: true, ...(p.count === 2 ? { count: 3 } : {}), ...(p.description === COLONY ? { description: COLONY.replace('colony', 'world') } : {}) }
+        : isObj(p) && p.id === 'nest' && Array.isArray(p.names) ? { ...p, names: p.names.map((name) => (name === 'The Brood' ? 'The Clutch' : name)) } : p)))),
+  },
+  {
+    note: 'the campaign has the wreck of your last ark, after one that you lost',
+    run: (m) => m.transform('config/campaign.json', 'places', (places) => (!Array.isArray(places) || places.some((p) => isObj(p) && p.id === LAST_ARK.id) || !places.some((p) => isObj(p) && p.id === LAST_ARK.insteadOf) ? places : [...places, LAST_ARK])),
+  },
+  {
+    note: 'great ships are stronger in the campaign, so the beast of its nest has less extra crew',
+    run: (m) => m.transform('config/campaign.json', 'places', (places) => (!Array.isArray(places) ? places : places.map((p) => {
+      if (!isObj(p) || p.id !== 'nest' || !Array.isArray(p.options)) return p;
+      const options = p.options.map((o) => (isObj(o) && isObj(o.guards) && isObj(o.guards.multiply) && o.guards.multiply.crew === 2 ? { ...o, guards: { ...o.guards, multiply: { ...o.guards.multiply, crew: 1.2 } } } : o));
+      return { ...p, options, ...(p.description === NEST_BEFORE ? { description: NEST_NOW } : {}) };
+    }))),
+  },
 ];
 
 export const CONFIG_VERSION = 1 + MIGRATIONS.length;
@@ -909,8 +927,30 @@ const COLD_START: Json = {
   failed: 'The ship never got to jump.',
 };
 
+/** For migration 47: the wreck of the last ark, as it came. */
+const LAST_ARK: { [key: string]: Json } = {
+  id: 'last-ark',
+  look: 'lastArk',
+  names: ['Your last ark'],
+  count: 0,
+  where: [0, 0.9],
+  insteadOf: 'wrecks',
+  fromAfar: 'The wreck of an ark, with your own markings on it. Somebody else has found it too.',
+  description: 'The ark that you lost. Drive the scavengers off, and save one thing before it breaks up.',
+  options: [
+    { name: 'Wake the ace', guards: { ships: [1, 2], score: [15, 22], from: ['scrap_krusha', 'ravager_hulk', 'chrome_raider', 'torch_corvette'], skill: 'normal', hazards: 'low' }, left: 'ace' },
+    { name: 'Save the plans', guards: { same: true, ships: [1, 2], score: [15, 22], skill: 'normal', hazards: 'low' }, left: 'blueprint' },
+    { name: 'Take out the rare part', guards: { same: true, ships: [1, 2], score: [15, 22], skill: 'normal', hazards: 'low' }, left: 'part' },
+    { name: 'Strip it for metal', guards: { same: true, ships: [1, 2], score: [15, 22], skill: 'normal', hazards: 'low' }, left: 'scrap', gives: { metal: 30 } },
+  ],
+  alarm: 0,
+};
+
 /** For migration 45: what was said of the rebels' world, and what is since. */
 const REBELS_BEFORE = 'This world never gave in. Free it, and three rebel ships fight on your side against the flagship.', REBELS_NOW = 'This world never gave in. Free it, and two rebel ships fight on your side against the flagship, one after the other.';
+
+/** For migration 46: what the player read about a colony. */
+const COLONY = 'A colony that the Dominion holds down. Its people will join your crews.';
 
 /** For migration 44: relay stations, as they came. */
 const RELAY: { [key: string]: Json } = {
@@ -939,6 +979,9 @@ const KEYS_BEFORE: readonly PlayerKeys[] = [
   { thrust: 'KeyW', down: 'KeyS', left: 'KeyA', right: 'KeyD', primary: 'KeyF', secondary: 'KeyG' },
   { thrust: 'ArrowUp', down: 'ArrowDown', left: 'ArrowLeft', right: 'ArrowRight', primary: 'Period', secondary: 'Slash' },
 ];
+
+const NEST_BEFORE = 'A beast as old as the stars around it guards its eggs here, and it is twice as hard to kill as others of its kind. Between them lie the wrecks of all who came before you.';
+const NEST_NOW = 'A beast as old as the stars around it guards its eggs here, and it is harder to kill than others of its kind. Between them lie the wrecks of all who came before you.';
 
 export interface MigrateResult {
   files: TweakFiles;

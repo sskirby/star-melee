@@ -1,7 +1,16 @@
 {
   "map": { "width": 13, "height": 9, "spacing": 2, "rare": 3, "worlds": 2 },
   "ark": { "ship": "ragnarok_ark", "moves": 2, "sight": 2, "signals": 5, "docks": 6, "eachTurn": { "metal": 2, "crew": 4 } },
-  "start": { "metal": 25, "crew": 60, "ships": ["iron_swarm", "chrome_raider", "starwing_brawler"] },
+  "start": { "name": "Refugees", "description": "Three small ships that got away. Nobody expects much of you.", "metal": 25, "crew": 60, "ships": ["iron_swarm", "chrome_raider", "starwing_brawler"] },
+  "starts": [
+    { "id": "wing-leaders", "name": "Wing leaders", "description": "Two fighters that go into battle side by side from the first day. They hit hard, and don't last long.", "metal": 0, "crew": 50, "ships": ["talon_interceptor", "red_marlin"], "refits": ["bay-2"], "unlock": { "by": "bays", "count": 3, "text": "Buy the third launch bay" } },
+    { "id": "survey-ship", "name": "Survey ship", "description": "The ark sees further and goes further than any other. Its fleet has some catching up to do.", "metal": 0, "crew": 50, "ships": ["variable_kestrel", "iron_swarm"], "refits": ["drive", "sensors", "probe"], "unlock": { "by": "quests", "count": 1, "text": "Finish a quest" } },
+    { "id": "last-of-the-line", "name": "Last of the line", "description": "One great ship, and nobody to fly beside it. Lose it early, and there is no metal for another.", "metal": 0, "crew": 40, "ships": ["dawnstar_battleship"], "unlock": { "by": "wins", "count": 5, "text": "Win five battles with one ship" } },
+    { "id": "scrapyard", "name": "Scrapyard", "description": "One ship, held together by hope, and a smelter that makes metal out of anything. Poor now, rich later.", "metal": 25, "crew": 50, "ships": ["scrap_krusha"], "refits": ["smelter"], "unlock": { "by": "parts", "count": 10, "text": "Fit ten parts to the ark" } },
+    { "id": "flight-academy", "name": "Flight academy", "description": "An ace leads the way, and teaches: your other pilots become aces sooner.", "metal": 20, "crew": 60, "ships": ["starwing_brawler", "iron_swarm"], "ace": true, "refits": ["school"], "unlock": { "by": "aces", "count": 3, "text": "Have three aces at once" } },
+    { "id": "deserters", "name": "Deserters", "description": "Good ships that used to be the Dominion's. It wants them back, and is on the alert already.", "metal": 30, "crew": 60, "ships": ["dominion_wedge", "veiled_crescent", "iron_swarm"], "alarm": 4, "unlock": { "by": "worlds", "count": 2, "text": "Free two Dominion worlds in one campaign" } },
+    { "id": "one-small-ship", "name": "One small ship", "description": "No fleet, hardly any metal, and a galaxy to free. For those who think the others are too easy.", "metal": 10, "crew": 30, "ships": ["iron_swarm"], "unlock": { "by": "starts", "count": 3, "text": "Win from three different starts" } }
+  ],
   "wing": 1,
   "enemyWing": { "two": 0.5, "three": 0.85 },
   "countdown": 3,
@@ -320,6 +329,42 @@
     ]
   },
   "dominion": ["iron_swarm", "chrome_raider", "dominion_wedge", "tomb_scythe", "zealot_lantern", "veiled_crescent", "talon_interceptor", "basilica_dreadnought"],
+  "sizes": {
+    "middle": { "metal": 1.1, "multiply": { "crew": 1.15, "energy": 1.15, "regen": 1.15 }, "dominion": ["dominion_wedge", "tomb_scythe", "veiled_crescent"] },
+    "great": { "metal": 1.4, "multiply": { "crew": 1.35, "energy": 1.3, "regen": 1.3 }, "dominion": ["zealot_lantern", "basilica_dreadnought"] }
+  },
+  "factions": {
+    "reach": 3, "apart": 5,
+    "steps": { "small": 1, "middle": 4, "great": 7 },
+    "trust": { "battle": 1, "quest": 2, "home": 3, "homeLost": 1 },
+    "list": [
+      {
+        "id": "alliance", "name": "The Old Alliance", "color": "#6fb4ff", "homes": ["Concordia", "Port Meridian", "High Anchorage"],
+        "description": "They kept the peace here, before the Dominion came. Their shipyards still do honest work.",
+        "ships": { "small": ["starwing_brawler", "torch_corvette", "formic_breaker"], "middle": ["concord_explorer", "singularity_frigate"], "great": ["bastion_carrier", "dawnstar_battleship"] }
+      },
+      {
+        "id": "captains", "name": "The Free Captains", "color": "#ff9d45", "homes": ["Rustport", "Last Tankard", "Tollgate"],
+        "description": "Traders, raiders and scrappers. They bow to nobody, and least of all to a toll gate that isn't theirs.",
+        "ships": { "small": ["variable_kestrel", "kharr_raptor"], "middle": ["ravager_hulk", "scrap_krusha", "red_marlin"], "great": ["stasis_warden"] }
+      },
+      {
+        "id": "courts", "name": "The Elder Courts", "color": "#b98cff", "homes": ["Vael Tirion", "The Ninth Court", "Ysmere"],
+        "description": "They were old when the stars here were young, and have not hurried since.",
+        "ships": { "small": ["fold_navigator", "ragnarok_ark"], "middle": ["psion_arbiter", "shard_lattice"], "great": ["wraithsong_corsair"] }
+      },
+      {
+        "id": "brood", "name": "The Brood", "color": "#58d68a", "homes": ["The Warm Dark", "First Nest", "Mother's Hollow"],
+        "description": "Their ships are grown, not built, and some of them are fond of their pilots.",
+        "ships": { "small": ["mire_leech"], "middle": ["umbral_weaver", "hex_bloom"], "great": ["hive_kraken"] }
+      },
+      {
+        "id": "unlikely", "name": "The Unlikely", "color": "#ff8fc7", "homes": ["Probably", "Elsewhere", "The Other Side of Tuesday"],
+        "description": "By any fair reckoning, none of them should exist. They try not to dwell on it.",
+        "ships": { "small": ["nova_ascendant"], "middle": ["grid_lightjet", "paradox_box"], "great": ["polite_disagreement", "golden_improbability", "teardrop_probe"] }
+      }
+    ]
+  },
   "flagship": {
     "name": "Dominion flagship",
     "ship": "dominion_wedge",
@@ -334,7 +379,7 @@
       "rage": { "crewShare": 0.35, "shieldSeconds": 6, "thrust": 2, "maxSpeed": 1.4, "ramDamage": 6 }
     },
     "multiply": { "crew": 2.8, "energy": 2.5, "regen": 2.5, "thrust": 1.3, "turnRate": 1.5 },
-    "escorts": { "chance": 1, "ships": [3, 3], "score": [14, 20], "skill": "normal", "hazards": "normal" }
+    "escorts": { "chance": 1, "ships": [3, 3], "score": [14, 27], "skill": "normal", "hazards": "normal" }
   },
   "places": [
     {
@@ -387,9 +432,9 @@
       "eachTurn": { "metal": 2, "crew": 3 }, "alarm": 2, "lastBattle": { "rebels": { "score": [14, 22], "skill": "normal", "crew": 0.5 } }
     },
     {
-      "id": "colony", "look": "planet", "names": ["Verdance", "New Halcyon", "Rime", "Thalassa"], "count": 2, "where": [0.2, 0.7],
+      "id": "colony", "look": "planet", "names": ["Verdance", "New Halcyon", "Rime", "Thalassa"], "homeworld": true, "count": 3, "where": [0.2, 0.7],
       "fromAfar": "A world that the Dominion holds. What its people could do for you, you will learn there.",
-      "description": "A colony that the Dominion holds down. Its people will join your crews.",
+      "description": "A world that the Dominion holds down. Its people will join your crews.",
       "options": [{ "name": "Free the planet", "guards": { "ships": [1, 2], "score": [14, 22], "skill": "easy", "hazards": "low", "mines": 16 }, "gives": { "crew": 20 }, "holds": true }],
       "eachTurn": { "metal": 2, "crew": 4 }, "alarm": 2
     },
@@ -416,6 +461,18 @@
       "description": "What is left of an old battle. Searching it takes a while, and somebody may notice.",
       "options": [{ "name": "Search the wrecks", "gives": { "metal": 15, "crew": 10 } }],
       "alarm": 1
+    },
+    {
+      "id": "last-ark", "look": "lastArk", "names": ["Your last ark"], "count": 0, "where": [0, 0.9], "insteadOf": "wrecks",
+      "fromAfar": "The wreck of an ark, with your own markings on it. Somebody else has found it too.",
+      "description": "The ark that you lost. Drive the scavengers off, and save one thing before it breaks up.",
+      "options": [
+        { "name": "Wake the ace", "guards": { "ships": [1, 2], "score": [15, 22], "from": ["scrap_krusha", "ravager_hulk", "chrome_raider", "torch_corvette"], "skill": "normal", "hazards": "low" }, "left": "ace" },
+        { "name": "Save the plans", "guards": { "same": true, "ships": [1, 2], "score": [15, 22], "skill": "normal", "hazards": "low" }, "left": "blueprint" },
+        { "name": "Take out the rare part", "guards": { "same": true, "ships": [1, 2], "score": [15, 22], "skill": "normal", "hazards": "low" }, "left": "part" },
+        { "name": "Strip it for metal", "guards": { "same": true, "ships": [1, 2], "score": [15, 22], "skill": "normal", "hazards": "low" }, "left": "scrap", "gives": { "metal": 30 } }
+      ],
+      "alarm": 0
     },
     {
       "id": "station", "look": "station", "names": ["Halden Station", "The Lyceum", "Far Meridian", "Station Nine"], "count": 3, "where": [0.15, 0.9],
@@ -494,12 +551,12 @@
       "alarm": 0, "rare": true
     },
     {
-      "id": "nest", "look": "nest", "names": ["The Brood", "Mother of Spores"], "count": 1, "where": [0.35, 0.95],
+      "id": "nest", "look": "nest", "names": ["The Clutch", "Mother of Spores"], "count": 1, "where": [0.35, 0.95],
       "fromAfar": "Something huge is asleep there, among things that glow. Or it isn't asleep.",
-      "description": "A beast as old as the stars around it guards its eggs here, and it is twice as hard to kill as others of its kind. Between them lie the wrecks of all who came before you.",
+      "description": "A beast as old as the stars around it guards its eggs here, and it is harder to kill than others of its kind. Between them lie the wrecks of all who came before you.",
       "options": [
-        { "name": "Fight it for the wrecks", "guards": { "ships": [1, 1], "score": [0, 100], "from": ["hive_kraken"], "multiply": { "crew": 2 }, "skill": "normal", "hazards": "low" }, "gives": { "metal": 50 } },
-        { "name": "Fight it for an egg", "guards": { "ships": [1, 1], "score": [0, 100], "from": ["hive_kraken"], "multiply": { "crew": 2 }, "skill": "normal", "hazards": "low", "same": true }, "gives": { "blueprints": 1 } }
+        { "name": "Fight it for the wrecks", "guards": { "ships": [1, 1], "score": [0, 100], "from": ["hive_kraken"], "multiply": { "crew": 1.2 }, "skill": "normal", "hazards": "low" }, "gives": { "metal": 50 } },
+        { "name": "Fight it for an egg", "guards": { "ships": [1, 1], "score": [0, 100], "from": ["hive_kraken"], "multiply": { "crew": 1.2 }, "skill": "normal", "hazards": "low", "same": true }, "gives": { "blueprints": 1 } }
       ],
       "alarm": 0, "rare": true
     },

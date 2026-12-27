@@ -24,7 +24,7 @@ const PLAIN: CampaignConfig['signatures'] = [
   { ship: 'golden_improbability', name: 'Infinite tea', description: 'The Improbability Drive takes half the energy', change: { secondary: { type: 'improbability', energyCost: 5 } } },
 ];
 const rules = (over: Partial<CampaignConfig> = {}): CampaignConfig => ({
-  ...structuredClone(shipped), signatures: [...shipped.signatures.filter((s) => !PLAIN.some((one) => one.ship === s.ship)), ...PLAIN], start: { metal: 40, crew: 60, ships: ['iron_swarm', 'chrome_raider'] }, dominion: ['iron_swarm'], terrain: [], places: [place()], ...over,
+  ...structuredClone(shipped), signatures: [...shipped.signatures.filter((s) => !PLAIN.some((one) => one.ship === s.ship)), ...PLAIN], start: { ...shipped.start, metal: 40, crew: 60, ships: ['iron_swarm', 'chrome_raider'] }, dominion: ['iron_swarm'], terrain: [], places: [place()], ...over,
 });
 /** A campaign with the ark on its first place already. */
 function there(over: Partial<CampaignConfig> = {}): Campaign {
@@ -289,7 +289,7 @@ test('a convoy that got away uncovers nothing and slows nobody', () => {
 
 test('a crowded map is drawn again often, but a large one less, or it would keep the player waiting', () => {
   const { map: { width, height } } = shipped, count = Campaign.start(shipped, ships, 1).state.places.length;
-  assert.deepEqual([redrawsOf(width * height, count), redrawsOf(31 * 21, 140), redrawsOf(35, 0)], [76, 5, 80]);
+  assert.deepEqual([redrawsOf(width * height, count), redrawsOf(31 * 21, 140), redrawsOf(35, 0)], [74, 5, 80]);
 });
 
 test('guards can be of other ships than the Dominion\'s, and stronger than they are', () => {
@@ -297,7 +297,7 @@ test('guards can be of other ships than the Dominion\'s, and stronger than they 
   assert.deepEqual(c.state.places[0].guards, [['hive_kraken']]);
   c.state.places[0].weak = 0.5;
   c.act(0);
-  const [beast] = c.battle!.teamFleets[1], { crew } = shipById(ships, 'hive_kraken');
+  const [beast] = c.battle!.teamFleets[1], { crew } = c.builtOf('hive_kraken');
   assert.deepEqual([beast.crew, beast.crewMax, beast.aboard], [crew * 2, crew * 2, crew]);
 });
 
@@ -317,7 +317,7 @@ test('two things to do with the same guards: who beats them for one has beaten t
 });
 
 test('at most three of a side fight at once', () => {
-  const c = there({ places: [guarded()], start: { metal: 0, crew: 0, ships: Array(5).fill('iron_swarm') } });
+  const c = there({ places: [guarded()], start: { ...shipped.start, metal: 0, crew: 0, ships: Array(5).fill('iron_swarm') } });
   c.act(0);
   assert.deepEqual([c.battle!.seats.map((s) => s.side), c.battle!.teamFleets[0].length], [[0, 0, 0, 1, 1, 0], 5]);
   assert.deepEqual(c.battle!.seats.map((s) => !!s.empty), [false, false, false, false, false, true], 'the last seat is for a ship that the ark sends in early');
@@ -374,7 +374,7 @@ test('ships that come from reserve have the crew they had left too', () => {
 // ---------------------------------------------------------------- the flagship
 
 test('each place that weakens the flagship does so while it is held', () => {
-  const c = there({ places: [place({ options: [{ name: 'Free', holds: true }], weakens: { crew: 0.5 } })] }), wedge = shipById(ships, shipped.flagship.ship);
+  const c = there({ places: [place({ options: [{ name: 'Free', holds: true }], weakens: { crew: 0.5 } })] }), wedge = c.builtOf(shipped.flagship.ship);
   const strong = c.flagship;
   assert.equal(strong.crew, Math.round(wedge.crew * shipped.flagship.multiply.crew!));
   c.act(0);
@@ -525,7 +525,7 @@ test('a kept campaign that makes no sense is refused', () => {
   const parse = (over: object) => parseCampaign(JSON.stringify({ ...state, ...over }), r, ships);
   assert.ok(parse({}));
   for (const text of [null, '', '{', '7', '[]', '{}']) assert.equal(parseCampaign(text, r, ships), null, String(text));
-  for (const key of Object.keys(without(state, 'terrain', 'refits', 'grows')) as (keyof CampaignState)[]) assert.equal(parseCampaign(JSON.stringify(without(state, key)), r, ships), null, `without ${key}`);
+  for (const key of Object.keys(without(state, 'terrain', 'refits', 'grows', 'sized')) as (keyof CampaignState)[]) assert.equal(parseCampaign(JSON.stringify(without(state, key)), r, ships), null, `without ${key}`);
   for (const wrong of [
     { version: 2 }, { metal: -1 }, { crew: -0.5 }, { crew: '5' }, { alarm: 'x' }, { ark: { row: 99, col: 0 } }, { fleet: [{ id: 'nobody', crew: 1 }] }, { fleet: [{ id: 'iron_swarm', crew: 0 }] },
     { blueprints: ['nobody'] }, { seen: [9999] }, { noticed: [1] }, { places: [{ ...state.places[0], kind: 'gone' }] }, { places: [{ ...state.places[0], guards: [] }] }, { places: [{ ...state.places[0], visited: 'yes' }] },

@@ -2,10 +2,15 @@ name: Evals
 
 # Tests the leaderboard's word list and Claude models on telling rude names from innocent ones (evals/README.md).
 # Every run costs money, so only by hand. Claude knows this job by the token that GitHub gives it, as in pilot-round.yml,
-# and lets in only jobs of main.
+# and lets in only this one, on main. It has a service account and a workspace of its own, apart from the arena's.
 
 on:
   workflow_dispatch:
+    inputs:
+      models:
+        description: The Claude models to ask, with spaces between them. Empty for those in evals/run.ts
+      prompt:
+        description: A draft of the prompt to try. Empty for the one in evals/judge.ts
 
 permissions:
   contents: read
@@ -27,10 +32,12 @@ jobs:
       - run: npm ci --ignore-scripts
       - shell: bash
         env:
+          MODELS: ${{ inputs.models }}
+          DRAFT: ${{ inputs.prompt }}
           # (These say who we are, and are no secret.)
-          ANTHROPIC_FEDERATION_RULE_ID: fdrl_01DSanq8qbkUw92WQJNifdCe
+          ANTHROPIC_FEDERATION_RULE_ID: fdrl_014ncdcyHT8GsLqJrhfrGKyw
           ANTHROPIC_ORGANIZATION_ID: 961a2a4d-e6b7-8128-8000-049dab5ab4ae
-          ANTHROPIC_SERVICE_ACCOUNT_ID: svac_01G7t87PxzPSCBK3926mKHcM
+          ANTHROPIC_SERVICE_ACCOUNT_ID: svac_01DGdtKr5HTnGUzpzVkVsyhD
           ANTHROPIC_WORKSPACE_ID: wrkspc_01QUXfadrhaPBwxmdmJ9N73Y
           ANTHROPIC_IDENTITY_TOKEN_FILE: ${{ runner.temp }}/identity
         run: |
@@ -43,4 +50,8 @@ jobs:
           identify
           while sleep 120; do identify || true; done &
           trap "kill $!" EXIT
-          node evals/run.ts
+          if [ "$DRAFT" ]; then
+            printf '%s' "$DRAFT" > "$RUNNER_TEMP/draft"
+            set -- --prompt "$RUNNER_TEMP/draft"
+          fi
+          node evals/run.ts "$@" $MODELS

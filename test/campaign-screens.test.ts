@@ -4,6 +4,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { openGame, type BareGame } from './bare-game.ts';
 import { frameTime, headingTo, hexAt, mapSize, placeOf } from '../src/campaign-map.ts';
+import { NO_RECORD, StartsStore } from '../src/campaign-starts.ts';
 import { battleResult, factOf, guardsOf, optionText, outcomeText, placesWithFact } from '../src/campaign-words.ts';
 import { asPicture } from '../src/portraits.ts';
 import { hexDistance, hexesOf, sameHex } from '../src/hex.ts';
@@ -18,9 +19,11 @@ const { keptCampaignNews } = await import('../src/campaign-ui.tsx'); // (which o
 
 const KEPT = 'kirbyMelee.campaign';
 
-/** A campaign on the map, always the same one. */
+/** A campaign on the map, always the same one. (The player has unlocked every start before, so no news speaks of them: test/campaign-starts.test.ts is about those.) */
 async function campaign(options?: Parameters<typeof openGame>[0]): Promise<{ p: BareGame; c: Campaign }> {
   const p = await openGame(options);
+  p.game.campaign.record = { ...NO_RECORD, unlocked: p.game.config.campaign.starts.map((s) => s.id) };
+  new StartsStore().save(p.game.campaign.record);
   p.game.setMode('campaign');
   p.game.campaign.startNew(7);
   return { p, c: wellEquipped(p.game.campaign.run!) };
@@ -629,6 +632,18 @@ test('a signature says whose it is, and is offered to no other blueprint', async
   assert.doesNotMatch(p.text('improve-ships'), /Iron Swarm/);
   p.game.campaign.improve('chrome_raider');
   assert.match(p.text('fleet'), /Proximity fuses/);
+});
+
+test('why a great ship can\'t have a graft is told by the battery that it has in the campaign', async () => {
+  const p = await openGame({ tweaks: { 'config/ships/nova_ascendant.json': { secondary: { energyCost: 46 } } } }); // (a Dawnstar's holds 40, and 52 in the campaign)
+  p.game.setMode('campaign');
+  p.game.campaign.startNew(3);
+  const c = p.game.campaign.run!;
+  c.state.blueprints.push('dawnstar_battleship');
+  c.state.improved = { dawnstar_battleship: ['signature:dawnstar_battleship'] };
+  c.state.offers = [['graft:nova_ascendant', 'engine']];
+  p.game.campaign.showImprovements('graft:nova_ascendant');
+  p.assertSays('improve-ships', 'Dawnstar Battleship', 'Its Fast capacitors needs its own special');
 });
 
 test('a graft says whose special it is, what it takes the place of, and why a blueprint can\'t have it', async () => {
@@ -1265,15 +1280,18 @@ test('online play leaves the campaign, doesn\'t offer it, and a host\'s tweaks c
   assert.match(p.text('campaign-panel'), /doesn't fit/);
 });
 
-test('holding "Give it up" begins a new campaign', async () => {
+test('holding "Give it up" ends the campaign, and the menu offers the ways to set off on another', async () => {
   const { p, c } = await campaign(), { game } = p;
   game.campaign.onMap((x) => x.endTurn());
   game.showMenu();
   assert.ok(game.holdButton('newCampaign'));
   p.tick(120);
-  assert.equal(game.overlay, 'campaign');
-  assert.notEqual(game.campaign.run!.state.seed, c.state.seed);
-  assert.equal(game.campaign.run!.state.turn, 1);
+  assert.equal(game.overlay, 'menu');
+  assert.match(p.text('campaign-panel'), /^A new campaign/);
+  assert.equal((await openGame({ saved: { [KEPT]: localStorage.getItem(KEPT)! } })).game.campaign.kept, null);
+  p.tick(60);
+  p.press('Enter');
+  assert.notEqual(p.game.campaign.run?.state.seed, c.state.seed);
 });
 
 test('the panel says where ships of the Dominion are headed, and which places they come for', async () => {
@@ -1528,13 +1546,13 @@ test('a beast\'s nest: one beast for two things to fight it for, and its strengt
   c.uncover(nest);
   p.game.campaign.pointAt(nest);
   assert.deepEqual([guardsOf(c, nest), factOf(c, nest)!.text], [['hive_kraken'], '1 ship']);
-  assert.match(p.text('hex-info'), /Its crew ?2 times as many as usual/);
+  assert.match(p.text('hex-info'), /Its crew ?1\.2 times as many as usual/);
   assert.doesNotMatch(p.text('hex-info'), /metal|blueprint/);
   arkAt(p, c, 'nest');
   assert.match(p.text('hex-info'), /Fight it for the wrecks ?50 metal, 1 ship to beat ?Fight it for an egg ?1 blueprint, 1 ship to beat/);
   p.game.campaign.onMap((x) => x.act(1));
   const beast = p.game.world!.ships.findIndex((s) => s.cfg.id === 'hive_kraken');
-  assert.equal(p.game.world!.ships[beast].crew, 2 * p.game.shipById('hive_kraken')!.crew);
+  assert.equal(p.game.world!.ships[beast].crew, Math.round(1.2 * c.builtOf('hive_kraken').crew));
   p.game.startsIn = 0;
   lose(p, beast);
   assert.match(p.text('battle-news'), /You can now build the Hive Kraken\./);

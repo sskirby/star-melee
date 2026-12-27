@@ -91,6 +91,12 @@
   "start": {
    "type": "object",
    "properties": {
+    "name": {
+     "type": "string"
+    },
+    "description": {
+     "type": "string"
+    },
     "metal": {
      "$ref": "#/definitions/Count"
     },
@@ -105,6 +111,8 @@
     }
    },
    "required": [
+    "name",
+    "description",
     "metal",
     "crew",
     "ships"
@@ -112,6 +120,12 @@
    "additionalProperties": false,
    "patternProperties": {
     "^_": {}
+   }
+  },
+  "starts": {
+   "type": "array",
+   "items": {
+    "$ref": "#/definitions/CampaignStart"
    }
   },
   "wing": {
@@ -434,6 +448,103 @@
     "$ref": "#/definitions/ShipId"
    }
   },
+  "sizes": {
+   "type": "object",
+   "properties": {
+    "middle": {
+     "$ref": "#/definitions/CampaignSize"
+    },
+    "great": {
+     "$ref": "#/definitions/CampaignSize"
+    }
+   },
+   "required": [
+    "middle",
+    "great"
+   ],
+   "additionalProperties": false,
+   "patternProperties": {
+    "^_": {}
+   }
+  },
+  "factions": {
+   "type": "object",
+   "properties": {
+    "reach": {
+     "$ref": "#/definitions/Count"
+    },
+    "apart": {
+     "$ref": "#/definitions/Count"
+    },
+    "steps": {
+     "type": "object",
+     "properties": {
+      "small": {
+       "$ref": "#/definitions/Positive"
+      },
+      "middle": {
+       "$ref": "#/definitions/Positive"
+      },
+      "great": {
+       "$ref": "#/definitions/Positive"
+      }
+     },
+     "required": [
+      "small",
+      "middle",
+      "great"
+     ],
+     "additionalProperties": false,
+     "patternProperties": {
+      "^_": {}
+     }
+    },
+    "trust": {
+     "type": "object",
+     "properties": {
+      "battle": {
+       "$ref": "#/definitions/Count"
+      },
+      "quest": {
+       "$ref": "#/definitions/Count"
+      },
+      "home": {
+       "$ref": "#/definitions/Count"
+      },
+      "homeLost": {
+       "$ref": "#/definitions/Count"
+      }
+     },
+     "required": [
+      "battle",
+      "quest",
+      "home",
+      "homeLost"
+     ],
+     "additionalProperties": false,
+     "patternProperties": {
+      "^_": {}
+     }
+    },
+    "list": {
+     "type": "array",
+     "items": {
+      "$ref": "#/definitions/CampaignFaction"
+     }
+    }
+   },
+   "required": [
+    "reach",
+    "apart",
+    "steps",
+    "trust",
+    "list"
+   ],
+   "additionalProperties": false,
+   "patternProperties": {
+    "^_": {}
+   }
+  },
   "flagship": {
    "type": "object",
    "properties": {
@@ -482,6 +593,7 @@
   "map",
   "ark",
   "start",
+  "starts",
   "wing",
   "enemyWing",
   "countdown",
@@ -505,6 +617,8 @@
   "aces",
   "quests",
   "dominion",
+  "sizes",
+  "factions",
   "flagship",
   "places"
  ],
@@ -521,9 +635,98 @@
    "type": "string",
    "pattern": "^[A-Za-z0-9_-]{1,64}$"
   },
+  "CampaignStart": {
+   "type": "object",
+   "properties": {
+    "id": {
+     "type": "string",
+     "pattern": "^[A-Za-z0-9_-]{1,64}$"
+    },
+    "name": {
+     "type": "string"
+    },
+    "description": {
+     "type": "string"
+    },
+    "metal": {
+     "$ref": "#/definitions/Count"
+    },
+    "crew": {
+     "$ref": "#/definitions/Count"
+    },
+    "ships": {
+     "type": "array",
+     "items": {
+      "$ref": "#/definitions/ShipId"
+     }
+    },
+    "ace": {
+     "type": "boolean"
+    },
+    "refits": {
+     "type": "array",
+     "items": {
+      "type": "string"
+     }
+    },
+    "alarm": {
+     "$ref": "#/definitions/NonNegative"
+    },
+    "unlock": {
+     "type": "object",
+     "properties": {
+      "by": {
+       "$ref": "#/definitions/CampaignFeat"
+      },
+      "count": {
+       "type": "integer",
+       "minimum": 1
+      },
+      "text": {
+       "type": "string"
+      }
+     },
+     "required": [
+      "by",
+      "count",
+      "text"
+     ],
+     "additionalProperties": false,
+     "patternProperties": {
+      "^_": {}
+     }
+    }
+   },
+   "required": [
+    "id",
+    "name",
+    "description",
+    "metal",
+    "crew",
+    "ships"
+   ],
+   "additionalProperties": false,
+   "description": "A way to set off on a campaign.",
+   "patternProperties": {
+    "^_": {}
+   }
+  },
   "NonNegative": {
    "type": "number",
    "minimum": 0
+  },
+  "CampaignFeat": {
+   "type": "string",
+   "enum": [
+    "bays",
+    "parts",
+    "wins",
+    "aces",
+    "quests",
+    "worlds",
+    "starts"
+   ],
+   "description": "What a player can do in a campaign to unlock a start."
   },
   "WayOutConfig": {
    "type": "object",
@@ -1957,6 +2160,128 @@
     "^_": {}
    }
   },
+  "CampaignSize": {
+   "type": "object",
+   "properties": {
+    "metal": {
+     "$ref": "#/definitions/Positive"
+    },
+    "multiply": {
+     "type": "object",
+     "properties": {
+      "crew": {
+       "$ref": "#/definitions/Positive"
+      },
+      "energy": {
+       "$ref": "#/definitions/Positive"
+      },
+      "regen": {
+       "$ref": "#/definitions/Positive"
+      },
+      "thrust": {
+       "$ref": "#/definitions/Positive"
+      },
+      "maxSpeed": {
+       "$ref": "#/definitions/Positive"
+      },
+      "turnRate": {
+       "$ref": "#/definitions/Positive"
+      }
+     },
+     "additionalProperties": false,
+     "description": "(What abilities cost isn't among them: a graft would bring its own.)",
+     "patternProperties": {
+      "^_": {}
+     }
+    },
+    "dominion": {
+     "type": "array",
+     "items": {
+      "$ref": "#/definitions/ShipId"
+     }
+    }
+   },
+   "required": [
+    "metal",
+    "multiply",
+    "dominion"
+   ],
+   "additionalProperties": false,
+   "description": "How much more than usual the ships of a size are worth in the campaign (src/factions.ts, `sized`).",
+   "patternProperties": {
+    "^_": {}
+   }
+  },
+  "CampaignFaction": {
+   "type": "object",
+   "properties": {
+    "id": {
+     "type": "string",
+     "pattern": "^[A-Za-z0-9_-]{1,64}$"
+    },
+    "name": {
+     "type": "string"
+    },
+    "description": {
+     "type": "string"
+    },
+    "color": {
+     "$ref": "#/definitions/Color"
+    },
+    "homes": {
+     "type": "array",
+     "items": {
+      "type": "string"
+     },
+     "minItems": 1
+    },
+    "ships": {
+     "type": "object",
+     "properties": {
+      "small": {
+       "type": "array",
+       "items": {
+        "$ref": "#/definitions/ShipId"
+       }
+      },
+      "middle": {
+       "type": "array",
+       "items": {
+        "$ref": "#/definitions/ShipId"
+       }
+      },
+      "great": {
+       "type": "array",
+       "items": {
+        "$ref": "#/definitions/ShipId"
+       }
+      }
+     },
+     "required": [
+      "small",
+      "middle",
+      "great"
+     ],
+     "additionalProperties": false,
+     "patternProperties": {
+      "^_": {}
+     }
+    }
+   },
+   "required": [
+    "id",
+    "name",
+    "description",
+    "color",
+    "homes",
+    "ships"
+   ],
+   "additionalProperties": false,
+   "description": "Those who hold a part of the campaign's galaxy, and what they fly (src/factions.ts).",
+   "patternProperties": {
+    "^_": {}
+   }
+  },
   "FlagshipFit": {
    "type": "object",
    "properties": {
@@ -2296,6 +2621,10 @@
      "type": "boolean",
      "description": "Only some maps have it (map.rare)."
     },
+    "insteadOf": {
+     "type": "string",
+     "description": "The id of another place."
+    },
     "where": {
      "$ref": "#/definitions/NonNegativeRange",
      "description": "How far from the ark's start to the flagship: 0 is the start, 1 the flagship.",
@@ -2372,6 +2701,10 @@
     },
     "hears": {
      "type": "boolean"
+    },
+    "homeworld": {
+     "type": "boolean",
+     "description": "A faction's (factions.list)."
     }
    },
    "required": [
@@ -2409,7 +2742,8 @@
     "nest",
     "market",
     "rival",
-    "vault"
+    "vault",
+    "lastArk"
    ],
    "description": "How a place looks on the map."
   },
@@ -2424,6 +2758,15 @@
     },
     "gives": {
      "$ref": "#/definitions/PlaceGift"
+    },
+    "left": {
+     "type": "string",
+     "enum": [
+      "ace",
+      "blueprint",
+      "part",
+      "scrap"
+     ]
     },
     "uncovers": {
      "$ref": "#/definitions/Count",

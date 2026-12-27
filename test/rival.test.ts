@@ -404,6 +404,7 @@ async function atCaptain() {
   game.campaign.startNew(7);
   const c = game.campaign.run!, at = c.state.places.find((x) => !c.kindOf(x).moves && !c.kindOf(x).options.some((o) => o.quest))!;
   Object.assign(at, { kind: 'rival', name: 'Magpie', guards: [[], [], ['kharr_raptor']], visited: true });
+  c.state.factions = []; // (whose space it is in is another matter)
   c.state.ark = { row: at.row, col: at.col };
   c.uncover(at);
   game.campaign.pointAt(at);

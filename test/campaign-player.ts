@@ -5,6 +5,7 @@ import { crewCallsFor, sendHelp } from '../src/ark-help.ts';
 import { howItWent, type Campaign, type CampaignBattle } from '../src/campaign.ts';
 import { hexDistance, hexesOf, sameHex, type Hex } from '../src/hex.ts';
 import { canHear, choose, giveFor, hasSpot, lend, lookAt, questsHere, questsOf, stepOf, takeReading } from '../src/quests.ts';
+import { pickShip, shipPick } from '../src/factions.ts';
 import { battleTheme } from '../src/terrain.ts';
 import { World } from '../src/sim.ts';
 import type { GameConfig } from '../src/types.ts';
@@ -54,6 +55,8 @@ export function playTurn(c: Campaign, fly: Fly, bold = Infinity): void {
       if (!pick || !c.improve(pick.ship, pick.id)) break;
     }
     while (c.newAce) c.choosePerk(c.newAce.perks[0].id);
+    // The strongest ship that a faction shares.
+    for (let pick = shipPick(c); pick; pick = shipPick(c)) pickShip(c, pick.ships.reduce((a, b) => (b.score > a.score ? b : a)).id);
     c.fillAll();
     // What makes the ark better: a launch bay once a ship waits for one, then the repair crates, a sick bay once it has a wing, and the rest only when there is no dock free for a ship.
     for (const { id, adds, help } of c.rules.refits) if (adds?.wing ? state.fleet.length > c.launches : help === 'crate' && c.launches > 1) c.refit(id);

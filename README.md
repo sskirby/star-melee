@@ -149,7 +149,8 @@ so one phone is one player: choosing Human for one player makes the other a
 computer. Two people can share a tablet that has a keyboard: press any key on it, and both
 can be human.
 
-Play with the phone held sideways. The first tap asks for full screen where
+Play with the phone held sideways. Phones sold since 2022 are supported, down to the size of an iPhone SE.
+The first tap asks for full screen where
 the browser allows it (Android, iPads), and a button on the menu and the pause screen asks
 again after you leave it; on an iPhone, Share → Add to Home Screen
 (in Safari 26 and later, Share is usually behind the ••• button) opens it full screen. On a phone the menu leaves out the config editor, which needs a bigger screen, and on most phones the ship lists' sort and filter box too.
@@ -400,6 +401,11 @@ A guest who comes back gets their ship back, also from the computer. A guest who
 Pick **Campaign** at the top of the menu to lead an ark ship through a galaxy that the Dominion holds, turn by turn. Every
 campaign has a new map. It is saved in the browser after every step, and goes on from there; there is one at a time.
 
+You pick how to set off. At first there is one way, with three small ships. The others begin with other ships or with parts on the ark, and each
+has a weak side too: little metal, few ships, or an alarm that has begun to rise. You unlock them by what you do in a campaign, also in
+one that you lose, such as winning five battles with one ship or finishing a quest; the menu says what each asks for and how far you have come. That is kept
+in the browser. With tweaks to the rules or ships in use, nothing is unlocked. They are `start` and `starts` in `config/campaign.json`.
+
 - **The map** is dark where the ark hasn't been. A **?** is a signal: something is there. Click a hex, or move over the map with your flying keys, to read what
   is known of it: who guards a place you can see from afar, what it gives only once the ark has been there. Space or the big button does what can be done there, and Enter ends the turn: while the ark could still do something where it is, only holding Enter or the End turn button does. The ark goes a few hexes a turn and works at one place a turn.
 - **Terrain** lies between the places. The ark swings past a star for more hexes, comes out of another black hole than it went in, feels its way through asteroid belts, and hides from the Dominion in
@@ -407,6 +413,9 @@ campaign has a new map. It is saved in the browser after every step, and goes on
   come out at the other, until you capture one: then the ark does. A **probe** uncovers a straight line of hexes until it hits something, and the ark builds a new one every few turns.
 - **Metal and crew** pay for ships. Hold a ship's Build button for a second to build it. Where the ark has too few people for a full crew, it flies with those there are, and you can send it more later. Wrecks, derelicts and mines hold some, and a planet or mine that you take from its guards brings more every turn. Every ship of the Dominion that you
   destroy gives a **scan** of it, and two scans of a kind are a blueprint to build it from. Derelicts have whole blueprints aboard.
+- **Factions** hold most of the galaxy: three of five in each one, every one with the space around its homeworld, which the map shows in their colour. Win battles there, finish calls for help that you heard there and free their
+  homeworld, and they trust you more. At three steps of trust they share a ship, a small one first, then a middle one, and a great one once their homeworld is free. You choose which, wherever the ark is, and can build it from then on; the first one
+  joins your fleet. If the Dominion takes their homeworld back, they trust you a little less. Plans that you find in their space are of their ships.
 - **Improvements** come from research stations. Pick one of three, and the blueprint that gets it: every ship of that kind has it from then on, those in your
   fleet too. They are the gauntlet's upgrades, two that make a ship cheaper to build, and **signatures**: each teaches one kind of ship something new, and no other can have it. A blueprint has room for three.
 - **The ark helps** once in each battle that you fly, with what you have bought the parts for, and twice with its battle stations manned. E, or the button, shows what it can do while the fight goes on: a repair crate beside your ship, a volley that flies past you at the nearest enemy,
@@ -422,6 +431,8 @@ campaign has a new map. It is saved in the browser after every step, and goes on
   Or fight a duel, your first ship against theirs, without the ark's help: the loser joins the winner.
 - **A vault** is in some galaxies, older than the Dominion. It lends you a ship for one duel with another just like it, so none of yours is at stake. Pass, and you pick an improvement
   for a blueprint: a signature that only its ship can have, or another that changes how a ship plays. Fail, and it shuts for good.
+- **Your last ark** is somewhere on the map if you lost the campaign before this one, broken, in the place of a field of wrecks. Drive the scavengers off, and save one thing from it: its best ace with their first perk, the plans of the best ship
+  that you can't build yet, or a rare part. If it had none of these, there is still its metal. It is there for that one campaign, and only after a loss.
 - **Aces** are ships that have been in three battles you won. They get a name of their own, and you pick one of three perks for them, another at six wins and a third at ten.
   All that is lost with the ship, unless the ark has **escape pods**: then an ace has an even chance to get home, and takes over a ship without one.
 - **Quests** come from calls for help on the map. Go there to hear what it is about, and take it on if you like: a hex to reach, a duel, a ship to lend, a choice at the end.
@@ -441,7 +452,7 @@ campaign has a new map. It is saved in the browser after every step, and goes on
   You can go on as before, for as long as you keep out of their way. Dots show where the flagship is headed. If it catches the ark, or you attack it, that is the last battle, and
   the ark is lost if your whole fleet is. It never goes home again, even if the alarm falls.
 
-A campaign that doesn't fit your tweaks any more, such as one with a ship you took out, stays kept until you undo them or start a new one.
+A campaign that doesn't fit your tweaks any more, such as one with a ship you took out, stays kept until you undo them or give it up.
 
 `config/campaign.json` sets the map, the places, the guards and what things cost. A new quest is a card in its `quests.list`: up to three steps, each one of go, track, give, fight, lend, hold and choose. Every setting is in
 [docs/config-reference.md](docs/config-reference.md#configcampaignjson). The campaign isn't played online.
