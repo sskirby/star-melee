@@ -43,7 +43,10 @@ export const leaveBy = (leave: () => void) => (e: MouseEvent): void => { leftBy 
 export const isStillLeaving = (e: Pick<MouseEvent, 'detail' | 'timeStamp' | 'clientX' | 'clientY'>): boolean =>
   !!leftBy && e.detail > 0 && e.timeStamp - leftBy.at < DOUBLE.ms && Math.hypot(e.clientX - leftBy.x, e.clientY - leftBy.y) < DOUBLE.px;
 /** For a screen that comes up like that, as every Overlay does: such a click does nothing on it. */
-export const stopIfLeaving = (e: MouseEvent): void => { if (isStillLeaving(e)) { e.stopPropagation(); e.preventDefault(); /* (or a link still opens) */ } };
+export const stopIfLeaving = (e: MouseEvent): void => {
+  if (isStillLeaving(e)) { e.stopPropagation(); e.preventDefault(); /* (or a link still opens) */ }
+  else if (e.detail > 0) leftBy = null; // (one that is meant, so the next is no second of the one before it)
+};
 
 // ---------------------------------------------------------------- screens
 
