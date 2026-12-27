@@ -175,7 +175,8 @@ CI runs these on every PR, except where noted. In a new checkout, run `mise run 
   the models or what checks them change (the `changes` job in `.github/workflows/test.yml`).
 
 Keep the whole wait on CI under two minutes. Its browser tests are shared out by how long the slow ones take: when the `ui` jobs
-end far apart, note the times again with `mise exec -- node tools/e2e-part.ts times <ids of three green runs>`. To wait for a PR's CI, run `mise run pr ci <number>` instead of polling GitHub or
+end far apart, note the times again with `mise exec -- node tools/e2e-part.ts times <ids of three green runs>`.
+For the `unit` jobs it is `mise exec -- node tools/unit-part.ts times`, on an otherwise idle Linux machine. To wait for a PR's CI, run `mise run pr ci <number>` instead of polling GitHub or
 reading logs: it ends when CI does, and shows each failed test with its error, and whether it is flaky.
 
 Whatever a command prints stays in an agent's context, so ours print little when all is well: the tests, only

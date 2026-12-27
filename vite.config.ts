@@ -85,7 +85,8 @@ export default defineConfig({
     headers: { 'Cache-Control': 'no-store' },
   },
   // The commit this build is made from, and when: which release a page runs (src/release.ts).
-  define: { __RELEASE__: JSON.stringify(process.env.GITHUB_SHA ?? 'dev'), __BUILT__: String(Date.now()), __RULES__: JSON.stringify(await releaseRules()), __BALANCE__: JSON.stringify(balanceOf(root)) },
+  // (Only a release counts its balance version, for the leaderboard: that takes seconds of git, which every start of a server would wait for.)
+  define: { __RELEASE__: JSON.stringify(process.env.GITHUB_SHA ?? 'dev'), __BUILT__: String(Date.now()), __RULES__: JSON.stringify(await releaseRules()), __BALANCE__: JSON.stringify(process.env.GITHUB_SHA ? balanceOf(root) : null) },
   // Tailwind writes the CSS for the utility classes the UI uses (styles.css imports it).
   plugins: [tailwindcss(), copyConfig(), arenaFights()],
 });
