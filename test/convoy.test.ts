@@ -393,22 +393,45 @@ function there(guards = [A.id, C.id], change: (rules: CampaignConfig) => void = 
 const beside = (c: Campaign, at: Hex) => hexesOf(c.rules.map).find((h) => hexDistance(h, at) === 1)!;
 const full = (c: Campaign) => c.state.fleet.map((s) => s.crew), { transports, all } = kind.options[0].guards!.convoy!, { crew } = kind.options[0].gives as { crew: number };
 
-test('each transport that is stopped brings its crew, and all of them an ace', () => {
-  for (let stopped = 1; stopped <= transports; stopped++) {
-    const c = there(), had = c.state.crew;
-    c.act(0);
-    assert.deepEqual(c.battle!.convoy, { side: 1, count: transports, spec });
-    const came = c.settle([full(c), [A.crew, 0]], 2, true, stopped), every = stopped === transports;
+/** The ark's ships have fought a convoy, lost none, and stopped this many of its transports. */
+function stoppedConvoy(stopped: number) {
+  const c = there(), had = c.state.crew;
+  c.act(0);
+  const fought = c.battle!.convoy, came = c.settle([full(c), [A.crew, 0]], 2, true, stopped);
+  return { c, had, fought, came };
+}
+const aces = (c: Campaign) => c.state.fleet.filter((s) => s.name).length;
+for (let stopped = 1; stopped <= transports; stopped++) {
+  const every = stopped === transports, what = `with ${stopped} of ${transports} transports stopped`;
+
+  test(`${what}, their crew comes aboard, and the convoy is gone`, () => {
+    const { c, had, fought } = stoppedConvoy(stopped);
+    assert.deepEqual(fought, { side: 1, count: transports, spec });
     assert.equal(c.state.crew - had, stopped * crew);
-    assert.equal(c.state.fleet.filter((s) => s.name).length, every ? all!.aces : 0);
-    assert.equal(c.state.places.length, 0, 'the convoy is gone');
-    assert.match(outcomeText(came, ship, campaign.quests.list), every ? /^You stopped every transport\. You got 36 crew/ : new RegExp(`^You stopped ${stopped} of ${transports} transports\\. You got ${stopped * crew} crew`));
-    assert.deepEqual(came.scanned?.map((s) => s.id), [C.id], 'and only the ship that was beaten gives a scan');
+    assert.equal(c.state.places.length, 0);
+  });
+
+  test(`${what}, the fleet ${every ? 'gets an ace' : 'gets no ace'}`, () => {
+    assert.equal(aces(stoppedConvoy(stopped).c), every ? all!.aces : 0);
+  });
+
+  test(`${what}, the player reads how many were stopped and the crew they brought`, () => {
+    const says = outcomeText(stoppedConvoy(stopped).came, ship, campaign.quests.list);
+    assert.ok(says.startsWith(every ? 'You stopped every transport. You got 36 crew' : `You stopped ${stopped} of ${transports} transports. You got ${stopped * crew} crew`), says);
+  });
+
+  test(`${what}, only the ship that was beaten gives a scan, and both that flew count a win`, () => {
+    const { c, came } = stoppedConvoy(stopped);
+    assert.deepEqual(came.scanned?.map((s) => s.id), [C.id]);
     assert.ok(c.state.fleet.slice(0, 2).every((s) => s.wins === 1));
-    assert.ok(parseCampaign(JSON.stringify(c.state), c.rules, ships), 'and it can be saved');
+  });
+
+  test(`${what}, the result is a stopped convoy, and the campaign can be saved`, () => {
+    const { c } = stoppedConvoy(stopped);
     assert.equal(battleResult(c, 'won', true, true).title, 'Convoy stopped');
-  }
-});
+    assert.ok(parseCampaign(JSON.stringify(c.state), c.rules, ships));
+  });
+}
 
 test('a convoy that got away is gone, with nothing won but scans', () => {
   const c = there(), had = c.state.crew, { ark } = c.state;
@@ -443,17 +466,38 @@ test('with none stopped it flies on, with the escort that is left, or for good',
   }
 });
 
-test('the player reads that beating the escort isn\'t enough, and from afar not what the transports carry', () => {
+/** A convoy that the ark sees from 3 rows away. */
+function fromAfar() {
   const c = there(), [p] = c.state.places;
   c.state.ark = { row: (p.row + 3) % c.rules.map.height, col: p.col };
   c.uncover(p);
-  const { text, facts } = hexInfo(c, p, ship), said = [text, ...facts.flat()].join(' ');
+  return { c, p };
+}
+/** All that the panel says of it. */
+function panelOf({ c, p }: ReturnType<typeof fromAfar>): string {
+  const { text, facts } = hexInfo(c, p, ship);
+  return [text, ...facts.flat()].join(' ');
+}
+
+test('the player reads that the transports are unarmed, and have to be stopped by their engines', () => {
+  const said = panelOf(fromAfar());
   assert.match(said, /3 unarmed transports.*shoot out the engines/);
-  assert.doesNotMatch(said, /prisoner|12 crew|\bace\b/);
-  assert.match(optionText(c, p, kind.options[0], 0), /^12 crew for each of the 3 transports that you stop and an ace pilot if you stop them all, escorted by 2 ships$/);
 });
 
-test('a convoy goes about the map, but never comes for the ark, tells where it is, or runs into it', () => {
+test('from afar the player does not read what the transports carry', () => {
+  assert.doesNotMatch(panelOf(fromAfar()), /prisoner|12 crew|\bace\b/);
+});
+
+test('the choice to fight a convoy says what each transport and all of them bring, and the escort', () => {
+  const { c, p } = fromAfar();
+  assert.equal(optionText(c, p, kind.options[0], 0), '12 crew for each of the 3 transports that you stop and an ace pilot if you stop them all, escorted by 2 ships');
+});
+
+/**
+ * A convoy that does not hunt has had 40 turns, with the ark in its way whenever it could be. `each` looks after every
+ * turn. `was`: where the convoy started.
+ */
+function inItsWay(each: (c: Campaign, p: Campaign['state']['places'][number]) => void = () => {}) {
   const c = there(undefined, (rules) => { rules.patrols.huntFrom = 0; }), [p] = c.state.places, was = { row: p.row, col: p.col };
   c.state.ark = hexesOf(c.rules.map).find((h) => hexDistance(h, p) === 1)!;
   c.state.alarm = 0;
@@ -462,18 +506,42 @@ test('a convoy goes about the map, but never comes for the ark, tells where it i
     const next: Hex | undefined = c.wayOf(p)[0];
     if (next && !c.placeAt(next)) c.state.ark = { row: next.row, col: next.col };
     assert.ok(c.endTurn());
-    assert.deepEqual([c.battle, c.state.trail ?? null], [null, null]);
-    assert.ok(!hexDistance(p, p.goal!) || hexDistance(p.goal!, c.state.ark), 'the ark is never what it is after');
+    each(c, p);
     c.state.alarm = 0;
   }
-  assert.deepEqual({ row: p.row, col: p.col }, was, 'it waits');
+  return { c, p, was };
+}
+/** Then the ark moved well out of its way, and a turn passed. */
+function wayCleared() {
+  const all = inItsWay(), { c, p } = all;
   c.state.ark = { ...hexesOf(c.rules.map).find((h) => hexDistance(h, p) > 4 && !c.wayOf(p).some((w) => hexDistance(w, h) < 2))! };
   c.endTurn();
-  assert.equal(hexDistance(p, was), 1, 'and goes on once the way is clear');
-  const { goal } = p;
+  return all;
+}
+
+test('a convoy never runs into the ark, nor tells where it is', () => {
+  inItsWay((c) => assert.deepEqual([c.battle, c.state.trail ?? null], [null, null]));
+});
+
+test('a convoy never comes for the ark', () => {
+  inItsWay((c, p) => assert.ok(!hexDistance(p, p.goal!) || hexDistance(p.goal!, c.state.ark), 'the ark is never what it is after'));
+});
+
+test('a convoy waits while the ark is in its way', () => {
+  const { p, was } = inItsWay();
+  assert.deepEqual({ row: p.row, col: p.col }, was);
+});
+
+test('a convoy goes on once the way is clear', () => {
+  const { p, was } = wayCleared();
+  assert.equal(hexDistance(p, was), 1);
+});
+
+test('where the ark was last seen is nothing to a convoy', () => {
+  const { c, p } = wayCleared(), { goal } = p;
   c.state.trail = { ...beside(c, p) };
   c.endTurn();
-  assert.deepEqual(p.goal, goal, 'where the ark was last seen is nothing to it');
+  assert.deepEqual(p.goal, goal);
 });
 
 test('a convoy takes another goal than the hex that the ark is on', () => {
@@ -497,26 +565,36 @@ test('a convoy that is headed for the hex where the ark is, or was, isn\'t said 
   assert.match(headingText(c, p), /^(empty|unexplored) space, /);
 });
 
-test('what a mod may bring: improvements for each and for all come as one, one to hold is yours only with something stopped, no `gives`', () => {
-  const change = (gives: object, all: object, more = {}) => there([A.id], (rules) => { rules.places[0].options = [{ ...kind.options[0], ...more, gives, guards: { ...kind.options[0].guards!, convoy: { transports: 2, all } } }]; });
-  const done = (c: Campaign, stopped: number) => { c.act(0); return c.settle([full(c), [0]], 2, true, stopped); };
-  const both = change({ crew: 1, blueprints: 1 }, { crew: 5, blueprints: 1 }), had = both.state.crew, came = done(both, 2);
-  assert.equal(both.state.crew - had, 7);
+/** A convoy of two, as a mod has it: what one ship escorts, and what each transport (`gives`) and all of them (`all`) bring. */
+const modded = (gives: object, all: object, more = {}) => there([A.id], (rules) => { rules.places[0].options = [{ ...kind.options[0], ...more, gives, guards: { ...kind.options[0].guards!, convoy: { transports: 2, all } } }]; });
+/** Win that fight, with this many transports stopped. */
+const done = (c: Campaign, stopped: number) => { c.act(0); return c.settle([full(c), [0]], 2, true, stopped); };
+
+test('a mod\'s gifts for each transport and for all of them come as one', () => {
+  const c = modded({ crew: 1, blueprints: 1 }, { crew: 5, blueprints: 1 }), had = c.state.crew, came = done(c, 2);
+  assert.equal(c.state.crew - had, 7);
   assert.equal(new Set(came.blueprints).size, came.blueprints.length, 'none twice');
-  for (const stopped of [0, 1]) {
-    const c = change({ crew: 1 }, {}, { holds: true }), [p] = c.state.places;
+});
+
+for (const stopped of [0, 1]) {
+  test(`a convoy to hold, with ${stopped} transports stopped, is ${stopped ? 'yours' : 'not yours'}`, () => {
+    const c = modded({ crew: 1 }, {}, { holds: true }), [p] = c.state.places;
     done(c, stopped);
     assert.equal(!!p.held, stopped > 0);
-  }
-  const c = change({}, { aces: 1 }), [p] = c.state.places;
-  assert.match(optionText(c, p, c.kindOf(p).options[0], 0), /^an ace pilot if you stop them all, escorted by 1 ship$/);
+  });
+}
+
+test('a convoy whose transports bring nothing by themselves says what all of them bring', () => {
+  const c = modded({}, { aces: 1 }), [p] = c.state.places;
+  assert.equal(optionText(c, p, c.kindOf(p).options[0], 0), 'an ace pilot if you stop them all, escorted by 1 ship');
 });
 
 test('the player hears of an ace pilot who finds no ship without one', () => {
   const c = there();
   for (const s of c.state.fleet) s.name = 'Ace';
   c.act(0);
-  assert.match(outcomeText(c.settle([full(c), [0, 0]], 2, true, transports), ship, campaign.quests.list), /An ace pilot was aboard, but you have no ship without one\.$/);
+  const says = outcomeText(c.settle([full(c), [0, 0]], 2, true, transports), ship, campaign.quests.list);
+  assert.ok(says.endsWith('An ace pilot was aboard, but you have no ship without one.'), says);
 });
 
 test('computer crews stop some of the transports of a convoy', () => {
@@ -532,35 +610,61 @@ test('computer crews stop some of the transports of a convoy', () => {
 
 // ---------------------------------------------------------------- on the screen
 
-test('the transports are counted over the fight, and the result says how it went', async () => {
-  for (const some of [true, false]) {
-    const p = await openGame();
-    p.game.setMode('campaign');
-    p.game.campaign.startNew(2);
-    const c = p.game.campaign.run!, at = c.state.places.find((x) => x.kind === 'convoy')!;
-    c.state.ark = { row: at.row, col: at.col };
-    at.guards = [[A.id]];
-    p.game.campaign.onMap((x) => x.act(0));
-    p.game.startsIn = 0;
-    p.tick(1);
-    assert.equal(p.text('hold-clock'), '3 transports to stop');
-    const world = p.game.world!;
-    p.tickUntil(() => { for (const s of world.ships) s.invuln = 9999; for (const t of world.transports) t.hp = 9999; if (some && world.transports[0]) stop(world); return p.shows('over'); }, 6000);
-    assert.match(p.html('id="over"'), some ? /Convoy stopped[^]*You stopped every transport/ : /The convoy got away[^]*Every transport got away/);
-  }
+/** The real game, in a fight with a convoy that one ship escorts. */
+async function convoyFight() {
+  const p = await openGame();
+  p.game.setMode('campaign');
+  p.game.campaign.startNew(2);
+  const c = p.game.campaign.run!, at = c.state.places.find((x) => x.kind === 'convoy')!;
+  c.state.ark = { row: at.row, col: at.col };
+  at.guards = [[A.id]];
+  p.game.campaign.onMap((x) => x.act(0));
+  p.game.startsIn = 0;
+  p.tick(1);
+  return p;
+}
+
+test('the screen counts the transports that are to be stopped', async () => {
+  assert.equal((await convoyFight()).text('hold-clock'), '3 transports to stop');
 });
 
-test('an escort\'s decoy draws seekers from it, but a transport close by still counts, and never for boarders and leeches', () => {
+for (const [some, title, says] of [[true, 'Convoy stopped', 'You stopped every transport'], [false, 'The convoy got away', 'Every transport got away']] as const) {
+  test(`after a fight with a convoy, the result says: ${title}`, async () => {
+    const p = await convoyFight(), world = p.game.world!;
+    p.tickUntil(() => { for (const s of world.ships) s.invuln = 9999; for (const t of world.transports) t.hp = 9999; if (some && world.transports[0]) stop(world); return p.shows('over'); }, 6000);
+    p.assertSays('over', title, says);
+  });
+}
+
+/** A transport is under way, and its escort has let go of a decoy. `s`: a ship that attacks them, `at`: where its seeker is. */
+function decoyed() {
   const w = battle(1, { theirs: [byId('red_marlin')] }), marlin = w.ships.find((s) => s.side === 1)!, [s] = w.ships;
   until(w, () => w.transports.length === 1);
   marlin.energy = 99;
   assert.ok(w.useAbility(marlin, 'secondary'));
   const [decoy] = w.drones, [t] = w.transports, at = { x: 0, y: 900 };
   Object.assign(marlin, { x: 50, y: 900 }); Object.assign(decoy, { x: 1000, y: 900 }); Object.assign(t, { x: -300, y: 900 });
+  return { w, s, marlin, decoy, t, at };
+}
+
+test('a transport close by still counts for a seeker, though its escort has a decoy out', () => {
+  const { w, s, t, at } = decoyed();
   assert.equal(w.quarryOf(s, at), t);
+});
+
+test('boarders and leeches go for the decoy, never for a transport close by', () => {
+  const { w, s, decoy, at } = decoyed();
   assert.equal(w.quarryOf(s, at, true), decoy);
+});
+
+test('an escort\'s decoy draws a seeker from a transport that is farther off', () => {
+  const { w, s, t, decoy, at } = decoyed();
   t.x = -600;
   assert.equal(w.quarryOf(s, at), decoy);
+});
+
+test('with the decoy gone, a seeker goes for the transport, and boarders for the ship', () => {
+  const { w, s, marlin, decoy, t, at } = decoyed();
   decoy.alive = false; t.x = -20;
   assert.equal(w.quarryOf(s, at), t);
   assert.equal(w.quarryOf(s, at, true), marlin);

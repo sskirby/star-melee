@@ -15,7 +15,7 @@ import { framed } from '../src/framing.ts';
 import { controlsFor } from '../src/key-layouts.ts';
 import { byId, calm, config, hold, run, weightless } from './arena.ts';
 import { openWell, spawnProjectile } from '../src/sim/projectiles.ts';
-import { openGame } from './bare-game.ts';
+import { openGame, type BareGame } from './bare-game.ts';
 import { ability, readJson, wellEquipped } from './helpers.ts';
 import type { ControlsConfig, PlayerKeys } from '../src/types.ts';
 
@@ -48,40 +48,90 @@ test('a repair crate appears by the ship, clear of the planet, and gives half a 
   }
 });
 
-test('a volley flies past the ship at the nearest enemy, through its own ships', () => {
+/** Ship 0 has called a volley at the enemy ahead of it, with its own ships and another enemy about, and the volley has flown. */
+function volleyFlown() {
   const w = battle(), [s, partner, third, foe, other] = w.ships;
   Object.assign(s, { x: -1500, y: 900 }); Object.assign(partner, { x: -1400, y: 900 }); Object.assign(third, { x: -1450, y: 950 });
   Object.assign(foe, { x: -900, y: 900 }); Object.assign(other, { x: 1500, y: -900 });
   const before = w.ships.map((x) => x.crew);
   assert.ok(sendHelp(w, 'volley', help));
-  assert.equal(w.projectiles.length, help.volley.rows * help.volley.shells);
+  const fired = w.projectiles.length;
   hold(w, help.volley.seconds, [{}], ...w.ships);
+  return { w, s, partner, third, foe, other, before, fired };
+}
+
+test('a volley fires every shell of every row', () => {
+  assert.equal(volleyFlown().fired, help.volley.rows * help.volley.shells);
+});
+
+test('a volley hits the nearest enemy', () => {
+  const { foe, before } = volleyFlown();
+  assert.ok(foe.crew < before[3]);
+});
+
+test('a volley flies through the ark\'s own ships and leaves the farther enemy alone', () => {
+  const { s, partner, third, other, before } = volleyFlown();
   assert.deepEqual([s, partner, third, other].map((x) => x.crew), [0, 1, 2, 4].map((i) => before[i]));
-  assert.ok(foe.crew < before[3], 'hit');
-  // For another ship it comes from behind that one.
+});
+
+test('a volley for another ship comes from behind that one', () => {
+  const { w, s, third } = volleyFlown();
   Object.assign(third, { x: 1300, y: -900 });
   w.projectiles.length = 0;
   assert.ok(sendHelp(w, 'volley', help, 2));
+  assert.ok(w.projectiles.length);
   assert.ok(w.projectiles.every((shell) => w.arena.distance(shell, third) < w.arena.distance(shell, s)));
 });
 
-test('a ship called early is a fourth beside the three, and the fleet counts it', () => {
+/** The fight has gone on for a while, and nobody has called the ship in reserve. */
+function reserveWaiting() {
   const w = battle(), spare = w.ships.at(-1)!;
   run(w, 8);
-  assert.ok(!spare.alive, 'nobody comes by themselves');
+  return { w, spare };
+}
+/** The ship in reserve has been called, and has come through its gate. */
+function reserveIn(): World {
+  const { w } = reserveWaiting();
+  assert.ok(sendHelp(w, 'reserve', help));
+  run(w, w.game.match.gate.openSeconds + 1);
+  return w;
+}
+
+test('a ship in reserve does not come by itself', () => {
+  const { w, spare } = reserveWaiting();
+  assert.ok(!spare.alive);
   assert.deepEqual(w.sidesLeft(), [0, 1]);
+});
+
+test('before it is called, the ship in reserve is named, and only three have flown in', () => {
+  const { w } = reserveWaiting();
   assert.equal(nextInReserve(w)?.id, A.id);
   assert.equal(flewIn(w, 0), 3);
+});
+
+test('there is only one seat to call a ship into', () => {
+  const { w } = reserveWaiting();
   assert.ok(sendHelp(w, 'reserve', help));
-  assert.ok(!canHelp(w, 'reserve'), 'only one seat');
-  run(w, w.game.match.gate.openSeconds + 1);
+  assert.ok(!canHelp(w, 'reserve'));
+});
+
+test('a ship called early comes in as a fourth beside the three', () => {
+  const w = reserveIn();
   assert.ok(w.ships.at(-1)!.alive);
   assert.equal(w.ships.at(-1)!.nth, 3);
+});
+
+test('the fleet counts a ship that was called early', () => {
+  const w = reserveIn();
   assert.equal(flewIn(w, 0), 4);
   assert.equal(crewLeft(w, 0).length, 4);
+});
+
+test('once the reserve is in, nobody is left to take the place of a lost ship', () => {
+  const w = reserveIn();
   w.ships[0].alive = false; w.ships[0].lostFor = 0;
   run(w, 8);
-  assert.ok(!w.ships[0].alive, 'nobody is left for the first seat');
+  assert.ok(!w.ships[0].alive);
 });
 
 test('the empty seat keeps no battle going: without the others and a reserve, it is lost', () => {
@@ -158,23 +208,59 @@ async function flown({ fleet = 4, crewFlies = false, safe = true, parts }: { fle
   return { p, world };
 }
 
-test('a key asks the ark for help while the fight goes on, 1 to 3 pick, and that is all for this battle', async () => {
+/** The player has just asked the ark for help, with E. */
+async function asked() {
   const { p, world } = await flown();
+  p.press('KeyE');
+  return { p, world };
+}
+/** The player has asked, and picked the reserve ship with 3. */
+async function shipCalled() {
+  const { p, world } = await asked();
+  p.press('Digit3');
+  return { p, world };
+}
+
+test('a button says which key calls the ark', async () => {
+  const { p } = await flown();
   assert.equal(p.text('btn-ark'), 'Call the ark (E)');
   assert.ok(!p.shows('btn-help-crate'));
+});
+
+test('the number keys do nothing before the ark is asked', async () => {
+  const { p, world } = await flown();
   p.press('Digit1');
-  assert.equal(world.powerUps.length, 0, 'not before the ark is asked');
-  p.press('KeyE');
-  const name = nextInReserve(world)!.name, before = world.time;
+  assert.equal(world.powerUps.length, 0);
+});
+
+test('asking the ark offers the three kinds of help, picked with 1 to 3', async () => {
+  const { p, world } = await asked(), name = nextInReserve(world)!.name;
   assert.deepEqual(['btn-help-crate', 'btn-help-volley', 'btn-help-reserve', 'btn-ark'].map((id) => p.text(id)), ['Repair crate (1)', 'Volley (2)', `Send in ${name} (3)`, 'Not now (E)']);
+});
+
+test('the fight goes on while the ark is asked', async () => {
+  const { p, world } = await asked(), before = world.time;
   p.tick(10);
-  assert.ok(world.time > before, 'no pause');
+  assert.ok(world.time > before);
+});
+
+test('the ark\'s key puts the offer away again', async () => {
+  const { p } = await asked();
   p.press('KeyE');
   assert.ok(!p.shows('btn-help-crate'));
+});
+
+test('a number picks the help, also after the offer was put away and asked for again', async () => {
+  const { p, world } = await asked();
+  p.press('KeyE');
   p.press('KeyE');
   p.press('Digit3');
   assert.ok(!world.ships.some((s) => s.onCall === 'free'), 'called');
-  assert.ok(!p.shows('btn-ark') && !p.shows('btn-help-crate'), 'once in a battle');
+});
+
+test('the ark helps only once in a battle', async () => {
+  const { p, world } = await shipCalled();
+  assert.ok(!p.shows('btn-ark') && !p.shows('btn-help-crate'));
   p.press('KeyE');
   p.press('Digit1');
   assert.equal(world.powerUps.length, 0);
@@ -258,20 +344,46 @@ test('a second call can bring a second ship of the reserve, and with nobody left
   assert.ok((await flown({ fleet: 3, parts: ['bay-2', 'bay-3', 'scramble', 'guns'] })).p.shows('btn-ark'), 'but there is a volley');
 });
 
-test('the crew calls for what the ark has, one thing at a time, and nobody gets what it hasn\'t', () => {
-  const w = battle([A, B, C, C]), only = (...kinds: HelpKind[]) => ({ ...help, kinds });
+/** The ark's help, with only these kinds of it. */
+const only = (...kinds: HelpKind[]) => ({ ...help, kinds });
+/** A battle in which the first ship is nearly lost. */
+function nearlyLost(fleet?: typeof A[]): World {
+  const w = battle(fleet);
   w.ships[0].crew = 1;
-  assert.equal(sendHelp(w, 'crate', only('volley')), false);
+  return w;
+}
+
+test('nobody gets help that the ark does not have', () => {
+  assert.equal(sendHelp(nearlyLost([A, B, C, C]), 'crate', only('volley')), false);
+});
+
+test('the crew calls for one kind of help that the ark has', () => {
+  const w = nearlyLost([A, B, C, C]);
   assert.deepEqual([only('volley'), only('volley', 'reserve'), only('reserve', 'crate')].map((has) => crewCallsFor(w, has)), ['volley', 'reserve', 'crate']);
+});
+
+test('the crew calls for nothing while a ship that was sent is on its way', () => {
+  const w = nearlyLost([A, B, C, C]);
   assert.ok(sendHelp(w, 'reserve', help));
-  assert.equal(crewCallsFor(w, help), null, 'not while that ship is on its way');
-  const v = battle();
-  v.ships[0].crew = 1;
-  v.ships.find((s) => s.side)!.onCall = 'called';
-  assert.equal(crewCallsFor(v, only('volley')), 'volley', 'whoever of the enemies is still to come');
-  assert.ok(sendHelp(v, 'volley', help));
-  v.step([]);
-  assert.equal(crewCallsFor(v, only('volley')), null, 'nor two volleys at once');
+  assert.equal(crewCallsFor(w, help), null);
+});
+
+/** The same, with one of the enemies still to come. */
+function enemyToCome(): World {
+  const w = nearlyLost();
+  w.ships.find((s) => s.side)!.onCall = 'called';
+  return w;
+}
+
+test('the crew calls for a volley also while an enemy is still to come', () => {
+  assert.equal(crewCallsFor(enemyToCome(), only('volley')), 'volley');
+});
+
+test('the crew calls for no second volley while one is flying', () => {
+  const w = enemyToCome();
+  assert.ok(sendHelp(w, 'volley', help));
+  w.step([]);
+  assert.equal(crewCallsFor(w, only('volley')), null);
 });
 
 test('the buttons keep up with the fight: no reserve is offered that has come in already, and none once it is decided', async () => {
@@ -311,23 +423,35 @@ test('a replay of a fight that the crew flew has the crate it called for, seen b
   assert.equal(hashWorld(replay.world), hashWorld(world));
 });
 
-test('a ship called while others are lost comes after theirs, and is the one that was named', () => {
-  for (const [reserve, dead] of [[1, 0.5], [1, 2], [1, 2.9], [2, 0], [2, 0.5], [2, 2], [2, 2.9]]) {
-    const w = battle([A, B, C, C, A].slice(0, 3 + reserve)), what = `${reserve} in reserve, lost for ${dead} s`;
-    run(w, 8); // (longer than anyone who is lost waits)
-    w.ships[0].alive = false; w.ships[0].lostFor = dead;
-    run(w, w.dt / 2);
-    const named = nextInReserve(w);
-    assert.equal(named?.id, reserve === 2 ? A.id : undefined, what);
-    const seat = w.ships[5];
-    assert.equal(sendHelp(w, 'reserve', help), reserve === 2, what);
-    if (seat) { seat.lostFor = 0; assert.ok(!framed(w).includes(seat), 'the camera waits for it'); seat.lostFor = Math.min(1.5, w.ships[0].lostFor); }
+/** With this many ships in reserve, the first ship was lost `dead` seconds ago, and the ark is asked for a ship. */
+function askedWhileLost(reserve: number, dead: number) {
+  const w = battle([A, B, C, C, A].slice(0, 3 + reserve));
+  run(w, 8); // (longer than anyone who is lost waits)
+  w.ships[0].alive = false; w.ships[0].lostFor = dead;
+  run(w, w.dt / 2);
+  const named = nextInReserve(w), sent = sendHelp(w, 'reserve', help), seat = w.ships[5];
+  seat.lostFor = 0;
+  const framedThen = framed(w).includes(seat);
+  return { w, named, sent, seat, framedThen };
+}
+for (const [reserve, dead] of [[1, 0.5], [1, 2], [1, 2.9], [2, 0], [2, 0.5], [2, 2], [2, 2.9]]) {
+  const what = `with ${reserve} in reserve and a ship lost for ${dead} s`;
+  test(`${what}, ${reserve === 2 ? 'the second of them can be called' : 'none can be called'}`, () => {
+    const { named, sent, framedThen } = askedWhileLost(reserve, dead);
+    assert.equal(named?.id, reserve === 2 ? A.id : undefined);
+    assert.equal(sent, reserve === 2);
+    assert.ok(!framedThen, 'the camera waits for it');
+  });
+
+  test(`${what}, the lost ship's place is taken first${reserve === 2 ? ', and then the named one comes' : ''}`, () => {
+    const { w, named, seat } = askedWhileLost(reserve, dead);
+    seat.lostFor = Math.min(1.5, w.ships[0].lostFor);
     run(w, 6);
-    assert.equal(w.ships[0].cfg.id, C.id, what);
-    assert.ok(w.ships[0].alive, what);
-    if (named) assert.deepEqual([w.ships[5].alive, w.ships[5].cfg.id], [true, named.id], what);
-  }
-});
+    assert.equal(w.ships[0].cfg.id, C.id);
+    assert.ok(w.ships[0].alive);
+    if (reserve === 2) assert.deepEqual([w.ships[5].alive, w.ships[5].cfg.id], [true, named?.id]);
+  });
+}
 
 test('a volley is not for a cloaked ship, reaches across the arena, and gets past a planet behind the ship', () => {
   const lost = (from: number, to: number, cloak = 0, behind = 0) => {
@@ -385,32 +509,60 @@ test('a rebel who was just lost does not hold up the ship that the ark sends', a
   assert.equal(world.ships[seat].lostFor, waitSeconds - openSeconds);
 });
 
-test('the empty seat is on no screen until its ship is there: not in the boxes, the pause menu or the result', async () => {
-  for (const [fleet, dots] of [[4, 1], [5, 2], [8, 0]]) {
-    const { p, world } = await flown({ fleet }), seats = () => (p.text('hud').match(/Wing \d/g) ?? []).length;
-    const left = () => p.all('data-left')[0], full = () => (left().match(/size-2/g) ?? []).length;
-    assert.equal(seats(), 2);
-    assert.match(left(), new RegExp(`data-left="${fleet - 3}"`));
-    if (dots) assert.equal(full(), dots); else assert.match(left(), />5</);
+/** How many of the boxes at the top are a wing's. */
+const wingBoxes = (p: BareGame) => (p.text('hud').match(/Wing \d/g) ?? []).length;
+/** The part of the screen that counts the ships left, and how many dots are full in it. */
+const shipsLeft = (p: BareGame) => p.all('data-left')[0];
+const fullDots = (p: BareGame) => (shipsLeft(p).match(/size-2/g) ?? []).length;
+/** Call the reserve ship, and wait until it is there. */
+function callShip(p: BareGame): void {
+  p.press('KeyE');
+  p.press('Digit3');
+  p.tick(150);
+}
+
+for (const [fleet, dots] of [[4, 1], [5, 2], [8, 0]]) {
+  test(`with ${fleet} ships, the boxes and the ships left show nothing of the empty seat`, async () => {
+    const { p } = await flown({ fleet });
+    assert.equal(wingBoxes(p), 2);
+    assert.ok(shipsLeft(p).includes(`data-left="${fleet - 3}"`), shipsLeft(p));
+    if (dots) assert.equal(fullDots(p), dots); else assert.ok(shipsLeft(p).includes('>5<'), shipsLeft(p));
+  });
+
+  test(`with ${fleet} ships, the pause menu leaves out the empty seat`, async () => {
+    const { p } = await flown({ fleet });
     p.press('Escape');
     assert.equal((p.html('id="pause"').match(/pause-ship/g) ?? []).length, 6);
+  });
+
+  test(`with ${fleet} ships, a called ship gets its box only once it is there`, async () => {
+    const { p, world } = await flown({ fleet });
+    p.press('Escape'); // (also after a pause)
     p.press('Escape');
     p.press('KeyE');
     p.press('Digit3');
     p.tick(30);
-    assert.equal(seats(), 2, 'still on its way');
+    assert.equal(wingBoxes(p), 2, 'still on its way');
     p.tick(120);
-    assert.equal(seats(), 3);
-    assert.match(left(), new RegExp(`data-left="${fleet - 4}"`));
-    if (dots) assert.equal(full(), dots);
+    assert.equal(wingBoxes(p), 3);
     assert.equal(world.ships.length, 7);
-  }
+  });
+
+  test(`with ${fleet} ships, the ships left count one less once a called ship is there`, async () => {
+    const { p } = await flown({ fleet });
+    callShip(p);
+    assert.ok(shipsLeft(p).includes(`data-left="${fleet - 4}"`), shipsLeft(p));
+    if (dots) assert.equal(fullDots(p), dots);
+  });
+}
+
+test('the result does not name the empty seat', async () => {
   const { p } = await flown();
   p.destroy(3, 4, 5);
-  assert.match(p.html('id="over"'), /You, Wing 2 and Wing 3</);
+  assert.ok(p.html('id="over"').includes('You, Wing 2 and Wing 3<'), p.html('id="over"'));
 });
 
-test('there is no help in a quest\'s duel, and none before "Go!"', async () => {
+test('there is no help in a quest\'s duel', () => {
   const c = wellEquipped(Campaign.start(campaign, ships, 3)), [first] = c.state.fleet;
   while (c.state.fleet.length < 5) c.state.fleet.push({ ...first });
   const card = campaign.quests.list.find((q) => q.id === 'last-duel')!, step = card.steps.findIndex((s) => s.fight);
@@ -418,21 +570,35 @@ test('there is no help in a quest\'s duel, and none before "Go!"', async () => {
   assert.ok(c.fightFor(c.state.quests[0]) !== false);
   const { help: none, seats } = c.battle!;
   assert.deepEqual([none, seats.map((s) => [s.side, s.empty])], [undefined, [[0, undefined], [1, undefined]]]);
+});
 
+test('the ark cannot be asked before "Go!"', async () => {
   const { p } = await flown();
   p.game.startsIn = 1;
   p.press('KeyE');
   assert.equal(p.game.campaign.help, 'ready');
+});
 
-  // Nor while it counts down after a pause, with what the ark can do on offer from before it: the buttons are away then.
-  p.game.startsIn = 0;
+/** The ark was asked, and then the game was paused and goes on, so that it counts down again. */
+async function countingDown(): Promise<BareGame> {
+  const { p } = await flown();
   p.press('KeyE');
   assert.equal(p.game.campaign.help, 'asked');
   p.game.config.campaign.countdown = 3;
   p.press('Escape');
   p.press('Escape');
+  return p;
+}
+
+test('nothing can be picked while it counts down after a pause', async () => {
+  // (With what the ark can do on offer from before the pause: the buttons are away then.)
+  const p = await countingDown();
   p.press('Digit1');
   assert.deepEqual([p.game.countdown, p.game.campaign.help], ['3', 'asked']);
+});
+
+test('after the countdown of a pause, what was on offer can be picked', async () => {
+  const p = await countingDown();
   p.game.startsIn = 0;
   p.press('Digit1');
   assert.equal(p.game.campaign.help, 'used');
