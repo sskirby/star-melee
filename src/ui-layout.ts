@@ -57,6 +57,8 @@ export function placeTipLeft({ card, row, column, screen, gap = 12 }: Parameters
 const CARD_WIDTH = 300;
 /** Kept clear at one end of a picked ship's card, in px: the How to play button is in the corner over player 1's, and the sound button in the one under player 2's. */
 const CORNER = 56;
+/** ...and for the link to the pilot arena, at the bottom left. */
+const LINK_CORNER = 68;
 /** Kept clear at the other end. */
 const MARGIN = 12;
 
@@ -73,6 +75,6 @@ export function pickedCardSide({ column, screen }: { column: Box; screen: { widt
 
 /** ...and how far down player i's is, once it is that wide and so has its height. */
 export function pickedCardTop({ height, column, screen, i }: { height: number; column: Box; screen: { height: number }; i: number }): number {
-  const [over, under] = i === 0 ? [CORNER, MARGIN] : [MARGIN, CORNER];
+  const [over, under] = i === 0 ? [CORNER, LINK_CORNER] : [MARGIN, CORNER];
   return Math.max(over, Math.min(column.top, screen.height - under - height));
 }

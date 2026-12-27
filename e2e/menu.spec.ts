@@ -162,6 +162,41 @@ test('in a small window the gear and the sound button, at its widest, cover none
   }
 });
 
+test('the link to the pilot arena covers nothing, whatever the window and mode, and opens its page', async ({ page }) => {
+  await openGame(page);
+  const link = page.locator('#arena-link');
+  for (const touch of [false, true]) for (const [width, height] of [[640, 480], [700, 700], [900, 600], [961, 600], [1041, 600], [1100, 620], [1024, 768], [1180, 820], [1280, 720], [1280, 800], [1920, 1080]]) {
+    if (touch && height < 500) continue; // (a phone, where it is in the bar: touch.spec.ts)
+    await page.setViewportSize({ width, height });
+    for (const mode of ['duel', 'team', 'melee', 'gauntlet', 'campaign'] as const) {
+      await page.evaluate(([touch, mode]) => { const k = window.kirbyMelee; k.touchUi = touch; k.setMode(mode); k.render(); }, [touch, mode] as const);
+      await page.locator('#menu').evaluate((el) => { el.scrollTop = el.scrollHeight; });
+      const under = await link.evaluate((el) => { // (nothing, where it isn't shown)
+        const a = el.getBoundingClientRect();
+        return [...document.querySelectorAll('#menu button, #menu .hint:not(.invisible), #players > *, .picked-sheet, #btn-settings, #sound-toggle')].filter((other) => {
+          const b = other.getBoundingClientRect();
+          return b.width && a.left < b.right && b.left < a.right && a.top < b.bottom && b.top < a.bottom;
+        }).map((other) => other.id || other.className);
+      });
+      expect(under, `${mode} at ${width}x${height}${touch ? ' by touch' : ''}`).toEqual([]);
+    }
+  }
+  // Not for the second click of a double one that left a fight, whatever has come up under it.
+  await page.evaluate(() => { const k = window.kirbyMelee; k.touchUi = false; k.setMode('duel'); k.setRendering(false); k.startMatch({ seed: 1 }); k.tick(1 / 60); k.togglePause(); });
+  const quit = (await page.locator('#btn-quit').boundingBox())!;
+  const style = await page.addStyleTag({ content: `#arena-link { left: ${quit.x}px !important; top: ${quit.y}px !important; width: ${quit.width}px; height: ${quit.height}px; }` });
+  await page.locator('#btn-quit').dblclick();
+  await expect(link).toBeVisible();
+  await page.waitForTimeout(200);
+  await expect(page).not.toHaveURL(/arena/);
+  await style.evaluate((el) => (el as Element).remove());
+  // (Enter on it starts no fight: test/match-flow.test.ts.)
+  await page.route('**/arena-fights.json', (route) => route.abort());
+  await link.focus();
+  await page.keyboard.press('Enter');
+  await expect(page).toHaveURL(/\/arena\.html$/);
+});
+
 test('the ship lists stay where they are between modes, side by side, however long the names of the keys', async ({ page }) => {
   await page.setViewportSize({ width: 1400, height: 900 });
   await openGame(page, { tweaks: { 'config/controls.json': { players: [

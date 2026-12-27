@@ -54,7 +54,7 @@ test('a picked ship\'s card stays beside its column, in what room there is, and 
     assert.ok(card.left + card.width < left || card.left > left + column, 'not over its column');
   }
   assert.equal(pickedCardTop({ height: 400, column: box(0), screen: wide, i: 0 }), 200); // level with the column
-  assert.equal(pickedCardTop({ height: 540, column: box(0), screen: least, i: 0 }), 700 - 12 - 540); // too tall for that
+  assert.equal(pickedCardTop({ height: 540, column: box(0), screen: least, i: 0 }), 700 - 68 - 540); // too tall for that: the link to the pilot arena is under it
   assert.equal(pickedCardTop({ height: 540, column: box(1), screen: least, i: 1 }), 700 - 56 - 540); // the sound button is under this one
   assert.equal(pickedCardTop({ height: 900, column: box(0), screen: least, i: 0 }), 56); // the How to play button is over this one
   assert.equal(pickedCardTop({ height: 900, column: box(1), screen: least, i: 1 }), 12);
