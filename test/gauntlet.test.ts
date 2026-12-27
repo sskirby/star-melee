@@ -310,6 +310,19 @@ test('a special that the battery can\'t hold the energy for is not offered', () 
   assert.ok(!names(beaten(small, ['nova_ascendant', 'red_marlin'])).includes('graft:nova_ascendant'));
 });
 
+test('a bigger battery makes room for a special that takes more energy', () => {
+  const bomb = shipById(ships, 'nova_ascendant').secondary!.energyCost!, small = { ...talon, energy: { ...talon.energy, max: bomb - 1 } };
+  const run = beaten(small, ['nova_ascendant', 'nova_ascendant', 'red_marlin'], { upgrades: [upgrade('battery', { energy: 2 })] });
+  assert.ok(!names(run).includes('graft:nova_ascendant'));
+  takeAndWin(run, 'battery');
+  assert.ok(names(run).includes('graft:nova_ascendant'));
+});
+
+test('a graft says what the special does', () => {
+  const offer = beaten(talon, FOES).offers.at(-1)!;
+  assert.ok('upgrade' in offer && offer.upgrade.description.startsWith(campaign.blueprints.grafts.does.chrome_raider), JSON.stringify(offer));
+});
+
 test('with nothing else left a graft can be left alone', () => {
   assert.deepEqual(names(beaten(talon, FOES, { signature: 0 })), ['repair', 'graft:chrome_raider']);
 });
@@ -317,11 +330,14 @@ test('with nothing else left a graft can be left alone', () => {
 test('a ship\'s own signature is among the choices until it is taken', () => {
   const run = beaten(swarm, FOES);
   assert.ok(names(run).includes('signature:iron_swarm'));
+  takeAndWin(run, 'signature:iron_swarm');
+  assert.ok(!names(run).includes('signature:iron_swarm'));
+});
+
+test('a signature of the special is not offered once a graft has replaced that', () => {
+  const run = beaten(swarm, FOES);
   takeAndWin(run, 'graft:chrome_raider');
-  assert.ok(!names(run).includes('signature:iron_swarm'), 'its Kamikaze is for its own special');
-  const other = beaten(swarm, FOES);
-  takeAndWin(other, 'signature:iron_swarm');
-  assert.ok(!names(other).includes('signature:iron_swarm'));
+  assert.ok(!names(run).includes('signature:iron_swarm'));
 });
 
 test('a signature takes one of the usual places', () => {
@@ -365,8 +381,9 @@ test('whether a win offers a signature or a graft follows from the seed', () => 
   assert.ok(new Set(offered().map((ids) => `${ids.includes('signature:')} ${ids.includes('graft:')}`)).size === 4, 'each without the other, both and neither');
 });
 
-test('a tweaked signature is another gauntlet, and the rest of the campaign is not', () => {
-  const [first, ...rest] = campaign.signatures;
-  assert.notEqual(rulesHash({ ...config, campaign: { ...campaign, signatures: [{ ...first, change: {} }, ...rest] } }), rulesHash(config));
+test('tweaked signatures or grafts make another gauntlet, and the rest of the campaign doesn\'t', () => {
+  const { blueprints } = campaign;
+  assert.notEqual(rulesHash({ ...config, campaign: { ...campaign, signatures: [] } }), rulesHash(config));
+  assert.notEqual(rulesHash({ ...config, campaign: { ...campaign, blueprints: { ...blueprints, grafts: { ...blueprints.grafts, does: {} } } } }), rulesHash(config));
   assert.equal(rulesHash({ ...config, campaign: { ...campaign, places: [] } }), rulesHash(config));
 });

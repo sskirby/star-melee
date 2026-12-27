@@ -10,6 +10,8 @@
 
 /* A window too short for the whole menu as it is drawn elsewhere: a laptop's, a phone held sideways. */
 @custom-variant short (@media (max-height: 840px));
+/* The lowest windows of a computer, and all phones. */
+@custom-variant low (@media (max-height: 700px));
 /* A phone held sideways: a touch screen with no room to spare. */
 @custom-variant phone (@media (pointer: coarse) and (max-height: 500px));
 /* A window (not a phone) with little room for two columns side by side. */

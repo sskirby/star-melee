@@ -5,6 +5,7 @@ import assert from 'node:assert/strict';
 import { readFile } from 'node:fs/promises';
 import { openGame, words, type BareGame } from './bare-game.ts';
 import { readJson } from './helpers.ts';
+import { graftOf } from '../src/improvements.ts';
 import type { NetLink } from '../src/net.ts';
 
 const TALON = 'talon_interceptor';
@@ -30,6 +31,14 @@ async function firstFight({ upgrades, ship = TALON, ...options }: Parameters<typ
 async function choosing(options?: Parameters<typeof firstFight>[0]): Promise<BareGame> {
   const p = await firstFight(options);
   win(p, 5);
+  return p;
+}
+/** The second fight, with the ship's signature, Rock drill. */
+async function withSignature(): Promise<BareGame> {
+  const p = await firstFight({ upgrades: [] });
+  p.game.gauntlet.run!.rules.signature = 1;
+  win(p, 5);
+  take(p, 'Rock drill');
   return p;
 }
 /** The result of a run that was lost in the second fight, after a repair. `points`: what it was worth before that. */
@@ -246,13 +255,33 @@ test('a graft is named with what the upgrades come to, and only the last one', a
   p.assertSays('announcer', `Your upgrades: ${had[1]}. In all: ${had[1].toLowerCase()}. Next:`);
 });
 
-test('the list of best runs names signatures and grafts', async () => {
+test('a signature is named with what the upgrades come to', async () => {
+  const p = await withSignature();
+  win(p, 5);
+  p.assertSays('announcer', 'Your upgrades: Rock drill. In all: rock drill. Next:');
+});
+
+test('the list of best runs names a signature', async () => {
+  const p = await withSignature();
+  p.destroy(0);
+  assert.ok(best(p)[0].endsWith('Rock drill'), best(p)[0]);
+});
+
+test('the list of best runs names a graft', async () => {
   const p = await firstFight({ upgrades: [] }), special = theirSpecial(p);
-  p.game.gauntlet.run!.rules.signature = 1;
   win(p, 5);
   take(p, special);
   p.destroy(0);
-  assert.ok(best(p)[0].includes(special), best(p)[0]);
+  assert.ok(best(p)[0].endsWith(special), best(p)[0]);
+});
+
+test('a graft taken twice, with another between, is on the list of best runs without a number', async () => {
+  const p = await firstFight();
+  p.game.gauntlet.run!.upgrades.push(...['red_marlin', 'chrome_raider', 'red_marlin'].map((id) => graftOf(p.game.shipById(id)!)!));
+  win(p, 5);
+  p.game.gauntlet.choose(0);
+  p.destroy(0);
+  assert.ok(best(p)[0].endsWith('Chaff Decoy, Jump Drive, 1 repair'), best(p)[0]);
 });
 
 test('between fights the upgrades are listed, with what they come to', async () => {

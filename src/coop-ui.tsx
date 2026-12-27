@@ -2,10 +2,10 @@
 // The rules are in src/coop.ts, and src/modes/coop.ts runs it. What it shares with a run for one is in gauntlet-ui.tsx.
 
 import { useLayoutEffect, useRef } from 'react';
-import { builtIn, crewLine, Icon, nameTimes, offerText, RUN_SCREENS, Upgrades, useFreshPress, wonSub, wonTitle } from './gauntlet-ui.tsx';
+import { builtIn, crewLine, Icon, nameTimes, offerText, RUN_SCREENS, Upgrades, useFreshPress, Won, wonSub, wonTitle } from './gauntlet-ui.tsx';
 import { coopHelp } from './how-to-play.tsx';
 import { SKILL_NAMES } from './skill.ts';
-import { Button, cx, Hint, Key, Overlay, Panel, Title, useKeysTakeFocus } from './ui-kit.tsx';
+import { Button, cx, Hint, Key, Overlay, Panel, useKeysTakeFocus } from './ui-kit.tsx';
 import type { CoopRun } from './coop.ts';
 import type { Game } from './main.ts';
 import type { PlayerKeys } from './types.ts';
@@ -67,14 +67,14 @@ function PlayerOffers({ g, run, i, press }: GameProps & { run: CoopRun; i: numbe
       <p className="m-0 text-sm">{crewLine(own)}</p>
       {run.towed[i] && <p className="towed m-0 text-sm text-gold">{lostLine(g, i)}</p>}
       <Upgrades run={own} label={`${nameOf(g, i)}'s upgrades`} />
-      <div ref={offers} className="offers mt-auto flex flex-col gap-2 pt-1 short:gap-1.5 short:pt-0">
+      <div ref={offers} className="offers mt-auto flex flex-col gap-2 pt-1 short:gap-1.5 short:pt-0 low:gap-1">
         {run.offers(i).map((offer, k) => {
           const { name, what, icon } = offerText(own, offer), chosen = picked === k;
           return (
             <Button key={k} data-offer={`${i}.${k}`} aria-pressed={chosen} disabled={!mine} selected={choice === k} {...press(() => g.coop.choose(i, k))}
-                    className={cx('flex scroll-my-3 flex-col items-start gap-0.5 px-3 py-2 text-left short:py-1', chosen && 'border-crew bg-white/10', picked !== null && !chosen && 'opacity-50', !mine && 'pointer-events-none')}>
+                    className={cx('flex scroll-my-3 flex-col items-start gap-0.5 px-3 py-2 text-left short:py-1 low:py-0.5', chosen && 'border-crew bg-white/10', picked !== null && !chosen && 'opacity-50', !mine && 'pointer-events-none')}>
               <span className="flex items-center gap-2 text-md font-bold">{icon && <Icon d={icon} className="size-4.5 text-gold" />}{name}</span>
-              <span className="text-sm opacity-80">{what}</span>
+              <span className="text-sm opacity-80 short:leading-tight">{what}</span>
             </Button>);
         })}
       </div>
@@ -90,8 +90,7 @@ function CoopBetween({ g }: GameProps) {
   const [a, b] = run.fight.ships;
   return (
     <Overlay id="gauntlet-between" bar={!!g.online && !g.parted} dense>
-      <Title small color={g.colors[0]}>{wonTitle(run)}</Title>
-      <p className="gained m-0 text-lg text-gold tabular-nums phone:text-md">{wonSub(run.gained, run.points)}</p>
+      <Won color={g.colors[0]} title={wonTitle(run)} sub={wonSub(run.gained, run.points)} />
       <Roasts g={g} />
       <div className="flex w-[900px] max-w-[96vw] shrink-0 items-stretch gap-4 max-[700px]:gap-2">
         {PLAYERS.map((i) => <PlayerOffers key={i} g={g} run={run} i={i} press={press} />)}

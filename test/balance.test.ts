@@ -56,6 +56,7 @@ test('what is only seen, heard or read is no change of the balance', () => {
   assert.equal(adds(all(2)), 0);
 });
 
+// One test for these too: every count runs git over the whole history.
 test('a signature counts once a gauntlet can offer it, and the rest of the campaign never does', () => {
   const campaign = (damage: number, rest = 1) => ({ 'config/campaign.json': { signatures: [{ ship: 'a', name: `A${rest}`, change: { damage } }], places: rest } });
   assert.equal(adds(campaign(1)), 0);

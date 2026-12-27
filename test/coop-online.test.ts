@@ -211,6 +211,11 @@ test('a run by the host\'s own rules is played by them on both screens, and kept
   assert.deepEqual(r.all((g) => g.coop.bestRuns), [[], []]);
 });
 
+test('a guest with tweaked signatures plays the run with the host\'s', async () => {
+  const r = fighting(await room({ guest: { 'config/campaign.json': { signatures: [] } } }));
+  assert.ok(r.guest.config.campaign.signatures.length > 0);
+});
+
 test('someone who comes to watch in the middle of a run has it as it stands, in a fight or between two', async () => {
   const r = await run();
   win(r, 9, 5);

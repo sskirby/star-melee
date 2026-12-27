@@ -73,6 +73,7 @@ import { clamp, makeRng } from './util.ts';
 import { cleanName } from './player-name.ts';
 import { isMode, isOnlineMode, type Mode } from './modes.ts';
 import { CoopRun, COOP_SIDES } from './coop.ts';
+import { rulesHash } from './gauntlet.ts';
 import { AIPilot } from './ai.ts';
 import { seatToken, rememberSeat, type RoomToReopen } from './choices.ts';
 import { RANDOM_SHIP } from './picks.ts';
@@ -2615,8 +2616,8 @@ const takesOffers = (run: CoopRun, picks: unknown): boolean =>
 const matchMode = ({ mode }: Pick<MatchFlow, 'mode'>): MatchMode => (isOnlineMode(mode) ? mode : 'duel');
 
 /** Fingerprint of the config both sides must share. */
-function configHash({ game, ships, teams, gauntlet }: Pick<Config, 'game' | 'ships' | 'teams' | 'gauntlet'>): string {
-  return hashText(JSON.stringify({ game, ships, teams, gauntlet }));
+function configHash(config: Pick<Config, 'teams'> & Parameters<typeof rulesHash>[0]): string {
+  return hashText(JSON.stringify([rulesHash(config), config.teams]));
 }
 
 /** The highest number the guest takes for an input delay setting. */

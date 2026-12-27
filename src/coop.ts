@@ -86,10 +86,10 @@ export class CoopRun {
     return [a, b];
   }
 
-  /** What a computer flying for player i settles on: repairs with less than half its crew left, else any of the rest. */
+  /** What a computer flying for player i settles on: repairs with less than half its crew left, else any of the rest. Never a graft: it may be flying for somebody who comes back, and wants their own special. */
   computersPick(i: number): number {
     const { crew, ship, seed, won } = this.runs[i], offers = this.offers(i), repairs = offers.findIndex((o) => 'repair' in o);
-    const rest = offers.flatMap((_, k) => (k === repairs ? [] : [k]));
+    const rest = offers.flatMap((o, k) => (k === repairs || ('upgrade' in o && o.upgrade.graft) ? [] : [k]));
     return crew < ship.crew / 2 || !rest.length ? Math.max(0, repairs) : rest[Math.floor(makeRng((seed + won) >>> 0)() * rest.length)];
   }
 }

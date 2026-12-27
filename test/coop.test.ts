@@ -122,6 +122,19 @@ test('each settles on an offer of their own, may take it back, and the fight wai
   assert.equal(run.runs[0].repairs, 1);
 });
 
+test('each is offered their own signature, and the special of their ship of the beaten pair', () => {
+  const run = start({ signature: 1, graft: 1, upgrades: [] }, 6), beaten = run.fight.ships;
+  run.record([20, 12]);
+  assert.deepEqual([0, 1].map((i) => names(run, i).filter((id) => id !== 'repair')), [[`signature:${concord.id}`, `graft:${beaten[0].id}`], [`signature:${talon.id}`, `graft:${beaten[1].id}`]]);
+});
+
+test('the computer that flies for a player never takes a graft for them', () => {
+  const run = start({ signature: 0, graft: 1, upgrades: [] }, 6);
+  run.record([20, 12]);
+  assert.ok(names(run, 1)[1].startsWith('graft:'));
+  assert.equal(run.computersPick(1), 0);
+});
+
 test('a run played the same way from the same seed is the same, and from another it isn\'t', () => {
   const play = (seed: number) => {
     const run = start({}, seed), told: unknown[] = [];
