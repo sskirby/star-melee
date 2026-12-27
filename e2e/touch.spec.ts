@@ -1199,7 +1199,7 @@ test('hosting on a phone, the link goes to the share sheet, and the screen stays
   await expect.poll(lit).toBe(0);
 });
 
-test('on the smallest phone the gear and the sound button stop short of the rematch button after a team battle', async ({ page }) => {
+test('on a very small phone the gear and the sound button stop short of the rematch button after a team battle', async ({ page }) => {
   await page.setViewportSize({ width: 568, height: 320 });
   await openGame(page);
   await page.evaluate(() => {
