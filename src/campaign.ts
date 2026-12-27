@@ -348,7 +348,7 @@ export class Campaign {
     // The ark starts at the left, in the middle rows, and the flagship is at the right.
     const ark = { row: Math.floor(rng.range(height * 0.3, height * 0.7)), col: 1 };
     const flagship = { row: Math.floor(rng.range(1, height - 1)), col: width - 2 };
-    const refits = rules.refits.filter((r) => from.refits?.includes(r.id)), docks = refits.reduce((n, r) => n + (r.adds?.docks ?? 0), rules.ark.docks);
+    const refits = rules.refits.filter((r, i) => from.refits?.includes(r.id) && rules.refits.findIndex((o) => o.id === r.id) === i), docks = refits.reduce((n, r) => n + (r.adds?.docks ?? 0), rules.ark.docks);
     const mine = from.ships.flatMap((id) => ships.find((s) => s.id === id) ?? []).slice(0, docks);
     const fleet = mine.length ? mine : [cheapest(ships)];
     const crowded = (all: Place[]) => all.some((p, i) => [ark, flagship, ...all.slice(0, i)].some((o) => hexDistance(p, o) < rules.map.spacing));

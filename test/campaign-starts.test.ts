@@ -73,6 +73,13 @@ test('a start sets off without the ships and parts that the game doesn\'t have',
   assert.deepEqual(state.refits, ['docks']);
 });
 
+test('a part that the rules list twice makes room only once', () => {
+  const docks = rules.refits.find((r) => r.id === 'docks')!, twice = { ...rules, refits: [...rules.refits, docks] };
+  const { state } = Campaign.start(twice, ships, 7, upgrades, { ...startOf(rules, 'wing-leaders'), id: 'mod', ships: Array(20).fill('iron_swarm'), refits: ['docks'] });
+  assert.deepEqual(state.refits, ['docks']);
+  assert.equal(state.fleet.length, rules.ark.docks + docks.adds!.docks!);
+});
+
 test('of two starts with the same id only the first counts', () => {
   const [one] = rules.starts, twice = { ...rules, starts: [one, { ...one, name: 'Again' }, { ...one, id: FIRST_START }] };
   assert.deepEqual(startsOf(twice).map((s) => s.name), [rules.start.name, one.name]);
@@ -414,10 +421,15 @@ test('it is no longer new once the player has set off again', async () => {
   p.assertNeverSays(`start-${BAYS.id}`, 'New');
 });
 
-/** On the map with a tweak to the campaign's rules, which gives the ark metal for all its bays. */
-async function tweaked(): Promise<BareGame> {
-  const p = await openGame({ tweaks: { 'config/campaign.json': { start: { metal: 200 } } } });
+/** The menu of the campaign with this tweak to its rules, and with this campaign under way. */
+async function tweakedMenu(rules: object, campaign?: string): Promise<BareGame> {
+  const p = await openGame({ tweaks: { 'config/campaign.json': rules }, saved: campaign ? { [CAMPAIGN]: campaign } : {} });
   p.game.setMode('campaign');
+  return p;
+}
+/** On the map with a tweak that gives the ark metal for all its bays. */
+async function tweaked(): Promise<BareGame> {
+  const p = await tweakedMenu({ start: { metal: 200 } });
   p.game.campaign.startNew(7);
   return p;
 }
@@ -435,6 +447,17 @@ test('what was done with tweaked rules still unlocks nothing once the tweak is g
   setOff(p);
   p.game.campaign.onMap((c) => c.endTurn());
   assert.equal(p.game.campaign.run!.launches, 3);
+  assert.deepEqual(kept().unlocked, []);
+});
+
+test('a campaign from before the tweak unlocks nothing by it when it is given up', async () => {
+  const p = await tweakedMenu({ wing: 3 }, JSON.stringify(begin().state));
+  giveUp(p);
+  assert.deepEqual(kept().unlocked, []);
+});
+
+test('a finished campaign from before the tweak unlocks nothing by it when the player sets off again', async () => {
+  setOff(await tweakedMenu({ wing: 3 }, earlier('won')));
   assert.deepEqual(kept().unlocked, []);
 });
 

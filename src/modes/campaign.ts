@@ -128,9 +128,9 @@ export class CampaignMode extends GameMode {
     this.count(campaign);
   }
 
-  /** What the player did in this campaign counts for the starts, unless it had tweaked rules or ships, which could make that as easy as you like. Returns whether it unlocks any. */
+  /** What the player did in this campaign counts for the starts, unless it has or had tweaked rules or ships, which could make that as easy as you like. Returns whether it unlocks any. */
   private count(campaign: Campaign): boolean {
-    if (campaign.state.tweaked) return false;
+    if (campaign.state.tweaked || this.game.fightTweaked === 'yes') return false;
     const was = this.startsStore.load() /* (another tab may have added to it) */, now = withCampaign(was, campaign);
     this.record = now;
     if (JSON.stringify(now) !== JSON.stringify(was)) this.startsStore.save(now);
