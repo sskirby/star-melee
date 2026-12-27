@@ -797,6 +797,12 @@ test('the map shows its ships and places, and fits beside its panel on a compute
   await expect(page.locator('#campaign-panel li').first()).toHaveAttribute('title', 'iron_swarm, Iron Swarm');
   await page.locator('#campaign-panel li').first().hover();
   await expect(page.locator('#ship-tip')).toContainText('Iron Swarm, Gyros');
+  // A larger ship's card says so, with the crew it has in the campaign.
+  const crew = await page.evaluate(() => { const g = window.kirbyMelee, c = (g.campaign.run ?? g.campaign.kept)!; Object.assign(c.state.fleet[0], { id: 'hive_kraken', name: undefined, perk: undefined }); g.render(); return c.builtOf('hive_kraken').crew; });
+  await page.mouse.move(1, 1);
+  await page.locator('#campaign-panel li').first().hover();
+  await expect(page.locator('#ship-tip')).toContainText('Great ship');
+  await expect(page.locator('#ship-tip')).toContainText(new RegExp(`Crew\\s*${crew}`));
 });
 
 test('by keyboard in a long list of ships to build, the focused button is clear of the ones in the corner', async ({ page }) => {

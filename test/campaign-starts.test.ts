@@ -382,6 +382,11 @@ for (const s of rules.starts) {
     p.assertSays(`start-${s.id}`, s.name, 'Locked.', s.unlock!.text);
     assert.ok(p.html(`id="start-${s.id}"`).includes('disabled=""'));
   });
+
+  test(`${s.name} still says what unlocked it once the player has it`, async () => {
+    const p = await menu({ unlocked: [s.id] });
+    p.assertSays(`start-${s.id}`, s.name, 'Unlocked.', s.unlock!.text);
+  });
 }
 
 test('the menu offers the first start until the player picks another', async () => {

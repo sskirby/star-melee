@@ -4,6 +4,7 @@
 //
 // A campaign from before there were factions has none, and so has one whose rules name none: its homeworlds are worlds like others.
 
+import { upgraded } from './gauntlet.ts';
 import { hexDistance, sameHex, type Hex } from './hex.ts';
 import { both, nothing } from './quests.ts';
 import { makeRng, shuffled } from './util.ts';
@@ -12,6 +13,21 @@ import type { CampaignConfig, CampaignFaction, ShipConfig } from './types.ts';
 
 /** The sizes of ship that a faction shares, one at each step of trust. */
 export const SIZES = ['small', 'middle', 'great'] as const;
+
+/** How large a ship is, by the lists of the factions and the Dominion. Any other is small, and one on two lists the larger. */
+export function sizeOf({ factions, sizes }: CampaignConfig, id: string): (typeof SIZES)[number] {
+  const is = (size: 'middle' | 'great') => sizes[size].dominion.includes(id) || factions.list.some((f) => f.ships[size].includes(id));
+  return is('great') ? 'great' : is('middle') ? 'middle' : 'small';
+}
+
+/** What the player reads of a ship's size, if it isn't small. */
+export const sizeText = (rules: CampaignConfig, id: string): string => ({ small: '', middle: 'Middle ship', great: 'Great ship' })[sizeOf(rules, id)];
+
+/** A ship as it is in the campaign, where the larger ones are stronger than anywhere else. */
+export function sized(rules: CampaignConfig, ship: ShipConfig): ShipConfig {
+  const size = sizeOf(rules, ship.id);
+  return size === 'small' ? ship : upgraded(ship, rules.sizes[size].multiply);
+}
 
 /** A faction of this campaign's galaxy. */
 export interface FactionState {

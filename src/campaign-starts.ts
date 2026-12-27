@@ -6,6 +6,7 @@
 
 import { factionsOf } from './factions.ts';
 import type { Campaign } from './campaign.ts';
+import { keep } from './storage.ts';
 import type { CampaignConfig, CampaignFeat, CampaignStart } from './types.ts';
 
 /** The id of the start that is open to everybody, `start` in the config. */
@@ -83,6 +84,6 @@ export class StartsStore {
 
   save(record: StartsRecord): void {
     const text = JSON.stringify(record);
-    try { localStorage.setItem(KEY, text); this.unsaved = null; } catch { this.unsaved = text; }
+    this.unsaved = keep(KEY, text) ? null : text;
   }
 }

@@ -328,6 +328,7 @@ test('campaign settings that can not go together are pointed out, but can be pla
   await said({ starts: [{ ...wing, patron: 'nobody' }] }, 'starts[0].patron is "nobody", which is not the id of one of factions.list');
   await said({ starts: [{ ...wing, unlock: { by: 'trust', count: 3, text: 'Be trusted' } }] }, 'starts[0].unlock.by is "trust", which needs a patron to say whose');
   await said({ flagship: { escorts: { score: [9, 8] } } }, 'flagship.escorts.score[0] (9) must not be more than flagship.escorts.score[1] (8)');
+  await said({ sizes: { great: { dominion: ['raft'] } } }, 'sizes.great.dominion[0] is "raft", which is not a ship in the ship list');
   await said({ dominion: ['nobody'], start: { ships: ['somebody'] }, flagship: { ship: 'ghost' } },
     'start.ships[0] is "somebody", which is not a ship in the ship list',
     'dominion[0] is "nobody", which is not a ship in the ship list',

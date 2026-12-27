@@ -10,6 +10,7 @@ import type { Ability, NonNegative, Slot, WholeNumber, SoundConfig } from './typ
 import type { Arena } from './arena.ts';
 import { FULL_TURN } from './angles.ts';
 import { clamp01 } from './curves.ts';
+import { keep } from './storage.ts';
 import { ShipWatch, type ResultCue } from './fight-cues.ts';
 
 /**
@@ -679,7 +680,7 @@ export class Sound {
 
   toggleMute(): boolean {
     this.muted = !this.muted;
-    store(MUTE_STORAGE_KEY, this.muted ? '1' : '0');
+    keep(MUTE_STORAGE_KEY, this.muted ? '1' : '0');
     this.applyVolume();
     if (!this.muted) this.sample();
     this.onChange?.();
@@ -705,8 +706,8 @@ export class Sound {
 
   /** The slider was let go, or a key moved it: save where it is, and let the player hear how loud that is. */
   settleVolume(): void {
-    store(VOLUME_STORAGE_KEY, String(this.volume));
-    store(MUTE_STORAGE_KEY, this.muted ? '1' : '0');
+    keep(VOLUME_STORAGE_KEY, String(this.volume));
+    keep(MUTE_STORAGE_KEY, this.muted ? '1' : '0');
     this.sample();
   }
 
@@ -1120,10 +1121,6 @@ function readVolume(): number {
     const v = saved ? Number(saved) : NaN;
     return Number.isFinite(v) ? clamp01(v) : 1;
   } catch { return 1; }
-}
-
-function store(key: string, value: string): void {
-  try { localStorage.setItem(key, value); } catch { /* private mode */ }
 }
 
 /** How much to scale the sound for a slider at `volume` (0 to 1). Squared, as ears hear it: halfway sounds about half as loud. */

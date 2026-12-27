@@ -998,6 +998,14 @@ export interface CampaignFaction {
   ships: { small: ShipId[]; middle: ShipId[]; great: ShipId[] };
 }
 
+/** How much more than usual the ships of a size are worth in the campaign (src/factions.ts, `sized`). */
+export interface CampaignSize {
+  metal: Positive;
+  /** (What abilities cost isn't among them: a graft would bring its own.) */
+  multiply: Omit<UpgradeStats, 'abilityCost' | 'primaryCost'>;
+  dominion: ShipId[];
+}
+
 /** What lies between the places of the campaign's map (src/terrain.ts). */
 export interface CampaignTerrain {
   /** @pattern ^[A-Za-z0-9_-]{1,64}$ */
@@ -1269,6 +1277,7 @@ export interface CampaignConfig {
   };
   quests: { carried: Count; oddities: CampaignOddity[]; list: CampaignQuest[] };
   dominion: ShipId[];
+  sizes: { middle: CampaignSize; great: CampaignSize };
   factions: {
     reach: Count;
     apart: Count;

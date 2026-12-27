@@ -17,6 +17,7 @@ import { parseRuns, withRun, type RunRecord } from './gauntlet.ts';
 import { isMode, type Mode } from './modes.ts';
 import { cleanName } from './player-name.ts';
 import { parseList } from './saved-list.ts';
+import { isOurs, keep } from './storage.ts';
 import type { PlayerPick } from './match-flow.ts';
 import type { Settings } from './settings.ts';
 import { checkKeys, isKeyLayout, isLetters } from './key-layouts.ts';
@@ -58,22 +59,18 @@ function read(key: string): string | null {
   try { return localStorage.getItem(key); } catch { return null; }
 }
 
-function write(key: string, value: string): void {
-  try { localStorage.setItem(key, value); } catch { /* blocked or full: they last until the page closes */ }
-}
-
 /** The hazard level this browser last picked (normal the first time). */
 export function loadHazardLevel(): HazardLevel {
   const saved = read(HAZARD_KEY);
   return isHazardLevel(saved) ? saved : 'normal';
 }
 
-export function saveHazardLevel(level: HazardLevel): void { write(HAZARD_KEY, level); }
+export function saveHazardLevel(level: HazardLevel): void { keep(HAZARD_KEY, level); }
 
 /** The name this browser's player gave themselves, or '' if none. */
 export const loadName = (): string => cleanName(read(NAME_KEY));
 
-export function saveName(name: string): void { write(NAME_KEY, name); }
+export function saveName(name: string): void { keep(NAME_KEY, name); }
 
 /** The best runs of the gauntlet played in this browser, best first. */
 export const loadBestRuns = (): RunRecord[] => parseRuns(read(RUNS_KEY));
@@ -81,7 +78,7 @@ export const loadBestRuns = (): RunRecord[] => parseRuns(read(RUNS_KEY));
 /** The list as it is once this run is in it, which is saved. (Read afresh: another tab may have played too.) `known`: the list as the page has it, for when nothing can be read. */
 export function saveBestRun(run: RunRecord, known: readonly RunRecord[]): RunRecord[] {
   const runs = withRun([...known, ...loadBestRuns()].reduce<RunRecord[]>(withRun, []), run);
-  write(RUNS_KEY, JSON.stringify(runs));
+  keep(RUNS_KEY, JSON.stringify(runs));
   return runs;
 }
 
@@ -91,7 +88,7 @@ export const loadCoopRuns = (): CoopRecord[] => parseCoopRuns(read(COOP_RUNS_KEY
 /** The same once this run is in it, which is saved. `known`: as in saveBestRun. */
 export function saveCoopRun(run: CoopRecord, known: readonly CoopRecord[]): CoopRecord[] {
   const runs = withCoopRun([...known, ...loadCoopRuns()].reduce<CoopRecord[]>(withCoopRun, []), run);
-  write(COOP_RUNS_KEY, JSON.stringify(runs));
+  keep(COOP_RUNS_KEY, JSON.stringify(runs));
   return runs;
 }
 
@@ -112,7 +109,7 @@ export function saveDayRun(day: number, run: RunRecord, known: readonly DayRuns[
   const days = [...new Set([day, ...all.map((d) => d.day)])].sort((a, b) => b - a).slice(0, DAYS_KEPT).map((d) => ({
     day: d, runs: withAll(all.flatMap((o) => (o.day === d ? o.runs : [])), d === day ? run : undefined),
   }));
-  write(DAY_RUNS_KEY, JSON.stringify(days));
+  keep(DAY_RUNS_KEY, JSON.stringify(days));
   return days;
 }
 const withAll = (runs: readonly RunRecord[], last?: RunRecord): RunRecord[] => [...runs, ...(last ? [last] : [])].reduce<RunRecord[]>(withRun, []);
@@ -134,28 +131,27 @@ export function loadSettings(): Partial<Settings> {
 /** False if the browser keeps nothing for us. */
 export function saveSettings(set: Partial<Settings>): boolean {
   const saved = JSON.stringify(set);
-  write(SETTINGS_KEY, saved);
+  keep(SETTINGS_KEY, saved);
   return read(SETTINGS_KEY) === saved;
 }
 
 /** Has this browser's player closed the "Add to Home Screen" hint? */
 export const homeHintClosed = (): boolean => read(HOME_HINT_KEY) === 'closed';
 
-export function saveHomeHintClosed(): void { write(HOME_HINT_KEY, 'closed'); }
+export function saveHomeHintClosed(): void { keep(HOME_HINT_KEY, 'closed'); }
 
 /** Is this the first visit from this browser? From then on it isn't. Nor is it if anything of ours is saved from before this was, or if nothing can be saved, as then every visit would be. */
 export function firstVisit(): boolean {
   try {
-    const first = !Object.keys(localStorage).some((key) => /^kirby-?melee\./i.test(key)); // (other games may share the address)
-    localStorage.setItem(VISITED_KEY, 'yes');
-    return first;
+    const first = !Object.keys(localStorage).some((key) => isOurs(key));
+    return keep(VISITED_KEY, 'yes') && first;
   } catch { return false; }
 }
 
 /** The local choices as this browser last had them; whatever is missing or makes no sense is left out. */
 export const loadLocalChoices = (): LocalChoices => parseLocalChoices(read(LOCAL_KEY));
 
-export function saveLocalChoices(choices: LocalChoices): void { write(LOCAL_KEY, JSON.stringify(choices)); }
+export function saveLocalChoices(choices: LocalChoices): void { keep(LOCAL_KEY, JSON.stringify(choices)); }
 
 export function parseLocalChoices(text: string | null): LocalChoices {
   let saved: any;
@@ -204,8 +200,8 @@ export function seatToken(code: string): string {
 export function rememberSeat(code: string, token: string): void {
   seat = { code, token };
   const saved = JSON.stringify(seat);
-  write(SEAT_KEY, saved);
-  try { sessionStorage.setItem(SEAT_KEY, saved); } catch { /* as in write */ }
+  keep(SEAT_KEY, saved);
+  keep(SEAT_KEY, saved, 'sessionStorage');
 }
 
 /** A host's room, to open again after a reload: its code, and the token of the guest it is kept for, if someone else could take the seat first. */
@@ -218,7 +214,7 @@ const REOPEN_WITHIN_MS = 60_000;
 
 /** This page closes, and if it is a reload its room should open again. */
 export function saveRoomToReopen({ code, token }: RoomToReopen): void {
-  try { sessionStorage.setItem(ROOM_KEY, JSON.stringify({ code, token, at: Date.now() })); } catch { /* blocked: they host again, with a new code */ }
+  keep(ROOM_KEY, JSON.stringify({ code, token, at: Date.now() }), 'sessionStorage'); // (if not, they host again, with a new code)
 }
 
 /** The room this page should open again, if any. Asked once: the next reload opens the menu. */

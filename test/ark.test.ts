@@ -180,7 +180,7 @@ test('a campaign from before launch bays were bought goes on with three ships an
   assert.deepEqual([kept.launches, kept.refits.map((r) => r.id).sort()], [3, ['bay-2', 'bay-3', 'crates', 'docks', 'guns', 'scramble']]);
   assert.deepEqual(reload(kept)!.state, kept.state);
   assert.equal(reload(c)!.launches, 1, 'but a new one doesn\'t');
-  for (const wrong of [{ grows: 'x' }, { pilots: 3 }]) assert.equal(parseCampaign(JSON.stringify({ ...c.state, ...wrong }), c.rules, ships, upgrades), null);
+  for (const wrong of [{ grows: 'x' }, { sized: 'x' }, { pilots: 3 }]) assert.equal(parseCampaign(JSON.stringify({ ...c.state, ...wrong }), c.rules, ships, upgrades), null);
 });
 
 test('an ace gets another perk at six wins and at ten, of those it hasn\'t', () => {

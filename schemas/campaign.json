@@ -448,6 +448,25 @@
     "$ref": "#/definitions/ShipId"
    }
   },
+  "sizes": {
+   "type": "object",
+   "properties": {
+    "middle": {
+     "$ref": "#/definitions/CampaignSize"
+    },
+    "great": {
+     "$ref": "#/definitions/CampaignSize"
+    }
+   },
+   "required": [
+    "middle",
+    "great"
+   ],
+   "additionalProperties": false,
+   "patternProperties": {
+    "^_": {}
+   }
+  },
   "factions": {
    "type": "object",
    "properties": {
@@ -602,6 +621,7 @@
   "aces",
   "quests",
   "dominion",
+  "sizes",
   "factions",
   "flagship",
   "places"
@@ -2144,6 +2164,58 @@
     }
    },
    "description": "What a quest brings at its end.",
+   "patternProperties": {
+    "^_": {}
+   }
+  },
+  "CampaignSize": {
+   "type": "object",
+   "properties": {
+    "metal": {
+     "$ref": "#/definitions/Positive"
+    },
+    "multiply": {
+     "type": "object",
+     "properties": {
+      "crew": {
+       "$ref": "#/definitions/Positive"
+      },
+      "energy": {
+       "$ref": "#/definitions/Positive"
+      },
+      "regen": {
+       "$ref": "#/definitions/Positive"
+      },
+      "thrust": {
+       "$ref": "#/definitions/Positive"
+      },
+      "maxSpeed": {
+       "$ref": "#/definitions/Positive"
+      },
+      "turnRate": {
+       "$ref": "#/definitions/Positive"
+      }
+     },
+     "additionalProperties": false,
+     "description": "(What abilities cost isn't among them: a graft would bring its own.)",
+     "patternProperties": {
+      "^_": {}
+     }
+    },
+    "dominion": {
+     "type": "array",
+     "items": {
+      "$ref": "#/definitions/ShipId"
+     }
+    }
+   },
+   "required": [
+    "metal",
+    "multiply",
+    "dominion"
+   ],
+   "additionalProperties": false,
+   "description": "How much more than usual the ships of a size are worth in the campaign (src/factions.ts, `sized`).",
    "patternProperties": {
     "^_": {}
    }
