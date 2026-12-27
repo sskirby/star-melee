@@ -5,12 +5,10 @@
 // modder can edit the files of a built copy (or the player's saved tweaks can
 // patch them) without rebuilding. The build copies the folder as-is.
 // (src/shipped-config.ts has a copy of its own, for what a mod leaves out.)
-import { execFile } from 'node:child_process';
 import { cpSync } from 'node:fs';
 import { readFile } from 'node:fs/promises';
 import path from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
-import { promisify } from 'node:util';
 import tailwindcss from '@tailwindcss/vite';
 import { defineConfig, type Plugin } from 'vite';
 import { balanceOf } from './tools/balance.ts';
@@ -25,24 +23,6 @@ function copyConfig(): Plugin {
     apply: 'build',
     configResolved(config) { outDir = path.resolve(config.root, config.build.outDir); },
     writeBundle() { cpSync(path.join(root, 'config'), path.join(outDir, 'config'), { recursive: true }); },
-  };
-}
-
-/** The dev server flies the pilot arena's fights when its page first asks for them. (A deploy does it after the build: .github/workflows/pages.yml.) */
-function arenaFights(): Plugin {
-  let flown: Promise<string> | undefined;
-  return {
-    name: 'star-melee:arena-fights',
-    apply: 'serve',
-    configureServer(server) {
-      // An edit to what may decide them has them flown again, at the next reload.
-      server.watcher.on('all', (_event, file) => { if (/^(src|config|pilots)[\\/]/.test(path.relative(root, file))) flown = undefined; });
-      server.middlewares.use('/arena-fights.json', (_request, response, next) => {
-        // (In a program of its own, so that Vite doesn't restart whenever a file changes that decides fights.)
-        flown ??= promisify(execFile)(process.execPath, [path.join(root, 'tools/arena-fights.ts'), '-'], { maxBuffer: 1e8 }).then(({ stdout }) => stdout);
-        flown.then((json) => { response.setHeader('Content-Type', 'application/json'); response.end(json); }, (err: unknown) => { flown = undefined; next(err); });
-      });
-    },
   };
 }
 
@@ -65,7 +45,7 @@ export default defineConfig({
   // A missing file is a 404, as on GitHub Pages, not index.html: the game
   // tells a missing config file apart from a bad one.
   appType: 'mpa',
-  publicDir: 'public', // the home-screen app's manifest and icon, copied as they are
+  publicDir: 'public', // the home-screen app's manifest and icon, copied as they are, and the pilot arena's fights (tools/arena-fights.ts)
   build: {
     outDir: 'dist',
     sourcemap: true,
@@ -88,5 +68,5 @@ export default defineConfig({
   // (Only a release counts its balance version, for the leaderboard: that takes seconds of git, which every start of a server would wait for.)
   define: { __RELEASE__: JSON.stringify(process.env.GITHUB_SHA ?? 'dev'), __BUILT__: String(Date.now()), __RULES__: JSON.stringify(await releaseRules()), __BALANCE__: JSON.stringify(process.env.GITHUB_SHA ? balanceOf(root) : null) },
   // Tailwind writes the CSS for the utility classes the UI uses (styles.css imports it).
-  plugins: [tailwindcss(), copyConfig(), arenaFights()],
+  plugins: [tailwindcss(), copyConfig()],
 });

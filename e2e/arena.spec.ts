@@ -7,10 +7,9 @@ import { loadRoster } from '../tools/fights.ts';
 import type { Page } from '@playwright/test';
 import { expect, noPixels, test } from './fixtures.ts';
 
-const RELEASE = process.env.GITHUB_SHA ?? 'dev'; // (as the build stamps it)
 const best = WATCHED.filter((p) => p.maker).slice(0, 3), [one, two, three] = best, hard = WATCHED.find((p) => p.skill)!;
 
-// (The deploy flies the real ones, which takes longer. These are all by the same pilot, under the names of the best three.)
+// (Not the real ones, whose winners may change with the game. These are all by the same pilot, under the names of the best three.)
 async function fly(...pairs: [string, string][]): Promise<SavedFight[]> {
   const code = await readFile(new URL('../pilots/examples/hunter.js', import.meta.url), 'utf8'), roster = await loadRoster();
   return Promise.all(pairs.map(async (seats, n): Promise<SavedFight> => {
@@ -19,7 +18,7 @@ async function fly(...pairs: [string, string][]): Promise<SavedFight[]> {
     return { seats, ship, seed, keys: keys!, points, seconds };
   }));
 }
-const serve = (page: Page, fights: SavedFight[], release = RELEASE) => page.route('**/arena-fights.json', (route) => route.fulfill({ json: { release, fights } }));
+const serve = (page: Page, fights: SavedFight[]) => page.route('**/arena-fights.json', (route) => route.fulfill({ json: { fights } }));
 const winnerOf = ({ seats, points }: SavedFight) => (points === 0.5 ? 'Nobody wins' : `${WATCHED.find((p) => p.id === seats[points ? 0 : 1])!.name} wins`);
 
 test('a fight plays at once, other pilots can be picked, and it can be stopped and seen again', async ({ page }) => {
@@ -105,6 +104,15 @@ test('a fight plays at once, other pilots can be picked, and it can be stopped a
   await expect(async () => { await page.keyboard.press('End'); expect(await page.evaluate(() => scrollY)).toBeGreaterThan(100); }).toPass();
 });
 
+test('a fight whose keys run out before it is decided says so', async ({ page }) => {
+  const [fight] = await fly([one.id, two.id]);
+  await serve(page, [{ ...fight, keys: [[0, 60], [0, 60]] }]);
+  await noPixels(page);
+  await page.goto('/arena.html?quality=low');
+  await page.getByRole('slider').press('End');
+  await expect(page.locator('#outcome')).toHaveText('The recording ends here');
+});
+
 test('on an upright phone the names and buttons don\'t cover the arena', async ({ page }) => {
   await page.setViewportSize({ width: 390, height: 844 });
   await serve(page, await fly([one.id, two.id]));
@@ -129,10 +137,10 @@ test('without its fights, or 3D graphics, the page says so and still has the rat
   await shows('404');
   await serve(page, []);
   await shows('none');
+  // A mod has left out the ship of the only fight.
+  await serve(page, [{ ...(await fly([one.id, two.id]))[0], ship: 'gone' }]);
+  await shows('none');
   const fights = await fly([two.id, three.id]);
-  // Flown by the rules of a newer release than the scripts, which came from the browser's cache.
-  await serve(page, fights, 'newer');
-  await shows('reload');
   // The best has no fight.
   await serve(page, fights);
   await page.goto('/arena.html');
