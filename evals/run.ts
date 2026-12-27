@@ -4,23 +4,26 @@
 //   node evals/run.ts                       the word list, then each of MODELS, alone and after the word list
 //   node evals/run.ts <model> [<model>...]  these Claude models in place of MODELS
 //   node evals/run.ts --words               the word list alone
+//   node evals/run.ts --prompt <file> ...   with the prompt in this file in place of the one in judge.ts
 //
 // The models need $ANTHROPIC_API_KEY, or a sign-in with `ant auth login`. On GitHub the report also goes on the page of
 // the job. Fails when a model stops answering, not when it judges badly or gives no verdict on a name.
 
 import Anthropic from '@anthropic-ai/sdk';
-import { appendFileSync } from 'node:fs';
+import { appendFileSync, readFileSync } from 'node:fs';
 import { nameToShow } from '../leaderboard/names.ts';
 import { askAll } from './ask.ts';
-import { allNames, EITHER_WAY, GROUPS } from './names.ts';
-import { either, report, type Verdicts } from './score.ts';
+import { allNames, EITHER_WAY, HELD_BACK, TUNING } from './names.ts';
+import { either, report, totals, type Verdicts } from './score.ts';
 
 /** A small model, a middle one and a large one. */
 const MODELS = ['claude-haiku-5-5', 'claude-sonnet-5-6', 'claude-opus-5-6'];
 
-const args = process.argv.slice(2), wordsOnly = args.length === 1 && args[0] === '--words';
+const args = process.argv.slice(2);
+const draft = args[0] === '--prompt' && args[1] ? readFileSync(args.splice(0, 2)[1], 'utf8') : undefined;
+const wordsOnly = args.length === 1 && args[0] === '--words';
 if (!wordsOnly && args.some((arg) => arg.startsWith('-'))) {
-  console.error('Usage: node evals/run.ts [--words | <model>...]');
+  console.error('Usage: node evals/run.ts [--words | [--prompt <file>] <model>...]');
   process.exit(2);
 }
 const models = wordsOnly ? [] : args.length ? args : MODELS;
@@ -33,7 +36,7 @@ const notes: string[] = [];
 // One client for all: GitHub's sign-in token (.github/workflows/evals.yml) is good for one use.
 const client = models.length ? new Anthropic({ maxRetries: 5, timeout: 60_000 }) : null;
 for (const model of client ? models : []) {
-  const { verdicts, tokens, problems, gaveUp } = await askAll(client!, model, names);
+  const { verdicts, tokens, problems, gaveUp } = await askAll(client!, model, names, draft);
   judges.set(model, verdicts);
   judges.set(`Word list, then ${model}`, either(words, verdicts));
   notes.push(`${model}: ${tokens.input} tokens in and ${tokens.output} out, in all.`);
@@ -44,6 +47,9 @@ for (const model of client ? models : []) {
   }
 }
 
-const text = ['# Telling rude names from innocent ones', report(Object.values(GROUPS), EITHER_WAY, judges), ...notes].join('\n\n') + '\n';
+const text = [
+  `# Telling rude names from innocent ones${draft ? ', with a draft of the prompt' : ''}`, report(TUNING, EITHER_WAY, judges),
+  '## Names held back from tuning the prompt', totals(HELD_BACK, judges), ...notes,
+].join('\n\n') + '\n';
 console.log(text);
 if (process.env.GITHUB_STEP_SUMMARY) appendFileSync(process.env.GITHUB_STEP_SUMMARY, text);
