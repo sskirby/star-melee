@@ -4,7 +4,7 @@ import assert from 'node:assert/strict';
 import { byId, duel, hold, run, ships, weightless, withAbility } from './arena.ts';
 import { ability, readJson } from './helpers.ts';
 import { loadConfig } from '../src/config.ts';
-import { withUpgrade } from '../src/gauntlet.ts';
+import { withUpgrade } from '../src/upgrades.ts';
 import { fromDegrees, normAngle, radians, toDegrees } from '../src/angles.ts';
 import { courseOf } from '../src/motion.ts';
 import { hashWorld, loadWorld, saveWorld } from '../src/netstate.ts';

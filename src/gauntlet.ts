@@ -8,16 +8,19 @@
 // Pure TypeScript with no DOM, so the tests and tools run it in Node.
 
 import { makeRng } from './util.ts';
-import { times } from './angles.ts';
 import { hashText } from './net.ts';
 import { drawOpponents } from './opponents.ts';
 import type { HazardLevel } from './hazard-level.ts';
 import type { Seat } from './seats.ts';
-import { canBank, canSwing } from './sim/gear.ts';
-import type { Ability, Config, FittedShip, GauntletConfig, GauntletFight, GauntletUpgrade, ShipConfig, UpgradeStats } from './types.ts';
+import { asFitting, canGraft, graftId, graftOf, improved, signatureId, type Fitting } from './improvements.ts';
+import { suits } from './upgrades.ts';
+import type { Config, FittedShip, GauntletConfig, GauntletFight, ShipConfig } from './types.ts';
 
-/** What a win offers: crew back, or an upgrade. */
-export type Offer = { repair: number } | { upgrade: GauntletUpgrade };
+/** What a win offers: crew back, or an upgrade. That may be the ship's signature, or the special of the ship just beaten in place of its own. */
+export type Offer = { repair: number } | { upgrade: Fitting };
+
+/** What a run goes by: the signatures and what is said of a graft are the campaign's. */
+export type RunConfig = Pick<Config, 'ships' | 'gauntlet' | 'campaign'>;
 
 /** How far apart the seeds of a run's fights are. */
 const SEED_STEP = 7919;
@@ -27,6 +30,7 @@ const OFFER_SEED = 0x5eed;
 export class GauntletRun {
   readonly seed: number;
   readonly rules: GauntletConfig;
+  private readonly campaign: RunConfig['campaign'];
   /** The ship as it was picked, without upgrades. */
   readonly base: ShipConfig;
   /** The ships that come, one for each fight. */
@@ -35,7 +39,7 @@ export class GauntletRun {
   ship: FittedShip;
   crew: number;
   /** The upgrades picked so far, in order. */
-  readonly upgrades: GauntletUpgrade[] = [];
+  readonly upgrades: Fitting[] = [];
   /** How many repairs were picked. */
   repairs = 0;
   /** Which offer was taken after each win. */
@@ -50,15 +54,21 @@ export class GauntletRun {
   lost = false;
 
   /** `opponents`: the ships that come, if they are not to be drawn (the daily run). */
-  constructor(ship: ShipConfig, ships: readonly ShipConfig[], rules: GauntletConfig, seed: number, opponents?: readonly ShipConfig[]) {
+  constructor(ship: ShipConfig, { ships, gauntlet: rules, campaign }: RunConfig, seed: number, opponents?: readonly ShipConfig[]) {
     this.seed = seed >>> 0;
     this.rules = rules;
+    this.campaign = campaign;
     this.base = this.ship = ship;
     this.crew = ship.crew;
     this.opponents = opponents ?? drawOpponents(ship, ships, rules.fights, makeRng(this.seed));
   }
 
   get length(): number { return Math.min(this.rules.fights.length, this.opponents.length); }
+  /** The upgrades that are on the ship now: of several grafts only the last. */
+  get fitted(): readonly Fitting[] {
+    const last = this.upgrades.findLastIndex((u) => u.graft);
+    return this.upgrades.filter((u, i) => !u.graft || i === last);
+  }
   /** Every fight is won. */
   get cleared(): boolean { return this.won >= this.length; }
   get over(): boolean { return this.lost || this.cleared; }
@@ -80,11 +90,11 @@ export class GauntletRun {
     this.crew = crewLeft;
     if (crewLeft <= 0) { this.lost = true; return; }
     const points = this.worth(crewLeft);
-    const { seed } = this.fight;
+    const { seed, ship: beaten } = this.fight;
     this.points += points;
     this.won++;
     this.gained = { points, crew: this.cleared ? 0 : this.heal(this.rules.crewBackPerWin) };
-    if (!this.cleared) this.offers = this.drawOffers((seed ^ OFFER_SEED) >>> 0);
+    if (!this.cleared) this.offers = this.drawOffers((seed ^ OFFER_SEED) >>> 0, beaten);
   }
 
   /** What winning this fight with `crewLeft` is worth. Upgrades don't count against the ship. */
@@ -107,14 +117,30 @@ export class GauntletRun {
   }
 
   /** The upgrades come in an order of their own for each seed, whatever was picked before or is new in the game: players with the same seed are offered the same, but for what they can't take any more. */
-  private drawOffers(seed: number): Offer[] {
-    const place = new Map(this.rules.upgrades.map((u) => [u, makeRng(parseInt(hashText(`${seed} ${u.id}`), 16))()]));
+  private drawOffers(seed: number, beaten: ShipConfig): Offer[] {
+    const draw = (what: string): number => makeRng(parseInt(hashText(`${seed} ${what}`), 16))();
+    const place = new Map(this.rules.upgrades.map((u) => [u, draw(u.id)]));
     const pool = this.rules.upgrades.filter((u) => this.upgrades.filter((taken) => taken.id === u.id).length < u.limit && suits(this.ship, u)).sort((a, b) => place.get(a)! - place.get(b)!);
     const repair = this.missing(this.rules.repair);
     const offers: Offer[] = repair ? [{ repair }] : [];
-    offers.push(...pool.slice(0, Math.max(0, this.rules.choices - offers.length)).map((upgrade) => ({ upgrade })));
-    // (Nothing left to offer: the run still has to go on.)
-    return offers.length ? offers : [{ repair: 0 }];
+    const signature = draw('signature:') < this.rules.signature ? this.signature : null, graft = draw('graft:') < this.rules.graft ? this.graftOf(beaten) : null;
+    offers.push(...[...(signature ? [signature] : []), ...pool].slice(0, Math.max(0, this.rules.choices - offers.length)).map((upgrade) => ({ upgrade })));
+    // (Nothing left to offer: the run still has to go on, and nobody has to take the graft.)
+    if (!offers.length) offers.push({ repair: 0 });
+    return graft ? [...offers, { upgrade: graft }] : offers;
+  }
+
+  /** The ship's signature, if it can still have that: not if it changes a special that a graft has replaced. */
+  private get signature(): Fitting | null {
+    const own = this.campaign.signatures.find((s) => s.ship === this.base.id), { fitted } = this;
+    return own && !fitted.some((u) => u.signature || (u.graft && own.change.secondary)) ? asFitting(own) : null;
+  }
+
+  /** The special of the ship just beaten, in place of the one there is now, a graft too. Null if that is no use to this ship, or its signature needs its own special. */
+  private graftOf(beaten: ShipConfig): Fitting | null {
+    const one = graftOf(beaten, this.campaign.blueprints.grafts.does[beaten.id]), others = this.fitted.filter((u) => !u.graft);
+    if (!one || this.fitted.some((u) => u.id === one.id) || others.some((u) => u.signature?.change.secondary) || !canGraft(this.base, others, one)) return null;
+    return { ...one, description: `${one.description}In place of your ${this.ship.secondary!.name || 'special'}` };
   }
 
   /** Take one of the offers, on to the next fight. Returns whether there was one to take. */
@@ -130,75 +156,21 @@ export class GauntletRun {
     }
     this.upgrades.push(offer.upgrade);
     const before = this.ship.crew;
-    this.ship = withUpgrade(this.ship, offer.upgrade);
+    this.ship = improved(this.base, this.fitted);
     const { crew, crewMax = crew } = this.ship;
     this.crew = Math.max(1, Math.min(crewMax, this.crew + Math.max(0, crew - before)));
     return true;
   }
 }
 
-/** Tells whether two configs have the same gauntlet: its rules, and the game's and the ships'. */
-export const rulesHash = ({ game, ships, gauntlet }: Pick<Config, 'game' | 'ships' | 'gauntlet'>): string => hashText(JSON.stringify({ game, ships, gauntlet }));
-
-/** What these upgrades come to together: the product of their multipliers, for each stat they touch. */
-export function combined(upgrades: readonly GauntletUpgrade[]): UpgradeStats {
-  const all: UpgradeStats = {};
-  for (const { multiply = {} } of upgrades) {
-    for (const stat of Object.keys(multiply) as (keyof UpgradeStats)[]) all[stat] = (all[stat] ?? 1) * (multiply[stat] ?? 1);
-  }
-  return all;
+/** The upgrade that a list of best runs calls this, if there still is one. */
+export function upgradeById({ ships, gauntlet, campaign }: RunConfig, id: string): Fitting | undefined {
+  const signature = campaign.signatures.find((s) => signatureId(s.ship) === id), from = ships.find((s) => graftId(s.id) === id);
+  return gauntlet.upgrades.find((u) => u.id === id) ?? (signature ? asFitting(signature) : from && graftOf(from)) ?? undefined;
 }
 
-/** Whether an upgrade does what it says for this ship: a main gun to change, a shot to bounce, a special to leave mines with. */
-export function suits({ primary, secondary }: ShipConfig, { multiply, fit = {} }: GauntletUpgrade): boolean {
-  if (fit.swing && !(primary && canSwing(primary))) return false; // or the cheaper gun would come without its price
-  return Object.keys(multiply ?? {}).some((stat) => stat !== 'primaryCost' || !!primary) || !!fit.hotExhaust || !!fit.ram || !!fit.swing
-    || (!!fit.bankShot && [primary, secondary].some((ab) => !!ab && canBank(ab)))
-    || (!!fit.mineLayer && !!secondary);
-}
-
-/** A copy of the ship with an upgrade built in. */
-export function withUpgrade(ship: FittedShip, { multiply, fit }: Pick<GauntletUpgrade, 'multiply' | 'fit'>): FittedShip {
-  const better = multiply ? upgraded(ship, multiply) : ship;
-  return fit ? { ...better, gear: { ...better.gear, ...fit } } : better;
-}
-
-/** A copy of the ship with its stats multiplied. */
-export function upgraded(ship: FittedShip, m: UpgradeStats): FittedShip {
-  const crewed = (crew: number) => Math.max(1, Math.round(crew * (m.crew ?? 1)));
-  const copy: FittedShip = {
-    ...ship,
-    crew: crewed(ship.crew),
-    ...(ship.crewMax !== undefined ? { crewMax: crewed(ship.crewMax) } : {}),
-    energy: { max: Math.round(ship.energy.max * (m.energy ?? 1)), regenPerSecond: ship.energy.regenPerSecond * (m.regen ?? 1) },
-    thrust: ship.thrust * (m.thrust ?? 1),
-    maxSpeed: ship.maxSpeed * (m.maxSpeed ?? 1),
-    turnRate: times(ship.turnRate, m.turnRate ?? 1),
-  };
-  for (const slot of ['primary', 'secondary'] as const) {
-    const ab = ship[slot], cost = (m.abilityCost ?? 1) * (slot === 'primary' ? m.primaryCost ?? 1 : 1);
-    if (ab && cost !== 1) copy[slot] = cheaper(ab, cost);
-  }
-  if (ship.flagship && m.abilityCost !== undefined) {
-    const { nose, battery } = ship.flagship;
-    copy.flagship = { ...ship.flagship, nose: { ...nose, energyCost: nose.energyCost * m.abilityCost }, battery: { ...battery, energyCost: battery.energyCost * m.abilityCost } };
-  }
-  return copy;
-}
-
-/** The ability with everything it takes from the ship's energy multiplied, and what it gives back. */
-function cheaper(ab: Ability, by: number): Ability {
-  const energyCost = ab.energyCost * by;
-  if (ab.type === 'channel') return { ...ab, energyCost, drainPerSecond: ab.drainPerSecond * by };
-  if (ab.type === 'beam') return { ...ab, energyCost, glowCost: ab.glowCost * by };
-  if (ab.type !== 'projectile') return { ...ab, energyCost };
-  const { holdCharge, returns } = ab;
-  return {
-    ...ab, energyCost,
-    ...(holdCharge?.drainPerSecond ? { holdCharge: { ...holdCharge, drainPerSecond: holdCharge.drainPerSecond * by } } : {}),
-    ...(returns?.refund ? { returns: { ...returns, refund: returns.refund * by } } : {}),
-  };
-}
+/** Tells whether two configs have the same gauntlet: its rules, the game's and the ships', and the signatures and grafts. */
+export const rulesHash = ({ game, ships, gauntlet, campaign: { signatures, blueprints: { grafts } } }: RunConfig & Pick<Config, 'game'>): string => hashText(JSON.stringify({ game, ships, gauntlet, signatures, grafts }));
 
 // ---------------------------------------------------------------- best runs
 

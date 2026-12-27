@@ -4,7 +4,7 @@
 // the winner. Who they are goes with the place, so it is the same however often it is asked for. The words are in
 // src/campaign-words.ts.
 
-import { suits, withUpgrade } from './gauntlet.ts';
+import { suits, withUpgrade } from './upgrades.ts';
 import { hexDistance } from './hex.ts';
 import { both, nothing } from './quests.ts';
 import { makeRng, shuffled } from './util.ts';

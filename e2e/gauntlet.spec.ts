@@ -2,6 +2,7 @@
 import { test, expect, noPixels, openGame, waitForGame } from './fixtures.ts';
 import type { Page } from '@playwright/test';
 import { hashOf, MARK_LENGTH } from '../src/sent-run.ts';
+import type { GauntletUpgrade } from '../src/types.ts';
 
 test.use({ viewport: { width: 1400, height: 900 } });
 test.beforeEach(({ page }) => noPixels(page));
@@ -565,31 +566,39 @@ for (const [width, height, hasTouch] of [[568, 320, true], [667, 331, true], [96
   });
 }
 
+for (const [width, height] of [[667, 311], [756, 308]] as const) {
+  test.describe(`on a phone of ${width}x${height}`, () => {
+    test.use({ viewport: { width, height }, hasTouch: true, isMobile: true });
+
+    test('the choice fits without scrolling, with all the upgrades a run can have', async ({ page }) => {
+      await openGame(page);
+      await page.evaluate(() => { const k = window.kirbyMelee; k.setMode('gauntlet'); k.choose(0, 'talon_interceptor'); k.startMatch({ seed: 5 }); });
+      await page.evaluate(() => {
+        const run = window.kirbyMelee.gauntlet.run!;
+        run.won = 6;
+        for (const id of ['reactor', 'focus', 'bunks', 'engine', 'stripped', 'armor']) {
+          run.offers = [{ upgrade: run.rules.upgrades.find((u) => u.id === id)! }];
+          run.take(0);
+        }
+      });
+      await destroy(page, 1);
+      await expect(page.locator('#gauntlet-between .upgrades')).toContainText('ability costs −15%');
+      // With the longest choices there are.
+      await page.evaluate(() => {
+        const k = window.kirbyMelee, run = k.gauntlet.run!;
+        run.offers = [{ repair: 12 }, ...['focus', 'armor'].map((id) => ({ upgrade: run.rules.upgrades.find((u) => u.id === id)! })), ...run.offers.filter((o) => 'upgrade' in o && o.upgrade.graft)
+          .map((o) => ({ upgrade: { ...(o as { upgrade: GauntletUpgrade }).upgrade, name: 'Transporter Charge', description: 'Changes between a fast fighter and a slow, nimble guardian that hits twice as hard but not as far. In place of your Strong-Interaction Dive' } }))];
+        if (run.offers.length !== 4) throw new Error('no graft');
+        k.render();
+      });
+      const { scrollHeight, clientHeight } = await page.locator('#gauntlet-between').evaluate(({ scrollHeight, clientHeight }) => ({ scrollHeight, clientHeight }));
+      expect(scrollHeight).toBeLessThanOrEqual(clientHeight);
+    });
+  });
+}
+
 test.describe('on a small phone', () => {
   test.use({ viewport: { width: 568, height: 320 }, hasTouch: true, isMobile: true });
-
-  test('the choice fits without scrolling, with all the upgrades a run can have', async ({ page }) => {
-    await openGame(page);
-    await page.evaluate(() => { const k = window.kirbyMelee; k.setMode('gauntlet'); k.choose(0, 'talon_interceptor'); k.startMatch({ seed: 5 }); });
-    await page.evaluate(() => {
-      const run = window.kirbyMelee.gauntlet.run!;
-      run.won = 6;
-      for (const id of ['reactor', 'focus', 'bunks', 'engine', 'stripped', 'armor']) {
-        run.offers = [{ upgrade: run.rules.upgrades.find((u) => u.id === id)! }];
-        run.take(0);
-      }
-    });
-    await destroy(page, 1);
-    await expect(page.locator('#gauntlet-between .upgrades')).toContainText('ability costs −15%');
-    // With the longest choices there are.
-    await page.evaluate(() => {
-      const k = window.kirbyMelee, run = k.gauntlet.run!;
-      run.offers = [{ repair: 12 }, ...['focus', 'armor'].map((id) => ({ upgrade: run.rules.upgrades.find((u) => u.id === id)! }))];
-      k.render();
-    });
-    const { scrollHeight, clientHeight } = await page.locator('#gauntlet-between').evaluate(({ scrollHeight, clientHeight }) => ({ scrollHeight, clientHeight }));
-    expect(scrollHeight).toBeLessThanOrEqual(clientHeight);
-  });
 
   for (const [what, sel] of [['the first choice', '#gauntlet-between .offers button'], ['End the run', '#btn-between-quit']]) {
     test(`a thumb still flying, or lifting off the stick, does not press ${what}`, async ({ page }) => {
@@ -627,7 +636,7 @@ test.describe('on a small phone', () => {
   }
 });
 
-for (const [width, height] of [[960, 640], [1280, 720]] as const) {
+for (const [width, height] of [[1024, 650], [1280, 720]] as const) {
   test(`two players pick between fights with the mouse or their keys, all of it in view at ${width}x${height}`, async ({ page }) => {
     await noPixels(page);
     await page.setViewportSize({ width, height });

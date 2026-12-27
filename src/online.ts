@@ -2337,7 +2337,7 @@ export class OnlineSession {
   /** The gauntlet that this begins, the same on every screen. */
   private newRun({ ships, seed }: StartInfo): CoopRun {
     const { config } = this.game;
-    return new CoopRun(ships.map((id) => this.game.ship(id)), config.ships, config.gauntlet, seed);
+    return new CoopRun(ships.map((id) => this.game.ship(id)), config, seed);
   }
 
   /** Gauntlet: the fight that comes next, on every screen. */

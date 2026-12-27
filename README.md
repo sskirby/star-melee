@@ -365,8 +365,10 @@ Esc pauses for everyone, as does the host's game going out of sight.
 Pick **Gauntlet** at the top of the menu. One player flies one ship against a line of eight computer ships, each
 harder than the last: at first light ships with easy pilots, at the end the strongest ships with hard ones, and more
 hazards. The crew you have left goes on to the next fight, and a fifth of the full crew comes back
-after each win. Then you pick one of three: a repair, or an upgrade that lasts for the whole run. Most make the ship better at something; five change how it plays:
-a cheaper main gun that swings from side to side, shots that bounce off rocks at the enemy, mines, burning exhaust, and a ram on the nose. When your ship is lost the
+after each win. Then you pick one thing: a repair, or an upgrade that lasts for the whole run. Most make the ship better at something; five change how it plays:
+a cheaper main gun that swings from side to side, shots that bounce off rocks at the enemy, mines, burning exhaust, and a ram on the nose. Now and then your ship's **signature** is among them, the same as in the [Campaign](#campaign).
+Instead of any of these you can take the special of the ship you have just beaten, which replaces your own (a later one replaces that). It isn't offered if your battery can't hold the energy for it, or once
+your signature has changed your own special. When your ship is lost the
 run is over, even if it takes the other one along.
 
 A win is worth 100 points against an easy pilot, 200 against a normal one and 300 against a hard one, times the
@@ -393,7 +395,7 @@ runs of their own on the result screen. There is no daily run and no leaderboard
 If the other player loses the connection or leaves, the run waits for them for as long as you like. You can also carry on with a computer wingman, who flies and picks for them, or end the run.
 A guest who comes back gets their ship back, also from the computer. A guest whose host is gone carries on alone.
 
-`config/gauntlet.json` sets the fights, the upgrades and the points. Every setting is in
+`config/gauntlet.json` sets the fights, the upgrades, how often signatures and specials of beaten ships are offered, and the points. The signatures themselves are in `config/campaign.json`. Every setting is in
 [docs/config-reference.md](docs/config-reference.md#configgauntletjson).
 
 ## Campaign

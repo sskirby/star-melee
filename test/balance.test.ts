@@ -56,6 +56,17 @@ test('what is only seen, heard or read is no change of the balance', () => {
   assert.equal(adds(all(2)), 0);
 });
 
+test('a signature counts once a gauntlet can offer it, and the rest of the campaign never does', () => {
+  const campaign = (damage: number, rest = 1) => ({ 'config/campaign.json': { signatures: [{ ship: 'a', name: `A${rest}`, change: { damage } }], places: rest } });
+  assert.equal(adds(campaign(1)), 0);
+  assert.equal(adds(campaign(2)), 0, 'no gauntlet has it yet');
+  assert.equal(adds({ 'src/improvements.ts': 'x' }), 0);
+  assert.equal(adds({ 'config/gauntlet.json': { choices: 4, signature: 0.3 } }), 1);
+  assert.equal(adds(campaign(3)), 1);
+  assert.equal(adds(campaign(3, 2)), 0, 'its name, and the galaxy\'s places');
+  assert.equal(adds({ 'src/improvements.ts': 'y' }), 1);
+});
+
 test('a branch merged with all its commits is one change', () => {
   const was = version()!;
   git('switch', '-qc', 'branch');

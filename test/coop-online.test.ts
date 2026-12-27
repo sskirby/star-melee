@@ -204,7 +204,7 @@ test('a guest who takes their pick back just as the host starts the next fight i
 });
 
 test('a run by the host\'s own rules is played by them on both screens, and kept by neither', async () => {
-  const r = await run({ 'config/gauntlet.json': { choices: 2, towedCrew: 1 } });
+  const r = await run({ 'config/gauntlet.json': { choices: 2, graft: 0, towedCrew: 1 } });
   win(r, 9, 0);
   assert.deepEqual(r.all((g) => g.coop.run!.offers(0).length), [2, 2]);
   assert.deepEqual(r.all((g) => g.coop.run!.runs[1].crew), [12, 12]);

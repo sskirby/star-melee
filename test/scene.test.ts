@@ -10,7 +10,7 @@ import { ability, wellEquipped } from './helpers.ts';
 import { spawnPowerUp } from '../src/sim/power-ups.ts';
 import { radians, toRadians, type Degrees, type Radians } from '../src/angles.ts';
 import type { Game } from '../src/main.ts';
-import { withUpgrade } from '../src/gauntlet.ts';
+import { withUpgrade } from '../src/upgrades.ts';
 import { withChange } from '../src/improvements.ts';
 import type { Prop } from '../src/props.ts';
 import { BEAM_HEIGHT } from '../src/fx/beams.ts';

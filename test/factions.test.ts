@@ -10,7 +10,7 @@ import { advance, both, cardOf, fail, questsOf, takeOn } from '../src/quests.ts'
 import { linesOver } from '../src/campaign-map.ts';
 import { openGame } from './bare-game.ts';
 import { readJson, wellEquipped } from './helpers.ts';
-import { upgraded } from '../src/gauntlet.ts';
+import { upgraded } from '../src/upgrades.ts';
 import type { CampaignConfig, CampaignFaction } from '../src/types.ts';
 
 const { ships, campaign: shipped, gauntlet: { upgrades } } = await loadConfig(readJson);

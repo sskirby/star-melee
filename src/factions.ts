@@ -4,7 +4,7 @@
 //
 // A campaign from before there were factions has none, and so has one whose rules name none: its homeworlds are worlds like others.
 
-import { upgraded } from './gauntlet.ts';
+import { upgraded } from './upgrades.ts';
 import { hexDistance, sameHex, type Hex } from './hex.ts';
 import { both, nothing } from './quests.ts';
 import { makeRng, shuffled } from './util.ts';

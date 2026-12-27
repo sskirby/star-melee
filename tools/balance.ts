@@ -6,6 +6,8 @@ import { execFileSync } from 'node:child_process';
 
 /** The commit that opened the leaderboard to players (PR 287). */
 const FIRST = 'e6b0ffb7e9a17036329b9ae9a452809a595f2a4a';
+/** Has the signatures, among all that is only the campaign's. */
+const CAMPAIGN = 'config/campaign.json';
 /**
  * What decides a gauntlet's fights and points. The recorded fights, whole gauntlet runs among them, change with the code. They
  * can't have every upgrade on every ship, so src/gauntlet.ts counts whatever is changed in it: better a version too many than one too few.
@@ -13,7 +15,9 @@ const FIRST = 'e6b0ffb7e9a17036329b9ae9a452809a595f2a4a';
  * Careful with this and LOOKS: history is counted again each time, but the runs on the leaderboard keep the version they
  * were given. Only add a setting to LOOKS that no commit since FIRST has changed.
  */
-const DECIDES = ['test/golden/replays.json', 'src/gauntlet.ts', 'config/gauntlet.json', 'config/game.json', 'config/ships'];
+const DECIDES = ['test/golden/replays.json', 'src/gauntlet.ts', 'src/upgrades.ts', 'config/gauntlet.json', 'config/game.json', 'config/ships'];
+/** What decides them too since a win can offer a ship's signature or a graft. Changes from before that count for nothing. */
+const SINCE_SIGNATURES = ['src/improvements.ts', CAMPAIGN];
 /** Settings that only change what is seen, heard or read, wherever they are in those config files, or that only count in a run for two, which is on no leaderboard. */
 const LOOKS = new Set([
   '$schema', 'name', 'inspiration', 'role', 'description', 'icon', 'model', 'color', 'sound', 'shellScale', 'render', 'roasts', 'replaySeconds',
@@ -24,7 +28,7 @@ const LOOKS = new Set([
 ]);
 
 /** A file's settings without the looks. */
-const rules = (json: string): string => JSON.stringify(JSON.parse(json), (key, value: unknown) => (LOOKS.has(key) ? undefined : value));
+const rules = (file: string, json: string): string => JSON.stringify(file === CAMPAIGN ? (JSON.parse(json) as { signatures?: unknown }).signatures : JSON.parse(json), (key, value: unknown) => (LOOKS.has(key) ? undefined : value));
 
 /** Did git not get to answer: it was stopped, or couldn't start? (Without git at all there is no history to count in, which is an answer.) */
 const noAnswer = (e: unknown): boolean => {
@@ -36,14 +40,16 @@ const noAnswer = (e: unknown): boolean => {
 export function balanceOf(repo: string, commit = 'HEAD', first = FIRST): number | null {
   const git = (...args: string[]): string => execFileSync('git', args, { cwd: repo, encoding: 'utf8', stdio: ['ignore', 'pipe', 'ignore'], maxBuffer: 64 * 1024 * 1024 });
   const lines = (...args: string[]): string[] => git(...args).split('\n').filter(Boolean);
-  const changedBy = (c: string): boolean => lines('diff', '--name-status', '--no-renames', `${c}^1`, c, '--', ...DECIDES).some((line) => {
+  const hasSignatures = (c: string): boolean => lines('ls-tree', '--name-only', c, 'config/gauntlet.json').length > 0 && 'signature' in (JSON.parse(git('show', `${c}:config/gauntlet.json`)) as object);
+  const changedBy = (c: string): boolean => lines('diff', '--name-status', '--no-renames', `${c}^1`, c, '--', ...DECIDES, ...SINCE_SIGNATURES).some((line) => {
     const [how, file] = line.split('\t');
-    return how !== 'M' || !file.startsWith('config/') || rules(git('show', `${c}^1:${file}`)) !== rules(git('show', `${c}:${file}`));
+    if (SINCE_SIGNATURES.includes(file) && !hasSignatures(`${c}^1`)) return false;
+    return how !== 'M' || !file.startsWith('config/') || rules(file, git('show', `${c}^1:${file}`)) !== rules(file, git('show', `${c}:${file}`));
   });
   try {
     if (git('rev-parse', '--is-shallow-repository').trim() !== 'false') return null;
     // (The commit that brought this file recorded more fights, which counts as the first change: it makes no version 2.)
-    return Math.max(1, lines('rev-list', '--first-parent', `${first}..${commit}`, '--', ...DECIDES).filter(changedBy).length);
+    return Math.max(1, lines('rev-list', '--first-parent', `${first}..${commit}`, '--', ...DECIDES, ...SINCE_SIGNATURES).filter(changedBy).length);
   } catch (e) {
     if (noAnswer(e)) throw e;
     return null; // (no git, or a copy with another history)

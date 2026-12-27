@@ -8,10 +8,10 @@ import { loadConfig } from '../src/config.ts';
 import { readJson, shipById } from './helpers.ts';
 import type { GauntletConfig } from '../src/types.ts';
 
-const { ships, gauntlet } = await loadConfig(readJson);
+const config = await loadConfig(readJson), { ships, gauntlet } = config;
 const talon = shipById(ships, 'talon_interceptor'), concord = shipById(ships, 'concord_explorer');
 
-const start = (rules: Partial<GauntletConfig> = {}, seed = 5, pair = [concord, talon]) => new CoopRun(pair, ships, { ...gauntlet, ...rules }, seed);
+const start = (rules: Partial<GauntletConfig> = {}, seed = 5, pair = [concord, talon]) => new CoopRun(pair, { ...config, gauntlet: { ...gauntlet, ...rules } }, seed);
 /** Both take the offers at these places. */
 const take = (run: CoopRun, a = 0, b = 0) => { run.pick(0, a); return run.pick(1, b); };
 const names = (run: CoopRun, i: number) => run.offers(i).map((o) => ('repair' in o ? 'repair' : o.upgrade.id));
@@ -31,7 +31,7 @@ test('each fight brings two ships with scores in the range of a run for one, non
 });
 
 test('a mod with a single ship has a run for two as well', () => {
-  const run = new CoopRun([talon, talon], [talon], gauntlet, 1);
+  const run = new CoopRun([talon, talon], { ...config, ships: [talon] }, 1);
   assert.deepEqual(run.fight.ships, [talon, talon]);
   assert.equal(run.length, gauntlet.fights.length);
 });
@@ -89,7 +89,7 @@ test('with both ships lost the run is over, whatever they took along, and nothin
 test('the score is what both would have got for beating their ship of the pair', () => {
   const run = start();
   run.record([20, 6]);
-  const alone = run.runs.map((r, i) => { const one = new GauntletRun(r.base, ships, gauntlet, 1, r.opponents); one.record([20, 6][i]); return one.points; });
+  const alone = run.runs.map((r, i) => { const one = new GauntletRun(r.base, config, 1, r.opponents); one.record([20, 6][i]); return one.points; });
   assert.equal(run.points, alone[0] + alone[1]);
   assert.equal(run.gained, run.points);
 });

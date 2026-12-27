@@ -12,6 +12,8 @@
   "crewBackPerWin": 0.2,
   "towedCrew": 0.05,
   "repair": 0.5,
+  "signature": 0.3,
+  "graft": 1,
   "choices": 3,
   "points": {
     "win": 100,
