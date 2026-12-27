@@ -2,8 +2,8 @@
 // Nothing is drawn (test/bare-game.ts), so how it looks, and that the shaders compile, is checked in e2e/.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { Box3, Color, Mesh, NormalBlending, Quaternion, Raycaster, Vector3 } from 'three';
-import type { BufferGeometry, MeshBasicMaterial, Object3D, RingGeometry, ShaderMaterial } from 'three';
+import { Box3, Color, Mesh, MeshBasicMaterial, NormalBlending, Quaternion, Raycaster, Vector3 } from 'three';
+import type { BufferGeometry, Object3D, RingGeometry, ShaderMaterial } from 'three';
 import { openGame } from './bare-game.ts';
 import { byId, duel, seated } from './arena.ts';
 import { ability, wellEquipped } from './helpers.ts';
@@ -26,7 +26,7 @@ import { TEAR_CLOSES } from '../src/sim/fields.ts';
 import { FireView, FoldView, TearView } from '../src/views/fields.ts';
 import type { AsteroidView } from '../src/views/asteroid.ts';
 import type { SolidMesh } from '../src/views/view.ts';
-import type { Drone, Limpet, PowerUp, Projectile, Ship } from '../src/entities.ts';
+import type { Drone, Limpet, Platform, PowerUp, Projectile, Ship } from '../src/entities.ts';
 import type { PlatformConfig, PowerUpKind, TweakFiles } from '../src/types.ts';
 
 const NO_KEYS = { thrust: false, left: false, right: false, primary: false, secondary: false };
@@ -1700,6 +1700,61 @@ test('a ring shows how far a platform shoots that is nobody\'s, and there is non
   };
   assert.deepEqual(outermost(NOBODY, defensePlatforms!), [defensePlatforms!.range]);
   assert.deepEqual(outermost(1, campaign.platforms), []);
+});
+
+/** A fight with two platforms of one side, which has been drawn. */
+async function besidePlatforms() {
+  const { game: k } = await openGame(), { ships, campaign } = k.config;
+  k.newWorld(seated(ships.slice(0, 2), { humans: [true, true] }), 2, { platforms: { side: 1, count: 2, spec: campaign.platforms } });
+  k.state = 'playing';
+  k.setRendering(true);
+  play(k, 1);
+  const w = k.world!, draw = (p: Platform) => { const view = k.renderer.views.get(p.id)!; view.update(p, w, 0); return view.obj.children[0]; };
+  return { k, spec: campaign.platforms, platforms: w.platforms, draw };
+}
+/** How far each petal of a platform's gun is swung out. */
+const petals = (model: Object3D) => model.children.filter((o) => o.type === 'Group').map((o) => Math.abs(o.rotation.z));
+
+test('all of a platform turns to where it aims', async () => {
+  const { platforms: [p], draw } = await besidePlatforms();
+  p.angle = 1.25 as Radians;
+  assert.equal(draw(p).rotation.z, 1.25);
+});
+
+test('the petals of a platform open while it charges, and fold again once it has fired', async () => {
+  const { platforms: [p], spec, draw } = await besidePlatforms();
+  p.aim = 0;
+  const folded = petals(draw(p));
+  assert.equal(folded.length, 4);
+  p.aim = spec.aimSeconds / 2;
+  const open = petals(draw(p));
+  assert.ok(open.every((angle, i) => angle > folded[i] + 0.5), `${folded} to ${open}`);
+  p.aim = 0;
+  assert.deepEqual(petals(draw(p)), folded);
+});
+
+test('only the platform that aims lights up', async () => {
+  const { platforms: [p, other], spec, draw } = await besidePlatforms();
+  const lights = (q: Platform) => {
+    let brightest = 0;
+    draw(q).traverse((o) => { if (o instanceof Mesh && o.material instanceof MeshBasicMaterial && o.material.userData.live) brightest = o.material.color.r; });
+    return brightest;
+  };
+  p.aim = spec.aimSeconds / 2;
+  other.aim = 0;
+  assert.ok(lights(p) > lights(other) * 1.4, `${lights(p)} and ${lights(other)}`);
+});
+
+test('platforms share their shapes, which stay when one is shot down', async () => {
+  const { k, platforms: [p, other], draw } = await besidePlatforms();
+  const shapes = (q: Platform) => { const all: BufferGeometry[] = []; draw(q).traverse((o) => { if (o instanceof Mesh) all.push(o.geometry); }); return all; };
+  const its = shapes(p);
+  assert.ok(its.length && its.every((g, i) => g === shapes(other)[i]));
+  let freed = 0;
+  for (const g of its) g.addEventListener('dispose', () => freed++);
+  p.alive = false;
+  play(k, 2);
+  assert.equal(freed, 0);
 });
 
 test('a platform shows its aiming line only while it aims, up to the planet at most, and goes when it is shot down', async () => {
