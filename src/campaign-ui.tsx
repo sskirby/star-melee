@@ -58,7 +58,7 @@ const GiveUp = ({ g }: GameProps) => <div><HoldButton g={g} action="newCampaign"
 function Starts({ g }: GameProps) {
   const { campaign: { from, record }, config: { campaign: rules, ships } } = g, all = startsOf(rules), backed = all.filter((s) => s.patron), shown = useRef(from.id);
   // What is said about the one just picked may be longer, and would then cover the bottom of its card.
-  useEffect(() => {
+  useLayoutEffect(() => {
     if (shown.current !== from.id) document.getElementById(`start-${from.id}`)?.scrollIntoView({ block: 'nearest' });
     shown.current = from.id;
   }, [from.id]);
