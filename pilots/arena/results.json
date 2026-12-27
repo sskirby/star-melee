@@ -1,85 +1,92 @@
 {
-  "date": "2026-12-26",
-  "balance": 42,
-  "seed": 1544846663,
-  "fights": 2640,
+  "date": "2026-12-27",
+  "balance": 43,
+  "seed": 944438633,
+  "fights": 3168,
   "ratings": [
     {
-      "id": "gpt-6.3-astra",
-      "rating": 1351,
-      "low": 1289,
-      "high": 1419,
-      "share": 0.74
-    },
-    {
       "id": "claude-opus-5.6",
-      "rating": 1329,
-      "low": 1264,
-      "high": 1427,
-      "share": 0.714
+      "rating": 1335,
+      "low": 1260,
+      "high": 1429,
+      "share": 0.726
     },
     {
-      "id": "gpt-6.2-sol",
-      "rating": 1272,
-      "low": 1203,
-      "high": 1352,
-      "share": 0.641
+      "id": "gpt-6.3-astra",
+      "rating": 1334,
+      "low": 1285,
+      "high": 1410,
+      "share": 0.725
     },
     {
       "id": "gemini-4-carbon",
-      "rating": 1265,
-      "low": 1197,
-      "high": 1365,
+      "rating": 1261,
+      "low": 1195,
+      "high": 1367,
       "share": 0.631
     },
     {
-      "id": "claude-sonnet-5.6",
-      "rating": 1248,
-      "low": 1181,
-      "high": 1321,
+      "id": "gpt-6.2-sol",
+      "rating": 1244,
+      "low": 1186,
+      "high": 1312,
       "share": 0.608
     },
     {
+      "id": "claude-sonnet-5.6",
+      "rating": 1220,
+      "low": 1174,
+      "high": 1269,
+      "share": 0.576
+    },
+    {
+      "id": "gemini-4-neon",
+      "rating": 1183,
+      "low": 1122,
+      "high": 1262,
+      "share": 0.524
+    },
+    {
       "id": "claude-fable-5.2",
-      "rating": 1231,
-      "low": 1181,
-      "high": 1290,
-      "share": 0.585
-    },
-    {
-      "id": "claude-haiku-5.5",
-      "rating": 1130,
-      "low": 1065,
-      "high": 1199,
-      "share": 0.45
-    },
-    {
-      "id": "gemini-helium",
-      "rating": 1116,
-      "low": 1049,
-      "high": 1199,
-      "share": 0.432
+      "rating": 1164,
+      "low": 1118,
+      "high": 1210,
+      "share": 0.497
     },
     {
       "id": "computer: hard",
-      "rating": 1086,
-      "low": 1034,
-      "high": 1141,
-      "share": 0.394
+      "rating": 1149,
+      "low": 1098,
+      "high": 1199,
+      "share": 0.476
+    },
+    {
+      "id": "gemini-helium",
+      "rating": 1147,
+      "low": 1091,
+      "high": 1231,
+      "share": 0.473
+    },
+    {
+      "id": "claude-haiku-5.5",
+      "rating": 1136,
+      "low": 1061,
+      "high": 1210,
+      "share": 0.459
     },
     {
       "id": "computer: normal",
       "rating": 1000,
       "low": 1000,
       "high": 1000,
-      "share": 0.295
+      "share": 0.291
     },
     {
       "id": "computer: easy",
-      "rating": 497,
-      "low": 383,
-      "high": 610,
-      "share": 0.01
+      "rating": 523,
+      "low": 422,
+      "high": 625,
+      "share": 0.013
     }
   ]
 }
