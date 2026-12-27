@@ -25,12 +25,14 @@ export interface StartsRecord {
 }
 export const NO_RECORD: StartsRecord = { unlocked: [], won: [], best: {} };
 
+const bought = (c: Campaign) => c.refits.filter(({ id }) => !startOf(c.rules, c.state.start).refits?.includes(id) && !c.state.given?.includes(id));
+
 /** How far a campaign has come, for each kind of thing that can unlock a start. (`starts` is about all campaigns.) */
 const FEATS: Record<Exclude<CampaignFeat, 'starts'>, (c: Campaign) => number> = {
-  bays: (c) => c.ark.wing,
-  // (What the ark set off with is no work of the player's.)
-  parts: (c) => c.refits.filter(({ id }) => !startOf(c.rules, c.state.start).refits?.includes(id)).length,
-  wins: (c) => Math.max(0, ...c.allShips.map((s) => s.wins ?? 0)),
+  // (What the ark set off with, or was given, is no work of the player's.)
+  bays: (c) => bought(c).reduce((n, r) => n + (r.adds?.wing ?? 0), c.rules.wing),
+  parts: (c) => bought(c).length,
+  wins: (c) => Math.max(0, ...c.allShips.map((s) => (s.wins ?? 0) - (s.winsElsewhere ?? 0))),
   aces: (c) => c.allShips.filter((s) => s.name).length + (c.state.waiting?.length ?? 0),
   quests: (c) => c.state.questsDone ?? 0,
   worlds: (c) => c.state.places.filter((p) => p.held && (c.kindOf(p).weakens || c.kindOf(p).lastBattle)).length,

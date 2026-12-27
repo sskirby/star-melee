@@ -1141,7 +1141,7 @@ export interface CampaignRefit {
   pods?: number;
 }
 
-/** config/campaign.json. */
+/** What a player can do in a campaign to unlock a start. */
 export type CampaignFeat = 'bays' | 'parts' | 'wins' | 'aces' | 'quests' | 'worlds' | 'starts';
 
 /** A way to set off on a campaign. */
@@ -1164,6 +1164,7 @@ export interface CampaignStart {
   };
 }
 
+/** config/campaign.json. */
 export interface CampaignConfig {
   map: {
     /** @asType integer @minimum 7 @maximum 31 */

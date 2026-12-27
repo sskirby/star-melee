@@ -7,7 +7,8 @@ import { FIRST_START, isOpen, NO_RECORD, parseRecord, startOf, startsOf, withCam
 import { progressText, startText } from '../src/campaign-words.ts';
 import { loadConfig } from '../src/config.ts';
 import { advance } from '../src/quests.ts';
-import type { CampaignFeat } from '../src/types.ts';
+import { captainOf } from '../src/rival.ts';
+import type { CampaignFeat, CampaignStart } from '../src/types.ts';
 import { readJson } from './helpers.ts';
 
 const { campaign: rules, ships, gauntlet: { upgrades } } = await loadConfig(readJson);
@@ -25,7 +26,7 @@ for (const s of startsOf(rules)) {
     const { state } = begin(s.id);
     assert.deepEqual(state.fleet.map((f) => f.id), s.ships);
     assert.deepEqual([state.metal, state.crew, state.alarm], [s.metal, s.crew, s.alarm ?? 0]);
-    assert.deepEqual(state.refits ?? [], s.refits ?? []);
+    assert.deepEqual(state.refits?.toSorted(), s.refits?.toSorted());
   });
 
   test(`${s.name} is the same campaign after it was kept`, () => {
@@ -56,6 +57,32 @@ test('the ace of a start has a name, and a perk that the player chooses', () => 
 test('only the first ship of a start with an ace is one', () => {
   assert.equal(begin('flight-academy').state.fleet[1].name, undefined);
 });
+
+/** A campaign from a start that a mod has, made from Wing leaders. */
+const modded = (start: Partial<CampaignStart>) => Campaign.start(rules, ships, 7, upgrades, { ...startOf(rules, 'wing-leaders'), id: 'mod', ...start });
+
+test('a start with more docks has room for as many ships', () => {
+  const fleet = Array(rules.ark.docks + 1).fill('iron_swarm');
+  assert.equal(modded({ ships: fleet, refits: ['docks'] }).state.fleet.length, rules.ark.docks + 1);
+  assert.equal(modded({ ships: fleet, refits: [] }).state.fleet.length, rules.ark.docks);
+});
+
+test('a start sets off without the ships and parts that the game doesn\'t have', () => {
+  const { state } = modded({ ships: ['raft', 'iron_swarm'], refits: ['nothing', 'docks'] });
+  assert.deepEqual(state.fleet.map((s) => s.id), ['iron_swarm']);
+  assert.deepEqual(state.refits, ['docks']);
+});
+
+test('of two starts with the same id only the first counts', () => {
+  const [one] = rules.starts, twice = { ...rules, starts: [one, { ...one, name: 'Again' }, { ...one, id: FIRST_START }] };
+  assert.deepEqual(startsOf(twice).map((s) => s.name), [rules.start.name, one.name]);
+});
+
+for (const [what, junk] of Object.entries({ start: 7, questsDone: -1, given: ['nothing'], tweaked: 'yes' })) {
+  test(`a save whose ${what} is junk is no campaign`, () => {
+    assert.equal(parseCampaign(JSON.stringify({ ...begin().state, [what]: junk }), rules, ships, upgrades), null);
+  });
+}
 
 // ---------------------------------------------------------------- what unlocks them
 
@@ -101,6 +128,30 @@ test('parts that the ark set off with don\'t count as fitted by the player', () 
   assert.equal(withCampaign(NO_RECORD, c).best.parts, 0);
   c.state.refits!.push('docks');
   assert.equal(withCampaign(NO_RECORD, c).best.parts, 1);
+});
+
+test('the wins that an ace of the start comes with don\'t count', () => {
+  const c = begin('flight-academy'), [ace] = c.state.fleet;
+  assert.ok(ace.wins);
+  assert.equal(withCampaign(NO_RECORD, c).best.wins, 0);
+  ace.wins += 1;
+  assert.equal(withCampaign(NO_RECORD, c).best.wins, 1);
+});
+
+test('the wins of a captain who joins don\'t count', () => {
+  const c = Campaign.start({ ...rules, places: rules.places.map((p) => (p.id === 'rival' ? { ...p, rare: false } : p)) }, ships, 7, upgrades);
+  const captain = captainOf(c, c.state.places.find((p) => p.kind === 'rival')!)!;
+  assert.ok(captain.wins);
+  c.state.fleet.push(captain);
+  assert.equal(withCampaign(NO_RECORD, c).best.wins, 0);
+});
+
+test('the parts that a campaign from before they were bought is given don\'t count', () => {
+  const { grows: _, ...old } = begin().state, c = parseCampaign(JSON.stringify(old), rules, ships, upgrades)!;
+  assert.equal(c.ark.wing, 3);
+  const { best } = withCampaign(NO_RECORD, c);
+  assert.equal(best.bays, 1);
+  assert.equal(best.parts, 0);
 });
 
 test('the last step of a quest counts it as done', () => {
@@ -175,9 +226,10 @@ test('a locked start says nothing of what every ark has: its first bay', () => {
 
 // ---------------------------------------------------------------- in the game
 
-/** The menu of the campaign, for a player with this record. */
-async function menu(record?: Partial<StartsRecord>): Promise<BareGame> {
-  const p = await openGame(record && { saved: { [RECORD]: JSON.stringify({ ...NO_RECORD, ...record }) } });
+const CAMPAIGN = 'kirbyMelee.campaign';
+/** The menu of the campaign, for a player with this record and this campaign under way. */
+async function menu(record: Partial<StartsRecord> = {}, campaign?: string): Promise<BareGame> {
+  const p = await openGame({ saved: { [RECORD]: JSON.stringify({ ...NO_RECORD, ...record }), ...(campaign && { [CAMPAIGN]: campaign }) } });
   p.game.setMode('campaign');
   return p;
 }
@@ -207,8 +259,8 @@ function setOff(p: BareGame): void {
   p.press('Enter');
 }
 /** The campaign's last battle is won, and its result is on the screen. */
-async function won(): Promise<BareGame> {
-  const p = await onMap(), { game } = p, { state } = game.campaign.run!;
+async function won(record?: Partial<StartsRecord>): Promise<BareGame> {
+  const p = await onMap(record), { game } = p, { state } = game.campaign.run!;
   state.ark = { ...state.flagship };
   state.escorts.length = 0;
   game.render();
@@ -252,6 +304,68 @@ test('after giving up, the menu offers the start of that campaign again', async 
   p.assertSays('campaign-start', 'Deserters');
 });
 
+test('after a finished campaign, the menu offers its start again', async () => {
+  const c = begin('deserters');
+  c.state.over = 'lost';
+  const p = await menu({ unlocked: ['deserters'] }, JSON.stringify(c.state));
+  p.assertSays('campaign-start', 'Deserters');
+});
+
+test('a pick is for one campaign: the next offer is the start of the last', async () => {
+  const p = await menu({ unlocked: ['deserters'] }), { campaign } = p.game;
+  campaign.pickStart('deserters');
+  setOff(p);
+  p.game.showMenu();
+  localStorage.setItem(CAMPAIGN, JSON.stringify(begin().state)); // (another tab began this one)
+  campaign.read();
+  giveUp(p);
+  p.assertSays('campaign-start', 'Refugees');
+});
+
+test('a campaign that doesn\'t fit can be given up for a new one', async () => {
+  const p = await menu({}, JSON.stringify({ ...begin().state, width: 99 }));
+  p.assertSays('campaign-panel', 'doesn\'t fit');
+  giveUp(p);
+  assert.equal(p.title('campaign-panel'), 'A new campaign');
+  setOff(p);
+  assert.equal(p.game.overlay, 'campaign');
+});
+
+/** A campaign as an earlier release kept it, whose player has bought both bays. */
+function earlier(over: 'won' | null = null): string {
+  const c = begin();
+  Object.assign(c.state, { refits: ['bay-2', 'bay-3'], over });
+  return JSON.stringify(c.state);
+}
+
+test('what was done before there were starts counts when the campaign is given up', async () => {
+  const p = await menu({}, earlier());
+  giveUp(p);
+  assert.deepEqual(kept().unlocked, [BAYS.id]);
+  p.assertSays(`start-${BAYS.id}`, BAYS.name, 'New');
+});
+
+test('a campaign that was won before there were starts counts, and what it unlocks can be picked', async () => {
+  const p = await menu({}, earlier('won'));
+  setOff(p);
+  assert.deepEqual(kept(), { ...kept(), won: [FIRST_START], unlocked: [BAYS.id] });
+  assert.equal(p.game.overlay, 'menu');
+  setOff(p);
+  assert.equal(p.game.overlay, 'campaign');
+});
+
+for (const how of ['finished', 'gave up'] as const) {
+  test(`Continue shows the ways to set off if another tab ${how} the campaign`, async () => {
+    const p = await onMap();
+    p.game.showMenu();
+    if (how === 'gave up') localStorage.removeItem(CAMPAIGN);
+    else localStorage.setItem(CAMPAIGN, JSON.stringify({ ...p.game.campaign.kept!.state, over: 'lost' }));
+    setOff(p);
+    assert.equal(p.game.overlay, 'menu');
+    assert.equal(p.title('campaign-panel'), 'A new campaign');
+  });
+}
+
 test('unlocking a start is told on the map and kept in the browser at once', async () => {
   const p = await onMap();
   buyBays(p);
@@ -264,6 +378,24 @@ test('the news of a start goes with the next thing the player does', async () =>
   buyBays(p);
   p.game.campaign.onMap((c) => c.endTurn());
   p.assertNeverSays('campaign', 'You unlocked');
+});
+
+test('the news stays while the player sees to the fleet', async () => {
+  const p = await onMap();
+  buyBays(p);
+  p.game.campaign.onFleet((c) => c.assign(c.state.fleet[1], 0));
+  p.assertSays('campaign', TOLD);
+});
+
+test('the news is told in the list where the part was bought, and stays there while more are', async () => {
+  const p = await onMap();
+  p.game.campaign.showList('ark');
+  buyBays(p);
+  p.game.campaign.run!.state.metal = 200;
+  p.game.campaign.buyPart('crates');
+  p.assertSays('map-panel', 'Improve the ark', TOLD);
+  p.game.campaign.showList(null);
+  p.assertSays('map-panel', TOLD);
 });
 
 test('a start that was just unlocked is marked as new on the menu', async () => {
@@ -282,10 +414,26 @@ test('it is no longer new once the player has set off again', async () => {
   p.assertNeverSays(`start-${BAYS.id}`, 'New');
 });
 
+/** On the map with a tweak to the campaign's rules, which gives the ark metal for all its bays. */
+async function tweaked(): Promise<BareGame> {
+  const p = await openGame({ tweaks: { 'config/campaign.json': { start: { metal: 200 } } } });
+  p.game.setMode('campaign');
+  p.game.campaign.startNew(7);
+  return p;
+}
+
 test('tweaked rules unlock nothing', async () => {
-  const p = await onMap();
-  p.game.tweaks = { ...p.game.tweaks, files: { 'config/campaign.json': { start: { metal: 200 } } } };
+  const p = await tweaked();
   buyBays(p);
+  assert.equal(p.game.campaign.run!.launches, 3);
+  assert.deepEqual(kept().unlocked, []);
+});
+
+test('what was done with tweaked rules still unlocks nothing once the tweak is gone', async () => {
+  buyBays(await tweaked());
+  const p = await menu({}, localStorage.getItem(CAMPAIGN)!);
+  setOff(p);
+  p.game.campaign.onMap((c) => c.endTurn());
   assert.equal(p.game.campaign.run!.launches, 3);
   assert.deepEqual(kept().unlocked, []);
 });
@@ -308,6 +456,12 @@ test('with a storage that takes nothing, a start stays unlocked until the page c
 test('a campaign that is won counts for its start', async () => {
   await won();
   assert.deepEqual(kept().won, [FIRST_START]);
+});
+
+test('a start that the last battle unlocks is on the result screen, and read out', async () => {
+  const p = await won({ won: ['wing-leaders', 'deserters'] }), told = 'You unlocked a new start for your next campaigns: One small ship.';
+  p.assertSays('battle-news', told);
+  p.assertSays('announcer', told);
 });
 
 test('the button of a campaign\'s result leads to the menu, to pick how to set off', async () => {

@@ -97,11 +97,12 @@ export class CampaignMode extends GameMode {
     this.record = this.startsStore.load();
   }
 
-  /** To the map: of the campaign under way, or of a new one if there is none. After the end of one, first to the menu, where the player picks how to set off. */
+  /** To the map: of the campaign under way, or of a new one if there is none. If the player has not seen the ways to set off since the last one, or there is a new one, first to the menu, to pick. */
   start(seed?: number): void {
-    this.read(); // (it may have gone on in another tab)
-    const over = !this.kept || this.kept.state.over;
-    if (this.unfit /* which the menu says */ || (over && this.game.state === 'over')) {
+    const toGoOn = this.kept && !this.kept.state.over;
+    this.read(); // (it may have gone on in another tab, or be over there)
+    const over = !this.kept || this.kept.state.over, unlocked = !!this.kept?.state.over && this.count(this.kept);
+    if (this.unfit /* which the menu says */ || (over && (this.game.state === 'over' || toGoOn || unlocked) /* and hasn't picked yet */)) {
       if (this.game.state !== 'menu') this.game.showMenu();
       else this.game.render();
       return;
@@ -120,23 +121,30 @@ export class CampaignMode extends GameMode {
     this.game.render();
   }
 
-  /** Keep the campaign as it is now, and what the player has unlocked by it. Not with tweaked rules or ships, which could make that as easy as you like. */
+  /** Keep the campaign as it is now, and what the player has unlocked by it. */
   private keep(campaign: Campaign): void {
+    if (this.game.fightTweaked === 'yes') campaign.state.tweaked = true;
     this.store.save(campaign);
-    if (this.game.fightTweaked === 'yes') return;
+    this.count(campaign);
+  }
+
+  /** What the player did in this campaign counts for the starts, unless it had tweaked rules or ships, which could make that as easy as you like. Returns whether it unlocks any. */
+  private count(campaign: Campaign): boolean {
+    if (campaign.state.tweaked) return false;
     const was = this.startsStore.load() /* (another tab may have added to it) */, now = withCampaign(was, campaign);
     this.record = now;
     if (JSON.stringify(now) !== JSON.stringify(was)) this.startsStore.save(now);
     const fresh = startsOf(campaign.rules).filter((s) => !isOpen(was, s) && isOpen(now, s));
-    if (!fresh.length) return;
-    this.unlockedNow = fresh;
+    this.unlockedNow = [...this.unlockedNow, ...fresh];
     this.freshStarts = [...this.freshStarts, ...fresh.map((s) => s.id)];
     for (const { id } of fresh) countEvent(`campaign/unlocked/${id}`);
+    return fresh.length > 0;
   }
 
   /** The player gives up the campaign that is kept, to pick how to set off on another. */
   private giveUp(): void {
     this.pickedStart ??= this.kept?.state.start ?? null;
+    if (this.kept) this.count(this.kept); // (one from an earlier release may not have been)
     this.kept = null;
     this.unfit = false;
     this.store.clear();
@@ -149,7 +157,7 @@ export class CampaignMode extends GameMode {
     const { game } = this, { campaign, ships, gauntlet } = game.config;
     game.mode = 'campaign';
     const { from } = this;
-    if (!game.tweaksInUse) countEvent(`campaign/from/${from.id}`);
+    if (game.fightTweaked === 'no') countEvent(`campaign/from/${from.id}`);
     this.kept = Campaign.start(campaign, ships, seed, gauntlet.upgrades, from);
     this.pickedStart = null;
     this.unlockedNow = [];
@@ -189,7 +197,7 @@ export class CampaignMode extends GameMode {
   onMap(what: (campaign: Campaign) => unknown, crewFlies = this.crewFlies): void {
     const { game, run: campaign } = this, at = campaign?.state.ark;
     this.improvedNow = '';
-    this.unlockedNow = [];
+    if (this.list !== 'ark') this.unlockedNow = []; // (while the player buys one part after the other, it stays)
     this.wanted = null;
     this.probing = false;
     game.hold = null; // what it was held for may be different now
@@ -460,7 +468,6 @@ export class CampaignMode extends GameMode {
     this.news = campaign.settle(...howItWent(this.game.world!));
     // (Player 1 lost theirs: player 2 keeps their own all the same. One that waits for the next round of a quest isn't lost.)
     if (this.twoFly && theirs && campaign.state.fleet[0] === theirs && !campaign.allShips.includes(first)) campaign.assign(theirs, 1);
-    this.unlockedNow = [];
     this.keep(campaign);
     if (campaign.state.over) countEvent(`campaign/${campaign.state.over}`);
     this.game.showResult();

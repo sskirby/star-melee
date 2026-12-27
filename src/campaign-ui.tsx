@@ -74,7 +74,7 @@ function Starts({ g }: GameProps) {
       })}
     </ul>
     {/* In view all the time, also while the list above it scrolls under it. */}
-    <div id="campaign-start" className="sticky bottom-0 flex items-center gap-4 rounded-md border border-line bg-panel px-3 py-2.5 phone:gap-2.5 phone:py-1.5">
+    <div id="campaign-start" className="sticky -bottom-3.5 flex items-center gap-4 rounded-md border border-line bg-panel px-3 py-2.5 phone:-bottom-2 phone:gap-2.5 phone:py-1.5">
       {from.ships.slice(0, 4).map((id, i) => { const ship = g.shipById(id); return ship && <span key={i} data-tip-ship={id} className="flex-none cursor-help"><ShipPicture g={g} s={ship} className="block size-16 phone:size-9" /></span>; })}
       <div className="flex min-w-0 flex-col gap-1 phone:gap-0 phone:text-xs"><b className="text-gold">{from.name}</b><span>{from.description}</span><span className="opacity-75">{startText(rules, ships, from)}</span></div>
     </div>
@@ -115,8 +115,9 @@ function campaignNews(g: Game): string {
   return [g.campaign.improvedNow, `Turn ${c.state.turn}.`, news(g), `${title}${sameHex(g.campaign.cursor, c.state.ark) ? ', where the ark is' : ''}. ${text}`, ...facts.filter(([what]) => quest || what === HEADED || what === ODD || what === SIGNAL).map(([what, that]) => `${what}${what === HEADED ? '' : ':'} ${that.replace(/\.$/, '')}.`), ships.length > 0 && `Ships: ${ships.map((s) => s.name).join(', ')}.`, whyNot(c, g.campaign.cursor)].filter(Boolean).join(' ');
 }
 
+const unlockedText = ({ campaign: { unlockedNow } }: Game): string => (unlockedNow.length ? `You unlocked ${unlockedNow.length > 1 ? 'new starts' : 'a new start'} for your next campaigns: ${listed(unlockedNow.map((s) => s.name))}.` : '');
 const news = (g: Game): string => [g.campaign.news && outcomeText(g.campaign.news, (id) => g.shipById(id), g.config.campaign.quests.list),
-  g.campaign.unlockedNow.length && `You unlocked a new start for your next campaigns: ${listed(g.campaign.unlockedNow.map((s) => s.name))}.`].filter(Boolean).join(' ');
+  unlockedText(g)].filter(Boolean).join(' ');
 
 type List = NonNullable<Game['campaign']['list']> | 'improvements' | 'probe';
 /** The buttons of the map's panel that open its lists. */
@@ -484,6 +485,7 @@ function ArkList({ g, c }: MapProps) {
     <>
       <div className="flex items-center justify-between gap-2"><h2 className="m-0 text-xl phone:text-md">Improve the ark</h2><Button id="map-ark-done" onClick={() => g.campaign.showList(null)}>Done</Button></div>
       <p className="m-0 text-sm opacity-75 phone:text-2xs">{arkText(c)}</p>
+      {unlockedText(g) && <p className="m-0 text-sm text-gold phone:text-2xs">{unlockedText(g)}</p>}
       <CardList className="m-0 flex-none list-none overflow-visible p-0">
         {c.knownRefits.map((one) => (
           <Card key={one.id} className="flex items-center gap-2.5 px-2.5! py-1.5!">
@@ -721,7 +723,7 @@ export const CAMPAIGN_SCREENS: ModeScreens = {
   betweenNews: campaignNews,
   result: campaignResult,
   Score: CampaignOver,
-  scoreNews: () => '', // (the running score is of duels and team battles)
+  scoreNews: unlockedText, // (the running score is of duels and team battles)
   Sides: Fleets,
   again: (g) => (g.campaign.run?.state.over ? 'New campaign' : 'To the map'),
   back: () => 'To the menu',

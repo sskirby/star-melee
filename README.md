@@ -446,7 +446,7 @@ in the browser. With tweaks to the rules or ships in use, nothing is unlocked. T
   You can go on as before, for as long as you keep out of their way. Dots show where the flagship is headed. If it catches the ark, or you attack it, that is the last battle, and
   the ark is lost if your whole fleet is. It never goes home again, even if the alarm falls.
 
-A campaign that doesn't fit your tweaks any more, such as one with a ship you took out, stays kept until you undo them or start a new one.
+A campaign that doesn't fit your tweaks any more, such as one with a ship you took out, stays kept until you undo them or give it up.
 
 `config/campaign.json` sets the map, the places, the guards and what things cost. A new quest is a card in its `quests.list`: up to three steps, each one of go, track, give, fight, lend, hold and choose. Every setting is in
 [docs/config-reference.md](docs/config-reference.md#configcampaignjson). The campaign isn't played online.

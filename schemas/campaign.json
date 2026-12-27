@@ -524,6 +524,7 @@
   "places"
  ],
  "additionalProperties": false,
+ "description": "config/campaign.json.",
  "definitions": {
   "Count": {
    "type": "integer",
@@ -626,7 +627,7 @@
     "worlds",
     "starts"
    ],
-   "description": "config/campaign.json."
+   "description": "What a player can do in a campaign to unlock a start."
   },
   "WayOutConfig": {
    "type": "object",

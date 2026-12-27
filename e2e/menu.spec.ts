@@ -146,6 +146,13 @@ test('a new campaign: a click picks how to set off, and what that means stays in
       expect(await bottom('#campaign-start')).toBeLessThanOrEqual((await box('#btn-fight')).y);
     }
     await expect(page.locator('#start-deserters')).toBeDisabled();
+    // Nothing of the list shows below what is said about the one picked, at the edge of the panel.
+    const under = await page.locator('#campaign-panel').evaluate((panel) => {
+      panel.scrollTop = 0;
+      const { left, width, bottom } = panel.getBoundingClientRect();
+      return [0.12, 0.37, 0.62, 0.87].map((x) => document.elementFromPoint(left + width * x, bottom - 4)?.closest('#campaign-starts')?.id);
+    });
+    expect(under, `${width}x${height}`).toEqual(Array(4).fill(undefined));
   }
   await page.locator('#start-wing-leaders').click();
   await page.locator('#btn-fight').click();
