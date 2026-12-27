@@ -318,7 +318,7 @@ test('the egg: a black hole hatches it, by whichever end, and the Krakens after 
     Object.assign(d.state, { ark: { row: at.row, col: at.col - 1 }, places: d.state.places.map((p) => ({ ...p, row: 0, col: 0 })) });
     const came = d.move(at) as Outcome;
     assert.deepEqual([came.through, came.joined, came.quests], ['hole', ['hive_kraken'], [{ id: 'egg', how: 'done' }]]);
-    assert.deepEqual([d.state.places, d.state.quests, d.state.fleet.at(-1)], [[], [], { id: 'hive_kraken', crew: shipById(ships, 'hive_kraken').crew }]);
+    assert.deepEqual([d.state.places, d.state.quests, d.state.fleet.at(-1)], [[], [], { id: 'hive_kraken', crew: d.builtOf('hive_kraken').crew }]);
   }
 });
 

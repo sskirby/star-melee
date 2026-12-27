@@ -523,6 +523,14 @@ export const MIGRATIONS: Migration[] = [
       : places.map((p) => (isObj(p) && p.id === 'colony' && p.homeworld === undefined ? { ...p, homeworld: true, ...(p.count === 2 ? { count: 3 } : {}), ...(p.description === COLONY ? { description: COLONY.replace('colony', 'world') } : {}) }
         : isObj(p) && p.id === 'nest' && Array.isArray(p.names) ? { ...p, names: p.names.map((name) => (name === 'The Brood' ? 'The Clutch' : name)) } : p)))),
   },
+  {
+    note: 'great ships are stronger in the campaign, so the beast of its nest has less extra crew',
+    run: (m) => m.transform('config/campaign.json', 'places', (places) => (!Array.isArray(places) ? places : places.map((p) => {
+      if (!isObj(p) || p.id !== 'nest' || !Array.isArray(p.options)) return p;
+      const options = p.options.map((o) => (isObj(o) && isObj(o.guards) && isObj(o.guards.multiply) && o.guards.multiply.crew === 2 ? { ...o, guards: { ...o.guards, multiply: { ...o.guards.multiply, crew: 1.5 } } } : o));
+      return { ...p, options, ...(p.description === NEST_BEFORE ? { description: NEST_NOW } : {}) };
+    }))),
+  },
 ];
 
 export const CONFIG_VERSION = 1 + MIGRATIONS.length;
@@ -948,6 +956,9 @@ const KEYS_BEFORE: readonly PlayerKeys[] = [
   { thrust: 'KeyW', down: 'KeyS', left: 'KeyA', right: 'KeyD', primary: 'KeyF', secondary: 'KeyG' },
   { thrust: 'ArrowUp', down: 'ArrowDown', left: 'ArrowLeft', right: 'ArrowRight', primary: 'Period', secondary: 'Slash' },
 ];
+
+const NEST_BEFORE = 'A beast as old as the stars around it guards its eggs here, and it is twice as hard to kill as others of its kind. Between them lie the wrecks of all who came before you.';
+const NEST_NOW = 'A beast as old as the stars around it guards its eggs here, and it is far harder to kill than others of its kind. Between them lie the wrecks of all who came before you.';
 
 export interface MigrateResult {
   files: TweakFiles;

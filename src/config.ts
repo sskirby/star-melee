@@ -289,7 +289,7 @@ function contradictions({ game, net, teams, gauntlet, campaign, ships }: Config)
       if (step.choose && n < steps.length - 1) say(`steps[${n}].choose`, 'ends the quest, so the steps after it are never played');
     });
   });
-  const { ark, start, starts, dominion, flagship, tugs, wards, factions } = campaign;
+  const { ark, start, starts, dominion, sizes, flagship, tugs, wards, factions } = campaign;
   factions.list.forEach(({ id }, i, all) => {
     const first = all.findIndex((f) => f.id === id);
     if (first < i) problems.push({ where: `config/campaign.json: factions.list[${i}].id`, message: `is the same as factions.list[${first}].id, which is then the only one of them`, harmless: true });
@@ -297,7 +297,7 @@ function contradictions({ game, net, teams, gauntlet, campaign, ships }: Config)
   for (const [low, high] of [['small', 'middle'], ['middle', 'great']] as const) if (factions.steps[low] > factions.steps[high]) problems.push({ where: `config/campaign.json: factions.steps.${high}`, message: `(${factions.steps[high]}) is less than factions.steps.${low} (${factions.steps[low]}), which comes first all the same`, harmless: true });
   const farthest = Math.max(tugs.line, tugs.radius + tugs.reach) + Math.max(0, ...ships.map((s) => s.radius));
   if (tugs.snaps <= farthest) problems.push({ where: 'config/campaign.json: tugs.snaps', message: `(${tugs.snaps}) must be more than ${farthest}, for this line, reach and radius and the biggest ship, or the line snaps as soon as it pulls`, harmless: true });
-  const named = [...start.ships.map((id, i) => [`start.ships[${i}]`, id]), ...starts.flatMap((s, i) => s.ships.map((id, k) => [`starts[${i}].ships[${k}]`, id])), ...dominion.map((id, i) => [`dominion[${i}]`, id]), ['ark.ship', ark.ship], ...factions.list.flatMap(({ ships: theirs }, i) => Object.entries(theirs).flatMap(([size, all]) => all.map((id, n) => [`factions.list[${i}].ships.${size}[${n}]`, id]))), ['flagship.ship', flagship.ship], ['wards.ship', wards.ship],
+  const named = [...start.ships.map((id, i) => [`start.ships[${i}]`, id]), ...starts.flatMap((s, i) => s.ships.map((id, k) => [`starts[${i}].ships[${k}]`, id])), ...dominion.map((id, i) => [`dominion[${i}]`, id]), ...Object.entries(sizes).flatMap(([size, { dominion: theirs }]) => theirs.map((id, i) => [`sizes.${size}.dominion[${i}]`, id])), ['ark.ship', ark.ship], ...factions.list.flatMap(({ ships: theirs }, i) => Object.entries(theirs).flatMap(([size, all]) => all.map((id, n) => [`factions.list[${i}].ships.${size}[${n}]`, id]))), ['flagship.ship', flagship.ship], ['wards.ship', wards.ship],
     ...flagship.escorts.from?.map((id, n) => [`flagship.escorts.from[${n}]`, id]) ?? [],
     ...campaign.places.flatMap(({ options }, i) => options.flatMap(({ guards }, k) => guards?.from?.map((id, n) => [`places[${i}].options[${k}].guards.from[${n}]`, id]) ?? [])),
     ...list.flatMap(({ steps }, i) => steps.flatMap(({ fight }, k) => fight?.guards.from?.map((id, n) => [`quests.list[${i}].steps[${k}].fight.guards.from[${n}]`, id]) ?? []))];

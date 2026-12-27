@@ -448,6 +448,25 @@
     "$ref": "#/definitions/ShipId"
    }
   },
+  "sizes": {
+   "type": "object",
+   "properties": {
+    "middle": {
+     "$ref": "#/definitions/CampaignSize"
+    },
+    "great": {
+     "$ref": "#/definitions/CampaignSize"
+    }
+   },
+   "required": [
+    "middle",
+    "great"
+   ],
+   "additionalProperties": false,
+   "patternProperties": {
+    "^_": {}
+   }
+  },
   "factions": {
    "type": "object",
    "properties": {
@@ -598,6 +617,7 @@
   "aces",
   "quests",
   "dominion",
+  "sizes",
   "factions",
   "flagship",
   "places"
@@ -2140,6 +2160,67 @@
     "^_": {}
    }
   },
+  "CampaignSize": {
+   "type": "object",
+   "properties": {
+    "metal": {
+     "$ref": "#/definitions/Positive"
+    },
+    "multiply": {
+     "$ref": "#/definitions/UpgradeStats"
+    },
+    "dominion": {
+     "type": "array",
+     "items": {
+      "$ref": "#/definitions/ShipId"
+     }
+    }
+   },
+   "required": [
+    "metal",
+    "multiply",
+    "dominion"
+   ],
+   "additionalProperties": false,
+   "description": "How much more than usual the ships of a size are worth in the campaign (src/factions.ts, `sized`).",
+   "patternProperties": {
+    "^_": {}
+   }
+  },
+  "UpgradeStats": {
+   "type": "object",
+   "properties": {
+    "crew": {
+     "$ref": "#/definitions/Positive"
+    },
+    "energy": {
+     "$ref": "#/definitions/Positive"
+    },
+    "regen": {
+     "$ref": "#/definitions/Positive"
+    },
+    "thrust": {
+     "$ref": "#/definitions/Positive"
+    },
+    "maxSpeed": {
+     "$ref": "#/definitions/Positive"
+    },
+    "turnRate": {
+     "$ref": "#/definitions/Positive"
+    },
+    "abilityCost": {
+     "$ref": "#/definitions/Positive"
+    },
+    "primaryCost": {
+     "$ref": "#/definitions/Positive"
+    }
+   },
+   "additionalProperties": false,
+   "description": "What an upgrade of the gauntlet multiplies: a ship's stats, and what its abilities cost.",
+   "patternProperties": {
+    "^_": {}
+   }
+  },
   "CampaignFaction": {
    "type": "object",
    "properties": {
@@ -2477,40 +2558,6 @@
    ],
    "additionalProperties": false,
    "description": "What makes a ship the Dominion's flagship: a hull several times as big, in parts, and a fight in three phases (src/sim/flagship.ts).",
-   "patternProperties": {
-    "^_": {}
-   }
-  },
-  "UpgradeStats": {
-   "type": "object",
-   "properties": {
-    "crew": {
-     "$ref": "#/definitions/Positive"
-    },
-    "energy": {
-     "$ref": "#/definitions/Positive"
-    },
-    "regen": {
-     "$ref": "#/definitions/Positive"
-    },
-    "thrust": {
-     "$ref": "#/definitions/Positive"
-    },
-    "maxSpeed": {
-     "$ref": "#/definitions/Positive"
-    },
-    "turnRate": {
-     "$ref": "#/definitions/Positive"
-    },
-    "abilityCost": {
-     "$ref": "#/definitions/Positive"
-    },
-    "primaryCost": {
-     "$ref": "#/definitions/Positive"
-    }
-   },
-   "additionalProperties": false,
-   "description": "What an upgrade of the gauntlet multiplies: a ship's stats, and what its abilities cost.",
    "patternProperties": {
     "^_": {}
    }

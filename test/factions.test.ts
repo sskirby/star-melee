@@ -4,12 +4,13 @@ import assert from 'node:assert/strict';
 import { Campaign, parseCampaign, type Outcome } from '../src/campaign.ts';
 import { hexInfo, nextShipText, outcomeText } from '../src/campaign-words.ts';
 import { loadConfig } from '../src/config.ts';
-import { factionCard, factionsOf, type FactionState, helped, holdsHome, knownFactions, localShips, lostHome, ownerOf, pickShip, shipPick, SIZES } from '../src/factions.ts';
+import { factionCard, factionsOf, type FactionState, helped, holdsHome, knownFactions, localShips, lostHome, ownerOf, pickShip, shipPick, sized, sizeOf, SIZES, sizeText } from '../src/factions.ts';
 import { hexDistance, sameHex, type Hex } from '../src/hex.ts';
 import { advance, both, cardOf, fail, questsOf, takeOn } from '../src/quests.ts';
 import { linesOver } from '../src/campaign-map.ts';
 import { openGame } from './bare-game.ts';
 import { readJson, wellEquipped } from './helpers.ts';
+import { upgraded } from '../src/gauntlet.ts';
 import type { CampaignConfig, CampaignFaction } from '../src/types.ts';
 
 const { ships, campaign: shipped } = await loadConfig(readJson);
@@ -306,6 +307,51 @@ test('the odd rule of a battle is told before whose space it is in', () => {
 
 test('on a map of any size, a faction\'s name stands clear above what is written over its homeworld', () => {
   for (const hex of [20, 28, 40, 64, 90]) { const { fact, faction } = linesOver(100, hex); assert.ok(fact - faction >= Math.min(18, Math.max(10.5, hex * 0.28)), `hexes of ${hex}`); }
+});
+
+// ---------------------------------------------------------------- how large ships are
+
+for (const [size, theirs, dominion] of [['small', 'starwing_brawler', 'iron_swarm'], ['middle', 'shard_lattice', 'tomb_scythe'], ['great', 'hive_kraken', 'basilica_dreadnought']] as const) {
+  test(`the ${size} ships are those that a faction's list or the Dominion's says`, () => {
+    assert.deepEqual([sizeOf(shipped, theirs), sizeOf(shipped, dominion)], [size, size]);
+  });
+}
+
+test('a ship on the lists of two sizes is of the larger one', () => {
+  const { sizes } = shipped, twice = { ...shipped, sizes: { ...sizes, great: { ...sizes.great, dominion: ['tomb_scythe'] } } };
+  assert.equal(sizeOf(twice, 'tomb_scythe'), 'great');
+});
+
+test('a small ship is in the campaign as it is anywhere else', () => {
+  assert.equal(sized(shipped, ship('iron_swarm')!), ship('iron_swarm'));
+  assert.equal(sizeText(shipped, 'iron_swarm'), '');
+});
+
+for (const [size, id] of [['middle', 'shard_lattice'], ['great', 'hive_kraken']] as const) {
+  test(`a ${size} ship is stronger in the campaign, and takes more metal to build`, () => {
+    const c = galaxy(), { metal, multiply } = shipped.sizes[size], plain = ship(id)!;
+    assert.deepEqual(c.builtOf(id), upgraded(plain, multiply));
+    assert.ok(c.builtOf(id).crew > plain.crew);
+    assert.equal(c.costOf(id).metal, Math.ceil(plain.score * metal));
+  });
+}
+
+test('the ships that the Dominion flies are as strong for their size as the player\'s', () => {
+  const c = galaxy(), at = mineOf(c, factionsOf(c)[0]);
+  c.placeAt(at)!.guards[0] = ['basilica_dreadnought'];
+  Object.assign(c.state, { ark: at, acted: false });
+  assert.equal(c.act(0), 'battle');
+  assert.deepEqual(c.battle!.teamFleets[1].map((s) => s.crew), [c.builtOf('basilica_dreadnought').crew]);
+});
+
+test('a campaign that sets off with a great ship has the whole of its larger crew aboard', () => {
+  const c = Campaign.start(shipped, ships, 3, [], { ...shipped.starts[0], ships: ['dawnstar_battleship'] });
+  assert.equal(c.state.fleet[0].crew, c.builtOf('dawnstar_battleship').crew);
+});
+
+test('great ships of the Dominion can fly beside the flagship', () => {
+  const beside = new Set(Array.from({ length: 30 }, (_, seed) => Campaign.start(shipped, ships, seed).state.escorts.map((id) => sizeOf(shipped, id))).flat());
+  assert.deepEqual([...beside].sort(), ['great', 'middle', 'small']);
 });
 
 // ---------------------------------------------------------------- in the real game

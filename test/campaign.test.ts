@@ -297,7 +297,7 @@ test('guards can be of other ships than the Dominion\'s, and stronger than they 
   assert.deepEqual(c.state.places[0].guards, [['hive_kraken']]);
   c.state.places[0].weak = 0.5;
   c.act(0);
-  const [beast] = c.battle!.teamFleets[1], { crew } = shipById(ships, 'hive_kraken');
+  const [beast] = c.battle!.teamFleets[1], { crew } = c.builtOf('hive_kraken');
   assert.deepEqual([beast.crew, beast.crewMax, beast.aboard], [crew * 2, crew * 2, crew]);
 });
 
@@ -374,7 +374,7 @@ test('ships that come from reserve have the crew they had left too', () => {
 // ---------------------------------------------------------------- the flagship
 
 test('each place that weakens the flagship does so while it is held', () => {
-  const c = there({ places: [place({ options: [{ name: 'Free', holds: true }], weakens: { crew: 0.5 } })] }), wedge = shipById(ships, shipped.flagship.ship);
+  const c = there({ places: [place({ options: [{ name: 'Free', holds: true }], weakens: { crew: 0.5 } })] }), wedge = c.builtOf(shipped.flagship.ship);
   const strong = c.flagship;
   assert.equal(strong.crew, Math.round(wedge.crew * shipped.flagship.multiply.crew!));
   c.act(0);

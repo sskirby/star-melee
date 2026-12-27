@@ -34,6 +34,7 @@ import { rematchCrowdNote, ShipsLeft, sidesOfHud } from './melee-ui.tsx';
 import { HAZARDS_HELP, HowToPlay } from './how-to-play.tsx';
 import { nameBoxInUse, PlayerNameBox } from './player-name-box.tsx';
 import { RotateNote, TouchControls } from './touch-ui.tsx';
+import { sized, sizeText } from './factions.ts';
 import { pickedCardRoom, pickedCardSide, pickedCardTop, placeShipTip, placeTipLeft, ROOM_FOR_CARDS } from './ui-layout.ts';
 import { canGoFullScreen, goFullScreen, homeScreenSteps } from './screen.ts';
 import { KeysPage } from './keys-ui.tsx';
@@ -1072,8 +1073,10 @@ function ShipCards({ g }: GameProps) {
   // (Of the ark's own ships: as it builds them.)
   const ark = hover?.el.dataset.tipOwn !== undefined ? g.campaign.run ?? g.campaign.kept : null;
   const own = ark?.state.fleet[Number(hover?.el.dataset.tipOwn || NaN)], perks = own && own.id === hover?.id ? ark!.perksOf(own) : [];
-  const s = hover && (g.shipById(hover.id) && (own?.id === hover.id ? ark?.builtAs(own) : ark?.builtOf(hover.id)) || g.shipById(hover.id));
-  const top = !ark || !s ? [] : [own?.id === s.id && own.name && g.shipById(s.id)!.name, ...perks.map((one) => one.name), ...ark.improvementsOf(s.id).map((one) => one.name)].filter(Boolean);
+  // (In the campaign the larger ships are stronger, whoever has them.)
+  const plain = hover && g.shipById(hover.id), rules = g.config.campaign, there = g.mode === 'campaign';
+  const s = plain && ((own?.id === hover.id ? ark?.builtAs(own) : ark?.builtOf(hover.id)) || (there ? sized(rules, plain) : plain));
+  const top = !s ? [] : [there && sizeText(rules, s.id), ...(ark ? [own?.id === s.id && own.name && plain!.name, ...perks.map((one) => one.name), ...ark.improvementsOf(s.id).map((one) => one.name)] : [])].filter(Boolean);
   if (picking) return sheets.map(({ i, s }) => s && <PickedSheet key={i} g={g} i={i} s={s} hovered={i === hovered} />);
   if (!s) return null;
   return (

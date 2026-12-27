@@ -20,7 +20,7 @@ import { lookOf, type WardPlan } from './sim/ward.ts';
 import type { HoldOut } from './sim/hold-out.ts';
 import { clamp, makeRng, shuffled, type Rng } from './util.ts';
 import { advance, arrive, both, type Call, callFits, cardOf, drawQuest, fail, guardsNow, handsFull, hasFoes, hasOdd, mayFight, nextRound, nextTurn, nothing, oddityOf, type QuestNews, questsFit, questsHere, questsOf, type QuestState, roundsOf, sendChasers, stepOf, stillCalled, takeOn } from './quests.ts';
-import { factionsFit, type FactionState, freed, isHome, localShips, lostHome, settleFactions, type TrustNews, wonAt } from './factions.ts';
+import { factionsFit, type FactionState, freed, isHome, localShips, lostHome, settleFactions, sized, sizeOf, type TrustNews, wonAt } from './factions.ts';
 import { openStalls, stallsFit, type Stalls } from './market.ts';
 import { isTrial, settleTrial } from './vault.ts';
 import { FIRST_START, startOf } from './campaign-starts.ts';
@@ -341,7 +341,7 @@ export class Campaign {
   /** Go on with a campaign from its state. `upgrades`: the gauntlet's, which blueprints can get. */
   constructor(rules: CampaignConfig, ships: readonly ShipConfig[], state: CampaignState, upgrades: readonly GauntletUpgrade[] = []) {
     this.rules = rules;
-    this.ships = ships;
+    this.ships = ships.map((s) => sized(rules, s));
     this.state = state;
     this.hexes = hexesOf(rules.map);
     this.improvements = improvementsOf(rules, upgrades, ships);
@@ -373,6 +373,7 @@ export class Campaign {
       ...(refits.length ? { refits: refits.map((r) => r.id) } : {}),
       ...(factions.length ? { factions } : {}),
     }, upgrades);
+    for (const ship of campaign.state.fleet) ship.crew = campaign.builtAs(ship).crew; // (which its size may have made more)
     if (from.ace) {
       const [first] = campaign.state.fleet;
       first.wins = first.winsElsewhere = campaign.winsForAce;
@@ -1215,10 +1216,10 @@ export class Campaign {
   /** The ships that start in the next battle. */
   get wing(): ShipConfig[] { return this.state.fleet.slice(0, this.launches).map((s) => this.builtAs(s)); }
 
-  /** What building a ship takes: metal for its balance score, and a full crew, or as much of it as there is (`crewFor`). */
+  /** What building a ship takes: metal for its balance score and its size, and a full crew, or as much of it as there is (`crewFor`). */
   costOf(id: string): Required<CampaignGoods> {
-    const { score, crew } = this.builtOf(id), takes = this.improvementsOf(id).flatMap(({ build }) => build ?? []);
-    return { metal: Math.ceil(takes.reduce((n, by) => n * by.metal, score)), crew: takes.length ? Math.ceil(takes.reduce((n, by) => n * by.crew, crew)) : crew };
+    const { score, crew } = this.builtOf(id), takes = this.improvementsOf(id).flatMap(({ build }) => build ?? []), size = sizeOf(this.rules, id);
+    return { metal: Math.ceil(takes.reduce((n, by) => n * by.metal, size === 'small' ? score : score * this.rules.sizes[size].metal)), crew: takes.length ? Math.ceil(takes.reduce((n, by) => n * by.crew, crew)) : crew };
   }
 
   canBuild(id: string): boolean {
