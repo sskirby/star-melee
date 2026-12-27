@@ -1041,7 +1041,7 @@ export class Campaign {
     return { lost, rescued, ...(saved ? { saved } : {}), ...(aces.length ? { aces } : {}), ...(gone.length ? { gone } : {}), ...(gotOut.length ? { gotOut } : {}) };
   }
 
-  /** Aces without a ship each take over one of the fleet that has no ace, those with the fewest wins first. (Crew for their bunks come from the ark, as for any ship that is short.) */
+  /** Aces without a ship each take over one of the fleet that has no ace, those with the fewest wins first. (Crew for their bunks come from the ark, as for any ship that is short, and those without a bunk go there.) */
   board(): Outcome | null {
     const { state } = this, free = state.over ? [] : state.fleet.filter((s) => !s.name).sort((a, b) => (a.wins ?? 0) - (b.wins ?? 0)).slice(0, state.waiting?.length ?? 0);
     for (const ship of free) {
@@ -1049,6 +1049,9 @@ export class Campaign {
       Object.assign(ship, state.waiting!.shift());
       // (Those that were still to choose from were for another ship.)
       if (ship.perks) this.offerPerks(ship);
+      const over = Math.max(0, ship.crew - this.builtAs(ship).crew);
+      ship.crew -= over;
+      state.crew += over;
     }
     if (!state.waiting?.length) delete state.waiting;
     return free.length ? { ...nothing(), boarded: free.map(({ id, name }) => ({ id, name: name! })) } : null;
@@ -1508,7 +1511,7 @@ export class Campaign {
     if (!calms) this.alert(this.refits.reduce((n, r) => n * (r.alarm ?? 1), this.rules.alarm.eachTurn));
     const came = nextTurn(this);
     openStalls(this);
-    const news = this.dominionMoves(), all = both(both(came, news.came ?? null), state.battle ? null : this.board());
+    const news = this.dominionMoves(), all = both(both(came, news.came ?? null), this.board());
     if (state.battle && odd) state.odd = true; // (as the player was told)
     return { ...news, ...(all ? { came: all } : {}) };
   }

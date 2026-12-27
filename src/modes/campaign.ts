@@ -9,6 +9,7 @@ import { resultCue } from '../fight-cues.ts';
 import { sameHex, type Hex } from '../hex.ts';
 import type { HeldAction } from '../match-flow.ts';
 import { NO_NAMES } from '../player-name.ts';
+import { both } from '../quests.ts';
 import { captainOf, tradeShip } from '../rival.ts';
 import { CampaignStore } from '../saved-campaign.ts';
 import type { Seat } from '../seats.ts';
@@ -72,6 +73,8 @@ export class CampaignMode extends GameMode {
   probing = false;
   /** What a blueprint has just got, for a screen reader. */
   improvedNow = '';
+  /** An ace who waited got the ship that has just been built, while the list of ships is open. */
+  boardedNow: Outcome | null = null;
   /** The list of improvements to choose from is open, with this one (id) picked: '' for none yet. Null if it is closed. */
   improving: string | null = null;
 
@@ -143,7 +146,9 @@ export class CampaignMode extends GameMode {
     if (!campaign || !game.choosing) return;
     const came = what(campaign);
     if (campaign.state.ark !== at || campaign.state.battle) this.mapCursor = null; // on to where the ark is now, or who caught it
-    this.news = came && typeof came === 'object' ? came as Outcome | DominionNews : null;
+    const news = came && typeof came === 'object' ? came as Outcome | DominionNews : null;
+    this.boardedNow = campaign.battle ? null : campaign.board(); // (the ends of a battle and a turn do that themselves)
+    this.news = this.boardedNow ? both(news && 'caught' in news ? null : news, this.boardedNow) : news;
     this.store.save(campaign);
     if (campaign.battle && !(this.news && ('caught' in this.news || this.news.met)) /* the player sees first who has caught the ark, or whom it ran into */) this.startBattle(crewFlies);
     else if (campaign.state.over) this.overWithout(campaign);
@@ -174,7 +179,7 @@ export class CampaignMode extends GameMode {
   }
 
   showList(list: typeof this.list): void {
-    this.wanted = null;
+    this.wanted = this.boardedNow = null;
     this.list = list;
     this.game.render();
   }
@@ -264,7 +269,7 @@ export class CampaignMode extends GameMode {
   }
 
   held(action: HeldAction): void {
-    if (isBuild(action)) this.onMap((c) => { if (!c.build(shipToBuild(action))) return null; this.game.shipBuilt(); return c.board(); });
+    if (isBuild(action)) this.onMap((c) => { if (c.build(shipToBuild(action))) this.game.shipBuilt(); });
     else if (action === 'newCampaign') this.startNew();
     else if (action === 'retreat') this.retreat();
     else if (action === 'endTurn') this.onMap(END_TURN.run);

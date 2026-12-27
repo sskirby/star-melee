@@ -277,9 +277,9 @@ test('two aces lost in one battle both get home, each with a name of their own, 
   assert.deepEqual(c.state.waiting!.map((p) => p.name), ['Before', a, b]);
   const few = flying([{ wins: 2 }]);
   few.rules.aces = { ...few.rules.aces, names: [a, b] };
-  few.state.waiting = [{ name: a, wins: 3 }];
+  few.state.waiting = [{ name: b, wins: 3 }];
   few.settle([[1], [0]]);
-  assert.equal(few.state.fleet[0].name, b);
+  assert.equal(few.state.fleet[0].name, a);
 });
 
 test('an ace brings no crew out of nowhere, and no perk that the new ship has no use for', () => {
@@ -289,6 +289,17 @@ test('an ace brings no crew out of nowhere, and no perk that the new ship has no
   c.board();
   assert.deepEqual([c.state.fleet[0].crew, c.state.fleet[0].perks], [5, ['engine']]);
   assert.ok(c.builtAs(c.state.fleet[0]).crew > bare.crew);
+  const thin = upgrades.find((u) => u.id === 'stripped')!, small = begun(1, 1, { aces: { ...shipped.aces, perks: [thin.id] } }), before = small.state.crew;
+  small.state.fleet = [small.state.fleet[0]];
+  const had = small.state.fleet[0].crew;
+  small.state.waiting = [{ name: 'Plan B', wins: 6, perk: thin.id, perks: [thin.id] }];
+  small.board();
+  const [now] = small.state.fleet;
+  assert.ok(now.crew < had);
+  assert.deepEqual([now.crew, now.crew + small.state.crew, now.perks], [small.builtAs(now).crew, had + before, undefined], 'those without a bunk go to the ark, and there is nothing left to pick');
+  small.state.fleet.push({ id: bare.id, crew: 5 });
+  Object.assign(small.state, { over: 'won', waiting: [{ name: 'Late', wins: 3 }] });
+  assert.equal(small.board(), null, 'not once it is over');
   delete c.state.fleet[0].perks;
   c.state.fleet[0].more = ['swing'];
   assert.deepEqual(c.builtAs(c.state.fleet[0]).primary, c.builtOf(bare.id).primary);

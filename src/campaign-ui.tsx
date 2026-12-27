@@ -13,7 +13,7 @@ import { shipTrade } from './rival.ts';
 import { listed } from './util.ts';
 import { Icon } from './gauntlet-ui.tsx';
 import { sameHex } from './hex.ts';
-import { cardOf, lookAt, nothing, questsOf, questText, roundsOf, stepOf } from './quests.ts';
+import { cardOf, lookAt, questsOf, questText, roundsOf, stepOf } from './quests.ts';
 import { canGraft, type Improvement } from './improvements.ts';
 import { scoreText } from './teams.ts';
 import { Badge, Button, Card, CardList, cx, Detail, Hint, HoldButton, isAgain, ListHeading, Panel, playerColor, SwitchButton, SwitchRow, useKeysTakeFocus, type Click } from './ui-kit.tsx';
@@ -376,7 +376,7 @@ function FleetCard({ g, c, f, role, at }: MapProps & { f: FleetShip; role: strin
 
 /** How many docks are free (which the row of docks shows too), or that an ace who waited has the ship just built, in no more lines than that. */
 const buildText = (g: Game, { ark: { docks }, state: { fleet, metal, crew } }: Campaign) => {
-  const { news } = g.campaign, boarded = news && 'boarded' in news && outcomeText({ ...nothing(), boarded: news.boarded }, (id) => g.shipById(id), []);
+  const { boardedNow } = g.campaign, boarded = boardedNow && outcomeText(boardedNow, (id) => g.shipById(id), []);
   return `${boarded || (fleet.length >= docks ? 'All docks are taken.' : `${docks - fleet.length} of ${docks} docks are free.`)} You have ${goodsText({ metal, crew }) || 'nothing left'}.`;
 };
 

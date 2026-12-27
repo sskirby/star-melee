@@ -824,8 +824,10 @@ test('the tournament on the panel: what it costs, who is next, how the ship is, 
   assert.match(p.text('hex-info'), /Your ship ?Plan B, the Iron Swarm, 3 of 8 crew/, 'also during the battle');
   p.game.campaign.news = c.settle([[2], [0]], 1);
   delete q.entered!.name;
+  for (const f of c.state.fleet) f.name = 'Taken';
+  c.state.waiting = [{ name: 'Last Word', wins: 5 }];
   p.game.campaign.onMap((x) => walkAway(x, x.state.quests![0]));
-  assert.match(p.text('map-news'), /The tournament: you walked away\. The Iron Swarm is back\./);
+  assert.match(p.text('map-news'), /The tournament: you walked away\. The Iron Swarm is back\. Last Word flies the Iron Swarm now\./, 'who waited gets it at once');
 });
 
 test('the ghost signal on the panel: the hexes it could come from, the readings, and a button for another', async () => {
@@ -1608,6 +1610,9 @@ test('the fleet shows who waits for a ship, and how far each is from the next pe
   assert.match(p.text('announcer'), /Plan B flies the/);
   p.press('Escape');
   assert.match(p.text('map-news'), /^Plan B flies the .* now\.$/, 'and on the map');
+  p.game.campaign.showList('ships');
+  assert.match(p.text('map-panel'), /docks are free/, 'no old news');
+  p.press('Escape');
   assert.doesNotMatch(p.text('fleet'), /waits for a ship/);
   const [, ship] = c.state.fleet;
   assert.equal(ship.name, 'Plan B');
