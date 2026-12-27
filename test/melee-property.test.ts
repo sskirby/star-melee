@@ -1,5 +1,6 @@
 // Melees (src/melee.ts) as properties: whatever players do in the room, and in whatever order their messages arrive, everyone ends up
 // with the same seats, teams and match; and whatever a broken page sends, nothing throws. One case at a time: test/melee.test.ts.
+import { MELEE_SIDES } from '../src/match-flow.ts';
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import * as fc from 'fast-check';
@@ -17,7 +18,7 @@ const config = { ...shipped, ships: shipped.ships.toSorted((a, b) => a.score - b
 const PEOPLE = 5;
 
 /** What one of them does: 0 is the host. */
-const DEEDS = ['ready', 'not ready', 'new team', 'name', 'look away', 'look back', 'leave', 'lose touch', 'come', 'more budget', 'add a computer', 'remove a computer', 'hazards', 'pause', 'to the menu', 'end the match', 'another mode', 'come back', 'reload', 'notice', 'two teams or none', 'other side', 'keep a ship', 'new ships for the team'] as const;
+const DEEDS = ['ready', 'not ready', 'new team', 'name', 'look away', 'look back', 'leave', 'lose touch', 'come', 'more budget', 'add a computer', 'remove a computer', 'hazards', 'pause', 'to the menu', 'end the match', 'another mode', 'come back', 'reload', 'notice', 'other sides', 'other side', 'keep a ship', 'new ships for the team'] as const;
 interface Step { who: number; does: typeof DEEDS[number]; /** How many messages arrive before the next. */ arrive: number; frames: number }
 const steps: fc.Arbitrary<Step[]> = fc.array(fc.record({
   who: fc.nat(PEOPLE - 1),
@@ -110,7 +111,7 @@ class Party {
       case 'more budget': if (host.state === 'menu') { host.stepBudget(who % host.picks.length, who % 2 ? 1 : -1); host.stepSideBudget(who % 2, who % 3 ? 1 : -1); } break;
       case 'add a computer': if (host.state === 'menu') host.online!.melee?.addComputer(); break;
       case 'remove a computer': if (host.state === 'menu') host.online!.melee?.removeComputer(host.crowd.findIndex((p) => !p.human)); break;
-      case 'two teams or none': if (g.state === 'menu') g.setTwoTeams(!g.twoTeams); break;
+      case 'other sides': if (g.state === 'menu') g.setSides(MELEE_SIDES[frames % 3]); break;
       case 'other side': if (pick && g.state === 'menu') g.switchSide(me); break;
       case 'keep a ship': if (pick && g.state === 'menu' && g.inTeams) g.toggleKeepIn(pick.side!, frames % 2); break;
       case 'new ships for the team': if (pick && g.state === 'menu' && g.inTeams) g.redrawSide(pick.side!); break;

@@ -43,7 +43,7 @@ test('both teams have what the larger one would without teams, and more or less 
 });
 
 test('a team has a ship for each of its players, and stays as it is while it fits', () => {
-  const crowd = [person(0), computer(0), computer(0), computer(1)], start = fitFleets([], crowd, ships, rules);
+  const crowd = [person(0), computer(0), computer(0), computer(1)], none = [0, 1].map((): SideFleet => ({ team: [], budget: NaN, extra: 0 })), start = fitFleets(none, crowd, ships, rules);
   assert.deepEqual(sideSizes(crowd), [3, 1]);
   start.forEach((f, side) => assert.ok(teamFits(f.team, f.budget, ships, rules, sideSizes(crowd)[side])));
   assert.deepEqual(fitFleets(start, crowd, ships, rules).map((f, i) => f === start[i]), [true, true]);

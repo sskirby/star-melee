@@ -72,7 +72,7 @@ test('switching between modes moves neither the tabs, nor the players\' boxes, n
     words.selectNodeContents(document.querySelector('#menu .intro')!);
     return words.getBoundingClientRect().bottom - document.querySelector('#players')!.getBoundingClientRect().top;
   });
-  const modes = [['duel'], ['team'], ['melee', false], ['melee', true], ['gauntlet'], ['campaign']] as const;
+  const modes = [['duel'], ['team'], ['melee', 'free'], ['melee', 'teams'], ['melee', 'pve'], ['gauntlet'], ['campaign']] as const;
   for (const who of ['alone', 'with a campaign to go on with', 'in a wide font', 'by touch', 'online'] as const) {
     await page.locator('#menu-bar').evaluate((el, wide) => { el.style.letterSpacing = wide ? '1px' : ''; }, who === 'in a wide font');
     if (who === 'with a campaign to go on with') await page.evaluate(() => { const g = window.kirbyMelee; g.setMode('campaign'); g.startMatch(); g.showMenu(); });
@@ -82,9 +82,9 @@ test('switching between modes moves neither the tabs, nor the players\' boxes, n
       if (who === 'by touch' && width < 481) continue; // a phone held upright, which only says to turn it
       await page.setViewportSize({ width, height });
       let duel: Awaited<ReturnType<typeof places>> | undefined;
-      for (const [mode, twoTeams] of who === 'online' ? modes.slice(0, 5) : modes) {
-        await page.evaluate(([mode, twoTeams]) => { window.kirbyMelee.setMode(mode); if (twoTeams !== undefined) window.kirbyMelee.setTwoTeams(twoTeams); }, [mode, twoTeams] as const);
-        const now = await places(), what = `${mode}${twoTeams ? ' in teams' : ''} ${who} at ${width}x${height}`;
+      for (const [mode, sides] of who === 'online' ? modes.slice(0, 6) : modes) {
+        await page.evaluate(([mode, sides]) => { window.kirbyMelee.setMode(mode); if (sides) window.kirbyMelee.setSides(sides); }, [mode, sides] as const);
+        const now = await places(), what = `${mode}${sides ? ` (${sides})` : ''} ${who} at ${width}x${height}`;
         expect(now, what).toEqual(duel ??= now);
         expect(await spill(), `${what}: the words end above the boxes`).toBeLessThanOrEqual(0);
       }
@@ -101,11 +101,11 @@ test('the Sides switch of a melee stays under the mouse that presses it, in a wi
     for (const [width, height] of [[1920, 1080], [1280, 900], [1280, 720], [800, 600], [640, 720], [400, 800]]) {
       await page.setViewportSize({ width, height });
       const tops: number[] = [];
-      for (const twoTeams of [false, true]) {
-        await page.evaluate((on) => window.kirbyMelee.setTwoTeams(on), twoTeams);
+      for (const sides of ['free', 'teams', 'pve'] as const) {
+        await page.evaluate((sides) => window.kirbyMelee.setSides(sides), sides);
         tops.push((await page.locator('#sides').boundingBox())!.y);
       }
-      expect(tops[1], `${width}x${height}, letters ${spacing} apart`).toBeCloseTo(tops[0], 0);
+      for (const top of tops) expect(top, `${width}x${height}, letters ${spacing} apart`).toBeCloseTo(tops[0], 0);
     }
   }
 });
@@ -433,12 +433,12 @@ test('the columns of a melee hold all their buttons, on a small phone and in win
       // Keys with long names, of a number pad, take more room.
       else await page.evaluate(() => Object.assign(window.kirbyMelee.config.controls.players[1], { thrust: 'Numpad8', down: 'Numpad5', left: 'Numpad4', right: 'Numpad6', primary: 'NumpadAdd' }));
       await page.evaluate(() => { const k = window.kirbyMelee; k.setMode('melee'); k.addSeat('player 2'); for (let i = 0; i < 3; i++) k.addSeat('computer'); });
-      for (const teams of [false, true]) {
-        await page.evaluate((on) => window.kirbyMelee.setTwoTeams(on), teams);
-        await expect(page.locator('.player, .team-side')).toHaveCount(teams ? 2 : 4);
+      for (const [sides, columns] of [['free', 4], ['teams', 2], ['pve', 2]] as const) {
+        await page.evaluate((sides) => window.kirbyMelee.setSides(sides), sides);
+        await expect(page.locator('.player, .team-side, #mission')).toHaveCount(columns);
         for (const [width, height] of phone ? [[568, 320], [667, 375], [932, 430]] : [[700, 600], [960, 640], [1280, 720], [1920, 1080]]) {
           await page.setViewportSize({ width, height });
-          const out = await page.evaluate(() => [...document.querySelectorAll('.player, .team-side')].flatMap((column) => {
+          const out = await page.evaluate(() => [...document.querySelectorAll('.player, .team-side, #mission')].flatMap((column) => {
             const c = column.getBoundingClientRect();
             return [...column.querySelectorAll('button, input')].filter((b) => {
               const r = b.getBoundingClientRect();
@@ -547,4 +547,15 @@ test('a ship card\'s score badge stays one line tall when its role wraps', async
       if (width === 640 && mode === 'duel') expect(heads.some((h) => h.head > h.badge * 1.5)).toBe(true);
     }
   }
+});
+
+test('PvE, a mission, how hard it is and Fight! start that mission', async ({ page }) => {
+  await noPixels(page);
+  await openGame(page);
+  await page.getByRole('button', { name: 'Melee' }).click();
+  await page.getByRole('button', { name: 'PvE' }).click();
+  await page.getByRole('button', { name: 'The Kraken' }).click();
+  await page.locator('#mission').getByRole('button', { name: 'Hard' }).click();
+  await page.locator('#btn-fight').click();
+  expect(await page.evaluate(() => { const g = window.kirbyMelee; return [g.state, g.melee.mission]; })).toEqual(['playing', { id: 'kraken', level: 'hard' }]);
 });

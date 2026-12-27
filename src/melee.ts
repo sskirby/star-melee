@@ -5,7 +5,7 @@
 //
 // The host tells everyone of the picker with 'view', which says whose seat is whose, and of each match with 'match'. A
 // player says what they picked with 'pick', and sends keys as a duel's guest does. Any of them can ask for
-// another mode ('ask-mode'). In a melee between two teams, whose ships the host draws, a player asks it for others, or for
+// another mode, or for other sides or another mission ('ask-mode'). In a melee of teams, whose ships the host draws, a player asks it for others, or for
 // the other side ('ask-fleet'). Only the host changes the arena, what teams may cost, and the computers' seats.
 //
 // A match waits for nobody. The computer flies for a player who is lost, looks elsewhere or falls too far behind (Lockstep.leave),
@@ -19,7 +19,8 @@ import { cleanName } from './player-name.ts';
 import { otherRelease, type Release } from './release.ts';
 import { sideSizes } from './fleets.ts';
 import { teamFits } from './teams.ts';
-import { MELEE_SEATS, type PlayerPick } from './match-flow.ts';
+import { MELEE_SEATS, MELEE_SIDES, type PlayerPick } from './match-flow.ts';
+import { checkMission } from './missions.ts';
 import { seatNames } from './seats.ts';
 import type { Channel, Lockstep } from './net.ts';
 import type { OnlineSession } from './online.ts';
@@ -254,7 +255,11 @@ export class MeleeRoom {
         return true;
       case 'ask-mode':
         if (pick && !this.playing && (msg.mode === 'duel' || msg.mode === 'team' || msg.mode === 'gauntlet')) session.game.setMode(msg.mode);
-        else if (pick && !this.playing && msg.mode === 'melee' && typeof msg.teams === 'boolean') session.game.setTwoTeams(msg.teams);
+        else if (pick && !this.playing && msg.mode === 'melee') {
+          const sides = MELEE_SIDES.find((s) => s === msg.sides);
+          if (sides) session.game.setSides(sides);
+          else if (checkMission(session.game.config.campaign, msg.mission)) session.game.setMission(msg.mission!);
+        }
         return true;
       case 'ask-fleet': if (pick && !this.playing) this.askedForFleet(i, msg); return true;
       // The arena is the host's, and a mode is asked for in a melee (above): they chose before they heard that this is a melee.
@@ -306,7 +311,7 @@ export class MeleeRoom {
   // ------------------------------------------------------------ a match
 
   /** Why no match can start yet, but for those who are not ready: there is nobody to fight. */
-  get tooFew(): boolean { return this.crowd.length < 2; }
+  get tooFew(): boolean { return this.crowd.length < this.session.game.leastSeats; }
 
   /** Whether everyone is ready for a match, with a team that they may have. (The computers always are.) */
   get allReady(): boolean {
@@ -320,7 +325,7 @@ export class MeleeRoom {
 
   /** A match begins with this lockstep: tell everyone. */
   begin(lock: Lockstep): void {
-    this.pilots = this.crowd.map(() => null);
+    this.pilots = lock.world.ships.map(() => null);
     this.flyers = this.seats.map((s) => s.ch);
     this.rng = makeRng(lock.seed); // (of its own: the world's is the same on every screen, where no computer flies)
     lock.autopilot = (p) => this.pilotOf(p, lock).update();
@@ -338,7 +343,7 @@ export class MeleeRoom {
   }
 
   private pilotOf(p: number, lock: Lockstep): AIPilot {
-    const { human, skill } = this.crowd[p];
+    const { human, skill } = this.crowd[p] ?? { human: false, skill: lock.world.seats[p].skill }; // (or an enemy of a mission)
     return this.pilots[p] ??= Object.assign(new AIPilot(lock.world, lock.world.ships[p], human ? 'normal' : skill), { rng: this.rng });
   }
 

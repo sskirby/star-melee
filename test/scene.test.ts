@@ -656,7 +656,7 @@ test('with player 1 on the orange team, which starts on the right, their number 
   const { k, sides } = await countdownForTwo();
   k.showMenu();
   k.setMode('melee');
-  k.setTwoTeams(true);
+  k.setSides('teams');
   k.addSeat('player 2');
   k.crowd.forEach((s, i) => { s.side = i ? 0 : 1; });
   for (const [width, height] of [[1400, 900], [3840, 1080], [500, 900]]) {

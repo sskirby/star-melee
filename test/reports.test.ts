@@ -70,7 +70,7 @@ test('a melee at one keyboard is counted too', async () => {
   game.startMatch({ seed: 1 });
   assert.deepEqual(counted, ['match/melee/vs-ai']);
   game.showMenu();
-  game.setTwoTeams(true);
+  game.setSides('teams');
   game.startMatch({ seed: 1 });
   assert.equal(counted.at(-1), 'match/melee-teams/vs-ai');
 });

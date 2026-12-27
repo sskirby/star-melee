@@ -1168,6 +1168,34 @@ The campaign: an ark ship explores a map of hexes turn by turn, takes places fro
 | `flagship.escorts.score` | [min, max] balance score of each. |
 | `flagship.escorts.skill` | How well computers fly them, and the flagship: "easy", "normal" or "hard". |
 | `flagship.escorts.hazards` | How many hazards the last battle has: "low", "normal" or "high". |
+| `missions` | The missions of a melee with PvE picked, where everyone is on one team. (They are no part of the campaign, but have its `flagship` and `wards`.) |
+| `missions[].id` | A name for the game to tell it by: every mission needs its own. |
+| `missions[].kind` | What it is about: "flagship" (take the flagship apart), "monster" (beat one huge ship), "protect" (keep rocks off a ship), "holdOut" (last for some time, while enemies keep coming) or "storm" (the same, in a meteor shower). |
+| `missions[].name` | What it is called on the menu. |
+| `missions[].text` | What to do in it, for the menu. |
+| `missions[].foe` | What its enemies are called, with a number after it. |
+| `missions[].score` | [min, max] balance score of each enemy, drawn from all ships. |
+| `missions[].monster` | The huge ship of a "monster" mission. |
+| `missions[].monster.ship` | Which ship it is: its id. |
+| `missions[].monster.size` | How many times as large and as heavy it is. |
+| `missions[].seconds` | How long to last, in seconds ("holdOut", "storm" and "protect"). |
+| `missions[].first` | When the first enemy comes, in seconds from the start. They are all there at once if left out. |
+| `missions[].every` | Seconds from one enemy to the next, if they come one by one. |
+| `missions[].storm` | How the shower of a "storm" gets worse. |
+| `missions[].storm.seconds` | It is at its worst after so many seconds. |
+| `missions[].storm.asteroids` | How many times the usual number of asteroids there are then. The `rocks` of a level multiply this. |
+| `missions[].storm.speed` | How many times as fast they fly then. |
+| `missions[].storm.boulders` | Some of them are huge. |
+| `missions[].storm.boulders.share` | The share of them that are (0 to 1). |
+| `missions[].storm.boulders.radius` | [min, max] radius of those. |
+| `missions[].levels` | How hard it is: easy, normal and hard, in that order. |
+| `missions[].levels[].skill` | How well computers fly the enemies: "easy", "normal" or "hard". |
+| `missions[].levels[].ships` | How many enemies there are in all, besides the flagship or a monster. |
+| `missions[].levels[].atOnce` | How many of them fight at the same time. When one is destroyed, the next comes in. |
+| `missions[].levels[].crew` | What the crew of the flagship or the monster is multiplied by. |
+| `missions[].levels[].rocks` | How many times as many rocks there are ("storm" and "protect"). |
+| `missions[].levels[].*.one` | With one player on the team. |
+| `missions[].levels[].*.more` | How much more for each other player. |
 | `places` | The kinds of places on the map. |
 | `places[].id` | A name for the game to tell it by: every kind needs its own. |
 | `places[].look` | How it looks on the map: "planet", "mine", "derelict", "wrecks", "station", "call", "patrol", "convoy", "gate", "shipyard", "listeningPost", "relay", "refugees", "nest", "market", "rival", "vault" or "lastArk". |
