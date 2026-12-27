@@ -40,7 +40,7 @@ export const teleport: AbilityRules<TeleportAbility> = {
 };
 
 /** Teleport, with the energy for it: in behind a distant enemy, or away from trouble? `other` is our other ability. */
-export function wantTeleport(pilot: AIPilot, ab: TeleportAbility, sit: Situation, other: Ability | undefined): boolean {
+function wantTeleport(pilot: AIPilot, ab: TeleportAbility, sit: Situation, other: Ability | undefined): boolean {
   const s = pilot.ship;
   const { enemy, distance, danger } = sit;
   if (ab.destination === 'behindEnemy') {

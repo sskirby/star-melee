@@ -105,7 +105,7 @@ function lightningFinds(pilot: AIPilot, enemy: Ship, beam: BeamAbility): boolean
  * and one that sweeps, or tracks and has found nobody yet, covers its arc to each side of it. One that aims itself picks its own target, which may
  * be a shot or a drone of ours, with us in the way. (One that charges first does neither, as in `useAbility`.)
  */
-export function beamBears(pilot: AIPilot, enemy: Ship, beam: BeamAbility | ChannelAbility, distance: number): boolean {
+function beamBears(pilot: AIPilot, enemy: Ship, beam: BeamAbility | ChannelAbility, distance: number): boolean {
   const { arena } = pilot.world, s = pilot.ship;
   const toUs = arena.bearing(enemy, s);
   const width = beam.width * Math.sqrt(enemy.charging?.ab === beam ? enemy.charging.mult ?? 1 : 1); // the whole battery makes it wider, as in `updateOngoing`
