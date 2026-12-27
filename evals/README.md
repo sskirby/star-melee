@@ -5,19 +5,19 @@ means. This measures how well it does, and how well Claude models do on the same
 the leaderboard uses a model.
 
 ```sh
-mise run evals                                      # the word list, a small and a large model
+mise run evals                                      # the word list, and a small, a middle and a large model
 mise exec -- node evals/run.ts --words              # the word list alone: free, and needs no key
-mise exec -- node evals/run.ts claude-sonnet-5-6    # another model
+mise exec -- node evals/run.ts claude-sonnet-5-6    # one model, or several
 ```
 
 The models need `ANTHROPIC_API_KEY`, or a sign-in with `ant auth login`
 ([the CLI](https://platform.claude.com/docs/en/cli-sdks-libraries/cli/quickstart)), and each run costs money. Each
 name is one request, as it would be on the leaderboard.
 
-On GitHub, start the job **Evals** (`.github/workflows/evals.yml`) from the Actions tab, on `main`. Do that after a change to
-the names, the prompt or the word list. It never starts by itself, because each run is paid for. It has no key: Claude knows
-it by the token GitHub gives it, as in `pilot-round.yml`. What it spends counts against the limit of its own workspace in
-the Claude Console. The report is on the job's page.
+On GitHub, start the job **Evals** (`.github/workflows/evals.yml`) from the Actions tab, on `main`, and name the models to
+ask, or leave that empty for all three. Do it after a change to the names, the prompt or the word list. It never starts by
+itself, because each run is paid for. It has no key: Claude knows it by the token GitHub gives it, as in `pilot-round.yml`.
+What it spends counts against the limit of its own workspace in the Claude Console. The report is on the job's page.
 
 ## What is counted
 
