@@ -60,7 +60,7 @@
     },
     "minefield": {
       "share": 0.3,
-      "count": 16,
+      "count": 10,
       "radius": 16,
       "hp": 1,
       "height": 330,

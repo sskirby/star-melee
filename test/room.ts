@@ -23,8 +23,8 @@ mock.timers.enable({ apis: ['setInterval', 'setTimeout'] }); // the sessions' pi
 const { setTimeout: mocked } = globalThis;
 globalThis.setTimeout = ((done: () => void, ms = 0) => mocked(done, ms)) as typeof setTimeout; // (Node's stand-in runs one without a time after all the others)
 // The host draws the same seed for every match: with a random one, a ship nobody steers would now and then hit
-// a rock while a test looks at its crew.
-mock.method(crypto, 'getRandomValues', (a: Uint32Array) => a.fill(1));
+// a rock while a test looks at its crew. This one is of a planet without mines or a platform, for the same reason.
+mock.method(crypto, 'getRandomValues', (a: Uint32Array) => a.fill(9));
 
 /** Time goes by for every browser, whichever room it is in. No frames are played. */
 export function wait(ms: number): void {

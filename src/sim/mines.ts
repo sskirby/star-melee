@@ -31,6 +31,7 @@ export function placeMines(world: World, { count, spec }: Minefield, rng: () => 
     move(world, m);
     if (world.ships.some((s) => world.arena.distance(m, s) < spec.trigger + s.r + START_CLEARANCE)) continue;
     if (world.asteroids.some((a) => world.arena.touching(m, a))) continue; // (it would go off at once)
+    if (world.platforms.some((p) => world.arena.touching(m, p))) continue; // (it would stay there, inside it)
     world.add(world.mines, m);
   }
 }
@@ -85,5 +86,6 @@ function blowUp(world: World, m: Mine): void {
     for (const s of world.ships) if (s.alive && near(s)) damage(world, s, harm, s.x, s.y);
     for (const d of world.drones) if (d.alive && near(d)) damage(world, d, harm, d.x, d.y);
   });
+  if (world.endTimer !== null) return; // (nor does it set off others once the fight is decided)
   for (const other of world.mines) if (other.alive && other.fuse <= 0 && near(other)) other.fuse = fuseSeconds;
 }

@@ -4,8 +4,8 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { withHazardLevel } from '../src/hazard-level.ts';
 import { World } from '../src/sim.ts';
-import { byId, config, oneBody } from './arena.ts';
-import type { GameConfig, MinefieldConfig } from '../src/types.ts';
+import { byId, calm, config, oneBody } from './arena.ts';
+import type { GameConfig, MinefieldConfig, Positive } from '../src/types.ts';
 
 const shipped = config.centralBody.minefield!;
 const pair = [byId('iron_swarm'), byId('chrome_raider')];
@@ -19,10 +19,21 @@ test('three planets in ten have a minefield', () => {
   assert.ok(share > 0.23 && share < 0.37, `${share}`);
 });
 
-test('a minefield has the mines that the config asks for, but where a ship starts or a rock is', () => {
-  const all = counts(withField(oneBody(config), { share: 1 }), 40);
-  assert.ok(all.every((n) => n <= shipped.count && n >= shipped.count / 2), all.join());
-  assert.ok(all.includes(shipped.count));
+test('a minefield has as many mines as the config says', () => {
+  assert.ok(counts(withField(calm, { share: 1, count: 5 }), 20).includes(5));
+});
+
+test('its mines are what the config says', () => {
+  const [m] = new World(withField(oneBody(config), { share: 1, damage: 7, trigger: 50 as Positive }), pair, { seed: 1 }).mines;
+  assert.deepEqual([m.spec.damage, m.spec.trigger], [7, 50]);
+});
+
+test('no mine is laid inside a defense platform', () => {
+  const game = withField(oneBody(config), { share: 1, count: 40 }), crowded = { ...game, centralBody: { ...game.centralBody, defensePlatforms: { ...game.centralBody.defensePlatforms!, perPlanet: 3 } } };
+  for (let seed = 0; seed < 20; seed++) {
+    const w = new World(crowded, pair, { seed });
+    assert.ok(!w.mines.some((m) => w.platforms.some((p) => w.arena.touching(m, p))), `${seed}`);
+  }
 });
 
 for (const type of ['star', 'blackHole']) {

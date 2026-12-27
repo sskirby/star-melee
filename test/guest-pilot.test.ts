@@ -2,7 +2,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { readFile } from 'node:fs/promises';
-import { byId, still } from './arena.ts';
+import { byId, config, oneBody, still } from './arena.ts';
 import { GuestPilot, STEPS_PER_DECISION } from '../src/guest-pilot.ts';
 import { matchInfo, pilotView } from '../src/pilot-view.ts';
 import { World } from '../src/sim.ts';
@@ -170,6 +170,16 @@ test('a pilot sees a power-up arrive, and when it can be taken', () => {
   const at = (presence?: number) => { world.powerUps = [{ id: 9, kind: 'powerUp', what: kinds[0], x: 0, y: 0, vx: 0, vy: 0, r: 9, t: 20, duration: 20, alive: true, presence }]; const [seen] = pilotView(world, 0).powerUps; return [seen.arriving, seen.left]; };
   assert.deepEqual([at(0), at(0.5), at()], [[arrivalSeconds, 20 + arrivalSeconds], [arrivalSeconds / 2, 20 + arrivalSeconds / 2], [0, 20]]);
 });
+
+for (const what of ['platforms', 'mines'] as const) {
+  test(`a pilot is told of a planet's ${what}, and sees each of them`, () => {
+    const rules = oneBody(config), { centralBody: body } = rules;
+    const world = new World({ ...rules, centralBody: { ...body, defensePlatforms: { ...body.defensePlatforms!, perPlanet: 1 }, minefield: { ...body.minefield!, share: 1 } } }, duelOf().ships.map((s) => s.cfg), { seed: 1 });
+    assert.ok(matchInfo(world, 0, { stepsPerDecision: 12, seconds: 180 })[what]);
+    assert.deepEqual(pilotView(world, 0)[what].map((o) => o.hp), world[what].map((o) => o.hp));
+    assert.ok(world[what].length);
+  });
+}
 
 test('the guide for pilots names every field they are given', async () => {
   const guide = await readFile(new URL('../pilots/PILOTS.md', import.meta.url), 'utf8');
