@@ -11,6 +11,7 @@ import { hexDistance, sameHex, type Hex } from './hex.ts';
 import { canHear, choose, cardOf, couldBe, giveFor, handsFull, hasFoes, hasSpot, lacksShip, lend, mayFight, mayGive, mayLend, oddityOf, questsHere, questsOf, questText, roundsOf, stepOf, takeReading, tellsMore, toLend, walkAway, withNames, type QuestState } from './quests.ts';
 import { isOfUse, marketOf, onTheTable, type Lot } from './market.ts';
 import { captainOf, duelOf, placesToTell, type RivalNews, shipTrade } from './rival.ts';
+import { factionCard, type FactionState, holdsHome, nextStep, ownerOf, type ShipPick, SIZES } from './factions.ts';
 import { trialOf } from './vault.ts';
 import { listed } from './util.ts';
 import { guardsOwner, surelyGuarded, type Campaign, type DominionNews, type FleetShip, type Mover, type Outcome, type Place, type Scanned } from './campaign.ts';
@@ -202,7 +203,33 @@ function oddFacts(c: Campaign): [string, string][] {
 /** What the player knows of a hex. If a battle is on there, its odd rule comes first. */
 export function hexInfo(c: Campaign, at: Hex, shipById: (id: string) => ShipConfig | undefined): HexInfo {
   const info = knownOf(c, at, shipById);
-  return { ...info, facts: [...(c.state.battle && sameHex(at, c.state.ark) ? oddFacts(c) : []), ...signalFacts(c, at), ...info.facts] };
+  return { ...info, facts: [...spaceFacts(c, at), ...(c.state.battle && sameHex(at, c.state.ark) ? oddFacts(c) : []), ...signalFacts(c, at), ...info.facts] };
+}
+
+/** Whose space a hex is in, once it is seen. */
+function spaceFacts(c: Campaign, at: Hex): [string, string][] {
+  const owner = c.isSeen(at) ? ownerOf(c, at) : undefined;
+  return owner ? [[sameHex(owner.home, at) ? 'Homeworld of' : 'Space of', inSentence(factionCard(c, owner.id).name)]] : [];
+}
+
+/** What the next ship of a faction takes, in a few words. */
+export function nextShipText(c: Campaign, f: FactionState): string {
+  const next = nextStep(c, f), size = SIZES[f.step];
+  if (!next) return 'They have shared all they will.';
+  const short = f.trust < next.trust, home = next.home && !holdsHome(c, f);
+  if (!short && !home) return 'They will share a ship with you now.';
+  return `They share a ${size} ship ${[short && `at ${next.trust} trust`, home && `once ${f.freed ? 'you hold their homeworld again' : 'their homeworld is free'}`].filter(Boolean).join(', ')}.`;
+}
+
+/** What there is to choose from a faction, and what comes of it. */
+export const pickText = ({ joins }: ShipPick): string => (joins ? 'The one you choose joins your fleet with a full crew, and you can build more like it.' : 'You can build the one you choose from now on.');
+
+/** A faction's name within a sentence: "the Brood". */
+export const inSentence = (name: string): string => name.replace(/^The /, 'the ');
+
+/** How to earn trust. */
+export function trustText({ rules: { factions: { trust: { battle, quest, home } } } }: Campaign): string {
+  return `Win battles in their space (+${battle}), finish calls for help heard there (+${quest}) and free their homeworld (+${home}).`;
 }
 
 function knownOf(c: Campaign, at: Hex, shipById: (id: string) => ShipConfig | undefined): HexInfo {
@@ -364,7 +391,7 @@ export function outcomeText(came: Outcome | DominionNews, shipById: (id: string)
       came.came && outcomeText(came.came, shipById, questsAll),
     ].filter(Boolean).join(' ');
   }
-  const { metal, crew, blueprints, lost, scanned = [], offer, joined = [], weakened, quests = [], swung, blocked, through, probe, met, chasers = [], saved, aces = [], gone = [], gotOut = [], boarded = [], fitted = [], plans = [], convoy, noShipFor, calmed, uncovered, slowed, probes, swapped, rival, told, trial, towedOff } = came;
+  const { metal, crew, blueprints, lost, scanned = [], offer, joined = [], weakened, quests = [], swung, blocked, through, probe, met, chasers = [], trust = [], toPick = [], saved, aces = [], gone = [], gotOut = [], boarded = [], fitted = [], plans = [], convoy, noShipFor, calmed, uncovered, slowed, probes, swapped, rival, told, trial, towedOff } = came;
   const names = (ids: string[]) => listed(ids.map((id) => shipById(id)?.name ?? id)), goods = goodsText({ metal, crew });
   return [
     through && (through === 'gate' ? 'The ark came out of the other gate.' : 'The ark came out of another black hole.'),
@@ -384,7 +411,7 @@ export function outcomeText(came: Outcome | DominionNews, shipById: (id: string)
     rival && rivalText(rival, names),
     trial && (trial === 'passed' ? 'You passed the trial.' : 'The vault has seen enough, and shuts for good.'),
     told && `${told.name} marked ${told.marked === 1 ? 'a place' : `${told.marked} places`} on your map${told.gone ? ', and flew on' : ''}.`,
-    joined.length > 0 && `The ${names(joined)} is yours.`,
+    joined.length > 0 && `The ${names(joined)} ${joined.length > 1 ? 'are' : 'is'} yours.`,
     weakened && `Those who guard ${weakened} are short of crew now.`,
     convoy && (convoy.stopped ? `You stopped ${convoy.stopped >= convoy.of ? 'every transport' : `${convoy.stopped} of ${convoy.of} transports`}.` : 'Every transport got away.'),
     goods && `You got ${goods}.`,
@@ -398,6 +425,8 @@ export function outcomeText(came: Outcome | DominionNews, shipById: (id: string)
     ...fitted.map((one) => `The ark has a part that nobody builds any more. ${one.name}: ${one.description}.`),
     ...plans.map((one) => `You can now build this into the ark. ${one.name}: ${one.description}.`),
     offer && 'There is an improvement to choose for one of your blueprints.',
+    ...trust.map(({ name, by, now }) => `${name}: ${by > 0 ? '+' : '−'}${Math.abs(by)} trust, ${now} now.`),
+    ...toPick.map((name) => `${name} will share a ship with you: choose which.`),
     lost.length > 0 && `You lost the ${names(lost)}.`,
     gone.length > 0 && `${listed(gone)} won\'t come home.`,
     saved && `The sick bay saved ${saved} of the crew.`,

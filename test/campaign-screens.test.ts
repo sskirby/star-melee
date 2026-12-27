@@ -1627,3 +1627,31 @@ test('the fleet shows who waits for a ship, and how far each is from the next pe
   p.game.render();
   assert.match(p.text('map-panel'), /If the ship is lost, it may get home in its pod\./);
 });
+
+test('a faction\'s ship is chosen in the map\'s panel, which tells who trusts the ark, also to a screen reader', async () => {
+  const { p, c } = await campaign(), { factionCard, factionsOf, shipPick } = await import('../src/factions.ts');
+  p.game.render();
+  const [f] = factionsOf(c), { name } = factionCard(c, f.id);
+  c.uncover(f.home);
+  Object.assign(f, { trust: 7, step: 0 });
+  p.game.render();
+  assert.match(p.text('trust'), new RegExp(`Who trusts you.*${name}.*○○○ ?Trust 7.*They will share a ship with you now\\.`));
+  assert.match(p.text('map-pick'), /^Choose a ship from the /);
+  p.game.campaign.showList('pick');
+  assert.equal(p.game.campaign.list, 'pick');
+  assert.match(p.text('map-panel'), new RegExp(`^${name}.*The one you choose joins your fleet`));
+  p.press('Escape');
+  assert.deepEqual([p.game.campaign.list, f.step], [null, 0], 'it can wait');
+  p.game.campaign.showList('pick');
+  const first = shipPick(c)!.ships[0], n = c.state.fleet.length;
+  p.game.campaign.pickShip('no_such_ship');
+  assert.equal(f.step, 0);
+  p.game.campaign.pickShip(first.id);
+  assert.deepEqual([c.state.fleet.length, c.state.fleet.at(-1)!.id, p.game.campaign.list], [n + 1, first.id, 'pick'], 'and on to the next one');
+  const second = shipPick(c)!.ships[0];
+  p.game.campaign.pickShip(second.id);
+  assert.deepEqual([c.state.fleet.length, p.game.campaign.list], [n + 1, null]);
+  assert.match(p.text('map-news'), new RegExp(`You can now build the ${second.name}\\.`));
+  assert.match(p.text('trust'), /They share a great ship once their homeworld is free\./);
+  assert.ok(JSON.parse(localStorage.getItem(KEPT)!).factions[0].step === 2, 'kept');
+});

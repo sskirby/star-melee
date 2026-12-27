@@ -958,6 +958,17 @@ test('migration 44: tweaked places of the campaign get the relay stations, which
   assert.deepEqual(migrated([{ ...relay, count: 1 }, ...before]).places, [{ ...relay, count: 1 }, ...before]);
 });
 
+test('migration 45: the colonies in tweaked places of the campaign are homeworlds, and there are three, unless the player has set another number', async () => {
+  const file = 'config/campaign.json', { places } = (await loadConfig(fsRead)).campaign, colony = places.find((p) => p.id === 'colony')!, { homeworld: _, ...plain } = colony;
+  const migrated = (list: object[]) => migrateTweaks({ [file]: { places: list as Json[] } }, 44).files[file] as unknown as { places: typeof places };
+  const before = { ...plain, count: 2, description: colony.description.replace('A world', 'A colony') };
+  assert.notEqual(before.description, colony.description);
+  assert.deepEqual(migrated(places.map((p) => (p === colony ? before : p))).places, places);
+  const own = { ...before, count: 5, description: 'Mine.' };
+  assert.deepEqual(migrated([own]).places, [{ ...own, homeworld: true }]);
+  assert.deepEqual(migrated([{ ...colony, homeworld: false }]).places, [{ ...colony, homeworld: false }]);
+});
+
 test('keys saved as a tweak become the player\'s own, as they were, but not from someone else\'s file', () => {
   const one = { thrust: 'KeyW', down: 'KeyS', left: 'KeyA', right: 'KeyD', primary: 'KeyF', secondary: 'KeyG' };
   const two = { thrust: 'ArrowUp', down: 'ArrowDown', left: 'ArrowLeft', right: 'ArrowRight', primary: 'Period', secondary: 'Slash' };

@@ -320,6 +320,38 @@
     ]
   },
   "dominion": ["iron_swarm", "chrome_raider", "dominion_wedge", "tomb_scythe", "zealot_lantern", "veiled_crescent", "talon_interceptor", "basilica_dreadnought"],
+  "factions": {
+    "reach": 3, "apart": 5,
+    "steps": { "small": 1, "middle": 4, "great": 7 },
+    "trust": { "battle": 1, "quest": 2, "home": 3, "homeLost": 1 },
+    "list": [
+      {
+        "id": "alliance", "name": "The Old Alliance", "color": "#6fb4ff", "homes": ["Concordia", "Port Meridian", "High Anchorage"],
+        "description": "They kept the peace here, before the Dominion came. Their shipyards still do honest work.",
+        "ships": { "small": ["starwing_brawler", "torch_corvette", "formic_breaker"], "middle": ["concord_explorer", "singularity_frigate"], "great": ["bastion_carrier", "dawnstar_battleship"] }
+      },
+      {
+        "id": "captains", "name": "The Free Captains", "color": "#ff9d45", "homes": ["Rustport", "Last Tankard", "Tollgate"],
+        "description": "Traders, raiders and scrappers. They bow to nobody, and least of all to a toll gate that isn't theirs.",
+        "ships": { "small": ["variable_kestrel", "kharr_raptor"], "middle": ["ravager_hulk", "scrap_krusha", "red_marlin"], "great": ["stasis_warden"] }
+      },
+      {
+        "id": "courts", "name": "The Elder Courts", "color": "#b98cff", "homes": ["Vael Tirion", "The Ninth Court", "Ysmere"],
+        "description": "They were old when the stars here were young, and have not hurried since.",
+        "ships": { "small": ["fold_navigator", "ragnarok_ark"], "middle": ["psion_arbiter", "shard_lattice"], "great": ["wraithsong_corsair"] }
+      },
+      {
+        "id": "brood", "name": "The Brood", "color": "#58d68a", "homes": ["The Warm Dark", "First Nest", "Mother's Hollow"],
+        "description": "Their ships are grown, not built, and some of them are fond of their pilots.",
+        "ships": { "small": ["mire_leech"], "middle": ["umbral_weaver", "hex_bloom"], "great": ["hive_kraken"] }
+      },
+      {
+        "id": "unlikely", "name": "The Unlikely", "color": "#ff8fc7", "homes": ["Probably", "Elsewhere", "The Other Side of Tuesday"],
+        "description": "By any fair reckoning, none of them should exist. They try not to dwell on it.",
+        "ships": { "small": ["nova_ascendant"], "middle": ["grid_lightjet", "paradox_box"], "great": ["polite_disagreement", "golden_improbability", "teardrop_probe"] }
+      }
+    ]
+  },
   "flagship": {
     "name": "Dominion flagship",
     "ship": "dominion_wedge",
@@ -387,9 +419,9 @@
       "eachTurn": { "metal": 2, "crew": 3 }, "alarm": 2, "lastBattle": { "rebels": { "score": [14, 22], "skill": "normal", "crew": 0.5 } }
     },
     {
-      "id": "colony", "look": "planet", "names": ["Verdance", "New Halcyon", "Rime", "Thalassa"], "count": 2, "where": [0.2, 0.7],
+      "id": "colony", "look": "planet", "names": ["Verdance", "New Halcyon", "Rime", "Thalassa"], "homeworld": true, "count": 3, "where": [0.2, 0.7],
       "fromAfar": "A world that the Dominion holds. What its people could do for you, you will learn there.",
-      "description": "A colony that the Dominion holds down. Its people will join your crews.",
+      "description": "A world that the Dominion holds down. Its people will join your crews.",
       "options": [{ "name": "Free the planet", "guards": { "ships": [1, 2], "score": [14, 22], "skill": "easy", "hazards": "low", "mines": 16 }, "gives": { "crew": 20 }, "holds": true }],
       "eachTurn": { "metal": 2, "crew": 4 }, "alarm": 2
     },

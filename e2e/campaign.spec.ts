@@ -406,8 +406,8 @@ test('by keyboard on the map, a button that goes leaves the focus somewhere usef
   const change = (what: (g: Window['kirbyMelee']) => void) => page.evaluate(`(${what})(window.kirbyMelee); window.kirbyMelee.render()`);
   const at = (id: string) => page.locator(`#${id}`), focused = () => page.evaluate(() => document.activeElement!.id || document.activeElement!.tagName);
   // Each list takes the focus as it opens, and gives it back to the button that opened it: by its own button or by Esc.
-  await change((g) => { const c = g.campaign.run!; c.state.offers = [['engine', 'gyros', 'mass']]; Object.assign(c.state.fleet[0], { name: 'Old Grudge', perks: ['gyros', 'engine', 'bunks'] }); });
-  for (const [opener, done] of [['map-build', 'map-build-done'], ['map-ark', 'map-ark-done'], ['map-ace', 'map-ace-later'], ['map-improve', 'map-improve-later']]) {
+  await change((g) => { const c = g.campaign.run!; c.state.offers = [['engine', 'gyros', 'mass']]; Object.assign(c.state.fleet[0], { name: 'Old Grudge', perks: ['gyros', 'engine', 'bunks'] }); Object.assign(c.state.factions![0], { trust: 4, step: 1 }); });
+  for (const [opener, done] of [['map-build', 'map-build-done'], ['map-ark', 'map-ark-done'], ['map-ace', 'map-ace-later'], ['map-pick', 'map-pick-later'], ['map-improve', 'map-improve-later']]) {
     await at(opener).press('Enter');
     await expect(at(done)).toBeFocused();
     await page.keyboard.press('Enter');
@@ -418,6 +418,12 @@ test('by keyboard on the map, a button that goes leaves the focus somewhere usef
     await tick(page);
     await expect(at(opener)).toBeFocused();
   }
+  // So does choosing a ship from a faction, to "Build ships" as there is no other to choose. (A click as the list comes up isn't for what is in it.)
+  await at('map-pick').press('Enter');
+  await page.waitForTimeout(450);
+  await page.locator('[id^="pick-"]').first().press('Enter');
+  await expect(at('map-build')).toBeFocused();
+  await expect(at('map-news')).toHaveText(/You can now build the /);
   // Picking an improvement goes back too, and to "Build ships" with nothing left to choose. A step on the way stays in the list.
   await change((g) => { g.campaign.run!.state.offers = [['engine', 'gyros', 'mass'], ['engine', 'gyros', 'mass']]; });
   await at('map-improve').press('Enter');

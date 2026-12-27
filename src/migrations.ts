@@ -509,6 +509,11 @@ export const MIGRATIONS: Migration[] = [
     run: (m) => m.transform('config/campaign.json', 'places', (places) => (!Array.isArray(places) || places.some((p) => isObj(p) && p.id === RELAY.id) ? places
       : [...places.map((p) => (isObj(p) && (p.id === 'derelict' || p.id === 'wrecks') && p.count === 2 ? { ...p, count: 1 } : p)), RELAY])), // (there is no room for more places)
   },
+  {
+    note: 'the campaign\'s colonies are the homeworlds of factions, and there are three',
+    run: (m) => m.transform('config/campaign.json', 'places', (places) => (!Array.isArray(places) ? places
+      : places.map((p) => (isObj(p) && p.id === 'colony' && p.homeworld === undefined ? { ...p, homeworld: true, ...(p.count === 2 ? { count: 3 } : {}), ...(p.description === COLONY ? { description: COLONY.replace('colony', 'world') } : {}) } : p)))),
+  },
 ];
 
 export const CONFIG_VERSION = 1 + MIGRATIONS.length;
@@ -900,6 +905,9 @@ const COLD_START: Json = {
   gives: { metal: 60 },
   failed: 'The ship never got to jump.',
 };
+
+/** For migration 45: what the player read about a colony. */
+const COLONY = 'A colony that the Dominion holds down. Its people will join your crews.';
 
 /** For migration 44: relay stations, as they came. */
 const RELAY: { [key: string]: Json } = {

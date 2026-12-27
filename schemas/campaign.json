@@ -434,6 +434,84 @@
     "$ref": "#/definitions/ShipId"
    }
   },
+  "factions": {
+   "type": "object",
+   "properties": {
+    "reach": {
+     "$ref": "#/definitions/Count"
+    },
+    "apart": {
+     "$ref": "#/definitions/Count"
+    },
+    "steps": {
+     "type": "object",
+     "properties": {
+      "small": {
+       "$ref": "#/definitions/Positive"
+      },
+      "middle": {
+       "$ref": "#/definitions/Positive"
+      },
+      "great": {
+       "$ref": "#/definitions/Positive"
+      }
+     },
+     "required": [
+      "small",
+      "middle",
+      "great"
+     ],
+     "additionalProperties": false,
+     "patternProperties": {
+      "^_": {}
+     }
+    },
+    "trust": {
+     "type": "object",
+     "properties": {
+      "battle": {
+       "$ref": "#/definitions/Count"
+      },
+      "quest": {
+       "$ref": "#/definitions/Count"
+      },
+      "home": {
+       "$ref": "#/definitions/Count"
+      },
+      "homeLost": {
+       "$ref": "#/definitions/Count"
+      }
+     },
+     "required": [
+      "battle",
+      "quest",
+      "home",
+      "homeLost"
+     ],
+     "additionalProperties": false,
+     "patternProperties": {
+      "^_": {}
+     }
+    },
+    "list": {
+     "type": "array",
+     "items": {
+      "$ref": "#/definitions/CampaignFaction"
+     }
+    }
+   },
+   "required": [
+    "reach",
+    "apart",
+    "steps",
+    "trust",
+    "list"
+   ],
+   "additionalProperties": false,
+   "patternProperties": {
+    "^_": {}
+   }
+  },
   "flagship": {
    "type": "object",
    "properties": {
@@ -505,6 +583,7 @@
   "aces",
   "quests",
   "dominion",
+  "factions",
   "flagship",
   "places"
  ],
@@ -1957,6 +2036,76 @@
     "^_": {}
    }
   },
+  "CampaignFaction": {
+   "type": "object",
+   "properties": {
+    "id": {
+     "type": "string",
+     "pattern": "^[A-Za-z0-9_-]{1,64}$"
+    },
+    "name": {
+     "type": "string"
+    },
+    "description": {
+     "type": "string"
+    },
+    "color": {
+     "$ref": "#/definitions/Color"
+    },
+    "homes": {
+     "type": "array",
+     "items": {
+      "type": "string"
+     },
+     "minItems": 1
+    },
+    "ships": {
+     "type": "object",
+     "properties": {
+      "small": {
+       "type": "array",
+       "items": {
+        "$ref": "#/definitions/ShipId"
+       }
+      },
+      "middle": {
+       "type": "array",
+       "items": {
+        "$ref": "#/definitions/ShipId"
+       }
+      },
+      "great": {
+       "type": "array",
+       "items": {
+        "$ref": "#/definitions/ShipId"
+       }
+      }
+     },
+     "required": [
+      "small",
+      "middle",
+      "great"
+     ],
+     "additionalProperties": false,
+     "patternProperties": {
+      "^_": {}
+     }
+    }
+   },
+   "required": [
+    "id",
+    "name",
+    "description",
+    "color",
+    "homes",
+    "ships"
+   ],
+   "additionalProperties": false,
+   "description": "Those who hold a part of the campaign's galaxy, and what they fly (src/factions.ts).",
+   "patternProperties": {
+    "^_": {}
+   }
+  },
   "FlagshipFit": {
    "type": "object",
    "properties": {
@@ -2372,6 +2521,10 @@
     },
     "hears": {
      "type": "boolean"
+    },
+    "homeworld": {
+     "type": "boolean",
+     "description": "A faction's (factions.list)."
     }
    },
    "required": [

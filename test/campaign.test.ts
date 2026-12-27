@@ -289,7 +289,7 @@ test('a convoy that got away uncovers nothing and slows nobody', () => {
 
 test('a crowded map is drawn again often, but a large one less, or it would keep the player waiting', () => {
   const { map: { width, height } } = shipped, count = Campaign.start(shipped, ships, 1).state.places.length;
-  assert.deepEqual([redrawsOf(width * height, count), redrawsOf(31 * 21, 140), redrawsOf(35, 0)], [76, 5, 80]);
+  assert.deepEqual([redrawsOf(width * height, count), redrawsOf(31 * 21, 140), redrawsOf(35, 0)], [74, 5, 80]);
 });
 
 test('guards can be of other ships than the Dominion\'s, and stronger than they are', () => {

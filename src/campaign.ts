@@ -21,6 +21,7 @@ import { lookOf, type WardPlan } from './sim/ward.ts';
 import type { HoldOut } from './sim/hold-out.ts';
 import { clamp, makeRng, shuffled, type Rng } from './util.ts';
 import { advance, arrive, both, type Call, callFits, cardOf, drawQuest, fail, guardsNow, handsFull, hasFoes, hasOdd, mayFight, nextRound, nextTurn, nothing, oddityOf, type QuestNews, questsFit, questsHere, questsOf, type QuestState, roundsOf, sendChasers, stepOf, stillCalled, takeOn } from './quests.ts';
+import { factionsFit, type FactionState, freed, isHome, localShips, lostHome, settleFactions, type TrustNews, wonAt } from './factions.ts';
 import { openStalls, stallsFit, type Stalls } from './market.ts';
 import { isTrial, settleTrial } from './vault.ts';
 import { captainsShip, duelOf, placesToTell, type RivalNews, settleDuel } from './rival.ts';
@@ -136,6 +137,8 @@ export interface CampaignState {
   /** The quests the player has taken on, and all (ids) that have been so far. */
   quests?: QuestState[];
   called?: string[];
+  /** Whose space the galaxy is. None in a campaign from before there were factions. */
+  factions?: FactionState[];
   /** Ships (ids) of the fleet that were destroyed, the last one last. */
   wrecked?: string[];
   /** The hexes that are uncovered, as places in a list of all, row by row. */
@@ -207,6 +210,9 @@ export interface Outcome {
   offer?: boolean;
   /** Ships (ids) that are in the fleet from now on. */
   joined?: string[];
+  /** Factions whose trust has changed, and the names of those who let the player choose a ship. */
+  trust?: TrustNews[];
+  toPick?: string[];
   /** The transports of a convoy: how many were stopped, of how many. */
   convoy?: { stopped: number; of: number };
   /** Ace pilots who found no ship of the fleet without one. */
@@ -341,14 +347,15 @@ export class Campaign {
     const crowded = (all: Place[]) => all.some((p, i) => [ark, flagship, ...all.slice(0, i)].some((o) => hexDistance(p, o) < rules.map.spacing));
     let places = drawPlaces(rules, ships, ark, flagship, rng);
     const redraws = redrawsOf(width * height, places.length);
-    for (let again = 0; again < redraws && crowded(places); again++) places = drawPlaces(rules, ships, ark, flagship, rng);
+    for (let again = 0; again < redraws && crowded(places); again++) places = drawPlaces(rules, ships, ark, flagship, rng, again >= redraws / 4);
+    const factions = settleFactions(rules, places, seed);
     const campaign = new Campaign(rules, ships, {
       version: 1, seed: seed >>> 0, width, turn: 1, metal: rules.start.metal, crew: rules.start.crew, alarm: 0,
       ark, from: ark, moved: 0, acted: false, grows: true,
       fleet: fleet.map(({ id, crew }) => ({ id, crew })), blueprints: [...new Set(fleet.map((s) => s.id))],
       seen: [], noticed: [], places, flagship,
       escorts: drawGuards(rules.flagship.escorts, rng(), rules, ships, rng), battle: null, battles: 0, over: null,
-      terrain: drawTerrain(rules, places, ark, flagship, seed),
+      terrain: drawTerrain(rules, places, ark, flagship, seed), ...(factions.length ? { factions } : {}),
     }, upgrades);
     campaign.look();
     campaign.aim();
@@ -749,8 +756,9 @@ export class Campaign {
     this.alert(-calmed);
     const came = { ...given, ...(calmed ? { calmed } : {}), ...(around ? { uncovered: true } : {}), ...(told.length ? { told: { name: place.name, marked: told.length, gone: !holds } } : {}), ...(slow && slow.moves < this.ark.moves ? { slowed: { ...slow } } : {}), ...(transports ? { convoy: { stopped: stopped ?? transports, of: transports } } : {}) };
     if (kind.alarm) this.spot();
-    if (holds && !nothingStopped) place.held = true; else this.remove(place);
-    return came;
+    if (!holds || nothingStopped) { this.remove(place); return came; }
+    place.held = true;
+    return both(came, freed(this, place))!;
   }
 
   /** Bring this to the ark. Blueprints are of these ships first, and there are `more` than it says. */
@@ -787,11 +795,11 @@ export class Campaign {
     state.noticed = state.noticed.filter((i) => i !== gone).map((i) => (i > gone ? i - 1 : i));
   }
 
-  /** Blueprints that are new to the ark: of these ships first, then of any. */
+  /** Blueprints that are new to the ark: of these ships first, then of those of whoever's space it is in, then of any. */
   private learn(count: number, beaten: string[]): string[] {
     const { blueprints } = this.state, rng = this.rngFor(BLUEPRINT_SEED);
     const fresh = (ids: string[]) => shuffled([...new Set(ids)].filter((id) => !blueprints.includes(id)), rng);
-    return [...new Set([...fresh(beaten), ...fresh(this.ships.map((s) => s.id))])].slice(0, count);
+    return [...new Set([...fresh(beaten), ...fresh(localShips(this, this.state.ark)), ...fresh(this.ships.map((s) => s.id))])].slice(0, count);
   }
 
   /** The ark has the blueprint of this ship (id) from now on. */
@@ -1021,7 +1029,8 @@ export class Campaign {
       state.moved += this.movesUnused;
       state.acted = false;
     }
-    return both({ metal: 0, crew: rescued, blueprints: learnt, lost, ...home, ...this.scanned(beaten) }, both(gained, retreat))!;
+    const trust = place.held && isHome(this, place) ? null : wonAt(this, place); // (that has counted)
+    return both({ metal: 0, crew: rescued, blueprints: learnt, lost, ...home, ...this.scanned(beaten) }, both(both(gained, trust), retreat))!;
   }
 
   /**
@@ -1376,7 +1385,7 @@ export class Campaign {
         if ((meets || hunts) && p.after) { came = both(came, this.loseTo(p)); break; } // (nobody is there to stop them)
         if (!next) break;
         const there = this.placeAt(next);
-        if (p.raid && there?.held && sameHex(next, p.goal!)) { this.retake(there, p); news.taken.push(there.name); break; }
+        if (p.raid && there?.held && sameHex(next, p.goal!)) { this.retake(there, p); came = both(came, lostHome(this, there)); news.taken.push(there.name); break; }
         if (this.isTaken(next)) break; // (the ark was there when it was seen)
         Object.assign(p, { row: next.row, col: next.col });
         if (p.after) this.uncover(p);
@@ -1554,8 +1563,8 @@ function guardsFor({ options }: CampaignPlace, near: number, rules: CampaignConf
   return all;
 }
 
-/** Put the config's places on the map. */
-function drawPlaces(rules: CampaignConfig, ships: readonly ShipConfig[], ark: Hex, flagship: Hex, rng: Rng): Place[] {
+/** Put the config's places on the map. `packed`: each where it leaves the most room for those to come. */
+function drawPlaces(rules: CampaignConfig, ships: readonly ShipConfig[], ark: Hex, flagship: Hex, rng: Rng, packed = false): Place[] {
   const { spacing } = rules.map, places: Place[] = [];
   /** Every hex, with how far along the way it is and how far from the nearest thing on the map: kept up to date, as working it out anew for each place is slow. */
   const hexes = hexesOf(rules.map).map((h) => {
@@ -1565,15 +1574,18 @@ function drawPlaces(rules: CampaignConfig, ships: readonly ShipConfig[], ark: He
   // (Of those that weaken the flagship too, which ones there are differs.)
   const worlds = shuffled(rules.places.filter((k) => weakensFlagship(k) && !k.rare), rng).slice(0, rules.map.worlds);
   const common = rules.places.filter((k) => !k.rare && (!weakensFlagship(k) || worlds.includes(k))), some = () => shuffled(rules.places.filter((k) => k.rare), rng).slice(0, rules.map.rare);
-  // (The rare ones come last: where there is little room left, the others have found theirs.)
-  for (const kinds of [() => common, some]) for (const kind of kinds()) {
+  // (Homeworlds come first, as they need the most room: each has space of its own around it. The rare ones come last: where there is little room left, the others have found theirs.)
+  const isHomeworld = (k: CampaignPlace) => !!k.homeworld && rules.factions.list.length > 0, homes: Hex[] = [];
+  for (const kinds of [() => common.filter(isHomeworld), () => common.filter((k) => !isHomeworld(k)), some]) for (const kind of kinds()) {
     const names = shuffled(kind.names, rng);
     for (let i = 0; i < kind.count; i++) {
       const open = shuffled(hexes.filter((h) => h.room > 0), rng);
       const inRange = open.filter((h) => h.along >= kind.where[0] && h.along <= kind.where[1]);
       // With no room as far apart as they should be, or at the right distance, anywhere will do. A full map gets no more.
-      const at = inRange.find((h) => h.room >= spacing) ?? inRange[0] ?? open[0];
+      const roomy = inRange.filter((h) => h.room >= spacing), away = isHomeworld(kind) ? roomy.filter((h) => homes.every((o) => hexDistance(h, o) >= rules.factions.apart)) : [];
+      const at = away[0] ?? (packed ? leastTaken(roomy, open.filter((h) => h.room >= spacing), spacing) : roomy[0]) ?? inRange[0] ?? open[0];
       if (!at) return places;
+      if (isHomeworld(kind)) homes.push(at);
       places.push({
         row: at.row, col: at.col, kind: kind.id, name: names[i % names.length], held: false,
         guards: guardsFor(kind, at.along, rules, ships, rng),
@@ -1582,6 +1594,12 @@ function drawPlaces(rules: CampaignConfig, ships: readonly ShipConfig[], ark: He
     }
   }
   return places;
+}
+
+/** The hex that leaves the most of those with room free for others. */
+function leastTaken<T extends Hex>(from: readonly T[], roomy: readonly Hex[], spacing: number): T | undefined {
+  const taken = new Map(from.map((h) => [h, roomy.filter((o) => hexDistance(h, o) < spacing).length]));
+  return from.reduce<T | undefined>((best, h) => (best && taken.get(best)! <= taken.get(h)! ? best : h), undefined);
 }
 
 /** How many ships of a side came into a battle: one that is lost only brings in the next after a while. */
@@ -1667,7 +1685,7 @@ function fits(s: CampaignState, rules: CampaignConfig, ships: readonly ShipConfi
       && (p.quest === undefined || (callFits(p.quest, rules.quests.list, { count, amount, onMap, shipIds }) && kind(p)!.options.some((o) => o.quest))) && (p.market === undefined || stallsFit(p.market, { count, amount, shipIds, partIds })) && (p.weak === undefined || (p.weak > 0 && p.weak <= 1))
       && p.guards.every((g, i) => !g.length || !!kind(p)!.options[i].guards))
     && [s.trail, s.spotted, s.home, s.hunt?.goal].every((h) => !h || onMap(h)) && (s.hunt === undefined || !!s.hunt.goal) && [null, 'won', 'lost'].includes(s.over)
-    && questsFit(quests, rules.quests.list, { count, amount, onMap, shipIds }) && (s.called ?? []).every((id) => typeof id === 'string') /* (the card of one may be gone since) */ && shipIds(s.wrecked ?? [])
+    && questsFit(quests, rules.quests.list, { count, amount, onMap, shipIds }) && (s.called ?? []).every((id) => typeof id === 'string') /* (the card of one may be gone since) */ && shipIds(s.wrecked ?? []) && factionsFit(s.factions ?? [], rules, { count, onMap })
     && terrainFits(s.terrain ?? [], rules.terrain) && (s.charted ?? []).every(count) && (s.swung === undefined || count(s.swung)) && (!s.slowed || (count(s.slowed.moves) && count(s.slowed.until))) && (s.probes === undefined || (count(s.probes.left) && count(s.probes.next) && count(s.probes.extra ?? 0) && (s.probes.extra ?? 0) <= s.probes.left))
     && (s.battle === null || fought(s.battle));
 }
