@@ -53,10 +53,9 @@ const page: Page = {
 };
 
 /** Have every click on the page go by the rule, before anything on it hears of the click. `off`: not now (browser tests click faster than anyone could). */
-export function guardClicks(off: () => boolean): void {
-  const counts = clickRule(page);
+export function guardClicks(off: () => boolean, target: Pick<Window, 'addEventListener'> = window, counts = clickRule(page)): void {
   let dropped = false;
   const drop = (e: Event) => { e.stopImmediatePropagation(); e.preventDefault(); /* (or a link still opens) */ };
-  window.addEventListener('click', (e) => { dropped = !off() && !counts(clickOf(e)); if (dropped) drop(e); }, true);
-  window.addEventListener('dblclick', (e) => { if (dropped) drop(e); }, true);
+  target.addEventListener('click', (e) => { dropped = !off() && !counts(clickOf(e)); if (dropped) drop(e); }, true);
+  target.addEventListener('dblclick', (e) => { if (dropped) drop(e); }, true);
 }

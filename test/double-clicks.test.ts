@@ -2,7 +2,7 @@
 // e2e/double-clicks.spec.ts.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { clickRule, type Click, type Target } from '../src/double-clicks.ts';
+import { clickRule, guardClicks, type Click, type Target } from '../src/double-clicks.ts';
 
 const CONTINUE = { thing: 'Continue', use: '' }, MAP = { thing: 'the map', use: '' }, BESIDE = 10;
 
@@ -80,4 +80,23 @@ test('nor for what has slid under it from beside, where the first was', () => {
 test('a quick click on the next button counts, if both were there all along', () => {
   const { click } = clicked(CONTINUE, MAP);
   assert.ok(click({ at: 1200, x: BESIDE }));
+});
+
+/** What gets through to the page of an event of this type, after a click that did not count. */
+function afterDropped(type: 'click' | 'dblclick') {
+  const page = new EventTarget() as Window, event = new Event(type, { cancelable: true });
+  let heard = false;
+  guardClicks(() => false, page, () => false);
+  if (type === 'dblclick') page.dispatchEvent(new Event('click'));
+  page.addEventListener(type, () => { heard = true; });
+  page.dispatchEvent(event);
+  return { heard, followed: !event.defaultPrevented };
+}
+
+test('nothing on the page hears of a click that does not count, and no link is followed', () => {
+  assert.deepEqual(afterDropped('click'), { heard: false, followed: false });
+});
+
+test('nor of the double click that the browser makes of it', () => {
+  assert.equal(afterDropped('dblclick').heard, false);
 });

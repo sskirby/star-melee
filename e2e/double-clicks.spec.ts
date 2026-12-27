@@ -12,11 +12,6 @@ const setOff = (page: Page, ark: { row: number; col: number }) => page.evaluate(
   g.campaign.onMap(({ state, rules }) => { Object.assign(state, { terrain: [], places: [], noticed: [], ark, from: ark, seen: Array.from({ length: rules.map.width * rules.map.height }, (_, i) => i) }); });
 }, ark);
 const map = async (page: Page) => ({ box: (await page.locator('#map').boundingBox())!, rules: await page.evaluate(() => window.kirbyMelee.campaign.run!.rules.map) });
-/** The events' times go on by this alone, so that a slow machine changes nothing. */
-const later = (page: Page, ms: number) => page.evaluate((ms) => {
-  const at = new Event('now').timeStamp + ms;
-  Object.defineProperty(Event.prototype, 'timeStamp', { configurable: true, get: () => at });
-}, ms);
 
 // (Steps of one test, as opening the page takes about a second.)
 test('the second click of a double one is only for what was there at the first', async ({ page }) => {
@@ -35,7 +30,6 @@ test('the second click of a double one is only for what was there at the first',
     await page.evaluate(() => { const { state, ark } = window.kirbyMelee.campaign.run!; state.moved = ark.moves - 1; }); // (so that a press of "End turn" is enough after it)
     const turn = () => page.evaluate(() => window.kirbyMelee.campaign.run!.state.turn), now = await turn();
     await page.evaluate(() => window.kirbyMelee.campaign.pointAt({ row: 4, col: 8 }));
-    await later(page, 1000);
     await page.locator('#map-move').dblclick();
     expect(await page.evaluate(() => window.kirbyMelee.campaign.run!.state.ark)).toMatchObject({ row: 4, col: 8 });
     expect(await turn()).toBe(now);
