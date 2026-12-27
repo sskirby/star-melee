@@ -123,12 +123,17 @@ export async function take(query: Query, now: number, random = Math.random): Pro
 
 /**
  * The names that Claude is to judge now, each once: those of runs on the list, a new one that their player chose first, and
- * those of the runs with these ids, which are about to get on it.
+ * those of the runs that are about to get on it, by these verdicts. (Those come first. The names of runs that fail are nobody's business, and each costs money.)
  */
-export async function unjudged(query: Query, now: number, ids: number[] = []): Promise<string[]> {
-  const rows = await query(`SELECT DISTINCT COALESCE(wanted, name) AS name FROM runs WHERE judged = 0 AND name_retry_at <= ? AND (status = 'shown' OR (status = 'unchecked' AND id IN (SELECT value FROM json_each(?)))) ORDER BY id DESC`, now, JSON.stringify(ids));
+export async function unjudged(query: Query, now: number, verdicts: Checked[] = []): Promise<string[]> {
+  const rows = await query(`SELECT COALESCE(wanted, name) AS name FROM runs WHERE ${UNJUDGED} AND name_retry_at <= ?2 GROUP BY 1 ORDER BY MAX(status = 'unchecked') DESC, MAX(id) DESC`, passing(verdicts), now);
   return rows.map((r) => r.name as string);
 }
+
+/** The runs whose name is still to be judged. `?1`: `passing`. */
+export const UNJUDGED = `judged = 0 AND (status = 'shown' OR (status = 'unchecked' AND EXISTS (SELECT 1 FROM json_each(?1) WHERE value ->> 0 = runs.id AND value ->> 1 = runs.points)))`;
+/** The ids and points of the runs that were played again. (Not all pass: only those that were sent with the same points.) */
+export const passing = (verdicts: Checked[]): string => JSON.stringify(verdicts.flatMap((v) => ('played' in v ? [[v.id, v.played.points]] : [])));
 
 const count = (n: unknown): n is number => Number.isSafeInteger(n) && (n as number) >= 0;
 
@@ -263,7 +268,9 @@ export function check(repo: string, runs: Waiting[], { main, first, good = JSON.
 async function main([command, ...files]: string[]): Promise<void> {
   if (command === 'prepare') { await prepare(); return; }
   if (command === 'fetch') {
-    const query = await connect(), runs = await take(query, Date.now()), names = await unjudged(query, Date.now());
+    const query = await connect(), runs = await take(query, Date.now());
+    // (The runs are taken now, so they are handed on whatever goes wrong here. The service's timer comes back for the names.)
+    const names = await unjudged(query, Date.now()).catch((e) => { console.error('the names can\'t be counted:', e); return []; });
     writeFileSync(files[0], JSON.stringify(runs));
     console.log(`${runs.length} to check, ${names.length} names to judge`);
     if (process.env.GITHUB_OUTPUT) appendFileSync(process.env.GITHUB_OUTPUT, `runs=${runs.length}\nnames=${names.length}\n`);

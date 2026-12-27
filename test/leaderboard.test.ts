@@ -529,8 +529,8 @@ test('the service answers nothing else, and exports nothing else, or Cloudflare 
 test('names are made fit to show, and rude ones are refused', () => {
   for (const name of ['Dickens', 'Essex', 'grape', 'Cassandra', 'Hancock', 'shiitake', 'Con', 'Niger', 'Poorna', 'Poornima', 'MC Rapper', 'Annal', 'Pennis', 'Kikelomo', 'Penistone', 'Pornchai', 'Ewan Kerr', 'Orbit Chief',
     'Nikki Kelly', 'Open Issue', 'Ana L', 'Ace 5', 'J. R. R. Tolkien', '李雷', 'Zoë K',
-    'Scunthorpe', 'Snigger', 'Cockburn', 'Moby Dick', 'Pussy Cat']) assert.equal(nameToShow(name), name);
-  for (const name of ['FUCK', 'fuuuck', 'f.u.c.k', 'f u c k off', 'sh1t', 'fück', 'KKK', 'KKKK', 'assshole', 'niggger', 'xXn1ggerXx', 'cocksucker', 'Shits', 'Shitface', 'rapists', 'xXcuntXx']) assert.equal(nameToShow(name), null, name);
+    'Scunthorpe', 'Snigger', 'Cockburn', 'Moby Dick', 'Pussy Cat', 'Scunthorpe1', 'Snigger!']) assert.equal(nameToShow(name), name);
+  for (const name of ['FUCK', 'fuuuck', 'f.u.c.k', 'f u c k off', 'sh1t', 'fück', 'KKK', 'KKKK', 'assshole', 'niggger', 'xXn1ggerXx', 'cocksucker', 'Shits', 'Shitface', 'rapists', 'xXcuntXx', 'fag', 'retards', 'pedo', 'sniggerfuck']) assert.equal(nameToShow(name), null, name);
   assert.equal(nameToShow('  a\u202eb\u200b\n c '), 'ab c');
   for (const nothing of ['', ' ', '\u200b', '\u3164', undefined, 5]) assert.equal(nameToShow(nothing), null);
 });

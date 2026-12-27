@@ -68,6 +68,20 @@ test('one check of the leaderboard runs at a time, on one machine, however many 
   assert.match(checking, /node tools\/leaderboard\.ts failed$/m);
 });
 
+test('whatever goes wrong with the names, the check saves the runs, and says so', () => {
+  const save = /^  save:\n([\s\S]*?)^  failed:/m.exec(read('.github/workflows/leaderboard-check.yml'))![1], steps = save.split(/^      - /m);
+  const names = steps.filter((s) => /leaderboard-names\.ts|npm ci/.test(s));
+  assert.equal(names.length, 4);
+  for (const step of names) assert.match(step, /continue-on-error: true\n {8}timeout-minutes: \d\n/);
+  assert.match(names[3], /^if: contains\(steps\.\*\.outcome, 'failure'\)\n/);
+  assert.match(names[3], /leaderboard-names\.ts failed verdicts\.json/);
+  assert.match(steps.at(-1)!, /^if: needs\.fetch\.outputs\.runs != '0'\n {8}run: node tools\/leaderboard\.ts save/);
+});
+
+test('new names are judged also when no run waits', () => {
+  assert.match(read('.github/workflows/leaderboard-check.yml'), /needs\.replay\.result == 'skipped' && needs\.fetch\.outputs\.names != '0'/);
+});
+
 const LISTING = `Listing tests:
   [chromium] › a.spec.ts:1:1 › one
   [chromium] › a.spec.ts:2:1 › two

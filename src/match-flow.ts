@@ -872,6 +872,7 @@ export abstract class MatchFlow {
   /** Open How to play or the settings in place of the screen that is up, or go back (null). Online no match starts under someone reading: they are not ready until they say so again. */
   openSidePage(page: MatchFlow['sidePage']): void {
     if (page && !this.maySidePage) return;
+    if (this.sidePage === 'settings' && page !== 'settings') this.gauntlet.nameGiven(); // (the box for it is there)
     this.sidePage = page;
     if (page) {
       const mine = this.online && this.picks[this.online.me]; // (a spectator has none)

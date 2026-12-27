@@ -50,6 +50,9 @@ export interface Tokens { input: number; output: number }
 /** The model answered, but with nothing to go by: it refused, was cut off, or wrote something else. */
 export class NoVerdict extends Error {}
 
+/** What NoVerdict says when the model won't talk about the name at all. */
+export const REFUSED = 'stopped by refusal';
+
 /** How often to ask when the answer comes out in the wrong shape. The API says so itself, and that asking again can help. */
 const TRIES = 3;
 

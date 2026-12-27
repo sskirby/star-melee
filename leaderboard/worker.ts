@@ -4,7 +4,7 @@
 //   GET  /runs/daily      what everyone flies today, and the best run of each player who has. ?day=20811 for one of the days before
 //   GET  /runs/health     whether runs get through and old ones are deleted, in numbers (Health below), for whoever looks after the game
 //   POST /runs            a finished run ({ name, secret, ...SentRun }), which nobody sees until its replay came to the same points
-//   POST /runs/rename     { secret, name }: another name for the run that was sent with this, once Claude has judged it ({ renamed: whether there is one that may have it })
+//   POST /runs/rename     { secret, name, sameDay }: another name for the run that was sent with this, once Claude has judged it ({ renamed: whether it is on the list })
 //   POST /runs/delete     { secrets }: erases the runs that were sent with these, and says which those were ({ deleted: ids })
 //
 // Cloudflare refuses a Worker that exports anything but its default (types are fine).
@@ -72,9 +72,9 @@ async function known(env: Env, key: string, ask: () => Promise<ShownRun[]>): Pro
 const list = async (env: Env, season: number): Promise<Response> => answer(200, { runs: await known(env, `season ${season}`, () => best(env, season)) }, 'public, max-age=60');
 
 /** The columns of a list. */
-const SHOWN = `id, name, ship, points, won, of, upgrades, repairs, sent_at AS at, balance, substr(secret_hash, 1, ${MARK_LENGTH}) AS mark, refused IS NOT NULL AND wanted IS NULL AS standIn`;
-type ShownRow = Omit<ShownRun, 'upgrades' | 'standIn'> & { upgrades: string; standIn: number };
-const asShown = ({ standIn, ...r }: ShownRow): ShownRun => ({ ...r, upgrades: JSON.parse(r.upgrades) as string[], ...(standIn && { standIn: true as const }) });
+const SHOWN = `id, name, ship, points, won, of, upgrades, repairs, sent_at AS at, balance, substr(secret_hash, 1, ${MARK_LENGTH}) AS mark, stand_in AS standIn, wanted IS NOT NULL AS renaming`;
+type ShownRow = Omit<ShownRun, 'upgrades' | 'standIn' | 'renaming'> & { upgrades: string; standIn: number; renaming: number };
+const asShown = ({ standIn, renaming, ...r }: ShownRow): ShownRun => ({ ...r, upgrades: JSON.parse(r.upgrades) as string[], ...(standIn && { standIn: true as const }), ...(renaming && { renaming: true as const }) });
 
 async function best(env: Env, season: number): Promise<ShownRun[]> {
   const shown = `FROM runs WHERE status = 'shown' AND season = ? AND day IS NULL`;
@@ -263,7 +263,7 @@ async function take(request: Request, env: Env, context: Context): Promise<Respo
   ).bind(name, run.release, run.ship, run.seed, picks, run.keys, run.points, Date.now(), hash, day, fingerprint).first<{ id: number }>();
   if (!stored) {
     const before = await env.DB.prepare(
-      `SELECT status IN ('unchecked', 'shown') AND seed = ?1 AND COALESCE(refused, name) = ?3 AND release = ?4 AND picks = ?5 AND keys = ?6 AND points = ?7 AND day IS ?9 AS same, secret_hash = ?8 AS theirs FROM runs WHERE (seed = ?1 AND ship = ?2) OR (day = ?9 AND fingerprint = ?10) ORDER BY seed = ?1 DESC`,
+      `SELECT status IN ('unchecked', 'shown') AND seed = ?1 AND (name = ?3 OR refused = ?3) AND release = ?4 AND picks = ?5 AND keys = ?6 AND points = ?7 AND day IS ?9 AS same, secret_hash = ?8 AS theirs FROM runs WHERE (seed = ?1 AND ship = ?2) OR (day = ?9 AND fingerprint = ?10) ORDER BY seed = ?1 DESC`,
     ).bind(run.seed, run.ship, name, run.release, picks, run.keys, run.points, hash, day, fingerprint).first<{ same: number; theirs: number | null }>();
     if (!before) return refuse(503, 'full');
     // The answer to the first time may have got lost, so the same run once more gets the same answer.
@@ -275,19 +275,26 @@ async function take(request: Request, env: Env, context: Context): Promise<Respo
   return answer(202, { taken: true, deletable: !!hash });
 }
 
-/** Take another name for the run that was sent with this secret, but not the one that was found rude on it. Claude judges it before anyone sees it. */
+/**
+ * Take another name for the run that was sent with this secret, but not one that was found rude on it. Claude judges it before anyone sees it.
+ * `sameDay`: the secrets of the player's other runs of that day, which get it too, or the day's list would have them twice.
+ */
 async function rename(request: Request, env: Env, context: Context): Promise<Response> {
   if (!(await env.DELETING.limit(senderIn(request))).success) return refuse(429, 'too-often');
-  const { secret, name: typed } = (await jsonOf(request) ?? {}) as { secret?: unknown; name?: unknown }, name = nameToShow(typed);
-  if (!isSecret(secret)) return answer(400, { error: 'secret' });
+  const { secret, name: typed, sameDay = [] } = (await jsonOf(request) ?? {}) as { secret?: unknown; name?: unknown; sameDay?: unknown }, name = nameToShow(typed);
+  if (!isSecret(secret) || !Array.isArray(sameDay) || sameDay.length > MAX_DELETED || !sameDay.every(isSecret)) return answer(400, { error: 'secret' });
   if (!name) return refuse(400, 'name');
-  const renamed = await env.DB.prepare(`UPDATE runs SET wanted = ?1, judged = 0, name_retry_at = 0 WHERE status = 'shown' AND refused IS NOT ?1 AND secret_hash = ?2 RETURNING id`).bind(name, await hashOf(secret)).first();
+  const hash = await hashOf(secret);
+  const run = await env.DB.prepare(`SELECT day, lower(refused) IS lower(?) AS rude FROM runs WHERE status = 'shown' AND secret_hash = ?`).bind(name, hash).first<{ day: number | null; rude: number }>();
+  if (!run) return answer(200, { renamed: false });
+  if (run.rude) return refuse(400, 'name');
+  const others = await unjudged(env, Date.now());
+  await env.DB.prepare(`UPDATE runs SET wanted = ?1, judged = 0, name_retry_at = 0 WHERE status = 'shown' AND lower(refused) IS NOT lower(?1) AND (secret_hash = ?2 OR (day = ?3 AND secret_hash IN (SELECT value FROM json_each(?4))))`)
+    .bind(name, hash, run.day, JSON.stringify(await Promise.all(sameDay.map(hashOf)))).all();
+  lists.delete(env.DB);
   // (As for new runs: only the first in line asks, and the timer sees to the rest.)
-  if (renamed) {
-    lists.delete(env.DB);
-    if (await unjudged(env, Date.now()) === 1) context.waitUntil(startCheck(env, false));
-  }
-  return answer(200, { renamed: !!renamed });
+  if (!others) context.waitUntil(startCheck(env, false));
+  return answer(200, { renamed: true });
 }
 
 /** Erase the runs that were sent with these secrets, whatever came of them. Those that no run has don't matter. */

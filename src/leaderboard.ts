@@ -7,7 +7,6 @@ import { hashOf, MARK_LENGTH, MAX_DELETED, SEASON, type Refusal, type SentRun, t
 import { BALANCE, RELEASE } from './release.ts';
 import { HeldRuns } from './held-runs.ts';
 import { SentRuns, type SecretOfRun } from './sent-runs.ts';
-import { cleanName } from './player-name.ts';
 import { countEvent, reportError, reportPlayerProblem } from './telemetry.ts';
 import { sameRun, UnsentRuns, type Over, type UnsentRun } from './unsent-runs.ts';
 
@@ -23,8 +22,8 @@ const TOO_OFTEN_MS = 60_000;
 const RESUME_MS = 3_000;
 /** How long the player is told that runs are no longer stuck, in ms. */
 const TOLD_MS = 6_000;
-/** It takes this long at most, as a rule, until a run's new name is judged and on the list. */
-const RENAMING_MS = 5 * 60_000;
+/** For this long after a run was renamed, a list that doesn't say so may just be an older one. */
+const OLD_LIST_MS = 90_000;
 /** After this many failed tries, the player gets a button. */
 export const TRIES_ALONE = 3;
 /** The leaderboard refuses runs of a release that was replaced longer ago than this (OLD_RELEASE_DAYS, tools/leaderboard.ts). */
@@ -34,8 +33,8 @@ const TOO_OLD_MS = 7 * 24 * 60 * 60_000;
 export type Sending = null | 'sending' | Outcome | 'nameless';
 /** How deleting the runs that were sent goes ('down': it was not done, as far as we know). */
 export type Deleting = null | 'deleting' | 'deleted' | 'too-often' | 'down';
-/** How giving a run another name goes ('nameless': there was none; 'name': it can't be that one). */
-export type Renaming = 'renaming' | 'nameless' | 'name' | 'too-often' | 'down';
+/** How giving a run another name goes ('name': it can't be that one; 'gone': the leaderboard hasn't got the run any more). */
+export type Renaming = 'renaming' | 'name' | 'gone' | 'too-often' | 'down';
 type Outcome = 'taken' | Refusal | 'down';
 /** After these, sending the same run once more changes nothing. */
 const SETTLED: readonly Sending[] = ['taken', 'sent-before', 'not-a-run', 'day-over'];
@@ -80,8 +79,8 @@ export class Leaderboard {
   /** The entries that were deleted: a list that was made before that may still come. */
   readonly gone = new Set<number>();
   /** How giving the run with this id another name goes, or why it didn't. */
-  renaming: { id: number; how: Renaming } | null = null;
-  /** The names that runs are to get, and since when, by the runs' ids. */
+  renaming: { id: number; name: string; how: Renaming } | null = null;
+  /** The names that runs were given here, and when, by the runs' ids. */
   private readonly renamed = new Map<number, { name: string; at: number }>();
   /** The unsent runs are being sent because the player pressed the button for it. */
   resending = false;
@@ -135,24 +134,30 @@ export class Leaderboard {
   /** Was this run sent from here, so that it can be renamed? (Whatever else tells whose it is, only its secret proves it.) */
   isMine({ mark }: Pick<ShownRun, 'mark'>): boolean { return !!mark && this.mine.has(mark); }
 
-  /** The name that this run gets shortly. */
-  comingName({ id, name }: { id: number; name?: string }): string | null {
-    const coming = this.renamed.get(id);
-    return coming && coming.name !== name && Date.now() - coming.at < RENAMING_MS ? coming.name : null;
+  /** Is this run to get another name, once the leaderboard has looked at it? */
+  isRenaming({ id, name, renaming }: Pick<ShownRun, 'id' | 'renaming'> & { name?: string }): boolean {
+    const given = this.renamed.get(id);
+    return !!renaming || (!!given && given.name !== name && Date.now() - given.at < OLD_LIST_MS);
   }
 
+  /** That name, if it was given on this page. */
+  comingName(run: Parameters<Leaderboard['isRenaming']>[0]): string | null { return this.isRenaming(run) ? this.renamed.get(run.id)?.name ?? null : null; }
+
   /** Ask for another name for a run of this player. The leaderboard looks at it before it shows it. */
-  async rename({ id, mark }: Pick<ShownRun, 'id' | 'mark'>, typed: string): Promise<void> {
-    if (this.renaming?.how === 'renaming') return;
-    const name = cleanName(typed), now = (how: Renaming | null) => { this.renaming = how && { id, how }; this.changed(); };
-    now(name ? 'renaming' : 'nameless');
-    if (!name) return;
-    let secret: string | undefined;
-    for (const s of this.sent.read()) if ((await hashOf(s.secret)).slice(0, MARK_LENGTH) === mark) ({ secret } = s);
-    const renamed = secret ? await change('rename', { secret, name }, (said) => (typeof said.renamed === 'boolean' ? said.renamed : null)) : false;
+  async rename({ id, mark }: Pick<ShownRun, 'id' | 'mark'>, name: string): Promise<void> {
+    if (!name || this.renaming?.how === 'renaming') return;
+    const now = (how: Renaming | null) => { this.renaming = how && { id, name, how }; this.changed(); };
+    now('renaming');
+    const sent = this.sent.read(), marks = await Promise.all(sent.map(async (s) => (await hashOf(s.secret)).slice(0, MARK_LENGTH)));
+    const run = sent[marks.indexOf(mark ?? '')], sameDay = sent.filter((s) => s !== run && s.day !== undefined && s.day === run?.day).slice(-MAX_DELETED).map((s) => s.secret);
+    // (Without its secret, another tab has deleted it.)
+    const renamed = run ? await change('rename', { secret: run.secret, name, sameDay }, (said) => (typeof said.renamed === 'boolean' ? said.renamed : null)) : false;
     if (renamed === true) this.renamed.set(id, { name, at: Date.now() });
-    now(renamed === true ? null : renamed || 'name');
+    now(renamed === true ? null : renamed || 'gone');
   }
+
+  /** What went wrong with giving a run another name has been read. */
+  forgetRenaming(): void { if (this.renaming?.how !== 'renaming') this.renaming = null; }
 
   private show(runs: readonly ShownRun[]): void { this.runs = runs.filter((r) => !this.gone.has(r.id)); }
 

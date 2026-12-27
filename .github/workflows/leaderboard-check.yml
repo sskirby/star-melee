@@ -74,7 +74,7 @@ jobs:
     # After the replays, or without any if there are only names to judge.
     if: ${{ !cancelled() && needs.fetch.result == 'success' && (needs.replay.result == 'success' || (needs.replay.result == 'skipped' && needs.fetch.outputs.names != '0')) }}
     runs-on: ubuntu-latest
-    timeout-minutes: 8
+    timeout-minutes: 10
     permissions:
       contents: read
       id-token: write
@@ -99,7 +99,8 @@ jobs:
         continue-on-error: true
         timeout-minutes: 2
         run: npm ci --ignore-scripts
-      - if: steps.library.outcome == 'success'
+      - id: ask
+        if: steps.library.outcome == 'success'
         continue-on-error: true
         timeout-minutes: 3
         shell: bash
@@ -107,16 +108,23 @@ jobs:
           CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
           CLOUDFLARE_ACCOUNT_ID: ${{ vars.CLOUDFLARE_ACCOUNT_ID }}
           # (These say who we are, and are no secret.)
-          ANTHROPIC_FEDERATION_RULE_ID: TODO_RULE
+          ANTHROPIC_FEDERATION_RULE_ID: fdrl_01UZ6gWHk6zUZi3zboFuhBof
           ANTHROPIC_ORGANIZATION_ID: 961a2a4d-e6b7-8128-8000-049dab5ab4ae
-          ANTHROPIC_SERVICE_ACCOUNT_ID: TODO_ACCOUNT
-          ANTHROPIC_WORKSPACE_ID: TODO_WORKSPACE
+          ANTHROPIC_SERVICE_ACCOUNT_ID: svac_01XAPcyMoP9pACgRFyLG3uks
+          ANTHROPIC_WORKSPACE_ID: wrkspc_01WQJvAvvSCu7pUt93qaWK3Y
           ANTHROPIC_IDENTITY_TOKEN_FILE: ${{ runner.temp }}/identity
         run: |
           # (Good for five minutes and one sign-in, which is all this takes.)
           curl -sSf --retry 3 -H "Authorization: bearer $ACTIONS_ID_TOKEN_REQUEST_TOKEN" "$ACTIONS_ID_TOKEN_REQUEST_URL&audience=https://api.anthropic.com" |
             jq -er .value > "$ANTHROPIC_IDENTITY_TOKEN_FILE"
           node tools/leaderboard-names.ts ask verdicts.json
+      - if: contains(steps.*.outcome, 'failure')
+        continue-on-error: true
+        timeout-minutes: 1
+        run: node tools/leaderboard-names.ts failed verdicts.json
+        env:
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          CLOUDFLARE_ACCOUNT_ID: ${{ vars.CLOUDFLARE_ACCOUNT_ID }}
       - if: needs.fetch.outputs.runs != '0'
         run: node tools/leaderboard.ts save verdicts.json
         env:

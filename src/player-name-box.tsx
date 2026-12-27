@@ -28,13 +28,13 @@ function nameKey(e: KeyboardEvent<HTMLInputElement>, next?: () => HTMLElement | 
   if (e.key === 'Enter') next?.()?.focus();
 }
 
-/** `next`: what gets the focus after Enter. `label`: what a screen reader calls the box. `other`: it isn't for the player's own name, but for this one. */
-export function PlayerNameBox({ g, id, className, label = 'Your name', placeholder = 'Your name', next, other }: { g: Game; id: string; className?: string; label?: string; placeholder?: string; next?: () => HTMLElement | null; other?: { name: string; set: (text: string) => void } }) {
-  const [typed, setTyped] = useState(() => (other ? other.name : stillTyping()?.text ?? g.myName));
+/** `next`: what gets the focus after Enter. `label`: what a screen reader calls the box. */
+export function PlayerNameBox({ g, id, className, label = 'Your name', placeholder = 'Your name', next }: { g: Game; id: string; className?: string; label?: string; placeholder?: string; next?: () => HTMLElement | null }) {
+  const [typed, setTyped] = useState(() => stillTyping()?.text ?? g.myName);
   const box = useRef<HTMLInputElement>(null);
   useLayoutEffect(() => {
     const el = box.current!;
-    const typedAt = other ? undefined : stillTyping()?.typedAt;
+    const typedAt = stillTyping()?.typedAt;
     if (typedAt !== undefined) {
       el.focus();
       el.setSelectionRange(el.value.length, el.value.length);
@@ -45,7 +45,7 @@ export function PlayerNameBox({ g, id, className, label = 'Your name', placehold
       if (!document.activeElement?.matches('.name-box')) inUse = null;
       g.online?.sayName();
     });
-  }, [g]); // (only as it comes and goes)
+  }, [g]);
   const change = (el: HTMLInputElement, composing: boolean) => {
     if (!composing) { // (cutting short what an input method composes would double its letters)
       const cursor = el.selectionStart ?? el.value.length;
@@ -57,12 +57,12 @@ export function PlayerNameBox({ g, id, className, label = 'Your name', placehold
     }
     setTyped(el.value);
     inUse = { text: el.value, typedAt: performance.now() };
-    if (other) other.set(el.value); else g.setMyName(el.value);
+    g.setMyName(el.value);
   };
   return (
     <TextInput ref={box} id={id} className={`name-box ${className ?? ''}`} aria-label={label} placeholder={placeholder} autoComplete="off" autoCapitalize="words" spellCheck="false" enterKeyHint="done" value={typed}
                onChange={(e) => change(e.target, (e.nativeEvent as InputEvent).isComposing)} onKeyDown={(e) => nameKey(e, next)}
                onCompositionEnd={(e) => change(e.currentTarget, false)}
                onFocus={() => { inUse ??= { text: typed, typedAt: -Infinity }; }}
-               onBlur={() => { inUse = null; if (!other) setTyped(g.myName); g.online?.sayName(); }} />);
+               onBlur={() => { inUse = null; setTyped(g.myName); g.online?.sayName(); }} />);
 }

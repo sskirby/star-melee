@@ -34,6 +34,8 @@ export interface ShownRun {
   balance: number | null;
   /** Claude found the name rude that it was sent under, so `name` is a stand-in until its player chooses another. */
   standIn?: true;
+  /** Its player has chosen another name, which Claude is still to judge. */
+  renaming?: true;
 }
 
 /** How many runs the list shows. */

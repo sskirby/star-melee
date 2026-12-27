@@ -104,7 +104,7 @@ test('today\'s run by mouse: see who comes and the list of the day and of the da
   await expect(page.locator('#players .ships [data-id="talon_interceptor"]')).toHaveClass(/sel/);
 });
 
-test('a player sees a mark on a run whose name was replaced, and renames it in its line', async ({ page }) => {
+test('a player sees a mark on a run whose name was replaced, and gives it theirs in its line', async ({ page }) => {
   const secret = '1'.repeat(32), asked: unknown[] = [];
   const run = { id: 1, name: 'Pilot 4821', ship: 'red_marlin', points: 900, won: 6, of: 8, upgrades: [], repairs: 0, at: 0, balance: 1, mark: (await hashOf(secret)).slice(0, MARK_LENGTH), standIn: true };
   await page.route(/workers\.dev\/runs/, (route) => {
@@ -117,15 +117,17 @@ test('a player sees a mark on a run whose name was replaced, and renames it in i
   await page.getByRole('button', { name: 'Leaderboard' }).click();
   await expect(page.locator('.stand-in')).toHaveAttribute('title', /looked rude/);
   await page.locator('.shared-runs li').getByRole('button').click();
-  await page.locator('#rename-to').fill('Juno');
+  await page.getByRole('button', { name: 'Set my name' }).click();
+  await page.locator('#settings-name').fill('Juno');
+  await page.locator('#btn-settings-close').click();
+  await page.getByRole('button', { name: 'Leaderboard' }).click();
+  await page.locator('.shared-runs li').getByRole('button').click();
+  await page.locator('#btn-rename').focus();
   await page.keyboard.press('Enter');
-  await expect(page.locator('#btn-rename')).toBeFocused();
-  await page.keyboard.press('Enter');
-  await expect(page.locator('.rename-run')).toHaveText('It will be called Juno within a few minutes.');
+  await expect(page.locator('.rename-run')).toHaveText('It will be called Juno soon.');
   await expect(page.locator('.rename-run')).toBeFocused(); // or the next Enter would start a run
   await expect(page.locator('.stand-in')).toHaveCount(0);
-  expect(asked).toEqual([{ secret, name: 'Juno' }]);
-  expect(await page.evaluate(() => window.kirbyMelee.myName)).toBe(''); // the player's own name is another matter
+  expect(asked).toEqual([{ secret, name: 'Juno', sameDay: [] }]);
 });
 
 test('the leaderboard: look at it from the menu, and send a run to it under a typed name', async ({ page }) => {
@@ -146,16 +148,12 @@ test('the leaderboard: look at it from the menu, and send a run to it under a ty
   const runs = page.locator('.shared-runs li');
   await expect(runs).toHaveCount(30);
   expect(await places()).toEqual(before);
-  // The name to send runs under can be changed there, and cleared. The player's own runs stay marked meanwhile.
+  // The player's own runs are marked there.
   await page.getByRole('button', { name: 'Your best runs' }).click();
   await page.evaluate(({ id, name, ...own }) => { const g = window.kirbyMelee; g.setMyName(name); g.gauntlet.bestRuns = [own]; g.render(); }, shown[0]);
   await page.getByRole('button', { name: 'Leaderboard' }).click();
-  for (const name of ['Zoe', '']) {
-    await page.locator('#board-name').fill(name);
-    expect(await page.evaluate(() => window.kirbyMelee.myName)).toBe(name);
-    await expect(runs.first()).toHaveAttribute('aria-current', 'true');
-  }
-  await page.evaluate(() => { const g = window.kirbyMelee; g.gauntlet.bestRuns = []; g.render(); });
+  await expect(runs.first()).toHaveAttribute('aria-current', 'true');
+  await page.evaluate(() => { const g = window.kirbyMelee; g.gauntlet.bestRuns = []; g.setMyName(''); g.render(); });
   await runs.last().getByRole('button').click();
   await expect(page.locator('.shared-runs .picks')).toBeInViewport({ ratio: 1 });
   await expect(page.locator('.shared-runs .picks')).toHaveText('Gyros, 1 repair');
@@ -260,7 +258,7 @@ test('the leaderboard: look at it from the menu, and send a run to it under a ty
   await press(page, 'Enter');
   expect(await state(page)).toBe('playing');
 
-  // A run that waits for a name goes once the box on the menu is left with one.
+  // A run that waits for a name goes once the settings are left with one.
   down = false;
   await destroy(page, 0);
   await page.evaluate(() => {
@@ -269,16 +267,11 @@ test('the leaderboard: look at it from the menu, and send a run to it under a ty
     g.gauntlet.leaderboard.hold({ release: 'a'.repeat(40), ship: 'talon_interceptor', seed: 6, picks: [0], keys: 'AAAA', points: 9 });
     g.showMenu();
   });
-  await page.locator('#run-lists').getByRole('button', { name: 'Leaderboard' }).click();
-  await page.locator('#board-name').pressSequentially('Kim');
-  const sentBefore = sent.length, held = () => page.evaluate(() => localStorage.getItem('kirbyMelee.heldRuns'));
-  // Neither a click on the words beside the box nor leaving the window leaves it: the name may be half typed.
-  await page.locator('#send-as').click({ position: { x: 5, y: 5 } });
-  await page.evaluate(() => { document.hasFocus = () => false; document.querySelector<HTMLInputElement>('#board-name')!.blur(); });
-  expect(await held()).not.toBeNull();
-  await page.evaluate(() => { delete (document as { hasFocus?: unknown }).hasFocus; });
-  await page.locator('#board-name').focus();
-  await press(page, 'Enter');
+  await page.locator('#btn-settings').click();
+  await page.locator('#settings-name').pressSequentially('Kim');
+  const sentBefore = sent.length;
+  expect(await page.evaluate(() => localStorage.getItem('kirbyMelee.heldRuns'))).not.toBeNull(); // the name may be half typed
+  await page.locator('#btn-settings-close').click();
   await expect.poll(() => sent.slice(sentBefore), { timeout: 15_000 }).toContain('Kim');
 });
 
@@ -311,8 +304,7 @@ for (const [width, height] of [[1280, 720], [960, 640], [960, 540]]) {
     expect((await page.locator('.shared-runs').boundingBox())!.height).toBeGreaterThanOrEqual(60);
     expect(await page.locator('#gauntlet').evaluate((el) => el.scrollHeight - el.clientHeight), 'all of it is in view').toBeLessThanOrEqual(0);
     await expect(note).toContainText('3 runs sent');
-    // A name that is refused meanwhile takes no box away from whoever types in it: the next Enter would start a run.
-    await page.locator('#board-name').fill('Bob');
+    // A run whose name was refused gets another in a box above the list, and the next Enter sends it.
     await page.evaluate((seed) => {
       const g = window.kirbyMelee, { unsent } = g.gauntlet.leaderboard, run = { release: 'a'.repeat(40), ship: 'talon_interceptor', seed, picks: [0], keys: 'AAAA', points: 9 };
       unsent.add(run, 'Rude');
@@ -320,8 +312,8 @@ for (const [width, height] of [[1280, 720], [960, 640], [960, 540]]) {
       g.render();
     }, 3);
     await expect(page.locator('#gauntlet .unsent')).toContainText('refuses the name');
-    await expect(page.locator('#board-name')).toBeFocused();
     await expect(page.locator('.name-box')).toHaveCount(1);
+    await page.locator('#unsent-name').fill('Bob');
     await press(page, 'Enter');
     await expect(page.locator('#btn-resend'), 'where the next Enter sends it').toBeFocused();
     await page.evaluate(() => { const g = window.kirbyMelee; g.gauntlet.leaderboard.unsent.write([]); g.setMyName(''); g.render(); });
