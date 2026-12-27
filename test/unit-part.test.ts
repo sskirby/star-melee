@@ -6,7 +6,7 @@ import { existsSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, rmSync, 
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { dealFiles, unitFiles } from '../tools/unit-part.ts';
+import { coreSeconds, dealFiles, unitFiles } from '../tools/unit-part.ts';
 
 const root = new URL('../', import.meta.url);
 const files = ['a', 'b', 'c', 'd'].map((f) => `test/${f}.test.ts`);
@@ -33,17 +33,24 @@ test('the list of slow unit test files names real ones', () => { // or none woul
 
 const PASSES = "test('fine', () => {});", FAILS = "test('bad', () => { throw new Error('no energy'); });";
 
-/** Runs a part of the unit tests, as a machine of CI does, in a folder with these test files (their names and code) and one of CI's own checks. */
-function runPart(t: TestContext, files: Record<string, string>, part = '1', parts = '1', slow = {}) {
+/** A folder with these test files (their names and code), one of CI's own checks, and a list of slow files. */
+function smallFolder(t: TestContext, files: Record<string, string>, slow = {}) {
   const folder = mkdtempSync(join(tmpdir(), 'unit-part-'));
   t.after(() => rmSync(folder, { recursive: true }));
   mkdirSync(join(folder, 'test'));
   writeFileSync(join(folder, 'test/slow-files.json'), JSON.stringify(slow));
   for (const [name, code] of Object.entries({ ci: "test('CI is checked', () => {});", ...files })) writeFileSync(join(folder, `test/${name}.test.ts`), `import { test } from 'node:test';\n${code}\n`);
-  const { NODE_TEST_CONTEXT: _, ...env } = process.env; // (or it would think that it is a test file itself)
-  const { status, stdout, stderr } = spawnSync(process.execPath, [fileURLToPath(new URL('tools/unit-part.ts', root)), part, parts], { cwd: folder, encoding: 'utf8', env });
-  return { status, stdout, stderr };
+  return folder;
 }
+
+/** Runs the tool in that folder. */
+function tool(cwd: string, ...args: string[]) {
+  const { NODE_TEST_CONTEXT: _, ...env } = process.env; // (or it would think that it is a test file itself)
+  return spawnSync(process.execPath, [fileURLToPath(new URL('tools/unit-part.ts', root)), ...args], { cwd, encoding: 'utf8', env });
+}
+
+/** Runs a part of these test files, as a machine of CI does. */
+const runPart = (t: TestContext, files: Record<string, string>, part = '1', parts = '1', slow = {}) => tool(smallFolder(t, files, slow), part, parts);
 
 test('a machine whose tests all pass, passes', (t) => assert.equal(runPart(t, { a: PASSES }).status, 0));
 
@@ -80,3 +87,24 @@ for (const [part, parts] of [['4', '3'], ['0', '3'], ['1.5', '3'], ['9', '9']]) 
     assert.ok(stderr.startsWith('No such part.'), stderr);
   });
 }
+
+for (const [what, code] of [['a test that never ends', "test('it', () => new Promise(() => { setInterval(() => {}, 1000); }));"], ['an endless loop', 'for (;;);']]) {
+  test(`${what} is stopped in the end, and its file named`, (t) => {
+    const { status, stderr } = tool(smallFolder(t, { a: PASSES, hangs: code }), '1', '1', '2');
+    assert.equal(status, 1);
+    assert.equal(stderr, 'Stopped after 2 seconds, while running: test/hangs.test.ts\n');
+  });
+}
+
+test('a file that uses several cores counts for each of them', () => assert.equal(coreSeconds('6.0 23.5 0.5\n'), 24));
+
+test('a file that waits counts for as long as it does', () => assert.equal(coreSeconds('7.0 0.5 0.1\n'), 7));
+
+test('timing the files stops at one that fails, once those beside it have ended, and leaves the list as it was', (t) => {
+  const folder = smallFolder(t, { a: FAILS, b: "import { writeFileSync } from 'node:fs'; test('it', async () => { await new Promise((r) => setTimeout(r, 700)); writeFileSync('ended', ''); });" }, { mine: 9 });
+  const { status, stderr } = tool(folder, 'times');
+  assert.equal(status, 1);
+  assert.ok(stderr.includes('Failed, which says nothing about how long it takes: test/a.test.ts'), stderr);
+  assert.ok(existsSync(join(folder, 'ended')));
+  assert.equal(readFileSync(join(folder, 'test/slow-files.json'), 'utf8'), '{"mine":9}');
+});
