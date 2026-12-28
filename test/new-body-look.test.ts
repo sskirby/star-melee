@@ -3,7 +3,7 @@
 import './fakes/no-pictures.ts';
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { Mesh, ShaderMaterial, type MeshBasicMaterial } from 'three';
+import { Mesh, RingGeometry, ShaderMaterial, type MeshBasicMaterial } from 'three';
 import { openGame } from './bare-game.ts';
 import { BetweenSteps } from '../src/between-steps.ts';
 import type { CentralBodyView } from '../src/views/central-body.ts';
@@ -88,11 +88,33 @@ test('it grows and its line moves between two steps too', async () => {
   assert.deepEqual([w.centralBody.r, w.bodyChange!.since], after);
 });
 
-for (const what of ['mines', 'platforms'] as const) test(`${what} are launched small, with a flame that goes out before they are in their orbits`, async () => {
-  const { w, r, play } = await afterLoss({ armed: true });
-  play(2.5);
-  const { obj } = r.views.get(w[what][0].id)!, flame = obj.children.at(-1)!;
-  assert.ok(flame.visible && obj.scale.x < 0.6, `${obj.scale.x}`);
-  play(3);
-  assert.deepEqual([flame.visible, obj.scale.x], [false, 1]);
-});
+for (const what of ['mines', 'platforms'] as const) {
+  /** One of a new planet's, `seconds` after the loss, and what it is drawn with. */
+  const launched = async (seconds: number) => {
+    const { w, r, play } = await afterLoss({ armed: true });
+    play(seconds);
+    const [e] = w[what], { obj } = r.views.get(e.id)!, rings: Mesh<RingGeometry, MeshBasicMaterial>[] = [];
+    obj.traverse((o) => { if (o instanceof Mesh && o.geometry instanceof RingGeometry) rings.push(o); });
+    return { e, obj, flame: obj.children.at(-1)!, ring: rings[0].material.opacity, play };
+  };
+
+  test(`${what} are launched small, and are full grown in their orbits`, async () => {
+    const { obj, play } = await launched(2.5);
+    assert.ok(obj.scale.x < 0.6, `${obj.scale.x}`);
+    play(3);
+    assert.equal(obj.scale.x, 1);
+  });
+
+  test(`the engines of ${what} burn, and go out just before they are in their orbits`, async () => {
+    assert.equal((await launched(2.5)).flame.visible, true);
+    const { e, flame } = await launched(4.35);
+    assert.ok(e.presence! < 1);
+    assert.equal(flame.visible, false);
+  });
+
+  test(`the ring round ${what} is faint until they are armed`, async () => {
+    const [low, nearly, there] = [(await launched(2.5)).ring, (await launched(4.35)).ring, (await launched(5.5)).ring];
+    assert.equal(low, 0);
+    assert.ok(nearly > 0 && nearly < there / 2, `${nearly} of ${there}`);
+  });
+}

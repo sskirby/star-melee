@@ -9,10 +9,10 @@ import { hashWorld, loadWorld, saveWorld, type WorldState } from '../src/netstat
 import { isChanging } from '../src/sim/new-body.ts';
 import { structures } from '../src/sim/platforms.ts';
 import { grown } from '../src/sim/launch.ts';
-import { spawnPowerUp } from '../src/sim/power-ups.ts';
+import { orbitVelocity, spawnPowerUp } from '../src/sim/power-ups.ts';
 import { openWell, spawnProjectile } from '../src/sim/projectiles.ts';
-import { radians } from '../src/angles.ts';
-import { speedOf } from '../src/motion.ts';
+import { normAngle, radians } from '../src/angles.ts';
+import { courseOf, speedOf } from '../src/motion.ts';
 import type { Mine, Platform } from '../src/entities.ts';
 import type { CentralBodyKind, GameConfig, NonNegative } from '../src/types.ts';
 
@@ -200,11 +200,22 @@ test('they are drawn full grown only once they are in their orbits', () => {
   assert.ok(things(arrived()).every((e) => grown(e) === 1));
 });
 
-test('a loss while they rise sends them back the way they came, without a jump', () => {
+/** Mines and platforms are halfway up when another ship is lost, and that change begins. */
+function turnedBack(): World { const w = rising(); run(w, 1.2); lose(w, 1); until(w, () => isChanging(w), 1); return w; }
+
+test('a loss while they rise sends them back to the ground', () => {
+  const w = turnedBack(), going = things(w);
+  assert.ok(going.length > 2);
+  run(w, 0.3);
+  for (const e of going) assert.ok(climb(w, e) < 0, `${climb(w, e)}`);
+  run(w, 1.3);
+  assert.ok(going.every((e) => !things(w).includes(e)));
+});
+
+test('they turn back without a jump', () => {
   const w = rising();
   run(w, 1.2);
   lose(w, 1);
-  assert.ok(w.bodyChange);
   for (let steps = 0; steps < 1.8 / w.dt; steps++) {
     const was = new Map(things(w).map((e) => [e.id, { x: e.x, y: e.y }]));
     w.step();
@@ -260,6 +271,29 @@ test('no platform aims while it rises', () => {
     w.step();
     assert.equal(p.aim, 0);
   }
+});
+
+test('a platform leaves nose first, and leans over with its way', () => {
+  const w = rising();
+  for (const time of [0.5, 1, 1]) {
+    run(w, time);
+    for (const p of w.platforms) assert.ok(Math.abs(normAngle(p.angle - courseOf(p))) < 0.3, `${p.presence}`);
+  }
+});
+
+test('a power-up close to the ground is lifted clear of a body that grows', () => {
+  let grew = 0;
+  for (let seed = 1; seed < 80; seed++) {
+    const w = afterLoss({ seed }), { from, to } = w.bodyChange!;
+    if (to.radius < from.radius + 15) continue;
+    grew++;
+    const p = spawnPowerUp(w)!;
+    Object.assign(p, w.arena.pointFrom(w.centralBody, radians(1), from.radius + p.r + 3));
+    Object.assign(p, orbitVelocity(w, p));
+    run(w, WHOLE);
+    assert.ok(p.alive, `seed ${seed}`);
+  }
+  assert.ok(grew > 5);
 });
 
 test('a power-up circles on round a heavier body', () => {

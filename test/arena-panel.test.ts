@@ -157,10 +157,10 @@ test('the button on the menu says that the centre changes only in a mode where i
   assert.equal(p.text('btn-arena'), 'Arena:Normal hazards▾');
 });
 
-test('it says so beside a special rule too', async () => {
+test('beside a special rule it says so to screen readers', async () => {
   const p = await teamMelee();
   p.game.setArena({ changing: true, rule: 'slippery' });
-  assert.equal(p.text('btn-arena'), 'Arena:Slippery space, changing, normal hazards▾');
+  assert.equal(p.text('btn-arena'), 'Arena:Slippery space, normal hazards, changing centre▾');
 });
 
 test('the browser remembers that the centre changes, also after other hazards are picked', async () => {

@@ -15,10 +15,10 @@ const RATE = 130, SPREAD = 9, LASTS = 1.3;
 const ENGINE_OFF = 0.88;
 /** How big the flame is, as a share of the thing's own size. */
 const FLAME = 0.45;
-/** How far up its ring begins to show: all of it once it is there, and does something. */
-const RING_FROM = 0.85;
+/** How far up its ring begins to show, and how much of it does until the thing is armed: it may have to wait for a ship to go. */
+const RING_FROM = 0.85, UNARMED = 0.35;
 
-export const ringShows = ({ presence = 1 }: Mine | Platform): number => clamp01((presence - RING_FROM) / (1 - RING_FROM));
+export const ringShows = ({ presence }: Mine | Platform): number => (presence === undefined ? 1 : UNARMED * clamp01((presence - RING_FROM) / (1 - RING_FROM)));
 
 export class LaunchFlame {
   /** Goes with what it pushes, and is as small as that. */

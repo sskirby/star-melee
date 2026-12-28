@@ -24,12 +24,13 @@ const ruleName = (g: Game): string | undefined => (g.arena.rule === SURPRISE ? '
 
 /** On the menu, in place of the modes' own switch. As wide whatever is picked, so that nothing beside it moves. */
 export function ArenaButton({ g }: GameProps) {
-  const changes = !!g.arena.changing && g.mayChangeBody, special = ruleName(g), rule = special ?? (changes ? 'Changing' : undefined), hazards = `${changes && special ? 'changing, ' : ''}${hazardWords(g.arena.hazards)}`;
+  const changes = !!g.arena.changing && g.mayChangeBody, special = ruleName(g), rule = special ?? (changes ? 'Changing' : undefined), hazards = hazardWords(g.arena.hazards);
   return (
     <Button id="btn-arena" title="How many hazards there are, or exactly which, and a special rule" aria-haspopup="dialog" onClick={() => g.openSidePage('arena')}
             className={cx('flex w-80 items-center justify-center gap-1.5 whitespace-nowrap phone:w-52 phone:px-2 phone:max-[850px]:w-40 phone:max-[740px]:w-36 phone:max-[660px]:w-28', !g.touchUi && 'min-[960px]:max-[1110px]:w-52', isAgainstComputer(g.mode) && 'invisible')}>
       <span className="phone:max-[850px]:sr-only">Arena:</span>
       <span className="min-w-0 truncate">{rule ? <><b className="font-semibold text-gold">{rule}</b><span className={cx('phone:sr-only', !g.touchUi && 'min-[960px]:max-[1110px]:sr-only')}>, {hazards}</span></> : capital(hazards)}</span>
+      {changes && special && <span className="sr-only">, changing centre</span>}{/* (There is no room to show both.) */}
       <span aria-hidden="true">▾</span>
     </Button>);
 }
