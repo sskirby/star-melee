@@ -84,7 +84,9 @@ export type BattleSetting = Pick<NonNullable<CampaignTerrain['battle']>, 'body' 
 /** The arena of a battle in terrain: the same as anywhere (rollTheme), but around a star or a black hole, or with more asteroids or power-ups. Undefined if there is nothing special about it. */
 export function battleTheme(game: GameConfig, hazards: Hazards, seed: number, { body, asteroids = 1, shower, powerUps = 1, storm }: BattleSetting = {}): Theme | undefined {
   if (!body && asteroids === 1 && !shower && powerUps === 1 && !storm) return undefined;
-  const { variety, asteroids: rocks, ...rest } = withHazardLevel(game, hazards), kinds = variety.centralBodyTypes.filter((t) => !body || (t.kind ?? 'planet') === body);
+  // (What the battle is about comes before hazards picked one by one.)
+  const picked = typeof hazards === 'object' ? { ...hazards, ...(body && { centre: body }), ...(storm && { asteroids: 'normal' as const }) } : hazards;
+  const { variety, asteroids: rocks, ...rest } = withHazardLevel(game, picked), kinds = variety.centralBodyTypes.filter((t) => !body || (t.kind ?? 'planet') === body);
   const count = rocks.count.map((n) => Math.min(MOST_ASTEROIDS, Math.round(n * asteroids))) as typeof rocks.count;
   const theme = rollTheme({ ...rest, variety: { ...variety, centralBodyTypes: kinds.length ? kinds : variety.centralBodyTypes }, asteroids: { ...rocks, count, ...(shower || storm ? { layout: 'shower' as const } : {}) } }, seed);
   return { ...theme, ...(powerUps === 1 ? {} : { powerUps }), ...(storm ? { storm: { ...storm, asteroids: Math.max(1, storm.asteroids / asteroids / hazardMultiplier(game, hazards)) } } : {}) };

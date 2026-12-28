@@ -1382,6 +1382,7 @@ export interface CampaignConfig {
     escorts: CampaignGuards;
   };
   /** @minItems 1 */
+  /** @minItems 1 */
   missions: MissionConfig[];
   /** @minItems 1 */
   places: CampaignPlace[];

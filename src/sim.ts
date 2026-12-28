@@ -182,7 +182,7 @@ export class World {
   centralBody: CentralBody;
   /** Gravitational constant times the central body's mass. */
   GM: number;
-  /** The energy each player's ship has used on its own abilities so far, for the computer pilot (what an enemy drained isn't in it). Not saved: no computer flies online. */
+  /** The energy each player's ship has used on its own abilities so far, for the computer pilot (what an enemy drained isn't in it). Not saved: online only the host flies computers, and its world is never replaced. */
   energyUsed: number[] = [];
   /** How many saved worlds have replaced this one (loadWorld): after each, an id may belong to something else. */
   loads = 0;

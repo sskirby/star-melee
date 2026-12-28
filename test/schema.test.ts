@@ -414,6 +414,13 @@ for (const [what, tweak, says] of [
   // (Without the quests that speak of places and terrain, unless the tweak has quests.)
   const list = campaign.quests.list.filter((q) => !q.chased);
   const says = (what: string, tweak: object, ...lines: string[]) => test(`the campaign settings point out ${what}`, async () => assert.equal(await harmless({ [CAMPAIGN]: { quests: { list }, ...tweak } }), lines.map((line) => `${CAMPAIGN}: ${line}`).join('\n')));
+  const mission = (id: string) => campaign.missions.find((m) => m.id === id)!, without = (id: string, field: string) => ({ missions: [Object.fromEntries(Object.entries(mission(id)).filter(([key]) => key !== field))] });
+  says('two missions of one id', { missions: [mission('kraken'), { ...mission('storm'), id: 'kraken' }] }, 'missions[1].id is the same as missions[0].id, which is then used for both');
+  says('a mission against a monster without one', without('kraken', 'monster'), 'missions[0].monster is missing, so there is none to beat');
+  says('a monster that is no ship', { missions: [{ ...mission('kraken'), monster: { ship: 'nope', size: 2 } }] }, 'missions[0].monster.ship is "nope", which is not a ship in the ship list');
+  for (const id of ['hold-out', 'storm', 'jump-ship']) says(`the mission "${id}" without a time to last`, without(id, 'seconds'), 'missions[0].seconds is missing, so the mission is over at once');
+  says('a storm without how it gets worse', without('storm', 'storm'), 'missions[0].storm is missing, so the shower never gets worse');
+  says('when the first enemy of a mission comes, if nothing says when the next do', without('hold-out', 'every'), 'missions[0].first does nothing without every');
   says('a place\'s ranges the wrong way round, and two places of one id', { places: odd },
     'places[0].where[0] (1) must not be more than places[0].where[1] (0)',
     'places[0].options[0].guards.score[0] (20) must not be more than places[0].options[0].guards.score[1] (10)',

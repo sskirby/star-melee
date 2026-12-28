@@ -75,6 +75,36 @@ test('a melee at one keyboard is counted too', async () => {
   assert.equal(counted.at(-1), 'match/melee-teams/vs-ai');
 });
 
+/** A mission of the melee that player 1 and two computers have flown to its end: the Kraken is dead, or else they are. */
+async function flownMission(won: boolean) {
+  const p = await openGame(), { game } = p;
+  game.setMode('melee');
+  game.setSides('pve');
+  game.setMission({ id: 'kraken', level: 'hard' });
+  game.startMatch({ seed: 1 });
+  const { ships, fleets } = game.world!;
+  for (const s of ships) if ((s.side === 1) === won) { (fleets[s.player] as unknown[]).length = s.nth + 1; s.crew = 0; s.alive = false; }
+  p.tickUntil(() => game.state === 'over', 600);
+}
+
+test('a mission of the melee is counted apart from a melee of two teams', async () => {
+  await flownMission(true);
+  assert.equal(counted[0], 'match/melee-pve/vs-ai');
+});
+
+for (const [won, how] of [[true, 'won'], [false, 'lost']] as const) test(`a mission that is ${how} is counted so, once, by its kind and how hard it was`, async () => {
+  await flownMission(won);
+  assert.deepEqual(counted.filter((x) => x.startsWith('mission/')), [`mission/monster/hard/${how}`]);
+});
+
+test('a melee under tweaked missions is reported as tweaked only with a mission', async () => {
+  const { game } = await openGame({ tweaks: { 'config/campaign.json': { flagship: { name: 'Mine' } } } });
+  game.setMode('melee');
+  assert.equal(game.fightTweaked, 'no');
+  game.setSides('pve');
+  assert.equal(game.fightTweaked, 'yes');
+});
+
 test('a fight of the gauntlet is told apart from a duel, with the upgrades of the ship', async () => {
   const p = await openGame(), { game } = p;
   game.setHuman(1, true); // of the duel, who has no part in this

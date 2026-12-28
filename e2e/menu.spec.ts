@@ -559,3 +559,18 @@ test('PvE, a mission, how hard it is and Fight! start that mission', async ({ pa
   await page.locator('#btn-fight').click();
   expect(await page.evaluate(() => { const g = window.kirbyMelee; return [g.state, g.melee.mission]; })).toEqual(['playing', { id: 'kraken', level: 'hard' }]);
 });
+
+for (const [width, height, phone] of [[667, 311, true], [756, 308, true], [1024, 650, false]] as const) {
+  test.describe(`at ${width}x${height}`, () => {
+    test.use({ viewport: { width, height }, hasTouch: phone, isMobile: phone });
+    test(`the picked mission is in view, remembered or not, at ${width}x${height}`, async ({ page }) => {
+      await noPixels(page);
+      await openGame(page);
+      await page.evaluate(() => { const g = window.kirbyMelee; g.setMode('melee'); g.setSides('pve'); g.setMission({ id: 'storm' }); });
+      await openGame(page);
+      await expect(page.locator('[data-mission="storm"]')).toBeInViewport({ ratio: 0.95 });
+      await page.evaluate(() => window.kirbyMelee.setMission({ id: 'flagship' }));
+      await expect(page.locator('[data-mission="flagship"]')).toBeInViewport({ ratio: 0.95 });
+    });
+  });
+}

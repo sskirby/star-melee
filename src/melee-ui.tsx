@@ -1,6 +1,6 @@
 // The screens of a melee (src/melee.ts): the seats in the menu, and how a match of up to four players ended.
 
-import type { ReactNode } from 'react';
+import { useLayoutEffect, useRef, type ReactNode } from 'react';
 import { MELEE_SEATS, MELEE_SIDES, type MeleeSides } from './match-flow.ts';
 import { isDone, missionOf, OURS } from './missions.ts';
 import { DIAMONDS, TEAM_NAMES, TEAMS } from './sides.ts';
@@ -152,11 +152,12 @@ const isLost = (g: Game, p: number, k: number): boolean => k <= flown(g, p) && !
 /** How a mission ended, and why. */
 function missionResult(g: Game, world: World, ships: number): Result {
   const { kind, name } = missionOf(g.config.campaign, g.melee.mission), left = `${ships} ship${ships === 1 ? '' : 's'} left.`;
+  const watching = !g.playersHere().length, who = watching ? 'They' : 'You';
   if (isDone(world)) {
-    const done = { flagship: 'The flagship is destroyed', monster: `${name} is dead`, protect: 'The ship got away safely', holdOut: 'You held out', storm: 'You rode out the storm' };
+    const done = { flagship: 'The flagship is destroyed', monster: `${name} is dead`, protect: 'The ship got away safely', holdOut: `${who} held out`, storm: `${who} rode out the storm` };
     return { title: 'Mission complete!', color: g.colors[0], sub: `${done[kind]}, with ${left}` };
   }
-  return { title: 'Mission failed', color: g.config.game.render.teamColors.orange[0], sub: wardLost(world) ? `The ship was destroyed. ${left}` : 'Your fleet is out of ships.' };
+  return { title: 'Mission failed', color: g.config.game.render.teamColors.orange[0], sub: wardLost(world) ? `The ship was destroyed. ${left}` : `${watching ? 'Their' : 'Your'} fleet is out of ships.` };
 }
 
 function meleeResult(g: Game): Result | null {
@@ -176,7 +177,7 @@ function meleeResult(g: Game): Result | null {
 export function Fleets({ g }: GameProps) {
   const { world } = g;
   if (!g.fightCrowd || !world) return null;
-  const names = g.campaign.run ? ['Your fleet', g.campaign.foes] : g.melee.mission ? [g.you === null ? 'The team' : 'Your team', 'Enemies'] : TEAM_NAMES;
+  const names = g.campaign.run ? ['Your fleet', g.campaign.foes] : g.melee.mission ? [g.playersHere().length ? 'Your team' : 'The team', 'Enemies'] : TEAM_NAMES;
   // (More of a mission's enemies may be on their way than ever come.)
   const came = (p: number, k: number) => !g.melee.mission || world.sides[p] === OURS || k <= flown(g, p);
   const called = (p: number) => (p === g.you ? 'You' : g.fightNames[p] || `Player ${p + 1}`);
@@ -239,7 +240,12 @@ function SideColumn({ g, side }: GameProps & { side: number }) {
 
 /** What the team is to do, and how hard that is. */
 function MissionColumn({ g }: GameProps) {
-  const { missions } = g.config.campaign, picked = missionOf(g.config.campaign, g.mission), may = g.mayPickMode;
+  const { missions } = g.config.campaign, picked = missionOf(g.config.campaign, g.mission), may = g.mayPickMode, list = useRef<HTMLDivElement>(null);
+  // (On a phone only two or three fit. The list alone moves, not the columns.)
+  useLayoutEffect(() => {
+    const all = list.current!.getBoundingClientRect(), one = list.current!.querySelector('[aria-pressed="true"]')!.getBoundingClientRect();
+    list.current!.scrollTop += Math.max(0, one.bottom - all.bottom) + Math.min(0, one.top - all.top);
+  }, [picked.id]);
   return (
     <Panel color={g.config.game.render.teamColors.orange[0]} id="mission" className="flex w-[480px] min-w-[270px] flex-1 flex-col px-3.5 py-3 phone:min-w-[250px] phone:px-2 phone:py-1.5">
       <div className="mb-2 flex shrink-0 items-center gap-3 phone:mb-1">
@@ -248,7 +254,7 @@ function MissionColumn({ g }: GameProps) {
           {SKILLS.map((level) => <SwitchButton key={level} data-level={level} pressed={g.mission.level === level} disabled={!may} onClick={() => g.setMission({ level })}>{SKILL_NAMES[level]}</SwitchButton>)}
         </div>
       </div>
-      <div role="group" aria-label="Mission" className="flex min-h-0 flex-1 flex-col gap-2 overflow-y-auto [--pc:var(--color-gold)] phone:gap-1">
+      <div ref={list} role="group" aria-label="Mission" className="flex min-h-0 flex-1 flex-col gap-2 overflow-y-auto [--pc:var(--color-gold)] phone:gap-1">
         {missions.map(({ id, name, text }) => (
           <Button key={id} data-mission={id} aria-pressed={id === picked.id} disabled={!may} onClick={() => g.setMission({ id })}
                   className={cx('shrink-0 bg-field px-3 py-1.5 text-left leading-snug font-normal phone:px-2 phone:py-1', id === picked.id ? 'border-gold shadow-[inset_4px_0_0_var(--color-gold)] disabled:opacity-100' : 'border-line')}>

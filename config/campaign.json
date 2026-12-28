@@ -390,7 +390,7 @@
   "missions": [
     {
       "id": "flagship", "kind": "flagship", "name": "The flagship", "foe": "Escort", "score": [14, 22],
-      "text": "Take the Dominion flagship apart, part by part, through three phases.",
+      "text": "Take the Dominion flagship apart, part by part.",
       "levels": [
         { "skill": "easy", "ships": { "one": 0, "more": 1 }, "atOnce": { "one": 0, "more": 0.9 }, "crew": { "one": 0.15, "more": 0.45 } },
         { "skill": "normal", "ships": { "one": 0, "more": 1 }, "atOnce": { "one": 0, "more": 0.9 }, "crew": { "one": 0.17, "more": 0.5 } },
@@ -440,8 +440,8 @@
       "storm": { "seconds": 45, "asteroids": 8, "speed": 2.2, "boulders": { "share": 0.1, "radius": [50, 75] } },
       "levels": [
         { "skill": "easy", "ships": { "one": 2, "more": 1 }, "atOnce": { "one": 1, "more": 0.5 }, "rocks": { "one": 0.8, "more": 0 } },
-        { "skill": "normal", "ships": { "one": 4, "more": 3 }, "atOnce": { "one": 2, "more": 0.8 }, "rocks": { "one": 1, "more": 0.3 } },
-        { "skill": "hard", "ships": { "one": 8, "more": 5 }, "atOnce": { "one": 2, "more": 1 }, "rocks": { "one": 1.2, "more": 0.5 } }
+        { "skill": "normal", "ships": { "one": 4, "more": 3 }, "atOnce": { "one": 2, "more": 1 }, "rocks": { "one": 1, "more": 0.2 } },
+        { "skill": "hard", "ships": { "one": 8, "more": 5 }, "atOnce": { "one": 2, "more": 1 }, "rocks": { "one": 1.2, "more": 0.2 } }
       ]
     }
   ],

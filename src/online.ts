@@ -53,7 +53,7 @@
 // snapshots put right whatever goes differently. Whoever is ready for another match is told then.
 
 import { loadConfig, browserReadJson, DownloadError } from './config.ts';
-import { tweakedReadJson, checkTweakFiles, countFightFiles } from './tweaks.ts';
+import { tweakedReadJson, checkTweakFiles, countFightFiles, tweaksMissions } from './tweaks.ts';
 import { CONFIG_VERSION, migrateTweaks } from './migrations.ts';
 import { NetLink, JoinError, Lockstep, SPECTATOR, MAX_DELAY_TICKS, GOODBYE_MS, delayTicksFor, hashText, inputDelayFor, isPlayer, joinError, playersCanMend, normalizeCode, linkCode, type BrokerState, type Channel, type JoinStage } from './net.ts';
 import { asReported, countEvent, reportError, reportOutOfTurn, reportOverLimit, reportPlayerProblem } from './telemetry.ts';
@@ -1813,7 +1813,7 @@ export class OnlineSession {
   /** Guest or spectator: switch to the host's config, with these of its tweaks, and say so. `changed`: we were already playing with an earlier one. */
   playWith(config: Config, hash: string, files: TweakFiles, changed: boolean): void {
     const g = this.game;
-    this.hostTweaks = countFightFiles(files);
+    this.hostTweaks = countFightFiles(files) || Number(tweaksMissions(files));
     g.useGameConfig({ ...config, tweaks: this.hostTweaks });
     this.configHash = hash;
     this.settled = true;

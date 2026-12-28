@@ -341,7 +341,7 @@ Every `config/teams.json` setting is in [docs/config-reference.md](docs/config-r
 
 ## Melee
 
-A match in which two to four players all fight at once. Pick **Melee** at the top of the menu.
+A match in which two to four players all fight at once, or one to four against a mission. Pick **Melee** at the top of the menu.
 
 At one keyboard it is you, one other person at most (**Add player 2**) and computer pilots in the other seats (**Add computer**).
 On a phone or tablet it is you against computers.
@@ -360,14 +360,14 @@ Shots go through partners, but a hard bump still hurts. The blue team starts on 
 (`render.teamColors`, `match.teamStartPositions`). The special key, or ⇄, takes a player over to the other team. Online everyone changes their own side and may draw or keep
 their team's ships, and the host moves the computers.
 
-**PvE** puts everyone on one team, against a mission instead of other players. Pick one, and Easy, Normal or Hard, on the right of the menu (online anybody can):
+**PvE** puts everyone on one team, against a mission instead of other players. Pick one, and Easy, Normal or Hard, on the right of the menu (online any player can):
 
 - **The flagship** and **The Kraken** have to be destroyed.
 - **Protect the jump ship** from the rocks that are headed for it, until its drive is ready.
 - **Hold out** while enemies keep coming, or **Ride out the storm**.
 
 There can be one player to four, and computers can fly with you. The more there are, the harder the mission gets. The team shares one list of ships, as above, and has failed once it is out of them.
-`missions` in `config/campaign.json` has every number, and you can add missions of your own there.
+The numbers are in `config/campaign.json`, where you can also add missions of your own: `missions`, and for the flagship's parts and the jump ship `flagship` and `wards`.
 
 In a melee of three or four, your camera shows everyone up to a limit (`render.camera.maxViewHeight`). Past that it stays with your own ship, and arrows at the edge
 point to the others. Two people at one screen, and whoever is out of ships, or watches, see everyone.

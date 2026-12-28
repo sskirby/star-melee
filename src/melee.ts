@@ -53,7 +53,7 @@ export class MeleeRoom {
   /** Who flies each ship of the last match that began, if they are still there. (When it is over, those in the room may move up.) */
   private flyers: (Channel | null)[] = [];
   /** ...and the computer, for whoever isn't. */
-  private pilots: (AIPilot | null)[] = [];
+  pilots: (AIPilot | null)[] = [];
   private rng: Rng = makeRng(0);
   /** How many watch, as everyone was last told. */
   private watching = -1;
