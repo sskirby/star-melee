@@ -537,6 +537,10 @@ export const MIGRATIONS: Migration[] = [
     }))),
   },
   {
+    note: 'combat.friendlyFire is now combat.ownShotsHurt: it was only ever about a ship\'s own shots',
+    run: (m) => m.rename('config/game.json', 'combat.friendlyFire', 'combat.ownShotsHurt'),
+  },
+  {
     note: 'each ship\'s signature is in its own file (signature), not in a list in config/campaign.json',
     run: (m) => {
       const list = takeAt(m.files[CAMPAIGN], ['signatures']);
@@ -1004,7 +1008,7 @@ const BATTLE_PARTS: readonly Json[] = [
   { id: 'standby', name: 'Battle stations', icon: 'M3 4h18v12h-9l-5 5v-5H3zM7 8.500h10v-1.500H7zM7 12.500h7V11H7z', description: 'The ark can be called twice in a battle, not once', metal: 20, after: ['crates', 'guns', 'scramble'], adds: { calls: 1 } },
 ];
 
-/** For migration 49: the signatures as config/campaign.json had them, by ship. */
+/** For migration 50: the signatures as config/campaign.json had them, by ship. */
 export const SIGNATURES: Record<string, Json> = {
   chrome_raider: { name: 'Proximity fuses', description: 'Blast Shells go off as they pass an enemy', change: { primary: { type: 'projectile', explode: { proximity: 30 } } } },
   grid_lightjet: { name: 'Lasting light', description: 'Light Walls stand twice as long', change: { secondary: { type: 'channel', trail: { duration: 8 } } } },

@@ -222,11 +222,11 @@ export class GauntletMode extends RunMode {
       if (this.game.overlay !== 'menu') return;
       await this.reloadLists();
       const { leaderboard, daily } = this;
-      if (times > 1 && [...leaderboard.runs ?? [], ...daily.list?.runs ?? []].some((r) => leaderboard.isMine(r) && leaderboard.isRenaming(r))) this.lookForNames(times - 1);
+      if (times > 1 && (leaderboard.awaitsName || daily.list?.runs.some((r) => leaderboard.isMine(r) && leaderboard.isRenaming(r)))) this.lookForNames(times - 1);
     })(), LOOK_MS);
   }
 
-  private async reloadLists(): Promise<void> { await Promise.all([this.leaderboard.runs && this.leaderboard.load('reload'), this.daily.reload()]); }
+  private async reloadLists(): Promise<void> { await Promise.all([this.leaderboard.reload(), this.daily.reload()]); }
 
   /** Delete every run that was sent to the shared leaderboard from this browser. */
   deleteSent(): void { void this.leaderboard.deleteSent().then(() => { if (this.leaderboard.deleting === 'deleted') void this.daily.reload(); }); }

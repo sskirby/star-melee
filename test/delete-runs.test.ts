@@ -366,6 +366,32 @@ test('after deleting, the list is asked for again, past what the browser kept of
   assert.equal(cache, 'reload');
 });
 
+test('after deleting, the lists of other seasons are asked for again too', async () => {
+  const p = await menu(), { leaderboard } = p.game.gauntlet;
+  leaderboard.go(-1);
+  await settle();
+  await leaderboard.send(run(1), 'Ann');
+  leaderboard.leave();
+  answer = (url, body) => (url.endsWith('/delete') ? { deleted: [] } /* an earlier try did it, whose answer got lost */ : body ? usual(url, body) : { runs: [entry(501)] });
+  p.game.gauntlet.deleteSent();
+  await settle();
+  leaderboard.season--;
+  assert.deepEqual(leaderboard.runs!.map((r) => r.id), [501]);
+});
+
+test('runs of an earlier season that were deleted are gone from its list too', async () => {
+  const p = await menu(), { leaderboard } = p.game.gauntlet;
+  answer = (url, body) => (url.endsWith('/delete') ? { deleted: [500] } : body ? usual(url, body) : { runs: [entry(500), entry(501)] });
+  leaderboard.go(-1);
+  await settle();
+  await leaderboard.send(run(1), 'Ann');
+  leaderboard.leave();
+  p.game.gauntlet.deleteSent();
+  await settle();
+  leaderboard.season--;
+  assert.deepEqual(leaderboard.runs!.map((r) => r.id), [501]);
+});
+
 test('what another tab sent or deleted shows here too', async () => {
   const p = await menu();
   p.page.localStorage.setItem(KEY, JSON.stringify([{ ship: 'x', seed: 1, secret: 'a'.repeat(32) }]));

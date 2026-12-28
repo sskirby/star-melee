@@ -546,6 +546,11 @@ test('a signature that is not whole is left out, and doesn\'t keep the game from
   await assertLeftOut({ [TALON]: { signature: { change: { primary: { damage: 2 } } } } }, 'talon_interceptor.json: signature.change.primary.type');
 });
 
+test('mistakes in a signature hide none in the rest of the ship\'s file', async () => {
+  const many = Object.fromEntries(Array.from({ length: 200 }, (_, i) => [`k${i}`, 1e31]));
+  await assert.rejects(load({ [TALON]: { signature: { change: { primary: { type: 'projectile', ...many } } }, ai: { preferredRange: 'far' } } }), /ai\.preferredRange must be a number/);
+});
+
 test('a ship can do without a signature', async () => {
   assert.equal(await talonsOwn({ [TALON]: { signature: null } }), undefined);
   await loadConfig(tweakedReadJson(fsRead, { [TALON]: { signature: null } }), (problems) => assert.fail(describeProblems(problems)));
