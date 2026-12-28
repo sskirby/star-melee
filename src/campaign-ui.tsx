@@ -174,7 +174,7 @@ function CampaignScreen({ g }: GameProps) {
       <TopBar g={g} c={c} />
       <div className="flex min-h-0 flex-1 max-[720px]:flex-col phone:flex-row!">
         <GalaxyMap g={g} c={c} />
-        <aside ref={panel} id="map-panel" className="flex w-[340px] flex-none flex-col gap-3 overflow-y-auto border-l border-line bg-panel px-4 pt-3 pb-14 scroll-pb-14 max-[720px]:h-1/2 max-[720px]:w-auto max-[720px]:border-t max-[720px]:border-l-0 phone:h-auto! phone:w-[270px]! phone:gap-2 phone:border-t-0! phone:border-l! phone:px-3 phone:pt-2 phone:text-xs">
+        <aside ref={panel} id="map-panel" className="flex w-[340px] flex-none flex-col gap-3 overflow-y-auto border-line bg-panel shadow-[-1px_0_0_var(--color-line)] max-[720px]:shadow-none phone:shadow-none px-4 border-b-[52px] border-b-transparent pt-3 pb-3 phone:border-b-0 phone:pb-14 phone:scroll-pb-14 max-[720px]:h-1/2 max-[720px]:w-auto max-[720px]:border-t max-[720px]:border-l-0 phone:h-auto! phone:w-[270px]! phone:gap-2 phone:border-t-0! phone:border-l! phone:px-3 phone:pt-2 phone:text-xs">
           {g.campaign.list === 'ships' ? <BuildList g={g} c={c} /> : g.campaign.list === 'ark' ? <ArkList g={g} c={c} /> : g.campaign.list === 'ace' && c.newAce ? <AcePanel g={g} c={c} /> : g.campaign.list === 'pick' && shipPick(c) ? <PickPanel g={g} c={c} /> : g.campaign.list === 'market' && marketOf(c) ? <MarketPanel g={g} c={c} /> : g.campaign.list === 'rival' && shipTrade(c) ? <TradePanel g={g} c={c} /> : g.campaign.improving !== null && c.choices.length > 0 ? <ImproveList g={g} c={c} /> : g.campaign.probing ? <ProbePanel g={g} c={c} /> : <HexPanel g={g} c={c} />}
         </aside>
       </div>

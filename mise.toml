@@ -1,5 +1,5 @@
 [tools]
-node = "26.15.0"
+node = "26.15.1"
 
 [tasks.install]
 description = "Install npm packages (skipped while package-lock.json is unchanged)"
@@ -43,7 +43,7 @@ depends = ["install"]
 run = "npx tsc -p ."
 
 [tasks.lint]
-description = "Find maths and colours written out by hand that have a name in the code; --fix rewrites the simple ones (tools/lint.ts)"
+description = "Find maths and colours written out by hand that have a name in the code, and tests that wait for time to pass; --fix rewrites the simple ones (tools/lint.ts)"
 depends = ["install"]
 run = "node tools/lint.ts"
 

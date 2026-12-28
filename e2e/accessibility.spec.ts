@@ -1,5 +1,5 @@
 // What players who ask for less motion, or use a screen reader, get.
-import { test, expect, openGame, waitForGame } from './fixtures.ts';
+import { test, expect, noPixels, openGame, waitForGame } from './fixtures.ts';
 import type { Page } from '@playwright/test';
 
 const heard = (page: Page) => page.locator('#announcer');
@@ -71,4 +71,66 @@ test('messages and results reach a screen reader through a live region that is a
   expect(title).toMatch(/^Player 1 wins!$/);
   await expect(heard(page)).toContainText(`${title} ${sub}`);
   await expect(heard(page)).toHaveAttribute('data-same', 'yes');
+});
+
+test('whoever opens a page or a panel from the keyboard is back on its button as they close it', async ({ page }) => {
+  await noPixels(page);
+  await openGame(page);
+  const openedByKey = async (button: string) => { await page.locator(button).focus(); await page.keyboard.press('Enter'); };
+  const back = async () => { await page.keyboard.press('Escape'); await page.evaluate(() => window.kirbyMelee.tick(1 / 60)); }; // (the game's clock stands still here)
+  for (const button of ['#btn-arena', '#btn-how', '#btn-settings']) {
+    await openedByKey(button);
+    expect(await page.evaluate(() => window.kirbyMelee.sidePage), button).not.toBeNull();
+    await back();
+    await expect(page.locator(button)).toBeFocused();
+  }
+  await openedByKey('#btn-settings');
+  await openedByKey('#btn-keys'); // (a page opened from a page)
+  await back();
+  await expect(page.locator('#btn-keys')).toBeFocused();
+  await back();
+  await openedByKey('#btn-arena');
+  await openedByKey('#btn-arena-custom');
+  await openedByKey('#btn-arena-back');
+  await expect(page.locator('#btn-arena-custom')).toBeFocused();
+});
+
+// (Two cases each, as opening the page is what takes the time.)
+const keyboard = (page: Page) => ({
+  open: async (button: string) => { await page.locator(button).focus(); await page.keyboard.press('Enter'); },
+  press: async (key: string) => { await page.keyboard.press(key); await page.evaluate(() => window.kirbyMelee.tick(1 / 60)); }, // (the game's clock stands still here)
+});
+
+test('a page closed with the mouse, or opened with it, leaves no button with the focus, so that Enter starts the fight', async ({ page }) => {
+  await noPixels(page);
+  await openGame(page);
+  const { open, press } = keyboard(page);
+  await open('#btn-arena');
+  await page.locator('#btn-arena-done').click();
+  await expect(page.locator('#btn-arena')).not.toBeFocused();
+  await open('#btn-arena');
+  await press('Escape');
+  await page.locator('#btn-arena').click();
+  await press('Escape');
+  await expect(page.locator('#btn-arena')).not.toBeFocused();
+});
+
+test('a key that opens another page does not lose the way back to the first one\'s button', async ({ page }) => {
+  await noPixels(page);
+  await openGame(page);
+  const { open, press } = keyboard(page);
+  await open('#btn-how');
+  await press('F10');
+  await press('Escape');
+  await expect(page.locator('#btn-how')).toBeFocused();
+});
+
+test('a page that the game closes gives no button the focus', async ({ page }) => {
+  await noPixels(page);
+  await openGame(page);
+  await page.evaluate(() => { const k = window.kirbyMelee; k.startMatch({ seed: 1 }); k.togglePause(); });
+  await keyboard(page).open('#btn-settings');
+  await page.evaluate(() => window.kirbyMelee.quitMatch());
+  await expect(page.locator('#menu')).toBeVisible();
+  await expect(page.locator('#btn-settings')).not.toBeFocused();
 });

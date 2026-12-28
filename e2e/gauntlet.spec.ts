@@ -4,7 +4,7 @@ import type { Locator, Page } from '@playwright/test';
 import { hashOf, MARK_LENGTH, SEASON } from '../src/sent-run.ts';
 import { loadConfig } from '../src/config.ts';
 import { upgradeById, type Offer } from '../src/gauntlet.ts';
-import { readJson } from '../test/helpers.ts';
+import { readJson } from '../test/read-json.ts';
 
 test.use({ viewport: { width: 1400, height: 900 } });
 test.beforeEach(({ page }) => noPixels(page));
@@ -39,6 +39,15 @@ const longOffers = async (ship: string, own: string): Promise<Offer[]> => {
     const upgrade = upgradeById(config, id)!;
     return { upgrade: upgrade.graft ? { ...upgrade, description: `${does[from]}. In place of your ${own}` } : upgrade };
   });
+};
+/** Press Enter on a button that goes once it has done its job, and again: that one, meant for it, must not start a run. */
+const enterTwice = async (page: Page, button: Locator) => {
+  await button.focus();
+  await page.keyboard.press('Enter');
+  await expect(button).toHaveCount(0);
+  await page.keyboard.press('Enter');
+  await tick(page, 2);
+  expect(await page.evaluate(() => window.kirbyMelee.overlay)).toBe('menu');
 };
 const offers = (page: Page) => page.locator('#gauntlet-between .offers button');
 
@@ -131,6 +140,68 @@ test('today\'s run by mouse: see who comes and the list of the day and of the da
   await expect(page.locator('#players .ships [data-id="talon_interceptor"]')).toHaveClass(/sel/);
 });
 
+/** The daily run can't be reached, until what this returns is called. */
+const dailyDown = async (page: Page) => {
+  let down = true;
+  await page.route(/\/runs\/daily/, (route) => (down ? route.abort() : route.fallback()));
+  return () => { down = false; };
+};
+
+test('Enter again after "Try again" has brought today\'s run doesn\'t start it', async ({ page }) => {
+  await answerDaily(page);
+  const back = await dailyDown(page);
+  await openGauntlet(page);
+  await page.getByRole('button', { name: 'Today\'s run' }).click();
+  const again = page.locator('#gauntlet, #players').getByRole('button', { name: 'Try again' });
+  await expect(again).toBeVisible();
+  back();
+  await enterTwice(page, again);
+  await expect(page.locator('.who-comes li')).toHaveCount(8);
+});
+
+test('what took the focus from "Try again" still has it after a look at another window', async ({ page }) => {
+  await answerDaily(page);
+  const back = await dailyDown(page);
+  await openGauntlet(page);
+  await page.getByRole('button', { name: 'Today\'s run' }).click();
+  const again = page.getByRole('button', { name: 'Try again' });
+  await expect(again).toBeVisible();
+  back();
+  await again.focus();
+  await page.keyboard.press('Enter');
+  const heading = page.locator('.todays-run h3');
+  await expect(heading).toBeFocused();
+  await heading.evaluate((h) => h.dispatchEvent(new FocusEvent('blur'))); // as when the window loses the focus: the page's own stays
+  await expect(heading).toBeFocused();
+});
+
+test('Enter again after "Try again" has brought the list of another day doesn\'t start a run', async ({ page }) => {
+  await answerDaily(page);
+  await openGauntlet(page);
+  await page.getByRole('button', { name: 'Today\'s run' }).click();
+  await page.locator('#run-lists').getByRole('button', { name: 'Leaderboard' }).click();
+  await expect(page.locator('#gauntlet')).toContainText('Vega');
+  const back = await dailyDown(page);
+  await page.getByRole('button', { name: 'The day before' }).click();
+  const again = page.locator('#gauntlet').getByRole('button', { name: 'Try again' });
+  await expect(again).toBeVisible();
+  back();
+  await enterTwice(page, again);
+  await expect(page.locator('.shared-runs li')).toContainText('Orbit');
+});
+
+for (const what of ['.todays-run h3', '.day span']) {
+  test(`a click on ${what} takes no Enter from the start of today's run`, async ({ page }) => {
+    await answerDaily(page);
+    await openGauntlet(page);
+    await page.getByRole('button', { name: 'Today\'s run' }).click();
+    await page.locator(what).click();
+    await page.keyboard.press('Enter');
+    await tick(page);
+    expect(await state(page)).toBe('playing');
+  });
+}
+
 test('a player sees a mark on a run whose name was replaced, and gives it theirs in its line', async ({ page }) => {
   const secret = '1'.repeat(32), asked: unknown[] = [];
   const run = { id: 1, name: 'Pilot 4821', ship: 'red_marlin', points: 900, won: 6, of: 8, upgrades: [], repairs: 0, at: 0, balance: 1, mark: (await hashOf(secret)).slice(0, MARK_LENGTH), standIn: true };
@@ -161,24 +232,15 @@ test('the leaderboard: an empty new season, the season before it, and back', asy
   await page.route(/workers\.dev\/runs/, (route) => (down ? route.abort() : route.fulfill({ json: { runs: route.request().url().endsWith(`=${SEASON}`) ? [] : old }, headers: { 'access-control-allow-origin': '*' } })));
   await openGauntlet(page);
   await page.getByRole('button', { name: 'Leaderboard' }).click();
-  // Each button here goes once it has done its job, and the next Enter, meant for it, must not start a run.
-  const enterTwice = async (button: Locator) => {
-    await button.focus();
-    await page.keyboard.press('Enter');
-    await expect(button).toHaveCount(0);
-    await page.keyboard.press('Enter');
-    await tick(page, 2);
-    expect(await page.evaluate(() => window.kirbyMelee.overlay)).toBe('menu');
-  };
   down = true;
   await page.locator('#btn-season-before').click();
   const again = page.locator('#gauntlet').getByRole('button', { name: 'Try again' });
   await expect(again).toBeVisible();
   down = false;
-  await enterTwice(again);
+  await enterTwice(page, again);
   await expect(page.locator('.shared-runs li')).toHaveCount(1);
   await page.getByRole('button', { name: 'The season after' }).click();
-  await enterTwice(page.locator('#btn-season-before'));
+  await enterTwice(page, page.locator('#btn-season-before'));
   await page.getByRole('button', { name: 'The season after' }).click();
   await expect(page.locator('#gauntlet')).toContainText(`Season ${SEASON}, now`);
   // The next look begins with the newest season.
@@ -395,7 +457,7 @@ test('runs are deleted by holding a button', async ({ page }) => {
   await button.blur();
   await tick(page, 70);
   await page.keyboard.up(' ');
-  await page.waitForTimeout(100);
+  await page.waitForTimeout(100); // lint-ok sleep: time for a request that should not come
   expect(deleted).toBe(0);
 
   // Held on after that has failed, it is not a second press.

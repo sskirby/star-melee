@@ -13,7 +13,8 @@ import { factionCard, factionsOf, type FactionState, ownerOf, SIZES } from './fa
 import { EMPTY_SPACE, NEBULA_KINDS, SKY_H, SKY_W, type SkySpec } from './skygen.ts';
 import { runBands } from './texture-jobs.ts';
 import { skyPalettes } from './views/sky.ts';
-import type { Campaign, Mover, Place } from './campaign.ts';
+import type { Campaign, Place } from './campaign.ts';
+import { type Mover, movesOf, wayOf, wayShown } from './dominion.ts';
 import type { Portraits } from './portraits.ts';
 import type { Terrain } from './terrain.ts';
 import type { CampaignTerrain, Color, GameConfig, ShipConfig } from './types.ts';
@@ -191,7 +192,7 @@ export class MapPainter {
     let going = false;
     for (const p of this.patrols.keys()) if (!movers.includes(p)) this.patrols.delete(p);
     for (const p of movers) {
-      const to = hexCentre(p), was = this.patrols.get(p) ?? to, far = Math.hypot(to.x - was.x, to.y - was.y) > (c.speedOf(p) + 1) * Math.sqrt(3);
+      const to = hexCentre(p), was = this.patrols.get(p) ?? to, far = Math.hypot(to.x - was.x, to.y - was.y) > (movesOf(c, p) + 1) * Math.sqrt(3);
       const at = far ? to : was /* (they came through a gate) */, next = { x: follow(at.x, to.x, dt), y: follow(at.y, to.y, dt) };
       this.patrols.set(p, next);
       going ||= next.x !== to.x || next.y !== to.y;
@@ -407,7 +408,7 @@ export class MapPainter {
 
   /** The way that ships of the Dominion are headed: dots from hex to hex, and a mark where it ends. `chosen`: the player looks at it. */
   private paintHeading(g: CanvasRenderingContext2D, patrol: Mover, chosen: boolean): void {
-    const { campaign: c } = this.view!, way = c.wayShown(patrol), whole = way.length === c.wayOf(patrol).length;
+    const { campaign: c } = this.view!, way = wayShown(c, patrol), whole = way.length === wayOf(c, patrol).length;
     if (!way.length) return;
     const spots = [this.patrols.get('kind' in patrol ? patrol : c.state.flagship) ?? hexCentre(patrol), ...way.map(hexCentre)], end = spotOf(spots.at(-1)!, this.size), { hex: s } = end;
     g.save();

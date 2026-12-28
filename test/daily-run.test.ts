@@ -36,7 +36,9 @@ beforeEach(() => {
 });
 afterEach(() => { globalThis.fetch = fetch; });
 
-const loaded = async ({ game }: BareGame) => { await sleep(1); while (game.gauntlet.daily.loading) await sleep(1); };
+/** A few turns of the event loop: `fetch` above answers within them, however slow the machine is. */
+const answered = async () => { for (let i = 0; i < 5; i++) await new Promise((next) => { setImmediate(next); }); };
+const loaded = async ({ game }: BareGame) => { await answered(); while (game.gauntlet.daily.loading) await sleep(1); };
 /** The game with today's run picked, somebody at the keys. `wins`: how many they try for. */
 async function openToday(wins?: number): Promise<BareGame> {
   const p = await openReleased(wins);
@@ -182,6 +184,28 @@ test('a run from a newer release asks for a reload, and does not start', async (
   assert.equal(p.game.state, 'menu');
 });
 
+test('a run from a newer release still only asks for a reload once the service is down', async () => {
+  const p = await newerRelease(), { daily } = p.game.gauntlet;
+  days = () => new Error('offline');
+  void daily.loadToday();
+  await loaded(p);
+  assert.ok(daily.down);
+  p.assertSays('players', 'Reload the page');
+  p.assertNeverSays('players', 'Try again');
+});
+
+test('while today\'s run loads there is nothing to try again', async () => {
+  const p = await openReleased();
+  p.game.gauntlet.setToday(true);
+  p.assertSays('players', 'Loading today\'s run…');
+  p.assertNeverSays('players', 'Try again');
+});
+
+test('nothing follows today\'s date', async () => {
+  const p = await openToday();
+  p.assertNeverSays('gauntlet', `${dayName(DAY)} ·`);
+});
+
 test('a ship of one\'s own needs no service', async () => {
   const p = await offline();
   p.game.gauntlet.setToday(false);
@@ -231,14 +255,14 @@ async function downForAnHour(t: TestContext) {
   days = () => ({ error: 'broken' });
   asked = [];
   for (; clock < start + HOUR; clock += 5000) { p.tick(); await loaded(p); }
-  await sleep(1);
+  await answered();
   return { p, times: asked.length };
 }
 /** Today's run, picked while the service answers like this. */
 async function openWhile(answer: unknown): Promise<BareGame> {
   days = () => answer;
   const p = await openToday();
-  await sleep(1);
+  await answered();
   return p;
 }
 
@@ -262,7 +286,7 @@ test('a lost connection does not hide an error of the service that comes after',
   const other = await openWhile(new Error('offline'));
   days = () => ({ error: 'broken' });
   await other.game.gauntlet.daily.loadToday();
-  await sleep(1);
+  await answered();
   assert.equal(errors.length, 2);
 });
 
@@ -293,7 +317,7 @@ test('a day that has gone leads back to today, and trouble with one day says not
   let answer = () => {};
   globalThis.fetch = async (...asks) => { await new Promise<void>((resolve) => { answer = resolve; }); return fetch(...asks); };
   daily.go(-2);
-  await sleep(1);
+  await answered();
   p.assertSays('gauntlet', 'Loading…'); // (another try, which may do better)
   answer();
   await loaded(p);
@@ -321,11 +345,11 @@ test('an answer that comes late changes nothing about the day on show, or about 
     return new Response(JSON.stringify({ today, left: HOUR, run: { ...RUN, day }, runs: [] }));
   };
   daily.go(-1);
-  await sleep(1);
+  await answered();
   daily.go(-1);
-  await sleep(1);
+  await answered();
   answers[0](DAY);
-  await sleep(5);
+  await answered();
   assert.deepEqual([daily.day, daily.loading], [DAY - 2, true], 'still on the way');
   answers[1](DAY - 1);
   await loaded(p);
@@ -349,13 +373,13 @@ test('an arrow pressed while the new day loads in the background is obeyed at on
     return new Response(JSON.stringify({ today: DAY + 1, left: HOUR, run: { ...RUN, day }, runs: [] }));
   };
   p.tick();
-  await sleep(1);
+  await answered();
   daily.go(1);
   p.assertSays('gauntlet', dayName(DAY)); // (to today, which is loading already)
   daily.go(-2);
-  await sleep(1);
+  await answered();
   answers.get(DAY + 1)!();
-  await sleep(5);
+  await answered();
   assert.deepEqual([daily.day, daily.down, daily.run?.day], [DAY - 2, false, DAY + 1]);
   answers.get(DAY - 2)!();
   await loaded(p);
@@ -371,13 +395,13 @@ test('today\'s run is seen when it comes, also after the day that was asked for 
     return new Response(JSON.stringify({ today: DAY + 1, left: HOUR, run: { ...RUN, day: Number(day ?? DAY + 1) }, runs: [] }));
   };
   p.tick();
-  await sleep(1);
+  await answered();
   daily.go(-1);
-  await sleep(1);
+  await answered();
   answers.get(`${DAY - 1}`)!();
   await loaded(p);
   answers.get(null)!();
-  await sleep(5);
+  await answered();
   p.assertSays('players', 'Nova Ascendant', 'Everyone flies this ship today');
   p.assertSays('gauntlet', dayName(DAY - 1));
 });

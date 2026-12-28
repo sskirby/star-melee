@@ -548,3 +548,8 @@ for (const [browser, userAgent, tip] of [
     assert.deepEqual(shown(), tip ? [tip] : [], 'paused');
   });
 }
+
+test('a touch screen held upright is asked to turn its device, which may be a tablet', async () => {
+  const p = await openGame();
+  p.assertSays('rotate-note', 'Turn your device sideways to play.');
+});

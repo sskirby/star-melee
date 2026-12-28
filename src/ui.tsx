@@ -117,6 +117,40 @@ export function renderFatal(container: HTMLElement, { title, message, store, rel
 
 // ---------------------------------------------------------------- the whole UI
 
+type SidePageName = Game['sidePage'];
+
+/** The side page that one is opened over, where there is one. */
+const OVER: Partial<Record<NonNullable<SidePageName>, SidePageName>> = { keys: 'settings', customHazards: 'arena' };
+
+/**
+ * A side page takes the focus, and the button that opened it goes, or lies under it. Whoever uses the keyboard gets the
+ * focus back on that button as they close it. (The mouse and a finger give no button the focus, see mountUi, and leave it
+ * alone: Enter is for Fight! then.)
+ */
+function useReturnFocus(g: Game): void {
+  const page = g.sidePage, was = useRef(page), openers = useRef(new Map<SidePageName, { id: string; over: Game['overlay'] }>());
+  const had = page !== was.current ? document.activeElement?.id : undefined; // (before this is drawn)
+  useLayoutEffect(() => {
+    const before = was.current;
+    if (before === page) return;
+    was.current = page;
+    let closed = before; // the one that was opened over what is up now, if this is the way back
+    while (closed && (OVER[closed] ?? null) !== page) closed = OVER[closed] ?? null;
+    if (closed) {
+      const from = openers.current.get(closed);
+      openers.current.delete(closed);
+      // (A page that goes because the screen under it did, as a guest joins, was not closed by whoever reads it.)
+      if (from && from.over === g.overlay && !g.fighting && !document.documentElement.dataset.pointer) document.getElementById(from.id)?.focus();
+    } else if (page) {
+      // From one page straight to another, by a key: its button is gone with the page, so the first one's is still the way back.
+      const switched = !!before && OVER[page] !== before && !(had && document.getElementById(had));
+      const from = switched ? openers.current.get(OVER[before] ?? before) : had ? { id: had, over: g.overlay } : undefined;
+      if (from) openers.current.set(page, from);
+      else openers.current.delete(page);
+    }
+  });
+}
+
 /** Everything on the screen but the 3D view and the config editor, of which only "Reset all tweaks" is here. (Exported for the unit tests, which read its words: test/bare-game.ts.) */
 export function App({ g }: GameProps) {
   const ov = g.overlay;
@@ -126,6 +160,7 @@ export function App({ g }: GameProps) {
   useLayoutEffect(() => { const el = document.activeElement; if (fighting && (el instanceof HTMLButtonElement || el instanceof HTMLInputElement)) el.blur(); }, [fighting]);
   const touchP = g.touchUi ? g.touchPlayer() : null, flying = touchP !== null && !g.onlinePaused;
   const paused = ov === 'pause' || g.onlinePaused, gear = g.maySidePage;
+  useReturnFocus(g);
   return (
     <>
       <Announcer g={g} />

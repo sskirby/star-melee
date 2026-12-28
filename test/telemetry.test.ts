@@ -1,3 +1,4 @@
+import './chance.ts';
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { MatchStats, NetStats, onlineNumbers, telemetryOn, whoReports } from '../src/telemetry.ts';

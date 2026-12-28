@@ -63,7 +63,7 @@ export function ArenaPanel({ g }: GameProps) {
       <SwitchRow id="hazard-level" label="Hazards" className="w-100 phone:w-auto phone:[&_button]:py-1">
         {HAZARD_LEVELS.map((level) => <SwitchButton key={level} data-level={level} pressed={arena.hazards === level} disabled={!may} onClick={() => g.setArena({ hazards: level })}>{capital(level)}</SwitchButton>)}
         {/* (Whoever may not change them may look at them.) */}
-        <SwitchButton data-level="custom" pressed={custom} disabled={!may && !custom} onClick={() => { if (!custom) g.setArena({ hazards: g.customHazards }); g.openSidePage('customHazards'); }}>Custom ›</SwitchButton>
+        <SwitchButton id="btn-arena-custom" data-level="custom" pressed={custom} disabled={!may && !custom} onClick={() => { if (!custom) g.setArena({ hazards: g.customHazards }); g.openSidePage('customHazards'); }}>Custom ›</SwitchButton>
       </SwitchRow>)}>
       <div className="mb-3 flex items-center gap-x-4 phone:mb-1.5 phone:gap-x-3">
         <p className="m-0 flex-1 text-sm opacity-70 phone:text-2xs">{custom ? 'Each hazard as you picked it: Custom shows them.' : HAZARDS_HELP}</p>

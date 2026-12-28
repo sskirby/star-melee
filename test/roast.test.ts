@@ -50,6 +50,11 @@ test('roasts can be rewritten in config', () => {
   assert.ok(game.variety!.centralBodyTypes![0].names!.includes(w.theme.centralBody.name), 'the name comes from the rolled type');
 });
 
+test('a roast calls a ship named "The ..." so once', () => {
+  const w = crash(0.9, game, 1, { ...ships[0], name: 'The Kraken' });
+  assert.deepEqual(roasts(w, { ...game.roasts, centralBody: ['The {ship} is flat'] }), ['The Kraken is flat']);
+});
+
 test('a fatal asteroid crash is roasted too', () => {
   const w = new World(game, [ships[0], ships[1]], { seed: 1 });
   const s = w.ships[0];
