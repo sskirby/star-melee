@@ -19,31 +19,12 @@ test('budgets saved with a fraction, before they had to be whole numbers, are ro
   assert.deepEqual(parseLocalChoices('{"extras":[10.4,-0.6],"crowd":[{"budget":60.4}]}'), { extras: [10, -1], players: [], crowd: [{ budget: 60 }] });
 });
 
-// A team battle was a mode of its own, until a melee between two teams took its place.
-const TEAM_BATTLE = { mode: 'team', players: [{ ship: 'a', human: true, skill: 'normal', budget: 100 }, { ship: 'b', human: false, skill: 'hard', budget: 150 }] };
-const PLAYERS = [{ ship: 'a', human: true, skill: 'normal' }, { ship: 'b', human: false, skill: 'hard' }];
-
-test('a menu saved on a team battle is one of two teams in a melee, with the same two players', () => {
-  assert.deepEqual(parseLocalChoices(JSON.stringify(TEAM_BATTLE)),
-    { mode: 'melee', twoTeams: true, players: PLAYERS, crowd: [{ human: true, skill: 'normal', side: 0 }, { human: false, skill: 'hard', side: 1 }] });
+test('a menu saved on a mode that is gone opens on the one a first visit does, with its players', () => {
+  assert.deepEqual(parseLocalChoices('{"mode":"team","players":[{"ship":"a","human":true},{"ship":"b","human":false}]}'), { players: [{ ship: 'a', human: true }, { ship: 'b', human: false }] });
 });
 
-test('a menu saved on a team battle keeps the seats that its melee had', () => {
-  const crowd = [{ human: true }, { human: false }, { human: false, budget: 80 }];
-  assert.deepEqual(parseLocalChoices(JSON.stringify({ ...TEAM_BATTLE, crowd, pve: true })), { mode: 'melee', twoTeams: true, players: PLAYERS, crowd });
-});
-
-test('a saved team battle of the computer against player 2 has one person, who is player 1', () => {
-  const { crowd } = parseLocalChoices(JSON.stringify({ mode: 'team', players: [{ human: false, skill: 'hard' }, { human: true }] }));
-  assert.deepEqual(crowd!.map((p) => [p.human, p.skill, p.side]), [[true, undefined, 0], [false, 'hard', 1]]);
-});
-
-test('a saved team battle with players that are nothing still opens', () => {
-  assert.equal(parseLocalChoices('{"mode":"team","players":[null,7]}').mode, 'melee');
-});
-
-test('a budget saved for a team battle is not kept for a duel', () => {
-  assert.deepEqual(parseLocalChoices(JSON.stringify({ ...TEAM_BATTLE, mode: 'duel' })), { mode: 'duel', players: PLAYERS });
+test('a budget saved for a player of a duel, as older releases did, is not kept', () => {
+  assert.deepEqual(parseLocalChoices('{"mode":"duel","players":[{"ship":"a","budget":100}]}'), { mode: 'duel', players: [{ ship: 'a' }] });
 });
 
 test('a tab asks for its own seat again, whichever room another tab plays in, and a new tab for the browser\'s last', () => {

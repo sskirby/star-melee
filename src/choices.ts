@@ -167,12 +167,7 @@ export function saveLocalChoices(choices: LocalChoices): void { keep(LOCAL_KEY, 
 export function parseLocalChoices(text: string | null): LocalChoices {
   let saved: any;
   try { saved = JSON.parse(text ?? 'null'); } catch { saved = null; }
-  const players: any[] = Array.isArray(saved?.players) ? saved.players : [];
-  if (saved?.mode === 'team') {
-    // A team battle, from before a melee between two teams took its place: its two players are on a side each, unless a melee has seats already. (The first of a melee's is always a person.)
-    Object.assign(saved, { mode: 'melee', twoTeams: true, pve: false });
-    if (!Array.isArray(saved.crowd)) saved.crowd = players.slice(0, 2).sort((a, b) => Number(b?.human === true) - Number(a?.human === true)).map((p, side) => ({ human: p?.human, skill: p?.skill, side }));
-  }
+  const players: unknown[] = Array.isArray(saved?.players) ? saved.players : [];
   return {
     ...(isMode(saved?.mode) ? { mode: saved.mode } : {}),
     ...(saved?.today === true ? { today: true } : {}),
@@ -182,7 +177,7 @@ export function parseLocalChoices(text: string | null): LocalChoices {
     ...(typeof saved?.mission?.id === 'string' && isSkill(saved.mission.level) ? { mission: { id: saved.mission.id, level: saved.mission.level } } : {}),
     ...(checkGoal(saved?.goal) && { goal: checkGoal(saved.goal)! }),
     ...(Array.isArray(saved?.extras) && saved.extras.length === 2 && saved.extras.every(Number.isFinite) ? { extras: saved.extras.map(Math.round) } : {}),
-    players: players.map((p) => ({
+    players: players.map((p: any) => ({
       ...parsePilot(p),
       ...(typeof p?.ship === 'string' ? { ship: p.ship } : {}),
       ...(p?.target === true ? { target: true } : {}),
