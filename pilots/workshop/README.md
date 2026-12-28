@@ -16,15 +16,17 @@ in [`pilots/authors/`](../authors/README.md#access).
 
 - The brief, the tools, the dollars, the thinking (medium, or what you say with `--effort`: compare only pilots with the same), 40,000 fights (so many that the money runs out first) and 300 answers. A cheap model gets more thoughts for its dollars.
 - A model that stops with more than 40% of its money left is sent back to work, until it has said three times running that it is done, or seven times in all, or has no fights left.
-- 24 ships to practise in. Their fights are between any two of them, against the game's computer pilots, two rivals and the model's own older versions.
+- 18 ships to practise in. Their fights are between any two of them, against the game's computer pilots, two rivals and the model's own older versions.
 - The rivals (`rivals/`) are pilots that Opus 5.6 and Sonnet 5.6 built here before. Models fight them but aren't shown their code. They aren't among those that grade.
-- The last twelve versions that it saved (a program that was saved twice counts once), with the program as it stood in the end, are compared in new fights in the practice ships. The best four then fly three times as many more, and the best of those is its pilot. The rivals count for three quarters there, as pilots by models do in the grades.
+- Six more ships are set aside for checks. Eight times a model can have a program flown there, and in as many arenas in the practice ships. It hears the two scores, and not which
+  ships they are. So it can notice that it is tuning its pilot to the practice ships.
+- The last twelve versions that it saved (a program that was saved twice counts once), with the program as it stood in the end, are compared in new fights, half of them in the practice ships and half in those for checks. The best four then fly three times as many more, and the best of those is its pilot. The rivals count for three quarters there, as pilots by models do in the grades.
 
 ## Grading
 
 `grade.ts` says which part of its fights a pilot wins, against a field that stays the same: the game's three computer pilots and the nine
-pilots of the first contest. It flies them in the 12 ships held back, whose names no model is told, and in the practice ships: a
-pilot that does much better in the second knows its ships by heart. Every two of the 12 meet in one arena, flown twice with the ships swapped, and so do as many pairs of the practice ships.
+pilots of the first contest. It flies them in the 12 ships held back, whose names no model is told, and in the 24 others: a
+pilot that does much better in the second knows its ships by heart. Every two of the 12 meet in one arena, flown twice with the ships swapped, and so do as many pairs of the 24.
 The range is where the true score is with a chance of 95%, as far as the luck of the fights goes. It says nothing about whether the same model would build as good a pilot again.
 
 If the game's rules or its computer pilots change, grade all pilots anew.
@@ -38,7 +40,7 @@ the talk, which it keeps for an hour, and has to read it all again. A question t
 
 | Part | Where |
 |---|---|
-| The practice ships and those held back | `ships.ts` |
+| The practice ships, those for checks and those held back | `ships.ts` |
 | The tools, as the model is told of them | `tools.ts` |
 | The bench: the program, its versions, and what the tools do. It runs pilots, and gets no keys | `bench.ts` |
 | The pilots to practise against | `rivals/` |

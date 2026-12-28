@@ -15,32 +15,32 @@ import { brief } from '../pilots/workshop/brief.ts';
 import { grade, theField } from '../pilots/workshop/grade.ts';
 import { replay } from '../pilots/workshop/replay.ts';
 import { scoreOf } from '../pilots/workshop/score.ts';
-import { HELD_BACK_SHIPS, PRACTICE_SHIPS } from '../pilots/workshop/ships.ts';
-import { FIGHTS, MOST_ANSWERS } from '../pilots/workshop/terms.ts';
+import { CHECK_SHIPS, HELD_BACK_SHIPS, PRACTICE_SHIPS } from '../pilots/workshop/ships.ts';
+import { CHECKS, FIGHTS, MOST_ANSWERS } from '../pilots/workshop/terms.ts';
 import { build, loadTalk, spentBy, type Ask, type Talk } from '../pilots/workshop/talk.ts';
-import { RIVALS, wrongWith } from '../pilots/workshop/tools.ts';
+import { CHECK_FIGHTS, RIVALS, wrongWith } from '../pilots/workshop/tools.ts';
 import './chance.ts';
 import { withFolder } from './authors.ts';
 
 // ---------------------------------------------------------------- the ships
 
-test('no ship held back is among the practice ships', () => {
-  assert.equal(new Set([...PRACTICE_SHIPS, ...HELD_BACK_SHIPS]).size, 36);
+test('no ship is both for practice, for checks or held back', () => {
+  assert.deepEqual([PRACTICE_SHIPS.length, new Set([...PRACTICE_SHIPS, ...CHECK_SHIPS, ...HELD_BACK_SHIPS]).size], [18, 36]);
 });
 
-test('every kind of ability of the ships held back can be practised, and so can keys that have to be let go', async () => {
+test('every kind of ability of the ships held back and those for checks can be practised, and so can keys that have to be let go', async () => {
   const { ships } = loadRoster(), kinds = (ids: readonly string[]) => new Set(ids.flatMap((id) => {
     const { primary, secondary } = ships.find((s) => s.id === id)!;
     return [primary, secondary].flatMap((a) => (!a ? [] : [a.type, ...('burstOnRelease' in a && a.burstOnRelease ? ['let go'] : [])]));
   }));
   const practised = kinds(PRACTICE_SHIPS);
-  for (const kind of kinds(HELD_BACK_SHIPS)) assert.ok(practised.has(kind), kind);
+  for (const kind of kinds([...HELD_BACK_SHIPS, ...CHECK_SHIPS])) assert.ok(practised.has(kind), kind);
 });
 
-test('an author is told of the practice ships, but not which ships are held back', async () => {
+test('an author is told of the practice ships, but not which ships are held back or for checks', async () => {
   const text = await brief(5);
   for (const id of PRACTICE_SHIPS) assert.ok(text.includes(`"id":"${id}"`), id);
-  for (const id of HELD_BACK_SHIPS) assert.ok(!text.includes(id), id);
+  for (const id of [...HELD_BACK_SHIPS, ...CHECK_SHIPS]) assert.ok(!text.includes(id), id);
 });
 
 // ---------------------------------------------------------------- the bench
@@ -122,9 +122,9 @@ test('in mixed fights both pilots fly each ship of an arena', () => withBench(as
 
 test('with ships of its choice a pilot keeps its ship, and changes places only', () => withBench(async (b) => {
   b.state.code = THRUSTS;
-  await use(b, ['fly', { against: ['easy'], fights: 4, ships: ['tomb_scythe'], enemy_ships: ['iron_swarm'] }]);
+  await use(b, ['fly', { against: ['easy'], fights: 4, ships: ['tomb_scythe'], enemy_ships: ['bastion_carrier'] }]);
   assert.deepEqual(b.state.fights.map(({ bout, mine }) => [mine, [bout.ship, bout.otherShip][mine], [bout.ship, bout.otherShip][1 - mine]]),
-    [0, 1, 0, 1].map((seat) => [seat, 'tomb_scythe', 'iron_swarm']));
+    [0, 1, 0, 1].map((seat) => [seat, 'tomb_scythe', 'bastion_carrier']));
 }));
 
 test('fights are in new arenas each time, unless old ones are asked for', () => withBench(async (b) => {
@@ -201,8 +201,8 @@ test('only arenas that were flown before can be asked for, or the next', () => w
 
 test('in fights of the same ship both pilots fly it', () => withBench(async (b) => {
   b.state.code = THRUSTS;
-  await use(b, ['fly', { against: ['easy'], fights: 2, ships: ['iron_swarm'], same_ship: true }]);
-  assert.deepEqual(b.state.fights.map(({ bout }) => [bout.ship, bout.otherShip]), [['iron_swarm', 'iron_swarm'], ['iron_swarm', 'iron_swarm']]);
+  await use(b, ['fly', { against: ['easy'], fights: 2, ships: ['bastion_carrier'], same_ship: true }]);
+  assert.deepEqual(b.state.fights.map(({ bout }) => [bout.ship, bout.otherShip]), [['bastion_carrier', 'bastion_carrier'], ['bastion_carrier', 'bastion_carrier']]);
 }));
 
 test('no more than 480 fights are flown at once', () => withBench(async (b) => {
@@ -322,6 +322,67 @@ test('who asks again after a crash gets the same answers, and nothing is done tw
   assert.deepEqual(await again.answer(calls), first);
   assert.equal(again.state.versions.length, 1);
 }));
+
+const isAside = (ship: string) => (CHECK_SHIPS as readonly string[]).includes(ship);
+/** Wins in the practice ships, and loses in those for checks. */
+const TUNED = 'tuned to the practice ships';
+const tuned = madeUp((e, _foe, { ship, otherShip }) => (e.code === TUNED ? (isAside(ship) && isAside(otherShip!) ? 0 : 2) : strengthOf(e)));
+
+test('a check tells how a program does in ships set aside and in the practice ships', () => withBench(async (b) => {
+  b.state.code = TUNED;
+  const [checked] = await use(b, ['check', {}]);
+  assert.ok(checked.includes('| current (this one) | 0% ± 0 | 100% ± 0 | 0 |'), checked);
+}, tuned));
+
+test('a check doesn\'t say which ships were set aside', () => withBench(async (b) => {
+  b.state.code = TUNED;
+  const [checked, inspected] = await use(b, ['check', {}], ['inspect_fight', { fight: 1 }]);
+  for (const id of CHECK_SHIPS) assert.ok(!checked.includes(id), checked);
+  assert.ok(inspected.includes('There is no fight 1'), inspected);
+}, tuned));
+
+test('a check shows the earlier ones too', () => withBench(async (b) => {
+  await use(b, ['write_program', { code: WEAK }], ['save_version', {}], ['check', {}]);
+  const [, checked] = await use(b, ['write_program', { code: STRONG }], ['check', {}]);
+  assert.ok(checked.includes('| 1 | v1 | 0% ± 0 |') && checked.includes('| 2 | current (this one) | 100% ± 0 |'), checked);
+}));
+
+test('a check costs fights, but not for a program that was checked before', () => withBench(async (b) => {
+  b.state.code = EVEN;
+  const [first, again] = await use(b, ['check', {}], ['check', {}]);
+  assert.equal(again, first);
+  assert.equal(b.fightsLeft, FIGHTS - CHECK_FIGHTS);
+}));
+
+test('a check flies as many fights as it is said to cost', () => {
+  let flown = 0;
+  return withBench(async (b) => {
+    b.state.code = EVEN;
+    await use(b, ['check', {}]);
+    assert.equal(flown, CHECK_FIGHTS);
+  }, (entrants, bouts, limits) => { flown += bouts.length; return madeUp()(entrants, bouts, limits); });
+});
+
+test('there are only so many checks', () => withBench(async (b) => {
+  saved(b, ...Array.from({ length: CHECKS + 1 }, (_, n) => `${EVEN}, ${n}`));
+  const checked = await use(b, ...b.state.versions.map((v): [string, unknown] => ['check', { version: v.name }]));
+  assert.ok(checked.at(-2)!.includes('0 checks left'), checked.at(-2));
+  assert.ok(checked.at(-1)!.includes('You have used all your'), checked.at(-1));
+}));
+
+test('a check with a program that hangs doesn\'t count', () => withBench(async (b) => {
+  b.state.code = STRONG;
+  const [checked] = await use(b, ['check', {}]);
+  assert.ok(checked.includes('current ran for far too long'), checked);
+  assert.equal(b.fightsLeft, FIGHTS);
+}, madeUp(strengthOf, (e) => e.code === STRONG)));
+
+test('a rival can\'t be checked', () => withBench(async (b) => assert.ok((await use(b, ['check', { version: 'rival_1' }]))[0].includes('Give one of your versions'))));
+
+test('in the end a version that is tuned to the practice ships counts for less than one that does well in others too', () => withBench(async (b) => {
+  saved(b, `${STRONG}, but only against easy`, TUNED);
+  assert.equal((await b.choose())!.name, 'v1');
+}, madeUp((e, foe, { ship }) => (e.code === TUNED ? (isAside(ship) ? 0 : 2) : e.code?.startsWith(STRONG) ? (foe.skill === 'hard' ? 0 : 2) : 1))));
 
 test('the best of the saved versions counts, not the last', () => withBench(async (b, folder) => {
   b.state.code = STRONG;
@@ -593,9 +654,9 @@ test('a score says how far luck may have moved it', () => {
   assert.ok(Math.abs(range - 3.18 * Math.sqrt(1 / 3 / 4)) < 1e-9, String(range));
 });
 
-test('pilots are graded in the ships held back and in the practice ships, against each of the field', async () => {
+test('pilots are graded in the ships held back and in the others, against each of the field', async () => {
   const [g] = await grade([{ name: 'mine', code: EVEN }], [{ name: 'weak', code: WEAK }, { name: 'even', code: EVEN }], { pairs: 2 },
-    madeUp((e, _foe, { ship }) => (e.name === 'mine' && (PRACTICE_SHIPS as readonly string[]).includes(ship) ? 2 : strengthOf(e))));
+    madeUp((e, _foe, { ship }) => (e.name === 'mine' && !(HELD_BACK_SHIPS as readonly string[]).includes(ship) ? 2 : strengthOf(e))));
   assert.deepEqual([g.heldBack!.share, g.practised!.share, g.against], [0.75, 1, { weak: 1, even: 0.5 }]);
 });
 

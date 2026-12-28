@@ -15,12 +15,14 @@ import { flyAll, type Limits } from '../pool.ts';
 import { deathsIn, KILLERS, table } from '../authors/brief.ts';
 import { moment, timeline, type Flight } from './replay.ts';
 import { byArena, inWords, pointsOf, scoreOf, seatOf } from './score.ts';
-import { PRACTICE_PAIRS, PRACTICE_SHIPS } from './ships.ts';
-import { FIGHTS } from './terms.ts';
-import { KEPT, MOST_AT_ONCE, RIVALS, SKILLS, USUAL_FOES, USUALLY, wrongWith, type Input, type ToolName } from './tools.ts';
+import { CHECK_PAIRS, PRACTICE_PAIRS, PRACTICE_SHIPS } from './ships.ts';
+import { CHECKS, FIGHTS } from './terms.ts';
+import { CHECK_ARENAS, CHECK_FIGHTS, KEPT, MOST_AT_ONCE, RIVALS, SKILLS, USUAL_FOES, USUALLY, wrongWith, type Input, type ToolName } from './tools.ts';
 
 /** Practice arenas have these seeds and up. */
 const FIRST_SEED = 1_000_000;
+/** The arenas of the checks have these. They come after all that can be practised in. */
+const CHECK_SEED = 1_500_000;
 /** The arenas in which the saved versions are compared in the end, against each computer pilot and rival. They come after all that can have been practised in. */
 const FINAL_ARENAS = 24, FINAL_SEED = 2_000_000;
 /** So many of the best then fly in this many times as many more, as the first round can't tell close ones apart. */
@@ -47,6 +49,8 @@ export interface Bench {
   programs: Record<string, string>;
   fights: Flown[];
   nextArena: number;
+  /** Programs that were checked in ships set aside, and the scores they got there and in the practice ships. */
+  checks: { hash: string; aside: string; practised: string; faults: number }[];
   /** What the tools answered last, by the ids of the questions: whoever asks again after a crash gets the same. */
   answers: Record<string, string>;
   /** The version that counts, once that is settled. */
@@ -84,7 +88,7 @@ export class Workbench {
   /** Goes on with what is in the folder, if there is something. `flyBouts`: for tests, which can make the results up. */
   static async open(folder: string, name: string, limits: Limits = {}, flyBouts = flyAll): Promise<Workbench> {
     const text = await readFile(path.join(folder, `${name}.bench.json`), 'utf8').catch((e: NodeJS.ErrnoException) => { if (e.code === 'ENOENT') return null; throw e; });
-    const state = text === null ? { code: null, versions: [], programs: {}, fights: [], nextArena: 0, answers: {} } : JSON.parse(text) as Bench;
+    const state = text === null ? { code: null, versions: [], programs: {}, fights: [], nextArena: 0, checks: [], answers: {} } : JSON.parse(text) as Bench;
     return new Workbench(folder, name, limits, flyBouts, state, Object.fromEntries(await Promise.all(RIVALS.map(async (r) => [r, await codeOf(r)]))), loadRoster());
   }
 
@@ -98,7 +102,7 @@ export class Workbench {
     this.roster = roster;
   }
 
-  get fightsLeft(): number { return FIGHTS - this.state.fights.length; }
+  get fightsLeft(): number { return FIGHTS - this.state.fights.length - this.state.checks.length * CHECK_FIGHTS; }
 
   /** Does what these ask, one after the other. */
   async answer(calls: readonly { id: string; tool: string; input: unknown }[]): Promise<string[]> {
@@ -134,6 +138,7 @@ export class Workbench {
       case 'save_version': return this.saveVersion((input.note as string | undefined) ?? '');
       case 'fly': return this.fly(input);
       case 'compare': return this.compare(input);
+      case 'check': return this.check((input.version as string | undefined) ?? 'current');
       case 'inspect_fight': {
         const n = input.fight as number, { flight, mine } = await this.flight(n), log = flight.result.logs[mine];
         return [this.told(n, flight.result), timeline(this.roster, flight, mine, input.from as number | undefined, input.to as number | undefined), log.length ? `What your pilot logged:\n${log.join('\n')}` : 'Your pilot logged nothing.'].join('\n\n');
@@ -315,6 +320,27 @@ export class Workbench {
     return versions.find((v) => v.hash === hash)?.name ?? (code !== null && hashOf(code) === hash ? 'current' : 'a program that you changed since');
   }
 
+  /** How a program does in ships that its author can't practise in. It isn't told which they are, and can't look into these fights. */
+  private async check(version: string): Promise<string> {
+    const { checks } = this.state, me = this.seat(version);
+    if (me.skill || isRival(me.name)) throw new Wrong('Give one of your versions to check');
+    if (!checks.some((c) => c.hash === me.hash)) {
+      if (checks.length >= CHECKS) throw new Wrong(`You have used all your ${CHECKS} checks`);
+      if (this.fightsLeft < CHECK_FIGHTS) throw new Wrong(`A check takes ${CHECK_FIGHTS} fights, and you have ${this.fightsLeft} left`);
+      const foes = USUAL_FOES.map((name) => this.seat(name)), half = (pairs: readonly (readonly [string, string])[], first: number) => foes.flatMap((_, foe) => Array.from({ length: CHECK_ARENAS }, (_a, n): Bout[] => {
+        const [ship, otherShip] = pairs[n % pairs.length], one = { ship, otherShip, seed: CHECK_SEED + first + n, arena: first + n };
+        return [{ ...one, seats: [0, foe + 1] }, { ...one, seats: [foe + 1, 0] }];
+      }).flat());
+      const seats = [me, ...foes], { results, disqualified } = await this.flyBouts(seats.map(this.entrant), [...half(CHECK_PAIRS, 0), ...half(PRACTICE_PAIRS, CHECK_ARENAS)], this.limits);
+      if (disqualified.length) throw new Wrong(`${disqualified.map((n) => seats[n].name).join(' and ')} ran for far too long and was stopped, so this check doesn't count. A pilot that does this in the end is disqualified`);
+      const score = (some: readonly Result[]) => inWords(scoreOf([...byArena(some, 0).values()]));
+      const aside = results.filter((r) => r.arena < CHECK_ARENAS), practised = results.filter((r) => r.arena >= CHECK_ARENAS);
+      checks.push({ hash: me.hash!, aside: score(aside), practised: score(practised), faults: aside.reduce((sum, r) => sum + r.faults[seatOf(r, 0)].count, 0) });
+    }
+    const lines = checks.map((c, n) => `| ${n + 1} | ${this.nameOf({ name: 'current', hash: c.hash })}${c.hash === me.hash ? ' (this one)' : ''} | ${c.aside} | ${c.practised} | ${c.faults} |`);
+    return ['| check | program | ships set aside | practice ships | times its code went wrong in those set aside |', '|---|---|---|---|---|', ...lines, '', `You have ${times(CHECKS - checks.length, 'check')} left.`].join('\n');
+  }
+
   /** One line on a fight. */
   private told(n: number, r?: Result): string {
     const { bout, seats, mine } = this.state.fights[n - 1], ships = [bout.ship, bout.otherShip ?? bout.ship], points = r && pointsOf(r, 0);
@@ -348,8 +374,8 @@ export class Workbench {
     /** What each of these versions got in so many arenas from this one on, by arena. None for one that ran for far too long. */
     const round = async (some: readonly { v: Bench['versions'][number]; got: number[] }[], first: number, many: number) => {
       const bouts = some.flatMap((_, me) => foes.flatMap((_f, foe) => Array.from({ length: many }, (_a, at): Bout[] => {
-        // (Spread over the pairs, not the first of them.)
-        const n = first + at, [ship, otherShip] = PRACTICE_PAIRS[(n * 25) % PRACTICE_PAIRS.length], them = some.length + foe, one = { ship, otherShip, seed: FINAL_SEED + n, arena: n };
+        // (In turn in practice ships and in those set aside, or a version that is tuned to the first would win. Spread over the pairs of the first, which are many.)
+        const n = first + at, turn = Math.floor(n / 2), [ship, otherShip] = n % 2 ? CHECK_PAIRS[turn % CHECK_PAIRS.length] : PRACTICE_PAIRS[(turn * 25) % PRACTICE_PAIRS.length], them = some.length + foe, one = { ship, otherShip, seed: FINAL_SEED + n, arena: n };
         return [{ ...one, seats: [me, them] }, { ...one, seats: [them, me] }];
       }).flat()));
       const { results, disqualified } = await this.flyBouts([...some.map(({ v }) => ({ name: v.name, code: state.programs[v.hash] })), ...foes], bouts, this.limits);
