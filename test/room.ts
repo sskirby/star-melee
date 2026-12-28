@@ -12,6 +12,7 @@ import { SPECTATOR, GOODBYE_MS, type BrokerState, type Channel } from '../src/ne
 import { FakeGame } from './fakes/game.ts';
 import { readJson } from './helpers.ts';
 import type { NetMessage, Received } from '../src/protocol.ts';
+import type { RoomToReopen } from '../src/choices.ts';
 import type { MatchFlow } from '../src/match-flow.ts';
 import type { TweakFiles } from '../src/types.ts';
 
@@ -82,8 +83,8 @@ export class RoomLink implements Channel {
   kept = false;
   /** Guest: back in it. */
   back = false;
-  holdSeat(): BrokerState {
-    const { token } = this, state = this.freeSeat();
+  holdSeat(token = this.token): BrokerState {
+    const state = this.freeSeat();
     this.token = token;
     this.seatFree = false;
     this.kept = true;
@@ -194,6 +195,23 @@ export class Room<H extends Player = FakeGame, G extends Player = FakeGame, W ex
     this.links.push(this.guestLink);
     this.host.online!.guestBack();
     guest.connectOnline(this.guestLink, 1, 'TEST');
+  }
+
+  /**
+   * The host's page reloads: another one, `host`, opens the room again with what the last one kept. Returns whether it is back in the match.
+   * The others have heard, and are still to join again (rejoin, watch).
+   */
+  reload(host: H): boolean {
+    const kept = JSON.parse(JSON.stringify(this.host.online!.roomToReopen)) as RoomToReopen;
+    this.host.online!.close(true);
+    this.settle();
+    wait(GOODBYE_MS);
+    this.host = host;
+    [this.hostLink] = connection();
+    this.hostLink.seatFree = true;
+    this.links = [this.hostLink];
+    this.watchers = [];
+    return host.reopenOnline(this.hostLink, kept);
   }
 
   /** Someone joins to watch. `heardFirst`: the host's first words arrive before their session begins. `token`: what they asked with. */

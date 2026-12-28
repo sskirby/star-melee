@@ -28,6 +28,7 @@ export class FakeGame extends MatchFlow {
     cancel() {},
     askReload() {},
     waitForHost() {},
+    waitForReload: (code: string) => { this.joining = code; },
   };
   /** The keys held down here. */
   held: Input = NO_KEYS;

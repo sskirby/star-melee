@@ -7,6 +7,7 @@
 // main.ts, called through one of the abstract methods if it can't wait for the next frame.
 
 import { AIPilot } from './ai.ts';
+import { reportError } from './telemetry.ts';
 import { loadArena, loadLocalChoices, loadName, saveArena, saveLocalChoices, saveName, type LocalChoices, type PlayerChoice, type RoomToReopen, type SeatChoice } from './choices.ts';
 import { resultCue, type ResultCue } from './fight-cues.ts';
 import { COOP_SIDES } from './coop.ts';
@@ -248,7 +249,7 @@ export abstract class MatchFlow {
   // ---------------------------------------------------------------- what the page does (main.ts; never called while the constructor runs)
 
   /** The host / join dialog. */
-  abstract readonly lobby: Pick<OnlineLobby, 'open' | 'seated' | 'comeBack' | 'comeBackBehind' | 'cancel' | 'reopen' | 'askReload' | 'waitForHost'>;
+  abstract readonly lobby: Pick<OnlineLobby, 'open' | 'seated' | 'comeBack' | 'comeBackBehind' | 'cancel' | 'reopen' | 'askReload' | 'waitForHost' | 'waitForReload'>;
   /** The keys held down, and those pressed since the last frame. */
   abstract readonly keys: Pick<Keyboard, 'player' | 'consume' | 'consumeRepeating' | 'consumeEnter' | 'consumeForScreen' | 'clearPressed'>;
   /** The keys that move the highlight on a screen that has one. */
@@ -1257,19 +1258,8 @@ export abstract class MatchFlow {
   /** Both browsers are connected (OnlineLobby, or a test's fake link): start the session. `me` is 0 host, 1 guest, or SPECTATOR. */
   connectOnline(link: Channel, me: number, code: string): void {
     // (A host whose last guest left has a session waiting for this one, with the spectators.)
-    const isNew = !this.online?.waiting || this.online.link !== link, melee = isNew && this.mode === 'melee' && me === 0, coop = this.coop.isPicked;
-    if (isNew) {
-      // (The seats of this keyboard are back on leaving, as the menu's own mode is: restoreChoices.)
-      if (!this.online) this.seatsHere = { crowd: this.crowd, fleets: this.fleets, lastFleets: this.lastFleets };
-      this.lastFleets = {};
-      this.crowd = [];
-      this.fleets = [];
-      if (this.mode === 'melee') this.mode = 'duel';
-      if (me !== 0) this.sides = 'free'; // (the host says)
-      const { hostTweaks } = this.online ?? {}; // (a guest back in the same room still plays with them, and is not sent them again)
-      this.online = new OnlineSession(this, link, me, code);
-      if (me !== 0) this.online.hostTweaks = hostTweaks;
-    }
+    const isNew = !this.online?.waiting || this.online.link !== link, melee = me === 0 && (isNew ? this.mode === 'melee' : this.online!.meleeNext), coop = this.coop.isPicked;
+    if (isNew) this.newSession(link, me, code);
     if (!isOnlineMode(this.mode) || (this.mode === 'gauntlet' && !coop)) this.mode = 'duel'; // (a run for one stays here)
     const session = this.online!;
     const reading = this.state === 'over' && !!this.parted;
@@ -1280,6 +1270,41 @@ export abstract class MatchFlow {
     if (reading) { session.sendPick(); this.render(); }
     else this.showMenu();
     if (melee && this.online === session) this.setMode('melee'); // the host's mode is everyone's
+  }
+
+  private newSession(link: Channel, me: number, code: string): void {
+    // (The seats of this keyboard are back on leaving, as the menu's own mode is: restoreChoices.)
+    if (!this.online) this.seatsHere = { crowd: this.crowd, fleets: this.fleets, lastFleets: this.lastFleets };
+    this.lastFleets = {};
+    this.crowd = [];
+    this.fleets = [];
+    if (this.mode === 'melee') this.mode = 'duel';
+    if (me !== 0) this.sides = 'free'; // (the host says)
+    const { hostTweaks } = this.online ?? {}; // (a guest back in the same room still plays with them, and is not sent them again)
+    this.online = new OnlineSession(this, link, me, code);
+    if (me !== 0) this.online.hostTweaks = hostTweaks;
+  }
+
+  /**
+   * Host, after a reload: this room is open again. True if we are back in the match that was on in it. Else (there was none, or
+   * it can't go on) the room waits for a guest, as when one has left.
+   */
+  reopenOnline(link: Channel, { code, token, game }: RoomToReopen): boolean {
+    this.newSession(link, 0, code);
+    try {
+      if (this.online!.restore(game, token)) return true;
+    } catch (err) {
+      console.error(err);
+      reportError(err, { where: 'online', role: 'host', kind: 'load-match' });
+    }
+    if (this.state !== 'menu') { // it went wrong half-way
+      this.world = null;
+      this.showMenu();
+      this.setOverlay('online');
+    }
+    this.newSession(link, 0, code);
+    this.online!.waitAgain(game);
+    return false;
   }
 
   /**

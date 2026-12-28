@@ -3,7 +3,7 @@
 // here; the MatchFlow (match-flow.ts) and the Game (main.ts) say when, and check them against the config. Nothing of
 // that is remembered from the menu of an online game, and neither is an arena the other player picks there.
 // Also the player's name, the best runs of the gauntlet and of the last days' daily runs, what is set on the Settings page, whether this browser has been here before, whether an iPhone player has closed the hint about the home screen, the online seat this browser last had,
-// and the room that a host whose page reloads for an update opens again.
+// and the room that a host whose page reloads opens again, with the fight that was on in it.
 //
 // localStorage may be blocked or hold anything (private mode, an older version of the game), so
 // everything read is checked, and whatever doesn't fit is left out.
@@ -223,24 +223,29 @@ export function rememberSeat(code: string, token: string): void {
 }
 
 /** A host's room, to open again after a reload: its code, and the token of the guest it is kept for, if someone else could take the seat first. */
-export interface RoomToReopen { code: string; token?: string }
+export interface RoomToReopen {
+  code: string; token?: string;
+  /** What was played in it (OnlineSession.savedGame), if anything: unchecked. */
+  game?: unknown;
+}
 
 /** In this tab only: another may host a room of its own. */
 const ROOM_KEY = 'kirbyMelee.room';
 /** A page that comes back later than this was not just reloading. */
 const REOPEN_WITHIN_MS = 60_000;
 
-/** This page closes, and if it is a reload its room should open again. */
-export function saveRoomToReopen({ code, token }: RoomToReopen): void {
-  keep(ROOM_KEY, JSON.stringify({ code, token, at: Date.now() }), 'sessionStorage'); // (if not, they host again, with a new code)
+/** This page closes, and if it is a reload its room should open again. False if the browser keeps nothing: then it can't. */
+export function saveRoomToReopen({ code, token, game }: RoomToReopen): boolean {
+  const save = (more: object) => keep(ROOM_KEY, JSON.stringify({ code, token, at: Date.now(), ...more }), 'sessionStorage');
+  return (game !== undefined && save({ game })) || save({}); // (a fight may be too big for the browser: then the room comes back without it)
 }
 
 /** The room this page should open again, if any. Asked once: the next reload opens the menu. */
 export function takeRoomToReopen(): RoomToReopen | null {
   try {
-    const saved = JSON.parse(sessionStorage.getItem(ROOM_KEY) ?? 'null') as { code?: unknown; token?: unknown; at?: unknown } | null;
+    const saved = JSON.parse(sessionStorage.getItem(ROOM_KEY) ?? 'null') as { code?: unknown; token?: unknown; at?: unknown; game?: unknown } | null;
     sessionStorage.removeItem(ROOM_KEY);
     if (typeof saved?.code !== 'string' || !saved.code || typeof saved.at !== 'number' || Math.abs(Date.now() - saved.at) > REOPEN_WITHIN_MS) return null;
-    return { code: saved.code, ...(typeof saved.token === 'string' && saved.token && { token: saved.token }) };
+    return { code: saved.code, ...(typeof saved.token === 'string' && saved.token && { token: saved.token }), ...(saved.game !== undefined && { game: saved.game }) };
   } catch { return null; }
 }

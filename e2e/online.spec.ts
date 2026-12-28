@@ -9,6 +9,7 @@ import type { Browser, Page } from '@playwright/test';
 import type { NetLink } from '../src/net.ts';
 import type { TweakFiles } from '../src/types.ts';
 import { fakeLink, type FakeLink } from './fakes/relay-link.ts';
+import { scriptedPeerJsScript } from './fakes/scripted-peerjs.ts';
 
 
 interface Player { page: Page; context: Awaited<ReturnType<Browser['newContext']>>; errors: string[] }
@@ -279,6 +280,30 @@ test('two players on different releases: each button that reloads the page does,
   await h.waitForFunction(() => window.kirbyMelee?.played);
   await h.evaluate(() => window.kirbyMelee.toast('Your copy of the game is older.', 60_000, true));
   await Promise.all([h.waitForEvent('load'), h.click('#btn-toast-action')]);
+  for (const p of [host, guest]) { expect(p.errors).toEqual([]); await p.context.close(); }
+});
+
+test('a host whose page reloads mid-fight is back in it, waiting for the guest in the same room', async ({ browser }) => {
+  const { host, guest } = await duelUnderway(browser), h = host.page;
+  const ships = (await state(host)).ships;
+  await h.evaluate(() => { (window.__link as unknown as NetLink).token = 'guest'; }); // what the guest asked for the seat with
+  await guest.page.evaluate(() => { window.__link.send = () => {}; }); // the relay leads to the page that is about to go
+  await arrived();
+  // (The new page finds a matchmaking server, played by the stand-in for PeerJS.)
+  await h.addInitScript(scriptedPeerJsScript);
+  await h.addInitScript(() => {
+    window.onGame = ({ lobby, config }) => {
+      config.campaign.countdown = 0; // the rules that the fight began under (openGame)
+      const newLink = lobby.newLink.bind(lobby);
+      lobby.newLink = (role) => Object.assign(newLink(role), { load: async () => window.ScriptedPeer });
+    };
+  });
+  await h.reload();
+  await h.waitForFunction(() => window.kirbyMelee?.state === 'playing');
+  expect((await state(host)).ships).toEqual(ships);
+  await h.evaluate(() => { window.kirbyMelee.setRendering(false); window.kirbyMelee.tick(1 / 60); });
+  await expect(h.locator('#net-wait')).toContainText('Your opponent');
+  await expect(h.locator('#net-info')).toContainText('room TEST');
   for (const p of [host, guest]) { expect(p.errors).toEqual([]); await p.context.close(); }
 });
 

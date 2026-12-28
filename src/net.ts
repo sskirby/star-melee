@@ -834,8 +834,8 @@ export interface Channel {
   readonly token?: string;
   /** Guest: the host kept our seat, in a match we were lost from. It sends us that next. */
   readonly back?: boolean;
-  /** Host: the guest is lost in the middle of a match, so hang up, but give the seat to nobody but them (their token). Else as freeSeat. */
-  holdSeat?: () => BrokerState;
+  /** Host: the guest is lost in the middle of a match, so hang up, but give the seat to nobody but them (their token: `token`, if they had it from this host's page before a reload). Else as freeSeat. */
+  holdSeat?: (token?: string) => BrokerState;
   /** Host: hang up on the guest, and give the seat to nobody: whoever joins from now on comes through onSpectator, that guest too. Says as freeSeat, which opens the seat again. */
   closeSeat?: () => BrokerState;
   /** Host: the link to the matchmaking server, which the room code lives on. */
@@ -851,19 +851,20 @@ const MAX_TOKEN = 64;
  * Host: answer whoever is on `conn` once they ask. Chromium now and then never sends what the
  * host says on a connection the joiner has just opened, though it is open: everything sent in
  * that moment is lost (about one join in a hundred with the page busy), while nothing is once the
- * joiner's first message has come. The answer is told the token they asked with, if any.
+ * joiner's first message has come. The answer is told the token they asked with, if any, and whether they only want to watch.
  */
-export function whenAsked(conn: DataConnection, answer: (token: string) => void): void {
-  let opened = false, asked = false, done = false, token = '';
+export function whenAsked(conn: DataConnection, answer: (token: string, watch: boolean) => void): void {
+  let opened = false, asked = false, done = false, token = '', watch = false;
   const go = () => {
     if (done || !opened || !asked || !conn.open) return;
     done = true;
     conn.off('data', onData);
-    answer(token);
+    answer(token, watch);
   };
   const onData = (raw: unknown) => {
-    const t = (raw as { token?: unknown } | null)?.token;
+    const ask = raw as { token?: unknown; watch?: unknown } | null, t = ask?.token;
     if (!asked && typeof t === 'string' && t.length <= MAX_TOKEN) token = t;
+    if (!asked) watch = ask?.watch === true;
     asked = true;
     go();
   };
@@ -1061,6 +1062,8 @@ export class NetLink implements Channel {
   /** Host: the seat is kept for the guest with that token. */
   kept = false;
   back = false;
+  /** Joining: we only want to watch. */
+  #watch = false;
   /** Host of a room opened again: the seat is for the guest with this token until then (performance.now()), so nobody who watched is quicker. */
   #expected: { token: string; until: number } | null = null;
   onReturn: () => boolean = () => false;
@@ -1168,7 +1171,10 @@ export class NetLink implements Channel {
     setTimeout(() => conn.close(), 500);
   }
 
-  get seatFree(): boolean { return !this.conn && !this.kept && !this.knocks.size; }
+  /** Host of a room opened again: whether the seat still waits for somebody other than whoever has this token. */
+  #expectsOther(token = ''): boolean { return !!this.#expected && token !== this.#expected.token && performance.now() < this.#expected.until; }
+
+  get seatFree(): boolean { return !this.conn && !this.kept && !this.knocks.size && !this.#expectsOther(); }
 
   freeSeat(): BrokerState {
     this.kept = false;
@@ -1176,7 +1182,8 @@ export class NetLink implements Channel {
     return this.#hangUp();
   }
 
-  holdSeat(): BrokerState {
+  holdSeat(token = this.token): BrokerState {
+    this.token = token;
     this.kept = true;
     return this.#hangUp();
   }
@@ -1238,10 +1245,11 @@ export class NetLink implements Channel {
     });
   }
 
-  /** Connect to the host with this room code. Resolves once the host says whether we play or watch. `token`: what we ask with (Channel.token). */
-  async join(rawCode: unknown, token = ''): Promise<{ code: string; role: 'play' | 'watch' }> {
+  /** Connect to the host with this room code. Resolves once the host says whether we play or watch. `token`: what we ask with (Channel.token). `watch`: we only want to watch. */
+  async join(rawCode: unknown, token = '', watch = false): Promise<{ code: string; role: 'play' | 'watch' }> {
     const code = normalizeCode(rawCode);
     this.token = token;
+    this.#watch = watch;
     if (!code) throw new JoinError('connect', 'empty-code', 'Type the room code your friend sees.');
     const Peer = await this.load();
     this.peer = await this.openWhileWanted(Peer);
@@ -1333,13 +1341,11 @@ export class NetLink implements Channel {
         done();
       };
       if (!guest) {
-        const ask = (token: string) => {
+        const ask = (token: string, watch: boolean) => {
           if (settled || !conn.open) return;
           const back = !!token && token === this.token && (this.kept || (this.joined && this.onReturn()));
-          // (Turned away as from a full room, as there is no game to watch yet: a page that waits for the host tries again.)
-          const early = !!this.#expected && token !== this.#expected.token && performance.now() < this.#expected.until;
-          if (!back && (this.joined || this.kept || early)) { done(undefined, 'watch'); this.admitSpectator(conn, token, keys); return; }
-          if (this.conn) { this.#late.push(() => ask(token)); return; } // someone is taking the seat: soon we know whether they did
+          if (!back && (this.joined || this.kept || watch || this.#expectsOther(token))) { done(undefined, 'watch'); this.admitSpectator(conn, token, keys); return; }
+          if (this.conn) { this.#late.push(() => ask(token, watch)); return; } // someone is taking the seat: soon we know whether they did
           this.conn = conn;
           this.token = token;
           conn.send({ type: 'welcome', role: 'play', ...(back && { back }) });
@@ -1350,7 +1356,7 @@ export class NetLink implements Channel {
       conn.on('open', () => {
         if (settled || !guest) return;
         this.conn = conn;
-        conn.send({ type: 'ask', ...(this.token && { token: this.token }) } satisfies NetMessage); // the host answers once it hears from us (whenAsked)
+        conn.send({ type: 'ask', ...(this.token && { token: this.token }), ...(this.#watch && { watch: true }) } satisfies NetMessage); // the host answers once it hears from us (whenAsked)
         ready();
       });
       keys.addEventListener('open', () => { keysOpen = true; ready(); });

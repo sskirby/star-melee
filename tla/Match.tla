@@ -32,7 +32,8 @@
 (* middle of a match (Drop): it forgets everything, the host's match       *)
 (* stands still once the host notices (Hold), and the guest, back in its   *)
 (* seat (Return), says hello as on its first visit, gets the host's tweaks *)
-(* if it needs them, and then the match as it stands.                      *)
+(* if it needs them, and then the match as it stands. So it does when the  *)
+(* host's page reloads (Reload), which comes back with that match.         *)
 (* With Run, the duels are the fights of a gauntlet for two: between them  *)
 (* each player settles on something, or takes that back, and the host says *)
 (* when both have ("fight"). The host may have the computer fly on for a   *)
@@ -49,7 +50,7 @@ CONSTANTS
   MaxToggles,  \* ready toggles in the picker, in all
   MaxDrift,    \* times the guest's world may drift, in all
   MaxTweaks,   \* times the host saves new tweaks, in all
-  MaxDrops,    \* times the guest is lost in a match and comes back, in all
+  MaxDrops,    \* times the guest is lost in a match and comes back, or the host's page reloads in one, in all
   MaxLevels    \* times a player changes the hazard level, in all
 
 H == 0
@@ -82,7 +83,7 @@ VARIABLES st, m, k, ready, seen, wover, drift, drifts,
           undone,  \* the guest's latest level was replaced by one the host named before it knew of it
           held,    \* guest: the host's word on how a duel match ended, while it lacks the host's last ticks
           link,    \* "up", "down" (the guest is gone, unnoticed), "kept" (its seat is, by the host) or "back" (in its seat, but without the match)
-          drops,   \* times the guest was lost
+          drops,   \* times the guest was lost, or the host's page reloaded
           pk,      \* gauntlets: what both have settled on between two fights, as each screen has it: 1 or 2, or 0 for nothing yet
           tk,      \* ...and what both took after each fight
           cover,   \* host: the computer flies for the guest
@@ -382,6 +383,21 @@ Drop ==
   /\ lvl' = [lvl EXCEPT ![G] = 0] /\ nth' = [nth EXCEPT ![G] = 0]
   /\ UNCHANGED <<drifts, fate, result, toggles, stale, hcfg, acked, tweaks, mixed, editing, saving, opens, levels, undone>>
 
+(* The host's page reloads in the middle of a match, whether the guest is there or not. It keeps the match as it stands, and forgets
+   the rest: what either had settled on, and all it knew of the guest, whose seat it keeps (OnlineSession.restore). The guest is on its way back, as after Drop. *)
+Reload ==
+  /\ drops < MaxDrops /\ st[H] \in {"playing", "between"}
+  /\ link' = "kept" /\ drops' = drops + 1
+  /\ st' = [st EXCEPT ![G] = "menu"] /\ m' = [m EXCEPT ![G] = 0] /\ k' = [k EXCEPT ![G] = 0]
+  /\ ready' = [p \in Ps |-> FALSE] /\ seen' = [p \in Ps |-> [r |-> FALSE, round |-> 0, cfg |-> 0, lvl |-> 0]]
+  /\ wover' = [wover EXCEPT ![G] = FALSE] /\ drift' = FALSE /\ held' = None
+  /\ grace' = [p \in Ps |-> FALSE]
+  /\ chan' = [c \in {"HG", "GH"} |-> <<>>]
+  /\ pk' = [p \in Ps |-> <<0, 0>>] /\ tk' = [tk EXCEPT ![G] = [r \in Rounds |-> <<0, 0>>]] /\ cover' = FALSE
+  /\ gcfg' \in {0, 1} /\ acked' = NoCfg /\ loading' = NoCfg /\ waiting' = NoStart
+  /\ lvl' = [lvl EXCEPT ![G] = 0] /\ nth' = [p \in Ps |-> 0]
+  /\ UNCHANGED <<odd, drifts, fate, result, toggles, stale, hcfg, tweaks, mixed, editing, saving, opens, levels, undone>>
+
 (* The host notices, and keeps the seat for the guest (OnlineSession.hold). *)
 Hold ==
   /\ link = "down" /\ st[H] \in {"playing", "between"}
@@ -538,7 +554,7 @@ Act ==
 Next ==
   \/ ~LostLate /\ Act /\ UNCHANGED <<link, drops>>
   \/ ~LostLate /\ \E p \in Ps : Receive(p) /\ UNCHANGED drops
-  \/ Drop \/ Hold \/ Return
+  \/ Drop \/ Reload \/ Hold \/ Return
   \/ LostLate /\ UNCHANGED vars
   \/ Done /\ UNCHANGED vars
 

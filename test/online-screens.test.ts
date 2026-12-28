@@ -502,15 +502,13 @@ test('the host hears at once that the guest has closed the tab', async () => {
   assert.ok(reason.includes('Your opponent left the game.'), reason);
 });
 
-test('the guest and the spectators hear at once that the host has closed the tab', async () => {
+test('the guest and the spectators hear at once that the host has closed the tab, and wait for it in case that was a reload', async () => {
   const { p, r } = await dueling(hosting), watcher = await browser();
   r.watch(watcher);
   r.settle();
   p.leave();
   r.settle();
-  const { reason } = r.guest.parted!;
-  assert.ok(reason.includes('Your opponent left the game.'), reason);
-  assert.ok(watcher.parted!.reason.includes('The host left'), watcher.parted!.reason);
+  assert.deepEqual([r.guest, watcher].map((g) => [g.online, g.joining]), [[null, 'TEST'], [null, 'TEST']]);
 });
 
 test('a page kept for Back during an offline match goes on with it', async () => {

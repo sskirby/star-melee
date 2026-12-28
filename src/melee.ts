@@ -47,6 +47,17 @@ interface Seat {
   newer?: boolean;
 }
 
+/** A seat as the host's page keeps it over a reload of its own, with what the player's team may cost. */
+export type SavedSeat = Pick<Seat, 'id' | 'token'> & { budget: number };
+
+/** The seats that this page kept, or null if they make no sense. */
+export function checkSeats(saved: unknown): SavedSeat[] | null {
+  if (!Array.isArray(saved) || !saved.length || saved.length > MELEE_SEATS) return null;
+  const seats = saved.map((s: { [K in keyof SavedSeat]?: unknown } | null) =>
+    (typeof s?.id === 'string' && typeof s.token === 'string' && isNum(s.budget) ? { id: s.id, token: s.token, budget: s.budget } : null));
+  return seats.every((s) => s !== null) ? seats : null;
+}
+
 /** The players who gave no token (Seat.token), by their connection. */
 const strangers = new WeakMap<Channel, string>();
 let met = 0;
@@ -70,11 +81,13 @@ export class MeleeRoom {
   /** How many watch, as everyone was last told. */
   private watching = -1;
 
-  constructor(session: OnlineSession) {
+  /** `before`: the seats from before the host's page reloaded, in the middle of a match. Nobody is back yet. */
+  constructor(session: OnlineSession, before: readonly SavedSeat[] | null = null) {
     this.session = session;
     const g = session.game;
     g.crowd = [];
-    this.sit(g.newcomer(true), seatOfOurs('host'));
+    if (!before) this.sit(g.newcomer(true), seatOfOurs('host'));
+    for (const { id, token, budget } of before ?? []) this.sit({ ...g.newcomer(true), budget: g.withinBudgets(budget) }, { id, ch: null, token, leftAt: 0, heard: 0 });
     this.sayMyName();
     this.fill();
   }
@@ -85,6 +98,9 @@ export class MeleeRoom {
 
   /** Whose seat each is, whoever moves up. */
   get seatIds(): string[] { return this.seats.map((s) => s.id); }
+
+  /** The seats, for the page that comes back if this one reloads. */
+  get toSave(): SavedSeat[] { return this.seats.map(({ id, token }, i) => ({ id, token, budget: this.crowd[i].budget })); }
 
   /** The seat of whoever is at the other end of `ch`, or -1. */
   seatOf(ch: Channel): number { return this.seats.findIndex((s) => s.ch === ch); }
@@ -374,6 +390,9 @@ export class MeleeRoom {
     this.send({ type: 'away', who: i, away: true });
     this.session.game.render();
   }
+
+  /** This page reloaded, and everyone else has yet to come back: until then the computer flies their ships. */
+  flyForAll(): void { for (let i = 1; i < this.crowd.length; i++) this.flyFor(i); }
 
   /** A player is back in the match, on their channel: they get it as it stands. */
   private giveBack(i: number): void {
