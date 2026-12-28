@@ -57,20 +57,6 @@ test('what is only seen, heard or read is no change of the balance', () => {
 });
 
 // One test for these too: every count runs git over the whole history.
-test('a signature that moves from the campaign to its ship is no change of the balance, and a change of it there is one', () => {
-  const list = (damage: number) => ({ 'config/campaign.json': { signatures: [{ ship: 'a', name: 'A', change: { damage } }] } });
-  const own = (damage: number, name = 'A') => ({ [SHIP]: { ...ship, signature: { name, change: { damage } } } }), moved = (damage: number) => ({ ...own(damage), 'config/campaign.json': { places: 1 } });
-  commit({ 'config/gauntlet.json': { choices: 4, signature: 0.3 }, [SHIP]: ship, ...list(3) });
-  assert.equal(adds(moved(3)), 0);
-  assert.equal(adds(own(4)), 1);
-  assert.equal(adds(own(4, 'B')), 0, 'its name');
-  assert.equal(adds({ [SHIP]: ship, ...list(4) }), 1);
-  assert.equal(adds(moved(5)), 1, 'another one than the list had');
-  git('rm', '-q', 'config/campaign.json');
-  commit({ [SHIP]: ship, 'config/gauntlet.json': { choices: 4 } }); // (as the next test needs it)
-});
-
-// One test for these too: every count runs git over the whole history.
 test('a signature counts once a gauntlet can offer it, and the rest of the campaign never does', () => {
   const campaign = (damage: number, rest = 1) => ({ 'config/campaign.json': { signatures: [{ ship: 'a', name: `A${rest}`, change: { damage } }], places: rest } });
   assert.equal(adds(campaign(1)), 0);

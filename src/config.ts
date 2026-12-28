@@ -54,6 +54,12 @@ export async function loadConfig(readJson: ReadJson, onHarmless?: (problems: Pro
       value = {}; // all of it as the game shipped with it
     }
     let found = checkFile(kind, value, path);
+    if (kind === 'ship') {
+      // The game can do without a signature, so one that is wrong or not whole doesn't keep a player out.
+      const inSignature = ({ where }: Problem) => where === `${path}: signature` || where.startsWith(`${path}: signature.`);
+      if (found.some((p) => !p.harmless && inSignature(p))) value = { ...value, signature: undefined };
+      found = found.map((p) => (inSignature(p) ? { ...p, harmless: true } : p));
+    }
     if (kind !== 'ship' && kind !== 'shipList' && found.some((p) => !p.harmless)) {
       // Something may be missing that the game shipped with: a mod needn't have every setting.
       const shipped = await import('./shipped-config.ts').catch((e: Error) => {

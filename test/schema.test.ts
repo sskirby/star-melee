@@ -542,6 +542,10 @@ test('a signature for a type of ability that the ship no longer has is left out'
   await assertLeftOut(files, 'talon_interceptor.json: signature is for an ability of the type "projectile", and the ship has a secondary of the type "cloak", so it goes without');
 });
 
+test('a signature that is not whole is left out, and doesn\'t keep the game from starting', async () => {
+  await assertLeftOut({ [TALON]: { signature: { change: { primary: { damage: 2 } } } } }, 'talon_interceptor.json: signature.change.primary.type');
+});
+
 test('a ship can do without a signature', async () => {
   assert.equal(await talonsOwn({ [TALON]: { signature: null } }), undefined);
   await loadConfig(tweakedReadJson(fsRead, { [TALON]: { signature: null } }), (problems) => assert.fail(describeProblems(problems)));

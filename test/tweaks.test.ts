@@ -4,7 +4,7 @@ import { readFile } from 'node:fs/promises';
 import { diffPatch, mergePatch } from '../src/merge-patch.ts';
 import { checkTweakFiles, findNull, tweakedReadJson, TweakStore, TWEAKS_KEY, exportTweaks, parseTweaks, countFightFiles, applyTweak, tweakFor } from '../src/tweaks.ts';
 import { browserReadJson, DownloadError, loadConfig, readJsonWithin } from '../src/config.ts';
-import { MIGRATIONS, CONFIG_VERSION, migrateTweaks } from '../src/migrations.ts';
+import { MIGRATIONS, CONFIG_VERSION, SIGNATURES, migrateTweaks } from '../src/migrations.ts';
 import type { Migration } from '../src/migrations.ts';
 import { describeProblems } from '../src/schema.ts';
 import type { CampaignPlace, GameConfig, Json, TweakFiles } from '../src/types.ts';
@@ -1255,52 +1255,76 @@ test('migration 48: a nest keeps the extra crew and the words that the player ga
 
 {
   const file = 'config/campaign.json', TALON = 'config/ships/talon_interceptor.json';
-  /** The signatures as the campaign listed them before migration 49. (Those of the ships now: change this if one of them changes.) */
-  const listed = async () => (await loadConfig(fsRead)).ships.map((s) => ({ ship: s.id, ...structuredClone(s.signature!) }));
+  /** The signatures as the campaign listed them before migration 49. */
+  const listed = () => Object.entries(structuredClone(SIGNATURES)).map(([ship, signature]) => ({ ship, ...signature }));
+  const own = { name: 'Own', description: 'Own', change: { primary: { type: 'projectile', damage: 3 } } };
   const moved = (signatures: Json, files: TweakFiles = {}) => migrateTweaks({ ...files, [file]: { signatures } }, 48);
-  /** The Talon's signature, once a tweaked list with this one in it has been moved and loaded. */
-  async function talons(own: Json) {
-    const { files } = moved((await listed()).map((s) => (s.ship === 'talon_interceptor' ? { ship: s.ship, ...own } : s)));
-    return (await loadConfig(tweakedReadJson(fsRead, files), (problems) => assert.fail(describeProblems(problems)))).ships.find((s) => s.id === 'talon_interceptor')!.signature;
+  /** The ship files with this in the Talon's in place of its own signature: as the game had them, or as a mod without any has them. */
+  const served = (signature?: Json) => async (path: string): Promise<Json> => { const file = await fsRead(path); return path === TALON ? { ...file, signature } : file; };
+  /** The Talon's signature on such a server, once a tweaked list with this one in it has been moved. */
+  async function talons(signature: Json, server?: Json) {
+    const { files } = moved(listed().map((s) => (s.ship === 'talon_interceptor' ? { ship: s.ship, ...signature } : s)));
+    return (await loadConfig(tweakedReadJson(served(server), files), (problems) => assert.fail(describeProblems(problems)))).ships.find((s) => s.id === 'talon_interceptor')!.signature;
   }
 
-  test('migration 49: a list of signatures like the game\'s leaves no tweak', async () => {
-    assert.deepEqual(moved(await listed()), { files: {}, version: CONFIG_VERSION, warnings: [], changed: true, settings: {} });
+  test('migration 49: a list of signatures like the game\'s leaves no tweak', () => {
+    assert.deepEqual(moved(listed()), { files: {}, version: CONFIG_VERSION, warnings: [], changed: true, settings: {} });
   });
 
-  test('migration 49: a changed signature moves to its ship\'s file, as only what changed', async () => {
-    const list = await listed();
+  test('migration 49: a changed signature moves to its ship\'s file, beside the other tweaks there', () => {
+    const list = listed();
     list.find((s) => s.ship === 'talon_interceptor')!.name = 'Mine';
-    assert.deepEqual(moved(list, { [TALON]: { crew: 9 } }).files, { [TALON]: { crew: 9, signature: { name: 'Mine' } } });
+    assert.deepEqual(moved(list, { [TALON]: { crew: 9 } }).files, { [TALON]: { crew: 9, signature: { ...SIGNATURES.talon_interceptor, name: 'Mine' } } });
   });
 
-  test('migration 49: a signature for the other ability keeps nothing of the one that the game ships', async () => {
-    const own = { name: 'Guns', description: 'More', change: { primary: { type: 'projectile', damage: 3 } } };
-    assert.deepEqual(await talons(own), own);
+  test('migration 49: a signature for the other ability keeps nothing of the one that the game had', async () => {
+    assert.deepEqual(await talons(own, SIGNATURES.talon_interceptor), own);
   });
 
-  test('migration 49: a ship whose signature was taken out of the list stays without one', async () => {
-    assert.deepEqual(moved((await listed()).filter((s) => s.ship !== 'talon_interceptor')).files, { [TALON]: { signature: null } });
+  test('migration 49: a changed signature is whole on a server whose ship has none', async () => {
+    const mine = { ...SIGNATURES.talon_interceptor, name: 'Mine' };
+    assert.deepEqual(await talons(mine), mine);
   });
 
-  test('migration 49: of two signatures for one ship the first counts, as it did', async () => {
-    const list = await listed();
-    assert.deepEqual(moved([...list, { ...list[0], name: 'Second' }]).files, {});
+  test('migration 49: a ship whose signature was taken out of the list stays without one', () => {
+    assert.deepEqual(moved(listed().filter((s) => s.ship !== 'talon_interceptor')).files, { [TALON]: { signature: null } });
   });
 
-  test('migration 49: a list that was removed leaves the game\'s signatures, and the other tweaks of the campaign stay', () => {
-    assert.deepEqual(migrateTweaks({ [file]: { signatures: null, retreat: 3 } }, 48).files, { [file]: { retreat: 3 } });
+  test('migration 49: of two signatures for one ship the first counts, as it did', () => {
+    assert.deepEqual(moved([...listed(), { ...listed()[0], name: 'Second' }]).files, {});
   });
 
-  test('migration 49: the signature of a ship that the player added goes to its file', async () => {
-    const own = { name: 'Own', description: 'Own', change: {} }, raft = 'config/ships/raft.json';
-    assert.deepEqual(moved([...await listed(), { ship: 'raft', ...own }], { [raft]: { id: 'raft' } }).files, { [raft]: { id: 'raft', signature: own } });
+  test('migration 49: a list that was removed leaves the game\'s signatures', () => {
+    assert.deepEqual(migrateTweaks({ [file]: { signatures: null } }, 48).files, {});
   });
 
-  test('migration 49: the signature of a ship that there is not is dropped, and the player is told', async () => {
-    const { files, warnings } = moved([...await listed(), { ship: 'raft', name: 'Own', description: 'Own', change: {} }]);
-    assert.deepEqual([files, warnings.length], [{}, 1]);
-    assert.ok(warnings[0].includes('"raft"'), warnings[0]);
+  test('migration 49: the other tweaks of the campaign stay', () => {
+    assert.deepEqual(migrateTweaks({ [file]: { signatures: listed(), retreat: 3 } }, 48).files, { [file]: { retreat: 3 } });
+  });
+
+  for (const [what, path, ship] of [['has the name of its id', 'config/ships/raft.json', { id: 'raft', crew: 5 }], ['has another name', 'config/ships/my_raft.json', { id: 'raft', crew: 5 }]] as const) {
+    test(`migration 49: the signature of a ship that the player added goes to its file, which ${what}`, () => {
+      assert.deepEqual(moved([...listed(), { ship: 'raft', ...own }], { [path]: ship }).files, { [path]: { ...ship, signature: own } });
+    });
+  }
+
+  test('migration 49: a ship of the game that the player gave another id has the signature listed for that', () => {
+    const list = listed().map((s) => (s.ship === 'talon_interceptor' ? { ...s, ship: 'talon2' } : s));
+    assert.deepEqual(moved(list, { [TALON]: { id: 'talon2' } }).files, { [TALON]: { id: 'talon2' } });
+  });
+
+  test('migration 49: the signature of a ship that isn\'t in the tweaks, as a mod may have it, is kept for that', () => {
+    assert.deepEqual(moved([...listed(), { ship: 'raft', ...own }]).files, { 'config/ships/raft.json': { signature: own } });
+  });
+
+  test('migration 49: a signature for no ship leaves a file of that name, whose ship has another id, alone', () => {
+    const files = { 'config/ships/raft.json': { id: 'boat' }, 'config/ships/index.json': { ships: { added: ['raft'] } } };
+    assert.deepEqual(moved([...listed(), { ship: 'raft', ...own }, { ship: 'index', ...own }], files).files, files);
+  });
+
+  test('migration 49: the ship list is no ship', () => {
+    const list = { 'config/ships/index.json': { ships: { removed: ['hive_kraken'] } } };
+    assert.deepEqual(moved(listed(), list).files, list);
   });
 }
 

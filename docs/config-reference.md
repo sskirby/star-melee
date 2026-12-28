@@ -51,7 +51,7 @@ One ship: how it flies, fights and looks. Any field it leaves out takes its defa
 | `ai.preferredRange` | The distance the computer pilot tries to fight at. |
 | `signature.name` | What it is called. |
 | `signature.description` | What the player reads about it. |
-| `signature.change` | What is different about the ship: the settings of its first ability (`primary`) or its special (`secondary`) that change, as in the ability itself. The others stay as they are. `type` says which kind of ability they are for. If the ship's ability is of another type, or a setting doesn't go with it, the ship has no signature. Or something built into the ship (`gear`): { maw: { crew, arc } } is a maw that eats an asteroid whole if it touches the front of the ship, within so many degrees (half to each side of the nose). That doesn't hurt or stop the ship, which gets back so many crew for each health the asteroid had left. |
+| `signature.change` | What is different about the ship: the settings that change of its first ability (`primary`) or its special (`secondary`), or something new built into it (`gear`). The other settings stay as they are. `type` says which kind of ability they are for: if the ship's ability is of another type, or a setting doesn't go with it, the ship has no signature. `gear` is { maw: { crew, arc } }, a maw that eats an asteroid whole if it touches the front of the ship, within so many degrees (half to each side of the nose). That doesn't hurt or stop the ship, which gets back so many crew for each health the asteroid had left. |
 
 ## Abilities
 
