@@ -3,7 +3,6 @@
 import { test, type TestContext } from 'node:test';
 import assert from 'node:assert/strict';
 import { openGame, type BareGame } from './bare-game.ts';
-import { factOf } from '../src/campaign-words.ts';
 import type { Campaign } from '../src/campaign.ts';
 import { NOBODY } from '../src/sim/common.ts';
 import { arkAt, assertStarts, campaign, holdEnter, inPlanetBattle, lose, mapAfterTheWin, planetWon } from './campaign-game.ts';
@@ -137,12 +136,6 @@ test('a battle beside a star is flown around one, and so is its replay', async (
   p.press('Space');
   assert.equal(p.game.world!.theme.centralBody.kind, 'star');
   assert.equal(p.game.setup!.options.theme, p.game.world!.theme);
-});
-
-test('a held place that gives two kinds of goods has only the first over it, so that the words of two side by side don\'t meet', async () => {
-  const { c } = await campaign(), colony = c.state.places.find((p) => p.kind === 'colony')!;
-  colony.held = true;
-  assert.deepEqual(factOf(c, colony), { text: '+2 metal', tone: 'ours' });
 });
 
 test('Space at a guarded planet begins a battle of the whole fleet against its guards', async () => {

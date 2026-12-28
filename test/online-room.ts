@@ -47,6 +47,8 @@ export function inStep(r: Room) {
 /** A page loaded before (at 1) or after the update that release 'two' is. */
 export const TWO = { id: 'two', at: 2 };
 
+// ---------------------------------------------------------------- the host's tweaks
+
 /** The host saves these tweaks in the picker, and all who can hear it have them. */
 export async function hostSaves(r: Room, files: TweakFiles) {
   const { config, tweaks } = await browser(files);

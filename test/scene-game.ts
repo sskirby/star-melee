@@ -1,7 +1,7 @@
 // Fights in the real game with its real Renderer (test/bare-game.ts), for the tests of what is in the scene (test/scene*.test.ts).
 import assert from 'node:assert/strict';
 import { Mesh } from 'three';
-import type { Object3D, RingGeometry } from 'three';
+import type { Object3D } from 'three';
 import { openGame } from './bare-game.ts';
 import { byId } from './arena.ts';
 import { wellEquipped } from './helpers.ts';
@@ -33,7 +33,7 @@ export function use(w: NonNullable<Game['world']>, s: Ship, slot: 'primary' | 's
 }
 export const near = (a: number, b: number, off: number, what?: string) => assert.ok(Math.abs(a - b) <= off, `${what ?? 'a number'}: ${a}, not ${b}`);
 /** The one situation that `shared` holds: the last that was asked for, so that the games before it can be let go. */
-export let held: { make: () => Promise<unknown>; made: Promise<unknown> } | undefined;
+let held: { make: () => Promise<unknown>; made: Promise<unknown> } | undefined;
 /**
  * Sets a slow situation up once, for tests next to each other that look at it: building the hulls for a first frame takes
  * about 100 ms, and those of a campaign's battle half a second.
@@ -44,22 +44,6 @@ export function shared<T>(make: () => Promise<T>): () => Promise<T> {
     return held.made as Promise<T>;
   };
 }
-
-/** Each ship's start ring after `seconds` of a fresh duel: whether it shows, how far through it is, and the plain ring it ends on. */
-export function startRings(k: Game, seconds: number, setup: () => void = () => {}, humans = [true, true]) {
-  k.startMatch({ ships: ['red_marlin', 'bastion_carrier'], humans, seed: 5 });
-  k.setRendering(true);
-  setup();
-  play(k, Math.round(seconds * 60));
-  return k.world!.ships.map((s) => {
-    const { highlight, model } = k.renderer.shipView(s.id)!;
-    if (!highlight) return null;
-    const { mesh } = highlight, u = mesh.material.uniforms, size = model.root.scale.x, quad = mesh.scale.x * size; // world units per quad unit
-    const { innerRadius, outerRadius } = (model.ring!.geometry as RingGeometry).parameters;
-    return { visible: mesh.visible, through: u.uK.value as number, alpha: u.uAlpha.value as number, end: u.uEnd.value * quad, width: u.uW.value * 2 * quad, inner: innerRadius * size, outer: outerRadius * size };
-  });
-}
-export const shown = (rings: ReturnType<typeof startRings>) => rings.map((ring) => ring && ring.visible);
 
 /** The battle of the flagship, in a new campaign with a well-equipped fleet, flown by the player or by the crew. `escorts`: how many come along. */
 export function attackFlagship(k: Game, crewFlies = false, escorts?: number): void {

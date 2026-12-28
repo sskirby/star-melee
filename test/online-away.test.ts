@@ -275,3 +275,52 @@ test('only a player says that they looked away, or the host for both to a specta
   r.watchers[0].online!.receive({ type: 'away', who: 2, away: true });
   for (const g of r.all((g) => g)) assert.deepEqual([g.online!.away, [...g.online!.odd]], [[false, false], ['away']]);
 });
+
+for (const who of ['host', 'guest'] as const) {
+  /** A duel with a spectator, a second after the page of the player named `gone` went out of sight. `at`: where the fight stopped. */
+  const outOfSight = async () => {
+    const r = await duelUnderway();
+    r.watch(await browser());
+    r.settle();
+    const gone = r[who], stays = who === 'host' ? r.guest : r.host, me = gone.online!.me as 0 | 1;
+    gone.hide();
+    r.run(60);
+    return { r, gone, stays, me, at: stays.world!.time };
+  };
+  /** ...and then back. */
+  const backInSight = async () => {
+    const away = await outOfSight();
+    away.gone.hide(false);
+    away.r.run(60);
+    return away;
+  };
+
+  test(`a ${who} whose page goes out of sight pauses the match, and everyone knows who`, async () => {
+    const { r, stays, me } = await outOfSight();
+    assert.deepEqual([stays.online!.lock!.paused, stays.online!.lock!.pausedBy, stays.online!.theirAway], [true, me, true]);
+    assert.equal(r.watchers[0].online!.away[me], true);
+  });
+
+  test(`a ${who} out of sight is waited for long past the time a silent player gets, as its page still answers`, async () => {
+    const { r, stays, at } = await outOfSight();
+    r.pass(r.host.config.net.awaySeconds * 2);
+    r.run(30);
+    assert.equal(stays.world!.time, at);
+  });
+
+  test(`the match is still paused once the ${who} is back, and both know that they were away`, async () => {
+    const { r, gone, stays, me, at } = await backInSight();
+    assert.ok(r.all((g) => g).every((g) => g.online!.lock!.paused));
+    assert.deepEqual([stays.online!.theirAway, stays.online!.wentAway[me], gone.online!.wentAway[me]], [false, true, true]);
+    assert.equal(gone.world!.time, at);
+  });
+
+  test(`the match goes on in step once someone resumes it after the ${who} came back`, async () => {
+    const { r, stays, me, at } = await backInSight();
+    stays.online!.lock!.request = 'resume';
+    r.run(60);
+    assert.ok(r.all((g) => g).every((g) => !g.online!.lock!.paused && !g.online!.wentAway[me]));
+    assert.ok(stays.world!.time > at);
+    inStep(r);
+  });
+}

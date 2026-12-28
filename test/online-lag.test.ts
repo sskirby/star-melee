@@ -1,10 +1,10 @@
 // How a match online plays with lag, on slow screens and after a page or the network stood still. Rooms as in test/online.test.ts.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { room, shipped } from './room.ts';
+import { room, shipped, wait } from './room.ts';
 import type { Channel } from '../src/net.ts';
 import { rampUp } from '../src/curves.ts';
-import { inStep, waitsForGuest } from './online-room.ts';
+import { duelUnderway, inStep, waitsForGuest } from './online-room.ts';
 
 test('a big message still arriving counts as hearing from the other side, however slow the link', async () => {
   const r = await room();
@@ -253,4 +253,41 @@ test('a match goes on at full speed though one player\'s screen is slow, or the 
     }
     assert.ok(played > 9.85, `${name}: ${played.toFixed(2)} s of the match in 10 s`);
   }
+});
+
+test('an opponent whose page runs only once a second is one long wait, which ends once play has run on for a while', async () => {
+  const r = await duelUnderway();
+  const s = r.host.online!;
+  const shown: boolean[] = [];
+  const second = (slow: boolean) => {
+    for (let i = 0; i < 60; i++) {
+      r.host.tick(1 / 60);
+      if (!slow || i === 0) r.guest.tick(slow ? 1 : 1 / 60);
+      r.settle();
+      shown.push(s.pace.waitShown > 0);
+    }
+  };
+  second(false);
+  assert.ok(!shown.includes(true), 'none while both run');
+  second(true);
+  second(true);
+  shown.length = 0;
+  for (let i = 0; i < 5; i++) second(true);
+  assert.ok(!shown.includes(false), 'without a break');
+  shown.length = 0;
+  second(false);
+  assert.deepEqual([shown[10], shown.at(-1)], [true, false]);
+});
+
+test('only an answer to a ping of ours counts as a round trip, and only once', async () => {
+  const r = await room();
+  r.pass(1);
+  const session = r.guest.online!;
+  session.rtts = [];
+  r.hostLink.loses = (m) => m.type === 'pong'; // this test answers
+  wait(1000);
+  const [ts] = session.pings;
+  wait(50);
+  for (const t of [ts + 1e6, -5, 0, ts, ts]) session.receive({ type: 'pong', ts: t });
+  assert.deepEqual(session.rtts, [50]);
 });

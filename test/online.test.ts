@@ -1,9 +1,9 @@
 // The rules of an online game around its matches (OnlineSession in src/online.ts): the picker, starting, ending and rematches, and spectators.
 // Two or more sessions talk to each other in one process (test/room.ts). The rest of them: test/online-*.test.ts.
 // How a match ends is also modelled in tla/Match.tla. What shows on the screen is in test/online-screens.test.ts.
-import { mock, test } from 'node:test';
+import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { room, browser, shipped, wait, Room } from './room.ts';
+import { room, browser, shipped, Room } from './room.ts';
 import type { FakeGame } from './fakes/game.ts';
 import type { NetMessage, Received } from '../src/protocol.ts';
 import type { Channel } from '../src/net.ts';
@@ -12,7 +12,7 @@ import { NORMAL_CUSTOM } from '../src/custom-hazards.ts';
 import { Replay } from '../src/replay.ts';
 import type { TweakFiles } from '../src/types.ts';
 import { checkStart } from '../src/received-checks.ts';
-import { TALON, assertStarts, checksOff, crews, destroy, duelUnderway, endWithoutLastKeys, finish, inStep, pickOf, readies, shipIds, states, width } from './online-room.ts';
+import { TALON, assertStarts, checksOff, crews, destroy, duelUnderway, endWithoutLastKeys, finish, inStep, pickOf, readies, shipIds, states } from './online-room.ts';
 
 test('a spectator who heard the host\'s hello before its own session began still gets the view (as when its welcome was lost and came again)', async () => {
   const r = await room();
@@ -237,55 +237,6 @@ test('a start under another config than the guest has is ignored', async () => {
   assert.equal(r.guest.state, 'playing');
 });
 
-test('tweaks that come during a match are left alone', async () => {
-  // What the host sends when it saves these.
-  const { host } = await room({ host: width(3000) }), other = { type: 'tweaks', files: width(3000), config: host.online!.configHash } as Received;
-  const r = await room(), session = r.guest.online!, applied = mock.method(r.guest, 'useGameConfig');
-  r.ready();
-  const { lock } = session;
-  assert.ok(lock);
-  session.receive(other);
-  r.run(150);
-  assert.deepEqual([session.lock === lock, applied.mock.callCount(), [...session.odd]], [true, 0, ['tweaks']]);
-  inStep(r);
-});
-
-test('tweaks that reach a spectator during a match are not loaded', async () => {
-  const r = await room();
-  r.watch(await browser());
-  r.settle();
-  r.ready();
-  const session = r.watchers[0].online!, applied = mock.method(r.watchers[0], 'useGameConfig');
-  session.receive({ type: 'tweaks', files: width(3000), config: 'theirs' });
-  assert.deepEqual([applied.mock.callCount(), [...session.odd]], [0, ['tweaks']]);
-  r.run(150);
-  inStep(r);
-});
-
-test('only an answer to a ping of ours counts as a round trip, and only once', async () => {
-  const r = await room();
-  r.pass(1);
-  const session = r.guest.online!;
-  session.rtts = [];
-  r.hostLink.loses = (m) => m.type === 'pong'; // this test answers
-  wait(1000);
-  const [ts] = session.pings;
-  wait(50);
-  for (const t of [ts + 1e6, -5, 0, ts, ts]) session.receive({ type: 'pong', ts: t });
-  assert.deepEqual(session.rtts, [50]);
-});
-
-test('the host starts no match while it edits its tweaks', async () => {
-  const r = await room();
-  r.host.overlay = 'tweaks';
-  r.ready();
-  assert.deepEqual(states(r), ['menu', 'menu']);
-  r.host.overlay = 'menu';
-  r.host.online!.maybeStart();
-  r.settle();
-  assert.deepEqual(states(r), ['playing', 'playing']);
-});
-
 // ---------------------------------------------------------------- watching a match
 
 test('someone who arrives during a match watches it live from there, and the rematch from its start', async () => {
@@ -342,6 +293,8 @@ test('someone who arrives while the match is paused is told who paused it', asyn
   r.settle();
   assert.deepEqual([lock.awaitingSnapshot, lock.paused, lock.pausedBy], [false, true, 1]);
 });
+
+// ---------------------------------------------------------------- how a match ends, and what comes after
 
 test('a duel ends with the host\'s result on every screen, even when the others\' worlds drifted at the end, or never end', async () => {
   for (const drift of [(g: FakeGame) => destroy(g, 0), () => {}]) {
@@ -573,4 +526,23 @@ test('the Arena panel closes when the other player picks a mode without one', as
   host.setMode('gauntlet');
   r.settle();
   assert.deepEqual([guest.mode, guest.sidePage], ['gauntlet', null]);
+});
+
+test('each player knows on the result screen that the other went back to the picker, and whether a rematch would still be the same match', async () => {
+  for (const change of [(g: FakeGame) => g.setMode('gauntlet'), (g: FakeGame) => g.pick({ ship: g.config.ships[7].id }), (g: FakeGame) => g.setArena({ hazards: 'high' })]) {
+    const r = await duelUnderway();
+    finish(r);
+    const seen = () => [r.guest.online!.themInPicker, r.guest.online!.sameAgain];
+    assert.deepEqual(seen(), [false, true]);
+    r.host.online!.setReady();
+    r.settle();
+    assert.deepEqual(seen(), [false, true], 'ready, on the result screen');
+    r.host.showMenu();
+    r.settle();
+    assert.deepEqual(seen(), [true, true]);
+    change(r.host);
+    r.settle();
+    assert.deepEqual(seen(), [true, false]);
+    assert.equal(r.guest.state, 'over');
+  }
 });

@@ -6,7 +6,23 @@ import assert from 'node:assert/strict';
 import type { RingGeometry } from 'three';
 import { openGame } from './bare-game.ts';
 import type { Game } from '../src/main.ts';
-import { attackFlagship, near, play, shared, shown, startRings } from './scene-game.ts';
+import { attackFlagship, near, play, shared } from './scene-game.ts';
+
+/** Each ship's start ring after `seconds` of a fresh duel: whether it shows, how far through it is, and the plain ring it ends on. */
+function startRings(k: Game, seconds: number, setup: () => void = () => {}, humans = [true, true]) {
+  k.startMatch({ ships: ['red_marlin', 'bastion_carrier'], humans, seed: 5 });
+  k.setRendering(true);
+  setup();
+  play(k, Math.round(seconds * 60));
+  return k.world!.ships.map((s) => {
+    const { highlight, model } = k.renderer.shipView(s.id)!;
+    if (!highlight) return null;
+    const { mesh } = highlight, u = mesh.material.uniforms, size = model.root.scale.x, quad = mesh.scale.x * size; // world units per quad unit
+    const { innerRadius, outerRadius } = (model.ring!.geometry as RingGeometry).parameters;
+    return { visible: mesh.visible, through: u.uK.value as number, alpha: u.uAlpha.value as number, end: u.uEnd.value * quad, width: u.uW.value * 2 * quad, inner: innerRadius * size, outer: outerRadius * size };
+  });
+}
+const shown = (rings: ReturnType<typeof startRings>) => rings.map((ring) => ring && ring.visible);
 
 const barelyBegun = shared(async () => startRings((await openGame()).game, 0.1));
 

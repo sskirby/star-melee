@@ -6,25 +6,6 @@ import type { FakeGame } from './fakes/game.ts';
 import type { Received } from '../src/protocol.ts';
 import { backAgain, duelUnderway, finish, states, withToken } from './online-room.ts';
 
-test('each player knows on the result screen that the other went back to the picker, and whether a rematch would still be the same match', async () => {
-  for (const change of [(g: FakeGame) => g.setMode('gauntlet'), (g: FakeGame) => g.pick({ ship: g.config.ships[7].id }), (g: FakeGame) => g.setArena({ hazards: 'high' })]) {
-    const r = await duelUnderway();
-    finish(r);
-    const seen = () => [r.guest.online!.themInPicker, r.guest.online!.sameAgain];
-    assert.deepEqual(seen(), [false, true]);
-    r.host.online!.setReady();
-    r.settle();
-    assert.deepEqual(seen(), [false, true], 'ready, on the result screen');
-    r.host.showMenu();
-    r.settle();
-    assert.deepEqual(seen(), [true, true]);
-    change(r.host);
-    r.settle();
-    assert.deepEqual(seen(), [true, false]);
-    assert.equal(r.guest.state, 'over');
-  }
-});
-
 test('the running score is the same on every screen: also for whoever came late, or was lost and is back', async () => {
   const r = await withToken();
   const score = () => r.all((g) => [...g.tally.wins, g.tally.draws]);

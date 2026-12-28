@@ -1,4 +1,4 @@
-// What the real Renderer (src/render.ts) has in its scene, and how it moves: convoys, wrecks, ways out and the flagship.
+// What the real Renderer (src/render.ts) has in its scene, and how it moves: convoys, wrecks, gates that lead out of a fight and the flagship.
 // Nothing is drawn (test/scene-game.ts), so how it looks, and that the shaders compile, is checked in e2e/.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';

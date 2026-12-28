@@ -10,7 +10,7 @@ import { wellEquipped } from './helpers.ts';
 export const KEPT = 'kirbyMelee.campaign';
 
 /** New campaigns as they are kept, once each has been dealt out: by how many rare places its map has room for. */
-export const dealt = new Map<number | undefined, string>();
+const dealt = new Map<number | undefined, string>();
 /**
  * A campaign on the map, always the same one. Dealing out its map takes longer than all the rest of a test, so
  * that is done once, and each game after the first goes on with what the first kept. `rare`: so many rare places.

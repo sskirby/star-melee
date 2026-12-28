@@ -13,7 +13,7 @@ import type { Game } from '../src/main.ts';
 import type { AsteroidView } from '../src/views/asteroid.ts';
 import type { SolidMesh } from '../src/views/view.ts';
 import type { Limpet, Ship } from '../src/entities.ts';
-import { NO_KEYS, attackFlagship, fight, fighting, layMines, near, parts, play, shared, use } from './scene-game.ts';
+import { NO_KEYS, attackFlagship, fight, fighting, near, parts, play, shared, use } from './scene-game.ts';
 
 const rockOf = (k: Game, id: number) => k.renderer.views.get(id) as AsteroidView;
 
@@ -412,17 +412,6 @@ test('a whirled rock\'s splinters stay at the ship, and at the end the klaw is b
   assert.ok(chunks.length && Math.hypot(mean('vx') - s.vx, mean('vy') - s.vy) < 60, 'and are not flung on round the circle');
   play(k, 60);
   assert.deepEqual([claw.alive, chain.mesh.visible, onCrane()], [false, false, 0]);
-});
-
-test('a mine turns slowly', async () => {
-  const { w, r } = await fighting(['scrap_krusha', 'mire_leech']);
-  layMines(w.ships[1]);
-  use(w, w.ships[1], 'secondary');
-  const [mine] = w.projectiles;
-  r.render(w, 0);
-  const { obj } = r.views.get(mine.id)!, before = obj.rotation.z;
-  r.render(w, 0.1);
-  near(obj.rotation.z - before, 0.2, 1e-9);
 });
 
 test('a rock that is let go and caught again, by a claw that has turned meanwhile, does not snap round to it', async () => {

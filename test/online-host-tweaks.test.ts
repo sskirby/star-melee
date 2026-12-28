@@ -1,13 +1,11 @@
-// The host's config tweaks in a room: who plays by them, and what comes while they load.
+// The host's config tweaks in a room: who plays by them, what comes while they load or are edited, and in a match.
 // Rooms as in test/online.test.ts. (The host's config editor: test/online-tweaks.test.ts.)
-import { test } from 'node:test';
+import { mock, test } from 'node:test';
 import assert from 'node:assert/strict';
 import { room, browser, shipped, Room } from './room.ts';
-import { PROTOCOL_VERSION } from '../src/protocol.ts';
+import { PROTOCOL_VERSION, type Received } from '../src/protocol.ts';
 import type { Channel } from '../src/net.ts';
 import { TALON, assertSays, assertStarts, hostSaves, inStep, pickOf, readies, states, width } from './online-room.ts';
-
-// ---------------------------------------------------------------- the host's tweaks
 
 /** A host with a wider arena, a guest with a tweak of its own, and a spectator. */
 async function underHostTweaks(): Promise<Room> {
@@ -233,4 +231,40 @@ test('a spectator who comes to a host with tweaks just as the guest leaves gets 
   r.guest.leaveOnline();
   r.settleTo(() => r.host.online!.watcherCount === 1, 'the spectator watches');
   assert.ok(r.watchers[0].online!.waiting);
+});
+
+test('tweaks that come during a match are left alone', async () => {
+  // What the host sends when it saves these.
+  const { host } = await room({ host: width(3000) }), other = { type: 'tweaks', files: width(3000), config: host.online!.configHash } as Received;
+  const r = await room(), session = r.guest.online!, applied = mock.method(r.guest, 'useGameConfig');
+  r.ready();
+  const { lock } = session;
+  assert.ok(lock);
+  session.receive(other);
+  r.run(150);
+  assert.deepEqual([session.lock === lock, applied.mock.callCount(), [...session.odd]], [true, 0, ['tweaks']]);
+  inStep(r);
+});
+
+test('tweaks that reach a spectator during a match are not loaded', async () => {
+  const r = await room();
+  r.watch(await browser());
+  r.settle();
+  r.ready();
+  const session = r.watchers[0].online!, applied = mock.method(r.watchers[0], 'useGameConfig');
+  session.receive({ type: 'tweaks', files: width(3000), config: 'theirs' });
+  assert.deepEqual([applied.mock.callCount(), [...session.odd]], [0, ['tweaks']]);
+  r.run(150);
+  inStep(r);
+});
+
+test('the host starts no match while it edits its tweaks', async () => {
+  const r = await room();
+  r.host.overlay = 'tweaks';
+  r.ready();
+  assert.deepEqual(states(r), ['menu', 'menu']);
+  r.host.overlay = 'menu';
+  r.host.online!.maybeStart();
+  r.settle();
+  assert.deepEqual(states(r), ['playing', 'playing']);
 });

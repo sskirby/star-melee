@@ -1,5 +1,5 @@
-// What the real Renderer (src/render.ts) has in its scene, and how it moves: the looks of abilities and of ships, their gauges and fires, what is built ahead,
-// and what is pointed to out of view. The rest of it: test/scene-*.test.ts.
+// What the real Renderer (src/render.ts) has in its scene, and how it moves: the looks of abilities and of ships, their gauges and fires, the central bodies,
+// the arrows out of a gravity well, what is built ahead or kept by a new renderer, and what is pointed to out of view. The rest of it: test/scene-*.test.ts.
 // Nothing is drawn (test/scene-game.ts), so how it looks, and that the shaders compile, is checked in e2e/.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';

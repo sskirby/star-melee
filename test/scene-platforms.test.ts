@@ -11,7 +11,7 @@ import { BEAM_HEIGHT } from '../src/fx/beams.ts';
 import { NOBODY } from '../src/sim/common.ts';
 import type { Mine, Platform } from '../src/entities.ts';
 import type { PlatformConfig } from '../src/types.ts';
-import { near, play } from './scene-game.ts';
+import { near, play, fighting, layMines, use } from './scene-game.ts';
 
 test('a ring shows how far a platform shoots that is nobody\'s, and there is none round one of a side', async () => {
   const { game: k } = await openGame(), { ships, campaign, game } = k.config, { defensePlatforms } = game.centralBody;
@@ -175,4 +175,15 @@ test('a platform that is shot down goes from the scene, and its line is freed', 
   assert.equal(k.renderer.views.has(p.id), false);
   assert.equal(freed, 1);
   assert.ok(k.renderer.scene.children.length <= before + 1);
+});
+
+test('a mine turns slowly', async () => {
+  const { w, r } = await fighting(['scrap_krusha', 'mire_leech']);
+  layMines(w.ships[1]);
+  use(w, w.ships[1], 'secondary');
+  const [mine] = w.projectiles;
+  r.render(w, 0);
+  const { obj } = r.views.get(mine.id)!, before = obj.rotation.z;
+  r.render(w, 0.1);
+  near(obj.rotation.z - before, 0.2, 1e-9);
 });

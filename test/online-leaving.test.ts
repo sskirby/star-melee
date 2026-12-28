@@ -440,30 +440,6 @@ test('a guest already back gets the seat as soon as the host stops waiting', asy
   assert.equal(back.joining, 'TEST');
 });
 
-test('an opponent whose page runs only once a second is one long wait, which ends once play has run on for a while', async () => {
-  const r = await duelUnderway();
-  const s = r.host.online!;
-  const shown: boolean[] = [];
-  const second = (slow: boolean) => {
-    for (let i = 0; i < 60; i++) {
-      r.host.tick(1 / 60);
-      if (!slow || i === 0) r.guest.tick(slow ? 1 : 1 / 60);
-      r.settle();
-      shown.push(s.pace.waitShown > 0);
-    }
-  };
-  second(false);
-  assert.ok(!shown.includes(true), 'none while both run');
-  second(true);
-  second(true);
-  shown.length = 0;
-  for (let i = 0; i < 5; i++) second(true);
-  assert.ok(!shown.includes(false), 'without a break');
-  shown.length = 0;
-  second(false);
-  assert.deepEqual([shown[10], shown.at(-1)], [true, false]);
-});
-
 test('a guest who was still there after all hears that the host stopped waiting, and that the code still works', async () => {
   const r = await duelUnderway();
   r.guestLink.loses = (m) => m.type === 'in' || m.type === 'ping';
@@ -551,55 +527,6 @@ test('nothing that still arrives changes a result that the host left', async () 
   r.pass(2);
   assert.deepEqual([next.state, next.mode, watcher.state, watcher.mode], ['over', 'duel', 'over', 'duel']);
 });
-
-for (const who of ['host', 'guest'] as const) {
-  /** A duel with a spectator, a second after the page of the player named `gone` went out of sight. `at`: where the fight stopped. */
-  const outOfSight = async () => {
-    const r = await duelUnderway();
-    r.watch(await browser());
-    r.settle();
-    const gone = r[who], stays = who === 'host' ? r.guest : r.host, me = gone.online!.me as 0 | 1;
-    gone.hide();
-    r.run(60);
-    return { r, gone, stays, me, at: stays.world!.time };
-  };
-  /** ...and then back. */
-  const backInSight = async () => {
-    const away = await outOfSight();
-    away.gone.hide(false);
-    away.r.run(60);
-    return away;
-  };
-
-  test(`a ${who} whose page goes out of sight pauses the match, and everyone knows who`, async () => {
-    const { r, stays, me } = await outOfSight();
-    assert.deepEqual([stays.online!.lock!.paused, stays.online!.lock!.pausedBy, stays.online!.theirAway], [true, me, true]);
-    assert.equal(r.watchers[0].online!.away[me], true);
-  });
-
-  test(`a ${who} out of sight is waited for long past the time a silent player gets, as its page still answers`, async () => {
-    const { r, stays, at } = await outOfSight();
-    r.pass(r.host.config.net.awaySeconds * 2);
-    r.run(30);
-    assert.equal(stays.world!.time, at);
-  });
-
-  test(`the match is still paused once the ${who} is back, and both know that they were away`, async () => {
-    const { r, gone, stays, me, at } = await backInSight();
-    assert.ok(r.all((g) => g).every((g) => g.online!.lock!.paused));
-    assert.deepEqual([stays.online!.theirAway, stays.online!.wentAway[me], gone.online!.wentAway[me]], [false, true, true]);
-    assert.equal(gone.world!.time, at);
-  });
-
-  test(`the match goes on in step once someone resumes it after the ${who} came back`, async () => {
-    const { r, stays, me, at } = await backInSight();
-    stays.online!.lock!.request = 'resume';
-    r.run(60);
-    assert.ok(r.all((g) => g).every((g) => !g.online!.lock!.paused && !g.online!.wentAway[me]));
-    assert.ok(stays.world!.time > at);
-    inStep(r);
-  });
-}
 
 test('a duel decided before the host left shows its result, though this screen has not played up to it', async () => {
   for (const hangUp of [(r: Room) => r.host.leaveOnline(), (r: Room) => r.hostLink.drop()]) {
