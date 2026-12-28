@@ -4,8 +4,9 @@
 //
 // Pure TypeScript with no DOM, so the tests and tools run it in Node.
 
+import { hashText } from './net.ts';
 import type { GauntletConfig, GauntletFight, GauntletMission, ShipConfig, StopKind } from './types.ts';
-import { makeRng, shuffled, type Rng, hashText } from './util.ts';
+import { makeRng, shuffled, type Rng } from './util.ts';
 
 /** One place on the map. */
 export interface Stop {

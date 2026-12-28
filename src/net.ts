@@ -6,14 +6,18 @@
 // melee, join the host too, each on a channel of their own (PeerChannel). What went wrong when it fails: joinError.
 //
 // Keys travel on a channel of their own that never resends and keeps no order: a lost packet on a
-// reliable channel holds up every later one until it is sent again, which stalls the game. What the messages
-// say is not known here (src/protocol.ts), nor how the match is kept the same on both sides (src/lockstep.ts).
+// reliable channel holds up every later one until it is sent again, which stalls the game. NetLink itself
+// only knows the messages of joining a room (`ask`, `welcome`, `full`) and which ones are keys. What all of them say: src/protocol.ts.
+// How the match is kept the same on both sides: src/lockstep.ts.
 
 import type { DataConnection, Peer as PeerType, PeerError } from 'peerjs';
 import { PartJoiner, inParts } from './message-parts.ts';
 import { isReceived, type NetMessage, type Received } from './protocol.ts';
 import type { RoomToReopen } from './choices.ts';
 import type { NetConfig } from './types.ts';
+
+/** For src/gauntlet.ts and src/gauntlet-map.ts, where a change of an import would count as a new balance version (tools/balance.ts). */
+export { hashText } from './util.ts';
 
 /** Carries messages to one other browser: a NetLink, a spectator's connection, or a test's stand-in. */
 export interface Channel {

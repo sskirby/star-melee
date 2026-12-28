@@ -1,5 +1,5 @@
 // Melees: online matches of two to four players at once. Who has which seat (src/melee.ts), what everyone sees of the picker,
-// and matches, in which the computer flies for whoever is lost until they are back. Rooms as in test/online-session.test.ts;
+// and matches, in which the computer flies for whoever is lost until they are back. Rooms as in test/online.test.ts;
 // the keys on their way, and who is waited for, are in test/lockstep-company.test.ts.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';

@@ -8,7 +8,8 @@
 //
 // Pure TypeScript with no DOM, so the tests and tools run it in Node.
 
-import { makeRng, hashText } from './util.ts';
+import { makeRng } from './util.ts';
+import { hashText } from './net.ts';
 import { aceSkill, stopFight, type StopFight, type StopRules } from './gauntlet-fights.ts';
 import { drawAces, drawMap, type GauntletMap, type Stop } from './gauntlet-map.ts';
 import { drawOpponents } from './opponents.ts';

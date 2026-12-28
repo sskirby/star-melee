@@ -2,7 +2,7 @@
 // lost, late or out of order, whoever stalls, pauses, changes delay or drifts, all players (two to four) end in
 // the same fight. The TLA+ models (tla/) check the design in every order of events, for matches of
 // a few ticks; this runs the code itself, resends and real worlds included, on a sample of longer ones. (Not long enough for
-// the guest to run out of the keys it keeps: test/net.test.ts covers that.)
+// the guest to run out of the keys it keeps: test/lockstep.test.ts covers that.)
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import * as fc from 'fast-check';

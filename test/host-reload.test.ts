@@ -1,5 +1,5 @@
 // The host's page reloads in an online room: the next one opens the room again, with the match that was on in it, and the others
-// join it again (OnlineSession.savedGame, restore and hostGone in src/online.ts). Rooms as in test/online-session.test.ts. What the
+// join it again (OnlineSession.savedGame, restore and hostGone in src/online.ts). Rooms as in test/online.test.ts. What the
 // pages keep, and how they try to get back in, is in test/online-dialog.test.ts.
 import { beforeEach, mock, test } from 'node:test';
 import assert from 'node:assert/strict';
