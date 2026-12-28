@@ -154,7 +154,7 @@ test('a ship to protect is drawn with the paths of the rocks that will hit it, a
     k.setRendering(true);
     k.tick(1 / 60);
     Object.assign(k.renderer.view, { x: e.x, y: e.y, h });
-    k.updateRockMarks();
+    k.hud.updateRocks();
     k.setRendering(false);
   }, height);
   await draw(2600);

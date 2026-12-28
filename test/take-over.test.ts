@@ -468,7 +468,7 @@ test('a player who takes over a ship plays from its seat', async (t) => {
 
 test('with the players in other seats, each keeps their own name at the pointer, and touch stays with player 1', async (t) => {
   const { game } = await otherSeats(t);
-  assert.deepEqual([game.pointerName(2), game.pointerName(1), game.touchPlayer()], ['P1', 'P2', 0]);
+  assert.deepEqual([game.hud.pointerName(2), game.hud.pointerName(1), game.touchPlayer()], ['P1', 'P2', 0]);
 });
 
 test('the crowd of the fight knows which seats have people after a take-over', async (t) => {

@@ -1,4 +1,4 @@
-/* Page-wide styles. The menus, overlays and HUD (src/ui.tsx) are styled with
+/* Page-wide styles. The menus, overlays and HUD (src/*.tsx) are styled with
    Tailwind utility classes in their markup; this file holds the theme those
    classes use, the base element styles, and the config editor's CSS. */
 @import "tailwindcss" source(none);

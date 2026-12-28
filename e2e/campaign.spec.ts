@@ -243,11 +243,11 @@ test('a campaign by mouse: set off, move over the map, build a ship, fly a battl
   await expect(page.locator('#hold-clock')).toHaveText('1 to stop, 1 stopped, 1 got away');
   await clear([[900, 600, false], [1280, 720, false], [667, 375, true]]);
   await clear([[568, 320, true]], '#hold-clock');
-  await page.evaluate(() => { const g = window.kirbyMelee; g.touchUi = false; g.render(); const { ships } = g.world!, were = ships.map(({ x, y }) => ({ x, y })); for (const s of ships) Object.assign(s, { x: 2300, y: 100 }); g.renderer.updateCamera(g.world!, 1, true); g.updateEdgePointers(); ships.forEach((s, i) => Object.assign(s, were[i])); });
+  await page.evaluate(() => { const g = window.kirbyMelee; g.touchUi = false; g.render(); const { ships } = g.world!, were = ships.map(({ x, y }) => ({ x, y })); for (const s of ships) Object.assign(s, { x: 2300, y: 100 }); g.renderer.updateCamera(g.world!, 1, true); g.hud.updatePointers(); ships.forEach((s, i) => Object.assign(s, were[i])); });
   await expect(page.locator('#transport-pointer')).toContainText('Transport');
   // (Or as ours are leaving it, with an arrow to the gate too.)
   await page.evaluate(() => { const w = window.kirbyMelee.world!; Object.assign(w, { leaving: 0, gates: [{ id: 9003, kind: 'gate', exit: true, player: 0, x: 0, y: 1300, r: 70, t: 0 }] }); window.kirbyMelee.render(); });
-  await page.evaluate(() => { const g = window.kirbyMelee; Object.assign(g.renderer.view, { x: 2000, y: 0, h: 900 }); g.updateEdgePointers(); });
+  await page.evaluate(() => { const g = window.kirbyMelee; Object.assign(g.renderer.view, { x: 2000, y: 0, h: 900 }); g.hud.updatePointers(); });
   await expect(page.locator('#hold-clock')).toHaveText(/^Into the gate: \d to go\s1 to stop, 1 stopped, 1 got away$/);
   await expect(page.locator('#gate-pointer')).toContainText('Gate');
   await page.evaluate(() => { const g = window.kirbyMelee; Object.assign(g.world!, { convoys: [], transports: [], leaving: null, gates: [] }); g.render(); });
@@ -258,7 +258,7 @@ test('a campaign by mouse: set off, move over the map, build a ship, fly a battl
     Object.assign(w.ships[2], { x: 100, y: 1300 });
     Object.assign(g.renderer.view, { x: 2000, y: 0, h: 900 });
     g.render();
-    g.updateEdgePointers();
+    g.hud.updatePointers();
   });
   await expect(page.locator('#hold-clock')).toHaveText(/^They have the wreck: stop them$|^Your side tows it: cover them$/);
   await expect(page.locator('#wreck-pointer')).toContainText('Wreck');
