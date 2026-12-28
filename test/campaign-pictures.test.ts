@@ -3,6 +3,7 @@
 
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
+import './chance.ts';
 import { beacon, brokenArk, convoy, eggs, gate, listeningPost, market, refugees, relay, shipyard, station, vault } from '../src/campaign-pictures.ts';
 
 type Draw = (g: CanvasRenderingContext2D) => void;
