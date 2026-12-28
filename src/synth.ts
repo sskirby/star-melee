@@ -488,7 +488,7 @@ export function recipeLength(r: Recipe, time = 0.5): number {
     const dur = v.duration === 'time' ? time : v.duration ?? 0.2;
     const rep = v.repeat;
     const gaps = rep && (rep.count ?? 1) > 1 ? ((rep.count ?? 1) - 1) * (rep.every ?? 0.05) * (1 + (rep.jitter ?? 0)) : 0;
-    return (v.delay ?? 0) + gaps + dur;
+    return Math.max(0, v.delay ?? 0) + gaps + dur;
   };
   if (r.sequence) return Math.max(0, ...r.sequence.map((v, i) => i * (r.step ?? 0.15) + one(v)));
   return Math.max(0, ...(r.layers ?? [r]).map(one));

@@ -1,6 +1,7 @@
 // Paints the campaign's map: the galaxy under a grid of hexes that lies tilted, its far side smaller, dark cloud over what is unexplored, and every place the
 // player knows of with its name and the fact that matters written on it. It draws on a canvas of its own with the plain
-// 2D context, and only when something changed. What the pictures show: src/portraits.ts and src/skygen.ts.
+// 2D context, and only when something changed. The drawings of its places: src/campaign-pictures.ts.
+// Its pictures of ships, planets and rocks: src/portraits.ts. Its sky: src/skygen.ts.
 // src/campaign-ui.tsx puts it on the page.
 
 import { makeRng, clamp } from './util.ts';

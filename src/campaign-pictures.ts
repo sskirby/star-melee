@@ -33,12 +33,13 @@ export function beacon(g: CanvasRenderingContext2D, x: number, y: number, r: num
   g.save();
   g.translate(x, y + r * 0.35);
   g.strokeStyle = GOODS;
+  const before = g.globalAlpha;
   for (const [k, by] of [0.45, 0.75, 1.05].entries()) {
     g.globalAlpha *= k ? 0.7 : 1;
     g.lineWidth = r * 0.09;
     for (const side of [0, FULL_TURN / 2]) { g.beginPath(); g.arc(0, -r * 0.55, r * by, side - 0.65, side + 0.65); g.stroke(); }
   }
-  g.globalAlpha = 1;
+  g.globalAlpha = before;
   // A tripod with a lamp on it.
   g.strokeStyle = '#aeb9ca';
   g.lineWidth = r * 0.1;
