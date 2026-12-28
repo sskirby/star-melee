@@ -10,15 +10,15 @@ import { flyAll, type Limits } from '../pilots/pool.ts';
 import { COMPUTERS } from '../pilots/bouts.ts';
 import { CONTESTANTS, costOf } from '../pilots/authors/contestants.ts';
 import { Failed, type Answer, type Call } from '../pilots/authors/models.ts';
-import { apart, startBench, Workbench, type Remote } from '../pilots/workshop/bench.ts';
+import { apart, contenders, startBench, Workbench, type Remote } from '../pilots/workshop/bench.ts';
 import { brief } from '../pilots/workshop/brief.ts';
-import { grade } from '../pilots/workshop/grade.ts';
+import { grade, theField } from '../pilots/workshop/grade.ts';
 import { replay } from '../pilots/workshop/replay.ts';
 import { scoreOf } from '../pilots/workshop/score.ts';
 import { HELD_BACK_SHIPS, PRACTICE_SHIPS } from '../pilots/workshop/ships.ts';
 import { FIGHTS, MOST_ANSWERS } from '../pilots/workshop/terms.ts';
 import { build, loadTalk, spentBy, type Ask, type Talk } from '../pilots/workshop/talk.ts';
-import { wrongWith } from '../pilots/workshop/tools.ts';
+import { RIVALS, wrongWith } from '../pilots/workshop/tools.ts';
 import { withFolder } from './authors.ts';
 
 // ---------------------------------------------------------------- the ships
@@ -144,6 +144,25 @@ test('a pilot can fight its author\'s older versions', () => withBench(async (b)
   const [flown] = await use(b, ['fly', { against: ['v1'], fights: 2 }]);
   assert.ok(flown.includes('| v1 | '), flown);
 }));
+
+test('a pilot can fight the rivals, and its author isn\'t given their code', () => withBench(async (b) => {
+  b.state.code = THRUSTS;
+  const [flown, read, copied] = await use(b, ['fly', { against: ['rival_1', 'rival_2'], fights: 4 }], ['read_program', { version: 'rival_1' }], ['restore_version', { version: 'rival_1' }]);
+  assert.ok(flown.includes('| rival_1 | ') && flown.includes(' against rival_2 in '), flown);
+  assert.ok(read.includes('There is no version rival_1'), read);
+  assert.ok(copied.includes('There is no version rival_1'), copied);
+}));
+
+test('if it isn\'t said whom to fight, it is the hard computer pilot and the rivals', () => withBench(async (b) => {
+  b.state.code = THRUSTS;
+  await use(b, ['fly', { fights: 6 }]);
+  assert.deepEqual([...new Set(b.state.fights.map((f) => f.seats[1 - f.mine].name))], ['hard', 'rival_1', 'rival_2']);
+}));
+
+test('no rival is one of those that grade', async () => {
+  const graders = (await theField()).map((f) => f.code);
+  for (const r of RIVALS) assert.ok(!graders.includes(await readFile(`pilots/workshop/rivals/${r}.js`, 'utf8')), r);
+});
 
 test('only arenas that were flown before can be asked for, or the next', () => withBench(async (b) => {
   b.state.code = THRUSTS;
@@ -294,6 +313,16 @@ test('only the last twelve versions are compared in the end', () => withBench(as
   }
   assert.notEqual((await b.choose(1))!.name, 'v1');
 }, { seconds: 15, threads: 2 }));
+
+test('a program that was saved more than once is compared once, and takes no place of another', () => {
+  const saved = (name: string, hash: string) => ({ name, hash, note: '' }), others = Array.from({ length: 11 }, (_, n) => saved(`v${n + 2}`, `other ${n}`));
+  assert.deepEqual(contenders([saved('v1', 'same'), ...others, saved('v13', 'same')]).map((v) => v.name), [...others.map((v) => v.name), 'v13']);
+});
+
+test('the best versions fly three times as many more fights, and all of them count', () => withBench(async (b) => {
+  b.state.code = THRUSTS;
+  assert.equal((await b.choose(1))!.arenas, 4);
+}, { seconds: 0.2, threads: 1 }));
 
 test('a program that was never saved is one of those compared in the end', () => withBench(async (b) => {
   b.state.code = THRUSTS;

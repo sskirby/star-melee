@@ -14,10 +14,11 @@ in [`pilots/authors/`](../authors/README.md#access).
 
 ## What is the same for every model
 
-- The brief, the tools, the dollars, the thinking (medium), 12,000 fights and 300 answers. A cheap model gets more thoughts for its dollars.
+- The brief, the tools, the dollars, the thinking (medium), 40,000 fights (so many that the money runs out first) and 300 answers. A cheap model gets more thoughts for its dollars.
 - A model that stops with more than 40% of its money left is sent back to work, until it has said three times running that it is done, or seven times in all, or has no fights left.
-- 24 ships to practise in. Their fights are between any two of them, against the game's computer pilots and the model's own older versions.
-- The last twelve versions that it saved, with the program as it stood in the end, are compared in new fights in the practice ships, and the best is its pilot.
+- 24 ships to practise in. Their fights are between any two of them, against the game's computer pilots, two rivals and the model's own older versions.
+- The rivals (`rivals/`) are pilots that Opus 5.6 and Sonnet 5.6 built here before. Models fight them but aren't shown their code. They aren't among those that grade.
+- The last twelve versions that it saved, with the program as it stood in the end, are compared in new fights in the practice ships. The best four then fly three times as many more, and the best of those is its pilot. The rivals count for three quarters there, as pilots by models do in the grades.
 
 ## Grading
 
@@ -40,6 +41,7 @@ the talk, which it keeps for an hour, and has to read it all again. A question t
 | The practice ships and those held back | `ships.ts` |
 | The tools, as the model is told of them | `tools.ts` |
 | The bench: the program, its versions, and what the tools do. It runs pilots, and gets no keys | `bench.ts` |
+| The pilots to practise against | `rivals/` |
 | Playing a fight again, to look into it | `replay.ts` |
 | The talk with the model. It has the keys, and never runs a pilot | `talk.ts` |
 | What the model is told first, and what it gets besides money | `brief.ts`, `terms.ts` |

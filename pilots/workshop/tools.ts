@@ -4,11 +4,15 @@ import type Anthropic from '@anthropic-ai/sdk';
 import { PRACTICE_SHIPS } from './ships.ts';
 
 /** The most fights in one go, and how many there are if it doesn't say. */
-export const MOST_AT_ONCE = 480, USUALLY = 96;
+export const MOST_AT_ONCE = 480, USUALLY = 120;
 /** So many of the versions it saved last are compared in the end. */
 export const KEPT = 12;
 
 export const SKILLS = ['easy', 'normal', 'hard'] as const;
+/** Pilots that models built here before, to practise against (`rivals/`). None is among those that grade. */
+export const RIVALS = ['rival_1', 'rival_2'] as const;
+/** Whom to fight if it doesn't say. */
+export const USUAL_FOES = ['hard', ...RIVALS] as const;
 
 type Kind = { type: 'string'; description: string; enum?: readonly string[] } | { type: 'number' | 'boolean'; description: string } | { type: 'array'; items: { type: 'string'; enum?: readonly string[] }; description: string };
 interface Tool { description: string; fields: Record<string, Kind>; required?: readonly string[] }
@@ -16,7 +20,7 @@ interface Tool { description: string; fields: Record<string, Kind>; required?: r
 const version = (what: string): Kind => ({ type: 'string', description: `${what}: \`current\` (the program as it is now) or a saved version, such as \`v2\`` });
 const ships = (what: string): Kind => ({ type: 'array', items: { type: 'string', enum: PRACTICE_SHIPS }, description: what });
 const FIGHTS: Record<string, Kind> = {
-  against: { type: 'array', items: { type: 'string' }, description: 'Whom to fight: the computer pilots `easy`, `normal` and `hard`, and your own versions (`current`, `v1`...). Usually `normal` and `hard`' },
+  against: { type: 'array', items: { type: 'string' }, description: 'Whom to fight: the computer pilots `easy`, `normal` and `hard`, the pilots `rival_1` and `rival_2`, which AI models wrote before you, and your own versions (`current`, `v1`...). Usually `hard` and both rivals' },
   fights: { type: 'number', description: `How many fights, in all, up to ${MOST_AT_ONCE}. Usually ${USUALLY}. Each arena takes two, with the places swapped` },
   ships: ships('The ships that your pilot flies. If you leave out both lists, every two of the practice ships take turns, and in the second fight of an arena the pilots swap ships too'),
   enemy_ships: ships('The ships that the enemy flies. Left out, but with `ships` given: all of them in turn'),

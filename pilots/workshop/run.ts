@@ -29,7 +29,7 @@ await alone(folder, async () => {
         onAnswer: (t) => { const { written, tools } = t.answers.at(-1)!; console.log(`${name} ${t.answers.length}: ${tools.join(', ') || 'no tool'} (${written} tokens, $${spentBy(t).toFixed(2)} in all)`); },
       });
       const chosen = await bench.choose();
-      console.log(`${name} ended (${talk.ended}) for $${spentBy(talk).toFixed(2)}. ${chosen ? `${chosen.name} counts, with ${chosen.score} against the computer pilots in practice ships` : 'It has no pilot that can fly'}`);
+      console.log(`${name} ended (${talk.ended}) for $${spentBy(talk).toFixed(2)}. ${chosen ? `${chosen.name} counts, with ${chosen.score} against the computer pilots and the rivals in practice ships` : 'It has no pilot that can fly'}`);
     } catch (e) {
       console.error(`${name}: ${(e as Error).message}. To go on, start it again`);
       process.exitCode = 2;
