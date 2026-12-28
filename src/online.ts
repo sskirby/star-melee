@@ -1061,6 +1061,7 @@ export class OnlineSession {
     this.heldAt = performance.now();
     this.heldUntil = this.heldAt + seconds * 1000;
     this.absence = 'gone';
+    this.rtt = null;
     if (this.next) this.next.them = false;
     this.setAway(1, false); // (nobody knows)
     if (!this.covered) { // (else the match goes on: they were on their way back to it)

@@ -287,6 +287,8 @@ test('the resting stick moves from under a ship, and once it has been used hides
   await expect(rest).toHaveCSS('opacity', '0.6');
   const moved = (await rest.boundingBox())!;
   expect(moved.y + moved.height).toBeLessThan(at.y);
+  await showAt(at.x, at.y - 10); // a ship that drifts doesn't push it along
+  expect((await rest.boundingBox())!.y).toBe(moved.y);
   const first = await page.context().newCDPSession(page);
   await touch(first, 'touchStart', [{ ...at, id: 1 }]);
   await expect(rest).toHaveCount(0);

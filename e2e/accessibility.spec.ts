@@ -95,10 +95,42 @@ test('whoever opens a page or a panel from the keyboard is back on its button as
   await expect(page.locator('#btn-arena-custom')).toBeFocused();
 });
 
-test('after the mouse no button is left with the focus, so that Enter starts the fight', async ({ page }) => {
+// (Two cases each, as opening the page is what takes the time.)
+const keyboard = (page: Page) => ({
+  open: async (button: string) => { await page.locator(button).focus(); await page.keyboard.press('Enter'); },
+  press: async (key: string) => { await page.keyboard.press(key); await page.evaluate(() => window.kirbyMelee.tick(1 / 60)); }, // (the game's clock stands still here)
+});
+
+test('a page closed with the mouse, or opened with it, leaves no button with the focus, so that Enter starts the fight', async ({ page }) => {
   await noPixels(page);
   await openGame(page);
-  await page.locator('#btn-arena').click();
+  const { open, press } = keyboard(page);
+  await open('#btn-arena');
   await page.locator('#btn-arena-done').click();
   await expect(page.locator('#btn-arena')).not.toBeFocused();
+  await open('#btn-arena');
+  await press('Escape');
+  await page.locator('#btn-arena').click();
+  await press('Escape');
+  await expect(page.locator('#btn-arena')).not.toBeFocused();
+});
+
+test('a key that opens another page does not lose the way back to the first one\'s button', async ({ page }) => {
+  await noPixels(page);
+  await openGame(page);
+  const { open, press } = keyboard(page);
+  await open('#btn-how');
+  await press('F10');
+  await press('Escape');
+  await expect(page.locator('#btn-how')).toBeFocused();
+});
+
+test('a page that the game closes gives no button the focus', async ({ page }) => {
+  await noPixels(page);
+  await openGame(page);
+  await page.evaluate(() => { const k = window.kirbyMelee; k.startMatch({ seed: 1 }); k.togglePause(); });
+  await keyboard(page).open('#btn-settings');
+  await page.evaluate(() => window.kirbyMelee.quitMatch());
+  await expect(page.locator('#menu')).toBeVisible();
+  await expect(page.locator('#btn-settings')).not.toBeFocused();
 });

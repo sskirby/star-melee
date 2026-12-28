@@ -15,17 +15,20 @@ export function circleMeetsBox({ x, y, r }: { x: number; y: number; r: number },
 }
 
 /**
- * Where a hint goes that no ship may hide: at `home` if it is clear of them all, else above one that is in the way,
- * else to the right of one, within `room` (the edges it may reach). `last`, where it was, is kept while it is clear,
- * so that it doesn't follow a ship about. Null if there is nowhere.
+ * Where a hint of the left half of the screen goes, which no ship may hide: at `home` if it is clear of them all, else
+ * above one that is in the way, else to the right of one. There it keeps off `inTheWay` too (what else is on the screen)
+ * and well off the ship, so that a drifting one doesn't push it along: `last`, where it was, is kept while it is clear.
+ * Null if there is nowhere.
  */
-export function clearSpot(home: Box, ships: readonly { x: number; y: number; r: number }[], room: { top: number; right: number }, last: Box | null, gap = 4): Box | null {
-  const clear = (b: Box) => b.top >= room.top && b.left + b.width <= room.right && !ships.some((s) => circleMeetsBox(s, b));
-  if (clear(home)) return home;
+export function clearSpot(home: Box, ships: readonly { x: number; y: number; r: number }[], inTheWay: readonly Box[], screen: { width: number; height: number }, last: Box | null): Box | null {
+  const onHome = (b: Box) => ships.some((s) => circleMeetsBox(s, b));
+  if (!onHome(home)) return home;
+  const overlap = (a: Box, b: Box) => a.left < b.left + b.width && b.left < a.left + a.width && a.top < b.top + b.height && b.top < a.top + a.height;
+  const clear = (b: Box) => b.top >= 0 && b.left + b.width <= screen.width / 2 && b.top + b.height <= screen.height && !onHome(b) && !inTheWay.some((other) => overlap(b, other));
   if (last && clear(last)) return last;
-  const above = ships.map((s) => ({ ...home, top: s.y - s.r - gap - home.height }));
-  const beside = ships.map((s) => ({ ...home, left: s.x + s.r + gap }));
-  return [...above, ...beside].filter((b) => b.top <= home.top && b.left >= home.left).find(clear) ?? null;
+  // (Well off the ship if there is room for that, else only just.)
+  const spots = [20, 4].flatMap((gap) => [...ships.map((s) => ({ ...home, top: s.y - s.r - gap - home.height })), ...ships.map((s) => ({ ...home, left: s.x + s.r + gap }))]);
+  return spots.filter((b) => b.top <= home.top && b.left >= home.left).find(clear) ?? null;
 }
 
 /** How far to scroll a list (added to its scrollTop) to just show `row`: 0 if it shows in full already. */

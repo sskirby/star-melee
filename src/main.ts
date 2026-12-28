@@ -955,8 +955,9 @@ export class Game extends MatchFlow {
     const home: Box = { left: area.left + rest.offsetLeft, top: area.top + rest.offsetTop, width: rest.offsetWidth, height: rest.offsetHeight };
     // (A cloaked ship of another doesn't count, so as not to give it away: at this screen only your own is always seen.)
     const ships = this.renderer.shipSpots(world, new Set([own.id]));
-    // (Under the ships' boxes at the top, and on its own half: the buttons are on the other.)
-    const spot = this.stickUsed ? (ships.some((ship) => circleMeetsBox(ship, home)) ? null : home) : clearSpot(home, ships, { top: innerHeight / 5, right: innerWidth / 2 }, moved);
+    // (The ships' boxes, the ping and the frame rate say that others keep clear of them.)
+    const inTheWay = [...document.querySelectorAll('[data-keep-clear]')].map((el) => el.getBoundingClientRect());
+    const spot = this.stickUsed ? (ships.some((ship) => circleMeetsBox(ship, home)) ? null : home) : clearSpot(home, ships, inTheWay, { width: innerWidth, height: innerHeight }, moved);
     this.hintSpot = spot;
     rest.toggleAttribute('data-over-ship', !spot);
     rest.style.translate = spot ? `${spot.left - home.left}px ${spot.top - home.top}px` : '';

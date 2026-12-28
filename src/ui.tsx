@@ -128,7 +128,7 @@ const OVER: Partial<Record<NonNullable<SidePageName>, SidePageName>> = { keys: '
  * alone: Enter is for Fight! then.)
  */
 function useReturnFocus(g: Game): void {
-  const page = g.sidePage, was = useRef(page), openers = useRef(new Map<SidePageName, string>());
+  const page = g.sidePage, was = useRef(page), openers = useRef(new Map<SidePageName, { id: string; over: Game['overlay'] }>());
   const had = page !== was.current ? document.activeElement?.id : undefined; // (before this is drawn)
   useLayoutEffect(() => {
     const before = was.current;
@@ -137,10 +137,17 @@ function useReturnFocus(g: Game): void {
     let closed = before; // the one that was opened over what is up now, if this is the way back
     while (closed && (OVER[closed] ?? null) !== page) closed = OVER[closed] ?? null;
     if (closed) {
-      const id = openers.current.get(closed);
-      if (id && !g.fighting && !document.documentElement.dataset.pointer) document.getElementById(id)?.focus();
-    } else if (had) openers.current.set(page, had);
-    else openers.current.delete(page);
+      const from = openers.current.get(closed);
+      openers.current.delete(closed);
+      // (A page that goes because the screen under it did, as a guest joins, was not closed by whoever reads it.)
+      if (from && from.over === g.overlay && !g.fighting && !document.documentElement.dataset.pointer) document.getElementById(from.id)?.focus();
+    } else if (page) {
+      // From one page straight to another, by a key: its button is gone with the page, so the first one's is still the way back.
+      const switched = !!before && OVER[page] !== before && !(had && document.getElementById(had));
+      const from = switched ? openers.current.get(OVER[before] ?? before) : had ? { id: had, over: g.overlay } : undefined;
+      if (from) openers.current.set(page, from);
+      else openers.current.delete(page);
+    }
   });
 }
 
