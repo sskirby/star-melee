@@ -2,8 +2,9 @@
 // are real: a computer played each on the release that its name tells.
 //
 // They are what players have in their browsers, so never change one to make a test pass: have `parseCampaign` (src/campaign.ts) read it.
-// When a campaign saves something new, commit your change and add what it saves: RECORD_CAMPAIGN=1 node --test test/old-campaigns.test.ts
-// If that says that something is still missing, have `playSome` do what brings it about.
+// When a campaign saves something new, keep some that have it: have `playSome` do what brings it about, commit (the file is named after the last
+// commit), and run RECORD_CAMPAIGN=1 node --test test/old-campaigns.test.ts
+// An optional field also needs an example in `EVERYTHING` below: without one this doesn't type-check.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { execFileSync } from 'node:child_process';
@@ -15,9 +16,6 @@ import { readJson } from './helpers.ts';
 
 const FOLDER = new URL('golden/campaigns/', import.meta.url);
 const { game, ships, campaign: rules, gauntlet: { upgrades } } = await loadConfig(readJson);
-
-/** What `parseCampaign` changes on purpose in a campaign of an older release. Everything else has to stay. */
-const BROUGHT_UP_TO_DATE: (keyof CampaignState)[] = ['grows', 'sized', 'given'];
 
 /** What is worth having an example of: everything that is saved, and each kind of battle. */
 const traits = (s: CampaignState): string[] => [
@@ -73,10 +71,7 @@ for (const [release, states] of saves) {
     const name = `campaign ${nth + 1} of release ${release} (turn ${saved.turn}${saved.battle ? ', in a battle' : ''})`;
 
     test(`${name} loads with everything that was saved`, () => {
-      const now = JSON.parse(JSON.stringify(load(saved).state)) as CampaignState;
-      if (!saved.sized) for (const [i, ship] of now.fleet.entries()) ship.crew = Math.min(ship.crew, saved.fleet[i].crew); // (larger ships have got larger crews)
-      const lost = (Object.keys(saved) as (keyof CampaignState)[]).filter((key) => !BROUGHT_UP_TO_DATE.includes(key) && !holds(now[key], saved[key]));
-      assert.deepEqual(lost, []);
+      assert.deepEqual(lostOf(saved), []);
     });
 
     test(`${name} can be played on`, () => {
@@ -89,20 +84,53 @@ for (const [release, states] of saves) {
     if (saved.battle) test(`${name} is still in it`, () => assert.ok(load(saved).battle));
 
     test(`${name} is the same when this release saves it and loads it again`, () => {
-      const c = load(saved);
-      assert.deepEqual(load(c.state).state, c.state);
+      const c = load(saved), again = load(c.state);
+      assert.deepEqual([again.state, again.battle], [c.state, c.battle]);
     });
   }
 }
 
-test('there is a kept campaign with everything that this release saves', () => {
-  const missing = withSomethingNew(playSome(), new Set([...saves.values()].flat().flatMap(traits)));
-  assert.deepEqual(missing.map(traits), [], 'A campaign saves something new. How to add one that has it is at the top of this file.');
+/** The fields that not every campaign has. */
+type Optional = { [K in keyof CampaignState as object extends Pick<CampaignState, K> ? K : never]-?: CampaignState[K] };
+/** An example of each: this doesn't type-check until a new field has one too. */
+const EVERYTHING: Optional = {
+  swung: 1, busy: true, refits: [rules.refits[0].id], grows: true, sized: true, pilots: 2, waiting: [{ name: 'Ann', wins: 3, winsElsewhere: 1 }], fallen: { name: 'Bob', wins: 4 },
+  lastArk: { blueprints: [ships[0].id], refits: [] }, plans: [rules.refits.find((r) => r.rare)!.id], slowed: { moves: 1, until: 99 }, stuck: true, terrain: [], charted: [5], probes: { left: 1, next: 3, extra: 1 },
+  scans: { [ships.at(-1)!.id]: 1 }, improved: {}, offers: [upgrades.slice(0, 2).map((u) => u.id)], quests: [], called: ['gone'], factions: [], wrecked: [ships[0].id], hunt: { goal: { row: 1, col: 1 } }, home: { row: 1, col: 2 },
+  rebels: [ships[0].id], start: rules.starts[0].id, questsDone: 2, given: [rules.refits[0].id], tweaked: true, odd: true, trail: { row: 2, col: 2 }, spotted: { row: 2, col: 3 },
+};
+const PLAIN = Campaign.start(rules, ships, 1, upgrades).state;
+
+for (const [key, value] of Object.entries(EVERYTHING)) {
+  test(`a campaign that has saved "${key}" loads with it`, () => assert.deepEqual(lostOf({ ...PLAIN, [key]: value }), []));
+}
+for (const over of ['won', 'lost'] as const) {
+  test(`a campaign that was ${over} loads as one that is over`, () => assert.equal(load({ ...PLAIN, over }).state.over, over));
+}
+
+test('a damaged ship is still damaged once the campaign is loaded', () => {
+  const [ship] = PLAIN.fleet;
+  assert.equal(load({ ...PLAIN, fleet: [{ ...ship, crew: 1 }] }).state.fleet[0].crew, 1);
 });
+
+/** What of a saved campaign (its fields) is no longer there once it is loaded, but for what the rules in use change on purpose. */
+function lostOf(saved: CampaignState): string[] {
+  const c = load(saved), now = JSON.parse(JSON.stringify(c.state)) as CampaignState, was = structuredClone(saved);
+  // A ship that has less room for crew by now has lost some. One from before the larger ships had more may have got more.
+  const shipsOf = (s: CampaignState) => [...s.fleet, ...(s.quests ?? []).flatMap((q) => q.lent ?? q.entered ?? [])], full = c.allShips.map((ship) => c.builtAs(ship).crew);
+  for (const [i, ship] of shipsOf(was).entries()) {
+    const { crew } = shipsOf(now)[i];
+    if (saved.sized ? crew === Math.min(ship.crew, full[i]) : crew >= Math.min(ship.crew, full[i])) ship.crew = crew;
+  }
+  // Scans that are enough by now have become a blueprint.
+  for (const [id, n] of Object.entries(was.scans ?? {})) if (n >= rules.blueprints.scans && now.blueprints.includes(id)) delete was.scans![id];
+  return (Object.keys(was) as (keyof CampaignState)[]).filter((key) => !holds(now[key], was[key]));
+}
 
 /** Is all of `saved` still in `now`? There may be more. */
 function holds(now: unknown, saved: unknown): boolean {
   if (typeof saved !== 'object' || saved === null) return now === saved;
-  if (Array.isArray(saved) && saved.some((v) => typeof v === 'string')) return Array.isArray(now) && saved.every((v) => now.includes(v)); // (ids)
+  if (Array.isArray(saved) && saved.some((v) => typeof v === 'string')) return Array.isArray(now) && saved.every((v) => count(now, v) >= count(saved, v)); // (ids)
   return typeof now === 'object' && now !== null && Object.entries(saved).every(([key, value]) => holds((now as Record<string, unknown>)[key], value));
 }
+const count = (list: readonly unknown[], one: unknown) => list.filter((v) => v === one).length;

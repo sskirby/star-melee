@@ -1,4 +1,4 @@
-// One font for every page that our tools open in a browser, so that a layout is the same on CI, in the cloud and wherever else it is tried
+// One font for every page of the browser tests and the /verify kit, so that a layout is the same on CI, in the cloud and wherever else it is tried
 // (tools/fonts.conf says which). Only Linux takes fonts from such a file: on a Mac the pages have the Mac's own.
 import { fileURLToPath } from 'node:url';
 

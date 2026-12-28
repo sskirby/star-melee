@@ -258,7 +258,7 @@ In browser tests every click counts, unless the test calls `doubleClicks(page)` 
   The iPhone SE is about 2.5% of phones in North America and Europe (2026). If keeping it working gets in the way, the owner would rather drop it: ask.
 - **Tablets, held sideways:** all, as they are larger than those.
 
-A layout fault that only shows on a smaller screen or in a smaller window is not a bug: don't fix it, report it or put it on the backlog, and don't write
+Check a layout with its longest texts. A layout fault that only shows on a smaller screen or in a smaller window is not a bug: don't fix it, report it or put it on the backlog, and don't write
 tests for such sizes. (Keep those there are, unless they get in the way.)
 
 ## Usage and error reports

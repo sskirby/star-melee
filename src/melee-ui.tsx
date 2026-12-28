@@ -1,13 +1,16 @@
 // The screens of a melee (src/melee.ts): the seats in the menu, and how a match of up to four players ended.
 
-import type { ReactNode } from 'react';
-import { MELEE_SEATS } from './match-flow.ts';
+import { useLayoutEffect, useRef, type ReactNode } from 'react';
+import { MELEE_SEATS, MELEE_SIDES, type MeleeSides } from './match-flow.ts';
+import { isDone, missionOf, OURS } from './missions.ts';
 import { DIAMONDS, TEAM_NAMES, TEAMS } from './sides.ts';
 import { listed } from './util.ts';
 import { lastFlown } from './sim/gates.ts';
 import { PlayerNameBox } from './player-name-box.tsx';
 import { SKILL_NAMES, SKILLS } from './skill.ts';
 import { Button, cx, Panel, playerColor, SwitchButton, SwitchRow } from './ui-kit.tsx';
+import { wardLost } from './sim/ward.ts';
+import type { World } from './sim.ts';
 import type { Game } from './main.ts';
 import type { ModeScreens, Result } from './mode-ui.ts';
 import { OwnTeam, PickerKeys, playersNews, ReadyTag, rowNews, SkillPicker, TEAM_TAP_HINT, TeamPick } from './picker-ui.tsx';
@@ -44,11 +47,12 @@ const RemoveSeat = ({ g, i }: PlayerProps) => {
     : null;
 };
 
-/** Everyone for themselves, or two teams. */
+const SIDES_NAMES: Record<MeleeSides, string> = { free: 'Free for all', teams: 'Two teams', pve: 'PvE' };
+
+/** Everyone for themselves, two teams, or one with a mission. */
 const SidesSwitch = ({ g }: GameProps) => (
   <SwitchRow id="sides" label="Sides" className="[&_button]:px-3 [&_button]:py-0.5 [&_button]:text-sm phone:[&_button]:text-xs">
-    <SwitchButton pressed={!g.twoTeams} disabled={!g.mayPickMode} onClick={() => g.setTwoTeams(false)}>Free for all</SwitchButton>
-    <SwitchButton pressed={g.twoTeams} disabled={!g.mayPickMode} onClick={() => g.setTwoTeams(true)}>Two teams</SwitchButton>
+    {MELEE_SIDES.map((sides) => <SwitchButton key={sides} data-sides={sides} pressed={g.sides === sides} disabled={!g.mayPickMode} onClick={() => g.setSides(sides)}>{SIDES_NAMES[sides]}</SwitchButton>)}
   </SwitchRow>);
 
 /** What to call whoever has seat i, in the menu. */
@@ -56,6 +60,9 @@ const seatName = (g: Game, i: number): string => (g.online ? g.online.nameOf(i) 
 
 /** The line round a team's ships, small: a circle, or a diamond on its corner. */
 const TeamMark = ({ side }: { side: number }) => <i aria-hidden="true" className={cx('inline-block border-2 border-(--pc)', side === DIAMONDS ? 'size-3 rotate-45' : 'size-3.5 rounded-full')} />;
+
+/** What to call a team, in the menu. */
+const teamName = (g: Game, side: number): string => (!g.inMission ? TEAM_NAMES[side] : g.spectating ? 'The team' : 'Your team');
 
 /** Who is in a team: each in the colour of their ship, with what may be changed about them. */
 function Pilots({ g, side }: GameProps & { side: number }) {
@@ -71,7 +78,7 @@ function Pilots({ g, side }: GameProps & { side: number }) {
           {!pick.human && (host
             ? <ChipButton className="skill" label={`Skill of ${seatName(g, i)}: ${SKILL_NAMES[pick.skill]}. Change it`} onClick={() => g.setSkill(i, SKILLS[(SKILLS.indexOf(pick.skill) + 1) % SKILLS.length])}>{SKILL_NAMES[pick.skill]}</ChipButton>
             : <span className="opacity-75">{SKILL_NAMES[pick.skill]}</span>)}
-          {g.mayPick(i) && <ChipButton className="switch disabled:opacity-35" disabled={!g.maySwitchSide(i)} label={`Move ${seatName(g, i)} to the ${TEAM_NAMES[1 - side].toLowerCase()}`} onClick={() => g.switchSide(i)}>⇄</ChipButton>}
+          {g.mayPick(i) && !g.inMission && <ChipButton className="switch disabled:opacity-35" disabled={!g.maySwitchSide(i)} label={`Move ${seatName(g, i)} to the ${TEAM_NAMES[1 - side].toLowerCase()}`} onClick={() => g.switchSide(i)}>⇄</ChipButton>}
           {g.mayRemoveSeat(i) && <ChipButton className="remove" label={`Remove ${seatName(g, i)}`} onClick={() => g.removeSeat(i)}>✕</ChipButton>}
         </li>))}
     </ul>);
@@ -129,7 +136,7 @@ const flown = (g: Game, i: number): number => lastFlown((g.world?.ships ?? []).f
 export function ShipsLeft({ g, i }: PlayerProps) {
   const { world } = g, fleet = world?.fleets[i] ?? [], after = 1 + flown(g, i), left = fleet.length - after;
   const started = world?.teamed ? Math.max(1, world.sides.filter((s, j) => s === world.sides[i] && !world.late[j]).length) : 1; // (partners share the dots: those after the ships they started in, but not in the seats that were empty then)
-  if (fleet.length <= started) return null;
+  if (fleet.length <= started || (g.melee.mission && world!.holdOut && world!.sides[i] !== OURS) /* more than ever come */) return null;
   return (
     <span className="ships-left flex flex-none gap-1" data-left={left} role="img" aria-label={`${left} more ship${left === 1 ? '' : 's'}`}>
       {fleet.length - started > DOTS ? <span className="flex items-center gap-1 text-2xs leading-none font-bold text-(--pc)"><i className={cx('size-2 rounded-full border border-(--pc)', left ? 'bg-(--pc)' : 'opacity-60')} />{left}</span>
@@ -142,8 +149,20 @@ export function ShipsLeft({ g, i }: PlayerProps) {
 /** Which of the ships that player p has, alone or with partners, are gone: those that have flown, aren't in the fight and didn't fly off at its end. */
 const isLost = (g: Game, p: number, k: number): boolean => k <= flown(g, p) && !g.world!.ships.some((s) => (s.alive || s.left) && s.nth === k && g.world!.fleets[s.player] === g.world!.fleets[p]);
 
+/** How a mission ended, and why. */
+function missionResult(g: Game, world: World, ships: number): Result {
+  const { kind, name } = missionOf(g.config.campaign, g.melee.mission), left = `${ships} ship${ships === 1 ? '' : 's'} left.`;
+  const watching = !g.playersHere().length, who = watching ? 'They' : 'You';
+  if (isDone(world)) {
+    const done = { flagship: 'The flagship is destroyed', monster: `${name} is dead`, protect: 'The ship got away safely', holdOut: `${who} held out`, storm: `${who} rode out the storm` };
+    return { title: 'Mission complete!', color: g.colors[0], sub: `${done[kind]}, with ${left}` };
+  }
+  return { title: 'Mission failed', color: g.config.game.render.teamColors.orange[0], sub: wardLost(world) ? `The ship was destroyed. ${left}` : `${watching ? 'Their' : 'Your'} fleet is out of ships.` };
+}
+
 function meleeResult(g: Game): Result | null {
   if (!g.world || g.world.winner === null) return null;
+  if (g.melee.mission) return missionResult(g, g.world, g.world.fleets[0].filter((_, k) => !isLost(g, 0, k)).length);
   const [w] = g.world.winners(), side = g.world.sides[w];
   if (w === undefined) return { title: 'Mutual destruction', sub: 'The last ships took each other out.' };
   // (The winner's last ship may have been lost in the same moment, with more to come.)
@@ -158,15 +177,18 @@ function meleeResult(g: Game): Result | null {
 export function Fleets({ g }: GameProps) {
   const { world } = g;
   if (!g.fightCrowd || !world) return null;
+  const names = g.campaign.run ? ['Your fleet', g.campaign.foes] : g.melee.mission ? [g.playersHere().length ? 'Your team' : 'The team', 'Enemies'] : TEAM_NAMES;
+  // (More of a mission's enemies may be on their way than ever come.)
+  const came = (p: number, k: number) => !g.melee.mission || world.sides[p] === OURS || k <= flown(g, p);
   const called = (p: number) => (p === g.you ? 'You' : g.fightNames[p] || `Player ${p + 1}`);
   return (
     <div className="fleets flex flex-wrap justify-center gap-3 phone:gap-2">
       {world.fleets.map((fleet, p) => (!world.teamed || world.placesInTeam[p] === 0) && (
         <Panel key={p} color={g.colors[p]} className="side w-[220px] px-3 py-2 phone:w-[150px] phone:px-2 phone:py-1">
-          <h3 className="m-0 mb-1 text-md wrap-anywhere text-(--pc) phone:text-xs">{world.teamed ? <><TeamMark side={world.sides[p]} /> {(g.campaign.run ? ['Your fleet', g.campaign.foes] : TEAM_NAMES)[world.sides[p]]}</> : called(p)}</h3>
+          <h3 className="m-0 mb-1 text-md wrap-anywhere text-(--pc) phone:text-xs">{world.teamed ? <><TeamMark side={world.sides[p]} /> {names[world.sides[p]]}</> : called(p)}</h3>
           {world.teamed && <p className="m-0 mb-1 text-xs wrap-anywhere opacity-75 phone:text-2xs">{listed(world.sides.flatMap((s, i) => (s === world.sides[p] && !world.ships[i].onCall ? [called(i)] : [])))}</p>}
           <ol className="m-0 list-none p-0 text-sm leading-[1.6] phone:text-2xs">
-            {fleet.map((s, k) => <li key={k} data-tip-ship={s.id} className={cx('cursor-help', isLost(g, p, k) && 'lost line-through opacity-40')}>{s.name}</li>)}
+            {fleet.map((s, k) => came(p, k) && <li key={k} data-tip-ship={s.id} className={cx('cursor-help', isLost(g, p, k) && 'lost line-through opacity-40')}>{s.name}</li>)}
             {world.ships.flatMap((s, i) => (world.seats[i].joins && s.side === world.sides[p] ? world.fleets[i].slice(0, flown(g, i) + 1).map((x, k) => <li key={`joined ${i} ${k}`} data-tip-ship={x.id} className={cx('cursor-help', isLost(g, i, k) && 'lost line-through opacity-40')}>{x.name} ({called(i)})</li>) : []))}
           </ol>
         </Panel>))}
@@ -179,7 +201,7 @@ export function rematchCrowdNote(g: Game): string {
   if (!o) return '';
   const { crowd } = g, called = (i: number) => o.nameOf(i);
   if (o.watching) return 'Waiting for the players to start the next match...';
-  if (crowd.length < 2) return 'Everyone else has left.';
+  if (crowd.length < g.leastSeats) return 'Everyone else has left.';
   if (!o.sameAgain) return 'The players or their teams have changed for the next match.';
   const others = crowd.map((_, i) => i).filter((i) => i !== o.me && crowd[i].human);
   if (crowd[o.me]?.ready) return `Waiting for ${listed(others.filter((i) => !crowd[i].ready).map(called)) || 'the host'}...`;
@@ -206,7 +228,7 @@ function SideColumn({ g, side }: GameProps & { side: number }) {
   return (
     <Panel color={g.config.game.render.teamColors[TEAMS[side]][0]} data-side={side} className="team-side flex w-[480px] min-w-[270px] flex-1 flex-col px-3.5 py-3 phone:min-w-[220px] phone:px-2 phone:py-1.5">
       <div className="mb-2 flex shrink-0 flex-col gap-1.5 phone:mb-1 phone:gap-1">
-        <h2 className="m-0 flex items-center gap-2 text-lg text-(--pc) phone:text-sm"><TeamMark side={side} />{TEAM_NAMES[side]}</h2>
+        <h2 className="m-0 flex items-center gap-2 text-lg text-(--pc) phone:text-sm"><TeamMark side={side} />{teamName(g, side)}</h2>
         <Pilots g={g} side={side} />
         {!g.online && byKeys.map((i) => <p key={i} className="keys m-0 text-xs opacity-75">{byKeys.length > 1 && `Player ${i + 1}: `}<PickerKeys g={g} i={i} at={g.teamRow(g.crowd[i]) ? 'melee' : 'budget'} /></p>)}
       </div>
@@ -216,29 +238,63 @@ function SideColumn({ g, side }: GameProps & { side: number }) {
     </Panel>);
 }
 
+/** What the team is to do, and how hard that is. */
+function MissionColumn({ g }: GameProps) {
+  const { missions } = g.config.campaign, picked = missionOf(g.config.campaign, g.mission), may = g.mayPickMode, list = useRef<HTMLDivElement>(null);
+  // (On a phone only two or three fit. The list alone moves, not the columns.)
+  useLayoutEffect(() => {
+    const box = list.current!, show = () => {
+      const all = box.getBoundingClientRect(), one = box.querySelector('[aria-pressed="true"]')!.getBoundingClientRect();
+      box.scrollTop += Math.max(0, one.bottom - all.bottom) + Math.min(0, one.top - all.top);
+    };
+    show();
+    const resized = new ResizeObserver(show); // (a phone was turned)
+    resized.observe(box);
+    return () => resized.disconnect();
+  }, [picked.id]);
+  return (
+    <Panel color={g.config.game.render.teamColors.orange[0]} id="mission" className="flex w-[480px] min-w-[270px] flex-1 flex-col px-3.5 py-3 phone:min-w-[250px] phone:px-2 phone:py-1.5">
+      <div className="mb-2 flex shrink-0 items-center gap-3 phone:mb-1">
+        <h2 className="m-0 flex-1 text-lg text-(--pc) phone:text-sm">Mission</h2>
+        <div role="group" aria-label="How hard the mission is" className="flex [--pc:var(--color-gold)] [&_button]:px-3 [&_button]:py-0.5 [&_button]:text-sm phone:[&_button]:px-2 phone:[&_button]:text-xs">
+          {SKILLS.map((level) => <SwitchButton key={level} data-level={level} pressed={g.mission.level === level} disabled={!may} onClick={() => g.setMission({ level })}>{SKILL_NAMES[level]}</SwitchButton>)}
+        </div>
+      </div>
+      <div ref={list} role="group" aria-label="Mission" className="flex min-h-0 flex-1 flex-col gap-2 overflow-y-auto [--pc:var(--color-gold)] phone:gap-1">
+        {missions.map(({ id, name, text }) => (
+          <Button key={id} data-mission={id} aria-pressed={id === picked.id} disabled={!may} onClick={() => g.setMission({ id })}
+                  className={cx('shrink-0 bg-field px-3 py-1.5 text-left leading-snug font-normal phone:px-2 phone:py-1', id === picked.id ? 'border-gold shadow-[inset_4px_0_0_var(--color-gold)] disabled:opacity-100' : 'border-line')}>
+            <span className={cx('block font-bold phone:text-xs', id === picked.id && 'text-gold')}>{name}</span>
+            <span className="block text-sm opacity-75 phone:text-2xs">{text}</span>
+          </Button>))}
+      </div>
+    </Panel>);
+}
+
 /** A team's ships in a melee between two, in a few words. */
 function teamNews(g: Game, side: number): string {
   const fleet = g.fleets[side], kept = g.keptOf(fleet);
-  return `${TEAM_NAMES[side]}: ${fleet.budget} points, ${fleet.team.map((id, at) => `${g.shipById(id)?.name}${kept.includes(at) ? ' (kept)' : ''}`).join(', ')}.`;
+  return `${teamName(g, side)}: ${fleet.budget} points, ${fleet.team.map((id, at) => `${g.shipById(id)?.name}${kept.includes(at) ? ' (kept)' : ''}`).join(', ')}.`;
 }
 
 /** Player i in a melee between two teams, in a few words. */
 function pilotNews(g: Game, i: number): string {
   const pick = g.picks[i], o = g.online, theirs = !!o && (o.watching || i !== o.me);
-  return `${seatName(g, i)}: ${[pick.side !== undefined && TEAM_NAMES[pick.side].toLowerCase(), !pick.human && `skill ${SKILL_NAMES[pick.skill]}`, theirs && pick.away && 'switched away', pick.ready && 'ready'].filter(Boolean).join(', ')}.`;
+  return `${seatName(g, i)}: ${[pick.side !== undefined && !g.inMission && TEAM_NAMES[pick.side].toLowerCase(), !pick.human && `skill ${SKILL_NAMES[pick.skill]}`, theirs && pick.away && 'switched away', pick.ready && 'ready'].filter(Boolean).join(', ')}.`;
 }
 
 /** A column for each player or team, and the seats that are still free. */
-const columns = (g: Game) => [...(g.inTeams ? g.fleets.map((_, side) => <SideColumn key={side} g={g} side={side} />) : g.picks.map((_, i) => <SeatColumn key={i} g={g} i={i} />)), <OpenSeats key="open" g={g} />];
+const columns = (g: Game) => [...(g.inTeams ? g.fleets.map((_, side) => <SideColumn key={side} g={g} side={side} />) : g.picks.map((_, i) => <SeatColumn key={i} g={g} i={i} />)), ...(g.inMission ? [<MissionColumn key="mission" g={g} />] : []), <OpenSeats key="open" g={g} />];
 
 const menuNews = (g: Game): Record<string, string> => (!g.inTeams ? playersNews(g) : Object.fromEntries([
   ...g.picks.flatMap((_, i) => [[`player ${i}`, pilotNews(g, i)], [`row ${i}`, rowNews(g, i)]]),
   ...g.fleets.map((_, side) => [`team ${side}`, teamNews(g, side)]),
+  ...(g.inMission ? [['mission', `Mission: ${missionOf(g.config.campaign, g.mission).name}, ${SKILL_NAMES[g.mission.level].toLowerCase()}.`]] : []),
 ]));
 
 export const MELEE_SCREENS: ModeScreens = {
-  intro: (g) => (g.twoTeams
-    ? 'One fleet of random ships for each team. Whoever loses a ship flies the next one in the list. The last team with ships left wins.'
+  intro: (g) => (g.sides === 'pve' ? 'Everyone on one team against a mission. Finish it before your fleet runs out of ships.'
+    : g.sides === 'teams' ? 'One fleet of random ships for each team. Whoever loses a ship flies the next one in the list. The last team with ships left wins.'
     : 'Everyone for themselves, each with random ships that fit their budget. When one is lost, the next comes in through a gate. The last with ships left wins.'),
   IntroSwitch: SidesSwitch,
   columns,
@@ -249,6 +305,6 @@ export const MELEE_SCREENS: ModeScreens = {
   Score: () => null, // (the running score is of duels and team battles)
   scoreNews: () => '',
   Sides: Fleets,
-  again: () => 'Rematch with the same teams',
-  back: () => 'Change teams',
+  again: (g) => (g.melee.mission ? 'Try it again' : 'Rematch with the same teams'),
+  back: (g) => (g.melee.mission ? 'Change mission' : 'Change teams'),
 };

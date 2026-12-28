@@ -117,6 +117,13 @@ test('a rating is saved as the page reads it', async (t) => {
   assert.deepEqual(Object.keys(saved.ratings[0]), Object.keys(RATED.ratings[0]));
 });
 
+test('saved ratings of mixed fights say so', async (t) => {
+  const file = path.join(await mkdtemp(path.join(tmpdir(), 'ratings-')), 'results.json');
+  t.after(() => rm(path.dirname(file), { recursive: true }));
+  await promisify(execFile)(process.execPath, ['pilots/run.ts', 'pilots/examples/hunter.js', '--arenas', '1', '--mixed', '--save', file], { cwd: new URL('..', import.meta.url) });
+  assert.equal((JSON.parse(await readFile(file, 'utf8')) as SavedRatings).mixed, true);
+});
+
 test('everybody in the arena\'s results has a pilot that can fly, and every pilot there is rated', async () => {
   const files = (await readdir(arena)).filter((f) => f.endsWith('.js')).map((f) => f.slice(0, -3)).sort();
   assert.deepEqual(ARENA_PILOTS.filter((p) => p.maker).map((p) => p.id).sort(), files);

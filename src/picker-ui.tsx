@@ -122,7 +122,7 @@ export function PickerKeys({ g, i, at }: PlayerProps & { at: Mode | 'budget' }) 
         // (Enter starts the match, whoever fires with it.)
         ? <><Key code={k.thrust} />{k.down && <>/<Key code={k.down} /></>} move · {teams && !g.keys.isEnter(k.primary) && <><Key code={k.primary} /> keep · </>}<Key code={k.left} />/<Key code={k.right} /> {teams ? 'new team' : 'budget'}</>
         : <>Pick: <Key code={k.thrust} /> up, <Key code={down} /> down</>}
-      {g.inTeams && <> · <Key code={k.secondary} /> other team</>}
+      {g.inTeams && !g.inMission && <> · <Key code={k.secondary} /> other team</>}
       {/* (Two in the gauntlet have no use for that key, but the line stays as high.) */}
       {g.mode !== 'melee' && <span className={cx(g.coop.isPicked && 'invisible')}> · <Key code={k.secondary} /> {at === 'gauntlet' ? 'today\'s run' : at === 'duel' && i === 1 && g.picks[0].human ? 'human/CPU/target' : 'human/CPU'}</span>}
     </>);
