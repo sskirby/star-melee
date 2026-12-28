@@ -4,7 +4,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { AIPilot } from '../src/ai.ts';
 import { degrees, radians, fromDegrees } from '../src/angles.ts';
-import { Campaign } from '../src/campaign.ts';
+import { Campaign, campaignRules } from '../src/campaign.ts';
 import { hexInfo } from '../src/campaign-words.ts';
 import { loadConfig } from '../src/config.ts';
 import { hashWorld, loadWorld, saveWorld } from '../src/netstate.ts';
@@ -19,7 +19,7 @@ import { worldOf } from './campaign-player.ts';
 import { ability, readJson } from './helpers.ts';
 import type { BeamAbility, ChannelAbility, PlatformConfig, ShipConfig } from '../src/types.ts';
 
-const { game, ships, campaign, gauntlet: { upgrades } } = await loadConfig(readJson);
+const loaded = await loadConfig(readJson), { game, ships, gauntlet: { upgrades } } = loaded, campaign = campaignRules(loaded);
 const shipped = campaign.platforms;
 
 /** Two ships that do nothing, and one platform of the second one's side at the right of the planet, which stays there and is ready to aim. */

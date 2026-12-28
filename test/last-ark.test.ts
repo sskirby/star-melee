@@ -2,17 +2,16 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { type BareGame, openGame } from './bare-game.ts';
-import { Campaign, type CampaignState, parseCampaign, type Place } from '../src/campaign.ts';
+import { Campaign, campaignRules, type CampaignRules, type CampaignState, parseCampaign, type Place } from '../src/campaign.ts';
 import { actionsAt, hexInfo, outcomeText } from '../src/campaign-words.ts';
 import { loadConfig } from '../src/config.ts';
 import { type LastArk, leftBy } from '../src/last-ark.ts';
 import { hexDistance } from '../src/hex.ts';
 import type { QuestState } from '../src/quests.ts';
-import type { CampaignConfig } from '../src/types.ts';
 import { readJson } from './helpers.ts';
 
-const { campaign: rules, ships, gauntlet: { upgrades } } = await loadConfig(readJson);
-const begin = (last?: LastArk, changed: CampaignConfig = rules) => Campaign.start(changed, ships, 7, upgrades, undefined, last);
+const loaded = await loadConfig(readJson), { ships, gauntlet: { upgrades } } = loaded, rules = campaignRules(loaded);
+const begin = (last?: LastArk, changed: CampaignRules = rules) => Campaign.start(changed, ships, 7, upgrades, undefined, last);
 const shipById = (id: string) => ships.find((s) => s.id === id);
 const PENNY = { name: 'Lucky Penny', perk: 'reactor' };
 /** An ark that had something of everything. */
@@ -22,7 +21,7 @@ const [ACE, PLANS, PART, METAL] = [0, 1, 2, 3];
 // ---------------------------------------------------------------- what a lost campaign leaves
 
 /** What a campaign that ended this way leaves, with this in its state. */
-function leaves(state: Partial<CampaignState>, over: CampaignState['over'] = 'lost', changed: CampaignConfig = rules): LastArk | undefined {
+function leaves(state: Partial<CampaignState>, over: CampaignState['over'] = 'lost', changed: CampaignRules = rules): LastArk | undefined {
   const c = begin();
   Object.assign(c.state, state, { over });
   return leftBy(c.state, changed, ships);

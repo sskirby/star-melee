@@ -563,6 +563,13 @@ export const MIGRATIONS: Migration[] = [
       for (const [id, { ship: _, ...signature }] of own) if (/^[\w-]+$/.test(id) && id !== 'index') m.files[shipFile(id)] ??= { signature };
     },
   },
+  {
+    note: 'missions, the goals of two teams, convoys, wrecks to tow and ships to protect are in a file of their own, config/missions.json (campaign.json missions is its list)',
+    run: (m) => {
+      m.move(CAMPAIGN, 'missions', 'config/missions.json', 'list');
+      for (const part of ['goals', 'convoys', 'tugs', 'wards']) m.move(CAMPAIGN, part, 'config/missions.json', part);
+    },
+  },
 ];
 
 const CAMPAIGN = 'config/campaign.json';

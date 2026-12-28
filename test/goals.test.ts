@@ -2,6 +2,7 @@
 // one team attacks, a tow job that one team is there to stop, the menu that offers them, how such a fight ends, and the same online.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
+import { readFile } from 'node:fs/promises';
 import { openGame, words, type BareGame } from './bare-game.ts';
 import { byId, run, weightless } from './arena.ts';
 import { readJson } from './helpers.ts';
@@ -18,12 +19,12 @@ import { goalOf } from '../src/sim/tug.ts';
 import { World } from '../src/sim.ts';
 
 const { MELEE_SCREENS } = await import('../src/melee-ui.tsx'); // (once bare-game.ts can read it)
-const { campaign } = await loadConfig(readJson), A = byId('iron_swarm'), B = byId('chrome_raider');
+const { missions } = await loadConfig(readJson), A = byId('iron_swarm'), B = byId('chrome_raider');
 const TUG: GoalChoice = { kind: 'tug', attackers: 0 }, CONVOY: GoalChoice = { kind: 'convoy', attackers: 0 }, TOW: GoalChoice = { kind: 'tow', attackers: 0 };
 
 /** Two teams, with two ships each, fight about this. Nobody is hurt, unless they are to be. */
 function fight(goal: GoalChoice, sides = [0, 0, 1, 1]): World {
-  const teamFleets = [[A, B], [B, A]], w = new World(weightless, teamSeats(teamFleets, sides), { seed: 2, teamFleets, ...goalFight(campaign, goal, sides) });
+  const teamFleets = [[A, B], [B, A]], w = new World(weightless, teamSeats(teamFleets, sides), { seed: 2, teamFleets, ...goalFight(missions, goal, sides) });
   for (const s of w.ships) s.invuln = 9999;
   return w;
 }
@@ -209,7 +210,7 @@ test('an attacker does not hook the wreck', () => {
 });
 
 /** A tow job of so many wrecks, of which so many are to burn up. */
-const towJob = (wrecks: number, burned: number) => ({ ...campaign, goals: { ...campaign.goals, tow: { wrecks, burned } } });
+const towJob = (wrecks: number, burned: number) => ({ ...missions, goals: { ...missions.goals, tow: { wrecks, burned } } });
 
 test('no more wrecks are to burn up than there are', () => {
   const { wins, burns } = goalFight(towJob(2, 9), TOW, [0, 1]).tug!;
@@ -223,7 +224,7 @@ test('the menu can say it of a single wreck', () => {
 // ---------------------------------------------------------------- tweaks, and what is saved
 
 /** A convoy of so many transports, of which so many are to be stopped. */
-const tweaked = (transports: number, stop: number) => ({ ...campaign, goals: { ...campaign.goals, convoy: { ...campaign.goals.convoy, transports, stop } } });
+const tweaked = (transports: number, stop: number) => ({ ...missions, goals: { ...missions.goals, convoy: { ...missions.goals.convoy, transports, stop } } });
 
 test('no more transports are to be stopped than there are', () => {
   assert.equal(goalFight(tweaked(2, 9), CONVOY, [0, 1]).convoy!.wins, 2);
@@ -242,7 +243,7 @@ test('the defenders cannot be hurt any more once enough transports got away', ()
 });
 
 test('a transport takes more, the more attackers there are', () => {
-  const hp = (sides: number[]) => goalFight(campaign, CONVOY, sides).convoy!.spec.hp;
+  const hp = (sides: number[]) => goalFight(missions, CONVOY, sides).convoy!.spec.hp;
   assert.deepEqual([hp([0, 1, 1]), hp([0, 0, 1]), hp([0, 0, 0, 1])], [8, 16, 24]);
 });
 
@@ -655,15 +656,34 @@ test('online another goal is no rematch', async () => {
 });
 
 for (const [field, tweak] of Object.entries({ goals: { tug: { wrecks: 1 }, tow: { wrecks: 5 } }, tugs: { mass: 20 }, convoys: { speed: 90 } })) test(`online a guest plays with the host's tweaks if they are only to the ${field}`, async () => {
-  const r = await room({ host: { 'config/campaign.json': { [field]: tweak } } });
+  const r = await room({ host: { 'config/missions.json': { [field]: tweak } } });
   await r.until(() => r.guest.online!.settled, 'the guest has the tweaks');
   r.host.setMode('melee');
   r.host.setSides('teams');
   r.host.setGoal({ kind: 'tug' });
   r.settle();
-  assert.deepEqual(r.guest.config.campaign[field as 'goals'], r.host.config.campaign[field as 'goals']);
-  assert.notDeepEqual(r.guest.config.campaign[field as 'goals'], shipped.campaign[field as 'goals']);
+  assert.deepEqual(r.guest.config.missions[field as 'goals'], r.host.config.missions[field as 'goals']);
+  assert.notDeepEqual(r.guest.config.missions[field as 'goals'], shipped.missions[field as 'goals']);
   assert.deepEqual([r.guest.fightTweaked, r.host.fightTweaked], ['yes', 'yes']);
+});
+
+test('online a guest has their own goals back after a host who had tweaked them', async () => {
+  const r = await room({ host: { 'config/missions.json': { tugs: { mass: 20 } } }, guest: { 'config/missions.json': { tugs: { mass: 77 } } } });
+  await r.until(() => r.guest.online!.settled, 'the guest has the tweaks');
+  assert.equal(r.guest.config.missions.tugs.mass, 20);
+  r.guest.leaveOnline();
+  assert.equal(r.guest.config.missions.tugs.mass, 77);
+});
+
+test('goals tweaked on the menu count in the next fight, without a reload', async (t) => {
+  const { game } = await openGame();
+  t.mock.method(globalThis, 'fetch', async (path: string) => new Response(await readFile(path)));
+  await game.applyTweaks({ 'config/missions.json': { tugs: { mass: 20 } } });
+  game.setMode('melee');
+  game.setSides('teams');
+  game.setGoal({ kind: 'tug' });
+  game.startMatch({ seed: 5 });
+  assert.equal(game.world!.tug!.spec.mass, 20);
 });
 
 test('online a view with a goal that makes no sense changes nothing', async () => {

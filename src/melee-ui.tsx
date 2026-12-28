@@ -174,7 +174,7 @@ const isLost = (g: Game, p: number, k: number): boolean => k <= flown(g, p) && !
 
 /** How a mission ended, and why. */
 function missionResult(g: Game, world: World, ships: number): Result {
-  const { kind, name } = missionOf(g.config.campaign, g.melee.mission), left = `${ships} ship${ships === 1 ? '' : 's'} left.`;
+  const { kind, name } = missionOf(g.config.missions, g.melee.mission), left = `${ships} ship${ships === 1 ? '' : 's'} left.`;
   const watching = !g.playersHere().length, who = watching ? 'They' : 'You';
   if (isDone(world)) {
     const done = { flagship: 'The flagship is destroyed', monster: `${name} is dead`, protect: 'The ship got away safely', holdOut: `${who} held out`, storm: `${who} rode out the storm` };
@@ -263,7 +263,7 @@ function SideColumn({ g, side }: GameProps & { side: number }) {
 
 /** What the team is to do, and how hard that is. */
 function MissionColumn({ g }: GameProps) {
-  const { missions } = g.config.campaign, picked = missionOf(g.config.campaign, g.mission), may = g.mayPickMode, list = useRef<HTMLDivElement>(null);
+  const { list: missions } = g.config.missions, picked = missionOf(g.config.missions, g.mission), may = g.mayPickMode, list = useRef<HTMLDivElement>(null);
   // (On a phone only two or three fit. The list alone moves, not the columns.)
   useLayoutEffect(() => {
     const box = list.current!, show = () => {
@@ -313,12 +313,12 @@ const menuNews = (g: Game): Record<string, string> => (!g.inTeams ? playersNews(
   ...g.picks.flatMap((_, i) => [[`player ${i}`, pilotNews(g, i)], [`row ${i}`, rowNews(g, i)]]),
   ...g.fleets.map((_, side) => [`team ${side}`, teamNews(g, side)]),
   ...(g.sides === 'teams' ? [['goal', `Goal: ${GOAL_NAMES[g.goal.kind]}.${hasAttackers(g.goal.kind) ? ` The ${TEAM_NAMES[g.goal.attackers].toLowerCase()} attacks.` : ''}`]] : []),
-  ...(g.inMission ? [['mission', `Mission: ${missionOf(g.config.campaign, g.mission).name}, ${SKILL_NAMES[g.mission.level].toLowerCase()}.`]] : []),
+  ...(g.inMission ? [['mission', `Mission: ${missionOf(g.config.missions, g.mission).name}, ${SKILL_NAMES[g.mission.level].toLowerCase()}.`]] : []),
 ]));
 
 export const MELEE_SCREENS: ModeScreens = {
   intro: (g) => (g.sides === 'pve' ? 'Everyone on one team against a mission. Finish it before your fleet runs out of ships.'
-    : g.sides === 'teams' ? goalIntro(g.config.campaign, g.goal)
+    : g.sides === 'teams' ? goalIntro(g.config.missions, g.goal)
     : 'Everyone for themselves, each with random ships that fit their budget. When one is lost, the next comes in through a gate. The last with ships left wins.'),
   IntroSwitch: Switches,
   columns,

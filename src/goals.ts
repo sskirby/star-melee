@@ -1,13 +1,13 @@
 // What a melee between two teams can be about besides the last team flying: a tug of war for a wreck (src/sim/tug.ts), a
 // convoy that one team brings through and the other attacks (src/sim/convoy.ts), or wrecks that fall, which one team tows out and the other lets burn up. Which goal is picked is MatchFlow's to hold, and MeleeMode flies
-// it. The numbers are in config/campaign.json (`goals`, `tugs`, `convoys`). No DOM, so the tests and tools run it in Node.
+// it. The numbers are in config/missions.json (`goals`, `tugs`, `convoys`). No DOM, so the tests and tools run it in Node.
 
 import { forPlayers } from './missions.ts';
 import { TEAM_NAMES } from './sides.ts';
 import { toGetAway } from './sim/convoy.ts';
 import { towedIn, towerOf } from './sim/tug.ts';
 import type { World, WorldOptions } from './sim.ts';
-import type { CampaignConfig } from './types.ts';
+import type { MissionsConfig } from './types.ts';
 
 export const GOAL_KINDS = ['last', 'tug', 'convoy', 'tow'] as const;
 export type GoalKind = (typeof GOAL_KINDS)[number];
@@ -21,10 +21,10 @@ export const LAST_TEAM: GoalChoice = { kind: 'last', attackers: 0 };
 /** Does one team attack in it, and the other defend? */
 export const hasAttackers = (kind: GoalKind): boolean => kind === 'convoy' || kind === 'tow';
 
-type GoalRules = Pick<CampaignConfig, 'goals' | 'tugs' | 'convoys'>;
+type GoalRules = Pick<MissionsConfig, 'goals' | 'tugs' | 'convoys'>;
 
 /** What a goal goes by, which has to be the same on every screen. */
-export const goalRules = ({ goals, tugs, convoys }: CampaignConfig): GoalRules => ({ goals, tugs, convoys });
+export const goalRules = ({ goals, tugs, convoys }: MissionsConfig): GoalRules => ({ goals, tugs, convoys });
 
 /** A choice that was kept, or that another browser sent: null if it is none. */
 export function checkGoal(sent: unknown): GoalChoice | null {

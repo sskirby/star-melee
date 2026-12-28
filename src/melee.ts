@@ -260,7 +260,7 @@ export class MeleeRoom {
           const sides = MELEE_SIDES.find((s) => s === msg.sides);
           if (sides) session.game.setSides(sides);
           else if (checkGoal(msg.goal)) session.game.setGoal(msg.goal!);
-          else if (checkMission(session.game.config.campaign, msg.mission)) session.game.setMission(msg.mission!);
+          else if (checkMission(session.game.config.missions, msg.mission)) session.game.setMission(msg.mission!);
         }
         return true;
       case 'ask-fleet': if (pick && !this.playing) this.askedForFleet(i, msg); return true;

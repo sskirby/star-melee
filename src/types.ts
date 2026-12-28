@@ -1344,28 +1344,6 @@ export interface CampaignConfig {
   refits: CampaignRefit[];
   platforms: PlatformConfig;
   mines: MineConfig;
-  convoys: ConvoyConfig;
-  tugs: TugConfig;
-  goals: {
-    tug: {
-      /** @asType integer @minimum 1 @maximum 9 */
-      wrecks: number;
-    };
-    tow: {
-      /** @asType integer @minimum 1 @maximum 9 */
-      wrecks: number;
-      /** @asType integer @minimum 1 @maximum 9 */
-      burned: number;
-    };
-    convoy: {
-      /** @asType integer @minimum 1 @maximum 20 */
-      transports: number;
-      /** @asType integer @minimum 1 @maximum 20 */
-      stop: number;
-      hp: PerPlayer;
-    };
-  };
-  wards: WardConfig;
   ambushes: AmbushConfig;
   help: CampaignHelp;
   aces: {
@@ -1400,9 +1378,35 @@ export interface CampaignConfig {
     escorts: CampaignGuards;
   };
   /** @minItems 1 */
-  missions: MissionConfig[];
-  /** @minItems 1 */
   places: CampaignPlace[];
+}
+
+/** config/missions.json. */
+export interface MissionsConfig {
+  /** @minItems 1 */
+  list: MissionConfig[];
+  goals: {
+    tug: {
+      /** @asType integer @minimum 1 @maximum 9 */
+      wrecks: number;
+    };
+    tow: {
+      /** @asType integer @minimum 1 @maximum 9 */
+      wrecks: number;
+      /** @asType integer @minimum 1 @maximum 9 */
+      burned: number;
+    };
+    convoy: {
+      /** @asType integer @minimum 1 @maximum 20 */
+      transports: number;
+      /** @asType integer @minimum 1 @maximum 20 */
+      stop: number;
+      hp: PerPlayer;
+    };
+  };
+  convoys: ConvoyConfig;
+  tugs: TugConfig;
+  wards: WardConfig;
 }
 
 /** config/sound.json. */
@@ -1428,6 +1432,7 @@ export interface Config {
   teams: TeamsConfig;
   gauntlet: GauntletConfig;
   campaign: CampaignConfig;
+  missions: MissionsConfig;
 }
 
 /** Reads a JSON file by its path from the project root (fetch in the browser, fs in Node). */

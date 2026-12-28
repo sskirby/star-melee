@@ -110,6 +110,13 @@ test('a melee under tweaked missions is reported as tweaked only with a mission'
   assert.equal(game.fightTweaked, 'yes');
 });
 
+test('a mission is not reported as tweaked when only the rest of the campaign is', async () => {
+  const { game } = await openGame({ tweaks: { 'config/campaign.json': { wing: 2 } } });
+  game.setMode('melee');
+  game.setSides('pve');
+  assert.equal(game.fightTweaked, 'no');
+});
+
 /** A melee between two teams about this, which ends as `how` has it. */
 async function flownGoal(kind: GoalKind, how: (w: World) => void) {
   const p = await openGame(), { game } = p;
@@ -157,8 +164,16 @@ test('how a mission ended is counted once for everyone who plays online', async 
   assert.deepEqual(counted.filter((x) => x.startsWith('mission/')), ['mission/monster/normal/won']);
 });
 
+for (const [what, tweak, tweaked] of [['convoys', { convoys: { speed: 90 } }, 'yes'], ['wrecks to tow', { tugs: { mass: 20 } }, 'yes'], ['ships to protect', { wards: { hp: 300 } }, 'yes'], ['goals for two teams', { goals: { tug: { wrecks: 1 } } }, 'no']] as const) {
+  test(`a campaign under tweaked ${what} is reported as ${tweaked === 'yes' ? 'tweaked' : 'not tweaked'}`, async () => {
+    const { game } = await openGame({ tweaks: { 'config/missions.json': tweak } });
+    game.setMode('campaign');
+    assert.equal(game.fightTweaked, tweaked);
+  });
+}
+
 test('a melee of two teams under a tweaked convoy is reported as tweaked only with a goal', async () => {
-  const { game } = await openGame({ tweaks: { 'config/campaign.json': { convoys: { speed: 90 } } } });
+  const { game } = await openGame({ tweaks: { 'config/missions.json': { convoys: { speed: 90 } } } });
   game.setMode('melee');
   game.setSides('teams');
   assert.equal(game.fightTweaked, 'no');

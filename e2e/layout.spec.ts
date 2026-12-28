@@ -337,14 +337,14 @@ for (const device of ['computer', 'touch'] as const) test.describe(device === 't
     await says('holding out', () => { const g = window.kirbyMelee; Object.assign(g.world!, { holdOut: { side: 0, seconds: g.world!.time + 80 } }); g.render(); });
     await says('taking over a ship', () => { const g = window.kirbyMelee; g.campaign.takeOvers = [{ player: 0, from: 0, seat: 0, since: 0, until: 999 }]; g.render(); });
     await says('a convoy', () => {
-      const g = window.kirbyMelee, spec = g.config.campaign.convoys;
+      const g = window.kirbyMelee, spec = g.config.missions.convoys;
       g.campaign.takeOvers = [];
       Object.assign(g.world!, { holdOut: undefined, convoys: [{ id: 9001, kind: 'convoy', side: 1, spec, x: 0, y: 1300, angle: 0, length: 3400, count: 3, sent: 3, caught: 1, away: 1, t: 0 }] });
       g.render();
     });
     await says('leaving', () => { const g = window.kirbyMelee; Object.assign(g.world!, { leaving: 0 }); g.render(); });
     await says('a wreck', () => {
-      const g = window.kirbyMelee, w = g.world!, spec = g.config.campaign.tugs;
+      const g = window.kirbyMelee, w = g.world!, spec = g.config.missions.tugs;
       Object.assign(w, { convoys: [], leaving: null, tug: { side: 0, spec }, hulks: [{ id: 9004, kind: 'hulk', spec, x: 0, y: 1300, vx: 0, vy: 0, r: 46, mass: 60, alive: true, angle: 0, by: w.ships[1].id, length: 100 }] });
       g.render();
     });
