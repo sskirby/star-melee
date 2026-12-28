@@ -6,6 +6,7 @@ runs in a sandbox.
 ```sh
 mise run pilots pilots/examples/hunter.js     # one pilot against the game's computer pilots
 mise run pilots one.js two.js --arenas 60     # two pilots, with more fights
+mise run pilots one.js --mixed                # in fights between two kinds of ships
 mise run pilots one.js --logs                 # and what the pilot logged in its first fight
 ```
 
@@ -49,6 +50,8 @@ notices that the fights are by a pilot's older code.
 
 - Everybody fights everybody. Both ships of a fight are of the same kind, and each arena is flown twice, with the pilots in
   each other's places.
+- With `--mixed` the two ships are of different kinds. The second time the pilots have each other's ship too, so a strong ship
+  helps both as much.
 - The ships that count (`RATED_SHIPS`) are not the ones that pilots are tried out with (`PRACTICE_SHIPS`).
 - The game's own computer pilots take part. The one at Normal is always rated 1000. 100 points more means winning 64% of
   the fights, as in chess.

@@ -6,6 +6,7 @@
 //   node pilots/run.ts one.js --logs                      # also print what a pilot logged in its first fight
 //   node pilots/run.ts one.js --rated                     # in the ships that count (don't tune a pilot on these)
 //
+//   --mixed        fights between two kinds of ships, each flown again with the pilots in each other's ship
 //   --seed 5000    other arenas than the usual ones. The same seed always gives the same fights. With --rated it is drawn by
 //                  lot unless given, so that no pilot can have been written for it, and printed.
 //   --save results.json    write the ratings to a file too, as the arena's page reads them (pilots/arena/results.json)
@@ -17,7 +18,7 @@ import { availableParallelism } from 'node:os';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { parseArgs } from 'node:util';
-import { COMPUTERS, PRACTICE_SHIPS, RATED_SHIPS, schedule, type Entrant } from './bouts.ts';
+import { COMPUTERS, pairsOf, PRACTICE_SHIPS, RATED_SHIPS, schedule, type Entrant } from './bouts.ts';
 import { flyAll } from './pool.ts';
 import { rate } from './ratings.ts';
 import { balanceOf } from '../tools/balance.ts';
@@ -30,7 +31,7 @@ const fail = (message: string): never => {
 
 function readArguments() {
   try {
-    return parseArgs({ allowPositionals: true, options: { arenas: { type: 'string', default: '24' }, seed: { type: 'string' }, threads: { type: 'string', default: String(availableParallelism()) }, rated: { type: 'boolean', default: false }, logs: { type: 'boolean', default: false }, save: { type: 'string' } } });
+    return parseArgs({ allowPositionals: true, options: { arenas: { type: 'string', default: '24' }, seed: { type: 'string' }, threads: { type: 'string', default: String(availableParallelism()) }, rated: { type: 'boolean', default: false }, mixed: { type: 'boolean', default: false }, logs: { type: 'boolean', default: false }, save: { type: 'string' } } });
   } catch (e) { return fail((e as Error).message); }
 }
 const { values, positionals } = readArguments();
@@ -49,10 +50,10 @@ const guests = await Promise.all(positionals.map(async (file): Promise<Entrant> 
 }));
 const entrants = [...guests, ...COMPUTERS], normal = entrants.findIndex((e) => e.skill === 'normal');
 const ships = values.rated ? RATED_SHIPS : PRACTICE_SHIPS;
-const { results, disqualified } = await flyAll(entrants, schedule(entrants.length, ships, arenas, seed), { threads });
+const { results, disqualified } = await flyAll(entrants, schedule(entrants.length, values.mixed ? pairsOf(ships) : ships, arenas, seed), { threads });
 
 const wide = Math.max(...entrants.map((e) => e.name.length));
-console.log(`${results.length} fights, with seed ${seed}, in ${[...new Set(results.map((r) => r.ship))].join(', ')}. The computer pilot at Normal is rated 1000.\n\n${'pilot'.padEnd(wide)}  rating  95% between    points  fights  faults`);
+console.log(`${results.length} fights, with seed ${seed}, in ${[...new Set(results.map((r) => (r.otherShip ? `${r.ship} against ${r.otherShip}` : r.ship)))].join(', ')}. The computer pilot at Normal is rated 1000.\n\n${'pilot'.padEnd(wide)}  rating  95% between    points  fights  faults`);
 const ratings = rate(results, normal);
 for (const { entrant, rating, low, high, share, fights } of ratings) {
   const faults = results.reduce((t, r) => t + (r.seats.includes(entrant) ? r.faults[r.seats.indexOf(entrant)].count : 0), 0);
