@@ -6,7 +6,7 @@ import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { NetLink, PeerChannel, JoinError, joinError, playersCanMend, linkCode, NO_GAME, KEYS_BUFFER_LIMIT, type BrokerState, type Channel, type JoinStage } from '../src/net.ts';
 import type { NetConfig } from '../src/types.ts';
-import { OnlineLobby } from '../src/online.ts';
+import { OnlineLobby } from '../src/online-lobby.ts';
 import type { Game } from '../src/main.ts';
 import { withoutInviteCode, withoutPrivateNames, setOwnShips } from '../src/telemetry.ts';
 import type { Peer as PeerType } from 'peerjs';

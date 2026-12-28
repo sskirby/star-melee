@@ -5,7 +5,7 @@ import * as fc from 'fast-check';
 import { check } from './property.ts';
 import { config, seated, ships } from './arena.ts';
 import { AIPilot } from '../src/ai.ts';
-import { unpackInput } from '../src/net.ts';
+import { unpackInput } from '../src/packed-input.ts';
 import { hashWorld } from '../src/netstate.ts';
 import { Recording, Replay } from '../src/replay.ts';
 import { World } from '../src/sim.ts';

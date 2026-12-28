@@ -1,5 +1,5 @@
 // The Arena button of the menu and its two panels (src/arena-panel.tsx), what is picked there (MatchFlow.setArena) and what
-// comes of it in a fight, in the real game. What each hazard and rule does: test/custom-hazards.test.ts. Online: test/online-session.test.ts.
+// comes of it in a fight, in the real game. What each hazard and rule does: test/custom-hazards.test.ts. Online: test/online.test.ts.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { openGame, words, type BareGame } from './bare-game.ts';

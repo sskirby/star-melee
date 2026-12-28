@@ -4,7 +4,7 @@
 import type { SavedFight } from './saved-fight.ts';
 import { recordingOf, winnerOf } from './saved-fight.ts';
 import { rampUp } from './curves.ts';
-import { unpackInput } from './net.ts';
+import { unpackInput } from './packed-input.ts';
 import { Renderer } from './render.ts';
 import { Replay } from './replay.ts';
 import type { Skill } from './skill.ts';

@@ -69,9 +69,10 @@ adding to that file or writing a helper of your own.
 - **Simulation test:** the `test/<feature>.test.ts` it belongs to. Set up worlds
   with `duel`, `run` and `hold` from `test/arena.ts`, and get an ability as its
   exact type with `ability(cfg, slot, type)` from `test/helpers.ts`.
-- **Online play** (`src/online.ts`): `test/online-session.test.ts`, with a `room` of players from `test/room.ts`,
+- **Online play** (`src/online.ts`): `test/online.test.ts`, with a `room` of players from `test/room.ts`,
   for the rules. What a player sees and presses, in `test/online-screens.test.ts`: the real `Game` in a room with
-  stand-ins. The Play online dialog, and what is counted and reported (`test/fakes/reports.ts`), in `test/online-dialog.test.ts`.
+  stand-ins. The Play online dialog (`src/online-lobby.ts`), and what is counted and reported (`test/fakes/reports.ts`), in `test/online-dialog.test.ts`.
+  How both screens play the same match (`src/lockstep.ts`), in `test/lockstep.test.ts` and `test/lockstep-*.test.ts`. What another browser sent is checked in `src/received-checks.ts`.
   How fast a match plays when the network or a page lags: `src/pacing.ts`, in `test/pacing.test.ts`.
   The host's config editor, in `test/online-tweaks.test.ts`. Only what needs the page (layout, sound,
   touch, drawing) goes in `e2e/online.spec.ts`.
@@ -185,8 +186,8 @@ their failures and totals. Keep new tools that way. If you don't know how much a
   to change, ask the owner.
 - **What a campaign keeps** changes (`src/campaign.ts`, `src/saved-campaign.ts`): one saved by an older release must still load, also in the middle
   of a battle. `test/old-campaigns.test.ts` does that with real ones. The comment at its top says how to add one that has what is new. Never change the old ones.
-- **Online messages** are sent, received or acted on differently (`src/net.ts`,
-  `src/online.ts`, `src/match-flow.ts`): if `tla/README.md` says a model covers them, change the model
+- **Online messages** are sent, received or acted on differently (`src/net.ts`, `src/lockstep.ts`, `src/packed-input.ts`,
+  `src/online.ts`, `src/received-checks.ts`, `src/match-flow.ts`): if `tla/README.md` says a model covers them, change the model
   to match and run it.
 - **Messages, world snapshots or the simulation's rules** change: raise
   `PROTOCOL_VERSION` (`src/protocol.ts`). Players on different releases are told to reload anyway, but a guest

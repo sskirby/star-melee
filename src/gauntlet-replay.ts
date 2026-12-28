@@ -5,7 +5,7 @@
 import { AIPilot } from './ai.ts';
 import { stopWorld } from './gauntlet-fights.ts';
 import { GauntletRun, type RunConfig } from './gauntlet.ts';
-import { unpackInput } from './net.ts';
+import { unpackInput } from './packed-input.ts';
 import { readKeys } from './run-keys.ts';
 import type { DayRun } from './day.ts';
 import { MAX_RUN_STEPS, SEASON, type SentRun } from './sent-run.ts';

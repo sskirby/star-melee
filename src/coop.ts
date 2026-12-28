@@ -6,11 +6,10 @@
 // Like a run for one, all of it follows from its seed, the ships, the choices and the keys pressed. No DOM, so the tests run it in Node.
 
 import { GauntletRun, parseRuns, withRun, type Offer, type RunConfig, type RunRecord } from './gauntlet.ts';
-import { hashText } from './net.ts';
 import { stopFight, type StopFight } from './gauntlet-fights.ts';
 import { drawAces, drawMap, type GauntletMap, type Stop } from './gauntlet-map.ts';
 import { drawOpponents } from './opponents.ts';
-import { makeRng } from './util.ts';
+import { makeRng, hashText } from './util.ts';
 import type { HazardLevel } from './hazard-level.ts';
 import type { Skill } from './skill.ts';
 import type { GauntletConfig, ShipConfig } from './types.ts';

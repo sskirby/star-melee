@@ -1,8 +1,8 @@
 // Whatever the other browser sends, an online game (OnlineSession in src/online.ts) takes only what
 // makes sense, as one property. Two kinds of junk arrive in every situation: real messages with a
 // field or two spoiled, which get past the first checks, and any old values under a known name.
-// What honest messages do is in test/online-session.test.ts. A match's world is sent as it was, and
-// snapshots and tweaks not at all: test/net.test.ts and test/tweaks.test.ts test those.
+// What honest messages do is in test/online.test.ts. A match's world is sent as it was, and
+// snapshots and tweaks not at all: test/lockstep.test.ts and test/tweaks.test.ts test those.
 import { checkArena } from '../src/arena-choice.ts';
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
@@ -11,8 +11,9 @@ import { check, seldom } from './property.ts';
 import { Room, shipped, wait, type RoomLink } from './room.ts';
 import { FakeGame } from './fakes/game.ts';
 import { RANDOM_SHIP } from '../src/picks.ts';
-import { MAX_DELAY_TICKS, SPECTATOR, type Channel, type Lockstep } from '../src/net.ts';
-import { isReceived, PROTOCOL_VERSION, type NetMessage, type Received } from '../src/protocol.ts';
+import type { Channel } from '../src/net.ts';
+import { MAX_DELAY_TICKS, type Lockstep } from '../src/lockstep.ts';
+import { isReceived, PROTOCOL_VERSION, type NetMessage, type Received, SPECTATOR } from '../src/protocol.ts';
 
 type Msg = { type: Received['type'] } & Record<string, unknown>;
 /** Whose messages, and who takes them: the host hears its spectators on connections of their own. */

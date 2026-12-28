@@ -7,7 +7,7 @@ import * as fc from 'fast-check';
 import { check } from './property.ts';
 import { Room, shipped, wait, type RoomLink } from './room.ts';
 import { FakeGame } from './fakes/game.ts';
-import { SPECTATOR } from '../src/net.ts';
+import { SPECTATOR } from '../src/protocol.ts';
 import { hashWorld } from '../src/netstate.ts';
 import { teamFits } from '../src/teams.ts';
 import { sideSizes } from '../src/fleets.ts';

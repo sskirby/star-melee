@@ -1,8 +1,10 @@
-// The online lockstep (Lockstep in src/net.ts) with more than two players: the host among several guests.
+// The online lockstep (Lockstep in src/lockstep.ts) with more than two players: the host among several guests.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { Foresight } from '../src/foresight.ts';
-import { Lockstep, SPECTATOR, packInput } from '../src/net.ts';
+import { Lockstep } from '../src/lockstep.ts';
+import { packInput } from '../src/packed-input.ts';
+import { SPECTATOR } from '../src/protocol.ts';
 import { hashWorld, loadWorld, saveWorld } from '../src/netstate.ts';
 import { World } from '../src/sim.ts';
 import type { NetMessage } from '../src/protocol.ts';

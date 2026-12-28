@@ -13,7 +13,8 @@
 import { normAngle, times, turned, type Radians } from './angles.ts';
 import { rampUp, shareClosed } from './curves.ts';
 import { loadWorld, saveWorld } from './netstate.ts';
-import { controlsOf, FIRE_BITS, pauseFlip, requestsOf, unpackInput, type Lockstep } from './net.ts';
+import type { Lockstep } from './lockstep.ts';
+import { controlsOf, FIRE_BITS, pauseFlip, requestsOf, unpackInput } from './packed-input.ts';
 import type { World } from './sim.ts';
 import type { SimEvent } from './entities.ts';
 import type { Input } from './types.ts';

@@ -1,9 +1,9 @@
-// Online play around a match: the host / join dialog (OnlineLobby), and the
-// session once both browsers are connected (OnlineSession): the handshake,
+// Online play around a match: the session once both browsers are connected (OnlineSession): the handshake,
 // the shared ship picker, starting matches on both
-// screens, spectators, and leaving. The connection and the lockstep itself are in net.ts,
+// screens, spectators, and leaving. The connection and the lockstep itself are in net.ts and lockstep.ts,
 // the messages in protocol.ts. The MatchFlow (match-flow.ts) owns the menu's state and the world, and the Game
-// (main.ts), which is one, shows them; a session reads and changes them through `this.game`.
+// (main.ts), which is one, shows them; a session reads and changes them through `this.game`. How they get connected is in
+// online-lobby.ts, and what the other side sends is checked by received-checks.ts.
 //
 // Spectators: whoever joins a room after the other player watches. They talk
 // only to the host, who sends them the picker as it stands ('view'), each
@@ -60,12 +60,13 @@
 import { loadConfig } from './config.ts';
 import { tweakedReadJson, checkTweakFiles, countFightFiles, tweaksMissions } from './tweaks.ts';
 import { CONFIG_VERSION, migrateTweaks } from './migrations.ts';
-import { NetLink, JoinError, Lockstep, SPECTATOR, MAX_DELAY_TICKS, GOODBYE_MS, delayTicksFor, hashText, inputDelayFor, isPlayer, joinError, playersCanMend, normalizeCode, linkCode, type BrokerState, type Channel, type JoinStage } from './net.ts';
-import { asReported, countEvent, reportError, reportOutOfTurn, reportOverLimit, reportPlayerProblem } from './telemetry.ts';
-import { PROTOCOL_VERSION, isInt, isNum, type MatchMode, type NetMessage, type FleetView, type PickView, type PilotInfo, type Received, type StartInfo } from './protocol.ts';
+import { JoinError, GOODBYE_MS, type Channel } from './net.ts';
+import { Lockstep, MAX_DELAY_TICKS, delayTicksFor, inputDelayFor } from './lockstep.ts';
+import { asReported, countEvent, reportError, reportOutOfTurn, reportOverLimit } from './telemetry.ts';
+import { PROTOCOL_VERSION, isInt, isNum, type MatchMode, type NetMessage, type Received, type StartInfo, SPECTATOR, isPlayer } from './protocol.ts';
 import { otherRelease, type Release } from './release.ts';
 import { isSkill } from './skill.ts';
-import { checkArena, sameArena } from './arena-choice.ts';
+import { sameArena } from './arena-choice.ts';
 import { saveWorld, loadWorld } from './netstate.ts';
 import { Foresight } from './foresight.ts';
 import { Pacing } from './pacing.ts';
@@ -73,8 +74,8 @@ import { FloodGuard, TooSlowError, WorkBudget } from './flood.ts';
 import { World, WorldFullError } from './sim.ts';
 import { starters, TEAMS } from './sides.ts';
 import { playerIds, seatNames } from './seats.ts';
-import { checkTeam, checkDuelResult, resultOf } from './teams.ts';
-import { clamp, makeRng } from './util.ts';
+import { checkDuelResult, resultOf } from './teams.ts';
+import { makeRng, hashText } from './util.ts';
 import { cleanName } from './player-name.ts';
 import { isMode, isOnlineMode, type Mode } from './modes.ts';
 import { CoopRun } from './coop.ts';
@@ -82,24 +83,16 @@ import { rulesHash } from './gauntlet.ts';
 import { checkGoal, goalRules, LAST_TEAM, type GoalChoice } from './goals.ts';
 import { checkMission, missionRules, OURS, type MissionChoice } from './missions.ts';
 import { AIPilot } from './ai.ts';
-import { seatToken, rememberSeat, type RoomToReopen } from './choices.ts';
+import type { RoomToReopen } from './choices.ts';
 import { RANDOM_SHIP } from './picks.ts';
 import { MELEE_SEATS, type MeleeSides, type Leaving, type MatchFlow, type PlayerPick } from './match-flow.ts';
+import { otherIs, DIALOG_GRACE_SECONDS, reportJoinFailure, reportOnline } from './online-lobby.ts';
+import { checkFleetView, checkPick, checkSides, checkStart, limitsOf, pickTuning, takesOffers, type SentPick, type SentView } from './received-checks.ts';
 import { MeleeRoom, checkSeats, type SavedSeat } from './melee.ts';
 import { checkFleets, type SideFleet } from './fleets.ts';
 import type { DuelResult } from './teams.ts';
 import { checkTally, forThese, NO_TALLY, packTally, unpackTally, type Tally } from './tally.ts';
-import type { Config, DelayTuning, Input, NetConfig, TweakFiles } from './types.ts';
-
-/** Which side each player of a melee is on, as the host sent it: 0 or 1, with someone on each and a ship of these teams' for everyone. Null if not. */
-const checkSides = (sent: unknown, teams: readonly string[][]): number[] | null =>
-  (Array.isArray(sent) && sent.every((s) => s === 0 || s === 1) && teams.every((team, side) => { const n = sent.filter((s) => s === side).length; return n > 0 && n <= team.length; }) ? sent.slice() : null);
-
-/** What a player picked, as another browser sent it: unchecked (OnlineSession.checkPick). */
-interface SentPick { ship?: unknown; budget?: unknown; team?: unknown }
-
-/** ...and as the host shows it: as unchecked. */
-type SentView = { [K in keyof PickView]?: unknown };
+import type { Config, DelayTuning, Input, TweakFiles } from './types.ts';
 
 /** Host: what its page keeps over a reload of what is played in the room (OnlineSession.savedGame). */
 interface SavedGame {
@@ -147,414 +140,16 @@ const VIEW_MS = 50;
 /** Messages that don't touch the picker, so a view of it still to be drawn can wait past them. */
 const BESIDE_PICKER: readonly NetMessage['type'][] = ['view', 'in', 'ticks', 'feed', 'hash', 'snap', 'ping', 'pong'];
 
-/** What the dialog says while each step of hosting or joining is under way. */
-const STAGE_TEXT: Partial<Record<JoinStage, string>> = {
-  library: 'Loading online play...',
-  server: 'Contacting the matchmaking server...',
-  connect: 'Connecting to the host...',
-  answer: 'Connected. Waiting for the host to answer...',
-};
-/** In a gauntlet they fly on the same side. */
-const otherIs = ({ mode }: MatchFlow): 'partner' | 'opponent' => (mode === 'gauntlet' ? 'partner' : 'opponent');
-const waiting = (game: MatchFlow): string => `Waiting for your ${otherIs(game)} to join...`;
-const SERVER_LOST = 'Lost touch with the matchmaking server, so nobody can join right now. Reconnecting...';
-/** Seconds of trying to reach the host before the dialog says it is still trying. */
-const SLOW_CONNECT_SECONDS = 6;
-/** What a guest or spectator being taken back into the room is told, before the step it is at. */
-const COMING_BACK = 'Lost the connection, so getting you back into the game.';
-const NOT_BACK = 'Could not get back into the game.';
-/**
- * A guest or spectator waits this long for a host who has to reload, with this long between two tries to join again. A try
- * has only so many seconds to connect: one that began as the old page closed gets no answer, and must not hold up the next.
- * After one that ran out of time they get as long as any join, for a connection that is slow to open.
- */
-const RELOAD_WAIT_SECONDS = 300, RELOAD_RETRY_MS = 2000, RELOAD_TRY_SECONDS = 8;
-const NOT_RELOADED = 'Could not get back into the host\'s room. Ask them for a new code.';
-/** ...and a guest who can decide meanwhile to play on alone. */
-const TRYING = 'Trying to get back to them...';
 /** What the ship of a player who is gone is called while the computer flies it. */
 const WINGMAN = 'Computer wingman';
-const NO_CODE = 'Type the room code your friend sees.';
 /** The first protocol version whose host opens its room again when it reloads. */
 const REOPENS_SINCE = 44;
-
-/** A join that is tried again until it works (or `until`, by performance.now()): in which room, how often (ms), and what the dialog says meanwhile. */
-interface Return {
-  code: string; until: number; every: number; why: string;
-  /** Whether we wait for a host who reloads, rather than go back to a match we were lost from. */
-  reload: boolean;
-  /** Their page has closed, for good for all we know. */
-  closed?: boolean;
-  /** The most seconds each step of a try may take. */
-  trySeconds: number;
-}
-/** How long Esc does nothing after the online dialog comes up in the middle of something else (Game.dialogGrace). */
-export const DIALOG_GRACE_SECONDS = 1;
-/** The wait before the next try to get back into a match. */
-const RETRY_MS = 2000;
-/** Failures that trying again a moment later won't mend. */
-const FINAL_KINDS = ['version', 'load', 'browser-incompatible'];
-
-/** The room code of the invite link this page was opened with (?join=CODE), if it still counts. */
-export function invitedTo(): string | null {
-  return new URLSearchParams(location.search).get('join');
-}
-
-/**
- * The room the invite link led to is gone, or the player turned away from it: take the code out of the address, so
- * that a reload, a restored tab or a bookmark opens the menu and doesn't try a dead room. (While the room may still
- * be there the code stays: after a network failure, or a lost connection to the host, a reload tries again.)
- */
-export function forgetInvite(): void {
-  if (invitedTo() === null) return;
-  const url = new URL(location.href);
-  url.searchParams.delete('join');
-  history.replaceState(history.state, '', url.href);
-}
-
-/** We play in this room: a reload leads back to it, also if its code was typed. */
-function rememberInvite(code: string): void {
-  if (normalizeCode(invitedTo()) === code) return;
-  const url = new URL(location.href);
-  url.searchParams.set('join', code);
-  history.replaceState(history.state, '', url.href);
-}
-
-/** Tell Sentry of an online failure of this kind: in its logs if players can mend it, or else as an error. */
-function reportOnline(err: Error, kind: string, where: Record<string, string>): void {
-  const report = playersCanMend(kind, where.stage) ? reportPlayerProblem : reportError;
-  report(err, { where: 'online', ...where, kind });
-}
-
-/** Tell the reports how hosting or joining failed (never the room code): Sentry (reportOnline), and a count in GoatCounter. */
-export function reportJoinFailure(role: 'host' | 'join' | 'watch', e: JoinError): void {
-  reportOnline(e, e.kind, { role, stage: e.stage });
-  countEvent(`online/failed/${role}/${e.stage}/${e.kind}`);
-}
 
 /** PeerJS reported an error on a connection in use. */
 class LinkError extends Error {
   constructor(kind: string, to: string) {
     super(`PeerJS error on the connection to the ${to}: ${kind}`);
     this.name = 'LinkError';
-  }
-}
-
-/** The host / join dialog: a room code to share, or one to type. */
-export class OnlineLobby {
-  game: MatchFlow;
-  code: string | null = null;
-  /** Host: out of touch with the matchmaking server, which our room code lives on, so nobody can join. */
-  serverLost = false;
-  /** The invite link for `code`. */
-  link = '';
-  joinCode = '';
-  /** The last code that came from an invite link, followed or pasted. */
-  linked = '';
-  status = '';
-  error = false;
-  /** The connection being made, until it connects or fails. */
-  pending: NetLink | null = null;
-  /** Whether `pending` is hosting or joining. */
-  role: 'host' | 'join' = 'join';
-  /** The step `pending` is on. */
-  stage: JoinStage | null = null;
-  slowTimer?: ReturnType<typeof setTimeout>;
-  /** Trying to get back into a room. Null for any other join. */
-  back: Return | null = null;
-  /** Host: this page has to be reloaded, which then opens this room again (Game.pageClosing). */
-  roomToReopen: RoomToReopen | null = null;
-  /** Host: the room from before a reload, until it is open again. If that fails, hosting tries for it once more. */
-  again: RoomToReopen | null = null;
-  retryTimer?: ReturnType<typeof setTimeout>;
-  /** The room that we last left while we only watched, without a seat (OnlineSession.close): whoever comes back to that by themselves doesn't ask for one. */
-  watched = '';
-
-  constructor(game: MatchFlow) { this.game = game; }
-
-  /** Host: our room that nobody has joined yet. */
-  get openRoom(): RoomToReopen | null { return this.pending && this.role === 'host' && this.code ? { code: this.code } : null; }
-
-  /** Show the dialog afresh (optionally joining a code straight away). */
-  open(code?: string): void {
-    this.show(code);
-    if (code) this.join(code);
-  }
-
-  /** The dialog afresh, with this code in its box, or asking for a reload that opens `roomToReopen` again. */
-  show(code = '', roomToReopen: RoomToReopen | null = null): void {
-    this.reset(code, roomToReopen);
-    this.game.setOverlay('online');
-  }
-
-  private reset(code: string, roomToReopen: RoomToReopen | null = null): void {
-    Object.assign(this, { code: null, link: '', joinCode: code, linked: normalizeCode(code), status: '', error: false, roomToReopen, again: null });
-  }
-
-  /**
-   * What was typed or pasted in the code box. Of an invite link only its code stays. The rest is left as it is until
-   * Join: rewriting it as it is typed moves the cursor, and doubles the letters of a keyboard that composes words.
-   */
-  setJoinCode(text: string): void {
-    const code = linkCode(text);
-    if (code) this.linked = code;
-    this.joinCode = code ?? text;
-    this.game.render();
-  }
-
-  /**
-   * Join the code in the box, by its letters and digits. One of the wrong length is not looked up, unless an invite
-   * link gave it: its host's codes may be another length than ours. While we wait for a reload, theirs or our own,
-   * only the code of another room ends that.
-   */
-  submit(): void {
-    const code = this.joinCode = normalizeCode(this.joinCode), want = this.game.config.net.roomCodeLength;
-    const { back } = this, waits = !!back?.reload, keeps = waits || !!(this.roomToReopen ?? this.again);
-    const wrong = (why: string) => this.setStatus(waits ? `${why} ${back.why}` : why, true);
-    if (waits && code === normalizeCode(back.code)) { this.setStatus(back.why); void this.join(code, back); return; }
-    if (!code && keeps) { wrong(NO_CODE); return; }
-    if (!code || code.length === want || code === this.linked) { this.game.render(); void this.join(code); return; }
-    if (!keeps) this.cancel(false); // whatever was still connecting would write over this
-    wrong(`A room code has ${want} letters and digits.`);
-  }
-
-  setStatus(text: string, isError = false): void {
-    Object.assign(this, { status: text, error: isError });
-    this.game.render();
-  }
-
-  /** Open a room: a new one, or the one from before a reload `again`, for whoever waits for it (waitForHost). */
-  async host(again: RoomToReopen | null = this.again): Promise<void> {
-    forgetInvite();
-    const link = this.newLink('host');
-    this.again = again;
-    this.game.render();
-    try {
-      const code = await link.host(() => {
-        const { online } = this.game;
-        if (online?.link === link && online.absence) online.guestBack();
-        else if (this.pending === link) this.connected(link, 0, code); // (not if the host closed the room as they came in)
-      }, again ?? undefined);
-      if (this.pending !== link) return;
-      this.again = null;
-      this.showCode(code);
-      if (again && code === again.code && this.game.reopenOnline(link, again)) {
-        Object.assign(this, { pending: null, stage: null });
-        countEvent('online/reopened/match');
-        return;
-      }
-      this.setStatus(!again || (code === again.code && !again.token) ? waiting(this.game) : code === again.code ? `Your room is open again, with the same code. Waiting for your ${otherIs(this.game)} to come back...`
-        : 'Your old room code could not be had again, so send your friend this one.', !!again && code !== again.code);
-      countEvent(again ? 'online/reopened' : 'online/hosting');
-    } catch (err) {
-      this.failed(link, err);
-    }
-  }
-
-  /** The room code to share, and its invite link. */
-  showCode(code: string): void {
-    const url = new URL(location.href);
-    url.search = `?join=${code}`;
-    url.hash = '';
-    Object.assign(this, { code, link: url.href });
-  }
-
-  /** Host, with the last fight still on screen: whether someone else can come. */
-  get roomNote(): string { return this.serverLost ? SERVER_LOST : 'Your room is still open.'; }
-
-  /** Host: the other player is gone (`reason` says how) but the room is still open: the dialog, once it comes up, waits for the next with the same code. */
-  reopen(link: NetLink, code: string, reason: string, broker: BrokerState): void {
-    Object.assign(this, { pending: link, role: 'host', stage: null, serverLost: broker === 'lost' });
-    this.showCode(code);
-    if (broker === 'lost') this.setStatus(`${reason} ${SERVER_LOST}`, true);
-    else this.setStatus(`${reason} Your room is still open: waiting for someone to join with the same code...`);
-  }
-
-  /** We play in this room, and asked for our seat with this token: a reloaded page gets it back. */
-  seated(code: string, token: string): void {
-    rememberSeat(code, token);
-    rememberInvite(code);
-  }
-
-  /** Guest: we were lost from a match in this room. Try to get back into it, for as long as the host keeps our seat. */
-  comeBack(code: string, seconds = this.game.config.net.rejoinSeconds): void {
-    this.game.dialogGrace = DIALOG_GRACE_SECONDS; // it comes up unasked, so an Esc now is meant for the fight
-    this.show(code);
-    this.tryToReturn(code, seconds);
-  }
-
-  /** ...without the dialog, for one who still looks at the fight or its result, and may play on alone meanwhile (returnNote says how it goes). `closed`: the host's page has closed. */
-  comeBackBehind(code: string, { closed = false, seconds = RELOAD_WAIT_SECONDS } = {}): void {
-    this.reset(code);
-    if (closed) this.waitFor(code, TRYING, seconds, true);
-    else this.tryToReturn(code, seconds);
-    this.game.render();
-  }
-
-  private tryToReturn(code: string, seconds: number): void {
-    void this.join(code, { code, until: performance.now() + seconds * 1000, every: RETRY_MS, why: COMING_BACK, reload: false, trySeconds: Infinity });
-  }
-
-  /** How that goes. */
-  get returnNote(): string { return this.back ? TRYING : this.status; }
-
-  /** Guest or spectator: the host has to reload (`reason`), which opens this room again. Join it once it is there. */
-  waitForHost(code: string, reason: string): void {
-    this.game.dialogGrace = DIALOG_GRACE_SECONDS;
-    this.show(code);
-    this.waitFor(code, `${reason} You will rejoin automatically.`, RELOAD_WAIT_SECONDS);
-  }
-
-  /** ...or their page has closed (`reason`), and may only be reloading. */
-  waitForReload(code: string, reason: string): void {
-    this.game.dialogGrace = DIALOG_GRACE_SECONDS;
-    this.show(code);
-    this.waitFor(code, `${reason} If that was a reload, you will rejoin automatically.`, this.game.config.net.rejoinSeconds, true);
-  }
-
-  private waitFor(code: string, why: string, seconds: number, closed = false): void {
-    this.back = { code, until: performance.now() + seconds * 1000, every: RELOAD_RETRY_MS, why, reload: true, closed, trySeconds: RELOAD_TRY_SECONDS };
-    this.setStatus(why);
-    this.retry(this.back); // (not at once: their page may still be saying goodbye)
-  }
-
-  /** Host: this page has to be reloaded (`why`), which opens the room again. */
-  askReload(room: RoomToReopen, why: string): void {
-    this.game.dialogGrace = DIALOG_GRACE_SECONDS;
-    this.show('', room);
-    this.setStatus(why, true);
-    this.game.notify('Reload to play');
-  }
-
-  /** Try this join again in a moment. */
-  retry(back: Return): void {
-    this.retryTimer = setTimeout(() => void this.join(back.code, back), back.every);
-  }
-
-  async join(raw: string, back: OnlineLobby['back'] = null): Promise<void> {
-    if (normalizeCode(raw) !== normalizeCode(invitedTo())) forgetInvite(); // another room than the link's
-    const link = this.newLink('join');
-    this.back = back;
-    if (back) link.net = { ...link.net, connectTimeoutSeconds: Math.min(link.net.connectTimeoutSeconds, back.trySeconds) };
-    try {
-      const { code, role } = await link.join(raw, seatToken(normalizeCode(raw)), !!back && normalizeCode(raw) === this.watched);
-      if (this.pending !== link) return;
-      if (role === 'play') this.seated(code, link.token);
-      else rememberInvite(code);
-      this.connected(link, role === 'watch' ? SPECTATOR : 1, code);
-    } catch (err) {
-      this.failed(link, err);
-    }
-  }
-
-  /**
-   * Drop a connection still being made. `gaveUp`: the player closed the dialog or left while a join
-   * was still trying, which is a join that didn't work: count it (not as an error, they chose to).
-   */
-  cancel(gaveUp = true): void {
-    clearTimeout(this.retryTimer);
-    const waited = this.back?.reload;
-    this.back = this.roomToReopen = this.again = null;
-    const link = this.pending;
-    if (!link) return;
-    if (gaveUp && !waited && this.role === 'join' && this.stage) countEvent(`online/gave-up/join/${this.stage}`);
-    this.pending = null;
-    this.stage = null;
-    clearTimeout(this.slowTimer);
-    // (A room with a session, waiting for its next guest, is closed by that: it says goodbye to the spectators first.)
-    if (this.game.online?.link !== link) link.close();
-  }
-
-  newLink(role: 'host' | 'join'): NetLink {
-    this.cancel(false); // trying again is not giving up
-    const link = new NetLink(this.game.config.net);
-    Object.assign(this, { pending: link, role, stage: null });
-    link.onStage = (stage) => this.stageBegun(link, stage);
-    link.onBroker = (state) => this.brokerChanged(link, state);
-    link.onKnockFailed = (err) => this.knockFailed(link, err);
-    return link;
-  }
-
-  /** A step of hosting or joining began: say so, and if reaching the host drags on, that it is still trying. */
-  stageBegun(link: NetLink, stage: JoinStage): void {
-    if (this.pending !== link) return;
-    this.stage = stage;
-    clearTimeout(this.slowTimer);
-    if (this.back?.reload) return; // it says what we wait for all along
-    this.setStatus(`${this.back ? `${this.back.why} ` : ''}${STAGE_TEXT[stage] ?? ''}`);
-    if (stage !== 'connect') return;
-    this.slowTimer = setTimeout(() => {
-      if (this.pending !== link || this.stage !== 'connect') return;
-      this.setStatus(`Still trying to reach the host. Some networks block direct connections; this gives up after ${this.game.config.net.connectTimeoutSeconds} seconds.`);
-    }, SLOW_CONNECT_SECONDS * 1000);
-  }
-
-  /** Host, waiting for the other player: our link to the matchmaking server (which our room code lives on) changed. */
-  brokerChanged(link: NetLink, state: BrokerState): void {
-    // (In a duel nobody needs the code until the guest has left. A melee has room for more, and goes on without it: the menu says so too.)
-    const { online } = this.game;
-    if (state === 'gone' && online?.link === link) {
-      if (online.melee) this.game.toast('Your room code has stopped working, so nobody else can join.');
-      else online.codeDied();
-    } else if (state === 'back' && online?.link === link) online.codeBack();
-    if (this.pending !== link || this.code === null) return;
-    this.serverLost = state === 'lost';
-    if (state === 'lost') this.setStatus(SERVER_LOST, true);
-    else if (state === 'back') this.setStatus(waiting(this.game));
-    else this.failed(link, new JoinError('server', 'lost', 'Lost touch with the matchmaking server, so your room code stopped working. Check your internet connection, then host again.'));
-  }
-
-  /**
-   * Host: someone tried to take the seat, but their connection never opened. We keep waiting. Only
-   * counted, not reported as an error: from here a network that blocks it looks the same as a
-   * joiner who gave up (their own report says which).
-   */
-  knockFailed(link: NetLink, err: JoinError): void {
-    if (this.pending !== link) return;
-    countEvent(`online/knock-failed/${err.kind}`);
-    this.setStatus('Someone tried to join, but their connection never opened: they may have given up, or their network blocks direct connections '
-      + '(another network, such as a phone hotspot, can help). Still waiting for your ' + otherIs(this.game) + '...', true);
-  }
-
-  connected(link: NetLink, me: number, code: string): void {
-    clearTimeout(this.slowTimer);
-    Object.assign(this, { pending: null, stage: null });
-    countEvent(`online/connected/${me === 0 ? 'host' : me === SPECTATOR ? 'watch' : 'join'}`);
-    this.game.connectOnline(link, me, code);
-  }
-
-  failed(link: NetLink, err: unknown): void {
-    if (this.pending !== link) return;
-    console.error(err);
-    const e = joinError(this.stage ?? 'library', err);
-    clearTimeout(this.slowTimer);
-    const { back } = this, final = FINAL_KINDS.includes(e.kind);
-    Object.assign(this, { pending: null, stage: null, code: null, link: '' });
-    if (back && !final && performance.now() + back.every < back.until) {
-      link.close();
-      if (e.kind === 'timeout') back.trySeconds = Infinity;
-      if (!back.reload) this.setStatus(`${back.why} Could not reach the host yet, trying again...`);
-      this.retry(back);
-      return;
-    }
-    this.back = null;
-    if (this.game.online?.link !== link) link.close();
-    // It was waiting for its next guest: tell the spectators, then close it.
-    else if (this.game.parted) this.game.roomLost('Your room code has stopped working.');
-    else this.game.leaveOnline({ quiet: true });
-    if (e.kind === 'peer-unavailable') forgetInvite(); // the only failure that says the room is gone
-    if (back?.reload && !final) {
-      countEvent(back.closed ? 'online/host-closed' : 'online/not-reloaded');
-      this.setStatus(NOT_RELOADED, true);
-      return;
-    }
-    if (back && !final) {
-      countEvent('online/not-back/join'); // no fault of the join: the host is gone, or out of reach
-      this.setStatus(e.kind === 'peer-unavailable' ? `${NOT_BACK} The host's game is gone.` : `${NOT_BACK} ${e.message}`, true);
-      return;
-    }
-    if (e.kind !== 'empty-code') reportJoinFailure(this.role, e);
-    this.setStatus(e.message, true);
   }
 }
 
@@ -1774,7 +1369,7 @@ export class OnlineSession {
         if (this.watching || msg.round !== this.matches) break;
         if (!this.hostMovedOn()) break;
         const pick = g.picks[them];
-        const { ship } = this.checkPick(msg, pick);
+        const { ship } = checkPick(g, msg, pick);
         // If their pick changed after I readied, I haven't seen what I'd be playing against: unready.
         const changed = ship !== pick.ship;
         // A "ready" from before the guest had our latest tweaks (the host knows: guestConfig), or given at
@@ -1794,7 +1389,7 @@ export class OnlineSession {
       case 'start': {
         // The host starts a match only once we are ready for one, never while we play.
         if (this.me !== 1 || !this.betweenMatches) { this.outOfTurn(msg); break; }
-        const start = this.checkStart(msg);
+        const start = checkStart(g, msg);
         if (!start) break;
         // Under the host's config only: if its latest tweaks are still loading here, start once they are.
         if (msg.config === this.configHash) this.beginMatch(start);
@@ -2005,7 +1600,7 @@ export class OnlineSession {
     g.setArena(msg.arena, { fromNet: true });
     msg.picks.forEach((sent: unknown, i) => {
       const v = (sent ?? {}) as SentPick & { ready?: unknown };
-      const pick = g.picks[i], { ship } = this.checkPick(v, pick);
+      const pick = g.picks[i], { ship } = checkPick(g, v, pick);
       Object.assign(pick, { ship, ready: v.ready === true });
     });
     g.render();
@@ -2047,7 +1642,7 @@ export class OnlineSession {
     if (!Array.isArray(picks) || !picks.length || picks.length > MELEE_SEATS || !isInt(you) || !isInt(round) || you === 0 || you < SPECTATOR || you >= picks.length) return;
     const mission = msg.mission === undefined ? null : checkMission(g.config.missions, msg.mission);
     if (msg.mission !== undefined && !mission) return;
-    const fleets = msg.fleets === undefined ? null : this.checkFleets(msg.fleets, mission ? 1 : 2), sides = fleets && checkSides(picks.map((p: SentView | null) => p?.side), fleets.map((f) => f.team));
+    const fleets = msg.fleets === undefined ? null : checkFleetView(g, msg.fleets, mission ? 1 : 2), sides = fleets && checkSides(picks.map((p: SentView | null) => p?.side), fleets.map((f) => f.team));
     if ((mission || msg.fleets !== undefined) && !sides) return;
     const goal = msg.goal === undefined ? LAST_TEAM : checkGoal(msg.goal);
     if (!goal) return;
@@ -2071,7 +1666,7 @@ export class OnlineSession {
     let changed = false;
     g.crowd = picks.map((sent: unknown, i) => {
       const v = (sent ?? {}) as SentView, old = g.crowd[i] ?? g.newcomer(true);
-      const { ship, budget, team } = this.checkPick(v, old);
+      const { ship, budget, team } = checkPick(g, v, old);
       if (i === you && mine) {
         mine.name = g.myName;
         mine.away = away;
@@ -2106,32 +1701,11 @@ export class OnlineSession {
     g.render();
   }
 
-  /** The ships of so many teams, as the host shows them, or null if they make no sense here. */
-  private checkFleets(sent: unknown, teams: number): SideFleet[] | null {
-    if (!Array.isArray(sent) || sent.length !== teams) return null;
-    const fleets = sent.map((f: { [K in keyof FleetView]?: unknown } | null): SideFleet | null => {
-      const team = checkTeam(f?.team, (id) => !!this.game.shipById(id)), { budget, kept } = f ?? {};
-      if (!team || !isNum(budget) || !Array.isArray(kept) || !kept.every((k) => isInt(k) && k in team)) return null;
-      return { team, budget: Math.round(budget), extra: 0, keep: { of: String(team), places: kept } };
-    });
-    return fleets.every((f) => f !== null) ? fleets : null;
-  }
-
-  /** A pick as another browser sent it, as far as it makes sense here: a ship or budget that doesn't is left as in `pick`, and such a team is null. */
-  checkPick(sent: SentPick, pick: PlayerPick): { ship: string; budget: number; team: string[] | null } {
-    const g = this.game, isShip = (id: string) => !!g.shipById(id);
-    return {
-      ship: typeof sent.ship === 'string' && (sent.ship === RANDOM_SHIP || isShip(sent.ship)) ? sent.ship : pick.ship,
-      budget: isNum(sent.budget) ? g.withinBudgets(Math.round(sent.budget)) : pick.budget,
-      team: checkTeam(sent.team, isShip),
-    };
-  }
-
   /** Spectator, or a guest who was lost and is back, or a host whose page reloaded (restore): a match is running. Build it the way the players did, then go on from where the host is. */
   watchMatch(msg: Extract<Received, { type: 'match' }>): void {
     const g = this.game;
     const sent = msg.start as Extract<Received, { type: 'start' }> | null;
-    const start = sent && typeof sent === 'object' ? this.checkStart(sent) : null;
+    const start = sent && typeof sent === 'object' ? checkStart(g, sent) : null;
     const { n, s, round, you } = msg, melee = start?.mode === 'melee', back = !this.watching && !melee;
     const ours = this.me === 0; // (nobody tells the host of its seat)
     if (melee && (!isInt(round) || (!ours && (!isInt(you) || you === 0 || you < SPECTATOR || you >= start.ships.length)))) return;
@@ -2352,45 +1926,6 @@ export class OnlineSession {
     if (this.melee) { this.playable(() => this.beginMatch(start)); return; }
     this.link.send({ type: 'start', ...start, config: this.configHash });
     this.playable(() => this.beginMatch(start));
-  }
-
-  /** Guest: the host's start message, checked; null to ignore it. */
-  checkStart(msg: Extract<Received, { type: 'start' }>): StartInfo | null {
-    const isShip = (id: string) => !!this.game.shipById(id);
-    const melee = msg.mode === 'melee', most = melee ? MELEE_SEATS : 2;
-    const ships = checkTeam(msg.ships, isShip, most);
-    const mission = melee && msg.mission !== undefined ? checkMission(this.game.config.missions, msg.mission) : null;
-    if (melee && msg.mission !== undefined && !mission) return null;
-    const goal = melee && msg.goal !== undefined ? checkGoal(msg.goal) : undefined;
-    if (goal === null) return null;
-    if (!ships || ships.length < (mission ? 1 : 2)) return null;
-    const { seed, delayTicks, hashEvery, countdown } = msg, arena = checkArena(msg.arena);
-    if (!arena) return null;
-    const tune = checkTuning(msg.tune);
-    if (!tune) return null;
-    if (!isInt(seed) || seed < 0 || seed > 0xffffffff) return null;
-    if (!isInt(delayTicks) || delayTicks < 1 || delayTicks > MAX_DELAY_TICKS) return null;
-    if (!isInt(hashEvery) || hashEvery < 1 || !isInt(countdown) || countdown < 0) return null;
-    let teams: string[][] | null = null;
-    if (melee) {
-      const count = mission ? 1 : msg.sides === undefined ? ships.length : 2;
-      if (!Array.isArray(msg.teams) || msg.teams.length !== count) return null;
-      teams = msg.teams.map((t: unknown) => checkTeam(t, isShip)).filter((t): t is string[] => !!t);
-      if (teams.length !== count) return null;
-    }
-    if (melee) {
-      if (!Array.isArray(msg.pilots) || msg.pilots.length !== ships.length) return null;
-      const pilots = msg.pilots.map((p: { [K in keyof PilotInfo]?: unknown } | null): PilotInfo => ({ name: cleanName(p?.name), human: p?.human !== false, skill: isSkill(p?.skill) ? p.skill : 'normal' }));
-      const allOurs = mission && ships.map(() => OURS);
-      const sides = allOurs ? checkSides(allOurs, teams!) : msg.sides === undefined ? undefined : checkSides(msg.sides, teams!);
-      if (sides === null || (sides && sides.length !== ships.length)) return null;
-      return { seed, mode: 'melee', ships: sides ? starters(teams!, sides) : teams!.map((t) => t[0]), teams, arena, delayTicks, tune, hashEvery, countdown, pilots, ...(mission ? { mission } : sides && { sides, ...(goal && { goal }) }) };
-    }
-    if (msg.mode === 'gauntlet') {
-      const { at } = msg;
-      return isInt(at) && at > 0 ? { seed, mode: 'gauntlet', ships, teams, arena, delayTicks, tune, hashEvery, countdown, at } : null;
-    }
-    return { seed, mode: 'duel', ships, teams, arena, delayTicks, tune, hashEvery, countdown };
   }
 
   /** Start a match on this screen; `results` are fights of it already over (a spectator arriving in the middle of a gauntlet), `ended` says that this one has been too, `back` that we go on with one we were lost from, `tally` is the running score before it, if not our own count, and `run` is a gauntlet that has come as far as `results` (and this.taken). */
@@ -2719,18 +2254,6 @@ export class OnlineSession {
   }
 }
 
-/** The most that each ship in this run's next fight can have left of its crew, whichever of its side's it is by then. */
-function limitsOf({ start: { seats, teamFleets } }: CoopRun): { crewMax: number }[] {
-  return seats.map(({ ship, side }) => {
-    const flown = side && teamFleets ? teamFleets[side] : [ship];
-    return { crewMax: Math.max(...flown.map((s) => s.crewMax ?? s.crew)) };
-  });
-}
-
-/** Has both players of this run settle on what another browser named, if there is such to pick. */
-const takesOffers = (run: CoopRun, picks: unknown): boolean =>
-  Array.isArray(picks) && picks.length === 2 && picks.every(isInt) && picks.every((index, i) => index >= 0 && index < run.choices(i)) && picks.every((index, i) => run.settle(i, index));
-
 /** Whom a match is between, for its running score (GameMode.contenders), as far as every screen knows: in a melee the host tells them more surely apart. A mission has none. */
 function contendersOf({ mode, ships, sides, mission }: StartInfo): string[] {
   if (mode !== 'melee') return playerIds(ships.map(() => ({ human: true })));
@@ -2743,25 +2266,4 @@ const matchMode = ({ mode }: Pick<MatchFlow, 'mode'>): MatchMode => (isOnlineMod
 /** Fingerprint of the config both sides must share. */
 function configHash(config: Pick<Config, 'teams' | 'campaign' | 'missions'> & Parameters<typeof rulesHash>[0]): string {
   return hashText(JSON.stringify([rulesHash(config), config.teams, missionRules(config), goalRules(config.missions)]));
-}
-
-/** The highest number the guest takes for an input delay setting. */
-const MAX_TUNING = 60_000;
-
-/** Host: the input delay settings a start carries to the guest (StartInfo.tune), within what checkTuning takes. */
-function pickTuning({ adaptiveDelay, minInputDelayMs, maxInputDelayMs, delayMarginMs, delayWindowSeconds }: NetConfig): DelayTuning {
-  const within = (v: number) => clamp(v, 0, MAX_TUNING);
-  return {
-    adaptiveDelay, minInputDelayMs: within(minInputDelayMs), maxInputDelayMs: within(maxInputDelayMs),
-    delayMarginMs: within(delayMarginMs), delayWindowSeconds: within(delayWindowSeconds),
-  };
-}
-
-/** Guest: the host's input delay settings, checked; null if they are not sensible numbers. */
-function checkTuning(t: unknown): DelayTuning | null {
-  if (!t || typeof t !== 'object') return null;
-  const { adaptiveDelay, minInputDelayMs, maxInputDelayMs, delayMarginMs, delayWindowSeconds } = t as Record<string, unknown>;
-  const ms = [minInputDelayMs, maxInputDelayMs, delayMarginMs, delayWindowSeconds];
-  if (typeof adaptiveDelay !== 'boolean' || !ms.every((v) => isNum(v) && v >= 0 && v <= MAX_TUNING)) return null;
-  return { adaptiveDelay, minInputDelayMs, maxInputDelayMs, delayMarginMs, delayWindowSeconds } as DelayTuning;
 }

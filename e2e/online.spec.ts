@@ -1,7 +1,7 @@
 // Online play in real browsers: one happy path through its screens, and what only a browser has: layout, sound,
 // touch, drawing, and the config editor's page. What the screens say, the keys, pausing and leaving are tested
 // much faster in test/online-screens.test.ts, the host's tweaks in test/online-tweaks.test.ts, and the rules behind
-// it all in test/online-session.test.ts: put a test here only if it needs the page.
+// it all in test/online.test.ts: put a test here only if it needs the page.
 // The two browsers talk through a relay in the test instead of WebRTC, so no broker is needed.
 import { test, expect, hold, openGame, noPixels, editorText, setEditorText } from './fixtures.ts';
 import type { Browser, Page } from '@playwright/test';
@@ -71,7 +71,7 @@ async function spectate(host: Player, spectator: Player) {
   await fakeLink(host.page, spec, sendsBy);
   await fakeLink(spectator.page, '__link', '__relay');
   expect(await host.page.evaluate((spec) => window.__link.onSpectator!((window as unknown as Record<string, FakeLink>)[spec]), spec)).toBe(true);
-  await spectator.page.evaluate(() => window.kirbyMelee.connectOnline(window.__link as unknown as NetLink, -1, 'TEST')); // (SPECTATOR in src/net.ts)
+  await spectator.page.evaluate(() => window.kirbyMelee.connectOnline(window.__link as unknown as NetLink, -1, 'TEST')); // (SPECTATOR in src/protocol.ts)
 }
 
 /**

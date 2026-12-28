@@ -586,7 +586,7 @@ The comment at the top of each file in `src/` says what it is for.
 
 | Folder | Holds |
 |---|---|
-| `src/` | The game. The files at the top level are the World (`sim.ts`), the computer pilot (`ai.ts`), the page's start (`boot.ts`), the rules of the menu and of matches (`match-flow.ts`), the game and its loop (`main.ts`), menus and HUD (`ui.tsx`, with each mode's own screens in the other `*-ui.tsx`), drawing (`render.ts`), sound (`audio.ts`, `synth.ts`) and online play (`online.ts`, `net.ts`), with what they build on |
+| `src/` | The game. The files at the top level are the World (`sim.ts`), the computer pilot (`ai.ts`), the page's start (`boot.ts`), the rules of the menu and of matches (`match-flow.ts`), the game and its loop (`main.ts`), menus and HUD (`ui.tsx`, with each mode's own screens in the other `*-ui.tsx`), drawing (`render.ts`), sound (`audio.ts`, `synth.ts`) and online play (`online.ts`, `net.ts`, `lockstep.ts`), with what they build on |
 | `src/ai/` | When the computer pilot uses each ability, one file per type, and what it sees coming |
 | `src/sim/` | What happens in a step of the simulation, one file per topic. No DOM: the simulation runs in Node too |
 | `src/modes/` | One file per way to play: how it starts, what comes after a fight, who won, and its own keys. |

@@ -1,13 +1,14 @@
 // Online play as one of the players sees it: what the screens and the tab say, the keys, pausing and leaving.
 // The real Game (test/bare-game.ts) sits at one end, and a FakeGame, which has no screens, at the other. The rules
-// behind it all, on every side at once, are in test/online-session.test.ts; the host's config editor is in
+// behind it all, on every side at once, are in test/online.test.ts; the host's config editor is in
 // test/online-tweaks.test.ts; what needs a browser (layout, sound, touch, drawing) is in e2e/online.spec.ts.
 import { test, mock } from 'node:test';
 import assert from 'node:assert/strict';
 import { words, openGame, type BareGame } from './bare-game.ts';
 import { browser, meet, Room, wait, type RoomLink } from './room.ts';
 import { readJson } from './helpers.ts';
-import { SPECTATOR, type Channel, type NetLink } from '../src/net.ts';
+import type { Channel, NetLink } from '../src/net.ts';
+import { SPECTATOR } from '../src/protocol.ts';
 import { radians, turned } from '../src/angles.ts';
 import { saveWorld } from '../src/netstate.ts';
 import { World } from '../src/sim.ts';

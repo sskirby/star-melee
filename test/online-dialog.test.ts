@@ -11,8 +11,8 @@ import { openGame, type BareGame } from './bare-game.ts';
 import { connection, wait, type RoomLink } from './room.ts';
 import { FakeConn, FakePeer } from './fakes/peerjs.ts';
 import { takeRoomToReopen, type RoomToReopen } from '../src/choices.ts';
-import { GOODBYE_MS, NO_GAME, NetLink, SPECTATOR } from '../src/net.ts';
-import { PROTOCOL_VERSION, type NetMessage, type StartInfo } from '../src/protocol.ts';
+import { GOODBYE_MS, NO_GAME, NetLink } from '../src/net.ts';
+import { PROTOCOL_VERSION, type NetMessage, type StartInfo, SPECTATOR } from '../src/protocol.ts';
 import type { Game } from '../src/main.ts';
 
 NetLink.prototype.load = async function (this: NetLink) { this.onStage('library'); return FakePeer as unknown as typeof PeerType; };

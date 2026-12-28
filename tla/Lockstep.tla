@@ -1,6 +1,6 @@
 ------------------------------ MODULE Lockstep ------------------------------
 (***************************************************************************)
-(* The online lockstep in src/net.ts (class Lockstep), with the host's     *)
+(* The online lockstep in src/lockstep.ts (class Lockstep), with the host's*)
 (* spectator feed from src/online.ts, as a TLA+ model for the TLC model    *)
 (* checker. Run it with `mise run tla`.                                    *)
 (*                                                                         *)
@@ -22,8 +22,8 @@
 (* Every frame, each sends again all that the other has not acknowledged,  *)
 (* so what was lost on the way comes in a later copy. The model takes that *)
 (* as given and leaves out the copies and acknowledgements                 *)
-(* (test/net.test.ts covers those): what one has reaches the other at any  *)
-(* later moment, a tick at a time and in order (actions RecvKey, RecvTick  *)
+(* (test/lockstep.test.ts covers those): what one has reaches the other at *)
+(* any later moment, a tick at a time and in order (RecvKey, RecvTick     *)
 (* and HearFrom), alongside the other messages, which keep their own       *)
 (* order. That holds as long as both keep sending until acknowledged, also *)
 (* once the host's match is over (Game.frame), and each lockstep takes     *)
