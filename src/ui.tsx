@@ -162,7 +162,7 @@ export function App({ g }: GameProps) {
         {flying && <TouchControls key={touchP} g={g} p={touchP} />}
         {/* (Computers alone in a fight here: whoever watches has no other way out by touch.) */}
         {g.touchUi && g.state === 'playing' && !g.online && !flying && <PauseButton g={g} />}
-        {(ov ? ov === 'replay' : !g.onlinePaused) && <FrameRate className="fixed top-16 left-1/2 z-30 -translate-x-1/2 phone:top-4 phone:ml-20" /* (there beside the pause button) */ />}
+        {(ov ? ov === 'replay' : !g.onlinePaused) && <FrameRate className={cx('fixed left-1/2 z-30 -translate-x-1/2', g.touchUi && !ov ? 'bottom-26 phone:bottom-16' /* between the thumbs, as the top is full */ : 'top-16')} />}
       </div>
       {g.editor?.resetPlace && createPortal(<HoldButton g={g} action="resetTweaks" className="btn-reset">Reset all tweaks</HoldButton>, g.editor.resetPlace)}
       {/* (It lies over the editor too, and has to stop a finger there.) */}
@@ -547,7 +547,7 @@ function PauseMenu({ g }: GameProps) {
           {pauseNote(g) && <Sub>{pauseNote(g)}</Sub>}
           {g.fightRule && <Sub>{g.fightRule.name}: {g.fightRule.text}</Sub>}
         </div>
-        {g.netWaiting() && <NetWait g={g} row className={cx('bottom-0', g.spectating && !!whoIsAway(g) && 'xl:max-w-58' /* (a name may be long, and the ships' sheets are close there) */)} />}
+        {g.netWaiting() && <NetWait g={g} row className={cx('bottom-0', g.spectating && !!(whoIsAway(g) ?? whoIsLost(g)) && 'xl:max-w-58' /* (a name may be long, and the ships' sheets are close there) */)} />}
       </div>
       {!g.spectating && <Button id="btn-resume" big className="disabled:opacity-50" disabled={g.online?.theirAway || !!g.online?.awaited /* not until they are back */} selected={g.pauseChoice === 0} onFocus={() => choose(0)} onClick={() => g.togglePause()}>Resume <Shortcut g={g}>Esc</Shortcut></Button>}
       {/* (The full-screen button goes once pressed, and must not bring Quit under the finger.) */}

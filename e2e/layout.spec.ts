@@ -43,6 +43,7 @@ for (const device of ['computer', 'touch'] as const) test.describe(device === 't
     await noPixels(page);
     await page.addInitScript(() => { Object.defineProperty(document, 'fullscreenEnabled', { value: true }); }); // (its button is there then)
     await page.addInitScript(() => { Element.prototype.requestFullscreen = async () => {}; }); // (a page that goes full screen has a size of its own)
+    await page.addInitScript(() => localStorage.setItem('kirbyMelee.settings', JSON.stringify({ frameRate: true })));
     // (The same random ships every time.)
     await page.addInitScript(() => { let seed = 7; Math.random = () => (seed = (seed * 48271) % 2147483647) / 2147483647; });
     await openGame(page, options);
@@ -156,7 +157,6 @@ for (const device of ['computer', 'touch'] as const) test.describe(device === 't
   });
 
   test('a fight, paused and over', async ({ page }) => {
-    await page.addInitScript(() => localStorage.setItem('kirbyMelee.settings', JSON.stringify({ frameRate: true })));
     await open(page);
     await soundOn(page);
     for (const mode of ['duel', 'team', 'melee', 'pve', 'practice'] as const) {
@@ -386,6 +386,12 @@ for (const device of ['computer', 'touch'] as const) test.describe(device === 't
           await look(page, `${who}${mode} with a special rule, waiting`);
           await page.evaluate(() => { const g = window.kirbyMelee; g.fightRule = null; g.render(); });
           await page.evaluate(() => { const g = window.kirbyMelee; Object.assign(g.online!.lock!, { paused: true, pausedBy: 1 }); g.setOverlay('pause'); });
+          if (me) {
+            await page.evaluate(() => { const g = window.kirbyMelee; Object.assign(g.online!, { absent: true }); g.render(); });
+            await expect(page.locator('#net-wait')).toContainText('lost connection');
+            await look(page, `${who}${mode}, waiting in a pause, lost`, { sizes: PAUSE_SIZES[device] });
+            await page.evaluate(() => { Object.assign(window.kirbyMelee.online!, { absent: false }); });
+          }
           for (const away of [true, false]) {
             await page.evaluate((away) => window.kirbyMelee.online!.receive({ type: 'away', who: 1, away } as Received), away);
             await look(page, `${who}${mode}, waiting in a pause${away ? ', switched away' : ''}`, { sizes: PAUSE_SIZES[device] });
