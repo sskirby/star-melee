@@ -87,8 +87,7 @@ jobs:
       - name: Model-check the online protocol
         run: mise run tla ${{ matrix.models }}
 
-  # Six machines, each running its share of the tests one at a time: software GL uses every core,
-  # so tests that draw, side by side on one machine, slow each other until one runs out of time.
+  # Six machines, each running its share of the tests two at a time (tools/e2e-part.ts).
   ui:
     runs-on: ubuntu-latest # (on ARM the same tests took a third longer)
     timeout-minutes: 15

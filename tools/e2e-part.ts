@@ -7,7 +7,7 @@
 // The tests are dealt out by how long they take (tools/deal.ts). How long the slow ones take is in
 // e2e/slow-tests.json, and any test that isn't there counts as an ordinary one. A list that is out of date only makes the
 // parts less even: every test still runs. A test's time also depends on the machine, and on the test before it (what that
-// drew may still be on its way), so note them from three runs or so.
+// drew may still be on its way) and beside it, so note them from three runs or so.
 
 import { execFileSync, spawnSync } from 'node:child_process';
 import { mkdtempSync, readFileSync, writeFileSync } from 'node:fs';
@@ -22,10 +22,10 @@ export const total = (listing: string): number => Number(/^Total: (\d+) tests? i
 const SLOW_TESTS = new URL('../e2e/slow-tests.json', import.meta.url);
 /** A test that takes at least this long is noted as slow. */
 const SLOW_SECONDS = 2;
-/** How many tests a machine runs side by side. By itself one leaves half of its cores idle. */
+/** How many tests a machine runs side by side. One leaves half of its cores idle, but more would slow those that draw until they run out of time, as software GL uses every core. */
 const AT_ONCE = 2;
 /** What an ordinary test takes. */
-const ORDINARY_SECONDS = 0.7;
+const ORDINARY_SECONDS = 1;
 
 /** A test's name without its line number, which changes with every edit above it, or the folder, which CI's logs name and --list doesn't. */
 const named = (line: string): string => line.replace(/^\[\w+\] › (?:e2e\/)?([^ ]+\.spec\.ts):\d+:\d+/, '$1');
