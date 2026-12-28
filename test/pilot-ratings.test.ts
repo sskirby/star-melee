@@ -8,7 +8,7 @@ import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { ships } from './arena.ts';
 import { COMPUTERS, flyBout, MAX_SECONDS, pairsOf, PRACTICE_SHIPS, RATED_SHIPS, schedule, type Entrant, type Result } from '../pilots/bouts.ts';
-import { flyAll } from '../pilots/pool.ts';
+import { flyAll, ThinkingTime } from '../pilots/pool.ts';
 import { rate } from '../pilots/ratings.ts';
 import { loadRoster } from '../tools/fights.ts';
 import { makeRng } from '../src/util.ts';
@@ -153,6 +153,33 @@ for (const [what, code] of [
   const { results: flown, disqualified } = await flyAll([idle, { name: 'hangs', code }, easy], schedule(3, ['iron_swarm'], 1, 1), { threads: 2, patience: 1500 });
   assert.deepEqual(disqualified, [1]);
   assert.deepEqual(flown.map((r) => r.seats), [[0, 2], [2, 0]]);
+});
+
+/** After how many looks, 25 ms of patience apart, a pilot that is always at it is out, if its thread runs for `ran` ms between two of them. */
+const looksUntilOut = (ran: number) => {
+  const time = new ThinkingTime(1500, 0);
+  for (let n = 1; n <= 1000; n++) if (time.look(0, n * ran)) return n;
+  return Infinity;
+};
+
+test('a pilot is disqualified once its code has run for as long as it may', () => {
+  assert.equal(looksUntilOut(25), 60);
+});
+
+test('time that a pilot waits for a busy machine doesn\'t count against it', () => {
+  assert.equal(looksUntilOut(5), 300);
+  assert.equal(looksUntilOut(0), Infinity);
+});
+
+test('a look that comes late doesn\'t put all the time before it on the pilot that is at it', () => {
+  const time = new ThinkingTime(1500, 0);
+  assert.equal(time.look(0, 5000), false);
+});
+
+test('the time of one pilot doesn\'t count against the other', () => {
+  const time = new ThinkingTime(1500, 0), out = Array.from({ length: 118 }, (_, n) => time.look(n % 2, (n + 1) * 25));
+  assert.ok(!out.includes(true));
+  assert.equal(time.look(0, 119 * 25), true);
 });
 
 test('the fights that a pilot flew before it was disqualified don\'t count', async () => {
