@@ -33,6 +33,8 @@ export async function grade(pilots: readonly Entrant[], field: readonly Entrant[
   // (The two lists have arenas of their own.)
   const PRACTISED = 1000, all = [...bouts(HELD_BACK_PAIRS, 0), ...bouts(PRACTICE_PAIRS, PRACTISED)];
   const { results, disqualified } = await flyAll([...pilots, ...field], all, limits);
+  const slow = disqualified.find((n) => n >= pilots.length);
+  if (slow !== undefined) throw new Error(`${field[slow - pilots.length].name}, of the field, ran for far too long, so these grades can't be compared with others`);
   return pilots.map(({ name }, me) => {
     if (disqualified.includes(me)) return { name, heldBack: null, practised: null, against: {} };
     const mine = results.filter((r) => r.seats.includes(me)), heldBack = mine.filter((r) => r.arena < PRACTISED), practised = mine.filter((r) => r.arena >= PRACTISED);
@@ -53,7 +55,7 @@ if (import.meta.main) {
   };
   if (!files.length) fail('Which pilots?');
   const pilots = await Promise.all(files.map(async (f) => ({ name: path.basename(f, '.js'), code: await readFile(f, 'utf8') })));
-  const pairs = number('pairs'), seed = number('seed'), grades = await grade(pilots, await theField(), { ...(pairs ? { pairs } : {}), ...(seed ? { seed } : {}) });
+  const pairs = number('pairs'), seed = number('seed'), grades = await grade(pilots, await theField(), { ...(pairs ? { pairs } : {}), ...(seed ? { seed } : {}) }).catch((e: Error) => fail(e.message));
   for (const { name, heldBack, practised, against } of grades.sort((a, b) => (b.heldBack?.share ?? -1) - (a.heldBack?.share ?? -1))) {
     if (!heldBack || !practised) { console.log(`${name}: disqualified`); continue; }
     console.log(`${name}: ${inWords(heldBack)} in ships held back, ${inWords(practised)} in practice ships`);

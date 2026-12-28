@@ -60,6 +60,7 @@ const whole = (n: number) => String(Math.round(n)), tenth = (n: number) => Strin
 
 /** The fight from `from` to `to` as a table, seen from this seat. */
 export function timeline(roster: Roster, flight: Flight, seat: number, from = 0, to = MAX_SECONDS): string {
+  if (from >= flight.result.seconds || from >= to) return `There is nothing to show from ${from} s to ${to} s: the fight lasted ${tenth(flight.result.seconds)} s.`;
   const end = Math.min(to, flight.result.seconds), width = Math.max(1, Math.ceil((end - from) / MOST_ROWS));
   const rows: string[] = [], said = new Map<string, number>();
   let next = from, row: string | null = null;
@@ -79,7 +80,10 @@ export function timeline(roster: Roster, flight: Flight, seat: number, from = 0,
       next += width;
     }
     const ids = world.ships.map((s) => s.id), name = (id: number) => (id === ids[seat] ? 'you' : id === ids[1 - seat] ? 'enemy' : null);
-    for (const e of after()) {
+    const happened = after();
+    // (A held ability is no event.)
+    if (row !== null) for (const s of world.ships.slice(0, 2)) if (s.channel) said.set(`${name(s.id)} held ${s.channel === s.cfg.primary ? 'primary' : 'secondary'} (channel)`, 1);
+    for (const e of happened) {
       const words = row === null ? null : inWords(e, name);
       if (words) said.set(words, (said.get(words) ?? 0) + 1);
     }
@@ -99,7 +103,8 @@ export function moment(roster: Roster, flight: Flight, seat: number, time: numbe
   let step = 0, view: unknown = null, at = 0, pressed: string[] = [];
   replay(roster, flight, (world, inputs) => {
     if (step++ % STEPS_PER_DECISION) return false;
-    if (view && world.time > time + world.dt / 2) return true;
+    // (One whose ship is lost isn't asked any more.)
+    if (view && (world.time > time + world.dt / 2 || !world.ships[seat].alive)) return true;
     view = pilotView(world, seat);
     at = world.time;
     pressed = [keysOf(inputs[seat]), keysOf(inputs[1 - seat])];

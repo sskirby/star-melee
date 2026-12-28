@@ -2,19 +2,21 @@
 // and grading. The model is a stand-in here, so nothing is paid for.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
+import { spawnSync } from 'node:child_process';
 import { readFile, writeFile } from 'node:fs/promises';
 import path from 'node:path';
 import { loadRoster } from '../tools/fights.ts';
-import { flyAll } from '../pilots/pool.ts';
+import { flyAll, type Limits } from '../pilots/pool.ts';
 import { COMPUTERS } from '../pilots/bouts.ts';
-import { CONTESTANTS } from '../pilots/authors/contestants.ts';
+import { CONTESTANTS, costOf } from '../pilots/authors/contestants.ts';
 import { Failed, type Answer, type Call } from '../pilots/authors/models.ts';
-import { FIGHTS, startBench, Workbench, type Remote } from '../pilots/workshop/bench.ts';
+import { apart, startBench, Workbench, type Remote } from '../pilots/workshop/bench.ts';
 import { brief } from '../pilots/workshop/brief.ts';
 import { grade } from '../pilots/workshop/grade.ts';
 import { replay } from '../pilots/workshop/replay.ts';
 import { scoreOf } from '../pilots/workshop/score.ts';
 import { HELD_BACK_SHIPS, PRACTICE_SHIPS } from '../pilots/workshop/ships.ts';
+import { FIGHTS, MOST_ANSWERS } from '../pilots/workshop/terms.ts';
 import { build, loadTalk, spentBy, type Ask, type Talk } from '../pilots/workshop/talk.ts';
 import { wrongWith } from '../pilots/workshop/tools.ts';
 import { withFolder } from './authors.ts';
@@ -49,7 +51,7 @@ const BRIEFLY = { seconds: 2, threads: 1 };
 /** Uses tools one after the other, and gives what each answered. */
 let asked = 0;
 const use = (b: Workbench, ...calls: [string, unknown][]) => b.answer(calls.map(([tool, input]) => ({ id: `call-${asked++}`, tool, input })));
-const withBench = (what: (b: Workbench, folder: string) => Promise<void>, limits = BRIEFLY) => withFolder(async (folder) => what(await Workbench.open(folder, 'one', limits), folder));
+const withBench = (what: (b: Workbench, folder: string) => Promise<void>, limits: Limits = BRIEFLY) => withFolder(async (folder) => what(await Workbench.open(folder, 'one', limits), folder));
 
 test('a program that can\'t be loaded is said to be wrong, and can\'t be saved', () => withBench(async (b) => {
   const [written, saved] = await use(b, ['write_program', { code: 'function think( {' }], ['save_version', {}]);
@@ -110,6 +112,34 @@ test('a pilot can fight its author\'s older versions', () => withBench(async (b)
   assert.ok(flown.includes('| v1 | '), flown);
 }));
 
+test('an arena asked for by its number doesn\'t change which come next', () => withBench(async (b) => {
+  b.state.code = THRUSTS;
+  await use(b, ['fly', { against: ['easy'], fights: 2, first_arena: 995_999 }], ['fly', { against: ['easy'], fights: 2 }]);
+  assert.deepEqual(b.state.fights.map((f) => f.bout.arena), [995_999, 995_999, 0, 0]);
+}));
+
+test('in fights of the same ship both pilots fly it', () => withBench(async (b) => {
+  b.state.code = THRUSTS;
+  await use(b, ['fly', { against: ['easy'], fights: 2, ships: ['iron_swarm'], same_ship: true }]);
+  assert.deepEqual(b.state.fights.map(({ bout }) => [bout.ship, bout.otherShip]), [['iron_swarm', 'iron_swarm'], ['iron_swarm', 'iron_swarm']]);
+}));
+
+test('no more than 240 fights are flown at once', () => withBench(async (b) => {
+  b.state.code = THRUSTS;
+  const [flown] = await use(b, ['fly', { fights: 244 }]);
+  assert.ok(flown.includes('240 are the most at once'), flown);
+}));
+
+test('fights with a pilot that hangs don\'t count for anybody, and it is named', () => withBench(async (b) => {
+  b.state.code = 'function think() { return [].indexOf.call({ length: 2 ** 53 - 1 }, 1); }';
+  b.state.programs.hangs = b.state.code;
+  b.state.versions.push({ name: 'v1', hash: 'hangs', note: '' });
+  b.state.code = THRUSTS;
+  const [flown] = await use(b, ['fly', { against: ['easy', 'v1'], fights: 4 }]);
+  assert.ok(flown.includes('v1 ran for far too long'), flown);
+  assert.equal(b.fightsLeft, FIGHTS);
+}, { ...BRIEFLY, patience: 1000 }));
+
 test('nobody can fly more fights than are left', () => withBench(async (b) => {
   b.state.fights.length = FIGHTS - 1;
   b.state.code = THRUSTS;
@@ -117,16 +147,40 @@ test('nobody can fly more fights than are left', () => withBench(async (b) => {
   assert.ok(flown.includes('you have 1 left'), flown);
 }));
 
-test('two programs are compared in the same arenas, and what they gain from an ability can be seen', () => withBench(async (b) => {
-  const fires = 'function think() { return { primary: true }; }';
-  b.state.code = fires;
-  const [, compared] = await use(b, ['save_version', {}], ['compare', { a: 'v1', b: 'v1', b_without: 'primary', against: ['easy'], fights: 2 }]);
-  assert.ok(compared.includes('v1 without its primary'), compared);
-  assert.deepEqual(b.state.fights.map((f) => f.bout.seed), [0, 0, 0, 0].map(() => b.state.fights[0].bout.seed));
-  const [plain, muted] = [await use(b, ['inspect_fight', { fight: 1 }]), await use(b, ['inspect_fight', { fight: 3 }])];
-  assert.ok(plain[0].includes('you used primary'), plain[0]);
-  assert.ok(!muted[0].includes('you used primary'), muted[0]);
+const FIRES = 'function think() { return { primary: true }; }';
+
+test('two programs are compared in the same arenas', () => withBench(async (b) => {
+  b.state.code = FIRES;
+  await use(b, ['save_version', {}]);
+  b.state.code = THRUSTS;
+  await use(b, ['compare', { a: 'v1', b: 'current', against: ['easy'], fights: 4 }]);
+  const flown = b.state.fights.map(({ bout, mine }) => [bout.seed, bout.ship, mine]);
+  assert.deepEqual(flown.slice(4), flown.slice(0, 4));
 }));
+
+test('the key of an ability can be switched off for one of two programs', () => withBench(async (b) => {
+  b.state.code = FIRES;
+  const [, plain, muted] = await use(b, ['compare', { a: 'current', b: 'current', b_without: 'primary', against: ['easy'], fights: 2 }], ['inspect_fight', { fight: 1 }], ['inspect_fight', { fight: 3 }]);
+  assert.ok(plain.includes('you used primary'), plain);
+  assert.ok(!muted.includes('you used primary'), muted);
+}));
+
+/** Compares a ship that falls into the body in the middle with one that stays in orbit, as `a` and `b`, in so many fights. */
+const divesOrNot = (fights: number, what: (compared: string) => void) => withBench(async (b) => {
+  b.state.code = DIVES;
+  await use(b, ['save_version', {}]);
+  b.state.code = 'function think() { return {}; }';
+  const [compared] = await use(b, ['compare', { a: 'v1', b: 'current', against: ['easy'], fights }]);
+  what(compared);
+}, { seconds: 15, threads: 2 });
+const DIVES = 'function think({ me, body }) { const to = Math.atan2(body.y - me.y, body.x - me.x) - me.angle; return { turn: Math.atan2(Math.sin(to), Math.cos(to)), thrust: true }; }';
+
+test('a comparison says which program did better, if it did so in enough arenas', () => divesOrNot(16, (compared) => {
+  assert.match(compared, /The difference is \+\d.* for current\. That is more than luck explains/);
+  assert.match(compared, /current did better in \d+ fights .* and worse in no fight/);
+}));
+
+test('a comparison in a few arenas says that it can\'t tell', () => divesOrNot(4, (compared) => assert.ok(compared.includes('too few arenas to tell'), compared)));
 
 test('a fight can be looked into second by second, with what the pilot logged', () => withBench(async (b) => {
   b.state.code = LOGS;
@@ -134,6 +188,30 @@ test('a fight can be looked into second by second, with what the pilot logged', 
   assert.ok(seen.includes('| 0 | ') && seen.includes('| 1 | '), seen);
   assert.ok(seen.endsWith('here'), seen);
 }));
+
+test('a part of a fight can be looked into', () => withBench(async (b) => {
+  b.state.code = LOGS;
+  const [, seen] = await use(b, ['fly', { against: ['easy'], fights: 2 }], ['inspect_fight', { fight: 1, from: 1, to: 1.5 }]);
+  assert.deepEqual(seen.split('\n').filter((l) => /^\| \d/.test(l)).map((l) => l.split(' | ')[0]), ['| 1']);
+}));
+
+test('a look at a time after the end of a fight says how long that was', () => withBench(async (b) => {
+  b.state.code = LOGS;
+  const [, seen] = await use(b, ['fly', { against: ['easy'], fights: 2 }], ['inspect_fight', { fight: 1, from: 100 }]);
+  assert.ok(seen.includes('drawn after 2 s') && seen.includes('the fight lasted 2 s'), seen);
+}));
+
+test('an ability that is held shows as used', () => withBench(async (b) => {
+  b.state.code = 'function think() { return { secondary: true }; }';
+  const [, seen] = await use(b, ['fly', { against: ['easy'], fights: 2, ships: ['stasis_warden'] }], ['inspect_fight', { fight: 1 }]);
+  assert.ok(seen.includes('you held secondary (channel)'), seen);
+}));
+
+test('a moment after a ship is lost shows the last that its pilot was told', () => withBench(async (b) => {
+  b.state.code = DIVES;
+  const [, seen] = await use(b, ['fly', { against: ['easy'], fights: 2 }], ['inspect_moment', { fight: 1, time: 100 }]);
+  assert.ok((JSON.parse(seen.slice(seen.indexOf('{'))) as { me: { crew: number } }).me.crew > 0, seen);
+}, { seconds: 15, threads: 2 }));
 
 test('a moment of a fight shows what the pilot was told then, and what it pressed', () => withBench(async (b) => {
   b.state.code = THRUSTS;
@@ -157,15 +235,23 @@ test('who asks again after a crash gets the same answers, and nothing is done tw
 }));
 
 test('the best of the saved versions counts, not the last', () => withBench(async (b, folder) => {
-  // (A ship that only falls is lost, and one that goes nowhere near the body isn't.)
   const hunter = await readFile('pilots/examples/hunter.js', 'utf8');
   b.state.code = hunter;
-  await use(b, ['save_version', {}], ['write_program', { code: 'function think({ me, body }) { const to = Math.atan2(body.y - me.y, body.x - me.x) - me.angle; return { turn: Math.atan2(Math.sin(to), Math.cos(to)), thrust: true }; }' }], ['save_version', {}]);
+  await use(b, ['save_version', {}]);
+  b.state.code = DIVES;
   assert.equal((await b.choose(2))!.name, 'v1');
   assert.equal(await readFile(path.join(folder, 'final', 'one.js'), 'utf8'), hunter);
 }, { seconds: 15, threads: 2 }));
 
-test('a program that was never saved counts if there is no other', () => withBench(async (b) => {
+test('only the last six versions are compared in the end', () => withBench(async (b) => {
+  for (let n = 0; n < 7; n++) {
+    b.state.programs[n] = n ? `${DIVES} // ${n}` : THRUSTS;
+    b.state.versions.push({ name: `v${n + 1}`, hash: String(n), note: '' });
+  }
+  assert.notEqual((await b.choose(1))!.name, 'v1');
+}, { seconds: 15, threads: 2 }));
+
+test('a program that was never saved is one of those compared in the end', () => withBench(async (b) => {
   b.state.code = THRUSTS;
   assert.equal((await b.choose(1))!.name, 'v1');
 }, { seconds: 0.2, threads: 1 }));
@@ -184,14 +270,23 @@ const ASKS: [string, string, unknown, string][] = [
 ];
 for (const [what, tool, input, says] of ASKS) test(`a tool turns down ${what}`, () => assert.ok(wrongWith(tool, input)?.includes(says), String(wrongWith(tool, input))));
 
-test('the bench runs apart from our keys and files', () => withFolder(async (folder) => {
-  await writeFile(path.join(folder, 'mine'), '');
+test('the bench is a program of its own that does what the tools say', () => withFolder(async (folder) => {
   const bench = startBench(folder, 'one');
   try {
     const { texts, fightsLeft } = await bench.answer([{ id: 'a', tool: 'write_program', input: { code: THRUSTS } }]);
     assert.ok(texts[0].includes('can be loaded'), texts[0]);
     assert.equal(fightsLeft, FIGHTS);
   } finally { bench.close(); }
+}));
+
+test('the bench is given none of our keys, and no files but the game\'s and the run\'s', () => withFolder(async (folder) => {
+  const { env, execArgv } = apart(folder);
+  assert.deepEqual(Object.keys(env), ['PATH']);
+  const tries = `const { readFileSync } = require('node:fs');
+    const may = (f) => { try { readFileSync(f); return true; } catch (e) { return e.code; } };
+    console.log(JSON.stringify([may('package.json'), may('/etc/hosts'), process.permission.has('child')]));`;
+  const { stdout } = spawnSync(process.execPath, [...execArgv, '-e', tries], { env, encoding: 'utf8' });
+  assert.deepEqual(JSON.parse(stdout), [true, 'ERR_ACCESS_DENIED', false]);
 }));
 
 // ---------------------------------------------------------------- the talk
@@ -224,19 +319,19 @@ async function talkWith(answers: (Answer | Error)[], { c = haiku, budget = 1 } =
     return next;
   };
   let t!: Talk;
-  await withFolder(async (folder) => { t = await build(folder, 'one', c, budget, bench, { ask }); });
+  await withFolder(async (folder) => { t = await build(folder, 'one', c, budget, bench, { ask, wait: 0 }); });
   return { t, seen, done: bench.done, most };
 }
 
 test('an author hears what its tools did, and what it has left', async () => {
   const { seen } = await talkWith([wants(['fly', 'save_version'])]);
-  assert.equal(seen[1], 'did fly\ndid save_version\nYou have $0.99 of $1 and 7 fights left.');
+  assert.equal(seen[1], 'did fly\ndid save_version\nYou have $0.99 of $1, 7 fights and 299 answers left.');
 });
 
-test('an author that stops with plenty left is asked once whether it is sure', async () => {
-  const { t, seen } = await talkWith([wants([])]);
-  assert.ok(seen[1].includes('$0.99 left'), seen[1]);
-  assert.deepEqual([seen.length, t.ended], [2, 'done']);
+test('an author that stops with plenty left is sent back to work, until it has said three times running that it is done', async () => {
+  const { t, seen } = await talkWith([wants([]), wants([]), wants(['fly']), wants([]), wants([]), wants([])]);
+  assert.ok(seen[1].includes('You have used 1% of your money'), seen[1]);
+  assert.deepEqual([seen.length, t.ended], [6, 'done']);
 });
 
 test('an author that stops with little left is done', async () => {
@@ -255,11 +350,33 @@ test('an author with nearly nothing left is told to save', async () => {
   assert.ok(seen[1].includes('save your best version now'), seen[1]);
 });
 
-test('the talk ends when the money can\'t pay for another answer, and none may cost more than is left', async () => {
-  const { t, most } = await talkWith(Array.from({ length: 9 }, () => wants(['fly'], { dollars: 0.32 })), { c: opus, budget: 1 });
+test('the talk ends when the money can\'t pay for another answer', async () => {
+  const { t } = await talkWith(Array.from({ length: 9 }, () => wants(['fly'], { dollars: 0.32 })), { c: opus, budget: 1 });
   assert.equal(t.ended, 'money');
-  assert.ok(spentBy(t) <= 1, String(spentBy(t)));
-  for (const [n, tokens] of most.entries()) assert.ok(tokens * 20 / 1e6 <= 1 - 0.32 * n, `${tokens} tokens in answer ${n}`);
+});
+
+/** Talks with an author that writes as much as it may, up to so many tokens, for what the service would charge: the new part of the talk is stored, the rest was. */
+const charged = async (budget: number, tokens: number): Promise<Talk> => {
+  let stored = 0, talk = 20_000, t!: Talk;
+  await withFolder(async (folder) => { t = await build(folder, 'one', opus, budget, noted(), { ask: async (_c, _messages, { most }) => {
+    const written = Math.min(tokens, most!), dollars = costOf(opus, { read: 0, stored: talk - stored, cached: stored, written });
+    stored = talk;
+    // (What the tools say comes to some 50 tokens.)
+    talk += written + 50;
+    return wants(['fly'], { written, length: stored + written, dollars });
+  } }); });
+  return t;
+};
+for (const [budget, tokens] of [[2, 30_000], [5, 30_000], [5, 64_000]]) test(`an author that writes ${tokens} tokens at a time doesn't spend more than its $${budget}`, async () => {
+  const t = await charged(budget, tokens);
+  assert.equal(t.ended, 'money');
+  assert.ok(spentBy(t) <= budget, String(spentBy(t)));
+});
+
+test('an author that has had nearly all its answers is told so, and gets no more than there are', async () => {
+  const { t, seen } = await talkWith(Array.from({ length: MOST_ANSWERS + 5 }, () => wants(['fly'], { dollars: 0 })));
+  assert.deepEqual([t.ended, seen.length], ['long', MOST_ANSWERS]);
+  assert.ok(seen.at(-1)!.includes('1 answers left. The end is near'), seen.at(-1));
 });
 
 test('a refusal ends the talk, and what was saved stays', async () => assert.equal((await talkWith([wants(['save_version']), wants([], { cut: 'refused', message: null })])).t.ended, 'refused'));
@@ -269,6 +386,23 @@ test('a question that broke off is asked again, and counts for all it can have c
   assert.equal(seen[1], seen[0]);
   assert.ok(t.lost > 0.01, String(t.lost));
 });
+
+test('after a second question running that broke off the talk stops, to go on later', async () => {
+  const gone = () => new Failed('gone', { charged: true });
+  await assert.rejects(talkWith([gone(), gone()]), /gone/);
+});
+
+test('a question is noted down before it is asked, with all that it can cost', () => withFolder(async (folder) => {
+  let before: Talk | null = null;
+  await build(folder, 'one', haiku, 1, noted(), { ask: async () => { before ??= await loadTalk(folder, 'one'); return wants([]); } });
+  assert.ok(before!.out > 0.01, String(before!.out));
+}));
+
+test('a talk that ran out of money goes on when it is given more', () => withFolder(async (folder) => {
+  const ask: Ask = async () => wants([], { dollars: 1 });
+  assert.equal((await build(folder, 'one', haiku, 0.001, noted(), { ask })).ended, 'money');
+  assert.deepEqual([(await build(folder, 'one', haiku, 2, noted(), { ask })).answers.length > 0], [true]);
+}));
 
 test('a talk that stopped goes on where it was', () => withFolder(async (folder) => {
   const bench = noted(), answers = [wants(['fly']), new Failed('no credit', { charged: false })];
@@ -292,10 +426,15 @@ test('a question that was out when its asker died counts for all it can have cos
 test('a score says how far luck may have moved it', () => {
   const { share, range } = scoreOf([1, 0, 1, 0]);
   assert.equal(share, 0.5);
-  assert.ok(Math.abs(range - 1.96 * Math.sqrt(1 / 3 / 4)) < 1e-9, String(range));
+  assert.ok(Math.abs(range - 3.18 * Math.sqrt(1 / 3 / 4)) < 1e-9, String(range));
 });
 
 test('pilots are graded in the ships held back and in the practice ships, against each of the field', async () => {
   const [g] = await grade([{ name: 'mine', code: THRUSTS }], [COMPUTERS[0]], { pairs: 2, seconds: 0.2, threads: 1 });
   assert.deepEqual([g.heldBack!.share, g.practised!.share, g.against], [0.5, 0.5, { [COMPUTERS[0].name]: 0.5 }]);
+});
+
+test('no grade is given if one of the field ran for far too long', async () => {
+  const hangs = { name: 'slow', code: 'function think() { return [].indexOf.call({ length: 2 ** 53 - 1 }, 1); }' };
+  await assert.rejects(grade([{ name: 'mine', code: THRUSTS }], [hangs], { pairs: 1, seconds: 0.2, threads: 1, patience: 1000 }), /slow, of the field/);
 });
