@@ -4,7 +4,7 @@
 // the simulation, the AI and online play can't tell a thumb from a key.
 
 import { useEffect, useLayoutEffect, useRef, useState } from 'react';
-import type { PointerEvent as ReactPointerEvent, ReactNode } from 'react';
+import type { PointerEvent as ReactPointerEvent } from 'react';
 import { dragStick, pressStick, readStick, STICK } from './touch.ts';
 import type { Point, Stick, StickPosition } from './touch.ts';
 import { cx, endedOn, playerColor } from './ui-kit.tsx';
@@ -107,15 +107,18 @@ function AimStick({ thrust, hold, used }: { thrust: boolean; hold: (change: Part
 const Ring = ({ at, r, className }: { at: Point; r: number; className: string }) => (
   <div className={cx('absolute -translate-1/2 rounded-full', className)} style={{ left: at.x, top: at.y, width: r * 2, height: r * 2 }} />);
 
-function FireButton({ id, size, on, set, children }: { id: string; size: string; on: boolean; set: (on: boolean) => void; children: ReactNode }) {
+/** A word with more letters than this is too wide for the smaller button, so its name is written smaller. */
+const LONGEST_WORD = 12;
+
+function FireButton({ id, size, on, set, children: name }: { id: string; size: string; on: boolean; set: (on: boolean) => void; children: string }) {
   const fingers = useRef(new Set<number>()); // held until the last one lifts
   const end = (e: ReactPointerEvent) => { if (fingers.current.delete(e.pointerId) && !fingers.current.size) set(false); };
   return (
     <div id={id} role="button"
-         className={cx('pointer-events-auto flex items-center justify-center rounded-full border-2 border-(--pc) p-1.5 text-center text-2xs leading-tight font-bold aria-disabled:opacity-35',
-           size, on ? 'held bg-(--pc)/45' : 'bg-space/45')}
+         className={cx('pointer-events-auto flex items-center justify-center rounded-full border-2 border-(--pc) p-1.5 text-center leading-tight font-bold aria-disabled:opacity-35',
+           name.split(/[\s-]/).some((word) => word.length > LONGEST_WORD) ? 'text-[9px] tracking-tighter' : 'text-2xs', size, on ? 'held bg-(--pc)/45' : 'bg-space/45')}
          onPointerDown={(e) => { e.currentTarget.setPointerCapture?.(e.pointerId); fingers.current.add(e.pointerId); set(true); }}
-         onPointerUp={end} onPointerCancel={end}>{children}</div>);
+         onPointerUp={end} onPointerCancel={end}>{name}</div>);
 }
 
 /** Over everything on a touch screen held upright: the arena is wide, so ask for it sideways. */
