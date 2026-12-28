@@ -268,7 +268,7 @@ for (const way of WAYS) {
       const m = JSON.parse(JSON.stringify(written)) as Msg; // as it travels
       matched ||= m.type === 'match';
       const session = g.online!, { lock, me, matches } = session, { state, mode, arena } = g;
-      const tick = lock?.tick, picked = g.coop.run?.picked.slice(), won = g.coop.run?.won;
+      const tick = lock?.tick, picked = g.coop.run?.picked.slice(), won = g.coop.run?.won, taken = session.taken.length, fought = session.results.length;
       const keys = lock && [...lock.inputs, lock.own].map((k) => [...k]), acked = lock ? ackedBy(lock) : 0, watching = session.watcherCount;
       const picks = structuredClone(g.picks);
       sent.length = 0;
@@ -288,7 +288,7 @@ for (const way of WAYS) {
         assert.ok(STARTS[way].includes(m.type), `${m.type} started a match`);
         if (way === 'host to guest' && m.type === 'start') assert.ok(state === 'menu' || state === 'over', `a match started while ${state}`);
         if (way === 'host to guest' && m.type === 'match') assert.deepEqual([state, matches, session.matches], ['menu', 0, m.round], 'back in a match while in another');
-        if (m.type === 'choose' || m.type === 'fight') assert.deepEqual([state, m.k], ['between', won], 'ready for another fight');
+        if (m.type === 'choose' || m.type === 'fight') assert.deepEqual([state, m.k], ['between', taken], 'ready for another fight');
         if (m.type === 'match') assert.equal(session.lock!.tick, m.n, 'not where the host is');
         if (m.type === 'match' && g.coop.run) assert.equal(session.results.length, (m.duels as unknown[]).length, 'fights left out');
         if (m.type === 'start') assert.equal(m.config, session.configHash, 'a match under another config');
@@ -305,7 +305,7 @@ for (const way of WAYS) {
           }
         }
         if (g.state === 'playing' || way === 'spectator to host') assert.deepEqual([g.mode, g.arena], [mode, arena], `${m.type} changed the rules`);
-        if (won !== undefined && g.coop.run && g.coop.run.won !== won) assert.deepEqual([state, m.k], ['playing', won], 'the result of another fight');
+        if (won !== undefined && g.coop.run && g.coop.run.won !== won) assert.deepEqual([state, m.k], m.type === 'duel' ? ['playing', fought] : ['between', taken], 'the result of another fight, or past a dock too soon');
       }
       if (me !== SPECTATOR && !began) {
         const mine = g.picks[me], theirs = g.picks[1 - me];

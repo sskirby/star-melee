@@ -474,7 +474,7 @@ for (const device of ['computer', 'touch'] as const) test.describe(device === 't
         }
         await page.evaluate((mode) => {
           const g = window.kirbyMelee;
-          if (mode === 'gauntlet') { for (const i of [0, 1]) g.coop.run!.pick(i, 0); g.coop.fightOver({ crew: [0, 0, 5, 5] } as never); return; }
+          if (mode === 'gauntlet') { while (g.coop.run!.choosing) for (const i of [0, 1]) g.coop.run!.pick(i, 0); g.coop.fightOver({ crew: [0, 0, 5, 5] } as never); return; }
           const w = g.world!;
           w.damageShip(w.ships[0], 9999);
           while (!w.over) w.step([]);

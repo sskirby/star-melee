@@ -505,6 +505,7 @@ test('the next fight of a gauntlet counts down too', async () => {
 /** Between the first two fights of a gauntlet, once keys count. */
 async function between() {
   const p = await openGame(), { game } = p;
+  inALine(game.config);
   game.setMode('gauntlet');
   game.startMatch({ seed: 1 });
   p.destroy(1);
