@@ -13,6 +13,7 @@ In a field's name, `[]` stands for any item of a list and `*` for any key.
 - [`config/teams.json`](#configteamsjson)
 - [`config/gauntlet.json`](#configgauntletjson)
 - [`config/campaign.json`](#configcampaignjson)
+- [`config/missions.json`](#configmissionsjson)
 - [`config/ships/index.json`](#configshipsindexjson)
 
 ## Ship fields
@@ -521,10 +522,28 @@ The rules of the fight and how the arena looks. Units: distance in arena units, 
 | `collisions.damagePerSpeed` | Ship against ship: crew lost = closing speed (how fast the two come together, along the line between their centres) x this, at least 1. |
 | `collisions.minDamageSpeed` | Nothing is hurt when the closing speed is under this. |
 | `collisions.asteroidDamagePerImpulse` | Ship against asteroid: crew lost (and rock hit points lost) = closing speed x reduced mass x this, where reduced mass = shipMass x rockMass / (shipMass + rockMass), so light ships and small rocks hurt less. Rounded, so a knock worth under half a crew does nothing. |
-| `roasts` | A joke in the end-of-round caption about a ship that flew itself to death into the central body, a singularity or an asteroid. One line is picked at random per crashed ship; {ship}, {body} and {speed} are filled in. |
+| `roasts` | A joke told in the highlights of a fight about a ship that flew itself to death into the central body, a singularity or an asteroid. One line is picked at random per crashed ship; {ship}, {body} and {speed} are filled in. |
 | `roasts.topSpeedFraction` | Only a crash at this share of the ship's own top speed (maxSpeed) or faster gets a roast, counting only the speed straight into what it hit: 0.5 = half. |
 | `roasts.centralBody` | Lines for crashing into the central body, or into a singularity: {body} is then "the singularity". |
 | `roasts.asteroid` | Lines for crashing into an asteroid. |
+| `highlights` | The best moments of a fight, played again before its result: crashes that get a roast, kills from far away, ships that took each other out, one that destroyed several enemies, one that never got to hit back, a narrow win, and the last blow. |
+| `highlights.most` | How many moments are played at most. 0 = none, for everyone. |
+| `highlights.secondsBefore` | How many seconds before a ship is lost each one starts. |
+| `highlights.secondsAfter` | How many seconds after it each one ends. Its line is up for that long. |
+| `highlights.tradeSeconds` | Two ships that destroyed each other no more than this many seconds apart are a double loss. |
+| `highlights.streak` | How many enemies a ship has to destroy for the last of them to be a highlight. |
+| `highlights.closeCrewShare` | A win by a last ship with this share of its crew left, or less, is a narrow one: 0.15 = 15%. |
+| `highlights.snipeDistance` | A ship destroyed by an enemy this far away, or further, in arena units, is a long shot. |
+| `highlights.mismatch` | When a loss is one-sided: the ship took much from its enemies and gave next to nothing back. |
+| `highlights.mismatch.takenShare` | How much of its full crew the ship has to have lost to enemies at least: 0.8 = 80%. |
+| `highlights.mismatch.dealtShare` | How much of that it may have cost its enemies at most: 0.1 = 10%. |
+| `highlights.lines` | What is said of each kind of moment. One line is picked at random. (Crashes have those of `roasts`.) |
+| `highlights.lines.trade` | Lines for two ships that took each other out: {ship} and {other}. |
+| `highlights.lines.streak` | Lines for a ship that destroyed several enemies: {ship} and {count}. |
+| `highlights.lines.close` | Lines for a narrow win: {ship} won with {crew} crew left. |
+| `highlights.lines.snipe` | Lines for a long shot: {killer} destroyed {ship} from {distance} km away. |
+| `highlights.lines.mismatch` | Lines for a one-sided loss: {ship} lost {taken} crew to its enemies, {killer} struck the last blow, and it cost them {dealt}. |
+| `highlights.lines.final` | Lines for the last blow of a fight: {ship} was lost to it. |
 | `combat` | Rules every ship fights by. |
 | `combat.ownShotsHurt` | Whether a ship's own shots can hit it (once they are projectileArmTime old). A blast that hurts its owner (explode.hurtsOwner) does so either way. |
 | `combat.projectileArmTime` | Seconds before a shot can hit the ship that fired it. A bomb's proximity trigger arms after this too, and mines after twice this. |
@@ -931,51 +950,6 @@ The campaign: an ark ship explores a map of hexes turn by turn, takes places fro
 | `mines.blast` | How far the blast reaches. It sets off other mines, too. |
 | `mines.damage` | Crew that it costs each ship in the blast. An asteroid that hit it loses as many hit points. |
 | `mines.color` | Colour of its lights. |
-| `convoys` | The transports of a convoy (places[].options[].guards.convoy): unarmed, they fly straight across the arena from one gate to another. Whoever shoots one's engines out has it. |
-| `convoys.radius` | How big one is. |
-| `convoys.hp` | How much damage it takes. |
-| `convoys.speed` | How fast it flies. |
-| `convoys.first` | After how many seconds the first one comes in. |
-| `convoys.every` | How many seconds later each of the others comes. |
-| `convoys.aside` | How far from the surface of the central body they pass it, if the arena has the room. |
-| `convoys.color` | Colour of their load, their way and their gates. |
-| `tugs` | A wreck to tow away (places[].options[].guards.tug), the line and the gates. A ship that comes close to it hooks it on. |
-| `tugs.radius` | How big the wreck is. |
-| `tugs.mass` | How heavy it is. A ship that tows it has as much more to push: the lighter the ship, the slower it speeds up. |
-| `tugs.height` | How far from the surface of the central body it drifts at the start. |
-| `tugs.reach` | How close to it a ship has to come to hook it on. |
-| `tugs.line` | How long the line is, from the edge of the ship. |
-| `tugs.snaps` | The line snaps when the ship is further away than this, as after a jump. |
-| `tugs.turnMultiplier` | How fast a ship turns while it tows, next to how it turns otherwise (0.05 to 1). |
-| `tugs.gate` | How big the gates are. |
-| `tugs.fallsFrom` | As `height`, for a wreck that falls (50 or more, or it burns up at once). |
-| `tugs.drag` | How much of its speed a wreck that falls loses each second, while nobody tows it (0 to 1). The more, the sooner it is down. |
-| `tugs.color` | Colour of its lights and of the arrow to it. |
-| `goals` | What a melee between two teams can be about, besides the last team flying. (They are no part of the campaign, but have its `tugs` and `convoys`.) |
-| `goals.tug` | A tug of war. |
-| `goals.tug.wrecks` | How many wrecks a team has to tow through its gate to win. |
-| `goals.convoy` | One team brings a convoy through, and the other attacks it. |
-| `goals.convoy.transports` | How many transports it has. |
-| `goals.convoy.stop` | How many of them the attackers have to stop to win. Once too many have got away for that, the others have won. |
-| `goals.convoy.hp` | How much damage a transport takes, in place of `convoys.hp`. |
-| `goals.convoy.hp.one` | With one player among the attackers. |
-| `goals.convoy.hp.more` | How much more for each other attacker. |
-| `wards` | A ship to protect until its jump drive is ready (quests.list[].steps[].fight.guards.ward), and the rocks that are on their way to it. |
-| `wards.ship` | The ship (id) that it looks like. It doesn't fly, and has no weapons. |
-| `wards.radius` | How big it is. |
-| `wards.hp` | How much damage it takes. Only rocks hurt it. |
-| `wards.height` | How far from the surface of the central body it is. |
-| `wards.damagePerRadius` | How much damage a rock does to it, for each unit of the rock's radius. The rock breaks up. |
-| `wards.rocks` | The rocks that are sent at it, one after another, besides those that are there anyway. None comes while there are 500 in all. |
-| `wards.rocks.first` | After how many seconds the first one comes in. |
-| `wards.rocks.every` | [at the start, near the end] how many seconds there are between them. |
-| `wards.rocks.away` | How far from it they come in. The further, the longer the warning. |
-| `wards.rocks.speed` | [min, max] how fast they are. |
-| `wards.rocks.radius` | [min, max] how big they are. |
-| `wards.rocks.boulders` | Some of them are boulders. |
-| `wards.rocks.boulders.share` | The share of them that are: 0.1 is one in ten. |
-| `wards.rocks.boulders.radius` | [min, max] how big a boulder is. |
-| `wards.color` | Colour of its ring, its bar and the arrow to it. |
 | `ambushes` | How ships that lie in wait come in (places[].options[].guards.ambush, terrain[].battle.ambush). |
 | `ambushes.after` | After how many seconds they come. |
 | `ambushes.warning` | How many of those their gates are open for everyone to see before that. |
@@ -1052,9 +1026,9 @@ The campaign: an ark ship explores a map of hexes turn by turn, takes places fro
 | `quests.list[].steps[].fight.guards.holdOut.every` | How many seconds later each of the others of the wing comes. The rest take the places of those that are destroyed. |
 | `quests.list[].steps[].fight.guards.holdOut.toTheEnd` | It goes on until the time is up, even with none of them left. Otherwise beating them all wins it. |
 | `quests.list[].steps[].fight.guards.ambush` | They lie in wait: they come in after a while, through gates on both sides of the ark's ships (`ambushes`). Not with `holdOut`, a convoy or `tug`. |
-| `quests.list[].steps[].fight.guards.tug` | The battle is about a wreck (`tugs`): a ship hooks it on a line and tows it to a gate. Not with `holdOut` or a convoy. |
+| `quests.list[].steps[].fight.guards.tug` | The battle is about a wreck (missions.json `tugs`): a ship hooks it on a line and tows it to a gate. Not with `holdOut` or a convoy. |
 | `quests.list[].steps[].fight.guards.tug.falls` | The wreck comes down on the central body, and only the player is after it: beating the guards doesn't end the battle. Otherwise each side has a gate, and the wreck is whose gate it goes through. Beating the others wins too. |
-| `quests.list[].steps[].fight.guards.ward` | There is a ship to protect (`wards`): rocks are on their way to it, and the battle is lost if it is. Needs `holdOut` with `toTheEnd`, which says how long. There may be no guards at all. |
+| `quests.list[].steps[].fight.guards.ward` | There is a ship to protect (missions.json `wards`): rocks are on their way to it, and the battle is lost if it is. Needs `holdOut` with `toTheEnd`, which says how long. There may be no guards at all. |
 | `quests.list[].steps[].fight.guards.setting` | What is special about the arena. |
 | `quests.list[].steps[].fight.guards.setting.shower` | The rocks fly in from outside, all one way. |
 | `quests.list[].steps[].fight.guards.setting.asteroids` | How many times as many rocks there are. |
@@ -1116,7 +1090,7 @@ The campaign: an ark ship explores a map of hexes turn by turn, takes places fro
 | `factions.list[].ships.small` | The small ones. |
 | `factions.list[].ships.middle` | The middle ones. |
 | `factions.list[].ships.great` | The great ones. |
-| `flagship` | The Dominion's flagship. Beating it wins the campaign. |
+| `flagship` | The Dominion's flagship. Beating it wins the campaign. A mission of the melee has it too. |
 | `flagship.ship` | The ship it is a stronger copy of. |
 | `flagship.moves` | How many hexes a turn it goes once the alarm is full. |
 | `flagship.name` | What it is called in battle. |
@@ -1178,34 +1152,6 @@ The campaign: an ark ship explores a map of hexes turn by turn, takes places fro
 | `flagship.escorts.score` | [min, max] balance score of each. |
 | `flagship.escorts.skill` | How well computers fly them, and the flagship: "easy", "normal" or "hard". |
 | `flagship.escorts.hazards` | How many hazards the last battle has: "low", "normal" or "high". |
-| `missions` | The missions of a melee with PvE picked, where everyone is on one team. (They are no part of the campaign, but have its `flagship` and `wards`.) |
-| `missions[].id` | A name for the game to tell it by: every mission needs its own. |
-| `missions[].kind` | What it is about: "flagship" (take the flagship apart), "monster" (beat one huge ship), "protect" (keep rocks off a ship), "holdOut" (last for some time, while enemies keep coming) or "storm" (the same, in a meteor shower). |
-| `missions[].name` | What it is called on the menu. |
-| `missions[].text` | What to do in it, for the menu. |
-| `missions[].foe` | What its enemies are called, with a number after it. |
-| `missions[].score` | [min, max] balance score of each enemy, drawn from all ships. |
-| `missions[].monster` | The huge ship of a "monster" mission. |
-| `missions[].monster.ship` | Which ship it is: its id. |
-| `missions[].monster.size` | How many times as large and as heavy it is. |
-| `missions[].seconds` | How long to last, in seconds ("holdOut", "storm" and "protect"). |
-| `missions[].first` | When the first enemy comes, in seconds from the start (0 if left out). Does nothing without `every`. |
-| `missions[].every` | Seconds from one enemy to the next. They are all there from the start if left out. |
-| `missions[].storm` | How the shower of a "storm" gets worse. |
-| `missions[].storm.seconds` | It is at its worst after so many seconds. |
-| `missions[].storm.asteroids` | How many times the usual number of asteroids there are then. The `rocks` of a level multiply this. |
-| `missions[].storm.speed` | How many times as fast they fly then. |
-| `missions[].storm.boulders` | Some of them are huge. |
-| `missions[].storm.boulders.share` | The share of them that are (0 to 1). |
-| `missions[].storm.boulders.radius` | [min, max] radius of those. |
-| `missions[].levels` | How hard it is: easy, normal and hard, in that order. |
-| `missions[].levels[].skill` | How well computers fly the enemies: "easy", "normal" or "hard". |
-| `missions[].levels[].ships` | How many enemies there are in all, besides the flagship or a monster. |
-| `missions[].levels[].atOnce` | How many of them fight at the same time. When one is destroyed, the next comes in. |
-| `missions[].levels[].crew` | What the crew of the flagship or the monster is multiplied by. |
-| `missions[].levels[].rocks` | How many times as many rocks there are ("storm" and "protect"). |
-| `missions[].levels[].*.one` | With one player on the team. |
-| `missions[].levels[].*.more` | How much more for each other player. |
 | `places` | The kinds of places on the map. |
 | `places[].id` | A name for the game to tell it by: every kind needs its own. |
 | `places[].look` | How it looks on the map: "planet", "mine", "derelict", "wrecks", "station", "call", "patrol", "convoy", "gate", "shipyard", "listeningPost", "relay", "refugees", "nest", "market", "rival", "vault" or "lastArk". |
@@ -1239,12 +1185,12 @@ The campaign: an ark ship explores a map of hexes turn by turn, takes places fro
 | `places[].options[].guards.holdOut.first` | After how many seconds the first of them comes. 0: it is there from the start. |
 | `places[].options[].guards.holdOut.every` | How many seconds later each of the others of the wing comes. The rest take the places of those that are destroyed. |
 | `places[].options[].guards.holdOut.toTheEnd` | It goes on until the time is up, even with none of them left. Otherwise beating them all wins it. |
-| `places[].options[].guards.convoy` | They escort transports that nobody can hurt anyone with. The battle is about those: it is over once each has been stopped or has got away, and beating the escort doesn't end it. What the option `gives` is for each one that is stopped, also if no ship of the fleet is left at the end. An ordinary battle, if left out. |
+| `places[].options[].guards.convoy` | They escort transports (missions.json `convoys`) that nobody can hurt anyone with. The battle is about those: it is over once each has been stopped or has got away, and beating the escort doesn't end it. What the option `gives` is for each one that is stopped, also if no ship of the fleet is left at the end. An ordinary battle, if left out. |
 | `places[].options[].guards.convoy.transports` | How many transports. |
 | `places[].options[].guards.convoy.all` | What there is on top for stopping them all, as in `gives`. Nothing, if left out. |
 | `places[].options[].guards.convoy.all.aces` | Ace pilots: each takes over a ship of the fleet that has none. |
 | `places[].options[].guards.ambush` | They lie in wait: they come in after a while, through gates on both sides of the ark's ships (`ambushes`). Not with `holdOut`, a convoy or `tug`. |
-| `places[].options[].guards.tug` | The battle is about a wreck (`tugs`): a ship hooks it on a line and tows it to a gate. Not with `holdOut` or a convoy. |
+| `places[].options[].guards.tug` | The battle is about a wreck (missions.json `tugs`): a ship hooks it on a line and tows it to a gate. Not with `holdOut` or a convoy. |
 | `places[].options[].guards.tug.falls` | Does nothing at a place, only in a quest: there each side has a gate, and the wreck is whose gate it goes through. Beating the others wins too. |
 | `places[].options[].guards.setting` | What is special about the arena. |
 | `places[].options[].guards.setting.shower` | The rocks fly in from outside, all one way. |
@@ -1306,6 +1252,86 @@ The campaign: an ark ship explores a map of hexes turn by turn, takes places fro
 | `places[].lastBattle.rebels.score` | [min, max] balance score of each. They are two different ships of others than the Dominion, if there are as many. |
 | `places[].lastBattle.rebels.crew` | The share of its full crew that each comes with (up to 1). |
 | `places[].lastBattle.rebels.skill` | How well computers fly them: "easy", "normal" or "hard". |
+
+## `config/missions.json`
+
+What a fight can be about besides the last one flying: the missions of a melee with PvE picked, the goals of one between two teams, and the convoys, wrecks and ships to protect that those have. The campaign's battles have the same convoys, wrecks and ships to protect.
+
+| Field | What it does |
+|---|---|
+| `list` | The missions of a melee with PvE picked, where everyone is on one team. The flagship is the campaign's (campaign.json `flagship`). |
+| `list[].id` | A name for the game to tell it by: every mission needs its own. |
+| `list[].kind` | What it is about: "flagship" (take the flagship apart), "monster" (beat one huge ship), "protect" (keep rocks off a ship), "holdOut" (last for some time, while enemies keep coming) or "storm" (the same, in a meteor shower). |
+| `list[].name` | What it is called on the menu. |
+| `list[].text` | What to do in it, for the menu. |
+| `list[].foe` | What its enemies are called, with a number after it. |
+| `list[].score` | [min, max] balance score of each enemy, drawn from all ships. |
+| `list[].monster` | The huge ship of a "monster" mission. |
+| `list[].monster.ship` | Which ship it is: its id. |
+| `list[].monster.size` | How many times as large and as heavy it is. |
+| `list[].seconds` | How long to last, in seconds ("holdOut", "storm" and "protect"). |
+| `list[].first` | When the first enemy comes, in seconds from the start (0 if left out). Does nothing without `every`. |
+| `list[].every` | Seconds from one enemy to the next. They are all there from the start if left out. |
+| `list[].storm` | How the shower of a "storm" gets worse. |
+| `list[].storm.seconds` | It is at its worst after so many seconds. |
+| `list[].storm.asteroids` | How many times the usual number of asteroids there are then. The `rocks` of a level multiply this. |
+| `list[].storm.speed` | How many times as fast they fly then. |
+| `list[].storm.boulders` | Some of them are huge. |
+| `list[].storm.boulders.share` | The share of them that are (0 to 1). |
+| `list[].storm.boulders.radius` | [min, max] radius of those. |
+| `list[].levels` | How hard it is: easy, normal and hard, in that order. |
+| `list[].levels[].skill` | How well computers fly the enemies: "easy", "normal" or "hard". |
+| `list[].levels[].ships` | How many enemies there are in all, besides the flagship or a monster. |
+| `list[].levels[].atOnce` | How many of them fight at the same time. When one is destroyed, the next comes in. |
+| `list[].levels[].crew` | What the crew of the flagship or the monster is multiplied by. |
+| `list[].levels[].rocks` | How many times as many rocks there are ("storm" and "protect"). |
+| `list[].levels[].*.one` | With one player on the team. |
+| `list[].levels[].*.more` | How much more for each other player. |
+| `goals` | What a melee between two teams can be about, besides the last team flying. |
+| `goals.tug` | A tug of war. |
+| `goals.tug.wrecks` | How many wrecks a team has to tow through its gate to win. |
+| `goals.convoy` | One team brings a convoy through, and the other attacks it. |
+| `goals.convoy.transports` | How many transports it has. |
+| `goals.convoy.stop` | How many of them the attackers have to stop to win. Once too many have got away for that, the others have won. |
+| `goals.convoy.hp` | How much damage a transport takes, in place of `convoys.hp`. |
+| `goals.convoy.hp.one` | With one player among the attackers. |
+| `goals.convoy.hp.more` | How much more for each other attacker. |
+| `convoys` | The transports of a convoy (of a goal, or of the campaign: campaign.json places[].options[].guards.convoy): unarmed, they fly straight across the arena from one gate to another. Whoever shoots one's engines out has it. |
+| `convoys.radius` | How big one is. |
+| `convoys.hp` | How much damage it takes. |
+| `convoys.speed` | How fast it flies. |
+| `convoys.first` | After how many seconds the first one comes in. |
+| `convoys.every` | How many seconds later each of the others comes. |
+| `convoys.aside` | How far from the surface of the central body they pass it, if the arena has the room. |
+| `convoys.color` | Colour of their load, their way and their gates. |
+| `tugs` | A wreck to tow away (of a goal, or of the campaign: campaign.json places[].options[].guards.tug), the line and the gates. A ship that comes close to it hooks it on. |
+| `tugs.radius` | How big the wreck is. |
+| `tugs.mass` | How heavy it is. A ship that tows it has as much more to push: the lighter the ship, the slower it speeds up. |
+| `tugs.height` | How far from the surface of the central body it drifts at the start. |
+| `tugs.reach` | How close to it a ship has to come to hook it on. |
+| `tugs.line` | How long the line is, from the edge of the ship. |
+| `tugs.snaps` | The line snaps when the ship is further away than this, as after a jump. |
+| `tugs.turnMultiplier` | How fast a ship turns while it tows, next to how it turns otherwise (0.05 to 1). |
+| `tugs.gate` | How big the gates are. |
+| `tugs.fallsFrom` | As `height`, for a wreck that falls (50 or more, or it burns up at once). |
+| `tugs.drag` | How much of its speed a wreck that falls loses each second, while nobody tows it (0 to 1). The more, the sooner it is down. |
+| `tugs.color` | Colour of its lights and of the arrow to it. |
+| `wards` | A ship to protect until its jump drive is ready (of a mission, or of the campaign: campaign.json quests.list[].steps[].fight.guards.ward), and the rocks that are on their way to it. |
+| `wards.ship` | The ship (id) that it looks like. It doesn't fly, and has no weapons. |
+| `wards.radius` | How big it is. |
+| `wards.hp` | How much damage it takes. Only rocks hurt it. |
+| `wards.height` | How far from the surface of the central body it is. |
+| `wards.damagePerRadius` | How much damage a rock does to it, for each unit of the rock's radius. The rock breaks up. |
+| `wards.rocks` | The rocks that are sent at it, one after another, besides those that are there anyway. None comes while there are 500 in all. |
+| `wards.rocks.first` | After how many seconds the first one comes in. |
+| `wards.rocks.every` | [at the start, near the end] how many seconds there are between them. |
+| `wards.rocks.away` | How far from it they come in. The further, the longer the warning. |
+| `wards.rocks.speed` | [min, max] how fast they are. |
+| `wards.rocks.radius` | [min, max] how big they are. |
+| `wards.rocks.boulders` | Some of them are boulders. |
+| `wards.rocks.boulders.share` | The share of them that are: 0.1 is one in ten. |
+| `wards.rocks.boulders.radius` | [min, max] how big a boulder is. |
+| `wards.color` | Colour of its ring, its bar and the arrow to it. |
 
 ## `config/ships/index.json`
 

@@ -81,7 +81,7 @@ export const Sub = ({ children }: Children) => <p className="m-0 opacity-80">{ch
 export const Hint = ({ className, children }: Children & { className?: string }) =>
   <p className={cx(className, 'm-0 opacity-60')}>{children}</p>;
 
-/** A gold status line (online waiting, roasts). Keeps its height when empty, so buttons below don't jump. */
+/** A gold status line (online waiting). Keeps its height when empty, so buttons below don't jump. */
 export const Note = ({ id, className, children }: Children & { id?: string; className?: string }) =>
   <p id={id} className={cx(className, 'm-0 min-h-5 text-gold')}>{children}</p>;
 

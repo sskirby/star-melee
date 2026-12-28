@@ -224,7 +224,7 @@ export function pushOut(world: World, o: Ship, s: Ship): void {
 }
 
 /** A part that runs out of armour is gone, with some of the crew. */
-export function damagePart(world: World, p: Part, amount: number): void {
+export function damagePart(world: World, p: Part, amount: number, from: Ship | null = null): void {
   const { owner: s } = p;
   if (!p.alive || !s.alive) return;
   p.hp -= amount;
@@ -233,7 +233,7 @@ export function damagePart(world: World, p: Part, amount: number): void {
   s.flagship!.lost.push(p.name);
   world.turns?.wrecks.add(p);
   world.emit({ type: 'explosion', x: p.x, y: p.y, size: p.r * 4, color: s.cfg.model.engine, what: 'ship' });
-  damageShip(world, s, s.cfg.flagship!.crewPerPart, p.x, p.y);
+  damageShip(world, s, s.cfg.flagship!.crewPerPart, p.x, p.y, null, undefined, false, from);
 }
 
 /** Whether anything can hurt it: not behind the flagship's shield. */

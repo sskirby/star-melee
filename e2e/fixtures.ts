@@ -23,7 +23,7 @@ export const TWEAKS_KEY = 'kirby-melee.tweaks';
  * (at another address than the tests' own server, if `site` says so, or as if followed from a link on the page `referer`).
  * The real-time loop is stopped so tests aren't slowed by rendering; call game.tick() to advance.
  */
-export async function openGame(page: Page, { tweaks, site = '/', query = '', referer, wait = true, countdown = false }: { tweaks?: TweakFiles; site?: string; query?: string; referer?: string; wait?: boolean; countdown?: boolean } = {}): Promise<void> {
+export async function openGame(page: Page, { tweaks, site = '/', query = '', referer, wait = true, countdown = false, highlights = false }: { tweaks?: TweakFiles; site?: string; query?: string; referer?: string; wait?: boolean; countdown?: boolean; highlights?: boolean } = {}): Promise<void> {
   // Stop the real-time loop the moment the game exists, before its first frame: drawing the
   // menu demo (sky and planet textures, ship models) would cost seconds on software GL.
   // Kept for reloads, like every init script.
@@ -45,7 +45,7 @@ export async function openGame(page: Page, { tweaks, site = '/', query = '', ref
     }, [TWEAKS_KEY, tweaks] as const);
   }
   await page.goto(`${site}${query}`, { referer });
-  if (wait) await waitForGame(page, countdown);
+  if (wait) await waitForGame(page, { countdown, highlights });
 }
 
 /**
@@ -93,14 +93,15 @@ export async function noReflections(page: Page): Promise<void> {
   });
 }
 
-/** A fight begins at once here, and goes on at once after a pause: only with `countdown` does it count down first, as for players. */
-export async function waitForGame(page: Page, countdown = false): Promise<void> {
+/** A fight begins at once here, goes on at once after a pause, and has its result at once: only with `countdown` does it count down first, and only with `highlights` are those played before the result, as for players. */
+export async function waitForGame(page: Page, { countdown = false, highlights = false }: { countdown?: boolean; highlights?: boolean } = {}): Promise<void> {
   await page.waitForFunction(() => window.kirbyMelee);
-  await page.evaluate((countdown) => {
+  await page.evaluate(({ countdown, highlights }) => {
     const k = window.kirbyMelee;
     k.setManual(true);
     if (!countdown) k.config.campaign.countdown = 0;
-  }, countdown);
+    if (!highlights) k.showHighlights = () => false;
+  }, { countdown, highlights });
 }
 
 /** The text in the config editor. (The page holds only the lines on screen.) */

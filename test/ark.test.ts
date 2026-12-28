@@ -1,23 +1,23 @@
 // What makes the campaign's ark better (rules.refits), and the aces of its fleet: names and perks for ships that win.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { Campaign, flewIn, parseCampaign, type FleetShip, type Outcome, type Place } from '../src/campaign.ts';
+import { Campaign, campaignRules, type CampaignRules, flewIn, parseCampaign, type FleetShip, type Outcome, type Place } from '../src/campaign.ts';
 import { actionsAt, atOnceText, hexInfo, optionText, outcomeText, partText } from '../src/campaign-words.ts';
 import { loadConfig } from '../src/config.ts';
 import { lend, nextTurn, questsOf } from '../src/quests.ts';
 import { worldOf } from './campaign-player.ts';
 import { readJson, shipById } from './helpers.ts';
 import { hexesOf, type Hex } from '../src/hex.ts';
-import type { CampaignConfig, CampaignGift, CampaignPlace } from '../src/types.ts';
+import type { CampaignGift, CampaignPlace } from '../src/types.ts';
 
-const { ships, game, campaign: shipped, gauntlet: { upgrades } } = await loadConfig(readJson);
+const loaded = await loadConfig(readJson), { ships, game, gauntlet: { upgrades } } = loaded, shipped = campaignRules(loaded);
 const say = (came: unknown) => outcomeText(came as Outcome, (id) => shipById(ships, id), []);
 const spot = (gives: CampaignGift = {}, guarded = false): CampaignPlace => ({
   id: 'spot', look: 'wrecks', names: ['Spot'], description: '', count: 1, where: [0, 1], alarm: 0,
   options: [{ name: 'Go', gives, ...(guarded ? { guards: { ships: [1, 1], score: [14, 14], skill: 'easy', hazards: 'low' } } : {}) }],
 });
 /** A campaign with the ark at its only place, and plenty of metal. */
-function at(places = [spot()], over: Partial<CampaignConfig> = {}, seed = 1): Campaign {
+function at(places = [spot()], over: Partial<CampaignRules> = {}, seed = 1): Campaign {
   const c = Campaign.start({ ...shipped, wing: 3, enemyWing: { two: 0, three: 0 }, dominion: ['iron_swarm'], terrain: [], places, ...over }, ships, seed, upgrades), { row, col } = c.state.places[0];
   Object.assign(c.state, { ark: { row, col }, metal: 500, crew: 100 });
   return c;
@@ -176,7 +176,7 @@ test('a second find is of another part, and with nothing left to find there is n
 });
 
 /** A campaign as it ships, with the ark on a place that so many ships guard, and a fleet of four. */
-function begun(col = 1, guards = 3, over: Partial<CampaignConfig> = {}): Campaign {
+function begun(col = 1, guards = 3, over: Partial<CampaignRules> = {}): Campaign {
   const c = Campaign.start({ ...shipped, terrain: [], places: [spot({}, true)], ...over }, ships, 1, upgrades), [first] = c.state.fleet, [place] = c.state.places;
   Object.assign(place, { row: 4, col, visited: true, guards: [Array(guards).fill('iron_swarm')] });
   Object.assign(c.state, { ark: { row: 4, col }, metal: 500, fleet: Array.from({ length: 4 }, () => ({ ...first })) });

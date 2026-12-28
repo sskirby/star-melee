@@ -1,7 +1,7 @@
 // The campaign that is under way, kept in this browser (localStorage) after everything that is done in it, so that it
 // goes on where it was after the page closes. There is one: a new campaign takes its place.
 
-import { parseCampaign, type Campaign, type CampaignState } from './campaign.ts';
+import { campaignRules, parseCampaign, type Campaign, type CampaignState } from './campaign.ts';
 import { type LastArk, lastArkFits, leftBy } from './last-ark.ts';
 import { keep } from './storage.ts';
 import type { Config } from './types.ts';
@@ -22,7 +22,8 @@ export class CampaignStore {
   /** What the browser wouldn't take (storage blocked or full). It lasts until the page closes. */
   private unsaved: string | null = null;
 
-  load({ campaign: rules, ships, gauntlet }: Pick<Config, 'campaign' | 'ships' | 'gauntlet'>): KeptCampaign {
+  load(config: Pick<Config, 'campaign' | 'missions' | 'ships' | 'gauntlet'>): KeptCampaign {
+    const { ships, gauntlet } = config, rules = campaignRules(config);
     let text = this.unsaved;
     try { text ??= localStorage.getItem(KEY); } catch { /* blocked */ }
     const campaign = parseCampaign(text, rules, ships, gauntlet.upgrades);

@@ -23,6 +23,8 @@ export interface Settings {
   wayOut: boolean;
   /** A joke about a ship that flew itself to death. */
   roasts: boolean;
+  /** The best moments of a fight, played again before its result. */
+  highlights: boolean;
   /** Which set of keys is in use (src/key-layouts.ts). */
   keyLayout: KeyLayout;
   /** The keys of the 'custom' layout, kept while another is in use. */
@@ -47,7 +49,7 @@ function asked(): Partial<Settings> {
 let address = asked();
 
 const worked = (): Settings => ({
-  detail: 'auto', frameRate: false, shipGauges: true, gravityRings: true, wayOut: true, roasts: true, keyLayout: 'any', customKeys: null, letters: 'auto',
+  detail: 'auto', frameRate: false, shipGauges: true, gravityRings: true, wayOut: true, roasts: true, highlights: true, keyLayout: 'any', customKeys: null, letters: 'auto',
   ...picked, ...address,
   /** Unless the player says so, not for one whose system asks for less motion, which can change at any time. */
   get cameraShake() { return picked.cameraShake ?? !lessMotion?.matches; },

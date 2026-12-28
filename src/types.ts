@@ -433,6 +433,7 @@ export interface GameConfig {
   arenaRules: ArenaRule[];
   collisions: { restitution: NonNegative; damagePerSpeed: NonNegative; minDamageSpeed: NonNegative; asteroidDamagePerImpulse: NonNegative };
   roasts: RoastsConfig;
+  highlights: HighlightsConfig;
   combat: { ownShotsHurt: boolean; projectileArmTime: NonNegative; repeatsPerSecond: Positive; secondaryRepeatsPerSecond: Positive; heldRestartSeconds: NonNegative };
   match: {
     /** @minItems 2 */
@@ -515,13 +516,27 @@ export interface QualityConfig {
   multisample: boolean;
 }
 
-/** game.json "roasts": end-of-round jokes about a ship that crashed itself to death (src/roast.ts). */
+/** game.json "roasts": jokes, in the highlights of a fight, about a ship that crashed itself to death (src/roast.ts). */
 export interface RoastsConfig {
   /** Only a crash at least this share of the ship's own top speed (maxSpeed) gets a roast: 0.5 = half. */
   topSpeedFraction: number;
   /** Lines for crashing into the central body (or a singularity) / an asteroid. {ship}, {body} and {speed} are filled in. */
   centralBody: string[];
   asteroid: string[];
+}
+
+/** game.json "highlights": the moments of a fight played again before its result (src/highlights.ts). */
+export interface HighlightsConfig {
+  most: Count;
+  secondsBefore: Positive;
+  secondsAfter: Positive;
+  tradeSeconds: NonNegative;
+  streak: Count;
+  /** @maximum 1 */
+  closeCrewShare: NonNegative;
+  snipeDistance: Positive;
+  mismatch: { takenShare: NonNegative; dealtShare: NonNegative };
+  lines: { trade: string[]; streak: string[]; close: string[]; snipe: string[]; mismatch: string[]; final: string[] };
 }
 
 // ---------------------------------------------------------------- the other files
@@ -1346,22 +1361,6 @@ export interface CampaignConfig {
   refits: CampaignRefit[];
   platforms: PlatformConfig;
   mines: MineConfig;
-  convoys: ConvoyConfig;
-  tugs: TugConfig;
-  goals: {
-    tug: {
-      /** @asType integer @minimum 1 @maximum 9 */
-      wrecks: number;
-    };
-    convoy: {
-      /** @asType integer @minimum 1 @maximum 20 */
-      transports: number;
-      /** @asType integer @minimum 1 @maximum 20 */
-      stop: number;
-      hp: PerPlayer;
-    };
-  };
-  wards: WardConfig;
   ambushes: AmbushConfig;
   help: CampaignHelp;
   aces: {
@@ -1396,9 +1395,29 @@ export interface CampaignConfig {
     escorts: CampaignGuards;
   };
   /** @minItems 1 */
-  missions: MissionConfig[];
-  /** @minItems 1 */
   places: CampaignPlace[];
+}
+
+/** config/missions.json. */
+export interface MissionsConfig {
+  /** @minItems 1 */
+  list: MissionConfig[];
+  goals: {
+    tug: {
+      /** @asType integer @minimum 1 @maximum 9 */
+      wrecks: number;
+    };
+    convoy: {
+      /** @asType integer @minimum 1 @maximum 20 */
+      transports: number;
+      /** @asType integer @minimum 1 @maximum 20 */
+      stop: number;
+      hp: PerPlayer;
+    };
+  };
+  convoys: ConvoyConfig;
+  tugs: TugConfig;
+  wards: WardConfig;
 }
 
 /** config/sound.json. */
@@ -1424,6 +1443,7 @@ export interface Config {
   teams: TeamsConfig;
   gauntlet: GauntletConfig;
   campaign: CampaignConfig;
+  missions: MissionsConfig;
 }
 
 /** Reads a JSON file by its path from the project root (fetch in the browser, fs in Node). */

@@ -1,5 +1,5 @@
 // The missions of a melee with PvE picked: everyone is on one team, the blue one, and takes on something together, such as the
-// flagship or a storm (config/campaign.json, `missions`). What is there grows with the number of players. This makes a fight
+// flagship or a storm (config/missions.json, `list`). What is there grows with the number of players. This makes a fight
 // of a mission: the same on every screen for the same seed. MatchFlow holds which one is picked, and MeleeMode flies it.
 // No DOM, so the tests and tools run it in Node.
 
@@ -9,7 +9,7 @@ import { teamSeats, type Seat } from './seats.ts';
 import { placesInTeam } from './sides.ts';
 import type { World, WorldOptions } from './sim.ts';
 import type { BattleSetting } from './terrain.ts';
-import type { CampaignConfig, FittedShip, MissionConfig, PerPlayer, ShipConfig } from './types.ts';
+import type { Config, FittedShip, MissionConfig, MissionsConfig, PerPlayer, ShipConfig } from './types.ts';
 import { upgraded } from './upgrades.ts';
 import { makeRng, shuffled } from './util.ts';
 
@@ -26,18 +26,18 @@ export interface MissionFight extends Pick<WorldOptions, 'holdOut' | 'ward'> {
 /** The side that the players are on, and that of whatever they are up against. */
 export const OURS = 0, THEIRS = 1;
 
-type MissionRules = Pick<CampaignConfig, 'missions' | 'flagship' | 'wards'>;
+type MissionRules = Pick<MissionsConfig, 'list' | 'wards'> & Pick<Config['campaign'], 'flagship'>;
 
-/** What a mission goes by, which has to be the same on every screen. */
-export const missionRules = ({ missions, flagship, wards }: CampaignConfig): MissionRules => ({ missions, flagship, wards });
+/** What a mission goes by, which has to be the same on every screen. The flagship is the campaign's. */
+export const missionRules = ({ missions: { list, wards }, campaign: { flagship } }: Pick<Config, 'missions' | 'campaign'>): MissionRules => ({ list, flagship, wards });
 
 /** The picked mission, or the first there is if it is gone (after a tweak). */
-export const missionOf = ({ missions }: Pick<CampaignConfig, 'missions'>, choice: MissionChoice | null): MissionConfig => missions.find((m) => m.id === choice?.id) ?? missions[0];
+export const missionOf = ({ list }: Pick<MissionsConfig, 'list'>, choice: MissionChoice | null): MissionConfig => list.find((m) => m.id === choice?.id) ?? list[0];
 
 /** A choice that was kept, or that another browser sent: null if there is no such mission. */
-export function checkMission({ missions }: Pick<CampaignConfig, 'missions'>, sent: unknown): MissionChoice | null {
+export function checkMission({ list }: Pick<MissionsConfig, 'list'>, sent: unknown): MissionChoice | null {
   const { id, level } = (sent ?? {}) as { [K in keyof MissionChoice]?: unknown };
-  return missions.some((m) => m.id === id) && SKILLS.some((s) => s === level) ? { id: id as string, level: level as Skill } : null;
+  return list.some((m) => m.id === id) && SKILLS.some((s) => s === level) ? { id: id as string, level: level as Skill } : null;
 }
 
 /** How many there are for a team of this size. */

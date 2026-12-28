@@ -1909,7 +1909,7 @@ export class OnlineSession {
     const g = this.game, { picks, you, round } = msg;
     if (!isInt(msg.heard)) return;
     if (!Array.isArray(picks) || !picks.length || picks.length > MELEE_SEATS || !isInt(you) || !isInt(round) || you === 0 || you < SPECTATOR || you >= picks.length) return;
-    const mission = msg.mission === undefined ? null : checkMission(g.config.campaign, msg.mission);
+    const mission = msg.mission === undefined ? null : checkMission(g.config.missions, msg.mission);
     if (msg.mission !== undefined && !mission) return;
     const fleets = msg.fleets === undefined ? null : this.checkFleets(msg.fleets, mission ? 1 : 2), sides = fleets && checkSides(picks.map((p: SentView | null) => p?.side), fleets.map((f) => f.team));
     if ((mission || msg.fleets !== undefined) && !sides) return;
@@ -2233,7 +2233,7 @@ export class OnlineSession {
     const isShip = (id: string) => !!this.game.shipById(id);
     const melee = msg.mode === 'melee', most = melee ? MELEE_SEATS : 2;
     const ships = checkTeam(msg.ships, isShip, most);
-    const mission = melee && msg.mission !== undefined ? checkMission(this.game.config.campaign, msg.mission) : null;
+    const mission = melee && msg.mission !== undefined ? checkMission(this.game.config.missions, msg.mission) : null;
     if (melee && msg.mission !== undefined && !mission) return null;
     const goal = melee && msg.goal !== undefined ? checkGoal(msg.goal) : undefined;
     if (goal === null) return null;
@@ -2569,7 +2569,7 @@ export class OnlineSession {
     this.lock = null; // this duel's lockstep is done; ships drift until the next one
     const { recording, world } = this.game;
     // Our copy may have gone another way since worlds were last compared, or not have got to the end.
-    if (!recording?.complete || TeamMatch.resultOf(world!).crew.join() !== result.crew.join()) this.game.recording = null;
+    if (recording && TeamMatch.resultOf(world!).crew.join() !== result.crew.join()) recording.spoilt = true;
     this.game.current!.fightOver(result);
   }
 
@@ -2629,8 +2629,8 @@ const takesOffers = (run: CoopRun, picks: unknown): boolean =>
 const matchMode = ({ mode }: Pick<MatchFlow, 'mode'>): MatchMode => (isOnlineMode(mode) ? mode : 'duel');
 
 /** Fingerprint of the config both sides must share. */
-function configHash(config: Pick<Config, 'teams' | 'campaign'> & Parameters<typeof rulesHash>[0]): string {
-  return hashText(JSON.stringify([rulesHash(config), config.teams, missionRules(config.campaign), goalRules(config.campaign)]));
+function configHash(config: Pick<Config, 'teams' | 'campaign' | 'missions'> & Parameters<typeof rulesHash>[0]): string {
+  return hashText(JSON.stringify([rulesHash(config), config.teams, missionRules(config), goalRules(config.missions)]));
 }
 
 /** The highest number the guest takes for an input delay setting. */

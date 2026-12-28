@@ -9,13 +9,13 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { execFileSync } from 'node:child_process';
 import { readdir, readFile, writeFile } from 'node:fs/promises';
-import { Campaign, howItWent, parseCampaign, type CampaignBattle, type CampaignState } from '../src/campaign.ts';
+import { Campaign, campaignRules, howItWent, parseCampaign, type CampaignBattle, type CampaignState } from '../src/campaign.ts';
 import { loadConfig } from '../src/config.ts';
 import { playTurn, worldOf } from './campaign-player.ts';
 import { readJson } from './helpers.ts';
 
 const FOLDER = new URL('golden/campaigns/', import.meta.url);
-const { game, ships, campaign: rules, gauntlet: { upgrades } } = await loadConfig(readJson);
+const loaded = await loadConfig(readJson), { game, ships, gauntlet: { upgrades } } = loaded, rules = campaignRules(loaded);
 
 /** What is worth having an example of: everything that is saved, and each kind of battle. */
 const traits = (s: CampaignState): string[] => [

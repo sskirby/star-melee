@@ -1,6 +1,6 @@
 // The screens of a team battle (src/modes/team-battle.ts): between two duels, and how it ended.
 
-import { isLong, leaveHintNote, offlineOnline, othersName, PartedButtons, Roasts, TallyLine, tallyNews, waitingForThem, whoIsLost } from './between-ui.tsx';
+import { isLong, leaveHintNote, offlineOnline, othersName, PartedButtons, TallyLine, tallyNews, waitingForThem, whoIsLost } from './between-ui.tsx';
 import type { Game } from './main.ts';
 import { headline, type ModeScreens, type Result } from './mode-ui.ts';
 import { OwnTeam, PlayerColumn, playersNews, TEAM_TAP_HINT } from './picker-ui.tsx';
@@ -55,7 +55,6 @@ function Between({ g }: GameProps) {
     <Overlay id="between" bar={!!g.online}>
       <Title small={isLong(r.title)} color={r.color}>{r.title}</Title>
       <Sub>{r.sub}</Sub>
-      <Roasts g={g} />
       {/* Above the teams: below them, a phone's Next battle button would cover it. */}
       {!g.parted && <p className="m-0 text-lg">Next: <b style={{ color: g.colors[0] }}>{next[0]}</b> vs <b style={{ color: g.colors[1] }}>{next[1]}</b></p>}
       <Teams g={g} />

@@ -39,7 +39,7 @@ import { takeTurns, updateTether } from './sim/ships.ts';
 import { moveClaws } from './sim/claw.ts';
 import { hypot } from './trig.ts';
 import type { BeamAbility, CameraConfig, FittedShip, GameConfig, Input, ShipConfig, Slot, WayOutConfig } from './types.ts';
-import type { Asteroid, Drone, Gate, Hazard, Mine, Moving, CentralBody, Convoy, Hulk, Part, Platform, Point, PowerUp, Projectile, Ship, SimEvent, SolidBody, Target, Transport, Turns, Wall, Ward, Well, Zone } from './entities.ts';
+import type { HitRecord, HurtBy, Asteroid, Drone, Gate, Hazard, Mine, Moving, CentralBody, Convoy, Hulk, Part, Platform, Point, PowerUp, Projectile, Ship, SimEvent, SolidBody, Target, Transport, Turns, Wall, Ward, Well, Zone } from './entities.ts';
 import { clamp01 } from './curves.ts';
 
 export type * from './entities.ts';
@@ -204,6 +204,8 @@ export class World {
   spared = false;
   /** Called with every event as it happens (e.g. the sound system). */
   onEvent?: (ev: SimEvent, world: World) => void;
+  /** Notes who hits whom, for the highlights (src/highlights.ts). It must change nothing. */
+  record?: HitRecord;
   /** Called as each step begins (the renderer remembers where everything was: src/between-steps.ts). */
   beforeStep?: () => void;
 
@@ -567,7 +569,7 @@ export class World {
   lureOf(owner: Ship, from: Point = owner): Target | null { return lureOf(this, owner, from); }
   quarryOf(owner: Ship, from: Point, shipsOnly = false): Target | null { return quarryOf(this, owner, from, shipsOnly); }
   damage(t: Target, amount: number, x?: number, y?: number, source?: Ship): void { damage(this, t, amount, x, y, source); }
-  damageShip(s: Ship, amount: number, x = s.x, y = s.y, crash: Ship['crashedInto'] = null): void { damageShip(this, s, amount, x, y, crash); }
+  damageShip(s: Ship, amount: number, x = s.x, y = s.y, crash: Ship['crashedInto'] = null, from: HurtBy = null): void { damageShip(this, s, amount, x, y, crash, undefined, false, from); }
   damageAsteroid(a: Asteroid, amount: number): void { damageAsteroid(this, a, amount); }
   collide(): void { collide(this); }
 }

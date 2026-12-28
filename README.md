@@ -137,6 +137,10 @@ changes ships, and starts again with a match in which one has switched between h
 speaker button in the corner shows a volume slider while the mouse is over it, also on the pause screen. Some keyboards can't register many keys at once
 (ghosting); if one player's keys stop responding, try another layout, or a second keyboard for player 2.
 
+**Highlights** play before the result of a fight that had any: ships that flew themselves to death, with a joke about each, long shots, two ships that destroyed each other, one that
+destroyed several enemies, one that never got to hit back, and a win with next to no crew left. Enter, Esc or Skip goes on to the result. **Watch highlights** on the
+result screen (or H) plays them again. **Highlights afterwards** in the settings stops them from playing by themselves, and `highlights` in `config/game.json` has their lines and what counts as one. There are none where Watch replay isn't offered.
+
 **Watch replay** on the result screen (or R, `replay` in `controls.json`) shows the last seconds of the fight again (`match.replaySeconds` in
 `config/game.json`, 10 to start with), and dragging
 its timeline goes to any other moment of the fight. Space pauses it, H plays it at half speed and Esc goes back.
@@ -221,7 +225,7 @@ file does (the config editor shows the same note for the field under the cursor)
 
 - `config/game.json`: the arena, physics and gravity, the central body (a planet, star or
   black hole) and its hazards, asteroids, power-ups, collision damage, start positions, the computer
-  pilot, the roasts on the result screen, and how it all looks (`render`). `variety` rolls
+  pilot, the highlights of a fight and their jokes, and how it all looks (`render`). `variety` rolls
   each match's central body, asteroid colours and sky from its seed, and `hazardMultipliers`
   sets what the Hazards switch of the menu's Arena panel (low, normal, high) multiplies. `customHazards`
   sets what its words for each hazard picked on its own come to, and `arenaRules` lists its special rules.
@@ -229,6 +233,7 @@ file does (the config editor shows the same note for the field under the cursor)
 - `config/teams.json`: team battle budgets and rules (see [Team battles](#team-battles)).
 - `config/gauntlet.json`: the gauntlet's fights, upgrades and points (see [Gauntlet](#gauntlet)).
 - `config/campaign.json`: the campaign's map, places, flagship and what things cost. (See [Campaign](#campaign).)
+- `config/missions.json`: the missions and goals of a [melee](#melee), and the convoys, wrecks to tow and ships to protect that they and the campaign's battles have.
 - `config/sound.json`: sound effects (see [Sound](#sound)).
 - `config/ships/index.json`: which ships appear in the picker.
 - `config/ships/<id>.json`: one file per ship.
@@ -236,7 +241,7 @@ file does (the config editor shows the same note for the field under the cursor)
 Any field you leave out of a ship falls back to a default (all but `id` and `name`).
 
 In a built copy, a setting the game needs that another file leaves out is as the game shipped
-with it, and so is all of `net.json`, `sound.json`, `teams.json`, `gauntlet.json` or `campaign.json` if you delete that file (for
+with it, and so is all of `net.json`, `sound.json`, `teams.json`, `gauntlet.json`, `campaign.json` or `missions.json` if you delete that file (for
 a silent mod, set `enabled` to `false` in `sound.json`). In a checkout, the files in `config/`
 are themselves the defaults, so keep every file and setting there.
 
@@ -369,7 +374,7 @@ Two teams can also fight about something else than to be the last one flying (**
 - **Tug of war:** a wreck drifts round the middle. A ship that comes close hooks it on a line, and tows it to its team's gate. The first team to bring in two wins.
 - **Convoy:** five transports of one team cross the arena. The other wins by stopping three of them, and loses once three have got away. The menu says who attacks, and **Swap** turns that round.
 
-The numbers are `goals`, `tugs` and `convoys` in `config/campaign.json`.
+The numbers are `goals`, `tugs` and `convoys` in `config/missions.json`.
 
 **PvE** puts everyone on one team, against a mission instead of other players. Pick one, and Easy, Normal or Hard, on the right of the menu (online any player can):
 
@@ -378,7 +383,7 @@ The numbers are `goals`, `tugs` and `convoys` in `config/campaign.json`.
 - **Hold out** while enemies keep coming, or **Ride out the storm**.
 
 There can be one player to four, and computers can fly with you. The more there are, the harder the mission gets. The team shares one list of ships, as above, and has failed once it is out of them.
-The numbers are in `config/campaign.json`, where you can also add missions of your own: `missions`, and for the flagship's parts and the jump ship `flagship` and `wards`.
+The numbers are in `config/missions.json`, where you can also add missions of your own to `list`. The jump ship is `wards` there, and the flagship's parts are `flagship` in `config/campaign.json`.
 
 In a melee of three or four, your camera shows everyone up to a limit (`render.camera.maxViewHeight`). Past that it stays with your own ship, and arrows at the edge
 point to the others. Two people at one screen, and whoever is out of ships, or watches, see everyone.

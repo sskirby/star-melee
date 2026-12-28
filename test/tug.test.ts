@@ -4,7 +4,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { teamSeats } from '../src/seats.ts';
 import { AIPilot } from '../src/ai.ts';
-import { Campaign } from '../src/campaign.ts';
+import { Campaign, campaignRules } from '../src/campaign.ts';
 import { battleResult, hexInfo, holdText, optionText, outcomeText } from '../src/campaign-words.ts';
 import { loadConfig } from '../src/config.ts';
 import { hashWorld, loadWorld, saveWorld } from '../src/netstate.ts';
@@ -22,7 +22,7 @@ import { flyBattle, worldOf } from './campaign-player.ts';
 import { readJson, wellEquipped } from './helpers.ts';
 import { FULL_TURN } from '../src/angles.ts';
 
-const { campaign, ships, game } = await loadConfig(readJson), spec = campaign.tugs, kind = campaign.places.find((p) => p.id === 'tug')!;
+const loaded = await loadConfig(readJson), { ships, game } = loaded, campaign = campaignRules(loaded), spec = campaign.tugs, kind = campaign.places.find((p) => p.id === 'tug')!;
 const A = byId('iron_swarm'), B = byId('chrome_raider'), SIDES = [0, 0, 1, 1], GO = { thrust: true };
 
 /** Two against two with a wreck between them. Nobody is hurt, unless they are to be. */

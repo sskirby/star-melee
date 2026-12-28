@@ -25,8 +25,8 @@ async function afterLoss({ from = 'star', to = 'planet', armed = false }: { from
   }
   k.startsIn = 0;
   k.setRendering(true);
-  /** (Nobody else is lost meanwhile.) */
-  const play = (seconds: number) => { for (const s of k.world!.ships) s.invuln = 99; for (let i = 0; i < Math.round(seconds * 60); i++) k.tick(1 / 60); };
+  /** (Nobody else is lost meanwhile: made safe on every tick, as an ability that does so for a moment ends it.) */
+  const play = (seconds: number) => { for (let i = 0; i < Math.round(seconds * 60); i++) { for (const s of k.world!.ships) { s.invuln = 99; s.crew = Math.max(s.crew, 1); } k.tick(1 / 60); } };
   return { k, w: k.world!, r: k.renderer, play };
 }
 const linesOf = (v: CentralBodyView) => v.reveal.line.value / v.obj.scale.x / v.body.radius;

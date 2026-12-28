@@ -207,7 +207,9 @@ for (const device of ['computer', 'touch'] as const) test.describe(device === 't
           for (let n = 0; n < 60; n++) g.tick(1 / 60);
         }
       });
-      await expect(page.locator('#over')).toBeVisible();
+      // (With the button for the highlights, which these fights don't all have.)
+      await page.evaluate(() => { const g = window.kirbyMelee; g.highlights = [{ start: 0, end: 1, moments: [] }]; g.render(); });
+      await expect(page.locator('#btn-highlights')).toBeAttached();
       await look(page, `${mode}, over`);
     }
   });
@@ -340,14 +342,14 @@ for (const device of ['computer', 'touch'] as const) test.describe(device === 't
     await says('holding out', () => { const g = window.kirbyMelee; Object.assign(g.world!, { holdOut: { side: 0, seconds: g.world!.time + 80 } }); g.render(); });
     await says('taking over a ship', () => { const g = window.kirbyMelee; g.campaign.takeOvers = [{ player: 0, from: 0, seat: 0, since: 0, until: 999 }]; g.render(); });
     await says('a convoy', () => {
-      const g = window.kirbyMelee, spec = g.config.campaign.convoys;
+      const g = window.kirbyMelee, spec = g.config.missions.convoys;
       g.campaign.takeOvers = [];
       Object.assign(g.world!, { holdOut: undefined, convoys: [{ id: 9001, kind: 'convoy', side: 1, spec, x: 0, y: 1300, angle: 0, length: 3400, count: 3, sent: 3, caught: 1, away: 1, t: 0 }] });
       g.render();
     });
     await says('leaving', () => { const g = window.kirbyMelee; Object.assign(g.world!, { leaving: 0 }); g.render(); });
     await says('a wreck', () => {
-      const g = window.kirbyMelee, w = g.world!, spec = g.config.campaign.tugs;
+      const g = window.kirbyMelee, w = g.world!, spec = g.config.missions.tugs;
       Object.assign(w, { convoys: [], leaving: null, tug: { side: 0, spec }, hulks: [{ id: 9004, kind: 'hulk', spec, x: 0, y: 1300, vx: 0, vy: 0, r: 46, mass: 60, alive: true, angle: 0, by: w.ships[1].id, length: 100 }] });
       g.render();
     });
@@ -464,6 +466,31 @@ for (const device of ['computer', 'touch'] as const) test.describe(device === 't
       await expect(page.locator(mode === 'team' ? '#between' : '#stopped')).toContainText('left the game');
       await look(page, `gone in a ${mode === 'team' ? 'battle, between two duels' : 'duel'}`);
     }
+  });
+
+  test('the highlights of a fight, with the longest names and lines, and word from the opponent', async ({ page }) => {
+    await open(page, { highlights: true });
+    await soundOn(page);
+    await page.evaluate(() => {
+      const g = window.kirbyMelee, longest = g.config.ships.toSorted((a, b) => b.name.length - a.name.length)[0];
+      g.startMatch({ ships: [longest.id, longest.id], humans: [true, true], seed: 1 });
+      for (let i = 0; i < 300; i++) g.tick(1 / 60);
+      const w = g.world!, s = w.ships[1];
+      Object.assign(s, { shield: 0, invuln: 0 });
+      w.damageShip(s, 999, s.x, s.y, { what: 'centralBody', speed: 999 });
+      for (let i = 0; i < 900 && !g.toldMoment; i++) g.tick(1 / 60);
+      const { lines } = g.config.game.highlights, long = [...Object.values(lines).flat(), ...g.config.game.roasts.centralBody].toSorted((a, b) => b.length - a.length)[0];
+      g.highlight!.moments[0].line = long.replace('{ship}', longest.name).replace('{other}', longest.name).replace('{killer}', longest.name);
+      g.parted = { reason: 'The other player left the game. The room is closed.' };
+      g.render();
+    });
+    await expect(page.locator('#btn-skip-highlights')).toBeVisible();
+    await look(page, 'the highlights');
+    await page.evaluate(() => { const g = window.kirbyMelee; g.sound.muteKey(); g.render(); });
+    await look(page, 'the highlights, with the sound off');
+    await page.locator('#btn-skip-highlights').click();
+    await expect(page.locator('#btn-highlights')).toBeVisible();
+    await look(page, 'the result, with a button for the highlights');
   });
 
   test('a replay, a message over each screen, and the config editor', async ({ page }) => {

@@ -3,11 +3,12 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { AIPilot } from '../src/ai.ts';
 import { degrees, normAngle, radians, fromDegrees } from '../src/angles.ts';
-import { Campaign, crewLeft, flewIn, parseCampaign, rebelsLeft, type CampaignBattle } from '../src/campaign.ts';
+import { Campaign, campaignRules, crewLeft, flewIn, parseCampaign, rebelsLeft, type CampaignBattle } from '../src/campaign.ts';
 import { oddityOf } from '../src/quests.ts';
 import { nextInReserve, sendHelp } from '../src/ark-help.ts';
 import { hexInfo, holdText } from '../src/campaign-words.ts';
 import { loadConfig } from '../src/config.ts';
+import { FightLog } from '../src/highlights.ts';
 import { hashWorld, loadWorld, saveWorld } from '../src/netstate.ts';
 import { World } from '../src/sim.ts';
 import { trackedTarget } from '../src/sim/beams.ts';
@@ -21,7 +22,7 @@ import { ability, readJson, wellEquipped } from './helpers.ts';
 import type { Ship } from '../src/entities.ts';
 import type { BeamAbility, ChannelAbility, FittedShip, FlagshipFit, ShipConfig } from '../src/types.ts';
 
-const { game, ships, campaign, gauntlet: { upgrades } } = await loadConfig(readJson);
+const loaded = await loadConfig(readJson), { game, ships, gauntlet: { upgrades } } = loaded, campaign = campaignRules(loaded);
 const shipped = Campaign.start(campaign, ships, 1, upgrades).flagship, fit = shipped.flagship!;
 
 /** Its batteries hold their fire, to see what the rest of it does. */
@@ -929,4 +930,16 @@ test('the battle is lost with the last ship of the fleet and of the rebels', () 
   }
   run(w, game.match.endDelay + 0.5);
   assert.deepEqual([w.over, w.winner], [true, 1]);
+});
+
+test('a part destroyed by a ram is the doing of the ship that rammed it', () => {
+  const { w, s, b, part } = facing({ mine: byId('basilica_dreadnought'), change: { crewPerPart: 999 } }), nose = part('nose'), log = new FightLog(w);
+  quiet(w);
+  b.invuln = 0;
+  nose.hp = 1;
+  run(w, 0.1, [{ secondary: true }]);
+  Object.assign(s, { x: nose.x + nose.r + s.r + 5, y: nose.y, vx: -600, vy: 0 });
+  run(w, 0.1);
+  log.look(1);
+  assert.equal(log.losses.find((l) => l.id === b.id)?.killer?.id, s.id);
 });

@@ -1,7 +1,7 @@
 // The rules of the campaign (src/campaign.ts), on small maps made for each test, and the shipped one played by a computer.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { Campaign, crewLeft, parseCampaign, redrawsOf, type CampaignState, type DominionNews, type Outcome, type Place } from '../src/campaign.ts';
+import { Campaign, campaignRules, type CampaignRules, crewLeft, parseCampaign, redrawsOf, type CampaignState, type DominionNews, type Outcome, type Place } from '../src/campaign.ts';
 import { hexDistance, hexesOf, sameHex, type Hex } from '../src/hex.ts';
 import { loadConfig } from '../src/config.ts';
 import { World } from '../src/sim.ts';
@@ -11,9 +11,9 @@ import { improved, takes } from '../src/improvements.ts';
 import { flyBattle, playTurn, worldOf } from './campaign-player.ts';
 import { readJson, shipById, unsigned, wellEquipped } from './helpers.ts';
 import { optionText, outcomeText } from '../src/campaign-words.ts';
-import type { CampaignConfig, CampaignGuards, CampaignPlace, PlaceGuards, ShipSignature } from '../src/types.ts';
+import type { CampaignGuards, CampaignPlace, PlaceGuards, ShipSignature } from '../src/types.ts';
 
-const { game, ships: shippedShips, campaign: shipped, gauntlet: { upgrades } } = await loadConfig(readJson);
+const loaded = await loadConfig(readJson), { game, ships: shippedShips, gauntlet: { upgrades } } = loaded, shipped = campaignRules(loaded);
 /** What two ships have for a signature in these tests: a plain number each, which is easy to tell. */
 const PLAIN: Record<string, ShipSignature> = {
   iron_swarm: { name: 'Hot lasers', description: 'Its lasers hit harder', change: { primary: { type: 'projectile', damage: 2 } } },
@@ -24,11 +24,11 @@ const swarm = shipById(ships, 'iron_swarm'), raider = shipById(ships, 'chrome_ra
 
 const guards: CampaignGuards = { ships: [1, 1], score: [14, 14], skill: 'easy', hazards: 'low' };
 const place = (over: Partial<CampaignPlace> = {}): CampaignPlace => ({ id: 'spot', look: 'wrecks', names: ['Spot'], description: '', count: 1, where: [0, 1], options: [{ name: 'Search', gives: { metal: 7, crew: 3 } }], alarm: 1, ...over });
-const rules = (over: Partial<CampaignConfig> = {}): CampaignConfig => ({
+const rules = (over: Partial<CampaignRules> = {}): CampaignRules => ({
   ...structuredClone(shipped), start: { ...shipped.start, metal: 40, crew: 60, ships: ['iron_swarm', 'chrome_raider'] }, dominion: ['iron_swarm'], terrain: [], places: [place()], ...over,
 });
 /** A campaign with the ark on its first place already. */
-function there(over: Partial<CampaignConfig> = {}): Campaign {
+function there(over: Partial<CampaignRules> = {}): Campaign {
   const c = wellEquipped(Campaign.start(rules(over), ships, 1)), { row, col } = c.state.places[0];
   c.state.ark = { row, col };
   c.state.places[0].visited = true;
@@ -729,7 +729,7 @@ const flying = place({ id: 'patrol', look: 'patrol', names: ['Patrol'], alarm: 0
 const base = place({ id: 'mine', look: 'mine', names: ['Mine'], options: [{ name: 'Take', guards, gives: {}, holds: true }], eachTurn: { metal: 4 } });
 const raiders = { ...flying, id: 'raiders', names: ['Raiders'], count: 0 };
 /** A campaign with this on the map and nothing else: the ark at row 4, column 2, the flagship at row 4, column 11. */
-function galaxy(places: Partial<Place>[], state: Partial<CampaignState> = {}, over: Partial<CampaignConfig> = {}): Campaign {
+function galaxy(places: Partial<Place>[], state: Partial<CampaignState> = {}, over: Partial<CampaignRules> = {}): Campaign {
   const c = Campaign.start(rules({ places: [flying, base, raiders], ...over }), ships, 3);
   Object.assign(c.state, {
     ark: { row: 4, col: 2 }, from: { row: 4, col: 2 }, flagship: { row: 4, col: 11 }, trail: null, noticed: [],
@@ -1237,7 +1237,7 @@ test('a campaign kept before patrols moved goes on, and they set out', () => {
 
 const LEECH = 'mire_leech';
 /** At a place with these guards. */
-const facing = (ids: string[], over: Partial<CampaignConfig> = {}) => {
+const facing = (ids: string[], over: Partial<CampaignRules> = {}) => {
   const c = there({ places: [place({ options: [{ name: 'Fight', guards, gives: {} }] })], ...over });
   c.state.places[0].guards = [ids];
   c.act(0);
@@ -1552,7 +1552,7 @@ test('a signature changes the abilities of its ship to others that the game can 
 });
 
 /** A campaign that has just learnt an improvement, with these rules for blueprints. `own`: whose signatures are on offer. */
-function learnt(over: Partial<CampaignConfig['blueprints']> = {}, turn = 1, state: Partial<CampaignState> = {}) {
+function learnt(over: Partial<CampaignRules['blueprints']> = {}, turn = 1, state: Partial<CampaignState> = {}) {
   const c = Campaign.start(rules({ blueprints: { ...shipped.blueprints, ...over }, places: [place({ options: [{ name: 'Learn', gives: { improvements: 1 } }] })] }), ships, 1, upgrades), { row, col } = c.state.places[0];
   Object.assign(c.state, { ark: { row, col }, turn }, state);
   c.act(0);
@@ -1800,7 +1800,7 @@ test('a graft replaces the special and leaves what the signature does to the gun
 });
 
 test('now and then one of the improvements to choose from is a graft, of a ship that the ark can build', () => {
-  const learn = (grafts: { chance: number; room: number; does: Record<string, string> }, turn: number, gives: Record<string, number> = { improvements: 1 }, over: Partial<CampaignConfig> = {}, from = ships) => {
+  const learn = (grafts: { chance: number; room: number; does: Record<string, string> }, turn: number, gives: Record<string, number> = { improvements: 1 }, over: Partial<CampaignRules> = {}, from = ships) => {
     const c = Campaign.start(rules({ ...over, blueprints: { ...shipped.blueprints, ...over.blueprints, grafts }, places: [place({ options: [{ name: 'Learn', gives }] })] }), from, 1, upgrades), { row, col } = c.state.places[0];
     Object.assign(c.state, { ark: { row, col }, turn });
     c.act(0);
