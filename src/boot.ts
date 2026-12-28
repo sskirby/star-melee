@@ -41,7 +41,7 @@ async function boot() {
   try {
     let problems: Problem[] = [];
     setOwnShips(SHIPPED_SHIPS);
-    const config = await loadConfig(tweakedReadJson(readShipped, tweaks), (found) => { problems = found; });
+    const config = loadConfig(tweakedReadJson(readShipped, tweaks), (found) => { problems = found; });
     if (problems.length) console.warn(`The config has mistakes the game can be played with:\n${describeProblems(problems)}`); // for whoever is editing the files
     where = 'start';
     if (tweaked) markStarting();

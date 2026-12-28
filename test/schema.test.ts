@@ -3,7 +3,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { readdirSync, readFileSync } from 'node:fs';
-import { readFile } from 'node:fs/promises';
 import { loadConfig } from '../src/config.ts';
 import { ABILITY_DEFAULTS } from '../src/config-defaults.ts';
 import { checkFile, fillIn, checkValue, ConfigError, describeProblems, kindOf, type Problem, type Schema } from '../src/schema.ts';
@@ -14,11 +13,11 @@ import { makeRng } from '../src/util.ts';
 import { configSchemas } from '../tools/config-schemas.ts';
 import { tweakedReadJson, parseTweaks, exportTweaks, checkTweakFiles } from '../src/tweaks.ts';
 import { cpuTime, shipById } from './helpers.ts';
-import type { Json, TweakFiles } from '../src/types.ts';
+import type { Config, Json, TweakFiles } from '../src/types.ts';
 
-const fsRead = async (path: string) => {
+const fsRead = (path: string) => {
   let text: string;
-  try { text = await readFile(new URL(`../${path}`, import.meta.url), 'utf8'); } catch { throw new Error(`Could not load ${path} (404)`); }
+  try { text = readFileSync(new URL(`../${path}`, import.meta.url), 'utf8'); } catch { throw new Error(`Could not load ${path} (404)`); }
   return JSON.parse(text);
 };
 const load = (files: TweakFiles) => loadConfig(tweakedReadJson(fsRead, files));
@@ -27,9 +26,9 @@ const TALON = 'config/ships/talon_interceptor.json';
 
 const SINGULARITY = 'config/ships/singularity_frigate.json', GAME = 'config/game.json';
 /** What loadConfig() says about tweaks that don't stop it. */
-async function harmless(files: TweakFiles): Promise<string> {
+function harmless(files: TweakFiles): string {
   let found: Problem[] = [];
-  await loadConfig(tweakedReadJson(fsRead, files), (problems) => { found = problems; });
+  loadConfig(tweakedReadJson(fsRead, files), (problems) => { found = problems; });
   return describeProblems(found);
 }
 
@@ -43,29 +42,29 @@ function assertInOrder(text: string, ...parts: string[]): void {
   }
 }
 /** The tweaks can be played with, and what is pointed out says each of these, in this order. */
-const assertPointsOut = async (files: TweakFiles, ...parts: string[]) => assertInOrder(await harmless(files), ...parts);
+const assertPointsOut = (files: TweakFiles, ...parts: string[]) => assertInOrder(harmless(files), ...parts);
 /** The config is not loaded, and why says each of these, in this order. */
-const assertFails = (loading: Promise<unknown>, ...parts: string[]) => assert.rejects(loading, (e: Error) => { assertInOrder(e.message, ...parts); return true; });
-const assertRefused = (files: TweakFiles, ...parts: string[]) => assertFails(load(files), ...parts);
+const assertFails = (load: () => unknown, ...parts: string[]) => assert.throws(load, (e: Error) => { assertInOrder(e.message, ...parts); return true; });
+const assertRefused = (files: TweakFiles, ...parts: string[]) => assertFails(() => load(files), ...parts);
 
-test('a battle of the campaign to hold out in is said not to go with a convoy', async () => {
+test('a battle of the campaign to hold out in is said not to go with a convoy', () => {
   const { places } = JSON.parse(readFileSync('config/campaign.json', 'utf8')) as { places: { id: string; options: { guards?: object }[] }[] }, at = places.findIndex((p) => p.id === 'convoy');
   const holdOut = places.flatMap((p) => p.options).map((o) => (o.guards as { holdOut?: object } | undefined)?.holdOut).find(Boolean);
   assert.ok(holdOut);
   Object.assign(places[at].options[0].guards!, { holdOut });
-  await assertPointsOut({ 'config/campaign.json': { places } }, 'guards.holdOut does nothing with a convoy');
+  assertPointsOut({ 'config/campaign.json': { places } }, 'guards.holdOut does nothing with a convoy');
 });
 
-test('a ship whose limpets are not said to do anything is reported', async () => {
-  await assertPointsOut({ 'config/ships/bastion_carrier.json': { secondary: { drone: 'limpet' } } }, 'bastion_carrier.json: secondary.limpet is missing');
+test('a ship whose limpets are not said to do anything is reported', () => {
+  assertPointsOut({ 'config/ships/bastion_carrier.json': { secondary: { drone: 'limpet' } } }, 'bastion_carrier.json: secondary.limpet is missing');
 });
 
-test('the shipped config passes its own checks', async () => {
-  assert.equal(await harmless({}), '');
+test('the shipped config passes its own checks', () => {
+  assert.equal(harmless({}), '');
 });
 
-test('schemas/ is up to date with the config types (mise run docs)', async () => {
-  for (const [file, text] of Object.entries(configSchemas())) assert.equal(await readFile(new URL(`../schemas/${file}`, import.meta.url), 'utf8'), text, file);
+test('schemas/ is up to date with the config types (mise run docs)', () => {
+  for (const [file, text] of Object.entries(configSchemas())) assert.equal(readFileSync(new URL(`../schemas/${file}`, import.meta.url), 'utf8'), text, file);
 });
 
 test('the checker knows every keyword the schemas use', () => {
@@ -82,16 +81,16 @@ test('the checker knows every keyword the schemas use', () => {
 });
 
 /** The game's config as shipped. */
-const shipped = await load({});
+const shipped = load({});
 
-test('a whole section of game.json that a tweak removes is put back as shipped', async () => {
+test('a whole section of game.json that a tweak removes is put back as shipped', () => {
   for (const key of ['physics', 'arena', 'centralBody', 'asteroids', 'variety', 'hazardMultipliers', 'collisions', 'roasts', 'combat', 'match', 'ai', 'render']) {
-    assert.deepEqual((await load({ [GAME]: { [key]: null } })).game, shipped.game, key);
+    assert.deepEqual(load({ [GAME]: { [key]: null } }).game, shipped.game, key);
   }
 });
 
-test('a setting deep in game.json that a tweak removes is put back, and what else was tweaked stays', async () => {
-  const { game } = await load({ [GAME]: { render: { camera: { margin: null, minViewHeight: 500 }, nebulaPalettes: null }, centralBody: { solarFlares: { interval: null, warning: 1 } } } });
+test('a setting deep in game.json that a tweak removes is put back, and what else was tweaked stays', () => {
+  const { game } = load({ [GAME]: { render: { camera: { margin: null, minViewHeight: 500 }, nebulaPalettes: null }, centralBody: { solarFlares: { interval: null, warning: 1 } } } });
   assert.deepEqual(game.render.camera, { ...shipped.game.render.camera, minViewHeight: 500 });
   assert.deepEqual(game.render.nebulaPalettes, shipped.game.render.nebulaPalettes);
   assert.deepEqual(game.centralBody.solarFlares, { ...shipped.game.centralBody.solarFlares, warning: 1 });
@@ -105,9 +104,9 @@ for (const [what, files, part] of [
   // Issue 129: a well without a strength used to be accepted, and turned positions into NaN once it opened.
   ['of a ship\'s gravity well', { [SINGULARITY]: { secondary: { well: { strength: null } } } }, 'ships'],
 ] as const) {
-  test(`a setting ${what} that a tweak removes is put back as shipped`, async () => {
+  test(`a setting ${what} that a tweak removes is put back as shipped`, () => {
     const expected = part === 'net' ? { ...shipped.net, roomPrefix: 'x' } : shipped[part];
-    assert.deepEqual((await load(files))[part], expected);
+    assert.deepEqual(load(files)[part], expected);
   });
 }
 
@@ -115,9 +114,9 @@ test('every config file is of a kind that the game knows', () => {
   for (const name of readdirSync('config').filter((file) => file.endsWith('.json'))) assert.equal(kindOf(`config/${name}`), name.slice(0, -'.json'.length));
 });
 
-test('a setting the game needs that no shipped file has is missing', async () => {
-  await assertRefused({ [GAME]: { match: { startPositions: [] } } }, 'startPositions needs at least 2 in its list, not 0');
-  await assertRefused({ [GAME]: { render: { quality: { high: null, low: null } } } }, 'quality needs "high" or "low"');
+test('a setting the game needs that no shipped file has is missing', () => {
+  assertRefused({ [GAME]: { match: { startPositions: [] } } }, 'startPositions needs at least 2 in its list, not 0');
+  assertRefused({ [GAME]: { render: { quality: { high: null, low: null } } } }, 'quality needs "high" or "low"');
 });
 
 const abilityShip = (primary: object) => ({ id: 'x', name: 'X', primary });
@@ -132,13 +131,13 @@ test('the same type of ability is given what the shipped one had', () => {
   assert.deepEqual(fillIn('ship', abilityShip({ type: 'channel', trail: {} }), withTrail('channel')), withTrail('channel'));
 });
 
-test('a setting the game can do without stays out when a tweak removes it', async () => {
-  const { game, controls } = await load({ [GAME]: { centralBody: { solarFlares: null, ionJets: null, slingshot: null }, asteroids: { layouts: { belt: null, shower: null } } }, 'config/controls.json': { pause: null } });
+test('a setting the game can do without stays out when a tweak removes it', () => {
+  const { game, controls } = load({ [GAME]: { centralBody: { solarFlares: null, ionJets: null, slingshot: null }, asteroids: { layouts: { belt: null, shower: null } } }, 'config/controls.json': { pause: null } });
   assert.deepEqual([game.centralBody.solarFlares, game.centralBody.ionJets, game.centralBody.slingshot, game.asteroids.layouts.belt, game.asteroids.layouts.shower, controls.pause], Array(6).fill(undefined));
 });
 
-test('one quality level can be removed', async () => {
-  for (const key of ['high', 'low'] as const) assert.equal((await load({ [GAME]: { render: { quality: { [key]: null } } } })).game.render.quality[key], undefined);
+test('one quality level can be removed', () => {
+  for (const key of ['high', 'low'] as const) assert.equal(load({ [GAME]: { render: { quality: { [key]: null } } } }).game.render.quality[key], undefined);
 });
 
 /** What is wrong with a ship of one's own with these settings. */
@@ -198,28 +197,28 @@ for (const [by, primary] of [
   test(`an ability whose shots are multiplied by ${by} to far too many is refused`, () => assertRefused(gun(primary), TOO_MANY));
 }
 
-test('many shots are fine where they do not multiply to more than 500 at once', async () => {
-  await load(gun({ ...MANY, muzzles: null, salvo: { count: 20, interval: 0.001 } }));
-  await load(gun({ ...MANY, muzzles: null, sides: Array(21).fill(0), maxActive: 100 }));
-  await load(gun({ ...MANY, alternateMuzzles: true, muzzles: Array(21).fill({ x: 0, y: 0 }) }));
+test('many shots are fine where they do not multiply to more than 500 at once', () => {
+  load(gun({ ...MANY, muzzles: null, salvo: { count: 20, interval: 0.001 } }));
+  load(gun({ ...MANY, muzzles: null, sides: Array(21).fill(0), maxActive: 100 }));
+  load(gun({ ...MANY, alternateMuzzles: true, muzzles: Array(21).fill({ x: 0, y: 0 }) }));
 });
 
-test('shots that come one at a time are not multiplied, whatever `count` says', async () => {
+test('shots that come one at a time are not multiplied, whatever `count` says', () => {
   const oneByOne = { count: 100, salvo: { count: 6, interval: 0.1 }, maxActive: null };
-  await load({ 'config/ships/ragnarok_ark.json': { secondary: oneByOne }, 'config/ships/polite_disagreement.json': { primary: oneByOne } });
+  load({ 'config/ships/ragnarok_ark.json': { secondary: oneByOne }, 'config/ships/polite_disagreement.json': { primary: oneByOne } });
 });
 
-test('a big number that costs nothing is fine, and so is an arena without a planet', async () => {
-  await load({ [TALON]: { primary: { bounces: 9999 } }, 'config/teams.json': { duplicateGap: 9999, drawAttempts: 1000, minBudget: 0, defaultBudget: 0 }, [GAME]: { centralBody: { radius: 0, mass: 0 }, render: { explosion: { sparks: 2000 } } } });
+test('a big number that costs nothing is fine, and so is an arena without a planet', () => {
+  load({ [TALON]: { primary: { bounces: 9999 } }, 'config/teams.json': { duplicateGap: 9999, drawAttempts: 1000, minBudget: 0, defaultBudget: 0 }, [GAME]: { centralBody: { radius: 0, mass: 0 }, render: { explosion: { sparks: 2000 } } } });
 });
 
-test('a colour set too short to draw with is refused', async () => {
+test('a colour set too short to draw with is refused', () => {
   const [star] = shipped.game.variety!.centralBodyTypes!.filter((t) => t.kind === 'star');
-  await assertRefused({ [GAME]: { variety: { centralBodyTypes: [{ ...star, palettes: [['#ffffff', '#ff0000']] }] } } }, 'palettes[0] needs at least 4 in its list, not 2');
+  assertRefused({ [GAME]: { variety: { centralBodyTypes: [{ ...star, palettes: [['#ffffff', '#ff0000']] }] } } }, 'palettes[0] needs at least 4 in its list, not 2');
 });
 
-test('a sky can do without a nebula, or have one of one colour', async () => {
-  for (const nebulaPalettes of [[], [[]], [['#ff0000']]]) await load({ [GAME]: { render: { nebulaPalettes } } });
+test('a sky can do without a nebula, or have one of one colour', () => {
+  for (const nebulaPalettes of [[], [[]], [['#ff0000']]]) load({ [GAME]: { render: { nebulaPalettes } } });
 });
 
 for (const [what, files, says] of [
@@ -227,19 +226,19 @@ for (const [what, files, says] of [
   ['by itself when no name is near', { [GAME]: { zzz: 3 } }, `${GAME}: zzz is not a setting the game knows`],
   ['also when every object has a property of its name', { [GAME]: { toString: 3 } }, `${GAME}: toString is not a setting the game knows`],
 ] as const) {
-  test(`a setting the game does not know is pointed out ${what}`, async () => assert.equal(await harmless(files), says));
+  test(`a setting the game does not know is pointed out ${what}`, () => assert.equal(harmless(files), says));
 }
 
-test('two letters swapped are one slip', async () => {
-  await assertPointsOut({ [TALON]: { thurst: 3 } }, 'did you mean "thrust"');
+test('two letters swapped are one slip', () => {
+  assertPointsOut({ [TALON]: { thurst: 3 } }, 'did you mean "thrust"');
 });
 
-test('the long name of a setting the game does not know is cut short', async () => {
-  assert.ok((await harmless({ [GAME]: { ['k'.repeat(5000)]: 3 } })).length < 100);
+test('the long name of a setting the game does not know is cut short', () => {
+  assert.ok(harmless({ [GAME]: { ['k'.repeat(5000)]: 3 } }).length < 100);
 });
 
-test('notes, which start with _, are fine anywhere', async () => {
-  assert.equal(await harmless({ [GAME]: { _note: 'mine', physics: { _why: ['slower'] } }, [TALON]: { primary: { _old: 5 } }, 'config/sound.json': { sounds: { _why: 'loud' }, events: { _why: ['quiet'] } } }), '');
+test('notes, which start with _, are fine anywhere', () => {
+  assert.equal(harmless({ [GAME]: { _note: 'mine', physics: { _why: ['slower'] } }, [TALON]: { primary: { _old: 5 } }, 'config/sound.json': { sounds: { _why: 'loud' }, events: { _why: ['quiet'] } } }), '');
 });
 
 const NOVA = 'config/ships/nova_ascendant.json', CRESCENT = 'config/ships/veiled_crescent.json';
@@ -273,7 +272,7 @@ for (const [what, files, lines] of [
   ['upgrades that change nothing', { 'config/gauntlet.json': { upgrades: [upgradeB, idle, { ...idle, id: 'c', fit: {} }] } },
     inFile('config/gauntlet.json', ...[1, 2].map((i) => `upgrades[${i}] ("${upgradeA.name}") does nothing, so it is never offered: it needs multiply or fit`))],
 ] as [string, TweakFiles, string[]][]) {
-  test(`settings that contradict each other are pointed out: ${what}`, async () => assert.equal(await harmless(files), lines.join('\n')));
+  test(`settings that contradict each other are pointed out: ${what}`, () => assert.equal(harmless(files), lines.join('\n')));
 }
 
 // And these are among what is said:
@@ -299,16 +298,16 @@ const [one, two] = shipped.controls.players;
 /** Player 1 with these keys. */
 const withKeys = (keys: Json) => harmless({ [CONTROLS]: { players: [{ ...one, ...keys as object }, two] } });
 
-test('a key that does not exist is pointed out, with the one that was meant', async () => {
-  assert.equal(await harmless({ [CONTROLS]: { pause: 'Esc' } }), `${CONTROLS}: pause is "Esc", which is not the name of a key (did you mean "Escape"?)`);
+test('a key that does not exist is pointed out, with the one that was meant', () => {
+  assert.equal(harmless({ [CONTROLS]: { pause: 'Esc' } }), `${CONTROLS}: pause is "Esc", which is not the name of a key (did you mean "Escape"?)`);
 });
 
 for (const [typed, meant] of [['w', 'KeyW'], ['7', 'Digit7'], ['up', 'ArrowUp'], ['keyw', 'KeyW'], ['Shift', 'ShiftLeft'], ['Spcae', 'Space']]) {
-  test(`a key typed as "${typed}" is said to be meant as ${meant}`, async () => assertInOrder(await withKeys({ thrust: typed }), `thrust is "${typed}", `, ` mean "${meant}"`));
+  test(`a key typed as "${typed}" is said to be meant as ${meant}`, () => assertInOrder(withKeys({ thrust: typed }), `thrust is "${typed}", `, ` mean "${meant}"`));
 }
 
-test('no key is suggested for a word that is like none', async () => {
-  const said = await withKeys({ thrust: 'zzzzzz' });
+test('no key is suggested for a word that is like none', () => {
+  const said = withKeys({ thrust: 'zzzzzz' });
   assert.ok(said.endsWith('not the name of a key'), said);
 });
 
@@ -320,32 +319,32 @@ for (const [what, said, lines] of [
   ['that opens the settings and mutes', () => harmless({ [CONTROLS]: { mute: 'F10' } }), 'settings is "F10", the same key as mute'],
   ['that always pauses, given to a ship', () => harmless({ [CONTROLS]: { pause: 'KeyP', players: [{ ...one, primary: 'Escape' }, two] } }), 'players[0].primary is "Escape", which always pauses too'],
 ] as const) {
-  test(`a key with two uses is pointed out: one ${what}`, async () => assert.equal(await said(), `${CONTROLS}: ${lines}`));
+  test(`a key with two uses is pointed out: one ${what}`, () => assert.equal(said(), `${CONTROLS}: ${lines}`));
 }
 
-test('real keys, keys left out and notes are not remarked on', async () => {
-  assert.equal(await withKeys({ thrust: 'NumpadAdd', down: 'F13', left: 'IntlBackslash', right: 'ControlRight', _was: 'Esc' }), '');
-  assert.equal(await withKeys({ primary: 'MediaPause' }), '');
-  assert.equal(await harmless({ [CONTROLS]: { pause: null, mode: null } }), '');
+test('real keys, keys left out and notes are not remarked on', () => {
+  assert.equal(withKeys({ thrust: 'NumpadAdd', down: 'F13', left: 'IntlBackslash', right: 'ControlRight', _was: 'Esc' }), '');
+  assert.equal(withKeys({ primary: 'MediaPause' }), '');
+  assert.equal(harmless({ [CONTROLS]: { pause: null, mode: null } }), '');
 });
 
-test('a use of a key that there is not is said once, and no working key is blamed', async () => {
-  for (const turbo of [5, true, ['KeyW'], {}, 'KeyF', 'Esc']) assert.equal(await withKeys({ turbo }), `${CONTROLS}: players[0].turbo is not a setting the game knows`);
+test('a use of a key that there is not is said once, and no working key is blamed', () => {
+  for (const turbo of [5, true, ['KeyW'], {}, 'KeyF', 'Esc']) assert.equal(withKeys({ turbo }), `${CONTROLS}: players[0].turbo is not a setting the game knows`);
 });
 
-test('any range the wrong way round is pointed out, wherever it is', async () => {
-  const { campaign } = await load({}), { places, quests, flagship } = campaign, file = 'config/campaign.json';
+test('any range the wrong way round is pointed out, wherever it is', () => {
+  const { campaign } = load({}), { places, quests, flagship } = campaign, file = 'config/campaign.json';
   const guarded = places.findIndex((p) => p.options[0]?.guards), hunt = quests.list.findIndex((q) => q.steps[0].fight);
   for (const field of ['debrisSpeed', 'debrisSpin', 'debrisLife']) {
-    assert.equal(await harmless({ [GAME]: { render: { explosion: { [field]: [9, 2] } } } }), `${GAME}: render.explosion.${field}[0] (9) must not be more than render.explosion.${field}[1] (2)`);
+    assert.equal(harmless({ [GAME]: { render: { explosion: { [field]: [9, 2] } } } }), `${GAME}: render.explosion.${field}[0] (9) must not be more than render.explosion.${field}[1] (2)`);
   }
   // (How many guards there are goes from the one number to the other, so there may be fewer further on.)
   const fewer = structuredClone({ places, quests, flagship });
   fewer.places[guarded].options[0].guards!.ships = fewer.quests.list[hunt].steps[0].fight!.guards.ships = fewer.flagship.escorts.ships = [3, 1];
-  assert.equal(await harmless({ [file]: fewer }), '');
-  assert.equal(await harmless({ [GAME]: { asteroids: { count: [4, 4] } } }), '', 'the same number twice');
-  await assertRefused({ [GAME]: { asteroids: { count: ['9', 3] } } }, 'asteroids.count[0] must be a whole number');
-  await assertRefused({ [GAME]: { asteroids: { count: [{ toString: 1 }, 3] } } }, 'asteroids.count[0] must be a whole number, not an object');
+  assert.equal(harmless({ [file]: fewer }), '');
+  assert.equal(harmless({ [GAME]: { asteroids: { count: [4, 4] } } }), '', 'the same number twice');
+  assertRefused({ [GAME]: { asteroids: { count: ['9', 3] } } }, 'asteroids.count[0] must be a whole number');
+  assertRefused({ [GAME]: { asteroids: { count: [{ toString: 1 }, 3] } } }, 'asteroids.count[0] must be a whole number, not an object');
 });
 
 test('every pair of numbers in the config is a type whose name ends in Range, so that the checker knows it for one, or in Ends', () => {
@@ -362,9 +361,9 @@ test('every pair of numbers in the config is a type whose name ends in Range, so
   assert.deepEqual(pairs, []);
 });
 
-test('a hull the game does not have is pointed out, but can be played with', async () => {
-  assert.equal(await harmless({ [TALON]: { model: { type: 'crusier' } } }), `${TALON}: model.type is "crusier", which is not a hull the game has, so the ship looks like a fighter (did you mean "cruiser"?)`);
-  assert.equal(await harmless({ [TALON]: { model: { type: 'toString' } } }), `${TALON}: model.type is "toString", which is not a hull the game has, so the ship looks like a fighter`);
+test('a hull the game does not have is pointed out, but can be played with', () => {
+  assert.equal(harmless({ [TALON]: { model: { type: 'crusier' } } }), `${TALON}: model.type is "crusier", which is not a hull the game has, so the ship looks like a fighter (did you mean "cruiser"?)`);
+  assert.equal(harmless({ [TALON]: { model: { type: 'toString' } } }), `${TALON}: model.type is "toString", which is not a hull the game has, so the ship looks like a fighter`);
 });
 
 const CAMPAIGN = 'config/campaign.json';
@@ -383,7 +382,7 @@ for (const [what, tweak, says] of [
   const { missions } = shipped, { list } = missions, MISSIONS = 'config/missions.json';
   // (A gauntlet that has some of them says so if they are gone.)
   const NO_MAP = { 'config/gauntlet.json': { missions: [], fights: shipped.gauntlet.fights.map(({ stops, boss, ...plain }) => plain) } };
-  const says = (what: string, tweak: object, line: string) => test(`the missions point out ${what}`, async () => assert.equal(await harmless({ [MISSIONS]: tweak, ...NO_MAP }), `${MISSIONS}: ${line}`));
+  const says = (what: string, tweak: object, line: string) => test(`the missions point out ${what}`, () => assert.equal(harmless({ [MISSIONS]: tweak, ...NO_MAP }), `${MISSIONS}: ${line}`));
   const mission = (id: string) => list.find((m) => m.id === id)!, without = (id: string, field: string) => ({ list: [Object.fromEntries(Object.entries(mission(id)).filter(([key]) => key !== field))] });
   says('more transports to stop than there are', { goals: { ...missions.goals, convoy: { ...missions.goals.convoy, stop: 6 } } }, 'goals.convoy.stop (6) is more than goals.convoy.transports (5), so the attackers have to stop them all');
   says('more wrecks to burn up than there are', { goals: { ...missions.goals, tow: { wrecks: 3, burned: 4 } } }, 'goals.tow.burned (4) is more than goals.tow.wrecks (3), so all of them have to burn up');
@@ -405,7 +404,7 @@ for (const [what, tweak, says] of [
   const odd = [{ ...a, where: [1, 0], options: [{ ...option, guards: { ...option.guards, score: [20, 10] } }] }, { ...b, id: a.id }, raiders];
   // (Without the quests that speak of places and terrain, unless the tweak has quests.)
   const list = campaign.quests.list.filter((q) => !q.chased);
-  const says = (what: string, tweak: object, ...lines: string[]) => test(`the campaign settings point out ${what}`, async () => assert.equal(await harmless({ [CAMPAIGN]: { quests: { list }, ...tweak } }), lines.map((line) => `${CAMPAIGN}: ${line}`).join('\n')));
+  const says = (what: string, tweak: object, ...lines: string[]) => test(`the campaign settings point out ${what}`, () => assert.equal(harmless({ [CAMPAIGN]: { quests: { list }, ...tweak } }), lines.map((line) => `${CAMPAIGN}: ${line}`).join('\n')));
   says('a place\'s ranges the wrong way round, and two places of one id', { places: odd },
     'places[0].where[0] (1) must not be more than places[0].where[1] (0)',
     'places[0].options[0].guards.score[0] (20) must not be more than places[0].options[0].guards.score[1] (10)',
@@ -505,36 +504,36 @@ for (const [what, tweak, says] of [
 const TWINS = { name: 'Twins', description: 'Torpedoes in pairs', change: { secondary: { type: 'projectile', count: 2 } } };
 /** The Talon has this for a signature, in place of its own. */
 const signed = (signature: { change: object }): TweakFiles => ({ [TALON]: { signature: { ...signature, change: { ...signature.change } } } });
-const talonsOwn = async (files: TweakFiles) => shipById((await load(files)).ships, 'talon_interceptor').signature;
+const talonsOwn = (files: TweakFiles) => shipById(load(files).ships, 'talon_interceptor').signature;
 /** The tweaks load, this is pointed out, and the Talon has no signature. */
-async function assertLeftOut(files: TweakFiles, ...says: string[]): Promise<void> {
-  await assertPointsOut(files, ...says);
-  assert.equal(await talonsOwn(files), undefined);
+function assertLeftOut(files: TweakFiles, ...says: string[]): void {
+  assertPointsOut(files, ...says);
+  assert.equal(talonsOwn(files), undefined);
 }
 
-test('a signature that goes with its ship stays', async () => {
-  assert.equal((await talonsOwn(signed(TWINS)))!.name, 'Twins');
+test('a signature that goes with its ship stays', () => {
+  assert.equal((talonsOwn(signed(TWINS)))!.name, 'Twins');
 });
 
-test('a signature for a type of ability that the ship no longer has is left out', async () => {
+test('a signature for a type of ability that the ship no longer has is left out', () => {
   // The player gave the Talon a cloak in place of its torpedoes.
-  const cloak = { type: 'cloak', name: 'Cloak', energyCost: 6, color: '#88ffcc' }, talon = (await fsRead(TALON)).secondary;
+  const cloak = { type: 'cloak', name: 'Cloak', energyCost: 6, color: '#88ffcc' }, talon = fsRead(TALON).secondary;
   const files = { [TALON]: { ...signed(TWINS)[TALON], secondary: { ...Object.fromEntries(Object.keys(talon).map((k) => [k, null])), ...cloak } } };
-  await assertLeftOut(files, 'talon_interceptor.json: signature is for an ability of the type "projectile", and the ship has a secondary of the type "cloak", so it goes without');
+  assertLeftOut(files, 'talon_interceptor.json: signature is for an ability of the type "projectile", and the ship has a secondary of the type "cloak", so it goes without');
 });
 
-test('a signature that is not whole is left out, and doesn\'t keep the game from starting', async () => {
-  await assertLeftOut({ [TALON]: { signature: { change: { primary: { damage: 2 } } } } }, 'talon_interceptor.json: signature.change.primary.type');
+test('a signature that is not whole is left out, and doesn\'t keep the game from starting', () => {
+  assertLeftOut({ [TALON]: { signature: { change: { primary: { damage: 2 } } } } }, 'talon_interceptor.json: signature.change.primary.type');
 });
 
-test('mistakes in a signature hide none in the rest of the ship\'s file', async () => {
+test('mistakes in a signature hide none in the rest of the ship\'s file', () => {
   const many = Object.fromEntries(Array.from({ length: 200 }, (_, i) => [`k${i}`, 1e31]));
-  await assert.rejects(load({ [TALON]: { signature: { change: { primary: { type: 'projectile', ...many } } }, ai: { preferredRange: 'far' } } }), /ai\.preferredRange must be a number/);
+  assert.throws(() => load({ [TALON]: { signature: { change: { primary: { type: 'projectile', ...many } } }, ai: { preferredRange: 'far' } } }), /ai\.preferredRange must be a number/);
 });
 
-test('a ship can do without a signature', async () => {
-  assert.equal(await talonsOwn({ [TALON]: { signature: null } }), undefined);
-  await loadConfig(tweakedReadJson(fsRead, { [TALON]: { signature: null } }), (problems) => assert.fail(describeProblems(problems)));
+test('a ship can do without a signature', () => {
+  assert.equal(talonsOwn({ [TALON]: { signature: null } }), undefined);
+  loadConfig(tweakedReadJson(fsRead, { [TALON]: { signature: null } }), (problems) => assert.fail(describeProblems(problems)));
 });
 
 for (const [what, secondary, says] of [
@@ -544,25 +543,25 @@ for (const [what, secondary, says] of [
   test(`a signature that would give its ship ${what} is left out`, () => assertLeftOut(signed({ ...TWINS, change: { secondary } }), 'talon_interceptor.json: signature doesn\'t go with', says));
 }
 
-test('a ship file that holds no object is an error', async () => {
-  await assert.rejects(loadConfig(async (path) => (path === TALON ? null : fsRead(path))), /talon_interceptor\.json:? must be an object/);
+test('a ship file that holds no object is an error', () => {
+  assert.throws(() => loadConfig((path) => (path === TALON ? null : fsRead(path))), /talon_interceptor\.json:? must be an object/);
 });
 
-test('two ships cannot share an id', async () => {
-  const talon = await fsRead(TALON), index = await fsRead('config/ships/index.json');
-  await assertRefused({ 'config/ships/mine.json': talon, 'config/ships/index.json': { ships: [...index.ships, 'mine'] } }, 'mine.json: id must be this ship\'s own: config/ships/talon_interceptor.json has "talon_interceptor" too');
+test('two ships cannot share an id', () => {
+  const talon = fsRead(TALON), index = fsRead('config/ships/index.json');
+  assertRefused({ 'config/ships/mine.json': talon, 'config/ships/index.json': { ships: [...index.ships, 'mine'] } }, 'mine.json: id must be this ship\'s own: config/ships/talon_interceptor.json has "talon_interceptor" too');
 });
 
-test('a ship cannot be in the list twice', async () => {
-  await assertRefused({ 'config/ships/index.json': { ships: ['talon_interceptor', 'talon_interceptor'] } }, 'ships[1] is in the list twice');
+test('a ship cannot be in the list twice', () => {
+  assertRefused({ 'config/ships/index.json': { ships: ['talon_interceptor', 'talon_interceptor'] } }, 'ships[1] is in the list twice');
 });
 
-test('what a file leaves out is filled in, and more crew brings room for them', async () => {
-  const ship = async (patch: object) => (await load({ [TALON]: patch })).ships.find((s) => s.id === 'talon_interceptor')!;
-  const { primary } = await ship({ primary: { burst: { count: 3 } } });
+test('what a file leaves out is filled in, and more crew brings room for them', () => {
+  const ship = (patch: object) => load({ [TALON]: patch }).ships.find((s) => s.id === 'talon_interceptor')!;
+  const { primary } = ship({ primary: { burst: { count: 3 } } });
   assert.deepEqual(primary?.type === 'projectile' && primary.burst, { count: 3, damage: 1, speed: 300, lifetime: 0.5 });
-  assert.equal((await ship({ crew: 30 })).crewMax, 30);
-  assert.equal((await ship({ crew: 3 })).crewMax, 12);
+  assert.equal(ship({ crew: 30 }).crewMax, 30);
+  assert.equal(ship({ crew: 3 }).crewMax, 12);
 });
 
 const blaster = (patch: object) => ({ 'config/sound.json': { sounds: { blaster: patch } } });
@@ -581,27 +580,27 @@ for (const [what, files, ...says] of [
   test(`a sound the browser cannot play is refused: ${what}`, () => assertRefused(files, ...says));
 }
 
-test('many repeats and a louder variation can be played', async () => {
-  await load(blaster({ repeat: { count: 600 }, vary: { volume: 1.5 } }));
+test('many repeats and a louder variation can be played', () => {
+  load(blaster({ repeat: { count: 600 }, vary: { volume: 1.5 } }));
 });
 
-test('a note among the sounds is not checked, and cannot be played either', async () => {
-  const { sound } = await load({ 'config/sound.json': { sounds: { _boom: { wave: 'custom' } }, events: { hit: '_boom' } } });
+test('a note among the sounds is not checked, and cannot be played either', () => {
+  const { sound } = load({ 'config/sound.json': { sounds: { _boom: { wave: 'custom' } }, events: { hit: '_boom' } } });
   assert.equal(sound.sounds?._boom, undefined);
   assert.ok(sound.sounds?.blaster);
 });
 
-test('a big file is checked quickly, and what is wrong with it is not lost', async () => {
+test('a big file is checked quickly, and what is wrong with it is not lost', () => {
   // (one test: the files are big)
   const start = cpuTime();
   const many = <T>(n: number, make: (i: number) => T) => Array.from({ length: n }, (_, i) => make(i));
-  await harmless({ [TALON]: { primary: Object.fromEntries(many(40_000, (i) => [`k${i}abcd`, 1])) } });
-  await assertRefused({ 'config/ships/index.json': { ships: many(75_000, (i) => `s${i}`) } }, 'ships needs at most 300 in its list, not 75000');
-  await assertRefused({ 'config/sound.json': { sounds: { blaster: { layers: many(170_000, () => 0) } } } }, 'layers[0] must be an object, not 0');
+  harmless({ [TALON]: { primary: Object.fromEntries(many(40_000, (i) => [`k${i}abcd`, 1])) } });
+  assertRefused({ 'config/ships/index.json': { ships: many(75_000, (i) => `s${i}`) } }, 'ships needs at most 300 in its list, not 75000');
+  assertRefused({ 'config/sound.json': { sounds: { blaster: { layers: many(170_000, () => 0) } } } }, 'layers[0] must be an object, not 0');
   const took = cpuTime() - start;
   assert.ok(took < 4000, `${took} ms`); // (6 seconds and more, if it looks for a likely name for every unknown setting)
   // A serious problem still counts after a hundred harmless ones; after a hundred serious ones, it stops looking.
-  const { turnRate: _, ...talon } = await fsRead(TALON);
+  const { turnRate: _, ...talon } = fsRead(TALON);
   const found = checkFile('ship', { ...talon, ...Object.fromEntries(many(200, (i) => [`k${i}`, 1])), turnRate: 'fast' }, TALON);
   assertInOrder(describeProblems(found.filter((p) => !p.harmless)), 'turnRate must be a number');
   assert.equal(checkFile('shipList', { ships: many(300, () => 0) }, 'x.json').length, 100);
@@ -618,14 +617,14 @@ function* pathsIn(v: Json, path: (string | number)[] = []): Generator<(string | 
   if (v && typeof v === 'object') for (const k of Object.keys(v)) yield* pathsIn(v[k], [...path, Array.isArray(v) ? Number(k) : k]);
 }
 
-test('whatever the checks let through can be fought with', async () => {
+test('whatever the checks let through can be fought with', () => {
   // One thing changed at a time, picked at random (from a fixed seed): left out, or a number at an extreme.
-  const index = await fsRead('config/ships/index.json'), { ships } = await load({});
+  const index = fsRead('config/ships/index.json'), { ships } = load({});
   const rng = makeRng(129), any = <T>(list: readonly T[]) => list[Math.floor(rng() * list.length)];
   let fights = 0;
   for (let i = 0; fights < 150; i++) {
     const id: string = any(index.ships), file = i % 3 ? `config/ships/${id}.json` : GAME;
-    const changed = await fsRead(file);
+    const changed = fsRead(file);
     // (Looks don't change a fight.)
     const path = any([...pathsIn(changed)].filter(([top]) => !['render', 'roasts', 'model'].includes(String(top))));
     const parent = path.slice(0, -1).reduce((v, k) => v[k], changed), key = path.at(-1)!;
@@ -636,8 +635,14 @@ test('whatever the checks let through can be fought with', async () => {
 
     const what = `${file} ${path.join('.')} = ${value}`;
     // (With the one ship on the list, as reading and checking all of them every time takes longer than the fight.)
-    const config = await loadConfig(async (p) => (p === file ? changed : p === 'config/ships/index.json' ? { ...index, ships: [id] } : fsRead(p))).catch((e) => { assert.equal(e.name === 'Error' && /^config\//.test(e.message), true, `${what}: ${e.stack}`); return null; });
-    if (!config) continue;
+    let config: Config;
+    try {
+      config = loadConfig((p) => (p === file ? changed : p === 'config/ships/index.json' ? { ...index, ships: [id] } : fsRead(p)));
+    } catch (e) {
+      const { name, message, stack } = e as Error;
+      assert.equal(name === 'Error' && /^config\//.test(message), true, `${what}: ${stack}`);
+      continue;
+    }
     fights++;
     const [ship] = config.ships, foe = any(ships);
     const world = new World(config.game, [ship, foe.id === id ? ship : foe], { seed: i });
@@ -648,14 +653,14 @@ test('whatever the checks let through can be fought with', async () => {
   }
 });
 
-test('numbers so big that ships and shots would end up nowhere are refused', async () => {
-  await assertRefused({ [TALON]: { mass: 1e308 } }, 'talon_interceptor.json: mass is too big a number for the game: 1e+308');
-  await assertRefused({ [GAME]: { hazardMultipliers: { high: 1e31 } } }, 'hazardMultipliers.high is too big');
+test('numbers so big that ships and shots would end up nowhere are refused', () => {
+  assertRefused({ [TALON]: { mass: 1e308 } }, 'talon_interceptor.json: mass is too big a number for the game: 1e+308');
+  assertRefused({ [GAME]: { hazardMultipliers: { high: 1e31 } } }, 'hazardMultipliers.high is too big');
 });
 
-test('the biggest numbers allowed can be fought with', async () => {
+test('the biggest numbers allowed can be fought with', () => {
   for (const patch of [{ mass: 1e30 }, { thrust: 1e30 }, { radius: 1e30 }, { primary: { mass: 1e30 } }]) {
-    const { game, ships } = await load({ [TALON]: patch });
+    const { game, ships } = load({ [TALON]: patch });
     const ship = ships.find((s) => s.id === 'talon_interceptor')!;
     const world = new World(game, [ship, ship], { seed: 2 }), pilots = world.ships.map((s) => new AIPilot(world, s));
     for (let i = 0; i < 2000; i++) world.step(pilots.map((p) => p.update()));
@@ -672,20 +677,20 @@ for (const [files, says] of [
   test(`a number field cannot become a string of HTML: ${says}`, () => assertRefused(files, says));
 }
 
-test('a new ship file is checked too', async () => {
-  const index = await fsRead('config/ships/index.json');
-  const ship = { ...(await fsRead(TALON)), id: 'evil', crew: XSS };
-  await assertRefused({ 'config/ships/index.json': { ships: [...index.ships, 'evil'] }, 'config/ships/evil.json': ship }, 'evil.json: crew must be a number');
-  await assertRefused({ 'config/ships/evil.json': { ...ship, crew: 5, primary: { ...ship.primary, damage: XSS } }, 'config/ships/index.json': { ships: ['evil'] } }, 'primary.damage must be a number');
+test('a new ship file is checked too', () => {
+  const index = fsRead('config/ships/index.json');
+  const ship = { ...(fsRead(TALON)), id: 'evil', crew: XSS };
+  assertRefused({ 'config/ships/index.json': { ships: [...index.ships, 'evil'] }, 'config/ships/evil.json': ship }, 'evil.json: crew must be a number');
+  assertRefused({ 'config/ships/evil.json': { ...ship, crew: 5, primary: { ...ship.primary, damage: XSS } }, 'config/ships/index.json': { ships: ['evil'] } }, 'primary.damage must be a number');
 });
 
-test('a list of more ships than the picker has room for is refused before any is read', async () => {
+test('a list of more ships than the picker has room for is refused before any is read', () => {
   const ships = Array.from({ length: 5000 }, (_, i) => `ship_${i}`);
-  await assertRefused({ 'config/ships/index.json': { ships } }, 'ships needs at most 300 in its list, not 5000');
+  assertRefused({ 'config/ships/index.json': { ships } }, 'ships needs at most 300 in its list, not 5000');
 });
 
-test('colors lose their transparency, which the 3D scene cannot draw, wherever they are', async () => {
-  const { game, ships } = await load({
+test('colors lose their transparency, which the 3D scene cannot draw, wherever they are', () => {
+  const { game, ships } = load({
     [GAME]: { render: { playerColors: ['#4fd1ff80', '#f75c'] }, powerUps: { kinds: [{ name: '#beef', weight: 1, color: '#ff0000ff', shieldSeconds: 3 }] } },
     [TALON]: { model: { color: '#12345678' }, primary: { color: '#abcd' } },
   });
@@ -695,29 +700,29 @@ test('colors lose their transparency, which the 3D scene cannot draw, wherever t
   assert.deepEqual([talon.model.color, talon.primary!.color], ['#123456', '#abc']);
 });
 
-test('colors must be #hex', async () => {
-  await assertRefused({ 'config/game.json': { render: { playerColors: ['red;background:url(x)', '#fff'] } } }, 'playerColors[0] must be a color');
-  await assertRefused({ [TALON]: { model: { color: '"><script>' } } }, 'model.color must be a color');
+test('colors must be #hex', () => {
+  assertRefused({ 'config/game.json': { render: { playerColors: ['red;background:url(x)', '#fff'] } } }, 'playerColors[0] must be a color');
+  assertRefused({ [TALON]: { model: { color: '"><script>' } } }, 'model.color must be a color');
 });
 
-test('ship ids and key codes are plain words', async () => {
-  await assertRefused({ 'config/ships/index.json': { ships: ['talon_interceptor', '../evil'] } }, 'ships[1] must be a ship id', 'evil');
-  await assertRefused({ 'config/ships/index.json': { ships: ['x" onmouseover="alert(1)'] } }, 'ships[0] must be a ship id made of letters, digits');
-  await assertRefused({ 'config/controls.json': { pause: XSS } }, 'controls.json: pause must be a key code');
+test('ship ids and key codes are plain words', () => {
+  assertRefused({ 'config/ships/index.json': { ships: ['talon_interceptor', '../evil'] } }, 'ships[1] must be a ship id', 'evil');
+  assertRefused({ 'config/ships/index.json': { ships: ['x" onmouseover="alert(1)'] } }, 'ships[0] must be a ship id made of letters, digits');
+  assertRefused({ 'config/controls.json': { pause: XSS } }, 'controls.json: pause must be a key code');
 });
 
-test('a player without one of the flight keys is refused', async () => {
+test('a player without one of the flight keys is refused', () => {
   const { secondary: _, ...noSecondary } = one;
-  await assertRefused({ 'config/controls.json': { players: [noSecondary, two] } }, 'players[0].secondary is missing');
+  assertRefused({ 'config/controls.json': { players: [noSecondary, two] } }, 'players[0].secondary is missing');
 });
 
-test('a player can do without a key to go down with', async () => {
+test('a player can do without a key to go down with', () => {
   const { down: _, ...noDown } = one;
-  await load({ 'config/controls.json': { players: [noDown, two] } });
+  load({ 'config/controls.json': { players: [noDown, two] } });
 });
 
-test('free text stays allowed (it is escaped when shown)', async () => {
-  const config = await load({ [TALON]: { name: XSS } });
+test('free text stays allowed (it is escaped when shown)', () => {
+  const config = load({ [TALON]: { name: XSS } });
   assert.equal(config.ships.find((s) => s.id === 'talon_interceptor')?.name, XSS);
 });
 
@@ -733,7 +738,10 @@ for (const [what, check, says] of [
 }
 
 /** What loading these tweaks throws. */
-const refusal = (files: TweakFiles) => load(files).then(() => assert.fail('should be refused'), (e: unknown) => e as Error);
+const refusal = (files: TweakFiles): Error => {
+  try { load(files); } catch (e) { return e as Error; }
+  return assert.fail('should be refused');
+};
 const TYPED = /some[ _]words/;
 
 for (const [what, files, ...where] of [
@@ -741,8 +749,8 @@ for (const [what, files, ...where] of [
   ['a type', { [TALON]: { primary: { type: 'some words' } } }, 'primary.type must be ', ', not (typed text)'],
   ['an id', { [TALON]: { id: 'some_words' }, [SINGULARITY]: { id: 'some_words' } }, 'id must be this ship\'s own: ', ' has (typed text) too'],
 ] as [string, TweakFiles, ...string[]][]) {
-  test(`an error report leaves out what was typed for ${what}, which the player is still told`, async () => {
-    const err = await refusal(files);
+  test(`an error report leaves out what was typed for ${what}, which the player is still told`, () => {
+    const err = refusal(files);
     assert.ok(err instanceof ConfigError);
     assert.match(err.message, /"some[ _]words"/);
     const reported = asReported(err) as Error;
@@ -751,25 +759,25 @@ for (const [what, files, ...where] of [
   });
 }
 
-const reportOf = async (files: TweakFiles) => (asReported(await refusal(files)) as Error).message;
+const reportOf = (files: TweakFiles) => (asReported(refusal(files)) as Error).message;
 
-test('an error report leaves out names typed as keys', async () => {
+test('an error report leaves out names typed as keys', () => {
   for (const sounds of [{ sounds: { 'some words': 5 } }, { events: { 'some words': 5 } }, { sounds: { json: 5 } }]) {
-    const message = await reportOf({ 'config/sound.json': sounds });
+    const message = reportOf({ 'config/sound.json': sounds });
     assert.match(message, /^config\/sound\.json: (sounds|events)\.\(name\) must be/);
     assert.ok(!message.includes('some words'), message);
   }
 });
 
-test('an error report leaves out the name of a note, which is made up too', async () => {
-  const message = await reportOf({ 'config/sound.json': { sounds: { '_some words': 'x'.repeat(2001) } } });
+test('an error report leaves out the name of a note, which is made up too', () => {
+  const message = reportOf({ 'config/sound.json': { sounds: { '_some words': 'x'.repeat(2001) } } });
   assert.ok(message.startsWith('config/sound.json: sounds.(name) is too long'), message);
 });
 
-test('an error report leaves out what was typed even when the message\'s own words have it too', async () => {
+test('an error report leaves out what was typed even when the message\'s own words have it too', () => {
   // The quote at its end is what was typed.
-  const [first] = Object.keys((await fsRead('config/sound.json') as { sounds: Record<string, unknown> }).sounds);
-  assert.match(await reportOf({ 'config/sound.json': { sounds: { [first]: { wave: ' or ' } } } }), / or "[a-z]+", not \(typed text\)$|, not \(typed text\)$/m);
+  const [first] = Object.keys((fsRead('config/sound.json') as { sounds: Record<string, unknown> }).sounds);
+  assert.match(reportOf({ 'config/sound.json': { sounds: { [first]: { wave: ' or ' } } } }), / or "[a-z]+", not \(typed text\)$|, not \(typed text\)$/m);
 });
 
 test('limits set on one field count, on top of those of its type', () => {

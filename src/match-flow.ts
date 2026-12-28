@@ -137,7 +137,7 @@ const GO_SECONDS = 0.8;
 export abstract class MatchFlow {
   /** Which release this page runs, as the other player of an online game is told. (A field for the tests, which set it.) */
   release: Release = RELEASE;
-  /** Reads the game's own config files. (A field for the tests, which give a page others, or have it wait for them.) */
+  /** Reads the game's own config files. (A field for the tests, which give a page others.) */
   readJson: ReadJson = readShipped;
   config: Config;
   tweaks: TweakInfo;
@@ -250,8 +250,6 @@ export abstract class MatchFlow {
   abstract readonly keys: Pick<Keyboard, 'player' | 'consume' | 'consumeRepeating' | 'consumeEnter' | 'consumeForScreen' | 'clearPressed'>;
   /** The keys that move the highlight on a screen that has one. */
   abstract readonly steering: Partial<PlayerKeys>[];
-  /** The config editor, if it has been opened: whether what it saved is still loading. */
-  abstract readonly editor: { readonly saving: boolean } | undefined;
   /** The page is out of sight: another tab or app is in front, or the phone sleeps. */
   abstract readonly hidden: boolean;
   /** Something a screen shows has changed: draw the menus and overlays again. */
@@ -926,7 +924,6 @@ export abstract class MatchFlow {
     this.endTracking('quit');
     this.parted = null;
     this.waitMenu = false;
-    if (!this.online) this.useGameConfig(this.ownConfig); // tweaks that finished loading during a match (applyTweaks)
     this.enter(null);
     // Online, only this player goes back to the picker: the other may be ready already, and still is.
     this.picks.forEach((p, i) => { if (!this.online || i === this.online.me) p.ready = false; });
@@ -1037,7 +1034,6 @@ export abstract class MatchFlow {
       else this.online.setReady();
       return;
     }
-    if (!this.online) this.useGameConfig(this.ownConfig); // tweaks that finished loading during the last match (applyTweaks)
     if (ships) { this.mode = 'duel'; ships.forEach((id, i) => Object.assign(this.picks[i], { ship: id, human: humans?.[i] ?? false, target: false, skill: skills?.[i] ?? 'normal' })); }
     if (!this.picked.mayStart()) return;
     for (const p of this.picks) p.ready = false;

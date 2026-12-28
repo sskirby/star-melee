@@ -20,7 +20,7 @@ import { openGame, type BareGame } from './bare-game.ts';
 import { ability, readJson, wellEquipped } from './helpers.ts';
 import type { ControlsConfig, PlayerKeys } from '../src/types.ts';
 
-const loaded = await loadConfig(readJson), { ships } = loaded, campaign = campaignRules(loaded), { help } = campaign;
+const loaded = loadConfig(readJson), { ships } = loaded, campaign = campaignRules(loaded), { help } = campaign;
 const A = byId('iron_swarm'), B = byId('chrome_raider'), C = byId('talon_interceptor');
 
 /** Ships of the ark against two of the Dominion, three seats at most on its side: a fourth ship is in reserve. */
@@ -669,14 +669,14 @@ test('far apart, 4 asks the ark for a crate and 2, which is thrust, for nothing'
   assert.equal(world.powerUps.length, 1);
 });
 
-test('keys saved before the ark had one: E stays what it was, and the ark goes without', async () => {
-  const { controls } = await loadConfig(readJson), [one, ...others] = controls.players, players = [{ ...one, secondary: 'KeyE' }, ...others];
+test('keys saved before the ark had one: E stays what it was, and the ark goes without', () => {
+  const { controls } = loadConfig(readJson), [one, ...others] = controls.players, players = [{ ...one, secondary: 'KeyE' }, ...others];
   assert.equal(controlsFor({ keyLayout: 'custom', customKeys: { players } }, controls).ark, undefined);
   assert.equal(controlsFor({ keyLayout: 'custom', customKeys: { mode: 'KeyE' } }, controls).ark, undefined);
   assert.equal(controlsFor({ keyLayout: 'custom', customKeys: {} }, controls).ark, 'KeyE');
   // A tweak that does the same is no problem to report.
   const problems: unknown[] = [];
-  await loadConfig(async (file) => { const json = await readJson(file); return file.endsWith('controls.json') ? { ...json as object, players } : json; }, (found) => { problems.push(...found); });
+  loadConfig((file) => { const json = readJson(file); return file.endsWith('controls.json') ? { ...json as object, players } : json; }, (found) => { problems.push(...found); });
   assert.deepEqual(problems, []);
 });
 

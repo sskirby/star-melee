@@ -21,7 +21,7 @@ import { openGame, type BareGame } from './bare-game.ts';
 import { worldOf } from './campaign-player.ts';
 import { readJson, wellEquipped } from './helpers.ts';
 
-const loaded = await loadConfig(readJson), { ships, game } = loaded, campaign = campaignRules(loaded);
+const loaded = loadConfig(readJson), { ships, game } = loaded, campaign = campaignRules(loaded);
 const A = byId('iron_swarm'), B = byId('chrome_raider'), C = byId('talon_interceptor');
 
 const SIDES = [0, 0, 1, 1];

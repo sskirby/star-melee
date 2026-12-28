@@ -35,7 +35,7 @@ export function wait(ms: number): void {
 export function sleepThrough(ms: number): void { now += ms; }
 
 /** The config files, but with no countdown: a match begins at once, and goes on at once after a pause. */
-export const shipped = await loadConfig(readJson);
+export const shipped = loadConfig(readJson);
 shipped.campaign.countdown = 0;
 
 /** One end of a connection between two browsers. Like a NetLink, it keeps what arrives before anyone listens. */
@@ -136,7 +136,7 @@ export function connection(): [RoomLink, RoomLink] {
 
 /** A browser with these tweaks saved, not online yet. */
 export async function browser(files: TweakFiles = {}): Promise<FakeGame> {
-  const config = Object.keys(files).length ? await loadConfig(tweakedReadJson(readJson, files)) : shipped;
+  const config = Object.keys(files).length ? loadConfig(tweakedReadJson(readJson, files)) : shipped;
   if (!files['config/campaign.json']) config.campaign.countdown = 0;
   return new FakeGame(config, { files });
 }
@@ -234,14 +234,10 @@ export class Room<H extends Player = FakeGame, G extends Player = FakeGame, W ex
     }
   }
 
-  /** Settle until `done`, for what takes time besides messages: loading the host's tweaks. */
-  async until(done: () => boolean, what: string): Promise<void> {
-    for (const end = Date.now() + 10_000; ;) {
-      this.settle();
-      if (done()) return;
-      assert.ok(Date.now() < end, `still waiting until ${what}`);
-      await new Promise((r) => setImmediate(r));
-    }
+  /** Settle, after which this must be so. */
+  settleTo(so: () => boolean, what: string): void {
+    this.settle();
+    assert.ok(so(), `not so: ${what}`);
   }
 
   /** Everyone plays this many frames of 1/60 s. */
@@ -320,7 +316,7 @@ afterEach(() => {
 export async function meet<H extends Player, G extends Player, W extends Player = FakeGame>(host: H, guest: G): Promise<Room<H, G, W>> {
   const r = new Room<H, G, W>(host, guest);
   open.push(() => r.all((g) => { if (g.online) g.leaveOnline(); }));
-  await r.until(() => r.guest.online?.settled === true && r.host.online!.guestConfig === r.host.online!.configHash, 'the guest has the host\'s config');
+  r.settleTo(() => r.guest.online?.settled === true && r.host.online!.guestConfig === r.host.online!.configHash, 'the guest has the host\'s config');
   return r;
 }
 

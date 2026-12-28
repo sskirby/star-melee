@@ -1499,7 +1499,7 @@ export interface Config {
 }
 
 /** Reads a JSON file by its path from the project root (src/shipped-config.ts in the game, fs in most tests and tools). Throws if there is none. */
-export type ReadJson = (path: string) => Promise<any>;
+export type ReadJson = (path: string) => any;
 
 /** One player's controls for one step, from a keyboard, the AI or the network. */
 export interface Input { thrust: boolean; left: boolean; right: boolean; primary: boolean; secondary: boolean }

@@ -17,7 +17,7 @@ import { loadConfig } from '../src/config.ts';
 import { readJson } from './helpers.ts';
 
 const { rematchCrowdNote } = await import('../src/melee-ui.tsx'); // (once bare-game.ts can read it)
-const loaded = await loadConfig(readJson), { campaign, missions: { list }, ships, game: rules } = loaded, mine = missionRules(loaded), ours = ships.slice(0, 5);
+const loaded = loadConfig(readJson), { campaign, missions: { list }, ships, game: rules } = loaded, mine = missionRules(loaded), ours = ships.slice(0, 5);
 const fight = (id: string, { players = 1, level = 'normal' as Skill, seed = 3 } = {}) => missionFight(mine, ships, { id, level }, ours, players, seed);
 const theirs = (f: ReturnType<typeof fight>) => f.seats.filter((s) => s.side === THEIRS);
 const crewOf = (id: string, players: number, level: Skill = 'normal') => fight(id, { players, level }).teamFleets[THEIRS][0].crew;
@@ -595,7 +595,7 @@ for (const [what, file, tweak] of [
 ] as const) {
   test(`online a guest is told of the host\'s tweaks if they are only to the ${what}`, async () => {
     const r = await room({ host: { [file]: tweak } });
-    await r.until(() => r.guest.online!.settled, 'the guest has the tweaks');
+    r.settleTo(() => r.guest.online!.settled, 'the guest has the tweaks');
     r.host.setMode('melee');
     r.host.setSides('pve');
     r.settle();
@@ -606,7 +606,7 @@ for (const [what, file, tweak] of [
 
 test('online a guest\'s own tweaks to the missions are not in use', async () => {
   const r = await room({ guest: { 'config/missions.json': { list: list.slice(1) } } });
-  await r.until(() => r.guest.online!.settled, 'the guest has the host\'s config');
+  r.settleTo(() => r.guest.online!.settled, 'the guest has the host\'s config');
   r.host.setMode('melee');
   r.host.setSides('pve');
   r.settle();

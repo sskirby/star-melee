@@ -14,7 +14,7 @@ import { upgraded } from '../src/upgrades.ts';
 import type { CampaignFaction } from '../src/types.ts';
 import { clamp } from '../src/util.ts';
 
-const loaded = await loadConfig(readJson), { ships, gauntlet: { upgrades } } = loaded, shipped = campaignRules(loaded);
+const loaded = loadConfig(readJson), { ships, gauntlet: { upgrades } } = loaded, shipped = campaignRules(loaded);
 const { trust, steps, reach, apart, list } = shipped.factions;
 const ship = (id: string) => ships.find((s) => s.id === id);
 const say = (came: unknown) => outcomeText(came as Outcome, ship, shipped.quests.list);
@@ -321,13 +321,13 @@ test('without factions, or with fewer than there are homeworlds, the other world
   assert.equal(c.state.places.filter((p) => c.kindOf(p).homeworld && names.includes(p.name)).length, 2);
 });
 
-test('a tweak is told of factions with the same id, steps out of order and ships that aren\'t there', async () => {
+test('a tweak is told of factions with the same id, steps out of order and ships that aren\'t there', () => {
   const factions = structuredClone(shipped.factions);
   factions.list[1].id = factions.list[0].id;
   factions.list[2].ships.great = ['no_such_ship'];
   factions.steps.great = 2;
   const told: string[] = [];
-  await loadConfig(async (path) => (path === 'config/campaign.json' ? { ...await readJson(path) as object, factions, starts: [] } : readJson(path)), (problems) => told.push(...problems.map((p) => p.where)));
+  loadConfig((path) => (path === 'config/campaign.json' ? { ...readJson(path) as object, factions, starts: [] } : readJson(path)), (problems) => told.push(...problems.map((p) => p.where)));
   assert.deepEqual(told.toSorted(), ['factions.list[1].id', 'factions.list[2].ships.great[0]', 'factions.steps.great'].map((w) => `config/campaign.json: ${w}`));
 });
 

@@ -196,7 +196,7 @@ test('a repair brings back no more crew than the ship has room for', async () =>
 });
 
 test('a player who flies with Enter takes the highlighted choice with it', async () => {
-  const { players: [one, two] } = await readJson('config/controls.json');
+  const { players: [one, two] } = readJson('config/controls.json');
   const p = await firstFight({ tweaks: { 'config/controls.json': { players: [{ ...one, thrust: 'Enter' }, two] } } });
   win(p);
   p.tickUntil(() => offers(p).length > 0, 1200);
@@ -491,9 +491,8 @@ test('a fight that failed to start can be tried again', async () => {
   assert.equal(game.gauntlet.run!.upgrades.length, 1);
 });
 
-test('tweaks saved on the menu count in the run that is started next', async () => {
-  const p = await menu();
-  await p.game.applyTweaks({ 'config/gauntlet.json': { choices: 2, graft: 0 } });
+test('tweaks to the gauntlet count in a run', async () => {
+  const p = await menu({ tweaks: { 'config/gauntlet.json': { choices: 2, graft: 0 } } });
   p.press('Enter');
   win(p);
   assert.equal(offers(p).length, 2);

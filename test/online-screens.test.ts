@@ -203,7 +203,7 @@ async function lateSpectator() {
   r.guest.togglePause();
   r.run(20);
   r.watch(game);
-  await r.until(() => game.state === 'playing', 'they see the match');
+  r.settleTo(() => game.state === 'playing', 'they see the match');
   r.run(2);
   return { p, game, r };
 }
@@ -339,7 +339,7 @@ test('when the host leaves, the game is over for a spectator', async () => {
 
 /** This browser, with a saved tweak of its own, has joined a host who has other tweaks, among them a ship of their own. */
 async function guestOfTweakedHost() {
-  const [talon, index] = await Promise.all([readJson(TALON), readJson('config/ships/index.json')]) as [object, { ships: string[] }];
+  const [talon, index] = [readJson(TALON), readJson('config/ships/index.json')] as [object, { ships: string[] }];
   const mine = { [TALON]: { crew: 1 } }, p = await openGame({ tweaks: mine }), { game } = p, { gl } = game.renderer;
   const r = await meet(await browser({
     'config/game.json': { arena: { width: 3000 } },
@@ -828,7 +828,7 @@ async function nextGuestLeftInPause() {
   alone(p, 1.1);
   p.press('Enter');
   r.join(await browser());
-  await r.until(() => r.host.online!.guestConfig === r.host.online!.configHash, 'the next guest is there');
+  r.settleTo(() => r.host.online!.guestConfig === r.host.online!.configHash, 'the next guest is there');
   r.ready();
   r.run(5);
   pressed(p, r, 'Escape');
@@ -1423,9 +1423,6 @@ test('online, a screen reader hears the room code, how joining goes and what the
   heard(`Player 2: ${k.config.ships[3].name}, ready.`);
   theirs(3, false, true);
   heard('Player 2: choosing, switched away.');
-  Object.defineProperty(k.editor, 'saving', { value: true });
-  k.render();
-  heard('No match can start until they have loaded.');
 
   // They leave in the middle of the fight.
   k.parted = { reason: 'Your opponent left the game.' };
@@ -1707,7 +1704,7 @@ test('someone who comes to watch while an online fight counts down sees the rest
 /** A room whose fights count down for 3 seconds, or `countdown`, in a duel that has just begun. */
 async function countingDown(countdown = 3, files: TweakFiles = {}) {
   const r = await meet(await browser({ ...files, 'config/campaign.json': { countdown } }), await browser());
-  await r.until(() => r.guest.online!.settled, 'the guest has the config');
+  r.settleTo(() => r.guest.online!.settled, 'the guest has the config');
   r.hostLink.token = r.guestLink.token = 'secret';
   r.ready();
   r.run(1);
@@ -1722,7 +1719,7 @@ test('a guest who is back, and someone who comes to watch, have the start rings 
   r.guestLink.drop();
   const guest = await browser();
   r.rejoin(guest);
-  await r.until(() => r.host.online!.absence === null, 'the guest has the match');
+  r.settleTo(() => r.host.online!.absence === null, 'the guest has the match');
   r.settle();
   r.run(30);
   r.host.togglePause();

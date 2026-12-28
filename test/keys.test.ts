@@ -9,7 +9,7 @@ import { saveSettings } from '../src/choices.ts';
 import { setSetting, settings } from '../src/settings.ts';
 import type { ControlsConfig } from '../src/types.ts';
 
-const controls = await readJson('config/controls.json') as ControlsConfig;
+const controls = readJson('config/controls.json') as ControlsConfig;
 const [one, two] = controls.players;
 
 /** The game with its Keys page up. */

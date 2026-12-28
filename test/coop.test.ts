@@ -8,7 +8,7 @@ import { loadConfig } from '../src/config.ts';
 import { inALine, readJson, shipById } from './helpers.ts';
 import type { GauntletConfig } from '../src/types.ts';
 
-const config = inALine(await loadConfig(readJson)), { ships, gauntlet } = config;
+const config = inALine(loadConfig(readJson)), { ships, gauntlet } = config;
 const talon = shipById(ships, 'talon_interceptor'), concord = shipById(ships, 'concord_explorer');
 
 const start = (rules: Partial<GauntletConfig> = {}, seed = 5, pair = [concord, talon]) => new CoopRun(pair, { ...config, gauntlet: { ...gauntlet, ...rules } }, seed);

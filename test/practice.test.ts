@@ -308,7 +308,7 @@ test('from Random the steps go on from the ship that was drawn', async () => {
 });
 
 test('a key that does something else changes no ships, and no button names it', async () => {
-  const { players: [one, two] } = await readJson('config/controls.json') as ControlsConfig;
+  const { players: [one, two] } = readJson('config/controls.json') as ControlsConfig;
   for (const controls of [{ players: [{ ...one, primary: 'KeyN' }, two] }, { mode: 'KeyN' }, { pause: 'KeyN' }, { mute: 'KeyN' }]) {
     const p = await onTheRange('red_marlin', 'iron_swarm', { tweaks: { 'config/controls.json': controls } });
     assert.deepEqual(p.buttons('practice-bar'), ['‹ Previous ship (B)', 'Next ship ›'], JSON.stringify(controls));

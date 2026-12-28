@@ -16,7 +16,7 @@ import { worldOf } from './campaign-player.ts';
 import { openGame } from './bare-game.ts';
 import { ability, readJson } from './helpers.ts';
 
-const loaded = await loadConfig(readJson), { ships, game } = loaded, campaign = campaignRules(loaded), spec = campaign.mines;
+const loaded = loadConfig(readJson), { ships, game } = loaded, campaign = campaignRules(loaded), spec = campaign.mines;
 
 /** Two ships far from a field of mines round the central body. */
 function field(count = 1, { a = byId('chrome_raider'), b = byId('dominion_wedge'), change = {} as Partial<MineConfig>, seed = 1 } = {}): World {
@@ -58,7 +58,7 @@ test('a mine\'s speed says where it will be', () => {
   assert.ok(Math.abs((m.x - at.x) / w.dt - m.vx) < 0.5 && Math.abs((m.y - at.y) / w.dt - m.vy) < 0.5);
 });
 
-test('none is laid where a ship starts, not even with the ships in the belt', async () => {
+test('none is laid where a ship starts, not even with the ships in the belt', () => {
   const kind = campaign.places.find((p) => p.id === 'colony')!, rules = { ...campaign, terrain: [], places: [{ ...kind, count: 1 }] };
   let inBelt = 0;
   for (let seed = 1; seed <= 40; seed++) {

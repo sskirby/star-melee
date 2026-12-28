@@ -53,9 +53,7 @@ Three browsers (host, guest, one spectator), covering:
 `OnlineSession` in `src/online.ts` and the `MatchFlow` it runs in (`src/match-flow.ts`), host and guest: readying in the picker and
 for a rematch, starting a match, how it ends (including a drift too
 late for a resync to fix, or a guest that lacks the host's last ticks), leaving
-the result screen, and the host changing its config tweaks in the editor between matches
-(they take time to load, for the host, who may close the editor meanwhile, and
-then for the guest), and either player changing the hazard level in the
+the result screen, and the host changing its config tweaks in the editor between matches, and either player changing the hazard level in the
 picker, and a guest who is lost in the middle of a match and comes back to it with
 none of what it knew, or a host whose page reloads there, and comes back with the match but nothing it knew of the guest. The same goes for the fights of a gauntlet for two, between which each player settles on something, or
 takes it back, and the host says when both have, once for each thing there is to pick (upgrades, and the way on); the host may have the computer fly on for a guest who is gone. The lockstep is abstracted to "a copy can only play on while the other
@@ -72,7 +70,7 @@ is played: `test/melee-property.test.ts` tries those in random orders.
 | `LevelsAgree` | Once nothing is on its way, both pickers show the same hazard level (and mode) |
 | `LatestStands` | The guest's latest change of the hazard level (or mode) is never undone by the host's word on an earlier one |
 | `ReadyShown` | Once nothing is on its way, each player is shown as ready or not on the other's screen as on their own |
-| `ReadyStarts` | Once nothing is on its way and the host is done with its config, a match both players are ready for has started |
+| `ReadyStarts` | Once nothing is on its way and the host has closed its config editor, a match both players are ready for has started |
 | `PicksAgree` | Both screens go on from each fight of a gauntlet with the same picks |
 | `NothingOdd` | The guest can always act on the host's word on them |
 | no deadlock | Every match reaches its end on both screens (a guest left waiting shows up here) |

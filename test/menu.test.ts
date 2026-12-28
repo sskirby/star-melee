@@ -513,16 +513,6 @@ test('a note among a player\'s keys does not take the mode key', async () => {
   assert.equal(game.modeKey, 'KeyT');
 });
 
-test('a save that fails after the config editor has closed is told on the menu, and not while the editor says it itself', async () => {
-  const p = await openGame();
-  p.game.setOverlay('tweaks');
-  p.game.saveFailed('No room.');
-  assert.equal(p.all('id="toast"').length, 0);
-  p.game.setOverlay('menu');
-  p.game.saveFailed('No room.');
-  p.assertSays('toast', 'Your tweaks were not applied. No room.');
-});
-
 const iPhone = (browser: string) => `Mozilla/5.0 (iPhone; CPU iPhone OS 18_7 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) ${browser}`;
 const PLAIN = 'For full screen: Share → Add to Home Screen', DOTS = 'For full screen: ••• → Share → Add to Home Screen';
 

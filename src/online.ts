@@ -206,14 +206,10 @@ export class OnlineSession {
   guestConfig = '';
   /** Guest playing with the host's tweaks: how many files they change (not counting what only the host uses, such as its controls). */
   hostTweaks?: number;
-  /** Guest and spectators: host tweaks received so far; only the latest is loaded. */
-  tweaksSeen = 0;
   /** Guest and spectators: the number the tweaks last loaded came with, for our hello. */
   tweaksLoaded = 0;
   /** Guest and spectators: playing with the host's config (theirs matched, or its tweaks are loaded). */
   settled = false;
-  /** Guest: a start that came while the host's tweaks for it were still loading. */
-  waitingStart: { start: StartInfo; config: string } | null = null;
   /** The running match, as the host started it. */
   start?: StartInfo;
   /** Gauntlets: how each fight of this match ended so far. */
@@ -1389,11 +1385,10 @@ export class OnlineSession {
       case 'start': {
         // The host starts a match only once we are ready for one, never while we play.
         if (this.me !== 1 || !this.betweenMatches) { this.outOfTurn(msg); break; }
+        // Nor under another config than ours: it waits until we have said that we have its own.
+        if (msg.config !== this.configHash) { this.outOfTurn(msg); break; }
         const start = checkStart(g, msg);
-        if (!start) break;
-        // Under the host's config only: if its latest tweaks are still loading here, start once they are.
-        if (msg.config === this.configHash) this.beginMatch(start);
-        else this.waitingStart = { start, config: String(msg.config) };
+        if (start) this.beginMatch(start);
         break;
       }
       case 'mode': {
@@ -1494,9 +1489,8 @@ export class OnlineSession {
    * Guest or spectator: load the game with the host's tweaks (on top of the game's own files) and play
    * with that, on joining or whenever the host changes them. Then say so, and go to the picker.
    */
-  async useHostTweaks({ files: sent, configVersion, config, n: number }: Extract<Received, { type: 'tweaks' }>): Promise<void> {
+  useHostTweaks({ files: sent, configVersion, config, n: number }: Extract<Received, { type: 'tweaks' }>): void {
     const g = this.game;
-    const n = ++this.tweaksSeen;
     const changed = this.settled; // the host changed them after we joined
     let loaded: Config | undefined;
     let files: TweakFiles = {};
@@ -1512,23 +1506,12 @@ export class OnlineSession {
       const readJson = tweakedReadJson(g.readJson, files);
       // Sound and connection settings stay our own (Game.useGameConfig), whatever the host has.
       const { sound, net } = g.config, own: Record<string, unknown> = { 'config/sound.json': sound, 'config/net.json': net };
-      loaded = await loadConfig(async (path) => own[path] ?? readJson(path));
+      loaded = loadConfig((path) => own[path] ?? readJson(path));
     } catch (err) {
       console.error(asReported(err)); // (Sentry keeps what the console says, to send with a report)
     }
-    if (this.gone || n !== this.tweaksSeen) return; // left while loading, or newer tweaks came meanwhile
     const hash = loaded ? configHash(loaded) : '';
     this.tweaksLoaded = isInt(number) ? number : 0;
-    if (loaded && hash === this.configHash && this.settled) {
-      // Tweaks we already play with (the host sent them again, or saved the same config): just say so,
-      // and whether we are ready, which the host forgot when it saved.
-      this.sayHello();
-      this.sendPick();
-      if (this.asWatcher) this.link.send({ type: 'watch' });
-      return;
-    }
-    // A match began meanwhile, which a real host starts only under the config it last sent us.
-    if (this.me >= 1 && !this.betweenMatches) { this.outOfTurn({ type: 'tweaks' }); return; }
     if (this.mixed && hash !== config) { this.endMixed(); return; } // that is why
     if (!loaded || hash !== config) {
       const them = this.watching ? 'the host' : this.theirSide;
@@ -1538,7 +1521,7 @@ export class OnlineSession {
       g.leaveOnline({ reason, reload: !!loaded, ...this.mayReturn });
       return;
     }
-    this.playable(() => this.playWith(loaded, hash, files, changed));
+    this.playWith(loaded, hash, files, changed);
   }
 
   /** Guest or spectator: switch to the host's config, with these of its tweaks, and say so. `changed`: we were already playing with an earlier one. */
@@ -1549,9 +1532,6 @@ export class OnlineSession {
     this.configHash = hash;
     this.settled = true;
     this.sayHello(); // before our pick (showMenu), so the host counts it
-    const waiting = this.waitingStart;
-    this.waitingStart = null;
-    if (waiting?.config === hash) { this.beginMatch(waiting.start); return; }
     g.showMenu();
     if (this.gone) return; // its demo fight could not be played, so we left
     if (this.asWatcher) this.link.send({ type: 'watch' });
@@ -1905,8 +1885,7 @@ export class OnlineSession {
       return;
     }
     if (this.me !== 0 || (this.melee ? !this.melee.allReady : !g.picks.every((p) => p.ready) || this.guestConfig !== this.configHash)) return;
-    // The host is changing the config (see Game.openEditor), or what it saved is still loading: ConfigEditor.onSettled asks again.
-    if (g.overlay === 'tweaks' || g.editor?.saving) return;
+    if (g.overlay === 'tweaks') return; // the host is changing the config (see Game.openEditor)
     const sides = g.inTeams ? g.crowd.map((p) => p.side!) : undefined;
     const start: StartInfo = {
       seed: crypto.getRandomValues(new Uint32Array(1))[0],
@@ -1941,7 +1920,6 @@ export class OnlineSession {
     this.pace.newMatch();
     this.tallyBefore = g.tally = forThese(tally, contendersOf(start));
     this.final = null;
-    this.waitingStart = null;
     this.start = start;
     this.samePlayers = true;
     this.covered = false;
@@ -1973,7 +1951,7 @@ export class OnlineSession {
     if (sides) g.fleets = teams!.map((team, side) => ({ ...(g.fleets[side] ?? { budget: 0, extra: 0 }), team: team.slice() }));
     this.matches++;
     this.pace.newMatch();
-    this.final = this.nextView = this.waitingStart = null;
+    this.final = this.nextView = null;
     this.start = start;
     this.names = seatNames(g.crowd);
     this.samePlayers = false;

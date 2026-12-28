@@ -635,31 +635,6 @@ test('a guest sent a broken ending, or a world that only breaks once it is drawn
   for (const p of [host, guest]) await p.context.close();
 });
 
-/** From now on this page's reads of the config files wait, until the returned function is called. */
-async function holdConfig(page: Page): Promise<() => Promise<void>> {
-  const release = await page.evaluateHandle(() => {
-    const k = window.kirbyMelee, { readJson } = k, { promise, resolve } = Promise.withResolvers<void>();
-    k.readJson = async (path) => { await promise; return readJson(path); };
-    return () => { k.readJson = readJson; resolve(); };
-  });
-  return () => release.evaluate((go) => go());
-}
-
-/** The host opens the editor, writes this as the Talon's file, saves, and closes the editor at once. */
-async function saveTalonAndClose(h: Page, change: (talon: Record<string, unknown>) => object) {
-  await h.click('#btn-tweaks');
-  await h.locator(`#tweaks .files button[title^="${TALON}"]`).click();
-  await expect(h.locator('#tweaks .path')).toHaveText(TALON);
-  const talon = JSON.parse(await editorText(h));
-  const release = await holdConfig(h);
-  await setEditorText(h, JSON.stringify(change(talon), null, 2));
-  await h.click('#tweaks .btn-save');
-  await h.click('#tweaks .btn-close');
-  await expect(h.locator('#tweaks')).toBeHidden();
-  return release;
-}
-
-
 test('flying by touch online: no Leave button among the controls, and the buttons are your own ship\'s', async ({ browser }) => {
   const host = await player(browser, undefined, { phone: true }), guest = await player(browser, undefined, { phone: true });
   const g = guest.page;
@@ -729,33 +704,23 @@ test('flying by touch online: no Leave button among the controls, and the button
   for (const p of [host, guest]) { expect(p.errors).toEqual([]); await p.context.close(); }
 });
 
-test('the host\'s config editor: saved and closed while it loads, the picker says so; typed in meanwhile, it stays as it was', async ({ browser }) => {
+test('what the host saves in the config editor is on both screens', async ({ browser }) => {
   const host = await player(browser), guest = await player(browser);
   await connect(host, guest);
   await run(host, guest, 2);
   const h = host.page, text = h.locator('#tweaks .cm-content'), scroller = h.locator('#tweaks .cm-scroller');
-  const release = await saveTalonAndClose(h, (talon) => ({ ...talon, crew: 30 }));
-  await expect(h.locator('#menu .saving')).toHaveText(/Loading your saved tweaks/); // why nothing starts
-  await h.setViewportSize({ width: 1280, height: 720 }); // and nothing covers it
-  expect(await h.locator('#menu .saving').evaluate((el) => {
-    const r = el.getBoundingClientRect(), bar = document.querySelector('#net-info')!.getBoundingClientRect();
-    return r.bottom <= bar.top;
-  })).toBe(true);
-
   await h.click('#btn-tweaks');
-  await expect(text).toContainText('"crew": 30');
-  const edited = (await editorText(h)).replace(/"mass": [\d.]+/, '"mass": 9.5');
-  await setEditorText(h, edited);
+  await h.locator(`#tweaks .files button[title^="${TALON}"]`).click();
+  await expect(text).toContainText('"crew"');
+  await setEditorText(h, (await editorText(h)).replace(/"crew": \d+/, '"crew": 30'));
   await scroller.evaluate((t) => { t.scrollTop = 200; });
-  await release();
-  await expect(h.locator('#tweaks .status')).toHaveText(/Saved\. Sent to your opponent/);
-  expect(await editorText(h)).toBe(edited);
-  expect(await scroller.evaluate((t) => t.scrollTop)).toBe(200); // typing goes on where it was
   await expect(h.locator(`#tweaks .files button.draft[title^="${TALON}"]`)).toHaveCount(1);
   await expect(h.locator('#tweaks .btn-save')).toContainText('Save & apply');
   await h.click('#tweaks .btn-save');
+  await expect(h.locator('#tweaks .status')).toHaveText(/Saved\. Sent to your opponent/);
   await expect(h.locator('#tweaks .files button.draft')).toHaveCount(0);
+  expect(await scroller.evaluate((t) => t.scrollTop)).toBe(200); // typing goes on where it was
   await h.click('#tweaks .btn-close');
-  for (const p of [host, guest]) await expect.poll(() => p.page.evaluate(() => { const { crew, mass } = window.kirbyMelee.ship('talon_interceptor'); return [crew, mass]; }), CONFIG_SWITCH).toEqual([30, 9.5]);
+  for (const p of [host, guest]) await expect.poll(() => p.page.evaluate(() => window.kirbyMelee.ship('talon_interceptor').crew), CONFIG_SWITCH).toBe(30);
   for (const p of [host, guest]) { expect(p.errors).toEqual([]); await p.context.close(); }
 });

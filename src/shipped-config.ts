@@ -68,7 +68,7 @@ const FILES = new Map<string, Json>([
 export const SHIPPED_SHIPS: readonly string[] = shipList.ships;
 
 /** Reads a config file as the game ships with it: a copy, for the reader to change. Throws if the game has no such file. */
-export const readShipped: ReadJson = async (path) => {
+export const readShipped: ReadJson = (path) => {
   if (!FILES.has(path)) throw new Error(`The game has no file ${path}`);
   return structuredClone(FILES.get(path));
 };

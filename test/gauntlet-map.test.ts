@@ -14,7 +14,7 @@ import { GauntletRun, type RunConfig } from '../src/gauntlet.ts';
 import { resultOf } from '../src/teams.ts';
 import type { GauntletConfig, GauntletMission, StopKind } from '../src/types.ts';
 
-const config = await loadConfig(readJson), { gauntlet } = config;
+const config = loadConfig(readJson), { gauntlet } = config;
 const talon = byId('talon_interceptor'), concord = byId('concord_explorer');
 
 // ---------------------------------------------------------------- the map

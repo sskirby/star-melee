@@ -35,7 +35,7 @@ const openGauntlet = async (page: Page) => {
 const inALine = (page: Page) => page.evaluate(() => { for (const fight of window.kirbyMelee.config.gauntlet.fights) { delete fight.stops; delete fight.boss; } });
 /** The longest choices that can meet: this ship's signature, two upgrades, and the most wordy special in place of `own`. */
 const longOffers = async (ship: string, own: string): Promise<Offer[]> => {
-  const config = await loadConfig(readJson), { does } = config.campaign.blueprints.grafts;
+  const config = loadConfig(readJson), { does } = config.campaign.blueprints.grafts;
   const from = Object.keys(does).reduce((a, b) => (does[b].length > does[a].length ? b : a));
   return [`signature:${ship}`, 'swing', 'armor', `graft:${from}`].map((id) => {
     const upgrade = upgradeById(config, id)!;

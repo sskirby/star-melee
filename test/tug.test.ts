@@ -23,7 +23,7 @@ import { flyBattle, worldOf } from './campaign-player.ts';
 import { readJson, wellEquipped } from './helpers.ts';
 import { FULL_TURN } from '../src/angles.ts';
 
-const loaded = await loadConfig(readJson), { ships, game } = loaded, campaign = campaignRules(loaded), spec = campaign.tugs, kind = campaign.places.find((p) => p.id === 'tug')!;
+const loaded = loadConfig(readJson), { ships, game } = loaded, campaign = campaignRules(loaded), spec = campaign.tugs, kind = campaign.places.find((p) => p.id === 'tug')!;
 const A = byId('iron_swarm'), B = byId('chrome_raider'), SIDES = [0, 0, 1, 1], GO = { thrust: true };
 
 /** Two against two with a wreck between them. Nobody is hurt, unless they are to be. */

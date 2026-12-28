@@ -10,24 +10,17 @@
 // Times move by about a tenth from run to run on a busy machine, so compare
 // several runs, taken turn about, before believing a small difference.
 
-import { readFile } from 'node:fs/promises';
-import { fileURLToPath } from 'node:url';
-import path from 'node:path';
 import { performance, PerformanceObserver } from 'node:perf_hooks';
 import v8 from 'node:v8';
-import { loadConfig } from '../src/config.ts';
 import { World } from '../src/sim.ts';
 import { AIPilot } from '../src/ai.ts';
 import { hashWorld } from '../src/netstate.ts';
-import type { ReadJson } from '../src/types.ts';
-
-const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
-const readJson: ReadJson = async (p) => JSON.parse(await readFile(path.join(root, p), 'utf8'));
+import { loadRoster } from './fights.ts';
 
 const STEPS = Number(process.argv[2]) || 1800;
 const RUNS = Number(process.argv[3]) || 5;
 
-const { game, ships } = await loadConfig(readJson);
+const { game, ships } = loadRoster();
 // Every ship against the next three in the roster, so each appears in six fights.
 const fights: [number, number][] = [];
 for (let i = 0; i < ships.length; i++) for (const k of [1, 2, 3]) fights.push([i, (i + k) % ships.length]);
