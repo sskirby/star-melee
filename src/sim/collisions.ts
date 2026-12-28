@@ -183,7 +183,7 @@ function platformsBump(world: World, ships: Ship[], rocks: Asteroid[]): void {
       if (sp <= 0) continue;
       world.emit({ type: 'bump', x: s.x, y: s.y, speed: sp });
       const dmg = collisionDamage(world, sp), ram = s.side !== p.side && dmg ? ramDamage(world, s, p) : 0;
-      if (ram) { damage(world, p, ram + dmg, p.x, p.y); spendRam(s); world.emit({ type: 'ram', id: s.id, x: p.x, y: p.y }); }
+      if (ram) { damage(world, p, ram + dmg, p.x, p.y, s); spendRam(s); world.emit({ type: 'ram', id: s.id, x: p.x, y: p.y }); }
       else if (dmg && by && s.side === p.side) continue; // (its own escorts only bump into it)
       else if (dmg) {
         const rams = by ? flagshipRam(by) : 0;

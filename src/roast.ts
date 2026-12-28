@@ -16,10 +16,8 @@ export interface Loss { seat: number; nth: number; seats: number; ship: string; 
 /** The loss of the ship in this seat. */
 export const lossOf = (world: World, seat: number, { nth, cfg, crashedInto }: Ship): Loss => ({ seat, nth, seats: world.ships.length, ship: cfg.name, maxSpeed: cfg.maxSpeed, crash: crashedInto, body: world.theme.centralBody.name });
 
-/** One of the lines, drawn by the world's seed, so everybody who sees an online match reads the same one, whenever they came. Each lost ship of a fight has another, while there are any. */
-export function pickLine(lines: readonly string[], { seat, nth, seats }: Pick<Loss, 'seat' | 'nth' | 'seats'>, seed: number): string | undefined {
-  return shuffled(lines, makeRng(seed))[(seat + nth * seats) % lines.length];
-}
+/** Line `n` of the lines in an order that the world's seed draws, and then the first again. */
+export const pickLine = (lines: readonly string[], n: number, seed: number): string | undefined => shuffled(lines, makeRng(seed))[n % lines.length];
 
 /** Did it fly itself to death, at `topSpeedFraction` of its own top speed or more? */
 export const isRoasted = ({ crash, maxSpeed }: Loss, cfg: RoastsConfig): boolean => !!crash && crash.speed >= cfg.topSpeedFraction * maxSpeed;
@@ -28,7 +26,8 @@ export const isRoasted = ({ crash, maxSpeed }: Loss, cfg: RoastsConfig): boolean
 export function roast(loss: Loss, cfg: RoastsConfig, seed: number): string | null {
   const { crash } = loss;
   if (!crash || !isRoasted(loss, cfg)) return null;
-  const line = pickLine(cfg[crash.what === 'singularity' ? 'centralBody' : crash.what], loss, seed);
+  // By its seat and place in the fleet, so that everybody who sees an online match reads the same, whenever they came. The first ships to go mostly get different ones.
+  const line = pickLine(cfg[crash.what === 'singularity' ? 'centralBody' : crash.what], loss.seat + loss.nth * loss.seats, seed);
   if (line === undefined) return null;
   const body = crash.what === 'singularity' ? SINGULARITY : loss.body;
   return line

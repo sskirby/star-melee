@@ -39,7 +39,7 @@ export function damage(world: World, t: Target, amount: number, x?: number, y?: 
     if (!t.alive) return;
     if (isPartGuarded(t)) { world.emit({ type: 'deflect', id: t.owner.id, x: x ?? t.x, y: y ?? t.y, by }); return; }
     world.emit({ type: 'impact', x: x ?? t.x, y: y ?? t.y, color: '#ffffff', by });
-    damagePart(world, t, amount);
+    damagePart(world, t, amount, source);
   } else if (t.kind === 'mine') {
     damageMine(world, t, amount);
   } else if (t.kind === 'platform' || t.kind === 'transport') {
@@ -54,7 +54,7 @@ export function damage(world: World, t: Target, amount: number, x?: number, y?: 
  * `crash`: set when the damage is from flying into something, so a fatal crash can be roasted.
  * `by`: the weapon, so the hit sounds like it.
  * `past`: it gets round any shield on one side of the hull, as a blast does, or is done by boarders who are inside.
- * `from`: whose doing it is, for the record (World.onHurt); null: nobody's.
+ * `from`: whose doing it is, for the record (World.record); null: nobody's.
  */
 export function damageShip(world: World, s: Ship, amount: number, x = s.x, y = s.y, crash: Ship['crashedInto'] = null, by?: HitBy, past = false, from: HurtBy = null): void {
   if (!s.alive || amount <= 0) return;
@@ -69,7 +69,7 @@ export function damageShip(world: World, s: Ship, amount: number, x = s.x, y = s
   }
   const before = s.crew;
   s.crew = Math.max(0, s.crew - Math.round(amount));
-  world.onHurt?.(s, before - s.crew, from);
+  world.record?.hurt(s, before - s.crew, from);
   world.emit({ type: 'hit', id: s.id, x, y, amount, by });
   if (s.cloak > 0) decloak(world, s);
   if (s.crew > 0) return;

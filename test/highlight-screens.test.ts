@@ -181,6 +181,17 @@ test('while the replay gets to the first highlight, the wrecks of the fight drif
   assert.ok(world!.time > at + 0.4);
 });
 
+test('the wrecks are drawn as they drift', async () => {
+  const p = await over(), { game } = p;
+  game.setRendering(true);
+  Object.defineProperty(game.replay!, 'ready', { value: false });
+  let drawn = 0;
+  const { render } = game.renderer;
+  game.renderer.render = (...of) => { drawn++; render.apply(game.renderer, of); };
+  p.tick(5);
+  assert.ok(drawn > 0);
+});
+
 test('the picture stays as it is while the replay goes on to the next highlight', async () => {
   const p = await twoHighlights(), { game } = p;
   p.tickUntil(() => game.world === game.replay?.world, 600);
@@ -191,6 +202,29 @@ test('the picture stays as it is while the replay goes on to the next highlight'
   Object.defineProperty(game.replay!, 'ready', { value: false });
   p.tick(5);
   assert.deepEqual([game.renderer.view.x, game.renderer.view.y], [x, y]);
+});
+
+/** Two crashes that are close together, and so in one highlight. */
+async function crashAfterCrash() {
+  const p = await crashes([1], 180);
+  p.tickUntil(() => p.game.world === p.game.replay?.world, 600);
+  assert.ok(p.game.highlight!.moments.length > 1);
+  return p;
+}
+
+test('the camera stays with a lost ship for a moment, and then goes on to the next one', async () => {
+  const p = await crashAfterCrash(), { game } = p, [first, next] = game.highlight!.moments;
+  p.tickUntil(() => game.toldMoment === first, 900);
+  p.tick(5);
+  assert.equal(game.renderer.followed, first.seat);
+  p.tick(60);
+  assert.equal(game.renderer.followed, next.seat);
+});
+
+test('a screen reader hears that the opponent has left during the highlights', async () => {
+  const p = await watching();
+  p.game.stayBehind('They left.');
+  p.assertSays('announcer', 'They left.');
 });
 
 test('a screen reader hears each highlight as it is told', async () => {

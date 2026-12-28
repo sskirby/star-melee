@@ -2,11 +2,15 @@
 // How they are played before the result: test/highlight-screens.test.ts.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { byId, config, duel, hold, run } from './arena.ts';
+import { byId, config, duel, hold, run, seated, still } from './arena.ts';
+import { radians } from '../src/angles.ts';
 import { FightLog, fightRoasts, highlightsOf, type FightLoss, type FightStory, type HighlightKind } from '../src/highlights.ts';
 import { loadWorld, saveWorld } from '../src/netstate.ts';
 import { World } from '../src/sim.ts';
-import type { GameConfig, HighlightsConfig } from '../src/types.ts';
+import { damageShip, together } from '../src/sim/damage.ts';
+import { damagePart } from '../src/sim/flagship.ts';
+import type { Part } from '../src/entities.ts';
+import type { GameConfig, HighlightsConfig, Slot } from '../src/types.ts';
 
 const TALON = byId('talon_interceptor').name, BASTION = byId('bastion_carrier').name;
 /** Steps in this many seconds. */
@@ -90,6 +94,10 @@ test('two ships that destroy each other further apart are no double loss', () =>
 
 test('two ships that others destroyed within a second are no double loss', () => {
   assert.deepEqual(kinds(fight(loss('A', 0, 10), loss('B', 1, 10.5))), []);
+});
+
+test('a long shot at the same kind of ship tells the two apart', () => {
+  assert.deepEqual(lines(fight(loss('Hero', 0, 10, { killer: { id: 1, ship: 'Hero', distance: 1000 } }))), ['Hero got other Hero from 1000']);
 });
 
 test('two of the same ship are told apart', () => {
@@ -289,14 +297,16 @@ test('what ships cost each other is added up', () => {
   assert.deepEqual([log.losses[0].dealt, log.losses[0].taken], [3, t.crewMax]);
 });
 
-test('corrosion is the doing of whoever hit the ship last', () => {
-  const { w, s, t, log } = logged();
-  w.damageShip(t, 1, t.x, t.y, null, s);
+test('corrosion is the doing of whoever left it, not of whoever hit the ship last', () => {
+  const w = new World(still, seated(['hex_bloom', 'bastion_carrier', 'talon_interceptor'].map(byId), { sides: [0, 1, 0] }), { seed: 2 }), [bloom, t, talon] = w.ships, log = new FightLog(w);
+  Object.assign(bloom, { x: 0, y: 400, vx: 0, vy: 0, angle: radians(0) });
+  Object.assign(t, { x: 250, y: 400, vx: 0, vy: 0 });
+  for (let i = 0; i < 300 && !t.dots.length; i++) hold(w, w.dt, [{ primary: true }], bloom, t);
+  w.damageShip(t, 1, t.x, t.y, null, talon);
   t.crew = 1;
-  t.dots.push({ damage: 5, left: 1, interval: 0.1, next: 0.1, color: '#ffffff' });
-  run(w, 0.3);
+  hold(w, 3, [{}], bloom, t);
   log.look(1);
-  assert.equal(log.losses[0].killer!.id, s.id);
+  assert.equal(log.losses[0].killer?.id, bloom.id);
 });
 
 test('a mine or a crash is nobody\'s doing, even after an enemy\'s hit', () => {
@@ -314,4 +324,79 @@ test('ships that ram each other to death have destroyed each other', () => {
   run(w, 0.3);
   log.look(1);
   assert.deepEqual(log.losses.map((l) => l.killer?.id), [t.id, s.id]);
+});
+
+test('of two hits on one step, the kill is that of the one that took the last crew', () => {
+  const { w, s, t, log } = logged();
+  together(w, () => {
+    w.damageShip(t, 999, t.x, t.y, null, s);
+    w.damageShip(t, 999);
+  });
+  log.look(1);
+  assert.equal(log.losses[0].killer?.id, s.id);
+});
+
+test('a hit by a partner is no kill', () => {
+  const w = new World(still, seated(['talon_interceptor', 'bastion_carrier', 'talon_interceptor'].map(byId), { sides: [0, 1, 0] }), { seed: 2 }), log = new FightLog(w);
+  w.damageShip(w.ships[2], 999, 0, 0, null, w.ships[0]);
+  log.look(1);
+  assert.equal(log.losses[0].killer, null);
+});
+
+test('what a lost ship had fired still counts for it', () => {
+  const { w, s, t, log } = logged();
+  w.damageShip(t, 999, t.x, t.y, null, s);
+  log.look(1);
+  w.damageShip(s, 6, s.x, s.y, null, t);
+  log.look(2);
+  assert.equal(log.losses[0].dealt, 6);
+});
+
+/** What each kind of weapon is fired with, and from how far away. */
+const WEAPONS: [what: string, ship: string, slot: Slot, distance: number][] = [
+  ['a beam', 'nova_ascendant', 'primary', 200],
+  ['a held beam', 'concord_explorer', 'primary', 200],
+  ['flak', 'bastion_carrier', 'primary', 250],
+  ['a blast', 'chrome_raider', 'primary', 200],
+  ['a storm', 'psion_arbiter', 'secondary', 300],
+  ['a claw', 'scrap_krusha', 'secondary', 200],
+  ['a wall', 'grid_lightjet', 'primary', 150],
+  ['fighters', 'bastion_carrier', 'secondary', 300],
+  ['swarmers', 'hive_kraken', 'secondary', 300],
+  ['boarders', 'ravager_hulk', 'secondary', 300],
+];
+for (const [what, ship, slot, distance] of WEAPONS) {
+  test(`a ship lost to ${what} is the kill of whose it is`, () => {
+    const { w, s, t } = duel(ship, 'iron_swarm'), log = new FightLog(w);
+    Object.assign(t, { x: s.x + distance, crew: 1 });
+    for (let i = 0; i < 1200 && t.alive; i++) hold(w, w.dt, [{ [slot]: i % 60 < 50 }], s, t);
+    log.look(1);
+    assert.equal(log.losses[0]?.killer?.id, s.id);
+  });
+}
+
+test('a ship lost to a ramming buff is the kill of whose it is', () => {
+  const { w, s, t } = duel('basilica_dreadnought', 'talon_interceptor'), log = new FightLog(w);
+  run(w, 0.2, [{ secondary: true }]);
+  Object.assign(s, { x: t.x - t.r - s.r - 20, y: t.y, vx: 600, vy: 0 });
+  Object.assign(t, { crew: 1 });
+  run(w, 0.3);
+  log.look(1);
+  assert.equal(log.losses[0]?.killer?.id, s.id);
+});
+
+test('what a part of a flagship costs it is the doing of whoever destroyed the part', () => {
+  const { w, s, t, log } = logged();
+  damageShip(w, t, 1, t.x, t.y, null, undefined, false, s);
+  const part = { kind: 'part', name: 'nose', owner: t, alive: true, hp: 1, x: t.x, y: t.y, r: 10 } as unknown as Part;
+  Object.assign(t, { cfg: { ...t.cfg, flagship: { crewPerPart: 999 } }, flagship: { lost: [] } });
+  damagePart(w, part, 5, s);
+  log.look(1);
+  assert.equal(log.losses[0]?.killer?.id, s.id);
+});
+
+test('no line of a kind comes twice while there are others', () => {
+  const far = { id: 1, ship: 'Hero', distance: 2000 };
+  const three = fight(...[10, 20, 30].map((at) => loss('A', 0, at, { killer: { ...far, id: at } })));
+  assert.deepEqual(lines(three, rules({ lines: { ...LINES, snipe: ['1', '2', '3'] } })).toSorted(), ['1', '2', '3']);
 });

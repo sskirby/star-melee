@@ -3,7 +3,7 @@
 // that notes who hit whom and each lost ship as the fight goes, and `highlightsOf` picks from that once it is over.
 // Game (src/main.ts) plays them before the result. The numbers and lines: "highlights" in config/game.json. No DOM in here.
 
-import type { HurtBy, Ship } from './entities.ts';
+import type { HitRecord, HurtBy, Ship } from './entities.ts';
 import type { World } from './sim.ts';
 import { shipsToCome } from './sim/gates.ts';
 import { isRoasted, lossOf, pickLine, roast, type Loss } from './roast.ts';
@@ -17,24 +17,29 @@ interface Killer { id: number; ship: string; distance: number }
 export interface FightLoss extends Loss { step: number; id: number; side: number; crewMax: number; killer: Killer | null; dealt: number; taken: number }
 
 /** What the highlights and roasts of a fight are picked from: every lost ship, and who hit it. */
-export class FightLog {
+export class FightLog implements HitRecord {
   readonly losses: FightLoss[] = [];
   private readonly world: World;
   /** By the id of a ship. */
   private readonly dealt = new Map<number, number>();
   private readonly taken = new Map<number, number>();
-  /** The last enemy to hit each ship. */
+  /** Who took the last of each ship's crew so far: null if nobody did. */
   private readonly last = new Map<number, Killer | null>();
+  /** Whose corrosion each ship has on it. */
+  private readonly corroders = new Map<number, Ship>();
 
   constructor(world: World) {
     this.world = world;
-    world.onHurt = (s, lost, from) => this.hurt(s, lost, from);
+    world.record = this;
   }
 
-  private hurt(s: Ship, lost: number, from: HurtBy): void {
-    if (from !== 'corrosion') this.last.set(s.id, from && from.side !== s.side ? { id: from.id, ship: from.cfg.name, distance: this.world.arena.distance(from, s) } : null);
-    const by = this.last.get(s.id);
-    if (!by) return;
+  corrode(s: Ship, from: Ship): void { this.corroders.set(s.id, from); }
+
+  hurt(s: Ship, lost: number, from: HurtBy): void {
+    if (!lost) return; // (of two hits on the same step, the first may have left nothing)
+    const by = from === 'corrosion' ? this.corroders.get(s.id) : from;
+    if (!by || by.side === s.side) { this.last.set(s.id, null); return; }
+    this.last.set(s.id, { id: by.id, ship: by.cfg.name, distance: this.world.arena.distance(by, s) });
     this.dealt.set(by.id, (this.dealt.get(by.id) ?? 0) + lost);
     this.taken.set(s.id, (this.taken.get(s.id) ?? 0) + lost);
   }
@@ -47,9 +52,11 @@ export class FightLog {
       const known = losses.findIndex((l) => l.id === s.id);
       if (s.alive) { if (known >= 0) losses.splice(known, 1); return; }
       if (s.onCall || s.left) return;
-      if (known >= 0) { losses[known].crash = s.crashedInto; return; } // (the host may have it lost in another way)
-      losses.push({ ...lossOf(world, seat, s), step, id: s.id, side: s.side, crewMax: s.crewMax, killer: s.crashedInto ? null : this.last.get(s.id) ?? null, dealt: this.dealt.get(s.id) ?? 0, taken: this.taken.get(s.id) ?? 0 });
+      const how = { crash: s.crashedInto, killer: s.crashedInto ? null : this.last.get(s.id) ?? null }; // (the host may have it lost in another way than we did)
+      if (known >= 0) Object.assign(losses[known], how);
+      else losses.push({ ...lossOf(world, seat, s), ...how, step, id: s.id, side: s.side, crewMax: s.crewMax, dealt: 0, taken: this.taken.get(s.id) ?? 0 });
     });
+    for (const l of losses) l.dealt = this.dealt.get(l.id) ?? 0; // (what it fired may still hit)
   }
 }
 
@@ -118,13 +125,15 @@ export function highlightsOf(story: FightStory, { roasts, highlights: cfg }: Gam
   for (const t of all.toSorted((a, b) => KINDS.indexOf(a.kind) - KINDS.indexOf(b.kind))) {
     if (best.length < cfg.most && best.every((b) => Math.abs(b.loss.step - t.loss.step) >= inSteps(LINE_SECONDS))) best.push(t);
   }
-  const clips: Highlight[] = [];
+  const clips: Highlight[] = [], told = new Map<HighlightKind, number>();
   for (const { kind, loss, from, words } of best.toSorted((a, b) => a.loss.step - b.loss.step)) {
-    const line = kind === 'crash' ? roast(loss, roasts, world.seed) : filled(pickLine(cfg.lines[kind], loss, world.seed), words);
+    const before = told.get(kind) ?? 0; // (so that no line comes twice, while there are others)
+    told.set(kind, before + 1);
+    const line = kind === 'crash' ? roast(loss, roasts, world.seed) : filled(pickLine(cfg.lines[kind], before, world.seed), words);
     const moment = { kind, at: loss.step, seat: loss.seat, line: line ?? '' }, start = Math.max(0, from - inSteps(cfg.secondsBefore)), end = Math.min(steps, loss.step + inSteps(cfg.secondsAfter));
-    const before = clips.at(-1);
+    const last = clips.at(-1);
     // Two that overlap are played as one.
-    if (before && start < before.end) { before.end = end; before.moments.push(moment); } else clips.push({ start, end, moments: [moment] });
+    if (last && start < last.end) { last.end = end; last.moments.push(moment); } else clips.push({ start, end, moments: [moment] });
   }
   return clips;
 }

@@ -456,6 +456,7 @@ export function openWell(world: World, p: Projectile): void {
 /** Corrosion and status effects a shot leaves on the ship it hit. */
 export function afflict(world: World, s: Ship, p: Projectile): void {
   if (!s.alive || s.crew <= 0 || isGuarded(s)) return;
+  if (p.corrode) world.record?.corrode(s, p.owner);
   if (p.corrode) s.dots.push({ damage: p.corrode.damage * p.mult, left: p.corrode.ticks, interval: p.corrode.interval, next: p.corrode.interval, color: p.color });
   applyStatus(world, s, p.status, p.color);
 }

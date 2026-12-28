@@ -38,7 +38,7 @@ import { takeTurns, updateTether } from './sim/ships.ts';
 import { moveClaws } from './sim/claw.ts';
 import { hypot } from './trig.ts';
 import type { BeamAbility, CameraConfig, FittedShip, GameConfig, Input, ShipConfig, Slot, WayOutConfig } from './types.ts';
-import type { HurtBy, Asteroid, Drone, Gate, Hazard, Mine, Moving, CentralBody, Convoy, Hulk, Part, Platform, Point, PowerUp, Projectile, Ship, SimEvent, SolidBody, Target, Transport, Turns, Wall, Ward, Well, Zone } from './entities.ts';
+import type { HitRecord, HurtBy, Asteroid, Drone, Gate, Hazard, Mine, Moving, CentralBody, Convoy, Hulk, Part, Platform, Point, PowerUp, Projectile, Ship, SimEvent, SolidBody, Target, Transport, Turns, Wall, Ward, Well, Zone } from './entities.ts';
 import { clamp01 } from './curves.ts';
 
 export type * from './entities.ts';
@@ -197,8 +197,8 @@ export class World {
   spared = false;
   /** Called with every event as it happens (e.g. the sound system). */
   onEvent?: (ev: SimEvent, world: World) => void;
-  /** Called as a ship loses crew to damage: how many, and whose doing it is. Only for the record (src/highlights.ts): it must change nothing. */
-  onHurt?: (s: Ship, lost: number, from: HurtBy) => void;
+  /** Notes who hits whom, for the highlights (src/highlights.ts). It must change nothing. */
+  record?: HitRecord;
   /** Called as each step begins (the renderer remembers where everything was: src/between-steps.ts). */
   beforeStep?: () => void;
 
