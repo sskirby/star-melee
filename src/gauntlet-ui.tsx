@@ -82,7 +82,7 @@ function TodaysRun({ g, className }: GameProps & { className: string }) {
   const { daily } = g.gauntlet, ships = g.gauntlet.todaysShips, { ref, left } = useFocusAfter();
   const [back] = useState(g.gauntlet.leaderboard.leftAt !== null); // (from the settings, to the day that was on show)
   useEffect(() => { void (back ? daily.load(undefined, null) : daily.loadToday()); }, [daily, back]);
-  if (!ships) return <div className={className}><NoRuns><span {...left} className="outline-none">{notToday(g)}</span> {daily.down && !daily.run && <Button ref={ref} className="px-2 py-0.5 aria-disabled:opacity-50" aria-disabled={daily.loading} onClick={() => void daily.loadToday()}>Try again</Button>}</NoRuns></div>;
+  if (!ships) return <div className={className}><NoRuns>{notToday(g)} {daily.down && !daily.run && <Button ref={ref} className="px-2 py-0.5 aria-disabled:opacity-50" aria-disabled={daily.loading} onClick={() => void daily.loadToday()}>Try again</Button>}</NoRuns></div>;
   const { ship, opponents } = ships;
   return (
     <div className={cx('todays-run overflow-y-auto', className)}>
@@ -560,7 +560,12 @@ export function unsentNews(g: Game): string {
 function useFocusAfter() {
   const button = useRef<HTMLButtonElement>(null), left = useRef<HTMLElement>(null), had = useRef<HTMLButtonElement | null>(null);
   useLayoutEffect(() => {
-    if (had.current && !had.current.isConnected) left.current?.focus();
+    const el = left.current;
+    if (had.current && !had.current.isConnected && el) {
+      el.tabIndex = -1; // (only for as long as it has the focus, or a click on it would take that, and the next Enter with it)
+      el.addEventListener('blur', () => el.removeAttribute('tabindex'), { once: true });
+      el.focus();
+    }
     had.current = null;
   });
   return {
@@ -570,7 +575,7 @@ function useFocusAfter() {
       return () => { had.current = document.activeElement === el ? el : null; button.current = null; };
     },
     left: {
-      ref: (el: HTMLElement | null) => { left.current = el; }, tabIndex: -1,
+      ref: (el: HTMLElement | null) => { left.current = el; },
       onKeyDown: (e: ReactKeyboardEvent<HTMLElement>) => {
         if (e.key !== 'Enter' || e.target !== e.currentTarget) return;
         e.stopPropagation();

@@ -174,6 +174,18 @@ test('Enter again after "Try again" has brought the list of another day doesn\'t
   await expect(page.locator('.shared-runs li')).toContainText('Orbit');
 });
 
+for (const what of ['.todays-run h3', '.day span']) {
+  test(`a click on ${what} takes no Enter from the start of today's run`, async ({ page }) => {
+    await answerDaily(page);
+    await openGauntlet(page);
+    await page.getByRole('button', { name: 'Today\'s run' }).click();
+    await page.locator(what).click();
+    await page.keyboard.press('Enter');
+    await tick(page);
+    expect(await state(page)).toBe('playing');
+  });
+}
+
 test('a player sees a mark on a run whose name was replaced, and gives it theirs in its line', async ({ page }) => {
   const secret = '1'.repeat(32), asked: unknown[] = [];
   const run = { id: 1, name: 'Pilot 4821', ship: 'red_marlin', points: 900, won: 6, of: 8, upgrades: [], repairs: 0, at: 0, balance: 1, mark: (await hashOf(secret)).slice(0, MARK_LENGTH), standIn: true };
