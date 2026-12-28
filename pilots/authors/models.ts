@@ -12,7 +12,17 @@ export interface Answer {
   message: unknown;
   dollars: number;
   written: number;
+  /** The tools it wants used. Only a model that was given some has any. */
+  calls?: Call[];
+  /** How long the talk is now, in tokens, with this answer. */
+  length?: number;
 }
+
+/** A tool that a model wants used, with what it said to it: nobody has checked that yet. */
+export interface Call { id: string; tool: string; input: unknown }
+
+/** How to ask, where that isn't as in the rounds of pilots/authors/ask.ts. */
+export interface Manner { tools?: readonly Anthropic.Tool[]; effort?: 'low' | 'medium' | 'high'; /** The most tokens it may write. */ most?: number }
 
 /** A question that failed. `charged` says whether it can have cost something that nobody told us, `spent` what we know it did, and `busy` whether to try again in a while. */
 export class Failed extends Error {
@@ -32,8 +42,9 @@ export type Ask = (c: Contestant, messages: readonly unknown[]) => Promise<Answe
 /** Waits before trying again when the service is busy, in milliseconds. */
 const WAITS = [5_000, 20_000, 60_000, 60_000];
 
-export async function ask(c: Contestant, messages: readonly unknown[], waits: readonly number[] = WAITS): Promise<Answer> {
-  return c.via === 'claude' ? patiently(() => askClaude(c, messages), waits) : askOpenRouter(c, messages, waits);
+export async function ask(c: Contestant, messages: readonly unknown[], waits: readonly number[] = WAITS, manner: Manner = {}): Promise<Answer> {
+  if (c.via !== 'claude' && manner.tools) throw new Failed('only Claude can be given tools so far', { charged: false });
+  return c.via === 'claude' ? patiently(() => askClaude(c, messages, manner), waits) : askOpenRouter(c, messages, waits);
 }
 
 /** Tries again while the service is busy. */
@@ -58,25 +69,28 @@ function neverSent(e: unknown): boolean {
 let claude: Anthropic | undefined;
 
 /** It signs in with what it finds: a profile of `ant auth login`, say, or a GitHub job's identity. */
-async function askClaude(c: Contestant, messages: readonly unknown[]): Promise<Answer> {
+async function askClaude(c: Contestant, messages: readonly unknown[], { tools, effort = EFFORT, most = MOST_WRITTEN }: Manner): Promise<Answer> {
   // (No model may stand in for one that refuses: the pilot would be somebody else's.)
   let begun = false;
   try {
     // (The library would also ask again after a connection that broke, and not say so, though both may be charged for.)
     claude ??= new Anthropic({ maxRetries: 0, fetch: (...what) => fetch(...what) }); // (looked up each time, for the tests)
     const stream = claude.messages.stream({
-      model: c.model, max_tokens: MOST_WRITTEN, thinking: { type: 'adaptive' }, output_config: { effort: EFFORT },
+      model: c.model, max_tokens: most, thinking: { type: 'adaptive' }, output_config: { effort },
       // (A round takes longer than the five minutes that it would otherwise remember the talk.)
       cache_control: { type: 'ephemeral', ttl: '1h' }, messages: messages as Anthropic.MessageParam[],
+      ...(tools ? { tools: [...tools] } : {}),
     });
     stream.on('connect', () => { begun = true; });
     const { content: all, stop_reason, usage } = await stream.finalMessage();
     const cut = stop_reason === 'max_tokens' ? 'length' : stop_reason === 'refusal' ? 'refused' : null;
     // (An empty text can't be sent back, nor may thoughts be that lead to nothing, of an answer that was cut off as it began.)
     const content = all.filter((b) => b.type !== 'text' || b.text), text = content.flatMap((b) => (b.type === 'text' ? [b.text] : [])).join('\n');
+    const calls = content.flatMap((b): Call[] => (b.type === 'tool_use' ? [{ id: b.id, tool: b.name, input: b.input }] : []));
     return {
-      text, cut,
-      message: cut === 'refused' || !text ? null : { role: 'assistant', content },
+      text, cut, calls: cut === 'refused' ? [] : calls,
+      message: cut === 'refused' || !(text || calls.length) ? null : { role: 'assistant', content },
+      length: usage.input_tokens + (usage.cache_creation_input_tokens ?? 0) + (usage.cache_read_input_tokens ?? 0) + usage.output_tokens,
       dollars: costOf(c, { read: usage.input_tokens, stored: usage.cache_creation_input_tokens ?? 0, cached: usage.cache_read_input_tokens ?? 0, written: usage.output_tokens }),
       written: usage.output_tokens,
     };

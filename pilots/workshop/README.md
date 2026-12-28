@@ -1,0 +1,48 @@
+# The workshop: AI models build pilots with tools
+
+Here a model builds a pilot for the arena ([`pilots/README.md`](../README.md)) as a person would: it writes a program, has it fight as
+often as it likes, looks into fights second by second, compares versions, and stops when it is happy or its money is gone.
+(In the older contest, [`pilots/authors/`](../authors/README.md), a model sends five versions and gets a report on each.)
+
+```sh
+node pilots/workshop/run.ts ~/arena/shop --models claude-haiku-5.5 --budget 5    # one pilot, for at most $5
+node pilots/workshop/grade.ts ~/arena/shop/final/*.js                            # then grade what came out
+```
+
+A run that stopped goes on when you start it again with the same folder. Only Claude's models can take part so far. They are signed in as
+in [`pilots/authors/`](../authors/README.md#access).
+
+## What is the same for every model
+
+- The brief, the tools, the dollars, the thinking (medium), and 4,000 fights. A cheap model gets more thoughts for its dollars.
+- 24 ships to practise in. Their fights are between any two of them, against the game's computer pilots and the model's own older versions.
+- The last six versions that it saved are compared in new fights in the practice ships, and the best is its pilot.
+
+## Grading
+
+`grade.ts` says which part of its fights a pilot wins, against a field that stays the same: the game's three computer pilots and the nine
+pilots of the first contest. It flies them in the 12 ships held back, whose names no model is told, and in the practice ships: a
+pilot that does much better in the second knows its ships by heart. Every two ships meet in one arena, flown twice with the ships swapped.
+The range is where the true score is with a chance of 95%, as far as the luck of the fights goes. It says nothing about whether the same model would build as good a pilot again.
+
+If the game's rules or its computer pilots change, grade all pilots anew.
+
+## What it costs
+
+`--budget` is for each pilot. No answer is asked for that could cost more than what is left. It can go over only if the service forgets
+the talk, which it keeps for an hour, and has to read it all again. A question that broke off halfway counts in full.
+
+## The parts
+
+| Part | Where |
+|---|---|
+| The practice ships and those held back | `ships.ts` |
+| The tools, as the model is told of them | `tools.ts` |
+| The bench: the program, its versions, and what the tools do. It runs pilots, and gets no keys | `bench.ts` |
+| Playing a fight again, to look into it | `replay.ts` |
+| The talk with the model. It has the keys, and never runs a pilot | `talk.ts` |
+| What the model is told first | `brief.ts` |
+| A whole run | `run.ts` |
+| Grades | `grade.ts`, `score.ts` |
+
+The bench is a program of its own, which can read only the game's folder and that of the run.

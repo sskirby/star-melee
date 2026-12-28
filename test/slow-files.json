@@ -10,6 +10,7 @@
  "test/sides.test.ts": 23,
  "test/gauntlet-replay.test.ts": 18,
  "test/leaderboard.test.ts": 18,
+ "test/pilot-workshop.test.ts": 18,
  "test/pilot-authors.test.ts": 18,
  "test/ship-models.test.ts": 16,
  "test/lockstep-property.test.ts": 15,

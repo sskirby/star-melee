@@ -14,7 +14,7 @@ import { PRACTICE_SHIPS } from '../pilots/bouts.ts';
 test('a program that can\'t be loaded gives way to the last one that could', () => withFolder(async (folder) => {
   await enter(folder, [opus.id, astra.id], 1);
   // One is too long at the end, and the other never has one that loads.
-  const good = (n: number) => `function think() { return { thrust: true }; } // ${n}`, long = `${good(5)}${'x'.repeat(100_000)}`;
+  const good = (n: number) => `function think() { return { thrust: true }; } // ${n}`, long = `${good(5)}${'x'.repeat(1_000_000)}`;
   for (let round = 1; round <= ROUNDS; round++) {
     await askAll(folder, 100, async (c) => says(program(c === astra ? `broken(${round}); function think() {}` : round === ROUNDS ? long : round === 4 ? 'function start() { oh.no(); } function think() {}' : good(round))));
     await practise(folder, BRIEFLY);
@@ -35,7 +35,7 @@ async function career(folder: string, programs: (string | null)[], limits = {}):
   return (await loadEntries(folder))[0].messages.filter((_, n) => n % 2 === 0).slice(1).map((m) => (m as { content: string }).content);
 }
 const finalOf = (folder: string) => readFile(path.join(folder, 'final', `${opus.id}-1.js`), 'utf8');
-const flies = (n: number) => `function think() { log('mine ${n}'); }`, tooLong = (n: number) => `${flies(n)} // ${'x'.repeat(100_000)}`;
+const flies = (n: number) => `function think() { log('mine ${n}'); }`, tooLong = (n: number) => `${flies(n)} // ${'x'.repeat(1_000_000)}`;
 const hangs = 'function think() { [].indexOf.call({ length: 2 ** 53 - 1 }, 1); }';
 const throwsIn = (ship: string) => `function start(info) { if (info.ship.id === '${ship}') oh.no(); } function think() {}`;
 
@@ -51,8 +51,8 @@ test('an author is told which of its versions flew, and that a program is too lo
   const told = await career(folder, [flies(1), 'function start() { oh.no(); } function think() {}', null, tooLong(4)]);
   assert.ok(told[1].includes('your code couldn\'t be loaded, or `start` failed'), told[1]);
   assertFlewFirst(told[2], `no program in a \`\`\`js block. ${LOST_ROUND}`);
-  assert.match(told[3], /Your program has 1000\d\d characters\./);
-  assertFlewFirst(told[3], `characters. One with more than 100000 can't be loaded. ${LOST_ROUND}`);
+  assert.match(told[3], /Your program has 10000\d\d characters\./);
+  assertFlewFirst(told[3], `characters. One with more than 1000000 can't be loaded. ${LOST_ROUND}`);
   assert.equal(await finalOf(folder), flies(1));
 }));
 

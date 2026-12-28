@@ -59,7 +59,7 @@ for (const [what, code, why] of [
   ['fails as it loads', 'nothing.at.all; function think() {}', /nothing/],
   ['never finishes loading', 'while (true) {} function think() {}', /too long/],
   ['fails in start', 'function start() { throw new Error("not ready"); } function think() { return { thrust: true }; }', /not ready/],
-  ['is too long', `// ${'x'.repeat(100_000)}\nfunction think() {}`, /longer than/],
+  ['is too long', `// ${'x'.repeat(1_000_000)}\nfunction think() {}`, /longer than/],
 ] as const) test(`code that ${what} flies nothing, and says why`, async () => {
   const pilot = await board(code);
   const { thrust } = pilot.update();

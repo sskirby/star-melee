@@ -1,0 +1,349 @@
+#!/usr/bin/env node
+// The bench that a pilot is built on: it holds the program and its saved versions, and does what the tools say. It runs
+// code we don't trust, so it is a program of its own that has access to nobody's account, and gets its orders from talk.ts (see startBench).
+
+import { createHash } from 'node:crypto';
+import { fork } from 'node:child_process';
+import { realpathSync } from 'node:fs';
+import { mkdir, readFile, rename, writeFile } from 'node:fs/promises';
+import path from 'node:path';
+import { fileURLToPath } from 'node:url';
+import type { Slot } from '../../src/types.ts';
+import { loadRoster } from '../../tools/fights.ts';
+import { COMPUTERS, type Bout, type Entrant, type Result } from '../bouts.ts';
+import { flyAll, type Limits } from '../pool.ts';
+import { deathsIn, KILLERS, table } from '../authors/brief.ts';
+import { moment, timeline, type Flight } from './replay.ts';
+import { byArena, inWords, pointsOf, scoreOf, seatOf } from './score.ts';
+import { PRACTICE_PAIRS, PRACTICE_SHIPS } from './ships.ts';
+import { KEPT, MOST_AT_ONCE, SKILLS, USUALLY, wrongWith, type Input, type ToolName } from './tools.ts';
+
+/** How many fights a pilot gets while it is built. */
+export const FIGHTS = 4000;
+/** Practice arenas have these seeds and up. */
+const FIRST_SEED = 1_000_000;
+/** The arenas in which the saved versions are compared in the end, against each computer pilot. They come after all that can have been practised in. */
+const FINAL_ARENAS = 24, FINAL_SEED = 2_000_000;
+
+/** Somebody in a fight, as it is kept: a computer pilot, or a program by its hash. */
+interface Seat { name: string; skill?: Entrant['skill']; hash?: string; without?: Slot }
+interface Flown { bout: Bout; /** Who sat where, and which seat was the author's. */ seats: [Seat, Seat]; mine: number }
+
+export interface Bench {
+  code: string | null;
+  versions: { name: string; hash: string; note: string }[];
+  /** Every program that has flown, by its hash. */
+  programs: Record<string, string>;
+  fights: Flown[];
+  nextArena: number;
+  /** What the tools answered last, by the ids of the questions: whoever asks again after a crash gets the same. */
+  answers: Record<string, string>;
+  /** The version that counts, once that is settled. */
+  chosen?: { name: string; score: string };
+}
+
+/** Something the author did wrong, which it is told. */
+class Wrong extends Error {}
+
+const hashOf = (code: string) => createHash('sha256').update(code).digest('hex').slice(0, 16);
+const isSkill = (name: string): name is (typeof SKILLS)[number] => (SKILLS as readonly string[]).includes(name);
+const times = (n: number, what: string) => `${n} ${what}${n === 1 ? '' : 's'}`;
+
+export class Workbench {
+  readonly state: Bench;
+  private readonly folder: string;
+  private readonly name: string;
+  private readonly limits: Limits;
+  private readonly roster: Awaited<ReturnType<typeof loadRoster>>;
+  /** The fight looked into last, as most are looked into more than once. */
+  private last: { fight: number; flight: Flight } | null = null;
+
+  /** Goes on with what is in the folder, if there is something. */
+  static async open(folder: string, name: string, limits: Limits = {}): Promise<Workbench> {
+    const text = await readFile(path.join(folder, `${name}.bench.json`), 'utf8').catch((e: NodeJS.ErrnoException) => { if (e.code === 'ENOENT') return null; throw e; });
+    const state = text === null ? { code: null, versions: [], programs: {}, fights: [], nextArena: 0, answers: {} } : JSON.parse(text) as Bench;
+    return new Workbench(folder, name, limits, state, await loadRoster());
+  }
+
+  private constructor(folder: string, name: string, limits: Limits, state: Bench, roster: Workbench['roster']) {
+    this.folder = folder;
+    this.name = name;
+    this.limits = limits;
+    this.state = state;
+    this.roster = roster;
+  }
+
+  get fightsLeft(): number { return FIGHTS - this.state.fights.length; }
+
+  /** Does what these ask, one after the other. */
+  async answer(calls: readonly { id: string; tool: string; input: unknown }[]): Promise<string[]> {
+    const { state } = this;
+    // (Those of an earlier turn aren't asked for again.)
+    state.answers = Object.fromEntries(calls.flatMap(({ id }) => (Object.hasOwn(state.answers, id) ? [[id, state.answers[id]]] : [])));
+    for (const { id, tool, input } of calls) {
+      if (Object.hasOwn(state.answers, id)) continue;
+      state.answers[id] = await this.use(tool, input);
+      await this.save();
+    }
+    return calls.map(({ id }) => state.answers[id]);
+  }
+
+  private async use(tool: string, input: unknown): Promise<string> {
+    const wrong = wrongWith(tool, input);
+    if (wrong) return `That didn't work. ${wrong}.`;
+    try { return await this.do(tool as ToolName, input as Input); } catch (e) {
+      if (e instanceof Wrong) return `That didn't work. ${e.message}.`;
+      throw e;
+    }
+  }
+
+  private async do(tool: ToolName, input: Input): Promise<string> {
+    const { state } = this;
+    switch (tool) {
+      case 'write_program': state.code = input.code as string; return this.tryOut();
+      case 'edit_program': return this.edit(input.old as string, input.new as string);
+      case 'read_program': return this.read((input.version as string | undefined) ?? 'current', input.from as number | undefined, input.to as number | undefined);
+      case 'restore_version': state.code = this.programOf(input.version as string); return `The current program is ${input.version as string} again.`;
+      case 'save_version': return this.saveVersion((input.note as string | undefined) ?? '');
+      case 'fly': return this.fly(input);
+      case 'compare': return this.compare(input);
+      case 'inspect_fight': {
+        const n = input.fight as number, { flight, mine } = await this.flight(n), log = flight.result.logs[mine];
+        return [this.told(n), timeline(this.roster, flight, mine, input.from as number | undefined, input.to as number | undefined), log.length ? `What your pilot logged:\n${log.join('\n')}` : 'Your pilot logged nothing.'].join('\n\n');
+      }
+      case 'inspect_moment': {
+        const { flight, mine } = await this.flight(input.fight as number);
+        return moment(this.roster, flight, mine, input.time as number);
+      }
+    }
+  }
+
+  // ---------------------------------------------------------------- the program
+
+  private programOf(version: string): string {
+    const { code, versions, programs } = this.state;
+    if (version === 'current') { if (code === null) throw new Wrong('There is no program yet. Write one with `write_program`'); return code; }
+    const found = versions.find((v) => v.name === version);
+    if (!found) throw new Wrong(`There is no version ${version}. There ${versions.length ? `are ${versions.map((v) => v.name).join(', ')}` : 'are none yet'}`);
+    return programs[found.hash];
+  }
+
+  private edit(old: string, now: string): Promise<string> {
+    const code = this.programOf('current'), at = old ? code.indexOf(old) : -1;
+    if (at < 0) throw new Wrong('That piece isn\'t in the program. It has to be the same to the letter, spaces too');
+    if (code.includes(old, at + 1)) throw new Wrong('That piece is there more than once. Give more of what is around it');
+    this.state.code = code.slice(0, at) + now + code.slice(at + old.length);
+    return this.tryOut();
+  }
+
+  /** Whether the current program can be loaded, tried out in a moment of a fight. */
+  private async problem(): Promise<string | null> {
+    const bouts: Bout[] = [{ seats: [0, 1], ship: PRACTICE_SHIPS[0], seed: FIRST_SEED, arena: 0 }];
+    const { results: [result] } = await flyAll([{ name: 'you', code: this.programOf('current') }, COMPUTERS[0]], bouts, { patience: 60_000, ...this.limits, seconds: 1 });
+    return !result ? 'it ran for far too long' : result.faults[0].first;
+  }
+
+  private async tryOut(): Promise<string> {
+    const { code } = this.state, bad = await this.problem();
+    return `The program has ${times(code!.split('\n').length, 'line')}. ${bad ? `Something is wrong with it, in the first second of a fight: ${bad}` : 'It can be loaded, and flew for a second without a fault.'}`;
+  }
+
+  private read(version: string, from = 1, to = Infinity): string {
+    const lines = this.programOf(version).split('\n');
+    return lines.map((line, n) => `${n + 1}\t${line}`).slice(Math.max(0, Math.floor(from) - 1), to).join('\n') || `There are only ${lines.length} lines.`;
+  }
+
+  private async saveVersion(note: string): Promise<string> {
+    const code = this.programOf('current'), bad = await this.problem();
+    if (bad) throw new Wrong(`The program goes wrong in the first second of a fight, so it isn't saved: ${bad}`);
+    const version = { name: `v${this.state.versions.length + 1}`, hash: this.keep(code), note: note.slice(0, 200) };
+    this.state.versions.push(version);
+    return `Saved as ${version.name}.`;
+  }
+
+  private keep(code: string): string {
+    const hash = hashOf(code);
+    this.state.programs[hash] = code;
+    return hash;
+  }
+
+  // ---------------------------------------------------------------- fights
+
+  private seat(name: string, without?: Slot): Seat {
+    return isSkill(name) ? { name, skill: name } : { name, hash: this.keep(this.programOf(name)), ...(without ? { without } : {}) };
+  }
+  private entrant = ({ name, skill, hash, without }: Seat): Entrant => ({ name, ...(skill ? { skill } : { code: this.state.programs[hash!] }), ...(without ? { without } : {}) });
+
+  /** The fights that these tools ask for: `me` against each of the foes, in the same arenas. */
+  private plan(input: Input, foes: number, pilots: number): { bouts: Bout[]; first: number } {
+    const wanted = (input.fights as number | undefined) ?? USUALLY, arenas = Math.max(1, Math.round(wanted / foes / 2)), all = arenas * foes * 2 * pilots;
+    if (all > MOST_AT_ONCE) throw new Wrong(`That would be ${all} fights, and ${MOST_AT_ONCE} are the most at once`);
+    if (all > this.fightsLeft) throw new Wrong(`That would be ${all} fights, and you have ${this.fightsLeft} left`);
+    const first = Math.floor((input.first_arena as number | undefined) ?? this.state.nextArena), bouts: Bout[] = [];
+    if (first >= FINAL_SEED - FIRST_SEED - FIGHTS) throw new Wrong(`There is no arena ${first}`);
+    const own = input.ships as string[] | undefined, theirs = input.enemy_ships as string[] | undefined, same = input.same_ship as boolean | undefined;
+    if (same && theirs) throw new Wrong('Give `enemy_ships` or `same_ship`, not both');
+    const pairs = same ? (own ?? PRACTICE_SHIPS).map((s) => [s, s])
+      : own || theirs ? crossed(own ?? PRACTICE_SHIPS, theirs ?? PRACTICE_SHIPS) : PRACTICE_PAIRS;
+    for (let foe = 1; foe <= foes; foe++) for (let arena = first; arena < first + arenas; arena++) {
+      const [mine, other] = pairs[arena % pairs.length], seed = FIRST_SEED + arena;
+      bouts.push({ seats: [0, foe], ship: mine, otherShip: other, seed, arena });
+      // (With ships of its choice the author's pilot keeps its ship, and only the places are swapped.)
+      bouts.push({ seats: [foe, 0], ship: own || theirs ? other : mine, otherShip: own || theirs ? mine : other, seed, arena });
+    }
+    this.state.nextArena = Math.max(this.state.nextArena, first + arenas);
+    return { bouts, first };
+  }
+
+  /** Flies them, and notes them down. `numbers` has the number of each fight that counts. */
+  private async flights(seats: readonly Seat[], bouts: readonly Bout[]): Promise<{ results: Result[]; numbers: Map<Result, number>; hung: boolean }> {
+    const { results, disqualified } = await flyAll(seats.map(this.entrant), bouts, this.limits), numbers = new Map<Result, number>();
+    for (const r of results) {
+      const { seats: at, ship, otherShip, seed, arena } = r;
+      numbers.set(r, this.state.fights.push({ bout: { seats: [0, 1], ship, otherShip, seed, arena }, seats: [seats[at[0]], seats[at[1]]], mine: seatOf(r, 0) }));
+    }
+    return { results, numbers, hung: disqualified.length > 0 };
+  }
+
+  private foes(input: Input): Seat[] {
+    return [...new Set((input.against as string[] | undefined) ?? ['normal', 'hard'])].map((name) => this.seat(name));
+  }
+
+  private async fly(input: Input): Promise<string> {
+    const me = this.seat((input.version as string | undefined) ?? 'current'), foes = this.foes(input);
+    if (me.skill) throw new Wrong('Give one of your versions to fly');
+    const { bouts, first } = this.plan(input, foes.length, 1), { results, numbers, hung } = await this.flights([me, ...foes], bouts);
+    if (hung) return 'A program ran for far too long and was stopped, so these fights don\'t count. A pilot that does this in the end is disqualified.';
+    const mine = results.map((r) => ({ r, seat: seatOf(r, 0), points: pointsOf(r, 0), foe: foes[r.seats[1 - seatOf(r, 0)] - 1].name }));
+    const faults = mine.reduce((t, m) => t + m.r.faults[m.seat].count, 0), broke = mine.find((m) => m.r.faults[m.seat].first);
+    const shipOf = (m: (typeof mine)[number], seat: number) => [m.r.ship, m.r.otherShip ?? m.r.ship][seat];
+    const lines = mine.filter((m) => m.points < 1).slice(0, 40).map((m) => `- ${this.told(numbers.get(m.r)!, m.r)}`), won = mine.filter((m) => m.points === 1).slice(0, 5).map((m) => numbers.get(m.r)!);
+    return [
+      `${me.name} got ${inWords(scoreOf([...byArena(results, 0).values()]))} of the points, in ${results.length} fights in arenas ${first} to ${bouts.at(-1)!.arena}.`,
+      table(mine, 'against', (m) => m.foe), table(mine, 'round a', (m) => m.r.body),
+      `By your ship, won-drawn-lost: ${tally(mine, (m) => shipOf(m, m.seat))}.`, `By the enemy's ship: ${tally(mine, (m) => shipOf(m, 1 - m.seat))}.`,
+      `How your ship was lost: ${deathsIn(mine.map((m) => m.r.ends[m.seat]))}.`,
+      broke ? `Your code went wrong ${times(faults, 'time')}. The first, ${broke.r.faults[broke.seat].first}` : 'Your code never went wrong.',
+      lines.length ? `Fights it didn't win${lines.length === 40 ? ' (the first 40)' : ''}:\n${lines.join('\n')}` : 'It won them all.',
+      ...(won.length ? [`Some that it won: ${won.map((n) => `#${n}`).join(', ')}.`] : []),
+    ].join('\n\n');
+  }
+
+  private async compare(input: Input): Promise<string> {
+    const without = input.b_without as Slot | undefined, foes = this.foes(input), [a, b] = [this.seat(input.a as string), this.seat(input.b as string, without)];
+    if (a.skill || b.skill) throw new Wrong('Give two of your versions to compare');
+    if (a.hash === b.hash && !without) throw new Wrong('Those are the same program');
+    const { bouts, first } = this.plan(input, foes.length, 2);
+    const flown = [await this.flights([a, ...foes], bouts), await this.flights([b, ...foes], bouts)];
+    if (flown.some((f) => f.hung)) return 'A program ran for far too long and was stopped, so these fights don\'t count. A pilot that does this in the end is disqualified.';
+    const [one, other] = flown.map((f) => byArena(f.results, 0)), names = [a.name, without ? `${b.name} without its ${without}` : b.name];
+    const gap = scoreOf([...one].map(([arena, share]) => other.get(arena)! - share)), better = Math.abs(gap.share) > gap.range;
+    const differ = flown[0].results.flatMap((r, n) => {
+      const s = flown[1].results[n], [p, q] = [pointsOf(r, 0), pointsOf(s, 0)];
+      return p === q ? [] : [{ gain: q - p, text: `#${flown[0].numbers.get(r)!} and #${flown[1].numbers.get(s)!}` }];
+    });
+    const some = (list: typeof differ) => (list.length ? `${times(list.length, 'fight')} (${list.slice(0, 8).map((d) => d.text).join(', ')}${list.length > 8 ? '...' : ''})` : 'no fight');
+    return [
+      `In arenas ${first} to ${bouts.at(-1)!.arena}, ${bouts.length} fights each: ${names[0]} got ${inWords(scoreOf([...one.values()]))} of the points, and ${names[1]} ${inWords(scoreOf([...other.values()]))}.`,
+      `The difference is ${gap.share >= 0 ? '+' : ''}${(gap.share * 100).toFixed(1)} ± ${(gap.range * 100).toFixed(1)} points in a hundred for ${names[1]}. ${better ? 'That is more than luck explains.' : 'That can be luck.'}`,
+      `${names[1]} did better in ${some(differ.filter((d) => d.gain > 0))} and worse in ${some(differ.filter((d) => d.gain < 0))}.`,
+    ].join('\n\n');
+  }
+
+  /** One line on a fight. */
+  private told(n: number, r?: Result): string {
+    const { bout, seats, mine } = this.state.fights[n - 1], ships = [bout.ship, bout.otherShip ?? bout.ship], points = r && pointsOf(r, 0);
+    const how = r ? `, ${{ 1: 'won', 0.5: 'drawn', 0: 'lost' }[points!]} after ${r.seconds.toFixed(0)} s${points === 0 ? ` (${KILLERS[r.ends[mine].killer ?? 'combat']})` : ''}, round a ${r.body}` : '';
+    return `#${n}: ${ships[mine]} against ${seats[1 - mine].name} in ${ships[1 - mine]}${how}`;
+  }
+
+  /** A fight to look into. It is flown again first, with its keys kept. */
+  private async flight(fight: number): Promise<{ flight: Flight; mine: number }> {
+    const flown = this.state.fights[fight - 1];
+    if (!flown) throw new Wrong(`There is no fight ${fight}`);
+    if (this.last?.fight !== fight) {
+      const seats = flown.seats.map(this.entrant), { results: [result] } = await flyAll(seats, [{ ...flown.bout, record: true }], this.limits);
+      if (!result) throw new Wrong('A program ran for far too long in it');
+      this.last = { fight, flight: { result, seats } };
+    }
+    return { flight: this.last.flight, mine: flown.mine };
+  }
+
+  // ---------------------------------------------------------------- the end
+
+  /** Settles which version counts: the best of the last few, in arenas that none has practised in. Null if there is none that can fly. */
+  async choose(arenas = FINAL_ARENAS): Promise<Bench['chosen'] | null> {
+    const { state } = this;
+    if (state.chosen) return state.chosen;
+    // (An author that ran out of money may not have got to save its program.)
+    if (!state.versions.length && state.code !== null && !(await this.problem())) await this.saveVersion('');
+    const versions = state.versions.slice(-KEPT);
+    if (!versions.length) return null;
+    const bouts = versions.flatMap((_, me) => COMPUTERS.flatMap((_c, foe) => Array.from({ length: arenas }, (_a, n): Bout[] => {
+      // (Spread over the pairs, not the first of them.)
+      const [ship, otherShip] = PRACTICE_PAIRS[(n * 25) % PRACTICE_PAIRS.length], them = versions.length + foe, one = { ship, otherShip, seed: FINAL_SEED + n, arena: n };
+      return [{ ...one, seats: [me, them] }, { ...one, seats: [them, me] }];
+    }).flat()));
+    const { results, disqualified } = await flyAll([...versions.map((v) => ({ name: v.name, code: state.programs[v.hash] })), ...COMPUTERS], bouts, this.limits);
+    const scores = versions.flatMap((v, me) => (disqualified.includes(me) ? [] : [{ v, score: scoreOf([...byArena(results.filter((r) => r.seats.includes(me)), me).values()]) }]));
+    if (!scores.length) return null;
+    // (Of two that did as well, the later.)
+    const best = scores.reduce((top, s) => (s.score.share >= top.score.share ? s : top));
+    await mkdir(path.join(this.folder, 'final'), { recursive: true });
+    await writeFile(path.join(this.folder, 'final', `${this.name}.js`), state.programs[best.v.hash]);
+    state.chosen = { name: best.v.name, score: inWords(best.score) };
+    await this.save();
+    return state.chosen;
+  }
+
+  private async save(): Promise<void> {
+    const file = path.join(this.folder, `${this.name}.bench.json`);
+    await writeFile(`${file}.new`, JSON.stringify(this.state));
+    await rename(`${file}.new`, file);
+  }
+}
+
+/** How fights went by something about them, in one line. */
+const tally = <T extends { points: number }>(fought: readonly T[], by: (m: T) => string): string =>
+  [...Map.groupBy(fought, by)].map(([name, some]) => `${name} ${[1, 0.5, 0].map((p) => some.filter((m) => m.points === p).length).join('-')}`).join(', ');
+
+/** Each of these ships against each of those, so that few fights already have many of both. */
+function crossed(own: readonly string[], theirs: readonly string[]): [string, string][] {
+  return Array.from({ length: theirs.length }, (_, shift) => own.map((s, n): [string, string] => [s, theirs[(n + shift) % theirs.length]])).flat();
+}
+
+// ---------------------------------------------------------------- a program of its own
+
+/** What talk.ts has of a bench. */
+export interface Remote {
+  answer(calls: readonly { id: string; tool: string; input: unknown }[]): Promise<{ texts: string[]; fightsLeft: number }>;
+  choose(): Promise<Bench['chosen'] | null>;
+  close(): void;
+}
+
+type Order = { calls: Parameters<Workbench['answer']>[0] } | { choose: true };
+
+/** Starts a bench as a program of its own, which gets none of our keys, starts no programs, and sees no files but the game's and those of the run. */
+export function startBench(folder: string, name: string): Remote {
+  const own = realpathSync(folder), ours = [new URL('../../', import.meta.url), new URL('../../node_modules/', import.meta.url)].map((u) => realpathSync(u));
+  const execArgv = ['--permission', '--allow-worker', '--disable-warning=PERM0006', ...[own, ...ours].map((f) => `--allow-fs-read=${f}/`), `--allow-fs-write=${own}/`];
+  const child = fork(fileURLToPath(import.meta.url), [own, name], { env: { PATH: process.env.PATH }, execArgv });
+  const ask = <T>(order: Order) => new Promise<T>((resolve, reject) => {
+    const done = () => { child.off('message', hear); child.off('exit', gone); };
+    const hear = (what: { answer: T } | { error: string }) => { done(); if ('error' in what) reject(new Error(what.error)); else resolve(what.answer); };
+    const gone = () => { done(); reject(new Error('the bench stopped')); };
+    child.on('message', hear);
+    child.on('exit', gone);
+    child.send(order, (e) => { if (e) { done(); reject(e); } });
+  });
+  return { answer: (calls) => ask({ calls }), choose: () => ask({ choose: true }), close: () => { child.kill(); } };
+}
+
+if (import.meta.main && process.send) {
+  const bench = await Workbench.open(process.argv[2], process.argv[3]);
+  process.on('disconnect', () => process.exit());
+  process.on('message', (order: Order) => {
+    const what = async () => ('calls' in order ? { texts: await bench.answer(order.calls), fightsLeft: bench.fightsLeft } : bench.choose());
+    what().then((answer) => process.send!({ answer }), (e: Error) => process.send!({ error: e.stack ?? e.message }));
+  });
+}
