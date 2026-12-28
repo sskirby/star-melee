@@ -219,7 +219,7 @@ export function guardsNow(c: Campaign, q: QuestState): CampaignGuards {
 export const roundsOf = (c: Campaign, q: QuestState): number => 1 + (stepOf(c, q).fight?.rounds?.length ?? 0);
 
 /** A round of its fight is won, and there are more: the ship, the first of the fleet, stays for them as it is. */
-export function nextRound(c: Campaign, q: QuestState): Outcome {
+function nextRound(c: Campaign, q: QuestState): Outcome {
   q.won = (q.won ?? 0) + 1;
   q.entered = c.state.fleet.shift()!;
   q.guards = c.drawGuards(guardsNow(c, q), QUEST_SEED + q.won); // (not the same ship again)

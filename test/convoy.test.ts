@@ -458,6 +458,13 @@ test('with every ship of the ark\'s lost, those stopped are still won, and the c
   }
 });
 
+test('ships that stop a transport and leave before the convoy is through count no win', () => {
+  const c = there();
+  c.act(0);
+  c.settle([full(c), [A.crew, C.crew]], 2, false, 1);
+  assert.deepEqual(c.state.fleet.map((s) => s.wins), c.state.fleet.map(() => undefined));
+});
+
 test('with none stopped it flies on, with the escort that is left, or for good', () => {
   for (const left of [[A.crew, 0], [0, 0]]) {
     const c = there();

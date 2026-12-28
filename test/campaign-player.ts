@@ -2,7 +2,7 @@
 // and spends all it has on ships. For the tests, and to see how hard a campaign is.
 import { AIPilot } from '../src/ai.ts';
 import { crewCallsFor, sendHelp } from '../src/ark-help.ts';
-import { type Campaign } from '../src/campaign.ts';
+import type { Campaign } from '../src/campaign.ts';
 import { type CampaignBattle, howItWent } from '../src/campaign-battle.ts';
 import { hexDistance, hexesOf, sameHex, type Hex } from '../src/hex.ts';
 import { canHear, choose, giveFor, hasSpot, lend, lookAt, questsHere, questsOf, stepOf, takeReading } from '../src/quests.ts';

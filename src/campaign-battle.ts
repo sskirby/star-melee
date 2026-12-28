@@ -238,7 +238,7 @@ export function settled(c: Campaign, [ours, theirs]: readonly (readonly number[]
 }
 
 /**
- * The fleet after a battle, with c much crew left in its first ships, of which c many came in. Returns those lost (ids),
+ * The fleet after a battle, with this much crew left in its first ships, of which this many came in. Returns those lost (ids),
  * people who came aboard the ark, and what else there is to tell.
  */
 function comeHome(c: Campaign, crew: readonly number[], flew: number, won: boolean): Pick<Outcome, 'lost' | 'saved' | 'aces' | 'gone' | 'gotOut'> & { rescued: number } {

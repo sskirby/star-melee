@@ -806,6 +806,17 @@ test('an ark that loses to a patrol gets away beside it, and one without ships i
   assert.deepEqual(spot(p), [4, 2]);
 });
 
+test('an ark that gets away from a patrol goes to no hex that is taken', () => {
+  const lost = (more: { row: number; col: number }[] = []) => {
+    const c = galaxy([{ row: 4, col: 3, goal: { row: 4, col: 0 } }, ...more.map((at) => ({ ...at, kind: 'mine', guards: [[]] }))]);
+    c.endTurn();
+    c.settle([[0, 0], [5]]);
+    return c.state.ark;
+  };
+  const best = lost(), other = lost([best]);
+  assert.ok(!sameHex(other, best) && hexDistance(other, { row: 4, col: 2 }) === 1, JSON.stringify([best, other]));
+});
+
 /** A patrol beside the ark. */
 const BESIDE = { row: 4, col: 3 };
 const patrolAhead = () => galaxy([{ ...BESIDE, goal: { row: 4, col: 8 } }]);
