@@ -233,6 +233,30 @@ test('no crash is told with the line of another while there are others', () => {
   assert.deepEqual(lines(fight(...four), { ...rules(), roasts: { ...rules().roasts, centralBody } }).toSorted(), centralBody.toSorted());
 });
 
+/** What is said of a one-sided loss in this line. */
+const oneSided = (line: string, change: Partial<FightLoss>): string[] =>
+  lines(fight(loss('A', 0, 10, { dealt: 0, ...change })), rules({ lines: { ...LINES, mismatch: [line] } }));
+
+test('a name with "The" of its own is not told with two', () => {
+  assert.deepEqual(oneSided('Stop the {killer}. The {killer} got {ship}.', { killer: { id: 1, ship: 'The Kraken', distance: 200 } }), ['Stop the Kraken. The Kraken got A.']);
+});
+
+test('a name keeps its "The" where the line has none', () => {
+  assert.deepEqual(oneSided('{killer} got {ship}.', { killer: { id: 1, ship: 'The Kraken', distance: 200 } }), ['The Kraken got A.']);
+});
+
+test('a ship lost to its double is told with one "the", also if its name has one', () => {
+  assert.deepEqual(oneSided('The {ship} lost.', { ship: 'The Thing', killer: { id: 1, ship: 'The Thing', distance: 200 } }), ['The other Thing lost.']);
+});
+
+test('a word that a line can\'t have stays as it is', () => {
+  assert.deepEqual(oneSided('{nothing} and {constructor}', {}), ['{nothing} and {constructor}']);
+});
+
+test('a line about a one-sided loss tells the crew as lost, not as what the ship brought', () => {
+  assert.deepEqual(config.highlights.lines.mismatch.filter((l) => l.includes('brought')), []);
+});
+
 /** A fight for each kind of highlight that has lines of its own. */
 const STORIES: Record<Exclude<HighlightKind, 'crash'>, () => FightStory> = {
   trade: () => fight(...trade('A', 'B', 10, 0.5)),

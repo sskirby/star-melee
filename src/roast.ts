@@ -21,6 +21,16 @@ export const pickLine = (lines: readonly string[], n: number, seed: number): str
 /** Did it fly itself to death, at `topSpeedFraction` of its own top speed or more? */
 export const isRoasted = ({ crash, maxSpeed }: Loss, cfg: RoastsConfig): boolean => !!crash && crash.speed >= cfg.topSpeedFraction * maxSpeed;
 
+/** A name without an article of its own, such as that of "The Kraken". */
+export const bareName = (name: string): string => name.replace(/^the /i, '');
+
+/** The line with its words filled in, and never "the The Kraken". A word that it doesn't know stays as it is. */
+export const filled = (line: string, words: Readonly<Record<string, string | number>>): string => line.replace(/(\bthe )?\{(\w+)\}/gi, (all, the: string | undefined, name: string) => {
+  if (!Object.hasOwn(words, name)) return all;
+  const word = String(words[name]);
+  return the ? the + bareName(word) : word;
+});
+
 /** The line for a ship that did, if there is any. `n`: how many of the same fight are told before it, which have other lines. */
 export function roast(loss: Loss, cfg: RoastsConfig, seed: number, n = 0): string | null {
   const { crash } = loss;
@@ -28,9 +38,6 @@ export function roast(loss: Loss, cfg: RoastsConfig, seed: number, n = 0): strin
   const line = pickLine(cfg[crash.what === 'singularity' ? 'centralBody' : crash.what], n, seed);
   if (line === undefined) return null;
   const body = crash.what === 'singularity' ? SINGULARITY : loss.body;
-  return line
-    .replaceAll('{ship}', loss.ship)
-    .replace(/(^|[.!?] )\{body\}/g, (_, before: string) => before + body[0].toUpperCase() + body.slice(1)) // (it starts a sentence)
-    .replaceAll('{body}', body)
-    .replaceAll('{speed}', String(Math.round(crash.speed)));
+  const capital = line.replace(/(^|[.!?] )\{body\}/g, (_, before: string) => before + body[0].toUpperCase() + body.slice(1)); // (it starts a sentence)
+  return filled(capital, { ship: loss.ship, body, speed: Math.round(crash.speed) });
 }

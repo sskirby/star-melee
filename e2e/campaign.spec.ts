@@ -722,3 +722,28 @@ test('by keyboard in a long list of ships to build, the focused button is clear 
   }
   expect(scrolled).toBeGreaterThan(0);
 });
+
+test('on a computer the map\'s panel ends above the buttons in the corner', async ({ page }) => {
+  await noPixels(page);
+  await page.setViewportSize({ width: 1280, height: 720 });
+  await openGame(page);
+  await page.evaluate(() => { const k = window.kirbyMelee; k.setMode('campaign'); k.campaign.startNew(3); });
+  await expect(page.locator('#map-panel')).toBeVisible();
+  const [shows, buttons] = await page.evaluate(() => {
+    const panel = document.querySelector('#map-panel')!;
+    return [panel.getBoundingClientRect().top + panel.clientTop + panel.clientHeight, Math.min(...['#sound-toggle', '#btn-settings'].map((id) => document.querySelector(id)!.getBoundingClientRect().top))];
+  });
+  expect(shows).toBeLessThanOrEqual(buttons);
+});
+
+test.describe('on a phone', () => {
+  test.use({ viewport: { width: 667, height: 311 }, hasTouch: true, isMobile: true });
+
+  test('the map\'s panel keeps its full height, where there is none to spare', async ({ page }) => {
+    await noPixels(page);
+    await openGame(page);
+    await page.evaluate(() => { const k = window.kirbyMelee; k.setMode('campaign'); k.campaign.startNew(3); });
+    await expect(page.locator('#map-panel')).toBeVisible();
+    expect(await page.evaluate(() => { const panel = document.querySelector('#map-panel')!; return innerHeight - (panel.getBoundingClientRect().top + panel.clientTop + panel.clientHeight); })).toBeLessThan(2);
+  });
+});

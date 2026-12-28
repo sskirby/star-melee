@@ -15,6 +15,7 @@ test.describe('on a phone', () => {
     await page.locator('[data-changing="true"]').tap();
     await page.locator('[data-rule="slippery"]').tap();
     await page.locator('[data-level="custom"]').tap();
+    expect(await page.evaluate(() => typeof window.kirbyMelee.arena.hazards), 'custom from now on, before anything is picked').toBe('object');
     await page.locator('[data-hazard="centre"] [data-choice="planet"]').tap();
     await page.locator('[data-hazard="platforms"] [data-choice="two"]').tap();
     await page.locator('#btn-arena-back').tap();
