@@ -215,8 +215,9 @@ EffectComposer.prototype.render = () => {};
  * Open the game's menu, with these saved tweaks. Its clock stands still but for `tick`. `saved`: what the
  * browser remembers from before (localStorage), such as `page.localStorage.all()` of an earlier game. `query`: the address's, such as '?fps'. `userAgent`: what the browser calls itself. `touch`: on a phone or tablet. `printed`: what it says is on the keys, by `code`.
  * A fight begins at once, and goes on at once after a pause: only with `countdown` does it count down first, as for players.
+ * Its result comes at once too: only with `highlights` are those played before it.
  */
-export async function openGame({ tweaks: files = {}, saved = {}, query = '', userAgent, touch, printed, countdown = false }: { tweaks?: TweakFiles; saved?: Record<string, string>; query?: string; userAgent?: string; touch?: boolean; printed?: Record<string, string>; countdown?: boolean } = {}): Promise<BareGame> {
+export async function openGame({ tweaks: files = {}, saved = {}, query = '', userAgent, touch, printed, countdown = false, highlights = false }: { tweaks?: TweakFiles; saved?: Record<string, string>; query?: string; userAgent?: string; touch?: boolean; printed?: Record<string, string>; countdown?: boolean; highlights?: boolean } = {}): Promise<BareGame> {
   close();
   const page = newPage(saved, userAgent, touch, printed), tweaked = Object.keys(files).length;
   page.location.url.search = query;
@@ -225,6 +226,7 @@ export async function openGame({ tweaks: files = {}, saved = {}, query = '', use
   if (!countdown) config.campaign.countdown = 0;
   const screen = new Screen();
   const game = new Game(config, { files, tweaked, saved: tweaked }, { gpu: fakeGpu(), ui: screen, editor: fakeEditor });
+  if (!highlights) game.showHighlights = () => false;
   game.setManual();
   game.setRendering(false);
   game.startDemo();

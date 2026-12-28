@@ -48,6 +48,18 @@
         "config/gauntlet.json"
       ],
       "url": "./schemas/gauntlet.json"
+    },
+    {
+      "fileMatch": [
+        "config/campaign.json"
+      ],
+      "url": "./schemas/campaign.json"
+    },
+    {
+      "fileMatch": [
+        "config/missions.json"
+      ],
+      "url": "./schemas/missions.json"
     }
   ]
 }

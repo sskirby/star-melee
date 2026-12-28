@@ -235,7 +235,7 @@ test('a campaign by mouse: set off, move over the map, build a ship, fly a battl
   await page.evaluate(() => { const g = window.kirbyMelee; Object.assign(g.world!.seats[1], { joins: undefined }); g.render(); });
   // (Or after a convoy, with the longest that it says, and the way to a transport that is out of view.)
   await page.evaluate(() => {
-    const w = window.kirbyMelee.world!, spec = window.kirbyMelee.config.campaign.convoys;
+    const w = window.kirbyMelee.world!, spec = window.kirbyMelee.config.missions.convoys;
     Object.assign(w, { holdOut: undefined, convoys: [{ id: 9001, kind: 'convoy', side: 1, spec, x: 0, y: 1300, angle: 0, length: 3400, count: 3, sent: 3, caught: 1, away: 1, t: 0 }] });
     Object.assign(w, { transports: [{ id: 9002, kind: 'transport', side: 1, spec, angle: 0, x: 0, y: 1300, vx: 0, vy: 0, r: 30, mass: 0, alive: true, hp: 20, maxHp: 20, gone: 1700 }] });
     window.kirbyMelee.render();
@@ -253,7 +253,7 @@ test('a campaign by mouse: set off, move over the map, build a ship, fly a battl
   await page.evaluate(() => { const g = window.kirbyMelee; Object.assign(g.world!, { convoys: [], transports: [], leaving: null, gates: [] }); g.render(); });
   // (Or over a wreck, with the longest that it says, and the way to it.)
   await page.evaluate(() => {
-    const g = window.kirbyMelee, w = g.world!, spec = g.config.campaign.tugs;
+    const g = window.kirbyMelee, w = g.world!, spec = g.config.missions.tugs;
     Object.assign(w, { tug: { side: 0, spec }, hulks: [{ id: 9004, kind: 'hulk', spec, x: 0, y: 1300, vx: 0, vy: 0, r: 46, mass: 60, alive: true, angle: 0, by: w.ships[2].id, length: 100 }] });
     Object.assign(w.ships[2], { x: 100, y: 1300 });
     Object.assign(g.renderer.view, { x: 2000, y: 0, h: 900 });

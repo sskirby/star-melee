@@ -5,6 +5,7 @@
 // as well. In a job where it `falls`, only one side is after it, its orbit is low and gets lower, and all that counts is
 // to have it through the gate before it burns up. Where it takes several wrecks to win (`wins`), the next one drifts there
 // as soon as one is through.
+// In such a job so many that burn up may win it for the others (`burns`), and then beating the others wins as well.
 
 import { degrees, FULL_TURN, normAngle, radians, times, turned, turnIn, within } from '../angles.ts';
 import { cos, sin } from '../trig.ts';
@@ -16,8 +17,11 @@ import type { World } from '../sim.ts';
 import type { Gate, Hulk, Ship } from '../entities.ts';
 import type { TugConfig } from '../types.ts';
 
-/** `side`: whose job it is, if the wreck `falls`. `wins`: how many wrecks a side has to bring in (default: one). */
-export interface TugPlan { side: number; spec: TugConfig; falls?: boolean; wins?: number }
+/**
+ * `side`: whose job it is, if the wreck `falls`. `wins`: how many wrecks a side has to bring in (default: one). `burns`: in a job for two
+ * teams, how many have to burn up for the others to win, who also win and lose by who is left.
+ */
+export interface TugPlan { side: number; spec: TugConfig; falls?: boolean; wins?: number; burns?: number }
 
 /** How far apart the two gates are, as a share of the arena's width: over half of it, so that the way back round the edge is the shorter one between them. */
 const APART = 0.72;
@@ -46,7 +50,7 @@ function placeWreck(world: World, { spec, falls }: TugPlan): void {
   });
 }
 
-/** How many wrecks this side has brought in. */
+/** How many wrecks this side has brought in, or, if it is there to stop that, how many have burned up. */
 export const towedIn = ({ towed }: Pick<World, 'towed'>, side: number): number => towed.filter((one) => one === side).length;
 
 /** The gate that this side has to tow the wreck to. */
@@ -109,13 +113,20 @@ function bringIn(world: World, h: Hulk, gate: Gate): void {
   const tower = towerOf(world, h);
   if (tower) delete tower.towing;
   h.alive = false;
-  const side = world.sides[gate.player], plan = world.tug!;
-  world.towed.push(side);
+  const side = world.sides[gate.player];
   world.emit({ type: 'gate', player: gate.player, x: h.x, y: h.y });
-  if (!world.sidesLeft().includes(side)) return; // (its last ship was lost just now, and with that the fight)
-  if (towedIn(world, side) < (plan.wins ?? 1)) { placeWreck(world, plan); return; }
+  if (!scored(world, side, world.tug!.wins)) return;
   world.towedBy = side;
   flyOff(world, side);
+}
+
+/** One more wreck counts for this side: has it won by that? If it takes more of them (`least`), the next one is there. */
+function scored(world: World, side: number, least = 1): boolean {
+  world.towed.push(side);
+  if (!world.sidesLeft().includes(side)) return false; // (its last ship was lost just now, and with that the fight)
+  if (towedIn(world, side) >= least) return true;
+  placeWreck(world, world.tug!);
+  return false;
 }
 
 /** It has come down, and those who were to save it have nothing left to do here. */
@@ -124,6 +135,8 @@ function burnUp(world: World, h: Hulk): void {
   h.alive = false;
   world.emit({ type: 'explosion', x: h.x, y: h.y, size: h.r * 4, color: h.spec.color, what: 'ship' });
   if (world.endTimer !== null) return;
-  world.towedBy = -1;
-  flyOff(world, world.sides.find((side) => side !== world.tug!.side) ?? -1);
+  const others = world.sides.find((side) => side !== world.tug!.side) ?? -1, { burns } = world.tug!;
+  if (burns && !scored(world, others, burns)) return;
+  world.towedBy = burns ? others : -1;
+  flyOff(world, others);
 }

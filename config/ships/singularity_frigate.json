@@ -58,6 +58,17 @@
       "coreRadius": 15
     }
   },
+  "signature": {
+    "name": "Hand on the trigger",
+    "description": "The Singularity flies on while the key is held, and opens when it is let go",
+    "change": {
+      "secondary": {
+        "type": "projectile",
+        "burstOnRelease": true,
+        "lifetime": 2
+      }
+    }
+  },
   "ai": {
     "preferredRange": 450
   }

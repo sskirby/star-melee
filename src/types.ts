@@ -173,6 +173,16 @@ export interface ModelConfig {
   scale: Positive;
 }
 
+/** What a signature changes about an ability: any of its settings, for an ability of this type only. */
+export interface SignatureChange { type: AbilityType; [setting: string]: Json }
+
+/** The improvement that only this ship can get, in the campaign and the gauntlet: something new that it can do. */
+export interface ShipSignature {
+  name: string;
+  description: string;
+  change: { primary?: SignatureChange; secondary?: SignatureChange; gear?: SignatureGear };
+}
+
 export interface ShipConfig {
   id: ShipId;
   name: string;
@@ -192,6 +202,7 @@ export interface ShipConfig {
   ai: { preferredRange: NonNegative };
   primary?: Ability;
   secondary?: Ability;
+  signature?: ShipSignature;
 }
 
 // ---------------------------------------------------------------- game.json
@@ -420,6 +431,7 @@ export interface GameConfig {
   arenaRules: ArenaRule[];
   collisions: { restitution: NonNegative; damagePerSpeed: NonNegative; minDamageSpeed: NonNegative; asteroidDamagePerImpulse: NonNegative };
   roasts: RoastsConfig;
+  highlights: HighlightsConfig;
   combat: { ownShotsHurt: boolean; projectileArmTime: NonNegative; repeatsPerSecond: Positive; secondaryRepeatsPerSecond: Positive; heldRestartSeconds: NonNegative };
   match: {
     /** @minItems 2 */
@@ -502,13 +514,27 @@ export interface QualityConfig {
   multisample: boolean;
 }
 
-/** game.json "roasts": end-of-round jokes about a ship that crashed itself to death (src/roast.ts). */
+/** game.json "roasts": jokes, in the highlights of a fight, about a ship that crashed itself to death (src/roast.ts). */
 export interface RoastsConfig {
   /** Only a crash at least this share of the ship's own top speed (maxSpeed) gets a roast: 0.5 = half. */
   topSpeedFraction: number;
   /** Lines for crashing into the central body (or a singularity) / an asteroid. {ship}, {body} and {speed} are filled in. */
   centralBody: string[];
   asteroid: string[];
+}
+
+/** game.json "highlights": the moments of a fight played again before its result (src/highlights.ts). */
+export interface HighlightsConfig {
+  most: Count;
+  secondsBefore: Positive;
+  secondsAfter: Positive;
+  tradeSeconds: NonNegative;
+  streak: Count;
+  /** @maximum 1 */
+  closeCrewShare: NonNegative;
+  snipeDistance: Positive;
+  mismatch: { takenShare: NonNegative; dealtShare: NonNegative };
+  lines: { trade: string[]; streak: string[]; close: string[]; snipe: string[]; mismatch: string[]; final: string[] };
 }
 
 // ---------------------------------------------------------------- the other files
@@ -629,7 +655,7 @@ export interface Gear {
   };
 }
 
-/** What a signature of the campaign builds into a ship (src/sim/gear.ts). */
+/** What a ship's signature builds into it (src/sim/gear.ts). */
 export interface SignatureGear {
   maw?: {
     crew: Positive;
@@ -1179,17 +1205,6 @@ export interface CampaignImprovement {
   room: number;
 }
 
-/** What a signature changes about an ability: any of its settings, for an ability of this type only. */
-export interface SignatureChange { type: AbilityType; [setting: string]: Json }
-
-/** The improvement that only the blueprint of one ship can get: something new that the ship can do. */
-export interface CampaignSignature {
-  ship: string;
-  name: string;
-  description: string;
-  change: { primary?: SignatureChange; secondary?: SignatureChange; gear?: SignatureGear };
-}
-
 /** Something that makes the ark better, for good. */
 export interface CampaignRefit {
   /** @pattern ^[A-Za-z0-9_-]{1,64}$ */
@@ -1341,26 +1356,9 @@ export interface CampaignConfig {
     rare: string[];
   };
   improvements: CampaignImprovement[];
-  signatures: CampaignSignature[];
   refits: CampaignRefit[];
   platforms: PlatformConfig;
   mines: MineConfig;
-  convoys: ConvoyConfig;
-  tugs: TugConfig;
-  goals: {
-    tug: {
-      /** @asType integer @minimum 1 @maximum 9 */
-      wrecks: number;
-    };
-    convoy: {
-      /** @asType integer @minimum 1 @maximum 20 */
-      transports: number;
-      /** @asType integer @minimum 1 @maximum 20 */
-      stop: number;
-      hp: PerPlayer;
-    };
-  };
-  wards: WardConfig;
   ambushes: AmbushConfig;
   help: CampaignHelp;
   aces: {
@@ -1395,9 +1393,35 @@ export interface CampaignConfig {
     escorts: CampaignGuards;
   };
   /** @minItems 1 */
-  missions: MissionConfig[];
-  /** @minItems 1 */
   places: CampaignPlace[];
+}
+
+/** config/missions.json. */
+export interface MissionsConfig {
+  /** @minItems 1 */
+  list: MissionConfig[];
+  goals: {
+    tug: {
+      /** @asType integer @minimum 1 @maximum 9 */
+      wrecks: number;
+    };
+    tow: {
+      /** @asType integer @minimum 1 @maximum 9 */
+      wrecks: number;
+      /** @asType integer @minimum 1 @maximum 9 */
+      burned: number;
+    };
+    convoy: {
+      /** @asType integer @minimum 1 @maximum 20 */
+      transports: number;
+      /** @asType integer @minimum 1 @maximum 20 */
+      stop: number;
+      hp: PerPlayer;
+    };
+  };
+  convoys: ConvoyConfig;
+  tugs: TugConfig;
+  wards: WardConfig;
 }
 
 /** config/sound.json. */
@@ -1423,6 +1447,7 @@ export interface Config {
   teams: TeamsConfig;
   gauntlet: GauntletConfig;
   campaign: CampaignConfig;
+  missions: MissionsConfig;
 }
 
 /** Reads a JSON file by its path from the project root (fetch in the browser, fs in Node). */

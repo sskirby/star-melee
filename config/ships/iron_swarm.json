@@ -49,6 +49,16 @@
     "thrustMultiplier": 3,
     "maxSpeedMultiplier": 1.6
   },
+  "signature": {
+    "name": "Kamikaze",
+    "description": "A ship that it dies ramming takes 8 more damage",
+    "change": {
+      "secondary": {
+        "type": "buff",
+        "kamikaze": 8
+      }
+    }
+  },
   "ai": {
     "preferredRange": 170
   }

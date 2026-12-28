@@ -54,6 +54,16 @@ export async function loadConfig(readJson: ReadJson, onHarmless?: (problems: Pro
       value = {}; // all of it as the game shipped with it
     }
     let found = checkFile(kind, value, path);
+    if (kind === 'ship') {
+      // The game can do without a signature, so one that is wrong or not whole doesn't keep a player out.
+      const inSignature = ({ where }: Problem) => where === `${path}: signature` || where.startsWith(`${path}: signature.`), wrong = found.filter((p) => !p.harmless && inSignature(p));
+      if (wrong.length) {
+        const { signature: _, ...rest } = value as ShipConfig;
+        value = rest;
+        // (Checked again: the check looks no further than the first hundred mistakes, which may all have been in there.)
+        found = [...checkFile(kind, value, path), ...wrong.map((p) => ({ ...p, harmless: true }))];
+      }
+    }
     if (kind !== 'ship' && kind !== 'shipList' && found.some((p) => !p.harmless)) {
       // Something may be missing that the game shipped with: a mod needn't have every setting.
       const shipped = await import('./shipped-config.ts').catch((e: Error) => {
@@ -70,7 +80,7 @@ export async function loadConfig(readJson: ReadJson, onHarmless?: (problems: Pro
     const serious = problems.filter((p) => !p.harmless);
     if (serious.length) throw new ConfigError(describeProblems(serious), describeProblems(serious.map(withoutTyped)));
   };
-  const [game, controls, index, sound, net, teams, gauntlet, campaign] = await Promise.all([
+  const [game, controls, index, sound, net, teams, gauntlet, campaign, missions] = await Promise.all([
     read<Config['game']>('game', 'config/game.json'),
     read<Config['controls']>('controls', 'config/controls.json'),
     read<ShipList>('shipList', 'config/ships/index.json'),
@@ -79,22 +89,21 @@ export async function loadConfig(readJson: ReadJson, onHarmless?: (problems: Pro
     read<Config['teams']>('teams', 'config/teams.json', true),
     read<Config['gauntlet']>('gauntlet', 'config/gauntlet.json', true),
     read<Config['campaign']>('campaign', 'config/campaign.json', true),
+    read<Config['missions']>('missions', 'config/missions.json', true),
   ]);
   refuse(); // before the ship ids go into file paths
   const raw = await Promise.all(index.ships.map((id) => read<unknown>('ship', `config/ships/${id}.json`)));
   refuse();
   problems.push(...sharedIds(index.ships, raw));
   refuse();
-  const config: Config = { game, controls, ships: raw.map(normalizeShip), sound: withoutNotes(sound), net, teams, gauntlet, campaign };
+  const config: Config = { game, controls, ships: raw.map(normalizeShip), sound: withoutNotes(sound), net, teams, gauntlet, campaign, missions };
   problems.push(...tooManyShots(index.ships, config.ships));
   refuse();
-  // (One for a ship that isn't in the list is no use, and nothing to point out, unless it looks mistyped: a mod may have a few ships only.)
-  config.campaign = { ...campaign, signatures: campaign.signatures.filter((s, i) => {
-    const ship = config.ships.find(({ id }) => id === s.ship), meant = ship ? '' : suggest(s.ship, config.ships.map(({ id }) => id));
-    const wrong = ship ? wrongSignature(campaign, i, ship) : meant ? [{ where: `config/campaign.json: signatures[${i}].ship`, message: `is "${s.ship}", which is not a ship in the ship list${meant}`, harmless: true }] : [];
+  config.ships.forEach((ship, i) => {
+    const wrong = wrongSignature(index.ships[i], ship);
     problems.push(...wrong);
-    return !!ship && !wrong.length;
-  }) };
+    if (wrong.length) delete ship.signature;
+  });
   problems.push(...uselessKeys(controls), ...unknownHulls(index.ships, config.ships), ...contradictions(config));
   if (problems.length) onHarmless?.(problems);
   return config;
@@ -162,16 +171,16 @@ function tooManyShots(files: string[], ships: ShipConfig[]): Problem[] {
 }
 
 /** What keeps a ship from having its signature: it may be made for an ability that a tweak or a mod has changed. The game does without it then. */
-function wrongSignature({ signatures }: Config['campaign'], i: number, ship: ShipConfig): Problem[] {
-  const { ship: id, change } = signatures[i], file = 'config/campaign.json', at = `signatures[${i}]`, first = signatures.findIndex((s) => s.ship === id);
-  const say = (where: string, message: string): Problem[] => [{ where: `${file}: ${where}`, message, harmless: true }];
-  if (first < i) return say(`${at}.ship`, `is the same as signatures[${first}].ship, and a ship has only one`);
+function wrongSignature(file: string, ship: ShipConfig): Problem[] {
+  if (!ship.signature) return [];
+  const { change } = ship.signature;
+  const say = (message: string): Problem[] => [{ where: `config/ships/${file}.json: signature`, message, harmless: true }];
   const other = SLOTS.find((slot) => change[slot] && change[slot].type !== ship[slot]?.type);
-  if (other) return say(at, `is for an ability of the type "${change[other]!.type}", and the ship ${ship[other] ? `has a ${other} of the type "${ship[other].type}"` : `has no ${other}`}, so there is none for it`);
+  if (other) return say(`is for an ability of the type "${change[other]!.type}", and the ship ${ship[other] ? `has a ${other} of the type "${ship[other].type}"` : `has no ${other}`}, so it goes without`);
   const { gear: _, ...abilities } = change; // (a ship's own file has none, so the check of one knows of none)
-  const changed = withChange(ship, abilities), fine = (s: ShipConfig) => new Set([...checkFile('ship', s, id), ...tooManyShots([id], [s])].map(problemText)), before = fine(ship);
+  const changed = withChange(ship, abilities), fine = (s: ShipConfig) => new Set([...checkFile('ship', s, ship.id), ...tooManyShots([ship.id], [s])].map(problemText)), before = fine(ship);
   const [wrong] = [...fine(changed)].filter((text) => !before.has(text));
-  return wrong ? say(at, `doesn't go with the ship's abilities, so there is none for it: ${wrong}`) : [];
+  return wrong ? say(`doesn't go with the ship's abilities, so it goes without: ${wrong}`) : [];
 }
 
 function unknownHulls(files: string[], ships: ShipConfig[]): Problem[] {
@@ -184,7 +193,7 @@ function unknownHulls(files: string[], ships: ShipConfig[]): Problem[] {
 const POWER_UP_MULTIPLIERS = ['damageMultiplier', 'regenMultiplier', 'thrustMultiplier', 'maxSpeedMultiplier', 'turnMultiplier'] as const satisfies (keyof PowerUpKind)[];
 
 /** Settings that are fine on their own but not together, which a schema can't say. (The two ends of a range are checked by its type: checkValue.) None stops the game. */
-function contradictions({ game, net, teams, gauntlet, campaign, ships }: Config): Problem[] {
+function contradictions({ game, net, teams, gauntlet, campaign, missions, ships }: Config): Problem[] {
   const { asteroids, centralBody, powerUps, variety } = game;
   const { list } = campaign.quests;
   const pairs: [file: string, low: string, high: string, range: [number, number]][] = [
@@ -308,32 +317,34 @@ function contradictions({ game, net, teams, gauntlet, campaign, ships }: Config)
       if (step.choose && n < steps.length - 1) say(`steps[${n}].choose`, 'ends the quest, so the steps after it are never played');
     });
   });
-  const { ark, start, starts, dominion, sizes, flagship, tugs, wards, factions } = campaign;
+  const { ark, start, starts, dominion, sizes, flagship, factions } = campaign, { tugs, wards, goals, list: jobs } = missions;
   factions.list.forEach(({ id }, i, all) => {
     const first = all.findIndex((f) => f.id === id);
     if (first < i) problems.push({ where: `config/campaign.json: factions.list[${i}].id`, message: `is the same as factions.list[${first}].id, which is then the only one of them`, harmless: true });
   });
   for (const [low, high] of [['small', 'middle'], ['middle', 'great']] as const) if (factions.steps[low] > factions.steps[high]) problems.push({ where: `config/campaign.json: factions.steps.${high}`, message: `(${factions.steps[high]}) is less than factions.steps.${low} (${factions.steps[low]}), which comes first all the same`, harmless: true });
   const farthest = Math.max(tugs.line, tugs.radius + tugs.reach) + Math.max(0, ...ships.map((s) => s.radius));
-  if (tugs.snaps <= farthest) problems.push({ where: 'config/campaign.json: tugs.snaps', message: `(${tugs.snaps}) must be more than ${farthest}, for this line, reach and radius and the biggest ship, or the line snaps as soon as it pulls`, harmless: true });
-  const named = [...start.ships.map((id, i) => [`start.ships[${i}]`, id]), ...starts.flatMap((s, i) => s.ships.map((id, k) => [`starts[${i}].ships[${k}]`, id])), ...dominion.map((id, i) => [`dominion[${i}]`, id]), ...Object.entries(sizes).flatMap(([size, { dominion: theirs }]) => theirs.map((id, i) => [`sizes.${size}.dominion[${i}]`, id])), ['ark.ship', ark.ship], ...factions.list.flatMap(({ ships: theirs }, i) => Object.entries(theirs).flatMap(([size, all]) => all.map((id, n) => [`factions.list[${i}].ships.${size}[${n}]`, id]))), ['flagship.ship', flagship.ship], ['wards.ship', wards.ship],
+  if (tugs.snaps <= farthest) problems.push({ where: 'config/missions.json: tugs.snaps', message: `(${tugs.snaps}) must be more than ${farthest}, for this line, reach and radius and the biggest ship, or the line snaps as soon as it pulls`, harmless: true });
+  const named = [...start.ships.map((id, i) => [`start.ships[${i}]`, id]), ...starts.flatMap((s, i) => s.ships.map((id, k) => [`starts[${i}].ships[${k}]`, id])), ...dominion.map((id, i) => [`dominion[${i}]`, id]), ...Object.entries(sizes).flatMap(([size, { dominion: theirs }]) => theirs.map((id, i) => [`sizes.${size}.dominion[${i}]`, id])), ['ark.ship', ark.ship], ...factions.list.flatMap(({ ships: theirs }, i) => Object.entries(theirs).flatMap(([size, all]) => all.map((id, n) => [`factions.list[${i}].ships.${size}[${n}]`, id]))), ['flagship.ship', flagship.ship],
     ...flagship.escorts.from?.map((id, n) => [`flagship.escorts.from[${n}]`, id]) ?? [],
     ...campaign.places.flatMap(({ options }, i) => options.flatMap(({ guards }, k) => guards?.from?.map((id, n) => [`places[${i}].options[${k}].guards.from[${n}]`, id]) ?? [])),
     ...list.flatMap(({ steps }, i) => steps.flatMap(({ fight }, k) => fight?.guards.from?.map((id, n) => [`quests.list[${i}].steps[${k}].fight.guards.from[${n}]`, id]) ?? []))];
-  const { transports, stop } = campaign.goals.convoy;
-  if (stop > transports) problems.push({ where: 'config/campaign.json: goals.convoy.stop', message: `(${stop}) is more than goals.convoy.transports (${transports}), so the attackers have to stop them all`, harmless: true });
-  const missions = campaign.missions.map((m) => m.id);
-  campaign.missions.forEach(({ id, kind, monster, seconds, first, every, storm }, i) => {
-    const say = (field: string, message: string) => problems.push({ where: `config/campaign.json: missions[${i}].${field}`, message, harmless: true });
-    if (missions.indexOf(id) < i) say('id', `is the same as missions[${missions.indexOf(id)}].id, which is then used for both`);
+  const borrowed = [['wards.ship', wards.ship]];
+  const { convoy: { transports, stop }, tow } = goals;
+  if (tow.burned > tow.wrecks) problems.push({ where: 'config/missions.json: goals.tow.burned', message: `(${tow.burned}) is more than goals.tow.wrecks (${tow.wrecks}), so all of them have to burn up`, harmless: true });
+  if (stop > transports) problems.push({ where: 'config/missions.json: goals.convoy.stop', message: `(${stop}) is more than goals.convoy.transports (${transports}), so the attackers have to stop them all`, harmless: true });
+  const jobIds = jobs.map((m) => m.id);
+  jobs.forEach(({ id, kind, monster, seconds, first, every, storm }, i) => {
+    const say = (field: string, message: string) => problems.push({ where: `config/missions.json: list[${i}].${field}`, message, harmless: true });
+    if (jobIds.indexOf(id) < i) say('id', `is the same as list[${jobIds.indexOf(id)}].id, which is then used for both`);
     if (kind === 'monster' && !monster) say('monster', 'is missing, so there is none to beat');
     if (['holdOut', 'storm', 'protect'].includes(kind) && !seconds) say('seconds', 'is missing, so the mission is over at once');
     if (kind === 'storm' && !storm) say('storm', 'is missing, so the shower never gets worse');
     if (first !== undefined && every === undefined) say('first', 'does nothing without every');
-    if (monster) named.push([`missions[${i}].monster.ship`, monster.ship]);
+    if (monster) borrowed.push([`list[${i}].monster.ship`, monster.ship]);
   });
-  for (const [where, id] of named) {
-    if (!ships.some((s) => s.id === id)) problems.push({ where: `config/campaign.json: ${where}`, message: `is "${id}", which is not a ship in the ship list`, harmless: true });
+  for (const [file, all] of [['campaign', named], ['missions', borrowed]] as const) for (const [where, id] of all) {
+    if (!ships.some((s) => s.id === id)) problems.push({ where: `config/${file}.json: ${where}`, message: `is "${id}", which is not a ship in the ship list`, harmless: true });
   }
   for (const { id, primary, secondary } of ships) for (const [slot, ab] of Object.entries({ primary, secondary })) {
     for (const field of ['everyShot', 'everyAsteroid'] as const) if (ab?.type === 'beam' && ab[field] && !ab.autoAim) problems.push({ where: `config/ships/${id}.json: ${slot}.${field}`, message: 'does nothing without autoAim', harmless: true });

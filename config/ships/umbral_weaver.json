@@ -44,6 +44,16 @@
     "distance": 300,
     "invulnerableTime": 0.3
   },
+  "signature": {
+    "name": "Quick slice",
+    "description": "The Slicing Beam sweeps twice as fast",
+    "change": {
+      "primary": {
+        "type": "beam",
+        "sweepTime": 0.25
+      }
+    }
+  },
   "ai": {
     "preferredRange": 210
   }

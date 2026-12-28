@@ -2,7 +2,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { openGame, type BareGame } from './bare-game.ts';
-import { roasts } from '../src/roast.ts';
 import { adoptSettings, setSetting, settings } from '../src/settings.ts';
 import type { ControlsConfig } from '../src/types.ts';
 
@@ -240,13 +239,13 @@ test('the gear names no key on a touch screen', async () => {
   assert.equal(gearTitle(await openGame({ touch: true })), 'Settings');
 });
 
-const SWITCHES = ['Camera shake', 'Detail', 'Show frame rate', 'Crew and energy around ships', 'Rings showing gravity', 'Arrow out of deep gravity', 'Jokes about crashes'];
+const SWITCHES = ['Camera shake', 'Detail', 'Show frame rate', 'Crew and energy around ships', 'Rings showing gravity', 'Arrow out of deep gravity', 'Jokes', 'Highlights afterwards'];
 const switches = (p: BareGame) => SWITCHES.map((label) => pressed(p, label));
-const CHANGED = [['Off'], ['High'], ['On'], ['Off'], ['Off'], ['Off'], ['Off']];
+const CHANGED = [['Off'], ['High'], ['On'], ['Off'], ['Off'], ['Off'], ['Off'], ['Off']];
 /** The settings, after every one of them was changed. */
 async function allChanged() {
   const p = await settingsOverMenu(), { game } = p;
-  for (const key of ['cameraShake', 'shipGauges', 'gravityRings', 'wayOut', 'roasts'] as const) game.changeSetting(key, false);
+  for (const key of ['cameraShake', 'shipGauges', 'gravityRings', 'wayOut', 'roasts', 'highlights'] as const) game.changeSetting(key, false);
   game.changeSetting('frameRate', true);
   game.changeSetting('detail', 'high');
   return p;
@@ -261,7 +260,7 @@ async function nextVisit() {
 
 test('the switches start out as the defaults are', async () => {
   const p = await settingsOverMenu();
-  assert.deepEqual(switches(p), [['On'], ['Auto'], ['Off'], ['On'], ['On'], ['On'], ['On']]);
+  assert.deepEqual(switches(p), [['On'], ['Auto'], ['Off'], ['On'], ['On'], ['On'], ['On'], ['On']]);
   assert.equal(p.shows('fps'), false);
 });
 
@@ -316,19 +315,6 @@ test('what old tweaks had set is taken over, but for what the player has set sin
   adoptSettings({ wayOut: false, roasts: false });
   assert.deepEqual([settings().wayOut, settings().roasts], [true, false]);
   assert.deepEqual(JSON.parse(p.page.localStorage.getItem('kirbyMelee.settings')!), { roasts: false, wayOut: true });
-});
-
-test('no joke is told to a player who wants none', async () => {
-  const p = await openGame(), { game } = p;
-  game.startMatch({ ships: ['red_marlin', 'bastion_carrier'], humans: [true, true], seed: 1 });
-  game.startsIn = 0; // (past the countdown)
-  const w = game.world!, [s] = w.ships;
-  w.damageShip(s, 999, s.x, s.y, { what: 'centralBody', speed: 9999 });
-  p.tickUntil(() => game.state === 'over', 300);
-  const [joke] = roasts(w, game.config.game.roasts), told = () => p.text('announcer').includes(joke);
-  assert.equal(told(), true);
-  game.changeSetting('roasts', false);
-  assert.equal(told(), false);
 });
 
 test('a setting changed here leaves alone what another tab has saved since', async () => {

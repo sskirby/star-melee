@@ -115,9 +115,12 @@ function spendRam(s: Ship): void {
 function lastBlow(world: World, s: Ship, other: Ship): void {
   const amount = s.alive ? 0 : Math.max(0, ...abilitiesOfType(s.cfg, 'buff').map((ab) => ab.kamikaze));
   if (!amount || !other.alive) return;
-  damageShip(world, other, amount, s.x, s.y, null, BLAST, true);
+  damageShip(world, other, amount, s.x, s.y, null, BLAST, true, s);
   world.emit({ type: 'ram', id: s.id, x: other.x, y: other.y });
 }
+
+/** What a ship loses by running into another (or a platform, which is nobody's). */
+const knock = (world: World, from: Ship | null, s: Ship, amount: number): void => damageShip(world, s, amount, s.x, s.y, null, undefined, false, from);
 
 /** Ships bump each other; a ramming buff deals its damage and is spent. */
 function shipsBump(world: World, ships: Ship[]): void {
@@ -134,10 +137,10 @@ function shipsBump(world: World, ships: Ship[]): void {
       // Behind a built-in ram, not even another ship's ramming hurts.
       const hard = sp >= world.game.collisions.minDamageSpeed && a.side !== b.side;
       const ramA = hard && ramDamage(world, a, b), ramB = hard && ramDamage(world, b, a);
-      if (ramA) { if (!builtInRam(world, b, a)) damageShip(world, b, ramA + dmg); spendRam(a); world.emit({ type: 'ram', id: a.id, x: b.x, y: b.y }); }
-      else if (dmg && !ramB) damageShip(world, b, dmg);
-      if (ramB) { if (!builtInRam(world, a, b)) damageShip(world, a, ramB + dmg); spendRam(b); world.emit({ type: 'ram', id: b.id, x: a.x, y: a.y }); }
-      else if (dmg && !ramA) damageShip(world, a, dmg);
+      if (ramA) { if (!builtInRam(world, b, a)) knock(world, a, b, ramA + dmg); spendRam(a); world.emit({ type: 'ram', id: a.id, x: b.x, y: b.y }); }
+      else if (dmg && !ramB) knock(world, a, b, dmg);
+      if (ramB) { if (!builtInRam(world, a, b)) knock(world, b, a, ramB + dmg); spendRam(b); world.emit({ type: 'ram', id: b.id, x: a.x, y: a.y }); }
+      else if (dmg && !ramA) knock(world, b, a, dmg);
       if (a.side !== b.side && !wreck) for (const [s, other] of [[a, b], [b, a]]) lastBlow(world, s, other);
     }
   }
@@ -180,11 +183,11 @@ function platformsBump(world: World, ships: Ship[], rocks: Asteroid[]): void {
       if (sp <= 0) continue;
       world.emit({ type: 'bump', x: s.x, y: s.y, speed: sp });
       const dmg = collisionDamage(world, sp), ram = s.side !== p.side && dmg ? ramDamage(world, s, p) : 0;
-      if (ram) { damage(world, p, ram + dmg, p.x, p.y); spendRam(s); world.emit({ type: 'ram', id: s.id, x: p.x, y: p.y }); }
+      if (ram) { damage(world, p, ram + dmg, p.x, p.y, s); spendRam(s); world.emit({ type: 'ram', id: s.id, x: p.x, y: p.y }); }
       else if (dmg && by && s.side === p.side) continue; // (its own escorts only bump into it)
       else if (dmg) {
         const rams = by ? flagshipRam(by) : 0;
-        damageShip(world, s, dmg + rams);
+        knock(world, by, s, dmg + rams);
         if (rams) { spendFlagshipRam(by!); world.emit({ type: 'ram', id: by!.id, x: s.x, y: s.y }); }
         if (by) lastBlow(world, s, by);
       }
@@ -212,7 +215,7 @@ function dronesLatchOn(world: World, ships: Ship[]): void {
       if (!touchesHull(world, d, s)) continue;
       if (d.type === 'swarmer') {
         killDrone(world, d, true);
-        damageShip(world, s, d.ab.damage, d.x, d.y);
+        damageShip(world, s, d.ab.damage, d.x, d.y, null, undefined, false, d.owner);
         break;
       }
       if (d.type === 'limpet') { clampOn(world, d, s); break; }
@@ -286,7 +289,7 @@ function shotHits(world: World, p: Projectile, ships: Ship[], solid: SolidBody[]
       if (p.explode || p.flak) { goOff(world, p); break; }
       push(s, p);
       const soaked = isSoaked(world, s, p.damage, p.x, p.y);
-      damageShip(world, s, p.damage, p.x, p.y, null, shotBy(p));
+      damageShip(world, s, p.damage, p.x, p.y, null, shotBy(p), false, p.owner);
       if (s !== p.owner && !soaked) afflict(world, s, p);
       if (p.pierces) { p.hits!.add(s.id); continue; }
       if (p.returns) { p.returning = true; p.hitId = s.id; if (s.flagship) (p.hits ??= new Set()).add(s.id); /* (nor does it hit its parts on the way back) */ break; }

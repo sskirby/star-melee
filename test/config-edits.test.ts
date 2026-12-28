@@ -2,6 +2,7 @@
 // Its text box, buttons, keys and marks are tested in e2e/editor.spec.ts.
 import test from 'node:test';
 import assert from 'node:assert/strict';
+import { readdirSync } from 'node:fs';
 import { ConfigEdits, SHIP_LIST, type ListedFile } from '../src/config-edits.ts';
 import { loadConfig } from '../src/config.ts';
 import { CONFIG_VERSION } from '../src/migrations.ts';
@@ -120,6 +121,12 @@ function assertSaid(tab: { said: string }, ...parts: string[]): void {
   }
 }
 
+test('the editor lists every config file but the keys, which are on the Settings page', async () => {
+  const tab = await new Browser().edit(TALON), listed = new Set((await tab.edits.fileList()).map((f) => f.path));
+  const files = readdirSync('config').filter((name) => name.endsWith('.json')).map((name) => `config/${name}`);
+  assert.deepEqual(files.filter((path) => !listed.has(path)), ['config/controls.json']);
+});
+
 test('invalid JSON and configs the game cannot load are refused', async () => {
   const b = new Browser(), tab = await b.edit('config/game.json'), { text } = tab;
   tab.change('"width": 4800', '"width": 4800,,');
@@ -160,6 +167,22 @@ test('saving numbers too big to fight with is refused', async () => {
   await tab.save();
   assert.ok(tab.said.includes('radius is too big a number for the game'), tab.said);
   assert.equal(b.tweaks(), null);
+});
+
+/** The Talon has a cloak for a special, for which its signature is not made. */
+const cloaked = (text: string): string => JSON.stringify({ ...JSON.parse(text), secondary: { type: 'cloak', name: 'Cloak', energyCost: 6, color: '#88ffcc' } });
+
+test('a ship\'s special can be changed to another type without a question about its signature', async () => {
+  const tab = await new Browser().edit(TALON);
+  tab.edits.edit(cloaked(tab.text));
+  await tab.saveAndReload();
+});
+
+test('a signature of the player\'s own that doesn\'t go with the ship is asked about', async () => {
+  const tab = await new Browser().edit(TALON);
+  tab.edits.edit(cloaked(tab.text.replace('Rock drill', 'Mine')));
+  await tab.save();
+  assert.ok(tab.said.startsWith('Not saved yet.') && tab.said.includes('signature is for an ability of the type "projectile"'), tab.said);
 });
 
 test('two saves in quick succession are both kept', async () => {

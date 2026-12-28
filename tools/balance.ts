@@ -6,7 +6,7 @@ import { execFileSync } from 'node:child_process';
 
 /** The commit that opened the leaderboard to players (PR 287). */
 const FIRST = 'e6b0ffb7e9a17036329b9ae9a452809a595f2a4a';
-/** Has the signatures, among all that is only the campaign's. */
+/** Had the signatures, among all that is only the campaign's, until each moved to its ship's own file. */
 const CAMPAIGN = 'config/campaign.json';
 /**
  * What decides a gauntlet's fights and points. The recorded fights, whole gauntlet runs among them, change with the code. They
@@ -20,7 +20,7 @@ const DECIDES = ['test/golden/replays.json', 'src/gauntlet.ts', 'src/upgrades.ts
 const SINCE_SIGNATURES = ['src/improvements.ts', CAMPAIGN];
 /** Settings that only change what is seen, heard or read, wherever they are in those config files, or that only count in a run for two, which is on no leaderboard. */
 const LOOKS = new Set([
-  '$schema', 'name', 'inspiration', 'role', 'description', 'icon', 'model', 'color', 'sound', 'shellScale', 'render', 'roasts', 'replaySeconds',
+  '$schema', 'name', 'inspiration', 'role', 'description', 'icon', 'model', 'color', 'sound', 'shellScale', 'render', 'roasts', 'highlights', 'replaySeconds',
   // A central body's (variety, in config/game.json).
   'names', 'palettes', 'nebulaPalettes', 'atmosphereColors', 'asteroidColors', 'cloudColor', 'clouds', 'land', 'iceCaps', 'glow', 'rings', 'rotationSpeed',
   // The gauntlet's, for two players.

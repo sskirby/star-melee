@@ -7,7 +7,7 @@ import { AIPilot } from '../src/ai.ts';
 import { willTrip } from '../src/ai/projectile.ts';
 import { sendHelp } from '../src/ark-help.ts';
 import { radians } from '../src/angles.ts';
-import { Campaign, parseCampaign } from '../src/campaign.ts';
+import { Campaign, campaignRules, type CampaignRules, parseCampaign } from '../src/campaign.ts';
 import { battleResult, headingText, hexInfo, holdText, optionText, outcomeText } from '../src/campaign-words.ts';
 import { loadConfig } from '../src/config.ts';
 import { hexDistance, hexesOf, type Hex } from '../src/hex.ts';
@@ -19,13 +19,13 @@ import { arcsOnTo } from '../src/sim/beams.ts';
 import { damageShip, together } from '../src/sim/damage.ts';
 import { structures } from '../src/sim/platforms.ts';
 import { goOff, spawnProjectile } from '../src/sim/projectiles.ts';
-import type { CampaignConfig, ShipConfig } from '../src/types.ts';
+import type { ShipConfig } from '../src/types.ts';
 import { byId, calm, run, weightless, withAbility, seated } from './arena.ts';
 import { openGame } from './bare-game.ts';
 import { flyBattle } from './campaign-player.ts';
 import { ability, readJson, wellEquipped } from './helpers.ts';
 
-const { campaign, ships, game } = await loadConfig(readJson);
+const loaded = await loadConfig(readJson), { ships, game } = loaded, campaign = campaignRules(loaded);
 const A = byId('iron_swarm'), B = byId('chrome_raider'), C = byId('talon_interceptor'), spec = campaign.convoys, kind = campaign.places.find((p) => p.id === 'convoy')!;
 const SIDES = [0, 0, 1], ship = (id: string) => ships.find((s) => s.id === id);
 const near = (a: number, b: number, off: number, what = '') => assert.ok(Math.abs(a - b) <= off, `${what}: ${a}, not ${b}`);
@@ -382,8 +382,8 @@ type Spot = { x: number; y: number };
 // ---------------------------------------------------------------- in the campaign
 
 /** A campaign with the ark at a convoy that these ships escort. */
-function there(guards = [A.id, C.id], change: (rules: CampaignConfig) => void = () => {}): Campaign {
-  const rules: CampaignConfig = { ...structuredClone(campaign), terrain: [], places: [{ ...structuredClone(kind), count: 1 }] };
+function there(guards = [A.id, C.id], change: (rules: CampaignRules) => void = () => {}): Campaign {
+  const rules: CampaignRules = { ...structuredClone(campaign), terrain: [], places: [{ ...structuredClone(kind), count: 1 }] };
   change(rules);
   const c = wellEquipped(Campaign.start(rules, ships, 1)), [p] = c.state.places;
   c.state.ark = { row: p.row, col: p.col };

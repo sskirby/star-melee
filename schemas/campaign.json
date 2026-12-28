@@ -335,12 +335,6 @@
     "$ref": "#/definitions/CampaignImprovement"
    }
   },
-  "signatures": {
-   "type": "array",
-   "items": {
-    "$ref": "#/definitions/CampaignSignature"
-   }
-  },
   "refits": {
    "type": "array",
    "items": {
@@ -352,72 +346,6 @@
   },
   "mines": {
    "$ref": "#/definitions/MineConfig"
-  },
-  "convoys": {
-   "$ref": "#/definitions/ConvoyConfig"
-  },
-  "tugs": {
-   "$ref": "#/definitions/TugConfig"
-  },
-  "goals": {
-   "type": "object",
-   "properties": {
-    "tug": {
-     "type": "object",
-     "properties": {
-      "wrecks": {
-       "type": "integer",
-       "minimum": 1,
-       "maximum": 9
-      }
-     },
-     "required": [
-      "wrecks"
-     ],
-     "additionalProperties": false,
-     "patternProperties": {
-      "^_": {}
-     }
-    },
-    "convoy": {
-     "type": "object",
-     "properties": {
-      "transports": {
-       "type": "integer",
-       "minimum": 1,
-       "maximum": 20
-      },
-      "stop": {
-       "type": "integer",
-       "minimum": 1,
-       "maximum": 20
-      },
-      "hp": {
-       "$ref": "#/definitions/PerPlayer"
-      }
-     },
-     "required": [
-      "transports",
-      "stop",
-      "hp"
-     ],
-     "additionalProperties": false,
-     "patternProperties": {
-      "^_": {}
-     }
-    }
-   },
-   "required": [
-    "tug",
-    "convoy"
-   ],
-   "additionalProperties": false,
-   "patternProperties": {
-    "^_": {}
-   }
-  },
-  "wards": {
-   "$ref": "#/definitions/WardConfig"
   },
   "ambushes": {
    "$ref": "#/definitions/AmbushConfig"
@@ -642,13 +570,6 @@
     "^_": {}
    }
   },
-  "missions": {
-   "type": "array",
-   "items": {
-    "$ref": "#/definitions/MissionConfig"
-   },
-   "minItems": 1
-  },
   "places": {
    "type": "array",
    "items": {
@@ -673,14 +594,9 @@
   "terrain",
   "blueprints",
   "improvements",
-  "signatures",
   "refits",
   "platforms",
   "mines",
-  "convoys",
-  "tugs",
-  "goals",
-  "wards",
   "ambushes",
   "help",
   "aces",
@@ -689,7 +605,6 @@
   "sizes",
   "factions",
   "flagship",
-  "missions",
   "places"
  ],
  "additionalProperties": false,
@@ -1014,124 +929,6 @@
     "^_": {}
    }
   },
-  "CampaignSignature": {
-   "type": "object",
-   "properties": {
-    "ship": {
-     "type": "string"
-    },
-    "name": {
-     "type": "string"
-    },
-    "description": {
-     "type": "string"
-    },
-    "change": {
-     "type": "object",
-     "properties": {
-      "primary": {
-       "$ref": "#/definitions/SignatureChange"
-      },
-      "secondary": {
-       "$ref": "#/definitions/SignatureChange"
-      },
-      "gear": {
-       "$ref": "#/definitions/SignatureGear"
-      }
-     },
-     "additionalProperties": false,
-     "patternProperties": {
-      "^_": {}
-     }
-    }
-   },
-   "required": [
-    "ship",
-    "name",
-    "description",
-    "change"
-   ],
-   "additionalProperties": false,
-   "description": "The improvement that only the blueprint of one ship can get: something new that the ship can do.",
-   "patternProperties": {
-    "^_": {}
-   }
-  },
-  "SignatureChange": {
-   "type": "object",
-   "properties": {
-    "type": {
-     "$ref": "#/definitions/AbilityType"
-    }
-   },
-   "required": [
-    "type"
-   ],
-   "additionalProperties": {
-    "$ref": "#/definitions/Json"
-   },
-   "description": "What a signature changes about an ability: any of its settings, for an ability of this type only.",
-   "patternProperties": {
-    "^_": {}
-   }
-  },
-  "AbilityType": {
-   "type": "string",
-   "enum": [
-    "projectile",
-    "beam",
-    "channel",
-    "shield",
-    "blink",
-    "teleport",
-    "rewind",
-    "summon",
-    "buff",
-    "area",
-    "cloak",
-    "maneuver",
-    "transform",
-    "improbability"
-   ]
-  },
-  "Json": {
-   "description": "Any parsed JSON value. Code that edits config generically (tweaks, migrations) works on these."
-  },
-  "SignatureGear": {
-   "type": "object",
-   "properties": {
-    "maw": {
-     "type": "object",
-     "properties": {
-      "crew": {
-       "$ref": "#/definitions/Positive"
-      },
-      "arc": {
-       "$ref": "#/definitions/Degrees",
-       "minimum": 1,
-       "maximum": 360
-      }
-     },
-     "required": [
-      "crew",
-      "arc"
-     ],
-     "additionalProperties": false,
-     "patternProperties": {
-      "^_": {}
-     }
-    }
-   },
-   "additionalProperties": false,
-   "description": "What a signature of the campaign builds into a ship (src/sim/gear.ts).",
-   "patternProperties": {
-    "^_": {}
-   }
-  },
-  "Degrees": {
-   "type": "number",
-   "description": "An angle in degrees (or a turn rate in degrees per second), as the config files give it."
-  },
   "CampaignRefit": {
    "type": "object",
    "properties": {
@@ -1300,6 +1097,10 @@
     "^_": {}
    }
   },
+  "Degrees": {
+   "type": "number",
+   "description": "An angle in degrees (or a turn rate in degrees per second), as the config files give it."
+  },
   "Color": {
    "type": "string",
    "pattern": "^#(?:[0-9a-fA-F]{3,4}|[0-9a-fA-F]{6}|[0-9a-fA-F]{8})$"
@@ -1355,234 +1156,6 @@
    "patternProperties": {
     "^_": {}
    }
-  },
-  "ConvoyConfig": {
-   "type": "object",
-   "properties": {
-    "radius": {
-     "$ref": "#/definitions/Positive"
-    },
-    "hp": {
-     "$ref": "#/definitions/Positive"
-    },
-    "speed": {
-     "$ref": "#/definitions/Positive"
-    },
-    "first": {
-     "$ref": "#/definitions/NonNegative"
-    },
-    "every": {
-     "$ref": "#/definitions/Positive"
-    },
-    "aside": {
-     "$ref": "#/definitions/NonNegative"
-    },
-    "color": {
-     "$ref": "#/definitions/Color"
-    }
-   },
-   "required": [
-    "radius",
-    "hp",
-    "speed",
-    "first",
-    "every",
-    "aside",
-    "color"
-   ],
-   "additionalProperties": false,
-   "description": "The transports of a convoy, and the way they go (src/sim/convoy.ts).",
-   "patternProperties": {
-    "^_": {}
-   }
-  },
-  "TugConfig": {
-   "type": "object",
-   "properties": {
-    "radius": {
-     "$ref": "#/definitions/Positive"
-    },
-    "mass": {
-     "$ref": "#/definitions/Positive"
-    },
-    "height": {
-     "$ref": "#/definitions/NonNegative"
-    },
-    "reach": {
-     "$ref": "#/definitions/NonNegative"
-    },
-    "line": {
-     "$ref": "#/definitions/Positive"
-    },
-    "snaps": {
-     "$ref": "#/definitions/Positive"
-    },
-    "turnMultiplier": {
-     "type": "number",
-     "minimum": 0.05,
-     "maximum": 1
-    },
-    "gate": {
-     "$ref": "#/definitions/Positive"
-    },
-    "fallsFrom": {
-     "type": "number",
-     "minimum": 50
-    },
-    "drag": {
-     "type": "number",
-     "minimum": 0,
-     "maximum": 1
-    },
-    "color": {
-     "$ref": "#/definitions/Color"
-    }
-   },
-   "required": [
-    "radius",
-    "mass",
-    "height",
-    "reach",
-    "line",
-    "snaps",
-    "turnMultiplier",
-    "gate",
-    "fallsFrom",
-    "drag",
-    "color"
-   ],
-   "additionalProperties": false,
-   "description": "A wreck to tow away, the line and the gates (src/sim/tug.ts).",
-   "patternProperties": {
-    "^_": {}
-   }
-  },
-  "PerPlayer": {
-   "type": "object",
-   "properties": {
-    "one": {
-     "$ref": "#/definitions/NonNegative"
-    },
-    "more": {
-     "$ref": "#/definitions/NonNegative"
-    }
-   },
-   "required": [
-    "one",
-    "more"
-   ],
-   "additionalProperties": false,
-   "description": "A number of a mission or a goal in the melee: with one player on the team, and how much more for each other one.",
-   "patternProperties": {
-    "^_": {}
-   }
-  },
-  "WardConfig": {
-   "type": "object",
-   "properties": {
-    "ship": {
-     "$ref": "#/definitions/ShipId"
-    },
-    "radius": {
-     "$ref": "#/definitions/Positive"
-    },
-    "hp": {
-     "$ref": "#/definitions/Positive"
-    },
-    "height": {
-     "$ref": "#/definitions/NonNegative"
-    },
-    "damagePerRadius": {
-     "$ref": "#/definitions/NonNegative"
-    },
-    "rocks": {
-     "type": "object",
-     "properties": {
-      "first": {
-       "$ref": "#/definitions/NonNegative"
-      },
-      "every": {
-       "$ref": "#/definitions/PositiveEnds"
-      },
-      "away": {
-       "$ref": "#/definitions/Positive"
-      },
-      "speed": {
-       "$ref": "#/definitions/NonNegativeRange"
-      },
-      "radius": {
-       "$ref": "#/definitions/NonNegativeRange"
-      },
-      "boulders": {
-       "type": "object",
-       "properties": {
-        "share": {
-         "$ref": "#/definitions/NonNegative",
-         "maximum": 1
-        },
-        "radius": {
-         "$ref": "#/definitions/PositiveRange"
-        }
-       },
-       "required": [
-        "share",
-        "radius"
-       ],
-       "additionalProperties": false,
-       "patternProperties": {
-        "^_": {}
-       }
-      }
-     },
-     "required": [
-      "first",
-      "every",
-      "away",
-      "speed",
-      "radius",
-      "boulders"
-     ],
-     "additionalProperties": false,
-     "patternProperties": {
-      "^_": {}
-     }
-    },
-    "color": {
-     "$ref": "#/definitions/Color"
-    }
-   },
-   "required": [
-    "ship",
-    "radius",
-    "hp",
-    "height",
-    "damagePerRadius",
-    "rocks",
-    "color"
-   ],
-   "additionalProperties": false,
-   "description": "A ship to protect until its jump drive is ready, and the rocks that are on their way to it (src/sim/ward.ts).",
-   "patternProperties": {
-    "^_": {}
-   }
-  },
-  "PositiveEnds": {
-   "type": "array",
-   "items": {
-    "$ref": "#/definitions/Positive"
-   },
-   "minItems": 2,
-   "maxItems": 2,
-   "description": "[at the one end, at the other]: either may be the greater."
-  },
-  "PositiveRange": {
-   "type": "array",
-   "items": {
-    "$ref": "#/definitions/Positive"
-   },
-   "minItems": 2,
-   "maxItems": 2,
-   "description": "[min, max]"
   },
   "AmbushConfig": {
    "type": "object",
@@ -2210,6 +1783,15 @@
     "^_": {}
    }
   },
+  "PositiveRange": {
+   "type": "array",
+   "items": {
+    "$ref": "#/definitions/Positive"
+   },
+   "minItems": 2,
+   "maxItems": 2,
+   "description": "[min, max]"
+  },
   "CampaignGift": {
    "type": "object",
    "additionalProperties": false,
@@ -2677,126 +2259,6 @@
    },
    "additionalProperties": false,
    "description": "What an upgrade of the gauntlet multiplies: a ship's stats, and what its abilities cost.",
-   "patternProperties": {
-    "^_": {}
-   }
-  },
-  "MissionConfig": {
-   "type": "object",
-   "properties": {
-    "id": {
-     "type": "string"
-    },
-    "kind": {
-     "$ref": "#/definitions/MissionKind"
-    },
-    "name": {
-     "type": "string"
-    },
-    "text": {
-     "type": "string"
-    },
-    "foe": {
-     "type": "string"
-    },
-    "score": {
-     "$ref": "#/definitions/NonNegativeRange"
-    },
-    "monster": {
-     "type": "object",
-     "properties": {
-      "ship": {
-       "$ref": "#/definitions/ShipId"
-      },
-      "size": {
-       "$ref": "#/definitions/Positive"
-      }
-     },
-     "required": [
-      "ship",
-      "size"
-     ],
-     "additionalProperties": false,
-     "patternProperties": {
-      "^_": {}
-     }
-    },
-    "seconds": {
-     "$ref": "#/definitions/Positive"
-    },
-    "first": {
-     "$ref": "#/definitions/NonNegative"
-    },
-    "every": {
-     "$ref": "#/definitions/NonNegative"
-    },
-    "storm": {
-     "$ref": "#/definitions/StormConfig"
-    },
-    "levels": {
-     "type": "array",
-     "items": {
-      "$ref": "#/definitions/MissionLevel"
-     },
-     "minItems": 3,
-     "maxItems": 3
-    }
-   },
-   "required": [
-    "id",
-    "kind",
-    "name",
-    "text",
-    "foe",
-    "score",
-    "levels"
-   ],
-   "additionalProperties": false,
-   "description": "A mission that everyone in a melee takes on together.",
-   "patternProperties": {
-    "^_": {}
-   }
-  },
-  "MissionKind": {
-   "type": "string",
-   "enum": [
-    "flagship",
-    "monster",
-    "protect",
-    "holdOut",
-    "storm"
-   ],
-   "description": "What a mission in the melee is about (src/missions.ts)."
-  },
-  "MissionLevel": {
-   "type": "object",
-   "properties": {
-    "skill": {
-     "$ref": "#/definitions/Skill"
-    },
-    "ships": {
-     "$ref": "#/definitions/PerPlayer",
-     "description": "How many enemies there are, and how many of them fight at the same time."
-    },
-    "atOnce": {
-     "$ref": "#/definitions/PerPlayer"
-    },
-    "crew": {
-     "$ref": "#/definitions/PerPlayer",
-     "description": "Missions with a monster or the flagship: what its crew is multiplied by."
-    },
-    "rocks": {
-     "$ref": "#/definitions/PerPlayer",
-     "description": "Missions with a storm or a ship to protect: how many times as many rocks."
-    }
-   },
-   "required": [
-    "skill",
-    "ships",
-    "atOnce"
-   ],
-   "additionalProperties": false,
-   "description": "How hard a mission in the melee is at one of its three levels.",
    "patternProperties": {
     "^_": {}
    }

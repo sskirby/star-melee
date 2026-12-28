@@ -27,6 +27,7 @@ the one you need before you change such files, or review a change to them:
 |---|---|
 | `browser-tests.md` | `e2e/`, `live/` |
 | `config.md` | `config/`, `src/types.ts`, `src/abilities/`: config files, their types and descriptions, abilities' fields. Renaming or removing a field needs a migration, or players lose their tweaks. |
+| `design.md` | `src/sim/`, `src/abilities/`, `src/ai/`, `src/audio.ts`, the campaign and `config/`: how the owner wants the game to play and sound. Read it before proposing something new, too. |
 | `drawing.md` | Anything with three.js: `src/fx/`, `src/views/`, `src/hulls/`, `src/render.ts` |
 | `libraries.md` | `package.json`, lockfiles, `.npmrc`, workflows |
 | `ui.md` | Menus, overlays, the HUD, `styles.css` |
@@ -78,6 +79,12 @@ adding to that file or writing a helper of your own.
   the shaders compile: `e2e/effects.spec.ts`. In a browser: its pixels, and what only a real GL knows (draw calls, GPU memory, shaders).
 - **Test of a menu, a result screen, the keys or the flow of a match:** the real `Game` runs in Node with
   `openGame` from `test/bare-game.ts`, without a page or an imitation of one, in `test/menu.test.ts`, `test/match-flow.test.ts`, `test/results.test.ts`...
+
+### Habits
+
+- A pattern is used everywhere it fits or nowhere.
+- Look for a well-known library before writing a general-purpose helper.
+- Docs say what something is and how to use it, not what was found broken.
 
 ### Use these instead of writing the maths out
 
@@ -218,7 +225,8 @@ A PR that changes nothing the page loads (docs, tests, CI) needs no playing: its
 ## Merging
 
 An agent merges what the owner asked for, and any bug fix, tooling, docs or tests, without asking again, once the PR is ready. It
-then tells the owner, with a clip or a still if anything looks different. It asks first when:
+then tells the owner: with a clip or a still if anything looks different, and with the win rates of the ships it touches, before and after, if it can
+move the balance. (Those go in the report of a PR that waits for the owner, too.) It asks first when:
 
 - **something surprising came up**: the change does more than was asked, or something else; a choice had to be made that the owner would
   want to make; a balance number moved that the request didn't name; a review finding is left for the owner; or it took three rounds to get right.

@@ -3,7 +3,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { AIPilot } from '../src/ai.ts';
 import { radians } from '../src/angles.ts';
-import { Campaign } from '../src/campaign.ts';
+import { Campaign, campaignRules } from '../src/campaign.ts';
 import { hexInfo } from '../src/campaign-words.ts';
 import { loadConfig } from '../src/config.ts';
 import { hashWorld, loadWorld, saveWorld } from '../src/netstate.ts';
@@ -16,7 +16,7 @@ import { worldOf } from './campaign-player.ts';
 import { openGame } from './bare-game.ts';
 import { ability, readJson } from './helpers.ts';
 
-const { campaign, ships, game } = await loadConfig(readJson), spec = campaign.mines;
+const loaded = await loadConfig(readJson), { ships, game } = loaded, campaign = campaignRules(loaded), spec = campaign.mines;
 
 /** Two ships far from a field of mines round the central body. */
 function field(count = 1, { a = byId('chrome_raider'), b = byId('dominion_wedge'), change = {} as Partial<MineConfig>, seed = 1 } = {}): World {

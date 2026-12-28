@@ -2,7 +2,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { openGame } from './bare-game.ts';
-import { Campaign, type Outcome, parseCampaign } from '../src/campaign.ts';
+import { Campaign, campaignRules, type Outcome, parseCampaign } from '../src/campaign.ts';
 import { actionsAt, factOf, hasWorkLeft, hexInfo, outcomeText } from '../src/campaign-words.ts';
 import { loadConfig } from '../src/config.ts';
 import { hexDistance } from '../src/hex.ts';
@@ -11,7 +11,7 @@ import { tweakedReadJson } from '../src/tweaks.ts';
 import { readJson } from './helpers.ts';
 import type { CampaignPlace } from '../src/types.ts';
 
-const { ships, campaign: shipped, gauntlet: { upgrades } } = await loadConfig(readJson);
+const loaded = await loadConfig(readJson), { ships, gauntlet: { upgrades } } = loaded, shipped = campaignRules(loaded);
 const TALK = 0, TRADE = 1, DUEL = 2;
 const shipById = (id: string) => ships.find((s) => s.id === id);
 

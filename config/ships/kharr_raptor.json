@@ -46,6 +46,16 @@
     "duration": 6,
     "firstShotMultiplier": 2
   },
+  "signature": {
+    "name": "Deep cloak",
+    "description": "Beams go through it while it is cloaked",
+    "change": {
+      "secondary": {
+        "type": "cloak",
+        "beamsPass": true
+      }
+    }
+  },
   "ai": {
     "preferredRange": 432
   }

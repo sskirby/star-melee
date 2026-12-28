@@ -430,6 +430,9 @@
   "roasts": {
    "$ref": "#/definitions/RoastsConfig"
   },
+  "highlights": {
+   "$ref": "#/definitions/HighlightsConfig"
+  },
   "combat": {
    "type": "object",
    "properties": {
@@ -809,6 +812,7 @@
   "arenaRules",
   "collisions",
   "roasts",
+  "highlights",
   "combat",
   "match",
   "ai",
@@ -1401,7 +1405,122 @@
     "asteroid"
    ],
    "additionalProperties": false,
-   "description": "game.json \"roasts\": end-of-round jokes about a ship that crashed itself to death (src/roast.ts).",
+   "description": "game.json \"roasts\": jokes, in the highlights of a fight, about a ship that crashed itself to death (src/roast.ts).",
+   "patternProperties": {
+    "^_": {}
+   }
+  },
+  "HighlightsConfig": {
+   "type": "object",
+   "properties": {
+    "most": {
+     "$ref": "#/definitions/Count"
+    },
+    "secondsBefore": {
+     "$ref": "#/definitions/Positive"
+    },
+    "secondsAfter": {
+     "$ref": "#/definitions/Positive"
+    },
+    "tradeSeconds": {
+     "$ref": "#/definitions/NonNegative"
+    },
+    "streak": {
+     "$ref": "#/definitions/Count"
+    },
+    "closeCrewShare": {
+     "$ref": "#/definitions/NonNegative",
+     "maximum": 1
+    },
+    "snipeDistance": {
+     "$ref": "#/definitions/Positive"
+    },
+    "mismatch": {
+     "type": "object",
+     "properties": {
+      "takenShare": {
+       "$ref": "#/definitions/NonNegative"
+      },
+      "dealtShare": {
+       "$ref": "#/definitions/NonNegative"
+      }
+     },
+     "required": [
+      "takenShare",
+      "dealtShare"
+     ],
+     "additionalProperties": false,
+     "patternProperties": {
+      "^_": {}
+     }
+    },
+    "lines": {
+     "type": "object",
+     "properties": {
+      "trade": {
+       "type": "array",
+       "items": {
+        "type": "string"
+       }
+      },
+      "streak": {
+       "type": "array",
+       "items": {
+        "type": "string"
+       }
+      },
+      "close": {
+       "type": "array",
+       "items": {
+        "type": "string"
+       }
+      },
+      "snipe": {
+       "type": "array",
+       "items": {
+        "type": "string"
+       }
+      },
+      "mismatch": {
+       "type": "array",
+       "items": {
+        "type": "string"
+       }
+      },
+      "final": {
+       "type": "array",
+       "items": {
+        "type": "string"
+       }
+      }
+     },
+     "required": [
+      "trade",
+      "streak",
+      "close",
+      "snipe",
+      "mismatch",
+      "final"
+     ],
+     "additionalProperties": false,
+     "patternProperties": {
+      "^_": {}
+     }
+    }
+   },
+   "required": [
+    "most",
+    "secondsBefore",
+    "secondsAfter",
+    "tradeSeconds",
+    "streak",
+    "closeCrewShare",
+    "snipeDistance",
+    "mismatch",
+    "lines"
+   ],
+   "additionalProperties": false,
+   "description": "game.json \"highlights\": the moments of a fight played again before its result (src/highlights.ts).",
    "patternProperties": {
     "^_": {}
    }

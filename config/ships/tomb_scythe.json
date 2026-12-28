@@ -42,6 +42,16 @@
     "color": "#3cff9e",
     "duration": 2
   },
+  "signature": {
+    "name": "Hungry flayer",
+    "description": "The Gauss Flayer drains twice the energy",
+    "change": {
+      "primary": {
+        "type": "beam",
+        "energyDrain": 4
+      }
+    }
+  },
   "ai": {
     "preferredRange": 228
   }

@@ -1,4 +1,4 @@
-// The rules that only signatures of the campaign's blueprints use (config/campaign.json signatures), in the fight.
+// The rules that only the ships' signatures use (`signature` in config/ships), in the fight.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { loadConfig } from '../src/config.ts';
@@ -22,9 +22,9 @@ import type { Drone, Projectile, Ship } from '../src/entities.ts';
 import { fromDegrees, toDegrees } from '../src/angles.ts';
 import { courseOf } from '../src/motion.ts';
 
-const shipped = await loadConfig(readJson), { campaign: { signatures }, ships } = shipped;
+const shipped = await loadConfig(readJson), { ships } = shipped;
 /** This ship with its signature. */
-const signed = (id: string) => withChange(shipById(ships, id), signatures.find((s) => s.ship === id)!.change);
+const signed = (id: string) => withChange(shipById(ships, id), shipById(ships, id).signature!.change);
 /** Both kinds of the ship: as it is, and with its signature. */
 const both = <T>(id: string, played: (cfg: ReturnType<typeof signed>) => T): [T, T] => [played(byId(id)), played(signed(id))];
 
@@ -503,8 +503,8 @@ test('Tears: the computer aims where a slowed target will be', () => {
 
 test('Tears: the computer leaves none for an enemy far away, nor for the transports of a convoy', () => {
   const pivots = (distance: number, transport: boolean) => {
-    const cfg = signed('starwing_brawler'), { campaign } = shipped;
-    const w = new World(weightless, seated([cfg, byId('talon_interceptor')], { sides: [0, 1] }), { seed: 1, ...(transport ? { convoy: { side: 1, count: 1, spec: { ...campaign.convoys, first: 0, speed: 1, hp: 100 } } } : {}) }), [s, t] = w.ships;
+    const cfg = signed('starwing_brawler'), { missions } = shipped;
+    const w = new World(weightless, seated([cfg, byId('talon_interceptor')], { sides: [0, 1] }), { seed: 1, ...(transport ? { convoy: { side: 1, count: 1, spec: { ...missions.convoys, first: 0, speed: 1, hp: 100 } } } : {}) }), [s, t] = w.ships;
     if (transport) run(w, 0.1);
     const at = transport ? w.transports[0] : t;
     if (transport) t.alive = false;
@@ -1058,7 +1058,7 @@ test('captives and the way back come along in a snapshot and count in its finger
 });
 
 test('every ship has a signature, one that fits it as the game ships it', () => {
-  assert.deepEqual(ships.map((s) => s.id).filter((id) => !signatures.some((one) => one.ship === id)), []);
+  assert.deepEqual(ships.filter((s) => !s.signature).map((s) => s.id), []);
 });
 
 test('Round trip: a key held through the landing neither pays for another fold nor for a trip back to the enemy', () => {

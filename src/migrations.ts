@@ -23,6 +23,7 @@
 // Field paths are dotted ('energy.max'); '' is the whole file. File paths may use
 // one '*' ('config/ships/*.json'). Steps that find nothing to change do nothing.
 
+import { diffPatch } from './merge-patch.ts';
 import type { Json, TweakFiles } from './types.ts';
 import type { Settings } from './settings.ts';
 import { checkKeys, checkPlayer, GAME_KEYS } from './key-layouts.ts';
@@ -539,7 +540,43 @@ export const MIGRATIONS: Migration[] = [
     note: 'combat.friendlyFire is now combat.ownShotsHurt: it was only ever about a ship\'s own shots',
     run: (m) => m.rename('config/game.json', 'combat.friendlyFire', 'combat.ownShotsHurt'),
   },
+  {
+    note: 'each ship\'s signature is in its own file (signature), not in a list in config/campaign.json',
+    run: (m) => {
+      const list = takeAt(m.files[CAMPAIGN], ['signatures']);
+      if (isObj(m.files[CAMPAIGN]) && !Object.keys(m.files[CAMPAIGN]).length) delete m.files[CAMPAIGN];
+      if (!Array.isArray(list)) return; // (a list that was removed came back as the game shipped it)
+      const own = new Map<string, Json>();
+      for (const one of list) if (isObj(one) && typeof one.ship === 'string' && !own.has(one.ship)) own.set(one.ship, one); // (the first counted)
+      const files = new Set([...Object.keys(SIGNATURES).map(shipFile), ...m.paths('config/ships/*.json').filter((path) => path !== shipFile('index'))]);
+      for (const file of files) {
+        // The list went by the id in the ship's file, which a tweak may have changed.
+        const named = file.slice('config/ships/'.length, -'.json'.length), tweaked = getAt(m.files[file], ['id']), id = typeof tweaked === 'string' ? tweaked : named;
+        const shipped = Object.hasOwn(SIGNATURES, named) ? SIGNATURES[named] : undefined, one = own.get(id);
+        own.delete(id);
+        if (one) {
+          const { ship: _, ...signature } = one;
+          if (diffPatch(shipped, signature) !== undefined) putAt(m.files[file] ??= {}, ['signature'], inPlaceOf(shipped, signature));
+        } else if (shipped) putAt(m.files[file] ??= {}, ['signature'], null);
+      }
+      // The others may be for ships that a mod has on its server. (One for no ship at all did nothing before either.)
+      for (const [id, { ship: _, ...signature }] of own) if (/^[\w-]+$/.test(id) && id !== 'index') m.files[shipFile(id)] ??= { signature };
+    },
+  },
+  {
+    note: 'missions, the goals of two teams, convoys, wrecks to tow and ships to protect are in a file of their own, config/missions.json (campaign.json missions is its list)',
+    run: (m) => {
+      m.move(CAMPAIGN, 'missions', 'config/missions.json', 'list');
+      for (const part of ['goals', 'convoys', 'tugs', 'wards']) m.move(CAMPAIGN, part, 'config/missions.json', part);
+    },
+  },
 ];
+
+const CAMPAIGN = 'config/campaign.json';
+const shipFile = (id: string): string => `config/ships/${id}.json`;
+/** The merge patch that makes `was` this value. It has all of it, so that it is whole on a server that has something else there, too. */
+const inPlaceOf = (was: Json, value: Json): Json => (!isObj(value) ? value
+  : { ...(isObj(was) ? Object.fromEntries(Object.keys(was).filter((key) => !(key in value)).map((key) => [key, null])) : {}), ...Object.fromEntries(Object.entries(value).map(([key, v]) => [key, inPlaceOf(isObj(was) ? was[key] : undefined, v)])) });
 
 export const CONFIG_VERSION = 1 + MIGRATIONS.length;
 
@@ -977,6 +1014,46 @@ const BATTLE_PARTS: readonly Json[] = [
   { id: 'scramble', name: 'Scramble', icon: 'M12 1a11 11 0 1 0 0 22 11 11 0 0 0 0-22zM12 3.500a8.500 8.500 0 1 1 0 17 8.500 8.500 0 0 1 0-17zM12 6l4.500 11-4.500-2.500-4.500 2.500z', description: 'Call the ark in a battle, and the next ship of the reserve comes in early', metal: 10, help: 'reserve' },
   { id: 'standby', name: 'Battle stations', icon: 'M3 4h18v12h-9l-5 5v-5H3zM7 8.500h10v-1.500H7zM7 12.500h7V11H7z', description: 'The ark can be called twice in a battle, not once', metal: 20, after: ['crates', 'guns', 'scramble'], adds: { calls: 1 } },
 ];
+
+/** For migration 50: the signatures as config/campaign.json had them, by ship. */
+export const SIGNATURES: Record<string, Json> = {
+  chrome_raider: { name: 'Proximity fuses', description: 'Blast Shells go off as they pass an enemy', change: { primary: { type: 'projectile', explode: { proximity: 30 } } } },
+  grid_lightjet: { name: 'Lasting light', description: 'Light Walls stand twice as long', change: { secondary: { type: 'channel', trail: { duration: 8 } } } },
+  mire_leech: { name: 'Deep roots', description: 'The Siphon Tendril steals two crew', change: { primary: { type: 'beam', crewStolen: 2 } } },
+  veiled_crescent: { name: 'Neutron shock', description: 'The Neutron Lance shuts down what it hits for a second', change: { primary: { type: 'beam', status: { kind: 'shutdown', duration: 1 } } } },
+  concord_explorer: { name: 'Reflector', description: 'The Deflector Pulse turns enemy shots and drones back at them', change: { secondary: { type: 'area', subvert: true, destroysEnergyProjectiles: false, look: 'deflector' } } },
+  psion_arbiter: { name: 'Wide storm', description: 'The Psionic Storm is half as wide again', change: { secondary: { type: 'projectile', zone: { radius: 225 } } } },
+  formic_breaker: { name: 'Cold chain', description: 'The Flash Rifle\'s frost leaps on to two more targets', change: { primary: { type: 'beam', chain: { jumps: 2, range: 220 } } } },
+  teardrop_probe: { name: 'Long dive', description: 'The Strong-Interaction Dive goes half as far again', change: { secondary: { type: 'blink', distance: 540 } } },
+  shard_lattice: { name: 'Finer facets', description: 'Burst Crystals break into twelve shards', change: { primary: { type: 'projectile', burst: { count: 12 } } } },
+  paradox_box: { name: 'Out of time', description: 'Nothing can hurt it for 1.5 seconds after a Rewind', change: { secondary: { type: 'rewind', invulnerableTime: 1.5 } } },
+  red_marlin: { name: 'Hot plasma', description: 'The Plasma Cannon\'s shots fly half as fast again', change: { primary: { type: 'projectile', speed: 1050 } } },
+  torch_corvette: { name: 'Tungsten core', description: 'The Keel Railgun shoots through everything in its way but the central body', change: { secondary: { type: 'projectile', pierces: true } } },
+  singularity_frigate: { name: 'Hand on the trigger', description: 'The Singularity flies on while the key is held, and opens when it is let go', change: { secondary: { type: 'projectile', burstOnRelease: true, lifetime: 2 } } },
+  scrap_krusha: { name: 'Bigga klaw', description: 'The Grabba Klaw is twice as big', change: { secondary: { type: 'projectile', radius: 14 } } },
+  dawnstar_battleship: { name: 'Fast capacitors', description: 'The Wave Cannon charges in 0.9 seconds', change: { secondary: { type: 'beam', chargeTime: 0.9 } } },
+  dominion_wedge: { name: 'Clamps', description: 'The Tractor Beam also slows what it holds', change: { secondary: { type: 'channel', drag: 1 } } },
+  umbral_weaver: { name: 'Quick slice', description: 'The Slicing Beam sweeps twice as fast', change: { primary: { type: 'beam', sweepTime: 0.25 } } },
+  wraithsong_corsair: { name: 'Hall of mirrors', description: 'The Holo-field makes four in five shots and beams miss', change: { secondary: { type: 'buff', evadeChance: 0.8 } } },
+  tomb_scythe: { name: 'Hungry flayer', description: 'The Gauss Flayer drains twice the energy', change: { primary: { type: 'beam', energyDrain: 4 } } },
+  stasis_warden: { name: 'Long web', description: 'The Stasis Webifier reaches twice as far', change: { secondary: { type: 'channel', range: 900 } } },
+  nova_ascendant: { name: 'Shaped blast', description: 'The Nova Bomb doesn\'t hurt its own ship', change: { secondary: { type: 'projectile', explode: { hurtsOwner: false } } } },
+  basilica_dreadnought: { name: 'Prow guns', description: 'The Macrocannon Broadside fires ahead too', change: { primary: { type: 'projectile', sides: [90, -90, 0] } } },
+  talon_interceptor: { name: 'Rock drill', description: 'Seeker Torpedoes fly through asteroids', change: { secondary: { type: 'projectile', piercesRocks: true } } },
+  zealot_lantern: { name: 'Thick plasma', description: 'Plasma Torpedoes take two hits to shoot down', change: { primary: { type: 'projectile', hitPoints: 2 } } },
+  golden_improbability: { name: 'Crossed wires', description: 'The Point-of-View Gun swaps the enemy\'s two abilities as well', change: { primary: { type: 'beam', status: { kind: 'scramble' } } } },
+  kharr_raptor: { name: 'Deep cloak', description: 'Beams go through it while it is cloaked', change: { secondary: { type: 'cloak', beamsPass: true } } },
+  ravager_hulk: { name: 'Kidnappers', description: 'Boarders carry off the crew they take, who join yours when the drones dock. Those on a drone that is shot down are lost', change: { secondary: { type: 'summon', captives: true } } },
+  iron_swarm: { name: 'Kamikaze', description: 'A ship that it dies ramming takes 8 more damage', change: { secondary: { type: 'buff', kamikaze: 8 } } },
+  variable_kestrel: { name: 'Guardian shield', description: 'Shields on its left and right in Guardian mode soak up 3 damage, and are whole again after each change', change: { secondary: { type: 'transform', sideShield: { soaks: 3, arc: 120 } } } },
+  starwing_brawler: { name: 'Tears', description: 'Each pivot leaves a tear in spacetime that slows enemy ships, shots and drones. Three can be open at once', change: { secondary: { type: 'maneuver', tear: { radius: 110, duration: 8, most: 3, pace: 0.35, color: '#a98bff' } } } },
+  bastion_carrier: { name: 'Fighter screen', description: 'With no more fighters to launch, the button calls them back to shoot down missiles and drones, and sends them out again', change: { secondary: { type: 'summon', recall: true } } },
+  ragnarok_ark: { name: 'Flak charge', description: 'With no enemy in range, the Transporter Charge goes off beside the Ark and clears shots and drones away', change: { secondary: { type: 'projectile', flakAtHome: 130 } } },
+  fold_navigator: { name: 'Round trip', description: 'Press again within three seconds of a fold to go back to where you came from, for no energy', change: { secondary: { type: 'teleport', wayBack: 3 } } },
+  polite_disagreement: { name: 'Last word', description: 'Setting off the Effector sends every circling knife at the enemy at once, however far away', change: { secondary: { type: 'area', throwsKnives: true } } },
+  hive_kraken: { name: 'Rock eater', description: 'It eats the asteroids it runs into nose first, and gets crew back for each', change: { gear: { maw: { crew: 1, arc: 120 } } } },
+  hex_bloom: { name: 'Seeker pods', description: 'Caustic Missiles leave the ship toward the nearest enemy, whichever way it points', change: { primary: { type: 'projectile', aimsItself: true } } },
+};
 
 /** The keys both players had until they could pick them. */
 const KEYS_BEFORE: readonly PlayerKeys[] = [

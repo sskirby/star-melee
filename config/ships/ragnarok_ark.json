@@ -56,6 +56,16 @@
     "spawnAt": "enemy",
     "range": 750
   },
+  "signature": {
+    "name": "Flak charge",
+    "description": "With no enemy in range, the Transporter Charge goes off beside the Ark and clears shots and drones away",
+    "change": {
+      "secondary": {
+        "type": "projectile",
+        "flakAtHome": 130
+      }
+    }
+  },
   "ai": {
     "preferredRange": 288
   }

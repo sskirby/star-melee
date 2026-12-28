@@ -58,6 +58,18 @@
       "spacing": 14
     }
   },
+  "signature": {
+    "name": "Lasting light",
+    "description": "Light Walls stand twice as long",
+    "change": {
+      "secondary": {
+        "type": "channel",
+        "trail": {
+          "duration": 8
+        }
+      }
+    }
+  },
   "ai": {
     "preferredRange": 320
   }

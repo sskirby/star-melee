@@ -14,6 +14,7 @@
 
 import { CONFIG_VERSION, migrateTweaks } from './migrations.ts';
 import { DownloadError } from './config.ts';
+import { diffPatch, mergePatch, sameJson } from './merge-patch.ts';
 import { fillIn, kindOf } from './schema.ts';
 import { BlockedError, browserStorage, keepIn } from './storage.ts';
 import type { Migration } from './migrations.ts';
@@ -25,36 +26,6 @@ export const TWEAKS_FORMAT = 'kirby-melee-tweaks';
 export const TWEAKS_VERSION = 1;
 
 const isObj = (v: unknown): v is Record<string, Json> => typeof v === 'object' && v !== null && !Array.isArray(v);
-
-/** Apply a JSON Merge Patch: objects merge, null deletes, anything else replaces. */
-export function mergePatch(target: Json, patch: Json): Json {
-  if (!isObj(patch)) return structuredClone(patch);
-  const out: Record<string, Json> = isObj(target) ? structuredClone(target) : {};
-  for (const [k, v] of Object.entries(patch)) {
-    if (k === '__proto__') continue; // see deepMerge
-    if (v === null) delete out[k];
-    else out[k] = mergePatch(out[k], v);
-  }
-  return out;
-}
-
-/** The smallest merge patch that turns `base` into `edited` (undefined when they are equal). */
-export function diffPatch(base: Json, edited: Json): Json {
-  if (!isObj(base) || !isObj(edited)) return sameJson(base, edited) ? undefined : structuredClone(edited);
-  const patch: Record<string, Json> = {};
-  for (const k of Object.keys(base)) if (!(k in edited)) patch[k] = null;
-  for (const [k, v] of Object.entries(edited)) {
-    if (k === '__proto__') continue; // see deepMerge
-    if (!(k in base)) { patch[k] = structuredClone(v); continue; }
-    const d = diffPatch(base[k], v);
-    if (d !== undefined) patch[k] = d;
-  }
-  return Object.keys(patch).length ? patch : undefined;
-}
-
-function sameJson(a: Json, b: Json): boolean {
-  return JSON.stringify(a) === JSON.stringify(b);
-}
 
 /**
  * What a tweak to the ship list keeps in place of the list, so that ships the game gets later still show up.
@@ -126,15 +97,21 @@ export function tweakedReadJson(readJson: ReadJson, files: TweakFiles | null | u
   };
 }
 
-/** How many of these files are about the fight itself (its rules, ships, teams or gauntlet), not only one player's controls, sound or connection, or the campaign, of which other fights only have the countdown, and the gauntlet the signatures and grafts. */
+/** How many of these files are about the fight itself (its rules, ships, teams or gauntlet), not only one player's controls, sound or connection, or the campaign, of which other fights only have the countdown, and the gauntlet the grafts, or the missions (tweaksMissions, tweaksCampaign). */
 export const countFightFiles = (files: TweakFiles = {}): number =>
   Object.entries(files).filter(([path, patch]) => /^config\/(game\.json|teams\.json|gauntlet\.json|ships\/.*)$/.test(path)
-    || (path === 'config/campaign.json' && isObj(patch) && ('signatures' in patch || (isObj(patch.blueprints) && 'grafts' in patch.blueprints)))).length;
+    || (path === 'config/campaign.json' && isObj(patch) && isObj(patch.blueprints) && 'grafts' in patch.blueprints)).length;
 
 /** Do these change what a mission of the melee, or a goal of two teams, goes by (missionRules, goalRules)? No other fight outside the campaign does. */
 export function tweaksMissions(files: TweakFiles = {}): boolean {
-  const patch = files['config/campaign.json'];
-  return isObj(patch) && ['missions', 'flagship', 'wards', 'goals', 'tugs', 'convoys'].some((field) => field in patch);
+  const campaign = files['config/campaign.json'];
+  return 'config/missions.json' in files || (isObj(campaign) && 'flagship' in campaign);
+}
+
+/** Do these change what a campaign goes by (campaignRules)? The missions and goals of the melee are none of its business. */
+export function tweaksCampaign(files: TweakFiles = {}): boolean {
+  const missions = files['config/missions.json'];
+  return !!files['config/campaign.json'] || (isObj(missions) && ['convoys', 'tugs', 'wards'].some((field) => field in missions));
 }
 
 export const MAX_TWEAKS_BYTES = 512 * 1024;

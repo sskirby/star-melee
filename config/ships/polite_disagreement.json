@@ -60,6 +60,16 @@
     "destroysEnergyProjectiles": false,
     "subvert": true
   },
+  "signature": {
+    "name": "Last word",
+    "description": "Setting off the Effector sends every circling knife at the enemy at once, however far away",
+    "change": {
+      "secondary": {
+        "type": "area",
+        "throwsKnives": true
+      }
+    }
+  },
   "ai": {
     "preferredRange": 450
   }

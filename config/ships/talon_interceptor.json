@@ -68,6 +68,16 @@
     },
     "shootable": true
   },
+  "signature": {
+    "name": "Rock drill",
+    "description": "Seeker Torpedoes fly through asteroids",
+    "change": {
+      "secondary": {
+        "type": "projectile",
+        "piercesRocks": true
+      }
+    }
+  },
   "ai": {
     "preferredRange": 384
   }

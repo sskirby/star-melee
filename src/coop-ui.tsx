@@ -9,7 +9,7 @@ import { Button, cx, Hint, Key, Overlay, Panel, useKeysTakeFocus } from './ui-ki
 import type { CoopRun } from './coop.ts';
 import type { Game } from './main.ts';
 import type { PlayerKeys } from './types.ts';
-import { LeaveRun, Roasts } from './between-ui.tsx';
+import { LeaveRun } from './between-ui.tsx';
 import type { ModeScreens, Result } from './mode-ui.ts';
 import { pickedShips, PlayerColumn, playersNews, SHIP_TAP_HINT } from './picker-ui.tsx';
 
@@ -91,7 +91,6 @@ function CoopBetween({ g }: GameProps) {
   return (
     <Overlay id="gauntlet-between" bar={!!g.online && !g.parted} dense tight>
       <Won color={g.colors[0]} title={wonTitle(run)} sub={wonSub(run.gained, run.points)} />
-      <Roasts g={g} />
       <div className="flex w-[900px] max-w-[96vw] shrink-0 items-stretch gap-4 max-[700px]:gap-2">
         {PLAYERS.map((i) => <PlayerOffers key={i} g={g} run={run} i={i} press={press} />)}
       </div>

@@ -2,9 +2,8 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { loadConfig } from '../src/config.ts';
 import { World } from '../src/sim.ts';
-import { roasts } from '../src/roast.ts';
 import { readJson } from './helpers.ts';
-import { oneBody } from './arena.ts';
+import { oneBody, roasts } from './arena.ts';
 
 const { game: config, ships } = await loadConfig(readJson);
 const game = oneBody({ ...config, asteroids: { ...config.asteroids, count: [0, 0] as [number, number] } });
@@ -58,7 +57,7 @@ test('a fatal asteroid crash is roasted too', () => {
   w.spawnAsteroid({ x: 600 + s.r + 20, y: 0, vx: 0, vy: 0, r: 25 });
   w.step([]);
   assert.equal(s.crashedInto?.what, 'asteroid');
-  assert.equal(roasts(w, game.roasts).length, 1);
+  assert.deepEqual(roasts(w, { ...game.roasts, asteroid: ['a rock'], centralBody: ['the planet'] }), ['a rock']);
 });
 
 test('the bar is half of each ship\'s own top speed, not one speed for all', () => {

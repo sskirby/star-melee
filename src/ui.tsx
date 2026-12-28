@@ -19,10 +19,12 @@ import { createPortal, flushSync } from 'react-dom';
 import { LEADER, MODELS } from './arena-results.ts';
 import { isFunctionKey, isTextBox } from './input.ts';
 import { keyLabel } from './key-letters.ts';
-import { CarryOn, isLong, leaveHintNote, offlineOnline, othersName, PartedButtons, partedNote, roastLines, Roasts, Shortcut, stopWaiting, waitingForThem, waitReason, whoIsAway, whoIsLost } from './between-ui.tsx';
+import { CarryOn, isLong, leaveHintNote, offlineOnline, othersName, PartedButtons, partedNote, Shortcut, stopWaiting, waitingForThem, waitReason, whoIsAway, whoIsLost } from './between-ui.tsx';
 import { PracticeBar } from './duel-ui.tsx';
 import { matchScreens, menuScreens } from './mode-screens.ts';
+import type { HighlightKind } from './highlights.ts';
 import { headline } from './mode-ui.ts';
+import { settings } from './settings.ts';
 import { pickerHeight, SHIP_TAP_HINT } from './picker-ui.tsx';
 import { nextShips } from './team-ui.tsx';
 import { pickedNews } from './coop-ui.tsx';
@@ -134,7 +136,7 @@ export function App({ g }: GameProps) {
         {hud && ov === null && (g.shown?.holdOut || !!g.shown?.convoys.length || !!g.shown?.hulks.length || g.shown?.ships.some((s) => s.cfg.flagship) || typeof g.shown?.leaving === 'number') && <HoldClock g={g} />}
         {(g.campaign.mayAskArk || g.campaign.mayRetreat) && ov === null && <ArkBar g={g} />}
         {/* (They would lie over the pause menu, the result and the settings.) */}
-        {((ov === null && !g.onlinePaused) || (ov === 'replay' && !g.sidePage)) && <EdgePointers g={g} />}
+        {((ov === null && !g.onlinePaused) || (g.replayed && !g.sidePage)) && <EdgePointers g={g} />}
         {ov === null && g.campaign.takeOvers.length > 0 && <TakingOver g={g} />}
         {ov === null && g.countdown && <StartCountdown g={g} />}
         {ov === null && !g.onlinePaused && g.newRule && <Float id="fight-rule" at="bottom" className={cx('pointer-events-none w-max max-w-[60vw] border-gold bg-space/80 px-3.5 py-1.5 text-center text-sm phone:bottom-auto phone:max-w-[calc(100vw-22.5rem)] phone:py-1 phone:text-xs', g.touchUi ? 'bottom-34' /* over the clock and the frame rate */ : 'bottom-14', g.practice.on ? 'phone:top-27' : 'phone:top-14', (g.toastText || g.netWaiting()) && 'phone:[display:none]' /* (those have its place) */) /* (on a phone under the pause button, and the buttons for another ship, clear of the thumbs; between the ships' boxes) */}><b className="text-gold">{g.newRule.name}</b> {g.newRule.text}</Float>}
@@ -162,7 +164,7 @@ export function App({ g }: GameProps) {
         {flying && <TouchControls key={touchP} g={g} p={touchP} />}
         {/* (Computers alone in a fight here: whoever watches has no other way out by touch.) */}
         {g.touchUi && g.state === 'playing' && !g.online && !flying && <PauseButton g={g} />}
-        {(ov ? ov === 'replay' : !g.onlinePaused) && <FrameRate className={cx('fixed left-1/2 z-30 -translate-x-1/2', g.touchUi && !ov ? cx('bottom-28', g.online && g.clockText ? 'phone:bottom-27' /* over the clock, which is over the ping */ : 'phone:bottom-16') /* between the thumbs, as the top is full */ : 'top-19' /* under the clock */)} />}
+        {(ov ? g.replayed : !g.onlinePaused) && <FrameRate className={cx('fixed left-1/2 z-30 -translate-x-1/2', g.touchUi && !ov ? cx('bottom-28', g.online && g.clockText ? 'phone:bottom-27' /* over the clock, which is over the ping */ : 'phone:bottom-16') /* between the thumbs, as the top is full */ : 'top-19' /* under the clock */)} />}
       </div>
       {g.editor?.resetPlace && createPortal(<HoldButton g={g} action="resetTweaks" className="btn-reset">Reset all tweaks</HoldButton>, g.editor.resetPlace)}
       {/* (It lies over the editor too, and has to stop a finger there.) */}
@@ -238,6 +240,7 @@ function Screen({ g, paused }: GameProps & { paused: boolean }) {
     case 'menu': return <Menu g={g} />;
     case 'over': return <Over g={g} />;
     case 'replay': return <ReplayBar g={g} />;
+    case 'highlights': return <Highlights g={g} />;
     case 'stopped': return <Stopped g={g} />;
     case 'between': case 'gauntlet': case 'campaign': return Between ? <Between g={g} /> : null;
     case 'online': return <Online g={g} />;
@@ -252,18 +255,17 @@ function Screen({ g, paused }: GameProps & { paused: boolean }) {
  * Text that goes away isn't read, nor text that is the same as before. Leave countdowns out, or every second is read.
  */
 function Announcer({ g }: GameProps) {
-  const result = g.overlay === 'over' || g.overlay === 'between' || g.overlay === 'gauntlet';
+  const onResult = g.overlay === 'over' || g.overlay === 'replay' || !!g.reel?.again; // (or it is read again after them)
   const lines: Record<string, string | null | undefined> = {
     toast: g.toastText,
     'taking over': g.overlay === null ? g.campaign.takeOvers.map((t) => `${takeOverText(g, t)}.`).join(' ') : '',
     ...waitNews(g),
     screen: screenNews(g),
-    tally: g.overlay === 'over' || g.overlay === 'replay' /* or it is read again afterwards */ ? matchScreens(g).scoreNews(g) : '',
-    sending: g.overlay === 'over' || g.overlay === 'replay' ? sendingNews(g) : '',
+    tally: onResult ? matchScreens(g).scoreNews(g) : '',
+    sending: onResult ? sendingNews(g) : '',
     unsent: unsentNews(g),
     deleting: g.overlay === 'menu' && g.mode === 'gauntlet' && !g.coop.isPicked ? deletingNews(g) : '',
     picked: g.overlay === 'gauntlet' ? pickedNews(g) : '',
-    roasts: result ? roastLines(g).join(' ') : '',
     next: g.overlay === 'between' && !g.parted ? `Next: ${nextShips(g).join(' vs ')}.` : '',
     note: noteNews(g),
     hint: g.overlay === 'between' || g.overlay === 'gauntlet' ? leaveHintNote(g) : g.overlay === 'online' ? watchersNote(g) : '',
@@ -295,6 +297,7 @@ function screenNews(g: Game): string {
   if (g.overlay === 'pause' || g.onlinePaused) return `Paused. ${whoIsLost(g) ? '' /* waitNews says so */ : pauseNote(g)}`;
   if (g.overlay === 'stopped') return `${stoppedTitle(g)}. ${partedNote(g)}`;
   if (g.overlay === 'tweaks' && !g.editor) return LOADING_EDITOR;
+  if (g.overlay === 'highlights') return g.toldMoment ? `${HIGHLIGHT_NAMES[g.toldMoment.kind]}. ${settings().roasts ? g.toldMoment.line : ''}` : 'Highlights of the fight.';
   if (g.overlay === 'online') return g.lobby.code ? `Your room code: ${g.lobby.code}` : '';
   if (isBetween(g)) return matchScreens(g).betweenNews?.(g) ?? '';
   return g.overlay === 'over' ? headline(matchScreens(g).result(g)) : '';
@@ -305,7 +308,7 @@ function noteNews(g: Game): string {
   // (A guest being taken back into a fight goes through every step of joining again and again: it is told once.)
   if (g.overlay === 'online') return g.lobby.back && !g.lobby.error ? g.lobby.back.why : g.lobby.status;
   if (g.overlay === 'menu') return g.online && g.editor?.saving ? LOADING_TWEAKS : g.spectating ? watchingNote(g) : '';
-  if (g.overlay === 'over' || g.overlay === 'replay') return g.parted ? partedNote(g) : rematchNote(g);
+  if (g.overlay === 'over' || g.replayed) return g.parted ? partedNote(g) : rematchNote(g);
   const { betweenNote } = matchScreens(g);
   return !isBetween(g) || !betweenNote ? '' : g.parted ? partedNote(g) : betweenNote(g);
 }
@@ -607,7 +610,6 @@ function Over({ g }: GameProps) {
         <Sub>{r.sub}</Sub>
         <Score g={g} />
       </div>
-      <Roasts g={g} />
       {Sides && <Sides g={g} />}
       {/* (Just above the big button, which stays in view: what pressing it did shows only here. So it can lie over the teams.) */}
       {!g.parted && <Note className={cx(g.online && (!g.spectating || g.online.waiting) && 'sticky bottom-14 z-1 rounded-sm text-center not-empty:bg-space/85 not-empty:px-3')}>{rematchNote(g)}</Note>}
@@ -617,11 +619,16 @@ function Over({ g }: GameProps) {
         <>
           {/* (Always in view, as on a phone big teams are taller than the screen. Smaller in a narrow window, to stop short of the sound button, which lies over this row in a small one.) */}
           {again && <Button id="btn-rematch" big className="sticky bottom-0 z-1 max-[640px]:px-4 max-[640px]:text-md" onClick={() => g.startMatch()}>{more(g)} <Shortcut g={g}>Enter</Shortcut></Button>}
-          {again
-            ? <Button id="btn-menu" onClick={() => g.showMenu()}>{back(g)} <Shortcut g={g}>Esc</Shortcut></Button>
-            : <Button id="btn-menu" big className="sticky bottom-0 z-1" onClick={() => g.showMenu()}>To the picker <Shortcut g={g}>Enter</Shortcut></Button>}
         </>)}
-      {g.canReplay && <Button id="btn-replay" onClick={() => g.watchReplay()}>Watch replay{lastFight && ` of ${lastFight}`} {g.replayKey && <Shortcut g={g}>{keyLabel(g.replayKey)}</Shortcut>}</Button>}
+      {/* (All in one row on a phone, where a second one would be out of sight, with room to scroll it above the buttons in the corner. The big one stands by itself, to stay in view.) */}
+      <div className={again ? 'flex flex-col items-center gap-3.5 empty:hidden phone:flex-row phone:flex-wrap phone:justify-center phone:gap-2 phone:pb-11' : 'contents'}>
+        {/* (One button, so that it keeps the focus when the other player changes the next match.) */}
+        {!g.parted && !g.spectating && <Button id="btn-menu" big={!again} className={again ? undefined : 'sticky bottom-0 z-1'} onClick={() => g.showMenu()}>{again ? back(g) : 'To the picker'} <Shortcut g={g}>{again ? 'Esc' : 'Enter'}</Shortcut></Button>}
+        <div className="flex flex-wrap justify-center gap-3 empty:hidden phone:gap-2">
+          {g.canReplay && <Button id="btn-replay" onClick={() => g.watchReplay()}>Watch replay{lastFight && ` of ${lastFight}`} {g.replayKey && <Shortcut g={g}>{keyLabel(g.replayKey)}</Shortcut>}</Button>}
+          {g.canWatchHighlights && <Button id="btn-highlights" onClick={() => g.watchHighlights()}>Watch highlights {g.highlightsKey && <Shortcut g={g}>{keyLabel(g.highlightsKey)}</Shortcut>}</Button>}
+        </div>
+      </div>
     </Overlay>);
 }
 
@@ -649,6 +656,28 @@ function ReplayBar({ g }: GameProps) {
         </div>
         <Button id="btn-replay-slow" aria-pressed={r.slow} selected={r.slow} onClick={() => g.slowReplay()}>Half speed <Shortcut g={g}>H</Shortcut></Button>
         <Button id="btn-replay-back" onClick={() => g.endReplay()}>Back <Shortcut g={g}>Esc</Shortcut></Button>
+      </div>
+    </div>);
+}
+
+const HIGHLIGHT_NAMES: Readonly<Record<HighlightKind, string>> = { crash: 'Crash', close: 'Close call', snipe: 'Long shot', trade: 'Double loss', streak: 'On a roll', mismatch: 'One-sided', final: 'The last blow' };
+
+/** The best moments of a fight, along the bottom of the screen before its result: which one is on, and what is said of it once it has happened. */
+function Highlights({ g }: GameProps) {
+  const { reel, toldMoment: told } = g;
+  if (!reel) return null;
+  const note = g.parted ? partedNote(g) : rematchNote(g);
+  return (
+    // (On a phone in the corner opposite the buttons, as there it would cover much of the fight above them. Online that is the place of the status line.)
+    <div id="highlights" className={cx('absolute inset-x-0 flex flex-col items-center gap-1.5', g.online ? 'bottom-14' : 'bottom-3 phone:bottom-2 phone:items-start phone:pl-2')}>
+      {note && <div data-keep-clear><Note>{note}</Note></div>}
+      <div data-keep-clear className={cx('flex w-3xl max-w-[calc(100%-22rem)] items-center gap-4 rounded-md border border-line bg-space/75 px-4 py-2 phone:gap-2 phone:px-2.5 phone:py-1', g.online ? 'phone:max-w-[calc(100%-1rem)]' : 'phone:max-w-[calc(100%-10rem)]')}>
+        <div className="min-w-0 flex-1">
+          <p className="m-0 text-sm font-bold tracking-wide text-gold uppercase phone:text-xs">{told ? HIGHLIGHT_NAMES[told.kind] : 'Highlights'} <span className="font-normal opacity-75">{reel.at + 1} of {reel.clips.length}</span></p>
+          {/* (Room for two lines, so that the box stays the size it is as they come.) */}
+          <p className="lines m-0 min-h-12 text-md/6 italic phone:min-h-10 phone:text-sm/5">{settings().roasts && told?.line}</p>
+        </div>
+        <Button id="btn-skip-highlights" className="shrink-0" onClick={() => g.skipHighlights()}>Skip <Shortcut g={g}>Enter</Shortcut></Button>
       </div>
     </div>);
 }

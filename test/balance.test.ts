@@ -49,7 +49,7 @@ test('the balance version goes up with each commit that changes the fights or th
 });
 
 test('what is only seen, heard or read is no change of the balance', () => {
-  const looks = ['$schema', 'name', 'inspiration', 'role', 'description', 'icon', 'model', 'color', 'sound', 'shellScale', 'render', 'roasts', 'replaySeconds',
+  const looks = ['$schema', 'name', 'inspiration', 'role', 'description', 'icon', 'model', 'color', 'sound', 'shellScale', 'render', 'roasts', 'highlights', 'replaySeconds',
     'names', 'palettes', 'nebulaPalettes', 'atmosphereColors', 'asteroidColors', 'cloudColor', 'clouds', 'land', 'iceCaps', 'glow', 'rings', 'rotationSpeed', 'towedCrew'];
   const all = (value: number) => ({ [GAME]: { ...game, variety: { types: [Object.fromEntries(looks.map((key) => [key, value]))] } } });
   assert.equal(adds(all(1)), 1, 'there is a kind of body');
