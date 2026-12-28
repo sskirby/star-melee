@@ -12,7 +12,7 @@ import { captainOf } from '../src/rival.ts';
 import type { CampaignFeat, CampaignStart } from '../src/types.ts';
 import { readJson } from './helpers.ts';
 
-const loaded = await loadConfig(readJson), { ships, gauntlet: { upgrades } } = loaded, rules = campaignRules(loaded);
+const loaded = loadConfig(readJson), { ships, gauntlet: { upgrades } } = loaded, rules = campaignRules(loaded);
 const RECORD = 'kirbyMelee.campaignStarts';
 const begin = (id?: string) => Campaign.start(rules, ships, 7, upgrades, startOf(rules, id));
 /** The start that this kind of feat unlocks. */

@@ -23,7 +23,7 @@ import { ability, readJson, wellEquipped } from './helpers.ts';
 import type { Ship } from '../src/entities.ts';
 import type { BeamAbility, ChannelAbility, FittedShip, FlagshipFit, ShipConfig } from '../src/types.ts';
 
-const loaded = await loadConfig(readJson), { game, ships, gauntlet: { upgrades } } = loaded, campaign = campaignRules(loaded);
+const loaded = loadConfig(readJson), { game, ships, gauntlet: { upgrades } } = loaded, campaign = campaignRules(loaded);
 const shipped = Campaign.start(campaign, ships, 1, upgrades).flagship, fit = shipped.flagship!;
 
 /** Its batteries hold their fire, to see what the rest of it does. */

@@ -15,7 +15,7 @@ import { worldOf } from './campaign-player.ts';
 import { readJson, shipById } from './helpers.ts';
 import type { CampaignPlace } from '../src/types.ts';
 
-const loaded = await loadConfig(readJson), { game, ships } = loaded, shipped = campaignRules(loaded);
+const loaded = loadConfig(readJson), { game, ships } = loaded, shipped = campaignRules(loaded);
 const at = (row: number, col: number): Hex => ({ row, col });
 const patrolKind = shipped.places.find((p) => p.id === 'patrol')!, gates = shipped.places.filter((p) => p.gate);
 const spot: CampaignPlace = { id: 'spot', look: 'wrecks', names: ['Spot'], description: '', count: 0, where: [0, 1], options: [{ name: 'Search', gives: { metal: 7 } }], alarm: 0 };

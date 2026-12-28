@@ -43,10 +43,10 @@ export function normalizeShip(raw: unknown): ShipConfig {
  * Throws a ConfigError if a file holds something the game can't be played with. `onHarmless` gets
  * what else is wrong, if anything: settings, keys and hulls the game doesn't know, and settings that contradict each other.
  */
-export async function loadConfig(readJson: ReadJson, onHarmless?: (problems: Problem[]) => void): Promise<Config> {
+export function loadConfig(readJson: ReadJson, onHarmless?: (problems: Problem[]) => void): Config {
   const problems: Problem[] = [];
-  const read = async <T>(kind: ConfigFileKind, path: string): Promise<T> => {
-    let value: Json = await readJson(path);
+  const read = <T>(kind: ConfigFileKind, path: string): T => {
+    let value: Json = readJson(path);
     let found = checkFile(kind, value, path);
     if (kind === 'ship') {
       // The game can do without a signature, so one that is wrong or not whole doesn't keep a player out.
@@ -65,7 +65,7 @@ export async function loadConfig(readJson: ReadJson, onHarmless?: (problems: Pro
     const serious = problems.filter((p) => !p.harmless);
     if (serious.length) throw new ConfigError(describeProblems(serious), describeProblems(serious.map(withoutTyped)));
   };
-  const [game, controls, index, sound, net, teams, gauntlet, campaign, missions] = await Promise.all([
+  const [game, controls, index, sound, net, teams, gauntlet, campaign, missions] = [
     read<Config['game']>('game', 'config/game.json'),
     read<Config['controls']>('controls', 'config/controls.json'),
     read<ShipList>('shipList', 'config/ships/index.json'),
@@ -75,9 +75,9 @@ export async function loadConfig(readJson: ReadJson, onHarmless?: (problems: Pro
     read<Config['gauntlet']>('gauntlet', 'config/gauntlet.json'),
     read<Config['campaign']>('campaign', 'config/campaign.json'),
     read<Config['missions']>('missions', 'config/missions.json'),
-  ]);
+  ];
   refuse(); // before the ship ids go into file paths
-  const raw = await Promise.all(index.ships.map((id) => read<unknown>('ship', `config/ships/${id}.json`)));
+  const raw = index.ships.map((id) => read<unknown>('ship', `config/ships/${id}.json`));
   refuse();
   problems.push(...sharedIds(index.ships, raw));
   refuse();

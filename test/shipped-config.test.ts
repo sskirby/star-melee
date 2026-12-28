@@ -7,8 +7,8 @@ import { readShipped, SHIPPED_SHIPS } from '../src/shipped-config.ts';
 import { readJson } from './helpers.ts';
 
 for (const file of readdirSync('config', { recursive: true, encoding: 'utf8' }).filter((name) => name.endsWith('.json'))) {
-  test(`the game has config/${file}, as it is there`, async () => {
-    assert.deepEqual(await readShipped(`config/${file}`), await readJson(`config/${file}`));
+  test(`the game has config/${file}, as it is there`, () => {
+    assert.deepEqual(readShipped(`config/${file}`), readJson(`config/${file}`));
   });
 }
 
@@ -17,15 +17,15 @@ test('every ship file is on the ship list', () => {
   assert.deepEqual([...SHIPPED_SHIPS].sort(), files.sort());
 });
 
-test('nothing is wrong with the config as it is shipped', async () => {
-  await loadConfig(readShipped, (problems) => assert.fail(problems.map((p) => `${p.where} ${p.message}`).join('\n')));
+test('nothing is wrong with the config as it is shipped', () => {
+  loadConfig(readShipped, (problems) => assert.fail(problems.map((p) => `${p.where} ${p.message}`).join('\n')));
 });
 
-test('whoever changes a file they read changes nothing for the next', async () => {
-  (await readShipped('config/net.json')).pingSeconds = -1;
-  assert.deepEqual(await readShipped('config/net.json'), await readJson('config/net.json'));
+test('whoever changes a file they read changes nothing for the next', () => {
+  readShipped('config/net.json').pingSeconds = -1;
+  assert.deepEqual(readShipped('config/net.json'), readJson('config/net.json'));
 });
 
-test('a file that the game doesn\'t have is named', async () => {
-  await assert.rejects(readShipped('config/ships/mine.json'), { message: 'The game has no file config/ships/mine.json' });
+test('a file that the game doesn\'t have is named', () => {
+  assert.throws(() => readShipped('config/ships/mine.json'), { message: 'The game has no file config/ships/mine.json' });
 });

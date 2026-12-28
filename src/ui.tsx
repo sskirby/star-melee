@@ -334,7 +334,7 @@ function screenNews(g: Game): string {
 function noteNews(g: Game): string {
   // (A guest being taken back into a fight goes through every step of joining again and again: it is told once.)
   if (g.overlay === 'online') return g.lobby.back && !g.lobby.error ? g.lobby.back.why : g.lobby.status;
-  if (g.overlay === 'menu') return g.online && g.editor?.saving ? LOADING_TWEAKS : g.spectating ? watchingNote(g) : '';
+  if (g.overlay === 'menu') return g.spectating ? watchingNote(g) : '';
   if (g.overlay === 'over' || g.replayed) return g.parted ? partedNote(g) : rematchNote(g);
   const { betweenNote } = matchScreens(g);
   return !isBetween(g) || !betweenNote ? '' : g.parted ? partedNote(g) : betweenNote(g);
@@ -368,8 +368,6 @@ const NetWait = ({ g, className, row, leave }: GameProps & { className: string; 
 const SidePages = ({ g, wait }: GameProps & { wait?: ReactNode }) =>
   (g.sidePage === 'arena' ? <ArenaPanel g={g} /> : g.sidePage === 'customHazards' ? <CustomHazardsPanel g={g} /> : g.sidePage === 'settings' ? <SettingsPage g={g} wait={wait} /> : g.sidePage === 'keys' ? <KeysPage g={g} wait={wait} /> : <HowToPlay g={g} wait={wait} />);
 
-const LOADING_TWEAKS = 'Loading your saved tweaks. No match can start until they have loaded.';
-
 /** What a spectator in the picker can do. */
 const watchingNote = (g: Game): string => `You're watching this game. ${g.mode === 'melee' ? 'You play as soon as there is a free seat.' : g.online?.waiting
   ? 'The other player left: take their place, or stay and watch whoever does.'
@@ -397,10 +395,7 @@ function Menu({ g }: GameProps) {
         <FullScreenButton g={g} className="absolute top-3 right-3 phone:static" />
       </div>
       {/* Fixed heights here and for what is under it, whatever the mode, so the menu doesn't jump when the mode or budget changes. In a window too short for it all, only what scrolls in there gives way: the ship lists, and the campaign's box. */}
-      {/* No online match starts until the host's save is done (OnlineSession.maybeStart): say so, as it can take a while on a slow connection. */}
-      {g.online && g.editor?.saving
-        ? <p className="saving m-0 h-14 w-[760px] max-w-[96vw] shrink-0 text-center text-sm font-bold text-gold short:lg:h-10 short:lg:w-[960px] phone:h-auto">{LOADING_TWEAKS}</p>
-        : IntroSwitch
+      {IntroSwitch
         ? (
           // (The switch is beside the words where there is no room for it above them: at the left then, so that it stays put however wide they are. Above them it starts at the top, for however many lines they take. Next to two switches a small window has no room for words.)
           <div className="flex h-14 w-[960px] max-w-[96vw] shrink-0 items-center gap-x-5 gap-y-1 narrow:flex-col narrow:gap-0 short:lg:h-10 min-[1000px]:not-short:flex-col max-[999px]:has-[#goal]:[&>.intro]:[display:none] phone:h-auto phone:px-2">

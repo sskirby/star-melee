@@ -72,7 +72,7 @@ export type SessionMessage =
   | { type: 'pong'; ts: number }
   /** A player's choice in the picker; `round` is how many matches the sender had begun, so a pick sent before a start is not taken as readiness for the next match, and `mode` and `arena` those its sender saw, so a "ready" that crossed a change of either is not taken either. `menu`: the sender is in the picker, not on the result screen. In a melee also what their team may cost and its ships, and `n`, a count of its sender's picks; in one between two teams these are the team's, and `terms` what they saw of both. */
   | { type: 'pick'; ship: string; ready: boolean; round: number; mode: MatchMode; arena: ArenaChoice; menu: boolean; budget?: number; team?: string[]; n?: number; terms?: string }
-  /** Host: both are ready, start this match, under the config with this hash (the guest waits for it if its tweaks are still loading). */
+  /** Host: both are ready, start this match, under the config with this hash (a guest with another config ignores it). */
   | ({ type: 'start'; config: string } & StartInfo)
   /**
    * Either player: the menu switched between two modes that are for two. `n` is how often the guest has switched it, as

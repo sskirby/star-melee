@@ -12,7 +12,7 @@ import { tweakedReadJson } from '../src/tweaks.ts';
 import { readJson } from './helpers.ts';
 import type { CampaignPlace } from '../src/types.ts';
 
-const loaded = await loadConfig(readJson), { ships, gauntlet: { upgrades } } = loaded, shipped = campaignRules(loaded);
+const loaded = loadConfig(readJson), { ships, gauntlet: { upgrades } } = loaded, shipped = campaignRules(loaded);
 const TALK = 0, TRADE = 1, DUEL = 2;
 const shipById = (id: string) => ships.find((s) => s.id === id);
 
@@ -352,7 +352,7 @@ const MARKET = shipped.places.find((p) => p.id === 'market')!.options.find((o) =
 /** What is said of a captain's place with these options: a line for each problem, from the number of the option on. */
 async function saidOf(options: unknown[], place = {}): Promise<string[]> {
   const places = [...shipped.places.filter((p) => p.id !== 'rival'), { ...kind, options, ...place }], said: string[] = [];
-  await loadConfig(tweakedReadJson(readJson, { 'config/campaign.json': { places } } as never), (problems) => {
+  loadConfig(tweakedReadJson(readJson, { 'config/campaign.json': { places } } as never), (problems) => {
     said.push(...problems.map(({ where, message }) => `${where.replace(/.*options/, '')} ${message}`));
   });
   return said;

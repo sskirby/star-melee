@@ -47,7 +47,6 @@
  "layout.spec.ts › on phones and tablets › the campaign": 4,
  "menu.spec.ts › a new campaign: a click picks how to set off, and what that means stays in view, also in a small window and on a phone": 4,
  "editor.spec.ts › restore default and reset all": 4,
- "online.spec.ts › the host's config editor: saved and closed while it loads, the picker says so; typed in meanwhile, it stays as it was": 4,
  "layout.spec.ts › on phones and tablets › the pages beside the menu": 4,
  "gauntlet.spec.ts › on a computer › switching to the gauntlet and to today's run moves nothing in the menu, and nothing covers its text": 4,
  "telemetry.spec.ts › a config error with error reporting already loaded › leaves what was typed out of the console trail too": 4,

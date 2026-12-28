@@ -11,7 +11,7 @@ import { readJson, shipById } from './helpers.ts';
 import { hexesOf, type Hex } from '../src/hex.ts';
 import type { CampaignGift, CampaignPlace } from '../src/types.ts';
 
-const loaded = await loadConfig(readJson), { ships, game, gauntlet: { upgrades } } = loaded, shipped = campaignRules(loaded);
+const loaded = loadConfig(readJson), { ships, game, gauntlet: { upgrades } } = loaded, shipped = campaignRules(loaded);
 const say = (came: unknown) => outcomeText(came as Outcome, (id) => shipById(ships, id), []);
 const spot = (gives: CampaignGift = {}, guarded = false): CampaignPlace => ({
   id: 'spot', look: 'wrecks', names: ['Spot'], description: '', count: 1, where: [0, 1], alarm: 0,

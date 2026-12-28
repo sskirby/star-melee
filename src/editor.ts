@@ -57,9 +57,6 @@ export class ConfigEditor implements EditsView {
     this.build();
   }
 
-  /** Tweaks are being saved: what the game plays with may be about to change, even if the editor has closed. */
-  get saving(): boolean { return this.edits.saving; }
-
   build(): void {
     const r = this.root;
     r.innerHTML = `
@@ -126,9 +123,8 @@ export class ConfigEditor implements EditsView {
     $(r, '.btn-save').addEventListener('click', () => this.edits.save());
     $(r, '.btn-anyway').addEventListener('click', () => this.edits.save(this.edits.doubts));
     $(r, '.btn-close').addEventListener('click', () => this.close());
-    const say = ({ message }: Error) => this.edits.status(message, true); // (a file they need didn't load)
-    $(r, '.btn-default').addEventListener('click', () => this.edits.restoreDefault().catch(say));
-    $(r, '.btn-copy').addEventListener('click', () => this.copyShip().catch(say));
+    $(r, '.btn-default').addEventListener('click', () => this.edits.restoreDefault());
+    $(r, '.btn-copy').addEventListener('click', () => this.copyShip());
     $(r, '.btn-export').addEventListener('click', () => this.exportFile());
     $(r, '.btn-import').addEventListener('click', () => $(r, '.import-file').click());
     $(r, '.import-file').addEventListener('change', (e) => this.importFile(e.target as HTMLInputElement));
@@ -152,10 +148,10 @@ export class ConfigEditor implements EditsView {
     } else if (!MODIFIERS.includes(e.key)) this.tabbing = false;
   }
 
-  async open(): Promise<void> {
+  open(): void {
     this.root.hidden = false;
     for (const el of this.root.querySelectorAll('.save-name')) el.textContent = this.edits.saveName;
-    await this.edits.open();
+    this.edits.open();
   }
 
   close(): void {
@@ -186,7 +182,7 @@ export class ConfigEditor implements EditsView {
   }
 
   showFile(): void {
-    const { edits } = this, path = edits.shown!, was = $(this.root, '.path'), another = was.textContent !== path;
+    const { edits } = this, path = edits.current!, was = $(this.root, '.path'), another = was.textContent !== path;
     this.text.show(edits.text, { label: `Text of ${path}`, originals: { shipped: edits.defaultText, saved: edits.savedText }, afresh: another });
     if (another) $(this.root, '.file').scrollTop = 0;
     was.textContent = path;
@@ -218,9 +214,9 @@ export class ConfigEditor implements EditsView {
     if (offer) anyway.scrollIntoView({ block: 'nearest' });
   }
 
-  async copyShip(): Promise<void> {
+  copyShip(): void {
     const id = $<HTMLInputElement>(this.root, '.new-id');
-    if (await this.edits.copyShip(id.value.trim())) id.value = '';
+    if (this.edits.copyShip(id.value.trim())) id.value = '';
   }
 
   /** Put one change back to the game's default, as an edit the player can undo (Ctrl/Cmd+Z) or save. */

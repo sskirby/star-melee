@@ -2523,16 +2523,6 @@ test('a campaign can go on again once the rules allow it', async () => {
   p.assertSays('campaign-panel', 'Turn 1. 3 ships');
 });
 
-test('a battle won while a tweak takes a ship away: the campaign is kept, not begun again', async () => {
-  const { p, c } = await campaign(), { game } = p, planet = arkAt(p, c, 'planet'), own = game.config;
-  p.press('Space');
-  lose(p, ...planet.guards[0].map((_, i) => 3 + i));
-  const text = localStorage.getItem(KEPT);
-  game.ownConfig = { ...game.ownConfig, ships: own.ships.filter((s) => s.id !== 'chrome_raider') }; // (it waits for the next match)
-  game.startMatch();
-  assert.deepEqual([game.overlay, localStorage.getItem(KEPT)], ['menu', text]);
-});
-
 test('with storage that takes nothing the campaign lasts until the page closes', async (t) => {
   const { p, c } = await campaign(), { game } = p, own = game.config;
   t.mock.method(localStorage, 'setItem', () => { throw new Error('full'); });

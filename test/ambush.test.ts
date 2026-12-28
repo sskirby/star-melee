@@ -16,7 +16,7 @@ import { byId, calm, run, weightless, seated } from './arena.ts';
 import { openGame } from './bare-game.ts';
 import { readJson } from './helpers.ts';
 
-const loaded = await loadConfig(readJson), { ships } = loaded, campaign = campaignRules(loaded), spec = campaign.ambushes;
+const loaded = loadConfig(readJson), { ships } = loaded, campaign = campaignRules(loaded), spec = campaign.ambushes;
 const A = byId('iron_swarm'), B = byId('chrome_raider'), SIDES = [0, 0, 1, 1];
 
 /** Two ships with nobody else in sight, and three of the others in wait, for whom there are two seats. */

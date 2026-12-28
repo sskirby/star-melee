@@ -29,7 +29,7 @@ test('no ship held back is among the practice ships', () => {
 });
 
 test('every kind of ability of the ships held back can be practised, and so can keys that have to be let go', async () => {
-  const { ships } = await loadRoster(), kinds = (ids: readonly string[]) => new Set(ids.flatMap((id) => {
+  const { ships } = loadRoster(), kinds = (ids: readonly string[]) => new Set(ids.flatMap((id) => {
     const { primary, secondary } = ships.find((s) => s.id === id)!;
     return [primary, secondary].flatMap((a) => (!a ? [] : [a.type, ...('burstOnRelease' in a && a.burstOnRelease ? ['let go'] : [])]));
   }));
@@ -75,7 +75,7 @@ const withBench = (what: (b: Workbench, folder: string) => Promise<void>, fly = 
  * that is only for a program that hangs (`onThreads`), and to see that a fight recorded there can be played again.
  */
 const flyHere = (seconds: number): typeof flyAll => async (entrants, bouts, limits) => {
-  const roster = await loadRoster(), results: Result[] = [];
+  const roster = loadRoster(), results: Result[] = [];
   for (const bout of bouts) results.push(await flyBout(roster, entrants, bout, undefined, limits?.seconds ?? seconds));
   return { results, disqualified: [] };
 };
@@ -312,7 +312,7 @@ test('a moment of a fight shows what the pilot was told then, and what it presse
 test('a fight that is played again goes as it went', async () => {
   const seats = [{ name: 'a', code: await readFile('pilots/examples/hunter.js', 'utf8') }, COMPUTERS[1]];
   const { results: [result] } = await flyAll(seats, [{ seats: [0, 1], ship: 'talon_interceptor', otherShip: 'golden_improbability', seed: 5, arena: 0, record: true }], { threads: 1 });
-  const world = replay(await loadRoster(), { result, seats }, () => {});
+  const world = replay(loadRoster(), { result, seats }, () => {});
   assert.deepEqual([world.time, ...world.ships.map((s) => Math.max(0, s.crew))], [result.seconds, ...result.ends.map((e) => e.crew)]);
 });
 

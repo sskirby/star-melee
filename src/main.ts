@@ -336,25 +336,15 @@ export class Game extends MatchFlow {
       readJson: (path) => this.readJson(path),
       ships: this.ownConfig.ships,
       apply: (files) => this.applyTweaks(files),
-      // The 'online' overlay: hosting or joining, perhaps with a connection on its way.
-      mayReload: () => !this.online && this.state === 'menu' && this.overlay !== 'online',
+      isOpen: () => this.overlay === 'tweaks',
       onClose: () => this.editorClosed(),
-      onFailed: (reason) => this.saveFailed(reason),
-      onSettled: () => { this.online?.maybeStart(); this.render(); },
     };
-  }
-
-  /** The editor could not save or apply its tweaks. If it has closed, the game says so, and the host is not ready: it expected the new rules. */
-  saveFailed(reason: string): void {
-    if (this.overlay === 'tweaks') return;
-    if (this.online?.me === 0) { this.picks[0].ready = false; this.online.sendPick(); }
-    this.toast(`Your tweaks were not applied. ${reason}`, 15000);
   }
 
   /** The config editor. Online only the host has it (in the picker), and saving there applies the tweaks without reloading. */
   openEditor() {
     if (this.online && this.online.me !== 0) return;
-    // Online, no match starts while the host edits, or until what it saved applies (OnlineSession.maybeStart). Its "ready" is off until it's back in the picker.
+    // Online, no match starts while the host edits (OnlineSession.maybeStart). Its "ready" is off until it's back in the picker.
     if (this.online) { this.picks[0].ready = false; this.online.sendPick(); }
     this.setOverlay('tweaks');
     if (this.editor) this.showEditor(this.editor);
@@ -363,7 +353,7 @@ export class Game extends MatchFlow {
 
   private showEditor(editor: ConfigEditor): void {
     editor.edits.live = !!this.online;
-    void editor.open();
+    editor.open();
   }
 
   /** A screen of the UI's says that the editor is loading (LoadingEditor) until it has come. */
@@ -399,27 +389,20 @@ export class Game extends MatchFlow {
   }
 
   /**
-   * Play with newly saved tweaks without reloading (that would drop an online game, or a match started
-   * since they were saved); an online host sends them to the guest and spectators. Returns what happened, for the editor to say.
-   * They take time to load, and the host may have closed the editor or left the game meanwhile: then
-   * a match it plays on its own, or a game it joined as a guest, goes on as it is, and they apply after it.
+   * An online host has saved these tweaks: play with them without reloading, which would drop the connection, and
+   * send them to the guest and spectators. Returns what happened, for the editor to say.
    */
-  async applyTweaks(files: TweakFiles): Promise<string> {
-    const loaded = await loadConfig(tweakedReadJson(this.readJson, files));
+  applyTweaks(files: TweakFiles): string {
+    const loaded = loadConfig(tweakedReadJson(this.readJson, files));
     const n = Object.keys(files).length;
     this.tweaks = { ...this.tweaks, files, tweaked: n, tweaksOff: false, saved: n };
     this.ownConfig = { game: loaded.game, ships: loaded.ships, teams: loaded.teams, gauntlet: loaded.gauntlet, campaign: loaded.campaign, missions: loaded.missions, tweaks: countFightFiles(files) };
-    const hosting = this.online?.me === 0;
-    if (hosting || (!this.online && this.state === 'menu')) {
-      this.useGameConfig(this.ownConfig);
-      if (this.overlay !== 'tweaks') this.startDemo(); // the editor has closed: the menu shows a demo again
-    }
+    this.useGameConfig(this.ownConfig);
     if (this.editor) this.editor.edits.ships = loaded.ships;
+    this.online!.configChanged();
     // Sounds and connection settings are set up once, as the page loads.
     const later = (['sound', 'net'] as const).some((k) => JSON.stringify(loaded[k]) !== JSON.stringify(this.config[k]));
-    if (later && this.overlay !== 'tweaks') this.toast('Your changes to sound or online play take effect when you next load the page.'); // the editor is not there to say it
-    this.online?.configChanged();
-    return (hosting ? `Sent to your ${this.online?.otherIs ?? 'opponent'} and anyone watching.` : 'They apply from the next match.')
+    return `Sent to your ${this.online!.otherIs} and anyone watching.`
       + (later ? ' Changes to sound or online play take effect when you next load the page.' : '');
   }
 

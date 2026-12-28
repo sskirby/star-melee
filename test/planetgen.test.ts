@@ -129,8 +129,8 @@ test('no planet shader squares with pow, which is undefined below 0 and black on
   assert.doesNotMatch(source, /pow\([^;]*, 2\.0\)/);
 });
 
-test('rings come as often as the type says, and change nothing else about a match', async () => {
-  const { game } = await loadConfig(readJson), types = game.variety!.centralBodyTypes!;
+test('rings come as often as the type says, and change nothing else about a match', () => {
+  const { game } = loadConfig(readJson), types = game.variety!.centralBodyTypes!;
   const rolled = (rings: number | undefined) => {
     game.variety!.centralBodyTypes = types.map((t) => ({ ...t, rings }));
     return Array.from({ length: 200 }, (_, seed) => rollTheme(game, seed));

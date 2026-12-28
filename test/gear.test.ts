@@ -16,7 +16,7 @@ import { ricochet, spawnProjectile } from '../src/sim/projectiles.ts';
 import type { Asteroid, Projectile, SimEvent } from '../src/entities.ts';
 import type { Ability, FittedShip, Gear, ShipConfig } from '../src/types.ts';
 
-const { gauntlet } = await loadConfig(readJson);
+const { gauntlet } = loadConfig(readJson);
 /** The ship with these of the shipped upgrades. */
 const fitted = (ship: ShipConfig | string, ...ids: string[]): FittedShip =>
   ids.reduce((s, id) => withUpgrade(s, gauntlet.upgrades.find((u) => u.id === id)!), (typeof ship === 'string' ? byId(ship) : ship) as FittedShip);

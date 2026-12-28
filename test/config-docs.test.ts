@@ -10,9 +10,9 @@ import { loadConfig } from '../src/config.ts';
 import { ability, readJson } from './helpers.ts';
 import type { Ability, Json } from '../src/types.ts';
 
-const { ships } = await loadConfig(readJson);
-const index = await readJson('config/ships/index.json');
-const raw: Record<string, Json> = Object.fromEntries(await Promise.all(index.ships.map(async (id: string) => [id, await readJson(`config/ships/${id}.json`)])));
+const { ships } = loadConfig(readJson);
+const index = readJson('config/ships/index.json');
+const raw: Record<string, Json> = Object.fromEntries(index.ships.map((id: string) => [id, readJson(`config/ships/${id}.json`)]));
 
 test('every field the ships use is described', () => {
   const missing: string[] = [];
@@ -142,9 +142,9 @@ function fieldPaths(value: Json, stop: (path: string) => boolean, prefix = ''): 
   return [...new Set(out)];
 }
 
-test('every field of every config file is described, and every description names a real field', async () => {
+test('every field of every config file is described, and every description names a real field', () => {
   for (const [file, docs] of Object.entries(FILE_DOCS)) {
-    const value = await readJson(file);
+    const value = readJson(file);
     const described = Object.keys(docs.fields);
     // A description ending in '*' covers any key there, and the sound recipes are described as a whole.
     const free = described.filter((p) => p.endsWith('.*')).map((p) => p.slice(0, -2));

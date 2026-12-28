@@ -25,7 +25,7 @@ import { byId, calm, config } from './arena.ts';
 import { readJson, wellEquipped } from './helpers.ts';
 import { rampUp } from '../src/curves.ts';
 
-const loaded = await loadConfig(readJson), { ships } = loaded, campaign = campaignRules(loaded), spec = campaign.wards, A = byId('starwing_brawler');
+const loaded = loadConfig(readJson), { ships } = loaded, campaign = campaignRules(loaded), spec = campaign.wards, A = byId('starwing_brawler');
 
 /** Ships of one side with a ship to protect, and no other rocks than those sent at it. */
 function battle({ fleet = [A], change = {}, seed = 4, seconds = 60, ...more }: WorldOptions & { fleet?: typeof ships; change?: object; seconds?: number } = {}): World {

@@ -28,7 +28,7 @@ test('the fire keys do nothing in the picker, in any mode, but for keeping a shi
 
 /** The game with these keys for player 1, in place of the usual ones. */
 const withKeys = async (keys: object) => {
-  const { players: [one, two] } = await readJson('config/controls.json');
+  const { players: [one, two] } = readJson('config/controls.json');
   return openGame({ tweaks: { 'config/controls.json': { players: [{ ...one, ...keys }, two] } } });
 };
 
@@ -311,7 +311,7 @@ test('in a melee a primary ability on T keeps a ship, and switches no mode', asy
 });
 
 test('a player without a key for down goes round from the budget to the last ship', async () => {
-  const { players: [{ down: _, ...one }, two] } = await readJson('config/controls.json');
+  const { players: [{ down: _, ...one }, two] } = readJson('config/controls.json');
   const p = await openGame({ tweaks: { 'config/controls.json': { players: [one, two] } } }), { game } = p;
   game.setMode('melee');
   const [pick] = game.picks;

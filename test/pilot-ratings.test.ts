@@ -113,7 +113,7 @@ test('fights that go the same way in the same arena make a rating less sure than
 });
 
 test('the same fight between guests goes the same way each time', async () => {
-  const roster = await loadRoster(), random: Entrant = { name: 'random', code: 'function think() { log(Math.random()); log(1); return { turn: Math.random() - 0.5, thrust: Math.random() < 0.3, primary: true }; }' };
+  const roster = loadRoster(), random: Entrant = { name: 'random', code: 'function think() { log(Math.random()); log(1); return { turn: Math.random() - 0.5, thrust: Math.random() < 0.3, primary: true }; }' };
   const [bout] = schedule(2, ['iron_swarm'], 1, 3);
   const [one, two] = [await flyBout(roster, [hunter, random], bout), await flyBout(roster, [hunter, random], bout)];
   assert.deepEqual(one, two);
@@ -121,7 +121,7 @@ test('the same fight between guests goes the same way each time', async () => {
 });
 
 test('a fight that nobody has won in time is a draw', async () => {
-  const roster = await loadRoster(), { game } = roster, nothing = { ...game, asteroids: { ...game.asteroids, count: [0, 0] as [number, number] }, powerUps: { ...game.powerUps, enabled: false }, centralBody: { ...game.centralBody, solarFlares: undefined, ionJets: undefined } };
+  const roster = loadRoster(), { game } = roster, nothing = { ...game, asteroids: { ...game.asteroids, count: [0, 0] as [number, number] }, powerUps: { ...game.powerUps, enabled: false }, centralBody: { ...game.centralBody, solarFlares: undefined, ionJets: undefined } };
   const { points, seconds } = await flyBout({ ...roster, game: nothing }, [idle, idle], { seats: [0, 1], ship: 'iron_swarm', seed: 1, arena: 0 });
   assert.equal(points, 0.5);
   assert.ok(Math.abs(seconds - MAX_SECONDS) < 0.1, String(seconds));

@@ -8,7 +8,7 @@ import { makeRng } from '../src/util.ts';
 import { cpuTime, readJson, shipById } from './helpers.ts';
 import type { Slot } from '../src/types.ts';
 
-const { game, ships, teams: rules } = await loadConfig(readJson);
+const { game, ships, teams: rules } = loadConfig(readJson);
 const byId = (id: string) => shipById(ships, id);
 const quiet = { ...game, asteroids: { ...game.asteroids, count: [0, 0] as [number, number] } };
 
