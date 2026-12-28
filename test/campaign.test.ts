@@ -1139,6 +1139,13 @@ test('an ark that was last seen where only it can get to does not end the hunt',
   assert.ok(been.size > 3 && patrolled.size > 3, `${[...been].join(' ')}, ${[...patrolled].join(' ')}`);
 });
 
+test('the flagship stops beside a place where the ark was, and not on it', () => {
+  const mine = { row: 4, col: 6 }, c = galaxy([{ kind: 'mine', ...mine }], { ark: { row: 8, col: 0 }, alarm: FULL, flagship: { row: 4, col: 7 }, trail: mine, hunt: { goal: mine } });
+  assert.equal(wayOf(c, c.hunter!).length, 1);
+  c.endTurn();
+  assert.deepEqual(spot(c.state.flagship), [4, 7]);
+});
+
 test('the flagship looks elsewhere once it stands beside the place where the ark was', () => {
   const mine = { row: 4, col: 6 }, c = galaxy([{ kind: 'mine', ...mine }], { ark: { row: 8, col: 0 }, alarm: FULL, flagship: { row: 4, col: 7 }, trail: mine, hunt: { goal: mine } });
   c.endTurn();
