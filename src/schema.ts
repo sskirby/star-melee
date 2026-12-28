@@ -12,6 +12,7 @@ import campaign from '../schemas/campaign.json' with { type: 'json' };
 import controls from '../schemas/controls.json' with { type: 'json' };
 import game from '../schemas/game.json' with { type: 'json' };
 import gauntlet from '../schemas/gauntlet.json' with { type: 'json' };
+import missions from '../schemas/missions.json' with { type: 'json' };
 import net from '../schemas/net.json' with { type: 'json' };
 import ship from '../schemas/ship.json' with { type: 'json' };
 import shipList from '../schemas/ship-list.json' with { type: 'json' };
@@ -44,14 +45,14 @@ export interface Schema {
   pattern?: string;
 }
 
-const SCHEMAS = { campaign, controls, game, gauntlet, net, ship, shipList, sound, teams } as unknown as Record<ConfigFileKind, Schema>;
-export type ConfigFileKind = 'campaign' | 'controls' | 'game' | 'gauntlet' | 'net' | 'ship' | 'shipList' | 'sound' | 'teams';
+const SCHEMAS = { campaign, controls, game, gauntlet, missions, net, ship, shipList, sound, teams } as unknown as Record<ConfigFileKind, Schema>;
+export type ConfigFileKind = 'campaign' | 'controls' | 'game' | 'gauntlet' | 'missions' | 'net' | 'ship' | 'shipList' | 'sound' | 'teams';
 
 /** Which kind of config file is at this path, if any. */
 export function kindOf(path: string): ConfigFileKind | undefined {
   const [, folder, name] = /^config\/(ships\/)?([\w-]+)\.json$/.exec(path) ?? [];
   if (folder) return name === 'index' ? 'shipList' : 'ship';
-  return (['campaign', 'controls', 'game', 'gauntlet', 'net', 'sound', 'teams'] as const).find((kind) => kind === name);
+  return (['campaign', 'controls', 'game', 'gauntlet', 'missions', 'net', 'sound', 'teams'] as const).find((kind) => kind === name);
 }
 
 /** What a string of each of these types should look like, for the error message. */

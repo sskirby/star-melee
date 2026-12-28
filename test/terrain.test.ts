@@ -1,7 +1,7 @@
 // What lies between the places of the campaign's map (src/terrain.ts), what it does to the ark and to the Dominion's ships, and probes.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { Campaign, parseCampaign, type CampaignState, type Outcome, type Place } from '../src/campaign.ts';
+import { Campaign, campaignRules, type CampaignRules, parseCampaign, type CampaignState, type Outcome, type Place } from '../src/campaign.ts';
 import { actionsAt, hexInfo, outcomeText, whyNot } from '../src/campaign-words.ts';
 import { loadConfig } from '../src/config.ts';
 import { hexDistance, hexesOf, hexToward, sameHex, WAY_COUNT, wayTo, type Hex } from '../src/hex.ts';
@@ -11,15 +11,15 @@ import { lend, questsOf } from '../src/quests.ts';
 import { World } from '../src/sim.ts';
 import { worldOf } from './campaign-player.ts';
 import { readJson, shipById } from './helpers.ts';
-import type { CampaignConfig, CampaignPlace } from '../src/types.ts';
+import type { CampaignPlace } from '../src/types.ts';
 
-const { game, ships, campaign: shipped } = await loadConfig(readJson);
+const loaded = await loadConfig(readJson), { game, ships } = loaded, shipped = campaignRules(loaded);
 const at = (row: number, col: number): Hex => ({ row, col });
 const patrolKind = shipped.places.find((p) => p.id === 'patrol')!, gates = shipped.places.filter((p) => p.gate);
 const spot: CampaignPlace = { id: 'spot', look: 'wrecks', names: ['Spot'], description: '', count: 0, where: [0, 1], options: [{ name: 'Search', gives: { metal: 7 } }], alarm: 0 };
 
 /** A campaign on an empty map, with the ark in the middle of it, this terrain and these places. */
-function on(terrain: Terrain[], places: Partial<Place>[] = [], over: Partial<CampaignConfig> = {}): Campaign {
+function on(terrain: Terrain[], places: Partial<Place>[] = [], over: Partial<CampaignRules> = {}): Campaign {
   const rules = { ...shipped, dominion: ['iron_swarm'], terrain: shipped.terrain.map((t) => ({ ...t, count: 0 })), places: [spot, patrolKind, ...gates].map((p) => ({ ...p, count: 0 })), ...over };
   const c = Campaign.start(rules, ships, 1);
   Object.assign(c.state, { ark: at(4, 4), from: at(4, 4), flagship: at(0, 12), terrain, seen: hexesOf(rules.map).flatMap((h, i) => (hexDistance(h, at(4, 4)) <= shipped.ark.sight ? [i] : [])), places: places.map((p) => ({ kind: 'spot', name: 'Spot', guards: [[]], held: false, ...at(0, 0), ...p })) });

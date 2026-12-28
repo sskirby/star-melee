@@ -15,6 +15,7 @@ const FILES = {
   'controls.json': 'ControlsConfig',
   'game.json': 'GameConfig',
   'gauntlet.json': 'GauntletConfig',
+  'missions.json': 'MissionsConfig',
   'net.json': 'NetConfig',
   'ship.json': 'ShipConfig',
   'ship-list.json': 'ShipList',

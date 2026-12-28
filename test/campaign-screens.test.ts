@@ -61,8 +61,8 @@ function holdEnter(p: BareGame): void {
   p.up('Enter');
 }
 /** Go on with other rules and ships, as after a tweak on the menu. */
-function play(p: BareGame, { game, ships, teams, gauntlet, campaign: rules }: Config): void {
-  p.game.ownConfig = { game, ships, teams, gauntlet, campaign: rules };
+function play(p: BareGame, { game, ships, teams, gauntlet, campaign: rules, missions }: Config): void {
+  p.game.ownConfig = { game, ships, teams, gauntlet, campaign: rules, missions };
   p.game.useGameConfig(p.game.ownConfig);
 }
 /** Destroy these ships of the battle, and play on to its result. */

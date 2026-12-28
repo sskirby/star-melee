@@ -116,25 +116,6 @@
     "aimSeconds": 1, "restSeconds": 4, "range": 900, "damage": 4, "width": 14, "color": "#ff6a3c"
   },
   "mines": { "radius": 16, "hp": 1, "height": 330, "width": 160, "orbitSpeed": 6, "trigger": 70, "fuseSeconds": 0.5, "blast": 110, "damage": 3, "color": "#ff9b3d" },
-  "convoys": { "radius": 30, "hp": 20, "speed": 110, "first": 2, "every": 7, "aside": 400, "color": "#ffb84d" },
-  "tugs": { "radius": 46, "mass": 40, "height": 1000, "reach": 40, "line": 110, "snaps": 450, "turnMultiplier": 0.6, "gate": 110, "fallsFrom": 480, "drag": 0.02, "color": "#9fd0e8" },
-  "goals": { "tug": { "wrecks": 2 }, "convoy": { "transports": 5, "stop": 3, "hp": { "one": 8, "more": 8 } } },
-  "wards": {
-    "ship": "bastion_carrier",
-    "radius": 46,
-    "hp": 260,
-    "height": 850,
-    "damagePerRadius": 1,
-    "rocks": {
-      "first": 1,
-      "every": [5, 2],
-      "away": 1500,
-      "speed": [170, 250],
-      "radius": [20, 34],
-      "boulders": { "share": 0.25, "radius": [42, 56] }
-    },
-    "color": "#7fe0c8"
-  },
   "ambushes": { "after": 5, "warning": 3, "away": 900 },
   "help": {
     "crate": { "name": "Repair crate", "crewShare": 0.5, "seconds": 20, "color": "#5fd68a" },
@@ -350,64 +331,6 @@
     "multiply": { "crew": 2.8, "energy": 2.5, "regen": 2.5, "thrust": 1.3, "turnRate": 1.5 },
     "escorts": { "chance": 1, "ships": [3, 3], "score": [14, 27], "skill": "normal", "hazards": "normal" }
   },
-  "missions": [
-    {
-      "id": "flagship", "kind": "flagship", "name": "The flagship", "foe": "Escort", "score": [14, 22],
-      "text": "Take the Dominion flagship apart, part by part.",
-      "levels": [
-        { "skill": "easy", "ships": { "one": 0, "more": 1 }, "atOnce": { "one": 0, "more": 0.9 }, "crew": { "one": 0.15, "more": 0.45 } },
-        { "skill": "normal", "ships": { "one": 0, "more": 1 }, "atOnce": { "one": 0, "more": 0.9 }, "crew": { "one": 0.17, "more": 0.5 } },
-        { "skill": "hard", "ships": { "one": 0, "more": 1.3 }, "atOnce": { "one": 0, "more": 0.9 }, "crew": { "one": 0.25, "more": 0.5 } }
-      ]
-    },
-    {
-      "id": "kraken", "kind": "monster", "name": "The Kraken", "foe": "Raider", "score": [14, 20],
-      "text": "One monster with far more crew than any ship.",
-      "monster": { "ship": "hive_kraken", "size": 1.7 },
-      "levels": [
-        { "skill": "easy", "ships": { "one": 0, "more": 0 }, "atOnce": { "one": 0, "more": 0 }, "crew": { "one": 1.7, "more": 2.3 } },
-        { "skill": "normal", "ships": { "one": 0, "more": 0 }, "atOnce": { "one": 0, "more": 0 }, "crew": { "one": 2.2, "more": 3.8 } },
-        { "skill": "hard", "ships": { "one": 0, "more": 0 }, "atOnce": { "one": 0, "more": 0 }, "crew": { "one": 2.7, "more": 4.6 } }
-      ]
-    },
-    {
-      "id": "jump-ship", "kind": "protect", "name": "Protect the jump ship", "foe": "Raider", "score": [14, 20],
-      "text": "Keep the rocks off it for 60 seconds.",
-      "seconds": 60,
-      "first": 10,
-      "every": 15,
-      "levels": [
-        { "skill": "easy", "ships": { "one": 0, "more": 0 }, "atOnce": { "one": 0, "more": 0 }, "rocks": { "one": 0.6, "more": 0.25 } },
-        { "skill": "normal", "ships": { "one": 0, "more": 0 }, "atOnce": { "one": 0, "more": 0 }, "rocks": { "one": 0.75, "more": 0.3 } },
-        { "skill": "hard", "ships": { "one": 1, "more": 1 }, "atOnce": { "one": 1, "more": 0.5 }, "rocks": { "one": 0.9, "more": 0.35 } }
-      ]
-    },
-    {
-      "id": "hold-out", "kind": "holdOut", "name": "Hold out", "foe": "Raider", "score": [14, 22],
-      "text": "Last 60 seconds while enemies keep coming.",
-      "seconds": 60,
-      "first": 0,
-      "every": 8,
-      "levels": [
-        { "skill": "easy", "ships": { "one": 10, "more": 5 }, "atOnce": { "one": 2, "more": 0.7 } },
-        { "skill": "normal", "ships": { "one": 10, "more": 5 }, "atOnce": { "one": 2, "more": 1 } },
-        { "skill": "hard", "ships": { "one": 10, "more": 5 }, "atOnce": { "one": 2, "more": 1 } }
-      ]
-    },
-    {
-      "id": "storm", "kind": "storm", "name": "Ride out the storm", "foe": "Raider", "score": [18, 26],
-      "text": "A meteor shower that gets worse and worse.",
-      "seconds": 60,
-      "first": 6,
-      "every": 6,
-      "storm": { "seconds": 45, "asteroids": 8, "speed": 2.2, "boulders": { "share": 0.1, "radius": [50, 75] } },
-      "levels": [
-        { "skill": "easy", "ships": { "one": 2, "more": 1 }, "atOnce": { "one": 1, "more": 0.5 }, "rocks": { "one": 0.8, "more": 0 } },
-        { "skill": "normal", "ships": { "one": 4, "more": 3 }, "atOnce": { "one": 2, "more": 1 }, "rocks": { "one": 1, "more": 0.2 } },
-        { "skill": "hard", "ships": { "one": 8, "more": 5 }, "atOnce": { "one": 2, "more": 1 }, "rocks": { "one": 1.2, "more": 0.2 } }
-      ]
-    }
-  ],
   "places": [
     {
       "id": "gate", "look": "gate", "names": ["Near Gate"], "count": 1, "where": [0.2, 0.45],

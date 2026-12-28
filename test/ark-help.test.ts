@@ -6,7 +6,7 @@ import { teamSeats, type Seat } from '../src/seats.ts';
 import { AIPilot } from '../src/ai.ts';
 import { degrees, toRadians } from '../src/angles.ts';
 import { canHelp, crewCallsFor, HELP_KINDS, nextInReserve, sendHelp, type HelpKind } from '../src/ark-help.ts';
-import { Campaign, crewLeft, flewIn } from '../src/campaign.ts';
+import { Campaign, campaignRules, crewLeft, flewIn } from '../src/campaign.ts';
 import { hashWorld } from '../src/netstate.ts';
 import { Recording, Replay } from '../src/replay.ts';
 import { World } from '../src/sim.ts';
@@ -19,7 +19,7 @@ import { openGame, type BareGame } from './bare-game.ts';
 import { ability, readJson, wellEquipped } from './helpers.ts';
 import type { ControlsConfig, PlayerKeys } from '../src/types.ts';
 
-const { campaign, ships } = await loadConfig(readJson), { help } = campaign;
+const loaded = await loadConfig(readJson), { ships } = loaded, campaign = campaignRules(loaded), { help } = campaign;
 const A = byId('iron_swarm'), B = byId('chrome_raider'), C = byId('talon_interceptor');
 
 /** Ships of the ark against two of the Dominion, three seats at most on its side: a fourth ship is in reserve. */

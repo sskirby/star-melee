@@ -97,15 +97,21 @@ export function tweakedReadJson(readJson: ReadJson, files: TweakFiles | null | u
   };
 }
 
-/** How many of these files are about the fight itself (its rules, ships, teams or gauntlet), not only one player's controls, sound or connection, or the campaign, of which other fights only have the countdown, and the gauntlet the grafts. */
+/** How many of these files are about the fight itself (its rules, ships, teams or gauntlet), not only one player's controls, sound or connection, or the campaign, of which other fights only have the countdown, and the gauntlet the grafts, or the missions (tweaksMissions, tweaksCampaign). */
 export const countFightFiles = (files: TweakFiles = {}): number =>
   Object.entries(files).filter(([path, patch]) => /^config\/(game\.json|teams\.json|gauntlet\.json|ships\/.*)$/.test(path)
     || (path === 'config/campaign.json' && isObj(patch) && isObj(patch.blueprints) && 'grafts' in patch.blueprints)).length;
 
 /** Do these change what a mission of the melee, or a goal of two teams, goes by (missionRules, goalRules)? No other fight outside the campaign does. */
 export function tweaksMissions(files: TweakFiles = {}): boolean {
-  const patch = files['config/campaign.json'];
-  return isObj(patch) && ['missions', 'flagship', 'wards', 'goals', 'tugs', 'convoys'].some((field) => field in patch);
+  const campaign = files['config/campaign.json'];
+  return 'config/missions.json' in files || (isObj(campaign) && 'flagship' in campaign);
+}
+
+/** Do these change what a campaign goes by (campaignRules)? The missions and goals of the melee are none of its business. */
+export function tweaksCampaign(files: TweakFiles = {}): boolean {
+  const missions = files['config/missions.json'];
+  return !!files['config/campaign.json'] || (isObj(missions) && ['convoys', 'tugs', 'wards'].some((field) => field in missions));
 }
 
 export const MAX_TWEAKS_BYTES = 512 * 1024;

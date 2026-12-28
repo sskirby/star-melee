@@ -2,20 +2,20 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { openGame, type BareGame } from './bare-game.ts';
-import { Campaign, type Outcome, parseCampaign } from '../src/campaign.ts';
+import { Campaign, campaignRules, type CampaignRules, type Outcome, parseCampaign } from '../src/campaign.ts';
 import { actionsAt, factOf, goodsText, hexInfo, outcomeText } from '../src/campaign-words.ts';
 import { loadConfig } from '../src/config.ts';
 import { tweakedReadJson } from '../src/tweaks.ts';
 import { sized } from '../src/factions.ts';
 import { readJson, unsigned } from './helpers.ts';
-import type { CampaignConfig, CampaignPlace } from '../src/types.ts';
+import type { CampaignPlace } from '../src/types.ts';
 
-const { ships, campaign: shipped, gauntlet: { upgrades } } = await loadConfig(readJson);
+const loaded = await loadConfig(readJson), { ships, gauntlet: { upgrades } } = loaded, shipped = campaignRules(loaded);
 const shipById = (id: string) => ships.find((s) => s.id === id);
 const { rare } = shipped.blueprints;
 
 /** The ark beside a vault, or there. */
-function campaign(there: boolean, change: (rules: CampaignConfig, kind: CampaignPlace) => void = () => {}, from = ships): Campaign {
+function campaign(there: boolean, change: (rules: CampaignRules, kind: CampaignPlace) => void = () => {}, from = ships): Campaign {
   const rules = { ...structuredClone(shipped), terrain: [] }, kind = rules.places.find((p) => p.id === 'vault')!;
   rules.places = [{ ...kind, rare: false }];
   change(rules, rules.places[0]);
