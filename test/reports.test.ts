@@ -161,7 +161,7 @@ test('how a mission ended is counted once for everyone who plays online', async 
   assert.deepEqual(counted.filter((x) => x.startsWith('mission/')), ['mission/monster/normal/won']);
 });
 
-for (const [what, tweak, tweaked] of [['convoys', { convoys: { speed: 90 } }, 'yes'], ['goals for two teams', { goals: { tug: { wrecks: 1 } } }, 'no']] as const) {
+for (const [what, tweak, tweaked] of [['convoys', { convoys: { speed: 90 } }, 'yes'], ['wrecks to tow', { tugs: { mass: 20 } }, 'yes'], ['ships to protect', { wards: { hp: 300 } }, 'yes'], ['goals for two teams', { goals: { tug: { wrecks: 1 } } }, 'no']] as const) {
   test(`a campaign under tweaked ${what} is reported as ${tweaked === 'yes' ? 'tweaked' : 'not tweaked'}`, async () => {
     const { game } = await openGame({ tweaks: { 'config/missions.json': tweak } });
     game.setMode('campaign');
