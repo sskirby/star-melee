@@ -24,7 +24,7 @@ export class Rewatch {
 
   constructor(g: Game) { this.g = g; }
 
-  /** There is another fight. */
+  /** Nothing of the last fight is watched again any more. */
   forget(): void { this.replay = this.reel = this.highlights = null; }
 
   /** The result screen can show the fight again. */
@@ -116,7 +116,7 @@ export class Rewatch {
     const { reel } = this, result = this.g.resultWorld;
     this.replay = this.g.resultWorld = this.reel = null;
     this.g.showHands(Infinity);
-    if (reel) this.g.pointOut(); // (the camera has followed others)
+    if (reel) this.g.showOwn(); // (the camera has followed others)
     if (result) this.g.switchWorld(result);
     if (reel) reel.then();
     else this.g.setOverlay('over');

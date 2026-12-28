@@ -100,6 +100,12 @@ test('only skipping them the first time counts as skipped', async () => {
   assert.deepEqual(counted, ['highlights/skipped', 'highlights/again']);
 });
 
+test('highlights that play by themselves are counted', async () => {
+  clearReports();
+  await over();
+  assert.ok(counted.includes('highlights'), counted.join());
+});
+
 test('a screen reader does not hear the running score again after them', async () => {
   const p = await skipped();
   p.assertSays('announcer', 'Score:');
@@ -128,6 +134,13 @@ for (const key of ['Enter', 'Escape']) {
     p.press(key);
     assert.ok(p.shows('over'));
     assert.equal(p.game.state, 'over');
+  });
+
+  test(`${key} counts as skipping them`, async () => {
+    const p = await watching();
+    clearReports();
+    p.press(key);
+    assert.deepEqual(counted, ['highlights/skipped']);
   });
 }
 
@@ -187,8 +200,9 @@ test('the replay can be watched after them', async () => {
 const CRASH = { what: 'centralBody', speed: 9999 } as const;
 
 /** A melee with three computers in which these seats' ships crash one after another, `apart` frames apart, and which computer 1 has then won. (By hand, so not in the replay.) */
-async function crashes(seats: number[], apart: number) {
+async function crashes(seats: number[], apart: number, set: (p: BareGame) => void = () => {}) {
   const p = await openGame({ highlights: true }), { game } = p;
+  set(p);
   game.setMode('melee');
   game.startMatch({ seed: 4 });
   const w = game.world!;
@@ -275,6 +289,25 @@ test('the picture stays as it is while the replay goes on to the next highlight'
   Object.defineProperty(game.rewatch.replay!, 'ready', { value: false });
   p.tick(5);
   assert.deepEqual([game.renderer.view.x, game.renderer.view.y], [x, y]);
+});
+
+test('the next highlight is of the fight as it was, however long the replay takes to get there', async () => {
+  const p = await twoHighlights(), { game } = p, replay = game.rewatch.replay!;
+  p.tickUntil(() => game.world === replay.world, 600);
+  replay.seek(0.9);
+  Object.defineProperty(replay, 'ready', { value: false });
+  replay.catchUp = () => {}; // as on a slow machine
+  const { time } = replay.world;
+  p.tick(5);
+  assert.equal(replay.world.time, time);
+});
+
+test('the result follows the last highlight, and not the rest of the fight', async () => {
+  // Of an early crash and of what ended the melee, only the first is shown.
+  const p = await crashes([1], 400, ({ game }) => { game.config.game.highlights.most = 1; }), { game } = p, { end } = game.rewatch.highlight!, replay = game.rewatch.replay!;
+  assert.ok(end < game.recording!.steps - 60, `${end} of ${game.recording!.steps}`);
+  p.tickUntil(() => p.shows('over'), 900);
+  assert.ok(replay.at <= end + 2, `${replay.at} of ${end}`);
 });
 
 /** Two crashes that are close together, and so in one highlight. */

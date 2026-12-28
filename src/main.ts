@@ -425,7 +425,7 @@ export class Game extends MatchFlow {
   pointOut(): void { this.showOwn(); }
 
   /** Which ships are those of whoever plays here, for the camera, the rings and the sounds: also one that they are about to take over. */
-  private showOwn(): void {
+  showOwn(): void {
     const { renderer } = this, here = this.playersHere(), next = this.campaign.takeOvers.flatMap((t) => (t.until === null ? [t.seat] : [])), own = renderer.ownSeats = this.sound.ownSeats = new Set([...here, ...next]);
     renderer.followed = this.rewatch.seat ?? (here.length === 1 ? next[0] ?? here[0] : null);
     renderer.people = new Set([...this.people().filter((i) => i !== this.online?.wingman), ...next]); // (for good: a replay may come once the session with a wingman is over)
