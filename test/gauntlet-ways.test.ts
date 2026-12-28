@@ -251,7 +251,7 @@ test('a mission that two failed says so', async () => {
 
 test('after a mission that two failed the screen says whose ship was towed home', async () => {
   const p = await onTheWay(['mission'], { two: true });
-  p.game.coop.fightOver({ crew: [5, 0], energy: [1, 1], failed: true });
+  p.game.coop.fightOver({ crew: [5, 0], failed: true });
   p.assertSays('gauntlet-between', 'Player 2 was lost in this fight and has been towed home.');
 });
 

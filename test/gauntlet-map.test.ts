@@ -11,7 +11,7 @@ import { CoopRun } from '../src/coop.ts';
 import { stopWorld } from '../src/gauntlet-fights.ts';
 import { drawMap, reachable, type GauntletMap } from '../src/gauntlet-map.ts';
 import { GauntletRun, type RunConfig } from '../src/gauntlet.ts';
-import { TeamMatch } from '../src/teams.ts';
+import { resultOf } from '../src/teams.ts';
 import type { GauntletConfig, GauntletMission, StopKind } from '../src/types.ts';
 
 const config = await loadConfig(readJson), { gauntlet } = config;
@@ -258,14 +258,14 @@ test('a ship that the wreck\'s fall has sent off keeps its crew, and the mission
   const world = worldAt('mission', { id: 'tug' }), [me] = world.ships, { crew } = me;
   Object.assign(me, { alive: false, left: true });
   world.winner = 1;
-  assert.deepEqual([TeamMatch.resultOf(world).crew[0], TeamMatch.resultOf(world).failed], [crew, true]);
+  assert.deepEqual([resultOf(world).crew[0], resultOf(world).failed], [crew, true]);
 });
 
 test('a lost ship is no failed mission', () => {
   const world = worldAt('mission', { id: 'tug' });
   world.ships[0].alive = false;
   world.winner = 1;
-  assert.deepEqual([TeamMatch.resultOf(world).crew[0], TeamMatch.resultOf(world).failed], [0, undefined]);
+  assert.deepEqual([resultOf(world).crew[0], resultOf(world).failed], [0, undefined]);
 });
 
 test('the gauntlet\'s hold out ends at a gate to reach', () => {

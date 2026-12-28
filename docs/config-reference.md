@@ -27,7 +27,7 @@ One ship: how it flies, fights and looks. Any field it leaves out takes its defa
 | `inspiration` | The universe and ship that inspired it (shown on the stat card). |
 | `role` | A few words on how it fights (shown on the stat card). |
 | `description` | A sentence or two for the stat card. |
-| `score` | Balance score: team battles fill a budget with these, so a stronger ship should cost more. |
+| `score` | Balance score: the teams of a melee fill a budget with these, so a stronger ship should cost more. |
 | `crew` | Crew the ship starts with: its hit points. At 0 it explodes. |
 | `crewMax` | Most crew it can hold (crew stealing and docking drones refill up to this). Defaults to crew. |
 | `energy` | The battery: { max, regenPerSecond }. Abilities spend energy; it is the only thing limiting them. |
@@ -514,7 +514,7 @@ The rules of the fight and how the arena looks. Units: distance in arena units, 
 | `customHazards.flareMultipliers.rare` | For Rare. |
 | `customHazards.flareMultipliers.often` | For Often. |
 | `customHazards.powerUpMultiplier` | How many times as soon the next power-up comes, for Many. |
-| `arenaRules` | The special rules in the Arena panel of the menu, for duels, team battles and melees. The one that is picked goes for every ship. "Surprise me" draws one of them for each fight. |
+| `arenaRules` | The special rules in the Arena panel of the menu, for duels and melees. The one that is picked goes for every ship. "Surprise me" draws one of them for each fight. |
 | `arenaRules[].id` | What saved choices and online games call it. "surprise" is taken. |
 | `arenaRules[].name` | What it is called. |
 | `arenaRules[].text` | What it does, in a few words. |
@@ -652,15 +652,15 @@ The keyboard keys a player has until they pick others on the Settings page's Key
 | Field | What it does |
 |---|---|
 | `players` | Each player's keys, Player 1 first. Online, either set flies your ship. |
-| `players[].thrust` | Fire the engine. In the menu: pick the previous ship (in a team battle, go up to the ship before, and from the first to your budget). |
-| `players[].down` | Only used in the menu: pick the next ship (in a team battle, go down to the next ship). Optional: right also picks the next ship. |
-| `players[].left` | Turn left (counter-clockwise). In the menu: pick the previous ship (in a team battle, draw a new team, or lower your budget when you are on it). |
-| `players[].right` | Turn right (clockwise). In the menu: pick the next ship (in a team battle, draw a new team, or raise your budget when you are on it). |
-| `players[].primary` | Use the ship's first ability. In the menu, in a team battle: keep a ship when a new team is drawn, or let go of it (not with Enter, which starts the match). |
+| `players[].thrust` | Fire the engine. In the menu: pick the previous ship (in a melee, go up to the ship before, and from the first to your budget). |
+| `players[].down` | Only used in the menu: pick the next ship (in a melee, go down to the next ship). Optional: right also picks the next ship. |
+| `players[].left` | Turn left (counter-clockwise). In the menu: pick the previous ship (in a melee, draw a new team, or lower your budget when you are on it). |
+| `players[].right` | Turn right (clockwise). In the menu: pick the next ship (in a melee, draw a new team, or raise your budget when you are on it). |
+| `players[].primary` | Use the ship's first ability. In the menu, in a melee: keep a ship when a new team is drawn, or let go of it (not with Enter, which starts the match). |
 | `players[].secondary` | Use the ship's second (special) ability. In the menu: switch the player between human and computer, or in the gauntlet between today's run and picking a ship. |
-| `pause` | Pause and resume the match (online, for both players); after a match, back to the menu. Between duels of a team battle, a tap pauses the countdown (not online) and holding it for a second quits the battle (online: leaves the game). Also closes the config editor and the online dialog. Key codes are KeyboardEvent.code values, like "KeyW", "ArrowUp" or "Period" (https://developer.mozilla.org/docs/Web/API/UI_Events/Keyboard_event_code_values). |
+| `pause` | Pause and resume the match (online, for both players); after a match, back to the menu. Between two fights of a gauntlet or a campaign, holding it for a second leaves (online: the game). Also closes the config editor and the online dialog. Key codes are KeyboardEvent.code values, like "KeyW", "ArrowUp" or "Period" (https://developer.mozilla.org/docs/Web/API/UI_Events/Keyboard_event_code_values). |
 | `mute` | Turn sound off and on. Key codes are KeyboardEvent.code values, like "KeyW", "ArrowUp" or "Period" (https://developer.mozilla.org/docs/Web/API/UI_Events/Keyboard_event_code_values). |
-| `mode` | In the menu: switch between a single duel and a team battle. Key codes are KeyboardEvent.code values, like "KeyW", "ArrowUp" or "Period" (https://developer.mozilla.org/docs/Web/API/UI_Events/Keyboard_event_code_values). |
+| `mode` | In the menu: go on to the next way to play. Key codes are KeyboardEvent.code values, like "KeyW", "ArrowUp" or "Period" (https://developer.mozilla.org/docs/Web/API/UI_Events/Keyboard_event_code_values). |
 | `replay` | On the result screen: watch the end of the fight again. Key codes are KeyboardEvent.code values, like "KeyW", "ArrowUp" or "Period" (https://developer.mozilla.org/docs/Web/API/UI_Events/Keyboard_event_code_values). |
 | `ark` | In a battle of the campaign: call the ark for help, and then 1, 2 or 3 for which (4, 5 or 6 if one of those has another use). Key codes are KeyboardEvent.code values, like "KeyW", "ArrowUp" or "Period" (https://developer.mozilla.org/docs/Web/API/UI_Events/Keyboard_event_code_values). |
 | `retreat` | In a battle of the campaign: held for a second, a gate opens some way off for your ships to leave it through (campaign.json `retreat`). Key codes are KeyboardEvent.code values, like "KeyW", "ArrowUp" or "Period" (https://developer.mozilla.org/docs/Web/API/UI_Events/Keyboard_event_code_values). |
@@ -692,7 +692,7 @@ Sound effects, synthesized live with Web Audio (no audio files). Preview every s
 | `vary.pitch` | How far the pitch may vary, as a fraction. |
 | `vary.filter` | How far the filter cutoffs may vary, as a fraction. |
 | `vary.volume` | How far the volume may vary, as a fraction. |
-| `events` | Which sound (a name from sounds, or false for silence) plays when something happens. ability.<type> plays when a ship uses an ability, or ability.projectile.<look> for a kind of shot (ability.projectile.missile); a ship's ability can override it with "sound". Abilities whose noise comes later than the key press are covered by world events instead (beams use the beam event, charge-ups the charge event, jump drives the spool event). Being struck: hit (crew lost), deflect (a shield or invulnerability took it) and impact (a shot hitting a rock, a drone or another shot) can each be split by weapon, and the most specific one listed plays: hit.<look> for a kind of shot (hit.claw), hit.beam, hit.blast (explosions) or hit.flak (flak clouds), then hit.kinetic for shots with mass or hit.energy for massless ones, then plain hit. Other world events: beam, charge, blink, cloak, decloak, spool, over (a match won, or a finished one nobody at this screen flew in; over.loss when everyone at this screen lost, over.draw when nobody won and over.duel for each duel of a team battle but the last play that instead if listed), refused (an ability pressed without the energy for it; only the ships flown from this screen), shieldDown (a shield ran out), lowCrew (crew fell below a quarter; only the ships flown from this screen), phase (a shot passing through a holo-field), drain, tether and snap (a grapple hooks and lets go), ram, well and collapse (a gravity well opens and closes), flak (a flak shell bursts into its cloud), explosion (or by what blew up: explosion.ship, explosion.drone, explosion.mine, explosion.shot (burnt up by a flare or a jet), explosion.blast, explosion.asteroid), bump for collisions, unlock for the blip when sound turns on, joined for someone joining your online room, hazard.flare.warning, hazard.flare.firing, hazard.jets.warning, hazard.jets.firing, gate.opening (a gate starts to open for a player's next ship), gate.arrived (the ship shoots out of it) and built (the ark has built a ship, in a campaign), and more. Held states play as loops while they last: thrust while a ship's engine burns (silent while cloaked), tractor while a tractor beam or stasis web is held, channelBeam while a held beam burns, and lightWall while a light wall is laid. |
+| `events` | Which sound (a name from sounds, or false for silence) plays when something happens. ability.<type> plays when a ship uses an ability, or ability.projectile.<look> for a kind of shot (ability.projectile.missile); a ship's ability can override it with "sound". Abilities whose noise comes later than the key press are covered by world events instead (beams use the beam event, charge-ups the charge event, jump drives the spool event). Being struck: hit (crew lost), deflect (a shield or invulnerability took it) and impact (a shot hitting a rock, a drone or another shot) can each be split by weapon, and the most specific one listed plays: hit.<look> for a kind of shot (hit.claw), hit.beam, hit.blast (explosions) or hit.flak (flak clouds), then hit.kinetic for shots with mass or hit.energy for massless ones, then plain hit. Other world events: beam, charge, blink, cloak, decloak, spool, over (a match won, or a finished one nobody at this screen flew in; over.loss when everyone at this screen lost, over.draw when nobody won and over.duel for each fight won in a gauntlet but the last play that instead if listed), refused (an ability pressed without the energy for it; only the ships flown from this screen), shieldDown (a shield ran out), lowCrew (crew fell below a quarter; only the ships flown from this screen), phase (a shot passing through a holo-field), drain, tether and snap (a grapple hooks and lets go), ram, well and collapse (a gravity well opens and closes), flak (a flak shell bursts into its cloud), explosion (or by what blew up: explosion.ship, explosion.drone, explosion.mine, explosion.shot (burnt up by a flare or a jet), explosion.blast, explosion.asteroid), bump for collisions, unlock for the blip when sound turns on, joined for someone joining your online room, hazard.flare.warning, hazard.flare.firing, hazard.jets.warning, hazard.jets.firing, gate.opening (a gate starts to open for a player's next ship), gate.arrived (the ship shoots out of it) and built (the ark has built a ship, in a campaign), and more. Held states play as loops while they last: thrust while a ship's engine burns (silent while cloaked), tractor while a tractor beam or stasis web is held, channelBeam while a held beam burns, and lightWall while a light wall is laid. |
 | `events.*` | The sound (a name from sounds, or false for silence) for this event. See events for how the names work. |
 | `sounds` | The recipes, by name: layers of oscillators or noise with filters, envelopes and effects. Every field is in the README's Sound section. |
 
@@ -723,12 +723,11 @@ Online play: two browsers, peer to peer over WebRTC. Only key presses cross the 
 
 ## `config/teams.json`
 
-Team battles: each player gets a random team of ships whose balance scores add up to at most their budget. Duels are fought one at a time; the winner stays in and faces the other team's next ship.
+The teams of a melee: each player, or each of two teams, gets random ships whose balance scores add up to at most their budget. They come into the fight one after another, as ships are lost.
 
 | Field | What it does |
 |---|---|
-| `defaultBudget` | The budget each player starts with, in balance-score points. |
-| `meleeBudget` | The budget each player starts with in a melee, which every player's whole team fights at once, ship after ship. It can be changed for each of them in the menu, online by the host. |
+| `defaultBudget` | The budget each player starts with, in balance-score points. It can be changed for each of them, or for each of two teams, in the menu, online by the host. |
 | `minBudget` | The smallest budget a player can pick. |
 | `maxBudget` | The largest budget a player can pick. |
 | `budgetStep` | How far one key press moves the budget. |
@@ -736,9 +735,6 @@ Team battles: each player gets a random team of ships whose balance scores add u
 | `duplicateGap` | With duplicates allowed, at least this many other ships fight between two copies of the same ship. |
 | `drawAttempts` | Random teams tried per draw. Which one is kept depends on drawSlack. |
 | `drawSlack` | The team kept is the first one tried that comes within this many points of the one that spends the most of the budget. 0 always keeps the fullest, which gives small budgets the same few ships every time. |
-| `survivorKeepsCrew` | false repairs the winner of a duel to full crew before its next one. |
-| `survivorKeepsEnergy` | true carries the winner's energy into its next duel instead of refilling it. |
-| `intermissionSeconds` | How long the standings show before the next duel starts on its own (Enter skips the wait, and offline Esc pauses it). |
 
 ## `config/gauntlet.json`
 

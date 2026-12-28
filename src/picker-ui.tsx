@@ -21,7 +21,7 @@ export function pickNews(g: Game, i: number): string {
   const pick = g.picks[i], o = g.online, theirs = !!o && (o.watching || i !== o.me);
   if (theirs && o.waiting && i === 1) return 'Player 2: nobody yet.'; // the guest left
   const kept = theirs ? [] : g.keptOf(pick);
-  const picked = g.withTeams ? `${pick.budget} points, ${pick.team.map((id, at) => `${g.ship(id).name}${kept.includes(at) ? ' (kept)' : ''}`).join(', ')}` : pick.ship === RANDOM_SHIP ? 'Random' : g.shipById(pick.ship)?.name;
+  const picked = g.mode === 'melee' ? `${pick.budget} points, ${pick.team.map((id, at) => `${g.ship(id).name}${kept.includes(at) ? ' (kept)' : ''}`).join(', ')}` : pick.ship === RANDOM_SHIP ? 'Random' : g.shipById(pick.ship)?.name;
   return `${theirs ? o.nameOf(i) : `${g.mode === 'melee' && !pick.human ? 'Computer' : 'Player'} ${i + 1}`}: ${[
     theirs && pick.human && !pick.ready ? 'choosing' : picked,
     o ? !pick.human && `skill ${SKILL_NAMES[pick.skill]}` : g.practising && i === 1 ? 'target' : pick.human || g.mode === 'gauntlet' ? 'human' : `computer (${SKILL_NAMES[pick.skill]})`,
@@ -39,14 +39,14 @@ export const pickedShips = (g: Game): string[] => g.picks.map((p) => p.ship);
 /** Where player i's keys are in the team picker, as they move. */
 export function rowNews(g: Game, i: number): string {
   const pick = g.picks[i], row = g.teamRow(pick);
-  if (!g.withTeams || g.touchUi || pick.row === undefined || (g.online && i !== g.online.me)) return '';
+  if (g.mode !== 'melee' || g.touchUi || pick.row === undefined || (g.online && i !== g.online.me)) return '';
   return `Player ${i + 1} is on ${row ? g.ship(g.fleetOf(i).team[row - 1]).name : 'the budget'}.`;
 }
 
 /** A mode's own column: what it is called, `switches` in place of Human and Computer (null: nobody else can fly here, so not even room for them), `person`: a computer never flies, and what there is to pick, in place of the list of ships. */
 interface ColumnProps extends PlayerProps { title?: string; switches?: ReactNode; person?: boolean; list?: ReactNode }
 
-/** One player's column of the picker: human or computer (or for player 2 a target to practise on), then a ship (duel) or a budget and team (team battle). */
+/** One player's column of the picker: human or computer (or for player 2 a target to practise on), then a ship. */
 export function PlayerColumn({ g, i, title, switches, person, list }: ColumnProps) {
   const pick = g.picks[i];
   const o = g.online;
@@ -75,8 +75,8 @@ export function PlayerColumn({ g, i, title, switches, person, list }: ColumnProp
             {!g.touchUi && (
               // Every line that can stand here is in this one place, so that its height never changes, however long the names of the keys.
               <div className={cx(keys, 'grid opacity-80 phone:basis-full')}>
-                {g.config.controls.players.flatMap((_, p) => [...MODES, 'budget' as const].map((at) => (
-                  <p key={`${p} ${at}`} className="col-start-1 row-start-1 m-0" style={{ visibility: p === i && at === (g.mode === 'team' && !g.teamRow(pick) ? 'budget' : g.mode) ? 'visible' : 'hidden' }}><PickerKeys g={g} i={p} at={at} /></p>)))}
+                {g.config.controls.players.flatMap((_, p) => MODES.filter((mode) => mode !== 'melee' /* which has columns of its own */).map((at) => (
+                  <p key={`${p} ${at}`} className="col-start-1 row-start-1 m-0" style={{ visibility: p === i && at === g.mode ? 'visible' : 'hidden' }}><PickerKeys g={g} i={p} at={at} /></p>)))}
               </div>)}
           </>)}
         {/* (Out of sight for a person or a target, to hold the room, so that switching to the computer moves nothing.) */}
@@ -91,13 +91,13 @@ export function PlayerColumn({ g, i, title, switches, person, list }: ColumnProp
 
 /** By touch, how to pick a ship, and a team. */
 export const SHIP_TAP_HINT = 'Tap a ship to pick it and see its stats.';
-export const TEAM_TAP_HINT = 'Tap a ship to see its stats. Keep the ones you like, and New team redraws the rest.';
+export const TEAM_TAP_HINT = 'Tap a ship to see its stats. Keep the ones you like, and New redraws the rest.';
 
-/** Player i's own team, in a team battle or a melee without teams. */
+/** Player i's own ships, in a melee without teams. */
 export function OwnTeam({ g, i }: PlayerProps) {
-  const melee = g.mode === 'melee', keeps = g.mayKeep(i);
+  const keeps = g.mayKeep(i);
   return (
-    <TeamPick g={g} fleet={g.picks[i]} rows={keeps && !g.touchUi ? [g.teamRow(g.picks[i])] : []} narrow={melee} budgets={g.mayBudget(i) || !melee} draws={g.mayPick(i) || !melee} keeps={keeps} brief={melee}
+    <TeamPick g={g} fleet={g.picks[i]} rows={keeps && !g.touchUi ? [g.teamRow(g.picks[i])] : []} budgets={g.mayBudget} draws={g.mayPick(i)} keeps={keeps}
               onStep={(dir) => g.stepBudget(i, dir)} onDraw={() => g.reroll(i)} onKeep={(at) => g.toggleKeep(i, at)} />);
 }
 
@@ -111,10 +111,10 @@ export const SkillPicker = ({ g, i, hidden, bare }: PlayerProps & { hidden: bool
     </div>
   </div>);
 
-/** What player i's keys do in their column of the picker, in this mode, or on the budget of a team battle. */
+/** What player i's keys do in their column of the picker, in this mode, or on the budget of a melee. */
 export function PickerKeys({ g, i, at }: PlayerProps & { at: Mode | 'budget' }) {
   const k = g.config.controls.players[i], down = k.down ?? k.right;
-  const teams = at === 'team' || at === 'melee';
+  const teams = at === 'melee';
   if (at === 'gauntlet' && g.gauntlet.today) return <><Key code={k.secondary} /> to pick a ship of your own</>;
   return (
     <>
@@ -207,20 +207,14 @@ function filterKey(g: Game, i: number, e: ReactKeyboardEvent<HTMLInputElement>) 
   e.currentTarget.blur();
 }
 
-/** Words left out in the windows where a player's column is narrow. */
-const ROOMY = 'max-[800px]:[display:none] min-[960px]:max-[1110px]:[display:none]';
-
-/** A line of words of which only those show that there is room for, whole: the others wrap to a second line, out of sight. */
-const RoomLine = ({ words }: { words: string[] }) => (
-  <span className="room-line flex h-4 flex-wrap overflow-hidden leading-4 whitespace-pre"><span className="h-4 w-0" /* (or the first would never wrap) */ />{words.map((w) => <span key={w} className="word">{w}</span>)}</span>);
+/** A line of words that shows only where there is room for it, whole: else it wraps to a second line, out of sight. */
+const RoomLine = ({ words }: { words: string }) => (
+  <span className="room-line flex h-4 flex-wrap overflow-hidden leading-4 whitespace-pre"><span className="h-4 w-0" /* (or the first would never wrap) */ /><span className="word">{words}</span></span>);
 
 interface TeamPickProps {
   fleet: Fleet;
   /** Those that the keys of players at this screen are on: 0 the budget, 1 the first ship, ... */
   rows: number[];
-  /** With little room: everything is smaller. `brief`: a line for each ship. */
-  narrow: boolean;
-  brief: boolean;
   /** What of it is this browser's to change. */
   budgets: boolean;
   draws: boolean;
@@ -233,7 +227,7 @@ interface TeamPickProps {
 }
 
 /** A budget, and the random ships drawn for it. */
-export function TeamPick({ g, fleet, rows, narrow: melee, brief, budgets, draws, keeps: mine, onStep, onDraw, onKeep, label }: GameProps & TeamPickProps) {
+export function TeamPick({ g, fleet, rows, budgets, draws, keeps: mine, onStep, onDraw, onKeep, label }: GameProps & TeamPickProps) {
   const n = fleet.team.length, kept = mine ? g.keptOf(fleet) : [];
   const ships = useRef<HTMLUListElement>(null);
   // As in ShipList: the list scrolls to the row, and once the keys move the menu does too, if it has to.
@@ -246,15 +240,15 @@ export function TeamPick({ g, fleet, rows, narrow: melee, brief, budgets, draws,
   }, [String(rows)]);
   return (
     <div className={cx('flex flex-col gap-2', LIST_HEIGHT)}>
-      <div ref={budget} className={cx('budget flex items-center gap-2 rounded-md outline-offset-2 phone:gap-1.5', rows.includes(0) && 'on outline-2 outline-focus', melee ? 'phone:gap-1' : 'max-[700px]:gap-1.5 narrow:gap-1! min-[960px]:max-[1110px]:gap-1.5')}>
-        {budgets && <Button className={cx('phone:px-2.5', melee ? 'min-w-7 px-2 phone:min-w-7 phone:px-1.5!' : 'min-w-[34px] narrow:min-w-6 narrow:px-1.5 phone:min-w-8 min-[960px]:max-[1110px]:min-w-7 min-[960px]:max-[1110px]:px-2')} title="Smaller budget" onClick={() => onStep(-1)}>−</Button>}
-        <span className={cx('val text-center phone:min-w-9 phone:text-xl font-extrabold text-(--pc)', melee ? 'min-w-9 text-2xl phone:min-w-8!' : 'min-w-14 text-3xl narrow:min-w-8 narrow:text-xl')}>{fleet.budget}</span>
-        {budgets && <Button className={cx('phone:px-2.5', melee ? 'min-w-7 px-2 phone:min-w-7 phone:px-1.5!' : 'min-w-[34px] narrow:min-w-6 narrow:px-1.5 phone:min-w-8 min-[960px]:max-[1110px]:min-w-7 min-[960px]:max-[1110px]:px-2')} title="Bigger budget" onClick={() => onStep(1)}>+</Button>}
-        <span className={cx('h-8 min-w-0 flex-1 text-xs opacity-70', melee && 'phone:[display:none]')}>
-          <RoomLine words={[`${scoreText(teamScore(fleet.team, (id) => g.shipById(id)))} pts`, ...(melee ? [] : [' spent'])]} />
-          <RoomLine words={[`${n} ship${n === 1 ? '' : 's'}`]} />
+      <div ref={budget} className={cx('budget flex items-center gap-2 rounded-md outline-offset-2 phone:gap-1', rows.includes(0) && 'on outline-2 outline-focus')}>
+        {budgets && <Button className="min-w-7 px-2 phone:px-1.5" title="Smaller budget" onClick={() => onStep(-1)}>−</Button>}
+        <span className="val min-w-9 text-center text-2xl font-extrabold text-(--pc) phone:min-w-8 phone:text-xl">{fleet.budget}</span>
+        {budgets && <Button className="min-w-7 px-2 phone:px-1.5" title="Bigger budget" onClick={() => onStep(1)}>+</Button>}
+        <span className="h-8 min-w-0 flex-1 text-xs opacity-70 phone:[display:none]">
+          <RoomLine words={`${scoreText(teamScore(fleet.team, (id) => g.shipById(id)))} pts`} />
+          <RoomLine words={`${n} ship${n === 1 ? '' : 's'}`} />
         </span>
-        {draws && <Button className={cx('phone:px-2.5', melee ? 'ml-auto px-2.5 phone:px-1.5! phone:text-xs' : 'narrow:px-1.5 narrow:text-xs min-[960px]:max-[1110px]:px-2.5')} title={kept.length ? 'Draw new ships for those you don\'t keep' : 'Draw a new random team'} onClick={onDraw}>New<span className={melee ? '[display:none]' : ROOMY}> team</span></Button>}
+        {draws && <Button className="ml-auto px-2.5 phone:px-1.5 phone:text-xs" title={kept.length ? 'Draw new ships for those you don\'t keep' : 'Draw a new random team'} onClick={onDraw}>New</Button>}
       </div>
       <CardList ref={ships} className="team-list min-h-0 flex-1">
         {fleet.team.map((id, j) => (
@@ -262,26 +256,25 @@ export function TeamPick({ g, fleet, rows, narrow: melee, brief, budgets, draws,
           <Card key={j} data-tip-ship={id} selected={kept.includes(j)} aria-current={rows.includes(j + 1) || undefined}
                 onClick={g.touchUi || !mine ? undefined : (e) => { if ((e.nativeEvent as PointerEvent).pointerType !== 'pen') onKeep(j); }}
                 className={cx('relative', mine && !g.touchUi && 'cursor-pointer', rows.includes(j + 1) && 'on -outline-offset-2 outline-2 outline-focus')}>
-            <ShipCard s={g.ship(id)} brief={brief} label={label?.(j)}>{mine && <KeepButton inline={brief} kept={kept.includes(j)} name={g.ship(id).name} onClick={() => onKeep(j)} />}</ShipCard>
+            <ShipCard s={g.ship(id)} brief label={label?.(j)}>{mine && <KeepButton kept={kept.includes(j)} name={g.ship(id).name} onClick={() => onKeep(j)} />}</ShipCard>
           </Card>))}
       </CardList>
     </div>);
 }
 
 /** On a ship of your team: keep it when a new team is drawn. */
-const KeepButton = ({ kept, name, inline, onClick }: { kept: boolean; name: string; inline: boolean; onClick: () => void }) => (
+const KeepButton = ({ kept, name, onClick }: { kept: boolean; name: string; onClick: () => void }) => (
   <Button data-no-tip aria-pressed={kept} aria-label={`Keep ${name}`} onClick={(e) => { e.stopPropagation(); onClick(); }}
-          className={cx('keep cursor-pointer rounded-sm border px-2 py-0 text-2xs leading-4 font-bold after:absolute after:-inset-x-2.5 after:-top-1.5 after:-bottom-2', inline ? 'relative flex-none' : 'absolute right-2.5 bottom-[7px] phone:bottom-1', kept ? 'border-(--pc) bg-(--pc) text-black' : 'border-edge bg-btn text-ink')}>
+          className={cx('keep relative flex-none cursor-pointer rounded-sm border px-2 py-0 text-2xs leading-4 font-bold after:absolute after:-inset-x-2.5 after:-top-1.5 after:-bottom-2', kept ? 'border-(--pc) bg-(--pc) text-black' : 'border-edge bg-btn text-ink')}>
     {kept ? 'Kept' : 'Keep'}
   </Button>);
 
-/** A ship's row in the duel picker and the team lists: the same card in both modes. `children`: something small at the end of its last line. */
+/** A ship's row in the duel picker and the team lists, where only the first line is shown (`brief`), with something small at its end (`children`). */
 const ShipCard = ({ s, brief, label, children }: { s: ShipConfig; brief?: boolean; label?: ReactNode; children?: ReactNode }) => (brief ? <CardHead name={s.name} role={s.role} score={s.score} label={label} brief>{children}</CardHead> :
   <>
     <CardHead name={s.name} role={s.role} score={s.score} />
     <Detail>Crew {s.crew} · Energy {s.energy.max} (+{s.energy.regenPerSecond}/s) · Turn {s.turnRate}°/s · Thrust {s.thrust}</Detail>
-    <div className={children ? 'pr-14' : ''}><Detail>{s.primary?.name ?? '-'} · {s.secondary?.name ?? '-'}</Detail></div>
-    {children}
+    <Detail>{s.primary?.name ?? '-'} · {s.secondary?.name ?? '-'}</Detail>
   </>
 );
 

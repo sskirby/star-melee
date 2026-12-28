@@ -12,7 +12,7 @@ import { starters } from '../src/sides.ts';
 import { World } from '../src/sim.ts';
 import type { HoldOut } from '../src/sim/hold-out.ts';
 import { damageShip } from '../src/sim/damage.ts';
-import { TeamMatch } from '../src/teams.ts';
+import { resultOf } from '../src/teams.ts';
 import { battleTheme } from '../src/terrain.ts';
 import type { CampaignGuards } from '../src/types.ts';
 import { byId, calm, run, weightless, seated } from './arena.ts';
@@ -239,7 +239,7 @@ test('whoever reaches the way out has won, with the crew it has', () => {
   assert.ok(w.ships[0].left);
   beat(w, 1);
   end(w);
-  assert.deepEqual([w.over, w.winner, TeamMatch.resultOf(w).crew.slice(0, 2)], [true, 0, [crew, 0]]);
+  assert.deepEqual([w.over, w.winner, resultOf(w).crew.slice(0, 2)], [true, 0, [crew, 0]]);
 });
 
 test('whoever is beaten before the way out has lost, though they lasted', () => {

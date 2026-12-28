@@ -9,7 +9,7 @@ import { unpackInput } from './net.ts';
 import { readKeys } from './run-keys.ts';
 import type { DayRun } from './day.ts';
 import { MAX_RUN_STEPS, SEASON, type SentRun } from './sent-run.ts';
-import { TeamMatch } from './teams.ts';
+import { resultOf } from './teams.ts';
 import type { Config } from './types.ts';
 
 /** What a run came to. */
@@ -37,7 +37,7 @@ export function playRun(config: RunConfig & Pick<Config, 'game'>, { ship: id, se
       world.step([unpackInput(keys[step++]), ...pilots.map((p) => p.update())]);
       world.drainEvents();
     }
-    const { crew, failed } = TeamMatch.resultOf(world);
+    const { crew, failed } = resultOf(world);
     run.record(crew[0], !failed);
   }
   if (step < keys.length || picked < picks.length) throw new Error('the run ends before its keys or choices do');

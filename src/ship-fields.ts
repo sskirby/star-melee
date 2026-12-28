@@ -14,7 +14,7 @@ export const SHIP_FIELDS: Record<keyof ShipConfig, string> = {
   inspiration: 'The universe and ship that inspired it (shown on the stat card).',
   role: 'A few words on how it fights (shown on the stat card).',
   description: 'A sentence or two for the stat card.',
-  score: 'Balance score: team battles fill a budget with these, so a stronger ship should cost more.',
+  score: 'Balance score: the teams of a melee fill a budget with these, so a stronger ship should cost more.',
   crew: 'Crew the ship starts with: its hit points. At 0 it explodes.',
   crewMax: 'Most crew it can hold (crew stealing and docking drones refill up to this). Defaults to crew.',
   energy: 'The battery: { max, regenPerSecond }. Abilities spend energy; it is the only thing limiting them.',

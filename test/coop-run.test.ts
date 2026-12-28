@@ -422,7 +422,7 @@ test('the result offers a new run, other ships and a replay', async () => {
   assert.deepEqual(['btn-rematch', 'btn-menu', 'btn-replay'].map((id) => p.text(id)), ['New run (Enter)', 'Change ships (Esc)', 'Watch replay of the last fight (R)']);
 });
 
-test('the result has nothing of a duel, a team battle or the leaderboard', async () => {
+test('the result has nothing of a duel, a melee or the leaderboard', async () => {
   const p = await runOver();
   assert.ok(!p.shows('send-run'));
   assert.ok(!p.shows('tally'));

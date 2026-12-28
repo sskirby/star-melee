@@ -1,10 +1,9 @@
-// What the screens say when a duel, a team battle or one of its duels has ended, and watching the fight
-// again from there. (How they look, and the replay's timeline: e2e/overlays.spec.ts and e2e/replay.spec.ts.)
+// What the screens say when a duel has ended, and watching the fight again from there. (The score of a melee is in
+// test/melee-score.test.ts. How they look, and the replay's timeline: e2e/overlays.spec.ts and e2e/replay.spec.ts.)
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { openGame, words, type BareGame } from './bare-game.ts';
 
-const announced = (p: BareGame) => p.text('announcer');
 /** The title of a screen. */
 const heading = (p: BareGame, id: string) => words(p.html(`id="${id}"`).match(/<h1.*?<\/h1>/)![0]);
 /** Start a duel between the first two ships. */
@@ -83,18 +82,6 @@ test('a friend in the computer\'s seat is someone else to play, with a score of 
   assert.deepEqual(result(p), ['Player 2 wins!', 'Player 1 0 – 1 Player 2']);
 });
 
-test('a team battle against the computer speaks to the only human as "you" too', async () => {
-  const p = await openGame(), [a, b, c] = p.game.config.ships.map((s) => s.id);
-  p.game.startMatch({ teams: [[a], [b, c]], humans: [true, false], seed: 1 });
-  p.destroy(1);
-  assert.equal(heading(p, 'between'), 'You won the duel');
-  p.assertSays('between', 'Your team · 1 left', 'The computer\'s team · 1 left');
-  p.game.nextDuelPressed();
-  p.destroy(0);
-  assert.equal(heading(p, 'over'), 'Your team lost');
-  assert.equal(p.text('tally'), 'You 0 – 1 The computer');
-});
-
 test('the result screen counts boarders still on their way home', async () => {
   const p = await openGame(), { game } = p;
   game.startMatch({ ships: ['ravager_hulk', 'dominion_wedge'], humans: [true, true], seed: 1 });
@@ -121,80 +108,6 @@ test('ships that destroy each other end a duel in a draw', async () => {
   p.destroy(0, 1);
   assert.equal(heading(p, 'over'), 'Mutual destruction');
   p.assertSays('over', 'Nobody made it home.');
-});
-
-test('a team battle whose last two ships destroy each other ends in a draw', async () => {
-  const p = await openGame(), [a, b] = p.game.config.ships.map((s) => s.id);
-  p.game.startMatch({ teams: [[a], [b]], seed: 1 });
-  p.destroy(0, 1);
-  assert.equal(heading(p, 'over'), 'Both teams destroyed');
-  p.assertSays('over', 'The last two ships took each other out.');
-});
-
-/** Between the duels of a team battle of two ships each, after player 1 won the first. `lost`: the ship that went. */
-async function firstDuelWon() {
-  const p = await openGame(), { game } = p, [a, b, c, d] = game.config.ships.map((s) => s.id);
-  game.startMatch({ teams: [[a, b], [c, d]], seed: 1 });
-  p.destroy(1);
-  return { p, game, lost: c };
-}
-
-test('between the duels of a team battle the screen says who won', async () => {
-  const { p } = await firstDuelWon();
-  assert.equal(heading(p, 'between'), 'Player 1 won the duel');
-});
-
-test('the standings between duels mark the ship that was lost', async () => {
-  const { p, game, lost } = await firstDuelWon();
-  const marked = p.html('id="between"').match(/<li[^>]*\blost\b.*?<\/li>/g)!.map(words);
-  assert.equal(marked.length, 1);
-  assert.ok(marked[0].includes(game.ship(lost).name), marked[0]);
-});
-
-test('the button for the next duel counts down to it', async () => {
-  const { p } = await firstDuelWon();
-  assert.match(p.text('btn-next'), /\d+s\)/);
-});
-
-test('the next duel\'s panels name only the ships in it, as the screen before had the teams', async () => {
-  const { p, game } = await firstDuelWon();
-  game.nextDuelPressed();
-  assert.equal(game.state, 'playing');
-  assert.equal(p.text('hud'), game.world!.ships.map((s, i) => `P${i + 1} ${s.cfg.name} (CPU)`).join(''));
-});
-
-/** Between the duels of a team battle of two people, after player 1 won the first. */
-async function betweenDuels() {
-  const p = await openGame(), { game } = p;
-  game.setMode('team');
-  game.startMatch({ humans: [true, true], seed: 1 });
-  p.destroy(1);
-  return p;
-}
-
-test('between duels a screen reader hears who won, and what was lost', async () => {
-  const p = await betweenDuels(), said = announced(p);
-  assert.ok(said.includes(heading(p, 'between')), said);
-  p.assertSays('announcer', 'is lost.');
-});
-
-test('between duels a screen reader hears who flies in the next one', async () => {
-  const p = await betweenDuels(), { game } = p;
-  p.assertSays('announcer', `Next: ${game.teamBattle.match!.nextDuel().map(({ id }) => game.ship(id).name).join(' vs ')}.`);
-});
-
-test('the countdown to the next duel is not read out', async () => {
-  const p = await betweenDuels(), said = announced(p), button = p.text('btn-next');
-  p.tick(90);
-  assert.notEqual(p.text('btn-next'), button);
-  assert.equal(announced(p), said);
-});
-
-test('a screen reader hears that the countdown is paused', async () => {
-  const p = await betweenDuels();
-  p.tick(90);
-  p.press('Escape');
-  p.assertSays('announcer', 'Countdown paused. Tap Esc to go on.');
 });
 
 /** A person fights the computer, with keys held, until the result shows. */
@@ -281,21 +194,6 @@ test('a second Esc then leaves for the menu', async () => {
   p.tick(90);
   p.press('Escape');
   assert.equal(p.game.state, 'menu');
-});
-
-test('a team battle\'s result replays its last duel', async () => {
-  const p = await openGame(), { game } = p, crews = () => game.world!.ships.map((s) => [s.cfg.id, s.crew]);
-  game.startMatch({ teams: [['talon_interceptor', 'talon_interceptor'], ['bastion_carrier', 'bastion_carrier']], seed: 5 });
-  p.tickUntil(() => game.state === 'over', 60 * 900);
-  const before = crews();
-  p.assertSays('btn-replay', 'Watch replay of the last duel');
-  watch(p);
-  assert.deepEqual(game.world!.ships.map((s) => s.alive), [true, true]);
-  while (!game.replay!.over) game.replay!.advance();
-  assert.deepEqual(crews(), before);
-  p.tick(2);
-  assert.ok(p.shows('over'));
-  assert.deepEqual(crews(), before);
 });
 
 /** The result of a fight against the computer. */

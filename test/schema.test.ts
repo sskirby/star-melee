@@ -209,7 +209,7 @@ for (const [what, files, ...says] of [
 }
 
 // (Online play rounds budgets, so with a fraction a melee never started.)
-for (const field of ['defaultBudget', 'meleeBudget', 'minBudget', 'maxBudget', 'budgetStep']) {
+for (const field of ['defaultBudget', 'minBudget', 'maxBudget', 'budgetStep']) {
   test(`a fraction for ${field} is refused`, () => assertRefused({ 'config/teams.json': { [field]: 60.4 } }, `${field} must be a whole number, not 60.4`));
 }
 
@@ -299,8 +299,8 @@ for (const [what, files, lines] of [
   ['power-ups that are switched off, however they are', { [GAME]: { powerUps: { enabled: false, radius: 400 } } }, []],
   ['a power-up whose multipliers have no time', { [GAME]: { powerUps: { kinds } } }, inFile(GAME, 'powerUps.kinds[0] ("Rage") has multipliers that do nothing: they need seconds, how long they last')],
   ['power-ups that have their time', { [GAME]: { powerUps: { kinds: [{ ...kinds[0], seconds: 5 }, { name: 'Ward', weight: 1, color: '#ff0000', shieldSeconds: 3, thrustMultiplier: 2 }] } } }, []],
-  ['a smallest budget above the others', { 'config/teams.json': { minBudget: 400 } }, inFile('config/teams.json', 'minBudget (400) must not be more than maxBudget (300)', 'minBudget (400) must not be more than defaultBudget (100)', 'minBudget (400) must not be more than meleeBudget (60)')],
-  ['a melee above the largest budget', { 'config/teams.json': { meleeBudget: 400 } }, inFile('config/teams.json', 'meleeBudget (400) must not be more than maxBudget (300)')],
+  ['a smallest budget above the others', { 'config/teams.json': { minBudget: 400 } }, inFile('config/teams.json', 'minBudget (400) must not be more than maxBudget (300)', 'minBudget (400) must not be more than defaultBudget (60)')],
+  ['a usual budget above the largest', { 'config/teams.json': { defaultBudget: 400 } }, inFile('config/teams.json', 'defaultBudget (400) must not be more than maxBudget (300)')],
   ['a gauntlet fight and two upgrades of one name', { 'config/gauntlet.json': { fights: [{ ...fight, score: [20, 10] }], upgrades: [upgradeA, upgradeB, { ...upgradeB, id: upgradeA.id }] } },
     inFile('config/gauntlet.json', 'fights[0].score[0] (20) must not be more than fights[0].score[1] (10)', 'upgrades[2].id is the same as upgrades[0].id, so the two share one limit')],
   ['a boss and a mission that are not there', { 'config/gauntlet.json': { fights: [{ ...fight, stops: ['boss', 'mission'], boss: { id: 'borg', worth: 9 } }], missions: [{ id: 'picnic', worth: 9 }] } },

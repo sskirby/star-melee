@@ -206,8 +206,6 @@ function contradictions({ game, net, teams, gauntlet, campaign, missions, ships 
     ['config/teams.json', 'minBudget', 'maxBudget', [teams.minBudget, teams.maxBudget]],
     ['config/teams.json', 'minBudget', 'defaultBudget', [teams.minBudget, teams.defaultBudget]],
     ['config/teams.json', 'defaultBudget', 'maxBudget', [teams.defaultBudget, teams.maxBudget]],
-    ['config/teams.json', 'minBudget', 'meleeBudget', [teams.minBudget, teams.meleeBudget]],
-    ['config/teams.json', 'meleeBudget', 'maxBudget', [teams.meleeBudget, teams.maxBudget]],
     ['config/net.json', 'minInputDelayMs', 'maxInputDelayMs', [net.minInputDelayMs, net.maxInputDelayMs]],
   ];
   const problems: Problem[] = pairs.flatMap(([file, low, high, range]) => (range[0] > range[1]

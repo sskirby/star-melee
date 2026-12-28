@@ -171,7 +171,7 @@ test('a mission can be flown alone', async () => {
   game.removeSeat(2);
   game.removeSeat(1);
   assert.equal(game.crowd.length, 1);
-  assert.equal(game.fleets[0].budget, game.config.teams.meleeBudget);
+  assert.equal(game.fleets[0].budget, game.config.teams.defaultBudget);
 });
 
 test('someone alone in PvE gets an opponent for a melee without it', async () => {
@@ -650,7 +650,7 @@ test('online a mission that was won is so for everyone, and they can go again', 
 for (const [name, id, state] of [['a guest flies the mission that the host starts', 'kraken', 'playing'], ['a guest stays out of a mission that there isn\'t', 'x', 'menu']]) {
   test(`online ${name}`, async () => {
     const r = await online(2);
-    r.guest.online!.receive({ type: 'match', start: { ...startOf(r), mission: { id, level: 'easy' } }, duels: [], n: 0, p: false, by: -1, goes: 0, ended: false, round: 1, budgets: [], tally: [0, 0, 0], you: 1 } as never);
+    r.guest.online!.receive({ type: 'match', start: { ...startOf(r), mission: { id, level: 'easy' } }, duels: [], n: 0, p: false, by: -1, goes: 0, ended: false, round: 1, tally: [0], you: 1 } as never);
     assert.equal(r.guest.state, state);
   });
 }

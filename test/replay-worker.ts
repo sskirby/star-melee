@@ -20,7 +20,7 @@ import { chance } from '../src/chance.ts';
 import { readJson, randomInputs } from './helpers.ts';
 import { stopWorld } from '../src/gauntlet-fights.ts';
 import { GauntletRun } from '../src/gauntlet.ts';
-import { TeamMatch } from '../src/teams.ts';
+import { resultOf } from '../src/teams.ts';
 import type { Input } from '../src/types.ts';
 
 /** Ticks before the save (most random-input fights are still on), and after it. */
@@ -69,7 +69,7 @@ for (const i of runs) {
     const { start } = run, world = stopWorld(game, start), pilots = world.ships.map((s, k) => new AIPilot(world, s, k ? start.seats[k].skill : 'hard'));
     while (!world.over) { world.step(pilots.map((p) => p.update())); world.events.length = 0; }
     ends.push(hashWorld(world));
-    const { crew, failed } = TeamMatch.resultOf(world);
+    const { crew, failed } = resultOf(world);
     run.record(crew[0], !failed);
   }
   out.hashes[`gauntlet: ${ships[i].id}`] = Number.parseInt(hashText(JSON.stringify([ends, run.points, run.crew])), 16);
