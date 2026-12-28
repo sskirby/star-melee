@@ -78,16 +78,16 @@ test('a frame that fails now and then does not stop the game, and neither does a
   assert.ok(p.shows('menu'));
 });
 
-test('a frame that fails at the end of a team duel does not record it twice', async () => {
+test('a frame that fails at the end of a match does not count it twice', async () => {
   const { p, k } = await running();
-  k.startMatch({ teams: [['talon_interceptor', 'bastion_carrier'], ['bastion_carrier', 'talon_interceptor']], humans: [false, false], seed: 1 });
+  k.startMatch({ humans: [false, false], seed: 1 });
   const { result } = k.sound;
   k.sound.result = () => { k.sound.result = result; fails()(); };
   Object.assign(k.world!, { over: true, winner: 0 });
   loop(p, 9);
   assert.deepEqual(reports, ['frame test error']);
-  assert.equal(k.teamBattle.match!.duels.length, 1);
-  assert.ok(p.shows('between'));
+  assert.deepEqual(k.tally.wins, [1, 0]);
+  assert.ok(p.shows('over'));
 });
 
 test('a game that stops in an online room tells the other side goodbye', async () => {

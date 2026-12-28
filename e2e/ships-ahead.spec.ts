@@ -50,22 +50,29 @@ test('Random is drawn ahead, so its ship is ready too, and drawn anew for the ne
   expect(seen.next).toEqual(seen.first);
 });
 
-test('the next duel of a team battle is built during the break before it', async ({ page }) => {
+test('the ships of a gauntlet\'s next fight are built while its player chooses', async ({ page }) => {
   await openMenu(page);
   await page.evaluate(() => {
-    const k = window.kirbyMelee, [a, b, c] = k.config.ships.map((s) => s.id);
-    k.config.teams = { ...k.config.teams, intermissionSeconds: 1000 };
-    k.startMatch({ teams: [[a, b], [c, a]], humans: [false, false], seed: 3 });
-    k.teamBattle.fightOver({ crew: [0, 5], energy: [null, null] });
+    const k = window.kirbyMelee;
+    k.setManual(true);
+    for (const fight of k.config.gauntlet.fights) { delete fight.stops; delete fight.boss; } // (no choice of a way, which has more ships to build)
+    k.setMode('gauntlet');
+    k.startMatch({ seed: 3 });
+    k.world!.ships[0].invuln = 99;
+    k.world!.damageShip(k.world!.ships[1], 999);
+    while (k.state === 'playing') k.tick(1 / 60);
+    k.renderer.shipYard.ready = []; // (those of the menu)
+    k.setManual(false);
+    k.render();
   });
   await waitForShips(page, 2);
-  const ids = await page.evaluate(() => {
-    const k = window.kirbyMelee, ready = k.renderer.shipYard.ready.map((r) => r.model);
+  const same = await page.evaluate(() => {
+    const k = window.kirbyMelee, foe = k.renderer.shipYard.ready[1].model; // (the player's own may be built again, for the upgrade they take)
     k.setManual(true);
-    k.nextDuelPressed();
-    return k.world!.ships.map((s, i) => k.renderer.modelOf(s) === ready[i]);
+    k.gauntlet.choose(0);
+    return { state: k.state, foe: k.renderer.modelOf(k.world!.ships[1]) === foe };
   });
-  expect(ids).toEqual([true, true]);
+  expect(same).toEqual({ state: 'playing', foe: true });
 });
 
 test('a renderer replaced by another builds nothing more', async ({ page }) => {

@@ -19,14 +19,13 @@ import { createPortal, flushSync } from 'react-dom';
 import { LEADER, MODELS } from './arena-results.ts';
 import { isFunctionKey, isTextBox } from './input.ts';
 import { keyLabel } from './key-letters.ts';
-import { CarryOn, isLong, leaveHintNote, offlineOnline, othersName, PartedButtons, partedNote, Shortcut, stopWaiting, waitingForThem, waitReason, whoIsAway, whoIsLost } from './between-ui.tsx';
+import { CarryOn, isLong, offlineOnline, othersName, PartedButtons, partedNote, Shortcut, stopWaiting, waitingForThem, waitReason, whoIsAway, whoIsLost } from './between-ui.tsx';
 import { PracticeBar } from './duel-ui.tsx';
 import { matchScreens, menuScreens } from './mode-screens.ts';
 import type { HighlightKind } from './highlights.ts';
 import { headline } from './mode-ui.ts';
 import { settings } from './settings.ts';
 import { pickerHeight, SHIP_TAP_HINT } from './picker-ui.tsx';
-import { nextShips } from './team-ui.tsx';
 import { pickedNews } from './coop-ui.tsx';
 import { deletingNews, RunLine, sendingNews, unsentNews } from './gauntlet-ui.tsx';
 import { ArkBar, HoldClock } from './campaign-ui.tsx';
@@ -199,7 +198,7 @@ export function App({ g }: GameProps) {
         {flying && <TouchControls key={touchP} g={g} p={touchP} />}
         {/* (Computers alone in a fight here: whoever watches has no other way out by touch.) */}
         {g.touchUi && g.state === 'playing' && !g.online && !flying && <PauseButton g={g} />}
-        {(ov ? g.replayed : !g.onlinePaused) && <FrameRate className={cx('fixed left-1/2 z-30 -translate-x-1/2', g.touchUi && !ov ? cx('bottom-28', g.online && g.clockText ? 'phone:bottom-27' /* over the clock, which is over the ping */ : 'phone:bottom-16') /* between the thumbs, as the top is full */ : 'top-19' /* under the clock */)} />}
+        {(ov ? g.replayed : !g.onlinePaused) && <FrameRate className={cx('fixed left-1/2 z-30 -translate-x-1/2', g.touchUi && !ov ? cx('bottom-28', g.online && g.clockText ? 'phone:bottom-27' /* over the clock, which is over the ping */ : 'phone:bottom-16') /* between the thumbs, as the top is full */ : g.world?.convoys[0]?.wins ? 'top-28' : 'top-19' /* under the clock, and how far a run is */)} />}
       </div>
       {g.editor?.resetPlace && createPortal(<HoldButton g={g} action="resetTweaks" className="btn-reset">Reset all tweaks</HoldButton>, g.editor.resetPlace)}
       {/* (It lies over the editor too, and has to stop a finger there.) */}
@@ -277,7 +276,7 @@ function Screen({ g, paused }: GameProps & { paused: boolean }) {
     case 'replay': return <ReplayBar g={g} />;
     case 'highlights': return <Highlights g={g} />;
     case 'stopped': return <Stopped g={g} />;
-    case 'between': case 'gauntlet': case 'campaign': return Between ? <Between g={g} /> : null;
+    case 'gauntlet': case 'campaign': return Between ? <Between g={g} /> : null;
     case 'online': return <Online g={g} />;
     case 'tweaks': return g.editor ? null : <LoadingEditor g={g} />;
     default: return null;
@@ -301,9 +300,8 @@ function Announcer({ g }: GameProps) {
     unsent: unsentNews(g),
     deleting: g.overlay === 'menu' && g.mode === 'gauntlet' && !g.coop.isPicked ? deletingNews(g) : '',
     picked: g.overlay === 'gauntlet' ? pickedNews(g) : '',
-    next: g.overlay === 'between' && !g.parted ? `Next: ${nextShips(g).join(' vs ')}.` : '',
     note: noteNews(g),
-    hint: g.overlay === 'between' || g.overlay === 'gauntlet' ? leaveHintNote(g) : g.overlay === 'online' ? watchersNote(g) : '',
+    hint: g.overlay === 'online' ? watchersNote(g) : '',
   };
   if (g.overlay === 'menu') Object.assign(lines, menuScreens(g).menuNews(g));
   // (Not atomic: only the line that changed is read, not all of them.)
@@ -323,7 +321,7 @@ function waitNews(g: Game): { wait: string; end: string; box: string } {
 }
 
 /** Two fights of a match have a screen between them, and it is up. */
-const isBetween = (g: Game): boolean => g.overlay === 'between' || g.overlay === 'gauntlet' || g.overlay === 'campaign';
+const isBetween = (g: Game): boolean => g.overlay === 'gauntlet' || g.overlay === 'campaign';
 
 /** What the screen that is up says first. */
 function screenNews(g: Game): string {
@@ -443,7 +441,7 @@ function Menu({ g }: GameProps) {
               : g.online?.me === 0 && !melee && g.online.watcherCount > 0
               ? <Hint className="to-melee">Someone is watching. In a Melee, up to four can play at once.</Hint>
               : g.online
-              ? <Hint>{!g.touchUi ? 'Online: pick with either set of keys' : g.withTeams ? 'Online: keep the ships you like' : 'Online: tap your ship'}, then press ready. {melee ? 'The match starts when everyone is.' : 'The match starts when you both are.'}</Hint>
+              ? <Hint>{!g.touchUi ? 'Online: pick with either set of keys' : melee ? 'Online: keep the ships you like' : 'Online: tap your ship'}, then press ready. {melee ? 'The match starts when everyone is.' : 'The match starts when you both are.'}</Hint>
               : g.touchUi
               ? <Hint className={cx('hint main phone:[display:none]' /* (the link has its place) */, !tapHint && 'invisible' /* it holds the room */)}>{tapHint?.(g) ?? SHIP_TAP_HINT}</Hint>
               : null}
@@ -506,7 +504,7 @@ const HomeScreenHint = ({ g }: GameProps) => (g.homeHint
     </p>)
   : null);
 
-const MODE_NAMES: Readonly<Record<Mode, ReactNode>> = { duel: 'Duel', team: <>Team<span className="phone:max-[830px]:[display:none]"> battle</span></>, melee: 'Melee', gauntlet: 'Gauntlet', campaign: 'Campaign' };
+const MODE_NAMES: Readonly<Record<Mode, ReactNode>> = { duel: 'Duel', melee: 'Melee', gauntlet: 'Gauntlet', campaign: 'Campaign' };
 
 function tweaksNote(g: Game): string {
   const { tweaked, tweaksOff, saved } = g.tweaks;
@@ -816,7 +814,7 @@ export function netInfoText(o: OnlineSession): string {
 
 /**
  * The online status line. While you fly by touch it is only the ping: a stray thumb on Leave would end the match for
- * both players, and the pause screen has that button. So has the screen between duels, which comes up under the thumbs.
+ * both players, and the pause screen has that button. So has the screen between two fights, which comes up under the thumbs.
  */
 function NetInfo({ g, flying }: GameProps & { flying: boolean }) {
   if (!g.online) return null;
@@ -825,7 +823,7 @@ function NetInfo({ g, flying }: GameProps & { flying: boolean }) {
   return (
     // One line if it fits between the screen's edge and the buttons in the corner, so that they and Leave never overlap.
     <Float id="net-info" at="bottom" className="flex w-max max-w-[calc(100vw-22rem)] max-[620px]:max-w-[calc(100vw-15rem)] items-center gap-2 border-line bg-space/65 py-1 pr-1.5 pl-2.5 text-xs">
-      <span className="select-text">{netInfoText(g.online)}</span> {!(g.touchUi && (g.overlay === 'between' || g.overlay === 'gauntlet') && !g.spectating) && <Button id="btn-leave" className="px-2 py-0.5 text-xs" onClick={() => g.leaveOnline()}>Leave</Button>}
+      <span className="select-text">{netInfoText(g.online)}</span> {!(g.touchUi && g.overlay === 'gauntlet' && !g.spectating) && <Button id="btn-leave" className="px-2 py-0.5 text-xs" onClick={() => g.leaveOnline()}>Leave</Button>}
     </Float>);
 }
 
@@ -1112,7 +1110,7 @@ function ShipCards({ g }: GameProps) {
       document.documentElement.removeEventListener('mouseleave', leave);
     };
   }, []);
-  // A redraw can take the row away (the next duel of a team battle starts) or give it another ship (a new team): its card goes too.
+  // A redraw can take the row away (a match starts) or give it another ship (a new team): its card goes too.
   useLayoutEffect(() => { if (hover && (!hover.el.isConnected || hover.el.dataset.tipShip !== hover.id)) hide(); });
   const roomy = useRoomForCards(), { cards } = menuScreens(g);
   const picking = roomy && !g.touchUi && g.overlay === 'menu' && !g.sidePage && !!cards;

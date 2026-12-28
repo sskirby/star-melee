@@ -15,6 +15,7 @@ import { ABILITY_TYPES, SLOTS } from './abilities/index.ts';
 import { shotsPerUse } from './abilities/projectile.ts';
 import { isSolid } from './terrain.ts';
 import { SURPRISE } from './arena-choice.ts';
+import { RAID, TUG } from './gauntlet-fights.ts';
 import { withChange } from './improvements.ts';
 import type { Ability, Config, Json, PowerUpKind, ReadJson, ShipConfig, ShipList } from './types.ts';
 
@@ -205,8 +206,6 @@ function contradictions({ game, net, teams, gauntlet, campaign, missions, ships 
     ['config/teams.json', 'minBudget', 'maxBudget', [teams.minBudget, teams.maxBudget]],
     ['config/teams.json', 'minBudget', 'defaultBudget', [teams.minBudget, teams.defaultBudget]],
     ['config/teams.json', 'defaultBudget', 'maxBudget', [teams.defaultBudget, teams.maxBudget]],
-    ['config/teams.json', 'minBudget', 'meleeBudget', [teams.minBudget, teams.meleeBudget]],
-    ['config/teams.json', 'meleeBudget', 'maxBudget', [teams.meleeBudget, teams.maxBudget]],
     ['config/net.json', 'minInputDelayMs', 'maxInputDelayMs', [net.minInputDelayMs, net.maxInputDelayMs]],
   ];
   const problems: Problem[] = pairs.flatMap(([file, low, high, range]) => (range[0] > range[1]
@@ -223,6 +222,15 @@ function contradictions({ game, net, teams, gauntlet, campaign, missions, ships 
   gauntlet.upgrades.forEach((u, i) => {
     if (u.multiply || Object.keys(u.fit ?? {}).length) return;
     problems.push({ where: `config/gauntlet.json: upgrades[${i}]`, message: `("${u.name.slice(0, 40)}") does nothing, so it is never offered: it needs multiply or fit`, harmless: true });
+  });
+  const known = [RAID, TUG, ...missions.list.map((m) => m.id)];
+  const unknown = (where: string, id: string) => { if (!known.includes(id)) problems.push({ where: `config/gauntlet.json: ${where}.id`, message: `("${id.slice(0, 40)}") is not a mission, so a plain fight comes in its place: one of ${known.join(', ')}`, harmless: true }); };
+  gauntlet.missions.forEach(({ id }, i) => unknown(`missions[${i}]`, id));
+  gauntlet.fights.forEach(({ stops, boss }, i) => {
+    if (boss) unknown(`fights[${i}].boss`, boss.id);
+    const say = (message: string) => problems.push({ where: `config/gauntlet.json: fights[${i}].stops`, message, harmless: true });
+    if (stops?.includes('boss') && !boss) say('has a boss, but no `boss` says which, so a ship comes in its place');
+    if (stops?.includes('mission') && !gauntlet.missions.length) say('has a mission, but there are no `missions`, so a ship comes in its place');
   });
   for (const { id, ...ship } of ships) for (const slot of SLOTS) {
     const ab = ship[slot];

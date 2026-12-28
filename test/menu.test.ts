@@ -26,19 +26,22 @@ test('the game has the same name everywhere, and nowhere its old one', async () 
   assert.deepEqual(files.filter((f) => /kirby melee/i.test(read(`src/${f}`))), []);
 });
 
-test('the team battle tab shows teams', async () => {
+test('the menu of a melee shows everyone\'s ships', async () => {
   const p = await openGame();
-  p.game.setMode('team');
+  p.game.setMode('melee');
   const { team } = p.game.picks[0];
   assert.ok(team.length > 0);
   for (const id of team) assert.ok(p.text('players').includes(p.game.ship(id).name), id);
   assert.doesNotMatch(p.text('players'), /surprise me/, 'no ship lists');
 });
 
-/** A team battle's menu, and player i's pick in it. */
+/** The menu of a melee between two people, and player i's pick in it. */
 async function teamMenu(i: number) {
   const p = await openGame(), { game } = p;
-  game.setMode('team');
+  game.setMode('melee');
+  game.addSeat('player 2');
+  game.removeSeat(3);
+  game.removeSeat(2);
   return { p, game, pick: game.picks[i] };
 }
 /** The same with the player on their second ship. */
@@ -134,8 +137,9 @@ for (const [i, [up, down, left, right, fire]] of [['KeyW', 'KeyS', 'KeyA', 'KeyD
 }
 
 test('what is kept counts for the team it was said of', async () => {
-  const { game } = await openGame(), [pick] = game.picks;
-  game.setMode('team');
+  const { game } = await openGame();
+  game.setMode('melee');
+  const [pick] = game.picks;
   for (const at of [2, 0, 99 /* no such ship */]) game.toggleKeep(0, at);
   assert.deepEqual(game.keptOf(pick), [0, 2]);
   game.toggleKeep(0, 2);
@@ -147,7 +151,7 @@ test('what is kept counts for the team it was said of', async () => {
 });
 
 /** How a gauntlet goes, as the game tells it. */
-const RULES = ['8 ever harder computer ships', 'Crew carries over'];
+const RULES = ['over a map of 8 ever harder stops', 'Crew carries over'];
 async function gauntletMenu() {
   const p = await openGame();
   p.game.setMode('gauntlet');
@@ -166,7 +170,7 @@ async function pausedFight() {
   return p;
 }
 
-for (const mode of ['duel', 'team', 'gauntlet'] as const) test(`the ${mode} menu leaves out how to fly, but not the way to the config editor`, async () => {
+for (const mode of ['duel', 'melee', 'gauntlet'] as const) test(`the ${mode} menu leaves out how to fly, but not the way to the config editor`, async () => {
   const p = await openGame();
   p.game.setMode(mode);
   p.assertNeverSays('menu', 'In battle', 'Esc pauses', 'toggles sound', 'changes ships and rules');
@@ -241,20 +245,21 @@ async function changedMenu() {
   p.game.choose(0, 'red_marlin'); // by mouse
   p.press('KeyI'); // by key
   p.game.setHuman(1, true);
+  const duel = shown(p).picks;
   p.press('KeyT');
   p.game.stepBudget(1, -1);
-  return { p, start, set: shown(p) };
+  return { p, start, duel, set: shown(p) };
 }
 /** The next visit from that browser, with `picks` in place of what it remembers of the menu. */
 const nextVisit = (p: BareGame, picks?: string) => openGame({ saved: { ...p.page.localStorage.all(), ...(picks && { [PICKS]: picks }) } });
 
 test('the next visit starts with the mode, ships, opponents and budgets of the last', async () => {
-  const { p, start, set } = await changedMenu(), { ships, teams } = p.game.config;
-  assert.deepEqual(set, { mode: 'team', picks: [
-    { ship: 'red_marlin', human: true, budget: start.picks[0].budget },
-    { ship: ships[0].id, human: true, budget: start.picks[1].budget - teams.budgetStep },
-  ] });
-  assert.deepEqual(shown(await nextVisit(p)), set);
+  const { p, duel, set } = await changedMenu(), { ships, teams } = p.game.config, next = await nextVisit(p);
+  assert.deepEqual(duel.map(({ ship, human }) => [ship, human]), [['red_marlin', true], [ships[0].id, true]]);
+  assert.deepEqual([set.mode, set.picks.map((c) => c.budget)], ['melee', [0, -1, 0].map((steps) => teams.defaultBudget + steps * teams.budgetStep)]);
+  assert.deepEqual(shown(next), set);
+  next.game.setMode('duel');
+  assert.deepEqual(shown(next).picks, duel);
 });
 
 test('the team drawn on the next visit fits the budget', async () => {
@@ -262,13 +267,20 @@ test('the team drawn on the next visit fits the budget', async () => {
   assert.ok(worth(next)[1] <= set.picks[1].budget);
 });
 
-test('Random is remembered, but not a ship that is gone, and a budget out of range is brought into it', async () => {
-  const { p, start } = await changedMenu(), { teams } = p.game.config;
-  const next = await nextVisit(p, JSON.stringify({ mode: 'duel', players: [{ ship: 'random', budget: 1e9 }, { ship: 'scrapped', human: false }] }));
+test('Random is remembered, but not a ship that is gone', async () => {
+  const { p, start } = await changedMenu();
+  const next = await nextVisit(p, JSON.stringify({ mode: 'duel', players: [{ ship: 'random' }, { ship: 'scrapped', human: false }] }));
   assert.deepEqual(shown(next), { mode: 'duel', picks: [
-    { ship: 'random', human: true, budget: teams.maxBudget },
+    { ...start.picks[0], ship: 'random' },
     start.picks[1],
   ] });
+});
+
+test('a remembered budget that is out of range is brought into it', async () => {
+  const { p } = await changedMenu();
+  const next = await nextVisit(p, JSON.stringify({ mode: 'melee', crowd: [{ budget: 1e9 }, { budget: -5 }] }));
+  const { maxBudget, minBudget } = next.game.config.teams;
+  assert.deepEqual(shown(next).picks.map((c) => c.budget), [maxBudget, minBudget]);
 });
 
 test('a memory of the menu that can\'t be read counts as none', async () => {
@@ -278,41 +290,29 @@ test('a memory of the menu that can\'t be read counts as none', async () => {
 
 test('a bigger budget comes back with a team worth it, and one left alone follows the default', async () => {
   let p = await openGame();
-  p.game.setMode('team');
-  for (let i = 0; i < 40; i++) p.game.stepBudget(0, 1);
-  p = await openGame({ saved: p.page.localStorage.all(), tweaks: { 'config/teams.json': { defaultBudget: 60 } } });
-  assert.deepEqual(shown(p).picks.map((c) => c.budget), [300, 60]);
+  p.game.setMode('melee');
+  for (let i = 0; i < 60; i++) p.game.stepBudget(0, 1);
+  p = await openGame({ saved: p.page.localStorage.all(), tweaks: { 'config/teams.json': { defaultBudget: 50 } } });
+  assert.deepEqual(shown(p).picks.map((c) => c.budget), [300, 50, 50]);
   const [big, small] = worth(p);
   assert.ok(big > 200, `${big}`);
-  assert.ok(small <= 60, `${small}`);
+  assert.ok(small <= 50, `${small}`);
 });
 
-test('the budgets of a team battle follow a tweak of the default at once, but for one that was chosen', async () => {
+test('a budget chosen for a melee outlives a tweak that makes it the usual one, or no longer allows it', async () => {
   const p = await openGame(), { game } = p;
-  game.setMode('team');
-  game.stepBudget(1, 1);
-  const chosen = game.picks[1].budget, { game: rules, ships, teams } = game.config;
-  game.useGameConfig({ game: rules, ships, teams: { ...teams, defaultBudget: 150 } });
-  assert.deepEqual(game.picks.map((c) => c.budget), [150, chosen]);
-  assert.ok(worth(p)[0] > 100, 'with a team to match');
-  game.setSkill(1, 'hard'); // any change saves the menu
-  assert.deepEqual(game.localChoices.players.map((c) => c?.budget), [undefined, chosen]);
-});
-
-for (const [mode, usual] of [['team', 'defaultBudget'], ['melee', 'meleeBudget']] as const) test(`a budget chosen for a ${mode} outlives a tweak that makes it the usual one, or no longer allows it`, async () => {
-  const p = await openGame(), { game } = p;
-  game.setMode(mode);
+  game.setMode('melee');
   const { game: rules, ships, teams } = game.config, before = game.picks[0].budget;
   game.stepBudget(0, 1);
   const chosen = game.picks[0].budget, others = game.picks.slice(1).map(() => before);
-  for (const tweak of [{ [usual]: chosen }, { maxBudget: before - 10 }, { minBudget: chosen + 50 }]) {
+  for (const tweak of [{ defaultBudget: chosen }, { maxBudget: before - 10 }, { minBudget: chosen + 50 }]) {
     game.useGameConfig({ game: rules, ships, teams: { ...teams, ...tweak } });
     game.setSkill(1, game.picks[1].skill === 'hard' ? 'easy' : 'hard'); // any change saves the menu
     game.useGameConfig({ game: rules, ships, teams });
     assert.deepEqual(game.picks.map((c) => c.budget), [chosen, ...others], JSON.stringify(tweak));
   }
   game.stepBudget(0, -1); // back at the usual one: no choice any more
-  game.useGameConfig({ game: rules, ships, teams: { ...teams, [usual]: chosen } });
+  game.useGameConfig({ game: rules, ships, teams: { ...teams, defaultBudget: chosen } });
   assert.equal(game.picks[0].budget, chosen);
   game.useGameConfig({ game: rules, ships, teams });
   assert.equal(game.picks[0].budget, before);
@@ -337,13 +337,12 @@ test('picks made by key are remembered', async () => {
   assert.deepEqual(p.game.localChoices.players.map((c) => ({ ship: c?.ship, human: c?.human })), picks.map(({ ship, human }) => ({ ship, human })));
 });
 
-const PICK = 'Tap a ship to pick it and see its stats.', TEAM = 'Tap a ship to see its stats. Keep the ones you like, and New team redraws the rest.';
+const PICK = 'Tap a ship to pick it and see its stats.', TEAM = 'Tap a ship to see its stats. Keep the ones you like, and New redraws the rest.';
 const hintHidden = (p: BareGame) => p.all('class="hint main')[0].includes('invisible');
 
 for (const [where, set, said] of [
   ['a duel', () => {}, PICK],
   ['practice', (game) => game.setTarget(), PICK],
-  ['a team battle', (game) => game.setMode('team'), TEAM],
   ['a melee', (game) => game.setMode('melee'), TEAM],
   ['a gauntlet', (game) => game.setMode('gauntlet'), PICK],
   ['a gauntlet for two', (game) => { game.setMode('gauntlet'); game.coop.setTogether(true); }, PICK],
@@ -461,10 +460,10 @@ test('what is picked online is neither kept nor remembered', async () => {
   const p = await openGame(), { game } = p;
   const playOnline = () => {
     goOnline(p);
-    game.setMode('team');
-    game.stepBudget(0, -1);
     game.choose(0, 'red_marlin');
-    Object.assign(game.picks[1], { ship: 'hex_bloom', budget: 30 });
+    Object.assign(game.picks[1], { ship: 'hex_bloom' });
+    game.setMode('melee');
+    game.stepBudget(0, -1);
     p.press('KeyS');
     game.leaveOnline();
   };
@@ -499,9 +498,9 @@ test('on the menu a screen reader is told each player\'s ship and who flies it',
   p.press('Quote');
   hears(`Player 2: ${name}, human.`, 'who flies it, too');
 
-  // A team battle: the budget and the team.
+  // A melee: the budget and the team.
   const team = () => `Player 1: ${game.picks[0].budget} points, ${game.picks[0].team.map((id) => game.ship(id).name).join(', ')}, human`;
-  game.setMode('team');
+  game.setMode('melee');
   const { budget } = game.picks[0];
   hears(`${team()}.`);
   game.stepBudget(0, 1);

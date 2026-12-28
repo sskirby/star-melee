@@ -3,13 +3,13 @@
 // the gauntlet is started with has to come from GauntletRun.start, as in the game. No DOM and no npm packages.
 
 import { AIPilot } from './ai.ts';
+import { stopWorld } from './gauntlet-fights.ts';
 import { GauntletRun, type RunConfig } from './gauntlet.ts';
 import { unpackInput } from './net.ts';
 import { readKeys } from './run-keys.ts';
 import type { DayRun } from './day.ts';
 import { MAX_RUN_STEPS, SEASON, type SentRun } from './sent-run.ts';
-import { World } from './sim.ts';
-import { TeamMatch } from './teams.ts';
+import { resultOf } from './teams.ts';
 import type { Config } from './types.ts';
 
 /** What a run came to. */
@@ -27,16 +27,18 @@ export function playRun(config: RunConfig & Pick<Config, 'game'>, { ship: id, se
   const keys = readKeys(text, MAX_RUN_STEPS), run = new GauntletRun(ship, config, of?.seed ?? seed, of?.opponents.map(find));
   let step = 0, picked = 0;
   while (!run.over) {
-    const { seats, seed: fightSeed, hazards } = run.start;
-    const world = new World(config.game, seats, { hazardLevel: hazards, seed: fightSeed });
-    const pilot = new AIPilot(world, world.ships[1], seats[1].skill);
+    if (run.choosing) {
+      if (!run.take(picks[picked++])) throw new Error('a choice that was not offered');
+      continue;
+    }
+    const { start } = run, world = stopWorld(config.game, start), pilots = world.ships.slice(1).map((s) => new AIPilot(world, s, start.seats[s.player].skill));
     while (!world.over) {
       if (step >= keys.length) throw new Error('the keys end before the run does');
-      world.step([unpackInput(keys[step++]), pilot.update()]);
+      world.step([unpackInput(keys[step++]), ...pilots.map((p) => p.update())]);
       world.drainEvents();
     }
-    run.record(TeamMatch.resultOf(world).crew[0]);
-    if (!run.over && !run.take(picks[picked++])) throw new Error('a choice that was not offered');
+    const { crew, failed } = resultOf(world);
+    run.record(crew[0], !failed);
   }
   if (step < keys.length || picked < picks.length) throw new Error('the run ends before its keys or choices do');
   return { season: SEASON, points: run.points, won: run.won, of: run.length, upgrades: run.upgrades.map((u) => u.id), repairs: run.repairs };

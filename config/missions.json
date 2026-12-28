@@ -4,9 +4,9 @@
       "id": "flagship", "kind": "flagship", "name": "The flagship", "foe": "Escort", "score": [14, 22],
       "text": "Take the Dominion flagship apart, part by part.",
       "levels": [
-        { "skill": "easy", "ships": { "one": 0, "more": 1 }, "atOnce": { "one": 0, "more": 0.9 }, "crew": { "one": 0.15, "more": 0.45 } },
-        { "skill": "normal", "ships": { "one": 0, "more": 1 }, "atOnce": { "one": 0, "more": 0.9 }, "crew": { "one": 0.17, "more": 0.5 } },
-        { "skill": "hard", "ships": { "one": 0, "more": 1.3 }, "atOnce": { "one": 0, "more": 0.9 }, "crew": { "one": 0.25, "more": 0.5 } }
+        { "skill": "easy", "ships": { "one": 0, "more": 1 }, "atOnce": { "one": 0, "more": 0.9 }, "crew": { "one": 0.15, "more": 0.45 }, "power": { "one": 1, "more": 0 } },
+        { "skill": "normal", "ships": { "one": 0, "more": 1 }, "atOnce": { "one": 0, "more": 0.9 }, "crew": { "one": 0.17, "more": 0.5 }, "power": { "one": 1, "more": 0 } },
+        { "skill": "hard", "ships": { "one": 0, "more": 1.3 }, "atOnce": { "one": 0, "more": 0.9 }, "crew": { "one": 0.25, "more": 0.5 }, "power": { "one": 1, "more": 0 } }
       ]
     },
     {
@@ -14,9 +14,9 @@
       "text": "One monster with far more crew than any ship.",
       "monster": { "ship": "hive_kraken", "size": 1.7 },
       "levels": [
-        { "skill": "easy", "ships": { "one": 0, "more": 0 }, "atOnce": { "one": 0, "more": 0 }, "crew": { "one": 1.7, "more": 2.3 } },
-        { "skill": "normal", "ships": { "one": 0, "more": 0 }, "atOnce": { "one": 0, "more": 0 }, "crew": { "one": 2.2, "more": 3.8 } },
-        { "skill": "hard", "ships": { "one": 0, "more": 0 }, "atOnce": { "one": 0, "more": 0 }, "crew": { "one": 2.7, "more": 4.6 } }
+        { "skill": "easy", "ships": { "one": 0, "more": 0 }, "atOnce": { "one": 0, "more": 0 }, "crew": { "one": 1.7, "more": 2.3 }, "power": { "one": 1, "more": 0 } },
+        { "skill": "normal", "ships": { "one": 0, "more": 0 }, "atOnce": { "one": 0, "more": 0 }, "crew": { "one": 2.2, "more": 3.8 }, "power": { "one": 1, "more": 0 } },
+        { "skill": "hard", "ships": { "one": 0, "more": 0 }, "atOnce": { "one": 0, "more": 0 }, "crew": { "one": 2.7, "more": 4.6 }, "power": { "one": 1, "more": 0 } }
       ]
     },
     {

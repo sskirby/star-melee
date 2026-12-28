@@ -295,6 +295,10 @@
      "$ref": "#/definitions/PerPlayer",
      "description": "Missions with a monster or the flagship: what its crew is multiplied by."
     },
+    "power": {
+     "$ref": "#/definitions/PerPlayer",
+     "description": "...and its battery, with how fast that refills."
+    },
     "rocks": {
      "$ref": "#/definitions/PerPlayer",
      "description": "Missions with a storm or a ship to protect: how many times as many rocks."

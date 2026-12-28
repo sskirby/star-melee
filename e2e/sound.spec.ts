@@ -597,13 +597,23 @@ test('each way a fight can end has its own sound', async ({ page }) => {
     await duel([...humans]);
     expect(await end(...losers), `${humans} ${losers}`).toEqual([sound]);
   }
-  // A team battle: the duels within it, then the whole of it, won by the computer.
-  await page.evaluate(() => window.kirbyMelee.startMatch({ teams: [['red_marlin', 'red_marlin'], ['bastion_carrier']], humans: [true, false], seed: 1 }));
-  expect(await end(0)).toEqual(['duelOver']);
-  await page.evaluate(() => window.kirbyMelee.nextDuelPressed());
+  // A run: a fight won within it, then the one that ends it.
+  await page.evaluate(() => { const k = window.kirbyMelee; k.showMenu(); k.setMode('gauntlet'); k.startMatch({ seed: 1 }); });
+  expect(await end(1)).toEqual(['duelOver']);
+  await page.evaluate(() => { const k = window.kirbyMelee; while (k.state === 'between') k.gauntlet.choose(0); for (const s of k.world!.ships) s.invuln = 0; });
   expect(await end(0)).toEqual(['defeat']);
-  // The last duel is a draw, but the computer has a ship left: it is the battle that counts.
-  await page.evaluate(() => window.kirbyMelee.startMatch({ teams: [['red_marlin'], ['bastion_carrier', 'bastion_carrier']], humans: [true, false], seed: 1 }));
+  // Both teams' ships are lost at once, but one has another: it is the melee that counts.
+  await page.evaluate(() => {
+    const k = window.kirbyMelee;
+    k.showMenu();
+    k.setMode('melee');
+    k.setSides('teams');
+    while (k.crowd.length > 2) k.removeSeat(2);
+    k.startMatch({ seed: 1 });
+    const w = k.world!;
+    (w.fleets as unknown as unknown[][])[0].length = 1;
+    for (const s of w.ships) s.invuln = s.shield = 0;
+  });
   expect(await end(0, 1)).toEqual(['defeat']);
 });
 

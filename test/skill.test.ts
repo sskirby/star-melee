@@ -83,9 +83,10 @@ test('a pilot that spares its energy attacks in bursts, and spends about its sha
   assert.ok(none.share < 0.1, `${none.share}`);
 });
 
-test('energy the enemy drains does not count as spent, nor does a team battle starting on a low battery', () => {
-  const w = new World(still, seated([byId('talon_interceptor'), byId('dominion_wedge')], { energy: [2, null] }), { seed: 2 });
+test('energy the enemy drains does not count as spent, nor does a low battery to begin with', () => {
+  const w = new World(still, seated([byId('talon_interceptor'), byId('dominion_wedge')]), { seed: 2 });
   const [s, t] = w.ships, pilot = new AIPilot(w, s, 'easy');
+  s.energy = 2;
   pilot.update();
   assert.equal(pilot.spent, 0);
   for (let i = 0; i < 10 / w.dt; i++) {

@@ -48,7 +48,7 @@ test('each picked ship\'s card stands beside its own column, follows the keys, a
   await choose(page, 'random');
   await expect(card(page, 0)).toHaveCount(0);
   await expect(card(page, 1)).toBeVisible();
-  await page.evaluate(() => window.kirbyMelee.setMode('team'));
+  await page.evaluate(() => window.kirbyMelee.setMode('melee'));
   await expect(page.locator('.picked-sheet')).toHaveCount(0);
   await page.evaluate(() => { const k = window.kirbyMelee; k.setMode('duel'); k.startMatch(); });
   await expect(page.locator('.picked-sheet')).toHaveCount(0);
@@ -166,7 +166,7 @@ test('typing in a filter box picks nothing by itself; Enter picks the first ship
   await box.fill('b');
   const first = row(page, 0, (await listed(page, 0))[0]!);
   const top = () => expect(first).toBeInViewport({ ratio: 0.95 });
-  await page.evaluate(() => { const k = window.kirbyMelee; k.setMode('team'); k.setMode('duel'); });
+  await page.evaluate(() => { const k = window.kirbyMelee; k.setMode('melee'); k.setMode('duel'); });
   await top();
   await page.setViewportSize(NARROW);
   await expect(page.locator('.picked-sheet')).toHaveCount(0);

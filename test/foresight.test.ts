@@ -304,26 +304,20 @@ test('while no word comes the fight goes on for a moment, and then waits', async
   assert.ok(still[0] > 12 && still[0] < 45, `it stood still from frame ${still[0]}`);
 });
 
-test('the guest sees a team battle\'s ships drift on after a duel, and then the next duel', async () => {
+test('the guest sees the ships of a gauntlet as it foresees them, also once a fight is over', async () => {
   const r = await room();
-  const teams = r.guest.config.ships.slice(0, 2).map((s) => s.id);
-  r.host.setMode('team');
-  r.settle();
-  for (const g of [r.host, r.guest]) g.pick({ team: teams });
+  r.host.setMode('gauntlet');
   r.settle();
   r.ready();
   r.play(2, 60, WAY);
   const { ahead } = r.guest.online!;
   assert.equal(r.guest.shown, ahead!.world);
-  for (const g of [r.host, r.guest]) g.world!.damageShip(g.world!.ships[1], 1000);
+  for (const g of [r.host, r.guest]) for (const s of g.world!.ships) if (s.side) { s.invuln = 0; g.world!.damageShip(s, 1000); }
   r.play(6, 60, WAY, () => {
     if (r.guest.state !== 'between') return;
     assert.equal(r.guest.shown, r.guest.online!.ahead!.world);
   });
   assert.equal(r.guest.state, 'between');
-  const { time } = ahead!.world;
-  r.play(0.2, 60, WAY);
-  assert.ok(ahead!.world.time > time);
 });
 
 /** Everything the guest is shown to happen, with the step of the fight that the guess is at. */

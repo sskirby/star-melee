@@ -570,6 +570,14 @@ export const MIGRATIONS: Migration[] = [
       for (const part of ['goals', 'convoys', 'tugs', 'wards']) m.move(CAMPAIGN, part, 'config/missions.json', part);
     },
   },
+  {
+    note: 'team battles are gone: a melee between two teams is in their place, and its budget is the only one',
+    run: (m) => {
+      const file = 'config/teams.json', was = 'it was for team battles, which are a melee between two teams now';
+      for (const field of ['defaultBudget', 'survivorKeepsCrew', 'survivorKeepsEnergy', 'intermissionSeconds']) m.drop(file, field, was);
+      m.rename(file, 'meleeBudget', 'defaultBudget');
+    },
+  },
 ];
 
 const CAMPAIGN = 'config/campaign.json';
@@ -895,7 +903,7 @@ const TOURNAMENT: Json = {
   text: '"One ship, three duels, and nobody touches a wrench in between. Pay at the door. The prize? Nobody builds those any more."',
   steps: [
     { text: 'Pay to enter. The first ship of your fleet will fly.', give: { name: 'Enter the tournament', metal: 15, crew: 0 } },
-    { text: 'Three duels with one ship, without repairs in between. After each you can walk away with it.', fight: { name: 'Fly the duel', foe: 'Challenger', fly: 'first', guards: { ships: [1, 1], score: [18, 18], skill: 'easy', hazards: 'low', from: ['variable_kestrel', 'starwing_brawler', 'nova_ascendant', 'kharr_raptor', 'paradox_box', 'torch_corvette', 'red_marlin', 'scrap_krusha', 'polite_disagreement', 'teardrop_probe', 'singularity_frigate', 'wraithsong_corsair'] }, rounds: [{ score: [21, 22], skill: 'easy' }, { score: [23, 24], skill: 'easy' }] } },
+    { text: 'Three duels with one ship, without repairs in between. After each you can walk away with it.', fight: { name: 'Fly the duel', foe: 'Challenger', fly: 'first', guards: { ships: [1, 1], score: [18, 19], skill: 'easy', hazards: 'low', from: ['variable_kestrel', 'starwing_brawler', 'nova_ascendant', 'kharr_raptor', 'paradox_box', 'torch_corvette', 'red_marlin', 'scrap_krusha', 'polite_disagreement', 'teardrop_probe', 'singularity_frigate', 'wraithsong_corsair'] }, rounds: [{ score: [21, 22], skill: 'easy' }, { score: [23, 24], skill: 'easy' }] } },
   ],
   gives: { refits: 1 },
   failed: 'You are out. The crowd is already looking at the next ship.',

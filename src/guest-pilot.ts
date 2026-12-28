@@ -29,8 +29,8 @@ const WORK_PER_DECISION = 25, WORK_TO_START = 250;
 const FIRST_PAGES = 256, MOST_PAGES = 512;
 /** Calls go about 150 deep. With 64 kB, engine functions that call themselves, such as eval, can use up the stack of the thread it all runs on, which breaks the engine. */
 const STACK = 32 * 1024;
-/** The longest code we take, the longest answer to a decision, and how much a pilot may log in a fight. */
-export const MAX_CODE = 100_000;
+/** The longest code we take (the work it may do is the limit that a pilot meets, not this), the longest answer to a decision, and how much a pilot may log in a fight. */
+export const MAX_CODE = 1_000_000;
 const MAX_ANSWER = 200, LOG_LINES = 60, LOG_LINE = 200;
 
 /** Runs before the pilot's code, and keeps its own copies of what that code might replace. The answers are always short text. */

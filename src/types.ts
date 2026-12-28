@@ -592,7 +592,6 @@ export interface NetConfig {
 
 export interface TeamsConfig {
   defaultBudget: WholeNumber;
-  meleeBudget: WholeNumber;
   minBudget: WholeNumber;
   maxBudget: PositiveWhole;
   budgetStep: PositiveWhole;
@@ -605,9 +604,6 @@ export interface TeamsConfig {
    */
   drawAttempts: number;
   drawSlack: NonNegative;
-  survivorKeepsCrew: boolean;
-  survivorKeepsEnergy: boolean;
-  intermissionSeconds: NonNegative;
 }
 
 /** What an upgrade of the gauntlet multiplies: a ship's stats, and what its abilities cost. */
@@ -622,7 +618,7 @@ export interface UpgradeStats {
   primaryCost?: Positive;
 }
 
-/** game.json arenaRules[]: a rule for every ship of a fight. (Crew and battery stay as they are: a team battle carries both over to the next duel, which may have another rule.) */
+/** game.json arenaRules[]: a rule for every ship of a fight. (Crew and battery stay as they are.) */
 export interface ArenaRule {
   id: string;
   name: string;
@@ -689,12 +685,35 @@ export interface GauntletUpgrade {
   fit?: Gear;
 }
 
-/** One fight of a gauntlet: who comes, and where. */
+/** What a stop on the map of a gauntlet can be: a plain fight, one with a stronger ship and pilot, a mission, a boss, or a dock that brings crew back. */
+export type StopKind = 'ship' | 'ace' | 'mission' | 'boss' | 'dock';
+
+/** One column of a gauntlet's map: who comes there, and where. */
 export interface GauntletFight {
   /** The balance scores its ship may have. */
   score: NonNegativeRange;
   skill: Skill;
   hazards: HazardLevel;
+  /**
+   * @minItems 1
+   * @maxItems 5
+   * @uniqueItems true
+   */
+  stops?: StopKind[];
+  boss?: GauntletMission;
+}
+
+/** A mission of config/missions.json as a gauntlet has it, or its own raid on a convoy ("convoy") or tug of war ("tug"). */
+export interface GauntletMission {
+  id: string;
+  worth: NonNegative;
+  /** In place of what the mission has itself. */
+  seconds?: Positive;
+  ships?: PerPlayer;
+  atOnce?: PerPlayer;
+  crew?: PerPlayer;
+  power?: PerPlayer;
+  rocks?: PerPlayer;
 }
 
 export interface GauntletConfig {
@@ -739,6 +758,29 @@ export interface GauntletConfig {
     win: NonNegative;
     crewLeft: NonNegative;
     skill: Record<Skill, NonNegative>;
+  };
+  picks: {
+    /** @asType integer @minimum 1 @maximum 5 */
+    ship: number;
+    /** @asType integer @minimum 1 @maximum 5 */
+    ace: number;
+    /** @asType integer @minimum 1 @maximum 5 */
+    mission: number;
+    /** @asType integer @minimum 1 @maximum 5 */
+    boss: number;
+  };
+  /**
+   * @minimum 0
+   * @maximum 1
+   */
+  dock: number;
+  missions: GauntletMission[];
+  convoy: {
+    /** @asType integer @minimum 1 @maximum 20 */
+    transports: number;
+    /** @asType integer @minimum 1 @maximum 20 */
+    stop: number;
+    hp: PerPlayer;
   };
   upgrades: GauntletUpgrade[];
 }
@@ -1268,6 +1310,8 @@ export interface MissionLevel {
   atOnce: PerPlayer;
   /** Missions with a monster or the flagship: what its crew is multiplied by. */
   crew?: PerPlayer;
+  /** ...and its battery, with how fast that refills. */
+  power?: PerPlayer;
   /** Missions with a storm or a ship to protect: how many times as many rocks. */
   rocks?: PerPlayer;
 }

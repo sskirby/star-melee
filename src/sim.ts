@@ -31,7 +31,7 @@ import type { AmbushPlan } from './sim/ambush.ts';
 import { placeTug, updateTug, type TugPlan } from './sim/tug.ts';
 import { convoyThrough, convoyWonBy, huntersOf, placeConvoy, updateConvoys, type ConvoyPlan } from './sim/convoy.ts';
 import { placeWard, updateWards, wardLost, type WardPlan } from './sim/ward.ts';
-import { isDecided, updateHoldOut, type HoldOut } from './sim/hold-out.ts';
+import { gotOut, isDecided, updateHoldOut, type HoldOut } from './sim/hold-out.ts';
 import { seatOf, type Seat, type Seated } from './seats.ts';
 import { placesInTeam, TEAMS } from './sides.ts';
 import { powerUpWait, updatePowerUps } from './sim/power-ups.ts';
@@ -254,11 +254,10 @@ export class World {
     this.fleets = seats.map(({ ship, joins, reserves = [] }, i) => (joins ? undefined : teamFleets?.[sides[i]]) ?? [ship, ...reserves]);
     // Every ship clears the belt by the biggest hull's size, so all start on the same side of it.
     const biggestHull = Math.max(0, ...seats.map(({ ship }) => ship.radius));
-    seats.forEach(({ ship: cfg, crew, energy }, i) => {
+    seats.forEach(({ ship: cfg, crew }, i) => {
       const s = this.makeShip(cfg, i, biggestHull, sides[i]);
       if (this.teamed) s.nth = this.placesInTeam[i];
       if (crew != null) s.crew = Math.max(1, Math.min(s.crewMax, crew));
-      if (energy != null) s.energy = Math.max(0, Math.min(cfg.energy.max, energy));
       this.add(this.ships, s);
     });
     // (An empty seat has had none of the fleet's ships yet, whatever `nth` says: see `lastFlown`.)
@@ -547,7 +546,7 @@ export class World {
       this.endTimer -= this.dt;
       if (this.endTimer <= 0) {
         this.over = true;
-        this.winner = this.held ? this.doneBy() : wardLost(this) ? -1 : this.sidesLeft()[0] ?? this.gotAway();
+        this.winner = this.held ? this.doneBy() : wardLost(this) ? -1 : gotOut(this) ? this.holdOut!.side : this.sidesLeft()[0] ?? this.gotAway();
         this.emit({ type: 'over', winner: this.winner });
       }
     }

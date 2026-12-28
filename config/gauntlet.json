@@ -1,14 +1,24 @@
 {
   "fights": [
-    { "score": [14, 19], "skill": "easy", "hazards": "low" },
-    { "score": [19, 22], "skill": "easy", "hazards": "low" },
-    { "score": [14, 19], "skill": "normal", "hazards": "low" },
-    { "score": [20, 22], "skill": "normal", "hazards": "normal" },
-    { "score": [22, 24], "skill": "normal", "hazards": "normal" },
-    { "score": [24, 25], "skill": "normal", "hazards": "normal" },
-    { "score": [24, 26], "skill": "hard", "hazards": "high" },
-    { "score": [27, 28], "skill": "hard", "hazards": "high" }
+    { "score": [14, 19], "skill": "easy", "hazards": "low", "stops": ["ship"] },
+    { "score": [19, 22], "skill": "easy", "hazards": "low", "stops": ["ship", "ace"] },
+    { "score": [14, 19], "skill": "normal", "hazards": "low", "stops": ["ship", "ace", "mission"] },
+    { "score": [20, 22], "skill": "normal", "hazards": "normal", "stops": ["boss"], "boss": { "id": "kraken", "worth": 28, "crew": { "one": 1.15, "more": 1 }, "power": { "one": 0.6, "more": 0.4 } } },
+    { "score": [22, 24], "skill": "normal", "hazards": "normal", "stops": ["ship", "mission", "dock"] },
+    { "score": [24, 25], "skill": "normal", "hazards": "normal", "stops": ["ship", "ace", "mission"] },
+    { "score": [24, 26], "skill": "hard", "hazards": "high", "stops": ["ship", "mission", "ace"] },
+    { "score": [27, 28], "skill": "hard", "hazards": "high", "stops": ["boss"], "boss": { "id": "flagship", "worth": 40, "crew": { "one": 0.18, "more": 0.1 }, "power": { "one": 0.2, "more": 0.2 } } }
   ],
+  "picks": { "ship": 1, "ace": 2, "mission": 1, "boss": 2 },
+  "dock": 0.6,
+  "missions": [
+    { "id": "convoy", "worth": 24 },
+    { "id": "tug", "worth": 24 },
+    { "id": "jump-ship", "worth": 22, "ships": { "one": 0, "more": 0 }, "rocks": { "one": 0.65, "more": 0.25 } },
+    { "id": "storm", "worth": 24, "seconds": 40, "ships": { "one": 1, "more": 1 }, "atOnce": { "one": 1, "more": 0 }, "rocks": { "one": 0.4, "more": 0.2 } },
+    { "id": "hold-out", "worth": 26, "seconds": 30, "ships": { "one": 3, "more": 3 }, "atOnce": { "one": 1, "more": 1 } }
+  ],
+  "convoy": { "transports": 3, "stop": 2, "hp": { "one": 8, "more": 8 } },
   "crewBackPerWin": 0.2,
   "towedCrew": 0.05,
   "repair": 0.5,

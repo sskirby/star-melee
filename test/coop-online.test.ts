@@ -1,10 +1,10 @@
 // The gauntlet for two played together online (src/online.ts): whole runs on every side at once, what becomes of one when
 // either player is lost or leaves, and the screens and keys of each. (Its rules: test/coop.test.ts. At one keyboard: test/coop-run.test.ts.)
-import { beforeEach, test } from 'node:test';
+import { afterEach, beforeEach, test } from 'node:test';
 import assert from 'node:assert/strict';
 import { clearReports, counted } from './fakes/reports.ts'; // (first: see there)
 import { openGame, words, type BareGame } from './bare-game.ts';
-import { browser, meet, room, wait, Room } from './room.ts';
+import { browser, meet, room, shipped, wait, Room } from './room.ts';
 import { withCoopRun, type CoopRecord } from '../src/coop.ts';
 import { packInput, type NetLink } from '../src/net.ts';
 import { OnlineLobby } from '../src/online.ts';
@@ -12,12 +12,17 @@ import { newPage } from './fakes/page.ts';
 import type { FakeGame } from './fakes/game.ts';
 import { PROTOCOL_VERSION, type NetMessage, type Received } from '../src/protocol.ts';
 import type { MatchFlow } from '../src/match-flow.ts';
-import { shipById } from './helpers.ts';
+import { inALine, shipById } from './helpers.ts';
 import type { TweakFiles } from '../src/types.ts';
 
 const CONCORD = 'concord_explorer', TALON = 'talon_interceptor';
 beforeEach(() => { newPage(); }); // or the best runs of the test before would be there
 type AnyRoom = Room<MatchFlow & { tick(dt: number): void }, MatchFlow & { tick(dt: number): void }>;
+
+// Runs here are a plain line of fights, unless it is tried what comes of a choice of ways: in the config of every browser ("shipped" is theirs), and in tweaks.
+inALine(shipped);
+const { fights } = shipped.gauntlet;
+const inLine = (tweaks: TweakFiles = {}): TweakFiles => ({ ...tweaks, 'config/gauntlet.json': { fights, ...tweaks['config/gauntlet.json'] as object } });
 
 /** Both in the picker of the gauntlet, with their ships. */
 function inPicker<R extends AnyRoom>(r: R): R {
@@ -36,7 +41,7 @@ function fighting<R extends AnyRoom>(r: R): R {
   assert.deepEqual(r.all((g) => [g.state, g.world!.ships.length]), r.all(() => ['playing', 4]));
   return r;
 }
-const run = async (tweaks?: TweakFiles) => fighting(await room({ host: tweaks }));
+const run = async (tweaks?: TweakFiles) => fighting(await room({ host: tweaks && inLine(tweaks) }));
 
 /** Whoever says how the fight on this screen ends has it end with this much crew left on each player's ship. */
 function finish(g: MatchFlow, ...crew: number[]): void {
@@ -213,7 +218,7 @@ test('a run by the host\'s own rules is played by them on both screens, and kept
 });
 
 test('a guest with tweaked signatures plays the run with the host\'s', async () => {
-  const r = fighting(await room({ guest: { 'config/ships/iron_swarm.json': { signature: null } } }));
+  const r = fighting(await room({ host: inLine(), guest: { 'config/ships/iron_swarm.json': { signature: null } } }));
   assert.ok(shipById(r.guest.config.ships, 'iron_swarm').signature);
 });
 
@@ -257,6 +262,65 @@ test('messages about a run that make no sense are ignored, and noted', async () 
   inStep(r);
 });
 
+/** A fight's result reached the guest between two fights, and the second began after it. */
+async function strayResult() {
+  const r = await run();
+  win(r, 9, 9);
+  r.guest.online!.receive({ type: 'duel', k: 1, crew: [3, 3, 0, 0] } as Received);
+  return r;
+}
+
+test('a fight\'s result that comes between two fights is ignored, and noted', async () => {
+  const r = await strayResult();
+  assert.deepEqual([r.guest.state, r.guest.coop.run!.won, [...r.guest.online!.odd]], ['between', 1, ['duel']]);
+});
+
+test('after a stray result the next fight is fought, and its own counts', async () => {
+  const r = await strayResult();
+  chooseBoth(r);
+  r.run(30);
+  inStep(r);
+  win(r, 5, 5);
+  assert.deepEqual(r.all((g) => [g.state, g.coop.run!.won]), r.all(() => ['between', 2]));
+  same(runs(r), 'run');
+});
+
+test('the first fight\'s result, sent again during the second, changes nothing', async () => {
+  const r = await run();
+  win(r, 9, 9);
+  chooseBoth(r);
+  r.guest.online!.receive({ type: 'duel', k: 0, crew: [3, 3, 0, 0] } as Received);
+  r.run(150); // over two fingerprint checks
+  inStep(r);
+});
+
+for (const [what, drifted] of [['can be replayed by both', false], ['can\'t be replayed by a guest whose fight went another way than the host\'s', true]] as const) {
+  test(`the last fight of a run ${what}`, async () => {
+    const r = await run();
+    for (const g of drifted ? [r.host] : [r.host, r.guest]) { finish(g, 0, 0); g.world!.endTimer = 9.5 * g.world!.dt; }
+    r.runUntil(() => r.all((g) => g.state).every((s) => s === 'over'), 'the run is over everywhere');
+    assert.deepEqual(r.all((g) => !!g.recording?.complete), [true, !drifted]);
+  });
+}
+
+test('the next fight of a run starts with the input delay the last one needed', async () => {
+  const r = await run(), lag = 0.05;
+  r.play(16, 60, lag);
+  const settled = r.guest.online!.lock!.delayTicks;
+  for (let fight = 1; fight < 3; fight++) {
+    const was = r.guest.online!.lock;
+    finish(r.host, 9, 9);
+    r.play(2, 60, lag);
+    assert.deepEqual([r.host.state, r.guest.state], ['between', 'between']);
+    for (const [i, g] of [r.host, r.guest].entries()) g.coop.choose(i, 0);
+    r.play(0.5, 60, lag);
+    assert.notEqual(r.guest.online!.lock, was);
+    let longest = 0;
+    r.play(2, 60, lag, () => { longest = Math.max(longest, r.guest.online!.lock!.delayTicks); });
+    assert.ok(longest <= settled + 4, `${settled} ticks, then up to ${longest}`);
+  }
+});
+
 test('a run that a guest is sent back into is checked', async () => {
   const r = await run();
   win(r, 9, 9);
@@ -269,7 +333,7 @@ test('a run that a guest is sent back into is checked', async () => {
     s.guest.online!.receive({ ...m, ...change } as Received);
   };
   const { start } = r.host.online!;
-  for (const bad of [{ taken: undefined }, { taken: [] }, { taken: [[0, 9]] }, { taken: [[0]] }, { duels: [{ crew: [0, 0, 1, 1], energy: [null, null, null, null] }] }, { start: { ...start, at: 'now' } }, { start: { ...start, at: undefined } }]) send(bad);
+  for (const bad of [{ taken: undefined }, { taken: [] }, { taken: [[0, 9]] }, { taken: [[0]] }, { start: { ...start, at: 'now' } }, { start: { ...start, at: undefined } }]) send(bad);
   assert.equal(s.guest.state, 'menu');
   send();
   assert.deepEqual([s.guest.state, s.guest.coop.run!.won], ['playing', 1]);
@@ -324,6 +388,16 @@ test('a guest lost between two fights comes back to the run as it stands, with t
 test('a guest back between two fights picks, and the next fight is in step', async () => {
   const r = await secondFight();
   inStep(r);
+});
+
+test('the fight after a return counts as any other: a pause in it is nobody\'s return', async () => {
+  const { r, back } = await backBetween();
+  assert.deepEqual(r.all((g) => g.online!.resumed), [false, false, false], 'there is nothing to resume between fights');
+  back.coop.choose(1, 0);
+  r.settle();
+  r.host.online!.lock!.request = 'pause';
+  r.runUntil(() => r.all((g) => g.online!.lock!.paused).every(Boolean), 'all paused');
+  assert.deepEqual(r.all((g) => g.online!.resumed), [false, false, false]);
 });
 
 test('a fight of a run stands still while its lost guest is away', async () => {
@@ -873,11 +947,205 @@ test('a pick is taken back by opening the settings, and kept with the run once t
   assert.deepEqual([guest.state, kept()], ['playing', [2, 2]]);
 });
 
+// ---------------------------------------------------------------- which way to go
+
+const { missions } = shipped.gauntlet;
+afterEach(() => { inALine(shipped).gauntlet.missions = missions; });
+/** A run, with someone watching, in which the first fight is won. After it comes a ship or an ace, and after that a tug of war. */
+async function onAMap(): Promise<Room> {
+  const [, second, third] = shipped.gauntlet.fights;
+  second.stops = ['ship', 'ace'];
+  third.stops = ['mission'];
+  shipped.gauntlet.missions = missions.filter((m) => m.id === 'tug');
+  const r = await watchedRun();
+  win(r, 9, 9);
+  return r;
+}
+/** ...and both have picked their upgrade, so that the ways are up. */
+async function atTheFork(): Promise<Room> {
+  const r = await onAMap();
+  chooseBoth(r);
+  return r;
+}
+/** The guest picks this way, and then the host that one. */
+function pickWays(r: AnyRoom, guest: number, host: number): void {
+  r.guest.coop.choose(1, guest);
+  r.host.coop.choose(0, host);
+  r.settle();
+}
+const progress = (r: AnyRoom) => r.all((g) => [g.state, g.coop.run!.ways, g.coop.run!.path]);
+
+test('once both have their upgrade, every screen has the choice of a way', async () => {
+  const r = await atTheFork();
+  assert.deepEqual(progress(r), r.all(() => ['between', [0, 1], [0]]));
+  assert.deepEqual(odd(r), [[], [], []]);
+});
+
+test('the way that both picked is flown on every screen', async () => {
+  const r = await atTheFork();
+  pickWays(r, 1, 1);
+  assert.deepEqual(progress(r), r.all(() => ['playing', [], [0, 1]]));
+  r.run(60);
+  inStep(r);
+  assert.deepEqual(odd(r), [[], [], []]);
+});
+
+test('online a press on a way only highlights it, and the button settles on it', async () => {
+  const r = await atTheFork();
+  r.guest.coop.lookAt(1);
+  r.settle();
+  assert.deepEqual([r.guest.coop.choice[1], ...r.all((g) => g.coop.run!.picked[1])], [1, ...r.all(() => null)]);
+  r.guest.coop.fly();
+  r.settle();
+  assert.deepEqual(r.all((g) => g.coop.run!.picked[1]), r.all(() => 1));
+});
+
+test('looking at another way online takes back the one that was settled on', async () => {
+  const r = await atTheFork();
+  r.guest.coop.choose(1, 1);
+  r.settle();
+  r.guest.coop.lookAt(0);
+  r.settle();
+  assert.deepEqual([r.guest.coop.choice[1], ...r.all((g) => g.coop.run!.picked[1])], [0, ...r.all(() => null)]);
+});
+
+test('two who can\'t agree on a way see the same one flown', async () => {
+  const r = await atTheFork();
+  pickWays(r, 1, 0);
+  same(progress(r), 'way');
+  assert.equal(r.host.state, 'playing');
+  r.run(60);
+  inStep(r);
+});
+
+test('someone who comes to watch while the ways are up sees them, and the fight after', async () => {
+  const r = await atTheFork();
+  r.guest.coop.choose(1, 1);
+  r.settle();
+  r.watch(await browser());
+  r.settle();
+  assert.deepEqual(progress(r), r.all(() => ['between', [0, 1], [0]]));
+  assert.deepEqual(r.all((g) => g.coop.run!.picked), r.all(() => [null, 1]));
+  r.host.coop.choose(0, 1);
+  r.settle();
+  assert.deepEqual(progress(r), r.all(() => ['playing', [], [0, 1]]));
+  assert.deepEqual(odd(r), r.all(() => []));
+});
+
+test('a guest who comes back while the ways are up picks one, and the run is in step', async () => {
+  const r = await atTheFork();
+  r.hostLink.drop();
+  const guest = await backAgain(r);
+  assert.deepEqual([guest.state, guest.coop.run!.ways], ['between', [0, 1]]);
+  pickWays(r, 1, 1);
+  r.run(60);
+  inStep(r);
+});
+
+test('the computer goes along with the way that the host picks', async () => {
+  const r = await atTheFork();
+  r.hostLink.drop();
+  r.host.online!.carryOn();
+  assert.deepEqual(r.host.coop.run!.picked, [null, null], 'and picks none by itself');
+  r.host.coop.choose(0, 1);
+  assert.deepEqual([r.host.state, r.host.coop.run!.path], ['playing', [0, 1]]);
+});
+
+test('a guest left alone picks the way for both', async () => {
+  const r = await atTheFork();
+  r.guestLink.drop();
+  r.guest.online!.carryOn();
+  r.guest.coop.choose(1, 0);
+  assert.deepEqual([r.guest.state, r.guest.coop.run!.path], ['playing', [0, 0]]);
+});
+
+/** The ace is beaten: there are two picks each. */
+async function aceBeaten(): Promise<Room> {
+  const r = await atTheFork(), way = r.host.coop.run!.map[1].findIndex((s) => s.kind === 'ace');
+  pickWays(r, way, way);
+  r.run(30);
+  win(r, 9, 9);
+  return r;
+}
+
+test('after an ace both pick twice, and then the next fight begins', async () => {
+  const r = await aceBeaten();
+  chooseBoth(r);
+  assert.deepEqual(r.all((g) => [g.state, g.coop.run!.picksLeft]), r.all(() => ['between', 1]));
+  chooseBoth(r);
+  same(runs(r), 'run');
+  assert.deepEqual(r.all((g) => g.state), r.all(() => 'playing'));
+  r.run(30);
+  inStep(r);
+});
+
+/** The mission after it is under way. */
+async function missionFlown(): Promise<Room> {
+  const r = await aceBeaten();
+  chooseBoth(r);
+  chooseBoth(r);
+  r.run(30);
+  return r;
+}
+/** ...and has failed, though both ships are still there. */
+async function missionFailed(): Promise<Room> {
+  const r = await missionFlown(), { world } = r.host;
+  for (const [i, s] of world!.ships.entries()) if (i < 2) Object.assign(s, { alive: false, left: true }); // (as when the others have towed the wreck away)
+  world!.endTimer = 0.5 * world!.dt;
+  r.runUntil(() => r.all((g) => g.state).every((s) => s !== 'playing'), 'the mission is over everywhere');
+  return r;
+}
+
+test('a failed mission is one on every screen, and the run goes on', async () => {
+  const r = await missionFailed();
+  assert.deepEqual(r.all((g) => [g.state, g.coop.run!.failed, g.coop.run!.won]), r.all(() => ['between', true, 3]));
+  pickWays(r, 0, 0);
+  assert.deepEqual(r.all((g) => g.state), r.all(() => 'playing'));
+});
+
+test('a guest who comes back after a failed mission has the run as it stands', async () => {
+  const r = await missionFailed();
+  r.hostLink.drop();
+  await backAgain(r);
+  same(runs(r), 'run');
+  assert.ok(r.guest.coop.run!.failed);
+});
+
+test('someone who comes to watch after a failed mission sees the run as it stands, also in the next fight', async () => {
+  const r = await missionFailed();
+  pickWays(r, 0, 0);
+  r.watch(await browser());
+  r.settle();
+  same(runs(r), 'run');
+  assert.deepEqual(r.watchers.map((g) => g.state), ['playing', 'playing']);
+});
+
+test('the computer wingman picks twice after an ace', async () => {
+  const r = await aceBeaten();
+  r.hostLink.drop();
+  r.host.online!.carryOn();
+  r.host.coop.choose(0, 0);
+  r.settle();
+  assert.equal(r.host.coop.run!.picksLeft, 1);
+  r.host.coop.choose(0, 0);
+  r.settle();
+  assert.deepEqual([r.host.state, r.host.coop.run!.runs.map((o) => o.picks.length)], ['playing', [3 + 1, 3 + 1]]);
+});
+
+test('whoever watches hears how a mission ended, even if their page missed that a bigger ship had come', async () => {
+  const r = await missionFlown(), [watcher] = r.watchers, seat = watcher.world!.ships.findIndex((s) => s.side === 1);
+  watcher.world!.ships[seat].crewMax = 1; // (as if a tiny ship were still there)
+  const crew = watcher.world!.ships.map((_, i) => (i === seat ? 5 : 0));
+  watcher.online!.receive({ type: 'duel', k: watcher.online!.results.length, crew, energy: crew.map(() => 0) } as never);
+  assert.equal(watcher.state, 'over');
+});
+
 // ---------------------------------------------------------------- what each of them sees and presses
 
 /** The real game hosts, or has joined. */
 async function seated(seat: 'host' | 'guest') {
   const p = await openGame(), other = await browser();
+  inALine(p.game.config);
   other.myName = 'Ann';
   const r = (seat === 'host' ? await meet(p.game, other) : await meet(other, p.game)) as unknown as AnyRoom;
   return { p, r, other };
@@ -930,6 +1198,7 @@ for (const seat of ['host', 'guest'] as const) test(`no start ring closes in on 
 // (Someone who watches hears that the computer flies only after the fight has come. Grouped, as drawing is slow.)
 test('a spectator sees no start ring on the computer wingman, and sees it again once the guest is back', async () => {
   const r = await run(), { game } = await openGame(), { host } = r;
+  inALine(game.config);
   r.watch(game as unknown as FakeGame);
   r.settle();
   game.setRendering(true);
@@ -1083,6 +1352,61 @@ test('a host whose guest left between two fights is offered to carry on or to en
   const { p } = await leftBetween();
   assert.ok(p.text('gauntlet-between').includes('Ann left the game.Carry on with a computer wingman (Enter)End the run (hold Esc)'), p.text('gauntlet-between'));
 });
+
+/** The guest is lost between two fights, and may still come back. */
+async function lostWhileChoosing() {
+  const seat = await hosting(), { p, r } = seat;
+  win(r, 9, 9);
+  r.hostLink.drop();
+  p.tick(70);
+  return seat;
+}
+const where = ({ game }: BareGame) => [game.state, game.overlay];
+
+test('between two fights with the guest there, nothing offers to stop waiting', async () => {
+  const { p, r } = await hosting();
+  win(r, 9, 9);
+  p.tick(70);
+  assert.deepEqual([...where(p), p.shows('btn-stop-waiting')], ['between', 'gauntlet', false]);
+});
+
+test('between two fights a host whose guest is lost can hold a button to end the run', async () => {
+  const { p } = await lostWhileChoosing();
+  p.assertSays('gauntlet-between', 'Ann lost connection. Waiting for them to come back...');
+  assert.equal(p.text('btn-stop-waiting'), 'End the run (hold Esc)');
+});
+
+test('the button to stop waiting, let go of too early, does nothing', async () => {
+  const { p } = await lostWhileChoosing(), { game } = p;
+  game.holdButton('stopWaiting');
+  p.tick(30);
+  game.releaseButton('stopWaiting');
+  p.tick(90);
+  assert.deepEqual(where(p), ['between', 'gauntlet']);
+});
+
+test('a tap of Esc does nothing to the wait between two fights', async () => {
+  const { p } = await lostWhileChoosing();
+  p.press('Escape');
+  p.tick(5);
+  assert.deepEqual(where(p), ['between', 'gauntlet']);
+});
+
+test('Esc held fills the button that stops the wait', async () => {
+  const { p } = await lostWhileChoosing();
+  p.down('Escape');
+  p.tick(30);
+  assert.match(p.html('id="btn-stop-waiting"'), / (49|50|51)[.\d]*%/);
+});
+
+for (const [how, hold] of [['the button', (p) => p.game.holdButton('stopWaiting')], ['Esc', (p) => p.down('Escape')]] as [string, (p: BareGame) => void][]) {
+  test(`between two fights, holding ${how} stops the wait, and keeps the room`, async () => {
+    const { p } = await lostWhileChoosing();
+    hold(p);
+    p.tick(66);
+    assert.equal(p.game.online!.waiting, true);
+  });
+}
 
 test('a computer wingman taken on between two fights is ready, and nothing more is offered', async () => {
   const { p } = await leftBetween();
@@ -1243,7 +1567,7 @@ test('a guest who flies on alone sees no cloaked computers in a pause, and keeps
 });
 
 test('whoever carries on alone gets the countdown that the host had set, and so do those who watch', async () => {
-  const start = async () => { const r = inPicker(await room({ host: { 'config/campaign.json': { countdown: 2 } } })); r.ready(); r.run(180); return r; };
+  const start = async () => { const r = inPicker(await room({ host: inLine({ 'config/campaign.json': { countdown: 2 } }) })); r.ready(); r.run(180); return r; };
   const r = await start();
   r.watch(await browser());
   r.settle();

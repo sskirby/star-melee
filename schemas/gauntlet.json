@@ -84,6 +84,79 @@
     "^_": {}
    }
   },
+  "picks": {
+   "type": "object",
+   "properties": {
+    "ship": {
+     "type": "integer",
+     "minimum": 1,
+     "maximum": 5
+    },
+    "ace": {
+     "type": "integer",
+     "minimum": 1,
+     "maximum": 5
+    },
+    "mission": {
+     "type": "integer",
+     "minimum": 1,
+     "maximum": 5
+    },
+    "boss": {
+     "type": "integer",
+     "minimum": 1,
+     "maximum": 5
+    }
+   },
+   "required": [
+    "ship",
+    "ace",
+    "mission",
+    "boss"
+   ],
+   "additionalProperties": false,
+   "patternProperties": {
+    "^_": {}
+   }
+  },
+  "dock": {
+   "type": "number",
+   "minimum": 0,
+   "maximum": 1
+  },
+  "missions": {
+   "type": "array",
+   "items": {
+    "$ref": "#/definitions/GauntletMission"
+   }
+  },
+  "convoy": {
+   "type": "object",
+   "properties": {
+    "transports": {
+     "type": "integer",
+     "minimum": 1,
+     "maximum": 20
+    },
+    "stop": {
+     "type": "integer",
+     "minimum": 1,
+     "maximum": 20
+    },
+    "hp": {
+     "$ref": "#/definitions/PerPlayer"
+    }
+   },
+   "required": [
+    "transports",
+    "stop",
+    "hp"
+   ],
+   "additionalProperties": false,
+   "patternProperties": {
+    "^_": {}
+   }
+  },
   "upgrades": {
    "type": "array",
    "items": {
@@ -100,6 +173,10 @@
   "graft",
   "choices",
   "points",
+  "picks",
+  "dock",
+  "missions",
+  "convoy",
   "upgrades"
  ],
  "additionalProperties": false,
@@ -116,6 +193,18 @@
     },
     "hazards": {
      "$ref": "#/definitions/HazardLevel"
+    },
+    "stops": {
+     "type": "array",
+     "items": {
+      "$ref": "#/definitions/StopKind"
+     },
+     "minItems": 1,
+     "maxItems": 5,
+     "uniqueItems": true
+    },
+    "boss": {
+     "$ref": "#/definitions/GauntletMission"
     }
    },
    "required": [
@@ -124,7 +213,7 @@
     "hazards"
    ],
    "additionalProperties": false,
-   "description": "One fight of a gauntlet: who comes, and where.",
+   "description": "One column of a gauntlet's map: who comes there, and where.",
    "patternProperties": {
     "^_": {}
    }
@@ -157,6 +246,80 @@
     "normal",
     "high"
    ]
+  },
+  "StopKind": {
+   "type": "string",
+   "enum": [
+    "ship",
+    "ace",
+    "mission",
+    "boss",
+    "dock"
+   ],
+   "description": "What a stop on the map of a gauntlet can be: a plain fight, one with a stronger ship and pilot, a mission, a boss, or a dock that brings crew back."
+  },
+  "GauntletMission": {
+   "type": "object",
+   "properties": {
+    "id": {
+     "type": "string"
+    },
+    "worth": {
+     "$ref": "#/definitions/NonNegative"
+    },
+    "seconds": {
+     "$ref": "#/definitions/Positive",
+     "description": "In place of what the mission has itself."
+    },
+    "ships": {
+     "$ref": "#/definitions/PerPlayer"
+    },
+    "atOnce": {
+     "$ref": "#/definitions/PerPlayer"
+    },
+    "crew": {
+     "$ref": "#/definitions/PerPlayer"
+    },
+    "power": {
+     "$ref": "#/definitions/PerPlayer"
+    },
+    "rocks": {
+     "$ref": "#/definitions/PerPlayer"
+    }
+   },
+   "required": [
+    "id",
+    "worth"
+   ],
+   "additionalProperties": false,
+   "description": "A mission of config/missions.json as a gauntlet has it, or its own raid on a convoy (\"convoy\") or tug of war (\"tug\").",
+   "patternProperties": {
+    "^_": {}
+   }
+  },
+  "Positive": {
+   "type": "number",
+   "exclusiveMinimum": 0
+  },
+  "PerPlayer": {
+   "type": "object",
+   "properties": {
+    "one": {
+     "$ref": "#/definitions/NonNegative"
+    },
+    "more": {
+     "$ref": "#/definitions/NonNegative"
+    }
+   },
+   "required": [
+    "one",
+    "more"
+   ],
+   "additionalProperties": false,
+   "description": "A number of a mission or a goal in the melee: with one player on the team, and how much more for each other one.",
+   "patternProperties": {
+    "^_": {}
+   }
   },
   "GauntletUpgrade": {
    "type": "object",
@@ -236,10 +399,6 @@
    "patternProperties": {
     "^_": {}
    }
-  },
-  "Positive": {
-   "type": "number",
-   "exclusiveMinimum": 0
   },
   "Gear": {
    "type": "object",

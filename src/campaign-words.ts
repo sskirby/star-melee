@@ -528,24 +528,24 @@ export function oddText(c: Campaign): string {
   return odd ? `Next battle: ${odd.name}. ${odd.text}` : '';
 }
 
-/** What stands over a battle that is about more than beating the others, or that ours are leaving, on a line each. '' in any other, or once it is decided. */
-export const holdText = (world: World | null | undefined): string => [world && world.leaving !== null && wayOutText(world), goalText(world)].filter(Boolean).join('\n');
+/** What stands over a battle that is about more than beating the others, or that ours are leaving, on a line each. '' in any other, or once it is decided. `here`: who plays on this screen. */
+export const holdText = (world: World | null | undefined, here: readonly number[] = [0]): string => [world && world.leaving !== null && wayOutText(world), goalText(world, here)].filter(Boolean).join('\n');
 
 /** How long to last, how a convoy fares, who has the wreck, when the ship to protect can jump, or what to do about the flagship. (Also as ours leave: those that stay can still do it.) */
-function goalText(world: World | null | undefined): string {
+function goalText(world: World | null | undefined, here: readonly number[]): string {
   const left = world ? secondsToHold(world) : null, convoy = world?.convoys[0];
-  if (world?.hulks.length) return world.endTimer !== null ? '' : tugText(world, world.hulks[0]);
+  if (world?.hulks.length) return world.endTimer !== null ? '' : tugText(world, world.hulks[0], here);
   if (world?.ward) return left === null ? '' : `Jump drive ready in ${Math.ceil(left)} s`;
   if (convoy) return world.held || world.endTimer !== null ? '' : [convoy.caught || convoy.away ? `${underWay(convoy)} to stop` : `${convoy.count} transport${convoy.count === 1 ? '' : 's'} to stop`, convoy.caught && `${convoy.caught} stopped`, convoy.away && `${convoy.away} got away`].filter(Boolean).join(', '); // (short: small screens have little room)
-  return left === null ? flagshipText(world) : `Hold out: ${Math.ceil(left)} s`;
+  return left === null ? flagshipText(world) : left > 0 || !world!.holdOut!.exit ? `Hold out: ${Math.ceil(left)} s` : '';
 }
 
 /** Who has the wreck, and what to do about it. (Short, as above.) */
-function tugText(world: World, h: Hulk): string {
+function tugText(world: World, h: Hulk, here: readonly number[]): string {
   const tower = towerOf(world, h);
   if (!tower) return world.tug!.falls ? 'Hook the ship before it falls' : 'Fly to the wreck to hook it';
   if (tower.side !== 0) return 'They have the wreck: stop them';
-  return tower.player === 0 ? 'Tow it into your gate' : 'Your side tows it: cover them';
+  return here.includes(tower.player) ? 'Tow it into your gate' : 'Your side tows it: cover them';
 }
 
 /** How long it is until the way out opens, and then how many ships still have to fly into it. (Short, for the room between a phone's buttons.) */

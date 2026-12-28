@@ -1,7 +1,5 @@
-// Team battles: each player gets a random team of ships that fits their
-// budget (the sum of the ships' balance scores), and the teams fight one duel
-// at a time. The winner of a duel stays in, keeping the damage it took, and
-// faces the next ship of the other team until one team has no ships left.
+// The random teams of a melee: ships whose balance scores add up to at most a budget, in the order they fight in.
+// Also how a fight ended, and the checks of teams and results that another browser sends.
 //
 // Pure TypeScript with no DOM, so the tests and tools run it in Node.
 
@@ -101,81 +99,23 @@ export function teamScore(team: string[], shipById: (id: string) => Scored | und
 /** A sum of scores, as shown: decimal scores add up with rounding noise (20.1 + 21.2 + 19.3 is 60.599999999999994). */
 export const scoreText = (score: number): string => String(Number(score.toPrecision(12)));
 
-/** One ship of a team. `crew`/`energy`: null = fresh and full; otherwise what it carries into its next duel. */
-export interface TeamEntry { id: string; crew: number | null; energy: number | null; lost: boolean }
-
-/** How a duel ended: each ship's crew (0 = destroyed) and energy. */
-export interface DuelResult { crew: number[]; energy: (number | null)[] }
-
-export interface DuelRecord { ships: string[]; crew: number[]; winner: number }
+/** How a fight ended: each ship's crew (0 = destroyed). `failed`: the players (side 0) didn't do what their mission was, though they still have a ship. */
+export interface DuelResult { crew: number[]; failed?: true }
 
 /**
- * The state of a team battle between two teams: who has fought, who is lost,
- * and how much crew the ship that is still in carries into its next duel.
+ * Read the result of a finished fight from its world: a ship that is alive,
+ * or flew off as the fight was decided, keeps its crew, plus the crew still out in its crewed drones (they fly
+ * home once it is over).
  */
-export class TeamMatch {
-  rules: Partial<TeamsConfig>;
-  teams: TeamEntry[][];
-  /** Index of each team's ship that fights next. */
-  next = [0, 0];
-  /** One result per duel fought. */
-  duels: DuelRecord[] = [];
-
-  /** `teams`: two lists of ship ids, in fighting order. */
-  constructor(teams: string[][], rules: Partial<TeamsConfig>) {
-    this.rules = rules;
-    this.teams = teams.map((t) => t.map((id) => ({ id, crew: null, energy: null, lost: false })));
-  }
-
-  get over(): boolean { return this.next.some((n, p) => n >= this.teams[p].length); }
-
-  /** Team index that won, -1 if both ran out together, null while still going. */
-  get winner(): number | null {
-    if (!this.over) return null;
-    const left = this.next.map((n, p) => n < this.teams[p].length);
-    return left[0] ? 0 : left[1] ? 1 : -1;
-  }
-
-  /** The two ships of the next duel: each with the crew and energy it has left, where null means full. */
-  nextDuel(): { id: string; crew: number | null; energy: number | null }[] {
-    return this.teams.map((t, p) => { const { id, crew, energy } = t[this.next[p]]; return { id, crew, energy }; });
-  }
-
-  remaining(p: number): number { return this.teams[p].length - this.next[p]; }
-
-  /**
-   * Read the result of a finished duel from its world: a ship that is alive
-   * keeps its crew, plus the crew still out in its crewed drones (they fly
-   * home between duels).
-   */
-  static resultOf(world: World): DuelResult {
-    const crew = world.ships.map((s) => {
-      if (!s.alive) return 0;
-      let c = s.crew;
-      for (const d of world.drones) if (d.alive && d.owner === s && d.ab.crewFromShip) c += Math.max(0, Math.round(d.crew));
-      return Math.min(s.crewMax, Math.max(1, c)); // (crewMax last: the other player refuses more than that, see checkDuelResult)
-    });
-    return { crew, energy: world.ships.map((s) => (s.alive ? Math.min(s.cfg.energy.max, Math.round(s.energy * 100) / 100) : 0)) };
-  }
-
-  /**
-   * Record a finished duel (see resultOf). `crew[p]` is what player p's ship
-   * has left; 0 means it was destroyed and that team's next ship comes in.
-   */
-  record({ crew, energy = [] }: { crew: number[]; energy?: (number | null)[] }): DuelRecord {
-    const ids = this.nextDuel().map((e) => e.id);
-    crew.forEach((c, p) => {
-      const e = this.teams[p][this.next[p]];
-      if (c <= 0) { e.lost = true; e.crew = 0; e.energy = null; this.next[p]++; return; }
-      e.crew = this.rules.survivorKeepsCrew === false ? null : c;
-      e.energy = this.rules.survivorKeepsEnergy && energy[p] != null ? energy[p] : null;
-    });
-    const alive = crew.map((c) => c > 0);
-    const winner = alive[0] && !alive[1] ? 0 : alive[1] && !alive[0] ? 1 : -1;
-    const result = { ships: ids, crew: crew.slice(), winner };
-    this.duels.push(result);
-    return result;
-  }
+export function resultOf(world: World): DuelResult {
+  const crew = world.ships.map((s) => {
+    if (!s.alive && !s.left) return 0;
+    let c = s.crew;
+    for (const d of world.drones) if (d.alive && d.owner === s && d.ab.crewFromShip) c += Math.max(0, Math.round(d.crew));
+    return Math.min(s.crewMax, Math.max(1, c)); // (crewMax last: the other player refuses more than that, see checkDuelResult)
+  });
+  const failed = world.winner !== 0 && world.ships.some((s, i) => s.side === 0 && crew[i] > 0);
+  return { crew, ...(failed && { failed }) };
 }
 
 // ---------------------------------------------------------------- online checks
@@ -211,19 +151,9 @@ export function teamFits(team: string[], budget: number, ships: Scored[], rules:
   return team.length === 1 && byId.get(team[0])!.score === cheapest && cheapest > budget;
 }
 
-/**
- * The host's result for the duel in progress: crew and (optionally) energy
- * for both ships, crew from 0 to each ship's crewMax, energy from 0 to
- * each ship's battery size.
- * `limits` are for the two ships fighting.
- */
-export function checkDuelResult(msg: unknown, limits: { crewMax: number; energyMax: number }[]): DuelResult | null {
-  const m = msg as { crew?: unknown; energy?: unknown } | null | undefined;
-  const ok = (a: unknown, max: (i: number) => number): a is number[] => Array.isArray(a) && a.length === limits.length
-    && a.every((v, i) => typeof v === 'number' && Number.isFinite(v) && v >= 0 && v <= max(i));
-  const crew = m?.crew;
-  if (!ok(crew, (i) => limits[i].crewMax)) return null;
-  const energy = m?.energy == null ? limits.map(() => null) : m.energy;
-  if (m?.energy != null && !ok(energy, (i) => limits[i].energyMax)) return null;
-  return { crew: crew.slice(), energy: (energy as (number | null)[]).slice() };
+/** The host's result for the fight in progress: crew for each ship, from 0 to its `crewMax`. */
+export function checkDuelResult(msg: unknown, limits: { crewMax: number }[]): DuelResult | null {
+  const { crew, failed } = (msg ?? {}) as { crew?: unknown; failed?: unknown };
+  if (!Array.isArray(crew) || crew.length !== limits.length) return null;
+  return crew.every((v, i) => typeof v === 'number' && Number.isFinite(v) && v >= 0 && v <= limits[i].crewMax) ? { crew: crew.slice(), ...(failed === true && { failed }) } : null;
 }

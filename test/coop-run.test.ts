@@ -4,6 +4,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { clearReports, counted } from './fakes/reports.ts'; // (first: see there)
 import { openGame, words, type BareGame } from './bare-game.ts';
+import { inALine } from './helpers.ts';
 import type { NetLink } from '../src/net.ts';
 
 const CONCORD = 'concord_explorer', TALON = 'talon_interceptor';
@@ -13,6 +14,7 @@ const CONCORD = 'concord_explorer', TALON = 'talon_interceptor';
 /** The menu, with the gauntlet for one. */
 async function menuForOne(options?: Parameters<typeof openGame>[0]): Promise<BareGame> {
   const p = await openGame(options);
+  inALine(p.game.config);
   p.game.setMode('gauntlet');
   return p;
 }
@@ -88,7 +90,7 @@ test('player 2\'s special key brings them into the gauntlet', async () => {
   p.press('Quote');
   assert.ok(p.game.coop.isPicked);
   assert.deepEqual(columns(p).map((column) => column.slice(0, 8)), ['Player 1', 'Player 2']);
-  p.assertSays('menu', 'Two players side by side against 8 ever stronger pairs');
+  p.assertSays('menu', 'Two players side by side over a map of 8 ever harder stops');
   p.assertSays('announcer', 'Player 1: ', ', human.', 'Player 2: ', ', human.');
 });
 
@@ -256,7 +258,7 @@ test('the two fight on one side, in the ships they picked', async () => {
 
 test('the HUD names all four ships, and how far the run is', async () => {
   const p = await firstFight();
-  p.assertSays('hud', 'P1 Concord Explorer', 'P2 Talon Interceptor', 'Computer 1 (Easy)', 'Computer 2 (Easy)', 'Fight 1 of 8 · 0 points');
+  p.assertSays('hud', 'P1 Concord Explorer', 'P2 Talon Interceptor', 'Computer 1 (Easy)', 'Computer 2 (Easy)', 'Stop 1 of 8 · 0 points');
 });
 
 test('both fly at once, each with their own keys', async () => {
@@ -274,7 +276,7 @@ test('the fight goes on when one of the two is lost, and can still be won', asyn
   p.tick(30);
   assert.equal(p.game.state, 'playing');
   win(p, 9);
-  assert.equal(p.title('gauntlet-between'), 'Fight 1 of 8 won');
+  assert.equal(p.title('gauntlet-between'), 'Stop 1 of 8 won');
 });
 
 test('the ships of the first fight are built ahead, on the menu', async () => {
@@ -285,7 +287,8 @@ test('the ships of the first fight are built ahead, on the menu', async () => {
 test('the ships of the next fight are built ahead, once this one is won', async () => {
   const p = await firstFight(), { game } = p;
   win(p, 9, 9);
-  assert.deepEqual(game.nextShips(), game.coop.run!.start.seats.map((s) => s.ship));
+  const { runs } = game.coop.run!;
+  assert.deepEqual(game.nextShips(), [...runs.map((r) => r.ship), ...runs.map((r) => r.opponents[1])]);
 });
 
 // ---------------------------------------------------------------- between two fights
@@ -297,10 +300,10 @@ test('after a won fight each hears how their ship is, and whether it was lost', 
 
 test('a screen reader hears how both are, what they can pick and who comes next', async () => {
   const p = await choosing();
-  p.assertSays('announcer', 'Fight 1 of 8 won.',
+  p.assertSays('announcer', 'Stop 1 of 8 won.',
     'Player 1: Concord Explorer: 13 of 20', 'Pick one: Repair',
     'Player 2: Player 2 was lost in this fight and has been towed home. Talon',
-    'Next: ', ' and ', ', Easy pilots.');
+    'Next: ', ' and ', ', Easy pilots, ');
 });
 
 test('a fire key still hammered from the fight picks nothing yet', async () => {
@@ -392,7 +395,7 @@ test('what each picked is theirs in the next fight', async () => {
 
 test('the HUD goes on to the second fight, with the points so far', async () => {
   const p = await secondFight();
-  assert.equal(p.text('run-line'), `Fight 2 of 8 · ${p.game.coop.run!.points} points`);
+  assert.equal(p.text('run-line'), `Stop 2 of 8 · ${p.game.coop.run!.points} points`);
 });
 
 // ---------------------------------------------------------------- the result
@@ -400,7 +403,7 @@ test('the HUD goes on to the second fight, with the points so far', async () => 
 test('a lost run says who won which fight, and what the run was worth', async () => {
   const p = await runOver();
   assert.equal(p.title('over'), 'Run over');
-  p.assertSays('over', ' and ', ' (Easy) won fight 2 of 8');
+  p.assertSays('over', ' and ', ' (Easy) won at stop 2 of 8');
   assert.equal(p.text('run-points'), `${p.points} points`);
 });
 
@@ -419,7 +422,7 @@ test('the result offers a new run, other ships and a replay', async () => {
   assert.deepEqual(['btn-rematch', 'btn-menu', 'btn-replay'].map((id) => p.text(id)), ['New run (Enter)', 'Change ships (Esc)', 'Watch replay of the last fight (R)']);
 });
 
-test('the result has nothing of a duel, a team battle or the leaderboard', async () => {
+test('the result has nothing of a duel, a melee or the leaderboard', async () => {
   const p = await runOver();
   assert.ok(!p.shows('send-run'));
   assert.ok(!p.shows('tally'));
@@ -441,13 +444,13 @@ test('a cleared run says who came home and who was towed', async () => {
   while (run.won < 7) { win(p, 9, 9); chooseBoth(p); }
   win(p, 9, 0);
   assert.equal(p.title('over'), 'Gauntlet cleared!');
-  p.assertSays('over', 'Concord Explorer (9 crew left) and Talon Interceptor (towed home) beat all 8 pairs');
+  p.assertSays('over', 'Concord Explorer (9 crew left) and Talon Interceptor (towed home) got past all 8 stops');
 });
 
 test('a fight that nobody survives ends the run, and the result says so', async () => {
   const p = await firstFight();
   p.destroy(0, 1, 2, 3);
-  p.assertSays('over', 'All four ships were lost in fight 1 of 8');
+  p.assertSays('over', 'All four ships were lost at stop 1 of 8');
 });
 
 test('a cleared run sounds like a win, and one that is over like a loss', async () => {

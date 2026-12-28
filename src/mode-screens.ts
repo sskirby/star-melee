@@ -8,12 +8,10 @@ import type { Game } from './main.ts';
 import { MELEE_SCREENS } from './melee-ui.tsx';
 import type { ModeId } from './modes/mode.ts';
 import type { ModeScreens } from './mode-ui.ts';
-import { TEAM_SCREENS } from './team-ui.tsx';
 
 const SCREENS: Readonly<Record<ModeId, ModeScreens>> = {
   duel: DUEL_SCREENS,
   practice: PRACTICE_SCREENS,
-  team: TEAM_SCREENS,
   melee: MELEE_SCREENS,
   gauntlet: GAUNTLET_SCREENS,
   coop: COOP_SCREENS,

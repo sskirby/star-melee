@@ -189,9 +189,10 @@ test('a fight of the gauntlet is told apart from a duel, with the upgrades of th
   const run = game.gauntlet.run!;
   game.gauntlet.fightOver({ crew: [run.ship.crew, 0] } as never);
   game.gauntlet.choose(0);
+  game.gauntlet.choose(0); // (the way)
   logs.length = 0;
   p.destroy(0);
-  assert.deepEqual(logs.map(({ attributes }) => [attributes.mode, attributes.gauntlet_fight, attributes.upgrades]), [['gauntlet', '2', run.upgrades[0].id]]);
+  assert.deepEqual(logs.map(({ attributes }) => [attributes.mode, attributes.gauntlet_fight, attributes.gauntlet_stop, attributes.upgrades]), [['gauntlet', '2', run.stop.kind, run.upgrades[0].id]]);
   assert.ok(counted.includes('match/gauntlet/vs-ai'));
 });
 

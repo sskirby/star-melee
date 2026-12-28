@@ -27,6 +27,9 @@ async function player(browser: Browser, tweaks?: TweakFiles, { phone = false } =
   const context = await browser.newContext({ viewport: { width: 480, height: 320 }, hasTouch: phone, isMobile: phone });
   // A busy machine can hold a page up for longer than the other waits before it hangs up (half of this, in real time).
   await context.route('**/config/net.json', (route) => route.fulfill({ json: { ...NET, connectTimeoutSeconds: 1e6 } }));
+  // No real matchmaking server: a host that reloads opens its room again, and a guest who waits for one asks for it.
+  await context.routeWebSocket(/peerjs/, () => {});
+  await context.route(/peerjs\.com/, (route) => route.abort());
   const page = await context.newPage();
   const errors: string[] = [];
   page.on('pageerror', (e) => errors.push(e.message));
@@ -243,6 +246,11 @@ test('a gauntlet for two, by the buttons: a pick each, then a lost partner: the 
   await run(host, guest, 60); // (a press counts once the screen has been there for a moment)
   await host.page.click('[data-offer="0.1"]');
   await guest.page.tap('[data-offer="1.1"]');
+  // ...and one way for the two.
+  await runUntil(async () => (await host.page.locator('[data-way]').count()) > 0 && (await guest.page.locator('[data-way]').count()) > 0, host, guest);
+  await host.page.click('#btn-fly');
+  await guest.page.tap('[data-way="0"]');
+  await guest.page.tap('#btn-fly');
   await reach('playing', host, guest);
   for (const p of [host, guest]) await p.page.evaluate(() => {
     Object.assign(window.__link, { token: 'secret', holdSeat: () => 'back' });
@@ -289,7 +297,7 @@ test('a host cannot run script on the guest through its tweaks', async ({ browse
   const g = guest.page;
   // The host's own tweaks have arrived: any still on their way would replace the bad ones the test sends next.
   await expect.poll(() => g.evaluate(() => window.kirbyMelee.ship('talon_interceptor').name), CONFIG_SWITCH).toBe(XSS);
-  await g.evaluate(() => window.kirbyMelee.setMode('team'));
+  await g.evaluate(() => window.kirbyMelee.setMode('gauntlet'));
   await g.evaluate(() => window.kirbyMelee.setMode('duel'));
   await expect(g.locator('#players .ship-card img')).toHaveCount(0);
   await expect(g.locator('#players .ship-card .name').filter({ hasText: XSS }).first()).toBeVisible();
@@ -385,10 +393,10 @@ test('the online status bar covers nothing on the match\'s screens', async ({ br
   const guest = await player(browser, { 'config/game.json': { arena: { width: 3000 } } });
   await connect(host, guest);
   await expect(guest.page.locator('#tweaks-note')).toHaveText(/host's config/, CONFIG_SWITCH); // one more line in the menu
-  // A phone's pause, between-duels and result screens, on the guest's page alone.
+  // A phone's pause, between-fights and result screens, on the guest's page alone.
   await guest.page.setViewportSize({ width: 844, height: 390 });
-  await host.page.evaluate(() => window.kirbyMelee.setMode('team'));
-  await expect.poll(async () => (await state(guest)).mode).toBe('team');
+  await host.page.evaluate(() => window.kirbyMelee.setMode('gauntlet'));
+  await expect.poll(async () => (await state(guest)).mode).toBe('gauntlet');
   await run(host, guest, 2);
   for (const p of [host, guest]) await p.page.evaluate(() => window.kirbyMelee.online!.setReady());
   await reach('playing', host, guest);
@@ -400,22 +408,16 @@ test('the online status bar covers nothing on the match\'s screens', async ({ br
     const bottom = Math.max(...[...el.children].filter((c) => !c.classList.contains('veil')).map((c) => c.getBoundingClientRect().bottom));
     return { scrolls: el.scrollHeight > el.clientHeight, under: bottom - document.querySelector('#net-info')!.getBoundingClientRect().top };
   });
-  const end = (p = guest) => p.page.evaluate(() => window.kirbyMelee.teamBattle.fightOver({ crew: [5, 0], energy: [5, 0] }));
-  for (const id of ['#pause', '#between', '#over']) {
-    if (id === '#between') {
-      await end();
-      // Before any scrolling, the button that goes on waits just above the bar.
-      const gap = await guest.page.evaluate(() => document.querySelector('#net-info')!.getBoundingClientRect().top - document.querySelector('#btn-next')!.getBoundingClientRect().bottom);
-      expect(gap).toBeGreaterThanOrEqual(0);
-      expect(gap).toBeLessThan(25);
-    }
-    if (id === '#over') while ((await state(guest)).state !== 'over') await end();
+  const end = (won: boolean, p = guest) => p.page.evaluate((crew) => { const { coop } = window.kirbyMelee; while (coop.run!.choosing) for (const i of [0, 1]) coop.run!.pick(i, 0); coop.fightOver({ crew }); }, won ? [5, 5, 0, 0] : [0, 0, 5, 5]);
+  for (const id of ['#pause', '#gauntlet-between', '#over']) {
+    if (id === '#gauntlet-between') await end(true);
+    if (id === '#over') await end(false);
     const { scrolls, under } = await covered(id);
     expect(scrolls, `${id} is taller than the phone, so its end could be under the bar`).toBe(true);
     expect(under, id).toBeLessThanOrEqual(0);
   }
 
-  // On a result screen much taller than the phone (as big teams make it), the button that goes on, and whom the next match
+  // On a result screen much taller than the phone (as a long run makes it), the button that goes on, and whom the next match
   // waits for, show above the bar before any scrolling.
   await guest.page.setViewportSize({ width: 844, height: 220 });
   await guest.page.locator('#over').evaluate((el) => { el.scrollTop = 0; });
@@ -423,14 +425,14 @@ test('the online status bar covers nothing on the match\'s screens', async ({ br
     const { x, width, top, bottom } = el.getBoundingClientRect();
     return bottom <= document.querySelector('#net-info')!.getBoundingClientRect().top && el.contains(document.elementFromPoint(x + width / 2, (top + bottom) / 2));
   };
-  const button = (name: RegExp) => guest.page.locator('#over').getByRole('button', { name }).evaluate(inView);
+  const button = (id: string) => guest.page.locator(id).evaluate(inView);
   const note = (text: RegExp) => guest.page.locator('#over').getByText(text).evaluate(inView);
   await guest.page.evaluate(() => window.kirbyMelee.startMatch()); // (the host is still in the match)
-  expect([await button(/Rematch/), await note(/^Waiting for/)], 'after pressing Rematch').toEqual([true, true]);
-  while ((await state(host)).state !== 'over') await end(host);
+  expect([await button('#btn-rematch'), await note(/^Waiting for/)], 'after pressing Rematch').toEqual([true, true]);
+  await end(false, host);
   await guest.page.locator('#btn-menu').focus();
   await host.page.evaluate(() => { window.kirbyMelee.showMenu(); window.kirbyMelee.setMode('duel'); });
-  expect([await button(/To the picker/), await note(/changed the next match/)], 'once the host has picked another mode').toEqual([true, true]);
+  expect([await button('#btn-menu'), await note(/changed the next match/)], 'once the host has picked another mode').toEqual([true, true]);
   await expect(guest.page.locator('#btn-menu'), 'whoever was at the button there before still is').toBeFocused();
   await guest.page.locator('#over').evaluate((el) => { el.scrollTop = el.scrollHeight; });
 
@@ -585,35 +587,6 @@ test('a host who looks elsewhere hears someone join', async ({ browser }) => {
   expect([...host.errors, ...guest.errors]).toEqual([]);
 });
 
-test('on a phone the ways on from a battle the other player left between duels are in view, clear of the status bar', async ({ browser }) => {
-  const { host, guest } = await duelUnderway(browser);
-  const h = host.page;
-  await h.setViewportSize({ width: 844, height: 390 });
-  await guest.page.evaluate(() => window.kirbyMelee.leaveOnline());
-  await expect(h.locator('#stopped')).toBeVisible();
-  await h.click('#btn-wait-next');
-  await connect(host, guest);
-  await h.evaluate(() => window.kirbyMelee.setMode('team'));
-  await expect.poll(() => guest.page.evaluate(() => window.kirbyMelee.mode)).toBe('team');
-  for (const p of [host, guest]) await p.page.evaluate(() => window.kirbyMelee.online!.setReady());
-  await reach('playing', host, guest);
-  await h.evaluate(() => window.kirbyMelee.teamBattle.fightOver({ crew: [5, 0], energy: [5, 0] }));
-  await guest.page.evaluate(() => window.kirbyMelee.leaveOnline());
-  await expect(h.locator('#between')).toContainText('Your opponent left the game.');
-  const { scrolls, bar, ends } = await h.evaluate(() => {
-    const el = document.querySelector('#between')!, box = (id: string) => document.querySelector(id)!.getBoundingClientRect();
-    return { scrolls: el.scrollHeight > el.clientHeight, bar: box('#net-info').top, ends: [box('#btn-wait-next').bottom, box('#btn-parted-menu').bottom] };
-  });
-  // And so is what they answer to: nothing lies over it.
-  expect(await h.locator('#between').getByText('Your room is still open.').evaluate((el) => {
-    const { x, y, width, height } = el.getBoundingClientRect();
-    return el.contains(document.elementFromPoint(x + width / 2, y + height / 2));
-  })).toBe(true);
-  expect(scrolls, 'taller than the phone').toBe(true);
-  for (const end of ends) expect(end).toBeLessThanOrEqual(bar);
-  expect([...host.errors, ...guest.errors]).toEqual([]);
-});
-
 test('a guest sent a broken ending, or a world that only breaks once it is drawn, leaves too', async ({ browser }) => {
   test.slow();
   const { host, guest } = await duelUnderway(browser);
@@ -720,11 +693,11 @@ test('flying by touch online: no Leave button among the controls, and the button
   await expect(g.locator('#btn-quit')).toBeVisible();
   await expect(g.locator('#btn-leave')).toBeVisible();
 
-  // Between duels that screen has its own button, except that a spectator, whose thumbs are idle, keeps the bar's.
+  // Between two fights that screen has its own button, except that a spectator, whose thumbs are idle, keeps the bar's.
   await g.evaluate(() => {
     const k = window.kirbyMelee;
     k.online!.lock!.paused = false;
-    k.setOverlay('between');
+    k.setOverlay('gauntlet');
   });
   await expect(g.locator('#btn-leave')).toHaveCount(0);
   await g.evaluate(() => { const k = window.kirbyMelee; Object.defineProperty(k, 'spectating', { get: () => true }); k.render(); });
