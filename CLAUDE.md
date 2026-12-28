@@ -171,7 +171,7 @@ their failures and totals. Keep new tools that way. If you don't know how much a
   on `main`. Look at the win rate and at "special unused": the pilot often stops using an ability that has changed. If a balance shifts that nobody asked
   to change, ask the owner.
 - **What a campaign keeps** changes (`src/campaign.ts`, `src/saved-campaign.ts`): one saved by an older release must still load, also in the middle
-  of a battle. `test/old-campaigns.test.ts` does that with real ones. Give it one that has what is new, as the comment at its top says, and never change the old ones.
+  of a battle. `test/old-campaigns.test.ts` does that with real ones. The comment at its top says how to add one that has what is new. Never change the old ones.
 - **Online messages** are sent, received or acted on differently (`src/net.ts`,
   `src/online.ts`, `src/match-flow.ts`): if `tla/README.md` says a model covers them, change the model
   to match and run it.
@@ -256,9 +256,6 @@ In browser tests every click counts, unless the test calls `doubleClicks(page)` 
   screen: the lowest), which is what their browsers leave. Upright, the game only asks to be turned.
   The iPhone SE is about 2.5% of phones in North America and Europe (2026). If keeping it working gets in the way, the owner would rather drop it: ask.
 - **Tablets, held sideways:** all, as they are larger than those.
-
-CI's font is wider than the cloud's. Check a layout with its longest texts, and with a font about as wide as CI's:
-`FONTCONFIG_FILE=$PWD/tools/wide-font.conf` before the command that opens the browser (Linux only).
 
 A layout fault that only shows on a smaller screen or in a smaller window is not a bug: don't fix it, report it or put it on the backlog, and don't write
 tests for such sizes. (Keep those there are, unless they get in the way.)

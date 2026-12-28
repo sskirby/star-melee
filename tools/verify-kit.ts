@@ -24,6 +24,7 @@ import { fileURLToPath } from 'node:url';
 import { chromium } from '@playwright/test';
 import type { BrowserContextOptions, Locator, Page } from '@playwright/test';
 import { build, preview } from 'vite';
+import { FONTS_ENV } from './fonts.ts';
 import { openGame } from '../e2e/fixtures.ts';
 import { playAsAPlayer } from '../live/as-a-player.ts';
 import type { TweakFiles } from '../src/types.ts';
@@ -97,7 +98,7 @@ export async function openKit({ url = process.env.VERIFY_URL, out = process.env.
     url = server.resolvedUrls!.local[0];
   }
   // Software WebGL, so it draws the same with or without a GPU.
-  const browser = await chromium.launch({ args: ['--use-angle=swiftshader', '--enable-unsafe-swiftshader'] });
+  const browser = await chromium.launch({ args: ['--use-angle=swiftshader', '--enable-unsafe-swiftshader'], env: FONTS_ENV });
   const site = url.replace(/[?#].*$/, '').replace(/\/?$/, '/'); // (without a query of its own)
   if (asAPlayer) {
     const own = await browser.newContext({ viewport: { width: 640, height: 400 } }); // (small, as it is drawn by the CPU)
