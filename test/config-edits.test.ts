@@ -10,7 +10,7 @@ import { TWEAKS_KEY, TweakStore, exportTweaks, tweakedReadJson } from '../src/tw
 import type { Config, Json, TweakFiles } from '../src/types.ts';
 import { readJson, memoryStorage } from './helpers.ts';
 
-const TALON = 'config/ships/talon_interceptor.json', WEDGE = 'config/ships/dominion_wedge.json', TEAMS = 'config/teams.json';
+const TALON = 'config/ships/talon_interceptor.json', TEAMS = 'config/teams.json';
 
 /** The game's files, each read from the disk once. */
 const texts = new Map<string, Promise<string>>();
@@ -23,7 +23,7 @@ const shipped = async (path: string): Promise<Json> => {
 class Browser {
   saved = new Map<string, string>();
   storage = memoryStorage(this.saved);
-  /** Answers for some of the server's files, in place of the real ones. */
+  /** Some of the game's files as another release has them, in place of the real ones. */
   server: Record<string, () => Json> = {};
 
   constructor(tweaks?: TweakFiles) { if (tweaks) this.put(tweaks); }
@@ -58,7 +58,7 @@ class Tab {
 
   constructor(browser: Browser) {
     this.edits = new ConfigEdits({
-      view: { showFile() {}, showLoading() {}, showStatus() {}, showFiles: (files) => { this.files = files; } },
+      view: { showFile() {}, showStatus() {}, showFiles: (files) => { this.files = files; } },
       readJson: async (path) => { await this.gate; return browser.read(path); },
       ships: [],
       apply: async () => 'They apply from the next match.',
@@ -109,7 +109,6 @@ class Tab {
 /** Let everything that can go on now do so. */
 const turn = () => new Promise<void>((r) => { setImmediate(r); });
 const exported = (files: TweakFiles, configVersion = CONFIG_VERSION): string => JSON.stringify(exportTweaks(files, configVersion));
-const busy = (path: string) => () => { throw new Error(`Could not download ${path} (503)`); };
 const ship = (config: Config, id: string) => config.ships.find((s) => s.id === id);
 /** The editor's line of news says each of these, in this order. */
 function assertSaid(tab: { said: string }, ...parts: string[]): void {
@@ -575,44 +574,6 @@ test("another tab's ship can be deleted here", async () => {
   const config = await b.config();
   assert.equal(ship(config, 'mine')?.name, 'Talon Interceptor II');
   assert.equal(ship(config, 'theirs'), undefined);
-});
-
-test('a first load that fails still lists the files to pick from', async () => {
-  const b = new Browser(), PATH = 'config/game.json';
-  b.server[PATH] = busy(PATH);
-  const tab = await b.edit();
-  assert.ok(tab.said.includes('game.json (503)'), tab.said);
-  assert.ok(tab.files.some((f) => f.path === PATH));
-  b.server = {};
-  await tab.edits.select(PATH);
-  assert.equal(tab.edits.shown, PATH);
-  assert.ok(tab.text.includes('"arena"'), tab.text);
-});
-
-/** Another ship was picked, and its file failed to load. `before`: the text shown when it was. */
-async function failedToLoad() {
-  const b = new Browser(), tab = await b.edit(TALON), before = tab.text;
-  b.server[WEDGE] = busy(WEDGE);
-  const picked = tab.edits.select(WEDGE);
-  assert.ok(tab.edits.loading);
-  await picked;
-  return { b, tab, before };
-}
-
-test('a file that fails to load is said so, and the one that was open stays', async () => {
-  const { tab, before } = await failedToLoad();
-  assertSaid(tab, 'dominion_wedge.json (503)', 'retry');
-  assert.equal(tab.edits.current, TALON);
-  assert.equal(tab.text, before);
-  assert.ok(!tab.edits.loading);
-});
-
-test('a file that fails to load once is not taken for a ship of your own', async () => {
-  const { b, tab } = await failedToLoad();
-  b.server = {};
-  await tab.edits.select(WEDGE);
-  assert.equal(tab.edits.shown, WEDGE);
-  assert.ok(tab.edits.defaultText.includes('"crew"'), 'Restore default, not Delete ship');
 });
 
 for (const [what, list, says] of [['that is empty', '', 'it has no "ships" list'], ['without a list of ships', '{}', 'it has no "ships" list'], ['that is not JSON', '{,', 'JSON']] as const) {

@@ -11,7 +11,7 @@ class FakeEditor {
 
   constructor({ onClose, ...options }: ConfigEditorOptions) {
     this.onClose = onClose;
-    this.edits = new ConfigEdits({ ...options, view: { showFile() {}, showLoading() {}, showFiles() {}, showStatus() {} }, reload: () => { this.reloads++; } });
+    this.edits = new ConfigEdits({ ...options, view: { showFile() {}, showFiles() {}, showStatus() {} }, reload: () => { this.reloads++; } });
   }
 
   get saving(): boolean { return this.edits.saving; }

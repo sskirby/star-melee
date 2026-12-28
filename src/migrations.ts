@@ -559,7 +559,7 @@ export const MIGRATIONS: Migration[] = [
           if (diffPatch(shipped, signature) !== undefined) putAt(m.files[file] ??= {}, ['signature'], inPlaceOf(shipped, signature));
         } else if (shipped) putAt(m.files[file] ??= {}, ['signature'], null);
       }
-      // The others may be for ships that a mod has on its server. (One for no ship at all did nothing before either.)
+      // The others may be for ships that a copy of the game with its own files has. (One for no ship at all did nothing before either.)
       for (const [id, { ship: _, ...signature }] of own) if (/^[\w-]+$/.test(id) && id !== 'index') m.files[shipFile(id)] ??= { signature };
     },
   },

@@ -1,8 +1,9 @@
 // Browser entry point: loads the config with the player's saved tweaks, starts the Game (main.ts), and
 // says what went wrong if it can't.
 
-import { fromTweaks, loadConfig, browserReadJson, DownloadError } from './config.ts';
+import { loadConfig } from './config.ts';
 import { describeProblems, type Problem } from './schema.ts';
+import { readShipped, SHIPPED_SHIPS } from './shipped-config.ts';
 import { TweakStore, tweakedReadJson } from './tweaks.ts';
 import { adoptSettings } from './settings.ts';
 import { clearStarting, markStarting, neverStarted } from './starting.ts';
@@ -15,7 +16,6 @@ import { stopZoom } from './screen.ts';
 import { renderFatal } from './ui.tsx';
 import { Game } from './main.ts';
 import { $ } from './element.ts';
-import type { ReadJson } from './types.ts';
 
 declare global {
   /** The running game, for console tinkering, the browser tests and the reel recorder. Set once boot() has started the game. */
@@ -25,7 +25,7 @@ declare global {
 async function boot() {
   stopZoom();
   startTelemetry(); // visitor count now; error reporting once the menu is up (src/telemetry.ts)
-  // Saved config tweaks apply on top of the files in config/. ?notweaks skips them for one visit.
+  // Saved config tweaks apply on top of the game's own files. ?notweaks skips them for one visit.
   const store = new TweakStore();
   const tweaksOff = new URLSearchParams(location.search).has('notweaks');
   const saved = store.load(); // once: it says what an update of the tweaks had to drop (store.warnings) only the first time
@@ -40,21 +40,16 @@ async function boot() {
   let game: Game, where = 'config';
   try {
     let problems: Problem[] = [];
-    const readJson: ReadJson = async (path) => {
-      const file = await browserReadJson(path);
-      if (path === 'config/ships/index.json' && Array.isArray(file?.ships)) setOwnShips(file.ships);
-      return file;
-    };
-    const config = await loadConfig(tweakedReadJson(readJson, tweaks), (found) => { problems = found; });
+    setOwnShips(SHIPPED_SHIPS);
+    const config = await loadConfig(tweakedReadJson(readShipped, tweaks), (found) => { problems = found; });
     if (problems.length) console.warn(`The config has mistakes the game can be played with:\n${describeProblems(problems)}`); // for whoever is editing the files
-    const mine = tweaked ? await fromTweaks(problems, browserReadJson) : [];
     where = 'start';
     if (tweaked) markStarting();
     game = new Game(config, { files: tweaks, tweaked, tweaksOff, saved: Object.keys(saved).length });
     // Saved tweaks that had to be updated for a new config format, and lost something on the way.
     const notes = [...store.warnings];
     // The game can be played with these, but the player may be wondering why a tweak does nothing.
-    if (mine.length) notes.push(`Something in your tweaks is not right:\n${describeProblems(mine)}`);
+    if (tweaked && problems.length) notes.push(`Something in your tweaks is not right:\n${describeProblems(problems)}`);
     if (notes.length) game.toast(notes.join('\n'), 15000);
     // Show the menu before building the demo battle behind it (ship models,
     // sky and central-body textures, shaders), which keeps the page busy for a while.
@@ -66,11 +61,11 @@ async function boot() {
     // The player's own tweaks are only to blame if they are in use, and not the host's.
     game.start((err) => showFatal(err, game.tweaks.tweaked && game.config.game === game.ownConfig.game ? store : null, { title: 'The game stopped' }), clearStarting);
   } catch (err) {
-    // The browser's settings or the connection: for the player to mend, and no fault of the tweaks.
-    const noWebGL = err instanceof NoWebGLError, theirs = noWebGL || err instanceof DownloadError;
-    showFatal(err, tweaked && !theirs ? store : null);
+    // The browser's settings: for the player to mend, and no fault of the tweaks.
+    const noWebGL = err instanceof NoWebGLError;
+    showFatal(err, tweaked && !noWebGL ? store : null);
     // (Tweaks that stop the game are an error: they are checked when saved, so an update of ours broke them.)
-    const report = theirs ? reportPlayerProblem : reportError;
+    const report = noWebGL ? reportPlayerProblem : reportError;
     report(err as Error, { where: noWebGL ? 'webgl' : where, tweaked: tweaked ? 'yes' : 'no' });
     return;
   }
@@ -107,7 +102,7 @@ function showFatal(err: unknown, store: TweakStore | null, { title = 'Could not 
   const go = (change: (u: URL) => void) => { const u = new URL(location.href); change(u); location.assign(u.href); };
   renderFatal($('#ui'), {
     title,
-    message: String((err as Error)?.message ?? err) + (err instanceof DownloadError ? '\n\nCheck your internet connection, then reload.' : ''),
+    message: String((err as Error)?.message ?? err),
     store,
     reload,
     onReload: () => location.reload(),

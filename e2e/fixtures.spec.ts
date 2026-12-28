@@ -54,7 +54,7 @@ const draws = (page: Page) => page.evaluate(() => {
 });
 
 test('chance gives every page the same numbers, also once it is loaded again, but no two the same room code', async ({ page, context }) => {
-  const file = '/config/game.json'; // (no game there, which would draw too)
+  const file = '/arena-fights.json'; // (no game there, which would draw too)
   await page.goto(file);
   const first = await draws(page), other = await context.newPage();
   await page.reload();

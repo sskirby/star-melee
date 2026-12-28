@@ -1,6 +1,6 @@
 // In-browser config editor: players change any config file as JSON, and the
 // changes are saved in this browser as tweaks (see tweaks.ts) that apply on
-// top of the files the server sends. This is the page's side of it: the list of files, the buttons,
+// top of the game's own files. This is the page's side of it: the list of files, the buttons,
 // the keys and what is said. The text box is in config-text.ts; what is edited, checked and saved, in config-edits.ts.
 
 import { ConfigEdits, SHIP_LIST, type ConfigEditsOptions, type EditsView, type ListedFile, type Said } from './config-edits.ts';
@@ -185,8 +185,6 @@ export class ConfigEditor implements EditsView {
     if (focused) nav.querySelector<HTMLElement>('.sel')?.focus({ preventScroll: true });
   }
 
-  showLoading(): void { this.text.locked = this.edits.loading; }
-
   showFile(): void {
     const { edits } = this, path = edits.shown!, was = $(this.root, '.path'), another = was.textContent !== path;
     this.text.show(edits.text, { label: `Text of ${path}`, originals: { shipped: edits.defaultText, saved: edits.savedText }, afresh: another });
@@ -227,7 +225,6 @@ export class ConfigEditor implements EditsView {
 
   /** Put one change back to the game's default, as an edit the player can undo (Ctrl/Cmd+Z) or save. */
   restoreHunk(hunk: Hunk): void {
-    if (this.text.locked) return;
     this.text.restore(hunk);
     this.showTip();
     this.edits.status(`Line ${hunk.start + 1} is back to the default. ${this.edits.saveName} to keep it.`);
