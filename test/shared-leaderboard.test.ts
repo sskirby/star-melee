@@ -6,7 +6,7 @@ import { openGame, words, type BareGame } from './bare-game.ts';
 import { openReleased } from './gauntlet-player.ts';
 import { htmlOf } from './react.ts';
 import { Leaderboard, LEADERBOARD_URL, shownRuns } from '../src/leaderboard.ts';
-import { asSentRun, hashOf, MARK_LENGTH, SEASON, type SentRun, type ShownRun } from '../src/sent-run.ts';
+import { asSentRun, hashOf, MARK_LENGTH, SEASON, SEASON_NEWS, type SentRun, type ShownRun } from '../src/sent-run.ts';
 
 const RUN: ShownRun = { id: 3, name: 'Ann', ship: 'talon_interceptor', points: 300, won: 2, of: 8, upgrades: ['gyros'], repairs: 1, at: 5, balance: 3 };
 
@@ -304,7 +304,7 @@ const items = (html: string) => [...html.matchAll(/<li.*?<\/li>/gs)].map(([li]) 
 const own = (html: string) => items(html).map((li) => li.includes('aria-current'));
 
 test('the list says that it is loading', async () => {
-  assert.equal(words((await sharedList()).html()), 'Loading…');
+  assert.ok(words((await sharedList()).html()).endsWith('Loading…'));
 });
 
 test('a list that can\'t be loaded says why there is none', async () => {
@@ -316,7 +316,94 @@ test('a list that can\'t be loaded says why there is none', async () => {
 test('an empty list says that nobody is on it', async () => {
   const { board, html } = await sharedList();
   board.runs = [];
-  assert.ok(words(html()).includes('Nobody is on it yet'), words(html()));
+  assert.ok(words(html()).includes('nobody is on its list yet'), words(html()));
+});
+
+test('an empty new season says why the list started anew', async () => {
+  const { board, html } = await sharedList();
+  board.runs = [];
+  assert.ok(words(html()).includes(`Season ${SEASON} has begun`) && words(html()).includes(SEASON_NEWS), words(html()));
+});
+
+test('an empty new season offers the runs of the one before', async () => {
+  const { board, html } = await sharedList();
+  board.runs = [];
+  assert.ok(words(html()).endsWith(`See the runs of season ${SEASON - 1}`), words(html()));
+});
+
+/** The player has gone back from the newest season, which has RUN, to the one before, which has these. */
+const BEFORE: ShownRun[] = [{ ...RUN, id: 8, name: 'Bea', balance: 2 }, { ...RUN, id: 9, name: 'Cy', balance: 1 }];
+async function seasonBefore() {
+  const list = await sharedList();
+  await list.board.load();
+  answer = { body: { runs: BEFORE } };
+  list.board.go(-1);
+  await answered(() => list.board.loading);
+  return list;
+}
+
+test('going back a season asks for its runs', async () => {
+  await seasonBefore();
+  assert.equal(asked.at(-1)!.url, `${LEADERBOARD_URL}?season=${SEASON - 1}`);
+});
+
+test('an earlier season has its own runs and says which it is', async () => {
+  const { board, html } = await seasonBefore();
+  assert.deepEqual(board.runs, BEFORE);
+  assert.ok(words(html()).startsWith(`‹Season ${SEASON - 1} · older rules›`), words(html()));
+});
+
+test('no run of an earlier season is dimmed for its balance version', async () => {
+  const { board, html } = await seasonBefore();
+  board.balance = 4;
+  assert.deepEqual(entries(html()), [['v2', false], ['v1', false]]);
+  assert.ok(!words(html()).includes('Balance is now'), words(html()));
+});
+
+test('there is no season after the newest or before the first', async () => {
+  const { board } = await sharedList();
+  board.go(1);
+  assert.equal(board.season, SEASON);
+  board.season = 1;
+  board.go(-1);
+  assert.equal(board.season, 1);
+});
+
+test('a season whose answer comes after the player went on does not take the place of the one on show', async () => {
+  const { board } = await sharedList(), late = Promise.withResolvers<Response>(), usual = globalThis.fetch;
+  globalThis.fetch = (url, init) => (String(url).endsWith(`=${SEASON}`) ? late.promise : usual(url, init));
+  const loading = board.load();
+  await sleep(1); // (it has been asked for)
+  answer = { body: { runs: BEFORE } };
+  board.go(-1);
+  await answered(() => board.loading);
+  late.resolve(new Response(JSON.stringify({ runs: [RUN] })));
+  await loading;
+  assert.deepEqual(board.runs, BEFORE);
+  board.season = SEASON;
+  assert.deepEqual(board.runs, [RUN]);
+});
+
+test('that one season can\'t be reached is not said of the next', async () => {
+  const { board } = await sharedList();
+  answer = new Error('offline');
+  await board.load();
+  answer = { body: { runs: BEFORE } };
+  board.go(-1);
+  assert.equal(board.down, false);
+});
+
+test('the next look at the leaderboard begins with the newest season', async () => {
+  const { board } = await seasonBefore();
+  board.leave();
+  assert.equal(board.season, SEASON);
+});
+
+test('a player who is back from changing their name still has the season they left', async () => {
+  const { board } = await seasonBefore();
+  board.leftAt = 8;
+  board.leave();
+  assert.equal(board.season, SEASON - 1);
 });
 
 test('a list from before is still shown after it couldn\'t be loaded again', async () => {
@@ -388,13 +475,13 @@ test('each run says which balance version it was flown on, and those on older on
 
 test('a copy of the game that is behind says which balance version is the newest', async () => {
   const says = words((await versions()).html());
-  assert.ok(says.startsWith('Balance is now v5Only v5 runs'), says);
+  assert.ok(says.includes('Balance is now v5Only v5 runs'), says);
 });
 
 test('with none newer on the list, the copy\'s own balance version is the newest', async () => {
   const { html } = await upToDate();
   assert.deepEqual(entries(html()), [['v3', true], ['v4', false], [null, false]]);
-  assert.ok(words(html()).startsWith('Balance is now v4Only v4 runs'), words(html()));
+  assert.ok(words(html()).includes('Balance is now v4Only v4 runs'), words(html()));
 });
 
 test('with nothing older on the list, nothing is said of leaving runs out', async () => {

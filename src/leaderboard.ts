@@ -1,4 +1,4 @@
-// The shared gauntlet leaderboard, as the game sees it: the list, and how sending a run to it goes. The service
+// The shared gauntlet leaderboard, as the game sees it: the list of each season, and how sending a run to it goes. The service
 // it asks is leaderboard/worker.ts. The game goes on as ever if that can't be reached: a run that was sent is
 // kept (src/unsent-runs.ts) and tried again, on later visits too, until it has arrived. The player can delete all
 // they sent from this browser, with the secrets it kept of them (src/sent-runs.ts).
@@ -56,14 +56,17 @@ export function shownRuns(answer: unknown): ShownRun[] {
 }
 
 export class Leaderboard {
-  /** The best runs, best first. Null until they have been loaded once. */
-  runs: readonly ShownRun[] | null = null;
+  /** The season whose list is on show. */
+  season = SEASON;
+  /** The lists that have been loaded, by season. */
+  private readonly lists = new Map<number, readonly ShownRun[]>();
   /** The balance version this copy of the game has: a run flown on an older one was another challenge. */
   balance = BALANCE;
-  loading = false;
+  /** The list that is being loaded for the player to see. (One they went on from may still be on its way too.) */
+  private coming: { season: number } | null = null;
   /** The marks of the runs that were sent from this browser, as the list shows them. */
   mine: ReadonlySet<string> = new Set();
-  /** The list couldn't be loaded the last time. (An older one may still be in `runs`.) */
+  /** The list on show couldn't be loaded the last time. (An older one may still be in `runs`.) */
   down = false;
   sending: Sending = null;
   /** That run went without the player pressing anything, and nothing has gone wrong with it. */
@@ -111,20 +114,46 @@ export class Leaderboard {
 
   constructor(changed: () => void) { this.changed = changed; }
 
-  /** Load the list, again if it is there already. `cache`: whether one that the browser has kept will do. */
+  /** The best runs of the season on show, best first. Null until they have been loaded once. */
+  get runs(): readonly ShownRun[] | null { return this.lists.get(this.season) ?? null; }
+  set runs(runs: readonly ShownRun[]) { this.lists.set(this.season, runs); }
+
+  get loading(): boolean { return this.coming?.season === this.season; }
+
+  /** Is there a season to go to, this many on? */
+  has(step: number): boolean { return this.season + step >= 1 && this.season + step <= SEASON; }
+
+  /** Look at the list so many seasons on. */
+  go(step: number): void {
+    if (!step || !this.has(step)) return;
+    this.season += step;
+    this.down = false; // (that was about the other list)
+    this.changed();
+    void this.load();
+  }
+
+  /** The player has turned from the list: the next look at it begins with the newest season. */
+  leave(): void {
+    if (this.leftAt === null && this.season !== SEASON) { this.season = SEASON; this.down = false; } // (they may be back from the settings at once)
+  }
+
+  /** Load the list on show, again if it is there already. `cache`: whether one that the browser has kept will do. */
   async load(cache?: RequestCache): Promise<void> {
     if (this.loading) return;
-    this.loading = true;
+    const mine = this.coming = { season: this.season };
     await null; // the screen that asks is still being drawn
     this.changed();
+    let down = false;
     try {
-      const res = await fetch(`${LEADERBOARD_URL}?season=${SEASON}`, { cache, signal: AbortSignal.timeout(GIVE_UP_MS) });
+      const res = await fetch(`${LEADERBOARD_URL}?season=${mine.season}`, { cache, signal: AbortSignal.timeout(GIVE_UP_MS) });
       const runs = shownRuns(await res.json());
       await this.findMine(); // (before the list is seen)
-      this.show(runs);
-      this.down = false;
-    } catch { this.down = true; }
-    this.loading = false;
+      this.show(mine.season, runs);
+    } catch { down = true; }
+    if (this.coming === mine) { // (or else the player went on to another season)
+      this.coming = null;
+      if (this.season === mine.season) this.down = down;
+    }
     this.changed();
   }
 
@@ -161,7 +190,7 @@ export class Leaderboard {
   /** What went wrong with giving a run another name has been read. */
   forgetRenaming(): void { if (this.renaming?.how !== 'renaming') this.renaming = null; }
 
-  private show(runs: readonly ShownRun[]): void { this.runs = runs.filter((r) => !this.gone.has(r.id)); }
+  private show(season: number, runs: readonly ShownRun[]): void { this.lists.set(season, runs.filter((r) => !this.gone.has(r.id))); }
 
   /** Another run begins, which has not been sent. */
   nextRun(): void {
@@ -277,7 +306,7 @@ export class Leaderboard {
     if (typeof ids === 'string') return ids;
     this.sent.forget(secrets);
     for (const id of ids) this.gone.add(id);
-    if (this.runs) this.show(this.runs);
+    for (const [season, runs] of this.lists) this.show(season, runs);
     return 'deleted';
   }
 

@@ -2,7 +2,7 @@
 // result screen. The rules are in src/gauntlet.ts, and src/modes/gauntlet.ts runs it.
 
 import { Fragment, useEffect, useLayoutEffect, useRef, useState } from 'react';
-import type { KeyboardEvent as ReactKeyboardEvent, PointerEvent as ReactPointerEvent, ReactNode, MouseEvent as ReactMouseEvent } from 'react';
+import type { ComponentPropsWithRef, KeyboardEvent as ReactKeyboardEvent, PointerEvent as ReactPointerEvent, ReactNode, Ref, MouseEvent as ReactMouseEvent } from 'react';
 import { keyLabel } from './key-letters.ts';
 import { SKILL_NAMES, type Skill } from './skill.ts';
 import { scoreText } from './teams.ts';
@@ -17,7 +17,7 @@ import { combined } from './upgrades.ts';
 import { PlayerNameBox } from './player-name-box.tsx';
 import { goesLater, mayPress, TRIES_ALONE, type Deleting, type Leaderboard, type Renaming, type Sending } from './leaderboard.ts';
 import { isRude } from './rude-names.ts';
-import { LISTED, type ShownRun } from './sent-run.ts';
+import { LISTED, SEASON, SEASON_NEWS, type ShownRun } from './sent-run.ts';
 import type { Over } from './unsent-runs.ts';
 import type { UpgradeStats } from './types.ts';
 import type { Game } from './main.ts';
@@ -106,19 +106,25 @@ function TodaysRun({ g, className }: GameProps & { className: string }) {
     </div>);
 }
 
+/** Which of several lists is on show, between the arrows to the one before and the one after. `label`: more for the text between them. */
+function Steps({ lists, what, label, children }: { lists: { has(step: number): boolean; go(step: number): void }; what: 'day' | 'season'; label?: ComponentPropsWithRef<'span'>; children: ReactNode }) {
+  const go = (step: -1 | 1, name: string, text: string) => <Button aria-label={name} title={name} className="px-2.5 py-0.5 aria-disabled:opacity-35 phone:py-0" aria-disabled={!lists.has(step) || undefined} onClick={() => lists.go(step)}>{text}</Button>;
+  return (
+    <div className={cx(what, 'mb-1.5 flex flex-none items-center gap-2 text-sm phone:mb-1 phone:text-xs')}>
+      {go(-1, `The ${what} before`, '‹')}
+      <span {...label} aria-live="polite" className="min-w-0 flex-1 text-center outline-none">{children}</span>
+      {go(1, `The ${what} after`, '›')}
+    </div>);
+}
+
 /** The lists of a day, today's or one of the last: every player's best run, or this browser's runs. */
 function DayRuns({ g, shared, className }: GameProps & { shared: boolean; className: string }) {
   const { daily } = g.gauntlet, { day, today, list } = daily;
   if (day === null) return <NoRuns>{notToday(g)}</NoRuns>;
-  const go = (step: -1 | 1, label: string, text: string) => <Button aria-label={label} title={label} className="px-2.5 py-0.5 aria-disabled:opacity-35 phone:py-0" aria-disabled={!daily.has(step) || undefined} onClick={() => daily.go(step)}>{text}</Button>;
   const ship = day !== today && list?.run ? g.shipById(list.run.ship)?.name : undefined;
   return (
     <>
-      <div className="day mb-1.5 flex flex-none items-center gap-2 text-sm phone:mb-1 phone:text-xs">
-        {go(-1, 'The day before', '‹')}
-        <span aria-live="polite" className="min-w-0 flex-1 text-center"><b>{day === today && daily.run ? `Today, ${dayName(day)}` : dayName(day)}</b>{ship && <span className="opacity-75"> · {ship}</span>}</span>
-        {go(1, 'The day after', '›')}
-      </div>
+      <Steps lists={daily} what="day"><b>{day === today && daily.run ? `Today, ${dayName(day)}` : dayName(day)}</b>{ship && <span className="opacity-75"> · {ship}</span>}</Steps>
       {shared ? <SharedDay g={g} day={day} list={list} className={className} /> : <BestRuns g={g} day={day} className={className} />}
       {day === today && daily.run && <Countdown g={g} />}
     </>);
@@ -184,18 +190,38 @@ function BestRuns({ g, day, className }: GameProps & { day?: number; className: 
 /** Said while a name is typed that the leaderboard would refuse at once. `unless`: something nearby says so already. */
 const NameRefused = ({ name, unless }: { name: string; unless: boolean }) => (isRude(name) && !unless ? <p role="status" className="name-refused m-0 mb-1.5 flex-none text-sm text-gold phone:text-xs">{SENT.name}</p> : null);
 
-/** Every player's best runs, those from this browser marked, each with the balance version it was flown on. */
+/** Every player's best runs of a season: the newest, until the player goes back to one before. */
 export function SharedRuns({ g, className }: GameProps & { className: string }) {
-  const { leaderboard } = g.gauntlet, { runs, down, loading } = leaderboard;
+  const { leaderboard } = g.gauntlet, { season } = leaderboard, { ref, left } = useFocusAfter();
+  useEffect(() => {
+    void leaderboard.load();
+    return () => leaderboard.leave();
+  }, [leaderboard]);
+  return (
+    <>
+      <Steps lists={leaderboard} what="season" label={left}><b>Season {season}{season === SEASON && ', now'}</b>{season !== SEASON && <span className="opacity-75"> · older rules</span>}</Steps>
+      <SeasonRuns key={season} g={g} className={className} back={ref} />
+    </>);
+}
+
+/** The runs of the season on show, those from this browser marked, each with the balance version it was flown on. `back`: the ref of a button that goes to the season before. */
+function SeasonRuns({ g, className, back }: GameProps & { className: string; back: Ref<HTMLButtonElement> }) {
+  const { leaderboard } = g.gauntlet, { runs, down, loading, season } = leaderboard, newest = season === SEASON;
   const [only, setOnly] = useState(false), name = g.myName;
-  useEffect(() => { void leaderboard.load(); }, [leaderboard]);
   // (The button stays while it tries, and keeps the focus: the next Enter would start a run.)
   if (!runs) return down ? <NoRuns>The leaderboard can't be reached right now. <Button className="px-2 py-0.5 aria-disabled:opacity-50" aria-disabled={loading} onClick={() => void leaderboard.load()}>Try again</Button></NoRuns> : <NoRuns>Loading…</NoRuns>;
-  if (!runs.length) return <NoRuns>Nobody is on it yet. Finish a run with a win or more to get on it.</NoRuns>;
+  if (!runs.length && !newest) return <NoRuns>Nobody is on the list of that season.</NoRuns>;
+  if (!runs.length) {
+    return (
+      <div className="none text-sm phone:text-xs">
+        <p className="m-0"><b className="text-gold">Season {season} has begun, and nobody is on its list yet.</b> <span className="opacity-90">{SEASON_NEWS} Finish a run with a win or more to be the first on it.</span></p>
+        {leaderboard.has(-1) && <Button ref={back} id="btn-season-before" className="mt-2 px-2 py-0.5" onClick={() => leaderboard.go(-1)}>See the runs of season {season - 1}</Button>}
+      </div>);
+  }
   // Sent from here, under whatever name. The name and what a run came to tell too: of runs from before there were secrets, and where no mark can be worked out.
   const own = (r: ShownRun) => leaderboard.isMine(r) || r.name === name && g.gauntlet.bestRuns.some((b) => b.ship === r.ship && b.points === r.points && b.won === r.won && b.repairs === r.repairs && b.upgrades.join() === r.upgrades.join());
-  // (A page left open for long may be behind the newest runs.)
-  const now = leaderboard.balance && Math.max(leaderboard.balance, ...runs.map((r) => r.balance ?? 0));
+  // (A page left open for long may be behind the newest runs. In an earlier season they are all from older versions, which goes without saying.)
+  const now = newest ? leaderboard.balance && Math.max(leaderboard.balance, ...runs.map((r) => r.balance ?? 0)) : null;
   const older = runs.some((r) => isOlder(r, now)), listed = only && older ? runs.filter((r) => r.balance === now) : runs;
   return (
     <>
