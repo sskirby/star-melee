@@ -206,7 +206,7 @@ export abstract class MatchFlow {
   pauseChoice = 0;
   /** Each ship's crew when the result came up, boarders still flying home included. The fight goes on behind that screen, so it isn't worked out again. */
   crewLeft: number[] = [];
-  /** Who won how many matches since others last played (GameMode.contenders), or someone joined online (a guest who reloads between two matches too). A match someone leaves counts for nobody. */
+  /** Who won how many matches since others last played (GameMode.contenders), or the first guest's place was taken online (also by them, if they reload between two matches of a duel). A match someone leaves counts for nobody. */
   tally: Tally = NO_TALLY;
   /** What this browser's player calls themselves ('' if nothing): shown to the others in online play. Two at one keyboard are Player 1 and Player 2. */
   myName = loadName();

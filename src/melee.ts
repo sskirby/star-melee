@@ -33,7 +33,7 @@ const GIVE_BACK_MS = 2000;
 export const START_PATIENCE = 10;
 
 interface Seat {
-  /** Whether the same players go on is told by it: everyone has their own, also in a later room of this session, and all computers have the same. */
+  /** Whether the same players go on is told by it: each browser has its own, also in a later room of this session, and all computers have the same. */
   id: string;
   /** Null for the host's own, the computer's, and that of a player who is lost. */
   ch: Channel | null;

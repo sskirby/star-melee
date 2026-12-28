@@ -15,9 +15,16 @@ export const NO_TALLY: Tally = { wins: [], draws: 0, who: [] };
 /** How many matches it counts. */
 export const matchesIn = ({ wins, draws }: Tally): number => wins.reduce((sum, n) => sum + n, draws);
 
-/** The tally to go on with as a match begins between these: from nothing if they aren't the same ones, in the same places. */
-export const forThese = (tally: Tally, who: readonly string[]): Tally =>
-  (JSON.stringify(who) === JSON.stringify(tally.who) ? tally : { wins: who.map(() => 0), draws: 0, who });
+/** The tally to go on with as a match begins between these: from nothing if they aren't the same ones. In other places (somebody lost online is back in the last one), they take their wins along. */
+export function forThese(tally: Tally, who: readonly string[]): Tally {
+  const left = tally.who.map((id, i) => ({ id, wins: tally.wins[i] }));
+  const wins = who.map((id) => {
+    const at = left.findIndex((them) => them.id === id); // (of several computers under one name the first, so they keep their order)
+    return at < 0 ? null : left.splice(at, 1)[0].wins;
+  });
+  if (left.length || !wins.every((n) => n !== null)) return { wins: who.map(() => 0), draws: 0, who };
+  return { wins, draws: tally.draws, who };
+}
 
 /** The tally after another match. `winner`: the place of who won it, or -1 for a draw. */
 export const withResult = ({ wins, draws, who }: Tally, winner: number): Tally =>

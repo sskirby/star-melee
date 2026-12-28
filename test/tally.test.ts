@@ -21,10 +21,20 @@ test('before any match nothing is counted', () => {
 
 test('the count goes on as long as the same ones play', () => {
   const before = played([0, 0, -1], ['a', 'b']);
-  assert.equal(forThese(before, ['a', 'b']), before);
+  assert.deepEqual(forThese(before, ['a', 'b']), before);
 });
 
-for (const [what, who] of [['someone else is there', ['a', 'c']], ['they have changed places', ['b', 'a']], ['one more is there', ['a', 'b', 'c']], ['one is gone', ['a']]] as [string, string[]][]) {
+test('those who play on in other places take their wins along', () => {
+  const before = played([0, 0, 2, -1], ['a', 'b', 'c']);
+  assert.deepEqual(forThese(before, ['c', 'a', 'b']), { wins: [1, 2, 0], draws: 1, who: ['c', 'a', 'b'] });
+});
+
+test('computers, who have one name, keep their wins in their order', () => {
+  const before = played([1, 2, 2], ['a', 'computer', 'computer']);
+  assert.deepEqual(forThese(before, ['computer', 'a', 'computer']).wins, [1, 0, 2]);
+});
+
+for (const [what, who] of [['someone else is there', ['a', 'c']], ['a second one of the same name is there in place of another', ['a', 'a']], ['one more is there', ['a', 'b', 'c']], ['one is gone', ['a']]] as [string, string[]][]) {
   test(`the count starts again once a match begins and ${what}`, () => {
     const before = played([0, 0, -1], ['a', 'b']);
     assert.deepEqual(forThese(before, who), { wins: who.map(() => 0), draws: 0, who });

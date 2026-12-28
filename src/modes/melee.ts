@@ -56,7 +56,7 @@ export class MeleeMode extends GameMode {
   override contenders(): string[] | null {
     const { game } = this, { crowd } = game, ids = game.online?.melee?.seatIds ?? playerIds(crowd);
     if (this.mission) return null;
-    return game.inTeams ? TEAMS.map((_, side) => ids.filter((_, i) => crowd[i].side === side).join(' + ')) : ids;
+    return game.inTeams ? TEAMS.map((_, side) => ids.filter((_, i) => crowd[i].side === side).sort().join(' + ')) : ids;
   }
 
   override placeOf(player: number): number { const { teamed, sides } = this.game.world!; return teamed ? sides[player] : player; }
