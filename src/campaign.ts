@@ -1348,7 +1348,7 @@ export class Campaign {
   }
   /** Chance that goes with this turn, wherever the ark is. `draw` sets it apart from other draws. */
   turnRng(draw: number): Rng { return makeRng(this.state.seed + this.state.turn * SEED_STEP + draw); }
-  /** Is a place on this hex, ships that go about, the flagship, or terrain that nobody can stay in (`isSolid`)? The ark doesn't count. */
+  /** Is a place on this hex, ships that go about, the flagship, or terrain that is a body or leads away (`isSolid`)? The ark doesn't count. */
   isTaken(at: Hex): boolean { return sameHex(at, this.state.flagship) || !!this.placeAt(at) || this.terrainAt(at).some(isSolid); }
 
   /** The ships that go about the map: those that somebody still flies. */
