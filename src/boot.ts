@@ -11,7 +11,7 @@ import { takeRoomToReopen } from './choices.ts';
 import { NoWebGLError } from './render.ts';
 import { normalizeCode } from './net.ts';
 import { forgetInvite, invitedTo } from './online.ts';
-import { asReported, loadErrorReporting, reportError, reportPlayerProblem, setOwnShips, startTelemetry } from './telemetry.ts';
+import { loadErrorReporting, reportError, reportPlayerProblem, setOwnShips, startTelemetry } from './telemetry.ts';
 import { stopZoom } from './screen.ts';
 import { renderFatal } from './ui.tsx';
 import { Game } from './main.ts';
@@ -95,7 +95,7 @@ function untilHidden(): Promise<void> {
 
 /** `store`: the tweaks to offer a start without, if they may be to blame. `reload`: what the Reload button says. */
 function showFatal(err: unknown, store: TweakStore | null, { title = 'Could not start', reload = 'Reload' } = {}) {
-  console.error(asReported(err)); // (Sentry, if it has loaded, keeps what the console says)
+  console.error(err);
   clearStarting(); // the player gets a say now
   // A saved tweak broke the config: offer a way out without opening the console.
   // (An invite in the address stays: it is dropped as soon as it leads nowhere, see forgetInvite.)

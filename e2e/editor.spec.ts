@@ -225,6 +225,12 @@ test('Save anyway is there while it is offered, and pressing it leaves the keybo
   expect(await savedTweaks(page)).toEqual({ 'config/teams.json': { budgetStop: 5, drawSlack: 3 } });
 });
 
+test('a mistake in the config that the game can live with is noted in the console, for whoever edits the files', async ({ page }) => {
+  const noted = page.waitForEvent('console', (m) => m.type() === 'warning' && m.text().includes('budgetStop'));
+  await openGame(page, { tweaks: { 'config/teams.json': { budgetStop: 5 } } });
+  await noted;
+});
+
 test('an error after the menu is up offers a way out in its place, which the keyboard can press', async ({ page }) => {
   // boot() waits for a frame with the menu showing, then starts the game: make that throw, the first time the page loads.
   await page.addInitScript(() => {

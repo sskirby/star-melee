@@ -682,6 +682,8 @@ test('the editor explains the field under the cursor, in every kind of file', as
     assert.ok(help!.doc.includes(doc), help!.doc);
   };
   explains('"energyCost"', 'primary.energyCost', 'Energy each use takes');
+  tab.change('{', '{,'); // half-typed: what an ability's field is for hangs on its type
+  explains('"energyCost"', 'primary.energyCost', 'Energy each use takes');
   await tab.edits.select(TEAMS);
   explains('"defaultBudget"', 'defaultBudget', 'The budget each player starts with');
   await tab.edits.select('config/game.json');

@@ -195,6 +195,7 @@ test('a config error is reported without the text that was typed, at the start a
   await openGame(page, { query: '?telemetry', tweaks: { 'config/ships/talon_interceptor.json': { crew: 'zq typed words' } }, wait: false });
   await expect(page.getByText('zq typed words')).toBeVisible(); // the player is told
   await expect.poll(reported, { timeout: 15000 }).toContain('crew must be a number, not (typed text)');
+  expect(reported()).toContain('"where":"config"');
   expect(reported()).not.toContain('zq typed words');
 
   // A guest refusing the host's tweaks: neither the report nor the trail of console messages before it says what was typed.

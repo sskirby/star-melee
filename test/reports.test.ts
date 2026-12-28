@@ -218,7 +218,7 @@ test('a battle under tweaked campaign rules is reported as tweaked, a duel besid
 /** A connection with nobody at the other end. */
 const nobody = (): Channel => ({ send() {}, close() {}, onMessage() {}, onClose() {} });
 
-test('online, the config in use says whether a fight is tweaked, whatever is saved meanwhile', async (t) => {
+test('online, the config in use says whether a fight is tweaked, whatever is saved meanwhile', async () => {
   const p = await openGame(), { game } = p, own = { 'config/game.json': { combat: { repeatsPerSecond: 5 } } };
   game.connectOnline(nobody(), 1, 'TEST');
   assert.equal(game.fightTweaked, 'no');

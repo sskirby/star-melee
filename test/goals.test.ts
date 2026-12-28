@@ -674,7 +674,7 @@ test('online a guest has their own goals back after a host who had tweaked them'
   assert.equal(r.guest.config.missions.tugs.mass, 77);
 });
 
-test('goals tweaked on the menu count in the next fight, without a reload', async (t) => {
+test('goals tweaked on the menu count in the next fight, without a reload', async () => {
   const { game } = await openGame();
   await game.applyTweaks({ 'config/missions.json': { tugs: { mass: 20 } } });
   game.setMode('melee');

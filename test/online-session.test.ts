@@ -373,7 +373,7 @@ for (const [who, watching, whom] of [['guest', false, 'your opponent'], ['specta
 test('a guest loading the host\'s tweaks keeps its own sound and connection settings, whatever the host\'s are', async (t) => {
   t.mock.method(console, 'error', () => {});
   const g = (await room()).guest;
-  await g.online!.useHostTweaks({ type: 'tweaks', files: { ...width(3100), 'config/sound.json': { enabled: 'loud' } }, configVersion: 1, config: 'not-this-one' });
+  await g.online!.useHostTweaks({ type: 'tweaks', files: { ...width(3100), 'config/sound.json': { enabled: 'loud' }, 'config/net.json': { pingSeconds: 'often' } }, configVersion: 1, config: 'not-this-one' });
   assertSays(g.left!.reason, 'different versions'); // everything loaded: only the made-up fingerprint is wrong
 });
 

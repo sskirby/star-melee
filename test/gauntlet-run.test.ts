@@ -491,7 +491,7 @@ test('a fight that failed to start can be tried again', async () => {
   assert.equal(game.gauntlet.run!.upgrades.length, 1);
 });
 
-test('tweaks saved on the menu count in the run that is started next', async (t) => {
+test('tweaks saved on the menu count in the run that is started next', async () => {
   const p = await menu();
   await p.game.applyTweaks({ 'config/gauntlet.json': { choices: 2, graft: 0 } });
   p.press('Enter');

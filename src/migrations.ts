@@ -582,7 +582,7 @@ export const MIGRATIONS: Migration[] = [
 
 const CAMPAIGN = 'config/campaign.json';
 const shipFile = (id: string): string => `config/ships/${id}.json`;
-/** The merge patch that makes `was` this value. It has all of it, so that it is whole on a server that has something else there, too. */
+/** The merge patch that makes `was` this value. It has all of it, so that it is whole in a release that has something else there, too. */
 const inPlaceOf = (was: Json, value: Json): Json => (!isObj(value) ? value
   : { ...(isObj(was) ? Object.fromEntries(Object.keys(was).filter((key) => !(key in value)).map((key) => [key, null])) : {}), ...Object.fromEntries(Object.entries(value).map(([key, v]) => [key, inPlaceOf(isObj(was) ? was[key] : undefined, v)])) });
 

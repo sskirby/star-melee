@@ -137,7 +137,7 @@ test('without its fights, or 3D graphics, the page says so and still has the rat
   await shows('404');
   await serve(page, []);
   await shows('none');
-  // A mod has left out the ship of the only fight.
+  // The game no longer has the ship of the only fight.
   await serve(page, [{ ...(await fly([one.id, two.id]))[0], ship: 'gone' }]);
   await shows('none');
   const fights = await fly([two.id, three.id]);
