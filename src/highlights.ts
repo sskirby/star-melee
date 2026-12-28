@@ -6,7 +6,7 @@
 import type { HitRecord, HurtBy, Ship } from './entities.ts';
 import type { World } from './sim.ts';
 import { shipsToCome } from './sim/gates.ts';
-import { isRoasted, lossOf, pickLine, roast, type Loss } from './roast.ts';
+import { bareName, filled, isRoasted, lossOf, pickLine, roast, type Loss } from './roast.ts';
 import { TeamMatch } from './teams.ts';
 import type { GameConfig, HighlightsConfig } from './types.ts';
 
@@ -81,7 +81,7 @@ interface Tale { kind: HighlightKind; loss: FightLoss; from: number; words: Reco
 const tale = (kind: HighlightKind, loss: FightLoss, words: Tale['words'] = {}, from = loss.step): Tale => ({ kind, loss, from, words: { ship: loss.ship, ...words } });
 
 /** A ship's name, told apart from another's that is the same. */
-const beside = (ship: string, other: string): string => (ship === other ? `other ${ship}` : ship);
+const beside = (ship: string, other: string): string => (ship === other ? `other ${bareName(ship)}` : ship);
 
 /** The ships that took each other out, no more than this many steps apart. */
 function trades(losses: readonly FightLoss[], within: number): Tale[] {
@@ -114,7 +114,7 @@ export function highlightsOf(story: FightStory, { roasts, highlights: cfg }: Gam
     ...losses.filter((l) => l.killer && l.killer.distance >= cfg.snipeDistance).map((l) => tale('snipe', l, { ship: beside(l.ship, l.killer!.ship), killer: l.killer!.ship, distance: Math.round(l.killer!.distance) })),
     ...trades(losses, inSteps(cfg.tradeSeconds)),
     ...streaks(losses, cfg.streak),
-    ...losses.filter((l) => l.killer && l.taken >= cfg.mismatch.takenShare * l.crewMax && l.dealt <= cfg.mismatch.dealtShare * l.taken).map((l) => tale('mismatch', l, { ship: beside(l.ship, l.killer!.ship), killer: l.killer!.ship, dealt: l.dealt, taken: l.taken, crew: l.crewMax })),
+    ...losses.filter((l) => l.killer && l.taken >= cfg.mismatch.takenShare * l.crewMax && l.dealt <= cfg.mismatch.dealtShare * l.taken).map((l) => tale('mismatch', l, { ship: beside(l.ship, l.killer!.ship), killer: l.killer!.ship, dealt: l.dealt, taken: l.taken })),
     ...ending(story, cfg),
   ];
   if (all.every((t) => t.kind === 'final')) return [];
@@ -126,7 +126,7 @@ export function highlightsOf(story: FightStory, { roasts, highlights: cfg }: Gam
   for (const { kind, loss, from, words } of best.toSorted((a, b) => a.loss.step - b.loss.step)) {
     const before = told.get(kind) ?? 0; // (so that no line comes twice, while there are others)
     told.set(kind, before + 1);
-    const line = kind === 'crash' ? roast(loss, roasts, world.seed, before) : filled(pickLine(cfg.lines[kind], before, world.seed), words);
+    const line = kind === 'crash' ? roast(loss, roasts, world.seed, before) : filled(pickLine(cfg.lines[kind], before, world.seed) ?? '', words);
     const moment = { kind, at: loss.step, seat: loss.seat, line: line ?? '' }, start = Math.max(0, from - inSteps(cfg.secondsBefore)), end = Math.min(steps, loss.step + inSteps(cfg.secondsAfter));
     const last = clips.at(-1);
     // Two that overlap are played as one.
@@ -134,10 +134,3 @@ export function highlightsOf(story: FightStory, { roasts, highlights: cfg }: Gam
   }
   return clips;
 }
-
-/** The line with its words filled in. (A name with an article of its own, such as "The Kraken", goes without it after that of the line.) */
-const filled = (line = '', words: Tale['words']): string => line.replace(/(\bthe )?\{(\w+)\}/gi, (all, the: string | undefined, name: string) => {
-  if (!(name in words)) return all;
-  const word = String(words[name]);
-  return the ? the + word.replace(/^the /i, '') : word;
-});

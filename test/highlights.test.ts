@@ -231,9 +231,16 @@ test('a name keeps its "The" where the line has none', () => {
   assert.deepEqual(oneSided('{killer} got {ship}.', { killer: { id: 1, ship: 'The Kraken', distance: 200 } }), ['The Kraken got A.']);
 });
 
-test('the crew that a ship brought is its full crew, whatever it lost to enemies', () => {
-  const [brought] = config.highlights.lines.mismatch.filter((l) => l.includes('brought'));
-  assert.deepEqual(oneSided(brought, { crewMax: 20, taken: 33 }), ['The A brought 20 crew to the fight and forgot the guns.']);
+test('a ship lost to its double is told with one "the", also if its name has one', () => {
+  assert.deepEqual(oneSided('The {ship} lost.', { ship: 'The Thing', killer: { id: 1, ship: 'The Thing', distance: 200 } }), ['The other Thing lost.']);
+});
+
+test('a word that a line can\'t have stays as it is', () => {
+  assert.deepEqual(oneSided('{nothing} and {constructor}', {}), ['{nothing} and {constructor}']);
+});
+
+test('a line about a one-sided loss tells the crew as lost, not as what the ship brought', () => {
+  assert.deepEqual(config.highlights.lines.mismatch.filter((l) => l.includes('brought')), []);
 });
 
 /** A fight for each kind of highlight that has lines of its own. */

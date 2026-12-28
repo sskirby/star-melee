@@ -215,7 +215,7 @@ export const GAME_DOCS: FileDocs = {
     'highlights.lines.streak': 'Lines for a ship that destroyed several enemies: {ship} and {count}.',
     'highlights.lines.close': 'Lines for a narrow win: {ship} won with {crew} crew left.',
     'highlights.lines.snipe': 'Lines for a long shot: {killer} destroyed {ship} from {distance} km away.',
-    'highlights.lines.mismatch': 'Lines for a one-sided loss: {ship}, whose full crew is {crew}, lost {taken} to its enemies (more than it has if some were replaced), {killer} struck the last blow, and it cost them {dealt}.',
+    'highlights.lines.mismatch': 'Lines for a one-sided loss: {ship} lost {taken} crew to its enemies, {killer} struck the last blow, and it cost them {dealt}.',
     'highlights.lines.final': 'Lines for the last blow of a fight: {ship} was lost to it.',
 
     combat: 'Rules every ship fights by.',
