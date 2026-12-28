@@ -1,6 +1,6 @@
 // The campaign's screens in a browser: the map that is drawn, its buttons, clicks and layout. (The flow and the words:
 // test/campaign-screens.test.ts; its rules: test/campaign.test.ts.)
-import { test, expect, hold, noPixels, openGame, tickUntil, waitForGame } from './fixtures.ts';
+import { test, expect, hold, middle, mouseNoticed, noPixels, openGame, tickUntil, waitForGame } from './fixtures.ts';
 import { plainPictures } from './fakes/painter.ts';
 import { mapSize, placeOf } from '../src/campaign-map.ts';
 import type { Page } from '@playwright/test';
@@ -57,8 +57,8 @@ test('a campaign by mouse: set off, move over the map, build a ship, fly a battl
     ship.dataset.tipShip = 'iron_swarm';
     ship.id = 'turned-up';
     ship.style.cssText = `position:fixed;z-index:99;left:${x}px;top:${y}px;width:${width}px;height:${height}px`;
-    return new Promise((done) => setTimeout(done, 200)); // lint-ok sleep: time for the browser to say what the mouse is on now, which should change nothing
   }, end);
+  await mouseNoticed(page, middle(end));
   await expect(tip).toHaveCount(0);
   await page.mouse.move(end.x + end.width / 2 + 3, end.y + end.height / 2);
   await expect(tip).toContainText('Iron Swarm');
@@ -560,7 +560,7 @@ test('the map shows its ships and places, and fits beside its panel on a compute
       state.seen = state.seen.filter((i) => i < 8 * width).concat(inSight ? [8 * width + 8] : []);
       g.render();
     }, inSight);
-    await page.waitForTimeout(100); // lint-ok sleep: the map draws itself when the browser next can, with nothing to show that it has
+    await page.evaluate(() => new Promise<void>((done) => requestAnimationFrame(() => requestAnimationFrame(() => done())))); // (the map draws itself in one of the browser's frames)
     return light({ row: 8, col: 6 });
   };
   await expect.poll(() => dots(true), { timeout: 30_000 }).toBeGreaterThan(90);

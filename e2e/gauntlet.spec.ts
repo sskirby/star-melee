@@ -482,7 +482,7 @@ test('runs are deleted by holding a button', async ({ page }) => {
   await button.blur();
   await tick(page, 70);
   await page.keyboard.up(' ');
-  await page.waitForTimeout(100); // lint-ok sleep: time for a request that should not come
+  expect(await page.evaluate(() => window.kirbyMelee.gauntlet.leaderboard.deleting), 'nothing was asked for').toBeNull();
   expect(deleted).toBe(0);
 
   // Held on after that has failed, it is not a second press.

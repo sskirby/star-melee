@@ -725,6 +725,7 @@ test.describe('on a phone', () => {
   });
 
   test('a thumb that comes and goes elsewhere leaves "Tap for sound" its size until the finger on it lifts', async ({ page }) => {
+    await page.clock.install();
     await openGame(page);
     await page.evaluate(() => window.kirbyMelee.setRendering(false));
     const button = page.locator('#sound-toggle');
@@ -738,7 +739,7 @@ test.describe('on a phone', () => {
     await page.waitForFunction(() => window.kirbyMelee.sound.ready);
     await touch('touchStart', [finger, thumb]);
     await touch('touchEnd', [thumb]);
-    await page.waitForTimeout(500); // lint-ok sleep: longer than the click is waited for
+    await page.clock.runFor(500); // longer than the click is waited for
     expect(await button.boundingBox()).toEqual(before);
     await touch('touchEnd', [finger]);
     await expect(button).not.toContainText('Tap for sound');
