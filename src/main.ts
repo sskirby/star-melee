@@ -428,7 +428,7 @@ export class Game extends MatchFlow {
   showOwn(): void {
     const { renderer } = this, here = this.playersHere(), next = this.campaign.takeOvers.flatMap((t) => (t.until === null ? [t.seat] : [])), own = renderer.ownSeats = this.sound.ownSeats = new Set([...here, ...next]);
     renderer.followed = this.rewatch.seat ?? (here.length === 1 ? next[0] ?? here[0] : null);
-    renderer.people = new Set([...this.people().filter((i) => i !== this.online?.wingman), ...next]); // (for good: a replay may come once the session with a wingman is over)
+    renderer.people = new Set([...this.people().filter((i) => i !== this.online?.gauntlet.wingman), ...next]); // (for good: a replay may come once the session with a wingman is over)
     renderer.pointedOut = (this.campaign.run || this.melee.mission) && own.size ? own : null; // (a battle has up to six ships: with a bright ring on each, none stands out)
   }
 
@@ -567,7 +567,7 @@ export class Game extends MatchFlow {
       if (!this.rewatch.replay.paused) this.rewatch.pause();
       return;
     } // (online too: it is this player's own)
-    if ((this.online && !this.online.alone) || !this.controllers.some((c) => 'human' in c)) return;
+    if ((this.online && !this.online.gauntlet.alone) || !this.controllers.some((c) => 'human' in c)) return;
     if (this.state === 'playing') this.togglePause();
     else if (this.state === 'between') { this.hold = null; this.render(); }
     else if (this.state !== 'paused') return;
@@ -859,9 +859,9 @@ export class Game extends MatchFlow {
     if (this.current?.keysFirst && this.choosing) this.choosingKeys(this.current, dt);
     if (this.parted && !this.rewatch.replay) this.partedKeys(dt); // (in a replay, Esc goes back to the result first)
     if (this.waitMenu && (this.onlinePaused || !this.netWaiting())) { this.waitMenu = false; this.render(); }
-    if (this.online?.mayCarryOn && !this.parted && !this.waitMenu) { // the match stands still
+    if (this.online?.gauntlet.mayCarryOn && !this.parted && !this.waitMenu) { // the match stands still
       if (this.state === 'playing') this.dialogGrace -= dt; // (else it is done with choosingKeys)
-      if (this.enterCarriesOn && this.keys.consumeEnter() && this.dialogGrace <= 0) this.online.carryOn();
+      if (this.enterCarriesOn && this.keys.consumeEnter() && this.dialogGrace <= 0) this.online.gauntlet.carryOn();
     }
     if (this.pausePressed()) {
       if (this.online?.mayStopWaiting) this.hold = { action: 'stopWaiting', by: 'Esc', seconds: 0 };
@@ -932,7 +932,7 @@ export class Game extends MatchFlow {
     const settling = !passed && this.renderer.shake !== 0;
     if (!passed) this.renderer.shake = 0;
     this.renderer.revealCloaked = this.state === 'paused' ? this.playersShips() : NO_SHIPS;
-    this.renderer.wingman = this.online?.wingman ?? null;
+    this.renderer.wingman = this.online?.gauntlet.wingman ?? null;
     this.renderer.steered = this.state === 'playing' || this.state === 'paused' ? this.renderer.ownSeats : NOBODY;
     this.renderer.waited = this.replayed || this.state === 'menu' ? 0 : this.waited; // (neither a replay nor the demo has a countdown)
     // What is left over of a step says how far between the last two to draw. (Online, waiting for keys can leave more.)
@@ -969,7 +969,7 @@ export class Game extends MatchFlow {
     this.dialogGrace -= dt;
     const esc = this.pausePressed(), enter = this.keys.consumeEnter();
     if (this.dialogGrace > 0) return;
-    if (enter && this.online?.mayCarryOn) this.online.carryOn();
+    if (enter && this.online?.gauntlet.mayCarryOn) this.online.gauntlet.carryOn();
     else if (enter && this.online?.waiting) this.waitForNext();
     else if (enter && this.parted?.rejoin) this.rejoinParted();
     else if (enter || esc) this.leaveParted();
@@ -984,7 +984,7 @@ export class Game extends MatchFlow {
   pageClosing(kept: boolean): void {
     const room = this.parted?.reopen ?? this.lobby.roomToReopen ?? this.lobby.again ?? (kept ? null : this.online ? this.online.roomToReopen : this.lobby.openRoom);
     const back = !!room && saveRoomToReopen(room);
-    if (!this.online || this.online.alone) return; // (one who flies on alone has nobody to tell, and keeps the run)
+    if (!this.online || this.online.gauntlet.alone) return; // (one who flies on alone has nobody to tell, and keeps the run)
     if (this.online.me >= 1 && this.online.inMatch) {
       this.online.close(true);
       if (kept) this.leaveOnline({ keepInvite: true });

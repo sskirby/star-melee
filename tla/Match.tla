@@ -116,7 +116,7 @@ Running(p) == st[p] = "playing"
 SameDuel == m[H] = m[G] /\ k[H] = k[G]
 LastDuel(p) == ~Run \/ k[p] = Duels - 1
 Round(p) == <<m[p], k[p]>>
-(* Gauntlets: how many times both have picked something in this run, which every message on it says (OnlineSession.taken). *)
+(* Gauntlets: how many times both have picked something in this run, which every message on it says (OnlineGauntlet.taken). *)
 Taken(p) == k[p] * Picks + Len(tk[p][Round(p)])
 Push(c, p, msg) == [c EXCEPT ![Out(p)] = Append(@, msg)]
 (* The host says nothing to a guest who is gone, or back but without the match (OnlineSession.tellOther). *)
@@ -221,7 +221,7 @@ HostChose(mine, theirs, c, covered) ==
        /\ chan' = c
        /\ UNCHANGED <<st, k, wover, grace, drift, tk>>
 
-(* A player settles on something, on something else, or on nothing after all (OnlineSession.choose). *)
+(* A player settles on something, on something else, or on nothing after all (OnlineGauntlet.choose). *)
 Choose(p) ==
   /\ Run /\ st[p] = "between"
   /\ \E v \in {0, 1, 2} \ {pk[p][p + 1]} :

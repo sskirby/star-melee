@@ -269,7 +269,7 @@ for (const way of WAYS) {
       const m = JSON.parse(JSON.stringify(written)) as Msg; // as it travels
       matched ||= m.type === 'match';
       const session = g.online!, { lock, me, matches } = session, { state, mode, arena } = g;
-      const tick = lock?.tick, picked = g.coop.run?.picked.slice(), won = g.coop.run?.won, taken = session.taken.length, fought = session.results.length;
+      const tick = lock?.tick, picked = g.coop.run?.picked.slice(), won = g.coop.run?.won, taken = session.gauntlet.taken.length, fought = session.results.length;
       const keys = lock && [...lock.inputs, lock.own].map((k) => [...k]), acked = lock ? ackedBy(lock) : 0, watching = session.watcherCount;
       const picks = structuredClone(g.picks);
       sent.length = 0;

@@ -81,7 +81,7 @@ export class CoopMode extends RunMode {
     const { online } = this.game, run = this.run!, { mission } = run.stop;
     run.record(crew, !failed);
     this.save(run);
-    const counts = !online || ((online.me === 0 || online.alone) && !online.restoring); // (each run and mission counts once)
+    const counts = !online || ((online.me === 0 || online.gauntlet.alone) && !online.restoring); // (each run and mission counts once)
     if (counts) this.countMission(mission, run, 'coop-');
     if (run.over) {
       if (counts) countEvent(`gauntlet/coop-won-${run.won}`);
@@ -90,7 +90,7 @@ export class CoopMode extends RunMode {
       this.choice.fill(0);
       this.offer();
     }
-    online?.fightOver(run);
+    online?.gauntlet.fightOver(run);
   }
 
   people(): number { return 2; }
@@ -131,7 +131,7 @@ export class CoopMode extends RunMode {
     if (game.state !== 'between' || !run || index >= run.choices(i) || game.parted) return;
     if (online && i !== online.me) return;
     this.choice[i] = index;
-    if (online) { online.choose(index); return; }
+    if (online) { online.gauntlet.choose(index); return; }
     if (!run.pick(i, index)) { game.render(); return; }
     this.save(run);
     if (!run.choosing) { this.startFight(run); return; }
