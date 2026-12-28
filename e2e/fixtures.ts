@@ -144,6 +144,17 @@ export async function tickUntil(page: Page, done: () => Promise<boolean>, { step
   }
 }
 
+/** The middle of a box on the page: where `hover` and `click` put the mouse. */
+export const middle = ({ x, y, width, height }: { x: number; y: number; width: number; height: number }): { x: number; y: number } => ({ x: x + width / 2, y: y + height / 2 });
+
+/**
+ * Wait until the browser has noticed what the resting mouse is on now, after something moved, scrolled or turned up under it.
+ * It does so a moment later, and says it with the same events as for a mouse that moves.
+ */
+export const mouseNoticed = async (page: Page, { x, y }: { x: number; y: number }): Promise<void> => {
+  await page.waitForFunction(([x, y]) => document.elementFromPoint(x, y)?.matches(':hover'), [x, y] as const);
+};
+
 /** The text in the config editor. (The page holds only the lines on screen.) */
 export const editorText = (page: Page): Promise<string> => page.evaluate(() => window.kirbyMelee.editor!.text.text);
 /** Put this text in the config editor, as if pasted over all there is. */

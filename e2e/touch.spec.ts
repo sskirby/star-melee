@@ -1006,7 +1006,18 @@ test.describe('with a mouse or trackpad', () => {
   });
 });
 
+/** How often the page has asked for the whole screen. (From before it opens.) */
+async function countFullScreen(page: Page): Promise<() => Promise<number>> {
+  await page.addInitScript(() => {
+    const w = window as Window & { askedFull?: number }, real = Element.prototype.requestFullscreen;
+    w.askedFull = 0;
+    Element.prototype.requestFullscreen = function (options) { w.askedFull!++; return real.call(this, options); };
+  });
+  return () => page.evaluate(() => (window as Window & { askedFull?: number }).askedFull!);
+}
+
 test('a player who left full screen gets it back with a button, on the menu or the pause screen', async ({ page }) => {
+  const asked = await countFullScreen(page);
   await openGame(page);
   const full = () => page.evaluate(() => !!document.fullscreenElement);
   const button = page.locator('.btn-fullscreen');
@@ -1017,8 +1028,7 @@ test('a player who left full screen gets it back with a button, on the menu or t
   await page.evaluate(() => document.exitFullscreen());
   await expect(button).toBeVisible();
   await page.locator('#menu .player h2').first().tap(); // but only the first
-  await page.waitForTimeout(200); // lint-ok sleep: time to go full screen, which it should not
-  expect(await full()).toBe(false);
+  expect(await asked()).toBe(1);
   await button.tap();
   await expect.poll(full).toBe(true);
   await expect(button).toHaveCount(0);
@@ -1038,6 +1048,7 @@ test('a player who left full screen gets it back with a button, on the menu or t
 });
 
 test('opened from its home screen icon, the game has no full-screen button and asks for nothing', async ({ page }) => {
+  const asked = await countFullScreen(page);
   await page.addInitScript(() => {
     const real = window.matchMedia.bind(window);
     window.matchMedia = (q) => real(q.includes('standalone') ? 'all' : q);
@@ -1045,8 +1056,7 @@ test('opened from its home screen icon, the game has no full-screen button and a
   await openGame(page);
   await expect(page.locator('.btn-fullscreen')).toHaveCount(0);
   await page.locator('#menu .player h2').first().tap();
-  await page.waitForTimeout(200); // lint-ok sleep: time to go full screen, which it should not
-  expect(await page.evaluate(() => !!document.fullscreenElement)).toBe(false);
+  expect(await asked()).toBe(0);
 });
 
 test.describe('on an iPhone', () => {
@@ -1121,8 +1131,7 @@ test('hosting on a phone, the link goes to the share sheet, and the screen stays
     navigator.share = () => new Promise((_, no) => { fail = () => no(new DOMException('', 'DataError')); });
   });
   await page.locator('#btn-share-link').tap();
-  await page.evaluate(async () => { window.kirbyMelee.lobby.setStatus('Lost', true); (window as unknown as { failShare(): void }).failShare(); await null; });
-  await page.waitForTimeout(100); // lint-ok sleep: time for a message that should not come
+  await page.evaluate(async () => { window.kirbyMelee.lobby.setStatus('Lost', true); (window as unknown as { failShare(): void }).failShare(); await new Promise((done) => setTimeout(done)); }); // (the game has heard of it)
   await expect(status).toHaveText('Lost');
   // The browser lets go of the light while the page is hidden: it is asked again.
   await page.evaluate(() => { const w = window as Window & { lit?: number; lock?: { released: boolean } }; w.lock!.released = true; w.lit!--; document.dispatchEvent(new Event('visibilitychange')); });

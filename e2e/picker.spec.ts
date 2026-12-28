@@ -1,5 +1,5 @@
 // The duel picker: the picked ships' stat cards, and sorting and filtering the lists.
-import { test, expect, openGame, waitForGame } from './fixtures.ts';
+import { test, expect, middle, mouseNoticed, openGame, waitForGame } from './fixtures.ts';
 import type { Page } from '@playwright/test';
 import type { NetLink } from '../src/net.ts';
 
@@ -23,11 +23,12 @@ test('each picked ship\'s card stands beside its own column, follows the keys, a
   }
   await choose(page, 'red_marlin', 'hive_kraken');
   await row(page, 0, 'talon_interceptor').hover();
+  const mouse = middle((await row(page, 0, 'talon_interceptor').boundingBox())!);
   await expect(card(page, 0).locator('h3')).toContainText('Talon Interceptor');
   await expect(card(page, 1).locator('h3')).toContainText('Hive Kraken');
   // The list scrolls under a mouse at rest: the card goes on following the keys.
   for (let n = 0; n < 4; n++) await press(page, 'KeyS');
-  await page.evaluate(() => new Promise((done) => setTimeout(done, 200))); // lint-ok sleep: time for the browser to say what the mouse is on now, which should change nothing
+  await mouseNoticed(page, mouse);
   await expect(card(page, 0).locator('h3')).toContainText((await ship(page, 0)).name);
   const at = (await row(page, 0, (await ship(page, 0)).id).boundingBox())!;
   await page.mouse.move(at.x + 20, at.y - 20); // it moves: the ship above
@@ -243,11 +244,11 @@ test('the card shows the ship picked by typing, with the mouse still over the li
   await page.setViewportSize(WIDE);
   await openGame(page);
   await column(page, 0).getByPlaceholder('Find a ship').click();
-  const list = (await column(page, 0).locator('.ships').boundingBox())!;
-  await page.mouse.move(list.x + 50, list.y + list.height / 2);
+  const mouse = middle((await column(page, 0).locator('.ships').boundingBox())!);
+  await page.mouse.move(mouse.x, mouse.y);
   await page.keyboard.type('marlin');
   await page.keyboard.press('Enter');
-  await page.evaluate(() => new Promise((done) => setTimeout(done, 200))); // lint-ok sleep: the same
+  await mouseNoticed(page, mouse);
   await expect(card(page, 0).locator('h3')).toContainText('Red Marlin');
 });
 

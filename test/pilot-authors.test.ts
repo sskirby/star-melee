@@ -181,9 +181,11 @@ test('what goes wrong with one question doesn\'t lose the answers to the others'
   await enter(folder, [opus.id, astra.id], 1);
   const [old] = await loadEntries(folder);
   await saveEntry(folder, { ...old, name: 'an old one', contestant: 'gone' });
+  let failed = () => {};
+  const hasFailed = new Promise<void>((done) => { failed = done; });
   const { answered, problems } = await askAll(folder, 100, async (c) => {
-    if (c === opus) throw new TypeError('terminated');
-    await new Promise((go) => setTimeout(go, 20)); // lint-ok sleep: an answer that comes after the other has failed
+    if (c === opus) { setImmediate(failed); throw new TypeError('terminated'); }
+    await hasFailed;
     return says(program('function think() {}'));
   });
   assert.deepEqual([answered, problems.sort()], [1, ['an old one: no such model any more: gone', `${opus.id}-1: terminated`]]);
