@@ -184,6 +184,8 @@ const HOLE_SHADOW = /* glsl */ `
   }
 `;
 
+const HOLE = /* glsl */ `void main() { gl_FragColor = vec4(0.0, 0.0, 0.0, 1.0); }`;
+
 export function blackHoleView(p: Theme['centralBody']): BodyView {
   const [hot, warm, cool, ring] = p.colors.map((c) => new THREE.Color(c));
   const time = { value: 0 };
@@ -206,7 +208,7 @@ export function blackHoleView(p: Theme['centralBody']): BodyView {
   flat.add(shadow, disc);
   flat.scale.setScalar(p.radius * DISC);
   // The horizon itself: black, and solid, so it hides the disc behind it.
-  const hole = new THREE.Mesh(new THREE.SphereGeometry(p.radius, 64, 48), new THREE.MeshBasicMaterial({ color: '#000000' }));
+  const hole = new THREE.Mesh(new THREE.SphereGeometry(p.radius, 64, 48), new THREE.ShaderMaterial({ vertexShader: FLAT_VERTEX, fragmentShader: HOLE }));
   const obj = new THREE.Group();
   obj.add(flat, hole);
   return { obj, spin: hole, update: (t) => { time.value = t; } };

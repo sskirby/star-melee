@@ -45,8 +45,11 @@ export class MeleeMode extends GameMode {
       const { seats, ...fight } = missionFight(missionRules(game.config), game.config.ships, mission, fleets[OURS], pilots.length, seed), online = !!game.online;
       game.newWorld(seats.map((seat, i) => ({ ...seat, ...(pilots[i] ?? { human: online }) })), seed, fight);
       this.enemies = seats.slice(pilots.length).map(({ side, skill = 'normal' }) => ({ ...game.firstChoice(1), side, human: false, skill, team: fight.teamFleets[side].map((s) => s.id), filter: '' }));
-    } else if (sides) game.newWorld(teamSeats(fleets, sides).map((seat, i) => ({ ...seat, ...pilots[i] })), seed, { teamFleets: fleets, ...(goal && goalFight(game.config.missions, goal, sides)) });
-    else game.newWorld(fleets.map(([ship, ...reserves], i) => ({ ship, reserves, ...pilots[i] })), seed);
+      return;
+    }
+    const bodyChanges = !this.goal && !!game.arena.changing;
+    if (sides) game.newWorld(teamSeats(fleets, sides).map((seat, i) => ({ ...seat, ...pilots[i] })), seed, { teamFleets: fleets, ...(goal && goalFight(game.config.missions, goal, sides)), bodyChanges });
+    else game.newWorld(fleets.map(([ship, ...reserves], i) => ({ ship, reserves, ...pilots[i] })), seed, { bodyChanges });
   }
 
   clear(): void { this.mission = this.goal = null; this.enemies = []; }

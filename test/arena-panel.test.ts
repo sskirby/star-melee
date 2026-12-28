@@ -114,6 +114,81 @@ test('a special rule goes for every ship of a melee of two teams', async () => {
   assert.ok(game.world!.fleets.flat().every((s) => s.thrust === 2 * game.shipById(s.id)!.thrust));
 });
 
+/** What the switch for a changing central body says is picked, and whether it can be pressed; null if there is none. */
+function centreSwitch(p: BareGame): [string, boolean] | null {
+  p.game.openSidePage('arena');
+  if (!p.shows('body-changes')) return null;
+  const on = p.html('id="body-changes"').match(/<button[^>]* aria-pressed="true".*?<\/button>/)![0];
+  return [words(on), !on.includes('disabled=""')];
+}
+/** The menu, on a melee of two teams. */
+async function teamMelee(): Promise<BareGame> {
+  const p = await openGame();
+  p.game.setMode('melee');
+  p.game.setSides('teams');
+  return p;
+}
+
+test('in a melee the centre stays the same until somebody picks that it changes', async () => {
+  const p = await teamMelee();
+  assert.deepEqual(centreSwitch(p), ['Stays', true]);
+  p.game.setArena({ changing: true });
+  assert.deepEqual(centreSwitch(p), ['Changes after a loss', true]);
+});
+
+test('a duel has no switch for a changing centre', async () => {
+  assert.equal(centreSwitch(await openGame()), null);
+});
+
+test('with a goal or a mission the centre can\'t be made to change', async () => {
+  const p = await teamMelee();
+  p.game.setArena({ changing: true });
+  p.game.setGoal({ kind: 'tug' });
+  assert.deepEqual(centreSwitch(p), ['Stays', false]);
+  p.game.setSides('pve');
+  assert.deepEqual(centreSwitch(p), ['Stays', false]);
+});
+
+test('the button on the menu says that the centre changes only in a mode where it does', async () => {
+  const p = await teamMelee();
+  p.game.setArena({ changing: true });
+  assert.equal(p.text('btn-arena'), 'Arena:Changing, normal hazards▾');
+  p.game.setMode('duel');
+  assert.equal(p.text('btn-arena'), 'Arena:Normal hazards▾');
+});
+
+test('beside a special rule it says so to screen readers', async () => {
+  const p = await teamMelee();
+  p.game.setArena({ changing: true, rule: 'slippery' });
+  assert.equal(p.text('btn-arena'), 'Arena:Slippery space, normal hazards, changing centre▾');
+});
+
+test('the browser remembers that the centre changes, also after other hazards are picked', async () => {
+  let p = await teamMelee();
+  p.game.setArena({ changing: true });
+  p.game.setArena({ hazards: 'high' });
+  p = await openGame({ saved: p.page.localStorage.all() });
+  assert.deepEqual(p.game.arena, { hazards: 'high', rule: null, changing: true });
+});
+
+for (const sides of ['free', 'teams'] as const) test(`in a melee (${sides}) with a changing centre, a loss changes it`, async () => {
+  const p = await openGame(), { game } = p;
+  game.setMode('melee');
+  game.setSides(sides);
+  game.setArena({ changing: true });
+  game.startMatch({ seed: 1 });
+  game.world!.damageShip(game.world!.ships[0], 9999);
+  assert.ok(game.world!.bodyChange);
+});
+
+test('in a tug of war it never changes, whatever was picked before', async () => {
+  const p = await teamMelee(), { game } = p;
+  game.setArena({ changing: true });
+  game.setGoal({ kind: 'tug' });
+  game.startMatch({ seed: 1 });
+  assert.equal(game.world!.bodyChanges, false);
+});
+
 /** A duel with free samples has just begun. */
 async function sampling(): Promise<BareGame> {
   const p = await openGame();

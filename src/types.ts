@@ -366,6 +366,8 @@ export interface GameConfig {
     /** Some planets' armed platforms. */
     defensePlatforms?: DefensePlatformConfig;
     minefield?: MinefieldConfig;
+    /** How it turns into another, in a melee where it does so after every ship lost. */
+    change: { delaySeconds: NonNegative; seconds: Positive };
   };
   asteroids: {
     /** How many asteroids a match starts with: a [min, max] range rolled per match ([n, n] for exactly n). */
@@ -390,6 +392,8 @@ export interface GameConfig {
     /** A shower's rocks start the match at least this far from the central body. */
     spawnMinDistanceFromCentralBody: NonNegative;
     respawn: boolean;
+    /** How they go over from one layout to another when the central body changes (src/sim/bend.ts). */
+    bend: { acceleration: Positive; waveSpeed: Positive };
     /** How the asteroids are laid out: one of `layouts`, or "random" to roll one per match by weight. */
     layout: AsteroidLayout | 'random';
     layouts: AsteroidLayouts;

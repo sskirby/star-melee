@@ -23,10 +23,10 @@ const CONFIG_SWITCH = { timeout: 60_000 };
 
 const NET = JSON.parse(await readFile(new URL('../config/net.json', import.meta.url), 'utf8'));
 
-async function player(browser: Browser, tweaks?: TweakFiles, { phone = false, adaptiveDelay = NET.adaptiveDelay as boolean } = {}): Promise<Player> {
+async function player(browser: Browser, tweaks?: TweakFiles, { phone = false } = {}): Promise<Player> {
   const context = await browser.newContext({ viewport: { width: 480, height: 320 }, hasTouch: phone, isMobile: phone });
   // A busy machine can hold a page up for longer than the other waits before it hangs up (half of this, in real time).
-  await context.route('**/config/net.json', (route) => route.fulfill({ json: { ...NET, adaptiveDelay, connectTimeoutSeconds: 1e6 } }));
+  await context.route('**/config/net.json', (route) => route.fulfill({ json: { ...NET, connectTimeoutSeconds: 1e6 } }));
   const page = await context.newPage();
   const errors: string[] = [];
   page.on('pageerror', (e) => errors.push(e.message));
@@ -39,13 +39,23 @@ async function player(browser: Browser, tweaks?: TweakFiles, { phone = false, ad
 /** Pages that already have window.__relay (it can only be exposed once). */
 const relayed = new WeakSet<Page>();
 
+/** The messages between the pages that have yet to arrive. */
+const onTheWay = new Set<Promise<void>>();
+const arrived = () => Promise.allSettled(onTheWay);
+/** Let `page` send messages through window[name], which `deliver` takes to another page. */
+const relay = (page: Page, name: string, deliver: (msg: string) => Promise<void>) => page.exposeFunction(name, (msg: string) => {
+  const arrives = deliver(msg).finally(() => onTheWay.delete(arrives));
+  onTheWay.add(arrives);
+  return arrives;
+});
+
 /** Join two pages as host (0) and guest (1). They can be joined again after leaving. */
 async function connect(host: Player, guest: Player) {
   const pages = [host.page, guest.page];
   for (const [i, page] of pages.entries()) {
     if (!relayed.has(page)) {
       relayed.add(page);
-      await page.exposeFunction('__relay', (msg: string) => pages[1 - i].evaluate((m) => window.__link.deliver(JSON.parse(m)), msg));
+      await relay(page, '__relay', (msg) => pages[1 - i].evaluate((m) => window.__link.deliver(JSON.parse(m)), msg));
     }
     await fakeLink(page, '__link', '__relay');
   }
@@ -54,19 +64,25 @@ async function connect(host: Player, guest: Player) {
 
 /** Another page joins the host's game: it is turned into a spectator, as the host's NetLink does for late callers. */
 async function spectate(host: Player, spectator: Player) {
-  const spec = '__spec', relay = '__relaySpec';
-  await host.page.exposeFunction(relay, (msg: string) => spectator.page.evaluate((m) => window.__link.deliver(JSON.parse(m)), msg));
-  await spectator.page.exposeFunction('__relay', (msg: string) => host.page.evaluate(([m, spec]) => (window as unknown as Record<string, FakeLink>)[spec].deliver(JSON.parse(m)), [msg, spec] as const));
-  await fakeLink(host.page, spec, relay);
+  const spec = '__spec', sendsBy = '__relaySpec';
+  await relay(host.page, sendsBy, (msg) => spectator.page.evaluate((m) => window.__link.deliver(JSON.parse(m)), msg));
+  await relay(spectator.page, '__relay', (msg) => host.page.evaluate(([m, spec]) => (window as unknown as Record<string, FakeLink>)[spec].deliver(JSON.parse(m)), [msg, spec] as const));
+  await fakeLink(host.page, spec, sendsBy);
   await fakeLink(spectator.page, '__link', '__relay');
   expect(await host.page.evaluate((spec) => window.__link.onSpectator!((window as unknown as Record<string, FakeLink>)[spec]), spec)).toBe(true);
   await spectator.page.evaluate(() => window.kirbyMelee.connectOnline(window.__link as unknown as NetLink, -1, 'TEST')); // (SPECTATOR in src/net.ts)
 }
 
-/** Step the games in turn, as the real-time loop would. */
+/**
+ * Step the games in turn, as the real-time loop would. What each sends arrives before the next goes on, so that no match stalls because the machine is slow.
+ * (How many ticks ahead keys are sent still hangs on the ping, so wait for what they do with `runUntil`.)
+ */
 async function run(a: Player, b: Player, ticks: number, ...more: Player[]) {
   for (let i = 0; i < ticks; i++) {
-    for (const p of [a, b, ...more]) await p.page.evaluate(() => window.kirbyMelee.tick(1 / 60));
+    for (const p of [a, b, ...more]) {
+      await p.page.evaluate(() => window.kirbyMelee.tick(1 / 60));
+      await arrived();
+    }
   }
 }
 
@@ -81,7 +97,14 @@ async function runUntil(done: () => Promise<boolean>, a: Player, b: Player, ...m
 const reach = (then: string, ...players: [Player, Player, ...Player[]]) => runUntil(async () => (await Promise.all(players.map(state))).every((s) => s.state === then), ...players);
 
 /** Step them until the fight is paused on both screens, or goes on: which tick that is hangs on how long the messages take. */
-const bothPaused = (paused: boolean, a: Player, b: Player) => runUntil(async () => (await Promise.all([a, b].map((p) => p.page.evaluate(() => window.kirbyMelee.onlinePaused)))).every((is) => is === paused), a, b);
+const bothPaused = (paused: boolean, a: Player, b: Player) => runUntil(async () => (await Promise.all([a, b].map((p) => p.page.evaluate(() => window.kirbyMelee.onlinePaused)))).every((now) => now === paused), a, b);
+/** Esc in a fight that isn't waiting for the other's keys: while it is, that opens the box to leave from instead. (Only a step changes that, so it still holds as the key goes down.) */
+async function pressPause(p: Player, a: Player, b: Player, ...more: Player[]) {
+  await runUntil(() => p.page.evaluate(() => !window.kirbyMelee.netWaiting()), a, b, ...more);
+  await p.page.keyboard.press('Escape');
+}
+/** Whose engines this page is sounding. */
+const engines = (p: Player) => p.page.evaluate(() => [...window.kirbyMelee.sound.loops.keys()].filter((l) => l.startsWith('thrust')));
 
 const state = (p: Player) => p.page.evaluate(() => {
   const g = window.kirbyMelee;
@@ -95,6 +118,7 @@ async function duelUnderway(browser: Browser) {
   await connect(host, guest);
   await host.page.evaluate(() => window.kirbyMelee.online!.setReady());
   await guest.page.evaluate(() => window.kirbyMelee.online!.setReady());
+  await reach('playing', host, guest);
   await run(host, guest, 30);
   for (const p of [host, guest]) await p.page.evaluate(() => { window.kirbyMelee.online!.lock!.hashEvery = 1e9; });
   return { host, guest };
@@ -123,7 +147,7 @@ test('two players and a spectator, by the buttons: ready, pause, a result, a rem
   await run(host, guest, 2, spectator);
   for (const p of [h, g]) await p.click('#btn-fight');
   await both('playing');
-  await g.keyboard.press('Escape');
+  await pressPause(guest, host, guest, spectator);
   await runUntil(async () => await s.locator('#pause').count() === 1, host, guest, spectator);
   await h.click('#btn-resume');
   await runUntil(async () => await s.locator('#pause').count() === 0, host, guest, spectator);
@@ -284,21 +308,19 @@ test('a host cannot run script on the guest through its tweaks', async ({ browse
 });
 
 test('an online pause holds the sound and the picture on both screens; each has the keys of its own ship', async ({ browser }) => {
-  // A fixed input delay: one slow ping could put the resume further ahead than the test plays.
-  const host = await player(browser, undefined, { adaptiveDelay: false });
+  const host = await player(browser);
   const guest = await player(browser);
   await connect(host, guest);
   await host.page.evaluate(() => window.kirbyMelee.online!.setReady());
   await guest.page.evaluate(() => window.kirbyMelee.online!.setReady());
   await reach('playing', host, guest);
   // The host is thrusting, and both hear its engine.
-  const loops = (p: Player) => p.page.evaluate(() => [...window.kirbyMelee.sound.loops.keys()]);
   for (const p of [host, guest]) {
     await p.page.keyboard.press('Shift'); // browsers only start audio after a key press or click
     await p.page.waitForFunction(() => window.kirbyMelee.sound.ready);
   }
   await host.page.keyboard.down('KeyW');
-  await runUntil(async () => (await Promise.all([host, guest].map(loops))).every((l) => l.filter((name) => name.startsWith('thrust')).length === 1), host, guest);
+  await runUntil(async () => (await Promise.all([host, guest].map(engines))).every((on) => on.length === 1), host, guest);
 
   // Each sees their own ship's abilities, with both keys that use them.
   const primary = guest.page.locator('#hud .p1 .ability[data-slot="primary"]');
@@ -318,13 +340,12 @@ test('an online pause holds the sound and the picture on both screens; each has 
   await expect(host.page.locator('#hud .p1 .ability')).toHaveCount(0);
 
   // The guest pauses: both games stop and say who paused.
-  await guest.page.keyboard.press('Escape');
+  await pressPause(guest, host, guest);
   await bothPaused(true, host, guest);
-  await run(host, guest, 2);
   // The ships stand still, so nothing drones on, though the key is still down.
   for (const p of [host, guest]) {
     await p.page.waitForFunction(() => window.kirbyMelee.sound.ctx!.state === 'suspended');
-    expect((await loops(p)).filter((l) => l.startsWith('thrust')), 'held, to go on with the fight').toHaveLength(1);
+    expect(await engines(p), 'held, to go on with the fight').toHaveLength(1);
   }
   await host.page.keyboard.up('KeyW');
   // The paused picture holds still, so the holes the pause screen leaves round the ships stay on them:
@@ -349,7 +370,6 @@ test('an online pause holds the sound and the picture on both screens; each has 
 
   await host.page.keyboard.press('Enter');
   await bothPaused(false, host, guest);
-  await run(host, guest, 2);
   for (const p of [host, guest]) await p.page.waitForFunction(() => window.kirbyMelee.sound.ctx!.state === 'running');
   // (Pages that a busy machine holds up for long don't hang up on each other: see player().)
   expect(await guest.page.evaluate(() => window.kirbyMelee.config.net.connectTimeoutSeconds)).toBeGreaterThan(1e5);
@@ -373,8 +393,8 @@ test('the online status bar covers nothing on the match\'s screens', async ({ br
   for (const p of [host, guest]) await p.page.evaluate(() => window.kirbyMelee.online!.setReady());
   await reach('playing', host, guest);
   await run(host, guest, 60);
-  await guest.page.keyboard.press('Escape');
-  await run(host, guest, 30);
+  await pressPause(guest, host, guest);
+  await bothPaused(true, host, guest);
   const covered = (id: string) => guest.page.locator(id).evaluate((el) => {
     el.scrollTop = el.scrollHeight;
     const bottom = Math.max(...[...el.children].filter((c) => !c.classList.contains('veil')).map((c) => c.getBoundingClientRect().bottom));
@@ -441,10 +461,10 @@ test('while the other player\'s game has gone quiet, the ships standing still ma
   await host.page.evaluate(() => { crypto.getRandomValues = (into) => { (into as unknown as Uint32Array).fill(9); return into; }; });
   await host.page.evaluate(() => window.kirbyMelee.online!.setReady());
   await guest.page.evaluate(() => window.kirbyMelee.online!.setReady());
+  await reach('playing', host, guest); // (the demo behind the menu sounds engines too)
   await host.page.keyboard.down('KeyW');
-  await run(host, guest, 30);
-  const engines = () => host.page.evaluate(() => [...window.kirbyMelee.sound.loops.keys()].filter((l) => l.startsWith('thrust')).length);
-  expect(await engines()).toBe(1);
+  const engineOn = async () => (await engines(host)).length === 1;
+  await runUntil(engineOn, host, guest);
 
   // The guest's browser stops running its page (it switched tab, say).
   const quiet = await host.page.evaluate(() => {
@@ -475,6 +495,7 @@ test('while the other player\'s game has gone quiet, the ships standing still ma
     const before = await at();
     expect(before.waiting).toBe(true);
     await guest.page.evaluate(() => { for (let i = 0; i < 15; i++) window.kirbyMelee.tick(1 / 60); });
+    await arrived(); // (the host plays only as far as it has heard from the guest)
     await host.page.evaluate(() => { for (let i = 0; i < 15; i++) window.kirbyMelee.tick(1 / 60); });
     const after = await at();
     expect(after.waiting).toBe(true);
@@ -485,8 +506,9 @@ test('while the other player\'s game has gone quiet, the ships standing still ma
   await host.page.evaluate(() => window.kirbyMelee.setRendering(false));
 
   // It comes back, and so does the engine, once play has run on for half a second.
-  await run(host, guest, 50);
-  expect(await engines()).toBe(1);
+  const back = (await at()).played;
+  await runUntil(engineOn, host, guest);
+  expect((await at()).played - back, 'seconds of play').toBeLessThan(1);
   expect(host.errors).toEqual([]);
   expect(guest.errors).toEqual([]);
   await host.context.close();
@@ -694,7 +716,7 @@ test('flying by touch online: no Leave button among the controls, and the button
 
   // Paused, the bar is whole again.
   await g.evaluate(() => window.kirbyMelee.togglePause());
-  await run(host, guest, 30);
+  await bothPaused(true, host, guest);
   await expect(g.locator('#btn-quit')).toBeVisible();
   await expect(g.locator('#btn-leave')).toBeVisible();
 

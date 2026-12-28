@@ -427,6 +427,9 @@ The rules of the fight and how the arena looks. Units: distance in arena units, 
 | `centralBody.minefield.blast` | How far the blast reaches. It sets off other mines, too. |
 | `centralBody.minefield.damage` | Crew that it costs each ship in the blast. An asteroid that hit it loses as many hit points. |
 | `centralBody.minefield.color` | Colour of its lights (#hex). |
+| `centralBody.change` | How the central body turns into another in a melee whose Arena panel says it changes whenever a ship is lost. |
+| `centralBody.change.delaySeconds` | How long after the loss it starts. |
+| `centralBody.change.seconds` | How long it takes. Its size and its pull go from the old one's to the new one's meanwhile, and it hurts no ship that touches it. |
 | `asteroids` | The rocks: how many, how big, how tough, and how they are laid out. |
 | `asteroids.count` | How many rocks a match starts with: a [min, max] range rolled per match ([n, n] for exactly n). |
 | `asteroids.minRadius` | Smallest rock radius. |
@@ -440,6 +443,9 @@ The rules of the fight and how the arena looks. Units: distance in arena units, 
 | `asteroids.spawnMinDistanceFromCentralBody` | A shower's rocks start the match at least this far from the central body. |
 | `asteroids.respawn` | Whether destroyed rocks come back, respawnDelay seconds later. |
 | `asteroids.layout` | How they are laid out: belt, shower, or "random" to roll one of layouts per match by weight. |
+| `asteroids.bend` | How they go over from a belt to a shower, or back, when the central body changes into one whose asteroids are laid out the other way. |
+| `asteroids.bend.acceleration` | How hard a rock is steered at most (units per second, each second). Higher is quicker, and harder to dodge. |
+| `asteroids.bend.waveSpeed` | How fast the change spreads out from the central body: a rock is steered once it has got there. |
 | `asteroids.layouts` | The settings of each layout. |
 | `asteroids.layouts.belt` | A ring round the central body, all orbiting the same way. Its reach stays 100 inside the arena's nearer edges and outside the biggest central body's slingshot ring; an arena with no room for one gets a shower. A ship whose start position the belt would cover starts just inside or outside it instead. |
 | `asteroids.layouts.belt.weight` | How often "random" picks the belt, against the other layouts' weights. |

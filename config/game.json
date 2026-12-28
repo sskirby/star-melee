@@ -71,6 +71,10 @@
       "blast": 110,
       "damage": 3,
       "color": "#ff9b3d"
+    },
+    "change": {
+      "delaySeconds": 0.5,
+      "seconds": 2
     }
   },
   "asteroids": {
@@ -89,6 +93,10 @@
     "spawnMinDistanceFromCentralBody": 230,
     "respawn": true,
     "layout": "random",
+    "bend": {
+      "acceleration": 30,
+      "waveSpeed": 620
+    },
     "layouts": {
       "belt": {
         "weight": 1,

@@ -9,7 +9,7 @@ import { loadWorld, saveWorld } from '../src/netstate.ts';
 import { World } from '../src/sim.ts';
 import { damage, together } from '../src/sim/damage.ts';
 import type { Part } from '../src/entities.ts';
-import type { GameConfig, HighlightsConfig, Slot } from '../src/types.ts';
+import type { GameConfig, HighlightsConfig, NonNegative, Slot } from '../src/types.ts';
 
 const TALON = byId('talon_interceptor').name, BASTION = byId('bastion_carrier').name;
 /** Steps in this many seconds. */
@@ -68,6 +68,15 @@ test('a ship that flew itself to death is a highlight, with its roast', () => {
   const story = fight(crash('A', 0, 10));
   assert.deepEqual(kinds(story), ['crash']);
   assert.deepEqual(lines(story), ['A hit Terra']);
+});
+
+test('a roast names the body that the ship hit, even if that turns into another at once', () => {
+  const quick = { ...config, asteroids: { ...config.asteroids, count: [0, 0] as [number, number] }, centralBody: { ...config.centralBody, change: { ...config.centralBody.change, delaySeconds: 0 as NonNegative } } };
+  const ship = byId('talon_interceptor'), w = new World(quick, seated([ship, ship], { reserves: [[ship], [ship]] }), { seed: 1, bodyChanges: true }), log = new FightLog(w), { name } = w.theme.centralBody, [s] = w.ships;
+  Object.assign(s, { crew: 1, x: w.centralBody.x - w.centralBody.r - s.r - 2, y: w.centralBody.y, vx: s.cfg.maxSpeed, vy: 0 });
+  for (let i = 1; s.alive && i < 60; i++) { w.step(); log.look(i); }
+  assert.notEqual(w.theme.centralBody.name, name);
+  assert.deepEqual(lines(fight(...log.losses)), [`${TALON} hit ${name}`]);
 });
 
 test('a highlight starts some seconds before the loss and ends some after it', () => {

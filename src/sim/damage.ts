@@ -10,6 +10,7 @@ import { damagePart, isPartGuarded } from './flagship.ts';
 import { damageMine } from './mines.ts';
 import { cos, sin } from '../trig.ts';
 import { endBursts } from './abilities.ts';
+import { shipLost } from './new-body.ts';
 import type { World } from '../sim.ts';
 import type { Asteroid, HitBy, HurtBy, Projectile, Ship, Target, Turns } from '../entities.ts';
 
@@ -131,6 +132,7 @@ function destroyShip(world: World, s: Ship, crash: Ship['crashedInto']): void {
   s.crashedInto = crash;
   endAll(s);
   world.emit({ type: 'explosion', x: s.x, y: s.y, size: s.r * 4, color: s.cfg.model?.engine ?? '#ffaa55', id: s.id, what: 'ship' });
+  shipLost(world);
 }
 
 export function damageAsteroid(world: World, a: Asteroid, amount: number): void {
@@ -159,6 +161,7 @@ export function destroyAsteroid(world: World, a: Asteroid, canSplit: boolean): v
         vy: a.vy + sin(th) * kick,
       });
       if (a.sent) piece.sent = true;
+      if (a.bending) piece.bending = true;
       pieces.push(piece.id);
     }
   }
