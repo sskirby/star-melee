@@ -289,6 +289,17 @@ test('the resting stick moves from under a ship, and once it has been used hides
   expect(moved.y + moved.height).toBeLessThan(at.y);
   await showAt(at.x, at.y - 10); // a ship that drifts doesn't push it along
   expect((await rest.boundingBox())!.y).toBe(moved.y);
+  // Nor does it lie over what says that others keep clear of it, such as the ping.
+  await page.evaluate(({ x, y, width, height }) => {
+    const ping = Object.assign(document.createElement('div'), { id: 'in-the-way' });
+    ping.dataset.keepClear = '';
+    Object.assign(ping.style, { position: 'fixed', left: `${x}px`, top: `${y}px`, width: `${width}px`, height: `${height / 2}px` });
+    document.body.append(ping);
+    window.kirbyMelee.updateHud();
+  }, moved);
+  const aside = (await rest.boundingBox())!;
+  expect(aside.x >= moved.x + moved.width || aside.y >= moved.y + moved.height / 2).toBe(true);
+  await page.evaluate(() => document.getElementById('in-the-way')!.remove());
   const first = await page.context().newCDPSession(page);
   await touch(first, 'touchStart', [{ ...at, id: 1 }]);
   await expect(rest).toHaveCount(0);
