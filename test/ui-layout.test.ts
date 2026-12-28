@@ -1,7 +1,7 @@
 // Where the ship stat card goes, and how far a list scrolls to a card (src/ui-layout.ts).
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { circleMeetsBox, pickedCardRoom, pickedCardSide, pickedCardTop, placeShipTip, placeTipLeft, ROOM_FOR_CARDS, scrollToShow } from '../src/ui-layout.ts';
+import { circleMeetsBox, clearSpot, pickedCardRoom, pickedCardSide, pickedCardTop, placeShipTip, placeTipLeft, ROOM_FOR_CARDS, scrollToShow } from '../src/ui-layout.ts';
 
 const screen = { width: 1400, height: 900 }, card = { width: 300, height: 400 };
 const row = (top: number) => ({ left: 0, top, width: 380, height: 80 });
@@ -108,3 +108,14 @@ for (const [where, x, y, r, meets] of [
   ['once it reaches the corner itself', 157, 157, 11, true],
   ['short of the corner, though past both edges\' lines', 159, 159, 11, false],
 ] as const) test(`a circle ${meets ? 'meets' : 'does not meet'} a box ${where}`, () => assert.equal(circleMeetsBox({ x, y, r }, { left: 100, top: 100, width: 50, height: 50 }), meets));
+
+// A hint of 100 by 100 in the lower left of a screen.
+const home = { left: 20, top: 200, width: 100, height: 100 }, room = { top: 60, right: 400 };
+const ship = (x: number, y: number) => ({ x, y, r: 10 });
+
+test('a hint that no ship is over stays where it belongs', () => assert.deepEqual(clearSpot(home, [ship(300, 100)], room, null), home));
+test('a hint with a ship under it goes above the ship', () => assert.deepEqual(clearSpot(home, [ship(70, 280)], room, null), { ...home, top: 166 }));
+test('a hint with no room above the ship goes to the right of it', () => assert.deepEqual(clearSpot(home, [ship(70, 210)], { ...room, top: 150 }, null), { ...home, left: 84 }));
+test('a hint that has moved stays put while that is clear', () => assert.deepEqual(clearSpot(home, [ship(70, 280)], room, { ...home, top: 80 }), { ...home, top: 80 }));
+test('a hint goes home once that is clear again', () => assert.deepEqual(clearSpot(home, [], room, { ...home, top: 80 }), home));
+test('a hint with a ship in every free spot has nowhere to go', () => assert.equal(clearSpot(home, [ship(70, 250)], { top: 200, right: 120 }, null), null));

@@ -117,6 +117,33 @@ export function renderFatal(container: HTMLElement, { title, message, store, rel
 
 // ---------------------------------------------------------------- the whole UI
 
+type SidePageName = Game['sidePage'];
+
+/** The side page that one is opened over, where there is one. */
+const OVER: Partial<Record<NonNullable<SidePageName>, SidePageName>> = { keys: 'settings', customHazards: 'arena' };
+
+/**
+ * A side page takes the focus, and the button that opened it goes, or lies under it. Whoever uses the keyboard gets the
+ * focus back on that button as they close it. (The mouse and a finger give no button the focus, see mountUi, and leave it
+ * alone: Enter is for Fight! then.)
+ */
+function useReturnFocus(g: Game): void {
+  const page = g.sidePage, was = useRef(page), openers = useRef(new Map<SidePageName, string>());
+  const had = page !== was.current ? document.activeElement?.id : undefined; // (before this is drawn)
+  useLayoutEffect(() => {
+    const before = was.current;
+    if (before === page) return;
+    was.current = page;
+    let closed = before; // the one that was opened over what is up now, if this is the way back
+    while (closed && (OVER[closed] ?? null) !== page) closed = OVER[closed] ?? null;
+    if (closed) {
+      const id = openers.current.get(closed);
+      if (id && !g.fighting && !document.documentElement.dataset.pointer) document.getElementById(id)?.focus();
+    } else if (had) openers.current.set(page, had);
+    else openers.current.delete(page);
+  });
+}
+
 /** Everything on the screen but the 3D view and the config editor, of which only "Reset all tweaks" is here. (Exported for the unit tests, which read its words: test/bare-game.ts.) */
 export function App({ g }: GameProps) {
   const ov = g.overlay;
@@ -126,6 +153,7 @@ export function App({ g }: GameProps) {
   useLayoutEffect(() => { const el = document.activeElement; if (fighting && (el instanceof HTMLButtonElement || el instanceof HTMLInputElement)) el.blur(); }, [fighting]);
   const touchP = g.touchUi ? g.touchPlayer() : null, flying = touchP !== null && !g.onlinePaused;
   const paused = ov === 'pause' || g.onlinePaused, gear = g.maySidePage;
+  useReturnFocus(g);
   return (
     <>
       <Announcer g={g} />

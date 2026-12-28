@@ -23,7 +23,7 @@ import { findLetters } from './key-letters.ts';
 import { rebind, slotName, type KeySlot } from './rebind.ts';
 import { headingOff, steerToward } from './touch.ts';
 import { markHue } from './rock-marks.ts';
-import { circleMeetsBox } from './ui-layout.ts';
+import { circleMeetsBox, clearSpot, type Box } from './ui-layout.ts';
 import { fightColors, teamColors } from './sides.ts';
 import { shipAfter, shipsToCome } from './sim/gates.ts';
 import { statMultiplier } from './sim/ships.ts';
@@ -45,7 +45,7 @@ import type { Spot } from './framing.ts';
 import { clock, notDownloaded } from './util.ts';
 import { $ } from './element.ts';
 import type { Ui } from './ui.tsx';
-import type { Point, SimEvent } from './entities.ts';
+import type { Point, Ship, SimEvent } from './entities.ts';
 import type { ResultCue } from './fight-cues.ts';
 import type { Color, Config, ControlsConfig, Input, KeyCode, PlayerKeys, ShipConfig, Slot, TweakFiles } from './types.ts';
 
@@ -146,6 +146,10 @@ export class Game extends MatchFlow {
   keyNote = '';
   /** Playing by touch: show the on-screen flight pad and ability buttons (src/touch.ts). */
   touchUi = false;
+  /** A thumb has been on the aiming stick (src/touch-ui.tsx). Until then its hint moves out from under a ship, rather than hide. */
+  stickUsed = false;
+  /** Where that hint was moved to. */
+  private hintSpot: Box | null = null;
   /** Say how an iPhone gets the game full screen. */
   homeHint = needsHomeScreen() && !homeHintClosed();
   /** Keeps the screen lit for a host who waits and for spectators, who touch nothing. (Players do.) */
@@ -940,16 +944,30 @@ export class Game extends MatchFlow {
     }
   }
 
-  /** Dim each on-screen ability button there isn't the energy for, name the mode on one that switches between two, and hide the resting stick from over a ship (see touch-ui.tsx). */
+  /**
+   * Keep the resting stick and its words clear of the ships: hidden while one of them is under it, but moved to a free
+   * spot by someone who has never touched it, who needs it just as their own ship starts there.
+   */
+  private placeStickHint(rest: HTMLElement, world: World, own: Ship): void {
+    const moved = this.stickUsed ? null : this.hintSpot;
+    // (Where it belongs: `offset...` leave a move out.)
+    const area = rest.offsetParent!.getBoundingClientRect();
+    const home: Box = { left: area.left + rest.offsetLeft, top: area.top + rest.offsetTop, width: rest.offsetWidth, height: rest.offsetHeight };
+    // (A cloaked ship of another doesn't count, so as not to give it away: at this screen only your own is always seen.)
+    const ships = this.renderer.shipSpots(world, new Set([own.id]));
+    // (Under the ships' boxes at the top, and on its own half: the buttons are on the other.)
+    const spot = this.stickUsed ? (ships.some((ship) => circleMeetsBox(ship, home)) ? null : home) : clearSpot(home, ships, { top: innerHeight / 5, right: innerWidth / 2 }, moved);
+    this.hintSpot = spot;
+    rest.toggleAttribute('data-over-ship', !spot);
+    rest.style.translate = spot ? `${spot.left - home.left}px ${spot.top - home.top}px` : '';
+  }
+
+  /** Dim each on-screen ability button there isn't the energy for, name the mode on one that switches between two, and keep the resting stick clear of the ships (see touch-ui.tsx). */
   updateTouchControls() {
     const world = this.shown, s = world?.ships[this.playersHere()[0]];
     if (!world || !s) return;
     const rest = document.getElementById('touch-rest');
-    if (rest) {
-      const box = rest.getBoundingClientRect();
-      // (Your own cloaked ship counts, anyone else's would be given away.)
-      rest.toggleAttribute('data-over-ship', this.renderer.shipSpots(world, new Set([s.id])).some((spot) => circleMeetsBox(spot, box)));
-    }
+    if (rest) this.placeStickHint(rest, world, s);
     for (const slot of ['primary', 'secondary'] as const) {
       const button = document.getElementById(`touch-${slot}`), mode = modeToTell(s, slot);
       button?.setAttribute('aria-disabled', String(!isPowered(world, s, slot)));

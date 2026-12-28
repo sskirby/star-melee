@@ -14,6 +14,20 @@ export function circleMeetsBox({ x, y, r }: { x: number; y: number; r: number },
   return Math.hypot(dx, dy) < r;
 }
 
+/**
+ * Where a hint goes that no ship may hide: at `home` if it is clear of them all, else above one that is in the way,
+ * else to the right of one, within `room` (the edges it may reach). `last`, where it was, is kept while it is clear,
+ * so that it doesn't follow a ship about. Null if there is nowhere.
+ */
+export function clearSpot(home: Box, ships: readonly { x: number; y: number; r: number }[], room: { top: number; right: number }, last: Box | null, gap = 4): Box | null {
+  const clear = (b: Box) => b.top >= room.top && b.left + b.width <= room.right && !ships.some((s) => circleMeetsBox(s, b));
+  if (clear(home)) return home;
+  if (last && clear(last)) return last;
+  const above = ships.map((s) => ({ ...home, top: s.y - s.r - gap - home.height }));
+  const beside = ships.map((s) => ({ ...home, left: s.x + s.r + gap }));
+  return [...above, ...beside].filter((b) => b.top <= home.top && b.left >= home.left).find(clear) ?? null;
+}
+
 /** How far to scroll a list (added to its scrollTop) to just show `row`: 0 if it shows in full already. */
 export function scrollToShow(row: Pick<Box, 'top' | 'height'>, list: Pick<Box, 'top' | 'height'>): number {
   const above = row.top - list.top, below = row.top + row.height - (list.top + list.height);
