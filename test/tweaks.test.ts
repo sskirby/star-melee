@@ -223,7 +223,7 @@ test('migration 10: a setting removed to turn something off stays off', () => {
     'config/sound.json': { vary: null, master: { reverb: null, lowpass: null, bassBoost: null }, events: null },
   }, 9);
   assert.deepEqual(r.files, {
-    'config/game.json': { combat: { friendlyFire: false }, match: { startOrbiting: false, endDelay: null }, render: { quality: { high: { multisample: false }, low: { bloom: false } }, showPlayerRings: null }, asteroids: { layouts: { shower: { spread: 0 } } } },
+    'config/game.json': { combat: { ownShotsHurt: false }, match: { startOrbiting: false, endDelay: null }, render: { quality: { high: { multisample: false }, low: { bloom: false } }, showPlayerRings: null }, asteroids: { layouts: { shower: { spread: 0 } } } },
     'config/sound.json': { vary: false, master: { reverb: false, lowpass: 0, bassBoost: 0 }, events: null, enabled: false },
   });
   assert.deepEqual(r.settings, { gravityRings: false }); // (migration 13 then takes it out of the config)
@@ -1297,3 +1297,9 @@ test('migration 48: a nest keeps the extra crew and the words that the player ga
     });
   }
 }
+
+test('migration 49: a saved friendlyFire goes on under its new name', async () => {
+  const r = migrateTweaks({ 'config/game.json': { combat: { friendlyFire: false } } }, 48), problems: string[] = [];
+  const { game } = await loadConfig(tweakedReadJson(fsRead, r.files), (ps) => problems.push(...ps.map((p) => p.message)));
+  assert.deepEqual([game.combat.ownShotsHurt, problems, r.warnings], [false, [], []]);
+});

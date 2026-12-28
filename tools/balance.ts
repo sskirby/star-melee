@@ -27,8 +27,14 @@ const LOOKS = new Set([
   'towedCrew',
 ]);
 
+/** Settings renamed with no change to any fight: history before the rename is read by the new name. */
+const RENAMED = [['"friendlyFire":', '"ownShotsHurt":']];
+
 /** A file's settings without the looks. */
-const rules = (file: string, json: string): string => JSON.stringify(file === CAMPAIGN ? (JSON.parse(json) as { signatures?: unknown }).signatures : JSON.parse(json), (key, value: unknown) => (LOOKS.has(key) ? undefined : value));
+const rules = (file: string, json: string): string => {
+  const read = JSON.parse(RENAMED.reduce((text, [was, is]) => text.replace(was, is), json)) as { signatures?: unknown };
+  return JSON.stringify(file === CAMPAIGN ? read.signatures : read, (key, value: unknown) => (LOOKS.has(key) ? undefined : value));
+};
 
 /** Did git not get to answer: it was stopped, or couldn't start? (Without git at all there is no history to count in, which is an answer.) */
 const noAnswer = (e: unknown): boolean => {

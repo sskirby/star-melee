@@ -535,6 +535,10 @@ export const MIGRATIONS: Migration[] = [
       return { ...p, options, ...(p.description === NEST_BEFORE ? { description: NEST_NOW } : {}) };
     }))),
   },
+  {
+    note: 'combat.friendlyFire is now combat.ownShotsHurt: it was only ever about a ship\'s own shots',
+    run: (m) => m.rename('config/game.json', 'combat.friendlyFire', 'combat.ownShotsHurt'),
+  },
 ];
 
 export const CONFIG_VERSION = 1 + MIGRATIONS.length;
