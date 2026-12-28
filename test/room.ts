@@ -234,14 +234,10 @@ export class Room<H extends Player = FakeGame, G extends Player = FakeGame, W ex
     }
   }
 
-  /** Settle until `done`, for what takes time besides messages: loading the host's tweaks. */
-  async until(done: () => boolean, what: string): Promise<void> {
-    for (const end = Date.now() + 10_000; ;) {
-      this.settle();
-      if (done()) return;
-      assert.ok(Date.now() < end, `still waiting until ${what}`);
-      await new Promise((r) => setImmediate(r));
-    }
+  /** Settle, after which this must be so. */
+  settleTo(so: () => boolean, what: string): void {
+    this.settle();
+    assert.ok(so(), `not so: ${what}`);
   }
 
   /** Everyone plays this many frames of 1/60 s. */
@@ -320,7 +316,7 @@ afterEach(() => {
 export async function meet<H extends Player, G extends Player, W extends Player = FakeGame>(host: H, guest: G): Promise<Room<H, G, W>> {
   const r = new Room<H, G, W>(host, guest);
   open.push(() => r.all((g) => { if (g.online) g.leaveOnline(); }));
-  await r.until(() => r.guest.online?.settled === true && r.host.online!.guestConfig === r.host.online!.configHash, 'the guest has the host\'s config');
+  r.settleTo(() => r.guest.online?.settled === true && r.host.online!.guestConfig === r.host.online!.configHash, 'the guest has the host\'s config');
   return r;
 }
 

@@ -291,19 +291,15 @@ GuestBegin(msg) ==
   /\ held' = None
   /\ lvl' = [lvl EXCEPT ![G] = msg.lvl]   \* the host's, for this match
 
-(* Guest: tweaks have come, for the config `cfg` (useHostTweaks). It says hello with them; if they are
-   what it plays with already, it only says again if it is ready. Otherwise it switches, and goes back to
-   the picker (unready). `c` is the queues as they stand. *)
+(* Guest: tweaks have come, for the config `cfg` (useHostTweaks). It switches to them, says hello with
+   them and goes back to the picker (unready). `c` is the queues as they stand. *)
 GuestTweaks(cfg, c) ==
   LET c1 == Push(c, G, [type |-> "hello", cfg |-> cfg]) IN
-  IF cfg = gcfg
-  THEN /\ chan' = Push(c1, G, [type |-> "pick", ready |-> ready[G], round |-> m[G], cfg |-> cfg, lvl |-> lvl[G]])
-       /\ UNCHANGED <<st, ready, gcfg, held>>
-  ELSE /\ chan' = Push(c1, G, [type |-> "pick", ready |-> FALSE, round |-> m[G], cfg |-> cfg, lvl |-> lvl[G]])
-       /\ gcfg' = cfg
-       /\ st' = [st EXCEPT ![G] = "menu"]
-       /\ ready' = [ready EXCEPT ![G] = FALSE]
-       /\ held' = None
+  /\ chan' = Push(c1, G, [type |-> "pick", ready |-> FALSE, round |-> m[G], cfg |-> cfg, lvl |-> lvl[G]])
+  /\ gcfg' = cfg
+  /\ st' = [st EXCEPT ![G] = "menu"]
+  /\ ready' = [ready EXCEPT ![G] = FALSE]
+  /\ held' = None
 
 (* A player leaves the result screen for the picker (Game.showMenu): it is not ready, and says so. The
    other may be, and still is. *)

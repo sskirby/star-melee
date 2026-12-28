@@ -40,7 +40,7 @@ async function everyoneBack(r: Room) {
   assert.equal(m.back, true);
   r.rejoin(await browser());
   r.watch(await browser());
-  await r.until(() => r.host.online!.absence === null && r.watchers[0].state === r.host.state, 'both have the match');
+  r.settleTo(() => r.host.online!.absence === null && r.watchers[0].state === r.host.state, 'both have the match');
   return m;
 }
 /** Everyone's match goes on, the same on every screen. */

@@ -52,13 +52,15 @@ class Tab {
   /** Whether the editor is still open. */
   isOpen = true;
   files: ListedFile[] = [];
+  /** What the text box was last given. */
+  shown = '';
 
   constructor(browser: Browser) {
     this.edits = new ConfigEdits({
-      view: { showFile() {}, showStatus() {}, showFiles: (files) => { this.files = files; } },
+      view: { showFile: () => { this.shown = this.text; }, showStatus() {}, showFiles: (files) => { this.files = files; } },
       readJson: (path) => browser.read(path),
       ships: [],
-      apply: () => 'They apply from the next match.',
+      apply: () => 'Sent to your opponent and anyone watching.',
       isOpen: () => this.isOpen,
       reload: () => { this.reloads++; },
       store: new TweakStore(browser.storage),
@@ -349,8 +351,46 @@ test('importing tweaks from an older version says what they lost, before playing
   assert.ok(tab.said.startsWith('Imported. These were made for an older config format: '), tab.said);
   assertSaid(tab, 'minSpeed', 'Press Save & reload to play with them.');
   assert.deepEqual(b.tweaks(), { [TALON]: { crew: 30 } });
+  assert.ok(tab.shown.includes('"crew": 30'), tab.shown);
   tab.saveAndReload();
   assert.equal(ship(b.config(), 'talon_interceptor')?.crew, 30);
+});
+
+/** An import whose file has yet to be read, as one that a cloud drive still has to fetch. `read` is the end of that. */
+function importing() {
+  const b = new Browser(), tab = b.edit(TALON), file = new Blob([exported({ [TALON]: { crew: 30 } })]);
+  let come = () => {};
+  const text = new Promise<string>((resolve) => { come = () => { void Blob.prototype.text.call(file).then(resolve); }; });
+  file.text = () => text;
+  const done = tab.edits.import(file);
+  return { b, tab, read: () => { come(); return done; } };
+}
+
+test('what is typed while an import is being read is kept, and the import is not made', async () => {
+  const { b, tab, read } = importing();
+  tab.mass(9.5);
+  await read();
+  assertSaid(tab, 'Not imported', 'Import it again');
+  assert.ok(tab.text.includes('"mass": 9.5'), tab.text);
+  assert.deepEqual([b.tweaks(), tab.reloads], [null, 0]);
+});
+
+test('a save has to wait for an import that is being read, which its reload would lose', async () => {
+  const { b, tab, read } = importing();
+  tab.save();
+  assertSaid(tab, 'Still reading the file');
+  assert.equal(tab.reloads, 0);
+  await read();
+  assert.deepEqual([b.tweaks(), tab.said], [{ [TALON]: { crew: 30 } }, 'Imported. Reloading...']);
+});
+
+test('a file that can\'t be read is not imported, and saving works again', async () => {
+  const tab = new Browser().edit(TALON), file = new Blob();
+  file.text = () => Promise.reject(new Error('The file is gone.'));
+  await tab.edits.import(file);
+  assert.equal(tab.said, 'The file is gone.');
+  tab.crew(30);
+  tab.saveAndReload();
 });
 
 test('a setting the game needs comes back when it is deleted, and one it can do without stays out', () => {
@@ -411,9 +451,9 @@ test('a ship taken off the list by hand stays off after a save that could not be
   tab.edits.live = true;
   tab.edits.copyShip('mine');
   tab.edits.select(SHIP_LIST);
-  tab.edits.apply = () => { throw new Error('Could not download config/game.json'); };
+  tab.edits.apply = () => { throw new Error('It could not be sent.'); };
   tab.save();
-  assert.equal(tab.said, 'Could not download config/game.json');
+  assert.equal(tab.said, 'It could not be sent.');
   assert.deepEqual(b.tweaks()?.[SHIP_LIST], { ships: { added: ['mine'] } });
   tab.edits.apply = apply;
   tab.change(/,\s*"mine"/, '');
@@ -495,6 +535,42 @@ function unlisted() {
   tab.edits.select(TALON);
   return { b, tab };
 }
+
+for (const text of ['null', '5', '"x"', '[]']) {
+  test(`Copy ship refuses a file that holds ${text} for a ship, and says why`, () => {
+    const tab = new Browser().edit(TALON);
+    tab.edits.edit(text);
+    assert.equal(tab.edits.copyShip('mine'), false);
+    assertSaid(tab, 'Fix this file first: a ship is an object');
+    assert.deepEqual([...tab.edits.drafts.keys()], [TALON]);
+  });
+}
+
+test('after Delete ship the editor shows the ship list', () => {
+  const { tab } = copiedMine();
+  tab.edits.select(MINE);
+  tab.edits.restoreDefault();
+  assert.equal(tab.edits.current, SHIP_LIST);
+});
+
+for (const [what, text, says] of [['a null', '{ "budgetStep": null }', 'null values can\'t be saved'], ['nothing', '', 'can\'t be empty. Use Restore default instead.']] as const) {
+  test(`a file of the game's own with ${what} in it is not saved, and the editor goes to it`, () => {
+    const b = new Browser(), tab = b.edit(TEAMS);
+    tab.edits.edit(text);
+    tab.edits.select(TALON);
+    tab.save();
+    assertSaid(tab, TEAMS, says);
+    assert.equal(tab.edits.current, TEAMS);
+    assert.equal(b.tweaks(), null);
+  });
+}
+
+test('the editor still lists the game\'s files when the saved ship list is no list, so that it can be mended', () => {
+  const b = new Browser();
+  b.put({ [SHIP_LIST]: { ships: 5 } });
+  const tab = b.edit(TEAMS);
+  assert.ok(tab.files.some((f) => f.path === SHIP_LIST));
+});
 
 test('a ship cannot be copied under the id of one there is', () => {
   const tab = new Browser().edit(TALON);

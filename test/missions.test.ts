@@ -595,7 +595,7 @@ for (const [what, file, tweak] of [
 ] as const) {
   test(`online a guest is told of the host\'s tweaks if they are only to the ${what}`, async () => {
     const r = await room({ host: { [file]: tweak } });
-    await r.until(() => r.guest.online!.settled, 'the guest has the tweaks');
+    r.settleTo(() => r.guest.online!.settled, 'the guest has the tweaks');
     r.host.setMode('melee');
     r.host.setSides('pve');
     r.settle();
@@ -606,7 +606,7 @@ for (const [what, file, tweak] of [
 
 test('online a guest\'s own tweaks to the missions are not in use', async () => {
   const r = await room({ guest: { 'config/missions.json': { list: list.slice(1) } } });
-  await r.until(() => r.guest.online!.settled, 'the guest has the host\'s config');
+  r.settleTo(() => r.guest.online!.settled, 'the guest has the host\'s config');
   r.host.setMode('melee');
   r.host.setSides('pve');
   r.settle();

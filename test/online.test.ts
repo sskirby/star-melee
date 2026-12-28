@@ -271,7 +271,7 @@ test('a room takes no more spectators than its settings allow', async () => {
 async function underHostTweaks(): Promise<Room> {
   const r = await room({ host: width(3000), guest: { [TALON]: { crew: 1 } } });
   r.watch(await browser());
-  await r.until(() => r.watchers[0].online!.settled, 'the spectator has the host\'s config');
+  r.settleTo(() => r.watchers[0].online!.settled, 'the spectator has the host\'s config');
   return r;
 }
 /** ...who have played, and then the guest and the spectator have left. */
@@ -313,7 +313,7 @@ test('a guest who joins again plays by the host\'s tweaks again, and the old con
   r.settle();
   assert.ok(r.host.online!.waiting);
   r.join(guest);
-  await r.until(() => guest.online!.settled, 'the guest has the host\'s config again');
+  r.settleTo(() => guest.online!.settled, 'the guest has the host\'s config again');
   r.pass(1);
   assert.equal(guest.config.game.arena.width, 3000);
   r.ready();
@@ -340,7 +340,7 @@ async function leftOver(watching: boolean, files: unknown, configVersion: unknow
   if (watching) r.watch(await browser());
   r.settle();
   const g = watching ? r.watchers[0] : r.guest;
-  await g.online!.useHostTweaks({ type: 'tweaks', files, configVersion, config: 'not-this-one' });
+  g.online!.useHostTweaks({ type: 'tweaks', files, configVersion, config: 'not-this-one' });
   assert.equal(g.online, null);
   return g.left!;
 }
@@ -374,24 +374,8 @@ for (const [who, watching, whom] of [['guest', false, 'your opponent'], ['specta
 test('a guest loading the host\'s tweaks keeps its own sound and connection settings, whatever the host\'s are', async (t) => {
   t.mock.method(console, 'error', () => {});
   const g = (await room()).guest;
-  await g.online!.useHostTweaks({ type: 'tweaks', files: { ...width(3100), 'config/sound.json': { enabled: 'loud' }, 'config/net.json': { pingSeconds: 'often' } }, configVersion: 1, config: 'not-this-one' });
+  g.online!.useHostTweaks({ type: 'tweaks', files: { ...width(3100), 'config/sound.json': { enabled: 'loud' }, 'config/net.json': { pingSeconds: 'often' } }, configVersion: 1, config: 'not-this-one' });
   assertSays(g.left!.reason, 'different versions'); // everything loaded: only the made-up fingerprint is wrong
-});
-
-test('a guest stays ready when the host changes its tweaks and puts them back before the guest has loaded them', async () => {
-  const r = await room();
-  r.guest.online!.setReady();
-  r.settle();
-  assert.equal(readies(r.host)[1], true);
-  // The guest only ever loads the last of the two: the config it has already.
-  r.host.online!.configHash = 'other tweaks';
-  r.host.online!.configChanged();
-  assert.equal(readies(r.host)[1], false, 'until the guest says it has the tweaks');
-  await r.until(() => readies(r.host)[1], 'the guest is ready again');
-  assert.equal(readies(r.guest)[1], true);
-  r.host.online!.setReady();
-  r.settle();
-  assert.deepEqual(states(r), ['playing', 'playing']);
 });
 
 /** The host saves these tweaks in the picker, and all who can hear it have them. */
@@ -403,28 +387,48 @@ async function hostSaves(r: Room, files: TweakFiles) {
   r.settle();
 }
 
-test('a "ready" or a "watch" from before the host\'s latest tweaks does not count, though it arrives after they were sent', async () => {
+/** The host has saved a wider arena, which is still on its way to the guest, who was ready, and to a spectator. `arrive` brings it. */
+async function tweaksOnTheirWay() {
   const r = await room();
   const theirs = r.watch(await browser());
   r.settle();
   r.guest.online!.setReady();
   r.settle();
-  const { host, guest } = r, o = host.online!, late = [r.hostLink, theirs.other].map((link) => ({ link, deliver: link.deliver }));
-  for (const { link } of late) link.deliver = () => false; // the tweaks are on their way
+  const late = [r.hostLink, theirs.other].map((link) => ({ link, deliver: link.deliver }));
+  for (const { link } of late) link.deliver = () => false;
   await hostSaves(r, width(3000));
-  assert.deepEqual([readies(host), o.watcherCount], [[false, false], 0]);
-  o.receive(pickOf(guest, { ready: true }));
+  return { r, theirs, host: r.host, guest: r.guest, arrive() { for (const { link, deliver } of late) link.deliver = deliver; r.settle(); } };
+}
+
+test('the host\'s new tweaks take back everyone\'s "ready", and the spectators, until they have them', async () => {
+  const { host } = await tweaksOnTheirWay();
+  assert.deepEqual([readies(host), host.online!.watcherCount], [[false, false], 0]);
+});
+
+test('a "ready" from before the host\'s latest tweaks does not count, though it arrives after they were sent', async () => {
+  const { host, guest } = await tweaksOnTheirWay();
+  host.online!.receive(pickOf(guest, { ready: true }));
+  assert.deepEqual(readies(host), [false, false]);
+});
+
+test('a "watch" from before the host\'s latest tweaks does not count, though it arrives after they were sent', async () => {
+  const { r, theirs, host } = await tweaksOnTheirWay();
   theirs.send({ type: 'watch' });
   r.settle();
-  assert.deepEqual([readies(host), o.watcherCount], [[false, false], 0]);
-  // Nor does a match start on a guest the host only believes to be ready.
+  assert.equal(host.online!.watcherCount, 0);
+});
+
+test('no match starts on a guest without the host\'s latest tweaks, though the host believes it to be ready', async () => {
+  const { host } = await tweaksOnTheirWay();
   for (const p of host.picks) p.ready = true;
-  o.maybeStart();
+  host.online!.maybeStart();
   assert.equal(host.state, 'menu');
-  host.picks[0].ready = false;
-  for (const { link, deliver } of late) link.deliver = deliver;
-  r.settle();
-  assert.deepEqual([guest.config.game.arena.width, o.watcherCount], [3000, 1]);
+});
+
+test('once the host\'s new tweaks arrive, the guest is told of them, and all play by them', async () => {
+  const { r, host, guest, arrive } = await tweaksOnTheirWay();
+  arrive();
+  assert.deepEqual([guest.config.game.arena.width, host.online!.watcherCount], [3000, 1]);
   assert.deepEqual([guest.toastText, readies(host), readies(guest)], ['The host changed the config tweaks.', [false, false], [false, false]]);
   r.ready();
   assert.deepEqual(states(r), ['playing', 'playing', 'playing']);
@@ -440,12 +444,12 @@ test('a spectator who hears late that the host changed its tweaks and put them b
   theirs.deliver = hold;
   for (const w of [3000, 3200]) {
     await hostSaves(r, width(w));
-    await r.until(() => watcher.config.game.arena.width === w, 'the spectator has them');
+    r.settleTo(() => watcher.config.game.arena.width === w, 'the spectator has them');
   }
   theirs.other.deliver = hold;
   await hostSaves(r, width(3000));
   theirs.deliver = deliver;
-  await r.until(() => r.guest.config.game.arena.width === 3000 && r.host.online!.guestConfig === r.host.online!.configHash, 'the guest has them');
+  r.settleTo(() => r.guest.config.game.arena.width === 3000 && r.host.online!.guestConfig === r.host.online!.configHash, 'the guest has them');
   r.ready();
   assert.deepEqual([r.host.state, r.guest.state], ['playing', 'playing']);
   theirs.other.deliver = deliver;
@@ -816,7 +820,7 @@ async function foughtToTheEnd(mishap: 'none' | 'drift' | 'drift at the end'): Pr
   r.host.pick({ ship: 'talon_interceptor' });
   r.guest.pick({ ship: 'bastion_carrier' });
   r.watch(await browser());
-  await r.until(() => r.watchers[0].online!.settled, 'the spectator has the host\'s config');
+  r.settleTo(() => r.watchers[0].online!.settled, 'the spectator has the host\'s config');
   r.ready();
   r.host.held = { ...r.host.held, thrust: true, left: true };
   r.run(60);
@@ -923,7 +927,7 @@ test('a spectator who comes while the host watches a replay sees how the fight e
   r.host.resultWorld = ended; // as Game.playReplay swaps them
   r.host.world = replay.world;
   r.watch(await browser());
-  await r.until(() => r.watchers[0].state === 'over', 'the spectator has the result');
+  r.settleTo(() => r.watchers[0].state === 'over', 'the spectator has the result');
   assert.deepEqual(crews(r.watchers[0]), ended.ships.map((s) => s.crew));
   assert.equal(r.watchers[0].world!.time, ended.time);
 });
@@ -970,8 +974,7 @@ async function withToken(begin: () => Promise<Room> = duelUnderway): Promise<Roo
   r.hostLink.token = r.guestLink.token = 'secret';
   if (!r.watchers.length) {
     r.watch(await browser());
-    // Under a host with tweaks it has to load them first, which settle() does not wait for.
-    await r.until(() => r.watchers[0].state === r.host.state, 'the spectator has the match');
+    r.settleTo(() => r.watchers[0].state === r.host.state, 'the spectator has the match');
   }
   return r;
 }
@@ -980,7 +983,7 @@ async function backAgain(r: Room, files: TweakFiles = {}, name = ''): Promise<Fa
   const guest = await browser(files);
   guest.myName = name;
   r.rejoin(guest);
-  await r.until(() => r.host.online!.absence === null, 'the guest has the match');
+  r.settleTo(() => r.host.online!.absence === null, 'the guest has the match');
   r.settle();
   return guest;
 }
@@ -1087,7 +1090,7 @@ test('a guest whose own config differs gets back into the match under the host\'
   r.rejoin(guest);
   guest.online!.setReady();
   guest.setArena({ hazards: 'low' });
-  await r.until(() => r.host.online!.absence === null, 'the guest has the match');
+  r.settleTo(() => r.host.online!.absence === null, 'the guest has the match');
   r.settle();
   assert.deepEqual([guest.state, guest.config.game.arena.width, guest.arena.hazards], ['playing', 3000, 'normal']);
   guest.online!.lock!.request = 'resume';
@@ -1104,7 +1107,7 @@ async function playedOutWithNewer(files: TweakFiles) {
   guest.release = TWO;
   r.rejoin(guest);
   if (Object.keys(files).length) guest.online!.setReady(); // too early: it has yet to get the host's config, and the match
-  await r.until(() => r.host.online!.absence === null, 'the guest has the match');
+  r.settleTo(() => r.host.online!.absence === null, 'the guest has the match');
   r.settle();
   guest.online!.lock!.request = 'resume';
   r.run(60);
@@ -1157,7 +1160,7 @@ test('with two releases in the room after a match, the host can still save tweak
     const guest = await browser();
     guest.release = release;
     r.rejoin(guest);
-    await r.until(() => r.host.online!.absence === null, 'the guest has the match');
+    r.settleTo(() => r.host.online!.absence === null, 'the guest has the match');
     r.settle();
     guest.online!.lock!.request = 'resume';
     r.run(60);
@@ -1174,7 +1177,7 @@ test('with two releases in the room after a match, the host can still save tweak
   r.all((g) => g.showMenu());
   r.settle();
   await hostSaves(r, width(3000));
-  await r.until(() => r.host.online!.guestConfig === r.host.online!.configHash, 'the guest has the tweaks');
+  r.settleTo(() => r.host.online!.guestConfig === r.host.online!.configHash, 'the guest has the tweaks');
   assert.deepEqual([r.host.left, r.guest.left], [null, null]);
 });
 
@@ -1188,7 +1191,7 @@ test('a guest who comes back with a release whose config files changed is told w
   const { readJson } = guest;
   guest.readJson = (path) => ({ ...readJson(path), ...(path === 'config/game.json' && { arena: { width: 3100, height: 2700 } }) });
   r.rejoin(guest);
-  await r.until(() => guest.left !== null, 'the guest gave up');
+  r.settleTo(() => guest.left !== null, 'the guest gave up');
   assertStarts(guest.left!.reason, "The host's copy of the game is older than yours");
   r.settle();
   assert.equal(r.host.state, 'stopped');
@@ -1215,7 +1218,7 @@ test('a guest who comes back with an older release that can\'t read the host\'s 
   r.rejoin(guest);
   guest.online!.receive({ type: 'hello', v: PROTOCOL_VERSION, release: r.host.release, config: 'x' });
   guest.online!.receive({ type: 'tweaks', files: {}, configVersion: 999, config: 'x', n: 1 });
-  await r.until(() => guest.left !== null, 'the guest gave up');
+  r.settleTo(() => guest.left !== null, 'the guest gave up');
   assertStarts(guest.left!.reason, "Your copy of the game is older than your opponent's");
   assert.equal(guest.left!.reload, true);
 });
@@ -1249,7 +1252,7 @@ test('a page out of sight as its player comes back, or as the other\'s is lost, 
   const guest = await browser();
   guest.hidden = true;
   r.rejoin(guest);
-  await r.until(() => r.host.online!.absence === null, 'the guest has the match');
+  r.settleTo(() => r.host.online!.absence === null, 'the guest has the match');
   assert.deepEqual([r.host.online!.away, guest.online!.away], [[true, true], [true, true]]);
   assert.deepEqual(r.host.notices.at(-1), 'Your opponent is back');
   r.host.hide(false);
@@ -1485,7 +1488,7 @@ test('a guest who comes back once the connection has slowed down starts with an 
   const back = await browser();
   r.rejoin(back);
   for (let i = 0; i < 2; i++) host.measured(165); // (as the pings that came before the guest had our config)
-  await r.until(() => !!back.online!.lock, 'the guest is back in the match');
+  r.settleTo(() => !!back.online!.lock, 'the guest is back in the match');
   assert.equal(first, 12);
   assert.equal(back.online!.start!.delayTicks, 24, '165 + 30 ms');
   back.online!.lock!.request = 'resume';
@@ -1624,7 +1627,7 @@ test('when the host leaves, the guest and the spectators are told, and the conne
 async function guestLeft() {
   const r = await room({ host: width(3000), guest: {} });
   r.watch(await browser());
-  await r.until(() => r.host.online!.watcherCount === 1, 'the spectator watches');
+  r.settleTo(() => r.host.online!.watcherCount === 1, 'the spectator watches');
   const first = r.guest;
   r.ready();
   r.run(30);
@@ -1645,7 +1648,7 @@ async function nextOnTheWay() {
   const waiting = await hostWaiting(), { r } = waiting;
   r.hostLink.seatFree = false;
   r.watch(await browser());
-  await r.until(() => r.host.online!.watcherCount === 2, 'the second spectator watches');
+  r.settleTo(() => r.host.online!.watcherCount === 2, 'the second spectator watches');
   return waiting;
 }
 /** ...who has joined. */
@@ -1653,7 +1656,7 @@ async function nextJoined() {
   const waiting = await nextOnTheWay(), { r } = waiting;
   const next = await browser();
   r.join(next);
-  await r.until(() => next.online?.settled === true && r.host.online!.guestConfig === r.host.online!.configHash, 'the next guest has the host\'s config');
+  r.settleTo(() => next.online?.settled === true && r.host.online!.guestConfig === r.host.online!.configHash, 'the next guest has the host\'s config');
   return { ...waiting, next };
 }
 /** ...and played. */
@@ -1998,7 +2001,7 @@ async function joinedAtResult() {
   const left = await leftAtResult(), { r } = left;
   const next = await browser();
   r.join(next);
-  await r.until(() => r.host.online!.guestConfig === r.host.online!.configHash, 'the next guest is in');
+  r.settleTo(() => r.host.online!.guestConfig === r.host.online!.configHash, 'the next guest is in');
   return { ...left, next };
 }
 /** ...and they played a duel, whose result was up when the host left. `host`: its session. */
@@ -2213,7 +2216,7 @@ test('a host out of sight as its guest leaves is known to be away, and to be bac
   assert.deepEqual([watcher.away, r.host.online!.away], [[false, false], [false, false]]);
 });
 
-test('a spectator loading tweaks as a player comes back is told once it has them', async () => {
+test('a spectator with tweaks on their way as a player comes back is told once it has them', async () => {
   const r = await room();
   r.watch(await browser());
   r.settle();
@@ -2274,7 +2277,7 @@ async function cameUnseen() {
   q.settle();
   const next = await browser();
   q.join(next);
-  await q.until(() => q.host.online!.guestConfig === q.host.online!.configHash, 'the next guest is in');
+  q.settleTo(() => q.host.online!.guestConfig === q.host.online!.configHash, 'the next guest is in');
   return { q, next };
 }
 /** The guest is ready, which the host's tab says, and then changes this. */
@@ -2533,18 +2536,18 @@ test('tweaks the host saves while it waits for another player reach the spectato
   r.host.tweaks = { files: width(3000) };
   r.host.useGameConfig((await browser(width(3000))).config);
   r.host.online!.configChanged();
-  await r.until(() => r.host.online!.watcherCount === 1, 'the spectator has the tweaks');
+  r.settleTo(() => r.host.online!.watcherCount === 1, 'the spectator has the tweaks');
   assert.equal(r.watchers[0].config.game.arena.width, 3000);
   const next = await browser();
   r.join(next);
-  await r.until(() => next.config.game.arena.width === 3000 && next.online!.settled, 'the next guest has them');
+  r.settleTo(() => next.config.game.arena.width === 3000 && next.online!.settled, 'the next guest has them');
 });
 
-test('a spectator still loading the host\'s tweaks as the guest leaves gets to watch', async () => {
+test('a spectator who comes to a host with tweaks just as the guest leaves gets to watch', async () => {
   const r = await room({ host: width(3000) });
   r.watch(await browser());
   r.guest.leaveOnline();
-  await r.until(() => r.host.online!.watcherCount === 1, 'the spectator watches');
+  r.settleTo(() => r.host.online!.watcherCount === 1, 'the spectator watches');
   assert.ok(r.watchers[0].online!.waiting);
 });
 
@@ -2932,7 +2935,7 @@ test('the next guest doesn\'t get the name of the last, whose result keeps it', 
   const next = await browser();
   next.myName = 'Cleo';
   r.join(next);
-  await r.until(() => r.host.online!.guestConfig === r.host.online!.configHash, 'the next guest is in');
+  r.settleTo(() => r.host.online!.guestConfig === r.host.online!.configHash, 'the next guest is in');
   assert.deepEqual([r.host, watcher].map((g) => [g.online!.names[1], g.fightNames[1]]), [['Cleo', 'Bob'], ['Cleo', 'Bob']]);
 });
 
@@ -2962,7 +2965,7 @@ test('spectators know the host by the name it has now, whatever it does while it
     r.settle();
     change(r.host);
     r.join(await browser());
-    await r.until(() => r.host.online!.guestConfig === r.host.online!.configHash, 'the next guest is in');
+    r.settleTo(() => r.host.online!.guestConfig === r.host.online!.configHash, 'the next guest is in');
     assert.deepEqual(r.watchers.filter((w) => w.online).map((w) => w.online!.names[0]), r.watchers.filter((w) => w.online).map(() => now));
     assert.equal(r.guest.online!.names[0], now);
   }

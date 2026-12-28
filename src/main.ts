@@ -414,7 +414,7 @@ export class Game extends MatchFlow {
     this.online!.configChanged();
     // Sounds and connection settings are set up once, as the page loads.
     const later = (['sound', 'net'] as const).some((k) => JSON.stringify(loaded[k]) !== JSON.stringify(this.config[k]));
-    return `Sent to your ${this.online!.otherIs ?? 'opponent'} and anyone watching.`
+    return `Sent to your ${this.online!.otherIs} and anyone watching.`
       + (later ? ' Changes to sound or online play take effect when you next load the page.' : '');
   }
 

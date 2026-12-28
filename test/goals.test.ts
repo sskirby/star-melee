@@ -657,7 +657,7 @@ test('online another goal is no rematch', async () => {
 
 for (const [field, tweak] of Object.entries({ goals: { tug: { wrecks: 1 }, tow: { wrecks: 5 } }, tugs: { mass: 20 }, convoys: { speed: 90 } })) test(`online a guest plays with the host's tweaks if they are only to the ${field}`, async () => {
   const r = await room({ host: { 'config/missions.json': { [field]: tweak } } });
-  await r.until(() => r.guest.online!.settled, 'the guest has the tweaks');
+  r.settleTo(() => r.guest.online!.settled, 'the guest has the tweaks');
   r.host.setMode('melee');
   r.host.setSides('teams');
   r.host.setGoal({ kind: 'tug' });
@@ -669,7 +669,7 @@ for (const [field, tweak] of Object.entries({ goals: { tug: { wrecks: 1 }, tow: 
 
 test('online a guest has their own goals back after a host who had tweaked them', async () => {
   const r = await room({ host: { 'config/missions.json': { tugs: { mass: 20 } } }, guest: { 'config/missions.json': { tugs: { mass: 77 } } } });
-  await r.until(() => r.guest.online!.settled, 'the guest has the tweaks');
+  r.settleTo(() => r.guest.online!.settled, 'the guest has the tweaks');
   assert.equal(r.guest.config.missions.tugs.mass, 20);
   r.guest.leaveOnline();
   assert.equal(r.guest.config.missions.tugs.mass, 77);

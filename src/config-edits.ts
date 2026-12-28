@@ -88,6 +88,8 @@ export class ConfigEdits {
   drafts = new Map<string, string>();
   /** The ships the drafted ship list has had to choose from: any other that turns up saved is another tab's. */
   listSeen: string[] = [];
+  /** An import's file is being read. */
+  private reading = false;
   /** The file being edited. */
   current: string | null = null;
   /** What is in the text box. It outlives its draft, which goes as soon as it is saved. */
@@ -264,6 +266,7 @@ export class ConfigEdits {
     try {
       ship = JSON.parse(this.text);
     } catch (e) { this.status(`Fix this file first: ${(e as Error).message}`, true); return false; }
+    if (typeof ship !== 'object' || !ship || Array.isArray(ship)) { this.status('Fix this file first: a ship is an object, in { }.', true); return false; }
     const index = this.shipList();
     if (!index) return false;
     // A ship of the player's own may be missing from the list, or saved by another tab. (One just deleted has an empty draft.)
@@ -330,6 +333,7 @@ export class ConfigEdits {
 
   /** Save the drafts, and play with them. `accepted`: mistakes to save all the same. */
   save(accepted: string[] = []): void {
+    if (this.reading) { this.status('Still reading the file to import. Save once it is in.', true); return; } // (the reload would lose it)
     let files: TweakFiles;
     try {
       const saved = this.stored(); // (another tab may have saved some since the editor opened)
@@ -339,8 +343,6 @@ export class ConfigEdits {
       this.failed(e as Error);
       return;
     }
-    // A list drafted on from this one has had its ships too: one taken off since stays off.
-    this.listSeen = [...this.listSeen, ...shipsIn(this.drafts.get(SHIP_LIST))];
     this.drafts.clear();
     this.use(files, 'Saved');
   }
@@ -365,10 +367,12 @@ export class ConfigEdits {
   /** Play with the tweaks in this file, in place of the saved ones and the drafts. Not if the editor has closed by the time it is read: a match may be on. */
   async import(file: Blob): Promise<void> {
     let files: TweakFiles;
-    const notes: string[] = [];
+    const notes: string[] = [], drafts = () => JSON.stringify([...this.drafts]), before = drafts();
     try {
-      const text = await file.text();
+      this.reading = true;
+      const text = await file.text().finally(() => { this.reading = false; });
       if (!this.isOpen()) return;
+      if (drafts() !== before) throw new Error('Not imported, as you changed something while the file was being read. Import it again to replace that too.');
       const parsed = parseTweaks(text);
       files = parsed.files;
       if (parsed.warnings.length) notes.push(`These were made for an older config format: ${parsed.warnings.join(' ')}`);

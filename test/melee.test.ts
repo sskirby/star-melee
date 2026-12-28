@@ -576,7 +576,7 @@ test('the host\'s new tweaks reach every player of a melee, who are asked again 
   r.host.tweaks = { files: { 'config/game.json': { arena: { width: 5000 } } } };
   r.host.online!.configChanged();
   assert.ok(r.host.crowd.every((p) => !p.ready));
-  await r.until(() => r.watchers[0].config.game.arena.width === 5000 && r.guest.config.game.arena.width === 5000, 'they have the tweaks');
+  r.settleTo(() => r.watchers[0].config.game.arena.width === 5000 && r.guest.config.game.arena.width === 5000, 'they have the tweaks');
   assert.deepEqual(seats(r), [0, 1, 2]);
   ready(r);
   r.run(30);
@@ -747,7 +747,7 @@ test('the host resumes a pause though whoever joined first looks elsewhere, whos
   assert.ok(!r.host.onlinePaused);
 });
 
-/** A melee whose first joiner was still loading the host's tweaks when the others got their seats. */
+/** A melee whose first joiner had yet to say that it plays by the host's tweaks when the others got their seats. */
 async function lateFirst(people: number): Promise<Awaited<ReturnType<typeof melee>>> {
   const r = await melee(people), o = r.host.online!;
   r.host.setMode('duel');

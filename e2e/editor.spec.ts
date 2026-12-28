@@ -134,8 +134,13 @@ test('restore default and reset all', async ({ page }) => {
 test('copy a ship into a new one that can be picked', async ({ page }) => {
   await openGame(page);
   await openEditor(page, TALON);
-  await page.fill('#tweaks .new-id', 'my_talon');
+  const id = page.locator('#tweaks .new-id');
+  await id.fill('not an id');
   await page.click('#tweaks .btn-copy');
+  await expect(id, 'kept, to be mended').toHaveValue('not an id');
+  await id.fill('my_talon');
+  await page.click('#tweaks .btn-copy');
+  await expect(id).toHaveValue('');
   await expect(page.locator('#tweaks .path')).toHaveText('config/ships/my_talon.json');
   await saveAndReload(page);
   expect((await shipCfg(page, 'my_talon'))?.name).toBe('Talon Interceptor II');

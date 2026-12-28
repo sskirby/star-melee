@@ -42,7 +42,7 @@ async function watchedHost() {
   const { p, r } = await hosting({ host: { 'config/game.json': { arena: { width: 3000 } } }, guest: { [TALON]: { crew: 1 } } });
   const watcher = await browser();
   r.watch(watcher);
-  await r.until(() => width(watcher) === 3000 && width(r.guest) === 3000, 'both have the host\'s tweaks');
+  r.settleTo(() => width(watcher) === 3000 && width(r.guest) === 3000, 'both have the host\'s tweaks');
   return { p, r, game: p.game, edits: p.game.editor!.edits, watcher };
 }
 /** The same with the editor open on a ship, by a host who had said "ready". */
@@ -65,7 +65,7 @@ async function savedShip() {
 async function sent() {
   const m = await savedShip();
   m.game.editor!.close();
-  await m.r.until(() => crew(m.r.guest) === 30 && crew(m.watcher) === 30, 'both have the new ones');
+  m.r.settleTo(() => crew(m.r.guest) === 30 && crew(m.watcher) === 30, 'both have the new ones');
   return m;
 }
 
@@ -126,7 +126,7 @@ test('a "ready" that the guest sent before it had the latest tweaks does not cou
 /** A duel under the new rules. */
 async function newDuel() {
   const m = await lateReady(), { r, game, watcher } = m;
-  await r.until(() => width(r.guest) === 3200 && width(watcher) === 3200, 'both have those too');
+  r.settleTo(() => width(r.guest) === 3200 && width(watcher) === 3200, 'both have those too');
   game.choose(0, 'talon_interceptor');
   r.guest.pick({ ship: 'talon_interceptor' });
   r.settle();
@@ -143,7 +143,7 @@ test('a duel then runs by the new rules on all three screens', async () => {
 test('someone who arrives in the middle of it gets the host\'s latest tweaks too, and watches in step', async () => {
   const { p, r, game, watcher } = await newDuel(), late = await browser();
   r.watch(late);
-  await r.until(() => late.state === 'playing', 'they see the match');
+  r.settleTo(() => late.state === 'playing', 'they see the match');
   r.run(150); // over two fingerprint checks
   assert.deepEqual(late.world!.ships.map((s) => s.cfg.crew), [30, 30]);
   assert.ok(late.online!.lock!.tick > game.online!.lock!.tick - 30);
@@ -203,7 +203,7 @@ test('teams that no longer fit the budget after the host\'s tweaks are drawn aga
   // Every ship in both teams costs more than a whole budget.
   const before = teams(game).flat(), score = game.config.teams.maxBudget + 1;
   game.applyTweaks(Object.fromEntries(before.map((id) => [`config/ships/${id}.json`, { score }])));
-  await r.until(() => r.guest.online!.configHash === game.online!.configHash, 'the guest has them');
+  r.settleTo(() => r.guest.online!.configHash === game.online!.configHash, 'the guest has them');
   r.settle();
   for (const team of teams(game)) assert.deepEqual(team.filter((id) => before.includes(id)), [], 'nobody keeps a ship they can\'t afford');
   assert.deepEqual(teams(r.guest), teams(game));
@@ -224,7 +224,7 @@ for (const [most, budget, below] of [[60, 60, 'the usual budget'], [15, 20, 'the
   });
 }
 
-test('a host that is ready for a duel stays ready while the guest loads tweaks that change the teams', async () => {
+test('a host that is ready for a duel stays ready when its tweaks change the teams', async () => {
   const { p, r } = await hosting(), { game } = p, score = game.config.teams.maxBudget + 1;
   game.setMode('melee');
   const teams = game.picks.flatMap((x) => x.team);
@@ -232,7 +232,7 @@ test('a host that is ready for a duel stays ready while the guest loads tweaks t
   r.settle();
   game.applyTweaks(Object.fromEntries(teams.map((id) => [`config/ships/${id}.json`, { score }])));
   game.online!.setReady();
-  await r.until(() => r.guest.online!.configHash === game.online!.configHash, 'the guest has them');
+  r.settleTo(() => r.guest.online!.configHash === game.online!.configHash, 'the guest has them');
   r.settle();
   r.guest.online!.setReady();
   playing(r);
@@ -256,16 +256,16 @@ test('what the host imports reaches the guest, without a reload', async () => {
   const { p, r } = await hosting();
   openTalon(p);
   await p.game.editor!.edits.import(new Blob([JSON.stringify(exportTweaks({ [TALON]: { crew: 31 } }))]));
-  await onBoth(r, 31);
+  onBoth(r, 31);
   assert.equal(reloads(p), 0);
 });
 
 test('a reset by the host reaches the guest, without a reload', async () => {
   const { p, r } = await hosting({ host: { [TALON]: { crew: 30 } } });
-  await onBoth(r, 30);
+  onBoth(r, 30);
   openTalon(p);
   p.game.editor!.edits.reset();
-  await onBoth(r, shipped.ships.find((s) => s.id === 'talon_interceptor')!.crew);
+  onBoth(r, shipped.ships.find((s) => s.id === 'talon_interceptor')!.crew);
   assert.equal(reloads(p), 0);
 });
 
@@ -280,7 +280,7 @@ test('tweaks that the game refuses are not saved or sent, and the editor says wh
   assert.deepEqual([game.online!.configHash, r.guest.online!.configHash], [configHash, configHash]);
 });
 
-test('a save that changes nothing for the game leaves the guest ready, and the match starts once the host is', async () => {
+test('a save that changes nothing for the game leaves the guest ready', async () => {
   const { p, r } = await hosting(), { game } = p;
   openTalon(p);
   r.settle();
@@ -288,6 +288,7 @@ test('a save that changes nothing for the game leaves the guest ready, and the m
   r.settle();
   write(p, (talon) => talon);
   game.editor!.edits.save();
+  assert.equal(game.picks[1].ready, true);
   game.editor!.close();
   game.online!.setReady();
   playing(r);
@@ -296,11 +297,70 @@ test('a save that changes nothing for the game leaves the guest ready, and the m
 /** How often the editor has had the page loaded afresh, which would take its player out of the game. */
 const reloads = (p: BareGame) => (p.game.editor as unknown as { reloads: number }).reloads;
 /** This is what both screens play with. */
-const onBoth = (r: Hosted, now: number) => r.until(() => crew(r.host) === now && crew(r.guest) === now, `both have ${now}`);
+const onBoth = (r: Hosted, now: number) => r.settleTo(() => crew(r.host) === now && crew(r.guest) === now, `both have ${now}`);
 
 test('the host is told that a tweak to the sound takes effect on the next load', async () => {
   const { p } = await hosting();
   openTalon(p);
   assert.ok(p.game.applyTweaks({ 'config/sound.json': { masterVolume: 0.1 } }).endsWith('take effect when you next load the page.'));
   assert.equal(reloads(p), 0);
+});
+
+test('the host is told that a tweak to the connection takes effect on the next load', async () => {
+  const { p } = await hosting();
+  assert.ok(p.game.applyTweaks({ 'config/net.json': { pingSeconds: shipped.net.pingSeconds / 2 } }).endsWith('take effect when you next load the page.'));
+});
+
+test('a host in a gauntlet is told that its tweaks went to its partner', async () => {
+  const { p, r } = await hosting();
+  p.game.setMode('gauntlet');
+  r.settle();
+  assert.equal(p.game.applyTweaks({ [TALON]: { crew: 30 } }), 'Sent to your partner and anyone watching.');
+});
+
+test('the editor\'s list has the new name of a ship that the host has renamed', async () => {
+  const { p } = await hosting();
+  openTalon(p);
+  write(p, (talon) => ({ ...talon, name: 'Falcon' }));
+  p.game.editor!.edits.save();
+  assert.equal(p.game.editor!.edits.fileList().find((f) => f.path === TALON)?.label, 'Falcon');
+});
+
+test('fights under what the host has saved count as tweaked, also once it has left the room', async () => {
+  const { p } = await hosting(), { game } = p;
+  assert.equal(game.tweaksInUse, 0);
+  game.applyTweaks({ [TALON]: { crew: 30 } });
+  assert.equal(game.tweaksInUse, 1);
+  game.leaveOnline();
+  assert.equal(game.tweaksInUse, 1);
+});
+
+test('a host who came without its tweaks plays with what it saves, and the menu says so', async () => {
+  const { p } = await hosting(), { game } = p;
+  game.tweaks = { files: {}, tweaked: 0, tweaksOff: true, saved: 2 }; // as after ?notweaks
+  game.render();
+  p.assertSays('tweaks-note', 'off for this visit');
+  game.applyTweaks({ [TALON]: { crew: 30 } });
+  game.render();
+  p.assertSays('tweaks-note', 'your config tweaks (1 file)');
+});
+
+test('the first tweaks that a host saves bring the button to change them, for phones', async () => {
+  const { p } = await hosting(), { game } = p;
+  assert.equal(p.shows('btn-tweaks-saved'), false);
+  game.applyTweaks({ [TALON]: { crew: 30 } });
+  game.render();
+  assert.equal(p.shows('btn-tweaks-saved'), true);
+});
+
+test('a host who has left the room saves with a reload, as anyone on their own', async () => {
+  const { p } = await hosting(), { game } = p;
+  openTalon(p);
+  game.editor!.close();
+  game.leaveOnline();
+  openTalon(p);
+  write(p, (talon) => ({ ...talon, crew: 30 }));
+  game.editor!.edits.save();
+  assert.equal(game.editor!.edits.said.text, 'Saved. Reloading...');
+  assert.equal(reloads(p), 1);
 });

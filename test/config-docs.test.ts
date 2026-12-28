@@ -12,7 +12,7 @@ import type { Ability, Json } from '../src/types.ts';
 
 const { ships } = loadConfig(readJson);
 const index = readJson('config/ships/index.json');
-const raw: Record<string, Json> = Object.fromEntries(await Promise.all(index.ships.map(async (id: string) => [id, readJson(`config/ships/${id}.json`)])));
+const raw: Record<string, Json> = Object.fromEntries(index.ships.map((id: string) => [id, readJson(`config/ships/${id}.json`)]));
 
 test('every field the ships use is described', () => {
   const missing: string[] = [];

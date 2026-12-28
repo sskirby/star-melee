@@ -1512,14 +1512,6 @@ export class OnlineSession {
     }
     const hash = loaded ? configHash(loaded) : '';
     this.tweaksLoaded = isInt(number) ? number : 0;
-    if (loaded && hash === this.configHash && this.settled) {
-      // Tweaks we already play with (the host sent them again, or saved the same config): just say so,
-      // and whether we are ready, which the host forgot when it saved.
-      this.sayHello();
-      this.sendPick();
-      if (this.asWatcher) this.link.send({ type: 'watch' });
-      return;
-    }
     if (this.mixed && hash !== config) { this.endMixed(); return; } // that is why
     if (!loaded || hash !== config) {
       const them = this.watching ? 'the host' : this.theirSide;
