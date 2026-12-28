@@ -4,7 +4,6 @@
 import { clearReports, counted, device, logs, sent } from './fakes/reports.ts'; // (first: see there)
 import { beforeEach, test } from 'node:test';
 import assert from 'node:assert/strict';
-import { readFile } from 'node:fs/promises';
 import { openGame } from './bare-game.ts';
 import { room } from './room.ts';
 import { readJson } from './helpers.ts';
@@ -219,8 +218,7 @@ test('a battle under tweaked campaign rules is reported as tweaked, a duel besid
 /** A connection with nobody at the other end. */
 const nobody = (): Channel => ({ send() {}, close() {}, onMessage() {}, onClose() {} });
 
-test('online, the config in use says whether a fight is tweaked, whatever is saved meanwhile', async (t) => {
-  t.mock.method(globalThis, 'fetch', async (path: string) => new Response(await readFile(path)));
+test('online, the config in use says whether a fight is tweaked, whatever is saved meanwhile', async () => {
   const p = await openGame(), { game } = p, own = { 'config/game.json': { combat: { repeatsPerSecond: 5 } } };
   game.connectOnline(nobody(), 1, 'TEST');
   assert.equal(game.fightTweaked, 'no');

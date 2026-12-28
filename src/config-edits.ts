@@ -6,7 +6,7 @@
 // something (see `use`), such as an online host's connection: then the game applies the tweaks in place,
 // and an online host sends them on.
 
-import { fromTweaks, loadConfig } from './config.ts';
+import { loadConfig } from './config.ts';
 import { describeProblems, problemText, type Problem } from './schema.ts';
 import { TweakStore, applyTweak, tweakedReadJson, tweakFor, findNull, exportTweaks, parseTweaks } from './tweaks.ts';
 import { jsonPathAt } from './jsonpath.ts';
@@ -55,15 +55,13 @@ export interface Said { text: string; isError: boolean; offer: boolean }
 export interface EditsView {
   /** Another file is shown, or the same one again: draw its text and its marks. */
   showFile(): void;
-  /** `loading` has changed. */
-  showLoading(): void;
   showFiles(files: ListedFile[]): void;
   showStatus(said: Said): void;
 }
 
 export interface ConfigEditsOptions {
   view: EditsView;
-  /** Reads the server's untweaked files. */
+  /** Reads the game's own files, without tweaks. */
   readJson: ReadJson;
   /** The loaded ships (for names in the file list). */
   ships: Pick<ShipConfig, 'id' | 'name'>[];
@@ -95,7 +93,7 @@ export class ConfigEdits {
   savesUnderWay = 0;
   /** Settles once the latest of them is done: they run one after another, so the last one made is the one that stays. */
   lastSave: Promise<void> = Promise.resolve();
-  /** Path -> server file (or null if the server has none). */
+  /** Path -> the game's own file (or null if it has none). */
   base = new Map<string, Json>();
   /** Path -> unsaved text. */
   drafts = new Map<string, string>();
@@ -103,12 +101,10 @@ export class ConfigEdits {
   listSeen: string[] = [];
   /** The file being edited. */
   current: string | null = null;
-  /** The file in the text box: the one before `current` while that loads. */
+  /** The file in the text box: the one before `current` until that has been read. */
   shown: string | null = null;
   /** What is in the text box. It outlives its draft, which goes as soon as it is saved. */
   text = '';
-  /** `current` is loading: nothing can be edited. */
-  loading = false;
   /** The saved tweaks, as of the last open(). */
   saved: TweakFiles = {};
   /** The text of the file shown as the game ships it ('' if it doesn't), and as saved. */
@@ -138,36 +134,16 @@ export class ConfigEdits {
 
   async select(path: string): Promise<void> {
     this.current = path;
-    // Nothing can be typed while the file loads: the box still shows the previous file,
-    // and an edit now would be saved as this file's draft.
-    this.setLoading(true);
-    let base: Json, saved: string;
-    try {
-      base = await this.serverFile(path);
-      saved = pretty(await this.effective(path));
-    } catch (e) {
-      if (this.current !== path) return;
-      // Stay on the file in the box, if there is one.
-      if (this.shown) { this.current = this.shown; this.setLoading(false); }
-      this.status(`${(e as Error).message}. Pick the file again to retry.`, true);
-      await this.listFiles(); // (on the first load there is no list yet to pick from)
-      return;
-    }
-    if (this.current !== path) return; // another file was picked while this one loaded
+    const base = await this.shippedFile(path), saved = pretty(await this.effective(path));
+    if (this.current !== path) return; // another file was picked meanwhile
     // Switch everything over at once, so the markers never compare one file with another.
     this.shown = path;
     this.defaultText = pretty(base);
     this.savedText = saved;
     this.text = this.drafts.get(path) ?? saved;
-    this.setLoading(false);
     this.view.showFile();
     this.status('');
     await this.listFiles();
-  }
-
-  setLoading(loading: boolean): void {
-    this.loading = loading;
-    this.view.showLoading();
   }
 
   /** The player changed the text to this. */
@@ -186,7 +162,7 @@ export class ConfigEdits {
     if (!this.current) return null;
     const { text } = this;
     let value: Json;
-    try { value = JSON.parse(text); } catch { value = this.base.get(this.current); } // half-typed: go by the server's file
+    try { value = JSON.parse(text); } catch { value = this.base.get(this.current); } // half-typed: go by the game's own file
     return fieldHelp(this.current, jsonPathAt(text, at), value);
   }
 
@@ -205,19 +181,16 @@ export class ConfigEdits {
     ];
   }
 
-  async serverFile(path: string): Promise<Json> {
+  async shippedFile(path: string): Promise<Json> {
     if (!this.base.has(path)) {
-      let v = null;
-      // Only a 404 says the game has no such file. Anything else may work next time, so don't remember it.
-      try { v = await this.readJson(path); } catch (e) { if (!/\(404\)/.test((e as Error).message)) throw e; }
-      this.base.set(path, v);
+      this.base.set(path, await this.readJson(path).catch(() => null));
     }
     return structuredClone(this.base.get(path));
   }
 
   /** The file as the game loads it with the saved tweaks. */
   async effective(path: string, files: TweakFiles = this.saved): Promise<Json> {
-    const base = await this.serverFile(path);
+    const base = await this.shippedFile(path);
     if (!(path in files)) return base;
     return tweakedReadJson(async () => { if (base === null) throw new Error('missing'); return base; }, files)(path);
   }
@@ -243,7 +216,7 @@ export class ConfigEdits {
 
   async restoreDefault(): Promise<void> {
     const path = this.current!;
-    const base = await this.serverFile(path);
+    const base = await this.shippedFile(path);
     if (base === null) {
       // A ship that only exists as a tweak: remove it and take it off the ship list.
       const index = await this.shipList(); // before anything changes
@@ -312,7 +285,7 @@ export class ConfigEdits {
     if (!index) return false;
     // A ship of the player's own may be missing from the list, or saved by another tab. (One just deleted has an empty draft.)
     const draft = this.drafts.get(shipPath(id)), own = draft === undefined ? shipPath(id) in this.store.load() : !!draft.trim();
-    if (own || index.ships.includes(id) || (await this.serverFile(shipPath(id))) !== null) { this.status(`There is already a ship called "${id}".`, true); return false; }
+    if (own || index.ships.includes(id) || (await this.shippedFile(shipPath(id))) !== null) { this.status(`There is already a ship called "${id}".`, true); return false; }
     ship.id = id;
     ship.name = `${ship.name ?? id} II`;
     this.setDraft(shipPath(id), ship);
@@ -333,7 +306,7 @@ export class ConfigEdits {
         const nul = findNull(value);
         if (nul) { await this.select(path); throw new Error(`${path}: null values can't be saved (at ${nul}). Remove the field instead.`); }
       }
-      const base = await this.serverFile(path);
+      const base = await this.shippedFile(path);
       if (value === null && base !== null) { await this.select(path); throw new Error(`${path} can't be empty. Use Restore default instead.`); }
       const patch = value === null ? undefined : base === null ? value : tweakFor(path, base, value);
       if (patch === undefined) delete files[path];
@@ -347,7 +320,7 @@ export class ConfigEdits {
     return files;
   }
 
-  /** Throws a readable error if the game can't be played with these tweaks. Returns whatever else is wrong with them (but not with the game's own files). */
+  /** Throws a readable error if the game can't be played with these tweaks. Returns whatever else is wrong with them. */
   async check(files: TweakFiles): Promise<Problem[]> {
     let harmless: Problem[] = [];
     try {
@@ -355,7 +328,7 @@ export class ConfigEdits {
     } catch (e) {
       throw new Error(`The game couldn't load this config: ${(e as Error).message}`);
     }
-    return fromTweaks(harmless, this.readJson);
+    return harmless;
   }
 
   /** Tweaks are being saved: what the game plays with may be about to change, even if the editor has closed. */

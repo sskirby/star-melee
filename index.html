@@ -26,7 +26,7 @@
     // The game's own code did not arrive, or did not run, so nothing in it can say so.
     addEventListener('error', (e) => {
       const wait = document.getElementById('loading-wait');
-      const ours = e.target === window ? e.filename.startsWith(new URL('.', document.querySelector('script[type=module]').src).href) : e.target instanceof HTMLScriptElement; // (three.js and React have files next to the game's; not a browser extension's)
+      const ours = e.target === window ? e.filename.startsWith(new URL('.', document.querySelector('script[type=module]').src).href) : e.target instanceof HTMLScriptElement; // (three.js, React and the config have files next to the game's; not a browser extension's)
       if (!wait || !ours) return;
       wait.hidden = true;
       document.getElementById('loading-failed').hidden = false;

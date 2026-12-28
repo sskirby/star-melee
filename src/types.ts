@@ -1,9 +1,9 @@
 // The shapes of the JSON in config/, after src/config.ts has filled in defaults.
-// The files are fetched at run time (so mods work on a built copy), which means
+// Players' tweaks, an imported file's and an online host's go on top at run time, which means
 // these types describe what the game expects, not what it is guaranteed to get.
 // `mise run docs` turns them into the JSON schemas in schemas/, which src/schema.ts
 // checks every loaded file against before the game uses it. So a type here is also a
-// rule for players: a field without `?` has to be there (one that is left out is filled in from the
+// rule for players: a field without `?` has to be there (one that a tweak removes is filled in from the
 // shipped file, or for a ship from src/config-defaults.ts),
 // and a number that breaks the game out of some range needs a type below that says so.
 
@@ -1498,7 +1498,7 @@ export interface Config {
   missions: MissionsConfig;
 }
 
-/** Reads a JSON file by its path from the project root (fetch in the browser, fs in Node). */
+/** Reads a JSON file by its path from the project root (src/shipped-config.ts in the game, fs in most tests and tools). Throws if there is none. */
 export type ReadJson = (path: string) => Promise<any>;
 
 /** One player's controls for one step, from a keyboard, the AI or the network. */

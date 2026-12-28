@@ -1,9 +1,9 @@
-import { test, type TestContext } from 'node:test';
+import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { readFile } from 'node:fs/promises';
 import { diffPatch, mergePatch } from '../src/merge-patch.ts';
 import { checkTweakFiles, findNull, tweakedReadJson, TweakStore, TWEAKS_KEY, exportTweaks, parseTweaks, countFightFiles, applyTweak, tweakFor } from '../src/tweaks.ts';
-import { browserReadJson, DownloadError, loadConfig, readJsonWithin } from '../src/config.ts';
+import { loadConfig } from '../src/config.ts';
 import { MIGRATIONS, CONFIG_VERSION, SIGNATURES, migrateTweaks } from '../src/migrations.ts';
 import type { Migration } from '../src/migrations.ts';
 import { describeProblems } from '../src/schema.ts';
@@ -38,7 +38,7 @@ test('a key named __proto__ cannot slip in settings past the checks', async () =
   assert.deepEqual([merged.crew, merged.crewMax, merged.energy.start], [30, undefined, undefined]);
   assert.equal(Object.getPrototypeOf(merged), Object.prototype);
   assert.equal(diffPatch({ crew: 10 }, JSON.parse('{"crew": 11, "__proto__": {"crewMax": 5}}')).crewMax, undefined);
-  // Nor in a mod's own file.
+  // Nor in a file read whole.
   const talon = 'config/ships/talon_interceptor.json';
   const { ships } = await loadConfig(async (path) => (path === talon ? { ...(await fsRead(path)), ...JSON.parse('{"__proto__": {"extra": 1}}') } : fsRead(path)));
   assert.equal((ships.find((s) => s.id === 'talon_interceptor') as unknown as { extra?: number }).extra, undefined);
@@ -112,11 +112,6 @@ test('a tweak that only removes settings the game needs is no tweak', () => {
   const game = { arena: { width: 1, height: 2 }, extra: 1 };
   assert.equal(tweakFor('config/game.json', game, { extra: 1 }), undefined);
   assert.deepEqual(tweakFor('config/game.json', game, { arena: { height: 3 } }), { arena: { height: 3 }, extra: null });
-});
-
-test('tweakedReadJson still reports broken JSON from the server', async () => {
-  const read = tweakedReadJson(async () => { throw new Error('x.json is not valid JSON: oops'); }, { 'x.json': { a: 1 } });
-  await assert.rejects(read('x.json'), /not valid JSON/);
 });
 
 /** A browser in which a tweak of the arena has been saved. */
@@ -982,63 +977,6 @@ test('a store that held tweaks from a newer build can be saved to once they are 
 test('saved tweaks with a number in place of a section of settings are refused by name', async () => {
   for (const section of ['match', 'arena', 'centralBody', 'render']) {
     await assert.rejects(loadConfig(tweakedReadJson(fsRead, { 'config/game.json': { [section]: 5 } })), { message: `config/game.json: ${section} must be an object, not 5` });
-  }
-});
-
-test('the editor gives up on a config file that never comes, and says which', async (t) => {
-  t.mock.method(globalThis, 'fetch', (_path: string, { signal }: RequestInit) => new Promise((_, reject) => { signal!.addEventListener('abort', () => reject(signal!.reason)); }));
-  const alive = setTimeout(() => {}, 5000); // the time limit alone doesn't keep Node running
-  await assert.rejects(readJsonWithin(0.01)('config/net.json'), (e: Error) => e instanceof DownloadError && e.message.includes('config/net.json: no answer for 0.01 seconds'));
-  clearTimeout(alive);
-  t.mock.method(globalThis, 'fetch', async () => new Response('{"a":1}'));
-  assert.deepEqual(await readJsonWithin(5)('config/net.json'), { a: 1 });
-});
-
-/** Stands in for the network: answers each request for `path` with the next of `answers` (then the last again), and for other files with their real text. */
-function network(t: TestContext, path: string, answers: (() => Response)[]): { asked: number } {
-  const seen = { asked: 0 };
-  t.mock.method(globalThis, 'fetch', async (asked: string) => (asked === path ? answers[Math.min(seen.asked++, answers.length - 1)]() : new Response(JSON.stringify(await fsRead(asked)))));
-  // The waits between tries take no time.
-  t.mock.method(globalThis, 'setTimeout', (run: () => void) => { queueMicrotask(run); });
-  return seen;
-}
-const dropped = (): Response => { throw new TypeError('Failed to fetch'); };
-/** The connection drops halfway through the file. */
-const cutShort = () => new Response(new ReadableStream({ start(c) { c.enqueue(new TextEncoder().encode('{"a":')); c.error(new TypeError('network error')); } }));
-const status = (status: number) => () => new Response('', { status });
-
-test('a config file that does not arrive is asked for twice more', async (t) => {
-  const seen = network(t, 'config/net.json', [dropped, cutShort, () => new Response('{"a":1}')]);
-  assert.deepEqual(await browserReadJson('config/net.json'), { a: 1 });
-  assert.equal(seen.asked, 3);
-});
-
-test('a config file that never arrives stops the load by name, even one the game could do without or with tweaks for it', async (t) => {
-  for (const [path, answer, why] of [['config/game.json', dropped, 'Failed to fetch'], ['config/sound.json', status(503), '503']] as const) {
-    const seen = network(t, path, [answer]);
-    const says = (e: Error) => e instanceof DownloadError && e.message === `Could not download ${path} (${why})`;
-    await assert.rejects(loadConfig(browserReadJson), says);
-    assert.equal(seen.asked, 3);
-    await assert.rejects(loadConfig(tweakedReadJson(browserReadJson, { [path]: { enabled: false } })), says);
-    t.mock.restoreAll();
-  }
-});
-
-test('a server too busy to answer is asked again', async (t) => {
-  for (const code of [408, 429, 500]) {
-    const seen = network(t, 'config/net.json', [status(code), () => new Response('{"a":1}')]);
-    assert.deepEqual(await browserReadJson('config/net.json'), { a: 1 });
-    assert.equal(seen.asked, 2);
-    t.mock.restoreAll();
-  }
-});
-
-test('a config file that is missing or broken is not asked for again', async (t) => {
-  for (const [answer, says] of [[status(404), 'Could not load config/net.json (404)'], [() => new Response('{'), 'config/net.json is not valid JSON']] as const) {
-    const seen = network(t, 'config/net.json', [answer]);
-    await assert.rejects(browserReadJson('config/net.json'), saying(says));
-    assert.equal(seen.asked, 1);
-    t.mock.restoreAll();
   }
 });
 
