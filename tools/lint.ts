@@ -32,7 +32,7 @@ const FILES = '{*.{ts,html},{src,test,tools,evals,leaderboard,pilots}/**/*.{ts,t
 /** Where the helpers are, which have to write the maths out. */
 const HELPERS = ['src/angles.ts', 'src/motion.ts', 'src/curves.ts', 'src/trig.ts', 'src/util.ts'];
 /** Playwright's calls whose function runs inside the page, where it can't use what this file imports. */
-const IN_PAGE = ['evaluate', 'evaluateHandle', 'evaluateAll', 'waitForFunction', 'addInitScript'];
+const IN_PAGE = ['$eval', '$$eval', 'evaluate', 'evaluateHandle', 'evaluateAll', 'waitForFunction', 'addInitScript'];
 /** A migration that has shipped is never edited. */
 const LEFT_ALONE = ['src/migrations.ts'];
 
@@ -150,19 +150,21 @@ function checkLabel(n: Node, text: Text, report: Report): void {
 function isPlace(n: Node): boolean {
   if (n.type === 'TSNonNullExpression') return isPlace(n.expression);
   if (n.type === 'MemberExpression') return isPlace(n.object) && (!n.computed || isPlace(n.property));
+  if (n.type === 'BinaryExpression') return isPlace(n.left) && isPlace(n.right);
   return ['Identifier', 'ThisExpression', 'Literal'].includes(n.type);
 }
 
 /** The length or the direction of one body's velocity. */
 function checkSpeed(n: Node, text: Text, report: Report): void {
+  const write = (helper: string, body: Node) => report('speed', n, isPlace(body) ? `${helper}(${text(body)})` : undefined, [helper, 'src/motion.ts']);
   /** The body, `s` for `s.vx` and `s.vy`. */
-  const mover = (x: Node, y: Node): string | undefined => (x.type === 'MemberExpression' && y.type === 'MemberExpression' && !x.computed && !y.computed && isPlace(x.object)
-    && x.property.name === 'vx' && y.property.name === 'vy' && text(x.object) === text(y.object) ? text(x.object) : undefined);
+  const mover = (x: Node, y: Node): Node | undefined => (x.type === 'MemberExpression' && y.type === 'MemberExpression' && !x.computed && !y.computed
+    && x.property.name === 'vx' && y.property.name === 'vy' && text(x.object) === text(y.object) ? x.object : undefined);
   const name = called(n), [a, b] = n.arguments;
   if (n.arguments.length !== 2) return;
   const fast = name === 'hypot' ? mover(a, b) ?? mover(b, a) : undefined, course = name === 'atan2' ? mover(b, a) : name === 'angleOf' ? mover(a, b) : undefined;
-  if (fast) report('speed', n, `speedOf(${fast})`, ['speedOf', 'src/motion.ts']);
-  if (course) report('speed', n, `courseOf(${course})`, ['courseOf', 'src/motion.ts']);
+  if (fast) write('speedOf', fast);
+  if (course) write('courseOf', course);
 }
 
 /** Names of what goes on as time passes. (Not `t`, which is as often a place along a line.) */
@@ -208,9 +210,9 @@ export function themeColors(css: string): Map<string, string> {
 const long = (hex: string): string => (hex.length === 4 ? hex.replace(/[^#]/g, '$&$&') : hex).toLowerCase();
 
 /** A class name with something in brackets: `text-[#ff7a59]`, `[text-shadow:0_0_4px_#000]`. Not brackets that say when it counts, as in `[&_#fade]:hidden`. */
-const BRACKETS = /(?:(?<=-)\[|(?<![^\s"'`:])\[[\w-]+:)[^\]\s]*\](?!:)/g;
+const BRACKETS = /(?:(?<=-)\[|(?<![^\s"'`:!])\[[\w-]+:)[^\]\s]*\](?!:)/g;
 /** A colour, and not the id of something: `url(#fade)`, `[id=#add]`. */
-const HEX = /(?<!url\(|=)#(?:[0-9a-f]{8}|[0-9a-f]{6}|[0-9a-f]{3,4})(?![\w-])/gi;
+const HEX = /(?<!url\(|=)#(?:[0-9a-f]{8}|[0-9a-f]{6}|[0-9a-f]{3,4})(?![a-z\d-])/gi;
 
 /** The colours in the class names of a piece of text that starts at `start`. */
 function checkClasses(written: string, start: number, colors: Map<string, string>, report: Report): void {
@@ -242,7 +244,9 @@ function findings(file: string, source: string, colors: Map<string, string>, pro
   walk(program, (n) => {
     if (file.endsWith('.tsx') && ((n.type === 'Literal' && typeof n.value === 'string') || n.type === 'TemplateElement')) checkClasses(source.slice(n.start, n.end), n.start, colors, report);
     if (plain || done.has(n)) return;
-    if (n.type === 'CallExpression' && IN_PAGE.includes(n.callee.property?.name)) for (const inside of n.arguments) walk(inside, (x) => done.add(x));
+    if (n.type === 'CallExpression' && IN_PAGE.includes(n.callee.property?.name)) {
+      for (const run of n.arguments.filter((a: Node) => a.type.endsWith('FunctionExpression'))) walk(run, (x) => done.add(x));
+    }
     if (isBinary(n, '*', '/')) {
       for (const part of chain(n)) done.add(part);
       checkProduct(n, text, report);
@@ -311,11 +315,16 @@ export function lint(file: string, source: string, colors: Map<string, string>):
     while (alone.has(line)) line = alone.get(line)! + 1; // on to the code below
     return [{ rule: m[1], reason: m[2]?.trim(), line, start, used: false }];
   });
-  const faults = findings(file, source, colors, program).flatMap(({ rule, start, end, fix }) => {
-    const excuse = allowed.find((a) => a.rule === rule && a.line >= lineOf(start) && a.line <= lineOf(end - 1));
-    if (excuse) { excuse.used = true; return []; }
+  const found = findings(file, source, colors, program), excused = new Set<Finding>();
+  for (const a of allowed) {
+    // What starts on the line, or else the innermost that goes on over it.
+    const same = found.filter((f) => f.rule === a.rule), here = same.filter((f) => lineOf(f.start) === a.line);
+    const around = same.filter((f) => lineOf(f.start) < a.line && lineOf(f.end - 1) >= a.line).sort((f, g) => f.end - f.start - (g.end - g.start));
+    for (const f of here.length ? here : around.slice(0, 1)) { excused.add(f); a.used = true; }
+  }
+  const faults = found.filter((f) => !excused.has(f)).map(({ rule, start, fix }) => {
     const safe = fix && !comments.some((c) => c.start < fix.end && c.end > fix.start) && (!program || canImport(file, program, fix.imports));
-    return [fault(rule, start, RULES[rule], safe ? fix : undefined)];
+    return fault(rule, start, RULES[rule], safe ? fix : undefined);
   });
   for (const { rule, reason, start, used } of allowed) {
     if (!Object.hasOwn(RULES, rule)) faults.push(fault('lint-ok', start, `there is no rule "${rule}", only ${Object.keys(RULES).join(', ')}`));

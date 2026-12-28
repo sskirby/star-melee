@@ -32,11 +32,13 @@ const FOUND: [rule: string, before: string, after: string][] = [
   ['as-angle', 'f(75 as Degrees)', 'f(degrees(75))'],
   ['speed', 'Math.hypot(s.vx, s.vy)', 'speedOf(s)'],
   ['speed', 'hypot(w.ships[0].vy, w.ships[0].vx)', 'speedOf(w.ships[0])'],
+  ['speed', 'hypot(w.ships[1 - p].vx, w.ships[1 - p].vy)', 'speedOf(w.ships[1 - p])'],
   ['speed', 'atan2(s.vy, s.vx)', 'courseOf(s)'],
   ['speed', 'angleOf(s.vx, s.vy)', 'courseOf(s)'],
   ['ramp', 'Math.min(1, t / 0.3)', 'rampUp(t, 0.3)'],
   ['ramp', 'Math.min((t - a) / (b - a), 1)', 'rampUp(t - a, b - a)'],
   ['ramp', 'Math.max(0, 1 - t / 0.3)', 'rampDown(t, 0.3)'],
+  ['ramp', 'curve.evaluate(Math.min(1, t / 3))', 'curve.evaluate(rampUp(t, 3))'],
   ['clamp', 'Math.min(1, Math.max(0, t / 3))', 'clamp01(t / 3)'],
   ['clamp', 'Math.max(-1, Math.min(1, pan))', 'clamp(pan, -1, 1)'],
 ];
@@ -55,6 +57,8 @@ const ONLY_FOUND: [rule: string, source: string][] = [
   ['wave', 'sin(elapsed * 2)'],
   ['wave', 'sin(this.clock * 2)'],
   ['as-angle', 'f(x as unknown as Radians)'],
+  // done once, it would be something else
+  ['speed', 'hypot(shots.pop().vx, shots.pop().vy)'],
   // a comment would be lost
   ['ramp', 'f(Math.min(1, // most of it\n  crew / full));'],
   // the name is taken
@@ -72,8 +76,8 @@ for (const [rule, source] of ONLY_FOUND) {
 const FINE = [
   'Math.PI / 2', 'i * Math.PI', 'x / 180', '2 * x', 'hypot(a.vx, b.vy)', 'hypot(a.x, a.y)', 'atan2(s.vx, s.vy)', 'Math.min(1, x)', 'Math.min(2, t / 3)',
   'Math.min(1, cap / Math.max(speed, 1))', 'Math.max(0, 1 - x)', 'Math.min(a, Math.max(b, x))', 'Math.sin(t * PI)', 'Math.sin(angle)', '[] as number[]',
-  '"Math.PI * 2"', '// Math.PI * 2', 'hypot(shots.pop().vx, shots.pop().vy)', 'hypot(s[vx], s[vy])', 'Math.max(5, Math.min(1, x))',
-  'page.evaluate((d) => tick(Math.max(0, Math.min(1, d))), 2)',
+  '"Math.PI * 2"', '// Math.PI * 2', 'hypot(s[vx], s[vy])', 'Math.max(5, Math.min(1, x))',
+  'page.$eval("b", (b) => b.x * 2 * Math.PI)', 'page.evaluate((d) => tick(Math.max(0, Math.min(1, d))), 2)',
 ];
 for (const source of FINE) test(`nothing is wrong with ${source}`, () => assert.deepEqual(broken(source), []));
 
@@ -85,6 +89,10 @@ test('a colour with a name is replaced by it', () => assert.equal(rewritten('<b 
 
 test('a colour among other things in the brackets becomes a variable', () => {
   assert.equal(rewritten("cx('[text-shadow:0_0_4px_#fff,0_0_2px_#ffffff]')", 'src/x.tsx'), "cx('[text-shadow:0_0_4px_var(--color-white),0_0_2px_var(--color-white)]')");
+});
+
+test('a colour in a gradient or after a ! is found', () => {
+  assert.equal(rewritten('<b className="bg-[linear-gradient(#fff_0%,#ffd27a_9%)] ![color:#fff]" />', 'src/x.tsx'), '<b className="bg-[linear-gradient(var(--color-white)_0%,var(--color-gold)_9%)] ![color:var(--color-white)]" />');
 });
 
 test('a colour without a name is found and left for a person to name', () => {
@@ -123,6 +131,10 @@ test('a comment at the end of a line says nothing about the next', () => {
 });
 
 test('a comment at the end of any line of a long sum allows it', () => assert.deepEqual(broken('f(Math.min(1,\n  a / b)); // lint-ok ramp: a share'), []));
+
+test('a comment inside a long sum allows only the one on its line', () => {
+  assert.deepEqual(lint('src/x.ts', 'f(Math.min(1, total(\n  Math.min(1, a / b), // lint-ok ramp: a share\n) / c));', COLORS).map((f) => f.line), [1]);
+});
 
 test('a reason may go on over more lines', () => assert.deepEqual(broken('// lint-ok ramp: a share\n// of the whole\nf(Math.min(1, a / b));'), []));
 
