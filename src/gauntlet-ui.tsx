@@ -25,7 +25,7 @@ import { missionText, RunMap, stopColor, stopText } from './gauntlet-map-ui.tsx'
 import type { Game } from './main.ts';
 import type { CoopMode } from './modes/coop.ts';
 import type { GauntletMode } from './modes/gauntlet.ts';
-import { LeaveRun, runNote } from './between-ui.tsx';
+import { LeaveRun, runNote, Shortcut } from './between-ui.tsx';
 import { coopHelp, DAILY_HELP, gauntletHelp } from './how-to-play.tsx';
 import type { ModeScreens, Result } from './mode-ui.ts';
 import { LIST_HEIGHT, pickNews, PlayerColumn, SHIP_TAP_HINT } from './picker-ui.tsx';
@@ -468,21 +468,22 @@ export function Upgrades({ run, label = 'Your upgrades', className }: { run: Gau
     </div>);
 }
 
-/** The map, and below it a card for each stop there is to choose from. `light`: what the focus on one does. `two`: for two players, whose highlight or pick each card has, and what else is said, with the map. On a phone theirs lie beside the map, as they say more. */
-export function Ways({ g, run, choice, may = true, act, light, two }: GameProps & { run: GauntletRun | CoopRun; choice: number; may?: boolean; act: (i: number) => void; light?: (i: number) => void; two?: { marks: (i: number) => ReactNode; above: ReactNode; below: ReactNode } }) {
-  const press = useFreshPress(g), { map, path, ways, won } = run, runs = 'runs' in run ? run.runs : [run];
+/** The map, and below it a card for each stop there is to choose from. A press on either only highlights the stop (`look`), as a tap also shows the ship there: `fly` is what FlyThere does, and Enter on a card. `two`: for two players, whose highlight or pick each card has, and what else is said, with the map. On a phone theirs lie beside the map, as they say more. */
+export function Ways({ g, run, choice, may = true, look, fly, two }: GameProps & { run: GauntletRun | CoopRun; choice: number; may?: boolean; look: (i: number) => void; fly: () => void; two?: { marks: (i: number) => ReactNode; above: ReactNode; below: ReactNode } }) {
+  const press = useFreshPress(g), byEnter = useRef(false), { map, path, ways, won } = run, runs = 'runs' in run ? run.runs : [run];
   return (
     <div className={cx('contents', two && 'phone:flex phone:w-[96vw] phone:items-center phone:gap-2')}>
       <div className={cx('contents', two && 'phone:flex phone:w-[46%] phone:flex-none phone:flex-col phone:items-center phone:gap-1.5')}>
         {two?.above}
-        <RunMap config={g.config} map={map} way={{ path, ways, choice }} pressing={may ? (i) => press(() => act(i)) : undefined} className={cx('h-auto w-[min(990px,96vw)] flex-none low:w-[min(780px,96vw)] phone:[&_text]:text-[19px]', two ? 'phone:w-full' : 'phone:w-[min(400px,58vw)]')} />
+        <RunMap config={g.config} map={map} way={{ path, ways, choice }} pressing={may ? (i) => press(() => look(i)) : undefined} className={cx('h-auto w-[min(990px,96vw)] flex-none low:w-[min(780px,96vw)] phone:[&_text]:text-[19px]', two ? 'phone:w-full' : 'phone:w-[min(400px,58vw)]')} />
         {two?.below}
       </div>
       <div className={cx('ways flex max-w-[96vw] items-stretch justify-center gap-3 phone:gap-1.5', two && 'phone:min-w-0 phone:flex-1 phone:flex-col phone:gap-1')}>
         {ways.map((k, i) => {
           const stop = map[won][k], { title, what, reward, ships } = stopText(g.config, runs, won, stop);
           return (
-            <Button key={`${won}.${k}`} data-way={i} data-tip-ship={ships[0]?.id} selected={choice === i} disabled={!may} onFocus={light && (() => light(i))} {...press(() => act(i))} className={cx('flex w-78 min-w-0 flex-col items-center gap-0.5 px-3 py-2 phone:w-auto phone:flex-1 phone:px-2', two ? 'phone:gap-0 phone:py-0.5' : 'phone:py-1', !may && 'pointer-events-none')}>
+            <Button key={`${won}.${k}`} data-way={i} data-tip-ship={ships[0]?.id} selected={choice === i} disabled={!may} aria-pressed={choice === i} onFocus={two ? undefined : () => look(i)} onKeyDown={(e) => { byEnter.current = !e.repeat && g.keys.isEnter(e.code); }} onKeyUp={() => { byEnter.current = false; }} onBlur={() => { byEnter.current = false; }}
+                    {...press(() => { look(i); if (byEnter.current) fly(); })} className={cx('flex w-78 min-w-0 flex-col items-center gap-0.5 px-3 py-2 phone:w-auto phone:flex-1 phone:px-2', two ? 'phone:gap-0 phone:py-0.5' : 'phone:py-1', !may && 'pointer-events-none')}>
               <span className="text-lg leading-tight font-bold phone:text-sm" style={{ color: stopColor(stop) }}>{title}</span>
               <span className="text-sm opacity-85 phone:text-xs phone:leading-tight">{what}</span>
               <span className="contents phone:flex phone:flex-wrap phone:justify-center phone:gap-x-2">
@@ -493,6 +494,12 @@ export function Ways({ g, run, choice, may = true, act, light, two }: GameProps 
         })}
       </div>
     </div>);
+}
+
+/** The button that goes to the highlighted stop. */
+export function FlyThere({ g, act, className, children = 'Fly there' }: GameProps & { act: () => void; className?: string; children?: ReactNode }) {
+  const press = useFreshPress(g);
+  return <Button big id="btn-fly" className={cx('phone:px-6 phone:py-1.5 phone:text-md', className)} {...press(act)}>{children} {!g.online?.mayCarryOn && <Shortcut g={g}>Enter</Shortcut>}</Button>;
 }
 
 /** What comes after this pick, below the offers. */
@@ -509,13 +516,14 @@ function GauntletBetween({ g }: GameProps) {
   const press = useFreshPress(g);
   if (!run) return null;
   const choose = (i: number) => { if (g.gauntlet.choice !== i) { g.gauntlet.choice = i; g.render(); } };
+  const fly = () => g.gauntlet.choose(g.gauntlet.choice);
   const [{ left, right }] = players, built = builtIn(run), onMap = run.ways.length > 0, which = pickText(run);
   return (
     <Overlay id="gauntlet-between" dense tight={onMap}>
       <Won color={run.failed ? theirColor(g) : g.colors[0]} title={wonTitle(run)} sub={wonLine(run, run.gained.points, run.gained.crew)} />
       <Sub>{crewLine(run)}</Sub>
       <Upgrades run={run} className={cx('max-w-[min(96vw,44rem)] items-center text-center [&>ul]:justify-center', onMap && 'low:[display:none]')} />
-      {onMap ? <Ways g={g} run={run} choice={g.gauntlet.choice} act={(i) => g.gauntlet.choose(i)} light={choose} /> : (
+      {onMap ? <Ways g={g} run={run} choice={g.gauntlet.choice} look={choose} fly={fly} /> : (
         <>
           {which && <p className="pick-count m-0 text-md font-bold phone:text-sm phone:leading-tight">{which}</p>}
           {/* (On a phone the special of the beaten ship lies across, below the others.) */}
@@ -533,8 +541,8 @@ function GauntletBetween({ g }: GameProps) {
           <NextStop g={g} run={run} />
         </>)}
       {/* (A phone needs the room for the upgrades or the map, and who has some knows how this goes.) */}
-      <Hint className={cx((built || onMap) && 'phone:[display:none]')}>{g.touchUi ? onMap ? 'Tap where to go.' : 'Tap one.' : `${keyLabel(left)} and ${keyLabel(right)} choose, Enter confirms.`}</Hint>
-      <LeaveRun g={g} />
+      <Hint className={cx((built || onMap) && 'phone:[display:none]')}>{g.touchUi ? onMap ? 'Tap a stop to see more of it.' : 'Tap one.' : `${keyLabel(left)} and ${keyLabel(right)} choose, Enter confirms.`}</Hint>
+      <LeaveRun g={g} first={onMap && <FlyThere g={g} act={fly} />} />
     </Overlay>);
 }
 

@@ -122,6 +122,7 @@ export class CoopMode extends RunMode {
       if (run.picked[i] === null && to !== was) { choice[i] = to; game.render(); }
       if (fire) this.choose(i, choice[i]);
     });
+    if (run.ways.length && keys.consumeEnter() && game.dialogGrace <= 0) this.fly();
   }
 
   /** Player i picks one of the things a win offered, or a way, or takes that back. Once both have, on to whatever is next to pick, or the next fight. */
@@ -138,15 +139,20 @@ export class CoopMode extends RunMode {
     game.render();
   }
 
-  /** A stop on the map is pressed: online by this player, or else by whoever has the mouse, for both. */
-  chooseWay(index: number): void {
-    const { game, run } = this;
-    if (game.online) { this.choose(game.online.me, index); return; }
+  /** A stop on the map is pressed, which only highlights it: online for this player, or else for all who haven't settled yet. Online it takes back what they had settled on. */
+  lookAt(index: number): void {
+    const { game, run, choice } = this, { online } = game;
     if (game.state !== 'between' || !run?.ways.length) return;
-    run.settle(0, index);
-    run.settle(1, null);
-    this.choice.fill(index);
-    this.choose(1, index);
+    if (online && run.picked[online.me] !== null) this.choose(online.me, choice[online.me]);
+    for (const i of [0, 1]) if (online ? i === online.me : run.picked[i] === null) choice[i] = index;
+    game.render();
+  }
+
+  /** The button to fly on: settle on the highlighted way, online for this player (again takes it back), or else for all who haven't yet. */
+  fly(): void {
+    const { game: { online }, choice } = this, run = this.run!;
+    if (online) { this.choose(online.me, choice[online.me]); return; }
+    for (const i of [0, 1]) if (run.ways.length && run.picked[i] === null) this.choose(i, choice[i]);
   }
 
   winners(): number[] { return this.run!.cleared ? [0, 1] : [2, 3]; }

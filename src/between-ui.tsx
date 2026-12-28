@@ -77,8 +77,8 @@ export const runNote = (g: Game): string => whoIsLost(g) ?? (whoIsAway(g) ? `${w
 /** Between duels online: that Esc, just tapped, has to be held. */
 export const leaveHintNote = (g: Game): string => (g.online && g.leaveHint && !g.parted && !g.online.mayStopWaiting ? 'Hold Esc to leave.' : '');
 
-/** Between two fights of a gauntlet: the way out of it, and online what has become of the other player. */
-export function LeaveRun({ g }: GameProps) {
+/** Between two fights of a gauntlet: the way out of it, and online what has become of the other player. `first`: a button before that. */
+export function LeaveRun({ g, first }: GameProps & { first?: ReactNode }) {
   const o = g.online;
   if (g.parted) return <PartedButtons g={g} why />;
   return (
@@ -86,7 +86,10 @@ export function LeaveRun({ g }: GameProps) {
       {o && <Note>{[runNote(g), leaveHintNote(g)].filter(Boolean).join(' ')}</Note>}
       <CarryOn g={g} big />
       {o?.mayStopWaiting && <HoldButton g={g} action="stopWaiting" hotkey="Esc" id="btn-stop-waiting">{stopWaiting(g)}</HoldButton>}
-      <HoldButton g={g} action="leave" hotkey={o?.mayStopWaiting ? undefined : 'Esc'} id="btn-between-quit">{offlineOnline(g, 'End the run', 'Leave online game')}</HoldButton>
+      <div className="flex flex-wrap items-center justify-center gap-3">
+        {first}
+        <HoldButton g={g} action="leave" hotkey={o?.mayStopWaiting ? undefined : 'Esc'} id="btn-between-quit">{offlineOnline(g, 'End the run', 'Leave online game')}</HoldButton>
+      </div>
     </>);
 }
 

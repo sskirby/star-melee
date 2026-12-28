@@ -201,10 +201,34 @@ test('two players go on once both have picked a way', async () => {
   assert.equal(p.game.state, 'playing');
 });
 
-test('a press on a way with the mouse is for both at one keyboard', async () => {
+test('a press on a way only highlights it, for both at one keyboard', async () => {
   const p = await onTheWay(['ship', 'ace'], { two: true });
-  p.game.coop.chooseWay(1);
+  p.game.coop.lookAt(1);
+  assert.deepEqual([p.game.state, p.game.coop.choice, p.game.coop.run!.picked], ['between', [1, 1], [null, null]]);
+});
+
+test('Enter flies both at one keyboard to the highlighted way', async () => {
+  const p = await onTheWay(['ship', 'ace'], { two: true });
+  p.tick(70);
+  p.game.coop.lookAt(1);
+  p.press('Enter');
   assert.deepEqual([p.game.state, p.game.coop.run!.path], ['playing', [0, 1]]);
+});
+
+test('Enter leaves the way that one of the two has settled on', async () => {
+  const p = await onTheWay(['ship', 'ace'], { two: true }), { coop } = p.game, taken: unknown[] = [], run = coop.run!, { take } = run;
+  p.tick(70);
+  coop.choose(0, 0);
+  coop.lookAt(1);
+  run.take = () => { taken.push([...run.picked]); return take.call(run); };
+  p.press('Enter');
+  assert.deepEqual(taken.at(-1), [0, 1]);
+});
+
+test('a button flies to the highlighted stop', async () => {
+  const p = await onTheWay(['ship', 'ace']);
+  assert.ok(p.shows('btn-fly'));
+  p.assertSays('btn-fly', 'Fly there');
 });
 
 test('two aces come for two players', async () => {

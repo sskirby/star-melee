@@ -2,7 +2,7 @@
 // The rules are in src/coop.ts, and src/modes/coop.ts runs it. What it shares with a run for one is in gauntlet-ui.tsx.
 
 import { useLayoutEffect, useRef, type ReactNode } from 'react';
-import { builtIn, clearedTitle, crewLine, Icon, nameTimes, theirColor, offerText, lostIn, NextStop, nextNews, pickText, RUN_SCREENS, Upgrades, useFreshPress, Ways, waysNews, Won, wonLine, wonTitle } from './gauntlet-ui.tsx';
+import { builtIn, clearedTitle, crewLine, FlyThere, Icon, nameTimes, theirColor, offerText, lostIn, NextStop, nextNews, pickText, RUN_SCREENS, Upgrades, useFreshPress, Ways, waysNews, Won, wonLine, wonTitle } from './gauntlet-ui.tsx';
 import { coopHelp } from './how-to-play.tsx';
 import { SKILL_NAMES } from './skill.ts';
 import { Button, cx, Hint, Key, Overlay, Panel, useKeysTakeFocus } from './ui-kit.tsx';
@@ -94,7 +94,7 @@ function CoopWays({ g, run, hint }: GameProps & { run: CoopRun; hint: ReactNode 
     </span>);
   const lost = PLAYERS.filter((i) => run.failed && run.towed[i]);
   const above = <p className="m-0 max-w-[96vw] text-center text-sm phone:max-w-full phone:text-xs phone:leading-tight phone:wrap-anywhere">{PLAYERS.map((i) => crewLine(run.runs[i])).join(' ')}{lost.map((i) => <span key={i} className="towed text-gold"> {lostLine(g, i)}</span>)}</p>;
-  return <Ways g={g} run={run} choice={may ? g.coop.choice[Math.max(0, own)] : -1} may={may} act={(k) => g.coop.chooseWay(k)} two={{ marks, above, below: <div className="[display:none] phone:block phone:text-center phone:text-xs phone:opacity-60">{hint}</div> }} />;
+  return <Ways g={g} run={run} choice={may ? g.coop.choice[Math.max(0, own)] : -1} may={may} look={(k) => g.coop.lookAt(k)} fly={() => g.coop.fly()} two={{ marks, above, below: <div className="[display:none] phone:block phone:text-center phone:text-xs phone:opacity-60">{hint}</div> }} />;
 }
 
 /** A stop is behind them: each player picks what their ship gets, and both the way on. */
@@ -104,7 +104,7 @@ function CoopBetween({ g }: GameProps) {
   const press = useFreshPress(g);
   if (!run) return null;
   const onMap = run.ways.length > 0, which = pickText(run), both = !g.online ? 'both' : g.online.covered ? 'you' : 'you both';
-  const hint = plays && `${onMap ? `You fly together. ${both === 'you' ? 'Your partner goes along with you.' : 'If you can\'t agree on a way, chance decides.'}` : `It goes on when ${both} have picked.`}${(g.online ? run.picked[g.online.me] !== null : run.picked.some((p) => p !== null)) ? ' Pick the same again to change your mind.' : ''}`;
+  const hint = plays && `${onMap ? `You fly together. ${both === 'you' ? 'Your partner goes along with you.' : 'If you can\'t agree on a way, chance decides.'}` : `It goes on when ${both} have picked.`}${(g.online ? !onMap && run.picked[g.online.me] !== null : run.picked.some((p) => p !== null)) ? ' Pick the same again to change your mind.' : ''}`;
   return (
     <Overlay id="gauntlet-between" bar={!!g.online && !g.parted} dense tight>
       <Won color={run.failed ? theirColor(g) : g.colors[0]} title={wonTitle(run)} sub={`${coopLine(run)}${which && `. ${which}`}`} />
@@ -116,7 +116,8 @@ function CoopBetween({ g }: GameProps) {
           <NextStop g={g} run={run} />
         </>)}
       {hint && (onMap ? <Hint className="phone:[display:none]">{hint}</Hint> : <Hint>{hint}</Hint>)}
-      <LeaveRun g={g} />
+      {/* (On a phone it is below the map, beside how the connection is, as the cards take the height.) */}
+      <LeaveRun g={g} first={onMap && plays && <FlyThere g={g} act={() => g.coop.fly()} className={g.online ? 'phone:fixed phone:bottom-2.5 phone:left-3' : undefined}>{g.online && run.picked[g.online.me] !== null ? 'Take it back' : 'Fly there'}</FlyThere>} />
     </Overlay>);
 }
 

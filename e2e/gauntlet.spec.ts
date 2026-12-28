@@ -53,6 +53,23 @@ const enterTwice = async (page: Page, button: Locator) => {
 };
 const offers = (page: Page) => page.locator('#gauntlet-between .offers button');
 
+test('Enter on a way that has the focus flies there, and Space only highlights it', async ({ page }) => {
+  await openGauntlet(page);
+  await page.locator('#btn-fight').click();
+  await tick(page);
+  await destroy(page, 1);
+  await offers(page).nth(1).click();
+  const way = page.locator('#gauntlet-between .ways button').nth(1);
+  await way.focus();
+  await page.keyboard.press('Space');
+  await tick(page);
+  expect(await state(page)).toBe('between');
+  await way.focus();
+  await page.keyboard.press('Enter');
+  await tick(page, 2);
+  expect(await page.evaluate(() => [window.kirbyMelee.state, window.kirbyMelee.gauntlet.run!.path])).toEqual(['playing', [0, 1]]);
+});
+
 test('a run by mouse: pick a ship, win, take an upgrade and a way, lose, and see what was picked on the list, now and after a reload', async ({ page }) => {
   await openGauntlet(page);
   await page.locator('#btn-fight').click();
@@ -62,6 +79,10 @@ test('a run by mouse: pick a ship, win, take an upgrade and a way, lose, and see
   const name = await offers(page).nth(1).locator('span').first().textContent();
   await offers(page).nth(1).click();
   await page.locator('#gauntlet-between .ways button').nth(1).click();
+  await tick(page);
+  expect(await state(page)).toBe('between'); // (that only highlights it)
+  await expect(page.locator('#gauntlet-between .ways button').nth(1)).toHaveClass(/\bsel\b/);
+  await page.locator('#btn-fly').click();
   expect(await state(page)).toBe('playing');
   await destroy(page, 0);
   const runs = page.locator('.best-runs li'), picks = page.locator('.best-runs .picks');
@@ -731,6 +752,7 @@ test.describe('on the map', () => {
   test('a stop on the map itself can be clicked, as its card can', async ({ page }) => {
     await atTheFork(page);
     await page.locator('.run-map [data-stop="1.1"]').click();
+    await page.locator('#btn-fly').click();
     expect([await state(page), await way(page)]).toEqual(['playing', 1]);
   });
 

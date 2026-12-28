@@ -508,6 +508,7 @@ for (const device of ['computer', 'touch'] as const) test.describe(device === 't
     await page.setViewportSize({ width: 667, height: 311 });
     const bottom = (selector: string, edge: 'top' | 'bottom') => page.locator(selector).last().evaluate((el, edge) => el.getBoundingClientRect()[edge], edge);
     expect(await bottom('#gauntlet-between .ways button', 'bottom')).toBeLessThan(await bottom('#net-info', 'top'));
+    await expect(page.locator('#btn-fly')).toBeInViewport({ ratio: 1 });
   });
 
   test('when the other player is gone', async ({ page }) => {

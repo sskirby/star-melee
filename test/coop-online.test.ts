@@ -921,6 +921,25 @@ test('the way that both picked is flown on every screen', async () => {
   assert.deepEqual(odd(r), [[], [], []]);
 });
 
+test('online a press on a way only highlights it, and the button settles on it', async () => {
+  const r = await atTheFork();
+  r.guest.coop.lookAt(1);
+  r.settle();
+  assert.deepEqual([r.guest.coop.choice[1], ...r.all((g) => g.coop.run!.picked[1])], [1, ...r.all(() => null)]);
+  r.guest.coop.fly();
+  r.settle();
+  assert.deepEqual(r.all((g) => g.coop.run!.picked[1]), r.all(() => 1));
+});
+
+test('looking at another way online takes back the one that was settled on', async () => {
+  const r = await atTheFork();
+  r.guest.coop.choose(1, 1);
+  r.settle();
+  r.guest.coop.lookAt(0);
+  r.settle();
+  assert.deepEqual([r.guest.coop.choice[1], ...r.all((g) => g.coop.run!.picked[1])], [0, ...r.all(() => null)]);
+});
+
 test('two who can\'t agree on a way see the same one flown', async () => {
   const r = await atTheFork();
   pickWays(r, 1, 0);
