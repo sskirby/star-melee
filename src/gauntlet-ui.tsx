@@ -563,7 +563,8 @@ function useFocusAfter() {
     const el = left.current;
     if (had.current && !had.current.isConnected && el) {
       el.tabIndex = -1; // (only for as long as it has the focus, or a click on it would take that, and the next Enter with it)
-      el.addEventListener('blur', () => el.removeAttribute('tabindex'), { once: true });
+      // (A window that the player leaves for another also says blur, but the focus is still here when they come back.)
+      el.onblur = () => { if (document.activeElement !== el) el.removeAttribute('tabindex'); };
       el.focus();
     }
     had.current = null;

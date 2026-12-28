@@ -159,6 +159,22 @@ test('Enter again after "Try again" has brought today\'s run doesn\'t start it',
   await expect(page.locator('.who-comes li')).toHaveCount(8);
 });
 
+test('what took the focus from "Try again" still has it after a look at another window', async ({ page }) => {
+  await answerDaily(page);
+  const back = await dailyDown(page);
+  await openGauntlet(page);
+  await page.getByRole('button', { name: 'Today\'s run' }).click();
+  const again = page.getByRole('button', { name: 'Try again' });
+  await expect(again).toBeVisible();
+  back();
+  await again.focus();
+  await page.keyboard.press('Enter');
+  const heading = page.locator('.todays-run h3');
+  await expect(heading).toBeFocused();
+  await heading.evaluate((h) => h.dispatchEvent(new FocusEvent('blur'))); // as when the window loses the focus: the page's own stays
+  await expect(heading).toBeFocused();
+});
+
 test('Enter again after "Try again" has brought the list of another day doesn\'t start a run', async ({ page }) => {
   await answerDaily(page);
   await openGauntlet(page);
