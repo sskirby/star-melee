@@ -197,7 +197,7 @@ test('what is kept in a team is let go once only computers are left in it', asyn
 });
 
 test('a step of the budget is a step, also from one that is as high as it may be', async () => {
-  const { game } = await teams({ tweaks: { 'config/teams.json': { meleeBudget: 120 } } }), { maxBudget, budgetStep } = game.config.teams;
+  const { game } = await teams({ tweaks: { 'config/teams.json': { defaultBudget: 120 } } }), { maxBudget, budgetStep } = game.config.teams;
   game.addSeat('computer');
   game.switchSide(1);
   assert.deepEqual(game.fleets.map((f) => f.budget), [maxBudget, maxBudget]);
@@ -208,7 +208,7 @@ test('a step of the budget is a step, also from one that is as high as it may be
 
 test('new tweaks leave both teams with ships that are there, within the new budget', async () => {
   const { game } = await teams(), { config } = game, few = config.ships.slice(0, 6);
-  game.useGameConfig({ ...config, ships: few, teams: { ...config.teams, meleeBudget: 80 } });
+  game.useGameConfig({ ...config, ships: few, teams: { ...config.teams, defaultBudget: 80 } });
   assert.deepEqual(game.fleets.map((f) => f.budget), [160, 160]);
   for (const f of game.fleets) assert.ok(f.team.every((id) => few.some((s) => s.id === id)));
 });

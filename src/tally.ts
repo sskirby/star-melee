@@ -1,35 +1,40 @@
-// The running score two players keep over the matches they play in a row, shown on the result screen (a
-// "tally", as a ship's score is something else). Pure TypeScript, so the tests run it in Node.
+// The running score of those who play matches in a row, shown on the result screen (a "tally", as a ship's score is
+// something else): two players of a duel, everyone in a melee, or its two teams. Pure TypeScript, so the tests run it in Node.
 import { isInt } from './protocol.ts';
 
-/** Matches won by each seat and drawn, and who sat there. Never changed: each result makes a new one. */
+/** Matches won by each contender and drawn, and who they are. Never changed: each result makes a new one. */
 export interface Tally {
-  readonly wins: readonly [number, number];
+  readonly wins: readonly number[];
   readonly draws: number;
-  /** Whether each seat was a human's. */
-  readonly humans: readonly [boolean, boolean];
+  /** Each player, or each team by its players, under any names that tell them apart. */
+  readonly who: readonly string[];
 }
 
-export const NO_TALLY: Tally = { wins: [0, 0], draws: 0, humans: [true, true] };
+export const NO_TALLY: Tally = { wins: [], draws: 0, who: [] };
 
 /** How many matches it counts. */
-export const matchesIn = ({ wins, draws }: Tally): number => wins[0] + wins[1] + draws;
+export const matchesIn = ({ wins, draws }: Tally): number => wins.reduce((sum, n) => sum + n, draws);
 
-/** The tally to go on with as a match begins between these seats: from nothing if one went from a human to the computer, or back. */
-export const forSeats = (tally: Tally, humans: readonly [boolean, boolean]): Tally =>
-  (humans.every((h, i) => h === tally.humans[i]) ? tally : { ...NO_TALLY, humans });
-
-/** The tally after another match. `winner`: -1 for a draw. */
-export function withResult({ wins: [a, b], draws, humans }: Tally, winner: number): Tally {
-  return { wins: [a + (winner === 0 ? 1 : 0), b + (winner === 1 ? 1 : 0)], draws: draws + (winner < 0 ? 1 : 0), humans };
+/** The tally to go on with as a match begins between these: from nothing if they aren't the same ones. In other places (somebody lost online is back in the last one), they take their wins along. */
+export function forThese(tally: Tally, who: readonly string[]): Tally {
+  const left = tally.who.map((id, i) => ({ id, wins: tally.wins[i] }));
+  const wins = who.map((id) => {
+    const at = left.findIndex((them) => them.id === id); // (of several computers under one name the first, so they keep their order)
+    return at < 0 ? null : left.splice(at, 1)[0].wins;
+  });
+  if (left.length || !wins.every((n) => n !== null)) return { wins: who.map(() => 0), draws: 0, who };
+  return { wins, draws: tally.draws, who };
 }
 
-/** The numbers of a tally, as they travel online: each player's wins, then the draws. */
+/** The tally after another match. `winner`: the place of who won it, or -1 for a draw. */
+export const withResult = ({ wins, draws, who }: Tally, winner: number): Tally =>
+  ({ wins: wins.map((n, i) => n + (i === winner ? 1 : 0)), draws: draws + (winner < 0 ? 1 : 0), who });
+
+/** The numbers of a tally, as they travel online: each contender's wins, then the draws. */
 export const packTally = ({ wins, draws }: Tally): number[] => [...wins, draws];
 
-/** The tally another browser sent, between two humans; null if it is none. */
-export function unpackTally(sent: unknown): Tally | null {
-  if (!Array.isArray(sent) || sent.length !== 3 || !sent.every((n) => isInt(n) && n >= 0)) return null;
-  const [a, b, draws] = sent as number[];
-  return { ...NO_TALLY, wins: [a, b], draws };
+/** The tally another browser sent, between these; null if it is none. */
+export function unpackTally(sent: unknown, who: readonly string[]): Tally | null {
+  if (!Array.isArray(sent) || sent.length !== who.length + 1 || !sent.every((n) => isInt(n) && n >= 0)) return null;
+  return { wins: sent.slice(0, -1), draws: sent.at(-1), who };
 }

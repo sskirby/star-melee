@@ -116,7 +116,7 @@ for (const [file, field, ...words] of [
   ['config/sound.json', 'events', 'lightWall'],
   ['config/sound.json', 'events', 'beam event'],
   ['config/net.json', 'roomCodeAlphabet', 'capital letters and digits'],
-  ['config/controls.json', 'pause', 'Between duels'],
+  ['config/controls.json', 'pause', 'Between two fights'],
 ] as const) {
   test(`the description of ${field} in ${file} says "${words.join('", then "')}"`, () => {
     const doc = FILE_DOCS[file].fields[field];
@@ -273,3 +273,17 @@ test('the stat card says which way guns at both ends fire, and that they swivel'
   assert.equal(said('torch_corvette', 'Swivels'), '20° a round');
   assert.equal(said('variable_kestrel', 'Swivels'), undefined, 'a burst straight ahead');
 });
+
+for (const [destination, words] of [['behindEnemy', 'behind the enemy'], ['random', 'somewhere far off']] as const) {
+  test(`a card says in words that a jump lands ${words}`, () => {
+    const fold = ability(byId('fold_navigator'), 'secondary', 'teleport');
+    assert.equal(rowOf({ ...fold, destination }, 'Lands'), words);
+  });
+}
+
+for (const [velocity, words] of [['keep', 'drifts on'], ['rotate', 'turns with the ship'], ['reverse', 'reversed'], ['stop', 'stops dead']] as const) {
+  test(`a card says in words that a maneuver's course ${words === 'reversed' ? 'is reversed' : words}`, () => {
+    const turn = ability(byId('starwing_brawler'), 'secondary', 'maneuver');
+    assert.equal(rowOf({ ...turn, velocity }, 'Course'), words);
+  });
+}

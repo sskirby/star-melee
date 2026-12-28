@@ -1,7 +1,7 @@
 // Where the ship stat card goes, and how far a list scrolls to a card (src/ui-layout.ts).
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { circleMeetsBox, pickedCardRoom, pickedCardSide, pickedCardTop, placeShipTip, placeTipLeft, ROOM_FOR_CARDS, scrollToShow } from '../src/ui-layout.ts';
+import { circleMeetsBox, clearSpot, pickedCardRoom, pickedCardSide, pickedCardTop, placeShipTip, placeTipLeft, ROOM_FOR_CARDS, scrollToShow } from '../src/ui-layout.ts';
 
 const screen = { width: 1400, height: 900 }, card = { width: 300, height: 400 };
 const row = (top: number) => ({ left: 0, top, width: 380, height: 80 });
@@ -108,3 +108,21 @@ for (const [where, x, y, r, meets] of [
   ['once it reaches the corner itself', 157, 157, 11, true],
   ['short of the corner, though past both edges\' lines', 159, 159, 11, false],
 ] as const) test(`a circle ${meets ? 'meets' : 'does not meet'} a box ${where}`, () => assert.equal(circleMeetsBox({ x, y, r }, { left: 100, top: 100, width: 50, height: 50 }), meets));
+
+// A hint of 100 by 100 in the lower left of a screen of 800 by 320.
+const home = { left: 20, top: 200, width: 100, height: 100 }, phone = { width: 800, height: 320 };
+const ship = (x: number, y: number) => ({ x, y, r: 10 });
+const box = (left: number, top: number) => ({ left, top, width: 100, height: 100 });
+/** Where the hint goes with a ship here, and this else on the screen. */
+const spot = (at: { x: number; y: number }, { inTheWay = [] as typeof home[], last = null as typeof home | null, on = phone } = {}) => clearSpot(home, [ship(at.x, at.y)], inTheWay, on, last);
+
+test('a hint that no ship is over stays where it belongs', () => assert.deepEqual(spot({ x: 300, y: 100 }), home));
+test('a hint with a ship under it goes well above the ship', () => assert.deepEqual(spot({ x: 70, y: 280 }), box(20, 150)));
+test('a hint with little room above the ship goes just above it', () => assert.deepEqual(spot({ x: 70, y: 280 }, { inTheWay: [box(20, 60)], on: { width: 260, height: 320 } }), box(20, 166)));
+test('a hint with no room above the ship goes to the right of it', () => assert.deepEqual(spot({ x: 70, y: 210 }, { inTheWay: [box(20, 0)] }), box(100, 200)));
+test('a hint that has moved stays put while that is clear', () => assert.deepEqual(spot({ x: 70, y: 280 }, { last: box(20, 80) }), box(20, 80)));
+test('a hint goes home once that is clear again', () => assert.deepEqual(spot({ x: 300, y: 100 }, { last: box(20, 80) }), home));
+test('a hint does not stay where a lower window no longer reaches', () => assert.deepEqual(spot({ x: 70, y: 280 }, { last: box(130, 230) }), box(20, 150)));
+test('a hint does not stay where it reaches off the top of the screen', () => assert.deepEqual(spot({ x: 70, y: 280 }, { last: box(20, -10) }), box(20, 150)));
+test('a hint keeps off what else is on the screen', () => assert.deepEqual(spot({ x: 70, y: 280 }, { inTheWay: [box(20, 100)] }), box(100, 200)));
+test('a hint does not cross into the right half of the screen', () => assert.equal(spot({ x: 70, y: 210 }, { inTheWay: [box(20, 0)], on: { width: 300, height: 320 } }), null));

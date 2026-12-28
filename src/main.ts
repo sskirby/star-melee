@@ -23,7 +23,7 @@ import { findLetters } from './key-letters.ts';
 import { rebind, slotName, type KeySlot } from './rebind.ts';
 import { headingOff, steerToward } from './touch.ts';
 import { markHue } from './rock-marks.ts';
-import { circleMeetsBox } from './ui-layout.ts';
+import { circleMeetsBox, clearSpot, type Box } from './ui-layout.ts';
 import { fightColors, teamColors } from './sides.ts';
 import { shipAfter, shipsToCome } from './sim/gates.ts';
 import { statMultiplier } from './sim/ships.ts';
@@ -32,7 +32,7 @@ import { angleOf, times, turnIn } from './angles.ts';
 import { Sound } from './audio.ts';
 import { forgetInvite, OnlineLobby } from './online.ts';
 import { MatchStats, NetStats, countEvent, describeDevice, reportDuel, reportedShip, reportError, reportMatch, reportPlayerProblem } from './telemetry.ts';
-import { TeamMatch } from './teams.ts';
+import { resultOf } from './teams.ts';
 import { highlightsOf, type Highlight, type Moment } from './highlights.ts';
 import { Replay } from './replay.ts';
 import { mountUi, netInfoText } from './ui.tsx';
@@ -45,7 +45,7 @@ import type { Spot } from './framing.ts';
 import { clock, notDownloaded } from './util.ts';
 import { $ } from './element.ts';
 import type { Ui } from './ui.tsx';
-import type { Point, SimEvent } from './entities.ts';
+import type { Point, Ship, SimEvent } from './entities.ts';
 import type { ResultCue } from './fight-cues.ts';
 import type { Color, Config, ControlsConfig, Input, KeyCode, PlayerKeys, ShipConfig, Slot, TweakFiles } from './types.ts';
 
@@ -146,6 +146,10 @@ export class Game extends MatchFlow {
   keyNote = '';
   /** Playing by touch: show the on-screen flight pad and ability buttons (src/touch.ts). */
   touchUi = false;
+  /** A thumb has been on the aiming stick (src/touch-ui.tsx). Until then its hint moves out from under a ship, rather than hide. */
+  stickUsed = false;
+  /** Where that hint was moved to. */
+  private hintSpot: Box | null = null;
   /** Say how an iPhone gets the game full screen. */
   homeHint = needsHomeScreen() && !homeHintClosed();
   /** Keeps the screen lit for a host who waits and for spectators, who touch nothing. (Players do.) */
@@ -214,7 +218,7 @@ export class Game extends MatchFlow {
     shipYard.order(fighting ? inFight() : this.nextShips());
   }
 
-  /** The ships the next match (or the next duel of a team battle) will be between, as far as this browser knows. */
+  /** The ships the next match (or the next fight of the one that is on) will be between, as far as this browser knows. */
   nextShips(): ShipConfig[] {
     // (On the way back to the menu, the match is gone before the state changes.)
     return this.current && this.state === 'between' ? this.current.shipsToCome() : this.picked.shipsToStart();
@@ -232,7 +236,7 @@ export class Game extends MatchFlow {
   // ---------------------------------------------------------------- menu
 
   /** The key that switches between the modes: none if a player's key does something else here. (Their primary ability's does nothing, but for keeping a ship of their team.) */
-  get modeKey(): string | undefined { return this.unlessFlown(this.config.controls.mode, this.withTeams ? [] : ['primary']); }
+  get modeKey(): string | undefined { return this.unlessFlown(this.config.controls.mode, this.mode === 'melee' ? [] : ['primary']); }
 
   /** The key that starts the result screen's replay: none if a player flies with it, as they may still be pressing it when the fight ends, or if tweaks from before it came gave it another use. */
   get replayKey(): string | undefined {
@@ -515,7 +519,7 @@ export class Game extends MatchFlow {
   /** A duel was fought to the end: report its ships, crew and winner. Online only the host reports, so a duel counts once. */
   duelOver(world: World, crewStart: number[]): void {
     if (this.fightCrowd || (this.online && this.online.me !== 0)) return; // (they are for the balance of duels)
-    const { crew } = TeamMatch.resultOf(world); // crew back aboard from drones counts
+    const { crew } = resultOf(world); // crew back aboard from drones counts
     reportDuel({
       ships: world.ships.map((s) => reportedShip(s.cfg.id)),
       crewStart,
@@ -600,7 +604,7 @@ export class Game extends MatchFlow {
     } // (online too: it is this player's own)
     if ((this.online && !this.online.alone) || !this.controllers.some((c) => 'human' in c)) return;
     if (this.state === 'playing') this.togglePause();
-    else if (this.state === 'between') { this.countdownPaused = true; this.hold = null; this.render(); }
+    else if (this.state === 'between') { this.hold = null; this.render(); }
     else if (this.state !== 'paused') return;
     this.keys.clearPressed(); // an Esc pressed just before must not end the pause
   }
@@ -940,16 +944,30 @@ export class Game extends MatchFlow {
     }
   }
 
-  /** Dim each on-screen ability button there isn't the energy for, name the mode on one that switches between two, and hide the resting stick from over a ship (see touch-ui.tsx). */
+  /**
+   * Keep the resting stick and its words clear of the ships: hidden while one of them is under it, but moved to a free
+   * spot by someone who has never touched it, who needs it just as their own ship starts there.
+   */
+  private placeStickHint(rest: HTMLElement, world: World, own: Ship): void {
+    const moved = this.stickUsed ? null : this.hintSpot;
+    // (Where it belongs: `offset...` leave a move out.)
+    const area = rest.offsetParent!.getBoundingClientRect();
+    const home: Box = { left: area.left + rest.offsetLeft, top: area.top + rest.offsetTop, width: rest.offsetWidth, height: rest.offsetHeight };
+    // (A cloaked ship of another doesn't count, so as not to give it away: at this screen only your own is always seen.)
+    const ships = this.renderer.shipSpots(world, new Set([own.id]));
+    // (The hint itself keeps off the ships' boxes, the ping and the frame rate, which say that others keep clear of them.)
+    const spot = this.stickUsed ? (ships.some((ship) => circleMeetsBox(ship, home)) ? null : home) : clearSpot(home, ships, keptClear(), { width: innerWidth, height: innerHeight }, moved);
+    this.hintSpot = spot;
+    rest.toggleAttribute('data-over-ship', !spot);
+    rest.style.translate = spot ? `${spot.left - home.left}px ${spot.top - home.top}px` : '';
+  }
+
+  /** Dim each on-screen ability button there isn't the energy for, name the mode on one that switches between two, and keep the resting stick clear of the ships (see touch-ui.tsx). */
   updateTouchControls() {
     const world = this.shown, s = world?.ships[this.playersHere()[0]];
     if (!world || !s) return;
     const rest = document.getElementById('touch-rest');
-    if (rest) {
-      const box = rest.getBoundingClientRect();
-      // (Your own cloaked ship counts, anyone else's would be given away.)
-      rest.toggleAttribute('data-over-ship', this.renderer.shipSpots(world, new Set([s.id])).some((spot) => circleMeetsBox(spot, box)));
-    }
+    if (rest) this.placeStickHint(rest, world, s);
     for (const slot of ['primary', 'secondary'] as const) {
       const button = document.getElementById(`touch-${slot}`), mode = modeToTell(s, slot);
       button?.setAttribute('aria-disabled', String(!isPowered(world, s, slot)));
@@ -1053,7 +1071,7 @@ export class Game extends MatchFlow {
   private mayDo(action: HeldAction): boolean {
     switch (action) {
       case 'stopWaiting': return !!this.online?.mayStopWaiting; // the opponent isn't back, or given up on
-      // Also if the next duel started meanwhile (online the other player may start it).
+      // Also if the next fight started meanwhile (online the other player may start it).
       case 'leave': return this.state === 'between' || this.state === 'playing';
       case 'resetTweaks': return this.overlay === 'tweaks';
       default: return (this.current ?? this.picked).mayHold(action);
@@ -1079,8 +1097,8 @@ export class Game extends MatchFlow {
   }
 
   /**
-   * Esc, Enter or a button, once it has been held long enough, does what it is held for. Esc let go sooner was a tap: between
-   * duels that pauses the countdown or lets it go on, and in a match that stands still it opens the box to leave from.
+   * Esc, Enter or a button, once it has been held long enough, does what it is held for. Esc let go sooner was a tap: in
+   * a match that stands still that opens the box to leave from.
    */
   holdOn(dt: number): void {
     const { hold } = this;
@@ -1107,15 +1125,8 @@ export class Game extends MatchFlow {
     }
     if (by === 'Enter' || by === 'key') { this.letGo(hold); return; }
     this.hold = null;
-    if (this.choosing) return; // no countdown to stop
     if (!keys.some((k) => k !== undefined && this.keys.released.has(k))) return; // cut short, not let go
-    if (action === 'stopWaiting') {
-      if (this.state !== 'between') this.pauseOrWait();
-      return;
-    }
-    if (this.state !== 'between') return;
-    if (this.online) this.leaveHint = true;
-    else this.countdownPaused = !this.countdownPaused;
+    if (action === 'stopWaiting' && this.state !== 'between') this.pauseOrWait();
   }
 
   tick(dt: number): void {
@@ -1165,14 +1176,12 @@ export class Game extends MatchFlow {
     if (this.state === 'paused' || this.onlinePaused || this.waitMenu) this.pauseKeys();
     if (this.current && !this.current.keysFirst && this.choosing && !this.parted) this.choosingKeys(this.current, dt);
     if (this.state === 'menu' || this.state === 'over') { if (this.keys.consumeEnter()) this.startMatch(); }
-    else if (this.state === 'between' && this.keys.consumeEnter()) this.nextDuelPressed();
     if (this.keys.consume(this.modeKey) && this.state === 'menu') this.setMode(this.nextMode);
     if (this.canReplay && !this.replay && this.keys.consume(this.replayKey)) this.watchReplay();
     if (this.canWatchHighlights && !this.replay && this.keys.consume(this.highlightsKey)) this.watchHighlights();
     if (this.state === 'playing') this.current?.fightKeys();
     if (this.state === 'menu' && this.mode === 'gauntlet' && this.gauntlet.today) this.gauntlet.daily.keepUp();
     this.holdOn(dt);
-    this.countDown(dt);
     const muteKey = this.config.controls.mute;
     if (muteKey && this.keys.consume(muteKey)) this.sound.muteKey();
     if (this.keys.consume(this.settingsKey)) this.toggleSettings(); // (openSidePage leaves a fight alone)
@@ -1250,8 +1259,8 @@ export class Game extends MatchFlow {
       this.sound.update(world, v && { x: v.x, width: v.h * (this.renderer.aspect ?? 16 / 9) }, this.world?.ships, this.replay?.slow ? SLOW_MOTION : 1);
     }
     this.updateHud();
-    // Redraw the UI when something that changes on its own does: which ship each player has, the countdown to a fight, what is held (Esc, Enter or a button), the countdown between duels, the one for a silent opponent, the online status line. And once a pause's first picture is drawn, whose ships the pause screen leaves clear.
-    const live = [this.world?.ships.map((s) => s.id), this.toldMoment?.at, this.campaign.mayRetreat, this.countdown, this.newRule?.id, this.onlinePaused, (this.state === 'paused' || this.onlinePaused) && this.pace.still, this.hold && this.holdProgress(this.hold.action), this.state === 'between' && [Math.ceil(this.betweenTimer), this.online?.absence && this.online.givesUpIn, this.countdownPaused, this.leaveHint], this.online && netInfoText(this.online), this.netWaiting() && [this.online!.givesUpIn, this.online!.longStalled]].join('|');
+    // Redraw the UI when something that changes on its own does: which ship each player has, the countdown to a fight, what is held (Esc, Enter or a button), the countdown for a silent opponent, the online status line. And once a pause's first picture is drawn, whose ships the pause screen leaves clear.
+    const live = [this.world?.ships.map((s) => s.id), this.toldMoment?.at, this.campaign.mayRetreat, this.countdown, this.newRule?.id, this.onlinePaused, (this.state === 'paused' || this.onlinePaused) && this.pace.still, this.hold && this.holdProgress(this.hold.action), this.state === 'between' && this.online?.absence && this.online.givesUpIn, this.online && netInfoText(this.online), this.netWaiting() && [this.online!.givesUpIn, this.online!.longStalled]].join('|');
     if (live !== this.live) { this.live = live; this.render(); }
   }
 

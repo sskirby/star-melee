@@ -1,6 +1,7 @@
 // The arena's wraparound, rays, distances, closest approaches and angles (src/arena.ts, src/ray.ts,
 // src/motion.ts, src/angles.ts). Rules that hold for any numbers: test/geometry-property.test.ts.
 
+import './chance.ts';
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { Arena } from '../src/arena.ts';

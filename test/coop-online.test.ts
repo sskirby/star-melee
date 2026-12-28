@@ -257,6 +257,65 @@ test('messages about a run that make no sense are ignored, and noted', async () 
   inStep(r);
 });
 
+/** A fight's result reached the guest between two fights, and the second began after it. */
+async function strayResult() {
+  const r = await run();
+  win(r, 9, 9);
+  r.guest.online!.receive({ type: 'duel', k: 1, crew: [3, 3, 0, 0] } as Received);
+  return r;
+}
+
+test('a fight\'s result that comes between two fights is ignored, and noted', async () => {
+  const r = await strayResult();
+  assert.deepEqual([r.guest.state, r.guest.coop.run!.won, [...r.guest.online!.odd]], ['between', 1, ['duel']]);
+});
+
+test('after a stray result the next fight is fought, and its own counts', async () => {
+  const r = await strayResult();
+  chooseBoth(r);
+  r.run(30);
+  inStep(r);
+  win(r, 5, 5);
+  assert.deepEqual(r.all((g) => [g.state, g.coop.run!.won]), r.all(() => ['between', 2]));
+  same(runs(r), 'run');
+});
+
+test('the first fight\'s result, sent again during the second, changes nothing', async () => {
+  const r = await run();
+  win(r, 9, 9);
+  chooseBoth(r);
+  r.guest.online!.receive({ type: 'duel', k: 0, crew: [3, 3, 0, 0] } as Received);
+  r.run(150); // over two fingerprint checks
+  inStep(r);
+});
+
+for (const [what, drifted] of [['can be replayed by both', false], ['can\'t be replayed by a guest whose fight went another way than the host\'s', true]] as const) {
+  test(`the last fight of a run ${what}`, async () => {
+    const r = await run();
+    for (const g of drifted ? [r.host] : [r.host, r.guest]) { finish(g, 0, 0); g.world!.endTimer = 9.5 * g.world!.dt; }
+    r.runUntil(() => r.all((g) => g.state).every((s) => s === 'over'), 'the run is over everywhere');
+    assert.deepEqual(r.all((g) => !!g.recording?.complete), [true, !drifted]);
+  });
+}
+
+test('the next fight of a run starts with the input delay the last one needed', async () => {
+  const r = await run(), lag = 0.05;
+  r.play(16, 60, lag);
+  const settled = r.guest.online!.lock!.delayTicks;
+  for (let fight = 1; fight < 3; fight++) {
+    const was = r.guest.online!.lock;
+    finish(r.host, 9, 9);
+    r.play(2, 60, lag);
+    assert.deepEqual([r.host.state, r.guest.state], ['between', 'between']);
+    for (const [i, g] of [r.host, r.guest].entries()) g.coop.choose(i, 0);
+    r.play(0.5, 60, lag);
+    assert.notEqual(r.guest.online!.lock, was);
+    let longest = 0;
+    r.play(2, 60, lag, () => { longest = Math.max(longest, r.guest.online!.lock!.delayTicks); });
+    assert.ok(longest <= settled + 4, `${settled} ticks, then up to ${longest}`);
+  }
+});
+
 test('a run that a guest is sent back into is checked', async () => {
   const r = await run();
   win(r, 9, 9);
@@ -269,7 +328,7 @@ test('a run that a guest is sent back into is checked', async () => {
     s.guest.online!.receive({ ...m, ...change } as Received);
   };
   const { start } = r.host.online!;
-  for (const bad of [{ taken: undefined }, { taken: [] }, { taken: [[0, 9]] }, { taken: [[0]] }, { duels: [{ crew: [0, 0, 1, 1], energy: [null, null, null, null] }] }, { start: { ...start, at: 'now' } }, { start: { ...start, at: undefined } }]) send(bad);
+  for (const bad of [{ taken: undefined }, { taken: [] }, { taken: [[0, 9]] }, { taken: [[0]] }, { start: { ...start, at: 'now' } }, { start: { ...start, at: undefined } }]) send(bad);
   assert.equal(s.guest.state, 'menu');
   send();
   assert.deepEqual([s.guest.state, s.guest.coop.run!.won], ['playing', 1]);
@@ -324,6 +383,16 @@ test('a guest lost between two fights comes back to the run as it stands, with t
 test('a guest back between two fights picks, and the next fight is in step', async () => {
   const r = await secondFight();
   inStep(r);
+});
+
+test('the fight after a return counts as any other: a pause in it is nobody\'s return', async () => {
+  const { r, back } = await backBetween();
+  assert.deepEqual(r.all((g) => g.online!.resumed), [false, false, false], 'there is nothing to resume between fights');
+  back.coop.choose(1, 0);
+  r.settle();
+  r.host.online!.lock!.request = 'pause';
+  r.runUntil(() => r.all((g) => g.online!.lock!.paused).every(Boolean), 'all paused');
+  assert.deepEqual(r.all((g) => g.online!.resumed), [false, false, false]);
 });
 
 test('a fight of a run stands still while its lost guest is away', async () => {
@@ -1083,6 +1152,61 @@ test('a host whose guest left between two fights is offered to carry on or to en
   const { p } = await leftBetween();
   assert.ok(p.text('gauntlet-between').includes('Ann left the game.Carry on with a computer wingman (Enter)End the run (hold Esc)'), p.text('gauntlet-between'));
 });
+
+/** The guest is lost between two fights, and may still come back. */
+async function lostWhileChoosing() {
+  const seat = await hosting(), { p, r } = seat;
+  win(r, 9, 9);
+  r.hostLink.drop();
+  p.tick(70);
+  return seat;
+}
+const where = ({ game }: BareGame) => [game.state, game.overlay];
+
+test('between two fights with the guest there, nothing offers to stop waiting', async () => {
+  const { p, r } = await hosting();
+  win(r, 9, 9);
+  p.tick(70);
+  assert.deepEqual([...where(p), p.shows('btn-stop-waiting')], ['between', 'gauntlet', false]);
+});
+
+test('between two fights a host whose guest is lost can hold a button to end the run', async () => {
+  const { p } = await lostWhileChoosing();
+  p.assertSays('gauntlet-between', 'Ann lost connection. Waiting for them to come back...');
+  assert.equal(p.text('btn-stop-waiting'), 'End the run (hold Esc)');
+});
+
+test('the button to stop waiting, let go of too early, does nothing', async () => {
+  const { p } = await lostWhileChoosing(), { game } = p;
+  game.holdButton('stopWaiting');
+  p.tick(30);
+  game.releaseButton('stopWaiting');
+  p.tick(90);
+  assert.deepEqual(where(p), ['between', 'gauntlet']);
+});
+
+test('a tap of Esc does nothing to the wait between two fights', async () => {
+  const { p } = await lostWhileChoosing();
+  p.press('Escape');
+  p.tick(5);
+  assert.deepEqual(where(p), ['between', 'gauntlet']);
+});
+
+test('Esc held fills the button that stops the wait', async () => {
+  const { p } = await lostWhileChoosing();
+  p.down('Escape');
+  p.tick(30);
+  assert.match(p.html('id="btn-stop-waiting"'), / (49|50|51)[.\d]*%/);
+});
+
+for (const [how, hold] of [['the button', (p) => p.game.holdButton('stopWaiting')], ['Esc', (p) => p.down('Escape')]] as [string, (p: BareGame) => void][]) {
+  test(`between two fights, holding ${how} stops the wait, and keeps the room`, async () => {
+    const { p } = await lostWhileChoosing();
+    hold(p);
+    p.tick(66);
+    assert.equal(p.game.online!.waiting, true);
+  });
+}
 
 test('a computer wingman taken on between two fights is ready, and nothing more is offered', async () => {
   const { p } = await leftBetween();

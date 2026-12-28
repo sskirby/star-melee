@@ -16,9 +16,10 @@ import { AIPilot } from '../src/ai.ts';
 import { saveWorld, loadWorld, hashWorld } from '../src/netstate.ts';
 import { hashText } from '../src/net.ts';
 import { HAZARD_LEVELS } from '../src/hazard-level.ts';
+import { chance } from '../src/chance.ts';
 import { readJson, randomInputs } from './helpers.ts';
 import { GauntletRun } from '../src/gauntlet.ts';
-import { TeamMatch } from '../src/teams.ts';
+import { resultOf } from '../src/teams.ts';
 import type { Input } from '../src/types.ts';
 
 /** Ticks before the save (most random-input fights are still on), and after it. */
@@ -31,6 +32,11 @@ export interface ReplayResult {
   /** World fingerprint at the end of each replay, by name ("a vs b", or "ai: a vs b"). */
   hashes: Record<string, number>;
 }
+
+// Two computers have to see the same fight, so nothing in one may be drawn by any chance but the world's own. (test/helpers.ts makes the rest the
+// same in each worker, which would hide it here.)
+Math.random = () => { throw new Error('Math.random in a fight: use world.rng'); };
+const chanceBefore = chance.state;
 
 const config = await loadConfig(readJson), { game, ships } = config;
 const { pairs, aiPairs, runs } = workerData as { pairs: [number, number][]; aiPairs: [number, number][]; runs: number[] };
@@ -63,9 +69,10 @@ for (const i of runs) {
     const pilots = [new AIPilot(world, world.ships[0], 'hard'), new AIPilot(world, world.ships[1], seats[1].skill)];
     while (!world.over) { world.step(pilots.map((p) => p.update())); world.events.length = 0; }
     ends.push(hashWorld(world));
-    run.record(TeamMatch.resultOf(world).crew[0]);
+    run.record(resultOf(world).crew[0]);
     if (!run.over) run.take((i + run.won) % run.offers.length);
   }
   out.hashes[`gauntlet: ${ships[i].id}`] = Number.parseInt(hashText(JSON.stringify([ends, run.points, run.crew])), 16);
 }
+if (chance.state !== chanceBefore) out.failures.push('a fight was decided by src/chance.ts: use world.rng');
 parentPort!.postMessage(out);

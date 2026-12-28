@@ -404,3 +404,23 @@ test('in a free for all a player\'s ships say as much as a computer\'s: name, ro
   assert.ok(theirs.endsWith('Iron Swarm Glass cannon14'), theirs);
   assert.ok(mine.endsWith('Iron Swarm Glass cannonKeep14'), mine);
 });
+
+for (const [how, goes] of [['says goodbye', (g: FakeGame) => g.leaveOnline()], ['just drops', (g: FakeGame) => g.online!.link.close()]] as const) {
+  test(`the host's status line drops the ping of a player who ${how}`, async () => {
+    const { p, r, everyone } = await melee(3, 0);
+    p.game.online!.measured(300);
+    p.game.render();
+    p.assertSays('net-info', '300 ms ping');
+    goes(everyone[1] as FakeGame);
+    r.settle();
+    assert.ok(!p.text('net-info').includes('ms ping'), p.text('net-info'));
+  });
+}
+
+test('a screen reader hears who a player against a mission is, and not an empty line', async () => {
+  const p = await openGame();
+  p.game.setMode('melee');
+  p.game.setSides('pve');
+  p.assertSays('announcer', 'Player 1: human.');
+  p.assertNeverSays('announcer', 'Player 1: .');
+});

@@ -106,7 +106,6 @@ export class FakeGame extends MatchFlow {
   /** One frame, as the real loop plays an online match. (The menu's demo stands still: nobody sees it.) */
   tick(dt: number): void {
     if (this.hidden) return; // the browser asks for no frames then
-    this.countDown(dt);
     if (this.state !== 'menu') this.advance(dt);
   }
 }

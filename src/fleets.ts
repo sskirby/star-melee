@@ -58,7 +58,7 @@ export function takeSides(crowd: Seated[], together: boolean): void {
 }
 
 /** What both sides may spend: as much as the players of the larger one would in a melee without teams, if that is allowed. */
-export const usualBudget = (crowd: readonly Seated[], { meleeBudget, maxBudget }: TeamsConfig): number => Math.min(maxBudget, meleeBudget * Math.max(...sideSizes(crowd)));
+export const usualBudget = (crowd: readonly Seated[], { defaultBudget, maxBudget }: TeamsConfig): number => Math.min(maxBudget, defaultBudget * Math.max(...sideSizes(crowd)));
 
 /** ...and one of them with this much extra, within the limits: at least what a player alone has to for each of its players. */
 export const sideBudget = (crowd: readonly Seated[], side: number, extra: number, rules: TeamsConfig): number =>

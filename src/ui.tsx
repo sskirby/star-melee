@@ -19,14 +19,13 @@ import { createPortal, flushSync } from 'react-dom';
 import { LEADER, MODELS } from './arena-results.ts';
 import { isFunctionKey, isTextBox } from './input.ts';
 import { keyLabel } from './key-letters.ts';
-import { CarryOn, isLong, leaveHintNote, offlineOnline, othersName, PartedButtons, partedNote, Shortcut, stopWaiting, waitingForThem, waitReason, whoIsAway, whoIsLost } from './between-ui.tsx';
+import { CarryOn, isLong, offlineOnline, othersName, PartedButtons, partedNote, Shortcut, stopWaiting, waitingForThem, waitReason, whoIsAway, whoIsLost } from './between-ui.tsx';
 import { PracticeBar } from './duel-ui.tsx';
 import { matchScreens, menuScreens } from './mode-screens.ts';
 import type { HighlightKind } from './highlights.ts';
 import { headline } from './mode-ui.ts';
 import { settings } from './settings.ts';
 import { pickerHeight, SHIP_TAP_HINT } from './picker-ui.tsx';
-import { nextShips } from './team-ui.tsx';
 import { pickedNews } from './coop-ui.tsx';
 import { deletingNews, RunLine, sendingNews, unsentNews } from './gauntlet-ui.tsx';
 import { ArkBar, HoldClock } from './campaign-ui.tsx';
@@ -117,6 +116,40 @@ export function renderFatal(container: HTMLElement, { title, message, store, rel
 
 // ---------------------------------------------------------------- the whole UI
 
+type SidePageName = Game['sidePage'];
+
+/** The side page that one is opened over, where there is one. */
+const OVER: Partial<Record<NonNullable<SidePageName>, SidePageName>> = { keys: 'settings', customHazards: 'arena' };
+
+/**
+ * A side page takes the focus, and the button that opened it goes, or lies under it. Whoever uses the keyboard gets the
+ * focus back on that button as they close it. (The mouse and a finger give no button the focus, see mountUi, and leave it
+ * alone: Enter is for Fight! then.)
+ */
+function useReturnFocus(g: Game): void {
+  const page = g.sidePage, was = useRef(page), openers = useRef(new Map<SidePageName, { id: string; over: Game['overlay'] }>());
+  const had = page !== was.current ? document.activeElement?.id : undefined; // (before this is drawn)
+  useLayoutEffect(() => {
+    const before = was.current;
+    if (before === page) return;
+    was.current = page;
+    let closed = before; // the one that was opened over what is up now, if this is the way back
+    while (closed && (OVER[closed] ?? null) !== page) closed = OVER[closed] ?? null;
+    if (closed) {
+      const from = openers.current.get(closed);
+      openers.current.delete(closed);
+      // (A page that goes because the screen under it did, as a guest joins, was not closed by whoever reads it.)
+      if (from && from.over === g.overlay && !g.fighting && !document.documentElement.dataset.pointer) document.getElementById(from.id)?.focus();
+    } else if (page) {
+      // From one page straight to another, by a key: its button is gone with the page, so the first one's is still the way back.
+      const switched = !!before && OVER[page] !== before && !(had && document.getElementById(had));
+      const from = switched ? openers.current.get(OVER[before] ?? before) : had ? { id: had, over: g.overlay } : undefined;
+      if (from) openers.current.set(page, from);
+      else openers.current.delete(page);
+    }
+  });
+}
+
 /** Everything on the screen but the 3D view and the config editor, of which only "Reset all tweaks" is here. (Exported for the unit tests, which read its words: test/bare-game.ts.) */
 export function App({ g }: GameProps) {
   const ov = g.overlay;
@@ -126,6 +159,7 @@ export function App({ g }: GameProps) {
   useLayoutEffect(() => { const el = document.activeElement; if (fighting && (el instanceof HTMLButtonElement || el instanceof HTMLInputElement)) el.blur(); }, [fighting]);
   const touchP = g.touchUi ? g.touchPlayer() : null, flying = touchP !== null && !g.onlinePaused;
   const paused = ov === 'pause' || g.onlinePaused, gear = g.maySidePage;
+  useReturnFocus(g);
   return (
     <>
       <Announcer g={g} />
@@ -242,7 +276,7 @@ function Screen({ g, paused }: GameProps & { paused: boolean }) {
     case 'replay': return <ReplayBar g={g} />;
     case 'highlights': return <Highlights g={g} />;
     case 'stopped': return <Stopped g={g} />;
-    case 'between': case 'gauntlet': case 'campaign': return Between ? <Between g={g} /> : null;
+    case 'gauntlet': case 'campaign': return Between ? <Between g={g} /> : null;
     case 'online': return <Online g={g} />;
     case 'tweaks': return g.editor ? null : <LoadingEditor g={g} />;
     default: return null;
@@ -266,9 +300,8 @@ function Announcer({ g }: GameProps) {
     unsent: unsentNews(g),
     deleting: g.overlay === 'menu' && g.mode === 'gauntlet' && !g.coop.isPicked ? deletingNews(g) : '',
     picked: g.overlay === 'gauntlet' ? pickedNews(g) : '',
-    next: g.overlay === 'between' && !g.parted ? `Next: ${nextShips(g).join(' vs ')}.` : '',
     note: noteNews(g),
-    hint: g.overlay === 'between' || g.overlay === 'gauntlet' ? leaveHintNote(g) : g.overlay === 'online' ? watchersNote(g) : '',
+    hint: g.overlay === 'online' ? watchersNote(g) : '',
   };
   if (g.overlay === 'menu') Object.assign(lines, menuScreens(g).menuNews(g));
   // (Not atomic: only the line that changed is read, not all of them.)
@@ -288,7 +321,7 @@ function waitNews(g: Game): { wait: string; end: string; box: string } {
 }
 
 /** Two fights of a match have a screen between them, and it is up. */
-const isBetween = (g: Game): boolean => g.overlay === 'between' || g.overlay === 'gauntlet' || g.overlay === 'campaign';
+const isBetween = (g: Game): boolean => g.overlay === 'gauntlet' || g.overlay === 'campaign';
 
 /** What the screen that is up says first. */
 function screenNews(g: Game): string {
@@ -408,7 +441,7 @@ function Menu({ g }: GameProps) {
               : g.online?.me === 0 && !melee && g.online.watcherCount > 0
               ? <Hint className="to-melee">Someone is watching. In a Melee, up to four can play at once.</Hint>
               : g.online
-              ? <Hint>{!g.touchUi ? 'Online: pick with either set of keys' : g.withTeams ? 'Online: keep the ships you like' : 'Online: tap your ship'}, then press ready. {melee ? 'The match starts when everyone is.' : 'The match starts when you both are.'}</Hint>
+              ? <Hint>{!g.touchUi ? 'Online: pick with either set of keys' : melee ? 'Online: keep the ships you like' : 'Online: tap your ship'}, then press ready. {melee ? 'The match starts when everyone is.' : 'The match starts when you both are.'}</Hint>
               : g.touchUi
               ? <Hint className={cx('hint main phone:[display:none]' /* (the link has its place) */, !tapHint && 'invisible' /* it holds the room */)}>{tapHint?.(g) ?? SHIP_TAP_HINT}</Hint>
               : null}
@@ -471,7 +504,7 @@ const HomeScreenHint = ({ g }: GameProps) => (g.homeHint
     </p>)
   : null);
 
-const MODE_NAMES: Readonly<Record<Mode, ReactNode>> = { duel: 'Duel', team: <>Team<span className="phone:max-[830px]:[display:none]"> battle</span></>, melee: 'Melee', gauntlet: 'Gauntlet', campaign: 'Campaign' };
+const MODE_NAMES: Readonly<Record<Mode, ReactNode>> = { duel: 'Duel', melee: 'Melee', gauntlet: 'Gauntlet', campaign: 'Campaign' };
 
 function tweaksNote(g: Game): string {
   const { tweaked, tweaksOff, saved } = g.tweaks;
@@ -781,7 +814,7 @@ export function netInfoText(o: OnlineSession): string {
 
 /**
  * The online status line. While you fly by touch it is only the ping: a stray thumb on Leave would end the match for
- * both players, and the pause screen has that button. So has the screen between duels, which comes up under the thumbs.
+ * both players, and the pause screen has that button. So has the screen between two fights, which comes up under the thumbs.
  */
 function NetInfo({ g, flying }: GameProps & { flying: boolean }) {
   if (!g.online) return null;
@@ -790,7 +823,7 @@ function NetInfo({ g, flying }: GameProps & { flying: boolean }) {
   return (
     // One line if it fits between the screen's edge and the buttons in the corner, so that they and Leave never overlap.
     <Float id="net-info" at="bottom" className="flex w-max max-w-[calc(100vw-22rem)] max-[620px]:max-w-[calc(100vw-15rem)] items-center gap-2 border-line bg-space/65 py-1 pr-1.5 pl-2.5 text-xs">
-      <span className="select-text">{netInfoText(g.online)}</span> {!(g.touchUi && (g.overlay === 'between' || g.overlay === 'gauntlet') && !g.spectating) && <Button id="btn-leave" className="px-2 py-0.5 text-xs" onClick={() => g.leaveOnline()}>Leave</Button>}
+      <span className="select-text">{netInfoText(g.online)}</span> {!(g.touchUi && g.overlay === 'gauntlet' && !g.spectating) && <Button id="btn-leave" className="px-2 py-0.5 text-xs" onClick={() => g.leaveOnline()}>Leave</Button>}
     </Float>);
 }
 
@@ -1077,7 +1110,7 @@ function ShipCards({ g }: GameProps) {
       document.documentElement.removeEventListener('mouseleave', leave);
     };
   }, []);
-  // A redraw can take the row away (the next duel of a team battle starts) or give it another ship (a new team): its card goes too.
+  // A redraw can take the row away (a match starts) or give it another ship (a new team): its card goes too.
   useLayoutEffect(() => { if (hover && (!hover.el.isConnected || hover.el.dataset.tipShip !== hover.id)) hide(); });
   const roomy = useRoomForCards(), { cards } = menuScreens(g);
   const picking = roomy && !g.touchUi && g.overlay === 'menu' && !g.sidePage && !!cards;

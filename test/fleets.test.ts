@@ -6,7 +6,7 @@ import { teamFits } from '../src/teams.ts';
 import { ships } from './arena.ts';
 import { shipped } from './room.ts';
 
-const rules = shipped.teams, usual = rules.meleeBudget;
+const rules = shipped.teams, usual = rules.defaultBudget;
 const person = (side?: number) => ({ human: true, side }), computer = (side?: number) => ({ human: false, side });
 const sided = (together: boolean, ...crowd: { human: boolean; side?: number }[]) => { takeSides(crowd, together); return crowd.map((p) => p.side); };
 

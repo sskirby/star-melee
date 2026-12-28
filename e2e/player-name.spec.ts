@@ -11,11 +11,11 @@ const goOnline = (page: Page, name: string) => page.evaluate((name) => {
   window.kirbyMelee.connectOnline({ send: (m: { type: string; name?: string }) => { if (m.type === 'name') told.push(m.name!); }, close() {} } as unknown as NetLink, 0, 'TEST');
   window.kirbyMelee.online!.receive({ type: 'name', who: 1, name } as Received);
 }, name);
-/** The match begins, between two of the ship with the longest name, or teams of them. */
-const fight = (teams: boolean) => {
+/** The match begins, between two of the ship with the longest name. */
+const fight = () => {
   const g = window.kirbyMelee, { config } = g;
   const long = [...config.ships].sort((a, b) => b.name.length - a.name.length)[0].id;
-  g.online!.beginMatch({ seed: 1, mode: teams ? 'team' : 'duel', ships: [long, long], teams: teams ? [[long, long], [long, long]] : null, arena: { hazards: 'normal', rule: null }, delayTicks: 3, tune: config.net, hashEvery: 60, countdown: 0 } as StartInfo);
+  g.online!.beginMatch({ seed: 1, mode: 'duel', ships: [long, long], teams: null, arena: { hazards: 'normal', rule: null }, delayTicks: 3, tune: config.net, hashEvery: 60, countdown: 0 } as StartInfo);
 };
 const told = (page: Page) => page.evaluate(() => (window as unknown as { told: string[] }).told);
 
@@ -86,7 +86,7 @@ test('a player still typing as the opponent joins goes on in the picker, and one
   await page.keyboard.type('atm');
   await expect(page.locator('#picker-name')).toHaveValue('Be atm');
   expect(await page.evaluate(() => window.kirbyMelee.mode)).toBe('duel');
-  await page.evaluate(fight, false);
+  await page.evaluate(fight);
   await expect.poll(() => told(page)).toEqual(['Be', 'Be atm']);
   // Back in the picker nobody is typing.
   await page.evaluate(() => window.kirbyMelee.showMenu());
@@ -102,7 +102,7 @@ test('a player who typed a name and left the box as it was picks a ship with the
   await page.evaluate(() => { const { lobby } = window.kirbyMelee; lobby.showCode('ABCDE'); lobby.setStatus(''); });
   await expect(page.locator('#btn-copy-link')).toBeVisible();
   await expect(page.locator('#lobby-name'), 'the code coming up takes no focus from it').toBeFocused();
-  await page.waitForTimeout(1600); // no longer typing
+  await page.waitForTimeout(1600); // lint-ok sleep: by the real clock, long enough after the last key not to be typing any more
   await goOnline(page, 'Bob');
   await expect(page.locator('#picker-name')).toHaveValue('Sean');
   const before = await page.evaluate(() => window.kirbyMelee.picks[0].ship);

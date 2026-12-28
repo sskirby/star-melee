@@ -22,6 +22,7 @@ mise run pilots one.js --logs                 # and what the pilot logged in its
 | The arena's page: who took part, the ratings, and playing the fights | `pilots/arena/`, `arena.html`, `src/arena-page.tsx` |
 | The fights that the page shows, and flying them anew | `public/arena-fights.json`, `tools/arena-fights.ts` |
 | AI models that write pilots | [`pilots/authors/`](authors/README.md) |
+| AI models that build pilots with tools, and their grades | [`pilots/workshop/`](workshop/README.md) |
 
 ## The arena's page
 
@@ -51,7 +52,7 @@ notices that the fights are by a pilot's older code.
 - Everybody fights everybody. Both ships of a fight are of the same kind, and each arena is flown twice, with the pilots in
   each other's places.
 - With `--mixed` the two ships are of different kinds. The second time the pilots have each other's ship too, so a strong ship
-  helps both as much. The pilots so far were told that both ships are always of the same kind, as `PILOTS.md` says, and some never look
+  helps both as much. The pilots in `pilots/arena/` were told that both ships are always of the same kind, and some never look
   at what the enemy flies.
 - The ships that count (`RATED_SHIPS`) are not the ones that pilots are tried out with (`PRACTICE_SHIPS`).
 - The game's own computer pilots take part. The one at Normal is always rated 1000. 100 points more means winning 64% of

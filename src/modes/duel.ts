@@ -2,9 +2,9 @@
 
 import { boundKeys } from '../key-names.ts';
 import { RANDOM_SHIP, stepPick } from '../picks.ts';
+import { playerIds } from '../seats.ts';
 import type { World } from '../sim.ts';
 import { shipAfter, swapShip } from '../sim/gates.ts';
-import { forSeats } from '../tally.ts';
 import { shipUnder } from '../arena-choice.ts';
 import { reportedShip } from '../telemetry.ts';
 import type { ShipConfig } from '../types.ts';
@@ -12,16 +12,17 @@ import { GameMode, type ModeId } from './mode.ts';
 
 export class DuelMode extends GameMode {
   readonly id: ModeId = 'duel';
-  override readonly keepsScore: boolean = true;
 
   start(seed?: number): void {
-    const { game } = this, [one, two] = game.picks;
+    const { game } = this;
     game.enter(this);
-    game.tally = forSeats(game.tally, [one.human, two.human]);
+    game.beginScore();
     game.trackMatch();
     game.newWorld(game.resolveShips().map((id, i) => game.seatFor(i, { ship: game.ship(id) })), seed);
     game.beginPlaying();
   }
+
+  override contenders(): string[] | null { return playerIds(this.game.picks); }
 
   /** Online the host draws for Random, so nobody else knows what it will be. */
   shipsToStart(): ShipConfig[] {
@@ -35,7 +36,6 @@ export class DuelMode extends GameMode {
 /** Player 1 against a target. It never ends: whoever is lost comes back. */
 export class PracticeMode extends DuelMode {
   override readonly id = 'practice';
-  override readonly keepsScore = false;
 
   override start(seed?: number): void {
     const { game } = this;

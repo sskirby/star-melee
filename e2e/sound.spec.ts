@@ -1,6 +1,6 @@
 // Sounds are synthesized from config/sound.json (src/audio.ts). These render every
 // recipe offline and play them live, so a broken recipe or synth change fails here.
-import { test, expect, openGame, waitForGame } from './fixtures.ts';
+import { test, expect, openGame, tickUntil, waitForGame } from './fixtures.ts';
 import type { Page } from '@playwright/test';
 
 test('every recipe renders: audible, finite and without clipping', async ({ page }) => {
@@ -217,7 +217,7 @@ test.describe('a pause', () => {
     await page.keyboard.press('Shift');
     await page.mouse.click(5, 5);
     await expect(page.locator('#sound-toggle')).not.toContainText('Press any key');
-    await page.waitForTimeout(1200); // past where the warning would have ended
+    await page.waitForTimeout(1200); // lint-ok sleep: past where the warning would have ended
     await page.evaluate(() => window.kirbyMelee.tick(1 / 60));
     expect(await time(page)).toBe(stopped);
     expect(await sounds()).toEqual({ cut: 0, engines: 1 });
@@ -226,14 +226,14 @@ test.describe('a pause', () => {
     await expect(page.locator('#sound-toggle')).not.toContainText('Press any key');
     expect(await sounds()).toEqual({ cut: 0, engines: 1 });
     // The warning plays out, and only then is it let go.
-    await expect.poll(async () => { await page.evaluate(() => window.kirbyMelee.tick(1 / 60)); return (await sounds()).cut; }).toBeGreaterThan(0);
+    await tickUntil(page, async () => (await sounds()).cut > 0, { step: 1 });
     expect(await time(page)).toBeGreaterThan(stopped + 0.4);
   });
 
   test('left for the menu, takes the sounds of the fight with it, and their echo', async ({ page }) => {
     await fight(page);
     await page.evaluate(() => { window.kirbyMelee.sound.play('shipExplosion', 0); });
-    await page.waitForTimeout(400);
+    await page.waitForTimeout(400); // lint-ok sleep: sound plays by the real clock, and there has to be some for its echo
     await pause(page);
     await audio(page, 'suspended');
     /** The loudest that comes out over the next 0.3 s, as a share of full volume. */
@@ -597,13 +597,23 @@ test('each way a fight can end has its own sound', async ({ page }) => {
     await duel([...humans]);
     expect(await end(...losers), `${humans} ${losers}`).toEqual([sound]);
   }
-  // A team battle: the duels within it, then the whole of it, won by the computer.
-  await page.evaluate(() => window.kirbyMelee.startMatch({ teams: [['red_marlin', 'red_marlin'], ['bastion_carrier']], humans: [true, false], seed: 1 }));
-  expect(await end(0)).toEqual(['duelOver']);
-  await page.evaluate(() => window.kirbyMelee.nextDuelPressed());
+  // A run: a fight won within it, then the one that ends it.
+  await page.evaluate(() => { const k = window.kirbyMelee; k.showMenu(); k.setMode('gauntlet'); k.startMatch({ seed: 1 }); });
+  expect(await end(1)).toEqual(['duelOver']);
+  await page.evaluate(() => { const k = window.kirbyMelee; k.gauntlet.choose(0); for (const s of k.world!.ships) s.invuln = 0; });
   expect(await end(0)).toEqual(['defeat']);
-  // The last duel is a draw, but the computer has a ship left: it is the battle that counts.
-  await page.evaluate(() => window.kirbyMelee.startMatch({ teams: [['red_marlin'], ['bastion_carrier', 'bastion_carrier']], humans: [true, false], seed: 1 }));
+  // Both teams' ships are lost at once, but one has another: it is the melee that counts.
+  await page.evaluate(() => {
+    const k = window.kirbyMelee;
+    k.showMenu();
+    k.setMode('melee');
+    k.setSides('teams');
+    while (k.crowd.length > 2) k.removeSeat(2);
+    k.startMatch({ seed: 1 });
+    const w = k.world!;
+    (w.fleets as unknown as unknown[][])[0].length = 1;
+    for (const s of w.ships) s.invuln = s.shield = 0;
+  });
   expect(await end(0, 1)).toEqual(['defeat']);
 });
 
@@ -638,8 +648,7 @@ test.describe('on a phone', () => {
     await page.evaluate(() => window.kirbyMelee.setRendering(false));
     await expect(page.locator('#sound-toggle')).toContainText('Tap for sound');
     await page.locator('h1').first().tap();
-    await page.waitForTimeout(300); // (whatever the finger going down did is over)
-    expect(await page.evaluate(() => window.kirbyMelee.sound.ctx!.state)).toBe('running');
+    await page.waitForFunction(() => window.kirbyMelee.sound.ctx!.state === 'running');
     await expect(page.locator('#sound-toggle')).not.toContainText('Tap for sound');
   });
 
@@ -729,7 +738,7 @@ test.describe('on a phone', () => {
     await page.waitForFunction(() => window.kirbyMelee.sound.ready);
     await touch('touchStart', [finger, thumb]);
     await touch('touchEnd', [thumb]);
-    await page.waitForTimeout(500); // longer than the click is waited for
+    await page.waitForTimeout(500); // lint-ok sleep: longer than the click is waited for
     expect(await button.boundingBox()).toEqual(before);
     await touch('touchEnd', [finger]);
     await expect(button).not.toContainText('Tap for sound');

@@ -10,11 +10,11 @@ import { packInput } from '../src/net.ts';
 import { LONGEST_FIGHT, packKeys } from '../src/saved-fight.ts';
 import { GuestPilot, type Faults } from '../src/guest-pilot.ts';
 import type { Ship } from '../src/entities.ts';
-import type { CentralBodyKind, GameConfig, Input, ShipConfig } from '../src/types.ts';
+import type { CentralBodyKind, GameConfig, Input, ShipConfig, Slot } from '../src/types.ts';
 import type { Skill } from '../src/skill.ts';
 
 /** Somebody who flies: a guest pilot's code, or the game's own computer pilot. */
-export interface Entrant { name: string; code?: string; skill?: Skill }
+export interface Entrant { name: string; code?: string; skill?: Skill; /** Never presses the key of this ability, whatever its pilot says: to see what the ability is worth to it. */ without?: Slot }
 
 /** The computer pilots, which take part so that a rating means something. */
 export const COMPUTERS: readonly Entrant[] = (['easy', 'normal', 'hard'] as const).map((skill) => ({ name: `computer: ${skill}`, skill }));
@@ -102,7 +102,7 @@ async function duel(game: GameConfig, ships: readonly ShipConfig[], seats: reado
   const pressed: [number[], number[]] = [[], []];
   // The world is over a moment after a ship dies, so a kill at the last moment gets to finish.
   for (let i = 0; !world.over && (i < steps || world.ships.some((s) => !s.alive)); i++) {
-    const inputs = pilots.map((p) => p.update());
+    const inputs = pilots.map((p, n) => (seats[n].without ? { ...p.update(), [seats[n].without]: false } : p.update()));
     if (record) for (const seat of [0, 1]) pressed[seat].push(packInput(inputs[seat]));
     world.step(inputs);
     world.events.length = 0;

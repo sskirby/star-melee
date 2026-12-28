@@ -265,6 +265,16 @@ test('only an enemy\'s ram hurts a platform', () => {
   }
 });
 
+test('a ramming buff is spent on the platform it hits', () => {
+  const { w, p } = guarded({ a: byId('basilica_dreadnought'), spec: { damage: 0 } }), [s] = w.ships;
+  run(w, 0.1, [{ secondary: true }]);
+  assert.ok(s.buff);
+  Object.assign(s, { x: p.x + 100, y: p.y, vx: -300, vy: 0 });
+  run(w, 0.5);
+  assert.ok(p.hp < p.maxHp);
+  assert.equal(s.buff, null);
+});
+
 /** A ship of this seat flown hard into a platform that does no damage of its own. */
 function bumpedHard(seat: number) {
   const { w, p } = guarded({ a: byId('basilica_dreadnought'), b: byId('basilica_dreadnought'), spec: { damage: 0 } }), s = w.ships[seat];

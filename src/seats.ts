@@ -18,10 +18,8 @@ export interface Seat {
   name?: string;
   /** Which side it fights for (default: one of its own, whose number is its place in the list). Either every seat says so or none. */
   side?: number;
-  /** The crew it starts with (null or missing = full), used by team battles to carry damage over... */
+  /** The crew it starts with (null or missing = full), as a ship that carries damage over from the last fight has. */
   crew?: number | null;
-  /** ...and the energy. */
-  energy?: number | null;
   /** The ships that its player has after the first, which come through a gate one by one as they lose them (default: none). */
   reserves?: readonly FittedShip[];
   /** When the ship comes in, through a gate, in seconds from the start (default: it is there at once). For teams that share their ships. */
@@ -46,6 +44,9 @@ export const seatOf = (s: Seated): Seat => (isSeat(s) ? s : { ship: s });
 export function teamSeats(fleets: readonly (readonly FittedShip[])[], sides: readonly number[]): (Seat & { side: number })[] {
   return starters(fleets, sides).map((ship, i) => ({ ship, side: sides[i] }));
 }
+
+/** Who has each seat at this keyboard, to tell whether the same ones play again: people by their number, and one computer is like another. */
+export const playerIds = (crowd: readonly { human: boolean }[]): string[] => crowd.map((p, i) => (p.human ? `player ${i + 1}` : 'computer'));
 
 /** What to call each player of a melee: '' for a person who has not said. */
 export const seatNames = (crowd: readonly { name?: string; human: boolean }[]): string[] => crowd.map((p, i) => (p.human ? p.name ?? '' : `Computer ${i + 1}`));

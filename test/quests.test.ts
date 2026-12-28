@@ -2,6 +2,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { Campaign, campaignRules, parseCampaign, type Outcome } from '../src/campaign.ts';
+import { wayOf } from '../src/dominion.ts';
 import { hexDistance, hexesOf, sameHex } from '../src/hex.ts';
 import { loadConfig } from '../src/config.ts';
 import { arrive, both, canHear, choose, couldBe, giveFor, hasSpot, lend, lookAt, nothing, oddityOf, questsHere, stepOf, takeReading, walkAway, type Call, type QuestState, sendChasers, takeOn } from '../src/quests.ts';
@@ -552,7 +553,7 @@ test('the egg comes up only with a black hole near enough, and a Kraken that isn
 test('a Kraken never comes up in a storm, which it could not get out of', () => {
   // (All around the ark, but for one hex.)
   const around = hexesOf(shipped.map).filter((h) => hexDistance(h, { row: 4, col: 2 }) === 3).slice(1), { c, krakens } = withEgg([...HOLES, { kind: 'storm', hexes: around }]), [k] = krakens();
-  assert.deepEqual([c.keepsOut(around[0]), c.keepsOut(k), c.wayOf(k).length > 0], [true, false, true]);
+  assert.deepEqual([c.keepsOut(around[0]), c.keepsOut(k), wayOf(c, k).length > 0], [true, false, true]);
 });
 
 test('Krakens are seen as they move, have a name each, and tell the Dominion nothing', () => {

@@ -1,3 +1,4 @@
+import './chance.ts';
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { MatchStats, NetStats, onlineNumbers, telemetryOn, whoReports } from '../src/telemetry.ts';
@@ -31,7 +32,7 @@ test('match stats count drawn frames and stutter, not hidden-tab gaps', () => {
 
 test('online match stats: play lost waiting on the other player, hitches, ping, delay and resyncs over every duel', () => {
   const net = new NetStats();
-  const s = new MatchStats({ mode: 'team', players: 'online' }, net);
+  const s = new MatchStats({ mode: 'gauntlet', players: 'online' }, net);
   const duel1 = { me: 0, flownTicks: 1000, resyncs: 0, lateTicks: 10 }, duel2 = { me: 0, flownTicks: 3000, resyncs: 0, lateTicks: 50 }; // the host's
   // Frames of 20 ms that play `played` ms of the match; short of 20 means it waited.
   let delay = 50;

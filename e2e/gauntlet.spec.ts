@@ -4,7 +4,7 @@ import type { Locator, Page } from '@playwright/test';
 import { hashOf, MARK_LENGTH, SEASON } from '../src/sent-run.ts';
 import { loadConfig } from '../src/config.ts';
 import { upgradeById, type Offer } from '../src/gauntlet.ts';
-import { readJson } from '../test/helpers.ts';
+import { readJson } from '../test/read-json.ts';
 
 test.use({ viewport: { width: 1400, height: 900 } });
 test.beforeEach(({ page }) => noPixels(page));
@@ -457,7 +457,7 @@ test('runs are deleted by holding a button', async ({ page }) => {
   await button.blur();
   await tick(page, 70);
   await page.keyboard.up(' ');
-  await page.waitForTimeout(100);
+  await page.waitForTimeout(100); // lint-ok sleep: time for a request that should not come
   expect(deleted).toBe(0);
 
   // Held on after that has failed, it is not a second press.

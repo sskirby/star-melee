@@ -17,7 +17,7 @@ const FIXED_FILES: [path: string, label: string][] = [
   ['config/game.json', 'Game rules'],
   ['config/sound.json', 'Sound'],
   ['config/net.json', 'Online play'],
-  ['config/teams.json', 'Team battles'],
+  ['config/teams.json', 'Melee teams'],
   ['config/gauntlet.json', 'Gauntlet'],
   ['config/campaign.json', 'Campaign'],
   ['config/missions.json', 'Missions and goals'],

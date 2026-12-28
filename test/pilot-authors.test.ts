@@ -1,4 +1,5 @@
 // AI models as authors of pilots (pilots/authors/): the rounds, the cap on what a run costs, and what the authors are told.
+import './chance.ts';
 import { after, test } from 'node:test';
 import assert from 'node:assert/strict';
 import { spawnSync } from 'node:child_process';
@@ -15,6 +16,7 @@ import { brief, report } from '../pilots/authors/brief.ts';
 import { CONTESTANTS, costOf, mostItCosts, mostParts, ROUNDS } from '../pilots/authors/contestants.ts';
 import { alone, codeIn, isDone, loadEntries, saveEntry, spentOn } from '../pilots/authors/entries.ts';
 import { ask as askModel, Failed, type Answer, type Ask } from '../pilots/authors/models.ts';
+import { forClaude } from '../pilots/workshop/tools.ts';
 import { PRACTICE_SHIPS, RATED_SHIPS, type Result } from '../pilots/bouts.ts';
 
 /** Makes a thing when it is first asked for, and then gives the same one: for tests that look at one slow run. */
@@ -83,7 +85,7 @@ test('practice fights can be given less time', async () => {
 
 test('an author is told how long its program is, and how long it may be', async () => {
   const told = (await season()).told(1);
-  assert.ok(told.includes('Your program has 60 characters. It can\'t be loaded with more than 100000.'), told);
+  assert.ok(told.includes('Your program has 60 characters. It can\'t be loaded with more than 1000000.'), told);
 });
 
 test('an author is told how often its code went wrong, and what was wrong first', async () => {
@@ -131,7 +133,7 @@ function together(n: number, answer: Answer): { ask: Ask; most: () => number } {
   const ask: Ask = async () => {
     most = Math.max(most, ++out);
     if (out >= n) setTimeout(open, 20);
-    await Promise.race([all, new Promise((go) => setTimeout(go, 3000).unref())]);
+    await Promise.race([all, new Promise((go) => setTimeout(go, 3000).unref())]); // lint-ok sleep: only as long as this if they never are
     out--;
     return answer;
   };
@@ -182,7 +184,7 @@ test('what goes wrong with one question doesn\'t lose the answers to the others'
   await saveEntry(folder, { ...old, name: 'an old one', contestant: 'gone' });
   const { answered, problems } = await askAll(folder, 100, async (c) => {
     if (c === opus) throw new TypeError('terminated');
-    await new Promise((go) => setTimeout(go, 20));
+    await new Promise((go) => setTimeout(go, 20)); // lint-ok sleep: an answer that comes after the other has failed
     return says(program('function think() {}'));
   });
   assert.deepEqual([answered, problems.sort()], [1, ['an old one: no such model any more: gone', `${opus.id}-1: terminated`]]);
@@ -432,6 +434,18 @@ test('Claude is asked to think as hard as it sees fit, and to keep what it read 
   await askModel(opus, hello);
   const { model, output_config, fallbacks, max_tokens, thinking, cache_control } = asked[0].body;
   assert.deepEqual([model, output_config, fallbacks, max_tokens, thinking, cache_control], [opus.model, { effort: 'high' }, undefined, 128_000, { type: 'adaptive' }, { type: 'ephemeral', ttl: '1h' }]);
+}));
+
+test('Claude can be given tools, and an answer that only uses one goes back', () => serve([{ named: true, events: [
+  ...claudeSays('tool_use', '').events.slice(0, -2),
+  { type: 'content_block_start', index: 2, content_block: { type: 'tool_use', id: 't1', name: 'fly', input: {} } },
+  { type: 'content_block_delta', index: 2, delta: { type: 'input_json_delta', partial_json: '{"fights":4}' } }, { type: 'content_block_stop', index: 2 },
+  ...claudeSays('tool_use', '').events.slice(-2),
+] }], async (asked) => {
+  const tools = forClaude(), { calls, length, message } = await askModel(opus, hello, [], { tools, effort: 'medium', most: 5000 });
+  assert.deepEqual([asked[0].body.tools, asked[0].body.output_config, asked[0].body.max_tokens], [tools, { effort: 'medium' }, 5000]);
+  assert.deepEqual([calls, length], [[{ id: 't1', tool: 'fly', input: { fights: 4 } }], 11_500]);
+  assert.deepEqual((message as { content: { type: string }[] }).content.map((b) => b.type), ['thinking', 'tool_use']);
 }));
 
 test('an answer that Claude refused does not go back', () => serve([claudeSays('refusal', '')], async () => {

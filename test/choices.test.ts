@@ -1,10 +1,11 @@
 // The remembered menu choices (src/choices.ts): whatever a browser hands back, only what makes sense is used.
+import './chance.ts';
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { loadBestRuns, parseLocalChoices, rememberSeat, saveBestRun, saveRoomToReopen, seatToken, takeRoomToReopen } from '../src/choices.ts';
 
 test('local choices read back as they were saved', () => {
-  const saved = { mode: 'team' as const, players: [{ ship: 'a', human: true, skill: 'normal' as const, budget: 60, sort: 'name' as const }, { ship: 'random', human: false, skill: 'easy' as const, budget: 100 }] };
+  const saved = { mode: 'melee' as const, players: [{ ship: 'a', human: true, skill: 'normal' as const, sort: 'name' as const }, { ship: 'random', human: false, skill: 'easy' as const }], crowd: [{ human: true, skill: 'normal' as const, budget: 60, side: 1 }] };
   assert.deepEqual(parseLocalChoices(JSON.stringify(saved)), saved);
 });
 
@@ -15,8 +16,15 @@ test('saved choices that make no sense are left out, and the rest kept', () => {
 });
 
 test('budgets saved with a fraction, before they had to be whole numbers, are rounded', () => {
-  assert.deepEqual(parseLocalChoices('{"extras":[10.4,-0.6],"players":[{"budget":99.5}],"crowd":[{"budget":60.4}]}'),
-    { extras: [10, -1], players: [{ budget: 100 }], crowd: [{ budget: 60 }] });
+  assert.deepEqual(parseLocalChoices('{"extras":[10.4,-0.6],"crowd":[{"budget":60.4}]}'), { extras: [10, -1], players: [], crowd: [{ budget: 60 }] });
+});
+
+test('a menu saved on a mode that is gone opens on the one a first visit does, with its players', () => {
+  assert.deepEqual(parseLocalChoices('{"mode":"team","players":[{"ship":"a","human":true},{"ship":"b","human":false}]}'), { players: [{ ship: 'a', human: true }, { ship: 'b', human: false }] });
+});
+
+test('a budget saved for a player of a duel, as older releases did, is not kept', () => {
+  assert.deepEqual(parseLocalChoices('{"mode":"duel","players":[{"ship":"a","budget":100}]}'), { mode: 'duel', players: [{ ship: 'a' }] });
 });
 
 test('a tab asks for its own seat again, whichever room another tab plays in, and a new tab for the browser\'s last', () => {

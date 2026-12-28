@@ -12,7 +12,6 @@ export abstract class RunMode extends GameMode {
   abstract readonly run: { readonly over: boolean; readonly cleared: boolean } | null;
   /** When it began: which run it is in the list of best runs. */
   protected startedAt = 0;
-  override readonly playersChoose = true;
 
   /** The list of best runs that the run on screen may be in, best first. */
   abstract get itsBestRuns(): readonly RunRecord[];

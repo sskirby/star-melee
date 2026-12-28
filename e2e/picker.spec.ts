@@ -27,7 +27,7 @@ test('each picked ship\'s card stands beside its own column, follows the keys, a
   await expect(card(page, 1).locator('h3')).toContainText('Hive Kraken');
   // The list scrolls under a mouse at rest: the card goes on following the keys.
   for (let n = 0; n < 4; n++) await press(page, 'KeyS');
-  await page.evaluate(() => new Promise((done) => setTimeout(done, 200))); // (time for the browser to say what the mouse is on now)
+  await page.evaluate(() => new Promise((done) => setTimeout(done, 200))); // lint-ok sleep: time for the browser to say what the mouse is on now, which should change nothing
   await expect(card(page, 0).locator('h3')).toContainText((await ship(page, 0)).name);
   const at = (await row(page, 0, (await ship(page, 0)).id).boundingBox())!;
   await page.mouse.move(at.x + 20, at.y - 20); // it moves: the ship above
@@ -47,7 +47,7 @@ test('each picked ship\'s card stands beside its own column, follows the keys, a
   await choose(page, 'random');
   await expect(card(page, 0)).toHaveCount(0);
   await expect(card(page, 1)).toBeVisible();
-  await page.evaluate(() => window.kirbyMelee.setMode('team'));
+  await page.evaluate(() => window.kirbyMelee.setMode('melee'));
   await expect(page.locator('.picked-sheet')).toHaveCount(0);
   await page.evaluate(() => { const k = window.kirbyMelee; k.setMode('duel'); k.startMatch(); });
   await expect(page.locator('.picked-sheet')).toHaveCount(0);
@@ -165,7 +165,7 @@ test('typing in a filter box picks nothing by itself; Enter picks the first ship
   await box.fill('b');
   const first = row(page, 0, (await listed(page, 0))[0]!);
   const top = () => expect(first).toBeInViewport({ ratio: 0.95 });
-  await page.evaluate(() => { const k = window.kirbyMelee; k.setMode('team'); k.setMode('duel'); });
+  await page.evaluate(() => { const k = window.kirbyMelee; k.setMode('melee'); k.setMode('duel'); });
   await top();
   await page.setViewportSize(NARROW);
   await expect(page.locator('.picked-sheet')).toHaveCount(0);
@@ -247,7 +247,7 @@ test('the card shows the ship picked by typing, with the mouse still over the li
   await page.mouse.move(list.x + 50, list.y + list.height / 2);
   await page.keyboard.type('marlin');
   await page.keyboard.press('Enter');
-  await page.evaluate(() => new Promise((done) => setTimeout(done, 200)));
+  await page.evaluate(() => new Promise((done) => setTimeout(done, 200))); // lint-ok sleep: the same
   await expect(card(page, 0).locator('h3')).toContainText('Red Marlin');
 });
 
