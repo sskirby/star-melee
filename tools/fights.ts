@@ -1,14 +1,14 @@
 // Headless computer-vs-computer fights and what they add up to, for the balance
 // tool (tools/simulate.ts). Flying many at once: tools/fight-worker.ts.
 
-import { readFile } from 'node:fs/promises';
+import { readFileSync } from 'node:fs';
 import { loadConfig } from '../src/config.ts';
 import { World } from '../src/sim.ts';
 import { AIPilot } from '../src/ai.ts';
 import type { CentralBodyKind, GameConfig, ShipConfig } from '../src/types.ts';
 
 /** The game's config and ships, as this checkout has them. */
-export const loadRoster = () => loadConfig(async (path) => JSON.parse(await readFile(new URL(`../${path}`, import.meta.url), 'utf8')));
+export const loadRoster = () => loadConfig((path) => JSON.parse(readFileSync(new URL(`../${path}`, import.meta.url), 'utf8')));
 
 /** A fight nobody has won by now is a draw. */
 const MAX_SECONDS = 180;

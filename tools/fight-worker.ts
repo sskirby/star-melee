@@ -8,7 +8,7 @@ export interface Orders { seed: number }
 export interface Batch { pairing: [number, number]; from: number; to: number }
 
 const { seed } = workerData as Orders;
-const { game, ships } = await loadRoster();
+const { game, ships } = loadRoster();
 
 parentPort!.on('message', ({ pairing: [i, j], from, to }: Batch) => {
   parentPort!.postMessage(flyPairing(game, ships[i], ships[j], seed, from, to));

@@ -9,7 +9,7 @@ import type { Skill } from '../src/skill.ts';
 import type { Ability, FittedShip, GameConfig, Input, RoastsConfig, ShipConfig, Slot } from '../src/types.ts';
 import { radians } from '../src/angles.ts';
 
-export const { game: config, ships } = await loadConfig(readJson);
+export const { game: config, ships } = loadConfig(readJson);
 /** `game` with the same central body every match: only the given type from variety.centralBodyTypes, at size 1. */
 export function oneBody<G extends GameConfig>(game: G, type = 'terran'): G {
   const only = game.variety!.centralBodyTypes!.filter((t) => t.type === type);

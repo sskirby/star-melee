@@ -14,7 +14,6 @@ const NO_KEYS: Input = { thrust: false, left: false, right: false, primary: fals
 export class FakeGame extends MatchFlow {
   /** The release this page runs: the tests' own, unless one says otherwise before it goes online. */
   release: Release = { id: 'one', at: 1 };
-  editor = { saving: false };
   /** The room this browser went on to join by itself, if any. */
   joining: string | null = null;
   /** Host: why the room is waiting for another player, and whether they can reach it; null once one has come. */

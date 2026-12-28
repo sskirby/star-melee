@@ -27,7 +27,7 @@ const readJson: ReadJson = async (p) => JSON.parse(await readFile(path.join(root
 const STEPS = Number(process.argv[2]) || 1800;
 const RUNS = Number(process.argv[3]) || 5;
 
-const { game, ships } = await loadConfig(readJson);
+const { game, ships } = loadConfig(readJson);
 // Every ship against the next three in the roster, so each appears in six fights.
 const fights: [number, number][] = [];
 for (let i = 0; i < ships.length; i++) for (const k of [1, 2, 3]) fights.push([i, (i + k) % ships.length]);

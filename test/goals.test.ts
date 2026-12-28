@@ -19,7 +19,7 @@ import { World } from '../src/sim.ts';
 import { checkStart } from '../src/received-checks.ts';
 
 const { MELEE_SCREENS } = await import('../src/melee-ui.tsx'); // (once bare-game.ts can read it)
-const { missions } = await loadConfig(readJson), A = byId('iron_swarm'), B = byId('chrome_raider');
+const { missions } = loadConfig(readJson), A = byId('iron_swarm'), B = byId('chrome_raider');
 const TUG: GoalChoice = { kind: 'tug', attackers: 0 }, CONVOY: GoalChoice = { kind: 'convoy', attackers: 0 }, TOW: GoalChoice = { kind: 'tow', attackers: 0 };
 
 /** Two teams, with two ships each, fight about this. Nobody is hurt, unless they are to be. */
@@ -675,9 +675,8 @@ test('online a guest has their own goals back after a host who had tweaked them'
   assert.equal(r.guest.config.missions.tugs.mass, 77);
 });
 
-test('goals tweaked on the menu count in the next fight, without a reload', async () => {
-  const { game } = await openGame();
-  await game.applyTweaks({ 'config/missions.json': { tugs: { mass: 20 } } });
+test('tweaked goals count in a fight', async () => {
+  const { game } = await openGame({ tweaks: { 'config/missions.json': { tugs: { mass: 20 } } } });
   game.setMode('melee');
   game.setSides('teams');
   game.setGoal({ kind: 'tug' });

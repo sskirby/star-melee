@@ -39,7 +39,7 @@ export interface ReplayResult {
 Math.random = () => { throw new Error('Math.random in a fight: use world.rng'); };
 const chanceBefore = chance.state;
 
-const config = await loadConfig(readJson), { game, ships } = config;
+const config = loadConfig(readJson), { game, ships } = config;
 const { pairs, aiPairs, runs } = workerData as { pairs: [number, number][]; aiPairs: [number, number][]; runs: number[] };
 const out: ReplayResult = { failures: [], hashes: {} };
 for (const [i, j] of pairs) {

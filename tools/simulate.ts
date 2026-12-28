@@ -52,7 +52,7 @@ const fights = /^\d+$/.test(positionals[0] ?? '') ? wholeNumber(positionals.shif
 const seed = wholeNumber(values.seed, '--seed', 0);
 const threads = wholeNumber(values.threads, '--threads', 1);
 
-const { ships } = await loadRoster();
+const { ships } = loadRoster();
 const unknown = positionals.filter((id) => !ships.some((s) => s.id === id));
 if (unknown.length) fail(`No such ship: ${unknown.join(', ')}\nShips: ${ships.map((s) => s.id).join(', ')}`);
 const twice = positionals.filter((id, n) => positionals.indexOf(id) < n);

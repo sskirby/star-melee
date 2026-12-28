@@ -14,10 +14,8 @@ class FakeEditor {
     this.edits = new ConfigEdits({ ...options, view: { showFile() {}, showFiles() {}, showStatus() {} }, reload: () => { this.reloads++; } });
   }
 
-  get saving(): boolean { return this.edits.saving; }
-
-  open(): Promise<void> {
-    return this.edits.open();
+  open(): void {
+    this.edits.open();
   }
 
   close(): void {

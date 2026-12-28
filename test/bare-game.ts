@@ -47,7 +47,7 @@ const { Game } = await import('../src/main.ts');
 const { App } = await import('../src/ui.tsx');
 const { rereadSettings } = await import('../src/settings.ts');
 
-const shipped = await loadConfig(readJson);
+const shipped = loadConfig(readJson);
 
 const ENTITIES: Record<string, string> = { '&amp;': '&', '&lt;': '<', '&gt;': '>', '&quot;': '"', '&#x27;': '\'' };
 /** The words in some HTML. */
@@ -222,7 +222,7 @@ export async function openGame({ tweaks: files = {}, saved = {}, query = '', use
   const page = newPage(saved, userAgent, touch, printed), tweaked = Object.keys(files).length;
   page.location.url.search = query;
   rereadSettings();
-  const config = tweaked ? await loadConfig(tweakedReadJson(readJson, files)) : structuredClone(shipped);
+  const config = tweaked ? loadConfig(tweakedReadJson(readJson, files)) : structuredClone(shipped);
   if (!countdown) config.campaign.countdown = 0;
   const screen = new Screen();
   const game = new Game(config, { files, tweaked, saved: tweaked }, { gpu: fakeGpu(), ui: screen, editor: fakeEditor });

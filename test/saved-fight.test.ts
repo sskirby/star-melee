@@ -17,7 +17,7 @@ import { arenaBouts, flyArenaFights, goesAsItDid } from '../tools/arena-fights.t
 import { loadRoster } from '../tools/fights.ts';
 
 const arena = new URL('../pilots/arena/', import.meta.url);
-const shipped = await loadRoster();
+const shipped = loadRoster();
 
 test('keys are packed and unpacked as they were', () => {
   for (const steps of [[], [0], [3, 3, 3], [0, 0, 5, 0, 0, 0, 1]]) assert.deepEqual(unpackKeys(packKeys(steps)), steps);

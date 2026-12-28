@@ -26,7 +26,7 @@ import { openGame } from './bare-game.ts';
 import { flyBattle } from './campaign-player.ts';
 import { ability, readJson, wellEquipped } from './helpers.ts';
 
-const loaded = await loadConfig(readJson), { ships, game } = loaded, campaign = campaignRules(loaded);
+const loaded = loadConfig(readJson), { ships, game } = loaded, campaign = campaignRules(loaded);
 const A = byId('iron_swarm'), B = byId('chrome_raider'), C = byId('talon_interceptor'), spec = campaign.convoys, kind = campaign.places.find((p) => p.id === 'convoy')!;
 const SIDES = [0, 0, 1], ship = (id: string) => ships.find((s) => s.id === id);
 const near = (a: number, b: number, off: number, what = '') => assert.ok(Math.abs(a - b) <= off, `${what}: ${a}, not ${b}`);

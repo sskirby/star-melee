@@ -394,7 +394,7 @@ test('a guest stays ready when the host changes its tweaks and puts them back be
   assert.deepEqual(states(r), ['playing', 'playing']);
 });
 
-/** The host saves these tweaks in the picker. The others have yet to load them. */
+/** The host saves these tweaks in the picker, and all who can hear it have them. */
 async function hostSaves(r: Room, files: TweakFiles) {
   const { config, tweaks } = await browser(files);
   r.host.tweaks = tweaks;
@@ -403,16 +403,16 @@ async function hostSaves(r: Room, files: TweakFiles) {
   r.settle();
 }
 
-test('a "ready" or a "watch" from before the host\'s latest tweaks does not count until they have loaded', async () => {
+test('a "ready" or a "watch" from before the host\'s latest tweaks does not count, though it arrives after they were sent', async () => {
   const r = await room();
   const theirs = r.watch(await browser());
   r.settle();
   r.guest.online!.setReady();
   r.settle();
+  const { host, guest } = r, o = host.online!, late = [r.hostLink, theirs.other].map((link) => ({ link, deliver: link.deliver }));
+  for (const { link } of late) link.deliver = () => false; // the tweaks are on their way
   await hostSaves(r, width(3000));
-  const { host, guest } = r, o = host.online!;
   assert.deepEqual([readies(host), o.watcherCount], [[false, false], 0]);
-  // Sent before the tweaks got there, but arriving after they were sent.
   o.receive(pickOf(guest, { ready: true }));
   theirs.send({ type: 'watch' });
   r.settle();
@@ -422,18 +422,20 @@ test('a "ready" or a "watch" from before the host\'s latest tweaks does not coun
   o.maybeStart();
   assert.equal(host.state, 'menu');
   host.picks[0].ready = false;
-  await r.until(() => guest.config.game.arena.width === 3000 && o.watcherCount === 1, 'both have them');
+  for (const { link, deliver } of late) link.deliver = deliver;
+  r.settle();
+  assert.deepEqual([guest.config.game.arena.width, o.watcherCount], [3000, 1]);
   assert.deepEqual([guest.toastText, readies(host), readies(guest)], ['The host changed the config tweaks.', [false, false], [false, false]]);
   r.ready();
   assert.deepEqual(states(r), ['playing', 'playing', 'playing']);
 });
 
-test('a spectator still loading tweaks the host changed and put back sees the match that begins meanwhile, under them', async () => {
+test('a spectator who hears late that the host changed its tweaks and put them back sees the match that has begun, under them', async () => {
   const r = await room();
   const theirs = r.watch(await browser());
   r.settle();
   const [watcher] = r.watchers;
-  // The spectator loads these, but its hello is still on its way when the host saves others, and then these again.
+  // The spectator has these, but its hello is still on its way when the host saves others, and then these again.
   const { deliver } = theirs, hold = () => false;
   theirs.deliver = hold;
   for (const w of [3000, 3200]) {
@@ -448,28 +450,11 @@ test('a spectator still loading tweaks the host changed and put back sees the ma
   assert.deepEqual([r.host.state, r.guest.state], ['playing', 'playing']);
   theirs.other.deliver = deliver;
   r.settle();
-  assert.equal(watcher.state, 'menu', 'still loading them');
-  await r.until(() => watcher.state === 'playing', 'the spectator sees the match');
+  assert.equal(watcher.state, 'playing');
   assert.equal(watcher.world!.game.arena.width, 3000);
   r.run(150);
   inStep(r);
   assert.deepEqual([...watcher.online!.odd], []);
-});
-
-test('a start that comes while the host\'s tweaks for it are loading waits for them', async () => {
-  const r = await room();
-  const { host, guest } = r;
-  await hostSaves(r, width(3000));
-  // (The guest's hello, which the host waits for before it starts, comes only once they are loaded: a start sooner than that is sent by hand.)
-  host.online!.guestConfig = host.online!.configHash;
-  for (const p of host.picks) p.ready = true;
-  host.online!.maybeStart();
-  r.settle();
-  assert.deepEqual(states(r), ['playing', 'menu']);
-  await r.until(() => guest.state === 'playing', 'the match starts for the guest');
-  assert.equal(guest.world!.game.arena.width, 3000);
-  r.run(150);
-  inStep(r);
 });
 
 // ---------------------------------------------------------------- the picker
@@ -660,44 +645,32 @@ test('a start that comes during a match is ignored, and the match goes on', asyn
   r.run(30);
   const session = r.guest.online!, { lock } = session;
   session.receive({ ...start, seed: 7 } as Received);
-  session.receive({ ...start, config: 'one still to load' } as Received);
-  assert.deepEqual([session.lock, session.waitingStart, [...session.odd]], [lock, null, ['start']]);
+  assert.deepEqual([session.lock, [...session.odd]], [lock, ['start']]);
   r.run(150);
   inStep(r);
 });
 
-test('tweaks that come, or have loaded, during a match are left alone, and so is a start that waited for them', async () => {
-  // What the host sends when it saves these.
-  const [other] = [await room({ host: width(3000) })].map((r) => ({ type: 'tweaks', files: width(3000), config: r.host.online!.configHash }) as Received);
-  for (const when of ['during', 'before', 'before, with a start'] as const) {
-    const r = await room(), session = r.guest.online!;
-    let start: NetMessage | undefined;
-    r.hostLink.loses = (m) => { if (m.type === 'start') start = m; return false; };
-    const applied = mock.method(r.guest, 'useGameConfig');
-    if (when !== 'during') session.receive(other); // still loading when the match begins
-    if (when.endsWith('start')) session.waitingStart = { start: { ...r.host.online!.start!, seed: 7 }, config: (other as { config: string }).config };
-    r.ready();
-    const { lock } = session;
-    assert.ok(start && lock, when);
-    if (when === 'during') session.receive(other);
-    await r.until(() => session.odd.has('tweaks'), 'they are noted');
-    r.run(150);
-    assert.deepEqual([session.lock === lock, session.waitingStart, applied.mock.callCount()], [true, null, 0], when);
-    inStep(r);
-  }
+test('a start under another config than the guest has is ignored', async () => {
+  const r = await room(), session = r.guest.online!;
+  let start: NetMessage | undefined;
+  r.hostLink.loses = (m) => { if (m.type !== 'start') return false; start = m; return true; };
+  r.ready();
+  session.receive({ ...start, config: 'another' } as Received);
+  assert.deepEqual([r.guest.state, [...session.odd]], ['menu', ['start']]);
+  session.receive(start as Received);
+  assert.equal(r.guest.state, 'playing');
 });
 
-test('a match that begins while the guest loads the tweaks it has once more goes on, with nothing to note', async () => {
-  const r = await room({ host: width(3000) }), session = r.guest.online!;
-  const said: string[] = [];
-  r.guestLink.loses = (m) => { said.push(m.type); return false; };
-  session.receive({ type: 'tweaks', files: width(3000), config: session.configHash });
+test('tweaks that come during a match are left alone', async () => {
+  // What the host sends when it saves these.
+  const { host } = await room({ host: width(3000) }), other = { type: 'tweaks', files: width(3000), config: host.online!.configHash } as Received;
+  const r = await room(), session = r.guest.online!, applied = mock.method(r.guest, 'useGameConfig');
   r.ready();
   const { lock } = session;
   assert.ok(lock);
-  await r.until(() => said.includes('hello'), 'they have loaded');
+  session.receive(other);
   r.run(150);
-  assert.deepEqual([session.lock === lock, [...session.odd]], [true, []]);
+  assert.deepEqual([session.lock === lock, applied.mock.callCount(), [...session.odd]], [true, 0, ['tweaks']]);
   inStep(r);
 });
 
@@ -706,9 +679,9 @@ test('tweaks that reach a spectator during a match are not loaded', async () => 
   r.watch(await browser());
   r.settle();
   r.ready();
-  const session = r.watchers[0].online!, seen = session.tweaksSeen;
+  const session = r.watchers[0].online!, applied = mock.method(r.watchers[0], 'useGameConfig');
   session.receive({ type: 'tweaks', files: width(3000), config: 'theirs' });
-  assert.deepEqual([session.tweaksSeen, [...session.odd]], [seen, ['tweaks']]);
+  assert.deepEqual([applied.mock.callCount(), [...session.odd]], [0, ['tweaks']]);
   r.run(150);
   inStep(r);
 });
@@ -726,16 +699,12 @@ test('only an answer to a ping of ours counts as a round trip, and only once', a
   assert.deepEqual(session.rtts, [50]);
 });
 
-test('the host starts no match while it edits its tweaks, or while they load', async () => {
+test('the host starts no match while it edits its tweaks', async () => {
   const r = await room();
   r.host.overlay = 'tweaks';
   r.ready();
   assert.deepEqual(states(r), ['menu', 'menu']);
   r.host.overlay = 'menu';
-  r.host.editor.saving = true;
-  r.host.online!.maybeStart();
-  assert.equal(r.host.state, 'menu');
-  r.host.editor.saving = false;
   r.host.online!.maybeStart();
   r.settle();
   assert.deepEqual(states(r), ['playing', 'playing']);
@@ -1134,7 +1103,7 @@ async function playedOutWithNewer(files: TweakFiles) {
   const guest = await browser(files); // (with tweaks of its own, it says hello twice)
   guest.release = TWO;
   r.rejoin(guest);
-  if (Object.keys(files).length) { r.settle(); guest.online!.setReady(); } // too early: it is loading the host's config, and has yet to get the match
+  if (Object.keys(files).length) guest.online!.setReady(); // too early: it has yet to get the host's config, and the match
   await r.until(() => r.host.online!.absence === null, 'the guest has the match');
   r.settle();
   guest.online!.lock!.request = 'resume';
@@ -1217,7 +1186,7 @@ test('a guest who comes back with a release whose config files changed is told w
   const guest = await browser(width(3100));
   guest.release = TWO;
   const { readJson } = guest;
-  guest.readJson = async (path) => ({ ...await readJson(path), ...(path === 'config/game.json' && { arena: { width: 3100, height: 2700 } }) });
+  guest.readJson = (path) => ({ ...readJson(path), ...(path === 'config/game.json' && { arena: { width: 3100, height: 2700 } }) });
   r.rejoin(guest);
   await r.until(() => guest.left !== null, 'the guest gave up');
   assertStarts(guest.left!.reason, "The host's copy of the game is older than yours");

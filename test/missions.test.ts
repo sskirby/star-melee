@@ -17,7 +17,7 @@ import { loadConfig } from '../src/config.ts';
 import { readJson } from './helpers.ts';
 
 const { rematchCrowdNote } = await import('../src/melee-ui.tsx'); // (once bare-game.ts can read it)
-const loaded = await loadConfig(readJson), { campaign, missions: { list }, ships, game: rules } = loaded, mine = missionRules(loaded), ours = ships.slice(0, 5);
+const loaded = loadConfig(readJson), { campaign, missions: { list }, ships, game: rules } = loaded, mine = missionRules(loaded), ours = ships.slice(0, 5);
 const fight = (id: string, { players = 1, level = 'normal' as Skill, seed = 3 } = {}) => missionFight(mine, ships, { id, level }, ours, players, seed);
 const theirs = (f: ReturnType<typeof fight>) => f.seats.filter((s) => s.side === THEIRS);
 const crewOf = (id: string, players: number, level: Skill = 'normal') => fight(id, { players, level }).teamFleets[THEIRS][0].crew;

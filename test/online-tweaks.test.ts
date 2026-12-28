@@ -1,11 +1,10 @@
 // The host's config editor in an online game: what it saves reaches the guest and the spectators, no match starts
-// under rules that are about to change, and a save that takes its time goes where it should, wherever its player is by
-// then. The real Game (test/bare-game.ts) hosts, with the editor's own work (src/config-edits.ts) but not its page:
+// while it is open. The real Game (test/bare-game.ts) hosts, with the editor's own work (src/config-edits.ts) but not its page:
 // that is in e2e/online.spec.ts.
-import { afterEach, test } from 'node:test';
+import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { openGame, type BareGame } from './bare-game.ts';
-import { browser, meet, Room } from './room.ts';
+import { browser, meet, shipped, type Room } from './room.ts';
 import { TWEAKS_KEY, exportTweaks } from '../src/tweaks.ts';
 import type { FakeGame } from './fakes/game.ts';
 import type { Game } from '../src/main.ts';
@@ -26,49 +25,15 @@ async function hosting({ host = {}, guest }: { host?: TweakFiles; guest?: TweakF
   return { p, r: await meet(p.game, await browser(guest)) as Hosted };
 }
 
-let release = () => {};
-afterEach(() => release()); // (a test that failed halfway must not hold up the next)
-
-/** From now on this page's reads of the config files wait, until the returned function is called. */
-function holdConfig(p: BareGame): () => void {
-  const { readJson } = p.game, released = new Promise<void>((resolve) => { release = () => { p.game.readJson = readJson; resolve(); }; });
-  p.game.readJson = async (path) => { await released; return readJson(path); };
-  return release;
-}
-
 /** Open the editor on the Talon's file. */
-async function openTalon(p: BareGame): Promise<void> {
+function openTalon(p: BareGame): void {
   p.game.openEditor();
-  await p.game.editor!.edits.select(TALON);
+  p.game.editor!.edits.select(TALON);
 }
 /** Write this as the file that the editor shows. */
 function write(p: BareGame, change: (talon: Talon) => object): void {
   const { edits } = p.game.editor!;
   edits.edit(JSON.stringify(change(JSON.parse(edits.text)), null, 2));
-}
-/** Open the editor, write this as the Talon's file, save, and close the editor at once. The save is done some time after the returned function is called. */
-async function saveTalonAndClose(p: BareGame, change: (talon: Talon) => object): Promise<() => void> {
-  await openTalon(p);
-  const release = holdConfig(p);
-  write(p, change);
-  p.game.editor!.edits.save();
-  p.game.editor!.close();
-  assert.equal(p.game.editor!.saving, true);
-  return release;
-}
-/** The saves are all done. */
-async function settled(p: BareGame): Promise<void> {
-  for (const end = Date.now() + 10_000; p.game.editor!.saving;) {
-    assert.ok(Date.now() < end, 'still saving');
-    await new Promise((r) => setImmediate(r));
-  }
-}
-/** Both players ready up while the host's save is under way, and nothing starts. */
-function readyMeanwhile(r: Hosted): void {
-  r.settle();
-  r.ready();
-  r.run(5);
-  assert.deepEqual([r.host.state, r.guest.state], ['menu', 'menu']);
 }
 const playing = (r: Hosted) => { r.run(3); assert.deepEqual([r.host.state, r.guest.state], ['playing', 'playing']); };
 
@@ -84,7 +49,7 @@ async function watchedHost() {
 async function editing() {
   const m = await watchedHost();
   m.game.online!.setReady();
-  await openTalon(m.p);
+  openTalon(m.p);
   m.r.settle();
   return m;
 }
@@ -94,7 +59,6 @@ async function savedShip() {
   m.r.ready();
   write(m.p, (talon) => ({ ...talon, crew: 30 }));
   m.edits.save();
-  await settled(m.p);
   return m;
 }
 /** The same with the editor closed, and the new tweaks with everyone. */
@@ -125,7 +89,6 @@ test('a save in an online game applies without a reload, which would drop it, on
   assert.equal(edits.saveName, 'Save & apply');
   write(p, (talon) => ({ ...talon, crew: 30 }));
   edits.save();
-  await settled(p);
   assert.ok(edits.said.text.startsWith('Saved. Sent to your opponent'), edits.said.text);
   assert.deepEqual([crew(game), width(game)], [30, 3000]);
   game.editor!.close();
@@ -149,7 +112,7 @@ test('a save takes back the guest\'s "ready", which was for the old rules', asyn
 /** The same once the host has saved again, and a "ready" that the guest sent before it had that has arrived. */
 async function lateReady() {
   const m = await sent(), { game } = m;
-  await game.applyTweaks({ ...game.tweaks.files, 'config/game.json': { arena: { width: 3200 } } });
+  game.applyTweaks({ ...game.tweaks.files, 'config/game.json': { arena: { width: 3200 } } });
   const { ship, budget, team } = game.picks[1];
   game.online!.receive({ type: 'pick', ship, ready: true, budget, team, round: game.online!.matches, mode: game.mode, arena: game.arena });
   return m;
@@ -193,7 +156,7 @@ const reachable = (p: BareGame) => p.all('').filter((el) => /^<(button|input)/.t
 /** A host with the config editor open. */
 async function hostEditing() {
   const { p } = await hosting();
-  await openTalon(p);
+  openTalon(p);
   return p;
 }
 
@@ -239,7 +202,7 @@ test('teams that no longer fit the budget after the host\'s tweaks are drawn aga
   assert.deepEqual(teams(r.guest), teams(game));
   // Every ship in both teams costs more than a whole budget.
   const before = teams(game).flat(), score = game.config.teams.maxBudget + 1;
-  await game.applyTweaks(Object.fromEntries(before.map((id) => [`config/ships/${id}.json`, { score }])));
+  game.applyTweaks(Object.fromEntries(before.map((id) => [`config/ships/${id}.json`, { score }])));
   await r.until(() => r.guest.online!.configHash === game.online!.configHash, 'the guest has them');
   r.settle();
   for (const team of teams(game)) assert.deepEqual(team.filter((id) => before.includes(id)), [], 'nobody keeps a ship they can\'t afford');
@@ -267,7 +230,7 @@ test('a host that is ready for a duel stays ready while the guest loads tweaks t
   const teams = game.picks.flatMap((x) => x.team);
   game.setMode('duel');
   r.settle();
-  await game.applyTweaks(Object.fromEntries(teams.map((id) => [`config/ships/${id}.json`, { score }])));
+  game.applyTweaks(Object.fromEntries(teams.map((id) => [`config/ships/${id}.json`, { score }])));
   game.online!.setReady();
   await r.until(() => r.guest.online!.configHash === game.online!.configHash, 'the guest has them');
   r.settle();
@@ -275,251 +238,69 @@ test('a host that is ready for a duel stays ready while the guest loads tweaks t
   playing(r);
 });
 
-test('the host saves tweaks and closes the editor before they have loaded: no match starts until they apply', async () => {
-  const { p, r } = await hosting(), { game } = p;
-  const release = await saveTalonAndClose(p, (talon) => ({ ...talon, crew: 30 }));
-  readyMeanwhile(r);
-  assert.match(p.text('menu'), /Loading your saved tweaks/, 'why nothing starts');
-  assert.match(p.text('announcer'), /Loading your saved tweaks/);
-  release();
-  await r.until(() => crew(game) === 30 && crew(r.guest) === 30 && !game.editor!.saving, 'both have them');
-  assert.doesNotMatch(p.text('menu'), /Loading your saved tweaks/);
-  // Both players ready up again, for the new rules, with a demo still flying behind the host's picker.
-  r.run(5);
-  assert.deepEqual([game.state, !!game.world, game.picks[0].ready], ['menu', true, false]);
+test('an import whose file has been read only after the host closed the editor changes nothing, as a match may be on', async () => {
+  const { p, r } = await hosting(), { game } = p, before = crew(game);
+  openTalon(p);
+  const imported = game.editor!.edits.import(new Blob([JSON.stringify(exportTweaks({ [TALON]: { crew: 31 } }))]));
+  game.editor!.close();
+  r.settle();
   r.ready();
   playing(r);
-});
-
-test('every way of saving holds back an online match until it is done, and so does each of several saves at once', async () => {
-  const { p, r } = await hosting(), { game } = p, { edits } = game.editor!;
-  const ways: [name: string, crew: number, save: () => void][] = [
-    ['save', 30, () => { write(p, (talon) => ({ ...talon, crew: 30 })); edits.save(); }],
-    ['import', 31, () => edits.import(new Blob([JSON.stringify(exportTweaks({ [TALON]: { crew: 31 } }))]))],
-    ['reset', crew(game), () => edits.reset()],
-  ];
-  for (const [name, now, save] of ways) {
-    await openTalon(p);
-    const release = holdConfig(p);
-    save();
-    game.editor!.close();
-    readyMeanwhile(r);
-    release();
-    await r.until(() => crew(game) === now && crew(r.guest) === now && !game.editor!.saving, name);
-  }
-  // Two saves at once: the first to finish doesn't let a match start under the second.
-  const done: (() => void)[] = [];
-  const saves = [0, 1].map(() => edits.whileSaving(() => new Promise<void>((resolve) => { done.push(resolve); })));
-  readyMeanwhile(r);
-  await r.until(() => done.length === 1, 'the first is under way');
-  done[0]();
-  await saves[0];
-  r.run(3);
-  assert.equal(game.state, 'menu');
-  await r.until(() => done.length === 2, 'the second is under way');
-  done[1]();
-  await saves[1];
+  await imported;
   playing(r);
-});
-
-test('the host closes the editor on tweaks the game refuses: it is told, and the match waits until it is ready again', async () => {
-  const { p, r } = await hosting(), { game } = p;
-  const release = await saveTalonAndClose(p, (talon) => ({ ...talon, crew: 30, model: { ...talon.model, color: '#not-a-color' } }));
-  readyMeanwhile(r);
-  release();
-  await settled(p);
-  assert.match(p.text('toast'), /Your tweaks were not applied/);
-  assert.match(p.text('toast'), /model\.color must be a color/);
-  r.run(5);
-  assert.equal(game.state, 'menu');
-  assert.deepEqual(game.picks.map((x) => x.ready), [false, true]);
-  game.online!.setReady();
-  playing(r);
-});
-
-test('both players ready while a save that changes nothing for the game loads: the match starts then', async () => {
-  const { p, r } = await hosting(), release = await saveTalonAndClose(p, (talon) => talon);
-  readyMeanwhile(r);
-  release();
-  await settled(p);
-  playing(r);
-});
-
-const talons = (game: Game) => game.startMatch({ ships: ['talon_interceptor', 'talon_interceptor'], humans: [true, true] });
-const crews = (game: Game) => game.world!.ships.map((s) => s.cfg.crew);
-/** A host who saved, left, and started a match on their own before the save was done, which it is now. `before`: the crew until then. */
-async function savedDuringOwnMatch() {
-  const { p } = await hosting(), { game } = p, before = crew(game);
-  const release = await saveTalonAndClose(p, (talon) => ({ ...talon, crew: 30 }));
-  game.leaveOnline();
-  talons(game);
-  release();
-  await settled(p);
-  return { p, game, before };
-}
-
-test('a match that the host starts on their own while tweaks load plays on as it was', async () => {
-  const { p, game, before } = await savedDuringOwnMatch();
-  assert.equal(game.tweaks.tweaked, 1);
-  p.tick(10);
-  assert.equal(game.state, 'playing');
-  assert.deepEqual(crews(game), [before, before]);
-});
-
-test('the next match has the tweaks that loaded during the last one', async () => {
-  const { game } = await savedDuringOwnMatch();
-  talons(game); // as a rematch does
-  assert.deepEqual(crews(game), [30, 30]);
-});
-
-test('tweaks that load during a match that the player then quits apply in the picker', async () => {
-  const { game } = await savedDuringOwnMatch();
-  talons(game);
-  await game.applyTweaks({ [TALON]: { crew: 31 } });
-  assert.equal(crew(game), 30);
-  game.quitMatch();
-  assert.equal(crew(game), 31);
-});
-
-test('tweaks that load in the picker apply at once, with the menu\'s demo still flying', async () => {
-  const { game } = await savedDuringOwnMatch();
-  game.quitMatch();
-  await game.applyTweaks({ [TALON]: { crew: 32 } });
-  assert.equal(crew(game), 32);
-  assert.ok(game.world);
-});
-
-test('a host that joins another game while its tweaks load plays with that host\'s config, and has its own tweaks back after', async () => {
-  const { p, r } = await hosting(), { game } = p;
-  const release = await saveTalonAndClose(p, (talon) => ({ ...talon, crew: 30 }));
-  game.leaveOnline();
-  r.settle();
-  // Now it is a guest. That takes the config files too, so let them through and hold back only the applying of the save.
-  let go = () => {};
-  const { edits } = game.editor!, { apply } = edits;
-  edits.apply = async (files) => { await new Promise<void>((resolve) => { go = resolve; }); return apply(files); };
-  release();
-  await meet(await browser({ [TALON]: { crew: 7 } }), game);
-  assert.equal(crew(game), 7);
-  go();
-  await settled(p);
-  assert.equal(game.ownConfig.ships.find((s) => s.id === 'talon_interceptor')!.crew, 30);
-  assert.equal(crew(game), 7);
-  game.leaveOnline();
-  assert.equal(crew(game), 30);
-});
-
-test('tweaks reset while an earlier save is still loading stay reset', async () => {
-  const { p, r } = await hosting(), { game } = p, { edits } = game.editor!, before = crew(game);
-  const release = await saveTalonAndClose(p, (talon) => ({ ...talon, crew: 30 }));
-  game.openEditor();
-  edits.reset();
-  release();
-  await settled(p);
   assert.equal(crew(game), before);
   assert.deepEqual(saved(p), {});
-  await r.until(() => r.guest.online!.configHash === game.online!.configHash, 'the guest has them');
-  assert.equal(crew(r.guest), before);
-  assert.equal(JSON.parse(edits.text).crew, before);
 });
 
-/** A host who saved, then edited the file again before that save was done, which it is now. `text`: what they had written. */
-async function editedDuringSave() {
-  const { p } = await hosting(), { edits } = p.game.editor!;
-  const release = await saveTalonAndClose(p, (talon) => ({ ...talon, crew: 30 }));
-  p.game.openEditor();
-  await new Promise((r) => setImmediate(r)); // (the editor has read this file before)
-  write(p, (talon) => ({ ...talon, mass: 9.5 }));
-  const { text } = edits;
-  release();
-  await settled(p);
-  return { p, edits, text };
-}
-
-test('edits made while an earlier save is still loading stay in the editor, unsaved', async () => {
-  const { p, edits, text } = await editedDuringSave();
-  assert.ok(edits.said.text.startsWith('Saved. Sent to your opponent'), edits.said.text);
-  assert.equal(edits.text, text);
-  assert.deepEqual([...edits.drafts.keys()], [TALON]);
-  assert.deepEqual(saved(p), { [TALON]: { crew: 30 } });
-});
-
-test('edits made during a save are saved by the next one, with what that one saved', async () => {
-  const { p, edits } = await editedDuringSave();
-  edits.save();
-  await settled(p);
-  assert.deepEqual(saved(p), { [TALON]: { crew: 30, mass: 9.5 } });
-  assert.equal(edits.drafts.size, 0);
-});
-
-/** How often the editor has had the page loaded afresh, which would take its player out of the game. */
-const reloads = (p: BareGame) => (p.game.editor as unknown as { reloads: number }).reloads;
-/** The save is on both screens. */
-const onBoth = (r: Hosted, now: number) => r.until(() => crew(r.host) === now && crew(r.guest) === now, `both have ${now}`);
-/** A save by a player who is not online, not done until `release` is called. */
-async function savingOffline(more: number) {
-  const p = await openGame(), release = await saveTalonAndClose(p, (talon) => ({ ...talon, crew: more }));
-  return { p, game: p.game, release };
-}
-/** The same by a host, who then leaves. */
-async function savingAsHostWhoLeaves(more: number) {
-  const p = await openGame();
-  await meet(p.game, await browser());
-  const release = await saveTalonAndClose(p, (talon) => ({ ...talon, crew: more }));
-  p.game.leaveOnline();
-  return { p, game: p.game, release };
-}
-
-test('a save that finishes once its host has left, looked into the editor and hosts again, reaches the new guest without a reload', async () => {
-  const { p, game, release } = await savingAsHostWhoLeaves(30);
-  game.openEditor();
-  game.editor!.close();
-  const r = new Room(game, await browser());
-  release();
-  await onBoth(r, 30);
-  assert.equal(reloads(p), 0);
-});
-
-test('a save that finishes once its host has left applies in the menu, without a reload', async () => {
-  const { p, game, release } = await savingAsHostWhoLeaves(29);
-  release();
-  await settled(p);
-  assert.equal(crew(game), 29);
-  assert.equal(reloads(p), 0);
-});
-
-test('a save made offline that finishes once its player hosts reaches the guest, without a reload', async () => {
-  const { p, game, release } = await savingOffline(31), r = new Room(game, await browser());
-  release();
+test('what the host imports reaches the guest, without a reload', async () => {
+  const { p, r } = await hosting();
+  openTalon(p);
+  await p.game.editor!.edits.import(new Blob([JSON.stringify(exportTweaks({ [TALON]: { crew: 31 } }))]));
   await onBoth(r, 31);
   assert.equal(reloads(p), 0);
 });
 
-test('a save that finishes during a match of its player\'s own leaves it be, and applies in the menu after it', async () => {
-  const { p, game, release } = await savingOffline(32);
-  game.startMatch();
-  release();
-  await settled(p);
-  assert.equal(game.state, 'playing');
-  game.quitMatch();
-  assert.equal(crew(game), 32);
+test('a reset by the host reaches the guest, without a reload', async () => {
+  const { p, r } = await hosting({ host: { [TALON]: { crew: 30 } } });
+  await onBoth(r, 30);
+  openTalon(p);
+  p.game.editor!.edits.reset();
+  await onBoth(r, shipped.ships.find((s) => s.id === 'talon_interceptor')!.crew);
   assert.equal(reloads(p), 0);
 });
 
-test('a save that finishes with the Play online dialog open applies and leaves the dialog up', async () => {
-  const { p, game, release } = await savingOffline(33);
-  void game.lobby.open();
-  release();
-  await settled(p);
-  assert.equal(crew(game), 33);
-  assert.equal(p.shows('btn-host'), true);
-  assert.equal(reloads(p), 0);
+test('tweaks that the game refuses are not saved or sent, and the editor says why', async () => {
+  const { p, r } = await hosting(), { game } = p, { edits } = game.editor!, { configHash } = game.online!;
+  openTalon(p);
+  write(p, (talon) => ({ ...talon, crew: 30, model: { ...talon.model, color: '#not-a-color' } }));
+  edits.save();
+  r.settle();
+  assert.ok(edits.said.text.includes('model.color must be a color'), edits.said.text);
+  assert.deepEqual(saved(p), {});
+  assert.deepEqual([game.online!.configHash, r.guest.online!.configHash], [configHash, configHash]);
 });
 
-// Some settings need the page loaded afresh.
-test('with the editor closed, the game itself says that a tweak takes effect on the next load, and does not reload', async () => {
-  const p = await openGame();
-  await p.game.applyTweaks({ 'config/sound.json': { masterVolume: 0.1 } });
-  p.assertSays('toast', 'take effect when you next load the page');
+test('a save that changes nothing for the game leaves the guest ready, and the match starts once the host is', async () => {
+  const { p, r } = await hosting(), { game } = p;
+  openTalon(p);
+  r.settle();
+  r.guest.online!.setReady();
+  r.settle();
+  write(p, (talon) => talon);
+  game.editor!.edits.save();
+  game.editor!.close();
+  game.online!.setReady();
+  playing(r);
+});
+
+/** How often the editor has had the page loaded afresh, which would take its player out of the game. */
+const reloads = (p: BareGame) => (p.game.editor as unknown as { reloads: number }).reloads;
+/** This is what both screens play with. */
+const onBoth = (r: Hosted, now: number) => r.until(() => crew(r.host) === now && crew(r.guest) === now, `both have ${now}`);
+
+test('the host is told that a tweak to the sound takes effect on the next load', async () => {
+  const { p } = await hosting();
+  openTalon(p);
+  assert.ok(p.game.applyTweaks({ 'config/sound.json': { masterVolume: 0.1 } }).endsWith('take effect when you next load the page.'));
   assert.equal(reloads(p), 0);
 });

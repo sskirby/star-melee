@@ -11,7 +11,7 @@ import { degrees } from '../src/angles.ts';
 
 const { HazardScene, hasHazard, MINIATURE } = await import('../src/miniature.ts'); // (once bare-game.ts has made a page: some of what it needs looks for one as it loads)
 
-const config = await loadConfig(readJson);
+const config = loadConfig(readJson);
 const DT = 1 / 60;
 /** Plays until the hazard has let go this many seconds ago. */
 function playTo(s: Scene, since: number): void { while (s.since < since) assert.equal(s.play(DT), false); }

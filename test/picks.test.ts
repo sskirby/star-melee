@@ -58,7 +58,7 @@ test('with an empty list the keys leave the pick alone', () => {
   assert.equal(stepPick([], 'x', 1), 'x');
 });
 
-test('however it is sorted, a list has every ship of the game once', async () => {
-  const { ships: all } = await loadConfig(readJson);
+test('however it is sorted, a list has every ship of the game once', () => {
+  const { ships: all } = loadConfig(readJson);
   for (const sort of SHIP_SORTS) assert.deepEqual(listShips(all, { sort, filter: '' }).sort(), [RANDOM_SHIP, ...all.map((s) => s.id)].sort(), sort);
 });

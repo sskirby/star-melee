@@ -13,7 +13,7 @@ import { normAngle, turnIn } from '../src/angles.ts';
 import type { NetMessage } from '../src/protocol.ts';
 import type { Input } from '../src/types.ts';
 
-const { game, ships } = await loadConfig(readJson);
+const { game, ships } = loadConfig(readJson);
 
 test('input packing round-trips', () => {
   const next = randomInputs(1);

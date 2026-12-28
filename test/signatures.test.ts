@@ -22,7 +22,7 @@ import type { Drone, Projectile, Ship } from '../src/entities.ts';
 import { fromDegrees, toDegrees } from '../src/angles.ts';
 import { courseOf } from '../src/motion.ts';
 
-const shipped = await loadConfig(readJson), { ships } = shipped;
+const shipped = loadConfig(readJson), { ships } = shipped;
 /** This ship with its signature. */
 const signed = (id: string) => withChange(shipById(ships, id), shipById(ships, id).signature!.change);
 /** Both kinds of the ship: as it is, and with its signature. */

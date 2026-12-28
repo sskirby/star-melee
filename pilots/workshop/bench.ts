@@ -83,7 +83,7 @@ export class Workbench {
   static async open(folder: string, name: string, limits: Limits = {}): Promise<Workbench> {
     const text = await readFile(path.join(folder, `${name}.bench.json`), 'utf8').catch((e: NodeJS.ErrnoException) => { if (e.code === 'ENOENT') return null; throw e; });
     const state = text === null ? { code: null, versions: [], programs: {}, fights: [], nextArena: 0, answers: {} } : JSON.parse(text) as Bench;
-    return new Workbench(folder, name, limits, state, Object.fromEntries(await Promise.all(RIVALS.map(async (r) => [r, await codeOf(r)]))), await loadRoster());
+    return new Workbench(folder, name, limits, state, Object.fromEntries(await Promise.all(RIVALS.map(async (r) => [r, await codeOf(r)]))), loadRoster());
   }
 
   private constructor(folder: string, name: string, limits: Limits, state: Bench, rivals: Record<string, string>, roster: Workbench['roster']) {

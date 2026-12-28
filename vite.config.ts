@@ -1,6 +1,6 @@
 // Vite builds the game into dist/ (what GitHub Pages serves) and runs the dev
 // server behind `mise run serve`.
-import { readFile } from 'node:fs/promises';
+import { readFileSync } from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 import tailwindcss from '@tailwindcss/vite';
@@ -18,7 +18,7 @@ async function releaseRules(): Promise<string> {
   const load = <T>(file: string) => import(pathToFileURL(path.join(root, 'src', file)).href) as Promise<T>;
   const { loadConfig } = await load<typeof import('./src/config.ts')>('config.ts');
   const { rulesHash } = await load<typeof import('./src/gauntlet.ts')>('gauntlet.ts');
-  return rulesHash(await loadConfig(async (file) => JSON.parse(await readFile(path.join(root, file), 'utf8'))));
+  return rulesHash(loadConfig((file) => JSON.parse(readFileSync(path.join(root, file), 'utf8'))));
 }
 
 export default defineConfig({

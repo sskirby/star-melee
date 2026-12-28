@@ -7,7 +7,7 @@ import { flyBout, type Bout, type Entrant } from './bouts.ts';
 export interface Orders { entrants: Entrant[]; thinking: Int32Array; seconds: number }
 
 const { entrants, thinking, seconds } = workerData as Orders;
-const roster = await loadRoster();
+const roster = loadRoster();
 
 parentPort!.on('message', (bout: Bout) => {
   void flyBout(roster, entrants, bout, (seat) => { Atomics.store(thinking, 0, seat === null ? 0 : seat + 1); }, seconds).then((result) => parentPort!.postMessage(result));

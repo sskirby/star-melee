@@ -16,7 +16,7 @@ import { playTurn, worldOf } from './campaign-player.ts';
 import { readJson } from './helpers.ts';
 
 const FOLDER = new URL('golden/campaigns/', import.meta.url);
-const loaded = await loadConfig(readJson), { game, ships, gauntlet: { upgrades } } = loaded, rules = campaignRules(loaded);
+const loaded = loadConfig(readJson), { game, ships, gauntlet: { upgrades } } = loaded, rules = campaignRules(loaded);
 
 /** What is worth having an example of: everything that is saved, and each kind of battle. */
 const traits = (s: CampaignState): string[] => [

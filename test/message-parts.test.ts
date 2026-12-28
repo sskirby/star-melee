@@ -69,7 +69,7 @@ for (const [what, broken] of [
 
 /** A host's and a guest's NetLink, connected by the fake PeerJS. `deliver` passes on what each has sent. */
 async function links() {
-  const net = JSON.parse(JSON.stringify(await readJson('config/net.json')));
+  const net = JSON.parse(JSON.stringify(readJson('config/net.json')));
   const make = () => {
     const link = new NetLink(net);
     link.load = async () => FakePeer as unknown as typeof PeerType;

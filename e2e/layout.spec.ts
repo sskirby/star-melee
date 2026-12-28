@@ -235,7 +235,7 @@ for (const device of ['computer', 'touch'] as const) test.describe(device === 't
   });
 
   test('between the fights of a gauntlet, and after it', async ({ page }) => {
-    const config = await loadConfig(readJson), { does } = config.campaign.blueprints.grafts;
+    const config = loadConfig(readJson), { does } = config.campaign.blueprints.grafts;
     /** The longest choices that can meet: this ship's signature, two upgrades, and the most wordy special in place of `own`. */
     const longest = (ship: string, own: string): Offer[] => {
       const from = Object.keys(does).reduce((a, b) => (does[b].length > does[a].length ? b : a));

@@ -1423,9 +1423,6 @@ test('online, a screen reader hears the room code, how joining goes and what the
   heard(`Player 2: ${k.config.ships[3].name}, ready.`);
   theirs(3, false, true);
   heard('Player 2: choosing, switched away.');
-  Object.defineProperty(k.editor, 'saving', { value: true });
-  k.render();
-  heard('No match can start until they have loaded.');
 
   // They leave in the middle of the fight.
   k.parted = { reason: 'Your opponent left the game.' };

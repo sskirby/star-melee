@@ -35,7 +35,7 @@ export function wait(ms: number): void {
 export function sleepThrough(ms: number): void { now += ms; }
 
 /** The config files, but with no countdown: a match begins at once, and goes on at once after a pause. */
-export const shipped = await loadConfig(readJson);
+export const shipped = loadConfig(readJson);
 shipped.campaign.countdown = 0;
 
 /** One end of a connection between two browsers. Like a NetLink, it keeps what arrives before anyone listens. */
@@ -136,7 +136,7 @@ export function connection(): [RoomLink, RoomLink] {
 
 /** A browser with these tweaks saved, not online yet. */
 export async function browser(files: TweakFiles = {}): Promise<FakeGame> {
-  const config = Object.keys(files).length ? await loadConfig(tweakedReadJson(readJson, files)) : shipped;
+  const config = Object.keys(files).length ? loadConfig(tweakedReadJson(readJson, files)) : shipped;
   if (!files['config/campaign.json']) config.campaign.countdown = 0;
   return new FakeGame(config, { files });
 }

@@ -209,7 +209,7 @@ async function boot(): Promise<void> {
     (theirs ? reportPlayerProblem : reportError)(err as Error, { where: 'arena' });
   };
   try {
-    const [config, saved] = await Promise.all([loadConfig(readShipped), downloadJson('arena-fights.json') as Promise<SavedFights>]);
+    const config = loadConfig(readShipped), saved = await downloadJson('arena-fights.json') as SavedFights;
     const fights = saved.fights.filter(({ seats, ship }) => seats.every((id) => WATCHED.some((p) => p.id === id)) && config.ships.some((s) => s.id === ship)).sort(better);
     if (!fights.length) throw new Error('There are none.');
     root.render(<Page config={config} fights={fights} fail={fail} />);

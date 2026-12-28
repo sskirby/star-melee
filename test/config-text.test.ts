@@ -32,8 +32,8 @@ test('a ship of the player\'s own is new all through, with nothing to put back',
   for (const { kinds, tip, hunk } of marks.values()) assert.deepEqual([kinds, tip, hunk], [['tweak'], 'Not in the game\'s files (new)', undefined]);
 });
 
-test('a long file that is different throughout is compared without holding up the typing', async () => {
-  const sound = await readJson('config/sound.json');
+test('a long file that is different throughout is compared without holding up the typing', () => {
+  const sound = readJson('config/sound.json');
   // Each key typed waits for this, so where every line differs it is one change: looking for some that are the same would take about 0.6 s.
   const text = JSON.stringify(sound, null, 2), wider = JSON.stringify(sound, null, 4);
   const marks = marksOf(wider, { shipped: text, saved: text });

@@ -16,7 +16,7 @@ import type { Channel } from '../src/net.ts';
 import type { NetMessage, StartInfo } from '../src/protocol.ts';
 
 // As src/boot.ts does.
-const { ships: SHIPPED } = await readJson('config/ships/index.json') as { ships: string[] };
+const { ships: SHIPPED } = readJson('config/ships/index.json') as { ships: string[] };
 setOwnShips(SHIPPED);
 await loadErrorReporting();
 beforeEach(clearReports);
@@ -196,7 +196,7 @@ test('a fight of the gauntlet is told apart from a duel, with the upgrades of th
 });
 
 test('a fight with a ship of the player\'s own is reported as tweaked, and the ship as custom', async () => {
-  const mine = await readJson('config/ships/talon_interceptor.json') as object;
+  const mine = readJson('config/ships/talon_interceptor.json') as object;
   const p = await openGame({ tweaks: { 'config/ships/my_ship.json': { ...mine, id: 'my_ship' }, 'config/ships/index.json': { ships: [...SHIPPED, 'my_ship'] } } }), { game } = p;
   game.startMatch({ ships: ['my_ship', 'talon_interceptor'], humans: [true, true], seed: 1 });
   for (let i = 0; i < 40; i++) game.matchStats!.frame(16);
@@ -218,13 +218,9 @@ test('a battle under tweaked campaign rules is reported as tweaked, a duel besid
 /** A connection with nobody at the other end. */
 const nobody = (): Channel => ({ send() {}, close() {}, onMessage() {}, onClose() {} });
 
-test('online, the config in use says whether a fight is tweaked, whatever is saved meanwhile', async () => {
-  const p = await openGame(), { game } = p, own = { 'config/game.json': { combat: { repeatsPerSecond: 5 } } };
+test('online, the config in use says whether a fight is tweaked, whatever its player has saved', async () => {
+  const own = { 'config/game.json': { combat: { repeatsPerSecond: 5 } } }, p = await openGame({ tweaks: own }), { game } = p;
   game.connectOnline(nobody(), 1, 'TEST');
-  assert.equal(game.fightTweaked, 'no');
-  // A save of the guest's own that lands now is for later.
-  await game.applyTweaks(own);
-  assert.equal(game.fightTweaked, 'no');
   for (const [files, tweaked, note] of [
     [own, 'yes', 'Playing with the host\'s config tweaks for this game.'],
     [{ 'config/controls.json': { mute: 'KeyN' } }, 'no', 'Playing with the host\'s config (no tweaks).'],
