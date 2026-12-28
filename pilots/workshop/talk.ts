@@ -71,6 +71,8 @@ export async function build(folder: string, name: string, c: Contestant, budget:
   if (t.contestant !== c.id) throw new Error(`${name} is by ${t.contestant}, not ${c.id}`);
   // (It may be given more, or less, as it goes on.)
   if (t.ended === 'money' && budget > t.budget) t.ended = null;
+  // (If tools are still to be used, what they say comes first, with what is left.)
+  if (budget !== t.budget && !t.ended && !t.calls.length) t.messages.push({ role: 'user', content: says(`You now have $${budget} in all, and $${(budget - spentBy(t)).toFixed(2)} of it left. Go on.`) });
   t.budget = budget;
   // (It was out when somebody died, and may have been charged for.)
   t.lost += t.out;

@@ -42,7 +42,7 @@ export const TOOLS = {
   },
   restore_version: { description: 'Makes a saved version the current program again.', fields: { version: version('Which') }, required: ['version'] },
   save_version: {
-    description: `Saves the current program as the next version (\`v1\`, \`v2\`...). Only saved versions count in the end: the last ${KEPT} are compared, and the best is your pilot.`,
+    description: `Saves the current program as the next version (\`v1\`, \`v2\`...). In the end the program as it stands is saved too, the last ${KEPT} versions are compared, and the best is your pilot.`,
     fields: { note: { type: 'string', description: 'What is new in it, in a few words' } },
   },
   fly: { description: 'Has a program fight, and says how it did: the points, by enemy and by ship, how ships were lost, and the numbers of the fights, for `inspect_fight`.', fields: { version: version('Who flies. Usually `current`'), ...FIGHTS } },

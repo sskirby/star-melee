@@ -100,8 +100,8 @@ test('with ships of its choice a pilot keeps its ship, and changes places only',
 
 test('fights are in new arenas each time, unless old ones are asked for', () => withBench(async (b) => {
   b.state.code = THRUSTS;
-  await use(b, ...[{}, {}, { first_arena: 0 }].map((more): [string, unknown] => ['fly', { against: ['easy'], fights: 2, ...more }]));
-  assert.deepEqual(b.state.fights.map((f) => f.bout.arena), [0, 0, 1, 1, 0, 0]);
+  await use(b, ...[{ first_arena: 0 }, {}, { first_arena: 0 }, {}].map((more): [string, unknown] => ['fly', { against: ['easy'], fights: 2, ...more }]));
+  assert.deepEqual(b.state.fights.map((f) => f.bout.arena), [0, 0, 1, 1, 0, 0, 2, 2]);
 }));
 
 test('a pilot can fight its author\'s older versions', () => withBench(async (b) => {
@@ -112,10 +112,10 @@ test('a pilot can fight its author\'s older versions', () => withBench(async (b)
   assert.ok(flown.includes('| v1 | '), flown);
 }));
 
-test('an arena asked for by its number doesn\'t change which come next', () => withBench(async (b) => {
+test('only arenas that were flown before can be asked for, or the next', () => withBench(async (b) => {
   b.state.code = THRUSTS;
-  await use(b, ['fly', { against: ['easy'], fights: 2, first_arena: 995_999 }], ['fly', { against: ['easy'], fights: 2 }]);
-  assert.deepEqual(b.state.fights.map((f) => f.bout.arena), [995_999, 995_999, 0, 0]);
+  const [flown] = await use(b, ['fly', { against: ['easy'], fights: 2, first_arena: 1 }]);
+  assert.ok(flown.includes('the next new one, 0'), flown);
 }));
 
 test('in fights of the same ship both pilots fly it', () => withBench(async (b) => {
@@ -191,8 +191,9 @@ test('a fight can be looked into second by second, with what the pilot logged', 
 
 test('a part of a fight can be looked into', () => withBench(async (b) => {
   b.state.code = LOGS;
-  const [, seen] = await use(b, ['fly', { against: ['easy'], fights: 2 }], ['inspect_fight', { fight: 1, from: 1, to: 1.5 }]);
-  assert.deepEqual(seen.split('\n').filter((l) => /^\| \d/.test(l)).map((l) => l.split(' | ')[0]), ['| 1']);
+  const [, start, end] = await use(b, ['fly', { against: ['easy'], fights: 2 }], ['inspect_fight', { fight: 1, to: 0.5 }], ['inspect_fight', { fight: 1, from: 1 }]);
+  const rows = (seen: string) => seen.split('\n').filter((l) => /^\| \d/.test(l)).map((l) => l.split(' | ')[0]);
+  assert.deepEqual([rows(start), rows(end)[0]], [['| 0'], '| 1']);
 }));
 
 test('a look at a time after the end of a fight says how long that was', () => withBench(async (b) => {
@@ -241,6 +242,13 @@ test('the best of the saved versions counts, not the last', () => withBench(asyn
   b.state.code = DIVES;
   assert.equal((await b.choose(2))!.name, 'v1');
   assert.equal(await readFile(path.join(folder, 'final', 'one.js'), 'utf8'), hunter);
+}, { seconds: 15, threads: 2 }));
+
+test('work that goes on after the choice leads to a new one', () => withBench(async (b) => {
+  await use(b, ['write_program', { code: DIVES }]);
+  await b.choose(1);
+  await use(b, ['write_program', { code: THRUSTS }]);
+  assert.equal((await b.choose(1))!.name, 'v2');
 }, { seconds: 15, threads: 2 }));
 
 test('only the last six versions are compared in the end', () => withBench(async (b) => {
@@ -399,9 +407,10 @@ test('a question is noted down before it is asked, with all that it can cost', (
 }));
 
 test('a talk that ran out of money goes on when it is given more', () => withFolder(async (folder) => {
-  const ask: Ask = async () => wants([], { dollars: 1 });
+  const seen: string[] = [], ask: Ask = async (_c, messages) => { seen.push(heard(messages)); return wants([], { dollars: 1 }); };
   assert.equal((await build(folder, 'one', haiku, 0.001, noted(), { ask })).ended, 'money');
-  assert.deepEqual([(await build(folder, 'one', haiku, 2, noted(), { ask })).answers.length > 0], [true]);
+  await build(folder, 'one', haiku, 2, noted(), { ask });
+  assert.ok(seen[0].startsWith('You now have $2 in all'), seen[0]);
 }));
 
 test('a talk that stopped goes on where it was', () => withFolder(async (folder) => {

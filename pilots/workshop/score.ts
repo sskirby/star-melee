@@ -16,7 +16,7 @@ const students = (degrees: number): number => [12.71, 4.3, 3.18, 2.78, 2.57, 2.4
 export function scoreOf(each: readonly number[]): Score {
   const n = each.length, share = each.reduce((t, p) => t + p, 0) / n;
   const spread = each.reduce((t, p) => t + (p - share) ** 2, 0) / (n - 1);
-  return { share, range: n > 1 ? students(n - 1) * Math.sqrt(spread / n) : 1 };
+  return { share, range: n > 1 ? Math.min(1, students(n - 1) * Math.sqrt(spread / n)) : 1 };
 }
 
 /** What somebody got in each arena, on average, by the arena's number. */

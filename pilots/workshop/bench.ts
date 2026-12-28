@@ -83,6 +83,8 @@ export class Workbench {
     state.answers = Object.fromEntries(calls.flatMap(({ id }) => (Object.hasOwn(state.answers, id) ? [[id, state.answers[id]]] : [])));
     for (const { id, tool, input } of calls) {
       if (Object.hasOwn(state.answers, id)) continue;
+      // (Work that goes on may lead to a better version.)
+      delete state.chosen;
       state.answers[id] = await this.use(tool, input);
       await this.save();
     }
@@ -181,7 +183,7 @@ export class Workbench {
     if (all > MOST_AT_ONCE) throw new Wrong(`That would be ${all} fights, and ${MOST_AT_ONCE} are the most at once`);
     if (all > this.fightsLeft) throw new Wrong(`That would be ${all} fights, and you have ${this.fightsLeft} left`);
     const first = Math.floor((input.first_arena as number | undefined) ?? this.state.nextArena), bouts: Bout[] = [];
-    if (first + arenas > FINAL_SEED - FIRST_SEED) throw new Wrong(`There is no arena ${first + arenas - 1}`);
+    if (first > this.state.nextArena) throw new Wrong(`\`first_arena\` is for arenas that were flown before, or the next new one, ${this.state.nextArena}`);
     const own = input.ships as string[] | undefined, theirs = input.enemy_ships as string[] | undefined, same = input.same_ship as boolean | undefined;
     if (same && theirs) throw new Wrong('Give `enemy_ships` or `same_ship`, not both');
     const pairs = same ? (own ?? PRACTICE_SHIPS).map((s) => [s, s])
@@ -192,7 +194,7 @@ export class Workbench {
       // (With ships of its choice the author's pilot keeps its ship, and only the places are swapped.)
       bouts.push({ seats: [foe, 0], ship: own || theirs ? other : mine, otherShip: own || theirs ? mine : other, seed, arena });
     }
-    if (input.first_arena === undefined) this.state.nextArena = first + arenas;
+    this.state.nextArena = Math.max(this.state.nextArena, first + arenas);
     return { bouts, first };
   }
 
