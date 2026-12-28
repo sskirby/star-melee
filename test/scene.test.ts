@@ -552,18 +552,18 @@ test('after a battle the bright ring does not jump as the result comes up, and t
   t.mock.method(performance, 'now', () => clock += 1000);
   const before = pulse(), { match } = k.config.game, { replaySeconds } = match;
   match.replaySeconds = -match.endDelay; // (from the very end)
-  k.watchReplay();
+  k.rewatch.watch();
   play(k, 1);
   assert.notEqual(k.overlay, 'replay');
   near(pulse(), before, 0.02, 'while the replay gets ready');
   t.mock.restoreAll();
-  k.endReplay();
+  k.rewatch.end();
   match.replaySeconds = replaySeconds;
-  k.watchReplay();
+  k.rewatch.watch();
   for (let i = 0; i < 400 && k.overlay !== 'replay'; i++) { play(k, 1); await new Promise((done) => { setImmediate(done); }); }
   play(k, 6);
   assert.ok(ring().shown, 'a replay has no countdown');
-  k.endReplay();
+  k.rewatch.end();
   assert.deepEqual(shown(startRings(k, 0.1)), [true, true], 'nor has a duel after it');
 });
 

@@ -137,7 +137,7 @@ for (const [where, phone, viewport] of [['a computer', false, { width: 1280, hei
       const k = window.kirbyMelee;
       k.world!.damageShip(k.world!.ships[1], 9999);
       for (let i = 0; i < 60 * 20 && k.state !== 'over'; i++) k.tick(1 / 60);
-      k.watchReplay();
+      k.rewatch.watch();
       for (let i = 0; i < 5; i++) k.tick(1 / 60);
     });
     expect(await sweep([...always, '#replay > [data-keep-clear]', '#btn-settings']), 'a replay').toEqual([]);

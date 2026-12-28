@@ -924,7 +924,7 @@ test('a spectator who comes while the host watches a replay sees how the fight e
   finish(r);
   const ended = r.host.world!, replay = new Replay(r.host.recording!);
   replay.advance();
-  r.host.resultWorld = ended; // as Game.playReplay swaps them
+  r.host.resultWorld = ended; // as Rewatch.play swaps them
   r.host.world = replay.world;
   r.watch(await browser());
   r.settleTo(() => r.watchers[0].state === 'over', 'the spectator has the result');

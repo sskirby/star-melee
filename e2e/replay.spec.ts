@@ -40,7 +40,7 @@ test('the result screen plays the last seconds again, and comes back as it was',
   expect(length).toBeGreaterThan(replaySeconds + endDelay + 1);
 
   await page.getByRole('button', { name: 'Watch replay' }).click();
-  await play(page, 200, 'k.world === k.replay?.world');
+  await play(page, 200, 'k.world === k.rewatch.replay?.world');
   await expect(bar(page)).toBeVisible();
   await expect(result(page)).toBeHidden();
   expect(Math.abs(length - (await time(page)) - replaySeconds - endDelay)).toBeLessThan(0.05);
@@ -64,8 +64,8 @@ test('the result screen plays the last seconds again, and comes back as it was',
   await press(page, 'Space');
 
   // The replay's own ending has the crew of the real one. Then the result screen is back.
-  await page.evaluate(() => { const k = window.kirbyMelee, { world } = k.replay!; world.onEvent = (ev, w) => { if (ev.type === 'over') document.title = JSON.stringify([w.winner, w.ships.map((s) => s.crew)]); }; });
-  await play(page, 60 * 20, '!k.replay');
+  await page.evaluate(() => { const k = window.kirbyMelee, { world } = k.rewatch.replay!; world.onEvent = (ev, w) => { if (ev.type === 'over') document.title = JSON.stringify([w.winner, w.ships.map((s) => s.crew)]); }; });
+  await play(page, 60 * 20, '!k.rewatch.replay');
   expect(JSON.parse(await page.title())).toEqual([await page.evaluate(() => window.kirbyMelee.world!.winner), before]);
   await expect(bar(page)).toBeHidden();
   expect(await result(page).innerText()).toBe(shown);
@@ -83,7 +83,7 @@ test('the timeline shows the moment, and dragging it goes there, back or on, as 
   await openGame(page);
   const length = await fight(page);
   await page.locator('#btn-replay').click();
-  await play(page, 200, 'k.world === k.replay?.world');
+  await play(page, 200, 'k.world === k.rewatch.replay?.world');
   await play(page, 60);
   expect(await position(page)).toBeCloseTo((await time(page)) / length, 2);
   const shown = await page.locator('#replay-time').innerText();
@@ -100,7 +100,7 @@ test('the timeline shows the moment, and dragging it goes there, back or on, as 
     expect(await position(page)).toBeCloseTo((await time(page)) / length, 2);
   }
   // The sounds from before were thrown away once, not on every move: that takes too long.
-  const made = await page.evaluate(() => { const { sound } = window.kirbyMelee; let n = 0; const connect = sound['connect']; sound['connect'] = (ctx) => { n++; connect.call(sound, ctx); }; for (const at of [0.3, 0.25, 0.2]) { window.kirbyMelee.seekReplay(at); do window.kirbyMelee.tick(1 / 60); while (window.kirbyMelee.replay!.jumped); } sound['connect'] = connect; return [!!sound.ctx, sound['paused'], n]; });
+  const made = await page.evaluate(() => { const { sound } = window.kirbyMelee; let n = 0; const connect = sound['connect']; sound['connect'] = (ctx) => { n++; connect.call(sound, ctx); }; for (const at of [0.3, 0.25, 0.2]) { window.kirbyMelee.rewatch.seek(at); do window.kirbyMelee.tick(1 / 60); while (window.kirbyMelee.rewatch.replay!.jumped); } sound['connect'] = connect; return [!!sound.ctx, sound['paused'], n]; });
   expect(made).toEqual([true, true, 0]);
   const at = await time(page);
   await play(page, 30);
@@ -139,7 +139,7 @@ test('Space in the middle of a drag, or the other mouse button, leaves the hold 
   await openGame(page);
   await fight(page);
   await page.locator('#btn-replay').click();
-  await play(page, 200, 'k.world === k.replay?.world');
+  await play(page, 200, 'k.world === k.rewatch.replay?.world');
   const moves = async () => { const from = await time(page); await play(page, 30); return (await time(page)) !== from; };
   const here = await onTimeline(page, 0.4);
   await page.mouse.move(...here);
@@ -159,7 +159,7 @@ test('Space in the middle of a drag, or the other mouse button, leaves the hold 
   // Another window taking over mid-drag lets go of it, and pauses.
   await page.mouse.down();
   await page.evaluate(() => window.dispatchEvent(new Event('blur')));
-  expect(await page.evaluate(() => [window.kirbyMelee.replay!.held, window.kirbyMelee.replay!.paused])).toEqual([false, true]);
+  expect(await page.evaluate(() => [window.kirbyMelee.rewatch.replay!.held, window.kirbyMelee.rewatch.replay!.paused])).toEqual([false, true]);
   await page.mouse.up();
 });
 
@@ -167,9 +167,9 @@ test('a second finger on the timeline does not let go of it for the first', asyn
   await openGame(page);
   await fight(page);
   await page.locator('#btn-replay').click();
-  await play(page, 200, 'k.world === k.replay?.world');
+  await play(page, 200, 'k.world === k.rewatch.replay?.world');
   const held = await page.locator('#replay-timeline').evaluate((el) => {
-    const send = (type: string, pointerId: number) => { el.dispatchEvent(new PointerEvent(type, { bubbles: true, pointerId, pointerType: 'touch' })); return window.kirbyMelee.replay!.held; };
+    const send = (type: string, pointerId: number) => { el.dispatchEvent(new PointerEvent(type, { bubbles: true, pointerId, pointerType: 'touch' })); return window.kirbyMelee.rewatch.replay!.held; };
     return [send('pointerdown', 1), send('pointerdown', 2), send('pointerup', 2), send('pointerup', 1)];
   });
   expect(held).toEqual([true, true, true, false]);
@@ -179,7 +179,7 @@ test('the timeline moves by keys, and focusing it does not stop the replay', asy
   await openGame(page);
   await fight(page);
   await page.locator('#btn-replay').click();
-  await play(page, 200, 'k.world === k.replay?.world');
+  await play(page, 200, 'k.world === k.rewatch.replay?.world');
   await page.locator('#replay-timeline').focus();
   const before = await time(page);
   await play(page, 30);
@@ -188,7 +188,7 @@ test('the timeline moves by keys, and focusing it does not stop the replay', asy
   await play(page, 1);
   expect(await time(page)).toBeLessThan(0.1);
   await page.keyboard.press('End');
-  await play(page, 200, 'k.replay?.ready');
+  await play(page, 200, 'k.rewatch.replay?.ready');
   await play(page, 5);
   await expect(page.locator('#btn-replay-pause')).toHaveText(/Play/);
   expect(await position(page)).toBe(1);
@@ -208,7 +208,7 @@ test('a paused replay holds the picture still, its sounds are the fight\'s witho
     renderer.shake = 14;
   });
   await page.locator('#btn-replay').click();
-  await play(page, 200, 'k.world === k.replay?.world');
+  await play(page, 200, 'k.world === k.rewatch.replay?.world');
   expect(await page.evaluate(() => window.kirbyMelee.renderer.shake)).toBe(0);
   const moved = () => page.evaluate(() => {
     const k = window.kirbyMelee, w = window as unknown as { moved: number[] };
@@ -222,7 +222,7 @@ test('a paused replay holds the picture still, its sounds are the fight\'s witho
   await press(page, 'Space');
   expect(await moved()).toBe(0);
   await press(page, 'Space');
-  await play(page, 60 * 40, '!k.replay');
+  await play(page, 60 * 40, '!k.rewatch.replay');
   const heard = await page.evaluate(() => (window as unknown as { heard: string[] }).heard);
   expect(heard).toContain('explosion');
   expect(heard).not.toContain('over');

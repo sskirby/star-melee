@@ -66,9 +66,9 @@ export class HudUpdates {
     if (holdClock) { holdClock.textContent = this.g.clockText; holdClock.hidden = !holdClock.textContent; }
     this.updatePointers();
     this.updateRocks();
-    const timeline = this.g.replay && document.querySelector<HTMLInputElement>('#replay-timeline');
+    const timeline = this.g.rewatch.replay && document.querySelector<HTMLInputElement>('#replay-timeline');
     if (timeline) {
-      const { position, length } = this.g.replay!;
+      const { position, length } = this.g.rewatch.replay!;
       timeline.value = String(Math.round(position * Number(timeline.max)));
       const at = clock(position * length);
       document.getElementById('replay-time')!.textContent = at;

@@ -55,6 +55,7 @@ adding to that file or writing a helper of your own.
 - **New way to play:** those two files, a `ModeId` (`src/modes/mode.ts`), the object in `MatchFlow` and its line in `picked`, and its line in `src/mode-screens.ts`. A tab of
   its own on the menu also takes a `Mode`, with its place in `MODES` and, if it is never online, in `isOnlineMode` (`src/modes.ts`). Online, also a `MatchMode`
   (`src/protocol.ts`) and what `beginMatch` (`src/online.ts`) does for it.
+- **Watching a fight again** (the replay and the highlights): `Rewatch` in `src/rewatch.ts`, which `Game` has as `rewatch`.
 - **HUD:** what it is made of in `src/hud-ui.tsx`, and what changes on it every frame in `src/hud.ts`, which writes to the page itself.
 - **Campaign:** `Campaign` (`src/campaign.ts`) holds the state, the map and the fleet. What is about one subject is in a file of its own, as functions that
   take the campaign first (`wayOf(c, patrol)`): its battles (`src/campaign-battle.ts`), how the Dominion's ships go about (`src/dominion.ts`), quests, factions, the market, rivals... What the screens say: `src/campaign-words.ts`.

@@ -1,7 +1,7 @@
 // The moments of a fight worth seeing again: crashes with their roasts, kills from afar, ships that took each other out, one that destroyed
 // several, one that never got to hit back, a narrow win and the blow that decided it. A Recording (src/replay.ts) has a FightLog
 // that notes who hit whom and each lost ship as the fight goes, and `highlightsOf` picks from that once it is over.
-// Game (src/main.ts) plays them before the result. The numbers and lines: "highlights" in config/game.json. No DOM in here.
+// Rewatch (src/rewatch.ts) plays them before the result. The numbers and lines: "highlights" in config/game.json. No DOM in here.
 
 import type { HitRecord, HurtBy, Ship } from './entities.ts';
 import type { World } from './sim.ts';

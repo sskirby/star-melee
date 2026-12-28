@@ -221,7 +221,7 @@ test('the gear names its key on a result', async () => {
 
 test('the gear names no key on a replay, which uses H itself', async () => {
   const p = await resultWithH();
-  p.game.watchReplay();
+  p.game.rewatch.watch();
   p.tickUntil(() => p.shows('replay'), 300);
   assert.equal(gearTitle(p), 'Settings');
 });
@@ -395,15 +395,15 @@ test('a replay stands still behind the settings', async () => {
   game.startMatch({ seed: 1 });
   for (let i = 0; i < 120; i++) game.tick(1 / 60);
   p.destroy(0);
-  game.watchReplay();
+  game.rewatch.watch();
   p.tickUntil(() => game.overlay === 'replay', 600);
   for (let i = 0; i < 10; i++) game.tick(1 / 60);
   assert.equal(p.shows('btn-settings'), true);
   game.openSidePage('settings');
-  const at = game.replay!.position;
+  const at = game.rewatch.replay!.position;
   for (let i = 0; i < 60; i++) game.tick(1 / 60);
-  assert.equal(game.replay!.position, at);
+  assert.equal(game.rewatch.replay!.position, at);
   p.press('Escape');
   for (let i = 0; i < 10; i++) game.tick(1 / 60);
-  assert.deepEqual([game.overlay, game.replay!.position > at], ['replay', true], 'Esc does not end it');
+  assert.deepEqual([game.overlay, game.rewatch.replay!.position > at], ['replay', true], 'Esc does not end it');
 });
