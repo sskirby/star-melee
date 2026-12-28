@@ -18,7 +18,7 @@
   },
   "devDependencies": {
     "@anthropic-ai/sdk": "1.23.0",
-    "@playwright/test": "1.63.0",
+    "@playwright/test": "1.66.1",
     "@tailwindcss/vite": "4.3.5",
     "@types/node": "26.6.12",
     "@types/react": "19.3.4",
@@ -28,7 +28,7 @@
     "tailwindcss": "4.3.5",
     "ts-json-schema-generator": "3.0.0",
     "typescript": "7.1.2",
-    "vite": "8.4.4"
+    "vite": "8.4.5"
   },
   "dependencies": {
     "@codemirror/commands": "6.11.2",
