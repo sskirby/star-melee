@@ -31,3 +31,12 @@ one there when a look repeats, rather than copying class lists between screens. 
 next to the utilities (`ship-card`, `sel`, `lost`, `p0`...) are hooks for the
 tests and `updateHud`; keep them. The config editor keeps ordinary CSS in
 `styles.css`, since it builds its DOM from HTML strings.
+
+## What the owner wants of every screen
+
+- A control sits in the same place on computers and phones. Boxes keep their size, so that nothing jumps.
+- Text on a card is never cut short, and every mode shows the same ship card. The menu has no help text: that is for How to play.
+- What can't be undone is held for about a second (`HoldButton`), with no dialog to confirm it and no way round the hold.
+- Good news doesn't stay on the screen.
+- During a fight there is no list of ships, and by touch a player can thrust and turn at once. The pause menu has no volume slider.
+- In the campaign no popup covers the ships in the dock.

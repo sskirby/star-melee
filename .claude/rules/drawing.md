@@ -23,6 +23,9 @@ paths:
 
 # Drawing (three.js)
 
+What the owner wants of the look: nothing on a ship looks like a shield unless it stops shots; a hull flashes only for a moment when hit, or it
+looks like a lasting effect; the camera moves alike in every kind of fight; the ring at the start is only for ships that people fly.
+
 - A frame shows the world between its last two steps (`src/between-steps.ts`): places and `angle`s are taken care
   of. Add any other number that moves a drawn thing a little every step to `JUMPED` there, or it stutters on a 144 Hz screen.
 - Free meshes with `freeTree` and a lone material with `freeMaterial`
