@@ -273,3 +273,17 @@ test('the stat card says which way guns at both ends fire, and that they swivel'
   assert.equal(said('torch_corvette', 'Swivels'), '20° a round');
   assert.equal(said('variable_kestrel', 'Swivels'), undefined, 'a burst straight ahead');
 });
+
+for (const [destination, words] of [['behindEnemy', 'behind the enemy'], ['random', 'somewhere far off']] as const) {
+  test(`a card says in words that a jump lands ${words}`, () => {
+    const fold = ability(byId('fold_navigator'), 'secondary', 'teleport');
+    assert.equal(rowOf({ ...fold, destination }, 'Lands'), words);
+  });
+}
+
+for (const [velocity, words] of [['keep', 'drifts on'], ['rotate', 'turns with the ship'], ['reverse', 'reversed'], ['stop', 'stops dead']] as const) {
+  test(`a card says in words that a maneuver's course ${words === 'reversed' ? 'is reversed' : words}`, () => {
+    const turn = ability(byId('starwing_brawler'), 'secondary', 'maneuver');
+    assert.equal(rowOf({ ...turn, velocity }, 'Course'), words);
+  });
+}

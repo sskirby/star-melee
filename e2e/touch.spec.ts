@@ -264,7 +264,7 @@ test('an ability button is dimmed while there is not the energy for it', async (
   await expect(secondary).toHaveCSS('opacity', '0.35');
 });
 
-test('the resting stick hides while a ship is under it', async ({ page }) => {
+test('the resting stick moves from under a ship, and once it has been used hides there instead', async ({ page }) => {
   await noPixels(page);
   await openGame(page);
   await page.evaluate(() => {
@@ -280,17 +280,39 @@ test('the resting stick hides while a ship is under it', async ({ page }) => {
     Object.assign(view, { x: s.x - (x - innerWidth / 2) / scale, y: s.y + (y - innerHeight / 2) / scale });
     k.tick(0); // drawn there, with no time passing
   }, [x, y, i]);
-  const at = await centre(page, '#touch-rest');
+  // Where it belongs: it may have moved already, as your ship starts there.
+  const at = await rest.evaluate((el: HTMLElement) => { const area = el.offsetParent!.getBoundingClientRect(); return { x: area.left + el.offsetLeft + el.offsetWidth / 2, y: area.top + el.offsetTop + el.offsetHeight / 2 }; });
+  // Before a thumb has been on the stick, the hint moves out from under your own ship.
   await showAt(at.x, at.y);
+  await expect(rest).toHaveCSS('opacity', '0.6');
+  const moved = (await rest.boundingBox())!;
+  expect(moved.y + moved.height).toBeLessThan(at.y);
+  await showAt(at.x, at.y - 10); // a ship that drifts doesn't push it along
+  expect((await rest.boundingBox())!.y).toBe(moved.y);
+  // Nor does it lie over what says that others keep clear of it, such as the ping.
+  await page.evaluate(({ x, y, width, height }) => {
+    const ping = Object.assign(document.createElement('div'), { id: 'in-the-way' });
+    ping.dataset.keepClear = '';
+    Object.assign(ping.style, { position: 'fixed', left: `${x}px`, top: `${y}px`, width: `${width}px`, height: `${height / 2}px` });
+    document.body.append(ping);
+    window.kirbyMelee.updateHud();
+  }, moved);
+  const aside = (await rest.boundingBox())!;
+  expect(aside.x >= moved.x + moved.width || aside.y >= moved.y + moved.height / 2).toBe(true);
+  await page.evaluate(() => document.getElementById('in-the-way')!.remove());
+  const first = await page.context().newCDPSession(page);
+  await touch(first, 'touchStart', [{ ...at, id: 1 }]);
+  await expect(rest).toHaveCount(0);
+  await touch(first, 'touchEnd', []);
+  // From then on it is hidden there instead.
   await expect(rest).toHaveCSS('opacity', '0');
   // As the thumb lifts, the new ring is hidden from the start.
-  const cdp = await page.context().newCDPSession(page);
-  await touch(cdp, 'touchStart', [{ ...at, id: 1 }]);
+  await touch(first, 'touchStart', [{ ...at, id: 1 }]);
   await expect(rest).toHaveCount(0);
   await page.evaluate(() => {
     new MutationObserver(() => { const el = document.querySelector('#touch-rest'); if (el) (window as unknown as { __first: string }).__first ??= getComputedStyle(el).opacity; }).observe(document.querySelector('#touch-stick')!, { childList: true });
   });
-  await touch(cdp, 'touchEnd', []);
+  await touch(first, 'touchEnd', []);
   await expect(rest).toHaveCount(1);
   expect(await page.evaluate(() => (window as unknown as { __first: string }).__first)).toBe('0');
 
