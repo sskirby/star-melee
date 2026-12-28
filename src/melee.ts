@@ -33,7 +33,7 @@ const GIVE_BACK_MS = 2000;
 export const START_PATIENCE = 10;
 
 interface Seat {
-  /** No two that were ever given have the same: whether the same players go on is told by it. */
+  /** Whether the same players go on is told by it: everyone has their own, also in a later room of this session, and all computers have the same. */
   id: string;
   /** Null for the host's own, the computer's, and that of a player who is lost. */
   ch: Channel | null;
@@ -47,8 +47,16 @@ interface Seat {
   newer?: boolean;
 }
 
-let given = 0;
-const seatFor = (ch: Channel | null = null): Seat => ({ id: `seat ${++given}`, ch, token: ch?.token ?? '', leftAt: 0, heard: 0 });
+/** The players who gave no token (Seat.token), by their connection. */
+const strangers = new WeakMap<Channel, string>();
+let met = 0;
+function idOf(ch: Channel): string {
+  if (ch.token) return `player ${ch.token}`;
+  if (!strangers.has(ch)) strangers.set(ch, `stranger ${++met}`);
+  return strangers.get(ch)!;
+}
+const seatOfOurs = (id: 'host' | 'computer'): Seat => ({ id, ch: null, token: '', leftAt: 0, heard: 0 });
+const seatFor = (ch: Channel): Seat => ({ id: idOf(ch), ch, token: ch.token ?? '', leftAt: 0, heard: 0 });
 
 export class MeleeRoom {
   private readonly session: OnlineSession;
@@ -66,7 +74,7 @@ export class MeleeRoom {
     this.session = session;
     const g = session.game;
     g.crowd = [];
-    this.sit(g.newcomer(true), seatFor());
+    this.sit(g.newcomer(true), seatOfOurs('host'));
     this.sayMyName();
     this.fill();
   }
@@ -163,7 +171,7 @@ export class MeleeRoom {
 
   addComputer(): void {
     if (this.playing || this.crowd.length >= MELEE_SEATS) return;
-    this.sit(this.session.game.newcomer(false), seatFor());
+    this.sit(this.session.game.newcomer(false), seatOfOurs('computer'));
     this.crowd[0].ready = false; // (or it would start a match at once, if the host was ready with nobody to fight)
     this.tell();
   }

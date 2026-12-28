@@ -313,7 +313,7 @@ test('on a phone the fight\'s panels are small', async ({ page }) => {
     const k = window.kirbyMelee, ids = k.config.ships.map((s) => s.id);
     const longest = [...k.config.ships].sort((a, b) => b.name.length - a.name.length)[0].id;
     k.setRendering(false);
-k.setMode('melee');
+    k.setMode('melee');
     while (k.crowd.length > 2) k.removeSeat(2);
     k.crowd[0].team = [longest, ...ids.slice(0, 5)];
     k.crowd[1].team = ids.slice(6, 12);

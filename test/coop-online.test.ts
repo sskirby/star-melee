@@ -289,14 +289,14 @@ test('the first fight\'s result, sent again during the second, changes nothing',
   inStep(r);
 });
 
-test('the last fight of a run can only be replayed where it went as the host says', async () => {
-  for (const drifted of [false, true]) {
+for (const [what, drifted] of [['can be replayed by both', false], ['can\'t be replayed by a guest whose fight went another way than the host\'s', true]] as const) {
+  test(`the last fight of a run ${what}`, async () => {
     const r = await run();
     for (const g of drifted ? [r.host] : [r.host, r.guest]) { finish(g, 0, 0); g.world!.endTimer = 9.5 * g.world!.dt; }
     r.runUntil(() => r.all((g) => g.state).every((s) => s === 'over'), 'the run is over everywhere');
     assert.deepEqual(r.all((g) => !!g.recording?.complete), [true, !drifted]);
-  }
-});
+  });
+}
 
 test('the next fight of a run starts with the input delay the last one needed', async () => {
   const r = await run(), lag = 0.05;

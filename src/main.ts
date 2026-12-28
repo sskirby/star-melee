@@ -1107,12 +1107,8 @@ export class Game extends MatchFlow {
     }
     if (by === 'Enter' || by === 'key') { this.letGo(hold); return; }
     this.hold = null;
-    if (this.choosing) return; // no countdown to stop
     if (!keys.some((k) => k !== undefined && this.keys.released.has(k))) return; // cut short, not let go
-    if (action === 'stopWaiting') {
-      if (this.state !== 'between') this.pauseOrWait();
-      return;
-    }
+    if (action === 'stopWaiting' && this.state !== 'between') this.pauseOrWait();
   }
 
   tick(dt: number): void {

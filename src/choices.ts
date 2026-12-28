@@ -169,9 +169,9 @@ export function parseLocalChoices(text: string | null): LocalChoices {
   try { saved = JSON.parse(text ?? 'null'); } catch { saved = null; }
   const players: any[] = Array.isArray(saved?.players) ? saved.players : [];
   if (saved?.mode === 'team') {
-    // A team battle, from before a melee between two teams took its place: its two players are on a side each, unless a melee has seats already.
+    // A team battle, from before a melee between two teams took its place: its two players are on a side each, unless a melee has seats already. (The first of a melee's is always a person.)
     Object.assign(saved, { mode: 'melee', twoTeams: true, pve: false });
-    if (!Array.isArray(saved.crowd)) saved.crowd = players.slice(0, 2).map((p, side) => ({ human: p?.human, skill: p?.skill, side }));
+    if (!Array.isArray(saved.crowd)) saved.crowd = players.slice(0, 2).sort((a, b) => Number(b?.human === true) - Number(a?.human === true)).map((p, side) => ({ human: p?.human, skill: p?.skill, side }));
   }
   return {
     ...(isMode(saved?.mode) ? { mode: saved.mode } : {}),

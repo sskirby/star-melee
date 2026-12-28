@@ -32,6 +32,15 @@ test('a menu saved on a team battle keeps the seats that its melee had', () => {
   assert.deepEqual(parseLocalChoices(JSON.stringify({ ...TEAM_BATTLE, crowd, pve: true })), { mode: 'melee', twoTeams: true, players: PLAYERS, crowd });
 });
 
+test('a saved team battle of the computer against player 2 has one person, who is player 1', () => {
+  const { crowd } = parseLocalChoices(JSON.stringify({ mode: 'team', players: [{ human: false, skill: 'hard' }, { human: true }] }));
+  assert.deepEqual(crowd!.map((p) => [p.human, p.skill, p.side]), [[true, undefined, 0], [false, 'hard', 1]]);
+});
+
+test('a saved team battle with players that are nothing still opens', () => {
+  assert.equal(parseLocalChoices('{"mode":"team","players":[null,7]}').mode, 'melee');
+});
+
 test('a budget saved for a team battle is not kept for a duel', () => {
   assert.deepEqual(parseLocalChoices(JSON.stringify({ ...TEAM_BATTLE, mode: 'duel' })), { mode: 'duel', players: PLAYERS });
 });

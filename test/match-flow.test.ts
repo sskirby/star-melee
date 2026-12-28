@@ -339,17 +339,25 @@ test('holding a picker key repeats it, as the system repeats the key', async () 
   assert.equal(index(), (before + 4) % list.length);
 });
 
-test('holding a key repeats a step of the budget, and a move over the ships', async () => {
+/** Two people at this keyboard in a melee, with player 2's keys on their budget. `hold`: as the system repeats a key. */
+async function onTheBudget() {
   const p = await openGame(), { game } = p;
   game.setMode('melee');
   game.addSeat('player 2');
-  const { budget } = game.picks[1], { budgetStep, minBudget } = game.config.teams;
-  const hold = (key: string, times: number) => { for (let i = 0; i < times; i++) { p.down(key); p.tick(); } p.up(key); };
   p.press('KeyI');
+  return { game, hold: (key: string, times: number) => { for (let i = 0; i < times; i++) { p.down(key); p.tick(); } p.up(key); } };
+}
+
+test('holding a key repeats a step of the budget', async () => {
+  const { game, hold } = await onTheBudget(), { budget } = game.picks[1], { budgetStep, minBudget } = game.config.teams;
   hold('KeyJ', 2);
   assert.equal(game.picks[1].budget, Math.max(minBudget, budget - 2 * budgetStep));
   hold('KeyL', 3);
   assert.equal(game.picks[1].budget, Math.max(minBudget, budget - 2 * budgetStep) + 3 * budgetStep);
+});
+
+test('holding a key repeats a move over the ships of a team', async () => {
+  const { game, hold } = await onTheBudget();
   hold('KeyK', 3);
   assert.equal(game.teamRow(game.picks[1]), 3);
 });
@@ -651,7 +659,7 @@ for (const how of ['blur', 'hidden'] as const) {
     assert.equal(p.game.state, 'menu');
   });
 
-  test(`Esc that is held between two fights leaves nothing ${when}`, async () => {
+  test(`Esc that is held between two fights is let go ${when}, so the run goes on`, async () => {
     const { p, game } = await between();
     p.down('Escape');
     p.tick(30);

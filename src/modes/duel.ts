@@ -37,8 +37,6 @@ export class DuelMode extends GameMode {
 export class PracticeMode extends DuelMode {
   override readonly id = 'practice';
 
-  override contenders(): null { return null; }
-
   override start(seed?: number): void {
     const { game } = this;
     game.enter(this);

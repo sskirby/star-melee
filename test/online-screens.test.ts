@@ -589,6 +589,15 @@ test('online the other player\'s ships are not ours to keep', async () => {
   assert.deepEqual(p.game.keptOf(p.game.picks[1]), []);
 });
 
+test('online the keys of a guest stay on their ships, as the budget is the host\'s', async () => {
+  const { p, r } = await joined(), { game } = p;
+  r.host.setMode('melee');
+  r.settle();
+  p.tick();
+  for (const key of ['KeyW', 'KeyD']) p.press(key);
+  assert.deepEqual([game.teamRow(game.picks[1]), game.picks[1].budget], [1, 60]);
+});
+
 // A budget already at its limit changes nothing.
 for (const [limit, step, key] of [['maxBudget', 1, 'KeyD'], ['minBudget', -1, 'KeyA']] as const) {
   test(`online a key that can't take the budget past ${limit} leaves a "ready" as it is`, async () => {

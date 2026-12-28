@@ -84,6 +84,29 @@ test('two teams have a score each, whoever of them is left', async () => {
   assert.equal((await blueAhead()).text('tally'), 'Blue team 2 – 1 Orange team');
 });
 
+test('a melee in which both teams lose their last ships at once is a draw', async () => {
+  const p = await menu({ teams: true });
+  play(p, 0, 1, 2);
+  assert.equal(p.text('tally'), 'Blue team 0 – 0 Orange team, 1 draw');
+});
+
+/** The colour of each name in the score. */
+const colours = (p: BareGame) => [...p.html('id="tally"').matchAll(/<bdi style="color:([^"]+)"/g)].map((m) => m[1]);
+
+test('everyone in the score has the colour of their ship', async () => {
+  const p = await oneEach();
+  assert.deepEqual(colours(p), p.game.colors.slice(0, 3));
+});
+
+test('a team in the score has its own colour, whoever of the players is in it', async () => {
+  const p = await menu({ teams: true }), { blue, orange } = p.game.config.game.render.teamColors;
+  p.game.switchSide(2);
+  p.game.switchSide(1);
+  assert.deepEqual(p.game.crowd.map((s) => s.side), [0, 0, 1]);
+  play(p, 2);
+  assert.deepEqual(colours(p), [blue[0], orange[0]]);
+});
+
 test('a screen reader hears the score of two teams', async () => {
   (await blueAhead()).assertSays('announcer', 'Score: Blue team 2, Orange team 1.');
 });
@@ -288,6 +311,29 @@ test('online the score of two teams starts again when a player changes sides', a
   assert.deepEqual(r.host.crowd.map((s) => s.side), [0, 1, 1]);
   match(r, 0);
   assert.deepEqual(scores(r), everyone(r, 0, 1, 0));
+});
+
+for (const who of ['host', 'guest'] as const) {
+  test(`online the score of a melee goes on after the ${who} only looked at another mode`, async () => {
+    const r = await twoPlayed();
+    r[who].setMode('duel');
+    r.settle();
+    assert.deepEqual(all(r).map((g) => g.mode), ['duel', 'duel', 'duel']);
+    r[who].setMode('melee');
+    r.settle();
+    match(r, 1, 2);
+    assert.deepEqual(scores(r), everyone(r, 2, 0, 1, 0));
+  });
+}
+
+test('online a computer that goes and one that comes in its place are the same to the score', async () => {
+  const r = await online(2);
+  r.host.addSeat('computer');
+  match(r, 1, 2);
+  r.host.removeSeat(2);
+  r.host.addSeat('computer');
+  match(r, 1, 2);
+  assert.deepEqual(scores(r), everyone(r, 2, 0, 0, 0));
 });
 
 test('online the score of a melee does not count for the duels after it', async () => {
