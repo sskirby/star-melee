@@ -107,6 +107,21 @@ test('the special button holds the ship\'s special for as long as it is pressed'
   await expect.poll(() => held(page)).toMatchObject({ primary: false, secondary: false });
 });
 
+test('the longest word on a fire button stays inside its ring', async ({ page }) => {
+  await openGame(page);
+  await page.evaluate(() => window.kirbyMelee.startMatch({ ships: ['golden_improbability', 'red_marlin'], humans: [true, false], seed: 7 }));
+  const button = page.locator('#touch-secondary');
+  await expect(button).toHaveText('Improbability Drive');
+  // How far the corners of its lines of text are from its middle, at most, and how far the inside of the ring is.
+  const { reach, inside } = await button.evaluate((el) => {
+    const box = el.getBoundingClientRect(), text = document.createRange();
+    text.selectNodeContents(el);
+    const corners = [...text.getClientRects()].flatMap((r) => [r.left, r.right].flatMap((x) => [r.top, r.bottom].map((y) => Math.hypot(x - box.x - box.width / 2, y - box.y - box.height / 2))));
+    return { reach: Math.max(...corners), inside: el.clientWidth / 2 };
+  });
+  expect(reach).toBeLessThanOrEqual(inside);
+});
+
 test('on the practice range a tap changes ships with a thumb on the stick', async ({ page }) => {
   await page.setViewportSize({ width: 568, height: 320 }); // (now: a tap makes the page full screen, which has its own size)
   await openGame(page);

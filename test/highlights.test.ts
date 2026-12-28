@@ -219,6 +219,23 @@ test('no crash is told with the line of another while there are others', () => {
   assert.deepEqual(lines(fight(...four), { ...rules(), roasts: { ...rules().roasts, centralBody } }).toSorted(), centralBody.toSorted());
 });
 
+/** What is said of a one-sided loss in this line. */
+const oneSided = (line: string, change: Partial<FightLoss>): string[] =>
+  lines(fight(loss('A', 0, 10, { dealt: 0, ...change })), rules({ lines: { ...LINES, mismatch: [line] } }));
+
+test('a name with "The" of its own is not told with two', () => {
+  assert.deepEqual(oneSided('Stop the {killer}. The {killer} got {ship}.', { killer: { id: 1, ship: 'The Kraken', distance: 200 } }), ['Stop the Kraken. The Kraken got A.']);
+});
+
+test('a name keeps its "The" where the line has none', () => {
+  assert.deepEqual(oneSided('{killer} got {ship}.', { killer: { id: 1, ship: 'The Kraken', distance: 200 } }), ['The Kraken got A.']);
+});
+
+test('the crew that a ship brought is its full crew, whatever it lost to enemies', () => {
+  const [brought] = config.highlights.lines.mismatch.filter((l) => l.includes('brought'));
+  assert.deepEqual(oneSided(brought, { crewMax: 20, taken: 33 }), ['The A brought 20 crew to the fight and forgot the guns.']);
+});
+
 /** A fight for each kind of highlight that has lines of its own. */
 const STORIES: Record<Exclude<HighlightKind, 'crash'>, () => FightStory> = {
   trade: () => fight(...trade('A', 'B', 10, 0.5)),

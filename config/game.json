@@ -565,7 +565,7 @@
       ],
       "mismatch": [
         "Crew lost by the {ship}: {taken}. Crew lost by anybody else to it: {dealt}.",
-        "The {ship} brought {taken} crew to the fight and forgot the guns.",
+        "The {ship} brought {crew} crew to the fight and forgot the guns.",
         "The {killer} would like to thank the {ship} for the target practice."
       ],
       "final": [

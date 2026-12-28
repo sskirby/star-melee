@@ -114,7 +114,7 @@ export function highlightsOf(story: FightStory, { roasts, highlights: cfg }: Gam
     ...losses.filter((l) => l.killer && l.killer.distance >= cfg.snipeDistance).map((l) => tale('snipe', l, { ship: beside(l.ship, l.killer!.ship), killer: l.killer!.ship, distance: Math.round(l.killer!.distance) })),
     ...trades(losses, inSteps(cfg.tradeSeconds)),
     ...streaks(losses, cfg.streak),
-    ...losses.filter((l) => l.killer && l.taken >= cfg.mismatch.takenShare * l.crewMax && l.dealt <= cfg.mismatch.dealtShare * l.taken).map((l) => tale('mismatch', l, { ship: beside(l.ship, l.killer!.ship), killer: l.killer!.ship, dealt: l.dealt, taken: l.taken })),
+    ...losses.filter((l) => l.killer && l.taken >= cfg.mismatch.takenShare * l.crewMax && l.dealt <= cfg.mismatch.dealtShare * l.taken).map((l) => tale('mismatch', l, { ship: beside(l.ship, l.killer!.ship), killer: l.killer!.ship, dealt: l.dealt, taken: l.taken, crew: l.crewMax })),
     ...ending(story, cfg),
   ];
   if (all.every((t) => t.kind === 'final')) return [];
@@ -135,4 +135,9 @@ export function highlightsOf(story: FightStory, { roasts, highlights: cfg }: Gam
   return clips;
 }
 
-const filled = (line = '', words: Tale['words']): string => Object.entries(words).reduce((l, [name, word]) => l.replaceAll(`{${name}}`, String(word)), line);
+/** The line with its words filled in. (A name with an article of its own, such as "The Kraken", goes without it after that of the line.) */
+const filled = (line = '', words: Tale['words']): string => line.replace(/(\bthe )?\{(\w+)\}/gi, (all, the: string | undefined, name: string) => {
+  if (!(name in words)) return all;
+  const word = String(words[name]);
+  return the ? the + word.replace(/^the /i, '') : word;
+});
