@@ -209,9 +209,11 @@ test('a gauntlet for two goes on between two fights after the host\'s reload, wi
   await everyoneBack(r);
   assert.deepEqual(r.all((g) => [g.state, g.coop.run!.won]), r.all(() => ['between', 1]));
   assert.deepEqual(offers(), before);
-  r.host.coop.choose(0, 0);
-  r.guest.coop.choose(1, 0);
-  r.settle();
+  for (const _ of ['an upgrade', 'a way']) {
+    r.host.coop.choose(0, 0);
+    r.guest.coop.choose(1, 0);
+    r.settle();
+  }
   r.run(30);
   assert.deepEqual(r.all((g) => [g.state, g.coop.run!.won]), r.all(() => ['playing', 1]));
   goesOn(r);

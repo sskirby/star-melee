@@ -303,6 +303,10 @@ for (const [what, files, lines] of [
   ['a usual budget above the largest', { 'config/teams.json': { defaultBudget: 400 } }, inFile('config/teams.json', 'defaultBudget (400) must not be more than maxBudget (300)')],
   ['a gauntlet fight and two upgrades of one name', { 'config/gauntlet.json': { fights: [{ ...fight, score: [20, 10] }], upgrades: [upgradeA, upgradeB, { ...upgradeB, id: upgradeA.id }] } },
     inFile('config/gauntlet.json', 'fights[0].score[0] (20) must not be more than fights[0].score[1] (10)', 'upgrades[2].id is the same as upgrades[0].id, so the two share one limit')],
+  ['a boss and a mission that are not there', { 'config/gauntlet.json': { fights: [{ ...fight, stops: ['boss', 'mission'], boss: { id: 'borg', worth: 9 } }], missions: [{ id: 'picnic', worth: 9 }] } },
+    inFile('config/gauntlet.json', ...[['missions[0]', 'picnic'], ['fights[0].boss', 'borg']].map(([at, id]) => `${at}.id ("${id}") is not a mission, so a plain fight comes in its place: one of convoy, tug, flagship, kraken, jump-ship, hold-out, storm`))],
+  ['stops of a gauntlet for a boss and a mission that nothing says more of', { 'config/gauntlet.json': { fights: [{ ...fight, stops: ['boss', 'mission'] }], missions: [] } },
+    inFile('config/gauntlet.json', 'fights[0].stops has a boss, but no `boss` says which, so a ship comes in its place', 'fights[0].stops has a mission, but there are no `missions`, so a ship comes in its place')],
   ['upgrades that change nothing', { 'config/gauntlet.json': { upgrades: [upgradeB, idle, { ...idle, id: 'c', fit: {} }] } },
     inFile('config/gauntlet.json', ...[1, 2].map((i) => `upgrades[${i}] ("${upgradeA.name}") does nothing, so it is never offered: it needs multiply or fit`))],
 ] as [string, TweakFiles, string[]][]) {
@@ -414,7 +418,9 @@ for (const [what, tweak, says] of [
 // Settings of missions, goals and what they have in them that can not go together are pointed out, but can be played with.
 {
   const { missions } = shipped, { list } = missions, MISSIONS = 'config/missions.json';
-  const says = (what: string, tweak: object, line: string) => test(`the missions point out ${what}`, async () => assert.equal(await harmless({ [MISSIONS]: tweak }), `${MISSIONS}: ${line}`));
+  // (A gauntlet that has some of them says so if they are gone.)
+  const NO_MAP = { 'config/gauntlet.json': { missions: [], fights: shipped.gauntlet.fights.map(({ stops, boss, ...plain }) => plain) } };
+  const says = (what: string, tweak: object, line: string) => test(`the missions point out ${what}`, async () => assert.equal(await harmless({ [MISSIONS]: tweak, ...NO_MAP }), `${MISSIONS}: ${line}`));
   const mission = (id: string) => list.find((m) => m.id === id)!, without = (id: string, field: string) => ({ list: [Object.fromEntries(Object.entries(mission(id)).filter(([key]) => key !== field))] });
   says('more transports to stop than there are', { goals: { ...missions.goals, convoy: { ...missions.goals.convoy, stop: 6 } } }, 'goals.convoy.stop (6) is more than goals.convoy.transports (5), so the attackers have to stop them all');
   says('more wrecks to burn up than there are', { goals: { ...missions.goals, tow: { wrecks: 3, burned: 4 } } }, 'goals.tow.burned (4) is more than goals.tow.wrecks (3), so all of them have to burn up');

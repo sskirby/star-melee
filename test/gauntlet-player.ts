@@ -46,7 +46,10 @@ export function flyRun({ game }: BareGame, seed: number, rate = 60): void {
   game.startMatch({ seed });
   for (let frames = 0; game.state !== 'over'; frames++) {
     assert.ok(frames < 200_000, 'the run ends');
-    if (game.state === 'between') game.gauntlet.choose(game.gauntlet.run!.won % game.gauntlet.run!.offers.length);
+    if (game.state === 'between') {
+      const { won, offers, ways } = game.gauntlet.run!;
+      game.gauntlet.choose(won % (offers.length || ways.length));
+    }
     game.tick(1 / rate);
   }
 }

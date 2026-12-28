@@ -77,7 +77,7 @@ import { checkTeam, checkDuelResult, resultOf } from './teams.ts';
 import { clamp, makeRng } from './util.ts';
 import { cleanName } from './player-name.ts';
 import { isMode, isOnlineMode, type Mode } from './modes.ts';
-import { CoopRun, COOP_SIDES } from './coop.ts';
+import { CoopRun } from './coop.ts';
 import { rulesHash } from './gauntlet.ts';
 import { checkGoal, goalRules, LAST_TEAM, type GoalChoice } from './goals.ts';
 import { checkMission, missionRules, OURS, type MissionChoice } from './missions.ts';
@@ -106,8 +106,8 @@ interface SavedGame {
   mode: MatchMode;
   /** The match under way, as a guest who is back would be sent it, if there is one... */
   match?: NetMessage;
-  /** ...between two fights of a gauntlet, what the last one left of each crew... */
-  crew?: number[];
+  /** ...between two fights of a gauntlet, how the last one ended, and what both have taken since... */
+  last?: DuelResult; since?: [number, number][];
   /** ...under which protocol and config it is played... */
   v?: number; config?: string;
   /** ...by whom, and in a melee, who has which seat. */
@@ -686,8 +686,10 @@ export class OnlineSession {
   tallyBefore = NO_TALLY;
   /** Guest and spectators, matches of one fight: how the host's match ended, until this screen reaches that tick. */
   final: { n: number; s: object } | null = null;
-  /** Gauntlets: which offers both took after each of `results`, but for the last until they have. */
+  /** Gauntlets: what both took, each time there was something to pick: offers, and ways. */
   taken: [number, number][] = [];
+  /** How many of those there were as the last fight began. */
+  private takenBefore = 0;
   /** Host, gauntlets: this fight's result has been sent. */
   duelSent = false;
   /** Guest: what this screen shows of the match, ahead of what the host has told us. */
@@ -912,11 +914,11 @@ export class OnlineSession {
     this.nameFlyers();
   }
 
-  /** Gauntlets, between two fights: the computer picks for whoever it flies for. */
+  /** Gauntlets, between two fights: the computer picks for whoever it flies for. Of the ways it goes along with the other player. */
   private coverPick(): void {
     const { coop: { run }, state } = this.game, who = 1 - this.me;
     if (!this.covered || this.watching || !run || state !== 'between') return;
-    run.settle(who, run.computersPick(who));
+    run.settle(who, run.ways.length ? run.picked[this.me] : run.computersPick(who));
     if (!this.alone) this.sayChoice(who);
     this.maybeNextFight();
   }
@@ -1107,7 +1109,7 @@ export class OnlineSession {
     const g = this.game, { names, melee } = this, mode = matchMode(g), between = g.state === 'between', world = g.world;
     if (!this.inMatch || !world || (!between && !this.lock)) return { mode };
     const match = between ? this.endedMatch(world) : this.matchMessage(true);
-    return { mode, match, v: PROTOCOL_VERSION, config: this.configHash, names, ...(between && { crew: this.results.at(-1)!.crew }), ...(melee && { seats: melee.toSave }) };
+    return { mode, match, v: PROTOCOL_VERSION, config: this.configHash, names, ...(between && { last: this.results.at(-1)!, since: this.takenSince }), ...(melee && { seats: melee.toSave }) };
   }
 
   /**
@@ -1115,7 +1117,7 @@ export class OnlineSession {
    * melee the match is paused, and the others are let in as they come. False if there was no match, or it can't go on: with a newer copy of the game, say.
    */
   restore(sent: unknown, token = ''): boolean {
-    const g = this.game, { match: kept, crew, v, config, names, seats } = (sent ?? {}) as { [K in keyof SavedGame]?: unknown };
+    const g = this.game, { match: kept, last, since, v, config, names, seats } = (sent ?? {}) as { [K in keyof SavedGame]?: unknown };
     if (!kept || typeof kept !== 'object' || v !== PROTOCOL_VERSION || config !== this.configHash) return false;
     const match = kept as Extract<Received, { type: 'match' }>, { link } = this;
     if (seats !== undefined) {
@@ -1129,10 +1131,15 @@ export class OnlineSession {
     this.watchMatch(match);
     if (!this.start) return false; // it made no sense
     if (match.ended === true) {
-      const result = checkDuelResult({ crew }, g.world!.ships);
-      if (!result) return false;
+      const run = g.coop.run, result = run && checkDuelResult(last, limitsOf(run));
+      if (!result || !Array.isArray(since)) return false;
       this.duelSent = true;
       this.duelOver(result);
+      for (const picks of since as unknown[]) {
+        if (!run.choosing || !takesOffers(run, picks)) return false;
+        this.taken.push(run.take()!);
+      }
+      if (!run.choosing) return false; // (then the next fight would have begun)
     }
     this.openRoom();
     if (this.melee) {
@@ -1627,10 +1634,13 @@ export class OnlineSession {
   matchMessage(now = false, to?: Channel): NetMessage {
     const lock = this.lock!;
     const mid = now && lock.tick > 0;
-    return { type: 'match', start: this.start!, duels: this.results, ...this.takenSoFar, n: mid ? lock.tick : 0, ...(mid ? { s: saveWorld(lock.world) } : {}), p: mid && lock.paused, by: lock.pausedBy, goes: lock.goesAt, ended: false, ...this.standing, ...(this.melee && to && { you: this.melee.seatOf(to) }) };
+    return { type: 'match', start: this.start!, duels: this.results, ...this.takenAtFight, n: mid ? lock.tick : 0, ...(mid ? { s: saveWorld(lock.world) } : {}), p: mid && lock.paused, by: lock.pausedBy, goes: lock.goesAt, ended: false, ...this.standing, ...(this.melee && to && { you: this.melee.seatOf(to) }) };
   }
 
-  private get takenSoFar(): { taken?: [number, number][] } { return this.game.coop.run ? { taken: this.taken } : {}; }
+  /** What both took before the fight that is on, or was last... */
+  private get takenAtFight(): { taken?: [number, number][] } { return this.game.coop.run ? { taken: this.taken.slice(0, this.takenBefore) } : {}; }
+  /** ...and since. */
+  private get takenSince(): [number, number][] { return this.taken.slice(this.takenBefore); }
 
   /** Host: what 'match' says besides the fight. */
   get standing(): { round: number; tally: number[] } {
@@ -1644,14 +1654,15 @@ export class OnlineSession {
     if (!start || !world || (g.state !== 'between' && g.state !== 'over')) return;
     const last = results.at(-1), match = this.endedMatch(world);
     ch.send(match);
-    ch.send(last ? { type: 'duel', k: results.length - 1, crew: last.crew } : { type: 'over', n: match.n, s: match.s! });
+    ch.send(last ? { type: 'duel', k: results.length - 1, crew: last.crew, ...(last.failed && { failed: true }) } : { type: 'over', n: match.n, s: match.s! });
+    this.takenSince.forEach((picks, i) => ch.send({ type: 'fight', k: this.takenBefore + i, picks }));
     g.coop.run?.picked.forEach((pick, who) => { if (pick !== null) ch.send(this.choiceOf(who)); });
   }
 
   /** ...as it stood in the end, in this world. */
   private endedMatch(world: World): Extract<NetMessage, { type: 'match' }> {
     const n = this.lock?.tick ?? 1; // (any tick but 0 will do: nothing more is played of it)
-    return { type: 'match', start: this.start!, duels: this.results.slice(0, -1), ...this.takenSoFar, n, s: saveWorld(world), p: false, by: -1, goes: 0, ended: true, ...this.standing };
+    return { type: 'match', start: this.start!, duels: this.results.slice(0, -1), ...this.takenAtFight, n, s: saveWorld(world), p: false, by: -1, goes: 0, ended: true, ...this.standing };
   }
 
   /** Host: pass the inputs played since last time to the spectators. */
@@ -1813,15 +1824,15 @@ export class OnlineSession {
       // Gauntlets: the host's word on how each fight ended, so both screens agree.
       case 'duel': {
         if (this.me === 0 || g.state !== 'playing' || !g.world || !this.inParts || msg.k !== this.results.length) { this.outOfTurn(msg); break; }
-        const result = checkDuelResult(msg, g.world.ships);
+        const result = checkDuelResult(msg, limitsOf(g.coop.run!)); // (in a mission this page may be behind, with a ship still there that another has replaced)
         if (result) this.duelOver(result);
         break;
       }
       // Gauntlets: what a player has settled on between two fights...
       case 'choose': {
         const { who, k, pick } = msg, run = g.coop.run;
-        if (this.me === 0 && isInt(k) && (k < this.results.length || g.state !== 'between')) break; // the next fight has begun without it
-        if (!run || g.state !== 'between' || !isPlayer(who) || (!this.watching && who !== them) || k !== this.results.length || (pick !== null && !isInt(pick)) || !run.settle(who, pick)) { this.outOfTurn(msg); break; }
+        if (this.me === 0 && isInt(k) && (k < this.taken.length || g.state !== 'between')) break; // it has gone on without it
+        if (!run || g.state !== 'between' || !isPlayer(who) || (!this.watching && who !== them) || k !== this.taken.length || (pick !== null && !isInt(pick)) || !run.settle(who, pick)) { this.outOfTurn(msg); break; }
         if (!this.watching) g.notify(pick !== null ? 'Your partner is ready' : null);
         if (this.me === 0) this.sayChoice(who);
         g.render();
@@ -1831,7 +1842,7 @@ export class OnlineSession {
       // ...and the host's word that both have.
       case 'fight': {
         const { k, picks } = msg, run = g.coop.run;
-        if (this.me !== 1 || !run || g.state !== 'between' || k !== this.results.length || !takesOffers(run, picks)) { this.outOfTurn(msg); break; }
+        if (this.me === 0 || !run || g.state !== 'between' || k !== this.taken.length || !takesOffers(run, picks)) { this.outOfTurn(msg); break; }
         this.playable(() => this.nextFight(run));
         break;
       }
@@ -2123,16 +2134,21 @@ export class OnlineSession {
     if (start.mode === 'gauntlet') {
       // Check each fight so far against the ships that fought it, with what both took after it.
       const { duels, taken } = msg;
-      if (!Array.isArray(taken) || taken.length !== duels.length) return;
+      if (!Array.isArray(taken)) return;
       run = this.newRun(start);
-      for (const [k, d] of duels.entries()) {
-        const r = checkDuelResult(d, run.start.seats.map(({ ship: s }) => ({ crewMax: s.crewMax ?? s.crew })));
+      let at = 0;
+      for (const d of duels) {
+        const r = checkDuelResult(d, limitsOf(run));
         if (!r) return;
-        run.record(r.crew);
-        if (run.over || !takesOffers(run, taken[k])) return;
-        run.take();
+        run.record(r.crew, !r.failed);
+        if (run.over) return;
+        for (; run.choosing; at++) {
+          if (!takesOffers(run, taken[at])) return;
+          run.take();
+        }
         results.push(r);
       }
+      if (at !== taken.length) return;
       this.taken = taken.map(([a, b]: [number, number]) => [a, b]);
     }
     if (melee && !ours && this.me !== you) { // (they let us in to watch, before they noticed that we had been lost)
@@ -2435,6 +2451,7 @@ export class OnlineSession {
   /** Gauntlet: the fight that comes next, on every screen. */
   private beginFight(back = false): void {
     this.duelSent = false;
+    this.takenBefore = this.taken.length;
     const g = this.game, run = g.coop.run!;
     g.coop.newFight(run, this.flyers);
     if (!this.alone) { this.beginLockstep(back); return; }
@@ -2461,7 +2478,7 @@ export class OnlineSession {
         this.tellOther(m);
         if (m.type === 'hash') { this.flushFeed(); this.broadcast(m); } // spectators check their copy too
       },
-      computers: g.coop.run ? COOP_SIDES.flatMap((side, i) => (side ? [i] : [])) : this.inMelee ? world.ships.flatMap((_, i) => (i < g.crowd.length ? [] : [i])) : [], // (a mission's enemies)
+      computers: g.coop.run ? world.ships.flatMap((s, i) => (s.side ? [i] : [])) : this.inMelee ? world.ships.flatMap((_, i) => (i < g.crowd.length ? [] : [i])) : [], // (a mission's enemies)
     });
     if (this.me === 0 && g.coop.run) {
       this.pilots = this.pilotsFor(world, g.coop.run);
@@ -2591,7 +2608,7 @@ export class OnlineSession {
     if (this.me === 0 && !this.duelSent) {
       this.duelSent = true;
       const r = resultOf(world);
-      const duel: NetMessage = { type: 'duel', k: this.results.length, crew: r.crew };
+      const duel: NetMessage = { type: 'duel', k: this.results.length, crew: r.crew, ...(r.failed && { failed: true }) };
       this.tellOther(duel);
       this.flushFeed();
       this.broadcast(duel);
@@ -2653,40 +2670,55 @@ export class OnlineSession {
 
   // ------------------------------------------------------------ between two fights of a gauntlet
 
-  /** We settle on one of our offers, or take that back by picking it again. */
+  /** We settle on one of our offers or on a way, or take that back by picking it again. */
   choose(index: number): void {
     const { me } = this, run = this.game.coop.run!;
     if ((this.gone && !this.alone) || this.watching || !run.settle(me, run.picked[me] === index ? null : index)) return;
     this.tellOther(this.choiceOf(me));
     if (me === 0) this.sayChoice(me);
+    if (this.covered && run.ways.length) { this.coverPick(); this.game.render(); return; }
     this.game.render();
     this.maybeNextFight();
   }
 
-  private choiceOf(who: number): NetMessage { return { type: 'choose', who, k: this.results.length, pick: this.game.coop.run!.picked[who] }; }
+  private choiceOf(who: number): NetMessage { return { type: 'choose', who, k: this.taken.length, pick: this.game.coop.run!.picked[who] }; }
 
   /** Host: tell the spectators what a player has settled on. */
   private sayChoice(who: number): void { this.broadcast(this.choiceOf(who)); }
 
-  /** Host, or whoever plays alone: once both have settled, the next fight begins on every screen. */
+  /** Host, or whoever plays alone: once both have settled, it goes on on every screen. */
   private maybeNextFight(): void {
     const run = this.game.coop.run!, [a, b] = run.picked;
     if ((this.me !== 0 && !this.alone) || this.awaited || a === null || b === null) return;
-    this.tellOther({ type: 'fight', k: this.results.length, picks: [a, b] }); // (the spectators get the whole match as each fight begins: beginLockstep)
+    const message: NetMessage = { type: 'fight', k: this.taken.length, picks: [a, b] };
+    this.tellOther(message);
     this.playable(() => this.nextFight(run));
   }
 
-  /** Each gets what they have settled on, and on it goes. */
+  /** Each gets what they have settled on, and on it goes: to more to pick, or to the next fight. */
   private nextFight(run: CoopRun): void {
-    this.taken.push(run.take()!);
+    const k = this.taken.length, picks = run.take()!;
+    this.taken.push(picks);
     this.game.coop.save(run); // with what was picked, in case the run is left before the next win
-    this.beginFight();
+    if (!run.choosing) { this.beginFight(); return; }
+    if (this.me === 0) this.broadcast({ type: 'fight', k, picks }); // (as a fight begins, the spectators get the whole match: beginLockstep)
+    this.game.coop.choice.fill(0);
+    this.game.render();
+    this.coverPick();
   }
 }
 
-/** Has both players of this run settle on the offers that another browser named, if there are such. */
+/** The most that each ship in this run's next fight can have left of its crew, whichever of its side's it is by then. */
+function limitsOf({ start: { seats, teamFleets } }: CoopRun): { crewMax: number }[] {
+  return seats.map(({ ship, side }) => {
+    const flown = side && teamFleets ? teamFleets[side] : [ship];
+    return { crewMax: Math.max(...flown.map((s) => s.crewMax ?? s.crew)) };
+  });
+}
+
+/** Has both players of this run settle on what another browser named, if there is such to pick. */
 const takesOffers = (run: CoopRun, picks: unknown): boolean =>
-  Array.isArray(picks) && picks.length === 2 && picks.every((index, i) => isInt(index) && !!run.offers(i)[index]) && picks.every((index, i) => run.settle(i, index));
+  Array.isArray(picks) && picks.length === 2 && picks.every(isInt) && picks.every((index, i) => index >= 0 && index < run.choices(i)) && picks.every((index, i) => run.settle(i, index));
 
 /** Whom a match is between, for its running score (GameMode.contenders), as far as every screen knows: in a melee the host tells them more surely apart. A mission has none. */
 function contendersOf({ mode, ships, sides, mission }: StartInfo): string[] {

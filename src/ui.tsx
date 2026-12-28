@@ -198,7 +198,7 @@ export function App({ g }: GameProps) {
         {flying && <TouchControls key={touchP} g={g} p={touchP} />}
         {/* (Computers alone in a fight here: whoever watches has no other way out by touch.) */}
         {g.touchUi && g.state === 'playing' && !g.online && !flying && <PauseButton g={g} />}
-        {(ov ? g.replayed : !g.onlinePaused) && <FrameRate className={cx('fixed left-1/2 z-30 -translate-x-1/2', g.touchUi && !ov ? cx('bottom-28', g.online && g.clockText ? 'phone:bottom-27' /* over the clock, which is over the ping */ : 'phone:bottom-16') /* between the thumbs, as the top is full */ : 'top-19' /* under the clock */)} />}
+        {(ov ? g.replayed : !g.onlinePaused) && <FrameRate className={cx('fixed left-1/2 z-30 -translate-x-1/2', g.touchUi && !ov ? cx('bottom-28', g.online && g.clockText ? 'phone:bottom-27' /* over the clock, which is over the ping */ : 'phone:bottom-16') /* between the thumbs, as the top is full */ : g.world?.convoys[0]?.wins ? 'top-28' : 'top-19' /* under the clock, and how far a run is */)} />}
       </div>
       {g.editor?.resetPlace && createPortal(<HoldButton g={g} action="resetTweaks" className="btn-reset">Reset all tweaks</HoldButton>, g.editor.resetPlace)}
       {/* (It lies over the editor too, and has to stop a finger there.) */}

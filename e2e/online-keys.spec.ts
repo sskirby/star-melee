@@ -65,8 +65,12 @@ test('keys travel on their own unordered channel that never resends, and nothing
   expect(viaPeerJs.sort(), 'only what is not keys went on PeerJS\'s reliable channel').toEqual(['hash', 'ping']);
 
   // Only keys are taken from the keys channel.
-  await page.evaluate(() => window.__links.guest.keys!.send(JSON.stringify({ type: 'resync' })));
-  await page.waitForTimeout(300); // lint-ok sleep: time for a message that should not come
+  await page.evaluate(() => {
+    const { guest } = window.__links;
+    guest.keys!.send(JSON.stringify({ type: 'resync' }));
+    guest.send({ type: 'in', w: 1, t: 13, b: [0], at: 0, ack: 12 }); // (comes after it)
+  });
+  await page.waitForFunction(() => window.__links.got.host.some((m) => m.type === 'in' && m.t === 13));
   expect(await page.evaluate(() => window.__links.got.host.map((m) => m.type))).not.toContain('resync');
 });
 

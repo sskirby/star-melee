@@ -18,6 +18,7 @@ import { hashText } from '../src/net.ts';
 import { HAZARD_LEVELS } from '../src/hazard-level.ts';
 import { chance } from '../src/chance.ts';
 import { readJson, randomInputs } from './helpers.ts';
+import { stopWorld } from '../src/gauntlet-fights.ts';
 import { GauntletRun } from '../src/gauntlet.ts';
 import { resultOf } from '../src/teams.ts';
 import type { Input } from '../src/types.ts';
@@ -64,13 +65,12 @@ for (const [i, j] of aiPairs) {
 for (const i of runs) {
   const run = new GauntletRun(ships[i], config, 9000 + i), ends: number[] = [];
   while (!run.over) {
-    const { seats, seed, hazards } = run.start;
-    const world = new World(game, seats, { hazardLevel: hazards, seed });
-    const pilots = [new AIPilot(world, world.ships[0], 'hard'), new AIPilot(world, world.ships[1], seats[1].skill)];
+    if (run.choosing) { run.take((i + run.won) % (run.offers.length || run.ways.length)); continue; }
+    const { start } = run, world = stopWorld(game, start), pilots = world.ships.map((s, k) => new AIPilot(world, s, k ? start.seats[k].skill : 'hard'));
     while (!world.over) { world.step(pilots.map((p) => p.update())); world.events.length = 0; }
     ends.push(hashWorld(world));
-    run.record(resultOf(world).crew[0]);
-    if (!run.over) run.take((i + run.won) % run.offers.length);
+    const { crew, failed } = resultOf(world);
+    run.record(crew[0], !failed);
   }
   out.hashes[`gauntlet: ${ships[i].id}`] = Number.parseInt(hashText(JSON.stringify([ends, run.points, run.crew])), 16);
 }

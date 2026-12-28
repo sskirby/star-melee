@@ -247,6 +247,11 @@ test('a gauntlet for two, by the buttons: a pick each, then a lost partner: the 
   await run(host, guest, 60); // (a press counts once the screen has been there for a moment)
   await host.page.click('[data-offer="0.1"]');
   await guest.page.tap('[data-offer="1.1"]');
+  // ...and one way for the two.
+  await runUntil(async () => (await host.page.locator('[data-way]').count()) > 0 && (await guest.page.locator('[data-way]').count()) > 0, host, guest);
+  await host.page.click('#btn-fly');
+  await guest.page.tap('[data-way="0"]');
+  await guest.page.tap('#btn-fly');
   await reach('playing', host, guest);
   for (const p of [host, guest]) await p.page.evaluate(() => {
     Object.assign(window.__link, { token: 'secret', holdSeat: () => 'back' });
@@ -428,7 +433,7 @@ test('the online status bar covers nothing on the match\'s screens', async ({ br
     const bottom = Math.max(...[...el.children].filter((c) => !c.classList.contains('veil')).map((c) => c.getBoundingClientRect().bottom));
     return { scrolls: el.scrollHeight > el.clientHeight, under: bottom - document.querySelector('#net-info')!.getBoundingClientRect().top };
   });
-  const end = (won: boolean, p = guest) => p.page.evaluate((crew) => { const { coop } = window.kirbyMelee; for (const i of [0, 1]) coop.run!.pick(i, 0); coop.fightOver({ crew }); }, won ? [5, 5, 0, 0] : [0, 0, 5, 5]);
+  const end = (won: boolean, p = guest) => p.page.evaluate((crew) => { const { coop } = window.kirbyMelee; while (coop.run!.choosing) for (const i of [0, 1]) coop.run!.pick(i, 0); coop.fightOver({ crew }); }, won ? [5, 5, 0, 0] : [0, 0, 5, 5]);
   for (const id of ['#pause', '#gauntlet-between', '#over']) {
     if (id === '#gauntlet-between') await end(true);
     if (id === '#over') await end(false);

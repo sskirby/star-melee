@@ -12,18 +12,18 @@ import { SidePage } from './side-page.tsx';
 import { cx, Key, playerColor, Section } from './ui-kit.tsx';
 import type { Game } from './main.ts';
 
-/** How a run of the gauntlet goes (src/gauntlet.ts), against so many ships. */
+/** How a run of the gauntlet goes (src/gauntlet.ts), over so many stops. */
 export const gauntletHelp = (fights: number): string =>
-  (fights === 1 ? 'One computer ship. ' : `${fights} ever harder computer ships, until you lose yours. Crew carries over, and each win brings a repair, a lasting upgrade or the special of the ship you beat. `) +
+  (fights === 1 ? 'One computer ship. ' : `Find your way over a map of ${fights} ever harder stops: ships, aces, missions, bosses and a dock. Crew carries over, and each win brings a repair, a lasting upgrade or the special of the ship you beat. `) +
   'Stronger opponents, a weaker ship and more crew left earn more points.';
 
-/** How it goes for two (src/coop.ts), against so many pairs. */
+/** How it goes for two (src/coop.ts), over so many stops. */
 export const coopHelp = (fights: number): string =>
-  `Two players side by side against ${fights === 1 ? 'a pair of computer ships' : `${fights} ever stronger pairs. Each has their own crew and upgrades`}. ` +
+  `Two players side by side ${fights === 1 ? 'against a pair of computer ships' : `over a map of ${fights} ever harder stops. Each has their own crew and upgrades`}. ` +
   'A ship that is lost is towed home if its partner wins. With both lost, the run is over.';
 
 /** How the daily run differs (src/day.ts). */
-export const DAILY_HELP = 'Everyone flies the same ship today, against the same opponents and with the same upgrades to pick from. Fly it as often as you like: your best run counts.';
+export const DAILY_HELP = 'Everyone flies the same ship today, over the same map, against the same opponents and with the same upgrades to pick from. Fly it as often as you like: your best run counts.';
 
 /** What the campaign is about, on the menu, where it has the room of the other modes' words: two lines. */
 export const CAMPAIGN_INTRO = 'Lead an ark ship through a galaxy that the Dominion holds, turn by turn. Build a fleet from the ships you beat, and destroy the flagship before it comes for you. How to play tells you more.';

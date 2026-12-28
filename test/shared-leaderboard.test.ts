@@ -40,6 +40,7 @@ function winAndLose(p: BareGame): void {
   p.game.startMatch({ seed: 1 });
   p.destroy(1);
   p.game.gauntlet.choose(0);
+  p.game.gauntlet.choose(0); // (the way)
   p.destroy(0);
   assert.deepEqual([p.game.state, p.game.gauntlet.run!.won], ['over', 1]);
 }

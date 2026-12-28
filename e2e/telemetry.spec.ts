@@ -97,14 +97,16 @@ test.describe('errors before error reporting has loaded', () => {
     // Hold back Sentry's library until we say so.
     let release!: () => void;
     const released = new Promise<void>((r) => { release = r; });
-    await page.route(/\/assets\/sentry-[\w-]+\.js$/, async (route) => { await released; await route.continue(); });
+    let held = false;
+    await page.route(/\/assets\/sentry-[\w-]+\.js$/, async (route) => { held = true; await released; await route.continue(); });
 
     await openGame(page, { query: '?telemetry' });
     await page.evaluate(() => {
       setTimeout(() => { throw new Error('early test error'); });
       void Promise.reject(new Error('early test rejection'));
+      return new Promise((done) => setTimeout(done)); // both have been thrown
     });
-    await page.waitForTimeout(500); // lint-ok sleep: time for a report that should not go yet
+    await expect.poll(() => held, 'the library is asked for, and held back').toBe(true);
     expect(await page.evaluate(() => '__SENTRY__' in window), 'Sentry is still held back').toBe(false);
     expect(bodies.join()).not.toContain('early');
 
@@ -113,7 +115,9 @@ test.describe('errors before error reporting has loaded', () => {
     await page.evaluate(() => setTimeout(() => { throw new Error('late test error'); }));
     const sent = (text: string) => errorsSent(bodies).filter((m) => m === text).length;
     await expect.poll(() => [sent('early test error'), sent('early test rejection'), sent('late test error')], { timeout: 15000 }).toEqual([1, 1, 1]);
-    await page.waitForTimeout(1000); // lint-ok sleep: and no second copy follows
+    // No second copy follows: it would be there by the time another error is.
+    await page.evaluate(() => setTimeout(() => { throw new Error('last test error'); }));
+    await expect.poll(() => sent('last test error'), { timeout: 15000 }).toBe(1);
     expect([sent('early test error'), sent('early test rejection'), sent('late test error')]).toEqual([1, 1, 1]);
   });
 });
@@ -232,8 +236,11 @@ test.describe('a config error with error reporting already loaded', () => {
       return route.fulfill({ status: 200, body: '{}' });
     });
     // An error while the config is still loading brings in error reporting early.
-    await page.route('**/config/teams.json', async (route) => { await new Promise((r) => setTimeout(r, 3000)); await route.continue(); }); // lint-ok sleep: a slow file
-    await page.addInitScript(() => { setTimeout(() => { throw new Error('an unrelated error'); }, 700); });
+    await page.route('**/config/teams.json', async (route) => {
+      await page.evaluate(() => setTimeout(() => { throw new Error('an unrelated error'); }));
+      await expect.poll(() => bodies.join('\n'), { timeout: 15000 }).toContain('an unrelated error');
+      await route.continue();
+    });
     await openGame(page, { query: '?telemetry', tweaks: { 'config/ships/talon_interceptor.json': { crew: 'zq typed words' } }, wait: false });
     await expect.poll(() => bodies.join('\n'), { timeout: 15000 }).toContain('crew must be a number, not (typed text)');
     expect(bodies.join('\n')).not.toContain('zq typed words');

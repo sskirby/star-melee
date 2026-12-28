@@ -23,7 +23,7 @@ const { fetch } = globalThis;
 beforeEach(() => {
   asked = [];
   clearReports();
-  days = (day = DAY) => ({ today: DAY, left: HOUR, run: day === DAY ? RUN : { ...RUN, day, ship: 'red_marlin', opponents: ['iron_swarm'] }, runs: day === DAY ? [SHOWN] : [] });
+  days = (day = DAY) => ({ today: DAY, left: HOUR, run: day === DAY ? RUN : { ...RUN, day, ship: 'red_marlin' }, runs: day === DAY ? [SHOWN] : [] });
   globalThis.fetch = async (at, init) => {
     const url = new URL(String(at)), day = url.searchParams.get('day');
     asked.push({ url: `${url.pathname}${url.search}`, ...(init?.body && { body: JSON.parse(String(init.body)) }) });
@@ -50,7 +50,7 @@ async function openToday(wins?: number): Promise<BareGame> {
 
 test('today\'s run has the ship, opponents and seed that everyone has, whatever was picked', async () => {
   const p = await openToday(), { game } = p;
-  p.assertSays('players', 'Nova Ascendant', 'Everyone flies this ship today', 'Who comes today1Iron Swarm', '8Red Marlin', 'Hard');
+  p.assertSays('players', 'Nova Ascendant', 'Everyone flies this ship today', 'Today\'s map1Iron Swarm', '4Boss: The Kraken', '8Boss: The flagship');
   game.choose(0, 'red_marlin');
   game.startMatch();
   const run = game.gauntlet.run!;
@@ -103,6 +103,13 @@ test('each try is sent with its day and a number of its own, and comes to the sa
   assert.deepEqual([game.gauntlet.bestRuns.length, game.gauntlet.bestOf(DAY).length, game.gauntlet.bestOf(DAY)[0].points], [0, 1, points], 'on the day\'s list alone');
   game.startMatch();
   assert.notEqual(game.gauntlet.runOf!.attempt, 4);
+});
+
+test('a day with fewer opponents than there are fights shows a map of as many stops', async () => {
+  const p = await openToday(), { fights } = p.game.config.gauntlet;
+  p.game.config = { ...p.game.config, gauntlet: { ...p.game.config.gauntlet, fights: [...fights, fights[1]] } };
+  p.assertSays('players', '8Boss: The flagship');
+  assert.equal(p.game.gauntlet.todaysShips!.ahead.map.length, 8);
 });
 
 /** The menu, looking back at the list of the day before. */
@@ -218,13 +225,13 @@ test('once the day is over, "Try again" leads to the new day\'s run', async (t) 
   flyRun(p, 4);
   const later = game.gauntlet.daily.ends + 1;
   t.mock.method(Date, 'now', () => later);
-  days = () => ({ today: DAY + 1, left: HOUR, run: { ...RUN, day: DAY + 1, ship: 'red_marlin', opponents: ['iron_swarm'] }, runs: [] });
+  days = () => ({ today: DAY + 1, left: HOUR, run: { ...RUN, day: DAY + 1, ship: 'red_marlin' }, runs: [] });
   game.startMatch();
   assert.equal(game.overlay, 'menu');
   await loaded(p);
   p.assertSays('players', 'Red Marlin', 'Everyone flies this ship today');
   game.startMatch();
-  assert.deepEqual([game.gauntlet.run!.base.id, game.gauntlet.runOf!.day, game.gauntlet.run!.length], ['red_marlin', DAY + 1, 1]);
+  assert.deepEqual([game.gauntlet.run!.base.id, game.gauntlet.runOf!.day, game.gauntlet.run!.length], ['red_marlin', DAY + 1, 8]);
 });
 
 for (const [shows, back] of [['today', false], ['the day before', true]] as const) {
@@ -243,7 +250,7 @@ for (const [shows, back] of [['today', false], ['the day before', true]] as cons
     assert.equal(asked.length, 1);
     p.assertSays('players', 'Red Marlin', 'Everyone flies this ship today');
     p.assertSays('gauntlet', `Today, ${dayName(DAY + 1)}`, 'Next run in 1 h');
-    p.assertSays('announcer', 'Today\'s run: you fly the Red Marlin. Who comes: Iron Swarm, ');
+    p.assertSays('announcer', 'Today\'s run: you fly the Red Marlin. The map: Iron Swarm, then ');
   });
 }
 

@@ -2,7 +2,7 @@
 // needs a browser's own focus, or the look of the page, is in e2e/match-flow.spec.ts.)
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { readJson } from './helpers.ts';
+import { inALine, readJson } from './helpers.ts';
 import { openGame, words, type BareGame } from './bare-game.ts';
 
 const humans = (p: BareGame) => p.game.picks.map((pick) => pick.human);
@@ -493,6 +493,7 @@ for (const [fight, set, players] of [
 
 test('the next fight of a gauntlet counts down too', async () => {
   const p = await openGame({ countdown: true });
+  inALine(p.game.config);
   p.game.setMode('gauntlet');
   p.game.startMatch({ seed: 1 });
   p.destroy(1);
@@ -504,6 +505,7 @@ test('the next fight of a gauntlet counts down too', async () => {
 /** Between the first two fights of a gauntlet, once keys count. */
 async function between() {
   const p = await openGame(), { game } = p;
+  inALine(game.config);
   game.setMode('gauntlet');
   game.startMatch({ seed: 1 });
   p.destroy(1);

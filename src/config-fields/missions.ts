@@ -30,6 +30,7 @@ export const MISSIONS_DOCS: FileDocs = {
     'list[].levels[].ships': 'How many enemies there are in all, besides the flagship or a monster.',
     'list[].levels[].atOnce': 'How many of them fight at the same time. When one is destroyed, the next comes in.',
     'list[].levels[].crew': 'What the crew of the flagship or the monster is multiplied by.',
+    'list[].levels[].power': '...and its battery, with how fast that refills: with less it fires less often.',
     'list[].levels[].rocks': 'How many times as many rocks there are ("storm" and "protect").',
     'list[].levels[].*.one': 'With one player on the team.',
     'list[].levels[].*.more': 'How much more for each other player.',

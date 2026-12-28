@@ -55,6 +55,7 @@ test('the ships of a gauntlet\'s next fight are built while its player chooses',
   await page.evaluate(() => {
     const k = window.kirbyMelee;
     k.setManual(true);
+    for (const fight of k.config.gauntlet.fights) { delete fight.stops; delete fight.boss; } // (no choice of a way, which has more ships to build)
     k.setMode('gauntlet');
     k.startMatch({ seed: 3 });
     k.world!.ships[0].invuln = 99;
@@ -75,6 +76,7 @@ test('the ships of a gauntlet\'s next fight are built while its player chooses',
 });
 
 test('a renderer replaced by another builds nothing more', async ({ page }) => {
+  await page.clock.install();
   await openGame(page);
   const old = await page.evaluateHandle(() => {
     const k = window.kirbyMelee, { shipYard } = k.renderer;
@@ -84,6 +86,6 @@ test('a renderer replaced by another builds nothing more', async ({ page }) => {
     if (k.renderer.shipYard === shipYard) throw new Error('the renderer was not replaced');
     return shipYard;
   });
-  await page.waitForTimeout(1000); // lint-ok sleep: time for what should not be built (an order waits 350 ms before building starts)
+  await page.clock.runFor(1000); // (an order waits 350 ms before building starts)
   expect(await old.evaluate((yard) => ({ ready: yard.ready.length, waiting: yard.waiting.length }))).toEqual({ ready: 0, waiting: 0 });
 });

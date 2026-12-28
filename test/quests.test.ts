@@ -716,6 +716,13 @@ function canPay() {
   return at;
 }
 
+test('every challenger that the tournament names fits one of its duels', () => {
+  const { guards, rounds } = shipped.quests.list.find((quest) => quest.id === 'tournament')!.steps.find((step) => step.fight)!.fight!;
+  const ranges = [guards.score, ...rounds!.map((round) => round.score!)];
+  const left = guards.from!.filter((id) => !ranges.some(([least, most]) => { const { score } = shipById(ships, id); return score >= least && score <= most; }));
+  assert.deepEqual(left, []);
+});
+
 test('the tournament takes nothing from those who haven\'t the metal', () => {
   const { c, q, metal } = joining();
   c.state.metal = metal - 1;

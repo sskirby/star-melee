@@ -46,6 +46,7 @@ EXTENDS Integers, Sequences, TLC
 CONSTANTS
   Run,         \* a gauntlet for two, which goes on over several fights (TRUE), or a duel
   Duels,       \* fights in a gauntlet (each is a duel here, whoever is in it)
+  Picks,       \* gauntlets: how many times there is something to pick between two fights: upgrades, and then the way on
   MaxMatches,  \* matches in the model (the first, then rematches)
   MaxToggles,  \* ready toggles in the picker, in all
   MaxDrift,    \* times the guest's world may drift, in all
@@ -85,7 +86,7 @@ VARIABLES st, m, k, ready, seen, wover, drift, drifts,
           link,    \* "up", "down" (the guest is gone, unnoticed), "kept" (its seat is, by the host) or "back" (in its seat, but without the match)
           drops,   \* times the guest was lost, or the host's page reloaded
           pk,      \* gauntlets: what both have settled on between two fights, as each screen has it: 1 or 2, or 0 for nothing yet
-          tk,      \* ...and what both took after each fight
+          tk,      \* ...and what both took after each fight, one pick after the other
           cover,   \* host: the computer flies for the guest
           odd      \* a "choose" or "fight" came to a guest that could do nothing with it
 
@@ -115,12 +116,14 @@ Init ==
   /\ lvl = [p \in Ps |-> 0] /\ levels = 0 /\ nth = [p \in Ps |-> 0] /\ undone = FALSE
   /\ held = None
   /\ link = "up" /\ drops = 0
-  /\ pk = [p \in Ps |-> <<0, 0>>] /\ tk = [p \in Ps |-> [r \in Rounds |-> <<0, 0>>]] /\ cover = FALSE /\ odd = FALSE
+  /\ pk = [p \in Ps |-> <<0, 0>>] /\ tk = [p \in Ps |-> [r \in Rounds |-> <<>>]] /\ cover = FALSE /\ odd = FALSE
 
 Running(p) == st[p] = "playing"
 SameDuel == m[H] = m[G] /\ k[H] = k[G]
 LastDuel(p) == ~Run \/ k[p] = Duels - 1
 Round(p) == <<m[p], k[p]>>
+(* Gauntlets: how many times both have picked something in this run, which every message on it says (OnlineSession.taken). *)
+Taken(p) == k[p] * Picks + Len(tk[p][Round(p)])
 Push(c, p, msg) == [c EXCEPT ![Out(p)] = Append(@, msg)]
 (* The host says nothing to a guest who is gone, or back but without the match (OnlineSession.tellOther). *)
 Tell(c, p, msg) == IF p = H /\ link \in {"kept", "back"} THEN c ELSE Push(c, p, msg)
@@ -208,13 +211,19 @@ BeginDuel(p) ==
   /\ grace' = [grace EXCEPT ![p] = FALSE]
   /\ drift' = FALSE
 
-(* Gauntlets, host: with these picks and queues, the next fight begins if both have settled (maybeNextFight), unless we wait for the guest. *)
+(* Gauntlets: both have settled, so each gets theirs, and there is more to pick or the next fight begins (nextFight). *)
+GoOn(p, picks) ==
+  /\ tk' = [tk EXCEPT ![p][Round(p)] = Append(@, picks)]
+  /\ IF Len(tk[p][Round(p)]) = Picks - 1 THEN BeginDuel(p)
+     ELSE UNCHANGED <<st, k, wover, grace, drift>>
+
+(* Gauntlets, host: with these picks and queues, it goes on if both have settled (maybeNextFight), unless we wait for the guest.
+   If there is more to pick, a computer that flies for the guest settles on something again at once (coverPick). *)
 HostChose(mine, theirs, c, covered) ==
   IF mine # 0 /\ theirs # 0 /\ (covered \/ link \in {"up", "down"})
-  THEN /\ BeginDuel(H)
-       /\ pk' = [pk EXCEPT ![H] = <<0, 0>>]
-       /\ tk' = [tk EXCEPT ![H][Round(H)] = <<mine, theirs>>]
-       /\ chan' = Tell(c, H, [type |-> "fight", k |-> k[H], picks |-> <<mine, theirs>>])
+  THEN /\ GoOn(H, <<mine, theirs>>)
+       /\ pk' = [pk EXCEPT ![H] = <<0, IF covered /\ Len(tk[H][Round(H)]) < Picks - 1 THEN 1 ELSE 0>>]
+       /\ chan' = Tell(c, H, [type |-> "fight", k |-> Taken(H), picks |-> <<mine, theirs>>])
   ELSE /\ pk' = [pk EXCEPT ![H] = <<mine, theirs>>]
        /\ chan' = c
        /\ UNCHANGED <<st, k, wover, grace, drift, tk>>
@@ -224,7 +233,7 @@ Choose(p) ==
   /\ Run /\ st[p] = "between"
   /\ \E v \in {0, 1, 2} \ {pk[p][p + 1]} :
        /\ IF pk[p][p + 1] = 0 THEN UNCHANGED toggles ELSE toggles < MaxToggles /\ toggles' = toggles + 1
-       /\ LET c == Tell(chan, p, [type |-> "choose", k |-> k[p], pick |-> v]) IN
+       /\ LET c == Tell(chan, p, [type |-> "choose", k |-> Taken(p), pick |-> v]) IN
           IF p = H THEN HostChose(v, pk[H][2], c, cover)
           ELSE /\ pk' = [pk EXCEPT ![G][2] = v] /\ chan' = c
                /\ UNCHANGED <<st, k, wover, grace, drift, tk>>
@@ -377,7 +386,7 @@ Drop ==
   /\ wover' = [wover EXCEPT ![G] = FALSE] /\ drift' = FALSE /\ held' = None
   /\ \E b \in BOOLEAN : grace' = [p \in Ps |-> p = H /\ (grace[H] \/ b)]
   /\ chan' = [c \in {"HG", "GH"} |-> <<>>]
-  /\ pk' = [pk EXCEPT ![G] = <<0, 0>>] /\ tk' = [tk EXCEPT ![G] = [r \in Rounds |-> <<0, 0>>]]
+  /\ pk' = [pk EXCEPT ![G] = <<0, 0>>] /\ tk' = [tk EXCEPT ![G] = [r \in Rounds |-> <<>>]]
   /\ UNCHANGED <<cover, odd>>
   /\ gcfg' \in {0, 1} /\ loading' = NoCfg /\ waiting' = NoStart
   /\ lvl' = [lvl EXCEPT ![G] = 0] /\ nth' = [nth EXCEPT ![G] = 0]
@@ -393,7 +402,7 @@ Reload ==
   /\ wover' = [wover EXCEPT ![G] = FALSE] /\ drift' = FALSE /\ held' = None
   /\ grace' = [p \in Ps |-> FALSE]
   /\ chan' = [c \in {"HG", "GH"} |-> <<>>]
-  /\ pk' = [p \in Ps |-> <<0, 0>>] /\ tk' = [tk EXCEPT ![G] = [r \in Rounds |-> <<0, 0>>]] /\ cover' = FALSE
+  /\ pk' = [p \in Ps |-> <<0, 0>>] /\ tk' = [tk EXCEPT ![G] = [r \in Rounds |-> <<>>]] /\ cover' = FALSE
   /\ gcfg' \in {0, 1} /\ acked' = NoCfg /\ loading' = NoCfg /\ waiting' = NoStart
   /\ lvl' = [lvl EXCEPT ![G] = 0] /\ nth' = [p \in Ps |-> 0]
   /\ UNCHANGED <<odd, drifts, fate, result, toggles, stale, hcfg, tweaks, mixed, editing, saving, opens, levels, undone>>
@@ -416,12 +425,14 @@ Return ==
                  hcfg, gcfg, tweaks, mixed, editing, saving, opens, loading, waiting, lvl, levels, undone, held, drops, runVars>>
 
 (* Host: the match as it stands, for a guest that is back and has our config (OnlineSession.sendGame): between two
-   fights with the last one's result, and what we have settled on, if anything. *)
+   fights with the last one's result, and what both have taken since and we have settled on, if anything. *)
 Game(c) ==
-  LET c1 == Push(c, H, [type |-> "match", m |-> m[H], k |-> k[H], between |-> st[H] = "between",
-                        w |-> result[H][Round(H)], cfg |-> hcfg, lvl |-> lvl[H], tk |-> tk[H]])
-  IN IF pk[H][1] # 0 THEN Push(c1, H, [type |-> "choose", k |-> k[H], pick |-> pk[H][1]])
-     ELSE c1
+  LET since == tk[H][Round(H)]
+      c1 == Push(c, H, [type |-> "match", m |-> m[H], k |-> k[H], between |-> st[H] = "between",
+                        w |-> result[H][Round(H)], cfg |-> hcfg, lvl |-> lvl[H], tk |-> [tk[H] EXCEPT ![Round(H)] = <<>>]])
+      c2 == [c1 EXCEPT !["HG"] = @ \o [i \in DOMAIN since |-> [type |-> "fight", k |-> k[H] * Picks + i - 1, picks |-> since[i]]]]
+  IN IF pk[H][1] # 0 THEN Push(c2, H, [type |-> "choose", k |-> Taken(H), pick |-> pk[H][1]])
+     ELSE c2
 
 (* Someone has the seat, so messages go both ways. *)
 Seated == link \in {"up", "back"}
@@ -472,7 +483,7 @@ Receive(p) ==
                /\ UNCHANGED <<m, k, ready, seen, wover, drift, drifts, fate, grace, toggles, stale, cfgVars, lvlVars>>
           [] msg.type = "choose" ->
                \* (A guest that changes its mind as the host begins the next fight is too late.)
-               /\ IF st[p] = "between" /\ msg.k = k[p]
+               /\ IF st[p] = "between" /\ msg.k = Taken(p)
                   THEN /\ IF p = H THEN HostChose(pk[H][1], msg.pick, c1, cover)
                           ELSE /\ pk' = [pk EXCEPT ![G][1] = msg.pick] /\ chan' = c1
                                /\ UNCHANGED <<st, k, wover, grace, drift, tk>>
@@ -482,9 +493,9 @@ Receive(p) ==
                /\ UNCHANGED <<m, ready, seen, drifts, fate, result, toggles, stale, cfgVars, lvlVars, held>>
           [] msg.type = "fight" ->   \* guest: the host's word that both have settled, and on what
                /\ chan' = c1
-               /\ IF st[G] = "between" /\ msg.k = k[G]
-                  THEN /\ BeginDuel(G)
-                       /\ pk' = [pk EXCEPT ![G] = <<0, 0>>] /\ tk' = [tk EXCEPT ![G][Round(G)] = msg.picks]
+               /\ IF st[G] = "between" /\ msg.k = Taken(G)
+                  THEN /\ GoOn(G, msg.picks)
+                       /\ pk' = [pk EXCEPT ![G] = <<0, 0>>]
                        /\ UNCHANGED odd
                   ELSE odd' = TRUE /\ UNCHANGED <<st, k, wover, grace, drift, pk, tk>>
                /\ UNCHANGED <<m, ready, seen, drifts, fate, result, toggles, stale, cfgVars, lvlVars, held>>
@@ -566,7 +577,7 @@ ResultsAgree ==
 
 (* Both screens go on from each fight of a gauntlet with the same picks, and those are what each player had settled on. *)
 PicksAgree ==
-  \A r \in Rounds : tk[H][r] # <<0, 0>> /\ tk[G][r] # <<0, 0>> => tk[H][r] = tk[G][r]
+  \A r \in Rounds : \A i \in DOMAIN tk[H][r] \cap DOMAIN tk[G][r] : tk[H][r][i] = tk[G][r][i]
 (* The guest can always do something with the host's word on them. *)
 NothingOdd == ~odd
 
