@@ -14,7 +14,7 @@ in [`pilots/authors/`](../authors/README.md#access).
 
 ## What is the same for every model
 
-- The brief, the tools, the dollars, the thinking (medium), 40,000 fights (so many that the money runs out first) and 300 answers. A cheap model gets more thoughts for its dollars.
+- The brief, the tools, the dollars, the thinking (medium, or what you say with `--effort`: compare only pilots with the same), 40,000 fights (so many that the money runs out first) and 300 answers. A cheap model gets more thoughts for its dollars.
 - A model that stops with more than 40% of its money left is sent back to work, until it has said three times running that it is done, or seven times in all, or has no fights left.
 - 24 ships to practise in. Their fights are between any two of them, against the game's computer pilots, two rivals and the model's own older versions.
 - The rivals (`rivals/`) are pilots that Opus 5.6 and Sonnet 5.6 built here before. Models fight them but aren't shown their code. They aren't among those that grade.
