@@ -1,12 +1,14 @@
 // A central body that changes into another one whenever a ship is lost (WorldOptions.bodyChanges), while the fight goes on.
 // A moment after the loss the old one starts to turn into the new: its size and its pull go from the one's to the other's little by
 // little, so that orbits bend and nothing jumps. The old one's flares or jets stop as it starts, and its mines and platforms dive into it.
-// Halfway, those of the new one are launched from its surface (src/sim/launch.ts), and its flares or jets come once it is whole. Everything else stays: ships, rocks, shots and the sky.
+// Halfway, those of the new one are launched from its surface (src/sim/launch.ts), and its flares or jets come once it is whole. The asteroids
+// bend from a belt into a shower, or back, if that is what the new one has (src/sim/bend.ts). Everything else stays: ships, shots and the sky.
 // Which body comes next hangs only on the match's seed and how many have come before, so everyone who plays or replays it sees the same.
 // How long it takes is in game.json (centralBody.change). How it looks: src/views/central-body.ts.
 
 import { clamp01, smooth } from '../curves.ts';
-import { rollTheme, type Theme } from '../theme.ts';
+import { rollAsteroids, rollTheme, type Theme } from '../theme.ts';
+import { bendTo } from './bend.ts';
 import { makeHazard } from './hazards.ts';
 import { launch } from './launch.ts';
 import { isSensed, placePlanetMines } from './mines.ts';
@@ -68,6 +70,8 @@ export function updateBodyChange(world: World): void {
     c.started = true;
     world.theme = { ...world.theme, centralBody: c.to };
     world.hazards = [];
+    const { asteroidField: field } = rollAsteroids(world.game, bodySeed(world, world.bodiesSoFar));
+    if (field.layout !== world.theme.asteroidField.layout) bendTo(world, field);
     for (const thing of [...world.mines, ...world.platforms]) { thing.leaving ??= thing.presence === undefined ? 'dive' : 'back'; thing.presence ??= 1; }
   }
   const k = changed(c, seconds), { centralBody: body, GM: was } = world, between = (a: number, b: number) => (k >= 1 ? b : a + (b - a) * k);
@@ -93,8 +97,9 @@ function keepOrbits(world: World, faster: number): void {
     arena.placeFrom(p, body, arena.bearing(body, p), lowest);
     Object.assign(p, orbitVelocity(world, p));
   }
-  if (world.theme.asteroidField.layout !== 'belt') return;
-  for (const a of world.asteroids) { a.vx *= faster; a.vy *= faster; }
+  // (While they go over, those still on their way out of a belt too, and none that aren't in it yet.)
+  const belt = world.theme.asteroidField.layout === 'belt';
+  for (const a of world.asteroids) if (belt !== !!a.bending) { a.vx *= faster; a.vy *= faster; }
 }
 
 /** The new body's mines and platforms are launched, if it has any. */
