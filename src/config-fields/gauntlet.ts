@@ -18,7 +18,7 @@ export const GAUNTLET_DOCS: FileDocs = {
     'fights[].boss.*.one': 'For one player.',
     'fights[].boss.*.more': 'On top for the second player.',
     crewBackPerWin: 'Share of the ship\'s full crew that comes back after every win, whatever is picked (0 to 1).',
-    towedCrew: 'For two players: a ship that is lost in a fight its partner wins is towed home with this share of its full crew (0 to 1), and at least one. What every win brings (crewBackPerWin) comes on top. For the points of that fight, this is its crew left.',
+    towedCrew: 'For two players: a ship that is lost while its partner\'s is not is towed home with this share of its full crew (0 to 1), and at least one. What every win brings (crewBackPerWin) comes on top, for a towed ship after a failed mission too. For the points of that fight, this is its crew left.',
     repair: 'Share of the ship\'s full crew that picking the repair brings back, on top of crewBackPerWin (0 to 1).',
     choices: 'How many choices there are after a win: the repair and upgrades drawn at random (graft comes on top). A ship with all its crew is offered an upgrade in place of the repair.',
     signature: 'How likely each win is to have the ship\'s signature (`signature` in its file) among its choices, until it is picked (0 to 1). A repair has the first place, so `choices` has to be 2 or more for a damaged ship to be offered it.',

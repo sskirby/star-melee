@@ -30,6 +30,9 @@ const SEED_STEP = 7919;
 /** Sets the draws of what a win offers apart from those of the fight before it. */
 const OFFER_SEED = 0x5eed;
 
+/** One fight of a run: its rules, who comes, and where. */
+export type RunFight = GauntletFight & { stop: Stop; ship: ShipConfig; seed: number; number: number };
+
 export class GauntletRun {
   readonly seed: number;
   readonly rules: GauntletConfig;
@@ -77,8 +80,9 @@ export class GauntletRun {
     this.base = this.ship = ship;
     this.crew = ship.crew;
     this.opponents = opponents ?? drawOpponents(ship, ships, rules.fights, makeRng(this.seed));
-    this.map = shared?.map ?? drawMap(rules, this.seed);
-    this.aces = shared?.aces ?? drawAces(ships, rules, [ship, ...this.opponents], this.seed).map(([ace]) => ace);
+    const fights = rules.fights.slice(0, this.opponents.length); // (of a daily run with more fights than the day has ships)
+    this.map = shared?.map ?? drawMap({ ...rules, fights }, this.seed);
+    this.aces = shared?.aces ?? drawAces(ships, { fights }, [ship, ...this.opponents], this.seed).map(([ace]) => ace);
   }
 
   get length(): number { return Math.min(this.rules.fights.length, this.opponents.length); }
@@ -110,16 +114,20 @@ export class GauntletRun {
   }
 
   /** The fight at that stop. */
-  get fight(): GauntletFight & { stop: Stop; ship: ShipConfig; seed: number; number: number } {
-    const { at, stop } = this;
+  get fight(): RunFight { return this.fightAt(this.at, this.stop); }
+  /** The fight at a stop of this column. */
+  fightAt(at: number, stop: Stop): RunFight {
     return { ...this.rules.fights[at], ...this.foeAt(at, stop.kind), stop, seed: (this.seed + (at + 1) * SEED_STEP) >>> 0, number: at + 1 };
   }
 
   /** What that fight is started with, the player's seat first. */
-  get start(): StopFight {
-    const { ship, stop, ...fight } = this.fight;
-    return stopFight(this.config, stop, { ...fight, ours: [this], foes: [ship] });
-  }
+  get start(): StopFight { return this.startOf(this.fight); }
+  private startOf({ ship, stop, ...fight }: RunFight): StopFight { return stopFight(this.config, stop, { ...fight, ours: [this], foes: [ship] }); }
+
+  /** The stops that may be next: those to choose from, or the only one there is a way to. */
+  get nextStops(): Stop[] { return this.ways.length ? this.ways.map((k) => this.map[this.won][k]) : this.next ? [this.next] : []; }
+  /** How each fight that may be next is started. */
+  get nextStarts(): StopFight[] { return this.nextStops.filter((s) => s.kind !== 'dock').map((s) => this.startOf(this.fightAt(this.won, s))); }
 
   /** The fight is over, with this much crew left: 0 if the ship is lost, and with it the run, even if it took the other along. `done`: false for a mission that failed, which brings nothing. */
   record(crewLeft: number, done = true): void {

@@ -276,8 +276,9 @@ export abstract class MatchFlow {
   /** What stands over the fight, if it is about more than beating the others: a goal, a mission or a battle of the campaign. */
   get clockText(): string {
     const { shown } = this;
-    if (!shown || !(this.melee.goal || shown.convoys[0]?.wins)) return holdText(shown);
-    const here = this.playersHere(), sides = new Set(here.map((i) => shown.sides[i]));
+    const here = this.playersHere();
+    if (!shown || !(this.melee.goal || shown.convoys[0]?.wins)) return holdText(shown, here);
+    const sides = new Set(here.map((i) => shown.sides[i]));
     return goalText(shown, sides.size === 1 ? [...sides][0] : null, here);
   }
   /** `world` is a new fight, about to be shown. */

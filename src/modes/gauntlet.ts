@@ -130,8 +130,9 @@ export class GauntletMode extends RunMode {
 
   /** Offer something for a win, or show how the run went. */
   fightOver({ crew, failed }: DuelResult): void {
-    const { game } = this, run = this.run!;
+    const { game } = this, run = this.run!, { mission } = run.stop;
     run.record(crew[0], !failed);
+    this.countMission(mission, run);
     this.save(run); // after every win, or closing the page would lose it
     if (!run.over) {
       this.choice = 0;
@@ -146,8 +147,8 @@ export class GauntletMode extends RunMode {
   }
 
   shipsToCome(): ShipConfig[] {
-    const run = this.run!, { map, won, ways, next } = run, stops = ways.length ? ways.map((k) => map[won][k]) : next ? [next] : [];
-    return [run.ship, ...stops.map(({ kind }) => run.foeAt(won, kind).ship)];
+    const { ship, nextStarts } = this.run!;
+    return [ship, ...nextStarts.flatMap(({ seats }) => seats.slice(1).map((s) => s.ship))];
   }
 
   /** The highlight moves with either player's keys, and Enter takes what is under it. Not the fire keys: the last fight may have ended with one held. */
@@ -177,8 +178,8 @@ export class GauntletMode extends RunMode {
 
   /** What sets a fight of it apart from a duel between the same ships. (Upgrades of a player's own go unnamed.) */
   reportInfo(): Record<string, string> {
-    const { fight, upgrades } = this.run!, { kind, mission } = fight.stop;
-    return { gauntlet_fight: String(fight.number), gauntlet_stop: this.game.fightTweaked === 'yes' ? kind : mission?.id ?? kind, upgrades: this.game.fightTweaked === 'yes' ? String(upgrades.length) : upgrades.map((u) => u.id).join(' ') };
+    const { fight, upgrades } = this.run!;
+    return { gauntlet_fight: String(fight.number), gauntlet_stop: fight.stop.kind, upgrades: this.game.fightTweaked === 'yes' ? String(upgrades.length) : upgrades.map((u) => u.id).join(' ') };
   }
 
   // ---------------------------------------------------------------- best runs, here and shared

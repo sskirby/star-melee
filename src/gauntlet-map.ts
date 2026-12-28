@@ -36,11 +36,11 @@ export function drawMap({ fights, missions }: Pick<GauntletConfig, 'fights' | 'm
     return left.pop();
   };
   const map = fights.map(({ stops = ['ship'], boss }, i) => {
-    const kinds = i ? shuffled(stops, rng) : stops.slice(0, 1); // (a run begins with a fight, not with a choice)
+    const last = i === fights.length - 1, kinds = i ? shuffled(stops, rng) : stops.slice(0, 1); // (a run begins with a fight, not with a choice)
     return kinds.map((kind, k): Stop => {
       const mission = kind === 'boss' ? boss : kind === 'mission' ? nextMission() : undefined;
-      // (A mod may have a mission or a boss without saying which, or end at a dock.)
-      return { kind: ((kind === 'boss' || kind === 'mission') && !mission) || (kind === 'dock' && i === fights.length - 1) ? 'ship' : kind, ...(mission && { mission }), y: (k + 0.5) / kinds.length, to: [] };
+      // (A mod may have a mission or a boss without saying which, or begin or end at a dock.)
+      return { kind: ((kind === 'boss' || kind === 'mission') && !mission) || (kind === 'dock' && (!i || last)) ? 'ship' : kind, ...(mission && { mission }), y: (k + 0.5) / kinds.length, to: [] };
     });
   });
   map.slice(0, -1).forEach((column, i) => lay(column, map[i + 1], rng));

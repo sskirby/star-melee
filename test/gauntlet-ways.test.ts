@@ -4,6 +4,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { openGame, words, type BareGame } from './bare-game.ts';
 import type { StopKind } from '../src/types.ts';
+import { clearReports, counted } from './fakes/reports.ts';
 
 const TALON = 'talon_interceptor', CONCORD = 'concord_explorer';
 
@@ -116,6 +117,37 @@ test('a mission that failed says so, and leaves only the way on to pick', async 
   p.assertSays('run-line', 'Stop 3 of 3');
 });
 
+test('a mission without any enemy ships fails in their colour all the same', async () => {
+  const p = await onTheWay(['mission'], { mission: 'jump-ship' });
+  fail(p);
+  assert.ok(p.html('id="gauntlet-between"').includes(p.game.config.game.render.teamColors.orange[0]));
+});
+
+test('the last stop promises no upgrade, as there is none after it', async () => {
+  const p = await onTheWay(['mission']);
+  fail(p);
+  assert.ok(!ways(p)[0].includes('pgrade'), ways(p)[0]);
+});
+
+test('a run that ends in a failed mission is not called cleared', async () => {
+  const p = await menu(['mission']);
+  p.game.config.gauntlet.fights.pop();
+  p.game.startMatch({ seed: 5 });
+  win(p);
+  p.game.gauntlet.choose(1);
+  fail(p);
+  assert.equal(p.title('over'), 'The end of the gauntlet');
+});
+
+for (const [how, act] of [['won', win], ['failed', fail], ['lost', (p: BareGame) => p.destroy(0)]] as const) test(`a mission that is ${how} is counted as such`, async () => {
+  const p = await onTheWay(['mission']);
+  // (These have only the one mission, which counts as tweaked: such runs are not counted.)
+  Object.defineProperty(p.game, 'tweaksInUse', { value: false });
+  clearReports();
+  act(p);
+  assert.deepEqual(counted.filter((c) => c.startsWith('gauntlet/storm')), [`gauntlet/storm-${how}`]);
+});
+
 test('a run lost in a mission says which', async () => {
   const p = await onTheWay(['mission']);
   p.destroy(0);
@@ -136,12 +168,17 @@ test('a mission is flown in its own surroundings, against its own enemies', asyn
 
 test('what to do in a convoy raid stands over the fight', async () => {
   const p = await onTheWay(['mission'], { mission: 'convoy' });
-  assert.ok(p.game.clockText.includes('transports'), p.game.clockText);
+  assert.equal(p.game.clockText, 'Stop 2 transports\n0 stopped, 0 got away');
 });
 
 test('the ships that may come next are built ahead, whichever way it goes', async () => {
   const p = await onTheWay(['ship', 'ace']), run = p.game.gauntlet.run!;
   assert.deepEqual(p.game.nextShips().map((s) => s.id).sort(), [run.ship.id, run.aces[1].id, run.opponents[1].id].sort());
+});
+
+test('the boss itself is built ahead, not the ship that would have come', async () => {
+  const p = await wonFirst(['boss']);
+  assert.ok(p.game.nextShips().some((s) => s.id === p.game.gauntlet.run!.nextStarts[0].seats[1].ship.id && s.id !== p.game.gauntlet.run!.opponents[1].id));
 });
 
 // ---------------------------------------------------------------- two at one keyboard
@@ -179,4 +216,23 @@ test('a mission that two failed says so', async () => {
   const p = await onTheWay(['mission'], { two: true });
   fail(p);
   assert.equal(title(p), 'Mission failed');
+});
+
+test('after a mission that two failed the screen says whose ship was towed home', async () => {
+  const p = await onTheWay(['mission'], { two: true });
+  p.game.coop.fightOver({ crew: [5, 0], energy: [1, 1], failed: true });
+  p.assertSays('gauntlet-between', 'Player 2 was lost in this fight and has been towed home.');
+});
+
+test('two who are lost in a mission without enemy ships have lost, not drawn', async () => {
+  const p = await onTheWay(['mission'], { two: true, mission: 'jump-ship' });
+  p.destroy(0, 1);
+  assert.equal(p.game.state, 'over');
+  assert.deepEqual(p.game.coop.winners(), [2, 3]);
+});
+
+test('either of two at one keyboard is told where to tow the wreck', async () => {
+  const p = await onTheWay(['mission'], { two: true, mission: 'tug' }), world = p.game.world!, [wreck] = world.hulks;
+  wreck.by = world.ships[1].id;
+  assert.equal(p.game.clockText, 'Tow it into your gate');
 });

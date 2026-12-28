@@ -991,13 +991,17 @@ test('after an ace both pick twice, and then the next fight begins', async () =>
   inStep(r);
 });
 
-/** The mission after it has failed, though both ships are still there. */
-async function missionFailed(): Promise<Room> {
+/** The mission after it is under way. */
+async function missionFlown(): Promise<Room> {
   const r = await aceBeaten();
   chooseBoth(r);
   chooseBoth(r);
   r.run(30);
-  const { world } = r.host;
+  return r;
+}
+/** ...and has failed, though both ships are still there. */
+async function missionFailed(): Promise<Room> {
+  const r = await missionFlown(), { world } = r.host;
   for (const [i, s] of world!.ships.entries()) if (i < 2) Object.assign(s, { alive: false, left: true }); // (as when the others have towed the wreck away)
   world!.endTimer = 0.5 * world!.dt;
   r.runUntil(() => r.all((g) => g.state).every((s) => s !== 'playing'), 'the mission is over everywhere');
@@ -1017,6 +1021,35 @@ test('a guest who comes back after a failed mission has the run as it stands', a
   await backAgain(r);
   same(runs(r), 'run');
   assert.ok(r.guest.coop.run!.failed);
+});
+
+test('someone who comes to watch after a failed mission sees the run as it stands, also in the next fight', async () => {
+  const r = await missionFailed();
+  pickWays(r, 0, 0);
+  r.watch(await browser());
+  r.settle();
+  same(runs(r), 'run');
+  assert.deepEqual(r.watchers.map((g) => g.state), ['playing', 'playing']);
+});
+
+test('the computer wingman picks twice after an ace', async () => {
+  const r = await aceBeaten();
+  r.hostLink.drop();
+  r.host.online!.carryOn();
+  r.host.coop.choose(0, 0);
+  r.settle();
+  assert.equal(r.host.coop.run!.picksLeft, 1);
+  r.host.coop.choose(0, 0);
+  r.settle();
+  assert.deepEqual([r.host.state, r.host.coop.run!.runs.map((o) => o.picks.length)], ['playing', [3 + 1, 3 + 1]]);
+});
+
+test('whoever watches hears how a mission ended, even if their page missed that a bigger ship had come', async () => {
+  const r = await missionFlown(), [watcher] = r.watchers, seat = watcher.world!.ships.findIndex((s) => s.side === 1);
+  watcher.world!.ships[seat].crewMax = 1; // (as if a tiny ship were still there)
+  const crew = watcher.world!.ships.map((_, i) => (i === seat ? 5 : 0));
+  watcher.online!.receive({ type: 'duel', k: watcher.online!.results.length, crew, energy: crew.map(() => 0) } as never);
+  assert.equal(watcher.state, 'over');
 });
 
 // ---------------------------------------------------------------- what each of them sees and presses

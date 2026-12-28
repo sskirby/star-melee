@@ -443,6 +443,9 @@ The rules of the fight and how the arena looks. Units: distance in arena units, 
 | `asteroids.spawnMinDistanceFromCentralBody` | A shower's rocks start the match at least this far from the central body. |
 | `asteroids.respawn` | Whether destroyed rocks come back, respawnDelay seconds later. |
 | `asteroids.layout` | How they are laid out: belt, shower, or "random" to roll one of layouts per match by weight. |
+| `asteroids.bend` | How they go over from a belt to a shower, or back, when the central body changes into one whose asteroids are laid out the other way. |
+| `asteroids.bend.acceleration` | How hard a rock is steered at most (units per second, each second). Higher is quicker, and harder to dodge. |
+| `asteroids.bend.waveSpeed` | How fast the change spreads out from the central body: a rock is steered once it has got there. |
 | `asteroids.layouts` | The settings of each layout. |
 | `asteroids.layouts.belt` | A ring round the central body, all orbiting the same way. Its reach stays 100 inside the arena's nearer edges and outside the biggest central body's slingshot ring; an arena with no room for one gets a shower. A ship whose start position the belt would cover starts just inside or outside it instead. |
 | `asteroids.layouts.belt.weight` | How often "random" picks the belt, against the other layouts' weights. |
@@ -756,7 +759,7 @@ The gauntlet: one player finds a way for one ship over a map of ever stronger co
 | `fights[].boss.*.one` | For one player. |
 | `fights[].boss.*.more` | On top for the second player. |
 | `crewBackPerWin` | Share of the ship's full crew that comes back after every win, whatever is picked (0 to 1). |
-| `towedCrew` | For two players: a ship that is lost in a fight its partner wins is towed home with this share of its full crew (0 to 1), and at least one. What every win brings (crewBackPerWin) comes on top. For the points of that fight, this is its crew left. |
+| `towedCrew` | For two players: a ship that is lost while its partner's is not is towed home with this share of its full crew (0 to 1), and at least one. What every win brings (crewBackPerWin) comes on top, for a towed ship after a failed mission too. For the points of that fight, this is its crew left. |
 | `repair` | Share of the ship's full crew that picking the repair brings back, on top of crewBackPerWin (0 to 1). |
 | `choices` | How many choices there are after a win: the repair and upgrades drawn at random (graft comes on top). A ship with all its crew is offered an upgrade in place of the repair. |
 | `signature` | How likely each win is to have the ship's signature (`signature` in its file) among its choices, until it is picked (0 to 1). A repair has the first place, so `choices` has to be 2 or more for a damaged ship to be offered it. |

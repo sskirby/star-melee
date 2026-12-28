@@ -262,6 +262,16 @@ for (const device of ['computer', 'touch'] as const) test.describe(device === 't
     await page.evaluate(() => { const g = window.kirbyMelee; g.gauntlet.choose(1); g.tick(1 / 60); });
     await expect(page.locator('#hold-clock')).toBeVisible();
     await look(page, 'a mission of a run');
+    // (A convoy raid has a line more.)
+    await page.evaluate(() => {
+      const g = window.kirbyMelee, spec = g.config.missions.convoys, { stop } = g.gauntlet.run!;
+      Object.assign(g.world!, { hulks: [], tug: undefined, convoys: [{ id: 9001, kind: 'convoy', side: 1, spec, x: 0, y: 1300, angle: 0, length: 3400, count: 3, sent: 3, caught: 1, away: 1, wins: 2, t: 0 }] });
+      stop.mission = { id: 'convoy', worth: 10 };
+      g.render();
+      g.tick(1 / 60);
+    });
+    await expect(page.locator('#hold-clock')).toContainText('got away');
+    await look(page, 'a convoy raid of a run');
     // Lost by a crash, with runs that could not be sent.
     await page.evaluate(() => {
       const g = window.kirbyMelee;

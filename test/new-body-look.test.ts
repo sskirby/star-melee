@@ -1,4 +1,4 @@
-// How a central body that changes into another looks (src/views/central-body.ts, src/fx/reveal.ts, src/fx/launch-flame.ts), in the
+// How a central body that changes into another looks (src/views/central-body.ts, src/fx/reveal.ts, src/fx/launch-flame.ts, src/fx/bend-ring.ts), in the
 // real renderer. The rules: test/new-body.test.ts. That its shaders compile: e2e/effects.spec.ts.
 import './fakes/no-pictures.ts';
 import { test } from 'node:test';
@@ -6,14 +6,15 @@ import assert from 'node:assert/strict';
 import { Mesh, RingGeometry, ShaderMaterial, type MeshBasicMaterial } from 'three';
 import { openGame } from './bare-game.ts';
 import { BetweenSteps } from '../src/between-steps.ts';
+import { waveReach } from '../src/sim/bend.ts';
 import type { CentralBodyView } from '../src/views/central-body.ts';
 import type { CentralBodyKind } from '../src/types.ts';
 
 /** (The wreck of the lost ship makes a picture, which nothing here looks at.) */
 Object.assign(globalThis, { ImageData: class {} });
 
-/** A melee whose first body is of one kind and the next of another, a moment after a ship was lost. */
-async function afterLoss({ from = 'star', to = 'planet', armed = false }: { from?: CentralBodyKind; to?: CentralBodyKind; armed?: boolean } = {}) {
+/** A melee whose first body is of one kind and the next of another, a moment after a ship was lost: the first such fight, after `skip` others. */
+async function afterLoss({ from = 'star', to = 'planet', armed = false, skip = 0 }: { from?: CentralBodyKind; to?: CentralBodyKind; armed?: boolean; skip?: number } = {}) {
   const { game: k } = await openGame(armed ? { tweaks: { 'config/game.json': { centralBody: { minefield: { share: 1 }, defensePlatforms: { perPlanet: 2 } } } } } : {});
   k.setMode('melee');
   k.setArena({ changing: true });
@@ -21,7 +22,7 @@ async function afterLoss({ from = 'star', to = 'planet', armed = false }: { from
     k.startMatch({ seed });
     if (k.world!.theme.centralBody.kind !== from) continue;
     k.world!.damageShip(k.world!.ships[0], 9999);
-    if (k.world!.bodyChange?.to.kind === to) break;
+    if (k.world!.bodyChange?.to.kind === to && skip-- <= 0) break;
   }
   k.startsIn = 0;
   k.setRendering(true);
@@ -118,3 +119,38 @@ for (const what of ['mines', 'platforms'] as const) {
     assert.ok(nearly > 0 && nearly < there / 2, `${nearly} of ${there}`);
   });
 }
+
+/** ...and the asteroids of the new body are laid out another way, or as before. */
+async function rocks(bend: boolean) {
+  for (let skip = 0; ; skip++) {
+    const p = await afterLoss({ skip });
+    p.play(1);
+    if ((p.w.bendingSince !== null) === bend) return p;
+  }
+}
+
+test('a ring spreads as far as the asteroids have begun to bend', async () => {
+  const { w, r, play } = await rocks(true), ring = r.bendRing.obj;
+  play(0.5);
+  assert.equal(ring.visible, true);
+  assert.ok(Math.abs(ring.scale.x - waveReach(w)!) < 10, `${ring.scale.x}`);
+});
+
+test('it is faint, and fades as it goes', async () => {
+  const { r, play } = await rocks(true), { material } = r.bendRing.obj, near = material.opacity;
+  play(1);
+  assert.ok(near < 0.25 && material.opacity < near * 0.8, `${near}, then ${material.opacity}`);
+});
+
+test('it goes on until it has reached every corner of the arena', async () => {
+  const { w, r, play } = await rocks(true), ring = r.bendRing.obj, all = w.arena.farthest / w.game.asteroids.bend.waveSpeed;
+  play(all - 1);
+  assert.equal(ring.visible, true);
+  play(1);
+  assert.equal(ring.visible, false);
+});
+
+test('there is no ring if the asteroids stay as they are', async () => {
+  const { r } = await rocks(false);
+  assert.equal(r.bendRing.obj.visible, false);
+});

@@ -20,6 +20,7 @@ import { isRude } from './rude-names.ts';
 import { LISTED, SEASON, SEASON_NEWS, type ShownRun } from './sent-run.ts';
 import type { Over } from './unsent-runs.ts';
 import type { GauntletMission, ShipConfig, UpgradeStats } from './types.ts';
+import { RAID } from './gauntlet-fights.ts';
 import { missionText, RunMap, stopColor, stopText } from './gauntlet-map-ui.tsx';
 import type { Game } from './main.ts';
 import type { CoopMode } from './modes/coop.ts';
@@ -78,10 +79,10 @@ function todaysNews(g: Game): string {
 
 /** In place of the ship list: the ship everyone flies today, the map, and who comes. */
 function TodaysRun({ g, className }: GameProps & { className: string }) {
-  const { daily } = g.gauntlet, ships = g.gauntlet.todaysShips;
+  const { daily } = g.gauntlet, ships = g.gauntlet.todaysShips, { ref, left } = useFocusAfter();
   const [back] = useState(g.gauntlet.leaderboard.leftAt !== null); // (from the settings, to the day that was on show)
   useEffect(() => { void (back ? daily.load(undefined, null) : daily.loadToday()); }, [daily, back]);
-  if (!ships) return <div className={className}><NoRuns>{notToday(g)} {daily.down && !daily.run && <Button className="px-2 py-0.5 aria-disabled:opacity-50" aria-disabled={daily.loading} onClick={() => void daily.loadToday()}>Try again</Button>}</NoRuns></div>;
+  if (!ships) return <div className={className}><NoRuns>{notToday(g)} {daily.down && !daily.run && <Button ref={ref} className="px-2 py-0.5 aria-disabled:opacity-50" aria-disabled={daily.loading} onClick={() => void daily.loadToday()}>Try again</Button>}</NoRuns></div>;
   const { ship, ahead } = ships;
   return (
     <div className={cx('todays-run overflow-y-auto', className)}>
@@ -91,7 +92,7 @@ function TodaysRun({ g, className }: GameProps & { className: string }) {
           <Detail>Everyone flies this ship today</Detail>
         </Card>
       </ul>
-      <h3 className="m-0 mt-3 mb-1 text-sm font-normal opacity-75 phone:mt-1 phone:mb-0 phone:text-xs">Today's map</h3>
+      <h3 {...left} className="m-0 mt-3 mb-1 text-sm font-normal opacity-75 outline-none phone:mt-1 phone:mb-0 phone:text-xs">Today's map</h3>
       <RunMap config={g.config} map={ahead.map} small className="h-auto w-full" />
       <ol className="who-comes m-0 mt-1.5 list-none p-0 text-sm phone:text-2xs">
         {ahead.map.map((column, i) => (
@@ -119,20 +120,21 @@ function Steps({ lists, what, label, children }: { lists: { has(step: number): b
 
 /** The lists of a day, today's or one of the last: every player's best run, or this browser's runs. */
 function DayRuns({ g, shared, className }: GameProps & { shared: boolean; className: string }) {
-  const { daily } = g.gauntlet, { day, today, list } = daily;
+  const { daily } = g.gauntlet, { day, today, list } = daily, { ref, left } = useFocusAfter();
   if (day === null) return <NoRuns>{notToday(g)}</NoRuns>;
   const ship = day !== today && list?.run ? g.shipById(list.run.ship)?.name : undefined;
   return (
     <>
-      <Steps lists={daily} what="day"><b>{day === today && daily.run ? `Today, ${dayName(day)}` : dayName(day)}</b>{ship && <span className="opacity-75"> · {ship}</span>}</Steps>
-      {shared ? <SharedDay g={g} day={day} list={list} className={className} /> : <BestRuns g={g} day={day} className={className} />}
+      <Steps lists={daily} what="day" label={left}><b>{day === today && daily.run ? `Today, ${dayName(day)}` : dayName(day)}</b>{ship && <span className="opacity-75"> · {ship}</span>}</Steps>
+      {shared ? <SharedDay g={g} day={day} list={list} className={className} leaving={ref} /> : <BestRuns g={g} day={day} className={className} />}
       {day === today && daily.run && <Countdown g={g} />}
     </>);
 }
 
-function SharedDay({ g, day, list, className }: GameProps & { day: number; list: DayList | null; className: string }) {
+/** Every player's best runs of a day. `leaving`: the ref of a button that goes when it has done its job. */
+function SharedDay({ g, day, list, className, leaving }: GameProps & { day: number; list: DayList | null; className: string; leaving: Ref<HTMLButtonElement> }) {
   const { daily, leaderboard } = g.gauntlet, { balance, gone } = leaderboard, today = day === daily.today;
-  if (!list) return <NoRuns>{daily.listDown ? <>The leaderboard can't be reached right now. <Button className="px-2 py-0.5 aria-disabled:opacity-50" aria-disabled={daily.loading} onClick={() => void daily.load()}>Try again</Button></> : 'Loading…'}</NoRuns>;
+  if (!list) return <NoRuns>{daily.listDown ? <>The leaderboard can't be reached right now. <Button ref={leaving} className="px-2 py-0.5 aria-disabled:opacity-50" aria-disabled={daily.loading} onClick={() => void daily.load()}>Try again</Button></> : 'Loading…'}</NoRuns>;
   const runs = list.runs.filter((r) => !gone.has(r.id));
   if (!runs.length) return <NoRuns>{today ? 'Nobody is on it yet today. Finish the run with a win or more to be the first.' : 'Nobody is on the list of that day.'}</NoRuns>;
   // Runs from before a release that changed the balance are dimmed. A day of the past is only compared with itself.
@@ -348,9 +350,12 @@ const NOT_KEPT = 'Runs with tweaked ships or rules are not kept.';
 export function RunLine({ g }: GameProps) {
   const run = played(g).run;
   return run && !g.overlay
-  ? <div id="run-line" data-keep-clear className={cx('absolute left-1/2 -translate-x-1/2 rounded-md bg-space/60 px-2.5 py-1 text-sm whitespace-nowrap tabular-nums max-[760px]:[display:none] phone:[display:none]', g.touchUi ? 'top-15' /* below the pause button */ : run.stop.mission && 'min-[900px]:top-10' /* below what the mission is about (HoldClock) */)}>{fightName(run)} · {pointsText(run.points)}</div>
+  ? <div id="run-line" data-keep-clear className={cx('absolute left-1/2 -translate-x-1/2 rounded-md bg-space/60 px-2.5 py-1 text-sm whitespace-nowrap tabular-nums max-[760px]:[display:none] phone:[display:none]', g.touchUi ? 'top-15' /* below the pause button */ : run.stop.mission && (run.stop.mission.id === RAID ? 'min-[900px]:top-19' : 'min-[900px]:top-10') /* below what the mission is about (HoldClock), which is two lines in a raid */)}>{fightName(run)} · {pointsText(run.points)}</div>
     : null;
 }
+
+/** The colour of whoever stands against the players, also in a mission without any ships. */
+export const theirColor = (g: Game): string => g.colors[g.coop.run ? 2 : 1] ?? g.config.game.render.teamColors.orange[0];
 
 const fightName = (run: GauntletRun | CoopRun): string => `Stop ${run.fight.number} of ${run.length}`;
 
@@ -463,8 +468,8 @@ export function Upgrades({ run, label = 'Your upgrades', className }: { run: Gau
     </div>);
 }
 
-/** The map, and below it a card for each stop there is to choose from. `marks`: whose highlight or pick each card has, for two players. */
-export function Ways({ g, run, choice, may = true, act, marks }: GameProps & { run: GauntletRun | CoopRun; choice: number; may?: boolean; act: (i: number) => void; marks?: (i: number) => ReactNode }) {
+/** The map, and below it a card for each stop there is to choose from. `light`: what the focus on one does. `marks`: whose highlight or pick each card has, for two players. */
+export function Ways({ g, run, choice, may = true, act, light, marks }: GameProps & { run: GauntletRun | CoopRun; choice: number; may?: boolean; act: (i: number) => void; light?: (i: number) => void; marks?: (i: number) => ReactNode }) {
   const press = useFreshPress(g), { map, path, ways, won } = run, runs = 'runs' in run ? run.runs : [run];
   return (
     <>
@@ -473,7 +478,7 @@ export function Ways({ g, run, choice, may = true, act, marks }: GameProps & { r
         {ways.map((k, i) => {
           const stop = map[won][k], { title, what, reward, ships } = stopText(g.config, runs, won, stop);
           return (
-            <Button key={`${won}.${k}`} data-way={i} data-tip-ship={ships[0]?.id} selected={choice === i} disabled={!may} {...press(() => act(i))} className={cx('flex w-78 min-w-0 flex-col items-center gap-0.5 px-3 py-2 phone:w-auto phone:flex-1 phone:px-2 phone:py-1', !may && 'pointer-events-none')}>
+            <Button key={`${won}.${k}`} data-way={i} data-tip-ship={ships[0]?.id} selected={choice === i} disabled={!may} onFocus={light && (() => light(i))} {...press(() => act(i))} className={cx('flex w-78 min-w-0 flex-col items-center gap-0.5 px-3 py-2 phone:w-auto phone:flex-1 phone:px-2 phone:py-1', !may && 'pointer-events-none')}>
               <span className="text-lg leading-tight font-bold phone:text-sm" style={{ color: stopColor(stop) }}>{title}</span>
               <span className="text-sm opacity-85 phone:text-xs phone:leading-tight">{what}</span>
               <span className="reward text-sm text-gold phone:text-xs phone:leading-tight">{reward}</span>
@@ -501,10 +506,10 @@ function GauntletBetween({ g }: GameProps) {
   const [{ left, right }] = players, built = builtIn(run), onMap = run.ways.length > 0, which = pickText(run);
   return (
     <Overlay id="gauntlet-between" dense tight={onMap}>
-      <Won color={run.failed ? g.colors[1] : g.colors[0]} title={wonTitle(run)} sub={wonLine(run, run.gained.points, run.gained.crew)} />
+      <Won color={run.failed ? theirColor(g) : g.colors[0]} title={wonTitle(run)} sub={wonLine(run, run.gained.points, run.gained.crew)} />
       <Sub>{crewLine(run)}</Sub>
       <Upgrades run={run} className={cx('max-w-[min(96vw,44rem)] items-center text-center [&>ul]:justify-center', onMap && 'low:[display:none]')} />
-      {onMap ? <Ways g={g} run={run} choice={g.gauntlet.choice} act={(i) => g.gauntlet.choose(i)} /> : (
+      {onMap ? <Ways g={g} run={run} choice={g.gauntlet.choice} act={(i) => g.gauntlet.choose(i)} light={choose} /> : (
         <>
           {which && <p className="pick-count m-0 text-md font-bold phone:text-sm phone:leading-tight">{which}</p>}
           {/* (On a phone the special of the beaten ship lies across, below the others.) */}
@@ -534,11 +539,14 @@ function gauntletResult(g: Game): Result | null {
   const run = g.gauntlet.run;
   if (!run?.over) return null;
   const { ship, skill, number, stop: { kind, mission } } = run.fight, where = `stop ${number} of ${run.length}`;
-  if (run.cleared) return { title: 'Gauntlet cleared!', color: g.colors[0], sub: `${run.base.name} got past ${run.length === 1 ? 'the only stop' : `all ${run.length} stops`}, with ${crewText(run.crew)} left` };
-  if (mission) return { title: 'Run over', color: g.colors[1], sub: lostIn(g, mission, where) };
+  if (run.cleared) return { title: clearedTitle(run), color: g.colors[0], sub: `${run.base.name} got past ${run.length === 1 ? 'the only stop' : `all ${run.length} stops`}, with ${crewText(run.crew)} left` };
+  if (mission) return { title: 'Run over', color: theirColor(g), sub: lostIn(g, mission, where) };
   const who = `${kind === 'ace' ? 'ace in the ' : ''}${ship.name} (${SKILL_NAMES[skill]})`;
   return { title: 'Run over', color: g.colors[1], sub: (g.resultWorld ?? g.world)?.winner === -1 ? `You and the ${who} took each other out at ${where}` : `The ${who} won at ${where}` };
 }
+
+/** (A mod's last stop can be a mission that fails.) */
+export const clearedTitle = ({ failed }: GauntletRun | CoopRun): string => (failed ? 'The end of the gauntlet' : 'Gauntlet cleared!');
 
 /** How a run ended in a mission or against a boss. */
 export const lostIn = (g: Game, mission: GauntletMission, where: string): string => `Lost at ${where}: ${missionText(g.config, mission).name}`;
@@ -623,7 +631,13 @@ export function unsentNews(g: Game): string {
 function useFocusAfter() {
   const button = useRef<HTMLButtonElement>(null), left = useRef<HTMLElement>(null), had = useRef<HTMLButtonElement | null>(null);
   useLayoutEffect(() => {
-    if (had.current && !had.current.isConnected) left.current?.focus();
+    const el = left.current;
+    if (had.current && !had.current.isConnected && el) {
+      el.tabIndex = -1; // (only for as long as it has the focus, or a click on it would take that, and the next Enter with it)
+      // (A window that the player leaves for another also says blur, but the focus is still here when they come back.)
+      el.onblur = () => { if (document.activeElement !== el) el.removeAttribute('tabindex'); };
+      el.focus();
+    }
     had.current = null;
   });
   return {
@@ -633,7 +647,7 @@ function useFocusAfter() {
       return () => { had.current = document.activeElement === el ? el : null; button.current = null; };
     },
     left: {
-      ref: (el: HTMLElement | null) => { left.current = el; }, tabIndex: -1,
+      ref: (el: HTMLElement | null) => { left.current = el; },
       onKeyDown: (e: ReactKeyboardEvent<HTMLElement>) => {
         if (e.key !== 'Enter' || e.target !== e.currentTarget) return;
         e.stopPropagation();

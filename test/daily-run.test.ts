@@ -103,6 +103,13 @@ test('each try is sent with its day and a number of its own, and comes to the sa
   assert.notEqual(game.gauntlet.runOf!.attempt, 4);
 });
 
+test('a day with fewer opponents than there are fights shows a map of as many stops', async () => {
+  const p = await openToday(), { fights } = p.game.config.gauntlet;
+  p.game.config = { ...p.game.config, gauntlet: { ...p.game.config.gauntlet, fights: [...fights, fights[1]] } };
+  p.assertSays('players', '8Boss: The flagship');
+  assert.equal(p.game.gauntlet.todaysShips!.ahead.map.length, 8);
+});
+
 /** The menu, looking back at the list of the day before. */
 async function dayBefore(): Promise<BareGame> {
   const p = await openToday();
@@ -180,6 +187,28 @@ test('a run from a newer release asks for a reload, and does not start', async (
   p.assertSays('players', 'Reload the page');
   p.press('Enter');
   assert.equal(p.game.state, 'menu');
+});
+
+test('a run from a newer release still only asks for a reload once the service is down', async () => {
+  const p = await newerRelease(), { daily } = p.game.gauntlet;
+  days = () => new Error('offline');
+  void daily.loadToday();
+  await loaded(p);
+  assert.ok(daily.down);
+  p.assertSays('players', 'Reload the page');
+  p.assertNeverSays('players', 'Try again');
+});
+
+test('while today\'s run loads there is nothing to try again', async () => {
+  const p = await openReleased();
+  p.game.gauntlet.setToday(true);
+  p.assertSays('players', 'Loading today\'s run…');
+  p.assertNeverSays('players', 'Try again');
+});
+
+test('nothing follows today\'s date', async () => {
+  const p = await openToday();
+  p.assertNeverSays('gauntlet', `${dayName(DAY)} ·`);
 });
 
 test('a ship of one\'s own needs no service', async () => {

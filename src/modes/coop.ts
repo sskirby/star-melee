@@ -77,11 +77,13 @@ export class CoopMode extends RunMode {
 
   /** Offer both something for a win, or show how the run went. */
   fightOver({ crew, failed }: DuelResult): void {
-    const { online } = this.game, run = this.run!;
+    const { online } = this.game, run = this.run!, { mission } = run.stop;
     run.record(crew, !failed);
     this.save(run);
+    const counts = !online || online.me === 0 || online.alone; // (each run and mission counts once)
+    if (counts) this.countMission(mission, run, 'coop-');
     if (run.over) {
-      if (!online || online.me === 0 || online.alone) countEvent(`gauntlet/coop-won-${run.won}`); // (a run counts once)
+      if (counts) countEvent(`gauntlet/coop-won-${run.won}`);
       this.game.showResult();
     } else {
       this.choice.fill(0);
@@ -99,8 +101,8 @@ export class CoopMode extends RunMode {
   get itsBestRuns(): readonly CoopRecord[] { return this.bestRuns; }
 
   shipsToCome(): ShipConfig[] {
-    const { runs: [first], runs } = this.run!, { map, won, ways, next } = first, stops = ways.length ? ways.map((k) => map[won][k]) : next ? [next] : [];
-    return runs.flatMap((r) => [r.ship, ...stops.map(({ kind }) => r.foeAt(won, kind).ship)]);
+    const { runs, nextStarts } = this.run!;
+    return [...runs.map((r) => r.ship), ...nextStarts.flatMap(({ seats }) => seats.slice(2).map((s) => s.ship))];
   }
 
   /**
@@ -146,5 +148,5 @@ export class CoopMode extends RunMode {
     this.choose(1, index);
   }
 
-  winners(): number[] { return this.run!.cleared ? [0, 1] : this.game.world!.ships.slice(2).map((s) => s.player); }
+  winners(): number[] { return this.run!.cleared ? [0, 1] : [2, 3]; }
 }

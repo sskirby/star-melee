@@ -42,7 +42,7 @@ export function stopText(config: Rules, runs: readonly GauntletRun[], column: nu
   const { kind, mission } = stop, [run] = runs, { skill } = run.foeAt(column, kind), ships = mission || kind === 'dock' ? [] : runs.map((r) => r.foeAt(column, kind).ship);
   if (kind === 'dock') return { title: 'Repair dock', what: 'No fight, and no points', reward: runs.map((r) => `${r.dockCrew} crew back${runs.length > 1 ? ` for the ${r.base.name}` : ''}`).join(', '), ships };
   const points = `~${runs.reduce((sum, r) => sum + r.worthOf(column, stop), 0)} points`, picks = config.gauntlet.picks[kind];
-  const reward = `${kind === 'mission' && runs.some((r) => r.maySign) ? 'Signature on offer' : picks === 1 ? 'Upgrade or repair' : `${picks} upgrades or repairs`}, ${points}`;
+  const reward = column === run.length - 1 ? points : `${kind === 'mission' && runs.some((r) => r.maySign) ? 'Signature on offer' : picks === 1 ? 'Upgrade or repair' : `${picks} upgrades or repairs`}, ${points}`;
   if (mission) { const { name, what } = missionText(config, mission); return { title: kind === 'boss' ? `Boss: ${name}` : name, what, reward, ships }; }
   const names = ships.map((s) => s.name).join(' and '), scores = ships.map((s) => scoreText(s.score)).join(' and ');
   return { title: kind === 'ace' ? `Ace: ${names}` : names, what: `${SKILL_NAMES[skill]} pilot${ships.length > 1 ? 's' : ''}, balance score ${scores}`, reward, ships };

@@ -287,7 +287,8 @@ test('the ships of the first fight are built ahead, on the menu', async () => {
 test('the ships of the next fight are built ahead, once this one is won', async () => {
   const p = await firstFight(), { game } = p;
   win(p, 9, 9);
-  assert.deepEqual(game.nextShips(), game.coop.run!.runs.flatMap((r) => [r.ship, r.opponents[1]]));
+  const { runs } = game.coop.run!;
+  assert.deepEqual(game.nextShips(), [...runs.map((r) => r.ship), ...runs.map((r) => r.opponents[1])]);
 });
 
 // ---------------------------------------------------------------- between two fights

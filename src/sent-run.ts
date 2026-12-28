@@ -18,7 +18,7 @@ export interface SentRun {
   ship: string;
   /** Of the daily run, whose seed is the day's (DayRun, src/day.ts), any number that tells this try from others. */
   seed: number;
-  /** Which of the offers was taken after each win but the last. */
+  /** What was picked each time there was something to pick, in order: an offer after a win (two after an ace or a boss), or a way on the map. */
   picks: number[];
   /** Every key pressed (KeyLog, src/run-keys.ts). */
   keys: string;

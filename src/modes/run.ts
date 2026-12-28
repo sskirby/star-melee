@@ -5,6 +5,8 @@ import { resultCue } from '../fight-cues.ts';
 import type { RunRecord } from '../gauntlet.ts';
 import type { StopFight } from '../gauntlet-fights.ts';
 import type { HeldAction, PlayerPick } from '../match-flow.ts';
+import { countEvent } from '../telemetry.ts';
+import type { GauntletMission } from '../types.ts';
 import { GameMode } from './mode.ts';
 
 export abstract class RunMode extends GameMode {
@@ -32,6 +34,11 @@ export abstract class RunMode extends GameMode {
   protected crowdOf({ seats, teamFleets }: StopFight): PlayerPick[] | null {
     const { game } = this;
     return teamFleets ? seats.map(({ side = 0, skill = 'normal' }) => ({ ...game.firstChoice(1), side, human: !side, skill, team: teamFleets[side].map((s) => s.id), filter: '' })) : null;
+  }
+
+  /** Count how a mission or a boss went: fights of more than two ships aren't reported one by one. `mission`: where the run was when it ended. */
+  protected countMission(mission: GauntletMission | undefined, { lost, failed }: { lost: boolean; failed: boolean }, who = ''): void {
+    if (mission && this.keepsRuns) countEvent(`gauntlet/${who}${mission.id}-${lost ? 'lost' : failed ? 'failed' : 'won'}`);
   }
 
   /** The run goes on: have the screen up that offers something for a win, or the way. */

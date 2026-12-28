@@ -51,6 +51,17 @@ test('a run begins with a fight, whatever else its first column has', () => {
   assert.deepEqual(first.map((s) => s.kind), ['ship']);
 });
 
+test('a run doesn\'t begin at a dock', () => {
+  const fights = gauntlet.fights.map((f) => ({ ...f, stops: ['dock' as const] }));
+  assert.equal(drawMap({ ...gauntlet, fights }, 5)[0][0].kind, 'ship');
+});
+
+test('a day with fewer opponents than there are fights has a map of as many stops', () => {
+  const rules = { ...config, gauntlet: { ...gauntlet, fights: gauntlet.fights.slice(0, 3).map((f) => ({ ...f, stops: ['ship', 'dock'] as StopKind[] })) } };
+  const { map, length } = new GauntletRun(talon, rules, 5, [concord, concord]);
+  assert.deepEqual([length, map.length, map[1].map((s) => s.kind)], [2, 2, ['ship', 'ship']]);
+});
+
 test('the bosses come half way and at the end, with no way round them', () => {
   const map = mapOf(5);
   assert.deepEqual([map[3], map[7]].map((column) => column.map((s) => s.mission?.id)), [['kraken'], ['flagship']]);
@@ -257,6 +268,11 @@ test('a lost ship is no failed mission', () => {
   assert.deepEqual([TeamMatch.resultOf(world).crew[0], TeamMatch.resultOf(world).failed], [0, undefined]);
 });
 
+test('the gauntlet\'s hold out ends at a gate to reach', () => {
+  const { holdOut, wayOut } = at('mission', { id: 'hold-out' }).start;
+  assert.deepEqual([holdOut!.exit, !!wayOut], [true, true]);
+});
+
 // ---------------------------------------------------------------- for two
 
 /** A run for two that has the choice of two ways after the first fight. */
@@ -312,16 +328,28 @@ test('a mission failed by two brings neither anything', () => {
   assert.deepEqual([run.points, run.failed, run.towed, run.ways, run.over], [points, true, [false, true], [0], false]);
 });
 
-test('missions and bosses for two have both on one side', () => {
-  for (const [kind, id, boss] of [...gauntlet.missions.map((m) => ['mission', m.id, undefined] as const), ['boss', '', KRAKEN] as const, ['boss', '', FLAGSHIP] as const]) {
+test('a ship that is towed home from a failed mission has as much crew as from one that was won', () => {
+  const crew = [true, false].map((done) => {
+    const run = new CoopRun([concord, talon], runTo('mission').rules, 5);
+    run.record([9, 9]);
+    run.pick(0, 1);
+    run.pick(1, 1);
+    run.record([5, 0], done);
+    return run.runs[1].crew;
+  });
+  assert.equal(crew[0], crew[1]);
+});
+
+for (const [kind, id, boss] of [...gauntlet.missions.map((m) => ['mission', m.id, undefined] as const), ['boss', '', KRAKEN] as const, ['boss', '', FLAGSHIP] as const]) {
+  test(`${id || boss!.id} for two has both on one side`, () => {
     const run = new CoopRun([concord, talon], runTo(kind, { id: id || 'storm', boss }).rules, 5);
     run.record([9, 9]);
     run.pick(0, 1);
     run.pick(1, 1);
     const { ships } = stopWorld(config.game, run.start);
-    assert.deepEqual(ships.filter((s) => s.side === 0).map((s) => s.cfg.id), [concord.id, talon.id], id || boss!.id);
-  }
-});
+    assert.deepEqual(ships.filter((s) => s.side === 0).map((s) => s.cfg.id), [concord.id, talon.id]);
+  });
+}
 
 test('in a config from before the map a run is a plain line of fights', () => {
   const run = new GauntletRun(talon, inALine(structuredClone(config)), 5);

@@ -2,7 +2,7 @@
 // The rules are in src/coop.ts, and src/modes/coop.ts runs it. What it shares with a run for one is in gauntlet-ui.tsx.
 
 import { useLayoutEffect, useRef } from 'react';
-import { builtIn, crewLine, Icon, nameTimes, offerText, lostIn, NextStop, nextNews, pickText, RUN_SCREENS, Upgrades, useFreshPress, Ways, waysNews, Won, wonLine, wonTitle } from './gauntlet-ui.tsx';
+import { builtIn, clearedTitle, crewLine, Icon, nameTimes, theirColor, offerText, lostIn, NextStop, nextNews, pickText, RUN_SCREENS, Upgrades, useFreshPress, Ways, waysNews, Won, wonLine, wonTitle } from './gauntlet-ui.tsx';
 import { coopHelp } from './how-to-play.tsx';
 import { SKILL_NAMES } from './skill.ts';
 import { Button, cx, Hint, Key, Overlay, Panel, useKeysTakeFocus } from './ui-kit.tsx';
@@ -95,6 +95,7 @@ function CoopWays({ g, run }: GameProps & { run: CoopRun }) {
   return (
     <>
       <p className="m-0 text-center text-sm">{PLAYERS.map((i) => crewLine(run.runs[i])).join(' ')}</p>
+      {PLAYERS.map((i) => run.failed && run.towed[i] && <p key={i} className="towed m-0 text-center text-sm text-gold">{lostLine(g, i)}</p>)}
       <Ways g={g} run={run} choice={may ? g.coop.choice[Math.max(0, own)] : -1} may={may} act={(k) => g.coop.chooseWay(k)} marks={marks} />
     </>);
 }
@@ -108,7 +109,7 @@ function CoopBetween({ g }: GameProps) {
   const onMap = run.ways.length > 0, which = pickText(run), both = !g.online ? 'both' : g.online.covered ? 'you' : 'you both';
   return (
     <Overlay id="gauntlet-between" bar={!!g.online && !g.parted} dense tight>
-      <Won color={g.colors[run.failed ? 2 : 0]} title={wonTitle(run)} sub={`${coopLine(run)}${which && `. ${which}`}`} />
+      <Won color={run.failed ? theirColor(g) : g.colors[0]} title={wonTitle(run)} sub={`${coopLine(run)}${which && `. ${which}`}`} />
       {onMap ? <CoopWays g={g} run={run} /> : (
         <>
           <div className="flex w-[900px] max-w-[96vw] shrink-0 items-stretch gap-4 max-[700px]:gap-2">
@@ -128,10 +129,10 @@ function coopResult(g: Game): Result | null {
   const { ships, skill, number, stop: { kind, mission } } = run.fight;
   if (run.cleared) {
     const each = run.runs.map(({ base, crew }, i) => `${base.name} (${run.towed[i] ? 'towed home' : `${crew} crew left`})`);
-    return { title: 'Gauntlet cleared!', color: g.colors[0], sub: `${each.join(' and ')} got past ${run.length === 1 ? 'the only stop' : `all ${run.length} stops`}` };
+    return { title: clearedTitle(run), color: g.colors[0], sub: `${each.join(' and ')} got past ${run.length === 1 ? 'the only stop' : `all ${run.length} stops`}` };
   }
   const where = `stop ${number} of ${run.length}`;
-  if (mission) return { title: 'Run over', color: g.colors[2], sub: lostIn(g, mission, where) };
+  if (mission) return { title: 'Run over', color: theirColor(g), sub: lostIn(g, mission, where) };
   return { title: 'Run over', color: g.colors[2], sub: g.world?.winner === -1 ? `All four ships were lost at ${where}` : `${kind === 'ace' ? 'The aces in the ' : ''}${ships.map((s) => s.name).join(' and ')} (${SKILL_NAMES[skill]}) won at ${where}` };
 }
 

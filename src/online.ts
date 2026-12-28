@@ -1696,7 +1696,8 @@ export class OnlineSession {
       // Team battles and gauntlets: the host's word on how each duel ended, so both screens agree.
       case 'duel': {
         if (this.me === 0 || g.state !== 'playing' || !g.world || !this.inParts || msg.k !== this.results.length) { this.outOfTurn(msg); break; }
-        const limits = g.world.ships.map((s) => ({ crewMax: s.crewMax, energyMax: s.cfg.energy.max }));
+        // (In a mission this page may be behind, with a ship still there that another has replaced.)
+        const limits = g.coop.run ? limitsOf(g.coop.run) : g.world.ships.map((s) => ({ crewMax: s.crewMax, energyMax: s.cfg.energy.max }));
         const result = checkDuelResult(msg, limits);
         if (result) this.duelOver(result);
         break;

@@ -21,12 +21,15 @@ export const COOP_SIDES: readonly number[] = [0, 0, 1, 1];
 /** Sets the draw between two ways apart from those of what the computer picks. */
 const WAY_SEED = 0x77a1;
 
+/** One fight of it: against whom, and where. */
+interface CoopFight { stop: Stop; ships: ShipConfig[]; skill: Skill; hazards: HazardLevel; seed: number; number: number }
+
 export class CoopRun {
   /** Each player's own part of it. */
   readonly runs: readonly [GauntletRun, GauntletRun];
   /** The offer or the way that each player has settled on, until both have. */
   readonly picked: (number | null)[] = [null, null];
-  /** Whose ship was lost in the last fight, though it was won. */
+  /** Whose ship was lost in the last fight, though the other's wasn't. */
   towed: readonly boolean[] = [false, false];
   private readonly config: RunConfig;
 
@@ -64,15 +67,20 @@ export class CoopRun {
   get gained(): number { return this.runs[0].gained.points + this.runs[1].gained.points; }
 
   /** The fight that is on or comes next; after the last, that one. */
-  get fight(): { stop: Stop; ships: ShipConfig[]; skill: Skill; hazards: HazardLevel; seed: number; number: number } {
-    const { ship, ...rest } = this.runs[0].fight;
-    return { ...rest, ships: [ship, this.runs[1].fight.ship] };
+  get fight(): CoopFight { return this.fightAt(this.runs[0].fight.number - 1, this.stop); }
+  private fightAt(column: number, stop: Stop): CoopFight {
+    const [{ ship, ...rest }, theirs] = this.runs.map((r) => r.fightAt(column, stop));
+    return { ...rest, ships: [ship, theirs.ship] };
   }
 
   /** What that fight is started with, the players' seats first. */
-  get start(): StopFight {
-    const { ships: foes, stop, ...fight } = this.fight;
-    return stopFight(this.config, stop, { ...fight, ours: this.runs, foes });
+  get start(): StopFight { return this.startOf(this.fight); }
+  private startOf({ ships: foes, stop, ...fight }: CoopFight): StopFight { return stopFight(this.config, stop, { ...fight, ours: this.runs, foes }); }
+
+  /** How each fight that may be next is started. */
+  get nextStarts(): StopFight[] {
+    const { won, nextStops } = this.runs[0];
+    return nextStops.filter((s) => s.kind !== 'dock').map((s) => this.startOf(this.fightAt(won, s)));
   }
 
   /** The fight is over, with this much crew left on each player's ship: 0 if it is lost. With both lost the run is, even if they took the others along. `done`: false for a mission that failed. */
@@ -80,7 +88,8 @@ export class CoopRun {
     if (this.over || this.choosing) return;
     const lost = this.runs.map((_, i) => crewLeft[i] <= 0), all = lost.every(Boolean);
     this.towed = lost.map((gone) => gone && !all);
-    this.runs.forEach((r, i) => r.record(this.towed[i] ? Math.max(1, Math.ceil(r.ship.crew * r.rules.towedCrew)) : crewLeft[i], done));
+    // (What a win brings comes on top. A failed mission brings nothing, but a towed ship gets that much all the same, or it could hardly fly on.)
+    this.runs.forEach((r, i) => r.record(this.towed[i] ? Math.max(1, Math.ceil(r.ship.crew * (r.rules.towedCrew + (done ? 0 : r.rules.crewBackPerWin)))) : crewLeft[i], done));
   }
 
   /** What player i can pick from, if it isn't the way. (If the next fight failed to start, the picks are made and only that is left to try again.) */
