@@ -8,6 +8,7 @@ import { oddityOf } from '../src/quests.ts';
 import { nextInReserve, sendHelp } from '../src/ark-help.ts';
 import { hexInfo, holdText } from '../src/campaign-words.ts';
 import { loadConfig } from '../src/config.ts';
+import { FightLog } from '../src/highlights.ts';
 import { hashWorld, loadWorld, saveWorld } from '../src/netstate.ts';
 import { World } from '../src/sim.ts';
 import { trackedTarget } from '../src/sim/beams.ts';
@@ -929,4 +930,16 @@ test('the battle is lost with the last ship of the fleet and of the rebels', () 
   }
   run(w, game.match.endDelay + 0.5);
   assert.deepEqual([w.over, w.winner], [true, 1]);
+});
+
+test('a part destroyed by a ram is the doing of the ship that rammed it', () => {
+  const { w, s, b, part } = facing({ mine: byId('basilica_dreadnought'), change: { crewPerPart: 999 } }), nose = part('nose'), log = new FightLog(w);
+  quiet(w);
+  b.invuln = 0;
+  nose.hp = 1;
+  run(w, 0.1, [{ secondary: true }]);
+  Object.assign(s, { x: nose.x + nose.r + s.r + 5, y: nose.y, vx: -600, vy: 0 });
+  run(w, 0.1);
+  log.look(1);
+  assert.equal(log.losses.find((l) => l.id === b.id)?.killer?.id, s.id);
 });

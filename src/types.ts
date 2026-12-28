@@ -431,6 +431,7 @@ export interface GameConfig {
   arenaRules: ArenaRule[];
   collisions: { restitution: NonNegative; damagePerSpeed: NonNegative; minDamageSpeed: NonNegative; asteroidDamagePerImpulse: NonNegative };
   roasts: RoastsConfig;
+  highlights: HighlightsConfig;
   combat: { ownShotsHurt: boolean; projectileArmTime: NonNegative; repeatsPerSecond: Positive; secondaryRepeatsPerSecond: Positive; heldRestartSeconds: NonNegative };
   match: {
     /** @minItems 2 */
@@ -513,13 +514,27 @@ export interface QualityConfig {
   multisample: boolean;
 }
 
-/** game.json "roasts": end-of-round jokes about a ship that crashed itself to death (src/roast.ts). */
+/** game.json "roasts": jokes, in the highlights of a fight, about a ship that crashed itself to death (src/roast.ts). */
 export interface RoastsConfig {
   /** Only a crash at least this share of the ship's own top speed (maxSpeed) gets a roast: 0.5 = half. */
   topSpeedFraction: number;
   /** Lines for crashing into the central body (or a singularity) / an asteroid. {ship}, {body} and {speed} are filled in. */
   centralBody: string[];
   asteroid: string[];
+}
+
+/** game.json "highlights": the moments of a fight played again before its result (src/highlights.ts). */
+export interface HighlightsConfig {
+  most: Count;
+  secondsBefore: Positive;
+  secondsAfter: Positive;
+  tradeSeconds: NonNegative;
+  streak: Count;
+  /** @maximum 1 */
+  closeCrewShare: NonNegative;
+  snipeDistance: Positive;
+  mismatch: { takenShare: NonNegative; dealtShare: NonNegative };
+  lines: { trade: string[]; streak: string[]; close: string[]; snipe: string[]; mismatch: string[]; final: string[] };
 }
 
 // ---------------------------------------------------------------- the other files

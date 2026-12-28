@@ -163,7 +163,7 @@ function catchShip(world: World, p: Projectile, ships: Ship[]): void {
     p.hits!.add(s.id); // once it has let go of a ship (or missed it), it doesn't catch that one again
     if (evades(world, s, p.x, p.y)) continue;
     push(s, p);
-    damageShip(world, s, p.damage, p.x, p.y, null, shotBy(p));
+    damageShip(world, s, p.damage, p.x, p.y, null, shotBy(p), false, p.owner);
     afflict(world, s, p);
     p.returning = true;
     if (s.crew > 0 && p.owner.alive && !p.owner.tether) { attachTether(world, p.owner, s, p.tether!); p.grip = s; }

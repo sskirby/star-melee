@@ -137,6 +137,10 @@ changes ships, and starts again with a match in which one has switched between h
 speaker button in the corner shows a volume slider while the mouse is over it, also on the pause screen. Some keyboards can't register many keys at once
 (ghosting); if one player's keys stop responding, try another layout, or a second keyboard for player 2.
 
+**Highlights** play before the result of a fight that had any: ships that flew themselves to death, with a joke about each, long shots, two ships that destroyed each other, one that
+destroyed several enemies, one that never got to hit back, and a win with next to no crew left. Enter, Esc or Skip goes on to the result. **Watch highlights** on the
+result screen (or H) plays them again. **Highlights afterwards** in the settings stops them from playing by themselves, and `highlights` in `config/game.json` has their lines and what counts as one. There are none where Watch replay isn't offered.
+
 **Watch replay** on the result screen (or R, `replay` in `controls.json`) shows the last seconds of the fight again (`match.replaySeconds` in
 `config/game.json`, 10 to start with), and dragging
 its timeline goes to any other moment of the fight. Space pauses it, H plays it at half speed and Esc goes back.
@@ -221,7 +225,7 @@ file does (the config editor shows the same note for the field under the cursor)
 
 - `config/game.json`: the arena, physics and gravity, the central body (a planet, star or
   black hole) and its hazards, asteroids, power-ups, collision damage, start positions, the computer
-  pilot, the roasts on the result screen, and how it all looks (`render`). `variety` rolls
+  pilot, the highlights of a fight and their jokes, and how it all looks (`render`). `variety` rolls
   each match's central body, asteroid colours and sky from its seed, and `hazardMultipliers`
   sets what the Hazards switch of the menu's Arena panel (low, normal, high) multiplies. `customHazards`
   sets what its words for each hazard picked on its own come to, and `arenaRules` lists its special rules.

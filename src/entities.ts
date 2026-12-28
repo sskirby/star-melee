@@ -155,6 +155,17 @@ export interface Part extends Body {
 /** How far a flagship's fight has got (src/sim/flagship.ts): its phase, the parts it has lost, and the seconds until its hangar launches again and until running into it hurts again. */
 export interface FlagshipState { phase: 1 | 2 | 3; lost: PartName[]; launch: number; ram: number }
 
+/** Whose doing it is that a ship loses crew: a ship's, nobody's (a rock, a mine), or that of whoever's shot had left the corrosion on it (HitRecord.corrode). */
+export type HurtBy = Ship | 'corrosion' | null;
+
+/** Is told who hits whom in a fight. */
+export interface HitRecord {
+  /** A ship is hit, and loses this many crew. */
+  hurt(s: Ship, lost: number, from: HurtBy): void;
+  /** A shot of `from` leaves corrosion on a ship. */
+  corrode(s: Ship, from: Ship): void;
+}
+
 /** Damage over time (corrosion) eating a ship's hull. */
 export interface Dot { damage: number; left: number; interval: number; next: number; color: Color }
 

@@ -23,7 +23,7 @@ import type { UpgradeStats } from './types.ts';
 import type { Game } from './main.ts';
 import type { CoopMode } from './modes/coop.ts';
 import type { GauntletMode } from './modes/gauntlet.ts';
-import { LeaveRun, Roasts, runNote } from './between-ui.tsx';
+import { LeaveRun, runNote } from './between-ui.tsx';
 import { coopHelp, DAILY_HELP, gauntletHelp } from './how-to-play.tsx';
 import type { ModeScreens, Result } from './mode-ui.ts';
 import { LIST_HEIGHT, pickNews, PlayerColumn, SHIP_TAP_HINT } from './picker-ui.tsx';
@@ -446,7 +446,6 @@ function GauntletBetween({ g }: GameProps) {
   return (
     <Overlay id="gauntlet-between" dense>
       <Won color={g.colors[0]} title={wonTitle(run)} sub={wonSub(run.gained.points, run.points)} />
-      <Roasts g={g} />
       <Sub>{crewLine(run)}</Sub>
       <Upgrades run={run} className="max-w-[min(96vw,44rem)] items-center text-center [&>ul]:justify-center" />
       {/* (On a phone the special of the beaten ship lies across, below the others.) */}

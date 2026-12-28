@@ -29,6 +29,7 @@ import { TeamBattleMode } from './modes/team-battle.ts';
 import { DIALOG_GRACE_SECONDS, OnlineSession, type OnlineLobby } from './online.ts';
 import { isFilter, isShipSort, listShips, RANDOM_SHIP, stepPick, type ShipSort } from './picks.ts';
 import { RELEASE, type Release } from './release.ts';
+import type { Highlight } from './highlights.ts';
 import { Recording, type FightSetup, type Replay } from './replay.ts';
 import { MAX_BODIES, World, type WorldOptions } from './sim.ts';
 import { isSkill, type Skill } from './skill.ts';
@@ -55,7 +56,7 @@ export type HeldAction = 'leave' | 'stopWaiting' | 'deleteRuns' | 'newCampaign' 
 
 /** 'stopped': an online fight that stands still for good, as the other side has gone. */
 export type GameState = 'menu' | 'playing' | 'paused' | 'between' | 'over' | 'stopped';
-export type Overlay = 'menu' | 'pause' | 'over' | 'replay' | 'between' | 'gauntlet' | 'campaign' | 'online' | 'tweaks' | 'stopped' | null;
+export type Overlay = 'menu' | 'pause' | 'over' | 'replay' | 'highlights' | 'between' | 'gauntlet' | 'campaign' | 'online' | 'tweaks' | 'stopped' | null;
 
 /** One player's column of the menu. */
 export interface PlayerPick extends Fleet {
@@ -235,6 +236,10 @@ export abstract class MatchFlow {
   setup: FightSetup | null = null;
   /** The world the result screen is about, while a replay's is shown. */
   resultWorld: World | null = null;
+  /** The best moments of the fight that is over. */
+  highlights: Highlight[] | null = null;
+  /** Those that the replay goes through now, which of them is on, and what shows the result after them. `again`: from the button on it. */
+  reel: { clips: Highlight[]; at: number; then: () => void; again: boolean } | null = null;
 
   constructor(config: Config, tweaks: TweakInfo = {}) {
     this.config = config;
@@ -988,7 +993,7 @@ export abstract class MatchFlow {
     this.tweaksInUse = tweaks;
     this.rulesChanged();
     this.world = null;
-    this.recording = this.replay = this.resultWorld = null;
+    this.recording = this.replay = this.resultWorld = this.reel = this.highlights = null;
     this.enter(null); // its ships may not exist in this config
     if (!this.online) this.campaign.read();
     for (const p of [...this.pair, ...this.crowd]) {
@@ -1014,7 +1019,7 @@ export abstract class MatchFlow {
     this.world = world;
     this.setup = setup;
     this.recording = practice ? null : new Recording(setup, world); // (it has no result screen to be shown on, and could go on for hours)
-    this.replay = this.resultWorld = null;
+    this.replay = this.resultWorld = this.reel = this.highlights = null;
     this.hands = [];
     const crewStart = world.ships.map((s) => percent(s.crew, s.cfg.crew));
     world.onEvent = (ev, w) => {
@@ -1163,9 +1168,13 @@ export abstract class MatchFlow {
     const { keepsScore, inParts } = this.current!, winners = this.current!.winners();
     if (keepsScore && (inParts || this.world?.winner != null) /* (what a host sent as the end may be none) */) this.tally = withResult(this.tally, winners[0] ?? -1);
     this.state = 'over';
-    this.setOverlay('over');
-    this.playResult(resultCue(winners, this.playersHere()));
+    const cue = resultCue(winners, this.playersHere()), show = () => { this.setOverlay('over'); this.playResult(cue); };
+    this.recording?.noteLosses();
+    if (!this.showHighlights(show)) show();
   }
+
+  /** Play the best of the fight that has just ended, and `then` show its result. Returns whether there is anything to play. (Only the page can.) */
+  showHighlights(_then: () => void): boolean { return false; }
 
   /** Time passes in this state. */
   get running(): boolean { return !this.choosing && (this.state === 'playing' || this.state === 'menu' || this.state === 'over' || this.state === 'between'); }

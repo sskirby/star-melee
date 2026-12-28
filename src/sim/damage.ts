@@ -11,7 +11,7 @@ import { damageMine } from './mines.ts';
 import { cos, sin } from '../trig.ts';
 import { endBursts } from './abilities.ts';
 import type { World } from '../sim.ts';
-import type { Asteroid, HitBy, Projectile, Ship, Target, Turns } from '../entities.ts';
+import type { Asteroid, HitBy, HurtBy, Projectile, Ship, Target, Turns } from '../entities.ts';
 
 /** A shot, as the sound tells hits apart. */
 export const shotBy = (p: Projectile): HitBy => ({ look: p.look, kinetic: p.mass > 0 });
@@ -29,7 +29,7 @@ export function evades(world: World, t: Ship, x: number, y: number): boolean {
 }
 
 /** Damage a ship, drone, platform, transport, mine or part of a flagship. */
-export function damage(world: World, t: Target, amount: number, x?: number, y?: number, _source?: Ship, by?: HitBy, past = false): void {
+export function damage(world: World, t: Target, amount: number, x?: number, y?: number, source?: Ship, by?: HitBy, past = false): void {
   if (t.kind === 'drone') {
     if (!t.alive) return;
     t.crew -= amount;
@@ -39,14 +39,14 @@ export function damage(world: World, t: Target, amount: number, x?: number, y?: 
     if (!t.alive) return;
     if (isPartGuarded(t)) { world.emit({ type: 'deflect', id: t.owner.id, x: x ?? t.x, y: y ?? t.y, by }); return; }
     world.emit({ type: 'impact', x: x ?? t.x, y: y ?? t.y, color: '#ffffff', by });
-    damagePart(world, t, amount);
+    damagePart(world, t, amount, source);
   } else if (t.kind === 'mine') {
     damageMine(world, t, amount);
   } else if (t.kind === 'platform' || t.kind === 'transport') {
     if (t.alive) world.emit({ type: 'impact', x: x ?? t.x, y: y ?? t.y, color: '#ffffff', by });
     if (t.kind === 'platform') damagePlatform(world, t, amount); else damageTransport(world, t, amount);
   } else {
-    damageShip(world, t, amount, x, y, null, by, past);
+    damageShip(world, t, amount, x, y, null, by, past, source);
   }
 }
 
@@ -54,8 +54,9 @@ export function damage(world: World, t: Target, amount: number, x?: number, y?: 
  * `crash`: set when the damage is from flying into something, so a fatal crash can be roasted.
  * `by`: the weapon, so the hit sounds like it.
  * `past`: it gets round any shield on one side of the hull, as a blast does, or is done by boarders who are inside.
+ * `from`: whose doing it is, for the record (World.record); null: nobody's.
  */
-export function damageShip(world: World, s: Ship, amount: number, x = s.x, y = s.y, crash: Ship['crashedInto'] = null, by?: HitBy, past = false): void {
+export function damageShip(world: World, s: Ship, amount: number, x = s.x, y = s.y, crash: Ship['crashedInto'] = null, by?: HitBy, past = false, from: HurtBy = null): void {
   if (!s.alive || amount <= 0) return;
   if (world.held && s.side === (world.towedBy ?? convoyWonBy(world) ?? world.tasked)) return; // (it has done what it came for: nothing takes that away in the fight's last moments)
   if (isGuarded(s)) { world.emit({ type: 'deflect', id: s.id, x, y, by }); return; }
@@ -66,7 +67,9 @@ export function damageShip(world: World, s: Ship, amount: number, x = s.x, y = s
     world.emit({ type: 'deflect', id: s.id, x, y, by });
     if (Math.round(amount) <= 0) return;
   }
+  const before = s.crew;
   s.crew = Math.max(0, s.crew - Math.round(amount));
+  world.record?.hurt(s, before - s.crew, from);
   world.emit({ type: 'hit', id: s.id, x, y, amount, by });
   if (s.cloak > 0) decloak(world, s);
   if (s.crew > 0) return;
