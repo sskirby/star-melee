@@ -40,10 +40,9 @@ const widthIn = async (page: Page, family: string) => {
 };
 
 // Without it, a layout that fits where it was made is cut off on CI. (A Mac's browser takes no fonts from tools/fonts.conf.)
-test('a page has the same fonts on every machine that runs these tests', async ({ page }) => {
-  test.skip(process.platform !== 'linux');
-  const sans = 855.7, mono = 963.3; // (DejaVu Sans and DejaVu Sans Mono)
-  for (const [family, width] of [['system-ui', sans], ['Arial', sans], ['ui-monospace', mono], ['monospace', mono]] as const) {
-    expect(await widthIn(page, family), family).toBeCloseTo(width, 0);
-  }
-});
+for (const [family, font, width] of [['system-ui', 'DejaVu Sans', 855.7], ['Arial', 'DejaVu Sans', 855.7], ['ui-monospace', 'DejaVu Sans Mono', 963.3], ['monospace', 'DejaVu Sans Mono', 963.3]] as const) {
+  test(`${family} is ${font} on every Linux machine that runs these tests`, async ({ page }) => {
+    test.skip(process.platform !== 'linux');
+    expect(await widthIn(page, family)).toBeCloseTo(width, 0);
+  });
+}
