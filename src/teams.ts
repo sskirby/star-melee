@@ -7,6 +7,7 @@
 
 import type { World } from './sim.ts';
 import type { TeamsConfig } from './types.ts';
+import { chance } from './chance.ts';
 
 /** What team drawing needs to know about a ship. */
 export interface Scored { id: string; score: number }
@@ -26,7 +27,7 @@ const MAX_DRAW_ATTEMPTS = 1000;
  * The order of the result is the order the ships fight in.
  * Returns ship ids.
  */
-export function drawTeam(ships: Scored[], budget: number, rules: Partial<TeamsConfig>, rng: () => number = Math.random): string[] {
+export function drawTeam(ships: Scored[], budget: number, rules: Partial<TeamsConfig>, rng: () => number = chance): string[] {
   return redrawTeam(ships, budget, rules, { team: [], kept: [] }, rng).team;
 }
 
@@ -38,7 +39,7 @@ export interface KeptTeam { team: string[]; kept: number[] }
  * tried has enough others to fill the ones before them. Under a smaller budget or other rules they may not all fit: then the last ones go.
  * A team that several fly for has at least one ship for each of them (`least`), if it has to with more than the budget (leastTeam).
  */
-export function redrawTeam(ships: Scored[], budget: number, rules: Partial<TeamsConfig>, from: KeptTeam, rng: () => number = Math.random, least = 1): KeptTeam {
+export function redrawTeam(ships: Scored[], budget: number, rules: Partial<TeamsConfig>, from: KeptTeam, rng: () => number = chance, least = 1): KeptTeam {
   const gap = rules.duplicateGap ?? 0, scoreOf = new Map(ships.map((s) => [s.id, s.score]));
   const keep = from.kept.map((at) => ({ at, id: from.team[at] })).filter((k) => scoreOf.has(k.id));
   while (keep.reduce((sum, k) => sum + scoreOf.get(k.id)!, 0) > budget + 1e-9) keep.pop(); // (a hair over may only be how decimal scores add up: teamFits says)

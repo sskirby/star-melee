@@ -174,6 +174,7 @@ for (const device of ['computer', 'touch'] as const) test.describe(device === 't
         if (mode === 'pve') { g.setSides('pve'); g.setMission({ id: 'storm' }); }
         if (mode === 'tug' || mode === 'convoy') { g.setSides('teams'); g.setGoal({ kind: mode }); }
         for (const i of g.picks.keys()) if (mode !== 'team') g.choose(i, long[i]);
+        if (mode === 'melee' || mode === 'pve') g.crowd.forEach((p, i) => { p.team = [long[i]]; });
         for (const fleet of g.inTeams ? g.fleets : mode === 'team' ? g.picks : []) fleet.team = long.slice(0, 5);
         if (mode === 'practice') g.setTarget();
         g.setArena({ rule: 'slippery' }); // (which says so at first)
@@ -181,9 +182,18 @@ for (const device of ['computer', 'touch'] as const) test.describe(device === 't
         g.startsIn = 0;
         g.tick(1 / 60);
       }, mode);
-      // (The line that a power-up adds to a ship's box. None has come yet while the rule is shown, and with the lives of a fleet the box has no room for both.)
-      if (mode !== 'tug' && mode !== 'convoy') await page.evaluate(() => { const g = window.kirbyMelee; for (const line of [...document.querySelectorAll<HTMLElement>('#hud .boost')].slice(0, 2)) { line.hidden = false; line.textContent = 'Overdrive 5'; } if (g.state !== 'playing') throw new Error('it is over'); });
       await look(page, mode);
+      // By the time a power-up adds its line to a ship's box, the rule is no longer shown.
+      await page.evaluate(() => {
+        const g = window.kirbyMelee, { fightRule } = g;
+        if (g.state !== 'playing') throw new Error('it is over');
+        for (const line of [...document.querySelectorAll<HTMLElement>('#hud .boost')].slice(0, 2)) { line.hidden = false; line.textContent = 'Overdrive 5'; }
+        g.fightRule = null;
+        g.render();
+        g.fightRule = fightRule;
+      });
+      await look(page, `${mode}, with power-ups`);
+      await page.evaluate(() => window.kirbyMelee.render());
       if (mode === 'duel' || mode === 'practice') await message(page, `in a ${mode} with a special rule`);
       await page.evaluate(() => window.kirbyMelee.togglePause());
       await look(page, `${mode}, paused`, { sizes: PAUSE_SIZES[device] });

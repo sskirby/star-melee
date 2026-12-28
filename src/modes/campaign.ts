@@ -24,6 +24,7 @@ import { countEvent } from '../telemetry.ts';
 import type { CampaignStart, ShipConfig } from '../types.ts';
 import { clamp } from '../util.ts';
 import { GameMode } from './mode.ts';
+import { newSeed } from '../chance.ts';
 
 /** How long after a player's ship was lost they are given one of the crew's, in seconds: long enough to see it blow up. */
 const TAKE_OVER_SECONDS = 1.5;
@@ -167,7 +168,7 @@ export class CampaignMode extends GameMode {
   }
 
   /** Begin a campaign, in place of any other. */
-  startNew(seed = Math.floor(Math.random() * 2 ** 32)): void {
+  startNew(seed = newSeed()): void {
     countEvent('campaign/start');
     const { game } = this, { campaign, ships, gauntlet } = game.config;
     game.mode = 'campaign';

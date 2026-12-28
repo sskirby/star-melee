@@ -76,6 +76,21 @@ test('the teams that the game draws are the same each time it is opened', async 
   expect(first[0]).not.toBe(first[1]);
 });
 
+test('a fight has the same seed however much was drawn for the looks before it, as models are built on a timer', async ({ page }) => {
+  await openGame(page);
+  const seeds = (looks: number) => page.evaluate((looks) => {
+    const k = window.kirbyMelee;
+    k.setRendering(false);
+    for (let i = 0; i < looks; i++) Math.random();
+    k.startMatch();
+    return [k.world!.seed, crypto.getRandomValues(new Uint32Array(1))[0]]; // (the second as for a match online)
+  }, looks);
+  const first = await seeds(0);
+  await page.reload();
+  await waitForGame(page);
+  expect(await seeds(1000)).toEqual(first);
+});
+
 test('tickUntil plays on until it is so', async ({ page }) => {
   await openGame(page);
   await page.evaluate(() => {

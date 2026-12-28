@@ -90,6 +90,7 @@ in class names. It says what to write instead, and `--fix` does the simple ones.
   around, so never subtract coordinates or use its width and height yourself.
 - **`sin`, `cos`, `atan2`, `exp` and `hypot` in the simulation and the computer pilot**
   (`src/trig.ts`): `Math`'s round differently on other processors or browsers, which changes fights.
+- **Chance outside a fight** (`src/chance.ts`): `chance`, `newSeed`. `Math.random` is only for what looks or sounds random, and the simulation has `world.rng`.
 - **Beams and other straight paths:** `Ray` (`src/ray.ts`).
 - **Clamps between named bounds:** `clamp` (`src/util.ts`).
 - **Pulses and smooth following** (`src/curves.ts`): `wave`, `approach`..., not a bare `Math.sin(t * ...)`.
@@ -141,10 +142,10 @@ their failures and totals. Keep new tools that way. If you don't know how much a
 
 ### Tests that don't fail by chance
 
-- What the game draws with `Math.random` comes out the same in every run (`test/chance.ts`, and `openGame` in the browser), so a test may use what it draws.
+- What the game draws by chance (`src/chance.ts`) comes out the same in every run (`test/chance.ts`, and `openGame` in the browser), so a test may use what it draws.
   A test that would fail on another draw should still say what it needs (which ships, which seed), or the next change to what is drawn breaks it.
   `CHANCE_SEED=random mise run test` (or `e2e`) finds those, and names the seed.
-- Wait for the state you need, never for time to pass: `mise run lint` finds such waits. The one good reason is to see that something does *not* happen
+- Wait for the state you need, never for time to pass: `mise run lint` finds the usual ways to write such a wait. The one good reason is to see that something does *not* happen
   (`// lint-ok sleep: <what should not come>`). In a browser test that has to play on meanwhile: `tickUntil` (`e2e/fixtures.ts`). To measure that something is quick, use `cpuTime` (`test/helpers.ts`), not the clock.
 - A stand-in answers by who asks and for what, not by the order of the calls.
 - Tell the owner (in a project, the coordinator) of any test that fails and then passes with no change, with a link to the run.

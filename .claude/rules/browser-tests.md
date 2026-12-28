@@ -29,8 +29,8 @@ paths:
   clear of has `data-keep-clear`.
 - Don't step the game inside `expect.poll`: it waits up to a second between tries. `tickUntil(page, done)` (`e2e/fixtures.ts`) plays on until it is so,
   and `runUntil` in `e2e/online.spec.ts` does with two players. `mise run lint` finds the plain cases.
-- What the game draws by chance is the same after each load of the page: the ships on the menu, a random team, an online match's seed. Only the first draws, though:
-  sounds and effects draw too, and when they do can depend on the machine. A test that draws after a fight or with the sound on gives its own seed or ships.
+- What the game draws by chance (`src/chance.ts`) is the same after each load of the page: the ships on the menu, a random team, the seed of a fight, also online.
+  `Math.random`, for effects and sounds, isn't: three.js calls it for each object it makes, and models are built on a timer.
 - Keep a test that draws under about 30 seconds on CI (its log lists each one),
   half the limit, so that a slow machine can't run it out of time.
 - Stand-ins for what tests can't use for real, such as PeerJS, each have a file in

@@ -1,29 +1,37 @@
 // That chance gives the same numbers in every run of the tests (test/chance.ts). In the browser: e2e/fixtures.spec.ts.
 import './chance.ts';
-import { test } from 'node:test';
+import { describe, test } from 'node:test';
 import assert from 'node:assert/strict';
 import { spawnSync } from 'node:child_process';
 import { existsSync, globSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { makeRng } from '../src/util.ts';
+import { chance, newSeed } from '../src/chance.ts';
 import { chanceSeed } from './chance-seed.ts';
 
 const ROOT = fileURLToPath(new URL('..', import.meta.url));
 
-const drawn: number[] = [];
-for (const which of ['first', 'second']) test(`the ${which} test of a file draws`, () => { drawn.push(Math.random()); });
-test('each test starts from the same place, whatever ran before it', () => assert.deepEqual([drawn.length, drawn[0]], [2, drawn[1]]));
+describe('each test starts from the same place, whatever ran before it', () => { // (two tests, so that something did)
+  const { seed } = chanceSeed();
+  for (const which of ['first', 'second']) {
+    test(`the ${which} one`, () => {
+      const [random, drawn] = [makeRng(seed), makeRng(seed)];
+      assert.deepEqual([Math.random(), chance(), newSeed()], [random(), drawn(), Math.floor(drawn() * 2 ** 32)]);
+    });
+  }
+});
 
 test('CHANCE_SEED chooses the numbers', () => assert.deepEqual(chanceSeed('12'), { seed: 12, random: false }));
-test('a random CHANCE_SEED is another one each time', () => assert.notEqual(chanceSeed('random').seed, (Math.random(), chanceSeed('random')).seed));
+test('a random CHANCE_SEED is another one each time', () => assert.notEqual(chanceSeed('random').seed, chanceSeed('random').seed));
 for (const odd of ['x', '1.5', '-1']) test(`CHANCE_SEED=${odd} is refused`, () => assert.throws(() => chanceSeed(odd), { message: `CHANCE_SEED=${odd}: want a whole number from 0 up, or random` }));
 
 /** What a file with one test prints, whose test draws a number and then passes or fails. */
 function printed(t: { after(done: () => void): void }, seed: string, passes: boolean): string {
   const folder = mkdtempSync(join(tmpdir(), 'chance-'));
   t.after(() => rmSync(folder, { recursive: true }));
-  writeFileSync(join(folder, 'a.test.ts'), `import ${JSON.stringify(join(ROOT, 'test/chance.ts'))}; import { test } from 'node:test'; test('it', () => { console.log('drew', Math.random()); if (!${passes}) throw new Error('no'); });`);
+  writeFileSync(join(folder, 'a.test.ts'), `import ${JSON.stringify(join(ROOT, 'test/chance.ts'))}; import { describe, test } from 'node:test'; test('it', () => { console.log('drew', Math.random()); if (!${passes}) throw new Error('no'); });`);
   const { NODE_TEST_CONTEXT, ...env } = process.env; // (or it would report to the run that this is in)
   return spawnSync(process.execPath, [join(folder, 'a.test.ts')], { encoding: 'utf8', env: { ...env, CHANCE_SEED: seed } }).stdout;
 }
@@ -52,8 +60,14 @@ function reached(file: string, seen = new Set<string>()): Set<string> {
   return seen;
 }
 
+test('nothing in src/ draws a seed or a ship with Math.random, which the browser tests can\'t hold still', () => {
+  const LOOKS = ['src/audio.ts', 'src/chance.ts', 'src/sim.ts', 'src/telemetry.ts']; // (sim.ts: a world that is given no seed, as only tests make)
+  const users = globSync('src/**/*.{ts,tsx}', { cwd: ROOT }).filter((f) => !f.startsWith('src/fx/') && /\bMath\.random\(/.test(readFileSync(join(ROOT, f), 'utf8')));
+  assert.deepEqual(users.sort(), LOOKS);
+});
+
 test('every test file with code that draws by chance has test/chance.ts', () => {
-  const draws = new Set(globSync('src/**/*.{ts,tsx}', { cwd: ROOT }).filter((f) => readFileSync(join(ROOT, f), 'utf8').includes('Math.random')));
+  const draws = new Set(globSync(['src/**/*.{ts,tsx}', 'tools/*.ts'], { cwd: ROOT }).filter((f) => /\bMath\.random\b/.test(readFileSync(join(ROOT, f), 'utf8'))));
   const without = globSync('test/*.test.ts', { cwd: ROOT }).filter((f) => { const all = reached(f); return !all.has('test/chance.ts') && [...all].some((x) => draws.has(x)); });
   assert.deepEqual(without, [], 'import \'./chance.ts\' in these');
 });

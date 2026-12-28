@@ -27,16 +27,17 @@ if (chance.random) {
 }
 
 /**
- * What the game draws with Math.random (teams, ships, planets) comes out the same in every run, and again after each load of the page, so that
- * no test fails by luck. So does the seed of an online match. Room codes and seat tokens stay random: each page needs its own.
+ * What the game draws (teams, ships, the seeds of fights: src/chance.ts) comes out the same in every run, and again after each load of the page,
+ * so that no test fails by luck. So does the seed of an online match. Room codes and seat tokens stay random: each page needs its own.
  */
 const sameChance = (page: Page | BrowserContext): Promise<unknown> => page.addInitScript((seed) => {
-  let s = seed % 2147483646 + 1;
-  Math.random = () => (s = (s * 48271) % 2147483647) / 2147483647;
+  const numbers = () => { let s = seed % 2147483646 + 1; return () => (s = (s * 48271) % 2147483647) / 2147483647; };
+  Math.random = numbers();
+  const matchSeed = numbers(); // (apart, as how often the other is called by then depends on the machine)
   const draw = crypto.getRandomValues.bind(crypto);
   crypto.getRandomValues = <T extends ArrayBufferView | null>(into: T): T => {
     if (!(into instanceof Uint32Array) || into.length !== 1) return draw(into as never) as T;
-    into[0] = Math.floor(Math.random() * 2 ** 32); // (only a match's seed is a single number: OnlineSession.maybeStart)
+    into[0] = Math.floor(matchSeed() * 2 ** 32); // (only a match's seed is a single number: OnlineSession.maybeStart)
     return into;
   };
 }, chance.seed);

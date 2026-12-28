@@ -211,7 +211,14 @@ function checkLimits(n: Node, text: Text, report: Report): void {
   }
 }
 
-const isLoop = (n: Node): boolean => /^(For|ForOf|ForIn|While|DoWhile)Statement$/.test(n.type);
+/** Whether it is a loop that looks at something each time round, and not one that only counts or goes through a list. */
+function isLooking(n: Node): boolean {
+  if (/^(While|DoWhile)Statement$/.test(n.type)) return true;
+  if (!/^For(Of|In)?Statement$/.test(n.type)) return false;
+  let leaves = false;
+  walk(n.body, (x) => { leaves ||= ['BreakStatement', 'ReturnStatement'].includes(x.type); });
+  return leaves || (n.type === 'ForStatement' && (!n.test || n.test.type !== 'BinaryExpression'));
+}
 /** Whether something is called there by this name, whatever it belongs to. */
 function calls(n: Node, name: string): boolean {
   let found = false;
@@ -219,18 +226,23 @@ function calls(n: Node, name: string): boolean {
   return found;
 }
 
-/** A wait for time to pass, or a game played on inside expect.poll. A promise in a loop waits between two looks at something, which is fine. */
+/** A wait for time to pass, or a game played on inside expect.poll. A promise in a loop that looks at something waits between two looks, which is fine. */
 function checkWaits(program: Node, report: Report): void {
   const inLoops = new Set<Node>();
+  // Node's own setTimeout that gives a promise, by whatever name.
+  const sleeps = importsOf(program).filter((n) => n.source.value === 'node:timers/promises').flatMap((n) => n.specifiers.filter((s: Node) => s.imported?.name === 'setTimeout').map((s: Node) => s.local.name));
   walk(program, (n) => {
-    if (isLoop(n)) walk(n.body, (x) => { if (x.type === 'NewExpression') inLoops.add(x); });
+    if (isLooking(n)) walk(n.body, (x) => { if (['NewExpression', 'CallExpression'].includes(x.type)) inLoops.add(x); });
     if (n.type === 'CallExpression' && n.callee.property?.name === 'waitForTimeout') report('sleep', n);
+    if (n.type === 'CallExpression' && sleeps.includes(n.callee.name) && !inLoops.has(n)) report('sleep', n);
     if (n.type === 'CallExpression' && n.callee.property?.name === 'poll' && n.callee.object.name === 'expect' && calls(n.arguments[0], 'tick')) report('step-in-poll', n);
     if (n.type !== 'NewExpression' || n.callee.name !== 'Promise' || inLoops.has(n) || !isFunction(n.arguments[0])) return;
     const [done] = bare(n.arguments[0]).params;
+    /** `done` or `() => done()`. */
+    const ends = (f: Node): boolean => !!done && (f?.name === done.name || (f?.type === 'ArrowFunctionExpression' && f.body.type === 'CallExpression' && f.body.callee.name === done.name));
     // Only the next turn of the event loop, or a time limit that keeps nobody waiting, is no wait.
     walk(n.arguments[0], (x) => {
-      if (x.type === 'CallExpression' && x.callee.name === 'setTimeout' && x.arguments[0]?.name === done?.name && x.arguments[1] && !isNumber(x.arguments[1], 0)) report('sleep', n);
+      if (x.type === 'CallExpression' && (x.callee.name ?? x.callee.property?.name) === 'setTimeout' && ends(x.arguments[0]) && x.arguments[1] && !isNumber(x.arguments[1], 0)) report('sleep', n);
     });
   });
 }

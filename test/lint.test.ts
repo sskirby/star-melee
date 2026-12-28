@@ -53,6 +53,11 @@ const WAITS: [rule: string, source: string][] = [
   ['sleep', 'await new Promise((done) => setTimeout(done, 200));'],
   ['sleep', 'await new Promise<void>((r) => { setTimeout(r, ms); });'],
   ['sleep', 'await page.evaluate(() => new Promise((r) => setTimeout(r, 200)));'],
+  ['sleep', 'await new Promise((done) => setTimeout(() => done(), 200));'],
+  ['sleep', 'await new Promise((done) => window.setTimeout(done, 200));'],
+  ['sleep', 'import { setTimeout as rest } from "node:timers/promises"; await rest(500);'],
+  ['sleep', 'for (let i = 0; i < 3; i++) await new Promise((r) => setTimeout(r, 50));'],
+  ['sleep', 'for (const x of all) await new Promise((r) => setTimeout(r, 50));'],
   ['sleep', 'while (busy()) await page.waitForTimeout(50);'],
   ['step-in-poll', 'await expect.poll(async () => { await tick(page, 8); return light(); }).toBe(1);'],
   ['step-in-poll', 'await expect.poll(() => page.evaluate(() => { window.kirbyMelee.tick(1 / 60); return x; })).toBe(1);'],
@@ -65,6 +70,7 @@ for (const [rule, source] of WAITS) {
 for (const [what, source] of [
   ['the next turn of the event loop', 'await new Promise((r) => setTimeout(r)); await new Promise((r) => setTimeout(r, 0));'],
   ['a pause between two looks', 'while (!ready()) await new Promise((r) => setTimeout(r, 20));'],
+  ['a pause between two looks, so many at most', 'for (let i = 0; i < 9; i++) { if (ready()) break; await new Promise((r) => setTimeout(r, 20)); }'],
   ['something that happens later', 'await new Promise((done) => { setTimeout(() => { throw new Error(); }, 700); go(done); });'],
   ['a poll that only looks', 'await expect.poll(() => state(page)).toBe("menu");'],
 ]) test(`in a test, ${what} is no wait: ${source}`, () => assert.deepEqual(broken(source, 'e2e/x.spec.ts'), []));
