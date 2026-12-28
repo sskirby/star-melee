@@ -61,10 +61,9 @@ adding to that file or writing a helper of your own.
   `src/ai/threats.ts` for what it sees coming. Give a new threshold a named constant at the top of the file.
 - **Pilots written by others** (AI models): `pilots/README.md`. Their code only ever runs in the sandbox of `src/guest-pilot.ts`. A new kind of
   thing that they should know of goes in `src/pilot-view.ts` and `pilots/PILOTS.md`. The page where they fight: `src/arena-page.tsx`.
-- **New kind of thing in the world:** a view class in `src/views/`, added to
-  `Drawable`, `drawables` and `build` in `src/views/index.ts`. A new list on
-  `World` also goes in `STATE_KEYS` and `hashWorld` (`src/netstate.ts`). Nothing
-  fails if you forget: it isn't drawn, or online play loses it.
+- **New kind of thing in the world:** its type in `src/entities.ts`, its list on `World`, its line in `THINGS` (`src/things.ts`: what online play
+  has to know of it), a view class in `src/views/` and its line in `VIEWS` (`src/views/index.ts`). Any other new field of `World` has a place in `FIELDS`
+  (`src/things.ts`), which says if it changes during a match. The type check fails until all are there.
 - **Ability type:** the steps at the top of `src/abilities/index.ts`.
 - **Hull type:** the steps at the top of `src/hulls/index.ts`, with the parts in `src/hulls/parts.ts` and the curved shapes in `src/hulls/shapes.ts`.
 - **Simulation test:** the `test/<feature>.test.ts` it belongs to. Set up worlds

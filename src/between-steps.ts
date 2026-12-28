@@ -9,7 +9,7 @@
 
 import { normAngle, times, turned, type Radians } from './angles.ts';
 import { lerp } from './curves.ts';
-import { drawables } from './views/index.ts';
+import { thingsIn } from './things.ts';
 import type { World } from './sim.ts';
 import type { Drift } from './foresight.ts';
 
@@ -80,7 +80,7 @@ export class BetweenSteps {
     this.count = 0;
     this.loads = world.loads;
     this.nextId = world.nextId;
-    for (const thing of drawables(world)) this.add(thing);
+    for (const thing of thingsIn(world)) this.add(thing);
     if (world.bodyChange) { this.add(world.centralBody); this.add(world.bodyChange); }
     for (const s of world.ships) {
       if (s.tether) this.add(s.tether);
@@ -120,7 +120,7 @@ export class BetweenSteps {
     if (share >= 1 || !this.count || this.loads !== world.loads) { draw(); return; }
     const known = this.count, { time, dt } = world;
     // What appeared during the step (a shot) came from a step's flight behind where it is, at the ship that is drawn there.
-    for (const thing of drawables(world) as Thing[]) {
+    for (const thing of thingsIn(world) as Thing[]) {
       if (thing.id! < this.nextId || !(thing.vx || thing.vy)) continue;
       const { before } = this.add(thing);
       before.x = thing.x! - thing.vx! * dt; before.y = thing.y! - thing.vy! * dt;

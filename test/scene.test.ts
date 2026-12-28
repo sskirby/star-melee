@@ -1632,6 +1632,11 @@ test('a next ship comes out in place of the lost one, with the player\'s arrow a
   assert.equal(r.views.has(g.id), false);
 });
 
+test('a kind of thing that this game doesn\'t know, from another browser\'s world, is refused by name', async () => {
+  const { makeView } = await import('../src/views/index.ts');
+  for (const kind of ['comet', 'constructor']) assert.throws(() => makeView({} as never, { kind, id: 1 } as never), new RegExp(`nothing draws a ${kind}`));
+});
+
 test('a view of a ship or a gate fits no other player\'s, nor their next ship', async () => {
   const { builtFrom } = await import('../src/views/index.ts'); // (at the top, it would be loaded before there is a page, and paint pictures after all)
   const w = duel('talon_interceptor', 'talon_interceptor').w, [s, t] = w.ships;
