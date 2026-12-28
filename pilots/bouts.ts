@@ -49,10 +49,18 @@ export interface Result extends Bout {
   keys?: [number[], number[]];
 }
 
-/** Every two of these ships, for mixed fights: in an order in which each ship comes up about as often as the others however few are flown. */
+/** Every two of these ships, for mixed fights: in an order in which each ship comes up about as often as the others, however few are flown. */
 export function pairsOf(ships: readonly string[]): [string, string][] {
-  const pairs: [string, string][] = [];
-  for (let apart = 1; apart <= ships.length / 2; apart++) for (let n = 0; n < (apart * 2 === ships.length ? apart : ships.length); n++) pairs.push([ships[n], ships[(n + apart) % ships.length]]);
+  // As in a round robin: in each round every ship meets one other (or nobody, once, if there is an odd one), and for the
+  // next round all but the first move up a place.
+  const [first, ...others] = ships.length % 2 ? [null, ...ships] : ships, pairs: [string, string][] = [];
+  for (let round = 0; round < others.length; round++) {
+    const circle = [first, ...others.slice(round), ...others.slice(0, round)];
+    for (let n = 0; n < circle.length / 2; n++) {
+      const one = circle[n], other = circle.at(-1 - n)!;
+      if (one !== null) pairs.push([one, other]);
+    }
+  }
   return pairs;
 }
 

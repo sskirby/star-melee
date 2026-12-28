@@ -49,9 +49,12 @@ for (const ships of [['a', 'b'], ['a', 'b', 'c', 'd', 'e'], RATED_SHIPS]) test(`
   assert.ok(pairsOf(ships).every(([one, other]) => one !== other));
 });
 
-test('the first pairs for mixed fights have every ship equally often', () => {
-  const flown = pairsOf(RATED_SHIPS).slice(0, RATED_SHIPS.length).flat();
-  assert.deepEqual(RATED_SHIPS.map((s) => flown.filter((f) => f === s).length), RATED_SHIPS.map(() => 2));
+// (With an odd number of ships one sits out each round of the pairs, so it can be two behind for a while.)
+for (const [ships, most] of [[RATED_SHIPS, 1], [RATED_SHIPS.slice(1), 2]] as const) test(`however few pairs of ${ships.length} ships are flown, no ship comes up over ${most} more often than another`, () => {
+  for (let some = 1; some <= pairsOf(ships).length; some++) {
+    const flown = pairsOf(ships).slice(0, some).flat(), times = ships.map((s) => flown.filter((f) => f === s).length);
+    assert.ok(Math.max(...times) - Math.min(...times) <= most, `${some} pairs: ${times}`);
+  }
 });
 
 test('in mixed fights both pilots fly each ship, in the same arena', () => {
@@ -173,7 +176,7 @@ test('the command rates pilots', () => {
 test('the command flies mixed fights', () => {
   const { status, stderr, stdout } = command(fileURLToPath(at('examples/hunter.js')), '--arenas', '1', '--mixed');
   assert.equal(status, 0, stderr);
-  assert.ok(stdout.startsWith('12 fights, with seed 1000, in talon_interceptor against iron_swarm.'), stdout);
+  assert.ok(stdout.startsWith('12 fights, with seed 1000, in talon_interceptor against concord_explorer.'), stdout);
 });
 
 for (const [what, args, complaint] of [

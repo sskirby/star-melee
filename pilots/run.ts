@@ -68,7 +68,7 @@ for (const [n, { name }] of guests.entries()) {
 }
 if (values.save) {
   const saved: SavedRatings = {
-    date: new Date().toISOString().slice(0, 10), balance: balanceOf(fileURLToPath(new URL('..', import.meta.url))), seed, fights: results.length,
+    date: new Date().toISOString().slice(0, 10), balance: balanceOf(fileURLToPath(new URL('..', import.meta.url))), seed, fights: results.length, ...(values.mixed ? { mixed: true } : {}),
     ratings: ratings.map(({ entrant, rating, low, high, share }) => ({ id: entrants[entrant].name, rating: Math.round(rating), low: Math.round(low), high: Math.round(high), share: Number(share.toFixed(3)) })),
   };
   await writeFile(values.save, `${JSON.stringify(saved, null, 2)}\n`);
