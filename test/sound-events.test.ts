@@ -5,7 +5,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { fakeSound } from './fakes/synth.ts';
 import { readJson } from './helpers.ts';
-import { byId, duel, ships, withAbility } from './arena.ts';
+import { byId, config, duel, ships, withAbility } from './arena.ts';
 import { loadConfig } from '../src/config.ts';
 import { Synth } from '../src/audio.ts';
 import { degrees, toRadians } from '../src/angles.ts';
@@ -67,7 +67,7 @@ test('each kind of event plays its sound', () => {
     status: [[{ type: 'status', kind: 'shutdown', ...ship }, ['status']]],
     hazard: [
       [hazard('flare', 'warning'), []], [hazard('flare', 'firing'), ['flareBurst']],
-      [hazard('jets', 'warning'), []], [hazard('jets', 'firing'), ['jetBlast']],
+      [hazard('jets', 'warning'), []], [hazard('jets', 'firing'), []], // heard while it warns, or while the jets fire: see below
     ],
     powerUp: [
       [{ type: 'powerUp', phase: 'arriving', ...at }, ['powerUpArrive']], [{ type: 'powerUp', phase: 'gone', ...at }, ['fizzle']],
@@ -184,18 +184,24 @@ test('each kind of weapon and ability plays its sound', () => {
   assert.deepEqual(Object.keys(shipped.events!).filter((k) => k.startsWith('ability.')).sort(), listed.sort());
 });
 
-test('a build-up\'s sound lasts as long as what it announces', () => {
+test('a build-up\'s sound lasts as long as what it announces, and that of jets as long as they fire', () => {
   // The time left reaches the synth (test/sound.test.ts), which makes a "time" layer that long...
   const lasts = Synth.prototype.voice.call({ note: (_v: unknown, _out: unknown, t0: number, dur: number) => t0 + dur } as unknown as Synth,
     { duration: 'time' }, null as never, 0, 0, { time: 2.5 });
   assert.equal(lasts, 2.5);
-  // ...and every build-up has one.
-  for (const event of ['hazard.flare.warning', 'hazard.jets.warning', 'charge', 'spool', 'gate.opening']) {
+  // ...and each of them has one.
+  for (const event of ['hazard.flare.warning', 'hazard.jets.warning', 'hazard.jets.firing', 'charge', 'spool', 'gate.opening']) {
     const recipe = shipped.sounds![shipped.events![event] as string];
     assert.ok((recipe.layers ?? [recipe]).some((layer) => layer.duration === 'time'), event);
   }
   // Those with a swell stay loud until it comes, also in slow motion, or in a mod where it takes longer.
   for (const name of ['gateOpen', 'flareBuild', 'jetBuild']) for (const layer of shipped.sounds![name].layers!) if (layer.duration === 'time') assert.ok(layer.hold! >= 10, name);
+});
+
+test('the roar of jets stays loud for as long as they blow at full strength, and fades with them', () => {
+  const { duration } = config.centralBody.ionJets!;
+  // They are drawn at full strength for the first 0.8 of it (JETS in src/views/hazard.ts).
+  for (const { attack = 0, hold = 0 } of shipped.sounds!.jetBlast.layers!) assert.ok(attack + hold >= 0.8 * duration && attack + hold < duration - 0.2);
 });
 
 test('the end of a fight, a guest joining, a ship built and sound coming on each have their sound', () => {
@@ -250,6 +256,15 @@ for (const [type, sound] of [['flare', 'flareBuild'], ['jets', 'jetBuild']] as c
     assert.deepEqual(heardNow(), []);
   });
 }
+
+test('jets are heard for as long as they fire', () => {
+  const { w, s, heardNow } = watching();
+  const jets: Hazard = { id: 98, kind: 'hazard', type: 'jets', phase: 'firing', x: 0, y: 0, t: 2, duration: 2.5, angle: s.angle, front: 0, caught: [], color: '#fff', alive: true };
+  w.hazards = [jets];
+  assert.deepEqual(heardNow(), ['jetBlast']);
+  jets.phase = 'calm';
+  assert.deepEqual(heardNow(), []);
+});
 
 test('the engine of each ship that thrusts is heard', () => {
   const { s, t, heardNow } = watching();

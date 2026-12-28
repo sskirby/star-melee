@@ -163,31 +163,33 @@ type Started = { node: AudioScheduledSourceNode; offset?: number };
 /** A one-shot sound under way: its volume, its output (dry and reverb both hang off it), and when it ends (ctx time). */
 export interface PlayedSound { gain: GainNode; out: StereoPannerNode; end: number }
 
-/** Something that is about to happen, and that is heard coming: its event's name, where it is, and the seconds until then. */
-interface Coming { key: string; event: string; x: number; left: number }
+/** Something that is heard until it is over: what builds up to something, or jets that fire. Its event's name, where it is, and the seconds left. */
+interface Lasting { key: string; event: string; x: number; left: number }
 /** The sound of it: when that will have run its course (ctx time). */
-interface BuildUp { gain: GainNode; done: number }
+interface LastingSound { gain: GainNode; done: number }
 
 const chargeKey = (ship: number, slot: Slot) => `charge:${ship}:${slot}`, spoolKey = (ship: number) => `spool:${ship}`;
-const warningKey = (hazard: Hazard['type']) => `warning:${hazard}`;
+const hazardKey = (hazard: Hazard['type'], phase: Hazard['phase']) => `${phase}:${hazard}`;
+/** A flare warns, and then goes off with a bang that rings out. Jets warn, and roar for as long as they fire. */
+const hazardLasts = (hazard: Hazard['type'], phase: Hazard['phase']) => phase === 'warning' || (phase === 'firing' && hazard === 'jets');
 
-/** Shots that charge, jumps that spool up, flares and jets that give warning, and gates that open. */
-function* whatIsComing(world: World): Generator<Coming> {
+/** Shots that charge, jumps that spool up, flares and jets that give warning, jets that fire, and gates that open. */
+function* whatLasts(world: World): Generator<Lasting> {
   for (const { alive, id, x, charging, holdCharge, spool } of world.ships) {
     if (!alive) continue;
     if (charging) yield { key: chargeKey(id, charging.slot), event: 'charge', x, left: charging.t };
     if (holdCharge) yield { key: chargeKey(id, holdCharge.slot), event: 'charge', x, left: holdCharge.ab.holdCharge!.maxTime - holdCharge.t };
     if (spool) yield { key: spoolKey(id), event: 'spool', x, left: spool.t };
   }
-  for (const h of world.hazards) if (h.phase === 'warning') yield { key: warningKey(h.type), event: `hazard.${h.type}.warning`, x: h.x, left: h.t };
+  for (const h of world.hazards) if (hazardLasts(h.type, h.phase)) yield { key: hazardKey(h.type, h.phase), event: `hazard.${h.type}.${h.phase}`, x: h.x, left: h.t };
   // (Those that go back to closed do so in silence: all of them once the fight is decided, or one whose side is leaving.)
   if (world.endTimer === null) for (const g of world.gates) if (g.t > 0 && (g.exit || world.sides[g.player] !== world.leaving)) yield { key: `gate:${g.player}`, event: 'gate.opening', x: g.x, left: g.t };
 }
-/** Seconds a build-up takes to fade when it is cut short, and how near its end it counts as finished. */
-const BUILD_UP_FADE = 0.05;
-const BUILD_UP_MARGIN = 0.1;
-/** What comes in fewer seconds than this is not heard coming, unless it has only just begun. */
-const BUILD_UP_LEAST = 0.2;
+/** Seconds such a sound takes to fade when it is cut short, and how near its end it counts as finished. */
+const LASTING_FADE = 0.05;
+const LASTING_MARGIN = 0.1;
+/** What has fewer seconds left than this is not heard, unless it has only just begun. */
+const LASTING_LEAST = 0.2;
 /** Seconds for everything to fade out as the fight is paused. */
 const PAUSE_FADE = 0.02;
 
@@ -568,8 +570,8 @@ export class Sound {
   loops = new Map<string, Loop>();
   /** Looped ability sounds being held down: `${soundName}:${shipId}` -> until when (ctx time) it keeps going. */
   held = new Map<string, { name: string; ship: number; until: number }>();
-  /** The build-ups that were started, for as long as what they announce is still to come (see `updateBuildUps`). */
-  private buildUps = new Map<string, BuildUp>();
+  /** The sounds that were started of what lasts, for as long as it does (see `updateLasting`). */
+  private lasting = new Map<string, LastingSound>();
   /** The keys of those that began since the last `update`. */
   private begun = new Set<string>();
   /** How fast the fight is shown: less than 1 in a slow-motion replay. */
@@ -761,11 +763,11 @@ export class Sound {
     this.ownSeats = ownSeats;
   }
 
-  /** Stop every running loop and build-up (new match, menu, hidden page, a stalled online match). */
+  /** Stop every running loop, and the sound of whatever lasts (new match, menu, hidden page, a stalled online match). */
   reset(): void {
     this.held.clear();
     this.begun.clear();
-    for (const key of [...this.buildUps.keys()]) this.stopBuildUp(key);
+    for (const key of [...this.lasting.keys()]) this.stopLasting(key);
     for (const key of [...this.loops.keys()]) this.stopLoop(key, true);
   }
 
@@ -776,7 +778,7 @@ export class Sound {
     if (!this.ready) return;
     if (ev.type === 'charge') this.begin(chargeKey(ev.id, ev.slot)); // (while muted as well: it may be heard before it ends)
     if (ev.type === 'spool') this.begin(spoolKey(ev.id));
-    if (ev.type === 'hazard' && ev.phase === 'warning') this.begin(warningKey(ev.hazard));
+    if (ev.type === 'hazard' && hazardLasts(ev.hazard, ev.phase)) this.begin(hazardKey(ev.hazard, ev.phase));
     if (this.muted) return;
     const ev2sound = this.cfg.events;
     switch (ev.type) {
@@ -798,7 +800,7 @@ export class Sound {
       case 'refused':
         for (const s of world.ships) if (s.id === ev.id && this.ownSeats.has(s.player)) this.play(ev2sound.refused, s.x);
         return;
-      case 'charge': case 'spool': return; // build-ups: see `updateBuildUps`
+      case 'charge': case 'spool': return; // these last: see `updateLasting`
       case 'explosion': {
         // By what blew up ("explosion.ship", "explosion.asteroid"...), else plain "explosion".
         const key = `explosion.${ev.what}`;
@@ -820,8 +822,8 @@ export class Sound {
         return;
       }
       case 'hazard': {
-        // "hazard.jets.firing"... (Its warning is a build-up.)
-        if (ev.phase !== 'warning') this.play(ev2sound[`hazard.${ev.hazard}.${ev.phase}`], ev.x, { time: ev.time });
+        // "hazard.flare.firing"... (What lasts: see `updateLasting`.)
+        if (!hazardLasts(ev.hazard, ev.phase)) this.play(ev2sound[`hazard.${ev.hazard}.${ev.phase}`], ev.x, { time: ev.time });
         return;
       }
       case 'gate': this.play(ev2sound['gate.arrived'], ev.x); return;
@@ -873,7 +875,7 @@ export class Sound {
     return byLook ?? map[`ability.${ab.type}`] ?? null;
   }
 
-  /** Per-frame: continuous sounds (engines, tractor beams), shields that ran out, low crew, build-ups, and the stereo listener. `told`: see ShipWatch.look. `pace`: how fast the fight is shown. */
+  /** Per-frame: continuous sounds (engines, tractor beams), shields that ran out, low crew, what lasts (see `updateLasting`), and the stereo listener. `told`: see ShipWatch.look. `pace`: how fast the fight is shown. */
   update(world: World | null | undefined, view?: { x: number; width?: number }, told?: readonly Ship[], pace = 1): void {
     if (!world) return;
     const cues = this.watch.look(world.ships, told); // even while nothing can be heard, or old news would sound once it can
@@ -895,40 +897,41 @@ export class Sound {
       want.add(this.loopSound(h.name, ship));
     }
     for (const key of [...this.loops.keys()]) if (!want.has(key)) this.stopLoop(key);
-    this.updateBuildUps(world, pace);
+    this.updateLasting(world, pace);
   }
 
   /**
-   * Sounds that build up to something, and last until it comes. That is watched, rather than told of by an event, so that
-   * one that was cut short, by a stall online say, is heard again for the time it has left. It falls silent if what
-   * it announces comes early, or not at all, and plays out if that comes when it should.
+   * Sounds that build up to something, and last until it comes, and those of jets, which last while they fire. That is
+   * watched, rather than told of by an event, so that one that was cut short, by a stall online say, is heard again for the
+   * time it has left. It falls silent if what it announces comes early, or not at all, or if the jets are gone early with
+   * their black hole, and plays out otherwise.
    */
-  private updateBuildUps(world: World, pace: number): void {
-    const now = this.ctx!.currentTime, coming = [...whatIsComing(world)];
+  private updateLasting(world: World, pace: number): void {
+    const now = this.ctx!.currentTime, lasts = [...whatLasts(world)];
     // Slow motion goes on or off: what is under way would end too early or too late.
-    if (pace !== this.pace) for (const [key, b] of this.buildUps) if (now < b.done) this.stopBuildUp(key);
+    if (pace !== this.pace) for (const [key, b] of this.lasting) if (now < b.done) this.stopLasting(key);
     this.pace = pace;
-    for (const key of [...this.buildUps.keys()]) if (!coming.some((c) => c.key === key)) this.stopBuildUp(key);
-    for (const { key, event, x, left } of coming) {
+    for (const key of [...this.lasting.keys()]) if (!lasts.some((c) => c.key === key)) this.stopLasting(key);
+    for (const { key, event, x, left } of lasts) {
       const time = left / pace;
-      if (this.buildUps.has(key) || (time < BUILD_UP_LEAST && !this.begun.has(key))) continue;
+      if (this.lasting.has(key) || (time < LASTING_LEAST && !this.begun.has(key))) continue;
       const played = this.play(this.cfg.events[event], x, { time });
-      if (played) this.buildUps.set(key, { gain: played.gain, done: now + time - BUILD_UP_MARGIN });
+      if (played) this.lasting.set(key, { gain: played.gain, done: now + time - LASTING_MARGIN });
     }
     this.begun.clear();
   }
 
-  /** A build-up begins: its sound starts at the next `update`, taking over from that of the one before (a quick second press). */
+  /** Something that lasts begins: its sound starts at the next `update`, taking over from that of the one before (a quick second press). */
   private begin(key: string): void {
-    this.stopBuildUp(key);
+    this.stopLasting(key);
     this.begun.add(key);
   }
 
-  private stopBuildUp(key: string): void {
-    const b = this.buildUps.get(key);
+  private stopLasting(key: string): void {
+    const b = this.lasting.get(key);
     if (!b) return;
-    this.buildUps.delete(key);
-    if (this.ctx && this.ctx.currentTime < b.done) b.gain.gain.setTargetAtTime(0, this.ctx.currentTime, BUILD_UP_FADE / 3);
+    this.lasting.delete(key);
+    if (this.ctx && this.ctx.currentTime < b.done) b.gain.gain.setTargetAtTime(0, this.ctx.currentTime, LASTING_FADE / 3);
   }
 
   // ---------------------------------------------------------------- playing

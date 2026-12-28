@@ -150,25 +150,25 @@ test('a gate whose sound was cut short, by a stall or a guess made afresh, is he
   }
 });
 
-/** What builds up to something, each heard for a moment already, and the seconds until then. `play` shows the fight at `pace`. */
-const buildUps = (['charge', 'held charge', 'spool', 'flare', 'jets', 'gate'] as const).map((what) => ({
+/** What is heard until it is over (what builds up to something, and jets that fire), each heard for a moment already, and the seconds left. `play` shows the fight at `pace`. */
+const buildUps = (['charge', 'held charge', 'spool', 'flare', 'jets', 'firing jets', 'gate'] as const).map((what) => ({
   what,
   start() {
-    const hazard = what === 'flare' || what === 'jets';
+    const hazard = what === 'flare' || what === 'jets' || what === 'firing jets';
     const game = hazard ? oneBody({ ...calm, variety: config.variety }, what === 'flare' ? 'star' : 'blackHole') : weightless;
     const w = new World(game, ['veiled_crescent', 'red_marlin', 'chrome_raider'].map(byId), { seed: 3 });
     const [beam, shot, jump] = w.ships;
     for (const s of w.ships) s.energy = s.cfg.energy.max;
     const { sound, synth, clock } = fakeSound({
-      events: Object.fromEntries(['charge', 'spool', 'hazard.flare.warning', 'hazard.jets.warning', 'gate.opening'].map((e) => [e, 'whine'])), sounds: { whine: {} },
+      events: Object.fromEntries(['charge', 'spool', 'hazard.flare.warning', 'hazard.jets.warning', 'hazard.jets.firing', 'gate.opening'].map((e) => [e, 'whine'])), sounds: { whine: {} },
     });
     w.onEvent = (ev, world: World) => sound.onEvent(ev, world);
     const pressing = [{ primary: what === 'charge' }, { primary: what === 'held charge' }, { secondary: what === 'spool' }];
-    if (hazard) w.hazards[0].t = w.dt / 2;
+    if (hazard) Object.assign(w.hazards[0], { t: w.dt / 2, phase: what === 'firing jets' ? 'warning' : 'calm' });
     if (what === 'gate') w.gates = [{ id: 99, kind: 'gate', player: 0, x: 0, y: 0, r: 50, t: 1 }];
     const left = () => ({
       charge: beam.charging?.t, 'held charge': shot.holdCharge ? shot.holdCharge.ab.holdCharge!.maxTime - shot.holdCharge.t : undefined,
-      spool: jump.spool?.t, flare: w.hazards[0]?.t, jets: w.hazards[0]?.t, gate: w.gates[0]?.t,
+      spool: jump.spool?.t, flare: w.hazards[0]?.t, jets: w.hazards[0]?.t, 'firing jets': w.hazards[0]?.t, gate: w.gates[0]?.t,
     })[what]!;
     const play = (steps: number, pace = 1) => {
       for (let i = 0; i < steps; i++) {
@@ -464,4 +464,25 @@ test('a sound comes from the side its ship is on, in a window of no size too', (
     const pan = sound.pan(s.x);
     assert.ok(pan > 0 && pan < 1, `${pan} for a width of ${width}`);
   }
+});
+
+/** A black hole, heard, that is about to change into another body as a ship is lost. Its jets `phase` meanwhile. */
+function lastJets(phase: 'warning' | 'firing') {
+  const game = oneBody({ ...calm, variety: config.variety }, 'blackHole'), ship = byId('talon_interceptor');
+  const w = new World(game, seated([ship, ship], { reserves: [[ship], [ship]] }), { seed: 3, bodyChanges: true });
+  const { sound, synth, clock } = fakeSound({
+    events: { 'hazard.jets.warning': 'whine', 'hazard.jets.firing': 'roar' }, sounds: { whine: {}, roar: {} },
+  });
+  w.onEvent = (ev, world: World) => sound.onEvent(ev, world);
+  Object.assign(w.hazards[0], { phase, t: 9, duration: 9 });
+  w.damageShip(w.ships[0], 9999);
+  const step = () => { w.step(); clock.currentTime += w.dt; sound.update(w); };
+  step();
+  return { w, synth, step };
+}
+
+for (const phase of ['warning', 'firing'] as const) test(`jets that are ${phase} fall silent as they go with their black hole`, () => {
+  const { w, synth, step } = lastJets(phase);
+  while (w.hazards.length) { assert.equal(synth.sounding().length, 1, 'heard for as long as they are there'); step(); }
+  assert.equal(synth.sounding().length, 0);
 });
