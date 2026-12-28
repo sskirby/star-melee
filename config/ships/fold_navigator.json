@@ -44,6 +44,16 @@
     "destination": "behindEnemy",
     "behindDistance": 220
   },
+  "signature": {
+    "name": "Round trip",
+    "description": "Press again within three seconds of a fold to go back to where you came from, for no energy",
+    "change": {
+      "secondary": {
+        "type": "teleport",
+        "wayBack": 3
+      }
+    }
+  },
   "ai": {
     "preferredRange": 252
   }

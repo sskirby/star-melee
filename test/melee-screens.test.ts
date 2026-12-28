@@ -394,3 +394,13 @@ test('once the room code no longer works, the host\'s menu does not offer it', a
   p.game.lobby.brokerChanged(r.hostLink as unknown as NetLink, 'gone');
   assert.match(p.text('toast'), /nobody else can join/);
 });
+
+test('in a free for all a player\'s ships say as much as a computer\'s: name, role and score', async () => {
+  const p = await openGame();
+  p.game.setMode('melee');
+  for (const pick of p.game.picks) pick.team = ['iron_swarm'];
+  p.game.setMode('melee');
+  const [mine, theirs] = columns(p);
+  assert.ok(theirs.endsWith('Iron Swarm Glass cannon14'), theirs);
+  assert.ok(mine.endsWith('Iron Swarm Glass cannonKeep14'), mine);
+});

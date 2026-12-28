@@ -7,7 +7,7 @@ import { parseLocalChoices } from '../src/choices.ts';
 import { loadConfig } from '../src/config.ts';
 import { ABILITY_DEFAULTS } from '../src/config-defaults.ts';
 import { byId } from './arena.ts';
-import { ability, readJson, shipById } from './helpers.ts';
+import { ability, readJson, shipById, unsigned } from './helpers.ts';
 import type { ChannelAbility, FittedShip, GauntletConfig, GauntletUpgrade, ShipConfig, UpgradeStats } from '../src/types.ts';
 
 const config = await loadConfig(readJson), { ships, gauntlet, campaign } = config;
@@ -477,7 +477,7 @@ test('whether a win offers a signature or a graft follows from the seed', () => 
 
 test('tweaked signatures or grafts make another gauntlet, and the rest of the campaign doesn\'t', () => {
   const { blueprints } = campaign;
-  assert.notEqual(rulesHash({ ...config, campaign: { ...campaign, signatures: [] } }), rulesHash(config));
+  assert.notEqual(rulesHash({ ...config, ships: unsigned(config.ships, 'iron_swarm') }), rulesHash(config));
   assert.notEqual(rulesHash({ ...config, campaign: { ...campaign, blueprints: { ...blueprints, grafts: { ...blueprints.grafts, does: {} } } } }), rulesHash(config));
   assert.equal(rulesHash({ ...config, campaign: { ...campaign, places: [] } }), rulesHash(config));
 });

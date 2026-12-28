@@ -134,6 +134,8 @@ for (const device of ['computer', 'touch'] as const) test.describe(device === 't
     await page.locator('#run-lists').getByRole('button', { name: 'Leaderboard' }).click();
     await expect(page.locator('.shared-runs li')).toHaveCount(30);
     await look(page, 'the leaderboard', { sizes: MENU_SIZES[device], fits: 'everywhere' });
+    await page.evaluate(() => { const g = window.kirbyMelee; g.gauntlet.leaderboard.runs = []; g.render(); });
+    await look(page, 'the leaderboard of an empty season', { sizes: MENU_SIZES[device], fits: 'everywhere' });
     await page.evaluate(() => window.kirbyMelee.gauntlet.setToday(true));
     await expect(page.locator('.who-comes')).toBeVisible();
     await look(page, 'today\'s run', { sizes: MENU_SIZES[device], fits: 'everywhere' });

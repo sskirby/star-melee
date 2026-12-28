@@ -162,6 +162,22 @@ test('saving numbers too big to fight with is refused', async () => {
   assert.equal(b.tweaks(), null);
 });
 
+/** The Talon has a cloak for a special, for which its signature is not made. */
+const cloaked = (text: string): string => JSON.stringify({ ...JSON.parse(text), secondary: { type: 'cloak', name: 'Cloak', energyCost: 6, color: '#88ffcc' } });
+
+test('a ship\'s special can be changed to another type without a question about its signature', async () => {
+  const tab = await new Browser().edit(TALON);
+  tab.edits.edit(cloaked(tab.text));
+  await tab.saveAndReload();
+});
+
+test('a signature of the player\'s own that doesn\'t go with the ship is asked about', async () => {
+  const tab = await new Browser().edit(TALON);
+  tab.edits.edit(cloaked(tab.text.replace('Rock drill', 'Mine')));
+  await tab.save();
+  assert.ok(tab.said.startsWith('Not saved yet.') && tab.said.includes('signature is for an ability of the type "projectile"'), tab.said);
+});
+
 test('two saves in quick succession are both kept', async () => {
   const b = new Browser(), tab = await b.edit(TALON), release = tab.hold();
   tab.crew(30);

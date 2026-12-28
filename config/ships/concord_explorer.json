@@ -45,6 +45,18 @@
     "push": 400,
     "destroysEnergyProjectiles": true
   },
+  "signature": {
+    "name": "Reflector",
+    "description": "The Deflector Pulse turns enemy shots and drones back at them",
+    "change": {
+      "secondary": {
+        "type": "area",
+        "subvert": true,
+        "destroysEnergyProjectiles": false,
+        "look": "deflector"
+      }
+    }
+  },
   "ai": {
     "preferredRange": 270
   }

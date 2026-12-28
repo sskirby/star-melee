@@ -61,6 +61,16 @@
       "duration": 2.5
     }
   },
+  "signature": {
+    "name": "Seeker pods",
+    "description": "Caustic Missiles leave the ship toward the nearest enemy, whichever way it points",
+    "change": {
+      "primary": {
+        "type": "projectile",
+        "aimsItself": true
+      }
+    }
+  },
   "ai": {
     "preferredRange": 240
   }

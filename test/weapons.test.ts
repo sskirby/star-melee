@@ -1636,9 +1636,9 @@ test('a mine arms before it goes off', () => {
   assert.equal(t.crew, t.cfg.crew - ability(s.cfg, 'secondary', 'projectile').damage);
 });
 
-test('a ship can fly into its own shot once it has armed, unless friendly fire is off', () => {
-  const hurt = (friendlyFire: boolean, age: number) => {
-    const { w, s } = duel('talon_interceptor', 'dominion_wedge', { rules: { ...still, combat: { ...still.combat, friendlyFire } } });
+test('a ship can fly into its own shot once it has armed, unless own shots are set not to hurt', () => {
+  const hurt = (ownShotsHurt: boolean, age: number) => {
+    const { w, s } = duel('talon_interceptor', 'dominion_wedge', { rules: { ...still, combat: { ...still.combat, ownShotsHurt } } });
     w.useAbility(s, 'primary');
     Object.assign(w.projectiles[0], { x: s.x, y: s.y, age });
     w.collide();
@@ -1647,7 +1647,7 @@ test('a ship can fly into its own shot once it has armed, unless friendly fire i
   const arm = still.combat.projectileArmTime;
   assert.equal(hurt(true, arm + 0.01), true);
   assert.equal(hurt(true, arm - 0.01), false, 'not armed yet');
-  assert.equal(hurt(false, arm + 0.01), false, 'friendly fire off');
+  assert.equal(hurt(false, arm + 0.01), false, 'own shots do not hurt');
 });
 
 test('a holo-field decides once per shot whether it passes', () => {

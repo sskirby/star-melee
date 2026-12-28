@@ -6,7 +6,7 @@ import assert from 'node:assert/strict';
 import { openGame, type BareGame } from './bare-game.ts';
 import { goodRun } from './gauntlet-player.ts';
 import { htmlOf } from './react.ts';
-import { hashOf, MARK_LENGTH, type ShownRun } from '../src/sent-run.ts';
+import { hashOf, MARK_LENGTH, SEASON, type ShownRun } from '../src/sent-run.ts';
 
 const { RunList, SharedRuns } = await import('../src/gauntlet-ui.tsx'); // (which only bare-game.ts makes Node able to read)
 
@@ -30,11 +30,19 @@ beforeEach(async () => {
 });
 afterEach(() => { globalThis.fetch = fetch; mock.timers.reset(); });
 
+/** The lists on their way, of whichever season. */
+const loads = new Set<Promise<void>>();
 /** The game of the player who sent the runs with these ids and is called this now, once the list is there. */
 async function player(sent = [1, 2], name = 'Juno', day?: number): Promise<BareGame> {
   const p = await openGame({ saved: { 'kirbyMelee.name': name, 'kirbyMelee.sentRuns': JSON.stringify(sent.map((id) => ({ ship: 'talon_interceptor', seed: id, secret: secretOf(id), arrived: true, ...(day && { day }) }))) } });
+  const { leaderboard } = p.game.gauntlet, load = leaderboard.load.bind(leaderboard);
+  leaderboard.load = (...which) => {
+    const loading = load(...which);
+    loads.add(loading);
+    return loading.finally(() => loads.delete(loading));
+  };
   p.game.setMode('gauntlet');
-  await p.game.gauntlet.leaderboard.load();
+  await leaderboard.load();
   return p;
 }
 /** The list, with this run's line open. */
@@ -48,11 +56,11 @@ async function renamed(run = runs[0], p?: BareGame): Promise<BareGame> {
   return p;
 }
 /** So many seconds go by, and whatever is loaded meanwhile arrives. */
-async function pass({ game }: BareGame, seconds: number): Promise<void> {
+async function pass(seconds: number): Promise<void> {
   const moment = () => new Promise((resolve) => { realTimeout(resolve, 1); });
   for (let s = 0; s < seconds; s += 10) {
     mock.timers.tick(10_000);
-    do await moment(); while (game.gauntlet.leaderboard.loading);
+    do await moment(); while (loads.size);
   }
 }
 
@@ -123,7 +131,7 @@ test('a page opened meanwhile knows that a new name is on its way', async () => 
 test('the list shows the new name by itself once it is judged', async () => {
   const p = await renamed();
   runs = [await entry(1, { name: 'Juno', standIn: undefined })];
-  await pass(p, 30);
+  await pass(30);
   assert.equal(p.game.gauntlet.leaderboard.runs![0].name, 'Juno');
   assert.equal(p.game.gauntlet.leaderboard.comingName(runs[0]), null);
 });
@@ -131,10 +139,10 @@ test('the list shows the new name by itself once it is judged', async () => {
 test('the mark is back if the new name was found rude as well', async () => {
   const p = await renamed();
   runs = [await entry(1, { renaming: true })];
-  await pass(p, 120);
+  await pass(120);
   assert.ok(!isMarked(p), 'it is still to be judged');
   runs = [await entry(1)];
-  await pass(p, 30);
+  await pass(30);
   assert.ok(isMarked(p));
 });
 
@@ -143,11 +151,11 @@ test('the list is not loaded again for ever, nor during a fight', async () => {
   const p = await renamed(), { load } = p.game.gauntlet.leaderboard;
   p.game.gauntlet.leaderboard.load = async function (cache) { loads++; await load.call(this, cache); };
   runs = [await entry(1, { renaming: true })];
-  await pass(p, 600);
+  await pass(600);
   assert.equal(loads, 10);
   await renamed(runs[0], p);
   p.game.startMatch({ seed: 1 });
-  await pass(p, 60);
+  await pass(60);
   assert.equal(loads, 10);
 });
 
@@ -211,4 +219,18 @@ test('the settings say so too, where the name is changed', async () => {
   p.assertNeverSays('settings', 'Can\'t go on the leaderboard');
   p.game.setMyName('fuck');
   p.assertSays('settings', 'Can\'t go on the leaderboard');
+});
+
+test('a new name arrives on its season\'s list while the player looks at another season', async () => {
+  const p = await player(), { leaderboard } = p.game.gauntlet, newest = globalThis.fetch;
+  globalThis.fetch = async (url, init) => (String(url).endsWith('season=1') ? new Response(JSON.stringify({ runs: [] })) : newest(url, init));
+  runs = [{ ...runs[0], renaming: true }];
+  await renamed(runs[0], p);
+  leaderboard.season = 1;
+  await leaderboard.load();
+  await pass(60);
+  runs = [{ ...runs[0], name: 'Juno', standIn: undefined, renaming: undefined }];
+  await pass(40);
+  leaderboard.season = SEASON;
+  assert.equal(leaderboard.runs![0].name, 'Juno');
 });

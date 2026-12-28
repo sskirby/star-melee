@@ -173,6 +173,16 @@ export interface ModelConfig {
   scale: Positive;
 }
 
+/** What a signature changes about an ability: any of its settings, for an ability of this type only. */
+export interface SignatureChange { type: AbilityType; [setting: string]: Json }
+
+/** The improvement that only this ship can get, in the campaign and the gauntlet: something new that it can do. */
+export interface ShipSignature {
+  name: string;
+  description: string;
+  change: { primary?: SignatureChange; secondary?: SignatureChange; gear?: SignatureGear };
+}
+
 export interface ShipConfig {
   id: ShipId;
   name: string;
@@ -192,6 +202,7 @@ export interface ShipConfig {
   ai: { preferredRange: NonNegative };
   primary?: Ability;
   secondary?: Ability;
+  signature?: ShipSignature;
 }
 
 // ---------------------------------------------------------------- game.json
@@ -422,7 +433,7 @@ export interface GameConfig {
   arenaRules: ArenaRule[];
   collisions: { restitution: NonNegative; damagePerSpeed: NonNegative; minDamageSpeed: NonNegative; asteroidDamagePerImpulse: NonNegative };
   roasts: RoastsConfig;
-  combat: { friendlyFire: boolean; projectileArmTime: NonNegative; repeatsPerSecond: Positive; secondaryRepeatsPerSecond: Positive; heldRestartSeconds: NonNegative };
+  combat: { ownShotsHurt: boolean; projectileArmTime: NonNegative; repeatsPerSecond: Positive; secondaryRepeatsPerSecond: Positive; heldRestartSeconds: NonNegative };
   match: {
     /** @minItems 2 */
     startPositions: StartPosition[];
@@ -631,7 +642,7 @@ export interface Gear {
   };
 }
 
-/** What a signature of the campaign builds into a ship (src/sim/gear.ts). */
+/** What a ship's signature builds into it (src/sim/gear.ts). */
 export interface SignatureGear {
   maw?: {
     crew: Positive;
@@ -1181,17 +1192,6 @@ export interface CampaignImprovement {
   room: number;
 }
 
-/** What a signature changes about an ability: any of its settings, for an ability of this type only. */
-export interface SignatureChange { type: AbilityType; [setting: string]: Json }
-
-/** The improvement that only the blueprint of one ship can get: something new that the ship can do. */
-export interface CampaignSignature {
-  ship: string;
-  name: string;
-  description: string;
-  change: { primary?: SignatureChange; secondary?: SignatureChange; gear?: SignatureGear };
-}
-
 /** Something that makes the ark better, for good. */
 export interface CampaignRefit {
   /** @pattern ^[A-Za-z0-9_-]{1,64}$ */
@@ -1343,7 +1343,6 @@ export interface CampaignConfig {
     rare: string[];
   };
   improvements: CampaignImprovement[];
-  signatures: CampaignSignature[];
   refits: CampaignRefit[];
   platforms: PlatformConfig;
   mines: MineConfig;

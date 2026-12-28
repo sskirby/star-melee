@@ -66,6 +66,16 @@
     },
     "maxActive": 1
   },
+  "signature": {
+    "name": "Bigga klaw",
+    "description": "The Grabba Klaw is twice as big",
+    "change": {
+      "secondary": {
+        "type": "projectile",
+        "radius": 14
+      }
+    }
+  },
   "ai": {
     "preferredRange": 360
   }

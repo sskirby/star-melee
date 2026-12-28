@@ -7,7 +7,7 @@ import { actionsAt, factOf, goodsText, hexInfo, outcomeText } from '../src/campa
 import { loadConfig } from '../src/config.ts';
 import { tweakedReadJson } from '../src/tweaks.ts';
 import { sized } from '../src/factions.ts';
-import { readJson } from './helpers.ts';
+import { readJson, unsigned } from './helpers.ts';
 import type { CampaignConfig, CampaignPlace } from '../src/types.ts';
 
 const { ships, campaign: shipped, gauntlet: { upgrades } } = await loadConfig(readJson);
@@ -15,11 +15,11 @@ const shipById = (id: string) => ships.find((s) => s.id === id);
 const { rare } = shipped.blueprints;
 
 /** The ark beside a vault, or there. */
-function campaign(there: boolean, change: (rules: CampaignConfig, kind: CampaignPlace) => void = () => {}): Campaign {
+function campaign(there: boolean, change: (rules: CampaignConfig, kind: CampaignPlace) => void = () => {}, from = ships): Campaign {
   const rules = { ...structuredClone(shipped), terrain: [] }, kind = rules.places.find((p) => p.id === 'vault')!;
   rules.places = [{ ...kind, rare: false }];
   change(rules, rules.places[0]);
-  const c = Campaign.start(rules, ships, 1, upgrades), { row, col } = vault(c);
+  const c = Campaign.start(rules, from, 1, upgrades), { row, col } = vault(c);
   c.state.ark = c.state.from = c.freeHexes.find((h) => h.row === row && Math.abs(h.col - col) === 1)!;
   c.uncover(vault(c));
   if (there) assert.ok(c.move({ row, col }));
@@ -28,8 +28,8 @@ function campaign(there: boolean, change: (rules: CampaignConfig, kind: Campaign
 const vault = (c: Campaign) => c.state.places.find((p) => p.kind === 'vault')!;
 const text = (c: Campaign, came: Outcome) => outcomeText(came, shipById, c.rules.quests.list);
 /** The trial, ended with this much crew left on each side. */
-function tried(ours: number, theirs: number, change?: Parameters<typeof campaign>[1]) {
-  const c = campaign(true, change), before = structuredClone(c.state), [id] = vault(c).guards[0];
+function tried(ours: number, theirs: number, change?: Parameters<typeof campaign>[1], from = ships) {
+  const c = campaign(true, change, from), before = structuredClone(c.state), [id] = vault(c).guards[0];
   assert.equal(c.act(0), 'battle');
   return { c, before, id, came: c.settle([[ours], [theirs]], 1) };
 }
@@ -157,7 +157,7 @@ test('a kept trial can\'t have anybody else in it', () => {
 });
 
 test('once no blueprint can take a rare one, another improvement is offered', () => {
-  const c = campaign(true, (r) => { r.blueprints.rare = ['ram']; r.signatures = []; });
+  const c = campaign(true, (r) => { r.blueprints.rare = ['ram']; }, unsigned(ships));
   for (const id of c.state.blueprints) (c.state.improved ??= {})[id] = ['ram'];
   c.act(0);
   c.settle([[3], [0]], 1);
@@ -165,7 +165,7 @@ test('once no blueprint can take a rare one, another improvement is offered', ()
 });
 
 test('an upgrade that somebody took out of the campaign does not come back at a vault', () => {
-  const { c } = tried(3, 0, (r) => { r.blueprints.upgrades = ['reactor', 'battery', 'ram']; r.signatures = []; });
+  const { c } = tried(3, 0, (r) => { r.blueprints.upgrades = ['reactor', 'battery', 'ram']; }, unsigned(ships));
   assert.deepEqual(c.choices.map((one) => one.id), ['ram']);
 });
 
