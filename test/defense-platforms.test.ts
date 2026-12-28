@@ -126,10 +126,21 @@ test('a computer pilot spares it the lasers that aim themselves', () => {
   assert.equal(pilot.update().primary, false);
 });
 
+/** The same, about to fly into the platform, on a way past the planet. */
+function aboutToHitOne() {
+  const one = besideOne();
+  Object.assign(one.s, { x: one.p.x, y: one.p.y + 100, angle: radians(-Math.PI / 2), vx: 0, vy: -200 });
+  return one;
+}
+
 test('a computer pilot spares it those lasers also when about to fly into it', () => {
-  const { s, pilot } = besideOne();
-  Object.assign(s, { angle: radians(Math.PI), vx: -200 });
-  assert.equal(pilot.update().primary, false);
+  assert.equal(aboutToHitOne().pilot.update().primary, false);
+});
+
+test('a computer pilot fires those lasers at an enemy\'s platform that it is about to fly into', () => {
+  const { p, pilot } = aboutToHitOne();
+  p.side = 1;
+  assert.equal(pilot.update().primary, true);
 });
 
 test('a computer pilot in a nimble ship mostly gets out of its line', () => {
