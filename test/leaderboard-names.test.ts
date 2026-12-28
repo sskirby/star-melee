@@ -1,4 +1,5 @@
 // Judging the names on the shared leaderboard (tools/leaderboard-names.ts), and players choosing another (leaderboard/worker.ts).
+import './chance.ts';
 import { test, type TestContext } from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
@@ -405,8 +406,9 @@ test('each verdict is kept as it comes, so none is lost if the rest runs out of 
   await l.send(2, 'slow');
   l.judge.client.messages.create = (asked) => (JSON.stringify(asked.messages).includes('slow') ? new Promise(() => {}) : create(asked));
   void judgeNames(l.query, l.judge.client, [passes(1), passes(2)]);
-  await new Promise((resolve) => { setTimeout(resolve, 20); });
-  assert.deepEqual(await unjudged(l.query, Date.now(), [passes(1), passes(2)]), ['slow']);
+  const left = () => unjudged(l.query, Date.now(), [passes(1), passes(2)]);
+  for (let i = 0; i < 1000 && (await left()).length > 1; i++) await new Promise((next) => { setImmediate(next); });
+  assert.deepEqual(await left(), ['slow']);
 });
 
 test('if the check can\'t get to the names, the timer leaves them for an hour', async (t) => {

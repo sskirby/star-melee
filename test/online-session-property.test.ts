@@ -24,7 +24,7 @@ const WAYS: Way[] = ['guest to host', 'host to guest', 'host to spectator', 'spe
 const config = { ...shipped, ships: shipped.ships.toSorted((a, b) => a.score - b.score).slice(0, 8) };
 const ids = config.ships.map((s) => s.id);
 const TEAMS = [[ids[0], ids[2]], [ids[1], ids[3]]];
-/** A browser, not online yet. (Teams are drawn with Math.random, and every run must try the same cases.) */
+/** A browser, not online yet. (Not with the teams it draws, so that the cases stay the same when that changes.) */
 function player(): FakeGame {
   const g = new FakeGame(config);
   TEAMS.forEach((team, i) => { g.picks[i].team = team; });

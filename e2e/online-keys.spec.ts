@@ -66,7 +66,7 @@ test('keys travel on their own unordered channel that never resends, and nothing
 
   // Only keys are taken from the keys channel.
   await page.evaluate(() => window.__links.guest.keys!.send(JSON.stringify({ type: 'resync' })));
-  await page.waitForTimeout(300);
+  await page.waitForTimeout(300); // lint-ok sleep: time for a message that should not come
   expect(await page.evaluate(() => window.__links.got.host.map((m) => m.type))).not.toContain('resync');
 });
 

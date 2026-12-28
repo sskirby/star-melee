@@ -1,4 +1,5 @@
 // The arena, rays, angles and speeds everything else is built on, as rules that hold for any numbers.
+import './chance.ts';
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import * as fc from 'fast-check';

@@ -1,6 +1,6 @@
 // A local match from the picker to its result, and what a browser does with the keys, the mouse and the
 // focus on the way. (The rest of the flow: test/match-flow.test.ts.)
-import { test, expect, hold, noPixels, openGame } from './fixtures.ts';
+import { test, expect, hold, noPixels, openGame, tickUntil } from './fixtures.ts';
 import type { Page } from '@playwright/test';
 
 test.use({ viewport: { width: 1400, height: 900 } });
@@ -123,7 +123,7 @@ test('a team battle goes from the picker through its duels to the result', async
   await expect(page.locator('#over h1')).toHaveText('Your team wins!');
 
   await page.locator('#btn-replay').click();
-  await expect.poll(async () => { await tick(page, 5); return page.locator('#btn-replay-pause').count(); }).toBe(1);
+  await tickUntil(page, async () => await page.locator('#btn-replay-pause').count() === 1);
   await page.locator('#btn-replay-pause').click();
   await expect(page.locator('#btn-replay-pause')).toHaveText(/Play/);
   await page.locator('#btn-replay-back').click();
@@ -199,9 +199,10 @@ test('the sound button can be pressed by key, and the key that turns the sound o
   await openGame(page);
   const muted = () => page.evaluate(() => window.kirbyMelee.sound.muted);
   await page.locator('#sound-toggle').focus(); // (Tab would be a key press already)
-  for (let i = 0; i < 4; i++) { await page.keyboard.down('Space'); await page.waitForTimeout(100); } // held, so it repeats
-  await page.keyboard.up('Space');
+  await page.keyboard.down('Space');
   await expect.poll(() => page.evaluate(() => window.kirbyMelee.sound.status)).toBe('on');
+  for (let i = 0; i < 3; i++) await page.keyboard.down('Space'); // held, so it repeats
+  await page.keyboard.up('Space');
   expect(await muted()).toBe(false);
   await press(page, 'Enter');
   expect(await muted()).toBe(true);
