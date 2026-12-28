@@ -1632,10 +1632,37 @@ test('a next ship comes out in place of the lost one, with the player\'s arrow a
   assert.equal(r.views.has(g.id), false);
 });
 
-test('a kind of thing that this game doesn\'t know, from another browser\'s world, is refused by name', async () => {
-  const { makeView } = await import('../src/views/index.ts');
-  for (const kind of ['comet', 'constructor']) assert.throws(() => makeView({} as never, { kind, id: 1 } as never), new RegExp(`nothing draws a ${kind}`));
-});
+for (const kind of ['comet', 'constructor']) {
+  test(`a ${kind}, which this game doesn't know, in another browser's world is refused by name`, async () => {
+    const { makeView } = await import('../src/views/index.ts');
+    assert.throws(() => makeView({} as never, { kind, id: 1 } as never), { message: `nothing draws a ${kind}` });
+  });
+}
+
+/** What the view of each kind is built from, where it is no more than plain values: another of any of these needs another view. */
+const BUILT_FROM: Record<string, object> = {
+  asteroid: { r: 1 },
+  well: { color: '#111111', radius: 1, r: 1 },
+  zone: { look: 'fire', color: '#111111', radius: 1 },
+  wall: { color: '#111111', dx: 1, dy: 1 },
+  hazard: { type: 'one' },
+  powerUp: { r: 1, what: { type: 'one' } },
+  convoy: { x: 1, y: 1, angle: 1, length: 1 },
+  transport: { r: 1, spec: { color: '#111111' } },
+  part: { name: 'one', r: 1 },
+  hulk: { r: 1 },
+  ward: { r: 1, look: { id: 'one' } },
+};
+const OTHER: Record<string, unknown> = { color: '#222222', look: 'storm', type: 'two', name: 'two', what: { type: 'two' }, spec: { color: '#222222' } };
+for (const [kind, of] of Object.entries(BUILT_FROM)) {
+  for (const field of Object.keys(of)) {
+    test(`a ${kind} with another ${field} needs another view`, async () => {
+      const { builtFrom } = await import('../src/views/index.ts'), thing = { ...of, kind };
+      const other = kind === 'ward' && field === 'look' ? { id: 'two' } : OTHER[field] ?? 2;
+      assert.notEqual(builtFrom({ ...thing, [field]: other } as never), builtFrom(thing as never));
+    });
+  }
+}
 
 test('a view of a ship or a gate fits no other player\'s, nor their next ship', async () => {
   const { builtFrom } = await import('../src/views/index.ts'); // (at the top, it would be loaded before there is a page, and paint pictures after all)

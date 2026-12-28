@@ -81,7 +81,7 @@ export function saveWorld(world: World): WorldState {
   return state;
 }
 
-/** The longest list inside anything in a saved world, and the longest trail of a ship that can rewind (20 places a second). */
+/** The longest list inside anything in a saved world (how many things it has is for World.maxBodies), and the longest trail of a ship that can rewind (20 places a second). */
 const MAX_LIST = 5000, MAX_TRAIL = 50_000;
 
 /** Whether a number from a saved world is a place in this list. */
@@ -138,7 +138,7 @@ export function loadWorld(world: World, state: WorldState): void {
     return out;
   };
   for (const [obj, raw] of shells) for (const [k, x] of Object.entries(raw)) if (!UNSAFE.has(k)) obj[k] = dec(x, k === 'trail' ? MAX_TRAIL : MAX_LIST);
-  for (const k of SAVED) fields[k] = isList(k) ? state[k].map((raw: Fields) => byId.get(raw.id)) : dec(state[k]);
+  for (const k of SAVED) fields[k] = isList(k) ? state[k].map((raw: Fields) => byId.get(raw.id)) : dec(state[k], (LISTS as readonly string[]).includes(k) ? Infinity : MAX_LIST);
   world.ships.forEach((s, i) => { s.cfg = world.fleets[i][s.nth]; }); // the ships themselves are never the sender's to change
   world.rng.state = state.rng;
   world.loads++;

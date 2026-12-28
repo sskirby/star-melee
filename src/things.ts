@@ -1,13 +1,13 @@
 // The kinds of things in a World, each described once: what online play has to know of them, to send a world to another
 // player and to see that both have the same one (netstate.ts), and how many there are. How each kind is drawn: VIEWS
-// (views/index.ts). A list or field that is added to World and isn't described here fails the type check.
+// (views/index.ts). A public list or field that is added to World and isn't described here fails the type check.
 
 import type { World } from './sim.ts';
 import type { Json } from './types.ts';
 
 type NamesOf<T, Wanted> = { [K in keyof T]-?: NonNullable<T[K]> extends Wanted ? K : never }[keyof T];
 /** The lists of a World that hold things: what is in them has a `kind`. */
-export type ListName = NamesOf<World, { kind: string }[]>;
+export type ListName = NamesOf<World, readonly { kind: string }[]>;
 /** Any of those things. */
 export type Thing = World[ListName][number];
 
@@ -25,7 +25,7 @@ interface Other extends Described {
 
 const HAZARD_PHASES = ['calm', 'warning', 'firing'];
 
-/** In the order in which they are drawn, and their fingerprints taken. */
+/** In the order in which they are drawn, and in which their numbers go in the fingerprint (hashWorld, where the entities come last). */
 const THINGS: { [L in ListName]: (Entity | Other) & { kind: World[L][number]['kind'] } } = {
   ships: { kind: 'ship', entity: true },
   projectiles: { kind: 'projectile', entity: true },
@@ -72,16 +72,20 @@ export function bodiesIn(w: Record<ListName | 'asteroidRespawnTimers', readonly 
 /** Everything in a world. */
 export const thingsIn = (w: World): Thing[] => LISTS.flatMap((l): Thing[] => w[l]);
 
-type FieldName = Exclude<keyof World, ListName | NamesOf<World, (...args: Json[]) => unknown>>;
-/** Every other field of a World: does it change during a match, so that it has to be in a saved one? */
+/** The methods and callbacks: functions with nothing in them. (`rng` can be called too, but has a state.) */
+type MethodName = { [K in keyof World]-?: NonNullable<World[K]> extends (...args: Json[]) => unknown ? [keyof NonNullable<World[K]>] extends [never] ? K : never : never }[keyof World];
+type FieldName = Exclude<keyof World, ListName | MethodName>;
+/** Every other field of a World: does a saved one have it, by its name? What changes during a match has to be true, or be saved in another way. */
 const FIELDS: Record<FieldName, boolean> = {
   time: true, nextId: true, powerUpTimer: true, wardGone: true, bodyChange: true, bodiesSoFar: true, bendingSince: true, asteroidRespawnTimers: true,
   sight: true, over: true, winner: true, endTimer: true, held: true, leaving: true, towedBy: true, towed: true,
-  // Saved in a way of their own (saveWorld), as is `rng`.
-  theme: false, centralBody: false, GM: false,
+  // Saved in a way of their own (saveWorld).
+  rng: false, theme: false, centralBody: false, GM: false,
   // The same from start to end.
-  game: false, arena: false, dt: false, camera: false, repeatInterval: false, heldRestartSeconds: false, seed: false, maxBodies: false, fleets: false, seats: false, late: false,
+  game: false, arena: false, dt: false, camera: false, repeatInterval: false, heldRestartSeconds: false, seed: false, maxBodies: false, seats: false, late: false,
   holdOut: false, ambush: false, wayOut: false, tug: false, ward: false, teamed: false, sides: false, placesInTeam: false, endless: false, bodyChanges: false, tasked: false,
+  // Changes only in the endless fights of the practice range, which are never saved (swapShip).
+  fleets: false,
   // Only this browser's, or only within a step.
   events: false, energyUsed: false, loads: false, turns: false, spares: false, spared: false, record: false,
 };
