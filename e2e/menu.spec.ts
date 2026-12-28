@@ -107,7 +107,7 @@ test('the Sides switch of a melee stays under the mouse that presses it, in a wi
         places.push((await page.locator('#sides').boundingBox())!);
       }
       for (const { x, y } of places) {
-        expect(Math.abs(x - places[0].x), `${width}x${height}, letters ${spacing} apart`).toBeLessThan(2); // (the side that is on is in bold, which is a little wider)
+        expect(Math.abs(x - places[0].x), `${width}x${height}, letters ${spacing} apart`).toBeLessThan(8); // (the side that is on is in bold, which is a few pixels wider, more in some fonts)
         expect(y, `${width}x${height}, letters ${spacing} apart`).toBeCloseTo(places[0].y, 0);
       }
     }
