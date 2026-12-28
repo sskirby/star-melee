@@ -8,6 +8,7 @@ import { willTrip } from '../src/ai/projectile.ts';
 import { sendHelp } from '../src/ark-help.ts';
 import { radians } from '../src/angles.ts';
 import { Campaign, campaignRules, type CampaignRules, parseCampaign } from '../src/campaign.ts';
+import { wayOf } from '../src/dominion.ts';
 import { battleResult, headingText, hexInfo, holdText, optionText, outcomeText } from '../src/campaign-words.ts';
 import { loadConfig } from '../src/config.ts';
 import { hexDistance, hexesOf, type Hex } from '../src/hex.ts';
@@ -503,7 +504,7 @@ function inItsWay(each: (c: Campaign, p: Campaign['state']['places'][number]) =>
   c.state.alarm = 0;
   for (let k = 0; k < 40; k++) {
     // The ark stands in its way, whenever it can.
-    const next: Hex | undefined = c.wayOf(p)[0];
+    const next: Hex | undefined = wayOf(c, p)[0];
     if (next && !c.placeAt(next)) c.state.ark = { row: next.row, col: next.col };
     assert.ok(c.endTurn());
     each(c, p);
@@ -514,7 +515,7 @@ function inItsWay(each: (c: Campaign, p: Campaign['state']['places'][number]) =>
 /** Then the ark moved well out of its way, and a turn passed. */
 function wayCleared() {
   const all = inItsWay(), { c, p } = all;
-  c.state.ark = { ...hexesOf(c.rules.map).find((h) => hexDistance(h, p) > 4 && !c.wayOf(p).some((w) => hexDistance(w, h) < 2))! };
+  c.state.ark = { ...hexesOf(c.rules.map).find((h) => hexDistance(h, p) > 4 && !wayOf(c, p).some((w) => hexDistance(w, h) < 2))! };
   c.endTurn();
   return all;
 }

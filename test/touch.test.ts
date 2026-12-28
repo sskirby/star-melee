@@ -1,4 +1,5 @@
 // The touch aiming stick: where a thumb points, and how that becomes the keyboard's turn keys.
+import './chance.ts';
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { dragStick, pressStick, readStick, steerToward } from '../src/touch.ts';

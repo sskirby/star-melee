@@ -1,4 +1,5 @@
 // The browser tests' plain pictures (e2e/fakes/painter.ts) have the shape and size of the real ones.
+import './chance.ts';
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { paintPlain } from '../e2e/fakes/painter.ts';

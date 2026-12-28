@@ -41,7 +41,7 @@ export async function runPr(folder: string, answer: (args: string[]) => string, 
       if (asked.length > 1 && asked.length === Number(asked[0]) + 2) break; // (what follows the last \0 is empty)
     }
     const args = asked.slice(1, -1);
-    if (slow && args.some((a) => ['POST', 'PATCH', 'PUT', 'DELETE'].includes(a))) await sleep(slow);
+    if (slow && args.some((a) => ['POST', 'PATCH', 'PUT', 'DELETE'].includes(a))) await sleep(slow); // lint-ok sleep: a slow GitHub
     try { socket.end(`ok\n${answer(args)}`); } catch (e) { socket.end(`error\n${(e as Error).message}\n`); }
   });
   await once(server.listen(0, '127.0.0.1'), 'listening');

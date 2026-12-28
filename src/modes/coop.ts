@@ -9,6 +9,7 @@ import type { DuelResult } from '../teams.ts';
 import { countEvent } from '../telemetry.ts';
 import type { PlayerKeys, ShipConfig } from '../types.ts';
 import { RunMode } from './run.ts';
+import { newSeed } from '../chance.ts';
 
 export class CoopMode extends RunMode {
   readonly id = 'coop';
@@ -45,7 +46,7 @@ export class CoopMode extends RunMode {
   // ---------------------------------------------------------------- a run
 
   /** One run for two, each with the ship of their column. The same seed brings the same pairs and offers. */
-  start(seed = Math.floor(Math.random() * 2 ** 32)): void {
+  start(seed = newSeed()): void {
     const { game } = this;
     game.enter(this);
     game.trackMatch();

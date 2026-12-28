@@ -1,12 +1,10 @@
 // Shared bits for the unit tests (not a test file itself: `node --test` runs test/*.test.ts).
-import { readFile } from 'node:fs/promises';
+import './chance.ts';
+export { readJson } from './read-json.ts';
 import { makeRng } from '../src/util.ts';
 import type { Campaign } from '../src/campaign.ts';
 import type { TweakStorage } from '../src/tweaks.ts';
-import type { Ability, AbilityType, Config, Input, ReadJson, ShipConfig, Slot } from '../src/types.ts';
-
-/** Reads a config file relative to the project root, like the game does in the browser. */
-export const readJson: ReadJson = async (path) => JSON.parse(await readFile(new URL(`../${path}`, import.meta.url), 'utf8'));
+import type { Ability, AbilityType, Config, Input, ShipConfig, Slot } from '../src/types.ts';
 
 /** A ship config by id; throws if there is none, so a renamed ship fails loudly. */
 export function shipById(ships: readonly ShipConfig[], id: string): ShipConfig {

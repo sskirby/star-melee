@@ -1,4 +1,5 @@
 // The sparks of a shot that a shield turns aside.
+import './chance.ts';
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { Renderer } from '../src/render.ts';

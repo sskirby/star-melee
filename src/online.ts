@@ -1063,6 +1063,7 @@ export class OnlineSession {
     this.heldAt = performance.now();
     this.heldUntil = this.heldAt + seconds * 1000;
     this.absence = 'gone';
+    this.rtt = null;
     if (this.next) this.next.them = false;
     this.setAway(1, false); // (nobody knows)
     if (!this.covered) { // (else the match goes on: they were on their way back to it)
@@ -1171,6 +1172,7 @@ export class OnlineSession {
     if (this.linkLost) return;
     this.linkLost = true;
     this.pings.clear();
+    this.rtt = null; // (nobody is pinged from now on: an old answer would stay on screen)
     this.link.closeSeat?.();
     this.melee!.left(this.link, forGood);
   }
@@ -1180,7 +1182,7 @@ export class OnlineSession {
 
   /** Host: hang up on someone in the room who has come back on another connection. */
   hangUpOn(ch: Channel): void {
-    if (ch === this.link) { this.linkLost = true; this.link.closeSeat?.(); return; }
+    if (ch === this.link) { this.linkLost = true; this.rtt = null; this.link.closeSeat?.(); return; }
     const sp = this.spectators.find((s) => s.ch === ch);
     if (sp) this.dropSpectator(sp);
     ch.close();

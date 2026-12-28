@@ -102,7 +102,7 @@ test('a player who typed a name and left the box as it was picks a ship with the
   await page.evaluate(() => { const { lobby } = window.kirbyMelee; lobby.showCode('ABCDE'); lobby.setStatus(''); });
   await expect(page.locator('#btn-copy-link')).toBeVisible();
   await expect(page.locator('#lobby-name'), 'the code coming up takes no focus from it').toBeFocused();
-  await page.waitForTimeout(1600); // no longer typing
+  await page.waitForTimeout(1600); // lint-ok sleep: by the real clock, long enough after the last key not to be typing any more
   await goOnline(page, 'Bob');
   await expect(page.locator('#picker-name')).toHaveValue('Sean');
   const before = await page.evaluate(() => window.kirbyMelee.picks[0].ship);

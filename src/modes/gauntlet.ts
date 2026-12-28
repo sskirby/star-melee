@@ -14,6 +14,7 @@ import type { DuelResult } from '../teams.ts';
 import { countEvent } from '../telemetry.ts';
 import type { Config, Input, PlayerKeys, ShipConfig } from '../types.ts';
 import { RunMode } from './run.ts';
+import { newSeed } from '../chance.ts';
 
 /** After a run was renamed, the lists are loaded again this often, and at most so many times: the check takes a minute or two. */
 const LOOK_MS = 30_000, LOOKS = 10;
@@ -99,7 +100,7 @@ export class GauntletMode extends RunMode {
   // ---------------------------------------------------------------- a run
 
   /** One run: today's, or with player 1's ship. The same seed brings the same opponents and offers. */
-  start(seed = Math.floor(Math.random() * 2 ** 32)): void {
+  start(seed = newSeed()): void {
     const { game } = this, todays = this.today ? this.todaysShips : null, { run } = this.daily;
     const ship = todays?.ship ?? game.ship(game.resolveShips()[0]);
     game.enter(this);

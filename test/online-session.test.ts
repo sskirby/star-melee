@@ -3468,3 +3468,12 @@ test('the Arena panel closes when the other player picks a mode without one', as
   r.settle();
   assert.deepEqual([guest.mode, guest.sidePage], ['gauntlet', null]);
 });
+
+test('the host drops the ping of a guest whose seat is held for them', async () => {
+  const r = await duelUnderway();
+  r.guestLink.token = r.hostLink.token = 'token';
+  r.host.online!.measured(300);
+  r.guestLink.drop();
+  r.settle();
+  assert.deepEqual([r.host.online!.absence, r.host.online!.rtt], ['gone', null]);
+});

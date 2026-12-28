@@ -1,6 +1,7 @@
 #!/usr/bin/env node
 // Finds maths and colours written out by hand where the game has a name for them, which a type check can't see: a full turn, degrees
-// converted, a speed, a ramp, a colour in a class name. CI runs it. RULES below is the list.
+// converted, a speed, a ramp, a colour in a class name. And tests that wait for time to pass, which fail or prove nothing on a busy machine.
+// CI runs it. RULES below is the list.
 //
 //   node tools/lint.ts                  # everything
 //   node tools/lint.ts --fix            # and rewrite what can be rewritten, imports included
@@ -27,8 +28,12 @@ import { parseSync } from 'vite';
 
 const ROOT = fileURLToPath(new URL('..', import.meta.url));
 
-/** The files it reads. Not the browser tests: much of their maths runs inside the page (see IN_PAGE). */
-const FILES = '{*.{ts,html},{src,test,tools,evals,leaderboard,pilots}/**/*.{ts,tsx}}';
+/** The files it reads. */
+const FILES = '{*.{ts,html},{src,test,e2e,live,tools,evals,leaderboard,pilots}/**/*.{ts,tsx}}';
+/** Tests, which only the rules on waiting are for. */
+const TESTS = /^(test|e2e|live)\//;
+/** Browser tests: no rules on maths there, as much of it runs inside the page (see IN_PAGE). */
+const BROWSER_TESTS = /^(e2e|live)\//;
 /** Where the helpers are, which have to write the maths out. */
 const HELPERS = ['src/angles.ts', 'src/motion.ts', 'src/curves.ts', 'src/trig.ts', 'src/util.ts'];
 /** Playwright's calls whose function runs inside the page, where it can't use what this file imports. */
@@ -45,6 +50,8 @@ export const RULES = {
   ramp: 'write rampUp or rampDown (src/curves.ts)',
   clamp: 'write clamp01 (src/curves.ts) or clamp (src/util.ts)',
   wave: 'write wave (src/curves.ts), a cosine with QUARTER_TURN as its phase',
+  sleep: 'wait for what the test needs (expect, page.waitForFunction, tickUntil in e2e/fixtures.ts), not for time to pass',
+  'step-in-poll': 'use tickUntil (e2e/fixtures.ts): expect.poll waits up to a second between its tries',
   color: 'name the colour in @theme in styles.css, and write that: text-gold, or var(--color-gold) inside brackets',
 } as const;
 export type Rule = keyof typeof RULES;
@@ -204,6 +211,48 @@ function checkLimits(n: Node, text: Text, report: Report): void {
   }
 }
 
+/** Whether it is a loop that looks at something each time round, and not one that only counts or goes through a list. */
+function isLooking(n: Node): boolean {
+  if (/^(While|DoWhile)Statement$/.test(n.type)) return true;
+  if (!/^For(Of|In)?Statement$/.test(n.type)) return false;
+  let leaves = false;
+  walk(n.body, (x) => { leaves ||= ['BreakStatement', 'ReturnStatement'].includes(x.type); });
+  return leaves || (n.type === 'ForStatement' && (!n.test || n.test.type !== 'BinaryExpression'));
+}
+/** Whether something is called there by this name, whatever it belongs to. */
+function calls(n: Node, name: string): boolean {
+  let found = false;
+  walk(n, (x) => { found ||= x.type === 'CallExpression' && (x.callee.name ?? x.callee.property?.name) === name; });
+  return found;
+}
+
+/** A wait for time to pass, or a game played on inside expect.poll. A promise in a loop that looks at something waits between two looks, which is fine. */
+function checkWaits(program: Node, report: Report): void {
+  const inLoops = new Set<Node>();
+  // Node's own setTimeout that gives a promise, by whatever name.
+  const sleeps = importsOf(program).filter((n) => n.source.value === 'node:timers/promises').flatMap((n) => n.specifiers.filter((s: Node) => s.imported?.name === 'setTimeout').map((s: Node) => s.local.name));
+  /** Whether it is some time, and not only the next turn of the event loop. */
+  const isWait = (ms?: Node): boolean => !!ms && !isNumber(ms, 0);
+  walk(program, (n) => {
+    if (isLooking(n)) walk(n.body, (x) => { if (['NewExpression', 'CallExpression'].includes(x.type)) inLoops.add(x); });
+    if (n.type === 'CallExpression' && n.callee.property?.name === 'waitForTimeout') report('sleep', n);
+    if (n.type === 'CallExpression' && sleeps.includes(n.callee.name) && isWait(n.arguments[0]) && !inLoops.has(n)) report('sleep', n);
+    if (n.type === 'CallExpression' && n.callee.property?.name === 'poll' && n.callee.object.name === 'expect' && n.arguments[0] && calls(n.arguments[0], 'tick')) report('step-in-poll', n);
+    if (n.type !== 'NewExpression' || n.callee.name !== 'Promise' || inLoops.has(n) || !n.arguments[0] || !isFunction(n.arguments[0])) return;
+    const [done] = bare(n.arguments[0]).params;
+    /** `done`, or a function that does nothing but call it. */
+    const ends = (f: Node): boolean => {
+      if (!done || !f) return false;
+      if (f.type === 'Identifier') return f.name === done.name;
+      const does = !isFunction(f) ? undefined : f.body.type !== 'BlockStatement' ? f.body : f.body.body.length === 1 ? f.body.body[0].expression : undefined;
+      return does?.type === 'CallExpression' && does.callee.name === done.name;
+    };
+    walk(n.arguments[0], (x) => {
+      if (x.type === 'CallExpression' && (x.callee.name ?? x.callee.property?.name) === 'setTimeout' && ends(x.arguments[0]) && isWait(x.arguments[1])) report('sleep', n);
+    });
+  });
+}
+
 /** The names of the colours in the theme of styles.css, by their value. */
 export function themeColors(css: string): Map<string, string> {
   return new Map([...css.matchAll(/^\s*--color-([\w-]+): (#[0-9a-f]+);/gim)].map(([, name, hex]) => [long(hex), name]));
@@ -241,6 +290,8 @@ function findings(file: string, source: string, colors: Map<string, string>, pro
     for (const { 0: written, index } of source.matchAll(/\bclass="[^"]*"/g)) checkClasses(written, index, colors, report);
     return found;
   }
+  if (TESTS.test(file)) checkWaits(program, report);
+  if (BROWSER_TESTS.test(file)) return found;
   const plain = [...HELPERS, ...LEFT_ALONE].includes(file);
   const done = new Set<Node>(); // the inner parts of what has been looked at as a whole
   walk(program, (n) => {
@@ -395,8 +446,8 @@ function main(): void {
     }
   }
   if (rewritten) console.log('Now type-check, and see that the new lines read well.');
-  if (!count && !process.exitCode) return console.log(`Nothing written out by hand in ${files.length} files.`);
-  if (count) console.log(`${count} written out by hand.${fixable ? ` \`mise run lint --fix\` rewrites ${fixable} of them.` : ''} Where one is right as it is: // lint-ok <rule>: <reason>`);
+  if (!count && !process.exitCode) return console.log(`Nothing to mend in ${files.length} files.`);
+  if (count) console.log(`${count} to mend.${fixable ? ` \`mise run lint --fix\` rewrites ${fixable} of them.` : ''} Where one is right as it is: // lint-ok <rule>: <reason>`);
   process.exitCode = 1;
 }
 

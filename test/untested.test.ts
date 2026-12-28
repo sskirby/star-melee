@@ -136,7 +136,7 @@ test('no test is blamed when Stryker stops for another reason', () => {
   assert.deepEqual(failingIn('ERROR out of memory in test/ai.test.ts', ['test/ai.test.ts']), []);
 });
 
-const sleep = (ms: number) => new Promise((done) => { setTimeout(done, ms); });
+const sleep = (ms: number) => new Promise((done) => { setTimeout(done, ms); }); // lint-ok sleep: between two looks at another process
 
 /** Runs what starts an endless loop in a process of its own, and gives the loop's process id, once it has been stopped or its parent has ended. */
 async function loopStartedBy(parentGoesOn: boolean) {
