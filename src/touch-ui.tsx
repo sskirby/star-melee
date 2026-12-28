@@ -16,7 +16,7 @@ const NO_GESTURES = 'touch-none select-none [-webkit-touch-callout:none] [-webki
 
 /**
  * Player `p`'s controls. Game.updateTouchControls marks an ability button `aria-disabled` while there isn't the energy for it,
- * and the resting stick `data-over-ship` while a ship is under it; React leaves both alone.
+ * and hides or moves the resting stick so that no ship is under it (`data-over-ship`, `style.translate`); React leaves both alone.
  */
 export function TouchControls({ g, p }: { g: Game; p: number }) {
   const [held, setHeld] = useState<Partial<Input> & Partial<Stick>>({});
@@ -38,7 +38,7 @@ export function TouchControls({ g, p }: { g: Game; p: number }) {
   return (
     <div id="touch-controls" className={cx('pointer-events-none absolute inset-0 z-10', NO_GESTURES)} style={playerColor(g.colors[own])}
          onContextMenu={(e) => e.preventDefault()}>
-      <AimStick thrust={!!held.thrust} hold={hold} />
+      <AimStick thrust={!!held.thrust} hold={hold} used={() => { g.stickUsed = true; }} />
       <div className="absolute right-[max(20px,env(safe-area-inset-right))] bottom-5 flex items-end gap-4">
         <FireButton id="touch-secondary" size="size-[72px]" on={!!held.secondary} set={(on) => hold({ secondary: on })}>{name('secondary')}</FireButton>
         <FireButton id="touch-primary" size="size-[92px] mb-10" on={!!held.primary} set={(on) => hold({ primary: on })}>{name('primary')}</FireButton>
@@ -62,7 +62,7 @@ export const PauseButton = ({ g }: { g: Game }) => (
  * left of the screen, and follows a thumb that drags past its ring. Pointing
  * sets the heading to turn to; past the inner ring it thrusts (src/touch.ts does the geometry).
  */
-function AimStick({ thrust, hold }: { thrust: boolean; hold: (change: Partial<Stick>) => void }) {
+function AimStick({ thrust, hold, used }: { thrust: boolean; hold: (change: Partial<Stick>) => void; used: () => void }) {
   const area = useRef<HTMLDivElement>(null);
   const finger = useRef<number | null>(null);
   const [pos, setPos] = useState<StickPosition | null>(null);
@@ -77,6 +77,7 @@ function AimStick({ thrust, hold }: { thrust: boolean; hold: (change: Partial<St
   const down = (e: ReactPointerEvent<HTMLDivElement>) => {
     if (finger.current !== null) return; // one thumb flies
     finger.current = e.pointerId;
+    used();
     e.currentTarget.setPointerCapture?.(e.pointerId);
     place(pressStick(at(e)));
   };
@@ -124,5 +125,5 @@ function FireButton({ id, size, on, set, children: name }: { id: string; size: s
 export const RotateNote = () => (
   <div id="rotate-note" className="fixed inset-0 z-40 flex-col [display:none] items-center justify-center gap-3 bg-veil p-6 text-center text-xl portrait:pointer-coarse:flex">
     <span className="text-5xl">⟳</span>
-    Turn your phone sideways to play.
+    Turn your device sideways to play.
   </div>);
