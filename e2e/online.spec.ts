@@ -243,6 +243,10 @@ test('a gauntlet for two, by the buttons: a pick each, then a lost partner: the 
   await run(host, guest, 60); // (a press counts once the screen has been there for a moment)
   await host.page.click('[data-offer="0.1"]');
   await guest.page.tap('[data-offer="1.1"]');
+  // ...and one way for the two.
+  await runUntil(async () => (await host.page.locator('[data-way]').count()) > 0 && (await guest.page.locator('[data-way]').count()) > 0, host, guest);
+  await host.page.click('[data-way="0"]');
+  await guest.page.tap('[data-way="0"]');
   await reach('playing', host, guest);
   for (const p of [host, guest]) await p.page.evaluate(() => {
     Object.assign(window.__link, { token: 'secret', holdSeat: () => 'back' });
