@@ -22,6 +22,7 @@ import { BetweenSteps } from './between-steps.ts';
 import type { Drift } from './foresight.ts';
 import { ParticlePool, type Particle } from './particle-pool.ts';
 import { AbilityFx } from './fx/auras.ts';
+import { BendRing } from './fx/bend-ring.ts';
 import { Pulses } from './fx/fields.ts';
 import { RockChunks } from './fx/rock-chunks.ts';
 import { Ground } from './fx/ground.ts';
@@ -168,6 +169,7 @@ export class Renderer {
   /** What sparks and wreckage bounce off: the central body. */
   ground: Ground;
   explosions: Explosions;
+  bendRing!: BendRing;
   /** Ability looks on and around ships (src/fx/auras.ts). */
   abilityFx!: AbilityFx;
   pulses: Pulses;
@@ -460,6 +462,7 @@ export class Renderer {
     old?.show(r, 'from', k);
     next.show(r, c ? 'to' : 'only', k);
     this.ground.r = r;
+    this.bendRing.update(world);
   }
 
   buildParticles(): void {
@@ -476,6 +479,8 @@ export class Renderer {
     this.root.add(this.particles);
     this.pool = new ParticlePool(MAX_PARTICLES, () => ({ life: 0, max: 1, x: 0, y: 0, vx: 0, vy: 0, r: 0, g: 0, b: 0 }));
     this.rng = makeRng(99);
+    this.bendRing = new BendRing();
+    this.root.add(this.bendRing.obj);
     this.abilityFx = new AbilityFx(this.root, this.spawnParticles.bind(this), this.arena);
   }
 
