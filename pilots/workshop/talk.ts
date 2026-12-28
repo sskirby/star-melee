@@ -18,8 +18,9 @@ const MOST_WRITTEN = 64_000, LEAST_WRITTEN = 4_000;
 const LONGEST = 800_000;
 /** With less than this part left of its money, its answers or the talk, an author is told that the end is near. */
 const NEARLY_OUT = 0.15;
-/** An author that stops with more than this part of its money left is sent back to work, unless it has now stopped so many times running: a cheap model tends to be happy with its first try. */
-const PLENTY = 0.4, INSISTS = 3;
+/** An author that stops with more than this part of its money left is sent back to work, if it can still fly fights: a cheap model tends to be happy with its first try.
+ * But not once it has stopped so many times running, or so many times in all: what comes of it then is one more small change each time. */
+const PLENTY = 0.4, INSISTS = 3, INSISTS_IN_ALL = 6;
 /** How long to wait after a question that broke off, in milliseconds. After one more we give up for now, as each counts for all it can have cost. */
 const WAIT = 60_000;
 
@@ -39,6 +40,8 @@ export interface Talk {
   lost: number; out: number;
   /** How many times running it has said that it is done. */
   stopped: number;
+  /** How many times it was sent back to work, and how many fights it has left, once it has used a tool. */
+  sentBack: number; fights?: number;
   /** Why it ended, once it has. */
   ended: 'done' | 'money' | 'long' | 'refused' | null;
 }
@@ -66,7 +69,7 @@ const says = (...texts: string[]) => texts.map((text) => ({ type: 'text', text }
 export async function build(folder: string, name: string, c: Contestant, budget: number, bench: Remote, { ask = ASK, wait = WAIT, onAnswer }: { ask?: Ask; wait?: number; onAnswer?: (t: Talk) => void } = {}): Promise<Talk> {
   await mkdir(folder, { recursive: true });
   const t: Talk = await loadTalk(folder, name) ?? {
-    name, contestant: c.id, budget, messages: [{ role: 'user', content: says(await brief(budget)) }], calls: [], cut: false, answers: [], length: 0, wrote: 0, heard: 0, lost: 0, out: 0, stopped: 0, ended: null,
+    name, contestant: c.id, budget, messages: [{ role: 'user', content: says(await brief(budget)) }], calls: [], cut: false, answers: [], length: 0, wrote: 0, heard: 0, lost: 0, out: 0, stopped: 0, sentBack: 0, ended: null,
   };
   if (t.contestant !== c.id) throw new Error(`${name} is by ${t.contestant}, not ${c.id}`);
   // (It may be given more, or less, as it goes on.)
@@ -120,9 +123,9 @@ function hear(t: Talk, { message, calls = [], cut, dollars, written, length = 0 
   if (t.calls.length) { t.stopped = 0; return; }
   const left = t.budget - spentBy(t);
   if (t.cut) t.messages.push({ role: 'user', content: says(`Your answer was cut off after ${written} tokens. Go on, in smaller steps.`) });
-  else if (++t.stopped < INSISTS && left > PLENTY * t.budget) t.messages.push({ role: 'user', content: says(
+  else if (++t.stopped < INSISTS && t.sentBack < INSISTS_IN_ALL && t.fights !== 0 && left > PLENTY * t.budget) { t.sentBack++; t.messages.push({ role: 'user', content: says(
     `You have used ${Math.round((1 - left / t.budget) * 100)}% of your money, so the work isn't done: $${left.toFixed(2)} is there to make your pilot better. `
-    + 'Take what costs it the most points now, look into some of the fights it lost for that, change the program, and compare. Then do the next thing. A pilot that loses most of its fights has a lot to gain.') });
+    + 'Take what costs it the most points now, look into some of the fights it lost for that, change the program, and compare. If small changes no longer help, build something bigger that it lacks.') }); }
   else t.ended = 'done';
 }
 
@@ -130,6 +133,7 @@ function hear(t: Talk, { message, calls = [], cut, dollars, written, length = 0 
 async function used(t: Talk, bench: Remote): Promise<unknown[]> {
   // (One that was cut off may be missing its end, so none is used.)
   const { texts, fightsLeft } = await bench.answer(t.cut ? [] : t.calls);
+  t.fights = fightsLeft;
   const cut = 'Your answer was cut off before it was whole, so this wasn\'t done. Take smaller steps.';
   const results = t.calls.map(({ id }, n) => ({ type: 'tool_result', tool_use_id: id, content: t.cut ? cut : texts[n], ...(t.cut ? { is_error: true } : {}) }));
   const left = t.budget - spentBy(t), answers = MOST_ANSWERS - t.answers.length;

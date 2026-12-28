@@ -4,9 +4,9 @@ import type Anthropic from '@anthropic-ai/sdk';
 import { PRACTICE_SHIPS } from './ships.ts';
 
 /** The most fights in one go, and how many there are if it doesn't say. */
-export const MOST_AT_ONCE = 240, USUALLY = 48;
+export const MOST_AT_ONCE = 480, USUALLY = 96;
 /** So many of the versions it saved last are compared in the end. */
-export const KEPT = 6;
+export const KEPT = 12;
 
 export const SKILLS = ['easy', 'normal', 'hard'] as const;
 
@@ -21,7 +21,7 @@ const FIGHTS: Record<string, Kind> = {
   ships: ships('The ships that your pilot flies. If you leave out both lists, every two of the practice ships take turns, and in the second fight of an arena the pilots swap ships too'),
   enemy_ships: ships('The ships that the enemy flies. Left out, but with `ships` given: all of them in turn'),
   same_ship: { type: 'boolean', description: 'Both fly the same kind of ship. Then leave out `enemy_ships`' },
-  first_arena: { type: 'number', description: 'The number of the first arena, to fly the same ones as before. Usually new ones' },
+  first_arena: { type: 'number', description: 'The number of the first arena, to fly the same ones as before. Usually new ones. A fight that the very same programs had before costs nothing again' },
 };
 
 export const TOOLS = {
@@ -47,7 +47,7 @@ export const TOOLS = {
   },
   fly: { description: 'Has a program fight, and says how it did: the points, by enemy and by ship, how ships were lost, and the numbers of the fights, for `inspect_fight`.', fields: { version: version('Who flies. Usually `current`'), ...FIGHTS } },
   compare: {
-    description: 'Has two programs fly the very same fights, and says which did better and how sure that is. Takes twice as many fights as you say.',
+    description: 'Has two programs fly the very same fights, and says which did better, how sure that is, and with which ships. Takes twice as many fights as you say.',
     fields: {
       a: version('One'), b: version('The other'),
       b_without: { type: 'string', enum: ['primary', 'secondary'], description: 'The key of this ability does nothing for `b`. With the same program as `a` and `b`, this shows what an ability is worth to it' },

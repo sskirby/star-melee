@@ -28,7 +28,13 @@ const ENOUGH_ARENAS = 6;
 
 /** Somebody in a fight, as it is kept: a computer pilot, or a program by its hash. */
 interface Seat { name: string; skill?: Entrant['skill']; hash?: string; without?: Slot }
-interface Flown { bout: Bout; /** Who sat where, and which seat was the author's. */ seats: [Seat, Seat]; mine: number }
+interface Flown {
+  bout: Bout;
+  /** Who sat where, and which seat was the author's. */
+  seats: [Seat, Seat]; mine: number;
+  /** How it went, so that nobody has to fly or pay for it again. */
+  came: Pick<Result, 'points' | 'seconds' | 'body' | 'ends' | 'faults'>;
+}
 
 export interface Bench {
   code: string | null;
@@ -48,6 +54,9 @@ class Wrong extends Error {}
 
 const hashOf = (code: string) => createHash('sha256').update(code).digest('hex').slice(0, 16);
 const isSkill = (name: string): name is (typeof SKILLS)[number] => (SKILLS as readonly string[]).includes(name);
+/** What two fights have in common that must go the same way. */
+const sameness = ({ ship, otherShip, seed }: Bout, seats: readonly Seat[], mine: number) =>
+  JSON.stringify([ship, otherShip ?? ship, seed, mine, ...seats.map((s) => [s.skill ?? s.hash, s.without])]);
 const times = (n: number, what: string) => `${n} ${what}${n === 1 ? '' : 's'}`;
 
 export class Workbench {
@@ -181,7 +190,6 @@ export class Workbench {
   private plan(input: Input, foes: number, pilots: number): { bouts: Bout[]; first: number } {
     const wanted = (input.fights as number | undefined) ?? USUALLY, arenas = Math.max(1, Math.round(wanted / foes / 2)), all = arenas * foes * 2 * pilots;
     if (all > MOST_AT_ONCE) throw new Wrong(`That would be ${all} fights, and ${MOST_AT_ONCE} are the most at once`);
-    if (all > this.fightsLeft) throw new Wrong(`That would be ${all} fights, and you have ${this.fightsLeft} left`);
     const first = Math.floor((input.first_arena as number | undefined) ?? this.state.nextArena), bouts: Bout[] = [];
     if (first > this.state.nextArena) throw new Wrong(`\`first_arena\` is for arenas that were flown before, or the next new one, ${this.state.nextArena}`);
     const own = input.ships as string[] | undefined, theirs = input.enemy_ships as string[] | undefined, same = input.same_ship as boolean | undefined;
@@ -194,26 +202,45 @@ export class Workbench {
       // (With ships of its choice the author's pilot keeps its ship, and only the places are swapped.)
       bouts.push({ seats: [foe, 0], ship: own || theirs ? other : mine, otherShip: own || theirs ? mine : other, seed, arena });
     }
-    this.state.nextArena = Math.max(this.state.nextArena, first + arenas);
     return { bouts, first };
   }
 
-  /** Flies the same fights with each of these pilots against the foes, and notes them down. `numbers` has the number of each. */
+  /**
+   * Flies the same fights with each of these pilots against the foes, and notes them down. `numbers` has the number of each.
+   * One that was flown before would go the same way, so it isn't flown or counted again.
+   */
   private async flights(pilots: readonly Seat[], foes: readonly Seat[], bouts: readonly Bout[]): Promise<{ results: Result[]; numbers: Map<Result, number> }[]> {
-    const flown: { seats: Seat[]; results: Result[] }[] = [];
-    for (const pilot of pilots) {
-      const seats = [pilot, ...foes], { results, disqualified } = await flyAll(seats.map(this.entrant), bouts, this.limits);
+    const { state } = this, before = new Map(state.fights.map((f, n) => [sameness(f.bout, f.seats, f.mine), n + 1]));
+    const planned = pilots.map((pilot) => {
+      const seats = [pilot, ...foes], olds = bouts.map((b) => before.get(sameness(b, b.seats.map((n) => seats[n]), seatOf(b, 0))));
+      return { seats, olds, fresh: bouts.filter((_, n) => !olds[n]) };
+    });
+    const all = planned.reduce((sum, p) => sum + p.fresh.length, 0);
+    if (all > this.fightsLeft) throw new Wrong(`That would be ${times(all, 'new fight')}, and you have ${this.fightsLeft} left`);
+    state.nextArena = Math.max(state.nextArena, bouts.at(-1)!.arena + 1);
+    const flown: (typeof planned[number] & { results: Result[] })[] = [];
+    for (const plan of planned) {
+      const { seats, fresh } = plan, { results, disqualified } = await flyAll(seats.map(this.entrant), fresh, this.limits);
       if (disqualified.length) throw new Wrong(`${disqualified.map((n) => seats[n].name).join(' and ')} ran for far too long and was stopped, so none of these fights count. A pilot that does this in the end is disqualified`);
-      flown.push({ seats, results });
+      flown.push({ ...plan, results });
     }
-    return flown.map(({ seats, results }) => ({ results, numbers: this.note(seats, results) }));
+    return flown.map(({ seats, olds, results }) => {
+      const numbers = this.note(seats, results), fresh = results.values();
+      return { numbers, results: bouts.map((bout, n) => {
+        const old = olds[n];
+        if (!old) return fresh.next().value!;
+        const again: Result = { ...bout, ...state.fights[old - 1].came, logs: [[], []] };
+        numbers.set(again, old);
+        return again;
+      }) };
+    });
   }
 
   private note(seats: readonly Seat[], results: readonly Result[]): Map<Result, number> {
     const numbers = new Map<Result, number>();
     for (const r of results) {
-      const { seats: at, ship, otherShip, seed, arena } = r;
-      numbers.set(r, this.state.fights.push({ bout: { seats: [0, 1], ship, otherShip, seed, arena }, seats: [seats[at[0]], seats[at[1]]], mine: seatOf(r, 0) }));
+      const { seats: at, ship, otherShip, seed, arena, points, seconds, body, ends, faults } = r;
+      numbers.set(r, this.state.fights.push({ bout: { seats: [0, 1], ship, otherShip, seed, arena }, seats: [seats[at[0]], seats[at[1]]], mine: seatOf(r, 0), came: { points, seconds, body, ends, faults } }));
     }
     return numbers;
   }
@@ -228,12 +255,11 @@ export class Workbench {
     const { bouts, first } = this.plan(input, foes.length, 1), [{ results, numbers }] = await this.flights([me], foes, bouts);
     const mine = results.map((r) => ({ r, seat: seatOf(r, 0), points: pointsOf(r, 0), foe: foes[r.seats[1 - seatOf(r, 0)] - 1].name }));
     const faults = mine.reduce((t, m) => t + m.r.faults[m.seat].count, 0), broke = mine.find((m) => m.r.faults[m.seat].first);
-    const shipOf = (m: (typeof mine)[number], seat: number) => [m.r.ship, m.r.otherShip ?? m.r.ship][seat];
     const lines = mine.filter((m) => m.points < 1).slice(0, 40).map((m) => `- ${this.told(numbers.get(m.r)!, m.r)}`), won = mine.filter((m) => m.points === 1).slice(0, 5).map((m) => numbers.get(m.r)!);
     return [
       `${me.name} got ${inWords(scoreOf([...byArena(results, 0).values()]))} of the points, in ${results.length} fights in arenas ${first} to ${bouts.at(-1)!.arena}.`,
       table(mine, 'against', (m) => m.foe), table(mine, 'round a', (m) => m.r.body),
-      `By your ship, won-drawn-lost: ${tally(mine, (m) => shipOf(m, m.seat))}.`, `By the enemy's ship: ${tally(mine, (m) => shipOf(m, 1 - m.seat))}.`,
+      `By your ship, won-drawn-lost: ${tally(mine, (m) => shipOf(m.r, m.seat))}.`, `By the enemy's ship: ${tally(mine, (m) => shipOf(m.r, 1 - m.seat))}.`,
       `How your ship was lost: ${deathsIn(mine.map((m) => m.r.ends[m.seat]))}.`,
       broke ? `Your code went wrong ${times(faults, 'time')}. The first, ${broke.r.faults[broke.seat].first}` : 'Your code never went wrong.',
       lines.length ? `Fights it didn't win${lines.length === 40 ? ' (the first 40)' : ''}:\n${lines.join('\n')}` : 'It won them all.',
@@ -251,13 +277,18 @@ export class Workbench {
     const gap = scoreOf([...one].map(([arena, share]) => other.get(arena)! - share)), better = one.size >= ENOUGH_ARENAS && Math.abs(gap.share) > gap.range;
     const differ = flown[0].results.flatMap((r, n) => {
       const s = flown[1].results[n], [p, q] = [pointsOf(r, 0), pointsOf(s, 0)];
-      return p === q ? [] : [{ gain: q - p, text: `#${flown[0].numbers.get(r)!} and #${flown[1].numbers.get(s)!}` }];
+      return p === q ? [] : [{ gain: q - p, r, text: `#${flown[0].numbers.get(r)!} and #${flown[1].numbers.get(s)!}` }];
     });
     const some = (list: typeof differ) => (list.length ? `${times(list.length, 'fight')} (${list.slice(0, 8).map((d) => d.text).join(', ')}${list.length > 8 ? '...' : ''})` : 'no fight');
     return [
       `In arenas ${first} to ${bouts.at(-1)!.arena}, ${bouts.length} fights each: ${names[0]} got ${inWords(scoreOf([...one.values()]))} of the points, and ${names[1]} ${inWords(scoreOf([...other.values()]))}.`,
       `The difference is ${gap.share >= 0 ? '+' : ''}${(gap.share * 100).toFixed(1)} ± ${(gap.range * 100).toFixed(1)} points in a hundred for ${names[1]}. ${better ? 'That is more than luck explains.' : one.size < ENOUGH_ARENAS ? 'These are too few arenas to tell.' : 'That can be luck.'}`,
       `${names[1]} did better in ${some(differ.filter((d) => d.gain > 0))} and worse in ${some(differ.filter((d) => d.gain < 0))}.`,
+      ...(differ.length ? [
+        `Points that ${names[1]} gained or lost by your ship: ${gains(differ, (r) => shipOf(r, seatOf(r, 0)))}.`,
+        `By the enemy's ship: ${gains(differ, (r) => shipOf(r, 1 - seatOf(r, 0)))}.`,
+        'Look into the two fights of a pair with `inspect_fight` to see what the change did.',
+      ] : []),
     ].join('\n\n');
   }
 
@@ -317,6 +348,13 @@ export class Workbench {
 /** How fights went by something about them, in one line. */
 const tally = <T extends { points: number }>(fought: readonly T[], by: (m: T) => string): string =>
   [...Map.groupBy(fought, by)].map(([name, some]) => `${name} ${[1, 0.5, 0].map((p) => some.filter((m) => m.points === p).length).join('-')}`).join(', ');
+
+const shipOf = (r: Result, seat: number): string => [r.ship, r.otherShip ?? r.ship][seat];
+
+/** What was gained by something about the fights, in one line, from the most to the least. */
+const gains = (differ: readonly { gain: number; r: Result }[], by: (r: Result) => string): string =>
+  [...Map.groupBy(differ, (d) => by(d.r))].map(([name, some]) => ({ name, sum: some.reduce((t, d) => t + d.gain, 0) }))
+    .sort((a, b) => b.sum - a.sum).map(({ name, sum }) => `${name} ${sum > 0 ? '+' : ''}${sum}`).join(', ');
 
 /** Each of these ships against each of those, so that few fights already have many of both. */
 function crossed(own: readonly string[], theirs: readonly string[]): [string, string][] {

@@ -14,10 +14,10 @@ in [`pilots/authors/`](../authors/README.md#access).
 
 ## What is the same for every model
 
-- The brief, the tools, the dollars, the thinking (medium), 4,000 fights and 300 answers. A cheap model gets more thoughts for its dollars.
-- A model that stops with more than 40% of its money left is sent back to work, until it has said three times running that it is done.
+- The brief, the tools, the dollars, the thinking (medium), 12,000 fights and 300 answers. A cheap model gets more thoughts for its dollars.
+- A model that stops with more than 40% of its money left is sent back to work, until it has said three times running that it is done, or seven times in all, or has no fights left.
 - 24 ships to practise in. Their fights are between any two of them, against the game's computer pilots and the model's own older versions.
-- The last six versions that it saved, with the program as it stood in the end, are compared in new fights in the practice ships, and the best is its pilot.
+- The last twelve versions that it saved, with the program as it stood in the end, are compared in new fights in the practice ships, and the best is its pilot.
 
 ## Grading
 

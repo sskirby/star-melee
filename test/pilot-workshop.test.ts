@@ -100,8 +100,32 @@ test('with ships of its choice a pilot keeps its ship, and changes places only',
 
 test('fights are in new arenas each time, unless old ones are asked for', () => withBench(async (b) => {
   b.state.code = THRUSTS;
-  await use(b, ...[{ first_arena: 0 }, {}, { first_arena: 0 }, {}].map((more): [string, unknown] => ['fly', { against: ['easy'], fights: 2, ...more }]));
+  const fly = (more: object): [string, unknown] => ['fly', { against: ['easy'], fights: 2, ...more }];
+  await use(b, fly({}), fly({}), ['write_program', { code: LOGS }], fly({ first_arena: 0 }), fly({}));
   assert.deepEqual(b.state.fights.map((f) => f.bout.arena), [0, 0, 1, 1, 0, 0, 2, 2]);
+}));
+
+test('a fight that the same programs had before costs nothing, and comes out the same', () => withBench(async (b) => {
+  b.state.code = DIVES;
+  const fly: [string, unknown] = ['fly', { against: ['easy'], fights: 4, first_arena: 0 }], [before, again] = await use(b, fly, fly);
+  assert.equal(again, before);
+  assert.equal(b.fightsLeft, FIGHTS - 4);
+}, { seconds: 15, threads: 2 }));
+
+test('of a comparison only the fights that weren\'t flown before count', () => withBench(async (b) => {
+  b.state.code = FIRES;
+  await use(b, ['save_version', {}], ['fly', { version: 'v1', against: ['easy'], fights: 4 }], ['write_program', { code: THRUSTS }],
+    ['compare', { a: 'v1', b: 'current', against: ['easy'], fights: 4, first_arena: 0 }]);
+  assert.equal(b.fightsLeft, FIGHTS - 8);
+}));
+
+test('with no fights left, those flown before can still be asked for', () => withBench(async (b) => {
+  b.state.code = THRUSTS;
+  const fly: [string, unknown] = ['fly', { against: ['easy'], fights: 2, first_arena: 0 }];
+  await use(b, fly);
+  b.state.fights.push(...Array.from({ length: FIGHTS - 2 }, () => b.state.fights[0]));
+  const [again] = await use(b, fly);
+  assert.ok(again.startsWith('current got'), again);
 }));
 
 test('a pilot can fight its author\'s older versions', () => withBench(async (b) => {
@@ -124,10 +148,10 @@ test('in fights of the same ship both pilots fly it', () => withBench(async (b) 
   assert.deepEqual(b.state.fights.map(({ bout }) => [bout.ship, bout.otherShip]), [['iron_swarm', 'iron_swarm'], ['iron_swarm', 'iron_swarm']]);
 }));
 
-test('no more than 240 fights are flown at once', () => withBench(async (b) => {
+test('no more than 480 fights are flown at once', () => withBench(async (b) => {
   b.state.code = THRUSTS;
-  const [flown] = await use(b, ['fly', { fights: 244 }]);
-  assert.ok(flown.includes('240 are the most at once'), flown);
+  const [flown] = await use(b, ['fly', { fights: 484 }]);
+  assert.ok(flown.includes('480 are the most at once'), flown);
 }));
 
 test('fights with a pilot that hangs don\'t count for anybody, and it is named', () => withBench(async (b) => {
@@ -141,8 +165,9 @@ test('fights with a pilot that hangs don\'t count for anybody, and it is named',
 }, { ...BRIEFLY, patience: 1000 }));
 
 test('nobody can fly more fights than are left', () => withBench(async (b) => {
-  b.state.fights.length = FIGHTS - 1;
   b.state.code = THRUSTS;
+  await use(b, ['fly', { against: ['easy'], fights: 2 }]);
+  b.state.fights.push(...Array.from({ length: FIGHTS - 3 }, () => b.state.fights[0]));
   const [flown] = await use(b, ['fly', { fights: 48 }]);
   assert.ok(flown.includes('you have 1 left'), flown);
 }));
@@ -179,6 +204,8 @@ test('a comparison says which program did better, if it did so in enough arenas'
   assert.match(compared, /The difference is \+\d.* for current\. That is more than luck explains/);
   assert.match(compared, /current did better in \d+ fights .* and worse in no fight/);
 }));
+
+test('a comparison says with which ships a program did better', () => divesOrNot(16, (compared) => assert.match(compared, /gained or lost by your ship: \w+ \+\d/)));
 
 test('a comparison in a few arenas says that it can\'t tell', () => divesOrNot(4, (compared) => assert.ok(compared.includes('too few arenas to tell'), compared)));
 
@@ -251,8 +278,8 @@ test('work that goes on after the choice leads to a new one', () => withBench(as
   assert.equal((await b.choose(1))!.name, 'v2');
 }, { seconds: 15, threads: 2 }));
 
-test('only the last six versions are compared in the end', () => withBench(async (b) => {
-  for (let n = 0; n < 7; n++) {
+test('only the last twelve versions are compared in the end', () => withBench(async (b) => {
+  for (let n = 0; n < 13; n++) {
     b.state.programs[n] = n ? `${DIVES} // ${n}` : THRUSTS;
     b.state.versions.push({ name: `v${n + 1}`, hash: String(n), note: '' });
   }
@@ -311,14 +338,14 @@ interface Turn { role: string; content: { type: string; text?: string; content?:
 const heard = (messages: readonly unknown[]) => (messages.at(-1) as Turn).content.map((c) => c.content ?? c.text).join('\n');
 
 /** A bench that only notes what it is asked to do. */
-function noted(): Remote & { done: string[] } {
+function noted(fights = 7): Remote & { done: string[] } {
   const done: string[] = [];
-  return { done, answer: async (calls) => { done.push(...calls.map((c) => c.tool)); return { texts: calls.map((c) => `did ${c.tool}`), fightsLeft: 7 }; }, choose: async () => null, close: () => {} };
+  return { done, answer: async (calls) => { done.push(...calls.map((c) => c.tool)); return { texts: calls.map((c) => `did ${c.tool}`), fightsLeft: fights }; }, choose: async () => null, close: () => {} };
 }
 
 /** Talks with an author who gives these answers, and then has nothing more to say. */
-async function talkWith(answers: (Answer | Error)[], { c = haiku, budget = 1 } = {}): Promise<{ t: Talk; seen: string[]; done: string[]; most: number[] }> {
-  const seen: string[] = [], most: number[] = [], bench = noted();
+async function talkWith(answers: (Answer | Error)[], { c = haiku, budget = 1, fights = 7 } = {}): Promise<{ t: Talk; seen: string[]; done: string[]; most: number[] }> {
+  const seen: string[] = [], most: number[] = [], bench = noted(fights);
   const ask: Ask = async (_c, messages, manner) => {
     seen.push(heard(messages));
     most.push(manner.most!);
@@ -340,6 +367,17 @@ test('an author that stops with plenty left is sent back to work, until it has s
   const { t, seen } = await talkWith([wants([]), wants([]), wants(['fly']), wants([]), wants([]), wants([])]);
   assert.ok(seen[1].includes('You have used 1% of your money'), seen[1]);
   assert.deepEqual([seen.length, t.ended], [6, 'done']);
+});
+
+test('an author that stops again and again is sent back to work six times in all', async () => {
+  const { t, seen } = await talkWith(Array.from({ length: 20 }, (_, n) => wants(n % 2 ? ['fly'] : [])));
+  assert.equal(seen.filter((s) => s.includes('of your money')).length, 6);
+  assert.equal(t.ended, 'done');
+});
+
+test('an author with no fights left isn\'t sent back to work', async () => {
+  const { t, seen } = await talkWith([wants(['fly']), wants([])], { fights: 0 });
+  assert.deepEqual([seen.length, t.ended], [2, 'done']);
 });
 
 test('an author that stops with little left is done', async () => {

@@ -14,7 +14,7 @@ You work on it by yourself, with tools: write and edit the program, have it figh
 
 **What you have.** $${budget} to pay for all you write and read, ${FIGHTS} fights, up to ${MOST_AT_ONCE} at once, and ${MOST_ANSWERS} answers. After each answer you hear what is left. (The work also ends if all that was said in it comes to some 800,000 tokens, which few get to.) It is there to be used: nothing is gained by leaving some, and a first version that works is where the work begins. Go on finding out why the pilot loses, and mending that, until most of it is gone. Long programs and long thoughts cost the most, so change a program with \`edit_program\` instead of writing it again. Save a version whenever you have a better one. To end the work, answer without using a tool.
 
-**Luck.** In 48 fights the result can be some 14 points in a hundred off by luck alone. To see whether a change helps, use \`compare\`, whose two programs have the same luck in where they start.
+**Luck.** In 96 fights the result can be some 10 points in a hundred off by luck alone. To see whether a change helps, use \`compare\`, whose two programs have the same luck in where they start. A small change needs hundreds of fights to show, and you have them.
 
 Below are the guide for pilots, what the fields of ships and abilities mean, the practice ships, and an example of what a pilot is told.
 
