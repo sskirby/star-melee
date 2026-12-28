@@ -81,6 +81,10 @@ export function drifted(t: Terrain, kind: CampaignTerrain, { width, height }: { 
 /** What the terrain around a battle makes of its arena. */
 export type BattleSetting = Pick<NonNullable<CampaignTerrain['battle']>, 'body' | 'asteroids'> & { /** The rocks fly in from outside, all one way. */ shower?: boolean; /** Power-ups come this many times as often. */ powerUps?: number; /** The rocks come as a shower that gets worse and worse. */ storm?: StormConfig };
 
+/** Hazards picked one by one, without what goes against the battle: a storm has rocks of its own, and it is round the body it needs. */
+export const hazardsWith = (hazards: Hazards, { body, storm }: BattleSetting = {}): Hazards =>
+  (typeof hazards === 'object' ? { ...hazards, ...(body && { centre: body }), ...(storm && { asteroids: 'normal' }) } : hazards);
+
 /** The arena of a battle in terrain: the same as anywhere (rollTheme), but around a star or a black hole, or with more asteroids or power-ups. Undefined if there is nothing special about it. */
 export function battleTheme(game: GameConfig, hazards: Hazards, seed: number, { body, asteroids = 1, shower, powerUps = 1, storm }: BattleSetting = {}): Theme | undefined {
   if (!body && asteroids === 1 && !shower && powerUps === 1 && !storm) return undefined;

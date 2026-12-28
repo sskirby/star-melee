@@ -17,7 +17,7 @@ import type { NetMessage, Received } from '../src/protocol.ts';
 async function teams(options?: Parameters<typeof openGame>[0]) {
   const p = await openGame(options), { game } = p;
   game.setMode('melee');
-  game.setTwoTeams(true);
+  game.setSides('teams');
   return { p, game };
 }
 const sides = (g: { crowd: { side?: number }[] }) => g.crowd.map((p) => p.side);
@@ -36,9 +36,9 @@ function assertInOrder(text: string, ...parts: string[]) {
   }
 }
 
-test('the menu of a melee offers one side each or two teams', async () => {
+test('the menu of a melee offers one side each, two teams or a mission', async () => {
   const { p } = await teams();
-  p.assertSays('menu', 'SidesFree for allTwo teams');
+  p.assertSays('menu', 'SidesFree for allTwo teamsPvE');
 });
 
 test('the menu of two teams has a panel for each, and still shows the open seat', async () => {
@@ -63,15 +63,15 @@ test('going back to free for all gives everyone the team they had on their own',
   const p = await openGame(), { game } = p;
   game.setMode('melee');
   const own = game.crowd.map((c) => c.team);
-  game.setTwoTeams(true);
-  game.setTwoTeams(false);
+  game.setSides('teams');
+  game.setSides('free');
   assert.equal(panels(p).length, 0);
   assert.deepEqual(game.crowd.map((c) => c.team), own);
 });
 
 test('only a melee offers two teams', async () => {
   const { p, game } = await teams();
-  game.setTwoTeams(false);
+  game.setSides('free');
   game.setMode('duel');
   p.assertNeverSays('menu', 'Two teams');
 });
@@ -162,7 +162,7 @@ test('two teams, their sides and a handicap are remembered', async () => {
   game.switchSide(2);
   game.stepSideBudget(0, 1);
   const again = (await openGame({ saved: p.page.localStorage.all() })).game;
-  assert.deepEqual([again.mode, again.twoTeams, sides(again)], ['melee', true, sides(game)]);
+  assert.deepEqual([again.mode, again.sides === 'teams', sides(again)], ['melee', true, sides(game)]);
   assert.deepEqual(again.fleets.map((f) => f.budget), game.fleets.map((f) => f.budget));
 });
 
@@ -340,7 +340,7 @@ test('the orange team\'s ships have diamonds that stay upright, and the others r
   }
   game.setRendering(false);
   game.showMenu();
-  game.setTwoTeams(false);
+  game.setSides('free');
   game.startMatch();
   game.setRendering(true);
   for (const s of game.world!.ships) s.boost = { what: game.config.game.powerUps.kinds[0], t: 5, duration: 5 };
@@ -379,13 +379,13 @@ async function online(people: number): Promise<Room> {
   for (let i = 2; i < people; i++) r.watch(await browser());
   r.settle();
   r.host.setMode('melee');
-  r.host.setTwoTeams(true);
+  r.host.setSides('teams');
   r.settle();
   return r;
 }
 const all = (r: Room) => r.all((g) => g);
 const ready = (r: Room, who = all(r)) => { for (const g of who) g.online!.setReady(); r.settle(); };
-const menu = (g: FakeGame) => [g.mode, g.twoTeams, ...(g.twoTeams ? [sides(g), shipsOf(g), g.fleets.map((f) => f.budget)] : [])];
+const menu = (g: FakeGame) => [g.mode, g.sides, ...(g.inTeams ? [sides(g), shipsOf(g), g.fleets.map((f) => f.budget)] : [])];
 const alike = (r: Room) => { for (const g of all(r)) assert.deepEqual(menu(g), menu(r.host)); };
 
 test('online whoever comes joins the smaller team, and all see the same two', async () => {
@@ -403,13 +403,13 @@ async function thirdPlayer() {
 
 test('any player can turn two teams off, and on again', async () => {
   const { r, third } = await thirdPlayer();
-  third.setTwoTeams(false);
+  third.setSides('free');
   r.settle();
-  assert.equal(r.host.twoTeams, false);
+  assert.equal(r.host.sides, 'free');
   alike(r);
-  third.setTwoTeams(true);
+  third.setSides('teams');
   r.settle();
-  assert.equal(r.host.twoTeams, true);
+  assert.equal(r.host.sides, 'teams');
   alike(r);
 });
 
@@ -491,13 +491,13 @@ test('nor does a ready that crosses a change of the other team, of the hazards, 
   cross(() => r.host.switchSide(2), 'the computer goes over');
   cross(() => r.host.stepSideBudget(0, 1), 'more for the other team');
   cross(() => r.host.setArena({ hazards: 'high' }), 'the hazards');
-  cross(() => r.host.setTwoTeams(false), 'no teams');
-  cross(() => r.host.setTwoTeams(true), 'teams');
+  cross(() => r.host.setSides('free'), 'no teams');
+  cross(() => r.host.setSides('teams'), 'teams');
 });
 
 test('a change of either budget, or of teams or none, takes back who was ready', async () => {
   const r = await online(3);
-  for (const change of [() => r.host.stepSideBudget(0, 1), () => r.host.setTwoTeams(false), () => r.host.setTwoTeams(true)]) {
+  for (const change of [() => r.host.stepSideBudget(0, 1), () => r.host.setSides('free'), () => r.host.setSides('teams')]) {
     ready(r, [r.guest, r.watchers[0]]);
     assert.deepEqual(said(r), [false, true, true]);
     change();
@@ -533,9 +533,9 @@ test('during a match nobody changes the teams, whatever they ask', async () => {
   r.run(10);
   assert.equal(r.host.state, 'playing');
   for (const what of ['draw', 'switch', 'keep'] as const) r.guestLink.send({ type: 'ask-fleet', what, team: r.host.fleets[1].team, at: 0, on: true });
-  r.guestLink.send({ type: 'ask-mode', mode: 'melee', teams: false });
+  r.guestLink.send({ type: 'ask-mode', mode: 'melee', sides: 'free' });
   r.settle();
-  assert.deepEqual([shipsOf(r.host), sides(r.host), r.host.twoTeams, r.host.keptOf(r.host.fleets[1])], [before, [0, 1, 0], true, []]);
+  assert.deepEqual([shipsOf(r.host), sides(r.host), r.host.sides, r.host.keptOf(r.host.fleets[1])], [before, [0, 1, 0], 'teams', []]);
 });
 
 test('a start for two teams that makes no sense is refused', async () => {
@@ -550,19 +550,19 @@ test('a start for two teams that makes no sense is refused', async () => {
 
 test('whoever watches has the teams of the match that starts, though the menu they saw had none', async () => {
   const r = await online(5), late = r.watchers[2];
-  late.twoTeams = false;
+  late.sides = 'free';
   late.fleets = [];
   for (const l of r.links) l.loses = (m) => m.type === 'view';
   ready(r, all(r).slice(0, 4));
   r.run(10);
-  assert.deepEqual([late.state, late.twoTeams, shipsOf(late), late.world!.sides], ['playing', true, shipsOf(r.host), [0, 1, 0, 1]]);
+  assert.deepEqual([late.state, late.sides, shipsOf(late), late.world!.sides], ['playing', 'teams', shipsOf(r.host), [0, 1, 0, 1]]);
 });
 
 test('back from online play the teams of this keyboard are as they were', async () => {
   const { game } = await teams(), before = [sides(game), shipsOf(game)], guest = await browser(), r = await meet<BareGame['game'], FakeGame>(game, guest);
   game.setMode('melee');
   r.settle();
-  game.setTwoTeams(true);
+  game.setSides('teams');
   game.redrawSide(0);
   r.settle();
   game.leaveOnline();
@@ -659,7 +659,7 @@ async function guestOfAna() {
   host.myName = 'Ana';
   host.online!.sayName();
   host.setMode('melee');
-  host.setTwoTeams(true);
+  host.setSides('teams');
   r.settle();
   return { p, host, r };
 }

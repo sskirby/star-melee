@@ -108,7 +108,7 @@ and **Custom**, for which you click a key and press another. It draws the keys o
 keyboard and are named after what is printed on them: Chrome and Edge know that by themselves, and elsewhere you can pick AZERTY or QWERTZ. The arrows that no player uses also move the highlight in the pause menu, among a lone player's upgrades in the gauntlet and on the campaign's map.
 
 In the ship picker each player uses their own keys: thrust (W / I) or left moves up
-the list, down (S / K) or right moves down, and special switches between human and computer (and for player 2 in a duel, a target). In a melee, whose seats have buttons, it switches sides if there are two teams. Holding an up or down key repeats it, at your system's key-repeat delay and rate.
+the list, down (S / K) or right moves down, and special switches between human and computer (and for player 2 in a duel, a target). In a melee, whose seats have buttons, it switches sides between two teams. Holding an up or down key repeats it, at your system's key-repeat delay and rate.
 Enter starts the match.
 Each ship list sorts by score or name, and its filter box finds ships by name, role or ability (Enter picks the first one found).
 The picked ship's stat card stands beside its player's column, in one narrow column of its own in a smaller window. In a window less than 960 px wide, point at a ship for its card. On a touch screen, tap one.
@@ -343,7 +343,7 @@ Every `config/teams.json` setting is in [docs/config-reference.md](docs/config-r
 
 ## Melee
 
-A match in which two to four players all fight at once. Pick **Melee** at the top of the menu.
+A match in which two to four players all fight at once, or one to four against a mission. Pick **Melee** at the top of the menu.
 
 At one keyboard it is you, one other person at most (**Add player 2**) and computer pilots in the other seats (**Add computer**).
 On a phone or tablet it is you against computers.
@@ -361,6 +361,15 @@ Each player starts in one of the first ships, and whoever loses theirs flies the
 Shots go through partners, but a hard bump still hurts. The blue team starts on the left and its ships have round rings, the orange team starts on the right and has diamonds
 (`render.teamColors`, `match.teamStartPositions`). The special key, or ⇄, takes a player over to the other team. Online everyone changes their own side and may draw or keep
 their team's ships, and the host moves the computers.
+
+**PvE** puts everyone on one team, against a mission instead of other players. Pick one, and Easy, Normal or Hard, on the right of the menu (online any player can):
+
+- **The flagship** and **The Kraken** have to be destroyed.
+- **Protect the jump ship** from the rocks that are headed for it, until its drive is ready.
+- **Hold out** while enemies keep coming, or **Ride out the storm**.
+
+There can be one player to four, and computers can fly with you. The more there are, the harder the mission gets. The team shares one list of ships, as above, and has failed once it is out of them.
+The numbers are in `config/campaign.json`, where you can also add missions of your own: `missions`, and for the flagship's parts and the jump ship `flagship` and `wards`.
 
 In a melee of three or four, your camera shows everyone up to a limit (`render.camera.maxViewHeight`). Past that it stays with your own ship, and arrows at the edge
 point to the others. Two people at one screen, and whoever is out of ships, or watches, see everyone.

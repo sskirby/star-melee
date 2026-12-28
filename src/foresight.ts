@@ -68,7 +68,7 @@ export class Foresight {
   /** Seconds of the fight played in the last frame. */
   played = 0;
   /** The keys it was played with, all players' packed, from the truth's next tick on. */
-  private readonly guessed = new Map<number, number>();
+  private readonly guessed = new Map<number, string>();
   /** What it showed that the host has not told us of yet, as long as it still may. */
   private shown: Shown[] = [];
   paused: boolean;
@@ -305,5 +305,5 @@ export class Foresight {
 }
 
 const NO_KEYS: Input[] = [];
-/** As one number. (Seven bits each, so for up to seven players.) */
-const together = (keys: readonly number[]) => keys.reduce((all, k) => all * 128 + k, 0);
+/** As one text, with a letter for each player: a number has no room for more than seven. */
+export const together = (keys: readonly number[]) => String.fromCharCode(...keys);

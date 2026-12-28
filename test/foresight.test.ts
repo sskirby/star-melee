@@ -5,6 +5,7 @@ import { room, type Room } from './room.ts';
 import { fakeSound } from './fakes/synth.ts';
 import { byId, duel } from './arena.ts';
 import { ability } from './helpers.ts';
+import { together } from '../src/foresight.ts';
 import { radians } from '../src/angles.ts';
 import { NOBODY } from '../src/sim/common.ts';
 import { placePlatforms } from '../src/sim/platforms.ts';
@@ -630,4 +631,9 @@ test('of a pause and going on again that both come too late, the guest\'s screen
     assert.equal(turns, flips, `${lost} frames lost, pressed at ${presses}`);
     assert.equal(r.guest.onlinePaused, r.host.onlinePaused);
   }
+});
+
+test('what nine players hold is told apart from the same with other keys for the last', () => {
+  const eight = [1, 0, 0, 0, 0, 0, 0, 0];
+  assert.notEqual(together([...eight, 0]), together([...eight, 1]));
 });
