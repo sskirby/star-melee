@@ -419,7 +419,7 @@ export abstract class MatchFlow {
     if (this.online) return;
     const { crowd, localChoices: { crowd: before, extras: handicaps } } = this;
     const seats = crowd.length ? crowd.map((p) => {
-      const { human, skill, chosen } = p, side = this.inMission ? p.sideBefore : p.side;
+      const { human, skill, chosen } = p, side = this.sides === 'pve' ? p.sideBefore : p.side;
       return { human, skill, ...(chosen !== undefined && { budget: chosen }), ...(side !== undefined && { side }) };
     }) : before;
     // (What a team with a mission has besides is no handicap of the blue one.)
@@ -490,7 +490,7 @@ export abstract class MatchFlow {
       else if (sides === 'pve' && p.side !== undefined) p.sideBefore = p.side;
     }
     if (this.inTeams) this.lastFleets[this.sides] = this.fleets;
-    if (sides !== 'free') this.fleets = this.lastFleets[sides] ?? this.fleets;
+    if (sides !== 'free') this.fleets = this.lastFleets[sides] ?? [];
     this.sides = sides;
     while (!this.online && this.crowd.length < this.leastSeats) this.crowd.push(this.newcomer(false));
     for (const p of this.crowd) p.ready = false;
@@ -720,7 +720,7 @@ export abstract class MatchFlow {
     if (this.sides === 'free' || !this.crowd.length || (this.online && this.online.me !== 0)) return;
     const { crowd, fleets } = this;
     if (this.sides === 'pve') for (const p of crowd) p.side = OURS; else takeSides(crowd, !this.online);
-    const extras = (!this.online && this.localChoices.extras) || [], had = TEAMS.map((_, side) => fleets[side] ?? { extra: extras[side] ?? 0, budget: NaN, team: [] });
+    const extras = (!this.online && this.sides === 'teams' && this.localChoices.extras) || [], had = TEAMS.map((_, side) => fleets[side] ?? { extra: extras[side] ?? 0, budget: NaN, team: [] });
     this.fleets = fitFleets(this.sides === 'pve' ? had.slice(0, 1) : had, crowd, this.config.ships, this.config.teams);
     // (A team that only has computers left lets go of what was kept, as nothing shows it any more.)
     this.fleets.forEach((f, side) => { if (!this.hasPeople(side)) f.keep = undefined; });
@@ -766,7 +766,7 @@ export abstract class MatchFlow {
     const seats: Partial<SeatChoice>[] = (this.localChoices.crowd ?? [{}, {}, {}]).slice(0, MELEE_SEATS);
     while (seats.length < (this.sides === 'pve' ? 1 : LEAST_SEATS)) seats.push({});
     this.crowd = seats.map((seat, i) => this.newcomer(i === 0 || (i === 1 && !!seat.human && !this.touchOnly), seat));
-    if (this.inMission) for (const p of this.crowd) p.sideBefore = p.side;
+    if (this.sides === 'pve') for (const p of this.crowd) p.sideBefore = p.side;
   }
 
   /** Whether a person can still take a seat at this keyboard: only one besides player 1, and by touch alone nobody. */

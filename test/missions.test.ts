@@ -206,10 +206,26 @@ test('what a team with a mission may spend is no handicap for two teams, on the 
   assert.deepEqual(game.localChoices.extras, [0, extra]);
 });
 
-test('who was on which team is remembered by whoever leaves the menu on PvE', async () => {
+test('more to spend in a mission is not for the blue team, though there were no teams before', async () => {
+  const { game } = await pve();
+  game.stepSideBudget(0, 1);
+  game.setSides('teams');
+  assert.deepEqual(game.fleets.map((f) => f.extra), [0, 0]);
+});
+
+test('the handicap of the blue team is not for a team with a mission', async () => {
+  const { game } = await twoTeams();
+  game.stepSideBudget(0, 1);
+  game.setSides('pve');
+  assert.equal(game.fleets[0].extra, 0);
+});
+
+for (const mode of ['melee', 'duel'] as const) test(`who was on which team is remembered by whoever leaves from ${mode} after a look at PvE`, async () => {
   const { p, game } = await twoTeams(), before = sides(game);
   game.setSides('pve');
+  game.setMode(mode);
   const { game: again } = await openGame({ saved: p.page.localStorage.all() });
+  again.setMode('melee');
   assert.deepEqual([again.sides, sides(again)], ['pve', [0, 0, 0, 0]]);
   again.setSides('teams');
   assert.deepEqual(sides(again), before);
