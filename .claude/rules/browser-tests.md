@@ -22,6 +22,11 @@ paths:
 - A page's first drawn frame takes about 2 seconds on software GL. Half of that is the reflections on the hulls: call
   `noReflections(page)` (`e2e/fixtures.ts`) before `openGame` when a test compares pixels but not those. `query: '?quality=low'`
   leaves the bloom out, which halves every frame.
+- **That a screen fits, and that nothing on it is covered, cut off or out of reach,** needs no test of its own: `e2e/layout.spec.ts` checks it (`e2e/layout.ts` says what counts
+  as a fault) on every screen at the sizes we support. For a new screen, or one that can now hold more, add a `look` there with as much on it as there can be: it takes a
+  tenth of a second. A test of places is only for what that can't see: that nothing moves when something is pressed, how much room is
+  left over, a box without words that lets the mouse through, what is see-through. What lies over a fight and others must keep
+  clear of has `data-keep-clear`.
 - Don't step the game inside `expect.poll`: it waits up to a second between tries. Loop until it is so, as
   `runUntil` in `e2e/online.spec.ts` does.
 - Keep a test that draws under about 30 seconds on CI (its log lists each one),

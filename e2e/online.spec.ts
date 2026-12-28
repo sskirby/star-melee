@@ -357,29 +357,15 @@ test('an online pause holds the sound and the picture on both screens; each has 
   await guest.context.close();
 });
 
-test('the online status bar covers nothing in the picker or the match\'s screens', async ({ browser }) => {
+test('the online status bar covers nothing on the match\'s screens', async ({ browser }) => {
   const host = await player(browser);
   const guest = await player(browser, { 'config/game.json': { arena: { width: 3000 } } });
   await connect(host, guest);
   await expect(guest.page.locator('#tweaks-note')).toHaveText(/host's config/, CONFIG_SWITCH); // one more line in the menu
-  for (const [width, height] of [[1280, 720], [1400, 900], [844, 390]]) {
-    await guest.page.setViewportSize({ width, height });
-    for (const mode of ['duel', 'team'] as const) {
-      // The host picks: it says a guest's choice back, and a late answer to an earlier one would undo this one.
-      await host.page.evaluate((m) => window.kirbyMelee.setMode(m), mode);
-      await expect.poll(async () => (await state(guest)).mode).toBe(mode);
-      const { hint, bar, scrolls } = await guest.page.evaluate(() => {
-        const menu = document.querySelector('#menu')!;
-        const scrolls = menu.scrollHeight > menu.clientHeight;
-        menu.scrollTop = menu.scrollHeight;
-        return { scrolls, hint: menu.lastElementChild!.getBoundingClientRect().bottom, bar: document.querySelector('#net-info')!.getBoundingClientRect().top };
-      });
-      expect(hint, `${mode} at ${width}x${height}`).toBeLessThanOrEqual(bar);
-      if (height >= 720) expect(scrolls, `${mode} at ${width}x${height}: all of it shows without scrolling`).toBe(false);
-    }
-  }
-
   // A phone's pause, between-duels and result screens, on the guest's page alone.
+  await guest.page.setViewportSize({ width: 844, height: 390 });
+  await host.page.evaluate(() => window.kirbyMelee.setMode('team'));
+  await expect.poll(async () => (await state(guest)).mode).toBe('team');
   await run(host, guest, 2);
   for (const p of [host, guest]) await p.page.evaluate(() => window.kirbyMelee.online!.setReady());
   await reach('playing', host, guest);

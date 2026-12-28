@@ -55,7 +55,7 @@ test('each picked ship\'s card stands beside its own column, follows the keys, a
 
 test('every ship\'s card fits beside the columns, over nothing else', async ({ page }) => {
   await openGame(page);
-  for (const [width, height] of [[960, 768], [1024, 768], [1100, 768], [1280, 720], [1340, 650], [1358, 768], [1366, 650], [1440, 900], [1920, 1080]]) {
+  for (const [width, height] of [[1024, 768], [1280, 720], [1340, 650], [1366, 650], [1920, 1080]]) {
     await page.setViewportSize({ width, height });
     const wrong = await page.evaluate(() => {
       const k = window.kirbyMelee, wrong: string[] = [];
