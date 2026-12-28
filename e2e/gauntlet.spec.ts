@@ -580,7 +580,7 @@ test.describe('on a small phone', () => {
   }
 });
 
-test('two players pick between fights with the mouse or their keys, all of it in view with the bar of an online game too', async ({ page }) => {
+test('two players pick between fights with the mouse or their keys', async ({ page }) => {
   await noPixels(page);
   await page.setViewportSize({ width: 1280, height: 720 });
   await openGame(page);

@@ -1,4 +1,4 @@
-// The Keys page of the Settings: that its controls are connected, and that it fits. (What they do: test/keys.test.ts.)
+// The Keys page of the Settings: that its controls are connected. (What they do: test/keys.test.ts.)
 import { test, expect, openGame } from './fixtures.ts';
 import type { Page } from '@playwright/test';
 

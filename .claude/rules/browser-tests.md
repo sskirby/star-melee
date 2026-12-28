@@ -24,7 +24,8 @@ paths:
   leaves the bloom out, which halves every frame.
 - **That a screen fits, and that nothing on it is covered, cut off or out of reach,** needs no test of its own: `e2e/layout.spec.ts` checks it (`e2e/layout.ts` says what counts
   as a fault) on every screen at the sizes we support. For a new screen, or one that can now hold more, add a `look` there with as much on it as there can be: it takes a
-  tenth of a second. A test of places is only for what that can't see, such as that nothing moves when something is pressed. What lies over a fight and others must keep
+  tenth of a second. A test of places is only for what that can't see: that nothing moves when something is pressed, how much room is
+  left over, a box without words that lets the mouse through, what is see-through. What lies over a fight and others must keep
   clear of has `data-keep-clear`.
 - Don't step the game inside `expect.poll`: it waits up to a second between tries. Loop until it is so, as
   `runUntil` in `e2e/online.spec.ts` does.

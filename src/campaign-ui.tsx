@@ -397,7 +397,7 @@ function FleetCard({ g, c, f, role, at }: MapProps & { f: FleetShip; role: strin
       </span>
       <div className="min-w-0 flex-1">
         <div className="truncate font-semibold">{f.name && <span className="text-gold" title={`An ace. Kind of ship: ${kind}. Battles won: ${f.wins ?? 0}`}>★ <span className="sr-only">Ace, {kind}: </span></span>}{s.name}</div>
-        <div className="flex items-center gap-1.5 text-xs whitespace-nowrap phone:text-2xs"><span className="block h-1.5 w-14 min-w-4 overflow-hidden rounded-sm bg-track"><span className="block h-full bg-crew" style={{ width: `${(100 * f.crew) / s.crew}%` }} /></span>{f.crew} / {s.crew} <span className={cx('min-w-0 truncate', g.campaign.twoFly && at < 2 ? 'font-semibold' : 'opacity-60')} style={g.campaign.twoFly && at < 2 ? { color: colors[at] } : undefined}>{role}</span></div>
+        <div className="flex flex-wrap items-center gap-x-1.5 text-xs whitespace-nowrap phone:text-2xs" /* (who flies it goes on a line of its own where there is no room) */><span className="block h-1.5 max-w-14 min-w-4 flex-1 overflow-hidden rounded-sm bg-track"><span className="block h-full bg-crew" style={{ width: `${(100 * f.crew) / s.crew}%` }} /></span>{f.crew} / {s.crew} <span className={g.campaign.twoFly && at < 2 ? 'font-semibold' : 'opacity-60'} style={g.campaign.twoFly && at < 2 ? { color: colors[at] } : undefined}>{role}</span></div>
         {(perks.length > 0 || c.improvementsOf(s.id).length > 0) && <div className="mt-0.5 leading-none"><Improvements c={c} id={s.id} own={perks} /></div>}
       </div>
       <span data-no-tip className="flex flex-none gap-1">

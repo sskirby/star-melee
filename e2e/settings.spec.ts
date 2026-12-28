@@ -91,7 +91,8 @@ test('the gear and How to play are in the same corners on the menu and in a paus
 test.describe('on a phone', () => {
   test.use({ viewport: { width: 844, height: 390 }, hasTouch: true, isMobile: true });
 
-  test('the gear stays under the first finger that taps it, and opens and closes the settings', async ({ page }) => {
+  // (One walk, as opening the page is what takes the time.)
+  test('the gear by touch', async ({ page }) => {
     await openGame(page);
     const gear = page.locator('#btn-settings');
     // The first touch turns "Tap for sound" into just the speaker. The gear must not slide out from under the finger.

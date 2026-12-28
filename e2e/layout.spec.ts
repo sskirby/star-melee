@@ -17,6 +17,8 @@ const SIZES = {
   computer: [[1024, 650], [1280, 720], [1366, 650]],
   touch: [[667, 311], [756, 308], [1024, 768]],
 } as const;
+/** The ships' sheets stand beside the buttons of a pause on a tablet as wide as this. */
+const PAUSE_SIZES = { computer: SIZES.computer, touch: [...SIZES.touch, [1280, 800]] } as const;
 /** The menu has a shape of its own on larger ones too. */
 const MENU_SIZES = { computer: [...SIZES.computer, [1920, 1080]], touch: [...SIZES.touch, [932, 430]] } as const;
 const isPhone = (height: number) => height <= 500;
@@ -28,11 +30,12 @@ for (const device of ['computer', 'touch'] as const) test.describe(device === 't
   const found = new Map<string, string[]>();
   test.beforeEach(() => found.clear());
   test.afterEach(() => { expect([...found].map(([fault, at]) => `${fault} (${at.join(', ')})`)).toEqual([]); });
-  /** Look at what is on the screen now, at each size. `fits`: on which of them nothing may have to be scrolled. */
-  const look = (page: Page, screen: string, { fits = 'nowhere', sizes = SIZES[device] }: { fits?: 'everywhere' | 'but on phones' | 'nowhere'; sizes?: readonly (readonly [number, number])[] } = {}) => test.step(screen, async () => {
+  /** Look at what is on the screen now, at each size. `fits`: on which of them nothing may have to be scrolled ('with some room': not on phones, nor in the lowest window of a computer). */
+  const look = (page: Page, screen: string, { fits = 'nowhere', sizes = SIZES[device] }: { fits?: 'everywhere' | 'but on phones' | 'with some room' | 'nowhere'; sizes?: readonly (readonly [number, number])[] } = {}) => test.step(screen, async () => {
     for (const [width, height] of sizes) {
       await page.setViewportSize({ width, height });
-      const faults = await layoutFaults(page, { fits: fits === 'everywhere' || (fits === 'but on phones' && !(device === 'touch' && isPhone(height))) });
+      const phone = device === 'touch' && isPhone(height), lowest = phone || (width === 1024 && height === 650);
+      const faults = await layoutFaults(page, { fits: { everywhere: true, 'but on phones': !phone, 'with some room': !lowest, nowhere: false }[fits] });
       for (const fault of faults) found.set(`${screen}: ${fault}`, [...found.get(`${screen}: ${fault}`) ?? [], `${width}x${height}`]);
     }
   });
@@ -50,6 +53,27 @@ for (const device of ['computer', 'touch'] as const) test.describe(device === 't
   /** Play online with someone who never says a word: enough to see this side's screens. */
   const goOnline = (page: Page) => page.evaluate(() => window.kirbyMelee.connectOnline({ send() {}, close() {}, onMessage() {}, onClose() {} } as unknown as NetLink, 0, 'ABCDE'));
 
+  /** The keys with the longest names, for both players. (Those with media keys take a tweak.) */
+  const LONG_KEYS = { players: [
+    { thrust: 'BracketLeft', down: 'BracketRight', left: 'NumpadDecimal', right: 'NumpadDivide', primary: 'NumpadMultiply', secondary: 'NumpadSubtract' },
+    { thrust: 'ArrowUp', down: 'MediaTrackNext', left: 'MediaTrackPrevious', right: 'PageDown', primary: 'NumpadAdd', secondary: 'NumpadEnter' }] };
+
+  /** Look at the screen with a message over it, on phones: on a larger screen it may lie over other things for as long as it is there. */
+  const message = async (page: Page, where: string) => {
+    if (device === 'computer') return;
+    await page.evaluate(() => window.kirbyMelee.toast('The other player left. The host is waiting for someone else to join.'));
+    await look(page, `a message ${where}`, { sizes: SIZES.touch.filter(([, height]) => isPhone(height)) });
+    await page.evaluate(() => { const g = window.kirbyMelee; g.toastText = null; g.render(); });
+  };
+
+  /** On the lowest phones, player 2's list of ships (whose column holds the most else) shows more than a line of them. */
+  const expectShips = async (page: Page, list: string, least: number) => {
+    for (const [width, height] of SIZES.touch.slice(0, 2)) {
+      await page.setViewportSize({ width, height });
+      expect((await page.locator(`#players ${list}`).nth(1).boundingBox())!.height, `${list} at ${width}x${height}`).toBeGreaterThan(least);
+    }
+  };
+
   test('the menu', async ({ page }) => {
     await open(page, { tweaks: { 'config/game.json': { arena: { width: 4700 } } } }); // (the note about tweaks takes a line too)
     for (const online of [false, true]) {
@@ -57,13 +81,28 @@ for (const device of ['computer', 'touch'] as const) test.describe(device === 't
       const where = online ? ', online' : '';
       for (const mode of ['duel', 'team', 'melee', 'gauntlet'] as const) {
         await page.evaluate((mode) => window.kirbyMelee.setMode(mode), mode);
+        if (device === 'touch' && !online && (mode === 'duel' || mode === 'team')) await expectShips(page, mode === 'duel' ? '.ships' : '.team-list', mode === 'duel' ? 90 : 55);
         await look(page, `${mode}${where}`, { sizes: MENU_SIZES[device], fits: online && mode === 'melee' ? 'but on phones' : 'everywhere' });
+      }
+      if (online) await message(page, 'in the menu online');
+      else {
+        await page.evaluate(() => { const g = window.kirbyMelee; g.setMode('duel'); g.setTarget(); });
+        await look(page, 'the practice range', { sizes: MENU_SIZES[device], fits: 'everywhere' });
+        if (device === 'touch') await expectShips(page, '.ships', 90);
       }
       await page.evaluate(() => { const g = window.kirbyMelee; g.setMode('melee'); g.addSeat('player 2'); for (let i = 0; i < 3; i++) g.addSeat('computer'); });
       for (const sides of ['teams', 'pve', 'free'] as const) {
         await page.evaluate((sides) => window.kirbyMelee.setSides(sides), sides);
         await look(page, `a full melee (${sides})${where}`, { sizes: MENU_SIZES[device], fits: online || sides === 'pve' ? 'but on phones' : 'everywhere' });
       }
+    }
+  });
+
+  if (device === 'computer') test('the menu, with keys that have long names', async ({ page }) => {
+    await open(page, { tweaks: { 'config/controls.json': LONG_KEYS } });
+    for (const mode of ['duel', 'team', 'melee', 'gauntlet'] as const) {
+      await page.evaluate((mode) => { const g = window.kirbyMelee; g.setMode(mode); if (mode === 'melee') g.addSeat('player 2'); }, mode);
+      await look(page, mode, { sizes: MENU_SIZES.computer });
     }
   });
 
@@ -102,9 +141,9 @@ for (const device of ['computer', 'touch'] as const) test.describe(device === 't
     for (const online of [false, true]) {
       if (online) await goOnline(page);
       const where = online ? ', online' : '';
-      for (const [side, fits] of [['howToPlay', 'nowhere'], ['settings', 'but on phones'], ['keys', 'but on phones'], ['arena', 'everywhere'], ['customHazards', 'everywhere']] as const) {
+      for (const [side, fits] of [['howToPlay', 'with some room'], ['settings', 'but on phones'], ['keys', 'but on phones'], ['arena', 'everywhere'], ['customHazards', 'everywhere']] as const) {
         await page.evaluate((side) => window.kirbyMelee.openSidePage(side), side);
-        await look(page, `${side}${where}`, { fits });
+        await look(page, `${side}${where}`, { fits: online && side === 'howToPlay' ? 'nowhere' : fits });
       }
     }
     await page.reload();
@@ -117,6 +156,7 @@ for (const device of ['computer', 'touch'] as const) test.describe(device === 't
   });
 
   test('a fight, paused and over', async ({ page }) => {
+    await page.addInitScript(() => localStorage.setItem('kirbyMelee.settings', JSON.stringify({ frameRate: true })));
     await open(page);
     await soundOn(page);
     for (const mode of ['duel', 'team', 'melee', 'pve', 'practice'] as const) {
@@ -138,8 +178,12 @@ for (const device of ['computer', 'touch'] as const) test.describe(device === 't
       // (The line that a power-up adds to a ship's box.)
       await page.evaluate(() => { const g = window.kirbyMelee; for (const line of [...document.querySelectorAll<HTMLElement>('#hud .boost')].slice(0, 2)) { line.hidden = false; line.textContent = 'Overdrive 5'; } if (g.state !== 'playing') throw new Error('it is over'); });
       await look(page, mode);
+      if (mode === 'duel' || mode === 'practice') await message(page, `in a ${mode} with a special rule`);
       await page.evaluate(() => window.kirbyMelee.togglePause());
-      await look(page, `${mode}, paused`);
+      await look(page, `${mode}, paused`, { sizes: PAUSE_SIZES[device] });
+      // (Without the line about the rule the buttons are the widest thing between the ships' sheets.)
+      await page.evaluate(() => { const g = window.kirbyMelee; g.fightRule = null; g.render(); });
+      if (mode === 'duel') await look(page, 'duel without a rule, paused', { sizes: PAUSE_SIZES[device] });
       if (mode === 'practice') continue;
       await page.evaluate(() => {
         const g = window.kirbyMelee;
@@ -227,7 +271,7 @@ for (const device of ['computer', 'touch'] as const) test.describe(device === 't
   test('the campaign', async ({ page }) => {
     await page.addInitScript(() => localStorage.setItem('kirbyMelee.campaignStarts', JSON.stringify({ unlocked: ['wing-leaders', 'one-small-ship', 'with-unlikely', 'with-alliance'] })));
     await open(page);
-    await page.keyboard.press('Shift'); // (by touch too: a keyboard adds a line about its keys)
+    await soundOn(page);
     await page.evaluate(() => window.kirbyMelee.setMode('campaign'));
     await look(page, 'how to set off', { fits: 'but on phones' });
     await page.evaluate(() => {
@@ -235,10 +279,11 @@ for (const device of ['computer', 'touch'] as const) test.describe(device === 't
       g.campaign.startNew(7);
       const { state } = g.campaign.run!;
       Object.assign(state, { metal: 500, crew: 500, blueprints: g.config.ships.map((s) => s.id), offers: [['engine', 'gyros', 'mass']], improved: Object.fromEntries(state.fleet.map((s) => [s.id, ['engine', 'gyros', 'focus']])) });
-      while (state.fleet.length < 7) state.fleet.push({ ...state.fleet[0], crew: 1 });
+      while (state.fleet.length < 7) state.fleet.push({ ...state.fleet[0], id: 'dominion_wedge', crew: 32 });
       Object.assign(state.fleet[0], { name: 'Old Grudge', perk: 'reactor' });
       g.render();
     });
+    if (device === 'computer') await page.evaluate(() => { /* (two fly, which says more of each ship) */ const g = window.kirbyMelee; g.campaign.wingman = true; g.render(); });
     await look(page, 'the map');
     for (const list of ['ships', 'ark'] as const) {
       await page.evaluate((list) => window.kirbyMelee.campaign.showList(list), list);
@@ -337,8 +382,14 @@ for (const device of ['computer', 'touch'] as const) test.describe(device === 't
           await page.evaluate(() => { const g = window.kirbyMelee; g.config.net.connectTimeoutSeconds = 20; g.online!.pace.stalled = g.online!.pace.waitShown = 5; g.online!.heard = performance.now() - 5000; g.render(); });
           await expect(page.locator('#net-wait')).toBeVisible();
           await look(page, `${who}${mode}, waiting for the other`);
+          await page.evaluate(() => { const g = window.kirbyMelee; g.fightRule = g.config.game.arenaRules.find((r) => r.id === 'slippery')!; g.render(); });
+          await look(page, `${who}${mode} with a special rule, waiting`);
+          await page.evaluate(() => { const g = window.kirbyMelee; g.fightRule = null; g.render(); });
           await page.evaluate(() => { const g = window.kirbyMelee; Object.assign(g.online!.lock!, { paused: true, pausedBy: 1 }); g.setOverlay('pause'); });
-          await look(page, `${who}${mode}, waiting in a pause`);
+          for (const away of [true, false]) {
+            await page.evaluate((away) => window.kirbyMelee.online!.receive({ type: 'away', who: 1, away } as Received), away);
+            await look(page, `${who}${mode}, waiting in a pause${away ? ', switched away' : ''}`, { sizes: PAUSE_SIZES[device] });
+          }
           await page.evaluate(() => { const g = window.kirbyMelee; g.online!.pace.stalled = g.online!.pace.waitShown = 0; g.render(); });
           await look(page, `${who}${mode}, paused`);
           await page.evaluate(() => { const g = window.kirbyMelee; g.online!.lock!.paused = false; g.setOverlay(null); });
@@ -388,16 +439,8 @@ for (const device of ['computer', 'touch'] as const) test.describe(device === 't
   test('a replay, a message over each screen, and the config editor', async ({ page }) => {
     await open(page, { tweaks: { 'config/game.json': { arena: { width: 4700 } } } });
     await soundOn(page);
-    // (On a larger screen a message may lie over other things for as long as it is there.)
-    const says = async (where: string) => {
-      if (device === 'computer') return;
-      await page.evaluate(() => window.kirbyMelee.toast('The other player left. The host is waiting for someone to join, and you are still watching.'));
-      await look(page, `a message ${where}`, { sizes: SIZES.touch.filter(([, height]) => isPhone(height)) });
-      await page.evaluate(() => { window.kirbyMelee.toastText = null; });
-    };
-    await says('in the menu');
+    await message(page, 'in the menu');
     await page.evaluate(() => { const g = window.kirbyMelee; g.startMatch({ seed: 1 }); for (let i = 0; i < 60; i++) g.tick(1 / 60); });
-    await says('in a fight');
     await page.evaluate(() => {
       const g = window.kirbyMelee, w = g.world!;
       w.damageShip(w.ships[1], 999);

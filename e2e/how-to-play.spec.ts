@@ -174,7 +174,8 @@ test('the icons of the power-ups are those they have in a fight', async ({ page 
   expect(wrong).toEqual([]);
 });
 
-test('its boxes leave no hole, the arrow keys scroll it, and it opens at its top', async ({ page }) => {
+// (One walk, as opening the page is what takes the time.)
+test('how its page is filled and scrolled', async ({ page }) => {
   await openGame(page);
   await page.locator('#btn-how').click();
   // The boxes fill the grid, whatever its number of columns: none leaves an empty cell.

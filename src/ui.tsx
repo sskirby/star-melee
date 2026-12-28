@@ -19,7 +19,7 @@ import { createPortal, flushSync } from 'react-dom';
 import { LEADER, MODELS } from './arena-results.ts';
 import { isFunctionKey, isTextBox } from './input.ts';
 import { keyLabel } from './key-letters.ts';
-import { CarryOn, isLong, leaveHintNote, offlineOnline, othersName, PartedButtons, partedNote, roastLines, Roasts, Shortcut, stopWaiting, waitingForThem, waitReason, whoIsLost } from './between-ui.tsx';
+import { CarryOn, isLong, leaveHintNote, offlineOnline, othersName, PartedButtons, partedNote, roastLines, Roasts, Shortcut, stopWaiting, waitingForThem, waitReason, whoIsAway, whoIsLost } from './between-ui.tsx';
 import { PracticeBar } from './duel-ui.tsx';
 import { matchScreens, menuScreens } from './mode-screens.ts';
 import { headline } from './mode-ui.ts';
@@ -137,7 +137,7 @@ export function App({ g }: GameProps) {
         {((ov === null && !g.onlinePaused) || (ov === 'replay' && !g.sidePage)) && <EdgePointers g={g} />}
         {ov === null && g.campaign.takeOvers.length > 0 && <TakingOver g={g} />}
         {ov === null && g.countdown && <StartCountdown g={g} />}
-        {ov === null && !g.onlinePaused && g.newRule && <Float id="fight-rule" at="bottom" className={cx('pointer-events-none bottom-14 w-max max-w-[60vw] border-gold bg-space/80 px-3.5 py-1.5 text-center text-sm phone:bottom-auto phone:max-w-[calc(100vw-22.5rem)] phone:py-1 phone:text-xs', g.practice.on ? 'phone:top-27' : 'phone:top-14') /* (on a phone under the pause button, and the buttons for another ship, clear of the thumbs; between the ships' boxes) */}><b className="text-gold">{g.newRule.name}</b> {g.newRule.text}</Float>}
+        {ov === null && !g.onlinePaused && g.newRule && <Float id="fight-rule" at="bottom" className={cx('pointer-events-none bottom-14 w-max max-w-[60vw] border-gold bg-space/80 px-3.5 py-1.5 text-center text-sm phone:bottom-auto phone:max-w-[calc(100vw-22.5rem)] phone:py-1 phone:text-xs', g.practice.on ? 'phone:top-27' : 'phone:top-14', (g.toastText || g.netWaiting()) && 'phone:[display:none]' /* (those have its place) */) /* (on a phone under the pause button, and the buttons for another ship, clear of the thumbs; between the ships' boxes) */}><b className="text-gold">{g.newRule.name}</b> {g.newRule.text}</Float>}
         {/* (The menu stays as it is under the Arena panels, its lists where they were scrolled to.) */}
         {(!g.sidePage || g.pickingArena) && <div className="contents" inert={g.pickingArena}><Screen g={g} paused={paused} /></div>}
         {g.sidePage && <SidePages g={g} wait={paused && g.netWaiting() && <NetWait g={g} row className="bottom-0" />} />}
@@ -146,7 +146,8 @@ export function App({ g }: GameProps) {
         {g.netWaiting() && !g.onlinePaused && <NetWait g={g} leave={flying} className="pointer-events-none top-[40%] z-20 phone:top-18" />}
         {g.toastText && (
           <Float id="toast" at="top" className={cx('flex max-w-[560px] items-center gap-3 border-danger bg-toast px-3.5 py-2', ov === 'menu' && (g.online ? 'phone:top-auto phone:bottom-26' : 'phone:top-auto phone:bottom-14') /* clear of the switches */,
-                                                               ov === null && g.touchUi && (g.campaign.mayAskArk || g.campaign.mayRetreat ? 'phone:top-22' /* under the ark's buttons */ : 'phone:top-14' /* under the pause button */),
+                                                               ov === null && g.touchUi && 'phone:max-w-[calc(100vw-22.5rem)]' /* between the ships' boxes */,
+                                                               ov === null && g.touchUi && (g.campaign.mayAskArk || g.campaign.mayRetreat ? 'phone:top-22' /* under the ark's buttons */ : g.practice.on ? 'phone:top-27' /* under the buttons for another ship */ : 'phone:top-14' /* under the pause button */),
                                                                // While a room code is typed its box is at the top: the toast keeps out of the way, as long as the box is up.
                                                                '[body:has(#join-code[data-typing])_&]:top-auto [body:has(#join-code[data-typing])_&]:bottom-3')}>
             <span className="whitespace-pre-line select-text">{g.toastText}</span>
@@ -161,7 +162,7 @@ export function App({ g }: GameProps) {
         {flying && <TouchControls key={touchP} g={g} p={touchP} />}
         {/* (Computers alone in a fight here: whoever watches has no other way out by touch.) */}
         {g.touchUi && g.state === 'playing' && !g.online && !flying && <PauseButton g={g} />}
-        {(ov ? ov === 'replay' : !g.onlinePaused) && <FrameRate className="fixed top-16 left-1/2 z-30 -translate-x-1/2" />}
+        {(ov ? ov === 'replay' : !g.onlinePaused) && <FrameRate className="fixed top-16 left-1/2 z-30 -translate-x-1/2 phone:top-4 phone:ml-20" /* (there beside the pause button) */ />}
       </div>
       {g.editor?.resetPlace && createPortal(<HoldButton g={g} action="resetTweaks" className="btn-reset">Reset all tweaks</HoldButton>, g.editor.resetPlace)}
       {/* (It lies over the editor too, and has to stop a finger there.) */}
@@ -314,7 +315,7 @@ function noteNews(g: Game): string {
  * way to do so now. `row`: the last two side by side, in fewer words. `leave`: with a button to leave. Esc makes it a box with a way to leave (Game.waitMenu).
  */
 const NetWait = ({ g, className, row, leave }: GameProps & { className: string; row?: boolean; leave?: boolean }) => (
-  <div id="net-wait" className={cx('absolute left-1/2 flex w-max max-w-[96vw] -translate-x-1/2 flex-col items-center gap-2 text-center text-2xl font-bold text-gold [text-shadow:0_0_10px_var(--color-black)]',
+  <div id="net-wait" data-keep-clear className={cx('absolute left-1/2 flex w-max max-w-[96vw] -translate-x-1/2 flex-col items-center gap-2 text-center text-2xl font-bold text-gold [text-shadow:0_0_10px_var(--color-black)]',
                                    g.waitMenu && 'rounded-md border border-edge bg-space/90 px-6 py-4', className)}>
     {/* (Paused, this stands where the pause's own note was, so it also says why Resume is off.) */}
     {waitReason(g, row)}
@@ -503,7 +504,7 @@ function Pause({ g }: GameProps) {
     return () => window.removeEventListener('resize', onResize);
   }, []);
   return (
-    <Overlay id="pause" bar={!!g.online} clear={g.shown ? g.renderer.shipSpots(g.shown) : []}>
+    <Overlay id="pause" bar={!!g.online || ships.length > 2 /* (the last sheets reach the corner of the gear) */} clear={g.shown ? g.renderer.shipSpots(g.shown) : []}>
       {/* The menu in the middle, each fighting ship's full sheet beside it on its player's side; on a narrower screen (with room for a scrollbar) the sheets go side by side below it. */}
       <div className="flex max-w-full flex-wrap items-start justify-center gap-x-6 gap-y-3.5 px-3">
         <div className={cx('flex basis-full flex-col items-center gap-3.5 phone:gap-1.5', ships.length < 3 && 'xl:basis-auto')}>
@@ -546,7 +547,7 @@ function PauseMenu({ g }: GameProps) {
           {pauseNote(g) && <Sub>{pauseNote(g)}</Sub>}
           {g.fightRule && <Sub>{g.fightRule.name}: {g.fightRule.text}</Sub>}
         </div>
-        {g.netWaiting() && <NetWait g={g} row className={cx('bottom-0', g.spectating && 'xl:max-w-58' /* (there the ships' sheets are closer, with no Resume between them) */)} />}
+        {g.netWaiting() && <NetWait g={g} row className={cx('bottom-0', g.spectating && !!whoIsAway(g) && 'xl:max-w-58' /* (a name may be long, and the ships' sheets are close there) */)} />}
       </div>
       {!g.spectating && <Button id="btn-resume" big className="disabled:opacity-50" disabled={g.online?.theirAway || !!g.online?.awaited /* not until they are back */} selected={g.pauseChoice === 0} onFocus={() => choose(0)} onClick={() => g.togglePause()}>Resume <Shortcut g={g}>Esc</Shortcut></Button>}
       {/* (The full-screen button goes once pressed, and must not bring Quit under the finger.) */}
