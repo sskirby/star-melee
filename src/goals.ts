@@ -29,10 +29,13 @@ export function checkGoal(sent: unknown): GoalChoice | null {
   return known && (attackers === 0 || attackers === 1) ? { kind: known, attackers } : null;
 }
 
+/** How many transports the attackers have to stop: never more than there are. */
+const toStop = ({ stop, transports }: GoalRules['goals']['convoy']): number => Math.min(stop, transports);
+
 /** What the fight has in it for this goal, with each player on one of these sides. (The more attackers, the more a transport takes, or it would be gone at once.) */
 export function goalFight({ goals, tugs, convoys }: GoalRules, { kind, attackers }: GoalChoice, sides: readonly number[]): Pick<WorldOptions, 'tug' | 'convoy'> {
   if (kind === 'tug') return { tug: { side: 0, spec: tugs, wins: goals.tug.wrecks } };
-  if (kind === 'convoy') return { convoy: { side: 1 - attackers, count: goals.convoy.transports, spec: { ...convoys, hp: forPlayers(goals.convoy.hp, sides.filter((s) => s === attackers).length) }, wins: goals.convoy.stop } };
+  if (kind === 'convoy') return { convoy: { side: 1 - attackers, count: goals.convoy.transports, spec: { ...convoys, hp: forPlayers(goals.convoy.hp, sides.filter((s) => s === attackers).length) }, wins: toStop(goals.convoy) } };
   return {};
 }
 
@@ -40,9 +43,9 @@ const some = (n: number, what: string): string => `${n} ${what}${n === 1 ? '' : 
 
 /** What to do, for the menu. */
 export function goalIntro({ goals: { tug, convoy } }: Pick<GoalRules, 'goals'>, { kind, attackers }: GoalChoice): string {
-  if (kind === 'tug') return `Tow the wreck through your own gate. The first team to bring in ${some(tug.wrecks, 'wreck')} wins, or the last one with ships left.`;
-  if (kind === 'convoy') return `${TEAM_NAMES[1 - attackers]} brings ${some(convoy.transports, 'transport')} through. ${TEAM_NAMES[attackers]} wins by stopping ${convoy.stop} of them. A team without ships has lost.`;
-  return 'One fleet of random ships for each team. Whoever loses a ship flies the next one in the list. The last team with ships left wins.';
+  if (kind === 'tug') return `The first team to tow ${some(tug.wrecks, 'wreck')} through its own gate wins.`;
+  if (kind === 'convoy') return `${TEAM_NAMES[1 - attackers]} brings ${some(convoy.transports, 'transport')} through. ${TEAM_NAMES[attackers]} wins by stopping ${toStop(convoy)}.`;
+  return 'Whoever loses a ship flies the next one in the list. The last team with ships left wins.';
 }
 
 /** How the goal stands, over the fight, on two lines: for whoever is on side `own` (null: on both, or on neither), with these ships (players) flown from this screen. '' once it is decided. (Short, for the room between a phone's buttons.) */

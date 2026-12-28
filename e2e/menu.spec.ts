@@ -2,6 +2,7 @@
 import { test, expect, noPixels, openGame, waitForGame } from './fixtures.ts';
 import type { Page } from '@playwright/test';
 import type { NetLink } from '../src/net.ts';
+import type { StartInfo } from '../src/protocol.ts';
 
 /** Play online with someone who never says a word: enough to see this side's screens. */
 const goOnline = (page: Page) => page.evaluate(() => window.kirbyMelee.connectOnline({ send() {}, close() {} } as unknown as NetLink, 0, 'TEST'));
@@ -100,12 +101,15 @@ test('the Sides switch of a melee stays under the mouse that presses it, in a wi
     await page.locator('#menu').evaluate((el, spacing) => { el.style.letterSpacing = spacing; }, spacing);
     for (const [width, height] of [[1920, 1080], [1280, 900], [1280, 720], [800, 600], [640, 720], [400, 800]]) {
       await page.setViewportSize({ width, height });
-      const tops: number[] = [];
-      for (const sides of ['free', 'teams', 'pve'] as const) {
-        await page.evaluate((sides) => window.kirbyMelee.setSides(sides), sides);
-        tops.push((await page.locator('#sides').boundingBox())!.y);
+      const places: { x: number; y: number }[] = [];
+      for (const [sides, kind] of [['free'], ['teams', 'last'], ['teams', 'tug'], ['teams', 'convoy'], ['pve']] as const) {
+        await page.evaluate(([sides, kind]) => { const g = window.kirbyMelee; g.setSides(sides); if (kind) g.setGoal({ kind }); }, [sides, kind] as const);
+        places.push((await page.locator('#sides').boundingBox())!);
       }
-      for (const top of tops) expect(top, `${width}x${height}, letters ${spacing} apart`).toBeCloseTo(tops[0], 0);
+      for (const { x, y } of places) {
+        expect(x, `${width}x${height}, letters ${spacing} apart`).toBeCloseTo(places[0].x, 0);
+        expect(y, `${width}x${height}, letters ${spacing} apart`).toBeCloseTo(places[0].y, 0);
+      }
     }
   }
 });
@@ -550,6 +554,57 @@ test('PvE, a mission, how hard it is and Fight! start that mission', async ({ pa
   await page.locator('#btn-fight').click();
   expect(await page.evaluate(() => { const g = window.kirbyMelee; return [g.state, g.melee.mission]; })).toEqual(['playing', { id: 'kraken', level: 'hard' }]);
 });
+
+test('two teams pick the convoy, swap who attacks and fight over it', async ({ page }) => {
+  await noPixels(page);
+  await page.setViewportSize({ width: 1280, height: 720 });
+  await openGame(page);
+  await page.getByRole('button', { name: 'Melee' }).click();
+  await page.getByRole('button', { name: 'Two teams' }).click();
+  await page.getByRole('button', { name: 'Tug of war' }).click();
+  await page.getByRole('button', { name: 'Convoy' }).click();
+  await page.getByRole('button', { name: 'Let the orange team attack the convoy' }).click();
+  await expect(page.locator('#menu .intro')).toContainText('Orange team wins by stopping 3');
+  await page.locator('#btn-fight').click();
+  await expect(page.locator('#hold-clock')).toContainText('Get 3 transports away');
+});
+
+for (const [width, height] of [[667, 311], [756, 308], [1024, 704]] as const) {
+  test.describe(`by touch at ${width}x${height}`, () => {
+    test.use({ viewport: { width, height }, hasTouch: true, isMobile: true });
+    test(`the clock of a goal is clear of the ping, the rule and the buttons at ${width}x${height}`, async ({ page }) => {
+      await noPixels(page);
+      await openGame(page);
+      await page.evaluate(() => {
+        const g = window.kirbyMelee;
+        g.touchUi = true;
+        g.setMode('melee');
+        g.setSides('teams');
+        g.setGoal({ kind: 'convoy' });
+        g.setArena({ rule: 'slippery' });
+        g.startMatch();
+        g.tick(1 / 60);
+      });
+      await expect(page.locator('#fight-rule')).toBeVisible();
+      const over = () => page.evaluate(() => {
+        const box = (el: Element) => el.getBoundingClientRect(), c = box(document.querySelector('#hold-clock')!);
+        return [...document.querySelectorAll('#fight-rule, #net-info, #hud [data-keep-clear], #sound-toggle, #touch button')]
+          .filter((el) => { const b = box(el); return b.width > 0 && b.left < c.right && b.right > c.left && b.top < c.bottom && b.bottom > c.top; }).map((el) => el.id || el.className);
+      });
+      expect(await over(), 'offline').toEqual([]);
+      await page.evaluate(() => {
+        window.kirbyMelee.connectOnline({ send() {}, close() {} } as unknown as NetLink, 1, 'TEST');
+        const g = window.kirbyMelee, ships = g.config.ships.slice(0, 2).map((s) => s.id);
+        g.online!.beginMatch({ seed: 1, mode: 'melee', ships, teams: [ships, ships], sides: [0, 1], goal: { kind: 'convoy', attackers: 0 }, pilots: [{ human: true }, { human: true }], arena: { hazards: 'normal', rule: 'slippery' }, delayTicks: 3, tune: g.config.net, hashEvery: 60, countdown: 0 } as unknown as StartInfo);
+        g.online!.rtt = 238;
+        g.render();
+      });
+      await expect(page.locator('#net-info')).toBeVisible();
+      await expect(page.locator('#hold-clock')).toBeVisible();
+      expect(await over(), 'online').toEqual([]);
+    });
+  });
+}
 
 for (const [width, height, phone] of [[667, 311, true], [756, 308, true], [1024, 650, false]] as const) {
   test.describe(`at ${width}x${height}`, () => {

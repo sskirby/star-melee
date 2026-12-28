@@ -1496,7 +1496,7 @@ export class OnlineSession {
     const g = this.game;
     if (this.melee) {
       const picks = g.crowd.map(({ ship, ready, budget, team, human, skill, name = '', away = false, side }) => ({ ship, ready: !!ready, budget, team, human, skill, name, away, ...(g.inTeams && { side }) }));
-      const fleets = g.inTeams ? { fleets: g.fleets.map((f) => ({ budget: f.budget, team: f.team, kept: g.keptOf(f) })), ...(g.inMission && { mission: g.mission }), ...(g.hasGoal && { goal: g.goal }) } : {};
+      const fleets = g.inTeams ? { fleets: g.fleets.map((f) => ({ budget: f.budget, team: f.team, kept: g.keptOf(f) })), ...(g.inMission && { mission: g.mission }), ...(!g.inMission && { goal: g.goal }) } : {};
       return { type: 'view', mode: 'melee', arena: g.arena, menu: g.state === 'menu', waiting: false, picks, you: to ? this.melee.seatOf(to) : SPECTATOR, round: this.matches, heard: to ? this.melee.heardOf(to) : 0, ...fleets };
     }
     return { type: 'view', mode: matchMode(g), arena: g.arena, menu: g.state === 'menu' || (this.waiting && g.state !== 'over'), waiting: this.waiting, picks: g.picks.map((p) => ({ ship: p.ship, ready: !!p.ready, budget: p.budget, team: p.team })) };
@@ -2220,7 +2220,7 @@ export class OnlineSession {
       hashEvery: Math.max(1, Math.min(Number.MAX_SAFE_INTEGER, Math.round(g.config.net.hashCheckSeconds / g.config.game.physics.timestep))),
       countdown: Math.min(Number.MAX_SAFE_INTEGER, Math.floor(g.config.campaign.countdown / g.config.game.physics.timestep)),
       ...(this.melee && { pilots: this.melee.pilotInfo }),
-      ...(sides && (g.inMission ? { mission: g.mission } : { sides, ...(g.hasGoal && { goal: g.goal }) })),
+      ...(sides && (g.inMission ? { mission: g.mission } : { sides, goal: g.goal })),
       ...(g.mode === 'gauntlet' && { at: Date.now() }),
     };
     if (this.melee) { this.playable(() => this.beginMatch(start)); return; }
@@ -2504,7 +2504,7 @@ export class OnlineSession {
       if (!this.melee) this.link.send(over);
       this.flushFeed(); // spectators play every tick up to the end first
       if (this.melee) this.melee.send(over); else this.broadcast(over);
-      g.showResult();
+      g.current!.fightOver(TeamMatch.resultOf(world)); // (which also counts how a goal or a mission ended)
       this.melee?.ended();
       return;
     }

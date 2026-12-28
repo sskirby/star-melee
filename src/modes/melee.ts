@@ -38,7 +38,7 @@ export class MeleeMode extends GameMode {
   newFight(teams: string[][], pilots: Pick<Seat, 'human' | 'skill' | 'name'>[], { sides, goal, mission, seed = Math.floor(Math.random() * 2 ** 32) }: MeleeFight = {}): void {
     const { game } = this, fleets = teams.map((t) => t.map((id) => game.ship(id)));
     this.mission = mission ?? null;
-    this.goal = goal ?? null;
+    this.goal = goal && goal.kind !== 'last' ? goal : null;
     this.enemies = [];
     if (mission) {
       const { seats, ...fight } = missionFight(game.config.campaign, game.config.ships, mission, fleets[OURS], pilots.length, seed), online = !!game.online;

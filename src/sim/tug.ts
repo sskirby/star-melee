@@ -112,6 +112,7 @@ function bringIn(world: World, h: Hulk, gate: Gate): void {
   const side = world.sides[gate.player], plan = world.tug!;
   world.towed.push(side);
   world.emit({ type: 'gate', player: gate.player, x: h.x, y: h.y });
+  if (!world.sidesLeft().includes(side)) return; // (its last ship was lost just now, and with that the fight)
   if (towedIn(world, side) < (plan.wins ?? 1)) { placeWreck(world, plan); return; }
   world.towedBy = side;
   flyOff(world, side);

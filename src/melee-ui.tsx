@@ -60,12 +60,16 @@ const GOAL_NAMES: Record<GoalKind, string> = { last: 'Last team flying', tug: 'T
 
 /** What two teams fight about. */
 const GoalSwitch = ({ g }: GameProps) => (
-  <SwitchRow id="goal" label="Goal" className="[&_button]:px-3 [&_button]:py-0.5 [&_button]:text-sm phone:[&_button]:px-2 phone:[&_button]:text-xs">
+  <SwitchRow id="goal" label="Goal" className="min-[1000px]:not-short:absolute min-[1000px]:not-short:left-full min-[1000px]:not-short:ml-5 [&_button]:px-3 [&_button]:py-0.5 [&_button]:text-sm phone:[&_button]:px-2 phone:[&_button]:text-xs">
     {GOAL_KINDS.map((kind) => <SwitchButton key={kind} data-goal={kind} pressed={g.goal.kind === kind} disabled={!g.mayPickMode} onClick={() => g.setGoal({ kind })}>{GOAL_NAMES[kind]}</SwitchButton>)}
   </SwitchRow>);
 
-const Switches = ({ g }: GameProps) => (g.sides !== 'teams' ? <SidesSwitch g={g} />
-  : <div className="flex flex-wrap items-center justify-center gap-x-8 gap-y-1 phone:flex-nowrap phone:gap-x-3"><SidesSwitch g={g} /><GoalSwitch g={g} /></div>);
+/** (The goal is beside the sides, or under them, so that these stay where they are: under the mouse that has just pressed one.) */
+const Switches = ({ g }: GameProps) => (
+  <div className="relative flex shrink-0 items-center gap-x-5 gap-y-1 narrow:flex-col phone:gap-x-3">
+    <SidesSwitch g={g} />
+    {g.sides === 'teams' && <GoalSwitch g={g} />}
+  </div>);
 
 /** What a team does about the convoy, and, once for both, to have it the other way round. */
 const ConvoyRole = ({ g, side }: GameProps & { side: number }) => (
@@ -308,7 +312,7 @@ const columns = (g: Game) => [...(g.inTeams ? g.fleets.map((_, side) => <SideCol
 const menuNews = (g: Game): Record<string, string> => (!g.inTeams ? playersNews(g) : Object.fromEntries([
   ...g.picks.flatMap((_, i) => [[`player ${i}`, pilotNews(g, i)], [`row ${i}`, rowNews(g, i)]]),
   ...g.fleets.map((_, side) => [`team ${side}`, teamNews(g, side)]),
-  ...(g.hasGoal ? [['goal', `Goal: ${GOAL_NAMES[g.goal.kind]}.${g.goal.kind === 'convoy' ? ` The ${TEAM_NAMES[g.goal.attackers].toLowerCase()} attacks.` : ''}`]] : []),
+  ...(g.sides === 'teams' ? [['goal', `Goal: ${GOAL_NAMES[g.goal.kind]}.${g.goal.kind === 'convoy' ? ` The ${TEAM_NAMES[g.goal.attackers].toLowerCase()} attacks.` : ''}`]] : []),
   ...(g.inMission ? [['mission', `Mission: ${missionOf(g.config.campaign, g.mission).name}, ${SKILL_NAMES[g.mission.level].toLowerCase()}.`]] : []),
 ]));
 

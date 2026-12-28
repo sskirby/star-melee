@@ -126,7 +126,7 @@ export type SessionMessage =
   | { type: 'watch' }
   /**
    * Host to spectators: the picker as it stands, whether the host is in it (not on the result screen), and whether the other player left and the host waits for someone to take their seat.
-   * In a melee every player gets it too: `you` is the seat of whoever it is sent to (-1: none, they watch), and `round` how many matches had begun, for their picks. `heard` is the `n` of the last pick that had come from them. `fleets`: it is between two teams, with these ships, or with a `mission` for one team, and its ships. `goal`: what the two fight about, if not to be the last one flying.
+   * In a melee every player gets it too: `you` is the seat of whoever it is sent to (-1: none, they watch), and `round` how many matches had begun, for their picks. `heard` is the `n` of the last pick that had come from them. `fleets`: it is between two teams, with these ships, or with a `mission` for one team, and its ships. `goal`: what the two fight about.
    */
   | { type: 'view'; mode: MatchMode; arena: ArenaChoice; menu: boolean; waiting: boolean; picks: PickView[]; you?: number; round?: number; heard?: number; fleets?: FleetView[]; mission?: MissionChoice; goal?: GoalChoice }
   /**
@@ -162,7 +162,7 @@ export interface StartInfo {
   sides?: number[];
   /** Melees with a mission: which one. Everyone is on one team then, and `teams` are its ships alone. Every screen draws the same enemies from the seed. */
   mission?: MissionChoice;
-  /** Melees between two teams: what they fight about, if not to be the last one flying. */
+  /** Melees between two teams: what they fight about (to be the last one flying, if left out). */
   goal?: GoalChoice;
   /** Gauntlets: when the run began, by the host's clock (Date.now()): which one it is in either player's list of best runs. */
   at?: number;
