@@ -3,7 +3,8 @@
 // in src/campaign.ts, what the map says in src/campaign-words.ts, and its screens are in src/campaign-ui.tsx.
 
 import { canHelp, crewCallsFor, hasHelp, HELP_KINDS, nextInReserve, type HelpKind } from '../ark-help.ts';
-import { Campaign, campaignRules, howItWent, type DominionNews, type FleetShip, type Outcome } from '../campaign.ts';
+import { Campaign, campaignRules, howItWent, type FleetShip, type Outcome } from '../campaign.ts';
+import type { DominionNews } from '../dominion.ts';
 import { actionsAt, END_TURN, hasWorkLeft, mayEndTurn, type MapAction } from '../campaign-words.ts';
 import { FIRST_START, isOpen, NO_RECORD, startsOf, StartsStore, withCampaign, type StartsRecord } from '../campaign-starts.ts';
 import { pickShip, shipPick } from '../factions.ts';

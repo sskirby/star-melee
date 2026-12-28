@@ -15,7 +15,8 @@ import { factionCard, type FactionState, hasReached, holdsHome, nextStep, ownerO
 import { leftAt, nothingLeft } from './last-ark.ts';
 import { trialOf } from './vault.ts';
 import { listed } from './util.ts';
-import { guardsOwner, MOST_LAUNCHES, surelyGuarded, type Campaign, type DominionNews, type FleetShip, type Mover, type Outcome, type Place, type Scanned } from './campaign.ts';
+import { guardsOwner, MOST_LAUNCHES, surelyGuarded, type Campaign, type FleetShip, type Outcome, type Place, type Scanned } from './campaign.ts';
+import { type DominionNews, type Mover, raidersOf, turnsOf } from './dominion.ts';
 import { doneOf, type StartsRecord } from './campaign-starts.ts';
 import type { Mode } from './modes.ts';
 import type { CampaignConfig, CampaignGift, CampaignOption, CampaignQuest, CampaignRefit, CampaignStart, ConvoyGift, ShipConfig } from './types.ts';
@@ -133,7 +134,7 @@ export const HEADED = 'Headed for';
 
 /** Where ships that go about are headed, in words: "Iron Shoal, 2 turns away". '' if they stay where they are. A place is named once it is seen. */
 export function headingText(c: Campaign, patrol: Mover): string {
-  const { goal } = patrol, turns = c.turnsOf(patrol), own = 'kind' in patrol ? patrol : null; // (null: the flagship)
+  const { goal } = patrol, turns = turnsOf(c, patrol), own = 'kind' in patrol ? patrol : null; // (null: the flagship)
   if (!goal || (own && !c.patrols.includes(own))) return '';
   const { ark, trail } = c.state, there = c.placeAt(goal), stays = there && !c.kindOf(there).moves, hunts = !own || !c.kindOf(own).peaceful;
   const to = own?.raid ? there!.name : sameHex(goal, ark) ? (hunts ? 'the ark' : 'where the ark is') : hunts && trail && sameHex(goal, trail) ? 'where it last saw the ark' : c.isSeen(goal) ? stays ? there.name : 'empty space' : 'unexplored space';
@@ -146,8 +147,8 @@ const firstOf = (goods: string): string => goods.split(/,| and /)[0];
 /** The fact written over a place on the map. */
 export function factOf(c: Campaign, place: Place): { text: string; tone: 'ours' | 'danger' | 'goods' } | null {
   const { options, eachTurn } = c.kindOf(place);
-  const [raider] = c.raidersOf(place);
-  if (raider) return { text: `Raid in ${c.turnsOf(raider)}`, tone: 'danger' };
+  const [raider] = raidersOf(c, place);
+  if (raider) return { text: `Raid in ${turnsOf(c, raider)}`, tone: 'danger' };
   if (place.held) return eachTurn ? { text: `+${firstOf(goodsText(eachTurn))}`, tone: 'ours' } : null;
   const n = guardsOf(c, place).length - (captainOf(c, place) ? 1 : 0) - options.filter((_, i) => c.isTrial(place, i)).length; // (who are no danger)
   if (n) return { text: shipsText(n), tone: 'danger' };
@@ -316,10 +317,10 @@ function knownOf(c: Campaign, at: Hex, shipById: (id: string) => ShipConfig | un
   }
   if (place && seen) {
     const kind = c.kindOf(place), each = goodsText(kind.eachTurn ?? {});
-    const [raider] = c.raidersOf(place), goes = headedFacts(c, place);
+    const [raider] = raidersOf(c, place), goes = headedFacts(c, place);
     if (place.held) {
       return {
-        title: place.name, text: raider ? `Yours, but raiders get here in ${turnsText(c.turnsOf(raider))}. Meet them, or be here with your fleet.` : 'Yours.',
+        title: place.name, text: raider ? `Yours, but raiders get here in ${turnsText(turnsOf(c, raider))}. Meet them, or be here with your fleet.` : 'Yours.',
         facts: [...(each ? [['Every turn', each] as [string, string]] : []), ...hearsFacts(c, place), ...lies], ships: raider ? named(guardsOf(c, raider)) : [], ...(raider ? guardsAtOnce(c, raider, place) : {}),
       };
     }

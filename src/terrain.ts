@@ -1,7 +1,7 @@
 // What lies between the places of the campaign's map: stars, black holes, nebulas and the like (config/campaign.json,
-// `terrain`). Here is where it lies, how it drifts, and the arena of a battle in it. What it does to the ark and to the
-// Dominion's ships is in the rules of a turn (src/campaign.ts), by the fields of `CampaignTerrain` (src/types.ts): to add
-// a kind that does what others do already, the config is enough.
+// `terrain`). Here is where it lies, how it drifts, and the arena of a battle in it. What it does to the ark is
+// in the rules of a turn (src/campaign.ts), and what to the Dominion's ships where they go (src/dominion.ts), by the fields
+// of `CampaignTerrain` (src/types.ts): to add a kind that does what others do already, the config is enough.
 
 import { hazardMultiplier, MOST_ASTEROIDS, withHazardLevel, type Hazards } from './hazard-level.ts';
 import { hexDistance, hexesOf, hexToward, sameHex, WAY_COUNT, type Hex } from './hex.ts';
