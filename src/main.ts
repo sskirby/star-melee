@@ -1277,11 +1277,12 @@ export class Game extends MatchFlow {
   /**
    * The tab is closing or going to another page: say goodbye now, as the other side can't tell that from a
    * bad connection. A page the browser keeps (`kept`), to show again on Back, leaves the online game properly.
-   * A guest in the middle of a match may only be reloading: the host is told so, and the invite leads back to it.
+   * A guest in the middle of a match may only be reloading: the host is told so, and the invite leads back to it. So may a
+   * host: the others are told so too, and the room, with the match in it, is kept for the page that comes back.
    */
   pageClosing(kept: boolean): void {
-    const room = this.parted?.reopen ?? this.lobby.roomToReopen ?? this.lobby.again;
-    if (room) saveRoomToReopen(room);
+    const room = this.parted?.reopen ?? this.lobby.roomToReopen ?? this.lobby.again ?? (kept ? null : this.online ? this.online.roomToReopen : this.lobby.openRoom);
+    const back = !!room && saveRoomToReopen(room);
     if (!this.online || this.online.alone) return; // (one who flies on alone has nobody to tell, and keeps the run)
     if (this.online.me >= 1 && this.online.inMatch) {
       this.online.close(true);
@@ -1289,7 +1290,7 @@ export class Game extends MatchFlow {
       return;
     }
     if (kept) this.leaveParted(); // (with the invite, if it still leads to a room we lost touch with)
-    else this.online.close();
+    else this.online.close(back);
   }
 
   dropInvite(): void { forgetInvite(); }

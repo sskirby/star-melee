@@ -31,7 +31,8 @@ Three browsers (host, guest, one spectator), covering:
   host's world over,
 - a spectator joining mid-match,
 - a guest whose page or connection is lost at any moment, and who comes back: the host
-  pauses and starts its lockstep afresh from there, and the guest's starts from the world it is sent,
+  pauses and starts its lockstep afresh from there, and the guest's starts from the world it is sent
+  (a host whose page reloads does the same, with the world that it kept),
 - a guest among others (up to four can play): the host never waits for it, leaves it behind where it would otherwise
   have to, and takes it back in without a pause. The others aren't modelled, as the host deals with each guest apart.
 
@@ -56,7 +57,7 @@ the result screen, and the host changing its config tweaks in the editor between
 (they take time to load, for the host, who may close the editor meanwhile, and
 then for the guest), and either player changing the hazard level in the
 picker, and a guest who is lost in the middle of a match and comes back to it with
-none of what it knew. The same goes for the fights of a gauntlet for two, between which each player settles on something, or
+none of what it knew, or a host whose page reloads there, and comes back with the match but nothing it knew of the guest. The same goes for the fights of a gauntlet for two, between which each player settles on something, or
 takes it back, and the host says when both have, once for each thing there is to pick (upgrades, and the way on); the host may have the computer fly on for a guest who is gone. The lockstep is abstracted to "a copy can only play on while the other
 side does". Switching between a duel and a gauntlet works just as
 the hazard level does, so the level stands for both, and for all else that is picked in the Arena panel, which goes in one message with it. It leaves out spectators,
@@ -89,8 +90,8 @@ module, `node tools/tla.ts Match.Duel` just one.
 - `Lockstep.Company.cfg`: a guest among others, whom the host plays on with: it falls behind, is left behind or lost, and comes back.
 - `Match.Duel.cfg`: duel matches and rematches, with the host changing its tweaks once.
 - `Match.Levels.cfg`: duel matches and a rematch, with both players changing the hazard level twice in all.
-- `Match.Rejoin.cfg`: duel matches and a rematch, with a guest that is lost twice and comes back, and a change of the hazard level.
-- `Match.Gauntlet.cfg`: a gauntlet of two fights with two picks between them, with a guest that is lost and comes back, and the computer flying for it.
+- `Match.Rejoin.cfg`: duel matches and a rematch, with a guest that is lost and comes back, or a host whose page reloads, twice in all, and a change of the hazard level.
+- `Match.Gauntlet.cfg`: a gauntlet of two fights with two picks between them, with a guest that is lost and comes back, or a host whose page reloads, and the computer flying for the guest.
 - `Match.Tweaks.cfg`: one duel, with the host changing its tweaks three times, back and forth between two configs.
 
 The sizes are small (a few ticks, two matches) so CI checks them all in a minute or two; the

@@ -502,15 +502,54 @@ test('the host hears at once that the guest has closed the tab', async () => {
   assert.ok(reason.includes('Your opponent left the game.'), reason);
 });
 
-test('the guest and the spectators hear at once that the host has closed the tab', async () => {
+test('the guest and the spectators hear at once that the host has closed the tab, and wait for it in case that was a reload', async () => {
   const { p, r } = await dueling(hosting), watcher = await browser();
   r.watch(watcher);
   r.settle();
   p.leave();
   r.settle();
-  const { reason } = r.guest.parted!;
-  assert.ok(reason.includes('Your opponent left the game.'), reason);
-  assert.ok(watcher.parted!.reason.includes('The host left'), watcher.parted!.reason);
+  assert.deepEqual([r.guest, watcher].map((g) => [g.online, g.joining]), [[null, 'TEST'], [null, 'TEST']]);
+});
+
+test('a spectator is told that it is the host\'s page that closed', async () => {
+  const p = await openGame(), r: Room<FakeGame, FakeGame, Game> = await meet(await browser(), await browser());
+  r.watch(p.game);
+  r.settle();
+  r.host.online!.close(true);
+  r.settle();
+  p.assertSays('online-status', 'The host\'s page closed. If that was a reload, you will rejoin automatically.');
+});
+
+/** A guest who still reads a result, while the host's page reloaded and the guest joined again by themselves. */
+async function backWhileReading(mode: 'duel' | 'melee') {
+  const m = await joined(), { p, r } = m;
+  r.host.myName = 'Ann';
+  r.hostLink.token = r.guestLink.token = 'secret';
+  r.host.setMode(mode);
+  r.settle();
+  r.ready();
+  r.run(10);
+  destroy(r.host, 1);
+  r.runUntil(() => p.game.state === 'over', 'the result is up');
+  const host = await browser();
+  host.myName = 'Ann';
+  r.reload(host);
+  assert.equal(p.game.lobby.back?.closed, true);
+  p.game.lobby.cancel(false);
+  r.join(p.game);
+  r.settle();
+  return m;
+}
+
+test('a guest who is back while they read a result is told that it is the same host', async () => {
+  const { p } = await backWhileReading('duel');
+  p.assertSays('over', 'Ann is back, and is in the picker.');
+});
+
+test('a guest who reads the result of a melee goes on doing so when the host is back', async () => {
+  const { p } = await backWhileReading('melee');
+  assert.equal(p.game.mode, 'melee');
+  p.assertSays('over', 'Ann wins!');
 });
 
 test('a page kept for Back during an offline match goes on with it', async () => {
