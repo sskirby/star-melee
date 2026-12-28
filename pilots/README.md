@@ -60,4 +60,4 @@ notices that the fights are by a pilot's older code.
 - With `--rated` the seed is drawn by lot, so no pilot can have been written for its arenas. It is printed, for whoever wants to repeat the run.
 - Each rating comes with the range it is in with a chance of 95%, as far as the luck of the fights goes. It says nothing about whether the
   same author would write as good a pilot again.
-- The same pilots and seed always give the same fights, on any machine. Only disqualification goes by the clock.
+- The same pilots and seed always give the same fights, on any machine. Only disqualification goes by how long a pilot's code kept the processor busy, which waiting for a busy machine doesn't add to.

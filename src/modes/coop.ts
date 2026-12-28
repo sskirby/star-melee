@@ -81,7 +81,7 @@ export class CoopMode extends RunMode {
     const { online } = this.game, run = this.run!, { mission } = run.stop;
     run.record(crew, !failed);
     this.save(run);
-    const counts = !online || online.me === 0 || online.alone; // (each run and mission counts once)
+    const counts = !online || ((online.me === 0 || online.alone) && !online.restoring); // (each run and mission counts once)
     if (counts) this.countMission(mission, run, 'coop-');
     if (run.over) {
       if (counts) countEvent(`gauntlet/coop-won-${run.won}`);

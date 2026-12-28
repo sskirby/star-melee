@@ -1598,7 +1598,7 @@ test('the other player gone silent mid-match ends the game once it has lasted pa
   assert.equal(waiting.watcherCount, 1, 'but the spectator who has is dropped');
 });
 
-test('a spectator whose host is gone is told, whether the connection closed or went silent, and the match goes on without them', async () => {
+test('a spectator who loses the host, whether the connection closed or went silent, joins again by themself, and the match goes on without them', async () => {
   for (const silent of [false, true]) {
     const r = await room();
     const theirs = r.watch(await browser());
@@ -1612,7 +1612,7 @@ test('a spectator whose host is gone is told, whether the connection closed or w
       r.pass(r.host.config.net.connectTimeoutSeconds / 2 + 1);
     } else theirs.drop();
     r.settle();
-    standsStill(watcher, 'Lost the connection to the host.', { keepInvite: true });
+    assert.deepEqual([watcher.joining, watcher.left], ['TEST', { keepInvite: true }]);
     assert.deepEqual([r.host, r.guest].map((g) => [g.state, g.online!.watcherCount]), [['playing', 0], ['playing', 0]]);
   }
 });

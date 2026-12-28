@@ -1111,6 +1111,42 @@ test('a guest who comes back after a failed mission has the run as it stands', a
   assert.ok(r.guest.coop.run!.failed);
 });
 
+/** The host's page reloads, and the guest and a spectator come back to it. */
+async function hostReloaded(r: Room): Promise<void> {
+  assert.equal(r.reload(await browser()), true, 'the host has the run');
+  await backAgain(r);
+  r.watch(await browser());
+  r.settle();
+}
+
+test('a host whose page reloads between two picks still has the first, and so has everyone', async () => {
+  const r = await aceBeaten();
+  chooseBoth(r);
+  const before = runs(r)[0];
+  await hostReloaded(r);
+  assert.deepEqual(runs(r), r.all(() => before));
+  assert.deepEqual(r.all((g) => [g.state, g.coop.run!.picksLeft]), r.all(() => ['between', 1]));
+  chooseBoth(r);
+  assert.deepEqual(r.all((g) => g.state), r.all(() => 'playing'));
+  r.run(30);
+  inStep(r);
+});
+
+test('a mission is counted once, also if the host reloads after it', async () => {
+  clearReports();
+  const r = await missionFailed(), missions = () => counted.filter((c) => /^gauntlet\/coop-.*-failed$/.test(c)).length;
+  assert.equal(missions(), 1);
+  await hostReloaded(r);
+  assert.equal(missions(), 1);
+});
+
+test('a host whose page reloads after a failed mission has it failed still, as has everyone', async () => {
+  const r = await missionFailed(), before = runs(r)[0];
+  await hostReloaded(r);
+  assert.deepEqual(runs(r), r.all(() => before));
+  assert.deepEqual(r.all((g) => g.coop.run!.failed), r.all(() => true));
+});
+
 test('someone who comes to watch after a failed mission sees the run as it stands, also in the next fight', async () => {
   const r = await missionFailed();
   pickWays(r, 0, 0);
