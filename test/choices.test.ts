@@ -4,7 +4,7 @@ import assert from 'node:assert/strict';
 import { loadBestRuns, parseLocalChoices, rememberSeat, saveBestRun, saveRoomToReopen, seatToken, takeRoomToReopen } from '../src/choices.ts';
 
 test('local choices read back as they were saved', () => {
-  const saved = { mode: 'team' as const, players: [{ ship: 'a', human: true, skill: 'normal' as const, budget: 60, sort: 'name' as const }, { ship: 'random', human: false, skill: 'easy' as const, budget: 100 }] };
+  const saved = { mode: 'melee' as const, players: [{ ship: 'a', human: true, skill: 'normal' as const, sort: 'name' as const }, { ship: 'random', human: false, skill: 'easy' as const }], crowd: [{ human: true, skill: 'normal' as const, budget: 60, side: 1 }] };
   assert.deepEqual(parseLocalChoices(JSON.stringify(saved)), saved);
 });
 
@@ -15,8 +15,25 @@ test('saved choices that make no sense are left out, and the rest kept', () => {
 });
 
 test('budgets saved with a fraction, before they had to be whole numbers, are rounded', () => {
-  assert.deepEqual(parseLocalChoices('{"extras":[10.4,-0.6],"players":[{"budget":99.5}],"crowd":[{"budget":60.4}]}'),
-    { extras: [10, -1], players: [{ budget: 100 }], crowd: [{ budget: 60 }] });
+  assert.deepEqual(parseLocalChoices('{"extras":[10.4,-0.6],"crowd":[{"budget":60.4}]}'), { extras: [10, -1], players: [], crowd: [{ budget: 60 }] });
+});
+
+// A team battle was a mode of its own, until a melee between two teams took its place.
+const TEAM_BATTLE = { mode: 'team', players: [{ ship: 'a', human: true, skill: 'normal', budget: 100 }, { ship: 'b', human: false, skill: 'hard', budget: 150 }] };
+const PLAYERS = [{ ship: 'a', human: true, skill: 'normal' }, { ship: 'b', human: false, skill: 'hard' }];
+
+test('a menu saved on a team battle is one of two teams in a melee, with the same two players', () => {
+  assert.deepEqual(parseLocalChoices(JSON.stringify(TEAM_BATTLE)),
+    { mode: 'melee', twoTeams: true, players: PLAYERS, crowd: [{ human: true, skill: 'normal', side: 0 }, { human: false, skill: 'hard', side: 1 }] });
+});
+
+test('a menu saved on a team battle keeps the seats that its melee had', () => {
+  const crowd = [{ human: true }, { human: false }, { human: false, budget: 80 }];
+  assert.deepEqual(parseLocalChoices(JSON.stringify({ ...TEAM_BATTLE, crowd, pve: true })), { mode: 'melee', twoTeams: true, players: PLAYERS, crowd });
+});
+
+test('a budget saved for a team battle is not kept for a duel', () => {
+  assert.deepEqual(parseLocalChoices(JSON.stringify({ ...TEAM_BATTLE, mode: 'duel' })), { mode: 'duel', players: PLAYERS });
 });
 
 test('a tab asks for its own seat again, whichever room another tab plays in, and a new tab for the browser\'s last', () => {

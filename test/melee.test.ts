@@ -168,32 +168,32 @@ test('a third player of a melee may pick the mode but not the hazards, and whoev
   assert.deepEqual([fifth.mayPickMode, third.mayPickMode, third.maySetArena], [false, true, false]);
 });
 
-/** The same once the third player has picked a team battle instead. */
-async function thirdPickedTeam() {
+/** The same once the third player has picked the gauntlet instead. */
+async function thirdPickedGauntlet() {
   const m = await guestPickedMelee();
-  m.third.setMode('team');
+  m.third.setMode('gauntlet');
   m.r.settle();
   return m;
 }
 
 test('any player of a melee can pick another mode, which leaves the third and fourth watching', async () => {
-  const { r } = await thirdPickedTeam();
-  assert.deepEqual([modes(r), seats(r)], [Array(5).fill('team'), [0, 1, SPECTATOR, SPECTATOR, SPECTATOR]]);
+  const { r } = await thirdPickedGauntlet();
+  assert.deepEqual([modes(r), seats(r)], [Array(5).fill('gauntlet'), [0, 1, SPECTATOR, SPECTATOR, SPECTATOR]]);
 });
 
 test('who has come to watch after a melee can no longer pick the mode', async () => {
-  const { r, third } = await thirdPickedTeam();
+  const { r, third } = await thirdPickedGauntlet();
   third.setMode('melee');
   r.settle();
-  assert.deepEqual(modes(r), Array(5).fill('team'));
+  assert.deepEqual(modes(r), Array(5).fill('gauntlet'));
 });
 
 test('a mode asked for as the host changes it, or as a melee starts, changes nothing more', async () => {
   const r = await melee(3), third = r.watchers[0];
   third.setMode('duel');
-  r.host.setMode('team');
+  r.host.setMode('gauntlet');
   r.settle();
-  assert.deepEqual(r.all((g) => g.mode), ['team', 'team', 'team']);
+  assert.deepEqual(r.all((g) => g.mode), ['gauntlet', 'gauntlet', 'gauntlet']);
   r.guest.setMode('melee');
   r.host.setMode('melee');
   r.settle();
@@ -257,15 +257,15 @@ test('who reads the result of a melee as another player goes back to duels is to
 test('a duel setting that crosses the host\'s switch to a melee gives way to it', async () => {
   const r = await room();
   r.host.setMode('melee');
-  r.guest.setMode('team');
+  r.guest.setMode('gauntlet');
   r.settle();
   assert.deepEqual(r.all((g) => g.mode), ['melee', 'melee']);
   assert.deepEqual(seats(r), [0, 1]);
   r.host.setMode('duel');
   r.settle();
-  r.guest.setMode('team'); // theirs to change again
+  r.guest.setMode('gauntlet'); // theirs to change again
   r.settle();
-  assert.deepEqual(r.all((g) => g.mode), ['team', 'team']);
+  assert.deepEqual(r.all((g) => g.mode), ['gauntlet', 'gauntlet']);
 });
 
 test('a melee starts once everyone is ready, and all four fly in the same fight', async () => {
@@ -891,15 +891,15 @@ test('a word on the mode by a player who never had a say does not count as one o
   assert.deepEqual(r.host.online!.guestChanges, before);
   r.host.setMode('duel');
   r.settle();
-  r.guest.setMode('team');
+  r.guest.setMode('gauntlet');
   r.settle();
-  assert.deepEqual(r.all((g) => g.mode), ['team', 'team', 'team']);
+  assert.deepEqual(r.all((g) => g.mode), ['gauntlet', 'gauntlet', 'gauntlet']);
 });
 
 test('the mode key goes round all the modes for a guest as for the host', async () => {
-  const r = await room(), pressed = (g: FakeGame) => { const seen = []; for (let i = 0; i < 4; i++) { g.setMode(g.nextMode); r.settle(); seen.push(g.mode); } return seen; };
-  assert.deepEqual(pressed(r.guest), ['team', 'melee', 'gauntlet', 'duel']);
-  assert.deepEqual(pressed(r.host), ['team', 'melee', 'gauntlet', 'duel']);
+  const r = await room(), pressed = (g: FakeGame) => { const seen = []; for (let i = 0; i < 3; i++) { g.setMode(g.nextMode); r.settle(); seen.push(g.mode); } return seen; };
+  assert.deepEqual(pressed(r.guest), ['melee', 'gauntlet', 'duel']);
+  assert.deepEqual(pressed(r.host), ['melee', 'gauntlet', 'duel']);
 });
 
 test('a computer\'s ships can\'t be kept: there would be nothing to show for it', async () => {
@@ -919,13 +919,8 @@ test('whoever joined first floods the host with messages: only they are out', as
   assert.equal(r.watchers[0].online!.me, 1);
 });
 
-test('a melee has no running score, and leaving one leads back to the menu of duels', async () => {
+test('leaving a melee leads back to the menu of duels', async () => {
   const r = await melee(2);
-  ready(r);
-  r.run(30);
-  finish(r);
-  assert.deepEqual(r.host.tally, r.guest.tally);
-  assert.equal(JSON.stringify(r.host.tally).match(/[1-9]/), null);
   r.guest.leaveOnline();
   assert.deepEqual([r.guest.mode, r.guest.crowd.length], ['duel', 0]);
 });

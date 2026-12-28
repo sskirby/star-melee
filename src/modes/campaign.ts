@@ -72,7 +72,6 @@ export class CampaignMode extends GameMode {
   foes = '';
   /** The ark's help in the battle that is on: it can be called, the player is choosing what for, or it has been. Null if it isn't there. */
   help: 'ready' | 'asked' | 'used' | null = null;
-  override readonly playersChoose = true;
   override readonly keysFirst = true;
 
   /** (Nothing to pick.) */

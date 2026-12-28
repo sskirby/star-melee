@@ -116,7 +116,7 @@ for (const [file, field, ...words] of [
   ['config/sound.json', 'events', 'lightWall'],
   ['config/sound.json', 'events', 'beam event'],
   ['config/net.json', 'roomCodeAlphabet', 'capital letters and digits'],
-  ['config/controls.json', 'pause', 'Between duels'],
+  ['config/controls.json', 'pause', 'Between two fights'],
 ] as const) {
   test(`the description of ${field} in ${file} says "${words.join('", then "')}"`, () => {
     const doc = FILE_DOCS[file].fields[field];

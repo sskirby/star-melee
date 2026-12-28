@@ -10,17 +10,17 @@ const clickPilot = (p: BareGame, i: number, name: 'Human' | 'Computer') => { p.g
 const clickShip = (p: BareGame, i: number, id: string) => p.game.choose(i, id);
 
 test('the fire keys do nothing in the picker, in any mode, but for keeping a ship (test/menu.test.ts): Enter starts the match', async () => {
-  for (const mode of ['duel', 'team', 'gauntlet'] as const) {
+  for (const mode of ['duel', 'melee', 'gauntlet'] as const) {
     const p = await openGame(), { game } = p;
     game.setMode(mode);
-    clickPilot(p, 1, 'Human');
-    if (mode === 'team') for (const key of ['KeyW', 'KeyI']) p.press(key); // to the budget: there is no ship to keep
+    if (mode === 'melee') game.addSeat('player 2'); else clickPilot(p, 1, 'Human');
+    if (mode === 'melee') for (const key of ['KeyW', 'KeyI']) p.press(key); // to the budget: there is no ship to keep
     const picks = JSON.stringify(game.picks), column = p.html('id="players"');
     for (const key of ['KeyF', 'Semicolon']) p.press(key);
     assert.equal(game.state, 'menu', mode);
     assert.equal(JSON.stringify(game.picks), picks, mode);
     assert.equal(p.html('id="players"'), column, mode);
-    assert.doesNotMatch(p.text('players'), /ready|start/i, mode);
+    if (mode !== 'melee') assert.doesNotMatch(p.text('players'), /ready|start/i, mode); // (a melee's columns hold a READY tag, out of sight)
     p.press('Enter');
     assert.equal(game.state, 'playing', mode);
   }
@@ -260,25 +260,26 @@ test('the camera keeps a ship that explodes in view until the result shows', asy
 /** The mode whose tab is pressed. */
 const modeShown = (p: BareGame) => words(p.html('id="mode-tabs"').match(/<button[^>]* aria-pressed="true".*?<\/button>/)![0]);
 
-test('T switches between duel, team battle, melee, gauntlet and campaign', async () => {
+test('T switches between duel, melee, gauntlet and campaign', async () => {
   const p = await openGame();
-  const shown = [1, 2, 3, 4, 5].map(() => { p.press('KeyT'); return modeShown(p); });
-  assert.deepEqual(shown, ['Team battle', 'Melee', 'Gauntlet', 'Campaign', 'Duel']);
+  const shown = [1, 2, 3, 4].map(() => { p.press('KeyT'); return modeShown(p); });
+  assert.deepEqual(shown, ['Melee', 'Gauntlet', 'Campaign', 'Duel']);
 });
 
-/** How many players' columns say what they have spent on a team. */
-const teamsSpent = (p: BareGame) => p.text('players').match(/pts spent/g)?.length ?? 0;
+/** How many players' columns say what their ships come to. */
+const teamsShown = (p: BareGame) => p.text('players').match(/[\d.]+ pts/g)?.length ?? 0;
 
-test('the menu that T switches to shows both teams of a team battle', async () => {
+test('the menu that T switches to shows everyone\'s ships in a melee', async () => {
   const p = await openGame();
   p.press('KeyT');
-  assert.equal(teamsSpent(p), 2);
+  assert.equal(teamsShown(p), 3);
 });
 
 test('once T has come round to the duel again, no team is shown', async () => {
   const p = await openGame();
-  for (let i = 0; i < 5; i++) p.press('KeyT');
-  assert.equal(teamsSpent(p), 0);
+  for (let i = 0; i < 4; i++) p.press('KeyT');
+  assert.equal(p.game.mode, 'duel');
+  assert.equal(teamsShown(p), 0);
 });
 
 test('a player whose special ability is on T uses it on the menu, where it no longer switches modes', async () => {
@@ -290,29 +291,30 @@ test('a player whose special ability is on T uses it on the menu, where it no lo
 });
 
 /** A player who has their primary ability on T has pressed it on the menu. That key does nothing there, so it switched modes. */
-async function teamBattleByPrimaryT() {
+async function meleeByPrimaryT() {
   const p = await withKeys({ primary: 'KeyT' }), said = p.text('mode-tabs');
   p.press('KeyT');
   return { p, said };
 }
 
 test('a primary ability on T leaves T to switch modes on the menu', async () => {
-  const { p, said } = await teamBattleByPrimaryT();
+  const { p, said } = await meleeByPrimaryT();
   assert.ok(said.includes('T switches'), said);
-  assert.equal(p.game.mode, 'team');
+  assert.equal(p.game.mode, 'melee');
 });
 
-test('in a team battle a primary ability on T keeps a ship, and switches no mode', async () => {
-  const { p } = await teamBattleByPrimaryT();
+test('in a melee a primary ability on T keeps a ship, and switches no mode', async () => {
+  const { p } = await meleeByPrimaryT();
   p.assertNeverSays('mode-tabs', 'switches');
   p.press('KeyT');
-  assert.deepEqual([p.game.mode, p.game.keptOf(p.game.picks[0])], ['team', [0]]);
+  assert.deepEqual([p.game.mode, p.game.keptOf(p.game.picks[0])], ['melee', [0]]);
 });
 
 test('a player without a key for down goes round from the budget to the last ship', async () => {
   const { players: [{ down: _, ...one }, two] } = await readJson('config/controls.json');
-  const p = await openGame({ tweaks: { 'config/controls.json': { players: [one, two] } } }), { game } = p, [pick] = game.picks;
-  game.setMode('team');
+  const p = await openGame({ tweaks: { 'config/controls.json': { players: [one, two] } } }), { game } = p;
+  game.setMode('melee');
+  const [pick] = game.picks;
   p.assertSays('players', 'W move · F keep · A/D new team');
   const n = pick.team.length;
   assert.deepEqual([1, 2, 3].map(() => { p.press('KeyW'); return game.teamRow(pick); }), [0, n, n - 1]);
@@ -320,7 +322,8 @@ test('a player without a key for down goes round from the budget to the last shi
 
 test('the picker does not say that a fire key on Enter keeps a ship, as Enter starts the match', async () => {
   const p = await withKeys({ primary: 'Enter' });
-  p.game.setMode('team');
+  p.game.setMode('melee');
+  p.game.addSeat('player 2');
   assert.doesNotMatch(p.text('players'), /Enter keep/);
   assert.match(p.text('players'), /; keep/, 'player 2 has another key for it');
   p.press('Enter');
@@ -334,9 +337,12 @@ test('holding a picker key repeats it, as the system repeats the key', async () 
   p.up('KeyS');
   p.tick();
   assert.equal(index(), (before + 4) % list.length);
+});
 
-  // The team budget repeats too.
-  game.setMode('team');
+test('holding a key repeats a step of the budget, and a move over the ships', async () => {
+  const p = await openGame(), { game } = p;
+  game.setMode('melee');
+  game.addSeat('player 2');
   const { budget } = game.picks[1], { budgetStep, minBudget } = game.config.teams;
   const hold = (key: string, times: number) => { for (let i = 0; i < times; i++) { p.down(key); p.tick(); } p.up(key); };
   p.press('KeyI');
@@ -344,7 +350,6 @@ test('holding a picker key repeats it, as the system repeats the key', async () 
   assert.equal(game.picks[1].budget, Math.max(minBudget, budget - 2 * budgetStep));
   hold('KeyL', 3);
   assert.equal(game.picks[1].budget, Math.max(minBudget, budget - 2 * budgetStep) + 3 * budgetStep);
-  // ...and so does moving over the ships.
   hold('KeyK', 3);
   assert.equal(game.teamRow(game.picks[1]), 3);
 });
@@ -362,9 +367,10 @@ test('Random draws different ships from match to match, and stays the pick', asy
 test('a team\'s points are shown without rounding noise when scores have decimals', async () => {
   const p = await openGame(), { game } = p, three = game.config.ships.slice(0, 3);
   [20.1, 21.2, 19.3].forEach((score, i) => { three[i].score = score; });
+  game.setMode('melee');
   game.picks[0].team = three.map((s) => s.id);
-  game.setMode('team');
-  assert.match(p.text('players'), /60\.6 pts spent/);
+  game.render();
+  p.assertSays('players', '60.6 pts');
 });
 
 /** The numbers on the screen, and whose they are. */
@@ -464,34 +470,6 @@ test('a duel of two computers goes on at once after a pause', async () => {
   assertFliesAtOnce(p);
 });
 
-/** A team battle of two ships a side between two people, counting down to its first duel. */
-async function teamBattle() {
-  const p = await openGame({ countdown: true }), [a, b, c, d] = p.game.config.ships.map((s) => s.id);
-  p.game.startMatch({ teams: [[a, b], [c, d]], humans: [true, true], seed: 1 });
-  return p;
-}
-/** The same between its first two duels. */
-async function teamBattleBetween() {
-  const p = await teamBattle();
-  p.destroy(1);
-  return p;
-}
-
-test('a team battle counts down', async () => {
-  assertCountsDown(await teamBattle());
-});
-
-test('no numbers are shown between two duels', async () => {
-  const p = await teamBattleBetween();
-  assert.deepEqual([p.game.state, numbers(p)], ['between', []]);
-});
-
-test('the next duel of a team battle counts down too', async () => {
-  const p = await teamBattleBetween();
-  p.press('Enter');
-  assertCountsDown(p);
-});
-
 for (const [fight, set, players] of [
   ['a melee against computers', (game) => { game.setMode('melee'); game.setHuman(1, false); }, [0]],
   ['a melee of two people and two computers', (game) => { game.setMode('melee'); game.addSeat('player 2'); }, [0, 1]],
@@ -515,52 +493,21 @@ test('the next fight of a gauntlet counts down too', async () => {
   assertCountsDown(p, [0]);
 });
 
-/** Start a team battle of two ships a side and play to the standings after its first duel. */
-function toBetween(p: BareGame, humans = [true, true]): void {
-  const [a, b, c, d] = p.game.config.ships.map((s) => s.id);
-  p.game.startMatch({ teams: [[a, b], [c, d]], humans, seed: 1 });
-  p.destroy(1); // (and only just until the duel is called: the countdown has all its time left)
-  assert.equal(p.game.state, 'between');
-}
-
-/** A team battle between its first two duels. */
-async function between(humans?: boolean[]) {
-  const p = await openGame();
-  toBetween(p, humans);
-  return { p, game: p.game };
-}
-function assertNextDuel(game: BareGame['game']) {
-  assert.equal(game.state, 'playing');
-  assert.equal(game.world!.ships[1].cfg.id, game.config.ships[3].id);
-}
-
-test('between duels the button says how long it is until the next', async () => {
-  const { p, game } = await between(), seconds = game.config.teams.intermissionSeconds;
-  assert.match(p.text('btn-next'), new RegExp(`\\b${seconds}s`));
-  p.tick((seconds - 1) * 60 + 5);
-  assert.match(p.text('btn-next'), /\b1s/);
-});
-
-test('the next duel starts by itself when the countdown is over, and not before', async () => {
-  const { p, game } = await between();
-  p.tick((game.config.teams.intermissionSeconds - 1) * 60 + 5);
-  assert.equal(game.state, 'between');
+/** Between the first two fights of a gauntlet, once keys count. */
+async function between() {
+  const p = await openGame(), { game } = p;
+  game.setMode('gauntlet');
+  game.startMatch({ seed: 1 });
+  p.destroy(1);
   p.tick(60);
-  assertNextDuel(game);
-});
-
-for (const [how, go] of [['Enter', (p: BareGame) => p.press('Enter')], ['its button', (p: BareGame) => p.game.nextDuelPressed()]] as const) {
-  test(`${how} starts the next duel`, async () => {
-    const { p, game } = await between();
-    go(p);
-    assertNextDuel(game);
-  });
+  assert.equal(game.state, 'between');
+  return { p, game };
 }
 
 /** How full the quit button's bar is, as it is on the screen. */
 const quitBar = (p: BareGame) => p.html('id="btn-between-quit"');
 
-test('the quit button between duels says to hold Esc', async () => {
+test('the quit button between two fights says to hold Esc', async () => {
   const { p } = await between();
   p.assertSays('btn-between-quit', '(hold Esc)');
 });
@@ -573,13 +520,13 @@ async function escHeld() {
   return m;
 }
 
-test('half a second of Esc between duels fills the quit button by half, and does not leave yet', async () => {
+test('half a second of Esc between two fights fills the quit button by half, and does not leave yet', async () => {
   const { p, game } = await escHeld();
   assert.equal(game.state, 'between');
   assert.match(quitBar(p), / (49|50|51)[.\d]*%/);
 });
 
-test('Esc held for a second between duels leaves for the menu', async () => {
+test('Esc held for a second between two fights leaves for the menu', async () => {
   const { p, game } = await escHeld();
   p.tick(32);
   assert.equal(game.state, 'menu');
@@ -602,10 +549,10 @@ test('a tap on the quit button shows the start of its bar for a moment', async (
   assert.doesNotMatch(quitBar(p), /linear-gradient/);
 });
 
-test('a tap on the quit button does not leave, nor pause the countdown as a tap of Esc does', async () => {
+test('a tap on the quit button does not leave', async () => {
   const { p, game } = await tappedQuit();
   p.tick(90);
-  assert.deepEqual([game.state, game.countdownPaused], ['between', false]);
+  assert.equal(game.state, 'between');
 });
 
 test('a tap on the quit button that is over within a frame still shows', async () => {
@@ -625,103 +572,26 @@ test('holding the quit button for a second leaves, and no less does', async () =
   assert.equal(game.state, 'menu');
 });
 
-test('a quit button that is held still leaves when the next duel starts meanwhile', async () => {
+test('a quit button that is held still leaves when the next fight starts meanwhile', async () => {
   const { p, game } = await between();
   game.holdButton('leave');
   p.tick(30);
-  game.nextDuelPressed();
+  p.press('Enter');
   p.tick(20);
   assert.equal(game.state, 'playing');
   p.tick(12);
   assert.equal(game.state, 'menu');
 });
 
-test('leaving between two duels goes back to the menu while the next ships are being built', async () => {
-  const p = await openGame(), { game } = p;
-  toBetween(p);
+test('leaving between two fights goes back to the menu while the next ships are being built', async () => {
+  const { p, game } = await between();
   game.manual = false; // or no ships are built ahead
   game.rendering = true;
   try {
     game.quitMatch();
     assert.deepEqual([game.state, game.overlay], ['menu', 'menu']);
-    assert.deepEqual(game.nextShips().map((s) => s.id), game.picks.map((pick) => pick.team[0]));
+    assert.equal(game.nextShips()[0].id, p.game.picks[0].ship);
   } finally { game.renderer.shipYard.stop(); }
-});
-
-/** Between two duels, the countdown paused by a tap of Esc, and ten seconds gone by. */
-async function pausedCountdown() {
-  const m = await between();
-  m.p.press('Escape');
-  m.p.tick(600);
-  return m;
-}
-
-test('between duels a tap of Esc pauses the countdown, and the screen says how to go on', async () => {
-  const { p, game } = await pausedCountdown();
-  assert.equal(game.state, 'between');
-  p.assertSays('btn-next', 'paused');
-  p.assertSays('between', 'Tap Esc to go on');
-});
-
-test('another tap of Esc lets the countdown go on', async () => {
-  const { p, game } = await pausedCountdown();
-  p.press('Escape');
-  p.assertNeverSays('btn-next', 'paused');
-  p.tick(300);
-  assert.equal(game.state, 'playing');
-});
-
-test('a pause of the countdown is for that one only', async () => {
-  const { p } = await pausedCountdown();
-  p.press('Escape');
-  p.tick(300);
-  toBetween(p);
-  p.assertNeverSays('btn-next', 'paused');
-});
-
-/** Esc was on its way down and up as the countdown would have ended. */
-async function tapAsItEnds() {
-  const m = await between();
-  m.game.betweenTimer = 0.1;
-  m.p.down('Escape');
-  m.p.tick(30);
-  m.p.up('Escape');
-  m.p.tick();
-  return m;
-}
-
-test('the next duel does not start under a finger that is on its way to leave', async () => {
-  assert.equal((await tapAsItEnds()).game.state, 'between');
-});
-
-test('Enter starts the next duel while the countdown is paused', async () => {
-  const { p, game } = await tapAsItEnds();
-  p.press('Enter');
-  assert.equal(game.state, 'playing');
-});
-
-// Cmd empties the keys that are down: Esc is still held, so that is no tap.
-test('Cmd pressed while Esc is held does not make a tap of it', async () => {
-  const { p } = await between();
-  p.down('Escape');
-  p.tick();
-  p.press('MetaLeft');
-  p.up('Escape');
-  p.tick();
-  p.assertNeverSays('btn-next', 'paused');
-});
-
-test('an Esc let go of in the next duel is no tap for the countdown after it', async () => {
-  const { p, game } = await between();
-  p.down('Escape');
-  p.tick();
-  p.press('Enter');
-  assert.equal(game.state, 'playing');
-  p.up('Escape');
-  p.tick();
-  toBetween(p);
-  p.tick();
-  p.assertNeverSays('btn-next', 'paused');
 });
 
 for (const how of ['blur', 'hidden'] as const) {
@@ -781,34 +651,13 @@ for (const how of ['blur', 'hidden'] as const) {
     assert.equal(p.game.state, 'menu');
   });
 
-  test(`the countdown between duels waits ${when}`, async () => {
-    const { p, game } = await between();
-    lookAway(p);
-    p.tick(300);
-    assert.equal(game.state, 'between');
-    p.assertSays('btn-next', 'paused');
-  });
-
-  test(`the countdown between duels waits ${when}, even with Esc on its way down`, async () => {
+  test(`Esc that is held between two fights leaves nothing ${when}`, async () => {
     const { p, game } = await between();
     p.down('Escape');
-    p.tick();
+    p.tick(30);
     lookAway(p);
-    p.up('Escape');
-    p.tick(600);
+    p.tick(60);
     assert.equal(game.state, 'between');
-    p.assertSays('btn-next', 'paused');
-  });
-
-  test(`a team battle of two computers goes on ${when}, between duels too`, async () => {
-    const { p, game } = await between([false, false]);
-    p.down('Escape');
-    p.tick();
-    p.blur();
-    lookAway(p);
-    p.tick(300);
-    p.up('Escape');
-    assert.equal(game.state, 'playing');
   });
 }
 
@@ -824,20 +673,14 @@ test('keys held as the window loses focus are let go', async () => {
   assert.deepEqual(game.humanInput(0), { thrust: false, left: false, right: false, primary: false, secondary: false });
 });
 
-const shots = (p: BareGame) => p.game.world!.projectiles.filter((shot) => shot.owner === p.game.world!.ships[0]).length;
-
-test('fire held through the countdown between duels still fires as the next one starts', async () => {
-  const p = await openGame(), { game } = p;
-  game.startMatch({ teams: [['talon_interceptor', 'talon_interceptor'], ['bastion_carrier', 'bastion_carrier']], humans: [true, false], seed: 1 });
-  p.tick(2);
-  p.destroy(1);
-  assert.equal(game.state, 'between');
+test('fire held between two fights still fires as the next one starts', async () => {
+  const { p, game } = await between();
   p.down('KeyF');
   p.tick();
-  game.betweenTimer = 0;
+  p.press('Enter');
   p.tick(3);
   assert.equal(game.state, 'playing');
-  assert.ok(shots(p) > 0);
+  assert.ok(game.world!.projectiles.some((shot) => shot.owner === game.world!.ships[0]));
 });
 
 /** A duel, paused. */
@@ -957,10 +800,11 @@ test('Enter on Resume carries on with the match', async () => {
   assert.equal(p.game.state, 'playing');
 });
 
-/** A team battle of two ships against one, where P is the pause key. */
+/** A gauntlet's first fight, where P is the pause key. */
 async function pausingWithP() {
-  const p = await openGame({ tweaks: { 'config/controls.json': { pause: 'KeyP' } } }), [a, b, c] = p.game.config.ships.map((s) => s.id);
-  p.game.startMatch({ teams: [[a, b], [c]], humans: [true, true], seed: 1 });
+  const p = await openGame({ tweaks: { 'config/controls.json': { pause: 'KeyP' } } });
+  p.game.setMode('gauntlet');
+  p.game.startMatch({ seed: 1 });
   return p;
 }
 
@@ -973,9 +817,9 @@ test('Resume says Esc and answers to it, when the pause key is another one', asy
 });
 
 for (const key of ['KeyP', 'Escape']) {
-  test(`between duels holding ${key} leaves, though the button says Esc`, async () => {
+  test(`between two fights holding ${key} leaves, though the button says Esc`, async () => {
     const p = await pausingWithP();
-    p.destroy(0);
+    p.destroy(1);
     p.assertSays('btn-between-quit', '(hold Esc)');
     p.down(key);
     p.tick(65);
@@ -986,7 +830,7 @@ for (const key of ['KeyP', 'Escape']) {
 
 test('the menu button on a result says Esc and answers to it, when the pause key is another one', async () => {
   const p = await pausingWithP();
-  p.destroy(1);
+  p.destroy(0);
   p.assertSays('btn-menu', '(Esc)');
   p.press('Escape');
   assert.equal(p.game.state, 'menu');

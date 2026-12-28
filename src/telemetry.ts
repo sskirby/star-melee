@@ -352,7 +352,7 @@ export function median(xs: number[]): number {
   return s.length % 2 ? s[m] : (s[m - 1] + s[m]) / 2;
 }
 
-/** One duel that was fought to the end (a team battle has one per ship lost). Player order: ships[0] is player 1's. */
+/** One duel that was fought to the end (a gauntlet has one for each fight). Player order: ships[0] is player 1's. */
 export interface DuelReport {
   /** Ship ids, or 'custom' for a player's own ship. */
   ships: string[];

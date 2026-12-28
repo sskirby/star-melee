@@ -13,6 +13,7 @@ import { Button, cx, Panel, playerColor, SwitchButton, SwitchRow } from './ui-ki
 import { wardLost } from './sim/ward.ts';
 import type { World } from './sim.ts';
 import type { Game } from './main.ts';
+import { TallyLine, tallyNews } from './between-ui.tsx';
 import type { ModeScreens, Result } from './mode-ui.ts';
 import { OwnTeam, PickerKeys, playersNews, ReadyTag, rowNews, SkillPicker, TEAM_TAP_HINT, TeamPick } from './picker-ui.tsx';
 
@@ -255,7 +256,7 @@ function SideColumn({ g, side }: GameProps & { side: number }) {
         <Pilots g={g} side={side} />
         {!g.online && byKeys.map((i) => <p key={i} className="keys m-0 text-xs opacity-75">{byKeys.length > 1 && `Player ${i + 1}: `}<PickerKeys g={g} i={i} at={g.teamRow(g.crowd[i]) ? 'melee' : 'budget'} /></p>)}
       </div>
-      <TeamPick g={g} fleet={g.fleets[side]} rows={byKeys.map((i) => g.teamRow(g.crowd[i]))} narrow budgets={g.mayBudgetTeams} draws={g.mayDraw(side)} keeps={g.mayKeepIn(side)} brief
+      <TeamPick g={g} fleet={g.fleets[side]} rows={byKeys.map((i) => g.teamRow(g.crowd[i]))} budgets={g.mayBudget} draws={g.mayDraw(side)} keeps={g.mayKeepIn(side)}
                 onStep={(dir) => g.stepSideBudget(side, dir)} onDraw={() => g.redrawSide(side)} onKeep={(at) => g.toggleKeepIn(side, at)}
                 label={(at) => (here[at] === undefined ? <span className="opacity-60">Next {at - here.length + 1}</span> : <span style={{ color: g.colors[here[at]] }}>{g.online?.me === here[at] ? <>You<span className="phone:[display:none]"> start in</span></> : <>{seatName(g, here[at])}<span className="phone:[display:none]"> starts in</span></>}</span>)} />
     </Panel>);
@@ -326,8 +327,8 @@ export const MELEE_SCREENS: ModeScreens = {
   menuNews,
   tapHint: () => TEAM_TAP_HINT,
   result: meleeResult,
-  Score: () => null, // (the running score is of duels and team battles)
-  scoreNews: () => '',
+  Score: TallyLine,
+  scoreNews: tallyNews,
   Sides: Fleets,
   again: (g) => (g.melee.mission ? 'Try it again' : 'Rematch with the same teams'),
   back: (g) => (g.melee.mission ? 'Change mission' : 'Change teams'),

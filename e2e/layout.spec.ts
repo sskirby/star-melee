@@ -81,9 +81,9 @@ for (const device of ['computer', 'touch'] as const) test.describe(device === 't
     for (const online of [false, true]) {
       if (online) await goOnline(page);
       const where = online ? ', online' : '';
-      for (const mode of ['duel', 'team', 'melee', 'gauntlet'] as const) {
+      for (const mode of ['duel', 'melee', 'gauntlet'] as const) {
         await page.evaluate((mode) => window.kirbyMelee.setMode(mode), mode);
-        if (device === 'touch' && !online && (mode === 'duel' || mode === 'team')) await expectShips(page, mode === 'duel' ? '.ships' : '.team-list', mode === 'duel' ? 90 : 55);
+        if (device === 'touch' && !online && mode !== 'gauntlet') await expectShips(page, mode === 'duel' ? '.ships' : '.team-list', mode === 'duel' ? 90 : 55);
         await look(page, `${mode}${where}`, { sizes: MENU_SIZES[device], fits: online && mode === 'melee' ? 'but on phones' : 'everywhere' });
       }
       if (online) await message(page, 'in the menu online');
@@ -106,7 +106,7 @@ for (const device of ['computer', 'touch'] as const) test.describe(device === 't
 
   if (device === 'computer') test('the menu, with keys that have long names', async ({ page }) => {
     await open(page, { tweaks: { 'config/controls.json': LONG_KEYS } });
-    for (const mode of ['duel', 'team', 'melee', 'gauntlet'] as const) {
+    for (const mode of ['duel', 'melee', 'gauntlet'] as const) {
       await page.evaluate((mode) => { const g = window.kirbyMelee; g.setMode(mode); if (mode === 'melee') g.addSeat('player 2'); }, mode);
       await look(page, mode, { sizes: MENU_SIZES.computer });
     }
@@ -169,17 +169,19 @@ for (const device of ['computer', 'touch'] as const) test.describe(device === 't
   test('a fight, paused and over', async ({ page }) => {
     await open(page);
     await soundOn(page);
-    for (const mode of ['duel', 'team', 'melee', 'pve', 'tug', 'convoy', 'tow', 'practice'] as const) {
+    for (const mode of ['duel', 'melee', 'teams', 'pve', 'tug', 'convoy', 'tow', 'practice'] as const) {
       await page.evaluate((mode) => {
         const g = window.kirbyMelee, long = [...g.config.ships].sort((a, b) => b.name.length - a.name.length).map((s) => s.id);
         g.showMenu();
-        g.setMode(mode === 'practice' ? 'duel' : mode === 'pve' || mode === 'tug' || mode === 'convoy' || mode === 'tow' ? 'melee' : mode);
+        g.setMode(mode === 'practice' || mode === 'duel' ? 'duel' : 'melee');
+        if (mode === 'melee') g.setSides('free');
+        if (mode === 'teams') { g.setSides('teams'); g.setGoal({ kind: 'last' }); }
         g.setHuman(0, true);
         if (mode === 'melee') { g.addSeat('player 2'); for (let i = 0; i < 2; i++) g.addSeat('computer'); }
         if (mode === 'pve') { g.setSides('pve'); g.setMission({ id: 'storm' }); }
         if (mode === 'tug' || mode === 'convoy' || mode === 'tow') { g.setSides('teams'); g.setGoal({ kind: mode }); }
-        for (const i of g.picks.keys()) if (mode !== 'team') g.choose(i, long[i]);
-        for (const fleet of g.inTeams ? g.fleets : mode === 'team' ? g.picks : []) fleet.team = long.slice(0, 5);
+        for (const i of g.picks.keys()) g.choose(i, long[i]);
+        for (const fleet of g.inTeams ? g.fleets : []) fleet.team = long.slice(0, 5);
         if (mode === 'practice') g.setTarget();
         g.setArena({ rule: 'slippery' }); // (which says so at first)
         g.startMatch();
@@ -187,7 +189,7 @@ for (const device of ['computer', 'touch'] as const) test.describe(device === 't
         g.tick(1 / 60);
       }, mode);
       // (The line that a power-up adds to a ship's box. None has come yet while the rule is shown, and with the lives of a fleet the box has no room for both.)
-      if (mode !== 'tug' && mode !== 'convoy' && mode !== 'tow') await page.evaluate(() => { const g = window.kirbyMelee; for (const line of [...document.querySelectorAll<HTMLElement>('#hud .boost')].slice(0, 2)) { line.hidden = false; line.textContent = 'Overdrive 5'; } if (g.state !== 'playing') throw new Error('it is over'); });
+      if (mode !== 'teams' && mode !== 'tug' && mode !== 'convoy' && mode !== 'tow') await page.evaluate(() => { const g = window.kirbyMelee; for (const line of [...document.querySelectorAll<HTMLElement>('#hud .boost')].slice(0, 2)) { line.hidden = false; line.textContent = 'Overdrive 5'; } if (g.state !== 'playing') throw new Error('it is over'); });
       await look(page, mode);
       if (mode === 'duel' || mode === 'practice') await message(page, `in a ${mode} with a special rule`);
       await page.evaluate(() => window.kirbyMelee.togglePause());
@@ -201,7 +203,6 @@ for (const device of ['computer', 'touch'] as const) test.describe(device === 't
         g.togglePause();
         g.startsIn = 0;
         for (let i = 0; i < 60 && g.overlay !== 'over'; i++) {
-          if (g.overlay === 'between') g.nextDuelPressed();
           const w = g.world!;
           for (const s of g.inMission ? w.ships : w.ships.slice(1)) { s.invuln = 0; w.damageShip(s, 9999, s.x, s.y, { what: 'centralBody', speed: 999 }); }
           for (let n = 0; n < 60; n++) g.tick(1 / 60);
@@ -211,6 +212,16 @@ for (const device of ['computer', 'touch'] as const) test.describe(device === 't
       await page.evaluate(() => { const g = window.kirbyMelee; g.highlights = [{ start: 0, end: 1, moments: [] }]; g.render(); });
       await expect(page.locator('#btn-highlights')).toBeAttached();
       await look(page, `${mode}, over`);
+      // The longest that the running score gets, as online.
+      if (mode !== 'melee' && mode !== 'teams') continue;
+      await page.evaluate(() => {
+        const g = window.kirbyMelee;
+        g.fightNames = g.fightNames.map(() => 'W'.repeat(16));
+        g.tally = { ...g.tally, wins: g.tally.wins.map(() => 88), draws: 88 };
+        g.render();
+      });
+      await expect(page.locator('#tally')).toContainText('88 draws');
+      await look(page, `${mode}, over, with a long score`);
     }
   });
 
@@ -364,9 +375,9 @@ for (const device of ['computer', 'touch'] as const) test.describe(device === 't
     Object.assign(g.online!, { rtt: 238, watchers: 8 }); // (the longest that the status line gets)
     g.render();
   }, me);
-  const startOnline = (page: Page, mode: 'duel' | 'team') => page.evaluate((mode) => {
-    const g = window.kirbyMelee, long = [...g.config.ships].sort((a, b) => b.name.length - a.name.length)[0].id, team = [...Array(6)].map(() => long);
-    g.online!.beginMatch({ seed: 1, mode, ships: [long, long], teams: mode === 'team' ? [team, team] : null, arena: { hazards: 'normal', rule: null }, delayTicks: 3, tune: g.config.net, hashEvery: 60, countdown: 0 } as StartInfo);
+  const startOnline = (page: Page, mode: 'duel' | 'gauntlet') => page.evaluate((mode) => {
+    const g = window.kirbyMelee, long = [...g.config.ships].sort((a, b) => b.name.length - a.name.length)[0].id;
+    g.online!.beginMatch({ seed: 1, mode, ships: [long, long], teams: null, arena: { hazards: 'normal', rule: null }, delayTicks: 3, tune: g.config.net, hashEvery: 60, countdown: 0 } as StartInfo);
     g.online!.lock!.resyncs = 3;
     g.tick(1 / 60);
   }, mode);
@@ -387,7 +398,7 @@ for (const device of ['computer', 'touch'] as const) test.describe(device === 't
         await look(page, 'watching: a free seat', { fits: 'everywhere' });
         await page.evaluate(() => { Object.assign(window.kirbyMelee.online!, { waiting: false }); });
       }
-      for (const mode of ['duel', 'team'] as const) {
+      for (const mode of ['duel', 'gauntlet'] as const) {
         await startOnline(page, mode);
         if (mode === 'duel') {
           await look(page, `${who}${mode}`);
@@ -413,13 +424,13 @@ for (const device of ['computer', 'touch'] as const) test.describe(device === 't
           await look(page, `${who}${mode}, paused`);
           await page.evaluate(() => { const g = window.kirbyMelee; g.online!.lock!.paused = false; g.setOverlay(null); });
         } else {
-          await page.evaluate(() => window.kirbyMelee.teamBattle.fightOver({ winner: 1, crew: [0, 5], energy: [null, 5] } as never));
-          await expect(page.locator('#between')).toBeVisible();
-          await look(page, `${who}between two duels`);
+          await page.evaluate(() => window.kirbyMelee.coop.fightOver({ crew: [5, 0, 0, 0] } as never));
+          await expect(page.locator('#gauntlet-between')).toBeVisible();
+          await look(page, `${who}between two fights`);
         }
         await page.evaluate((mode) => {
           const g = window.kirbyMelee;
-          if (mode === 'team') { while (g.state !== 'over') g.teamBattle.fightOver({ crew: [5, 0], energy: [5, 0] } as never); return; }
+          if (mode === 'gauntlet') { for (const i of [0, 1]) g.coop.run!.pick(i, 0); g.coop.fightOver({ crew: [0, 0, 5, 5] } as never); return; }
           const w = g.world!;
           w.damageShip(w.ships[0], 9999);
           while (!w.over) w.step([]);
@@ -457,14 +468,14 @@ for (const device of ['computer', 'touch'] as const) test.describe(device === 't
     });
     await expect(page.locator('#room-watchers')).toBeVisible();
     await look(page, 'the room, open again', { fits: 'everywhere' });
-    for (const mode of ['duel', 'team'] as const) {
+    for (const mode of ['duel', 'gauntlet'] as const) {
       await page.evaluate(() => window.kirbyMelee.showMenu());
       await withRival(page);
       await startOnline(page, mode);
-      if (mode === 'team') await page.evaluate(() => window.kirbyMelee.teamBattle.fightOver({ winner: 1, crew: [0, 5], energy: [null, 5] } as never));
+      if (mode === 'gauntlet') await page.evaluate(() => window.kirbyMelee.coop.fightOver({ crew: [5, 0, 0, 0] } as never));
       await page.evaluate(() => { const g = window.kirbyMelee; g.online!.receive({ type: 'bye' } as Received); g.tick(1 / 60); });
-      await expect(page.locator(mode === 'team' ? '#between' : '#stopped')).toContainText('left the game');
-      await look(page, `gone in a ${mode === 'team' ? 'battle, between two duels' : 'duel'}`);
+      await expect(page.locator(mode === 'gauntlet' ? '#gauntlet-between' : '#stopped')).toContainText('left the game');
+      await look(page, `gone in a ${mode === 'gauntlet' ? 'run, between two fights' : 'duel'}`);
     }
   });
 

@@ -33,6 +33,8 @@ const GIVE_BACK_MS = 2000;
 export const START_PATIENCE = 10;
 
 interface Seat {
+  /** No two that were ever given have the same: whether the same players go on is told by it. */
+  id: string;
   /** Null for the host's own, the computer's, and that of a player who is lost. */
   ch: Channel | null;
   /** What the player asked to join with (Channel.token): whoever brings it again is the same one. '' if nobody can. */
@@ -45,7 +47,8 @@ interface Seat {
   newer?: boolean;
 }
 
-const seatFor = (ch: Channel | null = null): Seat => ({ ch, token: ch?.token ?? '', leftAt: 0, heard: 0 });
+let given = 0;
+const seatFor = (ch: Channel | null = null): Seat => ({ id: `seat ${++given}`, ch, token: ch?.token ?? '', leftAt: 0, heard: 0 });
 
 export class MeleeRoom {
   private readonly session: OnlineSession;
@@ -71,6 +74,9 @@ export class MeleeRoom {
   private get crowd(): PlayerPick[] { return this.session.game.crowd; }
   /** A match is under way, so nobody moves up. */
   private get playing(): boolean { return this.session.game.state === 'playing'; }
+
+  /** Whose seat each is, whoever moves up. */
+  get seatIds(): string[] { return this.seats.map((s) => s.id); }
 
   /** The seat of whoever is at the other end of `ch`, or -1. */
   seatOf(ch: Channel): number { return this.seats.findIndex((s) => s.ch === ch); }
@@ -255,7 +261,7 @@ export class MeleeRoom {
         else this.tell();
         return true;
       case 'ask-mode':
-        if (pick && !this.playing && (msg.mode === 'duel' || msg.mode === 'team' || msg.mode === 'gauntlet')) session.game.setMode(msg.mode);
+        if (pick && !this.playing && (msg.mode === 'duel' || msg.mode === 'gauntlet')) session.game.setMode(msg.mode);
         else if (pick && !this.playing && msg.mode === 'melee') {
           const sides = MELEE_SIDES.find((s) => s === msg.sides);
           if (sides) session.game.setSides(sides);

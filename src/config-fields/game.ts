@@ -178,7 +178,7 @@ export const GAME_DOCS: FileDocs = {
     'customHazards.flareMultipliers.rare': 'For Rare.',
     'customHazards.flareMultipliers.often': 'For Often.',
     'customHazards.powerUpMultiplier': 'How many times as soon the next power-up comes, for Many.',
-    arenaRules: 'The special rules in the Arena panel of the menu, for duels, team battles and melees. The one that is picked goes for every ship. "Surprise me" draws one of them for each fight.',
+    arenaRules: 'The special rules in the Arena panel of the menu, for duels and melees. The one that is picked goes for every ship. "Surprise me" draws one of them for each fight.',
     'arenaRules[].id': 'What saved choices and online games call it. "surprise" is taken.',
     'arenaRules[].name': 'What it is called.',
     'arenaRules[].text': 'What it does, in a few words.',

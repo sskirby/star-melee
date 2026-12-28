@@ -765,7 +765,7 @@ export const CAMPAIGN_SCREENS: ModeScreens = {
   betweenNews: campaignNews,
   result: campaignResult,
   Score: CampaignOver,
-  scoreNews: unlockedText, // (the running score is of duels and team battles)
+  scoreNews: unlockedText, // (it has no running score)
   Sides: Fleets,
   again: (g) => (g.campaign.run?.state.over ? 'New campaign' : 'To the map'),
   back: () => 'To the menu',

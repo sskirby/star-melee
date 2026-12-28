@@ -179,9 +179,10 @@ test('Shift+F10 and Alt+F10 stay the browser\'s, as does an F10 that an input me
 
 test('what a key or a button is held for does not happen behind the settings', async () => {
   const p = await openGame(), { game } = p;
-  game.setMode('team');
+  game.setMode('gauntlet');
   game.startMatch({ seed: 1 });
-  p.tickUntil(() => { const s = game.world!.ships[0]; if (game.state === 'playing') game.world!.damageShip(s, 999, s.x, s.y); return game.state === 'between'; }, 600);
+  p.destroy(1);
+  assert.equal(game.state, 'between');
   p.down('Escape');
   p.tick(20);
   assert.equal(game.hold?.action, 'leave');
@@ -387,18 +388,6 @@ test('Esc closes only the settings over the online dialog', async () => {
   p.game.openSidePage('settings');
   p.press('Escape');
   assert.deepEqual([p.shows('settings'), p.shows('online')], [false, true]);
-});
-
-test('the countdown between two duels waits for someone at the settings', async () => {
-  const p = await openGame(), { game } = p, [a, b] = game.config.ships.map((s) => s.id);
-  game.startMatch({ teams: [[a, b], [a, b]], humans: [true, true], seed: 1 });
-  p.destroy(0);
-  assert.equal(game.state, 'between');
-  game.openSidePage('settings');
-  for (let i = 0; i < 60 * (game.config.teams.intermissionSeconds + 2); i++) game.tick(1 / 60);
-  assert.deepEqual([game.state, p.shows('settings')], ['between', true]);
-  p.press('Escape');
-  p.tickUntil(() => game.state === 'playing', 60 * (game.config.teams.intermissionSeconds + 1));
 });
 
 test('a replay stands still behind the settings', async () => {

@@ -283,20 +283,6 @@ test('player 2\'s box is mirrored to the last line', async () => {
   assert.deepEqual([mirrored(0), mirrored(1)], [false, true]);
 });
 
-test('the result of a melee has no score of the duels before it', async () => {
-  const p = await openGame(), { game } = p;
-  game.startMatch({ seed: 3 });
-  p.destroy(1);
-  assert.equal(p.shows('tally'), true);
-  assert.match(words(p.all('id="announcer"')[0]), /Score:/);
-  game.showMenu();
-  game.setMode('melee');
-  game.startMatch({ seed: 3 });
-  lose(p, 1, 2);
-  assert.equal(p.shows('tally'), false);
-  assert.doesNotMatch(words(p.all('id="announcer"')[0]), /Score:/);
-});
-
 /** A melee that player 1 has just won. `teams`: what each seat had before it. */
 async function won() {
   const { p, game } = await melee();
@@ -309,7 +295,6 @@ async function won() {
 test('the result of a melee lists the winner before the others', async () => {
   const { p } = await won();
   p.assertSays('over', 'You win!', 'Computer 2', 'Computer 3');
-  assert.equal(p.shows('tally'), false);
 });
 
 test('a rematch of a melee has the same teams', async () => {
@@ -378,8 +363,9 @@ test('the seats follow a tweak of the usual budget at once, but for a budget tha
   game.stepBudget(1, 1);
   const chosen = game.crowd[1].budget;
   const { game: rules, ships, teams } = game.config;
-  game.useGameConfig({ game: rules, ships, teams: { ...teams, meleeBudget: 120 } });
+  game.useGameConfig({ game: rules, ships, teams: { ...teams, defaultBudget: 120 } });
   assert.deepEqual(game.crowd.map((s) => s.budget), [120, chosen, 120]);
+  assert.ok(game.crowd[0].team.reduce((sum, id) => sum + game.ship(id).score, 0) > 60, 'with ships to match');
   game.addSeat('computer');
   assert.deepEqual(remembered(p)!.map((s) => s.budget), [undefined, chosen, undefined, undefined]);
 });
@@ -390,9 +376,10 @@ test('back from online play the seats follow tweaks made there, but for a budget
   const chosen = game.crowd[1].budget;
   goOnline(p);
   const { teams } = game.ownConfig;
-  teams.meleeBudget = 120;
+  teams.defaultBudget = 120;
   game.leaveOnline();
   assert.deepEqual(game.crowd.map((s) => s.budget), [120, chosen, 120]);
+  assert.ok(game.crowd[0].team.reduce((sum, id) => sum + game.ship(id).score, 0) > 60, 'with ships to match');
   assert.ok(game.crowd[0].team.reduce((sum, id) => sum + game.ship(id).score, 0) > chosen, 'with teams to match');
   teams.maxBudget = 50;
   goOnline(p);

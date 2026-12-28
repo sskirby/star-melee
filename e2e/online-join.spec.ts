@@ -142,7 +142,7 @@ test('the buttons and lines that come up when the other player is gone: who stil
   await expect(page.locator('#room-watchers')).toHaveText('1 person is still watching.');
   await page.click('#btn-online-cancel');
 
-  // A host between two duels of a battle.
+  // A host between two fights of a run.
   const sent: string[] = [];
   await page.exposeFunction('__relay', (m: string) => { sent.push(m); });
   await fakeLink(page, '__link', '__relay');
@@ -151,16 +151,16 @@ test('the buttons and lines that come up when the other player is gone: who stil
     k.connectOnline(Object.assign(window.__link, { token: 'secret', holdSeat: () => 'back' }) as unknown as NetLink, 0, 'ABCDE');
     const o = k.online!, { adaptiveDelay, minInputDelayMs, maxInputDelayMs, delayMarginMs, delayWindowSeconds } = k.config.net;
     o.beginMatch({
-      seed: 1, mode: 'team', ships: [ids[0], ids[2]], teams: [[ids[0], ids[1]], [ids[2], ids[3]]], arena: { hazards: 'normal', rule: null }, delayTicks: 6, hashEvery: 60, countdown: 0,
+      seed: 1, mode: 'gauntlet', ships: [ids[0], ids[2]], teams: null, arena: { hazards: 'normal', rule: null }, delayTicks: 6, hashEvery: 60, countdown: 0,
       tune: { adaptiveDelay, minInputDelayMs, maxInputDelayMs, delayMarginMs, delayWindowSeconds },
     });
-    o.duelOver({ winner: 0, crew: [5, 0], energy: [5, 0] } as Parameters<typeof o.duelOver>[0]);
+    o.duelOver({ winner: 0, crew: [5, 0, 0, 0] } as Parameters<typeof o.duelOver>[0]);
     window.__link.deliver({ type: 'bye', closing: true });
-    k.tick(1 / 60);
+    for (let i = 0; i < 70; i++) k.tick(1 / 60); // (a press counts only once the screen has been up for a moment)
   });
-  await hold(page, page.locator('#between #btn-stop-waiting'));
-  await expect(status(page)).toHaveText(/^You stopped waiting for your opponent/);
-  await page.click('#btn-online-cancel');
+  await hold(page, page.locator('#gauntlet-between #btn-stop-waiting'));
+  await expect.poll(() => page.evaluate(() => window.kirbyMelee.online!.waiting)).toBe(true); // (the room is kept)
+  await page.evaluate(() => window.kirbyMelee.leaveOnline());
 
   // A spectator.
   await fakeLink(page, '__link', '__relay');

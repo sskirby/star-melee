@@ -51,7 +51,7 @@ function goOnline(p: BareGame, me: number) {
   return {
     o, sent,
     hears: (msg: object) => o.receive(msg as Received),
-    fight: (teams: string[][] | null = null) => o.beginMatch({ ...start, ...(teams && { mode: 'team', teams, ships: teams.map((t) => t[0]) }) }),
+    fight: () => o.beginMatch(start),
   };
 }
 /** Player `loser`'s ship is destroyed, and the match is over. */
@@ -190,17 +190,6 @@ test('a spectator sees both names, and "Player 2" for a player who gave none', a
   assert.equal(p.text('tally'), `${LONGEST} 1 – 0 Sean`);
 });
 
-test('a team battle\'s screens name the teams', async () => {
-  const p = await openGame(), { hears, fight } = goOnline(p, 0);
-  hears({ type: 'name', who: 1, name: 'Sean' });
-  const [a, b] = p.game.config.ships.map((s) => s.id);
-  fight([[a, b], [a, b]]);
-  p.game.teamBattle.fightOver({ winner: 1, crew: [0, 5], energy: [null, 5] } as never);
-  assertStarts(p, 'between', 'Sean won the duel', 'Your team · 1 left', 'Sean\'s team · 2 left');
-  p.game.teamBattle.fightOver({ winner: 1, crew: [0, 5], energy: [null, 5] } as never);
-  assertStarts(p, 'over', 'Sean\'s team wins!');
-});
-
 test('two at one keyboard, and one against the computer, are named as ever', async () => {
   const p = await openGame({ saved: { 'kirbyMelee.name': 'Ann' } }), { game } = p;
   p.assertSays('players', 'Player 1', 'Player 2');
@@ -299,15 +288,6 @@ test('a name that runs the other way cannot swap the numbers of the tally', asyn
   const { p } = await fighting();
   lose(p, 1);
   assert.match(p.html('id="tally"'), /<bdi[^>]*>Sean<\/bdi>/);
-});
-
-test('the opponent is named once they are ready for the next duel of a team battle', async () => {
-  const { p, game, hears, fight } = await withSean(), [a] = game.config.ships.map((s) => s.id);
-  fight([[a, a], [a, a]]);
-  game.teamBattle.fightOver({ winner: 1, crew: [0, 5], energy: [null, 5] } as never);
-  hears({ type: 'next', k: 1 });
-  game.render();
-  p.assertSays('between', 'Sean is ready.');
 });
 
 /** Watching Ann, who has paused the fight, against Sean. */

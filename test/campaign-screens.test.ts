@@ -12,7 +12,7 @@ import type { CampaignOption, Config } from '../src/types.ts';
 import { takeOn, couldBe, lookAt, nothing, oddityOf, stepOf, walkAway } from '../src/quests.ts';
 import type { NetLink } from '../src/net.ts';
 import type { Campaign, Outcome, Place } from '../src/campaign.ts';
-import { NO_TALLY, withResult } from '../src/tally.ts';
+import { forThese, NO_TALLY, withResult } from '../src/tally.ts';
 import { NOBODY } from '../src/sim/common.ts';
 import { wellEquipped } from './helpers.ts';
 import { toDegrees, radians } from '../src/angles.ts';
@@ -2298,7 +2298,7 @@ test('Space flies the battle with a flagship that has caught the ark', async () 
 async function arkLost() {
   const { p, c } = await campaign(), cues: string[] = [], cleared = { ships: false };
   p.game.playResult = (cue) => cues.push(cue);
-  p.game.tally = withResult(NO_TALLY, 0); // a duel before the campaign
+  p.game.tally = withResult(forThese(NO_TALLY, ['a', 'b']), 0); // a duel before the campaign
   arkAt(p, c, 'planet'); // a battle before it, which isn't what the result is about
   p.press('Space');
   lose(p, ...p.game.world!.ships.keys());

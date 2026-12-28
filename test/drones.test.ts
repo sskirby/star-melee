@@ -3,7 +3,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { World } from '../src/sim.ts';
-import { TeamMatch } from '../src/teams.ts';
+import { resultOf } from '../src/teams.ts';
 import { ability } from './helpers.ts';
 import { ships, still, byId, duel, run, hold, weightless, withAbility } from './arena.ts';
 import type { Drone, Ship } from '../src/sim.ts';
@@ -190,9 +190,9 @@ test('boarders leave a ship that blows up, clear of its wreck, and head home', (
   for (const d of w.drones) assert.ok(d.returning && !d.attached && !w.arena.touching(d, t));
 });
 
-test('boarders on their way home already count for the next duel', () => {
+test('boarders on their way home already count as left', () => {
   const { w, s } = boardersOffAWreck();
-  assert.equal(TeamMatch.resultOf(w).crew[0], s.cfg.crew);
+  assert.equal(resultOf(w).crew[0], s.cfg.crew);
 });
 
 test('boarders from a wreck all get home', () => {

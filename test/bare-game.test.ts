@@ -16,10 +16,10 @@ test('an element with nothing in it is found too', async () => {
 
 test('the screen is what the game last drew, not what it should have drawn', async () => {
   const p = await openGame();
-  p.game.mode = 'team';
-  assert.doesNotMatch(p.text('players'), /pts spent/);
+  p.game.mode = 'gauntlet';
+  assert.equal(p.shows('gauntlet'), false);
   p.game.render();
-  assert.match(p.text('players'), /pts spent/);
+  assert.equal(p.shows('gauntlet'), true);
 });
 
 test('a ship that is to be destroyed is, whatever protects it', async () => {

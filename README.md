@@ -114,12 +114,12 @@ the list, down (S / K) or right moves down, and special switches between human a
 Enter starts the match.
 Each ship list sorts by score or name, and its filter box finds ships by name, role or ability (Enter picks the first one found).
 The picked ship's stat card stands beside its player's column, in one narrow column of its own in a smaller window. In a window less than 960 px wide, point at a ship for its card. On a touch screen, tap one.
-T switches the menu between a single **Duel**, a **Team battle**, a **Melee**, the **Gauntlet** and the **Campaign** (the campaign isn't played online; `mode` in `controls.json`).
+T switches the menu between a single **Duel**, a **Melee**, the **Gauntlet** and the **Campaign** (the campaign isn't played online; `mode` in `controls.json`).
 Tab moves between the buttons outside a fight, and Enter or Space presses the one it is on.
 Each computer player has its own **Skill**: Easy, Normal or Hard. `ai.skillLevels` in `config/game.json` says what they do.
-The Arena button (duels, team battles and melees) sets how many hazards there are, or exactly which, and a special rule for every ship.
+The Arena button (duels and melees) sets how many hazards there are, or exactly which, and a special rule for every ship.
 
-The menu remembers its settings between visits: the mode, the arena, and each player's ship, budget, human, computer or target, skill, and how their ship list is sorted.
+The menu remembers its settings between visits: the mode, the arena, the seats of a melee and what they may spend, and each player's ship, human, computer or target, skill, and how their ship list is sorted.
 **Target**, beside Human and Computer for player 2 in a duel, is for practising: it drifts and never shoots, and when it is destroyed
 another comes through a gate, as you do if you lose your own ship. N and B, or the buttons on the screen, change to the next ship of your list and the one before. Quit to menu on the pause screen (Esc) leaves.
 **Settings**, the gear beside the speaker in the corner or F10 (`settings` in `controls.json`), is there on every screen but a fight. It opens a page with what each player sets for themselves
@@ -129,11 +129,9 @@ They are remembered between visits. `?quality=low`, `?quality=high` and `?fps` i
 **How to play**, in the top left corner of the menu and the pause screen, opens a screen with the keys and the basics; the menu points it out on a browser's first visit.
 Esc pauses; in the pause menu either player's up / down keys pick Resume or Quit to menu
 and Enter confirms. A local match that someone is flying in also pauses by itself when you
-switch to another window or tab, or turn a phone upright. Between the duels of a team battle that stops the
-countdown to the next one, as does tapping Esc; holding Esc for a second leaves. (Online the countdown can't be
-paused, but holding Esc leaves there too.) Enter rematches, and the result
-screen keeps score from match to match. The count is kept when a player
-changes ships, and starts again with a match in which one has switched between human and computer, or once someone joins you online. M toggles sound (`mute` in `controls.json`). The
+switch to another window or tab, or turn a phone upright. Enter rematches, and the result
+screen of a duel or a melee keeps score from match to match: for each player, or for each of two teams. The count is kept when a player
+changes ships, and starts again with a match between others: someone has switched between human and computer, changed sides, joined or left. M toggles sound (`mute` in `controls.json`). The
 speaker button in the corner shows a volume slider while the mouse is over it, also on the pause screen. Some keyboards can't register many keys at once
 (ghosting); if one player's keys stop responding, try another layout, or a second keyboard for player 2.
 
@@ -144,7 +142,7 @@ result screen (or H) plays them again. **Highlights afterwards** in the settings
 **Watch replay** on the result screen (or R, `replay` in `controls.json`) shows the last seconds of the fight again (`match.replaySeconds` in
 `config/game.json`, 10 to start with), and dragging
 its timeline goes to any other moment of the fight. Space pauses it, H plays it at half speed and Esc goes back.
-After a team battle it shows the last duel. Online each player can watch on their own, but not if their copy of
+Online each player can watch on their own, but not if their copy of
 the fight had to be corrected from the host's on the way, or if they arrived in the middle of it.
 
 ### Touch screens
@@ -230,7 +228,7 @@ file does (the config editor shows the same note for the field under the cursor)
   sets what the Hazards switch of the menu's Arena panel (low, normal, high) multiplies. `customHazards`
   sets what its words for each hazard picked on its own come to, and `arenaRules` lists its special rules.
 - `config/controls.json`: the keys players have until they pick others (`KeyboardEvent.code` names), including `pause`, `mute` and `mode`. It isn't among the tweaks.
-- `config/teams.json`: team battle budgets and rules (see [Team battles](#team-battles)).
+- `config/teams.json`: the budgets of a melee's teams, and how they are drawn (see [Melee](#melee)).
 - `config/gauntlet.json`: the gauntlet's fights, upgrades and points (see [Gauntlet](#gauntlet)).
 - `config/campaign.json`: the campaign's map, places, flagship and what things cost. (See [Campaign](#campaign).)
 - `config/missions.json`: the missions and goals of a [melee](#melee), and the convoys, wrecks to tow and ships to protect that they and the campaign's battles have.
@@ -326,28 +324,6 @@ Every `config/sound.json` setting outside the recipes, including every event nam
 | `sizePitch` | Loops: the pitch follows the ship's size, (30 / radius) ^ `sizePitch`, so small ships' engines whine and big ones rumble |
 | `positional` | `false` to keep it centred instead of panned toward its source |
 
-## Team battles
-
-Pick **Team battle** at the top of the menu (or press T). Each player sets a
-**budget** and gets a random team of ships whose balance scores add up to no more than
-it. There is no set team size: it follows from the budget, about one ship per 20 points
-(scores run 14 to 28), so 100 points gives 5 ships as a rule, sometimes 4. A team can hold the same ship
-twice, but never with fewer than 3 other ships between the copies. Budgets are per player, so a stronger player can take a smaller one as a handicap.
-Click the ships you want to keep (on a touch screen, tap Keep on them), and New team redraws only the others.
-With the keys, thrust (W / I) and down (S / K) move over your ships, fire (F / .) keeps the one you
-are on, and left or right draws a new team. Go up from the first ship to your budget, which left lowers and right raises.
-
-The teams fight one duel at a time, in the order shown. The winner stays in with the
-crew it has left (crew still out in crewed drones counts as aboard) and faces the other
-team's next ship in a fresh arena; if both ships die, both teams send their next one.
-The battle ends when a team has no ships left, or as a draw if the last two ships take
-each other out. Between duels the standings show for a few seconds, then the next duel
-starts (Enter skips the wait). Rematch replays the same teams; Change teams goes back
-to the menu. Team battles work online too: each player sets their own budget, and the
-host's simulation decides how each duel ended.
-
-Every `config/teams.json` setting is in [docs/config-reference.md](docs/config-reference.md#configteamsjson).
-
 ## Melee
 
 A match in which two to four players all fight at once, or one to four against a mission. Pick **Melee** at the top of the menu.
@@ -358,12 +334,19 @@ On a phone or tablet it is you against computers.
 Online any player can pick it once someone has joined. The first three people to join have a seat beside the host, and whoever comes after them watches until one is free.
 The host can give an open seat to a computer pilot with **Add computer**, which makes room again for a person who comes.
 
-Everyone gets a random team that fits a budget (`meleeBudget` in `config/teams.json`, 60 to start with), and keeps or
-redraws ships as in a team battle. Any player can change the mode, and online only the host the budgets and the arena. An online match starts once everyone is ready.
+Everyone gets a random team of ships whose balance scores add up to no more than their **budget** (`defaultBudget` in `config/teams.json`, 60 to start with).
+There is no set team size: it follows from the budget, about one ship per 20 points (scores run 14 to 28). A team can hold the same ship
+twice, but never with fewer than 3 other ships between the copies. A stronger player can take a smaller budget as a handicap.
+Click the ships you want to keep (on a touch screen, tap Keep on them), and New redraws only the others.
+With the keys, thrust (W / I) and down (S / K) move over your ships, fire (F / .) keeps the one you
+are on, and left or right draws a new team. Go up from the first ship to your budget, which left lowers and right raises.
+Every `config/teams.json` setting is in [docs/config-reference.md](docs/config-reference.md#configteamsjson).
+
+Any player can change the mode, and online only the host the budgets and the arena. An online match starts once everyone is ready.
 When a ship is lost, its player's next one comes in through a gate, and the last player with ships left wins.
 
 **Sides** at the top of the menu makes it a fight of **Two teams**, in any split, instead of a **Free for all**. Each team has one
-list of ships and one budget, the same for both whatever their sizes: `meleeBudget` for each player of the larger team, or what you set by hand.
+list of ships and one budget, the same for both whatever their sizes: `defaultBudget` for each player of the larger team, or what you set by hand.
 Each player starts in one of the first ships, and whoever loses theirs flies the next one that nobody has flown. The last team with ships left wins.
 Shots go through partners, but a hard bump still hurts. The blue team starts on the left and its ships have round rings, the orange team starts on the right and has diamonds
 (`render.teamColors`, `match.teamStartPositions`). The special key, or ⇄, takes a player over to the other team. Online everyone changes their own side and may draw or keep
@@ -519,9 +502,8 @@ waiting sooner. (A host's own page can't come back: the match lives there, so it
 While your tab is hidden, its title says when your opponent joins (with a chime for the host) or is ready.
 
 Anyone else who opens the same code or link after your opponent has joined watches as a
-spectator, up to `maxSpectators`. They see the ship picker and every match and team-battle
-duel live, can join in the middle of one (or between two duels, where they see the standings), and stay through rematches, but they can't pick,
-pause or play. The players see how many people are watching.
+spectator, up to `maxSpectators`. They see the ship picker and every match live, can join in the middle of one,
+and stay through rematches, but they can't pick, pause or play. The players see how many people are watching.
 
 If your opponent leaves, reloads the page or loses the connection, the match ends without a winner, and
 the fight, or the result you were reading, stays on screen until you move on. The host's room stays open:

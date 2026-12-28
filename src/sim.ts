@@ -251,11 +251,10 @@ export class World {
     this.fleets = seats.map(({ ship, joins, reserves = [] }, i) => (joins ? undefined : teamFleets?.[sides[i]]) ?? [ship, ...reserves]);
     // Every ship clears the belt by the biggest hull's size, so all start on the same side of it.
     const biggestHull = Math.max(0, ...seats.map(({ ship }) => ship.radius));
-    seats.forEach(({ ship: cfg, crew, energy }, i) => {
+    seats.forEach(({ ship: cfg, crew }, i) => {
       const s = this.makeShip(cfg, i, biggestHull, sides[i]);
       if (this.teamed) s.nth = this.placesInTeam[i];
       if (crew != null) s.crew = Math.max(1, Math.min(s.crewMax, crew));
-      if (energy != null) s.energy = Math.max(0, Math.min(cfg.energy.max, energy));
       this.add(this.ships, s);
     });
     // (An empty seat has had none of the fleet's ships yet, whatever `nth` says: see `lastFlown`.)

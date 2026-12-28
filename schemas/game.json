@@ -1394,7 +1394,7 @@
     "multiply"
    ],
    "additionalProperties": false,
-   "description": "game.json arenaRules[]: a rule for every ship of a fight. (Crew and battery stay as they are: a team battle carries both over to the next duel, which may have another rule.)",
+   "description": "game.json arenaRules[]: a rule for every ship of a fight. (Crew and battery stay as they are.)",
    "patternProperties": {
     "^_": {}
    }

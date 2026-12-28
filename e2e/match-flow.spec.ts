@@ -1,6 +1,6 @@
 // A local match from the picker to its result, and what a browser does with the keys, the mouse and the
 // focus on the way. (The rest of the flow: test/match-flow.test.ts.)
-import { test, expect, hold, noPixels, openGame } from './fixtures.ts';
+import { test, expect, noPixels, openGame } from './fixtures.ts';
 import type { Page } from '@playwright/test';
 
 test.use({ viewport: { width: 1400, height: 900 } });
@@ -43,8 +43,8 @@ test('Enter starts the match as it is shown, without pressing the last button cl
   expect(await state(page)).toBe('playing');
   expect(await humans(page)).toEqual([true, true]);
 
-  await page.evaluate(() => { window.kirbyMelee.showMenu(); window.kirbyMelee.setMode('team'); });
-  for (const name of ['New team', '+', '−']) {
+  await page.evaluate(() => { window.kirbyMelee.showMenu(); window.kirbyMelee.setMode('melee'); });
+  for (const name of ['New', '+', '−']) {
     const before = await teams(page);
     await column(page, 0).getByRole('button', { name, exact: true }).click();
     const shown = await teams(page);
@@ -103,24 +103,27 @@ const tabTo = async (page: Page, id: string) => {
   throw new Error(`Tab never reached #${id}`);
 };
 
-test('a team battle goes from the picker through its duels to the result', async ({ page }) => {
+test('a melee between two teams goes from the picker to the result, whose score goes on through a rematch', async ({ page }) => {
   await openGame(page);
-  await page.getByRole('button', { name: 'Team battle' }).click();
+  await page.getByRole('button', { name: 'Melee', exact: true }).click();
+  await page.getByRole('button', { name: 'Two teams' }).click();
   await page.locator('#btn-arena').click();
   await page.locator('#arena').getByRole('button', { name: 'High' }).click();
   await page.locator('#btn-arena-done').click();
   await page.locator('#btn-fight').click();
   expect(await page.evaluate(() => window.kirbyMelee.arena.hazards)).toBe('high');
-  const duels = await page.evaluate(() => window.kirbyMelee.picks[1].team.length);
-  expect(duels).toBeGreaterThan(1);
-  for (let left = duels - 1; left > 0; left--) {
-    await destroy(page, 1);
-    await expect(page.locator('#between h1')).toHaveText('You won the duel');
-    await page.locator('#btn-next').click();
-    expect(await state(page)).toBe('playing');
-  }
-  await destroy(page, 1);
+  /** Destroy the ships of the orange team until there are no more. */
+  const win = () => page.evaluate(() => {
+    const k = window.kirbyMelee;
+    k.setRendering(false);
+    for (let i = 0; i < 3000 && k.state === 'playing'; i++) {
+      for (const s of k.world!.ships) { if (s.side === 1) { s.invuln = 0; k.world!.damageShip(s, 9999); } else s.invuln = 99; }
+      k.tick(1 / 60);
+    }
+  });
+  await win();
   await expect(page.locator('#over h1')).toHaveText('Your team wins!');
+  await expect(page.locator('#tally')).toHaveText('Blue team 1 – 0 Orange team');
 
   await page.locator('#btn-replay').click();
   await expect.poll(async () => { await tick(page, 5); return page.locator('#btn-replay-pause').count(); }).toBe(1);
@@ -130,12 +133,8 @@ test('a team battle goes from the picker through its duels to the result', async
   await expect(page.locator('#over')).toBeVisible();
 
   await page.locator('#btn-rematch').click();
-  await destroy(page, 1);
-  await page.locator('#btn-between-quit').click(); // not enough
-  await tick(page, 70);
-  expect(await page.evaluate(() => window.kirbyMelee.state)).toBe('between');
-  await hold(page, page.locator('#btn-between-quit'));
-  await expect(page.locator('#menu')).toBeVisible();
+  await win();
+  await expect(page.locator('#tally')).toHaveText('Blue team 2 – 0 Orange team');
 });
 
 test('Tab reaches the menu\'s buttons, and Enter and Space press the one it is on', async ({ page }) => {
@@ -147,7 +146,7 @@ test('Tab reaches the menu\'s buttons, and Enter and Space press the one it is o
   expect(await focused(page)).toBe('Duel');
   await press(page, 'Tab');
   await press(page, 'Enter');
-  expect(await mode()).toBe('team');
+  expect(await mode()).toBe('melee');
   expect(await state(page), 'Enter pressed the button only').toBe('menu');
   await page.keyboard.press('Shift+Tab');
   await press(page, 'Space');
@@ -235,8 +234,8 @@ test('the pause screen has one highlight, which Tab and the flight keys both mov
 
 test('Space does not press the last clicked budget or team button again', async ({ page }) => {
   await openGame(page);
-  await page.evaluate(() => window.kirbyMelee.setMode('team'));
-  for (const name of ['+', '−', 'New team']) {
+  await page.evaluate(() => window.kirbyMelee.setMode('melee'));
+  for (const name of ['+', '−', 'New']) {
     await column(page, 0).getByRole('button', { name, exact: true }).click();
     const before = await teams(page);
     await press(page, 'Space');

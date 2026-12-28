@@ -590,7 +590,6 @@ export interface NetConfig {
 
 export interface TeamsConfig {
   defaultBudget: WholeNumber;
-  meleeBudget: WholeNumber;
   minBudget: WholeNumber;
   maxBudget: PositiveWhole;
   budgetStep: PositiveWhole;
@@ -603,9 +602,6 @@ export interface TeamsConfig {
    */
   drawAttempts: number;
   drawSlack: NonNegative;
-  survivorKeepsCrew: boolean;
-  survivorKeepsEnergy: boolean;
-  intermissionSeconds: NonNegative;
 }
 
 /** What an upgrade of the gauntlet multiplies: a ship's stats, and what its abilities cost. */
@@ -620,7 +616,7 @@ export interface UpgradeStats {
   primaryCost?: Positive;
 }
 
-/** game.json arenaRules[]: a rule for every ship of a fight. (Crew and battery stay as they are: a team battle carries both over to the next duel, which may have another rule.) */
+/** game.json arenaRules[]: a rule for every ship of a fight. (Crew and battery stay as they are.) */
 export interface ArenaRule {
   id: string;
   name: string;
