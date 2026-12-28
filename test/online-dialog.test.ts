@@ -10,7 +10,7 @@ import type { Peer as PeerType } from 'peerjs';
 import { openGame, type BareGame } from './bare-game.ts';
 import { connection, wait, type RoomLink } from './room.ts';
 import { FakeConn, FakePeer } from './fakes/peerjs.ts';
-import { takeRoomToReopen } from '../src/choices.ts';
+import { takeRoomToReopen, type RoomToReopen } from '../src/choices.ts';
 import { GOODBYE_MS, NO_GAME, NetLink, SPECTATOR } from '../src/net.ts';
 import { PROTOCOL_VERSION, type NetMessage, type StartInfo } from '../src/protocol.ts';
 import type { Game } from '../src/main.ts';
@@ -934,6 +934,65 @@ test('once the old room is open again, the next reload opens it too', async () =
   assert.match(keptRoom(p)!, /QWXYZ/);
 });
 
+/** The page that opens this room again after a reload. `saved`: what the browser remembers. */
+async function reopened(room: RoomToReopen, saved: Record<string, string> = {}): Promise<BareGame> {
+  const p = await openGame({ saved });
+  p.game.lobby.open();
+  void p.game.lobby.host(room);
+  await settle();
+  return p;
+}
+
+/** Whoever hosts with a melee on the menu reloads before anybody has joined, and then a friend does. */
+async function friendAfterReload(kept: (room: RoomToReopen) => RoomToReopen) {
+  const p = await openGame();
+  p.game.setMode('melee');
+  p.game.lobby.open();
+  await host(p);
+  p.leave();
+  const again = await reopened(kept(takeRoomToReopen()!), p.page.localStorage.all());
+  await later(16_000); // (nobody is expected any more)
+  const guest = await knock();
+  guest.emit('data', hello(again.game));
+  return again;
+}
+
+test('a melee picked on the menu is still one after a reload in the room', async () => {
+  assert.equal((await friendAfterReload((room) => room)).game.mode, 'melee');
+});
+
+test('a melee picked on the menu is still one after the reload that an outdated copy needs', async () => {
+  assert.equal((await friendAfterReload(({ code }) => ({ code, token: 'secret' }))).game.mode, 'melee');
+});
+
+test('after two reloads before the guest is back, the seat is still theirs', async () => {
+  let p = await hosting();
+  await knock('secret');
+  for (const _ of ['once', 'twice']) { p.leave(); p = await reopened(takeRoomToReopen()!); }
+  assert.deepEqual((await knock('other')).sent[0], { type: 'welcome', role: 'watch' });
+  assert.deepEqual((await knock('secret')).sent[0], { type: 'welcome', role: 'play' });
+});
+
+test('a fight stays with the old code: under a new one the host only has a room', async () => {
+  const { p } = await fighting();
+  p.leave();
+  const room = takeRoomToReopen()!, again = await openGame();
+  mock.method(NetLink.prototype, 'host', async () => 'FRESH', { times: 1 });
+  await again.game.lobby.host(room);
+  assert.deepEqual([again.game.state, again.game.lobby.code], ['menu', 'FRESH']);
+});
+
+test('a host whose fight can\'t go on after the reload sees the room\'s code, and we hear of it', async () => {
+  mock.method(console, 'error', () => {}, { times: 1 });
+  const { p } = await fighting(), code = p.game.online!.code;
+  p.leave();
+  const room = takeRoomToReopen()!;
+  Object.assign((room.game as { match: object }).match, { n: 5, s: {} });
+  const again = await reopened(room);
+  assert.deepEqual([again.game.state, again.game.overlay, again.text('room-code')], ['menu', 'online', code]);
+  assert.deepEqual(errors.map(({ tags }) => [tags.kind, tags.role]), [['load-match', 'host']]);
+});
+
 test('a host whose friend has yet to join has the same room after a reload', async () => {
   const p = await hosting(), code = p.text('room-code');
   p.leave();
@@ -971,11 +1030,7 @@ test('a host whose browser keeps nothing says goodbye for good', async () => {
 async function reloadedHost() {
   const { p } = await fighting(), code = p.game.online!.code, { time } = p.game.world!;
   p.leave();
-  const room = takeRoomToReopen()!, again = await openGame();
-  again.game.lobby.open();
-  void again.game.lobby.host(room);
-  await settle();
-  return { p: again, code, time };
+  return { p: await reopened(takeRoomToReopen()!), code, time };
 }
 
 test('a host who reloads mid-fight is back in it, waiting for the guest', async () => {
@@ -1220,6 +1275,28 @@ test('a guest whose host\'s page had closed for good hears so after the time tha
   const { p } = await hostClosed();
   for (let i = 0; i < 15 && p.game.lobby.back; i++) { await later(2000); await peerError('peer-unavailable'); }
   assert.equal(status(p), 'Could not get back into the host\'s room. Ask them for a new code.');
+});
+
+test('a host whose page had closed for good is not counted as one who failed to reload', async () => {
+  const { p } = await hostClosed();
+  for (let i = 0; i < 15 && p.game.lobby.back; i++) { await later(2000); await peerError('peer-unavailable'); }
+  assert.deepEqual(counted.filter((c) => /not-reloaded|host-closed/.test(c)), ['online/host-closed']);
+});
+
+test('an Esc meant for the fight doesn\'t close what the host\'s closed page brings up', async () => {
+  const { p } = await hostClosed();
+  p.press('Escape');
+  play(p, 0.1);
+  assert.equal(status(p), CLOSED);
+});
+
+test('with no time to come back, a guest whose host\'s page closes is out of the match at once', async () => {
+  const { game } = await guestFighting();
+  game.config.net.rejoinSeconds = 0;
+  conn().emit('data', { type: 'bye', closing: true });
+  await settle();
+  assert.equal(game.lobby.back, null);
+  assert.ok(game.parted!.reason.startsWith('Your opponent\'s page closed.'), game.parted!.reason);
 });
 
 // The page closes, which may be a reload.

@@ -86,9 +86,9 @@ import { seatToken, rememberSeat, type RoomToReopen } from './choices.ts';
 import { RANDOM_SHIP } from './picks.ts';
 import { MELEE_SEATS, type MeleeSides, type Leaving, type MatchFlow, type PlayerPick } from './match-flow.ts';
 import { MeleeRoom, checkSeats, type SavedSeat } from './melee.ts';
-import type { SideFleet } from './fleets.ts';
+import { checkFleets, type SideFleet } from './fleets.ts';
 import type { DuelResult } from './teams.ts';
-import { forThese, NO_TALLY, packTally, unpackTally, type Tally } from './tally.ts';
+import { checkTally, forThese, NO_TALLY, packTally, unpackTally, type Tally } from './tally.ts';
 import type { Config, DelayTuning, Input, NetConfig, TweakFiles } from './types.ts';
 
 /** Which side each player of a melee is on, as the host sent it: 0 or 1, with someone on each and a ship of these teams' for everyone. Null if not. */
@@ -106,12 +106,14 @@ interface SavedGame {
   mode: MatchMode;
   /** The match under way, as a guest who is back would be sent it, if there is one... */
   match?: NetMessage;
-  /** ...between two fights of a gauntlet, how the last one ended, and what both have taken since... */
-  last?: DuelResult; since?: [number, number][];
+  /** ...between two fights of a gauntlet, how the last one ended, what both have taken since, and what the host has settled on... */
+  last?: DuelResult; since?: [number, number][]; pick?: number | null;
+  /** ...how the guest had left it, if they had (hold)... */
+  goneFor?: string;
   /** ...under which protocol and config it is played... */
   v?: number; config?: string;
-  /** ...by whom, and in a melee, who has which seat. */
-  names?: string[]; seats?: SavedSeat[];
+  /** ...by whom, and in a melee, who has which seat, what the fleets of two teams may cost, and the room's running score, which a mission leaves out. */
+  names?: string[]; seats?: SavedSeat[]; fleets?: SideFleet[]; tally?: Tally;
 }
 
 /** Host: one spectator's connection. */
@@ -181,6 +183,8 @@ interface Return {
   code: string; until: number; every: number; why: string;
   /** Whether we wait for a host who reloads, rather than go back to a match we were lost from. */
   reload: boolean;
+  /** Their page has closed, for good for all we know. */
+  closed?: boolean;
   /** The most seconds each step of a try may take. */
   trySeconds: number;
 }
@@ -263,8 +267,8 @@ export class OnlineLobby {
   /** Host: the room from before a reload, until it is open again. If that fails, hosting tries for it once more. */
   again: RoomToReopen | null = null;
   retryTimer?: ReturnType<typeof setTimeout>;
-  /** The room we last came to watch: whoever comes back to that by themselves doesn't ask for the seat. */
-  private watched = '';
+  /** The room that we last left while we only watched, without a seat (OnlineSession.close): whoever comes back to that by themselves doesn't ask for one. */
+  watched = '';
 
   constructor(game: MatchFlow) { this.game = game; }
 
@@ -382,7 +386,7 @@ export class OnlineLobby {
   /** ...without the dialog, for one who still looks at the fight or its result, and may play on alone meanwhile (returnNote says how it goes). `closed`: the host's page has closed. */
   comeBackBehind(code: string, { closed = false, seconds = RELOAD_WAIT_SECONDS } = {}): void {
     this.reset(code);
-    if (closed) this.waitFor(code, TRYING, seconds);
+    if (closed) this.waitFor(code, TRYING, seconds, true);
     else this.tryToReturn(code, seconds);
     this.game.render();
   }
@@ -405,11 +409,11 @@ export class OnlineLobby {
   waitForReload(code: string, reason: string): void {
     this.game.dialogGrace = DIALOG_GRACE_SECONDS;
     this.show(code);
-    this.waitFor(code, `${reason} If that was a reload, you will rejoin automatically.`, this.game.config.net.rejoinSeconds);
+    this.waitFor(code, `${reason} If that was a reload, you will rejoin automatically.`, this.game.config.net.rejoinSeconds, true);
   }
 
-  private waitFor(code: string, why: string, seconds: number): void {
-    this.back = { code, until: performance.now() + seconds * 1000, every: RELOAD_RETRY_MS, why, reload: true, trySeconds: RELOAD_TRY_SECONDS };
+  private waitFor(code: string, why: string, seconds: number, closed = false): void {
+    this.back = { code, until: performance.now() + seconds * 1000, every: RELOAD_RETRY_MS, why, reload: true, closed, trySeconds: RELOAD_TRY_SECONDS };
     this.setStatus(why);
     this.retry(this.back); // (not at once: their page may still be saying goodbye)
   }
@@ -514,7 +518,7 @@ export class OnlineLobby {
 
   connected(link: NetLink, me: number, code: string): void {
     clearTimeout(this.slowTimer);
-    Object.assign(this, { pending: null, stage: null, watched: me === SPECTATOR ? code : '' });
+    Object.assign(this, { pending: null, stage: null });
     countEvent(`online/connected/${me === 0 ? 'host' : me === SPECTATOR ? 'watch' : 'join'}`);
     this.game.connectOnline(link, me, code);
   }
@@ -540,7 +544,7 @@ export class OnlineLobby {
     else this.game.leaveOnline({ quiet: true });
     if (e.kind === 'peer-unavailable') forgetInvite(); // the only failure that says the room is gone
     if (back?.reload && !final) {
-      countEvent('online/not-reloaded');
+      countEvent(back.closed ? 'online/host-closed' : 'online/not-reloaded');
       this.setStatus(NOT_RELOADED, true);
       return;
     }
@@ -569,6 +573,10 @@ export class OnlineSession {
   melee: MeleeRoom | null = null;
   /** Host, after a reload: the next guest to come starts a melee, as we were in one. */
   meleeNext = false;
+  /** Host, after a reload that no match came back from: the token of the guest whose seat is kept for a while (NetLink), until somebody has it. */
+  private expected = '';
+  /** Host: we are going back to a match from before a reload, which has been counted. */
+  restoring = false;
   /** Host, in a melee: whoever was at the other end of `link` has gone. The room goes on without them. */
   linkLost = false;
   /** In a melee, a guest's page: the picker as it is since the match we still play was over for the host. */
@@ -1101,15 +1109,15 @@ export class OnlineSession {
   /** Host: our room, for the page that comes back if this one is only reloading. Null if there is none to come back to. */
   get roomToReopen(): RoomToReopen | null {
     if (this.me !== 0 || this.gone || this.codeGone) return null;
-    const { token } = this.link;
+    const token = this.link.token || (this.waiting && this.expected);
     return { code: this.code, ...(token && { token }), game: this.savedGame };
   }
 
   private get savedGame(): SavedGame {
-    const g = this.game, { names, melee } = this, mode = matchMode(g), between = g.state === 'between', world = g.world;
+    const g = this.game, { names, melee, goneFor } = this, mode = this.meleeNext ? 'melee' : matchMode(g), between = g.state === 'between', world = g.world;
     if (!this.inMatch || !world || (!between && !this.lock)) return { mode };
     const match = between ? this.endedMatch(world) : this.matchMessage(true);
-    return { mode, match, v: PROTOCOL_VERSION, config: this.configHash, names, ...(between && { last: this.results.at(-1)!, since: this.takenSince }), ...(melee && { seats: melee.toSave }) };
+    return { mode, match, v: PROTOCOL_VERSION, config: this.configHash, names, ...(between && { last: this.results.at(-1)!, since: this.takenSince, pick: g.coop.run!.picked[0] }), ...(this.absence && goneFor && { goneFor }), ...(melee && { seats: melee.toSave, fleets: g.fleets, tally: g.tally }) };
   }
 
   /**
@@ -1117,29 +1125,33 @@ export class OnlineSession {
    * melee the match is paused, and the others are let in as they come. False if there was no match, or it can't go on: with a newer copy of the game, say.
    */
   restore(sent: unknown, token = ''): boolean {
-    const g = this.game, { match: kept, last, since, v, config, names, seats } = (sent ?? {}) as { [K in keyof SavedGame]?: unknown };
+    const g = this.game, { match: kept, last, since, pick, goneFor, v, config, names, seats, fleets, tally } = (sent ?? {}) as { [K in keyof SavedGame]?: unknown };
     if (!kept || typeof kept !== 'object' || v !== PROTOCOL_VERSION || config !== this.configHash) return false;
     const match = kept as Extract<Received, { type: 'match' }>, { link } = this;
     if (seats !== undefined) {
-      const checked = checkSeats(seats);
-      if (!checked) return false;
+      const checked = checkSeats(seats), both = checkFleets(fleets);
+      if (!checked || !both) return false;
       g.mode = 'melee';
       this.linkLost = true;
       this.melee = new MeleeRoom(this, checked);
+      g.fleets = both;
     }
     this.names = [g.myName, cleanName(Array.isArray(names) ? names[1] : '')];
     this.watchMatch(match);
-    if (!this.start) return false; // it made no sense
+    if (!this.start || (this.start.mode === 'melee') !== !!this.melee) return false; // it made no sense
+    if (this.start.mission) g.tally = checkTally(tally);
     if (match.ended === true) {
       const run = g.coop.run, result = run && checkDuelResult(last, limitsOf(run));
       if (!result || !Array.isArray(since)) return false;
-      this.duelSent = true;
+      this.duelSent = this.restoring = true;
       this.duelOver(result);
+      this.restoring = false;
       for (const picks of since as unknown[]) {
         if (!run.choosing || !takesOffers(run, picks)) return false;
         this.taken.push(run.take()!);
       }
       if (!run.choosing) return false; // (then the next fight would have begun)
+      if (isInt(pick)) run.settle(0, pick);
     }
     this.openRoom();
     if (this.melee) {
@@ -1148,15 +1160,16 @@ export class OnlineSession {
       this.lock!.pauseFor(0);
     } else {
       if (token) link.holdSeat?.(token);
-      if (!this.hold()) return false;
+      if (!this.hold(typeof goneFor === 'string' ? goneFor : '')) { link.freeSeat?.(); return false; }
     }
     this.sightChanged();
     return true;
   }
 
-  /** Host, after a reload that no match came back from: wait for a guest, in the mode that we were in. */
-  waitAgain(sent: unknown): void {
-    const { mode } = (sent ?? {}) as { mode?: unknown };
+  /** Host, after a reload that no match came back from: wait for a guest, in the mode that we were in (or the menu's, `picked`). The one with this token is expected. */
+  waitAgain(sent: unknown, picked: string, token = ''): void {
+    const { mode = picked } = (sent ?? {}) as { mode?: unknown };
+    this.expected = token;
     this.waiting = true;
     this.names[0] = this.game.myName;
     this.meleeNext = mode === 'melee';
@@ -1450,6 +1463,7 @@ export class OnlineSession {
   close(closing = false): void {
     if (this.closed) return;
     this.closed = true;
+    this.game.lobby.watched = this.watching ? this.code : '';
     this.waiting = false;
     this.lock = null;
     clearInterval(this.pingTimer);

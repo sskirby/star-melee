@@ -248,7 +248,7 @@ export abstract class MatchFlow {
   // ---------------------------------------------------------------- what the page does (main.ts; never called while the constructor runs)
 
   /** The host / join dialog. */
-  abstract readonly lobby: Pick<OnlineLobby, 'open' | 'seated' | 'comeBack' | 'comeBackBehind' | 'cancel' | 'reopen' | 'askReload' | 'waitForHost' | 'waitForReload'>;
+  abstract readonly lobby: Pick<OnlineLobby, 'open' | 'seated' | 'comeBack' | 'comeBackBehind' | 'cancel' | 'reopen' | 'askReload' | 'waitForHost' | 'waitForReload' | 'watched'>;
   /** The keys held down, and those pressed since the last frame. */
   abstract readonly keys: Pick<Keyboard, 'player' | 'consume' | 'consumeRepeating' | 'consumeEnter' | 'consumeForScreen' | 'clearPressed'>;
   /** The keys that move the highlight on a screen that has one. */
@@ -1262,6 +1262,7 @@ export abstract class MatchFlow {
     if (isNew) this.newSession(link, me, code);
     if (!isOnlineMode(this.mode) || (this.mode === 'gauntlet' && !coop)) this.mode = 'duel'; // (a run for one stays here)
     const session = this.online!;
+    session.meleeNext = false;
     const reading = this.state === 'over' && !!this.parted;
     if (reading) this.parted = null;
     session.begin();
@@ -1290,6 +1291,7 @@ export abstract class MatchFlow {
    * it can't go on) the room waits for a guest, as when one has left.
    */
   reopenOnline(link: Channel, { code, token, game }: RoomToReopen): boolean {
+    const picked = this.mode;
     this.newSession(link, 0, code);
     try {
       if (this.online!.restore(game, token)) return true;
@@ -1303,7 +1305,7 @@ export abstract class MatchFlow {
       this.setOverlay('online');
     }
     this.newSession(link, 0, code);
-    this.online!.waitAgain(game);
+    this.online!.waitAgain(game, picked, token);
     return false;
   }
 

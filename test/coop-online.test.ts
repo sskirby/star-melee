@@ -1132,6 +1132,14 @@ test('a host whose page reloads between two picks still has the first, and so ha
   inStep(r);
 });
 
+test('a mission is counted once, also if the host reloads after it', async () => {
+  clearReports();
+  const r = await missionFailed(), missions = () => counted.filter((c) => /^gauntlet\/coop-.*-failed$/.test(c)).length;
+  assert.equal(missions(), 1);
+  await hostReloaded(r);
+  assert.equal(missions(), 1);
+});
+
 test('a host whose page reloads after a failed mission has it failed still, as has everyone', async () => {
   const r = await missionFailed(), before = runs(r)[0];
   await hostReloaded(r);

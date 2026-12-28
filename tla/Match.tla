@@ -392,8 +392,8 @@ Drop ==
   /\ lvl' = [lvl EXCEPT ![G] = 0] /\ nth' = [nth EXCEPT ![G] = 0]
   /\ UNCHANGED <<drifts, fate, result, toggles, stale, hcfg, acked, tweaks, mixed, editing, saving, opens, levels, undone>>
 
-(* The host's page reloads in the middle of a match, whether the guest is there or not. It keeps the match as it stands, and forgets
-   the rest: what either had settled on, and all it knew of the guest, whose seat it keeps (OnlineSession.restore). The guest is on its way back, as after Drop. *)
+(* The host's page reloads in the middle of a match, whether the guest is there or not. It keeps the match as it stands, with what the
+   host had settled on, and forgets the rest: all it knew of the guest, whose seat it keeps (OnlineSession.restore). The guest is on its way back, as after Drop. *)
 Reload ==
   /\ drops < MaxDrops /\ st[H] \in {"playing", "between"}
   /\ link' = "kept" /\ drops' = drops + 1
@@ -402,7 +402,7 @@ Reload ==
   /\ wover' = [wover EXCEPT ![G] = FALSE] /\ drift' = FALSE /\ held' = None
   /\ grace' = [p \in Ps |-> FALSE]
   /\ chan' = [c \in {"HG", "GH"} |-> <<>>]
-  /\ pk' = [p \in Ps |-> <<0, 0>>] /\ tk' = [tk EXCEPT ![G] = [r \in Rounds |-> <<>>]] /\ cover' = FALSE
+  /\ pk' = [p \in Ps |-> IF p = H THEN <<pk[H][1], 0>> ELSE <<0, 0>>] /\ tk' = [tk EXCEPT ![G] = [r \in Rounds |-> <<>>]] /\ cover' = FALSE
   /\ gcfg' \in {0, 1} /\ acked' = NoCfg /\ loading' = NoCfg /\ waiting' = NoStart
   /\ lvl' = [lvl EXCEPT ![G] = 0] /\ nth' = [p \in Ps |-> 0]
   /\ UNCHANGED <<odd, drifts, fate, result, toggles, stale, hcfg, tweaks, mixed, editing, saving, opens, levels, undone>>

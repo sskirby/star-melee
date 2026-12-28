@@ -53,8 +53,8 @@ export type SavedSeat = Pick<Seat, 'id' | 'token'> & { budget: number };
 /** The seats that this page kept, or null if they make no sense. */
 export function checkSeats(saved: unknown): SavedSeat[] | null {
   if (!Array.isArray(saved) || !saved.length || saved.length > MELEE_SEATS) return null;
-  const seats = saved.map((s: { [K in keyof SavedSeat]?: unknown } | null) =>
-    (typeof s?.id === 'string' && typeof s.token === 'string' && isNum(s.budget) ? { id: s.id, token: s.token, budget: s.budget } : null));
+  const seats = saved.map((s: { [K in keyof SavedSeat]?: unknown } | null, i) =>
+    (typeof s?.id === 'string' && typeof s.token === 'string' && isNum(s.budget) && (i || !s.token) /* the host's own */ ? { id: s.id, token: s.token, budget: s.budget } : null));
   return seats.every((s) => s !== null) ? seats : null;
 }
 

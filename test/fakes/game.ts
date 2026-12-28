@@ -20,6 +20,7 @@ export class FakeGame extends MatchFlow {
   /** Host: why the room is waiting for another player, and whether they can reach it; null once one has come. */
   awaiting: { reason: string; broker: BrokerState } | null = null;
   lobby = {
+    watched: '',
     open: (code?: string) => { this.joining = code ?? null; },
     seated() {},
     comeBack: (code: string) => { this.joining = code; },

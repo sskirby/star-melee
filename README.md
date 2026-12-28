@@ -507,7 +507,11 @@ Your browser remembers it. Names aren't unique, and nobody checks who uses one.
 If your page reloads or your connection drops in the middle of a match you joined, you get back into it: the
 host's game stands still, keeps your seat for `rejoinSeconds` (30), and goes on from the same spot, paused, once you
 are back. A page that only lost touch tries by itself; otherwise open the invite link again in the same browser. The host can stop
-waiting sooner. (A host's own page can't come back: the match lives there, so its reload still ends the game.)
+waiting sooner.
+
+The host's page can reload too: it opens the same room again, with the match that was on in it, and the others join
+again by themselves (they wait `rejoinSeconds`, as they can't tell a reload from a tab closed for good). If the match can't go on, because
+the game was updated in a way that changes fights, only the room comes back.
 
 While your tab is hidden, its title says when your opponent joins (with a chime for the host) or is ready.
 
