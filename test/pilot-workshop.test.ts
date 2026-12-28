@@ -7,7 +7,7 @@ import { readFile, writeFile } from 'node:fs/promises';
 import path from 'node:path';
 import { loadRoster } from '../tools/fights.ts';
 import { flyAll, type Limits } from '../pilots/pool.ts';
-import { COMPUTERS } from '../pilots/bouts.ts';
+import { COMPUTERS, type Bout, type Entrant, type Result } from '../pilots/bouts.ts';
 import { CONTESTANTS, costOf } from '../pilots/authors/contestants.ts';
 import { Failed, type Answer, type Call } from '../pilots/authors/models.ts';
 import { apart, contenders, startBench, Workbench, type Remote } from '../pilots/workshop/bench.ts';
@@ -47,15 +47,35 @@ test('an author is told of the practice ships, but not which ships are held back
 
 const THRUSTS = 'function think() { return { thrust: true }; }', LOGS = 'function think() { log("here"); return {}; }';
 const HANGS = 'function think() { return [].indexOf.call({ length: 2 ** 53 - 1 }, 1); }';
-/** Fights of a few seconds, on one thread: nothing here is about how well anybody flies. */
-const BRIEFLY = { seconds: 2, threads: 1 };
+
+/** Programs for made-up fights (`madeUp`), which go by the strength alone. All others count as even. */
+const STRONG = '// strength 2', EVEN = '// strength 1', WEAK = '// strength 0';
+const strengthOf = ({ code }: Entrant) => Number(/^\/\/ strength (\d)/.exec(code ?? '')?.[1] ?? 1);
+/**
+ * Stands in for the fights, for tests of what the bench does with their results: the stronger of two wins, and equals draw.
+ * `strength` can say who is how strong, against whom and where, and `hangs` who runs for far too long.
+ */
+const madeUp = (strength: (e: Entrant, foe: Entrant, bout: Bout) => number = strengthOf, hangs: (e: Entrant) => boolean = () => false): typeof flyAll => async (entrants, bouts) => {
+  const out = new Set(bouts.flatMap((b) => b.seats).filter((n) => hangs(entrants[n])));
+  const results = bouts.filter((b) => !b.seats.some((n) => out.has(n))).map((bout): Result => {
+    const [a, b] = bout.seats.map((n) => entrants[n]), points = (Math.sign(strength(a, b, bout) - strength(b, a, bout)) + 1) / 2;
+    const end = (lost: boolean) => (lost ? { crew: 0, killer: 'combat' as const } : { crew: 5, killer: null }), fine = () => ({ count: 0, first: null, grounded: false });
+    return { ...bout, points, seconds: 20 + bout.arena, body: 'planet', ends: [end(points === 0), end(points === 1)], faults: [fine(), fine()], logs: [[], []] };
+  });
+  return { results, disqualified: [...out].sort((a, b) => a - b) };
+};
 
 /** Uses tools one after the other, and gives what each answered. */
 let asked = 0;
 const use = (b: Workbench, ...calls: [string, unknown][]) => b.answer(calls.map(([tool, input]) => ({ id: `call-${asked++}`, tool, input })));
-const withBench = (what: (b: Workbench, folder: string) => Promise<void>, limits: Limits = BRIEFLY) => withFolder(async (folder) => what(await Workbench.open(folder, 'one', limits), folder));
+const withBench = (what: (b: Workbench, folder: string) => Promise<void>, fly = madeUp()) => withFolder(async (folder) => what(await Workbench.open(folder, 'one', {}, fly), folder));
 
-test('a program that can\'t be loaded is said to be wrong, and can\'t be saved', () => withBench(async (b) => {
+/** Real fights of a few seconds, on one thread: nothing here is about how well anybody flies. */
+const BRIEFLY = { seconds: 2, threads: 1 };
+/** A bench whose fights are really flown, which takes a quarter of a second or more each time: for what a program does in them. */
+const withFights = (what: (b: Workbench, folder: string) => Promise<void>, limits: Limits = BRIEFLY) => withFolder(async (folder) => what(await Workbench.open(folder, 'one', limits), folder));
+
+test('a program that can\'t be loaded is said to be wrong, and can\'t be saved', () => withFights(async (b) => {
   const [written, saved] = await use(b, ['write_program', { code: 'function think( {' }], ['save_version', {}]);
   assert.ok(written.includes('SyntaxError'), written);
   assert.ok(saved.includes('isn\'t saved'), saved);
@@ -108,11 +128,11 @@ test('fights are in new arenas each time, unless old ones are asked for', () => 
 }));
 
 test('a fight that the same programs had before costs nothing, and comes out the same', () => withBench(async (b) => {
-  b.state.code = DIVES;
+  b.state.code = WEAK;
   const fly: [string, unknown] = ['fly', { against: ['easy'], fights: 4, first_arena: 0 }], [before, again] = await use(b, fly, fly);
   assert.equal(again, before);
   assert.equal(b.fightsLeft, FIGHTS - 4);
-}, { seconds: 15, threads: 2 }));
+}));
 
 test('a fight that counts again names its enemy as it is called now', () => withBench(async (b) => {
   b.state.code = THRUSTS;
@@ -147,7 +167,7 @@ test('a pilot can fight its author\'s older versions', () => withBench(async (b)
   assert.ok(flown.includes('| v1 | '), flown);
 }));
 
-test('a pilot can fight the rivals, and its author isn\'t given their code', () => withBench(async (b) => {
+test('a pilot can fight the rivals, and its author isn\'t given their code', () => withFights(async (b) => {
   b.state.code = THRUSTS;
   const [flown, read, copied] = await use(b, ['fly', { against: ['rival_1', 'rival_2'], fights: 4 }], ['read_program', { version: 'rival_1' }], ['restore_version', { version: 'rival_1' }]);
   assert.ok(flown.includes('| rival_1 | ') && flown.includes(' against rival_2 in '), flown);
@@ -184,7 +204,7 @@ test('no more than 480 fights are flown at once', () => withBench(async (b) => {
   assert.ok(flown.includes('480 are the most at once'), flown);
 }));
 
-test('fights with a pilot that hangs don\'t count for anybody, and it is named', () => withBench(async (b) => {
+test('fights with a pilot that hangs don\'t count for anybody, and it is named', () => withFights(async (b) => {
   b.state.code = HANGS;
   b.state.programs.hangs = b.state.code;
   b.state.versions.push({ name: 'v1', hash: 'hangs', note: '' });
@@ -213,66 +233,70 @@ test('two programs are compared in the same arenas', () => withBench(async (b) =
   assert.deepEqual(flown.slice(4), flown.slice(0, 4));
 }));
 
-test('the key of an ability can be switched off for one of two programs', () => withBench(async (b) => {
+test('the key of an ability can be switched off for one of two programs', () => withFights(async (b) => {
   b.state.code = FIRES;
   const [, plain, muted] = await use(b, ['compare', { a: 'current', b: 'current', b_without: 'primary', against: ['easy'], fights: 2 }], ['inspect_fight', { fight: 1 }], ['inspect_fight', { fight: 3 }]);
   assert.ok(plain.includes('you used primary'), plain);
   assert.ok(!muted.includes('you used primary'), muted);
 }));
 
-/** Compares a ship that falls into the body in the middle with one that stays in orbit, as `a` and `b`, in so many fights. */
-const divesOrNot = (fights: number, what: (compared: string) => void) => withBench(async (b) => {
-  b.state.code = DIVES;
+/** Compares a weak program with one that is as good as its foe, as `a` and `b`, in so many fights. */
+const weakAndEven = (fights: number, what: (compared: string) => void, fly = madeUp()) => withBench(async (b) => {
+  b.state.code = WEAK;
   await use(b, ['save_version', {}]);
-  b.state.code = DRIFTS;
+  b.state.code = EVEN;
   const [compared] = await use(b, ['compare', { a: 'v1', b: 'current', against: ['easy'], fights }]);
   what(compared);
-}, { seconds: 15, threads: 2 });
-const DRIFTS = 'function think() { return {}; }';
-const DIVES = 'function think({ me, body }) { const to = Math.atan2(body.y - me.y, body.x - me.x) - me.angle; return { turn: Math.atan2(Math.sin(to), Math.cos(to)), thrust: true }; }';
+}, fly);
 
-test('a comparison says which program did better, if it did so in enough arenas', () => divesOrNot(16, (compared) => {
+test('a comparison says which program did better, if it did so in enough arenas', () => weakAndEven(16, (compared) => {
   assert.match(compared, /The difference is \+\d.* for current\. That is more than luck explains/);
   assert.match(compared, /current did better in \d+ fights .* and worse in no fight/);
 }));
 
-test('a comparison says with which ships a program did better', () => divesOrNot(16, (compared) => assert.match(compared, /gained or lost by your ship: \w+ \+\d/)));
+test('a comparison says with which ships a program did better', () => weakAndEven(16, (compared) => assert.match(compared, /gained or lost by your ship: \w+ \+\d/)));
 
-test('a comparison in a few arenas says that it can\'t tell', () => divesOrNot(4, (compared) => assert.ok(compared.includes('too few arenas to tell'), compared)));
+test('a comparison that comes out better here and worse there says that it can be luck', () => weakAndEven(16, (compared) => assert.ok(compared.includes('That can be luck'), compared),
+  madeUp((e, _foe, { arena }) => (e.code === EVEN ? arena % 2 * 2 : 1))));
 
-test('a fight can be looked into second by second, with what the pilot logged', () => withBench(async (b) => {
+test('a comparison in a few arenas says that it can\'t tell', () => weakAndEven(4, (compared) => assert.ok(compared.includes('too few arenas to tell'), compared)));
+
+test('a fight can be looked into second by second, with what the pilot logged', () => withFights(async (b) => {
   b.state.code = LOGS;
   const [, seen] = await use(b, ['fly', { against: ['easy'], fights: 2 }], ['inspect_fight', { fight: 2 }]);
   assert.ok(seen.includes('| 0 | ') && seen.includes('| 1 | '), seen);
   assert.ok(seen.endsWith('here'), seen);
 }));
 
-test('a part of a fight can be looked into', () => withBench(async (b) => {
+test('a part of a fight can be looked into', () => withFights(async (b) => {
   b.state.code = LOGS;
   const [, start, end] = await use(b, ['fly', { against: ['easy'], fights: 2 }], ['inspect_fight', { fight: 1, to: 0.5 }], ['inspect_fight', { fight: 1, from: 1 }]);
   const rows = (seen: string) => seen.split('\n').filter((l) => /^\| \d/.test(l)).map((l) => l.split(' | ')[0]);
   assert.deepEqual([rows(start), rows(end)[0]], [['| 0'], '| 1']);
 }));
 
-test('a look at a time after the end of a fight says how long that was', () => withBench(async (b) => {
+test('a look at a time after the end of a fight says how long that was', () => withFights(async (b) => {
   b.state.code = LOGS;
   const [, seen] = await use(b, ['fly', { against: ['easy'], fights: 2 }], ['inspect_fight', { fight: 1, from: 100 }]);
   assert.ok(seen.includes('drawn after 2 s') && seen.includes('the fight lasted 2 s'), seen);
 }));
 
-test('an ability that is held shows as used', () => withBench(async (b) => {
+test('an ability that is held shows as used', () => withFights(async (b) => {
   b.state.code = 'function think() { return { secondary: true }; }';
   const [, seen] = await use(b, ['fly', { against: ['easy'], fights: 2, ships: ['stasis_warden'] }], ['inspect_fight', { fight: 1 }]);
   assert.ok(seen.includes('you held secondary (channel)'), seen);
 }));
 
-test('a moment after a ship is lost shows the last that its pilot was told', () => withBench(async (b) => {
+const DRIFTS = 'function think() { return {}; }';
+const DIVES = 'function think({ me, body }) { const to = Math.atan2(body.y - me.y, body.x - me.x) - me.angle; return { turn: Math.atan2(Math.sin(to), Math.cos(to)), thrust: true }; }';
+
+test('a moment after a ship is lost shows the last that its pilot was told', () => withFights(async (b) => {
   b.state.code = DIVES;
   const [, seen] = await use(b, ['fly', { against: ['easy'], fights: 2 }], ['inspect_moment', { fight: 1, time: 100 }]);
   assert.ok((JSON.parse(seen.slice(seen.indexOf('{'))) as { me: { crew: number } }).me.crew > 0, seen);
 }, { seconds: 15, threads: 2 }));
 
-test('a moment of a fight shows what the pilot was told then, and what it pressed', () => withBench(async (b) => {
+test('a moment of a fight shows what the pilot was told then, and what it pressed', () => withFights(async (b) => {
   b.state.code = THRUSTS;
   const [, seen] = await use(b, ['fly', { against: ['easy'], fights: 2 }], ['inspect_moment', { fight: 1, time: 1.05 }]);
   assert.ok(seen.startsWith('At 1.00 s you pressed thrust'), seen);
@@ -288,60 +312,81 @@ test('a fight that is played again goes as it went', async () => {
 
 test('who asks again after a crash gets the same answers, and nothing is done twice', () => withBench(async (b, folder) => {
   const calls = [{ id: 'a', tool: 'write_program', input: { code: THRUSTS } }, { id: 'b', tool: 'save_version', input: {} }];
-  const first = await b.answer(calls), again = await Workbench.open(folder, 'one', BRIEFLY);
+  const first = await b.answer(calls), again = await Workbench.open(folder, 'one', {}, madeUp());
   assert.deepEqual(await again.answer(calls), first);
   assert.equal(again.state.versions.length, 1);
 }));
 
-/** A bench whose fights last just long enough for a ship that dives to be lost. The rivals only drift, as the real ones think so much that a choice would take half a minute. */
-const choosing = (what: (b: Workbench, folder: string) => Promise<void>) => withBench(async (b, folder) => {
+test('the best of the saved versions counts, not the last, in real fights too', () => withFights(async (b, folder) => {
+  // (The real rivals think so much that this would take ten times as long.)
   for (const r of RIVALS) b.rivals[r] = DRIFTS;
-  await what(b, folder);
-}, { seconds: 4, threads: 2 });
-
-test('the best of the saved versions counts, not the last', () => choosing(async (b, folder) => {
   b.state.code = DRIFTS;
   await use(b, ['save_version', {}]);
   b.state.code = DIVES;
   assert.equal((await b.choose(1))!.name, 'v1');
   assert.equal(await readFile(path.join(folder, 'final', 'one.js'), 'utf8'), DRIFTS);
-}));
+}, { seconds: 4, threads: 2 }));
 
-test('work that goes on after the choice leads to a new one', () => choosing(async (b) => {
-  await use(b, ['write_program', { code: DIVES }]);
-  await b.choose(1);
-  await use(b, ['write_program', { code: DRIFTS }]);
-  assert.equal((await b.choose(1))!.name, 'v2');
-}));
-
-test('only the last twelve versions are compared in the end', () => choosing(async (b) => {
-  for (let n = 0; n < 13; n++) {
-    b.state.programs[n] = n ? `${DIVES} // ${n}` : DRIFTS;
+/** Saves these programs as v1, v2... */
+function saved(b: Workbench, ...codes: string[]): void {
+  for (const [n, code] of codes.entries()) {
+    b.state.programs[n] = code;
     b.state.versions.push({ name: `v${n + 1}`, hash: String(n), note: '' });
   }
-  assert.notEqual((await b.choose(1))!.name, 'v1');
+}
+
+test('of two versions that did as well the later counts', () => withBench(async (b) => {
+  saved(b, EVEN, `${EVEN}, again`);
+  assert.equal((await b.choose())!.name, 'v2');
+}));
+
+const isComputer = (e: Entrant) => e.skill !== undefined;
+test('a version that beats the rivals counts for more than one that beats the computer pilots', () => withBench(async (b) => {
+  saved(b, 'beats rivals', 'beats computers');
+  assert.equal((await b.choose())!.name, 'v1');
+}, madeUp((e, foe) => (e.code === (isComputer(foe) ? 'beats computers' : 'beats rivals') ? 2 : 1))));
+
+test('a version that only did best in the first round doesn\'t count', () => withBench(async (b) => {
+  saved(b, 'best later', 'best at first');
+  assert.equal((await b.choose(4))!.name, 'v1');
+}, madeUp((e, _foe, { arena }) => (e.code === (arena < 4 ? 'best at first' : 'best later') ? 2 : 1))));
+
+test('a version that ran for far too long isn\'t chosen', () => withBench(async (b) => {
+  saved(b, WEAK, STRONG);
+  assert.equal((await b.choose())!.name, 'v1');
+}, madeUp(strengthOf, (e) => e.code === STRONG)));
+
+test('work that goes on after the choice leads to a new one', () => withBench(async (b) => {
+  await use(b, ['write_program', { code: WEAK }]);
+  await b.choose();
+  await use(b, ['write_program', { code: EVEN }]);
+  assert.equal((await b.choose())!.name, 'v2');
+}));
+
+test('only the last twelve versions are compared in the end', () => withBench(async (b) => {
+  saved(b, STRONG, ...Array.from({ length: 12 }, (_, n) => `${WEAK}, ${n}`));
+  assert.notEqual((await b.choose())!.name, 'v1');
 }));
 
 test('a program that was saved more than once is compared once, and takes no place of another', () => {
-  const saved = (name: string, hash: string) => ({ name, hash, note: '' }), others = Array.from({ length: 11 }, (_, n) => saved(`v${n + 2}`, `other ${n}`));
-  assert.deepEqual(contenders([saved('v1', 'same'), ...others, saved('v13', 'same')]).map((v) => v.name), [...others.map((v) => v.name), 'v13']);
+  const version = (name: string, hash: string) => ({ name, hash, note: '' }), others = Array.from({ length: 11 }, (_, n) => version(`v${n + 2}`, `other ${n}`));
+  assert.deepEqual(contenders([version('v1', 'same'), ...others, version('v13', 'same')]).map((v) => v.name), [...others.map((v) => v.name), 'v13']);
 });
 
 test('the best versions fly three times as many more fights, and all of them count', () => withBench(async (b) => {
   b.state.code = THRUSTS;
   assert.equal((await b.choose(1))!.arenas, 4);
-}, { seconds: 0.2, threads: 1 }));
+}));
 
 test('no version is chosen if a rival ran for far too long', () => withBench(async (b) => {
   b.state.code = THRUSTS;
-  b.rivals.rival_2 = HANGS;
-  await assert.rejects(b.choose(1), /rival_2 ran for far too long/);
-}, { ...BRIEFLY, patience: 1000 }));
+  await assert.rejects(b.choose(), /rival_2 ran for far too long/);
+}, madeUp(strengthOf, (e) => e.name === 'rival_2')));
 
 test('a program that was never saved is one of those compared in the end', () => withBench(async (b) => {
   b.state.code = THRUSTS;
   assert.equal((await b.choose(1))!.name, 'v1');
-}, { seconds: 0.2, threads: 1 }));
+}));
 
 test('an author with no program that flies has no pilot', () => withBench(async (b) => assert.equal(await b.choose(), null)));
 

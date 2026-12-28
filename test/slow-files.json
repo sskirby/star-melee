@@ -1,9 +1,9 @@
 {
  "test/replays.test.ts": 165,
- "test/pilot-workshop.test.ts": 109,
  "test/pilot-ratings.test.ts": 74,
  "test/scene.test.ts": 63,
  "test/simulate.test.ts": 55,
+ "test/pilot-workshop.test.ts": 40,
  "test/online.test.ts": 32,
  "test/pilot-versions.test.ts": 30,
  "test/gauntlet-replay.test.ts": 27,
