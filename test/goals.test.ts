@@ -197,7 +197,8 @@ test('attackers whose last ship is lost as the second wreck burns up have lost',
 
 test('only the defenders have a gate to tow a wreck to', () => {
   const w = fight(TOW);
-  assert.deepEqual([0, 1].map((side) => !!goalOf(w, side)), [false, true]);
+  const firstDefender = w.sides.indexOf(1);
+  assert.deepEqual([0, 1].map((side) => goalOf(w, side)?.player), [undefined, firstDefender]);
 });
 
 test('an attacker does not hook the wreck', () => {
@@ -210,7 +211,7 @@ test('an attacker does not hook the wreck', () => {
 /** A tow job of so many wrecks, of which so many are to burn up. */
 const towJob = (wrecks: number, burned: number) => ({ ...campaign, goals: { ...campaign.goals, tow: { wrecks, burned } } });
 
-test('one saved wreck is enough where all the others are to burn up', () => {
+test('no more wrecks are to burn up than there are', () => {
   const { wins, burns } = goalFight(towJob(2, 9), TOW, [0, 1]).tug!;
   assert.deepEqual([wins, burns], [1, 2]);
 });
