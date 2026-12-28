@@ -2,188 +2,316 @@
 // How they are played before the result: test/highlight-screens.test.ts.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { byId, config, duel, seated, still } from './arena.ts';
-import { fightRoasts, highlightsOf, noteLosses, type FightLoss, type FightStory, type Highlight } from '../src/highlights.ts';
+import { byId, config, duel, hold, run } from './arena.ts';
+import { FightLog, fightRoasts, highlightsOf, type FightLoss, type FightStory, type HighlightKind } from '../src/highlights.ts';
 import { loadWorld, saveWorld } from '../src/netstate.ts';
 import { World } from '../src/sim.ts';
 import type { GameConfig, HighlightsConfig } from '../src/types.ts';
 
+const TALON = byId('talon_interceptor').name, BASTION = byId('bastion_carrier').name;
 /** Steps in this many seconds. */
 const steps = (seconds: number) => Math.round(seconds / duel('talon_interceptor', 'bastion_carrier').w.dt);
+
 /** Lines that tell what they were filled in with. */
-const LINES: HighlightsConfig['lines'] = { trade: ['{ship} and {other}'], streak: ['{ship} saw {count}'], close: ['{ship} with {crew}'], final: ['{ship} ended it'] };
+const LINES: HighlightsConfig['lines'] = {
+  trade: ['{ship} and {other}'], streak: ['{ship} got {count}'], close: ['{ship} with {crew}'], final: ['{ship} ended it'],
+  snipe: ['{killer} got {ship} from {distance}'], mismatch: ['{ship} gave {dealt} and took {taken} from {killer}'],
+};
 const rules = (changes: Partial<HighlightsConfig> = {}): GameConfig => ({
   ...config,
   roasts: { topSpeedFraction: 0.5, centralBody: ['{ship} hit {body}'], asteroid: ['{ship} hit a rock'] },
-  highlights: { most: 5, secondsBefore: 2, secondsAfter: 1, tradeSeconds: 1, streak: 3, closeCrewShare: 0.15, lines: LINES, ...changes },
+  highlights: { most: 5, secondsBefore: 2, secondsAfter: 2, tradeSeconds: 1, streak: 3, closeCrewShare: 0.15, snipeDistance: 800, mismatch: { takenShare: 0.8, dealtShare: 0.1 }, lines: LINES, ...changes },
 });
 
 let id = 100;
-/** A ship of this side is lost `at` seconds into the fight, shot down unless it `crashed`, with these left flying. */
-const loss = (ship: string, side: number, at: number, { crashed = false, rival = undefined as number | undefined, survivors = [] as FightLoss['survivors'] } = {}): FightLoss => ({
-  ship, side, seat: side, nth: 0, id: id++, step: steps(at), maxSpeed: 100, body: 'Terra', rival, survivors, crash: crashed ? { what: 'centralBody', speed: 90 } : undefined as never,
+/** A ship of this side is lost `at` seconds into the fight. Unless told otherwise, it was shot down from close by and had hit back. */
+const loss = (ship: string, side: number, at: number, change: Partial<FightLoss> = {}): FightLoss => ({
+  ship, side, seat: side, nth: 0, seats: 2, id: id++, step: steps(at), maxSpeed: 100, body: 'Terra', crash: null, crewMax: 20, taken: 20, dealt: 15, killer: { id: 1, ship: 'Hero', distance: 200 }, ...change,
 });
-/** Two rivals are lost, the second this many seconds after the first. */
-function trade(a: string, b: string, apart: number, crashed = false): [FightLoss, FightLoss] {
-  const second = loss(b, 1, 10 + apart);
-  return [loss(a, 0, 10, { crashed, rival: second.id }), second];
+const crash = (ship: string, side: number, at: number): FightLoss => loss(ship, side, at, { crash: { what: 'centralBody', speed: 90 }, killer: null });
+/** Two ships destroy each other, the second this many seconds after the first. */
+function trade(a: string, b: string, at: number, apart: number): FightLoss[] {
+  const [first, second] = [loss(a, 0, at), loss(b, 1, at + apart)];
+  return [{ ...first, killer: { id: second.id, ship: b, distance: 200 } }, { ...second, killer: { id: first.id, ship: a, distance: 200 } }];
 }
-const flying = (ship: string, side: number) => ({ ship, side, id: id++ });
 
 /** A fight of 60 seconds with these losses, still far from its end, so that nothing is said of how it ended. */
 const fight = (...losses: FightLoss[]): FightStory => ({ losses, steps: steps(60), world: duel('talon_interceptor', 'bastion_carrier').w });
-const kinds = (clips: Highlight[]) => clips.map((c) => c.kind);
-const lines = (clips: Highlight[]) => clips.flatMap((c) => c.lines);
+const moments = (story: FightStory, cfg = rules()) => highlightsOf(story, cfg).flatMap((c) => c.moments);
+const kinds = (story: FightStory, cfg = rules()) => moments(story, cfg).map((m) => m.kind);
+const lines = (story: FightStory, cfg = rules()) => moments(story, cfg).map((m) => m.line);
 
-/** Player 1 has just won with this share of its crew, by shooting down player 2's ship. */
-function won(crewShare: number, ...before: FightLoss[]): FightStory {
-  const { w, s, t } = duel('talon_interceptor', 'bastion_carrier'), losses = [...before];
+/** Player 1's Talon has just won with this share of its crew, by shooting down player 2's Bastion Carrier at 59 seconds of 60. */
+function won(crewShare: number, { before = [], set = () => {} }: { before?: FightLoss[]; set?: (w: World) => void } = {}): FightStory {
+  const { w, s, t } = duel('talon_interceptor', 'bastion_carrier'), log = new FightLog(w);
   s.crew = Math.max(1, Math.round(crewShare * s.crewMax));
-  w.damageShip(t, 999);
-  noteLosses(losses, w, steps(59));
-  w.step([]);
+  w.damageShip(t, 999, t.x, t.y, null, s);
+  log.look(steps(59));
+  log.losses[0].dealt = 30; // (or it would be a one-sided loss)
   w.winner = 0;
-  return { losses, steps: steps(60), world: w };
+  set(w);
+  return { losses: [...before, ...log.losses], steps: steps(60), world: w };
 }
 
 test('a fight in which ships were only shot down has no highlights', () => {
-  assert.deepEqual(highlightsOf(fight(loss('A', 0, 10), loss('B', 1, 20)), rules()), []);
+  assert.deepEqual(kinds(fight(loss('A', 0, 10), loss('B', 1, 20))), []);
+});
+
+test('the last blow alone is no highlight', () => {
+  assert.deepEqual(kinds(won(0.6, { before: [loss('A', 1, 10)] })), []);
 });
 
 test('a ship that flew itself to death is a highlight, with its roast', () => {
-  const [clip, ...more] = highlightsOf(fight(loss('A', 0, 10, { crashed: true })), rules());
-  assert.equal(more.length, 0);
-  assert.equal(clip.kind, 'crash');
-  assert.deepEqual(clip.lines, ['A hit Terra']);
+  const story = fight(crash('A', 0, 10));
+  assert.deepEqual(kinds(story), ['crash']);
+  assert.deepEqual(lines(story), ['A hit Terra']);
 });
 
 test('a highlight starts some seconds before the loss and ends some after it', () => {
-  const [clip] = highlightsOf(fight(loss('A', 0, 10, { crashed: true })), rules());
-  assert.deepEqual([clip.start, clip.at, clip.end], [steps(8), steps(10), steps(11)]);
+  const [{ start, end, moments: [{ at }] }] = highlightsOf(fight(crash('A', 0, 10)), rules());
+  assert.deepEqual([start, at, end], [steps(8), steps(10), steps(12)]);
 });
 
 test('a highlight stays within the fight', () => {
-  const [first, last] = highlightsOf(fight(loss('A', 0, 1, { crashed: true }), loss('B', 0, 59.5, { crashed: true })), rules());
+  const [first, last] = highlightsOf(fight(crash('A', 0, 1), crash('B', 0, 59.5)), rules());
   assert.equal(first.start, 0);
   assert.equal(last.end, steps(60));
 });
 
-test('two enemies lost within a second have taken each other out', () => {
-  const clips = highlightsOf(fight(...trade('A', 'B', 0.5)), rules());
-  assert.deepEqual(kinds(clips), ['trade']);
-  assert.deepEqual(lines(clips), ['A and B']);
+test('two ships that destroy each other within a second are a double loss', () => {
+  const story = fight(...trade('A', 'B', 10, 0.5));
+  assert.deepEqual(kinds(story), ['trade']);
+  assert.deepEqual(lines(story), ['A and B']);
 });
 
-test('two enemies lost further apart have not', () => {
-  assert.deepEqual(highlightsOf(fight(...trade('A', 'B', 1.5)), rules()), []);
+test('two ships that destroy each other further apart are no double loss', () => {
+  assert.deepEqual(kinds(fight(...trade('A', 'B', 10, 1.5))), []);
 });
 
-test('nor have two that were each fighting somebody else', () => {
-  assert.deepEqual(highlightsOf(fight(loss('A', 0, 10), loss('B', 1, 10.5)), rules()), []);
+test('two ships that others destroyed within a second are no double loss', () => {
+  assert.deepEqual(kinds(fight(loss('A', 0, 10), loss('B', 1, 10.5))), []);
 });
 
 test('two of the same ship are told apart', () => {
-  assert.deepEqual(lines(highlightsOf(fight(...trade('A', 'A', 0.5)), rules())), ['A and the other A']);
+  assert.deepEqual(lines(fight(...trade('A', 'A', 10, 0.5))), ['A and the other A']);
 });
 
-test('a ship alone on its side that sees three enemies go is on a roll', () => {
-  const hero = flying('Hero', 0), clips = highlightsOf(fight(...[10, 20, 30].map((at) => loss('B', 1, at, { rival: hero.id, survivors: [hero] }))), rules());
-  assert.deepEqual(kinds(clips), ['streak']);
-  assert.deepEqual(lines(clips), ['Hero saw 3']);
-  assert.equal(clips[0].at, steps(30), 'it is the last of them');
+test('a ship that destroys three enemies is on a roll, which is told of the last of them', () => {
+  const story = fight(...[10, 20, 30].map((at) => loss('B', 1, at)));
+  assert.deepEqual(kinds(story), ['streak']);
+  assert.deepEqual(lines(story), ['Hero got 3']);
+  assert.equal(moments(story)[0].at, steps(30));
 });
 
-test('two enemies are not enough for that', () => {
-  const hero = flying('Hero', 0);
-  assert.deepEqual(highlightsOf(fight(...[10, 20].map((at) => loss('B', 1, at, { rival: hero.id, survivors: [hero] }))), rules()), []);
+test('a ship that destroys two enemies is not on a roll', () => {
+  assert.deepEqual(kinds(fight(...[10, 20].map((at) => loss('B', 1, at)))), []);
 });
 
-test('a ship with a partner is not on a roll, as nobody knows whose hits they were', () => {
-  const pair = [flying('Hero', 0), flying('Partner', 0)];
-  assert.deepEqual(highlightsOf(fight(...[10, 20, 30].map((at) => loss('B', 1, at, { rival: pair[0].id, survivors: pair }))), rules()), []);
+test('three enemies that different ships destroyed put nobody on a roll', () => {
+  assert.deepEqual(kinds(fight(...[10, 20, 30].map((at) => loss('B', 1, at, { killer: { id: at, ship: 'Hero', distance: 200 } })))), []);
 });
 
-test('nor is one that others did the fighting for', () => {
-  const far = flying('Far', 0);
-  assert.deepEqual(highlightsOf(fight(...[10, 20, 30].map((at) => loss('B', 1, at, { rival: 1, survivors: [far] }))), rules()), []);
+test('a ship destroyed from far away is a long shot', () => {
+  const story = fight(loss('A', 0, 10, { killer: { id: 1, ship: 'Hero', distance: 1234.5 } }));
+  assert.deepEqual(kinds(story), ['snipe']);
+  assert.deepEqual(lines(story), ['Hero got A from 1235']);
+});
+
+test('a ship that took a lot and gave next to nothing back is a one-sided loss', () => {
+  const story = fight(loss('A', 0, 10, { taken: 18, dealt: 1 }));
+  assert.deepEqual(kinds(story), ['mismatch']);
+  assert.deepEqual(lines(story), ['A gave 1 and took 18 from Hero']);
+});
+
+test('a ship that enemies took little from is no one-sided loss', () => {
+  assert.deepEqual(kinds(fight(loss('A', 0, 10, { taken: 10, dealt: 0 }))), []);
 });
 
 test('a win with next to no crew is a close call', () => {
-  const story = won(0.1), clips = highlightsOf(story, rules());
-  assert.deepEqual(kinds(clips), ['close']);
-  assert.deepEqual(lines(clips), [`${byId('talon_interceptor').name} with ${story.world.ships[0].crew}`]);
+  const story = won(0.1);
+  assert.deepEqual(kinds(story), ['close']);
+  assert.deepEqual(lines(story), [`${TALON} with ${story.world.ships[0].crew}`]);
 });
 
-test('a win with much of the crew left is not', () => {
-  assert.deepEqual(highlightsOf(won(0.6), rules()), []);
+test('a win with much of the crew left is no close call', () => {
+  assert.deepEqual(kinds(won(0.6)), []);
+});
+
+test('a win with more ships to come is no close call', () => {
+  assert.deepEqual(kinds(won(0.1, { set: (w) => { w.fleets[0] = [w.ships[0].cfg, w.ships[0].cfg]; } })), []);
+});
+
+test('the crew that is out in boarding pods counts for a close call, as it does on the result', () => {
+  const { w, s, t } = duel('bastion_carrier', 'talon_interceptor'), log = new FightLog(w);
+  hold(w, 0.5, [{ secondary: true }], s, t);
+  const out = w.drones.filter((d) => d.owner === s && d.ab.crewFromShip);
+  assert.ok(out.length > 0);
+  for (const d of out) d.crew = 10;
+  s.crew = 1;
+  w.damageShip(t, 999, t.x, t.y, null, s);
+  log.look(steps(59));
+  log.losses[0].dealt = 30;
+  w.winner = 0;
+  assert.deepEqual(kinds({ losses: log.losses, steps: steps(60), world: w }), []);
 });
 
 test('the last blow closes the highlights of a fight that has others', () => {
-  const clips = highlightsOf(won(0.6, loss('A', 0, 10, { crashed: true })), rules());
-  assert.deepEqual(kinds(clips), ['crash', 'final']);
-  assert.deepEqual(lines(clips), ['A hit Terra', `${byId('bastion_carrier').name} ended it`]);
+  const story = won(0.6, { before: [crash('A', 0, 10)] });
+  assert.deepEqual(kinds(story), ['crash', 'final']);
+  assert.equal(lines(story)[1], `${BASTION} ended it`);
 });
 
-test('moments that overlap are played as one, under the name of the better one', () => {
-  const [clip, ...more] = highlightsOf(fight(...trade('A', 'B', 0.5, true)), rules());
-  assert.equal(more.length, 0);
-  assert.equal(clip.kind, 'crash');
-  assert.deepEqual(clip.lines, ['A hit Terra', 'A and B']);
-  assert.deepEqual([clip.start, clip.end], [steps(8), steps(11.5)]);
+test('the last blow is the one that decided the fight, not the loss of a winner after it', () => {
+  const story = won(0.6, { before: [crash('A', 0, 10)] });
+  assert.equal(lines({ ...story, losses: [...story.losses, loss('Partner', 0, 59.5)] }).at(-1), `${BASTION} ended it`);
 });
 
-test('with too many, crashes are kept before others, and all stay in the order of the fight', () => {
-  const clips = highlightsOf(fight(...trade('A', 'B', 0.5), loss('C', 0, 20, { crashed: true }), loss('D', 0, 30, { crashed: true })), rules({ most: 2 }));
-  assert.deepEqual(lines(clips), ['C hit Terra', 'D hit Terra']);
+test('a loss from long before the end was not the last blow', () => {
+  const story = won(0.6, { before: [crash('A', 0, 10)] });
+  assert.deepEqual(kinds({ ...story, steps: steps(90) }), ['crash']);
+});
+
+test('a loss that is a highlight in two ways is told in the better one', () => {
+  assert.deepEqual(kinds(fight(loss('A', 0, 10, { taken: 20, dealt: 0, killer: { id: 1, ship: 'Hero', distance: 2000 } }))), ['snipe']);
+});
+
+test('moments close together are played as one, each with its line as its ship is lost', () => {
+  const story = fight(crash('A', 0, 10), crash('B', 1, 13)), clips = highlightsOf(story, rules());
+  assert.equal(clips.length, 1);
+  assert.deepEqual([clips[0].start, clips[0].end], [steps(8), steps(15)]);
+  assert.deepEqual(clips[0].moments.map((m) => [m.at, m.seat, m.line]), [[steps(10), 0, 'A hit Terra'], [steps(13), 1, 'B hit Terra']]);
+});
+
+test('of two moments too close to read both, the better one is told', () => {
+  assert.deepEqual(lines(fight(...trade('A', 'B', 10, 0.5), crash('C', 0, 11))), ['C hit Terra']);
+});
+
+test('with too many, crashes are kept before others', () => {
+  assert.deepEqual(kinds(fight(...trade('A', 'B', 5, 0.5), crash('C', 0, 20), crash('D', 0, 30)), rules({ most: 2 })), ['crash', 'crash']);
+});
+
+test('highlights come in the order of the fight, whichever are the best', () => {
+  assert.deepEqual(kinds(fight(...trade('A', 'B', 5, 0.5), crash('C', 0, 20))), ['trade', 'crash']);
 });
 
 test('a mod can do without any', () => {
-  assert.deepEqual(highlightsOf(fight(loss('A', 0, 10, { crashed: true })), rules({ most: 0 })), []);
+  assert.deepEqual(kinds(fight(crash('A', 0, 10)), rules({ most: 0 })), []);
 });
 
 test('no roast is told twice in a fight while there are others', () => {
-  const said = fightRoasts(fight(...[5, 15, 25, 35].map((at) => loss('A', 0, at, { crashed: true }))), { ...rules(), roasts: { ...rules().roasts, centralBody: ['one', 'two', 'three', 'four'] } });
+  const four = [0, 1].flatMap((seat) => [0, 1].map((nth) => ({ ...crash('A', seat, 10), nth }))), { world } = fight();
+  const said = fightRoasts(four, world, { ...rules(), roasts: { ...rules().roasts, centralBody: ['one', 'two', 'three', 'four'] } });
   assert.deepEqual(said.toSorted(), ['four', 'one', 'three', 'two']);
 });
 
-test('every line that ships with the game has all its words filled in', () => {
-  const hero = flying('Hero', 0), all = config.highlights.lines;
-  for (const kind of ['trade', 'streak', 'close', 'final'] as const) {
-    for (const line of all[kind]) {
-      const cfg = rules({ lines: { ...LINES, [kind]: [line] } });
-      const told = lines([
-        ...highlightsOf(fight(...trade('A', 'B', 0.5)), cfg),
-        ...highlightsOf(fight(...[10, 20, 30].map((at) => loss('B', 1, at, { rival: hero.id, survivors: [hero] }))), cfg),
-        ...highlightsOf(won(0.1), cfg), ...highlightsOf(won(0.6, loss('A', 0, 10, { crashed: true })), cfg),
-      ]).join(' ');
-      assert.ok(!/[{}]/.test(told), told);
-    }
-  }
+test('who came in the middle of a fight reads the same roast of a ship as those who saw it all', () => {
+  const [first, second] = [crash('A', 0, 10), { ...crash('B', 1, 20), nth: 1 }], { world } = fight();
+  assert.deepEqual(fightRoasts([second], world, config), fightRoasts([first, second], world, config).slice(1));
 });
 
-test('a lost ship is noted once, with who was left', () => {
-  const { w, s, t } = duel('talon_interceptor', 'bastion_carrier'), losses: FightLoss[] = [];
-  noteLosses(losses, w, 1);
-  assert.equal(losses.length, 0);
+/** A fight for each kind of highlight that has lines of its own. */
+const STORIES: Record<Exclude<HighlightKind, 'crash'>, () => FightStory> = {
+  trade: () => fight(...trade('A', 'B', 10, 0.5)),
+  streak: () => fight(...[10, 20, 30].map((at) => loss('B', 1, at))),
+  close: () => won(0.1),
+  snipe: () => fight(loss('A', 0, 10, { killer: { id: 1, ship: 'Hero', distance: 2000 } })),
+  mismatch: () => fight(loss('A', 0, 10, { dealt: 0 })),
+  final: () => won(0.6, { before: [crash('A', 0, 10)] }),
+};
+for (const [kind, story] of Object.entries(STORIES) as [keyof typeof STORIES, () => FightStory][]) {
+  for (const line of config.highlights.lines[kind]) {
+    test(`all its words are filled in: ${line}`, () => {
+      const said = lines(story(), rules({ lines: { ...LINES, [kind]: [line] } })).at(-1)!;
+      assert.ok(said && !/[{}]/.test(said), said);
+    });
+  }
+}
+
+/** A Talon and a Bastion Carrier next to each other, and the log of their fight. */
+function logged() {
+  const d = duel('talon_interceptor', 'bastion_carrier');
+  return { ...d, log: new FightLog(d.w) };
+}
+
+test('a lost ship is noted once', () => {
+  const { w, t, log } = logged();
+  log.look(1);
+  assert.equal(log.losses.length, 0);
   w.damageShip(t, 999);
-  noteLosses(losses, w, 2);
-  noteLosses(losses, w, 3);
-  assert.deepEqual(losses.map((l) => [l.id, l.step, l.survivors.map((o) => o.id)]), [[t.id, 2, [s.id]]]);
+  log.look(2);
+  log.look(3);
+  assert.deepEqual(log.losses.map((l) => [l.id, l.step]), [[t.id, 2]]);
 });
 
 test('a ship that the host of an online match still had alive was not lost', () => {
-  const { w, t } = duel('talon_interceptor', 'bastion_carrier'), losses: FightLoss[] = [], alive = structuredClone(saveWorld(w));
+  const { w, t, log } = logged(), alive = structuredClone(saveWorld(w));
   w.damageShip(t, 999);
-  noteLosses(losses, w, 2);
+  log.look(2);
   loadWorld(w, alive);
-  noteLosses(losses, w, 3);
-  assert.equal(losses.length, 0);
+  log.look(3);
+  assert.equal(log.losses.length, 0);
 });
 
-test('the rival of a lost ship is the enemy nearest to it, even one lost on the same step', () => {
-  const w = new World(still, seated(['talon_interceptor', 'bastion_carrier', 'red_marlin', 'talon_interceptor'].map(byId), { sides: [0, 1, 1, 0] }), { seed: 2 }), losses: FightLoss[] = [];
-  w.ships.forEach((s, i) => Object.assign(s, { x: [0, 300, 900, 50][i], y: 400 }));
-  for (const i of [0, 1]) Object.assign(w.ships[i], { alive: false });
-  noteLosses(losses, w, 1);
-  assert.deepEqual(losses.map((l) => l.rival), [w.ships[1].id, w.ships[3].id]);
+test('a ship that the host of an online match lost in another way is noted as the host has it', () => {
+  const { w, t, log } = logged();
+  w.damageShip(t, 999);
+  log.look(2);
+  t.crashedInto = { what: 'asteroid', speed: 400 };
+  log.look(3);
+  assert.deepEqual(log.losses[0].crash, { what: 'asteroid', speed: 400 });
+});
+
+for (const [where, state] of [['has not arrived', { onCall: 'called' }], ['flew out of the fight', { left: true }]] as const) {
+  test(`a ship that ${where} is not lost`, () => {
+    const { t, log } = logged();
+    Object.assign(t, { alive: false, ...state });
+    log.look(1);
+    assert.equal(log.losses.length, 0);
+  });
+}
+
+test('the shot that destroys a ship is its owner\'s, from where the owner is', () => {
+  const { w, s, t, log } = logged();
+  t.crew = 1;
+  for (let i = 0; i < 300 && t.alive; i++) hold(w, w.dt, [{ primary: true }], s, t);
+  log.look(1);
+  const [{ killer }] = log.losses;
+  assert.equal(killer!.id, s.id);
+  assert.ok(Math.abs(killer!.distance - 250) < 5, `${killer!.distance}`);
+});
+
+test('what ships cost each other is added up', () => {
+  const { w, s, t, log } = logged();
+  w.damageShip(s, 3, s.x, s.y, null, t);
+  w.damageShip(t, 5, t.x, t.y, null, s);
+  w.damageShip(t, 999, t.x, t.y, null, s);
+  log.look(1);
+  assert.deepEqual([log.losses[0].dealt, log.losses[0].taken], [3, t.crewMax]);
+});
+
+test('corrosion is the doing of whoever hit the ship last', () => {
+  const { w, s, t, log } = logged();
+  w.damageShip(t, 1, t.x, t.y, null, s);
+  t.crew = 1;
+  t.dots.push({ damage: 5, left: 1, interval: 0.1, next: 0.1, color: '#ffffff' });
+  run(w, 0.3);
+  log.look(1);
+  assert.equal(log.losses[0].killer!.id, s.id);
+});
+
+test('a mine or a crash is nobody\'s doing, even after an enemy\'s hit', () => {
+  const { w, s, t, log } = logged();
+  w.damageShip(t, 1, t.x, t.y, null, s);
+  w.damageShip(t, 999);
+  log.look(1);
+  assert.equal(log.losses[0].killer, null);
+});
+
+test('ships that ram each other to death have destroyed each other', () => {
+  const { w, s, t, log } = logged();
+  Object.assign(s, { crew: 1, x: t.x - t.r - s.r - 20, vx: 600 });
+  Object.assign(t, { crew: 1, vx: -600 });
+  run(w, 0.3);
+  log.look(1);
+  assert.deepEqual(log.losses.map((l) => l.killer?.id), [t.id, s.id]);
 });

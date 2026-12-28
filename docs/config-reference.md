@@ -518,17 +518,23 @@ The rules of the fight and how the arena looks. Units: distance in arena units, 
 | `roasts.topSpeedFraction` | Only a crash at this share of the ship's own top speed (maxSpeed) or faster gets a roast, counting only the speed straight into what it hit: 0.5 = half. |
 | `roasts.centralBody` | Lines for crashing into the central body, or into a singularity: {body} is then "the singularity". |
 | `roasts.asteroid` | Lines for crashing into an asteroid. |
-| `highlights` | The best moments of a fight, played again before its result: crashes that get a roast, ships that took each other out, one that outlasted several enemies, a narrow win, and the last blow. |
+| `highlights` | The best moments of a fight, played again before its result: crashes that get a roast, kills from far away, ships that took each other out, one that destroyed several enemies, one that never got to hit back, a narrow win, and the last blow. |
 | `highlights.most` | How many moments are played at most. 0 = none, for everyone. |
 | `highlights.secondsBefore` | How many seconds before a ship is lost each one starts. |
 | `highlights.secondsAfter` | How many seconds after it each one ends. Its line is up for that long. |
-| `highlights.tradeSeconds` | Two enemies that were close to each other and lost no more than this many seconds apart have taken each other out. |
-| `highlights.streak` | How many enemies a ship has to see lost, each while it was the nearest to them and flew without a partner, for the last of them to be a highlight. |
+| `highlights.tradeSeconds` | Two ships that destroyed each other no more than this many seconds apart are a double loss. |
+| `highlights.streak` | How many enemies a ship has to destroy for the last of them to be a highlight. |
 | `highlights.closeCrewShare` | A win by a last ship with this share of its crew left, or less, is a narrow one: 0.15 = 15%. |
+| `highlights.snipeDistance` | A ship destroyed by an enemy this far away, or further, in arena units, is a long shot. |
+| `highlights.mismatch` | When a loss is one-sided: the ship took much from its enemies and gave next to nothing back. |
+| `highlights.mismatch.takenShare` | How much of its full crew the ship has to have lost to enemies at least: 0.8 = 80%. |
+| `highlights.mismatch.dealtShare` | How much of that it may have cost its enemies at most: 0.1 = 10%. |
 | `highlights.lines` | What is said of each kind of moment. One line is picked at random. (Crashes have those of roasts.) |
 | `highlights.lines.trade` | Lines for two ships that took each other out: {ship} and {other}. |
-| `highlights.lines.streak` | Lines for a ship that outlasted several enemies: {ship} and {count}. |
+| `highlights.lines.streak` | Lines for a ship that destroyed several enemies: {ship} and {count}. |
 | `highlights.lines.close` | Lines for a narrow win: {ship} won with {crew} crew left. |
+| `highlights.lines.snipe` | Lines for a long shot: {killer} destroyed {ship} from {distance} km away. |
+| `highlights.lines.mismatch` | Lines for a one-sided loss: {ship} lost {taken} crew to its enemies, {killer} struck the last blow, and it cost them {dealt}. |
 | `highlights.lines.final` | Lines for the last blow of a fight: {ship} was lost to it. |
 | `combat` | Rules every ship fights by. |
 | `combat.friendlyFire` | Whether a ship's own shots can hit it (once they are projectileArmTime old). |

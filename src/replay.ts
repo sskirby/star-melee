@@ -6,7 +6,7 @@ import { AIPilot, type PilotMemory } from './ai.ts';
 import { sendHelp, type ArkHelp, type HelpKind } from './ark-help.ts';
 import { packInput, unpackInput } from './net.ts';
 import { loadWorld, saveWorld, type WorldState } from './netstate.ts';
-import { noteLosses, type FightLoss } from './highlights.ts';
+import { FightLog } from './highlights.ts';
 import { World, type WorldOptions } from './sim.ts';
 import { callWayOut } from './sim/way-out.ts';
 import type { Seat } from './seats.ts';
@@ -42,12 +42,13 @@ export class Recording {
   private confirmed = false;
   /** The fight went another way here than for the host. */
   spoilt = false;
-  /** The ships lost so far, for the highlights. */
-  readonly losses: FightLoss[] = [];
+  /** Who hit whom and which ships were lost, for the highlights. */
+  readonly log: FightLog;
 
   constructor(setup: FightSetup, world: World) {
     this.setup = setup;
     this.world = world;
+    this.log = new FightLog(world);
   }
 
   /** How many steps it has. */
@@ -63,7 +64,7 @@ export class Recording {
   }
 
   /** Call as the fight ends too, before the ships drift on. */
-  noteLosses(): void { noteLosses(this.losses, this.world, this.steps); }
+  noteLosses(): void { this.log.look(this.steps); }
 
   /** As `add`, with the keys not packed yet. */
   addInputs(inputs: Partial<Input>[]): void { this.add(inputs.map((i) => packInput(i as Input))); }

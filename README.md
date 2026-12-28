@@ -137,9 +137,9 @@ changes ships, and starts again with a match in which one has switched between h
 speaker button in the corner shows a volume slider while the mouse is over it, also on the pause screen. Some keyboards can't register many keys at once
 (ghosting); if one player's keys stop responding, try another layout, or a second keyboard for player 2.
 
-**Highlights** play before the result of a fight that had any: ships that flew themselves to death, with a joke about each, two that took each other out, one that
-outlasted several enemies, and a win with next to no crew left. Enter, Esc or Skip goes on to the result. **Highlights afterwards** in the settings switches them off, and `highlights` in
-`config/game.json` has their lines and what counts as one. There are none where Watch replay isn't offered.
+**Highlights** play before the result of a fight that had any: ships that flew themselves to death, with a joke about each, long shots, two ships that destroyed each other, one that
+destroyed several enemies, one that never got to hit back, and a win with next to no crew left. Enter, Esc or Skip goes on to the result. **Highlights afterwards** in the settings switches them
+off, and `highlights` in `config/game.json` has their lines and what counts as one. There are none where Watch replay isn't offered.
 
 **Watch replay** on the result screen (or R, `replay` in `controls.json`) shows the last seconds of the fight again (`match.replaySeconds` in
 `config/game.json`, 10 to start with), and dragging

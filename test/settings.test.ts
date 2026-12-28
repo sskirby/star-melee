@@ -240,13 +240,13 @@ test('the gear names no key on a touch screen', async () => {
   assert.equal(gearTitle(await openGame({ touch: true })), 'Settings');
 });
 
-const SWITCHES = ['Camera shake', 'Detail', 'Show frame rate', 'Crew and energy around ships', 'Rings showing gravity', 'Arrow out of deep gravity', 'Jokes about crashes'];
+const SWITCHES = ['Camera shake', 'Detail', 'Show frame rate', 'Crew and energy around ships', 'Rings showing gravity', 'Arrow out of deep gravity', 'Jokes', 'Highlights afterwards'];
 const switches = (p: BareGame) => SWITCHES.map((label) => pressed(p, label));
-const CHANGED = [['Off'], ['High'], ['On'], ['Off'], ['Off'], ['Off'], ['Off']];
+const CHANGED = [['Off'], ['High'], ['On'], ['Off'], ['Off'], ['Off'], ['Off'], ['Off']];
 /** The settings, after every one of them was changed. */
 async function allChanged() {
   const p = await settingsOverMenu(), { game } = p;
-  for (const key of ['cameraShake', 'shipGauges', 'gravityRings', 'wayOut', 'roasts'] as const) game.changeSetting(key, false);
+  for (const key of ['cameraShake', 'shipGauges', 'gravityRings', 'wayOut', 'roasts', 'highlights'] as const) game.changeSetting(key, false);
   game.changeSetting('frameRate', true);
   game.changeSetting('detail', 'high');
   return p;
@@ -261,7 +261,7 @@ async function nextVisit() {
 
 test('the switches start out as the defaults are', async () => {
   const p = await settingsOverMenu();
-  assert.deepEqual(switches(p), [['On'], ['Auto'], ['Off'], ['On'], ['On'], ['On'], ['On']]);
+  assert.deepEqual(switches(p), [['On'], ['Auto'], ['Off'], ['On'], ['On'], ['On'], ['On'], ['On']]);
   assert.equal(p.shows('fps'), false);
 });
 

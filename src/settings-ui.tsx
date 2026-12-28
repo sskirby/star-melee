@@ -90,7 +90,7 @@ export function SettingsPage({ g, wait }: GameProps & { wait?: ReactNode }) {
             <OnOff g={g} of="shipGauges" label="Crew and energy around ships" />
             <OnOff g={g} of="gravityRings" label="Rings showing gravity" />
             <OnOff g={g} of="wayOut" label="Arrow out of deep gravity" />
-            <OnOff g={g} of="roasts" label="Jokes about crashes" />
+            <OnOff g={g} of="roasts" label="Jokes" />
             <OnOff g={g} of="highlights" label="Highlights afterwards" />
           </div>
         </Section>

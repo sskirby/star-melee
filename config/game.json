@@ -532,6 +532,8 @@
     "tradeSeconds": 1,
     "streak": 3,
     "closeCrewShare": 0.15,
+    "snipeDistance": 800,
+    "mismatch": { "takenShare": 0.8, "dealtShare": 0.1 },
     "lines": {
       "trade": [
         "{ship} and {other} called it a draw. Permanently.",
@@ -541,12 +543,22 @@
       "streak": [
         "That makes {count}. Somebody stop the {ship}.",
         "{count} enemies down, and the {ship} still hasn't asked for a break.",
-        "The {ship} has outlasted {count} enemies. Form an orderly queue."
+        "The {ship} has taken care of {count} enemies. Form an orderly queue."
       ],
       "close": [
         "The {ship} wins with {crew} crew left. Nobody tell the insurers.",
         "{crew} crew, one victory. The {ship} meant to cut it that close.",
         "Crew left on the {ship}: {crew}. Medals needed: also {crew}."
+      ],
+      "snipe": [
+        "{distance} km away, and the {killer} still didn't miss the {ship}.",
+        "The {ship} never saw it coming. The {killer} was {distance} km away.",
+        "From {distance} km. The {killer} sends its regards to the {ship}."
+      ],
+      "mismatch": [
+        "Crew lost by the {ship}: {taken}. Crew lost by anybody else to it: {dealt}.",
+        "The {ship} brought {taken} crew to the fight and forgot the guns.",
+        "The {killer} would like to thank the {ship} for the target practice."
       ],
       "final": [
         "And that was the end of the {ship}, and of the argument.",

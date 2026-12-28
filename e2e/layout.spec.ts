@@ -471,14 +471,16 @@ for (const device of ['computer', 'touch'] as const) test.describe(device === 't
       const w = g.world!, s = w.ships[1];
       Object.assign(s, { shield: 0, invuln: 0 });
       w.damageShip(s, 999, s.x, s.y, { what: 'centralBody', speed: 999 });
-      for (let i = 0; i < 900 && !g.highlightTold; i++) g.tick(1 / 60);
+      for (let i = 0; i < 900 && !g.toldMoment; i++) g.tick(1 / 60);
       const { lines } = g.config.game.highlights, long = [...Object.values(lines).flat(), ...g.config.game.roasts.centralBody].toSorted((a, b) => b.length - a.length)[0];
-      g.highlight!.lines = [long.replace('{ship}', longest.name).replace('{other}', longest.name)];
+      g.highlight!.moments[0].line = long.replace('{ship}', longest.name).replace('{other}', longest.name).replace('{killer}', longest.name);
       g.parted = { reason: 'The other player left the game. The room is closed.' };
       g.render();
     });
     await expect(page.locator('#btn-skip-highlights')).toBeVisible();
     await look(page, 'the highlights');
+    await page.evaluate(() => { const g = window.kirbyMelee; g.sound.muteKey(); g.render(); });
+    await look(page, 'the highlights, with the sound off');
   });
 
   test('a replay, a message over each screen, and the config editor', async ({ page }) => {

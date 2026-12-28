@@ -4,20 +4,25 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { openGame, type BareGame } from './bare-game.ts';
 
-const CRASH = { what: 'centralBody', speed: 9999 } as const;
-
-/** A fight between the first two ships, which are flown by nobody. `lost`: the second flew itself to death, or was just shot down. */
+/**
+ * A duel that nobody flies has just ended: one of them fell onto the planet and was lost, or player 2's was just shot down before that.
+ * `set`: something to do to the game first.
+ */
 async function over(lost: 'crash' | 'shot' = 'crash', set: (p: BareGame) => void = () => {}) {
-  const p = await openGame({ highlights: true }), { game } = p;
+  const p = await openGame({ highlights: true }), { game } = p, rules = game.config.game;
+  Object.assign(rules.match, { startOrbiting: false });
+  Object.assign(rules.centralBody, { damagePerSpeed: 10 });
+  Object.assign(rules.asteroids, { count: [0, 0] });
+  rules.roasts.topSpeedFraction = 0.1;
   set(p);
-  game.startMatch({ ships: game.config.ships.slice(0, 2).map((s) => s.id), humans: [true, true], seed: 1 });
-  p.tick(300);
-  const [, s] = game.world!.ships;
-  Object.assign(s, { arriving: 0, shield: 0, invuln: 0 });
-  game.world!.damageShip(s, 999, s.x, s.y, lost === 'crash' ? CRASH : undefined);
-  p.tickUntil(() => game.state === 'over', 300);
+  game.startMatch({ ships: ['bastion_carrier', 'talon_interceptor'], humans: [true, true], seed: 1 });
+  if (lost === 'shot') { p.tick(60); p.strike(1); }
+  p.tickUntil(() => game.state === 'over', 60 * 60);
   return p;
 }
+
+/** What is said of the moments of the highlight that is on. */
+const jokes = ({ game }: BareGame) => game.highlight!.moments.map((m) => m.line);
 
 /** The first highlight is on screen, before its ship is lost. */
 async function watching() {
@@ -37,9 +42,9 @@ test('a fight with nothing special goes straight to its result', async () => {
 });
 
 test('the joke is told once the ship is lost, not before', async () => {
-  const p = await watching(), [joke] = p.game.highlight!.lines;
+  const p = await watching(), [joke] = jokes(p);
   p.assertNeverSays('highlights', joke, 'Crash');
-  p.tickUntil(() => p.game.highlightTold, 300);
+  p.tickUntil(() => !!p.game.toldMoment, 300);
   p.assertSays('highlights', 'Crash', '1 of 1', joke);
 });
 
@@ -51,7 +56,7 @@ test('the result follows by itself', async () => {
 });
 
 test('the result has the joke too', async () => {
-  const p = await watching(), [joke] = p.game.highlight!.lines;
+  const p = await watching(), [joke] = jokes(p);
   p.tickUntil(() => p.shows('over'), 600);
   p.assertSays('over', joke);
 });
@@ -90,8 +95,8 @@ test('a player can switch them off', async () => {
 });
 
 test('without jokes, the highlights are only named', async () => {
-  const p = await over('crash', ({ game }) => game.changeSetting('roasts', false)), [joke] = p.game.highlight!.lines;
-  p.tickUntil(() => p.game.highlightTold, 600);
+  const p = await over('crash', ({ game }) => game.changeSetting('roasts', false)), [joke] = jokes(p);
+  p.tickUntil(() => !!p.game.toldMoment, 600);
   p.assertSays('highlights', 'Crash');
   p.assertNeverSays('highlights', joke);
 });
@@ -104,26 +109,32 @@ test('the replay can be watched after them', async () => {
   assert.equal(p.game.highlight, null);
 });
 
-/** The first ship of computer 2 has crashed in a melee, and later the last one of each computer, which ends it. */
-async function melee() {
+const CRASH = { what: 'centralBody', speed: 9999 } as const;
+
+/** A melee with three computers in which these seats' ships crash one after another, `apart` frames apart, and which computer 1 has then won. (By hand, so not in the replay.) */
+async function crashes(seats: number[], apart: number) {
   const p = await openGame({ highlights: true }), { game } = p;
   game.setMode('melee');
-  game.startMatch();
-  const w = game.world!, crash = (seat: number, last: boolean) => {
-    if (last) w.ships[seat].nth = w.fleets[seat].length - 1;
+  game.startMatch({ seed: 4 });
+  const w = game.world!;
+  const crash = (seat: number) => {
     Object.assign(w.ships[seat], { arriving: 0, shield: 0, invuln: 0 });
     w.damageShip(w.ships[seat], 999, 0, 0, CRASH);
   };
-  crash(1, false);
-  p.tick(400); // (long enough for the next moment to be one of its own)
-  crash(1, true);
-  crash(2, true);
-  p.tickUntil(() => game.state === 'over', 600);
+  for (const seat of seats) {
+    p.tickUntil(() => w.ships[seat].alive, 900);
+    crash(seat);
+    p.tick(apart);
+  }
+  for (const seat of [1, 2]) { w.ships[seat].nth = w.fleets[seat].length - 1; if (w.ships[seat].alive) crash(seat); }
+  p.tickUntil(() => game.state === 'over', 900);
   return p;
 }
+/** Two highlights, of a crash and of the two that ended the melee. */
+const twoHighlights = () => crashes([1], 400);
 
 test('one highlight follows another', async () => {
-  const p = await melee(), { game } = p;
+  const p = await twoHighlights(), { game } = p;
   assert.equal(game.reel?.clips.length, 2);
   p.tickUntil(() => game.reel?.at === 1, 900);
   assert.ok(p.shows('highlights'));
@@ -131,7 +142,77 @@ test('one highlight follows another', async () => {
 });
 
 test('the result of a melee has the jokes of ships that others took the place of', async () => {
-  const p = await melee(), [first] = p.game.reel!.clips[0].lines;
+  const p = await twoHighlights(), [first] = jokes(p);
   p.game.skipHighlights();
   p.assertSays('over', first);
+});
+
+test('the result has three jokes at most', async () => {
+  const p = await crashes([1, 2, 1], 200);
+  p.game.skipHighlights();
+  assert.equal(p.html('id="over"').match(/\broast\b/g)!.length, 3);
+});
+
+test('the camera stays with the ship that is about to be lost', async () => {
+  const p = await twoHighlights();
+  p.tickUntil(() => p.game.world === p.game.replay?.world, 600);
+  assert.equal(p.game.renderer.followed, 1);
+});
+
+test('the camera is still with that ship after a change of the picture\'s detail', async () => {
+  const p = await twoHighlights();
+  p.tickUntil(() => p.game.world === p.game.replay?.world, 600);
+  p.game.changeSetting('detail', 'low');
+  assert.equal(p.game.renderer.followed, 1);
+});
+
+test('the camera is back with the player\'s own ship on the result', async () => {
+  const p = await twoHighlights();
+  p.tickUntil(() => p.game.world === p.game.replay?.world, 600);
+  p.game.skipHighlights();
+  assert.equal(p.game.renderer.followed, 0);
+});
+
+test('while the replay gets to the first highlight, the wrecks of the fight drift on', async () => {
+  const p = await over(), { game } = p, { world } = game, at = world!.time;
+  Object.defineProperty(game.replay!, 'ready', { value: false });
+  p.tick(30);
+  assert.equal(game.world, world);
+  assert.ok(world!.time > at + 0.4);
+});
+
+test('the picture stays as it is while the replay goes on to the next highlight', async () => {
+  const p = await twoHighlights(), { game } = p;
+  p.tickUntil(() => game.world === game.replay?.world, 600);
+  game.setRendering(true);
+  p.tick();
+  const { x, y } = game.renderer.view;
+  game.replay!.seek(0.9);
+  Object.defineProperty(game.replay!, 'ready', { value: false });
+  p.tick(5);
+  assert.deepEqual([game.renderer.view.x, game.renderer.view.y], [x, y]);
+});
+
+test('a screen reader hears each highlight as it is told', async () => {
+  const p = await watching(), [joke] = jokes(p);
+  p.assertSays('announcer', 'Highlights of the fight.');
+  p.tickUntil(() => !!p.game.toldMoment, 300);
+  p.assertSays('announcer', 'Crash.', joke);
+});
+
+test('a ship is lost in the replay just as its joke is told', async () => {
+  const p = await watching(), [{ seat }] = p.game.highlight!.moments, ship = () => p.game.world!.ships[seat];
+  assert.equal(ship().alive, true);
+  p.tickUntil(() => !!p.game.toldMoment, 300);
+  assert.equal(ship().alive, false);
+});
+
+test('no highlights are played once the opponent has left', async () => {
+  const p = await openGame({ highlights: true }), { game } = p;
+  game.startMatch({ seed: 1 });
+  p.tick(200);
+  game.world!.damageShip(game.world!.ships[1], 999, 0, 0, CRASH);
+  game.parted = { reason: 'They left.' };
+  p.tickUntil(() => game.state === 'over', 600);
+  assert.ok(p.shows('over'));
 });

@@ -120,7 +120,7 @@ const MOST_ROASTS = 3;
 /** A joke about each ship that crashed itself to death: of the whole fight on its result, or of the ships that are there as it ends (src/roast.ts). */
 export function roastLines(g: Game): string[] {
   if (!g.world || !settings().roasts) return [];
-  const lines = g.overlay === 'over' && g.recording ? fightRoasts(g.recording, g.config.game) : roasts(g.world, g.config.game.roasts);
+  const lines = g.overlay === 'over' && g.recording ? fightRoasts(g.recording.log.losses, g.recording.world, g.config.game) : roasts(g.world, g.config.game.roasts);
   return lines.slice(-MOST_ROASTS);
 }
 export function Roasts({ g }: GameProps) {

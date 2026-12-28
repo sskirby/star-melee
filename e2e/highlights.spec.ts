@@ -11,7 +11,7 @@ test('the highlights play by themselves, and their button skips to the result', 
     const w = k.world!, s = w.ships[1];
     Object.assign(s, { shield: 0, invuln: 0 });
     w.damageShip(s, 999, s.x, s.y, { what: 'centralBody', speed: 999 });
-    for (let i = 0; i < 900 && !k.highlightTold; i++) k.tick(1 / 60);
+    for (let i = 0; i < 900 && !k.toldMoment; i++) k.tick(1 / 60);
   });
   await expect(page.locator('#highlights')).toContainText('Crash');
   await expect(page.locator('#over')).toBeHidden();

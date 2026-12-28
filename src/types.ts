@@ -521,7 +521,9 @@ export interface HighlightsConfig {
   streak: Count;
   /** @maximum 1 */
   closeCrewShare: NonNegative;
-  lines: { trade: string[]; streak: string[]; close: string[]; final: string[] };
+  snipeDistance: Positive;
+  mismatch: { takenShare: NonNegative; dealtShare: NonNegative };
+  lines: { trade: string[]; streak: string[]; close: string[]; snipe: string[]; mismatch: string[]; final: string[] };
 }
 
 // ---------------------------------------------------------------- the other files

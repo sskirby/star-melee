@@ -343,7 +343,7 @@ function blast(world: World, p: Projectile, at: Blast, hurt: Set<number>): void 
     if (t.side === owner.side && !(ex.hurtsOwner && t === owner)) continue;
     hurt.add(t.id);
     shove(t);
-    damageShip(world, t, dmg, t.x, t.y, null, BLAST);
+    damageShip(world, t, dmg, t.x, t.y, null, BLAST, false, owner);
   }
   for (const d of world.drones) {
     if (d.alive && !hurt.has(d.id) && d.owner.side !== owner.side && inBlast(world, at, d)) { hurt.add(d.id); damage(world, d, dmg, d.x, d.y, owner, BLAST); }
