@@ -34,8 +34,11 @@ const JUMPED = {
   channelAim: (was: number, is: number) => Math.abs(is - was) > SWUNG,
   /** A klaw's chain, and a held beam from where it bounced. */
   length: (was: number, is: number) => Math.abs(is - was) > PUSH,
-  /** How much of a rock is there. */
+  /** How much of a rock is there, or how far up a mine or a platform is. */
   presence: () => false,
+  /** How big the central body is, and how long it has been changing into another. */
+  r: () => false,
+  since: () => false,
 };
 type Amount = keyof typeof JUMPED;
 const AMOUNTS = Object.keys(JUMPED) as Amount[];
@@ -78,6 +81,7 @@ export class BetweenSteps {
     this.loads = world.loads;
     this.nextId = world.nextId;
     for (const thing of drawables(world)) this.add(thing);
+    if (world.bodyChange) { this.add(world.centralBody); this.add(world.bodyChange); }
     for (const s of world.ships) {
       if (s.tether) this.add(s.tether);
       if (s.charging) this.add(s.charging); // (its glow grows with it)

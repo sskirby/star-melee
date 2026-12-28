@@ -1,19 +1,27 @@
-// A central body that changes into another whenever a ship is lost (src/sim/new-body.ts). How it looks: test/scene.test.ts. The switch: test/arena-panel.test.ts.
+// A central body that changes into another whenever a ship is lost (src/sim/new-body.ts). How it looks: test/new-body-look.test.ts. The switch: test/arena-panel.test.ts.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { byId, config, run, seated } from './arena.ts';
+import { ability } from './helpers.ts';
 import { World } from '../src/sim.ts';
 import { AIPilot } from '../src/ai.ts';
 import { hashWorld, loadWorld, saveWorld, type WorldState } from '../src/netstate.ts';
 import { isChanging } from '../src/sim/new-body.ts';
 import { structures } from '../src/sim/platforms.ts';
+import { grown } from '../src/sim/launch.ts';
+import { spawnPowerUp } from '../src/sim/power-ups.ts';
+import { openWell, spawnProjectile } from '../src/sim/projectiles.ts';
+import { radians } from '../src/angles.ts';
 import { speedOf } from '../src/motion.ts';
-import type { CentralBodyKind, GameConfig } from '../src/types.ts';
+import type { Mine, Platform } from '../src/entities.ts';
+import type { CentralBodyKind, GameConfig, NonNegative } from '../src/types.ts';
 
 const { delaySeconds, seconds } = config.centralBody.change, WHOLE = delaySeconds + seconds + 0.1;
 const quiet: GameConfig = { ...config, asteroids: { ...config.asteroids, count: [0, 0] }, powerUps: { ...config.powerUps, enabled: false } };
 const BELT: GameConfig = { ...config, asteroids: { ...config.asteroids, layout: 'belt', count: [12, 12] } };
 
+/** These rules, with another pace of the change. */
+const withChange = (pace: Partial<GameConfig['centralBody']['change']>): GameConfig => ({ ...quiet, centralBody: { ...quiet.centralBody, change: { ...quiet.centralBody.change, ...pace } } });
 /** Two players with three ships each, far from each other and from the middle, where nothing hurts them. */
 function melee({ rules = quiet, seed = 1, changes = true }: { rules?: GameConfig; seed?: number; changes?: boolean } = {}): World {
   const ship = byId('talon_interceptor'), w = new World(rules, seated([ship, ship], { reserves: [[ship, ship], [ship, ship]] }), { seed, bodyChanges: changes });
@@ -32,6 +40,8 @@ function fromTo(from: CentralBodyKind, to: CentralBodyKind, rules = quiet): Worl
     if (w.bodyChange!.to.kind === to) return w;
   }
 }
+/** Plays until this is so, for so many seconds at most. */
+function until(w: World, so: () => boolean, most: number): void { for (let t = 0; !so(); t += w.dt) { assert.ok(t < most, 'it never came'); w.step(); } }
 const typeOf = (w: World) => w.theme.centralBody.type;
 const pull = (w: World) => w.game.physics.gravitationalConstant * w.theme.centralBody.mass;
 
@@ -68,14 +78,18 @@ test('a second loss during a change starts no other', () => {
   assert.equal(w.bodiesSoFar, 2);
 });
 
-test('it stays as it is once the last ship is lost', () => {
-  const ship = byId('talon_interceptor'), w = new World(quiet, [ship, ship], { seed: 1, bodyChanges: true });
-  const before = w.theme.centralBody;
-  w.checkEnd();
-  w.endTimer = 2;
+test('it stays as it is after the loss that decides the fight', () => {
+  const ship = byId('talon_interceptor'), w = new World(quiet, [ship, ship], { seed: 1, bodyChanges: true }), before = w.theme.centralBody;
   lose(w);
-  run(w, 1);
+  while (!w.over) w.step();
   assert.equal(w.theme.centralBody, before);
+});
+
+test('it changes too if the rules have it start at once', () => {
+  const w = afterLoss({ rules: withChange({ delaySeconds: 0 }) }), before = typeOf(w);
+  run(w, WHOLE);
+  assert.notEqual(typeOf(w), before);
+  assert.ok(w.hazards.length <= 1);
 });
 
 test('its size and its pull go smoothly to those of the new body', () => {
@@ -87,13 +101,14 @@ test('its size and its pull go smoothly to those of the new body', () => {
   assert.deepEqual([w.centralBody.r, w.centralBody.mass, w.GM], [to.radius, to.mass, pull(w)]);
 });
 
-test('ships keep their places, speeds and batteries', () => {
-  const [w, same] = [true, false].map((changes) => afterLoss({ changes }));
-  for (const one of [w, same]) one.ships[1].energy = 5;
-  run(w, delaySeconds);
-  run(same, delaySeconds);
-  const state = ({ ships: [, s] }: World) => [s.x, s.y, s.vx, s.vy, s.energy];
-  assert.deepEqual(state(w), state(same));
+test('no ship jumps, stops or loses energy while the body changes', () => {
+  const w = afterLoss(), s = w.ships[1], { energy, crew } = s;
+  for (let was = { x: s.x, y: s.y, vx: s.vx, vy: s.vy }; w.bodyChange; was = { x: s.x, y: s.y, vx: s.vx, vy: s.vy }) {
+    w.step();
+    assert.ok(w.arena.distance(was, s) <= speedOf(s) * w.dt + 0.1);
+    assert.ok(Math.hypot(s.vx - was.vx, s.vy - was.vy) < 5, 'only the pull changes its speed');
+  }
+  assert.deepEqual([s.energy, s.crew], [energy, crew]);
 });
 
 test('a body that grows into a ship pushes it out unharmed', () => {
@@ -128,41 +143,138 @@ test('a star takes its flares with it, and a black hole brings its jets', () => 
 /** Every planet has mines and two platforms. */
 const armed: GameConfig = { ...quiet, centralBody: { ...quiet.centralBody, minefield: { ...quiet.centralBody.minefield!, share: 1 }, defensePlatforms: { ...quiet.centralBody.defensePlatforms!, perPlanet: 2 } } };
 
+const things = (w: World) => [...w.mines, ...w.platforms];
 /** How far everything that circles the body is from its surface. */
-const heights = (w: World) => [...w.mines, ...w.platforms].map((m) => w.arena.distance(m, w.centralBody) - w.centralBody.r);
+const heights = (w: World) => things(w).map((m) => w.arena.distance(m, w.centralBody) - w.centralBody.r);
+/** How squarely it flies away from the body: 1 straight up, 0 along its orbit, -1 straight down. */
+const climb = (w: World, e: Mine | Platform) => (w.arena.dx(w.centralBody, e) * e.vx + w.arena.dy(w.centralBody, e) * e.vy) / (w.arena.distance(w.centralBody, e) * speedOf(e));
+/** A planet with mines and platforms has begun to turn into a star. */
+function diving(): World { const w = fromTo('planet', 'star', armed); run(w, delaySeconds + 0.1); return w; }
+/** Halfway through a change to a planet with mines and platforms, which have just been launched. */
+function rising(): World { const w = fromTo('star', 'planet', armed); run(w, delaySeconds + seconds / 2 + 0.05); return w; }
+/** ...and are in their orbits now. */
+function arrived(): World { const w = rising(); until(w, () => structures(w).length === things(w).length, 5); return w; }
 
-test('mines and platforms fall into a planet that goes, and nothing can touch them then', () => {
-  const w = fromTo('planet', 'star', armed), high = Math.max(...heights(w));
-  assert.ok(structures(w).length > 2);
-  run(w, delaySeconds + 0.6);
-  assert.equal(structures(w).length, 0);
-  assert.ok(w.mines.length > 0 && Math.max(...heights(w)) < high / 2);
+test('the mines and platforms of a planet that goes dive into it', () => {
+  const w = diving();
+  assert.ok(w.mines.length > 0 && w.platforms.length > 0);
+  run(w, 1);
+  for (const e of things(w)) assert.ok(climb(w, e) < -0.5);
   run(w, 0.5);
-  assert.deepEqual([w.mines.length, w.platforms.length], [0, 0]);
+  assert.deepEqual(things(w), []);
 });
 
-/** Halfway through a change to a planet with mines and platforms, which have just begun to rise. */
-function rising(): World { const w = fromTo('star', 'planet', armed); run(w, delaySeconds + seconds / 2 + 0.05); return w; }
+test('nothing can touch them while they dive', () => assert.deepEqual(structures(diving()), []));
 
-test('those of a new planet rise from its surface, and nothing can touch them until they are up', () => {
+test('those of a new planet leave its surface straight up', () => {
   const w = rising();
   assert.ok(w.mines.length > 0 && w.platforms.length > 0);
   assert.ok(Math.max(...heights(w)) < 20);
-  run(w, 1.4);
-  assert.equal(structures(w).length, 0);
-  run(w, 0.2);
-  assert.equal(structures(w).length, w.mines.length + w.platforms.length);
-  assert.ok(Math.min(...heights(w)) > 300);
+  run(w, 0.25);
+  for (const e of things(w)) assert.ok(climb(w, e) > 0.95, `${climb(w, e)}`);
+});
+
+test('they come into their orbits flying along them', () => {
+  const w = rising(), high = () => things(w).every((e) => e.presence! > 0.95);
+  until(w, high, 5);
+  for (const e of things(w)) assert.ok(Math.abs(climb(w, e)) < 0.3, `${climb(w, e)}`);
+});
+
+test('a platform\'s orbit is as high above the new body as the rules say', () => {
+  const w = arrived();
+  for (const p of w.platforms) assert.ok(Math.abs(w.arena.distance(p, w.centralBody) - w.centralBody.r - p.spec.height) < 1e-6);
+});
+
+test('nothing can touch them until they are in their orbits', () => {
+  const w = rising();
+  run(w, 2.8);
+  assert.deepEqual(structures(w), []);
+  run(w, 0.3);
+  assert.equal(structures(w).length, things(w).length);
+});
+
+test('they are drawn full grown only once they are in their orbits', () => {
+  const w = rising();
+  run(w, 2);
+  for (const e of things(w)) assert.ok(grown(e) < 0.9, `${grown(e)}`);
+  assert.ok(things(arrived()).every((e) => grown(e) === 1));
+});
+
+test('a loss while they rise sends them back the way they came, without a jump', () => {
+  const w = rising();
+  run(w, 1.2);
+  lose(w, 1);
+  assert.ok(w.bodyChange);
+  for (let steps = 0; steps < 1.8 / w.dt; steps++) {
+    const was = new Map(things(w).map((e) => [e.id, { x: e.x, y: e.y }]));
+    w.step();
+    for (const e of things(w)) if (was.has(e.id)) assert.ok(w.arena.distance(was.get(e.id)!, e) < 10);
+  }
+});
+
+test('no mine comes up inside a platform', () => {
+  for (let seed = 1; seed < 60; seed++) {
+    const w = afterLoss({ rules: armed, seed });
+    run(w, 5);
+    for (const m of w.mines) assert.ok(!w.platforms.some((p) => w.arena.touching(m, p)), `seed ${seed}`);
+  }
 });
 
 test('a platform that is up is not there yet while a ship is in its place', () => {
   const w = rising(), s = w.ships[1], [p] = w.platforms, there = () => structures(w).includes(p);
-  const stay = (time: number) => { for (let t = 0; t < time; t += w.dt) { Object.assign(s, { x: p.x, y: p.y, vx: 0, vy: 0 }); w.step(); } };
-  stay(2);
+  for (let t = 0; t < 4; t += w.dt) { Object.assign(s, { x: p.x, y: p.y, vx: 0, vy: 0 }); w.step(); }
   assert.equal(there(), false);
   s.x = p.x + 400;
   w.step();
   assert.equal(there(), true);
+});
+
+test('a mine that is up does nothing while a ship is so near that it would go off', () => {
+  const w = rising(), s = w.ships[1], [m] = w.mines;
+  for (let t = 0; t < 4; t += w.dt) { Object.assign(s, { x: m.x + m.spec.trigger, y: m.y, vx: 0, vy: 0 }); w.step(); }
+  assert.deepEqual([m.alive, m.fuse, structures(w).includes(m)], [true, 0, false]);
+});
+
+test('no mine goes off at a ship while it rises', () => {
+  const w = rising(), s = w.ships[1], [m] = w.mines;
+  run(w, 1);
+  Object.assign(s, { x: m.x, y: m.y });
+  w.step();
+  assert.equal(m.fuse, 0);
+});
+
+test('a blast sets off no mine that is still rising', () => {
+  const w = rising(), [m, other] = w.mines;
+  run(w, 1);
+  m.presence = undefined;
+  Object.assign(other, { orbit: m.orbit, out: m.out });
+  w.damage(m, 9999);
+  assert.deepEqual([m.alive, other.fuse], [false, 0]);
+});
+
+test('no platform aims while it rises', () => {
+  const w = rising(), [p] = w.platforms, s = w.ships[1];
+  for (let t = 0; t < 2.5; t += w.dt) {
+    p.rest = 0;
+    Object.assign(s, w.arena.pointFrom(p, p.angle, 200), { vx: 0, vy: 0 }); // (right in front of its gun)
+    w.step();
+    assert.equal(p.aim, 0);
+  }
+});
+
+test('a power-up circles on round a heavier body', () => {
+  let heavier = 0;
+  for (let seed = 1; seed < 80; seed++) {
+    const w = melee({ seed }), p = spawnPowerUp(w)!;
+    for (const s of w.ships) Object.assign(s, { x: 2300, y: 1300 });
+    run(w, 1);
+    lose(w);
+    if (w.bodyChange!.to.mass < w.theme.centralBody.mass * 1.5) continue;
+    heavier++;
+    for (let t = 0; t < 9; t += w.dt) { Object.assign(w.ships[1], { x: 2300, y: 1300, vx: 0, vy: 0 }); w.step(); }
+    assert.ok(p.alive, `seed ${seed}`);
+  }
+  assert.ok(heavier > 5);
 });
 
 test('the rocks of a belt stay in their orbits, whatever the new body weighs', () => {
@@ -172,6 +284,24 @@ test('the rocks of a belt stay in their orbits, whatever the new body weighs', (
     run(w, WHOLE);
     for (const share of v()) assert.ok(share > 0.6 && share < 1.4, `seed ${seed}: ${share} of the speed of a circle`);
   }
+});
+
+test('its rocks fly on if the new body has no pull', () => {
+  const types = BELT.variety.centralBodyTypes, star = types.find((t) => t.kind === 'star')!, hollow = { ...types.find((t) => t.kind === 'blackHole')!, densityMultiplier: 0 as NonNegative };
+  const w = fromTo('star', 'blackHole', { ...BELT, variety: { ...BELT.variety, centralBodyTypes: [star, hollow] } });
+  assert.equal(w.bodyChange!.to.mass, 0);
+  run(w, WHOLE);
+  assert.ok(w.asteroids.every((a) => speedOf(a) > 1), w.asteroids.map(speedOf).join());
+});
+
+test('a ship that crashes into a singularity while the body changes is hurt', () => {
+  const w = afterLoss(), s = w.ships[1], frigate = byId('singularity_frigate');
+  run(w, delaySeconds + 0.1);
+  openWell(w, spawnProjectile(w, w.ships[0], { x: 1500, y: 900, angle: radians(0), speed: 0, ab: ability(frigate, 'secondary', 'projectile') }));
+  s.invuln = 0;
+  Object.assign(s, { x: 1500 + w.wells[0].r + s.r, y: 900, vx: -300, vy: 0 });
+  w.step();
+  assert.ok(s.crew < s.crewMax);
 });
 
 test('a melee picks bodies only among those the players allow', () => {
@@ -196,6 +326,13 @@ test('two worlds whose bodies differ have different hashes', () => {
   run(other, 1);
   assert.equal(hashWorld(w), hashWorld(other));
   other.centralBody.r += 0.001;
+  assert.notEqual(hashWorld(w), hashWorld(other));
+});
+
+test('nor do two whose mines are not as far up', () => {
+  const w = rising(), other = rising();
+  assert.equal(hashWorld(w), hashWorld(other));
+  other.mines[0].presence! += 0.001;
   assert.notEqual(hashWorld(w), hashWorld(other));
 });
 

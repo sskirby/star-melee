@@ -4,12 +4,12 @@
 // there. Shooting it does the same at once, and so does a rock that hits it, which the blast hurts too. Drones that touch one
 // do nothing to it, and nothing pushes it.
 
-import { FULL_TURN, radians, toRadians, turned, turnIn } from '../angles.ts';
-import { drain, lerp, smooth } from '../curves.ts';
+import { FULL_TURN, radians, turned, turnIn } from '../angles.ts';
+import { drain } from '../curves.ts';
 import { makeRng } from '../util.ts';
-import { cos, sin } from '../trig.ts';
 import { afterTurns, NOBODY } from './common.ts';
 import { damage, damageAsteroid } from './damage.ts';
+import { placeInOrbit } from './launch.ts';
 import type { World } from '../sim.ts';
 import type { Mine } from '../entities.ts';
 import type { MineConfig } from '../types.ts';
@@ -28,7 +28,7 @@ export function placeMines(world: World, { count, spec }: Minefield, rng: () => 
   for (let i = 0; i < count; i++) {
     const orbit = radians(first + ((i + (rng() * 2 - 1) * UNEVEN) * FULL_TURN) / count), out = world.theme.centralBody.radius + spec.height + rng() * spec.width;
     const m: Mine = { id: world.nextId++, kind: 'mine', side: NOBODY, spec, orbit, out, x: 0, y: 0, vx: 0, vy: 0, r: spec.radius, mass: 0, alive: true, hp: spec.hp, fuse: 0 };
-    move(world, m);
+    placeInOrbit(world, m);
     if (world.ships.some((s) => world.arena.distance(m, s) < spec.trigger + s.r + START_CLEARANCE)) continue;
     if (world.asteroids.some((a) => world.arena.touching(m, a))) continue; // (it would go off at once)
     if (world.platforms.some((p) => world.arena.touching(m, p))) continue; // (it would stay there, inside it)
@@ -47,19 +47,15 @@ export function placePlanetMines(world: World, seed = world.seed): void {
   if (draw() < share) placeMines(world, { count, spec }, draw);
 }
 
-function move(world: World, m: Mine): void {
-  const { centralBody: body } = world, speed = toRadians(m.spec.orbitSpeed) * m.out, out = m.presence === undefined ? m.out : lerp(body.r, m.out, smooth(m.presence));
-  world.arena.place(m, body.x + cos(m.orbit) * out, body.y + sin(m.orbit) * out);
-  m.vx = -sin(m.orbit) * speed;
-  m.vy = cos(m.orbit) * speed;
-}
+/** Is a ship close enough to set it off? */
+export const isSensed = (world: World, m: Mine): boolean => world.ships.some((s) => s.alive && world.arena.distance(m, s) < m.spec.trigger + s.r);
 
 export function updateMines(world: World): void {
   const { dt, arena } = world, rocks = world.mines.length ? world.solidAsteroids() : [];
   for (const m of world.mines) {
     if (!m.alive) continue;
     m.orbit = turned(m.orbit, turnIn(m.spec.orbitSpeed, dt));
-    move(world, m);
+    placeInOrbit(world, m);
     if (m.presence !== undefined) continue;
     const rock = world.endTimer === null && rocks.find((a) => a.alive && arena.touching(m, a));
     if (rock) {
@@ -68,7 +64,7 @@ export function updateMines(world: World): void {
     } else if (m.fuse > 0) {
       m.fuse = drain(m.fuse, dt);
       if (m.fuse <= 0) blowUp(world, m);
-    } else if (world.endTimer === null && world.ships.some((s) => s.alive && arena.distance(m, s) < m.spec.trigger + s.r)) m.fuse = m.spec.fuseSeconds;
+    } else if (world.endTimer === null && isSensed(world, m)) m.fuse = m.spec.fuseSeconds;
   }
 }
 

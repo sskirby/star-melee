@@ -62,9 +62,12 @@ export interface Platform extends Body {
   aim: number;
   /** Seconds until it may aim again. */
   rest: number;
-  /** How far up it is, below 1 while it rises from a new central body or falls into the one that goes (src/sim/new-body.ts): it does nothing then, and nothing touches it. */
+  /** How far from the middle of the central body its orbit is. */
+  out: number;
+  /** How far it is on its way up from a new central body, or down into the one that goes (src/sim/launch.ts), from 0 to 1. It does nothing then, and nothing touches it. */
   presence?: number;
-  leaving?: boolean;
+  /** It is on its way down: out of its orbit, or back the way it came as it hadn't got there yet. */
+  leaving?: 'dive' | 'back';
 }
 
 /** A mine of a field that circles the central body (src/sim/mines.ts). Its `side` is nobody's, and its `mass` 0: nothing moves it. */
@@ -80,7 +83,7 @@ export interface Mine extends Body {
   fuse: number;
   /** As for a platform. */
   presence?: number;
-  leaving?: boolean;
+  leaving?: 'dive' | 'back';
 }
 
 /** An unarmed ship of a convoy, which nobody flies (src/sim/convoy.ts). Its `mass` is 0: nothing moves it off its way. */

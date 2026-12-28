@@ -453,8 +453,8 @@ export class Renderer {
   /** Show the central body as it is right now, also halfway to another one. That one is made as soon as it is known, so that its pictures and shaders are there in time. */
   private showBody(world: World | null): void {
     const c = world?.bodyChange, at = this.theme.centralBody, r = world?.centralBody.r ?? at.radius, { seconds } = this.game.centralBody.change;
-    const old = c && this.bodyView(c.from), next = this.bodyView(c ? c.to : at), k = c ? clamp01(c.t / seconds) : 1;
-    this.centralBody = old && c.t < 0 ? old : next;
+    const old = c && this.bodyView(c.from), next = this.bodyView(c ? c.to : at), k = c ? seconds > 0 ? clamp01(c.since / seconds) : +c.started : 1;
+    this.centralBody = old && !c.started ? old : next;
     for (const v of this.bodies.filter((v) => v !== old && v !== next)) { this.root.remove(v.obj); v.dispose(); }
     this.bodies = this.bodies.filter((v) => v === old || v === next);
     old?.show(r, 'from', k);

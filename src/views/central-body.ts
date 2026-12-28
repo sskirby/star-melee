@@ -5,6 +5,7 @@
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { FULL_TURN, turnIn } from '../angles.ts';
+import { rampUp } from '../curves.ts';
 import { freeTree } from '../dispose.ts';
 import { newReveal, revealed, type Reveal } from '../fx/reveal.ts';
 import { blackHoleView, starView, type BodyView } from '../fx/bodies.ts';
@@ -16,6 +17,8 @@ import { clamp } from '../util.ts';
 
 /** How far out from the middle the line starts and ends, in radii of the body. */
 const REACH = 2.2;
+/** How much further out it starts for a body that is coming, whose glow would show already, and the share of the change in which it catches up. */
+const HIDDEN = 1.6, FIRST = 0.15;
 
 export class CentralBodyView {
   obj = new THREE.Group();
@@ -95,7 +98,7 @@ export class CentralBodyView {
     reveal.ragged.value = r * 0.45;
     reveal.side.value = as === 'from' ? 1 : as === 'to' ? -1 : 0;
     // (Far enough to begin and end off the glow of the biggest star.)
-    reveal.line.value = (k * 2 - 1) * r * REACH;
+    reveal.line.value = ((k * 2 - 1) * REACH - (as === 'to' ? HIDDEN * (1 - rampUp(k, FIRST)) : 0)) * r;
     for (const { material, opacity } of rings) material.opacity = opacity * there;
   }
 

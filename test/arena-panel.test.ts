@@ -142,6 +142,7 @@ test('a duel has no switch for a changing centre', async () => {
 
 test('with a goal or a mission the centre can\'t be made to change', async () => {
   const p = await teamMelee();
+  p.game.setArena({ changing: true });
   p.game.setGoal({ kind: 'tug' });
   assert.deepEqual(centreSwitch(p), ['Stays', false]);
   p.game.setSides('pve');
@@ -154,6 +155,12 @@ test('the button on the menu says that the centre changes only in a mode where i
   assert.equal(p.text('btn-arena'), 'Arena:Changing, normal hazards▾');
   p.game.setMode('duel');
   assert.equal(p.text('btn-arena'), 'Arena:Normal hazards▾');
+});
+
+test('it says so beside a special rule too', async () => {
+  const p = await teamMelee();
+  p.game.setArena({ changing: true, rule: 'slippery' });
+  assert.equal(p.text('btn-arena'), 'Arena:Slippery space, changing, normal hazards▾');
 });
 
 test('the browser remembers that the centre changes, also after other hazards are picked', async () => {

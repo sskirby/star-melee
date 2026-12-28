@@ -24,7 +24,7 @@ const ruleName = (g: Game): string | undefined => (g.arena.rule === SURPRISE ? '
 
 /** On the menu, in place of the modes' own switch. As wide whatever is picked, so that nothing beside it moves. */
 export function ArenaButton({ g }: GameProps) {
-  const rule = ruleName(g) ?? (g.arena.changing && g.mayChangeBody ? 'Changing' : undefined), hazards = hazardWords(g.arena.hazards);
+  const changes = !!g.arena.changing && g.mayChangeBody, special = ruleName(g), rule = special ?? (changes ? 'Changing' : undefined), hazards = `${changes && special ? 'changing, ' : ''}${hazardWords(g.arena.hazards)}`;
   return (
     <Button id="btn-arena" title="How many hazards there are, or exactly which, and a special rule" aria-haspopup="dialog" onClick={() => g.openSidePage('arena')}
             className={cx('flex w-80 items-center justify-center gap-1.5 whitespace-nowrap phone:w-52 phone:px-2 phone:max-[850px]:w-40 phone:max-[740px]:w-36 phone:max-[660px]:w-28', !g.touchUi && 'min-[960px]:max-[1110px]:w-52', isAgainstComputer(g.mode) && 'invisible')}>
@@ -68,7 +68,7 @@ export function ArenaPanel({ g }: GameProps) {
         <p className="m-0 flex-1 text-sm opacity-70 phone:text-2xs">{custom ? 'Each hazard as you picked it: Custom shows them.' : HAZARDS_HELP}</p>
         {g.mode === 'melee' && (
           <SwitchRow id="body-changes" label="Centre" title={g.mayChangeBody ? undefined : 'It only changes when the last one flying wins'} className={cx('shrink-0 phone:[&_button]:py-1', !g.mayChangeBody && 'opacity-40')}>
-            {[false, true].map((changing) => <SwitchButton key={String(changing)} data-changing={changing} pressed={!!arena.changing === changing} disabled={!may || !g.mayChangeBody} onClick={() => g.setArena({ changing })}>{changing ? 'Changes after a loss' : 'Stays'}</SwitchButton>)}
+            {[false, true].map((changing) => <SwitchButton key={String(changing)} data-changing={changing} pressed={(!!arena.changing && g.mayChangeBody) === changing} disabled={!may || !g.mayChangeBody} onClick={() => g.setArena({ changing })}>{changing ? 'Changes after a loss' : 'Stays'}</SwitchButton>)}
           </SwitchRow>)}
       </div>
       <div id="arena-rules" role="group" aria-label="Special rule" className="grid grid-cols-2 gap-3 min-[640px]:grid-cols-3 phone:gap-2">

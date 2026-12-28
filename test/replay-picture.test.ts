@@ -93,16 +93,23 @@ test('after a jump, a ship has its shape and a broken rock\'s pieces the look th
   assert.deepEqual(look(), start);
 });
 
-test('a jump into the middle of a change of the central body shows it as far as it was', async () => {
-  const p = await openGame(), { game: k } = p, { renderer: r } = k;
+/** The computer plays a melee with a changing centre, which stands still halfway through a change. */
+async function midChange() {
+  const p = await openGame(), { game: k } = p;
   k.setMode('melee');
   while (k.crowd.length > 2) k.removeSeat(k.crowd.length - 1);
   for (const c of k.crowd) c.human = false;
   k.setArena({ changing: true });
   k.startMatch({ seed: 3 });
   k.setRendering(true);
-  p.tickUntil(() => (k.world!.bodyChange?.t ?? 0) > 1, 60 * 300);
-  const at = k.world!.time, look = () => r.root.children.filter((o) => r.bodies.some((b) => b.obj === o)).map((o) => { const b = r.bodies.find((b) => b.obj === o)!; return `${b.body.name} ${b.reveal.side.value} ${b.reveal.line.value.toFixed(0)} ${o.scale.x.toFixed(2)}`; }).sort();
+  p.tickUntil(() => (k.world!.bodyChange?.since ?? 0) > 1, 60 * 300);
+  return p;
+}
+
+test('a jump into the middle of a change of the central body shows it as far as it was', async () => {
+  const p = await midChange(), { game: k } = p, at = k.world!.time;
+  /** Each body in the scene: how big it is, which side of the line shows, and where that is. */
+  const look = () => k.renderer.bodies.map(({ body, obj, reveal }) => ({ name: body.name, size: obj.scale.x.toFixed(2), side: reveal.side.value, line: Math.round(reveal.line.value) + 0 })).sort((a, b) => (a.name < b.name ? -1 : 1));
   const live = look();
   assert.equal(live.length, 2);
   k.setRendering(false);

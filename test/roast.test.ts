@@ -45,6 +45,12 @@ test('a slow crash, a survivor or a ship shot down is not roasted', () => {
   assert.deepEqual(roasts(w, game.roasts), []);
 });
 
+test('a roast names the body that the ship hit, whatever that has turned into since', () => {
+  const w = crash(0.9), rules = { ...game.roasts, centralBody: ['{body}!'] }, before = roasts(w, rules);
+  w.theme = { ...w.theme, centralBody: { ...w.theme.centralBody, name: 'Another' } };
+  assert.deepEqual(roasts(w, rules), before);
+});
+
 test('roasts can be rewritten in config', () => {
   const w = crash(0.9);
   assert.deepEqual(roasts(w, { ...game.roasts, centralBody: ['{ship} hit {body} at {speed}'], topSpeedFraction: 0.1 }), [`${w.ships[0].cfg.name} hit ${w.theme.centralBody.name} at ${Math.round(w.ships[0].crashedInto!.speed)}`]);
