@@ -19,6 +19,7 @@ import { HELD_BACK_SHIPS, PRACTICE_SHIPS } from '../pilots/workshop/ships.ts';
 import { FIGHTS, MOST_ANSWERS } from '../pilots/workshop/terms.ts';
 import { build, loadTalk, spentBy, type Ask, type Talk } from '../pilots/workshop/talk.ts';
 import { RIVALS, wrongWith } from '../pilots/workshop/tools.ts';
+import './chance.ts';
 import { withFolder } from './authors.ts';
 
 // ---------------------------------------------------------------- the ships
