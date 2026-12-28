@@ -63,7 +63,7 @@ adding to that file or writing a helper of your own.
   thing that they should know of goes in `src/pilot-view.ts` and `pilots/PILOTS.md`. The page where they fight: `src/arena-page.tsx`.
 - **New kind of thing in the world:** its type in `src/entities.ts`, its list on `World`, its line in `THINGS` (`src/things.ts`: what online play
   has to know of it), a view class in `src/views/` and its line in `VIEWS` (`src/views/index.ts`). Any other new field of `World` has a place in `FIELDS`
-  (`src/things.ts`), which says if a saved world has it: it must, if it changes during a match. The type check fails until all are there (but it can't see a private field).
+  (`src/things.ts`), which says if a saved world has it: it must, if the fight goes on differently without it. The type check fails until all are there (but it can't see a private field).
 - **Ability type:** the steps at the top of `src/abilities/index.ts`.
 - **Hull type:** the steps at the top of `src/hulls/index.ts`, with the parts in `src/hulls/parts.ts` and the curved shapes in `src/hulls/shapes.ts`.
 - **Simulation test:** the `test/<feature>.test.ts` it belongs to. Set up worlds

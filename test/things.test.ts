@@ -59,3 +59,10 @@ function oneOfEverything(): Partial<Record<keyof World, unknown>> {
 test('the fingerprint of a world is the same as in the releases with this PROTOCOL_VERSION', () => {
   assert.equal(hashWorld(oneOfEverything() as World), 2301509202);
 });
+
+test('so is that of a world where what may be missing is', () => {
+  const w = oneOfEverything() as World;
+  for (const thing of [...w.powerUps, ...w.platforms, ...w.mines]) delete thing.presence;
+  Object.assign(w, { bendingSince: null, bodyChange: null, hulks: [{ ...w.hulks[0], by: null }] });
+  assert.equal(hashWorld(w), 1469354645);
+});

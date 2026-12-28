@@ -75,7 +75,7 @@ export const thingsIn = (w: World): Thing[] => LISTS.flatMap((l): Thing[] => w[l
 /** The methods and callbacks: functions with nothing in them. (`rng` can be called too, but has a state.) */
 type MethodName = { [K in keyof World]-?: NonNullable<World[K]> extends (...args: Json[]) => unknown ? [keyof NonNullable<World[K]>] extends [never] ? K : never : never }[keyof World];
 type FieldName = Exclude<keyof World, ListName | MethodName>;
-/** Every other field of a World: does a saved one have it, by its name? What changes during a match has to be true, or be saved in another way. */
+/** Every other field of a World: does a saved one have it, by its name? What changes during a match, and changes how it goes on, has to be true or be saved in another way. */
 const FIELDS: Record<FieldName, boolean> = {
   time: true, nextId: true, powerUpTimer: true, wardGone: true, bodyChange: true, bodiesSoFar: true, bendingSince: true, asteroidRespawnTimers: true,
   sight: true, over: true, winner: true, endTimer: true, held: true, leaving: true, towedBy: true, towed: true,
