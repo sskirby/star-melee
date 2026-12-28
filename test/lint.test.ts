@@ -2,14 +2,18 @@
 // CI runs the linter itself on all the code.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { readFileSync } from 'node:fs';
-import { fixed, lint, themeColors } from '../tools/lint.ts';
+import { spawnSync } from 'node:child_process';
+import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
+import { fileURLToPath } from 'node:url';
+import { filesToLint, fixed, lint, themeColors } from '../tools/lint.ts';
 
 const COLORS = themeColors('@theme {\n  --color-white: #fff;\n  --color-gold: #ffd27a; /* notes */\n}');
 /** The rules that a file of `src/` breaks. */
 const broken = (source: string, file = 'src/x.ts') => lint(file, source, COLORS).map((f) => f.rule);
-/** What --fix makes of one line, without the imports it adds. */
-const rewritten = (line: string, file = 'src/x.ts') => fixed(file, line, COLORS).split('\n').filter((l) => !l.startsWith('import ')).join('\n');
+/** What --fix makes of some code in a file with an import, without the imports. */
+const rewritten = (code: string, file = 'src/x.ts') => fixed(file, `import './a.ts';\n${code}`, COLORS).split('\n').filter((l) => !l.startsWith('import ')).join('\n');
 
 /** What each rule finds, and what --fix writes instead. */
 const FOUND: [rule: string, before: string, after: string][] = [
@@ -47,6 +51,15 @@ const ONLY_FOUND: [rule: string, source: string][] = [
   ['degrees', 'const DEG = Math.PI / 180;'],
   ['wave', 'Math.sin(time * 8)'],
   ['wave', 'cos(world.time * 3 + phase)'],
+  ['wave', 'sin(now / 300)'],
+  ['wave', 'sin(elapsed * 2)'],
+  ['wave', 'sin(this.clock * 2)'],
+  ['as-angle', 'f(x as unknown as Radians)'],
+  // a comment would be lost
+  ['ramp', 'f(Math.min(1, // most of it\n  crew / full));'],
+  // the name is taken
+  ['clamp', 'const clamp01 = (x: number) => Math.max(0, Math.min(1, x));'],
+  ['degrees', 'function f(radians: number) { return radians * 180 / Math.PI; }'],
 ];
 for (const [rule, source] of ONLY_FOUND) {
   test(`${rule} finds ${source}, which --fix leaves as it is`, () => {
@@ -59,7 +72,8 @@ for (const [rule, source] of ONLY_FOUND) {
 const FINE = [
   'Math.PI / 2', 'i * Math.PI', 'x / 180', '2 * x', 'hypot(a.vx, b.vy)', 'hypot(a.x, a.y)', 'atan2(s.vx, s.vy)', 'Math.min(1, x)', 'Math.min(2, t / 3)',
   'Math.min(1, cap / Math.max(speed, 1))', 'Math.max(0, 1 - x)', 'Math.min(a, Math.max(b, x))', 'Math.sin(t * PI)', 'Math.sin(angle)', '[] as number[]',
-  '"Math.PI * 2"', '// Math.PI * 2',
+  '"Math.PI * 2"', '// Math.PI * 2', 'hypot(shots.pop().vx, shots.pop().vy)', 'hypot(s[vx], s[vy])', 'Math.max(5, Math.min(1, x))',
+  'page.evaluate((d) => tick(Math.max(0, Math.min(1, d))), 2)',
 ];
 for (const source of FINE) test(`nothing is wrong with ${source}`, () => assert.deepEqual(broken(source), []));
 
@@ -83,6 +97,11 @@ test('a colour in the class of a page is found too', () => assert.deepEqual(brok
 
 test('a colour that is no class name is fine', () => assert.deepEqual(broken("const colors = ['#ffd27a'], hash = '[a] #fff';", 'src/x.tsx'), []));
 
+/** Ids and numbers that look like colours. */
+for (const words of ['[&_#fade]:hidden', '[body:has(#add-ship)_&]:hidden', 'bg-[url(#fade)]', 'see [#574]', '[data-id=#add]']) {
+  test(`no colour is seen in ${words}`, () => assert.deepEqual(broken(`<b className="${words}" />`, 'src/x.tsx'), []));
+}
+
 test('the colours of styles.css are known by name', () => {
   assert.equal(themeColors(readFileSync(new URL('../styles.css', import.meta.url), 'utf8')).get('#ffd27a'), 'gold');
 });
@@ -103,10 +122,20 @@ test('a comment at the end of a line says nothing about the next', () => {
   assert.deepEqual(broken('f(Math.min(1, a / b)); // lint-ok ramp: a share\nf(Math.min(1, a / b));'), ['ramp']);
 });
 
-test('--fix leaves alone what is allowed', () => {
-  const source = 'f(Math.min(1, a / b)); // lint-ok ramp: a share';
-  assert.equal(rewritten(source), source);
-});
+test('a comment at the end of any line of a long sum allows it', () => assert.deepEqual(broken('f(Math.min(1,\n  a / b)); // lint-ok ramp: a share'), []));
+
+test('a reason may go on over more lines', () => assert.deepEqual(broken('// lint-ok ramp: a share\n// of the whole\nf(Math.min(1, a / b));'), []));
+
+/** Two on one line, each allowed. */
+const BOTH = ['// lint-ok ramp: a\n// lint-ok full-turn: b\nX', '/* lint-ok ramp: a */ /* lint-ok full-turn: b */\nX', 'X /* lint-ok ramp: a */ // lint-ok full-turn: b'];
+for (const source of BOTH) test(`two rules are allowed by ${JSON.stringify(source)}`, () => assert.deepEqual(broken(source.replace('X', 'f(Math.min(1, a / b), 2 * PI);')), []));
+
+test('a comment in a page allows a colour', () => assert.deepEqual(broken('<!-- lint-ok color: the sky -->\n<p class="text-[#123456]"></p>', 'index.html'), []));
+
+/** What is allowed, by itself and inside something that isn't. */
+for (const source of ['f(Math.min(1, a / b)); // lint-ok ramp: a share', 'f(Math.min(1, Math.max(0,\n  g(Math.min(1, a / b)), // lint-ok ramp: a share\n)));']) {
+  test(`--fix leaves alone what is allowed in ${JSON.stringify(source)}`, () => assert.equal(rewritten(source), source));
+}
 
 /** Comments that are wrong themselves. */
 const BAD_COMMENTS: [why: string, source: string, says: string][] = [
@@ -138,8 +167,20 @@ test('--fix adds to an import of the same file', () => {
 });
 
 test('--fix imports a helper once', () => {
-  assert.equal(fixed('test/x.ts', 'f(2 * PI, PI * 2);\n', COLORS), "import { FULL_TURN } from '../src/angles.ts';\nf(FULL_TURN, FULL_TURN);\n");
+  assert.equal(fixed('test/x.ts', "import './a.ts';\nf(2 * PI, PI * 2);\n", COLORS), "import './a.ts';\nimport { FULL_TURN } from '../src/angles.ts';\nf(FULL_TURN, FULL_TURN);\n");
 });
+
+test('--fix keeps the import out of a comment that goes on over more lines', () => {
+  assert.equal(fixed('src/x.ts', "import './a.ts'; /* so\nlong */\nf(2 * PI);\n", COLORS), "import './a.ts';\nimport { FULL_TURN } from './angles.ts'; /* so\nlong */\nf(FULL_TURN);\n");
+});
+
+/** Files where the helper can't simply be imported. */
+const NO_IMPORT = {
+  'without any import': '#!/usr/bin/env node\nf(2 * PI);\n',
+  'that imports something else by that name': "import { TURN as FULL_TURN } from './b.ts';\nf(2 * PI);\n",
+  'that imports only its type': "import type { FULL_TURN } from './angles.ts';\nf(2 * PI);\n",
+};
+for (const [which, source] of Object.entries(NO_IMPORT)) test(`--fix leaves a file ${which} as it is`, () => assert.equal(fixed('src/x.ts', source, COLORS), source));
 
 test('--fix does not add a value to an import of types', () => {
   const source = "import type { Radians } from './angles.ts';\nf(2 * PI);\n";
@@ -147,3 +188,41 @@ test('--fix does not add a value to an import of types', () => {
 });
 
 test('--fix rewrites one inside another', () => assert.equal(rewritten('Math.min(1, Math.hypot(s.vx, s.vy) / 9)'), 'rampUp(speedOf(s), 9)'));
+
+// ---- The command ----
+
+test('all the code is read, and the pages', () => {
+  const files = filesToLint();
+  for (const file of ['src/sim.ts', 'src/hulls/kit.ts', 'src/ui.tsx', 'test/lint.test.ts', 'tools/lint.ts', 'index.html']) assert.ok(files.includes(file), file);
+});
+
+/** What the command says and its exit code, in a folder with these files, and what they hold afterwards. */
+function run(t: { after(done: () => void): void }, files: Record<string, string>, ...args: string[]) {
+  const folder = mkdtempSync(join(tmpdir(), 'lint-'));
+  t.after(() => rmSync(folder, { recursive: true }));
+  mkdirSync(join(folder, 'in'));
+  for (const [name, source] of Object.entries(files)) writeFileSync(join(folder, name), source);
+  const { status, stdout, stderr } = spawnSync(process.execPath, [fileURLToPath(new URL('../tools/lint.ts', import.meta.url)), ...args], { cwd: folder, encoding: 'utf8' });
+  assert.equal(stderr, '');
+  return { status, stdout, now: (name: string) => readFileSync(join(folder, name), 'utf8') };
+}
+
+test('the command fails if it finds something, in a folder too', (t) => {
+  const { status, stdout } = run(t, { 'in/a.ts': 'f(2 * Math.PI);' }, 'in');
+  assert.equal(status, 1);
+  assert.ok(stdout.includes('in/a.ts:1:3 full-turn: '), stdout);
+});
+
+test('the command passes if it finds nothing', (t) => assert.equal(run(t, { 'a.ts': 'f(FULL_TURN);' }, 'a.ts').status, 0));
+
+test('the command says which path it can\'t use', (t) => {
+  const { status, stdout } = run(t, { 'a.css': '' }, 'a.css', 'none.ts');
+  assert.deepEqual([status, stdout], [1, 'Not a folder, or a .ts, .tsx or .html file: a.css, none.ts\n']);
+});
+
+test('a file that can\'t be read doesn\'t keep --fix from the next', (t) => {
+  const { status, stdout, now } = run(t, { 'a.ts': 'const = 1;', 'b.ts': "import './c.ts';\nf(x as Radians);\n" }, '--fix', 'a.ts', 'b.ts');
+  assert.equal(status, 1);
+  assert.ok(stdout.includes("a.ts can't be read: "), stdout);
+  assert.ok(now('b.ts').endsWith('f(radians(x));\n'), now('b.ts'));
+});

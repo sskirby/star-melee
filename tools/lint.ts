@@ -4,32 +4,35 @@
 //
 //   node tools/lint.ts                  # everything
 //   node tools/lint.ts --fix            # and rewrite what can be rewritten, imports included
-//   node tools/lint.ts src/ai.ts        # only these files
+//   node tools/lint.ts src/ai.ts        # only these files or folders
 //
-// Where the plain sum says it better, allow it with the reason, at the end of the line or on the line above:
+// Where the plain sum says it better, allow it with the reason, at the end of a line it is on or above the first (`<!-- lint-ok ... -->` in a page):
 //
 //   const pace = Math.min(1, cap / speed); // lint-ok ramp: a limit on the speed, nothing that rises
 //
 // A comment that allows what isn't there is a fault too, so that none is left behind.
 //
-// After --fix, type-check, and run the tests if it touched the simulation. Turns, labels and ramps come out the same to the last bit, but
-// degrees and speeds may round differently, which changes fights.
+// --fix leaves to you what has a comment inside, what is in a file that uses the helper's name for something else, and files without any import.
+// Afterwards, type-check, and run the tests if it touched the simulation. Turns, labels and ramps come out the same to the last bit, but
+// degrees and speeds may round differently, which changes fights, and clamps may give -0 for 0.
 //
 // To add a rule: a line in RULES, a check in `findings`, and its cases in test/lint.test.ts. Only add one that is nearly always right.
 // What a program can't tell is for the weekly architecture patrol.
 
-import { globSync, readFileSync, writeFileSync } from 'node:fs';
-import { dirname, join, relative } from 'node:path';
+import { existsSync, globSync, readFileSync, statSync, writeFileSync } from 'node:fs';
+import { dirname, join, relative, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { parseArgs } from 'node:util';
 import { parseSync } from 'vite';
 
 const ROOT = fileURLToPath(new URL('..', import.meta.url));
 
-/** The files it reads. Not the browser tests: much of their maths runs inside the page, where they can't import a helper. */
+/** The files it reads. Not the browser tests: much of their maths runs inside the page (see IN_PAGE). */
 const FILES = '{*.{ts,html},{src,test,tools,evals,leaderboard,pilots}/**/*.{ts,tsx}}';
 /** Where the helpers are, which have to write the maths out. */
 const HELPERS = ['src/angles.ts', 'src/motion.ts', 'src/curves.ts', 'src/trig.ts', 'src/util.ts'];
+/** Playwright's calls whose function runs inside the page, where it can't use what this file imports. */
+const IN_PAGE = ['evaluate', 'evaluateHandle', 'evaluateAll', 'waitForFunction', 'addInitScript'];
 /** A migration that has shipped is never edited. */
 const LEFT_ALONE = ['src/migrations.ts'];
 
@@ -41,7 +44,7 @@ export const RULES = {
   speed: 'write speedOf or courseOf (src/motion.ts)',
   ramp: 'write rampUp or rampDown (src/curves.ts)',
   clamp: 'write clamp01 (src/curves.ts) or clamp (src/util.ts)',
-  wave: 'write wave (src/curves.ts)',
+  wave: 'write wave (src/curves.ts), a cosine with QUARTER_TURN as its phase',
   color: 'name the colour in @theme in styles.css, and write that: text-gold, or var(--color-gold) inside brackets',
 } as const;
 export type Rule = keyof typeof RULES;
@@ -49,8 +52,8 @@ export type Rule = keyof typeof RULES;
 /** A helper and the file it comes from. */
 type Import = [name: string, from: string];
 interface Fix { start: number; end: number; text: string; imports: Import[] }
-/** Something written out by hand, `at` so many characters into the file. */
-interface Finding { rule: Rule; at: number; fix?: Fix }
+/** Something written out by hand, from one character of the file to another. */
+interface Finding { rule: Rule; start: number; end: number; fix?: Fix }
 export interface Fault { rule: Rule | 'lint-ok'; line: number; column: number; message: string; fix?: Fix }
 
 // ---- Reading the syntax tree ----
@@ -139,13 +142,21 @@ function checkProduct(n: Node, text: Text, report: Report): void {
 /** `x as Radians`. */
 function checkLabel(n: Node, text: Text, report: Report): void {
   const type = n.typeAnnotation.typeName?.name, label = type === 'Radians' ? 'radians' : type === 'Degrees' ? 'degrees' : undefined;
-  if (label) report('as-angle', n, `${label}(${text(n.expression)})`, [label, 'src/angles.ts']);
+  // (After `x as unknown` the helper wouldn't take it.)
+  if (label) report('as-angle', n, bare(n.expression).type === 'TSAsExpression' ? undefined : `${label}(${text(n.expression)})`, [label, 'src/angles.ts']);
+}
+
+/** Whether it is the same thing each time it is read: `w.ships[0]`, not `shots.pop()`. */
+function isPlace(n: Node): boolean {
+  if (n.type === 'TSNonNullExpression') return isPlace(n.expression);
+  if (n.type === 'MemberExpression') return isPlace(n.object) && (!n.computed || isPlace(n.property));
+  return ['Identifier', 'ThisExpression', 'Literal'].includes(n.type);
 }
 
 /** The length or the direction of one body's velocity. */
 function checkSpeed(n: Node, text: Text, report: Report): void {
   /** The body, `s` for `s.vx` and `s.vy`. */
-  const mover = (x: Node, y: Node): string | undefined => (x.type === 'MemberExpression' && y.type === 'MemberExpression'
+  const mover = (x: Node, y: Node): string | undefined => (x.type === 'MemberExpression' && y.type === 'MemberExpression' && !x.computed && !y.computed && isPlace(x.object)
     && x.property.name === 'vx' && y.property.name === 'vy' && text(x.object) === text(y.object) ? text(x.object) : undefined);
   const name = called(n), [a, b] = n.arguments;
   if (n.arguments.length !== 2) return;
@@ -177,7 +188,7 @@ function bound(n: Node, name: 'min' | 'max'): { value: number; other: Node } | u
 function checkLimits(n: Node, text: Text, report: Report): void {
   const most = bound(n, 'min'), least = bound(n, 'max');
   const low = least ?? (most && bound(most.other, 'max')), high = most ?? (least && bound(least.other, 'min'));
-  if (low && high) {
+  if (low && high && low.value < high.value) {
     const inner = text((most ? low : high).other);
     if (low.value === 0 && high.value === 1) report('clamp', n, `clamp01(${inner})`, ['clamp01', 'src/curves.ts']);
     else report('clamp', n, `clamp(${inner}, ${low.value}, ${high.value})`, ['clamp', 'src/util.ts']);
@@ -196,13 +207,14 @@ export function themeColors(css: string): Map<string, string> {
 /** `#ABC` as `#aabbcc`. */
 const long = (hex: string): string => (hex.length === 4 ? hex.replace(/[^#]/g, '$&$&') : hex).toLowerCase();
 
-/** A class name with a colour in its brackets: `text-[#ff7a59]`, `[text-shadow:0_0_4px_#000]`. */
-const COLOR_CLASS = /\[[^\]\s]*#[0-9a-f]{3,8}\b[^\]\s]*\]/gi;
-const HEX = /#[0-9a-f]{3,8}\b/gi;
+/** A class name with something in brackets: `text-[#ff7a59]`, `[text-shadow:0_0_4px_#000]`. Not brackets that say when it counts, as in `[&_#fade]:hidden`. */
+const BRACKETS = /(?:(?<=-)\[|(?<![^\s"'`:])\[[\w-]+:)[^\]\s]*\](?!:)/g;
+/** A colour, and not the id of something: `url(#fade)`, `[id=#add]`. */
+const HEX = /(?<!url\(|=)#(?:[0-9a-f]{8}|[0-9a-f]{6}|[0-9a-f]{3,4})(?![\w-])/gi;
 
 /** The colours in the class names of a piece of text that starts at `start`. */
 function checkClasses(written: string, start: number, colors: Map<string, string>, report: Report): void {
-  for (const { 0: brackets, index } of written.matchAll(COLOR_CLASS)) {
+  for (const { 0: brackets, index } of written.matchAll(BRACKETS)) {
     for (const { 0: hex, index: within } of brackets.matchAll(HEX)) {
       const name = colors.get(long(hex)), at = start + index + within;
       // The colour is all there is in the brackets: text-[#fff] is text-white.
@@ -216,10 +228,10 @@ function findings(file: string, source: string, colors: Map<string, string>, pro
   const found: Finding[] = [];
   const text: Text = (n) => source.slice(bare(n).start, bare(n).end);
   const report: Report = (rule, { start, end }, fix, ...imports) => {
-    const at = start;
+    const at = { rule, start, end };
     // One name needs no brackets around it: a / (2 * PI) is a / FULL_TURN.
     if (fix && /^\w+$/.test(fix) && source[end] === ')' && /[-+*/=,(:?]\s*\($/.test(source.slice(0, start))) { start--; end++; }
-    found.push({ rule, at, fix: fix ? { start, end, text: fix, imports } : undefined });
+    found.push({ ...at, fix: fix ? { start, end, text: fix, imports } : undefined });
   };
   if (!program) { // a page
     for (const { 0: written, index } of source.matchAll(/\bclass="[^"]*"/g)) checkClasses(written, index, colors, report);
@@ -230,6 +242,7 @@ function findings(file: string, source: string, colors: Map<string, string>, pro
   walk(program, (n) => {
     if (file.endsWith('.tsx') && ((n.type === 'Literal' && typeof n.value === 'string') || n.type === 'TemplateElement')) checkClasses(source.slice(n.start, n.end), n.start, colors, report);
     if (plain || done.has(n)) return;
+    if (n.type === 'CallExpression' && IN_PAGE.includes(n.callee.property?.name)) for (const inside of n.arguments) walk(inside, (x) => done.add(x));
     if (isBinary(n, '*', '/')) {
       for (const part of chain(n)) done.add(part);
       checkProduct(n, text, report);
@@ -245,28 +258,64 @@ function findings(file: string, source: string, colors: Map<string, string>, pro
 
 // ---- A file as a whole ----
 
+/** The names that a file gives to things of its own, for which a helper of that name can't be used there. */
+function ownNames(program: Node): Set<string> {
+  const names = new Set<string>();
+  const add = (n?: Node) => { if (n) walk(n, (x) => { if (x.type === 'Identifier') names.add(x.name); }); };
+  walk(program, (n) => {
+    if (n.type === 'VariableDeclarator') add(n.id);
+    if (Array.isArray(n.params)) { add(n.id); n.params.forEach(add); }
+  });
+  return names;
+}
+
+const importsOf = (program: Node): Node[] => program.body.filter((n: Node) => n.type === 'ImportDeclaration');
+/** How a file names another in its imports. */
+function moduleOf(file: string, from: string): string {
+  const path = relative(dirname(file), from);
+  return path.startsWith('.') ? path : `./${path}`;
+}
+
+/** Whether a file can have these helpers, or has them. */
+function canImport(file: string, program: Node, imports: Import[]): boolean {
+  const own = ownNames(program), all = importsOf(program);
+  return imports.every(([name, from]) => !own.has(name) && all.length > 0 && all.every((n) => n.specifiers.every((s: Node) => s.local.name !== name
+    || (s.imported?.name === name && n.source.value === moduleOf(file, from) && n.importKind !== 'type' && s.importKind !== 'type'))));
+}
+
 /** A comment that allows what a rule finds, and the reason. */
 const ALLOWED = /^\s*lint-ok\b\s*([\w-]*)\s*(?::\s*(\S.*))?/;
 
+/** A file that isn't code, or not yet. */
+class Unreadable extends Error {}
+
+const pageComments = (source: string) => [...source.matchAll(/<!--([^]*?)-->/g)].map((m) => ({ value: m[1], start: m.index, end: m.index + m[0].length }));
+
 /** What is written out by hand in a file, given its path from the repository's root, and the colours that have a name. */
 export function lint(file: string, source: string, colors: Map<string, string>): Fault[] {
-  const { program, comments, errors } = file.endsWith('.html') ? { program: undefined, comments: [], errors: [] } : parseSync(file, source);
-  if (errors.length) throw new Error(`${file} can't be read: ${errors[0].message}`);
+  const page = file.endsWith('.html'), { program, comments, errors } = page ? { comments: pageComments(source), errors: [] } : parseSync(file, source);
+  if (errors.length) throw new Unreadable(errors[0].message);
   const starts = [0, ...[...source.matchAll(/\n/g)].map((m) => m.index + 1)];
   const lineOf = (at: number): number => starts.findLastIndex((start) => start <= at) + 1;
   const fault = (rule: Fault['rule'], at: number, message: string, fix?: Fix): Fault => ({ rule, line: lineOf(at), column: at - starts[lineOf(at) - 1] + 1, message, fix });
 
-  const allowed = comments.flatMap(({ value, start, end }) => {
+  // The last line of each comment that has its lines to itself, by its first. (In JSX it stands in braces.)
+  const alone = new Map(comments.flatMap(({ start, end }): [number, number][] => {
+    const before = source.slice(starts[lineOf(start) - 1], start), after = source.slice(end, starts[lineOf(end - 1)] ?? source.length);
+    return [before, after].every((s) => /^[\s{}]*$/.test(s.replace(/\/\*.*?\*\//g, ''))) ? [[lineOf(start), lineOf(end - 1)]] : [];
+  }));
+  const allowed = comments.flatMap(({ value, start }) => {
     const m = ALLOWED.exec(value);
     if (!m) return [];
-    // On a line of its own it is about the next one. (In JSX it stands in braces.)
-    const line = lineOf(end - 1), alone = /^\s*\{?$/.test(source.slice(starts[lineOf(start) - 1], start));
-    return [{ rule: m[1], reason: m[2]?.trim(), line: alone ? line + 1 : line, start, used: false }];
+    let line = lineOf(start);
+    while (alone.has(line)) line = alone.get(line)! + 1; // on to the code below
+    return [{ rule: m[1], reason: m[2]?.trim(), line, start, used: false }];
   });
-  const faults = findings(file, source, colors, program).flatMap(({ rule, at, fix }) => {
-    const excuse = allowed.find((a) => a.rule === rule && a.line === lineOf(at));
-    if (excuse) excuse.used = true;
-    return excuse ? [] : [fault(rule, at, RULES[rule], fix)];
+  const faults = findings(file, source, colors, program).flatMap(({ rule, start, end, fix }) => {
+    const excuse = allowed.find((a) => a.rule === rule && a.line >= lineOf(start) && a.line <= lineOf(end - 1));
+    if (excuse) { excuse.used = true; return []; }
+    const safe = fix && !comments.some((c) => c.start < fix.end && c.end > fix.start) && (!program || canImport(file, program, fix.imports));
+    return [fault(rule, start, RULES[rule], safe ? fix : undefined)];
   });
   for (const { rule, reason, start, used } of allowed) {
     if (!Object.hasOwn(RULES, rule)) faults.push(fault('lint-ok', start, `there is no rule "${rule}", only ${Object.keys(RULES).join(', ')}`));
@@ -290,40 +339,53 @@ export function fixed(file: string, source: string, colors: Map<string, string>)
 
 /** The file with a helper imported, if it wasn't yet. */
 function withImport(file: string, source: string, name: string, from: string): string {
-  const path = relative(dirname(file), from), module = path.startsWith('.') ? path : `./${path}`;
-  const imports = parseSync(file, source).program.body.filter((n: Node) => n.type === 'ImportDeclaration') as Node[];
+  const module = moduleOf(file, from), imports = importsOf(parseSync(file, source).program);
   const names = imports.flatMap((n) => n.specifiers);
   if (names.some((s) => s.local.name === name)) return source;
   const same = imports.find((n) => n.source.value === module && n.importKind !== 'type' && n.specifiers.at(-1)?.type === 'ImportSpecifier');
   if (same) { const { end } = same.specifiers.at(-1); return `${source.slice(0, end)}, ${name}${source.slice(end)}`; }
-  const line = `import { ${name} } from '${module}';\n`, last = imports.at(-1);
-  if (!last) return line + source;
-  const next = source.indexOf('\n', last.end) + 1 || source.length;
-  return source.slice(0, next) + line + source.slice(next);
+  const line = `import { ${name} } from '${module}';`, { end } = imports.at(-1), rest = /^[ \t]*(\/\/.*)?\r?(?=\n|$)/.exec(source.slice(end));
+  const at = end + (rest?.[0].length ?? 0); // (after a comment on that line, if it ends there)
+  return `${source.slice(0, at)}\n${line}${source.slice(at)}`;
 }
 
 // ---- The command ----
 
+/** The files to read, from the repository's root: all, or only those that are named or in a folder that is. */
+export function filesToLint(named: string[] = []): string[] {
+  const within = (folder: string, files: string) => globSync(files, { cwd: folder, exclude: (f) => f.includes('node_modules') });
+  if (!named.length) return within(ROOT, FILES).sort();
+  return named.flatMap((path) => (statSync(path).isDirectory() ? within(path, '**/*.{ts,tsx,html}').map((f) => join(path, f)) : [path])).map((p) => relative(ROOT, resolve(p))).sort();
+}
+
 function main(): void {
   const { values, positionals } = parseArgs({ options: { fix: { type: 'boolean' } }, allowPositionals: true });
-  const files = (positionals.length ? positionals.map((p) => relative(ROOT, p)) : globSync(FILES, { cwd: ROOT, exclude: (f) => f.includes('node_modules') })).sort();
+  const wrong = positionals.filter((p) => !existsSync(p) || (statSync(p).isFile() && !/\.(tsx?|html)$/.test(p)));
+  if (wrong.length) { console.log(`Not a folder, or a .ts, .tsx or .html file: ${wrong.join(', ')}`); process.exitCode = 1; return; }
+  const files = filesToLint(positionals);
   const colors = themeColors(readFileSync(join(ROOT, 'styles.css'), 'utf8'));
   let count = 0, fixable = 0, rewritten = 0;
   for (const file of files) {
-    let source = readFileSync(join(ROOT, file), 'utf8');
-    if (values.fix) {
-      const better = fixed(file, source, colors);
+    let source = readFileSync(join(ROOT, file), 'utf8'), faults: Fault[];
+    try {
+      const better = values.fix ? fixed(file, source, colors) : source;
       if (better !== source) { writeFileSync(join(ROOT, file), better); source = better; rewritten++; console.log(`${file}: rewritten`); }
+      faults = lint(file, source, colors);
+    } catch (e) {
+      if (!(e instanceof Unreadable)) throw e;
+      console.log(`${file} can't be read: ${e.message}`);
+      process.exitCode = 1;
+      continue;
     }
-    for (const { rule, line, column, message, fix } of lint(file, source, colors)) {
+    for (const { rule, line, column, message, fix } of faults) {
       console.log(`${file}:${line}:${column} ${rule}: ${message}`);
       count++;
       if (fix) fixable++;
     }
   }
   if (rewritten) console.log('Now type-check, and see that the new lines read well.');
-  if (!count) return console.log(`Nothing written out by hand in ${files.length} files.`);
-  console.log(`${count} written out by hand.${fixable ? ` \`mise run lint --fix\` rewrites ${fixable} of them.` : ''} Where one is right as it is: // lint-ok <rule>: <reason>`);
+  if (!count && !process.exitCode) return console.log(`Nothing written out by hand in ${files.length} files.`);
+  if (count) console.log(`${count} written out by hand.${fixable ? ` \`mise run lint --fix\` rewrites ${fixable} of them.` : ''} Where one is right as it is: // lint-ok <rule>: <reason>`);
   process.exitCode = 1;
 }
 

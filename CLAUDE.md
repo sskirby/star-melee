@@ -81,16 +81,17 @@ adding to that file or writing a helper of your own.
 
 ### Use these instead of writing the maths out
 
-`mise run lint` finds full turns, degrees, speeds, ramps, clamps and `as Radians` written out by hand, and colours in class names. It says what to write instead, and
-`--fix` does the simple ones. Where the plain sum says it better: `// lint-ok <rule>: <reason>`. What it can't see:
+`mise run lint` finds the plain cases of full turns, degrees, speeds, ramps, waves over `time`, clamps between two numbers and `as Radians` written out by hand, and hex colours
+in class names. It says what to write instead, and `--fix` does the simple ones. Where the plain sum says it better: `// lint-ok <rule>: <reason>`. What it can't see:
 
-- **Angles** (`src/angles.ts`) are `Radians` in the simulation and `Degrees` in config. Do arithmetic with the helpers (`turned`, `times`, `turnIn`...).
+- **Angles** (`src/angles.ts`) are `Radians` in the simulation and `Degrees` in config, converted with `toRadians`. Do arithmetic with the helpers (`turned`, `times`, `turnIn`...).
 - **Moving bodies** (`src/motion.ts`): `turnToward`, `kick`...
 - **Distances and positions** (`world.arena`, `src/arena.ts`): the arena wraps
   around, so never subtract coordinates or use its width and height yourself.
 - **`sin`, `cos`, `atan2`, `exp` and `hypot` in the simulation and the computer pilot**
   (`src/trig.ts`): `Math`'s round differently on other processors or browsers, which changes fights.
 - **Beams and other straight paths:** `Ray` (`src/ray.ts`).
+- **Clamps between named bounds:** `clamp` (`src/util.ts`).
 - **Pulses and smooth following** (`src/curves.ts`): `wave`, `approach`..., not a bare `Math.sin(t * ...)`.
 
 When you move simulation maths into a helper, keep the order of its
