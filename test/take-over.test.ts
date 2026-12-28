@@ -454,7 +454,6 @@ test('a replay shows who flew what at the time, and follows their ship', async (
 
 test('a replay that plays on to a take-over goes on with the ship taken over', async () => {
   const { p, names, rewatch, followed } = await replayOfTakeOver();
-  p.tick(30);
   p.tickUntil(() => names()[2] === 'You', 600);
   assert.ok(rewatch.replay, 'it still plays');
   assert.deepEqual([names(), followed()], [AFTER, 2]);

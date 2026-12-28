@@ -57,13 +57,15 @@ test('a replay whose timeline is dragged to the end and back again plays on once
   assert.ok(replay.position > position);
 });
 
+/** Whether the button for half speed looks pressed. */
+const looksSlow = (p: BareGame) => p.html('id="btn-replay-slow"').includes('aria-pressed="true"');
+
 test('H while a replay is paused shows at once that it is at half speed', async () => {
   const { p } = await replaying();
   p.press('Space');
-  p.tick(200);
-  assert.ok(p.html('id="btn-replay-slow"').includes('aria-pressed="false"'));
+  assert.equal(looksSlow(p), false);
   p.press('KeyH');
-  assert.ok(p.html('id="btn-replay-slow"').includes('aria-pressed="true"'));
+  assert.equal(looksSlow(p), true);
 });
 
 test('a jump cuts to the new moment, even while the replay is paused', async () => {
