@@ -2,8 +2,9 @@
 // are real: a computer played each on the release that its name tells.
 //
 // They are what players have in their browsers, so never change one to make a test pass: have `parseCampaign` (src/campaign.ts) read it.
-// When a campaign saves something new, this doesn't type-check until `EVERYTHING` below has it. Then also keep some campaigns that have it:
-// have `playSome` do what brings it about, and run RECORD_CAMPAIGN=1 node --test test/old-campaigns.test.ts
+// When a campaign saves something new, keep some that have it: have `playSome` do what brings it about, commit (the file is named after the last
+// commit), and run RECORD_CAMPAIGN=1 node --test test/old-campaigns.test.ts
+// An optional field also needs an example in `EVERYTHING` below: without one this doesn't type-check.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { execFileSync } from 'node:child_process';
@@ -107,13 +108,22 @@ for (const over of ['won', 'lost'] as const) {
   test(`a campaign that was ${over} loads as one that is over`, () => assert.equal(load({ ...PLAIN, over }).state.over, over));
 }
 
+test('a damaged ship is still damaged once the campaign is loaded', () => {
+  const [ship] = PLAIN.fleet;
+  assert.equal(load({ ...PLAIN, fleet: [{ ...ship, crew: 1 }] }).state.fleet[0].crew, 1);
+});
+
 /** What of a saved campaign (its fields) is no longer there once it is loaded, but for what the rules in use change on purpose. */
 function lostOf(saved: CampaignState): string[] {
   const c = load(saved), now = JSON.parse(JSON.stringify(c.state)) as CampaignState, was = structuredClone(saved);
-  // A ship has no more crew than it now has room for. (One from before the larger ships had more may have got more.)
-  for (const [i, ship] of was.fleet.entries()) if (now.fleet[i]?.crew >= Math.min(ship.crew, c.builtAs(c.state.fleet[i]).crew)) ship.crew = now.fleet[i].crew;
+  // A ship that has less room for crew by now has lost some. One from before the larger ships had more may have got more.
+  const shipsOf = (s: CampaignState) => [...s.fleet, ...(s.quests ?? []).flatMap((q) => q.lent ?? q.entered ?? [])], full = c.allShips.map((ship) => c.builtAs(ship).crew);
+  for (const [i, ship] of shipsOf(was).entries()) {
+    const { crew } = shipsOf(now)[i];
+    if (saved.sized ? crew === Math.min(ship.crew, full[i]) : crew >= Math.min(ship.crew, full[i])) ship.crew = crew;
+  }
   // Scans that are enough by now have become a blueprint.
-  for (const id of Object.keys(was.scans ?? {})) if (now.blueprints.includes(id)) delete was.scans![id];
+  for (const [id, n] of Object.entries(was.scans ?? {})) if (n >= rules.blueprints.scans && now.blueprints.includes(id)) delete was.scans![id];
   return (Object.keys(was) as (keyof CampaignState)[]).filter((key) => !holds(now[key], was[key]));
 }
 
