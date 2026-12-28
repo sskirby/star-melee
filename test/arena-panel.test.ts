@@ -253,7 +253,7 @@ test('a replay shows the fight under its rule', async () => {
   const w = fight(p), { thrust } = w.ships[0].cfg;
   p.destroy(1);
   p.game.setArena({ rule: null });
-  p.game.watchReplay();
-  p.tickUntil(() => !!p.game.replay, 60);
+  p.game.rewatch.watch();
+  p.tickUntil(() => !!p.game.rewatch.replay, 60);
   assert.equal(p.game.shown!.ships[0].cfg.thrust, thrust);
 });

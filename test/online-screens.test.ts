@@ -1130,8 +1130,8 @@ test('a host who watches a replay of the match still sends the guest its last ti
   r.run(5);
   assert.equal(them.state, 'playing');
   p.press('KeyR');
-  game.pauseReplay();
-  assert.ok(game.replay);
+  game.rewatch.pause();
+  assert.ok(game.rewatch.replay);
   r.hostLink.loses = () => false;
   r.runUntil(() => them.state === 'over', 'the guest\'s too');
   assert.deepEqual(them.world!.ships.map((s) => s.alive), [true, false]);
@@ -1233,7 +1233,7 @@ for (const [who, sit] of SEATS) {
     assert.deepEqual([p.shows('over'), p.game.state], [true, 'over']);
     p.press('Enter');
     r.run(5);
-    assert.deepEqual([p.game.state, p.game.reel, them.state], ['playing', null, 'playing']);
+    assert.deepEqual([p.game.state, p.game.rewatch.reel, them.state], ['playing', null, 'playing']);
   });
 
   test(`the highlights of ${who} play on when the other one leaves, and the result follows`, async () => {

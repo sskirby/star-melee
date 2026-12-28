@@ -118,7 +118,7 @@ test.describe('on a phone', () => {
       for (let i = 0; i < 60; i++) k.tick(1 / 60);
       k.world!.damageShip(k.world!.ships[1], 999);
       for (let i = 0; i < 600 && k.state === 'playing'; i++) k.tick(1 / 60);
-      k.watchReplay();
+      k.rewatch.watch();
       for (let i = 0; i < 600 && k.overlay !== 'replay'; i++) k.tick(1 / 60);
     });
     const [first, last] = [(await box(page, '#btn-replay-pause'))!, (await box(page, '#btn-replay-back'))!];

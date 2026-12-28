@@ -1,6 +1,6 @@
 // Watching a fight again: what was pressed on every step of it (Recording), and playing that
 // back (Replay). A fight comes out the same from the same seed and keys, so nothing else is kept.
-// No DOM or three.js in here: Game (src/main.ts) shows a replay, on the result screen's behalf.
+// No DOM or three.js in here: Rewatch (src/rewatch.ts) shows a replay on the page.
 
 import { AIPilot, type PilotMemory } from './ai.ts';
 import { sendHelp, type ArkHelp, type HelpKind } from './ark-help.ts';

@@ -23,12 +23,12 @@ async function over(lost: 'crash' | 'shot' = 'crash', set: (p: BareGame) => void
 }
 
 /** What is said of the moments of the highlight that is on. */
-const jokes = ({ game }: BareGame) => game.highlight!.moments.map((m) => m.line);
+const jokes = ({ game }: BareGame) => game.rewatch.highlight!.moments.map((m) => m.line);
 
 /** The first highlight is on screen, before its ship is lost. */
 async function watching() {
   const p = await over();
-  p.tickUntil(() => p.game.world === p.game.replay?.world, 200);
+  p.tickUntil(() => p.game.world === p.game.rewatch.replay?.world, 200);
   return p;
 }
 
@@ -45,7 +45,7 @@ test('a fight with nothing special goes straight to its result', async () => {
 test('the joke is told once the ship is lost, not before', async () => {
   const p = await watching(), [joke] = jokes(p);
   p.assertNeverSays('highlights', joke, 'Crash');
-  p.tickUntil(() => !!p.game.toldMoment, 300);
+  p.tickUntil(() => !!p.game.rewatch.toldMoment, 300);
   p.assertSays('highlights', 'Crash', '1 of 1', joke);
 });
 
@@ -53,7 +53,7 @@ test('the result follows by itself', async () => {
   const p = await watching(), fought = p.game.resultWorld;
   p.tickUntil(() => p.shows('over'), 600);
   assert.equal(p.game.world, fought);
-  assert.equal(p.game.replay, null);
+  assert.equal(p.game.rewatch.replay, null);
 });
 
 test('the result does not tell the joke again', async () => {
@@ -65,7 +65,7 @@ test('the result does not tell the joke again', async () => {
 /** The highlights have been skipped, and the result is up. */
 async function skipped(set?: (p: BareGame) => void) {
   const p = await over('crash', set);
-  p.game.skipHighlights();
+  p.game.rewatch.skip();
   return p;
 }
 
@@ -77,13 +77,13 @@ test('H on the result plays the highlights again from the first', async () => {
   const p = await skipped();
   p.press('KeyH');
   assert.ok(p.shows('highlights'));
-  p.tickUntil(() => !!p.game.toldMoment, 600);
+  p.tickUntil(() => !!p.game.rewatch.toldMoment, 600);
   p.assertSays('highlights', 'Crash', '1 of 1');
 });
 
 test('after them the result is back as it was, and is not heard or counted again', async () => {
   const heard: string[] = [], p = await skipped(({ game }) => { game.playResult = (cue) => { heard.push(cue); }; }), { tally } = p.game, before = p.text('over');
-  p.game.watchHighlights();
+  p.game.rewatch.watchHighlights();
   p.tickUntil(() => p.shows('over'), 900);
   assert.equal(p.text('over'), before);
   assert.equal(p.game.tally, tally);
@@ -93,17 +93,17 @@ test('after them the result is back as it was, and is not heard or counted again
 test('only skipping them the first time counts as skipped', async () => {
   const p = await over();
   clearReports();
-  p.game.skipHighlights();
+  p.game.rewatch.skip();
   assert.deepEqual(counted, ['highlights/skipped']);
-  p.game.watchHighlights();
-  p.game.skipHighlights();
+  p.game.rewatch.watchHighlights();
+  p.game.rewatch.skip();
   assert.deepEqual(counted, ['highlights/skipped', 'highlights/again']);
 });
 
 test('a screen reader does not hear the running score again after them', async () => {
   const p = await skipped();
   p.assertSays('announcer', 'Score:');
-  p.game.watchHighlights();
+  p.game.rewatch.watchHighlights();
   p.assertSays('announcer', 'Score:'); // (still there: only what is new is read)
 });
 
@@ -115,7 +115,7 @@ test('where H flies a ship, it does not play them, and the button does not name 
   const p = await skipped(({ game }) => { game.config.controls.players[1].primary = 'KeyH'; });
   assert.equal(p.text('btn-highlights'), 'Watch highlights');
   p.press('KeyH');
-  assert.equal(p.game.reel, null);
+  assert.equal(p.game.rewatch.reel, null);
 });
 
 test('a fight without highlights has no button for them', async () => {
@@ -133,7 +133,7 @@ for (const key of ['Enter', 'Escape']) {
 
 test('they can be skipped while the replay is still getting ready', async () => {
   const p = await over();
-  p.game.skipHighlights();
+  p.game.rewatch.skip();
   assert.ok(p.shows('over'));
 });
 
@@ -141,7 +141,7 @@ test('the result is heard as it comes, not over the highlights', async () => {
   const heard: string[] = [];
   const p = await over('crash', ({ game }) => { game.playResult = (cue) => { heard.push(cue); }; });
   assert.deepEqual(heard, []);
-  p.game.skipHighlights();
+  p.game.rewatch.skip();
   assert.equal(heard.length, 1);
 });
 
@@ -163,14 +163,14 @@ test('who has switched them off can still watch them', async () => {
 
 test('without jokes, the highlights are only named', async () => {
   const p = await over('crash', ({ game }) => game.changeSetting('roasts', false)), [joke] = jokes(p);
-  p.tickUntil(() => !!p.game.toldMoment, 600);
+  p.tickUntil(() => !!p.game.rewatch.toldMoment, 600);
   p.assertSays('highlights', 'Crash');
   p.assertNeverSays('highlights', joke);
 });
 
 test('a player who switches the jokes off meanwhile no longer hears or sees this one', async () => {
   const p = await watching(), [joke] = jokes(p);
-  p.tickUntil(() => !!p.game.toldMoment, 300);
+  p.tickUntil(() => !!p.game.rewatch.toldMoment, 300);
   p.game.changeSetting('roasts', false);
   p.assertNeverSays('announcer', joke);
   p.assertNeverSays('highlights', joke);
@@ -178,10 +178,10 @@ test('a player who switches the jokes off meanwhile no longer hears or sees this
 
 test('the replay can be watched after them', async () => {
   const p = await over();
-  p.game.skipHighlights();
-  p.game.watchReplay();
+  p.game.rewatch.skip();
+  p.game.rewatch.watch();
   p.tickUntil(() => p.shows('replay'), 200);
-  assert.equal(p.game.highlight, null);
+  assert.equal(p.game.rewatch.highlight, null);
 });
 
 const CRASH = { what: 'centralBody', speed: 9999 } as const;
@@ -210,45 +210,45 @@ const twoHighlights = () => crashes([1], 400);
 
 test('one highlight follows another', async () => {
   const p = await twoHighlights(), { game } = p;
-  assert.equal(game.reel?.clips.length, 2);
-  p.tickUntil(() => game.reel?.at === 1, 900);
+  assert.equal(game.rewatch.reel?.clips.length, 2);
+  p.tickUntil(() => game.rewatch.reel?.at === 1, 900);
   assert.ok(p.shows('highlights'));
   p.tickUntil(() => p.shows('over'), 900);
 });
 
 test('the next highlight comes once the one before it has played to its end', async () => {
-  const p = await twoHighlights(), { game } = p, { end } = game.highlight!;
-  p.tickUntil(() => game.world === game.replay?.world, 600);
+  const p = await twoHighlights(), { game } = p, { end } = game.rewatch.highlight!;
+  p.tickUntil(() => game.world === game.rewatch.replay?.world, 600);
   p.assertSays('highlights', '1 of 2');
   let last = 0;
-  p.tickUntil(() => { if (game.reel!.at === 0) last = game.replay!.at; return game.reel!.at === 1; }, 900);
+  p.tickUntil(() => { if (game.rewatch.reel!.at === 0) last = game.rewatch.replay!.at; return game.rewatch.reel!.at === 1; }, 900);
   assert.ok(last >= end - 2, `${last} of ${end}`);
   p.assertSays('highlights', 'Highlights 2 of 2');
 });
 
 test('the camera stays with the ship that is about to be lost', async () => {
   const p = await twoHighlights();
-  p.tickUntil(() => p.game.world === p.game.replay?.world, 600);
+  p.tickUntil(() => p.game.world === p.game.rewatch.replay?.world, 600);
   assert.equal(p.game.renderer.followed, 1);
 });
 
 test('the camera is still with that ship after a change of the picture\'s detail', async () => {
   const p = await twoHighlights();
-  p.tickUntil(() => p.game.world === p.game.replay?.world, 600);
+  p.tickUntil(() => p.game.world === p.game.rewatch.replay?.world, 600);
   p.game.changeSetting('detail', 'low');
   assert.equal(p.game.renderer.followed, 1);
 });
 
 test('the camera is back with the player\'s own ship on the result', async () => {
   const p = await twoHighlights();
-  p.tickUntil(() => p.game.world === p.game.replay?.world, 600);
-  p.game.skipHighlights();
+  p.tickUntil(() => p.game.world === p.game.rewatch.replay?.world, 600);
+  p.game.rewatch.skip();
   assert.equal(p.game.renderer.followed, 0);
 });
 
 test('while the replay gets to the first highlight, the wrecks of the fight drift on', async () => {
   const p = await over(), { game } = p, { world } = game, at = world!.time;
-  Object.defineProperty(game.replay!, 'ready', { value: false });
+  Object.defineProperty(game.rewatch.replay!, 'ready', { value: false });
   p.tick(30);
   assert.equal(game.world, world);
   assert.ok(world!.time > at + 0.4);
@@ -257,7 +257,7 @@ test('while the replay gets to the first highlight, the wrecks of the fight drif
 test('the wrecks are drawn as they drift', async () => {
   const p = await over(), { game } = p;
   game.setRendering(true);
-  Object.defineProperty(game.replay!, 'ready', { value: false });
+  Object.defineProperty(game.rewatch.replay!, 'ready', { value: false });
   let drawn = 0;
   const { render } = game.renderer;
   game.renderer.render = (...of) => { drawn++; render.apply(game.renderer, of); };
@@ -267,12 +267,12 @@ test('the wrecks are drawn as they drift', async () => {
 
 test('the picture stays as it is while the replay goes on to the next highlight', async () => {
   const p = await twoHighlights(), { game } = p;
-  p.tickUntil(() => game.world === game.replay?.world, 600);
+  p.tickUntil(() => game.world === game.rewatch.replay?.world, 600);
   game.setRendering(true);
   p.tick();
   const { x, y } = game.renderer.view;
-  game.replay!.seek(0.9);
-  Object.defineProperty(game.replay!, 'ready', { value: false });
+  game.rewatch.replay!.seek(0.9);
+  Object.defineProperty(game.rewatch.replay!, 'ready', { value: false });
   p.tick(5);
   assert.deepEqual([game.renderer.view.x, game.renderer.view.y], [x, y]);
 });
@@ -280,14 +280,14 @@ test('the picture stays as it is while the replay goes on to the next highlight'
 /** Two crashes that are close together, and so in one highlight. */
 async function crashAfterCrash() {
   const p = await crashes([1], 180);
-  p.tickUntil(() => p.game.world === p.game.replay?.world, 600);
-  assert.ok(p.game.highlight!.moments.length > 1);
+  p.tickUntil(() => p.game.world === p.game.rewatch.replay?.world, 600);
+  assert.ok(p.game.rewatch.highlight!.moments.length > 1);
   return p;
 }
 
 test('the camera stays with a lost ship for a moment, and then goes on to the next one', async () => {
-  const p = await crashAfterCrash(), { game } = p, [first, next] = game.highlight!.moments;
-  p.tickUntil(() => game.toldMoment === first, 900);
+  const p = await crashAfterCrash(), { game } = p, [first, next] = game.rewatch.highlight!.moments;
+  p.tickUntil(() => game.rewatch.toldMoment === first, 900);
   p.tick(5);
   assert.equal(game.renderer.followed, first.seat);
   p.tick(60);
@@ -303,14 +303,14 @@ test('a screen reader hears that the opponent has left during the highlights', a
 test('a screen reader hears each highlight as it is told', async () => {
   const p = await watching(), [joke] = jokes(p);
   p.assertSays('announcer', 'Highlights of the fight.');
-  p.tickUntil(() => !!p.game.toldMoment, 300);
+  p.tickUntil(() => !!p.game.rewatch.toldMoment, 300);
   p.assertSays('announcer', 'Crash.', joke);
 });
 
 test('a ship is lost in the replay just as its joke is told', async () => {
-  const p = await watching(), [{ seat }] = p.game.highlight!.moments, ship = () => p.game.world!.ships[seat];
+  const p = await watching(), [{ seat }] = p.game.rewatch.highlight!.moments, ship = () => p.game.world!.ships[seat];
   assert.equal(ship().alive, true);
-  p.tickUntil(() => !!p.game.toldMoment, 300);
+  p.tickUntil(() => !!p.game.rewatch.toldMoment, 300);
   assert.equal(ship().alive, false);
 });
 

@@ -438,17 +438,17 @@ test('a replay shows who flew what at the time, and follows their ship', async (
   p.strike(...Array.from({ length }, (_, i) => i).slice(3));
   p.tickUntil(() => p.game.state === 'over', 600);
   assert.deepEqual(names(), ['Wing 1', 'Wing 2', 'You']);
-  p.game.watchReplay();
-  p.game.seekReplay(0);
-  p.tickUntil(() => !!p.game.replay && !p.game.replay.jumped, 600);
+  p.game.rewatch.watch();
+  p.game.rewatch.seek(0);
+  p.tickUntil(() => !!p.game.rewatch.replay && !p.game.rewatch.replay.jumped, 600);
   assert.deepEqual([names(), p.game.renderer.followed], [['You', 'Wing 2', 'Wing 3'], 0]);
   p.assertSays('hud', 'Starwing Brawler', 'Wing 2', 'Wing 3');
-  p.game.seekReplay(0.95);
+  p.game.rewatch.seek(0.95);
   p.tick(200);
   assert.deepEqual([names(), p.game.renderer.followed], [['Wing 1', 'Wing 2', 'You'], 2]);
-  p.game.seekReplay(0);
+  p.game.rewatch.seek(0);
   p.tick(30);
-  p.game.endReplay();
+  p.game.rewatch.end();
   assert.deepEqual(names(), ['Wing 1', 'Wing 2', 'You'], 'and the result is as it was');
 });
 

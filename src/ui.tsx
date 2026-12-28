@@ -283,7 +283,7 @@ function Screen({ g, paused }: GameProps & { paused: boolean }) {
  * Text that goes away isn't read, nor text that is the same as before. Leave countdowns out, or every second is read.
  */
 function Announcer({ g }: GameProps) {
-  const onResult = g.overlay === 'over' || g.overlay === 'replay' || !!g.reel?.again; // (or it is read again after them)
+  const onResult = g.overlay === 'over' || g.overlay === 'replay' || !!g.rewatch.reel?.again; // (or it is read again after them)
   const lines: Record<string, string | null | undefined> = {
     toast: g.toastText,
     'taking over': g.overlay === null ? g.campaign.takeOvers.map((t) => `${takeOverText(g, t)}.`).join(' ') : '',
@@ -324,7 +324,7 @@ function screenNews(g: Game): string {
   if (g.overlay === 'pause' || g.onlinePaused) return `Paused. ${whoIsLost(g) ? '' /* waitNews says so */ : pauseNote(g)}`;
   if (g.overlay === 'stopped') return `${stoppedTitle(g)}. ${partedNote(g)}`;
   if (g.overlay === 'tweaks' && !g.editor) return LOADING_EDITOR;
-  if (g.overlay === 'highlights') return g.toldMoment ? `${HIGHLIGHT_NAMES[g.toldMoment.kind]}. ${settings().roasts ? g.toldMoment.line : ''}` : 'Highlights of the fight.';
+  if (g.overlay === 'highlights') return g.rewatch.toldMoment ? `${HIGHLIGHT_NAMES[g.rewatch.toldMoment.kind]}. ${settings().roasts ? g.rewatch.toldMoment.line : ''}` : 'Highlights of the fight.';
   if (g.overlay === 'online') return g.lobby.code ? `Your room code: ${g.lobby.code}` : '';
   if (isBetween(g)) return matchScreens(g).betweenNews?.(g) ?? '';
   return g.overlay === 'over' ? headline(matchScreens(g).result(g)) : '';
@@ -637,8 +637,8 @@ function Over({ g }: GameProps) {
         {/* (One button, so that it keeps the focus when the other player changes the next match.) */}
         {!g.parted && !g.spectating && <Button id="btn-menu" big={!again} className={again ? undefined : 'sticky bottom-0 z-1'} onClick={() => g.showMenu()}>{again ? back(g) : 'To the picker'} <Shortcut g={g}>{again ? 'Esc' : 'Enter'}</Shortcut></Button>}
         <div className="flex flex-wrap justify-center gap-3 empty:hidden phone:gap-2">
-          {g.canReplay && <Button id="btn-replay" onClick={() => g.watchReplay()}>Watch replay{lastFight && ` of ${lastFight}`} {g.replayKey && <Shortcut g={g}>{keyLabel(g.replayKey)}</Shortcut>}</Button>}
-          {g.canWatchHighlights && <Button id="btn-highlights" onClick={() => g.watchHighlights()}>Watch highlights {g.highlightsKey && <Shortcut g={g}>{keyLabel(g.highlightsKey)}</Shortcut>}</Button>}
+          {g.rewatch.possible && <Button id="btn-replay" onClick={() => g.rewatch.watch()}>Watch replay{lastFight && ` of ${lastFight}`} {g.replayKey && <Shortcut g={g}>{keyLabel(g.replayKey)}</Shortcut>}</Button>}
+          {g.rewatch.hasHighlights && <Button id="btn-highlights" onClick={() => g.rewatch.watchHighlights()}>Watch highlights {g.highlightsKey && <Shortcut g={g}>{keyLabel(g.highlightsKey)}</Shortcut>}</Button>}
         </div>
       </div>
     </Overlay>);
@@ -646,7 +646,7 @@ function Over({ g }: GameProps) {
 
 /** The controls of a replay, along the bottom of the screen. */
 function ReplayBar({ g }: GameProps) {
-  const r = g.replay;
+  const r = g.rewatch.replay;
   if (!r) return null;
   const note = g.parted ? partedNote(g) : rematchNote(g);
   return (
@@ -657,17 +657,17 @@ function ReplayBar({ g }: GameProps) {
       <div data-keep-clear className="flex w-4xl max-w-[calc(100%-1rem)] flex-wrap items-center justify-center gap-2 rounded-md border border-line bg-space/65 px-3 py-2 min-[800px]:max-w-[calc(100%-14.5rem)]">
         <span className="mr-1 font-bold tracking-wide text-gold uppercase max-[900px]:hidden">Replay</span>
         {/* (As wide with either word, or the timeline would shift under the pointer.) */}
-        <Button id="btn-replay-pause" className={g.touchUi ? 'min-w-18' : 'min-w-31'} onClick={() => g.pauseReplay()}>{r.paused ? 'Play' : 'Pause'} <Shortcut g={g}>Space</Shortcut></Button>
+        <Button id="btn-replay-pause" className={g.touchUi ? 'min-w-18' : 'min-w-31'} onClick={() => g.rewatch.pause()}>{r.paused ? 'Play' : 'Pause'} <Shortcut g={g}>Space</Shortcut></Button>
         {/* The whole fight, with where the replay is in it. HudUpdates (src/hud.ts) moves it along. */}
         <div className="flex min-w-64 flex-1 items-center phone:min-w-56 gap-2 text-sm tabular-nums">
           <span id="replay-time">{clock(r.position * r.length)}</span>
           <Slider id="replay-timeline" aria-label="Moment of the fight" aria-valuetext={`${clock(r.position * r.length)} of ${clock(r.length)}`} className="min-w-0 flex-1 touch-none"
                   value={r.position} max={Math.max(1, Math.round(r.length * 10))} step={1}
-                  onChange={(at) => g.seekReplay(at)} onStart={(how) => { if (how === 'pointer') g.holdReplay(true); }} onSettle={() => g.holdReplay(false)} />
+                  onChange={(at) => g.rewatch.seek(at)} onStart={(how) => { if (how === 'pointer') g.rewatch.hold(true); }} onSettle={() => g.rewatch.hold(false)} />
           <span>{clock(r.length)}</span>
         </div>
-        <Button id="btn-replay-slow" aria-pressed={r.slow} selected={r.slow} onClick={() => g.slowReplay()}>Half speed <Shortcut g={g}>H</Shortcut></Button>
-        <Button id="btn-replay-back" onClick={() => g.endReplay()}>Back <Shortcut g={g}>Esc</Shortcut></Button>
+        <Button id="btn-replay-slow" aria-pressed={r.slow} selected={r.slow} onClick={() => g.rewatch.slow()}>Half speed <Shortcut g={g}>H</Shortcut></Button>
+        <Button id="btn-replay-back" onClick={() => g.rewatch.end()}>Back <Shortcut g={g}>Esc</Shortcut></Button>
       </div>
     </div>);
 }
@@ -676,7 +676,7 @@ const HIGHLIGHT_NAMES: Readonly<Record<HighlightKind, string>> = { crash: 'Crash
 
 /** The best moments of a fight, along the bottom of the screen before its result: which one is on, and what is said of it once it has happened. */
 function Highlights({ g }: GameProps) {
-  const { reel, toldMoment: told } = g;
+  const { reel, toldMoment: told } = g.rewatch;
   if (!reel) return null;
   const note = g.parted ? partedNote(g) : rematchNote(g);
   return (
@@ -689,7 +689,7 @@ function Highlights({ g }: GameProps) {
           {/* (Room for two lines, so that the box stays the size it is as they come.) */}
           <p className="lines m-0 min-h-12 text-md/6 italic phone:min-h-10 phone:text-sm/5">{settings().roasts && told?.line}</p>
         </div>
-        <Button id="btn-skip-highlights" className="shrink-0" onClick={() => g.skipHighlights()}>Skip <Shortcut g={g}>Enter</Shortcut></Button>
+        <Button id="btn-skip-highlights" className="shrink-0" onClick={() => g.rewatch.skip()}>Skip <Shortcut g={g}>Enter</Shortcut></Button>
       </div>
     </div>);
 }

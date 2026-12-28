@@ -218,7 +218,7 @@ for (const device of ['computer', 'touch'] as const) test.describe(device === 't
         }
       });
       // (With the button for the highlights, which these fights don't all have.)
-      await page.evaluate(() => { const g = window.kirbyMelee; g.highlights = [{ start: 0, end: 1, moments: [] }]; g.render(); });
+      await page.evaluate(() => { const g = window.kirbyMelee; g.rewatch.highlights = [{ start: 0, end: 1, moments: [] }]; g.render(); });
       await expect(page.locator('#btn-highlights')).toBeAttached();
       await look(page, `${mode}, over`);
       // The longest that the running score gets, as online.
@@ -557,9 +557,9 @@ for (const device of ['computer', 'touch'] as const) test.describe(device === 't
       const w = g.world!, s = w.ships[1];
       Object.assign(s, { shield: 0, invuln: 0 });
       w.damageShip(s, 999, s.x, s.y, { what: 'centralBody', speed: 999 });
-      for (let i = 0; i < 900 && !g.toldMoment; i++) g.tick(1 / 60);
+      for (let i = 0; i < 900 && !g.rewatch.toldMoment; i++) g.tick(1 / 60);
       const { lines } = g.config.game.highlights, long = [...Object.values(lines).flat(), ...g.config.game.roasts.centralBody].toSorted((a, b) => b.length - a.length)[0];
-      g.highlight!.moments[0].line = long.replace('{ship}', longest.name).replace('{other}', longest.name).replace('{killer}', longest.name);
+      g.rewatch.highlight!.moments[0].line = long.replace('{ship}', longest.name).replace('{other}', longest.name).replace('{killer}', longest.name);
       g.parted = { reason: 'The other player left the game. The room is closed.' };
       g.render();
     });
@@ -581,7 +581,7 @@ for (const device of ['computer', 'touch'] as const) test.describe(device === 't
       const g = window.kirbyMelee, w = g.world!;
       w.damageShip(w.ships[1], 999);
       for (let i = 0; i < 600 && g.state === 'playing'; i++) g.tick(1 / 60);
-      g.watchReplay();
+      g.rewatch.watch();
       for (let i = 0; i < 600 && g.overlay !== 'replay'; i++) g.tick(1 / 60);
     });
     await expect(page.locator('#btn-replay-back')).toBeVisible();

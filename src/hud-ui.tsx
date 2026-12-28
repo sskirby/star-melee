@@ -44,7 +44,7 @@ export function Hud({ g, hidden, low }: GameProps & { hidden: boolean; low: bool
   // New labels come up dimmed if they should be, not a frame later.
   useLayoutEffect(() => g.hud.updateLabels());
   // Only for whoever flies by keyboard here: the touch buttons have the names on them, and in a replay the keys do nothing.
-  const labelled = g.touchUi || g.replay ? [] : g.playersHere();
+  const labelled = g.touchUi || g.rewatch.replay ? [] : g.playersHere();
   if (g.fightCrowd && g.world) return <CrowdHud g={g} hidden={hidden} low={low} labelled={labelled} />;
   return (
     <div id="hud" className={cx('pointer-events-none absolute inset-x-2.5 flex items-start justify-between', besideArk(g), low ? 'top-15 phone:top-13' : 'top-2.5')} hidden={hidden}>

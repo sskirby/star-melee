@@ -263,8 +263,8 @@ async function replaying(p: BareGame) {
   p.tick(200);
   Object.assign(game.world!.ships[0], { alive: false }); // (which ends the fight: the replay needs only its first seconds)
   p.tickUntil(() => game.state === 'over', 600);
-  game.watchReplay();
-  p.tickUntil(() => !!game.replay && game.world === game.replay.world, 200);
+  game.rewatch.watch();
+  p.tickUntil(() => !!game.rewatch.replay && game.world === game.rewatch.replay.world, 200);
   game.setRendering(true);
   const r = game.renderer, render = r.render.bind(r);
   Object.defineProperty(r, 'arriving', { value: false });
@@ -288,8 +288,8 @@ test('a replay that is stopped is drawn again when it goes to another moment', a
   drawn();
   p.tick(5);
   assert.equal(drawn(), 0);
-  game.seekReplay(0.2);
-  p.tickUntil(() => !game.replay!.jumped, 200);
+  game.rewatch.seek(0.2);
+  p.tickUntil(() => !game.rewatch.replay!.jumped, 200);
   p.tick(3);
   assert.ok(drawn() > 0);
 });

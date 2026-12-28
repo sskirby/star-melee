@@ -1225,7 +1225,7 @@ for (const seat of ['host', 'guest'] as const) test(`no start ring closes in on 
   finish(game);
   p.tickUntil(() => game.state === 'over', 400);
   assert.equal(game.online!.wingman, null);
-  game.watchReplay();
+  game.rewatch.watch();
   for (let i = 0; i < 400 && game.overlay !== 'replay'; i++) { p.tick(1); await new Promise((done) => { setImmediate(done); }); }
   p.tick(2);
   assert.ok(game.overlay === 'replay' && game.world!.time < 1);

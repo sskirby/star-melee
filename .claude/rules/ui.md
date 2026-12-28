@@ -5,6 +5,7 @@ paths:
   - "src/mode-ui.ts"
   - "src/main.ts"
   - "src/hud.ts"
+  - "src/rewatch.ts"
   - "src/boot.ts"
   - "src/editor.ts"
   - "src/config-text.ts"

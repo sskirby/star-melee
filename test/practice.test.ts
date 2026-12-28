@@ -211,7 +211,7 @@ test('a duel after practising is an ordinary one', async () => {
   assert.equal(p.shows('practice-bar'), false);
   p.destroy(1);
   assert.equal(game.state, 'over');
-  assert.ok(game.canReplay);
+  assert.ok(game.rewatch.possible);
 });
 
 /** On the range in the Red Marlin, with the menu's list filtered to "marlin" and sorted by name. `ids`: all ships in that order. */
