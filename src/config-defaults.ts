@@ -1,7 +1,7 @@
 // What the game fills in for settings a ship's file leaves out (normalizeShip in src/config.ts).
 // A setting with a default here is one the file may leave out: the JSON schemas are made from
-// this too (`mise run docs`). The other config files have no defaults in the code: what one of them
-// leaves out comes from the file the game shipped with (fillIn in src/schema.ts).
+// this too (`mise run docs`). The other config files have no defaults in the code: what a tweak
+// removes from one comes back from the file the game ships with (fillIn in src/schema.ts).
 
 import { ABILITIES, ABILITY_TYPES } from './abilities/index.ts';
 import type { Ability, AbilityType } from './types.ts';

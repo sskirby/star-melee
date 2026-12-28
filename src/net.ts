@@ -947,7 +947,7 @@ const PLAYERS_TO_MEND: ReadonlySet<string> = new Set([
   // One of the two has to reload.
   'older', 'newer', 'version',
   // The internet connection, also to the matchmaking server, once that was reached.
-  'load', 'download', 'lost', 'network', 'socket-closed', 'disconnected',
+  'load', 'lost', 'network', 'socket-closed', 'disconnected',
   // No direct connection between the two networks, or one that dropped.
   'closed', 'negotiation-failed', 'connection-closed',
   'browser-incompatible',

@@ -184,13 +184,6 @@ test('export, then import into a fresh browser', async ({ page, browser }) => {
   await ctx.close();
 });
 
-/** Hold back the config files this page asks for from now on, until the returned function is called. */
-async function holdConfig(page: Page): Promise<() => Promise<void>> {
-  let release!: () => void;
-  const released = new Promise<void>((resolve) => { release = resolve; });
-  await page.route('**/config/**', async (route) => { await released; await route.continue(); });
-  return async () => { release(); await page.waitForFunction(() => window.kirbyMelee?.editor?.saving === false); }; // (which, unlike evaluate, outlives the page: a save can load it afresh)
-}
 const withCrew = (text: string, crew: number) => text.replace(/"crew": \d+/, `"crew": ${crew}`);
 const tweaksFile = (files: object, configVersion = CONFIG_VERSION) => ({ name: 'tweaks.json', mimeType: 'application/json', buffer: Buffer.from(JSON.stringify({ format: 'kirby-melee-tweaks', version: 1, configVersion, files })) });
 
@@ -232,17 +225,10 @@ test('Save anyway is there while it is offered, and pressing it leaves the keybo
   expect(await savedTweaks(page)).toEqual({ 'config/teams.json': { budgetStop: 5, drawSlack: 3 } });
 });
 
-test("a mistake in a mod's own file is not put down to the player's tweaks", async ({ page }) => {
-  await page.route(`**/${TALON}`, async (route) => { const response = await route.fetch(); await route.fulfill({ response, json: { ...(await response.json()), modField: 1 } }); });
-  const warned = page.waitForEvent('console', (m) => m.type() === 'warning' && m.text().includes('modField'));
-  await openGame(page, { tweaks: { 'config/teams.json': { budgetStep: 10 } } });
-  await warned; // for whoever made the mod
-  await expect(page.locator('#menu')).toBeVisible();
-  await expect(page.locator('#toast')).toHaveCount(0);
-  await openEditor(page, TALON);
-  await setEditorText(page, withCrew(await editorText(page), 30));
-  await saveAndReload(page);
-  expect((await shipCfg(page, 'talon_interceptor'))?.crew).toBe(30);
+test('a mistake in the config that the game can live with is noted in the console, for whoever edits the files', async ({ page }) => {
+  const noted = page.waitForEvent('console', (m) => m.type() === 'warning' && m.text().includes('budgetStop'));
+  await openGame(page, { tweaks: { 'config/teams.json': { budgetStop: 5 } } });
+  await noted;
 });
 
 test('an error after the menu is up offers a way out in its place, which the keyboard can press', async ({ page }) => {
@@ -357,22 +343,6 @@ test('a browser that blocks saved data still starts the game, and saving tweaks 
   await expect(page.locator('#tweaks .status')).toHaveText(/block saved data/);
   expect(await editorText(page)).toBe(edited);
   await expect(page.locator(`#tweaks .files button.draft[title^="${TALON}"]`)).toBeVisible(); // still there to save
-});
-
-test('Tab, typing, Undo and the restore arrow do nothing while a file loads', async ({ page }) => {
-  await openGame(page, { tweaks: { [TALON]: { crew: 30 } } });
-  await openEditor(page, TALON);
-  await setEditorText(page, `${await editorText(page)} `);
-  const before = await editorText(page);
-  const release = await holdConfig(page);
-  await page.locator('#tweaks .files button[title^="config/ships/dominion_wedge.json"]').click();
-  await page.locator('#tweaks .cm-content').press('Tab');
-  for (const keys of ['x', 'ControlOrMeta+z', 'ControlOrMeta+u', 'ControlOrMeta+u', 'Alt+u']) await page.locator('#tweaks .cm-content').press(keys);
-  await page.locator('#tweaks .numbers .undo').first().dispatchEvent('click');
-  expect(await editorText(page)).toBe(before);
-  await release();
-  await expect(page.locator('#tweaks .path')).toHaveText('config/ships/dominion_wedge.json');
-  await expect(page.locator('#tweaks .files button.draft')).toHaveAttribute('title', new RegExp(TALON)); // and no other
 });
 
 test('Ctrl+S saves, also after picking another file', async ({ page }) => {

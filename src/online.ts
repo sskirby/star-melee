@@ -52,7 +52,7 @@
 // plays it to its end, if protocol and config are the same, as a reload of the host's would lose it: the host's
 // snapshots put right whatever goes differently. Whoever is ready for another match is told then.
 
-import { loadConfig, browserReadJson, DownloadError } from './config.ts';
+import { loadConfig } from './config.ts';
 import { tweakedReadJson, checkTweakFiles, countFightFiles, tweaksMissions } from './tweaks.ts';
 import { CONFIG_VERSION, migrateTweaks } from './migrations.ts';
 import { NetLink, JoinError, Lockstep, SPECTATOR, MAX_DELAY_TICKS, GOODBYE_MS, delayTicksFor, hashText, inputDelayFor, isPlayer, joinError, playersCanMend, normalizeCode, linkCode, type BrokerState, type Channel, type JoinStage } from './net.ts';
@@ -1746,7 +1746,7 @@ export class OnlineSession {
   }
 
   /**
-   * Guest or spectator: load the game with the host's tweaks (on top of this site's files) and play
+   * Guest or spectator: load the game with the host's tweaks (on top of the game's own files) and play
    * with that, on joining or whenever the host changes them. Then say so, and go to the picker.
    */
   async useHostTweaks({ files: sent, configVersion, config, n: number }: Extract<Received, { type: 'tweaks' }>): Promise<void> {
@@ -1755,7 +1755,6 @@ export class OnlineSession {
     const changed = this.settled; // the host changed them after we joined
     let loaded: Config | undefined;
     let files: TweakFiles = {};
-    let missing: DownloadError | undefined;
     try {
       // Treat the host's tweaks like an imported file: checked shape, then loaded through the
       // same checks as any config (loadConfig). They are only kept in memory, never saved.
@@ -1765,13 +1764,12 @@ export class OnlineSession {
       const m = migrateTweaks(files, configVersion ?? 1);
       if (m.newer) throw new Error('tweaks from a newer build');
       files = m.files;
-      const readJson = tweakedReadJson(browserReadJson, files);
-      // Sound and connection settings stay our own (Game.useGameConfig), so don't fetch those files again.
+      const readJson = tweakedReadJson(g.readJson, files);
+      // Sound and connection settings stay our own (Game.useGameConfig), whatever the host has.
       const { sound, net } = g.config, own: Record<string, unknown> = { 'config/sound.json': sound, 'config/net.json': net };
       loaded = await loadConfig(async (path) => own[path] ?? readJson(path));
     } catch (err) {
       console.error(asReported(err)); // (Sentry keeps what the console says, to send with a report)
-      if (err instanceof DownloadError) missing = err;
     }
     if (this.gone || n !== this.tweaksSeen) return; // left while loading, or newer tweaks came meanwhile
     const hash = loaded ? configHash(loaded) : '';
@@ -1786,14 +1784,13 @@ export class OnlineSession {
     }
     // A match began meanwhile, which a real host starts only under the config it last sent us.
     if (this.me >= 1 && !this.betweenMatches) { this.outOfTurn({ type: 'tweaks' }); return; }
-    if (this.mixed && !missing && hash !== config) { this.endMixed(); return; } // that is why
+    if (this.mixed && hash !== config) { this.endMixed(); return; } // that is why
     if (!loaded || hash !== config) {
       const them = this.watching ? 'the host' : this.theirSide;
-      const reason = missing ? `${missing.message}, so you left the game. Check your internet connection, then reload the page to join again.`
-        : !loaded ? `The host's config tweaks could not be used, so you left their game.`
+      const reason = !loaded ? `The host's config tweaks could not be used, so you left their game.`
         : `You and ${them} are running different versions of the game (or of its config files). Reload the page to join again. If that doesn't help, the host has to reload it too, and host again.`;
-      reportJoinFailure(this.role, new JoinError('hello', missing ? 'download' : loaded ? 'config' : 'tweaks', reason));
-      g.leaveOnline({ reason, reload: !!(loaded || missing), ...this.mayReturn });
+      reportJoinFailure(this.role, new JoinError('hello', loaded ? 'config' : 'tweaks', reason));
+      g.leaveOnline({ reason, reload: !!loaded, ...this.mayReturn });
       return;
     }
     this.playable(() => this.playWith(loaded, hash, files, changed));
