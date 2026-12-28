@@ -1,0 +1,129 @@
+// Rooms of players (test/room.ts) in the situations that several tests of online play begin with.
+import assert from 'node:assert/strict';
+import { room, browser, Room } from './room.ts';
+import type { FakeGame } from './fakes/game.ts';
+import type { GameState } from '../src/match-flow.ts';
+import type { Received } from '../src/protocol.ts';
+import type { TweakFiles } from '../src/types.ts';
+
+export const TALON = 'config/ships/talon_interceptor.json';
+export const width = (width: number): TweakFiles => ({ 'config/game.json': { arena: { width } } });
+
+/** The pick `g`'s player would send, with these changes. */
+export const pickOf = (g: FakeGame, change: Partial<Extract<Received, { type: 'pick' }>> = {}): Received => {
+  return { type: 'pick', ship: g.picks[g.online!.me].ship, ready: false, round: g.online!.matches, mode: g.mode, arena: g.arena, ...change };
+};
+/** Fail unless `text` says each of these, in this order. */
+export function assertSays(text: string | null | undefined, ...parts: string[]) {
+  let from = 0;
+  for (const part of parts) {
+    const at = (text ?? '').indexOf(part, from);
+    assert.ok(at >= 0, `"${part}" is not${text?.includes(part) ? ' at that point' : ''} in: ${text}`);
+    from = at + part.length;
+  }
+}
+/** ...and starts with the first of them. */
+export function assertStarts(text: string | null | undefined, start: string, ...then: string[]) {
+  assert.ok(text?.startsWith(start), `does not start "${start}": ${text}`);
+  assertSays(text, start, ...then);
+}
+export const states = (r: Room) => r.all((g) => g.state);
+export const readies = (g: FakeGame) => g.picks.map((p) => !!p.ready);
+export const shipIds = (g: FakeGame) => g.world?.ships.map((s) => s.cfg.id);
+export const crews = (g: FakeGame) => g.world!.ships.map((s) => s.crew);
+/** Everyone is in the same match, in step, without having had to put any world right. */
+export function inStep(r: Room) {
+  const lock = r.host.online!.lock!;
+  for (const g of r.all((g) => g)) {
+    assert.equal(g.state, 'playing');
+    assert.deepEqual(shipIds(g), shipIds(r.host));
+    assert.equal(g.online!.lock!.resyncs, 0);
+    assert.ok(g.online!.lock!.tick > lock.tick - 30, `tick ${g.online!.lock!.tick}, the host's ${lock.tick}`);
+  }
+}
+
+// ---------------------------------------------------------------- joining
+
+/** A page loaded before (at 1) or after the update that release 'two' is. */
+export const TWO = { id: 'two', at: 2 };
+
+/** The host saves these tweaks in the picker, and all who can hear it have them. */
+export async function hostSaves(r: Room, files: TweakFiles) {
+  const { config, tweaks } = await browser(files);
+  r.host.tweaks = tweaks;
+  r.host.useGameConfig(config);
+  r.host.online!.configChanged();
+  r.settle();
+}
+
+// ---------------------------------------------------------------- how a match ends
+
+/** A duel that has just begun, with fingerprint checks off: a drift now is never put right. */
+export async function duelUnderway(): Promise<Room> {
+  const r = await room();
+  r.ready();
+  r.run(30);
+  checksOff(r);
+  return r;
+}
+export const checksOff = (r: Room) => { r.all((g) => { g.online!.lock!.hashEvery = 1e9; }); };
+
+/** Destroy ship `i` in this browser's copy of the match, which then ends after `ticks` more, not the usual wait. */
+export function destroy(g: FakeGame, i: number, ticks = 1) {
+  g.world!.ships[i].alive = false;
+  g.world!.endTimer = (ticks - 0.5) * g.world!.dt; // half a tick short, so rounding can't add one
+}
+
+/** End the host's match with its last keys lost on the way: the guest has its ending, but is held up short of it. */
+export async function endWithoutLastKeys(): Promise<Room> {
+  const r = await duelUnderway();
+  // What the host plays stops getting through. The guest can play up to the last tick it was told of, then waits.
+  r.hostLink.loses = (m) => m.type === 'ticks';
+  const { tick } = r.host.online!.lock!;
+  destroy(r.host, 1, 6);
+  r.runUntil(() => r.host.state === 'over', 'the host\'s match is over');
+  r.run(20);
+  assert.deepEqual([r.guest.state, r.guest.online!.lock!.tick], ['playing', tick], 'the guest waits for ticks that were lost');
+  return r;
+}
+
+// ---------------------------------------------------------------- a guest lost in the middle of a match, and back
+
+/** A match under way with a guest who has a token, so that it can come back, and a spectator. */
+export async function withToken(begin: () => Promise<Room> = duelUnderway): Promise<Room> {
+  const r = await begin();
+  r.hostLink.token = r.guestLink.token = 'secret';
+  if (!r.watchers.length) {
+    r.watch(await browser());
+    r.settleTo(() => r.watchers[0].state === r.host.state, 'the spectator has the match');
+  }
+  return r;
+}
+/** The guest is back, from a page of its own, and has what the host sent it. */
+export async function backAgain(r: Room, files: TweakFiles = {}, name = ''): Promise<FakeGame> {
+  const guest = await browser(files);
+  guest.myName = name;
+  r.rejoin(guest);
+  r.settleTo(() => r.host.online!.absence === null, 'the guest has the match');
+  r.settle();
+  return guest;
+}
+
+// ---------------------------------------------------------------- losing the other side
+
+/** The host's room is open, waiting for another player, for this reason. */
+export function waitsForGuest(host: FakeGame, reason: string) {
+  assert.deepEqual([host.online?.waiting, host.state, host.overlay, host.left, host.awaiting], [true, 'menu', 'online', null, { reason, broker: 'back' }]);
+}
+
+/** This player's game is over, for this reason, but the fight stays on screen, standing still. The host's room is open again (`waiting`). */
+export function standsStill(g: FakeGame, reason: string, { waiting = false, keepInvite }: { waiting?: boolean; keepInvite?: boolean } = {}) {
+  assert.deepEqual([g.state, g.parted, g.left, g.online!.waiting, g.online!.closed], ['stopped', { reason, keepInvite }, null, waiting, !waiting]);
+  assert.ok(g.world, 'the fight is still there');
+}
+
+/** Play the duel under way to its end: the guest's ship is destroyed. */
+export function finish(r: Room, state: GameState = 'over') {
+  destroy(r.host, 1);
+  r.runUntil(() => states(r).every((s) => s === state), `the duel is over on every screen (${state})`);
+}

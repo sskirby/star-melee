@@ -1,5 +1,5 @@
 // The name a player gives themselves (src/player-name.ts): what is kept of one, and where the others see it. How it
-// travels between browsers is in online.test.ts.
+// travels between browsers is in test/online-names.test.ts.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { cleanName, MAX_NAME, typedName } from '../src/player-name.ts';

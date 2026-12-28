@@ -1,5 +1,5 @@
 // How fast an online match plays (src/pacing.ts), without a room: a clock, and frames that go as the test says.
-// The same in whole matches, over a network: test/online.test.ts.
+// The same in whole matches, over a network: test/online-lag.test.ts.
 import './chance.ts';
 import test from 'node:test';
 import assert from 'node:assert/strict';
