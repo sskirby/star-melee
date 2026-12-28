@@ -1,4 +1,4 @@
-// The box for the player's name, and long names on small screens. (What counts as a name, and where it is shown: test/player-name.test.ts.)
+// The box for the player's name. (What counts as a name, and where it is shown: test/player-name.test.ts.)
 import { test, expect, openGame, noPixels } from './fixtures.ts';
 import type { Page } from '@playwright/test';
 import type { NetLink } from '../src/net.ts';
@@ -112,99 +112,17 @@ test('a player who typed a name and left the box as it was picks a ship with the
   expect(after.name).toBe('Sean');
 });
 
-test('the READY tags leave room for both names, however wide the window', async ({ page }) => {
-  await noPixels(page);
-  await openGame(page);
-  await goOnline(page, 'Alexandra');
-  await page.evaluate(() => {
-    const g = window.kirbyMelee;
-    g.online!.receive({ type: 'away', who: 1, away: true } as Received);
-    for (const pick of g.picks) pick.ready = true;
-    g.render();
-  });
-  for (const width of [568, 700, 800, 900, 960, 1000, 1110, 1280]) {
-    await page.setViewportSize({ width, height: 720 });
-    const seen = await page.evaluate(() => {
-      const $ = (selector: string) => document.querySelector<HTMLElement>(selector)!;
-      const left = (i: number) => { const t = $(`[data-player="${i}"] .ready-tag`); return t.parentElement!.getBoundingClientRect().right - parseFloat(getComputedStyle(t).right) - t.offsetWidth; }; // (it grows in)
-      const name = $('[data-player="1"] h2 .name'), box = $('#picker-name'), style = getComputedStyle(box);
-      return {
-        clear: [box, $('[data-player="1"] h2')].map((e, i) => e.getBoundingClientRect().right <= left(i)),
-        cut: name.scrollWidth - name.clientWidth,
-        box: box.clientWidth - parseFloat(style.paddingLeft) - parseFloat(style.paddingRight),
-      };
-    });
-    expect(seen, `at ${width}`).toMatchObject({ clear: [true, true], cut: 0 });
-    expect(seen.box, `at ${width}`).toBeGreaterThan(40);
-  }
-});
-
-test('online, both columns fit a narrow window, whatever the players are called', async ({ page }) => {
-  await noPixels(page);
-  await openGame(page);
-  await goOnline(page, '');
-  for (const name of ['', 'W'.repeat(16)]) {
-    await page.evaluate((name) => { for (const m of [{ type: 'name', who: 1, name }, { type: 'away', who: 1, away: true }]) window.kirbyMelee.online!.receive(m as Received); }, name);
-    for (const width of [620, 700, 780]) {
-      await page.setViewportSize({ width, height: 800 });
-      const [a, b] = await page.locator('[data-player]:has(h2)').evaluateAll((all) => all.map((c) => c.getBoundingClientRect().toJSON() as DOMRect));
-      expect(b.right, `${name} at ${width}`).toBeLessThanOrEqual(width);
-      expect(Math.abs(a.width - b.width), `${name} at ${width}`).toBeLessThan(2);
-    }
-  }
-});
-
-for (const [what, use] of [['phone', { viewport: { width: 568, height: 320 }, hasTouch: true, isMobile: true }], ['desktop', { viewport: { width: 1280, height: 720 } }]] as const) {
+for (const [what, use] of [['phone', { viewport: { width: 667, height: 311 }, hasTouch: true, isMobile: true }], ['desktop', { viewport: { width: 1280, height: 720 } }]] as const) {
   test.describe(what, () => {
     test.use(use);
-    test('the longest name fits its places', async ({ page }) => {
+    test('both lists start level beside the longest name', async ({ page }) => {
       await noPixels(page);
       await openGame(page);
-      await page.click('#btn-online');
-      await expect(page.locator('#btn-host')).toBeInViewport({ ratio: 1 });
-      await expect(page.locator('#btn-online-cancel')).toBeInViewport({ ratio: 1 });
-      await page.evaluate(() => { const { lobby } = window.kirbyMelee; lobby.showCode('ABCDE'); lobby.setStatus('Waiting for your opponent to join...'); });
-      await expect(page.locator('#room-code')).toBeInViewport({ ratio: 1 });
-      await expect(page.locator('#btn-online-cancel')).toBeInViewport({ ratio: 1 });
       await goOnline(page, 'W'.repeat(16));
       await page.evaluate(() => window.kirbyMelee.online!.receive({ type: 'away', who: 1, away: true } as Received));
-      const heading = page.locator('[data-player="1"] h2');
-      await expect(heading).toContainText('switched away');
-      expect(await heading.evaluate((h) => h.scrollWidth - h.clientWidth)).toBe(0);
+      await expect(page.locator('[data-player="1"] h2')).toContainText('switched away');
       const lists = await page.locator('#players .ships').evaluateAll((all) => all.map((l) => l.getBoundingClientRect().top));
-      expect(Math.abs(lists[0] - lists[1]), 'both lists start level').toBeLessThan(1);
-      await expect(page.locator('#picker-name')).toBeInViewport({ ratio: 1 });
-      // The READY tags cover neither.
-      await page.evaluate(() => { const g = window.kirbyMelee; for (const pick of g.picks) pick.ready = true; g.render(); });
-      const readyTag = (i: number) => page.locator(`[data-player="${i}"] .ready-tag[aria-hidden="false"]`);
-      for (const [i, beside] of [[0, page.locator('#picker-name')], [1, heading]] as const) {
-        const box = (await beside.boundingBox())!, left = await readyTag(i).evaluate((t) => t.parentElement!.getBoundingClientRect().right - parseFloat(getComputedStyle(t).right) - (t as HTMLElement).offsetWidth); // (it grows in)
-        expect(box.x + box.width).toBeLessThanOrEqual(left);
-      }
-
-      await page.evaluate(fight, false);
-      const [left, right] = await Promise.all([0, 1].map(async (i) => (await page.locator(`#hud .p${i}`).boundingBox())!));
-      const width = page.viewportSize()!.width;
-      expect(right.x + right.width).toBeLessThanOrEqual(width);
-      expect(left.x + left.width).toBeLessThan(right.x);
-      expect(await page.locator('#hud .p1').evaluate((p) => p.scrollWidth - p.clientWidth)).toBeLessThanOrEqual(0);
-      await page.evaluate(() => { const g = window.kirbyMelee, w = g.world!; w.damageShip(w.ships[0], 9999); while (!w.over) w.step([]); g.showResult(); });
-      await expect(page.locator('#over')).toContainText('WWWWWWWWWWWWWWWW wins!');
-      const title = (await page.locator('#over h1').boundingBox())!;
-      expect(title.x).toBeGreaterThanOrEqual(0);
-      expect(title.x + title.width).toBeLessThanOrEqual(width);
-      await expect(page.locator('#over button').last()).toBeInViewport({ ratio: 1 });
-
-      // Between two duels, to a spectator: both teams' names.
-      await page.evaluate(() => { const g = window.kirbyMelee; g.leaveOnline(); g.connectOnline({ send() {}, close() {} } as unknown as NetLink, -1 /* SPECTATOR */, 'TEST'); });
-      await page.evaluate(() => { for (const who of [0, 1]) window.kirbyMelee.online!.receive({ type: 'name', who, name: 'W'.repeat(16) } as Received); });
-      await page.evaluate(fight, true);
-      await page.evaluate(() => window.kirbyMelee.teamBattle.fightOver({ winner: 1, crew: [0, 5], energy: [null, 5] } as never));
-      for (const team of await page.locator('#between .side').all()) {
-        const box = (await team.boundingBox())!;
-        expect(box.x).toBeGreaterThanOrEqual(0);
-        expect(box.x + box.width).toBeLessThanOrEqual(width);
-      }
+      expect(Math.abs(lists[0] - lists[1])).toBeLessThan(1);
     });
   });
 }

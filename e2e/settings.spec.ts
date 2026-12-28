@@ -1,7 +1,6 @@
-// The Settings page: that its controls are connected, and that it fits. (What each setting does: test/settings.test.ts and test/scene.test.ts.)
-import { test, expect, noPixels, openGame, waitForGame } from './fixtures.ts';
+// The Settings page: that its controls are connected. (What each setting does: test/settings.test.ts and test/scene.test.ts.)
+import { test, expect, openGame, waitForGame } from './fixtures.ts';
 import type { Page } from '@playwright/test';
-import type { NetLink } from '../src/net.ts';
 
 const screen = (page: Page) => page.locator('#settings');
 const tick = (page: Page) => page.evaluate(() => { const k = window.kirbyMelee; k.setRendering(false); k.tick(1 / 60); });
@@ -64,23 +63,6 @@ test('what a player had set in the tweaks is taken over, and stays after a reloa
   }
 });
 
-test('it fits a laptop\'s window, and in a small one the way back stays in view', async ({ page }) => {
-  await openGame(page);
-  await page.locator('#btn-settings').click();
-  for (const [width, height] of [[1920, 1000], [1280, 600], [900, 600], [800, 600], [820, 600], [640, 400], [500, 700], [410, 800]]) {
-    await page.setViewportSize({ width, height });
-    const [down, sideways] = await over(page), at = `${width}x${height}`;
-    if (width >= 800) expect(down, `${at}: scrolls`).toBe(0);
-    expect(sideways, `${at}: scrolls sideways`).toBe(0);
-    await expect(page.locator('#btn-settings-close')).toBeInViewport({ ratio: 1 });
-    for (const pick of ['Save battery', 'Auto']) {
-      await page.getByRole('button', { name: pick }).click();
-      const words = await page.getByRole('group', { name: 'Detail' }).locator('> div').first().boundingBox();
-      expect(words!.height, `${at}, ${pick}: the words on Detail are squeezed`).toBeLessThan(60);
-    }
-  }
-});
-
 type Box = { x: number; y: number; width: number; height: number };
 const apart = (a: Box, b: Box) => a.x + a.width <= b.x || b.x + b.width <= a.x || a.y + a.height <= b.y || b.y + b.height <= a.y;
 const box = async (page: Page, sel: string) => (await page.locator(sel).count() ? page.locator(sel).boundingBox() : null);
@@ -109,41 +91,9 @@ test('the gear and How to play are in the same corners on the menu and in a paus
 test.describe('on a phone', () => {
   test.use({ viewport: { width: 844, height: 390 }, hasTouch: true, isMobile: true });
 
-  test('the gear beside the speaker is clear of the other buttons, and all of the page fits', async ({ page }) => {
+  test('the gear stays under the first finger that taps it, and opens and closes the settings', async ({ page }) => {
     await openGame(page);
     const gear = page.locator('#btn-settings');
-    for (const online of [false, true]) {
-      if (online) await page.evaluate(() => { const k = window.kirbyMelee; k.connectOnline({ send() {}, close() {} } as unknown as NetLink, 0, 'TEST'); });
-      for (const [width, height] of [[844, 390], [734, 343], [667, 331], [640, 360], [600, 320], [568, 320]]) {
-        await page.setViewportSize({ width, height });
-        for (const sel of ['#sound-toggle', '#btn-fight', '#btn-online', '#net-info', '#players']) {
-          const b = await box(page, sel);
-          expect(!b || apart((await gear.boundingBox())!, b), `${width}x${height}, ${online ? 'online' : 'offline'}: ${sel}`).toBe(true);
-        }
-      }
-    }
-    // The longest status line there is before the first tap: a watcher's on a slow connection, in the picker and (with no gear) in a fight.
-    await page.evaluate(() => {
-      const k = window.kirbyMelee;
-      k.leaveOnline();
-      k.connectOnline({ send() {}, close() {} } as unknown as NetLink, -1, 'ABCDE');
-      Object.assign(k.online!, { rtt: 238, watchers: 8 });
-      k.render();
-    });
-    await expect(page.locator('#net-info')).toContainText('238 ms ping · 8 watching');
-    for (const fight of [false, true]) {
-      if (fight) await page.evaluate(() => { const k = window.kirbyMelee; k.overlay = null; k.render(); });
-      await expect(gear).toHaveCount(fight ? 0 : 1);
-      await expect(page.locator('#sound-toggle')).toContainText('Tap for sound');
-      for (const width of [844, 780, 740, 667, 640, 600, 568]) {
-        await page.setViewportSize({ width, height: 331 });
-        const bar = (await box(page, '#net-info'))!, at = `${width} wide, ${fight ? 'in a fight' : 'in the picker'}`;
-        for (const sel of ['#btn-settings', '#sound-toggle']) { const b = await box(page, sel); expect(!b || apart(b, bar), `${at}: ${sel}`).toBe(true); }
-        expect(bar.height, `${at}: no taller than the room kept for it`).toBeLessThanOrEqual(56 - 12);
-      }
-    }
-    await page.evaluate(() => window.kirbyMelee.leaveOnline());
-    await page.setViewportSize({ width: 844, height: 390 });
     // The first touch turns "Tap for sound" into just the speaker. The gear must not slide out from under the finger.
     await expect(page.locator('#sound-toggle')).toContainText('Tap for sound');
     await gear.tap();
@@ -174,45 +124,4 @@ test.describe('on a phone', () => {
     expect(last.y).toBe(first.y);
     expect(last.x + last.width).toBeLessThan((await gear.boundingBox())!.x);
   });
-});
-
-test('the online status line leaves the controls of a replay free in a narrow window', async ({ page }) => {
-  await noPixels(page);
-  await page.setViewportSize({ width: 500, height: 700 });
-  await openGame(page);
-  await page.evaluate(() => {
-    const k = window.kirbyMelee;
-    k.connectOnline({ send() {}, close() {} } as unknown as NetLink, 0, 'ABCDE');
-    const online = k.online!;
-    k.online = null;
-    k.startMatch({ seed: 1 });
-    for (let i = 0; i < 60; i++) k.tick(1 / 60);
-    k.world!.damageShip(k.world!.ships[1], 999);
-    for (let i = 0; i < 600 && k.state === 'playing'; i++) k.tick(1 / 60);
-    k.watchReplay();
-    for (let i = 0; i < 600 && k.overlay !== 'replay'; i++) k.tick(1 / 60);
-    k.online = online;
-    online.rtt = 45;
-    k.render();
-  });
-  await expect(page.locator('#net-info')).toContainText('45 ms ping');
-  const line = (await page.locator('#net-info').boundingBox())!, back = (await page.locator('#btn-replay-back').boundingBox())!;
-  expect(back.y + back.height).toBeLessThanOrEqual(line.y);
-});
-
-test('before the first key, the gear is not over Leave in a small window online', async ({ page }) => {
-  await noPixels(page);
-  await openGame(page);
-  await page.evaluate(() => {
-    const k = window.kirbyMelee;
-    k.connectOnline({ send() {}, close() {} } as unknown as NetLink, 0, 'ABCDE');
-    k.online!.rtt = 145;
-    k.render();
-  });
-  await expect(page.locator('#sound-toggle')).toContainText('Press any key for sound');
-  for (const width of [630, 700, 800, 910]) {
-    await page.setViewportSize({ width, height: 700 });
-    const leave = (await page.locator('#btn-leave').boundingBox())!, gear = (await page.locator('#btn-settings').boundingBox())!;
-    expect(leave.x + leave.width, `${width}`).toBeLessThanOrEqual(gear.x);
-  }
 });

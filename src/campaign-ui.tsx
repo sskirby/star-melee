@@ -302,9 +302,9 @@ function HexPanel({ g, c }: MapProps) {
       <FleetList g={g} c={c} />
       <SwitchRow id="who-flies" label="Battles">
         {/* (Two need a keyboard.) */}
-        <SwitchButton className="px-2" pressed={!g.campaign.crewFlies && !g.campaign.twoFly} onClick={() => g.campaign.setWhoFlies('one')}>{g.touchOnly ? 'You fly' : 'One flies'}</SwitchButton>
-        {!g.touchOnly && <SwitchButton className="px-2" pressed={g.campaign.twoFly} title="A second player at this keyboard flies along" onClick={() => g.campaign.setWhoFlies('two')}>Two fly</SwitchButton>}
-        <SwitchButton className="px-2" pressed={g.campaign.crewFlies} onClick={() => g.campaign.setWhoFlies('crew')}>{g.touchOnly ? 'Your crew flies' : 'Crew flies'}</SwitchButton>
+        <SwitchButton className="px-2 phone:px-1" pressed={!g.campaign.crewFlies && !g.campaign.twoFly} onClick={() => g.campaign.setWhoFlies('one')}>{g.touchOnly ? 'You fly' : 'One flies'}</SwitchButton>
+        {!g.touchOnly && <SwitchButton className="px-2 phone:px-1" pressed={g.campaign.twoFly} title="A second player at this keyboard flies along" onClick={() => g.campaign.setWhoFlies('two')}>Two fly</SwitchButton>}
+        <SwitchButton className="px-2 phone:px-1" pressed={g.campaign.crewFlies} onClick={() => g.campaign.setWhoFlies('crew')}>{g.touchOnly ? 'Your crew flies' : 'Crew flies'}</SwitchButton>
       </SwitchRow>
       {!g.touchUi && <Hint className="text-xs">{mapKeys(g).map(keyLabel).join(' ')} move over the map.</Hint>}
     </>);
@@ -397,7 +397,7 @@ function FleetCard({ g, c, f, role, at }: MapProps & { f: FleetShip; role: strin
       </span>
       <div className="min-w-0 flex-1">
         <div className="truncate font-semibold">{f.name && <span className="text-gold" title={`An ace. Kind of ship: ${kind}. Battles won: ${f.wins ?? 0}`}>★ <span className="sr-only">Ace, {kind}: </span></span>}{s.name}</div>
-        <div className="flex items-center gap-1.5 text-xs whitespace-nowrap phone:text-2xs"><span className="block h-1.5 w-14 min-w-4 overflow-hidden rounded-sm bg-track"><span className="block h-full bg-crew" style={{ width: `${(100 * f.crew) / s.crew}%` }} /></span>{f.crew} / {s.crew} <span className={g.campaign.twoFly && at < 2 ? 'font-semibold' : 'opacity-60'} style={g.campaign.twoFly && at < 2 ? { color: colors[at] } : undefined}>{role}</span></div>
+        <div className="flex items-center gap-1.5 text-xs whitespace-nowrap phone:text-2xs"><span className="block h-1.5 w-14 min-w-4 overflow-hidden rounded-sm bg-track"><span className="block h-full bg-crew" style={{ width: `${(100 * f.crew) / s.crew}%` }} /></span>{f.crew} / {s.crew} <span className={cx('min-w-0 truncate', g.campaign.twoFly && at < 2 ? 'font-semibold' : 'opacity-60')} style={g.campaign.twoFly && at < 2 ? { color: colors[at] } : undefined}>{role}</span></div>
         {(perks.length > 0 || c.improvementsOf(s.id).length > 0) && <div className="mt-0.5 leading-none"><Improvements c={c} id={s.id} own={perks} /></div>}
       </div>
       <span data-no-tip className="flex flex-none gap-1">
