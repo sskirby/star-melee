@@ -31,7 +31,7 @@ import type { AmbushPlan } from './sim/ambush.ts';
 import { placeTug, updateTug, type TugPlan } from './sim/tug.ts';
 import { convoyThrough, convoyWonBy, huntersOf, placeConvoy, updateConvoys, type ConvoyPlan } from './sim/convoy.ts';
 import { placeWard, updateWards, wardLost, type WardPlan } from './sim/ward.ts';
-import { isDecided, updateHoldOut, type HoldOut } from './sim/hold-out.ts';
+import { gotOut, isDecided, updateHoldOut, type HoldOut } from './sim/hold-out.ts';
 import { seatOf, type Seat, type Seated } from './seats.ts';
 import { placesInTeam, TEAMS } from './sides.ts';
 import { powerUpWait, updatePowerUps } from './sim/power-ups.ts';
@@ -546,7 +546,7 @@ export class World {
       this.endTimer -= this.dt;
       if (this.endTimer <= 0) {
         this.over = true;
-        this.winner = this.held ? this.doneBy() : wardLost(this) ? -1 : this.sidesLeft()[0] ?? this.gotAway();
+        this.winner = this.held ? this.doneBy() : wardLost(this) ? -1 : gotOut(this) ? this.holdOut!.side : this.sidesLeft()[0] ?? this.gotAway();
         this.emit({ type: 'over', winner: this.winner });
       }
     }

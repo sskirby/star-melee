@@ -1,10 +1,10 @@
 // The gauntlet for two played together online (src/online.ts): whole runs on every side at once, what becomes of one when
 // either player is lost or leaves, and the screens and keys of each. (Its rules: test/coop.test.ts. At one keyboard: test/coop-run.test.ts.)
-import { beforeEach, test } from 'node:test';
+import { afterEach, beforeEach, test } from 'node:test';
 import assert from 'node:assert/strict';
 import { clearReports, counted } from './fakes/reports.ts'; // (first: see there)
 import { openGame, words, type BareGame } from './bare-game.ts';
-import { browser, meet, room, wait, Room } from './room.ts';
+import { browser, meet, room, shipped, wait, Room } from './room.ts';
 import { withCoopRun, type CoopRecord } from '../src/coop.ts';
 import { packInput, type NetLink } from '../src/net.ts';
 import { OnlineLobby } from '../src/online.ts';
@@ -12,12 +12,17 @@ import { newPage } from './fakes/page.ts';
 import type { FakeGame } from './fakes/game.ts';
 import { PROTOCOL_VERSION, type NetMessage, type Received } from '../src/protocol.ts';
 import type { MatchFlow } from '../src/match-flow.ts';
-import { shipById } from './helpers.ts';
+import { inALine, shipById } from './helpers.ts';
 import type { TweakFiles } from '../src/types.ts';
 
 const CONCORD = 'concord_explorer', TALON = 'talon_interceptor';
 beforeEach(() => { newPage(); }); // or the best runs of the test before would be there
 type AnyRoom = Room<MatchFlow & { tick(dt: number): void }, MatchFlow & { tick(dt: number): void }>;
+
+// Runs here are a plain line of fights, unless it is tried what comes of a choice of ways: in the config of every browser ("shipped" is theirs), and in tweaks.
+inALine(shipped);
+const { fights } = shipped.gauntlet;
+const inLine = (tweaks: TweakFiles = {}): TweakFiles => ({ ...tweaks, 'config/gauntlet.json': { fights, ...tweaks['config/gauntlet.json'] as object } });
 
 /** Both in the picker of the gauntlet, with their ships. */
 function inPicker<R extends AnyRoom>(r: R): R {
@@ -36,7 +41,7 @@ function fighting<R extends AnyRoom>(r: R): R {
   assert.deepEqual(r.all((g) => [g.state, g.world!.ships.length]), r.all(() => ['playing', 4]));
   return r;
 }
-const run = async (tweaks?: TweakFiles) => fighting(await room({ host: tweaks }));
+const run = async (tweaks?: TweakFiles) => fighting(await room({ host: tweaks && inLine(tweaks) }));
 
 /** Whoever says how the fight on this screen ends has it end with this much crew left on each player's ship. */
 function finish(g: MatchFlow, ...crew: number[]): void {
@@ -213,7 +218,7 @@ test('a run by the host\'s own rules is played by them on both screens, and kept
 });
 
 test('a guest with tweaked signatures plays the run with the host\'s', async () => {
-  const r = fighting(await room({ guest: { 'config/ships/iron_swarm.json': { signature: null } } }));
+  const r = fighting(await room({ host: inLine(), guest: { 'config/ships/iron_swarm.json': { signature: null } } }));
   assert.ok(shipById(r.guest.config.ships, 'iron_swarm').signature);
 });
 
@@ -942,11 +947,205 @@ test('a pick is taken back by opening the settings, and kept with the run once t
   assert.deepEqual([guest.state, kept()], ['playing', [2, 2]]);
 });
 
+// ---------------------------------------------------------------- which way to go
+
+const { missions } = shipped.gauntlet;
+afterEach(() => { inALine(shipped).gauntlet.missions = missions; });
+/** A run, with someone watching, in which the first fight is won. After it comes a ship or an ace, and after that a tug of war. */
+async function onAMap(): Promise<Room> {
+  const [, second, third] = shipped.gauntlet.fights;
+  second.stops = ['ship', 'ace'];
+  third.stops = ['mission'];
+  shipped.gauntlet.missions = missions.filter((m) => m.id === 'tug');
+  const r = await watchedRun();
+  win(r, 9, 9);
+  return r;
+}
+/** ...and both have picked their upgrade, so that the ways are up. */
+async function atTheFork(): Promise<Room> {
+  const r = await onAMap();
+  chooseBoth(r);
+  return r;
+}
+/** The guest picks this way, and then the host that one. */
+function pickWays(r: AnyRoom, guest: number, host: number): void {
+  r.guest.coop.choose(1, guest);
+  r.host.coop.choose(0, host);
+  r.settle();
+}
+const progress = (r: AnyRoom) => r.all((g) => [g.state, g.coop.run!.ways, g.coop.run!.path]);
+
+test('once both have their upgrade, every screen has the choice of a way', async () => {
+  const r = await atTheFork();
+  assert.deepEqual(progress(r), r.all(() => ['between', [0, 1], [0]]));
+  assert.deepEqual(odd(r), [[], [], []]);
+});
+
+test('the way that both picked is flown on every screen', async () => {
+  const r = await atTheFork();
+  pickWays(r, 1, 1);
+  assert.deepEqual(progress(r), r.all(() => ['playing', [], [0, 1]]));
+  r.run(60);
+  inStep(r);
+  assert.deepEqual(odd(r), [[], [], []]);
+});
+
+test('online a press on a way only highlights it, and the button settles on it', async () => {
+  const r = await atTheFork();
+  r.guest.coop.lookAt(1);
+  r.settle();
+  assert.deepEqual([r.guest.coop.choice[1], ...r.all((g) => g.coop.run!.picked[1])], [1, ...r.all(() => null)]);
+  r.guest.coop.fly();
+  r.settle();
+  assert.deepEqual(r.all((g) => g.coop.run!.picked[1]), r.all(() => 1));
+});
+
+test('looking at another way online takes back the one that was settled on', async () => {
+  const r = await atTheFork();
+  r.guest.coop.choose(1, 1);
+  r.settle();
+  r.guest.coop.lookAt(0);
+  r.settle();
+  assert.deepEqual([r.guest.coop.choice[1], ...r.all((g) => g.coop.run!.picked[1])], [0, ...r.all(() => null)]);
+});
+
+test('two who can\'t agree on a way see the same one flown', async () => {
+  const r = await atTheFork();
+  pickWays(r, 1, 0);
+  same(progress(r), 'way');
+  assert.equal(r.host.state, 'playing');
+  r.run(60);
+  inStep(r);
+});
+
+test('someone who comes to watch while the ways are up sees them, and the fight after', async () => {
+  const r = await atTheFork();
+  r.guest.coop.choose(1, 1);
+  r.settle();
+  r.watch(await browser());
+  r.settle();
+  assert.deepEqual(progress(r), r.all(() => ['between', [0, 1], [0]]));
+  assert.deepEqual(r.all((g) => g.coop.run!.picked), r.all(() => [null, 1]));
+  r.host.coop.choose(0, 1);
+  r.settle();
+  assert.deepEqual(progress(r), r.all(() => ['playing', [], [0, 1]]));
+  assert.deepEqual(odd(r), r.all(() => []));
+});
+
+test('a guest who comes back while the ways are up picks one, and the run is in step', async () => {
+  const r = await atTheFork();
+  r.hostLink.drop();
+  const guest = await backAgain(r);
+  assert.deepEqual([guest.state, guest.coop.run!.ways], ['between', [0, 1]]);
+  pickWays(r, 1, 1);
+  r.run(60);
+  inStep(r);
+});
+
+test('the computer goes along with the way that the host picks', async () => {
+  const r = await atTheFork();
+  r.hostLink.drop();
+  r.host.online!.carryOn();
+  assert.deepEqual(r.host.coop.run!.picked, [null, null], 'and picks none by itself');
+  r.host.coop.choose(0, 1);
+  assert.deepEqual([r.host.state, r.host.coop.run!.path], ['playing', [0, 1]]);
+});
+
+test('a guest left alone picks the way for both', async () => {
+  const r = await atTheFork();
+  r.guestLink.drop();
+  r.guest.online!.carryOn();
+  r.guest.coop.choose(1, 0);
+  assert.deepEqual([r.guest.state, r.guest.coop.run!.path], ['playing', [0, 0]]);
+});
+
+/** The ace is beaten: there are two picks each. */
+async function aceBeaten(): Promise<Room> {
+  const r = await atTheFork(), way = r.host.coop.run!.map[1].findIndex((s) => s.kind === 'ace');
+  pickWays(r, way, way);
+  r.run(30);
+  win(r, 9, 9);
+  return r;
+}
+
+test('after an ace both pick twice, and then the next fight begins', async () => {
+  const r = await aceBeaten();
+  chooseBoth(r);
+  assert.deepEqual(r.all((g) => [g.state, g.coop.run!.picksLeft]), r.all(() => ['between', 1]));
+  chooseBoth(r);
+  same(runs(r), 'run');
+  assert.deepEqual(r.all((g) => g.state), r.all(() => 'playing'));
+  r.run(30);
+  inStep(r);
+});
+
+/** The mission after it is under way. */
+async function missionFlown(): Promise<Room> {
+  const r = await aceBeaten();
+  chooseBoth(r);
+  chooseBoth(r);
+  r.run(30);
+  return r;
+}
+/** ...and has failed, though both ships are still there. */
+async function missionFailed(): Promise<Room> {
+  const r = await missionFlown(), { world } = r.host;
+  for (const [i, s] of world!.ships.entries()) if (i < 2) Object.assign(s, { alive: false, left: true }); // (as when the others have towed the wreck away)
+  world!.endTimer = 0.5 * world!.dt;
+  r.runUntil(() => r.all((g) => g.state).every((s) => s !== 'playing'), 'the mission is over everywhere');
+  return r;
+}
+
+test('a failed mission is one on every screen, and the run goes on', async () => {
+  const r = await missionFailed();
+  assert.deepEqual(r.all((g) => [g.state, g.coop.run!.failed, g.coop.run!.won]), r.all(() => ['between', true, 3]));
+  pickWays(r, 0, 0);
+  assert.deepEqual(r.all((g) => g.state), r.all(() => 'playing'));
+});
+
+test('a guest who comes back after a failed mission has the run as it stands', async () => {
+  const r = await missionFailed();
+  r.hostLink.drop();
+  await backAgain(r);
+  same(runs(r), 'run');
+  assert.ok(r.guest.coop.run!.failed);
+});
+
+test('someone who comes to watch after a failed mission sees the run as it stands, also in the next fight', async () => {
+  const r = await missionFailed();
+  pickWays(r, 0, 0);
+  r.watch(await browser());
+  r.settle();
+  same(runs(r), 'run');
+  assert.deepEqual(r.watchers.map((g) => g.state), ['playing', 'playing']);
+});
+
+test('the computer wingman picks twice after an ace', async () => {
+  const r = await aceBeaten();
+  r.hostLink.drop();
+  r.host.online!.carryOn();
+  r.host.coop.choose(0, 0);
+  r.settle();
+  assert.equal(r.host.coop.run!.picksLeft, 1);
+  r.host.coop.choose(0, 0);
+  r.settle();
+  assert.deepEqual([r.host.state, r.host.coop.run!.runs.map((o) => o.picks.length)], ['playing', [3 + 1, 3 + 1]]);
+});
+
+test('whoever watches hears how a mission ended, even if their page missed that a bigger ship had come', async () => {
+  const r = await missionFlown(), [watcher] = r.watchers, seat = watcher.world!.ships.findIndex((s) => s.side === 1);
+  watcher.world!.ships[seat].crewMax = 1; // (as if a tiny ship were still there)
+  const crew = watcher.world!.ships.map((_, i) => (i === seat ? 5 : 0));
+  watcher.online!.receive({ type: 'duel', k: watcher.online!.results.length, crew, energy: crew.map(() => 0) } as never);
+  assert.equal(watcher.state, 'over');
+});
+
 // ---------------------------------------------------------------- what each of them sees and presses
 
 /** The real game hosts, or has joined. */
 async function seated(seat: 'host' | 'guest') {
   const p = await openGame(), other = await browser();
+  inALine(p.game.config);
   other.myName = 'Ann';
   const r = (seat === 'host' ? await meet(p.game, other) : await meet(other, p.game)) as unknown as AnyRoom;
   return { p, r, other };
@@ -999,6 +1198,7 @@ for (const seat of ['host', 'guest'] as const) test(`no start ring closes in on 
 // (Someone who watches hears that the computer flies only after the fight has come. Grouped, as drawing is slow.)
 test('a spectator sees no start ring on the computer wingman, and sees it again once the guest is back', async () => {
   const r = await run(), { game } = await openGame(), { host } = r;
+  inALine(game.config);
   r.watch(game as unknown as FakeGame);
   r.settle();
   game.setRendering(true);
@@ -1367,7 +1567,7 @@ test('a guest who flies on alone sees no cloaked computers in a pause, and keeps
 });
 
 test('whoever carries on alone gets the countdown that the host had set, and so do those who watch', async () => {
-  const start = async () => { const r = inPicker(await room({ host: { 'config/campaign.json': { countdown: 2 } } })); r.ready(); r.run(180); return r; };
+  const start = async () => { const r = inPicker(await room({ host: inLine({ 'config/campaign.json': { countdown: 2 } }) })); r.ready(); r.run(180); return r; };
   const r = await start();
   r.watch(await browser());
   r.settle();

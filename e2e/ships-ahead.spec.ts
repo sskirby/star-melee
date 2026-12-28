@@ -55,6 +55,7 @@ test('the ships of a gauntlet\'s next fight are built while its player chooses',
   await page.evaluate(() => {
     const k = window.kirbyMelee;
     k.setManual(true);
+    for (const fight of k.config.gauntlet.fights) { delete fight.stops; delete fight.boss; } // (no choice of a way, which has more ships to build)
     k.setMode('gauntlet');
     k.startMatch({ seed: 3 });
     k.world!.ships[0].invuln = 99;

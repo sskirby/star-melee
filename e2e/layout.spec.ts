@@ -251,8 +251,11 @@ for (const device of ['computer', 'touch'] as const) test.describe(device === 't
     // With all the upgrades that a run can have.
     await page.evaluate((offers) => {
       const g = window.kirbyMelee, run = g.gauntlet.run!, w = g.world!;
-      run.won = 6;
-      for (const id of ['reactor', 'focus', 'bunks', 'engine', 'stripped', 'armor']) { run.offers = [{ upgrade: run.rules.upgrades.find((u) => u.id === id)! }]; run.take(0); }
+      const left = ['reactor', 'focus', 'bunks', 'engine', 'stripped', 'armor'];
+      while (run.won < 6) {
+        run.record(9);
+        for (; run.choosing; run.take(0)) if (run.offers.length) { const id = left.shift(); run.offers = [id ? { upgrade: run.rules.upgrades.find((u) => u.id === id)! } : { repair: 0 }]; }
+      }
       w.ships[0].invuln = 99;
       w.damageShip(w.ships[1], 999);
       for (let i = 0; i < 230; i++) g.tick(1 / 60);
@@ -261,6 +264,22 @@ for (const device of ['computer', 'touch'] as const) test.describe(device === 't
     }, longest('ravager_hulk', 'Boarding Harpoons'));
     await expect(page.locator('#gauntlet-between .offers button')).toHaveCount(4);
     await look(page, 'the choice', { fits: 'everywhere' });
+    await longestWays(page);
+    await look(page, 'the choice of a way', { fits: 'everywhere' });
+    // (The second way is a tug of war, which says most of how it stands.)
+    await page.evaluate(() => { const g = window.kirbyMelee; g.gauntlet.choose(1); g.tick(1 / 60); });
+    await expect(page.locator('#hold-clock')).toBeVisible();
+    await look(page, 'a mission of a run');
+    // (A convoy raid has a line more.)
+    await page.evaluate(() => {
+      const g = window.kirbyMelee, spec = g.config.missions.convoys, { stop } = g.gauntlet.run!;
+      Object.assign(g.world!, { hulks: [], tug: undefined, convoys: [{ id: 9001, kind: 'convoy', side: 1, spec, x: 0, y: 1300, angle: 0, length: 3400, count: 3, sent: 3, caught: 1, away: 1, wins: 2, t: 0 }] });
+      stop.mission = { id: 'convoy', worth: 10 };
+      g.render();
+      g.tick(1 / 60);
+    });
+    await expect(page.locator('#hold-clock')).toContainText('got away');
+    await look(page, 'a convoy raid of a run');
     // Lost by a crash, with runs that could not be sent.
     await page.evaluate(() => {
       const g = window.kirbyMelee;
@@ -287,7 +306,10 @@ for (const device of ['computer', 'touch'] as const) test.describe(device === 't
       g.startMatch({ seed: 5 });
       const run = g.coop.run!;
       // Upgrades that all differ on both sides, and a ship that was lost.
-      while (run.won < 6) { run.record([9, 0]); for (const i of [0, 1]) run.pick(i, run.offers(i).findLastIndex((o) => 'upgrade' in o && !o.upgrade.graft)); }
+      while (run.won < 6) {
+        run.record([9, 0]);
+        while (run.choosing) for (const i of [0, 1]) run.pick(i, run.ways.length ? 0 : run.offers(i).findLastIndex((o) => 'upgrade' in o && !o.upgrade.graft));
+      }
       for (const s of g.world!.ships.slice(1)) g.world!.damageShip(s, 999);
       while (g.state === 'playing') g.tick(1 / 60);
       offers.forEach((own, i) => { run.runs[i].offers = own; });
@@ -295,6 +317,8 @@ for (const device of ['computer', 'touch'] as const) test.describe(device === 't
     }, [longest('variable_kestrel', 'Transporter Charge'), longest('ravager_hulk', 'Boarding Harpoons')]);
     await expect(page.locator('#gauntlet-between [data-player="1"]')).toContainText('towed home');
     await look(page, 'the choice of two', { fits: 'everywhere' });
+    await longestWays(page);
+    await look(page, 'the choice of a way for two', { fits: 'everywhere' });
     await page.evaluate(() => { const g = window.kirbyMelee; for (const i of [0, 1]) g.coop.choose(i, 1); });
     await expect(page.locator('#run-line')).toBeVisible();
     await look(page, 'a fight of two');
@@ -374,6 +398,18 @@ for (const device of ['computer', 'touch'] as const) test.describe(device === 't
     });
   });
 
+  /** Put the longest choice of ways on the screen that there can be: three, with the most wordy mission and the longest names. */
+  const longestWays = async (page: Page) => {
+    await page.evaluate(() => {
+      const g = window.kirbyMelee, coop = g.coop.run, runs = coop?.runs ?? [g.gauntlet.run!], [a, b] = [...g.config.ships].sort((a, b) => b.name.length - a.name.length);
+      const { missions } = g.config.gauntlet, stop = (kind: 'ace' | 'mission', y: number, id?: string) => ({ kind, y, to: [0], mission: missions.find((m) => m.id === id) });
+      (runs[0].map as unknown[])[runs[0].won] = [stop('ace', 1 / 6), stop('mission', 0.5, 'tug'), stop('mission', 5 / 6, 'hold-out')];
+      runs.forEach((run, i) => { run.offers = []; run.ways = [0, 1, 2]; (run.aces as unknown[])[run.won] = i ? b : a; });
+      g.render();
+    });
+    await expect(page.locator('#gauntlet-between .ways button')).toHaveCount(3);
+  };
+
   /** Online as `me` (-1 watches), with someone who has the longest name there can be, and no real connection. */
   const withRival = (page: Page, me = 0) => page.evaluate((me) => {
     const g = window.kirbyMelee;
@@ -438,7 +474,7 @@ for (const device of ['computer', 'touch'] as const) test.describe(device === 't
         }
         await page.evaluate((mode) => {
           const g = window.kirbyMelee;
-          if (mode === 'gauntlet') { for (const i of [0, 1]) g.coop.run!.pick(i, 0); g.coop.fightOver({ crew: [0, 0, 5, 5] } as never); return; }
+          if (mode === 'gauntlet') { while (g.coop.run!.choosing) for (const i of [0, 1]) g.coop.run!.pick(i, 0); g.coop.fightOver({ crew: [0, 0, 5, 5] } as never); return; }
           const w = g.world!;
           w.damageShip(w.ships[0], 9999);
           while (!w.over) w.step([]);
@@ -461,6 +497,29 @@ for (const device of ['computer', 'touch'] as const) test.describe(device === 't
       await expect(page.locator('#fight-rule')).toBeVisible();
       await look(page, what);
     }
+  });
+
+  test('between two fights of a gauntlet online', async ({ page }) => {
+    await open(page);
+    await soundOn(page);
+    await withRival(page);
+    await page.evaluate(() => {
+      const g = window.kirbyMelee, [a, b] = [...g.config.ships].sort((a, b) => b.name.length - a.name.length);
+      g.online!.beginMatch({ seed: 5, at: 1, mode: 'gauntlet', ships: [a.id, b.id], teams: null, arena: { hazards: 'normal', rule: null }, delayTicks: 3, tune: g.config.net, hashEvery: 60, countdown: 0 } as StartInfo);
+      const run = g.coop.run!;
+      run.record([9, 9]);
+      while (run.choosing) for (const i of [0, 1]) run.pick(i, 0);
+      g.coop.fightOver({ crew: [9, 0, 0, 0], failed: true });
+    });
+    await longestWays(page);
+    await expect(page.locator('#gauntlet-between .towed')).toBeVisible();
+    await look(page, 'the choice of a way online, after a failed mission', { fits: 'but on phones' });
+    if (device === 'computer') return;
+    // (On the lowest phones only the button to leave has to be scrolled to.)
+    await page.setViewportSize({ width: 667, height: 311 });
+    const bottom = (selector: string, edge: 'top' | 'bottom') => page.locator(selector).last().evaluate((el, edge) => el.getBoundingClientRect()[edge], edge);
+    expect(await bottom('#gauntlet-between .ways button', 'bottom')).toBeLessThan(await bottom('#net-info', 'top'));
+    await expect(page.locator('#btn-fly')).toBeInViewport({ ratio: 1 });
   });
 
   test('when the other player is gone', async ({ page }) => {

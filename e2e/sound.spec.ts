@@ -600,7 +600,7 @@ test('each way a fight can end has its own sound', async ({ page }) => {
   // A run: a fight won within it, then the one that ends it.
   await page.evaluate(() => { const k = window.kirbyMelee; k.showMenu(); k.setMode('gauntlet'); k.startMatch({ seed: 1 }); });
   expect(await end(1)).toEqual(['duelOver']);
-  await page.evaluate(() => { const k = window.kirbyMelee; k.gauntlet.choose(0); for (const s of k.world!.ships) s.invuln = 0; });
+  await page.evaluate(() => { const k = window.kirbyMelee; while (k.state === 'between') k.gauntlet.choose(0); for (const s of k.world!.ships) s.invuln = 0; });
   expect(await end(0)).toEqual(['defeat']);
   // Both teams' ships are lost at once, but one has another: it is the melee that counts.
   await page.evaluate(() => {

@@ -68,7 +68,7 @@ export function missionFight(rules: MissionRules, ships: readonly ShipConfig[], 
   const mission = missionOf(rules, choice), { kind, seconds = 0, first = 0, every } = mission;
   const level = mission.levels[SKILLS.indexOf(choice.level)], { skill } = level;
   const boss = bossOf(mission, rules, ships), enemies: FittedShip[] = drawEnemies(ships, mission.score, count(level.ships, players), seed);
-  const theirs = boss ? [upgraded(boss, { crew: level.crew ? forPlayers(level.crew, players) : 1 }), ...enemies] : enemies;
+  const theirs = boss ? [upgraded(boss, { crew: level.crew ? forPlayers(level.crew, players) : 1, ...(level.power && { energy: forPlayers(level.power, players), regen: forPlayers(level.power, players) }) }), ...enemies] : enemies;
   const teamFleets = [ours.slice(), theirs], atOnce = Math.min(theirs.length, count(level.atOnce, players) + (boss ? 1 : 0));
   const sides = [...Array<number>(players).fill(OURS), ...Array<number>(atOnce).fill(THEIRS)], places = placesInTeam(sides);
   const nameOf = (place: number) => (boss && !place ? boss.name : `${mission.foe} ${place + (boss ? 0 : 1)}`);

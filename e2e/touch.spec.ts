@@ -728,6 +728,7 @@ test('a stat card opened between two fights closes when the next one starts, not
     k.world!.damageShip(k.world!.ships[1], 999);
   });
   await tick(page, 230);
+  await page.evaluate(() => window.kirbyMelee.gauntlet.choose(0)); // (then the ways on are up, with their ships)
   const next = page.locator('#gauntlet-between [data-tip-ship]').first(), tip = page.locator('#ship-tip');
   await next.tap();
   await expect(tip).toBeVisible();

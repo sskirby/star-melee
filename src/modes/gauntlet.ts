@@ -3,7 +3,7 @@
 
 import { loadBestRuns, loadDayRuns, saveBestRun, saveDayRun, type DayRuns } from '../choices.ts';
 import { Daily } from '../daily.ts';
-import { firstKept } from '../day.ts';
+import { firstKept, type DayRun } from '../day.ts';
 import { GauntletRun, rulesHash, type RunRecord } from '../gauntlet.ts';
 import { Leaderboard } from '../leaderboard.ts';
 import type { PlayerPick } from '../match-flow.ts';
@@ -12,7 +12,7 @@ import { KeyLog } from '../run-keys.ts';
 import { asSentRun, MAX_RUN_STEPS, type SentRun, type ShownRun } from '../sent-run.ts';
 import type { DuelResult } from '../teams.ts';
 import { countEvent } from '../telemetry.ts';
-import type { Input, PlayerKeys, ShipConfig } from '../types.ts';
+import type { Config, Input, PlayerKeys, ShipConfig } from '../types.ts';
 import { RunMode } from './run.ts';
 import { newSeed } from '../chance.ts';
 
@@ -24,7 +24,7 @@ export class GauntletMode extends RunMode {
   run: GauntletRun | null = null;
   /** On the menu, today's run was picked rather than a ship of the player's own. */
   todayPicked = false;
-  /** The highlighted choice between two fights. */
+  /** The highlighted choice between two fights: an offer, or a way. */
   choice = 0;
   /** The day of the run being flown, if it is a daily run, and a number that tells this try from others. */
   runOf: { day: number; attempt: number } | null = null;
@@ -57,11 +57,15 @@ export class GauntletMode extends RunMode {
     this.game.render();
   }
 
-  /** The ships of today's run. Null until they are known, or if this copy of the game hasn't got them all: it may be an old one, or tweaked. */
-  get todaysShips(): { ship: ShipConfig; opponents: ShipConfig[] } | null {
+  /** The ships of today's run, and what lies ahead in it. Null until they are known, or if this copy of the game hasn't got them all: it may be an old one, or tweaked. */
+  get todaysShips(): { ship: ShipConfig; opponents: ShipConfig[]; ahead: GauntletRun } | null {
     const { game } = this, { run } = this.daily, ship = run && game.shipById(run.ship), opponents = run?.opponents.flatMap((id) => game.shipById(id) ?? []) ?? [];
-    return ship && opponents.length === run.opponents.length ? { ship, opponents } : null;
+    if (!ship || opponents.length !== run.opponents.length) return null;
+    if (this.ahead?.of !== run || this.ahead.config !== game.config) this.ahead = { of: run, config: game.config, run: new GauntletRun(ship, game.config, run.seed, opponents) };
+    return { ship, opponents, ahead: this.ahead.run };
   }
+  /** Today's run before anyone has flown it, for its map. Kept, as the menu asks for it again and again. */
+  private ahead?: { of: DayRun; config: Config; run: GauntletRun };
 
   /** The other player's key brings them in: then it is a gauntlet for two. */
   override columnKeys(i: number, pick: PlayerPick, k: PlayerKeys): boolean {
@@ -115,8 +119,9 @@ export class GauntletMode extends RunMode {
   clear(): void { this.run = this.runOf = this.toSend = null; }
 
   private startFight(run: GauntletRun): void {
-    const { seats, seed, ...start } = run.start;
-    this.game.newWorld(seats, seed, start);
+    const { start } = run, { seats, seed, ...rules } = start;
+    this.game.newWorld(seats, seed, rules);
+    this.game.fightCrowd = this.crowdOf(start);
     this.game.beginPlaying();
   }
 
@@ -125,9 +130,10 @@ export class GauntletMode extends RunMode {
   played([mine]: readonly Input[]): void { this.keys.add(packInput(mine)); }
 
   /** Offer something for a win, or show how the run went. */
-  fightOver({ crew }: DuelResult): void {
-    const { game } = this, run = this.run!;
-    run.record(crew[0]);
+  fightOver({ crew, failed }: DuelResult): void {
+    const { game } = this, run = this.run!, { mission } = run.stop;
+    run.record(crew[0], !failed);
+    this.countMission(mission, run);
     this.save(run); // after every win, or closing the page would lose it
     if (!run.over) {
       this.choice = 0;
@@ -141,11 +147,14 @@ export class GauntletMode extends RunMode {
     else if (this.toSend) this.leaderboard.hold(this.toSend);
   }
 
-  shipsToCome(): ShipConfig[] { return [this.run!.ship, this.run!.fight.ship]; }
+  shipsToCome(): ShipConfig[] {
+    const { ship, nextStarts } = this.run!;
+    return [ship, ...nextStarts.flatMap(({ seats }) => seats.slice(1).map((s) => s.ship))];
+  }
 
   /** The highlight moves with either player's keys, and Enter takes what is under it. Not the fire keys: the last fight may have ended with one held. */
   choosingKeys(): void {
-    const { keys, steering } = this.game, last = Math.max(0, this.run!.offers.length - 1);
+    const { keys, steering } = this.game, run = this.run!, last = Math.max(0, (run.offers.length || run.ways.length) - 1);
     const enter = keys.consumeEnter(); // first, as in Game.pauseKeys
     let { choice } = this;
     for (const k of steering) {
@@ -156,13 +165,14 @@ export class GauntletMode extends RunMode {
     if (enter) this.choose(choice);
   }
 
-  /** Take what a win offered, and on to the next fight. (With nothing left to take, that fight failed to start: try again.) */
+  /** Take what a win offered, or a way, and on to whatever is next to pick, or the next fight. (With nothing left to take, that fight failed to start: try again.) */
   choose(index: number): void {
     const { run } = this;
-    if (this.game.state !== 'between' || !run || (run.offers.length && !run.take(index))) return;
+    if (this.game.state !== 'between' || !run || (run.choosing && !run.take(index))) return;
     this.choice = 0;
     this.save(run); // with what was picked, in case the run is left before the next win
-    this.startFight(run);
+    if (run.choosing) this.game.render();
+    else this.startFight(run);
   }
 
   winners(): number[] { return [this.run!.cleared ? 0 : 1]; }
@@ -170,7 +180,7 @@ export class GauntletMode extends RunMode {
   /** What sets a fight of it apart from a duel between the same ships. (Upgrades of a player's own go unnamed.) */
   reportInfo(): Record<string, string> {
     const { fight, upgrades } = this.run!;
-    return { gauntlet_fight: String(fight.number), upgrades: this.game.fightTweaked === 'yes' ? String(upgrades.length) : upgrades.map((u) => u.id).join(' ') };
+    return { gauntlet_fight: String(fight.number), gauntlet_stop: fight.stop.kind, upgrades: this.game.fightTweaked === 'yes' ? String(upgrades.length) : upgrades.map((u) => u.id).join(' ') };
   }
 
   // ---------------------------------------------------------------- best runs, here and shared
