@@ -20,6 +20,7 @@ import { byId, calm, run, weightless } from './arena.ts';
 import { openGame } from './bare-game.ts';
 import { flyBattle, worldOf } from './campaign-player.ts';
 import { readJson, wellEquipped } from './helpers.ts';
+import { FULL_TURN } from '../src/angles.ts';
 
 const { campaign, ships, game } = await loadConfig(readJson), spec = campaign.tugs, kind = campaign.places.find((p) => p.id === 'tug')!;
 const A = byId('iron_swarm'), B = byId('chrome_raider'), SIDES = [0, 0, 1, 1], GO = { thrust: true };
@@ -183,7 +184,7 @@ test('a wreck that burns once the fight is decided is no news', () => {
 
 test('the way out keeps away from the gates for the wreck', () => {
   for (let seed = 1; seed <= 60; seed++) {
-    const w = battle({ rules: calm, seed, wayOut: campaign.retreat }), g = goalOf(w, 0)!, way = (seed / 60) * Math.PI * 2;
+    const w = battle({ rules: calm, seed, wayOut: campaign.retreat }), g = goalOf(w, 0)!, way = (seed / 60) * FULL_TURN;
     w.arena.place(w.ships[0], g.x + Math.cos(way) * campaign.retreat.away, g.y + Math.sin(way) * campaign.retreat.away);
     callWayOut(w, 0);
     const out = wayOutOf(w, 0)!;

@@ -4,7 +4,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { World } from '../src/sim.ts';
 import { AIPilot } from '../src/ai.ts';
-import { speedOf } from '../src/motion.ts';
+import { speedOf, courseOf } from '../src/motion.ts';
 import type { GameConfig, StormConfig } from '../src/types.ts';
 import type { HazardLevel } from '../src/hazard-level.ts';
 import { battleTheme } from '../src/terrain.ts';
@@ -13,7 +13,7 @@ import { beltReach } from '../src/sim/asteroids.ts';
 import { newSight, outOfSight } from '../src/framing.ts';
 import { config, ships, game, calm, weightless, byId, run } from './arena.ts';
 import type { Asteroid } from '../src/sim.ts';
-import { angleOf, normAngle, toRadians, type Radians } from '../src/angles.ts';
+import { normAngle, toRadians, type Radians } from '../src/angles.ts';
 import { playerCameras } from './cameras.ts';
 
 test('with respawn off, asteroids can be shot to nothing and do not come back', () => {
@@ -296,7 +296,7 @@ test('a layout taken out of the config is never rolled, and with neither left th
 function showered(seed: number, options: Parameters<typeof field>[2] = {}) {
   const w = watched(field('shower', seed, options)), f = w.theme.asteroidField;
   assert.ok(f.layout === 'shower');
-  const offCourse = (a: { vx: number; vy: number }) => Math.abs(normAngle(angleOf(a.vx, a.vy) - f.heading));
+  const offCourse = (a: { vx: number; vy: number }) => Math.abs(normAngle(courseOf(a) - f.heading));
   return { w, heading: f.heading, offCourse };
 }
 
@@ -307,7 +307,7 @@ test('a meteor shower comes one way, each rock at a speed of its own', () => {
     assert.equal(w.asteroids.length, 20);
     for (const a of w.asteroids) {
       assert.ok(offCourse(a) <= toRadians(shower.spread!) + 1e-9);
-      const speed = Math.hypot(a.vx, a.vy);
+      const speed = speedOf(a);
       assert.ok(speed >= shower.speed[0] && speed <= shower.speed[1]);
     }
   }
@@ -503,7 +503,7 @@ test('a meteor shower comes in at the upwind edges', () => {
 
 test('new shower rocks fly the shower\'s way', () => {
   const { heading, arrivals } = showerArrivals();
-  for (const { rock: a } of arrivals) assert.ok(Math.cos(angleOf(a.vx, a.vy) - heading) > 0.9);
+  for (const { rock: a } of arrivals) assert.ok(Math.cos(courseOf(a) - heading) > 0.9);
 });
 
 test('a shower rock that wrapped and went out of sight shrinks away rather than vanishing', () => {

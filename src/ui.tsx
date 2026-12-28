@@ -314,7 +314,7 @@ function noteNews(g: Game): string {
  * way to do so now. `row`: the last two side by side, in fewer words. `leave`: with a button to leave. Esc makes it a box with a way to leave (Game.waitMenu).
  */
 const NetWait = ({ g, className, row, leave }: GameProps & { className: string; row?: boolean; leave?: boolean }) => (
-  <div id="net-wait" className={cx('absolute left-1/2 flex w-max max-w-[96vw] -translate-x-1/2 flex-col items-center gap-2 text-center text-2xl font-bold text-gold [text-shadow:0_0_10px_#000]',
+  <div id="net-wait" className={cx('absolute left-1/2 flex w-max max-w-[96vw] -translate-x-1/2 flex-col items-center gap-2 text-center text-2xl font-bold text-gold [text-shadow:0_0_10px_var(--color-black)]',
                                    g.waitMenu && 'rounded-md border border-edge bg-space/90 px-6 py-4', className)}>
     {/* (Paused, this stands where the pause's own note was, so it also says why Resume is off.) */}
     {waitReason(g, row)}
@@ -696,7 +696,7 @@ function Online({ g }: GameProps) {
         ? (
           <div className="flex flex-col items-center gap-1.5 phone:gap-0.5">
             <Sub>Your room code</Sub>
-            <div id="room-code" className="text-5xl font-black tracking-[12px] text-gold select-all phone:text-4xl phone:leading-none [text-shadow:0_0_16px_#ff9a3a]">{u.code}</div>
+            <div id="room-code" className="text-5xl font-black tracking-[12px] text-gold select-all phone:text-4xl phone:leading-none [text-shadow:0_0_16px_var(--color-code-glow)]">{u.code}</div>
             <Sub>Send your friend the code, or this link:</Sub>
             <div className="flex gap-1.5">
               <TextInput id="invite-link" className="w-[340px] text-xs" readOnly value={u.link} />
@@ -838,7 +838,7 @@ const EdgePointers = ({ g }: GameProps) => <><EdgePointer id="power-up-pointer" 
 /** The rocks that will hit a ship to protect, at most this many: an arrow where the path of one comes into view, and how many seconds it takes. Game.updateRockMarks moves them. */
 const MOST_MARKS = 12;
 const RockMarks = () => (
-  <div id="rock-marks" aria-hidden="true" className="pointer-events-none absolute inset-0 z-14 text-lg leading-none font-bold tabular-nums [text-shadow:0_0_4px_#050812,0_0_2px_#050812,0_0_2px_#050812] phone:text-base">
+  <div id="rock-marks" aria-hidden="true" className="pointer-events-none absolute inset-0 z-14 text-lg leading-none font-bold tabular-nums [text-shadow:0_0_4px_var(--color-outline),0_0_2px_var(--color-outline),0_0_2px_var(--color-outline)] phone:text-base">
     {Array.from({ length: MOST_MARKS }, (_, i) => <div key={i} className="absolute top-0 left-0" hidden><span className="absolute top-0 left-0">➤</span><span className="absolute top-0 left-0"></span></div>)}
   </div>);
 
@@ -860,12 +860,12 @@ function HudPanel({ i, color, right = i > 0, small, spare, children }: { i: numb
 
 /** A crew or energy bar. Game.updateHud sets its `.fill` width and `.label` text every frame. */
 function HudBar({ kind, right, small }: { kind: 'crew' | 'energy'; right: boolean; small?: boolean }) {
-  const colors = kind === 'crew' ? 'from-[#2f9e5a] to-crew' : 'from-[#2a5fb8] to-energy';
+  const colors = kind === 'crew' ? 'from-crew-start to-crew' : 'from-energy-start to-energy';
   return (
     <div className={cx(kind, 'relative overflow-hidden rounded-[3px] bg-track text-2xs phone:mt-0.5 phone:h-1.5', small ? 'mt-0.5 h-1.5' : 'mt-1 h-3.5 leading-3.5')}>
       {/* Dark at the label's end, on both sides. */}
       <div className={cx('fill absolute inset-y-0 transition-[width] duration-100 ease-linear', right ? 'right-0 bg-linear-to-l' : 'left-0 bg-linear-to-r', colors)}></div>
-      <span className={cx('label relative px-1.5 [text-shadow:0_1px_2px_#000] phone:[display:none]', small && '[display:none]')}></span>
+      <span className={cx('label relative px-1.5 [text-shadow:0_1px_2px_var(--color-black)] phone:[display:none]', small && '[display:none]')}></span>
     </div>);
 }
 

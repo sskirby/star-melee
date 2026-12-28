@@ -13,6 +13,7 @@ import type { Input } from '../src/types.ts';
 import type { World } from '../src/sim.ts';
 import type { SimEvent } from '../src/entities.ts';
 import type { FakeGame } from './fakes/game.ts';
+import { speedOf } from '../src/motion.ts';
 
 const WAY = 0.075; // seconds one way
 const keys = (held: Partial<Input> = {}): Input => ({ thrust: false, left: false, right: false, primary: false, secondary: false, ...held });
@@ -70,7 +71,7 @@ async function hostStartsThrusting() {
   r.host.held = keys({ thrust: true });
   play(1.5, () => {
     const now = drawn(ahead, 0), s = ahead.world.ships[0];
-    most = Math.max(most, Math.hypot(arena.dx(last, now), arena.dy(last, now)) - Math.hypot(s.vx, s.vy) / 60);
+    most = Math.max(most, Math.hypot(arena.dx(last, now), arena.dy(last, now)) - speedOf(s) / 60);
     off = Math.max(off, Math.hypot(ahead.drift.get(s.id)?.x ?? 0, ahead.drift.get(s.id)?.y ?? 0));
     last = now;
   });
@@ -506,7 +507,7 @@ test('when the lag shoots up the ships glide to where they are by then', async (
     tick = ahead.tick;
     ahead.world.ships.forEach((s, i) => {
       const now = drawn(ahead, i);
-      most = Math.max(most, Math.hypot(arena.dx(last[i], now), arena.dy(last[i], now)) - Math.hypot(s.vx, s.vy) / 30);
+      most = Math.max(most, Math.hypot(arena.dx(last[i], now), arena.dy(last[i], now)) - speedOf(s) / 30);
       last[i] = now;
     });
   });
@@ -555,7 +556,7 @@ test('when the host goes on after a pause, the ships glide to where that takes t
   play(0.1);
   r.host.togglePause();
   let last = drawn(ahead, 0), most = 0;
-  play(1, () => { const now = drawn(ahead, 0), s = ahead.world.ships[0]; most = Math.max(most, Math.hypot(arena.dx(last, now), arena.dy(last, now)) - Math.hypot(s.vx, s.vy) / 30); last = now; });
+  play(1, () => { const now = drawn(ahead, 0), s = ahead.world.ships[0]; most = Math.max(most, Math.hypot(arena.dx(last, now), arena.dy(last, now)) - speedOf(s) / 30); last = now; });
   assert.ok(!ahead.paused);
   assert.ok(most < 25, `it jumped ${most}`);
 });

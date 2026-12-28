@@ -39,6 +39,8 @@
   --color-track: #10182a;        /* HUD bars */
   --color-crew: #5fd68a;         /* bright ends of the HUD bars */
   --color-energy: #5fa8ff;
+  --color-crew-start: #2f9e5a;   /* and their dark ends */
+  --color-energy-start: #2a5fb8;
   --color-field: #0b1120;        /* text inputs */
   --color-anthropic: #ff9a6b;    /* the makers of the pilots in the arena's chart */
   --color-openai: #7ee0b5;
@@ -48,6 +50,11 @@
   --color-ember: #ff9b3d;        /* mines and flares, */
   --color-jet: #8f7bff;          /* and a black hole's jets */
   --color-gold: #ffd27a;         /* notes, online status, headings */
+  --color-logo: #ff7a59;         /* the second word of the game's name, */
+  --color-logo-glow: #ff5533;    /* the light around it, */
+  --color-star-glow: #3d7bff;    /* and around the first */
+  --color-code-glow: #ff9a3a;    /* around a room code */
+  --color-outline: #050812;      /* around small words over the arena */
   --color-error: #ff8a8a;
   --color-muted: #ff6b6b;
   --color-danger: #803030;

@@ -22,7 +22,7 @@
 
 import * as THREE from 'three';
 import { FBM_ROUND, SQ } from './glsl.ts';
-import { makeRng, type Rng } from '../util.ts';
+import { makeRng, type Rng, clamp } from '../util.ts';
 import { boltGeometry, boltMaterial } from './lightning.ts';
 import { freeMaterial, freeTree } from '../dispose.ts';
 import type { PulseLook } from '../types.ts';
@@ -198,7 +198,7 @@ export function stormView(color: THREE.ColorRepresentation, radius: number, seed
   return {
     obj: g,
     update(t, life) {
-      const dt = Math.max(0, Math.min(0.1, t - last));
+      const dt = clamp(t - last, 0, 0.1);
       last = t;
       u.time.value = t;
       const open = rampUp(life, 0.08), close = rampUp(1 - life, 0.12);

@@ -4,13 +4,14 @@
 // on the main thread instead: slower, same pixels.
 
 import { runHere, type JobReply, type JobRequest, type JobResult, type TextureJob } from './texgen.ts';
+import { clamp } from './util.ts';
 
 export type { TextureJob, JobResult };
 
 interface Pending { job: TextureJob; resolve: (r: ReturnType<typeof runHere>) => void; reject: (e: Error) => void }
 
 /** Enough workers to use most cores, leaving one for the page. */
-const POOL_SIZE = Math.max(1, Math.min(8, (globalThis.navigator?.hardwareConcurrency ?? 4) - 1));
+const POOL_SIZE = clamp((globalThis.navigator?.hardwareConcurrency ?? 4) - 1, 1, 8);
 
 let workers: Worker[] | null = null;
 let broken = typeof Worker === 'undefined';

@@ -8,7 +8,7 @@ import { openGame } from './bare-game.ts';
 import { byId, duel, seated } from './arena.ts';
 import { ability, wellEquipped } from './helpers.ts';
 import { spawnPowerUp } from '../src/sim/power-ups.ts';
-import { radians, toRadians, type Degrees, type Radians } from '../src/angles.ts';
+import { fromDegrees, radians, toRadians } from '../src/angles.ts';
 import type { Game } from '../src/main.ts';
 import { withUpgrade } from '../src/upgrades.ts';
 import { withChange } from '../src/improvements.ts';
@@ -227,7 +227,7 @@ async function fire(ship: string, slot: 'primary' | 'secondary', frames: number)
   const w = fight(k, [ship, 'formic_breaker'], 1), [s, foe] = w.ships, input = { ...NO_KEYS, [slot]: true };
   Object.assign(foe, { x: s.x + 250, y: s.y });
   s.vx = s.vy = 0;
-  s.angle = 0 as Radians;
+  s.angle = radians(0);
   s.energy = s.cfg.energy.max;
   k.keys.player = (h: number) => (h === 0 ? input : NO_KEYS);
   k.setRendering(false);
@@ -939,7 +939,7 @@ test('limpets sit on the hull of the ship they hold, apart from each other, with
 
 test('limpets turn with the ship they hold', async () => {
   const { w, r, t, on, at } = await threeLimpets();
-  t.angle = (t.angle + Math.PI / 2) as Radians;
+  t.angle = radians(t.angle + Math.PI / 2);
   r.render(w, 0);
   const now = on[0].getWorldPosition(new Vector3());
   near(now.x - t.x, -(at[0].y - t.y), 3);
@@ -1237,7 +1237,7 @@ test('a player\'s ship stuck in the well gets an arrow, and the computer\'s does
 test('the arrow turns green once the ship points the way it shows, and keeps the colour while it fades', async () => {
   const { k, s, now, later } = await sinking();
   assert.notEqual(later()[0], GREEN_ARROW);
-  s.angle = toRadians(75 as Degrees);
+  s.angle = fromDegrees(75);
   assert.equal(later()[0], GREEN_ARROW);
   // Climbing out fast.
   const { vx } = s;
@@ -2295,7 +2295,7 @@ test('a beam with an absurd reach has an aiming line of no more than 400 dashes'
 
 test('all of a platform turns to where it aims', async () => {
   const { platforms: [p], draw } = await besidePlatforms();
-  p.angle = 1.25 as Radians;
+  p.angle = radians(1.25);
   assert.equal(draw(p).rotation.z, 1.25);
 });
 
@@ -2396,7 +2396,7 @@ test('a platform shows its aiming line only while it aims, as high as the beam w
 
 test('a platform\'s aiming line goes no further than the planet, or the beam\'s reach, and fills as it aims', async () => {
   const { p, spec, fill, long, draw, dash } = await aiming();
-  p.angle = (p.orbit + Math.PI) as Radians;
+  p.angle = radians(p.orbit + Math.PI);
   draw();
   near(long(), spec.height - spec.radius, dash, 'to the planet');
   p.angle = p.orbit;

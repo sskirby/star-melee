@@ -7,7 +7,7 @@ Node is pinned in `mise.toml` and managed with mise. Run Node tools through it
 if Node is missing, `mise install` fetches it. **In the cloud** there is no mise, and its network keeps it out: run
 `npm i --prefix /tmp/node node@<the version in mise.toml>`, put `/tmp/node/node_modules/node/bin` first in `PATH`, run `npm ci`, and then
 what a task runs in `mise.toml` (`node tools/test.ts` for `mise run test`). Tasks: `serve`, `build`,
-`preview`, `test`, `untested`, `explore`, `typecheck`, `simulate`, `pilots`, `arena-fights`, `bench`, `e2e`, `live`, `stamp`, `pr`, `before-after`, `tla`, `record-replays`, `evals`, `docs` (the ones that need packages run `npm ci`
+`preview`, `test`, `untested`, `explore`, `typecheck`, `lint`, `simulate`, `pilots`, `arena-fights`, `bench`, `e2e`, `live`, `stamp`, `pr`, `before-after`, `tla`, `record-replays`, `evals`, `docs` (the ones that need packages run `npm ci`
 first when the lockfile changed).
 
 The game is built with Vite (`vite.config.ts`) into `dist/`, which GitHub
@@ -81,18 +81,17 @@ adding to that file or writing a helper of your own.
 
 ### Use these instead of writing the maths out
 
-- **Angles** (`src/angles.ts`): `Radians` in the simulation, `Degrees` in config.
-  Convert with `toRadians`, and do arithmetic with the helpers (`turned`,
-  `times`, `turnIn`...), never `as Radians`. `FULL_TURN`, not `Math.PI * 2`.
-- **Moving bodies** (`src/motion.ts`): `speedOf`, `courseOf`, `turnToward`,
-  `kick`...
+`mise run lint` finds full turns, degrees, speeds, ramps, clamps and `as Radians` written out by hand, and colours in class names. It says what to write instead, and
+`--fix` does the simple ones. Where the plain sum says it better: `// lint-ok <rule>: <reason>`. What it can't see:
+
+- **Angles** (`src/angles.ts`) are `Radians` in the simulation and `Degrees` in config. Do arithmetic with the helpers (`turned`, `times`, `turnIn`...).
+- **Moving bodies** (`src/motion.ts`): `turnToward`, `kick`...
 - **Distances and positions** (`world.arena`, `src/arena.ts`): the arena wraps
   around, so never subtract coordinates or use its width and height yourself.
 - **`sin`, `cos`, `atan2`, `exp` and `hypot` in the simulation and the computer pilot**
   (`src/trig.ts`): `Math`'s round differently on other processors or browsers, which changes fights.
 - **Beams and other straight paths:** `Ray` (`src/ray.ts`).
-- **Fades, pulses and smooth following** (`src/curves.ts`): `wave`, `rampUp`,
-  `approach`..., not a bare `Math.sin(t * ...)` or `Math.min(1, ...)`.
+- **Pulses and smooth following** (`src/curves.ts`): `wave`, `approach`..., not a bare `Math.sin(t * ...)`.
 
 When you move simulation maths into a helper, keep the order of its
 floating-point operations, or the saved fights change.
@@ -118,6 +117,7 @@ emulator (jsdom, happy-dom): it is several times slower than testing without a p
 CI runs these on every PR, except where noted. In a new checkout, run `mise run install` first.
 
 - `mise run typecheck`
+- `mise run lint`: maths and colours written out by hand (`tools/lint.ts`).
 - `mise run test`: unit tests (`test/*.test.ts`).
 - `mise run untested`: not on CI. Breaks what your branch changed in `src/` in small ways, and lists what the tests about those files don't notice (`tools/untested.ts`). The review runs it too, and
   records on the PR how much it found: `mise exec -- node tools/untested-record.ts sum` adds that up.

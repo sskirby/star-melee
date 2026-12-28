@@ -10,7 +10,7 @@
 
 import { Color } from 'three';
 import { FULL_TURN } from './angles.ts';
-import { clamp01, lerp } from './curves.ts';
+import { clamp01, lerp, rampDown } from './curves.ts';
 import { from, strew, type Mark } from './rockgen.ts';
 import { smooth } from './texgen.ts';
 import type { Theme } from './theme.ts';
@@ -216,7 +216,7 @@ function ice(p: Palette, seed: number): World {
       if (d === Infinity) continue;
       const ragged = d + grain * 0.12;
       if (ragged < 1) { out.height += c.size * (0.05 * smooth(0.7, 1, ragged) - 0.09 * (1 - ragged * ragged)); over(out, blue, smooth(1, 0.5, ragged) * 0.5, 0.75); }
-      else out.height += c.size * 0.05 * Math.max(0, 1 - (ragged - 1) / 0.6) ** 2;
+      else out.height += c.size * 0.05 * rampDown(ragged - 1, 0.6) ** 2;
       // Fresh ice thrown out in rays.
       if (c.size > 0.09) {
         const far = clamp01((ragged - 1) / 4), ray = smooth(0.0, 0.35, n1((x - c.x) * 2.2 / (c.size * d) + c.tone * 50, (y - c.y) * 2.2 / (c.size * d), (z - c.z) * 2.2 / (c.size * d)));
@@ -278,7 +278,7 @@ function magma(p: Palette, seed: number): World {
       if (d === Infinity) continue;
       const rough = d + grain * 0.2;
       if (rough < 0.17) { heat = Math.max(heat, smooth(0.17, 0.1, rough)); out.height += v.size * 0.05; continue; }
-      out.height += v.size * 0.13 * Math.max(0, 1 - rough / 1.7) ** 1.7;
+      out.height += v.size * 0.13 * rampDown(rough, 1.7) ** 1.7;
       // Lava runs down the flanks, always outwards, cooling as it goes.
       const s = 1.3 / (v.size * d), way = d * 0.9, run = Math.abs(fbm(n1, (x - v.x) * s + v.tone * 90 + wx * 2 + way, (y - v.y) * s + wy * 2, (z - v.z) * s + wz * 2, 3));
       heat = Math.max(heat, smooth(0.075 / (0.6 + rough), 0.012, run) * smooth(1.8, 0.3, rough) * 0.9);

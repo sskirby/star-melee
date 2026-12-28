@@ -9,6 +9,7 @@ import type { HullBuilder } from './kit.ts';
 import { canopy, collar, hatch, pipe, plate, row, steel, vent } from './parts.ts';
 import { radiusAt, wrap } from './shapes.ts';
 import { wave } from '../curves.ts';
+import { FULL_TURN } from '../angles.ts';
 
 export const marlin: HullBuilder = (m, k) => {
   const g = new THREE.Group();
@@ -74,7 +75,7 @@ export const marlin: HullBuilder = (m, k) => {
   k.mesh(new THREE.CircleGeometry(0.1, 28).rotateY(-PI / 2), k.glow(m.engine, 1.4), [-0.74, 0, 0], g);
   for (let i = 0; i < 6; i++) {
     const strut = k.mesh(k.rbox(0.07, 0.016, 0.1, 0.005).translate(0, 0, 0.155), pale, [-0.67, 0, 0], g);
-    strut.rotation.x = ((i + 0.5) / 6) * PI * 2;
+    strut.rotation.x = ((i + 0.5) / 6) * FULL_TURN;
   }
   const ring = k.moving(new THREE.Group());
   ring.position.set(-0.7, 0, 0);
@@ -82,7 +83,7 @@ export const marlin: HullBuilder = (m, k) => {
   k.mesh(k.lathe([[-0.05, 0.195], [-0.055, 0.21], [-0.045, 0.235], [0.03, 0.242], [0.05, 0.225], [0.05, 0.2], [0.03, 0.192], [-0.05, 0.195]], 48), black, [0, 0, 0], ring);
   for (let i = 0; i < 12; i++) {
     const lug = new THREE.Group();
-    lug.rotation.x = (i / 12) * PI * 2;
+    lug.rotation.x = (i / 12) * FULL_TURN;
     ring.add(lug);
     k.mesh(k.rbox(0.09, 0.045, 0.024, 0.006), i % 3 ? metal : W, [0, 0, 0.243], lug);
     k.mesh(new THREE.BoxGeometry(0.05, 0.008, 0.035), pale, [-0.01, 0.06, 0.24], lug);

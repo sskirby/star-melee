@@ -12,6 +12,7 @@ import { World } from '../src/sim.ts';
 import { Lockstep, unpackInput } from '../src/net.ts';
 import { hashWorld, loadWorld, saveWorld } from '../src/netstate.ts';
 import { isReceived, type NetMessage } from '../src/protocol.ts';
+import { clamp } from '../src/util.ts';
 
 /** One frame on one side, and what the network does with the keys it sends. */
 interface Frame {
@@ -134,7 +135,7 @@ function play({ players, delay, hashEvery, countdown, frames }: Match): number {
   for (const l of [...down, ...up]) l.held = false;
   const end = host.tick + 2 * hashEvery + 60;
   const good = (who: number, ticks: number) => step({ who, ticks, keys: 0, lose: false, late: 0 });
-  for (let i = 0; i < 400 && sides.some((s) => s.tick < end); i++) for (const who of everyone) good(who, Math.max(0, Math.min(4, end - sides[who].tick)));
+  for (let i = 0; i < 400 && sides.some((s) => s.tick < end); i++) for (const who of everyone) good(who, clamp(end - sides[who].tick, 0, 4));
   for (let i = 0; i < 12; i++) for (const who of everyone) good(who, 0);
 
   assert.deepEqual(sides.map((s) => s.tick), everyone.map(() => end), 'stuck');

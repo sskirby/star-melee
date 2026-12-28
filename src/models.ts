@@ -21,6 +21,7 @@ import { FALLBACK_HULL, isHullType } from './hulls/names.ts';
 import type { Color, ModelConfig, ShipConfig } from './types.ts';
 import type { Ship } from './sim.ts';
 import { lerp } from './curves.ts';
+import { FULL_TURN } from './angles.ts';
 
 /** A point in model space. */
 export type XYZ = [number, number, number];
@@ -334,7 +335,7 @@ export function toolkit(m: ModelConfig, seed: number) {
       for (const t of [0.25, 0.5, 0.75]) mesh(new THREE.TorusGeometry(r * lerp(0.68, 0.98, t), r * 0.045, 5, 28), plain('#555b64', { metalness: 0.8 }), [-len * t, 0, 0], bell).rotation.y = PI / 2;
       for (let i = 0; i < 8; i++) {
         const vane = mesh(new THREE.BoxGeometry(len * 0.4, r * 0.05, r * 0.5), metal, [-len * 0.72, 0, 0], bell);
-        vane.rotation.x = (i / 8) * PI * 2;
+        vane.rotation.x = (i / 8) * FULL_TURN;
         vane.translateZ(r * 0.62);
       }
       const throat = mesh(new THREE.CircleGeometry(r * 0.8, 24), glow(m.engine, 1.8), [-len * 0.5, 0, 0], bell);
@@ -376,7 +377,7 @@ export function toolkit(m: ModelConfig, seed: number) {
             add(new THREE.BoxGeometry(l * 0.18, w * 0.72, w * 0.5), metal, 0, 0, w * 0.2);
           } else {
             add(new THREE.CylinderGeometry(w * 0.3, w * 0.36, h, 10).rotateX(PI / 2), metal, 0, 0, h / 2);
-            add(new THREE.SphereGeometry(w * 0.27, 10, 5, 0, PI * 2, 0, PI / 2).rotateX(PI / 2), mat, 0, 0, h);
+            add(new THREE.SphereGeometry(w * 0.27, 10, 5, 0, FULL_TURN, 0, PI / 2).rotateX(PI / 2), mat, 0, 0, h);
           }
         }
       }

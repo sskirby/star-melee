@@ -27,7 +27,7 @@ its Vite plugin). Shared pieces (`Overlay`, `Title`, `Button`, `Panel`, `Card`,
 `Badge`...) live in `src/ui-kit.tsx` and own their classes: use them, and add
 one there when a look repeats, rather than copying class lists between screens. The colours, font sizes and base element styles are in
 `styles.css` (`@theme`, `@layer base`): use those names (`text-gold`,
-`border-line`, `bg-panel/85`...) rather than new hex values. Plain class names
+`border-line`, `bg-panel/85`...); `mise run lint` finds others. Plain class names
 next to the utilities (`ship-card`, `sel`, `lost`, `p0`...) are hooks for the
 tests and `updateHud`; keep them. The config editor keeps ordinary CSS in
 `styles.css`, since it builds its DOM from HTML strings.

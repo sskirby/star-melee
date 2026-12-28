@@ -11,6 +11,7 @@ import { PlanetLook } from '../fx/planet.ts';
 import { settings } from '../settings.ts';
 import type { Theme } from '../theme.ts';
 import type { GameConfig } from '../types.ts';
+import { clamp } from '../util.ts';
 
 export class CentralBodyView {
   obj = new THREE.Group();
@@ -58,7 +59,7 @@ export class CentralBodyView {
     }
 
     // Ring spacing follows the body's size; brightness hints at its pull.
-    const pull = Math.min(1.6, Math.max(0.6, p.mass / at.mass));
+    const pull = clamp(p.mass / at.mass, 0.6, 1.6);
     for (const k of [2, 3.2, 4.6]) {
       if (sling && Math.abs(k - sling) < 0.5) continue; // the dashed slingshot ring stands in for it (by default the outer one)
       const ring = new THREE.Mesh(

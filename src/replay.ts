@@ -10,6 +10,7 @@ import { World, type WorldOptions } from './sim.ts';
 import { callWayOut } from './sim/way-out.ts';
 import type { Seat } from './seats.ts';
 import type { GameConfig, Input } from './types.ts';
+import { clamp01 } from './curves.ts';
 
 /** What a fight is built from, but for its seed. */
 export interface FightSetup {
@@ -168,7 +169,7 @@ export class Replay {
   /** Go to a position, forwards or back. `catchUp` until it is `ready`, then `land`. */
   seek(position: number): void {
     this.jumped = true;
-    this.target = Math.round(Math.max(0, Math.min(1, position)) * this.recording.steps);
+    this.target = Math.round(clamp01(position) * this.recording.steps);
     const nearest = Math.min(Math.floor(this.runIn / CHECKPOINT_STEPS), this.checkpoints.length - 1);
     if (this.runIn < this.step || nearest * CHECKPOINT_STEPS > this.step) this.restore(nearest);
   }

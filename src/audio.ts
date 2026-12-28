@@ -9,9 +9,10 @@ import type { Hazard, HitBy } from './entities.ts';
 import type { Ability, NonNegative, Slot, WholeNumber, SoundConfig } from './types.ts';
 import type { Arena } from './arena.ts';
 import { FULL_TURN } from './angles.ts';
-import { clamp01 } from './curves.ts';
+import { clamp01, rampUp } from './curves.ts';
 import { keep } from './storage.ts';
 import { ShipWatch, type ResultCue } from './fight-cues.ts';
+import { clamp } from './util.ts';
 
 /**
  * Any number a sound uses: the browser's audio stops the game with an error at far bigger ones.
@@ -269,7 +270,7 @@ export class Synth {
     dur = Math.max(0.02, dur);
     const vol = (v.volume ?? 0.2) * (ev.intensity ?? 1);
     const rep = v.repeat;
-    const count = Math.max(1, Math.min(64, Math.round(rep?.count ?? 1)));
+    const count = clamp(Math.round(rep?.count ?? 1), 1, 64);
     let start = t0 + Math.max(0, v.delay ?? 0);
     let end = start;
     for (let i = 0; i < count; i++) {
@@ -304,7 +305,7 @@ export class Synth {
   place(node: AudioNode, panValue: number | undefined): AudioNode {
     if (!panValue) return node;
     const p = this.ctx.createStereoPanner();
-    p.pan.value = Math.max(-1, Math.min(1, panValue));
+    p.pan.value = clamp(panValue, -1, 1);
     return node.connect(p);
   }
 
@@ -464,7 +465,7 @@ export class Synth {
 
   /** A staircase curve: the wave rounded to `bits` bits. */
   crusher(bits: number): Float32Array<ArrayBuffer> {
-    const b = Math.max(1, Math.min(12, Math.round(bits)));
+    const b = clamp(Math.round(bits), 1, 12);
     const key = -b; // shares the shaper cache with drive curves (keys >= 0)
     let curve = this.shapers.get(key);
     if (!curve) {
@@ -806,7 +807,7 @@ export class Sound {
       }
       case 'bump': {
         // Louder the harder things hit; rock-on-rock clacks are quieter still.
-        const k = Math.min(1, (ev.speed ?? 0) / this.cfg.bumpMaxVolumeSpeed) * (ev.rocks ? 0.4 : 1);
+        const k = rampUp(ev.speed ?? 0, this.cfg.bumpMaxVolumeSpeed) * (ev.rocks ? 0.4 : 1);
         if (k > 0.05) this.play(ev2sound.bump, ev.x, { intensity: k });
         return;
       }
@@ -937,7 +938,7 @@ export class Sound {
     const { x: lx, halfWidth, arena } = this.listener;
     const dx = arena ? arena.shortX(x - lx) : x - lx; // the short way across the wraparound edge
     const p = (dx / halfWidth) * this.cfg.stereoWidth;
-    return Math.max(-1, Math.min(1, p));
+    return clamp(p, -1, 1);
   }
 
   /**

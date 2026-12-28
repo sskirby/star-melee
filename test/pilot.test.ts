@@ -11,7 +11,7 @@ import { incoming, shieldStops } from '../src/ai/threats.ts';
 import { ABILITY_TYPES } from '../src/abilities/index.ts';
 import { ability } from './helpers.ts';
 import { config, still, byId, duel, ships, withAbility, hold, weightless, seated } from './arena.ts';
-import { degrees, fromDegrees, radians, toRadians, turned } from '../src/angles.ts';
+import { angleOf, degrees, fromDegrees, radians, toDegrees, toRadians, turned } from '../src/angles.ts';
 import { makeRng } from '../src/util.ts';
 import { cos, sin } from '../src/trig.ts';
 import { burstFlak, spawnProjectile } from '../src/sim/projectiles.ts';
@@ -647,7 +647,7 @@ test('the computer fires its spiral at whatever is in reach, on any side, and tu
   const { left, right } = at(enemyAt(100, 170));
   assert.deepEqual([left, right], [true, false], 'the nose, not the tail gun');
   // Crossing at 200, the enemy has gone 57 further by the time a slug has flown 250.
-  const { left: turns, right: turnsBack, secondary } = at(both(enemyAt(250), enemyRising(200), facing(Math.atan2(200, 880) * 180 / Math.PI)));
+  const { left: turns, right: turnsBack, secondary } = at(both(enemyAt(250), enemyRising(200), facing(toDegrees(angleOf(880, 200)))));
   assert.deepEqual([turns, turnsBack, secondary], [false, false, true], 'led for the railgun');
 });
 

@@ -9,6 +9,7 @@ import type { HullBuilder } from './kit.ts';
 import { collar } from './parts.ts';
 import { raised, radiusAt, wrap } from './shapes.ts';
 import { lerp, wave } from '../curves.ts';
+import { FULL_TURN } from '../angles.ts';
 
 export const crescent: HullBuilder = (m, k) => {
   const g = new THREE.Group();
@@ -87,7 +88,7 @@ export const crescent: HullBuilder = (m, k) => {
   k.mesh(k.disc([[0.1, 0], [0, 0.002]], 32), H, [cx, 0, cz], g);
   for (let i = 0; i < 6; i++) {
     const claw = k.mesh(k.taperTube([V3(0.13, 0, 0), V3(0.135, 0, 0.05), V3(0.1, 0, 0.09), V3(0.045, 0, 0.1)], 0.015, 0.003, 16, 8), silver, [cx, 0, cz], g);
-    claw.rotation.z = ((i + 0.5) / 6) * PI * 2;
+    claw.rotation.z = ((i + 0.5) / 6) * FULL_TURN;
   }
   const core = k.moving(k.mesh(new THREE.SphereGeometry(0.066, 24, 16), k.glow(m.accent, 1.3), [cx, 0, cz + 0.03], g));
   k.navLight(g, [0.95, 0.785, 0.02], m.accent, 0);

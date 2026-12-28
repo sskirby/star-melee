@@ -7,7 +7,7 @@ import { World } from '../src/sim.ts';
 import { ability } from './helpers.ts';
 import { still, weightless, byId, duel, run, hold, withAbility } from './arena.ts';
 import type { SimEvent } from '../src/sim.ts';
-import { degrees, normAngle, radians, toRadians } from '../src/angles.ts';
+import { degrees, normAngle, radians, toRadians, fromDegrees } from '../src/angles.ts';
 import { speedOf } from '../src/motion.ts';
 import { jump } from '../src/sim/abilities.ts';
 import { makeRng } from '../src/util.ts';
@@ -157,7 +157,7 @@ test('a second press transforms a ship back', () => {
 test('a transformed ship turns faster', () => {
   const { w, s, ab } = transformed(), a0 = s.angle;
   w.step([{ left: true }]);
-  assert.ok(Math.abs(s.angle - a0 - s.cfg.turnRate * ab.turnMultiplier * Math.PI / 180 * w.dt) < 1e-9);
+  assert.ok(Math.abs(s.angle - a0 - fromDegrees(s.cfg.turnRate * ab.turnMultiplier) * w.dt) < 1e-9);
 });
 
 test('a transformed ship\'s gunpod hits harder', () => {

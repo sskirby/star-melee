@@ -9,6 +9,7 @@
     "preview": "node tools/serve.ts --built",
     "test": "node tools/test.ts",
     "typecheck": "tsc -p .",
+    "lint": "node tools/lint.ts",
     "simulate": "node tools/simulate.ts",
     "test:e2e": "playwright test"
   },
