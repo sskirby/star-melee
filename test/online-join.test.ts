@@ -1,5 +1,6 @@
 // Hosting and joining (NetLink): each way it can fail says which step failed and why,
 // in words a player can act on. PeerJS is replaced by a stand-in the tests drive.
+import './chance.ts';
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
@@ -34,7 +35,7 @@ class TestLink extends NetLink {
 }
 
 const tick = () => new Promise((r) => setTimeout(r, 0));
-const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms));
+const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms)); // lint-ok sleep: for timers of this same process, which fire in order however slow the machine is
 
 /** Join, and give the test the guest's peer and connection once they exist. */
 async function joining(link: TestLink, code = 'ABCDE') {

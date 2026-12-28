@@ -154,9 +154,9 @@ export class Miniature extends Renderer {
     const { gl, picture } = this;
     if (this.scenario.play(passed)) this.cut(this.scenario.world, new Map());
     gl.getViewport(this.viewport);
-    gl.setViewport(0, 0, MINIATURE.width, MINIATURE.height);
-    try { this.render(this.scenario.world, passed); } finally { gl.setViewport(this.viewport); }
     const ratio = gl.getPixelRatio(), w = Math.floor(MINIATURE.width * ratio), h = Math.floor(MINIATURE.height * ratio);
+    gl.setViewport(0, 0, w / ratio, h / ratio); // (whole pixels, as three.js may round a part of one up)
+    try { this.render(this.scenario.world, passed); } finally { gl.setViewport(this.viewport); }
     if (picture.width !== w || picture.height !== h) Object.assign(picture, { width: w, height: h });
     picture.getContext('2d')?.drawImage(gl.domElement, 0, gl.domElement.height - h, w, h, 0, 0, w, h);
   }

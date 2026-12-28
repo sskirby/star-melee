@@ -1,4 +1,5 @@
 // The remembered menu choices (src/choices.ts): whatever a browser hands back, only what makes sense is used.
+import './chance.ts';
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { loadBestRuns, parseLocalChoices, rememberSeat, saveBestRun, saveRoomToReopen, seatToken, takeRoomToReopen } from '../src/choices.ts';

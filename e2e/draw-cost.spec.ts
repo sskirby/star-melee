@@ -342,7 +342,7 @@ test('after a real reset of the GPU the sky and the ships are as bright as befor
     const counts: number[] = [];
     for (let match = 0; match < matches; match++) {
       k.startMatch({ ships: ['red_marlin', 'bastion_carrier'], humans: [false, false], seed: 5 });
-      for (let i = 0; i < 3; i++) { k.tick(1 / 60); await new Promise((done) => setTimeout(done, 50)); }
+      for (let i = 0; i < 3; i++) { k.tick(1 / 60); await new Promise((done) => setTimeout(done, 50)); } // lint-ok sleep: time for a shader that is asked for later, which should not be
       counts.push(n);
       n = 0;
     }
@@ -411,6 +411,21 @@ test('the arena is drawn at the screen\'s own sharpness when that changes, with 
     return k.renderer.sky !== last;
   }), 'a new sky').toBe(true);
   expect(await size()).toEqual({ canvas: 2, composer: 2, stars: 2, cluster: 2 });
+});
+
+test.describe('at 1.25 pixels a CSS pixel', () => {
+  test.use({ viewport: { width: 318, height: 203 }, deviceScaleFactor: 1.25 }); // (which leaves half a pixel or more over, both ways)
+
+  test('the picture fills the canvas pixel for pixel, not stretched', async ({ page }) => {
+    await noPixels(page);
+    await startFight(page);
+    const { canvas, drawnOn } = await page.evaluate(() => {
+      const { gl, canvas } = window.kirbyMelee.renderer, context = gl.getContext();
+      return { canvas: [0, 0, canvas.width, canvas.height], drawnOn: [...context.getParameter(context.VIEWPORT) as Int32Array] };
+    });
+    expect(canvas).toEqual([0, 0, 397, 253]);
+    expect(drawnOn).toEqual(canvas);
+  });
 });
 
 test('the stars are smaller in a low window, such as a phone\'s, so they don\'t crowd it', async ({ page }) => {

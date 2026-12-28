@@ -1,6 +1,6 @@
 // The campaign's screens in a browser: the map that is drawn, its buttons, clicks and layout. (The flow and the words:
 // test/campaign-screens.test.ts; its rules: test/campaign.test.ts.)
-import { test, expect, hold, noPixels, openGame, waitForGame } from './fixtures.ts';
+import { test, expect, hold, noPixels, openGame, tickUntil, waitForGame } from './fixtures.ts';
 import { plainPictures } from './fakes/painter.ts';
 import { mapSize, placeOf } from '../src/campaign-map.ts';
 import type { Page } from '@playwright/test';
@@ -57,7 +57,7 @@ test('a campaign by mouse: set off, move over the map, build a ship, fly a battl
     ship.dataset.tipShip = 'iron_swarm';
     ship.id = 'turned-up';
     ship.style.cssText = `position:fixed;z-index:99;left:${x}px;top:${y}px;width:${width}px;height:${height}px`;
-    return new Promise((done) => setTimeout(done, 200)); // (time for the browser to say what the mouse is on now)
+    return new Promise((done) => setTimeout(done, 200)); // lint-ok sleep: time for the browser to say what the mouse is on now, which should change nothing
   }, end);
   await expect(tip).toHaveCount(0);
   await page.mouse.move(end.x + end.width / 2 + 3, end.y + end.height / 2);
@@ -540,7 +540,7 @@ test('the map shows its ships and places, and fits beside its panel on a compute
   await plainPictures(page);
   await openGame(page, { query: '?quality=low' });
   await page.evaluate(() => { window.kirbyMelee.setMode('campaign'); window.kirbyMelee.campaign.startNew(7); });
-  await expect.poll(async () => { await tick(page, 8); return page.locator('#fleet img').count(); }, { timeout: 60_000 }).toBe(3);
+  await tickUntil(page, async () => await page.locator('#fleet img').count() === 3, { timeout: 60_000 });
   /** How bright the brightest spot is near the middle of a hex. */
   const light = (h: { row: number; col: number }, right = 0, up = 0) => spot(page, h).then(({ x, y }) => page.evaluate(([x, y]) => {
     const canvas = document.querySelector<HTMLCanvasElement>('#map')!, box = canvas.getBoundingClientRect(), k = canvas.width / box.width;
@@ -548,7 +548,7 @@ test('the map shows its ships and places, and fits beside its panel on a compute
     return data.reduce((most, v, i) => (i % 4 === 3 ? most : Math.max(most, v)), 0);
   }, [x + right, y - up] as const));
   const { ark, flagship } = await page.evaluate(() => window.kirbyMelee.campaign.run!.state);
-  for (const h of [ark, flagship]) await expect.poll(async () => { await tick(page, 8); return light(h); }, { timeout: 30_000 }).toBeGreaterThan(90);
+  for (const h of [ark, flagship]) await tickUntil(page, async () => await light(h) > 90);
   expect(await light({ row: 8, col: 7 })).toBeLessThan(60); // unexplored
 
   // Dots lead from ships of the Dominion that are in sight to where they are headed, and give nobody away who isn't.
@@ -560,7 +560,7 @@ test('the map shows its ships and places, and fits beside its panel on a compute
       state.seen = state.seen.filter((i) => i < 8 * width).concat(inSight ? [8 * width + 8] : []);
       g.render();
     }, inSight);
-    await page.waitForTimeout(100);
+    await page.waitForTimeout(100); // lint-ok sleep: the map draws itself when the browser next can, with nothing to show that it has
     return light({ row: 8, col: 6 });
   };
   await expect.poll(() => dots(true), { timeout: 30_000 }).toBeGreaterThan(90);
@@ -579,12 +579,12 @@ test('the map shows its ships and places, and fits beside its panel on a compute
     const [r, g] = canvas.getContext('2d')!.getImageData((x - box.left) * k, (y - box.top) * k, 1, 1).data;
     return g - r;
   }, [at.x, at.y] as const));
-  await expect.poll(async () => { await tick(page, 8); return green({ row: 8, col: 7 }); }, { timeout: 30_000 }).toBeGreaterThan(20);
+  await tickUntil(page, async () => await green({ row: 8, col: 7 }) > 20);
   expect(await green({ row: 8, col: 5 })).toBeLessThan(10);
 
   // A research station has a picture.
   await page.evaluate(() => { const g = window.kirbyMelee, { state, rules: { map: { width } } } = g.campaign.run!; state.places = [{ ...state.places[0], kind: 'station', name: '', row: 8, col: 4, goal: undefined, guards: [[]] }]; state.seen.push(8 * width + 4); g.render(); });
-  await expect.poll(async () => { await tick(page, 8); return light({ row: 8, col: 4 }); }, { timeout: 30_000 }).toBeGreaterThan(120);
+  await tickUntil(page, async () => await light({ row: 8, col: 4 }) > 120);
 
   // So have a call for help, and the hex that a quest is to be done at, whoever is there out of sight.
   await page.evaluate(() => {
@@ -593,7 +593,7 @@ test('the map shows its ships and places, and fits beside its panel on a compute
     state.quests = [{ id: 'lifeboat', step: 0, at: { row: 2, col: 9 }, until: 9 }];
     g.render();
   });
-  for (const h of [{ row: 8, col: 4 }, { row: 2, col: 9 }]) await expect.poll(async () => { await tick(page, 8); return light(h); }, { timeout: 30_000 }).toBeGreaterThan(120);
+  for (const h of [{ row: 8, col: 4 }, { row: 2, col: 9 }]) await tickUntil(page, async () => await light(h) > 120);
   // (A tap on it while another finger rests on the screen, which browsers send no click for.)
   await page.locator('#quests button').evaluate((b) => {
     const { x, y } = b.getBoundingClientRect(), touch = (identifier: number, target: Element) => new Touch({ identifier, target, clientX: x + 9, clientY: y + 9 });
@@ -604,13 +604,13 @@ test('the map shows its ships and places, and fits beside its panel on a compute
   await expect(page.locator('#hex-info')).toContainText('Reach the liner');
   // One that is only a matter of time has no mark, and pressing it shows the ark.
   await page.evaluate(() => { const g = window.kirbyMelee; g.campaign.run!.state.quests = [{ id: 'improbable-cargo', ship: 'golden_improbability', step: 0, at: { row: 2, col: 9 }, until: 9, held: 9 }]; g.render(); });
-  await expect.poll(async () => { await tick(page, 8); return light({ row: 2, col: 9 }); }, { timeout: 30_000 }).toBeLessThan(90);
+  await tickUntil(page, async () => await light({ row: 2, col: 9 }) < 90);
   await page.locator('#quests button').click();
   expect(await page.evaluate(() => { const g = window.kirbyMelee; return [g.campaign.mapCursor, g.campaign.run!.state.ark].map((h) => `${h!.row},${h!.col}`); })).toEqual(Array(2).fill(`${ark.row},${ark.col}`));
   // The hexes that a signal could come from are lit, and a reading has its number beside it.
   const dark = [await light({ row: 2, col: 9 }), await light({ row: 2, col: 5 }, 22, 18)];
   await page.evaluate(() => { const g = window.kirbyMelee; g.campaign.run!.state.quests = [{ id: 'ghost-signal', step: 0, at: { row: 2, col: 5 }, until: 9, signal: { row: 2, col: 9 }, readings: [{ row: 2, col: 5, away: 4 }], tried: [] }]; g.render(); });
-  await expect.poll(async () => { await tick(page, 8); return light({ row: 2, col: 9 }); }, { timeout: 30_000 }).toBeGreaterThan(dark[0] + 25);
+  await tickUntil(page, async () => await light({ row: 2, col: 9 }) > dark[0] + 25);
   expect(await light({ row: 2, col: 5 }, 22, 18)).toBeGreaterThan(Math.max(180, dark[1] + 25));
   await page.evaluate(() => { const g = window.kirbyMelee; g.campaign.run!.state.quests = []; g.render(); });
 

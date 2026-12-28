@@ -1,4 +1,5 @@
 // Drawing a team (src/teams.ts): online, the other player's game must accept whatever this one draws.
+import './chance.ts';
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import * as fc from 'fast-check';

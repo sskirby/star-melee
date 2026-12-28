@@ -46,6 +46,7 @@ import type { BrokerState, Channel, NetLink } from './net.ts';
 import { cleanName, NO_NAMES } from './player-name.ts';
 import type { ArkHelp } from './ark-help.ts';
 import type { ArenaRule, Config, Input, PlayerKeys, ShipConfig, TweakFiles } from './types.ts';
+import { chance, newSeed } from './chance.ts';
 
 /**
  * What takes holding a button (HoldButton) or its key, as it can't be undone: build a ship (its id) in a campaign, leave a team battle or a gauntlet run, between its
@@ -400,7 +401,7 @@ export abstract class MatchFlow {
 
   randomShip(): string {
     const ships = this.config.ships;
-    return ships[Math.floor(Math.random() * ships.length)].id;
+    return ships[Math.floor(chance() * ships.length)].id;
   }
 
   /** The ship player `i` will fly in the next duel. */
@@ -1010,7 +1011,7 @@ export abstract class MatchFlow {
 
   // ---------------------------------------------------------------- matches
 
-  newWorld(seats: Seat[], seed = Math.floor(Math.random() * 2 ** 32), { hazards, setting, practice = false, help, ...rules }: FightStart = {}): void {
+  newWorld(seats: Seat[], seed = newSeed(), { hazards, setting, practice = false, help, ...rules }: FightStart = {}): void {
     this.fightNames = seats.map((s) => s.name ?? '');
     this.fightCrowd = null; // (a mode with more than two in it sets it)
     const hazardLevel = hazardsWith(hazards ?? this.arena.hazards, setting);
