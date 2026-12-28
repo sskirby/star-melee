@@ -284,16 +284,33 @@ test('online a player who is lost in a melee and comes back has its score, which
   assert.deepEqual(scores(r), everyone(r, 1, 0, 2, 0));
 });
 
+/** The third player reloads the page, and is back in the last seat. */
+async function reload(r: Room): Promise<void> {
+  r.watchers.shift()!.leaveOnline();
+  r.settle();
+  r.watch(await browser(), { token: 'token-2' });
+  r.settle();
+}
+
 test('online players who sit in another order take their wins along', async () => {
   const r = await online(4);
   match(r, 0, 1, 3);
-  r.watchers[0].leaveOnline();
-  r.settle();
-  r.watchers.shift();
-  r.watch(await browser(), { token: 'token-2' });
-  r.settle();
+  await reload(r);
   match(r, 1, 2, 3);
   assert.deepEqual(scores(r), everyone(r, 1, 0, 0, 1, 0));
+});
+
+test('online the score of two teams goes on when the players of one sit in another order', async () => {
+  const r = await online(4, { teams: true });
+  r.watchers[0].switchSide(2);
+  r.settle();
+  match(r, 0);
+  await reload(r);
+  if (r.host.crowd[3].side === 0) r.watchers[1].switchSide(3);
+  r.settle();
+  assert.deepEqual(r.host.crowd.map((s) => s.side), [0, 1, 1, 1]);
+  match(r, 0);
+  assert.deepEqual(scores(r), everyone(r, 0, 2, 0));
 });
 
 test('online the score starts again for everyone once somebody new has a seat', async () => {
