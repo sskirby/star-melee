@@ -244,7 +244,7 @@ a silent mod, set `enabled` to `false` in `sound.json`). In a checkout, the file
 are themselves the defaults, so keep every file and setting there.
 
 `schemas/` has a [JSON Schema](https://json-schema.org/) for each kind of file, made from the
-types in `src/types.ts`, `src/abilities/` and `src/audio.ts` (`mise run docs`). The game checks
+types in `src/types.ts`, `src/abilities/`, `src/audio.ts` and `src/synth.ts` (`mise run docs`). The game checks
 every file it loads against them (`src/schema.ts`), and VS Code uses them to complete and check
 the files as you type (`.vscode/settings.json`).
 
@@ -585,7 +585,7 @@ The comment at the top of each file in `src/` says what it is for.
 
 | Folder | Holds |
 |---|---|
-| `src/` | The game. The files at the top level are the World (`sim.ts`), the computer pilot (`ai.ts`), the page's start (`boot.ts`), the rules of the menu and of matches (`match-flow.ts`), the game and its loop (`main.ts`), menus and HUD (`ui.tsx`, with each mode's own screens in the other `*-ui.tsx`), drawing (`render.ts`), sound (`audio.ts`) and online play (`online.ts`, `net.ts`), with what they build on |
+| `src/` | The game. The files at the top level are the World (`sim.ts`), the computer pilot (`ai.ts`), the page's start (`boot.ts`), the rules of the menu and of matches (`match-flow.ts`), the game and its loop (`main.ts`), menus and HUD (`ui.tsx`, with each mode's own screens in the other `*-ui.tsx`), drawing (`render.ts`), sound (`audio.ts`, `synth.ts`) and online play (`online.ts`, `net.ts`), with what they build on |
 | `src/ai/` | When the computer pilot uses each ability, one file per type, and what it sees coming |
 | `src/sim/` | What happens in a step of the simulation, one file per topic. No DOM: the simulation runs in Node too |
 | `src/modes/` | One file per way to play: how it starts, what comes after a fight, who won, and its own keys. |
