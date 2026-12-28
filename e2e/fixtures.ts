@@ -44,7 +44,7 @@ const sameChance = (page: Page | BrowserContext): Promise<unknown> => page.addIn
 
 /**
  * Open the game with these saved tweaks (path -> merge patch) and wait until it's running.
- * (at another address than the tests' own server, if `site` says so, or as if followed from a link on the page `referer`. With `until: 'commit'` it goes on as soon as the page begins to load).
+ * (at another address than the tests' own server, if `site` says so, or as if followed from a link on the page `referer`). With `until: 'commit'` it goes on as soon as the page begins to load.
  * The real-time loop is stopped so tests aren't slowed by rendering; call game.tick() to advance.
  */
 export async function openGame(page: Page, { tweaks, site = '/', query = '', referer, wait = true, until, countdown = false, highlights = false }: { tweaks?: TweakFiles; site?: string; query?: string; referer?: string; wait?: boolean; until?: 'commit'; countdown?: boolean; highlights?: boolean } = {}): Promise<void> {
