@@ -39,8 +39,15 @@ async function player(browser: Browser, tweaks?: TweakFiles, { phone = false } =
 /** Pages that already have window.__relay (it can only be exposed once). */
 const relayed = new WeakSet<Page>();
 
-/** What the two players' pages have sent that has yet to arrive. */
+/** The messages between the pages that have yet to arrive. */
 const onTheWay = new Set<Promise<void>>();
+const arrived = () => Promise.allSettled(onTheWay);
+/** Let `page` send messages through window[name], which `deliver` takes to another page. */
+const relay = (page: Page, name: string, deliver: (msg: string) => Promise<void>) => page.exposeFunction(name, (msg: string) => {
+  const arrives = deliver(msg).finally(() => onTheWay.delete(arrives));
+  onTheWay.add(arrives);
+  return arrives;
+});
 
 /** Join two pages as host (0) and guest (1). They can be joined again after leaving. */
 async function connect(host: Player, guest: Player) {
@@ -48,11 +55,7 @@ async function connect(host: Player, guest: Player) {
   for (const [i, page] of pages.entries()) {
     if (!relayed.has(page)) {
       relayed.add(page);
-      await page.exposeFunction('__relay', (msg: string) => {
-        const arrives = pages[1 - i].evaluate((m) => window.__link.deliver(JSON.parse(m)), msg).finally(() => onTheWay.delete(arrives));
-        onTheWay.add(arrives);
-        return arrives;
-      });
+      await relay(page, '__relay', (msg) => pages[1 - i].evaluate((m) => window.__link.deliver(JSON.parse(m)), msg));
     }
     await fakeLink(page, '__link', '__relay');
   }
@@ -61,19 +64,25 @@ async function connect(host: Player, guest: Player) {
 
 /** Another page joins the host's game: it is turned into a spectator, as the host's NetLink does for late callers. */
 async function spectate(host: Player, spectator: Player) {
-  const spec = '__spec', relay = '__relaySpec';
-  await host.page.exposeFunction(relay, (msg: string) => spectator.page.evaluate((m) => window.__link.deliver(JSON.parse(m)), msg));
-  await spectator.page.exposeFunction('__relay', (msg: string) => host.page.evaluate(([m, spec]) => (window as unknown as Record<string, FakeLink>)[spec].deliver(JSON.parse(m)), [msg, spec] as const));
-  await fakeLink(host.page, spec, relay);
+  const spec = '__spec', sendsBy = '__relaySpec';
+  await relay(host.page, sendsBy, (msg) => spectator.page.evaluate((m) => window.__link.deliver(JSON.parse(m)), msg));
+  await relay(spectator.page, '__relay', (msg) => host.page.evaluate(([m, spec]) => (window as unknown as Record<string, FakeLink>)[spec].deliver(JSON.parse(m)), [msg, spec] as const));
+  await fakeLink(host.page, spec, sendsBy);
   await fakeLink(spectator.page, '__link', '__relay');
   expect(await host.page.evaluate((spec) => window.__link.onSpectator!((window as unknown as Record<string, FakeLink>)[spec]), spec)).toBe(true);
   await spectator.page.evaluate(() => window.kirbyMelee.connectOnline(window.__link as unknown as NetLink, -1, 'TEST')); // (SPECTATOR in src/net.ts)
 }
 
-/** Step the games in turn, as the real-time loop would. Messages take real time to cross, so this many steps may not see one arrive: wait for that with `runUntil`. */
+/**
+ * Step the games in turn, as the real-time loop would. What each sends arrives before the next goes on, so that no match stalls because the machine is slow.
+ * (How many ticks ahead keys are sent still hangs on the ping, so wait for what they do with `runUntil`.)
+ */
 async function run(a: Player, b: Player, ticks: number, ...more: Player[]) {
   for (let i = 0; i < ticks; i++) {
-    for (const p of [a, b, ...more]) await p.page.evaluate(() => window.kirbyMelee.tick(1 / 60));
+    for (const p of [a, b, ...more]) {
+      await p.page.evaluate(() => window.kirbyMelee.tick(1 / 60));
+      await arrived();
+    }
   }
 }
 
@@ -87,8 +96,8 @@ async function runUntil(done: () => Promise<boolean>, a: Player, b: Player, ...m
 /** Step them until every one is in this state. */
 const reach = (then: string, ...players: [Player, Player, ...Player[]]) => runUntil(async () => (await Promise.all(players.map(state))).every((s) => s.state === then), ...players);
 
-/** Step both until a pause that either asked for holds on both screens, or is over on both. */
-const reachPause = (paused: boolean, a: Player, b: Player) => runUntil(async () => (await Promise.all([a, b].map((p) => p.page.evaluate(() => window.kirbyMelee.onlinePaused)))).every((now) => now === paused), a, b);
+/** Step them until the fight is paused on both screens, or goes on: which tick that is hangs on how long the messages take. */
+const bothPaused = (paused: boolean, a: Player, b: Player) => runUntil(async () => (await Promise.all([a, b].map((p) => p.page.evaluate(() => window.kirbyMelee.onlinePaused)))).every((now) => now === paused), a, b);
 /** Esc in a fight that isn't waiting for the other's keys: while it is, that opens the box to leave from instead. (Only a step changes that, so it still holds as the key goes down.) */
 async function pressPause(p: Player, a: Player, b: Player, ...more: Player[]) {
   await runUntil(() => p.page.evaluate(() => !window.kirbyMelee.netWaiting()), a, b, ...more);
@@ -332,7 +341,7 @@ test('an online pause holds the sound and the picture on both screens; each has 
 
   // The guest pauses: both games stop and say who paused.
   await pressPause(guest, host, guest);
-  await reachPause(true, host, guest);
+  await bothPaused(true, host, guest);
   // The ships stand still, so nothing drones on, though the key is still down.
   for (const p of [host, guest]) {
     await p.page.waitForFunction(() => window.kirbyMelee.sound.ctx!.state === 'suspended');
@@ -360,7 +369,7 @@ test('an online pause holds the sound and the picture on both screens; each has 
   expect(still).toEqual({ moved: 0, shake: 0, holes: 0 });
 
   await host.page.keyboard.press('Enter');
-  await reachPause(false, host, guest);
+  await bothPaused(false, host, guest);
   for (const p of [host, guest]) await p.page.waitForFunction(() => window.kirbyMelee.sound.ctx!.state === 'running');
   // (Pages that a busy machine holds up for long don't hang up on each other: see player().)
   expect(await guest.page.evaluate(() => window.kirbyMelee.config.net.connectTimeoutSeconds)).toBeGreaterThan(1e5);
@@ -385,7 +394,7 @@ test('the online status bar covers nothing on the match\'s screens', async ({ br
   await reach('playing', host, guest);
   await run(host, guest, 60);
   await pressPause(guest, host, guest);
-  await reachPause(true, host, guest);
+  await bothPaused(true, host, guest);
   const covered = (id: string) => guest.page.locator(id).evaluate((el) => {
     el.scrollTop = el.scrollHeight;
     const bottom = Math.max(...[...el.children].filter((c) => !c.classList.contains('veil')).map((c) => c.getBoundingClientRect().bottom));
@@ -486,7 +495,7 @@ test('while the other player\'s game has gone quiet, the ships standing still ma
     const before = await at();
     expect(before.waiting).toBe(true);
     await guest.page.evaluate(() => { for (let i = 0; i < 15; i++) window.kirbyMelee.tick(1 / 60); });
-    await Promise.all(onTheWay); // (the host plays only as far as it has heard from the guest)
+    await arrived(); // (the host plays only as far as it has heard from the guest)
     await host.page.evaluate(() => { for (let i = 0; i < 15; i++) window.kirbyMelee.tick(1 / 60); });
     const after = await at();
     expect(after.waiting).toBe(true);
@@ -497,7 +506,9 @@ test('while the other player\'s game has gone quiet, the ships standing still ma
   await host.page.evaluate(() => window.kirbyMelee.setRendering(false));
 
   // It comes back, and so does the engine, once play has run on for half a second.
+  const back = (await at()).played;
   await runUntil(engineOn, host, guest);
+  expect((await at()).played - back, 'seconds of play').toBeLessThan(1);
   expect(host.errors).toEqual([]);
   expect(guest.errors).toEqual([]);
   await host.context.close();
@@ -705,7 +716,7 @@ test('flying by touch online: no Leave button among the controls, and the button
 
   // Paused, the bar is whole again.
   await g.evaluate(() => window.kirbyMelee.togglePause());
-  await reachPause(true, host, guest);
+  await bothPaused(true, host, guest);
   await expect(g.locator('#btn-quit')).toBeVisible();
   await expect(g.locator('#btn-leave')).toBeVisible();
 
