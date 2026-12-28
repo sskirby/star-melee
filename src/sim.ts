@@ -25,6 +25,7 @@ import { placeDefenses, placePlatforms, structures, updatePlatforms, type Platfo
 import { paceOf, updateZones } from './sim/fields.ts';
 import { addJetPush, makeHazard, updateHazards } from './sim/hazards.ts';
 import { shipsToCome, updateGates } from './sim/gates.ts';
+import { updateBend } from './sim/bend.ts';
 import { updateBodyChange, type BodyChange } from './sim/new-body.ts';
 import type { AmbushPlan } from './sim/ambush.ts';
 import { placeTug, updateTug, type TugPlan } from './sim/tug.ts';
@@ -190,6 +191,8 @@ export class World {
   readonly bodyChanges: boolean;
   bodyChange: BodyChange | null = null;
   bodiesSoFar = 1;
+  /** When the asteroids began to go over to a new field (src/sim/bend.ts), as `time` has it, or null if none do. */
+  bendingSince: number | null = null;
   /** Gravitational constant times the central body's mass. */
   GM: number;
   /** The energy each player's ship has used on its own abilities so far, for the computer pilot (what an enemy drained isn't in it). Not saved: online only the host flies computers, and its world is never replaced. */
@@ -520,6 +523,7 @@ export class World {
     this.walls = this.walls.filter((w) => w.alive);
     updateAsteroidSupply(this);
     updateBodyChange(this);
+    updateBend(this);
     updateGates(this);
     this.checkEnd();
   }

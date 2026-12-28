@@ -161,6 +161,7 @@ export function destroyAsteroid(world: World, a: Asteroid, canSplit: boolean): v
         vy: a.vy + sin(th) * kick,
       });
       if (a.sent) piece.sent = true;
+      if (a.bending) piece.bending = true;
       pieces.push(piece.id);
     }
   }

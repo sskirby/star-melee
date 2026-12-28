@@ -200,6 +200,26 @@
     "respawn": {
      "type": "boolean"
     },
+    "bend": {
+     "type": "object",
+     "properties": {
+      "acceleration": {
+       "$ref": "#/definitions/Positive"
+      },
+      "waveSpeed": {
+       "$ref": "#/definitions/Positive"
+      }
+     },
+     "required": [
+      "acceleration",
+      "waveSpeed"
+     ],
+     "additionalProperties": false,
+     "description": "How they go over from one layout to another when the central body changes (src/sim/bend.ts).",
+     "patternProperties": {
+      "^_": {}
+     }
+    },
     "layout": {
      "anyOf": [
       {
@@ -228,6 +248,7 @@
     "respawnDelay",
     "spawnMinDistanceFromCentralBody",
     "respawn",
+    "bend",
     "layout",
     "layouts"
    ],
