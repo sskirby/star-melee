@@ -155,7 +155,7 @@
        "const": "time"
       }
      ],
-     "description": "Seconds, or \"time\" to last as long as the event's `time` (charge-ups)."
+     "description": "Seconds, or \"time\" to last as long as the event's `time` (charge-ups, jets that fire)."
     },
     "delay": {
      "$ref": "#/definitions/Amount",
@@ -167,6 +167,10 @@
     "hold": {
      "$ref": "#/definitions/Amount",
      "description": "Seconds held at full volume before the fade-out."
+    },
+    "fadeOut": {
+     "$ref": "#/definitions/Duration",
+     "description": "Seconds the fade-out takes, at full volume until then, however long the layer lasts (in place of `hold`)."
     },
     "volume": {
      "$ref": "#/definitions/Amount"
@@ -612,7 +616,7 @@
        "const": "time"
       }
      ],
-     "description": "Seconds, or \"time\" to last as long as the event's `time` (charge-ups)."
+     "description": "Seconds, or \"time\" to last as long as the event's `time` (charge-ups, jets that fire)."
     },
     "delay": {
      "$ref": "#/definitions/Amount",
@@ -624,6 +628,10 @@
     "hold": {
      "$ref": "#/definitions/Amount",
      "description": "Seconds held at full volume before the fade-out."
+    },
+    "fadeOut": {
+     "$ref": "#/definitions/Duration",
+     "description": "Seconds the fade-out takes, at full volume until then, however long the layer lasts (in place of `hold`)."
     },
     "volume": {
      "$ref": "#/definitions/Amount"
