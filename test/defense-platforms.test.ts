@@ -8,6 +8,7 @@ import { hashWorld, loadWorld, saveWorld } from '../src/netstate.ts';
 import { damage } from '../src/sim/damage.ts';
 import { World } from '../src/sim.ts';
 import { byId, config, hold, oneBody, run, weightless } from './arena.ts';
+import { ability } from './helpers.ts';
 import type { DefensePlatformConfig, GameConfig } from '../src/types.ts';
 
 const shipped = config.centralBody.defensePlatforms!;
@@ -18,8 +19,8 @@ const withPlatforms = (game: GameConfig, more: Partial<DefensePlatformConfig>): 
 const counts = (game: GameConfig, matches: number, opts = {}) => Array.from({ length: matches }, (_, seed) => new World(game, pair, { seed, ...opts }).platforms.length);
 
 /** One platform that is ready to aim, at the right of the planet, with the first ship far away behind the planet and the second at `away` from the platform. */
-function guarded(away: number) {
-  const w = new World(withPlatforms(weightless, { perPlanet: 1, orbitSpeed: 0 as DefensePlatformConfig['orbitSpeed'] }), pair, { seed: 2 }), [s, t] = w.ships, [p] = w.platforms;
+function guarded(away: number, ships = pair) {
+  const w = new World(withPlatforms(weightless, { perPlanet: 1, orbitSpeed: 0 as DefensePlatformConfig['orbitSpeed'] }), ships, { seed: 2 }), [s, t] = w.ships, [p] = w.platforms;
   p.orbit = p.angle = radians(0);
   p.rest = 0;
   w.step([{}]);
@@ -109,6 +110,14 @@ test('it goes along in a snapshot', () => {
   loadWorld(copy, JSON.parse(JSON.stringify(saveWorld(w))));
   for (const world of [w, copy]) run(world, 3);
   assert.equal(hashWorld(copy), hashWorld(w));
+});
+
+test('a computer pilot spares it the lasers that aim themselves', () => {
+  const { w, s, t, p } = guarded(1500, [byId('nova_ascendant'), byId('chrome_raider')]), pilot = new AIPilot(w, s, 'hard'), ab = ability(s.cfg, 'primary', 'beam');
+  Object.assign(t, { x: -1500 });
+  Object.assign(s, { x: p.x + 150 });
+  assert.deepEqual(w.autoTargets(s, ab), [p], 'the only thing in reach');
+  assert.equal(pilot.update().primary, false);
 });
 
 test('a computer pilot in a nimble ship mostly gets out of its line', () => {

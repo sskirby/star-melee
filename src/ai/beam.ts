@@ -6,6 +6,7 @@ import type { BeamAbility } from '../types.ts';
 import { beamReach } from '../beam-shape.ts';
 import { isLoose } from '../sim/common.ts';
 import { arcGap, arcsOnTo, behindBody, lightPasses, stopsOnBody } from '../sim/beams.ts';
+import { isNeutral } from '../sim/platforms.ts';
 import type { AbilityRules } from './rule.ts';
 import type { Situation } from './situation.ts';
 import { CHARGE_START_RANGES, CHARGE_START_AIM, guardLeft, abilityRange } from './weapons.ts';
@@ -32,8 +33,9 @@ function wantBeam(pilot: AIPilot, ab: BeamAbility, sit: Situation, affordable: b
   if (ab.firesOnRelease) return wantHeldBeam(pilot, ab, sit, affordable);
   if (ab.autoAim) {
     // (Asteroids alone aren't worth the energy: one that we would hit is for avoidAsteroids, which fires only at one ahead.
-    // The one to keep off a ship that we protect is: that is our `enemy` then. A mine that would catch us in its blast isn't.)
-    const targets = affordable ? w.autoTargets(s, ab).filter((t) => (t.kind !== 'asteroid' || t.id === enemy?.id) && !(t.kind === 'mine' && w.arena.distance(s, t) <= t.spec.blast + s.r) && !stopsOnBody(w, s, ab.range, w.arena.bearing(s, t), t)) : [];
+    // The one to keep off a ship that we protect is: that is our `enemy` then. A mine that would catch us in its blast isn't,
+    // nor is a platform that is nobody's, as shooting it down wins nothing.)
+    const targets = affordable ? w.autoTargets(s, ab).filter((t) => (t.kind !== 'asteroid' || t.id === enemy?.id) && !(t.kind === 'platform' && isNeutral(t)) && !(t.kind === 'mine' && w.arena.distance(s, t) <= t.spec.blast + s.r) && !stopsOnBody(w, s, ab.range, w.arena.bearing(s, t), t)) : [];
     // Beams for every shot cost the same for one as for ten, so they wait until a shot is about to hit, or is nearly close enough for its blast to.
     // Not for a mine, which may never come nearer, nor with a drone about: either way, the shots in range keep them off the enemy.
     if (ab.everyShot && targets[0]?.kind === 'projectile') {

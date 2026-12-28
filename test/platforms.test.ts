@@ -208,6 +208,12 @@ test('point defense fires at a platform only when nothing else is in reach', () 
   assert.deepEqual(w.autoTargets(s, ab), [t]);
 });
 
+test('a computer pilot fires its point defense at an enemy\'s platform', () => {
+  const { w, s, p } = guarded({ a: byId('nova_ascendant') });
+  s.x = p.x + 100;
+  assert.equal(new AIPilot(w, s, 'hard').update().primary, true);
+});
+
 test('a claw hits a platform and comes back, and a light wall hurts it', () => {
   const claw = guarded({ a: byId('scrap_krusha'), spec: { damage: 0 } }), wall = guarded({ a: byId('grid_lightjet'), spec: { damage: 0 } });
   claw.s.x = claw.p.x + 150; claw.s.angle = radians(Math.PI);
