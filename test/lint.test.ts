@@ -71,6 +71,7 @@ for (const [rule, source] of WAITS) {
 for (const [what, source] of [
   ['the next turn of the event loop', 'await new Promise((r) => setTimeout(r)); await new Promise((r) => setTimeout(r, 0));'],
   ['the next turn of the event loop, by Node\'s own promise', 'import { setTimeout } from "node:timers/promises"; await setTimeout(0); await setTimeout();'],
+  ['a call without arguments', 'new Promise(); expect.poll(); setTimeout();'],
   ['a pause between two looks', 'while (!ready()) await new Promise((r) => setTimeout(r, 20));'],
   ['a pause between two looks, so many at most', 'for (let i = 0; i < 9; i++) { if (ready()) break; await new Promise((r) => setTimeout(r, 20)); }'],
   ['something that happens later', 'await new Promise((done) => { setTimeout(() => { throw new Error(); }, 700); go(done); });'],
