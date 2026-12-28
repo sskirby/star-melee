@@ -1,6 +1,6 @@
 // What another browser says in online play, checked before anything here goes by it: a player could have changed theirs. Each check
 // takes what was sent, as unknown as it came (src/protocol.ts), and says at its top what comes of what makes no sense in this game.
-// The limits that the checks go by are here too. What isn't only sent but also kept or picked is checked where it is defined: src/teams.ts, src/goals.ts, src/tally.ts...
+// What isn't only sent but also kept or picked is checked where it is defined: src/teams.ts, src/goals.ts, src/tally.ts...
 
 import { MAX_DELAY_TICKS } from './lockstep.ts';
 import { isInt, isNum, type FleetView, type PickView, type PilotInfo, type Received, type StartInfo } from './protocol.ts';
