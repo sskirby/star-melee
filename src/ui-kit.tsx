@@ -62,13 +62,13 @@ export function holes(spots: readonly Spot[]): CSSProperties {
 /** The game's name, glowing. Smaller in a short window, and smaller still on a phone, where the smallest have no room for it. */
 export function Logo() {
   return (
-    <h1 className="m-0 text-4xl font-black tracking-[6px] short:text-3xl phone:text-md phone:tracking-[2px] phone:whitespace-nowrap phone:max-[800px]:text-sm phone:max-[800px]:tracking-normal phone:max-[700px]:[display:none] [text-shadow:0_0_18px_#3d7bff]">
-      STAR <span className="text-[#ff7a59] [text-shadow:0_0_18px_#ff5533]">MELEE</span>
+    <h1 className="m-0 text-4xl font-black tracking-[6px] short:text-3xl phone:text-md phone:tracking-[2px] phone:whitespace-nowrap phone:max-[800px]:text-sm phone:max-[800px]:tracking-normal phone:max-[700px]:[display:none] [text-shadow:0_0_18px_var(--color-star-glow)]">
+      STAR <span className="text-logo [text-shadow:0_0_18px_var(--color-logo-glow)]">MELEE</span>
     </h1>);
 }
 
 /** The same on a page for reading, without the glow and no heading of its own. */
-export const SmallLogo = () => <span className="font-black tracking-[3px]">STAR <span className="text-[#ff7a59]">MELEE</span></span>;
+export const SmallLogo = () => <span className="font-black tracking-[3px]">STAR <span className="text-logo">MELEE</span></span>;
 
 /** A screen's headline, in a player's colour when one won. */
 export const Title = ({ color, small, children }: Children & { color?: Color; small?: boolean }) =>

@@ -8,6 +8,7 @@ import { V3, PI, line, makeNoise } from './kit.ts';
 import type { HullBuilder, XYZ } from './kit.ts';
 import { sculpt, limb, paint } from './shapes.ts';
 import { clamp01, lerp, wave } from '../curves.ts';
+import { FULL_TURN } from '../angles.ts';
 
 export const organic: HullBuilder = (m, k) => {
   const g = new THREE.Group();
@@ -46,14 +47,14 @@ export const organic: HullBuilder = (m, k) => {
   const lip = [[0.05, 0.03], [0.02, 0.09], [0.06, 0.125], [0.1, 0.165], [0.11, 0.2], [0.085, 0.225], [0.03, 0.205], [-0.03, 0.165], [-0.1, 0.15]];
   const lipAt = (u: number) => { const i = Math.min(lip.length - 2, Math.floor(u * (lip.length - 1))), f = u * (lip.length - 1) - i; return [lerp(lip[i][0], lip[i + 1][0], f), lerp(lip[i][1], lip[i + 1][1], f)]; };
   k.mesh(sculpt(28, 96, (u, v) => {
-    const [x, r] = lipAt(u), a = v * PI * 2, pucker = 1 + 0.05 * Math.cos(a * 18) * u;
+    const [x, r] = lipAt(u), a = v * FULL_TURN, pucker = 1 + 0.05 * Math.cos(a * 18) * u;
     return [x, Math.cos(a) * r * pucker, Math.sin(a) * r * pucker];
   }, (u, v) => new THREE.Color(0.35, 0.12, 0.12).lerp(new THREE.Color(1.2, 1.1, 1), clamp01(u * 1.5)).multiplyScalar(0.8 + 0.28 * Math.cos(v * PI * 36))), lips, [0, 0, 0], mouth);
   k.mesh(new THREE.CircleGeometry(0.085, 24).rotateY(PI / 2), k.glow(m.accent, 1.1), [0.035, 0, 0], mouth);
   for (const [n, r, x, size] of [[20, 0.15, 0.105, 0.075], [14, 0.115, 0.06, 0.06], [9, 0.075, 0.03, 0.045]]) {
     for (let i = 0; i < n; i++) {
       const t = k.mesh(new THREE.ConeGeometry(size * 0.2, size, 7).translate(0, size * 0.4, 0).rotateZ(-PI / 2 - 0.35), tooth, [x, 0, 0], mouth);
-      t.rotation.x = (i / n) * PI * 2;
+      t.rotation.x = (i / n) * FULL_TURN;
       t.translateY(r);
     }
   }

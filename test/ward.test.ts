@@ -22,6 +22,7 @@ import { openGame } from './bare-game.ts';
 import { loadConfig } from '../src/config.ts';
 import { byId, calm, config } from './arena.ts';
 import { readJson, wellEquipped } from './helpers.ts';
+import { rampUp } from '../src/curves.ts';
 
 const { campaign, ships } = await loadConfig(readJson), spec = campaign.wards, A = byId('starwing_brawler');
 
@@ -463,7 +464,7 @@ type InGame = Awaited<ReturnType<typeof inGame>>;
 /** How far round each ring about the ship is drawn, from 0 to 1. */
 function rings({ view }: InGame): number[] {
   const meshes = view.obj.children.filter((m): m is Mesh<RingGeometry> => m instanceof Mesh && m.geometry instanceof RingGeometry);
-  return meshes.map((m) => Math.min(1, m.geometry.drawRange.count / m.geometry.index!.count));
+  return meshes.map((m) => rampUp(m.geometry.drawRange.count, m.geometry.index!.count));
 }
 
 test('in the game, a rock on its way is marked, and has a lane', async () => {

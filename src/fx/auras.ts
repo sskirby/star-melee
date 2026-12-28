@@ -423,7 +423,7 @@ export class AbilityFx {
       const gone = 0.15 + (i / n) * 0.0 + ((n - i) / n) * 0.45; // the present fades first
       this.add(this.root, g, [mat], 0.6, (k, dt) => {
         mat.uniforms.uTime.value += dt;
-        const local = Math.min(1, k / (1 - gone + 0.01));
+        const local = rampUp(k, 1 - gone + 0.01);
         mat.uniforms.uAlpha.value = (1 - local) * (0.35 + 0.65 * (1 - i / n));
       });
     }
@@ -502,7 +502,7 @@ export class AbilityFx {
     const alive = e.alive;
     const look = alive && e.buff ? buffLook(e.buff.ab) : null;
     const color = e.buff?.ab.color ?? '#ffffff';
-    const speed = Math.hypot(e.vx, e.vy);
+    const speed = speedOf(e);
 
     // Ramming prow.
     const ram = this.lit(aura, 'ram', look === 'ram', dt, 14, () => {

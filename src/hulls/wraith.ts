@@ -8,6 +8,7 @@ import { V2, V3, PI, line } from './kit.ts';
 import type { HullBuilder, XYZ } from './kit.ts';
 import { sculpt, limb, blade } from './shapes.ts';
 import { clamp01, lerp, wave } from '../curves.ts';
+import { FULL_TURN } from '../angles.ts';
 
 export const wraith: HullBuilder = (m, k) => {
   const g = new THREE.Group();
@@ -60,7 +61,7 @@ export const wraith: HullBuilder = (m, k) => {
     k.mesh(wing.under, bone, [0, 0, -0.005], g).scale.y = side;
     const on = (u: number, v: number, lift = 0) => { const [x, y, z] = wing.at(u, v, lift - 0.005); return V3(x, side * y, z); };
     // The leading spar, thick as a wrist at the shoulder, with a thread of light behind it.
-    k.mesh(limb(Array.from({ length: 9 }, (_, i) => on(i / 8 * 0.97, 0)), (u) => lerp(0.026, 0.005, u), (u, v) => pale.clone().multiplyScalar(1 + 0.12 * Math.cos(v * PI * 2 + PI)).lerp(teal, Math.abs((u * 9) % 1 - 0.5) < 0.07 ? 0.9 : 0), 60, 8), bone, [0, 0, 0], g);
+    k.mesh(limb(Array.from({ length: 9 }, (_, i) => on(i / 8 * 0.97, 0)), (u) => lerp(0.026, 0.005, u), (u, v) => pale.clone().multiplyScalar(1 + 0.12 * Math.cos(v * FULL_TURN + PI)).lerp(teal, Math.abs((u * 9) % 1 - 0.5) < 0.07 ? 0.9 : 0), 60, 8), bone, [0, 0, 0], g);
     line(k, g, Array.from({ length: 9 }, (_, i) => on(lerp(0.12, 0.93, i / 8), 0.14, 0.004)), 0.004, m.accent, 1.1);
     for (const [u, r] of [[0.3, 0.03], [0.5, 0.025], [0.67, 0.02]]) {
       const at = on(u, 0.3, 0.006), ahead = on(u + 0.03, 0.3);

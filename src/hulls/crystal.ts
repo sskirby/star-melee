@@ -6,7 +6,8 @@
 import * as THREE from 'three';
 import { V3, PI } from './kit.ts';
 import type { HullBuilder, XYZ } from './kit.ts';
-import { wave } from '../curves.ts';
+import { wave, clamp01 } from '../curves.ts';
+import { FULL_TURN } from '../angles.ts';
 
 export const crystal: HullBuilder = (m, k) => {
   const g = new THREE.Group();
@@ -29,14 +30,14 @@ export const crystal: HullBuilder = (m, k) => {
     for (let i = 0; i <= steps * 2; i++) {
       const t = Math.ceil(i / 2) / steps, w = r * (0.86 + 0.14 * Math.sin(t * PI * 0.8 + 0.3)) * (i % 2 ? 0.955 : 1);
       rings.push(Array.from({ length: 6 }, (_, j) => {
-        const a = (j / 6) * PI * 2, x0 = -len * 0.34, x1 = len / 2 - Math.min(len * cuts[j], r * 4.6 * cuts[j]);
+        const a = (j / 6) * FULL_TURN, x0 = -len * 0.34, x1 = len / 2 - Math.min(len * cuts[j], r * 4.6 * cuts[j]);
         return V3(x0 + (x1 - x0) * t + (i % 2 && i < steps * 2 ? r * 0.05 : 0), Math.cos(a) * w, Math.sin(a) * w);
       }));
     }
     const face = (a: THREE.Vector3, b: THREE.Vector3, c: THREE.Vector3, tone: number) => {
       for (const p of [a, c, b]) {
         pos.push(p.x, p.y, p.z);
-        const shade = deep.clone().lerp(pale, Math.min(1, Math.max(0, 0.15 + (p.x / len + 0.5) * 0.85))).multiplyScalar(tone);
+        const shade = deep.clone().lerp(pale, clamp01(0.15 + (p.x / len + 0.5) * 0.85)).multiplyScalar(tone);
         col.push(shade.r, shade.g, shade.b);
       }
     };
@@ -83,7 +84,7 @@ export const crystal: HullBuilder = (m, k) => {
     for (const s of [1, -1]) grow(p, [-len * 0.1, s * r * 0.85, r * 0.25], V3(1, s * 0.12, 0.05), len * (s === side ? 0.42 : 0.52), r * 0.38, 4);
     const many = Math.round(6 + len * 6);
     for (let i = 0; i < many; i++) {
-      const a = (i / many) * PI * 2 + k.rng() * 0.5, size = r * (0.8 + k.rng() * 1.1), lean = 0.3 + k.rng() * 1.1;
+      const a = (i / many) * FULL_TURN + k.rng() * 0.5, size = r * (0.8 + k.rng() * 1.1), lean = 0.3 + k.rng() * 1.1;
       grow(p, [-len * (0.24 + k.rng() * 0.14), Math.cos(a) * r * 0.85, Math.sin(a) * r * 0.75], V3(lean - 0.4, Math.cos(a), Math.sin(a) * 0.8), size, size * 0.17, 2);
     }
     if (side) {
@@ -119,7 +120,7 @@ export const crystal: HullBuilder = (m, k) => {
   });
   const orbit = k.moving(new THREE.Group());
   for (let i = 0; i < 10; i++) {
-    const a = (i / 10) * PI * 2, big = i % 2 === 0;
+    const a = (i / 10) * FULL_TURN, big = i % 2 === 0;
     grow(orbit, [Math.cos(a) * 0.3, Math.sin(a) * 0.3, big ? 0.2 : 0.23], V3(-Math.sin(a), Math.cos(a), 0), big ? 0.17 : 0.09, big ? 0.032 : 0.018, 3);
   }
   g.add(orbit);

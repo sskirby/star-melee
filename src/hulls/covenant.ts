@@ -8,6 +8,7 @@ import { V2, V3, PI, line } from './kit.ts';
 import type { HullBuilder, XYZ } from './kit.ts';
 import { sculpt, limb, blade, paint } from './shapes.ts';
 import { clamp01, lerp, wave } from '../curves.ts';
+import { FULL_TURN } from '../angles.ts';
 
 export const covenant: HullBuilder = (m, k) => {
   const g = new THREE.Group();
@@ -53,7 +54,7 @@ export const covenant: HullBuilder = (m, k) => {
 
   // The command dome, on a ring where the shells meet.
   k.mesh(k.disc([[0.06, -0.06], [0.115, -0.06], [0.12, 0], [0.105, 0.02], [0.09, 0.016], [0.085, 0]], 40), pale, [0.12, 0, 0.115], g);
-  k.mesh(new THREE.SphereGeometry(0.086, 28, 10, 0, PI * 2, 0, PI / 2).rotateX(PI / 2).scale(1, 1, 0.7), k.glass('#2a1a50'), [0.12, 0, 0.12], g);
+  k.mesh(new THREE.SphereGeometry(0.086, 28, 10, 0, FULL_TURN, 0, PI / 2).rotateX(PI / 2).scale(1, 1, 0.7), k.glass('#2a1a50'), [0.12, 0, 0.12], g);
   k.mesh(new THREE.TorusGeometry(0.097, 0.005, 6, 40), lamp, [0.12, 0, 0.136], g);
 
   // Swept blade fins, with ribs fanning back from the root over darker web between.

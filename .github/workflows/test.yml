@@ -34,6 +34,8 @@ jobs:
       - run: npm ci && npx tsc -v || npm ci # (why: the ui job)
       - name: Type check
         run: npx tsc -p .
+      - name: Nothing written out by hand that has a name
+        run: node tools/lint.ts
       - name: Unit tests
         run: ${{ matrix.run }}
 

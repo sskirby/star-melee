@@ -22,10 +22,10 @@ import type { Arena } from './arena.ts';
 import type { Moving } from './entities.ts';
 
 /** How fast a body is going. */
-export function speedOf(e: Moving): number { return hypot(e.vx, e.vy); }
+export function speedOf(e: Pick<Moving, 'vx' | 'vy'>): number { return hypot(e.vx, e.vy); }
 
 /** The direction a body is travelling in (not where its nose points). */
-export function courseOf(e: Moving): Radians { return angleOf(e.vx, e.vy); }
+export function courseOf(e: Pick<Moving, 'vx' | 'vy'>): Radians { return angleOf(e.vx, e.vy); }
 
 /** Send a body off in `heading` at `speed`, replacing whatever velocity it had. */
 export function setCourse(e: Moving, heading: Radians, speed: number): void {

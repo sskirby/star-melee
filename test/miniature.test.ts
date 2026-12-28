@@ -4,10 +4,10 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { loadConfig } from '../src/config.ts';
 import type { HazardScene as Scene } from '../src/miniature.ts';
-import type { Degrees } from '../src/angles.ts';
 import type { Config } from '../src/types.ts';
 import { openGame } from './bare-game.ts';
 import { readJson } from './helpers.ts';
+import { degrees } from '../src/angles.ts';
 
 const { HazardScene, hasHazard, MINIATURE } = await import('../src/miniature.ts'); // (once bare-game.ts has made a page: some of what it needs looks for one as it loads)
 
@@ -68,7 +68,7 @@ test('standing still, it shows the ship as it is caught', () => {
 test('the jets meet the ship however fast they turn', () => {
   for (const speed of [-20, 0, 40]) {
     const c = structuredClone(config);
-    c.game.centralBody.ionJets!.precessionDegreesPerSecond = speed as Degrees;
+    c.game.centralBody.ionJets!.precessionDegreesPerSecond = degrees(speed);
     const s = new HazardScene(c, 'jets'), [ship] = s.world.ships, { x } = ship;
     playTo(s, 0.6);
     assert.ok(ship.x > x + 100, `${speed} degrees a second`);

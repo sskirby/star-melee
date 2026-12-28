@@ -10,6 +10,7 @@ import type { HullBuilder } from './kit.ts';
 import { collar, dish, hatch, jets, mast, pipe, plate, row, steel, vent } from './parts.ts';
 import { loft } from './shapes.ts';
 import { wave } from '../curves.ts';
+import { FULL_TURN } from '../angles.ts';
 
 /** A cross-section with cut corners, `w` by `h` in half sizes. */
 const chamfered = (w: number, h: number): [number, number][] => [[0, -h], [w * 0.62, -h], [w, -h * 0.4], [w, h * 0.4], [w * 0.62, h], [0, h]];
@@ -99,7 +100,7 @@ export const corvette: HullBuilder = (m, k) => {
   k.mesh(k.lathe([[-0.7, 0.1], [-0.69, 0.115], [-0.62, 0.105], [-0.55, 0.07], [-0.5, 0.06]], 32), black, [0, 0, 0], g);
   collar(k, g, [-0.67, 0, 0], 0.112, 0.022, A);
   for (let i = 0; i < 8; i++) {
-    const a = (i / 8) * PI * 2;
+    const a = (i / 8) * FULL_TURN;
     pipe(k, g, [[-0.6, Math.sin(a) * 0.09, Math.cos(a) * 0.09], [-0.7, Math.sin(a) * 0.128, Math.cos(a) * 0.128], [-0.76, Math.sin(a) * 0.128, Math.cos(a) * 0.128]], 0.006);
   }
   engines.push(k.nozzle(g, -0.66, 0, 0, 0.15, 0.24));

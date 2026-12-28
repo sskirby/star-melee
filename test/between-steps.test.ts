@@ -8,6 +8,7 @@ import { BetweenSteps } from '../src/between-steps.ts';
 import { hashWorld, loadWorld, saveWorld } from '../src/netstate.ts';
 import { radians } from '../src/angles.ts';
 import { World } from '../src/sim.ts';
+import { speedOf } from '../src/motion.ts';
 
 const { campaign: { platforms } } = await loadConfig(readJson);
 
@@ -146,7 +147,7 @@ test('a new shot is drawn as far behind as the ship that fired it, and flies on 
   const { w, s, between } = setup();
   w.step();
   while (!w.projectiles.length) w.step([{ primary: true }]);
-  const [shot] = w.projectiles, step = Math.hypot(shot.vx, shot.vy) * w.dt, live = shot.x;
+  const [shot] = w.projectiles, step = speedOf(shot) * w.dt, live = shot.x;
   const at = (share: number) => drawn(between, share, () => shot.x);
   assert.ok(Math.abs(live - at(0.25) - 0.75 * step) < 1e-9, `${live - at(0.25)} of ${step}`);
   assert.equal(shot.x, live);

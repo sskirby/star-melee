@@ -9,6 +9,7 @@ import { RoundedBoxGeometry } from 'three/addons/geometries/RoundedBoxGeometry.j
 import type { Toolkit, XYZ } from '../models.ts';
 import type { Color } from '../types.ts';
 import { lerp } from '../curves.ts';
+import { FULL_TURN } from '../angles.ts';
 
 const PI = Math.PI;
 const vec = (p: XYZ) => new THREE.Vector3(...p);
@@ -65,7 +66,7 @@ export function hatch(k: Toolkit, g: THREE.Object3D, at: XYZ, r: number, materia
   k.mesh(k.disc([[0, 0], [r, 0], [r, r * 0.18], [r * 0.8, r * 0.24], [r * 0.74, r * 0.1], [0, r * 0.1]], 24), metal, [0, 0, 0], h);
   k.mesh(k.disc([[r * 0.7, r * 0.08], [r * 0.6, r * 0.2], [0, r * 0.26]], 24), material, [0, 0, 0], h);
   for (let i = 0; i < 8; i++) {
-    const a = (i / 8) * PI * 2;
+    const a = (i / 8) * FULL_TURN;
     k.mesh(new THREE.SphereGeometry(r * 0.07, 6, 4), metal, [Math.cos(a) * r * 0.9, Math.sin(a) * r * 0.9, r * 0.22], h);
   }
   g.add(h);
@@ -108,7 +109,7 @@ export function dish(k: Toolkit, g: THREE.Object3D, at: XYZ, r: number, turn = 0
 export function canopy(k: Toolkit, g: THREE.Object3D, at: XYZ, [length, width, height]: XYZ, frame: THREE.Material, frames = 3, glass: THREE.Material = k.glass()): THREE.Group {
   const c = new THREE.Group();
   c.position.set(...at);
-  k.mesh(new THREE.SphereGeometry(1, 32, 12, 0, PI * 2, 0, PI / 2).rotateX(PI / 2), glass, [0, 0, 0], c).scale.set(length, width, height);
+  k.mesh(new THREE.SphereGeometry(1, 32, 12, 0, FULL_TURN, 0, PI / 2).rotateX(PI / 2), glass, [0, 0, 0], c).scale.set(length, width, height);
   const thick = width * 0.09;
   k.mesh(new THREE.TorusGeometry(1, 0.06, 6, 40), frame, [0, 0, 0], c).scale.set(length * 1.02, width * 1.05, height * 0.9);
   // A hoop across the dome where it is cut at x: half an ellipse, a little proud of the glass.

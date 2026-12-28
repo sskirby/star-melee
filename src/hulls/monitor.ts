@@ -9,6 +9,7 @@ import { PI, NAV } from './kit.ts';
 import type { HullBuilder } from './kit.ts';
 import { blocks, dish, hatch, mast, pipe, plate, row, steel, vent } from './parts.ts';
 import { wave } from '../curves.ts';
+import { FULL_TURN } from '../angles.ts';
 
 export const monitor: HullBuilder = (m, k) => {
   const g = new THREE.Group();
@@ -37,11 +38,11 @@ export const monitor: HullBuilder = (m, k) => {
   }
   for (const [x, r, w] of [[-0.34, 0.133, 0.05], [0.255, 0.11, 0.03], [0.53, 0.103, 0.05]]) k.mesh(k.lathe([[-w / 2, r - 0.01], [-w / 2, r + 0.014], [-w * 0.3, r + 0.022], [w * 0.3, r + 0.022], [w / 2, r + 0.014], [w / 2, r - 0.01]], 36), A, [x, 0, z], g);
   for (let i = 0; i < 12; i++) { // ribs along the muzzle, and a sight line of slots lit from inside the barrel
-    const a = (i / 12) * PI * 2;
+    const a = (i / 12) * FULL_TURN;
     k.mesh(k.rbox(0.17, 0.014, 0.024, 0.004), pale, [0.69, Math.sin(a) * 0.139, z + Math.cos(a) * 0.139], g).rotation.set(-a, 0, 0);
   }
   row(k, g, [0.31, 0, z + 0.106], [0.47, 0, z + 0.102], 5, [0.018, 0.04, 0.012], k.glow(m.engine, 0.9, 0.9));
-  k.mesh(new THREE.SphereGeometry(0.118, 32, 12, 0, PI * 2, 0, PI / 2).scale(1, 0.45, 1).rotateZ(-PI / 2), k.glow(m.engine, 1, 0.8), [0.722, 0, z], g);
+  k.mesh(new THREE.SphereGeometry(0.118, 32, 12, 0, FULL_TURN, 0, PI / 2).scale(1, 0.45, 1).rotateZ(-PI / 2), k.glow(m.engine, 1, 0.8), [0.722, 0, z], g);
   const charge = k.mesh(new THREE.TorusGeometry(0.135, 0.012, 8, 40).rotateY(PI / 2), k.live(k.glow('#ff6040', 1.6)), [0.798, 0, z], g);
   // The cradle that carries it: three yokes across the well.
   for (const x of [-0.34, 0.255, 0.53]) for (const side of [1, -1]) {

@@ -7,7 +7,8 @@ import * as THREE from 'three';
 import { V2, V3, PI, line } from './kit.ts';
 import type { HullBuilder, XYZ } from './kit.ts';
 import { limb, blade, paint } from './shapes.ts';
-import { clamp01, lerp, wave } from '../curves.ts';
+import { clamp01, lerp, wave, rampUp } from '../curves.ts';
+import { FULL_TURN } from '../angles.ts';
 
 export const scythe: HullBuilder = (m, k) => {
   const g = new THREE.Group();
@@ -76,7 +77,7 @@ export const scythe: HullBuilder = (m, k) => {
   // The lit trench down the spine, and ribs arching over it from the flanks.
   k.mesh(new THREE.BoxGeometry(0.98, 0.034, 0.012), k.glow(green, 0.8), [0.08, 0, 0.17], g);
   for (let i = 0; i < 9; i++) {
-    const x = 0.44 - i * 0.105, w = lerp(0.1, 0.185, Math.sin(Math.min(1, (i + 1) / 5) * PI / 2)) * (i > 6 ? 0.88 : 1);
+    const x = 0.44 - i * 0.105, w = lerp(0.1, 0.185, Math.sin(rampUp(i + 1, 5) * PI / 2)) * (i > 6 ? 0.88 : 1);
     if (i === 5 || i === 6) continue; // (where the core's pylons stand)
     for (const side of [1, -1]) {
       k.mesh(limb([V3(x + 0.03, side * w, 0.07), V3(x + 0.015, side * w * 0.92, 0.15), V3(x - 0.01, side * w * 0.5, 0.205), V3(x - 0.03, side * 0.012, 0.215)], (u) => lerp(0.017, 0.011, u), (u) => plain.clone().lerp(ground, u * 0.7), 18, 6), metal, [0, 0, 0], g);
@@ -94,7 +95,7 @@ export const scythe: HullBuilder = (m, k) => {
   cut(k.disc([[0.03, 0.15], [0.12, 0.15], [0.12, 0.185], [0.095, 0.2], [0.07, 0.19], [0.03, 0.19]], 8), black, [hub[0], 0, 0]);
   k.mesh(new THREE.TorusGeometry(0.083, 0.005, 5, 8), lit, [hub[0], 0, 0.2], g).rotation.z = PI / 8;
   for (let i = 0; i < 4; i++) {
-    const a = (i / 4) * PI * 2 + PI / 4, c = Math.cos(a), s = Math.sin(a);
+    const a = (i / 4) * FULL_TURN + PI / 4, c = Math.cos(a), s = Math.sin(a);
     k.mesh(limb([V3(hub[0] + c * 0.12, s * 0.12, 0.13), V3(hub[0] + c * 0.17, s * 0.17, 0.24), V3(hub[0] + c * 0.16, s * 0.16, 0.36), V3(hub[0] + c * 0.115, s * 0.115, 0.44)], (u) => lerp(0.026, 0.004, u), (u) => plain.clone().lerp(ground, u), 16, 6), metal, [0, 0, 0], g);
   }
   const core = k.moving(new THREE.Group());

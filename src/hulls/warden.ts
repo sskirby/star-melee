@@ -9,6 +9,7 @@ import type { HullBuilder } from './kit.ts';
 import { collar } from './parts.ts';
 import { shell } from './shapes.ts';
 import { wave } from '../curves.ts';
+import { FULL_TURN } from '../angles.ts';
 
 export const warden: HullBuilder = (m, k) => {
   const g = new THREE.Group();
@@ -28,7 +29,7 @@ export const warden: HullBuilder = (m, k) => {
   for (const x of [-0.72, -0.56, -0.215, 0.185, 0.52, 0.7]) {
     k.mesh(hull.band(x - 0.013, x + 0.013, 0.008), bronze, [0, 0, 0], g);
     for (const e of [-0.018, 0.015]) k.mesh(hull.band(x + e, x + e + 0.003, 0.006), bright, [0, 0, 0], g);
-    for (let i = 0; i < 24; i++) hull.put(k.mesh(new THREE.SphereGeometry(0.006, 6, 4), bright, [0, 0, 0], g), x, (i / 24) * PI * 2, 0.008);
+    for (let i = 0; i < 24; i++) hull.put(k.mesh(new THREE.SphereGeometry(0.006, 6, 4), bright, [0, 0, 0], g), x, (i / 24) * FULL_TURN, 0.008);
   }
 
   // Domes on drums: a stepped base with windows round it, a cupola with ribs and hoops, a lantern at the top.
@@ -38,11 +39,11 @@ export const warden: HullBuilder = (m, k) => {
     dome.scale.x = 1.15;
     g.add(dome);
     k.mesh(k.disc([[r * 1.12, -0.03], [r * 1.12, 0.012], [r * 1.05, 0.02], [r * 1.05, 0.045], [r * 1.1, 0.052], [r * 1.1, 0.06], [r, 0.066], [0, 0.066]], 64), bronze, [0, 0, 0], dome);
-    k.mesh(new THREE.SphereGeometry(1, 48, 16, 0, PI * 2, 0, PI / 2).rotateX(PI / 2).scale(r, r, r * 0.72), satin, [0, 0, 0.064], dome);
+    k.mesh(new THREE.SphereGeometry(1, 48, 16, 0, FULL_TURN, 0, PI / 2).rotateX(PI / 2).scale(r, r, r * 0.72), satin, [0, 0, 0.064], dome);
     for (const u of [0.35, 0.75, 1.1]) k.mesh(new THREE.TorusGeometry(Math.cos(u) * r * 1.003, 0.0035, 5, 44), bronze, [0, 0, 0.064 + Math.sin(u) * r * 0.723], dome);
     const ribs = r > 0.13 ? 16 : 12;
     for (let i = 0; i < ribs; i++) {
-      const a = (i / ribs) * PI * 2;
+      const a = (i / ribs) * FULL_TURN;
       const arc = Array.from({ length: 9 }, (_, j) => { const u = (j / 8) * 1.3; return V3(Math.cos(a) * Math.cos(u) * r * 1.005, Math.sin(a) * Math.cos(u) * r * 1.005, 0.064 + Math.sin(u) * r * 0.725); });
       k.mesh(k.taperTube(arc, 0.0055, 0.003, 10, 5), bright, [0, 0, 0], dome);
       k.mesh(new THREE.BoxGeometry(0.006, 0.013, 0.013), win, [Math.cos(a + 0.1) * r * 1.052, Math.sin(a + 0.1) * r * 1.052, 0.033], dome).rotation.z = a + 0.1;
@@ -111,7 +112,7 @@ export const warden: HullBuilder = (m, k) => {
   // The web emitter: a bowl at the bow in a claw of four prongs, and in it the web itself, turning.
   k.mesh(k.lathe([[-0.05, 0.035], [-0.03, 0.055], [0.01, 0.085], [0.035, 0.098], [0.042, 0.092], [0.015, 0.07], [0.0, 0.03], [0, 0]], 40), bronze, [0.92, 0, 0.01], g);
   for (let i = 0; i < 4; i++) {
-    const a = (i / 4) * PI * 2 + PI / 4, y = Math.cos(a), z = Math.sin(a);
+    const a = (i / 4) * FULL_TURN + PI / 4, y = Math.cos(a), z = Math.sin(a);
     k.mesh(k.taperTube([V3(0.86, y * 0.05, 0.01 + z * 0.05), V3(0.93, y * 0.125, 0.01 + z * 0.12), V3(1.03, y * 0.13, 0.01 + z * 0.125), V3(1.1, y * 0.06, 0.01 + z * 0.06)], 0.016, 0.004, 20, 10), bright, [0, 0, 0], g);
   }
   const light = k.live(k.glow('#6ad8ff', 1.3));

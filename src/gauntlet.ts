@@ -15,6 +15,7 @@ import type { Seat } from './seats.ts';
 import { asFitting, canGraft, graftId, graftOf, improved, signatureId, type Fitting } from './improvements.ts';
 import { suits } from './upgrades.ts';
 import type { Config, FittedShip, GauntletConfig, GauntletFight, ShipConfig } from './types.ts';
+import { rampUp } from './curves.ts';
 
 /** What a win offers: crew back, or an upgrade. That may be the ship's signature, or the special of the ship just beaten in place of its own. */
 export type Offer = { repair: number } | { upgrade: Fitting };
@@ -102,7 +103,7 @@ export class GauntletRun {
     const { win, skill, crewLeft: bonus } = this.rules.points, { fight } = this;
     // (Scores can be 0 in a mod.)
     const odds = Math.max(1, fight.ship.score) / Math.max(1, this.base.score);
-    return Math.round(win * skill[fight.skill] * odds * (1 + bonus * Math.min(1, crewLeft / this.ship.crew)));
+    return Math.round(win * skill[fight.skill] * odds * (1 + bonus * rampUp(crewLeft, this.ship.crew)));
   }
 
   /** How much crew this share of the full crew would bring back now. */

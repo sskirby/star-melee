@@ -2,7 +2,7 @@
 // ability type. What the abilities are and their settings: src/abilities/.
 
 import { degrees, HALF_TURN, normAngle, radians, toRadians, turned, type Radians } from '../angles.ts';
-import { courseOf, kick, setCourse } from '../motion.ts';
+import { courseOf, kick, setCourse, speedOf } from '../motion.ts';
 import { Ray } from '../ray.ts';
 import { abilityOfType } from '../abilities/index.ts';
 import { endsOnRelease } from '../abilities/projectile.ts';
@@ -21,6 +21,7 @@ import { cos, exp, hypot, sin } from '../trig.ts';
 import type { World } from '../sim.ts';
 import type { Ability, AreaAbility, BeamAbility, BlinkAbility, ChannelAbility, Color, ImprobabilityAbility, ProjectileAbility, RewindAbility, Slot, SummonAbility, TeleportAbility } from '../types.ts';
 import type { Asteroid, Body, Drone, Point, Projectile, Ship, Target, Zone } from '../entities.ts';
+import { rampUp } from '../curves.ts';
 
 /**
  * A shot charged while the key is held (holdCharge {maxTime, drainPerSecond, maxMultiplier}):
@@ -144,7 +145,7 @@ function refuse(world: World, s: Ship, slot: Slot, pressed: boolean): void {
 
 /** Is there the energy to use this ability now? For a held one, enough to run for a moment (TOO_SHORT, SHORT_CHARGE). */
 function hasEnergyFor(s: Ship, ab: Ability): boolean {
-  if (paysByCharge(ab)) return s.energy >= ab.energyCost * Math.min(1, SHORT_CHARGE / ab.chargeTime);
+  if (paysByCharge(ab)) return s.energy >= ab.energyCost * rampUp(SHORT_CHARGE, ab.chargeTime);
   return s.energy >= (ab.type === 'channel' ? ab.drainPerSecond * TOO_SHORT : ab.energyCost);
 }
 
@@ -477,7 +478,7 @@ function happen(world: World, s: Ship, ab: ImprobabilityAbility, kind: Improbabi
       }
       break;
     case 'whale': {
-      const sp = hypot(t!.vx, t!.vy);
+      const sp = speedOf(t!);
       const dir = sp > 30 ? courseOf(t!) : t!.angle;
       const d = ab.whaleDistance ?? 260, r = ab.whaleRadius ?? 40;
       const at = world.arena.pointFrom(t!, dir, d);

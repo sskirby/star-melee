@@ -8,6 +8,7 @@ import { V3, PI } from './kit.ts';
 import type { HullBuilder, XYZ } from './kit.ts';
 import { collar, dish, hatch, mast, pipe, row, steel, vent } from './parts.ts';
 import { lerp, wave } from '../curves.ts';
+import { FULL_TURN } from '../angles.ts';
 
 export const reaver: HullBuilder = (m, k) => {
   const g = new THREE.Group(), r = k.rng;
@@ -34,7 +35,7 @@ export const reaver: HullBuilder = (m, k) => {
     p.position.set(x, y, z);
     p.rotation.set(tilt, 0, turn);
     g.add(p);
-    const cut = Array.from({ length: n }, (_, i): [number, number] => { const a = (i / n) * PI * 2, s = 0.75 + r() * 0.3; return [Math.cos(a) * l * 0.55 * s, Math.sin(a) * w * 0.55 * s]; });
+    const cut = Array.from({ length: n }, (_, i): [number, number] => { const a = (i / n) * FULL_TURN, s = 0.75 + r() * 0.3; return [Math.cos(a) * l * 0.55 * s, Math.sin(a) * w * 0.55 * s]; });
     k.mesh(k.slab(k.outline(cut), 0.016, 0.004, 1), mat, [0, 0, 0], p);
     for (const [cx, cy] of cut) k.mesh(bolt, metal, [cx * 0.8, cy * 0.8, 0.013], p);
   };
@@ -122,7 +123,7 @@ export const reaver: HullBuilder = (m, k) => {
   k.mesh(k.lathe([[-0.8, 0.07], [-0.78, 0.1], [-0.69, 0.12], [-0.64, 0.12], [-0.56, 0.1], [-0.53, 0.07]], 32), heat, [0, 0, 0.01], g);
   for (const x of [-0.755, -0.7, -0.665, -0.63, -0.575]) k.mesh(new THREE.TorusGeometry(0.119 - Math.abs(x + 0.665) * 0.16, 0.0095, 8, 36).rotateY(PI / 2), black, [x, 0, 0.01], g);
   for (let i = 0; i < 8; i++) {
-    const a = (i / 8) * PI * 2 + 0.2, y = Math.sin(a) * 0.128, z = 0.01 + Math.cos(a) * 0.128;
+    const a = (i / 8) * FULL_TURN + 0.2, y = Math.sin(a) * 0.128, z = 0.01 + Math.cos(a) * 0.128;
     k.mesh(new THREE.CylinderGeometry(0.007, 0.007, 0.27, 6).rotateZ(PI / 2), black, [-0.665, y, z], g);
   }
   [-0.57, -0.655, -0.74].forEach((x, i) => {

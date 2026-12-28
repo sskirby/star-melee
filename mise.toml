@@ -42,6 +42,11 @@ description = "Type-check everything with TypeScript (no output files; Node and 
 depends = ["install"]
 run = "npx tsc -p ."
 
+[tasks.lint]
+description = "Find maths and colours written out by hand that have a name in the code; --fix rewrites the simple ones (tools/lint.ts)"
+depends = ["install"]
+run = "node tools/lint.ts"
+
 [tasks.simulate]
 description = "Run headless AI-vs-AI balance matches"
 run = "node tools/simulate.ts"

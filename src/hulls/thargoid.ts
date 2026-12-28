@@ -7,6 +7,7 @@ import { V3, PI, line, makeNoise } from './kit.ts';
 import type { HullBuilder, XYZ } from './kit.ts';
 import { sculpt, limb } from './shapes.ts';
 import { clamp01, lerp, wave } from '../curves.ts';
+import { FULL_TURN } from '../angles.ts';
 
 export const thargoid: HullBuilder = (m, k) => {
   const g = new THREE.Group();
@@ -39,7 +40,7 @@ export const thargoid: HullBuilder = (m, k) => {
   const petal = leaf(0.68, 0.2, 0.05, 6, 1, 24), sepal = leaf(0.4, 0.085, 0.035, 5, 2, 14);
   for (let i = 0; i < 8; i++) {
     const p = new THREE.Group();
-    p.rotation.z = (i / 8) * PI * 2;
+    p.rotation.z = (i / 8) * FULL_TURN;
     g.add(p);
     const inner = k.moving(new THREE.Group());
     inner.position.set(0.32, 0, 0);
@@ -69,16 +70,16 @@ export const thargoid: HullBuilder = (m, k) => {
   // The hub: a scalloped dome, stepped down to its rim, and a plainer one beneath.
   const hub: [number, number][] = [[0.13, 0.04], [0.17, 0.09], [0.2, 0.105], [0.225, 0.085], [0.325, 0.08], [0.345, 0.095], [0.37, 0.085], [0.385, 0.06], [0.46, 0.035], [0.49, -0.02]];
   k.mesh(sculpt(hub.length * 3 - 3, 80, (u, v) => {
-    const i = Math.min(hub.length - 2, Math.floor(u * (hub.length - 1))), f = u * (hub.length - 1) - i, a = v * PI * 2;
+    const i = Math.min(hub.length - 2, Math.floor(u * (hub.length - 1))), f = u * (hub.length - 1) - i, a = v * FULL_TURN;
     const r = lerp(hub[i][0], hub[i + 1][0], f) * (1 + 0.025 * Math.cos(a * 8 + PI) * u);
     return [Math.cos(a) * r, Math.sin(a) * r, lerp(hub[i][1], hub[i + 1][1], f) + 0.004 * Math.cos(a * 32) * (u > 0.75 ? 1 : 0)];
-  }, (u, v) => deep.clone().lerp(mid, clamp01(0.4 + noise.fbm(Math.cos(v * PI * 2) * 3, Math.sin(v * PI * 2) * 3, u * 4, 3))).lerp(pale, Math.abs(u - 0.2) < 0.06 || Math.abs(u - 0.58) < 0.06 ? 0.9 : 0)), shell, [0, 0, 0], g);
-  k.mesh(sculpt(16, 64, (u, v) => { const r = 0.49 * (1 - u), a = v * PI * 2; return [Math.cos(a) * r, Math.sin(a) * r, -0.02 - 0.1 * Math.sqrt(1 - (1 - u) ** 2) - 0.012 * Math.cos(a * 8) * u * (1 - u) * 4]; }, (u, v) => deep.clone().lerp(mid, 0.5 + 0.4 * Math.cos(v * PI * 16))), shell, [0, 0, 0], g);
+  }, (u, v) => deep.clone().lerp(mid, clamp01(0.4 + noise.fbm(Math.cos(v * FULL_TURN) * 3, Math.sin(v * FULL_TURN) * 3, u * 4, 3))).lerp(pale, Math.abs(u - 0.2) < 0.06 || Math.abs(u - 0.58) < 0.06 ? 0.9 : 0)), shell, [0, 0, 0], g);
+  k.mesh(sculpt(16, 64, (u, v) => { const r = 0.49 * (1 - u), a = v * FULL_TURN; return [Math.cos(a) * r, Math.sin(a) * r, -0.02 - 0.1 * Math.sqrt(1 - (1 - u) ** 2) - 0.012 * Math.cos(a * 8) * u * (1 - u) * 4]; }, (u, v) => deep.clone().lerp(mid, 0.5 + 0.4 * Math.cos(v * PI * 16))), shell, [0, 0, 0], g);
   k.mesh(k.disc([[0.15, 0.05], [0.12, 0.03], [0, 0.02]], 40), k.dark({ color: '#120d18' }), [0, 0, 0], g); // the well the heart sits in
   // Hexagonal cells round it, one in three dark.
   const wall = k.lathe([[0, 1], [0.7, 1], [0.8, 0.86], [0.3, 0.74], [0.3, 0]], 6).rotateY(-PI / 2);
   for (let i = 0; i < 24; i++) {
-    const a = ((i + 0.5) / 24) * PI * 2, at: XYZ = [Math.cos(a) * 0.275, Math.sin(a) * 0.275, 0.078];
+    const a = ((i + 0.5) / 24) * FULL_TURN, at: XYZ = [Math.cos(a) * 0.275, Math.sin(a) * 0.275, 0.078];
     const cell = k.mesh(wall, shell, at, g);
     cell.scale.setScalar(0.034);
     cell.rotation.z = a;

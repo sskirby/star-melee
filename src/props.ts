@@ -14,6 +14,7 @@ import { lookUp } from './util.ts';
 import { CLAW_EYE, CLAW_SCALE } from './claw-shape.ts';
 import type { Color, DroneType, ModelConfig } from './types.ts';
 import { wave } from './curves.ts';
+import { FULL_TURN } from './angles.ts';
 
 /** How a moving part of a drone or projectile animates (see animateParts). */
 export type PartAnim =
@@ -122,7 +123,7 @@ const wave3Drones: Record<string, DroneBuilder> = {
     mesh(lathe([[0.1, 0.62], [0.3, 0.62]], 12), plain('#8a2a1a', { roughness: 0.6 }), [0, 0, 0], g);
     const spikes = new THREE.Group();
     for (let i = 0; i < 6; i++) {
-      const a = (i / 6) * PI * 2;
+      const a = (i / 6) * FULL_TURN;
       const sp = mesh(new THREE.ConeGeometry(0.07, 0.5, 5), dark(), [0.95, Math.cos(a) * 0.3, Math.sin(a) * 0.3], spikes);
       sp.rotation.z = -PI / 2;
     }
@@ -141,7 +142,7 @@ const wave3Drones: Record<string, DroneBuilder> = {
     const feet = markMoving(new THREE.Group());
     feet.userData.anim = { type: 'twitch', amp: 0.12, speed: 7, phase: 0, axis: 'z', sign: 1 };
     for (let i = 0; i < 9; i++) {
-      const a = (i / 9) * PI * 2, x = Math.cos(a), y = Math.sin(a);
+      const a = (i / 9) * FULL_TURN, x = Math.cos(a), y = Math.sin(a);
       mesh(taperTube([V3(x * 0.98, y * 0.98, -0.12), V3(x * 0.72, y * 0.72, 0.22), V3(x * 0.24, y * 0.24, 0.68)], 0.09, 0.04, 8, 5), shell, [0, 0, 0], g);
       mesh(taperTube([V3(0, 0, 0), V3(0.35, 0, 0.05), V3(0.55, 0, -0.2)], 0.12, 0.04, 8, 5), foot, [x * 0.85, y * 0.85, -0.2], feet).rotation.z = a;
     }
@@ -205,7 +206,7 @@ const projectiles: Record<string, ProjectileBuilder> = {
     mesh(lathe([[0.55, 0.44], [0.85, 0.37]], 16), plain(color, { roughness: 0.5, metalness: 0.4 }), [0, 0, 0], g);
     for (let i = 0; i < 4; i++) {
       const fin = mesh(slab(finShape(), 0.06, 0.02), dark(), [0, 0, 0], g);
-      fin.rotation.x = (i / 4) * PI * 2 + PI / 4;
+      fin.rotation.x = (i / 4) * FULL_TURN + PI / 4;
     }
     const tip = mesh(new THREE.SphereGeometry(0.12, 8, 6), glow('#ff4040', 2.5), [1.45, 0, 0], g);
     tip.userData.anim = { type: 'blink', speed: 6 };
@@ -226,7 +227,7 @@ const projectiles: Record<string, ProjectileBuilder> = {
     g.add(spin);
     const orbit = new THREE.Group();
     for (let i = 0; i < 4; i++) {
-      const a = (i / 4) * PI * 2;
+      const a = (i / 4) * FULL_TURN;
       const sh = mesh(new THREE.OctahedronGeometry(0.22, 0), shell, [Math.cos(a) * 1.1, Math.sin(a) * 1.1, 0.2], orbit);
       sh.scale.set(1.8, 0.7, 0.7);
       sh.rotation.z = a;
@@ -393,7 +394,7 @@ const wave3Projectiles: Record<string, ProjectileBuilder> = {
     mesh(new THREE.SphereGeometry(0.55, 16, 12), glow('#ffffff', 3), [0, 0, 0], g);
     const shell = new THREE.Group();
     for (let i = 0; i < 6; i++) {
-      const p = mesh(new THREE.SphereGeometry(1, 12, 8, (i / 6) * PI * 2 + 0.08, PI / 3 - 0.16), plain('#5a5e66', { roughness: 0.5, metalness: 0.8 }), [0, 0, 0], shell);
+      const p = mesh(new THREE.SphereGeometry(1, 12, 8, (i / 6) * FULL_TURN + 0.08, PI / 3 - 0.16), plain('#5a5e66', { roughness: 0.5, metalness: 0.8 }), [0, 0, 0], shell);
       p.scale.setScalar(0.95);
     }
     shell.userData.anim = { type: 'spin', speed: 2 };
