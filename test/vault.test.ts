@@ -121,8 +121,8 @@ for (const [who, ours, theirs] of [['whoever fails a trial', 0, 5], ['whoever co
   });
 
   test(`${who} gets ${theirs ? 'no scan' : 'a scan'} of the ship`, () => {
-    const { id, came } = tried(ours, theirs);
-    assert.deepEqual(came.scanned?.map((s) => s.id) ?? came.blueprints, theirs ? [] : [id]);
+    const { c, id } = tried(ours, theirs);
+    assert.equal(c.state.scans?.[id], theirs ? undefined : 1);
   });
 
   test(`${who} is told that the vault shuts for good`, () => {
