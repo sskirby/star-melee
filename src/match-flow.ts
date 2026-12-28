@@ -10,7 +10,7 @@ import { AIPilot } from './ai.ts';
 import { loadArena, loadLocalChoices, loadName, saveArena, saveLocalChoices, saveName, type LocalChoices, type PlayerChoice, type RoomToReopen, type SeatChoice } from './choices.ts';
 import { resultCue, type ResultCue } from './fight-cues.ts';
 import { COOP_SIDES } from './coop.ts';
-import { battleTheme, type BattleSetting } from './terrain.ts';
+import { battleTheme, hazardsWith, type BattleSetting } from './terrain.ts';
 import { checkArena, isCustom, ownArena, ruleOf, sameArena, underRule, type ArenaChoice } from './arena-choice.ts';
 import type { CustomHazards } from './custom-hazards.ts';
 import type { HazardLevel } from './hazard-level.ts';
@@ -66,6 +66,8 @@ export interface PlayerPick extends Fleet {
   chosen?: number;
   /** Melees between two teams: which one this player is in (src/sides.ts). They fly its ships then (MatchFlow.fleets), not those of `team`. */
   side?: number;
+  /** ...and which one that was before everyone was on one team with a mission, for when there are two again. Never sent online. */
+  sideBefore?: number;
   /** Team battles and melees: the row of the column that this player's keys are on: 0 the budget, 1 the first ship, ... (teamRow). Never sent online. */
   row?: number;
   /** Melees: what they call themselves, whether their page is out of sight, and whether they were lost in the middle of the match, so that the computer flies for them. */
@@ -157,9 +159,8 @@ export abstract class MatchFlow {
   private pickedMission: MissionChoice | null = null;
   /** Each team's ships in one, by side: the first are those its players start in, and whoever loses a ship flies the next. None before there are teams. Online the host's word. */
   fleets: SideFleet[] = [];
-  /** The fleets that two teams last had, and those of a team with a mission: a look at the other changes neither. And who was on which side when there were two. */
+  /** The fleets that two teams last had, and those of a team with a mission: a look at the other changes neither. */
   lastFleets: Partial<Record<MeleeSides, SideFleet[]>> = {};
-  private readonly sideBefore = new WeakMap<PlayerPick, number>();
   /** The seats and fleets of this keyboard's melee, while online play has others. */
   private seatsHere: Pick<MatchFlow, 'crowd' | 'fleets' | 'lastFleets'> = { crowd: [], fleets: [], lastFleets: {} };
   /** What the menu was last set to for local play: remembered in this browser, and put back after playing online. */
@@ -359,8 +360,8 @@ export abstract class MatchFlow {
   /** For reports: whether the rules, ships or teams played with are tweaked, or those of the campaign in one. */
   get fightTweaked(): 'yes' | 'no' {
     const { tweaks: { files }, mode, inMission, online } = this;
-    // (A guest's own tweaks aren't in use: those of the host's missions are in tweaksInUse.)
-    return this.tweaksInUse || (mode === 'campaign' && files?.['config/campaign.json']) || (inMission && !online?.me && tweaksMissions(files)) ? 'yes' : 'no';
+    // (A guest's own tweaks aren't in use.)
+    return this.tweaksInUse || (mode === 'campaign' && files?.['config/campaign.json']) || (inMission && (online?.me ? online.hostTweaks : tweaksMissions(files))) ? 'yes' : 'no';
   }
 
   /** A ship id that is known to exist (picked from this config's own list). */
@@ -417,8 +418,12 @@ export abstract class MatchFlow {
   rememberChoices(): void {
     if (this.online) return;
     const { crowd, localChoices: { crowd: before, extras: handicaps } } = this;
-    const seats = crowd.length ? crowd.map(({ human, skill, chosen, side }) => ({ human, skill, ...(chosen !== undefined && { budget: chosen }), ...(side !== undefined && { side }) })) : before;
-    const extras = this.fleets.length ? TEAMS.map((_, side) => this.fleets[side]?.extra ?? handicaps?.[side] ?? 0) : handicaps;
+    const seats = crowd.length ? crowd.map((p) => {
+      const { human, skill, chosen } = p, side = this.inMission ? p.sideBefore : p.side;
+      return { human, skill, ...(chosen !== undefined && { budget: chosen }), ...(side !== undefined && { side }) };
+    }) : before;
+    // (What a team with a mission has besides is no handicap of the blue one.)
+    const teams = this.sides === 'teams' ? this.fleets : this.lastFleets.teams, extras = teams?.length ? teams.map((f) => f.extra) : handicaps;
     this.localChoices = { mode: this.mode, ...(this.sides === 'teams' && { twoTeams: true }), ...(this.sides === 'pve' && { pve: true }), ...(this.pickedMission && { mission: this.pickedMission }), ...(extras?.some(Boolean) && { extras }), ...(this.gauntlet.todayPicked && { today: true }), ...(this.coop.together && { together: true }), ...(seats && { crowd: seats }), players: this.pair.map(({ ship, human, target, skill, chosen, sort }) => ({ ship, human, ...(target ? { target } : {}), skill, sort, ...(chosen !== undefined && { budget: chosen }) })) };
     // With the player's tweaks off for this visit, a ship of theirs may be missing from the menu: that is no reason to forget it.
     if (!(this.tweaks.tweaksOff && this.tweaks.saved)) saveLocalChoices(this.localChoices);
@@ -481,8 +486,8 @@ export abstract class MatchFlow {
     if (this.online && this.online.me !== 0) { this.online.askMode('melee', { sides }); return; }
     // (Everyone is on one side in a mission: that says nothing of who wants to fight whom.)
     for (const p of this.crowd) {
-      if (this.inMission) p.side = this.sideBefore.get(p);
-      else if (sides === 'pve' && p.side !== undefined) this.sideBefore.set(p, p.side);
+      if (this.inMission) p.side = p.sideBefore;
+      else if (sides === 'pve' && p.side !== undefined) p.sideBefore = p.side;
     }
     if (this.inTeams) this.lastFleets[this.sides] = this.fleets;
     if (sides !== 'free') this.fleets = this.lastFleets[sides] ?? this.fleets;
@@ -761,6 +766,7 @@ export abstract class MatchFlow {
     const seats: Partial<SeatChoice>[] = (this.localChoices.crowd ?? [{}, {}, {}]).slice(0, MELEE_SEATS);
     while (seats.length < (this.sides === 'pve' ? 1 : LEAST_SEATS)) seats.push({});
     this.crowd = seats.map((seat, i) => this.newcomer(i === 0 || (i === 1 && !!seat.human && !this.touchOnly), seat));
+    if (this.inMission) for (const p of this.crowd) p.sideBefore = p.side;
   }
 
   /** Whether a person can still take a seat at this keyboard: only one besides player 1, and by touch alone nobody. */
@@ -974,7 +980,7 @@ export abstract class MatchFlow {
   newWorld(seats: Seat[], seed = Math.floor(Math.random() * 2 ** 32), { hazards, setting, practice = false, help, ...rules }: FightStart = {}): void {
     this.fightNames = seats.map((s) => s.name ?? '');
     this.fightCrowd = null; // (a mode with more than two in it sets it)
-    const hazardLevel = hazards ?? this.arena.hazards;
+    const hazardLevel = hazardsWith(hazards ?? this.arena.hazards, setting);
     this.fightRule = (hazards === undefined && ruleOf(this.config.game.arenaRules, this.arena.rule, seed)) || null;
     if (this.fightRule) ({ seats, teamFleets: rules.teamFleets } = underRule(this.fightRule, seats, rules.teamFleets));
     const theme = battleTheme(this.config.game, hazardLevel, seed, setting);

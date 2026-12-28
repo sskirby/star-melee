@@ -574,3 +574,15 @@ for (const [width, height, phone] of [[667, 311, true], [756, 308, true], [1024,
     });
   });
 }
+
+test.describe('a phone held upright', () => {
+  test.use({ viewport: { width: 311, height: 667 }, hasTouch: true, isMobile: true });
+  test('has the remembered mission in view once it is turned', async ({ page }) => {
+    await noPixels(page);
+    await openGame(page);
+    await page.evaluate(() => { const g = window.kirbyMelee; g.setMode('melee'); g.setSides('pve'); g.setMission({ id: 'storm' }); });
+    await openGame(page);
+    await page.setViewportSize({ width: 667, height: 311 });
+    await expect(page.locator('[data-mission="storm"]')).toBeInViewport({ ratio: 0.95 });
+  });
+});

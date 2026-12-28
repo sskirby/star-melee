@@ -1814,7 +1814,7 @@ export class OnlineSession {
   playWith(config: Config, hash: string, files: TweakFiles, changed: boolean): void {
     const g = this.game;
     this.hostTweaks = countFightFiles(files) || Number(tweaksMissions(files));
-    g.useGameConfig({ ...config, tweaks: this.hostTweaks });
+    g.useGameConfig({ ...config, tweaks: countFightFiles(files) });
     this.configHash = hash;
     this.settled = true;
     this.sayHello(); // before our pick (showMenu), so the host counts it

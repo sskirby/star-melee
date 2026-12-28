@@ -243,8 +243,14 @@ function MissionColumn({ g }: GameProps) {
   const { missions } = g.config.campaign, picked = missionOf(g.config.campaign, g.mission), may = g.mayPickMode, list = useRef<HTMLDivElement>(null);
   // (On a phone only two or three fit. The list alone moves, not the columns.)
   useLayoutEffect(() => {
-    const all = list.current!.getBoundingClientRect(), one = list.current!.querySelector('[aria-pressed="true"]')!.getBoundingClientRect();
-    list.current!.scrollTop += Math.max(0, one.bottom - all.bottom) + Math.min(0, one.top - all.top);
+    const box = list.current!, show = () => {
+      const all = box.getBoundingClientRect(), one = box.querySelector('[aria-pressed="true"]')!.getBoundingClientRect();
+      box.scrollTop += Math.max(0, one.bottom - all.bottom) + Math.min(0, one.top - all.top);
+    };
+    show();
+    const resized = new ResizeObserver(show); // (a phone was turned)
+    resized.observe(box);
+    return () => resized.disconnect();
   }, [picked.id]);
   return (
     <Panel color={g.config.game.render.teamColors.orange[0]} id="mission" className="flex w-[480px] min-w-[270px] flex-1 flex-col px-3.5 py-3 phone:min-w-[250px] phone:px-2 phone:py-1.5">
