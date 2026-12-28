@@ -1,11 +1,11 @@
 // Player tweaks to the config files, saved in the browser.
 //
 // A tweak is stored as a JSON Merge Patch (RFC 7386) against the file the
-// server sends: only the fields that changed, with null meaning "removed".
+// game ships with: only the fields that changed, with null meaning "removed".
 // So a saved tweak keeps working, and keeps picking up everything else,
 // when the game's own config files change later. Arrays are replaced whole,
 // but for the ship list, whose tweak says which ships were added and removed.
-// A tweak for a file the server doesn't have (a new ship) is the whole file.
+// A tweak for a file the game doesn't have (a new ship) is the whole file.
 //
 // Tweaks carry the config format version they were made with; migrations.ts
 // updates old ones when the format changes.
@@ -13,7 +13,6 @@
 // Nothing in here touches the DOM, so it also runs under Node for the tests.
 
 import { CONFIG_VERSION, migrateTweaks } from './migrations.ts';
-import { DownloadError } from './config.ts';
 import { diffPatch, mergePatch, sameJson } from './merge-patch.ts';
 import { fillIn, kindOf } from './schema.ts';
 import { BlockedError, browserStorage, keepIn } from './storage.ts';
@@ -51,7 +50,7 @@ function shipChange(shipped: string[], ships: string[]): ShipListChange {
   return sameJson(changeShips(shipped, change), ships) ? change : { ...change, order: [...ships] };
 }
 
-/** The config file at `path`, `base` as the server sends it, with this tweak. A setting the game needs that the tweak removes is put back. */
+/** The config file at `path`, `base` as the game ships it, with this tweak. A setting the game needs that the tweak removes is put back. */
 export function applyTweak(path: string, base: Json, patch: Json): Json {
   const kind = kindOf(path);
   // (A list, as in tweaks written by hand, takes the place of the whole list. Any other object does too, and is refused.)
@@ -61,7 +60,7 @@ export function applyTweak(path: string, base: Json, patch: Json): Json {
   return kind ? fillIn(kind, file, base) : file;
 }
 
-/** The tweak that turns the config file at `path`, `base` as the server sends it, into `edited` (undefined if it needs none). */
+/** The tweak that turns the config file at `path`, `base` as the game ships it, into `edited` (undefined if it needs none). */
 export function tweakFor(path: string, base: Json, edited: Json): Json {
   const kind = kindOf(path);
   const patch = diffPatch(base, kind ? fillIn(kind, edited, base) : edited);
@@ -89,8 +88,7 @@ export function tweakedReadJson(readJson: ReadJson, files: TweakFiles | null | u
     let base;
     try {
       base = await readJson(path);
-    } catch (e) {
-      if (e instanceof DownloadError || /not valid JSON/.test((e as Error).message)) throw e;
+    } catch {
       base = {}; // a file that only exists as a tweak, e.g. a new ship
     }
     return applyTweak(path, base, patch); // (loadConfig checks the result)
@@ -115,7 +113,7 @@ export function tweaksCampaign(files: TweakFiles = {}): boolean {
 }
 
 export const MAX_TWEAKS_BYTES = 512 * 1024;
-/** Each file is fetched and checked on its own: more than this is no real mod, only a long wait. */
+/** Each file is checked on its own: more than this is no real mod, only a long wait. */
 const MAX_TWEAKED_FILES = 400;
 
 /** Tweaks from outside (an import, an online host): only config files, as objects, of a sane size. Throws if not. */

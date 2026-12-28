@@ -2,7 +2,6 @@
 // one team attacks, a tow job that one team is there to stop, the menu that offers them, how such a fight ends, and the same online.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { readFile } from 'node:fs/promises';
 import { openGame, words, type BareGame } from './bare-game.ts';
 import { byId, run, weightless } from './arena.ts';
 import { readJson } from './helpers.ts';
@@ -675,9 +674,8 @@ test('online a guest has their own goals back after a host who had tweaked them'
   assert.equal(r.guest.config.missions.tugs.mass, 77);
 });
 
-test('goals tweaked on the menu count in the next fight, without a reload', async (t) => {
+test('goals tweaked on the menu count in the next fight, without a reload', async () => {
   const { game } = await openGame();
-  t.mock.method(globalThis, 'fetch', async (path: string) => new Response(await readFile(path)));
   await game.applyTweaks({ 'config/missions.json': { tugs: { mass: 20 } } });
   game.setMode('melee');
   game.setSides('teams');

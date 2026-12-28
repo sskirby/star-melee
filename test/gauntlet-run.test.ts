@@ -2,7 +2,6 @@
 // the result and the best runs. (Its rules: test/gauntlet.test.ts. Layout, focus and touch: e2e/gauntlet.spec.ts.)
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { readFile } from 'node:fs/promises';
 import { openGame, words, type BareGame } from './bare-game.ts';
 import { inALine, readJson } from './helpers.ts';
 import { graftOf } from '../src/improvements.ts';
@@ -492,9 +491,8 @@ test('a fight that failed to start can be tried again', async () => {
   assert.equal(game.gauntlet.run!.upgrades.length, 1);
 });
 
-test('tweaks saved on the menu count in the run that is started next', async (t) => {
+test('tweaks saved on the menu count in the run that is started next', async () => {
   const p = await menu();
-  t.mock.method(globalThis, 'fetch', async (path: string) => new Response(await readFile(path)));
   await p.game.applyTweaks({ 'config/gauntlet.json': { choices: 2, graft: 0 } });
   p.press('Enter');
   win(p);

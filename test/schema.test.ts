@@ -4,7 +4,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { readdirSync, readFileSync } from 'node:fs';
 import { readFile } from 'node:fs/promises';
-import { fromTweaks, loadConfig } from '../src/config.ts';
+import { loadConfig } from '../src/config.ts';
 import { ABILITY_DEFAULTS } from '../src/config-defaults.ts';
 import { checkFile, fillIn, checkValue, ConfigError, describeProblems, kindOf, type Problem, type Schema } from '../src/schema.ts';
 import { asReported } from '../src/telemetry.ts';
@@ -81,9 +81,6 @@ test('the checker knows every keyword the schemas use', () => {
   for (const [file, text] of Object.entries(configSchemas())) visit(JSON.parse(text), file);
 });
 
-/** The files as a mod's copy of the game has them, this one changed. */
-const modded = (file: string, change: (value: Json) => Json) => async (path: string) => (path === file ? change(await fsRead(path)) : fsRead(path));
-
 /** The game's config as shipped. */
 const shipped = await load({});
 
@@ -114,47 +111,13 @@ for (const [what, files, part] of [
   });
 }
 
-test('a setting taken out of a file takes the value in the mod being played, not the game it came from', async () => {
-  const read = modded(GAME, (game) => ({ ...game, render: { ...game.render, starCount: 7 } }));
-  assert.equal((await loadConfig(tweakedReadJson(read, { [GAME]: { render: { starCount: null } } }))).game.render.starCount, 7);
-});
-
-/** The config of a mod whose game.json has only these two settings. */
-const smallMod = () => loadConfig(modded(GAME, () => ({ arena: { width: 3000 }, render: { quality: { low: { maxPixelRatio: 1 } } } })));
-/** The files as a mod has them that leaves this one out. */
-const without = (file: string) => async (path: string) => { if (path === file) throw new Error(`Could not load ${path} (404)`); return fsRead(path); };
-
-test('a mod can leave out what it does not change', async () => {
-  const { game } = await smallMod();
-  assert.deepEqual(game.arena, { ...shipped.game.arena, width: 3000 });
-  assert.deepEqual(game.ai, shipped.game.ai);
-  assert.deepEqual(Object.keys(game), Object.keys(shipped.game), 'in the order of the shipped file');
-});
-
-test('a mod that leaves out a quality level does not get the shipped one', async () => {
-  const { game } = await smallMod();
-  assert.deepEqual(game.render.quality, { low: { ...shipped.game.render.quality.low, maxPixelRatio: 1 } });
-});
-
 test('every config file is of a kind that the game knows', () => {
   for (const name of readdirSync('config').filter((file) => file.endsWith('.json'))) assert.equal(kindOf(`config/${name}`), name.slice(0, -'.json'.length));
-});
-
-test('a mod can leave out a whole file', async () => {
-  for (const [kind, file] of [['sound', 'config/sound.json'], ['net', 'config/net.json'], ['teams', 'config/teams.json'], ['gauntlet', 'config/gauntlet.json'], ['campaign', 'config/campaign.json'], ['missions', 'config/missions.json']] as const) {
-    assert.deepEqual((await loadConfig(without(file)))[kind], shipped[kind], kind);
-  }
-});
-
-test('tweaks of a file that a mod leaves out still count', async () => {
-  const { net } = await loadConfig(tweakedReadJson(without('config/net.json'), { 'config/net.json': { pingSeconds: 3 } }));
-  assert.equal(net.pingSeconds, 3);
 });
 
 test('a setting the game needs that no shipped file has is missing', async () => {
   await assertRefused({ [GAME]: { match: { startPositions: [] } } }, 'startPositions needs at least 2 in its list, not 0');
   await assertRefused({ [GAME]: { render: { quality: { high: null, low: null } } } }, 'quality needs "high" or "low"');
-  await assertFails(loadConfig(modded(SINGULARITY, (ship) => { delete ship.secondary.well.strength; return ship; })), 'singularity_frigate.json: secondary.well.strength is missing');
 });
 
 const abilityShip = (primary: object) => ({ id: 'x', name: 'X', primary });
@@ -581,14 +544,6 @@ for (const [what, secondary, says] of [
   test(`a signature that would give its ship ${what} is left out`, () => assertLeftOut(signed({ ...TWINS, change: { secondary } }), 'talon_interceptor.json: signature doesn\'t go with', says));
 }
 
-test('a broken file is an error, even one the game can do without', async () => {
-  for (const file of ['config/sound.json', 'config/net.json', 'config/teams.json', 'config/gauntlet.json', 'config/campaign.json', 'config/missions.json']) {
-    const broken = (message: string) => loadConfig(async (path) => { if (path === file) throw new Error(message); return fsRead(path); });
-    await assertFails(broken(`${file} is not valid JSON: oops`), 'not valid JSON');
-    await broken(`Could not load ${file} (404)`);
-  }
-});
-
 test('a ship file that holds no object is an error', async () => {
   await assert.rejects(loadConfig(async (path) => (path === TALON ? null : fsRead(path))), /talon_interceptor\.json:? must be an object/);
 });
@@ -634,14 +589,6 @@ test('a note among the sounds is not checked, and cannot be played either', asyn
   const { sound } = await load({ 'config/sound.json': { sounds: { _boom: { wave: 'custom' } }, events: { hit: '_boom' } } });
   assert.equal(sound.sounds?._boom, undefined);
   assert.ok(sound.sounds?.blaster);
-});
-
-test('problems the files have without the tweaks are not put down to the tweaks', async () => {
-  const mod = modded(GAME, (game) => ({ ...game, modField: 1 }));
-  let found: Problem[] = [];
-  await loadConfig(tweakedReadJson(mod, { [GAME]: { zzz: 3 } }), (problems) => { found = problems; });
-  assert.equal(found.length, 2);
-  assert.equal(describeProblems(await fromTweaks(found, mod)), `${GAME}: zzz is not a setting the game knows`);
 });
 
 test('a big file is checked quickly, and what is wrong with it is not lost', async () => {
