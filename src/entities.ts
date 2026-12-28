@@ -62,6 +62,12 @@ export interface Platform extends Body {
   aim: number;
   /** Seconds until it may aim again. */
   rest: number;
+  /** How far from the middle of the central body its orbit is. */
+  out: number;
+  /** How far it is on its way up from a new central body, or down into the one that goes (src/sim/launch.ts), from 0 to 1. It does nothing then, and nothing touches it. */
+  presence?: number;
+  /** It is on its way down: out of its orbit, or back the way it came as it hadn't got there yet. */
+  leaving?: 'dive' | 'back';
 }
 
 /** A mine of a field that circles the central body (src/sim/mines.ts). Its `side` is nobody's, and its `mass` 0: nothing moves it. */
@@ -75,6 +81,9 @@ export interface Mine extends Body {
   hp: number;
   /** Seconds until it blows up, once it is set off. 0 until then. */
   fuse: number;
+  /** As for a platform. */
+  presence?: number;
+  leaving?: 'dive' | 'back';
 }
 
 /** An unarmed ship of a convoy, which nobody flies (src/sim/convoy.ts). Its `mass` is 0: nothing moves it off its way. */
@@ -267,7 +276,7 @@ export interface Ship extends Body {
   heldShot: Record<Slot, boolean>;
   centralBodyHitCooldown: number;
   /** Set when a crash finished the ship off: what it hit and how fast (see src/roast.ts). */
-  crashedInto: { what: 'centralBody' | 'singularity' | 'asteroid'; speed: number } | null;
+  crashedInto: { what: 'centralBody' | 'singularity' | 'asteroid'; speed: number; /** What the central body was called, which may be another a moment later. */ name?: string } | null;
   /** Seconds since it was lost. */
   lostFor: number;
   /**

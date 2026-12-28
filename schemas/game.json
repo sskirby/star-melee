@@ -120,6 +120,26 @@
     },
     "minefield": {
      "$ref": "#/definitions/MinefieldConfig"
+    },
+    "change": {
+     "type": "object",
+     "properties": {
+      "delaySeconds": {
+       "$ref": "#/definitions/NonNegative"
+      },
+      "seconds": {
+       "$ref": "#/definitions/Positive"
+      }
+     },
+     "required": [
+      "delaySeconds",
+      "seconds"
+     ],
+     "additionalProperties": false,
+     "description": "How it turns into another, in a melee where it does so after every ship lost.",
+     "patternProperties": {
+      "^_": {}
+     }
     }
    },
    "required": [
@@ -129,7 +149,8 @@
     "y",
     "restitution",
     "damagePerSpeed",
-    "minDamage"
+    "minDamage",
+    "change"
    ],
    "additionalProperties": false,
    "description": "Where the central body is, how it pulls and hits, and its hazards. How it looks (and its kind) comes from variety.centralBodyTypes.",

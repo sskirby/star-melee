@@ -153,6 +153,9 @@ for (const device of ['computer', 'touch'] as const) test.describe(device === 't
         await page.evaluate((side) => window.kirbyMelee.openSidePage(side), side);
         await look(page, `${side}${where}`, { fits: online && side === 'howToPlay' ? 'nowhere' : fits });
       }
+      await page.evaluate(() => { const g = window.kirbyMelee; g.setMode('melee'); g.openSidePage('arena'); }); // (which asks one thing more there)
+      await look(page, `arena of a melee${where}`, { fits: 'everywhere' });
+      await page.evaluate(() => window.kirbyMelee.setMode('duel'));
     }
     await page.reload();
     await page.waitForFunction(() => window.kirbyMelee);

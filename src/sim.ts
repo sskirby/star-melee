@@ -25,6 +25,7 @@ import { placeDefenses, placePlatforms, structures, updatePlatforms, type Platfo
 import { paceOf, updateZones } from './sim/fields.ts';
 import { addJetPush, makeHazard, updateHazards } from './sim/hazards.ts';
 import { shipsToCome, updateGates } from './sim/gates.ts';
+import { updateBodyChange, type BodyChange } from './sim/new-body.ts';
 import type { AmbushPlan } from './sim/ambush.ts';
 import { placeTug, updateTug, type TugPlan } from './sim/tug.ts';
 import { convoyThrough, convoyWonBy, huntersOf, placeConvoy, updateConvoys, type ConvoyPlan } from './sim/convoy.ts';
@@ -75,6 +76,8 @@ export interface WorldOptions {
   wayOut?: WayOutConfig;
   /** Nobody runs out of ships: the last of each player's comes again and again, so the fight never ends (default: no). Such a world can't be saved (src/netstate.ts). */
   endless?: boolean;
+  /** The central body changes into another whenever a ship is lost (default: no). See src/sim/new-body.ts. */
+  bodyChanges?: boolean;
   /** The most things there may be in it: creating more throws (default: no limit). */
   maxBodies?: number;
 }
@@ -183,6 +186,10 @@ export class World {
   winner: number | null = null;
   endTimer: number | null = null;
   centralBody: CentralBody;
+  /** Whether it changes whenever a ship is lost, the change that is under way or about to be, and how many bodies there have been, with the one that is coming. */
+  readonly bodyChanges: boolean;
+  bodyChange: BodyChange | null = null;
+  bodiesSoFar = 1;
   /** Gravitational constant times the central body's mass. */
   GM: number;
   /** The energy each player's ship has used on its own abilities so far, for the computer pilot (what an enemy drained isn't in it). Not saved: online only the host flies computers, and its world is never replaced. */
@@ -229,6 +236,7 @@ export class World {
     if (hazard) this.add(this.hazards, hazard);
 
     this.endless = opts.endless ?? false;
+    this.bodyChanges = opts.bodyChanges ?? false;
     const { teamFleets } = opts, seats = seated.map(seatOf), sides = seats.map(({ side }, i) => side ?? i);
     this.teamed = !!teamFleets;
     this.seats = seats;
@@ -512,6 +520,7 @@ export class World {
     this.asteroids = this.asteroids.filter((a) => a.alive);
     this.walls = this.walls.filter((w) => w.alive);
     updateAsteroidSupply(this);
+    updateBodyChange(this);
     updateGates(this);
     this.checkEnd();
   }

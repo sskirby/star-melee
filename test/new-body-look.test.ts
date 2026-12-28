@@ -1,0 +1,120 @@
+// How a central body that changes into another looks (src/views/central-body.ts, src/fx/reveal.ts, src/fx/launch-flame.ts), in the
+// real renderer. The rules: test/new-body.test.ts. That its shaders compile: e2e/effects.spec.ts.
+import './fakes/no-pictures.ts';
+import { test } from 'node:test';
+import assert from 'node:assert/strict';
+import { Mesh, RingGeometry, ShaderMaterial, type MeshBasicMaterial } from 'three';
+import { openGame } from './bare-game.ts';
+import { BetweenSteps } from '../src/between-steps.ts';
+import type { CentralBodyView } from '../src/views/central-body.ts';
+import type { CentralBodyKind } from '../src/types.ts';
+
+/** (The wreck of the lost ship makes a picture, which nothing here looks at.) */
+Object.assign(globalThis, { ImageData: class {} });
+
+/** A melee whose first body is of one kind and the next of another, a moment after a ship was lost. */
+async function afterLoss({ from = 'star', to = 'planet', armed = false }: { from?: CentralBodyKind; to?: CentralBodyKind; armed?: boolean } = {}) {
+  const { game: k } = await openGame(armed ? { tweaks: { 'config/game.json': { centralBody: { minefield: { share: 1 }, defensePlatforms: { perPlanet: 2 } } } } } : {});
+  k.setMode('melee');
+  k.setArena({ changing: true });
+  for (let seed = 1; ; seed++) {
+    k.startMatch({ seed });
+    if (k.world!.theme.centralBody.kind !== from) continue;
+    k.world!.damageShip(k.world!.ships[0], 9999);
+    if (k.world!.bodyChange?.to.kind === to) break;
+  }
+  k.startsIn = 0;
+  k.setRendering(true);
+  /** (Nobody else is lost meanwhile: made safe on every tick, as an ability that does so for a moment ends it.) */
+  const play = (seconds: number) => { for (let i = 0; i < Math.round(seconds * 60); i++) { for (const s of k.world!.ships) { s.invuln = 99; s.crew = Math.max(s.crew, 1); } k.tick(1 / 60); } };
+  return { k, w: k.world!, r: k.renderer, play };
+}
+const linesOf = (v: CentralBodyView) => v.reveal.line.value / v.obj.scale.x / v.body.radius;
+const shadersOf = (v: CentralBodyView) => { const all: ShaderMaterial[] = []; v.obj.traverse((o) => { if (o instanceof Mesh && o.material instanceof ShaderMaterial) all.push(o.material); }); return all; };
+
+test('halfway both bodies are there, on two sides of the same line', async () => {
+  const { r, play } = await afterLoss();
+  play(1.5);
+  assert.deepEqual(r.bodies.map((v) => v.reveal.side.value).sort(), [-1, 1]);
+  const [a, b] = r.bodies.map((v) => v.reveal.line.value);
+  assert.ok(Math.abs(a - b) < 1e-6);
+});
+
+for (const [from, to] of [['star', 'planet'], ['planet', 'blackHole'], ['blackHole', 'star']] as const) test(`every part of both is cut off along the line (${from} to ${to})`, async () => {
+  const { r, play } = await afterLoss({ from, to });
+  play(1);
+  for (const v of r.bodies) for (const m of shadersOf(v)) assert.equal(m.uniforms.revealLine, v.reveal.line);
+});
+
+test('nothing of the new body shows before the old one starts to go', async () => {
+  const { r, play } = await afterLoss({ from: 'planet', to: 'blackHole' });
+  play(0.2);
+  assert.ok(linesOf(r.bodies.at(-1)!) < -3.5, `${linesOf(r.bodies.at(-1)!)} radii`);
+});
+
+test('the old body is freed once it is gone', async () => {
+  const { r, play } = await afterLoss();
+  play(0.1);
+  const [old] = r.bodies;
+  let freed = 0;
+  shadersOf(old)[0].addEventListener('dispose', () => freed++);
+  play(4);
+  assert.deepEqual([r.bodies.length, freed, old.obj.parent], [1, 1, null]);
+});
+
+test('the rings of its pull fade as it goes', async () => {
+  const { r, play } = await afterLoss();
+  play(0.1);
+  const { material } = r.bodies[0].gravityRings.children[0] as Mesh<never, MeshBasicMaterial>, whole = material.opacity;
+  play(1.4);
+  assert.ok(material.opacity < whole * 0.7);
+});
+
+test('sparks bounce off the body as big as it is at that moment', async () => {
+  const { w, r, play } = await afterLoss();
+  play(1.5);
+  assert.ok(Math.abs(r.ground.r - w.centralBody.r) < 1.5);
+  play(2);
+  assert.equal(r.ground.r, w.centralBody.r);
+});
+
+test('it grows and its line moves between two steps too', async () => {
+  const { w, play } = await afterLoss();
+  play(1);
+  const between = new BetweenSteps(w), before = [w.centralBody.r, w.bodyChange!.since];
+  w.step();
+  const after = [w.centralBody.r, w.bodyChange!.since];
+  between.draw(0.5, () => [w.centralBody.r, w.bodyChange!.since].forEach((x, i) => assert.ok(Math.abs(x - (before[i] + after[i]) / 2) < 1e-9)));
+  assert.deepEqual([w.centralBody.r, w.bodyChange!.since], after);
+});
+
+for (const what of ['mines', 'platforms'] as const) {
+  /** One of a new planet's, `seconds` after the loss, and what it is drawn with. */
+  const launched = async (seconds: number) => {
+    const { w, r, play } = await afterLoss({ armed: true });
+    play(seconds);
+    const [e] = w[what], { obj } = r.views.get(e.id)!, rings: Mesh<RingGeometry, MeshBasicMaterial>[] = [];
+    obj.traverse((o) => { if (o instanceof Mesh && o.geometry instanceof RingGeometry) rings.push(o); });
+    return { e, obj, flame: obj.children.at(-1)!, ring: rings[0].material.opacity, play };
+  };
+
+  test(`${what} are launched small, and are full grown in their orbits`, async () => {
+    const { obj, play } = await launched(2.5);
+    assert.ok(obj.scale.x < 0.6, `${obj.scale.x}`);
+    play(3);
+    assert.equal(obj.scale.x, 1);
+  });
+
+  test(`the engines of ${what} burn, and go out just before they are in their orbits`, async () => {
+    assert.equal((await launched(2.5)).flame.visible, true);
+    const { e, flame } = await launched(4.35);
+    assert.ok(e.presence! < 1);
+    assert.equal(flame.visible, false);
+  });
+
+  test(`the ring round ${what} is faint until they are armed`, async () => {
+    const [low, nearly, there] = [(await launched(2.5)).ring, (await launched(4.35)).ring, (await launched(5.5)).ring];
+    assert.equal(low, 0);
+    assert.ok(nearly > 0 && nearly < there / 2, `${nearly} of ${there}`);
+  });
+}

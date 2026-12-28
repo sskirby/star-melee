@@ -337,6 +337,13 @@ test('a special rule is counted and reported', async () => {
   assert.deepEqual(arenaReported(p), { counted: ['arena/rule/slippery'], hazards: 'normal', rule: 'slippery' });
 });
 
+test('a melee with a changing centre is counted', async () => {
+  const p = await openGame();
+  p.game.setMode('melee');
+  p.game.setArena({ changing: true });
+  assert.deepEqual(arenaReported(p).counted, ['arena/changing']);
+});
+
 test('a duel under a surprise is reported with the rule that was drawn', async () => {
   const p = await openGame();
   p.game.setArena({ rule: 'surprise' });

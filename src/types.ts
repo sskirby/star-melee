@@ -366,6 +366,8 @@ export interface GameConfig {
     /** Some planets' armed platforms. */
     defensePlatforms?: DefensePlatformConfig;
     minefield?: MinefieldConfig;
+    /** How it turns into another, in a melee where it does so after every ship lost. */
+    change: { delaySeconds: NonNegative; seconds: Positive };
   };
   asteroids: {
     /** How many asteroids a match starts with: a [min, max] range rolled per match ([n, n] for exactly n). */
