@@ -342,7 +342,7 @@ test('after a real reset of the GPU the sky and the ships are as bright as befor
     const counts: number[] = [];
     for (let match = 0; match < matches; match++) {
       k.startMatch({ ships: ['red_marlin', 'bastion_carrier'], humans: [false, false], seed: 5 });
-      for (let i = 0; i < 3; i++) { k.tick(1 / 60); await new Promise((done) => setTimeout(done, 50)); }
+      for (let i = 0; i < 3; i++) { k.tick(1 / 60); await new Promise((done) => setTimeout(done, 50)); } // lint-ok sleep: time for a shader that is asked for later, which should not be
       counts.push(n);
       n = 0;
     }

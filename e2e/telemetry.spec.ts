@@ -104,7 +104,7 @@ test.describe('errors before error reporting has loaded', () => {
       setTimeout(() => { throw new Error('early test error'); });
       void Promise.reject(new Error('early test rejection'));
     });
-    await page.waitForTimeout(500);
+    await page.waitForTimeout(500); // lint-ok sleep: time for a report that should not go yet
     expect(await page.evaluate(() => '__SENTRY__' in window), 'Sentry is still held back').toBe(false);
     expect(bodies.join()).not.toContain('early');
 
@@ -113,7 +113,7 @@ test.describe('errors before error reporting has loaded', () => {
     await page.evaluate(() => setTimeout(() => { throw new Error('late test error'); }));
     const sent = (text: string) => errorsSent(bodies).filter((m) => m === text).length;
     await expect.poll(() => [sent('early test error'), sent('early test rejection'), sent('late test error')], { timeout: 15000 }).toEqual([1, 1, 1]);
-    await page.waitForTimeout(1000); // and no second copy follows
+    await page.waitForTimeout(1000); // lint-ok sleep: and no second copy follows
     expect([sent('early test error'), sent('early test rejection'), sent('late test error')]).toEqual([1, 1, 1]);
   });
 });
@@ -232,7 +232,7 @@ test.describe('a config error with error reporting already loaded', () => {
       return route.fulfill({ status: 200, body: '{}' });
     });
     // An error while the config is still loading brings in error reporting early.
-    await page.route('**/config/teams.json', async (route) => { await new Promise((r) => setTimeout(r, 3000)); await route.continue(); });
+    await page.route('**/config/teams.json', async (route) => { await new Promise((r) => setTimeout(r, 3000)); await route.continue(); }); // lint-ok sleep: a slow file
     await page.addInitScript(() => { setTimeout(() => { throw new Error('an unrelated error'); }, 700); });
     await openGame(page, { query: '?telemetry', tweaks: { 'config/ships/talon_interceptor.json': { crew: 'zq typed words' } }, wait: false });
     await expect.poll(() => bodies.join('\n'), { timeout: 15000 }).toContain('crew must be a number, not (typed text)');

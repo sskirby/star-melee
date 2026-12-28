@@ -411,7 +411,7 @@ export class AIPilot {
 
   /** How far to keep from the middle of this body. */
   safeDistance(body: SolidBody): number {
-    return body.r + hullReach(this.ship) + this.cfg.centralBodySafetyMargin * (body.kind === 'well' ? 1 : this.world.theme.centralBody.densityMultiplier);
+    return Math.max(body.r, body.kind === 'well' ? 0 : this.world.theme.centralBody.radius) + hullReach(this.ship) + this.cfg.centralBodySafetyMargin * (body.kind === 'well' ? 1 : this.world.theme.centralBody.densityMultiplier);
   }
 
   /** This is the body to keep clear of. */

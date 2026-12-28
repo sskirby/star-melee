@@ -1,5 +1,6 @@
 // Which of a model's versions of its pilot counts (pilots/authors/), when one can't be loaded or is disqualified.
 
+import './chance.ts';
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { readFile } from 'node:fs/promises';

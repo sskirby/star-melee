@@ -1,7 +1,8 @@
 // The rules of the campaign (src/campaign.ts), on small maps made for each test, and the shipped one played by a computer.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { Campaign, crewLeft, parseCampaign, redrawsOf, type CampaignState, type DominionNews, type Outcome, type Place } from '../src/campaign.ts';
+import { Campaign, campaignRules, type CampaignRules, crewLeft, parseCampaign, redrawsOf, type CampaignState, type Outcome, type Place } from '../src/campaign.ts';
+import { type DominionNews, raidersOf, turnsOf, wayOf } from '../src/dominion.ts';
 import { hexDistance, hexesOf, sameHex, type Hex } from '../src/hex.ts';
 import { loadConfig } from '../src/config.ts';
 import { World } from '../src/sim.ts';
@@ -11,9 +12,9 @@ import { improved, takes } from '../src/improvements.ts';
 import { flyBattle, playTurn, worldOf } from './campaign-player.ts';
 import { readJson, shipById, unsigned, wellEquipped } from './helpers.ts';
 import { optionText, outcomeText } from '../src/campaign-words.ts';
-import type { CampaignConfig, CampaignGuards, CampaignPlace, PlaceGuards, ShipSignature } from '../src/types.ts';
+import type { CampaignGuards, CampaignPlace, PlaceGuards, ShipSignature } from '../src/types.ts';
 
-const { game, ships: shippedShips, campaign: shipped, gauntlet: { upgrades } } = await loadConfig(readJson);
+const loaded = await loadConfig(readJson), { game, ships: shippedShips, gauntlet: { upgrades } } = loaded, shipped = campaignRules(loaded);
 /** What two ships have for a signature in these tests: a plain number each, which is easy to tell. */
 const PLAIN: Record<string, ShipSignature> = {
   iron_swarm: { name: 'Hot lasers', description: 'Its lasers hit harder', change: { primary: { type: 'projectile', damage: 2 } } },
@@ -24,11 +25,11 @@ const swarm = shipById(ships, 'iron_swarm'), raider = shipById(ships, 'chrome_ra
 
 const guards: CampaignGuards = { ships: [1, 1], score: [14, 14], skill: 'easy', hazards: 'low' };
 const place = (over: Partial<CampaignPlace> = {}): CampaignPlace => ({ id: 'spot', look: 'wrecks', names: ['Spot'], description: '', count: 1, where: [0, 1], options: [{ name: 'Search', gives: { metal: 7, crew: 3 } }], alarm: 1, ...over });
-const rules = (over: Partial<CampaignConfig> = {}): CampaignConfig => ({
+const rules = (over: Partial<CampaignRules> = {}): CampaignRules => ({
   ...structuredClone(shipped), start: { ...shipped.start, metal: 40, crew: 60, ships: ['iron_swarm', 'chrome_raider'] }, dominion: ['iron_swarm'], terrain: [], places: [place()], ...over,
 });
 /** A campaign with the ark on its first place already. */
-function there(over: Partial<CampaignConfig> = {}): Campaign {
+function there(over: Partial<CampaignRules> = {}): Campaign {
   const c = wellEquipped(Campaign.start(rules(over), ships, 1)), { row, col } = c.state.places[0];
   c.state.ark = { row, col };
   c.state.places[0].visited = true;
@@ -729,7 +730,7 @@ const flying = place({ id: 'patrol', look: 'patrol', names: ['Patrol'], alarm: 0
 const base = place({ id: 'mine', look: 'mine', names: ['Mine'], options: [{ name: 'Take', guards, gives: {}, holds: true }], eachTurn: { metal: 4 } });
 const raiders = { ...flying, id: 'raiders', names: ['Raiders'], count: 0 };
 /** A campaign with this on the map and nothing else: the ark at row 4, column 2, the flagship at row 4, column 11. */
-function galaxy(places: Partial<Place>[], state: Partial<CampaignState> = {}, over: Partial<CampaignConfig> = {}): Campaign {
+function galaxy(places: Partial<Place>[], state: Partial<CampaignState> = {}, over: Partial<CampaignRules> = {}): Campaign {
   const c = Campaign.start(rules({ places: [flying, base, raiders], ...over }), ships, 3);
   Object.assign(c.state, {
     ark: { row: 4, col: 2 }, from: { row: 4, col: 2 }, flagship: { row: 4, col: 11 }, trail: null, noticed: [],
@@ -741,20 +742,20 @@ const spot = ({ row, col }: Hex) => [row, col];
 
 test('patrols go one hex a turn to where they are headed, around places, and then somewhere else', () => {
   const c = galaxy([{ row: 0, col: 5, goal: { row: 0, col: 8 } }, { kind: 'mine', row: 0, col: 6 }]), [p] = c.state.places;
-  const way = c.wayOf(p);
+  const way = wayOf(c, p);
   assert.ok(way.length === 4 && !way.some((h) => sameHex(h, { row: 0, col: 6 })), JSON.stringify(way));
-  assert.deepEqual([spot(way.at(-1)!), c.turnsOf(p)], [[0, 8], 4]);
+  assert.deepEqual([spot(way.at(-1)!), turnsOf(c, p)], [[0, 8], 4]);
   for (const next of way) { c.endTurn(); assert.deepEqual(spot(p), spot(next)); }
   assert.ok(hexDistance(p, p.goal!) >= 3, 'a new goal, at once');
-  const { goal } = p, turns = c.turnsOf(p);
+  const { goal } = p, turns = turnsOf(c, p);
   c.endTurn();
-  assert.deepEqual([p.goal, c.turnsOf(p)], [goal, turns - 1]);
+  assert.deepEqual([p.goal, turnsOf(c, p)], [goal, turns - 1]);
 });
 
 test('patrols of a new campaign are headed somewhere from the start', () => {
   const c = Campaign.start(shipped, ships, 5);
   assert.equal(c.patrols.length, 4, 'three patrols and a convoy');
-  for (const p of c.patrols) assert.ok(c.wayOf(p).length >= 3);
+  for (const p of c.patrols) assert.ok(wayOf(c, p).length >= 3);
 });
 
 test('a patrol is only noticed while it is near or on an uncovered hex', () => {
@@ -964,8 +965,8 @@ test('with the alarm high enough raiders set out for a place that is held, take 
   const mine = { kind: 'mine', name: 'Mine', row: 4, col: 8, held: true, guards: [[]] };
   const c = galaxy([mine], { alarm: 7, turn: 2, seen: hexesOf(shipped.map).map((_, i) => i) }), [held] = c.state.places;
   assert.deepEqual((c.endTurn() as DominionNews).raids, [], 'every fourth turn');
-  const [raid] = (c.endTurn() as DominionNews).raids, [raider] = c.raidersOf(held);
-  assert.deepEqual([raid.place, raid.turns, hexDistance(raider, c.state.flagship)], ['Mine', c.turnsOf(raider), 1]);
+  const [raid] = (c.endTurn() as DominionNews).raids, [raider] = raidersOf(c, held);
+  assert.deepEqual([raid.place, raid.turns, hexDistance(raider, c.state.flagship)], ['Mine', turnsOf(c, raider), 1]);
   const force = raider.guards[0], income = c.income.metal;
   let taken: string[] = [];
   for (let i = 0; i < raid.turns; i++) { assert.ok(held.held); taken = (c.endTurn() as DominionNews).taken; }
@@ -1072,7 +1073,7 @@ test('that the flagship has set out is news only once', () => {
 
 test('a flagship that hunts goes one hex a turn', () => {
   const { c } = flagshipUnderWay();
-  assert.deepEqual([spot(c.state.flagship), c.turnsOf(c.hunter!)], [[4, 10], 8]);
+  assert.deepEqual([spot(c.state.flagship), turnsOf(c, c.hunter!)], [[4, 10], 8]);
 });
 
 test('a flagship that hunts is still on its way after the campaign is kept and gone on with', () => {
@@ -1122,24 +1123,37 @@ test('the flagship passes an ark that is hidden, and waits while another battle 
 
 test('the flagship goes around places, and through storms', () => {
   const storm = shipped.terrain.find((t) => t.keepsOut)!, state = { alarm: FULL, hunt: { goal: { row: 4, col: 5 } } };
-  const c = galaxy([{ kind: 'mine', row: 4, col: 9 }], state), way = c.wayOf(c.hunter!);
+  const c = galaxy([{ kind: 'mine', row: 4, col: 9 }], state), way = wayOf(c, c.hunter!);
   assert.ok(way.length > 5 && !way.some((h) => sameHex(h, { row: 4, col: 9 })));
   const wall = Array.from({ length: shipped.map.height }, (_, row) => ({ row, col: 8 }));
-  assert.equal(galaxy([], { ...state, terrain: [{ kind: storm.id, hexes: wall }] }, { terrain: [storm] }).wayOf({ row: 4, col: 11, goal: { row: 4, col: 5 } }).length, 6);
+  assert.equal(wayOf(galaxy([], { ...state, terrain: [{ kind: storm.id, hexes: wall }] }, { terrain: [storm] }), { row: 4, col: 11, goal: { row: 4, col: 5 } }).length, 6);
 });
 
 test('an ark that was last seen where only it can get to does not end the hunt', () => {
   // (A corner, shut in by two places.)
   const corner = { row: 0, col: 0 }, state = { ark: { row: 8, col: 11 }, alarm: FULL, trail: corner, flagship: { row: 0, col: 6 }, hunt: { goal: corner } };
   const shut = hexesOf(shipped.map).filter((h) => hexDistance(h, corner) === 1).map((h) => ({ ...h, kind: 'mine', name: 'Mine' })), c = galaxy([...shut, { row: 2, col: 6, goal: corner }], state), [p] = c.patrols;
-  assert.deepEqual(c.wayOf(c.hunter!), []);
+  assert.deepEqual(wayOf(c, c.hunter!), []);
   const been = new Set<string>(), patrolled = new Set<string>();
   for (let i = 0; i < 6; i++) { c.endTurn(); been.add(String(spot(c.state.flagship))); patrolled.add(String(spot(p))); }
   assert.ok(been.size > 3 && patrolled.size > 3, `${[...been].join(' ')}, ${[...patrolled].join(' ')}`);
 });
 
-test('the flagship looks elsewhere once it stands beside the place where the ark was', () => {
+/** The flagship is beside a mine, where the ark was seen last. The ark is far off by now. */
+function flagshipBesideTheTrail() {
   const mine = { row: 4, col: 6 }, c = galaxy([{ kind: 'mine', ...mine }], { ark: { row: 8, col: 0 }, alarm: FULL, flagship: { row: 4, col: 7 }, trail: mine, hunt: { goal: mine } });
+  return { c, mine };
+}
+
+test('the flagship stops beside a place where the ark was, and not on it', () => {
+  const { c } = flagshipBesideTheTrail();
+  assert.equal(wayOf(c, c.hunter!).length, 1);
+  c.endTurn();
+  assert.deepEqual(spot(c.state.flagship), [4, 7]);
+});
+
+test('the flagship looks elsewhere once it stands beside the place where the ark was', () => {
+  const { c, mine } = flagshipBesideTheTrail();
   c.endTurn();
   assert.ok(!sameHex(c.hunter!.goal, mine));
 });
@@ -1186,7 +1200,7 @@ test('a fleet that comes home from an attack on the flagship has a turn to get a
 
 test('ships that go two hexes a turn get there in half the turns', () => {
   const c = galaxy([{ row: 0, col: 5, goal: { row: 0, col: 9 } }], {}, { places: [{ ...flying, moves: 2 }, base, raiders] }), [p] = c.state.places;
-  assert.equal(c.turnsOf(p), 2);
+  assert.equal(turnsOf(c, p), 2);
   c.endTurn();
   assert.deepEqual(spot(p), [0, 7]);
 });
@@ -1218,7 +1232,7 @@ test('raiders set out for the place nearest to the flagship, in greater numbers 
 test('raiders that have no way to a place are not said to get there', () => {
   const mine = { kind: 'mine', name: 'Mine', held: true, guards: [[]] }, c = galaxy([{ ...mine, row: 0, col: 0 }, { ...mine, row: 0, col: 1 }, { ...mine, row: 1, col: 0 }, { kind: 'raiders', row: 4, col: 6, goal: { row: 0, col: 0 }, raid: true }]);
   c.state.seen = hexesOf(shipped.map).map((_, i) => i);
-  assert.deepEqual([c.turnsOf(c.state.places[3]), c.raidersOf(c.state.places[0])], [0, []]);
+  assert.deepEqual([turnsOf(c, c.state.places[3]), raidersOf(c, c.state.places[0])], [0, []]);
   c.state.places.splice(3);
   Object.assign(c.state, { alarm: 8, turn: 3 });
   c.state.places[1].held = c.state.places[2].held = false;
@@ -1228,7 +1242,7 @@ test('raiders that have no way to a place are not said to get there', () => {
 test('a campaign kept before patrols moved goes on, and they set out', () => {
   const c = galaxy([{ row: 0, col: 9 }]), old = parseCampaign(JSON.stringify(without(c.state, 'trail')), c.rules, ships)!;
   old.endTurn();
-  assert.ok(old.wayOf(old.state.places[0]).length);
+  assert.ok(wayOf(old, old.state.places[0]).length);
 });
 
 // ---------------------------------------------------------------- the shipped campaign
@@ -1237,7 +1251,7 @@ test('a campaign kept before patrols moved goes on, and they set out', () => {
 
 const LEECH = 'mire_leech';
 /** At a place with these guards. */
-const facing = (ids: string[], over: Partial<CampaignConfig> = {}) => {
+const facing = (ids: string[], over: Partial<CampaignRules> = {}) => {
   const c = there({ places: [place({ options: [{ name: 'Fight', guards, gives: {} }] })], ...over });
   c.state.places[0].guards = [ids];
   c.act(0);
@@ -1552,7 +1566,7 @@ test('a signature changes the abilities of its ship to others that the game can 
 });
 
 /** A campaign that has just learnt an improvement, with these rules for blueprints. `own`: whose signatures are on offer. */
-function learnt(over: Partial<CampaignConfig['blueprints']> = {}, turn = 1, state: Partial<CampaignState> = {}) {
+function learnt(over: Partial<CampaignRules['blueprints']> = {}, turn = 1, state: Partial<CampaignState> = {}) {
   const c = Campaign.start(rules({ blueprints: { ...shipped.blueprints, ...over }, places: [place({ options: [{ name: 'Learn', gives: { improvements: 1 } }] })] }), ships, 1, upgrades), { row, col } = c.state.places[0];
   Object.assign(c.state, { ark: { row, col }, turn }, state);
   c.act(0);
@@ -1800,7 +1814,7 @@ test('a graft replaces the special and leaves what the signature does to the gun
 });
 
 test('now and then one of the improvements to choose from is a graft, of a ship that the ark can build', () => {
-  const learn = (grafts: { chance: number; room: number; does: Record<string, string> }, turn: number, gives: Record<string, number> = { improvements: 1 }, over: Partial<CampaignConfig> = {}, from = ships) => {
+  const learn = (grafts: { chance: number; room: number; does: Record<string, string> }, turn: number, gives: Record<string, number> = { improvements: 1 }, over: Partial<CampaignRules> = {}, from = ships) => {
     const c = Campaign.start(rules({ ...over, blueprints: { ...shipped.blueprints, ...over.blueprints, grafts }, places: [place({ options: [{ name: 'Learn', gives }] })] }), from, 1, upgrades), { row, col } = c.state.places[0];
     Object.assign(c.state, { ark: { row, col }, turn });
     c.act(0);

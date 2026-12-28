@@ -107,6 +107,21 @@ test('the special button holds the ship\'s special for as long as it is pressed'
   await expect.poll(() => held(page)).toMatchObject({ primary: false, secondary: false });
 });
 
+test('the longest word on a fire button stays inside its ring', async ({ page }) => {
+  await openGame(page);
+  await page.evaluate(() => window.kirbyMelee.startMatch({ ships: ['golden_improbability', 'red_marlin'], humans: [true, false], seed: 7 }));
+  const button = page.locator('#touch-secondary');
+  await expect(button).toHaveText('Improbability Drive');
+  // How far the corners of its lines of text are from its middle, at most, and how far the inside of the ring is.
+  const { reach, inside } = await button.evaluate((el) => {
+    const box = el.getBoundingClientRect(), text = document.createRange();
+    text.selectNodeContents(el);
+    const corners = [...text.getClientRects()].flatMap((r) => [r.left, r.right].flatMap((x) => [r.top, r.bottom].map((y) => Math.hypot(x - box.x - box.width / 2, y - box.y - box.height / 2))));
+    return { reach: Math.max(...corners), inside: el.clientWidth / 2 };
+  });
+  expect(reach).toBeLessThanOrEqual(inside);
+});
+
 test('on the practice range a tap changes ships with a thumb on the stick', async ({ page }) => {
   await page.setViewportSize({ width: 568, height: 320 }); // (now: a tap makes the page full screen, which has its own size)
   await openGame(page);
@@ -264,7 +279,7 @@ test('an ability button is dimmed while there is not the energy for it', async (
   await expect(secondary).toHaveCSS('opacity', '0.35');
 });
 
-test('the resting stick hides while a ship is under it', async ({ page }) => {
+test('the resting stick moves from under a ship, and once it has been used hides there instead', async ({ page }) => {
   await noPixels(page);
   await openGame(page);
   await page.evaluate(() => {
@@ -280,17 +295,39 @@ test('the resting stick hides while a ship is under it', async ({ page }) => {
     Object.assign(view, { x: s.x - (x - innerWidth / 2) / scale, y: s.y + (y - innerHeight / 2) / scale });
     k.tick(0); // drawn there, with no time passing
   }, [x, y, i]);
-  const at = await centre(page, '#touch-rest');
+  // Where it belongs: it may have moved already, as your ship starts there.
+  const at = await rest.evaluate((el: HTMLElement) => { const area = el.offsetParent!.getBoundingClientRect(); return { x: area.left + el.offsetLeft + el.offsetWidth / 2, y: area.top + el.offsetTop + el.offsetHeight / 2 }; });
+  // Before a thumb has been on the stick, the hint moves out from under your own ship.
   await showAt(at.x, at.y);
+  await expect(rest).toHaveCSS('opacity', '0.6');
+  const moved = (await rest.boundingBox())!;
+  expect(moved.y + moved.height).toBeLessThan(at.y);
+  await showAt(at.x, at.y - 10); // a ship that drifts doesn't push it along
+  expect((await rest.boundingBox())!.y).toBe(moved.y);
+  // Nor does it lie over what says that others keep clear of it, such as the ping.
+  await page.evaluate(({ x, y, width, height }) => {
+    const ping = Object.assign(document.createElement('div'), { id: 'in-the-way' });
+    ping.dataset.keepClear = '';
+    Object.assign(ping.style, { position: 'fixed', left: `${x}px`, top: `${y}px`, width: `${width}px`, height: `${height / 2}px` });
+    document.body.append(ping);
+    window.kirbyMelee.updateHud();
+  }, moved);
+  const aside = (await rest.boundingBox())!;
+  expect(aside.x >= moved.x + moved.width || aside.y >= moved.y + moved.height / 2).toBe(true);
+  await page.evaluate(() => document.getElementById('in-the-way')!.remove());
+  const first = await page.context().newCDPSession(page);
+  await touch(first, 'touchStart', [{ ...at, id: 1 }]);
+  await expect(rest).toHaveCount(0);
+  await touch(first, 'touchEnd', []);
+  // From then on it is hidden there instead.
   await expect(rest).toHaveCSS('opacity', '0');
   // As the thumb lifts, the new ring is hidden from the start.
-  const cdp = await page.context().newCDPSession(page);
-  await touch(cdp, 'touchStart', [{ ...at, id: 1 }]);
+  await touch(first, 'touchStart', [{ ...at, id: 1 }]);
   await expect(rest).toHaveCount(0);
   await page.evaluate(() => {
     new MutationObserver(() => { const el = document.querySelector('#touch-rest'); if (el) (window as unknown as { __first: string }).__first ??= getComputedStyle(el).opacity; }).observe(document.querySelector('#touch-stick')!, { childList: true });
   });
-  await touch(cdp, 'touchEnd', []);
+  await touch(first, 'touchEnd', []);
   await expect(rest).toHaveCount(1);
   expect(await page.evaluate(() => (window as unknown as { __first: string }).__first)).toBe('0');
 
@@ -542,7 +579,7 @@ test('the pause button works while a thumb is on the stick or a button, and a ta
   const before = await seen();
   await page.locator('#touch-pause').tap();
   await expect.poll(state).toBe('paused');
-  await page.waitForTimeout(400); // a click after a tap comes within 300 ms
+  await page.waitForTimeout(400); // lint-ok sleep: a click after a tap comes within 300 ms
   expect(await state()).toBe('paused');
   expect(await seen()).toEqual({ toggles: before.toggles + 1, clicks: before.clicks });
 
@@ -556,7 +593,7 @@ test('the pause button works while a thumb is on the stick or a button, and a ta
   const asked = (await seen()).toggles;
   await page.locator('#touch-pause').tap();
   await expect.poll(async () => (await seen()).toggles).toBe(asked + 1);
-  await page.waitForTimeout(400);
+  await page.waitForTimeout(400); // lint-ok sleep: as above
   expect(await seen()).toEqual({ toggles: asked + 1, clicks: before.clicks });
   await page.evaluate(() => { window.kirbyMelee.togglePause = (window as unknown as { __toggle: () => void }).__toggle; window.kirbyMelee.togglePause(); });
 
@@ -635,7 +672,7 @@ test('Resume and Quit can be tapped while a thumb still rests where the stick wa
   const alone = await toggles();
   await page.locator('#btn-resume').tap();
   await expect.poll(state).toBe('playing');
-  await page.waitForTimeout(400); // a click after a tap comes within 300 ms
+  await page.waitForTimeout(400); // lint-ok sleep: a click after a tap comes within 300 ms
   expect(await toggles()).toBe(alone + 1);
 });
 
@@ -658,7 +695,7 @@ test('two fingers on one button are one press', async ({ page }) => {
   await touch(cdp, 'touchStart', [one, two]);
   await touch(cdp, 'touchEnd', [two]);
   await touch(cdp, 'touchEnd', []);
-  await page.waitForTimeout(400);
+  await page.waitForTimeout(400); // lint-ok sleep: as above
   expect(await page.evaluate(() => (window as unknown as { __presses: number }).__presses)).toBe(1);
 });
 
@@ -775,6 +812,34 @@ test('on a phone the lists fill the height however little is in them', async ({ 
   const finger = { x: 400, y: 5, id: 1 }, tap = { x: x + width / 2, y: y + height / 2, id: 2 };
   for (const [type, touchPoints] of [['touchStart', [finger]], ['touchStart', [finger, tap]], ['touchEnd', [finger]], ['touchEnd', []]] as const) await touch.send('Input.dispatchTouchEvent', { type, touchPoints: [...touchPoints] });
   await expect(keep).toHaveText('Keep');
+});
+
+/** The narrowest phone, on a free for all with every seat taken, so that the columns are at their narrowest. Player 1 has one of every ship: how many. */
+async function everyShipInAFullMelee(page: Page) {
+  await page.setViewportSize({ width: 667, height: 311 });
+  await openGame(page);
+  return page.evaluate(() => {
+    const g = window.kirbyMelee;
+    g.setMode('melee');
+    for (let i = 0; i < 4; i++) g.addSeat('computer');
+    g.picks[0].team = g.config.ships.map((s) => s.id);
+    g.render();
+    return g.config.ships.length;
+  });
+}
+
+test('on the narrowest phone no word of a ship\'s name is broken in two beside its Keep button', async ({ page }) => {
+  const ships = await everyShipInAFullMelee(page), names = page.locator('.player[data-player="0"] .team-list .name');
+  await expect(names).toHaveCount(ships);
+  const broken = await names.evaluateAll((all) => all.flatMap((el) => {
+    const text = el.firstChild!, range = document.createRange();
+    return [...text.textContent!.matchAll(/\S+/g)].filter((word) => {
+      range.setStart(text, word.index);
+      range.setEnd(text, word.index + word[0].length);
+      return range.getClientRects().length > 1;
+    }).map(String);
+  }));
+  expect(broken).toEqual([]);
 });
 
 test('on a phone with a keyboard the menu fits too, and picking by key keeps the card clear of the buttons', async ({ page }) => {
@@ -952,7 +1017,7 @@ test('a player who left full screen gets it back with a button, on the menu or t
   await page.evaluate(() => document.exitFullscreen());
   await expect(button).toBeVisible();
   await page.locator('#menu .player h2').first().tap(); // but only the first
-  await page.waitForTimeout(200);
+  await page.waitForTimeout(200); // lint-ok sleep: time to go full screen, which it should not
   expect(await full()).toBe(false);
   await button.tap();
   await expect.poll(full).toBe(true);
@@ -980,7 +1045,7 @@ test('opened from its home screen icon, the game has no full-screen button and a
   await openGame(page);
   await expect(page.locator('.btn-fullscreen')).toHaveCount(0);
   await page.locator('#menu .player h2').first().tap();
-  await page.waitForTimeout(200);
+  await page.waitForTimeout(200); // lint-ok sleep: time to go full screen, which it should not
   expect(await page.evaluate(() => !!document.fullscreenElement)).toBe(false);
 });
 
@@ -1057,7 +1122,7 @@ test('hosting on a phone, the link goes to the share sheet, and the screen stays
   });
   await page.locator('#btn-share-link').tap();
   await page.evaluate(async () => { window.kirbyMelee.lobby.setStatus('Lost', true); (window as unknown as { failShare(): void }).failShare(); await null; });
-  await page.waitForTimeout(100);
+  await page.waitForTimeout(100); // lint-ok sleep: time for a message that should not come
   await expect(status).toHaveText('Lost');
   // The browser lets go of the light while the page is hidden: it is asked again.
   await page.evaluate(() => { const w = window as Window & { lit?: number; lock?: { released: boolean } }; w.lock!.released = true; w.lit!--; document.dispatchEvent(new Event('visibilitychange')); });

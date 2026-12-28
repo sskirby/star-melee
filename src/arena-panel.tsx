@@ -24,12 +24,13 @@ const ruleName = (g: Game): string | undefined => (g.arena.rule === SURPRISE ? '
 
 /** On the menu, in place of the modes' own switch. As wide whatever is picked, so that nothing beside it moves. */
 export function ArenaButton({ g }: GameProps) {
-  const rule = ruleName(g), hazards = hazardWords(g.arena.hazards);
+  const changes = !!g.arena.changing && g.mayChangeBody, special = ruleName(g), rule = special ?? (changes ? 'Changing' : undefined), hazards = hazardWords(g.arena.hazards);
   return (
     <Button id="btn-arena" title="How many hazards there are, or exactly which, and a special rule" aria-haspopup="dialog" onClick={() => g.openSidePage('arena')}
             className={cx('flex w-80 items-center justify-center gap-1.5 whitespace-nowrap phone:w-52 phone:px-2 phone:max-[850px]:w-40 phone:max-[740px]:w-36 phone:max-[660px]:w-28', !g.touchUi && 'min-[960px]:max-[1110px]:w-52', isAgainstComputer(g.mode) && 'invisible')}>
       <span className="phone:max-[850px]:sr-only">Arena:</span>
       <span className="min-w-0 truncate">{rule ? <><b className="font-semibold text-gold">{rule}</b><span className={cx('phone:sr-only', !g.touchUi && 'min-[960px]:max-[1110px]:sr-only')}>, {hazards}</span></> : capital(hazards)}</span>
+      {changes && special && <span className="sr-only">, changing centre</span>}{/* (There is no room to show both.) */}
       <span aria-hidden="true">▾</span>
     </Button>);
 }
@@ -62,9 +63,15 @@ export function ArenaPanel({ g }: GameProps) {
       <SwitchRow id="hazard-level" label="Hazards" className="w-100 phone:w-auto phone:[&_button]:py-1">
         {HAZARD_LEVELS.map((level) => <SwitchButton key={level} data-level={level} pressed={arena.hazards === level} disabled={!may} onClick={() => g.setArena({ hazards: level })}>{capital(level)}</SwitchButton>)}
         {/* (Whoever may not change them may look at them.) */}
-        <SwitchButton data-level="custom" pressed={custom} disabled={!may && !custom} onClick={() => { if (!custom) g.setArena({ hazards: g.customHazards }); g.openSidePage('customHazards'); }}>Custom ›</SwitchButton>
+        <SwitchButton id="btn-arena-custom" data-level="custom" pressed={custom} disabled={!may && !custom} onClick={() => { if (!custom) g.setArena({ hazards: g.customHazards }); g.openSidePage('customHazards'); }}>Custom ›</SwitchButton>
       </SwitchRow>)}>
-      <p className="m-0 mb-3 text-sm opacity-70 phone:mb-1.5 phone:text-2xs">{custom ? 'Each hazard as you picked it: Custom shows them.' : HAZARDS_HELP}</p>
+      <div className="mb-3 flex items-center gap-x-4 phone:mb-1.5 phone:gap-x-3">
+        <p className="m-0 flex-1 text-sm opacity-70 phone:text-2xs">{custom ? 'Each hazard as you picked it: Custom shows them.' : HAZARDS_HELP}</p>
+        {g.mode === 'melee' && (
+          <SwitchRow id="body-changes" label="Centre" title={g.mayChangeBody ? undefined : 'It only changes when the last one flying wins'} className={cx('shrink-0 phone:[&_button]:py-1', !g.mayChangeBody && 'opacity-40')}>
+            {[false, true].map((changing) => <SwitchButton key={String(changing)} data-changing={changing} pressed={(!!arena.changing && g.mayChangeBody) === changing} disabled={!may || !g.mayChangeBody} onClick={() => g.setArena({ changing })}>{changing ? 'Changes after a loss' : 'Stays'}</SwitchButton>)}
+          </SwitchRow>)}
+      </div>
       <div id="arena-rules" role="group" aria-label="Special rule" className="grid grid-cols-2 gap-3 min-[640px]:grid-cols-3 phone:gap-2">
         {rules.map(({ id, name, text }) => {
           const on = id === null ? !known : arena.rule === id;

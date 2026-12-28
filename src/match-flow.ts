@@ -29,6 +29,7 @@ import { TeamBattleMode } from './modes/team-battle.ts';
 import { DIALOG_GRACE_SECONDS, OnlineSession, type OnlineLobby } from './online.ts';
 import { isFilter, isShipSort, listShips, RANDOM_SHIP, stepPick, type ShipSort } from './picks.ts';
 import { RELEASE, type Release } from './release.ts';
+import type { Highlight } from './highlights.ts';
 import { Recording, type FightSetup, type Replay } from './replay.ts';
 import { MAX_BODIES, World, type WorldOptions } from './sim.ts';
 import { isSkill, type Skill } from './skill.ts';
@@ -37,7 +38,7 @@ import { drawFleet, fitFleets, keptOf, sideBudget, sideSizes, takeSides, toggleK
 import type { Seat } from './seats.ts';
 import { teamFits, TeamMatch } from './teams.ts';
 import type { MatchStats } from './telemetry.ts';
-import { countFightFiles, tweaksMissions } from './tweaks.ts';
+import { countFightFiles, tweaksCampaign, tweaksMissions } from './tweaks.ts';
 import type { SimEvent } from './entities.ts';
 import type { Keyboard } from './input.ts';
 import { boundKeys } from './key-names.ts';
@@ -45,6 +46,7 @@ import type { BrokerState, Channel, NetLink } from './net.ts';
 import { cleanName, NO_NAMES } from './player-name.ts';
 import type { ArkHelp } from './ark-help.ts';
 import type { ArenaRule, Config, Input, PlayerKeys, ShipConfig, TweakFiles } from './types.ts';
+import { chance, newSeed } from './chance.ts';
 
 /**
  * What takes holding a button (HoldButton) or its key, as it can't be undone: build a ship (its id) in a campaign, leave a team battle or a gauntlet run, between its
@@ -55,7 +57,7 @@ export type HeldAction = 'leave' | 'stopWaiting' | 'deleteRuns' | 'newCampaign' 
 
 /** 'stopped': an online fight that stands still for good, as the other side has gone. */
 export type GameState = 'menu' | 'playing' | 'paused' | 'between' | 'over' | 'stopped';
-export type Overlay = 'menu' | 'pause' | 'over' | 'replay' | 'between' | 'gauntlet' | 'campaign' | 'online' | 'tweaks' | 'stopped' | null;
+export type Overlay = 'menu' | 'pause' | 'over' | 'replay' | 'highlights' | 'between' | 'gauntlet' | 'campaign' | 'online' | 'tweaks' | 'stopped' | null;
 
 /** One player's column of the menu. */
 export interface PlayerPick extends Fleet {
@@ -112,7 +114,7 @@ export type MeleeSides = (typeof MELEE_SIDES)[number];
 /** Who flies a ship: the person with the keys of player `human`, or the computer. A target is flown by nobody, and neither is a ship that a player lost and won't get another for. */
 export type Controller = { human: number } | { ai: AIPilot } | { target: true };
 /** `tweaks`: how many tweaked files they come from (countFightFiles). */
-export type GameFiles = Pick<Config, 'game' | 'ships' | 'teams'> & Partial<Pick<Config, 'gauntlet' | 'campaign'>> & { tweaks?: number };
+export type GameFiles = Pick<Config, 'game' | 'ships' | 'teams'> & Partial<Pick<Config, 'gauntlet' | 'campaign' | 'missions'>> & { tweaks?: number };
 
 /** `n` out of `max`, as a whole percentage. */
 export const percent = (n: number, max: number): number => Math.round((100 * n) / max);
@@ -235,12 +237,16 @@ export abstract class MatchFlow {
   setup: FightSetup | null = null;
   /** The world the result screen is about, while a replay's is shown. */
   resultWorld: World | null = null;
+  /** The best moments of the fight that is over. */
+  highlights: Highlight[] | null = null;
+  /** Those that the replay goes through now, which of them is on, and what shows the result after them. `again`: from the button on it. */
+  reel: { clips: Highlight[]; at: number; then: () => void; again: boolean } | null = null;
 
   constructor(config: Config, tweaks: TweakInfo = {}) {
     this.config = config;
     this.tweaks = tweaks;
     this.tweaksInUse = countFightFiles(tweaks.files);
-    this.ownConfig = { game: config.game, ships: config.ships, teams: config.teams, gauntlet: config.gauntlet, campaign: config.campaign, tweaks: this.tweaksInUse }; // put back after playing with the host's tweaks
+    this.ownConfig = { game: config.game, ships: config.ships, teams: config.teams, gauntlet: config.gauntlet, campaign: config.campaign, missions: config.missions, tweaks: this.tweaksInUse }; // put back after playing with the host's tweaks
     // Team battles: each player has their own budget (a handicap when they differ) and a random team.
     this.pair = [0, 1].map((i) => ({ ...this.firstChoice(i), team: [], filter: '' }));
     this.drawn = this.picks.map(() => this.randomShip());
@@ -323,6 +329,9 @@ export abstract class MatchFlow {
   /** ...the one with a mission. */
   get inMission(): boolean { return this.mode === 'melee' && this.sides === 'pve'; }
 
+  /** Whether the central body may change during the fight: only if all there is to do is to outlast the others, as a wreck or a convoy goes by where the body is. */
+  get mayChangeBody(): boolean { return this.mode === 'melee' && !this.inMission && !this.hasGoal; }
+
   /** ...one between two teams with something else to do than to be the last one flying. */
   get hasGoal(): boolean { return this.mode === 'melee' && this.sides === 'teams' && this.goal.kind !== 'last'; }
 
@@ -375,7 +384,7 @@ export abstract class MatchFlow {
   get fightTweaked(): 'yes' | 'no' {
     const { tweaks: { files }, mode, inMission, hasGoal, online } = this;
     // (A guest's own tweaks aren't in use.)
-    return this.tweaksInUse || (mode === 'campaign' && files?.['config/campaign.json']) || ((inMission || hasGoal) && (online?.me ? online.hostTweaks : tweaksMissions(files))) ? 'yes' : 'no';
+    return this.tweaksInUse || (mode === 'campaign' && tweaksCampaign(files)) || ((inMission || hasGoal) && (online?.me ? online.hostTweaks : tweaksMissions(files))) ? 'yes' : 'no';
   }
 
   /** A ship id that is known to exist (picked from this config's own list). */
@@ -392,7 +401,7 @@ export abstract class MatchFlow {
 
   randomShip(): string {
     const ships = this.config.ships;
-    return ships[Math.floor(Math.random() * ships.length)].id;
+    return ships[Math.floor(chance() * ships.length)].id;
   }
 
   /** The ship player `i` will fly in the next duel. */
@@ -515,7 +524,7 @@ export abstract class MatchFlow {
 
   /** Pick a mission, or how hard it is. As with the sides, any player may. */
   setMission(change: Partial<MissionChoice>): void {
-    const mission = checkMission(this.config.campaign, { ...this.mission, ...change });
+    const mission = checkMission(this.config.missions, { ...this.mission, ...change });
     if (!mission || !this.inMission || !this.mayPickMode || (mission.id === this.mission.id && mission.level === this.mission.level)) return;
     if (this.online && this.online.me !== 0) { this.online.askMode('melee', { mission }); return; }
     this.mission = mission;
@@ -523,7 +532,7 @@ export abstract class MatchFlow {
     this.fleetsChanged();
   }
 
-  /** Pick what two teams fight about, or who attacks the convoy. As with the sides, any player may. */
+  /** Pick what two teams fight about, or which team attacks. As with the sides, any player may. */
   setGoal(change: Partial<GoalChoice>): void {
     const goal = checkGoal({ ...this.goal, ...change });
     if (!goal || this.mode !== 'melee' || this.sides !== 'teams' || !this.mayPickMode || (goal.kind === this.goal.kind && goal.attackers === this.goal.attackers)) return;
@@ -534,7 +543,7 @@ export abstract class MatchFlow {
   }
 
   /** What a team that is up against no players has to do (`sides` 'pve'): the first mission there is, until one is picked. */
-  get mission(): MissionChoice { return { id: missionOf(this.config.campaign, this.pickedMission).id, level: this.pickedMission?.level ?? 'normal' }; }
+  get mission(): MissionChoice { return { id: missionOf(this.config.missions, this.pickedMission).id, level: this.pickedMission?.level ?? 'normal' }; }
   set mission(mission: MissionChoice) { this.pickedMission = mission; }
 
   /** How many it takes for the melee on the menu: a mission can be flown alone. */
@@ -982,13 +991,13 @@ export abstract class MatchFlow {
   }
 
   /** Switch the game rules and ships (online guests play with the host's tweaks). */
-  useGameConfig({ game, ships, teams, gauntlet = this.config.gauntlet, campaign = this.config.campaign, tweaks = 0 }: GameFiles): void {
-    if (game === this.config.game && ships === this.config.ships && teams === this.config.teams && gauntlet === this.config.gauntlet && campaign === this.config.campaign) return;
-    this.config = { ...this.config, game, ships, teams, gauntlet, campaign };
+  useGameConfig({ game, ships, teams, gauntlet = this.config.gauntlet, campaign = this.config.campaign, missions = this.config.missions, tweaks = 0 }: GameFiles): void {
+    if (game === this.config.game && ships === this.config.ships && teams === this.config.teams && gauntlet === this.config.gauntlet && campaign === this.config.campaign && missions === this.config.missions) return;
+    this.config = { ...this.config, game, ships, teams, gauntlet, campaign, missions };
     this.tweaksInUse = tweaks;
     this.rulesChanged();
     this.world = null;
-    this.recording = this.replay = this.resultWorld = null;
+    this.recording = this.replay = this.resultWorld = this.reel = this.highlights = null;
     this.enter(null); // its ships may not exist in this config
     if (!this.online) this.campaign.read();
     for (const p of [...this.pair, ...this.crowd]) {
@@ -1002,7 +1011,7 @@ export abstract class MatchFlow {
 
   // ---------------------------------------------------------------- matches
 
-  newWorld(seats: Seat[], seed = Math.floor(Math.random() * 2 ** 32), { hazards, setting, practice = false, help, ...rules }: FightStart = {}): void {
+  newWorld(seats: Seat[], seed = newSeed(), { hazards, setting, practice = false, help, ...rules }: FightStart = {}): void {
     this.fightNames = seats.map((s) => s.name ?? '');
     this.fightCrowd = null; // (a mode with more than two in it sets it)
     const hazardLevel = hazardsWith(hazards ?? this.arena.hazards, setting);
@@ -1014,7 +1023,7 @@ export abstract class MatchFlow {
     this.world = world;
     this.setup = setup;
     this.recording = practice ? null : new Recording(setup, world); // (it has no result screen to be shown on, and could go on for hours)
-    this.replay = this.resultWorld = null;
+    this.replay = this.resultWorld = this.reel = this.highlights = null;
     this.hands = [];
     const crewStart = world.ships.map((s) => percent(s.crew, s.cfg.crew));
     world.onEvent = (ev, w) => {
@@ -1163,9 +1172,13 @@ export abstract class MatchFlow {
     const { keepsScore, inParts } = this.current!, winners = this.current!.winners();
     if (keepsScore && (inParts || this.world?.winner != null) /* (what a host sent as the end may be none) */) this.tally = withResult(this.tally, winners[0] ?? -1);
     this.state = 'over';
-    this.setOverlay('over');
-    this.playResult(resultCue(winners, this.playersHere()));
+    const cue = resultCue(winners, this.playersHere()), show = () => { this.setOverlay('over'); this.playResult(cue); };
+    this.recording?.noteLosses();
+    if (!this.showHighlights(show)) show();
   }
+
+  /** Play the best of the fight that has just ended, and `then` show its result. Returns whether there is anything to play. (Only the page can.) */
+  showHighlights(_then: () => void): boolean { return false; }
 
   /** Time passes in this state. */
   get running(): boolean { return !this.choosing && (this.state === 'playing' || this.state === 'menu' || this.state === 'over' || this.state === 'between'); }

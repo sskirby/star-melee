@@ -71,6 +71,10 @@
       "blast": 110,
       "damage": 3,
       "color": "#ff9b3d"
+    },
+    "change": {
+      "delaySeconds": 0.5,
+      "seconds": 2
     }
   },
   "asteroids": {
@@ -89,6 +93,10 @@
     "spawnMinDistanceFromCentralBody": 230,
     "respawn": true,
     "layout": "random",
+    "bend": {
+      "acceleration": 30,
+      "waveSpeed": 620
+    },
     "layouts": {
       "belt": {
         "weight": 1,
@@ -524,6 +532,48 @@
       "{ship} tried to out-stubborn a rock. Rocks are very stubborn.",
       "Space is mostly empty. {ship} found the part that isn't."
     ]
+  },
+  "highlights": {
+    "most": 4,
+    "secondsBefore": 2,
+    "secondsAfter": 2.5,
+    "tradeSeconds": 1,
+    "streak": 3,
+    "closeCrewShare": 0.15,
+    "snipeDistance": 800,
+    "mismatch": { "takenShare": 0.8, "dealtShare": 0.1 },
+    "lines": {
+      "trade": [
+        "{ship} and {other} called it a draw. Permanently.",
+        "Two ships went in. Neither {ship} nor {other} came out.",
+        "{ship} and {other} each thought the other would blink."
+      ],
+      "streak": [
+        "That makes {count}. Somebody stop the {ship}.",
+        "{count} enemies down, and the {ship} still hasn't asked for a break.",
+        "The {ship} has taken care of {count} enemies. Form an orderly queue."
+      ],
+      "close": [
+        "The {ship} wins with {crew} crew left. Nobody tell the insurers.",
+        "{crew} crew, one victory. The {ship} meant to cut it that close.",
+        "Crew left on the {ship}: {crew}. Medals needed: also {crew}."
+      ],
+      "snipe": [
+        "{distance} km away, and the {killer} still didn't miss the {ship}.",
+        "The {ship} never saw it coming. The {killer} was {distance} km away.",
+        "From {distance} km. The {killer} sends its regards to the {ship}."
+      ],
+      "mismatch": [
+        "Crew lost by the {ship}: {taken}. Crew lost by anybody else to it: {dealt}.",
+        "The {ship} spent {taken} crew on the fight and forgot the guns.",
+        "The {killer} would like to thank the {ship} for the target practice."
+      ],
+      "final": [
+        "And that was the end of the {ship}, and of the argument.",
+        "The {ship} had one job left: not this.",
+        "Lights out for the {ship}. Match over."
+      ]
+    }
   },
   "combat": {
     "ownShotsHurt": true,

@@ -1,5 +1,6 @@
 // Where the pointers to what is out of view go, at the edge of the window (src/edge-pointers.ts). What is out of view, and which
 // way, is in test/framing.test.ts and test/scene.test.ts, and the real page in e2e/power-ups.spec.ts.
+import './chance.ts';
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { EDGE_GAP, placePointers, type Pointer } from '../src/edge-pointers.ts';

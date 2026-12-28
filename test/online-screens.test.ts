@@ -471,6 +471,17 @@ test('changing the hazards or the mode takes back both players\' "ready", and le
   }
 });
 
+test('a guest who picks other hazards doesn\'t take home the host\'s changing centre', async () => {
+  const { p, r, them } = await joined();
+  them.setArena({ ...them.arena, changing: true }, { fromNet: true }); // (as if by hand: they would save it in this one page's memory)
+  them.online!.settingChanged('arena');
+  r.settle();
+  assert.equal(p.game.arena.changing, true);
+  p.game.setArena({ hazards: 'high' });
+  p.game.leaveOnline();
+  assert.deepEqual([p.game.arena.hazards, !!p.game.arena.changing], ['high', false]);
+});
+
 /** A guest in a duel has closed the tab. Their browser keeps the page, to show again on Back: it has left the game too. */
 async function guestClosedTab() {
   const m = await dueling(joined);
@@ -1329,6 +1340,54 @@ for (const [me, [seat, sit]] of SEATS.entries()) {
     p.press('Enter');
     r.run(5);
     assert.deepEqual([p.game.state, them.state], ['playing', 'playing']);
+  });
+}
+
+for (const [who, sit] of SEATS) {
+  /** The highlights of a duel online that player 2 has lost by flying into the planet are on this player's screen. */
+  const highlights = async () => {
+    const m = await dueling<Hosting | Joined>(sit), { r, p } = m;
+    delete (p.game as Partial<Game>).showHighlights; // (as for players: test/bare-game.ts does without)
+    for (const { world } of [r.host, r.guest]) {
+      const w = world!, step = w.step.bind(w), [, s] = w.ships;
+      w.step = (...keys) => {
+        if (w.time > 1 && s.alive) { // (on the same step of both, or they would not agree on how it ended)
+          Object.assign(s, { shield: 0, invuln: 0 });
+          w.damageShip(s, 999, s.x, s.y, { what: 'centralBody', speed: 9999 });
+        }
+        step(...keys);
+      };
+    }
+    for (let i = 0; i < 600 && !p.shows('highlights'); i++) r.run(1);
+    assert.ok(p.shows('highlights'));
+    return m;
+  };
+
+  test(`${who} watching the highlights is told that the other one wants a rematch`, async () => {
+    const { p, r, them } = await highlights();
+    them.online!.setReady();
+    r.settle();
+    p.assertSays('highlights', 'Your opponent wants a rematch.');
+  });
+
+  test(`Enter takes ${who} from the highlights to the result, and only then to a rematch`, async () => {
+    const { p, r, them } = await highlights();
+    them.online!.setReady();
+    r.settle();
+    p.press('Enter');
+    r.run(5);
+    assert.deepEqual([p.shows('over'), p.game.state], [true, 'over']);
+    p.press('Enter');
+    r.run(5);
+    assert.deepEqual([p.game.state, p.game.reel, them.state], ['playing', null, 'playing']);
+  });
+
+  test(`the highlights of ${who} play on when the other one leaves, and the result follows`, async () => {
+    const { p } = await highlights();
+    p.game.stayBehind('They left.');
+    p.assertSays('highlights', 'They left.');
+    p.tickUntil(() => p.shows('over'), 900);
+    p.assertSays('over', 'They left.');
   });
 }
 

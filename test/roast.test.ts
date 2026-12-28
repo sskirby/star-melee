@@ -2,9 +2,8 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { loadConfig } from '../src/config.ts';
 import { World } from '../src/sim.ts';
-import { roasts } from '../src/roast.ts';
 import { readJson } from './helpers.ts';
-import { oneBody } from './arena.ts';
+import { oneBody, roasts } from './arena.ts';
 
 const { game: config, ships } = await loadConfig(readJson);
 const game = oneBody({ ...config, asteroids: { ...config.asteroids, count: [0, 0] as [number, number] } });
@@ -51,6 +50,11 @@ test('roasts can be rewritten in config', () => {
   assert.ok(game.variety!.centralBodyTypes![0].names!.includes(w.theme.centralBody.name), 'the name comes from the rolled type');
 });
 
+test('a roast calls a ship named "The ..." so once', () => {
+  const w = crash(0.9, game, 1, { ...ships[0], name: 'The Kraken' });
+  assert.deepEqual(roasts(w, { ...game.roasts, centralBody: ['The {ship} is flat'] }), ['The Kraken is flat']);
+});
+
 test('a fatal asteroid crash is roasted too', () => {
   const w = new World(game, [ships[0], ships[1]], { seed: 1 });
   const s = w.ships[0];
@@ -58,7 +62,7 @@ test('a fatal asteroid crash is roasted too', () => {
   w.spawnAsteroid({ x: 600 + s.r + 20, y: 0, vx: 0, vy: 0, r: 25 });
   w.step([]);
   assert.equal(s.crashedInto?.what, 'asteroid');
-  assert.equal(roasts(w, game.roasts).length, 1);
+  assert.deepEqual(roasts(w, { ...game.roasts, asteroid: ['a rock'], centralBody: ['the planet'] }), ['a rock']);
 });
 
 test('the bar is half of each ship\'s own top speed, not one speed for all', () => {

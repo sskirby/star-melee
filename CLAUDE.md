@@ -27,6 +27,7 @@ the one you need before you change such files, or review a change to them:
 |---|---|
 | `browser-tests.md` | `e2e/`, `live/` |
 | `config.md` | `config/`, `src/types.ts`, `src/abilities/`: config files, their types and descriptions, abilities' fields. Renaming or removing a field needs a migration, or players lose their tweaks. |
+| `design.md` | `src/sim/`, `src/abilities/`, `src/ai/`, `src/audio.ts`, the campaign and `config/`: how the owner wants the game to play and sound. Read it before proposing something new, too. |
 | `drawing.md` | Anything with three.js: `src/fx/`, `src/views/`, `src/hulls/`, `src/render.ts` |
 | `libraries.md` | `package.json`, lockfiles, `.npmrc`, workflows |
 | `ui.md` | Menus, overlays, the HUD, `styles.css` |
@@ -54,6 +55,8 @@ adding to that file or writing a helper of your own.
 - **New way to play:** those two files, a `ModeId` (`src/modes/mode.ts`), the object in `MatchFlow` and its line in `picked`, and its line in `src/mode-screens.ts`. A tab of
   its own on the menu also takes a `Mode`, with its place in `MODES` and, if it is never online, in `isOnlineMode` (`src/modes.ts`). Online, also a `MatchMode`
   (`src/protocol.ts`) and what `beginMatch` (`src/online.ts`) does for it.
+- **Campaign:** `Campaign` (`src/campaign.ts`) holds the state, the map, the fleet and the battles. What is about one subject is in a file of its own, as functions that
+  take the campaign first (`wayOf(c, patrol)`): how the Dominion's ships go about (`src/dominion.ts`), quests, factions, the market, rivals... What the screens say: `src/campaign-words.ts`.
 - **Computer pilot:** `src/ai.ts` for how it flies, `src/ai/<ability type>.ts` for when it uses each ability, and
   `src/ai/threats.ts` for what it sees coming. Give a new threshold a named constant at the top of the file.
 - **Pilots written by others** (AI models): `pilots/README.md`. Their code only ever runs in the sandbox of `src/guest-pilot.ts`. A new kind of
@@ -79,6 +82,12 @@ adding to that file or writing a helper of your own.
 - **Test of a menu, a result screen, the keys or the flow of a match:** the real `Game` runs in Node with
   `openGame` from `test/bare-game.ts`, without a page or an imitation of one, in `test/menu.test.ts`, `test/match-flow.test.ts`, `test/results.test.ts`...
 
+### Habits
+
+- A pattern is used everywhere it fits or nowhere.
+- Look for a well-known library before writing a general-purpose helper.
+- Docs say what something is and how to use it, not what was found broken.
+
 ### Use these instead of writing the maths out
 
 `mise run lint` finds the plain cases of full turns, degrees, speeds, ramps, waves over `time`, clamps between two numbers and `as Radians` written out by hand, and hex colours
@@ -90,6 +99,7 @@ in class names. It says what to write instead, and `--fix` does the simple ones.
   around, so never subtract coordinates or use its width and height yourself.
 - **`sin`, `cos`, `atan2`, `exp` and `hypot` in the simulation and the computer pilot**
   (`src/trig.ts`): `Math`'s round differently on other processors or browsers, which changes fights.
+- **Chance outside a fight** (`src/chance.ts`): `chance`, `newSeed`. `Math.random` is only for what looks or sounds random, and the simulation has `world.rng`.
 - **Beams and other straight paths:** `Ray` (`src/ray.ts`).
 - **Clamps between named bounds:** `clamp` (`src/util.ts`).
 - **Pulses and smooth following** (`src/curves.ts`): `wave`, `approach`..., not a bare `Math.sin(t * ...)`.
@@ -118,7 +128,7 @@ emulator (jsdom, happy-dom): it is several times slower than testing without a p
 CI runs these on every PR, except where noted. In a new checkout, run `mise run install` first.
 
 - `mise run typecheck`
-- `mise run lint`: maths and colours written out by hand (`tools/lint.ts`).
+- `mise run lint`: maths and colours written out by hand, and tests that wait for time to pass (`tools/lint.ts`).
 - `mise run test`: unit tests (`test/*.test.ts`).
 - `mise run untested`: not on CI. Breaks what your branch changed in `src/` in small ways, and lists what the tests about those files don't notice (`tools/untested.ts`). The review runs it too, and
   records on the PR how much it found: `mise exec -- node tools/untested-record.ts sum` adds that up.
@@ -141,8 +151,11 @@ their failures and totals. Keep new tools that way. If you don't know how much a
 
 ### Tests that don't fail by chance
 
-- Give random ships, maps, fields and damage a seed, or don't assume what they hold.
-- Wait for the state you need, never for time to pass. To measure that something is quick, use `cpuTime` (`test/helpers.ts`), not the clock.
+- What the game draws by chance (`src/chance.ts`) comes out the same in every run (`test/chance.ts`, and `openGame` in the browser), so a test may use what it draws.
+  A test that would fail on another draw should still say what it needs (which ships, which seed), or the next change to what is drawn breaks it.
+  `CHANCE_SEED=random mise run test` (or `e2e`) finds those, and names the seed.
+- Wait for the state you need, never for time to pass: `mise run lint` finds the usual ways to write such a wait. The one good reason is to see that something does *not* happen
+  (`// lint-ok sleep: <what should not come>`). In a browser test that has to play on meanwhile: `tickUntil` (`e2e/fixtures.ts`). To measure that something is quick, use `cpuTime` (`test/helpers.ts`), not the clock.
 - A stand-in answers by who asks and for what, not by the order of the calls.
 - Tell the owner (in a project, the coordinator) of any test that fails and then passes with no change, with a link to the run.
 
@@ -214,7 +227,8 @@ A PR that changes nothing the page loads (docs, tests, CI) needs no playing: its
 ## Merging
 
 An agent merges what the owner asked for, and any bug fix, tooling, docs or tests, without asking again, once the PR is ready. It
-then tells the owner, with a clip or a still if anything looks different. It asks first when:
+then tells the owner: with a clip or a still if anything looks different, and with the win rates of the ships it touches, before and after, if it can
+move the balance. (Those go in the report of a PR that waits for the owner, too.) It asks first when:
 
 - **something surprising came up**: the change does more than was asked, or something else; a choice had to be made that the owner would
   want to make; a balance number moved that the request didn't name; a review finding is left for the owner; or it took three rounds to get right.

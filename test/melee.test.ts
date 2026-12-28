@@ -115,6 +115,25 @@ test('new hazards reach everyone in a melee, and take back ready', async () => {
   assert.deepEqual(r.all((g) => [g.arena.hazards, !!g.crowd[2].ready]), [['high', false], ['high', false], ['high', false]]);
 });
 
+test('a changing centre is the same for everyone in an online melee', async () => {
+  const r = await melee(3);
+  r.host.setArena({ changing: true });
+  r.settle();
+  ready(r);
+  r.run(30);
+  // (The third player's ship is lost on the same step in everyone's copy of the fight.)
+  for (const g of r.all((g) => g)) {
+    const { world } = g.online!.lock!, step = world.step.bind(world);
+    world.step = (inputs) => { step(inputs); if (Math.round(world.time / world.dt) === 100) world.damageShip(world.ships[2], 9999); };
+  }
+  r.run(90);
+  assert.deepEqual(r.all((g) => !!g.online!.lock!.world.bodyChange), [true, true, true]);
+  r.run(150);
+  together(r);
+  assert.equal(new Set(r.all((g) => g.online!.lock!.world.theme.centralBody.name)).size, 1);
+  assert.equal(r.host.online!.lock!.world.bodiesSoFar, 2);
+});
+
 const modes = (r: Room) => r.all((g) => g.mode);
 
 test('the guest can pick a melee, which counts once the host has changed it', async () => {
@@ -1043,4 +1062,19 @@ test('back to duels with a second tab of a player\'s browser watching: the playe
   r.host.setMode('duel');
   r.settle();
   assert.deepEqual([player.joining, tab.joining], ['TEST', null]);
+});
+
+test('the host drops the ping of the first who joined once their seat is taken from another connection', async () => {
+  const r = await melee(3);
+  r.hostLink.token = r.guestLink.token = 'token-1';
+  r.host.online!.melee!.seats[1].token = 'token-1';
+  ready(r);
+  r.run(60);
+  r.host.online!.measured(300);
+  r.guestLink.loses = () => true; // gone, though nobody has noticed yet
+  sleepThrough(3000);
+  const back = await browser();
+  r.watch(back, { token: 'token-1' });
+  r.settle();
+  assert.equal(r.host.online!.rtt, null);
 });

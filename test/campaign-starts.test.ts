@@ -2,7 +2,7 @@
 import { test, type TestContext } from 'node:test';
 import assert from 'node:assert/strict';
 import { type BareGame, openGame } from './bare-game.ts';
-import { Campaign, parseCampaign } from '../src/campaign.ts';
+import { Campaign, campaignRules, parseCampaign } from '../src/campaign.ts';
 import { FIRST_START, isOpen, NO_RECORD, parseRecord, startOf, startsOf, withCampaign, type StartsRecord } from '../src/campaign-starts.ts';
 import { progressText, startText } from '../src/campaign-words.ts';
 import { loadConfig } from '../src/config.ts';
@@ -12,7 +12,7 @@ import { captainOf } from '../src/rival.ts';
 import type { CampaignFeat, CampaignStart } from '../src/types.ts';
 import { readJson } from './helpers.ts';
 
-const { campaign: rules, ships, gauntlet: { upgrades } } = await loadConfig(readJson);
+const loaded = await loadConfig(readJson), { ships, gauntlet: { upgrades } } = loaded, rules = campaignRules(loaded);
 const RECORD = 'kirbyMelee.campaignStarts';
 const begin = (id?: string) => Campaign.start(rules, ships, 7, upgrades, startOf(rules, id));
 /** The start that this kind of feat unlocks. */

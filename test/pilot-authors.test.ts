@@ -1,4 +1,5 @@
 // AI models as authors of pilots (pilots/authors/): the rounds, the cap on what a run costs, and what the authors are told.
+import './chance.ts';
 import { after, test } from 'node:test';
 import assert from 'node:assert/strict';
 import { spawnSync } from 'node:child_process';
@@ -132,7 +133,7 @@ function together(n: number, answer: Answer): { ask: Ask; most: () => number } {
   const ask: Ask = async () => {
     most = Math.max(most, ++out);
     if (out >= n) setTimeout(open, 20);
-    await Promise.race([all, new Promise((go) => setTimeout(go, 3000).unref())]);
+    await Promise.race([all, new Promise((go) => setTimeout(go, 3000).unref())]); // lint-ok sleep: only as long as this if they never are
     out--;
     return answer;
   };
@@ -183,7 +184,7 @@ test('what goes wrong with one question doesn\'t lose the answers to the others'
   await saveEntry(folder, { ...old, name: 'an old one', contestant: 'gone' });
   const { answered, problems } = await askAll(folder, 100, async (c) => {
     if (c === opus) throw new TypeError('terminated');
-    await new Promise((go) => setTimeout(go, 20));
+    await new Promise((go) => setTimeout(go, 20)); // lint-ok sleep: an answer that comes after the other has failed
     return says(program('function think() {}'));
   });
   assert.deepEqual([answered, problems.sort()], [1, ['an old one: no such model any more: gone', `${opus.id}-1: terminated`]]);

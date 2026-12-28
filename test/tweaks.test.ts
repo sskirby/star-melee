@@ -179,9 +179,9 @@ const TEST_MIGRATIONS: Migration[] = [
   } },
 ];
 
-test('controls, sound, connection and campaign tweaks do not count as changing the fight', () => {
+test('controls, sound, connection, campaign and mission tweaks do not count as changing the fight', () => {
   assert.equal(countFightFiles(undefined), 0);
-  assert.equal(countFightFiles({ 'config/controls.json': {}, 'config/sound.json': {}, 'config/net.json': {}, 'config/campaign.json': {} }), 0);
+  assert.equal(countFightFiles({ 'config/controls.json': {}, 'config/sound.json': {}, 'config/net.json': {}, 'config/campaign.json': {}, 'config/missions.json': {} }), 0);
   for (const path of ['config/game.json', 'config/teams.json', 'config/gauntlet.json', 'config/ships/index.json', 'config/ships/my_ship.json']) assert.equal(countFightFiles({ [path]: {}, 'config/sound.json': {} }), 1, path);
 });
 
@@ -1386,3 +1386,23 @@ test('migration 49: a saved friendlyFire goes on under its new name', async () =
   const { game } = await loadConfig(tweakedReadJson(fsRead, r.files), (ps) => problems.push(...ps.map((p) => p.message)));
   assert.deepEqual([game.combat.ownShotsHurt, problems, r.warnings], [false, [], []]);
 });
+
+{
+  const CAMPAIGN = 'config/campaign.json', MISSIONS = 'config/missions.json';
+  const before = 1 + MIGRATIONS.findIndex(({ note }) => note.startsWith('missions, the goals of two teams')); // (the version)
+  const moved = (campaign: Json) => migrateTweaks({ [CAMPAIGN]: campaign }, before);
+
+  test('saved tweaks of missions, goals, convoys, wrecks and ships to protect move to the file of the missions', async () => {
+    const { list } = (await loadConfig(fsRead)).missions, parts = { goals: { tug: { wrecks: 3 } }, convoys: { speed: 90 }, tugs: { mass: 20 }, wards: { hp: 300 } };
+    const { files, warnings } = moved({ missions: list.slice(1), ...parts });
+    assert.deepEqual([files, warnings], [{ [MISSIONS]: { list: list.slice(1), ...parts } }, []]);
+    const { missions } = await loadConfig(tweakedReadJson(fsRead, files), (problems) => assert.fail(describeProblems(problems)));
+    assert.deepEqual([missions.list.length, missions.goals.tug.wrecks, missions.convoys.speed, missions.tugs.mass, missions.wards.hp], [list.length - 1, 3, 90, 20, 300]);
+  });
+
+  test('saved tweaks of the rest of the campaign, its flagship, platforms and mines too, stay where they are', () => {
+    const rest = { flagship: { name: 'Mine' }, platforms: { hp: 9 }, mines: { damage: 5 }, countdown: 2 };
+    assert.deepEqual(moved({ ...rest, tugs: { mass: 20 } }).files, { [CAMPAIGN]: rest, [MISSIONS]: { tugs: { mass: 20 } } });
+    assert.deepEqual(moved(rest).files, { [CAMPAIGN]: rest });
+  });
+}

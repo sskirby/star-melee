@@ -503,8 +503,8 @@ test('Tears: the computer aims where a slowed target will be', () => {
 
 test('Tears: the computer leaves none for an enemy far away, nor for the transports of a convoy', () => {
   const pivots = (distance: number, transport: boolean) => {
-    const cfg = signed('starwing_brawler'), { campaign } = shipped;
-    const w = new World(weightless, seated([cfg, byId('talon_interceptor')], { sides: [0, 1] }), { seed: 1, ...(transport ? { convoy: { side: 1, count: 1, spec: { ...campaign.convoys, first: 0, speed: 1, hp: 100 } } } : {}) }), [s, t] = w.ships;
+    const cfg = signed('starwing_brawler'), { missions } = shipped;
+    const w = new World(weightless, seated([cfg, byId('talon_interceptor')], { sides: [0, 1] }), { seed: 1, ...(transport ? { convoy: { side: 1, count: 1, spec: { ...missions.convoys, first: 0, speed: 1, hp: 100 } } } : {}) }), [s, t] = w.ships;
     if (transport) run(w, 0.1);
     const at = transport ? w.transports[0] : t;
     if (transport) t.alive = false;

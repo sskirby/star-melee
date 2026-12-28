@@ -21,7 +21,7 @@ export type WorldState = Record<string, Json>;
 /** The World as the encoder sees it: its state fields by name. */
 type Fields = Record<string, Json>;
 
-const STATE_KEYS = ['time', 'nextId', 'ships', 'projectiles', 'drones', 'asteroids', 'wells', 'zones', 'walls', 'hazards', 'powerUps', 'powerUpTimer', 'gates', 'platforms', 'mines', 'convoys', 'transports', 'hulks', 'wards', 'wardGone', 'parts', 'asteroidRespawnTimers', 'sight', 'over', 'winner', 'endTimer', 'held', 'leaving', 'towedBy', 'towed'];
+const STATE_KEYS = ['time', 'nextId', 'ships', 'projectiles', 'drones', 'asteroids', 'wells', 'zones', 'walls', 'hazards', 'powerUps', 'powerUpTimer', 'gates', 'platforms', 'mines', 'convoys', 'transports', 'hulks', 'wards', 'wardGone', 'bodyChange', 'bodiesSoFar', 'bendingSince', 'parts', 'asteroidRespawnTimers', 'sight', 'over', 'winner', 'endTimer', 'held', 'leaving', 'towedBy', 'towed'];
 const ENTITY_LISTS = ['ships', 'projectiles', 'drones', 'asteroids'] as const;
 const ENTITY_KINDS = new Set(['ship', 'projectile', 'drone', 'asteroid']);
 const HAZARD_PHASES = ['calm', 'warning', 'firing'];
@@ -169,8 +169,9 @@ export function hashWorld(world: World): number {
   for (const z of world.zones) { mix(z.x); mix(z.y); mix(z.t); }
   mix(world.walls.length);
   for (const w of world.walls) { mix(w.x); mix(w.y); mix(w.t); }
-  // A match has its hazard from start to end, so its count needs no mixing (and planet matches hash as they always did).
+  // A match has its hazard from start to end, or as long as its central body is the same, which is mixed in below: its count needs no mixing (and planet matches hash as they always did).
   for (const z of world.hazards) { mix(HAZARD_PHASES.indexOf(z.phase)); mix(z.t); mix(z.angle); mix(z.front); mix(z.caught.length); }
+  if (world.bodyChanges) { mix(world.bodiesSoFar); mix(world.bendingSince ?? -1); mix(world.bodyChange?.since ?? Infinity); mix(world.centralBody.r); mix(world.GM); for (const e of [...world.mines, ...world.platforms]) mix(e.presence ?? 1); }
   mix(world.powerUpTimer);
   for (const p of world.powerUps) { mix(p.id); mix(p.x); mix(p.y); mix(p.presence ?? 1); mix(p.t); }
   for (const g of world.gates) { mix(g.id); mix(g.x); mix(g.y); mix(g.t); }

@@ -9,41 +9,8 @@ const announced = (p: BareGame) => p.text('announcer');
 const heading = (p: BareGame, id: string) => words(p.html(`id="${id}"`).match(/<h1.*?<\/h1>/)![0]);
 /** Start a duel between the first two ships. */
 const duel = ({ game }: BareGame, humans: boolean[]) => game.startMatch({ ships: game.config.ships.slice(0, 2).map((s) => s.id), humans, seed: 1 });
-const assertStarts = (text: string, start: string) => assert.ok(text.startsWith(start), `not "${start}..." but: ${text}`);
-/** The roast on the result screen. */
-const roastOn = (p: BareGame) => words(p.html('id="over"').match(/<p class="[^"]*\broast\b.*?<\/p>/)![0]);
 /** The title of the result screen and the score on it. */
 const result = (p: BareGame) => [heading(p, 'over'), p.text('tally')];
-
-/** Player 1 has just won, as player 2's ship, down to its last crew member, was flung into the planet. */
-async function crashed() {
-  const p = await openGame(), { game } = p;
-  duel(p, [true, false]);
-  const world = game.world!, [, s] = world.ships, { centralBody } = world;
-  Object.assign(s, { crew: 1, invuln: 0, shield: 0, x: centralBody.x - centralBody.r - s.r - 2, y: centralBody.y, vx: 500, vy: 0 });
-  p.tickUntil(() => game.state === 'over', 200);
-  return { p, game, world, s };
-}
-
-test('crashing to death at speed gets the loser roasted on the result screen', async () => {
-  const { p, world, s } = await crashed(), roast = roastOn(p);
-  assertStarts(p.text('over'), 'You win!');
-  assert.doesNotMatch(roast, /[{}]/);
-  assert.ok(roast.includes(s.cfg.name) || roast.includes(world.theme.centralBody.name), roast);
-});
-
-test('a screen reader hears the roast', async () => {
-  const { p } = await crashed();
-  p.assertSays('announcer', roastOn(p));
-});
-
-test('a ship that is shot down is not roasted, after one that was', async () => {
-  const { p, game } = await crashed();
-  game.startMatch();
-  p.destroy(1);
-  assertStarts(p.text('over'), 'You win!');
-  assert.doesNotMatch(p.html('id="over"'), /\broast\b/);
-});
 
 /** A duel against the computer that player 1 has lost. */
 async function lostOne() {

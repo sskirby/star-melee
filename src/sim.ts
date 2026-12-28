@@ -25,6 +25,8 @@ import { placeDefenses, placePlatforms, structures, updatePlatforms, type Platfo
 import { paceOf, updateZones } from './sim/fields.ts';
 import { addJetPush, makeHazard, updateHazards } from './sim/hazards.ts';
 import { shipsToCome, updateGates } from './sim/gates.ts';
+import { updateBend } from './sim/bend.ts';
+import { updateBodyChange, type BodyChange } from './sim/new-body.ts';
 import type { AmbushPlan } from './sim/ambush.ts';
 import { placeTug, updateTug, type TugPlan } from './sim/tug.ts';
 import { convoyThrough, convoyWonBy, huntersOf, placeConvoy, updateConvoys, type ConvoyPlan } from './sim/convoy.ts';
@@ -38,7 +40,7 @@ import { takeTurns, updateTether } from './sim/ships.ts';
 import { moveClaws } from './sim/claw.ts';
 import { hypot } from './trig.ts';
 import type { BeamAbility, CameraConfig, FittedShip, GameConfig, Input, ShipConfig, Slot, WayOutConfig } from './types.ts';
-import type { Asteroid, Drone, Gate, Hazard, Mine, Moving, CentralBody, Convoy, Hulk, Part, Platform, Point, PowerUp, Projectile, Ship, SimEvent, SolidBody, Target, Transport, Turns, Wall, Ward, Well, Zone } from './entities.ts';
+import type { HitRecord, HurtBy, Asteroid, Drone, Gate, Hazard, Mine, Moving, CentralBody, Convoy, Hulk, Part, Platform, Point, PowerUp, Projectile, Ship, SimEvent, SolidBody, Target, Transport, Turns, Wall, Ward, Well, Zone } from './entities.ts';
 import { clamp01 } from './curves.ts';
 
 export type * from './entities.ts';
@@ -75,6 +77,8 @@ export interface WorldOptions {
   wayOut?: WayOutConfig;
   /** Nobody runs out of ships: the last of each player's comes again and again, so the fight never ends (default: no). Such a world can't be saved (src/netstate.ts). */
   endless?: boolean;
+  /** The central body changes into another whenever a ship is lost (default: no). See src/sim/new-body.ts. */
+  bodyChanges?: boolean;
   /** The most things there may be in it: creating more throws (default: no limit). */
   maxBodies?: number;
 }
@@ -171,7 +175,7 @@ export class World {
   /** Where that ship was, once it is destroyed or has jumped away. */
   wardGone: Point & { id: number; r: number } | null = null;
   towedBy: number | null = null;
-  /** The side that brought in each wreck so far, in a tug of war for several. */
+  /** The side that each wreck so far counts for, where it takes several: who brought it in, or who was to see it burn up. */
   towed: number[] = [];
   /** The parts of the Dominion's flagship that haven't been shot off. */
   parts: Part[] = [];
@@ -183,6 +187,12 @@ export class World {
   winner: number | null = null;
   endTimer: number | null = null;
   centralBody: CentralBody;
+  /** Whether it changes whenever a ship is lost, the change that is under way or about to be, and how many bodies there have been, with the one that is coming. */
+  readonly bodyChanges: boolean;
+  bodyChange: BodyChange | null = null;
+  bodiesSoFar = 1;
+  /** When the asteroids began to go over to a new field (src/sim/bend.ts), as `time` has it, or null if none do. */
+  bendingSince: number | null = null;
   /** Gravitational constant times the central body's mass. */
   GM: number;
   /** The energy each player's ship has used on its own abilities so far, for the computer pilot (what an enemy drained isn't in it). Not saved: online only the host flies computers, and its world is never replaced. */
@@ -197,6 +207,8 @@ export class World {
   spared = false;
   /** Called with every event as it happens (e.g. the sound system). */
   onEvent?: (ev: SimEvent, world: World) => void;
+  /** Notes who hits whom, for the highlights (src/highlights.ts). It must change nothing. */
+  record?: HitRecord;
   /** Called as each step begins (the renderer remembers where everything was: src/between-steps.ts). */
   beforeStep?: () => void;
 
@@ -227,6 +239,7 @@ export class World {
     if (hazard) this.add(this.hazards, hazard);
 
     this.endless = opts.endless ?? false;
+    this.bodyChanges = opts.bodyChanges ?? false;
     const { teamFleets } = opts, seats = seated.map(seatOf), sides = seats.map(({ side }, i) => side ?? i);
     this.teamed = !!teamFleets;
     this.seats = seats;
@@ -510,6 +523,8 @@ export class World {
     this.asteroids = this.asteroids.filter((a) => a.alive);
     this.walls = this.walls.filter((w) => w.alive);
     updateAsteroidSupply(this);
+    updateBodyChange(this);
+    updateBend(this);
     updateGates(this);
     this.checkEnd();
   }
@@ -558,7 +573,7 @@ export class World {
   lureOf(owner: Ship, from: Point = owner): Target | null { return lureOf(this, owner, from); }
   quarryOf(owner: Ship, from: Point, shipsOnly = false): Target | null { return quarryOf(this, owner, from, shipsOnly); }
   damage(t: Target, amount: number, x?: number, y?: number, source?: Ship): void { damage(this, t, amount, x, y, source); }
-  damageShip(s: Ship, amount: number, x = s.x, y = s.y, crash: Ship['crashedInto'] = null): void { damageShip(this, s, amount, x, y, crash); }
+  damageShip(s: Ship, amount: number, x = s.x, y = s.y, crash: Ship['crashedInto'] = null, from: HurtBy = null): void { damageShip(this, s, amount, x, y, crash, undefined, false, from); }
   damageAsteroid(a: Asteroid, amount: number): void { damageAsteroid(this, a, amount); }
   collide(): void { collide(this); }
 }

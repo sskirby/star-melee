@@ -20,7 +20,7 @@ const DECIDES = ['test/golden/replays.json', 'src/gauntlet.ts', 'src/upgrades.ts
 const SINCE_SIGNATURES = ['src/improvements.ts', CAMPAIGN];
 /** Settings that only change what is seen, heard or read, wherever they are in those config files, or that only count in a run for two, which is on no leaderboard. */
 const LOOKS = new Set([
-  '$schema', 'name', 'inspiration', 'role', 'description', 'icon', 'model', 'color', 'sound', 'shellScale', 'render', 'roasts', 'replaySeconds',
+  '$schema', 'name', 'inspiration', 'role', 'description', 'icon', 'model', 'color', 'sound', 'shellScale', 'render', 'roasts', 'highlights', 'replaySeconds',
   // A central body's (variety, in config/game.json).
   'names', 'palettes', 'nebulaPalettes', 'atmosphereColors', 'asteroidColors', 'cloudColor', 'clouds', 'land', 'iceCaps', 'glow', 'rings', 'rotationSpeed',
   // The gauntlet's, for two players.

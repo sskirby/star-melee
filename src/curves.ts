@@ -9,6 +9,9 @@ import { exp, sin } from './trig.ts';
 /** `x` kept between 0 and 1. */
 export function clamp01(x: number): number { return clamp(x, 0, 1); }
 
+/** From 0 to 1 as `x` goes from 0 to 1, starting and ending gently. */
+export function smooth(x: number): number { const t = clamp01(x); return t * t * (3 - 2 * t); }
+
 /** The value `t` of the way from `a` to `b`: `a` at 0, `b` at 1, halfway at 0.5. */
 export function lerp(a: number, b: number, t: number): number { return a + (b - a) * t; }
 

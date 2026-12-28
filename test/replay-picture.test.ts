@@ -92,3 +92,43 @@ test('after a jump, a ship has its shape and a broken rock\'s pieces the look th
   go(0, 2);
   assert.deepEqual(look(), start);
 });
+
+/** The computer plays a melee with a changing centre, which stands still halfway through a change. */
+async function midChange() {
+  const p = await openGame(), { game: k } = p;
+  k.setMode('melee');
+  while (k.crowd.length > 2) k.removeSeat(k.crowd.length - 1);
+  for (const c of k.crowd) c.human = false;
+  // (Teams left as drawn would make another fight in every run.)
+  k.crowd[0].team = ['talon_interceptor', 'bastion_carrier'];
+  k.crowd[1].team = ['bastion_carrier', 'talon_interceptor'];
+  k.setArena({ changing: true });
+  k.startMatch({ seed: 3 });
+  k.setRendering(true);
+  p.tickUntil(() => (k.world!.bodyChange?.since ?? 0) > 1, 60 * 300);
+  return p;
+}
+
+test('a jump into the middle of a change of the central body shows it as far as it was', async () => {
+  const p = await midChange(), { game: k } = p, at = k.world!.time;
+  /** Each body in the scene: how big it is, which side of the line shows, and where that is. */
+  const look = () => k.renderer.bodies.map(({ body, obj, reveal }) => ({ name: body.name, size: obj.scale.x.toFixed(3), side: reveal.side.value, line: reveal.line.value.toFixed(3) })).sort((a, b) => (a.name < b.name ? -1 : 1));
+  // A picture runs up to a step behind its fight (src/between-steps.ts). This replay is paused as it starts, so its jumps
+  // are drawn a whole step behind. So is this picture, not by however much this frame has left over.
+  k.renderer.render(k.world, 0, 0, 0);
+  const live = look();
+  assert.equal(live.length, 2);
+  k.setRendering(false);
+  p.tickUntil(() => k.state === 'over', 60 * 600);
+  k.watchReplay();
+  p.tickUntil(() => !!k.replay && k.world === k.replay.world, 400);
+  k.setRendering(true);
+  p.press('Space');
+  const go = (seconds: number) => { k.seekReplay(seconds / k.replay!.length); do p.tick(); while (k.replay!.jumped); };
+  for (const elsewhere of [0, k.replay!.length]) {
+    go(elsewhere);
+    assert.equal(look().length, 1);
+    go(at);
+    assert.deepEqual(look(), live, `from ${elsewhere} s`);
+  }
+});

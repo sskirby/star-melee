@@ -1,0 +1,549 @@
+{
+ "$schema": "http://json-schema.org/draft-07/schema#",
+ "type": "object",
+ "properties": {
+  "list": {
+   "type": "array",
+   "items": {
+    "$ref": "#/definitions/MissionConfig"
+   },
+   "minItems": 1
+  },
+  "goals": {
+   "type": "object",
+   "properties": {
+    "tug": {
+     "type": "object",
+     "properties": {
+      "wrecks": {
+       "type": "integer",
+       "minimum": 1,
+       "maximum": 9
+      }
+     },
+     "required": [
+      "wrecks"
+     ],
+     "additionalProperties": false,
+     "patternProperties": {
+      "^_": {}
+     }
+    },
+    "tow": {
+     "type": "object",
+     "properties": {
+      "wrecks": {
+       "type": "integer",
+       "minimum": 1,
+       "maximum": 9
+      },
+      "burned": {
+       "type": "integer",
+       "minimum": 1,
+       "maximum": 9
+      }
+     },
+     "required": [
+      "wrecks",
+      "burned"
+     ],
+     "additionalProperties": false,
+     "patternProperties": {
+      "^_": {}
+     }
+    },
+    "convoy": {
+     "type": "object",
+     "properties": {
+      "transports": {
+       "type": "integer",
+       "minimum": 1,
+       "maximum": 20
+      },
+      "stop": {
+       "type": "integer",
+       "minimum": 1,
+       "maximum": 20
+      },
+      "hp": {
+       "$ref": "#/definitions/PerPlayer"
+      }
+     },
+     "required": [
+      "transports",
+      "stop",
+      "hp"
+     ],
+     "additionalProperties": false,
+     "patternProperties": {
+      "^_": {}
+     }
+    }
+   },
+   "required": [
+    "tug",
+    "tow",
+    "convoy"
+   ],
+   "additionalProperties": false,
+   "patternProperties": {
+    "^_": {}
+   }
+  },
+  "convoys": {
+   "$ref": "#/definitions/ConvoyConfig"
+  },
+  "tugs": {
+   "$ref": "#/definitions/TugConfig"
+  },
+  "wards": {
+   "$ref": "#/definitions/WardConfig"
+  }
+ },
+ "required": [
+  "list",
+  "goals",
+  "convoys",
+  "tugs",
+  "wards"
+ ],
+ "additionalProperties": false,
+ "description": "config/missions.json.",
+ "definitions": {
+  "MissionConfig": {
+   "type": "object",
+   "properties": {
+    "id": {
+     "type": "string"
+    },
+    "kind": {
+     "$ref": "#/definitions/MissionKind"
+    },
+    "name": {
+     "type": "string"
+    },
+    "text": {
+     "type": "string"
+    },
+    "foe": {
+     "type": "string"
+    },
+    "score": {
+     "$ref": "#/definitions/NonNegativeRange"
+    },
+    "monster": {
+     "type": "object",
+     "properties": {
+      "ship": {
+       "$ref": "#/definitions/ShipId"
+      },
+      "size": {
+       "$ref": "#/definitions/Positive"
+      }
+     },
+     "required": [
+      "ship",
+      "size"
+     ],
+     "additionalProperties": false,
+     "patternProperties": {
+      "^_": {}
+     }
+    },
+    "seconds": {
+     "$ref": "#/definitions/Positive"
+    },
+    "first": {
+     "$ref": "#/definitions/NonNegative"
+    },
+    "every": {
+     "$ref": "#/definitions/NonNegative"
+    },
+    "storm": {
+     "$ref": "#/definitions/StormConfig"
+    },
+    "levels": {
+     "type": "array",
+     "items": {
+      "$ref": "#/definitions/MissionLevel"
+     },
+     "minItems": 3,
+     "maxItems": 3
+    }
+   },
+   "required": [
+    "id",
+    "kind",
+    "name",
+    "text",
+    "foe",
+    "score",
+    "levels"
+   ],
+   "additionalProperties": false,
+   "description": "A mission that everyone in a melee takes on together.",
+   "patternProperties": {
+    "^_": {}
+   }
+  },
+  "MissionKind": {
+   "type": "string",
+   "enum": [
+    "flagship",
+    "monster",
+    "protect",
+    "holdOut",
+    "storm"
+   ],
+   "description": "What a mission in the melee is about (src/missions.ts)."
+  },
+  "NonNegativeRange": {
+   "type": "array",
+   "items": {
+    "$ref": "#/definitions/NonNegative"
+   },
+   "minItems": 2,
+   "maxItems": 2,
+   "description": "[min, max]"
+  },
+  "NonNegative": {
+   "type": "number",
+   "minimum": 0
+  },
+  "ShipId": {
+   "type": "string",
+   "pattern": "^[A-Za-z0-9_-]{1,64}$"
+  },
+  "Positive": {
+   "type": "number",
+   "exclusiveMinimum": 0
+  },
+  "StormConfig": {
+   "type": "object",
+   "properties": {
+    "seconds": {
+     "$ref": "#/definitions/Positive",
+     "description": "How long until it is at its worst. It stays so from then on."
+    },
+    "asteroids": {
+     "$ref": "#/definitions/Positive",
+     "description": "By then there are this many times as many rocks as an arena usually has, whatever else brings more of them: never fewer than it began with."
+    },
+    "speed": {
+     "$ref": "#/definitions/Positive",
+     "description": "New rocks fly this many times as fast by then."
+    },
+    "boulders": {
+     "type": "object",
+     "properties": {
+      "share": {
+       "$ref": "#/definitions/NonNegative",
+       "description": "The share of them by then, from none at the start.",
+       "maximum": 1
+      },
+      "radius": {
+       "$ref": "#/definitions/PositiveRange",
+       "description": "How big one is, at random in this range."
+      }
+     },
+     "required": [
+      "share",
+      "radius"
+     ],
+     "additionalProperties": false,
+     "description": "Some of the rocks that arrive are boulders.",
+     "patternProperties": {
+      "^_": {}
+     }
+    }
+   },
+   "required": [
+    "seconds",
+    "asteroids",
+    "speed",
+    "boulders"
+   ],
+   "additionalProperties": false,
+   "description": "A shower that gets worse, evenly, from the start of a fight until it is at its worst.",
+   "patternProperties": {
+    "^_": {}
+   }
+  },
+  "PositiveRange": {
+   "type": "array",
+   "items": {
+    "$ref": "#/definitions/Positive"
+   },
+   "minItems": 2,
+   "maxItems": 2,
+   "description": "[min, max]"
+  },
+  "MissionLevel": {
+   "type": "object",
+   "properties": {
+    "skill": {
+     "$ref": "#/definitions/Skill"
+    },
+    "ships": {
+     "$ref": "#/definitions/PerPlayer",
+     "description": "How many enemies there are, and how many of them fight at the same time."
+    },
+    "atOnce": {
+     "$ref": "#/definitions/PerPlayer"
+    },
+    "crew": {
+     "$ref": "#/definitions/PerPlayer",
+     "description": "Missions with a monster or the flagship: what its crew is multiplied by."
+    },
+    "rocks": {
+     "$ref": "#/definitions/PerPlayer",
+     "description": "Missions with a storm or a ship to protect: how many times as many rocks."
+    }
+   },
+   "required": [
+    "skill",
+    "ships",
+    "atOnce"
+   ],
+   "additionalProperties": false,
+   "description": "How hard a mission in the melee is at one of its three levels.",
+   "patternProperties": {
+    "^_": {}
+   }
+  },
+  "Skill": {
+   "type": "string",
+   "enum": [
+    "easy",
+    "normal",
+    "hard"
+   ]
+  },
+  "PerPlayer": {
+   "type": "object",
+   "properties": {
+    "one": {
+     "$ref": "#/definitions/NonNegative"
+    },
+    "more": {
+     "$ref": "#/definitions/NonNegative"
+    }
+   },
+   "required": [
+    "one",
+    "more"
+   ],
+   "additionalProperties": false,
+   "description": "A number of a mission or a goal in the melee: with one player on the team, and how much more for each other one.",
+   "patternProperties": {
+    "^_": {}
+   }
+  },
+  "ConvoyConfig": {
+   "type": "object",
+   "properties": {
+    "radius": {
+     "$ref": "#/definitions/Positive"
+    },
+    "hp": {
+     "$ref": "#/definitions/Positive"
+    },
+    "speed": {
+     "$ref": "#/definitions/Positive"
+    },
+    "first": {
+     "$ref": "#/definitions/NonNegative"
+    },
+    "every": {
+     "$ref": "#/definitions/Positive"
+    },
+    "aside": {
+     "$ref": "#/definitions/NonNegative"
+    },
+    "color": {
+     "$ref": "#/definitions/Color"
+    }
+   },
+   "required": [
+    "radius",
+    "hp",
+    "speed",
+    "first",
+    "every",
+    "aside",
+    "color"
+   ],
+   "additionalProperties": false,
+   "description": "The transports of a convoy, and the way they go (src/sim/convoy.ts).",
+   "patternProperties": {
+    "^_": {}
+   }
+  },
+  "Color": {
+   "type": "string",
+   "pattern": "^#(?:[0-9a-fA-F]{3,4}|[0-9a-fA-F]{6}|[0-9a-fA-F]{8})$"
+  },
+  "TugConfig": {
+   "type": "object",
+   "properties": {
+    "radius": {
+     "$ref": "#/definitions/Positive"
+    },
+    "mass": {
+     "$ref": "#/definitions/Positive"
+    },
+    "height": {
+     "$ref": "#/definitions/NonNegative"
+    },
+    "reach": {
+     "$ref": "#/definitions/NonNegative"
+    },
+    "line": {
+     "$ref": "#/definitions/Positive"
+    },
+    "snaps": {
+     "$ref": "#/definitions/Positive"
+    },
+    "turnMultiplier": {
+     "type": "number",
+     "minimum": 0.05,
+     "maximum": 1
+    },
+    "gate": {
+     "$ref": "#/definitions/Positive"
+    },
+    "fallsFrom": {
+     "type": "number",
+     "minimum": 50
+    },
+    "drag": {
+     "type": "number",
+     "minimum": 0,
+     "maximum": 1
+    },
+    "color": {
+     "$ref": "#/definitions/Color"
+    }
+   },
+   "required": [
+    "radius",
+    "mass",
+    "height",
+    "reach",
+    "line",
+    "snaps",
+    "turnMultiplier",
+    "gate",
+    "fallsFrom",
+    "drag",
+    "color"
+   ],
+   "additionalProperties": false,
+   "description": "A wreck to tow away, the line and the gates (src/sim/tug.ts).",
+   "patternProperties": {
+    "^_": {}
+   }
+  },
+  "WardConfig": {
+   "type": "object",
+   "properties": {
+    "ship": {
+     "$ref": "#/definitions/ShipId"
+    },
+    "radius": {
+     "$ref": "#/definitions/Positive"
+    },
+    "hp": {
+     "$ref": "#/definitions/Positive"
+    },
+    "height": {
+     "$ref": "#/definitions/NonNegative"
+    },
+    "damagePerRadius": {
+     "$ref": "#/definitions/NonNegative"
+    },
+    "rocks": {
+     "type": "object",
+     "properties": {
+      "first": {
+       "$ref": "#/definitions/NonNegative"
+      },
+      "every": {
+       "$ref": "#/definitions/PositiveEnds"
+      },
+      "away": {
+       "$ref": "#/definitions/Positive"
+      },
+      "speed": {
+       "$ref": "#/definitions/NonNegativeRange"
+      },
+      "radius": {
+       "$ref": "#/definitions/NonNegativeRange"
+      },
+      "boulders": {
+       "type": "object",
+       "properties": {
+        "share": {
+         "$ref": "#/definitions/NonNegative",
+         "maximum": 1
+        },
+        "radius": {
+         "$ref": "#/definitions/PositiveRange"
+        }
+       },
+       "required": [
+        "share",
+        "radius"
+       ],
+       "additionalProperties": false,
+       "patternProperties": {
+        "^_": {}
+       }
+      }
+     },
+     "required": [
+      "first",
+      "every",
+      "away",
+      "speed",
+      "radius",
+      "boulders"
+     ],
+     "additionalProperties": false,
+     "patternProperties": {
+      "^_": {}
+     }
+    },
+    "color": {
+     "$ref": "#/definitions/Color"
+    }
+   },
+   "required": [
+    "ship",
+    "radius",
+    "hp",
+    "height",
+    "damagePerRadius",
+    "rocks",
+    "color"
+   ],
+   "additionalProperties": false,
+   "description": "A ship to protect until its jump drive is ready, and the rocks that are on their way to it (src/sim/ward.ts).",
+   "patternProperties": {
+    "^_": {}
+   }
+  },
+  "PositiveEnds": {
+   "type": "array",
+   "items": {
+    "$ref": "#/definitions/Positive"
+   },
+   "minItems": 2,
+   "maxItems": 2,
+   "description": "[at the one end, at the other]: either may be the greater."
+  }
+ },
+ "patternProperties": {
+  "^_": {}
+ }
+}

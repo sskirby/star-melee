@@ -127,7 +127,7 @@ export function collideWalls(world: World): void {
       if (s.wallHitCooldown > 0) break;
       s.wallHitCooldown = WALL_HIT_EVERY;
       const at = world.arena.nearestOnSegment(s, w, w.dx, w.dy);
-      damageShip(world, s, w.damage, at.x, at.y);
+      damageShip(world, s, w.damage, at.x, at.y, null, undefined, false, w.owner);
       world.emit({ type: 'impact', x: s.x, y: s.y, color: w.color });
       break;
     }

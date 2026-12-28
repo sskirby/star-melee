@@ -120,6 +120,26 @@
     },
     "minefield": {
      "$ref": "#/definitions/MinefieldConfig"
+    },
+    "change": {
+     "type": "object",
+     "properties": {
+      "delaySeconds": {
+       "$ref": "#/definitions/NonNegative"
+      },
+      "seconds": {
+       "$ref": "#/definitions/Positive"
+      }
+     },
+     "required": [
+      "delaySeconds",
+      "seconds"
+     ],
+     "additionalProperties": false,
+     "description": "How it turns into another, in a melee where it does so after every ship lost.",
+     "patternProperties": {
+      "^_": {}
+     }
     }
    },
    "required": [
@@ -129,7 +149,8 @@
     "y",
     "restitution",
     "damagePerSpeed",
-    "minDamage"
+    "minDamage",
+    "change"
    ],
    "additionalProperties": false,
    "description": "Where the central body is, how it pulls and hits, and its hazards. How it looks (and its kind) comes from variety.centralBodyTypes.",
@@ -179,6 +200,26 @@
     "respawn": {
      "type": "boolean"
     },
+    "bend": {
+     "type": "object",
+     "properties": {
+      "acceleration": {
+       "$ref": "#/definitions/Positive"
+      },
+      "waveSpeed": {
+       "$ref": "#/definitions/Positive"
+      }
+     },
+     "required": [
+      "acceleration",
+      "waveSpeed"
+     ],
+     "additionalProperties": false,
+     "description": "How they go over from one layout to another when the central body changes (src/sim/bend.ts).",
+     "patternProperties": {
+      "^_": {}
+     }
+    },
     "layout": {
      "anyOf": [
       {
@@ -207,6 +248,7 @@
     "respawnDelay",
     "spawnMinDistanceFromCentralBody",
     "respawn",
+    "bend",
     "layout",
     "layouts"
    ],
@@ -429,6 +471,9 @@
   },
   "roasts": {
    "$ref": "#/definitions/RoastsConfig"
+  },
+  "highlights": {
+   "$ref": "#/definitions/HighlightsConfig"
   },
   "combat": {
    "type": "object",
@@ -809,6 +854,7 @@
   "arenaRules",
   "collisions",
   "roasts",
+  "highlights",
   "combat",
   "match",
   "ai",
@@ -1401,7 +1447,122 @@
     "asteroid"
    ],
    "additionalProperties": false,
-   "description": "game.json \"roasts\": end-of-round jokes about a ship that crashed itself to death (src/roast.ts).",
+   "description": "game.json \"roasts\": jokes, in the highlights of a fight, about a ship that crashed itself to death (src/roast.ts).",
+   "patternProperties": {
+    "^_": {}
+   }
+  },
+  "HighlightsConfig": {
+   "type": "object",
+   "properties": {
+    "most": {
+     "$ref": "#/definitions/Count"
+    },
+    "secondsBefore": {
+     "$ref": "#/definitions/Positive"
+    },
+    "secondsAfter": {
+     "$ref": "#/definitions/Positive"
+    },
+    "tradeSeconds": {
+     "$ref": "#/definitions/NonNegative"
+    },
+    "streak": {
+     "$ref": "#/definitions/Count"
+    },
+    "closeCrewShare": {
+     "$ref": "#/definitions/NonNegative",
+     "maximum": 1
+    },
+    "snipeDistance": {
+     "$ref": "#/definitions/Positive"
+    },
+    "mismatch": {
+     "type": "object",
+     "properties": {
+      "takenShare": {
+       "$ref": "#/definitions/NonNegative"
+      },
+      "dealtShare": {
+       "$ref": "#/definitions/NonNegative"
+      }
+     },
+     "required": [
+      "takenShare",
+      "dealtShare"
+     ],
+     "additionalProperties": false,
+     "patternProperties": {
+      "^_": {}
+     }
+    },
+    "lines": {
+     "type": "object",
+     "properties": {
+      "trade": {
+       "type": "array",
+       "items": {
+        "type": "string"
+       }
+      },
+      "streak": {
+       "type": "array",
+       "items": {
+        "type": "string"
+       }
+      },
+      "close": {
+       "type": "array",
+       "items": {
+        "type": "string"
+       }
+      },
+      "snipe": {
+       "type": "array",
+       "items": {
+        "type": "string"
+       }
+      },
+      "mismatch": {
+       "type": "array",
+       "items": {
+        "type": "string"
+       }
+      },
+      "final": {
+       "type": "array",
+       "items": {
+        "type": "string"
+       }
+      }
+     },
+     "required": [
+      "trade",
+      "streak",
+      "close",
+      "snipe",
+      "mismatch",
+      "final"
+     ],
+     "additionalProperties": false,
+     "patternProperties": {
+      "^_": {}
+     }
+    }
+   },
+   "required": [
+    "most",
+    "secondsBefore",
+    "secondsAfter",
+    "tradeSeconds",
+    "streak",
+    "closeCrewShare",
+    "snipeDistance",
+    "mismatch",
+    "lines"
+   ],
+   "additionalProperties": false,
+   "description": "game.json \"highlights\": the moments of a fight played again before its result (src/highlights.ts).",
    "patternProperties": {
     "^_": {}
    }

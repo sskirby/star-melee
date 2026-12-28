@@ -13,7 +13,7 @@ paths:
   `window.kirbyMelee.tick(1 / 60)` in a loop: one call plays at most a quarter of
   a second, however much you ask for. Call `setRendering(false)` when a test only
   checks state.
-- A fight begins at once in `openGame`'s page, and goes on at once after a pause, unless it is given `countdown: true`. The same goes for the `openGame` and `room` of the unit
+- A fight begins at once in `openGame`'s page, and goes on at once after a pause, unless it is given `countdown: true`. Its result comes at once too, unless it is given `highlights: true`. The same goes for the `openGame` and `room` of the unit
   tests. With a countdown, set `game.startsIn = 0` to get past it (not online): the world stands still until then.
 - Call `noPixels(page)` before `openGame` when a test counts or measures what is drawn but reads
   no pixels. Otherwise software GL draws it all, and the next test on that machine waits for it.
@@ -27,8 +27,10 @@ paths:
   tenth of a second. A test of places is only for what that can't see: that nothing moves when something is pressed, how much room is
   left over, a box without words that lets the mouse through, what is see-through. What lies over a fight and others must keep
   clear of has `data-keep-clear`.
-- Don't step the game inside `expect.poll`: it waits up to a second between tries. Loop until it is so, as
-  `runUntil` in `e2e/online.spec.ts` does.
+- Don't step the game inside `expect.poll`: it waits up to a second between tries. `tickUntil(page, done)` (`e2e/fixtures.ts`) plays on until it is so,
+  and `runUntil` in `e2e/online.spec.ts` does with two players. `mise run lint` finds the plain cases.
+- What the game draws by chance (`src/chance.ts`) is the same after each load of the page: the ships on the menu, a random team, the seed of a fight, also online.
+  `Math.random`, for effects and sounds, isn't: three.js calls it for each object it makes, and models are built on a timer.
 - Keep a test that draws under about 30 seconds on CI (its log lists each one),
   half the limit, so that a slow machine can't run it out of time.
 - Stand-ins for what tests can't use for real, such as PeerJS, each have a file in

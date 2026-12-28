@@ -12,6 +12,7 @@ import type { CampaignOption, Config } from '../src/types.ts';
 import { takeOn, couldBe, lookAt, nothing, oddityOf, stepOf, walkAway } from '../src/quests.ts';
 import type { NetLink } from '../src/net.ts';
 import type { Campaign, Outcome, Place } from '../src/campaign.ts';
+import { turnsOf } from '../src/dominion.ts';
 import { NO_TALLY, withResult } from '../src/tally.ts';
 import { NOBODY } from '../src/sim/common.ts';
 import { wellEquipped } from './helpers.ts';
@@ -61,8 +62,8 @@ function holdEnter(p: BareGame): void {
   p.up('Enter');
 }
 /** Go on with other rules and ships, as after a tweak on the menu. */
-function play(p: BareGame, { game, ships, teams, gauntlet, campaign: rules }: Config): void {
-  p.game.ownConfig = { game, ships, teams, gauntlet, campaign: rules };
+function play(p: BareGame, { game, ships, teams, gauntlet, campaign: rules, missions }: Config): void {
+  p.game.ownConfig = { game, ships, teams, gauntlet, campaign: rules, missions };
   p.game.useGameConfig(p.game.ownConfig);
 }
 /** Destroy these ships of the battle, and play on to its result. */
@@ -2606,7 +2607,7 @@ async function raided() {
   const s = await patrolsInSight(), { c, mine, other } = s;
   Object.assign(mine, { held: true, guards: [[]] });
   Object.assign(other, { raid: true, goal: { row: mine.row, col: mine.col } });
-  return { ...s, n: c.turnsOf(other) };
+  return { ...s, n: turnsOf(c, other) };
 }
 
 test('the panel says that ships are headed for empty space and when they get there, to a screen reader too', async () => {

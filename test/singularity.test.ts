@@ -3,12 +3,11 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { ability } from './helpers.ts';
-import { byId, duel, run, weightless, withAbility } from './arena.ts';
+import { byId, duel, run, weightless, withAbility, roasts } from './arena.ts';
 import { AIPilot } from '../src/ai.ts';
 import { bombsUs, willTrip } from '../src/ai/projectile.ts';
 import { untilBlast } from '../src/ai/threats.ts';
 import { radians, fromDegrees } from '../src/angles.ts';
-import { roasts } from '../src/roast.ts';
 import type { Part, Platform, ShotSpec } from '../src/entities.ts';
 import type * as THREE from 'three';
 import type { World, Ship, Well } from '../src/sim.ts';

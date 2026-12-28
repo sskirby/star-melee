@@ -3,13 +3,14 @@
 
 import type { PlayerPick } from '../match-flow.ts';
 import { goalFight, type GoalChoice } from '../goals.ts';
-import { isDone, missionFight, missionOf, OURS, type MissionChoice } from '../missions.ts';
+import { isDone, missionFight, missionOf, missionRules, OURS, type MissionChoice } from '../missions.ts';
 import { seatNames, teamSeats, type Seat } from '../seats.ts';
 import { starters } from '../sides.ts';
 import type { DuelResult } from '../teams.ts';
 import { countEvent } from '../telemetry.ts';
 import type { PlayerKeys, ShipConfig } from '../types.ts';
 import { GameMode } from './mode.ts';
+import { newSeed } from '../chance.ts';
 
 /** What a fight goes by besides its ships and pilots: each player's side, if there are teams, and what the two fight about, or their mission. */
 interface MeleeFight { sides?: number[]; goal?: GoalChoice; mission?: MissionChoice; seed?: number }
@@ -35,17 +36,20 @@ export class MeleeMode extends GameMode {
   }
 
   /** `teams` are each player's ships, or with `sides` each side's, and `pilots` who flies in each seat. Online all the keys come from the host, those of a mission's enemies too. */
-  newFight(teams: string[][], pilots: Pick<Seat, 'human' | 'skill' | 'name'>[], { sides, goal, mission, seed = Math.floor(Math.random() * 2 ** 32) }: MeleeFight = {}): void {
+  newFight(teams: string[][], pilots: Pick<Seat, 'human' | 'skill' | 'name'>[], { sides, goal, mission, seed = newSeed() }: MeleeFight = {}): void {
     const { game } = this, fleets = teams.map((t) => t.map((id) => game.ship(id)));
     this.mission = mission ?? null;
     this.goal = goal && goal.kind !== 'last' ? goal : null;
     this.enemies = [];
     if (mission) {
-      const { seats, ...fight } = missionFight(game.config.campaign, game.config.ships, mission, fleets[OURS], pilots.length, seed), online = !!game.online;
+      const { seats, ...fight } = missionFight(missionRules(game.config), game.config.ships, mission, fleets[OURS], pilots.length, seed), online = !!game.online;
       game.newWorld(seats.map((seat, i) => ({ ...seat, ...(pilots[i] ?? { human: online }) })), seed, fight);
       this.enemies = seats.slice(pilots.length).map(({ side, skill = 'normal' }) => ({ ...game.firstChoice(1), side, human: false, skill, team: fight.teamFleets[side].map((s) => s.id), filter: '' }));
-    } else if (sides) game.newWorld(teamSeats(fleets, sides).map((seat, i) => ({ ...seat, ...pilots[i] })), seed, { teamFleets: fleets, ...(goal && goalFight(game.config.campaign, goal, sides)) });
-    else game.newWorld(fleets.map(([ship, ...reserves], i) => ({ ship, reserves, ...pilots[i] })), seed);
+      return;
+    }
+    const bodyChanges = !this.goal && !!game.arena.changing;
+    if (sides) game.newWorld(teamSeats(fleets, sides).map((seat, i) => ({ ...seat, ...pilots[i] })), seed, { teamFleets: fleets, ...(goal && goalFight(game.config.missions, goal, sides)), bodyChanges });
+    else game.newWorld(fleets.map(([ship, ...reserves], i) => ({ ship, reserves, ...pilots[i] })), seed, { bodyChanges });
   }
 
   clear(): void { this.mission = this.goal = null; this.enemies = []; }
@@ -53,8 +57,8 @@ export class MeleeMode extends GameMode {
   fightOver(result: DuelResult): void {
     const { game, mission, goal } = this, { online, world } = game;
     // (By its kind, as a player may have made up the id. Once for everyone who plays online.)
-    if (mission && (!online || online.me === 0)) countEvent(`mission/${missionOf(game.config.campaign, mission).kind}/${mission.level}/${isDone(game.world!) ? 'won' : 'lost'}`);
-    if (goal && (!online || online.me === 0)) countEvent(`goal/${goal.kind}/${world!.held ? goal.kind === 'tug' ? 'towed' : world!.winner === goal.attackers ? 'stopped' : 'got-away' : 'fleet-lost'}`);
+    if (mission && (!online || online.me === 0)) countEvent(`mission/${missionOf(game.config.missions, mission).kind}/${mission.level}/${isDone(game.world!) ? 'won' : 'lost'}`);
+    if (goal && (!online || online.me === 0)) countEvent(`goal/${goal.kind}/${world!.held ? goal.kind === 'tug' ? 'towed' : goal.kind === 'tow' ? world!.winner === goal.attackers ? 'burned' : 'saved' : world!.winner === goal.attackers ? 'stopped' : 'got-away' : 'fleet-lost'}`);
     super.fightOver(result);
   }
 
