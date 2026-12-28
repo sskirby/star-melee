@@ -1058,3 +1058,18 @@ test('back to duels with a second tab of a player\'s browser watching: the playe
   r.settle();
   assert.deepEqual([player.joining, tab.joining], ['TEST', null]);
 });
+
+test('the host drops the ping of the first who joined once their seat is taken from another connection', async () => {
+  const r = await melee(3);
+  r.hostLink.token = r.guestLink.token = 'token-1';
+  r.host.online!.melee!.seats[1].token = 'token-1';
+  ready(r);
+  r.run(60);
+  r.host.online!.measured(300);
+  r.guestLink.loses = () => true; // gone, though nobody has noticed yet
+  sleepThrough(3000);
+  const back = await browser();
+  r.watch(back, { token: 'token-1' });
+  r.settle();
+  assert.equal(r.host.online!.rtt, null);
+});

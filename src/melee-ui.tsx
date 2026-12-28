@@ -304,7 +304,8 @@ function teamNews(g: Game, side: number): string {
 /** Player i in a melee between two teams, in a few words. */
 function pilotNews(g: Game, i: number): string {
   const pick = g.picks[i], o = g.online, theirs = !!o && (o.watching || i !== o.me);
-  return `${seatName(g, i)}: ${[pick.side !== undefined && !g.inMission && TEAM_NAMES[pick.side].toLowerCase(), !pick.human && `skill ${SKILL_NAMES[pick.skill]}`, theirs && pick.away && 'switched away', pick.ready && 'ready'].filter(Boolean).join(', ')}.`;
+  // (Against a mission everyone is on the same team, so a person there has nothing else to say for themselves.)
+  return `${seatName(g, i)}: ${[pick.side !== undefined && !g.inMission && TEAM_NAMES[pick.side].toLowerCase(), pick.human && g.inMission && 'human', !pick.human && `skill ${SKILL_NAMES[pick.skill]}`, theirs && pick.away && 'switched away', pick.ready && 'ready'].filter(Boolean).join(', ')}.`;
 }
 
 /** A column for each player or team, and the seats that are still free. */
