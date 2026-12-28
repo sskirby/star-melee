@@ -112,11 +112,23 @@ test('it goes along in a snapshot', () => {
   assert.equal(hashWorld(copy), hashWorld(w));
 });
 
-test('a computer pilot spares it the lasers that aim themselves', () => {
-  const { w, s, t, p } = guarded(1500, [byId('nova_ascendant'), byId('chrome_raider')]), pilot = new AIPilot(w, s, 'hard'), ab = ability(s.cfg, 'primary', 'beam');
+/** The computer's Nova Ascendant close to a platform, with the enemy far away. */
+function besideOne() {
+  const { w, s, t, p } = guarded(1500, [byId('nova_ascendant'), byId('chrome_raider')]);
   Object.assign(t, { x: -1500 });
   Object.assign(s, { x: p.x + 150 });
-  assert.deepEqual(w.autoTargets(s, ab), [p], 'the only thing in reach');
+  return { w, s, p, pilot: new AIPilot(w, s, 'hard') };
+}
+
+test('a computer pilot spares it the lasers that aim themselves', () => {
+  const { w, s, p, pilot } = besideOne();
+  assert.deepEqual(w.autoTargets(s, ability(s.cfg, 'primary', 'beam')), [p], 'the only thing in reach');
+  assert.equal(pilot.update().primary, false);
+});
+
+test('a computer pilot spares it those lasers also when about to fly into it', () => {
+  const { s, pilot } = besideOne();
+  Object.assign(s, { angle: radians(Math.PI), vx: -200 });
   assert.equal(pilot.update().primary, false);
 });
 
