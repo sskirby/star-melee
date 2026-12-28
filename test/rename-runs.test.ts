@@ -6,7 +6,7 @@ import assert from 'node:assert/strict';
 import { openGame, type BareGame } from './bare-game.ts';
 import { goodRun } from './gauntlet-player.ts';
 import { htmlOf } from './react.ts';
-import { hashOf, MARK_LENGTH, type ShownRun } from '../src/sent-run.ts';
+import { hashOf, MARK_LENGTH, SEASON, type ShownRun } from '../src/sent-run.ts';
 
 const { RunList, SharedRuns } = await import('../src/gauntlet-ui.tsx'); // (which only bare-game.ts makes Node able to read)
 
@@ -211,4 +211,18 @@ test('the settings say so too, where the name is changed', async () => {
   p.assertNeverSays('settings', 'Can\'t go on the leaderboard');
   p.game.setMyName('fuck');
   p.assertSays('settings', 'Can\'t go on the leaderboard');
+});
+
+test('a new name arrives on its season\'s list while the player looks at another season', async () => {
+  const p = await player(), { leaderboard } = p.game.gauntlet, newest = globalThis.fetch;
+  globalThis.fetch = async (url, init) => (String(url).endsWith('season=1') ? new Response(JSON.stringify({ runs: [] })) : newest(url, init));
+  runs = [{ ...runs[0], renaming: true }];
+  await renamed(runs[0], p);
+  leaderboard.season = 1;
+  await leaderboard.load();
+  await pass(p, 60);
+  runs = [{ ...runs[0], name: 'Juno', standIn: undefined, renaming: undefined }];
+  await pass(p, 40);
+  leaderboard.season = SEASON;
+  assert.equal(leaderboard.runs![0].name, 'Juno');
 });

@@ -200,22 +200,22 @@ export function SharedRuns({ g, className }: GameProps & { className: string }) 
   return (
     <>
       <Steps lists={leaderboard} what="season" label={left}><b>Season {season}{season === SEASON && ', now'}</b>{season !== SEASON && <span className="opacity-75"> · older rules</span>}</Steps>
-      <SeasonRuns key={season} g={g} className={className} back={ref} />
+      <SeasonRuns key={season} g={g} className={className} leaving={ref} />
     </>);
 }
 
-/** The runs of the season on show, those from this browser marked, each with the balance version it was flown on. `back`: the ref of a button that goes to the season before. */
-function SeasonRuns({ g, className, back }: GameProps & { className: string; back: Ref<HTMLButtonElement> }) {
+/** The runs of the season on show, those from this browser marked, each with the balance version it was flown on. `leaving`: the ref of a button that goes when it has done its job. */
+function SeasonRuns({ g, className, leaving }: GameProps & { className: string; leaving: Ref<HTMLButtonElement> }) {
   const { leaderboard } = g.gauntlet, { runs, down, loading, season } = leaderboard, newest = season === SEASON;
   const [only, setOnly] = useState(false), name = g.myName;
-  // (The button stays while it tries, and keeps the focus: the next Enter would start a run.)
-  if (!runs) return down ? <NoRuns>The leaderboard can't be reached right now. <Button className="px-2 py-0.5 aria-disabled:opacity-50" aria-disabled={loading} onClick={() => void leaderboard.load()}>Try again</Button></NoRuns> : <NoRuns>Loading…</NoRuns>;
+  // (The button stays while it tries, and keeps the focus: the next Enter would start a run. Then it hands the focus on.)
+  if (!runs) return down ? <NoRuns>The leaderboard can't be reached right now. <Button ref={leaving} className="px-2 py-0.5 aria-disabled:opacity-50" aria-disabled={loading} onClick={() => void leaderboard.load()}>Try again</Button></NoRuns> : <NoRuns>Loading…</NoRuns>;
   if (!runs.length && !newest) return <NoRuns>Nobody is on the list of that season.</NoRuns>;
   if (!runs.length) {
     return (
       <div className="none text-sm phone:text-xs">
         <p className="m-0"><b className="text-gold">Season {season} has begun, and nobody is on its list yet.</b> <span className="opacity-90">{SEASON_NEWS} Finish a run with a win or more to be the first on it.</span></p>
-        {leaderboard.has(-1) && <Button ref={back} id="btn-season-before" className="mt-2 px-2 py-0.5" onClick={() => leaderboard.go(-1)}>See the runs of season {season - 1}</Button>}
+        {leaderboard.has(-1) && <Button ref={leaving} id="btn-season-before" className="mt-2 px-2 py-0.5" onClick={() => leaderboard.go(-1)}>See the runs of season {season - 1}</Button>}
       </div>);
   }
   // Sent from here, under whatever name. The name and what a run came to tell too: of runs from before there were secrets, and where no mark can be worked out.

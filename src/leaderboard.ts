@@ -137,22 +137,31 @@ export class Leaderboard {
     if (this.leftAt === null && this.season !== SEASON) { this.season = SEASON; this.down = false; } // (they may be back from the settings at once)
   }
 
-  /** Load the list on show, again if it is there already. `cache`: whether one that the browser has kept will do. */
-  async load(cache?: RequestCache): Promise<void> {
-    if (this.loading) return;
-    const mine = this.coming = { season: this.season };
+  /** Runs were deleted or renamed: load every list again that was loaded before. */
+  async reload(): Promise<void> { await Promise.all([...this.lists.keys()].map((season) => this.load('reload', season))); }
+
+  /** Is a run of this player on any of the lists, not only the one on show, to get another name? */
+  get awaitsName(): boolean { return [...this.lists.values()].flat().some((r) => this.isMine(r) && this.isRenaming(r)); }
+
+  /** Load the list on show, or this season's, again if it is there already. `cache`: whether one that the browser has kept will do. */
+  async load(cache?: RequestCache, season = this.season): Promise<void> {
+    const mine = { season };
+    if (season === this.season) {
+      if (this.loading) return;
+      this.coming = mine;
+    }
     await null; // the screen that asks is still being drawn
     this.changed();
     let down = false;
     try {
-      const res = await fetch(`${LEADERBOARD_URL}?season=${mine.season}`, { cache, signal: AbortSignal.timeout(GIVE_UP_MS) });
+      const res = await fetch(`${LEADERBOARD_URL}?season=${season}`, { cache, signal: AbortSignal.timeout(GIVE_UP_MS) });
       const runs = shownRuns(await res.json());
       await this.findMine(); // (before the list is seen)
-      this.show(mine.season, runs);
+      this.show(season, runs);
     } catch { down = true; }
     if (this.coming === mine) { // (or else the player went on to another season)
       this.coming = null;
-      if (this.season === mine.season) this.down = down;
+      if (this.season === season) this.down = down;
     }
     this.changed();
   }
@@ -297,7 +306,7 @@ export class Leaderboard {
     this.changed();
     if (outcome !== 'deleted') return;
     countEvent('leaderboard/deleted');
-    if (this.runs) await this.load('reload'); // (an earlier try may have deleted some without our hearing which)
+    await this.reload(); // (an earlier try may have deleted some without our hearing which)
   }
 
   /** Delete the runs with these secrets, which are then forgotten. */

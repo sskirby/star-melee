@@ -373,7 +373,6 @@ test('a season whose answer comes after the player went on does not take the pla
   const { board } = await sharedList(), late = Promise.withResolvers<Response>(), usual = globalThis.fetch;
   globalThis.fetch = (url, init) => (String(url).endsWith(`=${SEASON}`) ? late.promise : usual(url, init));
   const loading = board.load();
-  await sleep(1); // (it has been asked for)
   answer = { body: { runs: BEFORE } };
   board.go(-1);
   await answered(() => board.loading);
@@ -382,6 +381,54 @@ test('a season whose answer comes after the player went on does not take the pla
   assert.deepEqual(board.runs, BEFORE);
   board.season = SEASON;
   assert.deepEqual(board.runs, [RUN]);
+});
+
+/** The newest season's list has been asked for, and the player looks elsewhere (`then`) before it turns out that it can't be reached. */
+async function failsLate(then: (board: Leaderboard) => void) {
+  const { board } = await sharedList(), late = Promise.withResolvers<Response>(), usual = globalThis.fetch;
+  globalThis.fetch = (url, init) => (String(url).endsWith(`=${SEASON}`) ? late.promise : usual(url, init));
+  const loading = board.load();
+  then(board);
+  late.reject(new Error('offline'));
+  await loading;
+  return board;
+}
+
+test('a season that can\'t be reached once the player went on is not said of the one on show', async () => {
+  const board = await failsLate((b) => { b.season = SEASON - 1; });
+  assert.equal(board.down, false);
+});
+
+test('a load that fails once the player went on leaves the next one under way', async () => {
+  const never = new Promise<Response>(() => {});
+  const board = await failsLate((b) => { const newest = globalThis.fetch; globalThis.fetch = (url, init) => (String(url).endsWith(`=${SEASON}`) ? newest(url, init) : never); b.go(-1); });
+  assert.deepEqual([board.loading, board.down], [true, false]);
+});
+
+test('an earlier season with no runs is not said to have just begun', async () => {
+  const { board, html } = await sharedList();
+  board.season = SEASON - 1;
+  board.runs = [];
+  assert.ok(words(html()).endsWith('Nobody is on the list of that season.'), words(html()));
+});
+
+/** Which of the two arrows, back and on, lead nowhere. */
+const deadEnds = (html: string) => ['before', 'after'].filter((way) => new RegExp(`<button[^>]*aria-label="The season ${way}"[^>]*aria-disabled="true"|<button[^>]*aria-disabled="true"[^>]*aria-label="The season ${way}"`).test(html));
+
+test('at the newest season only the arrow back leads somewhere', async () => {
+  assert.deepEqual(deadEnds((await sharedList()).html()), ['after']);
+});
+
+test('at the first season only the arrow on leads somewhere', async () => {
+  const { board, html } = await sharedList();
+  board.season = 1;
+  assert.deepEqual(deadEnds(html()), ['before']);
+});
+
+test('from an earlier season the player can go on to the newest', async () => {
+  const { board } = await seasonBefore();
+  board.go(1);
+  assert.equal(board.season, SEASON);
 });
 
 test('that one season can\'t be reached is not said of the next', async () => {
