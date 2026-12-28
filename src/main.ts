@@ -419,7 +419,7 @@ export class Game extends MatchFlow {
     const loaded = await loadConfig(tweakedReadJson(savingReadJson, files));
     const n = Object.keys(files).length;
     this.tweaks = { ...this.tweaks, files, tweaked: n, tweaksOff: false, saved: n };
-    this.ownConfig = { game: loaded.game, ships: loaded.ships, teams: loaded.teams, gauntlet: loaded.gauntlet, campaign: loaded.campaign, tweaks: countFightFiles(files) };
+    this.ownConfig = { game: loaded.game, ships: loaded.ships, teams: loaded.teams, gauntlet: loaded.gauntlet, campaign: loaded.campaign, missions: loaded.missions, tweaks: countFightFiles(files) };
     const hosting = this.online?.me === 0;
     if (hosting || (!this.online && this.state === 'menu')) {
       this.useGameConfig(this.ownConfig);

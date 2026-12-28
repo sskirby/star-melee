@@ -18,7 +18,7 @@ import type { NetMessage } from '../src/protocol.ts';
 /** (Fewer ships: each case makes new games.) */
 const config = { ...shipped, ships: shipped.ships.toSorted((a, b) => a.score - b.score).slice(0, 12) };
 const PEOPLE = 5;
-const MISSIONS = config.campaign.missions;
+const MISSIONS = config.missions.list;
 
 /** What one of them does: 0 is the host. */
 const DEEDS = ['ready', 'not ready', 'new team', 'name', 'look away', 'look back', 'leave', 'lose touch', 'come', 'more budget', 'add a computer', 'remove a computer', 'hazards', 'pause', 'to the menu', 'end the match', 'another mode', 'come back', 'reload', 'notice', 'other sides', 'another mission', 'another goal', 'other side', 'keep a ship', 'new ships for the team'] as const;

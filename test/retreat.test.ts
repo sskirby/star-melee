@@ -3,7 +3,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { teamSeats } from '../src/seats.ts';
-import { Campaign, crewLeft, flewIn } from '../src/campaign.ts';
+import { Campaign, campaignRules, crewLeft, flewIn } from '../src/campaign.ts';
 import { loadConfig } from '../src/config.ts';
 import { hashWorld, loadWorld, saveWorld } from '../src/netstate.ts';
 import { Recording, Replay } from '../src/replay.ts';
@@ -19,7 +19,7 @@ import { byId, calm, run, weightless } from './arena.ts';
 import { openGame } from './bare-game.ts';
 import { readJson, wellEquipped } from './helpers.ts';
 
-const { campaign, ships, game } = await loadConfig(readJson), { away, openSeconds } = campaign.retreat;
+const loaded = await loadConfig(readJson), { ships, game } = loaded, campaign = campaignRules(loaded), { away, openSeconds } = campaign.retreat;
 const A = byId('iron_swarm'), B = byId('chrome_raider'), SIDES = [0, 0, 1, 1];
 
 /** Two ships and two more to come against two. */

@@ -8,6 +8,7 @@ paths:
   - "src/editor.ts"
   - "src/config-text.ts"
   - "src/config-edits.ts"
+  - "src/touch.ts"
   - "styles.css"
   - "*.html"
 ---
@@ -31,3 +32,16 @@ one there when a look repeats, rather than copying class lists between screens. 
 next to the utilities (`ship-card`, `sel`, `lost`, `p0`...) are hooks for the
 tests and `updateHud`; keep them. The config editor keeps ordinary CSS in
 `styles.css`, since it builds its DOM from HTML strings.
+
+## What the owner wants of every screen
+
+- A control sits in the same place on computers and phones. Boxes keep their size, so that nothing jumps.
+- What a ship's card in the picker says is never cut short, and every picker uses the same card (`ShipCard`). Where there is
+  little room it is only the first line (name and score, and the role where it fits), as in the melee.
+- The menu says what a mode is in a line or two (`intro`). Longer help goes in How to play.
+- Something new that throws away what a player has (a run, a campaign, a fight under way) is held for about a second (`HoldButton`), with no dialog
+  to confirm it and no way round the hold.
+- A passing notice that all went well ("All your runs are sent.") goes away by itself.
+- During a fight there is no list of ships, and by touch a player can thrust and turn at once. The pause menu has no
+  volume slider of its own, as the speaker in the corner has one.
+- In the campaign no popup covers the ships in the dock.

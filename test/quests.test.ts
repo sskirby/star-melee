@@ -1,7 +1,7 @@
 // The campaign's quests (src/quests.ts): the shipped cards, on small maps, with the battles settled by hand.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { Campaign, parseCampaign, type Outcome } from '../src/campaign.ts';
+import { Campaign, campaignRules, parseCampaign, type Outcome } from '../src/campaign.ts';
 import { hexDistance, hexesOf, sameHex } from '../src/hex.ts';
 import { loadConfig } from '../src/config.ts';
 import { arrive, both, canHear, choose, couldBe, giveFor, hasSpot, lend, lookAt, nothing, oddityOf, questsHere, stepOf, takeReading, walkAway, type Call, type QuestState, sendChasers, takeOn } from '../src/quests.ts';
@@ -9,7 +9,7 @@ import { readJson, shipById } from './helpers.ts';
 import { outcomeText } from '../src/campaign-words.ts';
 import type { CampaignQuest } from '../src/types.ts';
 
-const { ships, campaign: shipped, gauntlet: { upgrades } } = await loadConfig(readJson);
+const loaded = await loadConfig(readJson), { ships, gauntlet: { upgrades } } = loaded, shipped = campaignRules(loaded);
 const places = (...ids: string[]) => shipped.places.filter((p) => ids.includes(p.id)).map((p) => ({ ...p, count: 1 }));
 const start = (list: CampaignQuest[] = shipped.quests.list, seed = 1, kinds = ['call', 'barracks', 'mine']) =>
   Campaign.start({ ...shipped, terrain: shipped.terrain.map((one) => ({ ...one, count: 0 })), places: places(...kinds), quests: { ...shipped.quests, list } }, ships, seed, upgrades);

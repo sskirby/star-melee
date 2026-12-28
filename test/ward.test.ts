@@ -6,7 +6,7 @@ import { Mesh, RingGeometry } from 'three';
 import { QUARTER_TURN, turned } from '../src/angles.ts';
 import { World, type WorldOptions } from '../src/sim.ts';
 import { AIPilot } from '../src/ai.ts';
-import { Campaign, crewLeft, howItWent, parseCampaign } from '../src/campaign.ts';
+import { Campaign, campaignRules, crewLeft, howItWent, parseCampaign } from '../src/campaign.ts';
 import { battleResult, holdText } from '../src/campaign-words.ts';
 import { framed, unseen } from '../src/framing.ts';
 import { MOST_ASTEROIDS } from '../src/hazard-level.ts';
@@ -24,7 +24,7 @@ import { byId, calm, config } from './arena.ts';
 import { readJson, wellEquipped } from './helpers.ts';
 import { rampUp } from '../src/curves.ts';
 
-const { campaign, ships } = await loadConfig(readJson), spec = campaign.wards, A = byId('starwing_brawler');
+const loaded = await loadConfig(readJson), { ships } = loaded, campaign = campaignRules(loaded), spec = campaign.wards, A = byId('starwing_brawler');
 
 /** Ships of one side with a ship to protect, and no other rocks than those sent at it. */
 function battle({ fleet = [A], change = {}, seed = 4, seconds = 60, ...more }: WorldOptions & { fleet?: typeof ships; change?: object; seconds?: number } = {}): World {
@@ -450,7 +450,7 @@ async function inGame() {
   g.setMode('campaign');
   g.campaign.startNew(3);
   const c = g.campaign.run!;
-  Object.assign(c.state, atIt(g.config.campaign).state);
+  Object.assign(c.state, atIt(campaignRules(g.config)).state);
   wellEquipped(c);
   g.campaign.onMap((one) => one.fightFor(questsOf(one)[0]), true);
   g.startsIn = 0;

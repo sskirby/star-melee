@@ -3,7 +3,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { AIPilot } from '../src/ai.ts';
 import { degrees, normAngle, radians, fromDegrees } from '../src/angles.ts';
-import { Campaign, crewLeft, flewIn, parseCampaign, rebelsLeft, type CampaignBattle } from '../src/campaign.ts';
+import { Campaign, campaignRules, crewLeft, flewIn, parseCampaign, rebelsLeft, type CampaignBattle } from '../src/campaign.ts';
 import { oddityOf } from '../src/quests.ts';
 import { nextInReserve, sendHelp } from '../src/ark-help.ts';
 import { hexInfo, holdText } from '../src/campaign-words.ts';
@@ -22,7 +22,7 @@ import { ability, readJson, wellEquipped } from './helpers.ts';
 import type { Ship } from '../src/entities.ts';
 import type { BeamAbility, ChannelAbility, FittedShip, FlagshipFit, ShipConfig } from '../src/types.ts';
 
-const { game, ships, campaign, gauntlet: { upgrades } } = await loadConfig(readJson);
+const loaded = await loadConfig(readJson), { game, ships, gauntlet: { upgrades } } = loaded, campaign = campaignRules(loaded);
 const shipped = Campaign.start(campaign, ships, 1, upgrades).flagship, fit = shipped.flagship!;
 
 /** Its batteries hold their fire, to see what the rest of it does. */
