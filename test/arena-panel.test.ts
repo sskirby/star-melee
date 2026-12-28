@@ -109,7 +109,7 @@ test('a special rule goes for every ship of a melee of two teams', async () => {
   const p = await openGame(), { game } = p;
   game.setArena({ rule: 'slippery' });
   game.setMode('melee');
-  game.setTwoTeams(true);
+  game.setSides('teams');
   game.startMatch({ seed: 1 });
   assert.ok(game.world!.fleets.flat().every((s) => s.thrust === 2 * game.shipById(s.id)!.thrust));
 });

@@ -64,13 +64,13 @@ export const usualBudget = (crowd: readonly Seated[], { meleeBudget, maxBudget }
 export const sideBudget = (crowd: readonly Seated[], side: number, extra: number, rules: TeamsConfig): number =>
   Math.max(rules.minBudget * Math.max(1, sideSizes(crowd)[side]), Math.min(rules.maxBudget, usualBudget(crowd, rules) + extra));
 
-/** Both sides' fleets as they should be for these players: those that still fit stay as they are. */
+/** These sides' fleets (both, or only the first if there is no other) as they should be for these players: those that still fit stay as they are. */
 export function fitFleets(fleets: readonly SideFleet[], crowd: readonly Seated[], ships: ShipConfig[], rules: TeamsConfig): SideFleet[] {
   const sizes = sideSizes(crowd);
-  return TEAMS.map((_, side) => {
-    const old = fleets[side], extra = old?.extra ?? 0, budget = sideBudget(crowd, side, extra, rules);
-    if (old && budget === old.budget && teamFits(old.team, budget, ships, rules, sizes[side])) return old;
-    const fleet: SideFleet = { team: old?.team ?? [], keep: old?.keep, extra, budget };
+  return fleets.map((old, side) => {
+    const { extra } = old, budget = sideBudget(crowd, side, extra, rules);
+    if (budget === old.budget && teamFits(old.team, budget, ships, rules, sizes[side])) return old;
+    const fleet: SideFleet = { team: old.team, keep: old.keep, extra, budget };
     drawFleet(fleet, ships, rules, sizes[side]);
     return fleet;
   });

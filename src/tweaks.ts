@@ -131,6 +131,12 @@ export const countFightFiles = (files: TweakFiles = {}): number =>
   Object.entries(files).filter(([path, patch]) => /^config\/(game\.json|teams\.json|gauntlet\.json|ships\/.*)$/.test(path)
     || (path === 'config/campaign.json' && isObj(patch) && ('signatures' in patch || (isObj(patch.blueprints) && 'grafts' in patch.blueprints)))).length;
 
+/** Do these change what a mission of the melee goes by (missionRules)? No other fight outside the campaign does. */
+export function tweaksMissions(files: TweakFiles = {}): boolean {
+  const patch = files['config/campaign.json'];
+  return isObj(patch) && ['missions', 'flagship', 'wards'].some((field) => field in patch);
+}
+
 export const MAX_TWEAKS_BYTES = 512 * 1024;
 /** Each file is fetched and checked on its own: more than this is no real mod, only a long wait. */
 const MAX_TWEAKED_FILES = 400;

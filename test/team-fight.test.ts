@@ -117,6 +117,6 @@ test('a fight of two teams goes the same way from a copy of it, at any moment', 
 test('each player has a colour of their team\'s, as in the config', () => {
   const { teamColors: { blue, orange }, playerColors } = config.render;
   assert.deepEqual(fightColors(teams([1, 0, 1, 1], [A], [B, C, D])), [orange[0], blue[0], orange[1], orange[2]]);
-  assert.equal(new Set([...blue, ...orange]).size, 7);
+  assert.equal(new Set([...blue, ...orange]).size, 9);
   assert.equal(fightColors(new World(config, [A, B], { seed: 1 })), playerColors);
 });

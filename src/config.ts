@@ -320,6 +320,16 @@ function contradictions({ game, net, teams, gauntlet, campaign, ships }: Config)
     ...flagship.escorts.from?.map((id, n) => [`flagship.escorts.from[${n}]`, id]) ?? [],
     ...campaign.places.flatMap(({ options }, i) => options.flatMap(({ guards }, k) => guards?.from?.map((id, n) => [`places[${i}].options[${k}].guards.from[${n}]`, id]) ?? [])),
     ...list.flatMap(({ steps }, i) => steps.flatMap(({ fight }, k) => fight?.guards.from?.map((id, n) => [`quests.list[${i}].steps[${k}].fight.guards.from[${n}]`, id]) ?? []))];
+  const missions = campaign.missions.map((m) => m.id);
+  campaign.missions.forEach(({ id, kind, monster, seconds, first, every, storm }, i) => {
+    const say = (field: string, message: string) => problems.push({ where: `config/campaign.json: missions[${i}].${field}`, message, harmless: true });
+    if (missions.indexOf(id) < i) say('id', `is the same as missions[${missions.indexOf(id)}].id, which is then used for both`);
+    if (kind === 'monster' && !monster) say('monster', 'is missing, so there is none to beat');
+    if (['holdOut', 'storm', 'protect'].includes(kind) && !seconds) say('seconds', 'is missing, so the mission is over at once');
+    if (kind === 'storm' && !storm) say('storm', 'is missing, so the shower never gets worse');
+    if (first !== undefined && every === undefined) say('first', 'does nothing without every');
+    if (monster) named.push([`missions[${i}].monster.ship`, monster.ship]);
+  });
   for (const [where, id] of named) {
     if (!ships.some((s) => s.id === id)) problems.push({ where: `config/campaign.json: ${where}`, message: `is "${id}", which is not a ship in the ship list`, harmless: true });
   }

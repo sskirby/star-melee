@@ -8,6 +8,7 @@
 // localStorage may be blocked or hold anything (private mode, an older version of the game), so
 // everything read is checked, and whatever doesn't fit is left out.
 
+import type { MissionChoice } from './missions.ts';
 import { checkArena, USUAL_ARENA, type ArenaChoice } from './arena-choice.ts';
 import { checkCustom, NORMAL_CUSTOM, type CustomHazards } from './custom-hazards.ts';
 import { isSkill } from './skill.ts';
@@ -50,6 +51,9 @@ export interface LocalChoices {
   together?: boolean;
   /** A melee is between two teams, and how much more each side may spend than usual. */
   twoTeams?: boolean;
+  /** ...or one, with a mission, and which one was picked last. (Whether there is such a mission is for MatchFlow to say.) */
+  pve?: boolean;
+  mission?: MissionChoice;
   extras?: number[];
   players: Partial<PlayerChoice>[];
   /** The seats of a melee, once they were changed. */
@@ -166,6 +170,8 @@ export function parseLocalChoices(text: string | null): LocalChoices {
     ...(saved?.today === true ? { today: true } : {}),
     ...(saved?.together === true ? { together: true } : {}),
     ...(saved?.twoTeams === true ? { twoTeams: true } : {}),
+    ...(saved?.pve === true ? { pve: true } : {}),
+    ...(typeof saved?.mission?.id === 'string' && isSkill(saved.mission.level) ? { mission: { id: saved.mission.id, level: saved.mission.level } } : {}),
     ...(Array.isArray(saved?.extras) && saved.extras.length === 2 && saved.extras.every(Number.isFinite) ? { extras: saved.extras.map(Math.round) } : {}),
     players: players.map((p: any) => ({
       ...parseSeat(p),
