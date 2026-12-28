@@ -171,7 +171,7 @@ export class World {
   /** Where that ship was, once it is destroyed or has jumped away. */
   wardGone: Point & { id: number; r: number } | null = null;
   towedBy: number | null = null;
-  /** The side that brought in each wreck so far, in a tug of war for several. */
+  /** The side that each wreck so far counts for, where it takes several: who brought it in, or who was to see it burn up. */
   towed: number[] = [];
   /** The parts of the Dominion's flagship that haven't been shot off. */
   parts: Part[] = [];

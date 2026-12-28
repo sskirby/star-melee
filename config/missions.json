@@ -57,7 +57,7 @@
       ]
     }
   ],
-  "goals": { "tug": { "wrecks": 2 }, "convoy": { "transports": 5, "stop": 3, "hp": { "one": 8, "more": 8 } } },
+  "goals": { "tug": { "wrecks": 2 }, "tow": { "wrecks": 3, "burned": 2 }, "convoy": { "transports": 5, "stop": 3, "hp": { "one": 8, "more": 8 } } },
   "convoys": { "radius": 30, "hp": 20, "speed": 110, "first": 2, "every": 7, "aside": 400, "color": "#ffb84d" },
   "tugs": { "radius": 46, "mass": 40, "height": 1000, "reach": 40, "line": 110, "snaps": 450, "turnMultiplier": 0.6, "gate": 110, "fallsFrom": 480, "drag": 0.02, "color": "#9fd0e8" },
   "wards": {
