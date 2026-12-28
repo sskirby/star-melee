@@ -54,6 +54,9 @@ E2E_PORT=<port> npx playwright test <spec>   # browser tests, on the agent's own
 git worktree remove --force /tmp/review-<number>-<name>   # when it's done, run from your own checkout
 ```
 
+Tell each agent which files in `.claude/rules/` are about what the PR changes (the table in `CLAUDE.md`, Rules for some of the files), and to read them
+in its checkout: they don't load by themselves there. Breaking one is a finding, as with a rule in `CLAUDE.md`.
+
 Tell each agent to run only the tests it needs, since CI runs them all, to send long output to a file and read
 the part that matters, and to answer with its findings alone: no summary of the change, no list of what was fine.
 
@@ -86,7 +89,7 @@ A full review has these two, neither shown the other's findings:
    use skills, run it yourself. `--max-findings` sticks, so your next review in that session needs
    `--max-findings default`.) Always give the number: without one it may review a different PR. Leave out `--comment` and `--fix`, since nothing has been challenged yet.
    If you don't have that skill, give a fresh agent the PR number and ask it for bugs and broken
-   `CLAUDE.md` rules in the diff and the code it touches, with no briefing.
+   `CLAUDE.md` or `.claude/rules/` rules in the diff and the code it touches, with no briefing.
 2. **Opus, a fresh agent with your briefing**, told to break the change: run it, try the cases in the
    briefing and others it thinks of, and go through the list of `tools/untested.ts`: which of these breaks would a player or contributor notice, and
    does no other test catch them (it ran only the tests it names)? Those are findings, one for each piece of code, marked "from the list". The rest is dropped without a word. By hand it undoes
