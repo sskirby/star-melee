@@ -44,13 +44,15 @@ type NoiseColor = 'noise' | 'pink' | 'brown';
 export interface Voice {
   wave?: Wave | NoiseColor;
   freq?: Freq;
-  /** Seconds, or "time" to last as long as the event's `time` (charge-ups). */
+  /** Seconds, or "time" to last as long as the event's `time` (charge-ups, jets that fire). */
   duration?: Amount | 'time';
   /** Seconds after the sound starts before this layer starts. */
   delay?: Amount;
   attack?: Duration;
   /** Seconds held at full volume before the fade-out. */
   hold?: Amount;
+  /** Seconds the fade-out takes, at full volume until then, however long the layer lasts (in place of `hold`). */
+  fadeOut?: Duration;
   volume?: Amount;
   /** Copies played together, detuned across `spread` cents and panned across `width`. */
   unison?: Amount;
@@ -288,7 +290,7 @@ export class Synth {
   note(v: Voice, out: AudioNode, t0: number, dur: number, vol: number, detune: number, fk = 1): number {
     const ctx = this.ctx;
     const attack = Math.min(v.attack ?? 0.005, dur / 2);
-    const hold = Math.min(Math.max(0, v.hold ?? 0), dur - attack - 0.01);
+    const hold = Math.min(Math.max(0, v.fadeOut === undefined ? v.hold ?? 0 : dur - attack - v.fadeOut), dur - attack - 0.01);
     const t1 = t0 + dur;
     const { node, sources } = this.build(v, t0, t1, detune, 1, fk);
     const g = ctx.createGain();

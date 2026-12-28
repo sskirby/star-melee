@@ -7,7 +7,7 @@ import { fakeSound } from './fakes/synth.ts';
 import { readJson } from './helpers.ts';
 import { byId, config, duel, ships, withAbility } from './arena.ts';
 import { loadConfig } from '../src/config.ts';
-import { Synth } from '../src/audio.ts';
+import { Synth, type Voice } from '../src/audio.ts';
 import { degrees, toRadians } from '../src/angles.ts';
 import { summon } from '../src/sim/abilities.ts';
 import { updateDrone } from '../src/sim/drones.ts';
@@ -198,10 +198,26 @@ test('a build-up\'s sound lasts as long as what it announces, and that of jets a
   for (const name of ['gateOpen', 'flareBuild', 'jetBuild']) for (const layer of shipped.sounds![name].layers!) if (layer.duration === 'time') assert.ok(layer.hold! >= 10, name);
 });
 
-test('the roar of jets stays loud for as long as they blow at full strength, and fades with them', () => {
-  const { duration } = config.centralBody.ionJets!;
-  // They are drawn at full strength for the first 0.8 of it (JETS in src/views/hazard.ts).
-  for (const { attack = 0, hold = 0 } of shipped.sounds!.jetBlast.layers!) assert.ok(attack + hold >= 0.8 * duration && attack + hold < duration - 0.2);
+/** When a layer that lasts `dur` seconds begins to fade out. */
+function fadesFrom(layer: Voice, dur: number): number {
+  let full = 0;
+  const gain = { setValueAtTime(_: number, t: number) { full = t; }, exponentialRampToValueAtTime(to: number, t: number) { if (to > 0.0002) full = t; } };
+  const node = { gain, connect: (to: unknown) => to };
+  const synth = { ctx: { createGain: () => node }, build: () => ({ node, sources: [] }), place: () => node };
+  Synth.prototype.note.call(synth as unknown as Synth, layer, node as unknown as AudioNode, 0, dur, 1, 0);
+  return full;
+}
+const near = (a: number, b: number, what: string) => assert.ok(Math.abs(a - b) < 0.1, `${what}: ${a}, not ${b}`);
+const roar = shipped.sounds!.jetBlast.layers!, jetsBlow = config.centralBody.ionJets!.duration;
+
+for (const [when, seconds] of [['in a fight', jetsBlow], ['at half speed', jetsBlow * 2], ['when it starts again with 1 s left', 1]] as const) {
+  test(`the roar of jets is loud until they fade, and then fades too, ${when}`, () => {
+    for (const layer of roar) near(seconds - fadesFrom(layer, seconds), 0.2 * jetsBlow, layer.wave!); // (JETS in src/views/hazard.ts)
+  });
+}
+
+test('every layer of the roar of jets lasts as long as they do', () => {
+  assert.deepEqual(roar.map((layer) => layer.duration), roar.map(() => 'time'));
 });
 
 test('the end of a fight, a guest joining, a ship built and sound coming on each have their sound', () => {
@@ -263,6 +279,13 @@ test('jets are heard for as long as they fire', () => {
   w.hazards = [jets];
   assert.deepEqual(heardNow(), ['jetBlast']);
   jets.phase = 'calm';
+  assert.deepEqual(heardNow(), []);
+});
+
+test('a flare that fires is heard once, as it goes off', () => {
+  const { w, s, hear, heardNow } = watching();
+  w.hazards = [{ id: 98, kind: 'hazard', type: 'flare', phase: 'firing', x: 0, y: 0, t: 1, duration: 1, angle: s.angle, front: 0, caught: [], color: '#fff', alive: true }];
+  assert.deepEqual(hear({ type: 'hazard', hazard: 'flare', phase: 'firing', angle: s.angle, time: 1, x: 0, y: 0, color: '#fff' }), ['flareBurst']);
   assert.deepEqual(heardNow(), []);
 });
 

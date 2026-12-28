@@ -466,6 +466,12 @@ test('a sound comes from the side its ship is on, in a window of no size too', (
   }
 });
 
+test('the sound of a flare going off can last as long as the flare', () => {
+  const { w } = duel('red_marlin', 'iron_swarm'), { sound, synth } = fakeSound({ events: { 'hazard.flare.firing': 'bang' }, sounds: { bang: {} } });
+  sound.onEvent({ type: 'hazard', hazard: 'flare', phase: 'firing', angle: w.ships[0].angle, time: 3, x: 0, y: 0, color: '#fff' }, w);
+  assert.equal(synth.played[0].end, 3);
+});
+
 /** A black hole, heard, that is about to change into another body as a ship is lost. Its jets `phase` meanwhile. */
 function lastJets(phase: 'warning' | 'firing') {
   const game = oneBody({ ...calm, variety: config.variety }, 'blackHole'), ship = byId('talon_interceptor');
