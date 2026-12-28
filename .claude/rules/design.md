@@ -7,6 +7,7 @@ paths:
   - "src/ai.ts"
   - "src/ai/**"
   - "src/audio.ts"
+  - "src/synth.ts"
   - "src/campaign*"
   - "src/dominion.ts"
   - "src/factions.ts"

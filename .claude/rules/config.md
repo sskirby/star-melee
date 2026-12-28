@@ -12,6 +12,8 @@ paths:
   - "src/abilities/**"
   - "src/migrations.ts"
   - "src/tweaks.ts"
+  - "src/audio.ts"
+  - "src/synth.ts"
 ---
 
 # Config fields

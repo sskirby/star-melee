@@ -27,7 +27,7 @@ the one you need before you change such files, or review a change to them:
 |---|---|
 | `browser-tests.md` | `e2e/`, `live/` |
 | `config.md` | `config/`, `src/types.ts`, `src/abilities/`: config files, their types and descriptions, abilities' fields. Renaming or removing a field needs a migration, or players lose their tweaks. |
-| `design.md` | `src/sim/`, `src/abilities/`, `src/ai/`, `src/audio.ts`, the campaign and `config/`: how the owner wants the game to play and sound. Read it before proposing something new, too. |
+| `design.md` | `src/sim/`, `src/abilities/`, `src/ai/`, `src/audio.ts`, `src/synth.ts`, the campaign and `config/`: how the owner wants the game to play and sound. Read it before proposing something new, too. |
 | `drawing.md` | Anything with three.js: `src/fx/`, `src/views/`, `src/hulls/`, `src/render.ts` |
 | `libraries.md` | `package.json`, lockfiles, `.npmrc`, workflows |
 | `ui.md` | Menus, overlays, the HUD, `styles.css` |

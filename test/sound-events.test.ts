@@ -7,7 +7,7 @@ import { fakeSound } from './fakes/synth.ts';
 import { readJson } from './helpers.ts';
 import { byId, config, duel, ships, withAbility } from './arena.ts';
 import { loadConfig } from '../src/config.ts';
-import { Synth, type Voice } from '../src/audio.ts';
+import { Synth, type Voice } from '../src/synth.ts';
 import { degrees, toRadians } from '../src/angles.ts';
 import { summon } from '../src/sim/abilities.ts';
 import { updateDrone } from '../src/sim/drones.ts';

@@ -1,7 +1,8 @@
 // A stand-in for the browser's audio, for tests of when Sound (src/audio.ts) starts and stops
 // one-shot sounds: a clock the test moves by hand, and a synth that only notes what it was asked to play.
 
-import { Sound, type PlayedSound, type Synth } from '../../src/audio.ts';
+import { Sound } from '../../src/audio.ts';
+import type { PlayedSound, Synth } from '../../src/synth.ts';
 import shipped from '../../config/sound.json' with { type: 'json' };
 import type { SoundConfig } from '../../src/types.ts';
 
