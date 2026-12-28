@@ -8,6 +8,7 @@ import { RunLine } from './gauntlet-ui.tsx';
 import { energyPrice, SLOTS } from './abilities/index.ts';
 import { ShipsLeft, sidesOfHud } from './melee-ui.tsx';
 import { SKILL_NAMES } from './skill.ts';
+import { abilityName } from './hud.ts';
 import { cx, playerColor } from './ui-kit.tsx';
 import type { Game } from './main.ts';
 import type { Color, PlayerKeys, ShipConfig, Slot } from './types.ts';
@@ -22,8 +23,6 @@ function keysFor(g: Game, i: number, action: keyof PlayerKeys): string[] {
   return [...new Set(codes)].map(keyLabel);
 }
 
-/** An ability's name, or which key it is on if it has none. */
-const abilityName = (ship: ShipConfig, slot: Slot): string => ship[slot]?.name || (slot === 'primary' ? 'Primary' : 'Special');
 
 /** On the practice range, what the two sides are called. */
 export const practiceName = (g: Game, i: number): string => (g.practice.on ? ['You', 'Target'][i] : '');

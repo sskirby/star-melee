@@ -1,6 +1,7 @@
 // What changes on the HUD every frame, which React would be too slow for: the bars, the power-up and its seconds, what dims for want of energy,
-// the pointers to what is out of view, the marks of rocks, a battle's clock, a replay's timeline and the resting stick by touch.
-// Game (src/main.ts) calls `update` each frame. The frame it writes in is drawn by src/hud-ui.tsx, src/touch-ui.tsx and src/ui.tsx.
+// the pointers to what is out of view, the marks of rocks, a battle's clock, a replay's timeline, the resting stick by touch and the frame rate.
+// Game (src/main.ts) calls `update` each frame. What it writes in is drawn by src/hud-ui.tsx, and by src/touch-ui.tsx, src/ui.tsx (the timeline),
+// src/campaign-ui.tsx (the clock) and src/settings-ui.tsx (the frame rate).
 
 import { placePointers } from './edge-pointers.ts';
 import { settings } from './settings.ts';
@@ -11,7 +12,7 @@ import { angleOf } from './angles.ts';
 import { clock } from './util.ts';
 import type { World } from './sim.ts';
 import type { Point, Ship } from './entities.ts';
-import type { Slot } from './types.ts';
+import type { ShipConfig, Slot } from './types.ts';
 import type { Game } from './main.ts';
 
 /** The seconds stand this far on from their arrow, in CSS pixels. */
@@ -20,6 +21,17 @@ const BY_ARROW = 26;
 const keptClear = (): DOMRect[] => [...document.querySelectorAll('[data-keep-clear]')].map((el) => el.getBoundingClientRect()).filter((box) => box.width > 0);
 /** Change what an element says, only when that is something new. */
 const setText = (el: Element | null, text: string): void => { if (el && el.textContent !== text) el.textContent = text; };
+
+/** An ability's name in the HUD, or which key it is on if it has none. */
+export const abilityName = (ship: ShipConfig | null | undefined, slot: Slot): string => ship?.[slot]?.name || (slot === 'primary' ? 'Primary' : 'Special');
+/** ...and on its button by touch. */
+export const buttonName = (ship: ShipConfig | null | undefined, slot: Slot): string => ship?.[slot]?.name || (slot === 'primary' ? 'Fire' : 'Special');
+
+/** What the HUD calls an ability that has its ship in one of two modes, and what its button by touch says. Undefined for other abilities, whose names stay as they were drawn. */
+export function modeNames(s: Ship, slot: Slot): { label: string; button: string } | undefined {
+  const mode = modeToTell(s, slot);
+  return mode === undefined ? undefined : { label: `${abilityName(s.cfg, slot)}${mode && `: ${mode}`}`, button: mode || buttonName(s.cfg, slot) };
+}
 
 /** Writes into the HUD what changes every frame. */
 export class HudUpdates {
@@ -122,10 +134,10 @@ export class HudUpdates {
     for (const label of document.querySelectorAll<HTMLElement>('#hud .ability')) {
       const s = world.ships[Number(label.dataset.player)];
       if (!s) continue;
-      const slot = label.dataset.slot as Slot, mode = modeToTell(s, slot);
+      const slot = label.dataset.slot as Slot, names = modeNames(s, slot);
       label.toggleAttribute('data-no-energy', !isPowered(world, s, slot));
       // (Without a mode to tell too: the ship before may have had one, and React only looks at what it wrote itself.)
-      if (mode !== undefined) setText(label.querySelector('.name'), `${s.cfg[slot]!.name || 'Special'}${mode && `: ${mode}`}`);
+      if (names) setText(label.querySelector('.name'), names.label);
     }
   }
 
@@ -154,9 +166,9 @@ export class HudUpdates {
     const rest = document.getElementById('touch-rest');
     if (rest) this.placeStickHint(rest, world, s);
     for (const slot of ['primary', 'secondary'] as const) {
-      const button = document.getElementById(`touch-${slot}`), mode = modeToTell(s, slot);
+      const button = document.getElementById(`touch-${slot}`), names = modeNames(s, slot);
       button?.setAttribute('aria-disabled', String(!isPowered(world, s, slot)));
-      if (mode !== undefined) setText(button, mode || s.cfg[slot]!.name || 'Special');
+      if (names) setText(button, names.button);
     }
   }
 }
