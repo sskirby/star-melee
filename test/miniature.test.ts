@@ -112,6 +112,17 @@ test('the game draws a little fight 30 times a second while it is in sight, at i
   assert.deepEqual([picture.width, picture.height], [MINIATURE.width, MINIATURE.height]);
 });
 
+// (three.js would round the width up at 1.1, and the height at 0.9.)
+for (const ratio of [0.9, 1.1]) {
+  test(`a little fight is drawn as large as its picture when a CSS pixel is ${ratio} of the screen's`, async () => {
+    const { k, picture, second } = await drawing(), { gl } = k.renderer, sizes: number[][] = [];
+    gl.getPixelRatio = () => ratio;
+    gl.setViewport = (_x, _y, width, height) => { if (typeof width === 'number') sizes.push([Math.round(width * ratio), Math.round(height! * ratio)]); };
+    second();
+    assert.deepEqual(sizes[0], [picture.width, picture.height]);
+  });
+}
+
 test('a little fight that is out of sight is not drawn', async () => {
   const { seen, second } = await drawing();
   second();
