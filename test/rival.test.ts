@@ -3,6 +3,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { openGame } from './bare-game.ts';
 import { Campaign, campaignRules, type Outcome, parseCampaign } from '../src/campaign.ts';
+import { foeName } from '../src/campaign-battle.ts';
 import { actionsAt, factOf, hasWorkLeft, hexInfo, outcomeText } from '../src/campaign-words.ts';
 import { loadConfig } from '../src/config.ts';
 import { hexDistance } from '../src/hex.ts';
@@ -191,7 +192,7 @@ test('the duel is the first ship against theirs, without the ark\'s help', () =>
   assert.equal(ours.length, 1);
   assert.deepEqual(theirs.map((s) => s.name), [shipById(captain.id)!.name]);
   assert.equal(help, undefined);
-  assert.equal(c.foeName, rival(c).name, 'they are not the Dominion\'s');
+  assert.equal(foeName(c), rival(c).name, 'they are not the Dominion\'s');
 });
 
 test('nobody can leave the duel, as the loser goes over to the winner', () => {
@@ -293,7 +294,7 @@ test('a place whose duel is to hold out has no captain, but a battle like any ot
   const c = metWith((k) => { k.options[DUEL].guards!.holdOut = { seconds: 30, first: 5, every: 5 }; });
   assert.equal(captainOf(c, rival(c)), null);
   assert.equal(c.act(DUEL), 'battle');
-  assert.equal(c.foeName, true, 'against the Dominion');
+  assert.equal(foeName(c), true, 'against the Dominion');
   assert.equal(c.settle([[9], [5]], 1, true).rival, undefined);
 });
 
@@ -309,7 +310,7 @@ test('another option with `joins` is fought against its own guards', () => {
   assert.ok(factsHere(c).Raid.startsWith('3 ships to beat'));
   assert.equal(c.act(3), 'battle');
   assert.deepEqual(c.battle!.teamFleets[1].map((s) => s.id), three);
-  assert.equal(c.foeName, true, 'they are the Dominion\'s');
+  assert.equal(foeName(c), true, 'they are the Dominion\'s');
 });
 
 test('talking can bring metal too, which is all there is once every place is known', () => {

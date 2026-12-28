@@ -55,8 +55,8 @@ adding to that file or writing a helper of your own.
 - **New way to play:** those two files, a `ModeId` (`src/modes/mode.ts`), the object in `MatchFlow` and its line in `picked`, and its line in `src/mode-screens.ts`. A tab of
   its own on the menu also takes a `Mode`, with its place in `MODES` and, if it is never online, in `isOnlineMode` (`src/modes.ts`). Online, also a `MatchMode`
   (`src/protocol.ts`) and what `beginMatch` (`src/online.ts`) does for it.
-- **Campaign:** `Campaign` (`src/campaign.ts`) holds the state, the map, the fleet and the battles. What is about one subject is in a file of its own, as functions that
-  take the campaign first (`wayOf(c, patrol)`): how the Dominion's ships go about (`src/dominion.ts`), quests, factions, the market, rivals... What the screens say: `src/campaign-words.ts`.
+- **Campaign:** `Campaign` (`src/campaign.ts`) holds the state, the map and the fleet. What is about one subject is in a file of its own, as functions that
+  take the campaign first (`wayOf(c, patrol)`): its battles (`src/campaign-battle.ts`), how the Dominion's ships go about (`src/dominion.ts`), quests, factions, the market, rivals... What the screens say: `src/campaign-words.ts`.
 - **Computer pilot:** `src/ai.ts` for how it flies, `src/ai/<ability type>.ts` for when it uses each ability, and
   `src/ai/threats.ts` for what it sees coming. Give a new threshold a named constant at the top of the file.
 - **Pilots written by others** (AI models): `pilots/README.md`. Their code only ever runs in the sandbox of `src/guest-pilot.ts`. A new kind of

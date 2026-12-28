@@ -2,6 +2,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { Campaign, campaignRules, parseCampaign, type Outcome } from '../src/campaign.ts';
+import { caughtBy, foeName } from '../src/campaign-battle.ts';
 import { wayOf } from '../src/dominion.ts';
 import { hexDistance, hexesOf, sameHex } from '../src/hex.ts';
 import { loadConfig } from '../src/config.ts';
@@ -489,7 +490,7 @@ test('a Kraken that reaches the ark catches it', () => {
   const { c, first } = eggTurns();
   Object.assign(first, { row: 4, col: 4 });
   const news = c.endTurn();
-  assert.deepEqual([news && news.caught, c.caughtBy], [first.name, first]);
+  assert.deepEqual([news && news.caught, caughtBy(c)], [first.name, first]);
   assert.deepEqual(c.battle!.teamFleets[1].map((s) => s.id), ['hive_kraken']);
 });
 
@@ -801,7 +802,7 @@ test('tournament: the next duel is in the same turn, for the same ship with the 
 
 test('tournament: the second duel is against an easy challenger, with no help from the ark', () => {
   const { c } = secondDuel();
-  assert.deepEqual([c.battle!.seats.map((s) => s.skill), c.battle!.help, c.foeName], [['normal', 'easy'], undefined, 'Challenger']);
+  assert.deepEqual([c.battle!.seats.map((s) => s.skill), c.battle!.help, foeName(c)], [['normal', 'easy'], undefined, 'Challenger']);
 });
 
 test('tournament: each of the three rounds draws a foe of its own strength', () => {
@@ -922,9 +923,9 @@ function secondRound() {
 
 test('a duel is against the Dominion unless the card says who', () => {
   const { c, q } = twoRounds();
-  assert.deepEqual([c.battle!.seats[1].skill, c.foeName], ['easy', true]);
+  assert.deepEqual([c.battle!.seats[1].skill, foeName(c)], ['easy', true]);
   stepOf(c, q).fight!.foe = '';
-  assert.equal(c.foeName, true);
+  assert.equal(foeName(c), true);
 });
 
 test('each round of a duel has a skill of its own, and draws its foe anew', () => {

@@ -3,7 +3,8 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { teamSeats } from '../src/seats.ts';
-import { Campaign, campaignRules, type CampaignRules, crewLeft, flewIn } from '../src/campaign.ts';
+import { Campaign, campaignRules, type CampaignRules } from '../src/campaign.ts';
+import { crewLeft, flewIn } from '../src/campaign-battle.ts';
 import { battleResult, holdText, optionText } from '../src/campaign-words.ts';
 import { loadConfig } from '../src/config.ts';
 import { hashWorld } from '../src/netstate.ts';
