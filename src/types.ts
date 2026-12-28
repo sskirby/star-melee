@@ -1407,6 +1407,12 @@ export interface MissionsConfig {
       /** @asType integer @minimum 1 @maximum 9 */
       wrecks: number;
     };
+    tow: {
+      /** @asType integer @minimum 1 @maximum 9 */
+      wrecks: number;
+      /** @asType integer @minimum 1 @maximum 9 */
+      burned: number;
+    };
     convoy: {
       /** @asType integer @minimum 1 @maximum 20 */
       transports: number;

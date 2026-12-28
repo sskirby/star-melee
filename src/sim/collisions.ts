@@ -91,7 +91,7 @@ function bodyHits(world: World, body: SolidBody, ships: Ship[]): void {
     if (sp > 30 && s.centralBodyHitCooldown <= 0) {
       s.centralBodyHitCooldown = 0.4;
       if (body.kind === 'centralBody' && isChanging(world)) continue; // (the body may have grown into it)
-      damageShip(world, s, Math.max(pl.minDamage, Math.round(sp * pl.damagePerSpeed)), s.x, s.y, { what: body.kind === 'well' ? 'singularity' : 'centralBody', speed: sp });
+      damageShip(world, s, Math.max(pl.minDamage, Math.round(sp * pl.damagePerSpeed)), s.x, s.y, body.kind === 'well' ? { what: 'singularity', speed: sp } : { what: 'centralBody', speed: sp, name: world.theme.centralBody.name });
       world.emit({ type: 'impact', x: s.x, y: s.y, color: '#ffffff' });
     }
   }

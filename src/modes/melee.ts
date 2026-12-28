@@ -57,7 +57,7 @@ export class MeleeMode extends GameMode {
     const { game, mission, goal } = this, { online, world } = game;
     // (By its kind, as a player may have made up the id. Once for everyone who plays online.)
     if (mission && (!online || online.me === 0)) countEvent(`mission/${missionOf(game.config.missions, mission).kind}/${mission.level}/${isDone(game.world!) ? 'won' : 'lost'}`);
-    if (goal && (!online || online.me === 0)) countEvent(`goal/${goal.kind}/${world!.held ? goal.kind === 'tug' ? 'towed' : world!.winner === goal.attackers ? 'stopped' : 'got-away' : 'fleet-lost'}`);
+    if (goal && (!online || online.me === 0)) countEvent(`goal/${goal.kind}/${world!.held ? goal.kind === 'tug' ? 'towed' : goal.kind === 'tow' ? world!.winner === goal.attackers ? 'burned' : 'saved' : world!.winner === goal.attackers ? 'stopped' : 'got-away' : 'fleet-lost'}`);
     super.fightOver(result);
   }
 

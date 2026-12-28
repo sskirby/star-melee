@@ -417,6 +417,7 @@ for (const [what, tweak, says] of [
   const says = (what: string, tweak: object, line: string) => test(`the missions point out ${what}`, async () => assert.equal(await harmless({ [MISSIONS]: tweak }), `${MISSIONS}: ${line}`));
   const mission = (id: string) => list.find((m) => m.id === id)!, without = (id: string, field: string) => ({ list: [Object.fromEntries(Object.entries(mission(id)).filter(([key]) => key !== field))] });
   says('more transports to stop than there are', { goals: { ...missions.goals, convoy: { ...missions.goals.convoy, stop: 6 } } }, 'goals.convoy.stop (6) is more than goals.convoy.transports (5), so the attackers have to stop them all');
+  says('more wrecks to burn up than there are', { goals: { ...missions.goals, tow: { wrecks: 3, burned: 4 } } }, 'goals.tow.burned (4) is more than goals.tow.wrecks (3), so all of them have to burn up');
   says('two missions of one id', { list: [mission('kraken'), { ...mission('storm'), id: 'kraken' }] }, 'list[1].id is the same as list[0].id, which is then used for both');
   says('a mission against a monster without one', without('kraken', 'monster'), 'list[0].monster is missing, so there is none to beat');
   says('a monster that is no ship', { list: [{ ...mission('kraken'), monster: { ship: 'nope', size: 2 } }] }, 'list[0].monster.ship is "nope", which is not a ship in the ship list');

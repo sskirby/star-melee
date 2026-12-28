@@ -13,7 +13,7 @@ const SINGULARITY = 'the singularity';
 export interface Loss { ship: string; maxSpeed: number; crash: Ship['crashedInto']; body: string }
 
 /** The loss of this ship. */
-export const lossOf = (world: World, { cfg, crashedInto }: Ship): Loss => ({ ship: cfg.name, maxSpeed: cfg.maxSpeed, crash: crashedInto, body: world.theme.centralBody.name });
+export const lossOf = (world: World, { cfg, crashedInto }: Ship): Loss => ({ ship: cfg.name, maxSpeed: cfg.maxSpeed, crash: crashedInto, body: crashedInto?.name ?? world.theme.centralBody.name });
 
 /** Line `n` of the lines in an order that the world's seed draws, and then the first again. */
 export const pickLine = (lines: readonly string[], n: number, seed: number): string | undefined => shuffled(lines, makeRng(seed))[n % lines.length];
