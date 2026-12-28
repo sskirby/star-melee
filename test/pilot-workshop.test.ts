@@ -507,6 +507,19 @@ test('a talk that stopped goes on where it was', () => withFolder(async (folder)
   assert.deepEqual(bench.done, ['fly']);
 }));
 
+test('an author is asked to think as hard as was said, and otherwise medium', () => withFolder(async (folder) => {
+  const asked: unknown[] = [], ask: Ask = async (_c, _messages, { effort }) => { asked.push(effort); return wants([], { dollars: 0.9 }); };
+  await build(folder, 'one', haiku, 1, noted(), { ask });
+  await build(folder, 'two', haiku, 1, noted(), { ask, effort: 'high' });
+  assert.deepEqual(asked, ['medium', 'high']);
+}));
+
+test('a talk that was begun with one effort doesn\'t go on with another', () => withFolder(async (folder) => {
+  const ask: Ask = async () => wants([]);
+  await build(folder, 'one', haiku, 1, noted(), { ask, effort: 'high' });
+  await assert.rejects(build(folder, 'one', haiku, 1, noted(), { ask }), /begun with high thinking, not medium/);
+}));
+
 test('a question that was out when its asker died counts for all it can have cost', () => withFolder(async (folder) => {
   await build(folder, 'one', haiku, 1, noted(), { ask: async () => { throw new Failed('x', { charged: false }); } }).catch(() => {});
   const file = path.join(folder, 'one.talk.json'), t = JSON.parse(await readFile(file, 'utf8')) as Talk;
