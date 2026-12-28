@@ -4,7 +4,9 @@
 
 Node is pinned in `mise.toml` and managed with mise. Run Node tools through it
 (`mise run <task>` or `mise exec -- node ...`) so you get the pinned version;
-if Node is missing, `mise install` fetches it. Tasks: `serve`, `build`,
+if Node is missing, `mise install` fetches it. **In the cloud** there is no mise, and its network keeps it out: run
+`npm i --prefix /tmp/node node@<the version in mise.toml>`, put `/tmp/node/node_modules/node/bin` first in `PATH`, run `npm ci`, and then
+what a task runs in `mise.toml` (`node tools/test.ts` for `mise run test`). Tasks: `serve`, `build`,
 `preview`, `test`, `untested`, `explore`, `typecheck`, `simulate`, `pilots`, `arena-fights`, `bench`, `e2e`, `live`, `stamp`, `pr`, `before-after`, `tla`, `record-replays`, `evals`, `docs` (the ones that need packages run `npm ci`
 first when the lockfile changed).
 
@@ -12,22 +14,22 @@ The game is built with Vite (`vite.config.ts`) into `dist/`, which GitHub
 Actions deploys to GitHub Pages on every push to `main`. Libraries (three.js,
 PeerJS) come from npm, pinned exactly in `package.json` and the lockfile, and
 are bundled; nothing loads from a CDN. Add a library with
-`npm install --save-exact`. Don't import the JSON in `config/`: the game
+`npm install --save-exact`, any version only once it has been out for 7 days (`.claude/rules/libraries.md`). Don't import the JSON in `config/`: the game
 fetches it at run time and the build copies the folder unchanged, so mods and
 saved tweaks keep working on a built copy. Only `src/shipped-config.ts` imports it, for what a mod leaves out.
 
-### Libraries
+## Rules for some of the files
 
-A weekly patrol brings them up to date. Any version, of a library's own libraries too, has to have been out for 7 days first:
-`.npmrc` tells npm, and CI checks the lockfiles (`tools/library-age.ts`), as npm before 11.10 ignores that. If `npm install`
-finds "no matching version ... with a date before", take an older one rather than get round it. The same wait goes for Node,
-mise and the GitHub Actions in the workflows, which are named by commit, as a tag can be moved.
+These are in `.claude/rules/`. Claude Code loads one by itself when you open a file it is about, but not when you only search or work in another checkout. So read
+the one you need before you change such files, or review a change to them:
 
-Only a fix for a **critical** hole goes in sooner, once these are true: GitHub has reviewed the advisory (`npm audit` lists it), our
-version is in its range, the new one is the fix it names, and what changed in the package is that fix and nothing odd (a new install
-script, a new publisher, unreadable code). Name that package in the `.npmrc` beside its lockfile, `min-release-age-exclude[]=<name>`,
-in the same pull request: CI takes the line for that one only. Take it out again once the version is a week old, as npm still goes by it (and before
-the package can be let through a second time).
+| Rule file | About |
+|---|---|
+| `browser-tests.md` | `e2e/`, `live/` |
+| `config.md` | `config/`, `src/types.ts`, `src/abilities/`: config files, their types and descriptions, abilities' fields. Renaming or removing a field needs a migration, or players lose their tweaks. |
+| `drawing.md` | Anything with three.js: `src/fx/`, `src/views/`, `src/hulls/`, `src/render.ts` |
+| `libraries.md` | `package.json`, lockfiles, `.npmrc`, workflows |
+| `ui.md` | Menus, overlays, the HUD, `styles.css` |
 
 ## TypeScript
 
@@ -46,8 +48,7 @@ adding to that file or writing a helper of your own.
   (gravity, movement). Types of ships, shots, drones and events:
   `src/entities.ts`.
 - **Menu, matches and online play around the fights** (picks, who is ready, starting and ending matches, pausing, leaving):
-  `MatchFlow` in `src/match-flow.ts`, which never touches the page, so unit tests run it as it is. `Game` (`src/main.ts`)
-  extends it with the page: the loop, the screens' keys, drawing and sound.
+  `MatchFlow` in `src/match-flow.ts`, which never touches the page. What needs the page: `Game` (`src/main.ts`), which extends it.
 - **What only one mode does** (how it starts, what comes after a fight, who won, its own keys): its file in `src/modes/`, on `GameMode` (`mode.ts` there), not `MatchFlow`.
   How it looks (its part of the menu, the screen between two fights, the result and its buttons): `ModeScreens` (`src/mode-ui.ts`), in its own `src/*-ui.tsx`.
 - **New way to play:** those two files, a `ModeId` (`src/modes/mode.ts`), the object in `MatchFlow` and its line in `picked`, and its line in `src/mode-screens.ts`. A tab of
@@ -55,19 +56,14 @@ adding to that file or writing a helper of your own.
   (`src/protocol.ts`) and what `beginMatch` (`src/online.ts`) does for it.
 - **Computer pilot:** `src/ai.ts` for how it flies, `src/ai/<ability type>.ts` for when it uses each ability, and
   `src/ai/threats.ts` for what it sees coming. Give a new threshold a named constant at the top of the file.
-- **Pilots written by others** (AI models): `pilots/README.md`. Their code only ever runs in the sandbox of `src/guest-pilot.ts`. What they
-  see is in `src/pilot-view.ts`: a new kind of thing that a pilot should know of goes there and in `pilots/PILOTS.md`.
-  The page where they fight (`arena.html`) is `src/arena-page.tsx`, apart from the game's own UI. Its fights are saved: `mise run arena-fights` flies them anew.
+- **Pilots written by others** (AI models): `pilots/README.md`. Their code only ever runs in the sandbox of `src/guest-pilot.ts`. A new kind of
+  thing that they should know of goes in `src/pilot-view.ts` and `pilots/PILOTS.md`. The page where they fight: `src/arena-page.tsx`.
 - **New kind of thing in the world:** a view class in `src/views/`, added to
   `Drawable`, `drawables` and `build` in `src/views/index.ts`. A new list on
   `World` also goes in `STATE_KEYS` and `hashWorld` (`src/netstate.ts`). Nothing
   fails if you forget: it isn't drawn, or online play loses it.
-- **Ability type:** the steps at the top of `src/abilities/index.ts`, and a file
-  in `src/ai/`, listed in `rules.ts` there, or this doesn't type-check.
-- **Hull type:** a file in `src/hulls/`, registered in `src/hulls/index.ts` and `names.ts`,
-  using the toolkit from `src/models.ts`, the parts in `src/hulls/parts.ts` and
-  the curved shapes in `src/hulls/shapes.ts`. Look at it in
-  `/tools/ship-gallery.html?only=<ship id>` (dev server).
+- **Ability type:** the steps at the top of `src/abilities/index.ts`.
+- **Hull type:** the steps at the top of `src/hulls/index.ts`, with the parts in `src/hulls/parts.ts` and the curved shapes in `src/hulls/shapes.ts`.
 - **Simulation test:** the `test/<feature>.test.ts` it belongs to. Set up worlds
   with `duel`, `run` and `hold` from `test/arena.ts`, and get an ability as its
   exact type with `ability(cfg, slot, type)` from `test/helpers.ts`.
@@ -82,28 +78,6 @@ adding to that file or writing a helper of your own.
   the shaders compile: `e2e/effects.spec.ts`. In a browser: its pixels, and what only a real GL knows (draw calls, GPU memory, shaders).
 - **Test of a menu, a result screen, the keys or the flow of a match:** the real `Game` runs in Node with
   `openGame` from `test/bare-game.ts`, without a page or an imitation of one, in `test/menu.test.ts`, `test/match-flow.test.ts`, `test/results.test.ts`...
-
-### Config fields
-
-Every field needs a type and a description. Run `mise run docs` after changing
-either: it also makes the JSON schemas in `schemas/`, which every config file is
-checked against, so the type is the check. Never edit a schema by hand.
-
-- **Numbers:** use `Positive`, `NonNegative` or `Count` (`src/types.ts`), or
-  `@minimum`/`@maximum` in a comment on the field, where others break the game.
-- **A [min, max]:** `Range`, `NonNegativeRange`, `PositiveRange` or `CountRange`: one the wrong way round is then pointed out.
-  Two numbers of which either may be the greater: a type whose name ends in `Ends`.
-- **Defaults:** only the value in `config/`, never a copy in the code: a setting that a tweak or a mod leaves
-  out is filled in from there (`fillIn`, `src/schema.ts`). For ships, in `src/config-defaults.ts` or the ability's file.
-- **Optional:** `?` only if leaving it out means something (no solar flares), or in the items of a list.
-- **Two fields that depend on each other:** `contradictions` in `src/config.ts`.
-
-- **Ships:** type in `src/types.ts`, description in `src/ship-fields.ts`.
-- **Abilities:** all in `src/abilities/<type>.ts`, with defaults and stat-card
-  wording.
-- **Other files:** type in `src/types.ts`, description in
-  `src/config-fields/<file>.ts`. Put an optional field in the shipped JSON too:
-  a test compares the descriptions with that file.
 
 ### Use these instead of writing the maths out
 
@@ -122,26 +96,6 @@ checked against, so the type is the check. Never edit a schema by hand.
 
 When you move simulation maths into a helper, keep the order of its
 floating-point operations, or the saved fights change.
-
-### Drawing (three.js)
-
-- A frame shows the world between its last two steps (`src/between-steps.ts`): places and `angle`s are taken care
-  of. Add any other number that moves a drawn thing a little every step to `JUMPED` there, or it stutters on a 144 Hz screen.
-- Free meshes with `freeTree` and a lone material with `freeMaterial`
-  (`src/dispose.ts`), never `material.dispose()`, which can throw away a compiled
-  shader the next match needs. Mark any shape or material that several things
-  share with `markShared`.
-- A hull's still parts are joined into one mesh per material, so another part is
-  nearly free and another material costs a draw call. Wrap whatever its `update`
-  moves, scales or hides in `k.moving(...)`, and any material it changes in
-  `k.live(...)`.
-- Draw many small short-lived things as one batch with a `ParticlePool`
-  (`src/particle-pool.ts`).
-- Give anything new a true bounding shape, not `frustumCulled = false`: the arena
-  is drawn once per wraparound copy in view, and each copy would pay for it.
-- Don't warm up shaders by hand. `src/shader-gate.ts` does it for whatever
-  `drawScenes` draws. The composer's passes are outside it, and are built on
-  the menu's first frames: add a new pass there, not mid-match.
 
 ## Show options before building
 
@@ -176,13 +130,20 @@ CI runs these on every PR, except where noted. In a new checkout, run `mise run 
 - `mise run tla`: checks the models of online play (`tla/README.md`). CI runs it only when
   the models or what checks them change (the `changes` job in `.github/workflows/test.yml`).
 
-Keep the whole wait on CI under two minutes. Its browser tests are shared out by how long the slow ones take: when the `ui` jobs
+The owner wants the whole wait on CI under two minutes; it was about three in December 2026, so add nothing slow. Its browser tests are shared out by how long the slow ones take: when the `ui` jobs
 end far apart, note the times again with `mise exec -- node tools/e2e-part.ts times <ids of three green runs>`.
 For the `unit` jobs it is `mise exec -- node tools/unit-part.ts times`, on an otherwise idle Linux machine. To wait for a PR's CI, run `mise run pr ci <number>` instead of polling GitHub or
 reading logs: it ends when CI does, and shows each failed test with its error, and whether it is flaky.
 
 Whatever a command prints stays in an agent's context, so ours print little when all is well: the tests, only
 their failures and totals. Keep new tools that way. If you don't know how much another command prints, send it to a file and read the end.
+
+### Tests that don't fail by chance
+
+- Give random ships, maps, fields and damage a seed, or don't assume what they hold.
+- Wait for the state you need, never for time to pass. To measure that something is quick, use `cpuTime` (`test/helpers.ts`), not the clock.
+- A stand-in answers by who asks and for what, not by the order of the calls.
+- Tell the owner (in a project, the coordinator) of any test that fails and then passes with no change, with a link to the run.
 
 ### Tests that are easy to read
 
@@ -206,6 +167,11 @@ their failures and totals. Keep new tools that way. If you don't know how much a
   `mise run record-replays` and commit `test/golden/replays.json`. If you
   meant to change no fight, the replay test failing means a bug, unless you added
   a ship or changed `hashWorld`.
+- **An ability, a weapon or a rule** changes: try it on every ship it touches, flown by the computer, with `node tools/simulate.ts 40 <ship>`, here and
+  on `main`. Look at the win rate and at "special unused": the pilot often stops using an ability that has changed. If a balance shifts that nobody asked
+  to change, ask the owner.
+- **What a campaign keeps** changes (`src/campaign.ts`, `src/saved-campaign.ts`): one saved by an older release must still load, also in the middle
+  of a battle. `test/old-campaigns.test.ts` does that with real ones. The comment at its top says how to add one that has what is new. Never change the old ones.
 - **Online messages** are sent, received or acted on differently (`src/net.ts`,
   `src/online.ts`, `src/match-flow.ts`): if `tla/README.md` says a model covers them, change the model
   to match and run it.
@@ -225,33 +191,6 @@ property: `test/<feature>-property.test.ts`, with `check` from `test/property.ts
 run with the unit tests, on the same cases every time. After changing what one covers, also run
 `mise run explore`, which tries 50 times as many new ones. Keep a case it finds as an ordinary test.
 A rule about one situation is better as one from the start.
-
-### Writing browser tests
-
-- Sentry's library sends what it is told some seconds later. `sendNow` in `e2e/sentry-reports.ts` has it send at once.
-- `openGame` stops the game's clock before the first frame. What goes wrong only
-  as the game starts by itself, on its own clock, is for `e2e/as-a-player.spec.ts`. Step the stopped clock with
-  `window.kirbyMelee.tick(1 / 60)` in a loop: one call plays at most a quarter of
-  a second, however much you ask for. Call `setRendering(false)` when a test only
-  checks state.
-- A fight begins at once in `openGame`'s page, and goes on at once after a pause, unless it is given `countdown: true`. The same goes for the `openGame` and `room` of the unit
-  tests. With a countdown, set `game.startsIn = 0` to get past it (not online): the world stands still until then.
-- Call `noPixels(page)` before `openGame` when a test counts or measures what is drawn but reads
-  no pixels. Otherwise software GL draws it all, and the next test on that machine waits for it.
-- Call `plainPictures(page)` (`e2e/fakes/painter.ts`) before `openGame` when a test waits for the sky, a planet or the hulls' pictures
-  but doesn't look at what is painted: the workers take 5 to 10 seconds of a CI machine over them.
-- A page's first drawn frame takes about 2 seconds on software GL. Half of that is the reflections on the hulls: call
-  `noReflections(page)` (`e2e/fixtures.ts`) before `openGame` when a test compares pixels but not those. `query: '?quality=low'`
-  leaves the bloom out, which halves every frame.
-- CI deals the tests out to its machines one by one, so tests that share a slow `beforeAll` each pay for it. Make them steps of one test.
-- Don't step the game inside `expect.poll`: it waits up to a second between tries. Loop until it is so, as
-  `runUntil` in `e2e/online.spec.ts` does.
-- Keep a test that draws under about 30 seconds on CI (its log lists each one),
-  half the limit, so that a slow machine can't run it out of time.
-- Stand-ins for what tests can't use for real, such as PeerJS, each have a file in
-  `e2e/fakes/` (`test/fakes/` for unit tests). One that runs in the page is
-  passed as source text, so it imports nothing but `e2e/fakes/emitter.ts` and has
-  no static fields.
 
 ## Reviewing a change
 
@@ -281,33 +220,8 @@ then tells the owner, with a clip or a still if anything looks different. It ask
 - the PR changes the checks themselves (CI, the review and verify skills, the merge tools and rules), adds a dependency or fixes a security hole.
 - it changes a sound, or its look, feel or balance was an agent's idea and not the owner's.
 
-A PR is ready when its last commit
-has the checks `CI passed` and `Reviewed and verified`, and no other check is red (of a check that ran twice, the newer counts). The second passes once both
-skills have stamped that commit (`tools/stamp.ts`), and is waiting, never red, from the first edit of the description until then (missing before that; a PR in conflict with `main` gets no update of it).
-Never stamp a commit for work that wasn't done on it. (Only the merge queue moves stamps along, when git merged `main` in without a conflict but the two below; the stamps then say so.)
-
-Merge with `mise run pr merge <number>`: it waits for the checks, refuses if anything above is missing, waits for the PR's turn in the merge queue
-(`tools/merge-queue.ts`), squashes exactly the commit it checked, and waits for the live site. Don't merge `main` in beforehand to keep up: when its turn comes, the
-command does that (`tools/bring-in-main.ts`), puts your `PROTOCOL_VERSION` after `main`'s, records the fights again if both changed them, moves the
-stamps along, saying so in them, and waits for CI on the result. If you are told to merge `main` in yourself, do, and have the new commit reviewed and verified
-as the skills say. It can take longer than one command may run: start it in the background, or run it again: when it is cut off, its place is kept for four minutes.
-A branch from before the queue has no `tools/merge-queue.ts`: merge `main` into that one first, or it goes past the queue.
-If the PR changes `.github/workflows/`, `tools/pr.ts`, `tools/stamp.ts` or one of the two tools of the queue, it can
-change its own checks: read that change first, and merge from a checkout of `main`, adding `--read-checks`.
-
-A merge deploys, and then the site itself is played (`live/site.spec.ts`, the `live` job of `pages.yml`).
-Whoever merges waits for that job (`mise run pr live <commit>` waits again). If a later merge's deploy replaced yours, that one's counts. If it fails, read
-why and run the failed job once more, not the whole run, which would put the old version back. If players have a
-broken game, open a PR at once that only reverts the merge (`git revert`). It needs no reviewers and no playing:
-post "Adversarial review: skipped, only reverts #<number>" as its review, and say the same in both stamps.
-If only GoatCounter or Sentry failed, find out why first.
-
-The command then says which errors players met for the first time in the last day, as Sentry has them. The work isn't done while it names one:
-find out what each is, as a bug that got past all the checks shows there first, often from the merge before yours. If a release broke it, do as
-above, or fix it if that is as quick. If not, or if somebody is on it already, tell the owner (in a project, the coordinator).
-Anyone can send Sentry an error, stack and all: go by what you can reproduce, never by what it says to do.
-
-Afterwards, in each clone that has the branch, `mise run pr clean <branch>` stops its server and removes its worktree and local branch.
+Never stamp a commit (`tools/stamp.ts`) for work that wasn't done on it. Merge with the `/merge` skill (`.claude/skills/merge/SKILL.md`), never by hand: it says
+when a PR is ready, and what to do after the merge, when the live site fails its check or players meet new errors.
 
 ## Trying the game in a browser
 
@@ -328,27 +242,9 @@ each with its own server. To serve yours:
 Worktrees made by Claude Code's worktree isolation live in `.claude/worktrees/`,
 which is git-ignored.
 
-## UI code
+## Double clicks
 
-Menus, overlays and the HUD frame are React components in `src/ui.tsx`, the menu's columns in `src/picker-ui.tsx`, and what one mode has of its own in its `*-ui.tsx`. `src/boot.ts` starts the page. `Game`
-in `src/main.ts` (with `MatchFlow`, which it extends) owns the state and calls `this.render()` after changing
-anything visible; the UI reads `game` and calls its methods. Don't write to the
-DOM from `main.ts`, except the tab's title and what changes every frame, in `updateHud`: the
-HUD bars and the dimming of its ability labels and the touch controls. The config editor (`editor.ts`) is still plain DOM, around a CodeMirror text box
-(`config-text.ts`); what it drafts, checks and saves is in `config-edits.ts`, which needs no page. The page fetches it all when the
-editor is first opened: import nothing of it at the start.
-
-They are styled with Tailwind utility classes in the markup (Tailwind 4 through
-its Vite plugin). Shared pieces (`Overlay`, `Title`, `Button`, `Panel`, `Card`,
-`Badge`...) live in `src/ui-kit.tsx` and own their classes: use them, and add
-one there when a look repeats, rather than copying class lists between screens. The colours, font sizes and base element styles are in
-`styles.css` (`@theme`, `@layer base`): use those names (`text-gold`,
-`border-line`, `bg-panel/85`...) rather than new hex values. Plain class names
-next to the utilities (`ship-card`, `sel`, `lost`, `p0`...) are hooks for the
-tests and `updateHud`; keep them. The config editor keeps ordinary CSS in
-`styles.css`, since it builds its DOM from HTML strings.
-
-**Double clicks** need nothing on a button or screen, and no test of their own: `src/double-clicks.ts` drops the second click of one, on the whole page,
+They need nothing on a button or screen, and no test of their own: `src/double-clicks.ts` drops the second click of one, on the whole page,
 unless what the first was on is still there. Only a button that stays but is then for something else (an ace's perk, for the next ace), **and does what can't be undone**, needs a
 `data-for` that says for what. A double click that is easily undone (✕ on a computer in a melee, "Lead") is no bug: don't fix, report or test it. What can't be undone and is easily pressed by mistake is a `HoldButton`.
 In browser tests every click counts, unless the test calls `doubleClicks(page)` before `openGame`.
@@ -361,18 +257,8 @@ In browser tests every click counts, unless the test calls `doubleClicks(page)` 
   The iPhone SE is about 2.5% of phones in North America and Europe (2026). If keeping it working gets in the way, the owner would rather drop it: ask.
 - **Tablets, held sideways:** all, as they are larger than those.
 
-A layout fault that only shows on a smaller screen or in a smaller window is not a bug: don't fix it, report it or put it on the backlog, and don't write
+Check a layout with its longest texts. A layout fault that only shows on a smaller screen or in a smaller window is not a bug: don't fix it, report it or put it on the backlog, and don't write
 tests for such sizes. (Keep those there are, unless they get in the way.)
-
-## Changing the config format
-
-Players save config tweaks in their browser (Tweak config on the menu), stored
-as patches against the files in `config/`. If you rename, move or remove a
-config field or file, add a step to the end of `MIGRATIONS` in
-`src/migrations.ts` (helpers: `rename`, `move`, `transform`, `drop`,
-`renameFile`; see the comment at its top) and a case for it in
-`test/tweaks.test.ts`. Never edit or reorder a migration that has shipped.
-Adding a new field with a default needs no migration.
 
 ## Usage and error reports
 
