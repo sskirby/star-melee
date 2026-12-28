@@ -149,10 +149,11 @@ export const middle = ({ x, y, width, height }: { x: number; y: number; width: n
 
 /**
  * Wait until the browser has noticed what the resting mouse is on now, after something moved, scrolled or turned up under it.
- * It does so a moment later, and says it with the same events as for a mouse that moves.
+ * It does so a moment later, and says it with the same events as for a mouse that moves. What those set off has been drawn by then, too.
  */
 export const mouseNoticed = async (page: Page, { x, y }: { x: number; y: number }): Promise<void> => {
   await page.waitForFunction(([x, y]) => document.elementFromPoint(x, y)?.matches(':hover'), [x, y] as const);
+  await page.evaluate(() => new Promise((done) => setTimeout(() => requestAnimationFrame(() => setTimeout(done))))); // (React draws in a task of its own)
 };
 
 /** The text in the config editor. (The page holds only the lines on screen.) */

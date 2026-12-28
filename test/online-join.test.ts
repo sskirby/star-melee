@@ -177,8 +177,7 @@ test('a host whose room code someone else has draws another, and gives up if eve
   assert.deepEqual([err.stage, FakePeer.made.length], ['server', 5]);
 });
 
-test('a host whose page reloaded gets its old room code back, once the matchmaking server has let go of it, or else a new one', async (t) => {
-  t.mock.timers.enable({ apis: ['setTimeout'] });
+test('a host whose page reloaded gets its old room code back, once the matchmaking server has let go of it, or else a new one', async () => {
   let waits = 0; // of a second, between tries
   /** The server refuses `code` so many times. Returns the code the host gets. */
   const opens = async (refusals: number) => {
@@ -188,7 +187,7 @@ test('a host whose page reloaded gets its old room code back, once the matchmaki
     let code = '';
     waits = 0;
     void link.host(() => {}, { code: 'ABCDE' }).then((c) => { code = c; });
-    for (let i = 0; i < 200 && !code; i++) { await Promise.resolve(); if (i % 20 === 19) { t.mock.timers.tick(1000); waits++; } }
+    for (let i = 0; i < 200 && !code; i++) { await Promise.resolve(); if (i % 20 === 19) { mock.timers.tick(1000); waits++; } }
     link.close();
     return code;
   };

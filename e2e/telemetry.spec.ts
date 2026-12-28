@@ -97,7 +97,8 @@ test.describe('errors before error reporting has loaded', () => {
     // Hold back Sentry's library until we say so.
     let release!: () => void;
     const released = new Promise<void>((r) => { release = r; });
-    await page.route(/\/assets\/sentry-[\w-]+\.js$/, async (route) => { await released; await route.continue(); });
+    let held = false;
+    await page.route(/\/assets\/sentry-[\w-]+\.js$/, async (route) => { held = true; await released; await route.continue(); });
 
     await openGame(page, { query: '?telemetry' });
     await page.evaluate(() => {
@@ -105,6 +106,7 @@ test.describe('errors before error reporting has loaded', () => {
       void Promise.reject(new Error('early test rejection'));
       return new Promise((done) => setTimeout(done)); // both have been thrown
     });
+    await expect.poll(() => held, 'the library is asked for, and held back').toBe(true);
     expect(await page.evaluate(() => '__SENTRY__' in window), 'Sentry is still held back').toBe(false);
     expect(bodies.join()).not.toContain('early');
 
