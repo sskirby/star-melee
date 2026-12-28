@@ -6,8 +6,12 @@ import { beforeEach, test } from 'node:test';
 import assert from 'node:assert/strict';
 import { readFile } from 'node:fs/promises';
 import { openGame } from './bare-game.ts';
+import { room } from './room.ts';
 import { readJson } from './helpers.ts';
 import { loadErrorReporting, setOwnShips } from '../src/telemetry.ts';
+import { goalOf } from '../src/sim/tug.ts';
+import type { MatchFlow } from '../src/match-flow.ts';
+import type { World } from '../src/sim.ts';
 import type { Channel } from '../src/net.ts';
 import type { NetMessage, StartInfo } from '../src/protocol.ts';
 
@@ -105,6 +109,60 @@ test('a melee under tweaked missions is reported as tweaked only with a mission'
   assert.equal(game.fightTweaked, 'yes');
 });
 
+/** A melee between two teams about this, which ends as `how` has it. */
+async function flownGoal(kind: 'tug' | 'convoy', how: (w: World) => void) {
+  const p = await openGame(), { game } = p;
+  game.setMode('melee');
+  game.setSides('teams');
+  game.setGoal({ kind });
+  game.startMatch({ seed: 1 });
+  how(game.world!);
+  p.tickUntil(() => game.state === 'over', 600);
+}
+const ENDS: ['tug' | 'convoy', string, (w: World) => void][] = [
+  ['convoy', 'stopped', (w) => { w.convoys[0].caught = 3; }],
+  ['convoy', 'got-away', (w) => { w.convoys[0].away = 3; }],
+  ['tug', 'towed', (w) => { w.towed = [0]; const [h] = w.hulks, g = goalOf(w, 0)!; w.arena.place(h, g.x, g.y); }],
+  ['tug', 'fleet-lost', ({ ships, fleets }) => { for (const s of ships) if (s.side) { (fleets[s.player] as unknown[]).length = s.nth + 1; s.crew = 0; s.alive = false; } }],
+];
+for (const [kind, how, ends] of ENDS) test(`a ${kind} of two teams is counted by what it is about, and once by how it ended: ${how}`, async () => {
+  await flownGoal(kind, ends);
+  assert.equal(counted[0], `match/melee-${kind}/vs-ai`);
+  assert.deepEqual(counted.filter((x) => x.startsWith('goal/')), [`goal/${kind}/${how}`]);
+});
+
+/** Two people online have fought a melee, set up by the host, to its end. */
+async function flownOnline(setUp: (host: MatchFlow) => void, ends: (w: World) => void) {
+  const r = await room(), both = [r.host, r.guest];
+  r.host.setMode('melee');
+  setUp(r.host);
+  r.settle();
+  for (const g of both) g.online!.setReady();
+  r.settle();
+  for (const g of both) ends(g.world!);
+  for (let i = 0; i < 1000 && both.some((g) => g.state !== 'over'); i++) r.run(1);
+  assert.deepEqual(both.map((g) => g.state), ['over', 'over']);
+}
+
+test('how a goal ended is counted once for everyone who plays online', async () => {
+  await flownOnline((host) => { host.setSides('teams'); host.setGoal({ kind: 'convoy' }); }, (w) => { w.convoys[0].caught = 3; });
+  assert.deepEqual(counted.filter((x) => x.startsWith('goal/')), ['goal/convoy/stopped']);
+});
+
+test('how a mission ended is counted once for everyone who plays online', async () => {
+  await flownOnline((host) => { host.setSides('pve'); host.setMission({ id: 'kraken' }); }, (w) => { for (const s of w.ships) if (s.side === 1) { (w.fleets[s.player] as unknown[]).length = s.nth + 1; s.crew = 0; s.alive = false; } });
+  assert.deepEqual(counted.filter((x) => x.startsWith('mission/')), ['mission/monster/normal/won']);
+});
+
+test('a melee of two teams under a tweaked convoy is reported as tweaked only with a goal', async () => {
+  const { game } = await openGame({ tweaks: { 'config/campaign.json': { convoys: { speed: 90 } } } });
+  game.setMode('melee');
+  game.setSides('teams');
+  assert.equal(game.fightTweaked, 'no');
+  game.setGoal({ kind: 'convoy' });
+  assert.equal(game.fightTweaked, 'yes');
+});
+
 test('a fight of the gauntlet is told apart from a duel, with the upgrades of the ship', async () => {
   const p = await openGame(), { game } = p;
   game.setHuman(1, true); // of the duel, who has no part in this
@@ -181,7 +239,7 @@ test('online games that go over a limit, in what they ask of the page or in time
   game.tweaksInUse = 1;
   p.tick();
   const { world } = game, lock = game.online!.lock!;
-  const s = { ships: world!.ships.map(({ id, player, nth, side }) => ({ id, player, nth, side })), projectiles: [], drones: [], asteroids: [], wells: [], zones: [], walls: [], hazards: [], powerUps: [], gates: [], platforms: [], mines: [], convoys: [], transports: [], hulks: [], wards: [], parts: [], asteroidRespawnTimers: [], orphans: [], leaving: null, towedBy: null, winner: null };
+  const s = { ships: world!.ships.map(({ id, player, nth, side }) => ({ id, player, nth, side })), projectiles: [], drones: [], asteroids: [], wells: [], zones: [], walls: [], hazards: [], powerUps: [], gates: [], platforms: [], mines: [], convoys: [], transports: [], hulks: [], wards: [], parts: [], asteroidRespawnTimers: [], orphans: [], leaving: null, towedBy: null, towed: [], winner: null };
   world!.step = () => {}; // (its ships are empty, and it is the catching up that counts here)
   lock.resyncLeft = -1e9;
   lock.awaitingSnapshot = true;

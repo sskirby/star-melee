@@ -20,6 +20,8 @@ import { CoopMode } from './modes/coop.ts';
 import { DuelMode, PracticeMode } from './modes/duel.ts';
 import { GauntletMode } from './modes/gauntlet.ts';
 import { MeleeMode } from './modes/melee.ts';
+import { holdText } from './campaign-words.ts';
+import { checkGoal, goalText, LAST_TEAM, type GoalChoice } from './goals.ts';
 import { checkMission, missionOf, OURS, type MissionChoice } from './missions.ts';
 import { TEAMS } from './sides.ts';
 import type { GameMode } from './modes/mode.ts';
@@ -157,6 +159,8 @@ export abstract class MatchFlow {
   sides: MeleeSides = 'free';
   /** The mission that was picked, though it may be gone from this config: null if none ever was. */
   private pickedMission: MissionChoice | null = null;
+  /** What two teams fight about: whoever has other `sides` keeps it for when there are two again. */
+  goal: GoalChoice = LAST_TEAM;
   /** Each team's ships in one, by side: the first are those its players start in, and whoever loses a ship flies the next. None before there are teams. Online the host's word. */
   fleets: SideFleet[] = [];
   /** The fleets that two teams last had, and those of a team with a mission: a look at the other changes neither. */
@@ -265,6 +269,13 @@ export abstract class MatchFlow {
     const ahead = this.online?.ahead;
     return ahead && ahead.truth === this.world ? ahead.world : this.world;
   }
+  /** What stands over the fight, if it is about more than beating the others: a goal, a mission or a battle of the campaign. */
+  get clockText(): string {
+    const { shown } = this;
+    if (!shown || !this.melee.goal) return holdText(shown);
+    const here = this.playersHere(), sides = new Set(here.map((i) => shown.sides[i]));
+    return goalText(shown, sides.size === 1 ? [...sides][0] : null, here);
+  }
   /** `world` is a new fight, about to be shown. */
   abstract fightReady(world: World): void;
   /** A player here is about to fly a ship that was the computer's (CampaignMode.takeOvers): show them which it is. */
@@ -311,6 +322,9 @@ export abstract class MatchFlow {
 
   /** ...the one with a mission. */
   get inMission(): boolean { return this.mode === 'melee' && this.sides === 'pve'; }
+
+  /** ...one between two teams with something else to do than to be the last one flying. */
+  get hasGoal(): boolean { return this.mode === 'melee' && this.sides === 'teams' && this.goal.kind !== 'last'; }
 
   /** The ships that player i brings to the next match, with their partners if they have any. */
   fleetOf(i: number): Fleet {
@@ -359,9 +373,9 @@ export abstract class MatchFlow {
 
   /** For reports: whether the rules, ships or teams played with are tweaked, or those of the campaign in one. */
   get fightTweaked(): 'yes' | 'no' {
-    const { tweaks: { files }, mode, inMission, online } = this;
+    const { tweaks: { files }, mode, inMission, hasGoal, online } = this;
     // (A guest's own tweaks aren't in use.)
-    return this.tweaksInUse || (mode === 'campaign' && files?.['config/campaign.json']) || (inMission && (online?.me ? online.hostTweaks : tweaksMissions(files))) ? 'yes' : 'no';
+    return this.tweaksInUse || (mode === 'campaign' && files?.['config/campaign.json']) || ((inMission || hasGoal) && (online?.me ? online.hostTweaks : tweaksMissions(files))) ? 'yes' : 'no';
   }
 
   /** A ship id that is known to exist (picked from this config's own list). */
@@ -424,17 +438,18 @@ export abstract class MatchFlow {
     }) : before;
     // (What a team with a mission has besides is no handicap of the blue one.)
     const teams = this.sides === 'teams' ? this.fleets : this.lastFleets.teams, extras = teams?.length ? teams.map((f) => f.extra) : handicaps;
-    this.localChoices = { mode: this.mode, ...(this.sides === 'teams' && { twoTeams: true }), ...(this.sides === 'pve' && { pve: true }), ...(this.pickedMission && { mission: this.pickedMission }), ...(extras?.some(Boolean) && { extras }), ...(this.gauntlet.todayPicked && { today: true }), ...(this.coop.together && { together: true }), ...(seats && { crowd: seats }), players: this.pair.map(({ ship, human, target, skill, chosen, sort }) => ({ ship, human, ...(target ? { target } : {}), skill, sort, ...(chosen !== undefined && { budget: chosen }) })) };
+    this.localChoices = { mode: this.mode, ...(this.sides === 'teams' && { twoTeams: true }), ...(this.sides === 'pve' && { pve: true }), ...(this.pickedMission && { mission: this.pickedMission }), ...((this.goal.kind !== 'last' || this.goal.attackers) && { goal: this.goal }), ...(extras?.some(Boolean) && { extras }), ...(this.gauntlet.todayPicked && { today: true }), ...(this.coop.together && { together: true }), ...(seats && { crowd: seats }), players: this.pair.map(({ ship, human, target, skill, chosen, sort }) => ({ ship, human, ...(target ? { target } : {}), skill, sort, ...(chosen !== undefined && { budget: chosen }) })) };
     // With the player's tweaks off for this visit, a ship of theirs may be missing from the menu: that is no reason to forget it.
     if (!(this.tweaks.tweaksOff && this.tweaks.saved)) saveLocalChoices(this.localChoices);
   }
 
   /** Put the menu back to what it was last set to for local play. What was never chosen, or isn't in this config, is as on a first visit. */
   restoreChoices(): void {
-    const { mode, today = false, together = false, players, twoTeams = false, pve = false, mission } = this.localChoices, { ships, teams } = this.config;
+    const { mode, today = false, together = false, players, twoTeams = false, pve = false, mission, goal = LAST_TEAM } = this.localChoices, { ships, teams } = this.config;
     this.mode = mode ?? 'duel';
     this.sides = pve ? 'pve' : twoTeams ? 'teams' : 'free';
     this.pickedMission = mission ?? null;
+    this.goal = goal;
     if (this.mode === 'melee' && !this.crowd.length) this.sitDown();
     this.crowd.forEach((p) => this.refit(p, p.chosen ?? this.meleeBudget)); // (they may be from before other tweaks)
     this.settleTeams();
@@ -504,6 +519,16 @@ export abstract class MatchFlow {
     if (!mission || !this.inMission || !this.mayPickMode || (mission.id === this.mission.id && mission.level === this.mission.level)) return;
     if (this.online && this.online.me !== 0) { this.online.askMode('melee', { mission }); return; }
     this.mission = mission;
+    this.unready();
+    this.fleetsChanged();
+  }
+
+  /** Pick what two teams fight about, or who attacks the convoy. As with the sides, any player may. */
+  setGoal(change: Partial<GoalChoice>): void {
+    const goal = checkGoal({ ...this.goal, ...change });
+    if (!goal || this.mode !== 'melee' || this.sides !== 'teams' || !this.mayPickMode || (goal.kind === this.goal.kind && goal.attackers === this.goal.attackers)) return;
+    if (this.online && this.online.me !== 0) { this.online.askMode('melee', { goal }); return; }
+    this.goal = goal;
     this.unready();
     this.fleetsChanged();
   }
@@ -732,8 +757,8 @@ export abstract class MatchFlow {
   /** Who fights whom, and in what. */
   private terms(): string { return JSON.stringify([this.teamTerms(0), this.fleets[1]?.team]); }
 
-  /** What a player of this side says yes to with a ready: who is on which side, what both may spend, their own team's ships, and their mission. */
-  teamTerms(side: number): string { return JSON.stringify([this.crowd.map((p) => p.side), this.fleets.map((f) => Math.round(f.budget)), this.fleets[side]?.team, this.sides === 'pve' && this.mission]); }
+  /** What a player of this side says yes to with a ready: who is on which side, what both may spend, their own team's ships, and their mission or goal. */
+  teamTerms(side: number): string { return JSON.stringify([this.crowd.map((p) => p.side), this.fleets.map((f) => Math.round(f.budget)), this.fleets[side]?.team, this.sides === 'pve' && this.mission, this.hasGoal && this.goal]); }
 
   /** The teams or their ships were changed: show it, everyone online too, and remember it. */
   private fleetsChanged(): void {

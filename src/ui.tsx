@@ -137,7 +137,7 @@ export function App({ g }: GameProps) {
         {((ov === null && !g.onlinePaused) || (ov === 'replay' && !g.sidePage)) && <EdgePointers g={g} />}
         {ov === null && g.campaign.takeOvers.length > 0 && <TakingOver g={g} />}
         {ov === null && g.countdown && <StartCountdown g={g} />}
-        {ov === null && !g.onlinePaused && g.newRule && <Float id="fight-rule" at="bottom" className={cx('pointer-events-none bottom-14 w-max max-w-[60vw] border-gold bg-space/80 px-3.5 py-1.5 text-center text-sm phone:bottom-auto phone:max-w-[calc(100vw-22.5rem)] phone:py-1 phone:text-xs', g.practice.on ? 'phone:top-27' : 'phone:top-14', (g.toastText || g.netWaiting()) && 'phone:[display:none]' /* (those have its place) */) /* (on a phone under the pause button, and the buttons for another ship, clear of the thumbs; between the ships' boxes) */}><b className="text-gold">{g.newRule.name}</b> {g.newRule.text}</Float>}
+        {ov === null && !g.onlinePaused && g.newRule && <Float id="fight-rule" at="bottom" className={cx('pointer-events-none w-max max-w-[60vw] border-gold bg-space/80 px-3.5 py-1.5 text-center text-sm phone:bottom-auto phone:max-w-[calc(100vw-22.5rem)] phone:py-1 phone:text-xs', g.touchUi ? 'bottom-34' /* over the clock and the frame rate */ : 'bottom-14', g.practice.on ? 'phone:top-27' : 'phone:top-14', (g.toastText || g.netWaiting()) && 'phone:[display:none]' /* (those have its place) */) /* (on a phone under the pause button, and the buttons for another ship, clear of the thumbs; between the ships' boxes) */}><b className="text-gold">{g.newRule.name}</b> {g.newRule.text}</Float>}
         {/* (The menu stays as it is under the Arena panels, its lists where they were scrolled to.) */}
         {(!g.sidePage || g.pickingArena) && <div className="contents" inert={g.pickingArena}><Screen g={g} paused={paused} /></div>}
         {g.sidePage && <SidePages g={g} wait={paused && g.netWaiting() && <NetWait g={g} row className="bottom-0" />} />}
@@ -162,7 +162,7 @@ export function App({ g }: GameProps) {
         {flying && <TouchControls key={touchP} g={g} p={touchP} />}
         {/* (Computers alone in a fight here: whoever watches has no other way out by touch.) */}
         {g.touchUi && g.state === 'playing' && !g.online && !flying && <PauseButton g={g} />}
-        {(ov ? ov === 'replay' : !g.onlinePaused) && <FrameRate className={cx('fixed left-1/2 z-30 -translate-x-1/2', g.touchUi && !ov ? 'bottom-26 phone:bottom-16' /* between the thumbs, as the top is full */ : 'top-16')} />}
+        {(ov ? ov === 'replay' : !g.onlinePaused) && <FrameRate className={cx('fixed left-1/2 z-30 -translate-x-1/2', g.touchUi && !ov ? cx('bottom-28', g.online && g.clockText ? 'phone:bottom-27' /* over the clock, which is over the ping */ : 'phone:bottom-16') /* between the thumbs, as the top is full */ : 'top-19' /* under the clock */)} />}
       </div>
       {g.editor?.resetPlace && createPortal(<HoldButton g={g} action="resetTweaks" className="btn-reset">Reset all tweaks</HoldButton>, g.editor.resetPlace)}
       {/* (It lies over the editor too, and has to stop a finger there.) */}
@@ -372,10 +372,10 @@ function Menu({ g }: GameProps) {
         ? <p className="saving m-0 h-14 w-[760px] max-w-[96vw] shrink-0 text-center text-sm font-bold text-gold short:lg:h-10 short:lg:w-[960px] phone:h-auto">{LOADING_TWEAKS}</p>
         : IntroSwitch
         ? (
-          // (The switch is beside the words where there is no room for it above them. Above them it starts at the top, so it stays put however many lines they take.)
-          <div className="flex h-14 w-[960px] max-w-[96vw] shrink-0 items-center justify-center gap-x-5 gap-y-1 narrow:flex-col narrow:justify-start narrow:gap-0 short:lg:h-10 min-[1000px]:not-short:flex-col min-[1000px]:not-short:justify-start phone:h-auto">
+          // (The switch is beside the words where there is no room for it above them: at the left then, so that it stays put however wide they are. Above them it starts at the top, for however many lines they take. Next to two switches a small window has no room for words.)
+          <div className="flex h-14 w-[960px] max-w-[96vw] shrink-0 items-center gap-x-5 gap-y-1 narrow:flex-col narrow:gap-0 short:lg:h-10 min-[1000px]:not-short:flex-col max-[999px]:has-[#goal]:[&>.intro]:[display:none] phone:h-auto phone:px-2">
             <IntroSwitch g={g} />
-            <p className="intro m-0 text-center text-sm opacity-75 max-[1000px]:text-xs narrow:leading-[14px] phone:[display:none]">{intro(g)}</p>
+            <p className="intro m-0 flex-1 text-center text-sm opacity-75 max-[1000px]:text-xs narrow:flex-none narrow:leading-[14px] min-[1000px]:not-short:flex-none phone:[display:none]">{intro(g)}</p>
           </div>)
         : <p className={cx('intro m-0 w-[760px] max-w-[96vw] shrink-0 text-center text-sm opacity-75 narrow:text-xs narrow:leading-[14px] phone:[display:none] h-14 short:lg:h-10', introClass ?? 'short:lg:w-[960px]')}>{intro(g)}</p>}
       <div id="players" className={cx('flex max-w-[96vw] gap-7 narrow:gap-3 min-[960px]:max-[1435px]:gap-3 phone:min-h-(--phone-least)! phone:w-full phone:max-w-none phone:flex-1 phone:gap-2 phone:px-2', columnsClass)} style={{ height: pickerHeight(g), minHeight: pickerHeight(g, 'min(46vh, 176px)'), '--phone-least': leastPhonePickerHeight(g) } as CSSProperties}>{columns(g)}</div>

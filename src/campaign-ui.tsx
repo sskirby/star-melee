@@ -8,7 +8,7 @@ import { canHelp, hasHelp, HELP_KINDS, nextInReserve, type HelpKind } from './ar
 import { clickOf, isAgain, type Click } from './double-clicks.ts';
 import { keyLabel } from './key-letters.ts';
 import { hexAt, MapPainter, placeOf, type MapSize } from './campaign-map.ts';
-import { actionsAt, atOnceText, battleResult, END_TURN, enteredText, goodsText, hasWorkLeft, HEADED, hexInfo, holdText, inSentence, mayEndTurn, nextShipText, ODD, oddText, SIGNAL, signalText, outcomeText, partText, pickText, progressText, startText, PROBE_TEXT, probeWayText, scansText, shipsLeft, trialResult, trustText, turnsText, whyNot, type MapAction, placesWithFact, type HexInfo, lotText, marketNews, marketText, newGoodsText } from './campaign-words.ts';
+import { actionsAt, atOnceText, battleResult, END_TURN, enteredText, goodsText, hasWorkLeft, HEADED, hexInfo, inSentence, mayEndTurn, nextShipText, ODD, oddText, SIGNAL, signalText, outcomeText, partText, pickText, progressText, startText, PROBE_TEXT, probeWayText, scansText, shipsLeft, trialResult, trustText, turnsText, whyNot, type MapAction, placesWithFact, type HexInfo, lotText, marketNews, marketText, newGoodsText } from './campaign-words.ts';
 import { isOpen, startsOf } from './campaign-starts.ts';
 import { buy, canBuy, canPay, isOfUse, marketOf, onTheTable, swapGoods, swapPlans, type Lot } from './market.ts';
 import { shipTrade } from './rival.ts';
@@ -746,9 +746,9 @@ export function ArkBar({ g }: GameProps) {
 
 /** How long there still is to last, in a battle that is won by that, or how many transports there are to stop. (`updateHud` keeps it up to date.) */
 export function HoldClock({ g }: GameProps) {
-  const text = holdText(g.shown);
+  const text = g.clockText;
   return <div id="hold-clock" data-keep-clear role="timer" hidden={!text} className={cx('pointer-events-none absolute left-1/2 z-5 -translate-x-1/2 rounded-md border border-line bg-space/60 px-3 py-1 text-lg font-bold text-center whitespace-pre text-gold tabular-nums phone:text-sm', // (Between the ships' boxes where there is room, or else at the bottom: between the thumbs, or over the ark's buttons.)
-    g.touchUi ? 'bottom-3' : 'top-2.5 max-[899px]:top-auto max-[899px]:bottom-28')}>{text}</div>;
+    g.touchUi ? g.online?.watching ? 'bottom-12 phone:bottom-15' /* over the bar of whoever watches, two lines on the narrowest */ : g.online ? 'bottom-11' /* over the ping */ : 'bottom-3' : 'top-2.5 max-[899px]:top-auto max-[899px]:bottom-28')}>{text}</div>;
 }
 
 /** There is one to go on with (even if not for now). */

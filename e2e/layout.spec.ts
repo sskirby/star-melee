@@ -34,6 +34,7 @@ for (const device of ['computer', 'touch'] as const) test.describe(device === 't
   const look = (page: Page, screen: string, { fits = 'nowhere', sizes = SIZES[device] }: { fits?: 'everywhere' | 'but on phones' | 'with some room' | 'nowhere'; sizes?: readonly (readonly [number, number])[] } = {}) => test.step(screen, async () => {
     for (const [width, height] of sizes) {
       await page.setViewportSize({ width, height });
+      await page.evaluate(() => { const g = window.kirbyMelee; if (g.state === 'playing') g.updateEdgePointers(); }); // (as the next frame would)
       const phone = device === 'touch' && isPhone(height), lowest = phone || (width === 1024 && height === 650);
       const faults = await layoutFaults(page, { fits: { everywhere: true, 'but on phones': !phone, 'with some room': !lowest, nowhere: false }[fits] });
       for (const fault of faults) found.set(`${screen}: ${fault}`, [...found.get(`${screen}: ${fault}`) ?? [], `${width}x${height}`]);
@@ -95,6 +96,10 @@ for (const device of ['computer', 'touch'] as const) test.describe(device === 't
       for (const sides of ['teams', 'pve', 'free'] as const) {
         await page.evaluate((sides) => window.kirbyMelee.setSides(sides), sides);
         await look(page, `a full melee (${sides})${where}`, { sizes: MENU_SIZES[device], fits: online || sides === 'pve' ? 'but on phones' : 'everywhere' });
+        if (sides === 'teams') for (const kind of ['tug', 'convoy'] as const) {
+          await page.evaluate((kind) => window.kirbyMelee.setGoal({ kind }), kind);
+          await look(page, `a full melee (${kind})${where}`, { sizes: MENU_SIZES[device], fits: online ? 'but on phones' : 'everywhere' });
+        }
       }
     }
   });
@@ -159,14 +164,15 @@ for (const device of ['computer', 'touch'] as const) test.describe(device === 't
   test('a fight, paused and over', async ({ page }) => {
     await open(page);
     await soundOn(page);
-    for (const mode of ['duel', 'team', 'melee', 'pve', 'practice'] as const) {
+    for (const mode of ['duel', 'team', 'melee', 'pve', 'tug', 'convoy', 'practice'] as const) {
       await page.evaluate((mode) => {
         const g = window.kirbyMelee, long = [...g.config.ships].sort((a, b) => b.name.length - a.name.length).map((s) => s.id);
         g.showMenu();
-        g.setMode(mode === 'practice' ? 'duel' : mode === 'pve' ? 'melee' : mode);
+        g.setMode(mode === 'practice' ? 'duel' : mode === 'pve' || mode === 'tug' || mode === 'convoy' ? 'melee' : mode);
         g.setHuman(0, true);
         if (mode === 'melee') { g.addSeat('player 2'); for (let i = 0; i < 2; i++) g.addSeat('computer'); }
         if (mode === 'pve') { g.setSides('pve'); g.setMission({ id: 'storm' }); }
+        if (mode === 'tug' || mode === 'convoy') { g.setSides('teams'); g.setGoal({ kind: mode }); }
         for (const i of g.picks.keys()) if (mode !== 'team') g.choose(i, long[i]);
         for (const fleet of g.inTeams ? g.fleets : mode === 'team' ? g.picks : []) fleet.team = long.slice(0, 5);
         if (mode === 'practice') g.setTarget();
@@ -175,8 +181,8 @@ for (const device of ['computer', 'touch'] as const) test.describe(device === 't
         g.startsIn = 0;
         g.tick(1 / 60);
       }, mode);
-      // (The line that a power-up adds to a ship's box.)
-      await page.evaluate(() => { const g = window.kirbyMelee; for (const line of [...document.querySelectorAll<HTMLElement>('#hud .boost')].slice(0, 2)) { line.hidden = false; line.textContent = 'Overdrive 5'; } if (g.state !== 'playing') throw new Error('it is over'); });
+      // (The line that a power-up adds to a ship's box. None has come yet while the rule is shown, and with the lives of a fleet the box has no room for both.)
+      if (mode !== 'tug' && mode !== 'convoy') await page.evaluate(() => { const g = window.kirbyMelee; for (const line of [...document.querySelectorAll<HTMLElement>('#hud .boost')].slice(0, 2)) { line.hidden = false; line.textContent = 'Overdrive 5'; } if (g.state !== 'playing') throw new Error('it is over'); });
       await look(page, mode);
       if (mode === 'duel' || mode === 'practice') await message(page, `in a ${mode} with a special rule`);
       await page.evaluate(() => window.kirbyMelee.togglePause());
@@ -415,6 +421,19 @@ for (const device of ['computer', 'touch'] as const) test.describe(device === 't
         await expect(page.locator('#over')).toBeVisible();
         await look(page, `${who}${mode}, over`);
       }
+    }
+    // A melee with the clock of a goal, which has two lines.
+    for (const me of [1, -1]) {
+      await withRival(page, me);
+      const what = me === 1 ? 'a convoy between two teams' : 'watching: a convoy between two teams';
+      await page.evaluate(() => {
+        const g = window.kirbyMelee, long = [...g.config.ships].sort((a, b) => b.name.length - a.name.length).slice(0, 2).map((s) => s.id);
+        g.online!.beginMatch({ seed: 1, mode: 'melee', ships: long, teams: [long, long], sides: [0, 1], goal: { kind: 'convoy', attackers: 0 }, pilots: [{ human: true }, { human: true }], arena: { hazards: 'normal', rule: 'slippery' }, delayTicks: 3, tune: g.config.net, hashEvery: 60, countdown: 0 } as unknown as StartInfo);
+        g.tick(1 / 60);
+      });
+      await expect(page.locator('#hold-clock')).toBeVisible();
+      await expect(page.locator('#fight-rule')).toBeVisible();
+      await look(page, what);
     }
   });
 

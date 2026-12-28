@@ -364,6 +364,13 @@ Shots go through partners, but a hard bump still hurts. The blue team starts on 
 (`render.teamColors`, `match.teamStartPositions`). The special key, or ⇄, takes a player over to the other team. Online everyone changes their own side and may draw or keep
 their team's ships, and the host moves the computers.
 
+Two teams can also fight about something else than to be the last one flying (**Goal**). A team that runs out of ships has lost either way.
+
+- **Tug of war:** a wreck drifts round the middle. A ship that comes close hooks it on a line, and tows it to its team's gate. The first team to bring in two wins.
+- **Convoy:** five transports of one team cross the arena. The other wins by stopping three of them, and loses once three have got away. The menu says who attacks, and **Swap** turns that round.
+
+The numbers are `goals`, `tugs` and `convoys` in `config/campaign.json`.
+
 **PvE** puts everyone on one team, against a mission instead of other players. Pick one, and Easy, Normal or Hard, on the right of the menu (online any player can):
 
 - **The flagship** and **The Kraken** have to be destroyed.

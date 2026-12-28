@@ -1,7 +1,8 @@
 // Convoys (WorldOptions.convoy): unarmed transports of one side come in through a gate, one after another, and fly
 // straight across the arena to another gate, past the central body. Whoever shoots one's engines out has it: it leaves
 // through a gate of theirs. The fight is over once every transport has been stopped or has got away, and then the escort
-// leaves too. Beating the escort doesn't end it. Nobody flies the transports, and nothing pushes them off their way.
+// leaves too. Beating the escort doesn't end it. In a match between two teams (`wins`), it is over as soon as so many were stopped,
+// or too many got away for that, and whoever has no ship left has lost, the escort too. Nobody flies the transports, and nothing pushes them off their way.
 
 import { HALF_TURN, radians } from '../angles.ts';
 import { cos, sin } from '../trig.ts';
@@ -11,8 +12,8 @@ import type { World } from '../sim.ts';
 import type { Convoy, Point, Transport } from '../entities.ts';
 import type { ConvoyConfig } from '../types.ts';
 
-/** The transports of one side. */
-export interface ConvoyPlan { side: number; count: number; spec: ConvoyConfig }
+/** The transports of one side. `wins`: how many of them the others have to stop to win (default: as many as they can, src/campaign.ts). */
+export interface ConvoyPlan { side: number; count: number; spec: ConvoyConfig; wins?: number }
 
 /** How far it is from gate to gate, as a share of the arena's width: over half of it, so that the way across is longer than round the back. */
 const ACROSS = 0.72;
@@ -20,11 +21,11 @@ const ACROSS = 0.72;
 const FROM_EDGE = 150;
 
 /** The convoy comes from the left or the right, and passes the central body on one side or the other. */
-export function placeConvoy(world: World, { side, count, spec }: ConvoyPlan): void {
+export function placeConvoy(world: World, { side, count, spec, wins }: ConvoyPlan): void {
   const { arena, centralBody: body, rng } = world, length = arena.width * ACROSS, angle = radians(rng() < 0.5 ? 0 : HALF_TURN);
   const aside = Math.min(body.r + spec.aside, arena.height / 2 - FROM_EDGE) * (rng() < 0.5 ? 1 : -1);
   const { x, y } = arena.pointFrom({ x: body.x, y: body.y + aside }, angle, length / 2);
-  world.add(world.convoys, { id: world.nextId++, kind: 'convoy', side, spec, x, y, angle, length, count, sent: 0, caught: 0, away: 0, t: spec.first });
+  world.add(world.convoys, { id: world.nextId++, kind: 'convoy', side, spec, x, y, angle, length, count, sent: 0, caught: 0, away: 0, t: spec.first, ...(wins && { wins }) });
 }
 
 /** The side that is after the convoy. */
@@ -32,6 +33,16 @@ export const huntersOf = (world: World, { side }: Convoy): number | undefined =>
 
 /** How many of its transports nobody has stopped yet, and that haven't got away. */
 export const underWay = ({ count, caught, away }: Convoy): number => count - caught - away;
+
+/** In a match between two teams: how many have to get away for the convoy's side to win. */
+export const toGetAway = ({ count, wins = 0 }: Convoy): number => count - wins + 1;
+
+/** ...and the side that has won so, once one has. */
+export function convoyWonBy(world: World): number | undefined {
+  const [c] = world.convoys;
+  if (!c?.wins) return undefined;
+  return c.caught >= c.wins ? huntersOf(world, c) : c.away >= toGetAway(c) ? c.side : undefined;
+}
 
 export function updateConvoys(world: World): void {
   for (const c of world.convoys) {
@@ -85,10 +96,10 @@ export function damageTransport(world: World, t: Transport, amount: number): voi
   world.add(world.gates, { id: world.nextId++, kind: 'gate', player, x: t.x, y: t.y, r: t.r * SIZE, t: 0 });
 }
 
-/** Once no transport is left to stop, and somebody is left of those who were after them, the escort leaves. */
+/** Once no transport is left to stop, and somebody is left of those who were after them, the escort leaves. Between two teams, whoever has lost does. */
 export function convoyThrough(world: World): void {
   const [c] = world.convoys;
-  if (!c || underWay(c) > 0 || world.held || world.endTimer !== null) return;
-  const hunters = huntersOf(world, c)!;
-  if (world.sidesLeft().includes(hunters)) flyOff(world, hunters);
+  if (!c || world.held || world.endTimer !== null) return;
+  const stays = c.wins ? convoyWonBy(world) : underWay(c) > 0 ? undefined : huntersOf(world, c);
+  if (stays !== undefined && world.sidesLeft().includes(stays)) flyOff(world, stays);
 }

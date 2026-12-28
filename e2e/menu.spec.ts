@@ -76,12 +76,15 @@ test('the Sides switch of a melee stays under the mouse that presses it, in a wi
     await page.locator('#menu').evaluate((el, spacing) => { el.style.letterSpacing = spacing; }, spacing);
     for (const [width, height] of [[1920, 1080], [1280, 720], [1024, 650]]) {
       await page.setViewportSize({ width, height });
-      const tops: number[] = [];
-      for (const sides of ['free', 'teams', 'pve'] as const) {
-        await page.evaluate((sides) => window.kirbyMelee.setSides(sides), sides);
-        tops.push((await page.locator('#sides').boundingBox())!.y);
+      const places: { x: number; y: number }[] = [];
+      for (const [sides, kind] of [['free'], ['teams', 'last'], ['teams', 'tug'], ['teams', 'convoy'], ['pve']] as const) {
+        await page.evaluate(([sides, kind]) => { const g = window.kirbyMelee; g.setSides(sides); if (kind) g.setGoal({ kind }); }, [sides, kind] as const);
+        places.push((await page.locator('#sides').boundingBox())!);
       }
-      for (const top of tops) expect(top, `${width}x${height}, letters ${spacing} apart`).toBeCloseTo(tops[0], 0);
+      for (const { x, y } of places) {
+        expect(Math.abs(x - places[0].x), `${width}x${height}, letters ${spacing} apart`).toBeLessThan(8); // (the side that is on is in bold, which is a few pixels wider, more in some fonts)
+        expect(y, `${width}x${height}, letters ${spacing} apart`).toBeCloseTo(places[0].y, 0);
+      }
     }
   }
 });
@@ -350,6 +353,20 @@ test('PvE, a mission, how hard it is and Fight! start that mission', async ({ pa
   await page.locator('#mission').getByRole('button', { name: 'Hard' }).click();
   await page.locator('#btn-fight').click();
   expect(await page.evaluate(() => { const g = window.kirbyMelee; return [g.state, g.melee.mission]; })).toEqual(['playing', { id: 'kraken', level: 'hard' }]);
+});
+
+test('two teams pick the convoy, swap who attacks and fight over it', async ({ page }) => {
+  await noPixels(page);
+  await page.setViewportSize({ width: 1280, height: 720 });
+  await openGame(page);
+  await page.getByRole('button', { name: 'Melee' }).click();
+  await page.getByRole('button', { name: 'Two teams' }).click();
+  await page.getByRole('button', { name: 'Tug of war' }).click();
+  await page.getByRole('button', { name: 'Convoy' }).click();
+  await page.getByRole('button', { name: 'Let the orange team attack the convoy' }).click();
+  await expect(page.locator('#menu .intro')).toContainText('Orange team wins by stopping 3');
+  await page.locator('#btn-fight').click();
+  await expect(page.locator('#hold-clock')).toContainText('Get 3 transports away');
 });
 
 for (const [width, height, phone] of [[667, 311, true], [756, 308, true], [1024, 650, false]] as const) {

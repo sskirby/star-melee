@@ -11,6 +11,7 @@ import { SPECTATOR } from '../src/net.ts';
 import { hashWorld } from '../src/netstate.ts';
 import { teamFits } from '../src/teams.ts';
 import { sideSizes } from '../src/fleets.ts';
+import { GOAL_KINDS } from '../src/goals.ts';
 import { SKILLS } from '../src/skill.ts';
 import type { NetMessage } from '../src/protocol.ts';
 
@@ -20,7 +21,7 @@ const PEOPLE = 5;
 const MISSIONS = config.campaign.missions;
 
 /** What one of them does: 0 is the host. */
-const DEEDS = ['ready', 'not ready', 'new team', 'name', 'look away', 'look back', 'leave', 'lose touch', 'come', 'more budget', 'add a computer', 'remove a computer', 'hazards', 'pause', 'to the menu', 'end the match', 'another mode', 'come back', 'reload', 'notice', 'other sides', 'another mission', 'other side', 'keep a ship', 'new ships for the team'] as const;
+const DEEDS = ['ready', 'not ready', 'new team', 'name', 'look away', 'look back', 'leave', 'lose touch', 'come', 'more budget', 'add a computer', 'remove a computer', 'hazards', 'pause', 'to the menu', 'end the match', 'another mode', 'come back', 'reload', 'notice', 'other sides', 'another mission', 'another goal', 'other side', 'keep a ship', 'new ships for the team'] as const;
 interface Step { who: number; does: typeof DEEDS[number]; /** How many messages arrive before the next. */ arrive: number; frames: number }
 const steps: fc.Arbitrary<Step[]> = fc.array(fc.record({
   who: fc.nat(PEOPLE - 1),
@@ -114,6 +115,7 @@ class Party {
       case 'add a computer': if (host.state === 'menu') host.online!.melee?.addComputer(); break;
       case 'remove a computer': if (host.state === 'menu') host.online!.melee?.removeComputer(host.crowd.findIndex((p) => !p.human)); break;
       case 'other sides': if (g.state === 'menu') g.setSides(MELEE_SIDES[(arrive + frames) % 3]); break;
+      case 'another goal': if (g.state === 'menu') g.setGoal({ kind: GOAL_KINDS[(arrive + frames) % GOAL_KINDS.length], attackers: who % 2 }); break;
       case 'another mission': if (g.state === 'menu') g.setMission({ id: MISSIONS[(arrive + frames) % MISSIONS.length].id, level: SKILLS[who % 3] }); break;
       case 'other side': if (pick && g.state === 'menu') g.switchSide(me); break;
       case 'keep a ship': if (pick && g.state === 'menu' && g.inTeams) g.toggleKeepIn(pick.side!, frames % 2); break;
@@ -183,7 +185,7 @@ test('whatever they do in a room, in any order, all see the same seats, teams an
       const what = (x: FakeGame) => x.crowd.map((c) => [c.team.join(), c.budget, c.name ?? '', c.human, c.skill, !!c.ready, !!c.away]);
       assert.deepEqual(what(g), what(host), `${g.myName} sees`);
       assert.equal(g.arena.hazards, host.arena.hazards);
-      assert.deepEqual([g.sides, g.inMission && g.mission], [host.sides, host.inMission && host.mission], `whom ${g.myName} is to fight`);
+      assert.deepEqual([g.sides, g.inMission && g.mission, g.hasGoal && g.goal], [host.sides, host.inMission && host.mission, host.hasGoal && host.goal], `whom ${g.myName} is to fight`);
       const teams = (x: FakeGame) => x.inTeams && [x.crowd.map((c) => c.side), x.fleets.map((f) => [f.team.join(), f.budget, x.keptOf(f).join()])];
       assert.deepEqual(teams(g), teams(host), `the teams ${g.myName} sees`);
       if (g.online!.me >= 0) assert.equal(g.crowd[g.online!.me].name, g.myName);

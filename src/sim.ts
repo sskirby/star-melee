@@ -27,7 +27,7 @@ import { addJetPush, makeHazard, updateHazards } from './sim/hazards.ts';
 import { shipsToCome, updateGates } from './sim/gates.ts';
 import type { AmbushPlan } from './sim/ambush.ts';
 import { placeTug, updateTug, type TugPlan } from './sim/tug.ts';
-import { convoyThrough, huntersOf, placeConvoy, updateConvoys, type ConvoyPlan } from './sim/convoy.ts';
+import { convoyThrough, convoyWonBy, huntersOf, placeConvoy, updateConvoys, type ConvoyPlan } from './sim/convoy.ts';
 import { placeWard, updateWards, wardLost, type WardPlan } from './sim/ward.ts';
 import { isDecided, updateHoldOut, type HoldOut } from './sim/hold-out.ts';
 import { seatOf, type Seat, type Seated } from './seats.ts';
@@ -171,6 +171,8 @@ export class World {
   /** Where that ship was, once it is destroyed or has jumped away. */
   wardGone: Point & { id: number; r: number } | null = null;
   towedBy: number | null = null;
+  /** The side that brought in each wreck so far, in a tug of war for several. */
+  towed: number[] = [];
   /** The parts of the Dominion's flagship that haven't been shot off. */
   parts: Part[] = [];
   asteroidRespawnTimers: number[] = [];
@@ -539,7 +541,7 @@ export class World {
   /** The side that has won by what it had to do. A convoy that has got away whole has won, and so have the others if the wreck fell. */
   private doneBy(): number {
     if (this.towedBy !== null) return this.towedBy < 0 ? this.sides.find((side) => side !== this.tug!.side)! : this.towedBy;
-    const [c] = this.convoys; return c && !c.caught ? c.side : this.tasked!;
+    const [c] = this.convoys; return convoyWonBy(this) ?? (c && !c.caught ? c.side : this.tasked!);
   }
 
   /** With nobody left in the fight, those who flew out of it have outlived the others: they win, but for what they had to do. */

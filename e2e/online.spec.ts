@@ -599,7 +599,7 @@ test('a guest sent a broken ending, or a world that only breaks once it is drawn
     k.online!.ahead = null; // as for a spectator: a guest's guess at what comes next (src/foresight.ts) would meet them before any drawing
     k.updateAbilityLabels = () => {}; // the HUD's labels would meet the empty ships as the result comes up, before any drawing
     // Everything the checks look at is there, but the ships themselves are empty.
-    const s = { ships: w.ships.map((x) => ({ id: x.id, player: x.player, nth: x.nth, side: x.side })), projectiles: [], drones: [], asteroids: [], wells: [], zones: [], walls: [], hazards: [], powerUps: [], gates: [], platforms: [], mines: [], convoys: [], transports: [], hulks: [], wards: [], parts: [], asteroidRespawnTimers: [], orphans: [], leaving: null, towedBy: null, winner: null };
+    const s = { ships: w.ships.map((x) => ({ id: x.id, player: x.player, nth: x.nth, side: x.side })), projectiles: [], drones: [], asteroids: [], wells: [], zones: [], walls: [], hazards: [], powerUps: [], gates: [], platforms: [], mines: [], convoys: [], transports: [], hulks: [], wards: [], parts: [], asteroidRespawnTimers: [], orphans: [], leaving: null, towedBy: null, towed: [], winner: null };
     k.online!.receive({ type: 'over', n: 0, s });
     const onlineBeforeDrawing = !!k.online;
     k.acc = 0;

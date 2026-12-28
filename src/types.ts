@@ -1238,7 +1238,7 @@ export interface CampaignStart {
   };
 }
 
-/** A number of a mission in the melee: with one player on the team, and how much more for each other one. */
+/** A number of a mission or a goal in the melee: with one player on the team, and how much more for each other one. */
 export interface PerPlayer { one: NonNegative; more: NonNegative }
 
 /** How hard a mission in the melee is at one of its three levels. */
@@ -1347,6 +1347,19 @@ export interface CampaignConfig {
   mines: MineConfig;
   convoys: ConvoyConfig;
   tugs: TugConfig;
+  goals: {
+    tug: {
+      /** @asType integer @minimum 1 @maximum 9 */
+      wrecks: number;
+    };
+    convoy: {
+      /** @asType integer @minimum 1 @maximum 20 */
+      transports: number;
+      /** @asType integer @minimum 1 @maximum 20 */
+      stop: number;
+      hp: PerPlayer;
+    };
+  };
   wards: WardConfig;
   ambushes: AmbushConfig;
   help: CampaignHelp;

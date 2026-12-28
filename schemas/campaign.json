@@ -359,6 +359,63 @@
   "tugs": {
    "$ref": "#/definitions/TugConfig"
   },
+  "goals": {
+   "type": "object",
+   "properties": {
+    "tug": {
+     "type": "object",
+     "properties": {
+      "wrecks": {
+       "type": "integer",
+       "minimum": 1,
+       "maximum": 9
+      }
+     },
+     "required": [
+      "wrecks"
+     ],
+     "additionalProperties": false,
+     "patternProperties": {
+      "^_": {}
+     }
+    },
+    "convoy": {
+     "type": "object",
+     "properties": {
+      "transports": {
+       "type": "integer",
+       "minimum": 1,
+       "maximum": 20
+      },
+      "stop": {
+       "type": "integer",
+       "minimum": 1,
+       "maximum": 20
+      },
+      "hp": {
+       "$ref": "#/definitions/PerPlayer"
+      }
+     },
+     "required": [
+      "transports",
+      "stop",
+      "hp"
+     ],
+     "additionalProperties": false,
+     "patternProperties": {
+      "^_": {}
+     }
+    }
+   },
+   "required": [
+    "tug",
+    "convoy"
+   ],
+   "additionalProperties": false,
+   "patternProperties": {
+    "^_": {}
+   }
+  },
   "wards": {
    "$ref": "#/definitions/WardConfig"
   },
@@ -622,6 +679,7 @@
   "mines",
   "convoys",
   "tugs",
+  "goals",
   "wards",
   "ambushes",
   "help",
@@ -1395,6 +1453,26 @@
    ],
    "additionalProperties": false,
    "description": "A wreck to tow away, the line and the gates (src/sim/tug.ts).",
+   "patternProperties": {
+    "^_": {}
+   }
+  },
+  "PerPlayer": {
+   "type": "object",
+   "properties": {
+    "one": {
+     "$ref": "#/definitions/NonNegative"
+    },
+    "more": {
+     "$ref": "#/definitions/NonNegative"
+    }
+   },
+   "required": [
+    "one",
+    "more"
+   ],
+   "additionalProperties": false,
+   "description": "A number of a mission or a goal in the melee: with one player on the team, and how much more for each other one.",
    "patternProperties": {
     "^_": {}
    }
@@ -2719,26 +2797,6 @@
    ],
    "additionalProperties": false,
    "description": "How hard a mission in the melee is at one of its three levels.",
-   "patternProperties": {
-    "^_": {}
-   }
-  },
-  "PerPlayer": {
-   "type": "object",
-   "properties": {
-    "one": {
-     "$ref": "#/definitions/NonNegative"
-    },
-    "more": {
-     "$ref": "#/definitions/NonNegative"
-    }
-   },
-   "required": [
-    "one",
-    "more"
-   ],
-   "additionalProperties": false,
-   "description": "A number of a mission in the melee: with one player on the team, and how much more for each other one.",
    "patternProperties": {
     "^_": {}
    }

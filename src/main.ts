@@ -35,7 +35,6 @@ import { MatchStats, NetStats, countEvent, describeDevice, reportDuel, reportedS
 import { TeamMatch } from './teams.ts';
 import { Replay } from './replay.ts';
 import { mountUi, netInfoText } from './ui.tsx';
-import { holdText } from './campaign-words.ts';
 import { MatchFlow, percent, type HeldAction, type Overlay, type TweakInfo } from './match-flow.ts';
 import { COOP_SIDES } from './coop.ts';
 import type { GameMode } from './modes/mode.ts';
@@ -491,7 +490,7 @@ export class Game extends MatchFlow {
     const mode = this.current!, humans = mode.people();
     const who = this.practice.on ? 'practice' : this.online ? (this.online.watching ? 'watching' : 'online') : ['ai-vs-ai', 'vs-ai', 'two-players'][humans];
     const quality = this.drawnAs();
-    countEvent(`match/${this.mode}${this.inMission ? '-pve' : this.inTeams ? '-teams' : ''}/${who}`);
+    countEvent(`match/${this.mode}${this.inMission ? '-pve' : this.hasGoal ? `-${this.goal.kind}` : this.inTeams ? '-teams' : ''}/${who}`);
     if (!isAgainstComputer(this.mode)) {
       if (isCustom(this.arena.hazards)) countEvent('arena/custom');
       const rule = this.reportedRule(this.arena.rule);
@@ -787,7 +786,7 @@ export class Game extends MatchFlow {
       p.classList.toggle('dead', !s.alive);
     });
     const holdClock = document.getElementById('hold-clock');
-    if (holdClock) { holdClock.textContent = holdText(this.shown); holdClock.hidden = !holdClock.textContent; }
+    if (holdClock) { holdClock.textContent = this.clockText; holdClock.hidden = !holdClock.textContent; }
     this.updateEdgePointers();
     this.updateRockMarks();
     const timeline = this.replay && document.querySelector<HTMLInputElement>('#replay-timeline');
