@@ -168,6 +168,7 @@ test('the mines and platforms of a planet that goes dive into it', () => {
 
 test('they leave their orbits flying along them', () => {
   const w = diving();
+  assert.ok(w.mines.length > 0 && w.platforms.length > 0);
   for (const e of things(w)) assert.ok(along(w, e) > 0.8, `${along(w, e)}`);
 });
 
@@ -188,12 +189,13 @@ test('they come into their orbits flying along them', () => {
 });
 
 test('they come into their orbits without a jump', () => {
-  const w = rising();
+  const w = rising(), going = things(w);
   for (let t = 0; t < 4; t += w.dt) {
-    const was = things(w).map(({ x, y }) => ({ x, y }));
+    const was = going.map(({ x, y }) => ({ x, y }));
     w.step();
-    things(w).forEach((e, i) => assert.ok(w.arena.distance(was[i], e) < 10, `after ${t} s`));
+    going.forEach((e, i) => assert.ok(w.arena.distance(was[i], e) < 10, `after ${t} s`));
   }
+  assert.ok(going.length > 2 && going.every((e) => structures(w).includes(e)), 'all are there');
 });
 
 test('a platform\'s orbit is as high above the new body as the rules say', () => {

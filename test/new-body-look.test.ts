@@ -128,6 +128,7 @@ for (const what of ['mines', 'platforms'] as const) {
   test(`the flame of ${what} is at the end that they fly away from`, async () => {
     const { e, flame } = await launched(2.5);
     assert.ok(behind(e, flame.position) > 0.99, `${behind(e, flame.position)}`);
+    assert.ok(Math.abs(flame.position.length() - e.r) < 1e-6, `${flame.position.length()} from the middle`);
   });
 
   test(`the sparks of ${what} come from the flame`, async () => {

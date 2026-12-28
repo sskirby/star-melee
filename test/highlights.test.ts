@@ -164,7 +164,7 @@ test('a win by the last ship of a side with next to no crew is a close call', ()
   for (const s of [first, enemy]) w.damageShip(s, 999);
   log.look(steps(59));
   w.winner = 0;
-  assert.deepEqual(kinds({ losses: log.losses, steps: steps(60), world: w }), ['close']);
+  assert.deepEqual(lines({ losses: log.losses, steps: steps(60), world: w }), [`${TALON} with 1`]);
 });
 
 test('a win with more ships to come is no close call', () => {
