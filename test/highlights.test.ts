@@ -4,11 +4,10 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { byId, config, duel, hold, run, seated, still } from './arena.ts';
 import { radians } from '../src/angles.ts';
-import { FightLog, fightRoasts, highlightsOf, type FightLoss, type FightStory, type HighlightKind } from '../src/highlights.ts';
+import { FightLog, highlightsOf, type FightLoss, type FightStory, type HighlightKind } from '../src/highlights.ts';
 import { loadWorld, saveWorld } from '../src/netstate.ts';
 import { World } from '../src/sim.ts';
-import { damageShip, together } from '../src/sim/damage.ts';
-import { damagePart } from '../src/sim/flagship.ts';
+import { damage, together } from '../src/sim/damage.ts';
 import type { Part } from '../src/entities.ts';
 import type { GameConfig, HighlightsConfig, Slot } from '../src/types.ts';
 
@@ -30,7 +29,7 @@ const rules = (changes: Partial<HighlightsConfig> = {}): GameConfig => ({
 let id = 100;
 /** A ship of this side is lost `at` seconds into the fight. Unless told otherwise, it was shot down from close by and had hit back. */
 const loss = (ship: string, side: number, at: number, change: Partial<FightLoss> = {}): FightLoss => ({
-  ship, side, seat: side, nth: 0, seats: 2, id: id++, step: steps(at), maxSpeed: 100, body: 'Terra', crash: null, crewMax: 20, taken: 20, dealt: 15, killer: { id: 1, ship: 'Hero', distance: 200 }, ...change,
+  ship, side, seat: side, id: id++, step: steps(at), maxSpeed: 100, body: 'Terra', crash: null, crewMax: 20, taken: 20, dealt: 15, killer: { id: 1, ship: 'Hero', distance: 200 }, ...change,
 });
 const crash = (ship: string, side: number, at: number): FightLoss => loss(ship, side, at, { crash: { what: 'centralBody', speed: 90 }, killer: null });
 /** Two ships destroy each other, the second this many seconds after the first. */
@@ -206,15 +205,9 @@ test('a mod can do without any', () => {
   assert.deepEqual(kinds(fight(crash('A', 0, 10)), rules({ most: 0 })), []);
 });
 
-test('no roast is told twice in a fight while there are others', () => {
-  const four = [0, 1].flatMap((seat) => [0, 1].map((nth) => ({ ...crash('A', seat, 10), nth }))), { world } = fight();
-  const said = fightRoasts(four, world, { ...rules(), roasts: { ...rules().roasts, centralBody: ['one', 'two', 'three', 'four'] } });
-  assert.deepEqual(said.toSorted(), ['four', 'one', 'three', 'two']);
-});
-
-test('who came in the middle of a fight reads the same roast of a ship as those who saw it all', () => {
-  const [first, second] = [crash('A', 0, 10), { ...crash('B', 1, 20), nth: 1 }], { world } = fight();
-  assert.deepEqual(fightRoasts([second], world, config), fightRoasts([first, second], world, config).slice(1));
+test('no crash is told with the line of another while there are others', () => {
+  const four = [10, 20, 30, 40].map((at) => crash('A', 0, at)), centralBody = ['one', 'two', 'three', 'four'];
+  assert.deepEqual(lines(fight(...four), { ...rules(), roasts: { ...rules().roasts, centralBody } }).toSorted(), centralBody.toSorted());
 });
 
 /** A fight for each kind of highlight that has lines of its own. */
@@ -261,12 +254,13 @@ test('a ship that the host of an online match still had alive was not lost', () 
 });
 
 test('a ship that the host of an online match lost in another way is noted as the host has it', () => {
-  const { w, t, log } = logged();
-  w.damageShip(t, 999);
+  const { w, s, t, log } = logged();
+  w.damageShip(t, 999, t.x, t.y, null, s);
   log.look(2);
   t.crashedInto = { what: 'asteroid', speed: 400 };
   log.look(3);
   assert.deepEqual(log.losses[0].crash, { what: 'asteroid', speed: 400 });
+  assert.equal(log.losses[0].killer, null);
 });
 
 for (const [where, state] of [['has not arrived', { onCall: 'called' }], ['flew out of the fight', { left: true }]] as const) {
@@ -302,6 +296,7 @@ test('corrosion is the doing of whoever left it, not of whoever hit the ship las
   Object.assign(bloom, { x: 0, y: 400, vx: 0, vy: 0, angle: radians(0) });
   Object.assign(t, { x: 250, y: 400, vx: 0, vy: 0 });
   for (let i = 0; i < 300 && !t.dots.length; i++) hold(w, w.dt, [{ primary: true }], bloom, t);
+  w.projectiles.length = 0; // (or one of them takes the last crew)
   w.damageShip(t, 1, t.x, t.y, null, talon);
   t.crew = 1;
   hold(w, 3, [{}], bloom, t);
@@ -360,7 +355,7 @@ const WEAPONS: [what: string, ship: string, slot: Slot, distance: number][] = [
   ['a blast', 'chrome_raider', 'primary', 200],
   ['a storm', 'psion_arbiter', 'secondary', 300],
   ['a claw', 'scrap_krusha', 'secondary', 200],
-  ['a wall', 'grid_lightjet', 'primary', 150],
+  ['a disc', 'grid_lightjet', 'primary', 150],
   ['fighters', 'bastion_carrier', 'secondary', 300],
   ['swarmers', 'hive_kraken', 'secondary', 300],
   ['boarders', 'ravager_hulk', 'secondary', 300],
@@ -385,12 +380,22 @@ test('a ship lost to a ramming buff is the kill of whose it is', () => {
   assert.equal(log.losses[0]?.killer?.id, s.id);
 });
 
+test('a ship lost to a wall is the kill of whose it is', () => {
+  const { w, s, t } = duel('grid_lightjet', 'iron_swarm'), log = new FightLog(w);
+  t.y = s.y + 600;
+  run(w, 1, [{ secondary: true, thrust: true }]);
+  const [wall] = w.walls;
+  Object.assign(t, { x: wall.x + wall.dx / 2, y: wall.y + wall.dy / 2, vx: 0, vy: 0, crew: 1 });
+  run(w, 2 * w.dt);
+  log.look(1);
+  assert.equal(log.losses[0]?.killer?.id, s.id);
+});
+
 test('what a part of a flagship costs it is the doing of whoever destroyed the part', () => {
   const { w, s, t, log } = logged();
-  damageShip(w, t, 1, t.x, t.y, null, undefined, false, s);
   const part = { kind: 'part', name: 'nose', owner: t, alive: true, hp: 1, x: t.x, y: t.y, r: 10 } as unknown as Part;
   Object.assign(t, { cfg: { ...t.cfg, flagship: { crewPerPart: 999 } }, flagship: { lost: [] } });
-  damagePart(w, part, 5, s);
+  damage(w, part, 5, t.x, t.y, s);
   log.look(1);
   assert.equal(log.losses[0]?.killer?.id, s.id);
 });

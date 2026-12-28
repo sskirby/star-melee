@@ -236,8 +236,10 @@ export abstract class MatchFlow {
   setup: FightSetup | null = null;
   /** The world the result screen is about, while a replay's is shown. */
   resultWorld: World | null = null;
-  /** The highlights that the replay goes through before the result, which of them is on, and what shows the result. */
-  reel: { clips: Highlight[]; at: number; then: () => void } | null = null;
+  /** The best moments of the fight that is over. */
+  highlights: Highlight[] | null = null;
+  /** Those that the replay goes through now, which of them is on, and what shows the result after them. `again`: from the button on it. */
+  reel: { clips: Highlight[]; at: number; then: () => void; again: boolean } | null = null;
 
   constructor(config: Config, tweaks: TweakInfo = {}) {
     this.config = config;
@@ -991,7 +993,7 @@ export abstract class MatchFlow {
     this.tweaksInUse = tweaks;
     this.rulesChanged();
     this.world = null;
-    this.recording = this.replay = this.resultWorld = this.reel = null;
+    this.recording = this.replay = this.resultWorld = this.reel = this.highlights = null;
     this.enter(null); // its ships may not exist in this config
     if (!this.online) this.campaign.read();
     for (const p of [...this.pair, ...this.crowd]) {
@@ -1017,7 +1019,7 @@ export abstract class MatchFlow {
     this.world = world;
     this.setup = setup;
     this.recording = practice ? null : new Recording(setup, world); // (it has no result screen to be shown on, and could go on for hours)
-    this.replay = this.resultWorld = this.reel = null;
+    this.replay = this.resultWorld = this.reel = this.highlights = null;
     this.hands = [];
     const crewStart = world.ships.map((s) => percent(s.crew, s.cfg.crew));
     world.onEvent = (ev, w) => {

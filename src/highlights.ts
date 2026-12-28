@@ -14,9 +14,9 @@ import type { GameConfig, HighlightsConfig } from './types.ts';
 interface Killer { id: number; ship: string; distance: number }
 
 /** A ship lost in a fight, after this many steps of it. `killer`: null if nobody's hit did it. `dealt`, `taken`: the crew it cost its enemies, and they it. */
-export interface FightLoss extends Loss { step: number; id: number; side: number; crewMax: number; killer: Killer | null; dealt: number; taken: number }
+export interface FightLoss extends Loss { seat: number; step: number; id: number; side: number; crewMax: number; killer: Killer | null; dealt: number; taken: number }
 
-/** What the highlights and roasts of a fight are picked from: every lost ship, and who hit it. */
+/** What the highlights of a fight are picked from: every lost ship, and who hit it. */
 export class FightLog implements HitRecord {
   readonly losses: FightLoss[] = [];
   private readonly world: World;
@@ -54,7 +54,7 @@ export class FightLog implements HitRecord {
       if (s.onCall || s.left) return;
       const how = { crash: s.crashedInto, killer: s.crashedInto ? null : this.last.get(s.id) ?? null }; // (the host may have it lost in another way than we did)
       if (known >= 0) Object.assign(losses[known], how);
-      else losses.push({ ...lossOf(world, seat, s), ...how, step, id: s.id, side: s.side, crewMax: s.crewMax, dealt: 0, taken: this.taken.get(s.id) ?? 0 });
+      else losses.push({ ...lossOf(world, s), ...how, seat, step, id: s.id, side: s.side, crewMax: s.crewMax, dealt: 0, taken: this.taken.get(s.id) ?? 0 });
     });
     for (const l of losses) l.dealt = this.dealt.get(l.id) ?? 0; // (what it fired may still hit)
   }
@@ -75,9 +75,6 @@ export interface FightStory { losses: readonly FightLoss[]; steps: number; world
 
 /** How long the line of a moment is up at least before that of the next, in seconds: of two that come sooner after each other only the better is told. */
 const LINE_SECONDS = 1.5;
-
-/** Every roast that a fight has earned, in the order its ships were lost. */
-export const fightRoasts = (losses: readonly FightLoss[], world: World, { roasts }: GameConfig): string[] => losses.flatMap((l) => roast(l, roasts, world.seed) ?? []);
 
 /** What may be told of a loss. `from`: the step that it began with. */
 interface Tale { kind: HighlightKind; loss: FightLoss; from: number; words: Record<string, string | number> }
@@ -129,7 +126,7 @@ export function highlightsOf(story: FightStory, { roasts, highlights: cfg }: Gam
   for (const { kind, loss, from, words } of best.toSorted((a, b) => a.loss.step - b.loss.step)) {
     const before = told.get(kind) ?? 0; // (so that no line comes twice, while there are others)
     told.set(kind, before + 1);
-    const line = kind === 'crash' ? roast(loss, roasts, world.seed) : filled(pickLine(cfg.lines[kind], before, world.seed), words);
+    const line = kind === 'crash' ? roast(loss, roasts, world.seed, before) : filled(pickLine(cfg.lines[kind], before, world.seed), words);
     const moment = { kind, at: loss.step, seat: loss.seat, line: line ?? '' }, start = Math.max(0, from - inSteps(cfg.secondsBefore)), end = Math.min(steps, loss.step + inSteps(cfg.secondsAfter));
     const last = clips.at(-1);
     // Two that overlap are played as one.

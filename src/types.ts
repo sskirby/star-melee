@@ -514,7 +514,7 @@ export interface QualityConfig {
   multisample: boolean;
 }
 
-/** game.json "roasts": end-of-round jokes about a ship that crashed itself to death (src/roast.ts). */
+/** game.json "roasts": jokes, in the highlights of a fight, about a ship that crashed itself to death (src/roast.ts). */
 export interface RoastsConfig {
   /** Only a crash at least this share of the ship's own top speed (maxSpeed) gets a roast: 0.5 = half. */
   topSpeedFraction: number;

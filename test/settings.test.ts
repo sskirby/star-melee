@@ -2,7 +2,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { openGame, type BareGame } from './bare-game.ts';
-import { roasts } from '../src/roast.ts';
 import { adoptSettings, setSetting, settings } from '../src/settings.ts';
 import type { ControlsConfig } from '../src/types.ts';
 
@@ -316,19 +315,6 @@ test('what old tweaks had set is taken over, but for what the player has set sin
   adoptSettings({ wayOut: false, roasts: false });
   assert.deepEqual([settings().wayOut, settings().roasts], [true, false]);
   assert.deepEqual(JSON.parse(p.page.localStorage.getItem('kirbyMelee.settings')!), { roasts: false, wayOut: true });
-});
-
-test('no joke is told to a player who wants none', async () => {
-  const p = await openGame(), { game } = p;
-  game.startMatch({ ships: ['red_marlin', 'bastion_carrier'], humans: [true, true], seed: 1 });
-  game.startsIn = 0; // (past the countdown)
-  const w = game.world!, [s] = w.ships;
-  w.damageShip(s, 999, s.x, s.y, { what: 'centralBody', speed: 9999 });
-  p.tickUntil(() => game.state === 'over', 300);
-  const [joke] = roasts(w, game.config.game.roasts), told = () => p.text('announcer').includes(joke);
-  assert.equal(told(), true);
-  game.changeSetting('roasts', false);
-  assert.equal(told(), false);
 });
 
 test('a setting changed here leaves alone what another tab has saved since', async () => {

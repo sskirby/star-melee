@@ -2,9 +2,8 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { loadConfig } from '../src/config.ts';
 import { World } from '../src/sim.ts';
-import { roasts } from '../src/roast.ts';
 import { readJson } from './helpers.ts';
-import { oneBody } from './arena.ts';
+import { oneBody, roasts } from './arena.ts';
 
 const { game: config, ships } = await loadConfig(readJson);
 const game = oneBody({ ...config, asteroids: { ...config.asteroids, count: [0, 0] as [number, number] } });

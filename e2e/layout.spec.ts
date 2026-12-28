@@ -483,6 +483,9 @@ for (const device of ['computer', 'touch'] as const) test.describe(device === 't
     await look(page, 'the highlights');
     await page.evaluate(() => { const g = window.kirbyMelee; g.sound.muteKey(); g.render(); });
     await look(page, 'the highlights, with the sound off');
+    await page.locator('#btn-skip-highlights').click();
+    await expect(page.locator('#btn-highlights')).toBeVisible();
+    await look(page, 'the result, with a button for the highlights');
   });
 
   test('a replay, a message over each screen, and the config editor', async ({ page }) => {

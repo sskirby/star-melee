@@ -63,6 +63,8 @@ const setText = (el: Element | null, text: string): void => { if (el && el.textC
 const REPLAY_CATCH_UP_MS = 40;
 /** How many steps the camera stays with a ship lost in a highlight, before it goes on to the next one that will be. */
 const HIGHLIGHT_LINGER_STEPS = 60;
+/** Plays the highlights again, on the result screen. */
+const HIGHLIGHTS_KEY = 'KeyH';
 /** How fast a replay in slow motion plays. */
 const SLOW_MOTION = 0.5;
 
@@ -675,6 +677,12 @@ export class Game extends MatchFlow {
   /** A replay is on screen, or the highlights. */
   get replayed(): boolean { return this.overlay === 'replay' || this.overlay === 'highlights'; }
 
+  /** The key that plays the highlights again from the result screen: H, unless it is used for something else, or a player flies with it. */
+  get highlightsKey(): string | undefined {
+    const { replay, pause, mute, mode, ark, settings } = this.config.controls;
+    return [replay, pause, mute, mode, ark, settings].includes(HIGHLIGHTS_KEY) ? undefined : this.unlessFlown(HIGHLIGHTS_KEY);
+  }
+
   /** The result screen can show the fight again. */
   get canReplay(): boolean { return this.state === 'over' && !!this.recording?.complete; }
 
@@ -688,14 +696,28 @@ export class Game extends MatchFlow {
 
   /** Play the best of the fight that has just ended, and `then` show its result. Returns whether there is anything to play. */
   showHighlights(then: () => void): boolean {
-    const clips = settings().highlights && !this.parted && this.canReplay ? this.pickHighlights() : [];
-    if (!clips.length) return false;
+    this.highlights = this.canReplay ? this.pickHighlights() : null;
+    if (!this.canWatchHighlights || !settings().highlights || this.parted) return false;
     countEvent('highlights');
+    this.playHighlights(then, false);
+    return true;
+  }
+
+  /** The result screen can show the highlights again. */
+  get canWatchHighlights(): boolean { return this.canReplay && !!this.highlights?.length; }
+
+  /** Watch the highlights from the result screen, and come back to it. */
+  watchHighlights(): void {
+    if (!this.canWatchHighlights || this.replay) return;
+    countEvent('highlights/again');
+    this.playHighlights(() => this.setOverlay('over'), true);
+  }
+
+  private playHighlights(then: () => void, again: boolean): void {
     this.replay = new Replay(this.recording!);
-    this.reel = { clips, at: 0, then };
+    this.reel = { clips: this.highlights!, at: 0, then, again };
     this.playClip(0);
     this.setOverlay('highlights');
-    return true;
   }
 
   private pickHighlights(): Highlight[] {
@@ -1145,6 +1167,7 @@ export class Game extends MatchFlow {
     else if (this.state === 'between' && this.keys.consumeEnter()) this.nextDuelPressed();
     if (this.keys.consume(this.modeKey) && this.state === 'menu') this.setMode(this.nextMode);
     if (this.canReplay && !this.replay && this.keys.consume(this.replayKey)) this.watchReplay();
+    if (this.canWatchHighlights && !this.replay && this.keys.consume(this.highlightsKey)) this.watchHighlights();
     if (this.state === 'playing') this.current?.fightKeys();
     if (this.state === 'menu' && this.mode === 'gauntlet' && this.gauntlet.today) this.gauntlet.daily.keepUp();
     this.holdOn(dt);

@@ -1405,7 +1405,7 @@
     "asteroid"
    ],
    "additionalProperties": false,
-   "description": "game.json \"roasts\": end-of-round jokes about a ship that crashed itself to death (src/roast.ts).",
+   "description": "game.json \"roasts\": jokes, in the highlights of a fight, about a ship that crashed itself to death (src/roast.ts).",
    "patternProperties": {
     "^_": {}
    }

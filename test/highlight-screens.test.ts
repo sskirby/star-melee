@@ -55,10 +55,60 @@ test('the result follows by itself', async () => {
   assert.equal(p.game.replay, null);
 });
 
-test('the result has the joke too', async () => {
+test('the result does not tell the joke again', async () => {
   const p = await watching(), [joke] = jokes(p);
   p.tickUntil(() => p.shows('over'), 600);
-  p.assertSays('over', joke);
+  p.assertNeverSays('over', joke);
+});
+
+/** The highlights have been skipped, and the result is up. */
+async function skipped(set?: (p: BareGame) => void) {
+  const p = await over('crash', set);
+  p.game.skipHighlights();
+  return p;
+}
+
+test('the result has a button for the highlights, which names its key', async () => {
+  assert.equal((await skipped()).text('btn-highlights'), 'Watch highlights (H)');
+});
+
+test('H on the result plays the highlights again from the first', async () => {
+  const p = await skipped();
+  p.press('KeyH');
+  assert.ok(p.shows('highlights'));
+  p.tickUntil(() => !!p.game.toldMoment, 600);
+  p.assertSays('highlights', 'Crash', '1 of 1');
+});
+
+test('after them the result is back as it was, and is not heard or counted again', async () => {
+  const heard: string[] = [], p = await skipped(({ game }) => { game.playResult = (cue) => { heard.push(cue); }; }), { tally } = p.game, before = p.text('over');
+  p.game.watchHighlights();
+  p.tickUntil(() => p.shows('over'), 900);
+  assert.equal(p.text('over'), before);
+  assert.equal(p.game.tally, tally);
+  assert.equal(heard.length, 1);
+});
+
+test('a screen reader does not hear the running score again after them', async () => {
+  const p = await skipped();
+  p.assertSays('announcer', 'Score:');
+  p.game.watchHighlights();
+  p.assertSays('announcer', 'Score:'); // (still there: only what is new is read)
+});
+
+test('a screen reader does not hear the score before the highlights are over', async () => {
+  (await over()).assertNeverSays('announcer', 'Score:');
+});
+
+test('where H flies a ship, it does not play them, and the button does not name it', async () => {
+  const p = await skipped(({ game }) => { game.config.controls.players[1].primary = 'KeyH'; });
+  assert.equal(p.text('btn-highlights'), 'Watch highlights');
+  p.press('KeyH');
+  assert.equal(p.game.reel, null);
+});
+
+test('a fight without highlights has no button for them', async () => {
+  assert.ok(!(await over('shot')).shows('btn-highlights'));
 });
 
 for (const key of ['Enter', 'Escape']) {
@@ -94,10 +144,24 @@ test('a player can switch them off', async () => {
   assert.ok((await over('crash', ({ game }) => game.changeSetting('highlights', false))).shows('over'));
 });
 
+test('who has switched them off can still watch them', async () => {
+  const p = await over('crash', ({ game }) => game.changeSetting('highlights', false));
+  p.press('KeyH');
+  assert.ok(p.shows('highlights'));
+});
+
 test('without jokes, the highlights are only named', async () => {
   const p = await over('crash', ({ game }) => game.changeSetting('roasts', false)), [joke] = jokes(p);
   p.tickUntil(() => !!p.game.toldMoment, 600);
   p.assertSays('highlights', 'Crash');
+  p.assertNeverSays('highlights', joke);
+});
+
+test('a player who switches the jokes off meanwhile no longer hears or sees this one', async () => {
+  const p = await watching(), [joke] = jokes(p);
+  p.tickUntil(() => !!p.game.toldMoment, 300);
+  p.game.changeSetting('roasts', false);
+  p.assertNeverSays('announcer', joke);
   p.assertNeverSays('highlights', joke);
 });
 
@@ -139,18 +203,6 @@ test('one highlight follows another', async () => {
   p.tickUntil(() => game.reel?.at === 1, 900);
   assert.ok(p.shows('highlights'));
   p.tickUntil(() => p.shows('over'), 900);
-});
-
-test('the result of a melee has the jokes of ships that others took the place of', async () => {
-  const p = await twoHighlights(), [first] = jokes(p);
-  p.game.skipHighlights();
-  p.assertSays('over', first);
-});
-
-test('the result has three jokes at most', async () => {
-  const p = await crashes([1, 2, 1], 200);
-  p.game.skipHighlights();
-  assert.equal(p.html('id="over"').match(/\broast\b/g)!.length, 3);
 });
 
 test('the camera stays with the ship that is about to be lost', async () => {

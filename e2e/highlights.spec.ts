@@ -18,4 +18,6 @@ test('the highlights play by themselves, and their button skips to the result', 
   await page.getByRole('button', { name: 'Skip' }).click();
   await expect(page.locator('#highlights')).toBeHidden();
   await expect(page.locator('#over')).toBeVisible();
+  await page.getByRole('button', { name: 'Watch highlights' }).click();
+  await expect(page.locator('#highlights')).toBeVisible();
 });

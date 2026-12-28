@@ -188,7 +188,7 @@ export const GAME_DOCS: FileDocs = {
     'collisions.minDamageSpeed': 'Nothing is hurt when the closing speed is under this.',
     'collisions.asteroidDamagePerImpulse': 'Ship against asteroid: crew lost (and rock hit points lost) = closing speed x reduced mass x this, where reduced mass = shipMass x rockMass / (shipMass + rockMass), so light ships and small rocks hurt less. Rounded, so a knock worth under half a crew does nothing.',
 
-    roasts: 'A joke in the end-of-round caption about a ship that flew itself to death into the central body, a singularity or an asteroid. One line is picked at random per crashed ship; {ship}, {body} and {speed} are filled in.',
+    roasts: 'A joke told in the highlights of a fight about a ship that flew itself to death into the central body, a singularity or an asteroid. One line is picked at random per crashed ship; {ship}, {body} and {speed} are filled in.',
     'roasts.topSpeedFraction': 'Only a crash at this share of the ship\'s own top speed (maxSpeed) or faster gets a roast, counting only the speed straight into what it hit: 0.5 = half.',
     'roasts.centralBody': 'Lines for crashing into the central body, or into a singularity: {body} is then "the singularity".',
     'roasts.asteroid': 'Lines for crashing into an asteroid.',
@@ -204,7 +204,7 @@ export const GAME_DOCS: FileDocs = {
     'highlights.mismatch': 'When a loss is one-sided: the ship took much from its enemies and gave next to nothing back.',
     'highlights.mismatch.takenShare': 'How much of its full crew the ship has to have lost to enemies at least: 0.8 = 80%.',
     'highlights.mismatch.dealtShare': 'How much of that it may have cost its enemies at most: 0.1 = 10%.',
-    'highlights.lines': 'What is said of each kind of moment. One line is picked at random. (Crashes have those of roasts.)',
+    'highlights.lines': 'What is said of each kind of moment. One line is picked at random. (Crashes have those of `roasts`.)',
     'highlights.lines.trade': 'Lines for two ships that took each other out: {ship} and {other}.',
     'highlights.lines.streak': 'Lines for a ship that destroyed several enemies: {ship} and {count}.',
     'highlights.lines.close': 'Lines for a narrow win: {ship} won with {crew} crew left.',
