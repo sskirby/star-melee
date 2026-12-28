@@ -72,6 +72,8 @@ function walk(node: Node, visit: (node: Node) => void): void {
 
 /** What is inside any brackets around it. */
 const bare = (n: Node): Node => (n.type === 'ParenthesizedExpression' ? bare(n.expression) : n);
+/** Whether it is a function, also with a type written after it. */
+const isFunction = (n: Node): boolean => (/^TS(As|Satisfies)Expression$/.test(bare(n).type) ? isFunction(bare(n).expression) : bare(n).type.endsWith('FunctionExpression'));
 const isNumber = (n: Node, value: number): boolean => bare(n).type === 'Literal' && bare(n).value === value;
 const isPi = (n: Node): boolean => {
   const x = bare(n);
@@ -245,7 +247,7 @@ function findings(file: string, source: string, colors: Map<string, string>, pro
     if (file.endsWith('.tsx') && ((n.type === 'Literal' && typeof n.value === 'string') || n.type === 'TemplateElement')) checkClasses(source.slice(n.start, n.end), n.start, colors, report);
     if (plain || done.has(n)) return;
     if (n.type === 'CallExpression' && IN_PAGE.includes(n.callee.property?.name)) {
-      for (const run of n.arguments.filter((a: Node) => a.type.endsWith('FunctionExpression'))) walk(run, (x) => done.add(x));
+      for (const run of n.arguments.filter(isFunction)) walk(run, (x) => done.add(x));
     }
     if (isBinary(n, '*', '/')) {
       for (const part of chain(n)) done.add(part);
@@ -320,7 +322,7 @@ export function lint(file: string, source: string, colors: Map<string, string>):
     // What starts on the line, or else the innermost that goes on over it.
     const same = found.filter((f) => f.rule === a.rule), here = same.filter((f) => lineOf(f.start) === a.line);
     const around = same.filter((f) => lineOf(f.start) < a.line && lineOf(f.end - 1) >= a.line).sort((f, g) => f.end - f.start - (g.end - g.start));
-    for (const f of here.length ? here : around.slice(0, 1)) { excused.add(f); a.used = true; }
+    for (const f of here.length ? here : around.slice(0, 1)) { a.used ||= !excused.has(f); excused.add(f); }
   }
   const faults = found.filter((f) => !excused.has(f)).map(({ rule, start, fix }) => {
     const safe = fix && !comments.some((c) => c.start < fix.end && c.end > fix.start) && (!program || canImport(file, program, fix.imports));

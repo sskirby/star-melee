@@ -77,7 +77,7 @@ const FINE = [
   'Math.PI / 2', 'i * Math.PI', 'x / 180', '2 * x', 'hypot(a.vx, b.vy)', 'hypot(a.x, a.y)', 'atan2(s.vx, s.vy)', 'Math.min(1, x)', 'Math.min(2, t / 3)',
   'Math.min(1, cap / Math.max(speed, 1))', 'Math.max(0, 1 - x)', 'Math.min(a, Math.max(b, x))', 'Math.sin(t * PI)', 'Math.sin(angle)', '[] as number[]',
   '"Math.PI * 2"', '// Math.PI * 2', 'hypot(s[vx], s[vy])', 'Math.max(5, Math.min(1, x))',
-  'page.$eval("b", (b) => b.x * 2 * Math.PI)', 'page.evaluate((d) => tick(Math.max(0, Math.min(1, d))), 2)',
+  'page.evaluate(((n: number) => n * 2 * Math.PI) as Run, 2)', 'page.$eval("b", (b) => b.x * 2 * Math.PI)', 'page.evaluate((d) => tick(Math.max(0, Math.min(1, d))), 2)',
 ];
 for (const source of FINE) test(`nothing is wrong with ${source}`, () => assert.deepEqual(broken(source), []));
 
@@ -152,6 +152,7 @@ for (const source of ['f(Math.min(1, a / b)); // lint-ok ramp: a share', 'f(Math
 /** Comments that are wrong themselves. */
 const BAD_COMMENTS: [why: string, source: string, says: string][] = [
   ['allows what is not there', 'f(1); // lint-ok ramp: a share', 'take the comment out'],
+  ['allows what another comment already does', '// lint-ok ramp: a share\nf(Math.min(1, a / b)); // lint-ok ramp: a share', 'take the comment out'],
   ['gives no reason', 'f(Math.min(1, a / b)); // lint-ok ramp', 'say why'],
   ['names no rule that there is', 'f(1); // lint-ok ramps: a share', 'there is no rule "ramps"'],
 ];
