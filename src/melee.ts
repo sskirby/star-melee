@@ -5,7 +5,7 @@
 //
 // The host tells everyone of the picker with 'view', which says whose seat is whose, and of each match with 'match'. A
 // player says what they picked with 'pick', and sends keys as a duel's guest does. Any of them can ask for
-// another mode, or for other sides or another mission ('ask-mode'). In a melee of teams, whose ships the host draws, a player asks it for others, or for
+// another mode, or for other sides, another mission or another goal ('ask-mode'). In a melee of teams, whose ships the host draws, a player asks it for others, or for
 // the other side ('ask-fleet'). Only the host changes the arena, what teams may cost, and the computers' seats.
 //
 // A match waits for nobody. The computer flies for a player who is lost, looks elsewhere or falls too far behind (Lockstep.leave),
@@ -20,6 +20,7 @@ import { otherRelease, type Release } from './release.ts';
 import { sideSizes } from './fleets.ts';
 import { teamFits } from './teams.ts';
 import { MELEE_SEATS, MELEE_SIDES, type PlayerPick } from './match-flow.ts';
+import { checkGoal } from './goals.ts';
 import { checkMission } from './missions.ts';
 import { seatNames } from './seats.ts';
 import type { Channel, Lockstep } from './net.ts';
@@ -258,6 +259,7 @@ export class MeleeRoom {
         else if (pick && !this.playing && msg.mode === 'melee') {
           const sides = MELEE_SIDES.find((s) => s === msg.sides);
           if (sides) session.game.setSides(sides);
+          else if (checkGoal(msg.goal)) session.game.setGoal(msg.goal!);
           else if (checkMission(session.game.config.campaign, msg.mission)) session.game.setMission(msg.mission!);
         }
         return true;

@@ -371,8 +371,8 @@ function Menu({ g }: GameProps) {
         ? <p className="saving m-0 h-14 w-[760px] max-w-[96vw] shrink-0 text-center text-sm font-bold text-gold short:lg:h-10 short:lg:w-[960px] phone:h-auto">{LOADING_TWEAKS}</p>
         : IntroSwitch
         ? (
-          // (The switch is beside the words where there is no room for it above them. Above them it starts at the top, so it stays put however many lines they take.)
-          <div className="flex h-14 w-[960px] max-w-[96vw] shrink-0 items-center justify-center gap-x-5 gap-y-1 narrow:flex-col narrow:justify-start narrow:gap-0 short:lg:h-10 min-[1000px]:not-short:flex-col min-[1000px]:not-short:justify-start phone:h-auto">
+          // (The switch is beside the words where there is no room for it above them, unless there are two. Above them it starts at the top, so it stays put however many lines they take.)
+          <div className="flex h-14 w-[960px] max-w-[96vw] shrink-0 items-center justify-center gap-x-5 gap-y-1 narrow:flex-col narrow:justify-start narrow:gap-0 short:lg:h-10 min-[1000px]:not-short:flex-col min-[1000px]:not-short:justify-start short:lg:has-[#goal]:flex-col phone:h-auto">
             <IntroSwitch g={g} />
             <p className="intro m-0 text-center text-sm opacity-75 max-[1000px]:text-xs narrow:leading-[14px] phone:[display:none]">{intro(g)}</p>
           </div>)

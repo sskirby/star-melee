@@ -3,7 +3,8 @@
 // behind it from then on: it speeds up and turns slowly. The wreck is whose gate it goes through, and the others leave.
 // Whoever loses the ship that tows it loses the wreck too, and the next one to come close has it. Beating the others wins
 // as well. In a job where it `falls`, only one side is after it, its orbit is low and gets lower, and all that counts is
-// to have it through the gate before it burns up.
+// to have it through the gate before it burns up. Where it takes several wrecks to win (`wins`), the next one drifts there
+// as soon as one is through.
 
 import { degrees, FULL_TURN, normAngle, radians, times, turned, turnIn, within } from '../angles.ts';
 import { cos, sin } from '../trig.ts';
@@ -15,8 +16,8 @@ import type { World } from '../sim.ts';
 import type { Gate, Hulk, Ship } from '../entities.ts';
 import type { TugConfig } from '../types.ts';
 
-/** `side`: whose job it is, if the wreck `falls`. */
-export interface TugPlan { side: number; spec: TugConfig; falls?: boolean }
+/** `side`: whose job it is, if the wreck `falls`. `wins`: how many wrecks a side has to bring in (default: one). */
+export interface TugPlan { side: number; spec: TugConfig; falls?: boolean; wins?: number }
 
 /** How far apart the two gates are, as a share of the arena's width: over half of it, so that the way back round the edge is the shorter one between them. */
 const APART = 0.72;
@@ -25,7 +26,17 @@ const TUMBLE = degrees(12), SWING = degrees(120);
 /** How much of its speed it keeps as it bounces off the central body or a singularity. */
 const BOUNCE = 0.5;
 
-export function placeTug(world: World, { side, spec, falls }: TugPlan): void {
+export function placeTug(world: World, plan: TugPlan): void {
+  const { arena, centralBody: body } = world, { side, spec, falls } = plan;
+  placeWreck(world, plan);
+  for (const one of new Set(world.sides)) {
+    if (falls && one !== side) continue;
+    const player = world.sides.indexOf(one), left = arena.dx(body, world.ships[player]) < 0;
+    world.add(world.gates, { id: world.nextId++, kind: 'gate', goal: true, player, ...arena.pointFrom(body, radians(left ? FULL_TURN / 2 : 0), (arena.width * APART) / 2), r: spec.gate, t: 0 });
+  }
+}
+
+function placeWreck(world: World, { spec, falls }: TugPlan): void {
   const { arena, centralBody: body, rng } = world, out = body.r + spec.radius + (falls ? spec.fallsFrom : spec.height);
   // (Half way between the sides, which start left and right: above or below, going round either way.)
   const way = radians((rng() < 0.5 ? 0.25 : 0.75) * FULL_TURN), round = rng() < 0.5 ? 1 : -1, speed = Math.sqrt(world.GM / out) * round;
@@ -33,12 +44,10 @@ export function placeTug(world: World, { side, spec, falls }: TugPlan): void {
     id: world.nextId++, kind: 'hulk', spec, ...arena.pointFrom(body, way, out), vx: -sin(way) * speed, vy: cos(way) * speed, r: spec.radius, mass: spec.mass, alive: true,
     angle: radians(rng() * FULL_TURN), by: null, length: 0,
   });
-  for (const one of new Set(world.sides)) {
-    if (falls && one !== side) continue;
-    const player = world.sides.indexOf(one), left = arena.dx(body, world.ships[player]) < 0;
-    world.add(world.gates, { id: world.nextId++, kind: 'gate', goal: true, player, ...arena.pointFrom(body, radians(left ? FULL_TURN / 2 : 0), (arena.width * APART) / 2), r: spec.gate, t: 0 });
-  }
 }
+
+/** How many wrecks this side has brought in. */
+export const towedIn = ({ towed }: Pick<World, 'towed'>, side: number): number => towed.filter((one) => one === side).length;
 
 /** The gate that this side has to tow the wreck to. */
 export const goalOf = (world: Pick<World, 'gates' | 'sides'>, side: number): Gate | undefined => world.gates.find((g) => g.goal && world.sides[g.player] === side);
@@ -100,9 +109,12 @@ function bringIn(world: World, h: Hulk, gate: Gate): void {
   const tower = towerOf(world, h);
   if (tower) delete tower.towing;
   h.alive = false;
-  world.towedBy = world.sides[gate.player];
+  const side = world.sides[gate.player], plan = world.tug!;
+  world.towed.push(side);
   world.emit({ type: 'gate', player: gate.player, x: h.x, y: h.y });
-  flyOff(world, world.towedBy);
+  if (towedIn(world, side) < (plan.wins ?? 1)) { placeWreck(world, plan); return; }
+  world.towedBy = side;
+  flyOff(world, side);
 }
 
 /** It has come down, and those who were to save it have nothing left to do here. */

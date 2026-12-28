@@ -415,6 +415,7 @@ for (const [what, tweak, says] of [
   const list = campaign.quests.list.filter((q) => !q.chased);
   const says = (what: string, tweak: object, ...lines: string[]) => test(`the campaign settings point out ${what}`, async () => assert.equal(await harmless({ [CAMPAIGN]: { quests: { list }, ...tweak } }), lines.map((line) => `${CAMPAIGN}: ${line}`).join('\n')));
   const mission = (id: string) => campaign.missions.find((m) => m.id === id)!, without = (id: string, field: string) => ({ missions: [Object.fromEntries(Object.entries(mission(id)).filter(([key]) => key !== field))] });
+  says('more transports to stop than there are', { goals: { ...campaign.goals, convoy: { ...campaign.goals.convoy, stop: 6 } } }, 'goals.convoy.stop (6) must not be more than goals.convoy.transports (5), or the attackers can never win');
   says('two missions of one id', { missions: [mission('kraken'), { ...mission('storm'), id: 'kraken' }] }, 'missions[1].id is the same as missions[0].id, which is then used for both');
   says('a mission against a monster without one', without('kraken', 'monster'), 'missions[0].monster is missing, so there is none to beat');
   says('a monster that is no ship', { missions: [{ ...mission('kraken'), monster: { ship: 'nope', size: 2 } }] }, 'missions[0].monster.ship is "nope", which is not a ship in the ship list');

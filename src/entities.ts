@@ -105,6 +105,8 @@ export interface Convoy extends Point {
   away: number;
   /** Seconds until the next one comes in. */
   t: number;
+  /** In a match between two teams: how many of them have to be stopped for the others to win. */
+  wins?: number;
 }
 
 /** A dead ship that two sides fight over, or that falls (src/sim/tug.ts). Shots go past it, and ships fly over it. */

@@ -16,6 +16,7 @@ import { isShipSort } from './picks.ts';
 import { DAYS_KEPT } from './day.ts';
 import { parseCoopRuns, withCoopRun, type CoopRecord } from './coop.ts';
 import { parseRuns, withRun, type RunRecord } from './gauntlet.ts';
+import { checkGoal, type GoalChoice } from './goals.ts';
 import { isMode, type Mode } from './modes.ts';
 import { cleanName } from './player-name.ts';
 import { parseList } from './saved-list.ts';
@@ -54,6 +55,8 @@ export interface LocalChoices {
   /** ...or one, with a mission, and which one was picked last. (Whether there is such a mission is for MatchFlow to say.) */
   pve?: boolean;
   mission?: MissionChoice;
+  /** What two teams fight about, if it isn't to be the last one flying. */
+  goal?: GoalChoice;
   extras?: number[];
   players: Partial<PlayerChoice>[];
   /** The seats of a melee, once they were changed. */
@@ -172,6 +175,7 @@ export function parseLocalChoices(text: string | null): LocalChoices {
     ...(saved?.twoTeams === true ? { twoTeams: true } : {}),
     ...(saved?.pve === true ? { pve: true } : {}),
     ...(typeof saved?.mission?.id === 'string' && isSkill(saved.mission.level) ? { mission: { id: saved.mission.id, level: saved.mission.level } } : {}),
+    ...(checkGoal(saved?.goal) && { goal: checkGoal(saved.goal)! }),
     ...(Array.isArray(saved?.extras) && saved.extras.length === 2 && saved.extras.every(Number.isFinite) ? { extras: saved.extras.map(Math.round) } : {}),
     players: players.map((p: any) => ({
       ...parseSeat(p),

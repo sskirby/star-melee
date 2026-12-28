@@ -12,7 +12,7 @@ export interface HoldOut { side: number; seconds: number; toTheEnd?: boolean }
 export function isDecided(world: World): boolean {
   const left = world.sidesLeft(), { holdOut, held } = world;
   if (wardLost(world)) return true;
-  if (world.convoys.length) return held || !left.includes(world.tasked!);
+  if (world.convoys.length && !world.convoys[0].wins) return held || !left.includes(world.tasked!);
   if (world.tug?.falls) return held || !left.includes(world.tug.side);
   return held || (left.length <= 1 && !(holdOut?.toTheEnd && left[0] === holdOut.side));
 }
