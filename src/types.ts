@@ -431,7 +431,7 @@ export interface GameConfig {
   arenaRules: ArenaRule[];
   collisions: { restitution: NonNegative; damagePerSpeed: NonNegative; minDamageSpeed: NonNegative; asteroidDamagePerImpulse: NonNegative };
   roasts: RoastsConfig;
-  combat: { friendlyFire: boolean; projectileArmTime: NonNegative; repeatsPerSecond: Positive; secondaryRepeatsPerSecond: Positive; heldRestartSeconds: NonNegative };
+  combat: { ownShotsHurt: boolean; projectileArmTime: NonNegative; repeatsPerSecond: Positive; secondaryRepeatsPerSecond: Positive; heldRestartSeconds: NonNegative };
   match: {
     /** @minItems 2 */
     startPositions: StartPosition[];

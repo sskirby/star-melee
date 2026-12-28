@@ -37,7 +37,7 @@ import { drawFleet, fitFleets, keptOf, sideBudget, sideSizes, takeSides, toggleK
 import type { Seat } from './seats.ts';
 import { teamFits, TeamMatch } from './teams.ts';
 import type { MatchStats } from './telemetry.ts';
-import { countFightFiles, tweaksMissions } from './tweaks.ts';
+import { countFightFiles, tweaksCampaign, tweaksMissions } from './tweaks.ts';
 import type { SimEvent } from './entities.ts';
 import type { Keyboard } from './input.ts';
 import { boundKeys } from './key-names.ts';
@@ -375,7 +375,7 @@ export abstract class MatchFlow {
   get fightTweaked(): 'yes' | 'no' {
     const { tweaks: { files }, mode, inMission, hasGoal, online } = this;
     // (A guest's own tweaks aren't in use.)
-    return this.tweaksInUse || (mode === 'campaign' && (files?.['config/campaign.json'] || files?.['config/missions.json'])) || ((inMission || hasGoal) && (online?.me ? online.hostTweaks : tweaksMissions(files))) ? 'yes' : 'no';
+    return this.tweaksInUse || (mode === 'campaign' && tweaksCampaign(files)) || ((inMission || hasGoal) && (online?.me ? online.hostTweaks : tweaksMissions(files))) ? 'yes' : 'no';
   }
 
   /** A ship id that is known to exist (picked from this config's own list). */

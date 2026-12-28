@@ -537,6 +537,10 @@ export const MIGRATIONS: Migration[] = [
     }))),
   },
   {
+    note: 'combat.friendlyFire is now combat.ownShotsHurt: it was only ever about a ship\'s own shots',
+    run: (m) => m.rename('config/game.json', 'combat.friendlyFire', 'combat.ownShotsHurt'),
+  },
+  {
     note: 'each ship\'s signature is in its own file (signature), not in a list in config/campaign.json',
     run: (m) => {
       const list = takeAt(m.files[CAMPAIGN], ['signatures']);
@@ -544,13 +548,19 @@ export const MIGRATIONS: Migration[] = [
       if (!Array.isArray(list)) return; // (a list that was removed came back as the game shipped it)
       const own = new Map<string, Json>();
       for (const one of list) if (isObj(one) && typeof one.ship === 'string' && !own.has(one.ship)) own.set(one.ship, one); // (the first counted)
-      for (const id of Object.keys(SIGNATURES)) if (!own.has(id)) putAt(m.files[shipFile(id)] ??= {}, ['signature'], null);
-      for (const [id, { ship: _, ...signature }] of own) {
-        const file = shipFile(id), known = Object.hasOwn(SIGNATURES, id);
-        if (!known && !Object.hasOwn(m.files, file)) { m.warn(`Dropped your signature for "${id}" in ${CAMPAIGN}: signatures are in the ships' own files now, and your tweaks have no such ship.`); continue; }
-        const change = known ? diffPatch(SIGNATURES[id], signature) : signature;
-        if (change !== undefined) putAt(m.files[file] ??= {}, ['signature'], change);
+      const files = new Set([...Object.keys(SIGNATURES).map(shipFile), ...m.paths('config/ships/*.json').filter((path) => path !== shipFile('index'))]);
+      for (const file of files) {
+        // The list went by the id in the ship's file, which a tweak may have changed.
+        const named = file.slice('config/ships/'.length, -'.json'.length), tweaked = getAt(m.files[file], ['id']), id = typeof tweaked === 'string' ? tweaked : named;
+        const shipped = Object.hasOwn(SIGNATURES, named) ? SIGNATURES[named] : undefined, one = own.get(id);
+        own.delete(id);
+        if (one) {
+          const { ship: _, ...signature } = one;
+          if (diffPatch(shipped, signature) !== undefined) putAt(m.files[file] ??= {}, ['signature'], inPlaceOf(shipped, signature));
+        } else if (shipped) putAt(m.files[file] ??= {}, ['signature'], null);
       }
+      // The others may be for ships that a mod has on its server. (One for no ship at all did nothing before either.)
+      for (const [id, { ship: _, ...signature }] of own) if (/^[\w-]+$/.test(id) && id !== 'index') m.files[shipFile(id)] ??= { signature };
     },
   },
   {
@@ -564,6 +574,9 @@ export const MIGRATIONS: Migration[] = [
 
 const CAMPAIGN = 'config/campaign.json';
 const shipFile = (id: string): string => `config/ships/${id}.json`;
+/** The merge patch that makes `was` this value. It has all of it, so that it is whole on a server that has something else there, too. */
+const inPlaceOf = (was: Json, value: Json): Json => (!isObj(value) ? value
+  : { ...(isObj(was) ? Object.fromEntries(Object.keys(was).filter((key) => !(key in value)).map((key) => [key, null])) : {}), ...Object.fromEntries(Object.entries(value).map(([key, v]) => [key, inPlaceOf(isObj(was) ? was[key] : undefined, v)])) });
 
 export const CONFIG_VERSION = 1 + MIGRATIONS.length;
 
@@ -1002,8 +1015,8 @@ const BATTLE_PARTS: readonly Json[] = [
   { id: 'standby', name: 'Battle stations', icon: 'M3 4h18v12h-9l-5 5v-5H3zM7 8.500h10v-1.500H7zM7 12.500h7V11H7z', description: 'The ark can be called twice in a battle, not once', metal: 20, after: ['crates', 'guns', 'scramble'], adds: { calls: 1 } },
 ];
 
-/** For migration 49: the signatures as config/campaign.json had them, by ship. */
-const SIGNATURES: Record<string, Json> = {
+/** For migration 50: the signatures as config/campaign.json had them, by ship. */
+export const SIGNATURES: Record<string, Json> = {
   chrome_raider: { name: 'Proximity fuses', description: 'Blast Shells go off as they pass an enemy', change: { primary: { type: 'projectile', explode: { proximity: 30 } } } },
   grid_lightjet: { name: 'Lasting light', description: 'Light Walls stand twice as long', change: { secondary: { type: 'channel', trail: { duration: 8 } } } },
   mire_leech: { name: 'Deep roots', description: 'The Siphon Tendril steals two crew', change: { primary: { type: 'beam', crewStolen: 2 } } },

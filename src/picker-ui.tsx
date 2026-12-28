@@ -97,7 +97,7 @@ export const TEAM_TAP_HINT = 'Tap a ship to see its stats. Keep the ones you lik
 export function OwnTeam({ g, i }: PlayerProps) {
   const melee = g.mode === 'melee', keeps = g.mayKeep(i);
   return (
-    <TeamPick g={g} fleet={g.picks[i]} rows={keeps && !g.touchUi ? [g.teamRow(g.picks[i])] : []} narrow={melee} budgets={g.mayBudget(i) || !melee} draws={g.mayPick(i) || !melee} keeps={keeps} brief={melee && !keeps}
+    <TeamPick g={g} fleet={g.picks[i]} rows={keeps && !g.touchUi ? [g.teamRow(g.picks[i])] : []} narrow={melee} budgets={g.mayBudget(i) || !melee} draws={g.mayPick(i) || !melee} keeps={keeps} brief={melee}
               onStep={(dir) => g.stepBudget(i, dir)} onDraw={() => g.reroll(i)} onKeep={(at) => g.toggleKeep(i, at)} />);
 }
 
@@ -306,7 +306,10 @@ const CardHead = ({ name, role, score, label, brief, children }: { name: string;
         {role && <span className="flex h-lh min-w-0 flex-1 basis-0 flex-wrap items-baseline overflow-hidden whitespace-nowrap phone:[display:none]"><i aria-hidden="true">{'\u200b'}</i><Role>{role}</Role></span>}
       </span>)
     : <span className={cx('name min-w-0 font-semibold wrap-anywhere', brief && 'phone:text-xs')}>{name}{role && <span className={brief ? 'phone:[display:none]' : undefined}> <Role>{role}</Role></span>}</span>}
-    {children}
-    <Badge title="Balance score" className={cx('flex-none', typeof score === 'number' ? '' : 'opacity-70')}>{score}</Badge>
+    {/* (On a phone the button goes under the score, or a long word of the name would be broken in two.) */}
+    <span className={cx('flex flex-none items-start gap-2', !label && 'phone:flex-col-reverse phone:items-end phone:gap-0.5')}>
+      {children}
+      <Badge title="Balance score" className={cx('flex-none', typeof score === 'number' ? '' : 'opacity-70')}>{score}</Badge>
+    </span>
   </div>);
 

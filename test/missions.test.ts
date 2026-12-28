@@ -115,6 +115,19 @@ async function pve(options?: Parameters<typeof openGame>[0]) {
   game.setSides('pve');
   return { p, game };
 }
+test('a screen reader hears which mission is picked, and how hard it is', async () => {
+  const { p, game } = await pve();
+  game.setMission({ id: 'kraken', level: 'hard' });
+  p.assertSays('announcer', 'Mission: The Kraken, hard.');
+});
+
+test('the menu of a free-for-all says that it is everyone for themselves', async () => {
+  const p = await openGame();
+  p.game.setMode('melee');
+  p.game.setSides('free');
+  p.assertSays('menu', 'Everyone for themselves', 'The last with ships left wins.');
+});
+
 /** The boxes of the teams. */
 const teamBoxes = (p: BareGame) => p.all('data-side="');
 /** The missions that the menu shows as picked. */
@@ -323,6 +336,15 @@ test('beating the Kraken completes the mission', async () => {
   toTheEnd(f);
   f.p.assertSays('over', 'Mission complete!', 'The Kraken is dead', 'ships left.', 'Your team', 'Enemies', 'Try it again', 'Change mission');
   assert.deepEqual(f.game.current!.winners(), [0, 1, 2]);
+});
+
+test('a mission won with the last ship says that one is left', async () => {
+  const f = await flown('kraken');
+  (f.w.fleets as unknown as unknown[][])[0].length = 3; // (the three that fly, and none to come)
+  for (const s of f.w.ships.slice(1, 3)) { s.crew = 0; s.alive = false; }
+  lose(f.w, THEIRS);
+  toTheEnd(f);
+  f.p.assertSays('over', 'Mission complete!', 'with 1 ship left.');
 });
 
 test('a mission has failed once the team is out of ships', async () => {
@@ -566,10 +588,13 @@ test('online a host who is left alone after a mission isn\'t told that nobody is
   assert.notEqual(rematchCrowdNote(r.host as never), 'Everyone else has left.');
 });
 
-for (const field of ['list', 'flagship', 'wards'] as const) {
-  test(`online a guest is told of the host\'s tweaks if they are only to the ${field}`, async () => {
-    const tweak = field === 'list' ? { list: list.slice(1) } : { [field]: { ship: 'iron_swarm' } };
-    const r = await room({ host: { [field === 'flagship' ? 'config/campaign.json' : 'config/missions.json']: tweak } });
+for (const [what, file, tweak] of [
+  ['missions', 'config/missions.json', { list: list.slice(1) }],
+  ['ship to protect', 'config/missions.json', { wards: { ship: 'iron_swarm' } }],
+  ['flagship', 'config/campaign.json', { flagship: { ship: 'iron_swarm' } }],
+] as const) {
+  test(`online a guest is told of the host\'s tweaks if they are only to the ${what}`, async () => {
+    const r = await room({ host: { [file]: tweak } });
     await r.until(() => r.guest.online!.settled, 'the guest has the tweaks');
     r.host.setMode('melee');
     r.host.setSides('pve');

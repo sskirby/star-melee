@@ -56,18 +56,11 @@ test('what is only seen, heard or read is no change of the balance', () => {
   assert.equal(adds(all(2)), 0);
 });
 
-// One test for these too: every count runs git over the whole history.
-test('a signature that moves from the campaign to its ship is no change of the balance, and a change of it there is one', () => {
-  const list = (damage: number) => ({ 'config/campaign.json': { signatures: [{ ship: 'a', name: 'A', change: { damage } }] } });
-  const own = (damage: number, name = 'A') => ({ [SHIP]: { ...ship, signature: { name, change: { damage } } } }), moved = (damage: number) => ({ ...own(damage), 'config/campaign.json': { places: 1 } });
-  commit({ 'config/gauntlet.json': { choices: 4, signature: 0.3 }, [SHIP]: ship, ...list(3) });
-  assert.equal(adds(moved(3)), 0);
-  assert.equal(adds(own(4)), 1);
-  assert.equal(adds(own(4, 'B')), 0, 'its name');
-  assert.equal(adds({ [SHIP]: ship, ...list(4) }), 1);
-  assert.equal(adds(moved(5)), 1, 'another one than the list had');
-  git('rm', '-q', 'config/campaign.json');
-  commit({ [SHIP]: ship, 'config/gauntlet.json': { choices: 4 } }); // (as the next test needs it)
+test('a setting that only got a new name is no change of the balance', () => {
+  const named = (name: string, on: boolean) => ({ [GAME]: { ...game, combat: { [name]: on } } });
+  assert.equal(adds(named('friendlyFire', true)), 1, 'there is a setting to rename');
+  assert.equal(adds(named('ownShotsHurt', true)), 0);
+  assert.equal(adds(named('ownShotsHurt', false)), 1, 'its value still counts');
 });
 
 // One test for these too: every count runs git over the whole history.

@@ -2,6 +2,7 @@
 // one team attacks, the menu that offers them, how such a fight ends, and the same online.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
+import { readFile } from 'node:fs/promises';
 import { openGame, words, type BareGame } from './bare-game.ts';
 import { byId, run, weightless } from './arena.ts';
 import { readJson } from './helpers.ts';
@@ -535,6 +536,25 @@ for (const [field, tweak] of Object.entries({ goals: { tug: { wrecks: 1 } }, tug
   assert.deepEqual(r.guest.config.missions[field as 'goals'], r.host.config.missions[field as 'goals']);
   assert.notDeepEqual(r.guest.config.missions[field as 'goals'], shipped.missions[field as 'goals']);
   assert.deepEqual([r.guest.fightTweaked, r.host.fightTweaked], ['yes', 'yes']);
+});
+
+test('online a guest has their own goals back after a host who had tweaked them', async () => {
+  const r = await room({ host: { 'config/missions.json': { tugs: { mass: 20 } } }, guest: { 'config/missions.json': { tugs: { mass: 77 } } } });
+  await r.until(() => r.guest.online!.settled, 'the guest has the tweaks');
+  assert.equal(r.guest.config.missions.tugs.mass, 20);
+  r.guest.leaveOnline();
+  assert.equal(r.guest.config.missions.tugs.mass, 77);
+});
+
+test('goals tweaked on the menu count in the next fight, without a reload', async (t) => {
+  const { game } = await openGame();
+  t.mock.method(globalThis, 'fetch', async (path: string) => new Response(await readFile(path)));
+  await game.applyTweaks({ 'config/missions.json': { tugs: { mass: 20 } } });
+  game.setMode('melee');
+  game.setSides('teams');
+  game.setGoal({ kind: 'tug' });
+  game.startMatch({ seed: 5 });
+  assert.equal(game.world!.tug!.spec.mass, 20);
 });
 
 test('online a view with a goal that makes no sense changes nothing', async () => {

@@ -1,6 +1,6 @@
 {
   "peerjs": {},
-  "roomPrefix": "kirby-melee-",
+  "roomPrefix": "star-melee-",
   "roomCodeLength": 5,
   "roomCodeAlphabet": "ABCDEFGHJKMNPQRSTUVWXYZ23456789",
   "inputDelayMs": 100,

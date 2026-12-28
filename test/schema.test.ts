@@ -2,11 +2,11 @@
 // that smuggles HTML in from outside (imported tweaks, an online host's tweaks).
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { readFileSync } from 'node:fs';
+import { readdirSync, readFileSync } from 'node:fs';
 import { readFile } from 'node:fs/promises';
 import { fromTweaks, loadConfig } from '../src/config.ts';
 import { ABILITY_DEFAULTS } from '../src/config-defaults.ts';
-import { checkFile, fillIn, checkValue, ConfigError, describeProblems, type Problem, type Schema } from '../src/schema.ts';
+import { checkFile, fillIn, checkValue, ConfigError, describeProblems, kindOf, type Problem, type Schema } from '../src/schema.ts';
 import { asReported } from '../src/telemetry.ts';
 import { World } from '../src/sim.ts';
 import { AIPilot } from '../src/ai.ts';
@@ -134,6 +134,10 @@ test('a mod can leave out what it does not change', async () => {
 test('a mod that leaves out a quality level does not get the shipped one', async () => {
   const { game } = await smallMod();
   assert.deepEqual(game.render.quality, { low: { ...shipped.game.render.quality.low, maxPixelRatio: 1 } });
+});
+
+test('every config file is of a kind that the game knows', () => {
+  for (const name of readdirSync('config').filter((file) => file.endsWith('.json'))) assert.equal(kindOf(`config/${name}`), name.slice(0, -'.json'.length));
 });
 
 test('a mod can leave out a whole file', async () => {
@@ -407,7 +411,7 @@ for (const [what, tweak, says] of [
   test(`a campaign with ${what} is refused`, () => assertRefused({ [CAMPAIGN]: tweak }, says));
 }
 
-// The same for missions, goals and what they have in them.
+// Settings of missions, goals and what they have in them that can not go together are pointed out, but can be played with.
 {
   const { missions } = shipped, { list } = missions, MISSIONS = 'config/missions.json';
   const says = (what: string, tweak: object, line: string) => test(`the missions point out ${what}`, async () => assert.equal(await harmless({ [MISSIONS]: tweak }), `${MISSIONS}: ${line}`));
@@ -547,6 +551,15 @@ test('a signature for a type of ability that the ship no longer has is left out'
   const cloak = { type: 'cloak', name: 'Cloak', energyCost: 6, color: '#88ffcc' }, talon = (await fsRead(TALON)).secondary;
   const files = { [TALON]: { ...signed(TWINS)[TALON], secondary: { ...Object.fromEntries(Object.keys(talon).map((k) => [k, null])), ...cloak } } };
   await assertLeftOut(files, 'talon_interceptor.json: signature is for an ability of the type "projectile", and the ship has a secondary of the type "cloak", so it goes without');
+});
+
+test('a signature that is not whole is left out, and doesn\'t keep the game from starting', async () => {
+  await assertLeftOut({ [TALON]: { signature: { change: { primary: { damage: 2 } } } } }, 'talon_interceptor.json: signature.change.primary.type');
+});
+
+test('mistakes in a signature hide none in the rest of the ship\'s file', async () => {
+  const many = Object.fromEntries(Array.from({ length: 200 }, (_, i) => [`k${i}`, 1e31]));
+  await assert.rejects(load({ [TALON]: { signature: { change: { primary: { type: 'projectile', ...many } } }, ai: { preferredRange: 'far' } } }), /ai\.preferredRange must be a number/);
 });
 
 test('a ship can do without a signature', async () => {

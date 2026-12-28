@@ -339,8 +339,10 @@ export class ConfigEdits {
       if (patch === undefined) delete files[path];
       else files[path] = patch;
     }
-    // What the game can live with is asked about, but only in the files being saved: not for a tweak saved long ago.
-    const doubts = (await this.check(files)).filter((p) => !accepted.includes(problemText(p)) && [...drafts.keys()].some((path) => p.where.startsWith(`${path}:`)));
+    // What the game can live with is asked about, but only in the files being saved: not for a tweak saved long ago, nor
+    // for the game's own signature of a ship, which no longer fits once the player has changed the ability it is for.
+    const doubts = (await this.check(files)).filter((p) => !accepted.includes(problemText(p))
+      && [...drafts.keys()].some((path) => p.where.startsWith(`${path}:`) && (p.where !== `${path}: signature` || files[path]?.signature !== undefined)));
     if (doubts.length) throw new Doubts(doubts, accepted);
     return files;
   }
