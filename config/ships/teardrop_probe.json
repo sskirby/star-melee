@@ -48,6 +48,16 @@
     "invulnerableTime": 0.3,
     "pathDamage": 5
   },
+  "signature": {
+    "name": "Long dive",
+    "description": "The Strong-Interaction Dive goes half as far again",
+    "change": {
+      "secondary": {
+        "type": "blink",
+        "distance": 540
+      }
+    }
+  },
   "ai": {
     "preferredRange": 450
   }

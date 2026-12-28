@@ -51,6 +51,16 @@
     "pierces": true,
     "scalesWithEnergy": true
   },
+  "signature": {
+    "name": "Fast capacitors",
+    "description": "The Wave Cannon charges in 0.9 seconds",
+    "change": {
+      "secondary": {
+        "type": "beam",
+        "chargeTime": 0.9
+      }
+    }
+  },
   "ai": {
     "preferredRange": 450
   }

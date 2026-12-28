@@ -6,7 +6,7 @@ import { execFileSync } from 'node:child_process';
 
 /** The commit that opened the leaderboard to players (PR 287). */
 const FIRST = 'e6b0ffb7e9a17036329b9ae9a452809a595f2a4a';
-/** Has the signatures, among all that is only the campaign's. */
+/** Had the signatures, among all that is only the campaign's, until each moved to its ship's own file. */
 const CAMPAIGN = 'config/campaign.json';
 /**
  * What decides a gauntlet's fights and points. The recorded fights, whole gauntlet runs among them, change with the code. They

@@ -47,6 +47,16 @@
     "seconds": 3,
     "invulnerableTime": 0.3
   },
+  "signature": {
+    "name": "Out of time",
+    "description": "Nothing can hurt it for 1.5 seconds after a Rewind",
+    "change": {
+      "secondary": {
+        "type": "rewind",
+        "invulnerableTime": 1.5
+      }
+    }
+  },
   "ai": {
     "preferredRange": 302
   }

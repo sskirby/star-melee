@@ -54,6 +54,16 @@
     "droneLifetime": 4,
     "speed": 120
   },
+  "signature": {
+    "name": "Hot plasma",
+    "description": "The Plasma Cannon's shots fly half as fast again",
+    "change": {
+      "primary": {
+        "type": "projectile",
+        "speed": 1050
+      }
+    }
+  },
   "ai": {
     "preferredRange": 420
   }

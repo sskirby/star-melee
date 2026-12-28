@@ -70,6 +70,18 @@
       }
     ]
   },
+  "signature": {
+    "name": "Crossed wires",
+    "description": "The Point-of-View Gun swaps the enemy's two abilities as well",
+    "change": {
+      "primary": {
+        "type": "beam",
+        "status": {
+          "kind": "scramble"
+        }
+      }
+    }
+  },
   "ai": {
     "preferredRange": 252
   }

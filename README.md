@@ -423,7 +423,7 @@ runs of their own on the result screen. There is no daily run and no leaderboard
 If the other player loses the connection or leaves, the run waits for them for as long as you like. You can also carry on with a computer wingman, who flies and picks for them, or end the run.
 A guest who comes back gets their ship back, also from the computer. A guest whose host is gone carries on alone.
 
-`config/gauntlet.json` sets the fights, the upgrades, how often signatures and specials of beaten ships are offered, and the points. The signatures themselves are in `config/campaign.json`. Every setting is in
+`config/gauntlet.json` sets the fights, the upgrades, how often signatures and specials of beaten ships are offered, and the points. Each ship's signature is in its own file, `config/ships/<id>.json`. Every setting is in
 [docs/config-reference.md](docs/config-reference.md#configgauntletjson).
 
 ## Campaign

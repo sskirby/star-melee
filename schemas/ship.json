@@ -76,6 +76,9 @@
   },
   "secondary": {
    "$ref": "#/definitions/Ability"
+  },
+  "signature": {
+   "$ref": "#/definitions/ShipSignature"
   }
  },
  "required": [
@@ -1701,6 +1704,116 @@
     "spin",
     "jump"
    ]
+  },
+  "ShipSignature": {
+   "type": "object",
+   "properties": {
+    "name": {
+     "type": "string"
+    },
+    "description": {
+     "type": "string"
+    },
+    "change": {
+     "type": "object",
+     "properties": {
+      "primary": {
+       "$ref": "#/definitions/SignatureChange"
+      },
+      "secondary": {
+       "$ref": "#/definitions/SignatureChange"
+      },
+      "gear": {
+       "$ref": "#/definitions/SignatureGear"
+      }
+     },
+     "additionalProperties": false,
+     "patternProperties": {
+      "^_": {}
+     }
+    }
+   },
+   "required": [
+    "name",
+    "description",
+    "change"
+   ],
+   "additionalProperties": false,
+   "description": "The improvement that only this ship can get, in the campaign and the gauntlet: something new that it can do.",
+   "patternProperties": {
+    "^_": {}
+   }
+  },
+  "SignatureChange": {
+   "type": "object",
+   "properties": {
+    "type": {
+     "$ref": "#/definitions/AbilityType"
+    }
+   },
+   "required": [
+    "type"
+   ],
+   "additionalProperties": {
+    "$ref": "#/definitions/Json"
+   },
+   "description": "What a signature changes about an ability: any of its settings, for an ability of this type only.",
+   "patternProperties": {
+    "^_": {}
+   }
+  },
+  "AbilityType": {
+   "type": "string",
+   "enum": [
+    "projectile",
+    "beam",
+    "channel",
+    "shield",
+    "blink",
+    "teleport",
+    "rewind",
+    "summon",
+    "buff",
+    "area",
+    "cloak",
+    "maneuver",
+    "transform",
+    "improbability"
+   ]
+  },
+  "Json": {
+   "description": "Any parsed JSON value. Code that edits config generically (tweaks, migrations) works on these."
+  },
+  "SignatureGear": {
+   "type": "object",
+   "properties": {
+    "maw": {
+     "type": "object",
+     "properties": {
+      "crew": {
+       "$ref": "#/definitions/Positive"
+      },
+      "arc": {
+       "$ref": "#/definitions/Degrees",
+       "minimum": 1,
+       "maximum": 360
+      }
+     },
+     "required": [
+      "crew",
+      "arc"
+     ],
+     "additionalProperties": false,
+     "patternProperties": {
+      "^_": {}
+     }
+    }
+   },
+   "additionalProperties": false,
+   "description": "What a ship's signature builds into it (src/sim/gear.ts).",
+   "patternProperties": {
+    "^_": {}
+   }
   }
  },
  "patternProperties": {

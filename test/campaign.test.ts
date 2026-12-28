@@ -9,22 +9,23 @@ import { damageShip } from '../src/sim/damage.ts';
 import { calm, run, seated } from './arena.ts';
 import { improved, takes } from '../src/improvements.ts';
 import { flyBattle, playTurn, worldOf } from './campaign-player.ts';
-import { readJson, shipById, wellEquipped } from './helpers.ts';
+import { readJson, shipById, unsigned, wellEquipped } from './helpers.ts';
 import { optionText, outcomeText } from '../src/campaign-words.ts';
-import type { CampaignConfig, CampaignGuards, CampaignPlace, PlaceGuards } from '../src/types.ts';
+import type { CampaignConfig, CampaignGuards, CampaignPlace, PlaceGuards, ShipSignature } from '../src/types.ts';
 
-const { game, ships, campaign: shipped, gauntlet: { upgrades } } = await loadConfig(readJson);
+const { game, ships: shippedShips, campaign: shipped, gauntlet: { upgrades } } = await loadConfig(readJson);
+/** What two ships have for a signature in these tests: a plain number each, which is easy to tell. */
+const PLAIN: Record<string, ShipSignature> = {
+  iron_swarm: { name: 'Hot lasers', description: 'Its lasers hit harder', change: { primary: { type: 'projectile', damage: 2 } } },
+  golden_improbability: { name: 'Infinite tea', description: 'The Improbability Drive takes half the energy', change: { secondary: { type: 'improbability', energyCost: 5 } } },
+};
+const ships = shippedShips.map((s) => (PLAIN[s.id] ? { ...s, signature: PLAIN[s.id] } : s));
 const swarm = shipById(ships, 'iron_swarm'), raider = shipById(ships, 'chrome_raider');
 
 const guards: CampaignGuards = { ships: [1, 1], score: [14, 14], skill: 'easy', hazards: 'low' };
 const place = (over: Partial<CampaignPlace> = {}): CampaignPlace => ({ id: 'spot', look: 'wrecks', names: ['Spot'], description: '', count: 1, where: [0, 1], options: [{ name: 'Search', gives: { metal: 7, crew: 3 } }], alarm: 1, ...over });
-/** What two ships have for a signature in these tests: a plain number each, which is easy to tell. */
-const PLAIN: CampaignConfig['signatures'] = [
-  { ship: 'iron_swarm', name: 'Hot lasers', description: 'Its lasers hit harder', change: { primary: { type: 'projectile', damage: 2 } } },
-  { ship: 'golden_improbability', name: 'Infinite tea', description: 'The Improbability Drive takes half the energy', change: { secondary: { type: 'improbability', energyCost: 5 } } },
-];
 const rules = (over: Partial<CampaignConfig> = {}): CampaignConfig => ({
-  ...structuredClone(shipped), signatures: [...shipped.signatures.filter((s) => !PLAIN.some((one) => one.ship === s.ship)), ...PLAIN], start: { ...shipped.start, metal: 40, crew: 60, ships: ['iron_swarm', 'chrome_raider'] }, dominion: ['iron_swarm'], terrain: [], places: [place()], ...over,
+  ...structuredClone(shipped), start: { ...shipped.start, metal: 40, crew: 60, ships: ['iron_swarm', 'chrome_raider'] }, dominion: ['iron_swarm'], terrain: [], places: [place()], ...over,
 });
 /** A campaign with the ark on its first place already. */
 function there(over: Partial<CampaignConfig> = {}): Campaign {
@@ -1343,7 +1344,7 @@ test('after one improvement is taken, the next choice is up', () => {
 });
 
 test('without anything that a blueprint can take there is no choice', () => {
-  const c = Campaign.start(rules({ improvements: [], signatures: [], places: [place({ options: [{ name: 'Learn', gives: { improvements: 1 } }] })] }), ships, 1), { row, col } = c.state.places[0];
+  const c = Campaign.start(rules({ improvements: [], places: [place({ options: [{ name: 'Learn', gives: { improvements: 1 } }] })] }), unsigned(ships), 1), { row, col } = c.state.places[0];
   c.state.ark = { row, col };
   assert.deepEqual(c.act(0), { metal: 0, crew: 0, blueprints: [], lost: [] });
   assert.deepEqual(c.choices, []);
@@ -1453,7 +1454,7 @@ test('after a tweak a kept campaign has the blueprints its scans are enough for,
 test('an improvement with the id of an upgrade is offered once', () => {
   const [own] = shipped.improvements, { improvements } = Campaign.start(rules({ improvements: [{ ...own, id: 'engine' }] }), ships, 1, upgrades);
   assert.deepEqual(improvements.filter((i) => i.id === 'engine').map((i) => i.name), ['Bigger engine']);
-  const missing = Campaign.start(rules({ blueprints: { ...shipped.blueprints, upgrades: [own.id], rare: [] }, improvements: [own, { ...own, name: 'Twin' }], signatures: [] }), ships, 1, upgrades);
+  const missing = Campaign.start(rules({ blueprints: { ...shipped.blueprints, upgrades: [own.id], rare: [] }, improvements: [own, { ...own, name: 'Twin' }] }), unsigned(ships), 1, upgrades);
   assert.deepEqual(missing.improvements.filter((i) => !i.graft).map((i) => i.name), [own.name], 'one that no upgrade has is the campaign\'s own');
 });
 
@@ -1538,9 +1539,9 @@ test('computers can play the shipped campaign to its end', () => {
 const signatureOf = (c: Campaign, ship: string) => c.improvements.find((i) => i.signature?.ship === ship)!;
 
 test('a signature changes the abilities of its ship to others that the game can play, or builds something into it', () => {
-  const c = Campaign.start(rules({ signatures: shipped.signatures }), ships, 1, upgrades), signed = ships.filter((s) => signatureOf(c, s.id));
-  assert.equal(signed.length, shipped.signatures.length);
-  assert.equal(new Set(shipped.signatures.map((s) => s.name)).size, signed.length);
+  const c = Campaign.start(rules(), shippedShips, 1, upgrades), signed = shippedShips.filter((s) => signatureOf(c, s.id));
+  assert.equal(signed.length, shippedShips.length);
+  assert.equal(new Set(shippedShips.map((s) => s.signature!.name)).size, signed.length);
   for (const ship of signed) {
     const own = signatureOf(c, ship.id), built = improved(ship, [own]);
     assert.notDeepEqual([built.primary, built.secondary, built.gear], [ship.primary, ship.secondary, undefined], ship.id);
@@ -1640,11 +1641,11 @@ test('a signature that its ship has no room for any more drops out of the lists 
 
 /** A kept campaign, `saved`, read with a tweak that leaves two ships without a signature: one that it has, and one on offer. */
 function signaturesTweakedAway() {
-  const c = offered('signature:iron_swarm', 'engine'), without = rules({ signatures: rules().signatures.filter((s) => s.ship !== 'chrome_raider' && s.ship !== 'iron_swarm') });
+  const c = offered('signature:iron_swarm', 'engine');
   c.state.improved = { chrome_raider: ['signature:chrome_raider'] };
   c.state.offers!.push(['signature:iron_swarm', 'gyros']);
   const saved = JSON.stringify(c.state);
-  return { saved, tweaked: parseCampaign(saved, without, ships, upgrades)! };
+  return { saved, tweaked: parseCampaign(saved, rules(), unsigned(ships, 'chrome_raider', 'iron_swarm'), upgrades)! };
 }
 /** An engine and gyros have since gone to the ship that lost its signature, and the campaign is read without the tweak. */
 function tweakUndone() {
@@ -1656,7 +1657,7 @@ function tweakUndone() {
 
 test('a campaign goes on without the signature of a ship that a tweak has left without one', () => {
   const { tweaked } = signaturesTweakedAway();
-  assert.deepEqual([tweaked.choices.map((i) => i.id), tweaked.builtOf('chrome_raider')], [['engine'], improved(raider, [])]);
+  assert.deepEqual([tweaked.choices.map((i) => i.id), tweaked.builtOf('chrome_raider')], [['engine'], improved(unsigned([raider])[0], [])]);
 });
 
 test('the room of a signature that a tweak has taken away is kept', () => {
@@ -1732,7 +1733,7 @@ test('a graft of a special without a name is called after its ship', () => {
 
 /** A campaign with every blueprint and room for plenty. `may` says whether a ship that has these improvements could take another. */
 function anyGraft() {
-  const c = Campaign.start(rules({ signatures: shipped.signatures, blueprints: { ...shipped.blueprints, room: 9 } }), ships, 1, upgrades);
+  const c = Campaign.start(rules({ blueprints: { ...shipped.blueprints, room: 9 } }), shippedShips, 1, upgrades);
   const may = (ship: string, graft: string, improvements: string[] = []) => {
     c.state.blueprints = ships.map((s) => s.id);
     Object.assign(c.state, { offers: [[graft]], improved: { [ship]: improvements } });
@@ -1799,8 +1800,8 @@ test('a graft replaces the special and leaves what the signature does to the gun
 });
 
 test('now and then one of the improvements to choose from is a graft, of a ship that the ark can build', () => {
-  const learn = (grafts: { chance: number; room: number; does: Record<string, string> }, turn: number, gives: Record<string, number> = { improvements: 1 }, over: Partial<CampaignConfig> = {}) => {
-    const c = Campaign.start(rules({ ...over, blueprints: { ...shipped.blueprints, ...over.blueprints, grafts }, places: [place({ options: [{ name: 'Learn', gives }] })] }), ships, 1, upgrades), { row, col } = c.state.places[0];
+  const learn = (grafts: { chance: number; room: number; does: Record<string, string> }, turn: number, gives: Record<string, number> = { improvements: 1 }, over: Partial<CampaignConfig> = {}, from = ships) => {
+    const c = Campaign.start(rules({ ...over, blueprints: { ...shipped.blueprints, ...over.blueprints, grafts }, places: [place({ options: [{ name: 'Learn', gives }] })] }), from, 1, upgrades), { row, col } = c.state.places[0];
     Object.assign(c.state, { ark: { row, col }, turn });
     c.act(0);
     return c.choices.filter((i) => i.graft).map((i) => i.graft!.from.id);
@@ -1812,7 +1813,7 @@ test('now and then one of the improvements to choose from is a graft, of a ship 
   assert.ok(some > 6 && some < 28, `${some} of 40`);
   assert.deepEqual([often(0).flat(), often(1, { rareImprovements: 1 }).flat()], [[], []]);
   // (With no rare ones left, a vault gives ordinary ones.)
-  assert.deepEqual(turns.flatMap((turn) => learn({ ...shipped.blueprints.grafts, chance: 1 }, turn, { rareImprovements: 1 }, { signatures: [], blueprints: { ...shipped.blueprints, rare: [] } })), []);
+  assert.deepEqual(turns.flatMap((turn) => learn({ ...shipped.blueprints.grafts, chance: 1 }, turn, { rareImprovements: 1 }, { blueprints: { ...shipped.blueprints, rare: [] } }, unsigned(ships))), []);
 });
 
 /** A graft of the Chrome Raider waits, and no blueprint can take it just now. */

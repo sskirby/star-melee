@@ -12,7 +12,7 @@ import { hashText } from './net.ts';
 import { drawOpponents } from './opponents.ts';
 import type { HazardLevel } from './hazard-level.ts';
 import type { Seat } from './seats.ts';
-import { asFitting, canGraft, graftId, graftOf, improved, signatureId, type Fitting } from './improvements.ts';
+import { canGraft, graftId, graftOf, improved, signatureId, signatureOf, type Fitting } from './improvements.ts';
 import { suits } from './upgrades.ts';
 import type { Config, FittedShip, GauntletConfig, GauntletFight, ShipConfig } from './types.ts';
 import { rampUp } from './curves.ts';
@@ -20,7 +20,7 @@ import { rampUp } from './curves.ts';
 /** What a win offers: crew back, or an upgrade. That may be the ship's signature, or the special of the ship just beaten in place of its own. */
 export type Offer = { repair: number } | { upgrade: Fitting };
 
-/** What a run goes by: the signatures and what is said of a graft are the campaign's. */
+/** What a run goes by: what is said of a graft is the campaign's. */
 export type RunConfig = Pick<Config, 'ships' | 'gauntlet' | 'campaign'>;
 
 /** How far apart the seeds of a run's fights are. */
@@ -133,8 +133,8 @@ export class GauntletRun {
 
   /** The ship's signature, if it can still have that: not if it changes a special that a graft has replaced. */
   private get signature(): Fitting | null {
-    const own = this.campaign.signatures.find((s) => s.ship === this.base.id), { fitted } = this;
-    return own && !fitted.some((u) => u.signature || (u.graft && own.change.secondary)) ? asFitting(own) : null;
+    const own = signatureOf(this.base), { fitted } = this;
+    return own && !fitted.some((u) => u.signature || (u.graft && own.signature!.change.secondary)) ? own : null;
   }
 
   /** The special of the ship just beaten, in place of the one there is now, a graft too. Null if that is no use to this ship, or its signature needs its own special. */
@@ -165,13 +165,13 @@ export class GauntletRun {
 }
 
 /** The upgrade that a list of best runs calls this, if there still is one. */
-export function upgradeById({ ships, gauntlet, campaign }: RunConfig, id: string): Fitting | undefined {
-  const signature = campaign.signatures.find((s) => signatureId(s.ship) === id), from = ships.find((s) => graftId(s.id) === id);
-  return gauntlet.upgrades.find((u) => u.id === id) ?? (signature ? asFitting(signature) : from && graftOf(from)) ?? undefined;
+export function upgradeById({ ships, gauntlet }: Pick<RunConfig, 'ships' | 'gauntlet'>, id: string): Fitting | undefined {
+  const signed = ships.find((s) => signatureId(s.id) === id), from = ships.find((s) => graftId(s.id) === id);
+  return gauntlet.upgrades.find((u) => u.id === id) ?? (signed ? signatureOf(signed) : from && graftOf(from)) ?? undefined;
 }
 
-/** Tells whether two configs have the same gauntlet: its rules, the game's and the ships', and the signatures and grafts. */
-export const rulesHash = ({ game, ships, gauntlet, campaign: { signatures, blueprints: { grafts } } }: RunConfig & Pick<Config, 'game'>): string => hashText(JSON.stringify({ game, ships, gauntlet, signatures, grafts }));
+/** Tells whether two configs have the same gauntlet: its rules, the game's and the ships' (their signatures too), and the grafts. */
+export const rulesHash = ({ game, ships, gauntlet, campaign: { blueprints: { grafts } } }: RunConfig & Pick<Config, 'game'>): string => hashText(JSON.stringify({ game, ships, gauntlet, grafts }));
 
 // ---------------------------------------------------------------- best runs
 

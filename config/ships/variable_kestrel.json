@@ -64,6 +64,19 @@
     "damageMultiplier": 2,
     "lifetimeMultiplier": 0.5
   },
+  "signature": {
+    "name": "Guardian shield",
+    "description": "Shields on its left and right in Guardian mode soak up 3 damage, and are whole again after each change",
+    "change": {
+      "secondary": {
+        "type": "transform",
+        "sideShield": {
+          "soaks": 3,
+          "arc": 120
+        }
+      }
+    }
+  },
   "ai": {
     "preferredRange": 290
   }

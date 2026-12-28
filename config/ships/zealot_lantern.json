@@ -55,6 +55,16 @@
     "width": 6,
     "look": "projector"
   },
+  "signature": {
+    "name": "Thick plasma",
+    "description": "Plasma Torpedoes take two hits to shoot down",
+    "change": {
+      "primary": {
+        "type": "projectile",
+        "hitPoints": 2
+      }
+    }
+  },
   "ai": {
     "preferredRange": 450
   }

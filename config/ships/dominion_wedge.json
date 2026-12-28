@@ -49,6 +49,16 @@
     "pullForce": 12000,
     "look": "tractor"
   },
+  "signature": {
+    "name": "Clamps",
+    "description": "The Tractor Beam also slows what it holds",
+    "change": {
+      "secondary": {
+        "type": "channel",
+        "drag": 1
+      }
+    }
+  },
   "ai": {
     "preferredRange": 450
   }

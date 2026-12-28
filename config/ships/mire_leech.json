@@ -56,6 +56,16 @@
       "most": 5
     }
   },
+  "signature": {
+    "name": "Deep roots",
+    "description": "The Siphon Tendril steals two crew",
+    "change": {
+      "primary": {
+        "type": "beam",
+        "crewStolen": 2
+      }
+    }
+  },
   "ai": {
     "preferredRange": 160
   }
