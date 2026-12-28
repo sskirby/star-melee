@@ -8,11 +8,12 @@
 // The encoder is generic: entity references (a projectile's owner, a tractor
 // target) become { $e: id }, the central body becomes { $centralBody: 1 }, config objects
 // (ship stats, ability settings) become { $cfg: path } so both sides keep
-// sharing their own copies, and Sets become { $set: [...] }. New fields added
-// to the simulation are picked up without touching this file. That is also why
-// the encoder works on loosely typed JSON rather than the entity types.
+// sharing their own copies, and Sets become { $set: [...] }. New fields of the
+// things in it are picked up by themselves, and what there is in a World is in
+// things.ts, so neither touches this file. That is also why the encoder works on loosely typed JSON rather than the entity types.
 
-import { bodiesIn, WorldFullError, type World } from './sim.ts';
+import { WorldFullError, type World } from './sim.ts';
+import { bodiesIn, ENTITY_KINDS, ENTITY_LISTS, LISTS, numbersOf, SAVED } from './things.ts';
 import type { Json } from './types.ts';
 
 /** A saved world: JSON-safe, sent over the network as is. */
@@ -21,10 +22,6 @@ export type WorldState = Record<string, Json>;
 /** The World as the encoder sees it: its state fields by name. */
 type Fields = Record<string, Json>;
 
-const STATE_KEYS = ['time', 'nextId', 'ships', 'projectiles', 'drones', 'asteroids', 'wells', 'zones', 'walls', 'hazards', 'powerUps', 'powerUpTimer', 'gates', 'platforms', 'mines', 'convoys', 'transports', 'hulks', 'wards', 'wardGone', 'bodyChange', 'bodiesSoFar', 'bendingSince', 'parts', 'asteroidRespawnTimers', 'sight', 'over', 'winner', 'endTimer', 'held', 'leaving', 'towedBy', 'towed'];
-const ENTITY_LISTS = ['ships', 'projectiles', 'drones', 'asteroids'] as const;
-const ENTITY_KINDS = new Set(['ship', 'projectile', 'drone', 'asteroid']);
-const HAZARD_PHASES = ['calm', 'warning', 'firing'];
 const isList = (k: string) => (ENTITY_LISTS as readonly string[]).includes(k);
 
 /** Map every object inside the configs the world was built from to a path, so they can be sent by name. */
@@ -74,7 +71,7 @@ export function saveWorld(world: World): WorldState {
   const encEntity = (e: Json) => enc(e, true);
 
   const state: WorldState = {};
-  for (const k of STATE_KEYS) state[k] = isList(k) ? fields[k].map(encEntity) : enc(fields[k]);
+  for (const k of SAVED) state[k] = isList(k) ? fields[k].map(encEntity) : enc(fields[k]);
   state.rng = world.rng.state;
   // The match's central body size and gravity come from its seed; carry them so a
   // snapshot is complete on its own.
@@ -84,9 +81,7 @@ export function saveWorld(world: World): WorldState {
   return state;
 }
 
-/** Lists of other things that take time every step. */
-const OTHER_LISTS = ['wells', 'zones', 'walls', 'hazards', 'powerUps', 'gates', 'platforms', 'mines', 'convoys', 'transports', 'hulks', 'wards', 'parts', 'asteroidRespawnTimers'];
-/** The longest list inside anything in a saved world, and the longest trail of a ship that can rewind (20 places a second). */
+/** The longest list inside anything in a saved world (how many things it has is for World.maxBodies), and the longest trail of a ship that can rewind (20 places a second). */
 const MAX_LIST = 5000, MAX_TRAIL = 50_000;
 
 /** Whether a number from a saved world is a place in this list. */
@@ -94,7 +89,7 @@ const isIndex = (list: readonly unknown[], n: Json) => Number.isInteger(n) && n 
 
 /** Throws unless a saved world has the ships of this match and no more in it than this world may hold (World.maxBodies). */
 function checkSaved(world: World, state: WorldState): void {
-  const lists = [...ENTITY_LISTS, ...OTHER_LISTS, 'orphans'].map((k) => state[k]);
+  const lists = [...LISTS, 'asteroidRespawnTimers', 'orphans'].map((k) => state[k]);
   if (!lists.every(Array.isArray)) throw new Error('a saved world without its lists');
   const bodies = bodiesIn(state as Parameters<typeof bodiesIn>[0]) + state.orphans.length;
   if (bodies > world.maxBodies) throw new WorldFullError(`a saved world with ${bodies} things in it`);
@@ -143,7 +138,7 @@ export function loadWorld(world: World, state: WorldState): void {
     return out;
   };
   for (const [obj, raw] of shells) for (const [k, x] of Object.entries(raw)) if (!UNSAFE.has(k)) obj[k] = dec(x, k === 'trail' ? MAX_TRAIL : MAX_LIST);
-  for (const k of STATE_KEYS) fields[k] = isList(k) ? state[k].map((raw: Fields) => byId.get(raw.id)) : dec(state[k]);
+  for (const k of SAVED) fields[k] = isList(k) ? state[k].map((raw: Fields) => byId.get(raw.id)) : dec(state[k], (LISTS as readonly string[]).includes(k) ? Infinity : MAX_LIST);
   world.ships.forEach((s, i) => { s.cfg = world.fleets[i][s.nth]; }); // the ships themselves are never the sender's to change
   world.rng.state = state.rng;
   world.loads++;
@@ -163,26 +158,7 @@ export function hashWorld(world: World): number {
   };
   mix(world.nextId);
   mix(world.rng.state);
-  mix(world.wells.length);
-  for (const w of world.wells) { mix(w.x); mix(w.y); mix(w.t); }
-  mix(world.zones.length);
-  for (const z of world.zones) { mix(z.x); mix(z.y); mix(z.t); }
-  mix(world.walls.length);
-  for (const w of world.walls) { mix(w.x); mix(w.y); mix(w.t); }
-  // A match has its hazard from start to end, or as long as its central body is the same, which is mixed in below: its count needs no mixing (and planet matches hash as they always did).
-  for (const z of world.hazards) { mix(HAZARD_PHASES.indexOf(z.phase)); mix(z.t); mix(z.angle); mix(z.front); mix(z.caught.length); }
-  if (world.bodyChanges) { mix(world.bodiesSoFar); mix(world.bendingSince ?? -1); mix(world.bodyChange?.since ?? Infinity); mix(world.centralBody.r); mix(world.GM); for (const e of [...world.mines, ...world.platforms]) mix(e.presence ?? 1); }
-  mix(world.powerUpTimer);
-  for (const p of world.powerUps) { mix(p.id); mix(p.x); mix(p.y); mix(p.presence ?? 1); mix(p.t); }
-  for (const g of world.gates) { mix(g.id); mix(g.x); mix(g.y); mix(g.t); }
-  for (const p of world.platforms) { mix(p.id); mix(p.x); mix(p.y); mix(p.angle); mix(p.hp); mix(p.aim); mix(p.rest); }
-  for (const c of world.convoys) { mix(c.sent); mix(c.caught); mix(c.away); mix(c.t); }
-  for (const m of world.mines) { mix(m.id); mix(m.x); mix(m.y); mix(m.hp); mix(m.fuse); }
-  for (const t of world.transports) { mix(t.id); mix(t.x); mix(t.y); mix(t.hp); }
-  for (const h of world.hulks) { mix(h.x); mix(h.y); mix(h.vx); mix(h.vy); mix(h.angle); mix(h.by ?? -1); mix(h.length); }
-  for (const side of world.towed) mix(side);
-  for (const w of world.wards) { mix(w.x); mix(w.y); mix(w.hp); mix(w.next); }
-  for (const p of world.parts) { mix(p.id); mix(p.x); mix(p.y); mix(p.angle); mix(p.hp); mix(p.aim); mix(p.rest); }
+  for (const n of numbersOf(world)) mix(n);
   for (const s of world.ships) for (const l of s.limpets ?? []) { mix(l.id); mix(l.x); mix(l.y); }
   for (const s of world.ships) { if (s.sideShield) mix(s.sideShield); if (s.recalled) mix(1); if (s.spool?.back) { mix(s.spool.back.x); mix(s.spool.back.y); } }
   for (const d of world.drones) if (d.captives) mix(d.captives);

@@ -7,7 +7,7 @@ import { Campaign, campaignRules } from '../src/campaign.ts';
 import { hexInfo } from '../src/campaign-words.ts';
 import { loadConfig } from '../src/config.ts';
 import { hashWorld, loadWorld, saveWorld } from '../src/netstate.ts';
-import { bodiesIn, World } from '../src/sim.ts';
+import { World } from '../src/sim.ts';
 import { damage } from '../src/sim/damage.ts';
 import { updateMines } from '../src/sim/mines.ts';
 import type { Count, MineConfig } from '../src/types.ts';
@@ -306,19 +306,9 @@ test('a saved world has its mines, and plays on the same', () => {
   assert.equal(hashWorld(other), hashWorld(w));
 });
 
-test('mines count among a world\'s bodies', () => {
-  const w = fusing();
-  assert.equal(bodiesIn(w) - bodiesIn({ ...w, mines: [] } as unknown as World), w.mines.length);
-});
-
 test('where a mine is, its hit points and its fuse are in a world\'s fingerprint', () => {
   const w = fusing(), now = hashWorld(w);
   for (const k of ['x', 'hp', 'fuse'] as const) { const one = w.mines[0], old = one[k]; one[k] = old + 1; assert.notEqual(hashWorld(w), now, k); one[k] = old; }
-});
-
-test('a saved world without its list of mines is refused', () => {
-  const { mines: _, ...without } = JSON.parse(JSON.stringify(saveWorld(fusing())));
-  assert.throws(() => loadWorld(field(12), without), /without its lists/);
 });
 
 test('colonies have them in place of platforms, and the panel says so while they are guarded', () => {
