@@ -8,7 +8,7 @@
 //   node tools/pr.ts clean <branch>   once its PR is merged: stop the branch's local server, remove its worktree, delete it
 //
 // `merge` only checks that a PR is ready. Whether an agent may merge it at all is for the owner to say
-// (CLAUDE.md, Merging). It needs GitHub's `gh`, signed in.
+// (the /merge skill, .claude/skills/merge/SKILL.md). It needs GitHub's `gh`, signed in.
 
 import { execFile, execFileSync, spawnSync } from 'node:child_process';
 import { existsSync, realpathSync } from 'node:fs';
@@ -28,7 +28,7 @@ const GIVE_UP_MINUTES = 20, GIVE_UP_QUEUE_MINUTES = 120;
 const LOOKS_FOR_CHECK = 6, LOOKS_FOR_DEPLOY = 30;
 /** How many times to bring in main before giving up, if something else is merged each time. */
 const TRIES = 5;
-/** The checks a PR needs (CLAUDE.md, Merging). */
+/** The checks a PR needs (.claude/skills/merge/SKILL.md). */
 const CI = 'CI passed'; // and STAMPS
 /** The job that sets STAMPS (.github/workflows/stamps.yml). */
 const STAMPS_JOB = 'Look for the stamps';
@@ -277,7 +277,7 @@ async function live(commit: string): Promise<void> {
   if (deploy.conclusion === 'success') { console.log(`${which} is live, and the check of the live site passed.\n${lookForErrors()}`); return; }
   const { jobs } = await json<{ jobs: Check[] }>(`actions/runs/${deploy.id}/jobs?per_page=100`);
   throw new Stop(`The deploy of ${which} ended in ${deploy.conclusion}: ${deploy.html_url}\n\n${await explain(standing(jobs, []).failed)}\n
-What to do is in CLAUDE.md, Merging. To run what failed once more:
+What to do is in .claude/skills/merge/SKILL.md. To run what failed once more:
 gh api -X POST ${REPO}/actions/runs/${deploy.id}/rerun-failed-jobs && node tools/pr.ts live ${commit}`);
 }
 

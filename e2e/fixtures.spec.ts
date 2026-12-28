@@ -1,5 +1,6 @@
 // The shared helpers in fixtures.ts that a test could not tell had stopped working.
 import { test, expect, noPixels } from './fixtures.ts';
+import type { Page } from '@playwright/test';
 
 test('noPixels leaves the GPU no clearing or copying to do', async ({ page }) => {
   await noPixels(page);
@@ -31,3 +32,17 @@ test('noPixels leaves the GPU no clearing or copying to do', async ({ page }) =>
   });
   expect(red).toEqual({ cleared: 0, source: 255, copied: 0 });
 });
+
+/** How wide the page draws a text in this font. */
+const widthIn = async (page: Page, family: string) => {
+  await page.setContent(`<span style="font: 100px ${family}">Choose the ships</span>`);
+  return page.evaluate(() => document.querySelector('span')!.getBoundingClientRect().width);
+};
+
+// Without it, a layout that fits where it was made is cut off on CI. (A Mac's browser takes no fonts from tools/fonts.conf.)
+for (const [family, font, width] of [['system-ui', 'DejaVu Sans', 855.7], ['Arial', 'DejaVu Sans', 855.7], ['ui-monospace', 'DejaVu Sans Mono', 963.3], ['monospace', 'DejaVu Sans Mono', 963.3]] as const) {
+  test(`${family} is ${font} on every Linux machine that runs these tests`, async ({ page }) => {
+    test.skip(process.platform !== 'linux');
+    expect(await widthIn(page, family)).toBeCloseTo(width, 0);
+  });
+}

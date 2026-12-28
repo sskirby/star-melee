@@ -31,6 +31,8 @@ export interface SavedRatings {
   balance: number | null;
   seed: number;
   fights: number;
+  /** The two ships of each fight were of different kinds (--mixed). */
+  mixed?: boolean;
   ratings: { id: string; rating: number; low: number; high: number; share: number }[];
 }
 
