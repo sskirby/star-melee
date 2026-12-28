@@ -56,6 +56,13 @@ test('what is only seen, heard or read is no change of the balance', () => {
   assert.equal(adds(all(2)), 0);
 });
 
+test('a setting that only got a new name is no change of the balance', () => {
+  const named = (name: string, on: boolean) => ({ [GAME]: { ...game, combat: { [name]: on } } });
+  assert.equal(adds(named('friendlyFire', true)), 1, 'there is a setting to rename');
+  assert.equal(adds(named('ownShotsHurt', true)), 0);
+  assert.equal(adds(named('ownShotsHurt', false)), 1, 'its value still counts');
+});
+
 // One test for these too: every count runs git over the whole history.
 test('a signature counts once a gauntlet can offer it, and the rest of the campaign never does', () => {
   const campaign = (damage: number, rest = 1) => ({ 'config/campaign.json': { signatures: [{ ship: 'a', name: `A${rest}`, change: { damage } }], places: rest } });

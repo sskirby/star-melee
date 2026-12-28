@@ -59,6 +59,18 @@
       "hurtsOwner": true
     }
   },
+  "signature": {
+    "name": "Shaped blast",
+    "description": "The Nova Bomb doesn't hurt its own ship",
+    "change": {
+      "secondary": {
+        "type": "projectile",
+        "explode": {
+          "hurtsOwner": false
+        }
+      }
+    }
+  },
   "ai": {
     "preferredRange": 192
   }

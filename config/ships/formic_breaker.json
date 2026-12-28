@@ -60,6 +60,19 @@
       }
     }
   },
+  "signature": {
+    "name": "Cold chain",
+    "description": "The Flash Rifle's frost leaps on to two more targets",
+    "change": {
+      "primary": {
+        "type": "beam",
+        "chain": {
+          "jumps": 2,
+          "range": 220
+        }
+      }
+    }
+  },
   "ai": {
     "preferredRange": 240
   }

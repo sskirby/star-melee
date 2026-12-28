@@ -2,6 +2,7 @@
 // in words a player can act on. PeerJS is replaced by a stand-in the tests drive.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
 import { NetLink, PeerChannel, JoinError, joinError, playersCanMend, linkCode, NO_GAME, KEYS_BUFFER_LIMIT, type BrokerState, type Channel, type JoinStage } from '../src/net.ts';
 import type { NetConfig } from '../src/types.ts';
 import { OnlineLobby } from '../src/online.ts';
@@ -773,6 +774,17 @@ for (const [what, sent, kept] of [
     assert.equal(withoutInviteCode(sent), kept);
   });
 }
+
+for (const prefix of ['star-melee-', 'kirby-melee-']) {
+  test(`a room's name at the broker, ${prefix} and its code, stays out of reports`, () => {
+    assert.equal(withoutPrivateNames(`Could not connect to peer ${prefix}ABCDE`), `Could not connect to peer ${prefix}(room)`);
+  });
+}
+
+test('the shipped room prefix is one that reports leave the code out of', () => {
+  const net = JSON.parse(readFileSync(new URL('../config/net.json', import.meta.url), 'utf8')) as NetConfig;
+  assert.equal(withoutPrivateNames(`${net.roomPrefix}ABCDE`), `${net.roomPrefix}(room)`);
+});
 
 test('invite codes stay out of everything else in a report, however deep', () => {
   const span = { name: '/', attributes: { 'url.full': { value: 'https://x/?join=ABCDE' } }, breadcrumbs: [{ message: 'Could not connect to peer kirby-melee-ABCDE' }], release: 'kirby-melee-tweaks' };

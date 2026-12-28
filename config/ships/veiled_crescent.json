@@ -47,6 +47,19 @@
     "zeroVelocity": true,
     "ignoreGravity": true
   },
+  "signature": {
+    "name": "Neutron shock",
+    "description": "The Neutron Lance shuts down what it hits for a second",
+    "change": {
+      "primary": {
+        "type": "beam",
+        "status": {
+          "kind": "shutdown",
+          "duration": 1
+        }
+      }
+    }
+  },
   "ai": {
     "preferredRange": 360
   }

@@ -55,6 +55,16 @@
     "drag": 1.5,
     "look": "web"
   },
+  "signature": {
+    "name": "Long web",
+    "description": "The Stasis Webifier reaches twice as far",
+    "change": {
+      "secondary": {
+        "type": "channel",
+        "range": 900
+      }
+    }
+  },
   "ai": {
     "preferredRange": 450
   }

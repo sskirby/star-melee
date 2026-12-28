@@ -1,7 +1,7 @@
 // The gauntlet's screens in a browser: buttons, focus, layout and touch. (A run's flow: test/gauntlet-run.test.ts; its rules: test/gauntlet.test.ts.)
 import { test, expect, noPixels, openGame, waitForGame } from './fixtures.ts';
-import type { Page } from '@playwright/test';
-import { hashOf, MARK_LENGTH } from '../src/sent-run.ts';
+import type { Locator, Page } from '@playwright/test';
+import { hashOf, MARK_LENGTH, SEASON } from '../src/sent-run.ts';
 import { loadConfig } from '../src/config.ts';
 import { upgradeById, type Offer } from '../src/gauntlet.ts';
 import { readJson } from '../test/helpers.ts';
@@ -153,6 +153,39 @@ test('a player sees a mark on a run whose name was replaced, and gives it theirs
   await expect(page.locator('.rename-run')).toBeFocused(); // or the next Enter would start a run
   await expect(page.locator('.stand-in')).toHaveCount(0);
   expect(asked).toEqual([{ secret, name: 'Juno', sameDay: [] }]);
+});
+
+test('the leaderboard: an empty new season, the season before it, and back', async ({ page }) => {
+  const old = [{ id: 1, name: 'Ann', ship: 'red_marlin', points: 900, won: 8, of: 8, upgrades: ['gyros'], repairs: 1, at: 1, balance: 3 }];
+  let down = false;
+  await page.route(/workers\.dev\/runs/, (route) => (down ? route.abort() : route.fulfill({ json: { runs: route.request().url().endsWith(`=${SEASON}`) ? [] : old }, headers: { 'access-control-allow-origin': '*' } })));
+  await openGauntlet(page);
+  await page.getByRole('button', { name: 'Leaderboard' }).click();
+  // Each button here goes once it has done its job, and the next Enter, meant for it, must not start a run.
+  const enterTwice = async (button: Locator) => {
+    await button.focus();
+    await page.keyboard.press('Enter');
+    await expect(button).toHaveCount(0);
+    await page.keyboard.press('Enter');
+    await tick(page, 2);
+    expect(await page.evaluate(() => window.kirbyMelee.overlay)).toBe('menu');
+  };
+  down = true;
+  await page.locator('#btn-season-before').click();
+  const again = page.locator('#gauntlet').getByRole('button', { name: 'Try again' });
+  await expect(again).toBeVisible();
+  down = false;
+  await enterTwice(again);
+  await expect(page.locator('.shared-runs li')).toHaveCount(1);
+  await page.getByRole('button', { name: 'The season after' }).click();
+  await enterTwice(page.locator('#btn-season-before'));
+  await page.getByRole('button', { name: 'The season after' }).click();
+  await expect(page.locator('#gauntlet')).toContainText(`Season ${SEASON}, now`);
+  // The next look begins with the newest season.
+  await page.getByRole('button', { name: 'The season before' }).click();
+  await page.getByRole('button', { name: 'Your best runs' }).click();
+  await page.getByRole('button', { name: 'Leaderboard' }).click();
+  await expect(page.locator('#btn-season-before')).toBeVisible();
 });
 
 test('the leaderboard: look at it from the menu, and send a run to it under a typed name', async ({ page }) => {

@@ -59,6 +59,18 @@
     "drainTime": 6,
     "droneLifetime": 16
   },
+  "signature": {
+    "name": "Finer facets",
+    "description": "Burst Crystals break into twelve shards",
+    "change": {
+      "primary": {
+        "type": "projectile",
+        "burst": {
+          "count": 12
+        }
+      }
+    }
+  },
   "ai": {
     "preferredRange": 450
   }

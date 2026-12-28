@@ -138,8 +138,9 @@ Runs that were deleted or taken off since count only in `stored`. Those that the
 ## A new list
 
 Raise `SEASON` in `src/sent-run.ts` when a change to the balance or the points makes new runs unfair to compare with
-old ones. Runs played on that release or a later one go on a new list. The best runs of the old lists stay in the database, and the
-service still gives them out (`/runs?season=1`), but the game shows only the newest.
+old ones, and say what changed in `SEASON_NEWS` beside it: players read that for as long as the new list is empty. Runs played on that
+release or a later one go on the new list. The best runs of the old lists stay in the database, and players go back to them with the
+arrows above the list (`/runs?season=1`).
 
 ## Taking an entry off
 

@@ -13,7 +13,7 @@ import { AIPilot } from '../src/ai.ts';
 import { makeRng } from '../src/util.ts';
 import { configSchemas } from '../tools/config-schemas.ts';
 import { tweakedReadJson, parseTweaks, exportTweaks, checkTweakFiles } from '../src/tweaks.ts';
-import { cpuTime } from './helpers.ts';
+import { cpuTime, shipById } from './helpers.ts';
 import type { Json, TweakFiles } from '../src/types.ts';
 
 const fsRead = async (path: string) => {
@@ -521,42 +521,46 @@ for (const [what, tweak, says] of [
   says('an ark that is not in the list', { ark: { ship: 'raft' } }, 'ark.ship is "raft", which is not a ship in the ship list');
 }
 
-const TWINS = { ship: 'talon_interceptor', name: 'Twins', description: 'Torpedoes in pairs', change: { secondary: { type: 'projectile', count: 2 } } };
-const signed = (...signatures: object[]) => ({ [CAMPAIGN]: { signatures } });
-/** The tweaks load, this is pointed out, and so many signatures are left. */
-async function assertLeftOut(files: TweakFiles, left: number, ...says: string[]): Promise<void> {
+const TWINS = { name: 'Twins', description: 'Torpedoes in pairs', change: { secondary: { type: 'projectile', count: 2 } } };
+/** The Talon has this for a signature, in place of its own. */
+const signed = (signature: { change: object }): TweakFiles => ({ [TALON]: { signature: { ...signature, change: { ...signature.change } } } });
+const talonsOwn = async (files: TweakFiles) => shipById((await load(files)).ships, 'talon_interceptor').signature;
+/** The tweaks load, this is pointed out, and the Talon has no signature. */
+async function assertLeftOut(files: TweakFiles, ...says: string[]): Promise<void> {
   await assertPointsOut(files, ...says);
-  assert.equal((await load(files)).campaign.signatures.length, left);
+  assert.equal(await talonsOwn(files), undefined);
 }
 
 test('a signature that goes with its ship stays', async () => {
-  assert.equal((await load(signed(TWINS))).campaign.signatures.length, 1);
+  assert.equal((await talonsOwn(signed(TWINS)))!.name, 'Twins');
 });
 
 test('a signature for a type of ability that the ship no longer has is left out', async () => {
   // The player gave the Talon a cloak in place of its torpedoes.
   const cloak = { type: 'cloak', name: 'Cloak', energyCost: 6, color: '#88ffcc' }, talon = (await fsRead(TALON)).secondary;
-  const files = { ...signed(TWINS), [TALON]: { secondary: { ...Object.fromEntries(Object.keys(talon).map((k) => [k, null])), ...cloak } } };
-  await assertLeftOut(files, 0, 'signatures[', '] is for an ability of the type "projectile", and the ship has a secondary of the type "cloak", so there is none for it');
+  const files = { [TALON]: { ...signed(TWINS)[TALON], secondary: { ...Object.fromEntries(Object.keys(talon).map((k) => [k, null])), ...cloak } } };
+  await assertLeftOut(files, 'talon_interceptor.json: signature is for an ability of the type "projectile", and the ship has a secondary of the type "cloak", so it goes without');
 });
 
-test('a second signature for one ship is left out', async () => {
-  await assertLeftOut(signed(TWINS, TWINS), 1, 'signatures[1].ship is the same as signatures[0].ship');
+test('a signature that is not whole is left out, and doesn\'t keep the game from starting', async () => {
+  await assertLeftOut({ [TALON]: { signature: { change: { primary: { damage: 2 } } } } }, 'talon_interceptor.json: signature.change.primary.type');
 });
 
-test('a signature for a ship that there is not is left out, and the name meant is said', async () => {
-  await assertLeftOut(signed({ ...TWINS, ship: 'talon_intercepter' }), 0, 'signatures[0].ship is "talon_intercepter", which is not a ship', 'did you mean "talon_interceptor"');
+test('mistakes in a signature hide none in the rest of the ship\'s file', async () => {
+  const many = Object.fromEntries(Array.from({ length: 200 }, (_, i) => [`k${i}`, 1e31]));
+  await assert.rejects(load({ [TALON]: { signature: { change: { primary: { type: 'projectile', ...many } } }, ai: { preferredRange: 'far' } } }), /ai\.preferredRange must be a number/);
 });
 
-test('a signature for a ship that is not like any in the game is not remarked on', async () => {
-  await loadConfig(tweakedReadJson(fsRead, signed({ ...TWINS, ship: 'raft' })), (problems) => assert.fail(describeProblems(problems)));
+test('a ship can do without a signature', async () => {
+  assert.equal(await talonsOwn({ [TALON]: { signature: null } }), undefined);
+  await loadConfig(tweakedReadJson(fsRead, { [TALON]: { signature: null } }), (problems) => assert.fail(describeProblems(problems)));
 });
 
 for (const [what, secondary, says] of [
   ['a count of less than none', { type: 'projectile', count: -1 }, 'count'],
   ['far too many shots', { type: 'projectile', count: 500, salvo: { count: 20, interval: 0.1 } }, 'shots'],
 ] as const) {
-  test(`a signature that would give its ship ${what} is left out`, () => assertLeftOut(signed({ ...TWINS, change: { secondary } }), 0, 'signatures[0] doesn\'t go with', says));
+  test(`a signature that would give its ship ${what} is left out`, () => assertLeftOut(signed({ ...TWINS, change: { secondary } }), 'talon_interceptor.json: signature doesn\'t go with', says));
 }
 
 test('a broken file is an error, even one the game can do without', async () => {

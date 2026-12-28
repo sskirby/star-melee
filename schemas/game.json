@@ -436,7 +436,7 @@
   "combat": {
    "type": "object",
    "properties": {
-    "friendlyFire": {
+    "ownShotsHurt": {
      "type": "boolean"
     },
     "projectileArmTime": {
@@ -453,7 +453,7 @@
     }
    },
    "required": [
-    "friendlyFire",
+    "ownShotsHurt",
     "projectileArmTime",
     "repeatsPerSecond",
     "secondaryRepeatsPerSecond",
