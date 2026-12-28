@@ -306,7 +306,7 @@ test('online the score of two teams goes on when the players of one sit in anoth
   r.settle();
   match(r, 0);
   await reload(r);
-  if (r.host.crowd[3].side === 0) r.watchers[1].switchSide(3);
+  r.watchers[1].switchSide(3);
   r.settle();
   assert.deepEqual(r.host.crowd.map((s) => s.side), [0, 1, 1, 1]);
   match(r, 0);
