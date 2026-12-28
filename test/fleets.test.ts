@@ -1,7 +1,7 @@
 // The two teams of a melee before they fight (src/fleets.ts): who is on which side, and the ships and budget of each.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { drawFleet, fitFleets, keptOf, sideBudget, sideSizes, takeSides, toggleKept, type SideFleet } from '../src/fleets.ts';
+import { checkFleets, drawFleet, fitFleets, keptOf, sideBudget, sideSizes, takeSides, toggleKept, type SideFleet } from '../src/fleets.ts';
 import { teamFits } from '../src/teams.ts';
 import { ships } from './arena.ts';
 import { shipped } from './room.ts';
@@ -64,4 +64,14 @@ test('a new draw leaves the ships that are kept, until they are let go', () => {
   assert.deepEqual(keptOf(fleet), [1]);
   fleet.team = fleet.team.toReversed().concat(first);
   assert.deepEqual(keptOf(fleet), [], 'said of other ships');
+});
+
+test('fleets kept over a reload are read back as they were', () => {
+  const fleets: SideFleet[] = [{ budget: 120, extra: 10, team: ['a', 'b'], keep: { of: 'a,b', places: [1] } }, { budget: 110, extra: 0, team: ['c'] }];
+  assert.deepEqual(checkFleets(JSON.parse(JSON.stringify(fleets))), fleets);
+});
+
+test('nonsense that was kept for fleets is refused', () => {
+  const fleet = { budget: 120, extra: 0, team: ['a'] };
+  for (const odd of [undefined, null, 'x', [null], [{}], [{ ...fleet, budget: '120' }], [{ ...fleet, extra: null }], [{ ...fleet, team: [5] }], [fleet, fleet, fleet]]) assert.equal(checkFleets(odd), null, JSON.stringify(odd));
 });

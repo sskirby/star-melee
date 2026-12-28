@@ -1,4 +1,4 @@
-// Sounds are synthesized from config/sound.json (src/audio.ts). These render every
+// Sounds are synthesized from config/sound.json (src/synth.ts). These render every
 // recipe offline and play them live, so a broken recipe or synth change fails here.
 import { test, expect, openGame, tickUntil, waitForGame } from './fixtures.ts';
 import type { Page } from '@playwright/test';

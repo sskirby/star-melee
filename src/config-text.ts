@@ -4,7 +4,7 @@ import { defaultKeymap, history, historyKeymap, indentMore, isolateHistory, redo
 import { json } from '@codemirror/lang-json';
 import { bracketMatching, syntaxHighlighting } from '@codemirror/language';
 import { openSearchPanel, search, searchKeymap } from '@codemirror/search';
-import { Annotation, Compartment, EditorState, StateEffect, StateField } from '@codemirror/state';
+import { Annotation, EditorState, StateEffect, StateField } from '@codemirror/state';
 import { Decoration, EditorView, gutter, GutterMarker, keymap, type DecorationSet } from '@codemirror/view';
 import { classHighlighter } from '@lezer/highlight';
 import { diffHunks, revertHunk, type Hunk } from './linediff.ts';
@@ -112,7 +112,6 @@ export class ConfigText {
   readonly view: EditorView;
   /** What the box is called for a screen reader. */
   private label = '';
-  private readonly readOnly = new Compartment();
   private readonly on: ConfigTextOptions;
 
   constructor(options: ConfigTextOptions) {
@@ -144,7 +143,6 @@ export class ConfigText {
           },
         },
       }),
-      this.readOnly.of(EditorState.readOnly.of(false)),
       EditorView.darkTheme.of(true),
       EditorView.contentAttributes.of(() => ({ 'aria-label': this.label })),
       EditorView.updateListener.of((u) => {
@@ -163,20 +161,16 @@ export class ConfigText {
   /** Where the cursor is: characters before it. */
   get cursor(): number { return this.view.state.selection.main.head; }
 
-  get locked(): boolean { return this.view.state.readOnly; }
-  set locked(locked: boolean) { this.view.dispatch({ effects: this.readOnly.reconfigure(EditorState.readOnly.of(locked)) }); }
-
   /** Whether this is the element that is typed in. */
   is(el: EventTarget | null): boolean { return el === this.view.contentDOM; }
 
   /** Show a file. `afresh`: another one than before, so Undo doesn't go back past this. */
   show(text: string, { label, originals, afresh }: { label: string; originals: Originals; afresh: boolean }): void {
     this.label = label;
-    const { view, locked } = this, same = this.text === text;
+    const { view } = this, same = this.text === text;
     if (afresh) {
       const focused = view.dom.contains(document.activeElement); // (perhaps in the search, which goes)
       view.setState(this.stateOf(text));
-      this.locked = locked;
       if (focused) view.focus();
     }
     // (An edit of its own for Undo.)
@@ -191,7 +185,6 @@ export class ConfigText {
   /** Indent, as Tab does: the lines selected, or the text after the cursor. */
   indent(): void {
     const { view } = this, { state } = view;
-    if (state.readOnly) return;
     if (state.selection.ranges.some((r) => !r.empty)) indentMore(view);
     else view.dispatch(state.replaceSelection('  '), { userEvent: 'input', scrollIntoView: true });
   }

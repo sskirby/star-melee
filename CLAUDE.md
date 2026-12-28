@@ -14,9 +14,9 @@ The game is built with Vite (`vite.config.ts`) into `dist/`, which GitHub
 Actions deploys to GitHub Pages on every push to `main`. Libraries (three.js,
 PeerJS) come from npm, pinned exactly in `package.json` and the lockfile, and
 are bundled; nothing loads from a CDN. Add a library with
-`npm install --save-exact`, any version only once it has been out for 7 days (`.claude/rules/libraries.md`). Don't import the JSON in `config/`: the game
-fetches it at run time and the build copies the folder unchanged, so mods and
-saved tweaks keep working on a built copy. Only `src/shipped-config.ts` imports it, for what a mod leaves out.
+`npm install --save-exact`, any version only once it has been out for 7 days (`.claude/rules/libraries.md`). The JSON in `config/`
+is bundled too: only `src/shipped-config.ts` imports it, and a new file there is added to its list. Whoever needs a file
+reads it through a `ReadJson`, so that tweaks (`src/tweaks.ts`: a player's own, imported or an online host's) go on top. Those are the only way to mod the game: nobody edits the files of a built copy.
 
 ## Rules for some of the files
 
@@ -27,7 +27,7 @@ the one you need before you change such files, or review a change to them:
 |---|---|
 | `browser-tests.md` | `e2e/`, `live/` |
 | `config.md` | `config/`, `src/types.ts`, `src/abilities/`: config files, their types and descriptions, abilities' fields. Renaming or removing a field needs a migration, or players lose their tweaks. |
-| `design.md` | `src/sim/`, `src/abilities/`, `src/ai/`, `src/audio.ts`, the campaign and `config/`: how the owner wants the game to play and sound. Read it before proposing something new, too. |
+| `design.md` | `src/sim/`, `src/abilities/`, `src/ai/`, `src/audio.ts`, `src/synth.ts`, the campaign and `config/`: how the owner wants the game to play and sound. Read it before proposing something new, too. |
 | `drawing.md` | Anything with three.js: `src/fx/`, `src/views/`, `src/hulls/`, `src/render.ts` |
 | `libraries.md` | `package.json`, lockfiles, `.npmrc`, workflows |
 | `ui.md` | Menus, overlays, the HUD, `styles.css` |

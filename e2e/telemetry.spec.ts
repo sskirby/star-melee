@@ -122,18 +122,7 @@ test.describe('errors before error reporting has loaded', () => {
   });
 });
 
-test('a config file that fails to load is reported', async ({ page }) => {
-  const bodies: string[] = [];
-  await page.route('https://*.sentry.io/**', (route) => {
-    bodies.push(route.request().postData() ?? '');
-    return route.fulfill({ status: 200, body: '{}' });
-  });
-  await page.route('**/config/game.json', (route) => route.fulfill({ status: 404, body: '' }));
-  await openGame(page, { query: '?telemetry', wait: false });
-  await expect.poll(() => errorsSent(bodies), { timeout: 15000 }).toEqual(['Could not load config/game.json (404)']);
-});
-
-test('a dropped connection or a browser without WebGL, which the player can mend, is logged and is no error', async ({ page }) => {
+test('a browser without WebGL, which the player can mend, is logged and is no error', async ({ page }) => {
   const bodies: string[] = [];
   await page.route('https://*.sentry.io/**', (route) => {
     bodies.push(route.request().postData() ?? '');
@@ -141,18 +130,14 @@ test('a dropped connection or a browser without WebGL, which the player can mend
   });
   const logged = (words: RegExp) => logsSent(bodies).filter((l) => words.test(l.body)).map((l) => [l.level, l.attributes.where.value, l.attributes.tweaked.value]);
   const list = JSON.parse(await readFile('config/ships/index.json', 'utf8'));
-  await page.route('**/config/ships/my_secret_ship.json', (route) => route.abort());
-  await openGame(page, { query: '?telemetry', tweaks: { 'config/ships/index.json': { ships: [...list.ships, 'my_secret_ship'] } }, wait: false });
-  await expect.poll(async () => { await sendNow(page); return logged(/^Could not download config\/ships\/custom\.json/); }, { timeout: 15000 }).toEqual([['warn', 'config', 'yes']]);
   await page.addInitScript(() => {
     const { getContext } = HTMLCanvasElement.prototype;
     HTMLCanvasElement.prototype.getContext = function (this: HTMLCanvasElement, type: string, ...rest: unknown[]) {
       return type.startsWith('webgl') ? null : getContext.call(this, type as '2d', ...rest as []);
     } as typeof getContext;
   });
-  await page.unroute('**/config/ships/my_secret_ship.json');
-  await page.route('**/config/ships/my_secret_ship.json', async (route) => route.fulfill({ json: { ...JSON.parse(await readFile('config/ships/talon_interceptor.json', 'utf8')), id: 'my_secret_ship' } }));
-  await page.reload();
+  const mine = { ...JSON.parse(await readFile('config/ships/talon_interceptor.json', 'utf8')), id: 'my_secret_ship' };
+  await openGame(page, { query: '?telemetry', tweaks: { 'config/ships/my_secret_ship.json': mine, 'config/ships/index.json': { ships: [...list.ships, 'my_secret_ship'] } }, wait: false });
   await expect.poll(async () => { await sendNow(page); return logged(/WebGL 2/); }, { timeout: 15000 }).toEqual([['warn', 'webgl', 'yes']]);
   const { attributes } = logsSent(bodies).find((l) => l.body.includes('WebGL 2'))!;
   expect(attributes.user_agent.value).toBe(await page.evaluate(() => navigator.userAgent));
@@ -210,6 +195,7 @@ test('a config error is reported without the text that was typed, at the start a
   await openGame(page, { query: '?telemetry', tweaks: { 'config/ships/talon_interceptor.json': { crew: 'zq typed words' } }, wait: false });
   await expect(page.getByText('zq typed words')).toBeVisible(); // the player is told
   await expect.poll(reported, { timeout: 15000 }).toContain('crew must be a number, not (typed text)');
+  expect(reported()).toContain('"where":"config"');
   expect(reported()).not.toContain('zq typed words');
 
   // A guest refusing the host's tweaks: neither the report nor the trail of console messages before it says what was typed.
@@ -224,25 +210,4 @@ test('a config error is reported without the text that was typed, at the start a
   });
   await expect.poll(reported, { timeout: 15000 }).toContain('(typed text)');
   expect(reported()).not.toContain('zq host words');
-});
-
-test.describe('a config error with error reporting already loaded', () => {
-  test.use({ allowedErrors: /an unrelated error/ });
-
-  test('leaves what was typed out of the console trail too', async ({ page }) => {
-    const bodies: string[] = [];
-    await page.route('https://*.sentry.io/**', (route) => {
-      bodies.push(route.request().postData() ?? '');
-      return route.fulfill({ status: 200, body: '{}' });
-    });
-    // An error while the config is still loading brings in error reporting early.
-    await page.route('**/config/teams.json', async (route) => {
-      await page.evaluate(() => setTimeout(() => { throw new Error('an unrelated error'); }));
-      await expect.poll(() => bodies.join('\n'), { timeout: 15000 }).toContain('an unrelated error');
-      await route.continue();
-    });
-    await openGame(page, { query: '?telemetry', tweaks: { 'config/ships/talon_interceptor.json': { crew: 'zq typed words' } }, wait: false });
-    await expect.poll(() => bodies.join('\n'), { timeout: 15000 }).toContain('crew must be a number, not (typed text)');
-    expect(bodies.join('\n')).not.toContain('zq typed words');
-  });
 });

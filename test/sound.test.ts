@@ -3,6 +3,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { Sound } from '../src/audio.ts';
+import { recipeLength } from '../src/synth.ts';
 import { fakeSound, soundConfig } from './fakes/synth.ts';
 import { byId, calm, config, duel, oneBody, run, weightless, withAbility, seated } from './arena.ts';
 import { World } from '../src/sim.ts';
@@ -491,4 +492,8 @@ for (const phase of ['warning', 'firing'] as const) test(`jets that are ${phase}
   const { w, synth, step } = lastJets(phase);
   while (w.hazards.length) { assert.equal(synth.sounding().length, 1, 'heard for as long as they are there'); step(); }
   assert.equal(synth.sounding().length, 0);
+});
+
+test('a layer with a negative delay counts for as long as it plays', () => {
+  assert.equal(recipeLength({ delay: -1, duration: 0.5 }), 0.5);
 });

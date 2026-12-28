@@ -2,7 +2,7 @@
 // the menu and of matches are in match-flow.ts, which it extends. The page starts it in boot.ts. Importing this
 // starts nothing, so the unit tests can run it in Node too (test/bare-game.ts).
 
-import { loadConfig, readJsonWithin } from './config.ts';
+import { loadConfig } from './config.ts';
 import { countFightFiles, tweakedReadJson } from './tweaks.ts';
 import { isCustom, SURPRISE } from './arena-choice.ts';
 import { isAgainstComputer } from './modes.ts';
@@ -81,9 +81,6 @@ const MOST_REPORTED = 5;
 const UP_WITHIN_MS = 1000;
 /** Someone who leaves the page this soon after the game started, in milliseconds, wasn't driven away by a page that hung. */
 const LEFT_WITHIN_MS = 5000;
-
-/** Reads config files for the editor: later saves, and online matches, wait for a save to finish, so it can't take for ever. */
-const savingReadJson = readJsonWithin(20);
 
 /** The match flow (match-flow.ts) with a page: what draws and sounds it, the keys, and the loop that plays it. */
 export class Game extends MatchFlow {
@@ -348,7 +345,7 @@ export class Game extends MatchFlow {
   editorOptions(): ConfigEditorOptions {
     return {
       root: $('#tweaks'),
-      readJson: savingReadJson,
+      readJson: (path) => this.readJson(path),
       ships: this.ownConfig.ships,
       apply: (files) => this.applyTweaks(files),
       // The 'online' overlay: hosting or joining, perhaps with a connection on its way.
@@ -420,7 +417,7 @@ export class Game extends MatchFlow {
    * a match it plays on its own, or a game it joined as a guest, goes on as it is, and they apply after it.
    */
   async applyTweaks(files: TweakFiles): Promise<string> {
-    const loaded = await loadConfig(tweakedReadJson(savingReadJson, files));
+    const loaded = await loadConfig(tweakedReadJson(this.readJson, files));
     const n = Object.keys(files).length;
     this.tweaks = { ...this.tweaks, files, tweaked: n, tweaksOff: false, saved: n };
     this.ownConfig = { game: loaded.game, ships: loaded.ships, teams: loaded.teams, gauntlet: loaded.gauntlet, campaign: loaded.campaign, missions: loaded.missions, tweaks: countFightFiles(files) };
@@ -1280,11 +1277,12 @@ export class Game extends MatchFlow {
   /**
    * The tab is closing or going to another page: say goodbye now, as the other side can't tell that from a
    * bad connection. A page the browser keeps (`kept`), to show again on Back, leaves the online game properly.
-   * A guest in the middle of a match may only be reloading: the host is told so, and the invite leads back to it.
+   * A guest in the middle of a match may only be reloading: the host is told so, and the invite leads back to it. So may a
+   * host: the others are told so too, and the room, with the match in it, is kept for the page that comes back.
    */
   pageClosing(kept: boolean): void {
-    const room = this.parted?.reopen ?? this.lobby.roomToReopen ?? this.lobby.again;
-    if (room) saveRoomToReopen(room);
+    const room = this.parted?.reopen ?? this.lobby.roomToReopen ?? this.lobby.again ?? (kept ? null : this.online ? this.online.roomToReopen : this.lobby.openRoom);
+    const back = !!room && saveRoomToReopen(room);
     if (!this.online || this.online.alone) return; // (one who flies on alone has nobody to tell, and keeps the run)
     if (this.online.me >= 1 && this.online.inMatch) {
       this.online.close(true);
@@ -1292,7 +1290,7 @@ export class Game extends MatchFlow {
       return;
     }
     if (kept) this.leaveParted(); // (with the invite, if it still leads to a room we lost touch with)
-    else this.online.close();
+    else this.online.close(back);
   }
 
   dropInvite(): void { forgetInvite(); }

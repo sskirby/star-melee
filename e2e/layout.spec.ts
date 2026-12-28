@@ -155,6 +155,7 @@ for (const device of ['computer', 'touch'] as const) test.describe(device === 't
       await look(page, `arena of a melee${where}`, { fits: 'everywhere' });
       await page.evaluate(() => window.kirbyMelee.setMode('duel'));
     }
+    await page.evaluate(() => window.kirbyMelee.leaveOnline()); // (or the reload would open the room again)
     await page.reload();
     await page.waitForFunction(() => window.kirbyMelee);
     await page.locator('#btn-online').click();

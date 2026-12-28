@@ -26,17 +26,13 @@ async function hosting({ host = {}, guest }: { host?: TweakFiles; guest?: TweakF
   return { p, r: await meet(p.game, await browser(guest)) as Hosted };
 }
 
-const { fetch } = globalThis;
 let release = () => {};
 afterEach(() => release()); // (a test that failed halfway must not hold up the next)
 
-/** From now on no config file arrives, until the returned function is called. One that is given up on fails, as in a browser. */
-function holdConfig(): () => void {
-  const released = new Promise<void>((resolve) => { release = () => { globalThis.fetch = fetch; resolve(); }; });
-  globalThis.fetch = (async (path: string, init?: RequestInit) => {
-    await new Promise<void>((go, fail) => { void released.then(go); init?.signal?.addEventListener('abort', () => fail(new Error('aborted'))); });
-    return fetch(path, init);
-  }) as typeof fetch;
+/** From now on this page's reads of the config files wait, until the returned function is called. */
+function holdConfig(p: BareGame): () => void {
+  const { readJson } = p.game, released = new Promise<void>((resolve) => { release = () => { p.game.readJson = readJson; resolve(); }; });
+  p.game.readJson = async (path) => { await released; return readJson(path); };
   return release;
 }
 
@@ -53,7 +49,7 @@ function write(p: BareGame, change: (talon: Talon) => object): void {
 /** Open the editor, write this as the Talon's file, save, and close the editor at once. The save is done some time after the returned function is called. */
 async function saveTalonAndClose(p: BareGame, change: (talon: Talon) => object): Promise<() => void> {
   await openTalon(p);
-  const release = holdConfig();
+  const release = holdConfig(p);
   write(p, change);
   p.game.editor!.edits.save();
   p.game.editor!.close();
@@ -304,7 +300,7 @@ test('every way of saving holds back an online match until it is done, and so do
   ];
   for (const [name, now, save] of ways) {
     await openTalon(p);
-    const release = holdConfig();
+    const release = holdConfig(p);
     save();
     game.editor!.close();
     readyMeanwhile(r);
@@ -326,29 +322,20 @@ test('every way of saving holds back an online match until it is done, and so do
   playing(r);
 });
 
-for (const [what, reason] of [['refuses', /model\.color must be a color/], ['can\'t load', /no answer/]] as const) {
-  test(`the host closes the editor on tweaks the game ${what}: it is told, and the match waits until it is ready again`, async (t) => {
-    const { p, r } = await hosting(), { game } = p, refused = what === 'refuses';
-    const late: AbortController[] = []; // (a stalled download is given up on after a while)
-    t.mock.method(AbortSignal, 'timeout', () => { const c = new AbortController(); late.push(c); return c.signal; });
-    const release = await saveTalonAndClose(p, (talon) => ({ ...talon, crew: 30, ...(refused && { model: { ...talon.model, color: '#not-a-color' } }) }));
-    readyMeanwhile(r);
-    if (refused) release();
-    else {
-      await new Promise((done) => setImmediate(done)); // (the last of the files is asked for)
-      for (const c of late) c.abort();
-    }
-    await settled(p);
-    release();
-    assert.match(p.text('toast'), /Your tweaks were not applied/);
-    assert.match(p.text('toast'), reason);
-    r.run(5);
-    assert.equal(game.state, 'menu');
-    assert.deepEqual(game.picks.map((x) => x.ready), [false, true]);
-    game.online!.setReady();
-    playing(r);
-  });
-}
+test('the host closes the editor on tweaks the game refuses: it is told, and the match waits until it is ready again', async () => {
+  const { p, r } = await hosting(), { game } = p;
+  const release = await saveTalonAndClose(p, (talon) => ({ ...talon, crew: 30, model: { ...talon.model, color: '#not-a-color' } }));
+  readyMeanwhile(r);
+  release();
+  await settled(p);
+  assert.match(p.text('toast'), /Your tweaks were not applied/);
+  assert.match(p.text('toast'), /model\.color must be a color/);
+  r.run(5);
+  assert.equal(game.state, 'menu');
+  assert.deepEqual(game.picks.map((x) => x.ready), [false, true]);
+  game.online!.setReady();
+  playing(r);
+});
 
 test('both players ready while a save that changes nothing for the game loads: the match starts then', async () => {
   const { p, r } = await hosting(), release = await saveTalonAndClose(p, (talon) => talon);
@@ -442,7 +429,6 @@ async function editedDuringSave() {
   const release = await saveTalonAndClose(p, (talon) => ({ ...talon, crew: 30 }));
   p.game.openEditor();
   await new Promise((r) => setImmediate(r)); // (the editor has read this file before)
-  assert.equal(edits.loading, false);
   write(p, (talon) => ({ ...talon, mass: 9.5 }));
   const { text } = edits;
   release();

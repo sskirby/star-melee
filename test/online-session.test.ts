@@ -370,23 +370,11 @@ for (const [who, watching, whom] of [['guest', false, 'your opponent'], ['specta
   });
 }
 
-test('a guest loading the host\'s tweaks does without files it keeps its own of, and is told if another does not arrive', async (t) => {
+test('a guest loading the host\'s tweaks keeps its own sound and connection settings, whatever the host\'s are', async (t) => {
   t.mock.method(console, 'error', () => {});
-  t.mock.method(globalThis, 'setTimeout', (run: () => void) => { queueMicrotask(run); }); // no waits between tries
-  const real = globalThis.fetch;
-  const failing = (file: string) => { globalThis.fetch = (async (path: string, init) => (path === file ? new Response('', { status: 503 }) : real(path, init))) as typeof fetch; };
-  try {
-    const r = await room();
-    failing('config/sound.json');
-    const g = r.guest;
-    await g.online!.useHostTweaks({ type: 'tweaks', files: width(3100), configVersion: 1, config: 'not-this-one' });
-    assertSays(g.left!.reason, 'different versions'); // everything loaded: only the made-up fingerprint is wrong
-    const other = (await room()).guest;
-    failing('config/teams.json');
-    await other.online!.useHostTweaks({ type: 'tweaks', files: width(3100), configVersion: 1, config: 'not-this-one' });
-    assertStarts(other.left!.reason, 'Could not download config/teams.json (503), so you left the game.');
-    assert.deepEqual([other.left!.reload, other.left!.keepInvite], [true, true]);
-  } finally { globalThis.fetch = real; }
+  const g = (await room()).guest;
+  await g.online!.useHostTweaks({ type: 'tweaks', files: { ...width(3100), 'config/sound.json': { enabled: 'loud' }, 'config/net.json': { pingSeconds: 'often' } }, configVersion: 1, config: 'not-this-one' });
+  assertSays(g.left!.reason, 'different versions'); // everything loaded: only the made-up fingerprint is wrong
 });
 
 test('a guest stays ready when the host changes its tweaks and puts them back before the guest has loaded them', async () => {
@@ -1227,36 +1215,15 @@ test('a guest who comes back with a release whose config files changed is told w
   // Its own files give another config than the host's, with the host's tweaks too.
   const guest = await browser(width(3100));
   guest.release = TWO;
-  const real = globalThis.fetch;
-  globalThis.fetch = (async (path: string) => {
-    const res = await real(path);
-    return String(path).endsWith('config/game.json') ? Response.json({ ...await res.json(), arena: { width: 3100, height: 2700 } }) : res;
-  }) as typeof fetch;
-  try {
-    r.rejoin(guest);
-    await r.until(() => guest.left !== null, 'the guest gave up');
-  } finally { globalThis.fetch = real; }
+  const { readJson } = guest;
+  guest.readJson = async (path) => ({ ...await readJson(path), ...(path === 'config/game.json' && { arena: { width: 3100, height: 2700 } }) });
+  r.rejoin(guest);
+  await r.until(() => guest.left !== null, 'the guest gave up');
   assertStarts(guest.left!.reason, "The host's copy of the game is older than yours");
   r.settle();
   assert.equal(r.host.state, 'stopped');
   assertStarts(r.host.parted!.reason, "Your copy of the game is older than your opponent's");
   assert.equal(r.host.parted!.reload, true);
-});
-
-test('a guest who comes back with another release and then can\'t download the config is told of that', async () => {
-  const r = await withToken();
-  r.guest.online!.close(true);
-  r.settle();
-  const guest = await browser(width(3100));
-  guest.release = TWO;
-  const real = globalThis.fetch;
-  globalThis.fetch = (async () => { throw new TypeError('Failed to fetch'); }) as typeof fetch;
-  try {
-    r.rejoin(guest);
-    await r.until(() => { wait(500); return guest.left !== null; }, 'the guest gave up'); // (it tries a few times)
-  } finally { globalThis.fetch = real; }
-  assertSays(guest.left!.reason, 'Check your internet connection, then reload the page');
-  assert.equal(guest.left!.reload, true);
 });
 
 test('between matches, even the guest\'s own browser can\'t watch with another release', async () => {
@@ -1631,7 +1598,7 @@ test('the other player gone silent mid-match ends the game once it has lasted pa
   assert.equal(waiting.watcherCount, 1, 'but the spectator who has is dropped');
 });
 
-test('a spectator whose host is gone is told, whether the connection closed or went silent, and the match goes on without them', async () => {
+test('a spectator who loses the host, whether the connection closed or went silent, joins again by themself, and the match goes on without them', async () => {
   for (const silent of [false, true]) {
     const r = await room();
     const theirs = r.watch(await browser());
@@ -1645,7 +1612,7 @@ test('a spectator whose host is gone is told, whether the connection closed or w
       r.pass(r.host.config.net.connectTimeoutSeconds / 2 + 1);
     } else theirs.drop();
     r.settle();
-    standsStill(watcher, 'Lost the connection to the host.', { keepInvite: true });
+    assert.deepEqual([watcher.joining, watcher.left], ['TEST', { keepInvite: true }]);
     assert.deepEqual([r.host, r.guest].map((g) => [g.state, g.online!.watcherCount]), [['playing', 0], ['playing', 0]]);
   }
 });

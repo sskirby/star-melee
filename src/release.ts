@@ -9,8 +9,7 @@ declare const __BALANCE__: number | null;
 
 /**
  * `id`: the commit it was built from, or 'dev' for a copy not built by GitHub Actions. `at`: when it was built (ms since 1970), which
- * tells which of two is older. `rules`: the rulesHash (src/gauntlet.ts) of its config files. The page fetches those on their own, so just
- * after an update it can have the old scripts and the new files.
+ * tells which of two is older. `rules`: the rulesHash (src/gauntlet.ts) of its config files.
  */
 export interface Release { id: string; at: number; rules?: string }
 

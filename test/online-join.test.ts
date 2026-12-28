@@ -217,6 +217,7 @@ test('a room opened again keeps the seat a while for the guest who had it: who w
     return { link, knock };
   };
   let { link, knock } = await open();
+  assert.equal(link.seatFree, false);
   assert.deepEqual(await knock('watcher'), ['full', 0]);
   assert.deepEqual(await knock('guest'), ['welcome', 1]);
   link.freeSeat(); // they came and left: anyone may play now
@@ -560,11 +561,11 @@ async function guestWithToken() {
   FakePeer.made = [];
   await link.host(() => { begun.joins++; });
   link.onSpectator = (ch) => { watching.push(ch.token); return true; };
-  const knock = async (token?: unknown) => {
+  const knock = async (token?: unknown, watch?: boolean) => {
     const conn = new FakeConn();
     FakePeer.made.at(-1)!.emit('connection', conn);
     conn.opens();
-    conn.emit('data', { type: 'ask', token });
+    conn.emit('data', { type: 'ask', token, watch });
     await tick();
     return conn;
   };
@@ -635,6 +636,29 @@ test('a guest lost without the host noticing gets the seat as it knocks', async 
   link.close();
 });
 
+test('someone who only wants to watch does, also with the seat free', async () => {
+  const { link, begun, watching, knock } = await guestWithToken();
+  link.freeSeat();
+  await knock('other', true);
+  assert.deepEqual([begun.joins, watching, link.seatFree], [1, ['other'], true]);
+  link.close();
+});
+
+test('a host whose page reloaded in a match keeps the seat for the guest who had it before', async () => {
+  const link = new TestLink();
+  let joins = 0;
+  FakePeer.made = [];
+  await link.host(() => { joins++; }, { code: 'ABCDE', token: 'mine' });
+  link.holdSeat('mine');
+  const guest = new FakeConn();
+  FakePeer.made.at(-1)!.emit('connection', guest);
+  guest.opens();
+  guest.emit('data', { type: 'ask', token: 'mine' });
+  await tick();
+  assert.deepEqual([joins, guest.sent], [1, [{ type: 'welcome', role: 'play', back: true }]]);
+  link.close();
+});
+
 test('a seat given up on is anyone\'s, though strangers knocked meanwhile, and the token is worth nothing more', async () => {
   const { link, begun, knock } = await seatKept();
   await knock('other');
@@ -666,6 +690,20 @@ test('the joiner asks as soon as its connection opens', async () => {
   assert.deepEqual(conn.sent, [{ type: 'ask' }]);
   conn.emit('data', { type: 'welcome', role: 'play' });
   await result;
+});
+
+test('a joiner who only wants to watch says so', async () => {
+  const link = new TestLink();
+  FakePeer.made = [];
+  const result = link.join('ABCDE', 'mine', true);
+  await tick();
+  await tick();
+  const conn = FakePeer.made[0].conns[0];
+  conn.opens();
+  assert.deepEqual(conn.sent, [{ type: 'ask', token: 'mine', watch: true }]);
+  conn.emit('data', { type: 'welcome', role: 'watch' });
+  assert.equal((await result).role, 'watch');
+  link.close();
 });
 
 /** A guest that has joined a game as a player. */
@@ -761,7 +799,7 @@ test('anything else PeerJS throws keeps its own words', () => {
 });
 
 test('what players can mend themselves, such as a wrong code or an old copy, is told apart from errors', () => {
-  const theirs = ['peer-unavailable', 'full', 'timeout', 'older', 'newer', 'version', 'load', 'download', 'lost', 'network', 'socket-closed', 'disconnected', 'closed', 'negotiation-failed', 'connection-closed', 'browser-incompatible'];
+  const theirs = ['peer-unavailable', 'full', 'timeout', 'older', 'newer', 'version', 'load', 'lost', 'network', 'socket-closed', 'disconnected', 'closed', 'negotiation-failed', 'connection-closed', 'browser-incompatible'];
   const ours = ['server-error', 'socket-error', 'codes-taken', 'config', 'tweaks', 'webrtc', 'message-too-big', 'not-open-yet', 'invalid-key', 'error'];
   assert.deepEqual([...theirs, ...ours].filter((kind) => playersCanMend(kind)), theirs);
 });

@@ -4,11 +4,11 @@
 // it all in test/online-session.test.ts: put a test here only if it needs the page.
 // The two browsers talk through a relay in the test instead of WebRTC, so no broker is needed.
 import { test, expect, hold, openGame, noPixels, editorText, setEditorText } from './fixtures.ts';
-import { readFile } from 'node:fs/promises';
 import type { Browser, Page } from '@playwright/test';
 import type { NetLink } from '../src/net.ts';
 import type { TweakFiles } from '../src/types.ts';
 import { fakeLink, type FakeLink } from './fakes/relay-link.ts';
+import { scriptedPeerJsScript } from './fakes/scripted-peerjs.ts';
 
 
 interface Player { page: Page; context: Awaited<ReturnType<Browser['newContext']>>; errors: string[] }
@@ -21,15 +21,13 @@ const TALON = 'config/ships/talon_interceptor.json';
 // ship models): about a second here, but several times that on CI's software GL.
 const CONFIG_SWITCH = { timeout: 60_000 };
 
-const NET = JSON.parse(await readFile(new URL('../config/net.json', import.meta.url), 'utf8'));
-
 async function player(browser: Browser, tweaks?: TweakFiles, { phone = false } = {}): Promise<Player> {
   const context = await browser.newContext({ viewport: { width: 480, height: 320 }, hasTouch: phone, isMobile: phone });
-  // A busy machine can hold a page up for longer than the other waits before it hangs up (half of this, in real time).
-  await context.route('**/config/net.json', (route) => route.fulfill({ json: { ...NET, connectTimeoutSeconds: 1e6 } }));
   // No real matchmaking server: a host that reloads opens its room again, and a guest who waits for one asks for it.
   await context.routeWebSocket(/peerjs/, () => {});
   await context.route(/peerjs\.com/, (route) => route.abort());
+  // A busy machine can hold a page up for longer than the other waits before it hangs up (half of this, in real time).
+  await context.addInitScript(() => { window.onGame = (g) => { g.config.net.connectTimeoutSeconds = 1e6; }; });
   const page = await context.newPage();
   const errors: string[] = [];
   page.on('pageerror', (e) => errors.push(e.message));
@@ -284,6 +282,30 @@ test('two players on different releases: each button that reloads the page does,
   await h.waitForFunction(() => window.kirbyMelee?.played);
   await h.evaluate(() => window.kirbyMelee.toast('Your copy of the game is older.', 60_000, true));
   await Promise.all([h.waitForEvent('load'), h.click('#btn-toast-action')]);
+  for (const p of [host, guest]) { expect(p.errors).toEqual([]); await p.context.close(); }
+});
+
+test('a host whose page reloads mid-fight is back in it, waiting for the guest in the same room', async ({ browser }) => {
+  const { host, guest } = await duelUnderway(browser), h = host.page;
+  const ships = (await state(host)).ships;
+  await h.evaluate(() => { (window.__link as unknown as NetLink).token = 'guest'; }); // what the guest asked for the seat with
+  await guest.page.evaluate(() => { window.__link.send = () => {}; }); // the relay leads to the page that is about to go
+  await arrived();
+  // (The new page finds a matchmaking server, played by the stand-in for PeerJS.)
+  await h.addInitScript(scriptedPeerJsScript);
+  await h.addInitScript(() => {
+    window.onGame = ({ lobby, config }) => {
+      config.campaign.countdown = 0; // the rules that the fight began under (openGame)
+      const newLink = lobby.newLink.bind(lobby);
+      lobby.newLink = (role) => Object.assign(newLink(role), { load: async () => window.ScriptedPeer });
+    };
+  });
+  await h.reload();
+  await h.waitForFunction(() => window.kirbyMelee?.state === 'playing');
+  expect((await state(host)).ships).toEqual(ships);
+  await h.evaluate(() => { window.kirbyMelee.setRendering(false); window.kirbyMelee.tick(1 / 60); });
+  await expect(h.locator('#net-wait')).toContainText('Your opponent');
+  await expect(h.locator('#net-info')).toContainText('room TEST');
   for (const p of [host, guest]) { expect(p.errors).toEqual([]); await p.context.close(); }
 });
 
@@ -613,12 +635,14 @@ test('a guest sent a broken ending, or a world that only breaks once it is drawn
   for (const p of [host, guest]) await p.context.close();
 });
 
-/** Hold back every config file this page asks for from now on, until the returned function is called. */
-async function holdConfig(page: Page): Promise<() => void> {
-  let release!: () => void;
-  const released = new Promise<void>((resolve) => { release = resolve; });
-  await page.route('**/config/**', async (route) => { await released; await route.fallback(); });
-  return release;
+/** From now on this page's reads of the config files wait, until the returned function is called. */
+async function holdConfig(page: Page): Promise<() => Promise<void>> {
+  const release = await page.evaluateHandle(() => {
+    const k = window.kirbyMelee, { readJson } = k, { promise, resolve } = Promise.withResolvers<void>();
+    k.readJson = async (path) => { await promise; return readJson(path); };
+    return () => { k.readJson = readJson; resolve(); };
+  });
+  return () => release.evaluate((go) => go());
 }
 
 /** The host opens the editor, writes this as the Talon's file, saves, and closes the editor at once. */
@@ -720,11 +744,10 @@ test('the host\'s config editor: saved and closed while it loads, the picker say
 
   await h.click('#btn-tweaks');
   await expect(text).toContainText('"crew": 30');
-  await expect(text).not.toHaveAttribute('aria-readonly', 'true');
   const edited = (await editorText(h)).replace(/"mass": [\d.]+/, '"mass": 9.5');
   await setEditorText(h, edited);
   await scroller.evaluate((t) => { t.scrollTop = 200; });
-  release();
+  await release();
   await expect(h.locator('#tweaks .status')).toHaveText(/Saved\. Sent to your opponent/);
   expect(await editorText(h)).toBe(edited);
   expect(await scroller.evaluate((t) => t.scrollTop)).toBe(200); // typing goes on where it was
