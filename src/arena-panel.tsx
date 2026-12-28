@@ -8,7 +8,7 @@ import { isCustom, SURPRISE } from './arena-choice.ts';
 import { counts, CUSTOM_CHOICES, CUSTOM_KEYS, type CustomHazards, type CustomKey } from './custom-hazards.ts';
 import { HAZARD_LEVELS, type Hazards } from './hazard-level.ts';
 import { isAgainstComputer } from './modes.ts';
-import { Button, cx, leaveBy, Overlay, SwitchButton, SwitchRow } from './ui-kit.tsx';
+import { Button, cx, Overlay, SwitchButton, SwitchRow } from './ui-kit.tsx';
 import type { Game } from './main.ts';
 
 type GameProps = { g: Game };
@@ -46,7 +46,7 @@ function PanelBox({ g, id, title, before, beside, children }: GameProps & { id: 
           <h2 className="m-0 text-2xl phone:text-lg">{title}</h2>
           <div className="ml-auto flex items-center gap-4 phone:gap-3">
             {beside}
-            <Button id="btn-arena-done" ref={done} className="phone:py-1" onClick={leaveBy(() => g.openSidePage(null))}>Done</Button>
+            <Button id="btn-arena-done" ref={done} className="phone:py-1" onClick={() => g.openSidePage(null)}>Done</Button>
           </div>
         </div>
         {children}

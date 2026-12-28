@@ -98,16 +98,16 @@ test('a folder is checked with the exemptions of this pull request alone, and an
 
 /** Runs the tool on all that the lockfiles have, with an npm that gives every version this age, or lacks it. */
 function run(days: number, versions = 'time') {
-  const npm = `const { packages } = JSON.parse((await import('node:fs')).readFileSync('package-lock.json', 'utf8'));
-    const locks = [packages, JSON.parse((await import('node:fs')).readFileSync('leaderboard/package-lock.json', 'utf8')).packages];
+  const npm = `const { readFileSync } = await import('node:fs'), { packages } = JSON.parse(readFileSync('package-lock.json', 'utf8'));
+    const others = ${JSON.stringify(FOLDERS.filter(Boolean))}.map((folder) => JSON.parse(readFileSync(folder + 'package-lock.json', 'utf8')).packages), locks = [packages, ...others];
     const time = Object.fromEntries(locks.flatMap(Object.values).map((p) => [p.version, new Date(Date.now() - ${days} * 864e5).toISOString()]));
     globalThis.fetch = async () => Response.json({ time, versions: ${versions} });`;
   const nothing = '4b825dc642cb6eb9a060e54bf8d69288fbee4904'; // git's empty folder
   return spawnSync(process.execPath, ['--import', `data:text/javascript,${encodeURIComponent(npm)}`, 'tools/library-age.ts', nothing], { cwd: fileURLToPath(root), encoding: 'utf8' });
 }
 
-/** What the tool says of the two lockfiles when nothing is wrong with them. */
-const ALL_ACCEPTED = /^package-lock\.json: \d{3} new versions, 0 refused\nleaderboard\/package-lock\.json: \d+ new versions, 0 refused\n$/;
+/** What the tool says of the lockfiles when nothing is wrong with them. */
+const ALL_ACCEPTED = /^package-lock\.json: \d{3} new versions, 0 refused\nleaderboard\/package-lock\.json: \d+ new versions, 0 refused\ntools\/stryker\/package-lock\.json: \d+ new versions, 0 refused\n$/;
 
 test('the tool passes lockfiles whose versions are all old enough, and counts them', () => {
   const { status, stdout, stderr } = run(8);

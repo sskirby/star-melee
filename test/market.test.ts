@@ -430,8 +430,9 @@ async function blueprintSwapped() {
   return s;
 }
 
-test('a market takes no long press to end the turn', async () => {
+test('a market takes no long press to end the turn, once the ark has moved', async () => {
   const { c } = await atMarket();
+  c.state.moved = c.ark.moves;
   assert.equal(hasWorkLeft(c), false);
 });
 
@@ -485,6 +486,7 @@ test('a deal that was taken shows as sold', async () => {
 test('once the market\'s list is closed, Enter ends the turn', async () => {
   const { p, c } = await marketOpen();
   p.game.campaign.showList(null);
+  c.state.moved = c.ark.moves;
   p.press('Enter');
   assert.equal(c.state.turn, 2);
 });

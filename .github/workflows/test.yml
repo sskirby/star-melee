@@ -14,18 +14,19 @@ concurrency:
 jobs:
   # Jobs side by side, so the wait is the slowest of them rather than all.
   unit:
-    # Everything on x64, on three machines that should finish together (tools/unit-part.ts deals the files out). On ARM only what
-    # tells whether fights come out the same on both: the saved fights and the maths they use (src/trig.ts).
+    # Everything on ARM, on three machines that should finish together (tools/unit-part.ts deals the files out). GitHub's x64 machines
+    # are of several kinds, and the slowest takes twice as long over a share as the fastest. On x64 only what tells whether fights
+    # come out the same on both: the saved fights and the maths they use (src/trig.ts).
     runs-on: ${{ matrix.os }}
     timeout-minutes: 10
     strategy:
       fail-fast: false
       matrix:
         include: # (test/ci.test.ts checks that no part is left out, and runs on every machine, or losing its own would go unseen)
-          - { os: ubuntu-latest, run: node tools/unit-part.ts 1 3 }
-          - { os: ubuntu-latest, run: node tools/unit-part.ts 2 3 }
-          - { os: ubuntu-latest, run: node tools/unit-part.ts 3 3 }
-          - { os: ubuntu-24.04-arm, run: npm test -- test/ci.test.ts test/replays.test.ts test/trig.test.ts }
+          - { os: ubuntu-24.04-arm, run: node tools/unit-part.ts 1 3 }
+          - { os: ubuntu-24.04-arm, run: node tools/unit-part.ts 2 3 }
+          - { os: ubuntu-24.04-arm, run: node tools/unit-part.ts 3 3 }
+          - { os: ubuntu-latest, run: npm test -- test/ci.test.ts test/replays.test.ts test/trig.test.ts }
     steps:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
       - uses: jdx/mise-action@c37c93293d6b742fc901e1406b8f764f6fb19dac # v2.4.4: Node version from mise.toml
@@ -55,7 +56,7 @@ jobs:
       - id: libraries
         env:
           BEFORE: ${{ github.event_name == 'push' && github.event.before || 'HEAD^' }}
-        run: git diff --quiet "$BEFORE" -- package-lock.json leaderboard/package-lock.json .npmrc leaderboard/.npmrc || echo changed=true >> "$GITHUB_OUTPUT"
+        run: git diff --quiet "$BEFORE" -- package-lock.json leaderboard/package-lock.json tools/stryker/package-lock.json .npmrc leaderboard/.npmrc tools/stryker/.npmrc || echo changed=true >> "$GITHUB_OUTPUT"
       - uses: jdx/mise-action@c37c93293d6b742fc901e1406b8f764f6fb19dac # v2.4.4: Node version from mise.toml
         if: steps.libraries.outputs.changed
         with: { version: 2026.12.11 }

@@ -3,7 +3,7 @@
 
 import { useEffect, useLayoutEffect, useRef, useState, type ReactNode } from 'react';
 import type { Game } from './main.ts';
-import { BAR_BUTTON, Button, cx, leaveBy, Overlay, Title } from './ui-kit.tsx';
+import { BAR_BUTTON, Button, cx, Overlay, Title } from './ui-kit.tsx';
 
 /** `wait`: over a pause online, why the match stands still, in place of the title and always in view. `closeId`: the id of the button back. */
 export function SidePage({ g, id, title, closeId, wait, children }: { g: Game; id: string; title: string; closeId: string; wait?: ReactNode; children: ReactNode }) {
@@ -32,7 +32,7 @@ export function SidePage({ g, id, title, closeId, wait, children }: { g: Game; i
       {children}
       {/* Always in view, however far a small window has to scroll. It reaches down over the overlay's own padding, so that no text shows under it. */}
       <div className={cx('sticky z-1 flex w-full shrink-0 justify-center', g.online ? '-bottom-14 -mb-14 pb-14' : '-bottom-3 -mb-3 pb-3 phone:-bottom-1.5 phone:-mb-1.5 phone:pb-1.5', scrolls && 'bg-veil/90')}>
-        <Button id={closeId} big ref={back} className={BAR_BUTTON} onClick={leaveBy(() => g.leaveSidePage())}>{g.sidePage === 'keys' ? 'Back to the settings' : g.overlay === 'menu' ? 'Back to the menu' : 'Back'} {!g.touchUi && <small>(Esc)</small>}</Button>
+        <Button id={closeId} big ref={back} className={BAR_BUTTON} onClick={() => g.leaveSidePage()}>{g.sidePage === 'keys' ? 'Back to the settings' : g.overlay === 'menu' ? 'Back to the menu' : 'Back'} {!g.touchUi && <small>(Esc)</small>}</Button>
       </div>
     </Overlay>);
 }

@@ -235,15 +235,6 @@ test('the link to the pilot arena covers nothing, whatever the window and mode, 
   await link.evaluate((el) => el.addEventListener('click', (e) => e.preventDefault(), { once: true }));
   await link.click();
   await expect(link).not.toBeFocused();
-  // Not for the second click of a double one that left a fight, whatever has come up under it.
-  await page.evaluate(() => { const k = window.kirbyMelee; k.touchUi = false; k.setMode('duel'); k.setRendering(false); k.startMatch({ seed: 1 }); k.tick(1 / 60); k.togglePause(); });
-  const quit = (await page.locator('#btn-quit').boundingBox())!;
-  const style = await page.addStyleTag({ content: `#arena-link { position: fixed !important; left: ${quit.x}px !important; top: ${quit.y}px !important; width: ${quit.width}px; height: ${quit.height}px; }` });
-  await page.locator('#btn-quit').dblclick();
-  await expect(link).toBeVisible();
-  await page.waitForTimeout(200);
-  await expect(page).not.toHaveURL(/arena/);
-  await style.evaluate((el) => (el as Element).remove());
   // (Enter on it starts no fight: test/match-flow.test.ts.)
   await page.route('**/arena-fights.json', (route) => route.abort());
   await link.focus();

@@ -7,7 +7,7 @@ import type { OnlineSession } from './online.ts';
 import { roasts } from './roast.ts';
 import { settings } from './settings.ts';
 import { matchesIn } from './tally.ts';
-import { Button, cx, HoldButton, leaveBy, Note } from './ui-kit.tsx';
+import { Button, cx, HoldButton, Note } from './ui-kit.tsx';
 import { listed } from './util.ts';
 
 type GameProps = { g: Game };
@@ -68,7 +68,7 @@ export function PartedButtons({ g, why }: GameProps & { why?: boolean }) {
         {open && <Button id="btn-wait-next" big onClick={() => g.waitForNext()}>Wait for someone else <Shortcut g={g}>Enter</Shortcut></Button>}
         {g.parted?.rejoin && <Button id="btn-parted-rejoin" big onClick={() => g.rejoinParted()}>Join again {!run && <Shortcut g={g}>Enter</Shortcut>}</Button>}
         {g.parted?.reload && <Button id="btn-parted-reload" big onClick={() => location.reload()}>Reload</Button>}
-        <Button id="btn-parted-menu" big={!open && !run && !g.parted?.reload && !g.parted?.rejoin} onClick={leaveBy(() => g.leaveParted())}>{run ? 'End the run' : 'Back to menu'} <Shortcut g={g}>{open || run || g.parted?.rejoin ? 'Esc' : 'Enter'}</Shortcut></Button>
+        <Button id="btn-parted-menu" big={!open && !run && !g.parted?.reload && !g.parted?.rejoin} onClick={() => g.leaveParted()}>{run ? 'End the run' : 'Back to menu'} <Shortcut g={g}>{open || run || g.parted?.rejoin ? 'Esc' : 'Enter'}</Shortcut></Button>
       </div>
     </div>);
 }

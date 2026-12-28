@@ -41,6 +41,8 @@ export class ConfigEditor implements EditsView {
   root: HTMLElement;
   edits: ConfigEdits;
   onClose?: () => void;
+  /** Where the game puts "Reset all tweaks", one of its buttons to hold (App in ui.tsx). */
+  resetPlace!: HTMLElement;
   text!: ConfigText;
   /** Tab was pressed outside the text box last, so if the box has the focus, it came by Tab: another Tab moves on. */
   tabbing = false;
@@ -97,7 +99,7 @@ export class ConfigEditor implements EditsView {
           <button class="btn-export" title="Download your saved tweaks to share or keep">Export tweaks</button>
           <button class="btn-import" title="Replace your tweaks with an exported file">Import tweaks</button>
           <input class="import-file" type="file" accept=".json,application/json" hidden>
-          <button class="btn-reset danger">Reset all tweaks</button>
+          <span class="reset"></span>
         </footer>
       </div>`;
     // Explains the field under the cursor (src/config-docs.ts), and what a line's default is, where the mouse is on its number.
@@ -130,7 +132,7 @@ export class ConfigEditor implements EditsView {
     $(r, '.btn-export').addEventListener('click', () => this.exportFile());
     $(r, '.btn-import').addEventListener('click', () => $(r, '.import-file').click());
     $(r, '.import-file').addEventListener('change', (e) => this.importFile(e.target as HTMLInputElement));
-    $(r, '.btn-reset').addEventListener('click', (e) => this.resetAll(e.currentTarget as HTMLButtonElement));
+    this.resetPlace = $(r, '.reset');
   }
 
   onKey(e: KeyboardEvent): void {
@@ -293,16 +295,5 @@ export class ConfigEditor implements EditsView {
     const file = input.files?.[0];
     input.value = '';
     if (file) this.edits.import(file);
-  }
-
-  resetAll(btn: HTMLButtonElement): void {
-    // Two clicks instead of a confirm() dialog.
-    if (!btn.classList.contains('armed')) {
-      btn.classList.add('armed');
-      btn.textContent = 'Click again to reset everything';
-      setTimeout(() => { btn.classList.remove('armed'); btn.textContent = 'Reset all tweaks'; }, 4000);
-      return;
-    }
-    this.edits.reset();
   }
 }

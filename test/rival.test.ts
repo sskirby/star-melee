@@ -176,6 +176,7 @@ test('without a ship there is neither a trade nor a duel', () => {
 
 test('after its work of the turn the ark can not trade, and has to wait', () => {
   const c = met();
+  c.state.moved = c.ark.moves; // (so that no move counts)
   assert.ok(hasWorkLeft(c));
   c.state.acted = true;
   assert.equal(shipTrade(c), null);

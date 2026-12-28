@@ -122,6 +122,8 @@ export class Game extends MatchFlow {
   /** A frame failed while the config editor was open: says so, once the player has finished there. */
   stoppedBehindEditor?: () => void;
   manual = false;
+  /** The rule about double clicks is off (src/double-clicks.ts): for browser tests, which click faster than anyone could. */
+  everyClickCounts = false;
   rendering = true;
   /** The little fights on the page now (How to play). */
   readonly miniatures = new Set<Miniature>();
@@ -327,7 +329,7 @@ export class Game extends MatchFlow {
   }
 
   setOverlay(name: Overlay): void {
-    $('#tweaks').hidden = name !== 'tweaks' || !this.editor; // the config editor is drawn by editor.ts, not ui.tsx (but for LoadingEditor)
+    $('#tweaks').hidden = name !== 'tweaks' || !this.editor; // the config editor is drawn by editor.ts, not ui.tsx (but for LoadingEditor and "Reset all tweaks")
     if (name === 'pause') this.renderer.revealCloaked = this.playersShips(); // for the pause screen's first look, before the next frame
     super.setOverlay(name);
   }
@@ -978,6 +980,7 @@ export class Game extends MatchFlow {
       case 'stopWaiting': return !!this.online?.mayStopWaiting; // the opponent isn't back, or given up on
       // Also if the next duel started meanwhile (online the other player may start it).
       case 'leave': return this.state === 'between' || this.state === 'playing';
+      case 'resetTweaks': return this.overlay === 'tweaks';
       default: return (this.current ?? this.picked).mayHold(action);
     }
   }
@@ -1022,6 +1025,7 @@ export class Game extends MatchFlow {
       switch (action) {
         case 'stopWaiting': this.online!.stopWaiting(); break;
         case 'leave': this.quitMatch(); break;
+        case 'resetTweaks': this.editor!.edits.reset(); break;
         default: (this.current ?? this.picked).held(action);
       }
       return;

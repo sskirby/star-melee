@@ -5,7 +5,7 @@
 Node is pinned in `mise.toml` and managed with mise. Run Node tools through it
 (`mise run <task>` or `mise exec -- node ...`) so you get the pinned version;
 if Node is missing, `mise install` fetches it. Tasks: `serve`, `build`,
-`preview`, `test`, `explore`, `typecheck`, `simulate`, `pilots`, `arena-fights`, `bench`, `e2e`, `live`, `stamp`, `pr`, `before-after`, `tla`, `record-replays`, `evals`, `docs` (the ones that need packages run `npm ci`
+`preview`, `test`, `untested`, `explore`, `typecheck`, `simulate`, `pilots`, `arena-fights`, `bench`, `e2e`, `live`, `stamp`, `pr`, `before-after`, `tla`, `record-replays`, `evals`, `docs` (the ones that need packages run `npm ci`
 first when the lockfile changed).
 
 The game is built with Vite (`vite.config.ts`) into `dist/`, which GitHub
@@ -165,6 +165,8 @@ CI runs these on every PR, except where noted. In a new checkout, run `mise run 
 
 - `mise run typecheck`
 - `mise run test`: unit tests (`test/*.test.ts`).
+- `mise run untested`: not on CI. Breaks what your branch changed in `src/` in small ways, and lists what the tests about those files don't notice (`tools/untested.ts`). The review runs it too, and
+  records on the PR how much it found: `mise exec -- node tools/untested-record.ts sum` adds that up.
 - `mise run e2e`: browser tests (`e2e/*.spec.ts`, Playwright) on a build of
   their own. Run `npx playwright install chromium` once first. A server already on
   their port is tested instead, whatever it built, so set `E2E_PORT` to run them
@@ -345,6 +347,11 @@ one there when a look repeats, rather than copying class lists between screens. 
 next to the utilities (`ship-card`, `sel`, `lost`, `p0`...) are hooks for the
 tests and `updateHud`; keep them. The config editor keeps ordinary CSS in
 `styles.css`, since it builds its DOM from HTML strings.
+
+**Double clicks** need nothing on a button or screen, and no test of their own: `src/double-clicks.ts` drops the second click of one, on the whole page,
+unless what the first was on is still there. Only a button that stays but is then for something else (an ace's perk, for the next ace), **and does what can't be undone**, needs a
+`data-for` that says for what. A double click that is easily undone (✕ on a computer in a melee, "Lead") is no bug: don't fix, report or test it. What can't be undone and is easily pressed by mistake is a `HoldButton`.
+In browser tests every click counts, unless the test calls `doubleClicks(page)` before `openGame`.
 
 ## Supported screens
 

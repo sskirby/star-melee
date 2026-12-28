@@ -84,8 +84,8 @@ function Pilots({ g, side }: GameProps & { side: number }) {
     </ul>);
 }
 
-const ChipButton = ({ label, className, disabled, onClick, children }: { label: string; className: string; disabled?: boolean; onClick: () => void; children: ReactNode }) => (
-  <Button className={cx('px-2 py-0.5 text-xs phone:px-1.5 phone:py-0 phone:text-2xs', className)} aria-label={label} title={label} disabled={disabled} onClick={onClick}>{children}</Button>);
+const ChipButton = ({ label, className, children, ...props }: { label: string; className: string; disabled?: boolean; onClick: () => void; children: ReactNode }) => (
+  <Button className={cx('px-2 py-0.5 text-xs phone:px-1.5 phone:py-0 phone:text-2xs', className)} aria-label={label} title={label} {...props}>{children}</Button>);
 
 /** The seats that nobody has: how to fill them. */
 function OpenSeats({ g }: GameProps) {
