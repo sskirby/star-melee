@@ -54,6 +54,7 @@ const WAITS: [rule: string, source: string][] = [
   ['sleep', 'await new Promise<void>((r) => { setTimeout(r, ms); });'],
   ['sleep', 'await page.evaluate(() => new Promise((r) => setTimeout(r, 200)));'],
   ['sleep', 'await new Promise((done) => setTimeout(() => done(), 200));'],
+  ['sleep', 'await new Promise((done) => setTimeout(() => { done(); }, 200));'],
   ['sleep', 'await new Promise((done) => window.setTimeout(done, 200));'],
   ['sleep', 'import { setTimeout as rest } from "node:timers/promises"; await rest(500);'],
   ['sleep', 'for (let i = 0; i < 3; i++) await new Promise((r) => setTimeout(r, 50));'],
@@ -69,6 +70,7 @@ for (const [rule, source] of WAITS) {
 
 for (const [what, source] of [
   ['the next turn of the event loop', 'await new Promise((r) => setTimeout(r)); await new Promise((r) => setTimeout(r, 0));'],
+  ['the next turn of the event loop, by Node\'s own promise', 'import { setTimeout } from "node:timers/promises"; await setTimeout(0); await setTimeout();'],
   ['a pause between two looks', 'while (!ready()) await new Promise((r) => setTimeout(r, 20));'],
   ['a pause between two looks, so many at most', 'for (let i = 0; i < 9; i++) { if (ready()) break; await new Promise((r) => setTimeout(r, 20)); }'],
   ['something that happens later', 'await new Promise((done) => { setTimeout(() => { throw new Error(); }, 700); go(done); });'],

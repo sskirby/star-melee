@@ -61,8 +61,8 @@ function reached(file: string, seen = new Set<string>()): Set<string> {
 }
 
 test('nothing in src/ draws a seed or a ship with Math.random, which the browser tests can\'t hold still', () => {
-  const LOOKS = ['src/audio.ts', 'src/chance.ts', 'src/sim.ts', 'src/telemetry.ts']; // (sim.ts: a world that is given no seed, as only tests make)
-  const users = globSync('src/**/*.{ts,tsx}', { cwd: ROOT }).filter((f) => !f.startsWith('src/fx/') && /\bMath\.random\(/.test(readFileSync(join(ROOT, f), 'utf8')));
+  const LOOKS = ['src/audio.ts', 'src/chance.ts', 'src/guest-pilot.ts', 'src/sim.ts', 'src/telemetry.ts']; // (guest-pilot.ts gives the pilots one of their own; sim.ts: a world that is given no seed, as only tests make)
+  const users = globSync('src/**/*.{ts,tsx}', { cwd: ROOT }).filter((f) => !f.startsWith('src/fx/') && /^(?!\s*(\/\/|\*)).*\bMath\.random\b/m.test(readFileSync(join(ROOT, f), 'utf8')));
   assert.deepEqual(users.sort(), LOOKS);
 });
 

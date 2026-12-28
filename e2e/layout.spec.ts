@@ -9,7 +9,7 @@ import type { NetLink } from '../src/net.ts';
 import type { Received, StartInfo } from '../src/protocol.ts';
 import { loadConfig } from '../src/config.ts';
 import { upgradeById, type Offer } from '../src/gauntlet.ts';
-import { readJson } from '../test/helpers.ts';
+import { readJson } from '../test/read-json.ts';
 import { layoutFaults } from './layout.ts';
 
 /** "Supported screens" in CLAUDE.md: the least of each kind, and a window just wide enough for the next shape of a screen. */
