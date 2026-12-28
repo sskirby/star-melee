@@ -33,6 +33,7 @@ test('every config file is asked for before the code has arrived, and only once'
   arrive();
   await waitForGame(page);
   expect(asked.toSorted()).toEqual(files);
+  expect(await page.evaluate(() => globalThis.earlyFiles), 'answers kept to get old').toBeUndefined();
 });
 
 test('when the code itself does not arrive, the page says so and offers a reload', async ({ page }) => {

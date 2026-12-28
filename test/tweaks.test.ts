@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import { readFile } from 'node:fs/promises';
 import { diffPatch, mergePatch } from '../src/merge-patch.ts';
 import { checkTweakFiles, findNull, tweakedReadJson, TweakStore, TWEAKS_KEY, exportTweaks, parseTweaks, countFightFiles, applyTweak, tweakFor } from '../src/tweaks.ts';
-import { browserReadJson, DownloadError, loadConfig, readJsonWithin } from '../src/config.ts';
+import { browserReadJson, DownloadError, forgetEarlyFiles, loadConfig, readJsonWithin } from '../src/config.ts';
 import { MIGRATIONS, CONFIG_VERSION, SIGNATURES, migrateTweaks } from '../src/migrations.ts';
 import type { Migration } from '../src/migrations.ts';
 import { describeProblems } from '../src/schema.ts';
@@ -1061,6 +1061,19 @@ test('a config file that is read again is asked for anew, as it may have changed
   askedEarly(t, Promise.resolve(new Response('{"a":"early"}')));
   await browserReadJson('config/net.json');
   assert.deepEqual(await browserReadJson('config/net.json'), { a: 'late' });
+});
+
+test('a config file that nobody read by the time the config had loaded is asked for anew', async (t) => {
+  network(t, 'config/net.json', [() => new Response('{"a":"late"}')]);
+  askedEarly(t, Promise.resolve(new Response('{"a":"early"}')));
+  forgetEarlyFiles();
+  assert.deepEqual(await browserReadJson('config/net.json'), { a: 'late' });
+});
+
+test('a config file never comes from the browser\'s cache without asking the server whether it is still right', async (t) => {
+  const fetched = t.mock.method(globalThis, 'fetch', async (_path: string, _options?: RequestInit) => new Response('{}'));
+  await browserReadJson('config/net.json');
+  assert.equal(fetched.mock.calls[0].arguments[1]!.cache, 'no-cache');
 });
 
 test('a config file that did not arrive as the page opened is asked for again', async (t) => {

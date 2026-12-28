@@ -388,7 +388,7 @@ async function fetchJson(path: string, signal?: AbortSignal): Promise<Json> {
 }
 
 declare global {
-  /** The config files that the page asked for as it opened (vite.config.ts), until the game has read them. */
+  /** The config files that the page asked for as it opened (vite.config.ts), until the config has loaded. */
   var earlyFiles: Record<string, Promise<Response>> | undefined;
 }
 
@@ -398,6 +398,9 @@ function earlyAnswer(path: string): Promise<Response> | undefined {
   if (answer) delete globalThis.earlyFiles![path];
   return answer;
 }
+
+/** The config has loaded: what the page asked for early and nobody read would only get old. */
+export function forgetEarlyFiles(): void { delete globalThis.earlyFiles; }
 
 async function fetchOnce(path: string, signal?: AbortSignal): Promise<Json> {
   try {

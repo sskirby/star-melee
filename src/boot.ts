@@ -1,7 +1,7 @@
 // Browser entry point: loads the config with the player's saved tweaks, starts the Game (main.ts), and
 // says what went wrong if it can't.
 
-import { fromTweaks, loadConfig, browserReadJson, DownloadError } from './config.ts';
+import { fromTweaks, loadConfig, browserReadJson, DownloadError, forgetEarlyFiles } from './config.ts';
 import { describeProblems, type Problem } from './schema.ts';
 import { TweakStore, tweakedReadJson } from './tweaks.ts';
 import { adoptSettings } from './settings.ts';
@@ -46,6 +46,7 @@ async function boot() {
       return file;
     };
     const config = await loadConfig(tweakedReadJson(readJson, tweaks), (found) => { problems = found; });
+    forgetEarlyFiles();
     if (problems.length) console.warn(`The config has mistakes the game can be played with:\n${describeProblems(problems)}`); // for whoever is editing the files
     const mine = tweaked ? await fromTweaks(problems, browserReadJson) : [];
     where = 'start';

@@ -4,6 +4,7 @@ import assert from 'node:assert/strict';
 import { existsSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
+import { runInNewContext } from 'node:vm';
 import { fileURLToPath } from 'node:url';
 import { build, loadConfigFromFile, type Rolldown } from 'vite';
 import { rulesHash } from '../src/gauntlet.ts';
@@ -61,22 +62,22 @@ test('a release knows its rules', async () => {
   assert.equal(config.define!.__RULES__, JSON.stringify(rulesHash(await loadConfig(readJson))));
 });
 
-/** The scripts of a build, which writes nothing. `line`: added to the game's code. */
-async function scripts(line = ''): Promise<Rolldown.OutputChunk[]> {
+/** The files of a build, which writes nothing. `line`: added to the game's code. */
+async function built(line = ''): Promise<Rolldown.RolldownOutput['output']> {
   const edit = { name: 'edit', transform: (code: string, id: string) => (id.endsWith('/src/boot.ts') ? `${code}\n${line}` : undefined) };
   const { output } = (await build({ configFile: FILE, logLevel: 'silent', build: { write: false, sourcemap: false }, plugins: line ? [edit] : [] })) as Rolldown.RolldownOutput;
-  const chunks = output.filter((f) => f.type === 'chunk');
-  assert.equal(chunks.some((f) => f.code.includes('an edited line')), !!line, 'the edit is in the build');
-  return chunks;
+  assert.equal(scriptsOf(output).some((f) => f.code.includes('an edited line')), !!line, 'the edit is in the build');
+  return output;
 }
+const scriptsOf = (output: Rolldown.RolldownOutput['output']): Rolldown.OutputChunk[] => output.filter((f) => f.type === 'chunk');
 
 /** What a file of the build is made of. */
 const madeOf = (f: Rolldown.OutputChunk) => Object.entries(f.modules).filter(([, m]) => m.renderedLength).map(([id]) => id);
 
-const asItIs = once(() => scripts());
+const unedited = once(() => built()), asItIs = async () => scriptsOf(await unedited());
 /** The names of the files that players download again once this line is added to the game. */
 async function downloadedAgain(line: string) {
-  const before = await asItIs(), after = (await scripts(line)).map((f) => f.fileName);
+  const before = await asItIs(), after = scriptsOf(await built(line)).map((f) => f.fileName);
   return before.filter((f) => !after.includes(f.fileName)).map((f) => f.name).sort();
 }
 // (What the game and the pilot arena's page both use is in a file of its own, which Vite names after one of its modules.)
@@ -110,4 +111,19 @@ test('what the page loads at the start leaves out the config editor, with the no
   const early = files.filter((f) => first.has(f.fileName)).flatMap(madeOf);
   assert.ok(early.some((id) => id.endsWith('/src/main.ts')));
   assert.deepEqual(early.filter((id) => NOT_NEEDED_AT_ONCE.test(id)), []);
+});
+
+/** What the page `name` of a build asks for by itself, as it opens. */
+async function askedForBy(name: string): Promise<[file: string, options: RequestInit][]> {
+  const page = (await unedited()).find((f) => f.type === 'asset' && f.fileName === name) as Rolldown.OutputAsset;
+  const line = String(page.source).split('<script>').map((s) => s.split('</script>')[0]).find((s) => s.startsWith('earlyFiles'))!;
+  const asked: [string, RequestInit][] = [];
+  runInNewContext(line, { fetch: async (file: string, options: RequestInit) => { asked.push([file, { ...options }]); } });
+  return asked;
+}
+
+for (const name of ['index.html', 'arena.html']) test(`${name} asks for every config file as it opens, and for none from the browser's cache without checking it`, async () => {
+  const read: string[] = [];
+  await loadConfig((file) => { read.push(file); return readJson(file); });
+  assert.deepEqual(await askedForBy(name), read.sort().map((file) => [file, { cache: 'no-cache' }]));
 });
