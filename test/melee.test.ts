@@ -4,7 +4,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { room, browser, sleepThrough, wait, type Room, type RoomLink } from './room.ts';
-import { SPECTATOR } from '../src/net.ts';
+import { SPECTATOR } from '../src/protocol.ts';
 import { hashWorld } from '../src/netstate.ts';
 import type { FakeGame } from './fakes/game.ts';
 import type { TweakFiles } from '../src/types.ts';

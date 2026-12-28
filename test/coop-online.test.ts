@@ -6,8 +6,9 @@ import { clearReports, counted } from './fakes/reports.ts'; // (first: see there
 import { openGame, words, type BareGame } from './bare-game.ts';
 import { browser, meet, room, shipped, wait, Room } from './room.ts';
 import { withCoopRun, type CoopRecord } from '../src/coop.ts';
-import { packInput, type NetLink } from '../src/net.ts';
-import { OnlineLobby } from '../src/online.ts';
+import type { NetLink } from '../src/net.ts';
+import { packInput } from '../src/packed-input.ts';
+import { OnlineLobby } from '../src/online-lobby.ts';
 import { newPage } from './fakes/page.ts';
 import type { FakeGame } from './fakes/game.ts';
 import { PROTOCOL_VERSION, type NetMessage, type Received } from '../src/protocol.ts';

@@ -6,7 +6,7 @@
 import { loadRoster, type Killer } from '../tools/fights.ts';
 import { AIPilot } from '../src/ai.ts';
 import { World } from '../src/sim.ts';
-import { packInput } from '../src/net.ts';
+import { packInput } from '../src/packed-input.ts';
 import { LONGEST_FIGHT, packKeys } from '../src/saved-fight.ts';
 import { GuestPilot, type Faults } from '../src/guest-pilot.ts';
 import type { Ship } from '../src/entities.ts';

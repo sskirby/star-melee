@@ -16,6 +16,7 @@ import { damageTransport } from '../src/sim/convoy.ts';
 import { damageShip } from '../src/sim/damage.ts';
 import { goalOf } from '../src/sim/tug.ts';
 import { World } from '../src/sim.ts';
+import { checkStart } from '../src/received-checks.ts';
 
 const { MELEE_SCREENS } = await import('../src/melee-ui.tsx'); // (once bare-game.ts can read it)
 const { missions } = await loadConfig(readJson), A = byId('iron_swarm'), B = byId('chrome_raider');
@@ -695,6 +696,6 @@ test('online a start with a goal that makes no sense is refused', async () => {
   for (const g of all(r)) g.online!.setReady();
   r.settle();
   const start = r.host.online!.start!;
-  assert.ok(r.guest.online!.checkStart({ type: 'start', ...start } as never));
-  assert.equal(r.guest.online!.checkStart({ type: 'start', ...start, goal: { kind: 'mad', attackers: 0 } } as never), null);
+  assert.ok(checkStart(r.guest, { type: 'start', ...start } as never));
+  assert.equal(checkStart(r.guest, { type: 'start', ...start, goal: { kind: 'mad', attackers: 0 } } as never), null);
 });

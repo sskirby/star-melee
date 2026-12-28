@@ -14,7 +14,7 @@ import { loadConfig } from '../src/config.ts';
 import { World } from '../src/sim.ts';
 import { AIPilot } from '../src/ai.ts';
 import { saveWorld, loadWorld, hashWorld } from '../src/netstate.ts';
-import { hashText } from '../src/net.ts';
+import { hashText } from '../src/util.ts';
 import { HAZARD_LEVELS } from '../src/hazard-level.ts';
 import { chance } from '../src/chance.ts';
 import { readJson, randomInputs } from './helpers.ts';

@@ -23,8 +23,10 @@ import { MELEE_SEATS, MELEE_SIDES, type PlayerPick } from './match-flow.ts';
 import { checkGoal } from './goals.ts';
 import { checkMission } from './missions.ts';
 import { seatNames } from './seats.ts';
-import type { Channel, Lockstep } from './net.ts';
+import type { Channel } from './net.ts';
+import type { Lockstep } from './lockstep.ts';
 import type { OnlineSession } from './online.ts';
+import { checkPick } from './received-checks.ts';
 import { isInt, isNum, type NetMessage, type PilotInfo, type Received } from './protocol.ts';
 
 /** A player who lost touch gets the match back at most this often (ms): sending it takes a while. */
@@ -320,7 +322,7 @@ export class MeleeRoom {
     if (this.playing || msg.round !== session.matches) return;
     if (g.inTeams || msg.terms !== undefined) { this.saidReady(i, msg.ready === true && this.sawTeam(i, msg)); return; }
     if (msg.budget !== pick.budget) return;
-    const { team } = session.checkPick(msg, pick);
+    const { team } = checkPick(session.game, msg, pick);
     const fits = !!team && teamFits(team, pick.budget, g.config.ships, g.config.teams);
     if (fits) pick.team = team;
     this.saidReady(i, msg.ready === true && fits && sameArena(g.arena, msg.arena));

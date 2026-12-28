@@ -17,7 +17,7 @@ joining (the joiner's `ask` and the host's answer, `welcome` or `full`) is left 
 
 ## `Lockstep.tla`: playing a match
 
-`Lockstep` in `src/net.ts`, and the host's spectator feed in `src/online.ts`.
+`Lockstep` in `src/lockstep.ts`, and the host's spectator feed in `src/online.ts`.
 Three browsers (host, guest, one spectator), covering:
 
 - a hidden tab that stops playing but keeps receiving,

@@ -72,3 +72,10 @@ export function deepMerge(base: any, over: any): any {
  */
 export const notDownloaded = (err: unknown): boolean =>
   err instanceof TypeError && /(fetch|loading) dynamically imported module|importing a module script failed|not a valid JavaScript MIME type/i.test(err.message);
+
+/** FNV-1a of a string: used to check both players loaded the same game and ship config. */
+export function hashText(text: string): string {
+  let h = 0x811c9dc5;
+  for (let i = 0; i < text.length; i++) h = Math.imul(h ^ text.charCodeAt(i), 0x01000193);
+  return (h >>> 0).toString(16);
+}

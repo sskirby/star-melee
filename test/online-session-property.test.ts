@@ -11,8 +11,9 @@ import { check, seldom } from './property.ts';
 import { Room, shipped, wait, type RoomLink } from './room.ts';
 import { FakeGame } from './fakes/game.ts';
 import { RANDOM_SHIP } from '../src/picks.ts';
-import { MAX_DELAY_TICKS, SPECTATOR, type Channel, type Lockstep } from '../src/net.ts';
-import { isReceived, PROTOCOL_VERSION, type NetMessage, type Received } from '../src/protocol.ts';
+import type { Channel } from '../src/net.ts';
+import { MAX_DELAY_TICKS, type Lockstep } from '../src/lockstep.ts';
+import { isReceived, PROTOCOL_VERSION, type NetMessage, type Received, SPECTATOR } from '../src/protocol.ts';
 
 type Msg = { type: Received['type'] } & Record<string, unknown>;
 /** Whose messages, and who takes them: the host hears its spectators on connections of their own. */

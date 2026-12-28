@@ -3,7 +3,8 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { MAX_JOINED_CHARS, PART_CHARS, PartJoiner, inParts } from '../src/message-parts.ts';
-import { Lockstep, NetLink, PeerChannel } from '../src/net.ts';
+import { NetLink, PeerChannel } from '../src/net.ts';
+import { Lockstep } from '../src/lockstep.ts';
 import { hashWorld, saveWorld } from '../src/netstate.ts';
 import { World } from '../src/sim.ts';
 import type { DataConnection, Peer as PeerType } from 'peerjs';

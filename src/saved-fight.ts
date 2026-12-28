@@ -3,7 +3,7 @@
 // tools/arena-fights.ts flies them anew, and tells how many still go as they did.
 
 import { AIPilot } from './ai.ts';
-import { unpackInput } from './net.ts';
+import { unpackInput } from './packed-input.ts';
 import { Recording } from './replay.ts';
 import type { Seat } from './seats.ts';
 import type { Skill } from './skill.ts';

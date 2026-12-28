@@ -1,6 +1,6 @@
 ------------------------------ MODULE Lockstep ------------------------------
 (***************************************************************************)
-(* The online lockstep in src/net.ts (class Lockstep), with the host's     *)
+(* The online lockstep in src/lockstep.ts (class Lockstep), with the host's*)
 (* spectator feed from src/online.ts, as a TLA+ model for the TLC model    *)
 (* checker. Run it with `mise run tla`.                                    *)
 (*                                                                         *)

@@ -71,7 +71,7 @@ async function spectate(host: Player, spectator: Player) {
   await fakeLink(host.page, spec, sendsBy);
   await fakeLink(spectator.page, '__link', '__relay');
   expect(await host.page.evaluate((spec) => window.__link.onSpectator!((window as unknown as Record<string, FakeLink>)[spec]), spec)).toBe(true);
-  await spectator.page.evaluate(() => window.kirbyMelee.connectOnline(window.__link as unknown as NetLink, -1, 'TEST')); // (SPECTATOR in src/net.ts)
+  await spectator.page.evaluate(() => window.kirbyMelee.connectOnline(window.__link as unknown as NetLink, -1, 'TEST')); // (SPECTATOR in src/protocol.ts)
 }
 
 /**

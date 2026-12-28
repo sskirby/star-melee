@@ -4,7 +4,7 @@
 import { AIPilot } from '../../src/ai.ts';
 import type { Ship, SimEvent } from '../../src/entities.ts';
 import { STEPS_PER_DECISION } from '../../src/guest-pilot.ts';
-import { unpackInput } from '../../src/net.ts';
+import { unpackInput } from '../../src/packed-input.ts';
 import { speedOf } from '../../src/motion.ts';
 import { pilotView } from '../../src/pilot-view.ts';
 import { unpackKeys } from '../../src/saved-fight.ts';

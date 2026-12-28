@@ -7,7 +7,7 @@ import { firstKept, type DayRun } from '../day.ts';
 import { GauntletRun, rulesHash, type RunRecord } from '../gauntlet.ts';
 import { Leaderboard } from '../leaderboard.ts';
 import type { PlayerPick } from '../match-flow.ts';
-import { packInput } from '../net.ts';
+import { packInput } from '../packed-input.ts';
 import { KeyLog } from '../run-keys.ts';
 import { asSentRun, MAX_RUN_STEPS, type SentRun, type ShownRun } from '../sent-run.ts';
 import type { DuelResult } from '../teams.ts';

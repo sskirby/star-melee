@@ -5,13 +5,14 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { openGame, words, type BareGame } from './bare-game.ts';
 import { browser, meet, room, type Room } from './room.ts';
-import { SPECTATOR } from '../src/net.ts';
+import { SPECTATOR } from '../src/protocol.ts';
 import { parseLocalChoices } from '../src/choices.ts';
 import { hashWorld } from '../src/netstate.ts';
 import type { Mesh, MeshBasicMaterial, ShaderMaterial } from 'three';
 import { Color } from 'three';
 import type { FakeGame } from './fakes/game.ts';
 import type { NetMessage, Received } from '../src/protocol.ts';
+import { checkStart } from '../src/received-checks.ts';
 
 /** The menu on a melee of two teams. */
 async function teams(options?: Parameters<typeof openGame>[0]) {
@@ -543,7 +544,7 @@ test('a start for two teams that makes no sense is refused', async () => {
   let start: Extract<NetMessage, { type: 'match' }>['start'] | undefined;
   r.hostLink.loses = (m) => { if (m.type === 'match') start ??= m.start; return false; };
   ready(r);
-  const [blue, orange] = start!.teams!, checked = (change: object) => r.guest.online!.checkStart({ type: 'start', config: '', ...start!, ...change } as Extract<Received, { type: 'start' }>);
+  const [blue, orange] = start!.teams!, checked = (change: object) => checkStart(r.guest, { type: 'start', config: '', ...start!, ...change } as Extract<Received, { type: 'start' }>);
   assert.deepEqual(checked({})!.ships, [blue[0], orange[0], blue[1]]);
   for (const bad of [{ sides: [0, 1] }, { sides: [0, 1, 0, 1] }, { sides: [0, 0, 0] }, { sides: [0, 1, 2] }, { sides: null }, { teams: [blue.slice(0, 1), orange] }, { teams: [blue] }]) assert.equal(checked(bad), null, JSON.stringify(bad));
 });

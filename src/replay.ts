@@ -4,7 +4,7 @@
 
 import { AIPilot, type PilotMemory } from './ai.ts';
 import { sendHelp, type ArkHelp, type HelpKind } from './ark-help.ts';
-import { packInput, unpackInput } from './net.ts';
+import { packInput, unpackInput } from './packed-input.ts';
 import { loadWorld, saveWorld, type WorldState } from './netstate.ts';
 import { FightLog } from './highlights.ts';
 import { World, type WorldOptions } from './sim.ts';

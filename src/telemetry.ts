@@ -264,7 +264,7 @@ type FoughtDuel = { me: number; flownTicks: number; resyncs: number; lateTicks: 
 /**
  * How one online match held up for a player: time spent waiting for the other
  * player (the game stalls), the round trips measured, and the input
- * delay they set (src/net.ts, Lockstep.retune). Paused time is left out, as in
+ * delay they set (src/lockstep.ts, Lockstep.retune). Paused time is left out, as in
  * MatchStats. Each duel begins with a short wait for the other side's first words.
  */
 export class NetStats {

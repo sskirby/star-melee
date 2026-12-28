@@ -10,7 +10,7 @@ import { clearStarting, markStarting, neverStarted } from './starting.ts';
 import { takeRoomToReopen } from './choices.ts';
 import { NoWebGLError } from './render.ts';
 import { normalizeCode } from './net.ts';
-import { forgetInvite, invitedTo } from './online.ts';
+import { forgetInvite, invitedTo } from './online-lobby.ts';
 import { loadErrorReporting, reportError, reportPlayerProblem, setOwnShips, startTelemetry } from './telemetry.ts';
 import { stopZoom } from './screen.ts';
 import { renderFatal } from './ui.tsx';

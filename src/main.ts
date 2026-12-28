@@ -30,7 +30,7 @@ import { statMultiplier } from './sim/ships.ts';
 import { isPowered, modeToTell } from './sim/abilities.ts';
 import { angleOf, times, turnIn } from './angles.ts';
 import { Sound } from './audio.ts';
-import { forgetInvite, OnlineLobby } from './online.ts';
+import { forgetInvite, OnlineLobby } from './online-lobby.ts';
 import { MatchStats, NetStats, countEvent, describeDevice, reportDuel, reportedShip, reportError, reportMatch, reportPlayerProblem } from './telemetry.ts';
 import { resultOf } from './teams.ts';
 import { highlightsOf, type Highlight, type Moment } from './highlights.ts';

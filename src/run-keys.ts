@@ -1,5 +1,5 @@
 // The keys of a whole gauntlet run as a short text, to send to the shared leaderboard: what was held (packInput,
-// src/net.ts), and for how many steps. No DOM: the game writes it, and the leaderboard's job reads it (src/gauntlet-replay.ts).
+// src/packed-input.ts), and for how many steps. No DOM: the game writes it, and the leaderboard's job reads it (src/gauntlet-replay.ts).
 
 /** The bits that a ship's controls take up (packInput). */
 const KEY_BITS = 5;
