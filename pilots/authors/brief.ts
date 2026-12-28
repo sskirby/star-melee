@@ -20,7 +20,7 @@ export async function brief(): Promise<string> {
   const reference = await read('docs/config-reference.md');
   const section = (title: string) => new RegExp(`^## ${title}\\n[\\s\\S]*?(?=^## )`, 'm').exec(reference)![0].trim();
   // (A pilot isn't told these.)
-  const shipFields = section('Ship fields').split('\n').filter((line) => !/^\| `(ai|model)\b/.test(line)).join('\n');
+  const shipFields = section('Ship fields').split('\n').filter((line) => !/^\| `(ai|model|signature)\b/.test(line)).join('\n');
   const others = PRACTICE_SHIPS.slice(1).map((id) => {
     const s = config(id);
     return JSON.stringify(matchInfo(new World(game, [s, s], { seed: 1 }), 0, { stepsPerDecision: STEPS_PER_DECISION, seconds: MAX_SECONDS }).ship);

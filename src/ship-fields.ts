@@ -27,6 +27,7 @@ export const SHIP_FIELDS: Record<keyof ShipConfig, string> = {
   ai: 'Settings for the computer pilot: { preferredRange (the distance it tries to fight at) }.',
   primary: 'The first ability: { type, ... }. Its fields depend on its type.',
   secondary: 'The second (special) ability: { type, ... }. Its fields depend on its type.',
+  signature: 'An improvement that only this ship can get, in the campaign and the gauntlet: something new that it can do. In the campaign it takes the room of 1. Leave it out for a ship without one.',
 };
 
 /** Fields inside the ship's objects, by dotted path. */
@@ -40,4 +41,7 @@ export const SHIP_SUBFIELDS: Record<string, string> = {
   'model.windows': 'Lit window colour (#hex), optional.',
   'model.scale': 'Extra size multiplier for the model only (not the collision size).',
   'ai.preferredRange': 'The distance the computer pilot tries to fight at.',
+  'signature.name': 'What it is called.',
+  'signature.description': 'What the player reads about it.',
+  'signature.change': 'What is different about the ship: the settings of its first ability (`primary`) or its special (`secondary`) that change, as in the ability itself. The others stay as they are. `type` says which kind of ability they are for. If the ship\'s ability is of another type, or a setting doesn\'t go with it, the ship has no signature. Or something built into the ship (`gear`): { maw: { crew, arc } } is a maw that eats an asteroid whole if it touches the front of the ship, within so many degrees (half to each side of the nose). That doesn\'t hurt or stop the ship, which gets back so many crew for each health the asteroid had left.',
 };

@@ -62,6 +62,16 @@
     "droneRadius": 8,
     "crewFromShip": true
   },
+  "signature": {
+    "name": "Kidnappers",
+    "description": "Boarders carry off the crew they take, who join yours when the drones dock. Those on a drone that is shot down are lost",
+    "change": {
+      "secondary": {
+        "type": "summon",
+        "captives": true
+      }
+    }
+  },
   "ai": {
     "preferredRange": 220
   }

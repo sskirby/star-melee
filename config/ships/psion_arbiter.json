@@ -59,6 +59,18 @@
       "duration": 4
     }
   },
+  "signature": {
+    "name": "Wide storm",
+    "description": "The Psionic Storm is half as wide again",
+    "change": {
+      "secondary": {
+        "type": "projectile",
+        "zone": {
+          "radius": 225
+        }
+      }
+    }
+  },
   "ai": {
     "preferredRange": 216
   }

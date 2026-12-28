@@ -45,6 +45,22 @@
     "rotate": 0,
     "velocity": "reverse"
   },
+  "signature": {
+    "name": "Tears",
+    "description": "Each pivot leaves a tear in spacetime that slows enemy ships, shots and drones. Three can be open at once",
+    "change": {
+      "secondary": {
+        "type": "maneuver",
+        "tear": {
+          "radius": 110,
+          "duration": 8,
+          "most": 3,
+          "pace": 0.35,
+          "color": "#a98bff"
+        }
+      }
+    }
+  },
   "ai": {
     "preferredRange": 378
   }

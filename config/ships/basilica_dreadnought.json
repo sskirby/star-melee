@@ -54,6 +54,16 @@
     "maxSpeedMultiplier": 1.5,
     "ramDamage": 8
   },
+  "signature": {
+    "name": "Prow guns",
+    "description": "The Macrocannon Broadside fires ahead too",
+    "change": {
+      "primary": {
+        "type": "projectile",
+        "sides": [90, -90, 0]
+      }
+    }
+  },
   "ai": {
     "preferredRange": 432
   }

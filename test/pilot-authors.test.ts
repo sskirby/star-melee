@@ -298,7 +298,7 @@ test('the brief tells how often a key repeats, how many fights there are and how
   assert.ok(text.includes('may have 128000 tokens'));
 });
 
-test('the brief leaves out what is no help to a pilot', async () => assert.doesNotMatch(await theBrief(), /config-reference\.md|preferredRange|model\.color/));
+test('the brief leaves out what is no help to a pilot', async () => assert.doesNotMatch(await theBrief(), /config-reference\.md|preferredRange|model\.color|signature/));
 
 const DIED = { crew: 0, killer: 'centralBody' as const }, LIVED = { crew: 5, killer: null }, NO_FAULTS = { count: 0, first: null, grounded: false };
 const fight = (seats: [number, number], points: number): Result => ({ seats, points, ship: 'iron_swarm', seed: 1, arena: 0, seconds: 9, body: 'star', ends: points ? [LIVED, DIED] : [DIED, LIVED], faults: [NO_FAULTS, NO_FAULTS], logs: [[], []] });

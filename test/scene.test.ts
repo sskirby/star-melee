@@ -6,7 +6,7 @@ import { Box3, Color, Mesh, MeshBasicMaterial, NormalBlending, Quaternion, Rayca
 import type { BufferGeometry, Object3D, RingGeometry, ShaderMaterial } from 'three';
 import { openGame } from './bare-game.ts';
 import { byId, duel, seated } from './arena.ts';
-import { ability, wellEquipped } from './helpers.ts';
+import { ability, shipById, wellEquipped } from './helpers.ts';
 import { spawnPowerUp } from '../src/sim/power-ups.ts';
 import { fromDegrees, radians, toRadians } from '../src/angles.ts';
 import type { Game } from '../src/main.ts';
@@ -1488,8 +1488,7 @@ test('a hot exhaust is drawn as fire, which goes out', async () => {
 });
 
 test('a tear in spacetime is drawn where a pivot left it, rips open and closes', async () => {
-  const { game: k } = await openGame(), { signatures } = k.config.campaign;
-  const brawler = withChange(k.config.ships.find((s) => s.id === 'starwing_brawler')!, signatures.find((s) => s.ship === 'starwing_brawler')!.change);
+  const { game: k } = await openGame(), plain = shipById(k.config.ships, 'starwing_brawler'), brawler = withChange(plain, plain.signature!.change);
   k.newWorld(seated([brawler, k.config.ships[0]], { humans: [true, true] }), 2);
   k.setRendering(true);
   const w = k.world!;
@@ -1511,8 +1510,7 @@ test('a tear in spacetime is drawn where a pivot left it, rips open and closes',
 });
 
 test('the way back from a fold is drawn where the ship was, its ring runs out, and it goes once it is used', async () => {
-  const { game: k } = await openGame(), { signatures } = k.config.campaign;
-  const fold = withChange(k.config.ships.find((s) => s.id === 'fold_navigator')!, signatures.find((s) => s.ship === 'fold_navigator')!.change);
+  const { game: k } = await openGame(), plain = shipById(k.config.ships, 'fold_navigator'), fold = withChange(plain, plain.signature!.change);
   k.newWorld(seated([fold, k.config.ships[0]], { humans: [true, true] }), 2);
   k.setRendering(true);
   const w = k.world!, [s] = w.ships;
@@ -1550,8 +1548,7 @@ test('a boarding drone tows a pod for each captive, also in the colours of whoev
 
 /** A ship with a shield on both sides has raised it. `layer`: what draws it, if anything does. */
 async function sideShielded() {
-  const { game: k } = await openGame(), { signatures } = k.config.campaign;
-  const kestrel = withChange(k.config.ships.find((s) => s.id === 'variable_kestrel')!, signatures.find((s) => s.ship === 'variable_kestrel')!.change);
+  const { game: k } = await openGame(), plain = shipById(k.config.ships, 'variable_kestrel'), kestrel = withChange(plain, plain.signature!.change);
   k.newWorld(seated([kestrel, k.config.ships[0]], { humans: [true, true] }), 2);
   k.setRendering(true);
   const w = k.world!, [s] = w.ships, layer = () => k.renderer.abilityFx.auras.get(s.id)?.layers.get('sideShield');

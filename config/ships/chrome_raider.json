@@ -50,6 +50,18 @@
     "spoolTime": 0.5,
     "minDistanceFromEnemy": 600
   },
+  "signature": {
+    "name": "Proximity fuses",
+    "description": "Blast Shells go off as they pass an enemy",
+    "change": {
+      "primary": {
+        "type": "projectile",
+        "explode": {
+          "proximity": 30
+        }
+      }
+    }
+  },
   "ai": {
     "preferredRange": 450
   }

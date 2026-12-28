@@ -88,13 +88,11 @@ export async function loadConfig(readJson: ReadJson, onHarmless?: (problems: Pro
   const config: Config = { game, controls, ships: raw.map(normalizeShip), sound: withoutNotes(sound), net, teams, gauntlet, campaign };
   problems.push(...tooManyShots(index.ships, config.ships));
   refuse();
-  // (One for a ship that isn't in the list is no use, and nothing to point out, unless it looks mistyped: a mod may have a few ships only.)
-  config.campaign = { ...campaign, signatures: campaign.signatures.filter((s, i) => {
-    const ship = config.ships.find(({ id }) => id === s.ship), meant = ship ? '' : suggest(s.ship, config.ships.map(({ id }) => id));
-    const wrong = ship ? wrongSignature(campaign, i, ship) : meant ? [{ where: `config/campaign.json: signatures[${i}].ship`, message: `is "${s.ship}", which is not a ship in the ship list${meant}`, harmless: true }] : [];
+  config.ships.forEach((ship, i) => {
+    const wrong = wrongSignature(index.ships[i], ship);
     problems.push(...wrong);
-    return !!ship && !wrong.length;
-  }) };
+    if (wrong.length) delete ship.signature;
+  });
   problems.push(...uselessKeys(controls), ...unknownHulls(index.ships, config.ships), ...contradictions(config));
   if (problems.length) onHarmless?.(problems);
   return config;
@@ -162,16 +160,16 @@ function tooManyShots(files: string[], ships: ShipConfig[]): Problem[] {
 }
 
 /** What keeps a ship from having its signature: it may be made for an ability that a tweak or a mod has changed. The game does without it then. */
-function wrongSignature({ signatures }: Config['campaign'], i: number, ship: ShipConfig): Problem[] {
-  const { ship: id, change } = signatures[i], file = 'config/campaign.json', at = `signatures[${i}]`, first = signatures.findIndex((s) => s.ship === id);
-  const say = (where: string, message: string): Problem[] => [{ where: `${file}: ${where}`, message, harmless: true }];
-  if (first < i) return say(`${at}.ship`, `is the same as signatures[${first}].ship, and a ship has only one`);
+function wrongSignature(file: string, ship: ShipConfig): Problem[] {
+  if (!ship.signature) return [];
+  const { change } = ship.signature;
+  const say = (message: string): Problem[] => [{ where: `config/ships/${file}.json: signature`, message, harmless: true }];
   const other = SLOTS.find((slot) => change[slot] && change[slot].type !== ship[slot]?.type);
-  if (other) return say(at, `is for an ability of the type "${change[other]!.type}", and the ship ${ship[other] ? `has a ${other} of the type "${ship[other].type}"` : `has no ${other}`}, so there is none for it`);
+  if (other) return say(`is for an ability of the type "${change[other]!.type}", and the ship ${ship[other] ? `has a ${other} of the type "${ship[other].type}"` : `has no ${other}`}, so it goes without`);
   const { gear: _, ...abilities } = change; // (a ship's own file has none, so the check of one knows of none)
-  const changed = withChange(ship, abilities), fine = (s: ShipConfig) => new Set([...checkFile('ship', s, id), ...tooManyShots([id], [s])].map(problemText)), before = fine(ship);
+  const changed = withChange(ship, abilities), fine = (s: ShipConfig) => new Set([...checkFile('ship', s, ship.id), ...tooManyShots([ship.id], [s])].map(problemText)), before = fine(ship);
   const [wrong] = [...fine(changed)].filter((text) => !before.has(text));
-  return wrong ? say(at, `doesn't go with the ship's abilities, so there is none for it: ${wrong}`) : [];
+  return wrong ? say(`doesn't go with the ship's abilities, so it goes without: ${wrong}`) : [];
 }
 
 function unknownHulls(files: string[], ships: ShipConfig[]): Problem[] {

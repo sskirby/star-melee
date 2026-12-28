@@ -1,11 +1,13 @@
 import { test, type TestContext } from 'node:test';
 import assert from 'node:assert/strict';
 import { readFile } from 'node:fs/promises';
-import { checkTweakFiles, mergePatch, diffPatch, findNull, tweakedReadJson, TweakStore, TWEAKS_KEY, exportTweaks, parseTweaks, countFightFiles, applyTweak, tweakFor } from '../src/tweaks.ts';
+import { diffPatch, mergePatch } from '../src/merge-patch.ts';
+import { checkTweakFiles, findNull, tweakedReadJson, TweakStore, TWEAKS_KEY, exportTweaks, parseTweaks, countFightFiles, applyTweak, tweakFor } from '../src/tweaks.ts';
 import { browserReadJson, DownloadError, loadConfig, readJsonWithin } from '../src/config.ts';
 import { MIGRATIONS, CONFIG_VERSION, migrateTweaks } from '../src/migrations.ts';
 import type { Migration } from '../src/migrations.ts';
-import type { CampaignPlace, GameConfig, Json } from '../src/types.ts';
+import { describeProblems } from '../src/schema.ts';
+import type { CampaignPlace, GameConfig, Json, TweakFiles } from '../src/types.ts';
 import { rollTheme } from '../src/theme.ts';
 import { ability, memoryStorage } from './helpers.ts';
 
@@ -183,8 +185,7 @@ test('controls, sound, connection and campaign tweaks do not count as changing t
   for (const path of ['config/game.json', 'config/teams.json', 'config/gauntlet.json', 'config/ships/index.json', 'config/ships/my_ship.json']) assert.equal(countFightFiles({ [path]: {}, 'config/sound.json': {} }), 1, path);
 });
 
-test('tweaked signatures or grafts count as changing the fight, as the gauntlet has them', () => {
-  assert.equal(countFightFiles({ 'config/campaign.json': { signatures: [] } }), 1);
+test('tweaked grafts count as changing the fight, as the gauntlet has them', () => {
   assert.equal(countFightFiles({ 'config/campaign.json': { blueprints: { grafts: { room: 1 } } } }), 1);
   assert.equal(countFightFiles({ 'config/campaign.json': { blueprints: { room: 1 } } }), 0);
 });
@@ -846,7 +847,7 @@ test('migration 12: a gun of another type that a player gave the Concord Explore
     const { numbers, problems } = await kestrel({ primary: { lifetime: 0.8 }, secondary: { ...gone, type: 'shield', duration: 1 } });
     assert.deepEqual(numbers, [0.8, undefined, 3]);
     assert.equal(problems.length, 1, problems.join());
-    assert.match(problems[0], /signatures\[\d+\].*transform/);
+    assert.match(problems[0], /variable_kestrel\.json: signature .*transform/);
   });
 
   test('migration 34: a special that was removed stays gone', () => {
@@ -855,11 +856,14 @@ test('migration 12: a gun of another type that a player gave the Concord Explore
   });
 }
 
+/** The migrations up to the one that took the signatures out of config/campaign.json. */
+const LISTED = MIGRATIONS.slice(0, 47);
+
 {
   const file = 'config/ships/ravager_hulk.json', signature = (change: Json) => ({ ship: 'ravager_hulk', name: 'Jammed helm', description: 'A ship with boarders aboard turns and speeds up half as fast', change: { secondary: { type: 'summon', ...(change as object) } } });
   const other = { ship: 'iron_swarm', name: 'Mine', description: 'y', change: { secondary: { type: 'buff', kamikaze: 3 } } };
-  const withHelm = () => migrateTweaks({ [file]: { crew: 40, secondary: { helmMultiplier: 0.2 } }, 'config/campaign.json': { signatures: [signature({ helmMultiplier: 0.5 }), other] } }, 34);
-  const moved = (list: Json[]) => (migrateTweaks({ 'config/campaign.json': { signatures: list } }, 34).files['config/campaign.json'] as { signatures: Json[] }).signatures;
+  const withHelm = () => migrateTweaks({ [file]: { crew: 40, secondary: { helmMultiplier: 0.2 } }, 'config/campaign.json': { signatures: [signature({ helmMultiplier: 0.5 }), other] } }, 34, LISTED);
+  const moved = (list: Json[]) => (migrateTweaks({ 'config/campaign.json': { signatures: list } }, 34, LISTED).files['config/campaign.json'] as { signatures: Json[] }).signatures;
 
   test('migration 35: the setting for a boarded ship\'s helm goes, with a warning', () => {
     const { files, warnings } = withHelm();
@@ -893,7 +897,7 @@ test('migration 12: a gun of another type that a player gave the Concord Explore
 
 test('migration 35: a shield on one side becomes one on each', () => {
   const kestrel = (sideShield: Json, description: string, name = 'Guardian shield') => ({ ship: 'variable_kestrel', name, description, change: { secondary: { type: 'transform', sideShield } } });
-  const moved = (list: Json[]) => (migrateTweaks({ 'config/campaign.json': { signatures: list } }, 34).files['config/campaign.json'] as { signatures: Json[] }).signatures;
+  const moved = (list: Json[]) => (migrateTweaks({ 'config/campaign.json': { signatures: list } }, 34, LISTED).files['config/campaign.json'] as { signatures: Json[] }).signatures;
   const [shipped, own] = moved([kestrel({ soaks: 3, middle: 60, arc: 180 }, 'A shield on its front and left in Guardian mode soaks up 3 damage, and is whole again after each change'), kestrel({ soaks: 5, middle: 0, arc: 100 }, 'My own words')]);
   assert.deepEqual([shipped.change.secondary.sideShield, own.change.secondary.sideShield, own.description], [{ soaks: 3, arc: 120 }, { soaks: 5, arc: 50 }, 'My own words']);
   assert.ok(shipped.description.includes('left and right'), shipped.description);
@@ -1125,7 +1129,7 @@ test('migration 41: drones with a fraction of a crew get a whole one, at least 1
   assert.equal(ability(ships.find((x) => x.id === 'bastion_carrier')!, 'secondary', 'summon').droneCrew, 2);
   await assert.rejects(loadConfig(tweakedReadJson(fsRead, { [carrier]: { secondary: { droneCrew: 1.5 } } })), /droneCrew/);
   const rules = 'config/campaign.json', signatures = (droneCrew: number): Json => [{ ship: 'bastion_carrier', name: 'More', description: 'More', change: { crew: 9.5, secondary: { type: 'summon', droneCrew } } }, { ship: 'mire_leech' }];
-  assert.deepEqual(migrateTweaks({ [rules]: { signatures: signatures(2.5) } }, 40).files, { [rules]: { signatures: signatures(3) } });
+  assert.deepEqual(migrateTweaks({ [rules]: { signatures: signatures(2.5) } }, 40, LISTED).files, { [rules]: { signatures: signatures(3) } });
 });
 
 test('migration 42: a tweaked list of the ark\'s parts gets the launch bays and the help in a battle', async () => {
@@ -1248,6 +1252,57 @@ test('migration 48: a nest keeps the extra crew and the words that the player ga
   const { crewed, migrated } = await nestBefore(), own = { ...crewed(3), description: 'Mine.' };
   assert.deepEqual(migrated(own), [own]);
 });
+
+{
+  const file = 'config/campaign.json', TALON = 'config/ships/talon_interceptor.json';
+  /** The signatures as the campaign listed them before migration 49. (Those of the ships now: change this if one of them changes.) */
+  const listed = async () => (await loadConfig(fsRead)).ships.map((s) => ({ ship: s.id, ...structuredClone(s.signature!) }));
+  const moved = (signatures: Json, files: TweakFiles = {}) => migrateTweaks({ ...files, [file]: { signatures } }, 48);
+  /** The Talon's signature, once a tweaked list with this one in it has been moved and loaded. */
+  async function talons(own: Json) {
+    const { files } = moved((await listed()).map((s) => (s.ship === 'talon_interceptor' ? { ship: s.ship, ...own } : s)));
+    return (await loadConfig(tweakedReadJson(fsRead, files), (problems) => assert.fail(describeProblems(problems)))).ships.find((s) => s.id === 'talon_interceptor')!.signature;
+  }
+
+  test('migration 49: a list of signatures like the game\'s leaves no tweak', async () => {
+    assert.deepEqual(moved(await listed()), { files: {}, version: CONFIG_VERSION, warnings: [], changed: true, settings: {} });
+  });
+
+  test('migration 49: a changed signature moves to its ship\'s file, as only what changed', async () => {
+    const list = await listed();
+    list.find((s) => s.ship === 'talon_interceptor')!.name = 'Mine';
+    assert.deepEqual(moved(list, { [TALON]: { crew: 9 } }).files, { [TALON]: { crew: 9, signature: { name: 'Mine' } } });
+  });
+
+  test('migration 49: a signature for the other ability keeps nothing of the one that the game ships', async () => {
+    const own = { name: 'Guns', description: 'More', change: { primary: { type: 'projectile', damage: 3 } } };
+    assert.deepEqual(await talons(own), own);
+  });
+
+  test('migration 49: a ship whose signature was taken out of the list stays without one', async () => {
+    assert.deepEqual(moved((await listed()).filter((s) => s.ship !== 'talon_interceptor')).files, { [TALON]: { signature: null } });
+  });
+
+  test('migration 49: of two signatures for one ship the first counts, as it did', async () => {
+    const list = await listed();
+    assert.deepEqual(moved([...list, { ...list[0], name: 'Second' }]).files, {});
+  });
+
+  test('migration 49: a list that was removed leaves the game\'s signatures, and the other tweaks of the campaign stay', () => {
+    assert.deepEqual(migrateTweaks({ [file]: { signatures: null, retreat: 3 } }, 48).files, { [file]: { retreat: 3 } });
+  });
+
+  test('migration 49: the signature of a ship that the player added goes to its file', async () => {
+    const own = { name: 'Own', description: 'Own', change: {} }, raft = 'config/ships/raft.json';
+    assert.deepEqual(moved([...await listed(), { ship: 'raft', ...own }], { [raft]: { id: 'raft' } }).files, { [raft]: { id: 'raft', signature: own } });
+  });
+
+  test('migration 49: the signature of a ship that there is not is dropped, and the player is told', async () => {
+    const { files, warnings } = moved([...await listed(), { ship: 'raft', name: 'Own', description: 'Own', change: {} }]);
+    assert.deepEqual([files, warnings.length], [{}, 1]);
+    assert.ok(warnings[0].includes('"raft"'), warnings[0]);
+  });
+}
 
 {
   const one = { thrust: 'KeyW', down: 'KeyS', left: 'KeyA', right: 'KeyD', primary: 'KeyF', secondary: 'KeyG' };

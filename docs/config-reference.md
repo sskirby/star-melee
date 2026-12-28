@@ -39,6 +39,7 @@ One ship: how it flies, fights and looks. Any field it leaves out takes its defa
 | `ai` | Settings for the computer pilot: { preferredRange (the distance it tries to fight at) }. |
 | `primary` | The first ability: { type, ... }. Its fields depend on its type. |
 | `secondary` | The second (special) ability: { type, ... }. Its fields depend on its type. |
+| `signature` | An improvement that only this ship can get, in the campaign and the gauntlet: something new that it can do. In the campaign it takes the room of 1. Leave it out for a ship without one. |
 | `energy.max` | Battery size. |
 | `energy.regenPerSecond` | Energy regained per second. |
 | `model.type` | Which hull to build (see /tools/ship-gallery.html for every hull). |
@@ -48,6 +49,9 @@ One ship: how it flies, fights and looks. Any field it leaves out takes its defa
 | `model.windows` | Lit window colour (#hex), optional. |
 | `model.scale` | Extra size multiplier for the model only (not the collision size). |
 | `ai.preferredRange` | The distance the computer pilot tries to fight at. |
+| `signature.name` | What it is called. |
+| `signature.description` | What the player reads about it. |
+| `signature.change` | What is different about the ship: the settings of its first ability (`primary`) or its special (`secondary`) that change, as in the ability itself. The others stay as they are. `type` says which kind of ability they are for. If the ship's ability is of another type, or a setting doesn't go with it, the ship has no signature. Or something built into the ship (`gear`): { maw: { crew, arc } } is a maw that eats an asteroid whole if it touches the front of the ship, within so many degrees (half to each side of the nose). That doesn't hurt or stop the ship, which gets back so many crew for each health the asteroid had left. |
 
 ## Abilities
 
@@ -725,7 +729,7 @@ The gauntlet: one player flies one ship against a line of ever stronger computer
 | `towedCrew` | For two players: a ship that is lost in a fight its partner wins is towed home with this share of its full crew (0 to 1), and at least one. What every win brings (crewBackPerWin) comes on top. For the points of that fight, this is its crew left. |
 | `repair` | Share of the ship's full crew that picking the repair brings back, on top of crewBackPerWin (0 to 1). |
 | `choices` | How many choices there are after a win: the repair and upgrades drawn at random (graft comes on top). A ship with all its crew is offered an upgrade in place of the repair. |
-| `signature` | How likely each win is to have the ship's signature (campaign.json signatures) among its choices, until it is picked (0 to 1). A repair has the first place, so `choices` has to be 2 or more for a damaged ship to be offered it. |
+| `signature` | How likely each win is to have the ship's signature (`signature` in its file) among its choices, until it is picked (0 to 1). A repair has the first place, so `choices` has to be 2 or more for a damaged ship to be offered it. |
 | `graft` | How likely each win is to offer the special of the ship just beaten too, beside the other choices, to fly with in place of your own (0 to 1). Not if your battery can't hold the energy for it, or once you have a signature that changes your own special. |
 | `points` | What a win is worth: win × skill × (the opponent's balance score / your ship's) × (1 + crewLeft × the share of your crew left). |
 | `points.win` | Points for beating an easy pilot in a ship as strong as yours, before the bonus for crew. |
@@ -860,14 +864,14 @@ The campaign: an ark ship explores a map of hexes turn by turn, takes places fro
 | `blueprints.scans` | How many ships of a kind have to be beaten before the ark can build it: each gives one scan. |
 | `blueprints.room` | How many improvements a blueprint has room for. |
 | `blueprints.choices` | How many improvements there are to choose from each time. |
-| `blueprints.signatures` | How many of those are a signature (`signatures`) of a ship that the ark can build, if there are any left to get. The others never are, except where the improvement is a rare one (`gives.rareImprovements`). |
+| `blueprints.signatures` | How many of those are the signature (`signature` in its file) of a ship that the ark can build, if there are any left to get. The others never are, except where the improvement is a rare one (`gives.rareImprovements`). |
 | `blueprints.grafts` | A graft puts the special of a ship that the ark can build on another, in place of its own. |
 | `blueprints.grafts.chance` | How often one of the improvements to choose from is a graft: 1 is always, if the signatures leave a place for it. The rare ones never are. |
 | `blueprints.grafts.room` | How much of a blueprint's room a graft takes: other improvements take 1. A blueprint can have one. |
 | `blueprints.grafts.does` | What the special of each ship does, by the id of the ship. A special that is not here goes without. |
 | `blueprints.grafts.does.*` | What the special of the ship with this id does, in a few words for the offer of a graft. |
 | `blueprints.upgrades` | The gauntlet's upgrades that a blueprint can get: the `id` of each (gauntlet.json upgrades[]). One that isn't there is never offered. |
-| `blueprints.rare` | What a rare improvement is one of when there are too few signatures (`signatures`) to choose from: the `id` of each, as in `upgrades`. One that isn't in there either is never offered. |
+| `blueprints.rare` | What a rare improvement is one of when there are too few signatures (`signature` in a ship's file) to choose from: the `id` of each, as in `upgrades`. One that isn't in there either is never offered. |
 | `improvements` | More improvements, which only the campaign has. |
 | `improvements[].id` | A name for the game to tell it by: every improvement needs its own. |
 | `improvements[].name` | What it is called. |
@@ -877,12 +881,6 @@ The campaign: an ark ship explores a map of hexes turn by turn, takes places fro
 | `improvements[].build.metal` | The metal. |
 | `improvements[].build.crew` | The crew. The ship still flies with all of its own, or with as large a part as the ark has people for. |
 | `improvements[].room` | How much of a blueprint's room it takes: other improvements take 1. |
-| `signatures` | Improvements that only one ship's blueprint can get, at most one for each ship: something new that it can do. They take the room of 1. One for a ship that is not in the ship list is left out. |
-| `signatures[].ship` | The id of the ship. |
-| `signatures[].name` | What it is called. |
-| `signatures[].description` | What the player reads about it. |
-| `signatures[].change` | What is different about the ship: its abilities, or something new built into it. |
-| `signatures[].change.*` | The settings of its first ability (`primary`) or its special (`secondary`) that change, as in the ship's own file. The others stay as they are. `type` says which kind of ability they are for. If the ship's ability is of another type, or a setting doesn't go with it, the ship has no signature. Or something built into the ship (`gear`): { maw: { crew, arc } } is a maw that eats an asteroid whole if it touches the front of the ship, within so many degrees (half to each side of the nose). That doesn't hurt or stop the ship, which gets back so many crew for each health the asteroid had left. |
 | `refits` | What makes the ark itself better. The player buys them with metal, each once. Rare ones have to be found. |
 | `refits[].id` | A name for the game to tell it by: every one needs its own. |
 | `refits[].name` | What it is called. |

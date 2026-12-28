@@ -6,7 +6,7 @@ import { execFileSync } from 'node:child_process';
 
 /** The commit that opened the leaderboard to players (PR 287). */
 const FIRST = 'e6b0ffb7e9a17036329b9ae9a452809a595f2a4a';
-/** Has the signatures, among all that is only the campaign's. */
+/** Had the signatures, among all that is only the campaign's, until each moved to its ship's own file. */
 const CAMPAIGN = 'config/campaign.json';
 /**
  * What decides a gauntlet's fights and points. The recorded fights, whole gauntlet runs among them, change with the code. They
@@ -27,8 +27,9 @@ const LOOKS = new Set([
   'towedCrew',
 ]);
 
-/** A file's settings without the looks. */
-const rules = (file: string, json: string): string => JSON.stringify(file === CAMPAIGN ? (JSON.parse(json) as { signatures?: unknown }).signatures : JSON.parse(json), (key, value: unknown) => (LOOKS.has(key) ? undefined : value));
+/** Settings without the looks. */
+const rules = (settings: unknown): string => JSON.stringify(settings, (key, value: unknown) => (LOOKS.has(key) ? undefined : value));
+interface Signatures { signatures?: { ship: string }[] }
 
 /** Did git not get to answer: it was stopped, or couldn't start? (Without git at all there is no history to count in, which is an answer.) */
 const noAnswer = (e: unknown): boolean => {
@@ -41,10 +42,24 @@ export function balanceOf(repo: string, commit = 'HEAD', first = FIRST): number 
   const git = (...args: string[]): string => execFileSync('git', args, { cwd: repo, encoding: 'utf8', stdio: ['ignore', 'pipe', 'ignore'], maxBuffer: 64 * 1024 * 1024 });
   const lines = (...args: string[]): string[] => git(...args).split('\n').filter(Boolean);
   const hasSignatures = (c: string): boolean => lines('ls-tree', '--name-only', c, 'config/gauntlet.json').length > 0 && 'signature' in (JSON.parse(git('show', `${c}:config/gauntlet.json`)) as object);
+  /** Does this config file, which both commits have, hold other rules in the later one? */
+  const differs = (file: string, before: string, after: string): boolean => {
+    const at = (c: string, path = file): object => JSON.parse(git('show', `${c}:${path}`)) as object;
+    const was = at(before), is = at(after);
+    if (file === CAMPAIGN) {
+      const { signatures } = is as Signatures; // (none: they are the ships' own)
+      return !!signatures && rules((was as Signatures).signatures) !== rules(signatures);
+    }
+    if (!file.startsWith('config/ships/') || 'signature' in was || !('signature' in is)) return rules(was) !== rules(is);
+    // It may only have come from the campaign's list.
+    const listed = lines('ls-tree', '--name-only', before, CAMPAIGN).length ? (at(before, CAMPAIGN) as Signatures).signatures?.find(({ ship }) => file === `config/ships/${ship}.json`) : undefined;
+    const { ship: _, ...signature } = listed ?? { ship: '' }, { signature: own, ...rest } = is;
+    return rules(was) !== rules(rest) || !listed || rules(signature) !== rules(own);
+  };
   const changedBy = (c: string): boolean => lines('diff', '--name-status', '--no-renames', `${c}^1`, c, '--', ...DECIDES, ...SINCE_SIGNATURES).some((line) => {
     const [how, file] = line.split('\t');
     if (SINCE_SIGNATURES.includes(file) && !hasSignatures(`${c}^1`)) return false;
-    return how !== 'M' || !file.startsWith('config/') || rules(file, git('show', `${c}^1:${file}`)) !== rules(file, git('show', `${c}:${file}`));
+    return how !== 'M' || !file.startsWith('config/') || differs(file, `${c}^1`, c);
   });
   try {
     if (git('rev-parse', '--is-shallow-repository').trim() !== 'false') return null;

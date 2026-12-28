@@ -13,7 +13,7 @@ export const GAUNTLET_DOCS: FileDocs = {
     towedCrew: 'For two players: a ship that is lost in a fight its partner wins is towed home with this share of its full crew (0 to 1), and at least one. What every win brings (crewBackPerWin) comes on top. For the points of that fight, this is its crew left.',
     repair: 'Share of the ship\'s full crew that picking the repair brings back, on top of crewBackPerWin (0 to 1).',
     choices: 'How many choices there are after a win: the repair and upgrades drawn at random (graft comes on top). A ship with all its crew is offered an upgrade in place of the repair.',
-    signature: 'How likely each win is to have the ship\'s signature (campaign.json signatures) among its choices, until it is picked (0 to 1). A repair has the first place, so `choices` has to be 2 or more for a damaged ship to be offered it.',
+    signature: 'How likely each win is to have the ship\'s signature (`signature` in its file) among its choices, until it is picked (0 to 1). A repair has the first place, so `choices` has to be 2 or more for a damaged ship to be offered it.',
     graft: 'How likely each win is to offer the special of the ship just beaten too, beside the other choices, to fly with in place of your own (0 to 1). Not if your battery can\'t hold the energy for it, or once you have a signature that changes your own special.',
     points: 'What a win is worth: win × skill × (the opponent\'s balance score / your ship\'s) × (1 + crewLeft × the share of your crew left).',
     'points.win': 'Points for beating an easy pilot in a ship as strong as yours, before the bonus for crew.',
