@@ -3,6 +3,7 @@
  "test/pilot-ratings.test.ts": 63,
  "test/scene.test.ts": 63,
  "test/simulate.test.ts": 54,
+ "test/pilot-workshop.test.ts": 32,
  "test/online-session.test.ts": 31,
  "test/pilot-versions.test.ts": 28,
  "test/schema.test.ts": 26,

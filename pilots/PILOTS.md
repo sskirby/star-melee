@@ -45,8 +45,8 @@ function think(view) {
 - Some planets have an armed platform circling them, which belongs to nobody. It draws a line at the nearest ship within its range for a moment, and then fires a beam down it: get out of the line (`view.platforms`). You can shoot it down, but that doesn't win the fight. `match.platforms` says how far and hard it shoots.
 - Some planets have a belt of mines circling them, which belong to nobody (`view.mines`). One is set off by any ship that comes within `match.mines.trigger` of it, and blows up `fuseSeconds` later. The blast hurts every ship within `blast`, and sets off the mines there. Shooting one blows it up at once, and so does an asteroid that hits it.
 
-Both ships of a fight are of the same kind. Your pilot is tried out with some ships and then rated with **others**, so read
-what your ship does from `match.ship`. What each field of an ability means is in
+The two ships of a fight can be of the same kind or of two different kinds. Your pilot is tried out with some ships and then rated with **others**, so read
+what your ship does from `match.ship`, and what the enemy's does from `match.enemyShip`. What each field of an ability means is in
 [the config reference](../docs/config-reference.md#abilities). Angles in a ship's config are in **degrees**.
 
 ## What `start` is told: `match`
@@ -105,7 +105,7 @@ It runs in an engine of its own, with plain JavaScript and nothing else: no netw
 no `Date`, `Promise`, `Proxy` or regular expressions. What it keeps in variables is there at the next decision, and gone
 after the fight. `Math.random()` gives the same numbers in every fight.
 
-- A decision may use 250,000 units of work, and loading and `start` ten times that. A function call takes one unit, and one round of a loop takes one or two, and each branch in it (`if`, `&&`, `||`, `?`) about one more. So a plain `for` loop gets about 125,000 rounds, and one that calls a function each round about 80,000. Functions can call each other about 150 deep. Async functions, generators, `import` and `export` don't work. It has 32 MB of memory, the engine's own included, and the code may have 100,000 characters.
+- A decision may use 250,000 units of work, and loading and `start` ten times that. A function call takes one unit, and one round of a loop takes one or two, and each branch in it (`if`, `&&`, `||`, `?`) about one more. So a plain `for` loop gets about 125,000 rounds, and one that calls a function each round about 80,000. Functions can call each other about 150 deep. Async functions, generators, `import` and `export` don't work. It has 32 MB of memory, the engine's own included, and the code may have a million characters.
 - If loading the code or `start` fails, the ship does nothing for the whole fight.
 - If a decision fails or goes over a limit, the ship does nothing until the next one. (Code that crashes the engine itself flies nothing for the rest of the fight.) The result counts how often that happened.
 - `log(...)` (or `console.log`) keeps up to 60 lines a fight, for you to read afterwards.

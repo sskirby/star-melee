@@ -188,17 +188,17 @@ for (const device of ['computer', 'touch'] as const) test.describe(device === 't
         g.tick(1 / 60);
       }, mode);
       await look(page, mode);
-      // By the time a power-up adds its line to a ship's box, the rule is no longer shown.
+      // By the time a power-up adds its line to a ship's box, the rule is no longer shown. (It stays away until the look is over, as the page can draw itself again meanwhile.)
+      const rule = await page.evaluate(() => window.kirbyMelee.fightRule);
       await page.evaluate(() => {
-        const g = window.kirbyMelee, { fightRule } = g;
+        const g = window.kirbyMelee;
         if (g.state !== 'playing') throw new Error('it is over');
         for (const line of [...document.querySelectorAll<HTMLElement>('#hud .boost')].slice(0, 2)) { line.hidden = false; line.textContent = 'Overdrive 5'; }
         g.fightRule = null;
         g.render();
-        g.fightRule = fightRule;
       });
       await look(page, `${mode}, with power-ups`);
-      await page.evaluate(() => window.kirbyMelee.render());
+      await page.evaluate((rule) => { const g = window.kirbyMelee; g.fightRule = rule; g.render(); }, rule);
       if (mode === 'duel' || mode === 'practice') await message(page, `in a ${mode} with a special rule`);
       await page.evaluate(() => window.kirbyMelee.togglePause());
       await look(page, `${mode}, paused`, { sizes: PAUSE_SIZES[device] });

@@ -5,7 +5,7 @@ import { World } from '../../src/sim.ts';
 import { matchInfo, pilotView } from '../../src/pilot-view.ts';
 import { MAX_CODE, STEPS_PER_DECISION } from '../../src/guest-pilot.ts';
 import { loadRoster } from '../../tools/fights.ts';
-import { MAX_SECONDS, PRACTICE_SHIPS, type Result } from '../bouts.ts';
+import { MAX_SECONDS, PRACTICE_SHIPS, type End, type Result } from '../bouts.ts';
 import { MOST_WRITTEN, PRACTICE_ARENAS, ROUNDS } from './contestants.ts';
 import { isTooLong, type Round } from './entries.ts';
 
@@ -13,27 +13,20 @@ const read = (file: string) => readFile(new URL(`../../${file}`, import.meta.url
 
 const HOW_TO_ANSWER = 'Answer with the whole program in one ```js block, every time: it replaces the one before.';
 
-export async function brief(): Promise<string> {
+/** The guide for pilots and all that it refers to: what the fields mean, these ships, and examples of what a pilot is told. */
+export async function documents(shipIds: readonly string[]): Promise<string> {
   const { game, ships } = await loadRoster(), config = (id: string) => ships.find((s) => s.id === id)!;
-  const world = new World(game, [config(PRACTICE_SHIPS[0]), config(PRACTICE_SHIPS[0])], { seed: 1 });
+  const world = new World(game, [config(shipIds[0]), config(shipIds[0])], { seed: 1 });
   const { ship, enemyShip: _same, ...match } = matchInfo(world, 0, { stepsPerDecision: STEPS_PER_DECISION, seconds: MAX_SECONDS });
   const reference = await read('docs/config-reference.md');
   const section = (title: string) => new RegExp(`^## ${title}\\n[\\s\\S]*?(?=^## )`, 'm').exec(reference)![0].trim();
   // (A pilot isn't told these.)
   const shipFields = section('Ship fields').split('\n').filter((line) => !/^\| `(ai|model|signature)\b/.test(line)).join('\n');
-  const others = PRACTICE_SHIPS.slice(1).map((id) => {
+  const others = shipIds.slice(1).map((id) => {
     const s = config(id);
     return JSON.stringify(matchInfo(new World(game, [s, s], { seed: 1 }), 0, { stepsPerDecision: STEPS_PER_DECISION, seconds: MAX_SECONDS }).ship);
   });
-  return `You are taking part in a contest between AI models. Each writes a pilot, a JavaScript program that flies a spaceship in the game Star Melee, and the pilots fight each other for a rating.
-
-You get ${ROUNDS} rounds. In each you send a version of your pilot. After each but the last we fly it against the game's own three computer pilots (easy, normal and hard) in the practice ships: ${PRACTICE_ARENAS} arenas against each of the three, new ones every round, and each flown from both places, which makes ${PRACTICE_ARENAS * 6} fights. Then we tell you how it went, with what your pilot logged. The version you send last is the one that counts, or, if it can't be loaded or is disqualified, the last one before it that can fly. It is rated in fights against the pilots of all the other models and the computer pilots, in ships you haven't seen. Their abilities are of the same types as those of the practice ships, but may use other fields.
-
-${HOW_TO_ANSWER} An answer may have ${MOST_WRITTEN} tokens, your thinking included, so leave enough of them for the program. If it has no program in it, the round is lost and an earlier program stays.
-
-Below are the guide for pilots, what the fields of ships and abilities mean, the practice ships, and an example of what a pilot is told.
-
-${(await read('pilots/PILOTS.md')).replace('[the config reference](../docs/config-reference.md#abilities)', 'the reference below').trim()}
+  return `${(await read('pilots/PILOTS.md')).replace('[the config reference](../docs/config-reference.md#abilities)', 'the reference below').trim()}
 
 ${shipFields}
 
@@ -60,7 +53,19 @@ ${JSON.stringify(pilotView(world, 0))}
 \`\`\``;
 }
 
-const KILLERS = { centralBody: 'flew into the body in the middle', singularity: 'flew into a singularity', asteroid: 'flew into an asteroid', combat: 'was shot down or rammed' };
+export async function brief(): Promise<string> {
+  return `You are taking part in a contest between AI models. Each writes a pilot, a JavaScript program that flies a spaceship in the game Star Melee, and the pilots fight each other for a rating.
+
+Both ships of a fight are of the same kind. You get ${ROUNDS} rounds. In each you send a version of your pilot. After each but the last we fly it against the game's own three computer pilots (easy, normal and hard) in the practice ships: ${PRACTICE_ARENAS} arenas against each of the three, new ones every round, and each flown from both places, which makes ${PRACTICE_ARENAS * 6} fights. Then we tell you how it went, with what your pilot logged. The version you send last is the one that counts, or, if it can't be loaded or is disqualified, the last one before it that can fly. It is rated in fights against the pilots of all the other models and the computer pilots, in ships you haven't seen. Their abilities are of the same types as those of the practice ships, but may use other fields.
+
+${HOW_TO_ANSWER} An answer may have ${MOST_WRITTEN} tokens, your thinking included, so leave enough of them for the program. If it has no program in it, the round is lost and an earlier program stays.
+
+Below are the guide for pilots, what the fields of ships and abilities mean, the practice ships, and an example of what a pilot is told.
+
+${await documents(PRACTICE_SHIPS)}`;
+}
+
+export const KILLERS = { centralBody: 'flew into the body in the middle', singularity: 'flew into a singularity', asteroid: 'flew into an asteroid', combat: 'was shot down or rammed' };
 const count = (n: number, what: string) => `${n} ${what}${n === 1 ? '' : 's'}`;
 
 /** What its author hears of a round. `results` are the fights of its pilot, in the version `flown`, and `foe` says who the others in them were. */
@@ -76,22 +81,28 @@ export function report(last: Round, version: number, results: readonly Result[],
   return [`# After round ${version} of ${ROUNDS}`, ...parts, `${next} ${HOW_TO_ANSWER}`].join('\n\n');
 }
 
+/** How many of some fights were won, drawn and lost, by something about them. */
+export function table<T extends { points: number }>(fought: readonly T[], what: string, by: (m: T) => string): string {
+  const score = (some: T[]) => [1, 0.5, 0].map((p) => some.filter((m) => m.points === p).length).join(' | ');
+  return [`| ${what} | won | drawn | lost |`, '|---|---|---|---|', ...[...Map.groupBy(fought, by)].map(([name, some]) => `| ${name} | ${score(some)} |`)].join('\n');
+}
+
+/** How a ship came to be lost, in fights that ended so for it. */
+export const deathsIn = (ends: readonly End[]): string =>
+  [...Map.groupBy(ends.filter((e) => e.killer), (e) => KILLERS[e.killer!])].map(([how, some]) => `${count(some.length, 'time')} it ${how}`).join(', ') || 'never';
+
 function fights(results: readonly Result[], pilot: number, foe: (entrant: number) => string): string[] {
   const mine = results.map((r) => {
     const seat = r.seats.indexOf(pilot), points = seat ? 1 - r.points : r.points;
     return { ...r, points, foe: foe(r.seats[1 - seat]), me: r.ends[seat], enemy: r.ends[1 - seat], fault: r.faults[seat], log: r.logs[seat] };
   });
-  type Mine = (typeof mine)[number];
-  const score = (some: Mine[]) => [1, 0.5, 0].map((p) => some.filter((m) => m.points === p).length).join(' | ');
-  const table = (what: string, by: (m: Mine) => string) => [`| ${what} | won | drawn | lost |`, '|---|---|---|---|', ...[...Map.groupBy(mine, by)].map(([name, some]) => `| ${name} | ${score(some)} |`)].join('\n');
-  const deaths = [...Map.groupBy(mine.filter((m) => m.me.killer), (m) => KILLERS[m.me.killer!])].map(([how, some]) => `${count(some.length, 'time')} it ${how}`);
   const faults = mine.reduce((t, m) => t + m.fault.count, 0), grounded = mine.filter((m) => m.fault.grounded).length, broke = mine.find((m) => m.fault.first);
-  const end = ({ crew, killer }: Mine['me']) => (killer ? KILLERS[killer] : `lived, with ${Number(crew.toFixed(1))} crew left`);
+  const end = ({ crew, killer }: End) => (killer ? KILLERS[killer] : `lived, with ${Number(crew.toFixed(1))} crew left`);
   // One fight against each of the others, one that it didn't win if there is any.
   const shown = [...Map.groupBy(mine, (m) => m.foe).values()].map((some) => some.find((m) => m.points < 1) ?? some[0]);
   return [
-    table('against', (m) => m.foe), table('in the ship', (m) => m.ship), table('round a', (m) => (m.body === 'blackHole' ? 'black hole' : m.body)),
-    `How your ship was lost: ${deaths.join(', ') || 'never'}.`,
+    table(mine, 'against', (m) => m.foe), table(mine, 'in the ship', (m) => m.ship), table(mine, 'round a', (m) => (m.body === 'blackHole' ? 'black hole' : m.body)),
+    `How your ship was lost: ${deathsIn(mine.map((m) => m.me))}.`,
     ...(grounded ? [`In ${count(grounded, 'fight')} your code couldn't be loaded, or \`start\` failed, so your ship did nothing at all.`] : []),
     broke ? `Your code went wrong ${count(faults, 'time')}. The first, ${broke.fault.first}` : 'Your code never went wrong.',
     ...shown.map((m) => [
