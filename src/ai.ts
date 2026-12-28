@@ -20,7 +20,7 @@ import { EMPTY_INPUT, isOwn } from './sim/common.ts';
 import { lightPasses } from './sim/beams.ts';
 import { whirledRocks } from './sim/claw.ts';
 import { hullReach, isBehindEscorts, isInNoseLine } from './sim/flagship.ts';
-import { isAimedAt, structures } from './sim/platforms.ts';
+import { isAimedAt, isNeutral, structures } from './sim/platforms.ts';
 import { wayOutOf } from './sim/way-out.ts';
 import { goalOf, shareOfPush, towerOf } from './sim/tug.ts';
 import { incoming, type Incoming } from './sim/ward.ts';
@@ -543,9 +543,9 @@ export class AIPilot {
       }
       steer.heading = turned(toAsteroid, QUARTER_TURN);
       steer.thrust = true;
-      // (Whether lasers that aim themselves are worth it for a platform, wantBeam in ai/beam.ts says. Those for a rock may hit one too.)
-      const leftToWant = a.kind === 'platform' && s.cfg.primary?.type === 'beam' && s.cfg.primary.autoAim;
-      return !(a.kind !== 'asteroid' && a.side === s.side) && !leftToWant && ahead && shootsAhead(s.cfg.primary);
+      // (Lasers that aim themselves aren't fired for a platform that is nobody's: see wantBeam in ai/beam.ts. Those for a rock may hit one too.)
+      const spared = a.kind === 'platform' && isNeutral(a) && s.cfg.primary?.type === 'beam' && s.cfg.primary.autoAim;
+      return !(a.kind !== 'asteroid' && a.side === s.side) && !spared && ahead && shootsAhead(s.cfg.primary);
     }
     return false;
   }

@@ -9,6 +9,7 @@ import { damage } from '../src/sim/damage.ts';
 import { World } from '../src/sim.ts';
 import { byId, config, hold, oneBody, run, weightless } from './arena.ts';
 import { ability } from './helpers.ts';
+import type { Skill } from '../src/skill.ts';
 import type { DefensePlatformConfig, GameConfig } from '../src/types.ts';
 
 const shipped = config.centralBody.defensePlatforms!;
@@ -113,11 +114,11 @@ test('it goes along in a snapshot', () => {
 });
 
 /** The computer's Nova Ascendant close to a platform, with the enemy far away. */
-function besideOne() {
+function besideOne(skill: Skill = 'hard') {
   const { w, s, t, p } = guarded(1500, [byId('nova_ascendant'), byId('chrome_raider')]);
   Object.assign(t, { x: -1500 });
   Object.assign(s, { x: p.x + 150 });
-  return { w, s, p, pilot: new AIPilot(w, s, 'hard') };
+  return { w, s, p, pilot: new AIPilot(w, s, skill) };
 }
 
 test('a computer pilot spares it the lasers that aim themselves', () => {
@@ -127,8 +128,8 @@ test('a computer pilot spares it the lasers that aim themselves', () => {
 });
 
 /** The same, about to fly into the platform, on a way past the planet. */
-function aboutToHitOne() {
-  const one = besideOne();
+function aboutToHitOne(skill?: Skill) {
+  const one = besideOne(skill);
   Object.assign(one.s, { x: one.p.x, y: one.p.y + 100, angle: radians(-Math.PI / 2), vx: 0, vy: -200 });
   return one;
 }
@@ -137,9 +138,10 @@ test('a computer pilot spares it those lasers also when about to fly into it', (
   assert.equal(aboutToHitOne().pilot.update().primary, false);
 });
 
-test('a computer pilot fires those lasers at an enemy\'s platform that it is about to fly into', () => {
-  const { p, pilot } = aboutToHitOne();
+test('an Easy pilot that holds its fire still fires those lasers at an enemy\'s platform that it is about to fly into', () => {
+  const { w, s, p, pilot } = aboutToHitOne('easy');
   p.side = 1;
+  w.energyUsed[s.player] = 15; // (three volleys, after which it holds its fire)
   assert.equal(pilot.update().primary, true);
 });
 
