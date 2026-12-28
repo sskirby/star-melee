@@ -22,6 +22,8 @@ export const total = (listing: string): number => Number(/^Total: (\d+) tests? i
 const SLOW_TESTS = new URL('../e2e/slow-tests.json', import.meta.url);
 /** A test that takes at least this long is noted as slow. */
 const SLOW_SECONDS = 2;
+/** How many tests a machine runs side by side. By itself one leaves half of its cores idle. */
+const AT_ONCE = 2;
 /** What an ordinary test takes. */
 const ORDINARY_SECONDS = 0.7;
 
@@ -83,5 +85,5 @@ if (import.meta.main && process.argv[2] === 'times') {
   const file = join(mkdtempSync(join(tmpdir(), 'e2e-part-')), 'tests.txt');
   writeFileSync(file, mine.join('\n') + '\n');
   checkFound(mine, list('--test-list', file));
-  process.exit(spawnSync('npx', ['playwright', 'test', '--test-list', file, '--workers', '1'], { stdio: 'inherit' }).status ?? 1);
+  process.exit(spawnSync('npx', ['playwright', 'test', '--test-list', file, '--workers', String(AT_ONCE)], { stdio: 'inherit' }).status ?? 1);
 }
