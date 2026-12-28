@@ -74,22 +74,25 @@ export class Workbench {
   private readonly folder: string;
   private readonly name: string;
   private readonly limits: Limits;
+  /** What flies the fights. */
+  private readonly flyBouts: typeof flyAll;
   readonly rivals: Record<string, string>;
   private readonly roster: Awaited<ReturnType<typeof loadRoster>>;
   /** The fight looked into last, as most are looked into more than once. */
   private last: { fight: number; flight: Flight } | null = null;
 
-  /** Goes on with what is in the folder, if there is something. */
-  static async open(folder: string, name: string, limits: Limits = {}): Promise<Workbench> {
+  /** Goes on with what is in the folder, if there is something. `flyBouts`: for tests, which can make the results up. */
+  static async open(folder: string, name: string, limits: Limits = {}, flyBouts = flyAll): Promise<Workbench> {
     const text = await readFile(path.join(folder, `${name}.bench.json`), 'utf8').catch((e: NodeJS.ErrnoException) => { if (e.code === 'ENOENT') return null; throw e; });
     const state = text === null ? { code: null, versions: [], programs: {}, fights: [], nextArena: 0, answers: {} } : JSON.parse(text) as Bench;
-    return new Workbench(folder, name, limits, state, Object.fromEntries(await Promise.all(RIVALS.map(async (r) => [r, await codeOf(r)]))), loadRoster());
+    return new Workbench(folder, name, limits, flyBouts, state, Object.fromEntries(await Promise.all(RIVALS.map(async (r) => [r, await codeOf(r)]))), loadRoster());
   }
 
-  private constructor(folder: string, name: string, limits: Limits, state: Bench, rivals: Record<string, string>, roster: Workbench['roster']) {
+  private constructor(folder: string, name: string, limits: Limits, flyBouts: typeof flyAll, state: Bench, rivals: Record<string, string>, roster: Workbench['roster']) {
     this.folder = folder;
     this.name = name;
     this.limits = limits;
+    this.flyBouts = flyBouts;
     this.state = state;
     this.rivals = rivals;
     this.roster = roster;
@@ -163,7 +166,7 @@ export class Workbench {
   /** Whether the current program can be loaded, tried out in a moment of a fight. */
   private async problem(): Promise<string | null> {
     const bouts: Bout[] = [{ seats: [0, 1], ship: PRACTICE_SHIPS[0], seed: FIRST_SEED, arena: 0 }];
-    const { results: [result] } = await flyAll([{ name: 'you', code: this.programOf('current') }, COMPUTERS[0]], bouts, { patience: 60_000, ...this.limits, seconds: 1 });
+    const { results: [result] } = await this.flyBouts([{ name: 'you', code: this.programOf('current') }, COMPUTERS[0]], bouts, { patience: 60_000, ...this.limits, seconds: 1 });
     return !result ? 'it ran for far too long' : result.faults[0].first;
   }
 
@@ -233,7 +236,7 @@ export class Workbench {
     state.nextArena = Math.max(state.nextArena, bouts.at(-1)!.arena + 1);
     const flown: (typeof planned[number] & { results: Result[] })[] = [];
     for (const plan of planned) {
-      const { seats, fresh } = plan, { results, disqualified } = await flyAll(seats.map(this.entrant), fresh, this.limits);
+      const { seats, fresh } = plan, { results, disqualified } = await this.flyBouts(seats.map(this.entrant), fresh, this.limits);
       if (disqualified.length) throw new Wrong(`${disqualified.map((n) => seats[n].name).join(' and ')} ran for far too long and was stopped, so none of these fights count. A pilot that does this in the end is disqualified`);
       flown.push({ ...plan, results });
     }
@@ -324,7 +327,7 @@ export class Workbench {
     const flown = this.state.fights[fight - 1];
     if (!flown) throw new Wrong(`There is no fight ${fight}`);
     if (this.last?.fight !== fight) {
-      const seats = flown.seats.map(this.entrant), { results: [result] } = await flyAll(seats, [{ ...flown.bout, record: true }], this.limits);
+      const seats = flown.seats.map(this.entrant), { results: [result] } = await this.flyBouts(seats, [{ ...flown.bout, record: true }], this.limits);
       if (!result) throw new Wrong('A program ran for far too long in it');
       this.last = { fight, flight: { result, seats } };
     }
@@ -349,7 +352,7 @@ export class Workbench {
         const n = first + at, [ship, otherShip] = PRACTICE_PAIRS[(n * 25) % PRACTICE_PAIRS.length], them = some.length + foe, one = { ship, otherShip, seed: FINAL_SEED + n, arena: n };
         return [{ ...one, seats: [me, them] }, { ...one, seats: [them, me] }];
       }).flat()));
-      const { results, disqualified } = await flyAll([...some.map(({ v }) => ({ name: v.name, code: state.programs[v.hash] })), ...foes], bouts, this.limits);
+      const { results, disqualified } = await this.flyBouts([...some.map(({ v }) => ({ name: v.name, code: state.programs[v.hash] })), ...foes], bouts, this.limits);
       const slow = disqualified.find((n) => n >= some.length);
       if (slow !== undefined) throw new Error(`${foes[slow - some.length].name} ran for far too long, so no version can be chosen`);
       const against = (me: number, rivals: boolean) => byArena(results.filter((r) => r.seats.includes(me) && (Math.max(...r.seats) - some.length >= COMPUTERS.length) === rivals), me);
