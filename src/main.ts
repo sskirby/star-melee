@@ -456,7 +456,7 @@ export class Game extends MatchFlow {
     const { renderer } = this, here = this.playersHere(), next = this.campaign.takeOvers.flatMap((t) => (t.until === null ? [t.seat] : [])), own = renderer.ownSeats = this.sound.ownSeats = new Set([...here, ...next]);
     renderer.followed = here.length === 1 ? next[0] ?? here[0] : null;
     renderer.people = new Set([...this.people().filter((i) => i !== this.online?.wingman), ...next]); // (for good: a replay may come once the session with a wingman is over)
-    renderer.pointedOut = this.campaign.run && own.size ? own : null; // (a battle has up to six ships: with a bright ring on each, none stands out)
+    renderer.pointedOut = (this.campaign.run || this.melee.mission) && own.size ? own : null; // (a battle has up to six ships: with a bright ring on each, none stands out)
   }
 
   /** Have the renderer show this world, with the camera on its ships. */
@@ -491,7 +491,7 @@ export class Game extends MatchFlow {
     const mode = this.current!, humans = mode.people();
     const who = this.practice.on ? 'practice' : this.online ? (this.online.watching ? 'watching' : 'online') : ['ai-vs-ai', 'vs-ai', 'two-players'][humans];
     const quality = this.drawnAs();
-    countEvent(`match/${this.mode}${this.inTeams ? '-teams' : ''}/${who}`);
+    countEvent(`match/${this.mode}${this.inMission ? '-pve' : this.inTeams ? '-teams' : ''}/${who}`);
     if (!isAgainstComputer(this.mode)) {
       if (isCustom(this.arena.hazards)) countEvent('arena/custom');
       const rule = this.reportedRule(this.arena.rule);

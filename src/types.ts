@@ -1238,6 +1238,44 @@ export interface CampaignStart {
   };
 }
 
+/** A number of a mission in the melee: with one player on the team, and how much more for each other one. */
+export interface PerPlayer { one: NonNegative; more: NonNegative }
+
+/** How hard a mission in the melee is at one of its three levels. */
+export interface MissionLevel {
+  skill: Skill;
+  /** How many enemies there are, and how many of them fight at the same time. */
+  ships: PerPlayer;
+  atOnce: PerPlayer;
+  /** Missions with a monster or the flagship: what its crew is multiplied by. */
+  crew?: PerPlayer;
+  /** Missions with a storm or a ship to protect: how many times as many rocks. */
+  rocks?: PerPlayer;
+}
+
+/** What a mission in the melee is about (src/missions.ts). */
+export type MissionKind = 'flagship' | 'monster' | 'protect' | 'holdOut' | 'storm';
+
+/** A mission that everyone in a melee takes on together. */
+export interface MissionConfig {
+  id: string;
+  kind: MissionKind;
+  name: string;
+  text: string;
+  foe: string;
+  score: NonNegativeRange;
+  monster?: { ship: ShipId; size: Positive };
+  seconds?: Positive;
+  first?: NonNegative;
+  every?: NonNegative;
+  storm?: StormConfig;
+  /**
+   * @minItems 3
+   * @maxItems 3
+   */
+  levels: MissionLevel[];
+}
+
 /** config/campaign.json. */
 export interface CampaignConfig {
   map: {
@@ -1343,6 +1381,8 @@ export interface CampaignConfig {
     multiply: UpgradeStats;
     escorts: CampaignGuards;
   };
+  /** @minItems 1 */
+  missions: MissionConfig[];
   /** @minItems 1 */
   places: CampaignPlace[];
 }

@@ -1,29 +1,62 @@
-// A melee: up to four players in one fight, each with their whole team, ship after ship, or two teams with a fleet each. Who sits
-// down for one, and what they bring, is picked on the menu (MatchFlow); online the room says (src/online.ts, src/melee.ts).
+// A melee: up to four players in one fight, each with their whole team, ship after ship, or two teams with a fleet each, or one
+// that takes on a mission (src/missions.ts). Who sits down for one, and what they bring, is picked on the menu (MatchFlow); online the room says (src/online.ts, src/melee.ts).
 
 import type { PlayerPick } from '../match-flow.ts';
+import { isDone, missionFight, missionOf, OURS, type MissionChoice } from '../missions.ts';
 import { seatNames, teamSeats, type Seat } from '../seats.ts';
 import { starters } from '../sides.ts';
+import type { DuelResult } from '../teams.ts';
+import { countEvent } from '../telemetry.ts';
 import type { PlayerKeys, ShipConfig } from '../types.ts';
 import { GameMode } from './mode.ts';
 
+/** What a fight goes by besides its ships and pilots: each player's side, if there are teams, or their mission. */
+interface MeleeFight { sides?: number[]; mission?: MissionChoice; seed?: number }
+
 export class MeleeMode extends GameMode {
   readonly id = 'melee';
+  /** What the team in this fight has to do, if it is up against no players. */
+  mission: MissionChoice | null = null;
+  /** ...and whom the computer flies against it, after the players. */
+  enemies: PlayerPick[] = [];
+
   start(seed?: number): void {
-    const { game } = this, { crowd, inTeams } = game;
+    const { game } = this, { crowd, inTeams, inMission } = game;
     game.enter(this);
+    this.mission = inMission ? game.mission : null;
     game.trackMatch();
     const names = seatNames(crowd), pilots = crowd.map(({ human, skill }, i) => ({ human, skill, name: names[i] }));
-    this.newFight(inTeams ? game.fleets.map((f) => f.team) : crowd.map((p) => p.team), pilots, inTeams ? crowd.map((p) => p.side!) : undefined, seed);
-    game.fightCrowd = crowd.map((p) => ({ ...p }));
+    this.newFight(inTeams ? game.fleets.map((f) => f.team) : crowd.map((p) => p.team), pilots, { sides: inTeams ? crowd.map((p) => p.side!) : undefined, mission: this.mission ?? undefined, seed });
+    game.fightCrowd = [...crowd.map((p) => ({ ...p })), ...this.enemies];
     game.beginPlaying();
   }
 
-  /** `teams` are each player's ships, or with `sides` each side's, and `pilots` who flies in each seat. */
-  newFight(teams: string[][], pilots: Pick<Seat, 'human' | 'skill' | 'name'>[], sides?: number[], seed?: number): void {
+  /** `teams` are each player's ships, or with `sides` each side's, and `pilots` who flies in each seat. Online all the keys come from the host, those of a mission's enemies too. */
+  newFight(teams: string[][], pilots: Pick<Seat, 'human' | 'skill' | 'name'>[], { sides, mission, seed = Math.floor(Math.random() * 2 ** 32) }: MeleeFight = {}): void {
     const { game } = this, fleets = teams.map((t) => t.map((id) => game.ship(id)));
-    if (sides) game.newWorld(teamSeats(fleets, sides).map((seat, i) => ({ ...seat, ...pilots[i] })), seed, { teamFleets: fleets });
+    this.mission = mission ?? null;
+    this.enemies = [];
+    if (mission) {
+      const { seats, ...fight } = missionFight(game.config.campaign, game.config.ships, mission, fleets[OURS], pilots.length, seed), online = !!game.online;
+      game.newWorld(seats.map((seat, i) => ({ ...seat, ...(pilots[i] ?? { human: online }) })), seed, fight);
+      this.enemies = seats.slice(pilots.length).map(({ side, skill = 'normal' }) => ({ ...game.firstChoice(1), side, human: false, skill, team: fight.teamFleets[side].map((s) => s.id), filter: '' }));
+    } else if (sides) game.newWorld(teamSeats(fleets, sides).map((seat, i) => ({ ...seat, ...pilots[i] })), seed, { teamFleets: fleets });
     else game.newWorld(fleets.map(([ship, ...reserves], i) => ({ ship, reserves, ...pilots[i] })), seed);
+  }
+
+  clear(): void { this.mission = null; this.enemies = []; }
+
+  fightOver(result: DuelResult): void {
+    const { game, mission } = this, { online } = game;
+    // (By its kind, as a player may have made up the id. Once for everyone who plays online.)
+    if (mission && (!online || online.me === 0)) countEvent(`mission/${missionOf(game.config.campaign, mission).kind}/${mission.level}/${isDone(game.world!) ? 'won' : 'lost'}`);
+    super.fightOver(result);
+  }
+
+  /** (A mission that failed has no winner, whoever is left.) */
+  winners(): number[] {
+    const { world } = this.game;
+    return this.mission && world?.winner !== null && !isDone(world!) ? [-1] : super.winners();
   }
 
   /** (A guest may still be waiting for the host's fleets.) */
@@ -38,7 +71,7 @@ export class MeleeMode extends GameMode {
     const { game } = this;
     if (!pick.human) return false;
     const changed = game.pickKeys(pick, k);
-    if (game.inTeams && game.keys.consume(k.secondary)) game.switchSide(i);
+    if (game.inTeams && !game.inMission && game.keys.consume(k.secondary)) game.switchSide(i);
     return changed;
   }
 }

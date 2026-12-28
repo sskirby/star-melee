@@ -1,7 +1,7 @@
 // The fights that rate pilots: who meets whom, in which ships, and flying one of them.
 //
-// Both pilots of a fight fly the same kind of ship, so no ship's strength is mistaken for a pilot's. Each arena is flown
-// twice, with the pilots in each other's places, so neither is a good place to start.
+// Each arena is flown twice, with the pilots in each other's places and ships, so that neither a good place to start nor a
+// strong ship is mistaken for a good pilot. The two ships are of the same kind, or of two kinds in mixed fights.
 
 import { loadRoster, type Killer } from '../tools/fights.ts';
 import { AIPilot } from '../src/ai.ts';
@@ -33,7 +33,7 @@ export const MAX_SECONDS = LONGEST_FIGHT;
 export interface End { crew: number; killer: Killer | null }
 
 /** One fight to fly: the entrants (their places in the list) in the order of their seats. Fights with the same `arena` are the same but for who sits where. */
-export interface Bout { seats: [number, number]; ship: string; seed: number; arena: number; /** Keep what each pilot pressed. */ record?: boolean }
+export interface Bout { seats: [number, number]; ship: string; /** What the second seat flies, if not the same. */ otherShip?: string; seed: number; arena: number; /** Keep what each pilot pressed. */ record?: boolean }
 
 export interface Result extends Bout {
   /** What the first seat got: 1 for a win, 0 for a loss, a half for a draw. */
@@ -49,12 +49,30 @@ export interface Result extends Bout {
   keys?: [number[], number[]];
 }
 
-/** All fights of everybody against everybody else: `arenas` for each pair, each flown twice. The ships take turns. */
-export function schedule(entrants: number, ships: readonly string[], arenas: number, seed: number): Bout[] {
+/** Every two of these ships, for mixed fights: in an order in which each ship comes up about as often as the others, however few are flown. */
+export function pairsOf(ships: readonly string[]): [string, string][] {
+  // As in a round robin: in each round every ship meets one other (or nobody, once, if there is an odd one), and for the
+  // next round all but the first move up a place.
+  const [first, ...others] = ships.length % 2 ? [null, ...ships] : ships, pairs: [string, string][] = [];
+  for (let round = 0; round < others.length; round++) {
+    const circle = [first, ...others.slice(round), ...others.slice(0, round)];
+    for (let n = 0; n < circle.length / 2; n++) {
+      const one = circle[n], other = circle.at(-1 - n)!;
+      if (one !== null) pairs.push([one, other]);
+    }
+  }
+  return pairs;
+}
+
+/** All fights of everybody against everybody else: `arenas` for each pair, each flown twice. The ships, or pairs of two kinds, take turns. */
+export function schedule(entrants: number, ships: readonly (string | readonly [string, string])[], arenas: number, seed: number): Bout[] {
   const bouts: Bout[] = [];
   for (let a = 0; a < entrants; a++) for (let b = a + 1; b < entrants; b++) {
     // Every pair meets in the same arenas, so nobody gets easier ones.
-    for (let n = 0; n < arenas; n++) for (const seats of [[a, b], [b, a]] as const) bouts.push({ seats: [...seats], ship: ships[n % ships.length], seed: (seed + n) >>> 0, arena: n });
+    for (let n = 0; n < arenas; n++) for (const seats of [[a, b], [b, a]] as const) {
+      const flown = ships[n % ships.length], [ship, otherShip] = typeof flown === 'string' ? [flown] : flown;
+      bouts.push({ seats: [...seats], ship, ...(otherShip !== undefined ? { otherShip } : {}), seed: (seed + n) >>> 0, arena: n });
+    }
   }
   return bouts;
 }
@@ -62,15 +80,18 @@ export function schedule(entrants: number, ships: readonly string[], arenas: num
 type Roster = Awaited<ReturnType<typeof loadRoster>>;
 
 export async function flyBout({ game, ships }: Roster, entrants: readonly Entrant[], bout: Bout, onThinking?: (seat: number | null) => void, seconds = MAX_SECONDS): Promise<Result> {
-  const ship = ships.find((s) => s.id === bout.ship);
-  if (!ship) throw new Error(`No such ship: ${bout.ship}`);
-  return { ...bout, ...await duel(game, ship, bout.seats.map((n) => entrants[n]), bout, seconds, onThinking) };
+  const [ship, otherShip] = [bout.ship, bout.otherShip ?? bout.ship].map((id) => {
+    const found = ships.find((s) => s.id === id);
+    if (!found) throw new Error(`No such ship: ${id}`);
+    return found;
+  });
+  return { ...bout, ...await duel(game, [ship, otherShip], bout.seats.map((n) => entrants[n]), bout, seconds, onThinking) };
 }
 
 const endOf = (s: Ship): End => ({ crew: Math.max(0, s.crew), killer: s.alive ? null : s.crashedInto?.what ?? 'combat' });
 
-async function duel(game: GameConfig, ship: ShipConfig, seats: readonly Entrant[], { seed, record }: Bout, most: number, onThinking?: (seat: number | null) => void): Promise<Omit<Result, keyof Bout>> {
-  const world = new World(game, [ship, ship], { seed });
+async function duel(game: GameConfig, ships: readonly ShipConfig[], seats: readonly Entrant[], { seed, record }: Bout, most: number, onThinking?: (seat: number | null) => void): Promise<Omit<Result, keyof Bout>> {
+  const world = new World(game, ships, { seed });
   const guests: (GuestPilot | null)[] = [], pilots: { update(): Input }[] = [];
   for (const [n, { code, skill }] of seats.entries()) {
     const guest = code === undefined ? null : await GuestPilot.board(world, n, code, { seconds: most, onThinking: (at) => onThinking?.(at ? n : null) });

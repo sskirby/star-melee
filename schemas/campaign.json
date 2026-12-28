@@ -585,6 +585,13 @@
     "^_": {}
    }
   },
+  "missions": {
+   "type": "array",
+   "items": {
+    "$ref": "#/definitions/MissionConfig"
+   },
+   "minItems": 1
+  },
   "places": {
    "type": "array",
    "items": {
@@ -624,6 +631,7 @@
   "sizes",
   "factions",
   "flagship",
+  "missions",
   "places"
  ],
  "additionalProperties": false,
@@ -2591,6 +2599,146 @@
    },
    "additionalProperties": false,
    "description": "What an upgrade of the gauntlet multiplies: a ship's stats, and what its abilities cost.",
+   "patternProperties": {
+    "^_": {}
+   }
+  },
+  "MissionConfig": {
+   "type": "object",
+   "properties": {
+    "id": {
+     "type": "string"
+    },
+    "kind": {
+     "$ref": "#/definitions/MissionKind"
+    },
+    "name": {
+     "type": "string"
+    },
+    "text": {
+     "type": "string"
+    },
+    "foe": {
+     "type": "string"
+    },
+    "score": {
+     "$ref": "#/definitions/NonNegativeRange"
+    },
+    "monster": {
+     "type": "object",
+     "properties": {
+      "ship": {
+       "$ref": "#/definitions/ShipId"
+      },
+      "size": {
+       "$ref": "#/definitions/Positive"
+      }
+     },
+     "required": [
+      "ship",
+      "size"
+     ],
+     "additionalProperties": false,
+     "patternProperties": {
+      "^_": {}
+     }
+    },
+    "seconds": {
+     "$ref": "#/definitions/Positive"
+    },
+    "first": {
+     "$ref": "#/definitions/NonNegative"
+    },
+    "every": {
+     "$ref": "#/definitions/NonNegative"
+    },
+    "storm": {
+     "$ref": "#/definitions/StormConfig"
+    },
+    "levels": {
+     "type": "array",
+     "items": {
+      "$ref": "#/definitions/MissionLevel"
+     },
+     "minItems": 3,
+     "maxItems": 3
+    }
+   },
+   "required": [
+    "id",
+    "kind",
+    "name",
+    "text",
+    "foe",
+    "score",
+    "levels"
+   ],
+   "additionalProperties": false,
+   "description": "A mission that everyone in a melee takes on together.",
+   "patternProperties": {
+    "^_": {}
+   }
+  },
+  "MissionKind": {
+   "type": "string",
+   "enum": [
+    "flagship",
+    "monster",
+    "protect",
+    "holdOut",
+    "storm"
+   ],
+   "description": "What a mission in the melee is about (src/missions.ts)."
+  },
+  "MissionLevel": {
+   "type": "object",
+   "properties": {
+    "skill": {
+     "$ref": "#/definitions/Skill"
+    },
+    "ships": {
+     "$ref": "#/definitions/PerPlayer",
+     "description": "How many enemies there are, and how many of them fight at the same time."
+    },
+    "atOnce": {
+     "$ref": "#/definitions/PerPlayer"
+    },
+    "crew": {
+     "$ref": "#/definitions/PerPlayer",
+     "description": "Missions with a monster or the flagship: what its crew is multiplied by."
+    },
+    "rocks": {
+     "$ref": "#/definitions/PerPlayer",
+     "description": "Missions with a storm or a ship to protect: how many times as many rocks."
+    }
+   },
+   "required": [
+    "skill",
+    "ships",
+    "atOnce"
+   ],
+   "additionalProperties": false,
+   "description": "How hard a mission in the melee is at one of its three levels.",
+   "patternProperties": {
+    "^_": {}
+   }
+  },
+  "PerPlayer": {
+   "type": "object",
+   "properties": {
+    "one": {
+     "$ref": "#/definitions/NonNegative"
+    },
+    "more": {
+     "$ref": "#/definitions/NonNegative"
+    }
+   },
+   "required": [
+    "one",
+    "more"
+   ],
+   "additionalProperties": false,
+   "description": "A number of a mission in the melee: with one player on the team, and how much more for each other one.",
    "patternProperties": {
     "^_": {}
    }
