@@ -1,4 +1,4 @@
-// The menus, overlays and HUD frame, as React components.
+// The menus and overlays, as React components, with the HUD's frame (hud-ui.tsx) and the ships' stat sheets (ship-cards.tsx) among them.
 //
 // The Game (main.ts) owns all the state. Whenever it changes something the
 // player can see, it calls ui.render(), which draws the whole UI again from
@@ -9,10 +9,10 @@
 // What only one way to play has on its screens is in the mode's own *-ui.tsx, listed in mode-screens.ts.
 //
 // Two things stay outside React on purpose: what changes every frame, which
-// Game.updateHud writes directly (the HUD bars, and what dims the HUD's
+// HudUpdates (hud.ts) writes directly (the HUD bars, and what dims the HUD's
 // ability labels and dims or hides the touch controls), and the config editor (editor.ts), all but its "Reset all tweaks".
 
-import { useLayoutEffect, useRef, useState, useEffect, useSyncExternalStore } from 'react';
+import { useLayoutEffect, useRef, useState, useEffect } from 'react';
 import type { CSSProperties, MouseEvent as ReactMouseEvent, ReactNode } from 'react';
 import { createRoot, type Root } from 'react-dom/client';
 import { createPortal, flushSync } from 'react-dom';
@@ -21,43 +21,37 @@ import { isFunctionKey, isTextBox } from './input.ts';
 import { keyLabel } from './key-letters.ts';
 import { CarryOn, isLong, offlineOnline, othersName, PartedButtons, partedNote, Shortcut, stopWaiting, waitingForThem, waitReason, whoIsAway, whoIsLost } from './between-ui.tsx';
 import { PracticeBar } from './duel-ui.tsx';
+import { EdgePointers, Hud, playerTag, practiceName } from './hud-ui.tsx';
+import { ShipCards, ShipSheet } from './ship-cards.tsx';
 import { matchScreens, menuScreens } from './mode-screens.ts';
 import type { HighlightKind } from './highlights.ts';
 import { headline } from './mode-ui.ts';
 import { settings } from './settings.ts';
 import { pickerHeight, SHIP_TAP_HINT } from './picker-ui.tsx';
 import { pickedNews } from './coop-ui.tsx';
-import { deletingNews, RunLine, sendingNews, unsentNews } from './gauntlet-ui.tsx';
+import { deletingNews, sendingNews, unsentNews } from './gauntlet-ui.tsx';
 import { ArkBar, HoldClock } from './campaign-ui.tsx';
 import { guardClicks } from './double-clicks.ts';
-import { cardRows, energyPrice, SLOTS } from './abilities/index.ts';
-import { rematchCrowdNote, ShipsLeft, sidesOfHud } from './melee-ui.tsx';
+import { rematchCrowdNote } from './melee-ui.tsx';
 import { HowToPlay } from './how-to-play.tsx';
 import { nameBoxInUse, PlayerNameBox } from './player-name-box.tsx';
 import { PauseButton, RotateNote, TouchControls } from './touch-ui.tsx';
-import { shipCard } from './campaign-words.ts';
-import { pickedCardRoom, pickedCardSide, pickedCardTop, placeShipTip, placeTipLeft, ROOM_FOR_CARDS } from './ui-layout.ts';
 import { canGoFullScreen, goFullScreen, homeScreenSteps } from './screen.ts';
 import { KeysPage } from './keys-ui.tsx';
 import { FrameRate, SettingsGear, SettingsPage, VolumeSlider } from './settings-ui.tsx';
 import { ArenaButton, ArenaPanel, CustomHazardsPanel } from './arena-panel.tsx';
-import { SKILL_NAMES } from './skill.ts';
 import type { Game } from './main.ts';
 import type { TakeOver } from './modes/campaign.ts';
 import type { Mode } from './modes.ts';
 import type { OnlineSession } from './online.ts';
 import type { TweakStore } from './tweaks.ts';
-import { clock, short } from './util.ts';
-import type { Ability, Color, PlayerKeys, ShipConfig, Slot } from './types.ts';
-import {
-  Badge, BAR_BUTTON, Button, cx, Float, Hint, HoldButton, Logo, makerColor, Note, Overlay, playerColor, SheetBox, Slider, Sub, SwitchButton, TextInput, Title, useKeysTakeFocus,
-} from './ui-kit.tsx';
+import { clock } from './util.ts';
+import { BAR_BUTTON, Button, cx, Float, Hint, HoldButton, Logo, makerColor, Note, Overlay, playerColor, SheetBox, Slider, Sub, SwitchButton, TextInput, Title, useKeysTakeFocus } from './ui-kit.tsx';
 
 /** What mountUi gives the game. */
 export interface Ui { render(): void }
 
 type GameProps = { g: Game };
-type PlayerProps = { g: Game; i: number };
 
 /** What draws into the page's #ui now: the game's UI, or the "could not start" screen in its place. */
 let mounted: Root | null = null;
@@ -516,12 +510,6 @@ function tweaksNote(g: Game): string {
   return '';
 }
 
-/** Is the window wide enough for the picked ships' cards beside the columns (ShipCards)? (On a phone the columns take the whole width: `phone` in styles.css.) */
-const roomQuery = window.matchMedia(`(min-width: ${ROOM_FOR_CARDS}px) and (not ((pointer: coarse) and (max-height: 500px)))`);
-const useRoomForCards = () => useSyncExternalStore(
-  (changed) => { roomQuery.addEventListener('change', changed); return () => roomQuery.removeEventListener('change', changed); },
-  () => roomQuery.matches, () => roomQuery.matches);
-
 /** On a phone, whose lists take what is left: enough for the switches and two cards (and the lines about the keys, and those with the names of a melee's team). */
 const leastPhonePickerHeight = (g: Game): string => {
   const largest = g.inTeams ? Math.max(...g.crowd.map((p) => g.crowd.filter((other) => other.side === p.side).length)) : 0;
@@ -595,16 +583,6 @@ function PauseMenu({ g }: GameProps) {
       {!g.spectating && !g.touchUi && <Hint>{up} and {down} choose, Enter confirms.</Hint>}
     </>);
 }
-
-/** The labels of the keys that do `action` for player i's ship. Online, either set of keys flies your own ship; offline, each player has their own. */
-function keysFor(g: Game, i: number, action: keyof PlayerKeys): string[] {
-  const { players } = g.config.controls;
-  const codes = (g.online ? players : [players[g.playerAt(i)]]).map((k) => k[action]).filter((c): c is string => !!c);
-  return [...new Set(codes)].map(keyLabel);
-}
-
-/** An ability's name, or which key it is on if it has none. */
-const abilityName = (ship: ShipConfig, slot: Slot): string => ship[slot]?.name || (slot === 'primary' ? 'Primary' : 'Special');
 
 /** Online, after a match: whom or what the next one waits for. */
 function rematchNote(g: Game): string {
@@ -680,7 +658,7 @@ function ReplayBar({ g }: GameProps) {
         <span className="mr-1 font-bold tracking-wide text-gold uppercase max-[900px]:hidden">Replay</span>
         {/* (As wide with either word, or the timeline would shift under the pointer.) */}
         <Button id="btn-replay-pause" className={g.touchUi ? 'min-w-18' : 'min-w-31'} onClick={() => g.pauseReplay()}>{r.paused ? 'Play' : 'Pause'} <Shortcut g={g}>Space</Shortcut></Button>
-        {/* The whole fight, with where the replay is in it. Game.updateHud moves it along. */}
+        {/* The whole fight, with where the replay is in it. HudUpdates (src/hud.ts) moves it along. */}
         <div className="flex min-w-64 flex-1 items-center phone:min-w-56 gap-2 text-sm tabular-nums">
           <span id="replay-time">{clock(r.position * r.length)}</span>
           <Slider id="replay-timeline" aria-label="Moment of the fight" aria-valuetext={`${clock(r.position * r.length)} of ${clock(r.length)}`} className="min-w-0 flex-1 touch-none"
@@ -828,128 +806,7 @@ function NetInfo({ g, flying }: GameProps & { flying: boolean }) {
     </Float>);
 }
 
-// ---------------------------------------------------------------- HUD and sound
-
-/** On the practice range, what the two sides are called. */
-const practiceName = (g: Game, i: number): string => (g.practice.on ? ['You', 'Target'][i] : '');
-
-/** Who flies player i's ship, after its name: " (CPU)", or its skill if not normal (no longer than CPU: with a long name it must fit the panel), or online " (you)" / " (online)". */
-function playerTag(g: Game, i: number) {
-  const c = g.controllers[i], seat = g.fightCrowd?.[i];
-  if (seat) return !seat.human ? (seat.skill === 'normal' ? '' : ` (${SKILL_NAMES[seat.skill]})`) : seat.lost ? ' (CPU)' : i === g.you ? ' (you)' : '';
-  return c && 'ai' in c ? ` (${c.ai.skill === 'normal' ? 'CPU' : SKILL_NAMES[c.ai.skill]})` : g.online && !g.spectating ? (i === g.online.me ? ' (you)' : ' (online)') : '';
-}
-
-/**
- * The two players' HUD panels. Only the frame is drawn here: the crew and energy
- * bars, the dimmed ability labels and the "dead" fade change every frame, so
- * Game.updateHud writes those straight into the page and React leaves them alone.
- * `low`: under the How to play button, which the pause screen has in the corner.
- */
-function Hud({ g, hidden, low }: GameProps & { hidden: boolean; low: boolean }) {
-  // New labels come up dimmed if they should be, not a frame later.
-  useLayoutEffect(() => g.updateAbilityLabels());
-  // Only for whoever flies by keyboard here: the touch buttons have the names on them, and in a replay the keys do nothing.
-  const labelled = g.touchUi || g.replay ? [] : g.playersHere();
-  if (g.fightCrowd && g.world) return <CrowdHud g={g} hidden={hidden} low={low} labelled={labelled} />;
-  return (
-    <div id="hud" className={cx('pointer-events-none absolute inset-x-2.5 flex items-start justify-between', besideArk(g), low ? 'top-15 phone:top-13' : 'top-2.5')} hidden={hidden}>
-      {[0, 1].map((i) => {
-        const ship = g.world?.ships[i];
-        const tag = ship ? playerTag(g, i) : '';
-        return (
-          <HudPanel key={i} i={i} color={g.colors[i]}>
-            <div className="wrap-anywhere phone:text-2xs"><span className="font-bold text-(--pc)">{practiceName(g, i) || (ship && othersName(g, i)) || `P${i + 1}`}</span> <span className="ship">{g.flownBy(i)?.name}<span className="phone:[display:none]">{tag}</span></span></div>
-            <HudBar kind="crew" right={i > 0} />
-            <HudBar kind="energy" right={i > 0} />
-            {/* The power-up that is working for this ship, and its seconds left (Game.updateHud). */}
-            <div className="boost mt-1 text-2xs leading-4 font-bold" hidden></div>
-            {ship && labelled.includes(i) && SLOTS.map((slot) => <AbilityLabel key={slot} g={g} i={i} slot={slot} ship={g.flownBy(i) ?? ship.cfg} right={i > 0} />)}
-          </HudPanel>);
-      })}
-      <RunLine g={g} />
-    </div>);
-}
-
-/** In a battle of the campaign the boxes leave room on a phone for the ark's buttons beside the pause button (ArkBar): for as long as it is fought, so that they don't change as those go. */
-const besideArk = (g: Game) => g.touchUi && (g.overlay === null || g.overlay === 'pause') && !!(g.setup?.help || g.world?.wayOut) && 'phone:[--least:130px] phone:[--widest:max(130px,min(50vw-10rem,11rem))]';
-
-/** The boxes of a melee: those of whoever flies from this screen as in a duel, the others small under one another on the right. A spectator has two small ones on each side. */
-function CrowdHud({ g, hidden, low, labelled }: GameProps & { hidden: boolean; low: boolean; labelled: number[] }) {
-  const { ships } = g.world!, own = g.playersHere(), [left, right] = sidesOfHud(g, own);
-  const { teamed } = g.world!, box = (i: number, onRight: boolean, nth: number) => {
-    const ship = ships[i], small = !own.includes(i), first = !nth, name = othersName(g, i);
-    return (
-      <HudPanel key={i} i={i} color={g.colors[i]} right={onRight} small={small} spare={!!g.world!.seats[i].joins || (onRight && nth > 2)}>
-        <div className="flex items-baseline gap-x-1.5 phone:text-2xs">
-          <span className={cx('min-w-0 flex-1 truncate', onRight && 'order-2')}><span className="font-bold text-(--pc)">{name || `P${g.playerAt(i) + 1}`}{small && playerTag(g, i)}</span> {name !== ship.cfg.name /* a monster goes by the name of its ship */ && <span className={cx('ship', small && 'text-2xs phone:[display:none]')}>{ship.cfg.name}</span>}{!small && <span className="phone:[display:none]">{playerTag(g, i)}</span>}</span>
-          {(!teamed || first) && <ShipsLeft g={g} i={i} />}
-        </div>
-        <HudBar kind="crew" right={onRight} small={small} />
-        <HudBar kind="energy" right={onRight} small={small} />
-        <div className="boost mt-1 text-2xs leading-4 font-bold" hidden></div>
-        {labelled.includes(i) && SLOTS.map((slot) => <AbilityLabel key={slot} g={g} i={i} slot={slot} ship={ship.cfg} right={onRight} />)}
-      </HudPanel>);
-  };
-  return (
-    <div id="hud" className={cx('pointer-events-none absolute inset-x-2.5 flex items-start justify-between', besideArk(g), low ? 'top-15 phone:top-13' : 'top-2.5')} hidden={hidden}>
-      <div className="flex flex-col items-start gap-1.5 phone:gap-1">{left.map((i, k) => box(i, false, k))}</div>
-      <div className="flex flex-col items-end gap-1.5 phone:gap-1">{right.map((i, k) => box(i, true, k))}</div>
-      <RunLine g={g} />
-    </div>);
-}
-
-/** At the edge of the screen: the name of a power-up, a transport, a wreck, a ship to protect or a gate that is out of view, or of the player whose ship is, and an arrow the way it is. Game.updateEdgePointers moves them, clear of whatever is marked `data-keep-clear`: mark anything new that stays on screen in a fight. They are over a phone's controls, which have the edges there, and let touches through. */
-const EdgePointers = ({ g }: GameProps) => <><EdgePointer id="power-up-pointer" /><EdgePointer id="transport-pointer" /><EdgePointer id="gate-pointer" /><EdgePointer id="wreck-pointer" /><EdgePointer id="ward-pointer" />{g.world?.ward && <RockMarks />}{g.world?.ships.map((_, i) => <EdgePointer key={i} id={`ship-pointer-${i}`} brief />)}</>;
-
-/** The rocks that will hit a ship to protect, at most this many: an arrow where the path of one comes into view, and how many seconds it takes. Game.updateRockMarks moves them. */
-const MOST_MARKS = 12;
-const RockMarks = () => (
-  <div id="rock-marks" aria-hidden="true" className="pointer-events-none absolute inset-0 z-14 text-lg leading-none font-bold tabular-nums [text-shadow:0_0_4px_var(--color-outline),0_0_2px_var(--color-outline),0_0_2px_var(--color-outline)]">
-    {Array.from({ length: MOST_MARKS }, (_, i) => <div key={i} className="absolute top-0 left-0" hidden><span className="absolute top-0 left-0">➤</span><span className="absolute top-0 left-0"></span></div>)}
-  </div>);
-
-/** A `brief` one is only the arrow on a phone, where a name would cover much of the fight. */
-const EdgePointer = ({ id, brief }: { id: string; brief?: boolean }) => (
-  <div id={id} className="pointer-events-none absolute top-0 left-0 z-15 flex items-center gap-1.5 rounded-md border border-current bg-space/85 px-2 py-0.5 text-2xs font-bold whitespace-nowrap" hidden>
-    <span className={cx('name max-w-40 truncate', brief && 'phone:[display:none]')}></span><span className="arrow leading-none">➤</span>
-  </div>);
-
-/** One player's HUD box, mirrored for Player 2. On a phone it is small (and clear of the pause button), just the name and two thin bars, so that it covers less of the fight. A `spare` one has no room on a low screen. Game.updateHud finds it as `.p0` / `.p1` and adds `dead`. */
-function HudPanel({ i, color, right = i > 0, small, spare, children }: { i: number; color: Color; right?: boolean; small?: boolean; spare?: boolean; children: ReactNode }) {
-  const edge = right ? 'border-r-3 border-r-(--pc) text-right' : 'border-l-3 border-l-(--pc)';
-  return (
-    <div data-keep-clear className={cx(`p${i} rounded-md border border-line bg-space/60 px-2 ${small ? 'w-[230px] py-1 phone:w-[130px]' : 'w-[260px] py-1.5 phone:w-max phone:max-w-(--widest,calc(50vw-36px)) phone:min-w-(--least,150px)'} phone:wrap-anywhere phone:py-1 transition-opacity duration-500 [&.dead]:opacity-35`, edge, spare && '[@media(max-height:600px)]:[display:none]')}
-         style={playerColor(color)}>
-      {children}
-    </div>);
-}
-
-/** A crew or energy bar. Game.updateHud sets its `.fill` width and `.label` text every frame. */
-function HudBar({ kind, right, small }: { kind: 'crew' | 'energy'; right: boolean; small?: boolean }) {
-  const colors = kind === 'crew' ? 'from-crew-start to-crew' : 'from-energy-start to-energy';
-  return (
-    <div className={cx(kind, 'relative overflow-hidden rounded-[3px] bg-track text-2xs phone:mt-0.5 phone:h-1.5', small ? 'mt-0.5 h-1.5' : 'mt-1 h-3.5 leading-3.5')}>
-      {/* Dark at the label's end, on both sides. */}
-      <div className={cx('fill absolute inset-y-0 transition-[width] duration-100 ease-linear', right ? 'right-0 bg-linear-to-l' : 'left-0 bg-linear-to-r', colors)}></div>
-      <span className={cx('label relative px-1.5 [text-shadow:0_1px_2px_var(--color-black)] phone:[display:none]', small && '[display:none]')}></span>
-    </div>);
-}
-
-/** One of a player's abilities under their energy bar: its key, name and energy cost. Game.updateAbilityLabels sets `data-no-energy`, which dims it. */
-function AbilityLabel({ g, i, slot, ship, right }: PlayerProps & { slot: Slot; ship: ShipConfig; right: boolean }) {
-  const ab = ship[slot];
-  if (!ab) return null;
-  return (
-    <div className={cx('ability mt-1 flex items-start gap-1.5 text-2xs leading-4 data-no-energy:opacity-45 phone:[display:none]', right && 'flex-row-reverse')} data-player={i} data-slot={slot}>
-      {/* (Two long key names go one above the other, or they would leave no room for the ability's.) */}
-      <span className={cx('flex max-w-1/2 flex-none flex-wrap gap-1', right && 'justify-end')}>
-        {keysFor(g, i, slot).map((key) => <span key={key} className="key min-w-4 rounded-[3px] border border-edge px-1 text-center leading-3.5 font-bold">{key}</span>)}
-      </span>
-      <span className="name min-w-0 flex-1 wrap-anywhere">{abilityName(ship, slot)}</span>
-      <span className="cost flex-none font-bold text-energy">{energyPrice(ab)}</span>
-    </div>);
-}
+// ---------------------------------------------------------------- sound
 
 /** Milliseconds to wait for the click of a press that has lifted. */
 const CLICK_WAIT = 400;
@@ -1024,209 +881,4 @@ function SoundToggle({ g, short }: GameProps & { short: boolean }) {
         <div className="rounded-md border border-edge bg-space/90 px-2.5 py-1"><VolumeSlider g={g} /></div>
       </div>
     </div>);
-}
-
-// ---------------------------------------------------------------- ship stat card
-
-/**
- * The stat sheets on screen. The ship each player has picked for a duel has its own beside their
- * column, if the window has room. Hovering any ship in a list shows that ship's beside the list, or
- * in place of the picked one's. A finger can't hover: tapping a ship shows its sheet, and the next tap
- * anywhere else (the sheet itself too) closes it. A mouse on a touch screen still hovers.
- */
-function ShipCards({ g }: GameProps) {
-  const [hover, setHover] = useState<{ id: string; el: HTMLElement; tapped?: boolean } | null>(null);
-  const tip = useRef<HTMLDivElement>(null);
-  const shown = useRef<HTMLElement | null>(null), byTap = useRef(false);
-  const show = (el: HTMLElement | null, tapped = false) => {
-    shown.current = el;
-    byTap.current = tapped;
-    setHover(el && { id: el.dataset.tipShip ?? '', el, tapped });
-  };
-  const hide = () => show(null);
-  useEffect(() => {
-    // A finger taps and a mouse hovers. A pen does both: it taps as a finger does when it presses, and hovers as a mouse does above the screen.
-    let touch = false, pen = false; // (`touch`: the last pointer tapped. A tap also fires mouseover, which must not open the card.)
-    const pointer = (e: PointerEvent) => {
-      // Coming over something counts only for a press, which a pen is first heard of that way, before the mouseover. The browser
-      // makes up the rest when the page changes under a still pointer, after a tap has closed a card for one.
-      if (e.type === 'pointerover' && !(e.pointerType === 'touch' || (e.buttons & 1) > 0 && e.pointerType === 'pen')) return;
-      pen = e.pointerType === 'pen';
-      touch = e.pointerType === 'touch' || (pen && (e.type === 'pointerdown' || (e.buttons & 1) > 0)); // (1 is the tip: the button on its side still hovers)
-    };
-    // A card the mouse opened lets a finger through to what's under it. A tap on the card only closes it, as on any other.
-    const onMouseCard = (e: MouseEvent) => {
-      const card = touch && !byTap.current ? tip.current?.getBoundingClientRect() : undefined;
-      return !!card && e.clientX >= card.left && e.clientX < card.right && e.clientY >= card.top && e.clientY < card.bottom;
-    };
-    const press = (e: MouseEvent) => { if (onMouseCard(e)) e.preventDefault(); }; // (or a text box under it takes the focus)
-    // A tap that closes a card keeps it closed while a stylus stays above the ship under it.
-    let closed: Element | null = null;
-    const shut = ({ clientX, clientY }: MouseEvent) => {
-      const under = pen ? document.elementsFromPoint(clientX, clientY).find((n) => n.matches('[data-tip-ship]')) : null;
-      hide();
-      closed = under ?? null;
-    };
-    // After a click or a key press the mouse counts again once it moves: until then, only the page may be changing, under it.
-    let mouse = '', resting = false;
-    const tap = (e: MouseEvent) => {
-      if (!touch) { resting = true; return; }
-      const on = e.target as Element | null;
-      const el = on?.closest?.('[data-no-tip]') ? null : on?.closest?.<HTMLElement>('[data-tip-ship]') ?? null;
-      // But a stylus hovers on its way to a tap, over the card it is opening: on that ship's own row, the tap is the ship's.
-      if (!(pen && el === shown.current) && onMouseCard(e)) { e.stopPropagation(); shut(e); return; }
-      if (!el || (el === shown.current && byTap.current)) { shut(e); return; }
-      show(el, true);
-    };
-    const over = (e: MouseEvent) => {
-      const at = `${e.screenX} ${e.screenY}`;
-      if (at !== mouse) resting = false;
-      mouse = at;
-      // (A pen on its way to tap a card shut mustn't close it first, and leave the tap to what's under it.)
-      if (touch || resting || (pen && byTap.current && tip.current?.contains(e.target as Node))) return;
-      const el = (e.target as Element | null)?.closest?.<HTMLElement>('[data-tip-ship]') ?? null;
-      if (el !== closed) closed = null;
-      else if (pen && el) return;
-      if (el === shown.current) return;
-      show(el);
-    };
-    for (const type of ['pointerover', 'pointerdown', 'pointermove'] as const) document.addEventListener(type, pointer, true);
-    document.addEventListener('mousedown', press, true);
-    document.addEventListener('click', tap, true);
-    const key = () => { resting = true; hide(); };
-    for (const type of ['mouseover', 'mousemove'] as const) document.addEventListener(type, over);
-    document.addEventListener('keydown', key, true); // (before a filter box keeps it from the game)
-    // The wheel moves the list under a still mouse on purpose.
-    const wheel = () => { resting = false; };
-    document.addEventListener('wheel', wheel, { passive: true });
-    const leave = () => { closed = null; hide(); };
-    document.documentElement.addEventListener('mouseleave', leave);
-    return () => {
-      for (const type of ['pointerover', 'pointerdown', 'pointermove'] as const) document.removeEventListener(type, pointer, true);
-      document.removeEventListener('mousedown', press, true);
-      document.removeEventListener('click', tap, true);
-      for (const type of ['mouseover', 'mousemove'] as const) document.removeEventListener(type, over);
-      document.removeEventListener('keydown', key, true);
-      document.removeEventListener('wheel', wheel);
-      document.documentElement.removeEventListener('mouseleave', leave);
-    };
-  }, []);
-  // A redraw can take the row away (a match starts) or give it another ship (a new team): its card goes too.
-  useLayoutEffect(() => { if (hover && (!hover.el.isConnected || hover.el.dataset.tipShip !== hover.id)) hide(); });
-  const roomy = useRoomForCards(), { cards } = menuScreens(g);
-  const picking = roomy && !g.touchUi && g.overlay === 'menu' && !g.sidePage && !!cards;
-  const hovered = picking && hover ? Number(hover.el.closest<HTMLElement>('.player')?.dataset.player) : null;
-  const sheets = picking ? cards(g).map((id, i) => ({ i, s: g.shipById(i === hovered && hover ? hover.id : id) })) : [];
-  // Beside the player's column, level with the row (placeShipTip); measured after drawing, since that's when the card has a size.
-  useLayoutEffect(() => {
-    if (!hover || !tip.current) return;
-    const card = tip.current, map = hover.el.closest('#map-panel');
-    const boxes = () => ({
-      card: card.getBoundingClientRect(),
-      row: hover.el.getBoundingClientRect(),
-      column: (map ?? hover.el.closest('.player, .side') ?? hover.el).getBoundingClientRect(),
-      screen: { width: window.innerWidth, height: window.innerHeight },
-    });
-    const put = (at: Record<string, number>) => { for (const [k, px] of Object.entries(at)) card.style.setProperty(k === 'maxHeight' ? 'max-height' : k, `${px}px`); };
-    card.removeAttribute('style');
-    delete card.dataset.brief;
-    if (!map) { put(placeShipTip(boxes())); return; }
-    // One that is too tall for the room there is keeps to the numbers. (If they don't fit either, it scrolls.)
-    const { width, maxHeight } = placeTipLeft(boxes());
-    put({ width, maxHeight });
-    if (card.scrollHeight > card.clientHeight) card.dataset.brief = '';
-    put(placeTipLeft(boxes()));
-  }, [hover]);
-  const { ship: s = null, top = [] } = hover ? shipCard(g, hover.id, hover.el.dataset.tipOwn) ?? {} : {};
-  if (picking) return sheets.map(({ i, s }) => s && <PickedSheet key={i} g={g} i={i} s={s} hovered={i === hovered} />);
-  if (!s || !hover) return null;
-  return (
-    <SheetBox id="ship-tip" ref={tip}
-         className={cx('fixed z-20 max-h-[calc(100dvh-24px)] w-[300px] overflow-y-auto',
-           // One a tap opened takes the next tap, to close. One the mouse is showing lets the mouse through to the ship under it,
-           // on a touch screen too: a card that took the pointer would close, open again and eat the click.
-           !hover.tapped && 'pointer-events-none')}>
-      {hover.tapped && <div className="-mt-1 mb-0.5 text-right text-2xs opacity-60">Tap to close ✕</div>}
-      {top.length > 0 && <p className="m-0 mb-1 text-gold">{top.join(', ')}</p>}
-      <ShipSheet s={s} />
-    </SheetBox>);
-}
-
-/** The sheet that stays beside player i's column: of the ship they picked, or the one the mouse is on. */
-function PickedSheet({ g, i, s, hovered }: PlayerProps & { s: ShipConfig; hovered: boolean }) {
-  const box = useRef<HTMLDivElement>(null);
-  // After every drawing, as the column moves with whatever else the menu shows.
-  const place = () => {
-    const el = box.current, column = document.querySelector(`.player[data-player="${i}"]`)?.getBoundingClientRect();
-    if (!el || !column) return;
-    const screen = { width: window.innerWidth, height: window.innerHeight };
-    const { left, width } = pickedCardSide({ column, screen });
-    const link = document.querySelector('#arena-link')?.getBoundingClientRect();
-    const room = pickedCardRoom({ screen, i, under: link && link.width && link.left < left + width && link.right > left ? link.top : undefined });
-    Object.assign(el.style, { left: `${left}px`, width: `${width}px`, maxHeight: `${room.under - room.over}px` });
-    // One too tall for the window keeps to the numbers. (If they don't fit either, it scrolls.)
-    delete el.dataset.brief;
-    if (el.scrollHeight > el.clientHeight) el.dataset.brief = '';
-    el.style.top = `${pickedCardTop({ height: el.offsetHeight, column, room })}px`;
-  };
-  useLayoutEffect(place);
-  useEffect(() => {
-    window.addEventListener('resize', place);
-    document.addEventListener('scroll', place, true); // the menu's, in a window too short for it
-    return () => { window.removeEventListener('resize', place); document.removeEventListener('scroll', place, true); };
-  }, []);
-  return (
-    <SheetBox ref={box} color={g.colors[i]} data-ship={s.id} className={cx('picked-sheet fixed z-4 overflow-y-auto', `p${i}`, hovered && 'hovered')}>
-      <div className="@container"><ShipSheet s={s} /></div>
-    </SheetBox>);
-}
-
-// What each ability type's stat sheet shows: [field, label, unit]. Zero / false values are left out.
-const fmt = (v: unknown, unit = '') => (v === true ? 'yes' : `${typeof v === 'number' ? short(v) : v}${unit}`);
-/** How many characters fit on one line of a stat sheet's column. */
-const COLUMN_CHARS = 18;
-/** A stat: its label and value in one column, or across both when they are too long for that. A long value is text to read, so it isn't bold. */
-function Stat({ label, v, unit }: { label: string; v: unknown; unit?: string }) {
-  const value = fmt(v, unit);
-  return (
-    <div className={cx('stat flex justify-between gap-x-2 border-b border-rule leading-[18px] @max-[240px]:flex-wrap', label.length + value.length > COLUMN_CHARS && 'col-span-2 @max-[240px]:col-span-1')}>
-      <span className="opacity-65">{label}</span>
-      <span className={cx('ml-auto min-w-0 text-right wrap-anywhere', value.length <= COLUMN_CHARS && 'font-bold', value.length <= 6 && 'flex-none' /* beside a long label, the label wraps instead */)}>{value}</span>
-    </div>);
-}
-/** Dense: a short stat moves up into the gap that a full-width one leaves beside the stat before it. A narrow card (PickedSheet, the only one that is a container) has one column. */
-const STATS = 'grid grid-flow-dense grid-cols-2 gap-x-3.5 @max-[240px]:grid-cols-1';
-
-function AbilitySheet({ slot, ab }: { slot: string; ab: Ability | undefined }) {
-  if (!ab) return null;
-  return (
-    <>
-      <h4 className="mt-2 mb-0.5 text-xs text-gold">
-        {slot}: {ab.name ?? ab.type} <small className="font-normal text-ink opacity-50 in-data-brief:[display:none]">{ab.type}</small>
-      </h4>
-      <div className={STATS}>
-        <Stat label="Energy" v={ab.energyCost} />
-        {cardRows(ab).map(([label, v, unit]) => <Stat key={label} label={label} v={v} unit={unit} />)}
-      </div>
-    </>
-  );
-}
-
-/** The full stat sheet of a ship. */
-function ShipSheet({ s }: { s: ShipConfig }) {
-  return (
-    <>
-      <h3 className="m-0 flex items-center justify-between gap-2 text-md @max-[170px]:gap-1 @max-[170px]:text-sm @max-[170px]:tracking-tight"><span className="min-w-0 wrap-anywhere">{s.name}</span> <Badge className="flex-none font-semibold">{s.score}</Badge></h3>
-      <p className="mt-0.5 opacity-60 in-data-brief:[display:none]">{[s.role, s.inspiration].filter(Boolean).join(' · ')}</p>
-      {s.description && <p className="about mt-1.5 opacity-85 in-data-brief:[display:none]">{s.description}</p>}
-      <div className={cx(STATS, 'mt-1.5')}>
-        <Stat label="Crew" v={s.crewMax ?? s.crew} /><Stat label="Energy" v={s.energy.max} />
-        <Stat label="Regen" v={s.energy.regenPerSecond} unit="/s" /><Stat label="Turn" v={s.turnRate} unit="°/s" />
-        <Stat label="Thrust" v={s.thrust} /><Stat label="Top speed" v={s.maxSpeed} />
-        <Stat label="Mass" v={s.mass} /><Stat label="Size" v={s.radius} />
-      </div>
-      <AbilitySheet slot="Primary" ab={s.primary} />
-      <AbilitySheet slot="Special" ab={s.secondary} />
-    </>
-  );
 }

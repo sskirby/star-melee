@@ -1,0 +1,147 @@
+// The HUD over a fight, as React components: each player's box with the bars and the names of the abilities, and the pointers and marks
+// at the edges. Only the frame is drawn here: what changes every frame is written straight into it by HudUpdates (src/hud.ts).
+
+import { useLayoutEffect, type ReactNode } from 'react';
+import { keyLabel } from './key-letters.ts';
+import { othersName } from './between-ui.tsx';
+import { RunLine } from './gauntlet-ui.tsx';
+import { energyPrice, SLOTS } from './abilities/index.ts';
+import { ShipsLeft, sidesOfHud } from './melee-ui.tsx';
+import { SKILL_NAMES } from './skill.ts';
+import { cx, playerColor } from './ui-kit.tsx';
+import type { Game } from './main.ts';
+import type { Color, PlayerKeys, ShipConfig, Slot } from './types.ts';
+
+type GameProps = { g: Game };
+type PlayerProps = { g: Game; i: number };
+
+/** The labels of the keys that do `action` for player i's ship. Online, either set of keys flies your own ship; offline, each player has their own. */
+function keysFor(g: Game, i: number, action: keyof PlayerKeys): string[] {
+  const { players } = g.config.controls;
+  const codes = (g.online ? players : [players[g.playerAt(i)]]).map((k) => k[action]).filter((c): c is string => !!c);
+  return [...new Set(codes)].map(keyLabel);
+}
+
+/** An ability's name, or which key it is on if it has none. */
+const abilityName = (ship: ShipConfig, slot: Slot): string => ship[slot]?.name || (slot === 'primary' ? 'Primary' : 'Special');
+
+/** On the practice range, what the two sides are called. */
+export const practiceName = (g: Game, i: number): string => (g.practice.on ? ['You', 'Target'][i] : '');
+
+/** Who flies player i's ship, after its name: " (CPU)", or its skill if not normal (no longer than CPU: with a long name it must fit the panel), or online " (you)" / " (online)". */
+export function playerTag(g: Game, i: number) {
+  const c = g.controllers[i], seat = g.fightCrowd?.[i];
+  if (seat) return !seat.human ? (seat.skill === 'normal' ? '' : ` (${SKILL_NAMES[seat.skill]})`) : seat.lost ? ' (CPU)' : i === g.you ? ' (you)' : '';
+  return c && 'ai' in c ? ` (${c.ai.skill === 'normal' ? 'CPU' : SKILL_NAMES[c.ai.skill]})` : g.online && !g.spectating ? (i === g.online.me ? ' (you)' : ' (online)') : '';
+}
+
+/**
+ * The two players' HUD panels. Only the frame is drawn here: the crew and energy
+ * bars, the dimmed ability labels and the "dead" fade change every frame, so
+ * HudUpdates writes those straight into the page and React leaves them alone.
+ * `low`: under the How to play button, which the pause screen has in the corner.
+ */
+export function Hud({ g, hidden, low }: GameProps & { hidden: boolean; low: boolean }) {
+  // New labels come up dimmed if they should be, not a frame later.
+  useLayoutEffect(() => g.hud.updateLabels());
+  // Only for whoever flies by keyboard here: the touch buttons have the names on them, and in a replay the keys do nothing.
+  const labelled = g.touchUi || g.replay ? [] : g.playersHere();
+  if (g.fightCrowd && g.world) return <CrowdHud g={g} hidden={hidden} low={low} labelled={labelled} />;
+  return (
+    <div id="hud" className={cx('pointer-events-none absolute inset-x-2.5 flex items-start justify-between', besideArk(g), low ? 'top-15 phone:top-13' : 'top-2.5')} hidden={hidden}>
+      {[0, 1].map((i) => {
+        const ship = g.world?.ships[i];
+        const tag = ship ? playerTag(g, i) : '';
+        return (
+          <HudPanel key={i} i={i} color={g.colors[i]}>
+            <div className="wrap-anywhere phone:text-2xs"><span className="font-bold text-(--pc)">{practiceName(g, i) || (ship && othersName(g, i)) || `P${i + 1}`}</span> <span className="ship">{g.flownBy(i)?.name}<span className="phone:[display:none]">{tag}</span></span></div>
+            <HudBar kind="crew" right={i > 0} />
+            <HudBar kind="energy" right={i > 0} />
+            {/* The power-up that is working for this ship, and its seconds left (HudUpdates). */}
+            <div className="boost mt-1 text-2xs leading-4 font-bold" hidden></div>
+            {ship && labelled.includes(i) && SLOTS.map((slot) => <AbilityLabel key={slot} g={g} i={i} slot={slot} ship={g.flownBy(i) ?? ship.cfg} right={i > 0} />)}
+          </HudPanel>);
+      })}
+      <RunLine g={g} />
+    </div>);
+}
+
+/** In a battle of the campaign the boxes leave room on a phone for the ark's buttons beside the pause button (ArkBar): for as long as it is fought, so that they don't change as those go. */
+const besideArk = (g: Game) => g.touchUi && (g.overlay === null || g.overlay === 'pause') && !!(g.setup?.help || g.world?.wayOut) && 'phone:[--least:130px] phone:[--widest:max(130px,min(50vw-10rem,11rem))]';
+
+/** The boxes of a melee: those of whoever flies from this screen as in a duel, the others small under one another on the right. A spectator has two small ones on each side. */
+function CrowdHud({ g, hidden, low, labelled }: GameProps & { hidden: boolean; low: boolean; labelled: number[] }) {
+  const { ships } = g.world!, own = g.playersHere(), [left, right] = sidesOfHud(g, own);
+  const { teamed } = g.world!, box = (i: number, onRight: boolean, nth: number) => {
+    const ship = ships[i], small = !own.includes(i), first = !nth, name = othersName(g, i);
+    return (
+      <HudPanel key={i} i={i} color={g.colors[i]} right={onRight} small={small} spare={!!g.world!.seats[i].joins || (onRight && nth > 2)}>
+        <div className="flex items-baseline gap-x-1.5 phone:text-2xs">
+          <span className={cx('min-w-0 flex-1 truncate', onRight && 'order-2')}><span className="font-bold text-(--pc)">{name || `P${g.playerAt(i) + 1}`}{small && playerTag(g, i)}</span> {name !== ship.cfg.name /* a monster goes by the name of its ship */ && <span className={cx('ship', small && 'text-2xs phone:[display:none]')}>{ship.cfg.name}</span>}{!small && <span className="phone:[display:none]">{playerTag(g, i)}</span>}</span>
+          {(!teamed || first) && <ShipsLeft g={g} i={i} />}
+        </div>
+        <HudBar kind="crew" right={onRight} small={small} />
+        <HudBar kind="energy" right={onRight} small={small} />
+        <div className="boost mt-1 text-2xs leading-4 font-bold" hidden></div>
+        {labelled.includes(i) && SLOTS.map((slot) => <AbilityLabel key={slot} g={g} i={i} slot={slot} ship={ship.cfg} right={onRight} />)}
+      </HudPanel>);
+  };
+  return (
+    <div id="hud" className={cx('pointer-events-none absolute inset-x-2.5 flex items-start justify-between', besideArk(g), low ? 'top-15 phone:top-13' : 'top-2.5')} hidden={hidden}>
+      <div className="flex flex-col items-start gap-1.5 phone:gap-1">{left.map((i, k) => box(i, false, k))}</div>
+      <div className="flex flex-col items-end gap-1.5 phone:gap-1">{right.map((i, k) => box(i, true, k))}</div>
+      <RunLine g={g} />
+    </div>);
+}
+
+/** At the edge of the screen: the name of a power-up, a transport, a wreck, a ship to protect or a gate that is out of view, or of the player whose ship is, and an arrow the way it is. HudUpdates.updatePointers moves them, clear of whatever is marked `data-keep-clear`: mark anything new that stays on screen in a fight. They are over a phone's controls, which have the edges there, and let touches through. */
+export const EdgePointers = ({ g }: GameProps) => <><EdgePointer id="power-up-pointer" /><EdgePointer id="transport-pointer" /><EdgePointer id="gate-pointer" /><EdgePointer id="wreck-pointer" /><EdgePointer id="ward-pointer" />{g.world?.ward && <RockMarks />}{g.world?.ships.map((_, i) => <EdgePointer key={i} id={`ship-pointer-${i}`} brief />)}</>;
+
+/** The rocks that will hit a ship to protect, at most this many: an arrow where the path of one comes into view, and how many seconds it takes. HudUpdates.updateRocks moves them. */
+const MOST_MARKS = 12;
+const RockMarks = () => (
+  <div id="rock-marks" aria-hidden="true" className="pointer-events-none absolute inset-0 z-14 text-lg leading-none font-bold tabular-nums [text-shadow:0_0_4px_var(--color-outline),0_0_2px_var(--color-outline),0_0_2px_var(--color-outline)]">
+    {Array.from({ length: MOST_MARKS }, (_, i) => <div key={i} className="absolute top-0 left-0" hidden><span className="absolute top-0 left-0">➤</span><span className="absolute top-0 left-0"></span></div>)}
+  </div>);
+
+/** A `brief` one is only the arrow on a phone, where a name would cover much of the fight. */
+const EdgePointer = ({ id, brief }: { id: string; brief?: boolean }) => (
+  <div id={id} className="pointer-events-none absolute top-0 left-0 z-15 flex items-center gap-1.5 rounded-md border border-current bg-space/85 px-2 py-0.5 text-2xs font-bold whitespace-nowrap" hidden>
+    <span className={cx('name max-w-40 truncate', brief && 'phone:[display:none]')}></span><span className="arrow leading-none">➤</span>
+  </div>);
+
+/** One player's HUD box, mirrored for Player 2. On a phone it is small (and clear of the pause button), just the name and two thin bars, so that it covers less of the fight. A `spare` one has no room on a low screen. HudUpdates finds it as `.p0` / `.p1` and adds `dead`. */
+function HudPanel({ i, color, right = i > 0, small, spare, children }: { i: number; color: Color; right?: boolean; small?: boolean; spare?: boolean; children: ReactNode }) {
+  const edge = right ? 'border-r-3 border-r-(--pc) text-right' : 'border-l-3 border-l-(--pc)';
+  return (
+    <div data-keep-clear className={cx(`p${i} rounded-md border border-line bg-space/60 px-2 ${small ? 'w-[230px] py-1 phone:w-[130px]' : 'w-[260px] py-1.5 phone:w-max phone:max-w-(--widest,calc(50vw-36px)) phone:min-w-(--least,150px)'} phone:wrap-anywhere phone:py-1 transition-opacity duration-500 [&.dead]:opacity-35`, edge, spare && '[@media(max-height:600px)]:[display:none]')}
+         style={playerColor(color)}>
+      {children}
+    </div>);
+}
+
+/** A crew or energy bar. HudUpdates sets its `.fill` width and `.label` text every frame. */
+function HudBar({ kind, right, small }: { kind: 'crew' | 'energy'; right: boolean; small?: boolean }) {
+  const colors = kind === 'crew' ? 'from-crew-start to-crew' : 'from-energy-start to-energy';
+  return (
+    <div className={cx(kind, 'relative overflow-hidden rounded-[3px] bg-track text-2xs phone:mt-0.5 phone:h-1.5', small ? 'mt-0.5 h-1.5' : 'mt-1 h-3.5 leading-3.5')}>
+      {/* Dark at the label's end, on both sides. */}
+      <div className={cx('fill absolute inset-y-0 transition-[width] duration-100 ease-linear', right ? 'right-0 bg-linear-to-l' : 'left-0 bg-linear-to-r', colors)}></div>
+      <span className={cx('label relative px-1.5 [text-shadow:0_1px_2px_var(--color-black)] phone:[display:none]', small && '[display:none]')}></span>
+    </div>);
+}
+
+/** One of a player's abilities under their energy bar: its key, name and energy cost. HudUpdates.updateLabels sets `data-no-energy`, which dims it. */
+function AbilityLabel({ g, i, slot, ship, right }: PlayerProps & { slot: Slot; ship: ShipConfig; right: boolean }) {
+  const ab = ship[slot];
+  if (!ab) return null;
+  return (
+    <div className={cx('ability mt-1 flex items-start gap-1.5 text-2xs leading-4 data-no-energy:opacity-45 phone:[display:none]', right && 'flex-row-reverse')} data-player={i} data-slot={slot}>
+      {/* (Two long key names go one above the other, or they would leave no room for the ability's.) */}
+      <span className={cx('flex max-w-1/2 flex-none flex-wrap gap-1', right && 'justify-end')}>
+        {keysFor(g, i, slot).map((key) => <span key={key} className="key min-w-4 rounded-[3px] border border-edge px-1 text-center leading-3.5 font-bold">{key}</span>)}
+      </span>
+      <span className="name min-w-0 flex-1 wrap-anywhere">{abilityName(ship, slot)}</span>
+      <span className="cost flex-none font-bold text-energy">{energyPrice(ab)}</span>
+    </div>);
+}

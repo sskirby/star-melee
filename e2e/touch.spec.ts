@@ -310,7 +310,7 @@ test('the resting stick moves from under a ship, and once it has been used hides
     ping.dataset.keepClear = '';
     Object.assign(ping.style, { position: 'fixed', left: `${x}px`, top: `${y}px`, width: `${width}px`, height: `${height / 2}px` });
     document.body.append(ping);
-    window.kirbyMelee.updateHud();
+    window.kirbyMelee.hud.update();
   }, moved);
   const aside = (await rest.boundingBox())!;
   expect(aside.x >= moved.x + moved.width || aside.y >= moved.y + moved.height / 2).toBe(true);
@@ -331,7 +331,7 @@ test('the resting stick moves from under a ship, and once it has been used hides
   await expect(rest).toHaveCount(1);
   expect(await page.evaluate(() => (window as unknown as { __first: string }).__first)).toBe('0');
 
-  const cloaked = (i: number) => page.evaluate((i) => { window.kirbyMelee.world!.ships[i].cloak = 5; window.kirbyMelee.updateHud(); }, i);
+  const cloaked = (i: number) => page.evaluate((i) => { window.kirbyMelee.world!.ships[i].cloak = 5; window.kirbyMelee.hud.update(); }, i);
   await cloaked(0); // your own, so nothing is given away
   await expect(rest).toHaveCSS('opacity', '0');
   await showAt(at.x + 250, 60);

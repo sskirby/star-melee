@@ -15,7 +15,7 @@ import type { Input } from './types.ts';
 const NO_GESTURES = 'touch-none select-none [-webkit-touch-callout:none] [-webkit-user-select:none]';
 
 /**
- * Player `p`'s controls. Game.updateTouchControls marks an ability button `aria-disabled` while there isn't the energy for it,
+ * Player `p`'s controls. HudUpdates.updateTouch (src/hud.ts) marks an ability button `aria-disabled` while there isn't the energy for it,
  * and hides or moves the resting stick so that no ship is under it (`data-over-ship`, `style.translate`); React leaves both alone.
  */
 export function TouchControls({ g, p }: { g: Game; p: number }) {
@@ -31,14 +31,14 @@ export function TouchControls({ g, p }: { g: Game; p: number }) {
   useEffect(() => () => { g.keys.touch[p] = undefined; }, [g, p]);
 
   // New ones, as the thumb lifts or the fight goes on after a pause, come up as they should be, not a frame later.
-  useLayoutEffect(() => g.updateTouchControls());
+  useLayoutEffect(() => g.hud.updateTouch());
   // Online, player 0's touches fly your own ship, which is the second one for a guest.
   const own = g.playersHere()[0] ?? p, ship = g.flownBy(own);
   const name = (slot: 'primary' | 'secondary') => ship?.[slot]?.name ?? (slot === 'primary' ? 'Fire' : 'Special');
   return (
     <div id="touch-controls" className={cx('pointer-events-none absolute inset-0 z-10', NO_GESTURES)} style={playerColor(g.colors[own])}
          onContextMenu={(e) => e.preventDefault()}>
-      <AimStick thrust={!!held.thrust} hold={hold} used={() => { g.stickUsed = true; }} />
+      <AimStick thrust={!!held.thrust} hold={hold} used={() => { g.hud.stickUsed = true; }} />
       <div className="absolute right-[max(20px,env(safe-area-inset-right))] bottom-5 flex items-end gap-4">
         <FireButton id="touch-secondary" size="size-[72px]" on={!!held.secondary} set={(on) => hold({ secondary: on })}>{name('secondary')}</FireButton>
         <FireButton id="touch-primary" size="size-[92px] mb-10" on={!!held.primary} set={(on) => hold({ primary: on })}>{name('primary')}</FireButton>

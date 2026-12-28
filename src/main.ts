@@ -1,4 +1,4 @@
-// The game in its page: the loop, what the keys do in a fight and on each screen, replays, the HUD, drawing and sound. The rules of
+// The game in its page: the loop, what the keys do in a fight and on each screen, replays, drawing and sound. The rules of
 // the menu and of matches are in match-flow.ts, which it extends. The page starts it in boot.ts. Importing this
 // starts nothing, so the unit tests can run it in Node too (test/bare-game.ts).
 
@@ -6,7 +6,6 @@ import { loadConfig } from './config.ts';
 import { countFightFiles, tweakedReadJson } from './tweaks.ts';
 import { isCustom, SURPRISE } from './arena-choice.ts';
 import { isAgainstComputer } from './modes.ts';
-import { placePointers } from './edge-pointers.ts';
 import type { ConfigEditor, ConfigEditorOptions } from './editor.ts';
 import { World } from './sim.ts';
 import { firstVisit, homeHintClosed, saveHomeHintClosed, saveRoomToReopen, takeRoomToReopen } from './choices.ts';
@@ -22,13 +21,10 @@ import { controlsFor, ownKeys, type KeyLayout } from './key-layouts.ts';
 import { findLetters } from './key-letters.ts';
 import { rebind, slotName, type KeySlot } from './rebind.ts';
 import { headingOff, steerToward } from './touch.ts';
-import { markHue } from './rock-marks.ts';
-import { circleMeetsBox, clearSpot, type Box } from './ui-layout.ts';
 import { fightColors, teamColors } from './sides.ts';
 import { shipAfter, shipsToCome } from './sim/gates.ts';
 import { statMultiplier } from './sim/ships.ts';
-import { isPowered, modeToTell } from './sim/abilities.ts';
-import { angleOf, times, turnIn } from './angles.ts';
+import { times, turnIn } from './angles.ts';
 import { Sound } from './audio.ts';
 import { forgetInvite, OnlineLobby } from './online-lobby.ts';
 import { MatchStats, NetStats, countEvent, describeDevice, reportDuel, reportedShip, reportError, reportMatch, reportPlayerProblem } from './telemetry.ts';
@@ -42,22 +38,16 @@ import type { GameMode } from './modes/mode.ts';
 import { Portraits } from './portraits.ts';
 import { rampUp } from './curves.ts';
 import type { Spot } from './framing.ts';
-import { clock, notDownloaded } from './util.ts';
+import { notDownloaded } from './util.ts';
 import { $ } from './element.ts';
+import { HudUpdates } from './hud.ts';
 import type { Ui } from './ui.tsx';
-import type { Point, Ship, SimEvent } from './entities.ts';
+import type { SimEvent } from './entities.ts';
 import type { ResultCue } from './fight-cues.ts';
-import type { Color, Config, ControlsConfig, Input, KeyCode, PlayerKeys, ShipConfig, Slot, TweakFiles } from './types.ts';
+import type { Color, Config, ControlsConfig, Input, KeyCode, PlayerKeys, ShipConfig, TweakFiles } from './types.ts';
 
 /** No ships, for `Renderer.revealCloaked` outside a local pause, and nobody, for `Renderer.steered`. */
 const NO_SHIPS: ReadonlySet<number> = new Set(), NOBODY = NO_SHIPS;
-
-/** The seconds stand this far on from their arrow, in CSS pixels. */
-const BY_ARROW = 26;
-/** All on the screen that pointers keep clear of. */
-const keptClear = (): DOMRect[] => [...document.querySelectorAll('[data-keep-clear]')].map((el) => el.getBoundingClientRect()).filter((box) => box.width > 0);
-/** Change what an element says, only when that is something new. */
-const setText = (el: Element | null, text: string): void => { if (el && el.textContent !== text) el.textContent = text; };
 
 /** How long a frame may spend getting a replay to the part it shows, in milliseconds. */
 const REPLAY_CATCH_UP_MS = 40;
@@ -103,6 +93,8 @@ export class Game extends MatchFlow {
   /** The page's own title, while the tab says something else (notify). */
   ownTitle: string | null = null;
   ui: Ui;
+  /** What changes on the HUD every frame. */
+  readonly hud = new HudUpdates(this);
   /** The config editor, once it has been opened: most players never do, so its code is a file of its own. */
   editor: ConfigEditor | undefined;
   /** Fetches that file. */
@@ -143,10 +135,6 @@ export class Game extends MatchFlow {
   keyNote = '';
   /** Playing by touch: show the on-screen flight pad and ability buttons (src/touch.ts). */
   touchUi = false;
-  /** A thumb has been on the aiming stick (src/touch-ui.tsx). Until then its hint moves out from under a ship, rather than hide. */
-  stickUsed = false;
-  /** Where that hint was moved to. */
-  private hintSpot: Box | null = null;
   /** Say how an iPhone gets the game full screen. */
   homeHint = needsHomeScreen() && !homeHintClosed();
   /** Keeps the screen lit for a host who waits and for spectators, who touch nothing. (Players do.) */
@@ -841,137 +829,6 @@ export class Game extends MatchFlow {
     else if (replay.over || (highlight && replay.at >= highlight.end)) this.endReplay();
   }
 
-  // ---------------------------------------------------------------- HUD
-
-  updateHud() {
-    if (settings().frameRate) { const el = document.getElementById('fps'); if (el) el.textContent = this.fps.text; }
-    if (!this.world || this.state === 'menu') return;
-    this.updateTouchControls(); // (first: it measures the page, which is slow after a change to it)
-    this.updateAbilityLabels();
-    this.world.ships.forEach((s, i) => {
-      const p = document.querySelector(`#hud .p${i}`);
-      if (!p) return;
-      const part = (sel: string) => p.querySelector<HTMLElement>(sel)!; // drawn by ui.tsx's HUD frame
-      part('.crew .fill').style.width = `${(100 * s.crew) / s.cfg.crew}%`;
-      part('.crew .label').textContent = `Crew ${s.crew}`;
-      const { energy } = this.shown!.ships[i]; // (crew are lost once the host says so, but what we use is gone at once)
-      part('.energy .fill').style.width = `${(100 * energy) / s.cfg.energy.max}%`;
-      part('.energy .label').textContent = `Energy ${Math.floor(energy)}`;
-      const boost = part('.boost');
-      boost.hidden = !s.alive || !s.boost;
-      if (s.boost) { boost.textContent = `${s.boost.what.name} ${Math.ceil(s.boost.t)}`; boost.style.color = s.boost.what.color; }
-      p.classList.toggle('dead', !s.alive);
-    });
-    const holdClock = document.getElementById('hold-clock');
-    if (holdClock) { holdClock.textContent = this.clockText; holdClock.hidden = !holdClock.textContent; }
-    this.updateEdgePointers();
-    this.updateRockMarks();
-    const timeline = this.replay && document.querySelector<HTMLInputElement>('#replay-timeline');
-    if (timeline) {
-      const { position, length } = this.replay!;
-      timeline.value = String(Math.round(position * Number(timeline.max)));
-      const at = clock(position * length);
-      document.getElementById('replay-time')!.textContent = at;
-      timeline.ariaValueText = `${at} of ${clock(length)}`;
-    }
-  }
-
-  /** Show which way a power-up, a transport, a wreck or a gate is that is out of view, and each ship (EdgePointers in ui.tsx), clear of what is marked `data-keep-clear`. */
-  updateEdgePointers() {
-    const world = this.shown, out = world ? this.renderer.outOfView(world) : [], pointers: { el: HTMLElement; way: Point }[] = [];
-    const fill = (id: string, at: (typeof out)[number] | undefined, color = '', name = '') => {
-      const el = document.getElementById(id), way = at?.way;
-      if (!el) return;
-      el.hidden = !way;
-      if (!way) return;
-      el.style.color = color;
-      const label = el.querySelector('.name')!;
-      if (label.textContent !== name) label.textContent = name;
-      el.querySelector<HTMLElement>('.arrow')!.style.transform = `rotate(${angleOf(way.x, way.y)}rad)`;
-      pointers.push({ el, way });
-    };
-    const sent = out.find((p) => p.what), transport = out.find((p) => p.transport), wayOut = out.find((p) => p.wayOut !== undefined), goal = out.find((p) => p.goal !== undefined), wreck = out.find((p) => p.wreck), ward = out.find((p) => p.ward);
-    fill('power-up-pointer', sent, sent?.what!.color, sent?.what!.name);
-    fill('transport-pointer', transport, transport?.transport, 'Transport');
-    fill('gate-pointer', wayOut ?? goal, this.colors[wayOut?.wayOut ?? goal?.goal ?? 0], 'Gate');
-    fill('wreck-pointer', wreck, wreck?.wreck, 'Wreck');
-    fill('ward-pointer', ward, ward?.ward, 'Ship to protect');
-    world?.ships.forEach((_, i) => fill(`ship-pointer-${i}`, out.find((p) => p.player === i), this.colors[i], this.pointerName(i)));
-    if (!pointers.length) return;
-    // Measure everything first and move the pointers after, so that the page is laid out once.
-    const taken = keptClear();
-    const spots = placePointers(pointers.map(({ el, way }) => ({ way, width: el.offsetWidth, height: el.offsetHeight })), { width: window.innerWidth, height: window.innerHeight }, taken);
-    pointers.forEach(({ el }, i) => { el.style.transform = `translate(${spots[i].x}px, ${spots[i].y}px) translate(-50%, -50%)`; });
-  }
-
-  /** The seconds that each rock takes to hit the ship that is being protected, and an arrow where its path comes into view (RockMarks in ui.tsx). */
-  updateRockMarks() {
-    const all = document.querySelectorAll<HTMLElement>('#rock-marks > *');
-    if (!all.length) return;
-    const marks = this.shown ? this.renderer.rockMarks(this.shown, keptClear) : [];
-    all.forEach((el, i) => {
-      const mark = marks[i];
-      el.hidden = !mark;
-      if (!mark) return;
-      const { x, y, way, seconds } = mark, [arrow, text] = el.querySelectorAll<HTMLElement>('span');
-      el.style.color = `hsl(${markHue(seconds)} 100% 60%)`;
-      el.style.transform = `translate(${x}px, ${y}px)`;
-      arrow.hidden = way === null;
-      if (way !== null) arrow.style.transform = `translate(-50%, -50%) rotate(${way}rad)`;
-      // (With an arrow, they stand on the path behind it, where there is room.)
-      text.style.transform = `translate(-50%, -50%)${way === null ? '' : ` translate(${Math.cos(way) * BY_ARROW}px, ${Math.sin(way) * BY_ARROW}px)`}`;
-      setText(text, String(Math.max(1, Math.ceil(seconds))));
-    });
-  }
-
-  /** What to call player i in the little room there is at the edge of the screen. */
-  pointerName(i: number): string { return i === this.you ? 'You' : this.fightNames[i] || `P${this.playerAt(i) + 1}`; }
-
-  /** Dim the HUD's label of each ability there isn't the energy for (AbilityLabel in ui.tsx). */
-  updateAbilityLabels() {
-    const world = this.shown;
-    if (!world) return;
-    for (const label of document.querySelectorAll<HTMLElement>('#hud .ability')) {
-      const s = world.ships[Number(label.dataset.player)];
-      if (!s) continue;
-      const slot = label.dataset.slot as Slot, mode = modeToTell(s, slot);
-      label.toggleAttribute('data-no-energy', !isPowered(world, s, slot));
-      // (Without a mode to tell too: the ship before may have had one, and React only looks at what it wrote itself.)
-      if (mode !== undefined) setText(label.querySelector('.name'), `${s.cfg[slot]!.name || 'Special'}${mode && `: ${mode}`}`);
-    }
-  }
-
-  /**
-   * Keep the resting stick and its words clear of the ships: hidden while one of them is under it, but moved to a free
-   * spot by someone who has never touched it, who needs it just as their own ship starts there.
-   */
-  private placeStickHint(rest: HTMLElement, world: World, own: Ship): void {
-    const moved = this.stickUsed ? null : this.hintSpot;
-    // (Where it belongs: `offset...` leave a move out.)
-    const area = rest.offsetParent!.getBoundingClientRect();
-    const home: Box = { left: area.left + rest.offsetLeft, top: area.top + rest.offsetTop, width: rest.offsetWidth, height: rest.offsetHeight };
-    // (A cloaked ship of another doesn't count, so as not to give it away: at this screen only your own is always seen.)
-    const ships = this.renderer.shipSpots(world, new Set([own.id]));
-    // (The hint itself keeps off the ships' boxes, the ping and the frame rate, which say that others keep clear of them.)
-    const spot = this.stickUsed ? (ships.some((ship) => circleMeetsBox(ship, home)) ? null : home) : clearSpot(home, ships, keptClear(), { width: innerWidth, height: innerHeight }, moved);
-    this.hintSpot = spot;
-    rest.toggleAttribute('data-over-ship', !spot);
-    rest.style.translate = spot ? `${spot.left - home.left}px ${spot.top - home.top}px` : '';
-  }
-
-  /** Dim each on-screen ability button there isn't the energy for, name the mode on one that switches between two, and keep the resting stick clear of the ships (see touch-ui.tsx). */
-  updateTouchControls() {
-    const world = this.shown, s = world?.ships[this.playersHere()[0]];
-    if (!world || !s) return;
-    const rest = document.getElementById('touch-rest');
-    if (rest) this.placeStickHint(rest, world, s);
-    for (const slot of ['primary', 'secondary'] as const) {
-      const button = document.getElementById(`touch-${slot}`), mode = modeToTell(s, slot);
-      button?.setAttribute('aria-disabled', String(!isPowered(world, s, slot)));
-      if (mode !== undefined) setText(button, mode || s.cfg[slot]!.name || 'Special');
-    }
-  }
-
   // ---------------------------------------------------------------- loop
 
   /** `at`: when the browser says this frame began. That can be before the last thing here to look at the clock, and time never runs backwards. */
@@ -1255,7 +1112,7 @@ export class Game extends MatchFlow {
       const v = this.renderer.view;
       this.sound.update(world, v && { x: v.x, width: v.h * (this.renderer.aspect ?? 16 / 9) }, this.world?.ships, this.replay?.slow ? SLOW_MOTION : 1);
     }
-    this.updateHud();
+    this.hud.update();
     // Redraw the UI when something that changes on its own does: which ship each player has, the countdown to a fight, what is held (Esc, Enter or a button), the countdown for a silent opponent, the online status line. And once a pause's first picture is drawn, whose ships the pause screen leaves clear.
     const live = [this.world?.ships.map((s) => s.id), this.toldMoment?.at, this.campaign.mayRetreat, this.countdown, this.newRule?.id, this.onlinePaused, (this.state === 'paused' || this.onlinePaused) && this.pace.still, this.hold && this.holdProgress(this.hold.action), this.state === 'between' && this.online?.absence && this.online.givesUpIn, this.online && netInfoText(this.online), this.netWaiting() && [this.online!.givesUpIn, this.online!.longStalled]].join('|');
     if (live !== this.live) { this.live = live; this.render(); }

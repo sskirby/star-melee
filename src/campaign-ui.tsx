@@ -744,7 +744,7 @@ export function ArkBar({ g }: GameProps) {
     </div>);
 }
 
-/** How long there still is to last, in a battle that is won by that, or how many transports there are to stop. (`updateHud` keeps it up to date.) */
+/** How long there still is to last, in a battle that is won by that, or how many transports there are to stop. (`HudUpdates`, src/hud.ts, keeps it up to date.) */
 export function HoldClock({ g }: GameProps) {
   const text = g.clockText;
   return <div id="hold-clock" data-keep-clear role="timer" hidden={!text} className={cx('pointer-events-none absolute left-1/2 z-5 -translate-x-1/2 rounded-md border border-line bg-space/60 px-3 py-1 text-lg font-bold text-center whitespace-pre text-gold tabular-nums phone:text-sm', // (Between the ships' boxes where there is room, or else at the bottom: between the thumbs, or over the ark's buttons.)

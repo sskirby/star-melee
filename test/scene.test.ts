@@ -1811,7 +1811,7 @@ test('a ship out of view is called by its player\'s name, or You, or its number'
   const { game: k } = await openGame(), { ships } = k.config;
   k.startMatch({ ships: [ships[0].id, ships[1].id], humans: [true, false], seed: 2 });
   k.fightNames = ['Ann', 'Bo'];
-  assert.deepEqual([0, 1, 2].map((i) => k.pointerName(i)), ['You', 'Bo', 'P3']);
+  assert.deepEqual([0, 1, 2].map((i) => k.hud.pointerName(i)), ['You', 'Bo', 'P3']);
 });
 
 /** A klaw ship with its claw at home, a frame into a fight without rocks. */
