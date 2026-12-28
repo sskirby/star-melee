@@ -30,7 +30,8 @@ import { instantBeam, type FxHost } from './fx/beams.ts';
 import { hullAlong } from './fx/hull-line.ts';
 import { ShipYard } from './ship-yard.ts';
 import type { RockLook } from './views/view.ts';
-import { builtFrom, drawables, makeView, rockLook, hot, STATUS_COLORS, type Drawable, type EntityView, AsteroidView, type ShipView } from './views/index.ts';
+import { thingsIn, type Thing } from './things.ts';
+import { builtFrom, makeView, rockLook, hot, STATUS_COLORS, type EntityView, AsteroidView, type ShipView } from './views/index.ts';
 import { CentralBodyView } from './views/central-body.ts';
 import { EMPTY_SPACE } from './skygen.ts';
 import { skyDrift, SkyView } from './views/sky.ts';
@@ -179,7 +180,7 @@ export class Renderer {
   /** Where everything in the world drawn last was before its last step. */
   betweenSteps?: BetweenSteps;
   /** Entity id -> the view that draws it (src/views). */
-  views = new Map<number, EntityView<Drawable>>();
+  views = new Map<number, EntityView<Thing>>();
   private markSides: Sides = new WeakMap();
   /** Entity id -> what a thing its view fits is like (builtFrom, src/views/index.ts). */
   viewsBuiltFrom = new Map<number, string>();
@@ -711,7 +712,7 @@ export class Renderer {
   }
 
   /** The view that draws an entity, made now if this is the first time it is asked for. */
-  viewOf(e: Drawable): EntityView<Drawable> {
+  viewOf(e: Thing): EntityView<Thing> {
     let view = this.views.get(e.id);
     if (!view) { view = makeView(this, e); this.views.set(e.id, view); this.viewsBuiltFrom.set(e.id, builtFrom(e)); }
     return view;
@@ -790,7 +791,7 @@ export class Renderer {
     this.meet(world);
     if (world.loads !== this.loadsSeen) { this.loadsSeen = world.loads; this.refitViews(world); }
     const live = new Set<number>();
-    for (const e of drawables(world)) {
+    for (const e of thingsIn(world)) {
       live.add(e.id);
       const view = this.viewOf(e);
       view.obj.position.set(e.x, e.y, 0);
@@ -807,13 +808,13 @@ export class Renderer {
    * where there was a rock. Drop the views that no longer fit, to be made afresh; the others carry on undisturbed.
    */
   refitViews(world: World): void {
-    for (const e of drawables(world)) {
+    for (const e of thingsIn(world)) {
       const view = this.views.get(e.id);
       if (view && this.viewsBuiltFrom.get(e.id) !== builtFrom(e)) this.dropView(e.id, view);
     }
   }
 
-  dropView(id: number, view: EntityView<Drawable>): void {
+  dropView(id: number, view: EntityView<Thing>): void {
     this.root.remove(view.obj);
     view.dispose();
     this.views.delete(id);

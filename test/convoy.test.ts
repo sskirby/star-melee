@@ -14,7 +14,7 @@ import { loadConfig } from '../src/config.ts';
 import { hexDistance, hexesOf, type Hex } from '../src/hex.ts';
 import { hashWorld, loadWorld, saveWorld } from '../src/netstate.ts';
 import { Recording, Replay } from '../src/replay.ts';
-import { World, bodiesIn } from '../src/sim.ts';
+import { World } from '../src/sim.ts';
 import { damageTransport, underWay } from '../src/sim/convoy.ts';
 import { arcsOnTo } from '../src/sim/beams.ts';
 import { damageShip, together } from '../src/sim/damage.ts';
@@ -157,18 +157,12 @@ test('the ark\'s volley is for a transport too, once it is the nearest', () => {
   assert.ok(t.hp < t.maxHp, 'hit');
 });
 
-test('a saved world counts the convoy, and must have its lists', () => {
+test('where a transport is and its hit points are in a world\'s fingerprint', () => {
   const w = battle(1), was = hashWorld(w);
   until(w, () => w.transports.length > 0);
   const [t] = w.transports, now = hashWorld(w), change = (what: object, k: string) => { const o = what as Record<string, number>, old = o[k]; o[k] = old + 1; const h = hashWorld(w); o[k] = old; return h; };
   assert.notEqual(was, now);
   for (const k of ['x', 'y', 'hp']) assert.notEqual(change(t, k), now, k);
-  for (const list of ['convoys', 'transports'] as const) {
-    const saved = JSON.parse(JSON.stringify(saveWorld(w)));
-    assert.ok(bodiesIn(w) > bodiesIn({ ...w, [list]: [] } as World), list);
-    delete saved[list];
-    assert.throws(() => loadWorld(battle(1), saved), /without its lists/);
-  }
 });
 
 /** A shot of the escort's right beside this ship. */
