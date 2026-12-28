@@ -299,8 +299,9 @@ Every `config/sound.json` setting outside the recipes, including every event nam
 | `wave` | `sine`, `square`, `sawtooth`, `triangle`, or noise: `noise` (white, hissy), `pink` (fuller) or `brown` (deep rumble) |
 | `freq` | Pitch in Hz, or `[start, end]` for a sweep (exponential, like the filter's) |
 | `sweep` | Seconds the `freq` sweep takes, then it holds (default: the whole layer). A fast drop (0.03 to 0.08) makes a "pew" |
-| `duration` | Seconds, or `"time"` to last as long as a charge-up or jump spool |
+| `duration` | Seconds, or `"time"` to last as long as what it is of (a charge-up, a jump spool, a warning, jets that fire) |
 | `attack`, `hold`, `volume` | Fade-in seconds, seconds held at full volume before the fade-out, and peak volume (0 to 1) |
+| `fadeOut` | In place of `hold`: seconds the fade-out takes. It stays at full volume until then, however long it lasts |
 | `delay` | Seconds after the sound starts before this layer starts |
 | `unison`, `spread`, `width` | Play `unison` copies detuned across `spread` cents (default 15) and spread across the stereo field by `width` (0 to 1, default 0.5): thick, chorused tones |
 | `fm` | `{ "ratio": 2, "depth": Hz or [start, end] }`: a second oscillator at `ratio` x the pitch (or at `"freq"`) bends the pitch by up to `depth` Hz. Whole ratios sound bright, odd ones (1.41, 2.76) metallic; sweep `depth` to 0 for a bell or clang |
