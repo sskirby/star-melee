@@ -1,9 +1,10 @@
 // What a gauntlet for one (src/modes/gauntlet.ts) and one for two (src/modes/coop.ts) have in common: fight after fight,
-// with something to choose after each win, and a list of this browser's best runs.
+// with something to choose after each, and a list of this browser's best runs.
 
 import { resultCue } from '../fight-cues.ts';
 import type { RunRecord } from '../gauntlet.ts';
-import type { HeldAction } from '../match-flow.ts';
+import type { StopFight } from '../gauntlet-fights.ts';
+import type { HeldAction, PlayerPick } from '../match-flow.ts';
 import { GameMode } from './mode.ts';
 
 export abstract class RunMode extends GameMode {
@@ -27,7 +28,13 @@ export abstract class RunMode extends GameMode {
   mayHold(action: HeldAction): boolean { return action === 'deleteRuns' && this.game.overlay === 'menu'; }
   held(): void { this.game.gauntlet.deleteSent(); }
 
-  /** A fight is won: have the screen up that offers something for it. */
+  /** Who sits where, for a fight between two teams: one with more than two in it, or a mission. */
+  protected crowdOf({ seats, teamFleets }: StopFight): PlayerPick[] | null {
+    const { game } = this;
+    return teamFleets ? seats.map(({ side = 0, skill = 'normal' }) => ({ ...game.firstChoice(1), side, human: !side, skill, team: teamFleets[side].map((s) => s.id), filter: '' })) : null;
+  }
+
+  /** The run goes on: have the screen up that offers something for a win, or the way. */
   protected offer(): void {
     const { game } = this;
     game.state = 'between';

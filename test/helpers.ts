@@ -3,7 +3,7 @@ import { readFile } from 'node:fs/promises';
 import { makeRng } from '../src/util.ts';
 import type { Campaign } from '../src/campaign.ts';
 import type { TweakStorage } from '../src/tweaks.ts';
-import type { Ability, AbilityType, Input, ReadJson, ShipConfig, Slot } from '../src/types.ts';
+import type { Ability, AbilityType, Config, Input, ReadJson, ShipConfig, Slot } from '../src/types.ts';
 
 /** Reads a config file relative to the project root, like the game does in the browser. */
 export const readJson: ReadJson = async (path) => JSON.parse(await readFile(new URL(`../${path}`, import.meta.url), 'utf8'));
@@ -53,3 +53,9 @@ export const memoryStorage = (mem: Map<string, string>): TweakStorage => ({
 
 /** These ships, with none of them, or none of those with these ids, having a signature. */
 export const unsigned = (ships: readonly ShipConfig[], ...ids: string[]): ShipConfig[] => ships.map(({ signature, ...ship }) => (signature && ids.length && !ids.includes(ship.id) ? { ...ship, signature } : ship));
+
+/** Makes the gauntlet of this config a plain line of fights against ships, one after the other with no way to choose, for what has nothing to do with its map. */
+export function inALine<C extends Pick<Config, 'gauntlet'>>(config: C): C {
+  for (const fight of config.gauntlet.fights) { delete fight.stops; delete fight.boss; }
+  return config;
+}

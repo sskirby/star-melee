@@ -1,0 +1,182 @@
+// The gauntlet's map in the real game (test/bare-game.ts): choosing a way after a stop, what the screens say of missions, aces,
+// bosses and the dock, for one player and for two, and today's map on the menu. (The rules: test/gauntlet-map.test.ts. Online: test/coop-online.test.ts.)
+import { test } from 'node:test';
+import assert from 'node:assert/strict';
+import { openGame, words, type BareGame } from './bare-game.ts';
+import type { StopKind } from '../src/types.ts';
+
+const TALON = 'talon_interceptor', CONCORD = 'concord_explorer';
+
+// ---------------------------------------------------------------- situations
+
+/** The menu, with a gauntlet of a first fight, a column of `ways`, and a last fight. `mission`: the only one there is. */
+async function menu(ways: StopKind[], { mission = 'storm', two = false, touch = false } = {}): Promise<BareGame> {
+  const p = await openGame({ touch }), { game } = p, { gauntlet } = game.config, [first, second, third] = gauntlet.fights, boss = gauntlet.fights[3].boss!;
+  Object.assign(gauntlet, { graft: 0, signature: 0, missions: gauntlet.missions.filter((m) => m.id === mission), fights: [{ ...first, stops: ['ship'] }, { ...second, stops: ways, boss }, { ...third, stops: ['ship'] }] });
+  game.setMode('gauntlet');
+  if (two) game.coop.setTogether(true);
+  game.choose(0, two ? CONCORD : TALON);
+  if (two) game.choose(1, TALON);
+  return p;
+}
+/** The first fight is won, with something to pick for it. */
+async function wonFirst(ways: StopKind[], options?: Parameters<typeof menu>[1]): Promise<BareGame> {
+  const p = await menu(ways, options);
+  p.game.startMatch({ seed: 5 });
+  win(p);
+  return p;
+}
+/** ...and it is picked: next is the way, or the second stop if there is only one. */
+async function onTheWay(ways: StopKind[], options?: Parameters<typeof menu>[1]): Promise<BareGame> {
+  const p = await wonFirst(ways, options), { game } = p;
+  if (options?.two) { game.coop.choose(0, 1); game.coop.choose(1, 1); } else game.gauntlet.choose(1);
+  return p;
+}
+/** The fight is over, and this is how. */
+function end(p: BareGame, winner: number, crew = 5): void {
+  const world = p.game.world!;
+  for (const s of world.ships) if (s.side) s.alive = false; else Object.assign(s, { crew, invuln: 99 });
+  world.endTimer = 0.5 * world.dt;
+  const { step } = world;
+  world.step = (...args) => { step.apply(world, args); if (world.over) world.winner = winner; };
+  p.tick(2);
+}
+const win = (p: BareGame, crew?: number) => end(p, 0, crew);
+const fail = (p: BareGame, crew?: number) => end(p, 1, crew);
+
+// ---------------------------------------------------------------- what is on the screen
+
+const ways = (p: BareGame) => p.all('data-way').map(words);
+const highlighted = (p: BareGame) => p.all('data-way').findIndex((html) => /class="[^"]*\bsel\b/.test(html));
+const title = (p: BareGame) => p.title('gauntlet-between');
+
+// ---------------------------------------------------------------- one player
+
+test('after the upgrade the whole map comes up, to choose a way on it', async () => {
+  const p = await onTheWay(['ship', 'ace']);
+  assert.deepEqual([p.game.state, title(p), ways(p).length], ['between', 'Choose your way', 2]);
+  assert.equal(p.all('data-stop').length, 4);
+});
+
+test('a card says who waits at each stop, and what it brings', async () => {
+  const p = await onTheWay(['ship', 'ace']), [ace] = ways(p).filter((w) => w.startsWith('Ace')), [ship] = ways(p).filter((w) => !w.startsWith('Ace'));
+  const run = p.game.gauntlet.run!;
+  assert.ok(ace.startsWith(`Ace: ${run.aces[1].name}Normal pilot`) && ace.includes('2 upgrades or repairs'), ace);
+  assert.ok(ship.startsWith(`${run.opponents[1].name}Easy pilot`) && ship.includes('Upgrade or repair'), ship);
+});
+
+test('the keys move the highlight between the ways, and Enter flies the highlighted one', async () => {
+  const p = await onTheWay(['ship', 'ace']), run = p.game.gauntlet.run!, { [1]: column } = run.map;
+  assert.equal(highlighted(p), 0);
+  p.press('KeyD');
+  assert.equal(highlighted(p), 1);
+  p.press('Enter');
+  assert.equal(p.game.state, 'playing');
+  assert.equal(p.game.world!.ships[1].cfg.id, run.foeAt(1, column[1].kind).ship.id);
+});
+
+test('the offers say what comes next, if there is only one way', async () => {
+  const p = await wonFirst(['boss']);
+  p.assertSays('gauntlet-between', 'Next: Boss: The Kraken');
+});
+
+test('the offers say that a choice of ways comes after them', async () => {
+  const p = await wonFirst(['ship', 'ace']);
+  p.assertSays('gauntlet-between', 'choose your way');
+});
+
+test('a screen reader hears the ways there are', async () => {
+  const p = await onTheWay(['ship', 'mission']);
+  p.assertSays('announcer', 'Choose your way.', 'Pick a way: ');
+  p.assertSays('announcer', 'Ride out the storm: Get through 40 seconds of meteors');
+});
+
+test('after an ace there are two picks, counted on the screen', async () => {
+  const p = await onTheWay(['ace']);
+  win(p, 12);
+  p.assertSays('gauntlet-between', 'Pick 1 of 2');
+  p.game.gauntlet.choose(0);
+  p.assertSays('gauntlet-between', 'Pick 2 of 2');
+  p.game.gauntlet.choose(0);
+  assert.equal(p.game.state, 'playing');
+});
+
+test('a mission that is done says so', async () => {
+  const p = await onTheWay(['mission']);
+  win(p);
+  assert.equal(title(p), 'Mission complete!');
+});
+
+test('a mission that failed says so, and leaves only the way on to pick', async () => {
+  const p = await onTheWay(['mission']), { points } = p.game.gauntlet.run!;
+  fail(p);
+  assert.deepEqual([title(p), ways(p).length, p.game.gauntlet.run!.points], ['Mission failed', 1, points]);
+  p.assertSays('gauntlet-between', 'No points and nothing to pick');
+  p.press('Enter');
+  p.assertSays('run-line', 'Stop 3 of 3');
+});
+
+test('a run lost in a mission says which', async () => {
+  const p = await onTheWay(['mission']);
+  p.destroy(0);
+  p.assertSays('over', 'Run over', 'Lost at stop 2 of 3: Ride out the storm');
+});
+
+test('the dock says how much crew it brought back', async () => {
+  const p = await onTheWay(['dock']);
+  assert.equal(title(p), 'Repair dock');
+  p.assertSays('gauntlet-between', `${p.game.gauntlet.run!.gained.crew} crew back aboard`);
+});
+
+test('a mission is flown in its own surroundings, against its own enemies', async () => {
+  const p = await onTheWay(['mission'], { mission: 'jump-ship' }), { world } = p.game;
+  assert.ok(world!.ward);
+  assert.equal(world!.ships.length, 1);
+});
+
+test('what to do in a convoy raid stands over the fight', async () => {
+  const p = await onTheWay(['mission'], { mission: 'convoy' });
+  assert.ok(p.game.clockText.includes('transports'), p.game.clockText);
+});
+
+test('the ships that may come next are built ahead, whichever way it goes', async () => {
+  const p = await onTheWay(['ship', 'ace']), run = p.game.gauntlet.run!;
+  assert.deepEqual(p.game.nextShips().map((s) => s.id).sort(), [run.ship.id, run.aces[1].id, run.opponents[1].id].sort());
+});
+
+// ---------------------------------------------------------------- two at one keyboard
+
+test('two players each move a highlight of their own over the ways', async () => {
+  const p = await onTheWay(['ship', 'ace'], { two: true });
+  p.press('KeyL');
+  assert.deepEqual(p.game.coop.choice, [0, 1]);
+  const [first, second] = ways(p);
+  assert.ok(first.includes('Player 1') && !first.includes('Player 2') && second.includes('Player 2'), `${first} | ${second}`);
+});
+
+test('two players go on once both have picked a way', async () => {
+  const p = await onTheWay(['ship', 'ace'], { two: true });
+  p.tick(70);
+  p.press('KeyF');
+  assert.ok(ways(p)[0].includes('✓ Player 1'));
+  assert.equal(p.game.state, 'between');
+  p.press('Semicolon');
+  assert.equal(p.game.state, 'playing');
+});
+
+test('a press on a way with the mouse is for both at one keyboard', async () => {
+  const p = await onTheWay(['ship', 'ace'], { two: true });
+  p.game.coop.chooseWay(1);
+  assert.deepEqual([p.game.state, p.game.coop.run!.path], ['playing', [0, 1]]);
+});
+
+test('two aces come for two players', async () => {
+  const p = await onTheWay(['ace'], { two: true }), { runs } = p.game.coop.run!;
+  assert.deepEqual(p.game.world!.ships.slice(2).map((s) => s.cfg.id), runs.map((r) => r.aces[1].id));
+});
+
+test('a mission that two failed says so', async () => {
+  const p = await onTheWay(['mission'], { two: true });
+  fail(p);
+  assert.equal(title(p), 'Mission failed');
+});

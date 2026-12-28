@@ -2,7 +2,7 @@
 // The rules are in src/coop.ts, and src/modes/coop.ts runs it. What it shares with a run for one is in gauntlet-ui.tsx.
 
 import { useLayoutEffect, useRef } from 'react';
-import { builtIn, crewLine, Icon, nameTimes, offerText, RUN_SCREENS, Upgrades, useFreshPress, Won, wonSub, wonTitle } from './gauntlet-ui.tsx';
+import { builtIn, crewLine, Icon, nameTimes, offerText, lostIn, NextStop, nextNews, pickText, RUN_SCREENS, Upgrades, useFreshPress, Ways, waysNews, Won, wonLine, wonTitle } from './gauntlet-ui.tsx';
 import { coopHelp } from './how-to-play.tsx';
 import { SKILL_NAMES } from './skill.ts';
 import { Button, cx, Hint, Key, Overlay, Panel, useKeysTakeFocus } from './ui-kit.tsx';
@@ -10,6 +10,7 @@ import type { CoopRun } from './coop.ts';
 import type { Game } from './main.ts';
 import type { PlayerKeys } from './types.ts';
 import { LeaveRun } from './between-ui.tsx';
+import { stopText } from './gauntlet-map-ui.tsx';
 import type { ModeScreens, Result } from './mode-ui.ts';
 import { pickedShips, PlayerColumn, playersNews, SHIP_TAP_HINT } from './picker-ui.tsx';
 
@@ -26,7 +27,9 @@ const KeysOf = ({ keys: { thrust, down, left, right, primary } }: { keys: Player
 /** What to call player i: online they may have a name. */
 const nameOf = (g: Game, i: number): string => g.fightNames[i] || `Player ${i + 1}`;
 const lostLine = (g: Game, i: number): string => `${nameOf(g, i)} was lost in this fight and has been towed home.`;
-const pilots = ({ fight: { skill } }: CoopRun): string => `${SKILL_NAMES[skill]} pilots`;
+
+/** What was won, for the two of them. */
+const coopLine = (run: CoopRun): string => wonLine(run, run.gained, run.runs[0].gained.crew + run.runs[1].gained.crew);
 
 /** The screen between fights in words, for a screen reader. */
 function coopNews(g: Game): string {
@@ -34,15 +37,15 @@ function coopNews(g: Game): string {
   if (!run) return '';
   const each = PLAYERS.map((i) => {
     const own = run.runs[i], built = builtIn(own), offers = run.offers(i).map((o) => offerText(own, o)).map(({ name, what }) => `${name}: ${what}.`);
-    return `${nameOf(g, i)}: ${run.towed[i] ? `${lostLine(g, i)} ` : ''}${crewLine(own)}${built ? ` Upgrades: ${built.picked.map(([u, times]) => nameTimes(u.name, times)).join(', ')}. In all: ${built.effects}.` : ''}${mayChoose(g, i) ? ` Pick one: ${offers.join(' ')}` : ''}`;
+    return `${nameOf(g, i)}: ${run.towed[i] ? `${lostLine(g, i)} ` : ''}${crewLine(own)}${built ? ` Upgrades: ${built.picked.map(([u, times]) => nameTimes(u.name, times)).join(', ')}. In all: ${built.effects}.` : ''}${mayChoose(g, i) && offers.length ? ` ${pickText(run) || 'Pick one'}: ${offers.join(' ')}` : ''}`;
   });
-  return `${wonTitle(run)}. ${wonSub(run.gained, run.points)}. ${each.join(' ')} Next: ${run.fight.ships.map((s) => s.name).join(' and ')}, ${pilots(run)}.`;
+  return `${wonTitle(run)}. ${coopLine(run)}. ${each.join(' ')} ${run.ways.length ? `Pick a way together: ${waysNews(g, run)}` : nextNews(g, run)}`;
 }
 
 /** Who has picked, and what. */
 export function pickedNews(g: Game): string {
   const { run } = g.coop;
-  return run ? PLAYERS.flatMap((i) => (run.picked[i] === null ? [] : [`${nameOf(g, i)} picked ${offerText(run.runs[i], run.offers(i)[run.picked[i]]).name}.`])).join(' ') : '';
+  return run ? PLAYERS.flatMap((i) => (run.picked[i] === null ? [] : [`${nameOf(g, i)} picked ${run.ways.length ? stopText(g.config, run.runs, run.won, run.map[run.won][run.ways[run.picked[i]]]).title : offerText(run.runs[i], run.offers(i)[run.picked[i]]).name}.`])).join(' ') : '';
 }
 
 /** Whether the offers of player i are this browser's to pick from. */
@@ -71,7 +74,7 @@ function PlayerOffers({ g, run, i, press }: GameProps & { run: CoopRun; i: numbe
         {run.offers(i).map((offer, k) => {
           const { name, what, icon } = offerText(own, offer), chosen = picked === k;
           return (
-            <Button key={k} data-offer={`${i}.${k}`} aria-pressed={chosen} disabled={!mine} selected={choice === k} {...press(() => g.coop.choose(i, k))}
+            <Button key={`${run.runs[i].picks.length}.${k}`} data-offer={`${i}.${k}`} aria-pressed={chosen} disabled={!mine} selected={choice === k} {...press(() => g.coop.choose(i, k))}
                     className={cx('flex scroll-my-3 flex-col items-start gap-0.5 px-3 py-2 text-left short:py-1 low:py-0.5', chosen && 'border-crew bg-white/10', picked !== null && !chosen && 'opacity-50', !mine && 'pointer-events-none')}>
               <span className="flex items-center gap-2 text-md font-bold">{icon && <Icon d={icon} className="size-4.5 text-gold" />}{name}</span>
               <span className="text-sm opacity-80 short:leading-tight">{what}</span>
@@ -81,21 +84,39 @@ function PlayerOffers({ g, run, i, press }: GameProps & { run: CoopRun; i: numbe
     </Panel>);
 }
 
-/** A fight is won: each player picks what their ship gets before the next. */
+/** Which way to go: one choice for the two, on which both settle. */
+function CoopWays({ g, run }: GameProps & { run: CoopRun }) {
+  const may = PLAYERS.some((i) => mayChoose(g, i)) && !g.spectating, own = g.online ? g.online.me : 0;
+  // (Whose highlight or pick is on a card: two at one keyboard move theirs apart.)
+  const marks = (k: number) => (
+    <span className="marks flex min-h-5 gap-2 text-sm phone:text-xs">
+      {PLAYERS.map((i) => (run.picked[i] === k ? <b key={i} className="picked" style={{ color: g.colors[i] }}>✓ {nameOf(g, i)}</b> : run.picked[i] === null && mayChoose(g, i) && g.coop.choice[i] === k ? <span key={i} style={{ color: g.colors[i] }}>{nameOf(g, i)}</span> : null))}
+    </span>);
+  return (
+    <>
+      <p className="m-0 text-center text-sm">{PLAYERS.map((i) => crewLine(run.runs[i])).join(' ')}</p>
+      <Ways g={g} run={run} choice={may ? g.coop.choice[Math.max(0, own)] : -1} may={may} act={(k) => g.coop.chooseWay(k)} marks={marks} />
+    </>);
+}
+
+/** A stop is behind them: each player picks what their ship gets, and both the way on. */
 function CoopBetween({ g }: GameProps) {
   const run = g.coop.run, { players } = g.config.controls, plays = !g.spectating && !g.parted;
   useKeysTakeFocus(players.flatMap((k) => [k.left, k.right, k.thrust, k.down, k.primary]));
   const press = useFreshPress(g);
   if (!run) return null;
-  const [a, b] = run.fight.ships;
+  const onMap = run.ways.length > 0, which = pickText(run), both = !g.online ? 'both' : g.online.covered ? 'you' : 'you both';
   return (
     <Overlay id="gauntlet-between" bar={!!g.online && !g.parted} dense tight>
-      <Won color={g.colors[0]} title={wonTitle(run)} sub={wonSub(run.gained, run.points)} />
-      <div className="flex w-[900px] max-w-[96vw] shrink-0 items-stretch gap-4 max-[700px]:gap-2">
-        {PLAYERS.map((i) => <PlayerOffers key={i} g={g} run={run} i={i} press={press} />)}
-      </div>
-      <p className="next m-0 text-center text-md">Next: <b className="cursor-help" data-tip-ship={a.id} style={{ color: g.colors[2] }}>{a.name}</b> and <b className="cursor-help" data-tip-ship={b.id} style={{ color: g.colors[3] }}>{b.name}</b>, {pilots(run)}</p>
-      {plays && <Hint>The next fight starts when {!g.online ? 'both' : g.online.covered ? 'you' : 'you both'} have picked.{(g.online ? run.picked[g.online.me] !== null : run.picked.some((p) => p !== null)) && ' Pick the same again to change your mind.'}</Hint>}
+      <Won color={g.colors[run.failed ? 2 : 0]} title={wonTitle(run)} sub={`${coopLine(run)}${which && `. ${which}`}`} />
+      {onMap ? <CoopWays g={g} run={run} /> : (
+        <>
+          <div className="flex w-[900px] max-w-[96vw] shrink-0 items-stretch gap-4 max-[700px]:gap-2">
+            {PLAYERS.map((i) => <PlayerOffers key={i} g={g} run={run} i={i} press={press} />)}
+          </div>
+          <NextStop g={g} run={run} />
+        </>)}
+      {plays && <Hint>{onMap ? `You fly together. ${both === 'you' ? 'Your partner goes along with you.' : 'If you can\'t agree on a way, chance decides.'}` : `It goes on when ${both} have picked.`}{(g.online ? run.picked[g.online.me] !== null : run.picked.some((p) => p !== null)) && ' Pick the same again to change your mind.'}</Hint>}
       <LeaveRun g={g} />
     </Overlay>);
 }
@@ -104,13 +125,14 @@ function CoopBetween({ g }: GameProps) {
 function coopResult(g: Game): Result | null {
   const run = g.coop.run;
   if (!run?.over) return null;
-  const { ships, skill, number } = run.fight;
+  const { ships, skill, number, stop: { kind, mission } } = run.fight;
   if (run.cleared) {
     const each = run.runs.map(({ base, crew }, i) => `${base.name} (${run.towed[i] ? 'towed home' : `${crew} crew left`})`);
-    return { title: 'Gauntlet cleared!', color: g.colors[0], sub: `${each.join(' and ')} beat ${run.length === 1 ? 'the only pair that came' : `all ${run.length} pairs`}` };
+    return { title: 'Gauntlet cleared!', color: g.colors[0], sub: `${each.join(' and ')} got past ${run.length === 1 ? 'the only stop' : `all ${run.length} stops`}` };
   }
-  const where = `fight ${number} of ${run.length}`;
-  return { title: 'Run over', color: g.colors[2], sub: g.world?.winner === -1 ? `All four ships were lost in ${where}` : `${ships.map((s) => s.name).join(' and ')} (${SKILL_NAMES[skill]}) won ${where}` };
+  const where = `stop ${number} of ${run.length}`;
+  if (mission) return { title: 'Run over', color: g.colors[2], sub: lostIn(g, mission, where) };
+  return { title: 'Run over', color: g.colors[2], sub: g.world?.winner === -1 ? `All four ships were lost at ${where}` : `${kind === 'ace' ? 'The aces in the ' : ''}${ships.map((s) => s.name).join(' and ')} (${SKILL_NAMES[skill]}) won at ${where}` };
 }
 
 export const COOP_SCREENS: ModeScreens = {

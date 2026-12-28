@@ -395,20 +395,29 @@ Esc pauses for everyone, as does the host's game going out of sight.
 
 ## Gauntlet
 
-Pick **Gauntlet** at the top of the menu. One player flies one ship against a line of eight computer ships, each
+Pick **Gauntlet** at the top of the menu. One player flies one ship over a map of eight stops, each
 harder than the last: at first light ships with easy pilots, at the end the strongest ships with hard ones, and more
-hazards. The crew you have left goes on to the next fight, and a fifth of the full crew comes back
-after each win. Then you pick one thing: a repair, or an upgrade that lasts for the whole run. Most make the ship better at something; five change how it plays:
+hazards. The whole map is there from the start, and other every time. Its paths part and meet again, and after each stop you choose your way on it:
+
+- **A ship**: a fight one against one. A win brings one pick (below).
+- **An ace**: a ship that comes nowhere else on the map, with a pilot a level better than the others there. Two picks.
+- **A mission**: raid a convoy, win a tug of war, protect a jump ship, ride out a storm, or hold out until a gate opens and fly into it. One pick, with your ship's signature always on offer.
+  A mission that fails brings nothing, but the run goes on as long as you still have your ship.
+- **The repair dock**: more than half of your crew back, without a fight or points.
+- **The bosses**: the Kraken at stop 4 and the flagship at stop 8. All paths lead to them. The Kraken brings two picks.
+
+The crew you have left goes on to the next stop, and a fifth of the full crew comes back
+after each win. Then you pick: a repair, or an upgrade that lasts for the whole run. Most make the ship better at something; five change how it plays:
 a cheaper main gun that swings from side to side, shots that bounce off rocks at the enemy, mines, burning exhaust, and a ram on the nose. Now and then your ship's **signature** is among them, the same as in the [Campaign](#campaign).
-Instead of any of these you can take the special of the ship you have just beaten, which replaces your own (a later one replaces that). It isn't offered if your battery can't hold the energy for it, or once
+Instead of any of these you can take the special of the ship you have just beaten (the Kraken's too), which replaces your own (a later one replaces that). It isn't offered if your battery can't hold the energy for it, or once
 your signature has changed your own special. When your ship is lost the
 run is over, even if it takes the other one along.
 
 A win is worth 100 points against an easy pilot, 200 against a normal one and 300 against a hard one, times the
 opponent's balance score over your ship's (without its upgrades), and up to half as much again for the crew you
-have left. The menu lists the best ten runs played in this browser; press one to see the upgrades and repairs picked in it. Runs with tweaked rules or ships are not kept.
+have left. Missions and bosses have a score of their own for this. The menu lists the best ten runs played in this browser; press one to see the upgrades and repairs picked in it. Runs with tweaked rules or ships are not kept.
 
-**Today's run**, above the ship list, is the same for everyone: the ship, the opponents and the upgrades on offer. A new one comes every day at midnight in Toronto
+**Today's run**, above the ship list, is the same for everyone: the ship, the map, the opponents and the upgrades on offer. A new one comes every day at midnight in Toronto
 (05:00 UTC). Fly it as often as you like. It has a leaderboard of its own with each player's best run, and the arrows above it lead to the six days before.
 
 **Leaderboard**, next to that list, has the best hundred runs of all players. A big change to the rules starts a new season with an empty list, and the arrows
@@ -419,9 +428,9 @@ Change or clear the name above the leaderboard (it is the one you have in online
 the same points, usually within a few minutes ([how it works](leaderboard/README.md)). Only runs on the live site can be sent, and one you leave halfway can't.
 Below the leaderboard it says how many runs were sent from that browser: hold **Delete my runs** for a second to erase them. Once the browser's data is cleared, or on another device, the button can't find them.
 
-**Two players** can fly it side by side at one keyboard: press **Two** at the top of the menu, or player 2's special key. Eight pairs of computer ships come,
-both ships of a pair from the scores of that fight, or the nearest if those ships have all come. Each player keeps their own crew and picks their own repairs and upgrades: between fights each chooses with their own up and
-down keys and settles it with their fire key, and the next fight starts once both have. Their shots pass through each other, but hard bumps hurt. A ship that is lost
+**Two players** can fly it side by side at one keyboard: press **Two** at the top of the menu, or player 2's special key. Computer ships and aces come in pairs,
+both of a pair from the scores of that stop, or the nearest if those ships have all come, and missions and bosses are made for two. Each player keeps their own crew and picks their own repairs and upgrades: between fights each chooses with their own up and
+down keys and settles it with their fire key, and it goes on once both have. They fly the same way over the map: if they settle on two, chance decides. Their shots pass through each other, but hard bumps hurt. A ship that is lost
 in a fight its partner wins is towed home with about a quarter of its crew (`towedCrew` and `crewBackPerWin`). With both lost the run is over. The two have one score, the points of both together, and a list of best
 runs of their own on the result screen. There is no daily run and no leaderboard for two, and on a touch screen without a keyboard they need a device each, online.
 
@@ -429,7 +438,7 @@ runs of their own on the result screen. There is no daily run and no leaderboard
 If the other player loses the connection or leaves, the run waits for them for as long as you like. You can also carry on with a computer wingman, who flies and picks for them, or end the run.
 A guest who comes back gets their ship back, also from the computer. A guest whose host is gone carries on alone.
 
-`config/gauntlet.json` sets the fights, the upgrades, how often signatures and specials of beaten ships are offered, and the points. Each ship's signature is in its own file, `config/ships/<id>.json`. Every setting is in
+`config/gauntlet.json` sets what there can be at each stop, the bosses and missions, the upgrades, how often signatures and specials of beaten ships are offered, and the points. Each ship's signature is in its own file, `config/ships/<id>.json`. Every setting is in
 [docs/config-reference.md](docs/config-reference.md#configgauntletjson).
 
 ## Campaign

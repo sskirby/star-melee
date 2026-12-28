@@ -147,7 +147,7 @@ test('what is kept counts for the team it was said of', async () => {
 });
 
 /** How a gauntlet goes, as the game tells it. */
-const RULES = ['8 ever harder computer ships', 'Crew carries over'];
+const RULES = ['over a map of 8 ever harder stops', 'Crew carries over'];
 async function gauntletMenu() {
   const p = await openGame();
   p.game.setMode('gauntlet');

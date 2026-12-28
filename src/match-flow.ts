@@ -9,7 +9,6 @@
 import { AIPilot } from './ai.ts';
 import { loadArena, loadLocalChoices, loadName, saveArena, saveLocalChoices, saveName, type LocalChoices, type PlayerChoice, type RoomToReopen, type SeatChoice } from './choices.ts';
 import { resultCue, type ResultCue } from './fight-cues.ts';
-import { COOP_SIDES } from './coop.ts';
 import { battleTheme, hazardsWith, type BattleSetting } from './terrain.ts';
 import { checkArena, isCustom, ownArena, ruleOf, sameArena, underRule, type ArenaChoice } from './arena-choice.ts';
 import type { CustomHazards } from './custom-hazards.ts';
@@ -277,7 +276,7 @@ export abstract class MatchFlow {
   /** What stands over the fight, if it is about more than beating the others: a goal, a mission or a battle of the campaign. */
   get clockText(): string {
     const { shown } = this;
-    if (!shown || !this.melee.goal) return holdText(shown);
+    if (!shown || !(this.melee.goal || shown.convoys[0]?.wins)) return holdText(shown);
     const here = this.playersHere(), sides = new Set(here.map((i) => shown.sides[i]));
     return goalText(shown, sides.size === 1 ? [...sides][0] : null, here);
   }
@@ -365,7 +364,7 @@ export abstract class MatchFlow {
   people(): number[] {
     // (Online the computers' ships take their keys as people's do, from the host.)
     const pilots = this.online?.start?.pilots;
-    return this.controllers.flatMap((c, i) => ('human' in c && !(this.coop.run && COOP_SIDES[i]) && (!pilots || !!pilots[i]?.human) ? [i] : []));
+    return this.controllers.flatMap((c, i) => ('human' in c && !(this.coop.run && i > 1 /* (online its computers' keys come from the host) */) && (!pilots || !!pilots[i]?.human) ? [i] : []));
   }
 
   /** An online match paused by either player. */

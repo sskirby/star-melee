@@ -536,7 +536,7 @@ function goalText(world: World | null | undefined): string {
   if (world?.hulks.length) return world.endTimer !== null ? '' : tugText(world, world.hulks[0]);
   if (world?.ward) return left === null ? '' : `Jump drive ready in ${Math.ceil(left)} s`;
   if (convoy) return world.held || world.endTimer !== null ? '' : [convoy.caught || convoy.away ? `${underWay(convoy)} to stop` : `${convoy.count} transport${convoy.count === 1 ? '' : 's'} to stop`, convoy.caught && `${convoy.caught} stopped`, convoy.away && `${convoy.away} got away`].filter(Boolean).join(', '); // (short: small screens have little room)
-  return left === null ? flagshipText(world) : `Hold out: ${Math.ceil(left)} s`;
+  return left === null ? flagshipText(world) : left > 0 || !world!.holdOut!.exit ? `Hold out: ${Math.ceil(left)} s` : '';
 }
 
 /** Who has the wreck, and what to do about it. (Short, as above.) */

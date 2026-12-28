@@ -2,7 +2,7 @@
 // fight begins there). How a run goes is in src/coop.ts, and its screens are in src/coop-ui.tsx.
 
 import { loadCoopRuns, saveCoopRun } from '../choices.ts';
-import { COOP_SIDES, coopRecord, CoopRun, type CoopRecord } from '../coop.ts';
+import { coopRecord, CoopRun, type CoopRecord } from '../coop.ts';
 import type { PlayerPick } from '../match-flow.ts';
 import { placesInTeam } from '../sides.ts';
 import type { DuelResult } from '../teams.ts';
@@ -70,15 +70,15 @@ export class CoopMode extends RunMode {
 
   /** The fight that comes next. Online its players have `names`, and all its keys come from the host, the computers' too. */
   newFight(run: CoopRun, names?: readonly string[]): void {
-    const { game } = this, { seats, seed, ...start } = run.start, places = placesInTeam(COOP_SIDES);
-    game.newWorld(seats.map((seat, i) => ({ ...seat, human: !seat.side || !!names, name: seat.side ? `Computer ${places[i] + 1}` : names?.[i] })), seed, start);
-    game.fightCrowd = seats.map(({ ship, side, skill = 'normal' }) => ({ ...game.firstChoice(1), side, human: !side, skill, team: [ship.id], filter: '' }));
+    const { game } = this, { start } = run, { seats, seed, ...rules } = start, places = placesInTeam(seats.map((s) => s.side!));
+    game.newWorld(seats.map((seat, i) => ({ ...seat, human: !seat.side || !!names, name: seat.side ? seat.name ?? `Computer ${places[i] + 1}` : names?.[i] })), seed, rules);
+    game.fightCrowd = this.crowdOf(start);
   }
 
   /** Offer both something for a win, or show how the run went. */
-  fightOver({ crew }: DuelResult): void {
+  fightOver({ crew, failed }: DuelResult): void {
     const { online } = this.game, run = this.run!;
-    run.record(crew);
+    run.record(crew, !failed);
     this.save(run);
     if (run.over) {
       if (!online || online.me === 0 || online.alone) countEvent(`gauntlet/coop-won-${run.won}`); // (a run counts once)
@@ -98,7 +98,10 @@ export class CoopMode extends RunMode {
 
   get itsBestRuns(): readonly CoopRecord[] { return this.bestRuns; }
 
-  shipsToCome(): ShipConfig[] { return this.run!.start.seats.map((s) => s.ship); }
+  shipsToCome(): ShipConfig[] {
+    const { runs: [first], runs } = this.run!, { map, won, ways, next } = first, stops = ways.length ? ways.map((k) => map[won][k]) : next ? [next] : [];
+    return runs.flatMap((r) => [r.ship, ...stops.map(({ kind }) => r.foeAt(won, kind).ship)]);
+  }
 
   /**
    * Both choose at once, each with their own keys (or on their own screen), and their fire key settles it. A fight may have ended under a finger
@@ -112,23 +115,36 @@ export class CoopMode extends RunMode {
       const { [i]: was } = choice, fire = keys.consumeForScreen(k.primary) && game.dialogGrace <= 0;
       let to = was;
       if (keys.consume(k.left) || keys.consume(k.thrust)) to = Math.max(0, to - 1);
-      if (keys.consume(k.right) || (k.down && keys.consume(k.down))) to = Math.min(run.offers(i).length - 1, to + 1);
+      if (keys.consume(k.right) || (k.down && keys.consume(k.down))) to = Math.min(run.choices(i) - 1, to + 1);
       if (run.picked[i] === null && to !== was) { choice[i] = to; game.render(); }
       if (fire) this.choose(i, choice[i]);
     });
   }
 
-  /** Player i picks one of the things a win offered, or takes that back. Once both have, on to the next fight. */
+  /** Player i picks one of the things a win offered, or a way, or takes that back. Once both have, on to whatever is next to pick, or the next fight. */
   choose(i: number, index: number): void {
     const { game, run } = this, { online } = game;
-    if (game.state !== 'between' || !run || !run.offers(i)[index] || game.parted) return;
+    if (game.state !== 'between' || !run || index >= run.choices(i) || game.parted) return;
     if (online && i !== online.me) return;
     this.choice[i] = index;
     if (online) { online.choose(index); return; }
     if (!run.pick(i, index)) { game.render(); return; }
     this.save(run);
-    this.startFight(run);
+    if (!run.choosing) { this.startFight(run); return; }
+    this.choice.fill(0);
+    game.render();
   }
 
-  winners(): number[] { return this.run!.cleared ? [0, 1] : [2, 3]; }
+  /** A stop on the map is pressed: online by this player, or else by whoever has the mouse, for both. */
+  chooseWay(index: number): void {
+    const { game, run } = this;
+    if (game.online) { this.choose(game.online.me, index); return; }
+    if (game.state !== 'between' || !run?.ways.length) return;
+    run.settle(0, index);
+    run.settle(1, null);
+    this.choice.fill(index);
+    this.choose(1, index);
+  }
+
+  winners(): number[] { return this.run!.cleared ? [0, 1] : this.game.world!.ships.slice(2).map((s) => s.player); }
 }

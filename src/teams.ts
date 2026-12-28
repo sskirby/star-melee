@@ -103,8 +103,8 @@ export const scoreText = (score: number): string => String(Number(score.toPrecis
 /** One ship of a team. `crew`/`energy`: null = fresh and full; otherwise what it carries into its next duel. */
 export interface TeamEntry { id: string; crew: number | null; energy: number | null; lost: boolean }
 
-/** How a duel ended: each ship's crew (0 = destroyed) and energy. */
-export interface DuelResult { crew: number[]; energy: (number | null)[] }
+/** How a duel ended: each ship's crew (0 = destroyed) and energy. `failed`: the players (side 0) didn't do what their mission was, though they still have a ship. */
+export interface DuelResult { crew: number[]; energy: (number | null)[]; failed?: true }
 
 export interface DuelRecord { ships: string[]; crew: number[]; winner: number }
 
@@ -143,18 +143,19 @@ export class TeamMatch {
   remaining(p: number): number { return this.teams[p].length - this.next[p]; }
 
   /**
-   * Read the result of a finished duel from its world: a ship that is alive
-   * keeps its crew, plus the crew still out in its crewed drones (they fly
+   * Read the result of a finished duel from its world: a ship that is alive, or
+   * flew off as the fight was decided, keeps its crew, plus the crew still out in its crewed drones (they fly
    * home between duels).
    */
   static resultOf(world: World): DuelResult {
     const crew = world.ships.map((s) => {
-      if (!s.alive) return 0;
+      if (!s.alive && !s.left) return 0;
       let c = s.crew;
       for (const d of world.drones) if (d.alive && d.owner === s && d.ab.crewFromShip) c += Math.max(0, Math.round(d.crew));
       return Math.min(s.crewMax, Math.max(1, c)); // (crewMax last: the other player refuses more than that, see checkDuelResult)
     });
-    return { crew, energy: world.ships.map((s) => (s.alive ? Math.min(s.cfg.energy.max, Math.round(s.energy * 100) / 100) : 0)) };
+    const failed = world.winner !== 0 && world.ships.some((s, i) => s.side === 0 && crew[i] > 0);
+    return { crew, energy: world.ships.map((s) => (s.alive ? Math.min(s.cfg.energy.max, Math.round(s.energy * 100) / 100) : 0)), ...(failed && { failed }) };
   }
 
   /**
@@ -217,12 +218,12 @@ export function teamFits(team: string[], budget: number, ships: Scored[], rules:
  * `limits` are for the two ships fighting.
  */
 export function checkDuelResult(msg: unknown, limits: { crewMax: number; energyMax: number }[]): DuelResult | null {
-  const m = msg as { crew?: unknown; energy?: unknown } | null | undefined;
+  const m = msg as { crew?: unknown; energy?: unknown; failed?: unknown } | null | undefined;
   const ok = (a: unknown, max: (i: number) => number): a is number[] => Array.isArray(a) && a.length === limits.length
     && a.every((v, i) => typeof v === 'number' && Number.isFinite(v) && v >= 0 && v <= max(i));
   const crew = m?.crew;
   if (!ok(crew, (i) => limits[i].crewMax)) return null;
   const energy = m?.energy == null ? limits.map(() => null) : m.energy;
   if (m?.energy != null && !ok(energy, (i) => limits[i].energyMax)) return null;
-  return { crew: crew.slice(), energy: (energy as (number | null)[]).slice() };
+  return { crew: crew.slice(), energy: (energy as (number | null)[]).slice(), ...(m?.failed === true && { failed: true }) };
 }

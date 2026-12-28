@@ -58,7 +58,7 @@ duels, and the host changing its config tweaks in the editor between matches
 then for the guest), and either player changing the hazard level in the
 picker, and a guest who is lost in the middle of a match and comes back to it with
 none of what it knew. The same goes for the fights of a gauntlet for two, between which each player settles on something, or
-takes it back, and the host says when both have; the host may have the computer fly on for a guest who is gone. The lockstep is abstracted to "a copy can only play on while the other
+takes it back, and the host says when both have, once for each thing there is to pick (upgrades, and the way on); the host may have the computer fly on for a guest who is gone. The lockstep is abstracted to "a copy can only play on while the other
 side does". Switching between duel and team battle works just as
 the hazard level does, so the level stands for both, and for all else that is picked in the Arena panel, which goes in one message with it. It leaves out spectators,
 leaving (so a guest who never comes back, but from a gauntlet that the computer flies to its end) and pausing, and melees (`src/melee.ts`), in which the host alone says who has which seat and what
@@ -92,7 +92,7 @@ module, `node tools/tla.ts Match.Duel` just one.
 - `Match.Team.cfg`: team battles of two duels, and rematches.
 - `Match.Levels.cfg`: duel matches and a rematch, with both players changing the hazard level twice in all.
 - `Match.Rejoin.cfg`: team battles, with a guest that is lost twice and comes back, and a change of the hazard level.
-- `Match.Gauntlet.cfg`: a gauntlet of three fights, with a guest that is lost and comes back, and the computer flying for it.
+- `Match.Gauntlet.cfg`: a gauntlet of two fights with two picks between them, with a guest that is lost and comes back, and the computer flying for it.
 - `Match.Tweaks.cfg`: one duel, with the host changing its tweaks three times, back and forth between two configs.
 
 The sizes are small (a few ticks, two matches) so CI checks them all in a minute or two; the

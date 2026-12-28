@@ -1,12 +1,17 @@
 // Battles that a side wins by lasting: enemies keep coming in through gates, and when the time is up those that are left
-// fly off (WorldOptions.holdOut). Beating them all before that wins too, as anywhere, unless it is `toTheEnd`.
+// fly off (WorldOptions.holdOut). Beating them all before that wins too, as anywhere, unless it is `toTheEnd`. Or a gate opens
+// then that they have to reach (`exit`): the enemies stay, and whoever flies into it has done it.
 
 import { SIZE } from './gates.ts';
+import { callWayOut } from './way-out.ts';
 import { wardLost } from './ward.ts';
 import type { World } from '../sim.ts';
 
-/** Which side has to last, and for how many seconds: also with no enemy left, if it goes on `toTheEnd`. */
-export interface HoldOut { side: number; seconds: number; toTheEnd?: boolean }
+/** Which side has to last, and for how many seconds: also with no enemy left, if it goes on `toTheEnd`. `exit`: when the time is up its way out opens (WorldOptions.wayOut), which it still has to reach. */
+export interface HoldOut { side: number; seconds: number; toTheEnd?: boolean; exit?: boolean }
+
+/** Has the side that had to last and then reach its way out done that, with one ship at least? */
+export const gotOut = ({ holdOut, ships }: Pick<World, 'holdOut' | 'ships'>): boolean => !!holdOut?.exit && ships.some((s) => s.left && s.side === holdOut.side);
 
 /** Is the fight decided: only one side is left, or it has lasted, or lost what it had to protect? In a campaign job with a convoy or a wreck that falls, once nobody is left to see to that, or it is through. */
 export function isDecided(world: World): boolean {
@@ -21,11 +26,12 @@ export function isDecided(world: World): boolean {
 export const secondsToHold = ({ holdOut, held, time, endTimer }: Pick<World, 'holdOut' | 'held' | 'time' | 'endTimer'>): number | null =>
   (!holdOut || held || endTimer !== null ? null : Math.max(0, holdOut.seconds - time));
 
-/** One step of it: once the time is up, and somebody has lasted, their enemies leave, each through a gate that closes behind it. */
+/** One step of it: once the time is up, and somebody has lasted, their enemies leave, each through a gate that closes behind it. Or their own way out opens. */
 export function updateHoldOut(world: World): void {
   const { holdOut } = world;
   if (!holdOut || secondsToHold(world) !== 0 || wardLost(world) || !world.sidesLeft().includes(holdOut.side)) return;
-  flyOff(world, holdOut.side);
+  if (holdOut.exit) callWayOut(world, holdOut.side);
+  else flyOff(world, holdOut.side);
 }
 
 /** This side has done what it came for, and the ships of the others leave. */

@@ -224,6 +224,17 @@ for (const device of ['computer', 'touch'] as const) test.describe(device === 't
         return { upgrade: upgrade.graft ? { ...upgrade, description: `${does[from]}. In place of your ${own}` } : upgrade };
       });
     };
+    /** Put the longest choice of ways on the screen that there can be: three, with the most wordy mission and the longest names. */
+    const longestWays = async (page: Page) => {
+      await page.evaluate(() => {
+        const g = window.kirbyMelee, coop = g.coop.run, runs = coop?.runs ?? [g.gauntlet.run!], [a, b] = [...g.config.ships].sort((a, b) => b.name.length - a.name.length);
+        const { missions } = g.config.gauntlet, stop = (kind: 'ace' | 'mission', y: number, id?: string) => ({ kind, y, to: [0], mission: missions.find((m) => m.id === id) });
+        (runs[0].map as unknown[])[runs[0].won] = [stop('ace', 1 / 6), stop('mission', 0.5, 'tug'), stop('mission', 5 / 6, 'hold-out')];
+        runs.forEach((run, i) => { run.offers = []; run.ways = [0, 1, 2]; (run.aces as unknown[])[run.won] = i ? b : a; });
+        g.render();
+      });
+      await expect(page.locator('#gauntlet-between .ways button')).toHaveCount(3);
+    };
     await page.addInitScript(() => localStorage.setItem('kirbyMelee.gauntlet', JSON.stringify(Array.from({ length: 10 }, (_, i) => ({ at: i, ship: 'talon_interceptor', points: 900 - i, won: 7, of: 8, upgrades: ['reactor'], repairs: 1 })))));
     await open(page);
     await soundOn(page);
@@ -232,8 +243,11 @@ for (const device of ['computer', 'touch'] as const) test.describe(device === 't
     // With all the upgrades that a run can have.
     await page.evaluate((offers) => {
       const g = window.kirbyMelee, run = g.gauntlet.run!, w = g.world!;
-      run.won = 6;
-      for (const id of ['reactor', 'focus', 'bunks', 'engine', 'stripped', 'armor']) { run.offers = [{ upgrade: run.rules.upgrades.find((u) => u.id === id)! }]; run.take(0); }
+      const left = ['reactor', 'focus', 'bunks', 'engine', 'stripped', 'armor'];
+      while (run.won < 6) {
+        run.record(9);
+        for (; run.choosing; run.take(0)) if (run.offers.length) { const id = left.shift(); run.offers = [id ? { upgrade: run.rules.upgrades.find((u) => u.id === id)! } : { repair: 0 }]; }
+      }
       w.ships[0].invuln = 99;
       w.damageShip(w.ships[1], 999);
       for (let i = 0; i < 230; i++) g.tick(1 / 60);
@@ -242,6 +256,12 @@ for (const device of ['computer', 'touch'] as const) test.describe(device === 't
     }, longest('ravager_hulk', 'Boarding Harpoons'));
     await expect(page.locator('#gauntlet-between .offers button')).toHaveCount(4);
     await look(page, 'the choice', { fits: 'everywhere' });
+    await longestWays(page);
+    await look(page, 'the choice of a way', { fits: 'everywhere' });
+    // (The second way is a tug of war, which says most of how it stands.)
+    await page.evaluate(() => { const g = window.kirbyMelee; g.gauntlet.choose(1); g.tick(1 / 60); });
+    await expect(page.locator('#hold-clock')).toBeVisible();
+    await look(page, 'a mission of a run');
     // Lost by a crash, with runs that could not be sent.
     await page.evaluate(() => {
       const g = window.kirbyMelee;
@@ -268,7 +288,10 @@ for (const device of ['computer', 'touch'] as const) test.describe(device === 't
       g.startMatch({ seed: 5 });
       const run = g.coop.run!;
       // Upgrades that all differ on both sides, and a ship that was lost.
-      while (run.won < 6) { run.record([9, 0]); for (const i of [0, 1]) run.pick(i, run.offers(i).findLastIndex((o) => 'upgrade' in o && !o.upgrade.graft)); }
+      while (run.won < 6) {
+        run.record([9, 0]);
+        while (run.choosing) for (const i of [0, 1]) run.pick(i, run.ways.length ? 0 : run.offers(i).findLastIndex((o) => 'upgrade' in o && !o.upgrade.graft));
+      }
       for (const s of g.world!.ships.slice(1)) g.world!.damageShip(s, 999);
       while (g.state === 'playing') g.tick(1 / 60);
       offers.forEach((own, i) => { run.runs[i].offers = own; });
@@ -276,6 +299,8 @@ for (const device of ['computer', 'touch'] as const) test.describe(device === 't
     }, [longest('variable_kestrel', 'Transporter Charge'), longest('ravager_hulk', 'Boarding Harpoons')]);
     await expect(page.locator('#gauntlet-between [data-player="1"]')).toContainText('towed home');
     await look(page, 'the choice of two', { fits: 'everywhere' });
+    await longestWays(page);
+    await look(page, 'the choice of a way for two', { fits: 'everywhere' });
     await page.evaluate(() => { const g = window.kirbyMelee; for (const i of [0, 1]) g.coop.choose(i, 1); });
     await expect(page.locator('#run-line')).toBeVisible();
     await look(page, 'a fight of two');

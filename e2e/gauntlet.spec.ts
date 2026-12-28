@@ -31,6 +31,8 @@ const openGauntlet = async (page: Page) => {
   await page.getByRole('button', { name: 'Gauntlet' }).click();
   await page.locator('#players .ships [data-id="talon_interceptor"]').click();
 };
+/** The runs from here on are a plain line of fights, for what has nothing to do with the map. */
+const inALine = (page: Page) => page.evaluate(() => { for (const fight of window.kirbyMelee.config.gauntlet.fights) { delete fight.stops; delete fight.boss; } });
 /** The longest choices that can meet: this ship's signature, two upgrades, and the most wordy special in place of `own`. */
 const longOffers = async (ship: string, own: string): Promise<Offer[]> => {
   const config = await loadConfig(readJson), { does } = config.campaign.blueprints.grafts;
@@ -42,14 +44,15 @@ const longOffers = async (ship: string, own: string): Promise<Offer[]> => {
 };
 const offers = (page: Page) => page.locator('#gauntlet-between .offers button');
 
-test('a run by mouse: pick a ship, win, take an upgrade, lose, and see what was picked on the list, now and after a reload', async ({ page }) => {
+test('a run by mouse: pick a ship, win, take an upgrade and a way, lose, and see what was picked on the list, now and after a reload', async ({ page }) => {
   await openGauntlet(page);
   await page.locator('#btn-fight').click();
   await tick(page);
-  await expect(page.locator('#run-line')).toHaveText('Fight 1 of 8 · 0 points');
+  await expect(page.locator('#run-line')).toHaveText('Stop 1 of 8 · 0 points');
   await destroy(page, 1);
   const name = await offers(page).nth(1).locator('span').first().textContent();
   await offers(page).nth(1).click();
+  await page.locator('#gauntlet-between .ways button').nth(1).click();
   expect(await state(page)).toBe('playing');
   await destroy(page, 0);
   const runs = page.locator('.best-runs li'), picks = page.locator('.best-runs .picks');
@@ -198,6 +201,7 @@ test('the leaderboard: look at it from the menu, and send a run to it under a ty
     return route.fulfill(never ? { status: 400, json: { error: 'not-a-run' }, headers } : down ? { status: 500, json: {}, headers } : refused ? { status: 400, json: { error: 'name' }, headers } : { status: 202, json: { taken: true }, headers });
   });
   await openGauntlet(page);
+  await inALine(page);
   await page.evaluate(() => { window.kirbyMelee.gauntlet.leaderboard.balance = 4; });
   // A long list scrolls in its panel: switching to it moves nothing.
   const places = () => Promise.all(['#run-lists', '#players .player', '#gauntlet', '#btn-fight'].map((at) => page.locator(at).boundingBox()));
@@ -499,6 +503,7 @@ test.describe('by touch', () => {
 
 test('the player\'s keys take the focus back from "End the run"', async ({ page }) => {
   await openGauntlet(page);
+  await inALine(page);
   await press(page, 'Enter');
   await destroy(page, 1);
   // The button comes after the choices, of which there are three or four: some ships have no special to give.
@@ -580,6 +585,7 @@ test.describe('on a small phone', () => {
   for (const [what, sel] of [['the first choice', '#gauntlet-between .offers button'], ['End the run', '#btn-between-quit']]) {
     test(`a thumb still flying, or lifting off the stick, does not press ${what}`, async ({ page }) => {
       await openGame(page);
+      await inALine(page);
       const begin = async () => {
         await page.evaluate(() => { const k = window.kirbyMelee; k.setMode('gauntlet'); k.choose(0, 'talon_interceptor'); k.startMatch({ seed: 5 }); });
         await tick(page);
@@ -617,6 +623,7 @@ test('two players pick between fights with the mouse or their keys', async ({ pa
   await noPixels(page);
   await page.setViewportSize({ width: 1280, height: 720 });
   await openGame(page);
+  await inALine(page);
   await page.evaluate(() => {
     const k = window.kirbyMelee;
     k.setMode('gauntlet');
@@ -645,7 +652,31 @@ test('two players pick between fights with the mouse or their keys', async ({ pa
   await page.keyboard.press('Semicolon');
   await tick(page);
   expect(await page.evaluate(() => window.kirbyMelee.state)).toBe('playing');
-  await expect(page.locator('#run-line')).toContainText('Fight 8 of 8');
+  await expect(page.locator('#run-line')).toContainText('Stop 8 of 8');
+});
+
+test.describe('on the map', () => {
+  /** The first fight is won and the upgrade picked, so that the ways are up. */
+  const atTheFork = async (page: Page) => {
+    await openGauntlet(page);
+    await page.evaluate(() => window.kirbyMelee.startMatch({ seed: 5 }));
+    await destroy(page, 1);
+    await page.evaluate(() => window.kirbyMelee.gauntlet.choose(1));
+    await expect(page.locator('.run-map')).toBeVisible();
+  };
+  const way = (page: Page) => page.evaluate(() => window.kirbyMelee.gauntlet.run!.path[1]);
+
+  test('a stop on the map itself can be clicked, as its card can', async ({ page }) => {
+    await atTheFork(page);
+    await page.locator('.run-map [data-stop="1.1"]').click();
+    expect([await state(page), await way(page)]).toEqual(['playing', 1]);
+  });
+
+  test('a stop that no way leads to yet does nothing', async ({ page }) => {
+    await atTheFork(page);
+    await page.locator('.run-map [data-stop="3.0"]').click();
+    expect(await state(page)).toBe('between');
+  });
 });
 
 test('with more choices than a small window holds, what the keys move to is in view', async ({ page }) => {
