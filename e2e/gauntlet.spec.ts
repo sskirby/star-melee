@@ -40,6 +40,15 @@ const longOffers = async (ship: string, own: string): Promise<Offer[]> => {
     return { upgrade: upgrade.graft ? { ...upgrade, description: `${does[from]}. In place of your ${own}` } : upgrade };
   });
 };
+/** Press Enter on a button that goes once it has done its job, and again: that one, meant for it, must not start a run. */
+const enterTwice = async (page: Page, button: Locator) => {
+  await button.focus();
+  await page.keyboard.press('Enter');
+  await expect(button).toHaveCount(0);
+  await page.keyboard.press('Enter');
+  await tick(page, 2);
+  expect(await page.evaluate(() => window.kirbyMelee.overlay)).toBe('menu');
+};
 const offers = (page: Page) => page.locator('#gauntlet-between .offers button');
 
 test('a run by mouse: pick a ship, win, take an upgrade, lose, and see what was picked on the list, now and after a reload', async ({ page }) => {
@@ -131,6 +140,40 @@ test('today\'s run by mouse: see who comes and the list of the day and of the da
   await expect(page.locator('#players .ships [data-id="talon_interceptor"]')).toHaveClass(/sel/);
 });
 
+/** The daily run can't be reached, until what this returns is called. */
+const dailyDown = async (page: Page) => {
+  let down = true;
+  await page.route(/\/runs\/daily/, (route) => (down ? route.abort() : route.fallback()));
+  return () => { down = false; };
+};
+
+test('Enter again after "Try again" has brought today\'s run doesn\'t start it', async ({ page }) => {
+  await answerDaily(page);
+  const back = await dailyDown(page);
+  await openGauntlet(page);
+  await page.getByRole('button', { name: 'Today\'s run' }).click();
+  const again = page.locator('#gauntlet, #players').getByRole('button', { name: 'Try again' });
+  await expect(again).toBeVisible();
+  back();
+  await enterTwice(page, again);
+  await expect(page.locator('.who-comes li')).toHaveCount(8);
+});
+
+test('Enter again after "Try again" has brought the list of another day doesn\'t start a run', async ({ page }) => {
+  await answerDaily(page);
+  await openGauntlet(page);
+  await page.getByRole('button', { name: 'Today\'s run' }).click();
+  await page.locator('#run-lists').getByRole('button', { name: 'Leaderboard' }).click();
+  await expect(page.locator('#gauntlet')).toContainText('Vega');
+  const back = await dailyDown(page);
+  await page.getByRole('button', { name: 'The day before' }).click();
+  const again = page.locator('#gauntlet').getByRole('button', { name: 'Try again' });
+  await expect(again).toBeVisible();
+  back();
+  await enterTwice(page, again);
+  await expect(page.locator('.shared-runs li')).toContainText('Orbit');
+});
+
 test('a player sees a mark on a run whose name was replaced, and gives it theirs in its line', async ({ page }) => {
   const secret = '1'.repeat(32), asked: unknown[] = [];
   const run = { id: 1, name: 'Pilot 4821', ship: 'red_marlin', points: 900, won: 6, of: 8, upgrades: [], repairs: 0, at: 0, balance: 1, mark: (await hashOf(secret)).slice(0, MARK_LENGTH), standIn: true };
@@ -161,24 +204,15 @@ test('the leaderboard: an empty new season, the season before it, and back', asy
   await page.route(/workers\.dev\/runs/, (route) => (down ? route.abort() : route.fulfill({ json: { runs: route.request().url().endsWith(`=${SEASON}`) ? [] : old }, headers: { 'access-control-allow-origin': '*' } })));
   await openGauntlet(page);
   await page.getByRole('button', { name: 'Leaderboard' }).click();
-  // Each button here goes once it has done its job, and the next Enter, meant for it, must not start a run.
-  const enterTwice = async (button: Locator) => {
-    await button.focus();
-    await page.keyboard.press('Enter');
-    await expect(button).toHaveCount(0);
-    await page.keyboard.press('Enter');
-    await tick(page, 2);
-    expect(await page.evaluate(() => window.kirbyMelee.overlay)).toBe('menu');
-  };
   down = true;
   await page.locator('#btn-season-before').click();
   const again = page.locator('#gauntlet').getByRole('button', { name: 'Try again' });
   await expect(again).toBeVisible();
   down = false;
-  await enterTwice(again);
+  await enterTwice(page, again);
   await expect(page.locator('.shared-runs li')).toHaveCount(1);
   await page.getByRole('button', { name: 'The season after' }).click();
-  await enterTwice(page.locator('#btn-season-before'));
+  await enterTwice(page, page.locator('#btn-season-before'));
   await page.getByRole('button', { name: 'The season after' }).click();
   await expect(page.locator('#gauntlet')).toContainText(`Season ${SEASON}, now`);
   // The next look begins with the newest season.
