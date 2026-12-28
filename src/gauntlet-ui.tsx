@@ -79,10 +79,10 @@ const SKILL_COLOR: Record<Skill, string> = { easy: 'text-crew', normal: 'text-go
 
 /** In place of the ship list: the ship everyone flies today, and who comes. */
 function TodaysRun({ g, className }: GameProps & { className: string }) {
-  const { daily } = g.gauntlet, ships = g.gauntlet.todaysShips;
+  const { daily } = g.gauntlet, ships = g.gauntlet.todaysShips, { ref, left } = useFocusAfter();
   const [back] = useState(g.gauntlet.leaderboard.leftAt !== null); // (from the settings, to the day that was on show)
   useEffect(() => { void (back ? daily.load(undefined, null) : daily.loadToday()); }, [daily, back]);
-  if (!ships) return <div className={className}><NoRuns>{notToday(g)} {daily.down && !daily.run && <Button className="px-2 py-0.5 aria-disabled:opacity-50" aria-disabled={daily.loading} onClick={() => void daily.loadToday()}>Try again</Button>}</NoRuns></div>;
+  if (!ships) return <div className={className}><NoRuns>{notToday(g)} {daily.down && !daily.run && <Button ref={ref} className="px-2 py-0.5 aria-disabled:opacity-50" aria-disabled={daily.loading} onClick={() => void daily.loadToday()}>Try again</Button>}</NoRuns></div>;
   const { ship, opponents } = ships;
   return (
     <div className={cx('todays-run overflow-y-auto', className)}>
@@ -92,7 +92,7 @@ function TodaysRun({ g, className }: GameProps & { className: string }) {
           <Detail>Everyone flies this ship today</Detail>
         </Card>
       </ul>
-      <h3 className="m-0 mt-3 mb-1 text-sm font-normal opacity-75 phone:mt-1 phone:mb-0 phone:text-xs">Who comes today</h3>
+      <h3 {...left} className="m-0 mt-3 mb-1 text-sm font-normal opacity-75 outline-none phone:mt-1 phone:mb-0 phone:text-xs">Who comes today</h3>
       <ol className="who-comes m-0 list-none p-0 text-sm phone:grid phone:grid-flow-col phone:grid-cols-2 phone:gap-x-3 phone:text-2xs phone:max-[700px]:block" style={{ gridTemplateRows: `repeat(${Math.ceil(opponents.length / 2)}, auto)` }}>
         {opponents.slice(0, g.config.gauntlet.fights.length).map((s, i) => {
           const { skill } = g.config.gauntlet.fights[i];
@@ -119,20 +119,21 @@ function Steps({ lists, what, label, children }: { lists: { has(step: number): b
 
 /** The lists of a day, today's or one of the last: every player's best run, or this browser's runs. */
 function DayRuns({ g, shared, className }: GameProps & { shared: boolean; className: string }) {
-  const { daily } = g.gauntlet, { day, today, list } = daily;
+  const { daily } = g.gauntlet, { day, today, list } = daily, { ref, left } = useFocusAfter();
   if (day === null) return <NoRuns>{notToday(g)}</NoRuns>;
   const ship = day !== today && list?.run ? g.shipById(list.run.ship)?.name : undefined;
   return (
     <>
-      <Steps lists={daily} what="day"><b>{day === today && daily.run ? `Today, ${dayName(day)}` : dayName(day)}</b>{ship && <span className="opacity-75"> · {ship}</span>}</Steps>
-      {shared ? <SharedDay g={g} day={day} list={list} className={className} /> : <BestRuns g={g} day={day} className={className} />}
+      <Steps lists={daily} what="day" label={left}><b>{day === today && daily.run ? `Today, ${dayName(day)}` : dayName(day)}</b>{ship && <span className="opacity-75"> · {ship}</span>}</Steps>
+      {shared ? <SharedDay g={g} day={day} list={list} className={className} leaving={ref} /> : <BestRuns g={g} day={day} className={className} />}
       {day === today && daily.run && <Countdown g={g} />}
     </>);
 }
 
-function SharedDay({ g, day, list, className }: GameProps & { day: number; list: DayList | null; className: string }) {
+/** Every player's best runs of a day. `leaving`: the ref of a button that goes when it has done its job. */
+function SharedDay({ g, day, list, className, leaving }: GameProps & { day: number; list: DayList | null; className: string; leaving: Ref<HTMLButtonElement> }) {
   const { daily, leaderboard } = g.gauntlet, { balance, gone } = leaderboard, today = day === daily.today;
-  if (!list) return <NoRuns>{daily.listDown ? <>The leaderboard can't be reached right now. <Button className="px-2 py-0.5 aria-disabled:opacity-50" aria-disabled={daily.loading} onClick={() => void daily.load()}>Try again</Button></> : 'Loading…'}</NoRuns>;
+  if (!list) return <NoRuns>{daily.listDown ? <>The leaderboard can't be reached right now. <Button ref={leaving} className="px-2 py-0.5 aria-disabled:opacity-50" aria-disabled={daily.loading} onClick={() => void daily.load()}>Try again</Button></> : 'Loading…'}</NoRuns>;
   const runs = list.runs.filter((r) => !gone.has(r.id));
   if (!runs.length) return <NoRuns>{today ? 'Nobody is on it yet today. Finish the run with a win or more to be the first.' : 'Nobody is on the list of that day.'}</NoRuns>;
   // Runs from before a release that changed the balance are dimmed. A day of the past is only compared with itself.
@@ -559,7 +560,13 @@ export function unsentNews(g: Game): string {
 function useFocusAfter() {
   const button = useRef<HTMLButtonElement>(null), left = useRef<HTMLElement>(null), had = useRef<HTMLButtonElement | null>(null);
   useLayoutEffect(() => {
-    if (had.current && !had.current.isConnected) left.current?.focus();
+    const el = left.current;
+    if (had.current && !had.current.isConnected && el) {
+      el.tabIndex = -1; // (only for as long as it has the focus, or a click on it would take that, and the next Enter with it)
+      // (A window that the player leaves for another also says blur, but the focus is still here when they come back.)
+      el.onblur = () => { if (document.activeElement !== el) el.removeAttribute('tabindex'); };
+      el.focus();
+    }
     had.current = null;
   });
   return {
@@ -569,7 +576,7 @@ function useFocusAfter() {
       return () => { had.current = document.activeElement === el ? el : null; button.current = null; };
     },
     left: {
-      ref: (el: HTMLElement | null) => { left.current = el; }, tabIndex: -1,
+      ref: (el: HTMLElement | null) => { left.current = el; },
       onKeyDown: (e: ReactKeyboardEvent<HTMLElement>) => {
         if (e.key !== 'Enter' || e.target !== e.currentTarget) return;
         e.stopPropagation();
