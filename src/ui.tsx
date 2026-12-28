@@ -22,7 +22,9 @@ import { keyLabel } from './key-letters.ts';
 import { CarryOn, isLong, leaveHintNote, offlineOnline, othersName, PartedButtons, partedNote, roastLines, Roasts, Shortcut, stopWaiting, waitingForThem, waitReason, whoIsAway, whoIsLost } from './between-ui.tsx';
 import { PracticeBar } from './duel-ui.tsx';
 import { matchScreens, menuScreens } from './mode-screens.ts';
+import type { HighlightKind } from './highlights.ts';
 import { headline } from './mode-ui.ts';
+import { settings } from './settings.ts';
 import { pickerHeight, SHIP_TAP_HINT } from './picker-ui.tsx';
 import { nextShips } from './team-ui.tsx';
 import { pickedNews } from './coop-ui.tsx';
@@ -134,7 +136,7 @@ export function App({ g }: GameProps) {
         {hud && ov === null && (g.shown?.holdOut || !!g.shown?.convoys.length || !!g.shown?.hulks.length || g.shown?.ships.some((s) => s.cfg.flagship) || typeof g.shown?.leaving === 'number') && <HoldClock g={g} />}
         {(g.campaign.mayAskArk || g.campaign.mayRetreat) && ov === null && <ArkBar g={g} />}
         {/* (They would lie over the pause menu, the result and the settings.) */}
-        {((ov === null && !g.onlinePaused) || (ov === 'replay' && !g.sidePage)) && <EdgePointers g={g} />}
+        {((ov === null && !g.onlinePaused) || (g.replayed && !g.sidePage)) && <EdgePointers g={g} />}
         {ov === null && g.campaign.takeOvers.length > 0 && <TakingOver g={g} />}
         {ov === null && g.countdown && <StartCountdown g={g} />}
         {ov === null && !g.onlinePaused && g.newRule && <Float id="fight-rule" at="bottom" className={cx('pointer-events-none w-max max-w-[60vw] border-gold bg-space/80 px-3.5 py-1.5 text-center text-sm phone:bottom-auto phone:max-w-[calc(100vw-22.5rem)] phone:py-1 phone:text-xs', g.touchUi ? 'bottom-34' /* over the clock and the frame rate */ : 'bottom-14', g.practice.on ? 'phone:top-27' : 'phone:top-14', (g.toastText || g.netWaiting()) && 'phone:[display:none]' /* (those have its place) */) /* (on a phone under the pause button, and the buttons for another ship, clear of the thumbs; between the ships' boxes) */}><b className="text-gold">{g.newRule.name}</b> {g.newRule.text}</Float>}
@@ -162,7 +164,7 @@ export function App({ g }: GameProps) {
         {flying && <TouchControls key={touchP} g={g} p={touchP} />}
         {/* (Computers alone in a fight here: whoever watches has no other way out by touch.) */}
         {g.touchUi && g.state === 'playing' && !g.online && !flying && <PauseButton g={g} />}
-        {(ov ? ov === 'replay' : !g.onlinePaused) && <FrameRate className={cx('fixed left-1/2 z-30 -translate-x-1/2', g.touchUi && !ov ? cx('bottom-28', g.online && g.clockText ? 'phone:bottom-27' /* over the clock, which is over the ping */ : 'phone:bottom-16') /* between the thumbs, as the top is full */ : 'top-19' /* under the clock */)} />}
+        {(ov ? g.replayed : !g.onlinePaused) && <FrameRate className={cx('fixed left-1/2 z-30 -translate-x-1/2', g.touchUi && !ov ? cx('bottom-28', g.online && g.clockText ? 'phone:bottom-27' /* over the clock, which is over the ping */ : 'phone:bottom-16') /* between the thumbs, as the top is full */ : 'top-19' /* under the clock */)} />}
       </div>
       {g.editor?.resetPlace && createPortal(<HoldButton g={g} action="resetTweaks" className="btn-reset">Reset all tweaks</HoldButton>, g.editor.resetPlace)}
       {/* (It lies over the editor too, and has to stop a finger there.) */}
@@ -238,6 +240,7 @@ function Screen({ g, paused }: GameProps & { paused: boolean }) {
     case 'menu': return <Menu g={g} />;
     case 'over': return <Over g={g} />;
     case 'replay': return <ReplayBar g={g} />;
+    case 'highlights': return <Highlights g={g} />;
     case 'stopped': return <Stopped g={g} />;
     case 'between': case 'gauntlet': case 'campaign': return Between ? <Between g={g} /> : null;
     case 'online': return <Online g={g} />;
@@ -295,6 +298,7 @@ function screenNews(g: Game): string {
   if (g.overlay === 'pause' || g.onlinePaused) return `Paused. ${whoIsLost(g) ? '' /* waitNews says so */ : pauseNote(g)}`;
   if (g.overlay === 'stopped') return `${stoppedTitle(g)}. ${partedNote(g)}`;
   if (g.overlay === 'tweaks' && !g.editor) return LOADING_EDITOR;
+  if (g.overlay === 'highlights') return 'Highlights of the fight.';
   if (g.overlay === 'online') return g.lobby.code ? `Your room code: ${g.lobby.code}` : '';
   if (isBetween(g)) return matchScreens(g).betweenNews?.(g) ?? '';
   return g.overlay === 'over' ? headline(matchScreens(g).result(g)) : '';
@@ -649,6 +653,28 @@ function ReplayBar({ g }: GameProps) {
         </div>
         <Button id="btn-replay-slow" aria-pressed={r.slow} selected={r.slow} onClick={() => g.slowReplay()}>Half speed <Shortcut g={g}>H</Shortcut></Button>
         <Button id="btn-replay-back" onClick={() => g.endReplay()}>Back <Shortcut g={g}>Esc</Shortcut></Button>
+      </div>
+    </div>);
+}
+
+const HIGHLIGHT_NAMES: Readonly<Record<HighlightKind, string>> = { crash: 'Crash', close: 'Close call', trade: 'Double loss', streak: 'On a roll', final: 'The last blow' };
+
+/** The best moments of a fight, along the bottom of the screen before its result: which one is on, and what is said of it once it has happened. */
+function Highlights({ g }: GameProps) {
+  const { reel, highlight } = g, told = g.highlightTold;
+  if (!reel || !highlight) return null;
+  const note = g.parted ? partedNote(g) : rematchNote(g);
+  return (
+    // (On a phone in the corner opposite the buttons, as there it would cover much of the fight above them. Online that is the place of the status line.)
+    <div id="highlights" className={cx('absolute inset-x-0 flex flex-col items-center gap-1.5', g.online ? 'bottom-14' : 'bottom-3 phone:bottom-2 phone:items-start phone:pl-2')}>
+      {note && <div data-keep-clear><Note>{note}</Note></div>}
+      <div data-keep-clear className={cx('flex w-3xl max-w-[calc(100%-14.5rem)] items-center gap-4 rounded-md border border-line bg-space/75 px-4 py-2 phone:gap-2 phone:px-2.5 phone:py-1', g.online ? 'phone:max-w-[calc(100%-1rem)]' : 'phone:max-w-[calc(100%-7.5rem)]')}>
+        <div className="min-w-0 flex-1">
+          <p className="m-0 text-sm font-bold tracking-wide text-gold uppercase phone:text-xs">{told ? HIGHLIGHT_NAMES[highlight.kind] : 'Highlights'} <span className="font-normal opacity-75">{reel.at + 1} of {reel.clips.length}</span></p>
+          {/* (Room for two lines, so that the box stays the size it is as they come.) */}
+          <p className="lines m-0 min-h-12 text-md/6 italic phone:min-h-10 phone:text-sm/5">{told && settings().roasts && highlight.lines.join(' ')}</p>
+        </div>
+        <Button id="btn-skip-highlights" className="shrink-0" onClick={() => g.skipHighlights()}>Skip <Shortcut g={g}>Enter</Shortcut></Button>
       </div>
     </div>);
 }

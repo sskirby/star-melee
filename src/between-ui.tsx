@@ -4,6 +4,7 @@
 import type { ReactNode } from 'react';
 import type { Game } from './main.ts';
 import type { OnlineSession } from './online.ts';
+import { fightRoasts } from './highlights.ts';
 import { roasts } from './roast.ts';
 import { settings } from './settings.ts';
 import { matchesIn } from './tally.ts';
@@ -113,8 +114,15 @@ export function TallyLine({ g }: GameProps) {
     </p>);
 }
 
-/** A joke about each ship of the duel that just ended that crashed itself to death (src/roast.ts). */
-export const roastLines = (g: Game): string[] => (g.world && settings().roasts ? roasts(g.world, g.config.game.roasts) : []);
+/** The most jokes on one screen: the last ones. */
+const MOST_ROASTS = 3;
+
+/** A joke about each ship that crashed itself to death: of the whole fight on its result, or of the ships that are there as it ends (src/roast.ts). */
+export function roastLines(g: Game): string[] {
+  if (!g.world || !settings().roasts) return [];
+  const lines = g.overlay === 'over' && g.recording ? fightRoasts(g.recording, g.config.game) : roasts(g.world, g.config.game.roasts);
+  return lines.slice(-MOST_ROASTS);
+}
 export function Roasts({ g }: GameProps) {
   return <>{roastLines(g).map((line, i) => <Note key={i} className="roast max-w-[560px] text-center italic">{line}</Note>)}</>;
 }

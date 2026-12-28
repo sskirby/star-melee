@@ -461,6 +461,26 @@ for (const device of ['computer', 'touch'] as const) test.describe(device === 't
     }
   });
 
+  test('the highlights of a fight, with the longest names and lines, and word from the opponent', async ({ page }) => {
+    await open(page, { highlights: true });
+    await soundOn(page);
+    await page.evaluate(() => {
+      const g = window.kirbyMelee, longest = g.config.ships.toSorted((a, b) => b.name.length - a.name.length)[0];
+      g.startMatch({ ships: [longest.id, longest.id], humans: [true, true], seed: 1 });
+      for (let i = 0; i < 300; i++) g.tick(1 / 60);
+      const w = g.world!, s = w.ships[1];
+      Object.assign(s, { shield: 0, invuln: 0 });
+      w.damageShip(s, 999, s.x, s.y, { what: 'centralBody', speed: 999 });
+      for (let i = 0; i < 900 && !g.highlightTold; i++) g.tick(1 / 60);
+      const { lines } = g.config.game.highlights, long = [...Object.values(lines).flat(), ...g.config.game.roasts.centralBody].toSorted((a, b) => b.length - a.length)[0];
+      g.highlight!.lines = [long.replace('{ship}', longest.name).replace('{other}', longest.name)];
+      g.parted = { reason: 'The other player left the game. The room is closed.' };
+      g.render();
+    });
+    await expect(page.locator('#btn-skip-highlights')).toBeVisible();
+    await look(page, 'the highlights');
+  });
+
   test('a replay, a message over each screen, and the config editor', async ({ page }) => {
     await open(page, { tweaks: { 'config/game.json': { arena: { width: 4700 } } } });
     await soundOn(page);

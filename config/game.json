@@ -525,6 +525,36 @@
       "Space is mostly empty. {ship} found the part that isn't."
     ]
   },
+  "highlights": {
+    "most": 4,
+    "secondsBefore": 2,
+    "secondsAfter": 2.5,
+    "tradeSeconds": 1,
+    "streak": 3,
+    "closeCrewShare": 0.15,
+    "lines": {
+      "trade": [
+        "{ship} and {other} called it a draw. Permanently.",
+        "Two ships went in. Neither {ship} nor {other} came out.",
+        "{ship} and {other} each thought the other would blink."
+      ],
+      "streak": [
+        "That makes {count}. Somebody stop the {ship}.",
+        "{count} enemies down, and the {ship} still hasn't asked for a break.",
+        "The {ship} has outlasted {count} enemies. Form an orderly queue."
+      ],
+      "close": [
+        "The {ship} wins with {crew} crew left. Nobody tell the insurers.",
+        "{crew} crew, one victory. The {ship} meant to cut it that close.",
+        "Crew left on the {ship}: {crew}. Medals needed: also {crew}."
+      ],
+      "final": [
+        "And that was the end of the {ship}, and of the argument.",
+        "The {ship} had one job left: not this.",
+        "Lights out for the {ship}. Match over."
+      ]
+    }
+  },
   "combat": {
     "friendlyFire": true,
     "projectileArmTime": 0.25,

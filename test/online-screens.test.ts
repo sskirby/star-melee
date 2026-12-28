@@ -1332,6 +1332,54 @@ for (const [me, [seat, sit]] of SEATS.entries()) {
   });
 }
 
+for (const [who, sit] of SEATS) {
+  /** The highlights of a duel online that player 2 has lost by flying into the planet are on this player's screen. */
+  const highlights = async () => {
+    const m = await dueling<Hosting | Joined>(sit), { r, p } = m;
+    delete (p.game as Partial<Game>).showHighlights; // (as for players: test/bare-game.ts does without)
+    for (const { world } of [r.host, r.guest]) {
+      const w = world!, step = w.step.bind(w), [, s] = w.ships;
+      w.step = (...keys) => {
+        if (w.time > 1 && s.alive) { // (on the same step of both, or they would not agree on how it ended)
+          Object.assign(s, { shield: 0, invuln: 0 });
+          w.damageShip(s, 999, s.x, s.y, { what: 'centralBody', speed: 9999 });
+        }
+        step(...keys);
+      };
+    }
+    for (let i = 0; i < 600 && !p.shows('highlights'); i++) r.run(1);
+    assert.ok(p.shows('highlights'));
+    return m;
+  };
+
+  test(`${who} watching the highlights is told that the other one wants a rematch`, async () => {
+    const { p, r, them } = await highlights();
+    them.online!.setReady();
+    r.settle();
+    p.assertSays('highlights', 'Your opponent wants a rematch.');
+  });
+
+  test(`Enter takes ${who} from the highlights to the result, and only then to a rematch`, async () => {
+    const { p, r, them } = await highlights();
+    them.online!.setReady();
+    r.settle();
+    p.press('Enter');
+    r.run(5);
+    assert.deepEqual([p.shows('over'), p.game.state], [true, 'over']);
+    p.press('Enter');
+    r.run(5);
+    assert.deepEqual([p.game.state, p.game.reel, them.state], ['playing', null, 'playing']);
+  });
+
+  test(`the highlights of ${who} play on when the other one leaves, and the result follows`, async () => {
+    const { p } = await highlights();
+    p.game.stayBehind('They left.');
+    p.assertSays('highlights', 'They left.');
+    p.tickUntil(() => p.shows('over'), 900);
+    p.assertSays('over', 'They left.');
+  });
+}
+
 /** A result, after which the guest turns out to have come back with another release: they can't play another match. The host's is the older one. */
 async function mixedReleases(sit: () => Promise<Hosting | Joined>) {
   const m = await dueling<Hosting | Joined>(sit);

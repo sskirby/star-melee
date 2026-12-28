@@ -6,6 +6,7 @@ import { AIPilot, type PilotMemory } from './ai.ts';
 import { sendHelp, type ArkHelp, type HelpKind } from './ark-help.ts';
 import { packInput, unpackInput } from './net.ts';
 import { loadWorld, saveWorld, type WorldState } from './netstate.ts';
+import { noteLosses, type FightLoss } from './highlights.ts';
 import { World, type WorldOptions } from './sim.ts';
 import { callWayOut } from './sim/way-out.ts';
 import type { Seat } from './seats.ts';
@@ -39,6 +40,10 @@ export class Recording {
   private readonly endings: string[] = [];
   /** The host's ending replaced the world, and changed nothing. */
   private confirmed = false;
+  /** The fight went another way here than for the host. */
+  spoilt = false;
+  /** The ships lost so far, for the highlights. */
+  readonly losses: FightLoss[] = [];
 
   constructor(setup: FightSetup, world: World) {
     this.setup = setup;
@@ -50,9 +55,15 @@ export class Recording {
 
   /** Call before each step of the world, with every ship's packed keys. Online, steps may come after the end: they aren't part of the fight. */
   add(keys: number[]): void {
-    if (!this.world.over) this.keys.push(...keys);
+    if (!this.world.over) {
+      this.noteLosses();
+      this.keys.push(...keys);
+    }
     else if (this.endings.length < STEPS_PAST_END) this.endings.push(this.saved());
   }
+
+  /** Call as the fight ends too, before the ships drift on. */
+  noteLosses(): void { noteLosses(this.losses, this.world, this.steps); }
 
   /** As `add`, with the keys not packed yet. */
   addInputs(inputs: Partial<Input>[]): void { this.add(inputs.map((i) => packInput(i as Input))); }
@@ -86,7 +97,7 @@ export class Recording {
 
   /** It leads to the fight's deciding blow, with no other world loaded on the way (a resync, or arriving mid-match), which no keys lead to. */
   get complete(): boolean {
-    return this.steps > 0 && this.world.endTimer !== null && (this.world.loads === 0 || this.confirmed);
+    return !this.spoilt && this.steps > 0 && this.world.endTimer !== null && (this.world.loads === 0 || this.confirmed);
   }
 
   /** Ship i's keys on a step. */

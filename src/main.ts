@@ -33,6 +33,7 @@ import { Sound } from './audio.ts';
 import { forgetInvite, OnlineLobby } from './online.ts';
 import { MatchStats, NetStats, countEvent, describeDevice, reportDuel, reportedShip, reportError, reportMatch, reportPlayerProblem } from './telemetry.ts';
 import { TeamMatch } from './teams.ts';
+import { highlightsOf, type Highlight } from './highlights.ts';
 import { Replay } from './replay.ts';
 import { mountUi, netInfoText } from './ui.tsx';
 import { MatchFlow, percent, type HeldAction, type Overlay, type TweakInfo } from './match-flow.ts';
@@ -586,6 +587,7 @@ export class Game extends MatchFlow {
 
   /** Whoever plays here can't just now (see watchLookAway): a local match, or a replay, waits until they say to go on. */
   lookedAway(): void {
+    if (this.reel) return; // (it is soon over, and has nothing to go on with)
     if (this.replay) {
       this.replay.held = false; // (letting go of the timeline may go unnoticed)
       if (!this.replay.paused) this.pauseReplay();
@@ -668,6 +670,9 @@ export class Game extends MatchFlow {
 
   // ---------------------------------------------------------------- replay
 
+  /** A replay is on screen, or the highlights. */
+  get replayed(): boolean { return this.overlay === 'replay' || this.overlay === 'highlights'; }
+
   /** The result screen can show the fight again. */
   get canReplay(): boolean { return this.state === 'over' && !!this.recording?.complete; }
 
@@ -677,6 +682,37 @@ export class Game extends MatchFlow {
     countEvent('replay');
     const { match } = this.config.game;
     this.replay = new Replay(this.recording!, match.replaySeconds + match.endDelay);
+  }
+
+  /** Play the best of the fight that has just ended, and `then` show its result. Returns whether there is anything to play. */
+  showHighlights(then: () => void): boolean {
+    const clips = settings().highlights && !this.parted && this.canReplay ? highlightsOf(this.recording!, this.config.game) : [];
+    if (!clips.length) return false;
+    countEvent('highlights');
+    this.replay = new Replay(this.recording!);
+    this.reel = { clips, at: 0, then };
+    this.playClip(0);
+    this.setOverlay('highlights');
+    return true;
+  }
+
+  /** The highlight that is on, or that comes as soon as the replay has got to it. */
+  get highlight(): Highlight | null { return this.reel?.clips[this.reel.at] ?? null; }
+
+  /** It has come to what the highlight is about: its lines are told. */
+  get highlightTold(): boolean { return !!this.highlight && !this.replay!.jumped && this.replay!.at >= this.highlight.at; }
+
+  private playClip(at: number): void {
+    const { reel, replay } = this;
+    reel!.at = at;
+    replay!.seek(reel!.clips[at].start / this.recording!.steps);
+  }
+
+  /** On to the result. */
+  skipHighlights(): void {
+    if (!this.reel) return;
+    countEvent('highlights/skipped');
+    this.endReplay();
   }
 
   /** Go to another moment of the fight, from 0 (its start) to 1 (its end). Within a few frames too, if it hasn't been played that far. */
@@ -699,13 +735,15 @@ export class Game extends MatchFlow {
     if (this.replay?.over && !this.replay.paused) this.pauseReplay();
   }
 
-  /** Back to the result screen, as it was. */
+  /** Back to the result screen, as it was, or on to it from the highlights. */
   endReplay(): void {
-    const result = this.resultWorld;
-    this.replay = this.resultWorld = null;
+    const { resultWorld: result, reel } = this;
+    this.replay = this.resultWorld = this.reel = null;
     this.showHands(Infinity);
+    if (reel) this.showOwn(); // (the camera has followed others)
     if (result) this.switchWorld(result);
-    this.setOverlay('over');
+    if (reel) reel.then();
+    else this.setOverlay('over');
   }
 
   clearFight(): void { this.renderer.reset(); }
@@ -748,20 +786,24 @@ export class Game extends MatchFlow {
         world.onEvent = (ev, w) => { if (ev.type !== 'over') this.sound.onEvent(ev, w); };
         this.resultWorld = this.world;
         this.switchWorld(world);
-        this.setOverlay('replay');
+        if (!this.reel) this.setOverlay('replay');
       } else this.sound.newFight(this.renderer.ownSeats);
       this.renderer.cut(world, replay.rockOrigins);
       replay.land(this.rendering ? (dt) => this.renderer.runOn(world, dt) : undefined);
       this.acc = 0;
       this.showHands(replay.at);
+      if (this.highlight) this.renderer.followed = this.highlight.seat;
       this.renderer.updateCamera(world, 0, true);
+      if (this.reel) return;
       if (!replay.held) this.waitAtEnd();
       return;
     }
     if (replay.still) return;
     for (this.acc += dt; this.acc >= world.dt && !replay.over; this.acc -= world.dt) replay.advance();
     this.showHands(replay.at);
-    if (replay.over) this.endReplay();
+    const { reel, highlight } = this;
+    if (reel && highlight && replay.at >= highlight.end && reel.at + 1 < reel.clips.length) { this.playClip(reel.at + 1); this.render(); }
+    else if (replay.over || (highlight && replay.at >= highlight.end)) this.endReplay();
   }
 
   // ---------------------------------------------------------------- HUD
@@ -1069,7 +1111,7 @@ export class Game extends MatchFlow {
       const shown = this.overlay === 'replay'; // (not still getting ready)
       if (this.keys.consume('Space') && shown) this.pauseReplay();
       if (this.keys.consume('KeyH') && shown) this.slowReplay();
-      this.keys.consumeEnter(); // not a rematch, from here
+      if (this.keys.consumeEnter() /* not a rematch, from here */) this.skipHighlights();
     }
     if (this.current?.keysFirst && this.choosing) this.choosingKeys(this.current, dt);
     if (this.parted && !this.replay) this.partedKeys(dt); // (in a replay, Esc goes back to the result first)
@@ -1081,6 +1123,7 @@ export class Game extends MatchFlow {
     if (this.pausePressed()) {
       if (this.online?.mayStopWaiting) this.hold = { action: 'stopWaiting', by: 'Esc', seconds: 0 };
       else if (this.state === 'playing' || this.state === 'paused') this.pauseOrWait();
+      else if (this.reel) this.skipHighlights();
       else if (this.replay) this.endReplay();
       else if (this.state === 'over') this.showMenu();
       else if (this.state === 'between' && !this.current?.back()) this.hold = { action: 'leave', by: 'Esc', seconds: 0 };
@@ -1138,7 +1181,7 @@ export class Game extends MatchFlow {
 
   /** Draw the world, play its sounds and bring the HUD up to date. `running`: time passes in this state. */
   show(dt: number, running: boolean, real = dt): void {
-    if (this.replay?.jumped && this.overlay === 'replay') return; // it is between two moments: keep the picture of the last
+    if (this.replay?.jumped && this.replayed) return; // it is between two moments: keep the picture of the last
     // A paused picture holds still, the camera too (and a shake would go on where it stands, never dying away),
     // so the ships stay where the pause screen leaves them clear. One waiting for an opponent gone quiet
     // moves only as far as the match does.
@@ -1149,7 +1192,7 @@ export class Game extends MatchFlow {
     this.renderer.revealCloaked = this.state === 'paused' ? this.playersShips() : NO_SHIPS;
     this.renderer.wingman = this.online?.wingman ?? null;
     this.renderer.steered = this.state === 'playing' || this.state === 'paused' ? this.renderer.ownSeats : NOBODY;
-    this.renderer.waited = this.overlay === 'replay' || this.state === 'menu' ? 0 : this.waited; // (neither a replay nor the demo has a countdown)
+    this.renderer.waited = this.replayed || this.state === 'menu' ? 0 : this.waited; // (neither a replay nor the demo has a countdown)
     // What is left over of a step says how far between the last two to draw. (Online, waiting for keys can leave more.)
     const world = this.shown, ahead = world !== this.world ? this.online!.ahead! : null;
     if (passed && this.world) this.stepShare = ahead ? ahead.share : rampUp(this.acc, this.world.dt);
@@ -1173,7 +1216,7 @@ export class Game extends MatchFlow {
     }
     this.updateHud();
     // Redraw the UI when something that changes on its own does: which ship each player has, the countdown to a fight, what is held (Esc, Enter or a button), the countdown between duels, the one for a silent opponent, the online status line. And once a pause's first picture is drawn, whose ships the pause screen leaves clear.
-    const live = [this.world?.ships.map((s) => s.id), this.campaign.mayRetreat, this.countdown, this.newRule?.id, this.onlinePaused, (this.state === 'paused' || this.onlinePaused) && this.pace.still, this.hold && this.holdProgress(this.hold.action), this.state === 'between' && [Math.ceil(this.betweenTimer), this.online?.absence && this.online.givesUpIn, this.countdownPaused, this.leaveHint], this.online && netInfoText(this.online), this.netWaiting() && [this.online!.givesUpIn, this.online!.longStalled]].join('|');
+    const live = [this.world?.ships.map((s) => s.id), this.highlightTold, this.campaign.mayRetreat, this.countdown, this.newRule?.id, this.onlinePaused, (this.state === 'paused' || this.onlinePaused) && this.pace.still, this.hold && this.holdProgress(this.hold.action), this.state === 'between' && [Math.ceil(this.betweenTimer), this.online?.absence && this.online.givesUpIn, this.countdownPaused, this.leaveHint], this.online && netInfoText(this.online), this.netWaiting() && [this.online!.givesUpIn, this.online!.longStalled]].join('|');
     if (live !== this.live) { this.live = live; this.render(); }
   }
 

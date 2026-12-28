@@ -420,6 +420,7 @@ export interface GameConfig {
   arenaRules: ArenaRule[];
   collisions: { restitution: NonNegative; damagePerSpeed: NonNegative; minDamageSpeed: NonNegative; asteroidDamagePerImpulse: NonNegative };
   roasts: RoastsConfig;
+  highlights: HighlightsConfig;
   combat: { friendlyFire: boolean; projectileArmTime: NonNegative; repeatsPerSecond: Positive; secondaryRepeatsPerSecond: Positive; heldRestartSeconds: NonNegative };
   match: {
     /** @minItems 2 */
@@ -509,6 +510,18 @@ export interface RoastsConfig {
   /** Lines for crashing into the central body (or a singularity) / an asteroid. {ship}, {body} and {speed} are filled in. */
   centralBody: string[];
   asteroid: string[];
+}
+
+/** game.json "highlights": the moments of a fight played again before its result (src/highlights.ts). */
+export interface HighlightsConfig {
+  most: Count;
+  secondsBefore: Positive;
+  secondsAfter: Positive;
+  tradeSeconds: NonNegative;
+  streak: Count;
+  /** @maximum 1 */
+  closeCrewShare: NonNegative;
+  lines: { trade: string[]; streak: string[]; close: string[]; final: string[] };
 }
 
 // ---------------------------------------------------------------- the other files
