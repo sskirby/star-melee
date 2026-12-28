@@ -373,6 +373,29 @@
       "^_": {}
      }
     },
+    "tow": {
+     "type": "object",
+     "properties": {
+      "wrecks": {
+       "type": "integer",
+       "minimum": 1,
+       "maximum": 9
+      },
+      "burned": {
+       "type": "integer",
+       "minimum": 1,
+       "maximum": 9
+      }
+     },
+     "required": [
+      "wrecks",
+      "burned"
+     ],
+     "additionalProperties": false,
+     "patternProperties": {
+      "^_": {}
+     }
+    },
     "convoy": {
      "type": "object",
      "properties": {
@@ -403,6 +426,7 @@
    },
    "required": [
     "tug",
+    "tow",
     "convoy"
    ],
    "additionalProperties": false,

@@ -13,7 +13,7 @@ export function isDecided(world: World): boolean {
   const left = world.sidesLeft(), { holdOut, held } = world;
   if (wardLost(world)) return true;
   if (world.convoys.length && !world.convoys[0].wins) return held || !left.includes(world.tasked!);
-  if (world.tug?.falls) return held || !left.includes(world.tug.side);
+  if (world.tug?.falls && !world.tug.burns) return held || !left.includes(world.tug.side);
   return held || (left.length <= 1 && !(holdOut?.toTheEnd && left[0] === holdOut.side));
 }
 

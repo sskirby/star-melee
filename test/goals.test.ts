@@ -1,5 +1,5 @@
 // What two teams of a melee can fight about (src/goals.ts): the rules of a tug of war for several wrecks and of a convoy that
-// one team attacks, the menu that offers them, how such a fight ends, and the same online.
+// one team attacks, a tow job that one team is there to stop, the menu that offers them, how such a fight ends, and the same online.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { openGame, words, type BareGame } from './bare-game.ts';
@@ -19,7 +19,7 @@ import { World } from '../src/sim.ts';
 
 const { MELEE_SCREENS } = await import('../src/melee-ui.tsx'); // (once bare-game.ts can read it)
 const { campaign } = await loadConfig(readJson), A = byId('iron_swarm'), B = byId('chrome_raider');
-const TUG: GoalChoice = { kind: 'tug', attackers: 0 }, CONVOY: GoalChoice = { kind: 'convoy', attackers: 0 };
+const TUG: GoalChoice = { kind: 'tug', attackers: 0 }, CONVOY: GoalChoice = { kind: 'convoy', attackers: 0 }, TOW: GoalChoice = { kind: 'tow', attackers: 0 };
 
 /** Two teams, with two ships each, fight about this. Nobody is hurt, unless they are to be. */
 function fight(goal: GoalChoice, sides = [0, 0, 1, 1]): World {
@@ -31,6 +31,12 @@ function fight(goal: GoalChoice, sides = [0, 0, 1, 1]): World {
 function towIn(w: World, side: number): void {
   const [h] = w.hulks, g = goalOf(w, side)!;
   w.arena.place(h, g.x, g.y);
+  run(w, 0.02);
+}
+/** The wreck comes down on the central body. */
+function burn(w: World): void {
+  const [h] = w.hulks;
+  w.arena.place(h, w.centralBody.x, w.centralBody.y);
   run(w, 0.02);
 }
 /** The next transport comes, and is stopped... */
@@ -134,6 +140,82 @@ test('attackers whose last ship is lost as they stop the third transport have lo
   assert.deepEqual([w.over, w.winner], [true, 1]);
 });
 
+// ---------------------------------------------------------------- a tow job that the other team is there to stop
+
+for (const attackers of [0, 1]) {
+  const TOW: GoalChoice = { kind: 'tow', attackers };
+  test(`three saved wrecks win for the defenders, against side ${attackers}`, () => {
+    const w = fight(TOW);
+    towIn(w, 1 - attackers);
+    burn(w);
+    towIn(w, 1 - attackers);
+    assert.equal(w.held, false);
+    towIn(w, 1 - attackers);
+    end(w);
+    assert.deepEqual([w.over, w.winner], [true, 1 - attackers]);
+  });
+
+  test(`two wrecks that burn up win for the attackers, side ${attackers}`, () => {
+    const w = fight(TOW);
+    burn(w);
+    towIn(w, 1 - attackers);
+    towIn(w, 1 - attackers);
+    assert.equal(w.held, false);
+    burn(w);
+    end(w);
+    assert.deepEqual([w.over, w.winner], [true, attackers]);
+  });
+
+  for (const side of [0, 1]) test(`side ${side} without ships loses the tow job, side ${attackers} attacking`, () => {
+    const w = fight(TOW);
+    lose(w, side);
+    end(w);
+    assert.deepEqual([w.over, w.winner], [true, 1 - side]);
+  });
+}
+
+test('the next wreck falls once one has burned up', () => {
+  const w = fight(TOW), [first] = w.hulks;
+  burn(w);
+  assert.equal(w.hulks.length, 1);
+  assert.notEqual(w.hulks[0].id, first.id);
+});
+
+test('attackers whose last ship is lost as the second wreck burns up have lost', () => {
+  const w = fight(TOW);
+  burn(w);
+  lose(w, 0);
+  burn(w);
+  end(w);
+  assert.deepEqual([w.over, w.winner], [true, 1]);
+});
+
+test('only the defenders have a gate to tow a wreck to', () => {
+  const w = fight(TOW);
+  assert.deepEqual([goalOf(w, 0), goalOf(w, 1)?.player], [undefined, 2]);
+});
+
+test('an attacker does not hook the wreck', () => {
+  const w = fight(TOW), [a] = w.ships;
+  w.arena.place(a, w.hulks[0].x - 80, w.hulks[0].y);
+  run(w, 0.02);
+  assert.equal(a.towing, undefined);
+});
+
+/** A tow job of so many wrecks, of which so many are to burn up. */
+const towJob = (wrecks: number, burned: number) => ({ ...campaign, goals: { ...campaign.goals, tow: { wrecks, burned } } });
+
+test('no more wrecks are to burn up than there are, and then one saved is enough', () => {
+  const { wins, burns } = goalFight(towJob(2, 9), TOW, [0, 1]).tug!;
+  assert.deepEqual([wins, burns], [1, 2]);
+});
+
+test('one wreck is no "wrecks", and it "burns"', () => {
+  assert.equal(goalIntro(towJob(1, 1), TOW), 'Orange team has to save 1 falling wreck. Blue team wins if 1 burns up.');
+});
+
+// ---------------------------------------------------------------- tweaks, and what is saved
+
 /** A convoy of so many transports, of which so many are to be stopped. */
 const tweaked = (transports: number, stop: number) => ({ ...campaign, goals: { ...campaign.goals, convoy: { ...campaign.goals.convoy, transports, stop } } });
 
@@ -202,6 +284,19 @@ test('each team is told what to do about the convoy, and how it stands', () => {
   assert.equal(says(w, null)[0], '5 transports');
 });
 
+test('how the tow job stands is said over it', () => {
+  const w = fight(TOW);
+  towIn(w, 1);
+  burn(w);
+  assert.equal(says(w, 0, 0)[0], '1 of 3 saved, 1 of 2 burned up');
+});
+
+for (const [who, own, free, towed] of [['a defender', 1, 'Hook the wreck before it falls', 'Your side tows it: cover them'], ['an attacker', 0, 'Keep them off the wreck', 'They have the wreck: stop them'], ['who watches', null, 'The wreck is falling', 'Orange team has the wreck']] as const) test(`${who} is told what to do about a wreck that falls`, () => {
+  const w = fight(TOW), before = says(w, own)[1];
+  w.hulks[0].by = w.ships[2].id;
+  assert.deepEqual([before, says(w, own)[1]], [free, towed]);
+});
+
 test('nothing stands over a fight that a team has no ships left for', () => {
   const w = fight(TUG);
   lose(w, 1);
@@ -228,7 +323,7 @@ const buttons = (p: BareGame) => p.all('data-goal="').map(words);
 const role = (p: BareGame, side: number) => words(p.all(`data-side="${side}"`)[0]).match(/Attacks|Defends/)?.[0];
 
 test('two teams have a goal to pick', async () => {
-  assert.deepEqual(buttons((await twoTeams()).p), ['Last team flying', 'Tug of war', 'Convoy']);
+  assert.deepEqual(buttons((await twoTeams()).p), ['Last team', 'Tug of war', 'Convoy', 'Tow job']);
 });
 
 for (const sides of ['free', 'pve'] as const) test(`there is no goal to pick with ${sides} for the sides`, async () => {
@@ -240,13 +335,13 @@ for (const sides of ['free', 'pve'] as const) test(`there is no goal to pick wit
 test('only the goal that was picked looks so', async () => {
   const { p, game } = await twoTeams();
   game.setGoal({ kind: 'tug' });
-  assert.deepEqual(p.all('data-goal="').map((b) => b.includes('aria-pressed="true"')), [false, true, false]);
+  assert.deepEqual(p.all('data-goal="').map((b) => b.includes('aria-pressed="true"')), [false, true, false, false]);
 });
 
 /** What the Swap button is called for screen readers. */
 const swap = (p: BareGame) => p.all('swap-roles')[0]?.match(/aria-label="([^"]*)"/)?.[1];
 
-for (const [attackers, says] of [[0, 'Let the orange team attack the convoy'], [1, 'Let the blue team attack the convoy']] as const) test(`the Swap button says: ${says}`, async () => {
+for (const [attackers, says] of [[0, 'Let the orange team attack'], [1, 'Let the blue team attack']] as const) test(`the Swap button says: ${says}`, async () => {
   const { p, game } = await twoTeams();
   game.setGoal({ kind: 'convoy', attackers });
   assert.equal(swap(p), says);
@@ -265,7 +360,7 @@ test('someone who watches can pick no goal, nor swap', async () => {
 
 test('the goal is announced to screen readers, the usual one too', async () => {
   const { p, game } = await twoTeams(), news = () => MELEE_SCREENS.menuNews(game as never).goal;
-  assert.equal(news(), 'Goal: Last team flying.');
+  assert.equal(news(), 'Goal: Last team.');
   game.setGoal({ kind: 'convoy', attackers: 1 });
   assert.equal(news(), 'Goal: Convoy. The orange team attacks.');
   p.assertSays('announcer', 'The orange team attacks.');
@@ -313,7 +408,14 @@ test('the teams can swap who attacks the convoy', async () => {
   assert.deepEqual([role(p, 0), role(p, 1)], ['Defends', 'Attacks']);
 });
 
-test('no team attacks without a convoy', async () => {
+test('the menu says what each team does in a tow job', async () => {
+  const { p, game } = await twoTeams();
+  game.setGoal({ kind: 'tow' });
+  p.assertSays('menu', 'Orange team has to save 3 falling wrecks. Blue team wins if 2 burn up.');
+  assert.deepEqual([role(p, 0), role(p, 1)], ['Attacks', 'Defends']);
+});
+
+test('no team attacks in a tug of war', async () => {
   const { p, game } = await twoTeams();
   game.setGoal({ kind: 'tug' });
   assert.deepEqual([role(p, 0), role(p, 1)], [undefined, undefined]);
@@ -382,6 +484,15 @@ test('the goal of a melee is gone once another fight begins', async () => {
   game.setMode('duel');
   game.startMatch();
   assert.equal(game.melee.goal, null);
+});
+
+for (const [winner, saved, says] of [[1, true, '3 wrecks saved, 1 burned up'], [0, false, '2 wrecks burned up, 0 saved']] as const) test(`the result says how a tow job ended: ${says}`, async () => {
+  const f = await flown({ kind: 'tow' });
+  burn(f.w);
+  if (saved) for (let i = 0; i < 3; i++) towIn(f.w, 1); else burn(f.w);
+  toTheEnd(f);
+  assert.equal(f.w.winner, winner);
+  f.p.assertSays('over', says);
 });
 
 test('the result says that the wrecks won it', async () => {
@@ -465,14 +576,14 @@ test('online another goal takes back who was ready', async () => {
   assert.deepEqual(r.host.crowd.map((p) => !!p.ready), r.host.crowd.map(() => false));
 });
 
-for (const kind of ['tug', 'convoy'] as const) test(`online every page flies the same ${kind} fight`, async () => {
+for (const kind of ['tug', 'convoy', 'tow'] as const) test(`online every page flies the same ${kind} fight`, async () => {
   const r = await online();
   r.host.setGoal({ kind });
   r.settle();
   for (const g of all(r)) g.online!.setReady();
   r.settle();
   const worlds = all(r).map((g) => g.world!);
-  assert.deepEqual(worlds.map((w) => [w.hulks.length, w.convoys.length]), worlds.map(() => (kind === 'tug' ? [1, 0] : [0, 1])));
+  assert.deepEqual(worlds.map((w) => [w.hulks.length, w.convoys.length]), worlds.map(() => (kind === 'convoy' ? [0, 1] : [1, 0])));
   assert.equal(new Set(worlds.map(hashWorld)).size, 1);
 });
 
@@ -525,7 +636,7 @@ test('online another goal is no rematch', async () => {
   assert.equal(r.host.online!.sameAgain, false);
 });
 
-for (const [field, tweak] of Object.entries({ goals: { tug: { wrecks: 1 } }, tugs: { mass: 20 }, convoys: { speed: 90 } })) test(`online a guest plays with the host's tweaks if they are only to the ${field}`, async () => {
+for (const [field, tweak] of Object.entries({ goals: { tug: { wrecks: 1 }, tow: { wrecks: 5 } }, tugs: { mass: 20 }, convoys: { speed: 90 } })) test(`online a guest plays with the host's tweaks if they are only to the ${field}`, async () => {
   const r = await room({ host: { 'config/campaign.json': { [field]: tweak } } });
   await r.until(() => r.guest.online!.settled, 'the guest has the tweaks');
   r.host.setMode('melee');

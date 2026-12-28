@@ -328,7 +328,8 @@ function contradictions({ game, net, teams, gauntlet, campaign, ships }: Config)
     ...flagship.escorts.from?.map((id, n) => [`flagship.escorts.from[${n}]`, id]) ?? [],
     ...campaign.places.flatMap(({ options }, i) => options.flatMap(({ guards }, k) => guards?.from?.map((id, n) => [`places[${i}].options[${k}].guards.from[${n}]`, id]) ?? [])),
     ...list.flatMap(({ steps }, i) => steps.flatMap(({ fight }, k) => fight?.guards.from?.map((id, n) => [`quests.list[${i}].steps[${k}].fight.guards.from[${n}]`, id]) ?? []))];
-  const { transports, stop } = campaign.goals.convoy;
+  const { convoy: { transports, stop }, tow } = campaign.goals;
+  if (tow.burned > tow.wrecks) problems.push({ where: 'config/campaign.json: goals.tow.burned', message: `(${tow.burned}) is more than goals.tow.wrecks (${tow.wrecks}), so all of them have to burn up`, harmless: true });
   if (stop > transports) problems.push({ where: 'config/campaign.json: goals.convoy.stop', message: `(${stop}) is more than goals.convoy.transports (${transports}), so the attackers have to stop them all`, harmless: true });
   const missions = campaign.missions.map((m) => m.id);
   campaign.missions.forEach(({ id, kind, monster, seconds, first, every, storm }, i) => {

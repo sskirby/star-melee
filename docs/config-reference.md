@@ -951,6 +951,9 @@ The campaign: an ark ship explores a map of hexes turn by turn, takes places fro
 | `goals` | What a melee between two teams can be about, besides the last team flying. (They are no part of the campaign, but have its `tugs` and `convoys`.) |
 | `goals.tug` | A tug of war. |
 | `goals.tug.wrecks` | How many wrecks a team has to tow through its gate to win. |
+| `goals.tow` | Wrecks fall at the central body, one after the other. One team tows them out through its gate, and the other is there to stop it. |
+| `goals.tow.wrecks` | How many wrecks fall at most. |
+| `goals.tow.burned` | How many of them have to burn up for the attackers to win. Once too many have been saved for that, the others have won. |
 | `goals.convoy` | One team brings a convoy through, and the other attacks it. |
 | `goals.convoy.transports` | How many transports it has. |
 | `goals.convoy.stop` | How many of them the attackers have to stop to win. Once too many have got away for that, the others have won. |
