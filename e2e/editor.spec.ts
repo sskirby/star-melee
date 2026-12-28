@@ -217,7 +217,8 @@ test('Save anyway is there while it is offered, and pressing it leaves the keybo
   await expect(anyway).toBeHidden();
   await page.click('#tweaks .btn-save');
   await expect(anyway).toBeVisible();
-  await page.evaluate(() => { window.kirbyMelee.editor!.edits.live = true; });
+  // As for an online host, whose page doesn't reload.
+  await page.evaluate(() => { Object.assign(window.kirbyMelee.editor!.edits, { live: true, apply: () => '' }); });
   await anyway.focus();
   await page.keyboard.press('Enter');
   await expect(status).toHaveText(/^Saved\./);
