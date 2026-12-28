@@ -24,7 +24,7 @@ checked against, so the type is the check. Never edit a schema by hand.
   `@minimum`/`@maximum` in a comment on the field, where others break the game.
 - **A [min, max]:** `Range`, `NonNegativeRange`, `PositiveRange` or `CountRange`: one the wrong way round is then pointed out.
   Two numbers of which either may be the greater: a type whose name ends in `Ends`.
-- **Defaults:** only the value in `config/`, never a copy in the code: a setting that a tweak or a mod leaves
+- **Defaults:** only the value in `config/`, never a copy in the code: a setting that a tweak takes
   out is filled in from there (`fillIn`, `src/schema.ts`). For ships, in `src/config-defaults.ts` or the ability's file.
 - **Optional:** `?` only if leaving it out means something (no solar flares), or in the items of a list.
 - **Two fields that depend on each other:** `contradictions` in `src/config.ts`.

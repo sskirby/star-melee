@@ -5,7 +5,6 @@
 // both sides, then settle. Time stands still but for pass(). Every room closes when its test ends.
 import { afterEach, mock } from 'node:test';
 import assert from 'node:assert/strict';
-import { readFile } from 'node:fs/promises';
 import { loadConfig } from '../src/config.ts';
 import { tweakedReadJson } from '../src/tweaks.ts';
 import { SPECTATOR, GOODBYE_MS, type BrokerState, type Channel } from '../src/net.ts';
@@ -16,8 +15,6 @@ import type { RoomToReopen } from '../src/choices.ts';
 import type { MatchFlow } from '../src/match-flow.ts';
 import type { TweakFiles } from '../src/types.ts';
 
-// A guest loads the host's tweaks on top of its site's config files: these.
-globalThis.fetch = ((path: string) => readFile(new URL(`../${path}`, import.meta.url), 'utf8').then((text) => new Response(text), () => new Response(null, { status: 404 }))) as typeof fetch;
 let now = 1;
 performance.now = () => now; // (not mock.method, which would remember every call)
 mock.timers.enable({ apis: ['setInterval', 'setTimeout'] }); // the sessions' pings, and hanging up after a goodbye

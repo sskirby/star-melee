@@ -68,11 +68,11 @@ new commits after a `git pull`. To try it on a phone on the same Wi-Fi,
 address to open (anyone on that network can reach it while it runs).
 
 `mise run build` writes the finished site to `dist/`: the page, the game's script,
-three.js and React in a file each (which players keep from most releases to the
+`config/`, three.js and React in a file each (which players keep from most releases to the
 next), PeerJS, Sentry and the config editor with its CodeMirror in files of their own
-that are fetched when needed, the stylesheet, and a plain copy of `config/`. Any static web server can
+that are fetched when needed, and the stylesheet. Any static web server can
 serve `dist/`; `mise run preview` (or `node tools/serve.ts --built`) builds and
-serves it. Browsers won't load the JSON config from a `file://` page.
+serves it. Browsers won't load the scripts of a `file://` page.
 
 All libraries come from npm at the exact versions in `package-lock.json`
 and are bundled into the build, so the game never loads code from a CDN.
@@ -171,9 +171,9 @@ pressed, so a laptop with a touch screen keeps the keyboard.
 
 ## Modding
 
-Everything about combat lives in JSON under `config/`. Reload the page after editing.
-The build copies these files as they are rather than bundling them, so you can also
-edit `config/` in a built copy (`dist/config/`) without rebuilding.
+Everything about combat lives in JSON under `config/`, which is built into the game. Players change it with
+tweaks: in the browser, from an imported file, or from the host of an online game. In a checkout, edit the files themselves:
+`mise run serve` shows the change, and a built copy needs another build.
 
 ### Tweaking config in the browser
 
@@ -204,7 +204,7 @@ page, no server access needed (so it also works on the GitHub Pages copy).
 - Saved and exported tweaks record the config format version. When an update
   renames or moves config fields, old tweaks are carried over automatically
   (`src/migrations.ts`); any that no longer have a place are dropped with a
-  message saying which. If you change the format in a mod or a fork, add a
+  message saying which. If you change the format in a fork, add a
   migration step there.
 - Saving and importing check the result against the schemas in `schemas/`, and say what
   is wrong: a setting that is missing, of the wrong type or out of range, or one the game
@@ -238,10 +238,7 @@ file does (the config editor shows the same note for the field under the cursor)
 
 Any field you leave out of a ship falls back to a default (all but `id` and `name`).
 
-In a built copy, a setting the game needs that another file leaves out is as the game shipped
-with it, and so is all of `net.json`, `sound.json`, `teams.json`, `gauntlet.json`, `campaign.json` or `missions.json` if you delete that file (for
-a silent mod, set `enabled` to `false` in `sound.json`). In a checkout, the files in `config/`
-are themselves the defaults, so keep every file and setting there.
+The other files in `config/` are themselves the defaults, so keep every file and setting there.
 
 `schemas/` has a [JSON Schema](https://json-schema.org/) for each kind of file, made from the
 types in `src/types.ts`, `src/abilities/` and `src/audio.ts` (`mise run docs`). The game checks
@@ -276,7 +273,7 @@ computer pilot uses them.
 Each ship is one file in `config/ships/`, and that file is the whole ship: stats,
 abilities, AI hints and its model (hull type and colours). To add a ship, copy a
 file, name the file and its `id` the same, and add the id to
-`config/ships/index.json`. `docs/config-reference.md` explains every field.
+`config/ships/index.json` and the file to `src/shipped-config.ts`. `docs/config-reference.md` explains every field.
 
 ### Sound
 

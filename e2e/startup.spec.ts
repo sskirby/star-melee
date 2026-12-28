@@ -1,4 +1,4 @@
-// Before the game is up, and when it breaks: the loading screen, files that don't arrive, frames that
+// Before the game is up, and when it breaks: the loading screen, code that doesn't arrive, frames that
 // fail, and saved tweaks that hang the page. (What the "could not start" screen says of a bad config: e2e/editor.spec.ts.)
 import { test, expect, openGame, waitForGame, noPixels, TWEAKS_KEY } from './fixtures.ts';
 import type { Page } from '@playwright/test';
@@ -7,15 +7,17 @@ test.use({ viewport: { width: 640, height: 400 } });
 
 const TWEAKS = { 'config/teams.json': { budgetStep: 10 } };
 
-test('the title and "Loading" show until the game has its files', async ({ page }) => {
+test('the title and "Loading" show until the code has arrived', async ({ page }) => {
   let arrive = () => {};
   const held = new Promise<void>((resolve) => { arrive = resolve; });
-  await page.route('**/config/game.json', async (route) => { await held; await route.continue(); });
-  await openGame(page, { wait: false });
+  await page.route('**/assets/index-*.js', async (route) => { await held; await route.continue(); });
+  const opened = openGame(page, { wait: false });
+  await expect(page.locator('#loading')).toBeVisible();
   // An error in a browser extension's script is no failure of the game's.
   await page.evaluate(() => window.dispatchEvent(new ErrorEvent('error', { message: 'x', filename: 'chrome-extension://x/y.js' })));
   await expect(page.locator('#loading')).toHaveText(/^\s*STAR MELEE\s*Loading\.\.\.\s*$/, { useInnerText: true });
   arrive();
+  await opened;
   await waitForGame(page);
   await expect(page.locator('#menu')).toBeVisible();
   await expect(page.locator('#loading')).toHaveCount(0);
@@ -33,8 +35,8 @@ test('when the code itself does not arrive, the page says so and offers a reload
 
 test.describe('code that does not run', () => {
   test.use({ allowedErrors: /Invalid or unexpected token/ });
-  // The game's own file, and those of three.js and React.
-  for (const file of ['index', 'three', 'react']) {
+  // The game's own file, and those of its config, three.js and React.
+  for (const file of ['index', 'config', 'three', 'react']) {
     test(`is said so, not waited for (${file})`, async ({ page }) => {
       await page.route(new RegExp(`/assets/${file}.*\\.js$`), (route) => route.fulfill({ contentType: 'text/javascript', body: 'let a = @;' }));
       await openGame(page, { wait: false });
@@ -46,33 +48,6 @@ test.describe('code that does not run', () => {
 test('opened from disk, the page says how to serve it', async ({ page }) => {
   await page.goto(new URL('../dist/index.html', import.meta.url).href);
   await expect(page.locator('#loading')).toContainText('Run "mise run serve"');
-});
-
-test('one dropped request does not stop the game from starting', async ({ page }) => {
-  await page.route('**/config/game.json', (route) => route.abort(), { times: 1 });
-  await openGame(page);
-  await expect(page.locator('#menu')).toBeVisible();
-});
-
-test('with the shipped copy of the config out of reach, a mistake is still named and a missing file is a failed download', async ({ page }) => {
-  await page.route('**/assets/shipped-config-*.js', (route) => route.abort());
-  await openGame(page, { tweaks: { 'config/game.json': { render: 5 } }, wait: false });
-  await expect(page.locator('#fatal pre')).toHaveText(/render must be an object, not 5/);
-  await expect(page.locator('#btn-fatal-notweaks')).toBeVisible();
-  await page.route('**/config/net.json', (route) => route.fulfill({ status: 404 }));
-  await page.reload();
-  await expect(page.locator('#fatal pre')).toHaveText(/^Could not download what config\/net\.json leaves out \(.*\)\s*Check your internet connection, then reload\.$/);
-});
-
-test('a file that never arrives is named, with a reload and no blame for the tweaks', async ({ page }) => {
-  await page.route('**/config/game.json', (route) => route.abort());
-  await openGame(page, { tweaks: TWEAKS, wait: false });
-  await expect(page.locator('#fatal pre')).toHaveText(/^Could not download config\/game\.json \(.*\)\s*Check your internet connection, then reload\.$/);
-  await expect(page.locator('#fatal').getByRole('alert'), 'read out by a screen reader').toContainText('config/game.json');
-  await expect(page.locator('#fatal button')).toHaveText(['Reload']);
-  await page.unroute('**/config/game.json');
-  await page.click('#btn-fatal-reload');
-  await waitForGame(page);
 });
 
 // (What else a failed frame does and doesn't: test/failed-frames.test.ts.)

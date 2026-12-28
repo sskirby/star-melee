@@ -14,9 +14,9 @@ The game is built with Vite (`vite.config.ts`) into `dist/`, which GitHub
 Actions deploys to GitHub Pages on every push to `main`. Libraries (three.js,
 PeerJS) come from npm, pinned exactly in `package.json` and the lockfile, and
 are bundled; nothing loads from a CDN. Add a library with
-`npm install --save-exact`, any version only once it has been out for 7 days (`.claude/rules/libraries.md`). Don't import the JSON in `config/`: the game
-fetches it at run time and the build copies the folder unchanged, so mods and
-saved tweaks keep working on a built copy. Only `src/shipped-config.ts` imports it, for what a mod leaves out.
+`npm install --save-exact`, any version only once it has been out for 7 days (`.claude/rules/libraries.md`). The JSON in `config/`
+is bundled too: only `src/shipped-config.ts` imports it, and a new file there is added to its list. Whoever needs a file
+reads it through a `ReadJson`, so that tweaks (`src/tweaks.ts`: a player's own, imported or an online host's) go on top. Those are the only way to mod the game: nobody edits the files of a built copy.
 
 ## Rules for some of the files
 

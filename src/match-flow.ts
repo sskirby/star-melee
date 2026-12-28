@@ -44,8 +44,9 @@ import { boundKeys } from './key-names.ts';
 import type { BrokerState, Channel, NetLink } from './net.ts';
 import { cleanName, NO_NAMES } from './player-name.ts';
 import type { ArkHelp } from './ark-help.ts';
-import type { ArenaRule, Config, Input, PlayerKeys, ShipConfig, TweakFiles } from './types.ts';
+import type { ArenaRule, Config, Input, PlayerKeys, ReadJson, ShipConfig, TweakFiles } from './types.ts';
 import { chance, newSeed } from './chance.ts';
+import { readShipped } from './shipped-config.ts';
 
 /**
  * What takes holding a button (HoldButton) or its key, as it can't be undone: build a ship (its id) in a campaign, leave a gauntlet run or a campaign's map, give up on a silent opponent, as the host of a match that stands still, delete this browser's runs from the leaderboard, give up a campaign for a new one, end a
@@ -136,6 +137,8 @@ const GO_SECONDS = 0.8;
 export abstract class MatchFlow {
   /** Which release this page runs, as the other player of an online game is told. (A field for the tests, which set it.) */
   release: Release = RELEASE;
+  /** Reads the game's own config files. (A field for the tests, which give a page others, or have it wait for them.) */
+  readJson: ReadJson = readShipped;
   config: Config;
   tweaks: TweakInfo;
   ownConfig: GameFiles;

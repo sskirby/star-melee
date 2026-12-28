@@ -2,7 +2,7 @@
 // the menu and of matches are in match-flow.ts, which it extends. The page starts it in boot.ts. Importing this
 // starts nothing, so the unit tests can run it in Node too (test/bare-game.ts).
 
-import { loadConfig, readJsonWithin } from './config.ts';
+import { loadConfig } from './config.ts';
 import { countFightFiles, tweakedReadJson } from './tweaks.ts';
 import { isCustom, SURPRISE } from './arena-choice.ts';
 import { isAgainstComputer } from './modes.ts';
@@ -81,9 +81,6 @@ const MOST_REPORTED = 5;
 const UP_WITHIN_MS = 1000;
 /** Someone who leaves the page this soon after the game started, in milliseconds, wasn't driven away by a page that hung. */
 const LEFT_WITHIN_MS = 5000;
-
-/** Reads config files for the editor: later saves, and online matches, wait for a save to finish, so it can't take for ever. */
-const savingReadJson = readJsonWithin(20);
 
 /** The match flow (match-flow.ts) with a page: what draws and sounds it, the keys, and the loop that plays it. */
 export class Game extends MatchFlow {
@@ -348,7 +345,7 @@ export class Game extends MatchFlow {
   editorOptions(): ConfigEditorOptions {
     return {
       root: $('#tweaks'),
-      readJson: savingReadJson,
+      readJson: (path) => this.readJson(path),
       ships: this.ownConfig.ships,
       apply: (files) => this.applyTweaks(files),
       // The 'online' overlay: hosting or joining, perhaps with a connection on its way.
@@ -420,7 +417,7 @@ export class Game extends MatchFlow {
    * a match it plays on its own, or a game it joined as a guest, goes on as it is, and they apply after it.
    */
   async applyTweaks(files: TweakFiles): Promise<string> {
-    const loaded = await loadConfig(tweakedReadJson(savingReadJson, files));
+    const loaded = await loadConfig(tweakedReadJson(this.readJson, files));
     const n = Object.keys(files).length;
     this.tweaks = { ...this.tweaks, files, tweaked: n, tweaksOff: false, saved: n };
     this.ownConfig = { game: loaded.game, ships: loaded.ships, teams: loaded.teams, gauntlet: loaded.gauntlet, campaign: loaded.campaign, missions: loaded.missions, tweaks: countFightFiles(files) };

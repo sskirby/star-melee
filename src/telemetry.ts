@@ -49,7 +49,7 @@ export function whoReports(hostname: string = location.hostname, automated = nav
 
 /** The ids of the ships the game has of its own. */
 let ownShips: ReadonlySet<string> = new Set();
-export function setOwnShips(ids: string[]): void { ownShips = new Set(ids); }
+export function setOwnShips(ids: readonly string[]): void { ownShips = new Set(ids); }
 
 /** This ship's id, or 'custom' for a ship of the player's own, as its id is their words. */
 export const reportedShip = (id: string): string => (id === RANDOM_SHIP || ownShips.has(id) ? id : 'custom');

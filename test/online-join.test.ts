@@ -799,7 +799,7 @@ test('anything else PeerJS throws keeps its own words', () => {
 });
 
 test('what players can mend themselves, such as a wrong code or an old copy, is told apart from errors', () => {
-  const theirs = ['peer-unavailable', 'full', 'timeout', 'older', 'newer', 'version', 'load', 'download', 'lost', 'network', 'socket-closed', 'disconnected', 'closed', 'negotiation-failed', 'connection-closed', 'browser-incompatible'];
+  const theirs = ['peer-unavailable', 'full', 'timeout', 'older', 'newer', 'version', 'load', 'lost', 'network', 'socket-closed', 'disconnected', 'closed', 'negotiation-failed', 'connection-closed', 'browser-incompatible'];
   const ours = ['server-error', 'socket-error', 'codes-taken', 'config', 'tweaks', 'webrtc', 'message-too-big', 'not-open-yet', 'invalid-key', 'error'];
   assert.deepEqual([...theirs, ...ours].filter((kind) => playersCanMend(kind)), theirs);
 });
