@@ -777,6 +777,23 @@ test('on a phone the lists fill the height however little is in them', async ({ 
   await expect(keep).toHaveText('Keep');
 });
 
+test('on the narrowest phone no word of a ship\'s name is broken in two beside its Keep button', async ({ page }) => {
+  await page.setViewportSize({ width: 667, height: 311 });
+  await openGame(page);
+  const names = page.locator('.player[data-player="0"] .team-list .name');
+  const ships = await page.evaluate(() => { const g = window.kirbyMelee; g.setMode('melee'); g.picks[0].team = g.config.ships.map((s) => s.id); g.render(); return g.config.ships.length; });
+  await expect(names).toHaveCount(ships);
+  const broken = await names.evaluateAll((all) => all.flatMap((el) => {
+    const text = el.firstChild!, range = document.createRange();
+    return [...text.textContent!.matchAll(/\S+/g)].filter((word) => {
+      range.setStart(text, word.index);
+      range.setEnd(text, word.index + word[0].length);
+      return range.getClientRects().length > 1;
+    }).map(String);
+  }));
+  expect(broken).toEqual([]);
+});
+
 test('on a phone with a keyboard the menu fits too, and picking by key keeps the card clear of the buttons', async ({ page }) => {
   await openGame(page);
   await page.setViewportSize({ width: 640, height: 360 });
