@@ -743,7 +743,7 @@ export class Game extends MatchFlow {
   /** On to the result. */
   skipHighlights(): void {
     if (!this.reel) return;
-    countEvent('highlights/skipped');
+    if (!this.reel.again) countEvent('highlights/skipped');
     this.endReplay();
   }
 

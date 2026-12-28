@@ -619,11 +619,11 @@ function Over({ g }: GameProps) {
         <>
           {/* (Always in view, as on a phone big teams are taller than the screen. Smaller in a narrow window, to stop short of the sound button, which lies over this row in a small one.) */}
           {again && <Button id="btn-rematch" big className="sticky bottom-0 z-1 max-[640px]:px-4 max-[640px]:text-md" onClick={() => g.startMatch()}>{more(g)} <Shortcut g={g}>Enter</Shortcut></Button>}
-          {!again && <Button id="btn-menu" big className="sticky bottom-0 z-1" onClick={() => g.showMenu()}>To the picker <Shortcut g={g}>Enter</Shortcut></Button>}
         </>)}
-      {/* (All in one row on a phone, where a second one would be out of sight.) */}
-      <div className="flex flex-col items-center gap-3.5 empty:hidden phone:flex-row phone:flex-wrap phone:justify-center phone:gap-2">
-        {again && !g.parted && !g.spectating && <Button id="btn-menu" onClick={() => g.showMenu()}>{back(g)} <Shortcut g={g}>Esc</Shortcut></Button>}
+      {/* (All in one row on a phone, where a second one would be out of sight, with room to scroll it above the buttons in the corner. The big one stands by itself, to stay in view.) */}
+      <div className={again ? 'flex flex-col items-center gap-3.5 empty:hidden phone:flex-row phone:flex-wrap phone:justify-center phone:gap-2 phone:pb-11' : 'contents'}>
+        {/* (One button, so that it keeps the focus when the other player changes the next match.) */}
+        {!g.parted && !g.spectating && <Button id="btn-menu" big={!again} className={again ? undefined : 'sticky bottom-0 z-1'} onClick={() => g.showMenu()}>{again ? back(g) : 'To the picker'} <Shortcut g={g}>{again ? 'Esc' : 'Enter'}</Shortcut></Button>}
         <div className="flex flex-wrap justify-center gap-3 empty:hidden phone:gap-2">
           {g.canReplay && <Button id="btn-replay" onClick={() => g.watchReplay()}>Watch replay{lastFight && ` of ${lastFight}`} {g.replayKey && <Shortcut g={g}>{keyLabel(g.replayKey)}</Shortcut>}</Button>}
           {g.canWatchHighlights && <Button id="btn-highlights" onClick={() => g.watchHighlights()}>Watch highlights {g.highlightsKey && <Shortcut g={g}>{keyLabel(g.highlightsKey)}</Shortcut>}</Button>}

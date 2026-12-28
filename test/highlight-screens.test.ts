@@ -2,6 +2,7 @@
 // Which moments they are: test/highlights.test.ts. How they look: e2e/highlights.spec.ts.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
+import { clearReports, counted } from './fakes/reports.ts'; // (first: see there)
 import { openGame, type BareGame } from './bare-game.ts';
 
 /**
@@ -87,6 +88,16 @@ test('after them the result is back as it was, and is not heard or counted again
   assert.equal(p.text('over'), before);
   assert.equal(p.game.tally, tally);
   assert.equal(heard.length, 1);
+});
+
+test('only skipping them the first time counts as skipped', async () => {
+  const p = await over();
+  clearReports();
+  p.game.skipHighlights();
+  assert.deepEqual(counted, ['highlights/skipped']);
+  p.game.watchHighlights();
+  p.game.skipHighlights();
+  assert.deepEqual(counted, ['highlights/skipped', 'highlights/again']);
 });
 
 test('a screen reader does not hear the running score again after them', async () => {

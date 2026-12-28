@@ -204,7 +204,9 @@ for (const device of ['computer', 'touch'] as const) test.describe(device === 't
           for (let n = 0; n < 60; n++) g.tick(1 / 60);
         }
       });
-      await expect(page.locator('#over')).toBeVisible();
+      // (With the button for the highlights, which these fights don't all have.)
+      await page.evaluate(() => { const g = window.kirbyMelee; g.highlights = [{ start: 0, end: 1, moments: [] }]; g.render(); });
+      await expect(page.locator('#btn-highlights')).toBeAttached();
       await look(page, `${mode}, over`);
     }
   });
