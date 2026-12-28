@@ -27,7 +27,9 @@ async function player(browser: Browser, tweaks?: TweakFiles, { phone = false } =
   const context = await browser.newContext({ viewport: { width: 480, height: 320 }, hasTouch: phone, isMobile: phone });
   // A busy machine can hold a page up for longer than the other waits before it hangs up (half of this, in real time).
   await context.route('**/config/net.json', (route) => route.fulfill({ json: { ...NET, connectTimeoutSeconds: 1e6 } }));
-  await context.routeWebSocket(/peerjs/, () => {}); // a matchmaking server that never answers: a host that reloads opens its room again
+  // No real matchmaking server: a host that reloads opens its room again, and a guest who waits for one asks for it.
+  await context.routeWebSocket(/peerjs/, () => {});
+  await context.route(/peerjs\.com/, (route) => route.abort());
   const page = await context.newPage();
   const errors: string[] = [];
   page.on('pageerror', (e) => errors.push(e.message));
