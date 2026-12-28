@@ -324,7 +324,10 @@ export class Renderer {
 
   /** Draw pictures of this many CSS pixels. */
   protected sizeView(w: number, h: number): void {
-    this.composer.setPixelRatio(this.gl.getPixelRatio());
+    // At 1.25 or 1.5 pixels to a CSS pixel, three.js rounds the canvas down but may round what it draws on it up, which blurs the picture.
+    const { width, height } = this.gl.domElement, ratio = this.gl.getPixelRatio();
+    this.gl.setViewport(0, 0, width / ratio, height / ratio);
+    this.composer.setPixelRatio(ratio);
     this.composer.setSize(w, h);
     this.aspect = w / h;
     this.camera.aspect = this.bgCamera.aspect = this.aspect;

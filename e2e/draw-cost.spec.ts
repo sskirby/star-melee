@@ -413,6 +413,21 @@ test('the arena is drawn at the screen\'s own sharpness when that changes, with 
   expect(await size()).toEqual({ canvas: 2, composer: 2, stars: 2, cluster: 2 });
 });
 
+test.describe('at 1.25 pixels a CSS pixel', () => {
+  test.use({ viewport: { width: 318, height: 203 }, deviceScaleFactor: 1.25 }); // (which leaves half a pixel or more over, both ways)
+
+  test('the picture fills the canvas pixel for pixel, not stretched', async ({ page }) => {
+    await noPixels(page);
+    await startFight(page);
+    const { canvas, drawnOn } = await page.evaluate(() => {
+      const { gl, canvas } = window.kirbyMelee.renderer, context = gl.getContext();
+      return { canvas: [0, 0, canvas.width, canvas.height], drawnOn: [...context.getParameter(context.VIEWPORT) as Int32Array] };
+    });
+    expect(canvas).toEqual([0, 0, 397, 253]);
+    expect(drawnOn).toEqual(canvas);
+  });
+});
+
 test('the stars are smaller in a low window, such as a phone\'s, so they don\'t crowd it', async ({ page }) => {
   await page.setViewportSize({ width: 200, height: 720 });
   await startFight(page, { seen: false });
