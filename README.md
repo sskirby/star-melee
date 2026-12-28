@@ -368,7 +368,7 @@ Two teams can also fight about something else than to be the last one flying (**
 
 - **Tug of war:** a wreck drifts round the middle. A ship that comes close hooks it on a line, and tows it to its team's gate. The first team to bring in two wins.
 - **Convoy:** five transports of one team cross the arena. The other wins by stopping three of them, and loses once three have got away. The menu says who attacks, and **Swap** turns that round.
-- **Tow job:** wrecks fall at the middle, one after the other. One team tows them out through its gate and wins once three are saved. The other wins if two burn up.
+- **Tow job:** wrecks fall at the middle, one after the other. One team tows them out through its gate and wins once two are saved. The other wins if two burn up.
 
 The numbers are `goals`, `tugs` and `convoys` in `config/campaign.json`.
 

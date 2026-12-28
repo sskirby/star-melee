@@ -143,10 +143,8 @@ test('attackers whose last ship is lost as they stop the third transport have lo
 // ---------------------------------------------------------------- a tow job that the other team is there to stop
 
 for (const attackers of [0, 1]) {
-  const TOW: GoalChoice = { kind: 'tow', attackers };
-  test(`three saved wrecks win for the defenders, against side ${attackers}`, () => {
-    const w = fight(TOW);
-    towIn(w, 1 - attackers);
+  test(`two saved wrecks win for the defenders, against side ${attackers}`, () => {
+    const w = fight({ kind: 'tow', attackers });
     burn(w);
     towIn(w, 1 - attackers);
     assert.equal(w.held, false);
@@ -156,9 +154,8 @@ for (const attackers of [0, 1]) {
   });
 
   test(`two wrecks that burn up win for the attackers, side ${attackers}`, () => {
-    const w = fight(TOW);
+    const w = fight({ kind: 'tow', attackers });
     burn(w);
-    towIn(w, 1 - attackers);
     towIn(w, 1 - attackers);
     assert.equal(w.held, false);
     burn(w);
@@ -167,7 +164,7 @@ for (const attackers of [0, 1]) {
   });
 
   for (const side of [0, 1]) test(`side ${side} without ships loses the tow job, side ${attackers} attacking`, () => {
-    const w = fight(TOW);
+    const w = fight({ kind: 'tow', attackers });
     lose(w, side);
     end(w);
     assert.deepEqual([w.over, w.winner], [true, 1 - side]);
@@ -181,6 +178,14 @@ test('the next wreck falls once one has burned up', () => {
   assert.notEqual(w.hulks[0].id, first.id);
 });
 
+for (const attackers of [0, 1]) test(`the attackers, side ${attackers}, cannot be hurt any more once enough wrecks burned up`, () => {
+  const w = fight({ kind: 'tow', attackers });
+  burn(w);
+  burn(w);
+  lose(w, attackers);
+  assert.deepEqual(w.ships.filter((s) => s.side === attackers).map((s) => s.alive), [true, true]);
+});
+
 test('attackers whose last ship is lost as the second wreck burns up have lost', () => {
   const w = fight(TOW);
   burn(w);
@@ -192,7 +197,7 @@ test('attackers whose last ship is lost as the second wreck burns up have lost',
 
 test('only the defenders have a gate to tow a wreck to', () => {
   const w = fight(TOW);
-  assert.deepEqual([goalOf(w, 0), goalOf(w, 1)?.player], [undefined, 2]);
+  assert.deepEqual([0, 1].map((side) => !!goalOf(w, side)), [false, true]);
 });
 
 test('an attacker does not hook the wreck', () => {
@@ -205,12 +210,12 @@ test('an attacker does not hook the wreck', () => {
 /** A tow job of so many wrecks, of which so many are to burn up. */
 const towJob = (wrecks: number, burned: number) => ({ ...campaign, goals: { ...campaign.goals, tow: { wrecks, burned } } });
 
-test('no more wrecks are to burn up than there are, and then one saved is enough', () => {
+test('one saved wreck is enough where all the others are to burn up', () => {
   const { wins, burns } = goalFight(towJob(2, 9), TOW, [0, 1]).tug!;
   assert.deepEqual([wins, burns], [1, 2]);
 });
 
-test('one wreck is no "wrecks", and it "burns"', () => {
+test('the menu can say it of a single wreck', () => {
   assert.equal(goalIntro(towJob(1, 1), TOW), 'Orange team has to save 1 falling wreck. Blue team wins if 1 burns up.');
 });
 
@@ -288,10 +293,14 @@ test('how the tow job stands is said over it', () => {
   const w = fight(TOW);
   towIn(w, 1);
   burn(w);
-  assert.equal(says(w, 0, 0)[0], '1 of 3 saved, 1 of 2 burned up');
+  assert.equal(says(w, 0, 0)[0], '1 of 2 saved, 1 of 2 burned up');
 });
 
-for (const [who, own, free, towed] of [['a defender', 1, 'Hook the wreck before it falls', 'Your side tows it: cover them'], ['an attacker', 0, 'Keep them off the wreck', 'They have the wreck: stop them'], ['who watches', null, 'The wreck is falling', 'Orange team has the wreck']] as const) test(`${who} is told what to do about a wreck that falls`, () => {
+for (const [who, own, free, towed] of [
+  ['a defender', 1, 'Hook the wreck before it falls', 'Your side tows it: cover them'],
+  ['an attacker', 0, 'Keep them off the wreck', 'They have the wreck: stop them'],
+  ['a watcher', null, 'The wreck is falling', 'Orange team has the wreck'],
+] as const) test(`${who} is told what to do about a wreck that falls`, () => {
   const w = fight(TOW), before = says(w, own)[1];
   w.hulks[0].by = w.ships[2].id;
   assert.deepEqual([before, says(w, own)[1]], [free, towed]);
@@ -411,8 +420,15 @@ test('the teams can swap who attacks the convoy', async () => {
 test('the menu says what each team does in a tow job', async () => {
   const { p, game } = await twoTeams();
   game.setGoal({ kind: 'tow' });
-  p.assertSays('menu', 'Orange team has to save 3 falling wrecks. Blue team wins if 2 burn up.');
+  p.assertSays('menu', 'Orange team has to save 2 falling wrecks. Blue team wins if 2 burn up.');
   assert.deepEqual([role(p, 0), role(p, 1)], ['Attacks', 'Defends']);
+});
+
+test('the menu says it the other way round once the teams of a tow job swap', async () => {
+  const { p, game } = await twoTeams();
+  game.setGoal({ kind: 'tow', attackers: 1 });
+  p.assertSays('menu', 'Blue team has to save 2 falling wrecks. Orange team wins if 2 burn up.');
+  assert.deepEqual([role(p, 0), role(p, 1)], ['Defends', 'Attacks']);
 });
 
 test('no team attacks in a tug of war', async () => {
@@ -486,12 +502,13 @@ test('the goal of a melee is gone once another fight begins', async () => {
   assert.equal(game.melee.goal, null);
 });
 
-for (const [winner, saved, says] of [[1, true, '3 wrecks saved, 1 burned up'], [0, false, '2 wrecks burned up, 0 saved']] as const) test(`the result says how a tow job ended: ${says}`, async () => {
-  const f = await flown({ kind: 'tow' });
+for (const attackers of [0, 1]) for (const [saved, says] of [[true, '2 wrecks saved, 1 burned up'], [false, '2 wrecks burned up, 1 saved']] as const) test(`the result says how a tow job ended, side ${attackers} attacking: ${says}`, async () => {
+  const f = await flown({ kind: 'tow', attackers }), defenders = 1 - attackers;
   burn(f.w);
-  if (saved) for (let i = 0; i < 3; i++) towIn(f.w, 1); else burn(f.w);
+  towIn(f.w, defenders);
+  if (saved) towIn(f.w, defenders); else burn(f.w);
   toTheEnd(f);
-  assert.equal(f.w.winner, winner);
+  assert.equal(f.w.winner, saved ? defenders : attackers);
   f.p.assertSays('over', says);
 });
 

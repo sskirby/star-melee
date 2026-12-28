@@ -123,7 +123,7 @@ async function flownGoal(kind: GoalKind, how: (w: World) => void) {
 const ENDS: [GoalKind, string, (w: World) => void][] = [
   ['convoy', 'stopped', (w) => { w.convoys[0].caught = 3; }],
   ['convoy', 'got-away', (w) => { w.convoys[0].away = 3; }],
-  ['tow', 'saved', (w) => { w.towed = [1, 1]; const [h] = w.hulks, g = goalOf(w, 1)!; w.arena.place(h, g.x, g.y); }],
+  ['tow', 'saved', (w) => { w.towed = [1]; const [h] = w.hulks, g = goalOf(w, 1)!; w.arena.place(h, g.x, g.y); }],
   ['tow', 'burned', (w) => { w.towed = [0]; w.arena.place(w.hulks[0], w.centralBody.x, w.centralBody.y); }],
   ['tug', 'towed', (w) => { w.towed = [0]; const [h] = w.hulks, g = goalOf(w, 0)!; w.arena.place(h, g.x, g.y); }],
   ['tug', 'fleet-lost', ({ ships, fleets }) => { for (const s of ships) if (s.side) { (fleets[s.player] as unknown[]).length = s.nth + 1; s.crew = 0; s.alive = false; } }],

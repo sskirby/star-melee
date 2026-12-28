@@ -4,7 +4,8 @@
 // Whoever loses the ship that tows it loses the wreck too, and the next one to come close has it. Beating the others wins
 // as well. In a job where it `falls`, only one side is after it, its orbit is low and gets lower, and all that counts is
 // to have it through the gate before it burns up. Where it takes several wrecks to win (`wins`), the next one drifts there
-// as soon as one is through, or has burned up, which then counts for the others (`burns`).
+// as soon as one is through.
+// In such a job so many that burn up may win it for the others (`burns`), and then beating the others wins as well.
 
 import { degrees, FULL_TURN, normAngle, radians, times, turned, turnIn, within } from '../angles.ts';
 import { cos, sin } from '../trig.ts';
@@ -136,6 +137,6 @@ function burnUp(world: World, h: Hulk): void {
   if (world.endTimer !== null) return;
   const others = world.sides.find((side) => side !== world.tug!.side) ?? -1, { burns } = world.tug!;
   if (burns && !scored(world, others, burns)) return;
-  world.towedBy = -1;
+  world.towedBy = burns ? others : -1;
   flyOff(world, others);
 }

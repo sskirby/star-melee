@@ -523,7 +523,7 @@ export abstract class MatchFlow {
     this.fleetsChanged();
   }
 
-  /** Pick what two teams fight about, or who attacks the convoy. As with the sides, any player may. */
+  /** Pick what two teams fight about, or which team attacks. As with the sides, any player may. */
   setGoal(change: Partial<GoalChoice>): void {
     const goal = checkGoal({ ...this.goal, ...change });
     if (!goal || this.mode !== 'melee' || this.sides !== 'teams' || !this.mayPickMode || (goal.kind === this.goal.kind && goal.attackers === this.goal.attackers)) return;
