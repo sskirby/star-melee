@@ -50,6 +50,8 @@ test('the tests that show whether fights are the same on every processor run on 
   assert.deepEqual(unitRuns('ubuntu-latest'), ['npm test -- test/ci.test.ts test/replays.test.ts test/trig.test.ts']);
 });
 
+test('CI looks for maths and colours written out by hand', () => assert.ok(workflow.includes('        run: node tools/lint.ts\n')));
+
 test('each machine of the unit tests runs its own', () => assert.ok(workflow.includes('        run: ${{ matrix.run }}\n')));
 
 /** A checkout with all of the history, as it goes on after `actions/checkout`. */

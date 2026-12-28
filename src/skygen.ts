@@ -16,7 +16,7 @@
 import { Color } from 'three';
 import { FULL_TURN } from './angles.ts';
 import { clamp01, lerp } from './curves.ts';
-import { makeRng, type Rng } from './util.ts';
+import { makeRng, type Rng, clamp } from './util.ts';
 import type { Color as ColorString } from './types.ts';
 
 /** The picture's size in pixels. */
@@ -227,7 +227,7 @@ export function skyPixels(spec: SkySpec, y0 = 0, y1 = SKY_H, H = SKY_H): Uint8Cl
     for (let s = 1; s <= STEPS && s * STEP < d; s++) {
       const gi = Math.round(((x + dx * s * STEP) / aspect + 0.5) * W / GRID), gj = Math.round((y + dy * s * STEP + 0.5) * H / GRID);
       if (gi < 0 || gj < 0 || gi >= cols || gj >= rows) break;
-      inTheWay += Math.min(0.06, Math.max(0, grid[(gj * cols + gi) * FIELDS] + 0.004));
+      inTheWay += clamp(grid[(gj * cols + gi) * FIELDS] + 0.004, 0, 0.06);
     }
     grid[at + 6] = Math.exp(-inTheWay * 14);
     grid[at + 7] = 1 / (1 + (d / 0.42) ** 2);

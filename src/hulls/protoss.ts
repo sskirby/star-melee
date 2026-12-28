@@ -9,6 +9,7 @@ import { V2, V3, NAV, PI, line } from './kit.ts';
 import type { HullBuilder, XYZ } from './kit.ts';
 import { sculpt, limb, blade, paint } from './shapes.ts';
 import { clamp01, lerp, wave } from '../curves.ts';
+import { FULL_TURN } from '../angles.ts';
 
 export const protoss: HullBuilder = (m, k) => {
   const g = new THREE.Group();
@@ -114,11 +115,11 @@ export const protoss: HullBuilder = (m, k) => {
   k.mesh(paint(k.disc([[0.09, 0.14], [0.19, 0.14], [0.2, 0.17], [0.175, 0.19], [0.165, 0.215], [0.13, 0.22], [0.115, 0.195], [0.09, 0.19]], 48), polished), Au, [-0.05, 0, 0], g);
   k.mesh(new THREE.TorusGeometry(0.1, 0.007, 6, 40), k.glow(m.accent, 1.1), [-0.05, 0, 0.196], g);
   for (let i = 0; i < 12; i++) {
-    const a = ((i + 0.5) / 12) * PI * 2;
+    const a = ((i + 0.5) / 12) * FULL_TURN;
     k.mesh(paint(new THREE.SphereGeometry(0.011, 8, 6), old), Au, [-0.05 + Math.cos(a) * 0.182, Math.sin(a) * 0.182, 0.184], g);
   }
   for (let i = 0; i < 4; i++) {
-    const a = (i / 4) * PI * 2 + PI / 4, c = Math.cos(a), s = Math.sin(a);
+    const a = (i / 4) * FULL_TURN + PI / 4, c = Math.cos(a), s = Math.sin(a);
     trim([V3(-0.05 + c * 0.15, s * 0.15, 0.18), V3(-0.05 + c * 0.2, s * 0.2, 0.28), V3(-0.05 + c * 0.17, s * 0.17, 0.4), V3(-0.05 + c * 0.1, s * 0.1, 0.48)], 0.022, true);
   }
   const crystal = k.moving(new THREE.Group());

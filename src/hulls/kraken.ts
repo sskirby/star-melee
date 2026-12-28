@@ -8,6 +8,7 @@ import { V3, PI, line, makeNoise } from './kit.ts';
 import type { HullBuilder, XYZ } from './kit.ts';
 import { spines } from './parts.ts';
 import { clamp01, lerp, wave } from '../curves.ts';
+import { FULL_TURN } from '../angles.ts';
 
 export const kraken: HullBuilder = (m, k) => {
   const g = new THREE.Group();
@@ -25,7 +26,7 @@ export const kraken: HullBuilder = (m, k) => {
   const z0 = -0.03, noise = makeNoise(77);
   [[0.4, 0.25], [0.21, 0.29], [0.0, 0.31], [-0.21, 0.3], [-0.42, 0.26]].forEach(([x, r], i) => {
     const f = girth(x), h = 0.03 + 0.21 * f - z0, w = 0.425 * f + 0.045, l = r * 0.62;
-    const shell = new THREE.SphereGeometry(1, 72, 28, 0, PI * 2, 0, PI / 2).rotateX(PI / 2);
+    const shell = new THREE.SphereGeometry(1, 72, 28, 0, FULL_TURN, 0, PI / 2).rotateX(PI / 2);
     const p = shell.attributes.position, col = new Float32Array(p.count * 3);
     for (let j = 0; j < p.count; j++) {
       const px = p.getX(j), py = p.getY(j), pz = p.getZ(j), out = Math.abs(py);
@@ -69,7 +70,7 @@ export const kraken: HullBuilder = (m, k) => {
   // The maw: a ring of lips and teeth round a glowing gullet, inside the crown of tentacles.
   k.mesh(new THREE.TorusGeometry(0.105, 0.03, 12, 36).rotateY(PI / 2).scale(1, 1, 0.8), flesh, [0.62, 0, 0], g);
   for (let i = 0; i < 16; i++) {
-    const a = (i / 16) * PI * 2;
+    const a = (i / 16) * FULL_TURN;
     const tooth = k.mesh(new THREE.ConeGeometry(0.011, 0.075, 6).translate(0, 0.03, 0).rotateZ(-PI / 2 + 0.5), bone, [0.63, Math.cos(a) * 0.1, Math.sin(a) * 0.08], g);
     tooth.rotation.x = a + PI;
   }
@@ -84,7 +85,7 @@ export const kraken: HullBuilder = (m, k) => {
   };
   const tentacles: { pivot: THREE.Group; phase: number }[] = [];
   for (let i = 0; i < 8; i++) {
-    const a = ((i + 0.5) / 8) * PI * 2;
+    const a = ((i + 0.5) / 8) * FULL_TURN;
     const pivot = k.moving(new THREE.Group());
     pivot.position.set(0.6, Math.cos(a) * 0.15, Math.sin(a) * 0.07);
     const dy = Math.cos(a) * 0.2, dz = Math.sin(a) * 0.05, reach = i % 2 ? 1 : 0.8;

@@ -15,6 +15,7 @@ import type { Campaign, Outcome, Place } from '../src/campaign.ts';
 import { NO_TALLY, withResult } from '../src/tally.ts';
 import { NOBODY } from '../src/sim/common.ts';
 import { wellEquipped } from './helpers.ts';
+import { toDegrees, radians } from '../src/angles.ts';
 
 const { keptCampaignNews } = await import('../src/campaign-ui.tsx'); // (which only bare-game.ts makes Node able to read)
 
@@ -2753,7 +2754,7 @@ test('the map lies tilted: its far side is smaller and flatter, its rows closer 
 test('the ark points where it goes on the map, straight up too', () => {
   const from = { x: 3, y: 3 }, way = (x: number, y: number) => headingTo(from, { x: 3 + x, y: 3 + y });
   assert.equal(way(0, 0), null);
-  assert.deepEqual([way(0, -2), way(2, 0), way(0, 2)].map((a) => Math.round((Number(a) * 180) / Math.PI)), [0, 90, 180]);
+  assert.deepEqual([way(0, -2), way(2, 0), way(0, 2)].map((a) => Math.round(toDegrees(radians(Number(a))))), [0, 90, 180]);
 });
 
 test('other ships get other pictures', async () => {

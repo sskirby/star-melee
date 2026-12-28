@@ -13,7 +13,8 @@ import { ability } from './helpers.ts';
 import { config, ships, game, calm, still, weightless, byId, duel, run, withAbility } from './arena.ts';
 import type { Drone, Projectile, Ship } from '../src/sim.ts';
 import type { Input, ShipConfig, Slot } from '../src/types.ts';
-import { angleOf, normAngle, radians } from '../src/angles.ts';
+import { normAngle, radians } from '../src/angles.ts';
+import { speedOf, courseOf } from '../src/motion.ts';
 
 test('every ship config loads with both abilities', () => {
   assert.ok(ships.length >= 2);
@@ -38,7 +39,7 @@ test('a shot flies at the speed it is made for, and what its ship adds to that t
     s.vx = Math.cos(s.angle) * forward; s.vy = Math.sin(s.angle) * forward;
     w.useAbility(s, 'primary');
     w.step([{}, {}]);
-    return Math.round(Math.hypot(w.projectiles[0].vx, w.projectiles[0].vy));
+    return Math.round(speedOf(w.projectiles[0]));
   };
   const top = config.physics.absoluteMaxSpeed;
   assert.deepEqual([flies(700, 0), flies(700, 300), flies(top + 150, 0), flies(top + 150, 300)], [700, top, top + 150, top + 150]);
@@ -398,7 +399,7 @@ test('improbability drives, and pulses with them, do the same whichever player i
     assert.deepEqual(one, two, `swap and ${kind}`);
   }
   // The ring goes off where the ship was, so that is where it pushes.
-  const pushed = bothWays(byId('concord_explorer'), drive('swap'), [SECOND, SECOND], (_, w) => w.asteroids.map((r) => Math.hypot(r.vx, r.vy) > 1), (a, b, w) => {
+  const pushed = bothWays(byId('concord_explorer'), drive('swap'), [SECOND, SECOND], (_, w) => w.asteroids.map((r) => speedOf(r) > 1), (a, b, w) => {
     for (const s of [a, b]) w.spawnAsteroid({ x: s.x + 10, y: s.y + 100, vx: 0, vy: 0, r: 10 });
   });
   assert.deepEqual(pushed.map((r) => r.a), [[true, false], [true, false]]);
@@ -569,7 +570,7 @@ test('outside the slingshot zone, thrust stops at top speed', () => {
   const f = far.ships[0];
   f.x = far.centralBody.x + 1000; f.y = far.centralBody.y; f.vx = f.vy = 0; f.angle = radians(Math.PI / 2);
   let farTop = 0;
-  for (let i = 0; i < 3 / far.dt; i++) { far.step([{ thrust: true }]); farTop = Math.max(farTop, Math.hypot(f.vx, f.vy)); }
+  for (let i = 0; i < 3 / far.dt; i++) { far.step([{ thrust: true }]); farTop = Math.max(farTop, speedOf(f)); }
   assert.ok(farTop <= f.cfg.maxSpeed + 1e-6, `outside: ${farTop} > ${f.cfg.maxSpeed}`);
 });
 
@@ -584,7 +585,7 @@ test('inside the slingshot zone, thrust passes top speed, up to the zone\'s cap'
   let top = 0;
   while (w.inSlingshotZone(s) || s.y < w.centralBody.y) {
     w.step([{ thrust: true }]);
-    if (w.inSlingshotZone(s)) top = Math.max(top, Math.hypot(s.vx, s.vy));
+    if (w.inSlingshotZone(s)) top = Math.max(top, speedOf(s));
   }
   assert.ok(top > s.cfg.maxSpeed * 1.2, `inside the zone thrust reached only ${top}`);
   assert.ok(top <= s.cfg.maxSpeed * zone.maxSpeedMultiplier + 1e-6);
@@ -661,7 +662,7 @@ test('a ship that only coasts through a dive leaves faster than it came, and one
       nearest = Math.min(nearest, d); furthest = Math.max(furthest, d);
     }
     assert.equal(s.crew, crew, 'it never touched the surface');
-    return { speed: Math.hypot(s.vx, s.vy), nearest, furthest };
+    return { speed: speedOf(s), nearest, furthest };
   };
   const dive = coast(-3.5, 2.9, 200, 0);
   assert.ok(dive.nearest < 3 && dive.speed > 215, `in at 200, out at ${dive.speed} after passing ${dive.nearest} radii out`);
@@ -683,10 +684,10 @@ test('an ordinary dive with the engine on throws every ship out at twice its top
       Object.assign(s, { x: -600, y: aim, vx: cfg.maxSpeed * 0.6, vy: 0, angle: radians(0) });
       let inside = false;
       for (let t = 0; t < 12 && s.crew === crew; t += w.dt) {
-        const off = normAngle(angleOf(s.vx, s.vy) - s.angle);
+        const off = normAngle(courseOf(s) - s.angle);
         w.step([{ thrust: w.inSlingshotZone(s) && Math.abs(off) < 0.6, left: off > 0.05, right: off < -0.05 }]);
         inside ||= w.inSlingshotZone(s);
-        if (inside && Math.hypot(s.x, s.y) > 800) { best = Math.max(best, Math.hypot(s.vx, s.vy) / cfg.maxSpeed); break; }
+        if (inside && Math.hypot(s.x, s.y) > 800) { best = Math.max(best, speedOf(s) / cfg.maxSpeed); break; }
       }
     }
     if (best < 2) slow.push(`${cfg.id} ${best.toFixed(2)}`);

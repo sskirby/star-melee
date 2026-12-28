@@ -9,6 +9,7 @@ import { PI, NAV, V3 } from './kit.ts';
 import type { HullBuilder, XYZ } from './kit.ts';
 import { blocks, pipe, plate, row, steel, vent } from './parts.ts';
 import { wave } from '../curves.ts';
+import { FULL_TURN } from '../angles.ts';
 
 /** A pitched roof with its ridge along X, `length` by `width` and `height` tall, standing on z = 0. */
 function gable(length: number, width: number, height: number): THREE.BufferGeometry {
@@ -140,7 +141,7 @@ export const cathedral: HullBuilder = (m, k) => {
   k.mesh(gable(0.17, 0.175, 0.095), slate, [-0.6, 0, deck + 0.14], g);
   k.mesh(new THREE.BoxGeometry(0.17, 0.01, 0.014), gilt, [-0.6, 0, deck + 0.237], g);
   k.mesh(new THREE.CylinderGeometry(0.08, 0.085, 0.13, 28).rotateX(PI / 2), H, [-0.69, 0, deck + 0.065], g);
-  k.mesh(new THREE.SphereGeometry(0.086, 28, 10, 0, PI * 2, 0, PI / 2).rotateX(PI / 2), slate, [-0.69, 0, deck + 0.13], g);
+  k.mesh(new THREE.SphereGeometry(0.086, 28, 10, 0, FULL_TURN, 0, PI / 2).rotateX(PI / 2), slate, [-0.69, 0, deck + 0.13], g);
   for (let i = 0; i < 6; i++) k.mesh(new THREE.TorusGeometry(0.088, 0.004, 5, 20, PI).rotateX(PI / 2), gilt, [-0.69, 0, deck + 0.13], g).rotation.z = (i / 6) * PI;
   blocks(k, g, [[0.5, 0.115], [0.42, 0.125], [0.42, 0.165], [0.5, 0.165]], deck, { cell: 0.03, height: 0.03, material: H });
 

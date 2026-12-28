@@ -7,7 +7,7 @@ import { byId, duel, run, weightless, withAbility } from './arena.ts';
 import { AIPilot } from '../src/ai.ts';
 import { bombsUs, willTrip } from '../src/ai/projectile.ts';
 import { untilBlast } from '../src/ai/threats.ts';
-import { radians } from '../src/angles.ts';
+import { radians, fromDegrees } from '../src/angles.ts';
 import { roasts } from '../src/roast.ts';
 import type { Part, Platform, ShotSpec } from '../src/entities.ts';
 import type * as THREE from 'three';
@@ -334,7 +334,7 @@ function falling(id: string, noseOff: number) {
   const { w, s, t } = duel(id, 'dominion_wedge', { rules: weightless });
   Object.assign(t, { x: 2300, y: -1300 });
   const well = open(w, t, 0, 400, true);
-  Object.assign(s, { x: well.r + s.r + 60, y: 400, vx: -150, angle: radians(Math.PI - noseOff * Math.PI / 180), energy: s.cfg.energy.max });
+  Object.assign(s, { x: well.r + s.r + 60, y: 400, vx: -150, angle: radians(Math.PI - fromDegrees(noseOff)), energy: s.cfg.energy.max });
   return new AIPilot(w, s).think();
 }
 

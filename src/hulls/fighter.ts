@@ -6,6 +6,7 @@ import * as THREE from 'three';
 import { PI, NAV } from './kit.ts';
 import type { HullBuilder } from './kit.ts';
 import { canopy, collar, hatch, jets, pipe, plate, row, steel, vent } from './parts.ts';
+import { FULL_TURN } from '../angles.ts';
 
 export const fighter: HullBuilder = (m, k) => {
   const g = new THREE.Group();
@@ -53,7 +54,7 @@ export const fighter: HullBuilder = (m, k) => {
       collar(k, g, [-0.46, py, pz], 0.101, 0.018, grey);
       collar(k, g, [-0.62, py, pz], 0.096, 0.014, metal);
       for (let i = 0; i < 10; i++) {
-        const a = (i / 10) * PI * 2;
+        const a = (i / 10) * FULL_TURN;
         k.mesh(new THREE.BoxGeometry(0.12, 0.008, 0.022), metal, [-0.54, py + Math.sin(a) * 0.1, pz + Math.cos(a) * 0.1], g).rotation.x = -a;
       }
       jets(k, g, [-0.33, py + sy * 0.1, pz], 0.05, sy);

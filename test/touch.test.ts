@@ -2,9 +2,8 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { dragStick, pressStick, readStick, steerToward } from '../src/touch.ts';
-import { normAngle } from '../src/angles.ts';
+import { fromDegrees, normAngle } from '../src/angles.ts';
 
-const DEG = Math.PI / 180;
 /** Steer a ship at `angle` toward `target`, measuring how far off it is as Game.touchAim does. */
 const steer = (angle: number, target: number, step: number) => steerToward(normAngle(target - angle), step);
 
@@ -61,7 +60,7 @@ test('steering turns neither way within half a step of the heading', () => {
 
 test('steering settles on the heading without rocking', () => {
   for (const [from, to, rate] of [[0, 2, 240], [1, -2.5, 55], [-3, 3, 120]]) {
-    const step = rate * DEG / 60;
+    const step = fromDegrees(rate) / 60;
     let a = from, turns = 0;
     for (let t = 0; t < 600; t++) {
       const k = steer(a, to, step);
@@ -74,7 +73,7 @@ test('steering settles on the heading without rocking', () => {
 });
 
 test('it turns no faster than holding the key would', () => {
-  const step = 90 * DEG / 60;
+  const step = fromDegrees(90) / 60;
   let a = 0, ticks = 0;
   while (Math.abs(normAngle(Math.PI / 2 - a)) > step / 2) {
     const k = steer(a, Math.PI / 2, step);

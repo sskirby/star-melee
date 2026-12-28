@@ -4,6 +4,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { EDGE_GAP, placePointers, type Pointer } from '../src/edge-pointers.ts';
 import type { Box } from '../src/ui-layout.ts';
+import { fromDegrees } from '../src/angles.ts';
 
 const box = (left: number, top: number, width: number, height: number): Box => ({ left, top, width, height });
 const label = (x: number, y: number, width = 100, height = 20): Pointer => ({ way: { x, y }, width, height });
@@ -44,7 +45,7 @@ test('all the way round, on big and small windows, a pointer lies over nothing, 
     [{ width: 667, height: 375 }, [box(10, 10, 150, 41), box(507, 10, 150, 41), box(312, 10, 44, 44), box(557, 331, 98, 32)]],
     [{ width: 568, height: 320 }, [box(10, 10, 248, 75), box(310, 10, 248, 75), box(262, 10, 44, 44), box(8, 220, 552, 52)]],
   ] as const) for (const [width, height] of [[118, 22], [36, 22], [200, 22]]) for (let turn = 0; turn < 360; turn += 0.5) {
-    const a = turn / 180 * Math.PI, way = { x: 2000 * Math.cos(a), y: 2000 * Math.sin(a) };
+    const a = fromDegrees(turn), way = { x: 2000 * Math.cos(a), y: 2000 * Math.sin(a) };
     const [{ x, y }] = placePointers([{ way, width, height }], window, [...taken]), when = `${turn} degrees, ${width} wide, at ${window.width} x ${window.height}: ${x}, ${y}`;
     const gapTo = (b: Box) => Math.max(Math.abs(x - b.left - b.width / 2) - (width + b.width) / 2, Math.abs(y - b.top - b.height / 2) - (height + b.height) / 2);
     const gapToEdge = Math.min(x - width / 2, window.width - x - width / 2, y - height / 2, window.height - y - height / 2);

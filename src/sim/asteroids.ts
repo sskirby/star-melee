@@ -14,6 +14,7 @@ import type { Moving, Point } from '../entities.ts';
 import { unseen } from '../framing.ts';
 import { willHit } from './ward.ts';
 import { cos, hypot, sin } from '../trig.ts';
+import { speedOf } from '../motion.ts';
 
 /** Keep a new rock at least this far from a ship's hull. */
 const SHIP_CLEARANCE = 160;
@@ -129,7 +130,7 @@ function showerEntry(world: World, r: number): Moving {
   for (let tries = 0; tries < PLACE_TRIES; tries++) {
     p = world.arena.entryPoint(v.vx, v.vy, world.rng(), world.rng());
     const rock = { ...p, r };
-    if (world.arena.touching(rock, world.centralBody) || !clearSpot(world, rock, hypot(v.vx, v.vy))) continue;
+    if (world.arena.touching(rock, world.centralBody) || !clearSpot(world, rock, speedOf(v))) continue;
     if (hidden(world, rock)) return { ...p, ...v };
     clear ??= p;
   }

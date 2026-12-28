@@ -11,6 +11,7 @@ import { approach } from '../curves.ts';
 import type { HullBuilder } from './kit.ts';
 import { canopy as framed, collar, hatch, pipe, plate, row, steel, vent } from './parts.ts';
 import { wrap } from './shapes.ts';
+import { FULL_TURN } from '../angles.ts';
 
 /** How quickly it changes shape: after 1 / this many seconds, about two thirds of the way there. (12% of the way each 60th of a second.) */
 const TRANSFORM_RATE = 7.67;
@@ -139,7 +140,7 @@ export const valkyrie: HullBuilder = (m, k) => {
   k.mesh(k.rbox(0.2, 0.055, 0.06, 0.015), grey, [0.2, 0, 0], arm);
   k.mesh(new THREE.CylinderGeometry(0.036, 0.036, 0.05, 20).rotateX(PI / 2), grey, [0.18, 0, -0.035], arm);
   for (let i = 0; i < 3; i++) {
-    const a = (i / 3) * PI * 2;
+    const a = (i / 3) * FULL_TURN;
     k.mesh(new THREE.CylinderGeometry(0.008, 0.008, 0.24, 8).rotateZ(PI / 2), grey, [0.41, Math.sin(a) * 0.013, Math.cos(a) * 0.013], arm);
   }
   for (const x of [0.32, 0.42, 0.52]) collar(k, arm, [x, 0, 0], 0.025, 0.02, grey);

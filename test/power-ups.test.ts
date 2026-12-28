@@ -5,12 +5,13 @@ import assert from 'node:assert/strict';
 import { World, type SimEvent } from '../src/sim.ts';
 import { AIPilot } from '../src/ai.ts';
 import { ability } from './helpers.ts';
-import { normAngle, radians } from '../src/angles.ts';
+import { normAngle, radians, FULL_TURN } from '../src/angles.ts';
 import { hashWorld, loadWorld, saveWorld } from '../src/netstate.ts';
 import { spawnPowerUp } from '../src/sim/power-ups.ts';
 import { burst } from '../src/sim/projectiles.ts';
 import { byId, calm, config, duel, game, oneBody, run, still, weightless } from './arena.ts';
 import type { BuffAbility, GameConfig, PowerUpKind } from '../src/types.ts';
+import { speedOf } from '../src/motion.ts';
 
 /** `rules` with power-ups on. */
 const withPowerUps = (rules: GameConfig, patch: Partial<GameConfig['powerUps']> = {}): GameConfig => ({ ...rules, powerUps: { ...config.powerUps, ...patch } });
@@ -96,7 +97,7 @@ test('left alone it circles the central body, slowly, inside the slingshot zone,
       const far = w.arena.distance(p, w.centralBody) / w.centralBody.r;
       assert.ok(p.alive && far > 2.5 && far < 4.6, `${far} radii from a ${type} of size ${size}`);
       // Slower than gravity alone would have it, and neither falling nor drifting off.
-      const share = Math.hypot(p.vx, p.vy) / Math.sqrt(w.GM / w.arena.distance(p, w.centralBody));
+      const share = speedOf(p) / Math.sqrt(w.GM / w.arena.distance(p, w.centralBody));
       assert.ok(Math.abs(share - cfg.orbitSpeedMultiplier) < 0.03, `${share} of the speed of an orbit`);
     }
   }
@@ -242,7 +243,7 @@ test('a ship that skims the central body does not draw one down into it', () => 
   const { w, s, p } = floating(160), { centralBody: body, arena } = w, low = body.r + s.r + 5;
   p.vx = -Math.sqrt(w.GM / 160) * cfg.orbitSpeedMultiplier;
   for (let i = 0; i < 2 / w.dt && p.alive; i++) {
-    arena.placeFrom(s, body, radians(Math.PI * 2 / 3 + i * w.dt * 3), low);
+    arena.placeFrom(s, body, radians(FULL_TURN / 3 + i * w.dt * 3), low);
     Object.assign(s, { vx: 0, vy: 0 });
     w.step();
     assert.ok(arena.distance(p, body) > body.r + p.r, `it touches the body after ${i} steps`);
@@ -357,14 +358,14 @@ test('overdrive makes a ship faster and quicker to turn, on top of a buff of its
   w.step();
   Object.assign(s, { x: 0, y: 1200 }); // clear of the slingshot zone
   run(w, 2, [{ thrust: true }]);
-  assert.ok(Math.abs(Math.hypot(s.vx, s.vy) - s.cfg.maxSpeed * what.maxSpeedMultiplier!) < 1);
+  assert.ok(Math.abs(speedOf(s) - s.cfg.maxSpeed * what.maxSpeedMultiplier!) < 1);
   /** How far it turns in one step. */
   const turned = () => { const from = s.angle; w.step([{ left: true }]); return normAngle(s.angle - from); };
   const boosted = turned();
   const own = { maxSpeedMultiplier: 1.2 } as BuffAbility;
   s.buff = { ab: own, t: 9 };
   run(w, 2, [{ thrust: true }]);
-  assert.ok(Math.abs(Math.hypot(s.vx, s.vy) - s.cfg.maxSpeed * what.maxSpeedMultiplier! * 1.2) < 1);
+  assert.ok(Math.abs(speedOf(s) - s.cfg.maxSpeed * what.maxSpeedMultiplier! * 1.2) < 1);
   s.boost = s.buff = null;
   assert.ok(Math.abs(boosted - turned() * what.turnMultiplier!) < 1e-9);
 });

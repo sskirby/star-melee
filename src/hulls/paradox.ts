@@ -7,6 +7,7 @@ import { PI } from './kit.ts';
 import type { HullBuilder } from './kit.ts';
 import { pipe } from './parts.ts';
 import { wave } from '../curves.ts';
+import { FULL_TURN } from '../angles.ts';
 
 export const paradox: HullBuilder = (m, k) => {
   const g = new THREE.Group();
@@ -39,7 +40,7 @@ export const paradox: HullBuilder = (m, k) => {
   // The four walls: each a pair of tall leaves, with moulded panels below and a window of six panes above.
   for (let f = 0; f < 4; f++) {
     const face = new THREE.Group(), aft = f === 2;
-    face.rotation.z = (f / 4) * PI * 2;
+    face.rotation.z = (f / 4) * FULL_TURN;
     box.add(face);
     k.mesh(k.rbox(0.05, 0.54, 0.06, 0.01), frame, [0.302, 0, 0.29], face); // lintel
     k.mesh(new THREE.BoxGeometry(0.012, 0.46, 0.012), brass, [0.328, 0, 0.27], face);
@@ -70,7 +71,7 @@ export const paradox: HullBuilder = (m, k) => {
   k.mesh(k.lathe([[-0.295, 0.13], [-0.335, 0.13], [-0.35, 0.115], [-0.335, 0.095], [-0.31, 0.092]].reverse() as [number, number][], 48), brass, [0, 0, -0.03], box);
   k.mesh(new THREE.CircleGeometry(0.094, 40).rotateY(-PI / 2), k.glow(m.engine, 1.1), [-0.315, 0, -0.03], box);
   for (let i = 0; i < 8; i++) {
-    const a = (i / 8) * PI * 2;
+    const a = (i / 8) * FULL_TURN;
     k.mesh(new THREE.BoxGeometry(0.01, 0.007, 0.06), brass, [-0.322, Math.sin(a) * 0.066, -0.03 + Math.cos(a) * 0.066], box).rotation.x = -a + 0.5;
     k.mesh(new THREE.SphereGeometry(0.008, 10, 8), frame, [-0.342, Math.sin(a + 0.39) * 0.117, -0.03 + Math.cos(a + 0.39) * 0.117], box);
   }
@@ -84,7 +85,7 @@ export const paradox: HullBuilder = (m, k) => {
   k.mesh(new THREE.CircleGeometry(0.214, 80), inset, [0, 0, top + 0.006], box);
   k.mesh(new THREE.TorusGeometry(0.15, 0.0035, 6, 80), brass, [0, 0, top + 0.007], box);
   for (let i = 0; i < 60; i++) {
-    const a = (i / 60) * PI * 2, hour = i % 5 === 0, r = hour ? 0.186 : 0.199;
+    const a = (i / 60) * FULL_TURN, hour = i % 5 === 0, r = hour ? 0.186 : 0.199;
     k.mesh(new THREE.BoxGeometry(hour ? 0.044 : 0.018, hour ? 0.011 : 0.004, 0.005), brass, [Math.cos(a) * r, Math.sin(a) * r, top + 0.008], box).rotation.z = a;
   }
   for (const x of [1, -1]) for (const y of [1, -1]) {
@@ -104,7 +105,7 @@ export const paradox: HullBuilder = (m, k) => {
   const shine = k.live(k.glow('#ffffff', 1.5));
   k.mesh(new THREE.CapsuleGeometry(0.022, 0.03, 6, 20).rotateX(PI / 2), shine, [0, 0, top + 0.075], box);
   for (let i = 0; i < 6; i++) {
-    const a = (i / 6) * PI * 2;
+    const a = (i / 6) * FULL_TURN;
     k.mesh(new THREE.CylinderGeometry(0.004, 0.004, 0.08, 8).rotateX(PI / 2), brass, [Math.cos(a) * 0.038, Math.sin(a) * 0.038, top + 0.075], box);
   }
   k.mesh(k.disc([[0.03, 0], [0.047, 0], [0.047, 0.006], [0.03, 0.012], [0.026, 0.008]], 40), brass, [0, 0, top + 0.113], box); // (open in the middle, so the light shows from above)
@@ -119,7 +120,7 @@ export const paradox: HullBuilder = (m, k) => {
     k.mesh(k.disc([[r - 0.012, -0.012], [r + 0.012, -0.012], [r + 0.012, 0.012], [r - 0.012, 0.012], [r - 0.012, -0.012]], 128), metal, [0, 0, 0], wheel);
     for (const z of [0.013, -0.013]) k.mesh(new THREE.TorusGeometry(r, 0.0035, 6, 128), k.glow(i ? '#7fd8ff' : '#ffe07a', 1, 0.85), [0, 0, z], wheel);
     for (let j = 0; j < 72; j++) {
-      const a = (j / 72) * PI * 2, long = j % 6 === 0;
+      const a = (j / 72) * FULL_TURN, long = j % 6 === 0;
       if (j % 12) k.mesh(new THREE.BoxGeometry(long ? 0.02 : 0.011, 0.005, long ? 0.02 : 0.012), metal, [Math.cos(a) * (r + 0.016), Math.sin(a) * (r + 0.016), 0], wheel).rotation.z = a;
       else {
         k.mesh(new THREE.OctahedronGeometry(0.017, 1), k.glow('#ffffff', 1), [Math.cos(a) * r, Math.sin(a) * r, 0], wheel);

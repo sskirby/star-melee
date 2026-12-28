@@ -6,6 +6,7 @@ import * as THREE from 'three';
 import { PI } from './kit.ts';
 import type { HullBuilder } from './kit.ts';
 import { collar, pipe, row, steel } from './parts.ts';
+import { FULL_TURN } from '../angles.ts';
 
 export const swarm: HullBuilder = (m, k) => {
   const g = new THREE.Group();
@@ -21,7 +22,7 @@ export const swarm: HullBuilder = (m, k) => {
   k.mesh(new THREE.SphereGeometry(0.33, 48, 28), H, [0, 0, 0], g);
   k.mesh(k.disc([[0.32, -0.03], [0.345, -0.025], [0.35, 0], [0.345, 0.025], [0.32, 0.03]], 48), shade, [0, 0, 0], g);
   for (let i = 0; i < 12; i++) {
-    const a = ((i + 0.5) / 12) * PI * 2, rib = new THREE.Group();
+    const a = ((i + 0.5) / 12) * FULL_TURN, rib = new THREE.Group();
     rib.rotation.z = a;
     g.add(rib);
     // A meridian strap, bent over the pod from the waist to the hatch.
@@ -40,7 +41,7 @@ export const swarm: HullBuilder = (m, k) => {
   k.mesh(k.lathe([[0.27, 0.2], [0.325, 0.19], [0.345, 0.168], [0.33, 0.155], [0.3, 0.155]], 8), shade, [0, 0, 0.0], g);
   k.mesh(new THREE.CircleGeometry(0.165, 8).rotateY(PI / 2), k.glass('#101820'), [0.332, 0, 0], g);
   k.mesh(new THREE.TorusGeometry(0.06, 0.009, 6, 8).rotateY(PI / 2), metal, [0.338, 0, 0], g);
-  for (let i = 0; i < 8; i++) k.mesh(new THREE.BoxGeometry(0.014, 0.012, 0.1).translate(0, 0, 0.11), metal, [0.338, 0, 0], g).rotation.x = (i / 8) * PI * 2;
+  for (let i = 0; i < 8; i++) k.mesh(new THREE.BoxGeometry(0.014, 0.012, 0.1).translate(0, 0, 0.11), metal, [0.338, 0, 0], g).rotation.x = (i / 8) * FULL_TURN;
   // Tail: an engine housing with louvres above the two exhausts.
   k.mesh(k.rbox(0.12, 0.34, 0.16, 0.03), shade, [-0.28, 0, 0], g);
   row(k, g, [-0.29, -0.12, 0.084], [-0.29, 0.12, 0.084], 7, [0.07, 0.016, 0.014], metal);

@@ -8,6 +8,7 @@ import * as THREE from 'three';
 import { PI, NAV, V3 } from './kit.ts';
 import type { HullBuilder } from './kit.ts';
 import { hatch, jets, pipe, row, steel } from './parts.ts';
+import { FULL_TURN } from '../angles.ts';
 
 /** How round the hull is: its height over its width. */
 const SQUASH = 0.72;
@@ -43,7 +44,7 @@ export const heighliner: HullBuilder = (m, k) => {
       for (const [d, r] of [[0.084, 0.263], [0.102, 0.259]]) hoop(x + s * d, r, 0.01, dusk);
     }
     // Bosses round the engraved band.
-    for (let i = 0; i < 16; i++) k.mesh(new THREE.SphereGeometry(0.01, 8, 4), bronze, [0, 0, 0], on(x, (i / 16) * PI * 2, 0.263));
+    for (let i = 0; i < 16; i++) k.mesh(new THREE.SphereGeometry(0.01, 8, 4), bronze, [0, 0, 0], on(x, (i / 16) * FULL_TURN, 0.263));
   }
   hoop(0.52, 0.243, 0.03, bronze);
   hoop(0.585, 0.203, 0.022, A);
@@ -64,7 +65,7 @@ export const heighliner: HullBuilder = (m, k) => {
       k.mesh(new THREE.RingGeometry(0.04, 0.048, 32), k.glow('#ffb45a', 0.9, 0.8), [0, 0, 0.0085], port);
       row(k, port, [0.025, 0, 0.009], [-0.025, 0, 0.009], 3, [0.008, 0.07, 0.004], metal);
       for (let i = 0; i < 8; i++) {
-        const a = (i / 8) * PI * 2 + PI / 8;
+        const a = (i / 8) * FULL_TURN + PI / 8;
         k.mesh(new THREE.BoxGeometry(0.024, 0.014, 0.018), dusk, [Math.cos(a) * 0.073, Math.sin(a) * 0.073, 0.008], port).rotation.z = a;
       }
       // Small hatches and a row of lit decks beside it.
@@ -90,7 +91,7 @@ export const heighliner: HullBuilder = (m, k) => {
   tank.scale.set(1, 1, 0.8);
   k.mesh(new THREE.TorusGeometry(0.174, 0.009, 8, 48), bronze, [0.84, 0, 0], g);
   for (let i = 0; i < 6; i++) {
-    const a = ((i + 0.5) / 6) * PI * 2, c = Math.cos(a), s = Math.sin(a) * 0.8;
+    const a = ((i + 0.5) / 6) * FULL_TURN, c = Math.cos(a), s = Math.sin(a) * 0.8;
     const claw = [[0.67, 0.15], [0.74, 0.158], [0.84, 0.182], [0.93, 0.16], [0.985, 0.105]].map(([x, r]) => V3(x, c * r, s * r));
     k.mesh(k.taperTube(claw, 0.016, 0.004, 20, 8), bronze, [0, 0, 0], g);
   }
@@ -103,7 +104,7 @@ export const heighliner: HullBuilder = (m, k) => {
   // The stern: the fold engine's ring, flanged and coiled, round the four thrusters.
   k.mesh(k.lathe([[-0.95, 0.0], [-0.95, 0.19], [-0.9, 0.2]], 48), black, [0, 0, 0], g).scale.z = SQUASH + 0.08;
   band(-0.94, [[-0.03, 0.2], [-0.035, 0.235], [-0.02, 0.25], [0.02, 0.25], [0.035, 0.235], [0.03, 0.2]], carved);
-  for (let i = 0; i < 16; i++) k.mesh(new THREE.BoxGeometry(0.085, 0.02, 0.022), i % 4 ? dusk : bronze, [0, 0, 0], on(-0.94, (i / 16) * PI * 2, 0.248));
+  for (let i = 0; i < 16; i++) k.mesh(new THREE.BoxGeometry(0.085, 0.02, 0.022), i % 4 ? dusk : bronze, [0, 0, 0], on(-0.94, (i / 16) * FULL_TURN, 0.248));
   const engines = [];
   for (const [y, z] of [[0.09, 0.05], [-0.09, 0.05], [0.09, -0.06], [-0.09, -0.06]]) engines.push(k.nozzle(g, -0.95, y, z, 0.06, 0.07));
   return {

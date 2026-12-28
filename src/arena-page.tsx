@@ -91,7 +91,7 @@ function Page({ config, fights, fail }: { config: Config; fights: readonly Saved
       <div ref={stage} id="stage" className="relative w-full overflow-hidden rounded-lg border border-line bg-black max-sm:flex max-sm:flex-wrap sm:aspect-video sm:max-h-[74vh]">
         <div className="relative w-full max-sm:order-1 max-sm:aspect-4/3 max-sm:max-h-[60vh] sm:absolute sm:inset-0">
           <canvas ref={canvas} className="absolute inset-0 block" aria-label={`${pilot(pair[0]).name} against ${pilot(pair[1]).name}, both in ${ship.name}`} role="img" />
-          {p?.ended && <p id="outcome" className="pointer-events-none absolute inset-x-0 top-1/2 m-0 -translate-y-1/2 text-center text-3xl font-bold [text-shadow:0_2px_12px_#000]">{outcome(p.winner, fight)}</p>}
+          {p?.ended && <p id="outcome" className="pointer-events-none absolute inset-x-0 top-1/2 m-0 -translate-y-1/2 text-center text-3xl font-bold [text-shadow:0_2px_12px_var(--color-black)]">{outcome(p.winner, fight)}</p>}
         </div>
         {[0, 1].map((side) => (
           <div key={side} className={cx(`side${side}`, 'pointer-events-none border-line px-2 py-1.5 transition-opacity duration-500 max-sm:w-1/2 sm:absolute sm:top-2.5 sm:w-[42%] sm:max-w-64 sm:rounded-md sm:border sm:bg-space/70 [&.dead]:opacity-35', side ? 'right-2.5 border-r-3 border-r-(--pc) text-right sm:border-r-3' : 'left-2.5 border-l-3 border-l-(--pc) sm:border-l-3')} style={playerColor(colors[side])}>

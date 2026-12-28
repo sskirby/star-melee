@@ -8,6 +8,7 @@ import type { HullBuilder } from './kit.ts';
 import { collar, hatch, row, steel } from './parts.ts';
 import { radiusAt } from './shapes.ts';
 import { lerp } from '../curves.ts';
+import { FULL_TURN } from '../angles.ts';
 
 export const saucer: HullBuilder = (m, k) => {
   const g = new THREE.Group();
@@ -36,13 +37,13 @@ export const saucer: HullBuilder = (m, k) => {
   k.mesh(new THREE.TorusGeometry(0.46, 0.008, 6, 96), blue, [sx, 0, top(0.46)], g);
   k.mesh(new THREE.TorusGeometry(0.185, 0.007, 6, 64), blue, [sx, 0, top(0.185)], g);
   for (let i = 0; i < 24; i++) {
-    const a = ((i + 0.5) / 24) * PI * 2, inner = top(0.33), outer = top(0.58), spoke = new THREE.BoxGeometry(Math.hypot(0.25, inner - outer), 0.003, 0.004);
+    const a = ((i + 0.5) / 24) * FULL_TURN, inner = top(0.33), outer = top(0.58), spoke = new THREE.BoxGeometry(Math.hypot(0.25, inner - outer), 0.003, 0.004);
     const s = k.mesh(spoke.rotateY(Math.atan2(inner - outer, 0.25)), seam, [sx + Math.cos(a) * 0.455, Math.sin(a) * 0.455, (inner + outer) / 2 + 0.003], g);
     s.rotation.z = a;
   }
   // Tinted panels between the spokes, phaser strips, lifeboat hatches and windows, all the way round.
   for (let i = 0; i < 24; i += 2) {
-    const a = (i / 24) * PI * 2, arc = new THREE.RingGeometry(0.475, 0.525, 8, 1, a - 0.1, 0.2);
+    const a = (i / 24) * FULL_TURN, arc = new THREE.RingGeometry(0.475, 0.525, 8, 1, a - 0.1, 0.2);
     const p = arc.attributes.position;
     for (let j = 0; j < p.count; j++) p.setZ(j, top(Math.hypot(p.getX(j), p.getY(j))) + 0.003);
     arc.computeVertexNormals();
@@ -53,17 +54,17 @@ export const saucer: HullBuilder = (m, k) => {
     k.mesh(strip, k.plain('#a06a3c', { metalness: 0.7 }), [sx, 0, top(0.565) + 0.003], g).rotation.z = side > 0 ? 0.35 : -0.35 - 1.5;
   }
   for (let i = 0; i < 40; i++) {
-    const a = ((i + 0.5) / 40) * PI * 2;
+    const a = ((i + 0.5) / 40) * FULL_TURN;
     on(new THREE.BoxGeometry(0.014, 0.02, 0.006), metal, 0.29, a);
     if (i % 5) on(new THREE.BoxGeometry(0.012, 0.012, 0.005), metal, 0.62, a);
   }
   const win = k.glow(m.windows ?? '#ffe6b0', 1, 0.9);
   for (const [r, n, size] of [[0.636, 84, 0.009], [0.43, 48, 0.008], [0.35, 40, 0.008], [0.145, 20, 0.007]]) {
-    for (let i = 0; i < n; i++) if (k.rng() < 0.72) on(new THREE.BoxGeometry(size, size * 1.6, 0.006), win, r, (i / n) * PI * 2, 0.001);
+    for (let i = 0; i < n; i++) if (k.rng() < 0.72) on(new THREE.BoxGeometry(size, size * 1.6, 0.006), win, r, (i / n) * FULL_TURN, 0.001);
   }
   // Bridge: a stepped tower, a dome, and sensor blisters either side.
   k.mesh(k.disc([[0.085, 0], [0.08, 0.02], [0.055, 0.026], [0.05, 0.04], [0, 0.042]], 40), H, [sx, 0, 0.222], g);
-  k.mesh(new THREE.SphereGeometry(0.04, 24, 8, 0, PI * 2, 0, PI / 2).rotateX(PI / 2), k.glass(), [sx, 0, 0.258], g);
+  k.mesh(new THREE.SphereGeometry(0.04, 24, 8, 0, FULL_TURN, 0, PI / 2).rotateX(PI / 2), k.glass(), [sx, 0, 0.258], g);
   row(k, g, [sx - 0.1, -0.05, 0.215], [sx - 0.1, 0.05, 0.215], 5, [0.02, 0.012, 0.02], metal);
   for (const side of [1, -1]) hatch(k, g, [sx + 0.02, side * 0.24, top(0.24)], 0.022, H);
   // Impulse engines on the saucer's trailing edge.

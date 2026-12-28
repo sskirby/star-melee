@@ -8,6 +8,7 @@ import { V3, PI } from './kit.ts';
 import type { HullBuilder, XYZ } from './kit.ts';
 import { collar, mast, pipe, row, steel, vent } from './parts.ts';
 import { lerp, wave } from '../curves.ts';
+import { FULL_TURN } from '../angles.ts';
 
 export const scrapper: HullBuilder = (m, k) => {
   const g = new THREE.Group(), r = k.rng;
@@ -154,7 +155,7 @@ export const scrapper: HullBuilder = (m, k) => {
     k.mesh(k.taperTube([V3(0.01, 0, 0.03), V3(0.09, 0, 0.11), V3(0.2, 0, 0.09), V3(0.28, 0, 0)], 0.03, 0.005, 20, 8), red, [0, 0, 0], talon);
     k.mesh(new THREE.CylinderGeometry(0.02, 0.02, 0.07, 10), metal, [0.09, 0, 0.105], talon);
     k.mesh(new THREE.CylinderGeometry(0.009, 0.009, 0.1, 8).rotateZ(PI / 2).rotateY(-0.5), metal, [0.07, 0, 0.055], talon);
-    return { finger, talon, turn: (i / 3) * PI * 2 };
+    return { finger, talon, turn: (i / 3) * FULL_TURN };
   });
 
   // Dakka: guns wherever they fit, each with a breech, a jacket of rings and a flared muzzle.

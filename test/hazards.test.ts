@@ -3,7 +3,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { World, type Drone, type Projectile, type Ship, type SimEvent } from '../src/sim.ts';
-import { degrees, radians } from '../src/angles.ts';
+import { degrees, radians, fromDegrees } from '../src/angles.ts';
 import { hashWorld, loadWorld, saveWorld } from '../src/netstate.ts';
 import { inHazardPath } from '../src/sim/hazards.ts';
 import { spawnProjectile } from '../src/sim/projectiles.ts';
@@ -220,7 +220,7 @@ test('a ship sitting in a jet close to the heaviest black hole is thrown clear, 
 test('the jets\' axis keeps turning at its precession rate', () => {
   const { w, h } = around('blackHole', [0, 600]);
   steps(w, 2);
-  assert.ok(Math.abs(h.angle - (jets.precessionDegreesPerSecond * 2 * Math.PI) / 180) < 1e-3, `${h.angle}`);
+  assert.ok(Math.abs(h.angle - fromDegrees(jets.precessionDegreesPerSecond * 2)) < 1e-3, `${h.angle}`);
 });
 
 /** A point beside a flare along +x, the margin asked about, and whether it is in the flare's path. */

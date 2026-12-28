@@ -5,7 +5,7 @@ import { byId, duel, hold, run, ships, weightless, withAbility } from './arena.t
 import { ability, readJson } from './helpers.ts';
 import { loadConfig } from '../src/config.ts';
 import { withUpgrade } from '../src/upgrades.ts';
-import { fromDegrees, normAngle, radians, toDegrees } from '../src/angles.ts';
+import { fromDegrees, normAngle, radians, toDegrees, FULL_TURN } from '../src/angles.ts';
 import { courseOf } from '../src/motion.ts';
 import { hashWorld, loadWorld, saveWorld } from '../src/netstate.ts';
 import { World, type Drone } from '../src/sim.ts';
@@ -43,7 +43,7 @@ function aims(ship: ShipConfig | string, ids: string[], n: number): number[] {
 
 test('swinging gun: shots and beams swing to both sides and back in a sine wave, the first one straight ahead', () => {
   const { angle, shots } = gearOf('swing').swing!;
-  const wave = Array.from({ length: shots + 2 }, (_, i) => angle * Math.sin((i / shots) * 2 * Math.PI));
+  const wave = Array.from({ length: shots + 2 }, (_, i) => angle * Math.sin((i / shots) * FULL_TURN));
   assert.ok(Math.max(...wave) === angle && Math.min(...wave) < -angle * 0.99);
   const beams = ships.filter((s) => s.primary?.type === 'beam' && !s.primary.sweepArc && !s.primary.autoAim).map((s) => s.id);
   assert.ok(beams.some((id) => ability(byId(id), 'primary', 'beam').chargeTime), 'one that charges up too');

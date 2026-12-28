@@ -8,6 +8,7 @@ import { PI, NAV } from './kit.ts';
 import type { HullBuilder } from './kit.ts';
 import { canopy, collar, pipe, plate, row, steel, vent } from './parts.ts';
 import { wrap } from './shapes.ts';
+import { FULL_TURN } from '../angles.ts';
 
 export const dart: HullBuilder = (m, k) => {
   const g = new THREE.Group();
@@ -28,7 +29,7 @@ export const dart: HullBuilder = (m, k) => {
   canopy(k, g, [0.22, 0, 0.065], [0.19, 0.078, 0.075], grey, 3);
   // The robot in its socket: a collar, a blue-banded dome and one eye.
   k.mesh(k.disc([[0.058, 0], [0.058, 0.02], [0.046, 0.024], [0.046, 0]], 28), metal, [-0.05, 0, 0.1], g);
-  k.mesh(new THREE.SphereGeometry(0.044, 24, 10, 0, PI * 2, 0, PI / 2).rotateX(PI / 2), pale, [-0.05, 0, 0.117], g);
+  k.mesh(new THREE.SphereGeometry(0.044, 24, 10, 0, FULL_TURN, 0, PI / 2).rotateX(PI / 2), pale, [-0.05, 0, 0.117], g);
   k.mesh(new THREE.TorusGeometry(0.037, 0.006, 6, 28), A, [-0.05, 0, 0.142], g);
   k.mesh(new THREE.SphereGeometry(0.009, 10, 8), black, [-0.012, 0, 0.142], g);
   // Machinery bay down the back: tanks and boxes in a dark well, pipes over it, a vent at the end.
@@ -72,7 +73,7 @@ export const dart: HullBuilder = (m, k) => {
     k.mesh(new THREE.CircleGeometry(0.07, 24).rotateY(PI / 2), black, [-0.17, y, 0.012], wing);
     k.mesh(k.lathe([[-0.17, 0.028], [-0.12, 0.018], [-0.1, 0]], 16), pale, [0, y, 0.012], wing);
     for (let i = 0; i < 10; i++) {
-      const a = (i / 10) * PI * 2, blade = k.mesh(new THREE.BoxGeometry(0.006, 0.02, 0.05).translate(0, 0, 0.042), pale, [-0.145, y, 0.012], wing);
+      const a = (i / 10) * FULL_TURN, blade = k.mesh(new THREE.BoxGeometry(0.006, 0.02, 0.05).translate(0, 0, 0.042), pale, [-0.145, y, 0.012], wing);
       blade.rotation.x = a;
       const fin = k.mesh(new THREE.BoxGeometry(0.22, 0.008, 0.02).translate(0, 0, 0.096), metal, [-0.6, y, 0.012], wing);
       fin.rotation.x = a;

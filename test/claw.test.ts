@@ -134,7 +134,7 @@ test('a claw whirls its rocks three times round the ship', () => {
 test('whirling rocks stay clear of the hull and go round at the claw\'s own pace', () => {
   const one = whirling(), { w, s, claw, rocks } = one, pace = toRadians(tetherOf(s).spin!.degPerSecond), began = w.time;
   spins(one, () => {
-    if (claw.whirl && w.time > began + 0.5) for (const a of rocks) assert.ok(!w.arena.touching(a, s) && Math.abs(Math.hypot(a.vx, a.vy) / w.arena.distance(a, s) - pace) < 1e-6);
+    if (claw.whirl && w.time > began + 0.5) for (const a of rocks) assert.ok(!w.arena.touching(a, s) && Math.abs(speedOf(a) / w.arena.distance(a, s) - pace) < 1e-6);
   });
 });
 
@@ -296,7 +296,7 @@ test('a power-up on a claw that is lost circles on, and does not fly off as fast
   w.step([{}]); w.step([{}]);
   assert.deepEqual([claw.alive, p.alive, p.held], [false, true, undefined]);
   const orbit = orbitVelocity(w, p);
-  assert.ok(Math.hypot(orbit.vx, orbit.vy) > 0 && Math.hypot(p.vx - orbit.vx, p.vy - orbit.vy) < 5, `${p.vx}, ${p.vy}`);
+  assert.ok(speedOf(orbit) > 0 && Math.hypot(p.vx - orbit.vx, p.vy - orbit.vy) < 5, `${p.vx}, ${p.vy}`);
 });
 
 /** A claw about to give its ship, with this much crew, the power-up it has brought home, as a mine goes off beside the ship: after the step. */
@@ -562,7 +562,7 @@ test('without a returnSpeed a claw comes back as fast as it went out', () => {
   const [claw] = d.w.projectiles;
   assert.ok(until(d.w, () => claw.returning));
   d.w.step([{}]);
-  assert.ok(Math.abs(Math.hypot(claw.vx, claw.vy) - claw.speed) < 1e-6);
+  assert.ok(Math.abs(speedOf(claw) - claw.speed) < 1e-6);
 });
 
 test('a saved world keeps the claw, its ship and its cargo', () => {
@@ -648,7 +648,7 @@ test('a rock let go across the arena\'s edge from the ship flies as fast as any 
     w.step([{}]);
     if (Math.abs(rock.x - s.x) < 1000) continue;
     across++;
-    assert.ok(Math.abs(speedOf(rock) / w.arena.distance(rock, s) - toRadians(ability(s.cfg, 'secondary', 'projectile').tether!.spin!.degPerSecond)) < 0.5, `${Math.hypot(rock.vx, rock.vy)}`);
+    assert.ok(Math.abs(speedOf(rock) / w.arena.distance(rock, s) - toRadians(ability(s.cfg, 'secondary', 'projectile').tether!.spin!.degPerSecond)) < 0.5, `${speedOf(rock)}`);
   }
   assert.ok(across > 10);
 });
