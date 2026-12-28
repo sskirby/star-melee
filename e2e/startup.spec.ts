@@ -1,6 +1,7 @@
 // Before the game is up, and when it breaks: the loading screen, files that don't arrive, frames that
 // fail, and saved tweaks that hang the page. (What the "could not start" screen says of a bad config: e2e/editor.spec.ts.)
 import { test, expect, openGame, waitForGame, noPixels, TWEAKS_KEY } from './fixtures.ts';
+import { globSync } from 'node:fs';
 import type { Page } from '@playwright/test';
 
 test.use({ viewport: { width: 640, height: 400 } });
@@ -19,6 +20,19 @@ test('the title and "Loading" show until the game has its files', async ({ page 
   await waitForGame(page);
   await expect(page.locator('#menu')).toBeVisible();
   await expect(page.locator('#loading')).toHaveCount(0);
+});
+
+test('every config file is asked for before the code has arrived, and only once', async ({ page }) => {
+  let arrive = () => {};
+  const held = new Promise<void>((resolve) => { arrive = resolve; }), asked: string[] = [];
+  await page.route(/\/assets\/.*\.js$/, async (route) => { await held; await route.continue(); });
+  page.on('request', (r) => { const at = r.url().indexOf('/config/'); if (at >= 0) asked.push(r.url().slice(at + 1)); });
+  const files = globSync('config/**/*.json').sort();
+  await openGame(page, { wait: false, until: 'commit' });
+  await expect.poll(() => asked.toSorted()).toEqual(files);
+  arrive();
+  await waitForGame(page);
+  expect(asked.toSorted()).toEqual(files);
 });
 
 test('when the code itself does not arrive, the page says so and offers a reload', async ({ page }) => {

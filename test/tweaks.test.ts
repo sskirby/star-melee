@@ -1042,6 +1042,34 @@ test('a config file that is missing or broken is not asked for again', async (t)
   }
 });
 
+/** The page asked for config/net.json as it opened, and got this. */
+function askedEarly(t: TestContext, answer: Promise<Response>): void {
+  answer.catch(() => {}); // (as on the page)
+  globalThis.earlyFiles = { 'config/net.json': answer };
+  t.after(() => { delete globalThis.earlyFiles; });
+}
+
+test('a config file that the page asked for as it opened is not asked for again', async (t) => {
+  const seen = network(t, 'config/net.json', [() => new Response('{"a":"late"}')]);
+  askedEarly(t, Promise.resolve(new Response('{"a":"early"}')));
+  assert.deepEqual(await browserReadJson('config/net.json'), { a: 'early' });
+  assert.equal(seen.asked, 0);
+});
+
+test('a config file that is read again is asked for anew, as it may have changed', async (t) => {
+  network(t, 'config/net.json', [() => new Response('{"a":"late"}')]);
+  askedEarly(t, Promise.resolve(new Response('{"a":"early"}')));
+  await browserReadJson('config/net.json');
+  assert.deepEqual(await browserReadJson('config/net.json'), { a: 'late' });
+});
+
+test('a config file that did not arrive as the page opened is asked for again', async (t) => {
+  const seen = network(t, 'config/net.json', [() => new Response('{"a":"late"}')]);
+  askedEarly(t, Promise.reject(new TypeError('Failed to fetch')));
+  assert.deepEqual(await browserReadJson('config/net.json'), { a: 'late' });
+  assert.equal(seen.asked, 1);
+});
+
 test('migration 37: tweaked places of the campaign pay what they do now, but for what a player had changed', async () => {
   const file = 'config/campaign.json', { places } = (await loadConfig(fsRead)).campaign, worlds = ['barracks', 'reactor', 'shipyard-world', 'shield-world', 'rebel-world'];
   const before = (p: CampaignPlace) => (worlds.includes(p.id) ? { ...p, eachTurn: { crew: 8 } } : p.id === 'colony' ? { ...p, eachTurn: { crew: 10 } }

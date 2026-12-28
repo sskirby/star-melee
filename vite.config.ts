@@ -5,7 +5,7 @@
 // modder can edit the files of a built copy (or the player's saved tweaks can
 // patch them) without rebuilding. The build copies the folder as-is.
 // (src/shipped-config.ts has a copy of its own, for what a mod leaves out.)
-import { cpSync } from 'node:fs';
+import { cpSync, globSync } from 'node:fs';
 import { readFile } from 'node:fs/promises';
 import path from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
@@ -23,6 +23,22 @@ function copyConfig(): Plugin {
     apply: 'build',
     configResolved(config) { outDir = path.resolve(config.root, config.build.outDir); },
     writeBundle() { cpSync(path.join(root, 'config'), path.join(outDir, 'config'), { recursive: true }); },
+  };
+}
+
+/**
+ * Have the page ask for every config file as it opens, together with its scripts: the game would only do so once those run, and for the ships once it
+ * has their list. It takes the answers from `earlyFiles` (src/config.ts). Not `<link rel="preload">`, which may give an old copy from the browser's cache.
+ */
+function askForConfigEarly(): Plugin {
+  return {
+    name: 'star-melee:ask-for-config-early',
+    transformIndexHtml: { order: 'pre', handler() {
+      const files = globSync('config/**/*.json', { cwd: root }).map((file) => file.replaceAll(path.sep, '/')).sort();
+      // (What went wrong is for the game to say, when it gets to that file.)
+      const ask = `earlyFiles = {}; for (const file of ${JSON.stringify(files)}) (earlyFiles[file] = fetch(file, { cache: 'no-cache' })).catch(() => {});`;
+      return [{ tag: 'script', children: ask, injectTo: 'head' }];
+    } },
   };
 }
 
@@ -68,5 +84,5 @@ export default defineConfig({
   // (Only a release counts its balance version, for the leaderboard: that takes seconds of git, which every start of a server would wait for.)
   define: { __RELEASE__: JSON.stringify(process.env.GITHUB_SHA ?? 'dev'), __BUILT__: String(Date.now()), __RULES__: JSON.stringify(await releaseRules()), __BALANCE__: JSON.stringify(process.env.GITHUB_SHA ? balanceOf(root) : null) },
   // Tailwind writes the CSS for the utility classes the UI uses (styles.css imports it).
-  plugins: [tailwindcss(), copyConfig()],
+  plugins: [tailwindcss(), copyConfig(), askForConfigEarly()],
 });

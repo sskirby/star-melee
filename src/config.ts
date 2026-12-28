@@ -387,9 +387,21 @@ async function fetchJson(path: string, signal?: AbortSignal): Promise<Json> {
   return fetchOnce(path, signal);
 }
 
+declare global {
+  /** The config files that the page asked for as it opened (vite.config.ts), until the game has read them. */
+  var earlyFiles: Record<string, Promise<Response>> | undefined;
+}
+
+/** The answer to what the page asked for as it opened. Only once: whoever reads a file again wants it as it is by then. */
+function earlyAnswer(path: string): Promise<Response> | undefined {
+  const answer = globalThis.earlyFiles?.[path];
+  if (answer) delete globalThis.earlyFiles![path];
+  return answer;
+}
+
 async function fetchOnce(path: string, signal?: AbortSignal): Promise<Json> {
   try {
-    const res = await fetch(path, { cache: 'no-cache', signal });
+    const res = await ((!signal && earlyAnswer(path)) || fetch(path, { cache: 'no-cache', signal }));
     if (res.status >= 500 || res.status === 408 || res.status === 429) throw new Error(String(res.status)); // the server is too busy, or broken
     if (!res.ok) throw new MissingError(`Could not load ${path} (${res.status})`);
     return await res.json();
