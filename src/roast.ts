@@ -1,35 +1,36 @@
-// A light-hearted line for the end-of-round caption when a ship's own piloting
-// killed it: the fatal blow was flying into the central body, a singularity or an asteroid, fast.
+// A light-hearted line for a highlight of the fight (src/highlights.ts) in which a ship's own piloting killed it: the fatal blow was flying into the central body, a singularity or an asteroid, fast.
 // The lines live in config/game.json under "roasts", so mods can add their own.
 
+import type { Ship } from './entities.ts';
 import type { World } from './sim.ts';
 import type { RoastsConfig } from './types.ts';
-import { makeRng } from './util.ts';
+import { makeRng, shuffled } from './util.ts';
 
 /** What a roast calls the black hole that a singularity charge opens. */
 const SINGULARITY = 'the singularity';
 
-/**
- * One roast per ship of this world that died crashing at `topSpeedFraction`
- * of its own top speed or more,
- * in player order. The line is picked from the world's seed, so both players
- * of an online match read the same one.
- */
-export function roasts(world: World, cfg: RoastsConfig): string[] {
-  const out: string[] = [];
-  world.ships.forEach((s, i) => {
-    const crash = s.crashedInto;
-    if (s.alive || !crash || crash.speed < cfg.topSpeedFraction * s.cfg.maxSpeed) return;
-    const lines = cfg[crash.what === 'singularity' ? 'centralBody' : crash.what];
-    if (!lines.length) return;
-    const rng = makeRng((world.seed ^ Math.imul(i + 1, 0x9e3779b1)) >>> 0);
-    const line = lines[Math.floor(rng() * lines.length)];
-    const body = crash.what === 'singularity' ? SINGULARITY : world.theme.centralBody.name;
-    out.push(line
-      .replaceAll('{ship}', s.cfg.name)
-      .replace(/(^|[.!?] )\{body\}/g, (_, before: string) => before + body[0].toUpperCase() + body.slice(1)) // (it starts a sentence)
-      .replaceAll('{body}', body)
-      .replaceAll('{speed}', String(Math.round(crash.speed))));
-  });
-  return out;
+/** How a ship was lost: what it flew into if that is what killed it, and what the central body was called then. */
+export interface Loss { ship: string; maxSpeed: number; crash: Ship['crashedInto']; body: string }
+
+/** The loss of this ship. */
+export const lossOf = (world: World, { cfg, crashedInto }: Ship): Loss => ({ ship: cfg.name, maxSpeed: cfg.maxSpeed, crash: crashedInto, body: crashedInto?.name ?? world.theme.centralBody.name });
+
+/** Line `n` of the lines in an order that the world's seed draws, and then the first again. */
+export const pickLine = (lines: readonly string[], n: number, seed: number): string | undefined => shuffled(lines, makeRng(seed))[n % lines.length];
+
+/** Did it fly itself to death, at `topSpeedFraction` of its own top speed or more? */
+export const isRoasted = ({ crash, maxSpeed }: Loss, cfg: RoastsConfig): boolean => !!crash && crash.speed >= cfg.topSpeedFraction * maxSpeed;
+
+/** The line for a ship that did, if there is any. `n`: how many of the same fight are told before it, which have other lines. */
+export function roast(loss: Loss, cfg: RoastsConfig, seed: number, n = 0): string | null {
+  const { crash } = loss;
+  if (!crash || !isRoasted(loss, cfg)) return null;
+  const line = pickLine(cfg[crash.what === 'singularity' ? 'centralBody' : crash.what], n, seed);
+  if (line === undefined) return null;
+  const body = crash.what === 'singularity' ? SINGULARITY : loss.body;
+  return line
+    .replaceAll('{ship}', loss.ship)
+    .replace(/(^|[.!?] )\{body\}/g, (_, before: string) => before + body[0].toUpperCase() + body.slice(1)) // (it starts a sentence)
+    .replaceAll('{body}', body)
+    .replaceAll('{speed}', String(Math.round(crash.speed)));
 }

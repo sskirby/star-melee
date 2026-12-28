@@ -144,7 +144,7 @@ test('a ship to protect is drawn with the paths of the rocks that will hit it, a
   const mark = page.locator('#rock-marks > :not([hidden])');
   /** How many units of the arena the window is high, with the rock 600 from the ship. */
   const draw = (height: number) => page.evaluate((h) => {
-    const k = window.kirbyMelee, { game, campaign, ships } = k.config, spec = campaign.wards, look = ships.find((s) => s.id === spec.ship)!;
+    const k = window.kirbyMelee, { game, missions, ships } = k.config, spec = missions.wards, look = ships.find((s) => s.id === spec.ship)!;
     k.config.game = { ...game, asteroids: { ...game.asteroids, count: [0, 0] } };
     k.startMatch({ ships: [ships[0].id, ships[1].id], humans: [true, true], seed: 4 });
     k.newWorld([{ ship: ships[0], side: 0 }], 4, { holdOut: { side: 0, seconds: 60, toTheEnd: true }, ward: { side: 0, spec: { ...spec, rocks: { ...spec.rocks, first: 99 } }, look } });

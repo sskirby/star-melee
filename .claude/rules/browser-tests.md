@@ -13,7 +13,7 @@ paths:
   `window.kirbyMelee.tick(1 / 60)` in a loop: one call plays at most a quarter of
   a second, however much you ask for. Call `setRendering(false)` when a test only
   checks state.
-- A fight begins at once in `openGame`'s page, and goes on at once after a pause, unless it is given `countdown: true`. The same goes for the `openGame` and `room` of the unit
+- A fight begins at once in `openGame`'s page, and goes on at once after a pause, unless it is given `countdown: true`. Its result comes at once too, unless it is given `highlights: true`. The same goes for the `openGame` and `room` of the unit
   tests. With a countdown, set `game.startsIn = 0` to get past it (not online): the world stands still until then.
 - Call `noPixels(page)` before `openGame` when a test counts or measures what is drawn but reads
   no pixels. Otherwise software GL draws it all, and the next test on that machine waits for it.

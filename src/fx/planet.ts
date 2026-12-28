@@ -46,7 +46,8 @@ const VERTEX = /* glsl */ `
   uniform vec3 sun; uniform float radius;
   varying vec3 vAt; varying vec3 vSun; varying vec3 vEye;
   void main() {
-    mat3 back = transpose(mat3(modelMatrix)); // (the planet is turned and moved, never stretched)
+    // (The planet is turned, moved and made bigger or smaller, but never stretched one way.)
+    mat3 back = transpose(mat3(modelMatrix)) / dot(modelMatrix[0].xyz, modelMatrix[0].xyz);
     vAt = position / radius;
     vSun = back * sun;
     vEye = back * (cameraPosition - modelMatrix[3].xyz) / radius;
@@ -149,7 +150,7 @@ const RING_VERTEX = /* glsl */ `
   varying vec3 vAt; varying vec3 vSun;
   void main() {
     vAt = position / radius;
-    vSun = transpose(mat3(modelMatrix)) * sun;
+    vSun = normalize(transpose(mat3(modelMatrix)) * sun);
     vec4 seen = modelViewMatrix * vec4(position, 1.0);
     gl_Position = projectionMatrix * seen;
     // As deep as if it were far below: behind the ships, and behind the planet, which draws the near side itself.

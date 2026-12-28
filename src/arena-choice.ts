@@ -13,6 +13,8 @@ export interface ArenaChoice {
   hazards: Hazards;
   /** The id of a rule, SURPRISE for another one in every fight, or null for the usual rules. */
   rule: string | null;
+  /** The central body changes into another whenever a ship is lost, in a melee that the last one flying wins (src/sim/new-body.ts). Left out if it doesn't. */
+  changing?: boolean;
 }
 
 /** In place of a rule's id: one of them is drawn for every fight. */
@@ -25,9 +27,9 @@ const LONGEST_ID = 100;
 
 /** This choice, checked, or null if it makes no sense. (A rule that this config doesn't have is no rule: the other player's may, whose config is still on its way.) */
 export function checkArena(v: unknown): ArenaChoice | null {
-  const { hazards, rule = null } = (typeof v === 'object' && v ? v : {}) as { [K in keyof ArenaChoice]?: unknown };
+  const { hazards, rule = null, changing } = (typeof v === 'object' && v ? v : {}) as { [K in keyof ArenaChoice]?: unknown };
   const checked = isHazardLevel(hazards) ? hazards : checkCustom(hazards);
-  return checked && (rule === null || (typeof rule === 'string' && rule.length <= LONGEST_ID)) ? { hazards: checked, rule } : null;
+  return checked && (rule === null || (typeof rule === 'string' && rule.length <= LONGEST_ID)) ? { hazards: checked, rule, ...(changing === true && { changing }) } : null;
 }
 
 /** Are these the same? `b` may be anything. */
@@ -40,11 +42,11 @@ export const isCustom = (hazards: Hazards): hazards is CustomHazards => typeof h
  * other player's. `own` is what it remembered of the last pick and of the hazards picked one by one.
  */
 export function ownArena(own: { arena: ArenaChoice; custom: CustomHazards }, was: ArenaChoice, now: ArenaChoice): { arena: ArenaChoice; custom: CustomHazards } {
-  const rule = now.rule === was.rule ? own.arena.rule : now.rule;
-  if (JSON.stringify(now.hazards) === JSON.stringify(was.hazards)) return { arena: { ...own.arena, rule }, custom: own.custom };
-  if (!isCustom(now.hazards)) return { arena: { hazards: now.hazards, rule }, custom: own.custom };
+  const rule = now.rule === was.rule ? own.arena.rule : now.rule, changing = !!now.changing === !!was.changing ? own.arena.changing : now.changing;
+  if (JSON.stringify(now.hazards) === JSON.stringify(was.hazards)) return { arena: { ...own.arena, rule, changing }, custom: own.custom };
+  if (!isCustom(now.hazards)) return { arena: { hazards: now.hazards, rule, changing }, custom: own.custom };
   const custom = isCustom(was.hazards) ? changedIn(own.custom, was.hazards, now.hazards) : now.hazards;
-  return { arena: { hazards: custom, rule }, custom };
+  return { arena: { hazards: custom, rule, changing }, custom };
 }
 
 /** Sets the draw of a surprise apart from a match's other draws. */

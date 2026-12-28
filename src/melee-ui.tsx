@@ -2,7 +2,7 @@
 
 import { useLayoutEffect, useRef, type ReactNode } from 'react';
 import { MELEE_SEATS, MELEE_SIDES, type MeleeSides } from './match-flow.ts';
-import { GOAL_KINDS, goalIntro, goalResult, type GoalKind } from './goals.ts';
+import { GOAL_KINDS, goalIntro, goalResult, hasAttackers, type GoalKind } from './goals.ts';
 import { isDone, missionOf, OURS } from './missions.ts';
 import { DIAMONDS, TEAM_NAMES, TEAMS } from './sides.ts';
 import { listed } from './util.ts';
@@ -56,11 +56,11 @@ const SidesSwitch = ({ g }: GameProps) => (
     {MELEE_SIDES.map((sides) => <SwitchButton key={sides} data-sides={sides} pressed={g.sides === sides} disabled={!g.mayPickMode} onClick={() => g.setSides(sides)}>{SIDES_NAMES[sides]}</SwitchButton>)}
   </SwitchRow>);
 
-const GOAL_NAMES: Record<GoalKind, string> = { last: 'Last team flying', tug: 'Tug of war', convoy: 'Convoy' };
+const GOAL_NAMES: Record<GoalKind, string> = { last: 'Last team', tug: 'Tug of war', convoy: 'Convoy', tow: 'Tow job' };
 
 /** What two teams fight about. */
 const GoalSwitch = ({ g }: GameProps) => (
-  <SwitchRow id="goal" label="Goal" className="min-[1000px]:not-short:absolute min-[1000px]:not-short:left-full min-[1000px]:not-short:ml-5 [&_button]:px-3 [&_button]:py-0.5 [&_button]:text-sm phone:[&_button]:px-2 phone:[&_button]:text-xs">
+  <SwitchRow id="goal" label="Goal" className="min-[1000px]:not-short:absolute min-[1000px]:not-short:left-full min-[1000px]:not-short:ml-5 [&_button]:px-3 [&_button]:py-0.5 [&_button]:text-sm phone:[&_button]:px-1.5 phone:[&_button]:text-xs">
     {GOAL_KINDS.map((kind) => <SwitchButton key={kind} data-goal={kind} pressed={g.goal.kind === kind} disabled={!g.mayPickMode} onClick={() => g.setGoal({ kind })}>{GOAL_NAMES[kind]}</SwitchButton>)}
   </SwitchRow>);
 
@@ -71,11 +71,11 @@ const Switches = ({ g }: GameProps) => (
     {g.sides === 'teams' && <GoalSwitch g={g} />}
   </div>);
 
-/** What a team does about the convoy, and, once for both, to have it the other way round. */
-const ConvoyRole = ({ g, side }: GameProps & { side: number }) => (
+/** What a team does about the convoy or the wrecks, and, once for both, to have it the other way round. */
+const TeamRole = ({ g, side }: GameProps & { side: number }) => (
   <span className="role ml-auto flex items-center gap-2 text-sm text-gold phone:gap-1 phone:text-xs">
     {g.goal.attackers === side ? 'Attacks' : 'Defends'}
-    {side === 0 && g.mayPickMode && <ChipButton className="swap-roles" label={`Let the ${TEAM_NAMES[1 - g.goal.attackers].toLowerCase()} attack the convoy`} onClick={() => g.setGoal({ attackers: 1 - g.goal.attackers })}>Swap</ChipButton>}
+    {side === 0 && g.mayPickMode && <ChipButton className="swap-roles" label={`Let the ${TEAM_NAMES[1 - g.goal.attackers].toLowerCase()} attack`} onClick={() => g.setGoal({ attackers: 1 - g.goal.attackers })}>Swap</ChipButton>}
   </span>);
 
 /** What to call whoever has seat i, in the menu. */
@@ -174,7 +174,7 @@ const isLost = (g: Game, p: number, k: number): boolean => k <= flown(g, p) && !
 
 /** How a mission ended, and why. */
 function missionResult(g: Game, world: World, ships: number): Result {
-  const { kind, name } = missionOf(g.config.campaign, g.melee.mission), left = `${ships} ship${ships === 1 ? '' : 's'} left.`;
+  const { kind, name } = missionOf(g.config.missions, g.melee.mission), left = `${ships} ship${ships === 1 ? '' : 's'} left.`;
   const watching = !g.playersHere().length, who = watching ? 'They' : 'You';
   if (isDone(world)) {
     const done = { flagship: 'The flagship is destroyed', monster: `${name} is dead`, protect: 'The ship got away safely', holdOut: `${who} held out`, storm: `${who} rode out the storm` };
@@ -251,7 +251,7 @@ function SideColumn({ g, side }: GameProps & { side: number }) {
   return (
     <Panel color={g.config.game.render.teamColors[TEAMS[side]][0]} data-side={side} className="team-side flex w-[480px] min-w-[270px] flex-1 flex-col px-3.5 py-3 phone:min-w-[220px] phone:px-2 phone:py-1.5">
       <div className="mb-2 flex shrink-0 flex-col gap-1.5 phone:mb-1 phone:gap-1">
-        <h2 className="m-0 flex items-center gap-2 text-lg text-(--pc) phone:text-sm"><TeamMark side={side} />{teamName(g, side)}{g.hasGoal && g.goal.kind === 'convoy' && <ConvoyRole g={g} side={side} />}</h2>
+        <h2 className="m-0 flex items-center gap-2 text-lg text-(--pc) phone:text-sm"><TeamMark side={side} />{teamName(g, side)}{g.hasGoal && hasAttackers(g.goal.kind) && <TeamRole g={g} side={side} />}</h2>
         <Pilots g={g} side={side} />
         {!g.online && byKeys.map((i) => <p key={i} className="keys m-0 text-xs opacity-75">{byKeys.length > 1 && `Player ${i + 1}: `}<PickerKeys g={g} i={i} at={g.teamRow(g.crowd[i]) ? 'melee' : 'budget'} /></p>)}
       </div>
@@ -263,7 +263,7 @@ function SideColumn({ g, side }: GameProps & { side: number }) {
 
 /** What the team is to do, and how hard that is. */
 function MissionColumn({ g }: GameProps) {
-  const { missions } = g.config.campaign, picked = missionOf(g.config.campaign, g.mission), may = g.mayPickMode, list = useRef<HTMLDivElement>(null);
+  const { list: missions } = g.config.missions, picked = missionOf(g.config.missions, g.mission), may = g.mayPickMode, list = useRef<HTMLDivElement>(null);
   // (On a phone only two or three fit. The list alone moves, not the columns.)
   useLayoutEffect(() => {
     const box = list.current!, show = () => {
@@ -312,13 +312,13 @@ const columns = (g: Game) => [...(g.inTeams ? g.fleets.map((_, side) => <SideCol
 const menuNews = (g: Game): Record<string, string> => (!g.inTeams ? playersNews(g) : Object.fromEntries([
   ...g.picks.flatMap((_, i) => [[`player ${i}`, pilotNews(g, i)], [`row ${i}`, rowNews(g, i)]]),
   ...g.fleets.map((_, side) => [`team ${side}`, teamNews(g, side)]),
-  ...(g.sides === 'teams' ? [['goal', `Goal: ${GOAL_NAMES[g.goal.kind]}.${g.goal.kind === 'convoy' ? ` The ${TEAM_NAMES[g.goal.attackers].toLowerCase()} attacks.` : ''}`]] : []),
-  ...(g.inMission ? [['mission', `Mission: ${missionOf(g.config.campaign, g.mission).name}, ${SKILL_NAMES[g.mission.level].toLowerCase()}.`]] : []),
+  ...(g.sides === 'teams' ? [['goal', `Goal: ${GOAL_NAMES[g.goal.kind]}.${hasAttackers(g.goal.kind) ? ` The ${TEAM_NAMES[g.goal.attackers].toLowerCase()} attacks.` : ''}`]] : []),
+  ...(g.inMission ? [['mission', `Mission: ${missionOf(g.config.missions, g.mission).name}, ${SKILL_NAMES[g.mission.level].toLowerCase()}.`]] : []),
 ]));
 
 export const MELEE_SCREENS: ModeScreens = {
   intro: (g) => (g.sides === 'pve' ? 'Everyone on one team against a mission. Finish it before your fleet runs out of ships.'
-    : g.sides === 'teams' ? goalIntro(g.config.campaign, g.goal)
+    : g.sides === 'teams' ? goalIntro(g.config.missions, g.goal)
     : 'Everyone for themselves, each with random ships that fit their budget. When one is lost, the next comes in through a gate. The last with ships left wins.'),
   IntroSwitch: Switches,
   columns,

@@ -77,7 +77,7 @@ test('the Sides switch of a melee stays under the mouse that presses it, in a wi
     for (const [width, height] of [[1920, 1080], [1280, 720], [1024, 650]]) {
       await page.setViewportSize({ width, height });
       const places: { x: number; y: number }[] = [];
-      for (const [sides, kind] of [['free'], ['teams', 'last'], ['teams', 'tug'], ['teams', 'convoy'], ['pve']] as const) {
+      for (const [sides, kind] of [['free'], ['teams', 'last'], ['teams', 'tug'], ['teams', 'convoy'], ['teams', 'tow'], ['pve']] as const) {
         await page.evaluate(([sides, kind]) => { const g = window.kirbyMelee; g.setSides(sides); if (kind) g.setGoal({ kind }); }, [sides, kind] as const);
         places.push((await page.locator('#sides').boundingBox())!);
       }
@@ -363,7 +363,7 @@ test('two teams pick the convoy, swap who attacks and fight over it', async ({ p
   await page.getByRole('button', { name: 'Two teams' }).click();
   await page.getByRole('button', { name: 'Tug of war' }).click();
   await page.getByRole('button', { name: 'Convoy' }).click();
-  await page.getByRole('button', { name: 'Let the orange team attack the convoy' }).click();
+  await page.getByRole('button', { name: 'Let the orange team attack' }).click();
   await expect(page.locator('#menu .intro')).toContainText('Orange team wins by stopping 3');
   await page.locator('#btn-fight').click();
   await expect(page.locator('#hold-clock')).toContainText('Get 3 transports away');

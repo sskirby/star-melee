@@ -3,12 +3,14 @@
 // gun on the nearest enemy, draw an aiming line for a while, and then fire a heavy beam down it. Shooting them down
 // stops that, but doesn't win a fight: only ships count. Nobody flies them, and nothing pushes them off their way.
 
-import { FULL_TURN, fromDegrees, normAngle, radians, times, toRadians, turned, turnIn, within } from '../angles.ts';
+import { FULL_TURN, degrees, fromDegrees, normAngle, radians, times, turned, turnIn, within } from '../angles.ts';
 import { drain } from '../curves.ts';
+import { courseOf } from '../motion.ts';
 import { makeRng } from '../util.ts';
 import { Ray } from '../ray.ts';
 import { cos, sin } from '../trig.ts';
 import { shootAlong } from './beams.ts';
+import { placeInOrbit } from './launch.ts';
 import { clearLength, isCloaked, NOBODY } from './common.ts';
 import type { World } from '../sim.ts';
 import type { Mine, Part, Platform, Transport } from '../entities.ts';
@@ -19,14 +21,16 @@ export interface PlatformGuard { side: number; count: number; spec: PlatformConf
 
 /** The gun starts to aim once it points this close to its target. */
 const ON_TARGET = fromDegrees(8);
+/** How fast one turns its nose on its way up to its orbit or down from it, in degrees a second. */
+const LEAN = degrees(200);
 
 /** Spread them round the central body, anywhere on their orbit to start with. */
 export function placePlatforms(world: World, { side, count, spec }: PlatformGuard, draw: () => number = world.rng): void {
   const first = draw() * FULL_TURN;
   for (let i = 0; i < count; i++) {
     const orbit = radians(first + (i * FULL_TURN) / count);
-    const p: Platform = { id: world.nextId++, kind: 'platform', side, spec, orbit, angle: orbit, x: 0, y: 0, vx: 0, vy: 0, r: spec.radius, mass: 0, alive: true, hp: spec.hp, maxHp: spec.hp, aim: 0, rest: (spec.restSeconds * (i + 1)) / count };
-    move(world, p);
+    const p: Platform = { id: world.nextId++, kind: 'platform', side, spec, orbit, out: world.theme.centralBody.radius + spec.height, angle: orbit, x: 0, y: 0, vx: 0, vy: 0, r: spec.radius, mass: 0, alive: true, hp: spec.hp, maxHp: spec.hp, aim: 0, rest: (spec.restSeconds * (i + 1)) / count };
+    placeInOrbit(world, p);
     world.add(world.platforms, p);
   }
 }
@@ -35,10 +39,10 @@ export function placePlatforms(world: World, { side, count, spec }: PlatformGuar
 const PLATFORM_SEED = 0x51ed270b;
 
 /** Round some planets there are platforms that nobody owns: so many on average, by the match's seed. Never round a star or a black hole, which have hazards of their own. */
-export function placeDefenses(world: World): void {
+export function placeDefenses(world: World, seed = world.seed): void {
   const cfg = world.game.centralBody.defensePlatforms;
   if (!cfg || world.theme.centralBody.kind !== 'planet') return;
-  const { perPlanet, ...spec } = cfg, draw = makeRng((world.seed ^ PLATFORM_SEED) >>> 0), count = Math.floor(perPlanet + draw());
+  const { perPlanet, ...spec } = cfg, draw = makeRng((seed ^ PLATFORM_SEED) >>> 0), count = Math.floor(perPlanet + draw());
   if (count) placePlatforms(world, { side: NOBODY, count, spec }, draw);
 }
 
@@ -48,23 +52,23 @@ export const isNeutral = (p: Platform): boolean => p.side === NOBODY;
 /** Is there anybody to give the word to fire? One of nobody's needs no word, but holds its fire once the fight is decided, as mines do. */
 const isManned = (world: World, p: Platform): boolean => (isNeutral(p) ? world.endTimer === null : world.ships.some((s) => s.alive && s.side === p.side));
 
-/** Put a platform where its orbit has it now. */
-function move(world: World, p: Platform): void {
-  const { centralBody: body } = world, out = body.r + p.spec.height, speed = toRadians(p.spec.orbitSpeed) * out;
-  world.arena.place(p, body.x + cos(p.orbit) * out, body.y + sin(p.orbit) * out);
-  p.vx = -sin(p.orbit) * speed;
-  p.vy = cos(p.orbit) * speed;
-}
-
 /** The line its beam would go along now, from the muzzle. */
 export const aimingLine = (world: World, p: Platform): Ray => new Ray(world.arena, p.x + cos(p.angle) * p.r, p.y + sin(p.angle) * p.r, p.angle);
+
+/** On its way up or down it turns its nose the way it goes. */
+function faceWay(p: Platform, dt: number): void {
+  if (!p.vx && !p.vy) return;
+  const off = normAngle(courseOf(p) - p.angle), most = turnIn(LEAN, dt);
+  p.angle = turned(p.angle, within(off, most) ? off : times(most, Math.sign(off)));
+}
 
 export function updatePlatforms(world: World): void {
   const { dt } = world;
   for (const p of world.platforms) {
     if (!p.alive) continue;
     p.orbit = turned(p.orbit, turnIn(p.spec.orbitSpeed, dt));
-    move(world, p);
+    placeInOrbit(world, p);
+    if (p.presence !== undefined) { p.aim = 0; faceWay(p, dt); continue; }
     const foe = world.enemyOf(p);
     // (Nobody gives the word to fire any more, or there is nobody to fire at.)
     if (!isManned(world, p) || !foe || isCloaked(foe)) { p.aim = 0; continue; }
@@ -83,10 +87,13 @@ export function updatePlatforms(world: World): void {
   }
 }
 
+/** Those that are all there: not rising or falling (src/sim/new-body.ts). */
+const whole = <T extends Platform | Mine>(world: World, list: T[]): T[] => (world.bodiesSoFar > 1 ? list.filter((e) => e.presence === undefined) : list);
+
 /** All that has armour and a way of its own, which nothing moves it off: platforms, the transports of a convoy (src/sim/convoy.ts) and the parts of a flagship (src/sim/flagship.ts). */
-export const solidStructures = (world: World): (Platform | Transport | Part)[] => (world.transports.length || world.parts.length ? [...world.platforms, ...world.transports, ...world.parts] : world.platforms);
+export const solidStructures = (world: World): (Platform | Transport | Part)[] => (world.transports.length || world.parts.length ? [...whole(world, world.platforms), ...world.transports, ...world.parts] : whole(world, world.platforms));
 /** Those, and the mines of a minefield (src/sim/mines.ts), which can be shot too but that nothing bounces off. */
-export const structures = (world: World): (Platform | Transport | Part | Mine)[] => (world.mines.length ? [...solidStructures(world), ...world.mines] : solidStructures(world));
+export const structures = (world: World): (Platform | Transport | Part | Mine)[] => (world.mines.length ? [...solidStructures(world), ...whole(world, world.mines)] : solidStructures(world));
 
 export function damagePlatform(world: World, p: Platform, amount: number): void {
   if (!p.alive) return;

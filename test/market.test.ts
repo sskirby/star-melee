@@ -2,7 +2,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { openGame, type BareGame } from './bare-game.ts';
-import { Campaign, parseCampaign } from '../src/campaign.ts';
+import { Campaign, campaignRules, parseCampaign } from '../src/campaign.ts';
 import { hexDistance } from '../src/hex.ts';
 import { loadConfig } from '../src/config.ts';
 import { buy, canBuy, marketOf, onTheTable, swapGoods, swapPlans, type Lot } from '../src/market.ts';
@@ -11,7 +11,7 @@ import { tweakedReadJson } from '../src/tweaks.ts';
 import { readJson } from './helpers.ts';
 import type { CampaignMarket } from '../src/types.ts';
 
-const { ships, campaign: shipped } = await loadConfig(readJson);
+const loaded = await loadConfig(readJson), { ships } = loaded, shipped = campaignRules(loaded);
 const kind = shipped.places.find((p) => p.id === 'market')!, market = kind.options[0].market!;
 
 /** The ark at a market, which is all there is on the map. */

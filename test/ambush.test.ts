@@ -3,21 +3,20 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import * as THREE from 'three';
 import { radians } from '../src/angles.ts';
-import { Campaign } from '../src/campaign.ts';
+import { Campaign, campaignRules, type CampaignRules } from '../src/campaign.ts';
 import { loadConfig } from '../src/config.ts';
 import { hashWorld, loadWorld, saveWorld } from '../src/netstate.ts';
 import { World, type Gate } from '../src/sim.ts';
 import { powerUpWait } from '../src/sim/power-ups.ts';
 import { starters } from '../src/sides.ts';
 import { battleTheme } from '../src/terrain.ts';
-import type { CampaignConfig } from '../src/types.ts';
 import { GateView } from '../src/views/gate.ts';
 import type { ViewHost } from '../src/views/view.ts';
 import { byId, calm, run, weightless, seated } from './arena.ts';
 import { openGame } from './bare-game.ts';
 import { readJson } from './helpers.ts';
 
-const { campaign, ships } = await loadConfig(readJson), spec = campaign.ambushes;
+const loaded = await loadConfig(readJson), { ships } = loaded, campaign = campaignRules(loaded), spec = campaign.ambushes;
 const A = byId('iron_swarm'), B = byId('chrome_raider'), SIDES = [0, 0, 1, 1];
 
 /** Two ships with nobody else in sight, and three of the others in wait, for whom there are two seats. */
@@ -126,8 +125,8 @@ test('it plays the same from a snapshot taken while the gates open', () => {
 // ---------------------------------------------------------------- in the campaign
 
 /** A campaign whose only place is one of this kind, with the ark there, and this terrain under it. */
-function there(id: string, terrain?: string, change: (rules: CampaignConfig) => void = () => {}): Campaign {
-  const kind = campaign.places.find((p) => p.id === id)!, rules: CampaignConfig = { ...structuredClone(campaign), places: [{ ...structuredClone(kind), count: 1 }], terrain: [] };
+function there(id: string, terrain?: string, change: (rules: CampaignRules) => void = () => {}): Campaign {
+  const kind = campaign.places.find((p) => p.id === id)!, rules: CampaignRules = { ...structuredClone(campaign), places: [{ ...structuredClone(kind), count: 1 }], terrain: [] };
   change(rules);
   const c = Campaign.start(rules, ships, 1), [p] = c.state.places;
   c.state.ark = { row: p.row, col: p.col };
@@ -150,7 +149,7 @@ test('whoever is aboard a derelict lies in wait, and so do those who guard a pla
 });
 
 test('a place can do without the ambush of its nebula, and other battles in one have none', () => {
-  const guards = (rules: CampaignConfig) => rules.places[0].options.find((o) => o.guards)!.guards!;
+  const guards = (rules: CampaignRules) => rules.places[0].options.find((o) => o.guards)!.guards!;
   assert.equal(fight(there('mine', 'nebula', (rules) => { guards(rules).ambush = false; })).ambush, undefined);
   const post = there('listening-post', 'nebula');
   post.state.places[0].guards = [[A.id]];

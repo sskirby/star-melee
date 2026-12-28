@@ -2,6 +2,7 @@
 // Its text box, buttons, keys and marks are tested in e2e/editor.spec.ts.
 import test from 'node:test';
 import assert from 'node:assert/strict';
+import { readdirSync } from 'node:fs';
 import { ConfigEdits, SHIP_LIST, type ListedFile } from '../src/config-edits.ts';
 import { loadConfig } from '../src/config.ts';
 import { CONFIG_VERSION } from '../src/migrations.ts';
@@ -119,6 +120,12 @@ function assertSaid(tab: { said: string }, ...parts: string[]): void {
     from = at + part.length;
   }
 }
+
+test('the editor lists every config file but the keys, which are on the Settings page', async () => {
+  const tab = await new Browser().edit(TALON), listed = new Set((await tab.edits.fileList()).map((f) => f.path));
+  const files = readdirSync('config').filter((name) => name.endsWith('.json')).map((name) => `config/${name}`);
+  assert.deepEqual(files.filter((path) => !listed.has(path)), ['config/controls.json']);
+});
 
 test('invalid JSON and configs the game cannot load are refused', async () => {
   const b = new Browser(), tab = await b.edit('config/game.json'), { text } = tab;
