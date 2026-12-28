@@ -381,8 +381,17 @@ const watchingNote = (g: Game): string => `You're watching this game. ${g.mode =
   ? 'The other player left: take their place, or stay and watch whoever does.'
   : 'The match starts when both players are ready.'}`;
 
+const RAIL = new URLSearchParams(location.search).get('menu') === 'r', BAR = new URLSearchParams(location.search).get('menu') === 'b';
+const ModeOptions = ({ g }: GameProps) => {
+  const { Switch, IntroSwitch } = menuScreens(g), arena = g.mode === 'duel' || g.mode === 'melee';
+  return (
+    <div id="mode-options" className={RAIL ? 'rail-box' : 'row-box'}>
+      {IntroSwitch && <IntroSwitch g={g} />}{Switch && <Switch g={g} />}{arena && !BAR && <ArenaButton g={g} />}
+    </div>);
+};
+
 function Menu({ g }: GameProps) {
-  const { intro, introClass, IntroSwitch, Switch, columns, columnsClass, go, notYet, tapHint } = menuScreens(g), melee = g.mode === 'melee';
+  const { intro, introClass, columns, columnsClass, go, notYet, tapHint } = menuScreens(g), melee = g.mode === 'melee';
   const note = tweaksNote(g);
   return (
     <Overlay id="menu" dim="dark" bar={!!g.online} dense>
@@ -398,27 +407,21 @@ function Menu({ g }: GameProps) {
             <span className="ml-2.5 text-xs whitespace-nowrap opacity-60 empty:[display:none] max-[1436px]:[display:none]">{g.modeKey && !g.touchUi && g.mayPickMode ? `${keyLabel(g.modeKey)} switches` : ''}</span>
           </div>
           {/* (Each fight of the gauntlet has its own hazards. The button keeps its room there, so the tabs stay under the finger.) */}
-          <div className="grid items-center [&>*]:col-start-1 [&>*]:row-start-1"><ArenaButton g={g} />{Switch && <Switch g={g} />}</div>
         </div>
         <FullScreenButton g={g} className="absolute top-3 right-3 phone:static" />
       </div>
       {/* Fixed heights here and for what is under it, whatever the mode, so the menu doesn't jump when the mode or budget changes. In a window too short for it all, only what scrolls in there gives way: the ship lists, and the campaign's box. */}
+      {!RAIL && <ModeOptions g={g} />}
       {/* No online match starts until the host's save is done (OnlineSession.maybeStart): say so, as it can take a while on a slow connection. */}
       {g.online && g.editor?.saving
         ? <p className="saving m-0 h-14 w-[760px] max-w-[96vw] shrink-0 text-center text-sm font-bold text-gold short:lg:h-10 short:lg:w-[960px] phone:h-auto">{LOADING_TWEAKS}</p>
-        : IntroSwitch
-        ? (
-          // (The switch is beside the words where there is no room for it above them: at the left then, so that it stays put however wide they are. Above them it starts at the top, for however many lines they take. Next to two switches a small window has no room for words.)
-          <div className="flex h-14 w-[960px] max-w-[96vw] shrink-0 items-center gap-x-5 gap-y-1 narrow:flex-col narrow:gap-0 short:lg:h-10 min-[1000px]:not-short:flex-col max-[999px]:has-[#goal]:[&>.intro]:[display:none] phone:h-auto phone:px-2">
-            <IntroSwitch g={g} />
-            <p className="intro m-0 flex-1 text-center text-sm opacity-75 max-[1000px]:text-xs narrow:flex-none narrow:leading-[14px] min-[1000px]:not-short:flex-none phone:[display:none]">{intro(g)}</p>
-          </div>)
         : <p className={cx('intro m-0 w-[760px] max-w-[96vw] shrink-0 text-center text-sm opacity-75 narrow:text-xs narrow:leading-[14px] phone:[display:none] h-14 short:lg:h-10', introClass ?? 'short:lg:w-[960px]')}>{intro(g)}</p>}
-      <div id="players" className={cx('flex max-w-[96vw] gap-7 narrow:gap-3 min-[960px]:max-[1435px]:gap-3 phone:min-h-(--phone-least)! phone:w-full phone:max-w-none phone:flex-1 phone:gap-2 phone:px-2', columnsClass)} style={{ height: pickerHeight(g), minHeight: pickerHeight(g, 'min(46vh, 176px)'), '--phone-least': leastPhonePickerHeight(g) } as CSSProperties}>{columns(g)}</div>
+      <div id="players" className={cx(RAIL && 'rail', 'flex max-w-[96vw] gap-7 narrow:gap-3 min-[960px]:max-[1435px]:gap-3 phone:min-h-(--phone-least)! phone:w-full phone:max-w-none phone:flex-1 phone:gap-2 phone:px-2', columnsClass)} style={{ height: pickerHeight(g), minHeight: pickerHeight(g, 'min(46vh, 176px)'), '--phone-least': leastPhonePickerHeight(g) } as CSSProperties}>{RAIL && g.mode !== 'campaign' && <ModeOptions g={g} />}{columns(g)}</div>
       {/* On a phone the buttons are always at the bottom, with the notes to their left and as much room for the gear and the sound button to their right. */}
       {/* (In a narrow window there is no room beside those, so they stay above them.) */}
       <div id="menu-bar" className={cx('relative flex w-full shrink-0 flex-col items-center gap-3.5 beside:grid beside:grid-cols-[1fr_auto_1fr] beside:justify-items-center beside:[&_p]:col-span-3 phone:sticky phone:bottom-0 phone:z-1 phone:bg-veil/90 phone:grid phone:w-full phone:grid-cols-[1fr_auto_1fr] phone:gap-3 phone:px-3', !g.touchUi && !g.online && 'max-[420px]:pb-8' /* (where the arena's link isn't there to keep them above) */)}>
         <div className="flex items-center gap-3 beside:col-start-2 phone:col-start-2">
+          {BAR && <span className="bar-arena"><ArenaButton g={g} /></span>}
           {!g.spectating && <Button id="btn-fight" big className={cx(BAR_BUTTON, 'max-[481px]:px-4 aria-disabled:opacity-50')} aria-disabled={notYet?.(g) || undefined} onClick={() => g.startMatch()}><SteadyLabel g={g} widest={offlineOnline(g, 'Continue', 'Not ready')}>{offlineOnline(g, go?.(g) ?? 'Fight!', g.online && g.picks[g.online.me]?.ready ? 'Not ready' : 'Ready!')}</SteadyLabel></Button>}
           <TakeSeat g={g} className={BAR_BUTTON} />
           {!g.online && <Button id="btn-online" className="phone:py-2" onClick={() => g.lobby.open()}>Play online</Button>}
