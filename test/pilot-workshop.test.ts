@@ -72,7 +72,7 @@ const withBench = (what: (b: Workbench, folder: string) => Promise<void>, fly = 
 
 /**
  * Really flies the fights, for tests of what a program does in them. Without a thread for each, as starting one takes longer than such a fight:
- * that is only for programs that hang (`onThreads`).
+ * that is only for a program that hangs (`onThreads`), and to see that a fight recorded there can be played again.
  */
 const flyHere = (seconds: number): typeof flyAll => async (entrants, bouts, limits) => {
   const roster = await loadRoster(), results: Result[] = [];
@@ -311,7 +311,7 @@ test('a moment of a fight shows what the pilot was told then, and what it presse
 
 test('a fight that is played again goes as it went', async () => {
   const seats = [{ name: 'a', code: await readFile('pilots/examples/hunter.js', 'utf8') }, COMPUTERS[1]];
-  const { results: [result] } = await flyHere(180)(seats, [{ seats: [0, 1], ship: 'talon_interceptor', otherShip: 'golden_improbability', seed: 5, arena: 0, record: true }]);
+  const { results: [result] } = await flyAll(seats, [{ seats: [0, 1], ship: 'talon_interceptor', otherShip: 'golden_improbability', seed: 5, arena: 0, record: true }], { threads: 1 });
   const world = replay(await loadRoster(), { result, seats }, () => {});
   assert.deepEqual([world.time, ...world.ships.map((s) => Math.max(0, s.crew))], [result.seconds, ...result.ends.map((e) => e.crew)]);
 });
@@ -382,10 +382,13 @@ test('the best versions fly three times as many more fights, and all of them cou
   assert.equal((await b.choose(1))!.arenas, 4);
 }));
 
-test('no version is chosen if a rival ran for far too long', () => withBench(async (b) => {
-  b.state.code = THRUSTS;
-  await assert.rejects(b.choose(), /rival_2 ran for far too long/);
-}, madeUp(strengthOf, (e) => e.name === 'rival_2')));
+test('no version is chosen if a rival\'s program ran for far too long', async () => {
+  const rival = await readFile('pilots/workshop/rivals/rival_2.js', 'utf8');
+  await withBench(async (b) => {
+    b.state.code = THRUSTS;
+    await assert.rejects(b.choose(), /rival_2 ran for far too long/);
+  }, madeUp(strengthOf, (e) => e.code === rival));
+});
 
 test('a program that was never saved is one of those compared in the end', () => withBench(async (b) => {
   b.state.code = THRUSTS;
