@@ -6,6 +6,7 @@ import assert from 'node:assert/strict';
 import { Mesh, RingGeometry, ShaderMaterial, type MeshBasicMaterial } from 'three';
 import { openGame } from './bare-game.ts';
 import { BetweenSteps } from '../src/between-steps.ts';
+import { waveReach } from '../src/sim/bend.ts';
 import type { CentralBodyView } from '../src/views/central-body.ts';
 import type { CentralBodyKind } from '../src/types.ts';
 
@@ -128,12 +129,24 @@ async function rocks(bend: boolean) {
   }
 }
 
-test('a faint ring spreads as far as the asteroids have begun to bend', async () => {
-  const { w, r, play } = await rocks(true), ring = r.bendRing.obj, near = ring.scale.x;
-  assert.equal(ring.visible, true);
+test('a ring spreads as far as the asteroids have begun to bend', async () => {
+  const { w, r, play } = await rocks(true), ring = r.bendRing.obj;
   play(0.5);
-  assert.ok(ring.scale.x > near + w.game.asteroids.bend.waveSpeed * 0.4, `${near} to ${ring.scale.x}`);
-  play(3);
+  assert.equal(ring.visible, true);
+  assert.ok(Math.abs(ring.scale.x - waveReach(w)!) < 10, `${ring.scale.x}`);
+});
+
+test('it is faint, and fades as it goes', async () => {
+  const { r, play } = await rocks(true), { material } = r.bendRing.obj, near = material.opacity;
+  play(1);
+  assert.ok(near < 0.25 && material.opacity < near * 0.8, `${near}, then ${material.opacity}`);
+});
+
+test('it goes on until it has reached every corner of the arena', async () => {
+  const { w, r, play } = await rocks(true), ring = r.bendRing.obj, all = w.arena.farthest / w.game.asteroids.bend.waveSpeed;
+  play(all - 1);
+  assert.equal(ring.visible, true);
+  play(1);
   assert.equal(ring.visible, false);
 });
 

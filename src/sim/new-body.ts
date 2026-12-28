@@ -8,7 +8,7 @@
 
 import { clamp01, smooth } from '../curves.ts';
 import { rollAsteroids, rollTheme, type Theme } from '../theme.ts';
-import { bendTo } from './bend.ts';
+import { bendTo, isCircling } from './bend.ts';
 import { makeHazard } from './hazards.ts';
 import { launch } from './launch.ts';
 import { isSensed, placePlanetMines } from './mines.ts';
@@ -78,7 +78,7 @@ export function updateBodyChange(world: World): void {
   body.r = between(c.from.radius, c.to.radius);
   body.mass = between(c.from.mass, c.to.mass);
   world.GM = world.game.physics.gravitationalConstant * body.mass;
-  if (c.from.mass > 0 && c.to.mass > 0) keepOrbits(world, Math.sqrt(world.GM / was)); // (without any pull they go on as they were)
+  if (c.from.mass > 0 && c.to.mass > 0) keepOrbits(world, was); // (without any pull they go on as they were)
   if (before < seconds / 2 && c.since >= seconds / 2) raiseThings(world);
   if (c.since >= seconds) {
     world.bodyChange = null;
@@ -88,8 +88,8 @@ export function updateBodyChange(world: World): void {
 }
 
 /** Power-ups and the rocks of a belt go round as fast as the pull of the moment asks for, or they would fall onto a heavier body and fly away from a lighter one. */
-function keepOrbits(world: World, faster: number): void {
-  const { arena, centralBody: body } = world;
+function keepOrbits(world: World, was: number): void {
+  const { arena, centralBody: body } = world, faster = Math.sqrt(world.GM / was);
   for (const p of world.powerUps) {
     p.vx *= faster; p.vy *= faster;
     const lowest = body.r + ABOVE * p.r;
@@ -97,9 +97,8 @@ function keepOrbits(world: World, faster: number): void {
     arena.placeFrom(p, body, arena.bearing(body, p), lowest);
     Object.assign(p, orbitVelocity(world, p));
   }
-  // (While they go over, those still on their way out of a belt too, and none that aren't in it yet.)
   const belt = world.theme.asteroidField.layout === 'belt';
-  for (const a of world.asteroids) if (belt !== !!a.bending) { a.vx *= faster; a.vy *= faster; }
+  for (const a of world.asteroids) if (a.bending ? isCircling(world, a, was) : belt) { a.vx *= faster; a.vy *= faster; }
 }
 
 /** The new body's mines and platforms are launched, if it has any. */

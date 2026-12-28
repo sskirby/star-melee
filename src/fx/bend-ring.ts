@@ -6,8 +6,8 @@ import { waveReach } from '../sim/bend.ts';
 import type { World } from '../sim.ts';
 
 const COLOR = '#ffd9a0', OPACITY = 0.18;
-/** How thick it is, as a share of its size, and how far out it has faded away. */
-const THICK = 0.008, GONE = 1600;
+/** How thick it is, as a share of its size. */
+const THICK = 0.008;
 
 export class BendRing {
   readonly obj = new THREE.Mesh(
@@ -18,11 +18,12 @@ export class BendRing {
   constructor() { this.obj.visible = false; }
 
   update(world: World | null): void {
-    const { obj } = this, reach = world ? waveReach(world) : null;
-    obj.visible = world !== null && reach !== null && reach > world.centralBody.r && reach < GONE;
-    if (!obj.visible || !world || reach === null) return;
+    const { obj } = this, reach = world && waveReach(world);
+    obj.visible = false;
+    if (!world || !reach || reach < world.centralBody.r || reach > world.arena.farthest) return;
+    obj.visible = true;
     obj.position.set(world.centralBody.x, world.centralBody.y, 0);
     obj.scale.setScalar(reach);
-    obj.material.opacity = OPACITY * (1 - clamp01(reach / GONE));
+    obj.material.opacity = OPACITY * (1 - clamp01(reach / world.arena.farthest));
   }
 }

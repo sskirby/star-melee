@@ -169,8 +169,8 @@ export class Renderer {
   /** What sparks and wreckage bounce off: the central body. */
   ground: Ground;
   explosions: Explosions;
-  /** Ability looks on and around ships (src/fx/auras.ts). */
   bendRing!: BendRing;
+  /** Ability looks on and around ships (src/fx/auras.ts). */
   abilityFx!: AbilityFx;
   pulses: Pulses;
   rockChunks: RockChunks;

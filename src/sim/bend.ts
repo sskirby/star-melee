@@ -15,18 +15,34 @@ const EAGER = 1.5;
 const HOMING = 0.4, HOMING_MOST = 90;
 /** A rock of a belt that has yet to pass the body first stays in its orbit until it flies this much the new way (the cosine of the angle between the two): turned any sooner, it would lose its speed and fall in. */
 const ALONG = 0.5;
+/** A rock circles the body if its speed round it, and away from it, are this close to those of a circle, as a share of that speed. */
+const ORBIT = 0.25;
 /** Once a rock's velocity is this close to the new one it is let go. */
 const THERE = 4;
 
-/** The rocks start to go over to this field. */
+/** The rocks start to go over to this field. A belt turns the way most of them go round the body already, or those would have to stop and turn back, and fall in. */
 export function bendTo(world: World, field: AsteroidField): void {
-  world.theme = { ...world.theme, asteroidField: field };
-  world.bendingSince = world.time;
+  const around = world.asteroids.reduce((sum, a) => sum + Math.sign(wayRound(world, a).along), 0);
+  world.theme = { ...world.theme, asteroidField: field.layout === 'belt' && around ? { ...field, turn: around > 0 ? 1 : -1 } : field };
+  world.bendingSince = null;
   for (const a of world.asteroids) {
     if (a.sent) continue;
     a.bending = true;
+    world.bendingSince = world.time;
     a.lapped = undefined; // (or a rock of a shower would leave a belt)
   }
+}
+
+/** How fast a rock goes round the body (above 0: counter-clockwise) and away from it. */
+function wayRound({ arena, centralBody: body }: World, a: Asteroid): { along: number; out: number } {
+  const x = arena.dx(body, a), y = arena.dy(body, a), d = Math.max(hypot(x, y), 1);
+  return { along: (x * a.vy - y * a.vx) / d, out: (x * a.vx + y * a.vy) / d };
+}
+
+/** Whether a rock circles the body, whose pull is `GM`, rather than just passing it. */
+export function isCircling(world: World, a: Asteroid, GM: number): boolean {
+  const { along, out } = wayRound(world, a), circle = Math.sqrt(GM / Math.max(world.arena.distance(world.centralBody, a), 1));
+  return Math.abs(Math.abs(along) - circle) < ORBIT * circle && Math.abs(out) < ORBIT * circle;
 }
 
 /** How far the wave has come, or null if there is none. */
@@ -39,16 +55,18 @@ export function updateBend(world: World): void {
   let left = false;
   for (const a of world.asteroids) {
     if (!a.bending) continue;
+    // (One that a claw has caught flies where it is thrown.)
+    if (a.held) { a.bending = undefined; continue; }
     left = true;
-    if (a.held || a.leaving || arena.distance(body, a) > reach || staysInOrbit(world, a)) continue;
+    if (a.leaving || arena.distance(body, a) > reach || staysInOrbit(world, a)) continue;
     const to = velocityIn(world, a), x = to.vx - a.vx, y = to.vy - a.vy, off = hypot(x, y);
     if (off < THERE && to.home) { a.bending = undefined; continue; }
     const step = off > 0 ? Math.min(most, off * EAGER * dt) / off : 0;
     a.vx += x * step;
     a.vy += y * step;
   }
-  // (The wave goes on to the corners of the arena, where it is still seen.)
-  if (!left && reach > hypot(arena.width, arena.height)) world.bendingSince = null;
+  // (The wave is seen until it has been everywhere.)
+  if (!left && reach > arena.farthest) world.bendingSince = null;
 }
 
 /** Whether a rock that is to leave its belt had better go round further first. */
@@ -66,8 +84,6 @@ function velocityIn(world: World, a: Asteroid): { vx: number; vy: number; home: 
     const [least, most] = shower?.speed ?? [0, Infinity], speed = clamp(speedOf(a), least, most);
     return { vx: cos(field.heading) * speed, vy: sin(field.heading) * speed, home: true };
   }
-  const { arena, centralBody: body } = world, dx = arena.dx(body, a), dy = arena.dy(body, a), d = Math.max(hypot(dx, dy), 1), width = belt?.width ?? 0;
-  // (Its place in the belt's width goes by its id, so that they don't all end up in one line.)
-  const off = field.radius + (((a.id * 37) % 11) / 10 - 0.5) * width * 0.8 - d, out = clamp(off * HOMING, -HOMING_MOST, HOMING_MOST), round = Math.sqrt(world.GM / d) * field.turn;
-  return { vx: (dx * out - dy * round) / d, vy: (dy * out + dx * round) / d, home: Math.abs(off) < width / 4 };
+  const { arena, centralBody: body } = world, dx = arena.dx(body, a), dy = arena.dy(body, a), d = Math.max(hypot(dx, dy), 1), off = field.radius - d, out = clamp(off * HOMING, -HOMING_MOST, HOMING_MOST), round = Math.sqrt(world.GM / d) * field.turn;
+  return { vx: (dx * out - dy * round) / d, vy: (dy * out + dx * round) / d, home: Math.abs(off) < (belt?.width ?? 0) / 4 };
 }
