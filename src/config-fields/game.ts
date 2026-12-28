@@ -194,7 +194,7 @@ export const GAME_DOCS: FileDocs = {
     'roasts.asteroid': 'Lines for crashing into an asteroid.',
 
     combat: 'Rules every ship fights by.',
-    'combat.friendlyFire': 'Whether a ship\'s own shots can hit it (once they are projectileArmTime old).',
+    'combat.ownShotsHurt': 'Whether a ship\'s own shots can hit it (once they are projectileArmTime old).',
     'combat.projectileArmTime': 'Seconds before a shot can hit the ship that fired it. A bomb\'s proximity trigger arms after this too, and mines after twice this.',
     'combat.repeatsPerSecond': 'The most times a second a ship can use its primary ability, held down or tapped, the same for every ship. Energy is the only other limit: there are no per-ability cooldowns.',
     'combat.secondaryRepeatsPerSecond': 'The same for the secondary ability. Keep it low: a press that lasts longer than one turn of it uses the ability twice. A transformation flips once per press, at up to repeatsPerSecond.',

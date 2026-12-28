@@ -526,7 +526,7 @@
     ]
   },
   "combat": {
-    "friendlyFire": true,
+    "ownShotsHurt": true,
     "projectileArmTime": 0.25,
     "repeatsPerSecond": 8,
     "secondaryRepeatsPerSecond": 4,
