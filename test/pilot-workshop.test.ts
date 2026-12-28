@@ -46,6 +46,7 @@ test('an author is told of the practice ships, but not which ships are held back
 // ---------------------------------------------------------------- the bench
 
 const THRUSTS = 'function think() { return { thrust: true }; }', LOGS = 'function think() { log("here"); return {}; }';
+const HANGS = 'function think() { return [].indexOf.call({ length: 2 ** 53 - 1 }, 1); }';
 /** Fights of a few seconds, on one thread: nothing here is about how well anybody flies. */
 const BRIEFLY = { seconds: 2, threads: 1 };
 
@@ -184,7 +185,7 @@ test('no more than 480 fights are flown at once', () => withBench(async (b) => {
 }));
 
 test('fights with a pilot that hangs don\'t count for anybody, and it is named', () => withBench(async (b) => {
-  b.state.code = 'function think() { return [].indexOf.call({ length: 2 ** 53 - 1 }, 1); }';
+  b.state.code = HANGS;
   b.state.programs.hangs = b.state.code;
   b.state.versions.push({ name: 'v1', hash: 'hangs', note: '' });
   b.state.code = THRUSTS;
@@ -324,6 +325,12 @@ test('the best versions fly three times as many more fights, and all of them cou
   b.state.code = THRUSTS;
   assert.equal((await b.choose(1))!.arenas, 4);
 }, { seconds: 0.2, threads: 1 }));
+
+test('no version is chosen if a rival ran for far too long', () => withBench(async (b) => {
+  b.state.code = THRUSTS;
+  b.rivals.rival_2 = HANGS;
+  await assert.rejects(b.choose(1), /rival_2 ran for far too long/);
+}, { ...BRIEFLY, patience: 1000 }));
 
 test('a program that was never saved is one of those compared in the end', () => withBench(async (b) => {
   b.state.code = THRUSTS;

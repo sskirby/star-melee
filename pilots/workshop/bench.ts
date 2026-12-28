@@ -74,7 +74,7 @@ export class Workbench {
   private readonly folder: string;
   private readonly name: string;
   private readonly limits: Limits;
-  private readonly rivals: Record<string, string>;
+  readonly rivals: Record<string, string>;
   private readonly roster: Awaited<ReturnType<typeof loadRoster>>;
   /** The fight looked into last, as most are looked into more than once. */
   private last: { fight: number; flight: Flight } | null = null;
@@ -350,6 +350,8 @@ export class Workbench {
         return [{ ...one, seats: [me, them] }, { ...one, seats: [them, me] }];
       }).flat()));
       const { results, disqualified } = await flyAll([...some.map(({ v }) => ({ name: v.name, code: state.programs[v.hash] })), ...foes], bouts, this.limits);
+      const slow = disqualified.find((n) => n >= some.length);
+      if (slow !== undefined) throw new Error(`${foes[slow - some.length].name} ran for far too long, so no version can be chosen`);
       const against = (me: number, rivals: boolean) => byArena(results.filter((r) => r.seats.includes(me) && (Math.max(...r.seats) - some.length >= COMPUTERS.length) === rivals), me);
       return some.flatMap(({ v, got }, me) => {
         if (disqualified.includes(me)) return [];
