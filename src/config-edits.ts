@@ -88,8 +88,8 @@ export class ConfigEdits {
   drafts = new Map<string, string>();
   /** The ships the drafted ship list has had to choose from: any other that turns up saved is another tab's. */
   listSeen: string[] = [];
-  /** An import's file is being read. */
-  private reading = false;
+  /** The file to import that is being read: the last one picked. */
+  private reading: Blob | null = null;
   /** The file being edited. */
   current: string | null = null;
   /** What is in the text box. It outlives its draft, which goes as soon as it is saved. */
@@ -369,9 +369,9 @@ export class ConfigEdits {
     let files: TweakFiles;
     const notes: string[] = [], drafts = () => JSON.stringify([...this.drafts]), before = drafts();
     try {
-      this.reading = true;
-      const text = await file.text().finally(() => { this.reading = false; });
-      if (!this.isOpen()) return;
+      this.reading = file;
+      const text = await file.text();
+      if (this.reading !== file || !this.isOpen()) return; // (another was picked since, or all tweaks reset)
       if (drafts() !== before) throw new Error('Not imported, as you changed something while the file was being read. Import it again to replace that too.');
       const parsed = parseTweaks(text);
       files = parsed.files;
@@ -383,6 +383,8 @@ export class ConfigEdits {
     } catch (e) {
       this.failed(e as Error);
       return;
+    } finally {
+      if (this.reading === file) this.reading = null;
     }
     this.drafts.clear();
     if (notes.length) {
@@ -406,6 +408,7 @@ export class ConfigEdits {
 
   /** Drop the drafts and every saved tweak. */
   reset(): void {
+    this.reading = null;
     this.drafts.clear();
     this.store.clear();
     this.use({}, 'All tweaks removed');

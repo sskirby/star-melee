@@ -356,9 +356,13 @@ test('importing tweaks from an older version says what they lost, before playing
   assert.equal(ship(b.config(), 'talon_interceptor')?.crew, 30);
 });
 
+function opened() {
+  const b = new Browser();
+  return { b, tab: b.edit(TALON) };
+}
 /** An import whose file has yet to be read, as one that a cloud drive still has to fetch. `read` is the end of that. */
-function importing() {
-  const b = new Browser(), tab = b.edit(TALON), file = new Blob([exported({ [TALON]: { crew: 30 } })]);
+function importing(crew = 30, { b, tab } = opened()) {
+  const file = new Blob([exported({ [TALON]: { crew } })]);
   let come = () => {};
   const text = new Promise<string>((resolve) => { come = () => { void Blob.prototype.text.call(file).then(resolve); }; });
   file.text = () => text;
@@ -382,6 +386,30 @@ test('a save has to wait for an import that is being read, which its reload woul
   assert.equal(tab.reloads, 0);
   await read();
   assert.deepEqual([b.tweaks(), tab.said], [{ [TALON]: { crew: 30 } }, 'Imported. Reloading...']);
+});
+
+test('of two imports being read at once the last one picked counts, whichever is read first', async () => {
+  const first = importing(30), last = importing(31, first);
+  await last.read();
+  await first.read();
+  assert.deepEqual(first.b.tweaks(), { [TALON]: { crew: 31 } });
+});
+
+test('a save still waits for the second of two imports once the first has been read', async () => {
+  const first = importing(30), last = importing(31, first);
+  await first.read();
+  first.tab.save();
+  assertSaid(first.tab, 'Still reading the file');
+  await last.read();
+  assert.deepEqual(first.b.tweaks(), { [TALON]: { crew: 31 } });
+});
+
+test('a reset while an import is being read calls the import off', async () => {
+  const { b, tab, read } = importing();
+  tab.edits.live = true;
+  tab.edits.reset();
+  await read();
+  assert.equal(b.tweaks(), null);
 });
 
 test('a file that can\'t be read is not imported, and saving works again', async () => {
