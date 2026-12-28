@@ -112,6 +112,15 @@ test('the game draws a little fight 30 times a second while it is in sight, at i
   assert.deepEqual([picture.width, picture.height], [MINIATURE.width, MINIATURE.height]);
 });
 
+test('a little fight is drawn on whole pixels when a CSS pixel is 1.1 of them', async () => {
+  const { k, picture, second } = await drawing(), { gl } = k.renderer, widths = new Set<number>();
+  gl.getPixelRatio = () => 1.1;
+  gl.setViewport = (_x, _y, width) => { if (typeof width === 'number') widths.add(Math.round(width * 1.1 * 1e6) / 1e6); };
+  second();
+  assert.equal(picture.width, 118);
+  assert.ok(widths.has(118), `drawn on ${[...widths].join(', ')}`);
+});
+
 test('a little fight that is out of sight is not drawn', async () => {
   const { seen, second } = await drawing();
   second();
