@@ -12,6 +12,7 @@ import type { CampaignOption, Config } from '../src/types.ts';
 import { takeOn, couldBe, lookAt, nothing, oddityOf, stepOf, walkAway } from '../src/quests.ts';
 import type { NetLink } from '../src/net.ts';
 import type { Campaign, Outcome, Place } from '../src/campaign.ts';
+import { caughtBy } from '../src/campaign-battle.ts';
 import { turnsOf } from '../src/dominion.ts';
 import { forThese, NO_TALLY, withResult } from '../src/tally.ts';
 import { NOBODY } from '../src/sim/common.ts';
@@ -1651,7 +1652,7 @@ test('who runs into ships unseen reads the odd rule too', async () => {
   c.settle([c.state.fleet.map((s) => s.crew), [1]]);
   Object.assign(c.state, { quests: [{ ...cargo, step: 0, held: c.state.turn + 2 }], seen: [], noticed: [], moved: 0, acted: false, ark: { row, col }, places: [{ ...patrol, row, col: col + 1 }] });
   p.game.campaign.onMap((x) => x.move({ row, col: col + 1 }));
-  assert.ok(c.state.battle && !c.caughtBy);
+  assert.ok(c.state.battle && !caughtBy(c));
   assertStarts(p, 'hex-info', 'Patrol');
   p.assertSays('hex-info', 'Patrol', `Odd rule${oddityOf(c)!.name}`);
 });

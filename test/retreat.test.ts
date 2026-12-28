@@ -3,7 +3,8 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { teamSeats } from '../src/seats.ts';
-import { Campaign, campaignRules, crewLeft, flewIn } from '../src/campaign.ts';
+import { Campaign, campaignRules } from '../src/campaign.ts';
+import { crewLeft, flewIn } from '../src/campaign-battle.ts';
 import { loadConfig } from '../src/config.ts';
 import { hashWorld, loadWorld, saveWorld } from '../src/netstate.ts';
 import { Recording, Replay } from '../src/replay.ts';

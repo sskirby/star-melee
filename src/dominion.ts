@@ -4,8 +4,9 @@
 
 import { hexDistance, sameHex, type Hex } from './hex.ts';
 import { guardsFor, type Campaign, type Outcome, type Place } from './campaign.ts';
+import { foeName } from './campaign-battle.ts';
 import { lostHome } from './factions.ts';
-import { both, cardOf, fail, nothing, questsOf, sendChasers } from './quests.ts';
+import { both, cardOf, fail, loseTo, nothing, questsOf, sendChasers } from './quests.ts';
 import { shuffled } from './util.ts';
 
 /** The flagship once it has left home, and where it is headed. */
@@ -95,7 +96,7 @@ export function dominionMoves(c: Campaign): DominionNews {
         if (!state.battle) c.begin({ caughtBy: { row: p.row, col: p.col } });
         break;
       }
-      if ((meets || hunts) && p.after) { came = both(came, c.loseTo(p)); break; } // (nobody is there to stop them)
+      if ((meets || hunts) && p.after) { came = both(came, loseTo(c, p)); break; } // (nobody is there to stop them)
       if (!next) break;
       const there = c.placeAt(next);
       if (p.raid && there?.held && sameHex(next, p.goal!)) { c.retake(there, p); came = both(came, lostHome(c, there)); news.taken.push(there.name); break; }
@@ -112,7 +113,7 @@ export function dominionMoves(c: Campaign): DominionNews {
   if (came) news.came = came;
   if (c.hunted && !state.hunt) news.hunt = true;
   aim(c);
-  news.caught = state.battle === 'flagship' ? 'flagship' : !!state.battle && c.foeName;
+  news.caught = state.battle === 'flagship' ? 'flagship' : !!state.battle && foeName(c);
   for (const p of c.patrols) if (p.raid && c.isSeen(p) && !known.includes(p) && turnsOf(c, p)) news.raids.push({ place: c.placeAt(p.goal!)!.name, turns: turnsOf(c, p) });
   return news;
 }

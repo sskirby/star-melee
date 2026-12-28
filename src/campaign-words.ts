@@ -16,6 +16,7 @@ import { leftAt, nothingLeft } from './last-ark.ts';
 import { trialOf } from './vault.ts';
 import { listed } from './util.ts';
 import { guardsOwner, MOST_LAUNCHES, surelyGuarded, type Campaign, type FleetShip, type Outcome, type Place, type Scanned } from './campaign.ts';
+import { caughtBy } from './campaign-battle.ts';
 import { type DominionNews, type Mover, raidersOf, turnsOf } from './dominion.ts';
 import { doneOf, type StartsRecord } from './campaign-starts.ts';
 import type { Mode } from './modes.ts';
@@ -289,7 +290,7 @@ export function trustText({ rules: { factions: { trust: { battle, quest, home } 
 
 function knownOf(c: Campaign, at: Hex, shipById: (id: string) => ShipConfig | undefined): HexInfo {
   const { state } = c, place = c.placeAt(at), seen = c.isSeen(at), lies = terrainFacts(c, at), named = (ids: string[]) => ids.flatMap((id) => shipById(id) ?? []);
-  if (c.caughtBy && sameHex(at, state.ark)) return { title: 'Caught!', text: 'These ships have caught the ark. Beat them, and the turn is yours.', facts: lies, ships: [] /* (hexInfo has them) */ };
+  if (caughtBy(c) && sameHex(at, state.ark)) return { title: 'Caught!', text: 'These ships have caught the ark. Beat them, and the turn is yours.', facts: lies, ships: [] /* (hexInfo has them) */ };
   const caught = state.battle === 'flagship' && !sameHex(state.ark, state.flagship) && sameHex(at, state.ark);
   if (caught || sameHex(at, state.flagship)) {
     const { flagship, hunter } = c, { escorts, rebels } = c, weak = state.places.filter((p) => c.weakens(p)), held = weak.filter((p) => p.held).length;
@@ -343,7 +344,7 @@ export interface MapAction { id: string; label: string; /** Leads to a battle, a
 export function actionsAt(c: Campaign, at: Hex, probing = false): MapAction[] {
   const { state } = c, here = sameHex(at, state.ark), attack: MapAction = { id: 'flagship', label: 'Attack the flagship', fights: true, run: (x) => x.attackFlagship() };
   if (state.over) return [];
-  if (state.battle) return [{ id: 'battle', label: c.caughtBy ? 'Fight them off' : 'Fly the battle', fights: true, run: () => null }];
+  if (state.battle) return [{ id: 'battle', label: caughtBy(c) ? 'Fight them off' : 'Fly the battle', fights: true, run: () => null }];
   if (probing) return here || !c.canProbe ? [] : [{ id: 'probe', label: 'Send it this way', run: (x) => x.sendProbe(x.probeTo(at)) }];
   const foes = c.knownFoesAt(at);
   if (c.canMove(at)) return [{ id: 'move', label: foes === 'flagship' ? attack.label : foes ? c.kindOf(foes).options.find((_, i) => foes.guards[i].length)!.name : 'Move here', fights: !!foes, run: (x) => x.move(at) }];

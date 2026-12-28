@@ -2,6 +2,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { Campaign, campaignRules, type CampaignRules, parseCampaign, type CampaignState, type Outcome, type Place } from '../src/campaign.ts';
+import { caughtBy } from '../src/campaign-battle.ts';
 import { raidersOf, wayOf, wayShown } from '../src/dominion.ts';
 import { actionsAt, hexInfo, outcomeText, whyNot } from '../src/campaign-words.ts';
 import { loadConfig } from '../src/config.ts';
@@ -503,7 +504,7 @@ test('patrols pass a hidden ark by, but it still has to defend the place it hide
 test('a storm waits while the ark is caught, so that the battle is fought where it began', () => {
   const c = on([{ kind: 'storm', hexes: [at(4, 3)], heading: 1 }], [patrol(at(4, 5), at(4, 4))]);
   c.endTurn();
-  assert.ok(c.caughtBy);
+  assert.ok(caughtBy(c));
   assert.deepEqual([c.state.terrain![0].hexes, c.setting], [[at(4, 3)], {}]);
   assert.deepEqual(info(c, c.state.ark).facts, []);
 });

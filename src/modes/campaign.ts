@@ -3,7 +3,8 @@
 // in src/campaign.ts, what the map says in src/campaign-words.ts, and its screens are in src/campaign-ui.tsx.
 
 import { canHelp, crewCallsFor, hasHelp, HELP_KINDS, nextInReserve, type HelpKind } from '../ark-help.ts';
-import { Campaign, campaignRules, howItWent, type FleetShip, type Outcome } from '../campaign.ts';
+import { Campaign, campaignRules, type FleetShip, type Outcome } from '../campaign.ts';
+import { foeName, howItWent } from '../campaign-battle.ts';
 import type { DominionNews } from '../dominion.ts';
 import { actionsAt, END_TURN, hasWorkLeft, mayEndTurn, type MapAction } from '../campaign-words.ts';
 import { FIRST_START, isOpen, NO_RECORD, startsOf, StartsStore, withCampaign, type StartsRecord } from '../campaign-starts.ts';
@@ -383,8 +384,8 @@ export class CampaignMode extends GameMode {
     const { seats, seed, ...start } = battle, places = placesInTeam(seats.map((s) => s.side));
     const isHuman = (side: number, i: number) => !crewFlies && (!i || (i === 1 && !side && this.twoFly));
     this.news = null;
-    const { foeName, here } = campaign, foe = foeName === true ? 'Dominion' : foeName, alone = foeName !== true && seats.filter((s) => s.side).length === 1;
-    this.foes = here && captainOf(campaign, here)?.name === foeName ? foe : `The ${foe}`; // (a captain goes by a name of their own)
+    const { here } = campaign, name = foeName(campaign), foe = name === true ? 'Dominion' : name, alone = name !== true && seats.filter((s) => s.side).length === 1;
+    this.foes = here && captainOf(campaign, here)?.name === name ? foe : `The ${foe}`; // (a captain goes by a name of their own)
     const nameOf = ({ side, joins }: Seat, i: number) => (side ? (alone ? foe : `${foe} ${places[i] + 1}`) : joins ? 'Rebel' : isHuman(0, i) ? '' : `Wing ${places[i] + 1}`);
     this.help = start.help ? 'ready' : null;
     this.calls = start.help?.calls ?? 1;

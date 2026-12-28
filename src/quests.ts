@@ -1,6 +1,6 @@
 // The campaign's quests: short jobs that a call for help on the map leads to, each a card in config/campaign.json
 // (quests.list) of up to three steps. Here is what becomes of the cards the player has taken on, which are in the
-// campaign's state; `Campaign` (src/campaign.ts) has the map, the fleet and the battles, and asks here.
+// campaign's state; `Campaign` (src/campaign.ts) has the map and the fleet, and asks here, as do the battles (src/campaign-battle.ts).
 //
 // A step is one of seven kinds: `go` to a hex, or to terrain of a kind, or `track` down one that isn't on the map, which are over on arrival; `give` something, `fight`, `lend` a ship or `choose` an ending,
 // all at the hex where the quest is (a fight may be several `rounds`, for one ship that stays there between them); `hold` on to something for some turns, wherever the ark goes. After the last step comes what the card `gives`. To add a kind: `CampaignStep`
@@ -11,7 +11,7 @@ import { helped, ownerOf } from './factions.ts';
 import { isSolid } from './terrain.ts';
 import { makeRng, shuffled } from './util.ts';
 import type { Campaign, FleetShip, Outcome, Place } from './campaign.ts';
-import type { CampaignGift, CampaignGuards, CampaignOddity, CampaignQuest, CampaignStep } from './types.ts';
+import type { CampaignGift, CampaignGuards, CampaignOddity, CampaignQuest, CampaignStep, FittedShip } from './types.ts';
 
 /** A quest that somebody calls for. */
 export interface Call {
@@ -226,11 +226,20 @@ export function nextRound(c: Campaign, q: QuestState): Outcome {
   return { ...nothing(), quests: [{ id: q.id, how: 'next', rounds: { won: q.won, of: roundsOf(c, q) } }] };
 }
 
+/** A battle of a quest is won: on to its next round, or that step is done. */
+export const winQuest = (c: Campaign, q: QuestState): Outcome | null => ((q.won ?? 0) + 1 < roundsOf(c, q) ? nextRound(c, q) : advance(c, q));
+
 /** Leave a fight between two rounds, with the ship. That is the end of the quest. */
 export function walkAway(c: Campaign, q: QuestState): Outcome | null {
   if (!q.entered || !c.canDoQuests || !questsHere(c).includes(q)) return null;
   c.state.busy = true;
   return { ...nothing(), quests: [fail(c, q, 'left')] };
+}
+
+/** The ship that a quest is about, with the crew it has left. */
+export function borrowed(c: Campaign, { ship, crew = Infinity }: QuestState): FittedShip {
+  const built = c.builtOf(ship!);
+  return { ...built, aboard: Math.min(built.crew, crew) };
 }
 
 /** The step is done: on to the next, or to the end. Returns what the whole quest gave if that was the last. */
@@ -247,7 +256,7 @@ export function advance(c: Campaign, q: QuestState, gives?: CampaignGift): Outco
   c.state.questsDone = (c.state.questsDone ?? 0) + 1;
   const gift = gives ?? cardOf(c, q.id).gives ?? {}, target = q.target && c.placeAt(q.target), weakens = target && canWeaken(c, target) && gift.weakens;
   if (weakens) target.weak = weakens;
-  if (gift.ship && q.ship) c.state.fleet.push({ id: q.ship, crew: c.borrowed(q).aboard! });
+  if (gift.ship && q.ship) c.state.fleet.push({ id: q.ship, crew: borrowed(c, q).aboard! });
   const came = c.give(gift, gift.blueprint && q.ship ? [q.ship] : [], gift.blueprint ? 1 : 0);
   return both({
     ...came, quests: [{ id: q.id, how: 'done' }, ...came.quests ?? []],
@@ -265,6 +274,12 @@ export function fail(c: Campaign, q: QuestState, how: 'failed' | 'left' | 'off' 
   const place = q.target && c.placeAt(q.target)?.name;
   end(c, q);
   return { id: q.id, how, ...(q.ship ? { ship: q.ship } : {}), ...(place ? { place } : {}), ...comeBack(c, q, how !== 'failed') };
+}
+
+/** Whoever was after the ark for a quest has caught it: that was the quest. */
+export function loseTo(c: Campaign, { after }: Place): Outcome | null {
+  const quest = questsOf(c).find((q) => q.id === after);
+  return quest ? { ...nothing(), quests: [fail(c, quest)] } : null;
 }
 
 /** `first`: a ship that was between two rounds leads the fleet again. Otherwise the player may have made another the first since. */

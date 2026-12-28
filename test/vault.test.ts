@@ -3,6 +3,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { openGame, type BareGame } from './bare-game.ts';
 import { Campaign, campaignRules, type CampaignRules, type Outcome, parseCampaign } from '../src/campaign.ts';
+import { foeName } from '../src/campaign-battle.ts';
 import { actionsAt, factOf, goodsText, hexInfo, outcomeText } from '../src/campaign-words.ts';
 import { loadConfig } from '../src/config.ts';
 import { tweakedReadJson } from '../src/tweaks.ts';
@@ -57,7 +58,7 @@ test('nobody leaves a trial', () => {
 
 test('the other side of a trial is not the Dominion\'s', () => {
   const { c } = onTrial();
-  assert.equal(c.foeName, vault(c).name);
+  assert.equal(foeName(c), vault(c).name);
 });
 
 test('a trial is still on after a reload', () => {
@@ -173,7 +174,7 @@ test('more than one ship there is a battle for the fleet', () => {
   const c = campaign(true);
   vault(c).guards[0].push('iron_swarm');
   c.act(0);
-  assert.deepEqual([c.battle!.teamFleets[0].length, c.foeName], [3, true]);
+  assert.deepEqual([c.battle!.teamFleets[0].length, foeName(c)], [3, true]);
 });
 
 test('the scan of the ship that was beaten is in the news', () => {
@@ -250,7 +251,7 @@ for (const [what, guards, place = {}, does = {}] of [
 test('a trial that makes no sense is a battle like any other', () => {
   const c = campaign(true, (_, k) => { k.options[0].guards!.holdOut = { seconds: 30, first: 5, every: 5 }; });
   c.act(0);
-  assert.deepEqual([c.battle!.teamFleets[0].map((s) => s.id), c.foeName], [c.state.fleet.slice(0, 1).map((s) => s.id), true]);
+  assert.deepEqual([c.battle!.teamFleets[0].map((s) => s.id), foeName(c)], [c.state.fleet.slice(0, 1).map((s) => s.id), true]);
 });
 
 /** In the real game, at a vault, with the cursor on it. */
