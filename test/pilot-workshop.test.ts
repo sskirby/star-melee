@@ -112,6 +112,15 @@ test('a fight that the same programs had before costs nothing, and comes out the
   assert.equal(b.fightsLeft, FIGHTS - 4);
 }, { seconds: 15, threads: 2 }));
 
+test('a fight that counts again names its enemy as it is called now', () => withBench(async (b) => {
+  b.state.code = THRUSTS;
+  const fly = (against: string): [string, unknown] => ['fly', { against: [against], fights: 2, first_arena: 0 }];
+  await use(b, fly('current'), ['save_version', {}]);
+  const [, , first] = await use(b, ['write_program', { code: LOGS }], ['restore_version', { version: 'v1' }], fly('v1'), ['write_program', { code: LOGS }]);
+  assert.ok(first.includes(' against v1 in '), first);
+  assert.ok(!first.includes('against current'), first);
+}));
+
 test('of a comparison only the fights that weren\'t flown before count', () => withBench(async (b) => {
   b.state.code = FIRES;
   await use(b, ['save_version', {}], ['fly', { version: 'v1', against: ['easy'], fights: 4 }], ['write_program', { code: THRUSTS }],

@@ -292,11 +292,18 @@ export class Workbench {
     ].join('\n\n');
   }
 
+  /** What a pilot of an old fight is called by now: `current` may since have been saved, or changed. */
+  private nameOf({ name, hash }: Seat): string {
+    const { code, versions } = this.state;
+    if (!hash) return name;
+    return versions.find((v) => v.hash === hash)?.name ?? (code !== null && hashOf(code) === hash ? 'current' : 'a program that you changed since');
+  }
+
   /** One line on a fight. */
   private told(n: number, r?: Result): string {
     const { bout, seats, mine } = this.state.fights[n - 1], ships = [bout.ship, bout.otherShip ?? bout.ship], points = r && pointsOf(r, 0);
     const how = r ? `, ${{ 1: 'won', 0.5: 'drawn', 0: 'lost' }[points!]} after ${r.seconds.toFixed(0)} s${points === 0 ? ` (${KILLERS[r.ends[mine].killer ?? 'combat']})` : ''}, round a ${r.body}` : '';
-    return `#${n}: ${ships[mine]} against ${seats[1 - mine].name} in ${ships[1 - mine]}${how}`;
+    return `#${n}: ${ships[mine]} against ${this.nameOf(seats[1 - mine])} in ${ships[1 - mine]}${how}`;
   }
 
   /** A fight to look into. It is flown again first, with its keys kept. */
