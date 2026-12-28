@@ -2569,7 +2569,7 @@ export class OnlineSession {
     this.lock = null; // this duel's lockstep is done; ships drift until the next one
     const { recording, world } = this.game;
     // Our copy may have gone another way since worlds were last compared, or not have got to the end.
-    if (!recording?.complete || TeamMatch.resultOf(world!).crew.join() !== result.crew.join()) this.game.recording = null;
+    if (recording && TeamMatch.resultOf(world!).crew.join() !== result.crew.join()) recording.spoilt = true;
     this.game.current!.fightOver(result);
   }
 

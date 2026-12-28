@@ -204,7 +204,9 @@ for (const device of ['computer', 'touch'] as const) test.describe(device === 't
           for (let n = 0; n < 60; n++) g.tick(1 / 60);
         }
       });
-      await expect(page.locator('#over')).toBeVisible();
+      // (With the button for the highlights, which these fights don't all have.)
+      await page.evaluate(() => { const g = window.kirbyMelee; g.highlights = [{ start: 0, end: 1, moments: [] }]; g.render(); });
+      await expect(page.locator('#btn-highlights')).toBeAttached();
       await look(page, `${mode}, over`);
     }
   });
@@ -461,6 +463,31 @@ for (const device of ['computer', 'touch'] as const) test.describe(device === 't
       await expect(page.locator(mode === 'team' ? '#between' : '#stopped')).toContainText('left the game');
       await look(page, `gone in a ${mode === 'team' ? 'battle, between two duels' : 'duel'}`);
     }
+  });
+
+  test('the highlights of a fight, with the longest names and lines, and word from the opponent', async ({ page }) => {
+    await open(page, { highlights: true });
+    await soundOn(page);
+    await page.evaluate(() => {
+      const g = window.kirbyMelee, longest = g.config.ships.toSorted((a, b) => b.name.length - a.name.length)[0];
+      g.startMatch({ ships: [longest.id, longest.id], humans: [true, true], seed: 1 });
+      for (let i = 0; i < 300; i++) g.tick(1 / 60);
+      const w = g.world!, s = w.ships[1];
+      Object.assign(s, { shield: 0, invuln: 0 });
+      w.damageShip(s, 999, s.x, s.y, { what: 'centralBody', speed: 999 });
+      for (let i = 0; i < 900 && !g.toldMoment; i++) g.tick(1 / 60);
+      const { lines } = g.config.game.highlights, long = [...Object.values(lines).flat(), ...g.config.game.roasts.centralBody].toSorted((a, b) => b.length - a.length)[0];
+      g.highlight!.moments[0].line = long.replace('{ship}', longest.name).replace('{other}', longest.name).replace('{killer}', longest.name);
+      g.parted = { reason: 'The other player left the game. The room is closed.' };
+      g.render();
+    });
+    await expect(page.locator('#btn-skip-highlights')).toBeVisible();
+    await look(page, 'the highlights');
+    await page.evaluate(() => { const g = window.kirbyMelee; g.sound.muteKey(); g.render(); });
+    await look(page, 'the highlights, with the sound off');
+    await page.locator('#btn-skip-highlights').click();
+    await expect(page.locator('#btn-highlights')).toBeVisible();
+    await look(page, 'the result, with a button for the highlights');
   });
 
   test('a replay, a message over each screen, and the config editor', async ({ page }) => {

@@ -4,8 +4,6 @@
 import type { ReactNode } from 'react';
 import type { Game } from './main.ts';
 import type { OnlineSession } from './online.ts';
-import { roasts } from './roast.ts';
-import { settings } from './settings.ts';
 import { matchesIn } from './tally.ts';
 import { Button, cx, HoldButton, Note } from './ui-kit.tsx';
 import { listed } from './util.ts';
@@ -112,10 +110,3 @@ export function TallyLine({ g }: GameProps) {
       {side(0)} <b>{tally.wins[0]} – {tally.wins[1]}</b> {side(1)}<span className="opacity-60">{drawsNote(tally.draws)}</span>
     </p>);
 }
-
-/** A joke about each ship of the duel that just ended that crashed itself to death (src/roast.ts). */
-export const roastLines = (g: Game): string[] => (g.world && settings().roasts ? roasts(g.world, g.config.game.roasts) : []);
-export function Roasts({ g }: GameProps) {
-  return <>{roastLines(g).map((line, i) => <Note key={i} className="roast max-w-[560px] text-center italic">{line}</Note>)}</>;
-}
-

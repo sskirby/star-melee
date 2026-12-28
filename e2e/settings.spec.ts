@@ -36,7 +36,7 @@ test('a player sets their name, the volume and a switch, by mouse and by keys, a
   await screen(page).getByRole('slider', { name: 'Volume' }).focus();
   await page.keyboard.press('Home');
   await page.keyboard.press('ArrowUp');
-  const jokes = screen(page).getByRole('group', { name: 'Jokes about crashes' });
+  const jokes = screen(page).getByRole('group', { name: 'Jokes' });
   await jokes.getByRole('button', { name: 'Off' }).focus();
   await page.keyboard.press('Enter');
   await tick(page);
@@ -59,7 +59,7 @@ test('what a player had set in the tweaks is taken over, and stays after a reloa
     if (again) { await page.reload(); await waitForGame(page); }
     await page.evaluate(() => window.kirbyMelee.openSidePage('settings'));
     await off('Arrow out of deep gravity');
-    await off('Jokes about crashes');
+    await off('Jokes');
   }
 });
 
