@@ -277,7 +277,7 @@ function shotHits(world: World, p: Projectile, ships: Ship[], solid: SolidBody[]
   if (p.triggerRadius || p.fuse) return; // but for rocks, mines go off by proximity, fused bombs on their timer
   for (const s of ships) {
     if (!s.alive || !p.alive) continue;
-    if (s.side === p.owner.side && (p.noFriendly || !combat.friendlyFire || s !== p.owner || p.age < combat.projectileArmTime)) continue;
+    if (s.side === p.owner.side && (p.noFriendly || !combat.ownShotsHurt || s !== p.owner || p.age < combat.projectileArmTime)) continue;
     if (p.hits?.has(s.id) || (p.returning && p.hitId === s.id)) continue;
     if (world.arena.touching(p, s)) {
       // A holo-field can let a shot pass straight through (one roll per shot).

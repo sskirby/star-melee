@@ -17,7 +17,7 @@ const thousandth = (n: number) => Math.round(n * 1000) / 1000;
 
 /** What a pilot is told before the match starts. */
 export function matchInfo(world: World, seat: number, rules: { stepsPerDecision: number; seconds: number }) {
-  const { game } = world, about = ({ cfg: { model: _model, ai: _ai, ...ship } }: Ship) => ship;
+  const { game } = world, about = ({ cfg: { model: _model, ai: _ai, signature: _signature, ...ship } }: Ship) => ship;
   const { slingshot, solarFlares, ionJets, defensePlatforms: guns, minefield: field } = game.centralBody;
   const hazard = <T extends { reach: number; interval: unknown; color: unknown }>({ interval: _interval, color: _color, ...rest }: T) => ({ ...rest, reach: reachIn(world.arena, rest.reach) });
   return {

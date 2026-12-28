@@ -44,6 +44,16 @@
     "maxSpeedMultiplier": 1.2,
     "evadeChance": 0.6
   },
+  "signature": {
+    "name": "Hall of mirrors",
+    "description": "The Holo-field makes four in five shots and beams miss",
+    "change": {
+      "secondary": {
+        "type": "buff",
+        "evadeChance": 0.8
+      }
+    }
+  },
   "ai": {
     "preferredRange": 180
   }

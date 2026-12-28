@@ -12,6 +12,7 @@ import { newPage } from './fakes/page.ts';
 import type { FakeGame } from './fakes/game.ts';
 import { PROTOCOL_VERSION, type NetMessage, type Received } from '../src/protocol.ts';
 import type { MatchFlow } from '../src/match-flow.ts';
+import { shipById } from './helpers.ts';
 import type { TweakFiles } from '../src/types.ts';
 
 const CONCORD = 'concord_explorer', TALON = 'talon_interceptor';
@@ -212,8 +213,8 @@ test('a run by the host\'s own rules is played by them on both screens, and kept
 });
 
 test('a guest with tweaked signatures plays the run with the host\'s', async () => {
-  const r = fighting(await room({ guest: { 'config/campaign.json': { signatures: [] } } }));
-  assert.ok(r.guest.config.campaign.signatures.length > 0);
+  const r = fighting(await room({ guest: { 'config/ships/iron_swarm.json': { signature: null } } }));
+  assert.ok(shipById(r.guest.config.ships, 'iron_swarm').signature);
 });
 
 test('someone who comes to watch in the middle of a run has it as it stands, in a fight or between two', async () => {

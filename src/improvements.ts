@@ -1,14 +1,14 @@
 // Improvements of the campaign's blueprints: which there are, which a blueprint can still take, and what they make of its
 // ships. An improvement is an upgrade of the gauntlet (config/gauntlet.json, src/gauntlet.ts), one of the campaign's own,
-// which make a ship cheaper to build, the signature of one ship, which changes its abilities (config/campaign.json), or a graft: the
+// which make a ship cheaper to build, the signature of one ship, which changes its abilities (in the ship's own file), or a graft: the
 // special of another ship, in place of its own. What the player has is in the campaign's state (src/campaign.ts).
 
 import { suits, withUpgrade } from './upgrades.ts';
 import { deepMerge } from './util.ts';
-import type { Ability, CampaignConfig, CampaignImprovement, CampaignSignature, FittedShip, GauntletUpgrade, ShipConfig } from './types.ts';
+import type { Ability, CampaignConfig, CampaignImprovement, FittedShip, GauntletUpgrade, ShipConfig, ShipSignature } from './types.ts';
 
 /** An upgrade, or a ship's signature or a graft in the form of one. */
-export type Fitting = GauntletUpgrade & { signature?: CampaignSignature; graft?: { from: ShipConfig; special: Ability } };
+export type Fitting = GauntletUpgrade & { signature?: ShipSignature & { ship: string }; graft?: { from: ShipConfig; special: Ability } };
 /** An improvement as the campaign has it, wherever it comes from. */
 export type Improvement = Fitting & { room: number; build?: CampaignImprovement['build'] };
 
@@ -26,20 +26,21 @@ export const graftId = (from: string): string => `graft:${from}`;
 /** Is that the id of a graft, if only one from a ship that is not there now? */
 export const isGraft = (id: string): boolean => id.startsWith('graft:');
 
-/** A ship's signature, as something to be fitted. (No other id has a colon.) */
-export const asFitting = (signature: CampaignSignature): Fitting => ({ id: signatureId(signature.ship), name: signature.name, icon: SIGNATURE_ICON, description: signature.description, limit: 1, signature });
+/** A ship's signature, as something to be fitted. Null if it has none. (No other id has a colon.) */
+export const signatureOf = ({ id: ship, signature }: ShipConfig): Fitting | null =>
+  (signature ? { id: signatureId(ship), name: signature.name, icon: SIGNATURE_ICON, description: signature.description, limit: 1, signature: { ...signature, ship } } : null);
 
 /** The graft of this ship's special, which `does` this. Null if it has none. */
 export const graftOf = (from: ShipConfig, does?: string): Fitting | null =>
   (from.secondary ? { id: graftId(from.id), name: specialOf(from), icon: GRAFT_ICON, description: does ? `${does}. ` : '', limit: 1, graft: { from, special: from.secondary } } : null);
 
 /** All that the campaign can offer. */
-export function improvementsOf({ blueprints, improvements, signatures }: CampaignConfig, upgrades: readonly GauntletUpgrade[], ships: readonly ShipConfig[]): Improvement[] {
+export function improvementsOf({ blueprints, improvements }: CampaignConfig, upgrades: readonly GauntletUpgrade[], ships: readonly ShipConfig[]): Improvement[] {
   const found = blueprints.upgrades.flatMap((id) => upgrades.find((u) => u.id === id) ?? []);
   return [
     ...found.map((u) => ({ ...u, room: 1 })),
     ...improvements.filter(({ id }, i) => !found.some((u) => u.id === id) && improvements.findIndex((one) => one.id === id) === i).map((own) => ({ ...own, limit: 1 })),
-    ...signatures.map((signature) => ({ ...asFitting(signature), room: 1 })),
+    ...ships.flatMap((ship) => { const own = signatureOf(ship); return own ? [{ ...own, room: 1 }] : []; }),
     ...ships.flatMap((from) => {
       const graft = graftOf(from, blueprints.grafts.does[from.id]), { room } = blueprints.grafts;
       return graft ? [{ ...graft, room, description: `${graft.description}Takes the place of a ship's own special${room > 1 ? `, and the room of ${room} improvements` : ''}` }] : [];
@@ -73,7 +74,7 @@ const grafted = <S extends ShipConfig>(ship: S, { from, special }: NonNullable<F
   ({ ...ship, secondary: special, description: `Flies with the special of the ${from.name}, in place of its own.` });
 
 /** The ship with these changes to its abilities. */
-export const withChange = (ship: ShipConfig, change: CampaignSignature['change']): FittedShip => deepMerge<FittedShip>(ship, change);
+export const withChange = (ship: ShipConfig, change: ShipSignature['change']): FittedShip => deepMerge<FittedShip>(ship, change);
 
 /** The ship as it is built from a blueprint with these improvements. A graft and its signature come first, whichever came first: the others make those better too. */
 export function improved(ship: ShipConfig, has: readonly Fitting[]): FittedShip {

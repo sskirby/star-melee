@@ -49,7 +49,7 @@ test('joining a code nobody hosts shows each step, says so, and is logged, not r
   await page.fill('#join-code', 'abcde');
   await page.click('#online-join button[type=submit]');
   await expect(status(page)).toHaveText('Connecting to the host...');
-  await page.evaluate(() => window.__peers!.at(-1)!.emit('error', { type: 'peer-unavailable', message: 'Could not connect to peer kirby-melee-ABCDE' }));
+  await page.evaluate(() => window.__peers!.at(-1)!.emit('error', { type: 'peer-unavailable', message: 'Could not connect to peer star-melee-ABCDE' }));
   await expect(status(page)).toHaveText(/^No game with that code/);
   await expect(status(page)).toHaveClass(/text-error/);
 
@@ -80,7 +80,7 @@ test('a game can be hosted, and a code joined, from the keyboard alone', async (
   await page.keyboard.press('Tab');
   await page.keyboard.press('Enter'); // on Join
   await expect(status(page)).toHaveText('Connecting to the host...');
-  await page.evaluate(() => window.__peers!.at(-1)!.emit('error', { type: 'peer-unavailable', message: 'Could not connect to peer kirby-melee-ABCDE' }));
+  await page.evaluate(() => window.__peers!.at(-1)!.emit('error', { type: 'peer-unavailable', message: 'Could not connect to peer star-melee-ABCDE' }));
   await expect(status(page)).toHaveText(/^No game with that code/);
 
   for (let i = 0; i < 2; i++) await page.keyboard.press('Shift+Tab');
@@ -103,7 +103,7 @@ test('a failed join from an invite link: the room code in the address stays out 
   await page.evaluate(() => history.replaceState(null, '', '/?join=QWXYZ&telemetry'));
   await page.evaluate(() => window.kirbyMelee.lobby.open('QWXYZ'));
   await expect(status(page)).toHaveText('Connecting to the host...');
-  await page.evaluate(() => window.__peers!.at(-1)!.emit('error', { type: 'peer-unavailable', message: 'Could not connect to peer kirby-melee-QWXYZ' }));
+  await page.evaluate(() => window.__peers!.at(-1)!.emit('error', { type: 'peer-unavailable', message: 'Could not connect to peer star-melee-QWXYZ' }));
   await expect.poll(async () => { await sendNow(page); return sentry.find((b) => b.includes('No game with that code')) ?? ''; }, { timeout: 15000 }).not.toBe('');
   expect(sentry.join('\n')).not.toContain('QWXYZ');
 });

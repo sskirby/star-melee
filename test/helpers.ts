@@ -50,3 +50,6 @@ export const memoryStorage = (mem: Map<string, string>): TweakStorage => ({
   setItem: (k, v) => { mem.set(k, v); },
   removeItem: (k) => { mem.delete(k); },
 });
+
+/** These ships, with none of them, or none of those with these ids, having a signature. */
+export const unsigned = (ships: readonly ShipConfig[], ...ids: string[]): ShipConfig[] => ships.map(({ signature, ...ship }) => (signature && ids.length && !ids.includes(ship.id) ? { ...ship, signature } : ship));

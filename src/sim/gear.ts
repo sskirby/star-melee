@@ -1,5 +1,5 @@
 // What is built into a ship that changes how it plays, by the gauntlet's upgrades (Gear in src/types.ts, set in
-// config/gauntlet.json) or a signature of the campaign (SignatureGear, set in config/campaign.json): a gun that swings, bank shots, mines, burning exhaust, a ram and a maw.
+// config/gauntlet.json) or a ship's signature (SignatureGear, set in the ship's own file): a gun that swings, bank shots, mines, burning exhaust, a ram and a maw.
 
 import { FULL_TURN, HALF_TURN, normAngle, radians, times, toRadians, turned, within, type Degrees, type Radians } from '../angles.ts';
 import { setCourse, speedOf } from '../motion.ts';

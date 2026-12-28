@@ -1,4 +1,4 @@
-// The rules that only signatures of the campaign's blueprints use (config/campaign.json signatures), in the fight.
+// The rules that only the ships' signatures use (`signature` in config/ships), in the fight.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { loadConfig } from '../src/config.ts';
@@ -22,9 +22,9 @@ import type { Drone, Projectile, Ship } from '../src/entities.ts';
 import { fromDegrees, toDegrees } from '../src/angles.ts';
 import { courseOf } from '../src/motion.ts';
 
-const shipped = await loadConfig(readJson), { campaign: { signatures }, ships } = shipped;
+const shipped = await loadConfig(readJson), { ships } = shipped;
 /** This ship with its signature. */
-const signed = (id: string) => withChange(shipById(ships, id), signatures.find((s) => s.ship === id)!.change);
+const signed = (id: string) => withChange(shipById(ships, id), shipById(ships, id).signature!.change);
 /** Both kinds of the ship: as it is, and with its signature. */
 const both = <T>(id: string, played: (cfg: ReturnType<typeof signed>) => T): [T, T] => [played(byId(id)), played(signed(id))];
 
@@ -1058,7 +1058,7 @@ test('captives and the way back come along in a snapshot and count in its finger
 });
 
 test('every ship has a signature, one that fits it as the game ships it', () => {
-  assert.deepEqual(ships.map((s) => s.id).filter((id) => !signatures.some((one) => one.ship === id)), []);
+  assert.deepEqual(ships.filter((s) => !s.signature).map((s) => s.id), []);
 });
 
 test('Round trip: a key held through the landing neither pays for another fold nor for a trip back to the enemy', () => {

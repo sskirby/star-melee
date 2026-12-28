@@ -63,6 +63,16 @@
     "look": "slug",
     "recoil": 1
   },
+  "signature": {
+    "name": "Tungsten core",
+    "description": "The Keel Railgun shoots through everything in its way but the central body",
+    "change": {
+      "secondary": {
+        "type": "projectile",
+        "pierces": true
+      }
+    }
+  },
   "ai": {
     "preferredRange": 150
   }
