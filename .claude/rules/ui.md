@@ -36,8 +36,8 @@ tests and `updateHud`; keep them. The config editor keeps ordinary CSS in
 ## What the owner wants of every screen
 
 - A control sits in the same place on computers and phones. Boxes keep their size, so that nothing jumps.
-- What a ship's card in the picker says is never cut short, and every picker uses the same card (only its first line in a melee,
-  where there is little room).
+- What a ship's card in the picker says is never cut short, and every picker uses the same card (`ShipCard`). Where there is
+  little room it is only the first line, with the name, role and score: today for the others' ships in a free for all, and for all ships in two teams.
 - The menu says what a mode is in a line or two (`intro`). Longer help goes in How to play.
 - Something new that throws away what a player has (a run, a campaign, a fight under way) is held for about a second (`HoldButton`), with no dialog
   to confirm it and no way round the hold.
