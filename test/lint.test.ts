@@ -1,4 +1,4 @@
-// The linter for maths and colours written out by hand (tools/lint.ts): what each rule finds, what it leaves alone, and what --fix makes of it.
+// The linter for maths and colours written out by hand, and for tests that wait for time to pass (tools/lint.ts): what each rule finds, what it leaves alone, and what --fix makes of it.
 // CI runs the linter itself on all the code.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
@@ -46,6 +46,30 @@ for (const [rule, before, after] of FOUND) {
   test(`${rule} finds ${before}`, () => assert.deepEqual(broken(before), [rule]));
   test(`--fix writes ${after} for ${before}`, () => assert.equal(rewritten(before), after));
 }
+
+/** Waits in a test that a busy machine can outlast, or that slow every run. */
+const WAITS: [rule: string, source: string][] = [
+  ['sleep', 'await page.waitForTimeout(500);'],
+  ['sleep', 'await new Promise((done) => setTimeout(done, 200));'],
+  ['sleep', 'await new Promise<void>((r) => { setTimeout(r, ms); });'],
+  ['sleep', 'await page.evaluate(() => new Promise((r) => setTimeout(r, 200)));'],
+  ['sleep', 'while (busy()) await page.waitForTimeout(50);'],
+  ['step-in-poll', 'await expect.poll(async () => { await tick(page, 8); return light(); }).toBe(1);'],
+  ['step-in-poll', 'await expect.poll(() => page.evaluate(() => { window.kirbyMelee.tick(1 / 60); return x; })).toBe(1);'],
+];
+for (const [rule, source] of WAITS) {
+  for (const file of ['e2e/x.spec.ts', 'live/x.spec.ts', 'test/x.test.ts']) test(`${rule} finds ${source} in ${file}`, () => assert.deepEqual(broken(source, file), [rule]));
+  test(`${rule} leaves ${source} alone outside the tests`, () => assert.deepEqual(broken(source, 'tools/x.ts'), []));
+}
+
+for (const [what, source] of [
+  ['the next turn of the event loop', 'await new Promise((r) => setTimeout(r)); await new Promise((r) => setTimeout(r, 0));'],
+  ['a pause between two looks', 'while (!ready()) await new Promise((r) => setTimeout(r, 20));'],
+  ['something that happens later', 'await new Promise((done) => { setTimeout(() => { throw new Error(); }, 700); go(done); });'],
+  ['a poll that only looks', 'await expect.poll(() => state(page)).toBe("menu");'],
+]) test(`in a test, ${what} is no wait: ${source}`, () => assert.deepEqual(broken(source, 'e2e/x.spec.ts'), []));
+
+test('a browser test may write its maths out, as it runs inside the page', () => assert.deepEqual(broken('f(Math.PI * 2)', 'e2e/x.spec.ts'), []));
 
 /** What a rule finds but leaves to a person. */
 const ONLY_FOUND: [rule: string, source: string][] = [
@@ -206,7 +230,7 @@ test('--fix rewrites one inside another', () => assert.equal(rewritten('Math.min
 
 test('all the code is read, and the pages', () => {
   const files = filesToLint();
-  for (const file of ['src/sim.ts', 'src/hulls/kit.ts', 'src/ui.tsx', 'test/lint.test.ts', 'tools/lint.ts', 'index.html']) assert.ok(files.includes(file), file);
+  for (const file of ['src/sim.ts', 'src/hulls/kit.ts', 'src/ui.tsx', 'test/lint.test.ts', 'e2e/fixtures.ts', 'live/site.spec.ts', 'tools/lint.ts', 'index.html']) assert.ok(files.includes(file), file);
 });
 
 /** What the command says and its exit code, in a folder with these files, and what they hold afterwards. */

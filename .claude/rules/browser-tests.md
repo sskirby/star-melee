@@ -27,8 +27,10 @@ paths:
   tenth of a second. A test of places is only for what that can't see: that nothing moves when something is pressed, how much room is
   left over, a box without words that lets the mouse through, what is see-through. What lies over a fight and others must keep
   clear of has `data-keep-clear`.
-- Don't step the game inside `expect.poll`: it waits up to a second between tries. Loop until it is so, as
-  `runUntil` in `e2e/online.spec.ts` does.
+- Don't step the game inside `expect.poll`: it waits up to a second between tries. `tickUntil(page, done)` (`e2e/fixtures.ts`) plays on until it is so,
+  and `runUntil` in `e2e/online.spec.ts` does with two players. `mise run lint` finds the plain cases.
+- What the game draws by chance is the same after each load of the page: the ships on the menu, a random team, an online match's seed. Only the first draws, though:
+  sounds and effects draw too, and when they do can depend on the machine. A test that draws after a fight or with the sound on gives its own seed or ships.
 - Keep a test that draws under about 30 seconds on CI (its log lists each one),
   half the limit, so that a slow machine can't run it out of time.
 - Stand-ins for what tests can't use for real, such as PeerJS, each have a file in

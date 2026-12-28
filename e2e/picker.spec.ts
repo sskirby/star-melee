@@ -27,7 +27,7 @@ test('each picked ship\'s card stands beside its own column, follows the keys, a
   await expect(card(page, 1).locator('h3')).toContainText('Hive Kraken');
   // The list scrolls under a mouse at rest: the card goes on following the keys.
   for (let n = 0; n < 4; n++) await press(page, 'KeyS');
-  await page.evaluate(() => new Promise((done) => setTimeout(done, 200))); // (time for the browser to say what the mouse is on now)
+  await page.evaluate(() => new Promise((done) => setTimeout(done, 200))); // lint-ok sleep: time for the browser to say what the mouse is on now, which should change nothing
   await expect(card(page, 0).locator('h3')).toContainText((await ship(page, 0)).name);
   const at = (await row(page, 0, (await ship(page, 0)).id).boundingBox())!;
   await page.mouse.move(at.x + 20, at.y - 20); // it moves: the ship above
@@ -247,7 +247,7 @@ test('the card shows the ship picked by typing, with the mouse still over the li
   await page.mouse.move(list.x + 50, list.y + list.height / 2);
   await page.keyboard.type('marlin');
   await page.keyboard.press('Enter');
-  await page.evaluate(() => new Promise((done) => setTimeout(done, 200)));
+  await page.evaluate(() => new Promise((done) => setTimeout(done, 200))); // lint-ok sleep: the same
   await expect(card(page, 0).locator('h3')).toContainText('Red Marlin');
 });
 

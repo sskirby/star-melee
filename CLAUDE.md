@@ -118,7 +118,7 @@ emulator (jsdom, happy-dom): it is several times slower than testing without a p
 CI runs these on every PR, except where noted. In a new checkout, run `mise run install` first.
 
 - `mise run typecheck`
-- `mise run lint`: maths and colours written out by hand (`tools/lint.ts`).
+- `mise run lint`: maths and colours written out by hand, and tests that wait for time to pass (`tools/lint.ts`).
 - `mise run test`: unit tests (`test/*.test.ts`).
 - `mise run untested`: not on CI. Breaks what your branch changed in `src/` in small ways, and lists what the tests about those files don't notice (`tools/untested.ts`). The review runs it too, and
   records on the PR how much it found: `mise exec -- node tools/untested-record.ts sum` adds that up.
@@ -141,8 +141,11 @@ their failures and totals. Keep new tools that way. If you don't know how much a
 
 ### Tests that don't fail by chance
 
-- Give random ships, maps, fields and damage a seed, or don't assume what they hold.
-- Wait for the state you need, never for time to pass. To measure that something is quick, use `cpuTime` (`test/helpers.ts`), not the clock.
+- What the game draws with `Math.random` comes out the same in every run (`test/chance.ts`, and `openGame` in the browser), so a test may use what it draws.
+  A test that would fail on another draw should still say what it needs (which ships, which seed), or the next change to what is drawn breaks it.
+  `CHANCE_SEED=random mise run test` (or `e2e`) finds those, and names the seed.
+- Wait for the state you need, never for time to pass: `mise run lint` finds such waits. The one good reason is to see that something does *not* happen
+  (`// lint-ok sleep: <what should not come>`). In a browser test that has to play on meanwhile: `tickUntil` (`e2e/fixtures.ts`). To measure that something is quick, use `cpuTime` (`test/helpers.ts`), not the clock.
 - A stand-in answers by who asks and for what, not by the order of the calls.
 - Tell the owner (in a project, the coordinator) of any test that fails and then passes with no change, with a link to the run.
 

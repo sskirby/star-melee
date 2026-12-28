@@ -1,4 +1,5 @@
 // The config editor's helpers, as round trips: what one takes apart, putting back together gives again.
+import './chance.ts';
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import * as fc from 'fast-check';

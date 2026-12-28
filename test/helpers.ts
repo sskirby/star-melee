@@ -1,5 +1,6 @@
 // Shared bits for the unit tests (not a test file itself: `node --test` runs test/*.test.ts).
 import { readFile } from 'node:fs/promises';
+import './chance.ts';
 import { makeRng } from '../src/util.ts';
 import type { Campaign } from '../src/campaign.ts';
 import type { TweakStorage } from '../src/tweaks.ts';

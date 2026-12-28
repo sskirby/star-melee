@@ -45,8 +45,6 @@ for (const device of ['computer', 'touch'] as const) test.describe(device === 't
     await page.addInitScript(() => { Object.defineProperty(document, 'fullscreenEnabled', { value: true }); }); // (its button is there then)
     await page.addInitScript(() => { Element.prototype.requestFullscreen = async () => {}; }); // (a page that goes full screen has a size of its own)
     await page.addInitScript(() => localStorage.setItem('kirbyMelee.settings', JSON.stringify({ frameRate: true })));
-    // (The same random ships every time.)
-    await page.addInitScript(() => { let seed = 7; Math.random = () => (seed = (seed * 48271) % 2147483647) / 2147483647; });
     await openGame(page, options);
     await page.evaluate(() => window.kirbyMelee.setRendering(false));
   };
