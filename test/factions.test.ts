@@ -1,7 +1,7 @@
 // The factions of the campaign's galaxy (src/factions.ts): whose space is whose, what earns trust, and the ships they share.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { Campaign, parseCampaign, type Outcome } from '../src/campaign.ts';
+import { Campaign, campaignRules, type CampaignRules, parseCampaign, type Outcome } from '../src/campaign.ts';
 import { hexInfo, nextShipText, outcomeText, shipCard } from '../src/campaign-words.ts';
 import { loadConfig } from '../src/config.ts';
 import { factionCard, factionsOf, type FactionState, helped, holdsHome, knownFactions, localShips, lostHome, ownerOf, pickShip, shipPick, sized, sizeOf, SIZES, sizeText } from '../src/factions.ts';
@@ -11,16 +11,16 @@ import { linesOver } from '../src/campaign-map.ts';
 import { openGame } from './bare-game.ts';
 import { readJson, wellEquipped } from './helpers.ts';
 import { upgraded } from '../src/upgrades.ts';
-import type { CampaignConfig, CampaignFaction } from '../src/types.ts';
+import type { CampaignFaction } from '../src/types.ts';
 import { clamp } from '../src/util.ts';
 
-const { ships, campaign: shipped, gauntlet: { upgrades } } = await loadConfig(readJson);
+const loaded = await loadConfig(readJson), { ships, gauntlet: { upgrades } } = loaded, shipped = campaignRules(loaded);
 const { trust, steps, reach, apart, list } = shipped.factions;
 const ship = (id: string) => ships.find((s) => s.id === id);
 const say = (came: unknown) => outcomeText(came as Outcome, ship, shipped.quests.list);
 
 /** A campaign without terrain or anything that goes about, whose three homeworlds are these factions', in the map's order. */
-function galaxy(ids = ['captains', 'courts', 'brood'], over: Partial<CampaignConfig> = {}): Campaign {
+function galaxy(ids = ['captains', 'courts', 'brood'], over: Partial<CampaignRules> = {}): Campaign {
   const rules = { ...structuredClone(shipped), terrain: [], places: shipped.places.filter((p) => ['colony', 'mine', 'derelict'].includes(p.id)), ...over };
   const c = wellEquipped(Campaign.start(rules, ships, 3));
   c.state.factions = factionsOf(c).map((f, i) => ({ ...f, id: ids[i] }));

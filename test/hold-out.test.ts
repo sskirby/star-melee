@@ -3,7 +3,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { teamSeats } from '../src/seats.ts';
-import { Campaign, crewLeft, flewIn } from '../src/campaign.ts';
+import { Campaign, campaignRules, type CampaignRules, crewLeft, flewIn } from '../src/campaign.ts';
 import { battleResult, holdText, optionText } from '../src/campaign-words.ts';
 import { loadConfig } from '../src/config.ts';
 import { hashWorld } from '../src/netstate.ts';
@@ -13,13 +13,13 @@ import { World } from '../src/sim.ts';
 import type { HoldOut } from '../src/sim/hold-out.ts';
 import { damageShip } from '../src/sim/damage.ts';
 import { battleTheme } from '../src/terrain.ts';
-import type { CampaignConfig, CampaignGuards } from '../src/types.ts';
+import type { CampaignGuards } from '../src/types.ts';
 import { byId, calm, run, weightless, seated } from './arena.ts';
 import { openGame, type BareGame } from './bare-game.ts';
 import { worldOf } from './campaign-player.ts';
 import { readJson, wellEquipped } from './helpers.ts';
 
-const { campaign, ships, game } = await loadConfig(readJson);
+const loaded = await loadConfig(readJson), { ships, game } = loaded, campaign = campaignRules(loaded);
 const A = byId('iron_swarm'), B = byId('chrome_raider'), C = byId('talon_interceptor');
 
 const SIDES = [0, 0, 1, 1];
@@ -223,7 +223,7 @@ const station = campaign.places.find((p) => p.id === 'station')!, { holdOut } = 
 
 /** A campaign with the ark at a station that these ships are after. */
 function there(guards: string[], over: Partial<CampaignGuards> = {}): Campaign {
-  const rules: CampaignConfig = { ...structuredClone(campaign), terrain: [], places: [{ ...structuredClone(station), count: 1 }] };
+  const rules: CampaignRules = { ...structuredClone(campaign), terrain: [], places: [{ ...structuredClone(station), count: 1 }] };
   Object.assign(rules.places[0].options[0].guards!, over);
   const c = wellEquipped(Campaign.start(rules, ships, 1)), [p] = c.state.places;
   c.state.ark = { row: p.row, col: p.col };

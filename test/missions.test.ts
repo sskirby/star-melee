@@ -5,7 +5,7 @@ import assert from 'node:assert/strict';
 import { openGame, words, type BareGame } from './bare-game.ts';
 import { room, shipped, browser, type Room } from './room.ts';
 import { parseLocalChoices } from '../src/choices.ts';
-import { checkMission, isDone, missionFight, missionOf, OURS, THEIRS, type MissionChoice } from '../src/missions.ts';
+import { checkMission, isDone, missionFight, missionOf, missionRules, OURS, THEIRS, type MissionChoice } from '../src/missions.ts';
 import type { MatchFlow } from '../src/match-flow.ts';
 import { hashWorld } from '../src/netstate.ts';
 import { NORMAL_CUSTOM, type CustomHazards } from '../src/custom-hazards.ts';
@@ -17,14 +17,14 @@ import { loadConfig } from '../src/config.ts';
 import { readJson } from './helpers.ts';
 
 const { rematchCrowdNote } = await import('../src/melee-ui.tsx'); // (once bare-game.ts can read it)
-const { campaign, ships, game: rules } = await loadConfig(readJson), ours = ships.slice(0, 5);
-const fight = (id: string, { players = 1, level = 'normal' as Skill, seed = 3 } = {}) => missionFight(campaign, ships, { id, level }, ours, players, seed);
+const loaded = await loadConfig(readJson), { campaign, missions: { list }, ships, game: rules } = loaded, mine = missionRules(loaded), ours = ships.slice(0, 5);
+const fight = (id: string, { players = 1, level = 'normal' as Skill, seed = 3 } = {}) => missionFight(mine, ships, { id, level }, ours, players, seed);
 const theirs = (f: ReturnType<typeof fight>) => f.seats.filter((s) => s.side === THEIRS);
 const crewOf = (id: string, players: number, level: Skill = 'normal') => fight(id, { players, level }).teamFleets[THEIRS][0].crew;
 
 // ---------------------------------------------------------------- what is in a fight
 
-for (const { id } of campaign.missions) {
+for (const { id } of list) {
   for (const level of SKILLS) {
     for (const players of [1, 2, 3, 4]) {
       test(`${id}, ${level}, can be flown by ${players}`, () => {
@@ -63,7 +63,7 @@ test('a hold-out goes on until its time is over, though no enemy may be left', (
 });
 
 test('no two ships of a mission start in the same place, however many there are', () => {
-  for (const { id } of campaign.missions) {
+  for (const { id } of list) {
     const { seats, setting, ...options } = fight(id, { players: 4, level: 'hard' });
     const { arena, ships: all } = new World(rules, seats, { ...options, seed: 3, theme: battleTheme(rules, 'normal', 3, setting) });
     for (const s of all) for (const o of all) if (s !== o) assert.ok(arena.distance(s, o) > s.r + o.r + 100, `${id}: ${s.player} and ${o.player}`);
@@ -94,17 +94,17 @@ test('the same seed draws the same enemies, and another one others', () => {
 });
 
 test('with no ship of such a score, the nearest are drawn', () => {
-  const few = ships.filter((s) => s.score > 25), f = missionFight(campaign, few, { id: 'hold-out', level: 'normal' }, few, 1, 3);
+  const few = ships.filter((s) => s.score > 25), f = missionFight(mine, few, { id: 'hold-out', level: 'normal' }, few, 1, 3);
   const least = Math.min(...few.map((s) => s.score));
   assert.ok(f.teamFleets[THEIRS].every((s) => s.score === least));
 });
 
 test('a mission that is gone from the config is the first one instead', () => {
-  assert.equal(missionOf(campaign, { id: 'gone', level: 'hard' }).id, campaign.missions[0].id);
+  assert.equal(missionOf(mine, { id: 'gone', level: 'hard' }).id, list[0].id);
 });
 
 const NOT_MISSIONS: [string, unknown][] = [['nothing', null], ['text', 'kraken'], ['one that there isn\'t', { id: 'x', level: 'easy' }], ['no level', { id: 'kraken' }], ['a level that there isn\'t', { id: 'kraken', level: 'mad' }]];
-for (const [name, sent] of NOT_MISSIONS) test(`${name} is no choice of a mission`, () => { assert.equal(checkMission(campaign, sent), null); });
+for (const [name, sent] of NOT_MISSIONS) test(`${name} is no choice of a mission`, () => { assert.equal(checkMission(mine, sent), null); });
 
 // ---------------------------------------------------------------- the menu
 
@@ -503,7 +503,7 @@ test('online a ready that crosses a change of the mission doesn\'t count', async
   assert.equal(!!r.host.crowd[1].ready, false);
 });
 
-for (const { id } of shipped.campaign.missions) {
+for (const { id } of shipped.missions.list) {
   test(`online everyone flies the same fight: ${id}`, async () => {
     const r = await online(3);
     r.host.setMission({ id });
@@ -541,7 +541,7 @@ test('online the enemies are no players', async () => {
 });
 
 for (const level of SKILLS) test(`online the enemies of a mission on ${level} fly as well as its level says`, async () => {
-  const r = await atTheKraken(level), { skill } = campaign.missions[1].levels[SKILLS.indexOf(level)];
+  const r = await atTheKraken(level), { skill } = list[1].levels[SKILLS.indexOf(level)];
   r.run(10);
   assert.equal(r.host.online!.melee!.pilots[2]!.skill, skill);
 });
@@ -566,10 +566,10 @@ test('online a host who is left alone after a mission isn\'t told that nobody is
   assert.notEqual(rematchCrowdNote(r.host as never), 'Everyone else has left.');
 });
 
-for (const field of ['missions', 'flagship', 'wards'] as const) {
+for (const field of ['list', 'flagship', 'wards'] as const) {
   test(`online a guest is told of the host\'s tweaks if they are only to the ${field}`, async () => {
-    const tweak = field === 'missions' ? { missions: shipped.campaign.missions.slice(1) } : { [field]: { ship: 'iron_swarm' } };
-    const r = await room({ host: { 'config/campaign.json': tweak } });
+    const tweak = field === 'list' ? { list: list.slice(1) } : { [field]: { ship: 'iron_swarm' } };
+    const r = await room({ host: { [field === 'flagship' ? 'config/campaign.json' : 'config/missions.json']: tweak } });
     await r.until(() => r.guest.online!.settled, 'the guest has the tweaks');
     r.host.setMode('melee');
     r.host.setSides('pve');
@@ -580,7 +580,7 @@ for (const field of ['missions', 'flagship', 'wards'] as const) {
 }
 
 test('online a guest\'s own tweaks to the missions are not in use', async () => {
-  const r = await room({ guest: { 'config/campaign.json': { missions: shipped.campaign.missions.slice(1) } } });
+  const r = await room({ guest: { 'config/missions.json': { list: list.slice(1) } } });
   await r.until(() => r.guest.online!.settled, 'the guest has the host\'s config');
   r.host.setMode('melee');
   r.host.setSides('pve');
@@ -589,9 +589,9 @@ test('online a guest\'s own tweaks to the missions are not in use', async () => 
 });
 
 test('online a host whose tweak takes the picked mission away has everyone on the first that is left', async () => {
-  const r = await online(2), { missions } = shipped.campaign;
-  r.host.useGameConfig({ ...shipped, campaign: { ...shipped.campaign, missions: missions.slice(1) } });
-  assert.equal(r.host.mission.id, missions[1].id);
+  const r = await online(2);
+  r.host.useGameConfig({ ...shipped, missions: { ...shipped.missions, list: list.slice(1) } });
+  assert.equal(r.host.mission.id, list[1].id);
 });
 
 test('online who comes in the middle of a mission sees it as it is', async () => {

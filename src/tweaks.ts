@@ -104,8 +104,8 @@ export const countFightFiles = (files: TweakFiles = {}): number =>
 
 /** Do these change what a mission of the melee, or a goal of two teams, goes by (missionRules, goalRules)? No other fight outside the campaign does. */
 export function tweaksMissions(files: TweakFiles = {}): boolean {
-  const patch = files['config/campaign.json'];
-  return isObj(patch) && ['missions', 'flagship', 'wards', 'goals', 'tugs', 'convoys'].some((field) => field in patch);
+  const campaign = files['config/campaign.json'];
+  return 'config/missions.json' in files || (isObj(campaign) && 'flagship' in campaign);
 }
 
 export const MAX_TWEAKS_BYTES = 512 * 1024;

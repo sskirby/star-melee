@@ -112,7 +112,7 @@ export type MeleeSides = (typeof MELEE_SIDES)[number];
 /** Who flies a ship: the person with the keys of player `human`, or the computer. A target is flown by nobody, and neither is a ship that a player lost and won't get another for. */
 export type Controller = { human: number } | { ai: AIPilot } | { target: true };
 /** `tweaks`: how many tweaked files they come from (countFightFiles). */
-export type GameFiles = Pick<Config, 'game' | 'ships' | 'teams'> & Partial<Pick<Config, 'gauntlet' | 'campaign'>> & { tweaks?: number };
+export type GameFiles = Pick<Config, 'game' | 'ships' | 'teams'> & Partial<Pick<Config, 'gauntlet' | 'campaign' | 'missions'>> & { tweaks?: number };
 
 /** `n` out of `max`, as a whole percentage. */
 export const percent = (n: number, max: number): number => Math.round((100 * n) / max);
@@ -240,7 +240,7 @@ export abstract class MatchFlow {
     this.config = config;
     this.tweaks = tweaks;
     this.tweaksInUse = countFightFiles(tweaks.files);
-    this.ownConfig = { game: config.game, ships: config.ships, teams: config.teams, gauntlet: config.gauntlet, campaign: config.campaign, tweaks: this.tweaksInUse }; // put back after playing with the host's tweaks
+    this.ownConfig = { game: config.game, ships: config.ships, teams: config.teams, gauntlet: config.gauntlet, campaign: config.campaign, missions: config.missions, tweaks: this.tweaksInUse }; // put back after playing with the host's tweaks
     // Team battles: each player has their own budget (a handicap when they differ) and a random team.
     this.pair = [0, 1].map((i) => ({ ...this.firstChoice(i), team: [], filter: '' }));
     this.drawn = this.picks.map(() => this.randomShip());
@@ -375,7 +375,7 @@ export abstract class MatchFlow {
   get fightTweaked(): 'yes' | 'no' {
     const { tweaks: { files }, mode, inMission, hasGoal, online } = this;
     // (A guest's own tweaks aren't in use.)
-    return this.tweaksInUse || (mode === 'campaign' && files?.['config/campaign.json']) || ((inMission || hasGoal) && (online?.me ? online.hostTweaks : tweaksMissions(files))) ? 'yes' : 'no';
+    return this.tweaksInUse || (mode === 'campaign' && (files?.['config/campaign.json'] || files?.['config/missions.json'])) || ((inMission || hasGoal) && (online?.me ? online.hostTweaks : tweaksMissions(files))) ? 'yes' : 'no';
   }
 
   /** A ship id that is known to exist (picked from this config's own list). */
@@ -515,7 +515,7 @@ export abstract class MatchFlow {
 
   /** Pick a mission, or how hard it is. As with the sides, any player may. */
   setMission(change: Partial<MissionChoice>): void {
-    const mission = checkMission(this.config.campaign, { ...this.mission, ...change });
+    const mission = checkMission(this.config.missions, { ...this.mission, ...change });
     if (!mission || !this.inMission || !this.mayPickMode || (mission.id === this.mission.id && mission.level === this.mission.level)) return;
     if (this.online && this.online.me !== 0) { this.online.askMode('melee', { mission }); return; }
     this.mission = mission;
@@ -534,7 +534,7 @@ export abstract class MatchFlow {
   }
 
   /** What a team that is up against no players has to do (`sides` 'pve'): the first mission there is, until one is picked. */
-  get mission(): MissionChoice { return { id: missionOf(this.config.campaign, this.pickedMission).id, level: this.pickedMission?.level ?? 'normal' }; }
+  get mission(): MissionChoice { return { id: missionOf(this.config.missions, this.pickedMission).id, level: this.pickedMission?.level ?? 'normal' }; }
   set mission(mission: MissionChoice) { this.pickedMission = mission; }
 
   /** How many it takes for the melee on the menu: a mission can be flown alone. */
@@ -982,9 +982,9 @@ export abstract class MatchFlow {
   }
 
   /** Switch the game rules and ships (online guests play with the host's tweaks). */
-  useGameConfig({ game, ships, teams, gauntlet = this.config.gauntlet, campaign = this.config.campaign, tweaks = 0 }: GameFiles): void {
-    if (game === this.config.game && ships === this.config.ships && teams === this.config.teams && gauntlet === this.config.gauntlet && campaign === this.config.campaign) return;
-    this.config = { ...this.config, game, ships, teams, gauntlet, campaign };
+  useGameConfig({ game, ships, teams, gauntlet = this.config.gauntlet, campaign = this.config.campaign, missions = this.config.missions, tweaks = 0 }: GameFiles): void {
+    if (game === this.config.game && ships === this.config.ships && teams === this.config.teams && gauntlet === this.config.gauntlet && campaign === this.config.campaign && missions === this.config.missions) return;
+    this.config = { ...this.config, game, ships, teams, gauntlet, campaign, missions };
     this.tweaksInUse = tweaks;
     this.rulesChanged();
     this.world = null;

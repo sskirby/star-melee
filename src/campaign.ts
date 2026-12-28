@@ -33,7 +33,7 @@ import type { HazardLevel } from './hazard-level.ts';
 import type { Ship, World } from './sim.ts';
 import type { Skill } from './skill.ts';
 import type { ArkHelp } from './ark-help.ts';
-import type { CampaignConfig, CampaignGift, CampaignGoods, CampaignGuards, CampaignOption, CampaignPlace, CampaignRefit, CampaignStart, CampaignTerrain, ConvoyGift, FittedShip, GauntletUpgrade, ShipConfig, WayOutConfig } from './types.ts';
+import type { CampaignConfig, CampaignGift, CampaignGoods, CampaignGuards, CampaignOption, CampaignPlace, CampaignRefit, CampaignStart, CampaignTerrain, Config, ConvoyGift, FittedShip, GauntletUpgrade, ShipConfig, WayOutConfig } from './types.ts';
 
 /** A ship of the ark's fleet, with the crew it has left. */
 export interface FleetShip {
@@ -338,8 +338,12 @@ export const MOST_LAUNCHES = 3;
 /** The least number of hexes that a patrol goes before it turns. */
 const PATROL_LEG = 3;
 
+/** What a campaign goes by: its own config, and what some of its battles are about, which it shares with the melee (config/missions.json). */
+export type CampaignRules = CampaignConfig & Pick<Config['missions'], 'convoys' | 'tugs' | 'wards'>;
+export const campaignRules = ({ campaign, missions: { convoys, tugs, wards } }: Pick<Config, 'campaign' | 'missions'>): CampaignRules => ({ ...campaign, convoys, tugs, wards });
+
 export class Campaign {
-  readonly rules: CampaignConfig;
+  readonly rules: CampaignRules;
   readonly ships: readonly ShipConfig[];
   readonly state: CampaignState;
   readonly hexes: readonly Hex[];
@@ -352,7 +356,7 @@ export class Campaign {
   set pilots(n: number) { if (n === 2) this.state.pilots = 2; else delete this.state.pilots; }
 
   /** Go on with a campaign from its state. `upgrades`: the gauntlet's, which blueprints can get. */
-  constructor(rules: CampaignConfig, ships: readonly ShipConfig[], state: CampaignState, upgrades: readonly GauntletUpgrade[] = []) {
+  constructor(rules: CampaignRules, ships: readonly ShipConfig[], state: CampaignState, upgrades: readonly GauntletUpgrade[] = []) {
     this.rules = rules;
     this.ships = ships.map((s) => sized(rules, s));
     this.state = state;
@@ -362,7 +366,7 @@ export class Campaign {
   }
 
   /** A new campaign, on the map that this seed gives. `from`: how it sets off. `last`: what is left of the last ark, for the player to find. */
-  static start(rules: CampaignConfig, ships: readonly ShipConfig[], seed: number, upgrades: readonly GauntletUpgrade[] = [], from: CampaignStart = startOf(rules, undefined), last?: LastArk): Campaign {
+  static start(rules: CampaignRules, ships: readonly ShipConfig[], seed: number, upgrades: readonly GauntletUpgrade[] = [], from: CampaignStart = startOf(rules, undefined), last?: LastArk): Campaign {
     const rng = makeRng(seed), { width, height } = rules.map;
     // The ark starts at the left, in the middle rows, and the flagship is at the right.
     const ark = { row: Math.floor(rng.range(height * 0.3, height * 0.7)), col: 1 };
@@ -1683,7 +1687,7 @@ export function crewLeft(world: World, side: number): number[] {
 // -------------------------------------------------------------- saved campaigns
 
 /** A campaign that was kept as text, to go on with, or null if it makes no sense, or no longer does under these rules. */
-export function parseCampaign(text: string | null, rules: CampaignConfig, ships: readonly ShipConfig[], upgrades: readonly GauntletUpgrade[] = []): Campaign | null {
+export function parseCampaign(text: string | null, rules: CampaignRules, ships: readonly ShipConfig[], upgrades: readonly GauntletUpgrade[] = []): Campaign | null {
   let s: CampaignState;
   try { s = JSON.parse(text ?? 'null'); } catch { return null; }
   try { if (!fits(s, rules, ships, upgrades)) return null; } catch { return null; } // (something is missing in it)

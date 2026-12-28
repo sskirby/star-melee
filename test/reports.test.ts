@@ -154,8 +154,16 @@ test('how a mission ended is counted once for everyone who plays online', async 
   assert.deepEqual(counted.filter((x) => x.startsWith('mission/')), ['mission/monster/normal/won']);
 });
 
+test('a campaign under tweaked convoys is reported as tweaked, and its battles have them', async () => {
+  const { game } = await openGame({ tweaks: { 'config/missions.json': { convoys: { speed: 90 } } } });
+  game.setMode('campaign');
+  assert.equal(game.fightTweaked, 'yes');
+  game.campaign.startNew(3);
+  assert.equal(game.campaign.run!.rules.convoys.speed, 90);
+});
+
 test('a melee of two teams under a tweaked convoy is reported as tweaked only with a goal', async () => {
-  const { game } = await openGame({ tweaks: { 'config/campaign.json': { convoys: { speed: 90 } } } });
+  const { game } = await openGame({ tweaks: { 'config/missions.json': { convoys: { speed: 90 } } } });
   game.setMode('melee');
   game.setSides('teams');
   assert.equal(game.fightTweaked, 'no');
