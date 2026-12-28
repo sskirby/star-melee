@@ -3,7 +3,8 @@
 // in src/campaign.ts, what the map says in src/campaign-words.ts, and its screens are in src/campaign-ui.tsx.
 
 import { canHelp, crewCallsFor, hasHelp, HELP_KINDS, nextInReserve, type HelpKind } from '../ark-help.ts';
-import { Campaign, campaignRules, howItWent, type DominionNews, type FleetShip, type Outcome } from '../campaign.ts';
+import { Campaign, campaignRules, howItWent, type FleetShip, type Outcome } from '../campaign.ts';
+import type { DominionNews } from '../dominion.ts';
 import { actionsAt, END_TURN, hasWorkLeft, mayEndTurn, type MapAction } from '../campaign-words.ts';
 import { FIRST_START, isOpen, NO_RECORD, startsOf, StartsStore, withCampaign, type StartsRecord } from '../campaign-starts.ts';
 import { pickShip, shipPick } from '../factions.ts';
@@ -24,6 +25,7 @@ import { countEvent } from '../telemetry.ts';
 import type { CampaignStart, ShipConfig } from '../types.ts';
 import { clamp } from '../util.ts';
 import { GameMode } from './mode.ts';
+import { newSeed } from '../chance.ts';
 
 /** How long after a player's ship was lost they are given one of the crew's, in seconds: long enough to see it blow up. */
 const TAKE_OVER_SECONDS = 1.5;
@@ -166,7 +168,7 @@ export class CampaignMode extends GameMode {
   }
 
   /** Begin a campaign, in place of any other. */
-  startNew(seed = Math.floor(Math.random() * 2 ** 32)): void {
+  startNew(seed = newSeed()): void {
     countEvent('campaign/start');
     const { game } = this, { ships, gauntlet } = game.config;
     game.mode = 'campaign';

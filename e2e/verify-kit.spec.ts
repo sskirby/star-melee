@@ -122,8 +122,7 @@ test('playing: keys, time, stills, close-ups, placed ships and errors', async ({
 
     // (Last, as it closes the page they share.)
     await test.step('closing fails if the page reported an error, and that one is all there was', async () => {
-      await v.page.evaluate(() => { setTimeout(() => { throw new Error('boom'); }); });
-      await v.page.waitForTimeout(50);
+      await Promise.all([v.page.waitForEvent('pageerror'), v.page.evaluate(() => { setTimeout(() => { throw new Error('boom'); }); })]);
       const failed = await v.close().then(() => '', (err: Error) => err.message);
       closed = true;
       expect(failed).toBe('the page reported errors:\nboom');

@@ -471,6 +471,17 @@ test('changing the hazards or the mode takes back both players\' "ready", and le
   }
 });
 
+test('a guest who picks other hazards doesn\'t take home the host\'s changing centre', async () => {
+  const { p, r, them } = await joined();
+  them.setArena({ ...them.arena, changing: true }, { fromNet: true }); // (as if by hand: they would save it in this one page's memory)
+  them.online!.settingChanged('arena');
+  r.settle();
+  assert.equal(p.game.arena.changing, true);
+  p.game.setArena({ hazards: 'high' });
+  p.game.leaveOnline();
+  assert.deepEqual([p.game.arena.hazards, !!p.game.arena.changing], ['high', false]);
+});
+
 /** A guest in a duel has closed the tab. Their browser keeps the page, to show again on Back: it has left the game too. */
 async function guestClosedTab() {
   const m = await dueling(joined);

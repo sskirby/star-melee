@@ -1,4 +1,5 @@
 // The running score over rematches (src/tally.ts).
+import './chance.ts';
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { forThese, matchesIn, NO_TALLY, packTally, unpackTally, withResult, type Tally } from '../src/tally.ts';

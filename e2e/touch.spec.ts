@@ -583,7 +583,7 @@ test('the pause button works while a thumb is on the stick or a button, and a ta
   const before = await seen();
   await page.locator('#touch-pause').tap();
   await expect.poll(state).toBe('paused');
-  await page.waitForTimeout(400); // a click after a tap comes within 300 ms
+  await page.waitForTimeout(400); // lint-ok sleep: a click after a tap comes within 300 ms
   expect(await state()).toBe('paused');
   expect(await seen()).toEqual({ toggles: before.toggles + 1, clicks: before.clicks });
 
@@ -597,7 +597,7 @@ test('the pause button works while a thumb is on the stick or a button, and a ta
   const asked = (await seen()).toggles;
   await page.locator('#touch-pause').tap();
   await expect.poll(async () => (await seen()).toggles).toBe(asked + 1);
-  await page.waitForTimeout(400);
+  await page.waitForTimeout(400); // lint-ok sleep: as above
   expect(await seen()).toEqual({ toggles: asked + 1, clicks: before.clicks });
   await page.evaluate(() => { window.kirbyMelee.togglePause = (window as unknown as { __toggle: () => void }).__toggle; window.kirbyMelee.togglePause(); });
 
@@ -676,7 +676,7 @@ test('Resume and Quit can be tapped while a thumb still rests where the stick wa
   const alone = await toggles();
   await page.locator('#btn-resume').tap();
   await expect.poll(state).toBe('playing');
-  await page.waitForTimeout(400); // a click after a tap comes within 300 ms
+  await page.waitForTimeout(400); // lint-ok sleep: a click after a tap comes within 300 ms
   expect(await toggles()).toBe(alone + 1);
 });
 
@@ -699,7 +699,7 @@ test('two fingers on one button are one press', async ({ page }) => {
   await touch(cdp, 'touchStart', [one, two]);
   await touch(cdp, 'touchEnd', [two]);
   await touch(cdp, 'touchEnd', []);
-  await page.waitForTimeout(400);
+  await page.waitForTimeout(400); // lint-ok sleep: as above
   expect(await page.evaluate(() => (window as unknown as { __presses: number }).__presses)).toBe(1);
 });
 
@@ -1029,7 +1029,7 @@ test('a player who left full screen gets it back with a button, on the menu or t
   await page.evaluate(() => document.exitFullscreen());
   await expect(button).toBeVisible();
   await page.locator('#menu .player h2').first().tap(); // but only the first
-  await page.waitForTimeout(200);
+  await page.waitForTimeout(200); // lint-ok sleep: time to go full screen, which it should not
   expect(await full()).toBe(false);
   await button.tap();
   await expect.poll(full).toBe(true);
@@ -1057,7 +1057,7 @@ test('opened from its home screen icon, the game has no full-screen button and a
   await openGame(page);
   await expect(page.locator('.btn-fullscreen')).toHaveCount(0);
   await page.locator('#menu .player h2').first().tap();
-  await page.waitForTimeout(200);
+  await page.waitForTimeout(200); // lint-ok sleep: time to go full screen, which it should not
   expect(await page.evaluate(() => !!document.fullscreenElement)).toBe(false);
 });
 
@@ -1134,7 +1134,7 @@ test('hosting on a phone, the link goes to the share sheet, and the screen stays
   });
   await page.locator('#btn-share-link').tap();
   await page.evaluate(async () => { window.kirbyMelee.lobby.setStatus('Lost', true); (window as unknown as { failShare(): void }).failShare(); await null; });
-  await page.waitForTimeout(100);
+  await page.waitForTimeout(100); // lint-ok sleep: time for a message that should not come
   await expect(status).toHaveText('Lost');
   // The browser lets go of the light while the page is hidden: it is asked again.
   await page.evaluate(() => { const w = window as Window & { lit?: number; lock?: { released: boolean } }; w.lock!.released = true; w.lit!--; document.dispatchEvent(new Event('visibilitychange')); });

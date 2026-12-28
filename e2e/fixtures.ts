@@ -1,6 +1,7 @@
 // Shared helpers for the UI tests.
 import { test as base, expect } from '@playwright/test';
-import type { Locator, Page } from '@playwright/test';
+import type { BrowserContext, Locator, Page } from '@playwright/test';
+import { chanceSeed } from '../test/chance-seed.ts';
 import type { TweakFiles } from '../src/types.ts';
 
 export { expect };
@@ -18,12 +19,36 @@ declare global {
 
 export const TWEAKS_KEY = 'kirby-melee.tweaks';
 
+/** The seed of what the game draws by chance. (Playwright's workers take it from the process that starts them.) */
+const chance = chanceSeed();
+if (chance.random) {
+  process.env.CHANCE_SEED = String(chance.seed);
+  console.log(`CHANCE_SEED=${chance.seed}`);
+}
+
+/**
+ * What the game draws (teams, ships, the seeds of fights: src/chance.ts) comes out the same in every run, and again after each load of the page,
+ * so that no test fails by luck. So does the seed of an online match. Room codes and seat tokens stay random: each page needs its own.
+ */
+const sameChance = (page: Page | BrowserContext): Promise<unknown> => page.addInitScript((seed) => {
+  const numbers = () => { let s = seed % 2147483646 + 1; return () => (s = (s * 48271) % 2147483647) / 2147483647; };
+  Math.random = numbers();
+  const matchSeed = numbers(); // (apart, as how often the other is called by then depends on the machine)
+  const draw = crypto.getRandomValues.bind(crypto);
+  crypto.getRandomValues = <T extends ArrayBufferView | null>(into: T): T => {
+    if (!(into instanceof Uint32Array) || into.length !== 1) return draw(into as never) as T;
+    into[0] = Math.floor(matchSeed() * 2 ** 32); // (only a match's seed is a single number: OnlineSession.maybeStart)
+    return into;
+  };
+}, chance.seed);
+
 /**
  * Open the game with these saved tweaks (path -> merge patch) and wait until it's running.
  * (at another address than the tests' own server, if `site` says so, or as if followed from a link on the page `referer`).
  * The real-time loop is stopped so tests aren't slowed by rendering; call game.tick() to advance.
  */
 export async function openGame(page: Page, { tweaks, site = '/', query = '', referer, wait = true, countdown = false, highlights = false }: { tweaks?: TweakFiles; site?: string; query?: string; referer?: string; wait?: boolean; countdown?: boolean; highlights?: boolean } = {}): Promise<void> {
+  await sameChance(page);
   // Stop the real-time loop the moment the game exists, before its first frame: drawing the
   // menu demo (sky and planet textures, ship models) would cost seconds on software GL.
   // Kept for reloads, like every init script.
@@ -104,6 +129,21 @@ export async function waitForGame(page: Page, { countdown = false, highlights = 
   }, { countdown, highlights });
 }
 
+/** Play this many frames of 1/60 s. */
+const frames = (page: Page, n: number): Promise<void> => page.evaluate((n) => { for (let i = 0; i < n; i++) window.kirbyMelee.tick(1 / 60); }, n);
+
+/**
+ * Play on until `done`, looking every `step` frames, for what takes both frames and time, such as a picture that is painted elsewhere.
+ * (`expect.poll` would wait longer and longer between its looks, up to a second each.)
+ */
+export async function tickUntil(page: Page, done: () => Promise<boolean>, { step = 5, timeout = 30_000 }: { step?: number; timeout?: number } = {}): Promise<void> {
+  for (const end = Date.now() + timeout; ;) {
+    await frames(page, step);
+    if (await done()) return;
+    if (Date.now() > end) throw new Error(`still not so after ${timeout / 1000} s of playing on: ${done}`);
+  }
+}
+
 /** The text in the config editor. (The page holds only the lines on screen.) */
 export const editorText = (page: Page): Promise<string> => page.evaluate(() => window.kirbyMelee.editor!.text.text);
 /** Put this text in the config editor, as if pasted over all there is. */
@@ -124,6 +164,7 @@ export const test = base.extend<{ allowedErrors: RegExp | null }>({
     await context.route(/^https:\/\/([\w-]+\.)*(goatcounter\.com|sentry\.io)\//, (route) => route.fulfill({ status: 200, body: '' }));
     // Nor does one ask the shared leaderboard, or send it a run: nobody is on it, unless a test answers for itself.
     await context.route(/^https:\/\/[\w.-]+\.workers\.dev\//, (route) => route.fulfill({ json: { runs: [] }, headers: { 'access-control-allow-origin': '*' } }));
+    await sameChance(context); // (for the pages that a test opens without openGame)
     await use(context);
   },
   page: async ({ page, allowedErrors }, use) => {
