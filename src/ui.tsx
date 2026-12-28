@@ -137,7 +137,7 @@ export function App({ g }: GameProps) {
         {((ov === null && !g.onlinePaused) || (ov === 'replay' && !g.sidePage)) && <EdgePointers g={g} />}
         {ov === null && g.campaign.takeOvers.length > 0 && <TakingOver g={g} />}
         {ov === null && g.countdown && <StartCountdown g={g} />}
-        {ov === null && !g.onlinePaused && g.newRule && <Float id="fight-rule" at="bottom" className={cx('pointer-events-none w-max max-w-[60vw] border-gold bg-space/80 px-3.5 py-1.5 text-center text-sm phone:bottom-auto phone:py-1 phone:text-xs', g.touchUi ? 'bottom-28' /* over the clock */ : 'bottom-14', g.practice.on ? 'phone:top-27' : 'phone:top-14') /* (on a phone under the pause button, and the buttons for another ship, clear of the thumbs) */}><b className="text-gold">{g.newRule.name}</b> {g.newRule.text}</Float>}
+        {ov === null && !g.onlinePaused && g.newRule && <Float id="fight-rule" at="bottom" className={cx('pointer-events-none w-max max-w-[60vw] border-gold bg-space/80 px-3.5 py-1.5 text-center text-sm phone:bottom-auto phone:py-1 phone:text-xs', g.touchUi ? 'bottom-30' /* over the clock */ : 'bottom-14', g.practice.on ? 'phone:top-27' : 'phone:top-14') /* (on a phone under the pause button, and the buttons for another ship, clear of the thumbs) */}><b className="text-gold">{g.newRule.name}</b> {g.newRule.text}</Float>}
         {/* (The menu stays as it is under the Arena panels, its lists where they were scrolled to.) */}
         {(!g.sidePage || g.pickingArena) && <div className="contents" inert={g.pickingArena}><Screen g={g} paused={paused} /></div>}
         {g.sidePage && <SidePages g={g} wait={paused && g.netWaiting() && <NetWait g={g} row className="bottom-0" />} />}

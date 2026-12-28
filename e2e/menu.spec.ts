@@ -107,7 +107,7 @@ test('the Sides switch of a melee stays under the mouse that presses it, in a wi
         places.push((await page.locator('#sides').boundingBox())!);
       }
       for (const { x, y } of places) {
-        expect(x, `${width}x${height}, letters ${spacing} apart`).toBeCloseTo(places[0].x, 0);
+        expect(Math.abs(x - places[0].x), `${width}x${height}, letters ${spacing} apart`).toBeLessThan(2); // (the side that is on is in bold, which is a little wider)
         expect(y, `${width}x${height}, letters ${spacing} apart`).toBeCloseTo(places[0].y, 0);
       }
     }
@@ -602,6 +602,10 @@ for (const [width, height] of [[667, 311], [756, 308], [1024, 704]] as const) {
       await expect(page.locator('#net-info')).toBeVisible();
       await expect(page.locator('#hold-clock')).toBeVisible();
       expect(await over(), 'online').toEqual([]);
+      // (Whoever watches has a wider bar there, with how many do and Leave.)
+      await page.evaluate(() => { const g = window.kirbyMelee; Object.assign(g.online!, { me: -1, code: 'WWWWW' }); Object.defineProperty(g.online!, 'watcherCount', { value: 2 }); g.render(); });
+      await expect(page.locator('#net-info')).toContainText('watching');
+      expect(await over(), 'watching').toEqual([]);
     });
   });
 }
