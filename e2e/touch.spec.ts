@@ -777,11 +777,22 @@ test('on a phone the lists fill the height however little is in them', async ({ 
   await expect(keep).toHaveText('Keep');
 });
 
-test('on the narrowest phone no word of a ship\'s name is broken in two beside its Keep button', async ({ page }) => {
+/** The narrowest phone, on a free for all with every seat taken, so that the columns are at their narrowest. Player 1 has one of every ship: how many. */
+async function everyShipInAFullMelee(page: Page) {
   await page.setViewportSize({ width: 667, height: 311 });
   await openGame(page);
-  const names = page.locator('.player[data-player="0"] .team-list .name');
-  const ships = await page.evaluate(() => { const g = window.kirbyMelee; g.setMode('melee'); g.picks[0].team = g.config.ships.map((s) => s.id); g.render(); return g.config.ships.length; });
+  return page.evaluate(() => {
+    const g = window.kirbyMelee;
+    g.setMode('melee');
+    for (let i = 0; i < 4; i++) g.addSeat('computer');
+    g.picks[0].team = g.config.ships.map((s) => s.id);
+    g.render();
+    return g.config.ships.length;
+  });
+}
+
+test('on the narrowest phone no word of a ship\'s name is broken in two beside its Keep button', async ({ page }) => {
+  const ships = await everyShipInAFullMelee(page), names = page.locator('.player[data-player="0"] .team-list .name');
   await expect(names).toHaveCount(ships);
   const broken = await names.evaluateAll((all) => all.flatMap((el) => {
     const text = el.firstChild!, range = document.createRange();
