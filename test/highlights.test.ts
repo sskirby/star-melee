@@ -104,6 +104,11 @@ test('two ships that others destroyed within a second are no double loss', () =>
   assert.deepEqual(kinds(fight(loss('A', 0, 10), loss('B', 1, 10.5))), []);
 });
 
+test('a ship lost to one that another destroys a moment later is no double loss', () => {
+  const first = loss('A', 0, 10), second = loss('B', 1, 10.5);
+  assert.deepEqual(kinds(fight({ ...first, killer: { id: second.id, ship: 'B', distance: 200 } }, second)), []);
+});
+
 test('a long shot at the same kind of ship tells the two apart', () => {
   assert.deepEqual(lines(fight(loss('Hero', 0, 10, { killer: { id: 1, ship: 'Hero', distance: 1000 } }))), ['Hero got other Hero from 1000']);
 });
@@ -151,6 +156,15 @@ test('a win with next to no crew is a close call', () => {
 
 test('a win with much of the crew left is no close call', () => {
   assert.deepEqual(kinds(won(0.6)), []);
+});
+
+test('a win by the last ship of a side with next to no crew is a close call', () => {
+  const partner = byId('talon_interceptor'), w = new World(still, seated([partner, partner, byId('bastion_carrier')], { sides: [0, 0, 1] }), { seed: 2 }), [first, last, enemy] = w.ships, log = new FightLog(w);
+  last.crew = 1;
+  for (const s of [first, enemy]) w.damageShip(s, 999);
+  log.look(steps(59));
+  w.winner = 0;
+  assert.deepEqual(kinds({ losses: log.losses, steps: steps(60), world: w }), ['close']);
 });
 
 test('a win with more ships to come is no close call', () => {

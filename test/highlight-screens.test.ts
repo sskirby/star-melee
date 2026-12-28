@@ -216,6 +216,16 @@ test('one highlight follows another', async () => {
   p.tickUntil(() => p.shows('over'), 900);
 });
 
+test('the next highlight comes once the one before it has played to its end', async () => {
+  const p = await twoHighlights(), { game } = p, { end } = game.highlight!;
+  p.tickUntil(() => game.world === game.replay?.world, 600);
+  p.assertSays('highlights', '1 of 2');
+  let last = 0;
+  p.tickUntil(() => { if (game.reel!.at === 0) last = game.replay!.at; return game.reel!.at === 1; }, 900);
+  assert.ok(last >= end - 2, `${last} of ${end}`);
+  p.assertSays('highlights', 'Highlights 2 of 2');
+});
+
 test('the camera stays with the ship that is about to be lost', async () => {
   const p = await twoHighlights();
   p.tickUntil(() => p.game.world === p.game.replay?.world, 600);
