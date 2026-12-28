@@ -468,25 +468,31 @@ export function Upgrades({ run, label = 'Your upgrades', className }: { run: Gau
     </div>);
 }
 
-/** The map, and below it a card for each stop there is to choose from. `light`: what the focus on one does. `marks`: whose highlight or pick each card has, for two players. */
-export function Ways({ g, run, choice, may = true, act, light, marks }: GameProps & { run: GauntletRun | CoopRun; choice: number; may?: boolean; act: (i: number) => void; light?: (i: number) => void; marks?: (i: number) => ReactNode }) {
+/** The map, and below it a card for each stop there is to choose from. `light`: what the focus on one does. `two`: for two players, whose highlight or pick each card has, and what else is said, with the map. On a phone theirs lie beside the map, as they say more. */
+export function Ways({ g, run, choice, may = true, act, light, two }: GameProps & { run: GauntletRun | CoopRun; choice: number; may?: boolean; act: (i: number) => void; light?: (i: number) => void; two?: { marks: (i: number) => ReactNode; above: ReactNode; below: ReactNode } }) {
   const press = useFreshPress(g), { map, path, ways, won } = run, runs = 'runs' in run ? run.runs : [run];
   return (
-    <>
-      <RunMap config={g.config} map={map} way={{ path, ways, choice }} pressing={may ? (i) => press(() => act(i)) : undefined} className="h-auto w-[min(990px,96vw)] flex-none low:w-[min(780px,96vw)] phone:w-[min(400px,58vw)] phone:[&_text]:text-[19px]" />
-      <div className="ways flex max-w-[96vw] items-stretch justify-center gap-3 phone:gap-1.5">
+    <div className={cx('contents', two && 'phone:flex phone:w-[96vw] phone:items-center phone:gap-2')}>
+      <div className={cx('contents', two && 'phone:flex phone:w-[46%] phone:flex-none phone:flex-col phone:items-center phone:gap-1.5')}>
+        {two?.above}
+        <RunMap config={g.config} map={map} way={{ path, ways, choice }} pressing={may ? (i) => press(() => act(i)) : undefined} className={cx('h-auto w-[min(990px,96vw)] flex-none low:w-[min(780px,96vw)] phone:[&_text]:text-[19px]', two ? 'phone:w-full' : 'phone:w-[min(400px,58vw)]')} />
+        {two?.below}
+      </div>
+      <div className={cx('ways flex max-w-[96vw] items-stretch justify-center gap-3 phone:gap-1.5', two && 'phone:min-w-0 phone:flex-1 phone:flex-col phone:gap-1')}>
         {ways.map((k, i) => {
           const stop = map[won][k], { title, what, reward, ships } = stopText(g.config, runs, won, stop);
           return (
-            <Button key={`${won}.${k}`} data-way={i} data-tip-ship={ships[0]?.id} selected={choice === i} disabled={!may} onFocus={light && (() => light(i))} {...press(() => act(i))} className={cx('flex w-78 min-w-0 flex-col items-center gap-0.5 px-3 py-2 phone:w-auto phone:flex-1 phone:px-2 phone:py-1', !may && 'pointer-events-none')}>
+            <Button key={`${won}.${k}`} data-way={i} data-tip-ship={ships[0]?.id} selected={choice === i} disabled={!may} onFocus={light && (() => light(i))} {...press(() => act(i))} className={cx('flex w-78 min-w-0 flex-col items-center gap-0.5 px-3 py-2 phone:w-auto phone:flex-1 phone:px-2', two ? 'phone:gap-0 phone:py-0.5' : 'phone:py-1', !may && 'pointer-events-none')}>
               <span className="text-lg leading-tight font-bold phone:text-sm" style={{ color: stopColor(stop) }}>{title}</span>
               <span className="text-sm opacity-85 phone:text-xs phone:leading-tight">{what}</span>
-              <span className="reward text-sm text-gold phone:text-xs phone:leading-tight">{reward}</span>
-              {marks?.(i)}
+              <span className="contents phone:flex phone:flex-wrap phone:justify-center phone:gap-x-2">
+                <span className="reward text-sm text-gold phone:text-xs phone:leading-tight">{reward}</span>
+                {two?.marks(i)}
+              </span>
             </Button>);
         })}
       </div>
-    </>);
+    </div>);
 }
 
 /** What comes after this pick, below the offers. */

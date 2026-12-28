@@ -224,17 +224,6 @@ for (const device of ['computer', 'touch'] as const) test.describe(device === 't
         return { upgrade: upgrade.graft ? { ...upgrade, description: `${does[from]}. In place of your ${own}` } : upgrade };
       });
     };
-    /** Put the longest choice of ways on the screen that there can be: three, with the most wordy mission and the longest names. */
-    const longestWays = async (page: Page) => {
-      await page.evaluate(() => {
-        const g = window.kirbyMelee, coop = g.coop.run, runs = coop?.runs ?? [g.gauntlet.run!], [a, b] = [...g.config.ships].sort((a, b) => b.name.length - a.name.length);
-        const { missions } = g.config.gauntlet, stop = (kind: 'ace' | 'mission', y: number, id?: string) => ({ kind, y, to: [0], mission: missions.find((m) => m.id === id) });
-        (runs[0].map as unknown[])[runs[0].won] = [stop('ace', 1 / 6), stop('mission', 0.5, 'tug'), stop('mission', 5 / 6, 'hold-out')];
-        runs.forEach((run, i) => { run.offers = []; run.ways = [0, 1, 2]; (run.aces as unknown[])[run.won] = i ? b : a; });
-        g.render();
-      });
-      await expect(page.locator('#gauntlet-between .ways button')).toHaveCount(3);
-    };
     await page.addInitScript(() => localStorage.setItem('kirbyMelee.gauntlet', JSON.stringify(Array.from({ length: 10 }, (_, i) => ({ at: i, ship: 'talon_interceptor', points: 900 - i, won: 7, of: 8, upgrades: ['reactor'], repairs: 1 })))));
     await open(page);
     await soundOn(page);
@@ -390,6 +379,18 @@ for (const device of ['computer', 'touch'] as const) test.describe(device === 't
     });
   });
 
+  /** Put the longest choice of ways on the screen that there can be: three, with the most wordy mission and the longest names. */
+  const longestWays = async (page: Page) => {
+    await page.evaluate(() => {
+      const g = window.kirbyMelee, coop = g.coop.run, runs = coop?.runs ?? [g.gauntlet.run!], [a, b] = [...g.config.ships].sort((a, b) => b.name.length - a.name.length);
+      const { missions } = g.config.gauntlet, stop = (kind: 'ace' | 'mission', y: number, id?: string) => ({ kind, y, to: [0], mission: missions.find((m) => m.id === id) });
+      (runs[0].map as unknown[])[runs[0].won] = [stop('ace', 1 / 6), stop('mission', 0.5, 'tug'), stop('mission', 5 / 6, 'hold-out')];
+      runs.forEach((run, i) => { run.offers = []; run.ways = [0, 1, 2]; (run.aces as unknown[])[run.won] = i ? b : a; });
+      g.render();
+    });
+    await expect(page.locator('#gauntlet-between .ways button')).toHaveCount(3);
+  };
+
   /** Online as `me` (-1 watches), with someone who has the longest name there can be, and no real connection. */
   const withRival = (page: Page, me = 0) => page.evaluate((me) => {
     const g = window.kirbyMelee;
@@ -477,6 +478,28 @@ for (const device of ['computer', 'touch'] as const) test.describe(device === 't
       await expect(page.locator('#fight-rule')).toBeVisible();
       await look(page, what);
     }
+  });
+
+  test('between two fights of a gauntlet online', async ({ page }) => {
+    await open(page);
+    await soundOn(page);
+    await withRival(page);
+    await page.evaluate(() => {
+      const g = window.kirbyMelee, [a, b] = [...g.config.ships].sort((a, b) => b.name.length - a.name.length);
+      g.online!.beginMatch({ seed: 5, at: 1, mode: 'gauntlet', ships: [a.id, b.id], teams: null, arena: { hazards: 'normal', rule: null }, delayTicks: 3, tune: g.config.net, hashEvery: 60, countdown: 0 } as StartInfo);
+      const run = g.coop.run!;
+      run.record([9, 9]);
+      while (run.choosing) for (const i of [0, 1]) run.pick(i, 0);
+      g.coop.fightOver({ crew: [9, 0, 0, 0], energy: [], failed: true });
+    });
+    await longestWays(page);
+    await expect(page.locator('#gauntlet-between .towed')).toBeVisible();
+    await look(page, 'the choice of a way online, after a failed mission', { fits: 'but on phones' });
+    if (device === 'computer') return;
+    // (On the lowest phones only the button to leave has to be scrolled to.)
+    await page.setViewportSize({ width: 667, height: 311 });
+    const bottom = (selector: string, edge: 'top' | 'bottom') => page.locator(selector).last().evaluate((el, edge) => el.getBoundingClientRect()[edge], edge);
+    expect(await bottom('#gauntlet-between .ways button', 'bottom')).toBeLessThan(await bottom('#net-info', 'top'));
   });
 
   test('when the other player is gone', async ({ page }) => {

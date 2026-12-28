@@ -330,14 +330,11 @@ test('a mission failed by two brings neither anything', () => {
 
 test('a ship that is towed home from a failed mission has as much crew as from one that was won', () => {
   const crew = [true, false].map((done) => {
-    const run = new CoopRun([concord, talon], runTo('mission').rules, 5);
-    run.record([9, 9]);
-    run.pick(0, 1);
-    run.pick(1, 1);
-    run.record([5, 0], done);
+    const run = new CoopRun([concord, talon], config, 5);
+    run.record([9, 0], done);
     return run.runs[1].crew;
   });
-  assert.equal(crew[0], crew[1]);
+  assert.deepEqual(crew, [4, 4]);
 });
 
 for (const [kind, id, boss] of [...gauntlet.missions.map((m) => ['mission', m.id, undefined] as const), ['boss', '', KRAKEN] as const, ['boss', '', FLAGSHIP] as const]) {

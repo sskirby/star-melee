@@ -129,8 +129,8 @@ export class GauntletRun {
   /** How each fight that may be next is started. */
   get nextStarts(): StopFight[] { return this.nextStops.filter((s) => s.kind !== 'dock').map((s) => this.startOf(this.fightAt(this.won, s))); }
 
-  /** The fight is over, with this much crew left: 0 if the ship is lost, and with it the run, even if it took the other along. `done`: false for a mission that failed, which brings nothing. */
-  record(crewLeft: number, done = true): void {
+  /** The fight is over, with this much crew left: 0 if the ship is lost, and with it the run, even if it took the other along. `done`: false for a mission that failed, which brings nothing, but for the crew that comes back to a ship that was `towed` home, or it could hardly fly on. */
+  record(crewLeft: number, done = true, towed = false): void {
     if (this.over || this.choosing) return;
     this.crew = crewLeft;
     if (crewLeft <= 0) { this.lost = true; return; }
@@ -138,7 +138,7 @@ export class GauntletRun {
     const points = done ? this.worth(crewLeft) : 0, { kind } = this.stop;
     this.points += points;
     this.won++;
-    this.gained = { points, crew: this.cleared || !done ? 0 : this.heal(this.rules.crewBackPerWin) };
+    this.gained = { points, crew: this.cleared || !(done || towed) ? 0 : this.heal(this.rules.crewBackPerWin) };
     if (this.cleared) return;
     this.picksLeft = done && kind !== 'dock' ? this.rules.picks[kind] : 0;
     this.goOn();

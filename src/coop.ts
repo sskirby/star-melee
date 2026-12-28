@@ -88,8 +88,7 @@ export class CoopRun {
     if (this.over || this.choosing) return;
     const lost = this.runs.map((_, i) => crewLeft[i] <= 0), all = lost.every(Boolean);
     this.towed = lost.map((gone) => gone && !all);
-    // (What a win brings comes on top. A failed mission brings nothing, but a towed ship gets that much all the same, or it could hardly fly on.)
-    this.runs.forEach((r, i) => r.record(this.towed[i] ? Math.max(1, Math.ceil(r.ship.crew * (r.rules.towedCrew + (done ? 0 : r.rules.crewBackPerWin)))) : crewLeft[i], done));
+    this.runs.forEach((r, i) => r.record(this.towed[i] ? Math.max(1, Math.ceil(r.ship.crew * r.rules.towedCrew)) : crewLeft[i], done, this.towed[i]));
   }
 
   /** What player i can pick from, if it isn't the way. (If the next fight failed to start, the picks are made and only that is left to try again.) */
