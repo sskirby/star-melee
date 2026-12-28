@@ -50,7 +50,7 @@ const CLOAKED_RING_FLICKER = 0.08;
 /** How thick the player ring is, in arena units (the same at any ship size). It is RING_INSET out. */
 const RING_WIDTH = 2.5;
 
-/** The crew and energy gauges: the same colours as the HUD bars' bright ends (HudBar in src/ui.tsx). */
+/** The crew and energy gauges: the same colours as the HUD bars' bright ends (HudBar in src/hud-ui.tsx). */
 const GAUGE_COLORS = { crew: '#5fd68a', energy: '#5fa8ff' };
 /** The gauges' gap outside the player ring and their thickness (half the ring's), in arena units. */
 const GAUGE_GAP = 3;

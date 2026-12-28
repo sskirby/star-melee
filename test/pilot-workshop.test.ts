@@ -224,10 +224,11 @@ test('the key of an ability can be switched off for one of two programs', () => 
 const divesOrNot = (fights: number, what: (compared: string) => void) => withBench(async (b) => {
   b.state.code = DIVES;
   await use(b, ['save_version', {}]);
-  b.state.code = 'function think() { return {}; }';
+  b.state.code = DRIFTS;
   const [compared] = await use(b, ['compare', { a: 'v1', b: 'current', against: ['easy'], fights }]);
   what(compared);
 }, { seconds: 15, threads: 2 });
+const DRIFTS = 'function think() { return {}; }';
 const DIVES = 'function think({ me, body }) { const to = Math.atan2(body.y - me.y, body.x - me.x) - me.angle; return { turn: Math.atan2(Math.sin(to), Math.cos(to)), thrust: true }; }';
 
 test('a comparison says which program did better, if it did so in enough arenas', () => divesOrNot(16, (compared) => {
@@ -292,29 +293,34 @@ test('who asks again after a crash gets the same answers, and nothing is done tw
   assert.equal(again.state.versions.length, 1);
 }));
 
-test('the best of the saved versions counts, not the last', () => withBench(async (b, folder) => {
-  const hunter = await readFile('pilots/examples/hunter.js', 'utf8');
-  b.state.code = hunter;
+/** A bench whose fights last just long enough for a ship that dives to be lost. The rivals only drift, as the real ones think so much that a choice would take half a minute. */
+const choosing = (what: (b: Workbench, folder: string) => Promise<void>) => withBench(async (b, folder) => {
+  for (const r of RIVALS) b.rivals[r] = DRIFTS;
+  await what(b, folder);
+}, { seconds: 4, threads: 2 });
+
+test('the best of the saved versions counts, not the last', () => choosing(async (b, folder) => {
+  b.state.code = DRIFTS;
   await use(b, ['save_version', {}]);
   b.state.code = DIVES;
-  assert.equal((await b.choose(2))!.name, 'v1');
-  assert.equal(await readFile(path.join(folder, 'final', 'one.js'), 'utf8'), hunter);
-}, { seconds: 15, threads: 2 }));
+  assert.equal((await b.choose(1))!.name, 'v1');
+  assert.equal(await readFile(path.join(folder, 'final', 'one.js'), 'utf8'), DRIFTS);
+}));
 
-test('work that goes on after the choice leads to a new one', () => withBench(async (b) => {
+test('work that goes on after the choice leads to a new one', () => choosing(async (b) => {
   await use(b, ['write_program', { code: DIVES }]);
   await b.choose(1);
-  await use(b, ['write_program', { code: THRUSTS }]);
+  await use(b, ['write_program', { code: DRIFTS }]);
   assert.equal((await b.choose(1))!.name, 'v2');
-}, { seconds: 15, threads: 2 }));
+}));
 
-test('only the last twelve versions are compared in the end', () => withBench(async (b) => {
+test('only the last twelve versions are compared in the end', () => choosing(async (b) => {
   for (let n = 0; n < 13; n++) {
-    b.state.programs[n] = n ? `${DIVES} // ${n}` : THRUSTS;
+    b.state.programs[n] = n ? `${DIVES} // ${n}` : DRIFTS;
     b.state.versions.push({ name: `v${n + 1}`, hash: String(n), note: '' });
   }
   assert.notEqual((await b.choose(1))!.name, 'v1');
-}, { seconds: 15, threads: 2 }));
+}));
 
 test('a program that was saved more than once is compared once, and takes no place of another', () => {
   const saved = (name: string, hash: string) => ({ name, hash, note: '' }), others = Array.from({ length: 11 }, (_, n) => saved(`v${n + 2}`, `other ${n}`));

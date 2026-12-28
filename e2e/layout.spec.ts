@@ -34,7 +34,7 @@ for (const device of ['computer', 'touch'] as const) test.describe(device === 't
   const look = (page: Page, screen: string, { fits = 'nowhere', sizes = SIZES[device] }: { fits?: 'everywhere' | 'but on phones' | 'with some room' | 'nowhere'; sizes?: readonly (readonly [number, number])[] } = {}) => test.step(screen, async () => {
     for (const [width, height] of sizes) {
       await page.setViewportSize({ width, height });
-      await page.evaluate(() => { const g = window.kirbyMelee; if (g.state === 'playing') g.updateEdgePointers(); }); // (as the next frame would)
+      await page.evaluate(() => { const g = window.kirbyMelee; if (g.state === 'playing') g.hud.updatePointers(); }); // (as the next frame would)
       const phone = device === 'touch' && isPhone(height), lowest = phone || (width === 1024 && height === 650);
       const faults = await layoutFaults(page, { fits: { everywhere: true, 'but on phones': !phone, 'with some room': !lowest, nowhere: false }[fits] });
       for (const fault of faults) found.set(`${screen}: ${fault}`, [...found.get(`${screen}: ${fault}`) ?? [], `${width}x${height}`]);

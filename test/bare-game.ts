@@ -10,7 +10,7 @@
 // - `game.renderer` keeps the real scene, with its ships, shots and effects, for the tests that turn it on
 //   (`game.setRendering(true)`): test/scene.test.ts. Its painted pictures never arrive.
 //
-// The HUD's numbers aren't there: the game writes those to the page itself (updateHud). They,
+// The HUD's numbers aren't there: the game writes those to the page itself (src/hud.ts). They,
 // what a button is connected to, focus, layout, styles, sound and touch need a browser: e2e/.
 import { registerHooks } from 'node:module';
 import { readdir, readFile } from 'node:fs/promises';
