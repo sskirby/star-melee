@@ -88,15 +88,16 @@ test('the mark of a rock gets redder as the rock comes closer', async ({ page })
 
 test('the energy bar shows what the player has used, before the host has said so', async ({ page }) => {
   await still(page);
-  const label = page.locator('#hud .p0 .energy .label');
-  await page.evaluate(() => {
+  const filled = await page.evaluate(() => {
     const k = window.kirbyMelee, w = k.world!, [s, ...rest] = w.ships;
     s.energy = 9;
     // (As a guest's screen does, which plays ahead of the host: src/foresight.ts.)
     Object.defineProperty(k, 'shown', { configurable: true, value: Object.create(w, { ships: { value: [Object.create(s, { energy: { value: 4 } }), ...rest] } }) });
     k.hud.update();
+    return parseFloat(document.querySelector<HTMLElement>('#hud .p0 .energy .fill')!.style.width) / 100 * s.cfg.energy.max;
   });
-  await expect(label).toHaveText('Energy 4');
+  expect(filled).toBeCloseTo(4, 2);
+  await expect(page.locator('#hud .p0 .energy .label')).toHaveText('Energy 4');
 });
 
 test('the line of a power-up at work has its colour', async ({ page }) => {

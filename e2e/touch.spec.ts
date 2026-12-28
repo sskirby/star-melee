@@ -279,6 +279,19 @@ test('an ability button is dimmed while there is not the energy for it', async (
   await expect(secondary).toHaveCSS('opacity', '0.35');
 });
 
+test('the button of an ability with two modes that the hull does not show says which one it is in', async ({ page }) => {
+  await openGame(page);
+  await page.evaluate(() => {
+    const k = window.kirbyMelee, { ships } = k.config;
+    k.setRendering(false);
+    k.startMatch({ ships: ['talon_interceptor', 'variable_kestrel'], humans: [true, false], seed: 5 });
+    const [s] = k.world!.ships;
+    s.cfg = { ...s.cfg, secondary: ships.find(({ id }) => id === 'variable_kestrel')!.secondary };
+    k.hud.update();
+  });
+  await expect(page.locator('#touch-secondary')).toHaveText('Fighter');
+});
+
 test('the resting stick moves from under a ship, and once it has been used hides there instead', async ({ page }) => {
   await noPixels(page);
   await openGame(page);

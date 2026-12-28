@@ -1,4 +1,4 @@
-// What the HUD calls things (src/hud.ts). What it writes into the page: e2e/hud.spec.ts, e2e/power-ups.spec.ts, e2e/touch.spec.ts and e2e/effects.spec.ts.
+// What the HUD calls things (src/hud.ts). What it writes into the page: e2e/hud.spec.ts, e2e/overlays.spec.ts, e2e/power-ups.spec.ts, e2e/touch.spec.ts and e2e/effects.spec.ts.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { openGame } from './bare-game.ts';
@@ -27,7 +27,10 @@ test('a nameless ability whose hull does not show its mode has that after its ke
   assert.deepEqual(modeNames(transforming('talon_interceptor'), 'primary'), { label: 'Primary: Fighter', button: 'Fighter' });
 });
 
-test('an ability without modes keeps the name that it was drawn with', () => {
-  assert.equal(modeNames(transforming(), 'secondary')?.label, 'Variable Transform');
+test('an ability that shows its mode on the hull keeps its name', () => {
+  assert.deepEqual(modeNames(transforming(), 'secondary'), { label: 'Variable Transform', button: 'Variable Transform' });
+});
+
+test('an ability without modes is left as it was drawn', () => {
   assert.equal(modeNames(duel('talon_interceptor', 'variable_kestrel').s, 'secondary'), undefined);
 });
