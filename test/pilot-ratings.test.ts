@@ -171,6 +171,16 @@ test('time that a pilot waits for a busy machine doesn\'t count against it', () 
   assert.equal(looksUntilOut(0), Infinity);
 });
 
+test('a pilot whose thread gets no processor for longer than it may think isn\'t disqualified', async () => {
+  const { results: flown, disqualified } = await flyAll([idle, easy], schedule(2, ['iron_swarm'], 1, 1), { threads: 1, patience: 100, worker: new URL('./fakes/waiting-bout-worker.ts', import.meta.url) });
+  assert.deepEqual(disqualified, []);
+  assert.equal(flown.length, 2);
+});
+
+test('a pilot runs out of a very short time too, though processor time grows in steps', () => {
+  assert.equal(new ThinkingTime(1, 0).look(0, 4), true);
+});
+
 test('a look that comes late doesn\'t put all the time before it on the pilot that is at it', () => {
   const time = new ThinkingTime(1500, 0);
   assert.equal(time.look(0, 5000), false);

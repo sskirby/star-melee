@@ -14,6 +14,8 @@ import type { Orders } from './bout-worker.ts';
 const PATIENCE = 900_000;
 /** How many times we look who is at it before that time can be up. */
 const LOOKS = 60;
+/** Processor time can grow in steps, of up to this many milliseconds: a look always has room for one. */
+const TICK = 10;
 
 /**
  * Adds up how long each pilot's code ran in one bout, from looks at who is at it. Time in which the machine was busy with something
@@ -30,7 +32,7 @@ export class ThinkingTime {
   /** `seat`: whose code is running now, or -1. Answers whether that pilot has used up its time. */
   look(seat: number, cpu: number): boolean {
     // (No look counts for more than its share, so one that comes late doesn't put all that went before on whoever is at it.)
-    const ran = Math.min(cpu - this.before, this.patience / LOOKS);
+    const ran = Math.min(cpu - this.before, Math.max(this.patience / LOOKS, TICK));
     this.before = cpu;
     if (seat < 0) return false;
     this.spent[seat] += ran;
@@ -42,9 +44,9 @@ export class ThinkingTime {
 export interface Flown { results: Result[]; /** Those who took too long: their places in the list. */ disqualified: number[] }
 
 /** `seconds`: when a fight nobody has won is a draw. */
-export interface Limits { threads?: number; patience?: number; seconds?: number }
+export interface Limits { threads?: number; patience?: number; seconds?: number; /** What flies the bouts, for tests. */ worker?: URL }
 
-export async function flyAll(entrants: Entrant[], bouts: readonly Bout[], { threads = availableParallelism(), patience = PATIENCE, seconds = MAX_SECONDS }: Limits = {}): Promise<Flown> {
+export async function flyAll(entrants: Entrant[], bouts: readonly Bout[], { threads = availableParallelism(), patience = PATIENCE, seconds = MAX_SECONDS, worker: file = new URL('./bout-worker.ts', import.meta.url) }: Limits = {}): Promise<Flown> {
   const flown: Result[] = [], out = new Set<number>();
   let next = 0;
   // (Bouts of somebody who is out are skipped. If two pilots hang, and one of them only against the other, how the threads take turns can decide whether it is found out.)
@@ -53,7 +55,7 @@ export async function flyAll(entrants: Entrant[], bouts: readonly Bout[], { thre
   const lane = async (): Promise<void> => {
     while (next < bouts.length) await new Promise<void>((resolve, reject) => {
       const thinking = new Int32Array(new SharedArrayBuffer(4));
-      const worker = new Worker(new URL('./bout-worker.ts', import.meta.url), { workerData: { entrants, thinking, seconds } satisfies Orders });
+      const worker = new Worker(file, { workerData: { entrants, thinking, seconds } satisfies Orders });
       let at = -1, time = new ThinkingTime(patience, 0), cpu = 0, looking = false, over = false;
       const done = (error?: unknown) => { over = true; clearInterval(watch); void worker.terminate(); if (error) reject(error as Error); else resolve(); };
       const more = () => {
