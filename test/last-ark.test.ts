@@ -11,7 +11,7 @@ import { hexDistance } from '../src/hex.ts';
 import type { QuestState } from '../src/quests.ts';
 import { readJson } from './helpers.ts';
 
-const loaded = await loadConfig(readJson), { ships, gauntlet: { upgrades } } = loaded, rules = campaignRules(loaded);
+const loaded = loadConfig(readJson), { ships, gauntlet: { upgrades } } = loaded, rules = campaignRules(loaded);
 const begin = (last?: LastArk, changed: CampaignRules = rules) => Campaign.start(changed, ships, 7, upgrades, undefined, last);
 const shipById = (id: string) => ships.find((s) => s.id === id);
 const PENNY = { name: 'Lucky Penny', perk: 'reactor' };

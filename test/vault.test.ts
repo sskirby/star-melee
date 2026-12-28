@@ -11,7 +11,7 @@ import { sized } from '../src/factions.ts';
 import { readJson, unsigned } from './helpers.ts';
 import type { CampaignPlace } from '../src/types.ts';
 
-const loaded = await loadConfig(readJson), { ships, gauntlet: { upgrades } } = loaded, shipped = campaignRules(loaded);
+const loaded = loadConfig(readJson), { ships, gauntlet: { upgrades } } = loaded, shipped = campaignRules(loaded);
 const shipById = (id: string) => ships.find((s) => s.id === id);
 const { rare } = shipped.blueprints;
 
@@ -234,7 +234,7 @@ test('at the vault one sees what there is to win', () => {
 async function wrongWith(guards: object, more = {}, does = {}) {
   const kind = structuredClone(shipped.places.find((p) => p.id === 'vault')!), [option] = kind.options, said: string[] = [];
   const places = [...shipped.places.filter((p) => p.id !== 'vault'), { ...kind, ...more, options: [{ ...option, ...does, guards: { ...option.guards!, ...guards } }] }];
-  await loadConfig(tweakedReadJson(readJson, { 'config/campaign.json': { places } } as never), (ps) => said.push(...ps.map((p) => `${p.where} ${p.message}`)));
+  loadConfig(tweakedReadJson(readJson, { 'config/campaign.json': { places } } as never), (ps) => said.push(...ps.map((p) => `${p.where} ${p.message}`)));
   return said.join('\n');
 }
 

@@ -78,7 +78,7 @@ function chooseBoth(r: AnyRoom): void {
 async function backAgain(r: Room): Promise<FakeGame> {
   const guest = await browser();
   r.rejoin(guest);
-  await r.until(() => r.host.online!.absence === null, 'the guest has the match');
+  r.settleTo(() => r.host.online!.absence === null, 'the guest has the match');
   r.settle();
   return guest;
 }
@@ -591,7 +591,7 @@ test('a guest who is just on their way back as the computer loses the run for th
   wait(1000);
   assert.equal(half.joining, 'TEST');
   r.join(half);
-  await r.until(() => host.online!.guestConfig === host.online!.configHash, 'the guest has the host\'s config');
+  r.settleTo(() => host.online!.guestConfig === host.online!.configHash, 'the guest has the host\'s config');
   r.ready();
   r.run(20);
   inStep(r);
@@ -857,7 +857,7 @@ test('a guest who is back on the same page still knows that they play by the hos
   assert.equal(guest.online!.hostTweaks, 1);
   r.hostLink.drop();
   r.rejoin(guest);
-  await r.until(() => r.host.online!.absence === null, 'the guest has the match');
+  r.settleTo(() => r.host.online!.absence === null, 'the guest has the match');
   assert.deepEqual([guest.state, guest.online!.hostTweaks], ['playing', 1]);
 });
 

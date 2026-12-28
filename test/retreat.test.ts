@@ -20,7 +20,7 @@ import { byId, calm, run, weightless } from './arena.ts';
 import { openGame } from './bare-game.ts';
 import { readJson, wellEquipped } from './helpers.ts';
 
-const loaded = await loadConfig(readJson), { ships, game } = loaded, campaign = campaignRules(loaded), { away, openSeconds } = campaign.retreat;
+const loaded = loadConfig(readJson), { ships, game } = loaded, campaign = campaignRules(loaded), { away, openSeconds } = campaign.retreat;
 const A = byId('iron_swarm'), B = byId('chrome_raider'), SIDES = [0, 0, 1, 1];
 
 /** Two ships and two more to come against two. */
@@ -627,7 +627,7 @@ test('Settings can have the same key, as that works on every screen but a fight'
   const p = await openGame({ tweaks: { 'config/controls.json': { settings: 'KeyQ' } } });
   assert.equal(p.game.settingsKey, 'KeyQ');
   const said: string[] = [];
-  await loadConfig(async (path) => (path.endsWith('controls.json') ? { ...(await readJson(path)) as object, settings: 'KeyQ' } : readJson(path)), (problems) => said.push(...problems.map((x) => x.message)));
+  loadConfig((path) => (path.endsWith('controls.json') ? { ...(readJson(path)) as object, settings: 'KeyQ' } : readJson(path)), (problems) => said.push(...problems.map((x) => x.message)));
   assert.deepEqual(said, [], 'and nobody is told off');
 });
 

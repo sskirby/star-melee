@@ -15,7 +15,7 @@ const HOW_TO_ANSWER = 'Answer with the whole program in one ```js block, every t
 
 /** The guide for pilots and all that it refers to: what the fields mean, these ships, and examples of what a pilot is told. */
 export async function documents(shipIds: readonly string[]): Promise<string> {
-  const { game, ships } = await loadRoster(), config = (id: string) => ships.find((s) => s.id === id)!;
+  const { game, ships } = loadRoster(), config = (id: string) => ships.find((s) => s.id === id)!;
   const world = new World(game, [config(shipIds[0]), config(shipIds[0])], { seed: 1 });
   const { ship, enemyShip: _same, ...match } = matchInfo(world, 0, { stepsPerDecision: STEPS_PER_DECISION, seconds: MAX_SECONDS });
   const reference = await read('docs/config-reference.md');

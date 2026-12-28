@@ -11,7 +11,7 @@ const best = WATCHED.filter((p) => p.maker).slice(0, 3), [one, two, three] = bes
 
 // (Not the real ones, whose winners may change with the game. These are all by the same pilot, under the names of the best three.)
 async function fly(...pairs: [string, string][]): Promise<SavedFight[]> {
-  const code = await readFile(new URL('../pilots/examples/hunter.js', import.meta.url), 'utf8'), roster = await loadRoster();
+  const code = await readFile(new URL('../pilots/examples/hunter.js', import.meta.url), 'utf8'), roster = loadRoster();
   return Promise.all(pairs.map(async (seats, n): Promise<SavedFight> => {
     const entrants = seats.map((id): Entrant => (id === hard.id ? { name: id, skill: 'hard' } : { name: id, code }));
     const { ship, seed, keys, points, seconds } = await flyBout(roster, entrants, { seats: [0, 1], ship: 'torch_corvette', seed: n + 1, arena: 0, record: true });

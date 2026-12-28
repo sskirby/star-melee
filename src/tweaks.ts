@@ -82,12 +82,12 @@ export function findNull(value: Json, path = ''): string | null {
 
 /** Wrap a readJson(path) so saved tweaks (path -> patch) are applied on top of what it returns. */
 export function tweakedReadJson(readJson: ReadJson, files: TweakFiles | null | undefined): ReadJson {
-  return async (path) => {
+  return (path) => {
     const patch = files?.[path];
     if (patch === undefined) return readJson(path);
     let base;
     try {
-      base = await readJson(path);
+      base = readJson(path);
     } catch {
       base = {}; // a file that only exists as a tweak, e.g. a new ship
     }

@@ -12,7 +12,7 @@ import { clamp } from '../src/util.ts';
 
 const GOLDEN = new URL('./golden/replays.json', import.meta.url);
 
-const { ships } = await loadConfig(readJson);
+const { ships } = loadConfig(readJson);
 
 /** Every matchup replayed once, shared by the two tests below (see replay-worker.ts). */
 const replays = (async (): Promise<ReplayResult> => {

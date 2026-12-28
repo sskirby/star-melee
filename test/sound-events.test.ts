@@ -16,7 +16,7 @@ import type { SimEvent } from '../src/sim.ts';
 import type { Drone, Hazard } from '../src/entities.ts';
 import type { BeamAbility, ProjectileAbility, SummonAbility, TeleportAbility } from '../src/types.ts';
 
-const { sound: shipped } = await loadConfig(readJson);
+const { sound: shipped } = loadConfig(readJson);
 
 /** A fight heard with the shipped sounds: `names` collects what is asked for, one-shots and loops alike. */
 function listening() {
@@ -325,7 +325,7 @@ test('a flamethrower catches light first: the loop\'s own "start" sound, once', 
   assert.deepEqual(heardNow(), []);
 });
 
-test('every sound the config names is in its list of sounds', async () => {
+test('every sound the config names is in its list of sounds', () => {
   const sounds = Object.keys(shipped.sounds!);
   const named: [where: string, name: unknown][] = [];
   for (const [event, name] of Object.entries(shipped.events!)) named.push([`events["${event}"]`, name]);

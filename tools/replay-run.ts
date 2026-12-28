@@ -4,7 +4,7 @@
 // `playRun` and `loadConfig` are that game's own: while an older release still counts, they have to keep their names and shape.
 // Prints { played } (PlayedRun, src/gauntlet-replay.ts) or { problem }.
 
-import { readFile } from 'node:fs/promises';
+import { readFileSync } from 'node:fs';
 import path from 'node:path';
 import { text } from 'node:stream/consumers';
 import { pathToFileURL } from 'node:url';
@@ -21,7 +21,8 @@ const run = JSON.parse(await text(process.stdin)) as SentRun;
 // (Outside the `try`: if the game itself can't be loaded, that says nothing about the run.)
 const { loadConfig } = await load<typeof import('../src/config.ts')>('src/config.ts');
 const { playRun } = await load<typeof import('../src/gauntlet-replay.ts')>('src/gauntlet-replay.ts');
-const config = await loadConfig(async (file) => JSON.parse(await readFile(path.join(root, file), 'utf8')));
+// (A release from before 2027 gives a promise.)
+const config = await loadConfig((file) => JSON.parse(readFileSync(path.join(root, file), 'utf8')));
 let verdict: Verdict;
 try { verdict = { played: playRun(config, run) }; } catch (e) { verdict = { problem: (e as Error).message }; }
 console.log(JSON.stringify(verdict));

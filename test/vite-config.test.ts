@@ -58,7 +58,7 @@ test('a build that is no release has no hash of the rules', async () => assert.e
 
 test('a release knows its rules', async () => {
   const { config } = await release();
-  assert.equal(config.define!.__RULES__, JSON.stringify(rulesHash(await loadConfig(readJson))));
+  assert.equal(config.define!.__RULES__, JSON.stringify(rulesHash(loadConfig(readJson))));
 });
 
 /** The scripts of a build, which writes nothing. `line`: added to the game's code. */

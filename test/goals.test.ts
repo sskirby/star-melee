@@ -19,7 +19,7 @@ import { World } from '../src/sim.ts';
 import { checkStart } from '../src/received-checks.ts';
 
 const { MELEE_SCREENS } = await import('../src/melee-ui.tsx'); // (once bare-game.ts can read it)
-const { missions } = await loadConfig(readJson), A = byId('iron_swarm'), B = byId('chrome_raider');
+const { missions } = loadConfig(readJson), A = byId('iron_swarm'), B = byId('chrome_raider');
 const TUG: GoalChoice = { kind: 'tug', attackers: 0 }, CONVOY: GoalChoice = { kind: 'convoy', attackers: 0 }, TOW: GoalChoice = { kind: 'tow', attackers: 0 };
 
 /** Two teams, with two ships each, fight about this. Nobody is hurt, unless they are to be. */
@@ -657,7 +657,7 @@ test('online another goal is no rematch', async () => {
 
 for (const [field, tweak] of Object.entries({ goals: { tug: { wrecks: 1 }, tow: { wrecks: 5 } }, tugs: { mass: 20 }, convoys: { speed: 90 } })) test(`online a guest plays with the host's tweaks if they are only to the ${field}`, async () => {
   const r = await room({ host: { 'config/missions.json': { [field]: tweak } } });
-  await r.until(() => r.guest.online!.settled, 'the guest has the tweaks');
+  r.settleTo(() => r.guest.online!.settled, 'the guest has the tweaks');
   r.host.setMode('melee');
   r.host.setSides('teams');
   r.host.setGoal({ kind: 'tug' });
@@ -669,15 +669,14 @@ for (const [field, tweak] of Object.entries({ goals: { tug: { wrecks: 1 }, tow: 
 
 test('online a guest has their own goals back after a host who had tweaked them', async () => {
   const r = await room({ host: { 'config/missions.json': { tugs: { mass: 20 } } }, guest: { 'config/missions.json': { tugs: { mass: 77 } } } });
-  await r.until(() => r.guest.online!.settled, 'the guest has the tweaks');
+  r.settleTo(() => r.guest.online!.settled, 'the guest has the tweaks');
   assert.equal(r.guest.config.missions.tugs.mass, 20);
   r.guest.leaveOnline();
   assert.equal(r.guest.config.missions.tugs.mass, 77);
 });
 
-test('goals tweaked on the menu count in the next fight, without a reload', async () => {
-  const { game } = await openGame();
-  await game.applyTweaks({ 'config/missions.json': { tugs: { mass: 20 } } });
+test('tweaked goals count in a fight', async () => {
+  const { game } = await openGame({ tweaks: { 'config/missions.json': { tugs: { mass: 20 } } } });
   game.setMode('melee');
   game.setSides('teams');
   game.setGoal({ kind: 'tug' });

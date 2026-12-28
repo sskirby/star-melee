@@ -14,8 +14,8 @@ import type { ChannelAbility } from '../src/types.ts';
 /** Nothing has a hull here. */
 const toHull: FxHost['toHull'] = (_on, _x, _y, _angle, length) => length;
 
-test('a look named like something every object has is drawn as any other unknown one', async () => {
-  const { game, ships } = await loadConfig(readJson);
+test('a look named like something every object has is drawn as any other unknown one', () => {
+  const { game, ships } = loadConfig(readJson);
   const { arena } = new World(game, [ships[0], ships[1]], { seed: 1 });
   const host: FxHost = { root: new THREE.Object3D(), sprite: new THREE.Texture(), rng: () => 0.5, particles: () => {}, arena, toHull };
   const color = '#ff0000';
@@ -34,7 +34,7 @@ test('a beam flashes where a gun fires it, a ship\'s or not, but not where it on
   assert.deepEqual([flares({}), flares({ arc: true }), flares({ arc: true, flash: true })], [2, 1, 2]);
 });
 
-const loaded = await loadConfig(readJson);
+const loaded = loadConfig(readJson);
 
 /** A phaser held 200 long, just drawn: its ship, its parts, where it last sparked, and a hull that can grow under its end. */
 function heldPhaser() {

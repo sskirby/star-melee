@@ -19,7 +19,7 @@ import { worldOf } from './campaign-player.ts';
 import { ability, readJson } from './helpers.ts';
 import type { BeamAbility, ChannelAbility, PlatformConfig, ShipConfig } from '../src/types.ts';
 
-const loaded = await loadConfig(readJson), { game, ships, gauntlet: { upgrades } } = loaded, campaign = campaignRules(loaded);
+const loaded = loadConfig(readJson), { game, ships, gauntlet: { upgrades } } = loaded, campaign = campaignRules(loaded);
 const shipped = campaign.platforms;
 
 /** Two ships that do nothing, and one platform of the second one's side at the right of the planet, which stays there and is ready to aim. */

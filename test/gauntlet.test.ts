@@ -10,7 +10,7 @@ import { byId } from './arena.ts';
 import { ability, inALine, readJson, shipById, unsigned } from './helpers.ts';
 import type { ChannelAbility, FittedShip, GauntletConfig, GauntletUpgrade, ShipConfig, UpgradeStats } from '../src/types.ts';
 
-const config = inALine(await loadConfig(readJson)), { ships, gauntlet, campaign } = config;
+const config = inALine(loadConfig(readJson)), { ships, gauntlet, campaign } = config;
 const talon = shipById(ships, 'talon_interceptor');
 
 const start = (ship: ShipConfig = talon, rules: Partial<GauntletConfig> = {}, seed = 5) => new GauntletRun(ship, { ...config, gauntlet: { ...gauntlet, ...rules } }, seed);

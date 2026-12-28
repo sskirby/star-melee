@@ -15,7 +15,7 @@ import { readJson, shipById, unsigned, wellEquipped } from './helpers.ts';
 import { optionText, outcomeText } from '../src/campaign-words.ts';
 import type { CampaignGuards, CampaignPlace, PlaceGuards, ShipSignature } from '../src/types.ts';
 
-const loaded = await loadConfig(readJson), { game, ships: shippedShips, gauntlet: { upgrades } } = loaded, shipped = campaignRules(loaded);
+const loaded = loadConfig(readJson), { game, ships: shippedShips, gauntlet: { upgrades } } = loaded, shipped = campaignRules(loaded);
 /** What two ships have for a signature in these tests: a plain number each, which is easy to tell. */
 const PLAIN: Record<string, ShipSignature> = {
   iron_swarm: { name: 'Hot lasers', description: 'Its lasers hit harder', change: { primary: { type: 'projectile', damage: 2 } } },

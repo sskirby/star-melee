@@ -46,8 +46,8 @@ test('a day begins at midnight in Toronto', () => {
   assert.deepEqual([dayName(dayAt(midnight)), dayName(dayAt(midnight - 1)), endOf(dayAt(midnight)) - midnight], ['Dec 24', 'Dec 23', 24 * HOUR]);
 });
 
-test('the service knows every ship and fight there is', async () => {
-  const { ships, gauntlet } = await loadConfig(readJson);
+test('the service knows every ship and fight there is', () => {
+  const { ships, gauntlet } = loadConfig(readJson);
   assert.deepEqual(SHIPS.map((s) => [s.id, s.score]), ships.map((s) => [s.id, s.score]));
   assert.deepEqual(FIGHTS.map((f) => f.score), gauntlet.fights.map((f) => f.score));
 });
