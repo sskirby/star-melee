@@ -25,14 +25,15 @@ export async function theField(): Promise<Entrant[]> {
 
 export interface Grade { name: string; heldBack: Score | null; practised: Score | null; /** Against each of the field, in the ships held back. */ against: Record<string, number> }
 
-export async function grade(pilots: readonly Entrant[], field: readonly Entrant[], { pairs = HELD_BACK_PAIRS.length, seed = SEED, ...limits }: { pairs?: number; seed?: number } & Limits = {}): Promise<Grade[]> {
+/** `flyBouts`: for tests, which can make the results up. */
+export async function grade(pilots: readonly Entrant[], field: readonly Entrant[], { pairs = HELD_BACK_PAIRS.length, seed = SEED, ...limits }: { pairs?: number; seed?: number } & Limits = {}, flyBouts = flyAll): Promise<Grade[]> {
   const bouts = (of: readonly (readonly [string, string])[], first: number) => pilots.flatMap((_, me) => field.flatMap((_f, n) => of.slice(0, pairs).flatMap(([ship, otherShip], at): Bout[] => {
     const one = { ship, otherShip, seed: seed + first + at, arena: first + at }, them = pilots.length + n;
     return [{ ...one, seats: [me, them] }, { ...one, seats: [them, me] }];
   })));
   // (The two lists have arenas of their own.)
   const PRACTISED = 1000, all = [...bouts(HELD_BACK_PAIRS, 0), ...bouts(PRACTICE_PAIRS, PRACTISED)];
-  const { results, disqualified } = await flyAll([...pilots, ...field], all, limits);
+  const { results, disqualified } = await flyBouts([...pilots, ...field], all, limits);
   const slow = disqualified.find((n) => n >= pilots.length);
   if (slow !== undefined) throw new Error(`${field[slow - pilots.length].name}, of the field, ran for far too long, so these grades can't be compared with others`);
   return pilots.map(({ name }, me) => {
