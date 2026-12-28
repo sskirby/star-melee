@@ -84,7 +84,7 @@ adding to that file or writing a helper of your own.
 
 - A pattern is used everywhere it fits or nowhere.
 - Look for a well-known library before writing a general-purpose helper.
-- Docs say what something is and how to use it. Bugs found on the way go in the PR's description.
+- Docs say what something is and how to use it, not what was found broken.
 
 ### Use these instead of writing the maths out
 

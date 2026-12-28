@@ -8,6 +8,7 @@ paths:
   - "src/editor.ts"
   - "src/config-text.ts"
   - "src/config-edits.ts"
+  - "src/touch.ts"
   - "styles.css"
   - "*.html"
 ---
@@ -35,8 +36,11 @@ tests and `updateHud`; keep them. The config editor keeps ordinary CSS in
 ## What the owner wants of every screen
 
 - A control sits in the same place on computers and phones. Boxes keep their size, so that nothing jumps.
-- Text on a card is never cut short, and every mode shows the same ship card. The menu has no help text: that is for How to play.
-- What can't be undone is held for about a second (`HoldButton`), with no dialog to confirm it and no way round the hold.
-- Good news doesn't stay on the screen.
-- During a fight there is no list of ships, and by touch a player can thrust and turn at once. The pause menu has no volume slider.
+- What a ship's card in the picker says is never cut short, and the card is the same in every mode with a picker.
+- The menu says what a mode is in a line or two (`intro`). Longer help goes in How to play.
+- Something new that throws away what a player has (a run, a campaign, a fight under way) is held for about a second (`HoldButton`), with no dialog
+  to confirm it and no way round the hold.
+- A notice that all went well goes away by itself.
+- During a fight there is no list of ships, and by touch a player can thrust and turn at once. The pause menu has no
+  volume slider of its own, as the speaker in the corner has one.
 - In the campaign no popup covers the ships in the dock.
