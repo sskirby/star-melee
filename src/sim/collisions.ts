@@ -13,6 +13,7 @@ import { flagshipRam, hullId, isInHull, partsOffBody, pushOut, spendFlagshipRam,
 import { solidStructures, structures } from './platforms.ts';
 import { abilitiesOfType } from '../abilities/index.ts';
 import { hypot } from '../trig.ts';
+import { isChanging } from './new-body.ts';
 import type { World } from '../sim.ts';
 import type { Asteroid, Body, Projectile, Ship, SolidBody } from '../entities.ts';
 
@@ -89,7 +90,8 @@ function bodyHits(world: World, body: SolidBody, ships: Ship[]): void {
     const sp = bounce(world, s, body, pl.restitution);
     if (sp > 30 && s.centralBodyHitCooldown <= 0) {
       s.centralBodyHitCooldown = 0.4;
-      damageShip(world, s, Math.max(pl.minDamage, Math.round(sp * pl.damagePerSpeed)), s.x, s.y, { what: body.kind === 'well' ? 'singularity' : 'centralBody', speed: sp });
+      if (body.kind === 'centralBody' && isChanging(world)) continue; // (the body may have grown into it)
+      damageShip(world, s, Math.max(pl.minDamage, Math.round(sp * pl.damagePerSpeed)), s.x, s.y, body.kind === 'well' ? { what: 'singularity', speed: sp } : { what: 'centralBody', speed: sp, name: world.theme.centralBody.name });
       world.emit({ type: 'impact', x: s.x, y: s.y, color: '#ffffff' });
     }
   }

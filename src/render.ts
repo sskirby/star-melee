@@ -48,7 +48,7 @@ import { towerOf } from './sim/tug.ts';
 import type { Ship, SimEvent, World } from './sim.ts';
 import type { BeamLine, HitBy, Point } from './entities.ts';
 import type { CameraConfig, Color, GameConfig, PowerUpKind, QualityConfig } from './types.ts';
-import { rampUp } from './curves.ts';
+import { clamp01, rampUp } from './curves.ts';
 import { ShaderGate } from './shader-gate.ts';
 
 /** The browser can't draw 3D graphics, whatever the config says. */
@@ -204,6 +204,8 @@ export class Renderer {
   /** The backdrop and the central body of the current theme (none before the first drawn frame: see buildTheme). */
   sky?: SkyView;
   centralBody?: CentralBodyView;
+  /** That one, and while it changes also the one it turns into or was before. */
+  bodies: CentralBodyView[] = [];
   /** Whether prepare() has run. */
   prepared = false;
   // Particles: positions and colors, MAX_PARTICLES of each, and the pool that keeps the live ones in front.
@@ -299,7 +301,7 @@ export class Renderer {
     this.explosions.dispose();
     this.rockChunks.dispose();
     this.sky?.dispose();
-    this.centralBody?.dispose();
+    for (const v of this.bodies) v.dispose();
     // What is left is this renderer's own: the particle batch with its picture, and the simple shapes.
     freeTree(this.scene, { pictures: true });
     for (const shape of Object.values(this.geo)) shape.dispose();
@@ -427,17 +429,37 @@ export class Renderer {
     const theme = this.theme;
     if (theme === this.builtTheme) return; // the usual case: checked every frame
     this.builtTheme = theme;
-    const key = JSON.stringify([theme.centralBody, theme.background]);
+    // The central body first: its picture is the one that matters, and a machine with few cores makes them in turn.
+    this.centralBody = this.bodyView(theme.centralBody);
+    this.ground.r = theme.centralBody.radius;
+    const key = JSON.stringify(theme.background);
     if (key === this.themeKey) return;
     this.themeKey = key;
-    // The central body first: its picture is the one that matters, and a machine with few cores makes them in turn.
-    if (this.centralBody) { this.root.remove(this.centralBody.obj); this.centralBody.dispose(); }
-    this.centralBody = new CentralBodyView(this.game, theme.centralBody, this.lowPower);
-    this.root.add(this.centralBody.obj);
-    this.ground.r = theme.centralBody.radius;
     if (this.sky) { this.bgScene.remove(this.sky.obj); this.sky.dispose(); }
     this.sky = new SkyView(this.game, theme.background, this.gl.getPixelRatio(), this.windowHeight);
     this.bgScene.add(this.sky.obj);
+  }
+
+  /** The view of this central body: the one there is, or a new one. */
+  private bodyView(body: Theme['centralBody']): CentralBodyView {
+    const known = this.bodies.find((v) => v.body === body) ?? this.bodies.find((v) => JSON.stringify(v.body) === JSON.stringify(body));
+    if (known) { known.body = body; return known; } // (another world's may be the same: it isn't made again)
+    const made = new CentralBodyView(this.game, body, this.lowPower);
+    this.bodies.push(made);
+    this.root.add(made.obj);
+    return made;
+  }
+
+  /** Show the central body as it is right now, also halfway to another one. That one is made as soon as it is known, so that its pictures and shaders are there in time. */
+  private showBody(world: World | null): void {
+    const c = world?.bodyChange, at = this.theme.centralBody, r = world?.centralBody.r ?? at.radius, { seconds } = this.game.centralBody.change;
+    const old = c && this.bodyView(c.from), next = this.bodyView(c ? c.to : at), k = c ? clamp01(c.t / seconds) : 1;
+    this.centralBody = old && c.t < 0 ? old : next;
+    for (const v of this.bodies.filter((v) => v !== old && v !== next)) { this.root.remove(v.obj); v.dispose(); }
+    this.bodies = this.bodies.filter((v) => v === old || v === next);
+    old?.show(r, 'from', k);
+    next.show(r, c ? 'to' : 'only', k);
+    this.ground.r = r;
   }
 
   buildParticles(): void {
@@ -905,6 +927,7 @@ export class Renderer {
   render(world: World | null | undefined, frameDt: number, realDt = frameDt, share = 1, drift?: ReadonlyMap<number, Drift>): void {
     preparePuffs(this.gl); // first: they are quick, and an explosion has no fire without them
     this.prepare();
+    if (world) this.setTheme(world.theme);
     this.buildTheme();
     this.rocks ??= prepareRocks(this.gl); // (after the sky and central body, which show first)
     if (world) {
@@ -932,7 +955,8 @@ export class Renderer {
     if (world) this.sync(world, frameDt);
     this.updateParticles(frameDt);
     this.updateEffects(frameDt);
-    this.centralBody?.update(this.time, frameDt);
+    this.showBody(world);
+    for (const v of this.bodies) v.update(this.time, frameDt);
     this.time += frameDt;
     this.sky?.update(this.time, realDt);
     this.updateCamera(world, frameDt);

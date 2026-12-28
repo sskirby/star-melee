@@ -62,6 +62,9 @@ export interface Platform extends Body {
   aim: number;
   /** Seconds until it may aim again. */
   rest: number;
+  /** How far up it is, below 1 while it rises from a new central body or falls into the one that goes (src/sim/new-body.ts): it does nothing then, and nothing touches it. */
+  presence?: number;
+  leaving?: boolean;
 }
 
 /** A mine of a field that circles the central body (src/sim/mines.ts). Its `side` is nobody's, and its `mass` 0: nothing moves it. */
@@ -75,6 +78,9 @@ export interface Mine extends Body {
   hp: number;
   /** Seconds until it blows up, once it is set off. 0 until then. */
   fuse: number;
+  /** As for a platform. */
+  presence?: number;
+  leaving?: boolean;
 }
 
 /** An unarmed ship of a convoy, which nobody flies (src/sim/convoy.ts). Its `mass` is 0: nothing moves it off its way. */
@@ -256,7 +262,7 @@ export interface Ship extends Body {
   heldShot: Record<Slot, boolean>;
   centralBodyHitCooldown: number;
   /** Set when a crash finished the ship off: what it hit and how fast (see src/roast.ts). */
-  crashedInto: { what: 'centralBody' | 'singularity' | 'asteroid'; speed: number } | null;
+  crashedInto: { what: 'centralBody' | 'singularity' | 'asteroid'; speed: number; /** What the central body was called, which may be another by the end. */ name?: string } | null;
   /** Seconds since it was lost. */
   lostFor: number;
   /**

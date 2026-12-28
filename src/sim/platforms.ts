@@ -4,7 +4,7 @@
 // stops that, but doesn't win a fight: only ships count. Nobody flies them, and nothing pushes them off their way.
 
 import { FULL_TURN, fromDegrees, normAngle, radians, times, toRadians, turned, turnIn, within } from '../angles.ts';
-import { drain } from '../curves.ts';
+import { drain, smooth } from '../curves.ts';
 import { makeRng } from '../util.ts';
 import { Ray } from '../ray.ts';
 import { cos, sin } from '../trig.ts';
@@ -35,10 +35,10 @@ export function placePlatforms(world: World, { side, count, spec }: PlatformGuar
 const PLATFORM_SEED = 0x51ed270b;
 
 /** Round some planets there are platforms that nobody owns: so many on average, by the match's seed. Never round a star or a black hole, which have hazards of their own. */
-export function placeDefenses(world: World): void {
+export function placeDefenses(world: World, seed = world.seed): void {
   const cfg = world.game.centralBody.defensePlatforms;
   if (!cfg || world.theme.centralBody.kind !== 'planet') return;
-  const { perPlanet, ...spec } = cfg, draw = makeRng((world.seed ^ PLATFORM_SEED) >>> 0), count = Math.floor(perPlanet + draw());
+  const { perPlanet, ...spec } = cfg, draw = makeRng((seed ^ PLATFORM_SEED) >>> 0), count = Math.floor(perPlanet + draw());
   if (count) placePlatforms(world, { side: NOBODY, count, spec }, draw);
 }
 
@@ -50,7 +50,7 @@ const isManned = (world: World, p: Platform): boolean => (isNeutral(p) ? world.e
 
 /** Put a platform where its orbit has it now. */
 function move(world: World, p: Platform): void {
-  const { centralBody: body } = world, out = body.r + p.spec.height, speed = toRadians(p.spec.orbitSpeed) * out;
+  const { centralBody: body } = world, out = body.r + p.spec.height * smooth(p.presence ?? 1), speed = toRadians(p.spec.orbitSpeed) * out;
   world.arena.place(p, body.x + cos(p.orbit) * out, body.y + sin(p.orbit) * out);
   p.vx = -sin(p.orbit) * speed;
   p.vy = cos(p.orbit) * speed;
@@ -65,6 +65,7 @@ export function updatePlatforms(world: World): void {
     if (!p.alive) continue;
     p.orbit = turned(p.orbit, turnIn(p.spec.orbitSpeed, dt));
     move(world, p);
+    if (p.presence !== undefined) { p.aim = 0; continue; }
     const foe = world.enemyOf(p);
     // (Nobody gives the word to fire any more, or there is nobody to fire at.)
     if (!isManned(world, p) || !foe || isCloaked(foe)) { p.aim = 0; continue; }
@@ -83,10 +84,13 @@ export function updatePlatforms(world: World): void {
   }
 }
 
+/** Those that are all there: not rising or falling (src/sim/new-body.ts). */
+const whole = <T extends Platform | Mine>(world: World, list: T[]): T[] => (world.bodiesSoFar > 1 ? list.filter((e) => e.presence === undefined) : list);
+
 /** All that has armour and a way of its own, which nothing moves it off: platforms, the transports of a convoy (src/sim/convoy.ts) and the parts of a flagship (src/sim/flagship.ts). */
-export const solidStructures = (world: World): (Platform | Transport | Part)[] => (world.transports.length || world.parts.length ? [...world.platforms, ...world.transports, ...world.parts] : world.platforms);
+export const solidStructures = (world: World): (Platform | Transport | Part)[] => (world.transports.length || world.parts.length ? [...whole(world, world.platforms), ...world.transports, ...world.parts] : whole(world, world.platforms));
 /** Those, and the mines of a minefield (src/sim/mines.ts), which can be shot too but that nothing bounces off. */
-export const structures = (world: World): (Platform | Transport | Part | Mine)[] => (world.mines.length ? [...solidStructures(world), ...world.mines] : solidStructures(world));
+export const structures = (world: World): (Platform | Transport | Part | Mine)[] => (world.mines.length ? [...solidStructures(world), ...whole(world, world.mines)] : solidStructures(world));
 
 export function damagePlatform(world: World, p: Platform, amount: number): void {
   if (!p.alive) return;

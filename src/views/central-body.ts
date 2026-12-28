@@ -6,12 +6,16 @@ import * as THREE from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { FULL_TURN, turnIn } from '../angles.ts';
 import { freeTree } from '../dispose.ts';
+import { newReveal, revealed, type Reveal } from '../fx/reveal.ts';
 import { blackHoleView, starView, type BodyView } from '../fx/bodies.ts';
 import { PlanetLook } from '../fx/planet.ts';
 import { settings } from '../settings.ts';
 import type { Theme } from '../theme.ts';
 import type { GameConfig } from '../types.ts';
 import { clamp } from '../util.ts';
+
+/** How far out from the middle the line starts and ends, in radii of the body. */
+const REACH = 2.2;
 
 export class CentralBodyView {
   obj = new THREE.Group();
@@ -26,6 +30,11 @@ export class CentralBodyView {
   slingRing: THREE.Mesh | null = null;
   /** The faint rings that hint at its pull. */
   gravityRings = new THREE.Group();
+
+  /** The line along which it gives way to another body, or shows up behind one. */
+  readonly reveal: Reveal;
+  /** The rings, and how strongly each shows. */
+  private readonly rings: { material: THREE.MeshBasicMaterial; opacity: number }[] = [];
 
   /** `lowPower`: make a planet's pictures smaller, for a phone or tablet. */
   constructor(game: GameConfig, p: Theme['centralBody'], lowPower: boolean) {
@@ -70,6 +79,24 @@ export class CentralBodyView {
       this.gravityRings.add(ring);
     }
     this.obj.add(this.gravityRings);
+    this.reveal = newReveal(at.x, at.y);
+    this.obj.traverse((o) => {
+      if (!(o instanceof THREE.Mesh)) return;
+      const { material } = o;
+      if (material instanceof THREE.ShaderMaterial) revealed(material, this.reveal);
+      else this.rings.push({ material, opacity: material.opacity });
+    });
+  }
+
+  /** Draw it `r` big: on its own, or as the body that turns into another or that another turns into, which is `k` of the way there (0 to 1). */
+  show(r: number, as: 'only' | 'from' | 'to', k: number): void {
+    const { reveal, body, obj, rings } = this, scale = body.radius > 0 ? r / body.radius : 1, there = as === 'from' ? 1 - k : k;
+    obj.scale.setScalar(scale);
+    reveal.ragged.value = r * 0.45;
+    reveal.side.value = as === 'from' ? 1 : as === 'to' ? -1 : 0;
+    // (Far enough to begin and end off the glow of the biggest star.)
+    reveal.line.value = (k * 2 - 1) * r * REACH;
+    for (const { material, opacity } of rings) material.opacity = opacity * there;
   }
 
   /** `time`: seconds since the renderer started. `frameDt`: seconds since the last drawn frame. */

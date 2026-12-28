@@ -92,3 +92,30 @@ test('after a jump, a ship has its shape and a broken rock\'s pieces the look th
   go(0, 2);
   assert.deepEqual(look(), start);
 });
+
+test('a jump into the middle of a change of the central body shows it as far as it was', async () => {
+  const p = await openGame(), { game: k } = p, { renderer: r } = k;
+  k.setMode('melee');
+  while (k.crowd.length > 2) k.removeSeat(k.crowd.length - 1);
+  for (const c of k.crowd) c.human = false;
+  k.setArena({ changing: true });
+  k.startMatch({ seed: 3 });
+  k.setRendering(true);
+  p.tickUntil(() => (k.world!.bodyChange?.t ?? 0) > 1, 60 * 300);
+  const at = k.world!.time, look = () => r.root.children.filter((o) => r.bodies.some((b) => b.obj === o)).map((o) => { const b = r.bodies.find((b) => b.obj === o)!; return `${b.body.name} ${b.reveal.side.value} ${b.reveal.line.value.toFixed(0)} ${o.scale.x.toFixed(2)}`; }).sort();
+  const live = look();
+  assert.equal(live.length, 2);
+  k.setRendering(false);
+  p.tickUntil(() => k.state === 'over', 60 * 600);
+  k.watchReplay();
+  p.tickUntil(() => !!k.replay && k.world === k.replay.world, 400);
+  k.setRendering(true);
+  p.press('Space');
+  const go = (seconds: number) => { k.seekReplay(seconds / k.replay!.length); do p.tick(); while (k.replay!.jumped); };
+  for (const elsewhere of [0, k.replay!.length]) {
+    go(elsewhere);
+    assert.equal(look().length, 1);
+    go(at);
+    assert.deepEqual(look(), live, `from ${elsewhere} s`);
+  }
+});

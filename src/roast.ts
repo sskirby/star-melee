@@ -24,7 +24,7 @@ export function roasts(world: World, cfg: RoastsConfig): string[] {
     if (!lines.length) return;
     const rng = makeRng((world.seed ^ Math.imul(i + 1, 0x9e3779b1)) >>> 0);
     const line = lines[Math.floor(rng() * lines.length)];
-    const body = crash.what === 'singularity' ? SINGULARITY : world.theme.centralBody.name;
+    const body = crash.what === 'singularity' ? SINGULARITY : crash.name ?? world.theme.centralBody.name;
     out.push(line
       .replaceAll('{ship}', s.cfg.name)
       .replace(/(^|[.!?] )\{body\}/g, (_, before: string) => before + body[0].toUpperCase() + body.slice(1)) // (it starts a sentence)

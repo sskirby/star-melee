@@ -3,7 +3,7 @@
 // small bar under it says how much it can still take. One that is nobody's has a ring as far out as it shoots.
 
 import * as THREE from 'three';
-import { clamp01, wave } from '../curves.ts';
+import { clamp01, smooth, wave } from '../curves.ts';
 import { freeTree } from '../dispose.ts';
 import { AimingLine } from '../fx/aiming-line.ts';
 import { BEAM_HEIGHT } from '../fx/beams.ts';
@@ -18,6 +18,9 @@ const BAR = { width: 1.7, height: 0.16, below: 1.75 };
 const RING_WIDTH = 4;
 /** The bar shows over the ships that pass, and over the aiming line. */
 const ON_TOP = { depthTest: false }, IN_FRONT = 12;
+
+/** How much sooner it is full grown than up, as it rises from a new planet. */
+const GROWN = 2;
 
 export class PlatformView implements EntityView<Platform> {
   obj = new THREE.Group();
@@ -48,6 +51,7 @@ export class PlatformView implements EntityView<Platform> {
   update(e: Platform, world: World): void {
     const { aim, spec } = e, aiming = aim > 0, filled = aiming ? clamp01(1 - aim / spec.aimSeconds) : 0;
     const { group, lights } = this.model;
+    this.obj.scale.setScalar(smooth((e.presence ?? 1) * GROWN));
     group.rotation.z = e.angle;
     chargePlatform(this.model, aiming, filled);
     this.left.scale.x = Math.max(0.001, e.hp / e.maxHp);

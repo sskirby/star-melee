@@ -90,6 +90,9 @@ export const GAME_DOCS: FileDocs = {
     'centralBody.minefield.blast': 'How far the blast reaches. It sets off other mines, too.',
     'centralBody.minefield.damage': 'Crew that it costs each ship in the blast. An asteroid that hit it loses as many hit points.',
     'centralBody.minefield.color': 'Colour of its lights (#hex).',
+    'centralBody.change': 'How the central body turns into another in a melee whose Arena panel says it changes whenever a ship is lost.',
+    'centralBody.change.delaySeconds': 'How long after the loss it starts.',
+    'centralBody.change.seconds': 'How long it takes. Its size and its pull go from the old one\'s to the new one\'s meanwhile, and it hurts no ship that touches it.',
 
     asteroids: 'The rocks: how many, how big, how tough, and how they are laid out.',
     'asteroids.count': 'How many rocks a match starts with: a [min, max] range rolled per match ([n, n] for exactly n).',

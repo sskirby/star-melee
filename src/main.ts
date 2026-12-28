@@ -495,6 +495,7 @@ export class Game extends MatchFlow {
       if (isCustom(this.arena.hazards)) countEvent('arena/custom');
       const rule = this.reportedRule(this.arena.rule);
       if (rule !== 'none') countEvent(`arena/rule/${rule}`);
+      if (this.arena.changing && this.mayChangeBody) countEvent('arena/changing');
     }
     this.matchStats = new MatchStats({
       mode: this.mode,

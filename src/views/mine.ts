@@ -3,7 +3,7 @@
 
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
-import { wave } from '../curves.ts';
+import { smooth, wave } from '../curves.ts';
 import { freeTree } from '../dispose.ts';
 import { BEAM_HEIGHT } from '../fx/beams.ts';
 import { kit } from '../models.ts';
@@ -14,6 +14,9 @@ import type { Mine, World } from '../sim.ts';
 const FAINT = 0.24, BRIGHT = 0.9;
 /** Flashes a second (as an angle) once it is set off. */
 const FLASHES = 40;
+
+/** How much sooner it is full grown than up, as it rises from a new planet. */
+const GROWN = 2;
 
 export class MineView implements EntityView<Mine> {
   obj = new THREE.Group();
@@ -36,6 +39,7 @@ export class MineView implements EntityView<Mine> {
 
   update(e: Mine, world: World, frameDt: number): void {
     const lit = e.fuse > 0 ? wave(world.time, FLASHES, 0) * 0.5 + 0.5 : 0;
+    this.obj.scale.setScalar(smooth((e.presence ?? 1) * GROWN));
     this.body.rotation.z += frameDt * 0.6;
     this.light.color.copy(hot(e.fuse > 0 ? '#ff3b2f' : e.spec.color, 1.4 + lit * 2));
     this.ring.opacity = e.fuse > 0 ? FAINT + (BRIGHT - FAINT) * lit : FAINT;

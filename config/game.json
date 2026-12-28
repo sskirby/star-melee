@@ -71,6 +71,10 @@
       "blast": 110,
       "damage": 3,
       "color": "#ff9b3d"
+    },
+    "change": {
+      "delaySeconds": 0.5,
+      "seconds": 2
     }
   },
   "asteroids": {

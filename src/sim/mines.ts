@@ -5,7 +5,7 @@
 // do nothing to it, and nothing pushes it.
 
 import { FULL_TURN, radians, toRadians, turned, turnIn } from '../angles.ts';
-import { drain } from '../curves.ts';
+import { drain, lerp, smooth } from '../curves.ts';
 import { makeRng } from '../util.ts';
 import { cos, sin } from '../trig.ts';
 import { afterTurns, NOBODY } from './common.ts';
@@ -24,9 +24,9 @@ const START_CLEARANCE = 110;
 
 /** Spread them round the central body, no two at quite the same height, with a gap where a ship starts. */
 export function placeMines(world: World, { count, spec }: Minefield, rng: () => number = world.rng): void {
-  const { centralBody: body } = world, first = rng() * FULL_TURN;
+  const first = rng() * FULL_TURN;
   for (let i = 0; i < count; i++) {
-    const orbit = radians(first + ((i + (rng() * 2 - 1) * UNEVEN) * FULL_TURN) / count), out = body.r + spec.height + rng() * spec.width;
+    const orbit = radians(first + ((i + (rng() * 2 - 1) * UNEVEN) * FULL_TURN) / count), out = world.theme.centralBody.radius + spec.height + rng() * spec.width;
     const m: Mine = { id: world.nextId++, kind: 'mine', side: NOBODY, spec, orbit, out, x: 0, y: 0, vx: 0, vy: 0, r: spec.radius, mass: 0, alive: true, hp: spec.hp, fuse: 0 };
     move(world, m);
     if (world.ships.some((s) => world.arena.distance(m, s) < spec.trigger + s.r + START_CLEARANCE)) continue;
@@ -40,16 +40,16 @@ export function placeMines(world: World, { count, spec }: Minefield, rng: () => 
 const MINES_SEED = 0x2c1b3c6d;
 
 /** Some planets have a minefield, by the match's seed. Never a star or a black hole, which have hazards of their own. */
-export function placePlanetMines(world: World): void {
+export function placePlanetMines(world: World, seed = world.seed): void {
   const cfg = world.game.centralBody.minefield;
   if (!cfg || world.theme.centralBody.kind !== 'planet') return;
-  const { share, count, ...spec } = cfg, draw = makeRng((world.seed ^ MINES_SEED) >>> 0);
+  const { share, count, ...spec } = cfg, draw = makeRng((seed ^ MINES_SEED) >>> 0);
   if (draw() < share) placeMines(world, { count, spec }, draw);
 }
 
 function move(world: World, m: Mine): void {
-  const { centralBody: body } = world, speed = toRadians(m.spec.orbitSpeed) * m.out;
-  world.arena.place(m, body.x + cos(m.orbit) * m.out, body.y + sin(m.orbit) * m.out);
+  const { centralBody: body } = world, speed = toRadians(m.spec.orbitSpeed) * m.out, out = m.presence === undefined ? m.out : lerp(body.r, m.out, smooth(m.presence));
+  world.arena.place(m, body.x + cos(m.orbit) * out, body.y + sin(m.orbit) * out);
   m.vx = -sin(m.orbit) * speed;
   m.vy = cos(m.orbit) * speed;
 }
@@ -60,6 +60,7 @@ export function updateMines(world: World): void {
     if (!m.alive) continue;
     m.orbit = turned(m.orbit, turnIn(m.spec.orbitSpeed, dt));
     move(world, m);
+    if (m.presence !== undefined) continue;
     const rock = world.endTimer === null && rocks.find((a) => a.alive && arena.touching(m, a));
     if (rock) {
       blowUp(world, m);
@@ -87,5 +88,5 @@ function blowUp(world: World, m: Mine): void {
     for (const d of world.drones) if (d.alive && near(d)) damage(world, d, harm, d.x, d.y);
   });
   if (world.endTimer !== null) return; // (nor does it set off others once the fight is decided)
-  for (const other of world.mines) if (other.alive && other.fuse <= 0 && near(other)) other.fuse = fuseSeconds;
+  for (const other of world.mines) if (other.alive && other.presence === undefined && other.fuse <= 0 && near(other)) other.fuse = fuseSeconds;
 }

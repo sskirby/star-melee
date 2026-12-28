@@ -323,6 +323,9 @@ export abstract class MatchFlow {
   /** ...the one with a mission. */
   get inMission(): boolean { return this.mode === 'melee' && this.sides === 'pve'; }
 
+  /** Whether the central body may change during the fight: only if all there is to do is to outlast the others, as a wreck or a convoy goes by where the body is. */
+  get mayChangeBody(): boolean { return this.mode === 'melee' && !this.inMission && !this.hasGoal; }
+
   /** ...one between two teams with something else to do than to be the last one flying. */
   get hasGoal(): boolean { return this.mode === 'melee' && this.sides === 'teams' && this.goal.kind !== 'last'; }
 
