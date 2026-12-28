@@ -943,10 +943,10 @@ async function reopened(room: RoomToReopen, saved: Record<string, string> = {}):
   return p;
 }
 
-/** Whoever hosts with a melee on the menu reloads before anybody has joined, and then a friend does. */
-async function friendAfterReload(kept: (room: RoomToReopen) => RoomToReopen) {
+/** Whoever hosts with this on the menu reloads before anybody has joined, and then a friend does. */
+async function friendAfterReload(mode: 'melee' | 'gauntlet', kept = (room: RoomToReopen) => room) {
   const p = await openGame();
-  p.game.setMode('melee');
+  p.game.setMode(mode);
   p.game.lobby.open();
   await host(p);
   p.leave();
@@ -958,11 +958,15 @@ async function friendAfterReload(kept: (room: RoomToReopen) => RoomToReopen) {
 }
 
 test('a melee picked on the menu is still one after a reload in the room', async () => {
-  assert.equal((await friendAfterReload((room) => room)).game.mode, 'melee');
+  assert.equal((await friendAfterReload('melee')).game.mode, 'melee');
+});
+
+test('a gauntlet for one on the menu is a duel with whoever joins, also after a reload in the room', async () => {
+  assert.equal((await friendAfterReload('gauntlet')).game.mode, 'duel');
 });
 
 test('a melee picked on the menu is still one after the reload that an outdated copy needs', async () => {
-  assert.equal((await friendAfterReload(({ code }) => ({ code, token: 'secret' }))).game.mode, 'melee');
+  assert.equal((await friendAfterReload('melee', ({ code }) => ({ code, token: 'secret' }))).game.mode, 'melee');
 });
 
 test('after two reloads before the guest is back, the seat is still theirs', async () => {

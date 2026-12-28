@@ -1291,7 +1291,7 @@ export abstract class MatchFlow {
    * it can't go on) the room waits for a guest, as when one has left.
    */
   reopenOnline(link: Channel, { code, token, game }: RoomToReopen): boolean {
-    const picked = this.mode;
+    const picked = this.mode === 'gauntlet' && !this.coop.isPicked ? 'duel' : this.mode; // (a run for one stays here)
     this.newSession(link, 0, code);
     try {
       if (this.online!.restore(game, token)) return true;
