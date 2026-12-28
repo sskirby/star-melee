@@ -557,12 +557,12 @@ test('migration 11: team budgets with a fraction become whole numbers that the g
     assert.deepEqual(warnings, []);
     return (await loadConfig(tweakedReadJson(fsRead, files))).teams;
   };
-  const { defaultBudget, meleeBudget, minBudget, maxBudget, budgetStep, drawSlack } = await teams({ defaultBudget: 99.5, meleeBudget: 60.4, minBudget: 0.2, maxBudget: 250.7, budgetStep: 2.5, drawSlack: 1.5 });
-  assert.deepEqual([defaultBudget, meleeBudget, minBudget, maxBudget, budgetStep, drawSlack], [100, 60, 0, 251, 3, 1.5]);
+  const { defaultBudget, minBudget, maxBudget, budgetStep, drawSlack } = await teams({ meleeBudget: 70.4, minBudget: 0.2, maxBudget: 250.7, budgetStep: 2.5, drawSlack: 1.5 });
+  assert.deepEqual([defaultBudget, minBudget, maxBudget, budgetStep, drawSlack], [70, 0, 251, 3, 1.5]);
   // A step of 0 would leave the budget where it is.
   assert.equal((await teams({ budgetStep: 0.25 })).budgetStep, 1);
   // What was taken out comes back as shipped.
-  assert.equal((await teams({ meleeBudget: null })).meleeBudget, 60);
+  assert.equal((await teams({ meleeBudget: null })).defaultBudget, 60);
 });
 
 test('migration 12: tweaks to the shots of the Concord Explorer\'s old beam are dropped, and the rest of its tweaks kept', async () => {
@@ -1404,5 +1404,26 @@ test('migration 49: a saved friendlyFire goes on under its new name', async () =
     const rest = { flagship: { name: 'Mine' }, platforms: { hp: 9 }, mines: { damage: 5 }, countdown: 2 };
     assert.deepEqual(moved({ ...rest, tugs: { mass: 20 } }).files, { [CAMPAIGN]: rest, [MISSIONS]: { tugs: { mass: 20 } } });
     assert.deepEqual(moved(rest).files, { [CAMPAIGN]: rest });
+  });
+}
+
+{
+  const TEAMS = 'config/teams.json';
+  const before = 1 + MIGRATIONS.findIndex(({ note }) => note.startsWith('team battles are gone')); // (the version)
+
+  test('a saved budget of the melee goes on as the only one there is', () => {
+    const { files, warnings } = migrateTweaks({ [TEAMS]: { meleeBudget: 90, budgetStep: 10 } }, before);
+    assert.deepEqual([files, warnings], [{ [TEAMS]: { defaultBudget: 90, budgetStep: 10 } }, []]);
+  });
+
+  test('saved tweaks of the team battles that are gone go, each with a warning', () => {
+    const { files, warnings } = migrateTweaks({ [TEAMS]: { defaultBudget: 150, survivorKeepsCrew: false, survivorKeepsEnergy: true, intermissionSeconds: 9, minBudget: 10 } }, before);
+    assert.deepEqual(files, { [TEAMS]: { minBudget: 10 } });
+    assert.equal(warnings.length, 4);
+    assert.ok(warnings[0].includes('team battles'), warnings[0]);
+  });
+
+  test('the budget of the melee does not get lost to that of a team battle', () => {
+    assert.deepEqual(migrateTweaks({ [TEAMS]: { defaultBudget: 150, meleeBudget: 90 } }, before).files, { [TEAMS]: { defaultBudget: 90 } });
   });
 }

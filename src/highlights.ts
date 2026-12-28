@@ -7,7 +7,7 @@ import type { HitRecord, HurtBy, Ship } from './entities.ts';
 import type { World } from './sim.ts';
 import { shipsToCome } from './sim/gates.ts';
 import { bareName, filled, isRoasted, lossOf, pickLine, roast, type Loss } from './roast.ts';
-import { TeamMatch } from './teams.ts';
+import { resultOf } from './teams.ts';
 import type { GameConfig, HighlightsConfig } from './types.ts';
 
 /** The ship that struck the last blow, and from how far away. */
@@ -101,7 +101,7 @@ function streaks(losses: readonly FightLoss[], least: number): Tale[] {
 function ending({ losses, steps, world }: FightStory, { closeCrewShare }: HighlightsConfig): Tale[] {
   const { winner } = world, loss = losses.findLast((l) => l.side !== winner); // (a winner's partner may be lost in the seconds after it)
   if (!loss || (steps - loss.step) * world.dt > world.game.match.endDelay + 0.5) return [];
-  const won = world.ships.filter((s) => s.side === winner), left = won.filter((s) => s.alive), crew = TeamMatch.resultOf(world).crew[world.ships.indexOf(left[0])];
+  const won = world.ships.filter((s) => s.side === winner), left = won.filter((s) => s.alive), crew = resultOf(world).crew[world.ships.indexOf(left[0])];
   if (left.length === 1 && won.every((s) => !shipsToCome(world, s)) && crew <= closeCrewShare * left[0].crewMax) return [tale('close', loss, { ship: left[0].cfg.name, crew })];
   return losses.length > 1 ? [tale('final', loss)] : [];
 }

@@ -1,5 +1,5 @@
 // The menu choices this browser remembers between visits: the arena (its hazards and its special rule), and for local play the
-// mode, the seats of a melee and each player's ship, budget, how their ship list is sorted, whether a person or the computer flies it or it is a target, and how well the computer does. Read and written
+// mode, the seats of a melee and what they may spend, and each player's ship, how their ship list is sorted, whether a person or the computer flies it or it is a target, and how well the computer does. Read and written
 // here; the MatchFlow (match-flow.ts) and the Game (main.ts) say when, and check them against the config. Nothing of
 // that is remembered from the menu of an online game, and neither is an arena the other player picks there.
 // Also the player's name, the best runs of the gauntlet and of the last days' daily runs, what is set on the Settings page, whether this browser has been here before, whether an iPhone player has closed the hint about the home screen, the online seat this browser last had,
@@ -42,7 +42,7 @@ const HOME_HINT_KEY = 'kirbyMelee.homeScreenHint';
 const SEAT_KEY = 'kirbyMelee.seat';
 
 /** What is remembered of one player's column of the menu. */
-export type PlayerChoice = Pick<PlayerPick, 'ship' | 'human' | 'target' | 'skill' | 'budget' | 'sort'>;
+export type PlayerChoice = Pick<PlayerPick, 'ship' | 'human' | 'target' | 'skill' | 'sort'>;
 /** The local choices: all of them as the menu has them, but perhaps only some as read back. */
 export interface LocalChoices {
   mode?: Mode;
@@ -178,7 +178,7 @@ export function parseLocalChoices(text: string | null): LocalChoices {
     ...(checkGoal(saved?.goal) && { goal: checkGoal(saved.goal)! }),
     ...(Array.isArray(saved?.extras) && saved.extras.length === 2 && saved.extras.every(Number.isFinite) ? { extras: saved.extras.map(Math.round) } : {}),
     players: players.map((p: any) => ({
-      ...parseSeat(p),
+      ...parsePilot(p),
       ...(typeof p?.ship === 'string' ? { ship: p.ship } : {}),
       ...(p?.target === true ? { target: true } : {}),
       ...(isShipSort(p?.sort) ? { sort: p.sort } : {}),
@@ -187,10 +187,14 @@ export function parseLocalChoices(text: string | null): LocalChoices {
   };
 }
 
-/** (Budgets are whole numbers now, but one saved before that may not be.) */
-const parseSeat = (p: any): Partial<SeatChoice> => ({
+const parsePilot = (p: any): Pick<Partial<SeatChoice>, 'human' | 'skill'> => ({
   ...(typeof p?.human === 'boolean' ? { human: p.human } : {}),
   ...(isSkill(p?.skill) ? { skill: p.skill } : {}),
+});
+
+/** (Budgets are whole numbers now, but one saved before that may not be.) */
+const parseSeat = (p: any): Partial<SeatChoice> => ({
+  ...parsePilot(p),
   ...(Number.isFinite(p?.budget) ? { budget: Math.round(p.budget) } : {}),
   ...(p?.side === 0 || p?.side === 1 ? { side: p.side } : {}),
 });

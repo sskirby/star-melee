@@ -204,7 +204,7 @@ export function useKeysTakeFocus(codes: readonly (string | undefined)[]): void {
 /** What a key is called, in a line of text. (A lone ' or ; is easy to miss, so signs have a box.) */
 export const Key = ({ code }: { code: string }) => { const name = keyLabel(code); return <b className={cx(/^[!-/:-@[-`]$/.test(name) && 'rounded-sm border border-edge px-1')}>{name}</b>; };
 
-/** One half of a two-button switch (Duel / Team battle, Human / Computer): lit up in --pc while pressed. */
+/** One half of a two-button switch (Human / Computer): lit up in --pc while pressed. */
 export function SwitchButton({ pressed, className, ...props }: ComponentProps<'button'> & { pressed: boolean }) {
   return (
     <Button {...props} aria-pressed={pressed}

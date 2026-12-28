@@ -28,7 +28,7 @@ test('clicking picks a ship and switches human / computer', async ({ page }) => 
 
 test('the team picker changes budget and shows the stat card on hover', async ({ page }) => {
   await openGame(page);
-  await page.getByRole('button', { name: 'Team battle' }).click();
+  await page.getByRole('button', { name: 'Melee', exact: true }).click();
   const p1 = page.locator('#players .player').first();
   const before = Number(await p1.locator('.budget .val').textContent());
   await p1.getByTitle('Bigger budget').click();
@@ -42,14 +42,14 @@ test('the team picker changes budget and shows the stat card on hover', async ({
   const name = await page.evaluate(() => { const k = window.kirbyMelee; return k.ship(k.picks[0].team[0]).name; });
   await first.hover();
   await expect(page.locator('#ship-tip h3')).toContainText(name);
-  // A click keeps the ship, and so does its button; New team leaves it.
+  // A click keeps the ship, and so does its button; New leaves it.
   await first.click();
   const keep = first.getByRole('button', { name: `Keep ${name}` });
   await expect(keep).toHaveText('Kept');
   await keep.click();
   await expect(keep).toHaveText('Keep');
   await keep.click();
-  await p1.getByRole('button', { name: 'New team' }).click();
+  await p1.getByRole('button', { name: 'New', exact: true }).click();
   await expect(first).toContainText(name);
   await expect(keep).toHaveText('Kept');
   // A pen's tap on the ship is for its stats, and its next on the card closes them. (Not the mouse:
@@ -209,10 +209,10 @@ test('Esc closes Play online while the room code box has focus', async ({ page }
   await expect(page.locator('#menu')).toBeVisible();
 });
 
-test('the ship that the keys are on in a team battle stays in sight, in a low window and after a match', async ({ page }) => {
+test('the ship that the keys are on in a melee stays in sight, in a low window and after a match', async ({ page }) => {
   await page.setViewportSize({ width: 1280, height: 420 });
   await openGame(page);
-  await page.evaluate(() => { const k = window.kirbyMelee; k.setMode('team'); for (let i = 0; i < 20; i++) k.stepBudget(0, 1); });
+  await page.evaluate(() => { const k = window.kirbyMelee; k.setMode('melee'); for (let i = 0; i < 20; i++) k.stepBudget(0, 1); });
   const inSight = async (sel: string, height = 420) => {
     const at = await page.locator(`#players .player:first-child ${sel}`).boundingBox(), list = (await page.locator('.team-list').first().boundingBox())!;
     expect(at!.y, sel).toBeGreaterThanOrEqual(sel === 'li.on' ? list.y - 1 : 0);
@@ -248,7 +248,7 @@ for (const height of [720, 500]) test(`picking a ship with the keys keeps it in 
 
 test('the stat card goes when its row becomes another ship\'s', async ({ page }) => {
   await openGame(page);
-  await page.evaluate(() => window.kirbyMelee.setMode('team'));
+  await page.evaluate(() => window.kirbyMelee.setMode('melee'));
   await page.locator('#players .player').nth(1).locator('.team-list li').first().hover();
   await expect(page.locator('#ship-tip')).toBeVisible();
   // As when an online opponent draws a new team.
@@ -407,24 +407,25 @@ test.describe('on the smallest phone that we support', () => {
     expect(await page.locator('#pause .home-hint span').evaluate(inView)).toBe(true);
   });
 
-  for (const budget of [100, 300]) {
-    test(`whoever watches sees the button for the free place on the result screen without scrolling, after teams of ${budget} points`, async ({ page }) => {
+  for (const mode of ['duel', 'gauntlet'] as const) {
+    test(`whoever watches sees the button for the free place on the result screen without scrolling, after a ${mode === 'duel' ? 'duel' : 'run for two'}`, async ({ page }) => {
       await noPixels(page);
       await openGame(page);
-      await page.evaluate((budget) => {
+      await page.evaluate((mode) => {
         const k = window.kirbyMelee;
         k.connectOnline({ send() {}, close() {} } as unknown as NetLink, -1 /* SPECTATOR */, 'TEST');
         const watching = k.online!;
         k.online = null;
-        k.setMode('team');
-        for (const pick of k.picks) while (pick.budget < budget) k.changeBudget(pick, 1);
-        k.startMatch();
-        while (k.state !== 'over') k.teamBattle.fightOver({ crew: [5, 0], energy: [5, 0] });
+        k.setMode(mode);
+        if (mode === 'gauntlet') k.coop.setTogether(true);
+        k.startMatch({ seed: 5 });
+        for (const s of k.world!.ships.slice(0, mode === 'gauntlet' ? 2 : 1)) { s.invuln = 0; k.world!.damageShip(s, 9999); }
+        for (let i = 0; i < 900 && k.state !== 'over'; i++) k.tick(1 / 60);
         // (As if they had watched it online, and then a player left.)
         Object.defineProperty(watching, 'waiting', { value: true });
         k.online = watching;
         k.render();
-      }, budget);
+      }, mode);
       expect(await page.locator('#over #btn-take-seat').evaluate(inView), 'the button').toBe(true);
       expect(await page.locator('#over').getByText('take their place').evaluate(inView), 'what it is for').toBe(true);
     });
