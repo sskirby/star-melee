@@ -117,7 +117,7 @@ function CoopBetween({ g }: GameProps) {
         </>)}
       {hint && (onMap ? <Hint className="phone:[display:none]">{hint}</Hint> : <Hint>{hint}</Hint>)}
       {/* (On a phone it is below the map, beside how the connection is, as the cards take the height.) */}
-      <LeaveRun g={g} first={onMap && plays && <FlyThere g={g} act={() => g.coop.fly()} className={g.online ? 'phone:fixed phone:bottom-2.5 phone:left-3' : undefined}>{g.online && run.picked[g.online.me] !== null ? 'Take it back' : 'Fly there'}</FlyThere>} />
+      <LeaveRun g={g} first={onMap && plays && <FlyThere g={g} run={run} act={() => g.coop.fly()} className={g.online ? 'phone:fixed phone:bottom-2.5 phone:left-3' : undefined}>{g.online && run.picked[g.online.me] !== null ? 'Take it back' : 'Fly there'}</FlyThere>} />
     </Overlay>);
 }
 

@@ -225,7 +225,14 @@ test('Enter leaves the way that one of the two has settled on', async () => {
   assert.deepEqual(taken.at(-1), [0, 1]);
 });
 
-test('a button flies to the highlighted stop', async () => {
+test('flying both to a dock leaves the way on from there open', async () => {
+  const p = await onTheWay(['dock', 'ship'], { two: true }), { coop } = p.game;
+  coop.choose(1, 0);
+  coop.fly();
+  assert.deepEqual([p.game.state, coop.run!.path, coop.run!.picked], ['between', [0, 0], [null, null]]);
+});
+
+test('there is a button to fly to the highlighted stop', async () => {
   const p = await onTheWay(['ship', 'ace']);
   assert.ok(p.shows('btn-fly'));
   p.assertSays('btn-fly', 'Fly there');

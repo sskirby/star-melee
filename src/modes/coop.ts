@@ -150,9 +150,9 @@ export class CoopMode extends RunMode {
 
   /** The button to fly on: settle on the highlighted way, online for this player (again takes it back), or else for all who haven't yet. */
   fly(): void {
-    const { game: { online }, choice } = this, run = this.run!;
+    const { game: { online }, choice } = this, run = this.run!, { won } = run;
     if (online) { this.choose(online.me, choice[online.me]); return; }
-    for (const i of [0, 1]) if (run.ways.length && run.picked[i] === null) this.choose(i, choice[i]);
+    for (const i of [0, 1]) if (run.won === won && run.picked[i] === null) this.choose(i, choice[i]); // (a dock is passed at once, and the way on from there is a new choice)
   }
 
   winners(): number[] { return this.run!.cleared ? [0, 1] : [2, 3]; }

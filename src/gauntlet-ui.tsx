@@ -497,9 +497,9 @@ export function Ways({ g, run, choice, may = true, look, fly, two }: GameProps &
 }
 
 /** The button that goes to the highlighted stop. */
-export function FlyThere({ g, act, className, children = 'Fly there' }: GameProps & { act: () => void; className?: string; children?: ReactNode }) {
+export function FlyThere({ g, run, act, className, children = 'Fly there' }: GameProps & { run: GauntletRun | CoopRun; act: () => void; className?: string; children?: ReactNode }) {
   const press = useFreshPress(g);
-  return <Button big id="btn-fly" className={cx('phone:px-6 phone:py-1.5 phone:text-md', className)} {...press(act)}>{children} {!g.online?.mayCarryOn && <Shortcut g={g}>Enter</Shortcut>}</Button>;
+  return <Button big id="btn-fly" data-for={run.won} className={cx('phone:px-6 phone:py-1.5 phone:text-md', className)} {...press(act)}>{children} {!g.online?.mayCarryOn && <Shortcut g={g}>Enter</Shortcut>}</Button>;
 }
 
 /** What comes after this pick, below the offers. */
@@ -542,7 +542,7 @@ function GauntletBetween({ g }: GameProps) {
         </>)}
       {/* (A phone needs the room for the upgrades or the map, and who has some knows how this goes.) */}
       <Hint className={cx((built || onMap) && 'phone:[display:none]')}>{g.touchUi ? onMap ? 'Tap a stop to see more of it.' : 'Tap one.' : `${keyLabel(left)} and ${keyLabel(right)} choose, Enter confirms.`}</Hint>
-      <LeaveRun g={g} first={onMap && <FlyThere g={g} act={fly} />} />
+      <LeaveRun g={g} first={onMap && <FlyThere g={g} run={run} act={fly} />} />
     </Overlay>);
 }
 
