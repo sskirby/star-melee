@@ -1,5 +1,5 @@
 // Everything a fight can put on the screen goes through the real three.js on a real GL, so that its shaders compile,
-// and a flak cloud's shapes are freed (of the rest: gpu-memory.spec.ts). What is in the scene, and how it moves, is in test/scene.test.ts.
+// and a flak cloud's shapes are freed (of the rest: gpu-memory.spec.ts). What is in the scene, and how it moves, is in test/scene*.test.ts.
 import { test, expect, openGame, noPixels } from './fixtures.ts';
 import { plainPictures } from './fakes/painter.ts';
 

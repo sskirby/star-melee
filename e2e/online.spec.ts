@@ -1,7 +1,7 @@
 // Online play in real browsers: one happy path through its screens, and what only a browser has: layout, sound,
 // touch, drawing, and the config editor's page. What the screens say, the keys, pausing and leaving are tested
 // much faster in test/online-screens.test.ts, the host's tweaks in test/online-tweaks.test.ts, and the rules behind
-// it all in test/online.test.ts: put a test here only if it needs the page.
+// it all in test/online*.test.ts: put a test here only if it needs the page.
 // The two browsers talk through a relay in the test instead of WebRTC, so no broker is needed.
 import { test, expect, hold, openGame, noPixels, editorText, setEditorText } from './fixtures.ts';
 import type { Browser, Page } from '@playwright/test';

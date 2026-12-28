@@ -1,5 +1,5 @@
 // The campaign's screens in a browser: the map that is drawn, its buttons, clicks and layout. (The flow and the words:
-// test/campaign-screens.test.ts; its rules: test/campaign.test.ts.)
+// test/campaign-*.test.ts; its rules: test/campaign.test.ts.)
 import { test, expect, hold, middle, mouseNoticed, noPixels, openGame, tickUntil, waitForGame } from './fixtures.ts';
 import { plainPictures } from './fakes/painter.ts';
 import { mapSize, placeOf } from '../src/campaign-map.ts';

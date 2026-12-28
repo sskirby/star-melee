@@ -71,7 +71,7 @@ adding to that file or writing a helper of your own.
 - **Simulation test:** the `test/<feature>.test.ts` it belongs to. Set up worlds
   with `duel`, `run` and `hold` from `test/arena.ts`, and get an ability as its
   exact type with `ability(cfg, slot, type)` from `test/helpers.ts`.
-- **Online play** (`src/online.ts`): `test/online.test.ts`, with a `room` of players from `test/room.ts`,
+- **Online play** (`src/online.ts`): `test/online.test.ts`, and `test/online-*.test.ts` by subject (a lost guest, leaving, lag...), with a `room` of players from `test/room.ts`,
   for the rules. What a player sees and presses, in `test/online-screens.test.ts`: the real `Game` in a room with
   stand-ins. The Play online dialog (`src/online-lobby.ts`), and what is counted and reported (`test/fakes/reports.ts`), in `test/online-dialog.test.ts`.
   How both screens play the same match (`src/lockstep.ts`), in `test/lockstep.test.ts` and `test/lockstep-*.test.ts`. What another browser sent is checked in `src/received-checks.ts`.
@@ -79,7 +79,7 @@ adding to that file or writing a helper of your own.
   The host's config editor, in `test/online-tweaks.test.ts`. Only what needs the page (layout, sound,
   touch, drawing) goes in `e2e/online.spec.ts`.
 - **Test of what is in the 3D scene, and how it moves:** the real renderer runs in Node too, all but the drawing itself:
-  `setRendering(true)` on the game of `test/bare-game.ts`, in `test/scene.test.ts` and `test/frame-rate.test.ts`. That
+  `setRendering(true)` on the game of `test/bare-game.ts`, in `test/scene*.test.ts`, by subject, and `test/frame-rate.test.ts`. That
   the shaders compile: `e2e/effects.spec.ts`. In a browser: its pixels, and what only a real GL knows (draw calls, GPU memory, shaders).
 - **Test of a menu, a result screen, the keys or the flow of a match:** the real `Game` runs in Node with
   `openGame` from `test/bare-game.ts`, without a page or an imitation of one, in `test/menu.test.ts`, `test/match-flow.test.ts`, `test/results.test.ts`...

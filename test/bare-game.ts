@@ -8,7 +8,7 @@
 //   (Game.render) isn't there. Words that the styles hide are. React's effects don't run.
 //
 // - `game.renderer` keeps the real scene, with its ships, shots and effects, for the tests that turn it on
-//   (`game.setRendering(true)`): test/scene.test.ts. Its painted pictures never arrive.
+//   (`game.setRendering(true)`): test/scene*.test.ts. Its painted pictures never arrive.
 //
 // The HUD's numbers aren't there: the game writes those to the page itself (src/hud.ts). They,
 // what a button is connected to, focus, layout, styles, sound and touch need a browser: e2e/.
