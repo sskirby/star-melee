@@ -23,6 +23,11 @@ describe('each test starts from the same place, whatever ran before it', () => {
   }
 });
 
+test('players get other teams and fights each time they open the game', async () => {
+  const opened = async (n: number) => (await import(`../src/chance.ts?opened=${n}`) as typeof import('../src/chance.ts')).newSeed(); // (as a new page loads it)
+  assert.notEqual(await opened(1), await opened(2));
+});
+
 test('CHANCE_SEED chooses the numbers', () => assert.deepEqual(chanceSeed('12'), { seed: 12, random: false }));
 test('a random CHANCE_SEED is another one each time', () => assert.notEqual(chanceSeed('random').seed, chanceSeed('random').seed));
 for (const odd of ['x', '1.5', '-1']) test(`CHANCE_SEED=${odd} is refused`, () => assert.throws(() => chanceSeed(odd), { message: `CHANCE_SEED=${odd}: want a whole number from 0 up, or random` }));

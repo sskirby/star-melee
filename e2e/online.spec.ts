@@ -80,6 +80,9 @@ async function runUntil(done: () => Promise<boolean>, a: Player, b: Player, ...m
 /** Step them until every one is in this state. */
 const reach = (then: string, ...players: [Player, Player, ...Player[]]) => runUntil(async () => (await Promise.all(players.map(state))).every((s) => s.state === then), ...players);
 
+/** Step them until the fight is paused on both screens, or goes on: which tick that is hangs on how long the messages take. */
+const bothPaused = (paused: boolean, a: Player, b: Player) => runUntil(async () => (await Promise.all([a, b].map((p) => p.page.evaluate(() => window.kirbyMelee.onlinePaused)))).every((is) => is === paused), a, b);
+
 const state = (p: Player) => p.page.evaluate(() => {
   const g = window.kirbyMelee;
   return { mode: g.mode, state: g.state, tick: g.online?.lock?.tick, resyncs: g.online?.lock?.resyncs ?? 0, ships: g.world?.ships.map((s) => s.cfg.id) };
@@ -287,8 +290,7 @@ test('an online pause holds the sound and the picture on both screens; each has 
   await connect(host, guest);
   await host.page.evaluate(() => window.kirbyMelee.online!.setReady());
   await guest.page.evaluate(() => window.kirbyMelee.online!.setReady());
-  await run(host, guest, 30);
-  expect((await state(host)).state).toBe('playing');
+  await reach('playing', host, guest);
   // The host is thrusting, and both hear its engine.
   const loops = (p: Player) => p.page.evaluate(() => [...window.kirbyMelee.sound.loops.keys()]);
   for (const p of [host, guest]) {
@@ -296,8 +298,7 @@ test('an online pause holds the sound and the picture on both screens; each has 
     await p.page.waitForFunction(() => window.kirbyMelee.sound.ready);
   }
   await host.page.keyboard.down('KeyW');
-  await run(host, guest, 20);
-  for (const p of [host, guest]) expect((await loops(p)).filter((l) => l.startsWith('thrust'))).toHaveLength(1);
+  await runUntil(async () => (await Promise.all([host, guest].map(loops))).every((l) => l.filter((name) => name.startsWith('thrust')).length === 1), host, guest);
 
   // Each sees their own ship's abilities, with both keys that use them.
   const primary = guest.page.locator('#hud .p1 .ability[data-slot="primary"]');
@@ -318,7 +319,8 @@ test('an online pause holds the sound and the picture on both screens; each has 
 
   // The guest pauses: both games stop and say who paused.
   await guest.page.keyboard.press('Escape');
-  await run(host, guest, 20);
+  await bothPaused(true, host, guest);
+  await run(host, guest, 2);
   // The ships stand still, so nothing drones on, though the key is still down.
   for (const p of [host, guest]) {
     await p.page.waitForFunction(() => window.kirbyMelee.sound.ctx!.state === 'suspended');
@@ -346,7 +348,8 @@ test('an online pause holds the sound and the picture on both screens; each has 
   expect(still).toEqual({ moved: 0, shake: 0, holes: 0 });
 
   await host.page.keyboard.press('Enter');
-  await run(host, guest, 20);
+  await bothPaused(false, host, guest);
+  await run(host, guest, 2);
   for (const p of [host, guest]) await p.page.waitForFunction(() => window.kirbyMelee.sound.ctx!.state === 'running');
   // (Pages that a busy machine holds up for long don't hang up on each other: see player().)
   expect(await guest.page.evaluate(() => window.kirbyMelee.config.net.connectTimeoutSeconds)).toBeGreaterThan(1e5);
