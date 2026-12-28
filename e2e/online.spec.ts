@@ -408,7 +408,7 @@ test('the online status bar covers nothing on the match\'s screens', async ({ br
     const bottom = Math.max(...[...el.children].filter((c) => !c.classList.contains('veil')).map((c) => c.getBoundingClientRect().bottom));
     return { scrolls: el.scrollHeight > el.clientHeight, under: bottom - document.querySelector('#net-info')!.getBoundingClientRect().top };
   });
-  const end = (won: boolean, p = guest) => p.page.evaluate((crew) => { const { coop } = window.kirbyMelee; for (const i of [0, 1]) coop.run!.pick(i, 0); coop.fightOver({ crew }); }, won ? [5, 5, 0, 0] : [0, 0, 5, 5]);
+  const end = (won: boolean, p = guest) => p.page.evaluate((crew) => { const { coop } = window.kirbyMelee; while (coop.run!.choosing) for (const i of [0, 1]) coop.run!.pick(i, 0); coop.fightOver({ crew }); }, won ? [5, 5, 0, 0] : [0, 0, 5, 5]);
   for (const id of ['#pause', '#gauntlet-between', '#over']) {
     if (id === '#gauntlet-between') await end(true);
     if (id === '#over') await end(false);
