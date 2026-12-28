@@ -34,6 +34,9 @@ export class Arena {
   /** How far apart two points are, the short way round. */
   distance(a: Point, b: Point): number { return hypot(this.dx(a, b), this.dy(a, b)); }
 
+  /** How far apart two points can be at most. */
+  get farthest(): number { return hypot(this.width, this.height) / 2; }
+
   /** The direction from a to b, the short way round. */
   bearing(a: Point, b: Point): Radians { return angleOf(this.dx(a, b), this.dy(a, b)); }
 
