@@ -762,7 +762,7 @@ export class Campaign {
     return true;
   }
 
-  /** A battle is on, until `settle` ends it. (That the ark can do no more this turn, if it chose to fight, is `acted`, which is for the caller to set.) */
+  /** A battle is on, until `settle` ends it. (Whether it uses up the ark's turn is `acted`, which is for the caller to set.) */
   begin(cause: Cause): void {
     this.state.battle = cause;
     this.state.battles++;
@@ -1348,7 +1348,7 @@ export class Campaign {
   }
   /** Chance that goes with this turn, wherever the ark is. `draw` sets it apart from other draws. */
   turnRng(draw: number): Rng { return makeRng(this.state.seed + this.state.turn * SEED_STEP + draw); }
-  /** Is a place on this hex, ships that go about, the flagship, or terrain that nothing goes through? The ark doesn't count. */
+  /** Is a place on this hex, ships that go about, the flagship, or terrain that nobody can stay in (`isSolid`)? The ark doesn't count. */
   isTaken(at: Hex): boolean { return sameHex(at, this.state.flagship) || !!this.placeAt(at) || this.terrainAt(at).some(isSolid); }
 
   /** The ships that go about the map: those that somebody still flies. */
