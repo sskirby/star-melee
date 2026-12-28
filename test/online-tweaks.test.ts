@@ -235,9 +235,9 @@ test('only the host can change the config online', async () => {
   assert.equal(p.shows('btn-tweaks'), false);
 });
 
-test('teams that no longer fit the budget after the host\'s tweaks are drawn again, on both screens, and the battle starts', async () => {
+test('teams that no longer fit the budget after the host\'s tweaks are drawn again, on both screens, and the melee starts', async () => {
   const { p, r } = await hosting(), { game } = p;
-  game.setMode('team');
+  game.setMode('melee');
   r.settle();
   const teams = (g: Game | FakeGame) => g.picks.map((pick) => pick.team);
   assert.deepEqual(teams(r.guest), teams(game));
@@ -253,10 +253,10 @@ test('teams that no longer fit the budget after the host\'s tweaks are drawn aga
 });
 
 for (const [most, budget, below] of [[60, 60, 'the usual budget'], [15, 20, 'the least']] as const) {
-  test(`a team battle starts when tweaks put the most a team may cost below ${below}`, async () => {
+  test(`a melee starts when tweaks put the most a team may cost below ${below}`, async () => {
     const tweaks = { 'config/teams.json': { maxBudget: most } }, { r } = await hosting({ host: tweaks, guest: tweaks });
     const picks = (g: Game | FakeGame) => g.picks.map(({ budget, team }) => ({ budget, team }));
-    r.host.setMode('team');
+    r.host.setMode('melee');
     r.settle();
     assert.deepEqual(picks(r.guest), picks(r.host));
     assert.deepEqual(r.host.picks.map((x) => x.budget), [budget, budget]);
@@ -267,7 +267,11 @@ for (const [most, budget, below] of [[60, 60, 'the usual budget'], [15, 20, 'the
 
 test('a host that is ready for a duel stays ready while the guest loads tweaks that change the teams', async () => {
   const { p, r } = await hosting(), { game } = p, score = game.config.teams.maxBudget + 1;
-  await game.applyTweaks(Object.fromEntries(game.picks.flatMap((x) => x.team).map((id) => [`config/ships/${id}.json`, { score }])));
+  game.setMode('melee');
+  const teams = game.picks.flatMap((x) => x.team);
+  game.setMode('duel');
+  r.settle();
+  await game.applyTweaks(Object.fromEntries(teams.map((id) => [`config/ships/${id}.json`, { score }])));
   game.online!.setReady();
   await r.until(() => r.guest.online!.configHash === game.online!.configHash, 'the guest has them');
   r.settle();

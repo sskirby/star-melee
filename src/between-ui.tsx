@@ -1,10 +1,12 @@
 // What the screens after a fight have in common, whatever the mode: the running score, the way out, and online what has become
 // of the other player.
 
-import type { ReactNode } from 'react';
+import { Fragment, type ReactNode } from 'react';
 import type { Game } from './main.ts';
 import type { OnlineSession } from './online.ts';
+import { TEAM_NAMES, TEAMS } from './sides.ts';
 import { matchesIn } from './tally.ts';
+import type { Color } from './types.ts';
 import { Button, cx, HoldButton, Note } from './ui-kit.tsx';
 import { listed } from './util.ts';
 
@@ -74,16 +76,13 @@ export function PartedButtons({ g, why }: GameProps & { why?: boolean }) {
 /** Between two fights of a gauntlet online: who is missed. */
 export const runNote = (g: Game): string => whoIsLost(g) ?? (whoIsAway(g) ? `${whoIsAway(g)} switched away.` : g.spectating ? 'Waiting for the players...' : '');
 
-/** Between duels online: that Esc, just tapped, has to be held. */
-export const leaveHintNote = (g: Game): string => (g.online && g.leaveHint && !g.parted && !g.online.mayStopWaiting ? 'Hold Esc to leave.' : '');
-
 /** Between two fights of a gauntlet: the way out of it, and online what has become of the other player. */
 export function LeaveRun({ g }: GameProps) {
   const o = g.online;
   if (g.parted) return <PartedButtons g={g} why />;
   return (
     <>
-      {o && <Note>{[runNote(g), leaveHintNote(g)].filter(Boolean).join(' ')}</Note>}
+      {o && <Note>{runNote(g)}</Note>}
       <CarryOn g={g} big />
       {o?.mayStopWaiting && <HoldButton g={g} action="stopWaiting" hotkey="Esc" id="btn-stop-waiting">{stopWaiting(g)}</HoldButton>}
       <HoldButton g={g} action="leave" hotkey={o?.mayStopWaiting ? undefined : 'Esc'} id="btn-between-quit">{offlineOnline(g, 'End the run', 'Leave online game')}</HoldButton>
@@ -96,17 +95,25 @@ export const isLong = (title: string): boolean => title.length > 20;
 /** How many matches were drawn, as the end of a running score. */
 const drawsNote = (draws: number): string => (!draws ? '' : `, ${draws} draw${draws === 1 ? '' : 's'}`);
 
-/** The running score over rematches, for a screen reader. */
-export const tallyNews = (g: Game): string => (matchesIn(g.tally) && !g.fightCrowd
-  ? `Score: ${g.playerName(0)} ${g.tally.wins[0]}, ${g.playerName(1)} ${g.tally.wins[1]}${drawsNote(g.tally.draws)}.` : '');
+/** Who has a place in the running score, as its result screen calls them, and in which colour. */
+function contenders(g: Game): { name: string; color: Color }[] {
+  if (g.world?.teamed) return TEAM_NAMES.map((name, side) => ({ name, color: g.config.game.render.teamColors[TEAMS[side]][0] }));
+  return g.tally.wins.map((_, i) => ({ name: g.playerName(i), color: g.colors[i] }));
+}
 
-/** The running score over rematches. Nothing if there is none: someone else has taken the seat across. */
+/** The running score of the match on the result screen, if there is one: someone else may have taken a seat since the last. */
+const hasTally = (g: Game): boolean => matchesIn(g.tally) > 0 && !!g.current?.contenders();
+
+/** The running score over rematches, for a screen reader. */
+export const tallyNews = (g: Game): string => (hasTally(g) ? `Score: ${contenders(g).map(({ name }, i) => `${name} ${g.tally.wins[i]}`).join(', ')}${drawsNote(g.tally.draws)}.` : '');
+
+/** The running score over rematches. Nothing if there is none. */
 export function TallyLine({ g }: GameProps) {
-  const { tally } = g;
-  if (!matchesIn(tally) || g.fightCrowd /* it is of duels and team battles */) return null;
-  const side = (i: number) => <bdi style={{ color: g.colors[i] }}>{g.playerName(i)}</bdi>; // (a name in a script that runs the other way must not swap the numbers)
+  if (!hasTally(g)) return null;
+  const { wins, draws } = g.tally, all = contenders(g), name = (i: number) => <bdi style={{ color: all[i].color }}>{all[i].name}</bdi>; // (a name in a script that runs the other way must not swap the numbers)
   return (
-    <p id="tally" className="m-0 text-lg tabular-nums">
-      {side(0)} <b>{tally.wins[0]} – {tally.wins[1]}</b> {side(1)}<span className="opacity-60">{drawsNote(tally.draws)}</span>
+    <p id="tally" className="m-0 text-center text-lg tabular-nums">
+      {wins.length === 2 ? <>{name(0)} <b>{wins[0]} – {wins[1]}</b> {name(1)}</> : wins.map((n, i) => <Fragment key={i}>{i > 0 && ' · '}<span className="inline-block">{name(i)} <b>{n}</b></span></Fragment>)}
+      <span className="opacity-60">{drawsNote(draws)}</span>
     </p>);
 }

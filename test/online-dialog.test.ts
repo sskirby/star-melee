@@ -84,10 +84,10 @@ async function letIn(p: BareGame, back = false) {
 const hello = (game: Game, more: object = {}) => ({ type: 'hello', v: PROTOCOL_VERSION, config: game.online!.configHash, n: 0, ...more });
 
 /** A match as the host starts it. */
-function start({ config: { ships, net } }: Game, mode: 'duel' | 'team' = 'duel'): StartInfo {
-  const [a, b, c, d] = ships.map((s) => s.id), { adaptiveDelay, minInputDelayMs, maxInputDelayMs, delayMarginMs, delayWindowSeconds } = net;
+function start({ config: { ships, net } }: Game): StartInfo {
+  const [a, , c] = ships.map((s) => s.id), { adaptiveDelay, minInputDelayMs, maxInputDelayMs, delayMarginMs, delayWindowSeconds } = net;
   return {
-    seed: 1, mode, ships: [a, c], teams: mode === 'team' ? [[a, b], [c, d]] : null, arena: { hazards: 'normal', rule: null }, delayTicks: 6, hashEvery: 60, countdown: 0,
+    seed: 1, mode: 'duel', ships: [a, c], teams: null, arena: { hazards: 'normal', rule: null }, delayTicks: 6, hashEvery: 60, countdown: 0,
     tune: { adaptiveDelay, minInputDelayMs, maxInputDelayMs, delayMarginMs, delayWindowSeconds },
   };
 }
@@ -724,79 +724,6 @@ test('a host can stop waiting for a guest who is lost mid-match, and keeps the r
   const { p, online } = await lostWhilePaused();
   online.stopWaiting();
   assert.ok(status(p).startsWith('You stopped waiting for your opponent. Your room is still open'), status(p));
-});
-
-/** A host between the first two duels of a team battle. */
-async function hostBetweenDuels() {
-  const p = await openGame(), { game } = p, { link, says } = connected(p, 0), online = game.online!;
-  link.token = 'secret';
-  online.beginMatch(start(game, 'team'));
-  online.duelOver({ winner: 0, crew: [5, 0], energy: [5, 0] } as Parameters<typeof online.duelOver>[0]);
-  play(p, 0.1);
-  return { p, game, says };
-}
-/** The same once the guest is lost. */
-async function guestLostBetween() {
-  const m = await hostBetweenDuels();
-  m.says({ type: 'bye', closing: true });
-  play(m.p, 0.1);
-  return m;
-}
-const where = ({ game }: BareGame) => [game.state, game.overlay];
-function assertStoppedWaiting(p: BareGame) {
-  assert.ok(status(p).startsWith('You stopped waiting for your opponent. Your room is still open'), status(p));
-  assert.equal(p.game.online!.waiting, true);
-}
-
-test('between two duels with the guest there, nothing offers to stop waiting', async () => {
-  const { p } = await hostBetweenDuels();
-  assert.deepEqual([...where(p), p.shows('btn-stop-waiting')], ['between', 'between', false]);
-});
-
-test('between two duels a host whose guest is lost is told, and can hold to stop waiting or to leave', async () => {
-  const { p } = await guestLostBetween();
-  p.assertSays('between', 'Your opponent lost connection. Waiting for them to come back...');
-  p.assertSays('btn-stop-waiting', '(hold Esc)');
-  assert.equal(p.text('btn-between-quit'), 'Leave online game (hold)');
-});
-
-test('the button to stop waiting, let go of too early, does nothing', async () => {
-  const { p, game } = await guestLostBetween();
-  game.holdButton('stopWaiting');
-  play(p, 0.5);
-  game.releaseButton('stopWaiting');
-  play(p, 1.5);
-  assert.deepEqual(where(p), ['between', 'between']);
-});
-
-test('between two duels, holding the button stops the wait, and keeps the room', async () => {
-  const { p, game } = await guestLostBetween();
-  game.holdButton('stopWaiting');
-  play(p, 1.1);
-  assertStoppedWaiting(p);
-});
-
-test('a tap of Esc does nothing to the wait between two duels', async () => {
-  const { p } = await guestLostBetween();
-  p.press('Escape');
-  play(p, 0.1);
-  assert.deepEqual(where(p), ['between', 'between']);
-  p.assertNeverSays('between', 'Hold Esc to leave');
-});
-
-test('Esc held fills the button that stops the wait', async () => {
-  const { p } = await guestLostBetween();
-  p.down('Escape');
-  play(p, 0.5);
-  assert.match(p.html('id="btn-stop-waiting"'), / (49|50|51)[.\d]*%/);
-});
-
-test('between two duels, holding Esc stops the wait, and keeps the room', async () => {
-  const { p } = await guestLostBetween();
-  p.down('Escape');
-  play(p, 1.1);
-  p.up('Escape');
-  assertStoppedWaiting(p);
 });
 
 /** A guest trying to get back into a fight in room ABCDE, for this many seconds. */

@@ -8,7 +8,7 @@ import type { DuelResult } from '../teams.ts';
 import type { Input, PlayerKeys, ShipConfig } from '../types.ts';
 
 /** The ways to play. (On the menu some share a tab: src/modes.ts.) Its screens go by this: src/mode-screens.ts. */
-export type ModeId = 'duel' | 'practice' | 'team' | 'melee' | 'gauntlet' | 'coop' | 'campaign';
+export type ModeId = 'duel' | 'practice' | 'melee' | 'gauntlet' | 'coop' | 'campaign';
 
 export abstract class GameMode {
   abstract readonly id: ModeId;
@@ -46,13 +46,7 @@ export abstract class GameMode {
   /** ...and one of them is over. (A match that is one fight is over with it.) */
   fightOver(_result: DuelResult): void { this.game.showResult(); }
 
-  /** ...and on to the next, where nobody has to choose anything first. */
-  nextFight(): void {}
-
-  /** Between two fights the players choose something, for as long as they like: the last fight stands still behind it. */
-  readonly playersChoose: boolean = false;
-
-  /** The keys of the screen where they do. `keysFirst`: before the one that pauses a fight, which may be one of them. */
+  /** Between two fights the players choose something, for as long as they like: the keys of that screen. `keysFirst`: before the one that pauses a fight, which may be one of them. */
   choosingKeys(): void {}
   readonly keysFirst: boolean = false;
 
@@ -68,8 +62,11 @@ export abstract class GameMode {
   /** The players who won the match, now that it is over. */
   winners(): number[] { return this.game.world?.winners() ?? []; }
 
-  /** Its results count in the running score of the two players. */
-  readonly keepsScore: boolean = false;
+  /** Who has a place in the running score of its matches: each player, or each team by its players. Null if it keeps none. */
+  contenders(): string[] | null { return null; }
+
+  /** ...and the place of the one that a player who won has there. */
+  placeOf(player: number): number { return player; }
 
   /** The ships that the next match will be between, as far as this browser knows, to have them built ahead. */
   abstract shipsToStart(): ShipConfig[];

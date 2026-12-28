@@ -5,9 +5,6 @@
   "defaultBudget": {
    "$ref": "#/definitions/WholeNumber"
   },
-  "meleeBudget": {
-   "$ref": "#/definitions/WholeNumber"
-  },
   "minBudget": {
    "$ref": "#/definitions/WholeNumber"
   },
@@ -30,30 +27,17 @@
   },
   "drawSlack": {
    "$ref": "#/definitions/NonNegative"
-  },
-  "survivorKeepsCrew": {
-   "type": "boolean"
-  },
-  "survivorKeepsEnergy": {
-   "type": "boolean"
-  },
-  "intermissionSeconds": {
-   "$ref": "#/definitions/NonNegative"
   }
  },
  "required": [
   "defaultBudget",
-  "meleeBudget",
   "minBudget",
   "maxBudget",
   "budgetStep",
   "allowDuplicates",
   "duplicateGap",
   "drawAttempts",
-  "drawSlack",
-  "survivorKeepsCrew",
-  "survivorKeepsEnergy",
-  "intermissionSeconds"
+  "drawSlack"
  ],
  "additionalProperties": false,
  "definitions": {

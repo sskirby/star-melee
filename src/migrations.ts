@@ -570,6 +570,14 @@ export const MIGRATIONS: Migration[] = [
       for (const part of ['goals', 'convoys', 'tugs', 'wards']) m.move(CAMPAIGN, part, 'config/missions.json', part);
     },
   },
+  {
+    note: 'team battles are gone: a melee between two teams is in their place, and its budget is the only one',
+    run: (m) => {
+      const file = 'config/teams.json', was = 'it was for team battles, which are a melee between two teams now';
+      for (const field of ['defaultBudget', 'survivorKeepsCrew', 'survivorKeepsEnergy', 'intermissionSeconds']) m.drop(file, field, was);
+      m.rename(file, 'meleeBudget', 'defaultBudget');
+    },
+  },
 ];
 
 const CAMPAIGN = 'config/campaign.json';

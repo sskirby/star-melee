@@ -38,13 +38,13 @@ export class ShipWatch {
   reset(): void { this.seen.clear(); }
 }
 
-/** The config/sound.json event for the end of a duel or of a whole team battle. */
+/** The config/sound.json event for the end of a match, or of one of its fights. */
 export type ResultCue = 'over' | 'over.draw' | 'over.loss' | 'over.duel';
 
 /**
  * What the end sounds like. `winners`: the players who won (World.winners), none for a draw.
  * `here`: the players flying from this screen (none for a spectator, or when
- * the computer flies both). `moreToCome`: a duel of a team battle that goes on.
+ * the computer flies both). `moreToCome`: one of several fights of a match that goes on.
  */
 export function resultCue(winners: readonly number[], here: readonly number[], moreToCome = false): ResultCue {
   if (moreToCome) return 'over.duel';

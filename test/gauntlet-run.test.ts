@@ -344,7 +344,7 @@ test('the result has a replay, and no score of duels', async () => {
 
 test('a run is no part of the score of duels', async () => {
   const { game } = await runOver();
-  assert.deepEqual(game.tally.wins, [0, 0]);
+  assert.deepEqual(game.tally.wins, []);
 });
 
 test('the result lists the run just played with what was picked', async () => {
@@ -450,7 +450,7 @@ test('a gauntlet for one is not for an online room, which starts with a duel and
   const p = await menu(), { game } = p;
   game.connectOnline({ send() {}, close() {} } as unknown as NetLink, 0, 'TEST');
   assert.equal(game.mode, 'duel');
-  assert.ok(p.text('mode-tabs').startsWith('DuelTeam battle'));
+  assert.ok(p.text('mode-tabs').startsWith('DuelMelee'));
   game.setMode('gauntlet');
   assert.ok(game.coop.isPicked); // (test/coop-online.test.ts)
 });

@@ -111,44 +111,20 @@ test('the menu says that a target never shoots back, once it is picked', async (
   p.assertSays('menu', 'never shoots back');
 });
 
-test('a click on Computer in a team battle, where it is lit already, leaves the duel its target', async () => {
-  const p = await openGame(), { game } = p;
-  game.setTarget();
-  game.setMode('team');
-  assert.deepEqual(lit(p), ['Computer']);
-  game.setHuman(1, false);
-  game.setMode('duel');
-  assert.deepEqual(pilots(p), ['human', 'target']);
-});
-
-test('a match asked for by its ships or teams is no practice', async () => {
+test('a match asked for by its ships is no practice', async () => {
   const { game } = await openGame(), { id } = game.config.ships[0];
-  for (const match of [{ ships: [id, id] }, { teams: [[id], [id]] }]) {
-    game.setTarget();
-    game.startMatch({ ...match, humans: [false, true] });
-    assert.deepEqual([game.practice.on, game.picks[1].target], [false, false]);
-    game.showMenu();
-    game.setMode('duel');
-  }
+  game.setTarget();
+  game.startMatch({ ships: [id, id], humans: [false, true] });
+  assert.deepEqual([game.practice.on, game.picks[1].target], [false, false]);
 });
 
-for (const [name, mode] of [['a team battle', 'team'], ['the gauntlet', 'gauntlet']] as const) {
-  test(`there is no target in ${name}: the computer flies against the player`, async () => {
-    const p = await targetPicked(), { game } = p;
-    game.setMode(mode);
-    p.assertNeverSays('players', 'Target');
-    assert.equal(game.practising, false);
-    p.press('Enter');
-    assert.deepEqual([game.practice.on, game.controllers.map((c) => Object.keys(c)[0])], [false, ['human', 'ai']]);
-  });
-}
-
-test('in a team battle player 2\'s key leaves the target out', async () => {
-  const p = await targetPicked();
-  p.game.setMode('team');
-  p.press('Quote');
-  p.press('Quote');
-  assert.deepEqual(pilots(p), ['human', 'computer']);
+test('there is no target in the gauntlet: the computer flies against the player', async () => {
+  const p = await targetPicked(), { game } = p;
+  game.setMode('gauntlet');
+  p.assertNeverSays('players', 'Target');
+  assert.equal(game.practising, false);
+  p.press('Enter');
+  assert.deepEqual([game.practice.on, game.controllers.map((c) => Object.keys(c)[0])], [false, ['human', 'ai']]);
 });
 
 /** Online, as the host, with a target picked before. */
@@ -223,7 +199,7 @@ test('quitting the range leaves no score, and counts as practice', async () => {
   const p = await afterLosses(), { game } = p;
   p.press('Escape');
   game.quitMatch();
-  assert.deepEqual([game.state, game.practice.on, game.tally.wins.join()], ['menu', false, '0,0']);
+  assert.deepEqual([game.state, game.practice.on, game.tally.wins.join()], ['menu', false, '']);
   assert.deepEqual(counted, ['match/duel/practice']);
 });
 

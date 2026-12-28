@@ -41,11 +41,11 @@ export const byId = (id: string) => (id === mineLayer.id ? mineLayer : shipById(
 export const weightless = { ...still, physics: { ...still.physics, gravitationalConstant: 0 } };
 
 /** A list for each thing to say of a seat, in the order of the ships. */
-interface PerSeat { humans?: readonly boolean[]; skills?: readonly Skill[]; sides?: readonly number[]; crew?: readonly (number | null)[]; energy?: readonly (number | null)[]; reserves?: readonly (readonly ShipConfig[])[]; arrivals?: readonly number[] }
+interface PerSeat { humans?: readonly boolean[]; skills?: readonly Skill[]; sides?: readonly number[]; crew?: readonly (number | null)[]; reserves?: readonly (readonly ShipConfig[])[]; arrivals?: readonly number[] }
 
 /** Seats for these ships. */
-export const seated = (ships: readonly FittedShip[], { humans, skills, sides, crew, energy, reserves, arrivals }: PerSeat): Seat[] =>
-  ships.map((ship, i) => ({ ship, human: humans?.[i], skill: skills?.[i], side: sides?.[i], crew: crew?.[i], energy: energy?.[i], reserves: reserves?.[i], arrives: arrivals?.[i] }));
+export const seated = (ships: readonly FittedShip[], { humans, skills, sides, crew, reserves, arrivals }: PerSeat = {}): Seat[] =>
+  ships.map((ship, i) => ({ ship, human: humans?.[i], skill: skills?.[i], side: sides?.[i], crew: crew?.[i], reserves: reserves?.[i], arrives: arrivals?.[i] }));
 
 /** Two ships side by side above the planet, at rest and facing right, 250 apart. `rules` is the game config they fight under. */
 export function duel(a: string, b: string, { aCfg = byId(a), bCfg = byId(b), rules = still }: { aCfg?: ShipConfig; bCfg?: ShipConfig; rules?: GameConfig } = {}) {
