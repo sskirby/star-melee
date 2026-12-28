@@ -2,7 +2,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { AIPilot } from '../src/ai.ts';
-import { degrees, normAngle, radians } from '../src/angles.ts';
+import { degrees, normAngle, radians, fromDegrees } from '../src/angles.ts';
 import { Campaign, crewLeft, flewIn, parseCampaign, rebelsLeft, type CampaignBattle } from '../src/campaign.ts';
 import { oddityOf } from '../src/quests.ts';
 import { nextInReserve, sendHelp } from '../src/ark-help.ts';
@@ -498,7 +498,7 @@ test('a disc that comes back hits the hull once, whichever of it comes first', (
     const { w, s, b } = facing({ mine: byId('grid_lightjet'), change: tough });
     still(w, 0.1);
     quiet(w);
-    Object.assign(s, { x: b.x - 150, y: b.y + 150, angle: radians((deg * Math.PI) / 180) });
+    Object.assign(s, { x: b.x - 150, y: b.y + 150, angle: fromDegrees(deg) });
     w.useAbility(s, 'primary');
     hold(w, 5, [{}], ...w.ships);
     const lost = b.cfg.crew - b.crew + w.parts.reduce((sum, p) => sum + p.maxHp - p.hp, 0);

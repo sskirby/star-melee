@@ -1,0 +1,33 @@
+---
+paths:
+  - "src/**/*.tsx"
+  - "src/ui-layout.ts"
+  - "src/mode-ui.ts"
+  - "src/main.ts"
+  - "src/boot.ts"
+  - "src/editor.ts"
+  - "src/config-text.ts"
+  - "src/config-edits.ts"
+  - "styles.css"
+  - "*.html"
+---
+
+# UI code
+
+Menus, overlays and the HUD frame are React components in `src/ui.tsx`, the menu's columns in `src/picker-ui.tsx`, and what one mode has of its own in its `*-ui.tsx`. `src/boot.ts` starts the page. `Game`
+in `src/main.ts` (with `MatchFlow`, which it extends) owns the state and calls `this.render()` after changing
+anything visible; the UI reads `game` and calls its methods. Don't write to the
+DOM from `main.ts`, except the tab's title and what changes every frame, in `updateHud`: the
+HUD bars and the dimming of its ability labels and the touch controls. The config editor (`editor.ts`) is still plain DOM, around a CodeMirror text box
+(`config-text.ts`); what it drafts, checks and saves is in `config-edits.ts`, which needs no page. The page fetches it all when the
+editor is first opened: import nothing of it at the start.
+
+They are styled with Tailwind utility classes in the markup (Tailwind 4 through
+its Vite plugin). Shared pieces (`Overlay`, `Title`, `Button`, `Panel`, `Card`,
+`Badge`...) live in `src/ui-kit.tsx` and own their classes: use them, and add
+one there when a look repeats, rather than copying class lists between screens. The colours, font sizes and base element styles are in
+`styles.css` (`@theme`, `@layer base`): use those names (`text-gold`,
+`border-line`, `bg-panel/85`...) rather than new hex values; `mise run lint` finds those in class names. Plain class names
+next to the utilities (`ship-card`, `sel`, `lost`, `p0`...) are hooks for the
+tests and `updateHud`; keep them. The config editor keeps ordinary CSS in
+`styles.css`, since it builds its DOM from HTML strings.

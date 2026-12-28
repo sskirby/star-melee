@@ -6,7 +6,8 @@ import * as THREE from 'three';
 import { toCreasedNormals } from 'three/addons/utils/BufferGeometryUtils.js';
 import { V3, PI } from './kit.ts';
 import type { Toolkit, XYZ } from './kit.ts';
-import { lerp } from '../curves.ts';
+import { lerp, clamp01 } from '../curves.ts';
+import { FULL_TURN } from '../angles.ts';
 
 /** A skin stretched over cross-sections from tail to nose. Each is [x, the port half of its outline from keel to deck as [y, z]]; all have as many points. */
 export function loft(sections: [number, [number, number][]][]): THREE.BufferGeometry {
@@ -84,7 +85,7 @@ export function shell(k: Toolkit, points: [number, number][], squash: number) {
   /** The radius at x. */
   const radius = (x: number) => {
     const i = Math.min(steps, Math.max(1, curve.findIndex(([q]) => q >= x))), [x0, r0] = curve[i - 1], [x1, r1] = curve[i];
-    return lerp(r0, r1, Math.min(1, Math.max(0, (x - x0) / (x1 - x0))));
+    return lerp(r0, r1, clamp01((x - x0) / (x1 - x0)));
   };
   /** A place on the surface, or `lift` above it. */
   const at = (x: number, a: number, lift = 0) => {
@@ -157,7 +158,7 @@ export function limb(points: THREE.Vector3[], radius: (u: number) => number, sha
     return { at: curve.getPointAt(i / nu), side, over: t.clone().cross(side) };
   });
   return sculpt(nu, nv, (u, v) => {
-    const { at, side, over } = rings[Math.round(u * nu)], a = -PI / 2 - v * PI * 2, r = radius(u);
+    const { at, side, over } = rings[Math.round(u * nu)], a = -PI / 2 - v * FULL_TURN, r = radius(u);
     return at.clone().addScaledVector(side, Math.cos(a) * r).addScaledVector(over, Math.sin(a) * r).toArray();
   }, shade);
 }

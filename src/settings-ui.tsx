@@ -56,7 +56,7 @@ const OnOff = ({ g, of, label, hint }: GameProps & { of: Switch; label: string; 
 
 /** The frames drawn a second, if the player wants to see them: over a fight, and beside the switch for it. Game.updateHud writes it. */
 export const FrameRate = ({ className }: { className: string }) => settings().frameRate
-  && <div id="fps" data-keep-clear className={cx('pointer-events-none font-mono text-md font-bold text-gold [text-shadow:0_0_4px_#000]', className)}></div>;
+  && <div id="fps" data-keep-clear className={cx('pointer-events-none font-mono text-md font-bold text-gold [text-shadow:0_0_4px_var(--color-black)]', className)}></div>;
 
 const DETAIL_NAMES: Readonly<Record<Detail, string>> = { auto: 'Auto', high: 'High', low: 'Low', battery: 'Save battery' };
 

@@ -9,6 +9,7 @@ import type { HullBuilder } from './kit.ts';
 import { canopy, collar } from './parts.ts';
 import { shell } from './shapes.ts';
 import { wave } from '../curves.ts';
+import { FULL_TURN } from '../angles.ts';
 
 export const improbable: HullBuilder = (m, k) => {
   const g = new THREE.Group();
@@ -23,7 +24,7 @@ export const improbable: HullBuilder = (m, k) => {
   k.mesh(egg.band(-0.02, 0.1, 0.009), gold, [0, 0, 0], g);
   for (const x of [-0.055, 0.125]) k.mesh(egg.band(x, x + 0.012, 0.006), gold, [0, 0, 0], g);
   for (let i = 0; i < 40; i++) {
-    const a = (i / 40) * PI * 2;
+    const a = (i / 40) * FULL_TURN;
     egg.put(k.mesh(new THREE.BoxGeometry(0.044, 0.044, 0.008).rotateZ(PI / 4), shade, [0, 0, 0], g), 0.04, a, 0.009);
     egg.put(k.mesh(new THREE.SphereGeometry(0.009, 8, 6), gold, [0, 0, 0], g), 0.04, a, 0.015);
   }
@@ -43,7 +44,7 @@ export const improbable: HullBuilder = (m, k) => {
     k.mesh(new THREE.CircleGeometry(r, 24), k.rng() < 0.7 ? lit : k.glass('#2a2040'), [0, 0, 0.002], p);
     g.add(p);
   };
-  for (let i = 0; i < 18; i++) porthole(0.24, ((i + 0.5) / 18) * PI * 2, 0.024);
+  for (let i = 0; i < 18; i++) porthole(0.24, ((i + 0.5) / 18) * FULL_TURN, 0.024);
   for (const side of [1, -1]) for (const [x, a, r] of [[-0.22, 0.75, 0.03], [-0.34, 0.95, 0.019], [-0.4, 0.72, 0.013], [-0.3, 1.9, 0.024]]) porthole(x, side * a, r);
 
   // The canopy, lying on the slope of the bow.
@@ -51,7 +52,7 @@ export const improbable: HullBuilder = (m, k) => {
   egg.put(nose, 0.62, 0, -0.012);
   // Rosette round the stern, petals of gold laid flat, and the collar the engine sits in.
   for (let i = 0; i < 14; i++) {
-    const petal = egg.put(k.mesh(new THREE.SphereGeometry(1, 14, 8), gold, [0, 0, 0], g), -0.82, ((i + 0.5) / 14) * PI * 2);
+    const petal = egg.put(k.mesh(new THREE.SphereGeometry(1, 14, 8), gold, [0, 0, 0], g), -0.82, ((i + 0.5) / 14) * FULL_TURN);
     petal.scale.set(i % 2 ? 0.055 : 0.085, 0.024, 0.008);
   }
   collar(k, g, [-0.955, 0, 0], 0.15, 0.05, gold, 0.8);
@@ -92,7 +93,7 @@ export const improbable: HullBuilder = (m, k) => {
     hoop.add(ring);
     k.mesh(new THREE.TorusGeometry(r, thick, 10, 96).rotateY(PI / 2), gold, [0, 0, 0], ring);
     for (let i = 0; i < beads * 6; i++) {
-      const a = (i / (beads * 6)) * PI * 2, y = Math.cos(a) * r, z = Math.sin(a) * r;
+      const a = (i / (beads * 6)) * FULL_TURN, y = Math.cos(a) * r, z = Math.sin(a) * r;
       if (i % 6) k.mesh(new THREE.BoxGeometry(thick * 2.3, thick * 0.5, thick * 2.3), shade, [0, y, z], ring).rotation.x = a;
       else {
         k.mesh(new THREE.SphereGeometry(thick * 1.5, 14, 10), k.glow((i / 6) % 2 ? '#ff7ad8' : '#7affe0', 1.3), [0, y, z], ring);

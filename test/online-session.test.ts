@@ -14,6 +14,7 @@ import { hashWorld } from '../src/netstate.ts';
 import { NORMAL_CUSTOM } from '../src/custom-hazards.ts';
 import { Replay } from '../src/replay.ts';
 import type { TweakFiles } from '../src/types.ts';
+import { rampUp } from '../src/curves.ts';
 
 const TALON = 'config/ships/talon_interceptor.json';
 const width = (width: number): TweakFiles => ({ 'config/game.json': { arena: { width } } });
@@ -3065,7 +3066,7 @@ test('ships move evenly on both screens of a match with lag, or after a hiccup, 
       if (settled) frames++;
       games.forEach((g, i) => {
         // The moment a frame shows, in steps: between the last two, by what is left over (Game.stepShare).
-        const at = g.online!.lock!.tick + Math.min(1, g.acc / g.world!.dt);
+        const at = g.online!.lock!.tick + rampUp(g.acc, g.world!.dt);
         if (settled && Math.abs(at - drawn[i] - perFrame) > 0.1) uneven[i]++;
         drawn[i] = at;
       });

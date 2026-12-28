@@ -7,7 +7,8 @@ import * as THREE from 'three';
 import { V3, PI } from './kit.ts';
 import type { HullBuilder } from './kit.ts';
 import { shell } from './shapes.ts';
-import { lerp, wave } from '../curves.ts';
+import { lerp, wave, rampUp } from '../curves.ts';
+import { FULL_TURN } from '../angles.ts';
 
 export const culture: HullBuilder = (m, k) => {
   const g = new THREE.Group();
@@ -32,9 +33,10 @@ export const culture: HullBuilder = (m, k) => {
       const t = i / nx, x = lerp(x0, x1, t), w = half(t);
       for (let j = 0; j <= ny; j++) {
         const q = (j / ny) * 2 - 1, up = 1 - q ** 2;
+        // lint-ok ramp: keeps what rounding adds from going past the 1 that asin takes
         const p = hull.at(x, Math.asin(Math.min(1, (w * q) / hull.radius(x))), 0);
         // The rim is tucked under the hull's skin, so there is no gap to see.
-        pos.push(p.x, p.y, p.z + (Math.abs(q) === 1 || w < 1e-3 ? -0.004 : lift + dome * Math.sqrt(up) * Math.min(1, w / 0.05)));
+        pos.push(p.x, p.y, p.z + (Math.abs(q) === 1 || w < 1e-3 ? -0.004 : lift + dome * Math.sqrt(up) * rampUp(w, 0.05)));
         if (i < nx && j < ny) { const a = i * (ny + 1) + j, b = a + ny + 1; index.push(a, b, b + 1, a, b + 1, a + 1); }
       }
     }
@@ -85,7 +87,7 @@ export const culture: HullBuilder = (m, k) => {
       const lens = hull.put(new THREE.Group(), x, side * a, 0.001);
       g.add(lens);
       k.mesh(new THREE.TorusGeometry(r, r * 0.13, 6, 24), pearl, [0, 0, 0], lens);
-      k.mesh(new THREE.SphereGeometry(r, 24, 8, 0, PI * 2, 0, PI / 2).rotateX(PI / 2).scale(1, 1, 0.22), k.glass('#182838'), [0, 0, 0], lens);
+      k.mesh(new THREE.SphereGeometry(r, 24, 8, 0, FULL_TURN, 0, PI / 2).rotateX(PI / 2).scale(1, 1, 0.22), k.glass('#182838'), [0, 0, 0], lens);
     }
     // Slots the knife missiles leave by, and a hangar door outlined below them.
     for (let i = 0; i < 4; i++) hull.put(k.mesh(k.rbox(0.05, 0.009, 0.006, 0.0025), seam, [0, 0, 0], g), -0.36 - i * 0.075, side * 0.8);
@@ -98,7 +100,7 @@ export const culture: HullBuilder = (m, k) => {
   const field = k.live(k.glow(m.engine, 1.2));
   k.mesh(new THREE.TorusGeometry(0.235, 0.017, 10, 64).rotateY(PI / 2), field, [-1.03, 0, 0], g);
   for (let i = 0; i < 6; i++) {
-    const a = ((i + 0.5) / 6) * PI * 2, y = Math.sin(a), z = Math.cos(a);
+    const a = ((i + 0.5) / 6) * FULL_TURN, y = Math.sin(a), z = Math.cos(a);
     k.mesh(k.taperTube([V3(-0.86, y * 0.2, z * 0.115), V3(-0.95, y * 0.235, z * 0.2), V3(-1.01, y * 0.235, z * 0.235)], 0.016, 0.008, 16, 8), pearl, [0, 0, 0], g);
   }
   k.mesh(k.lathe([[-1.02, 0.1], [-1.03, 0.115], [-1.0, 0.13], [-0.97, 0.13]], 48).scale(1, 1, 0.6), blue, [0, 0, 0], g);

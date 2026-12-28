@@ -3,6 +3,7 @@
 // never touch the servers you test by hand. To run them in two checkouts at once, give each
 // its own E2E_PORT: on the same port, one would test the other's build.
 import { defineConfig, devices } from '@playwright/test';
+import { FONTS_ENV } from './tools/fonts.ts';
 
 const PORT = Number(process.env.E2E_PORT || 8790);
 
@@ -17,6 +18,7 @@ export default defineConfig({
   use: {
     baseURL: `http://localhost:${PORT}/`,
     viewport: { width: 1400, height: 900 },
+    launchOptions: { env: FONTS_ENV },
     // Nothing pulses: on the software GL of these tests an endless animation repaints the page all through every test.
     contextOptions: { reducedMotion: 'reduce' },
     trace: 'off', // recording slows drawing tests by half: add `--trace on` to look into a failure (CI does, for the tests that failed)

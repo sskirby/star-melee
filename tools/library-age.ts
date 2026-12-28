@@ -8,7 +8,7 @@
 // mise.toml does). So CI runs this whenever a lockfile changes, on all it names: the libraries of our libraries too.
 //
 // A fix for a critical security hole needn't wait: name its package in `min-release-age-exclude[]` in the same .npmrc,
-// in the same pull request ("Libraries" in CLAUDE.md). npm then takes any version of it, but here the line only counts
+// in the same pull request (.claude/rules/libraries.md). npm then takes any version of it, but here the line only counts
 // for the pull request that adds it, so one that is left behind lets nothing more in.
 
 import { execFileSync } from 'node:child_process';

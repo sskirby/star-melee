@@ -18,6 +18,7 @@ import { proximityOf, volleyGroups } from '../abilities/projectile.ts';
 import type { World } from '../sim.ts';
 import type { ProjectileAbility } from '../types.ts';
 import type { Blast, Body, ChainReaction, Projectile, Ship, SolidBody, Target, Turns, Zone } from '../entities.ts';
+import { rampDown } from '../curves.ts';
 
 export function updateProjectile(world: World, p: Projectile): void {
   const dt = world.dt;
@@ -332,7 +333,7 @@ function blast(world: World, p: Projectile, at: Blast, hurt: Set<number>): void 
   const shove = (e: Body, k = 1) => {
     if (!ex.push) return;
     const dx = world.arena.dx(at, e), dy = world.arena.dy(at, e), d = hypot(dx, dy) || 1;
-    const f = ex.push * k * Math.max(0, 1 - d / (at.radius + e.r));
+    const f = ex.push * k * rampDown(d, at.radius + e.r);
     kick(e, dx / d, dy / d, f);
   };
   // Of a flagship, only what is nearest is hit.

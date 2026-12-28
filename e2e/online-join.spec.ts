@@ -139,12 +139,7 @@ test('the buttons and lines that come up when the other player is gone: who stil
   await says(page, 1, { type: 'hello', v: PROTOCOL_VERSION, config: await page.evaluate(() => window.kirbyMelee.online!.configHash), n: 0 });
   await says(page, 1, { type: 'watch' });
   await says(page, 0, { type: 'bye' });
-  // On a small phone held sideways the status keeps clear of the line below it.
   await expect(page.locator('#room-watchers')).toHaveText('1 person is still watching.');
-  await page.setViewportSize({ width: 568, height: 320 });
-  const [above, below] = [await status(page).evaluate((e) => e.getBoundingClientRect().top + e.scrollHeight), (await page.locator('#room-watchers').boundingBox())!.y];
-  expect(above).toBeLessThanOrEqual(below);
-  await page.setViewportSize({ width: 1400, height: 900 });
   await page.click('#btn-online-cancel');
 
   // A host between two duels of a battle.

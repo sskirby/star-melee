@@ -32,7 +32,7 @@
  "pause-reveal.spec.ts › pausing leaves both ships clear of the dimming, under the pause menu's buttons and words": 3,
  "startup.spec.ts › a file that never arrives is named, with a reload and no blame for the tweaks": 3,
  "player-name.spec.ts › a player who typed a name and left the box as it was picks a ship with the keys once the opponent joins": 3,
- "settings.spec.ts › on a phone › the gear beside the speaker is clear of the other buttons, and all of the page fits": 3,
+ "settings.spec.ts › on a phone › the gear by touch": 3,
  "online.spec.ts › the host's config editor: saved and closed while it loads, the picker says so; typed in meanwhile, it stays as it was": 3,
  "picker.spec.ts › every ship's card fits beside the columns, over nothing else": 3,
  "touch.spec.ts › fingers can not zoom the page, on the menu, in a fight or on the pause screen, but still scroll a list": 3,

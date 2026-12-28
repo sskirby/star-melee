@@ -12,6 +12,7 @@ import { openGame } from './bare-game.ts';
 import { readJson, wellEquipped } from './helpers.ts';
 import { upgraded } from '../src/upgrades.ts';
 import type { CampaignConfig, CampaignFaction } from '../src/types.ts';
+import { clamp } from '../src/util.ts';
 
 const { ships, campaign: shipped, gauntlet: { upgrades } } = await loadConfig(readJson);
 const { trust, steps, reach, apart, list } = shipped.factions;
@@ -340,7 +341,7 @@ test('the odd rule of a battle is told before whose space it is in', () => {
 });
 
 test('on a map of any size, a faction\'s name stands clear above what is written over its homeworld', () => {
-  for (const hex of [20, 28, 40, 64, 90]) { const { fact, faction } = linesOver(100, hex); assert.ok(fact - faction >= Math.min(18, Math.max(10.5, hex * 0.28)), `hexes of ${hex}`); }
+  for (const hex of [20, 28, 40, 64, 90]) { const { fact, faction } = linesOver(100, hex); assert.ok(fact - faction >= clamp(hex * 0.28, 10.5, 18), `hexes of ${hex}`); }
 });
 
 // ---------------------------------------------------------------- how large ships are

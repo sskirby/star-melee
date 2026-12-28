@@ -39,6 +39,7 @@ import { moveClaws } from './sim/claw.ts';
 import { hypot } from './trig.ts';
 import type { BeamAbility, CameraConfig, FittedShip, GameConfig, Input, ShipConfig, Slot, WayOutConfig } from './types.ts';
 import type { Asteroid, Drone, Gate, Hazard, Mine, Moving, CentralBody, Convoy, Hulk, Part, Platform, Point, PowerUp, Projectile, Ship, SimEvent, SolidBody, Target, Transport, Turns, Wall, Ward, Well, Zone } from './entities.ts';
+import { clamp01 } from './curves.ts';
 
 export type * from './entities.ts';
 
@@ -405,7 +406,7 @@ export class World {
     const z = this.game.centralBody.slingshot;
     if (!z || z.radiusMultiplier <= 1) return 1;
     const d = distance / this.centralBody.r; // in central-body radii
-    const t = Math.min(1, Math.max(0, (z.radiusMultiplier - d) / (z.radiusMultiplier - 1)));
+    const t = clamp01((z.radiusMultiplier - d) / (z.radiusMultiplier - 1));
     return 1 + (z[of] - 1) * t;
   }
 

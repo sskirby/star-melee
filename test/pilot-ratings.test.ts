@@ -7,7 +7,7 @@ import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { ships } from './arena.ts';
-import { COMPUTERS, flyBout, MAX_SECONDS, PRACTICE_SHIPS, RATED_SHIPS, schedule, type Entrant, type Result } from '../pilots/bouts.ts';
+import { COMPUTERS, flyBout, MAX_SECONDS, pairsOf, PRACTICE_SHIPS, RATED_SHIPS, schedule, type Entrant, type Result } from '../pilots/bouts.ts';
 import { flyAll } from '../pilots/pool.ts';
 import { rate } from '../pilots/ratings.ts';
 import { loadRoster } from '../tools/fights.ts';
@@ -40,6 +40,33 @@ test('everybody meets everybody in the same arenas, from both places', () => {
     const mine = bouts.filter((x) => x.seats.join() === seats.join());
     assert.deepEqual(mine.map((x) => [x.ship, x.seed]), [['a', 100], ['b', 101], ['a', 102], ['b', 103]]);
   }
+});
+
+for (const ships of [['a', 'b'], ['a', 'b', 'c', 'd', 'e'], RATED_SHIPS]) test(`every two of ${ships.length} ships meet once in the pairs for mixed fights`, () => {
+  const pairs = pairsOf(ships).map((pair) => [...pair].sort().join());
+  assert.equal(new Set(pairs).size, ships.length * (ships.length - 1) / 2);
+  assert.equal(pairs.length, new Set(pairs).size);
+  assert.ok(pairsOf(ships).every(([one, other]) => one !== other));
+});
+
+// (With an odd number of ships one sits out each round of the pairs, so it can be two behind for a while.)
+for (const [ships, most] of [[RATED_SHIPS, 1], [RATED_SHIPS.slice(1), 2]] as const) test(`however few pairs of ${ships.length} ships are flown, no ship comes up over ${most} more often than another`, () => {
+  for (let some = 1; some <= pairsOf(ships).length; some++) {
+    const flown = pairsOf(ships).slice(0, some).flat(), times = ships.map((s) => flown.filter((f) => f === s).length);
+    assert.ok(Math.max(...times) - Math.min(...times) <= most, `${some} pairs: ${times}`);
+  }
+});
+
+test('in mixed fights both pilots fly each ship, in the same arena', () => {
+  const bouts = schedule(2, [['a', 'b']], 1, 7), flies = (pilot: number) => bouts.map((b) => [b.ship, b.otherShip][b.seats.indexOf(pilot)]);
+  assert.deepEqual([flies(0), flies(1)], [['a', 'b'], ['b', 'a']]);
+  assert.deepEqual(bouts.map((b) => [b.seed, b.arena]), [[7, 0], [7, 0]]);
+});
+
+test('in a mixed fight each pilot is told what it flies and what the enemy flies', async () => {
+  const asks: Entrant = { name: 'asks', code: 'function start({ ship, enemyShip }) { log(ship.id); log(enemyShip.id); } function think() {}' };
+  const { results: [{ logs }] } = await flyAll([asks, asks], schedule(2, [['iron_swarm', 'hive_kraken']], 1, 1), { threads: 1, seconds: 1 });
+  assert.deepEqual(logs, [['iron_swarm', 'hive_kraken'], ['hive_kraken', 'iron_swarm']]);
 });
 
 test('a rating 100 points higher means winning 64% of the fights', () => {
@@ -144,6 +171,12 @@ test('the command rates pilots', () => {
   assert.match(stdout, /^12 fights, with seed 1000, in talon_interceptor\./);
   assert.match(stdout, /^computer: normal +1000 /m);
   assert.match(stdout, /^hunter .* 0$/m);
+});
+
+test('the command flies mixed fights', () => {
+  const { status, stderr, stdout } = command(fileURLToPath(at('examples/hunter.js')), '--arenas', '1', '--mixed');
+  assert.equal(status, 0, stderr);
+  assert.ok(stdout.startsWith('12 fights, with seed 1000, in talon_interceptor against concord_explorer.'), stdout);
 });
 
 for (const [what, args, complaint] of [

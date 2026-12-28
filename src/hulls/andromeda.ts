@@ -9,6 +9,7 @@ import { PI, NAV } from './kit.ts';
 import type { HullBuilder } from './kit.ts';
 import { collar, dish, hatch, mast, pipe, plate, row, steel, vent } from './parts.ts';
 import { wave } from '../curves.ts';
+import { FULL_TURN } from '../angles.ts';
 
 export const andromeda: HullBuilder = (m, k) => {
   const g = new THREE.Group();
@@ -28,7 +29,7 @@ export const andromeda: HullBuilder = (m, k) => {
     k.mesh(new THREE.TorusGeometry(R * 0.86, 0.006, 6, 80), blue, [cx, 0, cz + 0.035], g);
     k.mesh(new THREE.TorusGeometry(R * 0.72, 0.006, 6, 80), metal, [cx, 0, cz + 0.024], g); // a conduit in the trench
     for (let i = 0; i < n; i++) {
-      const a = ((i + 0.5) / n) * PI * 2, c = Math.cos(a), s = Math.sin(a);
+      const a = ((i + 0.5) / n) * FULL_TURN, c = Math.cos(a), s = Math.sin(a);
       const at = (geo: THREE.BufferGeometry, mat: THREE.Material, r: number, z: number) => { k.mesh(geo, mat, [cx + c * r, s * r, cz + z], g).rotation.z = a; };
       at(new THREE.BoxGeometry(R * 0.16, i % 5 ? 0.008 : 0.03, 0.022), i % 5 ? metal : H, R * 0.722, 0.033); // rib over the trench
       if (i % 2) at(new THREE.BoxGeometry(0.03, 0.016, 0.012), shade, R * 0.95, 0.026); // tube hatches
@@ -37,7 +38,7 @@ export const andromeda: HullBuilder = (m, k) => {
       if (k.rng() < 0.5) at(new THREE.BoxGeometry(0.008, 0.011, 0.006), win, R * 0.495, 0.071);
     }
     for (let i = 0; i < 6; i++) { // darker sectors on the rim
-      const a = ((i + 0.5) / 6) * PI * 2, arc = new THREE.RingGeometry(R * 0.815, R * 0.935, 10, 1, a - 0.2, 0.4), p = arc.attributes.position;
+      const a = ((i + 0.5) / 6) * FULL_TURN, arc = new THREE.RingGeometry(R * 0.815, R * 0.935, 10, 1, a - 0.2, 0.4), p = arc.attributes.position;
       for (let j = 0; j < p.count; j++) p.setZ(j, Math.hypot(p.getX(j), p.getY(j)) > R * 0.87 ? 0.0305 : 0.041);
       arc.computeVertexNormals();
       k.mesh(arc, shade, [cx, 0, cz], g);
@@ -53,7 +54,7 @@ export const andromeda: HullBuilder = (m, k) => {
   plate(k, g, [[0.74, 0.004], [0.72, 0.014], [0.42, 0.034], [0.34, 0.034], [0.34, 0.004]], 0.156, 0.008, A);
   k.mesh(k.slab(k.mirrored([[0.27, 0], [0.25, 0.045], [0.18, 0.08], [0.05, 0.08], [0, 0.05], [0, 0]]), 0.03, 0.012), H, [0, 0, 0.165], g);
   k.mesh(k.slab(k.mirrored([[0.22, 0], [0.2, 0.035], [0.15, 0.052], [0.07, 0.052], [0.05, 0]]), 0.02, 0.01), H, [0, 0, 0.198], g);
-  k.mesh(new THREE.SphereGeometry(0.03, 20, 8, 0, PI * 2, 0, PI / 2).rotateX(PI / 2), k.glass(), [0.14, 0, 0.216], g);
+  k.mesh(new THREE.SphereGeometry(0.03, 20, 8, 0, FULL_TURN, 0, PI / 2).rotateX(PI / 2), k.glass(), [0.14, 0, 0.216], g);
   k.windows(g, [0.28, -0.03, 0.17], [0.28, 0.03, 0.17], 5, 0.009, '#fff0c8');
   row(k, g, [-0.04, 0, 0.158], [-0.34, 0, 0.158], 9, [0.014, 0.085, 0.012], metal);
   mast(k, g, [0.06, 0, 0.2], 0.09, 3);

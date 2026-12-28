@@ -84,10 +84,12 @@ checks that (`tools/library-age.ts`), so that a hijacked one is likely to be fou
 lists what the tests about those files don't notice (`tools/untested.ts`, with [StrykerJS](https://stryker-mutator.io)).
 `mise run e2e` builds the game and runs the browser UI tests on that build with
 Playwright (run `npx playwright install chromium` once first). `mise run
-typecheck` (or `npm run typecheck`) checks the TypeScript. `mise run explore`
+typecheck` (or `npm run typecheck`) checks the TypeScript. `mise run lint` finds
+maths and colours written out by hand that have a name in the code, and with
+`--fix` rewrites the simple ones. `mise run explore`
 tries the unit tests that use random cases on many new ones. `mise run tla`
 model-checks the online protocol (see `tla/README.md`). GitHub Actions runs the
-type check, unit tests and browser tests on every PR, and the models when something
+type check, `lint`, unit tests and browser tests on every PR, and the models when something
 they are checked with changed. It deploys `main` to GitHub Pages, and then plays the
 live site (`live/`).
 

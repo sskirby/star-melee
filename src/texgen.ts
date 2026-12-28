@@ -11,6 +11,7 @@ import { platingPixels, type PlatingKind, type PlatingPixels } from './plating.t
 import { rockPixels, type RockPixels, type RockSpec } from './rockgen.ts';
 import { puffPixels } from './puffgen.ts';
 import { planetPixels, type PlanetPixels, type PlanetSpec } from './planetgen.ts';
+import { clamp01 } from './curves.ts';
 
 /** Seeded noise: noise() in [-1, 1], fbm() a fractal sum of it. */
 export interface Noise {
@@ -63,7 +64,7 @@ export function makeNoise(seed = 1): Noise {
 
 // ---------------------------------------------------------------- helpers
 
-export const smooth = (e0: number, e1: number, x: number) => { const t = Math.min(1, Math.max(0, (x - e0) / (e1 - e0))); return t * t * (3 - 2 * t); };
+export const smooth = (e0: number, e1: number, x: number) => { const t = clamp01((x - e0) / (e1 - e0)); return t * t * (3 - 2 * t); };
 
 // ---------------------------------------------------------------- jobs
 

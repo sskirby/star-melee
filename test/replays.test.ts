@@ -8,6 +8,7 @@ import { readFile, writeFile } from 'node:fs/promises';
 import { loadConfig } from '../src/config.ts';
 import { readJson } from './helpers.ts';
 import type { ReplayResult } from './replay-worker.ts';
+import { clamp } from '../src/util.ts';
 
 const GOLDEN = new URL('./golden/replays.json', import.meta.url);
 
@@ -17,7 +18,7 @@ const { ships } = await loadConfig(readJson);
 const replays = (async (): Promise<ReplayResult> => {
   // Every ordered pair of ships with random keys, plus each ship AI vs AI against the next and every third through a gauntlet,
   // dealt out to one worker per core.
-  const workers = Math.max(1, Math.min(availableParallelism(), 16));
+  const workers = clamp(availableParallelism(), 1, 16);
   const shares = Array.from({ length: workers }, () => ({ pairs: [] as [number, number][], aiPairs: [] as [number, number][], runs: [] as number[] }));
   let n = 0;
   for (let i = 0; i < ships.length; i++) for (let j = 0; j < ships.length; j++) shares[n++ % workers].pairs.push([i, j]);

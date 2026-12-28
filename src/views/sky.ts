@@ -175,7 +175,7 @@ export class SkyView {
   setWindow(pixelRatio: number, height: number): void {
     for (const m of [this.starMaterial, this.clusterMaterial]) {
       m.uniforms.pixelRatio.value = pixelRatio;
-      m.uniforms.shrink.value = Math.min(1, height / FULL_SIZE_HEIGHT);
+      m.uniforms.shrink.value = rampUp(height, FULL_SIZE_HEIGHT);
     }
   }
 
@@ -211,7 +211,7 @@ export class SkyView {
     this.stars[0].scale.set(far.x, far.y, 1);
     this.stars[1].scale.set(near.x, near.y, 1);
     // Closer together in a narrower window, so smaller, or they would run into each other.
-    const shrink = Math.min(1, camera.aspect / USUAL_SHAPE);
+    const shrink = rampUp(camera.aspect, USUAL_SHAPE);
     this.galaxies.forEach((m, i) => {
       const { x, y, size } = this.galaxyPlaces[i];
       m.position.set(x * far.x, y * far.y, m.position.z);

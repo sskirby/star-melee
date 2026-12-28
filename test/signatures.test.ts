@@ -19,6 +19,8 @@ import { afterTurns } from '../src/sim/common.ts';
 import { flyOn } from '../src/sim/ships.ts';
 import { hashWorld, loadWorld, saveWorld } from '../src/netstate.ts';
 import type { Drone, Projectile, Ship } from '../src/entities.ts';
+import { fromDegrees, toDegrees } from '../src/angles.ts';
+import { courseOf } from '../src/motion.ts';
 
 const shipped = await loadConfig(readJson), { campaign: { signatures }, ships } = shipped;
 /** This ship with its signature. */
@@ -270,7 +272,7 @@ const bolts = (aCfg: ReturnType<typeof signed>, from: number, damage: number[], 
   t.x = 900; s.angle = 1 as Ship['angle'];
   useAbility(w, s, 'secondary');
   return damage.map((amount) => {
-    const crew = s.crew, a = s.angle + (from * Math.PI) / 180;
+    const crew = s.crew, a = s.angle + fromDegrees(from);
     shot(w, t, 'primary', { x: s.x + Math.cos(a) * 45, y: s.y + Math.sin(a) * 45, vx: -Math.cos(a) * 400, vy: -Math.sin(a) * 400, damage: amount });
     run(w, 0.15);
     between(s);
@@ -340,7 +342,7 @@ test('Guardian shield: boarders who come aboard on its side fight on inside', ()
 
 test('Guardian shield: a light wall is soaked up on the side where it touches the hull, whichever way it was laid', () => {
   const taken = (at: number, way: 1 | -1) => {
-    const { w, s, t } = guardian('grid_lightjet'), a = (at * Math.PI) / 180, x = s.x + Math.cos(a) * (s.r - 1), y = s.y + Math.sin(a) * (s.r - 1);
+    const { w, s, t } = guardian('grid_lightjet'), a = fromDegrees(at), x = s.x + Math.cos(a) * (s.r - 1), y = s.y + Math.sin(a) * (s.r - 1);
     // A stretch along the hull there, that starts or ends at the nearest point.
     w.walls.push({ id: w.nextId++, kind: 'wall', owner: t, x: way > 0 ? x : x + Math.sin(a) * 14, y: way > 0 ? y : y - Math.cos(a) * 14, dx: -Math.sin(a) * 14, dy: Math.cos(a) * 14, damage: 3, t: 5, duration: 5, color: '#fff', alive: true });
     collideWalls(w);
@@ -638,7 +640,7 @@ const firstShot = (set: (at: ReturnType<typeof launched>) => void) => {
 /** Set an enemy ship this far from 150 ahead of the carrier, where the guard is. */
 const enemyAt = (x: number, y: number, more: object = {}) => ({ s, t }: ReturnType<typeof launched>) => { Object.assign(t, { x: s.x + 150 + x, y: s.y + y, vx: 0, vy: 0, ...more }); };
 /** The direction that a shot flies, in degrees. */
-const course = (p?: Projectile) => p && Math.round((Math.atan2(p.vy, p.vx) * 180) / Math.PI);
+const course = (p?: Projectile) => p && Math.round(toDegrees(courseOf(p)));
 
 test('Fighter screen: a guard holds its fire with nothing in range', () => {
   assert.equal(firstShot(() => {}), undefined);

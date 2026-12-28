@@ -13,10 +13,10 @@ import type { Ship, SimEvent } from '../src/sim.ts';
 import type { Asteroid } from '../src/entities.ts';
 import { hashWorld, loadWorld, saveWorld } from '../src/netstate.ts';
 import type { Ability, Input, ProjectileAbility, ShipConfig, Slot } from '../src/types.ts';
-import { courseOf } from '../src/motion.ts';
+import { courseOf, speedOf } from '../src/motion.ts';
 import { goesAllRound } from '../src/abilities/projectile.ts';
 import { shootDown, spawnProjectile } from '../src/sim/projectiles.ts';
-import { degrees, normAngle, radians, toDegrees, toRadians } from '../src/angles.ts';
+import { degrees, normAngle, radians, toDegrees, toRadians, fromDegrees } from '../src/angles.ts';
 
 /** A Veiled Crescent, weightless, with an enemy 250 ahead, holding its key down for as long as `holds` says. */
 const lance = (options: Parameters<typeof duel>[2] = {}) => {
@@ -1395,7 +1395,7 @@ test('a spore mine never circles a ship that sits still, whichever way it was th
   for (const away of [200, 400]) for (let angle = 0; angle <= 180; angle += 30) for (const leechSpeed of [0, 250]) {
     const { w, s, t } = duel('mine_layer', 'talon_interceptor', { rules: weightless });
     s.vx = leechSpeed;
-    t.x = away * Math.cos(angle * Math.PI / 180); t.y = s.y + away * Math.sin(angle * Math.PI / 180);
+    t.x = away * Math.cos(fromDegrees(angle)); t.y = s.y + away * Math.sin(fromDegrees(angle));
     const crew = t.crew;
     w.step([{ secondary: true }]);
     for (let i = 0; i < 8 / w.dt && t.crew === crew; i++) hold(w, w.dt, [{}], t);
@@ -1410,7 +1410,7 @@ test('a drifting shot is pulled toward the enemy, but never past its top drift s
   const mine = w.projectiles[0];
   mine.x = 0; mine.y = 1200; mine.vx = mine.vy = 0; s.x = -900; t.x = 0; t.y = 0;
   let fastest = 0;
-  for (let i = 0; i < 3 / w.dt; i++) { hold(w, w.dt, [{}], t, s); fastest = Math.max(fastest, Math.hypot(mine.vx, mine.vy)); }
+  for (let i = 0; i < 3 / w.dt; i++) { hold(w, w.dt, [{}], t, s); fastest = Math.max(fastest, speedOf(mine)); }
   assert.ok(mine.vy < 0 && Math.abs(mine.vx) < 1, 'straight at the enemy');
   assert.ok(Math.abs(fastest - ab.drift!.maxSpeed) < 1, `reaches its top speed and no more (${fastest})`);
 });

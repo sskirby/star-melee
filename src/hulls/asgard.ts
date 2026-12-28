@@ -8,6 +8,7 @@ import { V3, PI, NAV } from './kit.ts';
 import type { HullBuilder } from './kit.ts';
 import { blocks, pipe, plate, row, steel, vent } from './parts.ts';
 import { lerp, wave } from '../curves.ts';
+import { FULL_TURN } from '../angles.ts';
 
 export const asgard: HullBuilder = (m, k) => {
   const g = new THREE.Group();
@@ -67,7 +68,7 @@ export const asgard: HullBuilder = (m, k) => {
   k.mesh(k.disc([[0.118, -0.018], [0.145, -0.018], [0.15, 0], [0.145, 0.018], [0.118, 0.018], [0.112, 0], [0.118, -0.018]], 64), metal, [0.75, 0, 0.02], g);
   k.mesh(new THREE.TorusGeometry(0.125, 0.009, 10, 40, PI).rotateX(-PI / 2), metal, [0.75, 0, 0.02], g);
   for (let i = 0; i < 24; i++) {
-    const a = (i / 24) * PI * 2;
+    const a = (i / 24) * FULL_TURN;
     if (i % 6) k.mesh(new THREE.BoxGeometry(0.02, 0.006, 0.012), black, [0.75 + Math.cos(a) * 0.13, Math.sin(a) * 0.13, 0.036], g).rotation.z = a;
     else k.mesh(k.lathe([[-0.045, 0.012], [-0.03, 0.022], [0.02, 0.026], [0.02, 0]], 16), D, [0.75 + Math.cos(a) * 0.13, Math.sin(a) * 0.13, 0.02], g).rotation.z = a;
   }
@@ -81,10 +82,10 @@ export const asgard: HullBuilder = (m, k) => {
   const [cx, a0, b0, h0] = [-0.29, 0.3, 0.245, 0.15], z0 = 0.19;
   const on = (u: number, a: number, s = 1) => V3(cx + Math.cos(a) * Math.cos(u) * a0 * s, Math.sin(a) * Math.cos(u) * b0 * s, z0 + Math.sin(u) * h0 * s);
   k.mesh(k.disc([[1.1, -0.01], [1.1, 0.012], [1.04, 0.02], [0.98, 0.02]], 72).scale(a0, b0, 1), metal, [cx, 0, z0], g);
-  k.mesh(new THREE.SphereGeometry(1, 64, 20, 0, PI * 2, 0, PI / 2).rotateX(PI / 2).scale(a0, b0, h0), D, [cx, 0, z0], g);
+  k.mesh(new THREE.SphereGeometry(1, 64, 20, 0, FULL_TURN, 0, PI / 2).rotateX(PI / 2).scale(a0, b0, h0), D, [cx, 0, z0], g);
   const sectors = 24, tiers = [0.16, 0.42, 0.68, 0.94, 1.2];
   for (let i = 0; i < sectors; i++) {
-    const a = (i / sectors) * PI * 2, next = ((i + 1) / sectors) * PI * 2;
+    const a = (i / sectors) * FULL_TURN, next = ((i + 1) / sectors) * FULL_TURN;
     k.mesh(k.taperTube([0, 0.33, 0.66, 0.99, 1.25].map((u) => on(u, a, 1.01)), 0.0055, 0.0035, 14, 6), metal, [0, 0, 0], g);
     for (let j = 0; j < tiers.length - 1; j++) {
       if (k.rng() > 0.62 - j * 0.07) continue;

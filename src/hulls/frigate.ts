@@ -9,6 +9,7 @@ import type { Engine, HullBuilder, XYZ } from './kit.ts';
 import { collar, hatch, jets, pipe, row, steel } from './parts.ts';
 import { loft } from './shapes.ts';
 import { lerp, wave } from '../curves.ts';
+import { FULL_TURN } from '../angles.ts';
 
 /** The body's lines, tail to nose: [x, half width, half height]. */
 const LINES = new THREE.CatmullRomCurve3([[-0.72, 0.135, 0.07], [-0.55, 0.215, 0.088], [-0.25, 0.25, 0.098], [0.08, 0.235, 0.1], [0.38, 0.165, 0.092], [0.65, 0.1, 0.07], [0.86, 0.055, 0.042], [0.96, 0.02, 0.018]].map(([x, w, h]) => V3(x, w, h)), false, 'catmullrom', 0.35);
@@ -86,12 +87,12 @@ export const frigate: HullBuilder = (m, k) => {
   // Drive core under glass, in a ring of field emitters.
   k.mesh(k.disc([[0.135, 0.07], [0.135, 0.104], [0.118, 0.114], [0.1, 0.108], [0.096, 0.085], [0, 0.08]], 40), grey, [-0.16, 0, 0], g);
   for (let i = 0; i < 12; i++) {
-    const a = (i / 12) * PI * 2;
+    const a = (i / 12) * FULL_TURN;
     k.mesh(new THREE.BoxGeometry(0.034, 0.018, 0.014), metal, [-0.16 + Math.cos(a) * 0.117, Math.sin(a) * 0.117, 0.113], g).rotation.z = a;
   }
   const core = k.moving(k.mesh(new THREE.SphereGeometry(0.045, 24, 16), k.glow('#6a8cff', 1.7), [-0.16, 0, 0.115], g));
   for (const a of [0, PI / 2]) k.mesh(new THREE.TorusGeometry(0.075, 0.005, 6, 28, PI).rotateX(PI / 2), metal, [-0.16, 0, 0.1], g).rotation.z = a + PI / 4;
-  k.mesh(new THREE.SphereGeometry(0.096, 28, 12, 0, PI * 2, 0, PI / 2).rotateX(PI / 2), k.plain('#5a80c8', { transparent: true, opacity: 0.25, roughness: 0.6, depthWrite: false }), [-0.16, 0, 0.1], g);
+  k.mesh(new THREE.SphereGeometry(0.096, 28, 12, 0, FULL_TURN, 0, PI / 2).rotateX(PI / 2), k.plain('#5a80c8', { transparent: true, opacity: 0.25, roughness: 0.6, depthWrite: false }), [-0.16, 0, 0.1], g);
 
   const engines: Engine[] = [];
   const pivots: THREE.Group[] = [];

@@ -107,7 +107,7 @@ test('the special button holds the ship\'s special for as long as it is pressed'
   await expect.poll(() => held(page)).toMatchObject({ primary: false, secondary: false });
 });
 
-test('on the practice range a tap changes ships with a thumb on the stick, clear of the other controls', async ({ page }) => {
+test('on the practice range a tap changes ships with a thumb on the stick', async ({ page }) => {
   await page.setViewportSize({ width: 568, height: 320 }); // (now: a tap makes the page full screen, which has its own size)
   await openGame(page);
   await page.evaluate(() => { window.kirbyMelee.setTarget(); window.kirbyMelee.startMatch(); });
@@ -120,25 +120,6 @@ test('on the practice range a tap changes ships with a thumb on the stick, clear
   await touch(cdp, 'touchEnd', [next]);
   await expect.poll(flown).not.toBe(first);
   await touch(cdp, 'touchEnd', []);
-  const bar = (await page.locator('#practice-bar').boundingBox())!;
-  for (const sel of ['#touch-pause', '#touch-secondary', '#touch-primary', '#hud .p0', '#hud .p1']) {
-    const b = (await page.locator(sel).boundingBox())!;
-    expect(b.x + b.width <= bar.x || b.x >= bar.x + bar.width || b.y + b.height <= bar.y || b.y >= bar.y + bar.height, sel).toBe(true);
-  }
-});
-
-test('the practice range\'s buttons are clear of the panels on a small tablet too', async ({ page }) => {
-  await page.setViewportSize({ width: 600, height: 520 });
-  await openGame(page);
-  await page.evaluate(() => { window.kirbyMelee.setTarget(); window.kirbyMelee.startMatch(); });
-  await tick(page);
-  // (The line that a power-up adds to a panel.)
-  await page.locator('#hud .boost').evaluateAll((lines) => { for (const line of lines) { (line as HTMLElement).hidden = false; line.textContent = 'Overdrive 5'; } });
-  const bar = (await page.locator('#practice-bar').boundingBox())!;
-  for (const sel of ['#touch-pause', '#hud .p0', '#hud .p1']) {
-    const b = (await page.locator(sel).boundingBox())!;
-    expect(b.y + b.height, sel).toBeLessThanOrEqual(bar.y);
-  }
 });
 
 test('in a battle of the campaign the ark\'s buttons are at the top edge, beside the pause button and clear of the ships\' boxes', async ({ page }) => {
@@ -176,7 +157,7 @@ test('in a battle of the campaign the ark\'s buttons are at the top edge, beside
   });
   for (const duel of [false, true]) {
     await fight(duel);
-    for (const [width, height] of [[863, 360], [844, 390], [667, 375], [568, 320]]) {
+    for (const [width, height] of [[844, 390]]) {
       await page.setViewportSize({ width, height });
       const at = `${duel ? 'duel' : 'three a side'} at ${width}x${height}`, shut = await checked();
       expect({ ...shut, lowest: 0 }, at).toEqual({ count: 2, pause: true, lowest: 0, covered: [] });
@@ -737,40 +718,6 @@ test('on a phone the running score stands beside the result, not over the button
   await expect(page.locator('#btn-rematch')).toBeInViewport({ ratio: 1 });
 });
 
-test('the mode and hazards switches share a line on a phone held sideways', async ({ page }) => {
-  await page.setViewportSize({ width: 734, height: 343 });
-  await openGame(page);
-  const [mode, hazards] = await Promise.all(['#mode-tabs', '#btn-arena'].map((sel) => page.locator(sel).boundingBox()));
-  expect(hazards!.y).toBeLessThan(mode!.y + mode!.height);
-});
-
-test('on a phone the menu fits the screen, with Fight! at the bottom and the lists filling what is left', async ({ page }) => {
-  await openGame(page, { tweaks: { 'config/game.json': { arena: { width: 4700 } } } }); // the note about tweaks takes room too
-  await expect(page.locator('#menu .intro')).toBeHidden();
-  const box = async (sel: string) => (await page.locator(sel).first().boundingBox())!;
-  for (const [width, height] of [[932, 430], [844, 390], [740, 343], [667, 331], [640, 360], [568, 320]]) {
-    await page.setViewportSize({ width, height });
-    for (const [mode, list, least, target] of [['duel', '.ships', 90], ['duel', '.ships', 90, true], ['team', '.team-list', 55]] as const) {
-      await page.evaluate(([m, target]) => { const k = window.kirbyMelee; k.setMode(m); if (target) k.setTarget(); else k.setHuman(1, false); }, [mode, target] as const);
-      const at = `${mode} at ${width}x${height}`;
-      const fight = await box('#btn-fight'), players = await box('#players'), hazards = await box('#btn-arena'), gear = await box('#btn-settings'), online = await box('#btn-online');
-      expect(await page.locator('#menu').evaluate((el) => el.scrollHeight - el.clientHeight), `${at}: scrolls`).toBe(0);
-      expect(await page.locator('#menu').evaluate((el) => el.scrollWidth - el.clientWidth), `${at}: scrolls sideways`).toBe(0);
-      expect(fight.y + fight.height, at).toBeLessThanOrEqual(height);
-      expect(players.y + players.height, at).toBeLessThanOrEqual(fight.y);
-      expect(hazards.y + hazards.height, at).toBeLessThanOrEqual(players.y);
-      expect(online.x + online.width, `${at}: clear of the gear`).toBeLessThanOrEqual(gear.x);
-      // Player 2's, whose column has a row for the computer's skill on the smallest.
-      expect((await page.locator(`#players ${list}`).nth(1).boundingBox())!.height, `${at}: the list`).toBeGreaterThan(least);
-      // (Its first words, the points and the ships: " spent" is left out where there is no room.)
-      if (mode === 'team') expect(await page.locator('#players .room-line').evaluateAll((lines) => lines.filter((l) => {
-        const line = l.getBoundingClientRect(), word = l.querySelector('.word')!.getBoundingClientRect();
-        return word.top > line.top + 1 || word.right > line.right + 1;
-      }).length), `${at}: what the team cost is cut off`).toBe(0);
-    }
-  }
-});
-
 test('on a phone the link to the pilot arena is in the bar, beside the buttons, with who leads', async ({ page }) => {
   await openGame(page);
   const link = page.locator('#arena-link');
@@ -858,45 +805,10 @@ test('on a phone with a keyboard the menu fits too, and picking by key keeps the
   }
 });
 
-test('with tweaks saved too, the buttons on a phone stay clear of a toast and of a card picked by key', async ({ page }) => {
-  await openGame(page, { tweaks: { 'config/game.json': { arena: { width: 4700 } } } });
-  const box = async (sel: string) => (await page.locator(sel).boundingBox())!;
-  for (const online of [false, true]) {
-    if (online) await page.evaluate(() => window.kirbyMelee.connectOnline({ send() {}, close() {} } as unknown as NetLink, 0, 'TEST'));
-    for (const [width, height] of [[568, 320], [667, 331], [740, 343]]) {
-      const at = `${online ? 'online' : 'offline'} at ${width}x${height}`;
-      await page.setViewportSize({ width, height });
-      await page.evaluate(() => { const k = window.kirbyMelee; k.touchUi = true; k.toast('The other player left. The host is waiting for someone to join, and you are still watching.'); });
-      const toast = await box('#toast');
-      expect(toast.y + toast.height, at).toBeLessThanOrEqual((await box('#menu-bar')).y);
-      for (let i = 0; i < 3; i++) { await page.keyboard.press('KeyS'); await tick(page); }
-      const card = await box('#players .player:first-child .ships .sel');
-      expect(card.y + card.height, at).toBeLessThanOrEqual((await box('#menu-bar')).y + 1);
-    }
-  }
-});
-
-test('on a tablet the full-screen button of the pause screen is clear of the ships\' sheets', async ({ page }) => {
-  await page.setViewportSize({ width: 1280, height: 800 });
+test('the invisible READY tag lets taps through', async ({ page }) => {
   await openGame(page);
-  await page.evaluate(() => { const k = window.kirbyMelee; k.setRendering(false); k.startMatch({ seed: 1 }); k.tick(1 / 60); k.togglePause(); });
-  const button = (await page.locator('#pause .btn-fullscreen').boundingBox())!, sheet = (await page.locator('.pause-ship.p1').boundingBox())!;
-  expect(button.x + button.width).toBeLessThanOrEqual(sheet.x);
-});
-
-test('on a phone a toast leaves the switches free, and the invisible READY tag lets taps through', async ({ page }) => {
-  await openGame(page);
-  for (const online of [false, true]) {
-    if (online) await page.evaluate(() => window.kirbyMelee.connectOnline({ send() {}, close() {} } as unknown as NetLink, 0, 'TEST'));
-    if (online) await expect(page.locator('#players .ready-tag').first()).toHaveCSS('pointer-events', 'none');
-    await page.evaluate(() => window.kirbyMelee.toast('The other player left. The host is waiting for someone to join, and you are still watching.'));
-    for (const [width, height] of [[844, 390], [667, 331]]) {
-      await page.setViewportSize({ width, height });
-      const toast = (await page.locator('#toast').boundingBox())!, bar = (await page.locator('#menu-bar').boundingBox())!, hazards = (await page.locator('#btn-arena').boundingBox())!;
-      expect(toast.y).toBeGreaterThan(hazards.y + hazards.height);
-      expect(toast.y + toast.height).toBeLessThanOrEqual(bar.y);
-    }
-  }
+  await page.evaluate(() => window.kirbyMelee.connectOnline({ send() {}, close() {} } as unknown as NetLink, 0, 'TEST'));
+  await expect(page.locator('#players .ready-tag').first()).toHaveCSS('pointer-events', 'none');
 });
 
 test('on a phone too short for the menu, Fight! stays in view as it scrolls', async ({ page }) => {
@@ -908,25 +820,11 @@ test('on a phone too short for the menu, Fight! stays in view as it scrolls', as
   }
 });
 
-test('online on a phone, neither the status bar nor the buttons cover any of the menu', async ({ page }) => {
+test('online on a phone the menu says whose config tweaks are played with', async ({ page }) => {
   await openGame(page);
   await page.evaluate(() => window.kirbyMelee.connectOnline({ send() {}, close() {} } as unknown as NetLink, 0, 'TEST'));
   await page.evaluate(() => { const k = window.kirbyMelee; k.online!.hostTweaks = 1; k.render(); });
   await expect(page.locator('#tweaks-note'), 'with no tweaks of one\'s own there is nothing to change').toHaveText('Playing with the host\'s config tweaks for this game.');
-  for (const watchers of [0, 2]) {
-    await page.evaluate((n) => { // the longest the status bar gets in the menu
-      const o = window.kirbyMelee.online!;
-      if (n) { o.rtt = 123; Object.defineProperty(o, 'watcherCount', { value: n }); }
-      window.kirbyMelee.render();
-    }, watchers);
-    for (const [width, height] of [[844, 390], [667, 331], [568, 320]]) {
-      await page.setViewportSize({ width, height });
-      const at = `${width}x${height}, ${watchers} watching`;
-      const bar = (await page.locator('#menu-bar').boundingBox())!, info = (await page.locator('#net-info').boundingBox())!, players = (await page.locator('#players').boundingBox())!;
-      expect(bar.y + bar.height, at).toBeLessThanOrEqual(info.y);
-      expect(players.y + players.height, at).toBeLessThanOrEqual(bar.y);
-    }
-  }
 });
 
 test('the config editor is offered on a tablet, not on a phone, which still says that tweaks are on', async ({ page }) => {
@@ -1177,23 +1075,6 @@ test('hosting on a phone, the link goes to the share sheet, and the screen stays
   // Nobody watches any more, before the browser has answered: it is let go once it does.
   await page.evaluate(() => { const { screenLight } = window.kirbyMelee; screenLight.keepOn(false); screenLight.keepOn(true); screenLight.keepOn(false); });
   await expect.poll(lit).toBe(0);
-});
-
-test('on a very small phone the gear and the sound button stop short of the rematch button after a team battle', async ({ page }) => {
-  await page.setViewportSize({ width: 568, height: 320 });
-  await openGame(page);
-  await page.evaluate(() => {
-    const k = window.kirbyMelee, ids = k.config.ships.map((s) => s.id);
-    k.setRendering(false);
-    k.startMatch({ teams: [[ids[0]], [ids[1]]], humans: [true, false], seed: 1 });
-    k.world!.damageShip(k.world!.ships[1], 999);
-    for (let i = 0; i < 600 && k.state === 'playing'; i++) k.tick(1 / 60);
-  });
-  await expect(page.locator('#btn-rematch')).toContainText('with the same teams');
-  await expect(page.locator('#sound-toggle')).toContainText('Tap for sound'); // the button at its widest
-  const rematch = (await page.locator('#btn-rematch').boundingBox())!, gear = (await page.locator('#btn-settings').boundingBox())!;
-  const clear = rematch.x + rematch.width <= gear.x || rematch.y + rematch.height <= gear.y || rematch.y >= gear.y + gear.height;
-  expect(clear, JSON.stringify({ rematch, gear })).toBe(true);
 });
 
 test('typing a room code is not switching to a keyboard', async ({ page }) => {

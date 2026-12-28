@@ -3,7 +3,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { AIPilot } from '../src/ai.ts';
-import { degrees, radians } from '../src/angles.ts';
+import { degrees, radians, fromDegrees } from '../src/angles.ts';
 import { Campaign } from '../src/campaign.ts';
 import { hexInfo } from '../src/campaign-words.ts';
 import { loadConfig } from '../src/config.ts';
@@ -45,7 +45,7 @@ test('platforms are spread round the planet and circle it at their height', () =
   const from = p.orbit, out = w.centralBody.r + shipped.height;
   assert.ok(Math.abs(w.arena.distance(p, q) - 2 * out) < 1e-6, 'across from each other');
   run(w, 10);
-  assert.ok(Math.abs(p.orbit - from - (shipped.orbitSpeed * 10 * Math.PI) / 180) < 0.01, 'sixty degrees in ten seconds');
+  assert.ok(Math.abs(p.orbit - from - fromDegrees(shipped.orbitSpeed * 10)) < 0.01, 'sixty degrees in ten seconds');
   assert.ok(Math.abs(w.arena.distance(p, w.centralBody) - out) < 1e-6);
 });
 
@@ -358,7 +358,7 @@ test('the gun finds its target faster than it follows one while it aims, and aim
   Object.assign(s, { x: p.x, y: p.y + 400 });
   const from = p.angle;
   hold(w, 0.3, [{}], ...w.ships);
-  assert.ok(Math.abs(p.angle - from - (shipped.aimTurnRate * 0.3 * Math.PI) / 180) < 0.02);
+  assert.ok(Math.abs(p.angle - from - fromDegrees(shipped.aimTurnRate * 0.3)) < 0.02);
 });
 
 test('a platform fires at a ship between it and the planet too', () => {
