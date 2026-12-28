@@ -99,6 +99,9 @@ async function midChange() {
   k.setMode('melee');
   while (k.crowd.length > 2) k.removeSeat(k.crowd.length - 1);
   for (const c of k.crowd) c.human = false;
+  // (Teams left as drawn would make another fight in every run.)
+  k.crowd[0].team = ['talon_interceptor', 'bastion_carrier'];
+  k.crowd[1].team = ['bastion_carrier', 'talon_interceptor'];
   k.setArena({ changing: true });
   k.startMatch({ seed: 3 });
   k.setRendering(true);
@@ -109,7 +112,10 @@ async function midChange() {
 test('a jump into the middle of a change of the central body shows it as far as it was', async () => {
   const p = await midChange(), { game: k } = p, at = k.world!.time;
   /** Each body in the scene: how big it is, which side of the line shows, and where that is. */
-  const look = () => k.renderer.bodies.map(({ body, obj, reveal }) => ({ name: body.name, size: obj.scale.x.toFixed(2), side: reveal.side.value, line: Math.round(reveal.line.value) + 0 })).sort((a, b) => (a.name < b.name ? -1 : 1));
+  const look = () => k.renderer.bodies.map(({ body, obj, reveal }) => ({ name: body.name, size: obj.scale.x.toFixed(3), side: reveal.side.value, line: reveal.line.value.toFixed(3) })).sort((a, b) => (a.name < b.name ? -1 : 1));
+  // A picture runs up to a step behind its fight (src/between-steps.ts). A jump's is a whole step behind, so this one is
+  // drawn like that too, and not by however much this frame has left over.
+  k.renderer.render(k.world, 0, 0, 0);
   const live = look();
   assert.equal(live.length, 2);
   k.setRendering(false);
