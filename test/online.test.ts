@@ -475,6 +475,27 @@ test('someone who comes to watch once a duel is over sees how it ended', async (
   inStep(duel);
 });
 
+test('each player knows on the result screen that the other went back to the picker, and whether a rematch would still be the same match', async () => {
+  for (const change of [(g: FakeGame) => g.setMode('gauntlet'), (g: FakeGame) => g.pick({ ship: g.config.ships[7].id }), (g: FakeGame) => g.setArena({ hazards: 'high' })]) {
+    const r = await duelUnderway();
+    finish(r);
+    const seen = () => [r.guest.online!.themInPicker, r.guest.online!.sameAgain];
+    assert.deepEqual(seen(), [false, true]);
+    r.host.online!.setReady();
+    r.settle();
+    assert.deepEqual(seen(), [false, true], 'ready, on the result screen');
+    r.host.showMenu();
+    r.settle();
+    assert.deepEqual(seen(), [true, true]);
+    change(r.host);
+    r.settle();
+    assert.deepEqual(seen(), [true, false]);
+    assert.equal(r.guest.state, 'over');
+  }
+});
+
+// ---------------------------------------------------------------- picking the arena
+
 const ODD_ARENA = { hazards: { ...NORMAL_CUSTOM, centre: 'planet', asteroids: 'packed', platforms: 'two' } as const, rule: 'slippery' };
 
 test('hazards picked one by one and a special rule are both players\', and go for the fight on both screens', async () => {
@@ -526,23 +547,4 @@ test('the Arena panel closes when the other player picks a mode without one', as
   host.setMode('gauntlet');
   r.settle();
   assert.deepEqual([guest.mode, guest.sidePage], ['gauntlet', null]);
-});
-
-test('each player knows on the result screen that the other went back to the picker, and whether a rematch would still be the same match', async () => {
-  for (const change of [(g: FakeGame) => g.setMode('gauntlet'), (g: FakeGame) => g.pick({ ship: g.config.ships[7].id }), (g: FakeGame) => g.setArena({ hazards: 'high' })]) {
-    const r = await duelUnderway();
-    finish(r);
-    const seen = () => [r.guest.online!.themInPicker, r.guest.online!.sameAgain];
-    assert.deepEqual(seen(), [false, true]);
-    r.host.online!.setReady();
-    r.settle();
-    assert.deepEqual(seen(), [false, true], 'ready, on the result screen');
-    r.host.showMenu();
-    r.settle();
-    assert.deepEqual(seen(), [true, true]);
-    change(r.host);
-    r.settle();
-    assert.deepEqual(seen(), [true, false]);
-    assert.equal(r.guest.state, 'over');
-  }
 });
