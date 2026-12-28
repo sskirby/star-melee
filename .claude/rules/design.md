@@ -8,6 +8,7 @@ paths:
   - "src/ai/**"
   - "src/audio.ts"
   - "src/campaign*"
+  - "src/dominion.ts"
   - "src/factions.ts"
   - "src/fight-cues.ts"
   - "src/gauntlet.ts"

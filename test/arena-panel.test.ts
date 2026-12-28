@@ -163,6 +163,13 @@ test('beside a special rule it says so to screen readers', async () => {
   assert.equal(p.text('btn-arena'), 'Arena:Slippery space, normal hazards, changing centre▾');
 });
 
+test('the browser remembers that the centre changes', async () => {
+  let p = await teamMelee();
+  p.game.setArena({ changing: true });
+  p = await openGame({ saved: p.page.localStorage.all() });
+  assert.equal(p.game.arena.changing, true);
+});
+
 test('the browser remembers that the centre changes, also after other hazards are picked', async () => {
   let p = await teamMelee();
   p.game.setArena({ changing: true });

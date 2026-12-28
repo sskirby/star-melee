@@ -1,4 +1,5 @@
 // How many messages the other browser may send (src/flood.ts).
+import './chance.ts';
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { FloodGuard, WorkBudget } from '../src/flood.ts';

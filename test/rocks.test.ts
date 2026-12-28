@@ -1,3 +1,4 @@
+import './chance.ts';
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { ballNormals, pickRock, ROCKS, ROCK_H, ROCK_W, rockPixels, rockSphere } from '../src/rockgen.ts';

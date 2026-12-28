@@ -2,6 +2,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { Campaign, campaignRules, type CampaignRules, parseCampaign, type CampaignState, type Outcome, type Place } from '../src/campaign.ts';
+import { raidersOf, wayOf, wayShown } from '../src/dominion.ts';
 import { actionsAt, hexInfo, outcomeText, whyNot } from '../src/campaign-words.ts';
 import { loadConfig } from '../src/config.ts';
 import { hexDistance, hexesOf, hexToward, sameHex, WAY_COUNT, wayTo, type Hex } from '../src/hex.ts';
@@ -233,8 +234,8 @@ function drifting(turns: number) {
 
 test('patrols go around an ion storm', () => {
   const { c, ship, storm } = stormInTheWay();
-  assert.ok(c.wayOf(ship).every((h) => !storm().some((o) => sameHex(o, h))), 'they go around it');
-  assert.ok(c.wayOf(ship).length > 4);
+  assert.ok(wayOf(c, ship).every((h) => !storm().some((o) => sameHex(o, h))), 'they go around it');
+  assert.ok(wayOf(c, ship).length > 4);
 });
 
 test('the panel says which way an ion storm drifts', () => {
@@ -268,7 +269,7 @@ function gated() {
 }
 
 test('patrols go in at one gate and come out at the other', () => {
-  const { c, ship } = gated(), steps = c.wayOf(ship).length;
+  const { c, ship } = gated(), steps = wayOf(c, ship).length;
   assert.ok(steps <= 4, `${steps} steps through the gate`);
   c.state.ark = c.state.from = at(8, 0);
   for (let i = 0; i < steps; i++) c.endTurn();
@@ -278,7 +279,7 @@ test('patrols go in at one gate and come out at the other', () => {
 test('patrols can\'t use a gate that the ark holds', () => {
   const { c, ship, near } = gated();
   near.held = true;
-  assert.ok(c.wayOf(ship).length >= 9, 'the long way');
+  assert.ok(wayOf(c, ship).length >= 9, 'the long way');
 });
 
 test('the ark can\'t go through from the gate that it doesn\'t hold', () => {
@@ -461,14 +462,14 @@ test('of two ways as short, the ark takes the explored one', () => {
 });
 
 test('patrols that hunt the ark go up to a storm that is over where they last saw it', () => {
-  const c = on([lies('storm', at(4, 9), ...Array.from({ length: WAY_COUNT }, (_, way) => hexToward(at(4, 9), way)))], [patrol(at(4, 2), at(4, 9))]), way = c.wayOf(c.state.places[0]);
+  const c = on([lies('storm', at(4, 9), ...Array.from({ length: WAY_COUNT }, (_, way) => hexToward(at(4, 9), way)))], [patrol(at(4, 2), at(4, 9))]), way = wayOf(c, c.state.places[0]);
   assert.equal(way.length, 5);
   assert.ok(!c.terrainAt(way.at(-1)!).length && c.terrainAt(at(4, 8)).length);
 });
 
 test('patrols neither fly into a storm nor pick a place in it to go to', () => {
   const storm = [at(4, 7), at(4, 8), at(3, 7), at(5, 7)], c = on([{ kind: 'storm', hexes: storm, heading: 1 }], [patrol(at(4, 9), at(4, 8))]), [ship] = c.state.places;
-  assert.deepEqual(c.wayOf(ship), []);
+  assert.deepEqual(wayOf(c, ship), []);
   for (let seed = 0; seed < 60; seed++) {
     const one = Campaign.start({ ...shipped, raids: { ...shipped.raids, from: Infinity } }, ships, seed), inStorm = (h: Hex) => one.terrainAt(h).some((t) => t.keepsOut);
     one.state.fleet = [];
@@ -484,7 +485,7 @@ test('patrols neither fly into a storm nor pick a place in it to go to', () => {
 test('raiders fly through a storm, so that the warning of them stays', () => {
   const c = on([lies('storm', at(4, 9), ...Array.from({ length: WAY_COUNT }, (_, way) => hexToward(at(4, 9), way)))], [{ ...at(4, 6), held: true, visited: true }, { ...patrol(at(4, 9), at(4, 6)), raid: true }]), [place, raiders] = c.state.places;
   c.uncover(at(4, 9));
-  assert.deepEqual([c.wayOf(raiders).length, c.raidersOf(place)], [3, [raiders]]);
+  assert.deepEqual([wayOf(c, raiders).length, raidersOf(c, place)], [3, [raiders]]);
 });
 
 test('patrols pass a hidden ark by, but it still has to defend the place it hides at', () => {
@@ -624,12 +625,12 @@ test('a probe is stopped by the flagship, a star and a place, and the way that i
 
 test('the way of a patrol through a gate is shown only once both gates are found', () => {
   const gate = (kind: string, h: Hex): Partial<Place> => ({ kind, name: kind, guards: [[]], ...h });
-  const c = on([], [patrol(at(4, 12), at(4, 1)), gate('gate', at(4, 2)), gate('far-gate', at(4, 10))]), [ship] = c.state.places, way = c.wayOf(ship);
+  const c = on([], [patrol(at(4, 12), at(4, 1)), gate('gate', at(4, 2)), gate('far-gate', at(4, 10))]), [ship] = c.state.places, way = wayOf(c, ship);
   assert.ok(way.some((h, i) => i && hexDistance(h, way[i - 1]) > 1));
   c.state.noticed = [1];
-  assert.ok(c.wayShown(ship).length < way.length && c.wayShown(ship).every((h) => h.col > 8));
+  assert.ok(wayShown(c, ship).length < way.length && wayShown(c, ship).every((h) => h.col > 8));
   c.state.noticed = [1, 2];
-  assert.deepEqual(c.wayShown(ship), way);
+  assert.deepEqual(wayShown(c, ship), way);
 });
 
 /** What the panel lists of a hex, by the names in the list. */

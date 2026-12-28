@@ -1,5 +1,5 @@
 // The shared helpers in fixtures.ts that a test could not tell had stopped working.
-import { test, expect, noPixels } from './fixtures.ts';
+import { test, expect, noPixels, openGame, tickUntil, waitForGame } from './fixtures.ts';
 import type { Page } from '@playwright/test';
 
 test('noPixels leaves the GPU no clearing or copying to do', async ({ page }) => {
@@ -46,3 +46,65 @@ for (const [family, font, width] of [['system-ui', 'DejaVu Sans', 855.7], ['Aria
     expect(await widthIn(page, family)).toBeCloseTo(width, 0);
   });
 }
+
+/** What this page draws by chance, and its next room code or token. */
+const draws = (page: Page) => page.evaluate(() => {
+  const numbers = (n: number) => [...crypto.getRandomValues(new Uint32Array(n))];
+  return { chance: [Math.random(), Math.random()], seed: numbers(1), code: numbers(5) };
+});
+
+test('chance gives every page the same numbers, also once it is loaded again, but no two the same room code', async ({ page, context }) => {
+  const file = '/config/game.json'; // (no game there, which would draw too)
+  await page.goto(file);
+  const first = await draws(page), other = await context.newPage();
+  await page.reload();
+  await other.goto(file);
+  for (const again of [await draws(page), await draws(other)]) {
+    expect(again.chance).toEqual(first.chance);
+    expect(again.seed).toEqual(first.seed);
+    expect(again.code).not.toEqual(first.code);
+  }
+});
+
+test('the teams that the game draws are the same each time it is opened', async ({ page }) => {
+  await openGame(page);
+  const teams = () => page.evaluate(() => { const k = window.kirbyMelee; k.setMode('team'); return k.picks.map((p) => String(p.team)); });
+  const first = await teams();
+  await page.reload();
+  await waitForGame(page);
+  expect(await teams()).toEqual(first);
+  expect(first[0]).not.toBe(first[1]);
+});
+
+test('a fight has the same seed however much was drawn for the looks before it, as models are built on a timer', async ({ page }) => {
+  await openGame(page);
+  const seeds = (looks: number) => page.evaluate((looks) => {
+    const k = window.kirbyMelee;
+    k.setRendering(false);
+    for (let i = 0; i < looks; i++) Math.random();
+    k.startMatch();
+    return [k.world!.seed, crypto.getRandomValues(new Uint32Array(1))[0]]; // (the second as for a match online)
+  }, looks);
+  const first = await seeds(0);
+  await page.reload();
+  await waitForGame(page);
+  expect(await seeds(1000)).toEqual(first);
+});
+
+test('tickUntil plays on until it is so', async ({ page }) => {
+  await openGame(page);
+  await page.evaluate(() => {
+    const k = window.kirbyMelee;
+    Object.assign(window, { played: 0 });
+    k.tick = () => { (window as unknown as { played: number }).played++; };
+  });
+  const played = () => page.evaluate(() => (window as unknown as { played: number }).played);
+  await tickUntil(page, async () => await played() > 12, { step: 5 });
+  expect(await played()).toBe(15);
+});
+
+test('tickUntil says what never came', async ({ page }) => {
+  await openGame(page);
+  await page.evaluate(() => window.kirbyMelee.setRendering(false));
+  await expect(tickUntil(page, async () => 'the moon' === String(1), { timeout: 100 })).rejects.toThrow('the moon');
+});
