@@ -7,6 +7,8 @@ import { Mesh, RingGeometry, ShaderMaterial, type MeshBasicMaterial } from 'thre
 import { openGame } from './bare-game.ts';
 import { BetweenSteps } from '../src/between-steps.ts';
 import { waveReach } from '../src/sim/bend.ts';
+import { speedOf } from '../src/motion.ts';
+import type { Moving, Point } from '../src/entities.ts';
 import type { CentralBodyView } from '../src/views/central-body.ts';
 import type { CentralBodyKind } from '../src/types.ts';
 
@@ -45,6 +47,13 @@ for (const [from, to] of [['star', 'planet'], ['planet', 'blackHole'], ['blackHo
   const { r, play } = await afterLoss({ from, to });
   play(1);
   for (const v of r.bodies) for (const m of shadersOf(v)) assert.equal(m.uniforms.revealLine, v.reveal.line);
+});
+
+test('halfway through the change, the line is at the middle of the body', async () => {
+  const { k, w, r, play } = await afterLoss();
+  play(k.config.game.centralBody.change.delaySeconds);
+  while (w.bodyChange!.since < k.config.game.centralBody.change.seconds / 2) play(1 / 60);
+  assert.ok(Math.abs(linesOf(r.bodies[0])) < 0.1, `${linesOf(r.bodies[0])} radii`);
 });
 
 test('nothing of the new body shows before the old one starts to go', async () => {
@@ -89,6 +98,9 @@ test('it grows and its line moves between two steps too', async () => {
   assert.deepEqual([w.centralBody.r, w.bodyChange!.since], after);
 });
 
+/** How squarely a place beside the middle of `e` is behind it, as it flies: 1 right behind, -1 in front. */
+const behind = (e: Moving, at: Point) => -(at.x * e.vx + at.y * e.vy) / (Math.hypot(at.x, at.y) * speedOf(e));
+
 for (const what of ['mines', 'platforms'] as const) {
   /** One of a new planet's, `seconds` after the loss, and what it is drawn with. */
   const launched = async (seconds: number) => {
@@ -96,7 +108,7 @@ for (const what of ['mines', 'platforms'] as const) {
     play(seconds);
     const [e] = w[what], { obj } = r.views.get(e.id)!, rings: Mesh<RingGeometry, MeshBasicMaterial>[] = [];
     obj.traverse((o) => { if (o instanceof Mesh && o.geometry instanceof RingGeometry) rings.push(o); });
-    return { e, obj, flame: obj.children.at(-1)!, ring: rings[0].material.opacity, play };
+    return { e, r, obj, flame: obj.children.at(-1)!, ring: rings[0].material.opacity, play };
   };
 
   test(`${what} are launched small, and are full grown in their orbits`, async () => {
@@ -111,6 +123,19 @@ for (const what of ['mines', 'platforms'] as const) {
     const { e, flame } = await launched(4.35);
     assert.ok(e.presence! < 1);
     assert.equal(flame.visible, false);
+  });
+
+  test(`the flame of ${what} is at the end that they fly away from`, async () => {
+    const { e, flame } = await launched(2.5);
+    assert.ok(behind(e, flame.position) > 0.99, `${behind(e, flame.position)}`);
+  });
+
+  test(`the sparks of ${what} come from the flame`, async () => {
+    const { e, r, obj, flame, play } = await launched(2.5), sparks: { x: number; y: number }[] = [];
+    r.spawnParticles = (x, y) => { sparks.push({ x: x - e.x, y: y - e.y }); };
+    play(1 / 60);
+    const { x, y } = flame.position, size = obj.scale.x;
+    assert.ok(sparks.some((s) => Math.hypot(s.x - x * size, s.y - y * size) < 0.5), JSON.stringify(sparks));
   });
 
   test(`the ring round ${what} is faint until they are armed`, async () => {

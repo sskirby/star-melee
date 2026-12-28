@@ -7,10 +7,12 @@ test.describe('on a phone', () => {
   const { defaultBrowserType: _, ...phone } = devices['iPhone 15 landscape'];
   test.use(phone);
 
-  test('hazards picked one by one and a rule are there in the fight', async ({ page }) => {
+  test('hazards picked one by one, a rule and a changing centre are there in the fight', async ({ page }) => {
     await noPixels(page);
     await openGame(page);
+    await page.evaluate(() => window.kirbyMelee.setMode('melee'));
     await page.locator('#btn-arena').tap();
+    await page.locator('[data-changing="true"]').tap();
     await page.locator('[data-rule="slippery"]').tap();
     await page.locator('[data-level="custom"]').tap();
     await page.locator('[data-hazard="centre"] [data-choice="planet"]').tap();
@@ -21,7 +23,7 @@ test.describe('on a phone', () => {
     await expect(page.locator('#arena')).toHaveCount(0);
     await page.locator('#btn-fight').tap();
     await expect(page.locator('#fight-rule')).toContainText('Slippery space');
-    expect(await page.evaluate(() => window.kirbyMelee.world!.platforms.length)).toBe(2);
+    expect(await page.evaluate(() => { const w = window.kirbyMelee.world!; return [w.platforms.length, w.bodyChanges]; })).toEqual([2, true]);
   });
 });
 

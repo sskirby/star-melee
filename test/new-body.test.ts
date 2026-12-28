@@ -148,6 +148,8 @@ const things = (w: World) => [...w.mines, ...w.platforms];
 const heights = (w: World) => things(w).map((m) => w.arena.distance(m, w.centralBody) - w.centralBody.r);
 /** How squarely it flies away from the body: 1 straight up, 0 along its orbit, -1 straight down. */
 const climb = (w: World, e: Mine | Platform) => (w.arena.dx(w.centralBody, e) * e.vx + w.arena.dy(w.centralBody, e) * e.vy) / (w.arena.distance(w.centralBody, e) * speedOf(e));
+/** How squarely it flies along its orbit: 1 the way it circles, -1 against it. */
+const along = (w: World, e: Mine | Platform) => (w.arena.dx(w.centralBody, e) * e.vy - w.arena.dy(w.centralBody, e) * e.vx) / (w.arena.distance(w.centralBody, e) * speedOf(e));
 /** A planet with mines and platforms has begun to turn into a star. */
 function diving(): World { const w = fromTo('planet', 'star', armed); run(w, delaySeconds + 0.1); return w; }
 /** Halfway through a change to a planet with mines and platforms, which have just been launched. */
@@ -164,6 +166,11 @@ test('the mines and platforms of a planet that goes dive into it', () => {
   assert.deepEqual(things(w), []);
 });
 
+test('they leave their orbits flying along them', () => {
+  const w = diving();
+  for (const e of things(w)) assert.ok(along(w, e) > 0.8, `${along(w, e)}`);
+});
+
 test('nothing can touch them while they dive', () => assert.deepEqual(structures(diving()), []));
 
 test('those of a new planet leave its surface straight up', () => {
@@ -178,6 +185,15 @@ test('they come into their orbits flying along them', () => {
   const w = rising(), high = () => things(w).every((e) => e.presence! > 0.95);
   until(w, high, 5);
   for (const e of things(w)) assert.ok(Math.abs(climb(w, e)) < 0.3, `${climb(w, e)}`);
+});
+
+test('they come into their orbits without a jump', () => {
+  const w = rising();
+  for (let t = 0; t < 4; t += w.dt) {
+    const was = things(w).map(({ x, y }) => ({ x, y }));
+    w.step();
+    things(w).forEach((e, i) => assert.ok(w.arena.distance(was[i], e) < 10, `after ${t} s`));
+  }
 });
 
 test('a platform\'s orbit is as high above the new body as the rules say', () => {
