@@ -104,6 +104,11 @@ test('two ships that others destroyed within a second are no double loss', () =>
   assert.deepEqual(kinds(fight(loss('A', 0, 10), loss('B', 1, 10.5))), []);
 });
 
+test('a ship lost to one that another destroys a moment later is no double loss', () => {
+  const first = loss('A', 0, 10), second = loss('B', 1, 10.5);
+  assert.deepEqual(kinds(fight({ ...first, killer: { id: second.id, ship: 'B', distance: 200 } }, second)), []);
+});
+
 test('a long shot at the same kind of ship tells the two apart', () => {
   assert.deepEqual(lines(fight(loss('Hero', 0, 10, { killer: { id: 1, ship: 'Hero', distance: 1000 } }))), ['Hero got other Hero from 1000']);
 });
@@ -151,6 +156,15 @@ test('a win with next to no crew is a close call', () => {
 
 test('a win with much of the crew left is no close call', () => {
   assert.deepEqual(kinds(won(0.6)), []);
+});
+
+test('a win by the last ship of a side with next to no crew is a close call', () => {
+  const partner = byId('talon_interceptor'), w = new World(still, seated([partner, partner, byId('bastion_carrier')], { sides: [0, 0, 1] }), { seed: 2 }), [first, last, enemy] = w.ships, log = new FightLog(w);
+  last.crew = 1;
+  for (const s of [first, enemy]) w.damageShip(s, 999);
+  log.look(steps(59));
+  w.winner = 0;
+  assert.deepEqual(lines({ losses: log.losses, steps: steps(60), world: w }), [`${TALON} with 1`]);
 });
 
 test('a win with more ships to come is no close call', () => {
@@ -217,6 +231,30 @@ test('a mod can do without any', () => {
 test('no crash is told with the line of another while there are others', () => {
   const four = [10, 20, 30, 40].map((at) => crash('A', 0, at)), centralBody = ['one', 'two', 'three', 'four'];
   assert.deepEqual(lines(fight(...four), { ...rules(), roasts: { ...rules().roasts, centralBody } }).toSorted(), centralBody.toSorted());
+});
+
+/** What is said of a one-sided loss in this line. */
+const oneSided = (line: string, change: Partial<FightLoss>): string[] =>
+  lines(fight(loss('A', 0, 10, { dealt: 0, ...change })), rules({ lines: { ...LINES, mismatch: [line] } }));
+
+test('a name with "The" of its own is not told with two', () => {
+  assert.deepEqual(oneSided('Stop the {killer}. The {killer} got {ship}.', { killer: { id: 1, ship: 'The Kraken', distance: 200 } }), ['Stop the Kraken. The Kraken got A.']);
+});
+
+test('a name keeps its "The" where the line has none', () => {
+  assert.deepEqual(oneSided('{killer} got {ship}.', { killer: { id: 1, ship: 'The Kraken', distance: 200 } }), ['The Kraken got A.']);
+});
+
+test('a ship lost to its double is told with one "the", also if its name has one', () => {
+  assert.deepEqual(oneSided('The {ship} lost.', { ship: 'The Thing', killer: { id: 1, ship: 'The Thing', distance: 200 } }), ['The other Thing lost.']);
+});
+
+test('a word that a line can\'t have stays as it is', () => {
+  assert.deepEqual(oneSided('{nothing} and {constructor}', {}), ['{nothing} and {constructor}']);
+});
+
+test('a line about a one-sided loss tells the crew as lost, not as what the ship brought', () => {
+  assert.deepEqual(config.highlights.lines.mismatch.filter((l) => l.includes('brought')), []);
 });
 
 /** A fight for each kind of highlight that has lines of its own. */
