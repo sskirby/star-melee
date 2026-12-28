@@ -211,10 +211,14 @@ const near = (a: number, b: number, what: string) => assert.ok(Math.abs(a - b) <
 const roar = shipped.sounds!.jetBlast.layers!, jetsBlow = config.centralBody.ionJets!.duration;
 
 for (const [when, seconds] of [['in a fight', jetsBlow], ['at half speed', jetsBlow * 2], ['when it starts again with 1 s left', 1]] as const) {
-  test(`the roar of jets is loud until they fade, and then fades too, ${when}`, () => {
-    for (const layer of roar) near(seconds - fadesFrom(layer, seconds), 0.2 * jetsBlow, layer.wave!); // (JETS in src/views/hazard.ts)
+  test(`the roar of jets is loud until about half a second before they end, ${when}`, () => {
+    for (const layer of roar) near(seconds - fadesFrom(layer, seconds), 0.5, layer.wave!); // (as they are seen to fade in a fight: JETS in src/views/hazard.ts)
   });
 }
+
+test('a layer with both a fade-out and a hold goes by its fade-out', () => {
+  near(fadesFrom({ duration: 'time', hold: 1, fadeOut: 0.5 }, 5), 4.5, 'fades from');
+});
 
 test('every layer of the roar of jets lasts as long as they do', () => {
   assert.deepEqual(roar.map((layer) => layer.duration), roar.map(() => 'time'));
