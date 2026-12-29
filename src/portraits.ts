@@ -14,7 +14,8 @@ import { ROCKS } from './rockgen.ts';
 import { buildRock } from './rocks.ts';
 import { jobsInFlight } from './texture-jobs.ts';
 import { rollTheme } from './theme.ts';
-import type { GameConfig, ShipConfig } from './types.ts';
+import { placeModel } from './place-models.ts';
+import type { CampaignPlace, GameConfig, ShipConfig } from './types.ts';
 
 /** How many pixels a picture is across. */
 const SIZE = 192;
@@ -26,7 +27,7 @@ const FLAME = 0.35;
 export interface Portrait { canvas: HTMLCanvasElement; /** For an <img>. */ url: string }
 
 /** Something to picture, of any size, around the middle. */
-interface Model { obj: THREE.Object3D; /** What it measures from side to side. Worked out, if left out. */ across?: number; free: () => void }
+interface Model { obj: THREE.Object3D; /** What it measures from side to side. Worked out, if left out. */ across?: number; pixels?: number; free: () => void }
 
 /** (The flagship has the id of the ship it is made from.) */
 const shipKey = (cfg: ShipConfig): string => `ship ${cfg.id} ${cfg.model.type}`;
@@ -57,6 +58,9 @@ export class Portraits {
 
   /** A planet of this type (game.json variety.centralBodyTypes), or of any: which, and its looks, go by the number. */
   planet(game: GameConfig, seed: number, type?: string): Portrait | null { return this.get(`planet ${seed} ${type}`, () => planetModel(game, seed, type)); }
+
+  /** A place on the campaign's map: which of its looks, if there are several, goes by the number. */
+  place(look: CampaignPlace['look'], seed: number): Portrait | null { return this.get(`place ${look} ${seed}`, () => { const obj = placeModel(look, seed); return { obj, pixels: 320, free: () => freeTree(obj) }; }); }
 
   /** A star or a black hole with its disc: which of them, if there are several, and its looks go by the number. */
   body(game: GameConfig, seed: number, kind: 'star' | 'blackHole'): Portrait | null { return this.get(`${kind} ${seed}`, () => bodyModel(game, seed, kind)); }
@@ -94,7 +98,7 @@ export class Portraits {
     this.arrived();
   }
 
-  private draw({ obj, across }: Model): Portrait {
+  private draw({ obj, across, pixels: SIZE = 192 }: Model): Portrait {
     const { gl, scene: { environment } } = this.main();
     if (!this.scene) addLights(this.scene = new THREE.Scene());
     const { scene } = this, holder = new THREE.Group();

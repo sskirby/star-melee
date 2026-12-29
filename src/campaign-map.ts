@@ -17,6 +17,8 @@ import { runBands } from './texture-jobs.ts';
 import { skyPalettes } from './views/sky.ts';
 import type { Campaign, Place } from './campaign.ts';
 import { type Mover, movesOf, wayOf, wayShown } from './dominion.ts';
+import { bolt, cloudAt, type CloudLook } from './cloud-looks.ts';
+import { hasPlaceModel } from './place-models.ts';
 import type { Portraits } from './portraits.ts';
 import type { Terrain } from './terrain.ts';
 import type { CampaignTerrain, Color, GameConfig, ShipConfig } from './types.ts';
@@ -56,6 +58,14 @@ const OURS = '#5fd68a', DANGER = '#ff9a80', REACH = '#7fbeff', INK = '#dfe6f3';
 const SIGNALS = [{ line: '#8fe9ff', fill: 'rgba(110,225,255,0.24)' }, { line: '#e3a6ff', fill: 'rgba(205,120,255,0.24)' }] as const;
 /** The clouds of terrain. */
 const CLOUDS = { nebula: ['rgba(255,95,170,0.5)', 'rgba(70,190,220,0.42)', 'rgba(170,90,230,0.48)'], storm: ['rgba(90,60,200,0.42)', 'rgba(60,80,170,0.4)', 'rgba(150,120,255,0.25)'] } as const;
+const LOOK = (): string => (window as unknown as { LOOK?: string }).LOOK ?? '';
+const PLATES: Record<string, string> = { mine: '#ffb84a', wrecks: '#ffb84a', derelict: '#ffb84a', lastArk: '#ffb84a', convoy: '#ffb84a', station: '#7fe0a0', shipyard: '#7fe0a0', refugees: '#7fe0a0', market: '#7fe0a0', call: '#7fe0a0', rival: '#7fe0a0', gate: '#ff7a6b', relay: '#ff7a6b', listeningPost: '#ff7a6b', vault: '#6ff5dc', nest: '#b8ff4a' };
+const GLYPHS: Record<string, string> = {
+  mine: 'M4 20L15 9M8 5c5-2 10 0 13 7M13 11l-3-3', station: 'M12 3a9 9 0 1 0 0 18 9 9 0 0 0 0-18M12 9a3 3 0 1 0 0 6 3 3 0 0 0 0-6M12 3v6M12 15v6M3 12h6M15 12h6', shipyard: 'M14 6a5 5 0 0 0-6 6l-5 5 4 4 5-5a5 5 0 0 0 6-6l-3 3-4-4z',
+  gate: 'M12 2c-5 0-7 5-7 10s2 10 7 10 7-5 7-10-2-10-7-10M12 6c-3 0-3 3-3 6s0 6 3 6 3-3 3-6 0-6-3-6', relay: 'M12 10v11M8 21h8M12 7v.1M8 11a5 5 0 0 1 0-8M16 11a5 5 0 0 0 0-8M5 14A9 9 0 0 1 5 1M19 14a9 9 0 0 0 0-13', listeningPost: 'M4 6a10 10 0 0 0 14 14zM11 13l6-7M17 5v.1M9 19l-2 3',
+  refugees: 'M8 11a3 3 0 1 0 0-6 3 3 0 0 0 0 6M2 20c0-8 12-8 12 0M16 11a3 3 0 1 0-1-6M17 14c3 0 5 2 5 6', market: 'M3 9l2-5h14l2 5M3 9c0 4 6 4 6 0 0 4 6 4 6 0 0 4 6 4 6 0M5 13v8h14v-8', vault: 'M12 2l9 9-9 11-9-11zM3 11h18M12 2l-4 9 4 11 4-11z', convoy: 'M2 7h12v10H2zM14 11h5l3 3v3h-8M6 20v.1M18 20v.1',
+  call: 'M12 3v11M12 19v.5M4 4a12 12 0 0 0 0 14M20 4a12 12 0 0 1 0 14', wrecks: 'M4 20l7-7M13 11l7-8-9 4zM4 9l4 2M15 20l-2-4M20 13l-3 1', nest: 'M12 3c-4 0-7 7-7 11a7 7 0 0 0 14 0c0-4-3-11-7-11M9 12l3 2 3-2', lastArk: 'M12 2l3 6-3 3 3 3-3 8-4-7V8z', derelict: 'M12 2l7 18-7-4-7 4z',
+};
 const TONES = { ours: OURS, danger: DANGER, goods: GOODS } as const;
 
 export interface MapSize {
@@ -310,7 +320,36 @@ export class MapPainter {
   }
 
   /** Nebulas and storms: soft cloud that runs over the edges of their hexes. */
+  private readonly cloudPictures = new Map<string, { canvas: HTMLCanvasElement; x: number; y: number; w: number; h: number }>();
   private paintClouds(g: CanvasRenderingContext2D): void {
+    const style = LOOK(), { campaign: c } = this.view!;
+    if (style) {
+      for (const [i, t] of c.terrain.entries()) {
+        const kind = c.terrainOf(t), hexes = t.hexes.filter((h) => c.isSeen(h)).map(hexCentre);
+        const look: CloudLook | null = kind.look === 'nebula' ? 'nebula' : kind.look === 'belt' ? 'dust' : kind.look === 'storm' ? (style.includes('2') ? 'cyclone' : style.includes('3') ? 'plasma' : 'thunderhead') : null;
+        if (!look || !hexes.length) continue;
+        const key = `${i} ${look} ${JSON.stringify(hexes)} ${this.size.width} ${this.size.height}`;
+        let pic = this.cloudPictures.get(key);
+        if (!pic) {
+          const spots = hexes.map((h) => spotOf(h, this.size)), pad = this.size.hex * 1.6, x0 = Math.min(...spots.map((s) => s.x)) - pad, y0 = Math.min(...spots.map((s) => s.y)) - pad;
+          const w = Math.max(...spots.map((s) => s.x)) + pad - x0, h = Math.max(...spots.map((s) => s.y)) + pad - y0, canvas = document.createElement('canvas');
+          canvas.width = Math.ceil(w); canvas.height = Math.ceil(h);
+          const q = canvas.getContext('2d')!, image = q.createImageData(canvas.width, canvas.height), at = cloudAt(look, hexes, c.state.seed + i * 13);
+          const { hex, width, top, across, deep } = this.size;
+          for (let py = 0; py < canvas.height; py++) {
+            const far = (y0 + py - top) / (deep * FAR * TILT * hex), down = far / (FAR + (1 - FAR) * far), scale = FAR / (1 - (1 - FAR) * down), y = down * deep - 1 - MARGIN;
+            for (let px = 0; px < canvas.width; px++) {
+              const x = (x0 + px - width / 2) / (scale * hex) + across / 2 - Math.sqrt(3) / 2 - MARGIN, [r, gg, b, a] = at(x, y);
+              image.data.set([r, gg, b, a * 255], (py * canvas.width + px) * 4);
+            }
+          }
+          q.putImageData(image, 0, 0);
+          this.cloudPictures.set(key, pic = { canvas, x: x0, y: y0, w: canvas.width, h: canvas.height });
+        }
+        g.drawImage(pic.canvas, pic.x, pic.y, pic.w, pic.h);
+      }
+      return;
+    }
     g.save();
     for (const { h, kind, own } of this.terrainInSight('nebula', 'storm')) {
       const rng = makeRng(own), centre = hexCentre(h), colors = CLOUDS[kind.look as keyof typeof CLOUDS];
@@ -337,11 +376,32 @@ export class MapPainter {
         g.restore();
         const [one, two] = t.hexes;
         if (kind.leads && c.isCharted(h) && sameHex(h, one)) this.dotted(g, one, two);
+      } else if (kind.look === 'belt' && LOOK()) {
+        for (const k of Array.from({ length: 24 }, (_, k) => k)) {
+          const dx = rng.range(-0.95, 0.95), dy = rng.range(-0.85, 0.85), size = 0.07 + 0.26 * rng() ** 3;
+          g.globalAlpha = 0.65 + 0.35 * rng();
+          picture(g, portraits.rock(own % 40 + k % 5), x + dx * s, spot.y + dy * s, size * s, own + k);
+        }
+        g.globalAlpha = 1;
       } else if (kind.look === 'belt') {
         for (let k = 0; k < 7; k++) {
           const dx = rng.range(-0.75, 0.75), dy = rng.range(-0.6, 0.6), size = rng.range(0.16, 0.42);
           picture(g, portraits.rock(own % 40 + k % 3), x + dx * s, y + s * HOVER + dy * s, size * s, own + k);
         }
+      } else if (LOOK()) {
+        if (LOOK().includes('3')) continue;
+        const cyclone = LOOK().includes('2'), a = rng() * FULL_TURN, long = cyclone ? 0.55 : 0.75;
+        if (rng() < 0.3) continue;
+        const from: [number, number] = [x + Math.cos(a) * s * long, spot.y + Math.sin(a) * s * long * 0.7], to: [number, number] = [2 * x - from[0] + rng.range(-0.2, 0.2) * s, 2 * spot.y - from[1]];
+        g.save();
+        g.globalCompositeOperation = 'lighter';
+        g.save(); g.translate(...from); glow(g, s * 0.75, 'rgba(150,130,255,0.6)'); g.restore();
+        g.lineJoin = g.lineCap = 'round';
+        for (const { pts, strength } of bolt(rng, from, to)) for (const [w, color] of [[0.16, 'rgba(120,90,255,0.22)'], [0.065, 'rgba(170,150,255,0.6)'], [0.024, '#ffffff']] as const) {
+          g.beginPath(); for (const p of pts) g.lineTo(...p);
+          g.strokeStyle = color; g.lineWidth = s * w * (0.35 + 0.65 * strength); g.globalAlpha = 0.35 + 0.65 * strength; g.stroke();
+        }
+        g.restore();
       } else {
         g.save();
         g.strokeStyle = '#d9c8ff';
@@ -466,7 +526,21 @@ export class MapPainter {
     if (place.held) onMap(g, spot, () => { g.beginPath(); g.arc(0, 0, s * 0.74, 0, FULL_TURN); g.strokeStyle = OURS; g.lineWidth = 2; g.stroke(); });
     shadow(g, spot, 0.5);
     if (here) g.globalAlpha = 0.55; // the ark is over it
-    if (kind.look === 'planet') picture(g, portraits.planet(game, own, kind.planet), x, y, s * 1.35);
+    const style = LOOK(), tone = PLATES[kind.look] ?? (kind.look === 'planet' ? '#7fbeff' : null);
+    if (style.includes('C') && tone) onMap(g, spot, () => {
+      g.beginPath(); g.arc(0, s * 0.07, s * 0.78, 0, FULL_TURN); g.fillStyle = 'rgba(4,7,15,0.9)'; g.fill();
+      g.beginPath(); g.arc(0, 0, s * 0.78, 0, FULL_TURN); const f = g.createRadialGradient(0, 0, s * 0.1, 0, 0, s * 0.78); f.addColorStop(0, '#2a3550'); f.addColorStop(1, '#111827'); g.fillStyle = f; g.fill();
+      g.strokeStyle = tone; g.lineWidth = s * 0.055; g.stroke();
+      g.globalAlpha = 0.35; g.beginPath(); g.arc(0, 0, s * 0.66, 0, FULL_TURN); g.lineWidth = s * 0.02; g.stroke(); g.globalAlpha = 1;
+    });
+    if (style.includes('B') && GLYPHS[kind.look]) {
+      const r = s * 0.52; g.save(); g.translate(x, y);
+      g.beginPath(); g.arc(0, 0, r, 0, FULL_TURN); g.fillStyle = '#0d1424'; g.fill(); g.strokeStyle = tone!; g.lineWidth = s * 0.06; g.stroke();
+      g.scale(r * 1.25 / 24, r * 1.25 / 24); g.translate(-12, -12); g.strokeStyle = g.fillStyle = tone!; g.lineWidth = 2.1; g.lineCap = g.lineJoin = 'round';
+      g.stroke(new Path2D(GLYPHS[kind.look])); g.restore();
+    } else if (/[AC]/.test(style) && kind.look === 'wrecks') for (const [k, dx, dy, big] of [[0, -0.22, 0.12, 1.05], [1, 0.36, -0.22, 0.85]] as const) brokenArk(g, ship(c.rules.dominion[(own + k) % Math.max(1, c.rules.dominion.length)]), x + dx * s, y + dy * s, s * big);
+    else if (/[AC]/.test(style) && hasPlaceModel(kind.look)) picture(g, portraits.place(kind.look, kind.look === 'mine' || kind.look === 'listeningPost' ? own % 4 : 0), x, y - s * 0.04, s * 1.62);
+    else if (kind.look === 'planet') picture(g, portraits.planet(game, own, kind.planet), x, y, s * 1.35);
     else if (kind.look === 'mine') for (const [k, dx, dy, big] of [[0, -0.3, -0.05, 0.72], [1, 0.32, 0.14, 0.6], [2, 0.1, -0.42, 0.42]] as const) picture(g, portraits.rock(own + k), x + dx * s, y + dy * s, big * s, own + k);
     else if (kind.look === 'station') station(g, x, y, s * 0.62);
     else if (kind.look === 'shipyard') shipyard(g, x, y, s * 0.72);
