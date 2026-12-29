@@ -30,7 +30,7 @@ function SeatHead({ g, i, skill, keys }: PlayerProps & { skill: ReactNode; keys:
   return (
     // (On a phone in one line, but for a computer's skill, to leave the room to the ships.)
     <div className={cx('mb-2 flex shrink-0 flex-col gap-1 phone:mb-1', mine && cx('phone:flex-row phone:items-center phone:gap-2', pick.ready && 'phone:pr-[84px]'))}>
-      <h2 className={cx('m-0 flex h-6 items-center text-lg whitespace-pre text-(--pc) phone:h-5 phone:text-sm', mine && 'phone:shrink-0', pick.ready && cx('pr-[84px]' /* the READY tag */, mine && 'phone:pr-0'))}>
+      <h2 id={`player-name-${i}`} className={cx('m-0 flex h-6 items-center text-lg whitespace-pre text-(--pc) phone:h-5 phone:text-sm', mine && 'phone:shrink-0', pick.ready && cx('pr-[84px]' /* the READY tag */, mine && 'phone:pr-0'))}>
         <span className="name truncate">{mine ? `Player ${i + 1}` : o ? o.nameOf(i) : `Computer ${i + 1}`}</span>{o && mine && !pick.ready && <span className="shrink-0"> (you)</span>}{pick.away && !mine && <span className="shrink-0 [display:none] phone:[display:inline]"> (away)</span>}
       </h2>
       <div className={cx('flex items-center gap-1.5', mine && !o ? 'min-h-8 phone:min-h-6' /* the names of keys can be long */ : 'h-8 phone:h-6', mine ? 'phone:min-w-0 phone:flex-1' : (pick.human || !host) && 'phone:[display:none]')}>
@@ -42,10 +42,13 @@ function SeatHead({ g, i, skill, keys }: PlayerProps & { skill: ReactNode; keys:
     </div>);
 }
 
+// On a phone what is drawn in a seat is about 20 px high: a finger may land this far round it, over the name above it and the gap under it.
+const SEAT_TAP = 'phone:relative phone:after:absolute phone:after:-top-3 phone:after:-bottom-1';
+
 const RemoveSeat = ({ g, i }: PlayerProps) => {
   const who = g.picks[i].human ? 'player' : 'computer';
   return g.seating.mayRemoveSeat(i)
-    ? <Button className="remove px-2 py-0.5 text-xs phone:px-1 phone:text-2xs" aria-label={`Remove ${who} ${i + 1}`} title={`Remove this ${who}`} onClick={() => g.seating.removeSeat(i)}>✕</Button>
+    ? <Button className={cx('remove px-2 py-0.5 text-xs phone:px-1 phone:text-2xs', SEAT_TAP, 'phone:after:-left-0.5 phone:after:-right-2')} aria-label={`Remove ${who} ${i + 1}`} title={`Remove this ${who}`} onClick={() => g.seating.removeSeat(i)}>✕</Button>
     : null;
 };
 
@@ -103,13 +106,14 @@ function Pilots({ g, side }: GameProps & { side: number }) {
             ? <ChipButton className="skill" label={`Skill of ${seatName(g, i)}: ${SKILL_NAMES[pick.skill]}. Change it`} onClick={() => g.setSkill(i, SKILLS[(SKILLS.indexOf(pick.skill) + 1) % SKILLS.length])}>{SKILL_NAMES[pick.skill]}</ChipButton>
             : <span className="opacity-75">{SKILL_NAMES[pick.skill]}</span>)}
           {g.mayPick(i) && !g.seating.inMission && <ChipButton className="switch disabled:opacity-35" disabled={!g.seating.maySwitchSide(i)} label={`Move ${seatName(g, i)} to the ${TEAM_NAMES[1 - side].toLowerCase()}`} onClick={() => g.seating.switchSide(i)}>⇄</ChipButton>}
-          {g.seating.mayRemoveSeat(i) && <ChipButton className="remove" label={`Remove ${seatName(g, i)}`} onClick={() => g.seating.removeSeat(i)}>✕</ChipButton>}
+          {g.seating.mayRemoveSeat(i) && <ChipButton className="remove phone:after:-right-2" label={`Remove ${seatName(g, i)}`} onClick={() => g.seating.removeSeat(i)}>✕</ChipButton>}
         </li>))}
     </ul>);
 }
 
 const ChipButton = ({ label, className, children, ...props }: { label: string; className: string; disabled?: boolean; onClick: () => void; children: ReactNode }) => (
-  <Button className={cx('px-2 py-0.5 text-xs phone:px-1.5 phone:py-0 phone:text-2xs', className)} aria-label={label} title={label} {...props}>{children}</Button>);
+  // (As SEAT_TAP: half the gap between two chips to each side, so that no touch is another's.)
+  <Button className={cx('px-2 py-0.5 text-xs phone:px-1.5 phone:py-0 phone:text-2xs phone:relative phone:after:absolute phone:after:-inset-x-0.5 phone:after:-inset-y-2', className)} aria-label={label} title={label} {...props}>{children}</Button>);
 
 /** The seats that nobody has: how to fill them. */
 function OpenSeats({ g }: GameProps) {
@@ -239,7 +243,7 @@ export function rematchCrowdNote(g: Game): string {
 function SeatColumn({ g, i }: PlayerProps) {
   const pick = g.picks[i], mine = g.seating.mayKeep(i);
   return (
-    <Panel color={g.colors[i]} data-player={i} className={cx('player seat flex flex-col px-3 py-3 phone:px-2 phone:py-1.5', mine ? 'flex-[1.35] min-w-[230px] phone:min-w-[200px]' : 'flex-1 min-w-[190px] phone:min-w-[160px]', pick.ready && 'shadow-[0_0_24px_-6px_var(--pc)]')}>
+    <Panel color={g.colors[i]} data-player={i} role="group" aria-labelledby={`player-name-${i}`} className={cx('player seat flex flex-col px-3 py-3 phone:px-2 phone:py-1.5', mine ? 'flex-[1.35] min-w-[230px] phone:min-w-[200px]' : 'flex-1 min-w-[190px] phone:min-w-[160px]', pick.ready && 'shadow-[0_0_24px_-6px_var(--pc)]')}>
       <SeatHead g={g} i={i} skill={<SkillPicker g={g} i={i} hidden={false} bare />} keys={!g.touchUi && <PickerKeys g={g} i={i} at={g.seating.teamRow(pick) ? 'melee' : 'budget'} />} />
       <ReadyTag shown={!!pick.ready} />
       <OwnTeam g={g} i={i} />
@@ -250,9 +254,9 @@ function SeatColumn({ g, i }: PlayerProps) {
 function SideColumn({ g, side }: GameProps & { side: number }) {
   const here = g.seating.crowd.flatMap((p, i) => (p.side === side ? [i] : [])), byKeys = g.touchUi ? [] : here.filter((i) => (g.online ? i === g.online.me : g.seating.crowd[i].human));
   return (
-    <Panel color={g.config.game.render.teamColors[TEAMS[side]][0]} data-side={side} className="team-side flex w-[480px] min-w-[270px] flex-1 flex-col px-3.5 py-3 phone:min-w-[220px] phone:px-2 phone:py-1.5">
+    <Panel color={g.config.game.render.teamColors[TEAMS[side]][0]} data-side={side} role="group" aria-labelledby={`team-name-${side}`} className="team-side flex w-[480px] min-w-[270px] flex-1 flex-col px-3.5 py-3 phone:min-w-[220px] phone:px-2 phone:py-1.5">
       <div className="mb-2 flex shrink-0 flex-col gap-1.5 phone:mb-1 phone:gap-1">
-        <h2 className="m-0 flex items-center gap-2 text-lg text-(--pc) phone:text-sm"><TeamMark side={side} />{teamName(g, side)}{g.seating.hasGoal && hasAttackers(g.seating.goal.kind) && <TeamRole g={g} side={side} />}</h2>
+        <h2 className="m-0 flex items-center gap-2 text-lg text-(--pc) phone:text-sm"><TeamMark side={side} /><span id={`team-name-${side}`}>{teamName(g, side)}</span>{g.seating.hasGoal && hasAttackers(g.seating.goal.kind) && <TeamRole g={g} side={side} />}</h2>
         <Pilots g={g} side={side} />
         {!g.online && byKeys.map((i) => <p key={i} className="keys m-0 text-xs opacity-75">{byKeys.length > 1 && `Player ${i + 1}: `}<PickerKeys g={g} i={i} at={g.seating.teamRow(g.seating.crowd[i]) ? 'melee' : 'budget'} /></p>)}
       </div>

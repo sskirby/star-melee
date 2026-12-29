@@ -542,3 +542,37 @@ test('a touch screen held upright is asked to turn its device, which may be a ta
   const p = await openGame();
   p.assertSays('rotate-note', 'Turn your device sideways to play.');
 });
+
+/** What a screen reader calls each player's or team's column of the menu: the heading that each group is named by. */
+const columns = (p: BareGame) => p.all('role="group"').flatMap((tag) => { const by = /aria-labelledby="([^"]*)"/.exec(tag); return by ? [p.text(by[1])] : []; });
+
+test('each player\'s column of a duel is a group named after them', async () => {
+  const p = await openGame();
+  assert.deepEqual(columns(p), ['Player 1', 'Player 2']);
+});
+
+/** The menu of a melee with these sides. */
+async function melee(sides: 'free' | 'teams') {
+  const p = await openGame();
+  p.game.setMode('melee');
+  p.game.seating.setSides(sides);
+  return p;
+}
+
+test('each player\'s column of a free for all is a group named after them', async () => {
+  const p = await melee('free');
+  assert.deepEqual(columns(p).slice(0, 2), ['Player 1', 'Computer 2']);
+});
+
+test('each team\'s column is a group named after the team', async () => {
+  const p = await melee('teams');
+  assert.deepEqual(columns(p), ['Blue team', 'Orange team']);
+});
+
+/** The name a screen reader gives the first button that shows `sign`. */
+const called = (p: BareGame, sign: string) => new RegExp(`<button[^>]*aria-label="([^"]*)"[^>]*>${sign}</button>`).exec(p.html('id="players"'))?.[1];
+
+test('the budget\'s minus button is called Lower budget, and its plus button Raise budget', async () => {
+  const p = await melee('free');
+  assert.deepEqual([called(p, '−'), called(p, '\\+')], ['Lower budget', 'Raise budget']);
+});

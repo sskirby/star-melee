@@ -283,8 +283,9 @@ when something happens. Browsers only allow audio after a key press or click, so
 game is silent until then. The speaker button in the bottom-right corner shows whether
 sound is on, muted, or waiting for a key press, and toggles mute when clicked.
 
-Preview every recipe at `/tools/sound-board.html` (dev server, `mise run serve`): it plays
-each sound, draws its waveform and can play the same sound from `main` to compare.
+Preview every recipe on the [sound board](https://sskirby.github.io/star-melee/tools/sound-board.html), which the
+config editor links to (locally `/tools/sound-board.html`): it plays each sound, your saved tweaks included, draws its
+waveform and compares it with the game's own (on the dev server, `mise run serve`, with `main`'s).
 
 Every `config/sound.json` setting outside the recipes, including every event name, is in
 [docs/config-reference.md](docs/config-reference.md#configsoundjson).

@@ -510,3 +510,33 @@ test('a pod that may bring an ace home is spoken of once the ark has pods', asyn
   p.game.render();
   p.assertSays('map-panel', 'If the ship is lost, it may get home in its pod.');
 });
+
+/** Whether a button of the fleet is called this, for a screen reader. */
+const isCalled = (p: BareGame, name: string): boolean => p.html('id="fleet"').includes(`aria-label="${name}"`);
+
+test('the crew button of a ship says which ship, for a screen reader', async () => {
+  const { p, c, lost } = await crewing();
+  lost(0, 3);
+  assert.ok(isCalled(p, `Crew +3, ${c.builtAs(c.state.fleet[1]).name}`));
+});
+
+/** A second ship of the second one's kind, and the second has lost some crew. */
+async function twoOfAKind() {
+  const s = await crewing();
+  s.c.state.fleet.push({ ...s.c.state.fleet[1] });
+  s.lost(0, 3);
+  return { ...s, kind: s.c.builtAs(s.c.state.fleet[1]).name };
+}
+
+for (const [button, name] of [['crew', 'Crew +3, '], ['Lead', 'Lead with the ']]) {
+  test(`two ships of one kind are told apart by their docks on the ${button} button`, async () => {
+    const { p, kind } = await twoOfAKind();
+    assert.ok(isCalled(p, `${name}${kind} in dock 2`));
+  });
+}
+
+test('two ships of one kind are told apart by their docks on the buttons that give a ship to a player', async () => {
+  const { p, kind } = await twoOfAKind();
+  p.game.campaign.setWhoFlies('two');
+  assert.ok(isCalled(p, `Player 1 flies the ${kind} in dock 2`));
+});

@@ -690,6 +690,44 @@ test('who reads How to play in a pause is told that the other has gone silent, a
   assert.match(p.text('net-wait-left'), /^Ending in \d/);
 });
 
+/** Hold the status line's Leave for so many seconds. */
+function holdingLeave(p: BareGame, seconds: number): void {
+  p.game.holdButton('hangUp');
+  p.game.holdOn(seconds);
+  p.tick();
+}
+for (const [who, sit] of SEATS) {
+  test(`in a fight, the ${who}'s Leave in the status line has to be held`, async () => {
+    const { p } = await dueling<Hosting | Joined>(sit);
+    assert.equal(p.text('btn-leave'), 'Leave (hold)');
+  });
+}
+
+test('holding the status line\'s Leave through a fight ends the match', async () => {
+  const { p } = await dueling(hosting);
+  holdingLeave(p, 1.1);
+  assert.equal(p.game.online, null);
+});
+
+test('letting go of the status line\'s Leave early stays in the match', async () => {
+  const { p } = await dueling(hosting);
+  holdingLeave(p, 0.4);
+  p.game.releaseButton('hangUp');
+  p.game.holdOn(1.1);
+  assert.ok(p.game.online);
+});
+
+test('in a paused fight, holding the status line\'s Leave ends the match too', async () => {
+  const { p } = await justPaused();
+  holdingLeave(p, 1.1);
+  assert.equal(p.game.online, null);
+});
+
+test('before the fight, Leave in the status line takes only a click', async () => {
+  const { p } = await hosting();
+  assert.equal(p.text('btn-leave'), 'Leave');
+});
+
 test('over How to play, stopping the wait is by the mouse, as Esc goes back, and by Esc once it is closed', async () => {
   const { p } = await guestSilentInPause();
   assert.equal(p.text('btn-stop-waiting'), 'Stop waiting (hold)');
