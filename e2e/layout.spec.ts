@@ -99,6 +99,11 @@ for (const device of ['computer', 'touch'] as const) test.describe(device === 't
           await look(page, `a full melee (${kind})${where}`, { sizes: MENU_SIZES[device], fits: online ? 'but on phones' : 'everywhere' });
         }
       }
+      if (device === 'touch' && online) {
+        // With a guest in the second seat, the host sees no line under their name there, which leaves the room to their ships.
+        await page.evaluate(() => { const g = window.kirbyMelee; g.seating.crowd[1].human = true; g.render(); });
+        await expectShips(page, '.team-list', 60);
+      }
     }
   });
 
