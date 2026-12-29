@@ -1,5 +1,5 @@
 // Touch controls (src/touch-ui.tsx): the aiming stick and ability buttons drive the player's ship.
-import { test, expect, openGame, noPixels, waitForGame } from './fixtures.ts';
+import { test, expect, doubleClicks, openGame, noPixels, waitForGame } from './fixtures.ts';
 import type { CDPSession, Page } from '@playwright/test';
 import type { NetLink } from '../src/net.ts';
 
@@ -1226,16 +1226,54 @@ test('a toast keeps clear of the room code box while it is typed in', async ({ p
   await expect(page.locator('#online-status')).not.toBeEmpty();
 });
 
-test('a tap on a message in the menu closes it, and what it lay over can be pressed', async ({ page }) => {
+test('a tap on a message in the menu closes it, and the next presses the button it lay over', async ({ page }) => {
   await page.setViewportSize({ width: 667, height: 311 });
   await openGame(page);
-  await page.evaluate(() => { const g = window.kirbyMelee; g.setMode('melee'); g.toast('The other player left. The host is waiting for someone else to join.', 60_000); });
-  const message = page.locator('#toast'), box = (await message.boundingBox())!;
-  const under = () => page.evaluate(([x, y]) => !!document.elementFromPoint(x, y)?.closest('#toast'), [box.x + 5, box.y + box.height / 2]);
-  expect(await under()).toBe(true);
-  await message.tap();
-  await expect(message).toHaveCount(0);
-  expect(await under()).toBe(false);
+  await page.evaluate(() => { const g = window.kirbyMelee; g.setMode('melee'); g.picks[0].team = g.config.ships.slice(0, 4).map((s) => s.id); g.toast('The other player left. The host is waiting for someone else to join.', 60_000); });
+  // The middle of the bit of a "Keep" that lies under the message.
+  const spot = await page.evaluate(() => {
+    const m = document.querySelector('#toast')!.getBoundingClientRect(), keep = [...document.querySelectorAll('button[aria-label^="Keep"]')].map((b) => b.getBoundingClientRect()).find((b) => b.right > m.left + 8 && b.left < m.right && b.top < m.bottom - 8 && b.bottom > m.top + 8)!;
+    return { x: (Math.max(keep.left, m.left) + Math.min(keep.right, m.right)) / 2, y: (Math.max(keep.top, m.top) + Math.min(keep.bottom, m.bottom)) / 2 };
+  });
+  const kept = page.locator('button[aria-label^="Keep"][aria-pressed="true"]');
+  await page.touchscreen.tap(spot.x, spot.y);
+  await expect(page.locator('#toast')).toHaveCount(0);
+  await expect(kept).toHaveCount(0);
+  await page.touchscreen.tap(spot.x, spot.y);
+  await expect(kept).toHaveCount(1);
+});
+
+test('a double tap on a message presses nothing beside it', async ({ page }) => {
+  await page.setViewportSize({ width: 667, height: 311 });
+  await doubleClicks(page);
+  await openGame(page);
+  await page.evaluate(() => window.kirbyMelee.toast('Your room code has stopped working, so nobody else can join.', 60_000));
+  const message = (await page.locator('#toast').boundingBox())!, fight = (await page.locator('#btn-fight').boundingBox())!;
+  const x = Math.max(message.x, fight.x) + 10;
+  await page.touchscreen.tap(x, message.y + message.height - 4);
+  await page.touchscreen.tap(x, fight.y + 4);
+  await expect(page.locator('#toast')).toHaveCount(0);
+  expect(await page.evaluate(() => window.kirbyMelee.state)).not.toBe('playing');
+});
+
+test('the text of a message can be selected with the mouse on a laptop with a touch screen', async ({ page }) => {
+  await openGame(page);
+  await page.evaluate(() => { const g = window.kirbyMelee; g.touchUi = true; g.toast('Send your friends the room code: ABCDE', 60_000); });
+  const text = (await page.locator('#toast > span').boundingBox())!;
+  await page.mouse.move(text.x + 2, text.y + text.height / 2);
+  await page.mouse.down();
+  await page.mouse.move(text.x + text.width - 2, text.y + text.height / 2);
+  await page.mouse.up();
+  expect(await page.evaluate(() => getSelection()!.toString())).toContain('room code');
+});
+
+test('a tap beside Reload leaves its message up, and the ✕ closes it', async ({ page }) => {
+  await openGame(page);
+  await page.evaluate(() => window.kirbyMelee.toast('Your copy of the game is older.', 60_000, true));
+  await page.locator('#toast > span').tap();
+  await expect(page.locator('#btn-toast-action')).toBeVisible();
+  await page.locator('#btn-toast-close').tap();
+  await expect(page.locator('#toast')).toHaveCount(0);
 });
 
 test('a room code box that went while typed in leaves nothing behind', async ({ page }) => {

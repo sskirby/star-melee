@@ -25,11 +25,11 @@ const ON_TARGET = fromDegrees(8);
 const LEAN = degrees(200);
 
 /** Where a rock is in the way, they start this much further round, one way or the other: the least of so many steps that clears them all. */
-const STEP_ASIDE = fromDegrees(5), MOST_STEPS = 18;
+const STEP_ASIDE = fromDegrees(5), MOST_STEPS = 36;
 
-/** Spread them round the central body, anywhere on their orbit to start with, but not inside a rock. */
+/** Spread them round the central body, anywhere on their orbit to start with, but not inside a rock as the fight begins. */
 export function placePlatforms(world: World, { side, count, spec }: PlatformGuard, draw: () => number = world.rng): void {
-  const drawn = draw() * FULL_TURN, first = clearOfRocks(world, drawn, count, spec);
+  const drawn = draw() * FULL_TURN, first = world.time > 0 ? drawn /* (they have yet to rise, and the rocks move on meanwhile) */ : clearOfRocks(world, drawn, count, spec);
   for (let i = 0; i < count; i++) {
     const orbit = radians(first + (i * FULL_TURN) / count);
     const p: Platform = { id: world.nextId++, kind: 'platform', side, spec, orbit, out: world.theme.centralBody.radius + spec.height, angle: orbit, x: 0, y: 0, vx: 0, vy: 0, r: spec.radius, mass: 0, alive: true, hp: spec.hp, maxHp: spec.hp, aim: 0, rest: (spec.restSeconds * (i + 1)) / count };

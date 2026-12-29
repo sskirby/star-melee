@@ -576,3 +576,34 @@ test('the budget\'s minus button is called Lower budget, and its plus button Rai
   const p = await melee('free');
   assert.deepEqual([called(p, '−'), called(p, '\\+')], ['Lower budget', 'Raise budget']);
 });
+
+/** A message is up, by touch or not. */
+async function told({ touch = true } = {}) {
+  const p = await openGame({ touch });
+  p.game.toast('Something to know.');
+  return p;
+}
+const mayClose = (p: BareGame) => p.shows('btn-toast-close');
+
+test('by touch, a message in the menu can be closed', async () => assert.ok(mayClose(await told())));
+
+test('a message on a computer has nothing to close it with', async () => {
+  const p = await told({ touch: false });
+  assert.deepEqual([p.shows('toast'), mayClose(p)], [true, false]);
+});
+
+test('a message can\'t be closed in a fight, where thumbs come down anywhere', async () => {
+  const p = await told();
+  p.game.startMatch();
+  p.game.toast('Something to know.');
+  assert.deepEqual([p.shows('toast'), mayClose(p)], [true, false]);
+});
+
+test('a message goes away by itself', async (t) => {
+  t.mock.timers.enable({ apis: ['setTimeout'] });
+  const p = await told();
+  t.mock.timers.tick(5999);
+  assert.ok(p.shows('toast'));
+  t.mock.timers.tick(1);
+  assert.ok(!p.shows('toast'));
+});

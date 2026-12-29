@@ -50,9 +50,10 @@ test('platforms are spread round the planet and circle it at their height', () =
 });
 
 /** So many platforms, the first drawn at the right of the planet, with rocks this big where platforms would be at these angles. */
-function amongRocks(count: number, rocks: number[], r = 40) {
+function amongRocks(count: number, rocks: number[], { r = 40, time = 0 } = {}) {
   const w = new World(weightless, [byId('iron_swarm'), byId('chrome_raider')], { seed: 2 }), out = w.centralBody.r + shipped.height;
   for (const at of rocks) w.spawnAsteroid({ x: out * Math.cos(fromDegrees(at)), y: out * Math.sin(fromDegrees(at)), vx: 0, vy: 0, r });
+  w.time = time;
   placePlatforms(w, { side: 1, count, spec: shipped }, () => 0);
   return { w, touching: w.platforms.filter((p) => w.asteroids.some((a) => w.arena.touching(p, a))).length, first: w.platforms[0].orbit };
 }
@@ -68,6 +69,14 @@ test('a platform turns the other way round where that is nearer', () => {
   assert.equal(touching, 0);
   assert.ok(first < 0, `${first}`);
 });
+
+test('a platform starts across the planet if rocks fill the half where it was drawn', () => {
+  const { touching, first } = amongRocks(1, Array.from({ length: 27 }, (_, i) => (i - 13) * 8));
+  assert.equal(touching, 0);
+  assert.ok(Math.abs(first) > Math.PI / 2, `${first}`);
+});
+
+test('a platform that has yet to rise, in the middle of a fight, comes up where it was drawn', () => assert.equal(amongRocks(1, [0], { time: 20 }).first, 0));
 
 test('platforms stay evenly spread when one of them makes way for a rock', () => {
   const { w, touching } = amongRocks(2, [180]), [p, q] = w.platforms;
