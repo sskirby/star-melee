@@ -90,12 +90,12 @@ for (const device of ['computer', 'touch'] as const) test.describe(device === 't
         await look(page, 'the practice range', { sizes: MENU_SIZES[device], fits: 'everywhere' });
         if (device === 'touch') await expectShips(page, '.ships', 90);
       }
-      await page.evaluate(() => { const g = window.kirbyMelee; g.setMode('melee'); g.addSeat('player 2'); for (let i = 0; i < 3; i++) g.addSeat('computer'); });
+      await page.evaluate(() => { const g = window.kirbyMelee; g.setMode('melee'); g.seating.addSeat('player 2'); for (let i = 0; i < 3; i++) g.seating.addSeat('computer'); });
       for (const sides of ['teams', 'pve', 'free'] as const) {
-        await page.evaluate((sides) => window.kirbyMelee.setSides(sides), sides);
+        await page.evaluate((sides) => window.kirbyMelee.seating.setSides(sides), sides);
         await look(page, `a full melee (${sides})${where}`, { sizes: MENU_SIZES[device], fits: online || sides === 'pve' ? 'but on phones' : 'everywhere' });
         if (sides === 'teams') for (const kind of ['tug', 'convoy', 'tow'] as const) {
-          await page.evaluate((kind) => window.kirbyMelee.setGoal({ kind }), kind);
+          await page.evaluate((kind) => window.kirbyMelee.seating.setGoal({ kind }), kind);
           await look(page, `a full melee (${kind})${where}`, { sizes: MENU_SIZES[device], fits: online ? 'but on phones' : 'everywhere' });
         }
       }
@@ -105,7 +105,7 @@ for (const device of ['computer', 'touch'] as const) test.describe(device === 't
   if (device === 'computer') test('the menu, with keys that have long names', async ({ page }) => {
     await open(page, { tweaks: { 'config/controls.json': LONG_KEYS } });
     for (const mode of ['duel', 'melee', 'gauntlet'] as const) {
-      await page.evaluate((mode) => { const g = window.kirbyMelee; g.setMode(mode); if (mode === 'melee') g.addSeat('player 2'); }, mode);
+      await page.evaluate((mode) => { const g = window.kirbyMelee; g.setMode(mode); if (mode === 'melee') g.seating.addSeat('player 2'); }, mode);
       await look(page, mode, { sizes: MENU_SIZES.computer });
     }
   });
@@ -173,15 +173,15 @@ for (const device of ['computer', 'touch'] as const) test.describe(device === 't
         const g = window.kirbyMelee, long = [...g.config.ships].sort((a, b) => b.name.length - a.name.length).map((s) => s.id);
         g.showMenu();
         g.setMode(mode === 'practice' || mode === 'duel' ? 'duel' : 'melee');
-        if (mode === 'melee') g.setSides('free');
-        if (mode === 'teams') { g.setSides('teams'); g.setGoal({ kind: 'last' }); }
+        if (mode === 'melee') g.seating.setSides('free');
+        if (mode === 'teams') { g.seating.setSides('teams'); g.seating.setGoal({ kind: 'last' }); }
         g.setHuman(0, true);
-        if (mode === 'melee') { g.addSeat('player 2'); for (let i = 0; i < 2; i++) g.addSeat('computer'); }
-        if (mode === 'pve') { g.setSides('pve'); g.setMission({ id: 'storm' }); }
-        if (mode === 'tug' || mode === 'convoy' || mode === 'tow') { g.setSides('teams'); g.setGoal({ kind: mode }); }
+        if (mode === 'melee') { g.seating.addSeat('player 2'); for (let i = 0; i < 2; i++) g.seating.addSeat('computer'); }
+        if (mode === 'pve') { g.seating.setSides('pve'); g.seating.setMission({ id: 'storm' }); }
+        if (mode === 'tug' || mode === 'convoy' || mode === 'tow') { g.seating.setSides('teams'); g.seating.setGoal({ kind: mode }); }
         for (const i of g.picks.keys()) g.choose(i, long[i]);
-        if (mode === 'melee' || mode === 'pve') g.crowd.forEach((p, i) => { p.team = [long[i]]; });
-        for (const fleet of g.inTeams ? g.fleets : []) fleet.team = long.slice(0, 5);
+        if (mode === 'melee' || mode === 'pve') g.seating.crowd.forEach((p, i) => { p.team = [long[i]]; });
+        for (const fleet of g.seating.inTeams ? g.seating.fleets : []) fleet.team = long.slice(0, 5);
         if (mode === 'practice') g.setTarget();
         g.setArena({ rule: 'slippery' }); // (which says so at first)
         g.startMatch();
@@ -213,7 +213,7 @@ for (const device of ['computer', 'touch'] as const) test.describe(device === 't
         g.startsIn = 0;
         for (let i = 0; i < 60 && g.overlay !== 'over'; i++) {
           const w = g.world!;
-          for (const s of g.inMission ? w.ships : w.ships.slice(1)) { s.invuln = 0; w.damageShip(s, 9999, s.x, s.y, { what: 'centralBody', speed: 999 }); }
+          for (const s of g.seating.inMission ? w.ships : w.ships.slice(1)) { s.invuln = 0; w.damageShip(s, 9999, s.x, s.y, { what: 'centralBody', speed: 999 }); }
           for (let n = 0; n < 60; n++) g.tick(1 / 60);
         }
       });

@@ -74,7 +74,7 @@ export class Game extends MatchFlow {
     const { render } = this.config.game;
     if (this.fightCrowd && this.world) return fightColors(this.world);
     if (this.coop.isPicked) return teamColors(render, COOP_SIDES);
-    return this.inTeams && this.fleets.length ? teamColors(render, this.crowd.map((p) => p.side!)) : render.playerColors;
+    return this.seating.inTeams && this.seating.fleets.length ? teamColors(render, this.seating.crowd.map((p) => p.side!)) : render.playerColors;
   }
   renderer: Renderer;
   keys: Keyboard;
@@ -464,7 +464,7 @@ export class Game extends MatchFlow {
     const mode = this.current!, humans = mode.people();
     const who = this.practice.on ? 'practice' : this.online ? (this.online.watching ? 'watching' : 'online') : ['ai-vs-ai', 'vs-ai', 'two-players'][humans];
     const quality = this.drawnAs();
-    countEvent(`match/${this.mode}${this.inMission ? '-pve' : this.hasGoal ? `-${this.goal.kind}` : this.inTeams ? '-teams' : ''}/${who}`);
+    countEvent(`match/${this.mode}${this.seating.inMission ? '-pve' : this.seating.hasGoal ? `-${this.seating.goal.kind}` : this.seating.inTeams ? '-teams' : ''}/${who}`);
     if (!isAgainstComputer(this.mode)) {
       if (isCustom(this.arena.hazards)) countEvent('arena/custom');
       const rule = this.reportedRule(this.arena.rule);

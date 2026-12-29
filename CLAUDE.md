@@ -49,7 +49,7 @@ adding to that file or writing a helper of your own.
   (gravity, movement). Types of ships, shots, drones and events:
   `src/entities.ts`.
 - **Menu, matches and online play around the fights** (picks, who is ready, starting and ending matches, pausing, leaving):
-  `MatchFlow` in `src/match-flow.ts`, which never touches the page. What needs the page: `Game` (`src/main.ts`), which extends it.
+  `MatchFlow` in `src/match-flow.ts`, which never touches the page. Who sits down for a melee, on which side and with which ships: its `seating` (`src/melee-seating.ts`). What needs the page: `Game` (`src/main.ts`), which extends it.
 - **What only one mode does** (how it starts, what comes after a fight, who won, its own keys): its file in `src/modes/`, on `GameMode` (`mode.ts` there), not `MatchFlow`.
   How it looks (its part of the menu, the screen between two fights, the result and its buttons): `ModeScreens` (`src/mode-ui.ts`), in its own `src/*-ui.tsx`.
 - **New way to play:** those two files, a `ModeId` (`src/modes/mode.ts`), the object in `MatchFlow` and its line in `picked`, and its line in `src/mode-screens.ts`. A tab of
@@ -190,7 +190,7 @@ their failures and totals. Keep new tools that way. If you don't know how much a
 - **What a campaign keeps** changes (`src/campaign.ts`, `src/saved-campaign.ts`): one saved by an older release must still load, also in the middle
   of a battle. `test/old-campaigns.test.ts` does that with real ones. The comment at its top says how to add one that has what is new. Never change the old ones.
 - **Online messages** are sent, received or acted on differently (`src/net.ts`, `src/lockstep.ts`, `src/packed-input.ts`,
-  `src/online.ts`, `src/online-gauntlet.ts`, `src/held-seat.ts`, `src/received-checks.ts`, `src/match-flow.ts`): if `tla/README.md` says a model covers them, change the model
+  `src/online.ts`, `src/online-gauntlet.ts`, `src/held-seat.ts`, `src/received-checks.ts`, `src/match-flow.ts`, `src/melee-seating.ts`): if `tla/README.md` says a model covers them, change the model
   to match and run it.
 - **Messages, world snapshots or the simulation's rules** change: raise
   `PROTOCOL_VERSION` (`src/protocol.ts`). Players on different releases are told to reload anyway, but a guest

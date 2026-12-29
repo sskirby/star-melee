@@ -607,8 +607,8 @@ test('each way a fight can end has its own sound', async ({ page }) => {
     const k = window.kirbyMelee;
     k.showMenu();
     k.setMode('melee');
-    k.setSides('teams');
-    while (k.crowd.length > 2) k.removeSeat(2);
+    k.seating.setSides('teams');
+    while (k.seating.crowd.length > 2) k.seating.removeSeat(2);
     k.startMatch({ seed: 1 });
     const w = k.world!;
     (w.fleets as unknown as unknown[][])[0].length = 1;

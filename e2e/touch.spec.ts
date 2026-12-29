@@ -364,9 +364,9 @@ test('on a phone the fight\'s panels are small', async ({ page }) => {
     const longest = [...k.config.ships].sort((a, b) => b.name.length - a.name.length)[0].id;
     k.setRendering(false);
     k.setMode('melee');
-    while (k.crowd.length > 2) k.removeSeat(2);
-    k.crowd[0].team = [longest, ...ids.slice(0, 5)];
-    k.crowd[1].team = ids.slice(6, 12);
+    while (k.seating.crowd.length > 2) k.seating.removeSeat(2);
+    k.seating.crowd[0].team = [longest, ...ids.slice(0, 5)];
+    k.seating.crowd[1].team = ids.slice(6, 12);
     k.startMatch({ seed: 1 });
     k.tick(1 / 60);
   });
@@ -770,10 +770,10 @@ test('on a phone the running score stands beside the result, not over the button
     const k = window.kirbyMelee, ids = k.config.ships.map((s) => s.id);
     k.showMenu();
     k.setMode('melee');
-    k.setSides('teams');
-    while (k.crowd.length > 2) k.removeSeat(2);
-    k.fleets[0].team = ids.slice(0, 1);
-    k.fleets[1].team = ids.slice(1, 7);
+    k.seating.setSides('teams');
+    while (k.seating.crowd.length > 2) k.seating.removeSeat(2);
+    k.seating.fleets[0].team = ids.slice(0, 1);
+    k.seating.fleets[1].team = ids.slice(1, 7);
     k.startMatch({ seed: 1 });
     k.world!.damageShip(k.world!.ships[0], 999);
   });
@@ -818,7 +818,7 @@ test('a phone has no room for the filter box and sort, but a tablet\'s keyboard 
 test('on a phone the lists fill the height however little is in them', async ({ page }) => {
   await page.setViewportSize({ width: 932, height: 430 });
   await openGame(page);
-  await page.evaluate(() => { const k = window.kirbyMelee; k.setMode('melee'); for (let i = 0; i < 40; i++) k.stepBudget(0, -1); });
+  await page.evaluate(() => { const k = window.kirbyMelee; k.setMode('melee'); for (let i = 0; i < 40; i++) k.seating.stepBudget(0, -1); });
   const bottom = async (sel: string) => { const b = (await page.locator(sel).first().boundingBox())!; return b.y + b.height; };
   expect((await page.locator('#menu-bar').boundingBox())!.y - await bottom('#players')).toBeLessThan(10);
   expect(await bottom('#players') - await bottom('#players .team-list')).toBeLessThan(10);
@@ -847,7 +847,7 @@ async function everyShipInAFullMelee(page: Page) {
   return page.evaluate(() => {
     const g = window.kirbyMelee;
     g.setMode('melee');
-    for (let i = 0; i < 4; i++) g.addSeat('computer');
+    for (let i = 0; i < 4; i++) g.seating.addSeat('computer');
     g.picks[0].team = g.config.ships.map((s) => s.id);
     g.render();
     return g.config.ships.length;

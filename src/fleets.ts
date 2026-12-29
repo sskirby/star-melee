@@ -1,5 +1,5 @@
 // The two teams of a melee before they fight: who is on which side, and each side's one fleet of ships, which its players
-// take turns to fly. MatchFlow holds them (`crowd`, `fleets`), and says who may change what.
+// take turns to fly. MeleeSeating holds them (`crowd`, `fleets`), and says who may change what.
 
 import { redrawTeam, teamFits, type KeptTeam } from './teams.ts';
 import { isInt, isNum } from './protocol.ts';

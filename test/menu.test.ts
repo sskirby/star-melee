@@ -39,9 +39,9 @@ test('the menu of a melee shows everyone\'s ships', async () => {
 async function teamMenu(i: number) {
   const p = await openGame(), { game } = p;
   game.setMode('melee');
-  game.addSeat('player 2');
-  game.removeSeat(3);
-  game.removeSeat(2);
+  game.seating.addSeat('player 2');
+  game.seating.removeSeat(3);
+  game.seating.removeSeat(2);
   return { p, game, pick: game.picks[i] };
 }
 /** The same with the player on their second ship. */
@@ -72,7 +72,7 @@ for (const [i, [up, down, left, right, fire]] of [['KeyW', 'KeyS', 'KeyA', 'KeyD
   test(`${who}'s fire key keeps the ship that they are on`, async () => {
     const { p, game, pick } = await onSecondShip(i, down);
     p.press(fire);
-    assert.deepEqual(game.keptOf(pick), [1]);
+    assert.deepEqual(game.seating.keptOf(pick), [1]);
     p.assertSays('announcer', `${game.ship(pick.team[1]).name} (kept)`);
   });
 
@@ -89,7 +89,7 @@ for (const [i, [up, down, left, right, fire]] of [['KeyW', 'KeyS', 'KeyA', 'KeyD
     p.press(fire);
     p.press(right);
     p.press(fire);
-    assert.deepEqual(game.keptOf(pick), []);
+    assert.deepEqual(game.seating.keptOf(pick), []);
   });
 
   test(`${who} finds the budget above the first ship, and no further`, async () => {
@@ -100,7 +100,7 @@ for (const [i, [up, down, left, right, fire]] of [['KeyW', 'KeyS', 'KeyA', 'KeyD
   test(`${who}'s fire key keeps nothing on the budget`, async () => {
     const { p, game, pick } = await onBudget(i, up, down), { budget } = pick;
     p.press(fire);
-    assert.deepEqual([game.teamRow(pick), pick.budget, game.keptOf(pick)], [0, budget, []]);
+    assert.deepEqual([game.seating.teamRow(pick), pick.budget, game.seating.keptOf(pick)], [0, budget, []]);
   });
 
   test(`${who}'s left and right keys change the budget by a step`, async () => {
@@ -114,22 +114,22 @@ for (const [i, [up, down, left, right, fire]] of [['KeyW', 'KeyS', 'KeyA', 'KeyD
   test(`${who}'s down key goes no further than the last ship`, async () => {
     const { p, game, pick } = await onBudget(i, up, down);
     for (let n = 0; n < 20; n++) p.press(down);
-    assert.equal(game.teamRow(pick), pick.team.length);
+    assert.equal(game.seating.teamRow(pick), pick.team.length);
   });
 
   test(`${who} is left on the last ship when a smaller budget buys fewer`, async () => {
     const { p, game, pick } = await onBudget(i, up, down);
     for (let n = 0; n < 20; n++) p.press(down);
-    while (pick.budget > game.config.teams.minBudget) game.stepBudget(i, -1);
+    while (pick.budget > game.config.teams.minBudget) game.seating.stepBudget(i, -1);
     isOn(p, i, game.ship(pick.team.at(-1)!).name);
   });
 
   test(`none of ${who}'s keys touch the other player's team`, async () => {
     const { p, game, pick } = await teamMenu(i);
-    const other = game.picks[1 - i], others = () => [other.team, other.budget, game.teamRow(other), game.keptOf(other)], before = others(), theirs = other.team;
+    const other = game.picks[1 - i], others = () => [other.team, other.budget, game.seating.teamRow(other), game.seating.keptOf(other)], before = others(), theirs = other.team;
     for (const key of [down, fire, right, left, right, left, right, fire, up, up, up, fire, right, left, left]) p.press(key);
     for (let n = 0; n < 20; n++) p.press(down);
-    while (pick.budget > game.config.teams.minBudget) game.stepBudget(i, -1);
+    while (pick.budget > game.config.teams.minBudget) game.seating.stepBudget(i, -1);
     // (Not that the two teams differ: at the smallest budget both can draw the same one ship.)
     assert.deepEqual(others(), before);
     assert.equal(other.team, theirs, 'and not drawn again, even to the same ships');
@@ -140,14 +140,14 @@ test('what is kept counts for the team it was said of', async () => {
   const { game } = await openGame();
   game.setMode('melee');
   const [pick] = game.picks;
-  for (const at of [2, 0, 99 /* no such ship */]) game.toggleKeep(0, at);
-  assert.deepEqual(game.keptOf(pick), [0, 2]);
-  game.toggleKeep(0, 2);
+  for (const at of [2, 0, 99 /* no such ship */]) game.seating.toggleKeep(0, at);
+  assert.deepEqual(game.seating.keptOf(pick), [0, 2]);
+  game.seating.toggleKeep(0, 2);
   const [first] = pick.team;
-  game.stepBudget(0, 1);
-  assert.deepEqual([pick.team[0], game.keptOf(pick)], [first, [0]], 'a new budget redraws around it, too');
+  game.seating.stepBudget(0, 1);
+  assert.deepEqual([pick.team[0], game.seating.keptOf(pick)], [first, [0]], 'a new budget redraws around it, too');
   pick.team = [...pick.team].reverse();
-  assert.deepEqual(game.keptOf(pick), []);
+  assert.deepEqual(game.seating.keptOf(pick), []);
 });
 
 /** How a gauntlet goes, as the game tells it. */
@@ -247,7 +247,7 @@ async function changedMenu() {
   p.game.setHuman(1, true);
   const duel = shown(p).picks;
   p.press('KeyT');
-  p.game.stepBudget(1, -1);
+  p.game.seating.stepBudget(1, -1);
   return { p, start, duel, set: shown(p) };
 }
 /** The next visit from that browser, with `picks` in place of what it remembers of the menu. */
@@ -291,7 +291,7 @@ test('a memory of the menu that can\'t be read counts as none', async () => {
 test('a bigger budget comes back with a team worth it, and one left alone follows the default', async () => {
   let p = await openGame();
   p.game.setMode('melee');
-  for (let i = 0; i < 60; i++) p.game.stepBudget(0, 1);
+  for (let i = 0; i < 60; i++) p.game.seating.stepBudget(0, 1);
   p = await openGame({ saved: p.page.localStorage.all(), tweaks: { 'config/teams.json': { defaultBudget: 50 } } });
   assert.deepEqual(shown(p).picks.map((c) => c.budget), [300, 50, 50]);
   const [big, small] = worth(p);
@@ -303,7 +303,7 @@ test('a budget chosen for a melee outlives a tweak that makes it the usual one, 
   const p = await openGame(), { game } = p;
   game.setMode('melee');
   const { game: rules, ships, teams } = game.config, before = game.picks[0].budget;
-  game.stepBudget(0, 1);
+  game.seating.stepBudget(0, 1);
   const chosen = game.picks[0].budget, others = game.picks.slice(1).map(() => before);
   for (const tweak of [{ defaultBudget: chosen }, { maxBudget: before - 10 }, { minBudget: chosen + 50 }]) {
     game.useGameConfig({ game: rules, ships, teams: { ...teams, ...tweak } });
@@ -311,7 +311,7 @@ test('a budget chosen for a melee outlives a tweak that makes it the usual one, 
     game.useGameConfig({ game: rules, ships, teams });
     assert.deepEqual(game.picks.map((c) => c.budget), [chosen, ...others], JSON.stringify(tweak));
   }
-  game.stepBudget(0, -1); // back at the usual one: no choice any more
+  game.seating.stepBudget(0, -1); // back at the usual one: no choice any more
   game.useGameConfig({ game: rules, ships, teams: { ...teams, defaultBudget: chosen } });
   assert.equal(game.picks[0].budget, chosen);
   game.useGameConfig({ game: rules, ships, teams });
@@ -463,7 +463,7 @@ test('what is picked online is neither kept nor remembered', async () => {
     game.choose(0, 'red_marlin');
     Object.assign(game.picks[1], { ship: 'hex_bloom' });
     game.setMode('melee');
-    game.stepBudget(0, -1);
+    game.seating.stepBudget(0, -1);
     p.press('KeyS');
     game.leaveOnline();
   };
@@ -503,7 +503,7 @@ test('on the menu a screen reader is told each player\'s ship and who flies it',
   game.setMode('melee');
   const { budget } = game.picks[0];
   hears(`${team()}.`);
-  game.stepBudget(0, 1);
+  game.seating.stepBudget(0, 1);
   assert.ok(game.picks[0].budget > budget);
   hears(`${team()}.`);
 });

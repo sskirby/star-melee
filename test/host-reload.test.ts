@@ -342,13 +342,13 @@ test('a host whose page reloads in a melee has it as it stood, paused, with the 
   assert.equal(back, true);
   assert.equal(worldOf(r.host), before);
   assert.deepEqual([r.host.online!.paused, r.host.online!.pausedBy], [true, 0]);
-  assert.deepEqual(r.host.crowd.map((p) => !!p.lost), [false, true, true]);
+  assert.deepEqual(r.host.seating.crowd.map((p) => !!p.lost), [false, true, true]);
 });
 
 test('the players of a melee have their own ships again after the host\'s reload', async () => {
   const { r } = await reloaded(await melee()), here = await meleeBack(r);
   assert.deepEqual(here.map((g) => [g.state, g.online!.me]), [['playing', 0], ['playing', 2], ['playing', 1]]);
-  assert.deepEqual(r.host.crowd.map((p) => !!p.lost), [false, false, false]);
+  assert.deepEqual(r.host.seating.crowd.map((p) => !!p.lost), [false, false, false]);
 });
 
 test('a melee goes on after the host\'s reload, the same on every screen', async () => {
@@ -370,23 +370,35 @@ test('the running score of a melee outlasts the host\'s reload', async () => {
   assert.deepEqual(here.map((g) => g.tally.wins), here.map(() => [1, 2, 0]));
 });
 
-test('what each player\'s team may cost outlasts the host\'s reload', async () => {
+/** The host of a melee, back from a reload in it. The third player's team may cost more than the others'. */
+async function dearerThird(): Promise<Room> {
   const r = await meleePicker();
-  r.host.stepBudget(2, 1);
+  r.host.seating.stepBudget(2, 1);
   r.settle();
   r.ready();
   r.watchers[0].online!.setReady();
   r.settle();
   await reloaded(r);
-  assert.deepEqual(r.host.crowd.map((p) => p.budget), [60, 60, 65]);
+  return r;
+}
+
+test('what each player\'s team may cost outlasts the host\'s reload', async () => {
+  const r = await dearerThird();
+  assert.deepEqual(r.host.seating.crowd.map((p) => p.budget), [60, 60, 65]);
+});
+
+test('what each player\'s team may cost also outlasts other rules that the host brings in after a reload', async () => {
+  const r = await dearerThird();
+  r.host.useGameConfig({ ...r.host.config, game: { ...r.host.config.game } });
+  assert.deepEqual(r.host.seating.crowd.map((p) => p.budget), [60, 60, 65]);
 });
 
 /** A melee between two teams (or a mission), with more to spend for the first team and a ship of it kept. */
 async function teamMelee(sides: 'teams' | 'pve'): Promise<Room> {
   const r = await meleePicker();
-  r.host.setSides(sides);
-  r.host.stepSideBudget(0, 1);
-  r.host.toggleKeepIn(0, 1);
+  r.host.seating.setSides(sides);
+  r.host.seating.stepSideBudget(0, 1);
+  r.host.seating.toggleKeepIn(0, 1);
   r.settle();
   for (const g of all(r)) g.online!.setReady();
   r.settle();
@@ -396,10 +408,10 @@ async function teamMelee(sides: 'teams' | 'pve'): Promise<Room> {
 }
 for (const sides of ['teams', 'pve'] as const) {
   test(`the budgets and kept ships of ${sides === 'pve' ? 'a team with a mission' : 'two teams'} outlast the host's reload`, async () => {
-    const r = await teamMelee(sides), before = structuredClone(r.host.fleets);
-    assert.ok(r.host.fleets[0].extra > 0 && r.host.fleets[0].keep);
+    const r = await teamMelee(sides), before = structuredClone(r.host.seating.fleets);
+    assert.ok(r.host.seating.fleets[0].extra > 0 && r.host.seating.fleets[0].keep);
     await reloaded(r);
-    assert.deepEqual(r.host.fleets, before);
+    assert.deepEqual(r.host.seating.fleets, before);
   });
 }
 

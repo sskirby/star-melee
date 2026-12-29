@@ -1,6 +1,6 @@
 // Melees (src/melee.ts) as properties: whatever players do in the room, and in whatever order their messages arrive, everyone ends up
 // with the same seats, teams and match; and whatever a broken page sends, nothing throws. One case at a time: test/melee.test.ts.
-import { MELEE_SIDES } from '../src/match-flow.ts';
+import { MELEE_SIDES } from '../src/melee-seating.ts';
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import * as fc from 'fast-check';
@@ -98,7 +98,7 @@ class Party {
     switch (does) {
       case 'ready': if (pick && between && !pick.ready) g.startMatch(); break;
       case 'not ready': if (pick?.ready && g.state === 'menu') g.startMatch(); break;
-      case 'new team': if (pick && g.state === 'menu') g.reroll(me); break;
+      case 'new team': if (pick && g.state === 'menu') g.seating.reroll(me); break;
       case 'name': if (between) { g.setMyName(`N${this.n++}`); o.sayName(); } break;
       case 'look away': g.hide(); break;
       case 'look back': g.hide(false); break;
@@ -111,15 +111,15 @@ class Party {
       case 'notice': { const [gone] = this.unnoticed; if (gone) this.notice(gone); break; }
       // (Not without a guest: whoever watches then joins again to play, which is another room's test.)
       case 'another mode': if (host.state === 'menu' && !host.online!.linkLost && !host.online!.waiting) g.setMode(g.mode === 'melee' ? 'duel' : 'melee'); break;
-      case 'more budget': if (host.state === 'menu') { host.stepBudget(who % host.picks.length, who % 2 ? 1 : -1); if (host.fleets.length) host.stepSideBudget(who % host.fleets.length, who % 3 ? 1 : -1); } break;
+      case 'more budget': if (host.state === 'menu') { host.seating.stepBudget(who % host.picks.length, who % 2 ? 1 : -1); if (host.seating.fleets.length) host.seating.stepSideBudget(who % host.seating.fleets.length, who % 3 ? 1 : -1); } break;
       case 'add a computer': if (host.state === 'menu') host.online!.melee?.addComputer(); break;
-      case 'remove a computer': if (host.state === 'menu') host.online!.melee?.removeComputer(host.crowd.findIndex((p) => !p.human)); break;
-      case 'other sides': if (g.state === 'menu') g.setSides(MELEE_SIDES[(arrive + frames) % 3]); break;
-      case 'another goal': if (g.state === 'menu') g.setGoal({ kind: GOAL_KINDS[(arrive + frames) % GOAL_KINDS.length], attackers: who % 2 }); break;
-      case 'another mission': if (g.state === 'menu') g.setMission({ id: MISSIONS[(arrive + frames) % MISSIONS.length].id, level: SKILLS[who % 3] }); break;
-      case 'other side': if (pick && g.state === 'menu') g.switchSide(me); break;
-      case 'keep a ship': if (pick && g.state === 'menu' && g.inTeams) g.toggleKeepIn(pick.side!, frames % 2); break;
-      case 'new ships for the team': if (pick && g.state === 'menu' && g.inTeams) g.redrawSide(pick.side!); break;
+      case 'remove a computer': if (host.state === 'menu') host.online!.melee?.removeComputer(host.seating.crowd.findIndex((p) => !p.human)); break;
+      case 'other sides': if (g.state === 'menu') g.seating.setSides(MELEE_SIDES[(arrive + frames) % 3]); break;
+      case 'another goal': if (g.state === 'menu') g.seating.setGoal({ kind: GOAL_KINDS[(arrive + frames) % GOAL_KINDS.length], attackers: who % 2 }); break;
+      case 'another mission': if (g.state === 'menu') g.seating.setMission({ id: MISSIONS[(arrive + frames) % MISSIONS.length].id, level: SKILLS[who % 3] }); break;
+      case 'other side': if (pick && g.state === 'menu') g.seating.switchSide(me); break;
+      case 'keep a ship': if (pick && g.state === 'menu' && g.seating.inTeams) g.seating.toggleKeepIn(pick.side!, frames % 2); break;
+      case 'new ships for the team': if (pick && g.state === 'menu' && g.seating.inTeams) g.seating.redrawSide(pick.side!); break;
       case 'hazards': if (host.state === 'menu') host.setArena({ hazards: who % 2 ? 'high' : 'low' }); break;
       case 'pause': if (g.state === 'playing' && !o.watching) g.togglePause(); break;
       case 'to the menu': if (g.state === 'over') g.showMenu(); break;
@@ -167,10 +167,10 @@ test('whatever they do in a room, in any order, all see the same seats, teams an
     for (let i = 0; i < 240; i++) { for (const g of p.here) g.tick(1 / 60); p.room.settle(); }
 
     const { here } = p, { melee } = host.online!;
-    assert.equal(host.crowd.length, melee!.seats.length);
+    assert.equal(host.seating.crowd.length, melee!.seats.length);
     const seen = here.map((g) => g.online!.me).filter((i) => i !== SPECTATOR);
     assert.equal(new Set(seen).size, seen.length, `seats ${seen}`);
-    assert.ok(host.crowd.length <= 4);
+    assert.ok(host.seating.crowd.length <= 4);
     if (host.state === 'playing') {
       for (const g of here) assert.equal(g.state, 'playing', `${g.myName}`);
       const at = Math.min(...here.map((g) => g.online!.lock!.tick)), alike = here.filter((g) => g.online!.lock!.tick === at);
@@ -178,25 +178,25 @@ test('whatever they do in a room, in any order, all see the same seats, teams an
       for (const g of here.slice(1)) assert.ok(g.online!.lock!.tick > host.online!.lock!.tick - 60, `${g.myName} at ${g.online!.lock!.tick} of ${host.online!.lock!.tick}`);
       return;
     }
-    const people = host.crowd.filter((c) => c.human);
+    const people = host.seating.crowd.filter((c) => c.human);
     assert.equal(seen.length, people.length, 'everyone with a seat is here');
     assert.ok(people.length === 4 || people.length === here.length, 'nobody is left without a seat while there are any');
     for (const g of here) {
-      const what = (x: FakeGame) => x.crowd.map((c) => [c.team.join(), c.budget, c.name ?? '', c.human, c.skill, !!c.ready, !!c.away]);
+      const what = (x: FakeGame) => x.seating.crowd.map((c) => [c.team.join(), c.budget, c.name ?? '', c.human, c.skill, !!c.ready, !!c.away]);
       assert.deepEqual(what(g), what(host), `${g.myName} sees`);
       assert.equal(g.arena.hazards, host.arena.hazards);
-      assert.deepEqual([g.sides, g.inMission && g.mission, g.hasGoal && g.goal], [host.sides, host.inMission && host.mission, host.hasGoal && host.goal], `whom ${g.myName} is to fight`);
-      const teams = (x: FakeGame) => x.inTeams && [x.crowd.map((c) => c.side), x.fleets.map((f) => [f.team.join(), f.budget, x.keptOf(f).join()])];
+      assert.deepEqual([g.seating.sides, g.seating.inMission && g.seating.mission, g.seating.hasGoal && g.seating.goal], [host.seating.sides, host.seating.inMission && host.seating.mission, host.seating.hasGoal && host.seating.goal], `whom ${g.myName} is to fight`);
+      const teams = (x: FakeGame) => x.seating.inTeams && [x.seating.crowd.map((c) => c.side), x.seating.fleets.map((f) => [f.team.join(), f.budget, x.seating.keptOf(f).join()])];
       assert.deepEqual(teams(g), teams(host), `the teams ${g.myName} sees`);
-      if (g.online!.me >= 0) assert.equal(g.crowd[g.online!.me].name, g.myName);
+      if (g.online!.me >= 0) assert.equal(g.seating.crowd[g.online!.me].name, g.myName);
     }
-    if (host.inTeams) {
-      const sizes = sideSizes(host.crowd);
-      assert.ok(host.crowd.length < 2 || (host.inMission ? sizes[1] === 0 : sizes.every((n) => n > 0)), `sides ${sizes}`);
-      host.fleets.forEach((f, side) => assert.ok(teamFits(f.team, f.budget, config.ships, config.teams, sizes[side])));
+    if (host.seating.inTeams) {
+      const sizes = sideSizes(host.seating.crowd);
+      assert.ok(host.seating.crowd.length < 2 || (host.seating.inMission ? sizes[1] === 0 : sizes.every((n) => n > 0)), `sides ${sizes}`);
+      host.seating.fleets.forEach((f, side) => assert.ok(teamFits(f.team, f.budget, config.ships, config.teams, sizes[side])));
     }
-    for (const c of host.crowd) assert.ok(teamFits(c.team, c.budget, config.ships, config.teams));
-    assert.ok(!(host.crowd.length > 1 && people.every((c) => c.ready)), 'all are ready, and nothing starts');
+    for (const c of host.seating.crowd) assert.ok(teamFits(c.team, c.budget, config.ships, config.teams));
+    assert.ok(!(host.seating.crowd.length > 1 && people.every((c) => c.ready)), 'all are ready, and nothing starts');
   } finally { p.close(); }
 }, { runs: 150 }));
 

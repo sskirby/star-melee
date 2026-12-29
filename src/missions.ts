@@ -1,6 +1,6 @@
 // The missions of a melee with PvE picked: everyone is on one team, the blue one, and takes on something together, such as the
 // flagship or a storm (config/missions.json, `list`). What is there grows with the number of players. This makes a fight
-// of a mission: the same on every screen for the same seed. MatchFlow holds which one is picked, and MeleeMode flies it.
+// of a mission: the same on every screen for the same seed. MeleeSeating holds which one is picked, and MeleeMode flies it.
 // No DOM, so the tests and tools run it in Node.
 
 import { lookOf } from './sim/ward.ts';

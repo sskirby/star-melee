@@ -20,7 +20,7 @@ type PlayerProps = GameProps & { i: number };
 export function pickNews(g: Game, i: number): string {
   const pick = g.picks[i], o = g.online, theirs = !!o && (o.watching || i !== o.me);
   if (theirs && o.waiting && i === 1) return 'Player 2: nobody yet.'; // the guest left
-  const kept = theirs ? [] : g.keptOf(pick);
+  const kept = theirs ? [] : g.seating.keptOf(pick);
   const picked = g.mode === 'melee' ? `${pick.budget} points, ${pick.team.map((id, at) => `${g.ship(id).name}${kept.includes(at) ? ' (kept)' : ''}`).join(', ')}` : pick.ship === RANDOM_SHIP ? 'Random' : g.shipById(pick.ship)?.name;
   return `${theirs ? o.nameOf(i) : `${g.mode === 'melee' && !pick.human ? 'Computer' : 'Player'} ${i + 1}`}: ${[
     theirs && pick.human && !pick.ready ? 'choosing' : picked,
@@ -38,9 +38,9 @@ export const pickedShips = (g: Game): string[] => g.picks.map((p) => p.ship);
 
 /** Where player i's keys are in the team picker, as they move. */
 export function rowNews(g: Game, i: number): string {
-  const pick = g.picks[i], row = g.teamRow(pick);
+  const pick = g.picks[i], row = g.seating.teamRow(pick);
   if (g.mode !== 'melee' || g.touchUi || pick.row === undefined || (g.online && i !== g.online.me)) return '';
-  return `Player ${i + 1} is on ${row ? g.ship(g.fleetOf(i).team[row - 1]).name : 'the budget'}.`;
+  return `Player ${i + 1} is on ${row ? g.ship(g.seating.fleetOf(i).team[row - 1]).name : 'the budget'}.`;
 }
 
 /** A mode's own column: what it is called, `switches` in place of Human and Computer (null: nobody else can fly here, so not even room for them), `person`: a computer never flies, and what there is to pick, in place of the list of ships. */
@@ -95,10 +95,10 @@ export const TEAM_TAP_HINT = 'Tap a ship to see its stats. Keep the ones you lik
 
 /** Player i's own ships, in a melee without teams. */
 export function OwnTeam({ g, i }: PlayerProps) {
-  const keeps = g.mayKeep(i);
+  const keeps = g.seating.mayKeep(i);
   return (
-    <TeamPick g={g} fleet={g.picks[i]} rows={keeps && !g.touchUi ? [g.teamRow(g.picks[i])] : []} budgets={g.mayBudget} draws={g.mayPick(i)} keeps={keeps}
-              onStep={(dir) => g.stepBudget(i, dir)} onDraw={() => g.reroll(i)} onKeep={(at) => g.toggleKeep(i, at)} />);
+    <TeamPick g={g} fleet={g.picks[i]} rows={keeps && !g.touchUi ? [g.seating.teamRow(g.picks[i])] : []} budgets={g.seating.mayBudget} draws={g.mayPick(i)} keeps={keeps}
+              onStep={(dir) => g.seating.stepBudget(i, dir)} onDraw={() => g.seating.reroll(i)} onKeep={(at) => g.seating.toggleKeep(i, at)} />);
 }
 
 /** How well the computer flies for player i: easy, normal or hard (src/skill.ts). */
@@ -122,7 +122,7 @@ export function PickerKeys({ g, i, at }: PlayerProps & { at: Mode | 'budget' }) 
         // (Enter starts the match, whoever fires with it.)
         ? <><Key code={k.thrust} />{k.down && <>/<Key code={k.down} /></>} move · {teams && !g.keys.isEnter(k.primary) && <><Key code={k.primary} /> keep · </>}<Key code={k.left} />/<Key code={k.right} /> {teams ? 'new team' : 'budget'}</>
         : <>Pick: <Key code={k.thrust} /> up, <Key code={down} /> down</>}
-      {g.inTeams && !g.inMission && <> · <Key code={k.secondary} /> other team</>}
+      {g.seating.inTeams && !g.seating.inMission && <> · <Key code={k.secondary} /> other team</>}
       {/* (Two in the gauntlet have no use for that key, but the line stays as high.) */}
       {g.mode !== 'melee' && <span className={cx(g.coop.isPicked && 'invisible')}> · <Key code={k.secondary} /> {at === 'gauntlet' ? 'today\'s run' : at === 'duel' && i === 1 && g.picks[0].human ? 'human/CPU/target' : 'human/CPU'}</span>}
     </>);
@@ -228,7 +228,7 @@ interface TeamPickProps {
 
 /** A budget, and the random ships drawn for it. */
 export function TeamPick({ g, fleet, rows, budgets, draws, keeps: mine, onStep, onDraw, onKeep, label }: GameProps & TeamPickProps) {
-  const n = fleet.team.length, kept = mine ? g.keptOf(fleet) : [];
+  const n = fleet.team.length, kept = mine ? g.seating.keptOf(fleet) : [];
   const ships = useRef<HTMLUListElement>(null);
   // As in ShipList: the list scrolls to the row, and once the keys move the menu does too, if it has to.
   const budget = useRef<HTMLDivElement>(null), drawn = useRef(rows);

@@ -507,7 +507,7 @@ function tweaksNote(g: Game): string {
 
 /** On a phone, whose lists take what is left: enough for the switches and two cards (and the lines about the keys, and those with the names of a melee's team). */
 const leastPhonePickerHeight = (g: Game): string => {
-  const largest = g.inTeams ? Math.max(...g.crowd.map((p) => g.crowd.filter((other) => other.side === p.side).length)) : 0;
+  const largest = g.seating.inTeams ? Math.max(...g.seating.crowd.map((p) => g.seating.crowd.filter((other) => other.side === p.side).length)) : 0;
   return `${160 + (g.touchUi ? 0 : 90) + 28 * (Math.max(0, largest - 2) + (g.online && largest ? 1 : 0))}px`;
 };
 

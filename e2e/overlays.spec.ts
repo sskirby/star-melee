@@ -212,7 +212,7 @@ test('Esc closes Play online while the room code box has focus', async ({ page }
 test('the ship that the keys are on in a melee stays in sight, in a low window and after a match', async ({ page }) => {
   await page.setViewportSize({ width: 1280, height: 420 });
   await openGame(page);
-  await page.evaluate(() => { const k = window.kirbyMelee; k.setMode('melee'); for (let i = 0; i < 20; i++) k.stepBudget(0, 1); });
+  await page.evaluate(() => { const k = window.kirbyMelee; k.setMode('melee'); for (let i = 0; i < 20; i++) k.seating.stepBudget(0, 1); });
   const inSight = async (sel: string, height = 420) => {
     const at = await page.locator(`#players .player:first-child ${sel}`).boundingBox(), list = (await page.locator('.team-list').first().boundingBox())!;
     expect(at!.y, sel).toBeGreaterThanOrEqual(sel === 'li.on' ? list.y - 1 : 0);

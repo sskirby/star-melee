@@ -59,7 +59,7 @@ test('switching between modes moves neither the tabs, nor the players\' boxes, n
       await page.setViewportSize({ width, height });
       let duel: Awaited<ReturnType<typeof places>> | undefined;
       for (const [mode, sides] of who === 'online' ? modes.slice(0, 5) : modes) {
-        await page.evaluate(([mode, sides]) => { window.kirbyMelee.setMode(mode); if (sides) window.kirbyMelee.setSides(sides); }, [mode, sides] as const);
+        await page.evaluate(([mode, sides]) => { window.kirbyMelee.setMode(mode); if (sides) window.kirbyMelee.seating.setSides(sides); }, [mode, sides] as const);
         const now = await places(), what = `${mode}${sides ? ` (${sides})` : ''} ${who} at ${width}x${height}`;
         expect(now, what).toEqual(duel ??= now);
         expect(await spill(), `${what}: the words end above the boxes`).toBeLessThanOrEqual(0);
@@ -78,7 +78,7 @@ test('the Sides switch of a melee stays under the mouse that presses it, in a wi
       await page.setViewportSize({ width, height });
       const places: { x: number; y: number }[] = [];
       for (const [sides, kind] of [['free'], ['teams', 'last'], ['teams', 'tug'], ['teams', 'convoy'], ['teams', 'tow'], ['pve']] as const) {
-        await page.evaluate(([sides, kind]) => { const g = window.kirbyMelee; g.setSides(sides); if (kind) g.setGoal({ kind }); }, [sides, kind] as const);
+        await page.evaluate(([sides, kind]) => { const g = window.kirbyMelee; g.seating.setSides(sides); if (kind) g.seating.setGoal({ kind }); }, [sides, kind] as const);
         places.push((await page.locator('#sides').boundingBox())!);
       }
       for (const { x, y } of places) {
@@ -162,7 +162,7 @@ test('the ship lists stay where they are between modes, side by side, however lo
   expect(duel[0]).toBe(duel[1]);
   await page.evaluate(() => window.kirbyMelee.setMode('gauntlet'));
   expect((await tops('#players .player > :last-child'))[0]).toBe(duel[0]);
-  await page.evaluate(() => { const g = window.kirbyMelee; g.setMode('melee'); g.addSeat('player 2'); });
+  await page.evaluate(() => { const g = window.kirbyMelee; g.setMode('melee'); g.seating.addSeat('player 2'); });
   const melee = await tops('#players .player > :last-child');
   for (const key of ['KeyW', 'ArrowUp']) await page.keyboard.press(key); // to the budget, where the keys do something else
   await page.evaluate(() => window.kirbyMelee.tick(1 / 60));
@@ -256,7 +256,7 @@ test('a melee at one keyboard: its seats are filled and emptied, and the fight s
   await expect(page.locator('.team-side .name')).toContainText(['Player 1', 'Player 2']);
   // The list goes along with the row of whoever of the two moves.
   await page.setViewportSize({ width: 1280, height: 600 });
-  await page.evaluate(() => { for (let i = 0; i < 20; i++) window.kirbyMelee.stepSideBudget(0, 1); });
+  await page.evaluate(() => { for (let i = 0; i < 20; i++) window.kirbyMelee.seating.stepSideBudget(0, 1); });
   // To the last ship: at this budget the draw gives 9 to 12 of them.
   const last = await page.locator('.team-side').first().locator('.team-list > *').count() - 1;
   for (let i = 0; i < last; i++) { await page.keyboard.press('KeyK'); await page.evaluate(() => window.kirbyMelee.tick(1 / 60)); }
@@ -290,7 +290,7 @@ test('a melee says what each team costs and how many ships it has, in whole word
   await openGame(page);
   await page.addStyleTag({ content: '.room-line { letter-spacing: 0.6px }' }); // as wide as in a wider font, or with a cost such as 99.6
   for (const sides of ['free', 'teams'] as const) {
-    await page.evaluate((sides) => { const k = window.kirbyMelee; k.setMode('melee'); k.setSides(sides); while (k.crowd.length < 4) k.addSeat('computer'); }, sides);
+    await page.evaluate((sides) => { const k = window.kirbyMelee; k.setMode('melee'); k.seating.setSides(sides); while (k.seating.crowd.length < 4) k.seating.addSeat('computer'); }, sides);
     for (const width of [1024, 1100, 1280, 1920]) {
       await page.setViewportSize({ width, height: 768 });
       // The words that show, each of them whole.
@@ -379,10 +379,10 @@ for (const [width, height, phone] of [[667, 311, true], [756, 308, true], [1024,
     test(`the picked mission is in view, remembered or not, at ${width}x${height}`, async ({ page }) => {
       await noPixels(page);
       await openGame(page);
-      await page.evaluate(() => { const g = window.kirbyMelee; g.setMode('melee'); g.setSides('pve'); g.setMission({ id: 'storm' }); });
+      await page.evaluate(() => { const g = window.kirbyMelee; g.setMode('melee'); g.seating.setSides('pve'); g.seating.setMission({ id: 'storm' }); });
       await openGame(page);
       await expect(page.locator('[data-mission="storm"]')).toBeInViewport({ ratio: 0.95 });
-      await page.evaluate(() => window.kirbyMelee.setMission({ id: 'flagship' }));
+      await page.evaluate(() => window.kirbyMelee.seating.setMission({ id: 'flagship' }));
       await expect(page.locator('[data-mission="flagship"]')).toBeInViewport({ ratio: 0.95 });
     });
   });
@@ -393,7 +393,7 @@ test.describe('a phone held upright', () => {
   test('has the remembered mission in view once it is turned', async ({ page }) => {
     await noPixels(page);
     await openGame(page);
-    await page.evaluate(() => { const g = window.kirbyMelee; g.setMode('melee'); g.setSides('pve'); g.setMission({ id: 'storm' }); });
+    await page.evaluate(() => { const g = window.kirbyMelee; g.setMode('melee'); g.seating.setSides('pve'); g.seating.setMission({ id: 'storm' }); });
     await openGame(page);
     await page.setViewportSize({ width: 667, height: 311 });
     await expect(page.locator('[data-mission="storm"]')).toBeInViewport({ ratio: 0.95 });

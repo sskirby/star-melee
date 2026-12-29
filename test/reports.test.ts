@@ -74,7 +74,7 @@ test('a melee at one keyboard is counted too', async () => {
   game.startMatch({ seed: 1 });
   assert.deepEqual(counted, ['match/melee/vs-ai']);
   game.showMenu();
-  game.setSides('teams');
+  game.seating.setSides('teams');
   game.startMatch({ seed: 1 });
   assert.equal(counted.at(-1), 'match/melee-teams/vs-ai');
 });
@@ -83,8 +83,8 @@ test('a melee at one keyboard is counted too', async () => {
 async function flownMission(won: boolean) {
   const p = await openGame(), { game } = p;
   game.setMode('melee');
-  game.setSides('pve');
-  game.setMission({ id: 'kraken', level: 'hard' });
+  game.seating.setSides('pve');
+  game.seating.setMission({ id: 'kraken', level: 'hard' });
   game.startMatch({ seed: 1 });
   const { ships, fleets } = game.world!;
   for (const s of ships) if ((s.side === 1) === won) { (fleets[s.player] as unknown[]).length = s.nth + 1; s.crew = 0; s.alive = false; }
@@ -105,14 +105,14 @@ test('a melee under tweaked missions is reported as tweaked only with a mission'
   const { game } = await openGame({ tweaks: { 'config/campaign.json': { flagship: { name: 'Mine' } } } });
   game.setMode('melee');
   assert.equal(game.fightTweaked, 'no');
-  game.setSides('pve');
+  game.seating.setSides('pve');
   assert.equal(game.fightTweaked, 'yes');
 });
 
 test('a mission is not reported as tweaked when only the rest of the campaign is', async () => {
   const { game } = await openGame({ tweaks: { 'config/campaign.json': { wing: 2 } } });
   game.setMode('melee');
-  game.setSides('pve');
+  game.seating.setSides('pve');
   assert.equal(game.fightTweaked, 'no');
 });
 
@@ -120,8 +120,8 @@ test('a mission is not reported as tweaked when only the rest of the campaign is
 async function flownGoal(kind: GoalKind, how: (w: World) => void) {
   const p = await openGame(), { game } = p;
   game.setMode('melee');
-  game.setSides('teams');
-  game.setGoal({ kind });
+  game.seating.setSides('teams');
+  game.seating.setGoal({ kind });
   game.startMatch({ seed: 1 });
   how(game.world!);
   p.tickUntil(() => game.state === 'over', 600);
@@ -154,12 +154,12 @@ async function flownOnline(setUp: (host: MatchFlow) => void, ends: (w: World) =>
 }
 
 test('how a goal ended is counted once for everyone who plays online', async () => {
-  await flownOnline((host) => { host.setSides('teams'); host.setGoal({ kind: 'convoy' }); }, (w) => { w.convoys[0].caught = 3; });
+  await flownOnline((host) => { host.seating.setSides('teams'); host.seating.setGoal({ kind: 'convoy' }); }, (w) => { w.convoys[0].caught = 3; });
   assert.deepEqual(counted.filter((x) => x.startsWith('goal/')), ['goal/convoy/stopped']);
 });
 
 test('how a mission ended is counted once for everyone who plays online', async () => {
-  await flownOnline((host) => { host.setSides('pve'); host.setMission({ id: 'kraken' }); }, (w) => { for (const s of w.ships) if (s.side === 1) { (w.fleets[s.player] as unknown[]).length = s.nth + 1; s.crew = 0; s.alive = false; } });
+  await flownOnline((host) => { host.seating.setSides('pve'); host.seating.setMission({ id: 'kraken' }); }, (w) => { for (const s of w.ships) if (s.side === 1) { (w.fleets[s.player] as unknown[]).length = s.nth + 1; s.crew = 0; s.alive = false; } });
   assert.deepEqual(counted.filter((x) => x.startsWith('mission/')), ['mission/monster/normal/won']);
 });
 
@@ -174,9 +174,9 @@ for (const [what, tweak, tweaked] of [['convoys', { convoys: { speed: 90 } }, 'y
 test('a melee of two teams under a tweaked convoy is reported as tweaked only with a goal', async () => {
   const { game } = await openGame({ tweaks: { 'config/missions.json': { convoys: { speed: 90 } } } });
   game.setMode('melee');
-  game.setSides('teams');
+  game.seating.setSides('teams');
   assert.equal(game.fightTweaked, 'no');
-  game.setGoal({ kind: 'convoy' });
+  game.seating.setGoal({ kind: 'convoy' });
   assert.equal(game.fightTweaked, 'yes');
 });
 

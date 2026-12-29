@@ -630,14 +630,14 @@ async function keptWhileReady() {
 test('online keeping a ship, which is only for the next draw, or going up to the budget leaves a "ready" as it is', async () => {
   const { p, stayed } = await keptWhileReady();
   assert.deepEqual(stayed, [true, true, true, true]);
-  assert.deepEqual(p.game.picks.map((pick) => p.game.keptOf(pick)), [[0], []]);
+  assert.deepEqual(p.game.picks.map((pick) => p.game.seating.keptOf(pick)), [[0], []]);
 });
 
 test('online the other player\'s ships are not ours to keep', async () => {
   const { p } = await keptWhileReady(), columns = p.html('id="players"').split('data-player="1"');
   assert.deepEqual(columns.map((html) => /class="[^"]*keep /.test(html)), [true, false], 'no Keep on theirs');
-  p.game.toggleKeep(1, 0);
-  assert.deepEqual(p.game.keptOf(p.game.picks[1]), []);
+  p.game.seating.toggleKeep(1, 0);
+  assert.deepEqual(p.game.seating.keptOf(p.game.picks[1]), []);
 });
 
 test('online the keys of a guest stay on their ships, as the budget is the host\'s', async () => {
@@ -646,7 +646,7 @@ test('online the keys of a guest stay on their ships, as the budget is the host\
   r.settle();
   p.tick();
   for (const key of ['KeyW', 'KeyD']) p.press(key);
-  assert.deepEqual([game.teamRow(game.picks[1]), game.picks[1].budget], [1, 60]);
+  assert.deepEqual([game.seating.teamRow(game.picks[1]), game.picks[1].budget], [1, 60]);
 });
 
 // A budget already at its limit changes nothing.
@@ -654,9 +654,9 @@ for (const [limit, step, key] of [['maxBudget', 1, 'KeyD'], ['minBudget', -1, 'K
   test(`online a key that can't take the budget past ${limit} leaves a "ready" as it is`, async () => {
     const m = await hostingMelee(), { p } = m, { game } = p;
     p.press('KeyW'); // to the budget
-    while (game.picks[0].budget !== game.config.teams[limit]) game.stepBudget(0, step);
+    while (game.picks[0].budget !== game.config.teams[limit]) game.seating.stepBudget(0, step);
     p.press('Enter');
-    game.stepBudget(0, step);
+    game.seating.stepBudget(0, step);
     p.press(key);
     assert.equal(isReady(m), true);
   });

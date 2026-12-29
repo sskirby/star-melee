@@ -52,7 +52,7 @@ export interface LocalChoices {
   together?: boolean;
   /** A melee is between two teams, and how much more each side may spend than usual. */
   twoTeams?: boolean;
-  /** ...or one, with a mission, and which one was picked last. (Whether there is such a mission is for MatchFlow to say.) */
+  /** ...or one, with a mission, and which one was picked last. (Whether there is such a mission is for MeleeSeating to say.) */
   pve?: boolean;
   mission?: MissionChoice;
   /** What two teams fight about, if it isn't to be the last one flying. */
