@@ -927,6 +927,18 @@ test('in a room that begins on a gauntlet, the melee\'s tab means the same to bo
   assert.deepEqual(r.all((g) => [g.mode, g.modeOf('melee')]), [['gauntlet', 'duel'], ['gauntlet', 'duel']]);
 });
 
+test('the melee\'s tab means the same to a host who waited on a gauntlet as to the next guest', async () => {
+  const r = await room();
+  r.host.pickSides('free');
+  r.host.setMode('gauntlet');
+  r.settle();
+  r.guest.leaveOnline();
+  r.settle();
+  r.join(await browser());
+  r.settle();
+  assert.deepEqual(r.all((g) => [g.mode, g.modeOf('melee')]), [['gauntlet', 'duel'], ['gauntlet', 'duel']]);
+});
+
 test('after a room that went from a melee to a gauntlet, the melee\'s tab is back on the duel of the player\'s own menu', async () => {
   const guest = await browser();
   guest.setMode('gauntlet');

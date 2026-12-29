@@ -967,6 +967,7 @@ export abstract class MatchFlow {
     const isNew = !this.online?.waiting || this.online.link !== link, melee = me === 0 && (isNew ? this.mode === 'melee' : this.online!.meleeNext), coop = this.coop.isPicked;
     if (isNew) this.newSession(link, me, code);
     if (!isOnlineMode(this.mode) || (this.mode === 'gauntlet' && !coop)) this.mode = 'duel'; // (a run for one stays here)
+    this.lastFight = 'duel'; // (the same for everyone, also for a host who was waiting for this one)
     const session = this.online!;
     session.meleeNext = false;
     const reading = this.state === 'over' && !!this.parted;
@@ -983,7 +984,6 @@ export abstract class MatchFlow {
     // (The seats of this keyboard are back on leaving, as the menu's own mode is: leaveOnline.)
     this.seating.goOnline(me);
     if (this.mode === 'melee') this.mode = 'duel';
-    this.lastFight = 'duel'; // (the same for everyone)
     const { hostTweaks } = this.online ?? {}; // (a guest back in the same room still plays with them, and is not sent them again)
     this.online = new OnlineSession(this, link, me, code);
     if (me !== 0) this.online.hostTweaks = hostTweaks;
