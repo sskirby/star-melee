@@ -627,7 +627,7 @@ for (const [when, between] of [['in the middle of a fight', false], ['between tw
 
   test(`a guest who leaves a run ${when} leaves the host the choice too`, async () => {
     const { host } = await guestLeft();
-    assert.deepEqual([host.online!.goneFor, host.online!.gauntlet.mayCarryOn, host.parted], ['Your partner left the game.', true, null]);
+    assert.deepEqual([host.online!.seat!.goneFor, host.online!.gauntlet.mayCarryOn, host.parted], ['Your partner left the game.', true, null]);
   });
 
   test(`a host whose guest left a run ${when} can end it, and the room is open again`, async () => {
@@ -766,7 +766,7 @@ test('a guest whose host is gone between two fights, or has only gone quiet, can
   for (let i = 0; !guest.online!.gauntlet.mayCarryOn; i++) { assert.ok(i < 600); guest.tick(1 / 60); }
   guest.online!.gauntlet.carryOn();
   q.settle();
-  assert.deepEqual([guest.state, guest.online!.gauntlet.alone, q.host.online!.goneFor], ['playing', true, 'Your partner left the game.']);
+  assert.deepEqual([guest.state, guest.online!.gauntlet.alone, q.host.online!.seat!.goneFor], ['playing', true, 'Your partner left the game.']);
 });
 
 /** The guest of a run whose host has only gone quiet, for long enough that the guest carried on alone. `before`: what the host does first. */
