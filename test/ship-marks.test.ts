@@ -1,6 +1,8 @@
 // The marks that ships carry (src/ship-marks.ts): under them in the arena, and beside their players' names in the HUD.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
+import type { RingGeometry } from 'three';
+import { MARK_SIZE } from '../src/fx/ship-mark.ts';
 import { openGame, words, type BareGame } from './bare-game.ts';
 import { fighting, near, play } from './scene-game.ts';
 import { markPath, SHIP_MARKS, shipMark } from '../src/ship-marks.ts';
@@ -87,15 +89,18 @@ test('a mark is as big on the screen however far the camera is', async () => {
   near(onScreen(fight).across, near0.across, 0.2);
 });
 
-test('a mark is in its player\'s colour, with a black edge', async () => {
-  const { marks } = await duelling(), [{ mesh }] = marks();
-  assert.deepEqual([...new Set(mesh.geometry.getAttribute('color').array)].sort(), [0, 1]);
+test('a mark is its player\'s colour over a black edge', async () => {
+  const { r, marks } = await duelling(), [{ mesh }] = marks(), light = mesh.geometry.getAttribute('color').array;
+  assert.deepEqual([light[0], light.at(-1)], [0, 1], 'the edge is drawn first, and the fill over it');
+  assert.equal(`#${mesh.material.color.getHexString()}`, r.colors[0]);
 });
 
-test('a power-up\'s ring pushes the mark further out', async () => {
-  const { w, marks } = await duelling(), before = marks()[0].down;
+test('a power-up\'s ring pushes the mark out clear of it', async () => {
+  const { w, r, views, marks } = await duelling();
   w.ships[0].boost = { t: 5, duration: 10, what: { color: '#ffffff' } } as NonNullable<typeof w.ships[0]['boost']>;
-  assert.ok(marks()[0].down > before);
+  const [{ down }] = marks(), { boost, model } = views()[0];
+  const ring = (boost.mesh.geometry as RingGeometry).parameters.outerRadius * model.root.scale.x;
+  assert.ok(down - MARK_SIZE * r.pixel > ring, `${down}, and the ring reaches ${ring}`);
 });
 
 test('a cloaked ship has no mark, which would give it away', async () => {
@@ -144,5 +149,5 @@ test('each box of a melee shows the mark of its own player', async () => {
   game.seating.addSeat('computer');
   game.startMatch({ seed: 1 });
   assert.ok(game.world!.ships.length > 2);
-  assert.deepEqual(boxed(p).toSorted(), game.world!.ships.map((s) => shipMark(s.player).name).toSorted());
+  for (const { player } of game.world!.ships) assert.ok(p.all(`class="p${player} `)[0].includes(`aria-label="${shipMark(player).name}"`), `box ${player}`);
 });

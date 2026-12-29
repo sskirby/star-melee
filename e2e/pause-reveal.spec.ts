@@ -56,7 +56,7 @@ test('pausing leaves both ships clear of the dimming, under the pause menu\'s bu
   await page.evaluate(() => window.kirbyMelee.tick(1 / 60));
   const before = await pixels(page, beforeShot), after = await pixels(page, await page.screenshot());
   const spots = await page.evaluate(() => window.kirbyMelee.renderer.shipSpots(window.kirbyMelee.world!));
-  expect(spots).toHaveLength(2);
+  expect(spots).toHaveLength(4); // each ship, and its mark
 
   // What the pause screen draws (its words, buttons and cards), as boxes: those stay on top of the ships.
   const drawn = await page.evaluate(() => [...document.querySelectorAll('#pause *:not(.veil)')].flatMap((el) => {
@@ -117,5 +117,5 @@ test('pausing leaves both ships clear of the dimming, under the pause menu\'s bu
     k.tick(1 / 60);
     return { playing, paused: look() };
   });
-  expect(cloaked).toEqual({ playing: { spots: 1, hull: false, haze: true }, paused: { spots: 2, hull: true, haze: false } });
+  expect(cloaked).toEqual({ playing: { spots: 2, hull: false, haze: true }, paused: { spots: 4, hull: true, haze: false } });
 });
