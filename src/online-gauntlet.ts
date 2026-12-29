@@ -1,5 +1,5 @@
 // A gauntlet for two in an online game (OnlineSession.gauntlet), on every screen: whose word goes for how a fight ended and what comes next,
-// what both have picked, and the computer that flies on for a player who is gone. How a run goes: src/coop.ts. What is on the screen: src/modes/coop.ts.
+// what both have picked, and the computer that flies on for a player who is gone. How a run goes: src/coop.ts. The mode it is part of: src/modes/coop.ts. Its screens: src/coop-ui.tsx.
 //
 // The guest flies beside the host, whose page flies the computers' ships and sends their keys with its
 // own. Each fight ends by the host's word ('duel'). In between each player says what they have settled on

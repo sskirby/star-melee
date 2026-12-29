@@ -1,4 +1,4 @@
-// The gauntlet for two, at one keyboard or online (src/online.ts): both fly side by side against ever stronger pairs of computer ships. Each has a
+// The gauntlet for two, at one keyboard or online (src/online-gauntlet.ts): both fly side by side against ever stronger pairs of computer ships. Each has a
 // run of their own (src/gauntlet.ts) with its own crew, upgrades and offers, and the two are won and lost together:
 // a ship that is lost in a fight its partner wins is towed home, and with both gone the run is over. They fly the same way over one
 // map, on which both settle after each stop: if they can't agree, chance decides.

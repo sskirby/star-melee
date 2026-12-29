@@ -1,4 +1,4 @@
-// The gauntlet for two, side by side against pairs of computers: at one keyboard, or online (src/online.ts, which says when a
+// The gauntlet for two, side by side against pairs of computers: at one keyboard, or online (src/online-gauntlet.ts, which says when a
 // fight begins there). How a run goes is in src/coop.ts, and its screens are in src/coop-ui.tsx.
 
 import { loadCoopRuns, saveCoopRun } from '../choices.ts';
