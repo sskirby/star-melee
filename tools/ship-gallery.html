@@ -10,15 +10,17 @@
        ?only=dominion_wedge,iron_swarm shows just those ships, bigger;
        ?props shows asteroids, drones and projectiles instead (&worn: the asteroids shot nearly to pieces);
        ?planets shows a planet of every type in each of its palettes (&seed=5 for others).
-       Click a ship to show it alone (?only=its id), then press
-       left or right for the previous or next one; drag to turn and tilt the ships. -->
+       Click a ship to show it alone (?only=its id), then the buttons
+       at the top, or the left and right keys, for the previous or next one; drag to turn and tilt the ships. -->
   <style>
     html, body { margin: 0; height: 100%; background: #020309; color: #cfd8ea; font: 13px system-ui, sans-serif; overflow: hidden; }
     canvas { display: block; }
     #labels div { position: absolute; transform: translateX(-50%); white-space: pre-line; text-align: center; line-height: 1.2; opacity: 0.8; pointer-events: none; }
-    #back { position: absolute; top: 12px; left: 14px; color: #cfd8ea; opacity: 0.8; text-decoration: none; }
-    #back:hover { opacity: 1; }
-    #keys { position: absolute; top: 12px; right: 14px; opacity: 0.6; }
+    #back, #step button { padding: 12px 14px; color: #cfd8ea; font: inherit; line-height: 20px; opacity: 0.8; touch-action: manipulation; }
+    #back { position: absolute; top: 0; left: 0; text-decoration: none; }
+    #step { position: absolute; top: 0; right: 0; }
+    #step button { border: 0; background: none; cursor: pointer; }
+    #back:hover, #step button:hover { opacity: 1; }
     #note { position: absolute; bottom: 8px; left: 14px; right: 14px; opacity: 0.6; pointer-events: none; }
   </style>
 </head>
@@ -239,20 +241,13 @@
       document.body.appendChild(back);
     }
 
-    // One ship alone: left and right swap in the previous or next one, still
+    // One ship alone: two buttons, and the left and right keys, swap in the previous or next one, still
     // turned and tilted the same way. (Swapped in place, not by loading the
     // page again, which would make every texture afresh.)
     if (models.length === 1 && models[0].item.id) {
-      const hint = document.createElement('div');
-      hint.id = 'keys';
-      hint.textContent = '← → previous / next ship';
-      document.body.appendChild(hint);
       const m = models[0];
       let wanted = m.item.id;
-      addEventListener('keydown', (e) => {
-        const step = { ArrowLeft: -1, ArrowRight: 1 }[e.key];
-        if (!step || e.altKey || e.ctrlKey || e.metaKey || e.shiftKey) return; // (Alt or Cmd with an arrow is the browser's Back)
-        e.preventDefault();
+      const stepShip = (step) => {
         const id = wanted = allIds[(allIds.indexOf(wanted) + step + allIds.length) % allIds.length];
         const cfg = loadShip(id);
         m.holder.remove(m.item.root);
@@ -263,6 +258,21 @@
         const q = new URLSearchParams(location.search);
         q.set('only', id);
         history.replaceState(null, '', `?${q}`);
+      };
+      const buttons = document.createElement('div');
+      buttons.id = 'step';
+      for (const [text, step] of [['← Previous ship', -1], ['Next ship →', 1]]) {
+        const button = document.createElement('button');
+        button.textContent = text;
+        button.addEventListener('click', () => stepShip(step));
+        buttons.appendChild(button);
+      }
+      document.body.appendChild(buttons);
+      addEventListener('keydown', (e) => {
+        const step = { ArrowLeft: -1, ArrowRight: 1 }[e.key];
+        if (!step || e.altKey || e.ctrlKey || e.metaKey || e.shiftKey) return; // (Alt or Cmd with an arrow is the browser's Back)
+        e.preventDefault();
+        stepShip(step);
       });
     }
 
