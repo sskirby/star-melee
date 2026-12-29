@@ -335,7 +335,7 @@ for (const device of ['computer', 'touch'] as const) test.describe(device === 't
       const g = window.kirbyMelee;
       g.campaign.startNew(7);
       const { state } = g.campaign.run!;
-      Object.assign(state, { metal: 500, crew: 500, blueprints: g.config.ships.map((s) => s.id), offers: [['engine', 'gyros', 'mass']], improved: Object.fromEntries(state.fleet.map((s) => [s.id, ['engine', 'gyros', 'focus']])) });
+      Object.assign(state, { metal: 500, crew: 500, alarm: 19, blueprints: g.config.ships.map((s) => s.id), offers: [['engine', 'gyros', 'mass']], improved: Object.fromEntries(state.fleet.map((s) => [s.id, ['engine', 'gyros', 'focus']])) });
       while (state.fleet.length < 7) state.fleet.push({ ...state.fleet[0], id: 'dominion_wedge', crew: 32 });
       Object.assign(state.fleet[0], { name: 'Old Grudge', perk: 'reactor' });
       g.render();

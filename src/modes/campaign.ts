@@ -35,6 +35,7 @@ const MOST_DANGER_SECONDS = 6;
 /** How long into the fight the screen still says that the player flies it. */
 const SAID_SECONDS = 1;
 
+const alarmOf = ({ state: { alarm, turn } }: Campaign) => ({ alarm, turn });
 const isBuild = (action: HeldAction): action is `build ${string}` => action.startsWith('build ');
 const shipToBuild = (action: `build ${string}`): string => action.slice('build '.length);
 
@@ -65,6 +66,8 @@ export class CampaignMode extends GameMode {
   freshStarts: string[] = [];
   /** What came of the last thing the player did in it, until they do something else. */
   news: Outcome | DominionNews | null = null;
+  /** How high the alarm was before that, and in which turn. */
+  before: { alarm: number; turn: number } | null = null;
   /** The ark's crew flies the battles, and the player only watches. */
   crewFlies = false;
   /** A second player at this keyboard flies along in the campaign's battles, unless the crew flies: the fleet's second ship. */
@@ -182,6 +185,7 @@ export class CampaignMode extends GameMode {
     this.unfit = false;
     this.keep(this.kept);
     this.news = this.kept.state.lastArk ? { ...nothing(), wreckAhead: true } : null;
+    this.before = null;
     this.showMap(this.kept);
   }
 
@@ -219,6 +223,7 @@ export class CampaignMode extends GameMode {
     this.probing = false;
     game.hold = null; // what it was held for may be different now
     if (!campaign || !game.choosing) return;
+    this.before = alarmOf(campaign);
     const came = what(campaign);
     if (campaign.state.ark !== at || campaign.state.battle) this.mapCursor = null; // on to where the ark is now, or who caught it
     const news = came && typeof came === 'object' ? came as Outcome | DominionNews : null;
@@ -232,8 +237,8 @@ export class CampaignMode extends GameMode {
 
   /** The same for the buttons of the fleet. What the map says above them stays, so that they don't move away from under the finger. */
   onFleet(what: (campaign: Campaign) => unknown): void {
-    const { improvedNow, unlockedNow, news } = this;
-    this.onMap((c) => { what(c); this.improvedNow = improvedNow; this.unlockedNow = unlockedNow; return news; });
+    const { improvedNow, unlockedNow, news, before } = this;
+    this.onMap((c) => { what(c); this.improvedNow = improvedNow; this.unlockedNow = unlockedNow; this.before = before; return news; });
   }
 
   /** The hex that the map's panel is about. */
@@ -489,6 +494,7 @@ export class CampaignMode extends GameMode {
 
   fightOver(): void {
     const campaign = this.run!, [first, theirs] = campaign.state.fleet;
+    this.before = alarmOf(campaign);
     this.news = campaign.settle(...howItWent(this.game.world!));
     // (Player 1 lost theirs: player 2 keeps their own all the same. One that waits for the next round of a quest isn't lost.)
     if (this.twoFly && theirs && campaign.state.fleet[0] === theirs && !campaign.allShips.includes(first)) campaign.assign(theirs, 1);
