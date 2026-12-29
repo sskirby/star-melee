@@ -852,6 +852,7 @@ function SoundToggle({ g, short }: GameProps & { short: boolean }) {
   }, [tapped]);
   // The press or key that first lets the browser play sound does only that: by the time it is a click, sound is on, and it would mute it again.
   const unlocking = useRef(false);
+  const locked = () => g.sound.status === 'locked'; // (asked at the press: sound may be on before the button is drawn again)
   const click = (e: ReactMouseEvent<HTMLButtonElement>) => {
     const byKey = e.detail === 0;
     g.sound.unlock();
@@ -865,7 +866,7 @@ function SoundToggle({ g, short }: GameProps & { short: boolean }) {
       <Button id="sound-toggle" title={st === 'muted' ? `Sound is muted: click to unmute${muteKey}` : `Click to mute${muteKey}`}
               className={cx('flex items-center gap-1.5 bg-space/65 px-2.5 py-[5px] text-xs',
                             st === 'muted' && 'border-danger text-muted', st === 'locked' && 'motion-safe:animate-nudge text-gold')}
-              onPointerDown={() => { unlocking.current = st === 'locked'; }} onClick={click} onKeyDown={(e) => { if (!e.repeat) unlocking.current = st === 'locked'; }}>
+              onPointerDown={() => { unlocking.current = locked(); }} onClick={click} onKeyDown={(e) => { if (!e.repeat) unlocking.current = locked(); }}>
         <svg className="size-5 fill-none stroke-current stroke-2 [stroke-linecap:round] [stroke-linejoin:round]" viewBox="0 0 24 24" aria-hidden="true">
           <path className="fill-current" d="M4 9h4l5-4v14l-5-4H4z" />
           {st === 'muted'
