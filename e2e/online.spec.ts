@@ -3,7 +3,7 @@
 // much faster in test/online-screens.test.ts, the host's tweaks in test/online-tweaks.test.ts, and the rules behind
 // it all in test/online*.test.ts: put a test here only if it needs the page.
 // The two browsers talk through a relay in the test instead of WebRTC, so no broker is needed.
-import { test, expect, hold, openGame, noPixels, editorText, setEditorText } from './fixtures.ts';
+import { test, expect, hold, openGame, noPixels, resize, editorText, setEditorText } from './fixtures.ts';
 import type { Browser, Page } from '@playwright/test';
 import type { NetLink } from '../src/net.ts';
 import type { TweakFiles } from '../src/types.ts';
@@ -554,7 +554,7 @@ test('the notice about a silent opponent stands on the pause screen where it cov
   expect(await h.evaluate(() => window.kirbyMelee.onlinePaused)).toBe(true);
   await playOne(host, 1);
   for (const [width, height] of [[568, 320], [1280, 720], [480, 320]]) {
-    await h.setViewportSize({ width, height });
+    await resize(h, width, height);
     await expect(wait.getByText('You can go on once they are back.')).toBeVisible();
     const notice = await box('#net-wait');
     expect(notice.y, `${width}x${height}`).toBeGreaterThanOrEqual(0);
@@ -570,7 +570,7 @@ test('the notice about a silent opponent stands on the pause screen where it cov
   await expect(h.locator('#pause #btn-stop-waiting')).toBeVisible();
   // It comes and goes, so it must not move the buttons: a click on Resume would land on Leave.
   for (const [width, height] of [[1280, 720], [667, 375], [568, 320]]) {
-    await h.setViewportSize({ width, height });
+    await resize(h, width, height);
     await silentFor(5);
     const notice = await box('#net-wait'), resume = await box('#btn-resume');
     expect(notice.y).toBeGreaterThanOrEqual(0);
