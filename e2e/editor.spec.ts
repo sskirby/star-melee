@@ -1,6 +1,6 @@
 // The Tweak config editor on its page: the text box, its marks, buttons and keys, one trip through each thing it does, and
 // what the page says when the game can't start. What is drafted, checked and saved is tested in test/config-edits.test.ts.
-import { test, expect, hold, openGame, waitForGame, editorText, setEditorText, savedTweaks, TWEAKS_KEY } from './fixtures.ts';
+import { test, expect, hold, noPixels, openGame, waitForGame, editorText, setEditorText, savedTweaks, TWEAKS_KEY } from './fixtures.ts';
 import { readFile } from 'node:fs/promises';
 import { CONFIG_VERSION } from '../src/migrations.ts';
 import { exportTweaks } from '../src/tweaks.ts';
@@ -554,6 +554,7 @@ test('the editor explains the field under the cursor', async ({ page }) => {
 });
 
 test('a ship file links to the hull gallery, which shows the saved tweaks', async ({ page, context }) => {
+  await noPixels(context);
   await openGame(page, { tweaks: { [TALON]: { name: 'My Talon' } } });
   await openEditor(page, TALON);
   const [gallery] = await Promise.all([context.waitForEvent('page'), page.click('#tweaks .preview')]);
@@ -576,6 +577,7 @@ for (const [width, height] of [[1024, 650], [667, 311]]) {
   test(`every name in the hull gallery is on screen, above the note, at ${width}x${height}`, async ({ page }) => {
     await page.setViewportSize({ width, height });
     await page.addInitScript(([key, value]) => localStorage.setItem(key, value), [TWEAKS_KEY, JSON.stringify(exportTweaks({ [TALON]: { crew: 31 } }))]);
+    await noPixels(page);
     await page.goto('tools/ship-gallery.html?spin=0&only=gone');
     await expect(page.locator('#labels div').last()).toHaveAttribute('style', /left/, { timeout: 60_000 });
     const floor = (await page.locator('#note').boundingBox())!.y;

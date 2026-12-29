@@ -129,6 +129,7 @@ test('on an upright phone the names and buttons don\'t cover the arena', async (
 });
 
 test('without its fights, or 3D graphics, the page says so and still has the ratings', async ({ page }) => {
+  await noPixels(page);
   const shows = async (why: string) => {
     await page.goto('/arena.html');
     await expect(page.getByText('The fights can\'t be shown')).toContainText(why);

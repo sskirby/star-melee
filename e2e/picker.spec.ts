@@ -1,5 +1,5 @@
 // The duel picker: the picked ships' stat cards, and sorting and filtering the lists.
-import { test, expect, middle, mouseNoticed, noReflections, openGame, tickUntil, waitForGame } from './fixtures.ts';
+import { test, expect, middle, mouseNoticed, noPixels, openGame, tickUntil, waitForGame } from './fixtures.ts';
 import { plainPictures } from './fakes/painter.ts';
 import type { Page } from '@playwright/test';
 import type { NetLink } from '../src/net.ts';
@@ -110,7 +110,7 @@ test('a narrow card has its stats in one column, and leaves out the words in a w
 
 test('a ship\'s card shows a picture of it, unless the card is already too tall without one', async ({ page }) => {
   await plainPictures(page);
-  await noReflections(page);
+  await noPixels(page);
   await page.setViewportSize(WIDE);
   await openGame(page);
   await page.evaluate(() => {
