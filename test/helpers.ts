@@ -1,6 +1,7 @@
 // Shared bits for the unit tests (not a test file itself: `node --test` runs test/*.test.ts).
 import './chance.ts';
 export { readJson } from './read-json.ts';
+import { HeldSeat } from '../src/held-seat.ts';
 import { makeRng } from '../src/util.ts';
 import type { Campaign } from '../src/campaign.ts';
 import type { TweakStorage } from '../src/tweaks.ts';
@@ -56,4 +57,9 @@ export const unsigned = (ships: readonly ShipConfig[], ...ids: string[]): ShipCo
 export function inALine<C extends Pick<Config, 'gauntlet'>>(config: C): C {
   for (const fight of config.gauntlet.fights) { delete fight.stops; delete fight.boss; }
   return config;
+}
+
+/** The seat that a host keeps for a guest who was lost, for the next minute. */
+export function seatHeld(guest: HeldSeat['guest']): HeldSeat {
+  return Object.assign(new HeldSeat({ goneFor: '', seconds: 60, shutOut: false, kept: true }), { guest });
 }

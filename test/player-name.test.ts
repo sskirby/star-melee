@@ -4,6 +4,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { cleanName, MAX_NAME, typedName } from '../src/player-name.ts';
 import { openGame, type BareGame } from './bare-game.ts';
+import { seatHeld } from './helpers.ts';
 import type { NetLink } from '../src/net.ts';
 import { PROTOCOL_VERSION, type Received, type StartInfo, SPECTATOR } from '../src/protocol.ts';
 
@@ -258,7 +259,7 @@ function readyAgain({ p, game, hears }: Here, away = false): void {
 }
 for (const [when, happens, id, message] of [
   ['while the fight waits for them', (h) => waiting(h), 'net-wait', 'Waiting for Sean...'],
-  ['while they come back', (h) => waiting(h, () => { h.o.absence = 'back'; }), 'net-wait', 'Sean is coming back...'],
+  ['while they come back', (h) => waiting(h, () => { h.o.seat = seatHeld('back'); }), 'net-wait', 'Sean is coming back...'],
   ['while the fight waits because they switched away', (h) => waiting(h, () => h.hears({ type: 'away', who: 1, away: true })), 'net-wait', 'Sean switched away'],
   ['on the pause screen while they are switched away', pausedAway, 'pause', 'Sean switched away. You can go on once they are back.'],
   ['on the pause screen once they are back', (h) => {

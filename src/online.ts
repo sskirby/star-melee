@@ -82,6 +82,7 @@ import { RANDOM_SHIP } from './picks.ts';
 import { MELEE_SEATS, type MeleeSides, type Leaving, type MatchFlow, type PlayerPick } from './match-flow.ts';
 import { otherIs, DIALOG_GRACE_SECONDS, reportJoinFailure, reportOnline } from './online-lobby.ts';
 import { checkFleetView, checkPick, checkSides, checkStart, pickTuning, type SentPick, type SentView } from './received-checks.ts';
+import { HeldSeat } from './held-seat.ts';
 import { OnlineGauntlet } from './online-gauntlet.ts';
 import { MeleeRoom, checkSeats, type SavedSeat } from './melee.ts';
 import { checkFleets, type SideFleet } from './fleets.ts';
@@ -242,18 +243,8 @@ export class OnlineSession {
   names: string[] = ['', ''];
   /** The players of the fight on screen still have their seats, so a new name is for that fight too. */
   samePlayers = false;
-  /** Host: the guest was lost in the middle of the match, which waits for them: 'gone', or 'back' in their seat but without the match yet. */
-  absence: 'gone' | 'back' | null = null;
-  /** Host: ...and how, if that is for good. */
-  goneFor = '';
-  /** Host, with the match held up: the guest's seat is kept for them... */
-  private seatKept = false;
-  /** ...but nobody can get in, them included. */
-  private shutOut = false;
-  /** Host: performance.now() until which their seat is kept. */
-  heldUntil = 0;
-  /** Host: ...and since when, until the time that this page slept has been added to that. */
-  heldAt: number | null = null;
+  /** Host: the guest went in the middle of the match (hold), and this is how that stands. Null once they have the match again. */
+  seat: HeldSeat | null = null;
   /** Spectator: the host waits for a guest who was lost. */
   absent = false;
   /** The match goes on after a guest was lost, and nobody has resumed it yet. */
@@ -327,10 +318,10 @@ export class OnlineSession {
   get inMelee(): boolean { return this.game.mode === 'melee'; }
 
   /** Host: why it is no use, or not known to be any, to wait for the guest, if so. */
-  get noWayBack(): string {
-    const { goneFor } = this;
-    return !this.shutOut ? goneFor : goneFor ? `${goneFor} Nobody can join with your room code any more.` : `${this.opponent} lost the connection, and nobody can join with your room code any more.`;
-  }
+  get noWayBack(): string { return this.seat?.noWayBack(this.opponent) ?? ''; }
+
+  /** Host: where the guest is who was lost in the middle of the match: 'gone', or 'back' in their seat but without the match yet. */
+  get absence(): 'gone' | 'back' | null { return this.seat?.guest ?? null; }
 
   /** Whom the match waits for: a guest who is gone, unless the computer flies for them. */
   get awaited(): 'gone' | 'back' | null { return this.gauntlet.covered ? null : this.absence; }
@@ -411,7 +402,7 @@ export class OnlineSession {
   /** Seconds until we take the other side to be gone, or the host gives up on a guest who is; null while we hear from them. */
   get givesUpIn(): number | null {
     if (this.game.coop.run) return null; // (it waits for as long as the other player likes)
-    if (this.absence === 'gone') return Math.max(1, Math.ceil((this.heldUntil - performance.now()) / 1000));
+    if (this.seat?.guest === 'gone') return this.seat.secondsLeft;
     if (this.melee) return null; // it goes on without them
     const silent = performance.now() - this.heard;
     return silent < SILENT_SECONDS * 1000 ? null : Math.max(1, Math.ceil((this.patience - silent) / 1000));
@@ -502,15 +493,13 @@ export class OnlineSession {
       // Our own page was asleep: what the others said meanwhile is still to be read.
       if (now - this.lastBeat > ASLEEP_PINGS * game.config.net.pingSeconds * 1000) {
         for (const from of [this, ...this.spectators]) from.heard = now;
-        // Nobody could get in either. (Added once: a tab long out of sight may only get to look once a minute.)
-        if (this.heldAt !== null) this.heldUntil += now - Math.max(this.lastBeat, this.heldAt);
-        this.heldAt = null;
+        this.seat?.slept(this.lastBeat);
       }
       this.lastBeat = now;
       // Out of sight no frames are played, so what was lost of our last keys, the pause among them, goes again from here.
       if (this.game.hidden) this.lock?.flush();
-      if (this.absence === 'gone') {
-        if (now >= this.heldUntil) { countEvent('online/not-back'); this.guestLeft(`${this.opponent} lost the connection and did not come back.`); return; }
+      if (this.seat?.guest === 'gone') {
+        if (this.seat.givenUp) { countEvent('online/not-back'); this.guestLeft(`${this.opponent} lost the connection and did not come back.`); return; }
       } else if (!this.linkLost && (this.watching || !this.waiting)) {
         const ts = performance.now();
         this.pings.add(ts);
@@ -600,10 +589,10 @@ export class OnlineSession {
   }
 
   private get savedGame(): SavedGame {
-    const g = this.game, { names, melee, goneFor } = this, mode = this.meleeNext ? 'melee' : matchMode(g), between = g.state === 'between', world = g.world;
+    const g = this.game, { names, melee, seat } = this, mode = this.meleeNext ? 'melee' : matchMode(g), between = g.state === 'between', world = g.world;
     if (!this.inMatch || !world || (!between && !this.lock)) return { mode };
     const match = between ? this.endedMatch(world) : this.matchMessage(true);
-    return { mode, match, v: PROTOCOL_VERSION, config: this.configHash, names, ...(between && { last: this.results.at(-1)!, since: this.gauntlet.takenSince, pick: g.coop.run!.picked[0] }), ...(this.absence && goneFor && { goneFor }), ...(melee && { seats: melee.toSave, fleets: g.fleets, tally: g.tally }) };
+    return { mode, match, v: PROTOCOL_VERSION, config: this.configHash, names, ...(between && { last: this.results.at(-1)!, since: this.gauntlet.takenSince, pick: g.coop.run!.picked[0] }), ...(seat?.goneFor && { goneFor: seat.goneFor }), ...(melee && { seats: melee.toSave, fleets: g.fleets, tally: g.tally }) };
   }
 
   /**
@@ -671,13 +660,8 @@ export class OnlineSession {
     const kept = !!link.token && !!link.holdSeat, reached = kept && link.holdSeat!() !== 'gone'; // (the server may be there again later)
     if (!reached && !inRun) return false;
     if (!kept) link.closeSeat?.();
-    this.goneFor = goneFor;
-    this.seatKept = kept;
-    this.shutOut = !reached;
     countEvent('online/held');
-    this.heldAt = performance.now();
-    this.heldUntil = this.heldAt + seconds * 1000;
-    this.absence = 'gone';
+    this.seat = new HeldSeat({ goneFor, seconds, shutOut: !reached, kept });
     this.rtt = null;
     this.setAway(1, false); // (nobody knows)
     if (!this.gauntlet.covered) { // (else the match goes on: they were on their way back to it)
@@ -692,21 +676,19 @@ export class OnlineSession {
 
   /** Host: our room code has stopped working. A gauntlet waits for as long as the host likes, so it has to say that nobody will come. */
   codeDied(): void {
-    if (this.absence !== 'gone' || !this.gauntlet.inRun) return;
-    this.shutOut = true;
+    if (this.seat?.guest !== 'gone' || !this.gauntlet.inRun) return;
+    this.seat.codeWorks(false);
     this.game.render();
   }
 
-  /** ...and works again. (A seat that could not be kept stays closed.) */
+  /** ...and works again. */
   codeBack(): void {
-    if (!this.shutOut || !this.seatKept) return;
-    this.shutOut = false;
-    this.game.render();
+    if (this.seat?.codeWorks(true)) this.game.render();
   }
 
   /** Host: the guest who was lost has the seat again (called by OnlineLobby.host). They get the match once their hello says that they have our config. */
   guestBack(): void {
-    this.absence = 'back';
+    this.seat!.guest = 'back';
     this.guestConfig = '';
     this.guestChanges = { mode: 0, arena: 0 };
     this.rtt = null;
@@ -723,8 +705,7 @@ export class OnlineSession {
   sendGame(): void {
     const g = this.game;
     countEvent('online/rejoined');
-    this.absence = null;
-    this.goneFor = '';
+    this.seat = null;
     if (this.gauntlet.covered) { this.gauntlet.setCovered(false); this.gauntlet.takePickBack(); }
     this.pace.goOn();
     const { lock } = this;

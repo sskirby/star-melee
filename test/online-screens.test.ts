@@ -6,7 +6,7 @@ import { test, mock } from 'node:test';
 import assert from 'node:assert/strict';
 import { words, openGame, type BareGame } from './bare-game.ts';
 import { browser, meet, Room, wait, type RoomLink } from './room.ts';
-import { readJson } from './helpers.ts';
+import { readJson, seatHeld } from './helpers.ts';
 import type { Channel, NetLink } from '../src/net.ts';
 import { SPECTATOR } from '../src/protocol.ts';
 import { radians, turned } from '../src/angles.ts';
@@ -981,7 +981,7 @@ test('once they are back, either player can resume', async () => {
 test('a player who is lost as well as away is not said to leave the game free to resume', async () => {
   const { p } = await theySwitchedAway();
   alone(p, 3);
-  Object.assign(p.game.online!, { absence: 'gone', heldUntil: performance.now() + 60_000, away: [false, false] });
+  Object.assign(p.game.online!, { seat: seatHeld('gone'), away: [false, false] });
   p.game.render();
   p.assertSays('announcer', 'Your opponent lost connection.');
   p.assertNeverSays('announcer', 'can resume');

@@ -34,6 +34,8 @@ export class OnlineGauntlet {
   alone = false;
   /** Whoever flies the ships of this page's fight but its player, by ship. */
   private pilots: AIPilot[] = [];
+  /** Alone: how the other player went. */
+  private goneFor = '';
   /** What both took, each time there was something to pick: offers, and ways. */
   taken: [number, number][] = [];
   /** How many of those there were as the last fight began. */
@@ -144,9 +146,9 @@ export class OnlineGauntlet {
     const g = this.game;
     this.session.close();
     g.lobby.cancel();
-    this.session.goneFor = g.parted?.reason ?? `Lost the connection to ${this.session.theOpponent}.`;
+    this.goneFor = g.parted?.reason ?? `Lost the connection to ${this.session.theOpponent}.`;
     this.alone = true;
-    this.session.ahead = this.session.absence = null;
+    this.session.ahead = this.session.seat = null;
     this.session.away = [false, false];
     this.session.pace.goOn();
     this.session.resumed = g.waitMenu = false;
@@ -186,8 +188,8 @@ export class OnlineGauntlet {
   fightOver(run: CoopRun): void {
     if (!this.covered || this.session.watching) return;
     if (!run.over) this.coverPick();
-    else if (this.alone) this.game.stayBehind(this.session.goneFor);
-    else this.session.guestLeft(this.session.goneFor || `${this.session.opponent} lost the connection and did not come back.`);
+    else if (this.alone) this.game.stayBehind(this.goneFor);
+    else this.session.guestLeft(this.session.seat?.goneFor || `${this.session.opponent} lost the connection and did not come back.`);
   }
 
   /** Alone: what each ship does in the next step. */
