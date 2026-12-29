@@ -1,10 +1,15 @@
 // The tools that a model has in the workshop: what it is told about them, and checking what it asks. What they do: bench.ts.
 
 import type Anthropic from '@anthropic-ai/sdk';
-import { PRACTICE_SHIPS } from './ships.ts';
+import { CHECK_SHIPS, PRACTICE_SHIPS } from './ships.ts';
+import { CHECKS } from './terms.ts';
 
 /** The most fights in one go, and how many there are if it doesn't say. */
 export const MOST_AT_ONCE = 480, USUALLY = 120;
+/** How many arenas a check takes in the ships set aside, and as many in the practice ships. They are the same ones each time. */
+export const CHECK_ARENAS = 45;
+/** So many fights that makes: in each arena two against each of the usual foes. */
+export const CHECK_FIGHTS = CHECK_ARENAS * 2 * 2 * 3;
 /** So many of the versions it saved last are compared in the end. */
 export const KEPT = 12;
 
@@ -57,6 +62,10 @@ export const TOOLS = {
       b_without: { type: 'string', enum: ['primary', 'secondary'], description: 'The key of this ability does nothing for `b`. With the same program as `a` and `b`, this shows what an ability is worth to it' },
       ...FIGHTS,
     }, required: ['a', 'b'],
+  },
+  check: {
+    description: `Has a program fight in ${CHECK_SHIPS.length} ships that you can't practise in, and in as many arenas in the practice ships, against \`hard\` and both rivals. Says only the two scores, whether the code went wrong anywhere, and how both scores changed since your earlier checks, and nothing about the ships. The arenas are the same each time. Go by those changes, and not by the gap between the two scores of one check: the two groups of ships aren't equally hard. Changes under some 7 points in a hundred can be luck. A program that gains clearly in the practice ships and not in the others is being tuned to the practice ships. You have ${CHECKS} checks, of ${CHECK_FIGHTS} fights each. The same program again costs nothing. One that runs for far too long uses up its check.`,
+    fields: { version: version('Which. Usually `current`') },
   },
   inspect_fight: {
     description: 'Plays a fight again and shows it as a table: crew, energy, speed and distance, what each ship used and was hit by, and what your pilot logged. Costs no fights.',
