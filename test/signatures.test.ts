@@ -975,6 +975,21 @@ test('the computer has the Last word with a full battery and enough knives, at a
   assert.deepEqual([throws(cfg, 2), throws(cfg, 6, 1300), throws(cfg, 6, 700, 18), throws(cfg, 6, 700, 32, { shield: 9 })], [false, false, false, false]);
 });
 
+test('the computer keeps its circling knives, with the Last word, when a single shot comes at it', () => {
+  const turns = (cfg: ReturnType<typeof signed>, many: number) => {
+    const { w, s, t } = knives(cfg, many, 1300); // (too far for the knives)
+    spawnProjectile(w, t, { x: s.x + 150, y: s.y, angle: t.angle, ab: ability(byId('starwing_brawler'), 'primary', 'projectile') });
+    return !!new AIPilot(w, s).update().secondary;
+  };
+  const word = signed('polite_disagreement');
+  assert.deepEqual([turns(word, 4), turns(word, 0)], [false, true], 'with none out, there is none to lose');
+});
+
+test('Long web: the web reaches twice as far', () => {
+  const [plain, long] = both('stasis_warden', (cfg) => ability(cfg, 'secondary', 'channel').range);
+  assert.equal(long, 2 * plain);
+});
+
 /** A Kraken flying at a rock, which is this many radians off its nose. */
 const feeding = (aCfg: ReturnType<typeof signed>, off = 0, set: { crew?: number; hp?: number } = {}) => {
   const { w, s, t } = duel('hive_kraken', 'dominion_wedge', { aCfg, rules: weightless });

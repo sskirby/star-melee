@@ -207,7 +207,7 @@ test('a computer pilot judges by the kind of its ability what is of use against 
   // What it does with the transport `away` in front of it (or behind), and with a ship in its place.
   const uses = (ship: string | ShipConfig, away: number, more: (w: World, me: World['ships'][0]) => void = () => {}) => [true, false].map((transport) => {
     const { w, me } = besideTransport(ship, false), [t] = w.transports, pilot = new AIPilot(w, me, 'hard');
-    if (!transport) pilot.isTransport = () => false;
+    if (!transport) { w.transports.length = 0; w.arena.place(w.ships[2], t.x, t.y); Object.assign(w.ships[2], { invuln: 0, angle: 0 }); }
     w.time = 9;
     w.arena.place(me, t.x - away, t.y);
     Object.assign(me, { angle: 0, energy: me.cfg.energy.max, invuln: 0 });
