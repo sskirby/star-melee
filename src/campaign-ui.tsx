@@ -744,7 +744,7 @@ function FinalMap({ g, c }: MapProps) {
   const canvas = useRef<HTMLCanvasElement>(null), room = useRef<HTMLDivElement>(null), painter = useRef<MapPainter>(null);
   useLayoutEffect(() => {
     const p = painter.current = new MapPainter(canvas.current!), box = room.current!;
-    const fit = () => { p.fit({ width: box.clientWidth, height: box.clientHeight }, c.rules.map, 0); };
+    const fit = () => { if (box.clientWidth) p.fit({ width: box.clientWidth, height: box.clientHeight }, c.rules.map, 0); };
     fit();
     const watch = new ResizeObserver(fit);
     watch.observe(box);
