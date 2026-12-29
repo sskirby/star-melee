@@ -144,6 +144,15 @@ export async function tickUntil(page: Page, done: () => Promise<boolean>, { step
   }
 }
 
+/**
+ * Resize the window, and wait until the page has been told and has drawn itself for the new size. Some things find their place only then, such as the
+ * pause screen's ship sheets, which get their pictures back: a box read before that may be where it stood with the old size's sheets.
+ */
+export async function resize(page: Page, width: number, height: number): Promise<void> {
+  await page.setViewportSize({ width, height });
+  await page.evaluate(() => new Promise((done) => requestAnimationFrame(() => setTimeout(done)))); // (React draws in a task of its own)
+}
+
 /** The middle of a box on the page: where `hover` and `click` put the mouse. */
 export const middle = ({ x, y, width, height }: { x: number; y: number; width: number; height: number }): { x: number; y: number } => ({ x: x + width / 2, y: y + height / 2 });
 
