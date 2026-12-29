@@ -1770,7 +1770,7 @@ export class OnlineSession {
     this.results = [];
     this.terms = this.termsNow();
     if (!again) g.trackMatch();
-    g.melee.newFight(teams!, this.names.map((name) => ({ human: true, name })), { sides, goal, mission, seed: start.seed });
+    g.melee.newFight(teams!, this.names.map((name, i) => ({ human: true, computer: !g.seating.crowd[i].human, name })), { sides, goal, mission, seed: start.seed });
     g.fightCrowd = [...g.seating.crowd, ...g.melee.enemies];
     // (The host knows whether they are the same as in the last one, and tells the others the score. A mission has none, and leaves it as it was.)
     this.tallyBefore = NO_TALLY;

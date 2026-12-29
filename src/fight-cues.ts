@@ -12,6 +12,9 @@ const LOW_CREW_OVER = 0.5;
 /** The config/sound.json event for what happened to a ship. */
 export type ShipCue = 'shieldDown' | 'lowCrew';
 
+/** Is a ship with this share of its crew left nearly lost? The alarm sounds as it first is, and its HUD bar turns red. */
+export const isLowCrew = (share: number): boolean => share < LOW_CREW;
+
 /** Compares each ship's shield and crew with the last time it looked. */
 export class ShipWatch {
   private seen = new Map<number, { shielded: boolean; low: boolean }>();
@@ -26,7 +29,7 @@ export class ShipWatch {
       if (!ship.alive) { this.seen.delete(ship.id); continue; }
       const was = this.seen.get(ship.id);
       const crew = (told.find((s) => s.id === ship.id) ?? ship).crew / ship.cfg.crew;
-      const now = { shielded: ship.shield > 0, low: crew < (was?.low ? LOW_CREW_OVER : LOW_CREW) };
+      const now = { shielded: ship.shield > 0, low: was?.low ? crew < LOW_CREW_OVER : isLowCrew(crew) };
       if (was?.shielded && !now.shielded) cues.push({ cue: 'shieldDown', ship });
       if (was && !was.low && now.low) cues.push({ cue: 'lowCrew', ship });
       this.seen.set(ship.id, now);

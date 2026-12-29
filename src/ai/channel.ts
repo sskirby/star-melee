@@ -1,6 +1,7 @@
 // When the computer pilot holds a channelled ability: a light wall, a burn, a web or a tractor.
 
 import { fromDegrees, normAngle, turned, within } from '../angles.ts';
+import { speedToward } from '../motion.ts';
 import type { ChannelAbility } from '../types.ts';
 import { stopsOnBody, trackedTarget } from '../sim/beams.ts';
 import type { AbilityRules } from './rule.ts';
@@ -8,7 +9,7 @@ import type { Situation } from './situation.ts';
 import { guardLeft } from './weapons.ts';
 import type { AIPilot } from '../ai.ts';
 
-/** Start holding an ability (web, tractor, held beam, light wall) with more energy than this, and then hold on until the battery is dry. */
+/** Start holding an ability (web, tractor, held beam, light wall) with more energy than this, and then hold on until the battery is dry, or as said below. */
 const HOLD_START_ENERGY = 4;
 /** Web an enemy only while its nose is turned this far from us: slowing one that faces us only steadies its aim. */
 const WEB_FACING_AWAY = fromDegrees(70);
@@ -22,6 +23,10 @@ const TRAIL_DISTANCE = 650;
 const TRAIL_ANGLE = fromDegrees(100);
 /** Stop reeling an enemy in when the gap between our hulls is this small, however near we like to fight. */
 const TRACTOR_HULL_GAP = 60;
+/** Start to reel in an enemy that we don't get nearer to anyway once the battery is this full... */
+const TRACTOR_START = 0.75;
+/** ...and let go when no more than this is left, for the guns. */
+const TRACTOR_STOP = 0.4;
 
 export const channel: AbilityRules<ChannelAbility> = {
   atTransport: (_, ab) => (!(ab.damagePerSecond > 0) && !ab.trail ? false : undefined),
@@ -44,14 +49,16 @@ function wantChannel(pilot: AIPilot, ab: ChannelAbility, sit: Situation): boolea
   }
   if (ab.damagePerSecond > 0) return distance < ab.range + enemy.r && sit.aimedWithin(sit.hitTolerance(pilot.minimumAim.burn, enemy.r)) && !stopsOnBody(w, s, ab.range, s.angle, target);
   if (enemy.cloak > 0) return false; // neither a web nor a tractor can grip a cloaked ship
-  // Both grip the enemy itself, never the decoy we may be aiming at.
+  if (w.enemyOf(s) !== enemy) return false; // both grip the nearest enemy, and that isn't always the one we fight
+  // Never the decoy that we may be aiming at.
   const gap = pilot.world.arena.distance(s, enemy);
   // A web that reaches further than we like to fight leaves the energy for our guns until they are near.
   if (!ab.pullForce && gap > sit.preferredRange && s.energy < (s.cfg.primary?.energyCost ?? 0) * (s.channel === ab ? WEB_SHOTS_TO_KEEP : WEB_SHOTS_TO_SPARE)) return false;
   if (!ab.pullForce) return gap < ab.range && !within(normAngle(pilot.world.arena.bearing(enemy, s) - enemy.angle), WEB_FACING_AWAY);
   if (sit.fromBody()) return false; // the beam pulls us too, harder than a big ship's engine
-  // A tractor reels the enemy in to where we like to fight, and no closer, so it
-  // keeps the energy for the guns once they are there.
+  // A tractor is for an enemy that keeps away, with energy that the guns can spare: it reels them in to where we like to fight, and no closer.
+  const held = s.channel === ab, nearing = speedToward(s.vx - enemy.vx, s.vy - enemy.vy, w.arena.dx(s, enemy), w.arena.dy(s, enemy), gap);
+  if (s.energy < s.cfg.energy.max * (held ? TRACTOR_STOP : TRACTOR_START) || (nearing > 0 && !held)) return false;
   return gap < ab.range && gap > Math.max(s.r + enemy.r + TRACTOR_HULL_GAP, sit.preferredRange);
 }
 
