@@ -3,7 +3,7 @@
 
 import { FULL_TURN, HALF_TURN, angleOf, degrees, normAngle, radians, times, toRadians, turned, turnIn, within, type Radians } from '../angles.ts';
 import { courseOf, kick, limitSpeed, setCourse, speedAlong, speedOf, turnToward } from '../motion.ts';
-import { afterTurns, isCloaked, isLoose, type ShotLaunch } from './common.ts';
+import { afterTurns, isCloaked, isExposed, isLoose, type ShotLaunch } from './common.ts';
 import { applyStatus, shotLifetime } from './ships.ts';
 import { hullId, oncePerHull } from './flagship.ts';
 import { quarryOf } from './drones.ts';
@@ -346,7 +346,7 @@ function blast(world: World, p: Projectile, at: Blast, hurt: Set<number>): void 
     damageShip(world, t, dmg, t.x, t.y, null, BLAST, false, owner);
   }
   for (const d of world.drones) {
-    if (d.alive && !hurt.has(d.id) && d.owner.side !== owner.side && inBlast(world, at, d)) { hurt.add(d.id); damage(world, d, dmg, d.x, d.y, owner, BLAST); }
+    if (isExposed(d) && !hurt.has(d.id) && d.owner.side !== owner.side && inBlast(world, at, d)) { hurt.add(d.id); damage(world, d, dmg, d.x, d.y, owner, BLAST); }
   }
   for (const d of structures(world)) {
     if (!d.alive || hurt.has(hullId(d)!) || d.side === owner.side || !inBlast(world, at, d) || (d.kind === 'part' && !caught.has(d))) continue;

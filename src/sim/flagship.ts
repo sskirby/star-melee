@@ -185,7 +185,7 @@ function fireBattery(world: World, s: Ship, p: Part): void {
 
 /** What the hangar launches, as an ability: this many fighters at once. */
 function fighters({ hangar: { crew, seconds, speed, turnRate, damage, fireCooldown, color } }: FlagshipFit, count: number): SummonAbility {
-  return { type: 'summon', energyCost: 0, drone: 'fighter', count, maxActive: 0, droneCrew: crew, droneLifetime: seconds, droneRadius: 7, speed, turnRate, damage, fireCooldown, drainPerSecond: 0, drainTime: 0, crewPerSecond: 0, boardTime: 0, captives: false, crewFromShip: false, recall: false, color };
+  return { type: 'summon', energyCost: 0, drone: 'fighter', count, maxActive: 0, droneCrew: crew, droneLifetime: seconds, droneRadius: 7, speed, turnRate, damage, fireCooldown, drainPerSecond: 0, drainTotal: 0, crewPerSecond: 0, boardTime: 0, captives: false, crewFromShip: false, recall: false, color };
 }
 
 function launchFighters(world: World, s: Ship): void {

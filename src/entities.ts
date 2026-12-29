@@ -308,7 +308,7 @@ export interface Drone extends Body {
   life: number;
   fireCd: number;
   acc: number;
-  /** Seconds left latched on (leech drain, boarding). */
+  /** What is left for it to do on the hull it latched on to: energy to drain for a leech, seconds for a boarder. */
   drain: number;
   attached: Ship | null;
   offX?: number;

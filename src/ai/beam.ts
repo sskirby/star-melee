@@ -4,7 +4,7 @@ import { degrees, toRadians } from '../angles.ts';
 import type { Ship, Target } from '../sim.ts';
 import type { BeamAbility } from '../types.ts';
 import { beamReach } from '../beam-shape.ts';
-import { isLoose } from '../sim/common.ts';
+import { isExposed, isLoose } from '../sim/common.ts';
 import { arcGap, arcsOnTo, behindBody, lightPasses, stopsOnBody } from '../sim/beams.ts';
 import { isNeutral } from '../sim/platforms.ts';
 import type { AbilityRules } from './rule.ts';
@@ -41,7 +41,7 @@ function wantBeam(pilot: AIPilot, ab: BeamAbility, sit: Situation, affordable: b
     if (ab.everyShot && targets[0]?.kind === 'projectile') {
       const shots = targets.filter((t) => t.kind === 'projectile');
       return incoming(pilot, EVERY_SHOT_WARNING, shots) || shots.some((p) => p.triggerRadius > 0)
-        || w.drones.some((d) => d.alive && d.owner.side !== s.side && w.arena.distance(s, d) - d.r <= ab.range);
+        || w.drones.some((d) => isExposed(d) && d.owner.side !== s.side && w.arena.distance(s, d) - d.r <= ab.range);
     }
     return targets.length > 0;
   }
@@ -75,5 +75,5 @@ function wouldHit(pilot: AIPilot, ab: BeamAbility, sit: Situation, target: Targe
 /** Does this enemy have a drone or a shot near enough for lightning to arc on to from it? */
 function arcsOnFrom(pilot: AIPilot, enemy: Ship, range: number): boolean {
   const w = pilot.world, s = pilot.ship;
-  return [...w.drones, ...w.projectiles.filter(isLoose)].some((e) => e.owner.side !== s.side && arcGap(w, enemy, e) < range);
+  return [...w.drones.filter(isExposed), ...w.projectiles.filter(isLoose)].some((e) => e.owner.side !== s.side && arcGap(w, enemy, e) < range);
 }

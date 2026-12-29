@@ -1,7 +1,7 @@
 // Bodies bumping into each other, and shots hitting things.
 
 import { inverseMass, kick, moveApart, speedAlong } from '../motion.ts';
-import { isLoose, LATCHING } from './common.ts';
+import { isExposed, isLoose, LATCHING } from './common.ts';
 import { clawsCatch } from './claw.ts';
 import { shootDown, goOff, endShot, afflict, stopShot, ricochet, push, spendOnShot, isArmedMine, setOffMine } from './projectiles.ts';
 import { clampOn, killDrone, latchTo } from './drones.ts';
@@ -99,7 +99,7 @@ function bodyHits(world: World, body: SolidBody, ships: Ship[]): void {
     if (world.arena.touching(a, body)) destroyAsteroid(world, a, false);
   }
   for (const d of world.drones) {
-    if (d.alive && !d.attached && world.arena.touching(d, body)) killDrone(world, d, true);
+    if (isExposed(d) && world.arena.touching(d, body)) killDrone(world, d, true);
   }
 }
 
@@ -200,7 +200,7 @@ function platformsBump(world: World, ships: Ship[], rocks: Asteroid[]): void {
 /** Drones bounce off asteroids, platforms, transports and an enemy flagship's parts, but for a swarmer that has found an enemy's transport, and those that latch on to a hull. */
 function dronesBump(world: World, rocks: Asteroid[]): void {
   for (const d of world.drones) {
-    if (!d.alive || d.attached) continue;
+    if (!isExposed(d)) continue;
     // (A swarmer goes off on a transport, as on a ship.)
     const at = d.type === 'swarmer' && !d.returning && world.transports.find((t) => t.alive && t.side !== d.owner.side && world.arena.touching(d, t));
     if (at) { killDrone(world, d, true); damage(world, at, d.ab.damage, d.x, d.y, d.owner); continue; }
@@ -211,7 +211,7 @@ function dronesBump(world: World, rocks: Asteroid[]): void {
 /** Leeches, boarders and limpets latch on to enemy ships, swarmers blow themselves up on them; fighters just fly. */
 function dronesLatchOn(world: World, ships: Ship[]): void {
   for (const d of world.drones) {
-    if (!d.alive || !LATCHING.has(d.type) || d.attached || d.returning) continue;
+    if (!isExposed(d) || !LATCHING.has(d.type) || d.returning) continue;
     for (const s of ships) {
       if (s.side === d.owner.side || !s.alive) continue;
       if (!touchesHull(world, d, s)) continue;
@@ -223,7 +223,7 @@ function dronesLatchOn(world: World, ships: Ship[]): void {
       if (d.type === 'limpet') { clampOn(world, d, s); break; }
       d.attached = s;
       latchTo(world, d, s);
-      d.drain = d.type === 'boarder' ? d.ab.boardTime : d.ab.drainTime;
+      d.drain = d.type === 'boarder' ? d.ab.boardTime : d.ab.drainPerSecond > 0 ? d.ab.drainTotal : 0; // (one that drains nothing lets go at once)
       d.acc = 0;
       world.emit({ type: d.type === 'boarder' ? 'board' : 'impact', id: s.id, x: d.x, y: d.y, color: d.color });
       break;
@@ -301,7 +301,7 @@ function shotHits(world: World, p: Projectile, ships: Ship[], solid: SolidBody[]
   }
   if (!p.alive) return;
   for (const d of world.drones) {
-    if (!d.alive || d.owner.side === p.owner.side || p.hits?.has(d.id)) continue;
+    if (!isExposed(d) || d.owner.side === p.owner.side || p.hits?.has(d.id)) continue;
     if (world.arena.touching(p, d)) {
       if (p.explode || p.flak) { goOff(world, p); break; }
       damage(world, d, p.damage, p.x, p.y, p.owner, shotBy(p));
