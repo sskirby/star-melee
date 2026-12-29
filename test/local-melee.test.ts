@@ -429,7 +429,7 @@ test('a guest whose own menu was on two teams joins without any', async () => {
   assert.equal(game.seating.sides, 'free');
 });
 
-test('a guest who connected again before leaving still has the teams of this keyboard back', async () => {
+test('a guest who connected again before leaving still has the seats of this keyboard back, with their ships', async () => {
   const { p, game } = await withPlayer2(), before = game.seating.crowd.map((s) => s.team);
   goOnline(p, 1);
   game.online!.close();

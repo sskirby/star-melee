@@ -606,7 +606,7 @@ test('back from online play the two teams from before a look at PvE are as they 
   assert.deepEqual(shipsOf(game), before);
 });
 
-test('a guest shows no fleet with a ship that the host\'s new rules lack, until the host sends another', async () => {
+test('a guest shows no fleet with a ship that the host\'s new rules lack', async () => {
   const r = await online(2), { ships } = r.guest.config, [[lost]] = r.guest.seating.fleets.map((f) => f.team);
   r.guest.useGameConfig({ ...r.guest.config, ships: ships.filter((s) => s.id !== lost) });
   assert.deepEqual(r.guest.seating.fleets[0].team, []);
