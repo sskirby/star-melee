@@ -347,7 +347,7 @@ export class Game extends MatchFlow {
   openEditor() {
     if (this.online && this.online.me !== 0) return;
     this.editorFrom = this.sidePage;
-    this.openSidePage(null); // (a name typed in the settings counts from here)
+    if (this.sidePage === 'settings') this.gauntlet.nameGiven(); // (as when they are closed)
     // Online, no match starts while the host edits (OnlineSession.maybeStart). Its "ready" is off until it's back in the picker.
     if (this.online) { this.picks[0].ready = false; this.online.sendPick(); }
     this.setOverlay('tweaks');

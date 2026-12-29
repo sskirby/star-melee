@@ -55,7 +55,7 @@ export function configReference(): string {
     '',
     '<!-- Generated from src/ship-fields.ts, src/abilities/ and src/config-fields/ by `mise run docs`. Edit those, not this file. -->',
     '',
-    'What every field in `config/` does. The in-game config editor (opened from the settings) shows these notes for the field under the cursor.',
+    'What every field in `config/` does. The in-game tweaks editor (opened from the settings) shows these notes for the field under the cursor.',
     'In a field\'s name, `[]` stands for any item of a list and `*` for any key.',
     '',
     '- [Ship fields](#ship-fields) and [abilities](#abilities): `config/ships/<id>.json`',

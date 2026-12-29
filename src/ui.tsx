@@ -122,6 +122,8 @@ const OVER: Partial<Record<NonNullable<SidePageName>, SidePageName>> = { keys: '
  */
 function useReturnFocus(g: Game): void {
   const page = g.sidePage, was = useRef(page), openers = useRef(new Map<SidePageName, { id: string; over: Game['overlay'] }>());
+  /** The page that went for the config editor, which goes back to it: whoever closes it then gets the focus back where they had it before. */
+  const forEditor = useRef<SidePageName | null>(null);
   const on = page !== was.current ? document.activeElement : null; // (before this is drawn)
   const had = on?.id || on?.closest('#mode-options')?.id; // (few of a mode's options have one of their own)
   useLayoutEffect(() => {
@@ -132,7 +134,8 @@ function useReturnFocus(g: Game): void {
     while (closed && (OVER[closed] ?? null) !== page) closed = OVER[closed] ?? null;
     if (closed) {
       const from = openers.current.get(closed);
-      openers.current.delete(closed);
+      forEditor.current = g.overlay === 'tweaks' ? closed : null;
+      if (!forEditor.current) openers.current.delete(closed);
       // (A page that goes because the screen under it did, as a guest joins, was not closed by whoever reads it.)
       if (from && from.over === g.overlay && !g.fighting && !document.documentElement.dataset.pointer) (document.getElementById(from.id) ?? document.querySelector<HTMLElement>(TAB_ON))?.focus(); // (the mode's options, where it was, may have closed: then on their tab)
     } else if (page) {
@@ -140,7 +143,8 @@ function useReturnFocus(g: Game): void {
       const switched = !!before && OVER[page] !== before && !(had && document.getElementById(had));
       const from = switched ? openers.current.get(OVER[before] ?? before) : had ? { id: had, over: g.overlay } : undefined;
       if (from) openers.current.set(page, from);
-      else openers.current.delete(page);
+      else if (forEditor.current !== page) openers.current.delete(page);
+      forEditor.current = null;
     }
   });
 }

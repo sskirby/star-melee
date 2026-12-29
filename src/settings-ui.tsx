@@ -145,7 +145,7 @@ export function SettingsPage({ g, wait }: GameProps & { wait?: ReactNode }) {
           </div>
         </Section>
       </div>
-      <p className="m-0 shrink-0 text-xs opacity-65">Saved in this browser. Online, every player has their own.</p>
+      <p className="m-0 shrink-0 text-xs opacity-65">Saved in this browser. Online, every player has their own.{g.overlay !== 'menu' && tweaksOf(g) && <span id="tweaks-on" className="text-gold"> {tweaksOf(g) === 'host' ? 'The host\'s tweaks are on.' : 'Your tweaks are on: change them from the main menu.'}</span>}</p>
       <Tweaks g={g} />
     </SidePage>);
 }

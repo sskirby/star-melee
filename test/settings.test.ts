@@ -411,7 +411,6 @@ test('a replay stands still behind the settings', async () => {
 // ---------------------------------------------------------------- the way to the tweaks
 
 const TWEAKS = { 'config/game.json': { arena: { width: 4700 } } };
-const SOUND = { 'config/sound.json': { masterVolume: 0.3 } };
 /** What the gear is called, whether it has its wrench, and whether it is gold. */
 const gear = (p: BareGame) => { const html = p.html('id="btn-settings"'); return [/aria-label="([^"]*)"/.exec(html)?.[1], html.includes('wrench'), html.includes('text-gold')]; };
 const PLAIN = ['Settings', false, false], TWEAKED = ['Settings, tweaks are on', true, true];
@@ -450,8 +449,8 @@ test('a guest\'s own ships and rules, which are not in use, give the gear no wre
   assert.deepEqual(gear(p), PLAIN);
 });
 
-test('a guest\'s own sounds, which stay in use, give the gear a wrench', async () => {
-  const p = await openGame({ tweaks: { ...TWEAKS, ...SOUND } });
+for (const [what, kept] of [['sounds', { 'config/sound.json': { masterVolume: 0.3 } }], ['connection settings', { 'config/net.json': { hashCheckSeconds: 3 } }]] as const) test(`a guest's own ${what}, which stay in use, give the gear a wrench`, async () => {
+  const p = await openGame({ tweaks: { ...TWEAKS, ...kept } });
   asGuest(p, {});
   assert.deepEqual(gear(p), TWEAKED);
 });
@@ -477,12 +476,22 @@ test('the settings over the menu have the way to the config editor', async () =>
   assert.equal((await settingsOverMenu()).shows('btn-tweaks'), true);
 });
 
-test('the settings over a pause leave out the tweaks, whose editor would end the fight', async () => {
+/** The settings over a paused fight of a tweaked game. */
+async function pausedWithTweaks() {
   const p = await openGame({ tweaks: TWEAKS });
   p.game.startMatch({ seed: 1 });
   p.press('Escape');
   p.game.openSidePage('settings');
-  assert.deepEqual([p.shows('settings'), p.shows('tweaks-note'), p.shows('btn-tweaks')], [true, false, false]);
+  return p;
+}
+
+test('the settings over a pause have no way to the config editor, which would end the fight', async () => {
+  const p = await pausedWithTweaks();
+  assert.deepEqual([p.shows('settings'), p.shows('btn-tweaks')], [true, false]);
+});
+
+test('the settings over a pause say that tweaks are on, and where to change them', async () => {
+  assert.equal((await pausedWithTweaks()).text('tweaks-on'), 'Your tweaks are on: change them from the main menu.');
 });
 
 test('closing the config editor goes back to the settings it was opened from', async () => {

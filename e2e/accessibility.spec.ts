@@ -76,6 +76,19 @@ test('messages and results reach a screen reader through a live region that is a
 /** The tab that is on, which opens the mode's options. */
 const TAB = '#mode-tabs [aria-pressed="true"]';
 
+test('whoever went from the settings to the tweaks editor by keyboard is back on the gear as they close both', async ({ page }) => {
+  await noPixels(page);
+  await openGame(page);
+  for (const button of ['#btn-settings', '#btn-tweaks']) { await page.locator(button).focus(); await page.keyboard.press('Enter'); }
+  await expect(page.locator('#tweaks .cm-content')).toBeVisible();
+  for (const closed of ['#tweaks', '#settings']) {
+    await page.keyboard.press('Escape');
+    await page.evaluate(() => window.kirbyMelee.tick(1 / 60));
+    await expect(page.locator(closed)).toBeHidden();
+  }
+  await expect(page.locator('#btn-settings')).toBeFocused();
+});
+
 test('whoever opens a page or a panel from the keyboard is back on its button as they close it', async ({ page }) => {
   await noPixels(page);
   await openGame(page);

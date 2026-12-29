@@ -70,7 +70,7 @@ address to open (anyone on that network can reach it while it runs).
 
 `mise run build` writes the finished site to `dist/`: the page, the game's script,
 `config/`, three.js and React in a file each (which players keep from most releases to the
-next), PeerJS, Sentry and the config editor with its CodeMirror in files of their own
+next), PeerJS, Sentry and the tweaks editor with its CodeMirror in files of their own
 that are fetched when needed, and the stylesheet. Any static web server can
 serve `dist/`; `mise run preview` (or `node tools/serve.ts --built`) builds and
 serves it. Browsers won't load the scripts of a `file://` page.
@@ -166,7 +166,7 @@ Play with the phone held sideways. Phones sold since 2022 are supported, down to
 The first tap asks for full screen where
 the browser allows it (Android, iPads), and a button on the menu and the pause screen asks
 again after you leave it; on an iPhone, Share → Add to Home Screen
-(in Safari 26 and later, Share is usually behind the ••• button) opens it full screen. On a phone the settings leave out the config editor, which needs a bigger screen, unless you have tweaks, and on most phones the ship lists' sort and filter box too.
+(in Safari 26 and later, Share is usually behind the ••• button) opens it full screen. On a phone the settings leave out the tweaks editor, which needs a bigger screen, unless you have tweaks, and on most phones the ship lists' sort and filter box too.
 The controls show after a touch and hide again when a key is
 pressed, so a laptop with a touch screen keeps the keyboard.
 
@@ -220,7 +220,7 @@ page, no server access needed (so it also works on the GitHub Pages copy).
   before it tries again.
 
 **[docs/config-reference.md](docs/config-reference.md)** says what every field in every
-file does (the config editor shows the same note for the field under the cursor):
+file does (the tweaks editor shows the same note for the field under the cursor):
 
 - `config/game.json`: the arena, physics and gravity, the central body (a planet, star or
   black hole) and its hazards, asteroids, power-ups, collision damage, start positions, the computer
@@ -285,7 +285,7 @@ game is silent until then. The speaker button in the bottom-right corner shows w
 sound is on, muted, or waiting for a key press, and toggles mute when clicked.
 
 Preview every recipe on the [sound board](https://sskirby.github.io/star-melee/tools/sound-board.html), which the
-config editor links to (locally `/tools/sound-board.html`): it plays each sound, your saved tweaks included, draws its
+tweaks editor links to (locally `/tools/sound-board.html`): it plays each sound, your saved tweaks included, draws its
 waveform and compares it with the game's own (on the dev server, `mise run serve`, with `main`'s).
 
 Every `config/sound.json` setting outside the recipes, including every event name, is in
