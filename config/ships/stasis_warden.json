@@ -50,9 +50,9 @@
     "energyCost": 0,
     "color": "#6ad8ff",
     "drainPerSecond": 4,
-    "range": 450,
+    "range": 600,
     "pullForce": 0,
-    "drag": 1.5,
+    "drag": 3,
     "look": "web"
   },
   "signature": {
@@ -61,7 +61,7 @@
     "change": {
       "secondary": {
         "type": "channel",
-        "range": 900
+        "range": 1200
       }
     }
   },
