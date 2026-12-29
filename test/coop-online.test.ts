@@ -1375,6 +1375,19 @@ for (const [me, seat] of (['host', 'guest'] as const).entries()) {
     assert.equal(p.text('btn-between-quit'), 'Leave online game (hold Esc)');
   });
 
+  test(`between two fights, the ${seat}'s Leave in the status line has to be held`, async () => {
+    const { p } = await choosing();
+    assert.equal(p.text('btn-leave'), 'Leave (hold)');
+  });
+
+  test(`letting go of one Leave does not cut short a hold of the other, on the ${seat}'s screen`, async () => {
+    const { p } = await choosing();
+    p.game.holdButton('hangUp');
+    p.game.releaseButton('leave');
+    p.game.holdOn(1.1);
+    assert.equal(p.game.online, null);
+  });
+
   test(`the ${seat} picks with either set of keys, and both screens have the pick`, async () => {
     const { p, r } = await choosing();
     p.press('KeyK');

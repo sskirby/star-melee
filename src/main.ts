@@ -770,7 +770,7 @@ export class Game extends MatchFlow {
     switch (action) {
       case 'stopWaiting': return !!this.online?.mayStopWaiting; // the opponent isn't back, or given up on
       // Also if the next fight started meanwhile (online the other player may start it).
-      case 'leave': return this.state === 'between' || this.state === 'playing' || this.state === 'paused';
+      case 'leave': case 'hangUp': return this.state === 'between' || this.state === 'playing';
       case 'resetTweaks': return this.overlay === 'tweaks';
       default: return (this.current ?? this.picked).mayHold(action);
     }
@@ -815,7 +815,7 @@ export class Game extends MatchFlow {
       this.hold = null;
       switch (action) {
         case 'stopWaiting': this.online!.stopWaiting(); break;
-        case 'leave': this.quitMatch(); break;
+        case 'leave': case 'hangUp': this.quitMatch(); break;
         case 'resetTweaks': this.editor!.edits.reset(); break;
         default: (this.current ?? this.picked).held(action);
       }

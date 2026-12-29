@@ -510,3 +510,16 @@ test('a pod that may bring an ace home is spoken of once the ark has pods', asyn
   p.game.render();
   p.assertSays('map-panel', 'If the ship is lost, it may get home in its pod.');
 });
+
+test('the crew button of a ship says which ship, for a screen reader', async () => {
+  const { p, c, lost } = await crewing();
+  lost(0, 3);
+  assert.ok(p.html('id="fleet"').includes(`aria-label="Crew +3, ${c.builtAs(c.state.fleet[1]).name}"`));
+});
+
+test('two ships of one kind are told apart by their docks, for a screen reader', async () => {
+  const { p, c, lost } = await crewing();
+  c.state.fleet.push({ ...c.state.fleet[1] });
+  lost(0, 3, 0, 0, 3);
+  assert.ok(p.html('id="fleet"').includes(`aria-label="Crew +3, ${c.builtAs(c.state.fleet[1]).name} in dock 2"`));
+});

@@ -388,6 +388,8 @@ const MOST_STARS = 4;
 function FleetCard({ g, c, f, role, at }: MapProps & { f: FleetShip; role: string; /** Its place in the fleet. */ at: number }) {
   const { blue: colors } = g.config.game.render.teamColors; // (as in the battle)
   const s = c.builtAs(f), short = c.shortOf(f), perks = c.perksOf(f), wins = c.winsForAce, rank = f.name ? c.nextRank(f) : undefined, kind = g.shipById(f.id)!.name;
+  // What a screen reader calls the ship in the names of its buttons: two of a kind are told apart by their docks.
+  const called = c.state.fleet.filter((other) => c.builtAs(other).name === s.name).length > 1 ? `${s.name} in dock ${at + 1}` : s.name;
   return (
     <Card data-tip-ship={s.id} data-tip-own={c.state.fleet.indexOf(f)} className="flex items-center gap-2 px-2! py-1!">
       <span className="relative flex-none">
@@ -401,11 +403,11 @@ function FleetCard({ g, c, f, role, at }: MapProps & { f: FleetShip; role: strin
         {(perks.length > 0 || c.improvementsOf(s.id).length > 0) && <div className="mt-0.5 leading-none"><Improvements c={c} id={s.id} own={perks} /></div>}
       </div>
       <span data-no-tip className="flex flex-none gap-1">
-        {!c.state.battle && <CrewButton need={short} has={c.state.crew} title={`Send up to ${short} people from the ark`} aria-label={short ? `Crew +${Math.min(short, c.state.crew)}, ${s.name}` : `Full, ${s.name}`} onClick={() => g.campaign.onFleet((x) => x.fill(f))} />}
+        {!c.state.battle && <CrewButton need={short} has={c.state.crew} title={`Send up to ${short} people from the ark`} aria-label={short ? `Crew +${Math.min(short, c.state.crew)}, ${called}` : `Full, ${called}`} onClick={() => g.campaign.onFleet((x) => x.fill(f))} />}
         {g.campaign.twoFly && !c.state.battle && c.state.fleet.length > 1 && ([0, 1] as const).map((p) => (
           <Button key={p} className={cx(SMALL, 'font-bold text-(--pc) aria-pressed:border-(--pc) aria-pressed:bg-(--pc) aria-pressed:text-black')} style={playerColor(colors[p])}
-                  aria-pressed={at === p} aria-label={`Player ${p + 1} flies the ${s.name}`} title={`Player ${p + 1} flies this one`} onClick={() => g.campaign.onFleet((x) => x.assign(f, p))}>P{p + 1}</Button>))}
-        {!g.campaign.twoFly && at > 0 && !c.state.battle && <Button className={SMALL} title="Put this ship first: the one you fly" aria-label={`Lead with the ${s.name}`} onClick={() => g.campaign.onFleet((x) => x.lead(f))}>Lead</Button>}
+                  aria-pressed={at === p} aria-label={`Player ${p + 1} flies the ${called}`} title={`Player ${p + 1} flies this one`} onClick={() => g.campaign.onFleet((x) => x.assign(f, p))}>P{p + 1}</Button>))}
+        {!g.campaign.twoFly && at > 0 && !c.state.battle && <Button className={SMALL} title="Put this ship first: the one you fly" aria-label={`Lead with the ${called}`} onClick={() => g.campaign.onFleet((x) => x.lead(f))}>Lead</Button>}
       </span>
     </Card>);
 }

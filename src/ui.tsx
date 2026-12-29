@@ -793,12 +793,12 @@ export function netInfoText(o: OnlineSession): string {
  */
 function NetInfo({ g, flying }: GameProps & { flying: boolean }) {
   if (!g.online) return null;
-  const { rtt } = g.online, matchOn = g.state === 'playing' || g.state === 'paused' || g.state === 'between';
+  const { rtt } = g.online, matchOn = g.state === 'playing' || g.state === 'between';
   if (flying) return rtt == null ? null : <Float id="net-info" at="bottom" className="border-line bg-space/65 px-2.5 py-1 text-xs">{pingText(rtt)}</Float>;
   return (
     // One line if it fits between the screen's edge and the buttons in the corner, so that they and Leave never overlap.
     <Float id="net-info" at="bottom" className="flex w-max max-w-[calc(100vw-22rem)] max-[620px]:max-w-[calc(100vw-15rem)] items-center gap-2 border-line bg-space/65 py-1 pr-1.5 pl-2.5 text-xs">
-      <span className="select-text">{netInfoText(g.online)}</span> {!(g.touchUi && g.overlay === 'gauntlet' && !g.spectating) && <HoldButton g={g} action="leave" atOnce={matchOn ? undefined : () => g.leaveOnline()} id="btn-leave" className="px-2 py-0.5 text-xs">Leave</HoldButton>}
+      <span className="select-text">{netInfoText(g.online)}</span> {!(g.touchUi && g.overlay === 'gauntlet' && !g.spectating) && <HoldButton g={g} action="hangUp" atOnce={matchOn ? undefined : () => g.leaveOnline()} id="btn-leave" className="px-2 py-0.5 text-xs">Leave</HoldButton>}
     </Float>);
 }
 

@@ -725,5 +725,7 @@ test('what the host saves in the config editor is on both screens', async ({ bro
   expect(await scroller.evaluate((t) => t.scrollTop)).toBe(200); // typing goes on where it was
   await h.click('#tweaks .btn-close');
   for (const p of [host, guest]) await expect.poll(() => p.page.evaluate(() => window.kirbyMelee.ship('talon_interceptor').crew), CONFIG_SWITCH).toBe(30);
+  await guest.page.click('#btn-leave'); // no fight is on, so a click is enough
+  await expect(guest.page.locator('#btn-leave')).toHaveCount(0);
   for (const p of [host, guest]) { expect(p.errors).toEqual([]); await p.context.close(); }
 });

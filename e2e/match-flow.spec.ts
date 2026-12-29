@@ -44,7 +44,7 @@ test('Enter starts the match as it is shown, without pressing the last button cl
   expect(await humans(page)).toEqual([true, true]);
 
   await page.evaluate(() => { window.kirbyMelee.showMenu(); window.kirbyMelee.setMode('melee'); });
-  for (const name of ['New', '+', '−']) {
+  for (const name of ['New', 'Raise budget', 'Lower budget']) {
     const before = await teams(page);
     await column(page, 0).getByRole('button', { name, exact: true }).click();
     const shown = await teams(page);
@@ -236,7 +236,7 @@ test('the pause screen has one highlight, which Tab and the flight keys both mov
 test('Space does not press the last clicked budget or team button again', async ({ page }) => {
   await openGame(page);
   await page.evaluate(() => window.kirbyMelee.setMode('melee'));
-  for (const name of ['+', '−', 'New']) {
+  for (const name of ['Raise budget', 'Lower budget', 'New']) {
     await column(page, 0).getByRole('button', { name, exact: true }).click();
     const before = await teams(page);
     await press(page, 'Space');

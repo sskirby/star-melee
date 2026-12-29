@@ -692,7 +692,7 @@ test('who reads How to play in a pause is told that the other has gone silent, a
 
 /** Hold the status line's Leave for so many seconds. */
 function holdingLeave(p: BareGame, seconds: number): void {
-  p.game.holdButton('leave');
+  p.game.holdButton('hangUp');
   p.game.holdOn(seconds);
   p.tick();
 }
@@ -712,7 +712,7 @@ test('holding the status line\'s Leave through a fight ends the match', async ()
 test('letting go of the status line\'s Leave early stays in the match', async () => {
   const { p } = await dueling(hosting);
   holdingLeave(p, 0.4);
-  p.game.releaseButton('leave');
+  p.game.releaseButton('hangUp');
   p.game.holdOn(1.1);
   assert.ok(p.game.online);
 });
