@@ -8,6 +8,11 @@ import type { Recipe } from '../src/synth.ts';
 
 /** Whatever is drawn by chance comes out the same: 0 the least, 0.5 the middle, 1 the most. */
 const always = (t: TestContext, value: number) => t.mock.method(Math, 'random', () => value);
+/** Each draw is another number. */
+function drawing(t: TestContext): void {
+  let n = 0;
+  t.mock.method(Math, 'random', () => (n = (n + 0.37) % 1));
+}
 const near = (is: number, should: number, what?: string) => assert.ok(Math.abs(is - should) < 1e-6, `${what ?? 'it'} is ${is}, not ${should}`);
 /** What wobbles a setting: how fast, and how far each way. */
 function wobble(param: FakeParam) {
@@ -45,6 +50,10 @@ test('a pitch of two numbers sweeps from the first to the second over the whole 
 
 test('a sweep that is given a time gets there by then', () => {
   assert.deepEqual(first({ freq: [800, 200], duration: 0.4, sweep: 0.1 }).frequency.told, [['at', 800, 0], ['curve', 200, 0.1]]);
+});
+
+test('the time of a sweep counts from the start of its layer', () => {
+  assert.deepEqual(first({ freq: [800, 200], delay: 1, duration: 0.4, sweep: 0.1 }).frequency.told, [['at', 800, 1], ['curve', 200, 1.1]]);
 });
 
 test('a sweep ends with its layer at the latest', () => {
@@ -144,7 +153,7 @@ test('a layer swells from nothing to its volume in its attack', () => assert.dee
 test('a layer keeps its volume for as long as its hold', () => assert.deepEqual(held()[2], ['at', 0.4, 2.4]));
 test('a layer has faded out by its end', () => assert.deepEqual(held()[3], ['curve', 0.0001, 3]));
 
-test('a layer without volume plays unheard', () => assert.ok(notes({ volume: 0 })[0].loud < 0.001));
+test('a layer with a volume of 0 plays unheard', () => assert.ok(notes({ volume: 0 })[0].loud < 0.001));
 
 test('a sound gets to the speakers', () => assert.equal(way(first({})).at(-1)!.kind, 'speakers'));
 
@@ -171,10 +180,11 @@ test('a layer held for longer than it lasts still fades out by its end', () => {
 test('an event\'s intensity scales the volume', () => near(notes({ volume: 0.4 }, { intensity: 0.5 })[0].loud, 0.2));
 
 test('a layer starts after its delay, and everything of it stops with it', () => {
-  const { audio, end } = play({ delay: 0.5, duration: 0.2, vibrato: {} }, { at: 1 });
+  const layer = { delay: 0.5, duration: 0.2 }, { audio, end } = play({ layers: [{ ...layer, vibrato: {} }, { ...layer, wave: 'noise' }] }, { at: 1 });
   near(end, 1.7);
-  assert.equal(audio.all('oscillator').length, 2);
-  for (const osc of audio.all('oscillator')) { assert.equal(osc.started, 1.5); near(osc.stopped!, 1.72); }
+  const sources = [...audio.all('oscillator'), ...audio.all('noise')];
+  assert.equal(sources.length, 3);
+  for (const source of sources) { assert.equal(source.started, 1.5); near(source.stopped!, 1.72); }
 });
 
 test('tremolo wobbles the volume between full and as much less as its depth', () => {
@@ -231,11 +241,16 @@ test('every part of a sequence is as loud as its event is intense', () => {
 });
 
 test('every part of a sequence is off pitch by the same', (t) => {
-  always(t, 1);
-  assert.deepEqual(play({ detune: 30, sequence: [{}, {}] }).audio.all('oscillator').map((osc) => osc.detune.value), [30, 30]);
+  drawing(t);
+  const [a, b] = play({ detune: 30, sequence: [{}, {}] }).audio.all('oscillator').map((osc) => osc.detune.value);
+  assert.ok(a !== 0 && a === b, `${a}, ${b}`);
 });
 
-test('a sequence ends when the last of its parts does', () => near(play({ step: 0.1, sequence: [{ duration: 1 }, { duration: 0.2 }] }).end, 1));
+for (const [which, first, second, end] of [['first', 1, 0.2, 1], ['last', 0.2, 1, 1.1]] as const) {
+  test(`a sequence lasts until all its parts have ended, when its ${which} goes on for longest`, () => {
+    near(play({ step: 0.1, sequence: [{ duration: first }, { duration: second }] }).end, end);
+  });
+}
 
 /** Three copies of one layer. */
 const three = () => play({ unison: 3, spread: 20, width: 0.8 }).audio.all('oscillator');
@@ -346,8 +361,12 @@ test('a layer can be to one side within its sound', () => {
   assert.deepEqual(play({ layers: [{ pan: 0.5 }, {}] }, { pan: 0.1 }).audio.all('oscillator').map(sides), [[0.5, 0.1], [0.1]]);
 });
 
-test('a layer is all the way to one side at most', () => assert.deepEqual(sides(first({ pan: 7 })), [1, 0]));
+for (const [side, pan, most] of [['left', -7, -1], ['right', 7, 1]] as const) {
+  test(`a layer is all the way to the ${side} at most`, () => assert.deepEqual(sides(first({ pan })), [most, 0]));
+}
 
+/** All that can be done to the whole. */
+const ALL = { lowpass: 7000, bassBoost: 3, compressor: true };
 const ECHO = { reverb: { seconds: 0.5, damping: 200, send: 0.2, volume: 0.9 } };
 /** How much of a sound reaches the echo, and so the speakers by that way: null if there is no such way. */
 function echoOf(recipe: Recipe, loop = false): number | null {
@@ -366,8 +385,8 @@ for (const [what, loop] of [['a sound', false], ['a loop', true]] as const) {
 }
 
 test('the echo goes through the bass boost and the like with everything else', () => {
-  const [echo] = fakeAudio({ ...ECHO, compressor: true }).audio.all('echo');
-  assert.deepEqual(kinds(way(echo)), ['gain', 'gain', 'compressor', 'speakers']);
+  const [echo] = fakeAudio({ ...ECHO, ...ALL }).audio.all('echo');
+  assert.deepEqual(kinds(way(echo)), ['gain', 'gain', 'filter', 'filter', 'compressor', 'speakers']);
 });
 
 test('there is no echo at all if the settings say so', () => assert.deepEqual(fakeAudio({ reverb: false }).audio.all('echo'), []));
@@ -401,14 +420,15 @@ test('each play is off by up to its share of pitch, volume and filter', (t) => {
   near(audio.all('filter')[0].frequency.told[0][1], 1200, 'the cutoff');
 });
 
-test('a recipe\'s own variation goes before that of the settings', (t) => {
-  always(t, 1);
-  near(notes({ volume: 0.4, vary: false }, { vary: { volume: 0.5 } })[0].loud, 0.4);
-});
+for (const [what, vary, loud] of [['own variation goes before that of the settings', { volume: 0.25 }, 0.5], ['lack of variation goes before what the settings say', false, 0.4]] as const) {
+  test(`a recipe's ${what}`, (t) => {
+    always(t, 1);
+    near(notes({ volume: 0.4, vary }, { vary: { volume: 0.5 } })[0].loud, loud);
+  });
+}
 
 test('all layers of one play are off pitch by the same', (t) => {
-  let n = 0;
-  t.mock.method(Math, 'random', () => (n = (n + 0.37) % 1));
+  drawing(t);
   const [a, b] = play({ detune: 30, layers: [{}, {}] }).audio.all('oscillator').map((osc) => osc.detune.value);
   assert.ok(a !== 0 && a === b, `${a}, ${b}`);
 });
@@ -416,8 +436,8 @@ test('all layers of one play are off pitch by the same', (t) => {
 // ---------------------------------------------------------------- sounds that go on
 
 test('a loop starts all that it is made of, and stops none of it', () => {
-  const audio = playLoop({ layers: [{}, { tremolo: {} }] }, { at: 2 });
-  assert.deepEqual(audio.all('oscillator').map((osc) => [osc.started, osc.stopped]), [[2, null], [2, null], [2, null]]);
+  const audio = playLoop({ layers: [{ wave: 'noise' }, { tremolo: {} }] }, { at: 2 });
+  assert.deepEqual([...audio.all('noise'), ...audio.all('oscillator')].map((source) => [source.started, source.stopped]), [[2, null], [2, null], [2, null]]);
 });
 
 test('each layer of a loop has its own volume', () => {
@@ -452,7 +472,7 @@ test('every layer of a loop gets to the speakers', () => {
 });
 
 test('a loop begins silent and hands over all its sources, to be faded in and stopped', () => {
-  const { synth } = fakeAudio(), { node, sources } = synth.startLoop({ layers: [{ vibrato: {} }, {}] }, 0, 1);
+  const { synth } = fakeAudio(), { node, sources } = synth.startLoop({ layers: [{ vibrato: {} }, { wave: 'noise' }] }, 0, 1);
   assert.deepEqual([node.gain.value, sources.length], [0, 3]);
 });
 
@@ -478,7 +498,7 @@ const LEFT_OUT: [what: string, short: Recipe, full: Recipe][] = [
   ['a filter\'s wobble', { filter: { lfo: {} } }, { filter: { lfo: { rate: 4, depth: 600 } } }],
   ['ring modulation', { ring: {} }, { ring: { wave: 'sine', ratio: 1.5, mix: 1 } }],
 ];
-for (const [what, short, full] of LEFT_OUT) test(`${what} that says no more is as documented`, (t) => same(t, short, full));
+for (const [what, short, full] of LEFT_OUT) test(`${what} that says no more has the usual settings`, (t) => same(t, short, full));
 
 const TOO_MUCH: [what: string, much: Recipe, most: Recipe][] = [
   ['more than 64 repeats are', { repeat: { count: 500 } }, { repeat: { count: 64 } }],
@@ -494,7 +514,6 @@ test('a layer of a loop has a volume of 0.1 unless it says otherwise', () => ass
 
 /** What everything goes through on its way to the speakers. */
 const whole = (master: Parameters<typeof fakeAudio>[0]) => way(fakeAudio(master).synth.dry as unknown as FakeNode);
-const ALL = { lowpass: 7000, bassBoost: 3, compressor: true };
 
 test('everything goes through the lowpass, the bass boost and the compressor, in that order', () => {
   assert.deepEqual(whole(ALL).map(({ kind, type }) => type || kind), ['lowpass', 'lowshelf', 'compressor', 'speakers']);
