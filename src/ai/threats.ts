@@ -41,7 +41,7 @@ export function hostileWithin(pilot: AIPilot, range: number): boolean {
     || w.drones.some((d) => d.owner.side !== s.side && w.arena.distance(s, d) < range);
 }
 
-/** How much is coming at us within `radius`: one for each enemy shot (without those that our own shield will stop, if `unshielded`), DRONE_THREAT for each drone. */
+/** How much is coming at us within `radius`: one for each enemy shot (without those that our own shield will stop, or, if we want `toTurn` them, those on a chain, which nothing turns), DRONE_THREAT for each drone. */
 export function threatsWithin(pilot: AIPilot, radius: number, toTurn = false): number {
   const w = pilot.world, s = pilot.ship;
   let threats = 0;

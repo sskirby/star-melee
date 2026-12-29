@@ -938,16 +938,28 @@ test('the computer shields against a beam in range of itself, wherever the enemy
   assert.deepEqual([shields(700, 300), shields(300, 700)], [true, false]);
 });
 
-test('a computer Hex Bloom shuts down whoever in its field is free, though the nearest enemy is shut down already', () => {
-  const shuts = (others: Partial<Ship['status']>) => {
-    const w = new World(exact, [byId('hex_bloom'), byId('dominion_wedge'), byId('dominion_wedge')], { seed: 2 }), [s, near, far] = w.ships;
-    w.arena.placeFrom(near, s, fromDegrees(0), 200);
-    w.arena.placeFrom(far, s, fromDegrees(90), 300);
-    near.status.shutdown = 1;
-    Object.assign(far.status, others);
-    return new AIPilot(w, s).think().secondary;
-  };
-  assert.deepEqual([shuts({}), shuts({ shutdown: 1 })], [true, false]);
+/** Whether a computer Hex Bloom uses its field with two enemies inside it, the first nearer. */
+function shutsDown(nearer: (enemy: Ship) => void, further: (enemy: Ship) => void = () => {}): boolean {
+  const w = new World(exact, [byId('hex_bloom'), byId('dominion_wedge'), byId('dominion_wedge')], { seed: 2 }), [s, near, far] = w.ships;
+  w.arena.placeFrom(near, s, fromDegrees(0), 200);
+  w.arena.placeFrom(far, s, fromDegrees(90), 300);
+  nearer(near);
+  further(far);
+  return new AIPilot(w, s).think().secondary;
+}
+const shutDown = (enemy: Ship) => { enemy.status.shutdown = 1; };
+const shielded = (enemy: Ship) => { enemy.shield = 9; };
+
+test('a computer Hex Bloom shuts down a free enemy in its field, though a nearer one is shut down already', () => {
+  assert.deepEqual([shutsDown(shutDown), shutsDown(shutDown, shutDown)], [true, false]);
+});
+
+test('a computer Hex Bloom shuts down a free enemy in its field, though a nearer one has its shield up', () => {
+  assert.equal(shutsDown(shielded), true);
+});
+
+test('a computer Hex Bloom keeps its field when the only enemy in it that is not shut down has its shield up', () => {
+  assert.equal(shutsDown(shutDown, shielded), false);
 });
 
 test('the computer pilot webs or pulls in the enemy itself, wherever its decoy is', () => {
