@@ -118,13 +118,13 @@ test('a ship\'s card shows a picture of it, unless the card is already too tall 
     Object.assign(window, { asked: new Set<string>() });
     k.portraits.ship = (cfg) => { (window as unknown as { asked: Set<string> }).asked.add(cfg.id); return ship(cfg); };
     // A list that passes over ships on its way asks for no picture of them.
-    for (const id of ['talon_interceptor', 'iron_swarm', 'dawnstar_battleship']) k.choose(0, id);
-    k.choose(1, 'dawnstar_battleship');
+    for (const id of ['talon_interceptor', 'iron_swarm', 'singularity_frigate']) k.choose(0, id);
+    k.choose(1, 'singularity_frigate');
     k.setRendering(true);
   });
   const drawn = card(page, 0).locator('img.portrait');
   await tickUntil(page, () => drawn.isVisible());
-  expect(await page.evaluate(() => [...(window as unknown as { asked: Set<string> }).asked])).toEqual(['dawnstar_battleship']);
+  expect(await page.evaluate(() => [...(window as unknown as { asked: Set<string> }).asked])).toEqual(['singularity_frigate']);
   // A pause sheet has it too, and at the narrowest, where it would make the screen scroll, does without it.
   await page.evaluate(() => { const k = window.kirbyMelee; k.startMatch({ seed: 1 }); k.tick(1 / 60); });
   await page.keyboard.press('Escape');

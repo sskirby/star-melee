@@ -2,7 +2,7 @@
 // Also the pictures of the ships on it (src/portraits.ts). What it says: test/campaign-places.test.ts. How it looks: e2e/campaign.spec.ts.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { frameTime, headingTo, hexAt, mapSize, placeOf } from '../src/campaign-map.ts';
+import { fontOf, frameTime, headingTo, hexAt, mapSize, placeOf } from '../src/campaign-map.ts';
 import { asPicture } from '../src/portraits.ts';
 import { hexesOf } from '../src/hex.ts';
 import { toDegrees, radians } from '../src/angles.ts';
@@ -63,4 +63,16 @@ test('a picture of what the GPU drew: the right way up, and as bright at its sof
   const dim = Math.round(255 * 0.5 ** (1 / 2.2)); // half a white pixel over nothing
   const drawn = new Uint8Array([255, 0, 0, 255, 0, 0, 0, 0, dim, dim, dim, 128, 0, 0, 0, 0]); // two rows of two, the bottom one first
   assert.deepEqual([...asPicture(drawn, 2)], [255, 255, 255, dim, 0, 0, 0, 0, 255, 0, 0, 255, 0, 0, 0, 0]);
+});
+
+test('the words on the map are in the font of the page', () => {
+  assert.equal(fontOf('Ark', 14, true), '700 14px "Inter Variable", system-ui, sans-serif');
+});
+
+test('words on the map are no larger than they need to be', () => {
+  assert.ok(fontOf('Ark', 30, false).startsWith('500 18px'));
+});
+
+test('the "?" over a noticed place grows with the map', () => {
+  assert.ok(fontOf('?', 30, true).startsWith('700 30px'));
 });

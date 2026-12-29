@@ -69,6 +69,7 @@ async function boot() {
     report(err as Error, { where: noWebGL ? 'webgl' : where, tweaked: tweaked ? 'yes' : 'no' });
     return;
   }
+  void document.fonts.ready.then(() => game.render()); // (what is placed by the size of its words, if the font came after them)
   window.kirbyMelee = game; // handy for console tinkering and automated tests
   void loadErrorReporting();
   // A shared link (?join=CODE) drops straight into that online game.
