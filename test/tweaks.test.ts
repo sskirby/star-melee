@@ -1391,6 +1391,7 @@ test('migration 49: a saved friendlyFire goes on under its new name', () => {
     'on another ship': ['iron_swarm', { primary: { ...leech, drainPerSecond: 5, drainTime: 3 } }, { primary: { ...leech, drainPerSecond: 5, drainTotal: 15 } }],
     'on another ship, for the usual time': ['iron_swarm', { secondary: { ...leech, drainPerSecond: 8 } }, { secondary: { ...leech, drainPerSecond: 8, drainTotal: 48 } }],
     'in a signature': ['iron_swarm', { signature: { change: { secondary: { ...leech, drainTime: 3 } } } }, { signature: { change: { secondary: { ...leech, drainTotal: 12 } } } }],
+    'on another ship, faster in its signature': ['iron_swarm', { secondary: leech, signature: { change: { secondary: { drainPerSecond: 8 } } } }, { secondary: leech, signature: { change: { secondary: { drainPerSecond: 8, drainTotal: 48 } } } }],
     'faster in the signature of its own ship': ['shard_lattice', { signature: { change: { secondary: { drainPerSecond: 8 } } } }, { signature: { change: { secondary: { drainPerSecond: 8, drainTotal: 48 } } } }],
     'faster, and for longer in its signature': ['shard_lattice', { secondary: { drainPerSecond: 8 }, signature: { change: { secondary: { drainTime: 10 } } } },
       { secondary: { drainPerSecond: 8, drainTotal: 48 }, signature: { change: { secondary: { drainTotal: 80 } } } }],

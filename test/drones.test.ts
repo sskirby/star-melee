@@ -359,7 +359,7 @@ test('fighters called home shoot at the enemy, not at a leech that has latched o
   s.recalled = true;
   w.useAbility(t, 'secondary');
   const leech = w.drones[1];
-  Object.assign(leech, { attached: s, offX: 40, offY: 0, drain: 99 });
+  Object.assign(leech, { x: s.x + 40, y: s.y, attached: s, offX: 40, offY: 0, drain: 99 });
   Object.assign(fighter, { x: s.x + 150, y: s.y, vx: 0, vy: 0, fireCd: 0 });
   Object.assign(t, { x: s.x + 350, y: s.y });
   w.step([{}]);
