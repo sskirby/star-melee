@@ -251,8 +251,8 @@ test('the stat card goes when its row becomes another ship\'s', async ({ page })
   await page.evaluate(() => window.kirbyMelee.setMode('melee'));
   await page.locator('#players .player').nth(1).locator('.team-list li').first().hover();
   await expect(page.locator('#ship-tip')).toBeVisible();
-  // As when an online opponent draws a new team. Looked at in the same turn: where the new ship's row is another height, the browser
-  // then sends the resting mouse a mouseover, which opens the new ship's card.
+  // As when an online opponent draws a new team. Looked at in the same turn: where the redraw puts another element under the resting
+  // mouse, the browser then sends it a mouseover, which opens the new ship's card.
   const cards = await page.evaluate(() => {
     const k = window.kirbyMelee, p = k.picks[1];
     p.team = [k.config.ships.find((s) => s.id !== p.team[0])!.id, ...p.team.slice(1)];
