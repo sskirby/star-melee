@@ -25,10 +25,12 @@ const useRoomForCards = () => useSyncExternalStore(
  * picture if that still fits), and then sets the numbers closer together. If they don't fit either, it scrolls.
  */
 function fitSheet(el: HTMLElement): void {
+  el.style.overflowY = 'hidden'; // (the scroll bar of a try that didn't fit would make the next one narrower)
   for (const [brief, bare, tight] of [[false, false, false], [false, true, false], [true, false, false], [true, true, false], [true, true, true]]) {
     for (const [name, on] of [['brief', brief], ['bare', bare], ['tight', tight]] as const) if (on) el.dataset[name] = ''; else delete el.dataset[name];
-    if (el.scrollHeight <= el.clientHeight) return;
+    if (el.scrollHeight <= el.clientHeight) break;
   }
+  el.style.overflowY = '';
 }
 
 /** A sheet of the pause screen does without its picture where the picture makes it taller and the screen has to scroll. */

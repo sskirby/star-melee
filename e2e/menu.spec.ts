@@ -157,6 +157,7 @@ test.describe('on the smallest phone', () => {
   });
 });
 
+// (All sizes and modes in one, as opening the game for each would take far longer than looking.)
 test('the link to the pilot arena is in the lower left corner, level with the gear and the sound button in the other', async ({ page }) => {
   await noPixels(page);
   await openGame(page);
