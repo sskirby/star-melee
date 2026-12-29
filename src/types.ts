@@ -633,7 +633,7 @@ export interface Gear {
     /** @minimum 3 */
     shots: Count;
   };
-  bankShot?: { bounces: Count };
+  bankShot?: { bounces: Count; damageMultiplier: Positive };
   mineLayer?: {
     damage: Positive;
     triggerRadius: Positive;

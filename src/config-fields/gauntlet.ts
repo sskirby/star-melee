@@ -72,6 +72,7 @@ export const GAUNTLET_DOCS: FileDocs = {
     'upgrades[].fit.swing.shots': 'How many volleys (or beams) it takes to swing to both sides and back.',
     'upgrades[].fit.bankShot': 'Shots and beams bounce off asteroids, the central body and singularities and turn on the enemy, if nothing but the way there is in between. Shells and bombs bounce too, rather than blow up. What goes through rocks (piercing shots and beams) still does, and a bomb with `explode.chain` still breaks them, so those bounce only off the central body and singularities. A shot that has bounced can\'t hurt the ship that fired it. Mines, tractor beams, and shots that open a storm or a gravity well do not.',
     'upgrades[].fit.bankShot.bounces': 'How many times a shot can do that. A beam does it once, a held one for as long as it is held.',
+    'upgrades[].fit.bankShot.damageMultiplier': 'How much harder a shot or beam hits after each bounce.',
     'upgrades[].fit.mineLayer': 'Using the special leaves a mine behind the ship, which hangs where it was laid until an enemy comes near or an asteroid hits it.',
     'upgrades[].fit.mineLayer.damage': 'Crew a mine kills on each enemy ship or drone near it when it goes off. An asteroid that hit it loses as many hit points.',
     'upgrades[].fit.mineLayer.triggerRadius': 'How near an enemy sets it off, and how far it reaches.',

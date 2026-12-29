@@ -89,16 +89,16 @@ function shine(
     if (!ab.pierces) break;
   }
   // Which way a bank shot goes on. (It bounces only once.)
-  const at = ray.pointAt(stopT), way = !off && stopped && (emit || onBounce) && s.kind === 'ship' && s.cfg.gear?.bankShot ? bankCourse(world, s, at, stopped) : null;
+  const at = ray.pointAt(stopT), bank = !off && s.kind === 'ship' ? s.cfg.gear?.bankShot : undefined, way = bank && stopped && (emit || onBounce) && s.kind === 'ship' ? bankCourse(world, s, at, stopped) : null;
   // (One that bounces turns at the edge of what it hit, so it isn't drawn any further.)
   if (emit) world.emit({ type: 'beam', x: ray.x, y: ray.y, angle, length: stopT, color: ab.color, width: drawn, duration: visualDuration ?? ab.duration ?? 0.1, owner: s.id, look: ab.look, ...(on && way === null ? { on: placeOf(on) } : {}), ...(off ? { arc: true } : {}), ...(off === 'platform' ? { flash: true } : {}) });
   onStop?.(on?.id ?? null);
   if (off) return stopT;
   if (ab.chain && first && dmg > 0 && s.kind === 'ship') chainArc(world, s, ab, first, dmg, met, dodged);
-  if (stopped && way !== null) {
+  if (bank && stopped && way !== null) {
     const missed = new Set(passes);
     let end: number | null = null;
-    const length = shine(world, s, ab, new Ray(world.arena, at.x, at.y, way), way, { hitSet: met, visualDuration, mult, width, emit, onStop: (id) => { end = id; } }, missed, stopped);
+    const length = shine(world, s, ab, new Ray(world.arena, at.x, at.y, way), way, { hitSet: met, visualDuration, mult: mult * bank.damageMultiplier, width, emit, onStop: (id) => { end = id; } }, missed, stopped);
     for (const id of missed) dodged.add(id);
     onBounce?.(way, length, end);
   }

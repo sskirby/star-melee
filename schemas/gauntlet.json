@@ -428,10 +428,14 @@
      "properties": {
       "bounces": {
        "$ref": "#/definitions/Count"
+      },
+      "damageMultiplier": {
+       "$ref": "#/definitions/Positive"
       }
      },
      "required": [
-      "bounces"
+      "bounces",
+      "damageMultiplier"
      ],
      "additionalProperties": false,
      "patternProperties": {

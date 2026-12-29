@@ -1,13 +1,14 @@
 // What is built into a ship that changes how it plays, by the gauntlet's upgrades (Gear in src/types.ts, set in
 // config/gauntlet.json) or a ship's signature (SignatureGear, set in the ship's own file): a gun that swings, bank shots, mines, burning exhaust, a ram and a maw.
 
-import { FULL_TURN, HALF_TURN, normAngle, radians, times, toRadians, turned, within, type Degrees, type Radians } from '../angles.ts';
-import { setCourse, speedOf } from '../motion.ts';
+import { angleOf, FULL_TURN, HALF_TURN, normAngle, radians, times, toRadians, turned, within, type Degrees, type Radians } from '../angles.ts';
+import { setCourse, speedOf, timeToMeet } from '../motion.ts';
 import { cos, sin } from '../trig.ts';
 import { clamp } from '../util.ts';
 import { isCloaked, type ShotLaunch } from './common.ts';
 import { destroyAsteroid } from './damage.ts';
 import { lureOf } from './drones.ts';
+import { paceOf } from './fields.ts';
 import { spawnProjectile } from './projectiles.ts';
 import type { World } from '../sim.ts';
 import type { Ability } from '../types.ts';
@@ -76,18 +77,28 @@ export const canBank = (ab: Ability): boolean => ab.type === 'beam' || (ab.type 
 export const banks = (p: Projectile, body: Body | SolidBody): boolean =>
   !!p.banks && !(p.orbit && !p.launched) && (body.kind === 'centralBody' || body.kind === 'well' || !(p.pierces || p.piercesRocks || p.explode?.chain));
 
-/** The way from `at`, on the surface of `body`, to the enemy (or a decoy). Null if that is cloaked or behind the body. */
-export function bankCourse(world: World, owner: Ship, at: Point, body: Asteroid | SolidBody): Radians | null {
+/**
+ * The way from `at`, on the surface of `body`, to the enemy (or a decoy). Null if that is cloaked or behind the body.
+ * A shot, which has a `speed`, is led: to where the enemy will be as it gets there, unless the body is in between.
+ */
+export function bankCourse(world: World, owner: Ship, at: Point, body: Asteroid | SolidBody, speed = Infinity): Radians | null {
   const target = lureOf(world, owner, at);
   if (!target || isCloaked(target)) return null;
-  const way = world.arena.bearing(at, target);
-  return cos(normAngle(way - world.arena.bearing(body, at))) > 0 ? way : null;
+  const { arena } = world, out = arena.bearing(body, at), way = arena.bearing(at, target);
+  const isClear = (course: Radians) => cos(normAngle(course - out)) > 0;
+  if (!isClear(way)) return null;
+  if (speed === Infinity) return way;
+  const dx = arena.dx(at, target), dy = arena.dy(at, target), pace = paceOf(world, target), vx = target.vx * pace, vy = target.vy * pace;
+  const time = timeToMeet(dx, dy, vx, vy, speed), led = angleOf(dx + vx * time, dy + vy * time);
+  return isClear(led) ? led : way;
 }
 
-/** A shot has bounced off a body: it turns on the enemy, if that is on this side of it, and has all its time again (but a knife only what is left of its strike). It can't hurt its own ship any more. */
+/** A shot has bounced off a body: it turns on the enemy, if that is on this side of it, hits harder, and has all its time again (but a knife only what is left of its strike). It can't hurt its own ship any more. */
 export function bankOff(world: World, p: Projectile, body: Body | SolidBody): void {
-  const way = bankCourse(world, p.owner, p, body as Asteroid | SolidBody);
+  const way = bankCourse(world, p.owner, p, body as Asteroid | SolidBody, speedOf(p)), harder = p.owner.cfg.gear?.bankShot?.damageMultiplier ?? 1;
   if (way !== null) setCourse(p, way, speedOf(p));
+  p.damage *= harder;
+  p.mult *= harder;
   if (!p.fuse && !p.orbit) p.age = 0;
   p.noFriendly = true;
   if (p.explode?.hurtsOwner) p.explode = { ...p.explode, hurtsOwner: false };
