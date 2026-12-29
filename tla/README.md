@@ -50,7 +50,7 @@ Three browsers (host, guest, one spectator), covering:
 
 ## `Match.tla`: how a match ends, and the next begins
 
-`OnlineSession` in `src/online.ts` and the `MatchFlow` it runs in (`src/match-flow.ts`), host and guest: readying in the picker and
+`OnlineSession` in `src/online.ts`, its `OnlineGauntlet` (`src/online-gauntlet.ts`) and the `MatchFlow` it runs in (`src/match-flow.ts`), host and guest: readying in the picker and
 for a rematch, starting a match, how it ends (including a drift too
 late for a resync to fix, or a guest that lacks the host's last ticks), leaving
 the result screen, and the host changing its config tweaks in the editor between matches, and either player changing the hazard level in the

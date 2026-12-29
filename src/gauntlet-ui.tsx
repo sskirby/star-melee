@@ -499,7 +499,7 @@ export function Ways({ g, run, choice, may = true, look, fly, two }: GameProps &
 /** The button that goes to the highlighted stop. */
 export function FlyThere({ g, run, act, className, children = 'Fly there' }: GameProps & { run: GauntletRun | CoopRun; act: () => void; className?: string; children?: ReactNode }) {
   const press = useFreshPress(g);
-  return <Button big id="btn-fly" data-for={run.won} className={cx('phone:px-6 phone:py-1.5 phone:text-md', className)} {...press(act)}>{children} {!g.online?.mayCarryOn && <Shortcut g={g}>Enter</Shortcut>}</Button>;
+  return <Button big id="btn-fly" data-for={run.won} className={cx('phone:px-6 phone:py-1.5 phone:text-md', className)} {...press(act)}>{children} {!g.online?.gauntlet.mayCarryOn && <Shortcut g={g}>Enter</Shortcut>}</Button>;
 }
 
 /** What comes after this pick, below the offers. */

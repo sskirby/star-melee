@@ -1,4 +1,4 @@
-// The gauntlet for two played together online (src/online.ts): whole runs on every side at once, what becomes of one when
+// The gauntlet for two played together online (src/online-gauntlet.ts): whole runs on every side at once, what becomes of one when
 // either player is lost or leaves, and the screens and keys of each. (Its rules: test/coop.test.ts. At one keyboard: test/coop-run.test.ts.)
 import { afterEach, beforeEach, test } from 'node:test';
 import assert from 'node:assert/strict';
@@ -102,7 +102,7 @@ async function firstWon(): Promise<Room> {
 }
 /** ...and both have picked their second offer or so, which starts the next fight. `taken`: what the host takes down. */
 async function bothPicked() {
-  const r = await firstWon(), { taken } = r.host.online!;
+  const r = await firstWon(), { taken } = r.host.online!.gauntlet;
   r.host.coop.choose(0, 1);
   r.guest.coop.choose(1, 2);
   r.settle();
@@ -153,9 +153,21 @@ test('the host cannot pick for its guest', async () => {
   assert.deepEqual(r.all((g) => g.coop.run!.picked), r.all(() => [1, null]));
 });
 
+test('a guest cannot pick for the host', async () => {
+  const r = await firstWon();
+  r.host.online!.receive({ type: 'choose', who: 0, k: 0, pick: 1 } as Received);
+  assert.deepEqual([r.host.coop.run!.picked, [...r.host.online!.odd]], [[null, null], ['choose']]);
+});
+
+test('the computers of a run online fly as well as the stop says, not as the players', async () => {
+  const r = await run(), { seats } = r.host.coop.run!.start;
+  assert.ok(seats[2].skill, 'the stop has a skill');
+  assert.deepEqual(r.host.online!.gauntlet['pilots'].slice(2).map((p) => p.skill), seats.slice(2).map((s) => s.skill));
+});
+
 test('a guest\'s pick is taken down by the host, and by the guest as the host says', async () => {
   const { r, taken } = await bothPicked();
-  assert.deepEqual([taken, r.guest.online!.taken], [[[1, 2]], [[1, 2]]]);
+  assert.deepEqual([taken, r.guest.online!.gauntlet.taken], [[[1, 2]], [[1, 2]]]);
 });
 
 test('the next fight of a run online has both picks, and is the same on every screen', async () => {
@@ -186,7 +198,7 @@ test('ready after a run begins a new one', async () => {
   r.ready();
   r.run(30);
   inStep(r);
-  assert.deepEqual([r.host.coop.run!.won, r.guest.online!.taken, r.host.online!.start!.seed], [0, [], seed], '(the tests draw one seed)');
+  assert.deepEqual([r.host.coop.run!.won, r.guest.online!.gauntlet.taken, r.host.online!.start!.seed], [0, [], seed], '(the tests draw one seed)');
 });
 
 test('a guest who takes their pick back just as the host starts the next fight is too late, on both screens', async () => {
@@ -435,7 +447,7 @@ async function guestLost(): Promise<Room> {
 /** ...and the host carried on. */
 async function carriedOn(): Promise<Room> {
   const r = await guestLost();
-  r.host.online!.carryOn();
+  r.host.online!.gauntlet.carryOn();
   return r;
 }
 /** ...and won the fight, the computer's ship all but lost. */
@@ -463,10 +475,10 @@ test('a host is offered a computer wingman once its guest is lost, not before', 
   const r = await run();
   r.watch(await browser());
   r.settle();
-  assert.equal(r.host.online!.mayCarryOn, false);
+  assert.equal(r.host.online!.gauntlet.mayCarryOn, false);
   r.hostLink.drop();
   r.settle();
-  assert.deepEqual([r.host.online!.mayCarryOn, r.host.online!.mayStopWaiting, r.watchers[0].online!.absent], [true, true, true]);
+  assert.deepEqual([r.host.online!.gauntlet.mayCarryOn, r.host.online!.mayStopWaiting, r.watchers[0].online!.absent], [true, true, true]);
 });
 
 test('the fight goes on with the computer flying the lost guest\'s ship, and nobody waited for', async () => {
@@ -474,7 +486,7 @@ test('the fight goes on with the computer flying the lost guest\'s ship, and nob
   r.run(120);
   assert.ok(session.lock!.tick > tick + 200);
   assert.ok([...session.lock!.inputs[1].values()].some(Boolean));
-  assert.deepEqual([session.mayCarryOn, session.mayStopWaiting, r.host.netWaiting()], [false, false, false]);
+  assert.deepEqual([session.gauntlet.mayCarryOn, session.mayStopWaiting, r.host.netWaiting()], [false, false, false]);
 });
 
 test('every screen names the computer wingman in the lost guest\'s place', async () => {
@@ -502,7 +514,7 @@ test('a computer wingman with next to no crew left has repairs', async () => {
 
 test('a guest who returns takes their ship back from the computer, with the match paused', async () => {
   const { r } = await returned(), session = r.host.online!;
-  assert.deepEqual([session.covered, session.lock!.paused, ...names(r)], [false, true, '', '']);
+  assert.deepEqual([session.gauntlet.covered, session.lock!.paused, ...names(r)], [false, true, '', '']);
 });
 
 /** ...and resumed, turning left, for a second. */
@@ -517,7 +529,7 @@ async function flyingAgain() {
 async function backAfterSecondLoss() {
   const { r } = await flyingAgain();
   r.hostLink.drop();
-  r.host.online!.carryOn();
+  r.host.online!.gauntlet.carryOn();
   win(r, 9, 9);
   const again = await backAgain(r);
   return { r, again };
@@ -532,7 +544,7 @@ test('a returned guest\'s own keys fly their ship again', async () => {
 test('a guest lost once more can be flown for again', async () => {
   const { r } = await flyingAgain();
   r.hostLink.drop();
-  assert.equal(r.host.online!.mayCarryOn, true);
+  assert.equal(r.host.online!.gauntlet.mayCarryOn, true);
 });
 
 test('a guest back between two fights picks for themselves, whatever the computer picked', async () => {
@@ -551,27 +563,27 @@ test('a run that the computer flew twice goes on in step, with nothing out of tu
 test('a guest who is lost again on their way back leaves the computer flying', async () => {
   const r = await run(), session = r.host.online!;
   r.hostLink.drop();
-  session.carryOn();
+  session.gauntlet.carryOn();
   r.rejoin(await browser());
   assert.equal(session.absence, 'back');
   r.hostLink.drop();
   const { tick } = session.lock!;
   r.host.tick(1 / 60);
-  assert.deepEqual([session.absence, session.covered, session.lock!.tick > tick], ['gone', true, true]);
+  assert.deepEqual([session.absence, session.gauntlet.covered, session.lock!.tick > tick], ['gone', true, true]);
   await backAgain(r);
-  assert.equal(session.covered, false);
+  assert.equal(session.gauntlet.covered, false);
 });
 
 test('a run flown on with the computer ends as any other, and then the room is open again', async () => {
   const r = await run(), { host } = r;
   win(r, 9, 9);
   r.hostLink.drop();
-  host.online!.carryOn();
+  host.online!.gauntlet.carryOn();
   host.coop.choose(0, 0);
   assert.equal(host.state, 'playing');
   finish(host, 0, 0);
   for (let i = 0; host.state === 'playing' && i < 60; i++) host.tick(1 / 60);
-  assert.deepEqual([host.state, host.parted?.reason, host.online!.waiting, host.online!.mayCarryOn], ['over', 'Your partner lost the connection and did not come back.', true, false]);
+  assert.deepEqual([host.state, host.parted?.reason, host.online!.waiting, host.online!.gauntlet.mayCarryOn], ['over', 'Your partner lost the connection and did not come back.', true, false]);
   assert.deepEqual(host.coop.bestRuns.map((x) => x.won), [1]);
   const next = await browser();
   r.join(next);
@@ -579,10 +591,16 @@ test('a run flown on with the computer ends as any other, and then the room is o
   assert.equal(next.state, 'menu');
 });
 
+test('whoever watches a run lost with the computer wingman stays in the room', async () => {
+  const r = await carriedOn(), [watcher] = r.watchers;
+  win(r, 0, 0);
+  assert.deepEqual([watcher.state, watcher.parted], ['over', null]);
+});
+
 test('a guest who is just on their way back as the computer loses the run for them joins again, as a newcomer', async () => {
   const r = await run(), { host } = r;
   r.hostLink.drop();
-  host.online!.carryOn();
+  host.online!.gauntlet.carryOn();
   const half = await browser();
   r.rejoin(half);
   finish(host, 0, 0);
@@ -609,7 +627,7 @@ for (const [when, between] of [['in the middle of a fight', false], ['between tw
 
   test(`a guest who leaves a run ${when} leaves the host the choice too`, async () => {
     const { host } = await guestLeft();
-    assert.deepEqual([host.online!.goneFor, host.online!.mayCarryOn, host.parted], ['Your partner left the game.', true, null]);
+    assert.deepEqual([host.online!.goneFor, host.online!.gauntlet.mayCarryOn, host.parted], ['Your partner left the game.', true, null]);
   });
 
   test(`a host whose guest left a run ${when} can end it, and the room is open again`, async () => {
@@ -624,14 +642,14 @@ test('the host can carry on when nobody can join with the room code any more, or
   r.hostLink.broker = 'gone';
   r.hostLink.drop();
   assertSays(r.host.online!.noWayBack, 'nobody can join');
-  r.host.online!.carryOn();
+  r.host.online!.gauntlet.carryOn();
   r.host.tick(1 / 60);
-  assert.deepEqual([r.host.state, r.host.online!.covered], ['playing', true]);
+  assert.deepEqual([r.host.state, r.host.online!.gauntlet.covered], ['playing', true]);
 
   const q = await run();
   q.guestLink.loses = () => true;
-  for (let i = 0; !q.host.online!.mayCarryOn; i++) { assert.ok(i < 600); q.host.tick(1 / 60); q.settle(); }
-  q.host.online!.carryOn();
+  for (let i = 0; !q.host.online!.gauntlet.mayCarryOn; i++) { assert.ok(i < 600); q.host.tick(1 / 60); q.settle(); }
+  q.host.online!.gauntlet.carryOn();
   const { tick } = q.host.online!.lock!;
   q.host.tick(0.1);
   assert.deepEqual([q.host.online!.absence, q.host.online!.lock!.tick > tick], ['gone', true]);
@@ -664,7 +682,7 @@ for (const [how, what, joining, returns] of [
   /** ...and who carried on alone. */
   const alone = async () => {
     const gone = await hostGone();
-    gone.session.carryOn();
+    gone.session.gauntlet.carryOn();
     return gone;
   };
   const play = (guest: FakeGame) => { for (let i = 0; i < 60; i++) guest.tick(1 / 60); };
@@ -673,7 +691,7 @@ for (const [how, what, joining, returns] of [
 
   test(`a guest whose host ${what} is offered to play the run on alone`, async () => {
     const { guest, session } = await hostGone();
-    assert.deepEqual([guest.state, session.mayCarryOn, guest.joining, guest.parted!.returns], ['stopped', true, joining, returns]);
+    assert.deepEqual([guest.state, session.gauntlet.mayCarryOn, guest.joining, guest.parted!.returns], ['stopped', true, joining, returns]);
   });
 
   test(`a guest whose host ${what} carries on with the fight from where it stood`, async () => {
@@ -716,11 +734,18 @@ for (const [how, what, joining, returns] of [
     assert.equal(guest.state, 'playing');
   });
 
+  test(`a guest whose host ${what} has the computers fly the ships of the next fight too`, async () => {
+    const { guest } = await wonAlone();
+    guest.coop.choose(1, 0);
+    const { world, online } = guest;
+    assert.deepEqual(online!.gauntlet['pilots'].map((p) => p.world === world && p.ship), world!.ships);
+  });
+
   test(`a guest whose host ${what} keeps the run they lose alone, and can leave`, async () => {
     const { guest, session } = await wonAlone();
     guest.coop.choose(1, 0);
     end(guest, 0, 0);
-    assert.deepEqual([guest.state, !!guest.parted, session.mayCarryOn, guest.coop.bestRuns.map((x) => x.won)], ['over', true, false, [2]]);
+    assert.deepEqual([guest.state, !!guest.parted, session.gauntlet.mayCarryOn, guest.coop.bestRuns.map((x) => x.won)], ['over', true, false, [2]]);
     guest.leaveParted();
     assert.deepEqual([guest.state, guest.online], ['menu', null]);
   });
@@ -733,15 +758,43 @@ test('a guest whose host is gone between two fights, or has only gone quiet, can
   r.settle();
   r.guestLink.drop();
   assert.deepEqual([r.guest.state, !!r.guest.parted], ['between', true]);
-  r.guest.online!.carryOn();
+  r.guest.online!.gauntlet.carryOn();
   assert.equal(r.guest.state, 'playing', 'both have settled');
 
   const q = await run(), { guest } = q;
   q.hostLink.loses = () => true;
-  for (let i = 0; !guest.online!.mayCarryOn; i++) { assert.ok(i < 600); guest.tick(1 / 60); }
-  guest.online!.carryOn();
+  for (let i = 0; !guest.online!.gauntlet.mayCarryOn; i++) { assert.ok(i < 600); guest.tick(1 / 60); }
+  guest.online!.gauntlet.carryOn();
   q.settle();
-  assert.deepEqual([guest.state, guest.online!.alone, q.host.online!.goneFor], ['playing', true, 'Your partner left the game.']);
+  assert.deepEqual([guest.state, guest.online!.gauntlet.alone, q.host.online!.goneFor], ['playing', true, 'Your partner left the game.']);
+});
+
+/** The guest of a run whose host has only gone quiet, for long enough that the guest carried on alone. `before`: what the host does first. */
+async function quietHostLeft(before: (host: FakeGame) => void = () => {}) {
+  const r = await run(), { guest } = r;
+  before(r.host);
+  r.settle();
+  r.hostLink.loses = () => true;
+  for (let i = 0; !guest.online!.gauntlet.mayCarryOn; i++) { assert.ok(i < 3000); guest.tick(1 / 60); }
+  guest.online!.gauntlet.carryOn();
+  return guest;
+}
+
+test('a guest who played on without a host gone quiet reads that the connection was lost', async () => {
+  const guest = await quietHostLeft();
+  finish(guest, 0, 0);
+  guest.tick(1 / 60);
+  assert.ok(guest.parted!.reason.startsWith('Lost the connection to '), guest.parted!.reason);
+});
+
+test('a guest who plays on alone no longer waits for the host\'s page to answer', async () => {
+  const guest = await quietHostLeft();
+  assert.equal(guest.netWaiting(), false);
+});
+
+test('a guest who plays on alone no longer hears that the host looks elsewhere', async () => {
+  const guest = await quietHostLeft((host) => host.hide());
+  assert.equal(guest.online!.theirAway, false);
 });
 
 test('a host the computer flies for is not robbed of the run by a guest who is back with a newer game, or sends far too much', async () => {
@@ -749,12 +802,12 @@ test('a host the computer flies for is not robbed of the run by a guest who is b
     const r = await run(), { host } = r;
     win(r, 9, 9);
     r.hostLink.drop();
-    host.online!.carryOn();
+    host.online!.gauntlet.carryOn();
     r.rejoin(await browser());
     if (how === 'newer') host.online!.receive({ type: 'hello', v: PROTOCOL_VERSION + 1, config: '' } as Received);
     else for (let i = 0; i < 1000 && !host.parted; i++) host.online!.receive({ type: 'name', who: 1, name: `${i}` });
-    assert.deepEqual([host.state, host.online!.closed, host.online!.mayCarryOn], ['between', true, true], how);
-    host.online!.carryOn();
+    assert.deepEqual([host.state, host.online!.closed, host.online!.gauntlet.mayCarryOn], ['between', true, true], how);
+    host.online!.gauntlet.carryOn();
     host.coop.choose(0, 0);
     const { time } = host.world!;
     host.tick(0.1);
@@ -768,10 +821,10 @@ test('a guest who is back to watch before the host noticed that they were lost g
   wait(500);
   const back = await browser();
   r.watch(back, { token: 'secret' });
-  for (let i = 0; !host.online!.mayCarryOn; i++) { assert.ok(i < 600); host.tick(1 / 60); }
-  host.online!.carryOn();
+  for (let i = 0; !host.online!.gauntlet.mayCarryOn; i++) { assert.ok(i < 600); host.tick(1 / 60); }
+  host.online!.gauntlet.carryOn();
   r.settle();
-  assert.deepEqual([host.online!.covered, back.joining], [true, 'TEST']);
+  assert.deepEqual([host.online!.gauntlet.covered, back.joining], [true, 'TEST']);
 });
 
 /** A run, and the host's dialog, which hears from the matchmaking server. */
@@ -846,7 +899,7 @@ test('a host whose guest left is told too once nobody can join with the room cod
 
 test('at the end of a run flown on with a dead room code, the host is told to host again', async () => {
   const { host } = await deadCodeAfterGoodbye();
-  host.online!.carryOn();
+  host.online!.gauntlet.carryOn();
   finish(host, 0, 0);
   host.tick(1 / 60);
   assert.equal(host.parted!.reason, 'Your partner left the game. Your room code has stopped working too, so host again and send the new one.');
@@ -877,7 +930,7 @@ test('each run is counted once, also one that a guest finishes alone', async () 
   const q = await run();
   q.host.leaveOnline();
   q.settle();
-  q.guest.online!.carryOn();
+  q.guest.online!.gauntlet.carryOn();
   finish(q.guest, 0, 0);
   q.guest.tick(1 / 60);
   assert.deepEqual([q.guest.state, wins()], ['over', ['gauntlet/coop-won-0']]);
@@ -915,7 +968,7 @@ test('in a gauntlet the other player is a partner, not an opponent', async () =>
 test('someone who comes to watch while the computer flies for the guest sees that', async () => {
   const r = await run();
   r.hostLink.drop();
-  r.host.online!.carryOn();
+  r.host.online!.gauntlet.carryOn();
   r.guest = r.host; // (nobody is there)
   const fan = await browser();
   r.watch(fan);
@@ -1046,7 +1099,7 @@ test('a guest who comes back while the ways are up picks one, and the run is in 
 test('the computer goes along with the way that the host picks', async () => {
   const r = await atTheFork();
   r.hostLink.drop();
-  r.host.online!.carryOn();
+  r.host.online!.gauntlet.carryOn();
   assert.deepEqual(r.host.coop.run!.picked, [null, null], 'and picks none by itself');
   r.host.coop.choose(0, 1);
   assert.deepEqual([r.host.state, r.host.coop.run!.path], ['playing', [0, 1]]);
@@ -1055,7 +1108,7 @@ test('the computer goes along with the way that the host picks', async () => {
 test('a guest left alone picks the way for both', async () => {
   const r = await atTheFork();
   r.guestLink.drop();
-  r.guest.online!.carryOn();
+  r.guest.online!.gauntlet.carryOn();
   r.guest.coop.choose(1, 0);
   assert.deepEqual([r.guest.state, r.guest.coop.run!.path], ['playing', [0, 0]]);
 });
@@ -1078,6 +1131,14 @@ test('after an ace both pick twice, and then the next fight begins', async () =>
   assert.deepEqual(r.all((g) => g.state), r.all(() => 'playing'));
   r.run(30);
   inStep(r);
+});
+
+test('the second pick after an ace starts from the first offer again', async () => {
+  const r = await aceBeaten();
+  r.host.coop.choose(0, 1);
+  r.guest.coop.choose(1, 2);
+  r.settle();
+  assert.deepEqual(r.all((g) => [g.coop.run!.picksLeft, g.coop.choice]), r.all(() => [1, [0, 0]]));
 });
 
 /** The mission after it is under way. */
@@ -1141,6 +1202,18 @@ test('a mission is counted once, also if the host reloads after it', async () =>
   assert.equal(missions(), 1);
 });
 
+test('a run whose host reloaded between two fights is counted once it is over', async () => {
+  clearReports();
+  const r = await aceBeaten();
+  await hostReloaded(r);
+  chooseBoth(r);
+  chooseBoth(r);
+  r.run(30);
+  win(r, 0, 0);
+  assert.equal(r.host.state, 'over');
+  assert.deepEqual(counted.filter((c) => c.startsWith('gauntlet/coop-won')), [`gauntlet/coop-won-${r.host.coop.run!.won}`]);
+});
+
 test('a host whose page reloads after a failed mission has it failed still, as has everyone', async () => {
   const r = await missionFailed(), before = runs(r)[0];
   await hostReloaded(r);
@@ -1160,7 +1233,7 @@ test('someone who comes to watch after a failed mission sees the run as it stand
 test('the computer wingman picks twice after an ace', async () => {
   const r = await aceBeaten();
   r.hostLink.drop();
-  r.host.online!.carryOn();
+  r.host.online!.gauntlet.carryOn();
   r.host.coop.choose(0, 0);
   r.settle();
   assert.equal(r.host.coop.run!.picksLeft, 1);
@@ -1217,14 +1290,14 @@ for (const seat of ['host', 'guest'] as const) test(`no start ring closes in on 
   game.setRendering(true);
   fighting(r);
   (seat === 'host' ? r.hostLink : r.guestLink).drop();
-  game.online!.carryOn();
+  game.online!.gauntlet.carryOn();
   nextFight(game, (n) => p.tick(n), () => game.coop.choose(game.online!.me, 0));
   assert.deepEqual(ringed(game), seat === 'host' ? [true, false, false, false] : [false, true, false, false]);
   if (seat === 'guest') return;
   // Nor in the replay, with the room open for someone else by then.
   finish(game);
   p.tickUntil(() => game.state === 'over', 400);
-  assert.equal(game.online!.wingman, null);
+  assert.equal(game.online!.gauntlet.wingman, null);
   game.rewatch.watch();
   for (let i = 0; i < 400 && game.overlay !== 'replay'; i++) { p.tick(1); await new Promise((done) => { setImmediate(done); }); }
   p.tick(2);
@@ -1240,7 +1313,7 @@ test('a spectator sees no start ring on the computer wingman, and sees it again 
   r.settle();
   game.setRendering(true);
   r.hostLink.drop();
-  host.online!.carryOn();
+  host.online!.gauntlet.carryOn();
   nextFight(host, (n) => r.run(n), () => host.coop.choose(0, 0));
   assert.deepEqual([game.state, game.fightNames[1], ringed(game)], ['playing', 'Computer wingman', [true, false, false, false]]);
   (await backAgain(r)).online!.lock!.request = 'resume';
@@ -1298,6 +1371,13 @@ for (const [me, seat] of (['host', 'guest'] as const).entries()) {
     assert.ok(p.text('announcer').includes('picked'), p.text('announcer'));
   });
 
+  test(`the ${seat} sees that the other has picked`, async () => {
+    const { p, r } = await choosing();
+    (me ? r.host : r.guest).coop.choose(them, 1);
+    r.settle();
+    assert.ok(columns(p)[them].includes('Ready'), columns(p)[them]);
+  });
+
   test(`the ${seat} can still leave the run after picking`, async () => {
     const { p } = await picked();
     assert.equal(p.text('btn-between-quit'), 'Leave online game (hold Esc)');
@@ -1343,7 +1423,7 @@ test('the host of a run whose guest is lost in a fight is offered to carry on or
 
 test('Enter has the computer fly on for a lost guest', async () => {
   const { p } = await hostCarriedOn();
-  assert.ok(!p.shows('net-wait') && p.game.online!.covered);
+  assert.ok(!p.shows('net-wait') && p.game.online!.gauntlet.covered);
 });
 
 test('a run flown on with the computer can be paused and resumed', async () => {
@@ -1372,7 +1452,7 @@ test('a host can carry on from a pause too, and the fight goes on at once', asyn
   assert.ok(p.shows('btn-carry-on'));
   p.press('Enter');
   p.tick(5);
-  assert.deepEqual([p.game.onlinePaused, p.game.online!.covered], [false, true]);
+  assert.deepEqual([p.game.onlinePaused, p.game.online!.gauntlet.covered], [false, true]);
 });
 
 /** The guest left between two fights. */
@@ -1501,6 +1581,24 @@ for (const key of ['KeyW', 'KeyI']) {
   });
 }
 
+test('a guest who plays on alone no longer tries to get back to the host', async () => {
+  const { p, game } = await guestLosesHost();
+  assert.ok(game.lobby.back);
+  p.press('Enter');
+  assert.equal(game.lobby.back, null);
+});
+
+test('a guest who plays on alone between two fights is not offered it again', async () => {
+  const { p, r } = await seated('guest');
+  fighting(r);
+  win(r, 9, 9);
+  r.guestLink.drop();
+  p.tick(70);
+  assert.ok(p.shows('btn-carry-on'));
+  p.press('Enter');
+  assert.deepEqual([p.game.state, p.shows('btn-carry-on')], ['between', false]);
+});
+
 /** ...whose player then looks at another window. */
 async function looksAway() {
   const lost = await playsAlone();
@@ -1542,14 +1640,14 @@ test('nobody is offered a wingman in a duel, or while the other player only take
   r.ready();
   r.run(20);
   r.hostLink.drop();
-  assert.equal(r.host.online!.mayCarryOn, false);
+  assert.equal(r.host.online!.gauntlet.mayCarryOn, false);
   const q = await run();
-  assert.deepEqual(q.all((g) => g.online!.mayCarryOn), [false, false]);
+  assert.deepEqual(q.all((g) => g.online!.gauntlet.mayCarryOn), [false, false]);
   wait(1);
   const said: NetMessage['type'][] = [];
   q.hostLink.loses = (m) => { said.push(m.type); return false; };
-  q.host.online!.carryOn();
-  assert.deepEqual([q.host.online!.covered, said], [false, []]);
+  q.host.online!.gauntlet.carryOn();
+  assert.deepEqual([q.host.online!.gauntlet.covered, said], [false, []]);
 });
 
 test('in an online pause, Enter is for the button it highlights: it never leaves a host who only looks elsewhere', async () => {
@@ -1562,7 +1660,7 @@ test('in an online pause, Enter is for the button it highlights: it never leaves
   p.press('Enter');
   p.press('KeyS');
   p.tick(5);
-  assert.deepEqual([p.game.online!.alone, p.game.onlinePaused], [false, true]);
+  assert.deepEqual([p.game.online!.gauntlet.alone, p.game.onlinePaused], [false, true]);
   p.press('Enter');
   assert.deepEqual([p.game.state, p.game.online], ['menu', null], 'that was "Leave online game"');
 
@@ -1581,14 +1679,14 @@ test('an Enter pressed just as carrying on is offered does nothing', async () =>
   for (const how of ['quiet', 'lost'] as const) {
     const { p, r } = await seated(how === 'quiet' ? 'guest' : 'host');
     fighting(r);
-    if (how === 'quiet') { r.hostLink.loses = () => true; p.tickUntil(() => p.game.online!.mayCarryOn, 400); } else r.hostLink.drop();
+    if (how === 'quiet') { r.hostLink.loses = () => true; p.tickUntil(() => p.game.online!.gauntlet.mayCarryOn, 400); } else r.hostLink.drop();
     p.press('Enter');
     p.tick(2);
-    assert.equal(p.game.online!.covered, false, how);
+    assert.equal(p.game.online!.gauntlet.covered, false, how);
     p.tick(70);
     p.press('Enter');
     p.tick(2);
-    assert.equal(p.game.online!.covered, true, how);
+    assert.equal(p.game.online!.gauntlet.covered, true, how);
   }
 });
 
@@ -1596,11 +1694,11 @@ test('a guest who flies on alone sees no cloaked computers in a pause, and keeps
   const { p, r } = await seated('guest'), { game } = p;
   fighting(r);
   r.guestLink.drop();
-  game.online!.carryOn();
+  game.online!.gauntlet.carryOn();
   game.togglePause();
   assert.deepEqual([game.state, [...game.playersShips()]], ['paused', game.world!.ships.slice(0, 2).map((s) => s.id)]);
   game.pageClosing(true);
-  assert.deepEqual([game.state, !!game.coop.run, game.online!.alone], ['paused', true, true]);
+  assert.deepEqual([game.state, !!game.coop.run, game.online!.gauntlet.alone], ['paused', true, true]);
 });
 
 test('whoever carries on alone gets the countdown that the host had set, and so do those who watch', async () => {
@@ -1613,7 +1711,7 @@ test('whoever carries on alone gets the countdown that the host had set, and so 
   r.run(30);
   const { time } = r.host.world!;
   assert.ok(time > 0);
-  r.host.online!.carryOn();
+  r.host.online!.gauntlet.carryOn();
   r.run(80);
   assert.deepEqual([r.host, r.watchers[0]].map((g) => [g.countdown, g.world!.time]), [['1', time], ['1', time]]);
   r.run(70);
@@ -1621,6 +1719,6 @@ test('whoever carries on alone gets the countdown that the host had set, and so 
 
   const q = await start(), { guest } = q;
   q.hostLink.drop();
-  guest.online!.carryOn();
+  guest.online!.gauntlet.carryOn();
   assert.equal(guest.countdown, '2', 'not its own');
 });

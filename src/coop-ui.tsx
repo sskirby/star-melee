@@ -103,7 +103,7 @@ function CoopBetween({ g }: GameProps) {
   useKeysTakeFocus(players.flatMap((k) => [k.left, k.right, k.thrust, k.down, k.primary]));
   const press = useFreshPress(g);
   if (!run) return null;
-  const onMap = run.ways.length > 0, which = pickText(run), both = !g.online ? 'both' : g.online.covered ? 'you' : 'you both';
+  const onMap = run.ways.length > 0, which = pickText(run), both = !g.online ? 'both' : g.online.gauntlet.covered ? 'you' : 'you both';
   const hint = plays && `${onMap ? `You fly together. ${both === 'you' ? 'Your partner goes along with you.' : 'If you can\'t agree on a way, chance decides.'}` : `It goes on when ${both} have picked.`}${(g.online ? !onMap && run.picked[g.online.me] !== null : run.picked.some((p) => p !== null)) ? ' Pick the same again to change your mind.' : ''}`;
   return (
     <Overlay id="gauntlet-between" bar={!!g.online && !g.parted} dense tight>
