@@ -628,6 +628,8 @@ test('a rock that hits a drone on one of its parts destroys the drone', () => {
   Object.assign(d, { x: nose.x, y: nose.y + nose.r });
   w.collide();
   assert.equal(d.attached, b);
+  s.x = nose.x + 900; // (out of the rock's way)
+  w.step([{}]);
   w.asteroids = [];
   w.spawnAsteroid({ x: nose.x, y: nose.y + nose.r + 28, vx: 0, vy: -400, r: 30 });
   w.collide();

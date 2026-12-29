@@ -59,7 +59,7 @@ export const summon = defineAbility<SummonAbility>({
     captives: { doc: 'Boarders: they carry off the crew they would kill, who join their ship\'s crew when the drone docks, as far as it has room. Shoot the drone down on its way home, and they are lost.', label: 'Takes captives' },
     limpet: {
       doc: 'Limpets: what each one on a hull does to the ship, until a flare or an ion jet burns it off or an asteroid hits it: { turnMultiplier, thrustMultiplier, maxSpeedMultiplier, most }. They multiply, up to `most` on one ship; any more fall off. A shield keeps them off.',
-      card: (l, ab) => (ab.drone === 'limpet' ? [['Each takes', `${lost(l.turnMultiplier)} turning, ${lost(l.thrustMultiplier)} thrust, ${lost(l.maxSpeedMultiplier)} top speed`], ['Holds on', 'until burnt off'], ['Most on a ship', l.most]] satisfies CardRow[] : []),
+      card: (l, ab) => (ab.drone === 'limpet' ? [['Each takes', `${lost(l.turnMultiplier)} turning, ${lost(l.thrustMultiplier)} thrust, ${lost(l.maxSpeedMultiplier)} top speed`], ['Holds on', 'until burnt or knocked off'], ['Most on a ship', l.most]] satisfies CardRow[] : []),
     },
     recall: { doc: 'Fighters: with no more to launch, the key calls those that are out back to circle the ship, where they shoot down missiles and drones that come near, and sends them at the enemy again. That costs no energy.', label: 'Can be called back' },
     droneRadius: { doc: 'Size of each drone.' },

@@ -6,10 +6,11 @@ import { LATCHING, afterTurns, isCloaked, isExposed, isLoose, isNew } from './co
 import { paceOf } from './fields.ts';
 import { spawnProjectile } from './projectiles.ts';
 import { damageShip, isGuarded } from './damage.ts';
+import { partsOf } from './flagship.ts';
 import { cos, hypot, sin } from '../trig.ts';
 import { clamp } from '../util.ts';
 import type { World } from '../sim.ts';
-import type { Drone, Limpet, Point, Projectile, Ship, SolidBody, Target } from '../entities.ts';
+import type { Drone, Limpet, Part, Point, Projectile, Ship, SolidBody, Target } from '../entities.ts';
 
 /** How fast a fighter's bolt leaves it, on top of the fighter's own speed. */
 const FIGHTER_BOLT_SPEED = 600;
@@ -98,19 +99,25 @@ export function updateDrone(world: World, d: Drone): void {
   fly(world, d);
 }
 
-/** How far in from where it touched the hull a drone latches on, as a share of the way out from the ship's middle. */
+/** How far in from where it touched the hull a drone latches on, as a share of the way out from the middle of what it touched. */
 const LATCHED_AT = 0.8;
+/** Where on the hull something that touches it here holds on, in the ship's own frame: a little way in towards the middle of the ship, or of the part of a flagship that it touched. */
+function holdOn(world: World, d: Drone, s: Ship): [number, number] {
+  const { arena } = world, touched = s.flagship ? partsOf(world, s).filter((p) => arena.touching(d, p)) : [];
+  const on = touched.reduce<Ship | Part>((best, p) => (best === s || arena.distance(d, p) / p.r < arena.distance(d, best) / best.r ? p : best), s);
+  return rotated(arena.dx(s, on) + arena.dx(on, d) * LATCHED_AT, arena.dy(s, on) + arena.dy(on, d) * LATCHED_AT, s.angle, -1);
+}
+
 /** Latch on to the hull here. */
 export function latchTo(world: World, d: Drone, s: Ship): void {
-  d.offX = world.arena.dx(s, d) * LATCHED_AT; d.offY = world.arena.dy(s, d) * LATCHED_AT;
-  if (s.flagship) [d.offX, d.offY] = rotated(d.offX, d.offY, s.angle, -1);
+  [d.offX, d.offY] = holdOn(world, d, s);
 }
 
 /** A limpet's work is done as it touches a hull: it becomes a part of that ship, whatever happens to the one that sent it, until a flare or a jet burns it off or a rock hits it. A shield, or a hull that is full of them, throws it off. */
 export function clampOn(world: World, d: Drone, s: Ship): void {
   const does = d.ab.limpet, on = s.limpets ?? [];
   if (!does || isGuarded(s) || on.length >= does.most) { killDrone(world, d, false); return; }
-  const [x, y] = rotated(world.arena.dx(s, d) * LATCHED_AT, world.arena.dy(s, d) * LATCHED_AT, s.angle, -1);
+  const [x, y] = holdOn(world, d, s);
   s.limpets = [...on, { id: d.id, does, x, y, r: d.r, player: d.owner.player, hull: (d.launcher ?? d.owner).cfg.model.color }];
   d.alive = false;
   world.emit({ type: 'impact', id: s.id, x: d.x, y: d.y, color: d.color });
@@ -139,8 +146,8 @@ export function dropLimpets(world: World, s: Ship, caught: (b: Point & { r: numb
 /** Turned by an angle, or back by it (`way` -1). */
 const rotated = (x: number, y: number, angle: Radians, way = 1): [number, number] => { const c = cos(angle), n = sin(angle) * way; return [x * c - y * n, x * n + y * c]; };
 
-/** Where it is on the hull, from the ship's middle. A flagship is so long that it takes along what is on it as it turns. */
-const placeOn = (d: Drone, t: Ship): [number, number] => (t.flagship ? rotated(d.offX!, d.offY!, t.angle) : [d.offX!, d.offY!]);
+/** Where it is on the hull, from the ship's middle. It goes round with the ship as that turns. */
+const placeOn = (d: Drone, t: Ship): [number, number] => rotated(d.offX!, d.offY!, t.angle);
 
 /** Stay where it latched on to the hull, moving with the ship. */
 function ride(world: World, d: Drone, t: Ship): void {

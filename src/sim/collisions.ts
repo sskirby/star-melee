@@ -149,8 +149,8 @@ function shipsBump(world: World, ships: Ship[]): void {
 }
 
 /**
- * A rock against a hull: `body` is the ship `s` itself, or a part of that flagship. A knock hard enough to hurt destroys
- * the drones on the hull that the rock touches, limpets too, but none elsewhere on it. Says how fast they closed, as
+ * A rock against a hull: `body` is the ship `s` itself, or a part of that flagship. A knock at `minDamageSpeed` or more
+ * (however light the rock) destroys the drones on the hull that it touches, limpets too, but none elsewhere on it. Says how fast they closed, as
  * `bounce` does, and whether a drone took the blow, which the ship then doesn't feel.
  */
 function rockHitsHull(world: World, s: Ship, body: Body, a: Asteroid): { speed: number; taken: boolean } {
