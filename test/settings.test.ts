@@ -411,8 +411,10 @@ test('a replay stands still behind the settings', async () => {
 // ---------------------------------------------------------------- the way to the tweaks
 
 const TWEAKS = { 'config/game.json': { arena: { width: 4700 } } };
-/** What the gear is called, and whether it has its wrench. */
-const gear = (p: BareGame) => { const html = p.html('id="btn-settings"'); return [/aria-label="([^"]*)"/.exec(html)?.[1], html.includes('wrench')]; };
+const SOUND = { 'config/sound.json': { masterVolume: 0.3 } };
+/** What the gear is called, whether it has its wrench, and whether it is gold. */
+const gear = (p: BareGame) => { const html = p.html('id="btn-settings"'); return [/aria-label="([^"]*)"/.exec(html)?.[1], html.includes('wrench'), html.includes('text-gold')]; };
+const PLAIN = ['Settings', false, false], TWEAKED = ['Settings, tweaks are on', true, true];
 /** In a room as its guest, with nobody at the other end, who plays with these tweaks. */
 function asGuest(p: BareGame, files: TweakFiles) {
   const { game } = p;
@@ -421,33 +423,44 @@ function asGuest(p: BareGame, files: TweakFiles) {
   game.render();
 }
 
-test('the gear has a wrench while the game is tweaked', async () => {
-  assert.deepEqual(gear(await openGame({ tweaks: TWEAKS })), ['Settings, tweaks are on', true]);
+test('the gear is gold with a wrench while the game is tweaked', async () => {
+  assert.deepEqual(gear(await openGame({ tweaks: TWEAKS })), TWEAKED);
 });
 
 test('the gear is plain without tweaks', async () => {
-  assert.deepEqual(gear(await openGame()), ['Settings', false]);
+  assert.deepEqual(gear(await openGame()), PLAIN);
 });
 
 test('the gear is plain while tweaks are off for a visit', async () => {
   const p = await openGame();
   p.game.tweaks = { files: {}, tweaked: 0, tweaksOff: true, saved: 2 }; // as after ?notweaks
   p.game.render();
-  assert.deepEqual(gear(p), ['Settings', false]);
+  assert.deepEqual(gear(p), PLAIN);
 });
 
 test('a guest\'s gear has a wrench while the host\'s tweaks are played with', async () => {
   const p = await openGame();
   asGuest(p, TWEAKS);
-  assert.deepEqual(gear(p), ['Settings, tweaks are on', true]);
+  assert.deepEqual(gear(p), TWEAKED);
 });
 
-test('a guest\'s own tweaks give the gear no wrench, and the settings say that they are off', async () => {
+test('a guest\'s own ships and rules, which are not in use, give the gear no wrench', async () => {
   const p = await openGame({ tweaks: TWEAKS });
   asGuest(p, {});
-  assert.deepEqual(gear(p), ['Settings', false]);
+  assert.deepEqual(gear(p), PLAIN);
+});
+
+test('a guest\'s own sounds, which stay in use, give the gear a wrench', async () => {
+  const p = await openGame({ tweaks: { ...TWEAKS, ...SOUND } });
+  asGuest(p, {});
+  assert.deepEqual(gear(p), TWEAKED);
+});
+
+test('the settings tell a guest with tweaks that the ships and rules are the host\'s', async () => {
+  const p = await openGame({ tweaks: TWEAKS });
+  asGuest(p, {});
   p.game.openSidePage('settings');
-  assert.equal(p.text('tweaks-note'), 'Yours are off in this game, as the host has none.');
+  assert.equal(p.text('tweaks-note'), 'The ships and rules are the host\'s, not your own.');
 });
 
 test('the settings say how many files are tweaked', async () => {
@@ -464,8 +477,17 @@ test('the settings over the menu have the way to the config editor', async () =>
   assert.equal((await settingsOverMenu()).shows('btn-tweaks'), true);
 });
 
-test('the settings over a pause have no way to the config editor, which would end the fight', async () => {
-  const p = await paused();
+test('the settings over a pause leave out the tweaks, whose editor would end the fight', async () => {
+  const p = await openGame({ tweaks: TWEAKS });
+  p.game.startMatch({ seed: 1 });
+  p.press('Escape');
   p.game.openSidePage('settings');
-  assert.deepEqual([p.shows('settings'), p.shows('btn-tweaks')], [true, false]);
+  assert.deepEqual([p.shows('settings'), p.shows('tweaks-note'), p.shows('btn-tweaks')], [true, false, false]);
+});
+
+test('closing the config editor goes back to the settings it was opened from', async () => {
+  const p = await settingsOverMenu();
+  p.game.openEditor();
+  p.game.closeEditor();
+  assert.deepEqual([p.game.overlay, p.game.sidePage], ['menu', 'settings']);
 });

@@ -659,7 +659,7 @@ function watchersNote(g: Game): string {
   return !n ? '' : n === 1 ? '1 person is still watching.' : `${n} people are still watching.`;
 }
 
-const LOADING_EDITOR = 'Loading the config editor...';
+const LOADING_EDITOR = 'Loading the tweaks editor...';
 
 /** Until the config editor's code has come, the first time it is opened. The editor itself is not part of this UI. */
 function LoadingEditor({ g }: GameProps) {

@@ -114,6 +114,8 @@ export class Game extends MatchFlow {
   redraw = false;
   /** A frame failed while the config editor was open: says so, once the player has finished there. */
   stoppedBehindEditor?: () => void;
+  /** The page that the config editor was opened from, the settings, to go back to. */
+  private editorFrom: Game['sidePage'] = null;
   manual = false;
   /** The rule about double clicks is off (src/double-clicks.ts): for browser tests, which click faster than anyone could. */
   everyClickCounts = false;
@@ -344,6 +346,8 @@ export class Game extends MatchFlow {
   /** The config editor. Online only the host has it (in the picker), and saving there applies the tweaks without reloading. */
   openEditor() {
     if (this.online && this.online.me !== 0) return;
+    this.editorFrom = this.sidePage;
+    this.openSidePage(null); // (a name typed in the settings counts from here)
     // Online, no match starts while the host edits (OnlineSession.maybeStart). Its "ready" is off until it's back in the picker.
     if (this.online) { this.picks[0].ready = false; this.online.sendPick(); }
     this.setOverlay('tweaks');
@@ -368,8 +372,8 @@ export class Game extends MatchFlow {
       if (this.overlay !== 'tweaks') return;
       this.closeEditor();
       // (The file is gone, too, once a new release has replaced the one this page is from.)
-      this.toast(!missing ? 'Something went wrong in the config editor, so it could not open.'
-        : `Could not load the config editor. Check your internet connection, ${this.online ? 'and after this room, ' : ''}reload the page and try again.`, 15000, missing && !this.online);
+      this.toast(!missing ? 'Something went wrong in the tweaks editor, so it could not open.'
+        : `Could not load the tweaks editor. Check your internet connection, ${this.online ? 'and after this room, ' : ''}reload the page and try again.`, 15000, missing && !this.online);
       return;
     }
     if (this.overlay !== 'tweaks') return; // the player has gone elsewhere meanwhile
@@ -385,7 +389,10 @@ export class Game extends MatchFlow {
 
   private editorClosed(): void {
     if (this.stoppedBehindEditor) this.stoppedBehindEditor();
-    else this.showMenu();
+    else {
+      this.showMenu();
+      this.openSidePage(this.editorFrom); // (null: it was opened from the menu itself)
+    }
   }
 
   /**

@@ -29,20 +29,27 @@ const GearIcon = ({ className }: { className: string }) => (
     <path d="M12 2.6v2.8M12 18.6v2.8M2.6 12h2.8M18.6 12h2.8M5.4 5.4l1.9 1.9M16.7 16.7l1.9 1.9M18.6 5.4l-1.9 1.9M7.3 16.7l-1.9 1.9" />
   </svg>);
 
-/** Whose tweaks are played with, if any are. (A guest's own aren't in use, and no one's after ?notweaks.) */
-const tweaksOf = ({ online, tweaks, config, ownConfig }: Game): 'host' | 'own' | null => {
+/** A guest plays with these files of their own, whatever the host has (OnlineSession.playWith). */
+const KEPT_BY_GUESTS = ['config/sound.json', 'config/net.json'];
+
+/** Whose tweaks are in use, if any are. (No one's own are after ?notweaks.) */
+const tweaksOf = (g: Game): 'host' | 'own' | null => {
+  const { online, tweaks } = g;
   if (online?.hostTweaks) return 'host';
-  if (online && online.me !== 0 && config.game !== ownConfig.game) return null;
-  return tweaks.tweaked && !tweaks.tweaksOff ? 'own' : null;
+  if (tweaks.tweaksOff || !tweaks.tweaked) return null;
+  return !playsAsHost(g) || Object.keys(tweaks.files ?? {}).some((file) => KEPT_BY_GUESTS.includes(file)) ? 'own' : null;
 };
+
+/** A guest whose ships and rules differ from the host's plays with the host's. */
+const playsAsHost = ({ online, config, ownConfig }: Game): boolean => !!online && online.me !== 0 && config.game !== ownConfig.game;
 
 /** What the Settings say of the tweaks there are, '' if there are none. */
 function tweaksNote(g: Game): string {
-  const { online, tweaks: { tweaked, tweaksOff, saved } } = g, whose = tweaksOf(g);
-  if (whose === 'host') return 'You are playing with the host\'s tweaks.';
-  if (whose === 'own') return `${tweaked} file${tweaked === 1 ? '' : 's'} changed.`;
-  if (tweaksOff && saved) return 'Yours are off for this visit.';
-  return saved && online && online.me !== 0 ? 'Yours are off in this game, as the host has none.' : '';
+  const { tweaked, tweaksOff, saved } = g.tweaks;
+  if (g.online?.hostTweaks) return 'You are playing with the host\'s tweaks.';
+  if (!saved && !tweaked) return '';
+  if (playsAsHost(g)) return 'The ships and rules are the host\'s, not your own.';
+  return tweaksOff ? 'Yours are off for this visit.' : `${tweaked} file${tweaked === 1 ? '' : 's'} changed.`;
 }
 
 /** Over the gear's lower right, while tweaks are played with. */
@@ -88,15 +95,15 @@ export const FrameRate = ({ className }: { className: string }) => settings().fr
 const DETAIL_NAMES: Readonly<Record<Detail, string>> = { auto: 'Auto', high: 'High', low: 'Low', battery: 'Save battery' };
 
 /**
- * The way to the tweaks editor, which alone changes them: they are no settings (CLAUDE.md, "Where new code goes"). Online only the host has it, as the
- * host's are everyone's, and a pause has none, as the editor would end the fight. A phone has no room for the editor: it is only there for who has tweaks already, as their way back out.
+ * The way to the tweaks editor, which alone changes them: they are no settings (CLAUDE.md, "Where new code goes"). Only over the menu, as the editor would end a fight.
+ * Online only the host has it, as the host's are everyone's. A phone has no room for the editor: it is only there for who has tweaks already, as their way back out.
  */
 function Tweaks({ g }: GameProps) {
-  const note = tweaksNote(g), mayEdit = g.overlay === 'menu' && (!g.online || g.online.me === 0);
-  if (!note && !mayEdit) return null;
+  const note = tweaksNote(g), mayEdit = !g.online || g.online.me === 0;
+  if (g.overlay !== 'menu' || (!note && !mayEdit)) return null;
   return (
     <Section title="Tweaks" className={cx(LOW, 'w-[900px] max-w-[96vw] shrink-0', !note && 'phone:[display:none]')}>
-      <Row label="Change the ships and the rules" hint={<>{note && <span id="tweaks-note" className="text-gold">{note}</span>} Online, everyone plays with the host's.</>}>
+      <Row label={mayEdit ? 'Change the ships and the rules' : 'Ships and rules'} hint={<>{note && <span id="tweaks-note" className="text-gold">{note}</span>}{mayEdit && ' Online, everyone plays with the host\'s.'}</>}>
         {mayEdit && <Button id="btn-tweaks" onClick={() => g.openEditor()}>Open the tweaks editor</Button>}
       </Row>
     </Section>);

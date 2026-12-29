@@ -156,6 +156,8 @@ test('Tab reaches the menu\'s buttons, and Enter and Space press the one it is o
   await expect(page.locator('#tweaks')).toBeVisible();
   expect(await state(page)).toBe('menu');
   await press(page, 'Escape');
+  await expect(page.locator('#settings')).toBeVisible();
+  await press(page, 'Escape');
   await expect(page.locator('#menu')).toBeVisible();
   await tabTo(page, 'btn-fight');
   await press(page, 'Enter');

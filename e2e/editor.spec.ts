@@ -33,16 +33,15 @@ async function saveAndReload(page: Page) {
   await waitForGame(page);
 }
 
-test('the first time, the editor is fetched: Close goes back to the menu meanwhile', async ({ page }) => {
+test('the first time, the editor is fetched: Close goes back to the settings meanwhile', async ({ page }) => {
   let come = () => {};
   const held = new Promise<void>((resolve) => { come = resolve; });
   await page.route('**/assets/editor-*.js', async (route) => { await held; await route.continue(); });
   await openGame(page);
   await toEditor(page);
-  await expect(page.locator('#tweaks-loading')).toContainText('Loading the config editor');
+  await expect(page.locator('#tweaks-loading')).toContainText('Loading the tweaks editor');
   await page.click('#tweaks-loading button');
-  await expect(page.locator('#menu')).toBeVisible();
-  await toEditor(page);
+  await page.click('#btn-tweaks');
   come();
   await expect(page.locator('#tweaks .path')).toHaveText('config/game.json');
   await expect(page.locator('#tweaks-loading')).toHaveCount(0);
@@ -461,7 +460,7 @@ test('the search opens from anywhere in the editor, fits a short window, and lea
   await expect(page.locator('#tweaks .cm-content')).toHaveCSS('tab-size', '2');
   for (const from of ['the list of files', 'beside everything', 'the editor as it opens']) {
     if (from === 'beside everything') await page.locator('#tweaks header .sub').click();
-    if (from === 'the editor as it opens') { await page.click('#tweaks .btn-close'); await toEditor(page); }
+    if (from === 'the editor as it opens') { await page.click('#tweaks .btn-close'); await page.click('#btn-tweaks'); }
     await page.keyboard.press('ControlOrMeta+f');
     await expect(page.locator('#tweaks .cm-search'), from).toBeVisible();
     if (from !== 'the editor as it opens') { await page.keyboard.press('Escape'); await expect(page.locator('#tweaks .cm-search')).toHaveCount(0); }
@@ -513,7 +512,7 @@ test('typing in the editor does not drive the menu, and Esc closes it', async ({
   expect(await page.evaluate(() => window.kirbyMelee.picks[0].ship)).toBe(before);
   await page.locator('#tweaks .cm-content').press('Escape');
   await expect(page.locator('#tweaks')).toBeHidden();
-  await expect(page.locator('#menu')).toBeVisible();
+  await expect(page.locator('#settings')).toBeVisible();
 });
 
 const XSS = '<img src=x onerror="window.__pwned=1">';

@@ -223,7 +223,6 @@ html:is([data-pointer='touch'], [data-pointer='pen']) button.sel:not([aria-press
 #tweaks .status.error { color: #ff8a8a; }
 #tweaks .btn-anyway { align-self: flex-start; }
 #tweaks footer button.big { font-size: 16px; padding: 8px 22px; }
-#tweaks-note { color: #ffd27a; opacity: 0.9; }
 #fatal .tweaks { display: flex; flex-direction: column; align-items: center; gap: 8px; }
 #tweaks .ruler { position: relative; width: 20px; flex: none; background: #070c18; border-left: 1px solid #1a2238; cursor: pointer; }
 #tweaks .ruler .view { position: absolute; left: 0; right: 0; background: rgba(125, 143, 184, 0.22); pointer-events: none; }
