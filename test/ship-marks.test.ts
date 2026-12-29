@@ -91,7 +91,8 @@ test('a mark is as big on the screen however far the camera is', async () => {
 
 test('a mark is its player\'s colour over a black edge', async () => {
   const { r, marks } = await duelling(), [{ mesh }] = marks(), light = mesh.geometry.getAttribute('color').array;
-  assert.deepEqual([light[0], light.at(-1)], [0, 1], 'the edge is drawn first, and the fill over it');
+  const fill = light.length / 9; // (8 copies make the edge, and the fill is drawn over them)
+  assert.ok(light.slice(0, -fill).every((c) => c === 0) && light.slice(-fill).every((c) => c === 1));
   assert.equal(`#${mesh.material.color.getHexString()}`, r.colors[0]);
 });
 
@@ -149,5 +150,6 @@ test('each box of a melee shows the mark of its own player', async () => {
   game.seating.addSeat('computer');
   game.startMatch({ seed: 1 });
   assert.ok(game.world!.ships.length > 2);
+  assert.equal(boxed(p).length, game.world!.ships.length, 'one mark a box');
   for (const { player } of game.world!.ships) assert.ok(p.all(`class="p${player} `)[0].includes(`aria-label="${shipMark(player).name}"`), `box ${player}`);
 });
