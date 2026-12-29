@@ -112,14 +112,14 @@
       if (!named.length) {
         const worn = new Set(ships.map((s) => s.model.type));
         const spare = Object.keys(HULLS).filter((type) => !worn.has(type));
-        items.push(...spare.map((type) => ({ ...shipItem({ id: type, name: '', model: { ...ships[0].model, type } }), id: undefined, name: type })));
+        items.push(...spare.map((type) => ({ ...shipItem({ id: type, name: '', model: { ...ships[0].model, type } }), id: undefined, name: type, short: type })));
       }
     }
     function shipItem(cfg) {
       // Same size for every ship so details are comparable; true sizes are in the game.
       const model = buildShipModel({ ...cfg, radius: SIZE });
       for (const f of model.flames) f.scale.set(1, 0.45, 1);
-      return { id: cfg.id, name: `${cfg.name}\n${cfg.model.type}`, root: model.root, update: (t) => model.update(t) };
+      return { id: cfg.id, name: `${cfg.name}\n${cfg.model.type}`, short: cfg.model.type, root: model.root, update: (t) => model.update(t) };
     }
 
     // A ship's place, with room under it for a name of three lines.
@@ -173,7 +173,11 @@
       place();
       // Names no wider than a ship's place, and smaller where that is narrow.
       const width = (CELL / needH) * h;
-      for (const m of models) { m.label.style.width = `${width * 0.94}px`; m.label.style.fontSize = `${Math.max(7, Math.min(13, width / 11))}px`; }
+      for (const m of models) {
+        m.label.textContent = width < 80 && m.item.short ? m.item.short : m.item.name; // (on a phone, the hull's name alone)
+        m.label.style.width = `${width * 0.94}px`;
+        m.label.style.fontSize = `${Math.max(7, Math.min(13, width / 11))}px`;
+      }
     }
     addEventListener('resize', resize);
     resize();
@@ -216,9 +220,9 @@
       for (const m of models) {
         if (!m.item.id) continue;
         const c = v.copy(m.holder.position).project(camera);
-        const cx = (c.x * 0.5 + 0.5) * innerWidth, cy = (-c.y * 0.5 + 0.5) * innerHeight;
+        const cx = (c.x * 0.5 + 0.5) * canvas.clientWidth, cy = (-c.y * 0.5 + 0.5) * canvas.clientHeight;
         const e = v.set(m.holder.position.x + CELL / 2, m.holder.position.y, 0).project(camera);
-        const half = Math.abs((e.x * 0.5 + 0.5) * innerWidth - cx);
+        const half = Math.abs((e.x * 0.5 + 0.5) * canvas.clientWidth - cx);
         const d = Math.hypot(px - cx, py - cy);
         if (d < half && d < bestD) { best = m; bestD = d; }
       }
@@ -271,8 +275,8 @@
         m.holder.rotation.x = tilt;
         m.item.update(t, dt);
         v.set(m.holder.position.x, m.holder.position.y - CELL * 0.36, 0).project(camera);
-        m.label.style.left = `${(v.x * 0.5 + 0.5) * innerWidth}px`;
-        m.label.style.top = `${(-v.y * 0.5 + 0.5) * innerHeight}px`;
+        m.label.style.left = `${(v.x * 0.5 + 0.5) * gl.domElement.clientWidth}px`;
+        m.label.style.top = `${(-v.y * 0.5 + 0.5) * gl.domElement.clientHeight}px`;
       }
       composer.render();
     }

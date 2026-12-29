@@ -3,6 +3,7 @@
 import { test, expect, hold, openGame, waitForGame, editorText, setEditorText, savedTweaks, TWEAKS_KEY } from './fixtures.ts';
 import { readFile } from 'node:fs/promises';
 import { CONFIG_VERSION } from '../src/migrations.ts';
+import { exportTweaks } from '../src/tweaks.ts';
 import type { Page } from '@playwright/test';
 
 const TALON = 'config/ships/talon_interceptor.json';
@@ -570,15 +571,27 @@ test('the sound file links to the sound board, which plays the recipes', async (
   await expect(page.locator('#tweaks .preview')).toBeHidden();
 });
 
-for (const [width, height] of [[1024, 650], [756, 308]]) {
-  test(`every name in the hull gallery is on screen at ${width}x${height}`, async ({ page }) => {
+// (With saved tweaks, so that the note has a line under the ships; and an address that names a ship that is gone, which shows them all.)
+for (const [width, height] of [[1024, 650], [667, 311]]) {
+  test(`every name in the hull gallery is on screen, above the note, at ${width}x${height}`, async ({ page }) => {
     await page.setViewportSize({ width, height });
-    await page.goto('tools/ship-gallery.html?spin=0');
+    await page.addInitScript(([key, value]) => localStorage.setItem(key, value), [TWEAKS_KEY, JSON.stringify(exportTweaks({ [TALON]: { crew: 31 } }))]);
+    await page.goto('tools/ship-gallery.html?spin=0&only=gone');
     await expect(page.locator('#labels div').last()).toHaveAttribute('style', /left/, { timeout: 60_000 });
-    const outside = await page.locator('#labels div').evaluateAll((labels) => labels.filter((l) => {
-      const r = l.getBoundingClientRect();
-      return r.left < 0 || r.right > innerWidth || r.top < 0 || r.bottom > innerHeight;
-    }).map((l) => l.textContent));
-    expect(outside).toEqual([]);
+    const floor = (await page.locator('#note').boundingBox())!.y;
+    const labels = await page.locator('#labels div').evaluateAll((all) => all.map((l) => ({ name: l.textContent, ...l.getBoundingClientRect().toJSON() })));
+    expect(labels.length).toBeGreaterThan(30);
+    expect(labels.filter((r) => r.left < 0 || r.right > width || r.top < 0 || r.bottom > floor).map((r) => r.name)).toEqual([]);
   });
 }
+
+test('the sound board compares with the default only a sound of the game that a tweak changes', async ({ page }) => {
+  const tweaks = exportTweaks({ 'config/sound.json': { sounds: { blaster: { volume: 0.2 }, mine_own: { layers: [{ wave: 'sine', freq: 440, duration: 0.1 }] } } } });
+  await page.addInitScript(([key, value]) => localStorage.setItem(key, value), [TWEAKS_KEY, JSON.stringify(tweaks)]);
+  await page.goto('tools/sound-board.html');
+  const compare = (name: string) => page.locator(`.card[data-name="${name}"] button`, { hasText: 'Compare with default' });
+  await expect(compare('blaster')).toHaveCount(1);
+  await expect(page.locator('.card[data-name="mine_own"]')).toHaveCount(1);
+  await expect(compare('mine_own')).toHaveCount(0);
+  await expect(compare('railgun')).toHaveCount(0);
+});
