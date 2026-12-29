@@ -438,6 +438,14 @@ test('for a trade the panel asks which ship of the fleet goes', async () => {
   assert.ok(!p.shows('trade-ship-3'), 'one button for each of the three');
 });
 
+test('for a trade, two ships of one kind are told apart by their docks, for a screen reader', async () => {
+  const { p, c, press } = await atCaptain();
+  c.state.fleet.push({ ...c.state.fleet[0] });
+  press('trade-ships');
+  const { name } = c.builtAs(c.state.fleet[0]);
+  assert.ok(p.html('id="trade-ship-0"').includes(`aria-label="Give the ${name} in dock 1"`));
+});
+
 test('the player can keep all ships after all', async () => {
   const { p, game, press } = await atCaptain();
   press('trade-ships');

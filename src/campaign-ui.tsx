@@ -385,11 +385,16 @@ function FleetList({ g, c }: MapProps) {
 /** More than this don't fit under a ship's picture. */
 const MOST_STARS = 4;
 
+/** What a screen reader calls a ship of the fleet in the names of its buttons: two of a kind are told apart by their docks. */
+function dockName(c: Campaign, ship: FleetShip): string {
+  const { name } = c.builtAs(ship);
+  return c.state.fleet.filter((other) => c.builtAs(other).name === name).length > 1 ? `${name} in dock ${c.state.fleet.indexOf(ship) + 1}` : name;
+}
+
 function FleetCard({ g, c, f, role, at }: MapProps & { f: FleetShip; role: string; /** Its place in the fleet. */ at: number }) {
   const { blue: colors } = g.config.game.render.teamColors; // (as in the battle)
   const s = c.builtAs(f), short = c.shortOf(f), perks = c.perksOf(f), wins = c.winsForAce, rank = f.name ? c.nextRank(f) : undefined, kind = g.shipById(f.id)!.name;
-  // What a screen reader calls the ship in the names of its buttons: two of a kind are told apart by their docks.
-  const called = c.state.fleet.filter((other) => c.builtAs(other).name === s.name).length > 1 ? `${s.name} in dock ${at + 1}` : s.name;
+  const called = dockName(c, f);
   return (
     <Card data-tip-ship={s.id} data-tip-own={c.state.fleet.indexOf(f)} className="flex items-center gap-2 px-2! py-1!">
       <span className="relative flex-none">
@@ -582,7 +587,7 @@ function TradePanel({ g, c }: MapProps) {
             <Card key={i} data-tip-ship={f.id} data-tip-own={i} className="flex items-center gap-2 px-2! py-1!">
               <ShipPicture g={g} s={g.shipById(f.id)!} className="size-11 flex-none phone:size-8" />
               <div className="min-w-0 flex-1"><div className="font-semibold">{f.name && <span className="text-gold" title="An ace">★ </span>}{s.name} <Improvements c={c} id={f.id} own={perks} /></div><Detail>{f.crew} of {s.crew} crew</Detail></div>
-              <span data-no-tip><Button id={`trade-ship-${i}`} className="px-2.5 py-1" aria-label={`Give the ${s.name}`} onClick={() => g.campaign.tradeShip(f)}>Give</Button></span>
+              <span data-no-tip><Button id={`trade-ship-${i}`} className="px-2.5 py-1" aria-label={`Give the ${dockName(c, f)}`} onClick={() => g.campaign.tradeShip(f)}>Give</Button></span>
             </Card>);
         })}
       </CardList>

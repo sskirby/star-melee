@@ -1267,6 +1267,9 @@ test('whoever watches hears how a mission ended, even if their page missed that 
 
 // ---------------------------------------------------------------- what each of them sees and presses
 
+/** Whether this button shows the bar that fills as it is held. */
+const filled = (p: BareGame, id: string): boolean => p.html(`id="${id}"`).includes('linear-gradient');
+
 /** The real game hosts, or has joined. */
 async function seated(seat: 'host' | 'guest') {
   const p = await openGame(), other = await browser();
@@ -1378,6 +1381,13 @@ for (const [me, seat] of (['host', 'guest'] as const).entries()) {
   test(`between two fights, the ${seat}'s Leave in the status line has to be held`, async () => {
     const { p } = await choosing();
     assert.equal(p.text('btn-leave'), 'Leave (hold)');
+  });
+
+  test(`holding the ${seat}'s Leave below the offers does not fill the status line's`, async () => {
+    const { p } = await choosing();
+    p.game.holdButton('leave');
+    p.tick(10);
+    assert.deepEqual(['btn-between-quit', 'btn-leave'].map((id) => filled(p, id)), [true, false]);
   });
 
   test(`letting go of one Leave does not cut short a hold of the other, on the ${seat}'s screen`, async () => {
