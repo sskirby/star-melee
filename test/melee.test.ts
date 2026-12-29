@@ -1073,3 +1073,13 @@ test('the host drops the ping of the first who joined once their seat is taken f
   r.settle();
   assert.equal(r.host.online!.rtt, null);
 });
+
+test('online the fight knows which ships the host\'s computer flies', async () => {
+  const r = await room();
+  r.host.setMode('melee');
+  r.host.seating.addSeat('computer');
+  r.settle();
+  ready(r, [r.host, r.guest]);
+  r.run(30);
+  assert.deepEqual(r.all((g) => g.world!.seats.map((seat) => !!seat.computer)), [[false, false, true], [false, false, true]]);
+});

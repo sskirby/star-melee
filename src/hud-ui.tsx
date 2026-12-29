@@ -113,19 +113,24 @@ const EdgePointer = ({ id, brief }: { id: string; brief?: boolean }) => (
 function HudPanel({ i, color, right = i > 0, small, spare, children }: { i: number; color: Color; right?: boolean; small?: boolean; spare?: boolean; children: ReactNode }) {
   const edge = right ? 'border-r-3 border-r-(--pc) text-right' : 'border-l-3 border-l-(--pc)';
   return (
-    <div data-keep-clear className={cx(`p${i} rounded-md border border-line bg-space/60 px-2 ${small ? 'w-[230px] py-1 phone:w-[130px]' : 'w-[260px] py-1.5 phone:w-max phone:max-w-(--widest,calc(50vw-36px)) phone:min-w-(--least,150px)'} phone:wrap-anywhere phone:py-1 transition-opacity duration-500 [&.dead]:opacity-35`, edge, spare && '[@media(max-height:600px)]:[display:none]')}
+    <div data-keep-clear data-panel className={cx(`p${i} rounded-md border border-line bg-space/60 px-2 ${small ? 'w-[230px] py-1 phone:w-[130px]' : 'w-[260px] py-1.5 phone:w-max phone:max-w-(--widest,calc(50vw-36px)) phone:min-w-(--least,150px)'} phone:wrap-anywhere phone:py-1 transition-opacity duration-500 [&.dead]:opacity-35 data-behind:opacity-30`, edge, spare && '[@media(max-height:600px)]:[display:none]')}
          style={playerColor(color)}>
       {children}
     </div>);
 }
 
-/** A crew or energy bar. HudUpdates sets its `.fill` width and `.label` text every frame. */
+/**
+ * A crew or energy bar. HudUpdates sets its `.fill` width and `.label` text every frame. A crew bar has a pale `.lost` under
+ * the fill too, which HudUpdates keeps wider for a moment, so that it shows what a hit took; and
+ * HudUpdates marks a crew bar `data-low` when the ship is nearly lost, which turns it red and makes it pulse.
+ */
 function HudBar({ kind, right, small }: { kind: 'crew' | 'energy'; right: boolean; small?: boolean }) {
   const colors = kind === 'crew' ? 'from-crew-start to-crew' : 'from-energy-start to-energy';
   return (
-    <div className={cx(kind, 'relative overflow-hidden rounded-[3px] bg-track text-2xs phone:mt-0.5 phone:h-1.5', small ? 'mt-0.5 h-1.5' : 'mt-1 h-3.5 leading-3.5')}>
+    <div className={cx(kind, 'group/bar relative overflow-hidden rounded-[3px] bg-track text-2xs data-low:motion-safe:animate-nudge phone:mt-0.5 phone:h-1.5', small ? 'mt-0.5 h-1.5' : 'mt-1 h-3.5 leading-3.5')}>
+      {kind === 'crew' && <div className={cx('lost absolute inset-y-0 bg-white/55 transition-[width] duration-100 ease-linear', /* (as the fill moves, so that it never shows ahead of it) */ right ? 'right-0' : 'left-0')}></div>}
       {/* Dark at the label's end, on both sides. */}
-      <div className={cx('fill absolute inset-y-0 transition-[width] duration-100 ease-linear', right ? 'right-0 bg-linear-to-l' : 'left-0 bg-linear-to-r', colors)}></div>
+      <div className={cx('fill absolute inset-y-0 transition-[width] duration-100 ease-linear', right ? 'right-0 bg-linear-to-l' : 'left-0 bg-linear-to-r', colors, 'group-data-low/bar:from-danger group-data-low/bar:to-muted')}></div>
       <span className={cx('label relative px-1.5 [text-shadow:0_1px_2px_var(--color-black)] phone:[display:none]', small && '[display:none]')}></span>
     </div>);
 }
