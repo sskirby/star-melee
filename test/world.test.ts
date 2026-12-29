@@ -506,12 +506,18 @@ test('a ramming prow deals its ram damage and takes none', () => {
   assert.ok(t.crew <= t.cfg.crew - ability(s.cfg, 'secondary', 'buff').ramDamage);
 });
 
+/** Two ships that can ram are about to meet head on. */
+function headOn() {
+  const { w, s, t } = duel('basilica_dreadnought', 'basilica_dreadnought', { rules: weightless });
+  Object.assign(t, { x: s.x + s.r + t.r + 10, vx: -150 });
+  s.vx = 150;
+  return { w, s, t };
+}
+
 test('it does not matter which player rams, and two ramming ships hurt each other', () => {
   /** Crew each ship loses when they meet head on, the first `rams` flags saying who has the ram on. */
   const collide = (...rams: [boolean, boolean]) => {
-    const { w, s, t } = duel('basilica_dreadnought', 'basilica_dreadnought', { rules: weightless });
-    Object.assign(t, { x: s.x + s.r + t.r + 10, vx: -150 });
-    s.vx = 150;
+    const { w, s, t } = headOn();
     [s, t].forEach((ship, i) => { if (rams[i]) w.useAbility(ship, 'secondary'); });
     run(w, 0.2);
     for (const ship of [s, t]) assert.equal(ship.buff, null, 'the ram is spent');
@@ -527,9 +533,7 @@ test('it does not matter which player rams, and two ramming ships hurt each othe
 
 for (const rams of [0, 1]) {
   test(`player ${rams + 1}'s ramming ship is seen and heard to ram`, () => {
-    const { w, s, t } = duel('basilica_dreadnought', 'basilica_dreadnought', { rules: weightless });
-    Object.assign(t, { x: s.x + s.r + t.r + 10, vx: -150 });
-    s.vx = 150;
+    const { w } = headOn();
     w.useAbility(w.ships[rams], 'secondary');
     run(w, 0.2);
     assert.deepEqual(w.drainEvents().flatMap((e) => (e.type === 'ram' ? [e.id] : [])), [w.ships[rams].id]);

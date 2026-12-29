@@ -3,6 +3,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { openGame } from './bare-game.ts';
 import { emblemOf } from '../src/fx/power-up.ts';
+import { goalIntro, LAST_TEAM } from '../src/goals.ts';
 import { powerUpEffect } from '../src/power-up-words.ts';
 import type { PowerUpKind } from '../src/types.ts';
 
@@ -117,7 +118,8 @@ test('the modes tab says what each goal of two teams is', async () => {
 });
 
 test('the modes tab does not call an ordinary melee another goal', async () => {
-  (await modes()).assertNeverSays('how-to-play', 'The last team with ships left');
+  const p = await modes();
+  p.assertNeverSays('how-to-play', goalIntro(p.game.config.missions, LAST_TEAM));
 });
 
 test('How to play marks the tab that is up', async () => {

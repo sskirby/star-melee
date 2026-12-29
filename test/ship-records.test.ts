@@ -68,13 +68,19 @@ test('the menu of a gauntlet for two says nothing of them', async () => {
   p.assertNeverSays('players', 'Best 1,240');
 });
 
-/** A run that was lost after one win, with these records saved before it. */
-async function lostRun(records: object = {}) {
-  const p = await menu(records);
+/** The first fight of a run is won, with these records saved before it. `stops`: how many the run has, if not as many as ever. */
+async function firstWin(records: object, stops?: number) {
+  const p = await menu(records), { fights } = p.game.config.gauntlet;
   inALine(p.game.config);
+  if (stops) fights.length = stops;
   p.game.choose(0, TALON);
   p.game.startMatch({ seed: 5 });
   p.destroy(1);
+  return p;
+}
+/** A run that was lost after one win, with these records saved before it. */
+async function lostRun(records: object = {}) {
+  const p = await firstWin(records);
   p.game.gauntlet.choose(0);
   p.destroy(0);
   return p;
@@ -87,12 +93,7 @@ test('a lost run is saved for its ship, which is not cleared by it', async () =>
 });
 
 test('a run that got past every stop clears its ship on the menu at once', async () => {
-  const p = await menu({});
-  inALine(p.game.config);
-  p.game.config.gauntlet.fights.length = 1;
-  p.game.choose(0, TALON);
-  p.game.startMatch({ seed: 5 });
-  p.destroy(1);
+  const p = await firstWin({}, 1);
   p.game.showMenu();
   p.assertSays('players', '✓ Cleared · Best');
 });
