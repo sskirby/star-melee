@@ -325,6 +325,22 @@ for (const device of ['computer', 'touch'] as const) test.describe(device === 't
     await look(page, 'a fight of two');
   });
 
+  if (device === 'touch') test('the bar over the campaign\'s map stays one line high as the alarm rises', async ({ page }) => {
+    await open(page);
+    await page.setViewportSize({ width: 667, height: 311 });
+    const heights = await page.evaluate(() => {
+      const g = window.kirbyMelee;
+      g.setMode('campaign');
+      g.campaign.startNew(7);
+      const { state } = g.campaign.run!;
+      Object.assign(state, { metal: 999, crew: 999, turn: 40 });
+      for (const p of state.places) p.held = true; // (which bring something every turn)
+      return [0, 7, 19, 20].map((alarm) => { state.alarm = alarm; g.render(); return document.getElementById('map-alarm')!.parentElement!.offsetHeight; });
+    });
+    expect(new Set(heights).size, String(heights)).toBe(1);
+    expect(heights[0]).toBeLessThan(45);
+  });
+
   test('the campaign', async ({ page }) => {
     await page.addInitScript(() => localStorage.setItem('kirbyMelee.campaignStarts', JSON.stringify({ unlocked: ['wing-leaders', 'one-small-ship', 'with-unlikely', 'with-alliance'] })));
     await open(page);
@@ -335,7 +351,7 @@ for (const device of ['computer', 'touch'] as const) test.describe(device === 't
       const g = window.kirbyMelee;
       g.campaign.startNew(7);
       const { state } = g.campaign.run!;
-      Object.assign(state, { metal: 500, crew: 500, alarm: 19, blueprints: g.config.ships.map((s) => s.id), offers: [['engine', 'gyros', 'mass']], improved: Object.fromEntries(state.fleet.map((s) => [s.id, ['engine', 'gyros', 'focus']])) });
+      Object.assign(state, { metal: 500, crew: 500, turn: 40, alarm: 19, blueprints: g.config.ships.map((s) => s.id), offers: [['engine', 'gyros', 'mass']], improved: Object.fromEntries(state.fleet.map((s) => [s.id, ['engine', 'gyros', 'focus']])) });
       while (state.fleet.length < 7) state.fleet.push({ ...state.fleet[0], id: 'dominion_wedge', crew: 32 });
       Object.assign(state.fleet[0], { name: 'Old Grudge', perk: 'reactor' });
       g.render();

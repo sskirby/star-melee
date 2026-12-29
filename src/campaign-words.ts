@@ -123,9 +123,9 @@ function battleFacts(c: Campaign, place: Place): [string, string][] {
 }
 
 /** What a place that hears ships does while it is held. */
+const hearsFacts = (c: Campaign, place: Place): [string, string][] => (c.kindOf(place).hears ? [[place.held ? 'It hears' : 'Once it is yours', `${place.held ? '' : 'it hears '}every ship of the Dominion on the move: a ? on the map.`]] : []);
 /** How much the alarm rises for what is done at a place. */
 const alarmFacts = (c: Campaign, place: Place): [string, string][] => { const { alarm } = c.kindOf(place); return alarm ? [['Alarm', `+${tenths(alarm)}`]] : []; };
-const hearsFacts = (c: Campaign, place: Place): [string, string][] => (c.kindOf(place).hears ? [[place.held ? 'It hears' : 'Once it is yours', `${place.held ? '' : 'it hears '}every ship of the Dominion on the move: a ? on the map.`]] : []);
 
 /** The ships that are sure to be in the way of something at a place, as the player can see them. */
 export function guardsOf(c: Campaign, place: Place): string[] {
@@ -309,7 +309,7 @@ function knownOf(c: Campaign, at: Hex, shipById: (id: string) => ShipConfig | un
     const foes = (fight?.ship ? 1 : 0) + (quest.guards?.length ?? 0), others = there ? guardsOf(c, there).length : 0; // (who are of another battle)
     return {
       title: cardOf(c, quest.id).name, text: questText(c, quest, stepOf(c, quest).text), quest: true,
-      facts: [...roundFacts(c, quest), ...(endings ?? []).map((e): [string, string] => [questText(c, quest, e.name), questText(c, quest, e.text)]), ...(there && !there.held ? workFacts(c, there) : []), ...lies],
+      facts: [...roundFacts(c, quest), ...(endings ?? []).map((e): [string, string] => [questText(c, quest, e.name), questText(c, quest, e.text)]), ...(there && !there.held ? [...workFacts(c, there), ...alarmFacts(c, there)] : []), ...lies],
       ships: named([...(fight?.ship ? [quest.ship!] : []), ...quest.guards ?? [], ...(there ? guardsOf(c, there) : [])]),
       ...(!others ? atOnce(c, at, foes, undefined, fight?.fly ? 1 : undefined) : !foes ? guardsAtOnce(c, there!) : {}),
     };
@@ -442,29 +442,29 @@ const afterArk = (chasers: readonly string[]): string[] => chasers.map((name) =>
 const tenths = (n: number): number => Math.round(n * 10) / 10;
 
 /** What the Dominion does from so much alarm on. */
-export interface AlarmStep { at: number; /** Beside the alarm's bar, before "at 6". */ next: string; /** Once it is reached. */ now: string }
+export interface AlarmStep { at: number; /** Beside the alarm's bar, before "at 6". */ who: string; /** Once it is reached. */ now: string; /** It has been so since the flagship left home, whatever the alarm. */ hunt?: boolean }
 /** All of that, the first to come first. */
 export function alarmSteps({ alarm: { max }, raids, patrols }: CampaignConfig): AlarmStep[] {
   const steps: AlarmStep[] = [
-    { at: raids.from, next: 'raiders', now: 'From now on the Dominion sends raiders to take back places you hold.' },
-    { at: patrols.huntFrom, next: 'patrols hunt you', now: 'From now on patrols go where the ark was last seen.' },
+    { at: raids.from, who: 'raiders', now: 'From now on the Dominion sends raiders to take back places you hold.' },
+    { at: patrols.huntFrom, who: 'patrols', now: 'From now on patrols go where the ark was last seen.', hunt: true },
   ];
-  return [...steps.filter((s) => s.at < max).sort((a, b) => a.at - b.at), { at: max, next: 'the flagship comes', now: 'It is full: the flagship leaves home to hunt you down.' }];
+  return [...steps.filter((s) => s.at < max).sort((a, b) => a.at - b.at), { at: max, who: 'flagship', now: 'It is full: the flagship leaves home to hunt you down.', hunt: true }];
 }
 
-/** What comes next as the alarm rises. */
-export function alarmText({ hunted, rules, state: { alarm } }: Campaign): string {
-  const next = alarmSteps(rules).find((s) => alarm < s.at);
-  return hunted || !next ? 'the flagship hunts you' : `${next.next} at ${next.at}`;
+/** What comes next as the alarm rises, in few words, as a phone has little room there. */
+export function alarmText({ rules, state: { alarm, hunt } }: Campaign): string {
+  if (hunt) return 'flagship hunts you';
+  const steps = alarmSteps(rules), next = steps.find((s) => alarm < s.at);
+  return next ? `${listed(steps.filter((s) => s.at === next.at).map((s) => s.who))} at ${next.at}` : 'flagship sets out';
 }
 
 /** What the player hears of the alarm, which was so high `before` they did something. (The end of a turn always raises it a little, which is no news.) */
 export function alarmNews({ rules, state: { alarm, turn, hunt, over } }: Campaign, before: { alarm: number; turn: number }): string {
-  const { alarm: from } = before, ended = turn !== before.turn;
-  if (over || alarm <= from) return '';
-  // (The end of a turn says itself that the flagship has left. It doesn't go home again either, so that is no news later on.)
-  const reached = alarmSteps(rules).filter((s) => s.at > from && s.at <= alarm && !(hunt && s.at === rules.alarm.max));
-  return [!ended && `The alarm rises by ${tenths(alarm - from)}.`, ended && reached.length > 0 && `The alarm is at ${Math.floor(alarm)}.`, ...reached.map((s) => s.now)].filter(Boolean).join(' ');
+  const rise = tenths(alarm - before.alarm), ended = turn !== before.turn;
+  if (over || rise <= 0) return '';
+  const reached = alarmSteps(rules).filter((s) => s.at > before.alarm && s.at <= alarm && !(hunt && s.hunt));
+  return [!ended && `The alarm rises by ${rise}.`, ended && reached.length > 0 && `The alarm is at ${Math.floor(alarm)}.`, ...reached.map((s) => s.now)].filter(Boolean).join(' ');
 }
 
 /** What came of the last thing that was done, or of the turn that ended. '' if nothing worth a word. */
