@@ -23,7 +23,7 @@ function way(node: FakeNode): FakeNode[] {
 const kinds = (nodes: FakeNode[]) => nodes.map(({ kind }) => kind);
 /** How far to a side each panner on its way puts it. */
 const sides = (node: FakeNode) => way(node).filter(({ kind }) => kind === 'panner').map(({ pan }) => pan.value);
-/** The first source of a kind, of a sound with one layer. */
+/** The first node of a kind, of a sound with one layer. */
 const first = (recipe: Recipe, kind = 'oscillator') => play(recipe).audio.all(kind)[0];
 /** The envelope of each layer: the volume it is told, and when. */
 const envelopes = (nodes: FakeNode[]) => nodes.filter((n) => n.kind === 'gain' && n.gain.told.some(([how]) => how === 'curve')).map((n) => n.gain.told);
@@ -159,6 +159,7 @@ test('a layer too short for its swell is at its loudest halfway', () => {
 test('a layer that says when to fade out is at full volume until then', () => {
   const [told] = envelopes(play({ volume: 0.4, duration: 1, attack: 0.1, fadeOut: 0.3 }).audio.nodes);
   near(told[2][2], 0.7, 'the start of the fade');
+  assert.equal(told[2][1], 0.4);
 });
 
 test('a layer held for longer than it lasts still fades out by its end', () => {
@@ -223,6 +224,15 @@ test('the parts of a sequence start one step after another', () => {
 
 test('the parts of a sequence are 0.15 seconds apart unless it says otherwise', () => {
   assert.deepEqual(notes({ sequence: [{}, {}] }).map(({ at }) => at), [0, 0.15]);
+});
+
+test('every part of a sequence is as loud as its event is intense', () => {
+  assert.deepEqual(notes({ sequence: [{ volume: 0.4 }, { volume: 0.2 }] }, { intensity: 0.5 }).map(({ loud }) => loud), [0.2, 0.1]);
+});
+
+test('every part of a sequence is off pitch by the same', (t) => {
+  always(t, 1);
+  assert.deepEqual(play({ detune: 30, sequence: [{}, {}] }).audio.all('oscillator').map((osc) => osc.detune.value), [30, 30]);
 });
 
 test('a sequence ends when the last of its parts does', () => near(play({ step: 0.1, sequence: [{ duration: 1 }, { duration: 0.2 }] }).end, 1));
@@ -405,10 +415,14 @@ test('all layers of one play are off pitch by the same', (t) => {
 
 // ---------------------------------------------------------------- sounds that go on
 
-test('a loop starts every layer at its own volume, and stops none of them', () => {
-  const audio = playLoop({ layers: [{ volume: 0.3 }, { volume: 0.05, tremolo: {} }] }, { at: 2 }), sources = audio.all('oscillator');
-  assert.deepEqual(sources.map((osc) => [osc.started, osc.stopped]), [[2, null], [2, null], [2, null]]);
-  assert.deepEqual([0.3, 0.05].map((volume) => audio.all('gain').some((g) => g.gain.value === volume)), [true, true]);
+test('a loop starts all that it is made of, and stops none of it', () => {
+  const audio = playLoop({ layers: [{}, { tremolo: {} }] }, { at: 2 });
+  assert.deepEqual(audio.all('oscillator').map((osc) => [osc.started, osc.stopped]), [[2, null], [2, null], [2, null]]);
+});
+
+test('each layer of a loop has its own volume', () => {
+  // (Past the mix of its copies.)
+  assert.deepEqual(playLoop({ layers: [{ volume: 0.3 }, { volume: 0.05 }] }).all('oscillator').map((osc) => way(osc)[1].gain.value), [0.3, 0.05]);
 });
 
 test('a loop for a small ship sounds higher, its filter and its vibrato too', () => {
@@ -434,7 +448,7 @@ test('a loop stays at the first pitch of a sweep, as it has no end', () => {
 });
 
 test('every layer of a loop gets to the speakers', () => {
-  for (const osc of playLoop({ layers: [{}, { pan: 0.5 }] }).all('oscillator')) assert.equal(way(osc).at(-1)!.kind, 'speakers');
+  assert.deepEqual(playLoop({ layers: [{}, { pan: 0.5 }] }).all('oscillator').map((osc) => way(osc).at(-1)!.kind), ['speakers', 'speakers']);
 });
 
 test('a loop begins silent and hands over all its sources, to be faded in and stopped', () => {
