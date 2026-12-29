@@ -4,7 +4,7 @@ import { readFileSync } from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 import tailwindcss from '@tailwindcss/vite';
-import { defineConfig } from 'vite';
+import { build, defineConfig, type Plugin } from 'vite';
 import { balanceOf } from './tools/balance.ts';
 
 const root = path.dirname(fileURLToPath(import.meta.url));
@@ -20,6 +20,27 @@ async function releaseRules(): Promise<string> {
   const { rulesHash } = await load<typeof import('./src/gauntlet.ts')>('gauntlet.ts');
   return rulesHash(loadConfig((file) => JSON.parse(readFileSync(path.join(root, file), 'utf8'))));
 }
+
+/**
+ * The hull gallery and the sound board, which the config editor links to: built after the game, on their own, into
+ * tools/ with their own files. In one build they would share code with it, which splits the game's files into more.
+ */
+const sidePages = (): Plugin => {
+  let into: { outDir: string; write: boolean; sourcemap: boolean | 'inline' | 'hidden' };
+  return {
+    name: 'side-pages',
+    apply: 'build',
+    configResolved({ build }) { into = build; },
+    async closeBundle(error) {
+      if (error || !into.write) return; // (a build that writes nothing, as the tests')
+      const { outDir, sourcemap } = into;
+      await build({
+        configFile: false, root, base: './', publicDir: false, logLevel: 'warn',
+        build: { outDir, emptyOutDir: false, assetsDir: 'tools/assets', sourcemap, chunkSizeWarningLimit: 2000, rolldownOptions: { input: ['tools/ship-gallery.html', 'tools/sound-board.html'] } },
+      });
+    },
+  };
+};
 
 export default defineConfig({
   // Relative URLs, so the same build works at a site root and at
@@ -51,5 +72,5 @@ export default defineConfig({
   // (Only a release counts its balance version, for the leaderboard: that takes seconds of git, which every start of a server would wait for.)
   define: { __RELEASE__: JSON.stringify(process.env.GITHUB_SHA ?? 'dev'), __BUILT__: String(Date.now()), __RULES__: JSON.stringify(await releaseRules()), __BALANCE__: JSON.stringify(process.env.GITHUB_SHA ? balanceOf(root) : null) },
   // Tailwind writes the CSS for the utility classes the UI uses (styles.css imports it).
-  plugins: [tailwindcss()],
+  plugins: [tailwindcss(), sidePages()],
 });
