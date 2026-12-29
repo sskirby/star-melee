@@ -2,9 +2,10 @@
 <html lang="en">
 <head>
   <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>Star Melee ship gallery</title>
   <!-- Every ship model side by side, lit like the game, for working on hulls.
-       Run `mise run serve` and open /tools/ship-gallery.html (dev server only).
+       Part of the site, linked from the config editor, and shows the player's saved tweaks (src/page-config.ts).
        ?view=top looks straight down like the game; ?spin=0 stops the turntable;
        ?only=dominion_wedge,iron_swarm shows just those ships, bigger;
        ?props shows asteroids, drones and projectiles instead (&worn: the asteroids shot nearly to pieces);
@@ -14,14 +15,16 @@
   <style>
     html, body { margin: 0; height: 100%; background: #020309; color: #cfd8ea; font: 13px system-ui, sans-serif; overflow: hidden; }
     canvas { display: block; }
-    #labels div { position: absolute; transform: translateX(-50%); white-space: nowrap; opacity: 0.8; pointer-events: none; }
+    #labels div { position: absolute; transform: translateX(-50%); white-space: pre-line; text-align: center; line-height: 1.2; opacity: 0.8; pointer-events: none; }
     #back { position: absolute; top: 12px; left: 14px; color: #cfd8ea; opacity: 0.8; text-decoration: none; }
     #back:hover { opacity: 1; }
     #keys { position: absolute; top: 12px; right: 14px; opacity: 0.6; }
+    #note { position: absolute; bottom: 8px; left: 14px; right: 14px; opacity: 0.6; pointer-events: none; }
   </style>
 </head>
 <body>
   <div id="labels"></div>
+  <div id="note"></div>
   <script type="module">
     import * as THREE from 'three';
     import { EffectComposer } from 'three/addons/postprocessing/EffectComposer.js';
@@ -36,17 +39,18 @@
     import { PlanetLook } from '../src/fx/planet.ts';
     import { rollTheme } from '../src/theme.ts';
     import { toRadians } from '../src/angles.ts';
+    import { HULLS } from '../src/hulls/index.ts';
+    import { pageConfig } from '../src/page-config.ts';
     import { freeTree } from '../src/dispose.ts';
 
     const params = new URLSearchParams(location.search);
     const top = params.get('view') === 'top' || params.has('planets');
     const spin = Number(params.get('spin') ?? 0.4);
-    const index = await (await fetch('../config/ships/index.json')).json();
-    const allIds = index.ships;
-    if (params.get('only')) index.ships = params.get('only').split(',');
-    const loadShip = async (id) => (await fetch(`../config/ships/${id}.json`)).json();
-    const ships = await Promise.all(index.ships.map(loadShip));
-    const game = await (await fetch('../config/game.json')).json();
+    const { config, tweaked, problem } = pageConfig(location.search);
+    const game = config.game, allIds = config.ships.map((s) => s.id);
+    const loadShip = (id) => config.ships.find((s) => s.id === id);
+    const ships = params.get('only') ? params.get('only').split(',').map(loadShip).filter(Boolean) : config.ships;
+    document.querySelector('#note').textContent = problem ?? (tweaked ? 'With your saved config tweaks.' : '');
 
     const gl = new THREE.WebGLRenderer({ antialias: true });
     gl.setPixelRatio(Math.min(devicePixelRatio, 2));
@@ -102,21 +106,25 @@
         return { name: `${type.type} (${centralBody.name})`, root: look.obj, upright: true, update: (t, dt) => look.update(t, turn * dt) };
       }));
     } else {
+      // Each ship under the name its file gives the hull (model.type), then the hulls that no ship wears.
       items = ships.map(shipItem);
+      if (!params.get('only')) {
+        const worn = new Set(ships.map((s) => s.model.type));
+        const spare = Object.keys(HULLS).filter((type) => !worn.has(type));
+        items.push(...spare.map((type) => ({ ...shipItem({ id: type, name: '', model: { ...ships[0].model, type } }), id: undefined, name: type })));
+      }
     }
     function shipItem(cfg) {
       // Same size for every ship so details are comparable; true sizes are in the game.
       const model = buildShipModel({ ...cfg, radius: SIZE });
       for (const f of model.flames) f.scale.set(1, 0.45, 1);
-      return { id: cfg.id, name: cfg.name, root: model.root, update: (t) => model.update(t) };
+      return { id: cfg.id, name: `${cfg.name}\n${cfg.model.type}`, root: model.root, update: (t) => model.update(t) };
     }
 
-    const COLS = Math.min(4, items.length), CELL = 190;
-    const rows = Math.ceil(items.length / COLS);
-    const models = items.map((item, i) => {
-      const x = ((i % COLS) - (COLS - 1) / 2) * CELL, y = ((rows - 1) / 2 - Math.floor(i / COLS)) * CELL;
+    const CELL = 190;
+    let cols, rows;
+    const models = items.map((item) => {
       const holder = new THREE.Group();
-      holder.position.set(x, y, 0);
       holder.add(item.root);
       scene.add(holder);
       const label = document.createElement('div');
@@ -136,7 +144,14 @@
       gl.setSize(w, h);
       composer.setSize(w, h);
       camera.aspect = w / h;
-      const needH = Math.max(rows * CELL, (COLS * CELL) / camera.aspect) * 1.05;
+      // As many columns as suit the window's shape, so that everything is as large as it can be.
+      cols = items.length <= 4 ? items.length : Math.max(4, Math.round(Math.sqrt(items.length * camera.aspect)));
+      rows = Math.ceil(items.length / cols);
+      for (const [i, m] of models.entries()) m.holder.position.set(((i % cols) - (cols - 1) / 2) * CELL, ((rows - 1) / 2 - Math.floor(i / cols)) * CELL, 0);
+      const needH = Math.max(rows * CELL, (cols * CELL) / camera.aspect) * 1.05;
+      // Names no wider than a ship's place, and smaller where that is narrow.
+      const place = (CELL / needH) * h;
+      for (const m of models) { m.label.style.width = `${place * 0.94}px`; m.label.style.fontSize = `${Math.max(7, Math.min(13, place / 9))}px`; }
       const dist = needH / 2 / Math.tan((camera.fov * Math.PI) / 360);
       if (top) camera.position.set(0, 0, dist); else camera.position.set(0, -dist * 0.55, dist * 0.85);
       camera.lookAt(0, 0, 0);
@@ -212,13 +227,12 @@
       document.body.appendChild(hint);
       const m = models[0];
       let wanted = m.item.id;
-      addEventListener('keydown', async (e) => {
+      addEventListener('keydown', (e) => {
         const step = { ArrowLeft: -1, ArrowRight: 1 }[e.key];
         if (!step || e.altKey || e.ctrlKey || e.metaKey || e.shiftKey) return; // (Alt or Cmd with an arrow is the browser's Back)
         e.preventDefault();
         const id = wanted = allIds[(allIds.indexOf(wanted) + step + allIds.length) % allIds.length];
-        const cfg = await loadShip(id);
-        if (id !== wanted) return; // another press came first
+        const cfg = loadShip(id);
         m.holder.remove(m.item.root);
         freeTree(m.item.root);
         m.item = shipItem(cfg);
@@ -238,7 +252,7 @@
         if (!m.item.upright) m.item.root.rotation.z = (top ? Math.PI / 2 : t * spin + i * 0.5) + yaw;
         m.holder.rotation.x = tilt;
         m.item.update(t, dt);
-        v.set(m.holder.position.x, m.holder.position.y - CELL * 0.45, 0).project(camera);
+        v.set(m.holder.position.x, m.holder.position.y - CELL * 0.34, 0).project(camera);
         m.label.style.left = `${(v.x * 0.5 + 0.5) * innerWidth}px`;
         m.label.style.top = `${(-v.y * 0.5 + 0.5) * innerHeight}px`;
       }

@@ -1,0 +1,28 @@
+// The config for the pages beside the game (tools/ship-gallery.html, tools/sound-board.html): the game's own files
+// with the player's saved tweaks on top, as the game reads them. It only reads what is saved: updating old tweaks,
+// and telling the player about it, is left to the game (src/boot.ts).
+
+import { loadConfig } from './config.ts';
+import { readShipped } from './shipped-config.ts';
+import { browserStorage } from './storage.ts';
+import { TweakStore, tweakedReadJson, type TweakStorage } from './tweaks.ts';
+import type { Config } from './types.ts';
+
+export interface PageConfig {
+  config: Config;
+  /** Whether any saved tweak is in it. */
+  tweaked: boolean;
+  /** Why the saved tweaks were left out, if they would not load. */
+  problem?: string;
+}
+
+/** `search`: the page's query, where ?notweaks leaves the tweaks out. */
+export function pageConfig(search: string, storage: TweakStorage | null = browserStorage()): PageConfig {
+  const readOnly: TweakStorage = { getItem: (key) => storage?.getItem(key) ?? null, setItem: () => {}, removeItem: () => {} };
+  const files = new URLSearchParams(search).has('notweaks') ? {} : new TweakStore(readOnly).load();
+  try {
+    return { config: loadConfig(tweakedReadJson(readShipped, files)), tweaked: Object.keys(files).length > 0 };
+  } catch (e) {
+    return { config: loadConfig(readShipped), tweaked: false, problem: `Your saved tweaks are left out: ${(e as Error).message}` };
+  }
+}

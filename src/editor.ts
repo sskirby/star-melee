@@ -23,6 +23,12 @@ const MODIFIERS = ['Shift', 'Control', 'Alt', 'AltGraph', 'Meta', 'CapsLock'];
 /** There Ctrl+F moves the cursor, and Cmd+F searches. */
 const ON_MAC = /Mac/.test(navigator.platform);
 
+/** The page beside the game that shows or plays what a file holds. */
+function previewOf(path: string): { label: string; href: string } | undefined {
+  if (path.startsWith('config/ships/')) return { label: 'Hull gallery ↗', href: 'tools/ship-gallery.html' };
+  if (path === 'config/sound.json') return { label: 'Sound board ↗', href: 'tools/sound-board.html' };
+}
+
 export interface ConfigEditorOptions extends Omit<ConfigEditsOptions, 'view' | 'reload'> {
   /** The #tweaks overlay. */
   root: HTMLElement;
@@ -71,6 +77,7 @@ export class ConfigEditor implements EditsView {
             <div class="bar">
               <span class="path"></span>
               <span class="grow"></span>
+              <a class="preview" target="_blank" title="Opens in a new tab, with your saved tweaks" hidden></a>
               <button class="btn-default" title="Put this file back the way the game ships it">Restore default</button>
             </div>
             <div class="code">
@@ -186,6 +193,9 @@ export class ConfigEditor implements EditsView {
     this.text.show(edits.text, { label: `Text of ${path}`, originals: { shipped: edits.defaultText, saved: edits.savedText }, afresh: another });
     if (another) $(this.root, '.file').scrollTop = 0;
     was.textContent = path;
+    const preview = previewOf(path), link = $<HTMLAnchorElement>(this.root, '.preview');
+    link.hidden = !preview;
+    if (preview) { link.textContent = preview.label; link.href = preview.href; }
     $(this.root, '.newship').hidden = !path.startsWith('config/ships/') || path === SHIP_LIST;
     this.showHelp();
     $(this.root, '.btn-default').textContent = edits.defaultText ? 'Restore default' : 'Delete ship';

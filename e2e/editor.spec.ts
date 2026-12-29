@@ -551,3 +551,19 @@ test('the editor explains the field under the cursor', async ({ page }) => {
   await expect(help.locator('.field')).toHaveText('turnRate');
   await expect(help.locator('.doc')).toContainText('degrees per second');
 });
+
+test('a ship file links to the hull gallery, which shows the saved tweaks', async ({ page, context }) => {
+  await openGame(page, { tweaks: { [TALON]: { name: 'My Talon' } } });
+  await openEditor(page, TALON);
+  const [gallery] = await Promise.all([context.waitForEvent('page'), page.click('#tweaks .preview')]);
+  await expect(gallery.locator('#labels')).toContainText('My Talon', { timeout: 60_000 });
+  await expect(gallery.locator('#note')).toHaveText('With your saved config tweaks.');
+});
+
+test('the sound file links to the sound board, which plays the recipes', async ({ page, context }) => {
+  await openGame(page);
+  await openEditor(page, 'config/sound.json');
+  const [board] = await Promise.all([context.waitForEvent('page'), page.click('#tweaks .preview')]);
+  await board.locator('.card button').first().click();
+  await expect(board.locator('.card .stats').first()).toContainText('peak');
+});
