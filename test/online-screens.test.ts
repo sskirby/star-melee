@@ -1248,6 +1248,10 @@ for (const [me, [seat, sit]] of SEATS.entries()) {
     (await theyAsked()).p.assertSays('over', 'Your opponent wants a rematch.');
   });
 
+  test(`a screen reader tells ${who} when the other one wants a rematch`, async () => {
+    (await theyAsked()).p.assertSays('announcer', 'Your opponent wants a rematch.');
+  });
+
   test(`a "ready" outlasts ${who} going back to the picker`, async () => {
     const { p, r, them } = await theyAsked();
     p.game.showMenu();

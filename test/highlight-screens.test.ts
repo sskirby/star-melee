@@ -124,6 +124,13 @@ test('where H flies a ship, it does not play them, and the button does not name 
   assert.equal(p.game.rewatch.reel, null);
 });
 
+test('where H mutes the sound, it does not play them, and the button does not name it', async () => {
+  const p = await skipped(({ game }) => { game.config.controls.mute = 'KeyH'; });
+  assert.equal(p.text('btn-highlights'), 'Watch highlights');
+  p.press('KeyH');
+  assert.equal(p.game.rewatch.reel, null);
+});
+
 test('a fight without highlights has no button for them', async () => {
   assert.ok(!(await over('shot')).shows('btn-highlights'));
 });

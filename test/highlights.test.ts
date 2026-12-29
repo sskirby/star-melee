@@ -205,6 +205,12 @@ test('a loss that is a highlight in two ways is told in the better one', () => {
   assert.deepEqual(kinds(fight(loss('A', 0, 10, { taken: 20, dealt: 0, killer: { id: 1, ship: 'Hero', distance: 2000 } }))), ['snipe']);
 });
 
+test('of a close call and a long shot at the same moment, the close call is told', () => {
+  const story = won(0.1);
+  story.losses[0].killer!.distance = 900;
+  assert.deepEqual(kinds(story), ['close']);
+});
+
 test('moments close together are played as one, each with its line as its ship is lost', () => {
   const story = fight(crash('A', 0, 10), crash('B', 1, 13)), clips = highlightsOf(story, rules());
   assert.equal(clips.length, 1);
@@ -338,15 +344,34 @@ test('what ships cost each other is added up', () => {
   assert.deepEqual([log.losses[0].dealt, log.losses[0].taken], [3, t.crewMax]);
 });
 
-test('corrosion is the doing of whoever left it, not of whoever hit the ship last', () => {
+/** A Bastion Carrier has just been corroded by a Hex Bloom, whose partner, a Talon, faces it from the other side. No shot is left. */
+function corroded() {
   const w = new World(still, seated(['hex_bloom', 'bastion_carrier', 'talon_interceptor'].map(byId), { sides: [0, 1, 0] }), { seed: 2 }), [bloom, t, talon] = w.ships, log = new FightLog(w);
   Object.assign(bloom, { x: 0, y: 400, vx: 0, vy: 0, angle: radians(0) });
   Object.assign(t, { x: 250, y: 400, vx: 0, vy: 0 });
-  for (let i = 0; i < 300 && !t.dots.length; i++) hold(w, w.dt, [{ primary: true }], bloom, t);
+  Object.assign(talon, { x: 500, y: 400, vx: 0, vy: 0, angle: radians(Math.PI) });
+  for (let i = 0; i < 300 && !t.dots.length; i++) hold(w, w.dt, [{ primary: true }], bloom, t, talon);
   w.projectiles.length = 0; // (or one of them takes the last crew)
+  return { w, bloom, t, talon, log };
+}
+
+test('corrosion is the doing of whoever left it, not of whoever hit the ship last', () => {
+  const { w, bloom, t, talon, log } = corroded();
   w.damageShip(t, 1, t.x, t.y, null, talon);
   t.crew = 1;
-  hold(w, 3, [{}], bloom, t);
+  hold(w, 3, [{}], bloom, t, talon);
+  log.look(1);
+  assert.equal(log.losses[0].killer?.id, bloom.id);
+});
+
+test('a plain shot that hits a corroded ship does not take over the corrosion', () => {
+  const { w, bloom, t, talon, log } = corroded(), { crew } = t, { left } = t.dots[0];
+  for (let i = 0; i < 60 && t.crew === crew; i++) hold(w, w.dt, [{}, {}, { primary: true }], bloom, t, talon);
+  assert.ok(t.crew < crew, 'the shot has hit');
+  assert.equal(t.dots[0].left, left, 'it was not the corrosion');
+  w.projectiles.length = 0;
+  t.crew = 1;
+  hold(w, 3, [{}], bloom, t, talon);
   log.look(1);
   assert.equal(log.losses[0].killer?.id, bloom.id);
 });

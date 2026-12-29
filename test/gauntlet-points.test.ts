@@ -5,6 +5,7 @@ import { openGame } from './bare-game.ts';
 import { inALine } from './helpers.ts';
 import { GauntletRun } from '../src/gauntlet.ts';
 import { pointsParts } from '../src/gauntlet-points.ts';
+import type { Skill } from '../src/skill.ts';
 import type { StopKind } from '../src/types.ts';
 
 /** The numbers in the parts, added up: "Easy pilot 100, weaker ship −12, crew left +31". */
@@ -22,12 +23,12 @@ test('the parts of every win add up to its points, whatever the ship and the sto
   }
 });
 
-/** A run with these at its first stop, after a win with all the crew. */
-async function won(ship: string, stop: { stops?: StopKind[]; boss?: true } = {}) {
+/** A run with these at its first stop, after a win with all the crew. `skill`: how well the opponent flies, if not as at any first stop. */
+async function won(ship: string, stop: { stops?: StopKind[]; boss?: true; skill?: Skill } = {}) {
   const { game: { config } } = await openGame();
   inALine(config);
   const [first, , , boss] = (await openGame()).game.config.gauntlet.fights;
-  Object.assign(config.gauntlet.fights[0], stop.stops && { stops: stop.stops }, stop.boss && { stops: boss.stops, boss: boss.boss }, { skill: first.skill });
+  Object.assign(config.gauntlet.fights[0], stop.stops && { stops: stop.stops }, stop.boss && { stops: boss.stops, boss: boss.boss }, { skill: stop.skill ?? first.skill });
   const own = config.ships.find((s) => s.id === ship)!, run = new GauntletRun(own, config, 5);
   run.record(own.crew);
   return run;
@@ -39,6 +40,11 @@ test('a weaker opponent takes points off', async () => {
 
 test('a stronger opponent adds points', async () => {
   assert.equal(pointsParts(await won('iron_swarm')), 'Easy pilot 100, stronger ship +29, crew left +64');
+});
+
+test('a better pilot is worth more points', async () => {
+  const parts = pointsParts(await won('talon_interceptor', { skill: 'hard' }));
+  assert.ok(parts.startsWith('Hard pilot 300, '), parts);
 });
 
 test('a boss is called one', async () => {
