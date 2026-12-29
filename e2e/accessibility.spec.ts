@@ -76,11 +76,30 @@ test('messages and results reach a screen reader through a live region that is a
 /** The tab that is on, which opens the mode's options. */
 const TAB = '#mode-tabs [aria-pressed="true"]';
 
+async function toEditorByKeyboard(page: Page) {
+  for (const button of ['#btn-settings', '#btn-tweaks']) { await page.locator(button).focus(); await page.keyboard.press('Enter'); }
+  await expect(page.locator('#tweaks .cm-content')).toBeVisible();
+}
+
+test('the settings opened by their key, after the tweaks editor went for another screen, give the gear no focus', async ({ page }) => {
+  await noPixels(page);
+  await openGame(page);
+  await toEditorByKeyboard(page);
+  await page.evaluate(() => window.kirbyMelee.lobby.open()); // (as when a guest leaves meanwhile)
+  await expect(page.locator('#tweaks')).toBeHidden();
+  await page.evaluate(() => window.kirbyMelee.showMenu());
+  for (const [key, shown] of [['F10', true], ['Escape', false]] as const) {
+    await page.keyboard.press(key);
+    await page.evaluate(() => window.kirbyMelee.tick(1 / 60));
+    await expect(page.locator('#settings')).toBeVisible({ visible: shown });
+  }
+  await expect(page.locator('#btn-settings')).not.toBeFocused();
+});
+
 test('whoever went from the settings to the tweaks editor by keyboard is back on the gear as they close both', async ({ page }) => {
   await noPixels(page);
   await openGame(page);
-  for (const button of ['#btn-settings', '#btn-tweaks']) { await page.locator(button).focus(); await page.keyboard.press('Enter'); }
-  await expect(page.locator('#tweaks .cm-content')).toBeVisible();
+  await toEditorByKeyboard(page);
   for (const closed of ['#tweaks', '#settings']) {
     await page.keyboard.press('Escape');
     await page.evaluate(() => window.kirbyMelee.tick(1 / 60));

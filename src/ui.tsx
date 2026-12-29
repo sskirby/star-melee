@@ -128,6 +128,8 @@ function useReturnFocus(g: Game): void {
   const had = on?.id || on?.closest('#mode-options')?.id; // (few of a mode's options have one of their own)
   useLayoutEffect(() => {
     const before = was.current;
+    // (Out of the editor another way, as a guest leaves: nothing goes back to that page.)
+    if (forEditor.current && g.overlay !== 'tweaks' && g.overlay !== 'menu') { openers.current.delete(forEditor.current); forEditor.current = null; }
     if (before === page) return;
     was.current = page;
     let closed = before; // the one that was opened over what is up now, if this is the way back

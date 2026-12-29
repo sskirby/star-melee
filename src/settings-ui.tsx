@@ -32,6 +32,9 @@ const GearIcon = ({ className }: { className: string }) => (
 /** A guest plays with these files of their own, whatever the host has (OnlineSession.playWith). */
 const KEPT_BY_GUESTS = ['config/sound.json', 'config/net.json'];
 
+/** Online only the host has the editor, as the host's tweaks are everyone's. */
+const mayEdit = ({ online }: Game): boolean => !online || online.me === 0;
+
 /** Whose tweaks are in use, if any are. (No one's own are after ?notweaks.) */
 const tweaksOf = (g: Game): 'host' | 'own' | null => {
   const { online, tweaks } = g;
@@ -96,15 +99,15 @@ const DETAIL_NAMES: Readonly<Record<Detail, string>> = { auto: 'Auto', high: 'Hi
 
 /**
  * The way to the tweaks editor, which alone changes them: they are no settings (CLAUDE.md, "Where new code goes"). Only over the menu, as the editor would end a fight.
- * Online only the host has it, as the host's are everyone's. A phone has no room for the editor: it is only there for who has tweaks already, as their way back out.
+ * A phone has no room for the editor: it is only there for who has tweaks already, as their way back out.
  */
 function Tweaks({ g }: GameProps) {
-  const note = tweaksNote(g), mayEdit = !g.online || g.online.me === 0;
-  if (g.overlay !== 'menu' || (!note && !mayEdit)) return null;
+  const note = tweaksNote(g), may = mayEdit(g);
+  if (g.overlay !== 'menu' || (!note && !may)) return null;
   return (
     <Section title="Tweaks" className={cx(LOW, 'w-[900px] max-w-[96vw] shrink-0', !note && 'phone:[display:none]')}>
-      <Row label={mayEdit ? 'Change the ships and the rules' : 'Ships and rules'} hint={<>{note && <span id="tweaks-note" className="text-gold">{note}</span>}{mayEdit && ' Online, everyone plays with the host\'s.'}</>}>
-        {mayEdit && <Button id="btn-tweaks" onClick={() => g.openEditor()}>Open the tweaks editor</Button>}
+      <Row label={may ? 'Change the ships and the rules' : 'Ships and rules'} hint={<>{note && <span id="tweaks-note" className="text-gold">{note}</span>}{may && ' Online, everyone plays with the host\'s.'}</>}>
+        {may && <Button id="btn-tweaks" onClick={() => g.openEditor()}>Open the tweaks editor</Button>}
       </Row>
     </Section>);
 }
@@ -145,7 +148,7 @@ export function SettingsPage({ g, wait }: GameProps & { wait?: ReactNode }) {
           </div>
         </Section>
       </div>
-      <p className="m-0 shrink-0 text-xs opacity-65">Saved in this browser. Online, every player has their own.{g.overlay !== 'menu' && tweaksOf(g) && <span id="tweaks-on" className="text-gold"> {tweaksOf(g) === 'host' ? 'The host\'s tweaks are on.' : 'Your tweaks are on: change them from the main menu.'}</span>}</p>
+      <p className="m-0 shrink-0 text-xs opacity-65">Saved in this browser. Online, every player has their own.{g.overlay !== 'menu' && tweaksOf(g) && <span id="tweaks-on" className="text-gold"> {tweaksOf(g) === 'host' ? 'The host\'s tweaks are on.' : mayEdit(g) ? 'Your tweaks are on: change them from the main menu.' : 'Your tweaks are on.'}</span>}</p>
       <Tweaks g={g} />
     </SidePage>);
 }

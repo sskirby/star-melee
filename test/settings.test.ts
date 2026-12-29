@@ -494,6 +494,14 @@ test('the settings over a pause say that tweaks are on, and where to change them
   assert.equal((await pausedWithTweaks()).text('tweaks-on'), 'Your tweaks are on: change them from the main menu.');
 });
 
+test('the settings do not send a guest with sounds of their own to an editor that only the host has', async () => {
+  const p = await openGame({ tweaks: { 'config/sound.json': { masterVolume: 0.3 } } });
+  asGuest(p, {});
+  p.game.setOverlay('over');
+  p.game.openSidePage('settings');
+  assert.equal(p.text('tweaks-on'), 'Your tweaks are on.');
+});
+
 test('closing the config editor goes back to the settings it was opened from', async () => {
   const p = await settingsOverMenu();
   p.game.openEditor();
