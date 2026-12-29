@@ -18,6 +18,7 @@ for (const [what, says, set] of [
   ['a melee against a mission', 'Melee▾PvE', (g) => { g.setMode('melee'); g.seating.setSides('pve'); }],
   ['a melee of two teams, with its goal', 'Melee▾Two teams · Convoy', (g) => { g.setMode('melee'); g.seating.setSides('teams'); g.seating.setGoal({ kind: 'convoy' }); }],
   ['a melee of two teams, the last of which wins', 'Melee▾Two teams', (g) => g.pickSides('teams')],
+  ['a duel after two teams with a goal', 'Melee▾Duel', (g) => { g.pickSides('teams'); g.seating.setGoal({ kind: 'convoy' }); g.pickSides('duel'); }],
   ['a gauntlet for one', 'Gauntlet▾One player', (g) => g.setMode('gauntlet')],
   ['a gauntlet for two', 'Gauntlet▾Two players', (g) => { g.setMode('gauntlet'); g.coop.setTogether(true); }],
   ['a campaign, which has no options', 'Campaign', (g) => g.setMode('campaign')],
@@ -112,7 +113,7 @@ for (const sides of ['duel', 'teams'] as const) {
     game.setMode(game.modeOf('melee'));
     assert.equal(game.sides, sides);
   });
-  test(`...also on the next visit: ${sides}`, async () => {
+  test(`the melee's tab still has its sides on the next visit: ${sides}`, async () => {
     const { game } = await openGame({ saved: (await onGauntlet()).page.localStorage.all() });
     assert.equal(game.mode, 'gauntlet');
     game.setMode(game.modeOf('melee'));

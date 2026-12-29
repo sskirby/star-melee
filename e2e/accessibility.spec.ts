@@ -135,6 +135,19 @@ test('the options of a mode have the focus of whoever opens them from the keyboa
   expect(await page.evaluate(() => !!document.activeElement!.closest('#players')), 'on what comes next').toBe(true);
 });
 
+for (const [what, focus, after] of [
+  ['takes away the button', '[data-goal="tug"]', () => window.kirbyMelee.pickSides('duel')],
+  ['disables the button', '[data-level="high"]', () => { Object.defineProperty(window.kirbyMelee, 'maySetArena', { value: false }); window.kirbyMelee.pickSides('free'); }],
+] as const) test(`the focus stays in the options of a mode when another player's change ${what} that has it`, async ({ page }) => {
+  await noPixels(page);
+  await openGame(page);
+  await page.evaluate(() => window.kirbyMelee.pickSides('teams'));
+  await keyboard(page).open(TAB);
+  await page.locator(focus).focus();
+  await page.evaluate(after);
+  await expect(page.locator('#sides [aria-pressed="true"]')).toBeFocused();
+});
+
 test('whoever picks other sides from the keyboard stays on that button', async ({ page }) => {
   await noPixels(page);
   await openGame(page);

@@ -103,7 +103,7 @@ function Modes({ g }: { g: Game }) {
     // (Set tighter, as these are the longest words: they fit a tablet without scrolling.)
     <Grid className="leading-tight">
       <Topic title="Melee" className="min-[560px]:col-span-2">
-        <p><b>Sides</b> says who fights: a duel, or up to four at once, free for all, in two teams or together against a mission (PvE). When a ship is lost, the next comes in through a gate. The last with ships left wins; a mission has its own goal.</p>
+        <p><b>Sides</b> says who fights: a duel of one ship each, or up to four players with several, free for all, in two teams or together against a mission (PvE). When one of those is lost, the next comes in through a gate. The last with ships left wins; a mission has its own goal.</p>
         <p>Two teams can fight for something else instead:</p>
         <ul className="m-0 pl-4">{GOAL_KINDS.filter((kind) => kind !== 'last').map((kind) => <li key={kind}>{goalIntro(missions, { kind, attackers: g.seating.goal.attackers })}</li>)}</ul>
       </Topic>

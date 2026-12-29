@@ -81,8 +81,8 @@ export type SessionMessage =
    */
   | { type: 'mode'; mode: MatchMode; n: number }
   /**
-   * A player asks for a melee, or in one for another mode. That changes who has which seat, so only the host does it: it
-   * answers with its 'view', and with 'mode' to whoever plays on with it for two. In a melee also for other `sides`, another `mission` for the one team, or another `goal` for two.
+   * A player asks for a melee, perhaps with certain `sides`, or in one for another mode. That changes who has which seat, so only the host does it: it
+   * answers with its 'view', and with 'mode' to whoever plays on with it for two. In a melee also for another `mission` for the one team, or another `goal` for two.
    */
   | { type: 'ask-mode'; mode: MatchMode; sides?: MeleeSides; mission?: MissionChoice; goal?: GoalChoice }
   /** A player in a melee between two teams asks the host for other ships for theirs, to keep the ship in place `at` (`on`) or let go of it, or to change sides. `team` is what they saw: another one has been drawn since if it isn't that. */

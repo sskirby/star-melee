@@ -449,7 +449,7 @@ export abstract class MatchFlow {
     if (sides === 'duel') { this.setMode('duel'); return; }
     if (!this.mayPickMode) return;
     if (this.mode !== 'melee' && this.online && this.online.me !== 0) { this.online.askMode('melee', { sides }); return; }
-    this.setMode('melee');
+    if (this.mode !== 'melee') this.setMode('melee');
     this.seating.setSides(sides);
   }
 
@@ -983,6 +983,7 @@ export abstract class MatchFlow {
     // (The seats of this keyboard are back on leaving, as the menu's own mode is: leaveOnline.)
     this.seating.goOnline(me);
     if (this.mode === 'melee') this.mode = 'duel';
+    this.lastFight = 'duel'; // (the same for everyone)
     const { hostTweaks } = this.online ?? {}; // (a guest back in the same room still plays with them, and is not sent them again)
     this.online = new OnlineSession(this, link, me, code);
     if (me !== 0) this.online.hostTweaks = hostTweaks;

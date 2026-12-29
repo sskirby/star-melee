@@ -325,7 +325,7 @@ Every `config/sound.json` setting outside the recipes, including every event nam
 
 ## Melee
 
-A match in which two to four players all fight at once, or one to four against a mission. Pick **Melee** at the top of the menu.
+A match in which two to four players all fight at once, or one to four against a mission. Pick other **Sides** than **Duel** among the options that the **Melee** tab opens.
 
 At one keyboard it is you, one other person at most (**Add player 2**) and computer pilots in the other seats (**Add computer**).
 On a phone or tablet it is you against computers.

@@ -44,11 +44,13 @@ export function ModeTabs({ g }: GameProps) {
 function ModeOptions({ g, open }: GameProps & { open: boolean }) {
   const { Options, intro, introVaries } = menuScreens(g), box = useRef<HTMLDivElement>(null), was = useRef(open);
   // Whoever opens it with the keyboard is in it, and back on the tab as they close it.
-  const hadFocus = was.current && !open && !!box.current?.contains(document.activeElement);
+  const inside = was.current && !!box.current?.contains(document.activeElement), hadFocus = inside && !open;
   useLayoutEffect(() => {
     const opened = open && !was.current;
     was.current = open;
-    if (opened && document.activeElement?.matches(TAB_ON)) (box.current?.querySelector<HTMLElement>('[aria-pressed="true"]:enabled') ?? box.current?.querySelector<HTMLElement>('button:enabled'))?.focus(); // (what is picked, so that a second press changes nothing)
+    // (Another player's change can take away or disable the button that has the focus.)
+    const lost = open && inside && !document.activeElement?.matches('#mode-options :enabled');
+    if (lost || (opened && document.activeElement?.matches(TAB_ON))) (box.current?.querySelector<HTMLElement>('[aria-pressed="true"]:enabled') ?? box.current?.querySelector<HTMLElement>('button:enabled'))?.focus(); // (what is picked, so that a second press changes nothing)
     if (hadFocus && g.overlay === 'menu') document.querySelector<HTMLElement>(TAB_ON)?.focus();
   });
   useEffect(() => {

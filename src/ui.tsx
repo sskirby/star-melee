@@ -418,7 +418,7 @@ function Menu({ g }: GameProps) {
               : g.spectating
               ? <Hint className="spectating">{watchingNote(g)}</Hint>
               : g.online?.me === 0 && !melee && g.online.watcherCount > 0
-              ? <Hint className="to-melee">Someone is watching. In a Melee, up to four can play at once.</Hint>
+              ? <Hint className="to-melee">Someone is watching. In a Free for all, up to four can play at once.</Hint>
               : g.online
               ? <Hint>{!g.touchUi ? 'Online: pick with either set of keys' : melee ? 'Online: keep the ships you like' : 'Online: tap your ship'}, then press ready. {melee ? 'The match starts when everyone is.' : 'The match starts when you both are.'}</Hint>
               : g.touchUi

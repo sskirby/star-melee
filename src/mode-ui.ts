@@ -20,7 +20,7 @@ export interface ModeScreens {
   /** What it is, in a line or two over the columns. `introClass`: how wide, if not as the others. */
   intro: (g: Game) => string;
   introClass?: string;
-  /** What there is to choose about it as a whole, a row (SwitchRow) for each: its tab opens them. And what is picked, in the two or three words that fit under the tab's name: '' if there is nothing to choose for now. */
+  /** What there is to choose about it as a whole, a row (SwitchRow) for each: its tab opens them. And what is picked, in the few words that fit under the tab's name: '' if there is nothing to choose for now. */
   Options?: Screen;
   picked?: (g: Game) => string;
   /** Do those choices change what `intro` says? Then it stands under them too. */

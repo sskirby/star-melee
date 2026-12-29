@@ -3,7 +3,7 @@
 // the keys on their way, and who is waited for, are in test/lockstep-company.test.ts.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { room, browser, sleepThrough, wait, type Room, type RoomLink } from './room.ts';
+import { room, browser, meet, sleepThrough, wait, type Room, type RoomLink } from './room.ts';
 import { SPECTATOR } from '../src/protocol.ts';
 import { hashWorld } from '../src/netstate.ts';
 import type { FakeGame } from './fakes/game.ts';
@@ -916,6 +916,27 @@ test('a guest who picks a duel among the sides makes a melee one for both', asyn
   r.guest.pickSides('duel');
   r.settle();
   assert.deepEqual(r.all((g) => g.sides), ['duel', 'duel']);
+});
+
+test('in a room that begins on a gauntlet, the melee\'s tab means the same to both, whatever each had before', async () => {
+  const [host, guest] = [await browser(), await browser()];
+  host.pickSides('teams');
+  for (const g of [host, guest]) g.setMode('gauntlet');
+  host.coop.setTogether(true);
+  const r = await meet(host, guest);
+  assert.deepEqual(r.all((g) => [g.mode, g.modeOf('melee')]), [['gauntlet', 'duel'], ['gauntlet', 'duel']]);
+});
+
+test('after a room that went from a melee to a gauntlet, the melee\'s tab is back on the duel of the player\'s own menu', async () => {
+  const guest = await browser();
+  guest.setMode('gauntlet');
+  const r = await meet(await browser(), guest);
+  r.host.pickSides('free');
+  r.settle();
+  r.host.setMode('gauntlet');
+  r.settle();
+  guest.leaveOnline();
+  assert.deepEqual([guest.mode, guest.modeOf('melee')], ['gauntlet', 'duel']);
 });
 
 test('a spectator can\'t make a duel a melee', async () => {

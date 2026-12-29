@@ -313,7 +313,7 @@ test('a host with someone watching a duel hears of the melee, until they pick it
   p.assertNeverSays('menu-bar', 'Someone is watching');
   p.game.setMode('duel');
   r.settle();
-  p.assertSays('menu-bar', 'Someone is watching. In a Melee, up to four can play at once.');
+  p.assertSays('menu-bar', 'Someone is watching. In a Free for all, up to four can play at once.');
 });
 
 test('a guest still reading the result sees it as it was, though the host has changed the room or gone back to duels', async () => {
