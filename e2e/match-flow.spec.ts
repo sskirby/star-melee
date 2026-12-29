@@ -198,6 +198,8 @@ test('the sound button can be pressed by key, and the key that turns the sound o
   await openGame(page);
   const muted = () => page.evaluate(() => window.kirbyMelee.sound.muted);
   await page.locator('#sound-toggle').focus(); // (Tab would be a key press already)
+  // Sound is on a moment before the browser says so and the button is drawn again: a press in that moment counts too.
+  await page.evaluate(() => { window.kirbyMelee.sound.onChange = null; });
   await page.keyboard.down('Space');
   await expect.poll(() => page.evaluate(() => window.kirbyMelee.sound.status)).toBe('on');
   for (let i = 0; i < 3; i++) await page.keyboard.down('Space'); // held, so it repeats
