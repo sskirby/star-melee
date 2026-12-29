@@ -20,15 +20,15 @@ import type { GameConfig, ShipConfig } from '../src/types.ts';
 import { byId, calm, run, weightless } from './arena.ts';
 import { openGame } from './bare-game.ts';
 import { flyBattle, worldOf } from './campaign-player.ts';
-import { readJson, wellEquipped } from './helpers.ts';
+import { ability, readJson, wellEquipped } from './helpers.ts';
 import { FULL_TURN, fromDegrees, turned } from '../src/angles.ts';
 
 const loaded = loadConfig(readJson), { ships, game } = loaded, campaign = campaignRules(loaded), spec = campaign.tugs, kind = campaign.places.find((p) => p.id === 'tug')!;
 const A = byId('iron_swarm'), B = byId('chrome_raider'), SIDES = [0, 0, 1, 1], GO = { thrust: true };
 
-/** Two against two with a wreck between them. Nobody is hurt, unless they are to be. */
-function battle({ falls = false, rules = weightless as GameConfig, seed = 2, teamFleets = [[A, B], [B, A]] as ShipConfig[][], ...more }: WorldOptions & { falls?: boolean; rules?: GameConfig; teamFleets?: ShipConfig[][] } = {}): World & { hulk: Hulk } {
-  const w = new World(rules, teamSeats(teamFleets, SIDES), { seed, teamFleets, tug: { side: 0, spec, ...(falls ? { falls } : {}) }, ...more });
+/** Two against two with a wreck between them. Nobody is hurt, unless they are to be. `people`: the seats that aren't computers. */
+function battle({ falls = false, people = [], rules = weightless as GameConfig, seed = 2, teamFleets = [[A, B], [B, A]] as ShipConfig[][], ...more }: WorldOptions & { falls?: boolean; people?: number[]; rules?: GameConfig; teamFleets?: ShipConfig[][] } = {}): World & { hulk: Hulk } {
+  const w = new World(rules, teamSeats(teamFleets, SIDES).map((seat, i) => ({ ...seat, human: people.includes(i) })), { seed, teamFleets, tug: { side: 0, spec, ...(falls ? { falls } : {}) }, ...more });
   for (const s of w.ships) s.invuln = 9999;
   return Object.assign(w, { hulk: w.hulks[0] });
 }
@@ -323,6 +323,16 @@ test('a computer goes for the enemy that tows the wreck, before one that is near
   assert.equal(new AIPilot(w, a, 'normal').thief(), c);
 });
 
+test('a computer uses no tractor on the enemy that tows the wreck while another is nearer, which it would grip instead', () => {
+  const { w, a, c, d } = towedByFoe(), pulls = () => new AIPilot(w, a, 'normal').think().secondary;
+  a.cfg = byId('dominion_wedge'); a.energy = 40;
+  for (const one of [a, c, d]) Object.assign(one, { vx: 0, vy: 0 });
+  w.arena.place(a, 0, 1100); w.arena.place(c, 600, 1100); w.arena.place(d, -700, 1100);
+  assert.equal(pulls(), true);
+  w.arena.place(d, -500, 1100);
+  assert.equal(pulls(), false);
+});
+
 test('a computer doesn\'t go for one of its own side that tows the wreck', () => {
   const { w, d } = towedByFoe();
   assert.equal(new AIPilot(w, d, 'normal').thief(), null);
@@ -403,15 +413,14 @@ test('the nearest computer of a side fetches the wreck, and meets it further on 
   const w = battle({ rules: calm }), { hulk: h } = w, [near, far] = w.ships;
   w.arena.place(near, h.x - Math.sign(h.vx) * 500, h.y);
   w.arena.place(far, h.x - Math.sign(h.vx) * 900, h.y);
-  Object.assign(near, { vx: Math.sign(h.vx) * near.cfg.maxSpeed / 2, vy: 0 });
   const at = new AIPilot(w, near, 'normal').wreckToFetch()!;
   assert.ok(w.arena.dx(h, at) * Math.sign(h.vx) > 50, 'where it will be');
   assert.equal(new AIPilot(w, far, 'normal').wreckToFetch(), null);
 });
 
-/** The wreck is free. A partner is this far from it, at rest, and the computer is twice as far. */
+/** The wreck is free. A person on our side is this far from it, at rest, and the computer is twice as far. */
 function partnerNearer(gap: number) {
-  const w = battle({ rules: calm }), { hulk: h } = w, [partner, s] = w.ships, side = -Math.sign(h.vx);
+  const w = battle({ rules: calm, people: [0] }), { hulk: h } = w, [partner, s] = w.ships, side = -Math.sign(h.vx);
   w.arena.placeFrom(partner, h, fromDegrees(90 + side * 30), gap);
   w.arena.placeFrom(s, h, fromDegrees(90 + side * 30), gap * 2);
   for (const one of [partner, s]) Object.assign(one, { vx: 0, vy: 0 });
@@ -420,25 +429,38 @@ function partnerNearer(gap: number) {
   return { w, partner, flies, fetches: () => new AIPilot(w, s, 'normal').wreckToFetch() !== null };
 }
 
-test('a computer fetches the wreck when a partner who is nearer flies away from it', () => {
+test('a computer fetches the wreck when a person who is nearer flies away from it', () => {
   const { flies, fetches } = partnerNearer(500);
   flies(0.8, 180);
   assert.equal(fetches(), true);
 });
 
-test('a computer fetches the wreck when a partner who is nearer hardly moves', () => {
+test('a computer fetches the wreck when a person who is nearer hardly moves', () => {
   const { flies, fetches } = partnerNearer(500);
   flies(0.2);
   assert.equal(fetches(), true);
 });
 
-test('a computer leaves the wreck to a partner who is nearer and flies there, if not quite straight', () => {
+test('a computer leaves the wreck to a person who is nearer and flies there, if not quite straight', () => {
   const { flies, fetches } = partnerNearer(500);
   flies(0.8, 40);
   assert.equal(fetches(), false);
 });
 
-test('a computer leaves the wreck to a partner who is right by it, whatever they do', () => {
+test('a computer fetches the wreck when a person who is nearer flies past it', () => {
+  const { flies, fetches } = partnerNearer(500);
+  flies(0.8, 80);
+  assert.equal(fetches(), true);
+});
+
+test('a computer leaves the wreck to a person who flies there as fast as limpets let them', () => {
+  const { partner, flies, fetches } = partnerNearer(500), does = ability(byId('mire_leech'), 'secondary', 'summon').limpet!;
+  partner.limpets = Array.from({ length: 5 }, (_, id) => ({ id, does, x: 0, y: 0, r: 8, player: 2, hull: '#ffffff' }));
+  flies(0.25);
+  assert.equal(fetches(), false);
+});
+
+test('a computer leaves the wreck to a person who is right by it, whatever they do', () => {
   const { flies, fetches } = partnerNearer(250);
   flies(0.8, 180);
   assert.equal(fetches(), false);
