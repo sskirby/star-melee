@@ -88,6 +88,7 @@ export function SettingsPage({ g, wait }: GameProps & { wait?: ReactNode }) {
         <Section title="In a fight" className={cx(LOW, 'min-[640px]:col-span-2')}>
           <div className="grid grid-cols-1 gap-x-9 min-[640px]:grid-cols-2 phone:min-[800px]:grid-cols-3 phone:gap-x-4 phone:text-sm/4">
             <OnOff g={g} of="shipGauges" label="Crew and energy around ships" />
+            <OnOff g={g} of="shipMarks" label="Ship markers" hint="A symbol to call a ship by" />
             <OnOff g={g} of="gravityRings" label="Rings showing gravity" />
             <OnOff g={g} of="wayOut" label="Arrow out of deep gravity" />
             <OnOff g={g} of="roasts" label="Jokes" />

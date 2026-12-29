@@ -274,7 +274,7 @@ test('both players have their keys in their box', async () => {
 
 test('player 2\'s box is as big as player 1\'s, and bigger than a computer\'s', async () => {
   const { p } = await fourInTheFight();
-  assert.deepEqual([0, 1, 2, 3].map((i) => box(p, i).includes('w-[260px]')), [true, true, false, false]);
+  assert.deepEqual([0, 1, 2, 3].map((i) => box(p, i).includes('w-[274px]')), [true, true, false, false]);
 });
 
 test('player 2\'s box is mirrored to the last line', async () => {

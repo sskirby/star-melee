@@ -43,6 +43,7 @@ import { abilityOfType } from './abilities/index.ts';
 import { markSpots, type MarkSpot, type Sides } from './rock-marks.ts';
 import { WardView } from './views/ward.ts';
 import type { Box } from './ui-layout.ts';
+import { MARK_REACH } from './fx/ship-mark.ts';
 import { follow, followWorld, heldBy, isCrowd, maxViewHeight, OwnView, screenSpots, wayOut, type Spot, type View } from './framing.ts';
 import { FULL_TURN, fromDegrees } from './angles.ts';
 import { fightColors } from './sides.ts';
@@ -153,6 +154,8 @@ export class Renderer {
   private fight?: World;
   colors: readonly Color[] = [];
   get teamed(): boolean { return !!this.fight?.teamed; }
+  readonly marks: boolean = true;
+  get pixel(): number { return this.view.h / this.windowHeight; }
   /** Those of them being steered (see ViewHost). */
   steered: ReadonlySet<number> = new Set();
   /** Where the camera is for the middle copy of the arena, while the copies are drawn. */
@@ -357,7 +360,7 @@ export class Renderer {
   get arriving(): boolean { return !this.prepared || this.texturesPending > 0 || this.shaders.waiting || !!this.sky?.fadeIns.length; }
 
   /**
-   * Where each live ship, with its player ring and gauges, is on the screen as last drawn (the pause screen's dimming
+   * Where each live ship, with its player ring and gauges, and then each one's mark, is on the screen as last drawn (the pause screen's dimming
    * leaves these clear). A cloaked ship has none unless it is among the `revealed` (by default those drawn in full, `revealCloaked`): a clear circle would
    * show where it hides.
    */
@@ -365,9 +368,12 @@ export class Renderer {
     const ships = world.ships.flatMap((s) => {
       const view = this.shipView(s.id);
       const seen = s.cloak <= 0 || revealed.has(s.id);
-      return s.alive && seen && view ? [{ x: view.obj.position.x, y: view.obj.position.y, r: view.reach }] : [];
+      return s.alive && seen && view ? [view] : [];
     });
-    return screenSpots(this.arena, this.view, window.innerWidth, window.innerHeight, ships);
+    // Their marks come after them all: the first spots are the ships themselves.
+    const spots = [...ships.map((view) => ({ x: view.obj.position.x, y: view.obj.position.y, r: view.reach })),
+      ...ships.filter((view) => view.mark.mesh.visible).map((view) => ({ x: view.obj.position.x, y: view.obj.position.y - view.mark.down, r: MARK_REACH * this.pixel }))];
+    return screenSpots(this.arena, this.view, window.innerWidth, window.innerHeight, spots);
   }
 
   /** Where the ship is on the screen as last drawn. Null before it has been, and when it is out of view. */

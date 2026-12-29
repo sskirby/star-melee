@@ -39,6 +39,10 @@ export interface RockLook { kind: RockKind; color: THREE.Color }
 export interface ViewHost {
   /** Views add their meshes here. */
   root: THREE.Object3D;
+  /** How many arena units a CSS pixel on the screen is, for what stays the same size however far the camera is. */
+  pixel: number;
+  /** Whether ships carry their players' marks here: not where one is only shown off. */
+  marks: boolean;
   game: GameConfig;
   theme: Theme;
   /** Asteroid id -> the look it has from its parent, for the pieces of rocks broken since the last frame. */
