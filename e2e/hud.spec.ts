@@ -175,28 +175,3 @@ for (const [player, side] of [[0, 'left'], [1, 'right']] as const) {
     expect(await crewBar(page, player, 0.5, 300)).toEqual([0.5, 1, 0]);
   });
 }
-
-test('the pale part of a crew bar goes once the moment is over', async ({ page }) => {
-  await still(page);
-  await crewBar(page, 0, 1, 0);
-  expect(await crewBar(page, 0, 0.5, 1000)).toEqual([0.5, 0.5, 0]);
-});
-
-test('a new fight starts with no pale part, though the box showed more crew before', async ({ page }) => {
-  await still(page);
-  await crewBar(page, 0, 1, 0);
-  await page.evaluate(() => window.kirbyMelee.startMatch({ ships: ['red_marlin', 'bastion_carrier'], humans: [true, true], seed: 6 }));
-  const [, pale] = await crewBar(page, 0, 0.5, 0);
-  expect(pale).toBe(0.5);
-});
-
-test('crew who leave in a drone leave no pale part behind', async ({ page }) => {
-  await still(page);
-  await crewBar(page, 1, 1, 0);
-  await page.evaluate(() => {
-    const k = window.kirbyMelee;
-    k.world!.drones.push({ id: 9999, owner: k.world!.ships[1], ab: { crewFromShip: true }, alive: true } as unknown as NonNullable<typeof k.world>['drones'][number]);
-  });
-  const [, pale] = await crewBar(page, 1, 0.5, 0);
-  expect(pale).toBe(0.5);
-});

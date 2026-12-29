@@ -121,14 +121,14 @@ function HudPanel({ i, color, right = i > 0, small, spare, children }: { i: numb
 
 /**
  * A crew or energy bar. HudUpdates sets its `.fill` width and `.label` text every frame. A crew bar has a pale `.lost` under
- * the fill too, which gets the same width but waits before it moves, so that it shows for a moment what a hit took; and
+ * the fill too, which HudUpdates keeps wider for a moment, so that it shows what a hit took; and
  * HudUpdates marks a crew bar `data-low` when the ship is nearly lost, which turns it red and makes it pulse.
  */
 function HudBar({ kind, right, small }: { kind: 'crew' | 'energy'; right: boolean; small?: boolean }) {
   const colors = kind === 'crew' ? 'from-crew-start to-crew' : 'from-energy-start to-energy';
   return (
     <div className={cx(kind, 'group/bar relative overflow-hidden rounded-[3px] bg-track text-2xs data-low:motion-safe:animate-nudge phone:mt-0.5 phone:h-1.5', small ? 'mt-0.5 h-1.5' : 'mt-1 h-3.5 leading-3.5')}>
-      {kind === 'crew' && <div className={cx('lost absolute inset-y-0 bg-white/55 transition-[width] delay-500 duration-300 ease-out', right ? 'right-0' : 'left-0')}></div>}
+      {kind === 'crew' && <div className={cx('lost absolute inset-y-0 bg-white/55', right ? 'right-0' : 'left-0')}></div>}
       {/* Dark at the label's end, on both sides. */}
       <div className={cx('fill absolute inset-y-0 transition-[width] duration-100 ease-linear', right ? 'right-0 bg-linear-to-l' : 'left-0 bg-linear-to-r', colors, 'group-data-low/bar:from-danger group-data-low/bar:to-muted')}></div>
       <span className={cx('label relative px-1.5 [text-shadow:0_1px_2px_var(--color-black)] phone:[display:none]', small && '[display:none]')}></span>
