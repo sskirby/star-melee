@@ -168,6 +168,18 @@ test('two teams, their sides and a handicap are remembered', async () => {
   assert.deepEqual(again.seating.fleets.map((f) => f.budget), game.seating.fleets.map((f) => f.budget));
 });
 
+test('a handicap is still remembered after a visit without a melee', async () => {
+  const { p, game } = await teams();
+  game.seating.stepSideBudget(0, 1);
+  const [{ extra }] = game.seating.fleets;
+  game.setMode('duel');
+  const next = await openGame({ saved: p.page.localStorage.all() });
+  next.game.setSkill(1, 'hard');
+  const { game: again } = await openGame({ saved: next.page.localStorage.all() });
+  again.setMode('melee');
+  assert.deepEqual(again.seating.fleets.map((f) => f.extra), [extra, 0]);
+});
+
 test('two teams remembered from a visit that ended in another mode are there as soon as the melee is', async () => {
   const { p, game } = await teams();
   game.setMode('duel');
@@ -570,6 +582,34 @@ test('back from online play the teams of this keyboard are as they were', async 
   game.leaveOnline();
   game.setMode('melee');
   assert.deepEqual([sides(game), shipsOf(game)], before);
+});
+
+for (const [when, sides] of [['whose menu is on two teams', 'teams'], ['who went back to free for all', 'free']] as const) {
+  test(`the handicap of this keyboard is not for the room of a host ${when}`, async () => {
+    const { game } = await teams();
+    game.seating.stepSideBudget(0, 1);
+    game.seating.setSides(sides);
+    await meet<BareGame['game'], FakeGame>(game, await browser());
+    game.setMode('melee');
+    game.seating.setSides('teams');
+    assert.deepEqual(game.seating.fleets.map((f) => f.extra), [0, 0]);
+  });
+}
+
+test('back from online play the two teams from before a look at PvE are as they were', async () => {
+  const { game } = await teams(), before = shipsOf(game);
+  game.seating.setSides('pve');
+  await meet<BareGame['game'], FakeGame>(game, await browser());
+  game.leaveOnline();
+  game.setMode('melee');
+  game.seating.setSides('teams');
+  assert.deepEqual(shipsOf(game), before);
+});
+
+test('a guest shows no fleet with a ship that the host\'s new rules lack, until the host sends another', async () => {
+  const r = await online(2), { ships } = r.guest.config, [[lost]] = r.guest.seating.fleets.map((f) => f.team);
+  r.guest.useGameConfig({ ...r.guest.config, ships: ships.filter((s) => s.id !== lost) });
+  assert.deepEqual(r.guest.seating.fleets[0].team, []);
 });
 
 /** Two against two in a fight online, with a fifth who watches. */

@@ -415,6 +415,29 @@ test('a guest whose menu was on a melee plays what the host has picked', async (
   assert.deepEqual([game.mode, game.seating.crowd.length], ['duel', 0]);
 });
 
+test('a guest has no seats until the host says who sits there', async () => {
+  const { p, game } = await withPlayer2();
+  goOnline(p, 1);
+  game.setMode('melee', { fromNet: true });
+  assert.deepEqual(game.seating.crowd, []);
+});
+
+test('a guest whose own menu was on two teams joins without any', async () => {
+  const { p, game } = await melee();
+  game.seating.setSides('teams');
+  goOnline(p, 1);
+  assert.equal(game.seating.sides, 'free');
+});
+
+test('a guest who connected again before leaving still has the teams of this keyboard back', async () => {
+  const { p, game } = await withPlayer2(), before = game.seating.crowd.map((s) => s.team);
+  goOnline(p, 1);
+  game.online!.close();
+  goOnline(p, 1);
+  game.leaveOnline();
+  assert.deepEqual(game.seating.crowd.map((s) => s.team), before);
+});
+
 test('a guest who leaves finds the seats of this keyboard again', async () => {
   const { p, game } = await withPlayer2();
   goOnline(p, 1);

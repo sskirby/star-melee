@@ -1,7 +1,7 @@
 // Who sits down for a melee on the menu, at this keyboard or online: the players and computers, who is on which side, what the sides fight
 // about, and the ships that each player or team brings, for what they may cost. MatchFlow has it as `seating`; the other modes' picks are its `pair`.
-// Online the host's word goes: a guest's page asks for a change (OnlineSession.askMode, askFleet) and shows what it is told.
-// How the fight starts from it: src/modes/melee.ts. The menu's columns: src/melee-ui.tsx. How fleets are drawn and priced: src/fleets.ts.
+// Online the host's word goes on all that is shared: a guest's page asks for a change to it (OnlineSession.askMode, askFleet) and shows what it is told.
+// How the fight starts from it: src/modes/melee.ts, and online src/online.ts (maybeStart, beginMatch). The menu's columns: src/melee-ui.tsx. How fleets are drawn and priced: src/fleets.ts.
 
 import type { LocalChoices, SeatChoice } from './choices.ts';
 import { drawFleet, fitFleets, keptOf, sideBudget, sideSizes, takeSides, toggleKept, usualBudget, type Fleet, type SideFleet } from './fleets.ts';
@@ -67,7 +67,7 @@ export class MeleeSeating {
     this.settleTeams();
   }
 
-  /** A melee was picked on the menu. */
+  /** The menu is on a melee from now on. (A guest's page has its seats and teams from the host.) */
   open(): void {
     if (!this.game.online && !this.crowd.length) this.sitDown();
     this.settleTeams();
@@ -185,7 +185,7 @@ export class MeleeSeating {
   }
 
   /** Whether there was room for a step: at the limit nothing changes. */
-  changeBudget(pick: PlayerPick, dir: number): boolean {
+  private changeBudget(pick: PlayerPick, dir: number): boolean {
     const b = this.withinBudgets(pick.budget + dir * this.game.config.teams.budgetStep);
     if (b === pick.budget) return false;
     pick.budget = b;

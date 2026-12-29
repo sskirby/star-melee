@@ -944,7 +944,7 @@ export abstract class MatchFlow {
   }
 
   private newSession(link: Channel, me: number, code: string): void {
-    // (The seats of this keyboard are back on leaving, as the menu's own mode is: restoreChoices.)
+    // (The seats of this keyboard are back on leaving, as the menu's own mode is: leaveOnline.)
     this.seating.goOnline(me);
     if (this.mode === 'melee') this.mode = 'duel';
     const { hostTweaks } = this.online ?? {}; // (a guest back in the same room still plays with them, and is not sent them again)

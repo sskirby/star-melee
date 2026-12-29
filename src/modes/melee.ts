@@ -1,5 +1,5 @@
 // A melee: up to four players in one fight, each with their whole team, ship after ship, or two teams with a fleet each, or one
-// that takes on a mission (src/missions.ts). Two teams may have a goal besides (src/goals.ts). Who sits down for one, and what they bring, is picked on the menu (MatchFlow); online the room says (src/online.ts, src/melee.ts).
+// that takes on a mission (src/missions.ts). Two teams may have a goal besides (src/goals.ts). Who sits down for one, and what they bring, is picked on the menu (src/melee-seating.ts); online the room says (src/online.ts, src/melee.ts).
 
 import type { PlayerPick } from '../match-flow.ts';
 import { goalFight, type GoalChoice } from '../goals.ts';

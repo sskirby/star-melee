@@ -370,7 +370,8 @@ test('the running score of a melee outlasts the host\'s reload', async () => {
   assert.deepEqual(here.map((g) => g.tally.wins), here.map(() => [1, 2, 0]));
 });
 
-test('what each player\'s team may cost outlasts the host\'s reload', async () => {
+/** The host of a melee, back from a reload in it. The third player's team may cost more than the others'. */
+async function dearerThird(): Promise<Room> {
   const r = await meleePicker();
   r.host.seating.stepBudget(2, 1);
   r.settle();
@@ -378,6 +379,17 @@ test('what each player\'s team may cost outlasts the host\'s reload', async () =
   r.watchers[0].online!.setReady();
   r.settle();
   await reloaded(r);
+  return r;
+}
+
+test('what each player\'s team may cost outlasts the host\'s reload', async () => {
+  const r = await dearerThird();
+  assert.deepEqual(r.host.seating.crowd.map((p) => p.budget), [60, 60, 65]);
+});
+
+test('what each player\'s team may cost also outlasts other rules that the host brings in after a reload', async () => {
+  const r = await dearerThird();
+  r.host.useGameConfig({ ...r.host.config, game: { ...r.host.config.game } });
   assert.deepEqual(r.host.seating.crowd.map((p) => p.budget), [60, 60, 65]);
 });
 
