@@ -106,6 +106,23 @@ for (const [where, x] of [['at the very edge', 3], ['on the resting stick', 24]]
   await expect(page.locator('body')).toHaveAttribute('data-refused', 'true');
 });
 
+test('of two fingers that land at once, the one near the left edge is refused to Safari, whichever is named first', async ({ page }) => {
+  await openGame(page);
+  await page.evaluate(() => {
+    const k = window.kirbyMelee;
+    k.startMatch({ ships: [k.config.ships[0].id, k.config.ships[1].id], humans: [true, false], seed: 7 });
+  });
+  await tick(page);
+  expect(await page.evaluate(() => {
+    const target = document.querySelector('#touch-stick')!;
+    return [[200, 5], [5, 200], [200, 300]].map((xs) => { // (made by hand, as Chromium tells of two fingers one by one)
+      const land = new TouchEvent('touchstart', { cancelable: true, bubbles: true, changedTouches: xs.map((clientX, identifier) => new Touch({ identifier, target, clientX, clientY: 300 })) });
+      target.dispatchEvent(land);
+      return land.defaultPrevented;
+    });
+  })).toEqual([true, true, false]);
+});
+
 test('a thumb on the resting stick steers, also when that has moved to above where the stick can be used', async ({ page }) => {
   await openGame(page);
   await page.evaluate(() => {
