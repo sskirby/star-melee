@@ -1,4 +1,4 @@
-// Hazards that a player picks one by one (src/custom-hazards.ts), and the special rules of the Arena panel (src/arena-choice.ts):
+// Hazards that a player picks one by one (src/custom-hazards.ts), and the special rules (src/arena-choice.ts):
 // what they make of a fight. The panel itself: test/arena-panel.test.ts.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';

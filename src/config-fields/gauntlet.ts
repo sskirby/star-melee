@@ -8,7 +8,7 @@ export const GAUNTLET_DOCS: FileDocs = {
     fights: 'The map of a run, column by column. Getting past the last one clears the gauntlet.',
     'fights[].score': '[min, max] balance score of the ship that comes to a fight there, with a convoy or for a wreck, or for two players of both ships. One is drawn at random from those that have not come yet in this run. If none is left in this range, the nearest score comes.',
     'fights[].skill': 'How well the computer flies it: "easy", "normal" or "hard" (game.json ai.skillLevels). An ace flies one better. It counts for the points of a mission or a boss there too.',
-    'fights[].hazards': 'How many hazards the arena has: "low", "normal" or "high" (game.json hazardMultipliers). What is picked in the menu\'s Arena panel does not apply to a gauntlet.',
+    'fights[].hazards': 'How many hazards the arena has: "low", "normal" or "high" (game.json hazardMultipliers). What is picked for duels and melees does not apply to a gauntlet.',
     'fights[].stops': 'What there is in this column, each kind at most once, in an order drawn for each run: "ship" is a fight, "ace" one with a better pilot, "mission" one of `missions`, "boss" its `boss`, and "dock" a repair dock, which is no fight. Ways lead from each stop to some of the next column. Of the first column only the first counts. Leave it out for only a fight.',
     'fights[].boss': 'The boss of this column, if it has one: a mission, with the same settings as those in `missions`.',
     'fights[].boss.id': 'The mission: one with a monster or the flagship (missions.json list[].id).',

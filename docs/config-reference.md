@@ -427,7 +427,7 @@ The rules of the fight and how the arena looks. Units: distance in arena units, 
 | `centralBody.minefield.blast` | How far the blast reaches. It sets off other mines, too. |
 | `centralBody.minefield.damage` | Crew that it costs each ship in the blast. An asteroid that hit it loses as many hit points. |
 | `centralBody.minefield.color` | Colour of its lights (#hex). |
-| `centralBody.change` | How the central body turns into another in a melee whose Arena panel says it changes whenever a ship is lost. |
+| `centralBody.change` | How the central body turns into another in a melee whose Rules panel says it changes whenever a ship is lost. |
 | `centralBody.change.delaySeconds` | How long after the loss it starts. |
 | `centralBody.change.seconds` | How long it takes. Its size and its pull go from the old one's to the new one's meanwhile, and it hurts no ship that touches it. |
 | `asteroids` | The rocks: how many, how big, how tough, and how they are laid out. |
@@ -501,11 +501,11 @@ The rules of the fight and how the arena looks. Units: distance in arena units, 
 | `powerUps.kinds[].maxSpeedMultiplier` | Meanwhile multiplies its top speed (under thrust). |
 | `powerUps.kinds[].turnMultiplier` | Meanwhile multiplies its turn rate. |
 | `powerUps.kinds[].damageMultiplier` | Meanwhile multiplies the damage of its shots and beams (not of its drones). |
-| `hazardMultipliers` | The Hazards switch in the Arena panel of the menu (online, both players share one): each level's multiplier m on the arena's hazards for a match. Stars' and black holes' weights (variety.centralBodyTypes) and the asteroid count are multiplied by m; solar flares and ion jets come m times as often (their calm spell shrinks or grows to fit; the warning and the flare or jets themselves last as long as ever); a planet has m times as many defense platforms on average, and m times as many planets have a minefield; asteroids.respawnDelay is divided by m; and how far variety.centralBodyRadiusMultiplier reaches past 1x is multiplied by the square root of m (gravity grows with the cube of the size). At 1 a match is the config as written. |
+| `hazardMultipliers` | The Hazards switch among the options of a duel or a melee on the menu (online, both players share one): each level's multiplier m on the arena's hazards for a match. Stars' and black holes' weights (variety.centralBodyTypes) and the asteroid count are multiplied by m; solar flares and ion jets come m times as often (their calm spell shrinks or grows to fit; the warning and the flare or jets themselves last as long as ever); a planet has m times as many defense platforms on average, and m times as many planets have a minefield; asteroids.respawnDelay is divided by m; and how far variety.centralBodyRadiusMultiplier reaches past 1x is multiplied by the square root of m (gravity grows with the cube of the size). At 1 a match is the config as written. |
 | `hazardMultipliers.low` | The multiplier for low hazards. |
 | `hazardMultipliers.normal` | The multiplier for normal hazards (1: the config as written). |
 | `hazardMultipliers.high` | The multiplier for high hazards. |
-| `customHazards` | What the words mean when each hazard is picked on its own (Custom, in the Arena panel of the menu). Whatever is left at Any, Maybe or Normal is as the rest of this file has it. |
+| `customHazards` | What the words mean when each hazard is picked on its own (Custom, among the options of a duel or a melee on the menu). Whatever is left at Any, Maybe or Normal is as the rest of this file has it. |
 | `customHazards.asteroidMultipliers` | How many times as many asteroids there are, which also come back that many times as fast. |
 | `customHazards.asteroidMultipliers.few` | For Few. |
 | `customHazards.asteroidMultipliers.many` | For Many. |
@@ -514,7 +514,7 @@ The rules of the fight and how the arena looks. Units: distance in arena units, 
 | `customHazards.flareMultipliers.rare` | For Rare. |
 | `customHazards.flareMultipliers.often` | For Often. |
 | `customHazards.powerUpMultiplier` | How many times as soon the next power-up comes, for Many. |
-| `arenaRules` | The special rules in the Arena panel of the menu, for duels and melees. The one that is picked goes for every ship. "Surprise me" draws one of them for each fight. |
+| `arenaRules` | The special rules behind Rules, among the options of a duel or a melee on the menu. The one that is picked goes for every ship. "Surprise me" draws one of them for each fight. |
 | `arenaRules[].id` | What saved choices and online games call it. "surprise" is taken. |
 | `arenaRules[].name` | What it is called. |
 | `arenaRules[].text` | What it does, in a few words. |
@@ -745,7 +745,7 @@ The gauntlet: one player finds a way for one ship over a map of ever stronger co
 | `fights` | The map of a run, column by column. Getting past the last one clears the gauntlet. |
 | `fights[].score` | [min, max] balance score of the ship that comes to a fight there, with a convoy or for a wreck, or for two players of both ships. One is drawn at random from those that have not come yet in this run. If none is left in this range, the nearest score comes. |
 | `fights[].skill` | How well the computer flies it: "easy", "normal" or "hard" (game.json ai.skillLevels). An ace flies one better. It counts for the points of a mission or a boss there too. |
-| `fights[].hazards` | How many hazards the arena has: "low", "normal" or "high" (game.json hazardMultipliers). What is picked in the menu's Arena panel does not apply to a gauntlet. |
+| `fights[].hazards` | How many hazards the arena has: "low", "normal" or "high" (game.json hazardMultipliers). What is picked for duels and melees does not apply to a gauntlet. |
 | `fights[].stops` | What there is in this column, each kind at most once, in an order drawn for each run: "ship" is a fight, "ace" one with a better pilot, "mission" one of `missions`, "boss" its `boss`, and "dock" a repair dock, which is no fight. Ways lead from each stop to some of the next column. Of the first column only the first counts. Leave it out for only a fight. |
 | `fights[].boss` | The boss of this column, if it has one: a mission, with the same settings as those in `missions`. |
 | `fights[].boss.id` | The mission: one with a monster or the flagship (missions.json list[].id). |

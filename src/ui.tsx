@@ -24,6 +24,7 @@ import { PracticeBar } from './duel-ui.tsx';
 import { EdgePointers, Hud, playerTag, practiceName } from './hud-ui.tsx';
 import { fitPauseSheets, ShipCards, ShipSheet } from './ship-cards.tsx';
 import { matchScreens, menuScreens } from './mode-screens.ts';
+import { ModeTabs, optionsUp, TAB_ON } from './mode-tabs.tsx';
 import type { HighlightKind } from './highlights.ts';
 import { headline } from './mode-ui.ts';
 import { settings } from './settings.ts';
@@ -39,14 +40,13 @@ import { PauseButton, RotateNote, TouchControls } from './touch-ui.tsx';
 import { canGoFullScreen, goFullScreen, homeScreenSteps } from './screen.ts';
 import { KeysPage } from './keys-ui.tsx';
 import { FrameRate, SettingsGear, SettingsPage, VolumeSlider } from './settings-ui.tsx';
-import { ArenaButton, ArenaPanel, CustomHazardsPanel } from './arena-panel.tsx';
+import { ArenaPanel, CustomHazardsPanel } from './arena-panel.tsx';
 import type { Game } from './main.ts';
 import type { TakeOver } from './modes/campaign.ts';
-import type { Mode } from './modes.ts';
 import type { OnlineSession } from './online.ts';
 import type { TweakStore } from './tweaks.ts';
 import { clock } from './util.ts';
-import { BAR_BUTTON, Button, cx, Float, Hint, HoldButton, Logo, makerColor, Note, Overlay, playerColor, SheetBox, Slider, Sub, SwitchButton, TextInput, Title, useKeysTakeFocus } from './ui-kit.tsx';
+import { BAR_BUTTON, Button, cx, Float, Hint, HoldButton, Logo, makerColor, Note, Overlay, playerColor, SheetBox, Slider, Sub, TextInput, Title, useKeysTakeFocus } from './ui-kit.tsx';
 
 /** What mountUi gives the game. */
 export interface Ui { render(): void }
@@ -113,7 +113,7 @@ export function renderFatal(container: HTMLElement, { title, message, store, rel
 type SidePageName = Game['sidePage'];
 
 /** The side page that one is opened over, where there is one. */
-const OVER: Partial<Record<NonNullable<SidePageName>, SidePageName>> = { keys: 'settings', customHazards: 'arena' };
+const OVER: Partial<Record<NonNullable<SidePageName>, SidePageName>> = { keys: 'settings' };
 
 /**
  * A side page takes the focus, and the button that opened it goes, or lies under it. Whoever uses the keyboard gets the
@@ -122,7 +122,8 @@ const OVER: Partial<Record<NonNullable<SidePageName>, SidePageName>> = { keys: '
  */
 function useReturnFocus(g: Game): void {
   const page = g.sidePage, was = useRef(page), openers = useRef(new Map<SidePageName, { id: string; over: Game['overlay'] }>());
-  const had = page !== was.current ? document.activeElement?.id : undefined; // (before this is drawn)
+  const on = page !== was.current ? document.activeElement : null; // (before this is drawn)
+  const had = on?.id || on?.closest('#mode-options')?.id; // (few of a mode's options have one of their own)
   useLayoutEffect(() => {
     const before = was.current;
     if (before === page) return;
@@ -133,7 +134,7 @@ function useReturnFocus(g: Game): void {
       const from = openers.current.get(closed);
       openers.current.delete(closed);
       // (A page that goes because the screen under it did, as a guest joins, was not closed by whoever reads it.)
-      if (from && from.over === g.overlay && !g.fighting && !document.documentElement.dataset.pointer) document.getElementById(from.id)?.focus();
+      if (from && from.over === g.overlay && !g.fighting && !document.documentElement.dataset.pointer) (document.getElementById(from.id) ?? document.querySelector<HTMLElement>(TAB_ON))?.focus(); // (the mode's options, where it was, may have closed: then on their tab)
     } else if (page) {
       // From one page straight to another, by a key: its button is gone with the page, so the first one's is still the way back.
       const switched = !!before && OVER[page] !== before && !(had && document.getElementById(had));
@@ -171,7 +172,7 @@ export function App({ g }: GameProps) {
         {ov === null && g.campaign.takeOvers.length > 0 && <TakingOver g={g} />}
         {ov === null && g.countdown && <StartCountdown g={g} />}
         {ov === null && !g.onlinePaused && g.newRule && <Float id="fight-rule" at="bottom" className={cx('pointer-events-none w-max max-w-[60vw] border-gold bg-space/80 px-3.5 py-1.5 text-center text-sm phone:bottom-auto phone:max-w-[calc(100vw-22.5rem)] phone:py-1 phone:text-xs', g.touchUi ? 'bottom-34' /* over the clock and the frame rate */ : 'bottom-14', g.practice.on ? 'phone:top-27' : 'phone:top-14', (g.toastText || g.netWaiting()) && 'phone:[display:none]' /* (those have its place) */) /* (on a phone under the pause button, and the buttons for another ship, clear of the thumbs; between the ships' boxes) */}><b className="text-gold">{g.newRule.name}</b> {g.newRule.text}</Float>}
-        {/* (The menu stays as it is under the Arena panels, its lists where they were scrolled to.) */}
+        {/* (The menu stays as it is under the arena's panels, its lists where they were scrolled to.) */}
         {(!g.sidePage || g.pickingArena) && <div className="contents" inert={g.pickingArena}><Screen g={g} paused={paused} /></div>}
         {g.sidePage && <SidePages g={g} wait={paused && g.netWaiting() && <NetWait g={g} row className="bottom-0" />} />}
         {!(g.pickingArena && g.touchUi) /* (nor is there room for this) */ && g.online && !g.online.closed && ov !== 'online' && <NetInfo g={g} flying={flying} />}
@@ -187,7 +188,7 @@ export function App({ g }: GameProps) {
             {g.toastAction && <Button id="btn-toast-action" className="shrink-0" onClick={g.toastAction.run}>{g.toastAction.label}</Button>}
             {closes && <Button id="btn-toast-close" aria-label="Close" className="shrink-0 px-2 py-0.5" onClick={() => g.closeToast()}>✕</Button>}
           </Float>)}
-        {/* (A phone has no room for them beside the Arena panels.) */}
+        {/* (A phone has no room for them beside the arena's panels.) */}
         <div data-keep-clear className={cx('absolute right-3 bottom-3 z-5 flex items-end gap-1.5', g.pickingArena && 'phone:[display:none]')}>
           {gear && <SettingsGear g={g} />}
           {g.sound.status !== 'off' && <SoundToggle g={g} short={gear} />}
@@ -324,7 +325,7 @@ const isBetween = (g: Game): boolean => g.overlay === 'gauntlet' || g.overlay ==
 /** What the screen that is up says first. */
 function screenNews(g: Game): string {
   if (g.practice.on && g.overlay === null) return `You fly the ${g.flownBy(0)?.name}.`;
-  if (g.sidePage) return { settings: 'Settings.', keys: `Keys. ${g.keyNote}`, howToPlay: 'How to play.', arena: 'Arena.', customHazards: 'Custom hazards.' }[g.sidePage];
+  if (g.sidePage) return { settings: 'Settings.', keys: `Keys. ${g.keyNote}`, howToPlay: 'How to play.', arena: 'Special rules.', customHazards: 'Custom hazards.' }[g.sidePage];
   if (g.overlay === 'pause' || g.onlinePaused) return `Paused. ${whoIsLost(g) ? '' /* waitNews says so */ : pauseNote(g)}`;
   if (g.overlay === 'stopped') return `${stoppedTitle(g)}. ${partedNote(g)}`;
   if (g.overlay === 'tweaks' && !g.editor) return LOADING_EDITOR;
@@ -378,35 +379,20 @@ const watchingNote = (g: Game): string => `You're watching this game. ${g.mode =
   : 'The match starts when both players are ready.'}`;
 
 function Menu({ g }: GameProps) {
-  const { intro, introClass, IntroSwitch, Switch, columns, columnsClass, go, notYet, tapHint } = menuScreens(g), melee = g.mode === 'melee';
+  const { intro, introClass, columns, columnsClass, go, notYet, tapHint } = menuScreens(g), melee = g.mode === 'melee';
   const note = tweaksNote(g);
   return (
     <Overlay id="menu" dim="dark" bar={!!g.online} dense>
       <HowToPlayButton g={g} />
-      {/* On a phone the name, the switches and the full-screen button share one row, beside the How to play button. */}
-      <div className="contents phone:flex phone:w-full phone:shrink-0 phone:items-center phone:justify-center phone:gap-3 phone:max-[850px]:gap-2 phone:pr-2 phone:pl-13 phone:max-[660px]:[&_button]:text-xs">
+      {/* On a phone the name, the tabs and the full-screen button share one row, beside the How to play button. */}
+      <div className="contents phone:flex phone:w-full phone:shrink-0 phone:items-center phone:justify-center phone:gap-3 phone:max-[850px]:gap-2 phone:px-13 phone:max-[660px]:[&_button]:text-xs">
         <Logo />
-        <div className="flex max-w-[96vw] flex-wrap items-center justify-center gap-x-10 gap-y-2 max-[1436px]:gap-x-4 phone:flex-nowrap phone:gap-x-3 phone:max-[740px]:gap-x-2">
-          {/* (Narrower, and without the hint, where the window has only just room for the picked ships' cards.) */}
-          <div id="mode-tabs" className={cx('flex items-center [--pc:var(--color-gold)] max-[481px]:w-auto max-[481px]:text-xs max-[481px]:[&>button]:px-1.5 phone:w-auto phone:[&>button]:px-2 phone:max-[850px]:[&>button]:px-1.5 phone:max-[740px]:[&>button]:px-1', g.touchUi ? 'w-108' : 'w-108 min-[1436px]:w-128 min-[960px]:max-[1110px]:w-92 min-[960px]:max-[1110px]:[&>button]:px-1.5' /* room for the key hint */)}>
-            {g.modes.map((mode) => (
-              <SwitchButton key={mode} pressed={g.mode === mode} disabled={!g.mayPickMode} onClick={() => g.setMode(mode)}>{MODE_NAMES[mode]}</SwitchButton>))}
-            <span className="ml-2.5 text-xs whitespace-nowrap opacity-60 empty:[display:none] max-[1436px]:[display:none]">{g.modeKey && !g.touchUi && g.mayPickMode ? `${keyLabel(g.modeKey)} switches` : ''}</span>
-          </div>
-          {/* (Each fight of the gauntlet has its own hazards. The button keeps its room there, so the tabs stay under the finger.) */}
-          <div className="grid items-center [&>*]:col-start-1 [&>*]:row-start-1"><ArenaButton g={g} />{Switch && <Switch g={g} />}</div>
-        </div>
-        <FullScreenButton g={g} className="absolute top-3 right-3 phone:static" />
+        <ModeTabs g={g} />
+        <FullScreenButton g={g} className="absolute top-3 right-3 phone:top-1.5 phone:right-2 phone:h-9 phone:w-9" />
       </div>
       {/* Fixed heights here and for what is under it, whatever the mode, so the menu doesn't jump when the mode or budget changes. In a window too short for it all, only what scrolls in there gives way: the ship lists, and the campaign's box. */}
-      {IntroSwitch
-        ? (
-          // (The switch is beside the words where there is no room for it above them: at the left then, so that it stays put however wide they are. Above them it starts at the top, for however many lines they take. Next to two switches a small window has no room for words.)
-          <div className="flex h-14 w-[960px] max-w-[96vw] shrink-0 items-center gap-x-5 gap-y-1 narrow:flex-col narrow:gap-0 short:lg:h-10 min-[1000px]:not-short:flex-col max-[999px]:has-[#goal]:[&>.intro]:[display:none] phone:h-auto phone:px-2">
-            <IntroSwitch g={g} />
-            <p className="intro m-0 flex-1 text-center text-sm opacity-75 max-[1000px]:text-xs narrow:flex-none narrow:leading-[14px] min-[1000px]:not-short:flex-none phone:[display:none]">{intro(g)}</p>
-          </div>)
-        : <p className={cx('intro m-0 w-[760px] max-w-[96vw] shrink-0 text-center text-sm opacity-75 narrow:text-xs narrow:leading-[14px] phone:[display:none] h-14 short:lg:h-10', introClass ?? 'short:lg:w-[960px]')}>{intro(g)}</p>}
+      {/* (The options, which lie over a part of them, say them too.) */}
+      <p className={cx('intro m-0 w-[760px] max-w-[96vw] shrink-0 text-center text-sm opacity-75 narrow:text-xs narrow:leading-[14px] phone:[display:none] h-14 short:lg:h-10', introClass ?? 'short:lg:w-[960px]', optionsUp(g) && 'invisible')}>{intro(g)}</p>
       <div id="players" className={cx('flex max-w-[96vw] gap-7 narrow:gap-3 min-[960px]:max-[1435px]:gap-3 phone:min-h-(--phone-least)! phone:w-full phone:max-w-none phone:flex-1 phone:gap-2 phone:px-2', columnsClass)} style={{ height: pickerHeight(g), minHeight: pickerHeight(g, 'min(46vh, 176px)'), '--phone-least': leastPhonePickerHeight(g) } as CSSProperties}>{columns(g)}</div>
       {/* On a phone the buttons are always at the bottom, with the notes to their left and as much room for the gear and the sound button to their right. */}
       {/* (In a narrow window there is no room beside those, so they stay above them.) */}
@@ -497,7 +483,6 @@ const HomeScreenHint = ({ g }: GameProps) => (g.homeHint
     </p>)
   : null);
 
-const MODE_NAMES: Readonly<Record<Mode, ReactNode>> = { duel: 'Duel', melee: 'Melee', gauntlet: 'Gauntlet', campaign: 'Campaign' };
 
 function tweaksNote(g: Game): string {
   const { tweaked, tweaksOff, saved } = g.tweaks;

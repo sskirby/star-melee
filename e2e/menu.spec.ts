@@ -71,7 +71,7 @@ test('switching between modes moves neither the tabs, nor the players\' boxes, n
 test('the Sides switch of a melee stays under the mouse that presses it, in a wide font too', async ({ page }) => {
   await noPixels(page);
   await openGame(page);
-  await page.evaluate(() => window.kirbyMelee.setMode('melee'));
+  await page.evaluate(() => { const g = window.kirbyMelee; g.setMode('melee'); g.showOptions(true); });
   for (const spacing of ['normal', '0.5px']) {
     await page.locator('#menu').evaluate((el, spacing) => { el.style.letterSpacing = spacing; }, spacing);
     for (const [width, height] of [[1920, 1080], [1280, 720], [1024, 650]]) {
@@ -87,6 +87,29 @@ test('the Sides switch of a melee stays under the mouse that presses it, in a wi
       }
     }
   }
+});
+
+test('a press outside the options of a mode closes them, and does what it is for', async ({ page }) => {
+  await noPixels(page);
+  await page.setViewportSize({ width: 1280, height: 720 });
+  await openGame(page);
+  await page.locator('[data-mode="duel"]').click();
+  await expect(page.locator('#mode-options')).toBeVisible();
+  await page.locator('#players .player').nth(1).getByRole('button', { name: 'Target' }).click();
+  await expect(page.locator('#mode-options')).toHaveCount(0);
+  expect(await page.evaluate(() => window.kirbyMelee.picks[1].target)).toBe(true);
+});
+
+test('a press on the tab that is on opens the options, and another closes them', async ({ page }) => {
+  await noPixels(page);
+  await page.setViewportSize({ width: 1280, height: 720 });
+  await openGame(page);
+  const tab = page.locator('[data-mode="duel"]');
+  await tab.click();
+  await expect(tab).toHaveAttribute('aria-expanded', 'true');
+  await expect(page.locator('#mode-options')).toBeVisible();
+  await tab.click();
+  await expect(page.locator('#mode-options')).toHaveCount(0);
 });
 
 test('a new campaign: a click picks how to set off, and what that means stays in view, also in a small window and on a phone', async ({ page }) => {
@@ -179,8 +202,8 @@ test('a mode change leaves a list at its place, and somebody typing in their box
   expect(top).not.toBe('random');
   const find = page.getByLabel('Find a ship for player 1');
   await find.focus();
-  for (const press of ['Gauntlet', 'Two', 'Duel']) {
-    await page.getByRole('button', { name: press, exact: true }).first().dispatchEvent('click'); // which leaves the focus alone, as an online host's change does
+  for (const press of ['[data-mode="gauntlet"]', '[data-mode="gauntlet"]', '#players-switch button:text-is("Two")', '[data-mode="duel"]']) {
+    await page.locator(press).first().dispatchEvent('click'); // which leaves the focus alone, as an online host's change does
     await expect(find, press).toBeFocused();
     expect(await at(), press).toBe(top);
   }
@@ -253,7 +276,8 @@ test('a melee at one keyboard: its seats are filled and emptied, and the fight s
   await page.getByRole('button', { name: 'Remove computer 4' }).click();
   await expect(page.locator('.player')).toHaveCount(3);
   // As two teams, and back.
-  await page.getByRole('button', { name: 'Two teams' }).click();
+  const setSides = async (sides: string) => { await page.locator('[data-mode="melee"]').click(); await page.locator(`[data-sides="${sides}"]`).click(); await page.locator('[data-mode="melee"]').click(); };
+  await setSides('teams');
   await expect(page.locator('.team-side .name')).toContainText(['Player 1', 'Player 2']);
   // The list goes along with the row of whoever of the two moves.
   await page.setViewportSize({ width: 1280, height: 600 });
@@ -272,7 +296,7 @@ test('a melee at one keyboard: its seats are filled and emptied, and the fight s
   expect(await inList(1)).toBe(true);
   await page.getByRole('button', { name: 'Move Player 2 to the orange team' }).click();
   await expect(page.locator('.team-side').nth(1).locator('.pilot')).toHaveText([/^Player 2/, /^Computer 3/]);
-  await page.getByRole('button', { name: 'Free for all' }).click();
+  await setSides('free');
   await page.getByRole('button', { name: 'Fight!' }).click();
   await page.evaluate(() => window.kirbyMelee.tick(1 / 60));
   // Both people's boxes are across from each other, and the computer's under the second.
@@ -353,7 +377,9 @@ test('PvE, a mission, how hard it is and Fight! start that mission', async ({ pa
   await noPixels(page);
   await openGame(page);
   await page.getByRole('button', { name: 'Melee' }).click();
-  await page.getByRole('button', { name: 'PvE' }).click();
+  await page.locator('[data-mode="melee"]').click(); // (again: its options)
+  await page.locator('[data-sides="pve"]').click();
+  await page.locator('[data-mode="melee"]').click();
   await page.getByRole('button', { name: 'The Kraken' }).click();
   await page.locator('#mission').getByRole('button', { name: 'Hard' }).click();
   await page.locator('#btn-fight').click();
@@ -365,9 +391,11 @@ test('two teams pick the convoy, swap who attacks and fight over it', async ({ p
   await page.setViewportSize({ width: 1280, height: 720 });
   await openGame(page);
   await page.getByRole('button', { name: 'Melee' }).click();
-  await page.getByRole('button', { name: 'Two teams' }).click();
+  await page.locator('[data-mode="melee"]').click(); // (again: its options)
+  await page.locator('[data-sides="teams"]').click();
   await page.getByRole('button', { name: 'Tug of war' }).click();
-  await page.getByRole('button', { name: 'Convoy' }).click();
+  await page.locator('[data-goal="convoy"]').click();
+  await expect(page.locator('[data-mode="melee"] .picked')).toHaveText('Two teams · Convoy');
   await page.getByRole('button', { name: 'Let the orange team attack' }).click();
   await expect(page.locator('#menu .intro')).toContainText('Orange team wins by stopping 3');
   await page.locator('#btn-fight').click();

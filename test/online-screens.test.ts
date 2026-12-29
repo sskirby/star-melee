@@ -298,14 +298,31 @@ test('in the picker a spectator sees the players\' choices, and is told when the
   p.assertSays('menu', 'You\'re watching this game. The match starts when both players are ready.');
 });
 
+test('in the picker a spectator can still open the options of the mode, to see them', async () => {
+  const { p, game } = await watchingPicker();
+  game.showOptions(true);
+  assert.ok(p.shows('btn-arena'));
+  assert.deepEqual(p.all('data-mode').map((tab) => tab.includes('disabled=""')), [false, true, true]);
+});
+
 test('in the picker a spectator can change neither the mode nor the hazards', async () => {
   const { p, game, r } = await watchingPicker();
   p.assertNeverSays('mode-tabs', 'switches');
+  game.showOptions(true);
+  for (const id of ['mode-tabs', 'hazard-level']) assert.match(p.html(`id="${id}"`), /<button[^>]* disabled/);
   game.openSidePage('arena');
-  for (const id of ['mode-tabs', 'hazard-level', 'arena-rules']) assert.match(p.html(`id="${id}"`), /<button[^>]* disabled/);
+  assert.match(p.html('id="arena-rules"'), /<button[^>]* disabled/);
   p.press('KeyT');
   r.run(5);
   assert.deepEqual([game.mode, r.host.mode, r.guest.mode], ['duel', 'duel', 'duel']);
+});
+
+test('in the picker a spectator can look at each of the custom hazards that a player picked', async () => {
+  const { p, game, r } = await watchingPicker();
+  r.guest.setArena({ hazards: { ...NORMAL_CUSTOM } });
+  r.run(2);
+  game.showOptions(true);
+  assert.doesNotMatch(p.all('id="btn-custom-hazards"')[0], /disabled=""/);
 });
 
 test('a spectator sees the hazards that a player picks', async () => {
@@ -1860,7 +1877,17 @@ test('of the other\'s custom hazards a player takes over only those they changed
   assert.deepEqual(game.arena, { hazards: { ...NORMAL_CUSTOM, platforms: 'one' }, rule: null });
 });
 
-test('the Arena panel closes when the host leaves and this player\'s own mode has none', async () => {
+test('the options of a mode close when the host leaves', async () => {
+  const p = await openGame(), { game } = p;
+  game.setMode('gauntlet');
+  const r = await meet(await browser(), game);
+  game.showOptions(true);
+  r.host.leaveOnline();
+  r.settle();
+  assert.deepEqual([game.mode, game.optionsOpen], ['gauntlet', false]);
+});
+
+test('the panel with the special rules closes when the host leaves and this player\'s own mode has none', async () => {
   const p = await openGame(), { game } = p;
   game.setMode('gauntlet');
   const r = await meet(await browser(), game);
