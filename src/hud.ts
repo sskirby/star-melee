@@ -1,4 +1,4 @@
-// What changes on the HUD every frame, which React would be too slow for: the bars, the power-up and its seconds, what dims for want of energy,
+// What changes on the HUD every frame, which React would be too slow for: the bars, the fading of a box with a ship behind it, the power-up and its seconds, what dims for want of energy,
 // the pointers to what is out of view, the marks of rocks, a battle's clock, a replay's timeline, the resting stick by touch and the frame rate.
 // Game (src/main.ts) calls `update` each frame. What it writes in is drawn by src/hud-ui.tsx, and by src/touch-ui.tsx, src/ui.tsx (the timeline),
 // src/campaign-ui.tsx (the clock) and src/settings-ui.tsx (the frame rate).
@@ -9,6 +9,7 @@ import { markHue } from './rock-marks.ts';
 import { circleMeetsBox, clearSpot, type Box } from './ui-layout.ts';
 import { isPowered, modeToTell } from './sim/abilities.ts';
 import { angleOf } from './angles.ts';
+import { isLowCrew } from './fight-cues.ts';
 import { clock } from './util.ts';
 import type { World } from './sim.ts';
 import type { Point, Ship } from './entities.ts';
@@ -46,13 +47,17 @@ export class HudUpdates {
   update() {
     if (settings().frameRate) { const el = document.getElementById('fps'); if (el) el.textContent = this.g.fps.text; }
     if (!this.g.world || this.g.state === 'menu') return;
+    this.updatePanels(); // (these two first: they measure the page, which is slow after a change to it)
     this.updateTouch(); // (first: it measures the page, which is slow after a change to it)
     this.updateLabels();
     this.g.world.ships.forEach((s, i) => {
       const p = document.querySelector(`#hud .p${i}`);
       if (!p) return;
       const part = (sel: string) => p.querySelector<HTMLElement>(sel)!; // drawn by hud-ui.tsx
-      part('.crew .fill').style.width = `${(100 * s.crew) / s.cfg.crew}%`;
+      const crewLeft = s.crew / s.cfg.crew, width = `${100 * crewLeft}%`;
+      part('.crew .fill').style.width = width;
+      part('.crew .lost').style.width = width; // (which gets there late, and so shows what a hit took: HudBar)
+      part('.crew').toggleAttribute('data-low', s.alive && isLowCrew(crewLeft));
       part('.crew .label').textContent = `Crew ${s.crew}`;
       const { energy } = this.g.shown!.ships[i]; // (crew are lost once the host says so, but what we use is gone at once)
       part('.energy .fill').style.width = `${(100 * energy) / s.cfg.energy.max}%`;
@@ -74,6 +79,18 @@ export class HudUpdates {
       document.getElementById('replay-time')!.textContent = at;
       timeline.ariaValueText = `${at} of ${clock(length)}`;
     }
+  }
+
+  /** Fade each player's box while a ship is behind it, so that the ship shows: the camera takes no account of the boxes. */
+  private updatePanels() {
+    const world = this.g.shown;
+    if (!world) return;
+    const panels = [...document.querySelectorAll('#hud [data-panel]')];
+    // (A cloaked ship doesn't count, so as not to give it away, unless it is that of the one player at this screen, who sees it.)
+    const here = this.g.playersHere(), seen = new Set([...this.g.renderer.revealCloaked, ...(here.length === 1 ? [world.ships[here[0]]?.id] : [])]);
+    const ships = this.g.renderer.shipSpots(world, seen);
+    const behind = panels.map((panel) => { const box = panel.getBoundingClientRect(); return ships.some((ship) => circleMeetsBox(ship, box)); });
+    panels.forEach((panel, i) => panel.toggleAttribute('data-behind', behind[i]));
   }
 
   /** Show which way a power-up, a transport, a wreck or a gate is that is out of view, and each ship (EdgePointers in hud-ui.tsx), clear of what is marked `data-keep-clear`. */

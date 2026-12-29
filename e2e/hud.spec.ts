@@ -111,3 +111,54 @@ test('the line of a power-up at work has its colour', async ({ page }) => {
   });
   expect(line).toBe(color);
 });
+
+test('a player\'s box fades while a ship is behind it', async ({ page }) => {
+  await still(page);
+  const faded = () => page.evaluate(() => [...document.querySelectorAll('#hud [data-panel]')].map((p) => p.hasAttribute('data-behind')));
+  /** Draw a frame with the first ship at this place on the screen and the other in the middle. */
+  const at = (x: number, y: number) => page.evaluate(([x, y]) => {
+    const k = window.kirbyMelee, [s, other] = k.world!.ships, view = { x: 0, y: 0, h: 700 }, scale = view.h / innerHeight;
+    Object.assign(s, { x: (x - innerWidth / 2) * scale, y: (innerHeight / 2 - y) * scale });
+    Object.assign(other, { x: 0, y: -150 });
+    k.render();
+    k.setRendering(true); // (a box fades by where the ships are drawn)
+    k.tick(0);
+    k.setRendering(false);
+    Object.assign(k.renderer.view, view);
+    k.hud.update();
+  }, [x, y] as const);
+  await at(100, 40);
+  expect(await faded()).toEqual([true, false]);
+  await at(400, 300);
+  expect(await faded()).toEqual([false, false]);
+});
+
+test('the crew bar of a ship that is nearly lost is marked low', async ({ page }) => {
+  await still(page);
+  const low = await page.evaluate(() => {
+    const k = window.kirbyMelee, [s] = k.world!.ships;
+    return [s.cfg.crew, 1].map((crew) => {
+      s.crew = crew;
+      k.hud.update();
+      return document.querySelector('#hud .p0 .crew')!.hasAttribute('data-low');
+    });
+  });
+  expect(low).toEqual([false, true]);
+});
+
+test('the crew that a hit took stay on the bar, pale, for a moment', async ({ page }) => {
+  await still(page);
+  const widths = () => page.evaluate(() => ['.fill', '.lost'].map((part) => document.querySelector(`#hud .p0 .crew ${part}`)!.getBoundingClientRect().width));
+  const hit = (share: number) => page.evaluate((share) => {
+    const k = window.kirbyMelee, [s] = k.world!.ships;
+    s.crew = Math.round(s.cfg.crew * share);
+    k.hud.update();
+  }, share);
+  await hit(1);
+  await expect.poll(async () => (await widths())[1]).toBeGreaterThan(200);
+  const [, full] = await widths();
+  await hit(0.5);
+  await expect.poll(async () => (await widths())[0]).toBeLessThan(full * 0.6);
+  expect((await widths())[1]).toBeGreaterThan(full * 0.9);
+  await expect.poll(async () => (await widths())[1]).toBeLessThan(full * 0.6);
+});
