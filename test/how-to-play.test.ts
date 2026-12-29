@@ -116,6 +116,15 @@ test('the modes tab says what each goal of two teams is', async () => {
   (await modes()).assertSays('how-to-play', 'first team to tow', 'transport', 'falling wreck');
 });
 
+test('the modes tab does not call an ordinary melee another goal', async () => {
+  (await modes()).assertNeverSays('how-to-play', 'The last team with ships left');
+});
+
+test('How to play marks the tab that is up', async () => {
+  const p = await modes(), marked = (tab: string) => p.html(`data-tab="${tab}"`).includes('aria-pressed="true"');
+  assert.deepEqual([marked('basics'), marked('modes')], [false, true]);
+});
+
 test('the modes tab explains the balance score, the budget and keeping ships', async () => {
   const p = await modes();
   p.assertSays('how-to-play', 'balance score', 'budget', `${p.game.config.teams.defaultBudget} a player to start with`, 'larger one', 'Keep', 'New');
