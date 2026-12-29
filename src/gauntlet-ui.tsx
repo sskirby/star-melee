@@ -776,8 +776,9 @@ function RunScore({ g }: GameProps) {
     <>
       <p id="run-points" className="m-0 text-2xl font-bold text-gold tabular-nums">{pointsText(run.points)}</p>
       <Note>{rankText(g)}</Note>
-      <Place g={g} />
       <SendRun g={g} />
+      {/* (Under the form: what becomes of this line moves nothing that is about to be pressed there.) */}
+      <Place g={g} />
       {/* (A phone has no room for it here: the menu shows it.) */}
       {played(g).itsBestRuns.length > 0 && <div className="w-[380px] max-w-[92vw] phone:[display:none]"><BestRuns g={g} day={g.gauntlet.runOf?.day} className={cx('max-h-[26vh]', g.gauntlet.toSend && 'short:max-h-[11vh]')} /></div>}
     </>);
