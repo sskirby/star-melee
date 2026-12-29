@@ -18,8 +18,8 @@ in [`pilots/authors/`](../authors/README.md#access).
 - A model that stops with more than 40% of its money left is sent back to work, until it has said three times running that it is done, or seven times in all, or has no fights left.
 - 18 ships to practise in. Their fights are between any two of them, against the game's computer pilots, two rivals and the model's own older versions.
 - The rivals (`rivals/`) are pilots that Opus 5.6 and Sonnet 5.6 built here before. Models fight them but aren't shown their code. They aren't among those that grade.
-- Six more ships are set aside for checks. Eight times a model can have a program flown there, and in as many arenas in the practice ships. It hears the two scores, and not which
-  ships they are. So it can notice that it is tuning its pilot to the practice ships.
+- Six more ships are set aside for checks. Eight times a model can have a program flown there, and in as many arenas in the practice ships. It hears the two scores,
+  how they changed since its earlier checks and whether the code went wrong, and not which ships they are. So it can notice that it is tuning its pilot to the practice ships.
 - The last twelve versions that it saved (a program that was saved twice counts once), with the program as it stood in the end, are compared in new fights, half of them in the practice ships and half in those for checks. The best four then fly three times as many more, and the best of those is its pilot. The rivals count for three quarters there, as pilots by models do in the grades.
 
 ## Grading

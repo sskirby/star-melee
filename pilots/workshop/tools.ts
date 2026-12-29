@@ -64,7 +64,7 @@ export const TOOLS = {
     }, required: ['a', 'b'],
   },
   check: {
-    description: `Has a program fight in ${CHECK_SHIPS.length} ships that you can't practise in, and in as many arenas in the practice ships, against \`hard\` and both rivals. Says only the two scores, next to those of your earlier checks, and nothing about the ships. A program that gains in the practice ships and not in these is being tuned to the practice ships. Always the same arenas, so checks can be compared with each other. You have ${CHECKS} checks, of ${CHECK_FIGHTS} fights each. The same program again costs nothing.`,
+    description: `Has a program fight in ${CHECK_SHIPS.length} ships that you can't practise in, and in as many arenas in the practice ships, against \`hard\` and both rivals. Says only the two scores, whether the code went wrong anywhere, and how both scores changed since your earlier checks, and nothing about the ships. The arenas are the same each time. Go by those changes, and not by the gap between the two scores of one check: the two groups of ships aren't equally hard. Changes under some 7 points in a hundred can be luck. A program that gains clearly in the practice ships and not in the others is being tuned to the practice ships. You have ${CHECKS} checks, of ${CHECK_FIGHTS} fights each. The same program again costs nothing. One that runs for far too long uses up its check.`,
     fields: { version: version('Which. Usually `current`') },
   },
   inspect_fight: {

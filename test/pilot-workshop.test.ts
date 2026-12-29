@@ -14,7 +14,7 @@ import { apart, contenders, startBench, Workbench, type Remote } from '../pilots
 import { brief } from '../pilots/workshop/brief.ts';
 import { grade, theField } from '../pilots/workshop/grade.ts';
 import { replay } from '../pilots/workshop/replay.ts';
-import { scoreOf } from '../pilots/workshop/score.ts';
+import { scoreOf, seatOf } from '../pilots/workshop/score.ts';
 import { CHECK_SHIPS, HELD_BACK_SHIPS, PRACTICE_SHIPS } from '../pilots/workshop/ships.ts';
 import { CHECKS, FIGHTS, MOST_ANSWERS } from '../pilots/workshop/terms.ts';
 import { build, loadTalk, spentBy, type Ask, type Talk } from '../pilots/workshop/talk.ts';
@@ -331,7 +331,7 @@ const tuned = madeUp((e, _foe, { ship, otherShip }) => (e.code === TUNED ? (isAs
 test('a check tells how a program does in ships set aside and in the practice ships', () => withBench(async (b) => {
   b.state.code = TUNED;
   const [checked] = await use(b, ['check', {}]);
-  assert.ok(checked.includes('| current (this one) | 0% ± 0 | 100% ± 0 | 0 |'), checked);
+  assert.ok(checked.includes('| current (this one) | 0% ± 0 | 100% ± 0 | no |'), checked);
 }, tuned));
 
 test('a check doesn\'t say which ships were set aside', () => withBench(async (b) => {
@@ -370,12 +370,35 @@ test('there are only so many checks', () => withBench(async (b) => {
   assert.ok(checked.at(-1)!.includes('You have used all your'), checked.at(-1));
 }));
 
-test('a check with a program that hangs doesn\'t count', () => withBench(async (b) => {
+test('a check says how far the scores moved since the earlier ones', () => withBench(async (b) => {
+  await use(b, ['write_program', { code: WEAK }], ['check', {}]);
+  const [, , checked] = await use(b, ['save_version', {}], ['write_program', { code: TUNED }], ['check', {}]);
+  assert.ok(checked.includes('From check 1 (v1) to this one: +0.0 ± 0.0, which can be luck, in the ships set aside. +100.0 ± 0.0, in the practice ships.'), checked);
+}, tuned));
+
+test('a check with a program that hangs is used up, as it would tell about the ships for nothing', () => withBench(async (b) => {
   b.state.code = STRONG;
   const [checked] = await use(b, ['check', {}]);
-  assert.ok(checked.includes('current ran for far too long'), checked);
-  assert.equal(b.fightsLeft, FIGHTS);
+  assert.ok(checked.includes('current (this one) | ran for far too long'), checked);
+  assert.ok(checked.includes(`${CHECKS - 1} checks left`), checked);
+  assert.equal(b.fightsLeft, FIGHTS - CHECK_FIGHTS);
 }, madeUp(strengthOf, (e) => e.code === STRONG)));
+
+test('a check says that the code went wrong, but not how often or in which ships', () => withBench(async (b) => {
+  b.state.code = EVEN;
+  const [checked] = await use(b, ['check', {}]);
+  assert.ok(checked.includes('| yes |'), checked);
+  assert.ok(!checked.includes('37'), checked);
+}, async (...a) => {
+  const flown = await madeUp()(...a), r = flown.results[0];
+  r.faults[seatOf(r, 0)] = { count: 37, first: 'at 3 s', grounded: false };
+  return flown;
+}));
+
+test('a pilot begun before ships were set aside can\'t be gone on with', () => withFolder(async (folder) => {
+  await writeFile(path.join(folder, 'one.bench.json'), JSON.stringify({ code: null, versions: [], programs: {}, fights: [], nextArena: 0, answers: {} }));
+  await assert.rejects(Workbench.open(folder, 'one', {}, madeUp()), /begun before ships were set aside/);
+}));
 
 test('a rival can\'t be checked', () => withBench(async (b) => assert.ok((await use(b, ['check', { version: 'rival_1' }]))[0].includes('Give one of your versions'))));
 
@@ -658,6 +681,12 @@ test('pilots are graded in the ships held back and in the others, against each o
   const [g] = await grade([{ name: 'mine', code: EVEN }], [{ name: 'weak', code: WEAK }, { name: 'even', code: EVEN }], { pairs: 2 },
     madeUp((e, _foe, { ship }) => (e.name === 'mine' && !(HELD_BACK_SHIPS as readonly string[]).includes(ship) ? 2 : strengthOf(e))));
   assert.deepEqual([g.heldBack!.share, g.practised!.share, g.against], [0.75, 1, { weak: 1, even: 0.5 }]);
+});
+
+test('the grade in the others is in all 24 ships that aren\'t held back, as before some were set aside', async () => {
+  const ships = new Set<string>();
+  await grade([{ name: 'mine', code: EVEN }], [{ name: 'even', code: EVEN }], {}, (entrants, bouts, limits) => { for (const b of bouts) ships.add(b.ship).add(b.otherShip!); return madeUp()(entrants, bouts, limits); });
+  assert.deepEqual([...ships].sort(), [...PRACTICE_SHIPS, ...CHECK_SHIPS, ...HELD_BACK_SHIPS].sort());
 });
 
 test('no grade is given if one of the field ran for far too long', async () => {
