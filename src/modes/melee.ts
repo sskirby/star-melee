@@ -37,14 +37,14 @@ export class MeleeMode extends GameMode {
   }
 
   /** `teams` are each player's ships, or with `sides` each side's, and `pilots` who flies in each seat. Online all the keys come from the host, those of a mission's enemies too. */
-  newFight(teams: string[][], pilots: Pick<Seat, 'human' | 'skill' | 'name'>[], { sides, goal, mission, seed = newSeed() }: MeleeFight = {}): void {
+  newFight(teams: string[][], pilots: Pick<Seat, 'human' | 'computer' | 'skill' | 'name'>[], { sides, goal, mission, seed = newSeed() }: MeleeFight = {}): void {
     const { game } = this, fleets = teams.map((t) => t.map((id) => game.ship(id)));
     this.mission = mission ?? null;
     this.goal = goal && goal.kind !== 'last' ? goal : null;
     this.enemies = [];
     if (mission) {
       const { seats, ...fight } = missionFight(missionRules(game.config), game.config.ships, mission, fleets[OURS], pilots.length, seed), online = !!game.online;
-      game.newWorld(seats.map((seat, i) => ({ ...seat, ...(pilots[i] ?? { human: online }) })), seed, fight);
+      game.newWorld(seats.map((seat, i) => ({ ...seat, ...(pilots[i] ?? { human: online, computer: true }) })), seed, fight);
       this.enemies = seats.slice(pilots.length).map(({ side, skill = 'normal' }) => ({ ...game.firstChoice(1), side, human: false, skill, team: fight.teamFleets[side].map((s) => s.id), filter: '' }));
       return;
     }
