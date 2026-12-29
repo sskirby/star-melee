@@ -11,7 +11,7 @@ import { damage } from '../src/sim/damage.ts';
 import { goOff, spawnProjectile } from '../src/sim/projectiles.ts';
 import { statMultiplier } from '../src/sim/ships.ts';
 import { hashWorld, loadWorld, saveWorld } from '../src/netstate.ts';
-import { angleOf, fromDegrees, normAngle, QUARTER_TURN, radians, toDegrees, turned, within } from '../src/angles.ts';
+import { angleOf, fromDegrees, normAngle, QUARTER_TURN, radians, times, toDegrees, turned, within } from '../src/angles.ts';
 import { aimAgainstDrift, courseOf } from '../src/motion.ts';
 import { cos, sin } from '../src/trig.ts';
 
@@ -720,6 +720,13 @@ for (const kind of ['leech', 'boarder', 'limpet'] as const) {
   });
 }
 
+test('a leech keeps its nose to the hull as the ship turns round', () => {
+  const { w, t, d } = latched();
+  t.angle = turned(t.angle, radians(Math.PI));
+  w.step([{}, {}]);
+  assert.ok(within(normAngle(turned(d.angle, times(w.arena.bearing(d, t), -1))), radians(0.1)), `${toDegrees(d.angle)}`);
+});
+
 /** `n` leeches in one place on the left of a hull. */
 function leeches(n: number) {
   const { w, s, t, d } = latched();
@@ -767,7 +774,7 @@ test('a leech that a rock destroys goes up in an explosion', () => {
   const { w, t } = leeches(1);
   rockAt(w, t, -1);
   w.collide();
-  assert.ok(w.events.some((e) => e.type === 'explosion' && e.debris));
+  assert.ok(w.events.some((e) => e.type === 'explosion' && e.what === 'drone'));
 });
 
 test('a rock takes only the limpets that it touches off a hull', () => {

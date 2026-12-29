@@ -6,7 +6,7 @@ import { LATCHING, afterTurns, isCloaked, isExposed, isLoose, isNew } from './co
 import { paceOf } from './fields.ts';
 import { spawnProjectile } from './projectiles.ts';
 import { damageShip, isGuarded } from './damage.ts';
-import { partsOf } from './flagship.ts';
+import { partsOf, touchesHull } from './flagship.ts';
 import { cos, hypot, sin } from '../trig.ts';
 import { clamp } from '../util.ts';
 import type { World } from '../sim.ts';
@@ -149,11 +149,12 @@ const rotated = (x: number, y: number, angle: Radians, way = 1): [number, number
 /** Where it is on the hull, from the ship's middle. It goes round with the ship as that turns. */
 const placeOn = (d: Drone, t: Ship): [number, number] => rotated(d.offX!, d.offY!, t.angle);
 
-/** Stay where it latched on to the hull, moving with the ship. */
+/** Stay where it latched on to the hull, nose to it, moving and turning with the ship. */
 function ride(world: World, d: Drone, t: Ship): void {
   const [x, y] = placeOn(d, t);
   world.arena.place(d, t.x + x, t.y + y);
   d.vx = t.vx; d.vy = t.vy;
+  d.angle = angleOf(-x, -y);
 }
 
 /** A latched boarder fights through the enemy's decks, then goes home with whoever is left (at once, if the ship blows up), and with those it took captive. */
@@ -181,8 +182,10 @@ function goHome(world: World, d: Drone, t: Ship): void {
 /** Come off the hull it latched on to, and push clear so it isn't still touching it. */
 function letGo(world: World, d: Drone, t: Ship): void {
   d.attached = null;
-  const [x, y] = placeOn(d, t), off = (t.flagship ? Math.max(t.r, hypot(x, y) / LATCHED_AT) : t.r) + d.r + 6;
-  let away = angleOf(x, y);
+  const [x, y] = placeOn(d, t);
+  let away = angleOf(x, y), off = t.r + d.r + 6;
+  // (A flagship's parts stick out further than its middle does.)
+  while (t.flagship && touchesHull(world, { ...world.arena.pointFrom(t, away, off), r: d.r }, t)) off += d.r;
   world.arena.placeFrom(d, t, away, off);
   // With the central body or a singularity nearer than the drone's turning circle is wide, off the side away from it instead.
   const circle = (2 * d.ab.speed) / Math.max(1e-6, toRadians(d.ab.turnRate)), near = nearestFirst(world, d).filter((b) => world.arena.touching(d, b, circle));

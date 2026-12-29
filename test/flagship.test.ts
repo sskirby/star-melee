@@ -14,7 +14,8 @@ import { hashWorld, loadWorld, saveWorld } from '../src/netstate.ts';
 import { World } from '../src/sim.ts';
 import { trackedTarget } from '../src/sim/beams.ts';
 import { damage } from '../src/sim/damage.ts';
-import { hullReach, isPartGuarded, PART_NAMES, type PartName } from '../src/sim/flagship.ts';
+import { hullReach, isPartGuarded, PART_NAMES, touchesHull, type PartName } from '../src/sim/flagship.ts';
+import { latchTo, updateDrone } from '../src/sim/drones.ts';
 import { statMultiplier } from '../src/sim/ships.ts';
 import { byId, hold, run, weightless, seated } from './arena.ts';
 import { worldOf } from './campaign-player.ts';
@@ -618,6 +619,22 @@ test('a drone that latched on to its nose goes along as it turns, and lets go at
   assert.equal(d.attached, null);
   assert.ok(w.arena.distance(d, b) > w.arena.distance(nose, b), 'not at its middle');
 });
+
+for (const name of ['nose', 'hangar', 'port', 'starboard', 'engines'] as const) {
+  test(`a drone that lets go of its ${name} comes off clear of the whole hull`, () => {
+    const { w, s, b, part } = facing({ mine: ships.find((cfg) => cfg.id === 'ravager_hulk') }), on = part(name);
+    w.useAbility(s, 'secondary');
+    w.drones.length = 1;
+    const [d] = w.drones;
+    for (let way = 0; way < 360; way += 15) {
+      w.arena.placeFrom(d, on, fromDegrees(way), on.r);
+      latchTo(w, d, b);
+      Object.assign(d, { attached: b, returning: false, drain: 0, life: 9 });
+      updateDrone(w, d);
+      assert.ok(!d.attached && !touchesHull(w, d, b), `from ${way} degrees`);
+    }
+  });
+}
 
 test('a rock that hits a drone on one of its parts destroys the drone', () => {
   const { w, s, b, part } = facing({ mine: ships.find((cfg) => cfg.id === 'ravager_hulk') }), nose = part('nose');
