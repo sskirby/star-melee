@@ -10,7 +10,7 @@ import { loadConfig } from '../src/config.ts';
 import { Synth, type Voice } from '../src/synth.ts';
 import { degrees, toRadians } from '../src/angles.ts';
 import { summon } from '../src/sim/abilities.ts';
-import { updateDrone } from '../src/sim/drones.ts';
+import { leechesDrain, updateDrone } from '../src/sim/drones.ts';
 import { spawnProjectile, updateProjectile } from '../src/sim/projectiles.ts';
 import type { SimEvent } from '../src/sim.ts';
 import type { Drone, Hazard } from '../src/entities.ts';
@@ -142,6 +142,7 @@ function droneEnds(id: string, on: (s: ReturnType<typeof listening>) => Partial<
   Object.assign(d, { x: 0, y: 1000, life: w.dt / 2, offX: 0, offY: 0, ...on(fight) });
   w.events.length = 0;
   updateDrone(w, d);
+  leechesDrain(w);
   assert.equal(d.alive, false);
   for (const e of w.events) sound.onEvent(e, w);
   assert.deepEqual(w.events.map((e) => e.type), ['fizzle']); // still seen
@@ -152,7 +153,7 @@ for (const id of ['hive_kraken', 'mire_leech', 'shard_lattice']) {
   test(`a drone of ${id}'s that is flung at a hull is silent as its time runs out, unless it got there`, () => assert.deepEqual(droneEnds(id), []));
 }
 
-test('a leech that lets go of its ship as its time runs out is heard', () => {
+test('a leech that lets go of its ship, as it has drained all it came for, is heard', () => {
   assert.deepEqual(droneEnds('shard_lattice', ({ t }) => ({ attached: t })), ['fizzle']);
 });
 

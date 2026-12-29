@@ -195,7 +195,7 @@ export const projectile = defineAbility<ProjectileAbility>({
     muzzles: { doc: 'Where shots leave the ship, as [{ x, y }] in ship units (x forward, y left). Default: the nose.' },
     alternateMuzzles: { doc: 'Fire from one muzzle at a time, in turn.' },
     flakAtHome: {
-      doc: 'With spawnAt "enemy" and no enemy in range: a new press sets the shot off beside the ship instead, which destroys the enemy shots and drones within this distance of its hull. Left out, it does nothing then.',
+      doc: 'With spawnAt "enemy" and no enemy in range: a new press sets the shot off beside the ship instead, which destroys the enemy shots and drones within this distance of its hull, but not the drones on it. Left out, it does nothing then.',
       card: (r) => [['With no enemy near', `clears shots and drones within ${r}`]],
     },
     aimsItself: { doc: 'The shots leave the ship toward the nearest enemy (or its decoy), whichever way the nose points. Straight ahead if there is none to see.', card: (on) => (on ? [['Leaves the ship', 'toward the enemy']] : []) },

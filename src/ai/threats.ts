@@ -6,7 +6,7 @@ import type { BeamAbility, ChannelAbility } from '../types.ts';
 import { beamReach } from '../beam-shape.ts';
 import { courseOf, separationAfter, speedOf, speedToward, timeOfClosestApproach } from '../motion.ts';
 import { isPowered } from '../sim/abilities.ts';
-import { isLoose } from '../sim/common.ts';
+import { isExposed, isLoose } from '../sim/common.ts';
 import { arcsOnTo, behindBody, lightPasses, trackedTarget } from '../sim/beams.ts';
 import { chasesDecoys } from '../sim/drones.ts';
 import { Ray } from '../ray.ts';
@@ -38,15 +38,15 @@ const DECOY_DRONE_DISTANCE = 450;
 export function hostileWithin(pilot: AIPilot, range: number): boolean {
   const w = pilot.world, s = pilot.ship;
   return w.projectiles.some((p) => isLoose(p) && p.owner.side !== s.side && w.arena.distance(s, p) < range)
-    || w.drones.some((d) => d.owner.side !== s.side && w.arena.distance(s, d) < range);
+    || w.drones.some((d) => isExposed(d) && d.owner.side !== s.side && w.arena.distance(s, d) < range);
 }
 
-/** How much is coming at us within `radius`: one for each enemy shot (without those that our own shield will stop, or, if we want `toTurn` them, those on a chain, which nothing turns), DRONE_THREAT for each drone. */
+/** How much is coming at us within `radius`: one for each enemy shot (without those that our own shield will stop, or, if we want `toTurn` them, those on a chain, which nothing turns), DRONE_THREAT for each drone that isn't on a hull. */
 export function threatsWithin(pilot: AIPilot, radius: number, toTurn = false): number {
   const w = pilot.world, s = pilot.ship;
   let threats = 0;
   for (const p of w.projectiles) if (isLoose(p) && p.owner.side !== s.side && w.arena.distance(s, p) < radius && (toTurn ? !p.tether : !shieldStops(pilot, p))) threats++;
-  for (const d of w.drones) if (d.owner.side !== s.side && w.arena.distance(s, d) < radius) threats += DRONE_THREAT;
+  for (const d of w.drones) if (isExposed(d) && d.owner.side !== s.side && w.arena.distance(s, d) < radius) threats += DRONE_THREAT;
   return threats;
 }
 

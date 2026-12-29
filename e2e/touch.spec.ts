@@ -437,7 +437,7 @@ test('by touch the menus show no keys, and a tapped ship\'s stat card closes wit
 
   await p1.locator(`.ships li[data-id="${id}"]`).tap();
   await expect(tip).toBeVisible();
-  await page.locator('#btn-arena').tap(); // anywhere else closes it too
+  await page.locator('#players .player').nth(1).getByRole('button', { name: 'Computer' }).tap(); // anywhere else closes it too
   await expect(tip).toHaveCount(0);
 });
 

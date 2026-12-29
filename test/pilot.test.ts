@@ -335,6 +335,12 @@ const rows: Row[] = [
   { ship: 'polite_disagreement', slot: 'secondary', type: 'area', decision: 'does not try to push with one that only turns shots', press: shotAt(80), leave: enemyAt(120) },
   { ship: 'concord_explorer', slot: 'secondary', type: 'area', decision: 'pushes away two shots', press: both(shotAt(80), shotAt(120)), leave: shotAt(80) },
 
+  // A drone on our hull, which nothing we fire can touch
+  { ship: 'polite_disagreement', slot: 'secondary', type: 'area', decision: 'turns a leech on its way, not one on its hull', press: droneAt(80, 'leech'), leave: leechOnUs },
+  { ship: 'bastion_carrier', slot: 'primary', type: 'projectile', decision: 'bursts its flak for a leech on its way, not for one on its hull', press: both(enemyAt(200), enemyShield(5), droneAt(80, 'leech')), leave: both(enemyAt(200), enemyShield(5), leechOnUs) },
+  { ship: 'nova_ascendant', slot: 'primary', type: 'beam', decision: 'does not clear harmless shots away for a leech on its hull', press: both(shotAt(200), droneAt(100, 'leech')), leave: both(shotAt(200), leechOnUs) },
+  { ship: 'psion_arbiter', slot: 'primary', type: 'beam', decision: 'does not count on its lightning arcing from a shielded enemy to a leech on its hull', press: both(enemyAt(180), droneAt(60, 'leech'), enemyShield(3)), leave: both(enemyAt(180), leechOnUs, enemyShield(3)) },
+
   // Shields: nothing gets through but a pull, a leech, or what waits for the end
   { ship: 'starwing_brawler', slot: 'primary', type: 'projectile', decision: 'holds a shot that would only hit a shield, and fires one that gets there as it ends', press: both(enemyAt(400), enemyShield(0.3)), leave: both(enemyAt(400), enemyShield(0.8)) },
   { ship: 'starwing_brawler', slot: 'primary', type: 'projectile', decision: 'counts how fast it and the enemy move when it judges that', press: both(enemyAt(400), enemyShield(0.45)), leave: both(enemyAt(400), enemyShield(0.45), drifting(300)) },
@@ -625,6 +631,11 @@ function droneAt(distance: number, type: DroneType, returning = false): Setup {
     w.arena.placeFrom(w.drones[0], s, radians(0), distance);
     Object.assign(w.drones[0], { vx: 0, vy: 0, returning });
   };
+}
+/** An enemy leech that has latched on to our hull. */
+function leechOnUs(scene: Scene): void {
+  droneAt(0, 'leech')(scene);
+  Object.assign(scene.w.drones[0], { attached: scene.s, offX: 0, offY: 10, drain: 20 });
 }
 function crewLeft(share: number): Setup { return ({ s }) => { s.crew = Math.floor(s.crewMax * share); }; }
 function crewOf(most: number): Setup { return ({ s }) => { s.crew = s.crewMax = most; }; }

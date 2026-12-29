@@ -222,7 +222,7 @@ const pressedIn = (p: BareGame, id: string) => words(p.html(`id="${id}"`).match(
 
 test('the hazards switch sets the arena\'s hazards for the next match, and the browser remembers it', async () => {
   let p = await openGame();
-  p.game.openSidePage('arena');
+  p.game.showOptions(true);
   const pressed = () => pressedIn(p, 'hazard-level');
   const respawnDelay = () => {
     p.game.startMatch({ ships: p.game.config.ships.slice(0, 2).map((s) => s.id), seed: 1 });
@@ -232,12 +232,12 @@ test('the hazards switch sets the arena\'s hazards for the next match, and the b
   const normal = respawnDelay();
   assert.equal(normal, p.game.config.game.asteroids.respawnDelay);
   p.game.showMenu();
-  p.game.openSidePage('arena');
+  p.game.showOptions(true);
   p.game.setArena({ hazards: 'high' });
   assert.equal(pressed(), 'High');
   assert.equal(respawnDelay(), normal / 2);
   p = await openGame({ saved: p.page.localStorage.all() });
-  p.game.openSidePage('arena');
+  p.game.showOptions(true);
   assert.equal(pressed(), 'High');
 });
 
@@ -543,6 +543,11 @@ for (const [browser, userAgent, tip] of [
 test('a touch screen held upright is asked to turn its device, which may be a tablet', async () => {
   const p = await openGame();
   p.assertSays('rotate-note', 'Turn your device sideways to play.');
+});
+
+test('the ship list names both abilities of each ship', async () => {
+  const p = await openGame(), { name, primary, secondary } = p.game.shipById('talon_interceptor')!;
+  p.assertSays('players', name, `${primary!.name} · ${secondary!.name}`);
 });
 
 /** A paused duel, whose sheets show each ship in full. */

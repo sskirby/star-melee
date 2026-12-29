@@ -117,7 +117,7 @@ The picked ship's stat card stands beside its player's column, in one narrow col
 T switches the menu between a single **Duel**, a **Melee**, the **Gauntlet** and the **Campaign** (the campaign isn't played online; `mode` in `controls.json`).
 Tab moves between the buttons outside a fight, and Enter or Space presses the one it is on.
 Each computer player has its own **Skill**: Easy, Normal or Hard. `ai.skillLevels` in `config/game.json` says what they do.
-The Arena button (duels and melees) sets how many hazards there are, or exactly which, and a special rule for every ship.
+The tab of the mode that is on opens its options: who is on whose side and what they fight for (a melee), how many play (the gauntlet), and in duels and melees how many hazards there are, or exactly which, and a special rule for every ship. The tab says what is picked.
 
 The menu remembers its settings between visits: the mode, the arena, the seats of a melee and what they may spend, and each player's ship, human, computer or target, skill, and how their ship list is sorted.
 **Target**, beside Human and Computer for player 2 in a duel, is for practising: it drifts and never shoots, and when it is destroyed
@@ -225,7 +225,7 @@ file does (the config editor shows the same note for the field under the cursor)
   black hole) and its hazards, asteroids, power-ups, collision damage, start positions, the computer
   pilot, the highlights of a fight and their jokes, and how it all looks (`render`). `variety` rolls
   each match's central body, asteroid colours and sky from its seed, and `hazardMultipliers`
-  sets what the Hazards switch of the menu's Arena panel (low, normal, high) multiplies. `customHazards`
+  sets what the Hazards switch among the options of a duel or a melee (low, normal, high) multiplies. `customHazards`
   sets what its words for each hazard picked on its own come to, and `arenaRules` lists its special rules.
 - `config/controls.json`: the keys players have until they pick others (`KeyboardEvent.code` names), including `pause`, `mute` and `mode`. It isn't among the tweaks.
 - `config/teams.json`: the budgets of a melee's teams, and how they are drawn (see [Melee](#melee)).
@@ -344,7 +344,7 @@ Every `config/teams.json` setting is in [docs/config-reference.md](docs/config-r
 Any player can change the mode, and online only the host the budgets and the arena. An online match starts once everyone is ready.
 When a ship is lost, its player's next one comes in through a gate, and the last player with ships left wins.
 
-**Sides** at the top of the menu makes it a fight of **Two teams**, in any split, instead of a **Free for all**. Each team has one
+**Sides**, among the options that the Melee tab opens, makes it a fight of **Two teams**, in any split, instead of a **Free for all**. Each team has one
 list of ships and one budget, the same for both whatever their sizes: `defaultBudget` for each player of the larger team, or what you set by hand.
 Each player starts in one of the first ships, and whoever loses theirs flies the next one that nobody has flown. The last team with ships left wins.
 Shots go through partners, but a hard bump still hurts. The blue team starts on the left and its ships have round rings, the orange team starts on the right and has diamonds
@@ -411,7 +411,7 @@ Change or clear the name above the leaderboard (it is the one you have in online
 the same points, usually within a few minutes ([how it works](leaderboard/README.md)). Only runs on the live site can be sent, and one you leave halfway can't.
 Below the leaderboard it says how many runs were sent from that browser: hold **Delete my runs** for a second to erase them. Once the browser's data is cleared, or on another device, the button can't find them.
 
-**Two players** can fly it side by side at one keyboard: press **Two** at the top of the menu, or player 2's special key. Computer ships and aces come in pairs,
+**Two players** can fly it side by side at one keyboard: press **Two** among the options that the Gauntlet tab opens, or player 2's special key. Computer ships and aces come in pairs,
 both of a pair from the scores of that stop, or the nearest if those ships have all come, and missions and bosses are made for two. Each player keeps their own crew and picks their own repairs and upgrades: between fights each chooses with their own up and
 down keys and settles it with their fire key, and it goes on once both have. They fly the same way over the map: if they settle on two, chance decides. Their shots pass through each other, but hard bumps hurt. A ship that is lost
 while its partner's isn't is towed home with about a quarter of its crew (`towedCrew` and `crewBackPerWin`). With both lost the run is over. The two have one score, the points of both together, and a list of best

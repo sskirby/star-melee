@@ -1199,7 +1199,7 @@
     "drainPerSecond": {
      "$ref": "#/definitions/NonNegative"
     },
-    "drainTime": {
+    "drainTotal": {
      "$ref": "#/definitions/NonNegative"
     },
     "crewPerSecond": {

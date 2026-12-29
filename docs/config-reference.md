@@ -106,7 +106,7 @@ Fires shots that fly on their own. Shots are energy bolts unless they have mass 
 | `recoil` |  | 1 = the shots' momentum pushes the ship back (needs mass). |
 | `muzzles` |  | Where shots leave the ship, as [{ x, y }] in ship units (x forward, y left). Default: the nose. |
 | `alternateMuzzles` |  | Fire from one muzzle at a time, in turn. |
-| `flakAtHome` |  | With spawnAt "enemy" and no enemy in range: a new press sets the shot off beside the ship instead, which destroys the enemy shots and drones within this distance of its hull. Left out, it does nothing then. |
+| `flakAtHome` |  | With spawnAt "enemy" and no enemy in range: a new press sets the shot off beside the ship instead, which destroys the enemy shots and drones within this distance of its hull, but not the drones on it. Left out, it does nothing then. |
 | `aimsItself` |  | The shots leave the ship toward the nearest enemy (or its decoy), whichever way the nose points. Straight ahead if there is none to see. |
 | `spawnOffset` |  | With spawnAt "enemy": how far outside the enemy's hull the shot appears. |
 | `range` |  | With spawnAt "enemy": how close the enemy must be. |
@@ -227,7 +227,7 @@ Puts the ship back where it was a few seconds ago: place, speed and heading.
 
 ### `summon`
 
-Launches drones. A "fighter" circles the enemy and shoots, a "leech" latches on and drains energy, a "swarmer" rams and bursts, a "boarder" latches on and kills crew, a "limpet" clamps on to the hull for good and weighs the ship down, a "decoy" looks like the ship, and homing shots, mines that chase and drones go for it instead of that ship while it lasts. Drones can be shot down, die on the central body and bounce off asteroids.
+Launches drones. A "fighter" circles the enemy and shoots, a "leech" latches on and drains energy, a "swarmer" rams and bursts, a "boarder" latches on and kills crew, a "limpet" clamps on to the hull until a flare or an ion jet burns it off, and weighs the ship down, a "decoy" looks like the ship, and homing shots, mines that chase and drones go for it instead of that ship while it lasts. Drones can be shot down, die on the central body and bounce off asteroids.
 
 | Field | Default | What it does |
 |---|---|---|
@@ -238,13 +238,13 @@ Launches drones. A "fighter" circles the enemy and shoots, a "leech" latches on 
 | `drone` | `"fighter"` | Which drone: fighter, leech, swarmer, boarder, limpet or decoy. |
 | `count` | `1` | Drones per launch. |
 | `maxActive` | `4` | Most drones out at once. A launch sends only as many as there is room for, at full price, and none when all are out. 0 for no limit. Drones it stole from an enemy don't count, and stolen ones it turns back can take it past the limit. |
-| `droneCrew` | `2` | Crew on each drone: the damage it takes to destroy. (A beam destroys it at a touch, whatever its crew.) |
+| `droneCrew` | `2` | Crew on each drone: the damage it takes to destroy. (A beam destroys it at a touch, whatever its crew. No ship can hit one that has latched on to a hull.) |
 | `damage` | `1` | A fighter's shot damage, or a swarmer's ramming damage. |
-| `droneLifetime` | `15` | Seconds a drone lasts. |
+| `droneLifetime` | `15` | Seconds a drone lasts. (A leech or limpet on a hull stays on past it.) |
 | `crewFromShip` | `false` | The drones' crew comes off the ship, and comes back if a drone docks again. The ship won't launch its last hands. |
 | `crewPerSecond` | `1` | Boarders: crew killed per second while latched on. |
 | `captives` | `false` | Boarders: they carry off the crew they would kill, who join their ship's crew when the drone docks, as far as it has room. Shoot the drone down on its way home, and they are lost. |
-| `limpet` |  | Limpets: what each one on a hull does to the ship, for the rest of its fight: { turnMultiplier, thrustMultiplier, maxSpeedMultiplier, most }. They multiply, up to `most` on one ship; any more fall off. A shield keeps them off. |
+| `limpet` |  | Limpets: what each one on a hull does to the ship, until a flare or an ion jet burns it off: { turnMultiplier, thrustMultiplier, maxSpeedMultiplier, most }. They multiply, up to `most` on one ship; any more fall off. A shield keeps them off. |
 | `recall` | `false` | Fighters: with no more to launch, the key calls those that are out back to circle the ship, where they shoot down missiles and drones that come near, and sends them at the enemy again. That costs no energy. |
 | `droneRadius` | `7` | Size of each drone. |
 | `speed` | `260` | Drone flying speed (a decoy's launch speed). |
@@ -252,7 +252,7 @@ Launches drones. A "fighter" circles the enemy and shoots, a "leech" latches on 
 | `sides` |  | Where drones leave the ship, and the way they set off, in degrees anticlockwise from the nose: [90, -90] is left and right, [180] the back. They take turns. Without it they leave beside the nose, straight ahead. (A decoy always flies off ahead.) |
 | `fireCooldown` | `0.7` | Fighters: seconds between shots. |
 | `drainPerSecond` | `4` | Leeches: energy drained per second while latched on, even through a shield. |
-| `drainTime` | `6` | Leeches: seconds they stay latched on. |
+| `drainTotal` | `24` | Leeches: energy each one drains once it has latched on, before it lets go. It stays on until it has, past its lifetime too, so it waits for an empty battery to fill. |
 | `boardTime` | `4` | Boarders: most seconds they stay latched on. They leave sooner if the ship blows up or their lifetime ends. |
 
 ### `buff`
@@ -289,7 +289,7 @@ A pulse around the ship that pushes things away. It can also wipe out enemy ener
 | `radius` | `160` | How far the pulse reaches. |
 | `push` | `300` | How hard it shoves ships, drones, rocks and shots away. |
 | `destroysEnergyProjectiles` | `false` | Wipes out enemy energy shots in range (not mass shots). |
-| `subvert` | `false` | Turns enemy shots and drones in range to this ship's side. |
+| `subvert` | `false` | Turns enemy shots and drones in range to this ship's side, but no drone that has latched on to a hull. |
 | `throwsKnives` | `false` | Every shot that circles the ship (`orbit`) breaks off at the enemy at once, however far away that is. |
 | `status` |  | A status effect on enemy ships it hits: { kind, duration (s) }. kind "invert" swaps their left and right, "scramble" their two abilities too, "freeze" stops them turning, "shutdown" cuts all their controls. |
 | `look` |  | How it is drawn: deflector, emp, glyphs or plain. Unset follows what it does. |
@@ -382,7 +382,7 @@ The rules of the fight and how the arena looks. Units: distance in arena units, 
 | `centralBody.slingshot.maxSpeedMultiplier` | How far past its top speed thrust may push a ship at the surface. It falls in a straight line to 1x (no boost) at the zone's edge, so the closer you dive, the faster you leave. |
 | `centralBody.slingshot.thrustMultiplier` | How much stronger a ship's engine is at the surface, falling to 1x at the zone's edge in the same way. A dive is over in a second or two, so without this few ships get near the speed that maxSpeedMultiplier allows. |
 | `centralBody.slingshot.fallMultiplier` | How much harder the central body pulls a ship that falls straight at it anywhere in the zone. The more sideways the ship moves, the less of this there is, and there is none on the way out, so a dive keeps the speed it gains. A ship that circles, even unevenly, gets none either (1 = plain gravity). |
-| `centralBody.solarFlares` | What a star throws at ships. After a calm spell, a flare builds on the star's surface where everyone can see it, then erupts outward and disables any ship it catches. A shield or invulnerability keeps it out. It also burns up every drone it catches, and every missile, mine or bomb that can be shot down (shootable). |
+| `centralBody.solarFlares` | What a star throws at ships. After a calm spell, a flare builds on the star's surface where everyone can see it, then erupts outward and disables any ship it catches. A shield or invulnerability keeps it out. It also burns up every drone it catches, on a hull or not, and every missile, mine or bomb that can be shot down (shootable). |
 | `centralBody.solarFlares.interval` | Seconds of calm between one flare and the next warning: [min, max]. |
 | `centralBody.solarFlares.warning` | Seconds a flare builds, as a growing glow and a faint wedge showing where it will go, before it erupts. The wedge fills outward as the time runs out. |
 | `centralBody.solarFlares.spreadDegrees` | How wide the flare's wedge is, edge to edge. |
@@ -391,7 +391,7 @@ The rules of the fight and how the arena looks. Units: distance in arena units, 
 | `centralBody.solarFlares.thickness` | How deep the front is: a ship, a drone or a shot that can be shot down inside this band behind it is caught. |
 | `centralBody.solarFlares.disableSeconds` | Seconds a caught ship is disabled: no steering, thrust or weapons. |
 | `centralBody.solarFlares.color` | The flare's colour (#hex). |
-| `centralBody.ionJets` | What a black hole throws at ships: jets both ways along a slowly turning axis that push anything that falls in gravity (ships, asteroids, kinetic shots) outward. They also burn up every drone they touch, and every missile, mine or bomb that can be shot down (shootable). |
+| `centralBody.ionJets` | What a black hole throws at ships: jets both ways along a slowly turning axis that push anything that falls in gravity (ships, asteroids, kinetic shots) outward. They also burn up every drone they touch, on a hull or not, and every missile, mine or bomb that can be shot down (shootable). |
 | `centralBody.ionJets.interval` | Seconds of calm between one burst and the next warning: [min, max]. |
 | `centralBody.ionJets.warning` | Seconds the jets glow along their axis, between faint bands showing where they will go, before they fire. The bands fill outward as the time runs out. |
 | `centralBody.ionJets.duration` | Seconds the jets fire. |
@@ -427,7 +427,7 @@ The rules of the fight and how the arena looks. Units: distance in arena units, 
 | `centralBody.minefield.blast` | How far the blast reaches. It sets off other mines, too. |
 | `centralBody.minefield.damage` | Crew that it costs each ship in the blast. An asteroid that hit it loses as many hit points. |
 | `centralBody.minefield.color` | Colour of its lights (#hex). |
-| `centralBody.change` | How the central body turns into another in a melee whose Arena panel says it changes whenever a ship is lost. |
+| `centralBody.change` | How the central body turns into another in a melee whose Rules panel says it changes whenever a ship is lost. |
 | `centralBody.change.delaySeconds` | How long after the loss it starts. |
 | `centralBody.change.seconds` | How long it takes. Its size and its pull go from the old one's to the new one's meanwhile, and it hurts no ship that touches it. |
 | `asteroids` | The rocks: how many, how big, how tough, and how they are laid out. |
@@ -501,11 +501,11 @@ The rules of the fight and how the arena looks. Units: distance in arena units, 
 | `powerUps.kinds[].maxSpeedMultiplier` | Meanwhile multiplies its top speed (under thrust). |
 | `powerUps.kinds[].turnMultiplier` | Meanwhile multiplies its turn rate. |
 | `powerUps.kinds[].damageMultiplier` | Meanwhile multiplies the damage of its shots and beams (not of its drones). |
-| `hazardMultipliers` | The Hazards switch in the Arena panel of the menu (online, both players share one): each level's multiplier m on the arena's hazards for a match. Stars' and black holes' weights (variety.centralBodyTypes) and the asteroid count are multiplied by m; solar flares and ion jets come m times as often (their calm spell shrinks or grows to fit; the warning and the flare or jets themselves last as long as ever); a planet has m times as many defense platforms on average, and m times as many planets have a minefield; asteroids.respawnDelay is divided by m; and how far variety.centralBodyRadiusMultiplier reaches past 1x is multiplied by the square root of m (gravity grows with the cube of the size). At 1 a match is the config as written. |
+| `hazardMultipliers` | The Hazards switch among the options of a duel or a melee on the menu (online, both players share one): each level's multiplier m on the arena's hazards for a match. Stars' and black holes' weights (variety.centralBodyTypes) and the asteroid count are multiplied by m; solar flares and ion jets come m times as often (their calm spell shrinks or grows to fit; the warning and the flare or jets themselves last as long as ever); a planet has m times as many defense platforms on average, and m times as many planets have a minefield; asteroids.respawnDelay is divided by m; and how far variety.centralBodyRadiusMultiplier reaches past 1x is multiplied by the square root of m (gravity grows with the cube of the size). At 1 a match is the config as written. |
 | `hazardMultipliers.low` | The multiplier for low hazards. |
 | `hazardMultipliers.normal` | The multiplier for normal hazards (1: the config as written). |
 | `hazardMultipliers.high` | The multiplier for high hazards. |
-| `customHazards` | What the words mean when each hazard is picked on its own (Custom, in the Arena panel of the menu). Whatever is left at Any, Maybe or Normal is as the rest of this file has it. |
+| `customHazards` | What the words mean when each hazard is picked on its own (Custom, among the options of a duel or a melee on the menu). Whatever is left at Any, Maybe or Normal is as the rest of this file has it. |
 | `customHazards.asteroidMultipliers` | How many times as many asteroids there are, which also come back that many times as fast. |
 | `customHazards.asteroidMultipliers.few` | For Few. |
 | `customHazards.asteroidMultipliers.many` | For Many. |
@@ -514,7 +514,7 @@ The rules of the fight and how the arena looks. Units: distance in arena units, 
 | `customHazards.flareMultipliers.rare` | For Rare. |
 | `customHazards.flareMultipliers.often` | For Often. |
 | `customHazards.powerUpMultiplier` | How many times as soon the next power-up comes, for Many. |
-| `arenaRules` | The special rules in the Arena panel of the menu, for duels and melees. The one that is picked goes for every ship. "Surprise me" draws one of them for each fight. |
+| `arenaRules` | The special rules behind Rules, among the options of a duel or a melee on the menu. The one that is picked goes for every ship. "Surprise me" draws one of them for each fight. |
 | `arenaRules[].id` | What saved choices and online games call it. "surprise" is taken. |
 | `arenaRules[].name` | What it is called. |
 | `arenaRules[].text` | What it does, in a few words. |
@@ -745,7 +745,7 @@ The gauntlet: one player finds a way for one ship over a map of ever stronger co
 | `fights` | The map of a run, column by column. Getting past the last one clears the gauntlet. |
 | `fights[].score` | [min, max] balance score of the ship that comes to a fight there, with a convoy or for a wreck, or for two players of both ships. One is drawn at random from those that have not come yet in this run. If none is left in this range, the nearest score comes. |
 | `fights[].skill` | How well the computer flies it: "easy", "normal" or "hard" (game.json ai.skillLevels). An ace flies one better. It counts for the points of a mission or a boss there too. |
-| `fights[].hazards` | How many hazards the arena has: "low", "normal" or "high" (game.json hazardMultipliers). What is picked in the menu's Arena panel does not apply to a gauntlet. |
+| `fights[].hazards` | How many hazards the arena has: "low", "normal" or "high" (game.json hazardMultipliers). What is picked for duels and melees does not apply to a gauntlet. |
 | `fights[].stops` | What there is in this column, each kind at most once, in an order drawn for each run: "ship" is a fight, "ace" one with a better pilot, "mission" one of `missions`, "boss" its `boss`, and "dock" a repair dock, which is no fight. Ways lead from each stop to some of the next column. Of the first column only the first counts. Leave it out for only a fight. |
 | `fights[].boss` | The boss of this column, if it has one: a mission, with the same settings as those in `missions`. |
 | `fights[].boss.id` | The mission: one with a monster or the flagship (missions.json list[].id). |

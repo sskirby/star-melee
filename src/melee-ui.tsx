@@ -13,6 +13,7 @@ import { Button, cx, Panel, playerColor, SwitchButton, SwitchRow } from './ui-ki
 import { wardLost } from './sim/ward.ts';
 import type { World } from './sim.ts';
 import type { Game } from './main.ts';
+import { ArenaOptions, arenaWord } from './arena-panel.tsx';
 import { TallyLine, tallyNews } from './between-ui.tsx';
 import type { ModeScreens, Result } from './mode-ui.ts';
 import { OwnTeam, PickerKeys, playersNews, ReadyTag, rowNews, SkillPicker, TEAM_TAP_HINT, TeamPick } from './picker-ui.tsx';
@@ -56,7 +57,7 @@ const SIDES_NAMES: Record<MeleeSides, string> = { free: 'Free for all', teams: '
 
 /** Everyone for themselves, two teams, or one with a mission. */
 const SidesSwitch = ({ g }: GameProps) => (
-  <SwitchRow id="sides" label="Sides" className="[&_button]:px-3 [&_button]:py-0.5 [&_button]:text-sm phone:[&_button]:text-xs">
+  <SwitchRow id="sides" label="Sides">
     {MELEE_SIDES.map((sides) => <SwitchButton key={sides} data-sides={sides} pressed={g.seating.sides === sides} disabled={!g.mayPickMode} onClick={() => g.seating.setSides(sides)}>{SIDES_NAMES[sides]}</SwitchButton>)}
   </SwitchRow>);
 
@@ -64,16 +65,16 @@ const GOAL_NAMES: Record<GoalKind, string> = { last: 'Last team', tug: 'Tug of w
 
 /** What two teams fight about. */
 const GoalSwitch = ({ g }: GameProps) => (
-  <SwitchRow id="goal" label="Goal" className="min-[1000px]:not-short:absolute min-[1000px]:not-short:left-full min-[1000px]:not-short:ml-5 [&_button]:px-3 [&_button]:py-0.5 [&_button]:text-sm phone:[&_button]:px-1.5 phone:[&_button]:text-xs">
+  <SwitchRow id="goal" label="Goal">
     {GOAL_KINDS.map((kind) => <SwitchButton key={kind} data-goal={kind} pressed={g.seating.goal.kind === kind} disabled={!g.mayPickMode} onClick={() => g.seating.setGoal({ kind })}>{GOAL_NAMES[kind]}</SwitchButton>)}
   </SwitchRow>);
 
-/** (The goal is beside the sides, or under them, so that these stay where they are: under the mouse that has just pressed one.) */
-const Switches = ({ g }: GameProps) => (
-  <div className="relative flex shrink-0 items-center gap-x-5 gap-y-1 narrow:flex-col phone:gap-x-3">
+const Options = ({ g }: GameProps) => (
+  <>
     <SidesSwitch g={g} />
     {g.seating.sides === 'teams' && <GoalSwitch g={g} />}
-  </div>);
+    <ArenaOptions g={g} />
+  </>);
 
 /** What a team does about the convoy or the wrecks, and, once for both, to have it the other way round. */
 const TeamRole = ({ g, side }: GameProps & { side: number }) => (
@@ -326,7 +327,13 @@ export const MELEE_SCREENS: ModeScreens = {
   intro: (g) => (g.seating.sides === 'pve' ? 'Everyone on one team against a mission. Finish it before your fleet runs out of ships.'
     : g.seating.sides === 'teams' ? goalIntro(g.config.missions, g.seating.goal)
     : 'Everyone for themselves, each with random ships that fit their budget. When one is lost, the next comes in through a gate. The last with ships left wins.'),
-  IntroSwitch: Switches,
+  Options,
+  introVaries: true,
+  // (There is room for two of them: a goal says that there are two teams.)
+  picked: (g) => {
+    const { sides, goal } = g.seating, arena = arenaWord(g);
+    return (sides === 'teams' ? [arena ? '' : SIDES_NAMES.teams, GOAL_NAMES[goal.kind], arena] : [SIDES_NAMES[sides], arena]).filter(Boolean).join(' · ');
+  },
   columns,
   columnsClass: 'max-[1435px]:gap-3 max-[900px]:overflow-x-auto', // (four don't fit a small phone or window)
   menuNews,

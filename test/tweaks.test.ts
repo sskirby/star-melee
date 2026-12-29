@@ -1372,3 +1372,41 @@ test('migration 49: a saved friendlyFire goes on under its new name', () => {
     assert.deepEqual(migrateTweaks({ [TEAMS]: { defaultBudget: 150, meleeBudget: 90 } }, before).files, { [TEAMS]: { defaultBudget: 90 } });
   });
 }
+
+{
+  const LATTICE = 'config/ships/shard_lattice.json', before = 1 + MIGRATIONS.findIndex(({ note }) => note.startsWith('a leech drains a set amount')); // (the version)
+  const moved = (files: Parameters<typeof migrateTweaks>[0]) => migrateTweaks(files, before);
+
+  test('a saved time that a leech drains becomes the energy it drained in that time', () => {
+    assert.deepEqual(moved({ [LATTICE]: { secondary: { drainTime: 10 } } }).files, { [LATTICE]: { secondary: { drainTotal: 40 } } });
+  });
+
+  test('a leech that a player made drain faster drains as much in all as it did', () => {
+    assert.deepEqual(moved({ [LATTICE]: { secondary: { drainPerSecond: 7 } } }).files, { [LATTICE]: { secondary: { drainPerSecond: 7, drainTotal: 42 } } });
+  });
+
+  const leech = { type: 'summon', drone: 'leech' };
+  /** What was saved of a ship, and the drainTotal that it needs for the same drain. */
+  const LEECHES: Record<string, [file: string, saved: Record<string, unknown>, now: Record<string, unknown>]> = {
+    'on another ship': ['iron_swarm', { primary: { ...leech, drainPerSecond: 5, drainTime: 3 } }, { primary: { ...leech, drainPerSecond: 5, drainTotal: 15 } }],
+    'on another ship, for the usual time': ['iron_swarm', { secondary: { ...leech, drainPerSecond: 8 } }, { secondary: { ...leech, drainPerSecond: 8, drainTotal: 48 } }],
+    'in a signature': ['iron_swarm', { signature: { change: { secondary: { ...leech, drainTime: 3 } } } }, { signature: { change: { secondary: { ...leech, drainTotal: 12 } } } }],
+    'on another ship, faster in its signature': ['iron_swarm', { secondary: leech, signature: { change: { secondary: { drainPerSecond: 8 } } } }, { secondary: leech, signature: { change: { secondary: { drainPerSecond: 8, drainTotal: 48 } } } }],
+    'faster in the signature of its own ship': ['shard_lattice', { signature: { change: { secondary: { drainPerSecond: 8 } } } }, { signature: { change: { secondary: { drainPerSecond: 8, drainTotal: 48 } } } }],
+    'faster, and for longer in its signature': ['shard_lattice', { secondary: { drainPerSecond: 8 }, signature: { change: { secondary: { drainTime: 10 } } } },
+      { secondary: { drainPerSecond: 8, drainTotal: 48 }, signature: { change: { secondary: { drainTotal: 80 } } } }],
+  };
+  for (const [what, [id, saved, now]] of Object.entries(LEECHES)) {
+    const file = `config/ships/${id}.json`;
+    test(`a saved leech ${what} drains as much as it did`, () => assert.deepEqual(moved({ [file]: saved }).files, { [file]: now }));
+  }
+
+  test('a saved tweak of something else about the leech leaves its drain to the game', () => {
+    assert.deepEqual(moved({ [LATTICE]: { secondary: { energyCost: 9 } } }).files, { [LATTICE]: { secondary: { energyCost: 9 } } });
+  });
+
+  test('what a held ability of a ship costs by the second stays as it was saved', () => {
+    const files = { 'config/ships/dominion_wedge.json': { primary: { drainPerSecond: 3 }, secondary: { drainPerSecond: 3 } }, [LATTICE]: { secondary: { type: 'channel', drainPerSecond: 3 } } };
+    assert.deepEqual(moved(structuredClone(files)).files, files);
+  });
+}

@@ -8,6 +8,7 @@ import { ability } from './helpers.ts';
 import { ships, still, byId, duel, run, hold, weightless, withAbility } from './arena.ts';
 import type { Drone, Ship } from '../src/sim.ts';
 import { damage } from '../src/sim/damage.ts';
+import { goOff, spawnProjectile } from '../src/sim/projectiles.ts';
 import { statMultiplier } from '../src/sim/ships.ts';
 import { hashWorld, loadWorld, saveWorld } from '../src/netstate.ts';
 import { angleOf, fromDegrees, normAngle, QUARTER_TURN, radians, toDegrees, within } from '../src/angles.ts';
@@ -277,17 +278,137 @@ test('a drone without a crew from the ship is gone when its time is up', () => {
   assert.equal(w.drones.length, 0);
 });
 
-test('a leech lets go when it has drained for its time', () => {
-  const { w, s, t } = duel('shard_lattice', 'dominion_wedge');
+/** A Shard Lattice's leech, or a Ravager Hulk's boarder, on the enemy's hull. */
+const latched = (launcher: 'shard_lattice' | 'ravager_hulk' = 'shard_lattice') => {
+  const { w, s, t } = duel(launcher, 'dominion_wedge');
   w.useAbility(s, 'secondary');
+  w.drones.length = 1;
   const d = w.drones[0];
-  d.x = t.x - t.r; d.y = t.y;
+  Object.assign(d, { x: t.x - t.r, y: t.y });
   w.collide();
-  const time = ability(s.cfg, 'secondary', 'summon').drainTime;
-  hold(w, time - 0.1, [{}], s, t);
-  assert.equal(d.alive && d.attached, t);
+  assert.equal(d.attached, t);
+  return { w, s, t, d, ab: ability(s.cfg, 'secondary', 'summon') };
+};
+
+test('a leech lets go once it has drained the energy it came for', () => {
+  const { w, s, t, d, ab } = latched();
+  const seconds = ab.drainTotal / ab.drainPerSecond;
+  t.energy = 99;
+  hold(w, seconds - 0.1, [{}], s, t);
+  assert.ok(d.alive);
   hold(w, 0.2, [{}], s, t);
   assert.equal(d.alive, false);
+});
+
+test('a leech takes no more than the energy it came for', () => {
+  const { w, s, t, d, ab } = latched();
+  t.cfg = { ...t.cfg, energy: { ...t.cfg.energy, max: 99, regenPerSecond: 0 } };
+  t.energy = 99;
+  while (d.alive) hold(w, 0.1, [{}], s, t);
+  assert.ok(Math.abs(99 - t.energy - ab.drainTotal) < 1e-6, `${99 - t.energy}`);
+});
+
+test('a leech waits on an empty battery, past its own lifetime, until there is energy to take', () => {
+  const { w, s, t, d, ab } = latched();
+  t.cfg = { ...t.cfg, energy: { ...t.cfg.energy, max: 99, regenPerSecond: 0 } };
+  t.energy = 0;
+  hold(w, ab.droneLifetime + 1, [{}], s, t);
+  assert.ok(d.alive);
+  t.energy = 99;
+  hold(w, ab.drainTotal / ab.drainPerSecond + 0.1, [{}], s, t);
+  assert.equal(d.alive, false);
+});
+
+test('two leeches on one empty battery share what comes into it, whichever is first in the list', () => {
+  const { w, s, t, d } = latched();
+  t.cfg = { ...t.cfg, energy: { ...t.cfg.energy, regenPerSecond: 2 } };
+  const other = { ...d, id: w.nextId++ };
+  w.drones.push(other);
+  t.energy = 0;
+  hold(w, 3, [{}], s, t);
+  assert.ok(d.drain < 23, `${d.drain}`);
+  assert.equal(other.drain, d.drain);
+});
+
+test('a leech that drains nothing lets go at once', () => {
+  const { w, s, t } = duel('shard_lattice', 'dominion_wedge', { aCfg: withAbility('shard_lattice', 'secondary', { drainPerSecond: 0 }) });
+  w.useAbility(s, 'secondary');
+  Object.assign(w.drones[0], { x: t.x - t.r, y: t.y });
+  w.collide();
+  w.step([{}]);
+  assert.equal(w.drones.length, 0);
+});
+
+test('an effector turns a leech on its way, but not one that has latched on', () => {
+  const turned = (on: boolean) => {
+    const { w, s, t, d } = latched();
+    t.cfg = { ...t.cfg, secondary: byId('polite_disagreement').secondary };
+    if (!on) d.attached = null;
+    t.energy = 99;
+    assert.ok(w.useAbility(t, 'secondary'));
+    return d.owner !== s;
+  };
+  assert.deepEqual([turned(false), turned(true)], [true, false]);
+});
+
+test('fighters called home shoot at the enemy, not at a leech that has latched on', () => {
+  const { w, s, t } = duel('bastion_carrier', 'shard_lattice');
+  w.useAbility(s, 'secondary');
+  w.drones.length = 1;
+  const [fighter] = w.drones;
+  s.recalled = true;
+  w.useAbility(t, 'secondary');
+  const leech = w.drones[1];
+  Object.assign(leech, { x: s.x + 40, y: s.y, attached: s, offX: 40, offY: 0, drain: 99 });
+  Object.assign(fighter, { x: s.x + 150, y: s.y, vx: 0, vy: 0, fireCd: 0 });
+  Object.assign(t, { x: s.x + 350, y: s.y });
+  w.step([{}]);
+  const bolt = w.projectiles.find((p) => p.owner === s);
+  assert.ok(bolt && bolt.vx > 0, 'at the ship to the right, away from the leech');
+});
+
+test('a boarder still goes home when its lifetime ends', () => {
+  const { w, s, t, d } = latched('ravager_hulk');
+  d.life = 0.1;
+  hold(w, 0.2, [{}], s, t);
+  assert.deepEqual([d.attached, d.returning], [null, true]);
+});
+
+/** What an enemy can do to a drone right where it is. */
+const WEAPONS: Record<string, (w: World, t: Ship, d: Drone) => void> = {
+  'a shot': (w, t, d) => {
+    const gun = ability(byId('starwing_brawler'), 'primary', 'projectile');
+    spawnProjectile(w, t, { x: d.x, y: d.y, angle: radians(0), speed: 0, ab: { ...gun, damage: 9 }, ability: gun });
+    w.collide();
+  },
+  'a blast': (w, t, d) => {
+    const bomb = ability(byId('nova_ascendant'), 'secondary', 'projectile');
+    goOff(w, spawnProjectile(w, t, { x: d.x, y: d.y, angle: radians(0), speed: 0, ab: bomb, ability: bomb }));
+  },
+  'a beam': (w, t, d) => {
+    t.angle = w.arena.bearing(t, d);
+    w.fireBeam(t, { ...ability(byId('ragnarok_ark'), 'primary', 'beam'), damage: 9 }, t.angle);
+  },
+};
+for (const [weapon, fire] of Object.entries(WEAPONS)) for (const launcher of ['shard_lattice', 'ravager_hulk'] as const) {
+  const what = launcher === 'shard_lattice' ? 'leech' : 'boarder';
+  test(`${weapon} destroys a ${what} on its way, but not one that has latched on`, () => {
+    const survives = (on: boolean) => {
+      const { w, t, d } = latched(launcher);
+      if (!on) { d.attached = null; w.arena.place(d, t.x - t.r - 60, t.y); }
+      fire(w, t, d);
+      return d.alive;
+    };
+    assert.deepEqual([survives(false), survives(true)], [false, true]);
+  });
+}
+
+test('a point defense does not aim at a latched drone', () => {
+  const { w, t, d } = latched();
+  const defense = ability(byId('nova_ascendant'), 'primary', 'beam');
+  assert.ok(!w.autoTargets(t, defense).includes(d));
+  d.attached = null;
+  assert.ok(w.autoTargets(t, defense).includes(d));
 });
 
 test('drones die with the ship that launched them', () => {

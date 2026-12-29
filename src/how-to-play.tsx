@@ -90,7 +90,7 @@ const Basics = ({ g }: { g: Game }) => (
         <Hazard g={g} of="flare"><b>Stars</b> throw flares that shut ships down.</Hazard>
         <Hazard g={g} of="jets"><b>Black holes</b> fire jets that fling ships away.</Hazard>
       </div>
-      <p className="mt-1.5!">Marked first, both burn up missiles, mines and drones. <b>Platforms</b> fire inside their ring, <b>mines</b> go off near ships. <b>Arena</b> on the menu says how many there are, or exactly which, and has special rules.</p>
+      <p className="mt-1.5!">Marked first, both burn up missiles, mines and drones. <b>Platforms</b> fire inside their ring, <b>mines</b> go off near ships. On the menu, press <b>Duel</b> or <b>Melee</b> again to pick how many there are, or exactly which, and special rules.</p>
     </Topic>
     <Topic title="Slingshot"><p>Inside the dashed ring around the planet, you fall faster and your engine can push you past your top speed. Dive in, thrust, and shoot out the other side.</p></Topic>
     <PowerUps g={g} />

@@ -15,7 +15,7 @@ import { afflict, push } from './projectiles.ts';
 import { killDrone } from './drones.ts';
 import { damage, damageShip, destroyAsteroid, evades, shotBy } from './damage.ts';
 import { orbitVelocity, take } from './power-ups.ts';
-import { afterTurns, isLoose, isOwn } from './common.ts';
+import { afterTurns, isExposed, isLoose, isOwn } from './common.ts';
 import { structures } from './platforms.ts';
 import { paceOf } from './fields.ts';
 import type { World } from '../sim.ts';
@@ -183,7 +183,7 @@ function smash(world: World, p: Projectile): void {
     world.turns?.wrecks.add(q);
     world.emit({ type: 'impact', x: q.x, y: q.y, color: q.color, by: shotBy(p) });
   }
-  for (const d of world.drones) if (d.alive && !d.attached && d.owner.side !== side && arena.touching(p, d)) killDrone(world, d, true);
+  for (const d of world.drones) if (isExposed(d) && d.owner.side !== side && arena.touching(p, d)) killDrone(world, d, true);
 }
 
 function hangOn(world: World, p: Projectile, c: Cargo): void {

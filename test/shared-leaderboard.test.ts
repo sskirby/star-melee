@@ -568,7 +568,7 @@ async function placed(runs: ShownRun[] = [RUN]) {
 
 test('the result says where the run would stand this season', async () => {
   const p = await placed();
-  p.assertSays('over', 'That would be 2nd this season.', 'Ann', '300', 'This run');
+  p.assertSays('over', 'That would be 2nd this season.', `Ann · ${p.game.shipById(RUN.ship)!.name}`, '300', `This run · ${p.game.shipById(p.game.gauntlet.toSend!.ship)!.name}`);
 });
 
 test('a screen reader hears the place', async () => {

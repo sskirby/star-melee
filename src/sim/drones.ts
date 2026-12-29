@@ -2,14 +2,14 @@
 
 import { QUARTER_TURN, angleOf, normAngle, times, toRadians, turned, turnIn, type Radians } from '../angles.ts';
 import { aimAgainstDrift, courseOf, setCourse, speedOf, speedToward, turnToward } from '../motion.ts';
-import { LATCHING, afterTurns, isCloaked, isLoose, isNew } from './common.ts';
+import { LATCHING, afterTurns, isCloaked, isExposed, isLoose, isNew } from './common.ts';
 import { paceOf } from './fields.ts';
 import { spawnProjectile } from './projectiles.ts';
 import { damageShip, isGuarded } from './damage.ts';
 import { cos, hypot, sin } from '../trig.ts';
 import { clamp } from '../util.ts';
 import type { World } from '../sim.ts';
-import type { Drone, Point, Projectile, Ship, SolidBody, Target } from '../entities.ts';
+import type { Drone, Limpet, Point, Projectile, Ship, SolidBody, Target } from '../entities.ts';
 
 /** How fast a fighter's bolt leaves it, on top of the fighter's own speed. */
 const FIGHTER_BOLT_SPEED = 600;
@@ -73,7 +73,7 @@ export function chasesDecoys(d: Drone): boolean {
 
 export function updateDrone(world: World, d: Drone): void {
   const dt = world.dt;
-  d.life -= dt;
+  if (d.type !== 'leech' || !d.attached) d.life -= dt; // (a leech stays on until it has had its fill)
   if (!d.owner.alive) { killDrone(world, d, false); return; }
   if (d.life <= 0) {
     // Crewed drones fly home when their time is up; the rest just expire.
@@ -90,7 +90,7 @@ export function updateDrone(world: World, d: Drone): void {
   if (d.attached && (d.type === 'boarder' || d.type === 'leech')) {
     if (d.type === 'boarder') board(world, d, d.attached);
     else if (!d.attached.alive) killDrone(world, d, false);
-    else leech(world, d, d.attached);
+    else ride(world, d, d.attached);
     return;
   }
   fly(world, d);
@@ -104,7 +104,7 @@ export function latchTo(world: World, d: Drone, s: Ship): void {
   if (s.flagship) [d.offX, d.offY] = rotated(d.offX, d.offY, s.angle, -1);
 }
 
-/** A limpet's work is done as it touches a hull: it becomes a part of that ship, whatever happens to the one that sent it. A shield, or a hull that is full of them, throws it off. */
+/** A limpet's work is done as it touches a hull: it becomes a part of that ship, whatever happens to the one that sent it, until a flare or a jet burns it off. A shield, or a hull that is full of them, throws it off. */
 export function clampOn(world: World, d: Drone, s: Ship): void {
   const does = d.ab.limpet, on = s.limpets ?? [];
   if (!does || isGuarded(s) || on.length >= does.most) { killDrone(world, d, false); return; }
@@ -112,6 +112,12 @@ export function clampOn(world: World, d: Drone, s: Ship): void {
   s.limpets = [...on, { id: d.id, does, x, y, r: d.r, player: d.owner.player, hull: (d.launcher ?? d.owner).cfg.model.color }];
   d.alive = false;
   world.emit({ type: 'impact', id: s.id, x: d.x, y: d.y, color: d.color });
+}
+
+/** Where a limpet on this hull is in the arena. */
+export function limpetPlace(world: World, s: Ship, l: Limpet): Point & { r: number } {
+  const [x, y] = rotated(l.x, l.y, s.angle);
+  return { ...world.arena.pointFrom(s, angleOf(x, y), hypot(x, y)), r: l.r };
 }
 
 /** Turned by an angle, or back by it (`way` -1). */
@@ -169,12 +175,22 @@ function letGo(world: World, d: Drone, t: Ship): void {
   setCourse(d, away, d.ab.speed);
 }
 
-/** A latched leech drains the enemy's energy until its time runs out. */
-function leech(world: World, d: Drone, t: Ship): void {
-  ride(world, d, t);
-  t.energy = Math.max(0, t.energy - d.ab.drainPerSecond * world.dt);
-  d.drain -= world.dt;
-  if (d.drain <= 0) killDrone(world, d, false);
+/**
+ * Latched leeches drain the enemy's energy until each has had all it came for, however long that takes on an empty battery.
+ * Those on one hull share what there is, so that it doesn't matter which of them is first in the list.
+ */
+export function leechesDrain(world: World): void {
+  for (const t of world.ships) {
+    const on = world.drones.filter((d) => d.alive && d.type === 'leech' && d.attached === t);
+    if (!on.length) continue;
+    const wants = (d: Drone) => Math.min(d.drain, d.ab.drainPerSecond * world.dt), all = on.reduce((sum, d) => sum + wants(d), 0);
+    const share = all > t.energy ? t.energy / all : 1;
+    for (const d of on) {
+      d.drain -= wants(d) * share;
+      if (d.drain <= 0) killDrone(world, d, false);
+    }
+    t.energy = Math.max(0, t.energy - all);
+  }
 }
 
 /** Free flight: steer for the target (a fighter circles it and shoots), at the drone's own speed. */
@@ -250,7 +266,7 @@ function nearestThreat(world: World, d: Drone): Target | Projectile | null {
     if (t.owner.side !== d.owner.side && distance < bestD) { bestD = distance; best = t; }
   };
   for (const p of world.projectiles) if (isLoose(p) && (p.shootable || p.stoppedByShots)) consider(p);
-  for (const e of world.drones) if (e.alive && !e.returning && e.type !== 'decoy') consider(e);
+  for (const e of world.drones) if (isExposed(e) && !e.returning && e.type !== 'decoy') consider(e);
   return best;
 }
 

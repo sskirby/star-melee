@@ -236,6 +236,14 @@ test('the glow of a charged lance destroys the enemy shots, missiles and drones 
   assert.deepEqual(leaves(glowRadius, t, held), [0, 0]);
 });
 
+test('the glow of a lance leaves alone a drone that has latched on to the hull', () => {
+  const { w, s, t, glowRadius, leaves } = glowingCharged();
+  leaves(glowRadius * 6, t, held);
+  Object.assign(w.drones[0], { type: 'leech', attached: s, offX: s.r * 1.1, offY: 0, drain: 99 });
+  w.step([held]);
+  assert.equal(w.drones.length, 1);
+});
+
 test('the glow of a lance leaves alone what is out of its reach', () => {
   const { t, glowRadius, leaves } = glowingCharged();
   assert.deepEqual(leaves(glowRadius * 6, t, held), [2, 1]);
