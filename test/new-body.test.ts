@@ -258,14 +258,14 @@ test('a platform that is up is not there yet while a ship is in its place', () =
   assert.equal(there(), true);
 });
 
-/** A platform or a mine is up, but a rock overlaps its edge. The rock is whole, or still `growing` in. */
-function rockInPlace(kind: 'platform' | 'mine', { growing = false } = {}) {
+/** A platform or a mine is up, but a rock overlaps its edge. The rock is whole, still `growing` in, or `leaving`. */
+function rockInPlace(kind: 'platform' | 'mine', { growing = false, leaving = false } = {}) {
   const w = rising(), thing = things(w).find((e) => e.kind === kind)!, r = 30;
   run(w, 2.8);
   const rock = w.spawnAsteroid({ x: 0, y: 0, vx: 0, vy: 0, r });
   for (let t = 0; t < 1; t += w.dt) {
     w.arena.placeFrom(rock, thing, radians(0), thing.r + r - 5);
-    Object.assign(rock, { vx: 0, vy: 0, presence: growing ? 0.5 : undefined });
+    Object.assign(rock, { vx: 0, vy: 0, presence: growing || leaving ? 0.5 : undefined, leaving });
     w.step();
   }
   return { w, thing, rock };
@@ -289,6 +289,11 @@ for (const kind of ['platform', 'mine'] as const) {
 test('a platform waits for a rock that is still growing in, too', () => {
   const { w, thing } = rockInPlace('platform', { growing: true });
   assert.ok(!structures(w).includes(thing));
+});
+
+test('a platform waits for no rock that is shrinking away', () => {
+  const { w, thing } = rockInPlace('platform', { leaving: true });
+  assert.ok(structures(w).includes(thing));
 });
 
 test('a mine that is up does nothing while a ship is so near that it would go off', () => {
