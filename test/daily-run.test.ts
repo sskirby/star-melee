@@ -88,7 +88,7 @@ test('each try is sent with its day and a number of its own, and comes to the sa
   assert.ok(game.gauntlet.run!.won > 2, 'this seed brings a long run');
   const sent = game.gauntlet.toSend!;
   assert.deepEqual([sent.day, sent.seed, sent.ship], [DAY, 4, RUN.ship]);
-  assert.deepEqual(asSentRun(asked.at(-1)!.body), sent, 'by itself');
+  assert.deepEqual(asSentRun(asked.findLast((a) => a.body)!.body), sent, 'by itself');
   const { points, won } = playRun(game.config, { ...sent, of: RUN });
   assert.deepEqual([points, won], [sent.points, game.gauntlet.run!.won]);
   assert.throws(() => playRun(game.config, sent), /that day/);
@@ -484,4 +484,12 @@ test('the browser keeps its runs of the last days, and what makes no sense is le
   assert.deepEqual([all.length, all.at(-1)!.day], [DAYS_KEPT, 2]);
   assert.deepEqual(parseDayRuns('[{"day":"x"},null,{"day":3,"runs":5}]'), [{ day: 3, runs: [] }]);
   assert.deepEqual(loadDayRuns().length <= DAYS_KEPT, true);
+});
+
+test('the result of a daily run says where it would stand today', async () => {
+  const p = await openToday(1);
+  flyRun(p, 4);
+  await answered();
+  assert.ok(asked.some((a) => a.url === `/runs/daily?day=${DAY}`), 'it asks for the day it flew');
+  p.assertSays('over', 'today.');
 });

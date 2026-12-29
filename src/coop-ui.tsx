@@ -2,7 +2,7 @@
 // The rules are in src/coop.ts, and src/modes/coop.ts runs it. What it shares with a run for one is in gauntlet-ui.tsx.
 
 import { useLayoutEffect, useRef, type ReactNode } from 'react';
-import { builtIn, clearedTitle, crewLine, FlyThere, Icon, nameTimes, theirColor, offerText, lostIn, NextStop, nextNews, pickText, RUN_SCREENS, Upgrades, useFreshPress, Ways, waysNews, Won, wonLine, wonTitle } from './gauntlet-ui.tsx';
+import { builtIn, clearedTitle, crewLine, FlyThere, Icon, nameTimes, theirColor, offerText, lostIn, NextStop, nextNews, Parts, pickText, RUN_SCREENS, Upgrades, useFreshPress, Ways, waysNews, Won, wonLine, wonTitle } from './gauntlet-ui.tsx';
 import { coopHelp } from './how-to-play.tsx';
 import { SKILL_NAMES } from './skill.ts';
 import { Button, cx, Hint, Key, Overlay, Panel, useKeysTakeFocus } from './ui-kit.tsx';
@@ -68,6 +68,7 @@ function PlayerOffers({ g, run, i, press }: GameProps & { run: CoopRun; i: numbe
         <span className={cx('state text-sm', picked === null ? 'opacity-75' : 'font-bold text-crew')}>{picked !== null ? 'Ready' : !mine ? 'Choosing' : !g.touchUi && <KeysOf keys={keys} />}</span>
       </div>
       <p className="m-0 text-sm">{crewLine(own)}</p>
+      <Parts run={own} className="text-left" />
       {run.towed[i] && <p className="towed m-0 text-sm text-gold">{lostLine(g, i)}</p>}
       <Upgrades run={own} label={`${nameOf(g, i)}'s upgrades`} />
       <div ref={offers} className="offers mt-auto flex flex-col gap-2 pt-1 short:gap-1.5 short:pt-0 low:gap-1">

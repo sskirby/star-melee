@@ -396,13 +396,14 @@ run is over, even if it takes the other one along.
 
 A win is worth 100 points against an easy pilot, 200 against a normal one and 300 against a hard one, times the
 opponent's balance score over your ship's (without its upgrades), and up to half as much again for the crew you
-have left. Missions and bosses have a score of their own for this. The menu lists the best ten runs played in this browser; press one to see the upgrades and repairs picked in it. Runs with tweaked rules or ships are not kept.
+have left. Missions and bosses have a score of their own for this. Between two fights, a line under the points says how much came from each. The menu lists the best ten runs played in this browser; press one to see the upgrades and repairs picked in it. Each ship's card shows the best points you have made with it,
+and a tick once it has cleared the gauntlet, with how many ships have beside **Your ship**. Runs with tweaked rules or ships are not kept.
 
 **Today's run**, above the ship list, is the same for everyone: the ship, the map, the opponents and the upgrades on offer. A new one comes every day at midnight in Toronto
 (05:00 UTC). Fly it as often as you like. It has a leaderboard of its own with each player's best run, and the arrows above it lead to the six days before.
 
 **Leaderboard**, next to that list, has the best hundred runs of all players. A big change to the rules starts a new season with an empty list, and the arrows
-above it lead to the seasons before. When a run with at least one win ends, it is
+above it lead to the seasons before. When a run with at least one win ends, the result screen says where it would stand on the list, and it is
 sent by itself under your name, which everyone sees. Without a name, the result screen asks for one first: type it and press **Send to the leaderboard**.
 A run you don't send is kept in the browser for a week, and goes under the name you give later, above the leaderboard or before your next run.
 Change or clear the name above the leaderboard (it is the one you have in online play too). GitHub plays the run again from its keys, and lists it if that comes to

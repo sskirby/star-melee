@@ -1,11 +1,16 @@
 // A gauntlet run played in the real game and played again from what is sent of it (src/gauntlet-replay.ts).
-import { test } from 'node:test';
+import { afterEach, beforeEach, test } from 'node:test';
 import assert from 'node:assert/strict';
 import { flyRun, goodRun, openReleased } from './gauntlet-player.ts';
 import { GauntletRun, rulesHash } from '../src/gauntlet.ts';
 import { playRun } from '../src/gauntlet-replay.ts';
 import { KeyLog, readKeys } from '../src/run-keys.ts';
 import { MAX_KEYS_LENGTH, SEASON, type SentRun } from '../src/sent-run.ts';
+
+// (A finished run looks its place up on the leaderboard, which these tests don't have.)
+const { fetch } = globalThis;
+beforeEach(() => { globalThis.fetch = () => Promise.reject(new Error('no leaderboard here')); });
+afterEach(() => { globalThis.fetch = fetch; });
 
 test('a run comes to the same when it is played again from what is sent', async () => {
   for (const rate of [60, 7]) { // (seven frames a second: many steps to a frame, so some fights end in the middle of one)

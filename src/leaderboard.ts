@@ -55,6 +55,14 @@ export function shownRuns(answer: unknown): ShownRun[] {
     .map((r) => ({ ...r, balance: whole(r.balance) ? r.balance : null })) as ShownRun[];
 }
 
+/** The list of this season (`day`: of that day) as it is now, or null if it can't be had. */
+export async function listNow(day?: number): Promise<ShownRun[] | null> {
+  try {
+    const res = await fetch(day === undefined ? `${LEADERBOARD_URL}?season=${SEASON}` : `${LEADERBOARD_URL}/daily?day=${day}`, { signal: AbortSignal.timeout(GIVE_UP_MS) });
+    return shownRuns(await res.json());
+  } catch { return null; }
+}
+
 export class Leaderboard {
   /** The season whose list is on show. */
   season = SEASON;

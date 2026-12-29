@@ -42,6 +42,7 @@ function winAndLose(p: BareGame): void {
   p.game.gauntlet.choose(0);
   p.game.gauntlet.choose(0); // (the way)
   p.destroy(0);
+  asked = asked.filter((a) => a.method === 'POST'); // (the list that its place is told from: asked for below)
   assert.deepEqual([p.game.state, p.game.gauntlet.run!.won], ['over', 1]);
 }
 const SENDING = (p: BareGame) => () => p.game.gauntlet.leaderboard.sending === 'sending';
@@ -554,4 +555,42 @@ test('the list shows 100 runs, though the service sends more', async () => {
 test('entries that make no sense are left out of the list', () => {
   assert.deepEqual(shownRuns({ runs: [null, 4, { ...RUN, name: 5 }, { ...RUN, points: -1 }, { ...RUN, upgrades: [{}] }, { ...RUN, id: '3' }, RUN, { ...RUN, balance: 'x' }] }), [RUN, { ...RUN, balance: null }]);
   for (const junk of [null, 'x', {}, { runs: 5 }]) assert.throws(() => shownRuns(junk));
+});
+
+/** The result of a released run, once the list it would go on has come. `runs`: what is on that list. */
+async function placed(runs: ShownRun[] = [RUN]) {
+  answer = { body: { runs } };
+  const p = await finishedRun();
+  await answered(() => p.game.gauntlet.listThen === 'loading');
+  return p;
+}
+
+test('the result says where the run would stand this season', async () => {
+  const p = await placed();
+  p.assertSays('over', 'That would be 2nd this season.', 'Ann', '300', 'This run');
+});
+
+test('a screen reader hears the place', async () => {
+  const p = await placed();
+  p.assertSays('announcer', 'That would be 2nd this season.');
+});
+
+test('a run that would not get on the list is told how far off it is', async () => {
+  const p = await placed(Array.from({ length: 100 }, (_, i) => ({ ...RUN, id: i, points: 1e6 })));
+  p.assertSays('over', 'short of the best 100 this season.');
+});
+
+test('a place that can\'t be looked up is said to be unknown', async () => {
+  answer = new Error('offline');
+  const p = await finishedRun();
+  await answered(() => p.game.gauntlet.listThen === 'loading');
+  p.assertSays('over', 'can\'t be looked up right now');
+});
+
+test('a run that can\'t go on the leaderboard is given no place', async () => {
+  const p = await openReleased();
+  p.game.release = { ...p.game.release, id: 'dev' };
+  winAndLose(p);
+  p.assertNeverSays('over', 'That would be');
+  assert.equal(p.game.gauntlet.listThen, null);
 });
