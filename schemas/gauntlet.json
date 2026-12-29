@@ -434,8 +434,7 @@
       }
      },
      "required": [
-      "bounces",
-      "damageMultiplier"
+      "bounces"
      ],
      "additionalProperties": false,
      "patternProperties": {

@@ -11,7 +11,7 @@ import { lureOf } from './drones.ts';
 import { paceOf } from './fields.ts';
 import { spawnProjectile } from './projectiles.ts';
 import type { World } from '../sim.ts';
-import type { Ability } from '../types.ts';
+import type { Ability, Gear } from '../types.ts';
 import type { Asteroid, Body, Point, Projectile, Ship, SolidBody } from '../entities.ts';
 
 const MINE_COLOR = '#ffb347';
@@ -93,12 +93,17 @@ export function bankCourse(world: World, owner: Ship, at: Point, body: Asteroid 
   return isClear(led) ? led : way;
 }
 
-/** A shot has bounced off a body: it turns on the enemy, if that is on this side of it, hits harder, and has all its time again (but a knife only what is left of its strike). It can't hurt its own ship any more. */
+/** How much harder a shot or beam hits once it has bounced. */
+export const hardnessOf = (bank: NonNullable<Gear['bankShot']>): number => bank.damageMultiplier ?? 1;
+
+/** A shot has bounced off a body: it turns on the enemy, if that is on this side of it, hits harder from its first bounce on, and has all its time again (but a knife only what is left of its strike). It can't hurt its own ship any more. */
 export function bankOff(world: World, p: Projectile, body: Body | SolidBody): void {
-  const way = bankCourse(world, p.owner, p, body as Asteroid | SolidBody, speedOf(p)), harder = p.owner.cfg.gear?.bankShot?.damageMultiplier ?? 1;
+  const way = bankCourse(world, p.owner, p, body as Asteroid | SolidBody, speedOf(p)), bank = p.owner.cfg.gear?.bankShot;
   if (way !== null) setCourse(p, way, speedOf(p));
-  p.damage *= harder;
-  p.mult *= harder;
+  if (bank && p.banks === bank.bounces - 1) { // (its first bounce)
+    p.damage *= hardnessOf(bank);
+    p.mult *= hardnessOf(bank);
+  }
   if (!p.fuse && !p.orbit) p.age = 0;
   p.noFriendly = true;
   if (p.explode?.hurtsOwner) p.explode = { ...p.explode, hurtsOwner: false };
