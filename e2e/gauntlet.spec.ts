@@ -256,6 +256,7 @@ test('the leaderboard: an empty new season, the season before it, and back', asy
   await page.route(/workers\.dev\/runs/, (route) => (down ? route.abort() : route.fulfill({ json: { runs: route.request().url().endsWith(`=${SEASON}`) ? [] : old }, headers: { 'access-control-allow-origin': '*' } })));
   await openGauntlet(page);
   await page.getByRole('button', { name: 'Leaderboard' }).click();
+  await expect(page.locator('#btn-season-before')).toBeVisible(); // or the first list is what fails
   down = true;
   await page.locator('#btn-season-before').click();
   const again = page.locator('#gauntlet').getByRole('button', { name: 'Try again' });
