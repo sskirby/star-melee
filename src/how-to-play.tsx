@@ -38,12 +38,12 @@ const CAMPAIGN_HELP: { title: string; rules: ReactNode[] }[] = [
   { title: 'Your fleet', rules: [
     'Beat two ships of a kind, and you can build your own.',
     'Crew lost in battle stays lost until you send more from the ark.',
-    'A destroyed ship is gone for good.',
+    'A destroyed ship is lost. Build another to replace it.',
   ] },
   { title: 'Battles', rules: [
     'You fly the first ship of your fleet. The next comes in when it is lost.',
     <><b>Launch bays</b> let two, then three fight side by side. Far from your start, the Dominion does so too.</>,
-    'Lose or retreat, and the ark only falls back. The campaign is lost when the flagship hunts you and no ship is left.',
+    'Lose a battle or retreat, and the campaign goes on. You lose it only if the flagship, once it hunts you, beats your last ship or finds you with none.',
   ] },
 ];
 
