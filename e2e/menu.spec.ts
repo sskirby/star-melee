@@ -122,9 +122,9 @@ test('a new campaign: a click picks how to set off, and what that means stays in
 test.describe('on the smallest phone', () => {
   test.use({ viewport: { width: 667, height: 311 }, hasTouch: true, isMobile: true });
 
-  test('a tap on a way to set off leaves all the words on its card in view, whatever is said about it', async ({ page }) => {
+  for (const [which, wins] of [['', {}], [' that was won with', { 'with-alliance': { normal: 60 } }]] as const) test(`a tap on a way to set off${which} leaves all the words on its card in view, whatever is said about it`, async ({ page }) => {
     await noPixels(page);
-    await page.addInitScript(() => localStorage.setItem('kirbyMelee.campaignStarts', JSON.stringify({ unlocked: ['with-alliance'] })));
+    await page.addInitScript((wins) => localStorage.setItem('kirbyMelee.campaignStarts', JSON.stringify({ unlocked: ['with-alliance'], wins })), wins);
     await openGame(page);
     await page.getByRole('button', { name: 'Campaign' }).tap();
     await page.locator('#start-with-alliance').tap();

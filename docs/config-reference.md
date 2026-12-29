@@ -878,6 +878,13 @@ The campaign: an ark ship explores a map of hexes turn by turn, takes places fro
 | `alarm` | How alarmed the Dominion is. When the alarm is full, the flagship leaves home and goes after the ark, like the patrols: to where it was last seen. |
 | `alarm.max` | When it is full. |
 | `alarm.eachTurn` | How much it rises every turn. |
+| `difficulty` | What a campaign on Easy or Hard changes. Normal is everything else in this file as it is. |
+| `difficulty.easy` | Easy. |
+| `difficulty.easy.enemySkill` | How many levels better computers fly the enemies: 1 makes easy ones normal and normal ones hard, -1 the other way round. None is better than hard or worse than easy. |
+| `difficulty.easy.alarmMultiplier` | Multiplies how much the alarm rises by itself every turn (alarm.eachTurn). What places add to it stays the same. |
+| `difficulty.hard` | Hard. |
+| `difficulty.hard.enemySkill` | As for easy. |
+| `difficulty.hard.alarmMultiplier` | As for easy. |
 | `patrols` | How the Dominion's ships that go about the map (places[].moves) look for the ark. |
 | `patrols.sight` | How many hexes away they see it. |
 | `patrols.huntFrom` | With at least this much alarm they go where the ark was last seen. Before that they go their own ways. They always do once the flagship has left home. |

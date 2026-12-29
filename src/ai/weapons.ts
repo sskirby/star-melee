@@ -51,12 +51,11 @@ export function stormOf(s: Ship): ProjectileAbility | undefined {
 }
 
 /**
- * A special that saves us (an effector turning shots around, a dead stop before a crash, a jump away), so it is worth more
- * than keeping back a shot. Doing the same for Basilica's ram lost it fights, and for Hex Bloom's shutdown field
- * it made no difference.
+ * A special that saves us (an effector turning shots around, a field that switches the enemy's ship off, a dead stop before a crash, a jump away), so it is worth more
+ * than keeping back a shot. Doing the same for Basilica's ram lost it fights.
  */
 export function isDefence(ab: Ability): boolean {
-  return (ab.type === 'area' && !!ab.subvert) || (ab.type === 'buff' && !!ab.zeroVelocity) || (ab.type === 'teleport' && ab.destination !== 'behindEnemy');
+  return (ab.type === 'area' && (!!ab.subvert || !!ab.status)) || (ab.type === 'buff' && !!ab.zeroVelocity) || (ab.type === 'teleport' && ab.destination !== 'behindEnemy');
 }
 
 /** Is this a held beam that burns? */

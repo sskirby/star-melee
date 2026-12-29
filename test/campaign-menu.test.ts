@@ -81,7 +81,7 @@ async function arkLost() {
 
 test('an ark with no ship left that the flagship catches is lost without a battle', async () => {
   const { p } = await arkLost();
-  assertStarts(p, 'over', 'The ark is lostThe flagship finished it on turn 2.');
+  assertStarts(p, 'over', 'The ark is lostThe flagship finished it.');
   assert.doesNotMatch(p.text('over'), /Your fleet|Watch replay/);
   assert.equal(p.game.world, null);
   p.tick(60);

@@ -13,7 +13,7 @@ import { framed, unseen } from '../src/framing.ts';
 import { MOST_ASTEROIDS } from '../src/hazard-level.ts';
 import { hashWorld, loadWorld, saveWorld } from '../src/netstate.ts';
 import { hasFoes, questsOf } from '../src/quests.ts';
-import { markHue, markSpot, type Sides } from '../src/rock-marks.ts';
+import { markHue, markSpot, markSpots, type Sides } from '../src/rock-marks.ts';
 import { fromNow, incoming, lookOf, LOOK_AHEAD, wardLost } from '../src/sim/ward.ts';
 import { destroyAsteroid } from '../src/sim/damage.ts';
 import { battleTheme } from '../src/terrain.ts';
@@ -381,6 +381,61 @@ test('the seconds stand under a panel rather than on it', () => {
 test('the seconds don\'t hop back at once when a panel goes', () => {
   const { mark } = screen(), sides: Sides = new WeakMap(), kept = (taken: Box[]) => mark([[800, 450], [900, 450]], taken, sides)!.y;
   assert.deepEqual([kept([]), kept([PANEL]), kept([])], [406, 494, 494]);
+});
+
+/** The clock along the bottom of the window, over a rock that comes from below: there is no room right beside it. */
+const CLOCK: Box = { left: 600, top: 820, width: 400, height: 50 };
+
+/** The seconds beside a rock at this spot, under that clock or by these other things. */
+const beside = (x: number, y: number, taken: Box[] = [CLOCK], sides?: Sides) => { const { x: at, y: down } = screen().mark([[x, y], [800, 100]], taken, sides)!; return [at, down]; };
+
+test('the seconds stand still just over the clock as a rock comes up under it', () => {
+  for (const y of [890, 881.5, 873, 864.5, 856, 847.5]) assert.deepEqual(beside(800, y), [800, CLOCK.top - 18], `rock at ${y}`);
+});
+
+test('the seconds stand on the side of the rock where they have the least way to go', () => {
+  assert.deepEqual(beside(640, 870), [CLOCK.left - 18, 870], 'left');
+  assert.deepEqual(beside(960, 870), [CLOCK.left + CLOCK.width + 18, 870], 'right');
+});
+
+test('the seconds of a rock seen for the first time stand below it if there is room only there right beside it', () => {
+  assert.deepEqual(beside(800, 440, [{ left: 700, top: 400, width: 200, height: 30 }]), [800, 484]);
+});
+
+/** Something wide at this height above a rock at 800, 450 whose seconds were over it, and as much in the way left, right and below, but that there is this much less far to go below. */
+function between(less: number) {
+  const sides: Sides = new WeakMap(), { mark } = screen(), at = (taken: Box[]) => mark([[800, 450], [800, 100]], taken, sides)!.y;
+  at([]);
+  return at([{ left: 400, top: 326, width: 800, height: 100 }, { left: 400, top: 450, width: 800, height: 124 - less }]);
+}
+test('the seconds stay on their side of the rock while another is hardly nearer', () => assert.ok(between(10) < 450));
+test('the seconds change sides when another is clearly nearer', () => assert.ok(between(40) > 450));
+
+test('the seconds go only so far from the rock', () => {
+  const tall = (height: number): Box => ({ left: 0, top: 450 - height, width: 1600, height: 450 + height });
+  assert.equal(beside(800, 450, [tall(150)])[1], 450 - 150 - 18, 'as far as this they do');
+  assert.equal(beside(800, 450, [tall(250)])[1], 450 - 44, 'but then they stand on it');
+});
+
+/** Where the seconds go for several rocks at once, each with a path through these points. */
+function together(...paths: [number, number][][]) {
+  const w = battle({ change: NO_ROCKS }), rocks = paths.map((path) => ({ rock: rockAt(w, 1000), seconds: 5, path: path.map(([x, y]) => ({ x: x - 800, y: 450 - y })) }));
+  return markSpots(w.arena, { x: 0, y: 0, h: 900 }, rocks, 1600, 900, [CLOCK], new WeakMap());
+}
+
+test('an arrow stays at the edge where its path comes in, whatever other seconds are on that path', () => {
+  const coming = Array.from({ length: 60 }, (_, i): [number, number] => [i * 20 - 300, 450]);
+  const [, arrow] = together([[200, 494], [800, 100]], coming);
+  assert.ok(arrow.way !== null && arrow.x < 60, `${arrow.x}`);
+});
+
+test('two rocks under the clock have their seconds clear of each other', () => {
+  const [a, b] = together([[800, 890], [800, 100]], [[800, 830], [800, 100]]);
+  assert.ok(Math.hypot(a.x - b.x, a.y - b.y) >= 18, `${a.x}, ${a.y} and ${b.x}, ${b.y}`);
+});
+
+test('the seconds stand on what fills the window rather than nowhere', () => {
+  assert.deepEqual(screen().mark([[800, 450], [900, 450]], [{ left: 0, top: 0, width: 1600, height: 900 }]), { x: 800, y: 406, way: null });
 });
 
 test('the seconds stay inside the window at its corner', () => {

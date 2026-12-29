@@ -40,7 +40,7 @@ export function clickRule(page: Page): (click: Click) => boolean {
 }
 
 /** What can be clicked in the game: a click on a part of one of these is a click on it. */
-const THINGS = 'button, a, input, label, canvas, [data-tip-ship], [data-key]';
+const THINGS = 'button, a, input, label, canvas, #toast, [data-tip-ship], [data-key]';
 
 /** What a thing is for, as far as the rule goes. (Its id counts, as React may make one button into another.) */
 const useOf = (thing: Element): string => `${thing.id} ${thing instanceof HTMLElement ? thing.dataset.for ?? '' : ''}`;

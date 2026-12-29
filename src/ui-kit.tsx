@@ -86,9 +86,9 @@ export const Note = ({ id, className, children }: Children & { id?: string; clas
   <p id={id} className={cx(className, 'm-0 min-h-5 text-gold')}>{children}</p>;
 
 /** A small box floating over the arena (toast, online status). */
-export function Float({ id, at, className, children }: Children & { id: string; at: 'top' | 'bottom'; className?: string }) {
+export function Float({ id, at, className, onClick, children }: Children & { id: string; at: 'top' | 'bottom'; className?: string; onClick?: () => void }) {
   const pos = at === 'top' ? 'top-5 z-6' : 'bottom-3 z-5';
-  return <div id={id} data-keep-clear className={cx('absolute left-1/2 -translate-x-1/2 rounded-md border', pos, className)}>{children}</div>;
+  return <div id={id} data-keep-clear onClick={onClick} className={cx('absolute left-1/2 -translate-x-1/2 rounded-md border', pos, className)}>{children}</div>;
 }
 
 // ---------------------------------------------------------------- controls

@@ -172,6 +172,13 @@ for (const [me, [seat, sit]] of SEATS.entries()) {
     assert.notDeepEqual(places(p), frozen);
   });
 
+  test(`by touch, the ${seat} can close a message that lies over the pause screen`, async () => {
+    const { p } = await pausedHere();
+    p.game.touchUi = true;
+    p.game.toast('Something to know.');
+    assert.ok(p.shows('btn-toast-close'));
+  });
+
   test(`the ${seat} reads that the opponent paused, and Enter on the highlighted Resume ends it for both`, async () => {
     const { p, r, them } = await pausedThere();
     p.assertSays('pause', 'Your opponent paused');

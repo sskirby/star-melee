@@ -21,6 +21,10 @@
   "countdown": 3,
   "retreat": { "away": 1100, "openSeconds": 3, "radius": 70 },
   "alarm": { "max": 20, "eachTurn": 0.3 },
+  "difficulty": {
+    "easy": { "enemySkill": -1, "alarmMultiplier": 0.5 },
+    "hard": { "enemySkill": 1, "alarmMultiplier": 1.5 }
+  },
   "patrols": { "sight": 3, "huntFrom": 12 },
   "raids": { "from": 6, "every": 4, "by": "raiders" },
   "probes": { "carried": 2, "every": 4 },
