@@ -2,16 +2,18 @@
 <html lang="en">
 <head>
   <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>Star Melee sound board</title>
   <!-- Every recipe in config/sound.json with a play button, for working on sounds.
-       Run `mise run serve` and open /tools/sound-board.html (dev server only).
-       Edit config/sound.json and press "Reload recipes" to hear the change.
-       "Compare with main" plays the same sound from the main branch on GitHub.
+       Part of the site, linked from the config editor, and plays the player's saved tweaks (src/page-config.ts).
+       Save a change in the editor (or, on the dev server, in config/sound.json) and press "Reload recipes" to hear it.
+       Beside it, on the dev server, "Compare with main" plays the same sound from the main branch on GitHub; on the
+       site, "Compare with default" plays the game's own where a tweak changes it.
        Sounds play centred at full volume (masterVolume and menuVolume aside);
        held loops play for 1.5 s, charge-ups, and jets that fire, for 1 s. -->
   <style>
     html, body { margin: 0; background: #020309; color: #cfd8ea; font: 13px system-ui, sans-serif; }
-    header { position: sticky; top: 0; background: #0a0f1ecc; backdrop-filter: blur(4px); padding: 10px 16px; display: flex; gap: 12px; align-items: center; border-bottom: 1px solid #23304d; z-index: 1; }
+    header { flex-wrap: wrap; position: sticky; top: 0; background: #0a0f1ecc; backdrop-filter: blur(4px); padding: 10px 16px; display: flex; gap: 12px; align-items: center; border-bottom: 1px solid #23304d; z-index: 1; }
     h1 { font-size: 16px; margin: 0 12px 0 0; color: #f2c14e; }
     button { background: #15203a; color: #cfd8ea; border: 1px solid #2c3d63; border-radius: 4px; padding: 4px 10px; cursor: pointer; font: inherit; }
     button:hover { border-color: #f2c14e; }
@@ -36,21 +38,35 @@
   <main id="board"></main>
   <script type="module">
     import { Sound } from '../src/audio.ts';
+    import { pageConfig } from '../src/page-config.ts';
+    import { readShipped } from '../src/shipped-config.ts';
+    import { loadConfig } from '../src/config.ts';
+    import { sameJson } from '../src/merge-patch.ts';
 
     const MAIN_URL = 'https://raw.githubusercontent.com/sskirby/star-melee/main/config/sound.json';
     const board = document.getElementById('board');
     const status = document.getElementById('status');
     let ctx = null;
     let current = null;
-    let mine, theirs = null;
+    let theirs = null;
 
-    const load = async () => new Sound({ ...(await (await fetch('../config/sound.json', { cache: 'no-store' })).json()), enabled: false });
-    const loadMain = async () => {
+    const { config, problem } = pageConfig(location.search);
+    const mine = new Sound({ ...config.sound, enabled: false });
+    // What a sound is compared with: main's on the dev server, the game's own on the site.
+    const other = import.meta.env.DEV ? 'main' : 'default';
+    const loadOther = async () => {
       if (theirs) return theirs;
-      const res = await fetch(MAIN_URL, { cache: 'no-store' });
-      if (!res.ok) throw new Error(`main's sound.json: HTTP ${res.status}`);
-      return (theirs = new Sound({ ...(await res.json()), enabled: false }));
+      let cfg;
+      if (other === 'main') {
+        const res = await fetch(MAIN_URL, { cache: 'no-store' });
+        if (!res.ok) throw new Error(`main's sound.json: HTTP ${res.status}`);
+        cfg = await res.json();
+      } else cfg = loadConfig(readShipped).sound;
+      return (theirs = new Sound({ ...cfg, enabled: false }));
     };
+    const shipped = loadConfig(readShipped).sound;
+    // (The master chain, the variation and the volume change how every sound plays.)
+    const allChanged = ['master', 'vary', 'masterVolume'].some((key) => !sameJson(mine.cfg[key], shipped[key]));
 
     /** Render offline with the given Sound and play it; resolves when it ends. */
     async function play(sound, name, card) {
@@ -125,27 +141,30 @@
         const playBtn = document.createElement('button');
         playBtn.textContent = 'Play';
         playBtn.addEventListener('click', () => play(mine, name, card));
-        const mainBtn = document.createElement('button');
-        mainBtn.textContent = 'Compare with main';
-        mainBtn.title = 'The same sound from the main branch on GitHub';
-        mainBtn.addEventListener('click', async () => {
-          try { await play(await loadMain(), name, card); status.textContent = `${name}: main`; } catch (e) { status.textContent = String(e); }
+        const otherBtn = document.createElement('button');
+        otherBtn.textContent = `Compare with ${other}`;
+        otherBtn.title = other === 'main' ? 'The same sound from the main branch on GitHub' : 'The same sound as the game ships it, without your tweaks';
+        otherBtn.addEventListener('click', async () => {
+          try { await play(await loadOther(), name, card); status.textContent = `${name}: ${other}`; } catch (e) { status.textContent = String(e); }
         });
         const st = document.createElement('span');
         st.className = 'stats';
-        row.append(playBtn, mainBtn, st);
+        row.append(playBtn);
+        // (A sound that a tweak added has nothing to be compared with.)
+        if (other === 'main' || (name in shipped.sounds && (allChanged || !sameJson(mine.cfg.sounds[name], shipped.sounds[name])))) row.append(otherBtn);
+        row.append(st);
         card.append(title, used, canvas, row);
         board.append(card);
       }
-      status.textContent = `${Object.keys(mine.cfg.sounds).length} sounds`;
+      status.textContent = problem ?? `${Object.keys(mine.cfg.sounds).length} sounds`;
     }
 
-    document.getElementById('reload').addEventListener('click', async () => { mine = await load(); build(); });
+    // (The tweaks, and on the dev server the file, are read as the page loads.)
+    document.getElementById('reload').addEventListener('click', () => location.reload());
     document.getElementById('all').addEventListener('click', async () => {
       for (const card of board.children) await play(mine, card.dataset.name, card);
     });
 
-    mine = await load();
     build();
     // For scripted checks: level of every sound in this config and, given a URL, another one.
     window.soundBoard = {
