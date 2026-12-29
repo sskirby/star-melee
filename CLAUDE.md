@@ -55,6 +55,11 @@ adding to that file or writing a helper of your own.
 - **New way to play:** those two files, a `ModeId` (`src/modes/mode.ts`), the object in `MatchFlow` and its line in `picked`, and its line in `src/mode-screens.ts`. A tab of
   its own on the menu also takes a `Mode`, with its place in `MODES` and `TABS` and, if it is never online, in `isOnlineMode` (`src/modes.ts`). Online, also a `MatchMode`
   (`src/protocol.ts`) and what `beginMatch` (`src/online.ts`) does for it.
+- **Something new for players to choose or change** is one of three things. If everyone in an online match needs the same value, it is not a setting:
+  - **A setting** changes only one player's own experience (camera shake, volume, keys, name). It is set on the Settings page itself (`src/settings.ts`), and online everyone has their own.
+  - **A match option** is what to play now (a melee's sides, its hazards and special rule), picked on the menu for the next match and shared online (`src/arena-choice.ts`, `src/melee-seating.ts`).
+  - **A tweak** changes the game's content and rules (ships, physics, costs, and also its sounds and looks): a field in `config/`, changed only in the tweaks editor. Online, the host's count for everyone.
+  Never put a tweak on the Settings page, nor a setting in the tweaks editor.
 - **Watching a fight again** (the replay and the highlights): `Rewatch` in `src/rewatch.ts`, which `Game` has as `rewatch`.
 - **HUD:** what it is made of in `src/hud-ui.tsx`, and what changes on it every frame in `src/hud.ts`, which writes to the page itself.
 - **Campaign:** `Campaign` (`src/campaign.ts`) holds the state, the map and the fleet. What is about one subject is in a file of its own, as functions that
