@@ -164,6 +164,7 @@ test('the ship lists stay where they are between modes, side by side, however lo
   expect((await tops('#players .player > :last-child'))[0]).toBe(duel[0]);
   await page.evaluate(() => { const g = window.kirbyMelee; g.setMode('melee'); g.seating.addSeat('player 2'); });
   const melee = await tops('#players .player > :last-child');
+  expect(new Set(melee).size, 'level with the computers\'').toBe(1);
   for (const key of ['KeyW', 'ArrowUp']) await page.keyboard.press(key); // to the budget, where the keys do something else
   await page.evaluate(() => window.kirbyMelee.tick(1 / 60));
   await expect(page.locator('#players .budget.on')).toHaveCount(2);

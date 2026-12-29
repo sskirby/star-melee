@@ -1,7 +1,7 @@
 // The build's own settings (vite.config.ts).
 import { test, type TestContext } from 'node:test';
 import assert from 'node:assert/strict';
-import { existsSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
+import { existsSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -117,4 +117,17 @@ test('the hull gallery and the sound board are built where the game is', async (
   t.after(() => rmSync(folder, { recursive: true }));
   await build({ configFile: FILE, logLevel: 'silent', build: { outDir: folder, sourcemap: false } });
   for (const page of ['index.html', 'tools/ship-gallery.html', 'tools/sound-board.html']) assert.ok(existsSync(path.join(folder, page)), page);
+});
+
+const inRepository = (file: string) => readFileSync(fileURLToPath(new URL(`../${file}`, import.meta.url)), 'utf8');
+
+for (const page of ['index.html', 'arena.html']) {
+  test(`${page} asks for its font at once`, () => {
+    const [, href] = /<link rel="preload" href="([^"]+)" as="font"/.exec(inRepository(page)) ?? [];
+    assert.ok(href && existsSync(fileURLToPath(new URL(`../${href}`, import.meta.url))), href);
+  });
+}
+
+test('the font\'s licence goes with the built site, as it asks', () => {
+  assert.equal(inRepository('public/inter-license.txt'), inRepository('node_modules/@fontsource-variable/inter/LICENSE'));
 });

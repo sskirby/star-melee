@@ -57,7 +57,7 @@ export function Hud({ g, hidden, low }: GameProps & { hidden: boolean; low: bool
             <HudBar kind="crew" right={i > 0} />
             <HudBar kind="energy" right={i > 0} />
             {/* The power-up that is working for this ship, and its seconds left (HudUpdates). */}
-            <div className="boost mt-1 text-2xs leading-4 font-bold" hidden></div>
+            <div className="boost mt-1 text-2xs tabular-nums leading-4 font-bold" hidden></div>
             {ship && labelled.includes(i) && SLOTS.map((slot) => <AbilityLabel key={slot} g={g} i={i} slot={slot} ship={g.flownBy(i) ?? ship.cfg} right={i > 0} />)}
           </HudPanel>);
       })}
@@ -81,7 +81,7 @@ function CrowdHud({ g, hidden, low, labelled }: GameProps & { hidden: boolean; l
         </div>
         <HudBar kind="crew" right={onRight} small={small} />
         <HudBar kind="energy" right={onRight} small={small} />
-        <div className="boost mt-1 text-2xs leading-4 font-bold" hidden></div>
+        <div className="boost mt-1 text-2xs tabular-nums leading-4 font-bold" hidden></div>
         {labelled.includes(i) && SLOTS.map((slot) => <AbilityLabel key={slot} g={g} i={i} slot={slot} ship={ship.cfg} right={onRight} />)}
       </HudPanel>);
   };
@@ -131,7 +131,7 @@ function HudBar({ kind, right, small }: { kind: 'crew' | 'energy'; right: boolea
       {kind === 'crew' && <div className={cx('lost absolute inset-y-0 bg-white/55 transition-[width] duration-100 ease-linear', /* (as the fill moves, so that it never shows ahead of it) */ right ? 'right-0' : 'left-0')}></div>}
       {/* Dark at the label's end, on both sides. */}
       <div className={cx('fill absolute inset-y-0 transition-[width] duration-100 ease-linear', right ? 'right-0 bg-linear-to-l' : 'left-0 bg-linear-to-r', colors, 'group-data-low/bar:from-danger group-data-low/bar:to-muted')}></div>
-      <span className={cx('label relative px-1.5 [text-shadow:0_1px_2px_var(--color-black)] phone:[display:none]', small && '[display:none]')}></span>
+      <span className={cx('label relative px-1.5 tabular-nums [text-shadow:0_1px_2px_var(--color-black)] phone:[display:none]', small && '[display:none]')}></span>
     </div>);
 }
 
