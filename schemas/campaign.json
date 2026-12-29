@@ -628,6 +628,7 @@
   "places"
  ],
  "additionalProperties": false,
+ "description": "config/campaign.json.",
  "definitions": {
   "Count": {
    "type": "integer",
@@ -781,7 +782,6 @@
     "alarmMultiplier"
    ],
    "additionalProperties": false,
-   "description": "config/campaign.json.",
    "patternProperties": {
     "^_": {}
    }

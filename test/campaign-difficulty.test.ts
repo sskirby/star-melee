@@ -3,7 +3,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { Campaign, campaignRules } from '../src/campaign.ts';
-import { FIRST_START, hardestWin, isOpen, NO_RECORD, parseRecord, startsOf, withCampaign, type StartsRecord } from '../src/campaign-starts.ts';
+import { FIRST_START, hardestWin, isOpen, NO_RECORD, parseRecord, startsOf, StartsStore, withCampaign, type StartsRecord } from '../src/campaign-starts.ts';
 import { difficultyText, fewestTurnsText } from '../src/campaign-words.ts';
 import { loadConfig } from '../src/config.ts';
 import { SKILLS, type Skill } from '../src/skill.ts';
@@ -110,9 +110,14 @@ test('the fewest turns are those of the difficulty that is picked', () => {
 
 const OLD = '{"unlocked":["deserters"],"won":["first"],"best":{"starts":1}}';
 test('a win from before there were difficulties was on normal', () => {
-  const record = parseRecord(OLD);
-  assert.equal(hardestWin(record, FIRST_START), 'normal');
-  assert.deepEqual(record.unlocked, ['deserters']);
+  assert.equal(hardestWin(parseRecord(OLD), FIRST_START), 'normal');
+});
+
+test('starts that were unlocked before there were difficulties still are', () => assert.deepEqual(parseRecord(OLD).unlocked, ['deserters']));
+
+test('a tab that is still on an earlier release knows what was won', () => {
+  new StartsStore().save(afterWins(['easy', 20]));
+  assert.deepEqual(JSON.parse(localStorage.getItem(RECORD)!).won, [FIRST_START]);
 });
 
 test('a win from before turns were kept says nothing of them', () => assert.equal(fewestTurnsText(parseRecord(OLD), FIRST_START, 'normal'), ''));

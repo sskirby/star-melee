@@ -701,6 +701,22 @@ test('the map shows its ships and places, and fits beside its panel on a compute
   await page.locator('#campaign-panel li').first().hover();
   await expect(page.locator('#ship-tip')).toContainText('Great ship');
   await expect(page.locator('#ship-tip')).toContainText(new RegExp(`Crew\\s*${crew}`));
+
+  // Once it is over, the result has a small map of its own, painted in full but without words.
+  await page.setViewportSize({ width: 1280, height: 720 });
+  await page.evaluate(() => {
+    const write = CanvasRenderingContext2D.prototype.fillText, g = window.kirbyMelee;
+    CanvasRenderingContext2D.prototype.fillText = function (...what) { if (this.canvas.id === 'final-map' && what[0] !== '?' /* (a place not seen) */) this.canvas.dataset.words = what[0]; write.apply(this, what); };
+    g.campaign.startNew(7);
+    g.portraits.clear(); // (as after a battle that began at once in a page just opened)
+    g.campaign.onMap((c) => { c.state.over = 'lost'; });
+  });
+  await tickUntil(page, () => page.evaluate(() => { const g = window.kirbyMelee; return !!g.portraits.ship(g.campaign.run!.flagship); }));
+  await expect.poll(() => page.locator('#final-map').evaluate((canvas: HTMLCanvasElement) => {
+    const { data } = canvas.getContext('2d')!.getImageData(0, 0, canvas.width, canvas.height);
+    return data.filter((v, i) => i % 4 !== 3 && v > 120).length;
+  })).toBeGreaterThan(500);
+  expect(await page.locator('#final-map').getAttribute('data-words')).toBeNull();
 });
 
 test('by keyboard in a long list of ships to build, the focused button is clear of the ones in the corner', async ({ page }) => {
@@ -740,6 +756,26 @@ test('on a computer the map\'s panel ends above the buttons in the corner', asyn
 
 test.describe('on a phone', () => {
   test.use({ viewport: { width: 667, height: 311 }, hasTouch: true, isMobile: true });
+
+  test('the buttons of the difficulty stay where they are as one is pressed', async ({ page }) => {
+    await noPixels(page);
+    await page.setViewportSize({ width: 756, height: 308 });
+    await page.addInitScript(() => localStorage.setItem('kirbyMelee.campaignStarts', '{"wins":{"first":{"easy":100}}}'));
+    await openGame(page);
+    await page.evaluate(() => window.kirbyMelee.setMode('campaign'));
+    const easy = page.locator('#campaign-difficulty').getByRole('button', { name: 'Easy' }), top = async () => (await easy.boundingBox())!.y, was = await top();
+    await easy.tap();
+    await expect(page.locator('#campaign-difficulty')).toContainText('Won in 100 turns');
+    expect(await top()).toBe(was);
+  });
+
+  test('a tap on a ship of the start that is picked opens its card', async ({ page }) => {
+    await noPixels(page);
+    await openGame(page);
+    await page.evaluate(() => window.kirbyMelee.setMode('campaign'));
+    await page.locator('#campaign-start [data-tip-ship]').filter({ visible: true }).first().tap();
+    await expect(page.locator('#ship-tip')).toBeVisible();
+  });
 
   test('the map\'s panel keeps its full height, where there is none to spare', async ({ page }) => {
     await noPixels(page);

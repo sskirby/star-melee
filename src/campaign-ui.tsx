@@ -56,6 +56,7 @@ const GiveUp = ({ g }: GameProps) => <div><HoldButton g={g} action="newCampaign"
 /** The ways to set off, to pick one of. Those that are locked show only the outlines of their ships, and what to do to unlock them. */
 function Starts({ g }: GameProps) {
   const { campaign: { from, record, difficulty }, config: { campaign: rules, ships } } = g, all = startsOf(rules), backed = all.filter((s) => s.patron), shown = useRef(from.id);
+  const pictures = (className: string, size: string) => from.ships.slice(0, 4).map((id, i) => { const ship = g.shipById(id); return ship && <span key={i} data-tip-ship={id} className={cx('flex-none cursor-help', className)}><ShipPicture g={g} s={ship} className={size} /></span>; });
   // What is said about the one just picked may be longer, and would then cover the bottom of its card.
   useLayoutEffect(() => {
     if (shown.current !== from.id) document.getElementById(`start-${from.id}`)?.scrollIntoView({ block: 'nearest' });
@@ -70,13 +71,14 @@ function Starts({ g }: GameProps) {
     </>}
     {/* In view all the time, also while the list above it scrolls under it. */}
     <div id="campaign-start" className="sticky -bottom-3.5 flex items-center gap-4 rounded-md border border-line bg-panel px-3 py-2.5 phone:-bottom-2 phone:gap-2.5 phone:py-1.5">
-      {from.ships.slice(0, 4).map((id, i) => { const ship = g.shipById(id); return ship && <span key={i} data-tip-ship={id} className="flex-none cursor-help phone:[display:none]"><ShipPicture g={g} s={ship} className="block size-16" /></span>; })}
-      <div className="flex min-w-0 flex-1 flex-col gap-1 phone:gap-0 phone:text-xs"><b className="text-gold">{from.name}</b><span>{from.description}</span><span className="opacity-75">{startText(rules, ships, from)}</span></div>
+      {pictures('phone:[display:none]', 'block size-16')}
+      <div className="flex min-w-0 flex-1 flex-col gap-1 phone:gap-0 phone:text-xs"><span className="flex items-center gap-2"><b className="text-gold">{from.name}</b>{/* (A phone has no room for them on the left.) */}{pictures('-my-1 [display:none] phone:block', 'block size-6')}</span><span>{from.description}</span><span className="opacity-75">{startText(rules, ships, from)}</span></div>
       <div id="campaign-difficulty" className="flex w-50 flex-none flex-col gap-1 self-start text-center phone:gap-0.5">
         <SwitchRow label="Difficulty" className="flex-col gap-1! phone:[&>span]:[display:none]">
           {SKILLS.map((skill) => <SwitchButton key={skill} className="px-2.5 phone:px-1.5" pressed={skill === difficulty} onClick={() => g.campaign.pickDifficulty(skill)}>{SKILL_NAMES[skill]}</SwitchButton>)}
         </SwitchRow>
-        <span className="text-xs opacity-75 phone:text-2xs">{difficultyText(rules, difficulty)} {fewestTurnsText(record, from.id, difficulty)}</span>
+        {/* (Always as high, so that the buttons stay where they are.) */}
+        <span className="min-h-[2lh] text-xs opacity-75 phone:text-2xs">{difficultyText(rules, difficulty)} {fewestTurnsText(record, from.id, difficulty)}</span>
       </div>
     </div>
   </>);
@@ -733,7 +735,7 @@ function Recap({ g }: GameProps) {
   if (!c?.state.over) return <Fleets g={g} />;
   return (
     <Panel color="var(--color-gold)" id="campaign-recap" className="flex max-w-[94vw] items-center gap-5 px-4 py-3 phone:gap-3 phone:px-3 phone:py-1.5 narrow:flex-col">
-      <dl className="m-0 grid w-[340px] max-w-full grid-cols-[auto_1fr] gap-x-4 gap-y-1 phone:w-[270px] phone:gap-x-2.5 phone:gap-y-0 phone:text-2xs">
+      <dl className="m-0 grid w-[400px] max-w-full grid-cols-[auto_1fr] gap-x-4 gap-y-0.5 text-sm phone:w-[270px] phone:gap-x-2.5 phone:gap-y-0 phone:text-2xs">
         {recapFacts(c, g.campaign.fewestBefore).map(([what, is]) => <div key={what} className="contents"><dt className="opacity-70">{what}</dt><dd className="m-0">{is}</dd></div>)}
       </dl>
       <FinalMap g={g} c={c} />
@@ -752,7 +754,7 @@ function FinalMap({ g, c }: MapProps) {
   }, [c]);
   // (Again each time, as a ship's picture may have been drawn since.)
   useEffect(() => painter.current!.show({ campaign: c, cursor: c.state.ark, wordless: true, game: g.config.game, ships: g.config.ships, portraits: g.portraits }));
-  return <div ref={room} className="h-[240px] w-[440px] flex-none phone:h-[130px] phone:w-[230px]"><canvas ref={canvas} id="final-map" role="img" aria-label="The galaxy at the end" className="m-auto block" /></div>;
+  return <div ref={room} className="h-[220px] w-[400px] flex-none phone:h-[130px] phone:w-[230px]"><canvas ref={canvas} id="final-map" role="img" aria-label="The galaxy at the end" className="m-auto block" /></div>;
 }
 
 /** What the battle brought and cost. */

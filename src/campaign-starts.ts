@@ -101,7 +101,7 @@ export class StartsStore {
   }
 
   save(record: StartsRecord): void {
-    const text = JSON.stringify(record);
+    const text = JSON.stringify({ ...record, won: Object.keys(record.wins) }); // (`won` for a tab that is still on an earlier release, which would drop it all)
     this.unsaved = keep(KEY, text) ? null : text;
   }
 }

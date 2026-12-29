@@ -156,7 +156,7 @@ export interface CampaignState {
   difficulty?: Exclude<Skill, 'normal'>;
   /** How many quests were finished. */
   questsDone?: number;
-  /** How many ships of the fleet were lost, and the names of the aces who were lost with theirs. In a campaign from before these were kept, only since then. */
+  /** How many ships of the fleet were lost (`shipsLost` below), and the names of the aces who were lost with theirs: in a campaign from before those were kept, only since then. */
   shipsLost?: number;
   acesLost?: string[];
   /** Parts that it was given for being from before they were bought (see `grows`). */
@@ -284,6 +284,9 @@ export const MOST_LAUNCHES = 3;
 /** What a campaign goes by: its own config, and what some of its battles are about, which it shares with the melee (config/missions.json). */
 export type CampaignRules = CampaignConfig & Pick<Config['missions'], 'convoys' | 'tugs' | 'wards'>;
 export const campaignRules = ({ campaign, missions: { convoys, tugs, wards } }: Pick<Config, 'campaign' | 'missions'>): CampaignRules => ({ ...campaign, convoys, tugs, wards });
+
+/** How many ships of the fleet were lost. (In a campaign from before they were counted, the wrecks that it knows of.) */
+export const shipsLost = (state: CampaignState): number => state.shipsLost ?? state.wrecked?.length ?? 0;
 
 const NORMAL: CampaignDifficulty = { enemySkill: 0, alarmMultiplier: 1 };
 /** What a difficulty changes. Normal is the rules as they are. */
@@ -918,7 +921,7 @@ export class Campaign {
 
   /** Make a ship an ace: it gets a name that no other has, and perks to choose one of. */
   private honour(ship: FleetShip): Ace {
-    const { names } = this.rules.aces, taken = [...this.allShips, ...this.state.waiting ?? [], ...this.state.lastArk?.ace ? [this.state.lastArk.ace] : []].map((s) => s.name), rng = this.aceRng(ship);
+    const { names } = this.rules.aces, taken = [...this.allShips, ...this.state.waiting ?? [], ...this.state.lastArk?.ace ? [this.state.lastArk.ace] : []].map((s) => s.name).concat(this.state.acesLost ?? []), rng = this.aceRng(ship);
     const good = names.filter(Boolean), open = good.filter((n) => !taken.includes(n));
     ship.name = shuffled(open.length ? open : good, rng)[0] ?? this.shipOf(ship.id)!.name;
     this.offerPerks(ship, rng);

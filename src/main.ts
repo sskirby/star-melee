@@ -938,7 +938,7 @@ export class Game extends MatchFlow {
     // What is left over of a step says how far between the last two to draw. (Online, waiting for keys can leave more.)
     const world = this.shown, ahead = world !== this.world ? this.online!.ahead! : null;
     if (passed && this.world) this.stepShare = ahead ? ahead.share : rampUp(this.acc, this.world.dt);
-    if (this.rendering && this.mode === 'campaign' && (this.overlay === 'campaign' || this.overlay === 'menu')) this.portraits.work();
+    if (this.rendering && this.mode === 'campaign' && (this.overlay === 'campaign' || this.overlay === 'menu' || (this.overlay === 'over' && this.campaign.run?.state.over /* whose map is there */))) this.portraits.work();
     const drawing = this.rendering && this.overlay !== 'campaign'; // (which hides the arena)
     const due = drawing ? this.pictureDue(real, passed, settling, ahead?.drift) : null;
     if (!drawing) this.fps.frames++;

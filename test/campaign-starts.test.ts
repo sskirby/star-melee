@@ -153,7 +153,7 @@ test('of two starts with the same id only the first counts', () => {
   assert.deepEqual(startsOf(twice).map((s) => s.name), [rules.start.name, one.name]);
 });
 
-for (const [what, junk] of Object.entries({ start: 7, questsDone: -1, given: ['nothing'], tweaked: 'yes' })) {
+for (const [what, junk] of Object.entries({ start: 7, questsDone: -1, given: ['nothing'], tweaked: 'yes', difficulty: 'odd', shipsLost: -1, acesLost: [7] })) {
   test(`a save whose ${what} is junk is no campaign`, () => {
     assert.equal(parseCampaign(JSON.stringify({ ...begin().state, [what]: junk }), rules, ships, upgrades), null);
   });

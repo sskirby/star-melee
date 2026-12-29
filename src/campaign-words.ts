@@ -15,7 +15,7 @@ import { factionCard, type FactionState, factionsOf, hasReached, holdsHome, next
 import { leftAt, nothingLeft } from './last-ark.ts';
 import { trialOf } from './vault.ts';
 import { listed } from './util.ts';
-import { difficultyOf, guardsOwner, MOST_LAUNCHES, surelyGuarded, type Campaign, type FleetShip, type Outcome, type Place, type Scanned } from './campaign.ts';
+import { difficultyOf, shipsLost, guardsOwner, MOST_LAUNCHES, surelyGuarded, type Campaign, type FleetShip, type Outcome, type Place, type Scanned } from './campaign.ts';
 import { caughtBy } from './campaign-battle.ts';
 import { type DominionNews, type Mover, raidersOf, turnsOf } from './dominion.ts';
 import { doneOf, startOf, type StartsRecord } from './campaign-starts.ts';
@@ -564,9 +564,13 @@ export function battleResult(c: Campaign, went: 'won' | 'lost' | 'drawn', held =
   return { title: saved === false ? 'The ship was destroyed' : went === 'drawn' ? 'Nobody is left' : 'Battle lost', sub: left ? 'The ark falls back.' : 'The ark falls back, without a ship left. Build more.' };
 }
 
+/** The most names that a line of the recap has room for. */
+const MOST_NAMES = 5;
+const someOf = (names: string[]): string => listed(names.length > MOST_NAMES ? [...names.slice(0, MOST_NAMES), `${names.length - MOST_NAMES} more`] : names);
+
 /** What a campaign that is over came to, line by line. `fewestBefore`: see CampaignMode. */
 export function recapFacts(c: Campaign, fewestBefore?: number): [string, string][] {
-  const { state } = c, { turn, over, places, shipsLost = state.wrecked?.length ?? 0, acesLost = [] } = state;
+  const { state } = c, { turn, over, places, acesLost = [] } = state;
   const worlds = places.filter((p) => c.kindOf(p).weakens || c.kindOf(p).lastBattle), aces = [...c.allShips.flatMap((s) => (s.name ? [`${s.name} (${c.ships.find((ship) => ship.id === s.id)!.name})`] : [])), ...(state.waiting ?? []).map((p) => p.name!)];
   const trust = factionsOf(c).flatMap((f) => { const won = stepsWon(c, f); return won ? [`${factionCard(c, f.id).name} ${won} of ${SIZES.length}`] : []; });
   const beaten = over !== 'won' || !fewestBefore ? '' : turn < fewestBefore ? `, your fewest yet (${fewestBefore} before)` : `. Your fewest is ${fewestBefore}`;
@@ -577,9 +581,9 @@ export function recapFacts(c: Campaign, fewestBefore?: number): [string, string]
     ['Dominion worlds freed', worlds.length && `${worlds.filter((p) => p.held).length} of ${worlds.length}`],
     ['Trust won', listed(trust)],
     ['Quests finished', state.questsDone && String(state.questsDone)],
-    ['Ships', `${shipsLeft(c)} left, ${shipsLost} lost`],
-    ['Aces', listed(aces)],
-    ['Aces lost', listed(acesLost)],
+    ['Ships', `${c.allShips.length} left, ${shipsLost(state)} lost`],
+    ['Aces', someOf(aces)],
+    ['Aces lost', someOf(acesLost)],
   ] as [string, string | 0 | undefined][]).flatMap(([what, is]) => (is ? [[what, is]] : []));
 }
 

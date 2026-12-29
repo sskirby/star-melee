@@ -1339,13 +1339,13 @@ export interface MissionConfig {
   levels: MissionLevel[];
 }
 
-/** config/campaign.json. */
 export interface CampaignDifficulty {
   /** @asType integer @minimum -2 @maximum 2 */
   enemySkill: number;
   alarmMultiplier: NonNegative;
 }
 
+/** config/campaign.json. */
 export interface CampaignConfig {
   map: {
     /** @asType integer @minimum 7 @maximum 31 */

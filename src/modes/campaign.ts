@@ -153,9 +153,12 @@ export class CampaignMode extends GameMode {
     this.count(campaign);
   }
 
-  /** What the player did in this campaign counts for the starts, unless it has or had tweaked rules or ships, which could make that as easy as you like. Returns whether it unlocks any. */
+  /** Does what the player did in this campaign count for the starts? Not if it has or had tweaked rules or ships, which could make that as easy as you like. */
+  private counts({ state }: Campaign): boolean { return !state.tweaked && this.game.fightTweaked !== 'yes'; }
+
+  /** Count it, if it does. Returns whether it unlocks any. */
   private count(campaign: Campaign): boolean {
-    if (campaign.state.tweaked || this.game.fightTweaked === 'yes') return false;
+    if (!this.counts(campaign)) return false;
     const was = this.startsStore.load() /* (another tab may have added to it) */, now = withCampaign(was, campaign);
     this.record = now;
     if (JSON.stringify(now) !== JSON.stringify(was)) this.startsStore.save(now);
@@ -513,7 +516,7 @@ export class CampaignMode extends GameMode {
     this.alarmedNow = alarmNews(campaign, before);
     // (Player 1 lost theirs: player 2 keeps their own all the same. One that waits for the next round of a quest isn't lost.)
     if (this.twoFly && theirs && campaign.state.fleet[0] === theirs && !campaign.allShips.includes(first)) campaign.assign(theirs, 1);
-    this.fewestBefore = this.startsStore.load().wins[startOf(campaign.rules, campaign.state.start).id]?.[campaign.state.difficulty ?? 'normal'];
+    this.fewestBefore = !this.counts(campaign) ? undefined : this.startsStore.load().wins[startOf(campaign.rules, campaign.state.start).id]?.[campaign.state.difficulty ?? 'normal'];
     this.keep(campaign);
     if (campaign.state.over) countEvent(`campaign/${campaign.state.over}`);
     this.game.showResult();

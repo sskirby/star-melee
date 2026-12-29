@@ -17,7 +17,7 @@ import { isHome, wonAt } from './factions.ts';
 import { settleTrial } from './vault.ts';
 import { betterAce, SCAVENGERS } from './last-ark.ts';
 import { captainsShip, duelOf, settleDuel } from './rival.ts';
-import { fightOf, guardsOwner, MOST_LAUNCHES, pilotOf, SEED_STEP, type Campaign, type Cause, type FleetShip, type Outcome, type Place } from './campaign.ts';
+import { fightOf, shipsLost, guardsOwner, MOST_LAUNCHES, pilotOf, SEED_STEP, type Campaign, type Cause, type FleetShip, type Outcome, type Place } from './campaign.ts';
 import type { Minefield } from './sim/mines.ts';
 import type { PlatformGuard } from './sim/platforms.ts';
 import type { BattleSetting } from './terrain.ts';
@@ -251,15 +251,16 @@ function comeHome(c: Campaign, crew: readonly number[], flew: number, won: boole
   state.fleet = state.fleet.filter((s) => !sunk.includes(s));
   state.crew += rescued + saved;
   if (lost.length) {
+    state.shipsLost = shipsLost(state) + lost.length;
     (state.wrecked ??= []).push(...lost);
-    state.shipsLost = (state.shipsLost ?? 0) + lost.length;
   }
   if (won) for (const s of fought) s.wins = (s.wins ?? 0) + 1;
   const pods = c.refits.reduce((sum, r) => sum + (r.pods ?? 0), 0), out = sunk.filter((s) => s.name && c.rngFor(POD_SEED + state.battles * 7 + flown.indexOf(s))() < pods);
   if (out.length) (state.waiting ??= []).push(...out.map(pilotOf));
   for (const s of sunk) if (s.name && !out.includes(s)) state.fallen = betterAce(state.fallen, pilotOf(s));
-  const aces = c.honourAll(), gone = sunk.flatMap((s) => (out.includes(s) ? [] : s.name ?? [])), gotOut = out.map((s) => s.name!);
+  const gone = sunk.flatMap((s) => (out.includes(s) ? [] : s.name ?? [])), gotOut = out.map((s) => s.name!);
   if (gone.length) (state.acesLost ??= []).push(...gone);
+  const aces = c.honourAll(); // (whose names are not those of the ones just lost)
   return { lost, rescued, ...(saved ? { saved } : {}), ...(aces.length ? { aces } : {}), ...(gone.length ? { gone } : {}), ...(gotOut.length ? { gotOut } : {}) };
 }
 

@@ -48,13 +48,40 @@ test('it says how far each faction\'s trust went, but for those that have none',
   assert.equal(say(c, 'Trust won'), `${c.rules.factions.list.find((f) => f.id === one.id)!.name} 2 of 3`);
 });
 
-test('it names the aces with their ships, those who wait for one, and those who were lost', async () => {
-  const { c } = await over(), [ship] = c.state.fleet;
-  ship.name = 'Ann';
+test('it names the aces with the ships that they fly', async () => {
+  const { c } = await over();
+  c.state.fleet = [{ id: 'talon_interceptor', crew: 1, name: 'Ann' }];
+  assert.equal(say(c, 'Aces'), 'Ann (Talon Interceptor)');
+});
+
+test('it names the aces who wait for a ship', async () => {
+  const { c } = await over();
   c.state.waiting = [{ name: 'Bob' }];
+  assert.equal(say(c, 'Aces'), 'Bob');
+});
+
+test('it names the aces who were lost', async () => {
+  const { c } = await over();
   c.state.acesLost = ['Cyd', 'Dee'];
-  assert.equal(say(c, 'Aces'), `Ann (${c.ships.find((s) => s.id === ship.id)!.name}) and Bob`);
   assert.equal(say(c, 'Aces lost'), 'Cyd and Dee');
+});
+
+test('of many aces it names the first five', async () => {
+  const { c } = await over();
+  c.state.acesLost = ['Ann', 'Bob', 'Cyd', 'Dee', 'Eve', 'Fay', 'Gus'];
+  assert.equal(say(c, 'Aces lost'), 'Ann, Bob, Cyd, Dee, Eve and 2 more');
+});
+
+test('it says how many quests were finished', async () => {
+  const { c } = await over();
+  c.state.questsDone = 3;
+  assert.equal(say(c, 'Quests finished'), '3');
+});
+
+test('a ship that is lent for a quest is among those left', async () => {
+  const { c } = await over(), all = c.state.fleet.length, lent = c.state.fleet.pop()!;
+  c.state.quests = [{ id: 'trojan-freighter', step: 0, at: { ...c.state.ark }, until: 99, lent: { ...lent, back: 99 } }];
+  assert.equal(say(c, 'Ships'), `${all} left, 0 lost`);
 });
 
 test('it leaves out what there was none of', async () => {
@@ -74,6 +101,38 @@ test('an ace who is lost with their ship is remembered', async () => {
   c.state.fleet[1].name = 'Ann';
   lose(p, 1, ...Array.from({ length: foes }, (_, i) => 3 + i));
   assert.deepEqual(c.state.acesLost, ['Ann']);
+});
+
+test('ships and aces lost in one battle come on top of those lost before', async () => {
+  const { p, c, foes } = await inPlanetBattle();
+  Object.assign(c.state, { shipsLost: 4, acesLost: ['Bob'] });
+  c.state.fleet[1].name = 'Ann';
+  lose(p, 1, ...Array.from({ length: foes }, (_, i) => 3 + i));
+  assert.deepEqual([c.state.shipsLost, c.state.acesLost], [5, ['Bob', 'Ann']]);
+});
+
+test('a new ace doesn\'t get the name of one who was lost', async () => {
+  const { c } = await campaign(), [free, ...others] = c.rules.aces.names;
+  c.state.acesLost = others;
+  c.state.fleet[0].wins = c.winsForAce;
+  c.honourAll();
+  assert.equal(c.state.fleet[0].name, free);
+});
+
+test('a new ace doesn\'t get the name of one who was lost in the same battle', async () => {
+  const { p, c, foes } = await inPlanetBattle(), [free, last, ...others] = c.rules.aces.names;
+  c.state.acesLost = others;
+  c.state.fleet[1].name = last;
+  c.state.fleet[0].wins = c.winsForAce;
+  lose(p, 1, ...Array.from({ length: foes }, (_, i) => 3 + i));
+  assert.equal(c.state.fleet[0].name, free);
+});
+
+test('the next ship lost comes on top of the wrecks of a campaign from before they were counted', async () => {
+  const { p, c, foes } = await inPlanetBattle();
+  c.state.wrecked = [c.ships[0].id, c.ships[1].id];
+  lose(p, 1, ...Array.from({ length: foes }, (_, i) => 3 + i));
+  assert.equal(say(c, 'Ships'), `${c.state.fleet.length} left, 3 lost`);
 });
 
 test('a campaign from before lost ships were counted goes by the wrecks it knows of', async () => {
@@ -101,7 +160,42 @@ test('the result of the last battle shows the whole campaign in place of who fou
   win();
   p.assertSays('over', 'The galaxy is free!', 'Set off as', 'Turns', '31', 'Battles', 'Dominion worlds freed');
   p.assertNeverSays('over', 'Your fleet');
+});
+
+test('what a campaign came to is read out', async () => {
+  const { p, win } = await lastBattle(31);
+  win();
   p.assertSays('announcer', 'Turns: 31.');
+});
+
+test('the result of the last battle says nothing of what that brought', async () => {
+  const { p, c, win } = await lastBattle(31);
+  c.state.fleet[0].wins = c.winsForAce - 1; // (so that it is an ace by winning)
+  win();
+  assert.ok(c.state.fleet[0].name);
+  p.assertNeverSays('battle-news', c.state.fleet[0].name!);
+});
+
+test('the alarm is no news once the campaign is over', async () => {
+  const { p, win } = await lastBattle(31);
+  win();
+  p.game.campaign.alarmedNow = 'Alarm +1.';
+  p.game.render();
+  p.assertNeverSays('over', 'Alarm');
+});
+
+test('a win on hard is compared with the fewest turns on hard', async () => {
+  const { p, c, win } = await lastBattle(31, { first: { normal: 20, hard: 40 } });
+  c.state.difficulty = 'hard';
+  win();
+  p.assertSays('campaign-recap', '31, your fewest yet (40 before)');
+});
+
+test('a win with tweaks, which isn\'t kept, is compared with none', async () => {
+  const { p, c, win } = await lastBattle(8, { first: { normal: 40 } });
+  c.state.tweaked = true;
+  win();
+  p.assertNeverSays('campaign-recap', 'fewest');
 });
 
 test('a win in fewer turns than ever is compared with the one before it', async () => {
