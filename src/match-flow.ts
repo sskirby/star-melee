@@ -391,6 +391,7 @@ export abstract class MatchFlow {
   restoreChoices(): void {
     const { mode, today = false, together = false, players } = this.localChoices;
     this.mode = mode ?? 'duel';
+    this.optionsOpen = false;
     this.seating.restore(this.localChoices);
     this.gauntlet.todayPicked = today;
     this.coop.together = together;

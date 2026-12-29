@@ -24,7 +24,7 @@ import { PracticeBar } from './duel-ui.tsx';
 import { EdgePointers, Hud, playerTag, practiceName } from './hud-ui.tsx';
 import { fitPauseSheets, ShipCards, ShipSheet } from './ship-cards.tsx';
 import { matchScreens, menuScreens } from './mode-screens.ts';
-import { ModeTabs, optionsUp } from './mode-tabs.tsx';
+import { ModeTabs, optionsUp, TAB_ON } from './mode-tabs.tsx';
 import type { HighlightKind } from './highlights.ts';
 import { headline } from './mode-ui.ts';
 import { settings } from './settings.ts';
@@ -133,7 +133,7 @@ function useReturnFocus(g: Game): void {
       const from = openers.current.get(closed);
       openers.current.delete(closed);
       // (A page that goes because the screen under it did, as a guest joins, was not closed by whoever reads it.)
-      if (from && from.over === g.overlay && !g.fighting && !document.documentElement.dataset.pointer) document.getElementById(from.id)?.focus();
+      if (from && from.over === g.overlay && !g.fighting && !document.documentElement.dataset.pointer) (document.getElementById(from.id) ?? document.querySelector<HTMLElement>(TAB_ON))?.focus(); // (the mode's options, where it was, may have closed: then on their tab)
     } else if (page) {
       // From one page straight to another, by a key: its button is gone with the page, so the first one's is still the way back.
       const switched = !!before && OVER[page] !== before && !(had && document.getElementById(had));

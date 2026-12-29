@@ -12,6 +12,9 @@ type GameProps = { g: Game };
 
 const MODE_NAMES: Readonly<Record<Mode, string>> = { duel: 'Duel', melee: 'Melee', gauntlet: 'Gauntlet', campaign: 'Campaign' };
 
+/** The tab that is on. */
+export const TAB_ON = '#mode-tabs [aria-pressed="true"]';
+
 /** Are the options of the mode up? (A gauntlet online has none.) */
 export const optionsUp = (g: Game): boolean => g.optionsOpen && !!menuScreens(g).picked?.(g);
 
@@ -20,7 +23,7 @@ export function ModeTabs({ g }: GameProps) {
   const picked = menuScreens(g).picked?.(g), open = optionsUp(g);
   return (
     <div className="relative">
-      <div id="mode-tabs" className="flex h-10.5 short:h-9 w-138 max-w-[96vw] items-stretch [--pc:var(--color-gold)] [&>button]:min-w-0 [&>button]:basis-0 [&>button]:px-1 [&>button]:py-0 phone:h-8.5 phone:w-118 phone:[&>button]:px-0.5 phone:[&>button]:text-sm">
+      <div id="mode-tabs" className="flex h-10.5 short:h-9 w-138 max-w-[96vw] items-stretch [--pc:var(--color-gold)] [&>button]:min-w-0 [&>button]:basis-0 [&>button]:px-1 [&>button]:py-0 phone:h-8.5 phone:w-138 phone:[&>button]:px-0.5 phone:[&>button]:text-sm">
         {g.modes.map((mode) => {
           const on = g.mode === mode, opens = on && !!picked;
           return (
@@ -37,21 +40,23 @@ export function ModeTabs({ g }: GameProps) {
     </div>);
 }
 
-/** What the mode has to choose from. A press anywhere else closes it, and still does what it is for. */
+/** What the mode has to choose from. A press anywhere else closes it, and still does what it is for. So does the keyboard's focus, once it is on something else: that may lie under it. */
 function ModeOptions({ g, open }: GameProps & { open: boolean }) {
   const { Options, intro, introVaries } = menuScreens(g), box = useRef<HTMLDivElement>(null), was = useRef(open);
-  // Whoever closes it with the keyboard is back on the tab.
+  // Whoever opens it with the keyboard is in it, and back on the tab as they close it.
   const hadFocus = was.current && !open && !!box.current?.contains(document.activeElement);
   useLayoutEffect(() => {
+    const opened = open && !was.current;
     was.current = open;
-    if (hadFocus && g.overlay === 'menu') document.querySelector<HTMLElement>('#mode-tabs [aria-pressed="true"]')?.focus();
+    if (opened && document.activeElement?.matches(TAB_ON)) box.current?.querySelector<HTMLElement>('button:enabled')?.focus();
+    if (hadFocus && g.overlay === 'menu') document.querySelector<HTMLElement>(TAB_ON)?.focus();
   });
   useEffect(() => {
     if (!open) return;
     // (Not on a panel of the arena, which lies over it.)
-    const onPress = (e: PointerEvent) => { if (!g.sidePage && !(e.target as Element).closest('#mode-options, #mode-tabs')) g.showOptions(false); };
-    addEventListener('pointerdown', onPress);
-    return () => removeEventListener('pointerdown', onPress);
+    const onElsewhere = (e: Event) => { if (!g.sidePage && !(e.target as Element).closest('#mode-options, #mode-tabs')) g.showOptions(false); };
+    for (const type of ['pointerdown', 'focusin']) addEventListener(type, onElsewhere);
+    return () => { for (const type of ['pointerdown', 'focusin']) removeEventListener(type, onElsewhere); };
   }, [open]);
   if (!open || !Options) return null;
   return (

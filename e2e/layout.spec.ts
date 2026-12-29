@@ -104,6 +104,8 @@ for (const device of ['computer', 'touch'] as const) test.describe(device === 't
 
   test('the options of each mode, under its tab', async ({ page }) => {
     await open(page);
+    /** The words on the tab, which may not be cut. (That they end in dots is for a tweak's long names.) */
+    const cut = () => page.locator('#mode-tabs .picked').evaluate((el) => (el.scrollWidth > el.clientWidth ? el.textContent : null));
     const options = (what: string, fits: 'everywhere' | 'but on phones' = 'everywhere') => look(page, `the options of ${what}`, { sizes: MENU_SIZES[device], fits });
     for (const online of [false, true]) {
       if (online) await goOnline(page);
@@ -120,6 +122,12 @@ for (const device of ['computer', 'touch'] as const) test.describe(device === 't
         await options(`a melee (${kind})${where}`, online ? 'but on phones' : 'everywhere');
       }
       if (online) continue;
+      const [width, height] = SIZES[device][0];
+      await page.setViewportSize({ width, height });
+      for (const arena of [{ rule: null, hazards: 'normal' }, { rule: 'batteries' }] as const) for (const kind of ['last', 'tug', 'convoy', 'tow'] as const) {
+        await page.evaluate(([arena, kind]) => { const g = window.kirbyMelee; g.setArena(arena); g.seating.setGoal({ kind }); }, [arena, kind] as const);
+        expect(await cut(), `${width}x${height}`).toBeNull();
+      }
       await page.evaluate(() => { const g = window.kirbyMelee; g.setMode('gauntlet'); g.showOptions(true); });
       await options('a gauntlet');
     }

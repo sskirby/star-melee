@@ -13,7 +13,7 @@ import { Button, cx, Panel, playerColor, SwitchButton, SwitchRow } from './ui-ki
 import { wardLost } from './sim/ward.ts';
 import type { World } from './sim.ts';
 import type { Game } from './main.ts';
-import { ArenaOptions } from './arena-panel.tsx';
+import { ArenaOptions, arenaWord } from './arena-panel.tsx';
 import { TallyLine, tallyNews } from './between-ui.tsx';
 import type { ModeScreens, Result } from './mode-ui.ts';
 import { OwnTeam, PickerKeys, playersNews, ReadyTag, rowNews, SkillPicker, TEAM_TAP_HINT, TeamPick } from './picker-ui.tsx';
@@ -329,7 +329,11 @@ export const MELEE_SCREENS: ModeScreens = {
     : 'Everyone for themselves, each with random ships that fit their budget. When one is lost, the next comes in through a gate. The last with ships left wins.'),
   Options,
   introVaries: true,
-  picked: ({ seating: { sides, goal } }) => (sides === 'teams' ? `${SIDES_NAMES.teams} · ${GOAL_NAMES[goal.kind]}` : SIDES_NAMES[sides]),
+  // (There is room for two of them: a goal says that there are two teams.)
+  picked: (g) => {
+    const { sides, goal } = g.seating, arena = arenaWord(g);
+    return (sides === 'teams' ? [arena ? '' : SIDES_NAMES.teams, GOAL_NAMES[goal.kind], arena] : [SIDES_NAMES[sides], arena]).filter(Boolean).join(' · ');
+  },
   columns,
   columnsClass: 'max-[1435px]:gap-3 max-[900px]:overflow-x-auto', // (four don't fit a small phone or window)
   menuNews,

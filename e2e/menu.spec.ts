@@ -95,11 +95,9 @@ test('a press outside the options of a mode closes them, and does what it is for
   await openGame(page);
   await page.locator('[data-mode="duel"]').click();
   await expect(page.locator('#mode-options')).toBeVisible();
-  await page.locator('#btn-settings').click();
-  await expect(page.locator('#settings')).toBeVisible();
-  await page.locator('#btn-settings').click();
-  await expect(page.locator('#menu')).toBeVisible();
+  await page.locator('#players .player').nth(1).getByRole('button', { name: 'Target' }).click();
   await expect(page.locator('#mode-options')).toHaveCount(0);
+  expect(await page.evaluate(() => window.kirbyMelee.picks[1].target)).toBe(true);
 });
 
 test('a press on the tab that is on opens the options, and another closes them', async ({ page }) => {

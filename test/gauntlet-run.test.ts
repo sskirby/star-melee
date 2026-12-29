@@ -95,11 +95,11 @@ test('the gauntlet\'s menu has one player, and says that there are no runs yet',
   p.assertSays('gauntlet', 'None yet');
 });
 
-test('its options say nothing of hazards, as each fight sets its own hazards', async () => {
+test('the gauntlet has no hazards or special rules among its options, as each fight sets its own', async () => {
   const p = await menu();
   p.game.showOptions(true);
   assert.ok(p.shows('mode-options'));
-  assert.ok(!p.shows('btn-arena'));
+  assert.deepEqual([p.shows('hazard-level'), p.shows('btn-arena')], [false, false]);
 });
 
 test('player 1\'s special key switches to today\'s run and back, never to a computer', async () => {

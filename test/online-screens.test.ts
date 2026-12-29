@@ -317,6 +317,14 @@ test('in the picker a spectator can change neither the mode nor the hazards', as
   assert.deepEqual([game.mode, r.host.mode, r.guest.mode], ['duel', 'duel', 'duel']);
 });
 
+test('in the picker a spectator can look at each of the custom hazards that a player picked', async () => {
+  const { p, game, r } = await watchingPicker();
+  r.guest.setArena({ hazards: { ...NORMAL_CUSTOM } });
+  r.run(2);
+  game.showOptions(true);
+  assert.doesNotMatch(p.all('id="btn-custom-hazards"')[0], /disabled=""/);
+});
+
 test('a spectator sees the hazards that a player picks', async () => {
   const { game, r } = await watchingPicker();
   r.guest.setArena({ hazards: 'high' });
@@ -1863,6 +1871,16 @@ test('of the other\'s custom hazards a player takes over only those they changed
   game.setArena({ hazards: { ...THEIRS, platforms: 'one' } });
   game.leaveOnline();
   assert.deepEqual(game.arena, { hazards: { ...NORMAL_CUSTOM, platforms: 'one' }, rule: null });
+});
+
+test('the options of a mode close when the host leaves', async () => {
+  const p = await openGame(), { game } = p;
+  game.setMode('gauntlet');
+  const r = await meet(await browser(), game);
+  game.showOptions(true);
+  r.host.leaveOnline();
+  r.settle();
+  assert.deepEqual([game.mode, game.optionsOpen], ['gauntlet', false]);
 });
 
 test('the panel with the special rules closes when the host leaves and this player\'s own mode has none', async () => {

@@ -22,7 +22,10 @@ const hazardWords = (hazards: Hazards): string => (isCustom(hazards) ? 'custom h
 const ruleName = (g: Game): string | undefined => (g.arena.rule === SURPRISE ? 'Surprise me' : g.config.game.arenaRules.find((r) => r.id === g.arena.rule)?.name);
 
 /** What is picked, in two or three words. */
-export const arenaWords = (g: Game): string => ruleName(g) ?? (g.arena.changing && g.mayChangeBody ? 'Changing' : capital(hazardWords(g.arena.hazards)));
+export const arenaWords = (g: Game): string => ruleName(g) ?? capital(hazardWords(g.arena.hazards));
+
+/** The same in one word, for where it stands beside others: only what is out of the ordinary, or ''. */
+export const arenaWord = (g: Game): string => (ruleName(g) ? 'Special' : g.arena.changing && g.mayChangeBody ? 'Changing' : g.arena.hazards === 'normal' ? '' : isCustom(g.arena.hazards) ? 'Custom' : capital(g.arena.hazards));
 
 /** Among the options of a mode whose arena can be picked: how many hazards there are, or exactly which, and a button for the panel with the special rules. (Whoever may not change them may look at them.) */
 export function ArenaOptions({ g }: GameProps) {

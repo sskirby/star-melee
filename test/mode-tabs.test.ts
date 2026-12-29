@@ -12,6 +12,9 @@ for (const [what, says, set] of [
   ['a duel', 'Duel▾Normal hazards', () => {}],
   ['a duel with a special rule', 'Duel▾Slippery space', (g) => g.setArena({ rule: 'slippery' })],
   ['a melee of everyone for themselves', 'Melee▾Free for all', (g) => g.setMode('melee')],
+  ['a melee with more hazards', 'Melee▾Free for all · High', (g) => { g.setMode('melee'); g.setArena({ hazards: 'high' }); }],
+  ['a melee with a goal and a special rule', 'Melee▾Convoy · Special', (g) => { g.setMode('melee'); g.seating.setSides('teams'); g.seating.setGoal({ kind: 'convoy' }); g.setArena({ rule: 'slippery' }); }],
+  ['a melee whose centre changes', 'Melee▾Free for all · Changing', (g) => { g.setMode('melee'); g.setArena({ changing: true }); }],
   ['a melee against a mission', 'Melee▾PvE', (g) => { g.setMode('melee'); g.seating.setSides('pve'); }],
   ['a melee of two teams, with its goal', 'Melee▾Two teams · Convoy', (g) => { g.setMode('melee'); g.seating.setSides('teams'); g.seating.setGoal({ kind: 'convoy' }); }],
   ['a gauntlet for one', 'Gauntlet▾One player', (g) => g.setMode('gauntlet')],
@@ -51,7 +54,7 @@ test('the open options, which lie over those words, take their place', async () 
   assert.equal(introHidden(await open()), true);
 });
 
-test('the options of a melee say what is picked comes to', async () => {
+test('the options of a melee say what a fight with the picked sides is about', async () => {
   const p = await open();
   p.game.setMode('melee');
   p.game.showOptions(true);
@@ -72,6 +75,10 @@ test('the hazards and the special rule are the same for a duel and a melee', asy
   p.game.setArena({ hazards: 'low' });
   p.game.setMode('duel');
   assert.equal(p.game.arena.hazards, 'low');
+});
+
+test('a screen reader hears whose options are open', async () => {
+  assert.match((await open()).all('id="mode-options"')[0], /role="dialog" aria-label="Duel options"/);
 });
 
 test('Esc closes the options', async () => {

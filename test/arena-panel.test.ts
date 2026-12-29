@@ -45,6 +45,12 @@ test('Esc goes back from the custom hazards to the options, and from there to th
   assert.deepEqual([p.shows('mode-options'), p.game.overlay], [false, 'menu']);
 });
 
+for (const [page, says] of [['arena', 'Special rules.'], ['customHazards', 'Custom hazards.']] as const) test(`a screen reader hears that a panel is up: ${says}`, async () => {
+  const p = await openGame();
+  p.game.openSidePage(page);
+  p.assertSays('announcer', says);
+});
+
 test('keys reach nothing on the menu under the panel', async () => {
   const p = await custom(), ships = p.game.picks.map((x) => x.ship);
   for (const key of ['KeyS', 'KeyT', 'ArrowDown']) p.press(key);
@@ -135,8 +141,10 @@ test('in a melee the centre stays the same until somebody picks that it changes'
   assert.deepEqual(centreSwitch(p), ['Changes after a loss', true]);
 });
 
-test('a duel has no switch for a changing centre', async () => {
-  assert.equal(centreSwitch(await openGame()), null);
+test('a duel has no switch for a changing centre, nor a word about it', async () => {
+  const p = await openGame();
+  assert.equal(centreSwitch(p), null);
+  p.assertNeverSays('arena', 'centre');
 });
 
 test('with a goal or a mission the centre can\'t be made to change', async () => {
