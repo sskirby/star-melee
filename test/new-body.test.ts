@@ -258,6 +258,27 @@ test('a platform that is up is not there yet while a ship is in its place', () =
   assert.equal(there(), true);
 });
 
+/** A platform is up, but a rock lies where it is. */
+function besideRock() {
+  const w = rising(), [p] = w.platforms;
+  run(w, 2.8);
+  const rock = w.spawnAsteroid({ x: p.x, y: p.y, vx: 0, vy: 0, r: 30 });
+  for (let t = 0; t < 1; t += w.dt) { Object.assign(rock, { x: p.x, y: p.y, vx: 0, vy: 0 }); w.step(); }
+  return { w, p, rock };
+}
+
+test('a platform that is up is not there yet while a rock is in its place', () => {
+  const { w, p } = besideRock();
+  assert.ok(!structures(w).includes(p));
+});
+
+test('it is there once the rock has gone', () => {
+  const { w, p, rock } = besideRock();
+  rock.x = p.x + 400;
+  w.step();
+  assert.ok(structures(w).includes(p));
+});
+
 test('a mine that is up does nothing while a ship is so near that it would go off', () => {
   const w = rising(), s = w.ships[1], [m] = w.mines;
   for (let t = 0; t < 4; t += w.dt) { Object.assign(s, { x: m.x + m.spec.trigger, y: m.y, vx: 0, vy: 0 }); w.step(); }

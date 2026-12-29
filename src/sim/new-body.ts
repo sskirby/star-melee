@@ -110,13 +110,16 @@ function raiseThings(world: World): void {
   for (const thing of [...world.mines, ...world.platforms]) if (!old.has(thing)) launch(world, thing);
 }
 
-/** Mines and platforms dive into their body as it goes, and rise from the next. One that is up is not there yet while a ship is in its place, or would set it off. */
+/** Is a ship or a rock where this platform is? */
+const isTaken = (world: World, p: Platform): boolean => [...world.ships.filter((s) => s.alive), ...world.solidAsteroids()].some((e) => world.arena.touching(e, p));
+
+/** Mines and platforms dive into their body as it goes, and rise from the next. One that is up is not there yet while a ship or a rock is in its place, or a ship would set it off. */
 function moveThings(world: World): void {
   for (const thing of [...world.mines, ...world.platforms]) {
     if (thing.presence === undefined) continue;
     thing.presence = clamp01(thing.presence + world.dt / (thing.leaving ? -FALL : RISE));
     if (thing.leaving) thing.alive = thing.presence > 0;
-    else if (thing.presence >= 1 && !(thing.kind === 'mine' ? isSensed(world, thing) : world.ships.some((s) => s.alive && world.arena.touching(s, thing)))) thing.presence = undefined;
+    else if (thing.presence >= 1 && !(thing.kind === 'mine' ? isSensed(world, thing) : isTaken(world, thing))) thing.presence = undefined;
   }
 }
 
