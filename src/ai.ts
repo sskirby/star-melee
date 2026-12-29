@@ -114,6 +114,10 @@ const AT_REST = {
 } satisfies Partial<Ship>;
 /** Seconds ahead that it foresees where a drifting wreck will be. */
 const WRECK_LOOK_AHEAD = 6;
+/** It leaves the wreck to a partner who is nearer, if they are this near to it... */
+const PARTNER_AT_WRECK = 300;
+/** ...or on their way: flying within this angle of straight at it, at this share of their top speed or more. */
+const PARTNER_COURSE = fromDegrees(60), PARTNER_SPEED = 0.3;
 /** The room it leaves between the gate of the others and a wreck that it tows, and the seconds ahead that it looks for it. */
 const GATE_CLEARANCE = 100, GATE_LOOK_AHEAD = 8;
 /** On the way to its own gate, the most seconds' worth of drifting past it that it steers against. */
@@ -362,12 +366,19 @@ export class AIPilot {
     return tower && tower.side !== this.ship.side && this.sees(tower) ? tower : null;
   }
 
-  /** Where to meet the wreck that nobody has on a line, if our side has a gate for it and none of us is nearer. */
+  /** Where to meet the wreck that nobody has on a line, if our side has a gate for it and nobody nearer of our side goes for it. */
   wreckToFetch(): Point | null {
     const w = this.world, s = this.ship, far = (one: Point) => w.arena.distance(one, h), h = w.hulks.find((one) => one.by === null)!;
-    if (!h || w.endTimer !== null || !goalOf(w, s.side) || w.ships.some((one) => one !== s && one.alive && one.side === s.side && far(one) < far(s))) return null;
+    if (!h || w.endTimer !== null || !goalOf(w, s.side) || w.ships.some((one) => one !== s && one.alive && one.side === s.side && far(one) < far(s) && this.goesFor(one, h))) return null;
     const time = far(s) / Math.max(1, s.cfg.maxSpeed * statMultiplier(s, 'maxSpeedMultiplier') * FETCH_SPEED);
     return time < WRECK_LOOK_AHEAD ? this.onItsOrbit(h, time) : h;
+  }
+
+  /** Does this partner go for the wreck, as far as we can tell? A person may be busy with something else. */
+  private goesFor(partner: Ship, wreck: Point): boolean {
+    const { arena } = this.world;
+    return arena.distance(partner, wreck) < PARTNER_AT_WRECK
+      || (speedOf(partner) > partner.cfg.maxSpeed * PARTNER_SPEED && within(normAngle(courseOf(partner) - arena.bearing(partner, wreck)), PARTNER_COURSE));
   }
 
   /** With the wreck behind us: where to fly so that it goes through our gate, a line's length past that. */

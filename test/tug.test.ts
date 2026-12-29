@@ -21,7 +21,7 @@ import { byId, calm, run, weightless } from './arena.ts';
 import { openGame } from './bare-game.ts';
 import { flyBattle, worldOf } from './campaign-player.ts';
 import { readJson, wellEquipped } from './helpers.ts';
-import { FULL_TURN } from '../src/angles.ts';
+import { FULL_TURN, fromDegrees, turned } from '../src/angles.ts';
 
 const loaded = loadConfig(readJson), { ships, game } = loaded, campaign = campaignRules(loaded), spec = campaign.tugs, kind = campaign.places.find((p) => p.id === 'tug')!;
 const A = byId('iron_swarm'), B = byId('chrome_raider'), SIDES = [0, 0, 1, 1], GO = { thrust: true };
@@ -403,9 +403,45 @@ test('the nearest computer of a side fetches the wreck, and meets it further on 
   const w = battle({ rules: calm }), { hulk: h } = w, [near, far] = w.ships;
   w.arena.place(near, h.x - Math.sign(h.vx) * 500, h.y);
   w.arena.place(far, h.x - Math.sign(h.vx) * 900, h.y);
+  Object.assign(near, { vx: Math.sign(h.vx) * near.cfg.maxSpeed / 2, vy: 0 });
   const at = new AIPilot(w, near, 'normal').wreckToFetch()!;
   assert.ok(w.arena.dx(h, at) * Math.sign(h.vx) > 50, 'where it will be');
   assert.equal(new AIPilot(w, far, 'normal').wreckToFetch(), null);
+});
+
+/** The wreck is free. A partner is this far from it, at rest, and the computer is twice as far. */
+function partnerNearer(gap: number) {
+  const w = battle({ rules: calm }), { hulk: h } = w, [partner, s] = w.ships, side = -Math.sign(h.vx);
+  w.arena.placeFrom(partner, h, fromDegrees(90 + side * 30), gap);
+  w.arena.placeFrom(s, h, fromDegrees(90 + side * 30), gap * 2);
+  for (const one of [partner, s]) Object.assign(one, { vx: 0, vy: 0 });
+  /** The partner flies this way, from straight at the wreck, at this share of its top speed. */
+  const flies = (share: number, off = 0) => { const way = turned(w.arena.bearing(partner, h), fromDegrees(off)), v = partner.cfg.maxSpeed * share; Object.assign(partner, { vx: Math.cos(way) * v, vy: Math.sin(way) * v }); };
+  return { w, partner, flies, fetches: () => new AIPilot(w, s, 'normal').wreckToFetch() !== null };
+}
+
+test('a computer fetches the wreck when a partner who is nearer flies away from it', () => {
+  const { flies, fetches } = partnerNearer(500);
+  flies(0.8, 180);
+  assert.equal(fetches(), true);
+});
+
+test('a computer fetches the wreck when a partner who is nearer hardly moves', () => {
+  const { flies, fetches } = partnerNearer(500);
+  flies(0.2);
+  assert.equal(fetches(), true);
+});
+
+test('a computer leaves the wreck to a partner who is nearer and flies there, if not quite straight', () => {
+  const { flies, fetches } = partnerNearer(500);
+  flies(0.8, 40);
+  assert.equal(fetches(), false);
+});
+
+test('a computer leaves the wreck to a partner who is right by it, whatever they do', () => {
+  const { flies, fetches } = partnerNearer(250);
+  flies(0.8, 180);
+  assert.equal(fetches(), false);
 });
 
 // ---------------------------------------------------------------- the campaign

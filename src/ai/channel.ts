@@ -1,6 +1,8 @@
 // When the computer pilot holds a channelled ability: a light wall, a burn, a web or a tractor.
 
-import { fromDegrees, normAngle, turned, within } from '../angles.ts';
+import { fromDegrees, normAngle, QUARTER_TURN, turned, within } from '../angles.ts';
+import { speedToward } from '../motion.ts';
+import type { Ship } from '../sim.ts';
 import type { ChannelAbility } from '../types.ts';
 import { stopsOnBody, trackedTarget } from '../sim/beams.ts';
 import type { AbilityRules } from './rule.ts';
@@ -8,7 +10,7 @@ import type { Situation } from './situation.ts';
 import { guardLeft } from './weapons.ts';
 import type { AIPilot } from '../ai.ts';
 
-/** Start holding an ability (web, tractor, held beam, light wall) with more energy than this, and then hold on until the battery is dry. */
+/** Start holding an ability (web, tractor, held beam, light wall) with more energy than this, and then hold on until the battery is dry, or as said below. */
 const HOLD_START_ENERGY = 4;
 /** Web an enemy only while its nose is turned this far from us: slowing one that faces us only steadies its aim. */
 const WEB_FACING_AWAY = fromDegrees(70);
@@ -22,6 +24,12 @@ const TRAIL_DISTANCE = 650;
 const TRAIL_ANGLE = fromDegrees(100);
 /** Stop reeling an enemy in when the gap between our hulls is this small, however near we like to fight. */
 const TRACTOR_HULL_GAP = 60;
+/** Reel in an enemy that we don't get nearer to anyway once the battery is this full... */
+const TRACTOR_START = 0.75;
+/** ...and let go when no more than this is left, for the guns. */
+const TRACTOR_STOP = 0.4;
+/** Whatever is in the battery, pull an enemy into the central body when that is in between, or no further than this beside the way. */
+const TRACTOR_BODY_ROOM = 40;
 
 export const channel: AbilityRules<ChannelAbility> = {
   atTransport: (_, ab) => (!(ab.damagePerSecond > 0) && !ab.trail ? false : undefined),
@@ -50,9 +58,18 @@ function wantChannel(pilot: AIPilot, ab: ChannelAbility, sit: Situation): boolea
   if (!ab.pullForce && gap > sit.preferredRange && s.energy < (s.cfg.primary?.energyCost ?? 0) * (s.channel === ab ? WEB_SHOTS_TO_KEEP : WEB_SHOTS_TO_SPARE)) return false;
   if (!ab.pullForce) return gap < ab.range && !within(normAngle(pilot.world.arena.bearing(enemy, s) - enemy.angle), WEB_FACING_AWAY);
   if (sit.fromBody()) return false; // the beam pulls us too, harder than a big ship's engine
-  // A tractor reels the enemy in to where we like to fight, and no closer, so it
-  // keeps the energy for the guns once they are there.
-  return gap < ab.range && gap > Math.max(s.r + enemy.r + TRACTOR_HULL_GAP, sit.preferredRange);
+  if (gap >= ab.range) return false;
+  if (pullsIntoBody(pilot, enemy)) return true;
+  // Otherwise it is for an enemy that keeps away, with energy that the guns can spare: it reels them in to where we like to fight, and no closer.
+  const nearing = speedToward(s.vx - enemy.vx, s.vy - enemy.vy, w.arena.dx(s, enemy), w.arena.dy(s, enemy), gap);
+  if (nearing > 0 || s.energy < s.cfg.energy.max * (s.channel === ab ? TRACTOR_STOP : TRACTOR_START)) return false;
+  return gap > Math.max(s.r + enemy.r + TRACTOR_HULL_GAP, sit.preferredRange);
+}
+
+/** Would a pull toward us bring this enemy down on the central body? */
+function pullsIntoBody({ world: { arena, centralBody: body }, ship: s }: AIPilot, enemy: Ship): boolean {
+  if (!within(normAngle(arena.bearing(enemy, body) - arena.bearing(enemy, s)), QUARTER_TURN)) return false; // (away from it)
+  return arena.distanceToSegment(body, s, arena.dx(s, enemy), arena.dy(s, enemy)) < body.r + enemy.r + TRACTOR_BODY_ROOM;
 }
 
 /** Is there the energy to start holding this ability, or are we holding it already? */

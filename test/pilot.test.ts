@@ -209,6 +209,13 @@ const rows: Row[] = [
   { ship: 'zealot_lantern', slot: 'secondary', type: 'channel', decision: 'does not start its beam on the last of its battery', press: both(enemyAt(300), energy(5)), leave: both(enemyAt(300), energy(4)) },
   { ship: 'zealot_lantern', slot: 'secondary', type: 'channel', decision: 'holds its beam until the battery is dry', press: both(enemyAt(300), burning, energy(1)), leave: both(enemyAt(300), energy(1)) },
   { ship: { ...byId('dominion_wedge'), ai: { preferredRange: 50 } }, slot: 'secondary', type: 'channel', decision: 'does not try to pull in a cloaked ship it can see, which the beam cannot grip', press: enemyAt(200), leave: both(enemyAt(200), cloaked) },
+  { ship: 'dominion_wedge', slot: 'secondary', type: 'channel', decision: 'reels in only an enemy that it does not get nearer to anyway', press: both(enemyAt(600, 90), enemyRising(50)), leave: both(enemyAt(600, 90), enemyRising(-50)) },
+  { ship: 'dominion_wedge', slot: 'secondary', type: 'channel', decision: 'counts its own speed too when it judges whether it gets nearer', press: both(enemyAt(600), enemyDrifting(50), drifting(40)), leave: both(enemyAt(600), enemyDrifting(50), drifting(60)) },
+  { ship: 'dominion_wedge', slot: 'secondary', type: 'channel', decision: 'starts to reel in only with energy that its guns can spare', press: both(enemyAt(600), energy(31)), leave: both(enemyAt(600), energy(29)) },
+  { ship: 'dominion_wedge', slot: 'secondary', type: 'channel', decision: 'lets go while its guns still have energy', press: both(enemyAt(600), energy(17), burning), leave: both(enemyAt(600), energy(15), burning) },
+  { ship: 'dominion_wedge', slot: 'secondary', type: 'channel', decision: 'pulls an enemy into the central body whatever is left in its battery', press: both(beyondTheBody(20), energy(6)), leave: both(enemyAt(750), energy(6)) },
+  { ship: 'dominion_wedge', slot: 'secondary', type: 'channel', decision: 'pulls an enemy into the central body only when that is on the way', press: both(beyondTheBody(60), energy(6)), leave: both(beyondTheBody(120), energy(6)) },
+  { ship: 'dominion_wedge', slot: 'secondary', type: 'channel', decision: 'does not pull an enemy away from the central body to keep it from falling', press: both(beyondTheBody(20), energy(6)), leave: both(enemyByTheBody, energy(6)) },
   { ship: withAbility('dominion_wedge', 'secondary', { drag: 1 }), slot: 'secondary', type: 'channel', decision: 'reels in with a tractor that slows too', press: enemyAt(600), leave: enemyAt(300) },
   { ship: withAbility('stasis_warden', 'secondary', { range: 900 }), slot: 'secondary', type: 'channel', decision: 'webs an enemy far off only with the energy for its missiles to spare', press: both(enemyAt(700), energy(30)), leave: both(enemyAt(700), energy(15)) },
   { ship: withAbility('stasis_warden', 'secondary', { range: 900 }), slot: 'secondary', type: 'channel', decision: 'holds that web until fewer are left', press: both(enemyAt(700), energy(15), burning), leave: both(enemyAt(700), energy(12), burning) },
@@ -584,6 +591,19 @@ function pastTheBody(distance: number, room: number): Setup {
     Object.assign(s, { x: -distance / 2, y });
     Object.assign(t, { x: distance / 2, y });
   };
+}
+/** The enemy is 750 to our right, on the other side of the central body, which the line to it passes with this much room. We drift away from both. */
+function beyondTheBody(room: number): Setup {
+  return ({ w, s, t }) => {
+    const y = w.centralBody.r + room;
+    Object.assign(s, { x: -500, y, vx: -100 });
+    Object.assign(t, { x: 250, y });
+  };
+}
+/** The enemy is just above the central body, and we are 600 above it. */
+function enemyByTheBody({ w, s, t }: Scene): void {
+  w.arena.placeFrom(t, w.centralBody, fromDegrees(90), w.centralBody.r + t.r + 20);
+  w.arena.placeFrom(s, t, fromDegrees(90), 600);
 }
 /** A Ragnarok Ark there, facing us. */
 function acrossTheBody(room: number): Setup { return both(pastTheBody(400, room), foe('ragnarok_ark'), facingUs); }
