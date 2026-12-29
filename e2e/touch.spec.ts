@@ -848,14 +848,14 @@ async function everyShipInAFullMelee(page: Page) {
     const g = window.kirbyMelee;
     g.setMode('melee');
     for (let i = 0; i < 4; i++) g.seating.addSeat('computer');
-    g.picks[0].team = g.config.ships.map((s) => s.id);
+    for (const pick of g.picks.slice(0, 2)) pick.team = g.config.ships.map((s) => s.id);
     g.render();
     return g.config.ships.length;
   });
 }
 
-test('on the narrowest phone no word of a ship\'s name is broken in two beside its Keep button', async ({ page }) => {
-  const ships = await everyShipInAFullMelee(page), names = page.locator('.player[data-player="0"] .team-list .name');
+for (const [i, whose] of ['your card, beside its Keep button', 'a computer\'s card'].entries()) test(`on the narrowest phone no word of a ship's name is broken in two on ${whose}`, async ({ page }) => {
+  const ships = await everyShipInAFullMelee(page), names = page.locator(`.player[data-player="${i}"] .team-list .name`);
   await expect(names).toHaveCount(ships);
   const broken = await names.evaluateAll((all) => all.flatMap((el) => {
     const text = el.firstChild!, range = document.createRange();

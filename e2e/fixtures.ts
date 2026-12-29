@@ -121,7 +121,8 @@ export async function noReflections(page: Page): Promise<void> {
 /** A fight begins at once here, goes on at once after a pause, and has its result at once: only with `countdown` does it count down first, and only with `highlights` are those played before the result, as for players. */
 export async function waitForGame(page: Page, { countdown = false, highlights = false }: { countdown?: boolean; highlights?: boolean } = {}): Promise<void> {
   await page.waitForFunction(() => window.kirbyMelee);
-  await page.evaluate(({ countdown, highlights }) => {
+  await page.evaluate(async ({ countdown, highlights }) => {
+    await document.fonts.ready; // (nothing is measured in the font that stands in for the game's until that has arrived)
     const k = window.kirbyMelee;
     k.setManual(true);
     if (!countdown) k.config.campaign.countdown = 0;

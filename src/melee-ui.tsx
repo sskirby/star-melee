@@ -79,7 +79,7 @@ const Switches = ({ g }: GameProps) => (
 const TeamRole = ({ g, side }: GameProps & { side: number }) => (
   <span className="role ml-auto flex items-center gap-2 text-sm text-gold phone:gap-1 phone:text-xs">
     {g.seating.goal.attackers === side ? 'Attacks' : 'Defends'}
-    {side === 0 && g.mayPickMode && <ChipButton className="swap-roles" label={`Let the ${TEAM_NAMES[1 - g.seating.goal.attackers].toLowerCase()} attack`} onClick={() => g.seating.setGoal({ attackers: 1 - g.seating.goal.attackers })}>Swap</ChipButton>}
+    {side === 0 && g.mayPickMode && <ChipButton className="swap-roles phone:z-1 phone:after:-bottom-1.25" /* (a little over the areas of the pilots' chips below, which have more to spare) */ label={`Let the ${TEAM_NAMES[1 - g.seating.goal.attackers].toLowerCase()} attack`} onClick={() => g.seating.setGoal({ attackers: 1 - g.seating.goal.attackers })}>Swap</ChipButton>}
   </span>);
 
 /** What to call whoever has seat i, in the menu. */

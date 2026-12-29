@@ -23,6 +23,38 @@ test('the title and "Loading" show until the code has arrived', async ({ page })
   await expect(page.locator('#loading')).toHaveCount(0);
 });
 
+test('the page is drawn in the font that comes with the game', async ({ page }) => {
+  await openGame(page);
+  const width = (family: string) => page.evaluate((family) => {
+    const span = Object.assign(document.createElement('span'), { textContent: 'Choose the ships' });
+    if (family) span.style.fontFamily = family;
+    document.body.append(span);
+    const { width } = span.getBoundingClientRect();
+    span.remove();
+    return width;
+  }, family);
+  expect(await width('')).toBe(await width('"Inter Variable"'));
+  expect(await width(''), 'and that has arrived').not.toBe(await width('system-ui'));
+});
+
+test('the ships\' cards find their place again when the font arrives after the menu', async ({ page }) => {
+  await page.setViewportSize({ width: 1100, height: 700 }); // (where a card has to move up to fit)
+  const places = () => page.locator('.picked-sheet').evaluateAll((all) => all.map((el) => el.style.top));
+  let arrive = () => {};
+  const held = new Promise<void>((resolve) => { arrive = resolve; });
+  await page.route('**/*.woff2', async (route) => { await held; await route.continue(); });
+  const opened = openGame(page, { wait: false }); // (which waits for the font)
+  await expect(page.locator('.picked-sheet')).toHaveCount(2);
+  const early = await places();
+  arrive();
+  await opened;
+  await waitForGame(page);
+  const late = await places();
+  await page.evaluate(() => window.kirbyMelee.render());
+  expect(late).toEqual(await places());
+  expect(late, 'where they were in the other font').not.toEqual(early);
+});
+
 test('when the code itself does not arrive, the page says so and offers a reload', async ({ page }) => {
   await page.route(/\/assets\/.*\.js$/, (route) => route.abort());
   await openGame(page, { wait: false });

@@ -543,6 +543,9 @@ function onMap(g: CanvasRenderingContext2D, { x, y, flat }: Spot, draw: () => vo
 /** Under a thing that hovers over the map: `size` is how far it reaches, in hexes. */
 const shadow = (g: CanvasRenderingContext2D, spot: Spot, size: number): void => onMap(g, spot, () => glow(g, spot.hex * size, 'rgba(0,0,0,0.75)'));
 
+/** The font of the page (styles.css), which a canvas doesn't take by itself. */
+const FONT = '"Inter Variable", system-ui, sans-serif';
+
 /** How large words are written: never too small to read, or larger than they need to be. */
 const letters = (size: number): number => clamp(size, 10.5, 18);
 
@@ -554,8 +557,8 @@ export function linesOver(y: number, s: number): { fact: number; faction: number
 
 /** Words around a spot, with a dark edge so that they can be read over anything. `within`: a long name is drawn narrower to fit. */
 function write(g: CanvasRenderingContext2D, text: string, x: number, y: number, size: number, color: Color, bold = false, within?: number): void {
-  g.font = `${bold ? 700 : 500} ${letters(size)}px system-ui, sans-serif`;
-  if (text === '?') g.font = `700 ${size}px system-ui, sans-serif`;
+  g.font = `${bold ? 700 : 500} ${letters(size)}px ${FONT}`;
+  if (text === '?') g.font = `700 ${size}px ${FONT}`;
   g.textAlign = 'center';
   g.lineJoin = 'round';
   g.lineWidth = 3.5;
