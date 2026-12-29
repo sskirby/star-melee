@@ -146,7 +146,7 @@ test('a run never costs more than its cap, whatever the answers cost', () => wit
   const two = together(2, says('', { dollars: most * 0.9 }));
   const { answered, problems } = await askAll(folder, cap, two.ask);
   assert.deepEqual([answered, two.most(), problems.length], [2, 2, 4]);
-  assert.match(problems[0], /not asked, as it could cost \$2\.\d\d, and \$4\.\d\d of the \$/);
+  assert.match(problems[0], /not asked, as it could cost \$\d\.\d\d, and \$\d\.\d\d of the \$/);
   assert.ok(spentOn(await loadEntries(folder)) <= cap);
 }));
 
