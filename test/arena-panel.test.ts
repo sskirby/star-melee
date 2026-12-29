@@ -148,6 +148,14 @@ test('with a goal or a mission the centre can\'t be made to change', async () =>
   assert.deepEqual(centreSwitch(p), ['Stays', false]);
 });
 
+test('the panel says why the centre can\'t be made to change', async () => {
+  const p = await teamMelee(), why = 'The centre can only change when the last one flying wins.';
+  p.game.openSidePage('arena');
+  p.assertNeverSays('arena', why);
+  p.game.seating.setGoal({ kind: 'convoy' });
+  p.assertSays('arena', why);
+});
+
 test('the button among the options says that the centre changes only in a mode where it does', async () => {
   const p = await teamMelee();
   p.game.setArena({ changing: true });

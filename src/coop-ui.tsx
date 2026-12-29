@@ -2,7 +2,7 @@
 // The rules are in src/coop.ts, and src/modes/coop.ts runs it. What it shares with a run for one is in gauntlet-ui.tsx.
 
 import { useLayoutEffect, useRef, type ReactNode } from 'react';
-import { builtIn, clearedTitle, crewLine, FlyThere, Icon, nameTimes, theirColor, offerText, lostIn, NextStop, nextNews, Parts, pickText, RUN_SCREENS, stops, Upgrades, useFreshPress, Ways, waysNews, Won, wonLine, wonTitle } from './gauntlet-ui.tsx';
+import { builtIn, clearedTitle, crewLine, FlyThere, Icon, nameTimes, theirColor, offerText, lostIn, NextStop, nextNews, Parts, pickText, RUN_SCREENS, Upgrades, useFreshPress, Ways, waysNews, Won, wonLine, wonTitle } from './gauntlet-ui.tsx';
 import { coopHelp } from './how-to-play.tsx';
 import { SKILL_NAMES } from './skill.ts';
 import { Button, cx, Hint, Key, Overlay, Panel, useKeysTakeFocus } from './ui-kit.tsx';
@@ -141,7 +141,6 @@ function coopResult(g: Game): Result | null {
 export const COOP_SCREENS: ModeScreens = {
   ...RUN_SCREENS,
   intro: (g) => coopHelp(g.config.gauntlet.fights.length),
-  introShort: (g) => `Two players side by side over ${stops(g)}. With both ships lost, the run is over.`,
   // (They have nothing to switch: their lists take the room.)
   columns: (g) => g.picks.map((_, i) => <PlayerColumn key={i} g={g} i={i} switches={null} person />),
   menuNews: playersNews,

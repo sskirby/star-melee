@@ -20,11 +20,11 @@ export interface ModeScreens {
   /** What it is, in a line or two over the columns. `introClass`: how wide, if not as the others. */
   intro: (g: Game) => string;
   introClass?: string;
-  /** The same for a phone, which has room for one line of about 115 letters: where `intro` is longer than that. */
-  introShort?: (g: Game) => string;
   /** What there is to choose about it as a whole, a row (SwitchRow) for each: its tab opens them. And what is picked, in the two or three words that fit under the tab's name: '' if there is nothing to choose for now. */
   Options?: Screen;
   picked?: (g: Game) => string;
+  /** Do those choices change what `intro` says? Then it stands under them too. */
+  introVaries?: boolean;
   /**
    * What there is to pick, side by side, each with a key. A player's own (PlayerColumn) has their number for one in every mode, so that it stays the same
    * one when the mode changes, with the place their list is at and what they are typing. `columnsClass`: for more of them than two.

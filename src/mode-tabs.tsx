@@ -39,7 +39,7 @@ export function ModeTabs({ g }: GameProps) {
 
 /** What the mode has to choose from. A press anywhere else closes it, and still does what it is for. */
 function ModeOptions({ g, open }: GameProps & { open: boolean }) {
-  const { Options, intro } = menuScreens(g), box = useRef<HTMLDivElement>(null), was = useRef(open);
+  const { Options, intro, introVaries } = menuScreens(g), box = useRef<HTMLDivElement>(null), was = useRef(open);
   // Whoever closes it with the keyboard is back on the tab.
   const hadFocus = was.current && !open && !!box.current?.contains(document.activeElement);
   useLayoutEffect(() => {
@@ -60,6 +60,6 @@ function ModeOptions({ g, open }: GameProps & { open: boolean }) {
                        // The names of the rows are as wide as each other, and so are the choices in a row.
                        '[&>[role=group]>span]:w-13 [&_button]:min-w-0 [&_button]:px-1 [&_button]:py-1.5 [&_button]:text-sm')}>
       <Options g={g} />
-      <p className="about m-0 text-xs text-pretty opacity-70">{intro(g)}</p>
+      {introVaries && <p className="about m-0 text-xs text-pretty opacity-70">{intro(g)}</p>}
     </div>);
 }

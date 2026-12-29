@@ -40,17 +40,38 @@ async function open() {
 
 test('the options are closed at first', async () => { assert.ok(!(await openGame()).shows('mode-options')); });
 
-/** The two places on the menu with the words about the mode (one is for phones). */
-const introsHidden = (p: BareGame) => p.html('id="menu"').match(/<p class="intro[^"]*"/g)!.map((intro) => intro.includes('invisible'));
+/** Are the words about the mode on the menu itself hidden? */
+const introHidden = (p: BareGame) => p.html('id="menu"').match(/<p class="intro[^"]*"/)![0].includes('invisible');
 
 test('the words about the mode are on the menu while the options are closed', async () => {
-  assert.deepEqual(introsHidden(await openGame()), [false, false]);
+  assert.equal(introHidden(await openGame()), false);
 });
 
-test('the open options say what the mode is about in place of the menu', async () => {
+test('the open options, which lie over those words, take their place', async () => {
+  assert.equal(introHidden(await open()), true);
+});
+
+test('the options of a melee say what is picked comes to', async () => {
   const p = await open();
-  assert.deepEqual(introsHidden(p), [true, true]);
-  p.assertSays('mode-options', 'One ship each, one fight.');
+  p.game.setMode('melee');
+  p.game.showOptions(true);
+  p.assertSays('mode-options', 'Everyone for themselves, ');
+  p.game.seating.setSides('pve');
+  p.assertSays('mode-options', 'Everyone on one team against a mission.');
+});
+
+test('the options of a duel don\'t say what it is about, as they never change that', async () => {
+  (await open()).assertNeverSays('mode-options', 'One ship each');
+});
+
+test('the hazards and the special rule are the same for a duel and a melee', async () => {
+  const p = await openGame();
+  p.game.setArena({ hazards: 'high', rule: 'slippery' });
+  p.game.setMode('melee');
+  assert.deepEqual([p.game.arena.hazards, p.game.arena.rule], ['high', 'slippery']);
+  p.game.setArena({ hazards: 'low' });
+  p.game.setMode('duel');
+  assert.equal(p.game.arena.hazards, 'low');
 });
 
 test('Esc closes the options', async () => {

@@ -327,8 +327,8 @@ export const MELEE_SCREENS: ModeScreens = {
   intro: (g) => (g.seating.sides === 'pve' ? 'Everyone on one team against a mission. Finish it before your fleet runs out of ships.'
     : g.seating.sides === 'teams' ? goalIntro(g.config.missions, g.seating.goal)
     : 'Everyone for themselves, each with random ships that fit their budget. When one is lost, the next comes in through a gate. The last with ships left wins.'),
-  introShort: (g) => (g.seating.sides === 'free' ? 'Everyone for themselves, each with a few random ships. The last with ships left wins.' : MELEE_SCREENS.intro(g)),
   Options,
+  introVaries: true,
   picked: ({ seating: { sides, goal } }) => (sides === 'teams' ? `${SIDES_NAMES.teams} · ${GOAL_NAMES[goal.kind]}` : SIDES_NAMES[sides]),
   columns,
   columnsClass: 'max-[1435px]:gap-3 max-[900px]:overflow-x-auto', // (four don't fit a small phone or window)

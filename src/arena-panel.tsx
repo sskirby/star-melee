@@ -65,9 +65,9 @@ export function ArenaPanel({ g }: GameProps) {
   return (
     <PanelBox g={g} id="arena" title="Special rules">
       <div className="mb-3 flex items-center justify-between gap-x-4 phone:mb-1.5 phone:gap-x-3">
-        <p className="m-0 text-sm opacity-70 phone:text-xs">For every ship in the fight.</p>
+        <p className="m-0 text-sm opacity-70 phone:text-xs">For every ship in the fight.{g.mode === 'melee' && !g.mayChangeBody && ' The centre can only change when the last one flying wins.'}</p>
         {g.mode === 'melee' && (
-          <SwitchRow id="body-changes" label="Centre" title={g.mayChangeBody ? undefined : 'It only changes when the last one flying wins'} className={cx('shrink-0 phone:[&_button]:py-1', !g.mayChangeBody && 'opacity-40')}>
+          <SwitchRow id="body-changes" label="Centre" className={cx('shrink-0 phone:[&_button]:py-1', !g.mayChangeBody && 'opacity-40')}>
             {[false, true].map((changing) => <SwitchButton key={String(changing)} data-changing={changing} pressed={(!!arena.changing && g.mayChangeBody) === changing} disabled={!may || !g.mayChangeBody} onClick={() => g.setArena({ changing })}>{changing ? 'Changes after a loss' : 'Stays'}</SwitchButton>)}
           </SwitchRow>)}
       </div>

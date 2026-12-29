@@ -378,7 +378,7 @@ const watchingNote = (g: Game): string => `You're watching this game. ${g.mode =
   : 'The match starts when both players are ready.'}`;
 
 function Menu({ g }: GameProps) {
-  const { intro, introShort, introClass, columns, columnsClass, go, notYet, tapHint } = menuScreens(g), melee = g.mode === 'melee';
+  const { intro, introClass, columns, columnsClass, go, notYet, tapHint } = menuScreens(g), melee = g.mode === 'melee';
   const note = tweaksNote(g);
   return (
     <Overlay id="menu" dim="dark" bar={!!g.online} dense>
@@ -390,9 +390,7 @@ function Menu({ g }: GameProps) {
         <FullScreenButton g={g} className="absolute top-3 right-3 phone:top-1.5 phone:right-2 phone:h-9 phone:w-9" />
       </div>
       {/* Fixed heights here and for what is under it, whatever the mode, so the menu doesn't jump when the mode or budget changes. In a window too short for it all, only what scrolls in there gives way: the ship lists, and the campaign's box. */}
-      {/* (On a phone one line, which the shorter words fit on.) */}
       {/* (The options, which lie over a part of them, say them too.) */}
-      <p className={cx('intro-short m-0 shrink-0 phone:-my-1 text-center text-2xs leading-none opacity-75 [display:none] phone:[display:block]', optionsUp(g) && 'invisible')}>{(introShort ?? intro)(g)}</p>
       <p className={cx('intro m-0 w-[760px] max-w-[96vw] shrink-0 text-center text-sm opacity-75 narrow:text-xs narrow:leading-[14px] phone:[display:none] h-14 short:lg:h-10', introClass ?? 'short:lg:w-[960px]', optionsUp(g) && 'invisible')}>{intro(g)}</p>
       <div id="players" className={cx('flex max-w-[96vw] gap-7 narrow:gap-3 min-[960px]:max-[1435px]:gap-3 phone:min-h-(--phone-least)! phone:w-full phone:max-w-none phone:flex-1 phone:gap-2 phone:px-2', columnsClass)} style={{ height: pickerHeight(g), minHeight: pickerHeight(g, 'min(46vh, 176px)'), '--phone-least': leastPhonePickerHeight(g) } as CSSProperties}>{columns(g)}</div>
       {/* On a phone the buttons are always at the bottom, with the notes to their left and as much room for the gear and the sound button to their right. */}
@@ -498,7 +496,7 @@ function tweaksNote(g: Game): string {
 /** On a phone, whose lists take what is left: enough for the switches and two cards (and the lines about the keys, and those with the names of a melee's team). */
 const leastPhonePickerHeight = (g: Game): string => {
   const largest = g.seating.inTeams ? Math.max(...g.seating.crowd.map((p) => g.seating.crowd.filter((other) => other.side === p.side).length)) : 0;
-  return `${(g.mode === 'melee' ? 156 : 150) + (g.touchUi ? 0 : 90) + 28 * (Math.max(0, largest - 2) + (g.online && largest ? 1 : 0))}px`;
+  return `${160 + (g.touchUi ? 0 : 90) + 28 * (Math.max(0, largest - 2) + (g.online && largest ? 1 : 0))}px`;
 };
 
 // ---------------------------------------------------------------- overlays
