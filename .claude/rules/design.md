@@ -33,7 +33,7 @@ The owner's standing choices. Something new keeps to them; if it can't, ask firs
 
 - No ability has a cooldown of its own: energy limits it, with the repeat rates that all ships share (`combat` in `game.json`).
 - An ability that lasts a while (a shield, a cloak) is never renewed early. A held key fires it again once it has ended.
-- Crew drones can be shot down, and can dock again to bring their crew back.
+- Crew drones can be shot down on their way, and can dock again to bring their crew back. A drone that has latched on to a hull is safe from everything ships fire.
 - A solar flare or a jet disables or throws a ship, but never takes crew itself. Leeches drain through shields.
 - Beams hit shots and drones too, and destroy them unless they take several hits (`hitPoints`). Only a piercing beam goes on through them.
 - A ship's score follows its measured win rate, not a feeling.

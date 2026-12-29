@@ -3,7 +3,7 @@
 import type { Ship } from '../sim.ts';
 import type { SummonAbility } from '../types.ts';
 import { canRecall } from '../sim/abilities.ts';
-import { isLoose } from '../sim/common.ts';
+import { isExposed, isLoose } from '../sim/common.ts';
 import type { AbilityRules } from './rule.ts';
 import { beingSought } from './threats.ts';
 import type { AIPilot } from '../ai.ts';
@@ -50,5 +50,5 @@ function roomForLimpet(pilot: AIPilot, { limpet }: SummonAbility, enemy: Ship): 
 export function wantGuard(pilot: AIPilot): boolean {
   const w = pilot.world, s = pilot.ship, reach = s.recalled ? GUARD_ENDS : GUARD_STARTS;
   return w.projectiles.some((p) => isLoose(p) && p.owner.side !== s.side && (p.shootable || p.stoppedByShots) && !(p.orbit && !p.launched) && w.arena.distance(s, p) < reach)
-    || w.drones.some((d) => d.alive && d.owner.side !== s.side && !d.returning && d.type !== 'decoy' && w.arena.distance(s, d) < reach);
+    || w.drones.some((d) => isExposed(d) && d.owner.side !== s.side && !d.returning && d.type !== 'decoy' && w.arena.distance(s, d) < reach);
 }

@@ -1372,3 +1372,27 @@ test('migration 49: a saved friendlyFire goes on under its new name', () => {
     assert.deepEqual(migrateTweaks({ [TEAMS]: { defaultBudget: 150, meleeBudget: 90 } }, before).files, { [TEAMS]: { defaultBudget: 90 } });
   });
 }
+
+{
+  const LATTICE = 'config/ships/shard_lattice.json', before = 1 + MIGRATIONS.findIndex(({ note }) => note.startsWith('a leech drains a set amount')); // (the version)
+  const moved = (files: Parameters<typeof migrateTweaks>[0]) => migrateTweaks(files, before);
+
+  test('a saved time that a leech drains becomes the energy it drained in that time', () => {
+    assert.deepEqual(moved({ [LATTICE]: { secondary: { drainTime: 10 } } }).files, { [LATTICE]: { secondary: { drainTotal: 40 } } });
+  });
+
+  test('a leech that a player made drain faster drains as much in all as it did', () => {
+    assert.deepEqual(moved({ [LATTICE]: { secondary: { drainPerSecond: 7 } } }).files, { [LATTICE]: { secondary: { drainPerSecond: 7, drainTotal: 42 } } });
+  });
+
+  test('a leech that a player gave another ship, or its signature, keeps what it drained', () => {
+    const leech = { type: 'summon', drone: 'leech', drainPerSecond: 5, drainTime: 3 }, now = { type: 'summon', drone: 'leech', drainPerSecond: 5, drainTotal: 15 };
+    assert.deepEqual(moved({ 'config/ships/iron_swarm.json': { primary: leech, signature: { change: { secondary: leech } } } }).files,
+      { 'config/ships/iron_swarm.json': { primary: now, signature: { change: { secondary: now } } } });
+  });
+
+  test('what a held ability of a ship costs by the second stays as it was saved', () => {
+    const files = { 'config/ships/dominion_wedge.json': { secondary: { drainPerSecond: 3 } }, [LATTICE]: { secondary: { type: 'channel', drainPerSecond: 3 } } };
+    assert.deepEqual(moved(structuredClone(files)).files, files);
+  });
+}

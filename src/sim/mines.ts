@@ -7,7 +7,7 @@
 import { FULL_TURN, radians, turned, turnIn } from '../angles.ts';
 import { drain } from '../curves.ts';
 import { makeRng } from '../util.ts';
-import { afterTurns, NOBODY } from './common.ts';
+import { afterTurns, isExposed, NOBODY } from './common.ts';
 import { damage, damageAsteroid } from './damage.ts';
 import { placeInOrbit } from './launch.ts';
 import type { World } from '../sim.ts';
@@ -81,7 +81,7 @@ function blowUp(world: World, m: Mine): void {
   // (With the shots of the step, so that two ships in the same blast both feel it.)
   afterTurns(world, () => {
     for (const s of world.ships) if (s.alive && near(s)) damage(world, s, harm, s.x, s.y);
-    for (const d of world.drones) if (d.alive && near(d)) damage(world, d, harm, d.x, d.y);
+    for (const d of world.drones) if (isExposed(d) && near(d)) damage(world, d, harm, d.x, d.y);
   });
   if (world.endTimer !== null) return; // (nor does it set off others once the fight is decided)
   for (const other of world.mines) if (other.alive && other.presence === undefined && other.fuse <= 0 && near(other)) other.fuse = fuseSeconds;

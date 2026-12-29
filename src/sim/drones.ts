@@ -73,7 +73,7 @@ export function chasesDecoys(d: Drone): boolean {
 
 export function updateDrone(world: World, d: Drone): void {
   const dt = world.dt;
-  d.life -= dt;
+  if (d.type !== 'leech' || !d.attached) d.life -= dt; // (a leech stays on until it has had its fill)
   if (!d.owner.alive) { killDrone(world, d, false); return; }
   if (d.life <= 0) {
     // Crewed drones fly home when their time is up; the rest just expire.
@@ -169,11 +169,12 @@ function letGo(world: World, d: Drone, t: Ship): void {
   setCourse(d, away, d.ab.speed);
 }
 
-/** A latched leech drains the enemy's energy until its time runs out. */
+/** A latched leech drains the enemy's energy until it has had all it came for, however long that takes on an empty battery. */
 function leech(world: World, d: Drone, t: Ship): void {
   ride(world, d, t);
-  t.energy = Math.max(0, t.energy - d.ab.drainPerSecond * world.dt);
-  d.drain -= world.dt;
+  const taken = Math.min(t.energy, d.drain, d.ab.drainPerSecond * world.dt);
+  t.energy -= taken;
+  d.drain -= taken;
   if (d.drain <= 0) killDrone(world, d, false);
 }
 

@@ -1,6 +1,6 @@
 // Hit-scan beams: what a beam hits along its line, chain arcs, and auto-aim.
 
-import { afterTurns, clearLength, isCloaked, isLoose, isNew, isSolidBody, type BeamSpec, type BeamTarget, type Gunner } from './common.ts';
+import { afterTurns, clearLength, isCloaked, isExposed, isLoose, isNew, isSolidBody, type BeamSpec, type BeamTarget, type Gunner } from './common.ts';
 import { abilitiesOfType } from '../abilities/index.ts';
 import { beamReach } from '../beam-shape.ts';
 import { applyStatus } from './ships.ts';
@@ -277,7 +277,7 @@ export function autoTargets(world: World, s: Ship, ab: BeamAbility): (Projectile
   const shots = inReach(world.projectiles.filter(isLoose));
   const rocks = ab.everyAsteroid ? inReach(world.solidAsteroids()).filter((a) => !stopsOnBody(world, s, ab.range, world.arena.bearing(s, a), a)) : [];
   if (ab.everyShot && shots.length) return [...shots, ...rocks];
-  for (const list of [shots, inReach(world.drones), inReach(world.ships), inReach(structures(world))]) if (list.length) return [list[0], ...rocks];
+  for (const list of [shots, inReach(world.drones.filter(isExposed)), inReach(world.ships), inReach(structures(world))]) if (list.length) return [list[0], ...rocks];
   return rocks;
 }
 
@@ -319,7 +319,7 @@ export function glowsBurn(world: World): void {
     // (All pay before anything is gone: two whose glows touch the same shot, allies too, both pay, whichever comes first.)
     const burnt = glowing.flatMap((s) => {
       const reach = glowReach(s), glowCost = isGuarded(s) ? 0 : s.charging!.ab.glowCost, at = world.arena.pointFrom(s, s.angle, GLOW_AT * s.r);
-      return [...world.projectiles.filter(isLoose), ...world.drones].filter((e) => {
+      return [...world.projectiles.filter(isLoose), ...world.drones.filter(isExposed)].filter((e) => {
         if (!e.alive || e.owner.side === s.side || world.arena.distance(at, e) > reach + e.r) return false;
         const price = priceToStop(e, glowCost);
         if (price > s.energy) return false;

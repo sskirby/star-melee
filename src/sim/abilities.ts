@@ -7,7 +7,7 @@ import { Ray } from '../ray.ts';
 import { abilityOfType } from '../abilities/index.ts';
 import { endsOnRelease } from '../abilities/projectile.ts';
 import { letFly, whirledRocks } from './claw.ts';
-import { TRAIL_STEP, afterTurns, withAttacks, isCloaked, isLoose, isOwn, type JumpSpec } from './common.ts';
+import { TRAIL_STEP, afterTurns, withAttacks, isCloaked, isExposed, isLoose, isOwn, type JumpSpec } from './common.ts';
 import { shotLifetime, statMultiplier, applyStatus, decloak, justPressed } from './ships.ts';
 import { fireProjectiles, runOut, shootDown, strikeAt } from './projectiles.ts';
 import { layMine, swing } from './gear.ts';
@@ -661,7 +661,7 @@ export function summon(world: World, s: Ship, ab: SummonAbility): void {
       ...world.arena.pointFrom(s, a, s.r + 12),
       vx: 0, vy: 0, angle: way, r: ab.droneRadius ?? 7, mass: 2,
       crew: ab.droneCrew, life: ab.droneLifetime ?? 30, fireCd: 0.5 + i * 0.2, acc: 0,
-      drain: ab.drainTime ?? 0, attached: null, alive: true, color: ab.color, returning: false,
+      drain: 0, attached: null, alive: true, color: ab.color, returning: false,
     };
     setCourse(d, way, ab.speed); // (from a standstill it would set off to the right of the arena, whichever way that is)
     if (ab.crewFromShip) s.crew -= ab.droneCrew;
@@ -694,7 +694,7 @@ function flakAtHome(world: World, s: Ship, slot: Slot, ab: ProjectileAbility): b
   // (By the second round, shots let go to burst have burst.)
   afterTurns(world, () => {
     for (const p of world.projectiles) if (isLoose(p) && !p.tether && p.owner.side !== s.side && reaches(p)) { p.alive = false; world.emit({ type: 'fizzle', x: p.x, y: p.y, color: p.color }); }
-    for (const d of world.drones) if (d.alive && d.owner.side !== s.side && reaches(d)) killDrone(world, d, true);
+    for (const d of world.drones) if (isExposed(d) && d.owner.side !== s.side && reaches(d)) killDrone(world, d, true);
   }, 2);
   return true;
 }

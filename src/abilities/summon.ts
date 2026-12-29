@@ -25,7 +25,7 @@ export interface SummonAbility extends AbilityBase {
   damage: number;
   fireCooldown: NonNegative;
   drainPerSecond: NonNegative;
-  drainTime: NonNegative;
+  drainTotal: NonNegative;
   crewPerSecond: NonNegative;
   boardTime: NonNegative;
   captives: boolean;
@@ -43,12 +43,12 @@ const lost = (multiplier: number): string => `${Math.round((1 - multiplier) * 10
 export const summon = defineAbility<SummonAbility>({
   type: 'summon',
   doc: 'Launches drones. A "fighter" circles the enemy and shoots, a "leech" latches on and drains energy, a "swarmer" rams and bursts, a "boarder" latches on and kills crew, a "limpet" clamps on to the hull for good and weighs the ship down, a "decoy" looks like the ship, and homing shots, mines that chase and drones go for it instead of that ship while it lasts. Drones can be shot down, die on the central body and bounce off asteroids.',
-  defaults: { energyCost: 10, drone: 'fighter', count: 1, maxActive: 4, droneCrew: 2, droneLifetime: 15, droneRadius: 7, speed: 260, turnRate: degrees(180), damage: 1, fireCooldown: 0.7, drainPerSecond: 4, drainTime: 6, crewPerSecond: 1, boardTime: 4, captives: false, crewFromShip: false, recall: false, color: '#ffd27a' },
+  defaults: { energyCost: 10, drone: 'fighter', count: 1, maxActive: 4, droneCrew: 2, droneLifetime: 15, droneRadius: 7, speed: 260, turnRate: degrees(180), damage: 1, fireCooldown: 0.7, drainPerSecond: 4, drainTotal: 24, crewPerSecond: 1, boardTime: 4, captives: false, crewFromShip: false, recall: false, color: '#ffd27a' },
   fields: {
     drone: { doc: 'Which drone: fighter, leech, swarmer, boarder, limpet or decoy.', card: (kind) => [['Sends', DRONES[kind]]] },
     count: { doc: 'Drones per launch.', label: 'Per launch' },
     maxActive: { doc: 'Most drones out at once. A launch sends only as many as there is room for, at full price, and none when all are out. 0 for no limit. Drones it stole from an enemy don\'t count, and stolen ones it turns back can take it past the limit.', label: 'Max out' },
-    droneCrew: { doc: 'Crew on each drone: the damage it takes to destroy. (A beam destroys it at a touch, whatever its crew.)', label: 'Drone health' },
+    droneCrew: { doc: 'Crew on each drone: the damage it takes to destroy. (A beam destroys it at a touch, whatever its crew. Nothing that is fired touches one that has latched on to a hull.)', label: 'Drone health' },
     damage: { doc: 'A fighter\'s shot damage, or a swarmer\'s ramming damage.', card: (n, ab) => (n > 0 && (ab.drone === 'fighter' || ab.drone === 'swarmer') ? [['Damage', n]] : []) },
     droneLifetime: { doc: 'Seconds a drone lasts.', label: 'Lifetime', unit: 's' },
     crewFromShip: { doc: 'The drones\' crew comes off the ship, and comes back if a drone docks again. The ship won\'t launch its last hands.', card: (on, ab) => (on ? [['Crew cost each', ab.droneCrew]] : []) },
@@ -68,7 +68,7 @@ export const summon = defineAbility<SummonAbility>({
     sides: { doc: 'Where drones leave the ship, and the way they set off, in degrees anticlockwise from the nose: [90, -90] is left and right, [180] the back. They take turns. Without it they leave beside the nose, straight ahead. (A decoy always flies off ahead.)' },
     fireCooldown: { doc: 'Fighters: seconds between shots.' },
     drainPerSecond: { doc: 'Leeches: energy drained per second while latched on, even through a shield.' },
-    drainTime: { doc: 'Leeches: seconds they stay latched on.' },
+    drainTotal: { doc: 'Leeches: energy each one drains once it has latched on, before it lets go. It stays on until it has, past its lifetime too, so it waits for an empty battery to fill.' },
     boardTime: { doc: 'Boarders: most seconds they stay latched on. They leave sooner if the ship blows up or their lifetime ends.' },
   },
 });

@@ -811,7 +811,7 @@ test('Flak charge: with an enemy in range it is beamed over as ever', () => {
   assert.deepEqual([close.near.alive, close.w.projectiles.some((p) => p.owner === close.s)], [true, true]);
 });
 
-test('Flak charge: only a new press sets it off, with the energy for it, and boarders on the hull go too', () => {
+test('Flak charge: only a new press sets it off, with the energy for it, and boarders on the hull stay', () => {
   const { w, s, near, t } = besieged(signed('ragnarok_ark'));
   s.prev = { secondary: true };
   run(w, 0.3, [{ secondary: true }]);
@@ -820,10 +820,10 @@ test('Flak charge: only a new press sets it off, with the energy for it, and boa
   run(w, 0.02); run(w, 0.02, [{ secondary: true }]);
   assert.ok(near.alive);
   s.energy = 32;
-  const boarder = { ...w.drones[0], id: w.nextId++, type: 'boarder' as const, owner: t, attached: s, offX: 20, offY: 0, alive: true };
+  const boarder = { ...w.drones[0], id: w.nextId++, type: 'boarder' as const, owner: t, attached: s, offX: 20, offY: 0, drain: 9, alive: true };
   w.drones.push(boarder);
   run(w, 0.02); run(w, 0.02, [{ secondary: true }]);
-  assert.deepEqual([near.alive, boarder.alive], [false, false]);
+  assert.deepEqual([near.alive, boarder.alive], [false, true]);
 });
 
 test('the computer sets off a Flak charge for a shot or drone near it, not for one further off', () => {

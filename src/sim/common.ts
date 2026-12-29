@@ -10,6 +10,8 @@ export const EMPTY_INPUT: Readonly<Input> = Object.freeze({ thrust: false, left:
 /** The side of what belongs to no player (a mine, a neutral platform), so it is everybody's enemy. */
 export const NOBODY = -1;
 export const TRAIL_STEP = 0.05; // seconds between the position samples a rewind jumps back to
+/** Can an enemy's weapon touch this drone? Not once it has latched on to a hull: what is fired at it from then on hits the ship, or nothing. (Flares, jets and an effector still reach it.) */
+export const isExposed = (d: Drone): boolean => d.alive && !d.attached;
 export const LATCHING = new Set<DroneType>(['leech', 'swarmer', 'boarder', 'limpet']); // drones that go for the hull itself
 
 

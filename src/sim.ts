@@ -11,7 +11,7 @@ import { kick, limitSpeed, pullPerDistance } from './motion.ts';
 import { rollTheme, type Theme } from './theme.ts';
 import { withHazardLevel, type Hazards } from './hazard-level.ts';
 import { abilityOfType } from './abilities/index.ts';
-import { EMPTY_INPUT, TRAIL_STEP, isNew, type BeamSpec } from './sim/common.ts';
+import { EMPTY_INPUT, TRAIL_STEP, isExposed, isNew, type BeamSpec } from './sim/common.ts';
 import { useAbility } from './sim/abilities.ts';
 import { fireBeam, autoTargets } from './sim/beams.ts';
 import { collide } from './sim/collisions.ts';
@@ -461,11 +461,11 @@ export class World {
     return best;
   }
 
-  /** Things an enemy weapon can damage: ships, platforms, transports, mines and drones not owned by `owner`'s side (bar a drone launched in this same turn). */
+  /** Things an enemy weapon can damage: ships, platforms, transports, mines and drones (but those latched on to a hull) not owned by `owner`'s side (bar a drone launched in this same turn). */
   hostileTargets(owner: { side: number }): Target[] {
     const out: Target[] = [];
     for (const s of this.ships) if (s.alive && s.side !== owner.side) out.push(s);
-    for (const d of this.drones) if (d.alive && d.owner.side !== owner.side && !isNew(this, d)) out.push(d);
+    for (const d of this.drones) if (isExposed(d) && d.owner.side !== owner.side && !isNew(this, d)) out.push(d);
     for (const p of structures(this)) if (p.alive && p.side !== owner.side) out.push(p);
     return out;
   }
