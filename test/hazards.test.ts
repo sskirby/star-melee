@@ -558,6 +558,26 @@ for (const kind of ['star', 'blackHole'] as const) {
     assert.equal(t.crew, crew);
   });
 
+  /** Limpets on a hull in the way of the hazard, or beside it. */
+  const limpeted = (x: number, y: number) => {
+    const { w, t } = firing(kind, 'mire_leech');
+    Object.assign(t, { x, y });
+    const does = ability(byId('mire_leech'), 'secondary', 'summon').limpet!;
+    t.limpets = [1, 2].map((id) => ({ id, does, x: id, y: 0, r: 8, player: 0, hull: '#888888' }));
+    const crew = t.crew, seen: SimEvent[] = [];
+    for (let i = 0; i < 0.4 / w.dt; i++) { w.step([]); seen.push(...w.drainEvents()); }
+    return { t, crew, burnt: seen.filter((e) => e.type === 'explosion' && e.what === 'drone').length };
+  };
+
+  test(`${name} burns the limpets off a ship's hull, and the ship keeps its crew`, () => {
+    const { t, crew, burnt } = limpeted(500, 0);
+    assert.deepEqual([t.limpets, t.crew, burnt], [undefined, crew, 2]);
+  });
+
+  test(`${name} leaves the limpets on a ship beside its path`, () => {
+    assert.equal(limpeted(-20, 400).t.limpets?.length, 2);
+  });
+
   test(`${name} burns up a nova bomb without setting it off`, () => {
     const { w, s, t } = firing(kind, 'nova_ascendant');
     const bomb = leave(w, s, 'secondary', 500, 0);
@@ -619,4 +639,14 @@ test('the computer pilot launches no drones, knives or mines into a firing jet f
     h.phase = 'calm';
     assert.equal(new AIPilot(w, s).think()[slot], true, `${ship}, once it is over`);
   }
+});
+
+test('a hazard burns off only the limpets that it reaches, wherever the hull has turned them', () => {
+  const { w, t } = firing('blackHole', 'mire_leech');
+  const does = ability(byId('mire_leech'), 'secondary', 'summon').limpet!, { width } = w.game.centralBody.ionJets!;
+  const at = (id: number, x: number) => ({ id, does, x, y: 0, r: 4, player: 0, hull: '#888888' });
+  // (Nose up, above the jet to the right, so that what is behind the middle of the hull is in the jet.)
+  Object.assign(t, { x: 500, y: width / 2 + 10, angle: radians(Math.PI / 2), limpets: [at(1, 20), at(2, -20)] });
+  w.step([]);
+  assert.deepEqual(t.limpets?.map((l) => l.id), [1]);
 });

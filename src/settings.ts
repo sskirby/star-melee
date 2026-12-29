@@ -17,6 +17,8 @@ export interface Settings {
   frameRate: boolean;
   /** Crew and energy as arcs around each ship. */
   shipGauges: boolean;
+  /** A symbol on each ship and in its player's box, to call it out by (src/ship-marks.ts). */
+  shipMarks: boolean;
   /** Faint rings around the central body that hint at its pull. */
   gravityRings: boolean;
   /** The arrow that shows a ship too deep in the central body's pull the way out. */
@@ -49,7 +51,7 @@ function asked(): Partial<Settings> {
 let address = asked();
 
 const worked = (): Settings => ({
-  detail: 'auto', frameRate: false, shipGauges: true, gravityRings: true, wayOut: true, roasts: true, highlights: true, keyLayout: 'any', customKeys: null, letters: 'auto',
+  detail: 'auto', frameRate: false, shipGauges: true, shipMarks: true, gravityRings: true, wayOut: true, roasts: true, highlights: true, keyLayout: 'any', customKeys: null, letters: 'auto',
   ...picked, ...address,
   /** Unless the player says so, not for one whose system asks for less motion, which can change at any time. */
   get cameraShake() { return picked.cameraShake ?? !lessMotion?.matches; },

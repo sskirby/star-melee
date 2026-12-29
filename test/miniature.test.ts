@@ -8,6 +8,7 @@ import type { Config } from '../src/types.ts';
 import { openGame } from './bare-game.ts';
 import { readJson } from './helpers.ts';
 import { degrees } from '../src/angles.ts';
+import type { ShipView } from '../src/views/ship.ts';
 
 const { HazardScene, hasHazard, MINIATURE } = await import('../src/miniature.ts'); // (once bare-game.ts has made a page: some of what it needs looks for one as it loads)
 
@@ -122,6 +123,14 @@ for (const ratio of [0.9, 1.1]) {
     assert.deepEqual(sizes[0], [picture.width, picture.height]);
   });
 }
+
+test('the ships of a little fight carry no marks, as nobody is there to call them out', async () => {
+  const { k, second } = await drawing();
+  second();
+  const [little] = k.miniatures, marks = [...little.views.values()].flatMap((view) => ('mark' in view ? [(view as ShipView).mark] : []));
+  assert.ok(marks.length > 0);
+  assert.deepEqual(marks.map((m) => m.mesh.visible), marks.map(() => false));
+});
 
 test('a little fight that is out of sight is not drawn', async () => {
   const { seen, second } = await drawing();

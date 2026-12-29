@@ -72,7 +72,7 @@ what your ship does from `match.ship`, and what the enemy's does from `match.ene
 | `body` | What is in the middle: `kind` (`planet`, `star` or `blackHole`), `x`, `y`, `r`, `gm` |
 | `rocks` | The asteroids that can be hit: place, speed, `r`, and `hp`, the damage they take before they break |
 | `shots` | All shots in flight: `id`, `mine`, place, speed, `r`, `damage`, `left` (seconds until it is gone, `null` if it stays until it hits something), `gravity` (does it pull on this shot?), `homing`, `shootable` (can it be shot down?) |
-| `drones` | Fighters, leeches, boarders and the like: `id`, `mine`, `type`, place, speed, `r`, `crew`, `left` (seconds, or 0 once it is overdue), `returning` (is it on its way home?), `on` (the ship it is clamped to: `'me'`, `'enemy'` or `null`) |
+| `drones` | Fighters, leeches, boarders and the like: `id`, `mine`, `type`, place, speed, `r`, `crew`, `left` (seconds, or 0 once it is overdue; stands still for a leech on a hull), `returning` (is it on its way home?), `on` (the ship it is clamped to: `'me'`, `'enemy'` or `null`; nothing you fire touches it then) |
 | `zones` | Fields that hurt or slow the enemies of whoever made them: `mine`, `look`, place, speed, `r`, `left` |
 | `wells` | Small black holes made by an ability: `mine`, place, speed, `r` (what hits this is crushed), `gm`, `reach` (how far it pulls), `left` |
 | `walls` | Pieces of a light wall: `mine`, from `x`, `y` along `dx`, `dy`, `left` |

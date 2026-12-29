@@ -446,7 +446,7 @@ test('on a phone the fight\'s panels are small', async ({ page }) => {
 
   // A tablet has the room for the full panels.
   await page.setViewportSize({ width: 1024, height: 768 });
-  expect((await page.locator('#hud .p0').boundingBox())!.width).toBe(260);
+  expect((await page.locator('#hud .p0').boundingBox())!.width).toBe(274);
   await expect(page.locator('#hud .energy .label').first()).toBeVisible();
   // By touch the names are on the fire buttons; for a keyboard they are on the panel, but not on a phone's.
   await expect(page.locator('#hud .ability')).toHaveCount(0);

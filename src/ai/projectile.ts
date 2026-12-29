@@ -8,7 +8,7 @@ import type { Moving } from '../entities.ts';
 import { abilityOfType } from '../abilities/index.ts';
 import { goesAllRound, proximityOf } from '../abilities/projectile.ts';
 import { courseOf, separationAfter, speedToward, timeOfClosestApproach } from '../motion.ts';
-import { isLoose, isOwn } from '../sim/common.ts';
+import { isExposed, isLoose, isOwn } from '../sim/common.ts';
 import { inRange } from '../sim/beams.ts';
 import { letGoShare, whirledRocks } from '../sim/claw.ts';
 import { wallDist } from '../sim/fields.ts';
@@ -248,7 +248,7 @@ function gunsBear(pilot: AIPilot, enemy: Ship, distance?: number, beamsOnly = fa
 /** Is there a shot or drone this near to clear away? (Not a claw: that is on its ship's chain.) */
 function wantFlak(pilot: AIPilot, within: number): boolean {
   const w = pilot.world, s = pilot.ship, near = (e: Point) => w.arena.distance(s, e) < within;
-  return w.projectiles.some((p) => isLoose(p) && !p.tether && p.owner.side !== s.side && near(p)) || w.drones.some((d) => d.alive && d.owner.side !== s.side && near(d));
+  return w.projectiles.some((p) => isLoose(p) && !p.tether && p.owner.side !== s.side && near(p)) || w.drones.some((d) => isExposed(d) && d.owner.side !== s.side && near(d));
 }
 
 /** Would a shot at our target, this many seconds from now, do its harm while the enemy's shield is still up? (Not if we aim at a decoy.) */

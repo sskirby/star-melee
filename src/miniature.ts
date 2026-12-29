@@ -108,6 +108,7 @@ export class HazardScene {
 }
 
 export class Miniature extends Renderer {
+  override readonly marks = false;
   private scenario: HazardScene;
   private picture: HTMLCanvasElement;
   /** The game's own renderer, now: it is replaced when the config changes. */

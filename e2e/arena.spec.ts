@@ -44,6 +44,8 @@ test('a fight plays at once, other pilots can be picked, and it can be stopped a
   const against = page.getByRole('group', { name: 'against' });
   await against.getByRole('button', { name: three.name }).click();
   await expect(names).toHaveText([one.name, three.name]);
+  // Each box has the mark of that pilot's ship, which here sit the other way round.
+  for (const [side, mark] of [['.side0', 'triangle'], ['.side1', 'star']]) await expect(page.locator(`${side} svg.mark`)).toHaveAttribute('aria-label', mark);
   expect(await page.evaluate(() => window.arenaPlayer!.fight!.seats)).toEqual([three.id, one.id]);
   await expect(page).toHaveURL(new RegExp(`quality=low&a=${one.id}&b=${three.id}$`));
 

@@ -4,7 +4,7 @@
   "inspiration": "Star Control 2 (crystal ship)",
   "role": "Zone control",
   "description": "Lobs crystals that shatter into shards; its drone starves the enemy of energy.",
-  "score": 22,
+  "score": 24,
   "crew": 26,
   "crewMax": 26,
   "energy": {
@@ -53,10 +53,10 @@
     "count": 1,
     "maxActive": 2,
     "droneCrew": 2,
-    "speed": 200,
-    "turnRate": 60,
+    "speed": 320,
+    "turnRate": 120,
     "drainPerSecond": 4,
-    "drainTime": 6,
+    "drainTotal": 24,
     "droneLifetime": 16
   },
   "signature": {

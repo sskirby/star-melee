@@ -744,6 +744,18 @@ test('a holo-field dodges beams by its chance', () => {
   }
 });
 
+test('a light wall is not used up by a drone that has latched on to a hull', () => {
+  const lightjet = byId('grid_lightjet'), { w, s, t } = duel('grid_lightjet', 'ravager_hulk', { aCfg: lightjet });
+  s.y = 900; s.vx = 300;
+  run(w, 0.5, [{ secondary: true }]);
+  const wall = w.walls[5], count = w.walls.length;
+  w.useAbility(t, 'secondary');
+  w.drones.length = 1;
+  Object.assign(w.drones[0], { x: wall.x + wall.dx / 2, y: wall.y, r: 2, crew: 10, attached: s });
+  w.collide();
+  assert.deepEqual([w.drones[0].crew, w.walls.filter((x) => x.alive).length], [10, count]);
+});
+
 test('a light wall hurts an enemy drone that flies into it, and not its own side\'s', () => {
   for (const [launcher, hurt] of [[1, true], [0, false]] as const) {
     const lightjet = { ...byId('grid_lightjet'), primary: byId('bastion_carrier').secondary };
