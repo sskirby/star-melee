@@ -377,7 +377,7 @@ const watchingNote = (g: Game): string => `You're watching this game. ${g.mode =
   ? 'The other player left: take their place, or stay and watch whoever does.'
   : 'The match starts when both players are ready.'}`;
 
-const PATH = new URLSearchParams(location.search).get('menu') === 'p';
+const PATH = new URLSearchParams(globalThis.location?.search).get('menu') === 'p';
 const SIDE: Record<string, string> = { free: 'Free for all', teams: 'Two teams', pve: 'PvE' }, GOAL: Record<string, string> = { last: 'Last team', tug: 'Tug of war', convoy: 'Convoy', tow: 'Tow job' };
 const hazardsOf = (g: Game) => (typeof g.arena.hazards === 'string' ? `${g.arena.hazards[0].toUpperCase()}${g.arena.hazards.slice(1)} hazards` : 'Custom hazards');
 const underTab = (g: Game, mode: Mode): string => (mode === 'duel' ? hazardsOf(g) : mode === 'melee' ? `${SIDE[g.seating.sides]}${g.seating.sides === 'teams' ? ` · ${GOAL[g.seating.goal.kind]}` : ''}` : mode === 'gauntlet' && !g.touchOnly && !g.online ? (g.coop.together ? 'Two players' : 'One player') : '');
@@ -398,7 +398,7 @@ function TabMenus({ g }: GameProps) {
         })}
       </div>
       {open && (
-        <div id="mode-menu" role="dialog" aria-label={MODE_NAMES[g.mode]}>
+        <div id="mode-menu" role="dialog" aria-label={String(MODE_NAMES[g.mode])}>
           {IntroSwitch && <IntroSwitch g={g} />}{Switch && <Switch g={g} />}{arena && <div className="arena-row"><span>Arena</span><ArenaButton g={g} /></div>}
           <p>{intro(g)}</p>
         </div>)}
@@ -418,7 +418,7 @@ function PathBar({ g }: GameProps) {
   const [open, setOpen] = useState<string | null>(null), at = { open, setOpen }, { mode } = g;
   return (
     <div id="path-bar">
-      <Crumb id="mode" label={MODE_NAMES[mode]} items={g.modes.map((m) => [MODE_NAMES[m], m === mode, () => g.setMode(m)])} {...at} />
+      <Crumb id="mode" label={String(MODE_NAMES[mode])} items={g.modes.map((m) => [MODE_NAMES[m], m === mode, () => g.setMode(m)])} {...at} />
       {mode === 'melee' && <Crumb id="sides" label={SIDE[g.seating.sides]} items={(['free', 'teams', 'pve'] as const).map((s) => [SIDE[s], s === g.seating.sides, () => g.seating.setSides(s)])} {...at} />}
       {mode === 'melee' && g.seating.sides === 'teams' && <Crumb id="goal" label={GOAL[g.seating.goal.kind]} items={(['last', 'tug', 'convoy', 'tow'] as const).map((k) => [GOAL[k], k === g.seating.goal.kind, () => g.seating.setGoal({ kind: k })])} {...at} />}
       {mode === 'gauntlet' && !g.touchOnly && !g.online && <Crumb id="players" label={g.coop.together ? 'Two players' : 'One player'} items={[false, true].map((two) => [two ? 'Two players' : 'One player', two === g.coop.together, () => g.coop.setTogether(two)])} {...at} />}
