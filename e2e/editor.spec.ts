@@ -2,11 +2,14 @@
 // what the page says when the game can't start. What is drafted, checked and saved is tested in test/config-edits.test.ts.
 import { test, expect, hold, noPixels, openGame, waitForGame, editorText, setEditorText, savedTweaks, TWEAKS_KEY } from './fixtures.ts';
 import { readFile } from 'node:fs/promises';
+import { loadConfig } from '../src/config.ts';
 import { CONFIG_VERSION } from '../src/migrations.ts';
+import { readShipped } from '../src/shipped-config.ts';
 import { exportTweaks } from '../src/tweaks.ts';
 import type { Page } from '@playwright/test';
 
 const TALON = 'config/ships/talon_interceptor.json';
+const SHIPS = loadConfig(readShipped).ships;
 
 // Each Save & reload starts the game again (planet textures, ship models), which takes
 // several seconds on CI's software GL; some tests here reload three times.
@@ -572,6 +575,20 @@ test('the sound file links to the sound board, which plays the recipes', async (
   await expect(page.locator('#tweaks .preview')).toBeHidden();
 });
 
+/** The hull gallery with one ship alone. */
+async function oneHull(page: Page, id: string) {
+  await noPixels(page);
+  await page.goto(`tools/ship-gallery.html?spin=0&only=${id}`);
+  await showsHull(page, id);
+}
+
+async function showsHull(page: Page, id: string) {
+  await expect(page.locator('#labels')).toContainText(SHIPS.find((s) => s.id === id)!.name, { timeout: 60_000 });
+  await expect(page).toHaveURL((url) => url.searchParams.get('only') === id); // (what a reload, or a shared link, shows)
+}
+
+const shipAfter = (id: string) => SHIPS[(SHIPS.findIndex((s) => s.id === id) + 1) % SHIPS.length].id;
+
 // (With saved tweaks, so that the note has a line under the ships; and an address that names a ship that is gone, which shows them all.)
 for (const [width, height] of [[1024, 650], [667, 311]]) {
   test(`every name in the hull gallery is on screen, above the note, at ${width}x${height}`, async ({ page }) => {
@@ -586,6 +603,26 @@ for (const [width, height] of [[1024, 650], [667, 311]]) {
     expect(labels.filter((r) => r.left < 0 || r.right > width || r.top < 0 || r.bottom > floor).map((r) => r.name)).toEqual([]);
   });
 }
+
+test.describe('the hull gallery on a phone', () => {
+  test.use({ viewport: { width: 667, height: 311 }, hasTouch: true, isMobile: true });
+
+  test('buttons show the next ship and the previous one', async ({ page }) => {
+    await oneHull(page, 'talon_interceptor');
+    await page.getByRole('button', { name: 'Next ship' }).tap();
+    await showsHull(page, shipAfter('talon_interceptor'));
+    await page.getByRole('button', { name: 'Previous ship' }).tap();
+    await showsHull(page, 'talon_interceptor');
+  });
+});
+
+test('the right and left keys show the next ship and the previous one in the hull gallery', async ({ page }) => {
+  await oneHull(page, 'talon_interceptor');
+  await page.keyboard.press('ArrowRight');
+  await showsHull(page, shipAfter('talon_interceptor'));
+  await page.keyboard.press('ArrowLeft');
+  await showsHull(page, 'talon_interceptor');
+});
 
 test('the sound board compares with the default only a sound of the game that a tweak changes', async ({ page }) => {
   const tweaks = exportTweaks({ 'config/sound.json': { sounds: { blaster: { volume: 0.2 }, mine_own: { layers: [{ wave: 'sine', freq: 440, duration: 0.1 }] } } } });
