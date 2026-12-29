@@ -840,7 +840,7 @@ test('on a phone the lists fill the height however little is in them', async ({ 
   await expect(keep).toHaveText('Keep');
 });
 
-/** The narrowest phone, on a free for all with every seat taken, so that the columns are at their narrowest. Player 1 has one of every ship: how many. */
+/** The narrowest phone, on a free for all with every seat taken, so that the columns are at their narrowest. The first two seats, a player and a computer, have one of every ship: how many. */
 async function everyShipInAFullMelee(page: Page) {
   await page.setViewportSize({ width: 667, height: 311 });
   await openGame(page);
@@ -858,6 +858,7 @@ for (const [i, whose] of ['your card, beside its Keep button', 'a computer\'s ca
   const ships = await everyShipInAFullMelee(page), names = page.locator(`.player[data-player="${i}"] .team-list .name`);
   await expect(names).toHaveCount(ships);
   const broken = await names.evaluateAll((all) => all.flatMap((el) => {
+    el.style.letterSpacing = '0.2px'; // (another browser may draw the letters a little wider)
     const text = el.firstChild!, range = document.createRange();
     return [...text.textContent!.matchAll(/\S+/g)].filter((word) => {
       range.setStart(text, word.index);

@@ -2,8 +2,9 @@
    Tailwind utility classes in their markup; this file holds the theme those
    classes use, the base element styles, and the config editor's CSS. */
 @import "tailwindcss" source(none);
-/* The letters of every page: the same on every device, so that a layout that fits in our tests fits for players. A player's name in Greek or
-   Cyrillic has a file of its own, fetched when there is one. The device's font draws what Inter lacks (✕, ⇄). */
+/* The letters of the game and the pilot arena's page: the same on every device, so that a layout that fits in our tests fits for players.
+   A player's name in Greek or Cyrillic has a file of its own, fetched when there is one. The device's font draws what Inter lacks (✕, ⇄).
+   Its licence, which goes with it: public/inter-license.txt. */
 @import "@fontsource-variable/inter/wght.css";
 @source "./src/*.tsx";
 @source "./index.html";
@@ -113,6 +114,9 @@
   @keyframes launch-ring { from { opacity: 0.85; transform: scale(0.1); } to { opacity: 0; transform: none; } }
 }
 
+/* Inter has only two of the four arrows, which name keys: all four from one font of the device. */
+@font-face { font-family: "Arrows"; src: local("Arial"), local("Roboto"), local("DejaVu Sans"); unicode-range: U+2190-2193; }
+
 @layer base {
   /* The page's text is 14px, but rem stays 16px, so Tailwind's spacing scale keeps its 4px steps. */
   html, body { height: 100%; background: #000; overflow: hidden; }
@@ -128,7 +132,7 @@
   html.reading, .reading body { height: auto; overflow: visible; }
   .reading body { -webkit-user-select: text; user-select: text; }
   .reading, .reading :not(.touch-none) { touch-action: auto; }
-  body { color: var(--color-ink); font: 14px/1.4 "Inter Variable", system-ui, -apple-system, "Segoe UI", sans-serif; }
+  body { color: var(--color-ink); font: 14px/1.4 "Arrows", "Inter Variable", system-ui, -apple-system, "Segoe UI", sans-serif; }
   h1, h2, h3, h4 { font-weight: 700; }
   button { font: inherit; cursor: pointer; border: 1px solid var(--color-edge); background: var(--color-btn); color: var(--color-ink); padding: 6px 14px; border-radius: 6px; }
   button:hover { border-color: var(--color-edge-hover); }

@@ -37,6 +37,17 @@ test('the page is drawn in the font that comes with the game', async ({ page }) 
   expect(await width(''), 'and that has arrived').not.toBe(await width('system-ui'));
 });
 
+test('the four arrows that name keys are drawn in one font', async ({ page, context }) => {
+  await openGame(page);
+  await page.evaluate(() => { document.body.append(Object.assign(document.createElement('p'), { id: 'arrows', textContent: '←→↑↓' })); });
+  const cdp = await context.newCDPSession(page);
+  await cdp.send('DOM.enable');
+  await cdp.send('CSS.enable');
+  const { root } = await cdp.send('DOM.getDocument'), { nodeId } = await cdp.send('DOM.querySelector', { nodeId: root.nodeId, selector: '#arrows' });
+  const { fonts } = await cdp.send('CSS.getPlatformFontsForNode', { nodeId });
+  expect(fonts.map((font) => font.glyphCount)).toEqual([4]);
+});
+
 test('the ships\' cards find their place again when the font arrives after the menu', async ({ page }) => {
   await page.setViewportSize({ width: 1100, height: 700 }); // (where a card has to move up to fit)
   const places = () => page.locator('.picked-sheet').evaluateAll((all) => all.map((el) => el.style.top));

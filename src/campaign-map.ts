@@ -555,10 +555,12 @@ export function linesOver(y: number, s: number): { fact: number; faction: number
   return { fact, faction: fact - letters(s * 0.28) * 1.05 };
 }
 
+/** The font for words on the map. The "?" over a place that only shows there is something is as large as its hex. */
+export const fontOf = (text: string, size: number, bold: boolean): string => (text === '?' ? `700 ${size}px ${FONT}` : `${bold ? 700 : 500} ${letters(size)}px ${FONT}`);
+
 /** Words around a spot, with a dark edge so that they can be read over anything. `within`: a long name is drawn narrower to fit. */
 function write(g: CanvasRenderingContext2D, text: string, x: number, y: number, size: number, color: Color, bold = false, within?: number): void {
-  g.font = `${bold ? 700 : 500} ${letters(size)}px ${FONT}`;
-  if (text === '?') g.font = `700 ${size}px ${FONT}`;
+  g.font = fontOf(text, size, bold);
   g.textAlign = 'center';
   g.lineJoin = 'round';
   g.lineWidth = 3.5;
