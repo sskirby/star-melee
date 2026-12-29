@@ -55,12 +55,12 @@ export function PlayerColumn({ g, i, title, switches, person, list }: ColumnProp
   const target = g.practising && i === 1, human = pick.human || person;
   const keys = 'm-0 mb-2 text-xs';
   return (
-    <Panel color={g.colors[i]} data-player={i} className={cx('player flex w-[380px] flex-col px-3.5 py-3 narrow:min-w-0 narrow:px-2.5 phone:min-w-0 phone:flex-1 phone:px-2.5 phone:py-1.5', !g.touchUi && 'min-[960px]:max-[1110px]:w-[calc(50vw-175px)]' /* room for the cards; in both modes, so that switching moves nothing */, pick.ready && 'shadow-[0_0_24px_-6px_var(--pc)]')}>
+    <Panel color={g.colors[i]} data-player={i} role="group" aria-labelledby={`player-name-${i}`} className={cx('player flex w-[380px] flex-col px-3.5 py-3 narrow:min-w-0 narrow:px-2.5 phone:min-w-0 phone:flex-1 phone:px-2.5 phone:py-1.5', !g.touchUi && 'min-[960px]:max-[1110px]:w-[calc(50vw-175px)]' /* room for the cards; in both modes, so that switching moves nothing */, pick.ready && 'shadow-[0_0_24px_-6px_var(--pc)]')}>
       {/* On a phone these share a row. On one too narrow for that the skill has its own, which goes to the list while a person plays. */}
       <div className="phone:mb-1.5 phone:flex phone:shrink-0 phone:flex-wrap phone:items-center phone:gap-x-2 phone:gap-y-1">
         {/* Online your name goes beside it, in no more height than it takes offline. (A long name is cut short, rather than what is said of its player, which is less beside the READY tag.) */}
         <div className={cx('flex gap-2', o && 'w-0 min-w-full' /* so that no name makes the column wider */, o && !o.watching ? 'mb-1 h-8 items-center phone:mb-0' : cx('mb-2', !o && 'phone:contents'), o && pick.ready && 'pr-[88px]' /* the READY tag */)}>
-          <h2 className={cx('m-0 flex min-w-0 text-lg whitespace-pre text-(--pc) phone:text-sm', o && 'max-[800px]:text-sm', mine && 'shrink-0')}><span className="name truncate">{title ?? (mine ? `Player ${i + 1}` : o.nameOf(i))}</span><span className="shrink-0">{!o || o.watching ? '' : mine ? (pick.ready ? '' : ' (you)') : o.theirAway ? (pick.ready ? ' (away)' : ' (online, switched away)') : ' (online)'}</span></h2>
+          <h2 id={`player-name-${i}`} className={cx('m-0 flex min-w-0 text-lg whitespace-pre text-(--pc) phone:text-sm', o && 'max-[800px]:text-sm', mine && 'shrink-0')}><span className="name truncate">{title ?? (mine ? `Player ${i + 1}` : o.nameOf(i))}</span><span className="shrink-0">{!o || o.watching ? '' : mine ? (pick.ready ? '' : ' (you)') : o.theirAway ? (pick.ready ? ' (away)' : ' (online, switched away)') : ' (online)'}</span></h2>
           {i === 0 && <ClearedCount g={g} className="m-0 ml-auto self-center phone:[display:none]" />}
           {o && mine && <PlayerNameBox g={g} id="picker-name" className="h-full min-w-0 flex-1 py-0" />}
         </div>
@@ -107,7 +107,7 @@ export function OwnTeam({ g, i }: PlayerProps) {
 export const SkillPicker = ({ g, i, hidden, bare }: PlayerProps & { hidden: boolean; bare?: boolean }) => (
   <div className={cx('skill col-start-1 row-start-1 flex items-center gap-2.5', bare ? 'min-w-0 flex-1' : 'mb-2 phone:mb-0')} style={{ visibility: hidden ? 'hidden' : 'visible' }}>
     {!bare && <span className="text-xs opacity-75 phone:[display:none]">Skill</span>}
-    <div className={cx('flex flex-1', bare ? 'min-w-0 [&>button]:min-w-0 [&>button]:flex-auto [&>button]:px-0.5 phone:text-2xs phone:[&>button]:py-0.5' : 'narrow:[&>button]:px-1 phone:text-xs phone:[&>button]:px-2', !g.touchUi && 'text-xs [&>button]:py-0.5')}>
+    <div className={cx('flex flex-1', bare ? 'min-w-0 [&>button]:min-w-0 [&>button]:flex-auto [&>button]:px-0.5 phone:text-2xs phone:[&>button]:py-0.5 phone:[&>button]:relative phone:[&>button]:after:absolute phone:[&>button]:after:inset-x-0 phone:[&>button]:after:-top-3 phone:[&>button]:after:-bottom-1' /* (as SEAT_TAP in melee-ui.tsx) */ : 'narrow:[&>button]:px-1 phone:text-xs phone:[&>button]:px-2', !g.touchUi && 'text-xs [&>button]:py-0.5')}>
       {SKILLS.map((skill) => (
         <SwitchButton key={skill} data-skill={skill} pressed={g.picks[i].skill === skill} onClick={() => g.setSkill(i, skill)}>{SKILL_NAMES[skill]}</SwitchButton>))}
     </div>
@@ -243,9 +243,9 @@ export function TeamPick({ g, fleet, rows, budgets, draws, keeps: mine, onStep, 
   return (
     <div className={cx('flex flex-col gap-2', LIST_HEIGHT)}>
       <div ref={budget} className={cx('budget flex items-center gap-2 rounded-md outline-offset-2 phone:gap-1', rows.includes(0) && 'on outline-2 outline-focus')}>
-        {budgets && <Button className="min-w-7 px-2 phone:px-1.5" title="Smaller budget" onClick={() => onStep(-1)}>−</Button>}
+        {budgets && <Button className="min-w-7 px-2 phone:px-1.5" title="Smaller budget" aria-label="Lower budget" onClick={() => onStep(-1)}>−</Button>}
         <span className="val min-w-9 text-center text-2xl font-extrabold text-(--pc) phone:min-w-8 phone:text-xl">{fleet.budget}</span>
-        {budgets && <Button className="min-w-7 px-2 phone:px-1.5" title="Bigger budget" onClick={() => onStep(1)}>+</Button>}
+        {budgets && <Button className="min-w-7 px-2 phone:px-1.5" title="Bigger budget" aria-label="Raise budget" onClick={() => onStep(1)}>+</Button>}
         <span className="h-8 min-w-0 flex-1 text-xs opacity-70 phone:[display:none]">
           <RoomLine words={`${scoreText(teamScore(fleet.team, (id) => g.shipById(id)))} pts`} />
           <RoomLine words={`${n} ship${n === 1 ? '' : 's'}`} />

@@ -605,6 +605,9 @@ for (const device of ['computer', 'touch'] as const) test.describe(device === 't
     await page.locator('#btn-tweaks:visible, #btn-tweaks-saved:visible').first().click();
     await expect(page.locator('#tweaks .cm-content')).toBeVisible();
     await look(page, 'the config editor');
+    await page.locator('#tweaks .files button[title^="config/ships/golden_improbability.json"]').click();
+    await look(page, 'the config editor, with a ship of the longest name and its link');
+    await page.locator('#tweaks .files button[title^="config/game.json"]').click();
     await setEditorText(page, (await editorText(page)).replace(/"(\w+)":/g, '"wrong$1":'));
     await page.locator('#tweaks .btn-save').click();
     await expect(page.locator('#tweaks .btn-anyway')).toBeVisible();
