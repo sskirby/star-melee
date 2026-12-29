@@ -9,16 +9,14 @@
 import { FULL_TURN, HALF_TURN, angularRadius, normAngle, radians, toRadians, turnIn, turned } from '../angles.ts';
 import { Ray } from '../ray.ts';
 import { applyStatus } from './ships.ts';
-import { killDrone, limpetPlace } from './drones.ts';
+import { dropLimpets, killDrone } from './drones.ts';
 import { isLoose } from './common.ts';
 import type { World } from '../sim.ts';
 import type { IonJetConfig, SolarFlareConfig } from '../types.ts';
-import type { Hazard, Point, Ship } from '../entities.ts';
+import type { Hazard, Point } from '../entities.ts';
 
 /** How big a shot looks as it burns up, whatever its own size. */
 const BURNT_SHOT_SIZE = 22;
-/** And a limpet, as big as any other drone. */
-const BURNT_LIMPET_SIZE = 20;
 
 /** The hazard a match's central body has, if any (stars flare, black holes jet). */
 export function makeHazard(world: World): Hazard | null {
@@ -120,19 +118,7 @@ function burnUp(world: World, h: Hazard): void {
     world.emit({ type: 'explosion', x: p.x, y: p.y, size: BURNT_SHOT_SIZE, color: h.color, debris: true, what: 'shot' });
   }
   for (const d of world.drones) if (d.alive && caught(d)) killDrone(world, d, true);
-  for (const s of world.ships) if (s.alive && s.limpets) burnLimpets(world, s, caught);
-}
-
-/** Burn the limpets off this hull that are caught. Those out of the hazard's path stay on. */
-function burnLimpets(world: World, s: Ship, caught: (b: Point & { r: number }) => boolean): void {
-  const left = s.limpets!.filter((l) => {
-    const at = limpetPlace(world, s, l);
-    if (!caught(at)) return true;
-    world.emit({ type: 'explosion', x: at.x, y: at.y, size: BURNT_LIMPET_SIZE, color: l.hull, debris: true, what: 'drone' });
-    return false;
-  });
-  if (left.length === s.limpets!.length) return;
-  if (left.length) s.limpets = left; else delete s.limpets;
+  for (const s of world.ships) if (s.alive) dropLimpets(world, s, caught);
 }
 
 /** Whether something of `radius` at `p` is inside a flare's wedge (at any distance). */

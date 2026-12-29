@@ -27,7 +27,8 @@ fight around a planet in a frictionless arena that wraps at the edges.
   (a shield keeps it out). A black hole's ion jets point both ways along a slowly turning axis,
   and push ships, asteroids and kinetic shots away along them. Both burn up the drones they touch, and
   every homing missile, mine and nova bomb, whoever's they are, so a pilot
-  in trouble can lose them there.
+  in trouble can lose them there. A drone or limpet on your hull can also be
+  scraped off on an asteroid: turn so that the rock hits it, and it takes the blow in your ship's place.
 - About every second planet has a **defense platform** circling it, which is nobody's. When a ship comes inside its ring,
   it draws a line at it for a second and then fires a heavy beam down it, so fly out of the line, or lead your enemy in. It can be shot down.
 - Three planets in ten have a **minefield**: a belt of mines that circle them and are nobody's. One goes off half a second after a ship comes

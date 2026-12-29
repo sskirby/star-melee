@@ -5,13 +5,13 @@ import assert from 'node:assert/strict';
 import { World } from '../src/sim.ts';
 import { resultOf } from '../src/teams.ts';
 import { ability } from './helpers.ts';
-import { ships, still, byId, duel, run, hold, weightless, withAbility } from './arena.ts';
+import { config, ships, still, byId, duel, run, hold, weightless, withAbility } from './arena.ts';
 import type { Drone, Ship } from '../src/sim.ts';
 import { damage } from '../src/sim/damage.ts';
 import { goOff, spawnProjectile } from '../src/sim/projectiles.ts';
 import { statMultiplier } from '../src/sim/ships.ts';
 import { hashWorld, loadWorld, saveWorld } from '../src/netstate.ts';
-import { angleOf, fromDegrees, normAngle, QUARTER_TURN, radians, toDegrees, within } from '../src/angles.ts';
+import { angleOf, fromDegrees, normAngle, QUARTER_TURN, radians, times, toDegrees, turned, within } from '../src/angles.ts';
 import { aimAgainstDrift, courseOf } from '../src/motion.ts';
 import { cos, sin } from '../src/trig.ts';
 
@@ -682,6 +682,108 @@ function savedAndLoaded() {
   loadWorld(copy, JSON.parse(JSON.stringify(saveWorld(w))));
   return { ...one, copy };
 }
+
+/** A leech, a boarder or a limpet on the left of the enemy's hull, with no other rocks about. */
+const ON_HULL = {
+  leech: () => latched('shard_lattice'),
+  boarder: () => latched('ravager_hulk'),
+  limpet: () => clamp(1),
+};
+/** A big rock that runs into this ship at `speed`, from the left (-1) or the right (1). */
+const rockAt = (w: World, t: Ship, side: number, speed = 400, r = 30) => w.spawnAsteroid({ x: t.x + side * (t.r + r - 2), y: t.y, vx: -side * speed, vy: 0, r });
+/** What a big rock does that runs into that ship at `speed` from the left (-1) or the right (1): whether the drone is still on it, and the crew it costs. */
+function rockHits(kind: keyof typeof ON_HULL, side: number, speed: number, turnedBy = 0) {
+  const { w, t } = ON_HULL[kind]();
+  t.angle = turned(t.angle, radians(turnedBy));
+  w.step([{}, {}]); // (it settles in its place on the hull)
+  t.vx = t.vy = 0;
+  const crew = t.crew;
+  w.asteroids = [];
+  const rock = rockAt(w, t, side, speed), hp = rock.hp;
+  w.collide();
+  return { on: !!t.limpets || w.drones.some((d) => d.alive && d.attached === t), lost: crew - t.crew, rockHurt: !rock.alive || rock.hp < hp };
+}
+for (const kind of ['leech', 'boarder', 'limpet'] as const) {
+  test(`a rock that hits a ${kind} on a hull destroys it, and the ship is not hurt`, () => {
+    assert.deepEqual(rockHits(kind, -1, 400), { on: false, lost: 0, rockHurt: true });
+  });
+  test(`a rock that hits the other side of the hull hurts the ship, and leaves the ${kind} on`, () => {
+    const { on, lost } = rockHits(kind, 1, 400);
+    assert.ok(on && lost > 0, `${on}, ${lost}`);
+  });
+  test(`a rock has to hit a ${kind} on a hull at the speed where knocks start to hurt`, () => {
+    const { minDamageSpeed } = config.collisions;
+    assert.deepEqual([minDamageSpeed - 1, minDamageSpeed].map((speed) => rockHits(kind, -1, speed).on), [true, false]);
+  });
+  test(`a ship that turns round brings a ${kind} on its hull to the other side, for a rock to hit`, () => {
+    assert.deepEqual([-1, 1].map((side) => rockHits(kind, side, 400, Math.PI).on), [true, false]);
+  });
+}
+
+test('a leech keeps its nose to the hull as the ship turns round', () => {
+  const { w, t, d } = latched();
+  t.angle = turned(t.angle, radians(Math.PI));
+  w.step([{}, {}]);
+  assert.ok(within(normAngle(turned(d.angle, times(w.arena.bearing(d, t), -1))), radians(0.1)), `${toDegrees(d.angle)}`);
+});
+
+/** `n` leeches in one place on the left of a hull. */
+function leeches(n: number) {
+  const { w, s, t, d } = latched();
+  for (let i = 1; i < n; i++) w.drones.push({ ...d, id: w.nextId++ });
+  w.asteroids = [];
+  t.vx = t.vy = 0;
+  return { w, s, t };
+}
+
+test('a rock destroys every drone on the hull that it touches', () => {
+  const { w, t } = leeches(2);
+  rockAt(w, t, -1);
+  w.collide();
+  assert.deepEqual(w.drones.map((d) => d.alive), [false, false]);
+});
+
+test('a rock that hits a leech and a limpet at once destroys both', () => {
+  const { w, t } = leeches(1), [limpet] = clamp(1).t.limpets!;
+  t.limpets = [{ ...limpet, x: -t.r, y: 0 }];
+  t.angle = radians(0);
+  rockAt(w, t, -1);
+  w.collide();
+  assert.deepEqual([w.drones[0].alive, t.limpets], [false, undefined]);
+});
+
+test('a drone takes the blow of one rock only', () => {
+  const { w, t } = leeches(1), crew = t.crew;
+  const hit = () => { t.vx = t.vy = 0; w.asteroids = []; rockAt(w, t, -1); w.collide(); return crew - t.crew; };
+  assert.equal(hit(), 0);
+  assert.ok(hit() > 0);
+});
+
+test('a rock leaves alone what is on another ship\'s hull', () => {
+  const { w, s, t } = leeches(1), crew = s.crew;
+  w.arena.place(s, t.x - t.r - s.r - 1, t.y);
+  s.vx = s.vy = 0;
+  // (The other ship's leech is where the rock hits this one.)
+  w.arena.place(w.drones[0], s.x, s.y + s.r);
+  w.spawnAsteroid({ x: s.x, y: s.y + s.r + 28, vx: 0, vy: -400, r: 30 });
+  w.collide();
+  assert.deepEqual([w.drones[0].alive, s.crew < crew], [true, true]);
+});
+
+test('a leech that a rock destroys goes up in an explosion', () => {
+  const { w, t } = leeches(1);
+  rockAt(w, t, -1);
+  w.collide();
+  assert.ok(w.events.some((e) => e.type === 'explosion' && e.what === 'drone'));
+});
+
+test('a rock takes only the limpets that it touches off a hull', () => {
+  const { w, t } = clamp(1);
+  t.limpets!.push({ ...t.limpets![0], id: 999, x: -t.limpets![0].x });
+  rockAt(w, t, -1);
+  w.collide();
+  assert.deepEqual(t.limpets!.map((l) => l.id), [999]);
+});
 
 test('limpets keep their place on a hull that turns', () => {
   const [on] = limpeted().t.limpets!;
