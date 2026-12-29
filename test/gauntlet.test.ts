@@ -7,10 +7,10 @@ import { parseLocalChoices } from '../src/choices.ts';
 import { loadConfig } from '../src/config.ts';
 import { ABILITY_DEFAULTS } from '../src/config-defaults.ts';
 import { byId } from './arena.ts';
-import { ability, readJson, shipById, unsigned } from './helpers.ts';
+import { ability, inALine, readJson, shipById, unsigned } from './helpers.ts';
 import type { ChannelAbility, FittedShip, GauntletConfig, GauntletUpgrade, ShipConfig, UpgradeStats } from '../src/types.ts';
 
-const config = await loadConfig(readJson), { ships, gauntlet, campaign } = config;
+const config = inALine(loadConfig(readJson)), { ships, gauntlet, campaign } = config;
 const talon = shipById(ships, 'talon_interceptor');
 
 const start = (ship: ShipConfig = talon, rules: Partial<GauntletConfig> = {}, seed = 5) => new GauntletRun(ship, { ...config, gauntlet: { ...gauntlet, ...rules } }, seed);
@@ -260,7 +260,9 @@ test('the shipped upgrades do what they say', () => {
   assert.equal(new Set(gauntlet.upgrades.map((u) => u.id)).size, gauntlet.upgrades.length);
   for (const { name, description, multiply, fit } of gauntlet.upgrades) {
     if (fit?.swing) assert.ok(description.includes(`${fit.swing.angle}°`), name);
-    for (const factor of Object.values(multiply ?? {})) assert.ok(description.includes(`${Math.round(Math.abs(factor - 1) * 100)}%`), `${name}: ${factor}`);
+    if (fit?.bankShot) assert.equal(description.includes('twice as strong'), fit.bankShot.damageMultiplier === 2, name);
+    const said = [...new Set(description.match(/\d+%/g) ?? [])], done = Object.values(multiply ?? {}).map((factor) => `${Math.round(Math.abs(factor - 1) * 100)}%`);
+    assert.deepEqual(said.sort(), [...new Set(done)].sort(), name);
   }
 });
 

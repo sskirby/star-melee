@@ -4,6 +4,8 @@ paths:
   - "src/ui-layout.ts"
   - "src/mode-ui.ts"
   - "src/main.ts"
+  - "src/hud.ts"
+  - "src/rewatch.ts"
   - "src/boot.ts"
   - "src/editor.ts"
   - "src/config-text.ts"
@@ -15,11 +17,11 @@ paths:
 
 # UI code
 
-Menus, overlays and the HUD frame are React components in `src/ui.tsx`, the menu's columns in `src/picker-ui.tsx`, and what one mode has of its own in its `*-ui.tsx`. `src/boot.ts` starts the page. `Game`
+Menus and overlays are React components in `src/ui.tsx`, the HUD's frame in `src/hud-ui.tsx`, the menu's columns in `src/picker-ui.tsx`, the ships' stat sheets in `src/ship-cards.tsx`, and what one mode has of its own in its `*-ui.tsx`. `src/boot.ts` starts the page. `Game`
 in `src/main.ts` (with `MatchFlow`, which it extends) owns the state and calls `this.render()` after changing
 anything visible; the UI reads `game` and calls its methods. Don't write to the
-DOM from `main.ts`, except the tab's title and what changes every frame, in `updateHud`: the
-HUD bars and the dimming of its ability labels and the touch controls. The config editor (`editor.ts`) is still plain DOM, around a CodeMirror text box
+DOM from `main.ts`, except the tab's title. What changes every frame, `src/hud.ts` writes there: the
+HUD bars, the dimming of its ability labels and the touch controls, the pointers at the edges. The config editor (`editor.ts`) is still plain DOM, around a CodeMirror text box
 (`config-text.ts`); what it drafts, checks and saves is in `config-edits.ts`, which needs no page. The page fetches it all when the
 editor is first opened: import nothing of it at the start.
 
@@ -30,7 +32,7 @@ one there when a look repeats, rather than copying class lists between screens. 
 `styles.css` (`@theme`, `@layer base`): use those names (`text-gold`,
 `border-line`, `bg-panel/85`...) rather than new hex values; `mise run lint` finds those in class names. Plain class names
 next to the utilities (`ship-card`, `sel`, `lost`, `p0`...) are hooks for the
-tests and `updateHud`; keep them. The config editor keeps ordinary CSS in
+tests and `src/hud.ts`; keep them. The config editor keeps ordinary CSS in
 `styles.css`, since it builds its DOM from HTML strings.
 
 ## What the owner wants of every screen

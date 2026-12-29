@@ -1,5 +1,5 @@
 // Everything a fight can put on the screen goes through the real three.js on a real GL, so that its shaders compile,
-// and a flak cloud's shapes are freed (of the rest: gpu-memory.spec.ts). What is in the scene, and how it moves, is in test/scene.test.ts.
+// and a flak cloud's shapes are freed (of the rest: gpu-memory.spec.ts). What is in the scene, and how it moves, is in test/scene*.test.ts.
 import { test, expect, openGame, noPixels } from './fixtures.ts';
 import { plainPictures } from './fakes/painter.ts';
 
@@ -154,7 +154,7 @@ test('a ship to protect is drawn with the paths of the rocks that will hit it, a
     k.setRendering(true);
     k.tick(1 / 60);
     Object.assign(k.renderer.view, { x: e.x, y: e.y, h });
-    k.updateRockMarks();
+    k.hud.updateRocks();
     k.setRendering(false);
   }, height);
   await draw(2600);

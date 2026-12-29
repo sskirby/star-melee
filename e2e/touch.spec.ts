@@ -1,5 +1,5 @@
 // Touch controls (src/touch-ui.tsx): the aiming stick and ability buttons drive the player's ship.
-import { test, expect, openGame, noPixels, waitForGame } from './fixtures.ts';
+import { test, expect, doubleClicks, openGame, noPixels, waitForGame } from './fixtures.ts';
 import type { CDPSession, Page } from '@playwright/test';
 import type { NetLink } from '../src/net.ts';
 
@@ -279,6 +279,19 @@ test('an ability button is dimmed while there is not the energy for it', async (
   await expect(secondary).toHaveCSS('opacity', '0.35');
 });
 
+test('the button of an ability with two modes that the hull does not show says which one it is in', async ({ page }) => {
+  await openGame(page);
+  await page.evaluate(() => {
+    const k = window.kirbyMelee, { ships } = k.config;
+    k.setRendering(false);
+    k.startMatch({ ships: ['talon_interceptor', 'variable_kestrel'], humans: [true, false], seed: 5 });
+    const [s] = k.world!.ships;
+    s.cfg = { ...s.cfg, secondary: ships.find(({ id }) => id === 'variable_kestrel')!.secondary };
+    k.hud.update();
+  });
+  await expect(page.locator('#touch-secondary')).toHaveText('Fighter');
+});
+
 test('the resting stick moves from under a ship, and once it has been used hides there instead', async ({ page }) => {
   await noPixels(page);
   await openGame(page);
@@ -310,7 +323,7 @@ test('the resting stick moves from under a ship, and once it has been used hides
     ping.dataset.keepClear = '';
     Object.assign(ping.style, { position: 'fixed', left: `${x}px`, top: `${y}px`, width: `${width}px`, height: `${height / 2}px` });
     document.body.append(ping);
-    window.kirbyMelee.updateHud();
+    window.kirbyMelee.hud.update();
   }, moved);
   const aside = (await rest.boundingBox())!;
   expect(aside.x >= moved.x + moved.width || aside.y >= moved.y + moved.height / 2).toBe(true);
@@ -331,7 +344,7 @@ test('the resting stick moves from under a ship, and once it has been used hides
   await expect(rest).toHaveCount(1);
   expect(await page.evaluate(() => (window as unknown as { __first: string }).__first)).toBe('0');
 
-  const cloaked = (i: number) => page.evaluate((i) => { window.kirbyMelee.world!.ships[i].cloak = 5; window.kirbyMelee.updateHud(); }, i);
+  const cloaked = (i: number) => page.evaluate((i) => { window.kirbyMelee.world!.ships[i].cloak = 5; window.kirbyMelee.hud.update(); }, i);
   await cloaked(0); // your own, so nothing is given away
   await expect(rest).toHaveCSS('opacity', '0');
   await showAt(at.x + 250, 60);
@@ -351,9 +364,9 @@ test('on a phone the fight\'s panels are small', async ({ page }) => {
     const longest = [...k.config.ships].sort((a, b) => b.name.length - a.name.length)[0].id;
     k.setRendering(false);
     k.setMode('melee');
-    while (k.crowd.length > 2) k.removeSeat(2);
-    k.crowd[0].team = [longest, ...ids.slice(0, 5)];
-    k.crowd[1].team = ids.slice(6, 12);
+    while (k.seating.crowd.length > 2) k.seating.removeSeat(2);
+    k.seating.crowd[0].team = [longest, ...ids.slice(0, 5)];
+    k.seating.crowd[1].team = ids.slice(6, 12);
     k.startMatch({ seed: 1 });
     k.tick(1 / 60);
   });
@@ -728,6 +741,7 @@ test('a stat card opened between two fights closes when the next one starts, not
     k.world!.damageShip(k.world!.ships[1], 999);
   });
   await tick(page, 230);
+  await page.evaluate(() => window.kirbyMelee.gauntlet.choose(0)); // (then the ways on are up, with their ships)
   const next = page.locator('#gauntlet-between [data-tip-ship]').first(), tip = page.locator('#ship-tip');
   await next.tap();
   await expect(tip).toBeVisible();
@@ -756,10 +770,10 @@ test('on a phone the running score stands beside the result, not over the button
     const k = window.kirbyMelee, ids = k.config.ships.map((s) => s.id);
     k.showMenu();
     k.setMode('melee');
-    k.setSides('teams');
-    while (k.crowd.length > 2) k.removeSeat(2);
-    k.fleets[0].team = ids.slice(0, 1);
-    k.fleets[1].team = ids.slice(1, 7);
+    k.seating.setSides('teams');
+    while (k.seating.crowd.length > 2) k.seating.removeSeat(2);
+    k.seating.fleets[0].team = ids.slice(0, 1);
+    k.seating.fleets[1].team = ids.slice(1, 7);
     k.startMatch({ seed: 1 });
     k.world!.damageShip(k.world!.ships[0], 999);
   });
@@ -804,7 +818,7 @@ test('a phone has no room for the filter box and sort, but a tablet\'s keyboard 
 test('on a phone the lists fill the height however little is in them', async ({ page }) => {
   await page.setViewportSize({ width: 932, height: 430 });
   await openGame(page);
-  await page.evaluate(() => { const k = window.kirbyMelee; k.setMode('melee'); for (let i = 0; i < 40; i++) k.stepBudget(0, -1); });
+  await page.evaluate(() => { const k = window.kirbyMelee; k.setMode('melee'); for (let i = 0; i < 40; i++) k.seating.stepBudget(0, -1); });
   const bottom = async (sel: string) => { const b = (await page.locator(sel).first().boundingBox())!; return b.y + b.height; };
   expect((await page.locator('#menu-bar').boundingBox())!.y - await bottom('#players')).toBeLessThan(10);
   expect(await bottom('#players') - await bottom('#players .team-list')).toBeLessThan(10);
@@ -833,7 +847,7 @@ async function everyShipInAFullMelee(page: Page) {
   return page.evaluate(() => {
     const g = window.kirbyMelee;
     g.setMode('melee');
-    for (let i = 0; i < 4; i++) g.addSeat('computer');
+    for (let i = 0; i < 4; i++) g.seating.addSeat('computer');
     g.picks[0].team = g.config.ships.map((s) => s.id);
     g.render();
     return g.config.ships.length;
@@ -1018,7 +1032,18 @@ test.describe('with a mouse or trackpad', () => {
   });
 });
 
+/** How often the page has asked for the whole screen. (From before it opens.) */
+async function countFullScreen(page: Page): Promise<() => Promise<number>> {
+  await page.addInitScript(() => {
+    const w = window as Window & { askedFull?: number }, real = Element.prototype.requestFullscreen;
+    w.askedFull = 0;
+    Element.prototype.requestFullscreen = function (options) { w.askedFull!++; return real.call(this, options); };
+  });
+  return () => page.evaluate(() => (window as Window & { askedFull?: number }).askedFull!);
+}
+
 test('a player who left full screen gets it back with a button, on the menu or the pause screen', async ({ page }) => {
+  const asked = await countFullScreen(page);
   await openGame(page);
   const full = () => page.evaluate(() => !!document.fullscreenElement);
   const button = page.locator('.btn-fullscreen');
@@ -1029,8 +1054,7 @@ test('a player who left full screen gets it back with a button, on the menu or t
   await page.evaluate(() => document.exitFullscreen());
   await expect(button).toBeVisible();
   await page.locator('#menu .player h2').first().tap(); // but only the first
-  await page.waitForTimeout(200); // lint-ok sleep: time to go full screen, which it should not
-  expect(await full()).toBe(false);
+  expect(await asked()).toBe(1);
   await button.tap();
   await expect.poll(full).toBe(true);
   await expect(button).toHaveCount(0);
@@ -1050,6 +1074,7 @@ test('a player who left full screen gets it back with a button, on the menu or t
 });
 
 test('opened from its home screen icon, the game has no full-screen button and asks for nothing', async ({ page }) => {
+  const asked = await countFullScreen(page);
   await page.addInitScript(() => {
     const real = window.matchMedia.bind(window);
     window.matchMedia = (q) => real(q.includes('standalone') ? 'all' : q);
@@ -1057,8 +1082,7 @@ test('opened from its home screen icon, the game has no full-screen button and a
   await openGame(page);
   await expect(page.locator('.btn-fullscreen')).toHaveCount(0);
   await page.locator('#menu .player h2').first().tap();
-  await page.waitForTimeout(200); // lint-ok sleep: time to go full screen, which it should not
-  expect(await page.evaluate(() => !!document.fullscreenElement)).toBe(false);
+  expect(await asked()).toBe(0);
 });
 
 test.describe('on an iPhone', () => {
@@ -1133,8 +1157,7 @@ test('hosting on a phone, the link goes to the share sheet, and the screen stays
     navigator.share = () => new Promise((_, no) => { fail = () => no(new DOMException('', 'DataError')); });
   });
   await page.locator('#btn-share-link').tap();
-  await page.evaluate(async () => { window.kirbyMelee.lobby.setStatus('Lost', true); (window as unknown as { failShare(): void }).failShare(); await null; });
-  await page.waitForTimeout(100); // lint-ok sleep: time for a message that should not come
+  await page.evaluate(async () => { window.kirbyMelee.lobby.setStatus('Lost', true); (window as unknown as { failShare(): void }).failShare(); await new Promise((done) => setTimeout(done)); }); // (the game has heard of it)
   await expect(status).toHaveText('Lost');
   // The browser lets go of the light while the page is hidden: it is asked again.
   await page.evaluate(() => { const w = window as Window & { lit?: number; lock?: { released: boolean } }; w.lock!.released = true; w.lit!--; document.dispatchEvent(new Event('visibilitychange')); });
@@ -1201,6 +1224,56 @@ test('a toast keeps clear of the room code box while it is typed in', async ({ p
   await page.locator('#join-code').fill('ab');
   await page.locator('#online-join button').tap(); // the toast must not come back up over Join before the tap is over
   await expect(page.locator('#online-status')).not.toBeEmpty();
+});
+
+test('a tap on a message in the menu closes it, and the next presses the button it lay over', async ({ page }) => {
+  await page.setViewportSize({ width: 667, height: 311 });
+  await openGame(page);
+  await page.evaluate(() => { const g = window.kirbyMelee; g.setMode('melee'); g.picks[0].team = g.config.ships.slice(0, 4).map((s) => s.id); g.toast('The other player left. The host is waiting for someone else to join.', 60_000); });
+  // The middle of the bit of a "Keep" that lies under the message.
+  const spot = await page.evaluate(() => {
+    const m = document.querySelector('#toast')!.getBoundingClientRect(), keep = [...document.querySelectorAll('button[aria-label^="Keep"]')].map((b) => b.getBoundingClientRect()).find((b) => b.right > m.left + 8 && b.left < m.right && b.top < m.bottom - 8 && b.bottom > m.top + 8)!;
+    return { x: (Math.max(keep.left, m.left) + Math.min(keep.right, m.right)) / 2, y: (Math.max(keep.top, m.top) + Math.min(keep.bottom, m.bottom)) / 2 };
+  });
+  const kept = page.locator('button[aria-label^="Keep"][aria-pressed="true"]');
+  await page.touchscreen.tap(spot.x, spot.y);
+  await expect(page.locator('#toast')).toHaveCount(0);
+  await expect(kept).toHaveCount(0);
+  await page.touchscreen.tap(spot.x, spot.y);
+  await expect(kept).toHaveCount(1);
+});
+
+test('a double tap on a message presses nothing beside it', async ({ page }) => {
+  await page.setViewportSize({ width: 667, height: 311 });
+  await doubleClicks(page);
+  await openGame(page);
+  await page.evaluate(() => window.kirbyMelee.toast('Your room code has stopped working, so nobody else can join.', 60_000));
+  const message = (await page.locator('#toast').boundingBox())!, fight = (await page.locator('#btn-fight').boundingBox())!;
+  const x = Math.max(message.x, fight.x) + 10;
+  await page.touchscreen.tap(x, message.y + message.height - 4);
+  await page.touchscreen.tap(x, fight.y + 4);
+  await expect(page.locator('#toast')).toHaveCount(0);
+  expect(await page.evaluate(() => window.kirbyMelee.state)).not.toBe('playing');
+});
+
+test('the text of a message can be selected with the mouse on a laptop with a touch screen', async ({ page }) => {
+  await openGame(page);
+  await page.evaluate(() => { const g = window.kirbyMelee; g.touchUi = true; g.toast('Send your friends the room code: ABCDE', 60_000); });
+  const text = (await page.locator('#toast > span').boundingBox())!;
+  await page.mouse.move(text.x + 2, text.y + text.height / 2);
+  await page.mouse.down();
+  await page.mouse.move(text.x + text.width - 2, text.y + text.height / 2);
+  await page.mouse.up();
+  expect(await page.evaluate(() => getSelection()!.toString())).toContain('room code');
+});
+
+test('a tap beside Reload leaves its message up, and the ✕ closes it', async ({ page }) => {
+  await openGame(page);
+  await page.evaluate(() => window.kirbyMelee.toast('Your copy of the game is older.', 60_000, true));
+  await page.locator('#toast > span').tap();
+  await expect(page.locator('#btn-toast-action')).toBeVisible();
+  await page.locator('#btn-toast-close').tap();
+  await expect(page.locator('#toast')).toHaveCount(0);
 });
 
 test('a room code box that went while typed in leaves nothing behind', async ({ page }) => {
@@ -1293,3 +1366,40 @@ test('a tap leaves no focus ring behind, and a key brings it back', async ({ pag
   await page.locator('#btn-host').focus();
   expect(await ring('#btn-host')).toBe('none');
 });
+
+/** How high the area is where a finger hits each of the buttons `sel` finds, and the buttons of the menu that something else covers a corner of. */
+const touchAreas = (page: Page, sel: string) => page.evaluate((sel) => {
+  const on = (x: number, y: number) => document.elementFromPoint(x, y)?.closest('button');
+  const heights = [...document.querySelectorAll<HTMLElement>(sel)].map((button) => {
+    button.scrollIntoView({ block: 'nearest' });
+    const r = button.getBoundingClientRect(), x = r.x + r.width / 2;
+    let top = r.y + r.height / 2, bottom = top;
+    while (on(x, top - 1) === button) top--;
+    while (on(x, bottom + 1) === button) bottom++;
+    return bottom - top;
+  });
+  const covered = [...document.querySelectorAll<HTMLElement>('#menu button:not(.keep)' /* whose own areas reach the next ship's */)].filter((button) => {
+    const r = button.getBoundingClientRect();
+    return [[r.left + 2, r.top + 2], [r.right - 2, r.top + 2], [r.left + 2, r.bottom - 2], [r.right - 2, r.bottom - 2]].some(([x, y]) => { const hit = on(x, y); return hit && hit !== button; });
+  }).map((button) => button.textContent);
+  return { heights, covered };
+}, sel);
+
+for (const [sides, sel] of [['free', '.seat .remove, .seat .skill button'], ['teams', '.pilot button, .swap-roles']] as const) {
+  test(`on the narrowest phone the melee's seat buttons take a finger's touch (${sides})`, async ({ page }) => {
+    await page.setViewportSize({ width: 667, height: 311 });
+    await openGame(page);
+    await page.evaluate((sides) => {
+      const g = window.kirbyMelee;
+      g.setMode('melee');
+      g.seating.setSides(sides);
+      if (sides === 'teams') g.seating.setGoal({ kind: 'convoy' });
+      while (g.seating.crowd.length < 4) g.seating.addSeat('computer');
+      g.render();
+    }, sides);
+    const { heights, covered } = await touchAreas(page, sel);
+    expect(heights.length).toBeGreaterThan(3);
+    expect(Math.min(...heights)).toBeGreaterThanOrEqual(26); // (about half as much again as is drawn: two rows of chips have no more between them)
+    expect(covered).toEqual([]);
+  });
+}

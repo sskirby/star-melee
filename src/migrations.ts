@@ -559,7 +559,7 @@ export const MIGRATIONS: Migration[] = [
           if (diffPatch(shipped, signature) !== undefined) putAt(m.files[file] ??= {}, ['signature'], inPlaceOf(shipped, signature));
         } else if (shipped) putAt(m.files[file] ??= {}, ['signature'], null);
       }
-      // The others may be for ships that a mod has on its server. (One for no ship at all did nothing before either.)
+      // The others may be for ships that a copy of the game with its own files has. (One for no ship at all did nothing before either.)
       for (const [id, { ship: _, ...signature }] of own) if (/^[\w-]+$/.test(id) && id !== 'index') m.files[shipFile(id)] ??= { signature };
     },
   },
@@ -582,7 +582,7 @@ export const MIGRATIONS: Migration[] = [
 
 const CAMPAIGN = 'config/campaign.json';
 const shipFile = (id: string): string => `config/ships/${id}.json`;
-/** The merge patch that makes `was` this value. It has all of it, so that it is whole on a server that has something else there, too. */
+/** The merge patch that makes `was` this value. It has all of it, so that it is whole in a release that has something else there, too. */
 const inPlaceOf = (was: Json, value: Json): Json => (!isObj(value) ? value
   : { ...(isObj(was) ? Object.fromEntries(Object.keys(was).filter((key) => !(key in value)).map((key) => [key, null])) : {}), ...Object.fromEntries(Object.entries(value).map(([key, v]) => [key, inPlaceOf(isObj(was) ? was[key] : undefined, v)])) });
 
@@ -903,7 +903,7 @@ const TOURNAMENT: Json = {
   text: '"One ship, three duels, and nobody touches a wrench in between. Pay at the door. The prize? Nobody builds those any more."',
   steps: [
     { text: 'Pay to enter. The first ship of your fleet will fly.', give: { name: 'Enter the tournament', metal: 15, crew: 0 } },
-    { text: 'Three duels with one ship, without repairs in between. After each you can walk away with it.', fight: { name: 'Fly the duel', foe: 'Challenger', fly: 'first', guards: { ships: [1, 1], score: [18, 18], skill: 'easy', hazards: 'low', from: ['variable_kestrel', 'starwing_brawler', 'nova_ascendant', 'kharr_raptor', 'paradox_box', 'torch_corvette', 'red_marlin', 'scrap_krusha', 'polite_disagreement', 'teardrop_probe', 'singularity_frigate', 'wraithsong_corsair'] }, rounds: [{ score: [21, 22], skill: 'easy' }, { score: [23, 24], skill: 'easy' }] } },
+    { text: 'Three duels with one ship, without repairs in between. After each you can walk away with it.', fight: { name: 'Fly the duel', foe: 'Challenger', fly: 'first', guards: { ships: [1, 1], score: [18, 19], skill: 'easy', hazards: 'low', from: ['variable_kestrel', 'starwing_brawler', 'nova_ascendant', 'kharr_raptor', 'paradox_box', 'torch_corvette', 'red_marlin', 'scrap_krusha', 'polite_disagreement', 'teardrop_probe', 'singularity_frigate', 'wraithsong_corsair'] }, rounds: [{ score: [21, 22], skill: 'easy' }, { score: [23, 24], skill: 'easy' }] } },
   ],
   gives: { refits: 1 },
   failed: 'You are out. The crowd is already looking at the next ship.',

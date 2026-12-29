@@ -10,7 +10,7 @@ import { radians } from '../src/angles.ts';
 import { World } from '../src/sim.ts';
 import { speedOf } from '../src/motion.ts';
 
-const { campaign: { platforms } } = await loadConfig(readJson);
+const { campaign: { platforms } } = loadConfig(readJson);
 
 /** What `read` says of the world as it is drawn a `share` of the way through its last step. */
 function drawn<T>(between: BetweenSteps, share: number, read: () => T): T {

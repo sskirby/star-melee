@@ -10,9 +10,9 @@ import { loadConfig } from '../src/config.ts';
 import { ability, readJson } from './helpers.ts';
 import type { Ability, Json } from '../src/types.ts';
 
-const { ships } = await loadConfig(readJson);
-const index = await readJson('config/ships/index.json');
-const raw: Record<string, Json> = Object.fromEntries(await Promise.all(index.ships.map(async (id: string) => [id, await readJson(`config/ships/${id}.json`)])));
+const { ships } = loadConfig(readJson);
+const index = readJson('config/ships/index.json');
+const raw: Record<string, Json> = Object.fromEntries(index.ships.map((id: string) => [id, readJson(`config/ships/${id}.json`)]));
 
 test('every field the ships use is described', () => {
   const missing: string[] = [];
@@ -142,9 +142,9 @@ function fieldPaths(value: Json, stop: (path: string) => boolean, prefix = ''): 
   return [...new Set(out)];
 }
 
-test('every field of every config file is described, and every description names a real field', async () => {
+test('every field of every config file is described, and every description names a real field', () => {
   for (const [file, docs] of Object.entries(FILE_DOCS)) {
-    const value = await readJson(file);
+    const value = readJson(file);
     const described = Object.keys(docs.fields);
     // A description ending in '*' covers any key there, and the sound recipes are described as a whole.
     const free = described.filter((p) => p.endsWith('.*')).map((p) => p.slice(0, -2));
@@ -247,6 +247,20 @@ test("a ship's card shows a crew cost only for drones that take crew off the shi
 test('a card shows the damage of a drone only if it does any', () => {
   const damages = (id: string) => [byId(id).primary, byId(id).secondary].some((ab) => ab?.type === 'summon' && cardRows(ab).some(([label]) => label === 'Damage'));
   assert.deepEqual(['bastion_carrier', 'mire_leech', 'ravager_hulk', 'shard_lattice', 'red_marlin'].map(damages), [true, false, false, false, false]);
+});
+
+for (const [what, id, slot, label, value] of [
+  ['the drones it sends in the plural', 'ravager_hulk', 'secondary', 'Sends', 'boarders'],
+  ['what corrosion adds, and over how long', 'hex_bloom', 'primary', 'Then corrodes', '2 dmg over 2s'],
+  ['the shards a shot bursts into', 'shard_lattice', 'primary', 'Bursts into', '8 shards, 1 dmg each'],
+] as const) {
+  test(`a card says ${what}`, () => assert.equal(cardRows(byId(id)[slot]!).find(([l]) => l === label)?.[1], value));
+}
+
+test("a tweaked ship's card writes corrosion without a tail of decimals, and one shard as one", () => {
+  const bolt = byId('hex_bloom').primary!, said = (patch: object) => cardRows({ ...bolt, ...patch } as Ability).map(([, v]) => v);
+  assert.ok(said({ corrode: { damage: 0.1, ticks: 3, interval: 1 } }).includes('0.3 dmg over 3s'));
+  assert.ok(said({ burst: { count: 1, damage: 2, speed: 100, lifetime: 1 } }).includes('1 shard, 2 dmg each'));
 });
 
 test('a card shows the damage of a shot that explodes as its blast, not the damage it never does', () => {

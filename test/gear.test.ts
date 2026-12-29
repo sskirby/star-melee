@@ -6,17 +6,17 @@ import { ability, readJson } from './helpers.ts';
 import { loadConfig } from '../src/config.ts';
 import { withUpgrade } from '../src/upgrades.ts';
 import { fromDegrees, normAngle, radians, toDegrees, FULL_TURN } from '../src/angles.ts';
-import { courseOf } from '../src/motion.ts';
+import { courseOf, speedOf } from '../src/motion.ts';
 import { hashWorld, loadWorld, saveWorld } from '../src/netstate.ts';
 import { World, type Drone } from '../src/sim.ts';
 import { collide } from '../src/sim/collisions.ts';
 import { scorch } from '../src/sim/fields.ts';
-import { layMine } from '../src/sim/gear.ts';
+import { bankCourse, layMine } from '../src/sim/gear.ts';
 import { ricochet, spawnProjectile } from '../src/sim/projectiles.ts';
 import type { Asteroid, Projectile, SimEvent } from '../src/entities.ts';
 import type { Ability, FittedShip, Gear, ShipConfig } from '../src/types.ts';
 
-const { gauntlet } = await loadConfig(readJson);
+const { gauntlet } = loadConfig(readJson);
 /** The ship with these of the shipped upgrades. */
 const fitted = (ship: ShipConfig | string, ...ids: string[]): FittedShip =>
   ids.reduce((s, id) => withUpgrade(s, gauntlet.upgrades.find((u) => u.id === id)!), (typeof ship === 'string' ? byId(ship) : ship) as FittedShip);
@@ -109,7 +109,7 @@ test('bank shot: point-defense lasers that bounce hurt an enemy only once a pres
   w.useAbility(s, 'primary');
   assert.ok(bolts[0].alive, 'inside the central body, where no laser gets to');
   assert.equal(w.drainEvents().filter((e) => e.type === 'beam').length, 16);
-  assert.equal(t.crew, t.cfg.crew - 1);
+  assert.equal(t.crew, t.cfg.crew - gearOf('bank').bankShot!.damageMultiplier!, 'one laser');
 });
 
 test('bank shot: a ship that dodges a laser that bounced is passed by the others of that press', () => {
@@ -125,7 +125,7 @@ test('bank shot: lightning that aims itself and bounces goes on through a shot t
   w.step(FIRE); // (its arcs and its bounce land together, once all are worked out)
   assert.equal(w.drainEvents().filter((e) => e.type === 'beam').length, 4, 'the laser, an arc to each bolt and the bounce');
   assert.equal(bolts[1].alive, false);
-  assert.equal(t.crew, t.cfg.crew - 1);
+  assert.equal(t.crew, t.cfg.crew - gearOf('bank').bankShot!.damageMultiplier!, 'one laser');
 });
 
 test('swinging gun: the main gun costs less, and the special neither costs less nor swings', () => {
@@ -156,6 +156,96 @@ test('bank shot: shots and beams bounce off a rock and turn on the enemy', () =>
     assert.equal(offTheRock(ship, []), 0, ship);
     assert.ok(offTheRock(ship, ['bank']) > 0, ship);
   }
+});
+
+/** A shot has just bounced off a rock 300 to the right of its ship, with the enemy further down, at this x and velocity. */
+function bouncedAt(ship: string, { x = -100, vx = 0, vy = 0 }: { x?: number; vx?: number; vy?: number } = {}) {
+  const { w, s, t, rock } = atRock(ship, ['bank'], x, 700, { x: 300, y: 400, r: 30 });
+  Object.assign(t, { vx, vy });
+  w.useAbility(s, 'primary');
+  const [shot] = w.projectiles, { damage, mult } = shot;
+  Object.assign(shot, { x: rock.x - rock.r - shot.r, y: rock.y });
+  ricochet(w, shot, rock);
+  return { w, s, t, rock, shot, damage, mult };
+}
+
+for (const [way, v] of Object.entries({ right: { vx: 200 }, up: { vy: 300 }, left: { vx: -200 } })) {
+  test(`bank shot: a shot that bounces is led, so that it meets an enemy that flies on ${way}`, () => {
+    const { w, t, shot } = bouncedAt('talon_interceptor', v), { crew } = t;
+    run(w, 1.5);
+    assert.ok(!shot.alive);
+    assert.ok(t.crew < crew);
+  });
+}
+
+test('bank shot: seen from an enemy that flies away, a shot that has bounced comes straight at it', () => {
+  const { w, t, shot } = bouncedAt('talon_interceptor', { vx: -180, vy: 180 });
+  const course = courseOf({ vx: shot.vx - t.vx, vy: shot.vy - t.vy });
+  assert.ok(Math.abs(normAngle(course - w.arena.bearing(shot, t))) < 1e-6);
+});
+
+test('bank shot: a shot is led less at an enemy that a tear of its ship slows', () => {
+  const { w, s, t, rock, shot } = bouncedAt('talon_interceptor', { vx: 300 }), speed = speedOf(shot);
+  const at = { x: rock.x - rock.r - shot.r - 1, y: rock.y }, pace = 0.35;
+  w.zones.push({ id: w.nextId++, kind: 'zone', owner: s, x: t.x, y: t.y, vx: 0, vy: 0, look: 'tear', radius: 5000, dps: 0, damage: 0, shredsShots: false, t: 9, duration: 9, acc: {}, hit: {}, color: '#fff', alive: true, pace });
+  const course = bankCourse(w, s, at, rock, speed)!;
+  t.vx *= pace;
+  w.zones.length = 0;
+  assert.equal(course, bankCourse(w, s, at, rock, speed));
+});
+
+test('bank shot: a shot goes to where the enemy is now if the rock is in the way of where it will be', () => {
+  const { w, t, shot } = bouncedAt('talon_interceptor', { x: 100, vx: 900 });
+  assert.ok(Math.abs(normAngle(courseOf(shot) - w.arena.bearing(shot, t))) < 1e-9);
+});
+
+for (const [what, ship] of [['a bolt', 'talon_interceptor'], ['a shell that blows up', 'chrome_raider']]) {
+  test(`bank shot: ${what} hits harder once it has bounced, and no harder yet after its second bounce`, () => {
+    const { w, rock, shot, damage, mult } = bouncedAt(ship), { damageMultiplier } = gearOf('bank').bankShot!;
+    const harder = [damage * damageMultiplier!, mult * damageMultiplier!];
+    assert.deepEqual([shot.damage, shot.mult], harder);
+    ricochet(w, shot, rock);
+    assert.deepEqual([shot.damage, shot.mult], harder);
+  });
+}
+
+test('bank shot: without a damageMultiplier, as in tweaks from before it, a shot that has bounced hits as hard as before', () => {
+  const { w, s, rock } = atRock('talon_interceptor', ['bank'], 100, 700);
+  s.cfg = { ...s.cfg, gear: { bankShot: { bounces: 2 } } };
+  w.useAbility(s, 'primary');
+  const [shot] = w.projectiles, { damage } = shot;
+  ricochet(w, shot, rock);
+  assert.equal(shot.damage, damage);
+});
+
+test('bank shot: lightning hurts an enemy that it arcs to from the rock as much as one that it bounces to', () => {
+  const lost = (y: number) => {
+    const { w, s, t, rock } = atRock('psion_arbiter', ['bank'], 150, y), { crew } = t;
+    Object.assign(s, { x: -200, y: 600 });
+    Object.assign(rock, { x: 200, y: 600 });
+    w.step(FIRE);
+    return crew - t.crew;
+  };
+  assert.ok(lost(850) > 0);
+  assert.equal(lost(850), lost(900), 'within reach of the arc, and beyond');
+});
+
+test('bank shot: a beam that drains energy drains more once it has bounced', () => {
+  const drained = (...ids: string[]) => {
+    const { w, s, t } = pair('tomb_scythe', ids), ab = ability(s.cfg, 'primary', 'beam');
+    if (ids.length) Object.assign(s, { x: -300, y: 0 }), Object.assign(t, { x: -300, y: 200 });
+    w.fireBeam(s, ab, s.angle);
+    return t.cfg.energy.max - t.energy;
+  };
+  assert.ok(drained() > 0);
+  assert.equal(drained('bank'), drained() * gearOf('bank').bankShot!.damageMultiplier!);
+});
+
+test('bank shot: a beam hits harder once it has bounced', () => {
+  const { w, s, t } = pair('ragnarok_ark', ['bank']), { crew } = t;
+  s.x = -400; s.y = 0; t.x = -300; t.y = 300;
+  w.step(FIRE);
+  assert.equal(crew - t.crew, ability(s.cfg, 'primary', 'beam').damage * gearOf('bank').bankShot!.damageMultiplier!);
 });
 
 test('bank shot: nothing turns on an enemy that is cloaked, or behind the rock', () => {
@@ -451,9 +541,9 @@ function banked(gear: Parameters<typeof pair>[1] = ['bank']) {
   return { w, s, t, lost: crew - t.crew };
 }
 
-test('bank shot: a held beam burns as hard after its bounce', () => {
-  const { s, lost } = banked(), { damagePerSecond } = ability(s.cfg, 'secondary', 'channel');
-  assert.ok(lost >= damagePerSecond - 1 && lost <= damagePerSecond, `lost ${lost}`);
+test('bank shot: a held beam burns harder after its bounce', () => {
+  const { s, lost } = banked(), { damagePerSecond } = ability(s.cfg, 'secondary', 'channel'), { damageMultiplier } = gearOf('bank').bankShot!;
+  assert.ok(lost >= (damagePerSecond - 1) * damageMultiplier! && lost <= damagePerSecond * damageMultiplier!, `lost ${lost}`);
 });
 
 test('bank shot: a held beam that meets the central body bounces off it at the enemy', () => {
@@ -651,5 +741,5 @@ test('bank shot: a chain beam hits a ship with its arc or its bounce, not both',
     return crew - t.crew;
   };
   assert.ok(lost() > 0);
-  assert.equal(lost('bank'), lost());
+  assert.equal(lost('bank'), lost() * gearOf('bank').bankShot!.damageMultiplier!, 'only once, and as hard as anything that has bounced');
 });

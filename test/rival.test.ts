@@ -1,8 +1,9 @@
 // The rival captain on the campaign's map (src/rival.ts): the rules on a small map, and the panel in the real game.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { openGame } from './bare-game.ts';
+import { openGame, type BareGame } from './bare-game.ts';
 import { Campaign, campaignRules, type Outcome, parseCampaign } from '../src/campaign.ts';
+import { foeName } from '../src/campaign-battle.ts';
 import { actionsAt, factOf, hasWorkLeft, hexInfo, outcomeText } from '../src/campaign-words.ts';
 import { loadConfig } from '../src/config.ts';
 import { hexDistance } from '../src/hex.ts';
@@ -11,7 +12,7 @@ import { tweakedReadJson } from '../src/tweaks.ts';
 import { readJson } from './helpers.ts';
 import type { CampaignPlace } from '../src/types.ts';
 
-const loaded = await loadConfig(readJson), { ships, gauntlet: { upgrades } } = loaded, shipped = campaignRules(loaded);
+const loaded = loadConfig(readJson), { ships, gauntlet: { upgrades } } = loaded, shipped = campaignRules(loaded);
 const TALK = 0, TRADE = 1, DUEL = 2;
 const shipById = (id: string) => ships.find((s) => s.id === id);
 
@@ -191,7 +192,7 @@ test('the duel is the first ship against theirs, without the ark\'s help', () =>
   assert.equal(ours.length, 1);
   assert.deepEqual(theirs.map((s) => s.name), [shipById(captain.id)!.name]);
   assert.equal(help, undefined);
-  assert.equal(c.foeName, rival(c).name, 'they are not the Dominion\'s');
+  assert.equal(foeName(c), rival(c).name, 'they are not the Dominion\'s');
 });
 
 test('nobody can leave the duel, as the loser goes over to the winner', () => {
@@ -293,7 +294,7 @@ test('a place whose duel is to hold out has no captain, but a battle like any ot
   const c = metWith((k) => { k.options[DUEL].guards!.holdOut = { seconds: 30, first: 5, every: 5 }; });
   assert.equal(captainOf(c, rival(c)), null);
   assert.equal(c.act(DUEL), 'battle');
-  assert.equal(c.foeName, true, 'against the Dominion');
+  assert.equal(foeName(c), true, 'against the Dominion');
   assert.equal(c.settle([[9], [5]], 1, true).rival, undefined);
 });
 
@@ -309,7 +310,7 @@ test('another option with `joins` is fought against its own guards', () => {
   assert.ok(factsHere(c).Raid.startsWith('3 ships to beat'));
   assert.equal(c.act(3), 'battle');
   assert.deepEqual(c.battle!.teamFleets[1].map((s) => s.id), three);
-  assert.equal(c.foeName, true, 'they are the Dominion\'s');
+  assert.equal(foeName(c), true, 'they are the Dominion\'s');
 });
 
 test('talking can bring metal too, which is all there is once every place is known', () => {
@@ -351,7 +352,7 @@ const MARKET = shipped.places.find((p) => p.id === 'market')!.options.find((o) =
 /** What is said of a captain's place with these options: a line for each problem, from the number of the option on. */
 async function saidOf(options: unknown[], place = {}): Promise<string[]> {
   const places = [...shipped.places.filter((p) => p.id !== 'rival'), { ...kind, options, ...place }], said: string[] = [];
-  await loadConfig(tweakedReadJson(readJson, { 'config/campaign.json': { places } } as never), (problems) => {
+  loadConfig(tweakedReadJson(readJson, { 'config/campaign.json': { places } } as never), (problems) => {
     said.push(...problems.map(({ where, message }) => `${where.replace(/.*options/, '')} ${message}`));
   });
   return said;
@@ -435,6 +436,17 @@ test('for a trade the panel asks which ship of the fleet goes', async () => {
   p.assertSays('announcer', 'Which ship do you give Magpie?', 'Your ships: Iron Swarm');
   assert.ok(p.shows('trade-ship-2'));
   assert.ok(!p.shows('trade-ship-3'), 'one button for each of the three');
+});
+
+/** What a screen reader calls the button with this id. */
+const labelOf = (p: BareGame, id: string) => /aria-label="([^"]*)"/.exec(p.html(`id="${id}"`))?.[1];
+
+test('for a trade, two ships of one kind are told apart by their docks, for a screen reader', async () => {
+  const { p, c, press } = await atCaptain();
+  c.state.fleet.push({ ...c.state.fleet[0] });
+  press('trade-ships');
+  const { name } = c.builtAs(c.state.fleet[0]);
+  assert.equal(labelOf(p, 'trade-ship-0'), `Give the ${name} in dock 1`);
 });
 
 test('the player can keep all ships after all', async () => {

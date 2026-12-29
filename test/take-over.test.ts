@@ -86,6 +86,19 @@ test('with one flying, the fleet shows which ship is yours, which fly with it an
   p.assertSays('fleet', 'Brawler', 'You', 'Raider', 'Wing', 'Swarm', 'Wing', 'Raptor', 'Reserve');
 });
 
+/** What a screen reader calls the buttons of the fleet that say `start`. */
+const called = (p: BareGame, start: string) => [...p.html('id="fleet"').matchAll(new RegExp(`aria-label="(${start}[^"]*)"`, 'g'))].map(([, name]) => name);
+
+test('each Lead button is named after its ship, for a screen reader', async () => {
+  const { p } = await oneFlies();
+  assert.deepEqual(called(p, 'Lead'), ['Lead with the Chrome Raider', 'Lead with the Iron Swarm', 'Lead with the Kharr Raptor']);
+});
+
+test('the buttons that give a ship to a player say which ship, for a screen reader', async () => {
+  const { p } = await twoFly();
+  assert.equal(called(p, 'Player 2 flies')[0], 'Player 2 flies the Starwing Brawler');
+});
+
 test('one player can lead with any other ship', async () => {
   const { p } = await oneFlies();
   assert.deepEqual(giveButtons(p), ['Lead', 'Lead', 'Lead']);
@@ -428,7 +441,8 @@ test('a replay of a battle with a take-over goes as the battle did, also after a
   assert.equal(JSON.stringify(saveWorld(replay.world)), ended);
 });
 
-test('a replay shows who flew what at the time, and follows their ship', async () => {
+/** The start of the replay of a battle in which player 1 lost their ship, took over the third, and later won. `names`: what each ship's player is called now. */
+async function replayOfTakeOver() {
   const { p, world } = await battle({ who: 'one' }), names = () => [0, 1, 2].map((i) => p.game.playerName(i));
   world.ships[1].crew = 1;
   lose(world, 0);
@@ -437,19 +451,39 @@ test('a replay shows who flew what at the time, and follows their ship', async (
   const { length } = p.game.controllers;
   p.strike(...Array.from({ length }, (_, i) => i).slice(3));
   p.tickUntil(() => p.game.state === 'over', 600);
-  assert.deepEqual(names(), ['Wing 1', 'Wing 2', 'You']);
-  p.game.watchReplay();
-  p.game.seekReplay(0);
-  p.tickUntil(() => !!p.game.replay && !p.game.replay.jumped, 600);
-  assert.deepEqual([names(), p.game.renderer.followed], [['You', 'Wing 2', 'Wing 3'], 0]);
+  assert.deepEqual(names(), AFTER);
+  p.game.rewatch.watch();
+  p.game.rewatch.seek(0);
+  p.tickUntil(() => !!p.game.rewatch.replay && !p.game.rewatch.replay.jumped, 600);
+  return { p, names, rewatch: p.game.rewatch, followed: () => p.game.renderer.followed };
+}
+const BEFORE = ['You', 'Wing 2', 'Wing 3'], AFTER = ['Wing 1', 'Wing 2', 'You'];
+
+test('a replay shows who flew what at the time, and follows their ship', async () => {
+  const { p, names, followed } = await replayOfTakeOver();
+  assert.deepEqual([names(), followed()], [BEFORE, 0]);
   p.assertSays('hud', 'Starwing Brawler', 'Wing 2', 'Wing 3');
-  p.game.seekReplay(0.95);
-  p.tick(200);
-  assert.deepEqual([names(), p.game.renderer.followed], [['Wing 1', 'Wing 2', 'You'], 2]);
-  p.game.seekReplay(0);
-  p.tick(30);
-  p.game.endReplay();
-  assert.deepEqual(names(), ['Wing 1', 'Wing 2', 'You'], 'and the result is as it was');
+});
+
+test('a replay that plays on to a take-over goes on with the ship taken over', async () => {
+  const { p, names, rewatch, followed } = await replayOfTakeOver();
+  p.tickUntil(() => names()[2] === 'You', 600);
+  assert.ok(rewatch.replay, 'it still plays');
+  assert.deepEqual([names(), followed()], [AFTER, 2]);
+});
+
+test('a replay sent past a take-over shows who flew what then', async () => {
+  const { p, names, rewatch, followed } = await replayOfTakeOver();
+  rewatch.seek(0.95);
+  p.tickUntil(() => !rewatch.replay!.jumped, 600);
+  assert.deepEqual([names(), followed()], [AFTER, 2]);
+});
+
+test('after a replay left before a take-over, the result is as it was', async () => {
+  const { names, rewatch, followed } = await replayOfTakeOver();
+  assert.deepEqual(names(), BEFORE);
+  rewatch.end();
+  assert.deepEqual([names(), followed()], [AFTER, 2]);
 });
 
 /** Player 1 has lost their ship, and has taken over the third. */
@@ -468,7 +502,7 @@ test('a player who takes over a ship plays from its seat', async (t) => {
 
 test('with the players in other seats, each keeps their own name at the pointer, and touch stays with player 1', async (t) => {
   const { game } = await otherSeats(t);
-  assert.deepEqual([game.pointerName(2), game.pointerName(1), game.touchPlayer()], ['P1', 'P2', 0]);
+  assert.deepEqual([game.hud.pointerName(2), game.hud.pointerName(1), game.touchPlayer()], ['P1', 'P2', 0]);
 });
 
 test('the crowd of the fight knows which seats have people after a take-over', async (t) => {

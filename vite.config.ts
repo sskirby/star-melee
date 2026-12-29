@@ -1,30 +1,13 @@
 // Vite builds the game into dist/ (what GitHub Pages serves) and runs the dev
 // server behind `mise run serve`.
-//
-// The JSON in config/ is not bundled: the game fetches it at run time, so a
-// modder can edit the files of a built copy (or the player's saved tweaks can
-// patch them) without rebuilding. The build copies the folder as-is.
-// (src/shipped-config.ts has a copy of its own, for what a mod leaves out.)
-import { cpSync } from 'node:fs';
-import { readFile } from 'node:fs/promises';
+import { readFileSync } from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 import tailwindcss from '@tailwindcss/vite';
-import { defineConfig, type Plugin } from 'vite';
+import { build, defineConfig, type Plugin } from 'vite';
 import { balanceOf } from './tools/balance.ts';
 
 const root = path.dirname(fileURLToPath(import.meta.url));
-
-/** Copy config/ next to the built page, unchanged. */
-function copyConfig(): Plugin {
-  let outDir = '';
-  return {
-    name: 'kirby-melee:copy-config',
-    apply: 'build',
-    configResolved(config) { outDir = path.resolve(config.root, config.build.outDir); },
-    writeBundle() { cpSync(path.join(root, 'config'), path.join(outDir, 'config'), { recursive: true }); },
-  };
-}
 
 /**
  * The rulesHash of config/, for a release: no other copy can send a run to the leaderboard. (The names are put together
@@ -35,38 +18,59 @@ async function releaseRules(): Promise<string> {
   const load = <T>(file: string) => import(pathToFileURL(path.join(root, 'src', file)).href) as Promise<T>;
   const { loadConfig } = await load<typeof import('./src/config.ts')>('config.ts');
   const { rulesHash } = await load<typeof import('./src/gauntlet.ts')>('gauntlet.ts');
-  return rulesHash(await loadConfig(async (file) => JSON.parse(await readFile(path.join(root, file), 'utf8'))));
+  return rulesHash(loadConfig((file) => JSON.parse(readFileSync(path.join(root, file), 'utf8'))));
 }
+
+/**
+ * The hull gallery and the sound board, which the config editor links to: built after the game, on their own, into
+ * tools/ with their own files. In one build they would share code with it, which splits the game's files into more.
+ */
+const sidePages = (): Plugin => {
+  let into: { outDir: string; write: boolean; sourcemap: boolean | 'inline' | 'hidden' };
+  return {
+    name: 'side-pages',
+    apply: 'build',
+    configResolved({ build }) { into = build; },
+    async closeBundle(error) {
+      if (error || !into.write) return; // (a build that writes nothing, as the tests')
+      const { outDir, sourcemap } = into;
+      await build({
+        configFile: false, root, base: './', publicDir: false, logLevel: 'warn',
+        build: { outDir, emptyOutDir: false, assetsDir: 'tools/assets', sourcemap, chunkSizeWarningLimit: 2000, rolldownOptions: { input: ['tools/ship-gallery.html', 'tools/sound-board.html'] } },
+      });
+    },
+  };
+};
 
 export default defineConfig({
   // Relative URLs, so the same build works at a site root and at
   // https://sskirby.github.io/star-melee/.
   base: './',
-  // A missing file is a 404, as on GitHub Pages, not index.html: the game
-  // tells a missing config file apart from a bad one.
+  // A missing file is a 404, as on GitHub Pages, not index.html.
   appType: 'mpa',
   publicDir: 'public', // the home-screen app's manifest and icon, copied as they are, and the pilot arena's fights (tools/arena-fights.ts)
   build: {
     outDir: 'dist',
     sourcemap: true,
     chunkSizeWarningLimit: 2000, // the game is ~1000 kB minified, three.js ~600
-    // three.js, React and CodeMirror get a file each, which keeps its name, and so its place in players' browsers, when a release
+    // three.js, React, CodeMirror and the config files get a file each, which keeps its name, and so its place in players' browsers, when a release
     // changes only the game. (three.js's gets a new one when the game uses more or less of it: it holds only what is used.
     // Sentry and PeerJS, loaded later, have files of their own as it is, which share nothing with the game's.)
     rolldownOptions: { input: ['index.html', 'arena.html'], output: { codeSplitting: { groups: [
       { name: 'three', test: /[\\/]node_modules[\\/]three[\\/]/ },
       { name: 'react', test: /[\\/]node_modules[\\/](react|react-dom|scheduler)[\\/]/ },
+      { name: 'config', test: /[\\/]config[\\/].*\.json$/ },
       // (Loaded only with the config editor.)
       { name: 'codemirror', test: /[\\/]node_modules[\\/](@codemirror|@lezer|@marijn|crelt|style-mod|w3c-keyname)[\\/]/ },
     ] } } },
   },
   server: {
-    // The editor's save-and-reload rereads config/ through fetch; never serve it from cache.
+    // A reload shows what is on disk, also in the pages of tools/, which fetch config/.
     headers: { 'Cache-Control': 'no-store' },
   },
   // The commit this build is made from, and when: which release a page runs (src/release.ts).
   // (Only a release counts its balance version, for the leaderboard: that takes seconds of git, which every start of a server would wait for.)
   define: { __RELEASE__: JSON.stringify(process.env.GITHUB_SHA ?? 'dev'), __BUILT__: String(Date.now()), __RULES__: JSON.stringify(await releaseRules()), __BALANCE__: JSON.stringify(process.env.GITHUB_SHA ? balanceOf(root) : null) },
   // Tailwind writes the CSS for the utility classes the UI uses (styles.css imports it).
-  plugins: [tailwindcss(), copyConfig()],
+  plugins: [tailwindcss(), sidePages()],
 });

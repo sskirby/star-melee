@@ -49,7 +49,7 @@ export function whoReports(hostname: string = location.hostname, automated = nav
 
 /** The ids of the ships the game has of its own. */
 let ownShips: ReadonlySet<string> = new Set();
-export function setOwnShips(ids: string[]): void { ownShips = new Set(ids); }
+export function setOwnShips(ids: readonly string[]): void { ownShips = new Set(ids); }
 
 /** This ship's id, or 'custom' for a ship of the player's own, as its id is their words. */
 export const reportedShip = (id: string): string => (id === RANDOM_SHIP || ownShips.has(id) ? id : 'custom');
@@ -264,7 +264,7 @@ type FoughtDuel = { me: number; flownTicks: number; resyncs: number; lateTicks: 
 /**
  * How one online match held up for a player: time spent waiting for the other
  * player (the game stalls), the round trips measured, and the input
- * delay they set (src/net.ts, Lockstep.retune). Paused time is left out, as in
+ * delay they set (src/lockstep.ts, Lockstep.retune). Paused time is left out, as in
  * MatchStats. Each duel begins with a short wait for the other side's first words.
  */
 export class NetStats {

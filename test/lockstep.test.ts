@@ -2,7 +2,9 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { loadConfig } from '../src/config.ts';
 import { MAX_BODIES, World } from '../src/sim.ts';
-import { KeyTiming, Lockstep, SPECTATOR, inputDelayFor, packInput, unpackInput } from '../src/net.ts';
+import { KeyTiming, Lockstep, inputDelayFor } from '../src/lockstep.ts';
+import { packInput, unpackInput } from '../src/packed-input.ts';
+import { SPECTATOR } from '../src/protocol.ts';
 import { saveWorld, loadWorld, hashWorld } from '../src/netstate.ts';
 import { readJson, randomInputs } from './helpers.ts';
 import { makeRng } from '../src/util.ts';
@@ -11,7 +13,7 @@ import { normAngle, turnIn } from '../src/angles.ts';
 import type { NetMessage } from '../src/protocol.ts';
 import type { Input } from '../src/types.ts';
 
-const { game, ships } = await loadConfig(readJson);
+const { game, ships } = loadConfig(readJson);
 
 test('input packing round-trips', () => {
   const next = randomInputs(1);

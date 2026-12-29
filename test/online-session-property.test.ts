@@ -1,8 +1,8 @@
 // Whatever the other browser sends, an online game (OnlineSession in src/online.ts) takes only what
 // makes sense, as one property. Two kinds of junk arrive in every situation: real messages with a
 // field or two spoiled, which get past the first checks, and any old values under a known name.
-// What honest messages do is in test/online-session.test.ts. A match's world is sent as it was, and
-// snapshots and tweaks not at all: test/net.test.ts and test/tweaks.test.ts test those.
+// What honest messages do is in test/online*.test.ts. A match's world is sent as it was, and
+// snapshots and tweaks not at all: test/lockstep.test.ts and test/tweaks.test.ts test those.
 import { checkArena } from '../src/arena-choice.ts';
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
@@ -11,8 +11,9 @@ import { check, seldom } from './property.ts';
 import { Room, shipped, wait, type RoomLink } from './room.ts';
 import { FakeGame } from './fakes/game.ts';
 import { RANDOM_SHIP } from '../src/picks.ts';
-import { MAX_DELAY_TICKS, SPECTATOR, type Channel, type Lockstep } from '../src/net.ts';
-import { isReceived, PROTOCOL_VERSION, type NetMessage, type Received } from '../src/protocol.ts';
+import type { Channel } from '../src/net.ts';
+import { MAX_DELAY_TICKS, type Lockstep } from '../src/lockstep.ts';
+import { isReceived, PROTOCOL_VERSION, type NetMessage, type Received, SPECTATOR } from '../src/protocol.ts';
 
 type Msg = { type: Received['type'] } & Record<string, unknown>;
 /** Whose messages, and who takes them: the host hears its spectators on connections of their own. */
@@ -268,7 +269,7 @@ for (const way of WAYS) {
       const m = JSON.parse(JSON.stringify(written)) as Msg; // as it travels
       matched ||= m.type === 'match';
       const session = g.online!, { lock, me, matches } = session, { state, mode, arena } = g;
-      const tick = lock?.tick, picked = g.coop.run?.picked.slice(), won = g.coop.run?.won;
+      const tick = lock?.tick, picked = g.coop.run?.picked.slice(), won = g.coop.run?.won, taken = session.gauntlet.taken.length, fought = session.results.length;
       const keys = lock && [...lock.inputs, lock.own].map((k) => [...k]), acked = lock ? ackedBy(lock) : 0, watching = session.watcherCount;
       const picks = structuredClone(g.picks);
       sent.length = 0;
@@ -288,7 +289,7 @@ for (const way of WAYS) {
         assert.ok(STARTS[way].includes(m.type), `${m.type} started a match`);
         if (way === 'host to guest' && m.type === 'start') assert.ok(state === 'menu' || state === 'over', `a match started while ${state}`);
         if (way === 'host to guest' && m.type === 'match') assert.deepEqual([state, matches, session.matches], ['menu', 0, m.round], 'back in a match while in another');
-        if (m.type === 'choose' || m.type === 'fight') assert.deepEqual([state, m.k], ['between', won], 'ready for another fight');
+        if (m.type === 'choose' || m.type === 'fight') assert.deepEqual([state, m.k], ['between', taken], 'ready for another fight');
         if (m.type === 'match') assert.equal(session.lock!.tick, m.n, 'not where the host is');
         if (m.type === 'match' && g.coop.run) assert.equal(session.results.length, (m.duels as unknown[]).length, 'fights left out');
         if (m.type === 'start') assert.equal(m.config, session.configHash, 'a match under another config');
@@ -305,7 +306,7 @@ for (const way of WAYS) {
           }
         }
         if (g.state === 'playing' || way === 'spectator to host') assert.deepEqual([g.mode, g.arena], [mode, arena], `${m.type} changed the rules`);
-        if (won !== undefined && g.coop.run && g.coop.run.won !== won) assert.deepEqual([state, m.k], ['playing', won], 'the result of another fight');
+        if (won !== undefined && g.coop.run && g.coop.run.won !== won) assert.deepEqual([state, m.k], m.type === 'duel' ? ['playing', fought] : ['between', taken], 'the result of another fight, or past a dock too soon');
       }
       if (me !== SPECTATOR && !began) {
         const mine = g.picks[me], theirs = g.picks[1 - me];

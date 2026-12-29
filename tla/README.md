@@ -17,7 +17,7 @@ joining (the joiner's `ask` and the host's answer, `welcome` or `full`) is left 
 
 ## `Lockstep.tla`: playing a match
 
-`Lockstep` in `src/net.ts`, and the host's spectator feed in `src/online.ts`.
+`Lockstep` in `src/lockstep.ts`, and the host's spectator feed in `src/online.ts`.
 Three browsers (host, guest, one spectator), covering:
 
 - a hidden tab that stops playing but keeps receiving,
@@ -31,7 +31,8 @@ Three browsers (host, guest, one spectator), covering:
   host's world over,
 - a spectator joining mid-match,
 - a guest whose page or connection is lost at any moment, and who comes back: the host
-  pauses and starts its lockstep afresh from there, and the guest's starts from the world it is sent,
+  pauses and starts its lockstep afresh from there, and the guest's starts from the world it is sent
+  (a host whose page reloads does the same, with the world that it kept),
 - a guest among others (up to four can play): the host never waits for it, leaves it behind where it would otherwise
   have to, and takes it back in without a pause. The others aren't modelled, as the host deals with each guest apart.
 
@@ -49,15 +50,13 @@ Three browsers (host, guest, one spectator), covering:
 
 ## `Match.tla`: how a match ends, and the next begins
 
-`OnlineSession` in `src/online.ts` and the `MatchFlow` it runs in (`src/match-flow.ts`), host and guest: readying in the picker and
+`OnlineSession` in `src/online.ts`, its `OnlineGauntlet` (`src/online-gauntlet.ts`) and the `MatchFlow` it runs in (`src/match-flow.ts`), host and guest: readying in the picker and
 for a rematch, starting a match, how it ends (including a drift too
 late for a resync to fix, or a guest that lacks the host's last ticks), leaving
-the result screen, and the host changing its config tweaks in the editor between matches
-(they take time to load, for the host, who may close the editor meanwhile, and
-then for the guest), and either player changing the hazard level in the
+the result screen, and the host changing its config tweaks in the editor between matches, and either player changing the hazard level in the
 picker, and a guest who is lost in the middle of a match and comes back to it with
-none of what it knew. The same goes for the fights of a gauntlet for two, between which each player settles on something, or
-takes it back, and the host says when both have; the host may have the computer fly on for a guest who is gone. The lockstep is abstracted to "a copy can only play on while the other
+none of what it knew, or a host whose page reloads there, and comes back with the match but nothing it knew of the guest. The same goes for the fights of a gauntlet for two, between which each player settles on something, or
+takes it back, and the host says when both have, once for each thing there is to pick (upgrades, and the way on); the host may have the computer fly on for a guest who is gone. The lockstep is abstracted to "a copy can only play on while the other
 side does". Switching between a duel and a gauntlet works just as
 the hazard level does, so the level stands for both, and for all else that is picked in the Arena panel, which goes in one message with it. It leaves out spectators,
 leaving (so a guest who never comes back, but from a gauntlet that the computer flies to its end) and pausing, and melees (`src/melee.ts`), in which the host alone says who has which seat and what
@@ -71,7 +70,7 @@ is played: `test/melee-property.test.ts` tries those in random orders.
 | `LevelsAgree` | Once nothing is on its way, both pickers show the same hazard level (and mode) |
 | `LatestStands` | The guest's latest change of the hazard level (or mode) is never undone by the host's word on an earlier one |
 | `ReadyShown` | Once nothing is on its way, each player is shown as ready or not on the other's screen as on their own |
-| `ReadyStarts` | Once nothing is on its way and the host is done with its config, a match both players are ready for has started |
+| `ReadyStarts` | Once nothing is on its way and the host has closed its config editor, a match both players are ready for has started |
 | `PicksAgree` | Both screens go on from each fight of a gauntlet with the same picks |
 | `NothingOdd` | The guest can always act on the host's word on them |
 | no deadlock | Every match reaches its end on both screens (a guest left waiting shows up here) |
@@ -89,8 +88,8 @@ module, `node tools/tla.ts Match.Duel` just one.
 - `Lockstep.Company.cfg`: a guest among others, whom the host plays on with: it falls behind, is left behind or lost, and comes back.
 - `Match.Duel.cfg`: duel matches and rematches, with the host changing its tweaks once.
 - `Match.Levels.cfg`: duel matches and a rematch, with both players changing the hazard level twice in all.
-- `Match.Rejoin.cfg`: duel matches and a rematch, with a guest that is lost twice and comes back, and a change of the hazard level.
-- `Match.Gauntlet.cfg`: a gauntlet of three fights, with a guest that is lost and comes back, and the computer flying for it.
+- `Match.Rejoin.cfg`: duel matches and a rematch, with a guest that is lost and comes back, or a host whose page reloads, twice in all, and a change of the hazard level.
+- `Match.Gauntlet.cfg`: a gauntlet of two fights with two picks between them, with a guest that is lost and comes back, or a host whose page reloads, and the computer flying for the guest.
 - `Match.Tweaks.cfg`: one duel, with the host changing its tweaks three times, back and forth between two configs.
 
 The sizes are small (a few ticks, two matches) so CI checks them all in a minute or two; the

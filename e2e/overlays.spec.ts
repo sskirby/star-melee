@@ -1,5 +1,5 @@
 // The menu and the overlays (drawn by src/ui.tsx) follow the game's state and drive it with clicks.
-import { test, expect, noPixels, openGame } from './fixtures.ts';
+import { test, expect, noPixels, openGame, resize } from './fixtures.ts';
 import type { Locator, Page } from '@playwright/test';
 import type { NetLink } from '../src/net.ts';
 
@@ -107,7 +107,7 @@ test('a duel shows the HUD, pauses on Esc, and ends on the result screen', async
   expect(left).toBeLessThan(menu);
   expect(menu).toBeLessThan(right);
   // Too narrow for three columns: the sheets go side by side under the menu.
-  await page.setViewportSize({ width: 900, height: 700 });
+  await resize(page, 900, 700);
   const box = (sel: string) => page.locator(`#pause ${sel}`).boundingBox().then((b) => b!);
   const [quit, p0, p1] = await Promise.all([box('#btn-quit'), box('.pause-ship.p0'), box('.pause-ship.p1')]);
   expect(p0.y).toBeGreaterThan(quit.y);
@@ -140,7 +140,7 @@ test('two players\' pause cards stay three across, or both go under the menu, be
   await page.addStyleTag({ content: '#pause { padding-right: 15px }' });
   const box = (sel: string) => page.locator(`#pause ${sel}`).boundingBox().then((b) => b!);
   for (const width of [1200, 1215, 1240, 1300]) {
-    await page.setViewportSize({ width, height: 400 });
+    await resize(page, width, 400);
     const [p0, p1] = await Promise.all([box('.pause-ship.p0'), box('.pause-ship.p1')]);
     expect(p1.y, `at ${width}px`).toBe(p0.y);
   }
@@ -212,7 +212,7 @@ test('Esc closes Play online while the room code box has focus', async ({ page }
 test('the ship that the keys are on in a melee stays in sight, in a low window and after a match', async ({ page }) => {
   await page.setViewportSize({ width: 1280, height: 420 });
   await openGame(page);
-  await page.evaluate(() => { const k = window.kirbyMelee; k.setMode('melee'); for (let i = 0; i < 20; i++) k.stepBudget(0, 1); });
+  await page.evaluate(() => { const k = window.kirbyMelee; k.setMode('melee'); for (let i = 0; i < 20; i++) k.seating.stepBudget(0, 1); });
   const inSight = async (sel: string, height = 420) => {
     const at = await page.locator(`#players .player:first-child ${sel}`).boundingBox(), list = (await page.locator('.team-list').first().boundingBox())!;
     expect(at!.y, sel).toBeGreaterThanOrEqual(sel === 'li.on' ? list.y - 1 : 0);
@@ -251,9 +251,15 @@ test('the stat card goes when its row becomes another ship\'s', async ({ page })
   await page.evaluate(() => window.kirbyMelee.setMode('melee'));
   await page.locator('#players .player').nth(1).locator('.team-list li').first().hover();
   await expect(page.locator('#ship-tip')).toBeVisible();
-  // As when an online opponent draws a new team.
-  await page.evaluate(() => { const k = window.kirbyMelee, p = k.picks[1]; p.team = [k.config.ships.find((s) => s.id !== p.team[0])!.id, ...p.team.slice(1)]; k.render(); });
-  await expect(page.locator('#ship-tip')).toHaveCount(0);
+  // As when an online opponent draws a new team. Looked at in the same turn: where the redraw puts another element under the resting
+  // mouse, the browser then sends it a mouseover, which opens the new ship's card.
+  const cards = await page.evaluate(() => {
+    const k = window.kirbyMelee, p = k.picks[1];
+    p.team = [k.config.ships.find((s) => s.id !== p.team[0])!.id, ...p.team.slice(1)];
+    k.render();
+    return document.querySelectorAll('#ship-tip').length;
+  });
+  expect(cards).toBe(0);
 });
 
 test('a mod\'s very long word wraps inside the stat card, hovered or picked', async ({ page }) => {

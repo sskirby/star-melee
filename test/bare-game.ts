@@ -8,9 +8,9 @@
 //   (Game.render) isn't there. Words that the styles hide are. React's effects don't run.
 //
 // - `game.renderer` keeps the real scene, with its ships, shots and effects, for the tests that turn it on
-//   (`game.setRendering(true)`): test/scene.test.ts. Its painted pictures never arrive.
+//   (`game.setRendering(true)`): test/scene*.test.ts. Its painted pictures never arrive.
 //
-// The HUD's numbers aren't there: the game writes those to the page itself (updateHud). They,
+// The HUD's numbers aren't there: the game writes those to the page itself (src/hud.ts). They,
 // what a button is connected to, focus, layout, styles, sound and touch need a browser: e2e/.
 import { registerHooks } from 'node:module';
 import { readdir, readFile } from 'node:fs/promises';
@@ -47,7 +47,7 @@ const { Game } = await import('../src/main.ts');
 const { App } = await import('../src/ui.tsx');
 const { rereadSettings } = await import('../src/settings.ts');
 
-const shipped = await loadConfig(readJson);
+const shipped = loadConfig(readJson);
 
 const ENTITIES: Record<string, string> = { '&amp;': '&', '&lt;': '<', '&gt;': '>', '&quot;': '"', '&#x27;': '\'' };
 /** The words in some HTML. */
@@ -222,7 +222,7 @@ export async function openGame({ tweaks: files = {}, saved = {}, query = '', use
   const page = newPage(saved, userAgent, touch, printed), tweaked = Object.keys(files).length;
   page.location.url.search = query;
   rereadSettings();
-  const config = tweaked ? await loadConfig(tweakedReadJson(readJson, files)) : structuredClone(shipped);
+  const config = tweaked ? loadConfig(tweakedReadJson(readJson, files)) : structuredClone(shipped);
   if (!countdown) config.campaign.countdown = 0;
   const screen = new Screen();
   const game = new Game(config, { files, tweaked, saved: tweaked }, { gpu: fakeGpu(), ui: screen, editor: fakeEditor });

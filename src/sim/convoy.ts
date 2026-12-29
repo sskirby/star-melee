@@ -12,7 +12,7 @@ import type { World } from '../sim.ts';
 import type { Convoy, Point, Transport } from '../entities.ts';
 import type { ConvoyConfig } from '../types.ts';
 
-/** The transports of one side. `wins`: how many of them the others have to stop to win (default: as many as they can, src/campaign.ts). */
+/** The transports of one side. `wins`: how many of them the others have to stop to win (default: as many as they can, src/campaign-battle.ts). */
 export interface ConvoyPlan { side: number; count: number; spec: ConvoyConfig; wins?: number }
 
 /** How far it is from gate to gate, as a share of the arena's width: over half of it, so that the way across is longer than round the back. */

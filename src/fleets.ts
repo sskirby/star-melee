@@ -1,7 +1,8 @@
 // The two teams of a melee before they fight: who is on which side, and each side's one fleet of ships, which its players
-// take turns to fly. MatchFlow holds them (`crowd`, `fleets`), and says who may change what.
+// take turns to fly. MeleeSeating holds them (`crowd`, `fleets`), and says who may change what.
 
 import { redrawTeam, teamFits, type KeptTeam } from './teams.ts';
+import { isInt, isNum } from './protocol.ts';
 import { TEAMS } from './sides.ts';
 import type { ShipConfig, TeamsConfig } from './types.ts';
 
@@ -74,4 +75,17 @@ export function fitFleets(fleets: readonly SideFleet[], crowd: readonly Seated[]
     drawFleet(fleet, ships, rules, sizes[side]);
     return fleet;
   });
+}
+
+/** The fleets that this page kept over a reload, or null if they make no sense. */
+export function checkFleets(saved: unknown): SideFleet[] | null {
+  if (!Array.isArray(saved) || saved.length > TEAMS.length) return null;
+  const isTeam = (v: unknown): v is string[] => Array.isArray(v) && v.every((id) => typeof id === 'string');
+  const fleets = saved.map((f: { [K in keyof SideFleet]?: unknown } | null): SideFleet | null => {
+    if (!isNum(f?.budget) || !isNum(f.extra) || !isTeam(f.team)) return null;
+    const { budget, extra, team } = f, keep = f.keep as { of?: unknown; places?: unknown } | undefined;
+    const kept = typeof keep?.of === 'string' && Array.isArray(keep.places) && keep.places.every(isInt);
+    return { budget, extra, team, ...(kept && { keep: keep as SideFleet['keep'] }) };
+  });
+  return fleets.every((f) => f !== null) ? fleets : null;
 }

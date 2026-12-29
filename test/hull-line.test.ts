@@ -1,4 +1,4 @@
-// Where a beam meets a hull as drawn (src/fx/hull-line.ts), on simple shapes. Real ships: test/scene.test.ts.
+// Where a beam meets a hull as drawn (src/fx/hull-line.ts), on simple shapes. Real ships: test/scene-shots.test.ts.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import * as THREE from 'three';

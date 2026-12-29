@@ -1,6 +1,6 @@
 // The campaign's screens in a browser: the map that is drawn, its buttons, clicks and layout. (The flow and the words:
-// test/campaign-screens.test.ts; its rules: test/campaign.test.ts.)
-import { test, expect, hold, noPixels, openGame, tickUntil, waitForGame } from './fixtures.ts';
+// test/campaign-*.test.ts; its rules: test/campaign.test.ts.)
+import { test, expect, hold, middle, mouseNoticed, noPixels, openGame, tickUntil, waitForGame } from './fixtures.ts';
 import { plainPictures } from './fakes/painter.ts';
 import { mapSize, placeOf } from '../src/campaign-map.ts';
 import type { Page } from '@playwright/test';
@@ -26,7 +26,9 @@ test('a campaign by mouse: set off, move over the map, build a ship, fly a battl
   await openGame(page, { countdown: true });
   await page.getByRole('button', { name: 'Campaign' }).click();
   await expect(page.locator('#campaign-panel')).toContainText('A new campaign');
+  await page.locator('#campaign-difficulty').getByRole('button', { name: 'Easy' }).click();
   await page.locator('#btn-fight').click();
+  expect(await page.evaluate(() => window.kirbyMelee.campaign.run!.state.difficulty)).toBe('easy');
   await page.evaluate(() => window.kirbyMelee.campaign.startNew(7)); // always the same galaxy
   await page.evaluate(() => { window.kirbyMelee.campaign.run!.state.refits = ['bay-2', 'bay-3', 'crates', 'guns', 'scramble']; });
   const ark = () => page.evaluate(() => window.kirbyMelee.campaign.run!.state.ark), start = await ark(), to = { row: start.row, col: start.col + 1 };
@@ -57,8 +59,8 @@ test('a campaign by mouse: set off, move over the map, build a ship, fly a battl
     ship.dataset.tipShip = 'iron_swarm';
     ship.id = 'turned-up';
     ship.style.cssText = `position:fixed;z-index:99;left:${x}px;top:${y}px;width:${width}px;height:${height}px`;
-    return new Promise((done) => setTimeout(done, 200)); // lint-ok sleep: time for the browser to say what the mouse is on now, which should change nothing
   }, end);
+  await mouseNoticed(page, middle(end));
   await expect(tip).toHaveCount(0);
   await page.mouse.move(end.x + end.width / 2 + 3, end.y + end.height / 2);
   await expect(tip).toContainText('Iron Swarm');
@@ -78,7 +80,7 @@ test('a campaign by mouse: set off, move over the map, build a ship, fly a battl
   // A second player at the keyboard picks a ship too, and no button sticks out.
   await page.getByRole('button', { name: 'Two fly' }).click();
   const third = await page.evaluate(() => window.kirbyMelee.campaign.run!.state.fleet[2].id);
-  const give = page.getByRole('button', { name: 'Player 2 flies this ship' }).nth(2);
+  const give = page.getByRole('button', { name: /^Player 2 flies the/ }).nth(2);
   await give.click();
   expect(await page.evaluate(() => window.kirbyMelee.campaign.run!.state.fleet[1].id)).toBe(third);
   await give.click(); // back again, as the two have swapped
@@ -243,11 +245,11 @@ test('a campaign by mouse: set off, move over the map, build a ship, fly a battl
   await expect(page.locator('#hold-clock')).toHaveText('1 to stop, 1 stopped, 1 got away');
   await clear([[900, 600, false], [1280, 720, false], [667, 375, true]]);
   await clear([[568, 320, true]], '#hold-clock');
-  await page.evaluate(() => { const g = window.kirbyMelee; g.touchUi = false; g.render(); const { ships } = g.world!, were = ships.map(({ x, y }) => ({ x, y })); for (const s of ships) Object.assign(s, { x: 2300, y: 100 }); g.renderer.updateCamera(g.world!, 1, true); g.updateEdgePointers(); ships.forEach((s, i) => Object.assign(s, were[i])); });
+  await page.evaluate(() => { const g = window.kirbyMelee; g.touchUi = false; g.render(); const { ships } = g.world!, were = ships.map(({ x, y }) => ({ x, y })); for (const s of ships) Object.assign(s, { x: 2300, y: 100 }); g.renderer.updateCamera(g.world!, 1, true); g.hud.updatePointers(); ships.forEach((s, i) => Object.assign(s, were[i])); });
   await expect(page.locator('#transport-pointer')).toContainText('Transport');
   // (Or as ours are leaving it, with an arrow to the gate too.)
   await page.evaluate(() => { const w = window.kirbyMelee.world!; Object.assign(w, { leaving: 0, gates: [{ id: 9003, kind: 'gate', exit: true, player: 0, x: 0, y: 1300, r: 70, t: 0 }] }); window.kirbyMelee.render(); });
-  await page.evaluate(() => { const g = window.kirbyMelee; Object.assign(g.renderer.view, { x: 2000, y: 0, h: 900 }); g.updateEdgePointers(); });
+  await page.evaluate(() => { const g = window.kirbyMelee; Object.assign(g.renderer.view, { x: 2000, y: 0, h: 900 }); g.hud.updatePointers(); });
   await expect(page.locator('#hold-clock')).toHaveText(/^Into the gate: \d to go\s1 to stop, 1 stopped, 1 got away$/);
   await expect(page.locator('#gate-pointer')).toContainText('Gate');
   await page.evaluate(() => { const g = window.kirbyMelee; Object.assign(g.world!, { convoys: [], transports: [], leaving: null, gates: [] }); g.render(); });
@@ -258,7 +260,7 @@ test('a campaign by mouse: set off, move over the map, build a ship, fly a battl
     Object.assign(w.ships[2], { x: 100, y: 1300 });
     Object.assign(g.renderer.view, { x: 2000, y: 0, h: 900 });
     g.render();
-    g.updateEdgePointers();
+    g.hud.updatePointers();
   });
   await expect(page.locator('#hold-clock')).toHaveText(/^They have the wreck: stop them$|^Your side tows it: cover them$/);
   await expect(page.locator('#wreck-pointer')).toContainText('Wreck');
@@ -479,7 +481,7 @@ test('by keyboard on the map, a button that goes leaves the focus somewhere usef
   await expect(at('map-crew-all')).toHaveText('Crew all +0');
   // By mouse the button goes at once.
   await change((g) => { g.campaign.run!.state.crew = 50; });
-  await page.locator('#fleet li').nth(2).getByRole('button', { name: 'Crew +2' }).click();
+  await page.locator('#fleet li').nth(2).getByRole('button', { name: /^Crew \+2,/ }).click();
   await expect(page.locator('#fleet').getByText(/Full|Crew/)).toHaveCount(0);
   expect(await turn()).toBe(now);
 });
@@ -560,7 +562,7 @@ test('the map shows its ships and places, and fits beside its panel on a compute
       state.seen = state.seen.filter((i) => i < 8 * width).concat(inSight ? [8 * width + 8] : []);
       g.render();
     }, inSight);
-    await page.waitForTimeout(100); // lint-ok sleep: the map draws itself when the browser next can, with nothing to show that it has
+    await page.evaluate(() => new Promise<void>((done) => requestAnimationFrame(() => requestAnimationFrame(() => done())))); // (the map draws itself in one of the browser's frames)
     return light({ row: 8, col: 6 });
   };
   await expect.poll(() => dots(true), { timeout: 30_000 }).toBeGreaterThan(90);
@@ -699,6 +701,22 @@ test('the map shows its ships and places, and fits beside its panel on a compute
   await page.locator('#campaign-panel li').first().hover();
   await expect(page.locator('#ship-tip')).toContainText('Great ship');
   await expect(page.locator('#ship-tip')).toContainText(new RegExp(`Crew\\s*${crew}`));
+
+  // Once it is over, the result has a small map of its own, painted in full but without words.
+  await page.setViewportSize({ width: 1280, height: 720 });
+  await page.evaluate(() => {
+    const write = CanvasRenderingContext2D.prototype.fillText, g = window.kirbyMelee;
+    CanvasRenderingContext2D.prototype.fillText = function (...what) { if (this.canvas.id === 'final-map' && what[0] !== '?' /* (a place not seen) */) this.canvas.dataset.words = what[0]; write.apply(this, what); };
+    g.campaign.startNew(7);
+    g.portraits.clear(); // (as after a battle that began at once in a page just opened)
+    g.campaign.onMap((c) => { c.state.over = 'lost'; });
+  });
+  await tickUntil(page, () => page.evaluate(() => { const g = window.kirbyMelee; return !!g.portraits.ship(g.campaign.run!.flagship); }));
+  await expect.poll(() => page.locator('#final-map').evaluate((canvas: HTMLCanvasElement) => {
+    const { data } = canvas.getContext('2d')!.getImageData(0, 0, canvas.width, canvas.height);
+    return data.filter((v, i) => i % 4 !== 3 && v > 120).length;
+  })).toBeGreaterThan(500);
+  expect(await page.locator('#final-map').getAttribute('data-words')).toBeNull();
 });
 
 test('by keyboard in a long list of ships to build, the focused button is clear of the ones in the corner', async ({ page }) => {
@@ -738,6 +756,26 @@ test('on a computer the map\'s panel ends above the buttons in the corner', asyn
 
 test.describe('on a phone', () => {
   test.use({ viewport: { width: 667, height: 311 }, hasTouch: true, isMobile: true });
+
+  test('the buttons of the difficulty stay where they are as one is pressed', async ({ page }) => {
+    await noPixels(page);
+    await page.setViewportSize({ width: 756, height: 308 });
+    await page.addInitScript(() => localStorage.setItem('kirbyMelee.campaignStarts', '{"wins":{"first":{"easy":100}}}'));
+    await openGame(page);
+    await page.evaluate(() => window.kirbyMelee.setMode('campaign'));
+    const easy = page.locator('#campaign-difficulty').getByRole('button', { name: 'Easy' }), top = async () => (await easy.boundingBox())!.y, was = await top();
+    await easy.tap();
+    await expect(page.locator('#campaign-difficulty')).toContainText('Won in 100 turns');
+    expect(await top()).toBe(was);
+  });
+
+  test('a tap on a ship of the start that is picked opens its card', async ({ page }) => {
+    await noPixels(page);
+    await openGame(page);
+    await page.evaluate(() => window.kirbyMelee.setMode('campaign'));
+    await page.locator('#campaign-start [data-tip-ship]').filter({ visible: true }).first().tap();
+    await expect(page.locator('#ship-tip')).toBeVisible();
+  });
 
   test('the map\'s panel keeps its full height, where there is none to spare', async ({ page }) => {
     await noPixels(page);

@@ -1,5 +1,5 @@
 // The Arena button of the menu and its two panels (src/arena-panel.tsx), what is picked there (MatchFlow.setArena) and what
-// comes of it in a fight, in the real game. What each hazard and rule does: test/custom-hazards.test.ts. Online: test/online-session.test.ts.
+// comes of it in a fight, in the real game. What each hazard and rule does: test/custom-hazards.test.ts. Online: test/online.test.ts.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { openGame, words, type BareGame } from './bare-game.ts';
@@ -109,7 +109,7 @@ test('a special rule goes for every ship of a melee of two teams', async () => {
   const p = await openGame(), { game } = p;
   game.setArena({ rule: 'slippery' });
   game.setMode('melee');
-  game.setSides('teams');
+  game.seating.setSides('teams');
   game.startMatch({ seed: 1 });
   assert.ok(game.world!.fleets.flat().every((s) => s.thrust === 2 * game.shipById(s.id)!.thrust));
 });
@@ -125,7 +125,7 @@ function centreSwitch(p: BareGame): [string, boolean] | null {
 async function teamMelee(): Promise<BareGame> {
   const p = await openGame();
   p.game.setMode('melee');
-  p.game.setSides('teams');
+  p.game.seating.setSides('teams');
   return p;
 }
 
@@ -143,9 +143,9 @@ test('a duel has no switch for a changing centre', async () => {
 test('with a goal or a mission the centre can\'t be made to change', async () => {
   const p = await teamMelee();
   p.game.setArena({ changing: true });
-  p.game.setGoal({ kind: 'tug' });
+  p.game.seating.setGoal({ kind: 'tug' });
   assert.deepEqual(centreSwitch(p), ['Stays', false]);
-  p.game.setSides('pve');
+  p.game.seating.setSides('pve');
   assert.deepEqual(centreSwitch(p), ['Stays', false]);
 });
 
@@ -181,7 +181,7 @@ test('the browser remembers that the centre changes, also after other hazards ar
 for (const sides of ['free', 'teams'] as const) test(`in a melee (${sides}) with a changing centre, a loss changes it`, async () => {
   const p = await openGame(), { game } = p;
   game.setMode('melee');
-  game.setSides(sides);
+  game.seating.setSides(sides);
   game.setArena({ changing: true });
   game.startMatch({ seed: 1 });
   game.world!.damageShip(game.world!.ships[0], 9999);
@@ -191,7 +191,7 @@ for (const sides of ['free', 'teams'] as const) test(`in a melee (${sides}) with
 test('in a tug of war it never changes, whatever was picked before', async () => {
   const p = await teamMelee(), { game } = p;
   game.setArena({ changing: true });
-  game.setGoal({ kind: 'tug' });
+  game.seating.setGoal({ kind: 'tug' });
   game.startMatch({ seed: 1 });
   assert.equal(game.world!.bodyChanges, false);
 });
@@ -253,7 +253,7 @@ test('a replay shows the fight under its rule', async () => {
   const w = fight(p), { thrust } = w.ships[0].cfg;
   p.destroy(1);
   p.game.setArena({ rule: null });
-  p.game.watchReplay();
-  p.tickUntil(() => !!p.game.replay, 60);
+  p.game.rewatch.watch();
+  p.tickUntil(() => !!p.game.rewatch.replay, 60);
   assert.equal(p.game.shown!.ships[0].cfg.thrust, thrust);
 });

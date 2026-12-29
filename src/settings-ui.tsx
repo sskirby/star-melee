@@ -54,7 +54,7 @@ const OnOff = ({ g, of, label, hint }: GameProps & { of: Switch; label: string; 
     {[true, false].map((on) => <SwitchButton key={String(on)} pressed={settings()[of] === on} onClick={() => g.changeSetting(of, on)}>{on ? 'On' : 'Off'}</SwitchButton>)}
   </Row>);
 
-/** The frames drawn a second, if the player wants to see them: over a fight, and beside the switch for it. Game.updateHud writes it. */
+/** The frames drawn a second, if the player wants to see them: over a fight, and beside the switch for it. HudUpdates (src/hud.ts) writes it. */
 export const FrameRate = ({ className }: { className: string }) => settings().frameRate
   && <div id="fps" data-keep-clear className={cx('pointer-events-none font-mono text-md font-bold text-gold [text-shadow:0_0_4px_var(--color-black)]', className)}></div>;
 

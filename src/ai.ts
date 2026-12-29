@@ -14,13 +14,14 @@ import type { Ability, AbilityType, GameConfig, Input, PowerUpKind, ProjectileAb
 import type { Asteroid, FlagshipState, Moving, SolidBody, Transport, Ward } from './entities.ts';
 import { SLOTS } from './abilities/index.ts';
 import { goesAllRound } from './abilities/projectile.ts';
+import type { Seat } from './seats.ts';
 import { skillLevel, type Skill } from './skill.ts';
 import { aimAgainstDrift, courseOf, separationAfter, speedOf, speedToward, timeOfClosestApproach, timeToMeet } from './motion.ts';
 import { EMPTY_INPUT, isOwn } from './sim/common.ts';
 import { lightPasses } from './sim/beams.ts';
 import { whirledRocks } from './sim/claw.ts';
 import { hullReach, isBehindEscorts, isInNoseLine } from './sim/flagship.ts';
-import { isAimedAt, structures } from './sim/platforms.ts';
+import { isAimedAt, isNeutral, structures } from './sim/platforms.ts';
 import { wayOutOf } from './sim/way-out.ts';
 import { goalOf, shareOfPush, towerOf } from './sim/tug.ts';
 import { incoming, type Incoming } from './sim/ward.ts';
@@ -114,6 +115,10 @@ const AT_REST = {
 } satisfies Partial<Ship>;
 /** Seconds ahead that it foresees where a drifting wreck will be. */
 const WRECK_LOOK_AHEAD = 6;
+/** It leaves the wreck to a computer that is nearer, and to a person only if they are this near to it... */
+const PARTNER_AT_WRECK = 300;
+/** ...or on their way: flying within this angle of straight at it, at this share of their top speed or more. */
+const PARTNER_COURSE = fromDegrees(60), PARTNER_SPEED = 0.3;
 /** The room it leaves between the gate of the others and a wreck that it tows, and the seconds ahead that it looks for it. */
 const GATE_CLEARANCE = 100, GATE_LOOK_AHEAD = 8;
 /** On the way to its own gate, the most seconds' worth of drifting past it that it steers against. */
@@ -137,6 +142,9 @@ const THRUST_CONE = fromDegrees(70);
 
 /** What a pilot carries from one step to the next. A field added to that belongs here, or replays drift after a jump. */
 export type PilotMemory = Pick<AIPilot, 'decision' | 'thinkTimer' | 'aimError' | 'holdingFire' | 'spent' | 'lastUsed' | 'flying' | 'gunFirst' | 'inDanger'>;
+
+/** Does a person sit here? */
+const isPerson = ({ human, computer }: Seat): boolean => !!human && !computer;
 
 /** A rock is nobody's. */
 const NOBODY = -2;
@@ -362,12 +370,19 @@ export class AIPilot {
     return tower && tower.side !== this.ship.side && this.sees(tower) ? tower : null;
   }
 
-  /** Where to meet the wreck that nobody has on a line, if our side has a gate for it and none of us is nearer. */
+  /** Where to meet the wreck that nobody has on a line, if our side has a gate for it and nobody nearer of our side will: a computer always does, a person may be busy with something else. */
   wreckToFetch(): Point | null {
     const w = this.world, s = this.ship, far = (one: Point) => w.arena.distance(one, h), h = w.hulks.find((one) => one.by === null)!;
-    if (!h || w.endTimer !== null || !goalOf(w, s.side) || w.ships.some((one) => one !== s && one.alive && one.side === s.side && far(one) < far(s))) return null;
+    if (!h || w.endTimer !== null || !goalOf(w, s.side) || w.ships.some((one) => one !== s && one.alive && one.side === s.side && far(one) < far(s) && (!isPerson(w.seats[one.player]) || this.goesFor(one, h)))) return null;
     const time = far(s) / Math.max(1, s.cfg.maxSpeed * statMultiplier(s, 'maxSpeedMultiplier') * FETCH_SPEED);
     return time < WRECK_LOOK_AHEAD ? this.onItsOrbit(h, time) : h;
+  }
+
+  /** Does this partner go for the wreck, as far as we can tell? */
+  private goesFor(partner: Ship, wreck: Point): boolean {
+    const { arena } = this.world;
+    return arena.distance(partner, wreck) < PARTNER_AT_WRECK
+      || (speedOf(partner) > partner.cfg.maxSpeed * statMultiplier(partner, 'maxSpeedMultiplier') * PARTNER_SPEED && within(normAngle(courseOf(partner) - arena.bearing(partner, wreck)), PARTNER_COURSE));
   }
 
   /** With the wreck behind us: where to fly so that it goes through our gate, a line's length past that. */
@@ -543,7 +558,9 @@ export class AIPilot {
       }
       steer.heading = turned(toAsteroid, QUARTER_TURN);
       steer.thrust = true;
-      return !(a.kind !== 'asteroid' && a.side === s.side) && ahead && shootsAhead(s.cfg.primary);
+      // (Lasers that aim themselves aren't fired for a platform that is nobody's: see wantBeam in ai/beam.ts. Those for a rock may hit one too.)
+      const spared = a.kind === 'platform' && isNeutral(a) && s.cfg.primary?.type === 'beam' && s.cfg.primary.autoAim;
+      return !(a.kind !== 'asteroid' && a.side === s.side) && !spared && ahead && shootsAhead(s.cfg.primary);
     }
     return false;
   }

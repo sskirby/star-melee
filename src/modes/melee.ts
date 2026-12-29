@@ -1,5 +1,5 @@
 // A melee: up to four players in one fight, each with their whole team, ship after ship, or two teams with a fleet each, or one
-// that takes on a mission (src/missions.ts). Two teams may have a goal besides (src/goals.ts). Who sits down for one, and what they bring, is picked on the menu (MatchFlow); online the room says (src/online.ts, src/melee.ts).
+// that takes on a mission (src/missions.ts). Two teams may have a goal besides (src/goals.ts). Who sits down for one, and what they bring, is picked on the menu (src/melee-seating.ts); online the room says (src/online.ts, src/melee.ts).
 
 import type { PlayerPick } from '../match-flow.ts';
 import { goalFight, type GoalChoice } from '../goals.ts';
@@ -25,26 +25,26 @@ export class MeleeMode extends GameMode {
   enemies: PlayerPick[] = [];
 
   start(seed?: number): void {
-    const { game } = this, { crowd, inTeams, inMission } = game;
+    const { game } = this, { crowd, inTeams, inMission } = game.seating;
     game.enter(this);
-    this.mission = inMission ? game.mission : null;
+    this.mission = inMission ? game.seating.mission : null;
     game.beginScore();
     game.trackMatch();
     const names = seatNames(crowd), pilots = crowd.map(({ human, skill }, i) => ({ human, skill, name: names[i] }));
-    this.newFight(inTeams ? game.fleets.map((f) => f.team) : crowd.map((p) => p.team), pilots, { sides: inTeams ? crowd.map((p) => p.side!) : undefined, goal: game.hasGoal ? game.goal : undefined, mission: this.mission ?? undefined, seed });
+    this.newFight(inTeams ? game.seating.fleets.map((f) => f.team) : crowd.map((p) => p.team), pilots, { sides: inTeams ? crowd.map((p) => p.side!) : undefined, goal: game.seating.hasGoal ? game.seating.goal : undefined, mission: this.mission ?? undefined, seed });
     game.fightCrowd = [...crowd.map((p) => ({ ...p })), ...this.enemies];
     game.beginPlaying();
   }
 
   /** `teams` are each player's ships, or with `sides` each side's, and `pilots` who flies in each seat. Online all the keys come from the host, those of a mission's enemies too. */
-  newFight(teams: string[][], pilots: Pick<Seat, 'human' | 'skill' | 'name'>[], { sides, goal, mission, seed = newSeed() }: MeleeFight = {}): void {
+  newFight(teams: string[][], pilots: Pick<Seat, 'human' | 'computer' | 'skill' | 'name'>[], { sides, goal, mission, seed = newSeed() }: MeleeFight = {}): void {
     const { game } = this, fleets = teams.map((t) => t.map((id) => game.ship(id)));
     this.mission = mission ?? null;
     this.goal = goal && goal.kind !== 'last' ? goal : null;
     this.enemies = [];
     if (mission) {
       const { seats, ...fight } = missionFight(missionRules(game.config), game.config.ships, mission, fleets[OURS], pilots.length, seed), online = !!game.online;
-      game.newWorld(seats.map((seat, i) => ({ ...seat, ...(pilots[i] ?? { human: online }) })), seed, fight);
+      game.newWorld(seats.map((seat, i) => ({ ...seat, ...(pilots[i] ?? { human: online, computer: true }) })), seed, fight);
       this.enemies = seats.slice(pilots.length).map(({ side, skill = 'normal' }) => ({ ...game.firstChoice(1), side, human: false, skill, team: fight.teamFleets[side].map((s) => s.id), filter: '' }));
       return;
     }
@@ -55,9 +55,9 @@ export class MeleeMode extends GameMode {
 
   /** (Online only the host knows whether they are still the same: it tells the others the score.) */
   override contenders(): string[] | null {
-    const { game } = this, { crowd } = game, ids = game.online?.melee?.seatIds ?? playerIds(crowd);
+    const { game } = this, { crowd } = game.seating, ids = game.online?.melee?.seatIds ?? playerIds(crowd);
     if (this.mission) return null;
-    return game.inTeams ? TEAMS.map((_, side) => ids.filter((_, i) => crowd[i].side === side).sort().join(' + ')) : ids;
+    return game.seating.inTeams ? TEAMS.map((_, side) => ids.filter((_, i) => crowd[i].side === side).sort().join(' + ')) : ids;
   }
 
   override placeOf(player: number): number { const { teamed, sides } = this.game.world!; return teamed ? sides[player] : player; }
@@ -80,8 +80,8 @@ export class MeleeMode extends GameMode {
 
   /** (A guest may still be waiting for the host's fleets.) */
   shipsToStart(): ShipConfig[] {
-    const { game } = this, { crowd, fleets } = game;
-    if (!game.inTeams || !fleets.length) return game.firstOfTeams();
+    const { game } = this, { crowd, fleets } = game.seating;
+    if (!game.seating.inTeams || !fleets.length) return game.firstOfTeams();
     return starters(fleets.map((f) => f.team), crowd.map((p) => p.side!)).flatMap((id) => (id ? [game.ship(id)] : []));
   }
 
@@ -90,7 +90,7 @@ export class MeleeMode extends GameMode {
     const { game } = this;
     if (!pick.human) return false;
     const changed = game.pickKeys(pick, k);
-    if (game.inTeams && !game.inMission && game.keys.consume(k.secondary)) game.switchSide(i);
+    if (game.seating.inTeams && !game.seating.inMission && game.keys.consume(k.secondary)) game.seating.switchSide(i);
     return changed;
   }
 }

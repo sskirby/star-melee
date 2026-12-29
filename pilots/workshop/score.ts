@@ -26,3 +26,7 @@ export function byArena(results: readonly Result[], who: number): Map<number, nu
 
 export const percent = (share: number): string => `${Math.round(share * 100)}%`;
 export const inWords = ({ share, range }: Score): string => `${percent(share)} ± ${Math.round(range * 100)}`;
+
+/** A difference between two scores: whether it is more than luck explains, and in points in a hundred. */
+export const beyondLuck = ({ share, range }: Score): boolean => Math.abs(share) > range;
+export const gapInWords = ({ share, range }: Score): string => `${share >= 0 ? '+' : ''}${(share * 100).toFixed(1)} ± ${(range * 100).toFixed(1)}`;

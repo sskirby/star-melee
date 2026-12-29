@@ -1,4 +1,4 @@
-// Sounds are synthesized from config/sound.json (src/audio.ts). These render every
+// Sounds are synthesized from config/sound.json (src/synth.ts). These render every
 // recipe offline and play them live, so a broken recipe or synth change fails here.
 import { test, expect, openGame, tickUntil, waitForGame } from './fixtures.ts';
 import type { Page } from '@playwright/test';
@@ -600,15 +600,15 @@ test('each way a fight can end has its own sound', async ({ page }) => {
   // A run: a fight won within it, then the one that ends it.
   await page.evaluate(() => { const k = window.kirbyMelee; k.showMenu(); k.setMode('gauntlet'); k.startMatch({ seed: 1 }); });
   expect(await end(1)).toEqual(['duelOver']);
-  await page.evaluate(() => { const k = window.kirbyMelee; k.gauntlet.choose(0); for (const s of k.world!.ships) s.invuln = 0; });
+  await page.evaluate(() => { const k = window.kirbyMelee; while (k.state === 'between') k.gauntlet.choose(0); for (const s of k.world!.ships) s.invuln = 0; });
   expect(await end(0)).toEqual(['defeat']);
   // Both teams' ships are lost at once, but one has another: it is the melee that counts.
   await page.evaluate(() => {
     const k = window.kirbyMelee;
     k.showMenu();
     k.setMode('melee');
-    k.setSides('teams');
-    while (k.crowd.length > 2) k.removeSeat(2);
+    k.seating.setSides('teams');
+    while (k.seating.crowd.length > 2) k.seating.removeSeat(2);
     k.startMatch({ seed: 1 });
     const w = k.world!;
     (w.fleets as unknown as unknown[][])[0].length = 1;
@@ -725,6 +725,7 @@ test.describe('on a phone', () => {
   });
 
   test('a thumb that comes and goes elsewhere leaves "Tap for sound" its size until the finger on it lifts', async ({ page }) => {
+    await page.clock.install();
     await openGame(page);
     await page.evaluate(() => window.kirbyMelee.setRendering(false));
     const button = page.locator('#sound-toggle');
@@ -738,7 +739,7 @@ test.describe('on a phone', () => {
     await page.waitForFunction(() => window.kirbyMelee.sound.ready);
     await touch('touchStart', [finger, thumb]);
     await touch('touchEnd', [thumb]);
-    await page.waitForTimeout(500); // lint-ok sleep: longer than the click is waited for
+    await page.clock.runFor(500); // longer than the click is waited for
     expect(await button.boundingBox()).toEqual(before);
     await touch('touchEnd', [finger]);
     await expect(button).not.toContainText('Tap for sound');

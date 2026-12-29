@@ -65,10 +65,10 @@ test('a match with another ship keeps the score', async () => {
 
 test('watching the replay is no reason to read the score out again, or to change it', async () => {
   const p = await twoOneAndADraw(), { game } = p;
-  game.watchReplay();
+  game.rewatch.watch();
   p.tickUntil(() => { p.assertSays('announcer', SCORE); return game.overlay === 'replay'; }, 500); // it never goes away
   p.assertSays('announcer', SCORE);
-  game.endReplay();
+  game.rewatch.end();
   assert.equal(p.text('tally'), 'You 2 – 1 The computer, 1 draw');
   p.assertSays('announcer', SCORE);
 });
@@ -124,8 +124,8 @@ function fight(p: BareGame): void {
 
 /** Press the result screen's replay button and play on until the replay shows. */
 function watch(p: BareGame): void {
-  p.game.watchReplay();
-  p.tickUntil(() => p.game.world === p.game.replay?.world, 200);
+  p.game.rewatch.watch();
+  p.tickUntil(() => p.game.world === p.game.rewatch.replay?.world, 200);
 }
 
 /** A replay of a fight against the computer, as it plays. */
@@ -156,7 +156,7 @@ test('Esc goes from a paused replay back to the result', async () => {
 test('Esc stops a replay that may still be getting ready', async () => {
   const p = await replaying();
   p.press('Escape');
-  p.game.watchReplay();
+  p.game.rewatch.watch();
   p.press('Escape');
   assert.ok(p.shows('over'));
 });
@@ -165,7 +165,7 @@ test('a rematch after a replay ends it', async () => {
   const p = await replaying(), { game } = p;
   p.press('Escape');
   p.press('Enter');
-  assert.deepEqual([game.state, game.replay], ['playing', null]);
+  assert.deepEqual([game.state, game.rewatch.replay], ['playing', null]);
 });
 
 const LEFT = 'Your opponent left the game.';
@@ -207,7 +207,7 @@ async function resultOfFight() {
 async function watchingByKey() {
   const p = await resultOfFight();
   p.press('KeyR');
-  p.tickUntil(() => p.game.world === p.game.replay?.world, 200);
+  p.tickUntil(() => p.game.world === p.game.rewatch.replay?.world, 200);
   return p;
 }
 
@@ -220,9 +220,9 @@ test('R on the result screen watches the replay', async () => {
 });
 
 test('R does not start over a replay that is on, and Esc still goes back to the result', async () => {
-  const p = await watchingByKey(), started = p.game.replay;
+  const p = await watchingByKey(), started = p.game.rewatch.replay;
   p.press('KeyR');
-  assert.equal(p.game.replay, started);
+  assert.equal(p.game.rewatch.replay, started);
   p.press('Escape');
   assert.ok(p.shows('over'));
 });
@@ -238,20 +238,20 @@ for (const [use, change] of [
     p.game.render();
     assert.equal(p.text('btn-replay'), 'Watch replay');
     p.press('KeyR');
-    assert.equal(p.game.replay, null);
+    assert.equal(p.game.rewatch.replay, null);
   });
 }
 
 test('until it shows, a replay is not started over by another click, nor paused by its keys', async () => {
   const p = await openGame(), { game } = p;
   fight(p);
-  game.watchReplay();
-  const replay = game.replay!;
+  game.rewatch.watch();
+  const replay = game.rewatch.replay!;
   replay.catchUp = () => {}; // as on a slow machine
-  game.watchReplay();
+  game.rewatch.watch();
   p.press('Space');
   p.press('KeyH');
-  assert.equal(game.replay, replay);
+  assert.equal(game.rewatch.replay, replay);
   assert.deepEqual([replay.paused, replay.slow], [false, false]);
 });
 
@@ -263,7 +263,7 @@ for (const [what, end] of [
   test(`${what} during a replay ends it`, async () => {
     const p = await replaying(), { game } = p, old = game.world;
     end(game);
-    assert.deepEqual([game.replay, game.resultWorld, !!game.recording?.complete], [null, null, false]);
+    assert.deepEqual([game.rewatch.replay, game.resultWorld, !!game.recording?.complete], [null, null, false]);
     assert.notEqual(game.world, old);
     if (what === 'a match that starts') assert.ok(!p.shows('replay'));
   });

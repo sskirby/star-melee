@@ -1,10 +1,11 @@
 // Shared bits for the unit tests (not a test file itself: `node --test` runs test/*.test.ts).
 import './chance.ts';
 export { readJson } from './read-json.ts';
+import { HeldSeat } from '../src/held-seat.ts';
 import { makeRng } from '../src/util.ts';
 import type { Campaign } from '../src/campaign.ts';
 import type { TweakStorage } from '../src/tweaks.ts';
-import type { Ability, AbilityType, Input, ShipConfig, Slot } from '../src/types.ts';
+import type { Ability, AbilityType, Config, Input, ShipConfig, Slot } from '../src/types.ts';
 
 /** A ship config by id; throws if there is none, so a renamed ship fails loudly. */
 export function shipById(ships: readonly ShipConfig[], id: string): ShipConfig {
@@ -51,3 +52,14 @@ export const memoryStorage = (mem: Map<string, string>): TweakStorage => ({
 
 /** These ships, with none of them, or none of those with these ids, having a signature. */
 export const unsigned = (ships: readonly ShipConfig[], ...ids: string[]): ShipConfig[] => ships.map(({ signature, ...ship }) => (signature && ids.length && !ids.includes(ship.id) ? { ...ship, signature } : ship));
+
+/** Makes the gauntlet of this config a plain line of fights against ships, one after the other with no way to choose, for what has nothing to do with its map. */
+export function inALine<C extends Pick<Config, 'gauntlet'>>(config: C): C {
+  for (const fight of config.gauntlet.fights) { delete fight.stops; delete fight.boss; }
+  return config;
+}
+
+/** The seat that a host keeps for a guest who was lost, for the next minute. */
+export function seatHeld(guest: HeldSeat['guest']): HeldSeat {
+  return Object.assign(new HeldSeat({ goneFor: '', seconds: 60, shutOut: false, kept: true }), { guest });
+}

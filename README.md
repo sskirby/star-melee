@@ -68,11 +68,11 @@ new commits after a `git pull`. To try it on a phone on the same Wi-Fi,
 address to open (anyone on that network can reach it while it runs).
 
 `mise run build` writes the finished site to `dist/`: the page, the game's script,
-three.js and React in a file each (which players keep from most releases to the
+`config/`, three.js and React in a file each (which players keep from most releases to the
 next), PeerJS, Sentry and the config editor with its CodeMirror in files of their own
-that are fetched when needed, the stylesheet, and a plain copy of `config/`. Any static web server can
+that are fetched when needed, and the stylesheet. Any static web server can
 serve `dist/`; `mise run preview` (or `node tools/serve.ts --built`) builds and
-serves it. Browsers won't load the JSON config from a `file://` page.
+serves it. Browsers won't load the scripts of a `file://` page.
 
 All libraries come from npm at the exact versions in `package-lock.json`
 and are bundled into the build, so the game never loads code from a CDN.
@@ -171,9 +171,9 @@ pressed, so a laptop with a touch screen keeps the keyboard.
 
 ## Modding
 
-Everything about combat lives in JSON under `config/`. Reload the page after editing.
-The build copies these files as they are rather than bundling them, so you can also
-edit `config/` in a built copy (`dist/config/`) without rebuilding.
+Everything about combat lives in JSON under `config/`, which is built into the game. Players change it with
+tweaks: in the browser, from an imported file, or from the host of an online game. In a checkout, edit the files themselves:
+`mise run serve` shows the change, and a built copy needs another build.
 
 ### Tweaking config in the browser
 
@@ -204,7 +204,7 @@ page, no server access needed (so it also works on the GitHub Pages copy).
 - Saved and exported tweaks record the config format version. When an update
   renames or moves config fields, old tweaks are carried over automatically
   (`src/migrations.ts`); any that no longer have a place are dropped with a
-  message saying which. If you change the format in a mod or a fork, add a
+  message saying which. If you change the format in a fork, add a
   migration step there.
 - Saving and importing check the result against the schemas in `schemas/`, and say what
   is wrong: a setting that is missing, of the wrong type or out of range, or one the game
@@ -238,13 +238,10 @@ file does (the config editor shows the same note for the field under the cursor)
 
 Any field you leave out of a ship falls back to a default (all but `id` and `name`).
 
-In a built copy, a setting the game needs that another file leaves out is as the game shipped
-with it, and so is all of `net.json`, `sound.json`, `teams.json`, `gauntlet.json`, `campaign.json` or `missions.json` if you delete that file (for
-a silent mod, set `enabled` to `false` in `sound.json`). In a checkout, the files in `config/`
-are themselves the defaults, so keep every file and setting there.
+The other files in `config/` are themselves the defaults, so keep every file and setting there.
 
 `schemas/` has a [JSON Schema](https://json-schema.org/) for each kind of file, made from the
-types in `src/types.ts`, `src/abilities/` and `src/audio.ts` (`mise run docs`). The game checks
+types in `src/types.ts`, `src/abilities/`, `src/audio.ts` and `src/synth.ts` (`mise run docs`). The game checks
 every file it loads against them (`src/schema.ts`), and VS Code uses them to complete and check
 the files as you type (`.vscode/settings.json`).
 
@@ -276,7 +273,7 @@ computer pilot uses them.
 Each ship is one file in `config/ships/`, and that file is the whole ship: stats,
 abilities, AI hints and its model (hull type and colours). To add a ship, copy a
 file, name the file and its `id` the same, and add the id to
-`config/ships/index.json`. `docs/config-reference.md` explains every field.
+`config/ships/index.json` and the file to `src/shipped-config.ts`. `docs/config-reference.md` explains every field.
 
 ### Sound
 
@@ -286,8 +283,9 @@ when something happens. Browsers only allow audio after a key press or click, so
 game is silent until then. The speaker button in the bottom-right corner shows whether
 sound is on, muted, or waiting for a key press, and toggles mute when clicked.
 
-Preview every recipe at `/tools/sound-board.html` (dev server, `mise run serve`): it plays
-each sound, draws its waveform and can play the same sound from `main` to compare.
+Preview every recipe on the [sound board](https://sskirby.github.io/star-melee/tools/sound-board.html), which the
+config editor links to (locally `/tools/sound-board.html`): it plays each sound, your saved tweaks included, draws its
+waveform and compares it with the game's own (on the dev server, `mise run serve`, with `main`'s).
 
 Every `config/sound.json` setting outside the recipes, including every event name, is in
 [docs/config-reference.md](docs/config-reference.md#configsoundjson).
@@ -379,41 +377,51 @@ Esc pauses for everyone, as does the host's game going out of sight.
 
 ## Gauntlet
 
-Pick **Gauntlet** at the top of the menu. One player flies one ship against a line of eight computer ships, each
+Pick **Gauntlet** at the top of the menu. One player flies one ship over a map of eight stops, each
 harder than the last: at first light ships with easy pilots, at the end the strongest ships with hard ones, and more
-hazards. The crew you have left goes on to the next fight, and a fifth of the full crew comes back
-after each win. Then you pick one thing: a repair, or an upgrade that lasts for the whole run. Most make the ship better at something; five change how it plays:
+hazards. The whole map is there from the start, and other every time. Its paths part and meet again, and after each stop you choose your way on it:
+
+- **A ship**: a fight one against one. A win brings one pick (below).
+- **An ace**: a ship that comes nowhere else on the map, with a pilot a level better than the others there. Two picks.
+- **A mission**: raid a convoy, win a tug of war, protect a jump ship, ride out a storm, or hold out until a gate opens and fly into it. One pick, with your ship's signature always on offer.
+  A mission that fails brings nothing, but the run goes on as long as you still have your ship.
+- **The repair dock**: more than half of your crew back, without a fight or points.
+- **The bosses**: the Kraken at stop 4 and the flagship at stop 8. All paths lead to them. The Kraken brings two picks.
+
+The crew you have left goes on to the next stop, and a fifth of the full crew comes back
+after each win. Then you pick: a repair, or an upgrade that lasts for the whole run. Most make the ship better at something; five change how it plays:
 a cheaper main gun that swings from side to side, shots that bounce off rocks at the enemy, mines, burning exhaust, and a ram on the nose. Now and then your ship's **signature** is among them, the same as in the [Campaign](#campaign).
-Instead of any of these you can take the special of the ship you have just beaten, which replaces your own (a later one replaces that). It isn't offered if your battery can't hold the energy for it, or once
+Instead of any of these you can take the special of the ship you have just beaten (the Kraken's too), which replaces your own (a later one replaces that). It isn't offered if your battery can't hold the energy for it, or once
 your signature has changed your own special. When your ship is lost the
 run is over, even if it takes the other one along.
 
 A win is worth 100 points against an easy pilot, 200 against a normal one and 300 against a hard one, times the
 opponent's balance score over your ship's (without its upgrades), and up to half as much again for the crew you
-have left. The menu lists the best ten runs played in this browser; press one to see the upgrades and repairs picked in it. Runs with tweaked rules or ships are not kept.
+have left. Missions and bosses have a score of their own for this. Between two fights, a line under the points says how much came from each. The menu lists the best ten runs played in this browser; press one to see the upgrades and repairs picked in it. Each ship's card shows the best points you have made with it,
+and a tick once it has cleared the gauntlet, with how many ships have beside **Your ship**. Runs with tweaked rules or ships are not kept.
 
-**Today's run**, above the ship list, is the same for everyone: the ship, the opponents and the upgrades on offer. A new one comes every day at midnight in Toronto
+**Today's run**, above the ship list, is the same for everyone: the ship, the map, the opponents and the upgrades on offer. A new one comes every day at midnight in Toronto
 (05:00 UTC). Fly it as often as you like. It has a leaderboard of its own with each player's best run, and the arrows above it lead to the six days before.
 
 **Leaderboard**, next to that list, has the best hundred runs of all players. A big change to the rules starts a new season with an empty list, and the arrows
-above it lead to the seasons before. When a run with at least one win ends, it is
+above it lead to the seasons before. When a run with at least one win ends, the result screen says where it would stand on the list, and it is
 sent by itself under your name, which everyone sees. Without a name, the result screen asks for one first: type it and press **Send to the leaderboard**.
 A run you don't send is kept in the browser for a week, and goes under the name you give later, above the leaderboard or before your next run.
 Change or clear the name above the leaderboard (it is the one you have in online play too). GitHub plays the run again from its keys, and lists it if that comes to
 the same points, usually within a few minutes ([how it works](leaderboard/README.md)). Only runs on the live site can be sent, and one you leave halfway can't.
 Below the leaderboard it says how many runs were sent from that browser: hold **Delete my runs** for a second to erase them. Once the browser's data is cleared, or on another device, the button can't find them.
 
-**Two players** can fly it side by side at one keyboard: press **Two** at the top of the menu, or player 2's special key. Eight pairs of computer ships come,
-both ships of a pair from the scores of that fight, or the nearest if those ships have all come. Each player keeps their own crew and picks their own repairs and upgrades: between fights each chooses with their own up and
-down keys and settles it with their fire key, and the next fight starts once both have. Their shots pass through each other, but hard bumps hurt. A ship that is lost
-in a fight its partner wins is towed home with about a quarter of its crew (`towedCrew` and `crewBackPerWin`). With both lost the run is over. The two have one score, the points of both together, and a list of best
+**Two players** can fly it side by side at one keyboard: press **Two** at the top of the menu, or player 2's special key. Computer ships and aces come in pairs,
+both of a pair from the scores of that stop, or the nearest if those ships have all come, and missions and bosses are made for two. Each player keeps their own crew and picks their own repairs and upgrades: between fights each chooses with their own up and
+down keys and settles it with their fire key, and it goes on once both have. They fly the same way over the map: if they settle on two, chance decides. Their shots pass through each other, but hard bumps hurt. A ship that is lost
+while its partner's isn't is towed home with about a quarter of its crew (`towedCrew` and `crewBackPerWin`). With both lost the run is over. The two have one score, the points of both together, and a list of best
 runs of their own on the result screen. There is no daily run and no leaderboard for two, and on a touch screen without a keyboard they need a device each, online.
 
 **Online** the gauntlet is always the one for two: pick it in the room, and each flies from their own device, by keys or touch, and picks their own repairs and upgrades.
 If the other player loses the connection or leaves, the run waits for them for as long as you like. You can also carry on with a computer wingman, who flies and picks for them, or end the run.
 A guest who comes back gets their ship back, also from the computer. A guest whose host is gone carries on alone.
 
-`config/gauntlet.json` sets the fights, the upgrades, how often signatures and specials of beaten ships are offered, and the points. Each ship's signature is in its own file, `config/ships/<id>.json`. Every setting is in
+`config/gauntlet.json` sets what there can be at each stop, the bosses and missions, the upgrades, how often signatures and specials of beaten ships are offered, and the points. Each ship's signature is in its own file, `config/ships/<id>.json`. Every setting is in
 [docs/config-reference.md](docs/config-reference.md#configgauntletjson).
 
 ## Campaign
@@ -424,10 +432,13 @@ campaign has a new map. It is saved in the browser after every step, and goes on
 You pick how to set off. At first there is one way, with three small ships. The others begin with other ships or with parts on the ark, and each
 has a weak side too: little metal, few ships, or an alarm that has begun to rise. You unlock them by what you do in a campaign, also in
 one that you lose, such as winning five battles with one ship or finishing a quest; the menu says what each asks for and how far you have come. That is kept
-in the browser. With tweaks to the rules or ships in use, nothing is unlocked. They are `start` and `starts` in `config/campaign.json`.
+in the browser. With tweaks to the rules or ships in use, nothing is unlocked. The ways to set off are `start` and `starts` in `config/campaign.json`.
 
 Five of them have a faction behind them, one for each faction. You get three of its ships and no metal, and its homeworld is on the map from the
 first turn. It trusts you a step already, so the ship that others give you to begin with doesn't come on top. The other factions take more trust for each step. You unlock such a start by all three steps of trust with that faction in one campaign.
+
+**Easy**, **Normal** and **Hard** are beside the start that you pick. On Easy the enemies fly a level worse and the alarm rises half as fast by itself; on Hard they fly a level better and it
+rises half as fast again (`difficulty` in `config/campaign.json`). Wins on any of them unlock starts. A start that you have won with says so, with the hardest of them that it was on, and in how few turns you did it.
 
 - **The map** is dark where the ark hasn't been. A **?** is a signal: something is there. Click a hex, or move over the map with your flying keys, to read what
   is known of it: who guards a place you can see from afar, what it gives only once the ark has been there. Space or the big button does what can be done there, and Enter ends the turn: while the ark could still move, or do something where it is, only holding Enter or the End turn button does. The ark goes a few hexes a turn and works at one place a turn.
@@ -470,10 +481,10 @@ first turn. It trusts you a step already, so the ship that others give you to be
 - **The Dominion moves too.** Its patrols go one hex a turn. Where the map is uncovered you see them, and dots show where they are headed. With more alarm, raiders
   set out to take back places you hold, and later the patrols come for the ark. If they catch it, you have to fight them. Meet raiders on their way, or be at the place with your fleet.
   The ark can't slip past any of these ships either, nor past the flagship: moving onto them starts a battle, and without a ship in your fleet it can't go there at all.
-- **The flagship** waits at the far side with far more crew and energy than any other ship. Some planets weaken it once they are free. Whatever you do raises the
-  **alarm**. When it is full, the flagship leaves home, one hex a turn, and all patrols with it: they go where the Dominion last saw the ark, and then look elsewhere.
+- **The flagship** waits at the far side with far more crew and energy than any other ship. Some planets weaken it once they are free. The **alarm** rises a little every
+  turn, and more for most places you take: once the ark has been to one, its panel says by how much. Marks on the alarm's bar show from when raiders and patrols come. When it is full, the flagship leaves home, one hex a turn, and all patrols with it: they go where the Dominion last saw the ark, and then look elsewhere.
   You can go on as before, for as long as you keep out of their way. Dots show where the flagship is headed. If it catches the ark, or you attack it, that is the last battle, and
-  the ark is lost if your whole fleet is. It never goes home again, even if the alarm falls.
+  the ark is lost if your whole fleet is. It never goes home again, even if the alarm falls. Won or lost, the result sums up the whole campaign, beside the map as it was at the end.
 
 A campaign that doesn't fit your tweaks any more, such as one with a ship you took out, stays kept until you undo them or give it up.
 
@@ -498,7 +509,11 @@ Your browser remembers it. Names aren't unique, and nobody checks who uses one.
 If your page reloads or your connection drops in the middle of a match you joined, you get back into it: the
 host's game stands still, keeps your seat for `rejoinSeconds` (30), and goes on from the same spot, paused, once you
 are back. A page that only lost touch tries by itself; otherwise open the invite link again in the same browser. The host can stop
-waiting sooner. (A host's own page can't come back: the match lives there, so its reload still ends the game.)
+waiting sooner.
+
+The host's page can reload too: it opens the same room again, with the match that was on in it, and the others join
+again by themselves (they wait `rejoinSeconds`, as they can't tell a reload from a tab closed for good). If the match can't go on, because
+the game was updated in a way that changes fights, only the room comes back.
 
 While your tab is hidden, its title says when your opponent joins (with a chime for the host) or is ready.
 
@@ -576,7 +591,7 @@ The comment at the top of each file in `src/` says what it is for.
 
 | Folder | Holds |
 |---|---|
-| `src/` | The game. The files at the top level are the World (`sim.ts`), the computer pilot (`ai.ts`), the page's start (`boot.ts`), the rules of the menu and of matches (`match-flow.ts`), the game and its loop (`main.ts`), menus and HUD (`ui.tsx`, with each mode's own screens in the other `*-ui.tsx`), drawing (`render.ts`), sound (`audio.ts`) and online play (`online.ts`, `net.ts`), with what they build on |
+| `src/` | The game. The files at the top level are the World (`sim.ts`), the computer pilot (`ai.ts`), the page's start (`boot.ts`), the rules of the menu and of matches (`match-flow.ts`), the game and its loop (`main.ts`), menus (`ui.tsx`, with each mode's own screens in its `*-ui.tsx`), the HUD (`hud-ui.tsx`, `hud.ts`), drawing (`render.ts`), sound (`audio.ts`, `synth.ts`) and online play (`online.ts`, `net.ts`, `lockstep.ts`), with what they build on |
 | `src/ai/` | When the computer pilot uses each ability, one file per type, and what it sees coming |
 | `src/sim/` | What happens in a step of the simulation, one file per topic. No DOM: the simulation runs in Node too |
 | `src/modes/` | One file per way to play: how it starts, what comes after a fight, who won, and its own keys. |

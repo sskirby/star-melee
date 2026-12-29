@@ -99,23 +99,23 @@ export function teamScore(team: string[], shipById: (id: string) => Scored | und
 /** A sum of scores, as shown: decimal scores add up with rounding noise (20.1 + 21.2 + 19.3 is 60.599999999999994). */
 export const scoreText = (score: number): string => String(Number(score.toPrecision(12)));
 
-/** How a fight ended: each ship's crew (0 = destroyed). */
-export interface DuelResult { crew: number[] }
+/** How a fight ended: each ship's crew (0 = destroyed). `failed`: the players (side 0) didn't do what their mission was, though they still have a ship. */
+export interface DuelResult { crew: number[]; failed?: true }
 
 /**
- * Read the result of a finished fight from its world: a ship that is alive
- * keeps its crew, plus the crew still out in its crewed drones (they fly
+ * Read the result of a finished fight from its world: a ship that is alive,
+ * or flew off as the fight was decided, keeps its crew, plus the crew still out in its crewed drones (they fly
  * home once it is over).
  */
 export function resultOf(world: World): DuelResult {
-  return {
-    crew: world.ships.map((s) => {
-      if (!s.alive) return 0;
-      let c = s.crew;
-      for (const d of world.drones) if (d.alive && d.owner === s && d.ab.crewFromShip) c += Math.max(0, Math.round(d.crew));
-      return Math.min(s.crewMax, Math.max(1, c)); // (crewMax last: the other player refuses more than that, see checkDuelResult)
-    }),
-  };
+  const crew = world.ships.map((s) => {
+    if (!s.alive && !s.left) return 0;
+    let c = s.crew;
+    for (const d of world.drones) if (d.alive && d.owner === s && d.ab.crewFromShip) c += Math.max(0, Math.round(d.crew));
+    return Math.min(s.crewMax, Math.max(1, c)); // (crewMax last: the other player refuses more than that, see checkDuelResult)
+  });
+  const failed = world.winner !== 0 && world.ships.some((s, i) => s.side === 0 && crew[i] > 0);
+  return { crew, ...(failed && { failed }) };
 }
 
 // ---------------------------------------------------------------- online checks
@@ -153,7 +153,7 @@ export function teamFits(team: string[], budget: number, ships: Scored[], rules:
 
 /** The host's result for the fight in progress: crew for each ship, from 0 to its `crewMax`. */
 export function checkDuelResult(msg: unknown, limits: { crewMax: number }[]): DuelResult | null {
-  const crew = (msg as { crew?: unknown } | null | undefined)?.crew;
+  const { crew, failed } = (msg ?? {}) as { crew?: unknown; failed?: unknown };
   if (!Array.isArray(crew) || crew.length !== limits.length) return null;
-  return crew.every((v, i) => typeof v === 'number' && Number.isFinite(v) && v >= 0 && v <= limits[i].crewMax) ? { crew: crew.slice() } : null;
+  return crew.every((v, i) => typeof v === 'number' && Number.isFinite(v) && v >= 0 && v <= limits[i].crewMax) ? { crew: crew.slice(), ...(failed === true && { failed }) } : null;
 }

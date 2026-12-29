@@ -58,7 +58,7 @@ test('a build that is no release has no hash of the rules', async () => assert.e
 
 test('a release knows its rules', async () => {
   const { config } = await release();
-  assert.equal(config.define!.__RULES__, JSON.stringify(rulesHash(await loadConfig(readJson))));
+  assert.equal(config.define!.__RULES__, JSON.stringify(rulesHash(loadConfig(readJson))));
 });
 
 /** The scripts of a build, which writes nothing. `line`: added to the game's code. */
@@ -110,4 +110,11 @@ test('what the page loads at the start leaves out the config editor, with the no
   const early = files.filter((f) => first.has(f.fileName)).flatMap(madeOf);
   assert.ok(early.some((id) => id.endsWith('/src/main.ts')));
   assert.deepEqual(early.filter((id) => NOT_NEEDED_AT_ONCE.test(id)), []);
+});
+
+test('the hull gallery and the sound board are built where the game is', async (t) => {
+  const folder = mkdtempSync(path.join(tmpdir(), 'vite-build-'));
+  t.after(() => rmSync(folder, { recursive: true }));
+  await build({ configFile: FILE, logLevel: 'silent', build: { outDir: folder, sourcemap: false } });
+  for (const page of ['index.html', 'tools/ship-gallery.html', 'tools/sound-board.html']) assert.ok(existsSync(path.join(folder, page)), page);
 });

@@ -4,7 +4,7 @@
 //
 // The host's clock sets the time (`me` 0). A guest (1 and up) or spectator (below 0) plays what the host has told it of.
 
-import { KeyTiming } from './net.ts';
+import { KeyTiming } from './lockstep.ts';
 import { clamp } from './util.ts';
 
 /** With no tick to play for this long, a match is stalled, rather than playing each only just in time (dropOwed). */

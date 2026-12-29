@@ -10,7 +10,7 @@ import { HAZARD_LEVELS } from '../src/hazard-level.ts';
 import { countActive } from '../src/sim/abilities.ts';
 import { isOwn } from '../src/sim/common.ts';
 import { takeTurns } from '../src/sim/ships.ts';
-import { unpackInput } from '../src/net.ts';
+import { unpackInput } from '../src/packed-input.ts';
 import { radians } from '../src/angles.ts';
 import type { Ability, ImprobabilityAbility, ShipConfig, Slot } from '../src/types.ts';
 

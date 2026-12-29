@@ -66,6 +66,33 @@ test('the room to open again after a reload is asked for once, and only just aft
   }
 });
 
+/** A browser that keeps so many characters for a page at most. */
+function keepsUpTo(length: number) {
+  const kept = new Map<string, string>();
+  globalThis.sessionStorage = {
+    getItem: (k: string) => kept.get(k) ?? null, removeItem: (k: string) => { kept.delete(k); },
+    setItem: (k: string, v: string) => { if (v.length > length) throw new DOMException('full', 'QuotaExceededError'); kept.set(k, v); },
+  } as Storage;
+}
+
+test('the room to open again comes with the match that was on in it', () => {
+  keepsUpTo(1000);
+  assert.equal(saveRoomToReopen({ code: 'ABCDE', token: 'x', game: { round: 2 } }), true);
+  assert.deepEqual(takeRoomToReopen(), { code: 'ABCDE', token: 'x', game: { round: 2 } });
+});
+
+test('a match too big for the browser to keep is left out of the room to open again', () => {
+  keepsUpTo(200);
+  assert.equal(saveRoomToReopen({ code: 'ABCDE', token: 'x', game: 'x'.repeat(300) }), true);
+  assert.deepEqual(takeRoomToReopen(), { code: 'ABCDE', token: 'x' });
+});
+
+test('a browser that keeps nothing has no room to open again, and says so', () => {
+  keepsUpTo(0);
+  assert.equal(saveRoomToReopen({ code: 'ABCDE' }), false);
+  assert.equal(takeRoomToReopen(), null);
+});
+
 test('a run joins the best runs another tab saved meanwhile, and those of this page when nothing can be stored', () => {
   const run = (at: number) => ({ at, ship: 'talon_interceptor', points: at, won: 1, of: 8, upgrades: [], repairs: 0 });
   const kept = new Map<string, string>();

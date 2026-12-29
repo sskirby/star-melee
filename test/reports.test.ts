@@ -4,7 +4,6 @@
 import { clearReports, counted, device, logs, sent } from './fakes/reports.ts'; // (first: see there)
 import { beforeEach, test } from 'node:test';
 import assert from 'node:assert/strict';
-import { readFile } from 'node:fs/promises';
 import { openGame } from './bare-game.ts';
 import { room } from './room.ts';
 import { readJson } from './helpers.ts';
@@ -17,7 +16,7 @@ import type { Channel } from '../src/net.ts';
 import type { NetMessage, StartInfo } from '../src/protocol.ts';
 
 // As src/boot.ts does.
-const { ships: SHIPPED } = await readJson('config/ships/index.json') as { ships: string[] };
+const { ships: SHIPPED } = readJson('config/ships/index.json') as { ships: string[] };
 setOwnShips(SHIPPED);
 await loadErrorReporting();
 beforeEach(clearReports);
@@ -52,13 +51,13 @@ test('a new campaign is counted with the start it sets off from', async () => {
   const { game: { campaign } } = await openGame({ saved: { 'kirbyMelee.campaignStarts': '{"unlocked":["deserters"]}' } });
   campaign.pickStart('deserters');
   campaign.startNew(7);
-  assert.deepEqual(counted, ['campaign/start', 'campaign/from/deserters']);
+  assert.deepEqual(counted, ['campaign/start', 'campaign/from/deserters', 'campaign/on/normal']);
 });
 
 test('with a tweak to the campaign the start is not counted, as a player may have named it', async () => {
   const { game: { campaign } } = await openGame({ tweaks: { 'config/campaign.json': { start: { metal: 200 } } } });
   campaign.startNew(7);
-  assert.deepEqual(counted, ['campaign/start']);
+  assert.deepEqual(counted, ['campaign/start', 'campaign/on/normal']);
 });
 
 test('a start is counted when it is unlocked, once', async () => {
@@ -75,7 +74,7 @@ test('a melee at one keyboard is counted too', async () => {
   game.startMatch({ seed: 1 });
   assert.deepEqual(counted, ['match/melee/vs-ai']);
   game.showMenu();
-  game.setSides('teams');
+  game.seating.setSides('teams');
   game.startMatch({ seed: 1 });
   assert.equal(counted.at(-1), 'match/melee-teams/vs-ai');
 });
@@ -84,8 +83,8 @@ test('a melee at one keyboard is counted too', async () => {
 async function flownMission(won: boolean) {
   const p = await openGame(), { game } = p;
   game.setMode('melee');
-  game.setSides('pve');
-  game.setMission({ id: 'kraken', level: 'hard' });
+  game.seating.setSides('pve');
+  game.seating.setMission({ id: 'kraken', level: 'hard' });
   game.startMatch({ seed: 1 });
   const { ships, fleets } = game.world!;
   for (const s of ships) if ((s.side === 1) === won) { (fleets[s.player] as unknown[]).length = s.nth + 1; s.crew = 0; s.alive = false; }
@@ -106,14 +105,14 @@ test('a melee under tweaked missions is reported as tweaked only with a mission'
   const { game } = await openGame({ tweaks: { 'config/campaign.json': { flagship: { name: 'Mine' } } } });
   game.setMode('melee');
   assert.equal(game.fightTweaked, 'no');
-  game.setSides('pve');
+  game.seating.setSides('pve');
   assert.equal(game.fightTweaked, 'yes');
 });
 
 test('a mission is not reported as tweaked when only the rest of the campaign is', async () => {
   const { game } = await openGame({ tweaks: { 'config/campaign.json': { wing: 2 } } });
   game.setMode('melee');
-  game.setSides('pve');
+  game.seating.setSides('pve');
   assert.equal(game.fightTweaked, 'no');
 });
 
@@ -121,8 +120,8 @@ test('a mission is not reported as tweaked when only the rest of the campaign is
 async function flownGoal(kind: GoalKind, how: (w: World) => void) {
   const p = await openGame(), { game } = p;
   game.setMode('melee');
-  game.setSides('teams');
-  game.setGoal({ kind });
+  game.seating.setSides('teams');
+  game.seating.setGoal({ kind });
   game.startMatch({ seed: 1 });
   how(game.world!);
   p.tickUntil(() => game.state === 'over', 600);
@@ -155,12 +154,12 @@ async function flownOnline(setUp: (host: MatchFlow) => void, ends: (w: World) =>
 }
 
 test('how a goal ended is counted once for everyone who plays online', async () => {
-  await flownOnline((host) => { host.setSides('teams'); host.setGoal({ kind: 'convoy' }); }, (w) => { w.convoys[0].caught = 3; });
+  await flownOnline((host) => { host.seating.setSides('teams'); host.seating.setGoal({ kind: 'convoy' }); }, (w) => { w.convoys[0].caught = 3; });
   assert.deepEqual(counted.filter((x) => x.startsWith('goal/')), ['goal/convoy/stopped']);
 });
 
 test('how a mission ended is counted once for everyone who plays online', async () => {
-  await flownOnline((host) => { host.setSides('pve'); host.setMission({ id: 'kraken' }); }, (w) => { for (const s of w.ships) if (s.side === 1) { (w.fleets[s.player] as unknown[]).length = s.nth + 1; s.crew = 0; s.alive = false; } });
+  await flownOnline((host) => { host.seating.setSides('pve'); host.seating.setMission({ id: 'kraken' }); }, (w) => { for (const s of w.ships) if (s.side === 1) { (w.fleets[s.player] as unknown[]).length = s.nth + 1; s.crew = 0; s.alive = false; } });
   assert.deepEqual(counted.filter((x) => x.startsWith('mission/')), ['mission/monster/normal/won']);
 });
 
@@ -175,9 +174,9 @@ for (const [what, tweak, tweaked] of [['convoys', { convoys: { speed: 90 } }, 'y
 test('a melee of two teams under a tweaked convoy is reported as tweaked only with a goal', async () => {
   const { game } = await openGame({ tweaks: { 'config/missions.json': { convoys: { speed: 90 } } } });
   game.setMode('melee');
-  game.setSides('teams');
+  game.seating.setSides('teams');
   assert.equal(game.fightTweaked, 'no');
-  game.setGoal({ kind: 'convoy' });
+  game.seating.setGoal({ kind: 'convoy' });
   assert.equal(game.fightTweaked, 'yes');
 });
 
@@ -189,14 +188,15 @@ test('a fight of the gauntlet is told apart from a duel, with the upgrades of th
   const run = game.gauntlet.run!;
   game.gauntlet.fightOver({ crew: [run.ship.crew, 0] } as never);
   game.gauntlet.choose(0);
+  game.gauntlet.choose(0); // (the way)
   logs.length = 0;
   p.destroy(0);
-  assert.deepEqual(logs.map(({ attributes }) => [attributes.mode, attributes.gauntlet_fight, attributes.upgrades]), [['gauntlet', '2', run.upgrades[0].id]]);
+  assert.deepEqual(logs.map(({ attributes }) => [attributes.mode, attributes.gauntlet_fight, attributes.gauntlet_stop, attributes.upgrades]), [['gauntlet', '2', run.stop.kind, run.upgrades[0].id]]);
   assert.ok(counted.includes('match/gauntlet/vs-ai'));
 });
 
 test('a fight with a ship of the player\'s own is reported as tweaked, and the ship as custom', async () => {
-  const mine = await readJson('config/ships/talon_interceptor.json') as object;
+  const mine = readJson('config/ships/talon_interceptor.json') as object;
   const p = await openGame({ tweaks: { 'config/ships/my_ship.json': { ...mine, id: 'my_ship' }, 'config/ships/index.json': { ships: [...SHIPPED, 'my_ship'] } } }), { game } = p;
   game.startMatch({ ships: ['my_ship', 'talon_interceptor'], humans: [true, true], seed: 1 });
   for (let i = 0; i < 40; i++) game.matchStats!.frame(16);
@@ -218,14 +218,9 @@ test('a battle under tweaked campaign rules is reported as tweaked, a duel besid
 /** A connection with nobody at the other end. */
 const nobody = (): Channel => ({ send() {}, close() {}, onMessage() {}, onClose() {} });
 
-test('online, the config in use says whether a fight is tweaked, whatever is saved meanwhile', async (t) => {
-  t.mock.method(globalThis, 'fetch', async (path: string) => new Response(await readFile(path)));
-  const p = await openGame(), { game } = p, own = { 'config/game.json': { combat: { repeatsPerSecond: 5 } } };
+test('online, the config in use says whether a fight is tweaked, whatever its player has saved', async () => {
+  const own = { 'config/game.json': { combat: { repeatsPerSecond: 5 } } }, p = await openGame({ tweaks: own }), { game } = p;
   game.connectOnline(nobody(), 1, 'TEST');
-  assert.equal(game.fightTweaked, 'no');
-  // A save of the guest's own that lands now is for later.
-  await game.applyTweaks(own);
-  assert.equal(game.fightTweaked, 'no');
   for (const [files, tweaked, note] of [
     [own, 'yes', 'Playing with the host\'s config tweaks for this game.'],
     [{ 'config/controls.json': { mute: 'KeyN' } }, 'no', 'Playing with the host\'s config (no tweaks).'],

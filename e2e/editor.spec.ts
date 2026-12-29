@@ -3,6 +3,7 @@
 import { test, expect, hold, openGame, waitForGame, editorText, setEditorText, savedTweaks, TWEAKS_KEY } from './fixtures.ts';
 import { readFile } from 'node:fs/promises';
 import { CONFIG_VERSION } from '../src/migrations.ts';
+import { exportTweaks } from '../src/tweaks.ts';
 import type { Page } from '@playwright/test';
 
 const TALON = 'config/ships/talon_interceptor.json';
@@ -134,8 +135,13 @@ test('restore default and reset all', async ({ page }) => {
 test('copy a ship into a new one that can be picked', async ({ page }) => {
   await openGame(page);
   await openEditor(page, TALON);
-  await page.fill('#tweaks .new-id', 'my_talon');
+  const id = page.locator('#tweaks .new-id');
+  await id.fill('not an id');
   await page.click('#tweaks .btn-copy');
+  await expect(id, 'kept, to be mended').toHaveValue('not an id');
+  await id.fill('my_talon');
+  await page.click('#tweaks .btn-copy');
+  await expect(id).toHaveValue('');
   await expect(page.locator('#tweaks .path')).toHaveText('config/ships/my_talon.json');
   await saveAndReload(page);
   expect((await shipCfg(page, 'my_talon'))?.name).toBe('Talon Interceptor II');
@@ -184,13 +190,6 @@ test('export, then import into a fresh browser', async ({ page, browser }) => {
   await ctx.close();
 });
 
-/** Hold back the config files this page asks for from now on, until the returned function is called. */
-async function holdConfig(page: Page): Promise<() => Promise<void>> {
-  let release!: () => void;
-  const released = new Promise<void>((resolve) => { release = resolve; });
-  await page.route('**/config/**', async (route) => { await released; await route.continue(); });
-  return async () => { release(); await page.waitForFunction(() => window.kirbyMelee?.editor?.saving === false); }; // (which, unlike evaluate, outlives the page: a save can load it afresh)
-}
 const withCrew = (text: string, crew: number) => text.replace(/"crew": \d+/, `"crew": ${crew}`);
 const tweaksFile = (files: object, configVersion = CONFIG_VERSION) => ({ name: 'tweaks.json', mimeType: 'application/json', buffer: Buffer.from(JSON.stringify({ format: 'kirby-melee-tweaks', version: 1, configVersion, files })) });
 
@@ -224,7 +223,8 @@ test('Save anyway is there while it is offered, and pressing it leaves the keybo
   await expect(anyway).toBeHidden();
   await page.click('#tweaks .btn-save');
   await expect(anyway).toBeVisible();
-  await page.evaluate(() => { window.kirbyMelee.editor!.edits.mayReload = () => false; });
+  // As for an online host, whose page doesn't reload.
+  await page.evaluate(() => { Object.assign(window.kirbyMelee.editor!.edits, { live: true, apply: () => '' }); });
   await anyway.focus();
   await page.keyboard.press('Enter');
   await expect(status).toHaveText(/^Saved\./);
@@ -232,17 +232,10 @@ test('Save anyway is there while it is offered, and pressing it leaves the keybo
   expect(await savedTweaks(page)).toEqual({ 'config/teams.json': { budgetStop: 5, drawSlack: 3 } });
 });
 
-test("a mistake in a mod's own file is not put down to the player's tweaks", async ({ page }) => {
-  await page.route(`**/${TALON}`, async (route) => { const response = await route.fetch(); await route.fulfill({ response, json: { ...(await response.json()), modField: 1 } }); });
-  const warned = page.waitForEvent('console', (m) => m.type() === 'warning' && m.text().includes('modField'));
-  await openGame(page, { tweaks: { 'config/teams.json': { budgetStep: 10 } } });
-  await warned; // for whoever made the mod
-  await expect(page.locator('#menu')).toBeVisible();
-  await expect(page.locator('#toast')).toHaveCount(0);
-  await openEditor(page, TALON);
-  await setEditorText(page, withCrew(await editorText(page), 30));
-  await saveAndReload(page);
-  expect((await shipCfg(page, 'talon_interceptor'))?.crew).toBe(30);
+test('a mistake in the config that the game can live with is noted in the console, for whoever edits the files', async ({ page }) => {
+  const noted = page.waitForEvent('console', (m) => m.type() === 'warning' && m.text().includes('budgetStop'));
+  await openGame(page, { tweaks: { 'config/teams.json': { budgetStop: 5 } } });
+  await noted;
 });
 
 test('an error after the menu is up offers a way out in its place, which the keyboard can press', async ({ page }) => {
@@ -357,22 +350,6 @@ test('a browser that blocks saved data still starts the game, and saving tweaks 
   await expect(page.locator('#tweaks .status')).toHaveText(/block saved data/);
   expect(await editorText(page)).toBe(edited);
   await expect(page.locator(`#tweaks .files button.draft[title^="${TALON}"]`)).toBeVisible(); // still there to save
-});
-
-test('Tab, typing, Undo and the restore arrow do nothing while a file loads', async ({ page }) => {
-  await openGame(page, { tweaks: { [TALON]: { crew: 30 } } });
-  await openEditor(page, TALON);
-  await setEditorText(page, `${await editorText(page)} `);
-  const before = await editorText(page);
-  const release = await holdConfig(page);
-  await page.locator('#tweaks .files button[title^="config/ships/dominion_wedge.json"]').click();
-  await page.locator('#tweaks .cm-content').press('Tab');
-  for (const keys of ['x', 'ControlOrMeta+z', 'ControlOrMeta+u', 'ControlOrMeta+u', 'Alt+u']) await page.locator('#tweaks .cm-content').press(keys);
-  await page.locator('#tweaks .numbers .undo').first().dispatchEvent('click');
-  expect(await editorText(page)).toBe(before);
-  await release();
-  await expect(page.locator('#tweaks .path')).toHaveText('config/ships/dominion_wedge.json');
-  await expect(page.locator('#tweaks .files button.draft')).toHaveAttribute('title', new RegExp(TALON)); // and no other
 });
 
 test('Ctrl+S saves, also after picking another file', async ({ page }) => {
@@ -574,4 +551,47 @@ test('the editor explains the field under the cursor', async ({ page }) => {
   await page.locator('#tweaks .cm-line', { hasText: '"turnRate"' }).first().locator('.tok-propertyName').click();
   await expect(help.locator('.field')).toHaveText('turnRate');
   await expect(help.locator('.doc')).toContainText('degrees per second');
+});
+
+test('a ship file links to the hull gallery, which shows the saved tweaks', async ({ page, context }) => {
+  await openGame(page, { tweaks: { [TALON]: { name: 'My Talon' } } });
+  await openEditor(page, TALON);
+  const [gallery] = await Promise.all([context.waitForEvent('page'), page.click('#tweaks .preview')]);
+  await expect(gallery.locator('#labels')).toContainText('My Talon', { timeout: 60_000 });
+  await expect(gallery.locator('#note')).toHaveText('With your saved config tweaks.');
+});
+
+test('the sound file links to the sound board, which plays the recipes', async ({ page, context }) => {
+  await openGame(page);
+  await openEditor(page, 'config/sound.json');
+  const [board] = await Promise.all([context.waitForEvent('page'), page.click('#tweaks .preview')]);
+  await board.locator('.card button').first().click();
+  await expect(board.locator('.card .stats').first()).toContainText('peak');
+  await selectFile(page, 'config/game.json');
+  await expect(page.locator('#tweaks .preview')).toBeHidden();
+});
+
+// (With saved tweaks, so that the note has a line under the ships; and an address that names a ship that is gone, which shows them all.)
+for (const [width, height] of [[1024, 650], [667, 311]]) {
+  test(`every name in the hull gallery is on screen, above the note, at ${width}x${height}`, async ({ page }) => {
+    await page.setViewportSize({ width, height });
+    await page.addInitScript(([key, value]) => localStorage.setItem(key, value), [TWEAKS_KEY, JSON.stringify(exportTweaks({ [TALON]: { crew: 31 } }))]);
+    await page.goto('tools/ship-gallery.html?spin=0&only=gone');
+    await expect(page.locator('#labels div').last()).toHaveAttribute('style', /left/, { timeout: 60_000 });
+    const floor = (await page.locator('#note').boundingBox())!.y;
+    const labels = await page.locator('#labels div').evaluateAll((all) => all.map((l) => ({ name: l.textContent, ...l.getBoundingClientRect().toJSON() })));
+    expect(labels.length).toBeGreaterThan(30);
+    expect(labels.filter((r) => r.left < 0 || r.right > width || r.top < 0 || r.bottom > floor).map((r) => r.name)).toEqual([]);
+  });
+}
+
+test('the sound board compares with the default only a sound of the game that a tweak changes', async ({ page }) => {
+  const tweaks = exportTweaks({ 'config/sound.json': { sounds: { blaster: { volume: 0.2 }, mine_own: { layers: [{ wave: 'sine', freq: 440, duration: 0.1 }] } } } });
+  await page.addInitScript(([key, value]) => localStorage.setItem(key, value), [TWEAKS_KEY, JSON.stringify(tweaks)]);
+  await page.goto('tools/sound-board.html');
+  const compare = (name: string) => page.locator(`.card[data-name="${name}"] button`, { hasText: 'Compare with default' });
+  await expect(compare('blaster')).toHaveCount(1);
+  await expect(page.locator('.card[data-name="mine_own"]')).toHaveCount(1);
+  await expect(compare('mine_own')).toHaveCount(0);
+  await expect(compare('railgun')).toHaveCount(0);
 });

@@ -211,7 +211,7 @@ test('a duel after practising is an ordinary one', async () => {
   assert.equal(p.shows('practice-bar'), false);
   p.destroy(1);
   assert.equal(game.state, 'over');
-  assert.ok(game.canReplay);
+  assert.ok(game.rewatch.possible);
 });
 
 /** On the range in the Red Marlin, with the menu's list filtered to "marlin" and sorted by name. `ids`: all ships in that order. */
@@ -308,7 +308,7 @@ test('from Random the steps go on from the ship that was drawn', async () => {
 });
 
 test('a key that does something else changes no ships, and no button names it', async () => {
-  const { players: [one, two] } = await readJson('config/controls.json') as ControlsConfig;
+  const { players: [one, two] } = readJson('config/controls.json') as ControlsConfig;
   for (const controls of [{ players: [{ ...one, primary: 'KeyN' }, two] }, { mode: 'KeyN' }, { pause: 'KeyN' }, { mute: 'KeyN' }]) {
     const p = await onTheRange('red_marlin', 'iron_swarm', { tweaks: { 'config/controls.json': controls } });
     assert.deepEqual(p.buttons('practice-bar'), ['‹ Previous ship (B)', 'Next ship ›'], JSON.stringify(controls));

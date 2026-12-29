@@ -1,12 +1,12 @@
 // Hosting and joining (NetLink): each way it can fail says which step failed and why,
 // in words a player can act on. PeerJS is replaced by a stand-in the tests drive.
 import './chance.ts';
-import { test } from 'node:test';
+import { beforeEach, afterEach, mock, test } from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { NetLink, PeerChannel, JoinError, joinError, playersCanMend, linkCode, NO_GAME, KEYS_BUFFER_LIMIT, type BrokerState, type Channel, type JoinStage } from '../src/net.ts';
 import type { NetConfig } from '../src/types.ts';
-import { OnlineLobby } from '../src/online.ts';
+import { OnlineLobby } from '../src/online-lobby.ts';
 import type { Game } from '../src/main.ts';
 import { withoutInviteCode, withoutPrivateNames, setOwnShips } from '../src/telemetry.ts';
 import type { Peer as PeerType } from 'peerjs';
@@ -19,7 +19,7 @@ const NET: NetConfig = {
   inputDelayMs: 100, adaptiveDelay: true, minInputDelayMs: 50, maxInputDelayMs: 300, delayMarginMs: 30, delayWindowSeconds: 10,
   hashCheckSeconds: 1, waitingNoticeSeconds: 0.5, connectTimeoutSeconds: 60, pingSeconds: 1, awaySeconds: 60, rejoinSeconds: 30, maxSpectators: 8,
 };
-/** For a test that waits for the timeout. The rest keep a long one, or a busy machine could time them out. */
+/** For a test that waits for the timeout. */
 const IMPATIENT: NetConfig = { ...NET, connectTimeoutSeconds: 0.05 };
 
 class TestLink extends NetLink {
@@ -34,8 +34,15 @@ class TestLink extends NetLink {
   }
 }
 
-const tick = () => new Promise((r) => setTimeout(r, 0));
-const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms)); // lint-ok sleep: for timers of this same process, which fire in order however slow the machine is
+// Time passes only when a test says so.
+beforeEach(() => {
+  mock.timers.enable({ apis: ['setTimeout'] });
+  const { setTimeout } = globalThis;
+  globalThis.setTimeout = ((fn: () => void, ms = 0) => setTimeout(fn, ms)) as typeof setTimeout; // (node's own never runs one without a time)
+});
+afterEach(() => { mock.timers.reset(); });
+const sleep = async (ms: number) => { mock.timers.tick(ms); await new Promise(setImmediate); };
+const tick = () => sleep(1); // (what a timer without a time takes)
 
 /** Join, and give the test the guest's peer and connection once they exist. */
 async function joining(link: TestLink, code = 'ABCDE') {
@@ -53,6 +60,14 @@ async function failure(p: Promise<unknown>): Promise<JoinError> {
   const err = await p.then(() => assert.fail('should not have connected'), (e: unknown) => e);
   assert.ok(err instanceof JoinError, `a JoinError, not ${String(err)}`);
   return err;
+}
+
+/** ...once it has run out of time (IMPATIENT). */
+async function timeout(p: Promise<unknown>): Promise<JoinError> {
+  const failed = failure(p);
+  await tick();
+  await sleep(100);
+  return failed;
 }
 
 test('a code nobody hosts: the broker says so, and so do we', async () => {
@@ -83,14 +98,14 @@ test('a connection that closes before it opens is a connection that could not ge
 
 test('a connection that never opens times out at the connect step', async () => {
   const { result } = await joining(new TestLink(IMPATIENT));
-  const err = await failure(result);
+  const err = await timeout(result);
   assert.deepEqual([err.stage, err.kind], ['connect', 'timeout']);
   assertSays(err.message, 'direct connection');
 });
 
 test('the matchmaking server: no answer, or an error, fail at the server step', async () => {
   FakePeer.server = () => {}; // never opens
-  let err = await failure(new TestLink(IMPATIENT).join('ABCDE'));
+  let err = await timeout(new TestLink(IMPATIENT).join('ABCDE'));
   assert.deepEqual([err.stage, err.kind], ['server', 'timeout']);
   assert.ok(FakePeer.made.at(-1)!.destroyed);
 
@@ -112,7 +127,7 @@ test('the host\'s answer: welcome, full, an older build, or silence', async () =
     [{ type: 'hello', v: 1, config: 'x' }, 'version'],
     [null, 'timeout'],
   ] as const) {
-    const link = new TestLink(answer ? NET : { ...NET, connectTimeoutSeconds: 1 }); // (long enough to connect first, on a busy machine too)
+    const link = new TestLink(answer ? NET : IMPATIENT);
     const { result, conn } = await joining(link);
     conn.opens();
     await tick();
@@ -121,7 +136,7 @@ test('the host\'s answer: welcome, full, an older build, or silence', async () =
       assert.deepEqual(await result, { code: 'ABCDE', role: 'watch' });
       continue;
     }
-    const err = await failure(result);
+    const err = await (answer ? failure : timeout)(result);
     assert.deepEqual([err.stage, err.kind], ['answer', expected]);
     assert.deepEqual(link.stages, ['library', 'server', 'connect', 'answer']);
   }
@@ -162,8 +177,7 @@ test('a host whose room code someone else has draws another, and gives up if eve
   assert.deepEqual([err.stage, FakePeer.made.length], ['server', 5]);
 });
 
-test('a host whose page reloaded gets its old room code back, once the matchmaking server has let go of it, or else a new one', async (t) => {
-  t.mock.timers.enable({ apis: ['setTimeout'] });
+test('a host whose page reloaded gets its old room code back, once the matchmaking server has let go of it, or else a new one', async () => {
   let waits = 0; // of a second, between tries
   /** The server refuses `code` so many times. Returns the code the host gets. */
   const opens = async (refusals: number) => {
@@ -173,7 +187,7 @@ test('a host whose page reloaded gets its old room code back, once the matchmaki
     let code = '';
     waits = 0;
     void link.host(() => {}, { code: 'ABCDE' }).then((c) => { code = c; });
-    for (let i = 0; i < 200 && !code; i++) { await Promise.resolve(); if (i % 20 === 19) { t.mock.timers.tick(1000); waits++; } }
+    for (let i = 0; i < 200 && !code; i++) { await Promise.resolve(); if (i % 20 === 19) { mock.timers.tick(1000); waits++; } }
     link.close();
     return code;
   };
@@ -203,6 +217,7 @@ test('a room opened again keeps the seat a while for the guest who had it: who w
     return { link, knock };
   };
   let { link, knock } = await open();
+  assert.equal(link.seatFree, false);
   assert.deepEqual(await knock('watcher'), ['full', 0]);
   assert.deepEqual(await knock('guest'), ['welcome', 1]);
   link.freeSeat(); // they came and left: anyone may play now
@@ -546,11 +561,11 @@ async function guestWithToken() {
   FakePeer.made = [];
   await link.host(() => { begun.joins++; });
   link.onSpectator = (ch) => { watching.push(ch.token); return true; };
-  const knock = async (token?: unknown) => {
+  const knock = async (token?: unknown, watch?: boolean) => {
     const conn = new FakeConn();
     FakePeer.made.at(-1)!.emit('connection', conn);
     conn.opens();
-    conn.emit('data', { type: 'ask', token });
+    conn.emit('data', { type: 'ask', token, watch });
     await tick();
     return conn;
   };
@@ -621,6 +636,29 @@ test('a guest lost without the host noticing gets the seat as it knocks', async 
   link.close();
 });
 
+test('someone who only wants to watch does, also with the seat free', async () => {
+  const { link, begun, watching, knock } = await guestWithToken();
+  link.freeSeat();
+  await knock('other', true);
+  assert.deepEqual([begun.joins, watching, link.seatFree], [1, ['other'], true]);
+  link.close();
+});
+
+test('a host whose page reloaded in a match keeps the seat for the guest who had it before', async () => {
+  const link = new TestLink();
+  let joins = 0;
+  FakePeer.made = [];
+  await link.host(() => { joins++; }, { code: 'ABCDE', token: 'mine' });
+  link.holdSeat('mine');
+  const guest = new FakeConn();
+  FakePeer.made.at(-1)!.emit('connection', guest);
+  guest.opens();
+  guest.emit('data', { type: 'ask', token: 'mine' });
+  await tick();
+  assert.deepEqual([joins, guest.sent], [1, [{ type: 'welcome', role: 'play', back: true }]]);
+  link.close();
+});
+
 test('a seat given up on is anyone\'s, though strangers knocked meanwhile, and the token is worth nothing more', async () => {
   const { link, begun, knock } = await seatKept();
   await knock('other');
@@ -652,6 +690,20 @@ test('the joiner asks as soon as its connection opens', async () => {
   assert.deepEqual(conn.sent, [{ type: 'ask' }]);
   conn.emit('data', { type: 'welcome', role: 'play' });
   await result;
+});
+
+test('a joiner who only wants to watch says so', async () => {
+  const link = new TestLink();
+  FakePeer.made = [];
+  const result = link.join('ABCDE', 'mine', true);
+  await tick();
+  await tick();
+  const conn = FakePeer.made[0].conns[0];
+  conn.opens();
+  assert.deepEqual(conn.sent, [{ type: 'ask', token: 'mine', watch: true }]);
+  conn.emit('data', { type: 'welcome', role: 'watch' });
+  assert.equal((await result).role, 'watch');
+  link.close();
 });
 
 /** A guest that has joined a game as a player. */
@@ -747,7 +799,7 @@ test('anything else PeerJS throws keeps its own words', () => {
 });
 
 test('what players can mend themselves, such as a wrong code or an old copy, is told apart from errors', () => {
-  const theirs = ['peer-unavailable', 'full', 'timeout', 'older', 'newer', 'version', 'load', 'download', 'lost', 'network', 'socket-closed', 'disconnected', 'closed', 'negotiation-failed', 'connection-closed', 'browser-incompatible'];
+  const theirs = ['peer-unavailable', 'full', 'timeout', 'older', 'newer', 'version', 'load', 'lost', 'network', 'socket-closed', 'disconnected', 'closed', 'negotiation-failed', 'connection-closed', 'browser-incompatible'];
   const ours = ['server-error', 'socket-error', 'codes-taken', 'config', 'tweaks', 'webrtc', 'message-too-big', 'not-open-yet', 'invalid-key', 'error'];
   assert.deepEqual([...theirs, ...ours].filter((kind) => playersCanMend(kind)), theirs);
 });

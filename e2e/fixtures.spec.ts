@@ -54,7 +54,7 @@ const draws = (page: Page) => page.evaluate(() => {
 });
 
 test('chance gives every page the same numbers, also once it is loaded again, but no two the same room code', async ({ page, context }) => {
-  const file = '/config/game.json'; // (no game there, which would draw too)
+  const file = '/arena-fights.json'; // (no game there, which would draw too)
   await page.goto(file);
   const first = await draws(page), other = await context.newPage();
   await page.reload();
@@ -68,7 +68,7 @@ test('chance gives every page the same numbers, also once it is loaded again, bu
 
 test('the teams that the game draws are the same each time it is opened', async ({ page }) => {
   await openGame(page);
-  const teams = () => page.evaluate(() => window.kirbyMelee.crowd.map((p) => String(p.team)));
+  const teams = () => page.evaluate(() => window.kirbyMelee.seating.crowd.map((p) => String(p.team)));
   await page.evaluate(() => window.kirbyMelee.setMode('melee'));
   await page.reload(); // (from now on it opens on the melee, and draws its teams at once)
   await waitForGame(page);

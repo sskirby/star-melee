@@ -109,4 +109,4 @@ after the fight. `Math.random()` gives the same numbers in every fight.
 - If loading the code or `start` fails, the ship does nothing for the whole fight.
 - If a decision fails or goes over a limit, the ship does nothing until the next one. (Code that crashes the engine itself flies nothing for the rest of the fight.) The result counts how often that happened.
 - `log(...)` (or `console.log`) keeps up to 60 lines a fight, for you to read afterwards.
-- A pilot is disqualified if its code runs for more than 15 minutes in all in one fight. The limit on work keeps you far from that, unless you have built-in functions go through huge arrays over and over.
+- A pilot is disqualified if its code runs for more than 15 minutes of processor time in all in one fight. The limit on work keeps you far from that, unless you have built-in functions go through huge arrays over and over.

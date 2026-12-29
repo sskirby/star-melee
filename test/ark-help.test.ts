@@ -6,7 +6,8 @@ import { teamSeats, type Seat } from '../src/seats.ts';
 import { AIPilot } from '../src/ai.ts';
 import { degrees, toRadians } from '../src/angles.ts';
 import { canHelp, crewCallsFor, HELP_KINDS, nextInReserve, sendHelp, type HelpKind } from '../src/ark-help.ts';
-import { Campaign, campaignRules, crewLeft, flewIn } from '../src/campaign.ts';
+import { Campaign, campaignRules } from '../src/campaign.ts';
+import { crewLeft, flewIn } from '../src/campaign-battle.ts';
 import { hashWorld } from '../src/netstate.ts';
 import { Recording, Replay } from '../src/replay.ts';
 import { World } from '../src/sim.ts';
@@ -19,7 +20,7 @@ import { openGame, type BareGame } from './bare-game.ts';
 import { ability, readJson, wellEquipped } from './helpers.ts';
 import type { ControlsConfig, PlayerKeys } from '../src/types.ts';
 
-const loaded = await loadConfig(readJson), { ships } = loaded, campaign = campaignRules(loaded), { help } = campaign;
+const loaded = loadConfig(readJson), { ships } = loaded, campaign = campaignRules(loaded), { help } = campaign;
 const A = byId('iron_swarm'), B = byId('chrome_raider'), C = byId('talon_interceptor');
 
 /** Ships of the ark against two of the Dominion, three seats at most on its side: a fourth ship is in reserve. */
@@ -559,6 +560,8 @@ for (const [fleet, dots] of [[4, 1], [5, 2], [8, 0]]) {
 test('the result does not name the empty seat', async () => {
   const { p } = await flown();
   p.destroy(3, 4, 5);
+  p.game.campaign.run!.state.over = null; // (once the campaign is won, the result shows the whole of it instead)
+  p.game.render();
   assert.ok(p.html('id="over"').includes('You, Wing 2 and Wing 3<'), p.html('id="over"'));
 });
 
@@ -668,14 +671,14 @@ test('far apart, 4 asks the ark for a crate and 2, which is thrust, for nothing'
   assert.equal(world.powerUps.length, 1);
 });
 
-test('keys saved before the ark had one: E stays what it was, and the ark goes without', async () => {
-  const { controls } = await loadConfig(readJson), [one, ...others] = controls.players, players = [{ ...one, secondary: 'KeyE' }, ...others];
+test('keys saved before the ark had one: E stays what it was, and the ark goes without', () => {
+  const { controls } = loadConfig(readJson), [one, ...others] = controls.players, players = [{ ...one, secondary: 'KeyE' }, ...others];
   assert.equal(controlsFor({ keyLayout: 'custom', customKeys: { players } }, controls).ark, undefined);
   assert.equal(controlsFor({ keyLayout: 'custom', customKeys: { mode: 'KeyE' } }, controls).ark, undefined);
   assert.equal(controlsFor({ keyLayout: 'custom', customKeys: {} }, controls).ark, 'KeyE');
   // A tweak that does the same is no problem to report.
   const problems: unknown[] = [];
-  await loadConfig(async (file) => { const json = await readJson(file); return file.endsWith('controls.json') ? { ...json as object, players } : json; }, (found) => { problems.push(...found); });
+  loadConfig((file) => { const json = readJson(file); return file.endsWith('controls.json') ? { ...json as object, players } : json; }, (found) => { problems.push(...found); });
   assert.deepEqual(problems, []);
 });
 

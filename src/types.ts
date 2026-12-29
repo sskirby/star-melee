@@ -1,9 +1,9 @@
 // The shapes of the JSON in config/, after src/config.ts has filled in defaults.
-// The files are fetched at run time (so mods work on a built copy), which means
+// Players' tweaks, an imported file's and an online host's go on top at run time, which means
 // these types describe what the game expects, not what it is guaranteed to get.
 // `mise run docs` turns them into the JSON schemas in schemas/, which src/schema.ts
 // checks every loaded file against before the game uses it. So a type here is also a
-// rule for players: a field without `?` has to be there (one that is left out is filled in from the
+// rule for players: a field without `?` has to be there (one that a tweak removes is filled in from the
 // shipped file, or for a ship from src/config-defaults.ts),
 // and a number that breaks the game out of some range needs a type below that says so.
 
@@ -633,7 +633,7 @@ export interface Gear {
     /** @minimum 3 */
     shots: Count;
   };
-  bankShot?: { bounces: Count };
+  bankShot?: { bounces: Count; damageMultiplier?: Positive };
   mineLayer?: {
     damage: Positive;
     triggerRadius: Positive;
@@ -685,12 +685,35 @@ export interface GauntletUpgrade {
   fit?: Gear;
 }
 
-/** One fight of a gauntlet: who comes, and where. */
+/** What a stop on the map of a gauntlet can be: a plain fight, one with a stronger ship and pilot, a mission, a boss, or a dock that brings crew back. */
+export type StopKind = 'ship' | 'ace' | 'mission' | 'boss' | 'dock';
+
+/** One column of a gauntlet's map: who comes there, and where. */
 export interface GauntletFight {
   /** The balance scores its ship may have. */
   score: NonNegativeRange;
   skill: Skill;
   hazards: HazardLevel;
+  /**
+   * @minItems 1
+   * @maxItems 5
+   * @uniqueItems true
+   */
+  stops?: StopKind[];
+  boss?: GauntletMission;
+}
+
+/** A mission of config/missions.json as a gauntlet has it, or its own raid on a convoy ("convoy") or tug of war ("tug"). */
+export interface GauntletMission {
+  id: string;
+  worth: NonNegative;
+  /** In place of what the mission has itself. */
+  seconds?: Positive;
+  ships?: PerPlayer;
+  atOnce?: PerPlayer;
+  crew?: PerPlayer;
+  power?: PerPlayer;
+  rocks?: PerPlayer;
 }
 
 export interface GauntletConfig {
@@ -735,6 +758,29 @@ export interface GauntletConfig {
     win: NonNegative;
     crewLeft: NonNegative;
     skill: Record<Skill, NonNegative>;
+  };
+  picks: {
+    /** @asType integer @minimum 1 @maximum 5 */
+    ship: number;
+    /** @asType integer @minimum 1 @maximum 5 */
+    ace: number;
+    /** @asType integer @minimum 1 @maximum 5 */
+    mission: number;
+    /** @asType integer @minimum 1 @maximum 5 */
+    boss: number;
+  };
+  /**
+   * @minimum 0
+   * @maximum 1
+   */
+  dock: number;
+  missions: GauntletMission[];
+  convoy: {
+    /** @asType integer @minimum 1 @maximum 20 */
+    transports: number;
+    /** @asType integer @minimum 1 @maximum 20 */
+    stop: number;
+    hp: PerPlayer;
   };
   upgrades: GauntletUpgrade[];
 }
@@ -1264,6 +1310,8 @@ export interface MissionLevel {
   atOnce: PerPlayer;
   /** Missions with a monster or the flagship: what its crew is multiplied by. */
   crew?: PerPlayer;
+  /** ...and its battery, with how fast that refills. */
+  power?: PerPlayer;
   /** Missions with a storm or a ship to protect: how many times as many rocks. */
   rocks?: PerPlayer;
 }
@@ -1289,6 +1337,12 @@ export interface MissionConfig {
    * @maxItems 3
    */
   levels: MissionLevel[];
+}
+
+export interface CampaignDifficulty {
+  /** @asType integer @minimum -2 @maximum 2 */
+  enemySkill: number;
+  alarmMultiplier: NonNegative;
 }
 
 /** config/campaign.json. */
@@ -1323,6 +1377,7 @@ export interface CampaignConfig {
   countdown: NonNegative;
   retreat: WayOutConfig;
   alarm: { max: Positive; eachTurn: NonNegative };
+  difficulty: { easy: CampaignDifficulty; hard: CampaignDifficulty };
   patrols: { sight: Count; huntFrom: NonNegative };
   raids: {
     from: NonNegative;
@@ -1450,8 +1505,8 @@ export interface Config {
   missions: MissionsConfig;
 }
 
-/** Reads a JSON file by its path from the project root (fetch in the browser, fs in Node). */
-export type ReadJson = (path: string) => Promise<any>;
+/** Reads a JSON file by its path from the project root (src/shipped-config.ts in the game, fs in most tests and tools). Throws if there is none. */
+export type ReadJson = (path: string) => any;
 
 /** One player's controls for one step, from a keyboard, the AI or the network. */
 export interface Input { thrust: boolean; left: boolean; right: boolean; primary: boolean; secondary: boolean }

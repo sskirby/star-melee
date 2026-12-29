@@ -1,7 +1,7 @@
 // Where the pointers to what is out of view go: a power-up's, and each ship's. One rule for every screen:
 // a pointer is at the edge of the window, and further in only where it would lie over something that is there on the
 // page (`taken`: whatever is marked `data-keep-clear`), as it measures right now. Plain geometry, without a page.
-// Game.updateEdgePointers does the measuring, and wayOut (src/framing.ts) says what is out of view, and which way.
+// HudUpdates.updatePointers (src/hud.ts) does the measuring, and wayOut (src/framing.ts) says what is out of view, and which way.
 
 import type { Point } from './entities.ts';
 import type { Box } from './ui-layout.ts';

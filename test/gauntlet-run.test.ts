@@ -2,9 +2,8 @@
 // the result and the best runs. (Its rules: test/gauntlet.test.ts. Layout, focus and touch: e2e/gauntlet.spec.ts.)
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { readFile } from 'node:fs/promises';
 import { openGame, words, type BareGame } from './bare-game.ts';
-import { readJson } from './helpers.ts';
+import { inALine, readJson } from './helpers.ts';
 import { graftOf } from '../src/improvements.ts';
 import type { NetLink } from '../src/net.ts';
 
@@ -15,6 +14,7 @@ const TALON = 'talon_interceptor';
 /** The menu, with the gauntlet and a ship picked. */
 async function menu(options?: Parameters<typeof openGame>[0]): Promise<BareGame> {
   const p = await openGame(options);
+  inALine(p.game.config);
   p.game.setMode('gauntlet');
   p.game.choose(0, TALON);
   return p;
@@ -121,14 +121,14 @@ test('Enter starts the first of eight fights', async () => {
   const p = await menu();
   p.press('Enter');
   assert.equal(p.game.state, 'playing');
-  assert.equal(p.text('run-line'), 'Fight 1 of 8 · 0 points');
+  assert.equal(p.text('run-line'), 'Stop 1 of 8 · 0 points');
 });
 
 // ---------------------------------------------------------------- between two fights
 
 test('a won fight brings three offers, a repair first, and the special of the beaten ship as a fourth', async () => {
   const p = await choosing();
-  assert.equal(p.title('gauntlet-between'), 'Fight 1 of 8 won');
+  assert.equal(p.title('gauntlet-between'), 'Stop 1 of 8 won');
   assert.equal(offers(p).length, 4);
   assert.ok(offers(p)[0].startsWith('Repair'));
   assert.ok(offers(p)[3].startsWith(theirSpecial(p)), offers(p)[3]);
@@ -146,7 +146,7 @@ test('before the first upgrade is taken none are listed', async () => {
 
 test('a screen reader hears what the win brought, how the ship is and the offers', async () => {
   const p = await choosing();
-  p.assertSays('announcer', 'Fight 1 of 8 won. ', ' in all. Talon Interceptor: 8 of 12 crew', ' Pick one: Repair');
+  p.assertSays('announcer', 'Stop 1 of 8 won. ', ' in all. ', ' pilot ', 'Talon Interceptor: 8 of 12 crew', ' Pick one: Repair');
 });
 
 test('neither a fire key nor time takes a choice', async () => {
@@ -182,11 +182,11 @@ test('Enter takes the highlighted choice', async () => {
 });
 
 test('after the choice comes the fight that was announced', async () => {
-  const p = await choosing(), { game } = p, { fight, points } = game.gauntlet.run!;
+  const p = await choosing(), { game } = p, { opponents, points } = game.gauntlet.run!;
   p.press('Enter');
   assert.equal(game.state, 'playing');
-  assert.equal(game.world!.ships[1].cfg.id, fight.ship.id);
-  assert.equal(p.text('run-line'), `Fight 2 of 8 · ${points} points`);
+  assert.equal(game.world!.ships[1].cfg.id, opponents[1].id);
+  assert.equal(p.text('run-line'), `Stop 2 of 8 · ${points} points`);
 });
 
 test('a repair brings back no more crew than the ship has room for', async () => {
@@ -196,7 +196,7 @@ test('a repair brings back no more crew than the ship has room for', async () =>
 });
 
 test('a player who flies with Enter takes the highlighted choice with it', async () => {
-  const { players: [one, two] } = await readJson('config/controls.json');
+  const { players: [one, two] } = readJson('config/controls.json');
   const p = await firstFight({ tweaks: { 'config/controls.json': { players: [{ ...one, thrust: 'Enter' }, two] } } });
   win(p);
   p.tickUntil(() => offers(p).length > 0, 1200);
@@ -226,7 +226,7 @@ test('a new run starts without the upgrades of the last', async () => {
   p.press('Enter');
   assert.equal(regen(p), plain);
   assert.equal(p.game.world!.ships[0].crew, 12);
-  assert.equal(p.text('run-line'), 'Fight 1 of 8 · 0 points');
+  assert.equal(p.text('run-line'), 'Stop 1 of 8 · 0 points');
 });
 
 test('an upgrade that changes how the ship plays is named with what the others come to', async () => {
@@ -356,7 +356,7 @@ test('a fight that neither survives ends the run, and the result says so', async
   const p = await choosing();
   take(p, 'Repair');
   p.destroy(0, 1);
-  p.assertSays('over', 'took each other out in fight 2 of 8');
+  p.assertSays('over', 'took each other out at stop 2 of 8');
 });
 
 test('clearing the last fight wins the gauntlet', async () => {
@@ -365,7 +365,7 @@ test('clearing the last fight wins the gauntlet', async () => {
   p.press('Enter');
   win(p, 5);
   assert.equal(p.title('over'), 'Gauntlet cleared!');
-  p.assertSays('over', 'Talon Interceptor beat the only ship that came, with 5 crew left');
+  p.assertSays('over', 'Talon Interceptor got past the only stop, with 5 crew left');
   assert.match(best(p)[0], /Cleared.*No upgrades or repairs$/);
 });
 
@@ -458,12 +458,10 @@ test('a gauntlet for one is not for an online room, which starts with a duel and
 // ---------------------------------------------------------------- how a fight is started
 
 test('each fight has the crew, pilot, hazards and seed the run says, whatever the menu was set to', async () => {
-  const p = await openGame(), { game } = p;
+  const p = await menu(), { game } = p;
   game.setArena({ hazards: 'high' });
   game.setHuman(0, false);
   for (const i of [0, 1]) game.setSkill(i, 'hard');
-  game.setMode('gauntlet');
-  game.choose(0, TALON);
   const seen: unknown[] = [], newWorld = game.newWorld.bind(game);
   game.newWorld = (seats, seed, start) => { seen.push([seats.map(({ ship, ...seat }) => ({ id: ship.id, ...seat })), seed, start]); newWorld(seats, seed, start); };
   game.startMatch({ seed: 21 });
@@ -489,14 +487,12 @@ test('a fight that failed to start can be tried again', async () => {
   assert.equal(highlighted(p), 0);
   p.press('Enter');
   assert.equal(game.state, 'playing');
-  p.assertSays('run-line', 'Fight 2 of 8');
+  p.assertSays('run-line', 'Stop 2 of 8');
   assert.equal(game.gauntlet.run!.upgrades.length, 1);
 });
 
-test('tweaks saved on the menu count in the run that is started next', async (t) => {
-  const p = await menu();
-  t.mock.method(globalThis, 'fetch', async (path: string) => new Response(await readFile(path)));
-  await p.game.applyTweaks({ 'config/gauntlet.json': { choices: 2, graft: 0 } });
+test('tweaks to the gauntlet count in a run', async () => {
+  const p = await menu({ tweaks: { 'config/gauntlet.json': { choices: 2, graft: 0 } } });
   p.press('Enter');
   win(p);
   assert.equal(offers(p).length, 2);

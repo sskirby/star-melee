@@ -2,8 +2,8 @@
 // mode, the seats of a melee and what they may spend, and each player's ship, how their ship list is sorted, whether a person or the computer flies it or it is a target, and how well the computer does. Read and written
 // here; the MatchFlow (match-flow.ts) and the Game (main.ts) say when, and check them against the config. Nothing of
 // that is remembered from the menu of an online game, and neither is an arena the other player picks there.
-// Also the player's name, the best runs of the gauntlet and of the last days' daily runs, what is set on the Settings page, whether this browser has been here before, whether an iPhone player has closed the hint about the home screen, the online seat this browser last had,
-// and the room that a host whose page reloads for an update opens again.
+// Also the player's name, the best runs of the gauntlet and of the last days' daily runs, what each ship has come to in it, what is set on the Settings page, whether this browser has been here before, whether an iPhone player has closed the hint about the home screen, the online seat this browser last had,
+// and the room that a host whose page reloads opens again, with the fight that was on in it.
 //
 // localStorage may be blocked or hold anything (private mode, an older version of the game), so
 // everything read is checked, and whatever doesn't fit is left out.
@@ -16,6 +16,7 @@ import { isShipSort } from './picks.ts';
 import { DAYS_KEPT } from './day.ts';
 import { parseCoopRuns, withCoopRun, type CoopRecord } from './coop.ts';
 import { parseRuns, withRun, type RunRecord } from './gauntlet.ts';
+import { mergedRecords, parseShipRecords, withRuns, type ShipRecords } from './ship-records.ts';
 import { checkGoal, type GoalChoice } from './goals.ts';
 import { isMode, type Mode } from './modes.ts';
 import { cleanName } from './player-name.ts';
@@ -35,6 +36,7 @@ const SHAKE_KEY = 'kirbyMelee.cameraShake';
 const VISITED_KEY = 'kirbyMelee.visited';
 const NAME_KEY = 'kirbyMelee.name';
 const RUNS_KEY = 'kirbyMelee.gauntlet';
+const SHIP_RECORDS_KEY = 'kirbyMelee.gauntletShips';
 const COOP_RUNS_KEY = 'kirbyMelee.coopRuns';
 const DAY_RUNS_KEY = 'kirbyMelee.dayRuns';
 const HOME_HINT_KEY = 'kirbyMelee.homeScreenHint';
@@ -52,7 +54,7 @@ export interface LocalChoices {
   together?: boolean;
   /** A melee is between two teams, and how much more each side may spend than usual. */
   twoTeams?: boolean;
-  /** ...or one, with a mission, and which one was picked last. (Whether there is such a mission is for MatchFlow to say.) */
+  /** ...or one, with a mission, and which one was picked last. (Whether there is such a mission is for MeleeSeating to say.) */
   pve?: boolean;
   mission?: MissionChoice;
   /** What two teams fight about, if it isn't to be the last one flying. */
@@ -91,6 +93,16 @@ export function saveBestRun(run: RunRecord, known: readonly RunRecord[]): RunRec
   const runs = withRun([...known, ...loadBestRuns()].reduce<RunRecord[]>(withRun, []), run);
   keep(RUNS_KEY, JSON.stringify(runs));
   return runs;
+}
+
+/** What each ship has come to in the gauntlet, in this browser. The runs still in the lists count too: they may be from before the records were kept. */
+export const loadShipRecords = (): ShipRecords => withRuns(parseShipRecords(read(SHIP_RECORDS_KEY)), [...loadBestRuns(), ...loadDayRuns().flatMap((d) => d.runs)]);
+
+/** The same once this run is counted, which is saved. `known`: as in saveBestRun. */
+export function saveShipRecord(run: RunRecord, known: ShipRecords): ShipRecords {
+  const records = withRuns(mergedRecords(known, loadShipRecords()), [run]);
+  keep(SHIP_RECORDS_KEY, JSON.stringify(records));
+  return records;
 }
 
 /** The best runs for two played in this browser, best first. */
@@ -223,24 +235,29 @@ export function rememberSeat(code: string, token: string): void {
 }
 
 /** A host's room, to open again after a reload: its code, and the token of the guest it is kept for, if someone else could take the seat first. */
-export interface RoomToReopen { code: string; token?: string }
+export interface RoomToReopen {
+  code: string; token?: string;
+  /** What was played in it (OnlineSession.savedGame), if anything: unchecked. */
+  game?: unknown;
+}
 
 /** In this tab only: another may host a room of its own. */
 const ROOM_KEY = 'kirbyMelee.room';
 /** A page that comes back later than this was not just reloading. */
 const REOPEN_WITHIN_MS = 60_000;
 
-/** This page closes, and if it is a reload its room should open again. */
-export function saveRoomToReopen({ code, token }: RoomToReopen): void {
-  keep(ROOM_KEY, JSON.stringify({ code, token, at: Date.now() }), 'sessionStorage'); // (if not, they host again, with a new code)
+/** This page closes, and if it is a reload its room should open again. False if the browser keeps nothing: then it can't. */
+export function saveRoomToReopen({ code, token, game }: RoomToReopen): boolean {
+  const save = (more: object) => keep(ROOM_KEY, JSON.stringify({ code, token, at: Date.now(), ...more }), 'sessionStorage');
+  return (game !== undefined && save({ game })) || save({}); // (a fight may be too big for the browser: then the room comes back without it)
 }
 
 /** The room this page should open again, if any. Asked once: the next reload opens the menu. */
 export function takeRoomToReopen(): RoomToReopen | null {
   try {
-    const saved = JSON.parse(sessionStorage.getItem(ROOM_KEY) ?? 'null') as { code?: unknown; token?: unknown; at?: unknown } | null;
+    const saved = JSON.parse(sessionStorage.getItem(ROOM_KEY) ?? 'null') as { code?: unknown; token?: unknown; at?: unknown; game?: unknown } | null;
     sessionStorage.removeItem(ROOM_KEY);
     if (typeof saved?.code !== 'string' || !saved.code || typeof saved.at !== 'number' || Math.abs(Date.now() - saved.at) > REOPEN_WITHIN_MS) return null;
-    return { code: saved.code, ...(typeof saved.token === 'string' && saved.token && { token: saved.token }) };
+    return { code: saved.code, ...(typeof saved.token === 'string' && saved.token && { token: saved.token }), ...(saved.game !== undefined && { game: saved.game }) };
   } catch { return null; }
 }

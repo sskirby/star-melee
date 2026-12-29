@@ -38,3 +38,10 @@ export function unpackTally(sent: unknown, who: readonly string[]): Tally | null
   if (!Array.isArray(sent) || sent.length !== who.length + 1 || !sent.every((n) => isInt(n) && n >= 0)) return null;
   return { wins: sent.slice(0, -1), draws: sent.at(-1), who };
 }
+
+/** The tally that this page kept over a reload; none if it makes no sense. */
+export function checkTally(saved: unknown): Tally {
+  const { wins, draws, who } = (saved ?? {}) as { [K in keyof Tally]?: unknown };
+  if (!Array.isArray(wins) || !Array.isArray(who) || !who.every((id) => typeof id === 'string')) return NO_TALLY;
+  return unpackTally([...wins as unknown[], draws], who) ?? NO_TALLY;
+}

@@ -3,7 +3,8 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { MAX_JOINED_CHARS, PART_CHARS, PartJoiner, inParts } from '../src/message-parts.ts';
-import { Lockstep, NetLink, PeerChannel } from '../src/net.ts';
+import { NetLink, PeerChannel } from '../src/net.ts';
+import { Lockstep } from '../src/lockstep.ts';
 import { hashWorld, saveWorld } from '../src/netstate.ts';
 import { World } from '../src/sim.ts';
 import type { DataConnection, Peer as PeerType } from 'peerjs';
@@ -68,7 +69,7 @@ for (const [what, broken] of [
 
 /** A host's and a guest's NetLink, connected by the fake PeerJS. `deliver` passes on what each has sent. */
 async function links() {
-  const net = JSON.parse(JSON.stringify(await readJson('config/net.json')));
+  const net = JSON.parse(JSON.stringify(readJson('config/net.json')));
   const make = () => {
     const link = new NetLink(net);
     link.load = async () => FakePeer as unknown as typeof PeerType;

@@ -93,7 +93,7 @@ for (const [where, phone, viewport] of [['a computer', false, { width: 1280, hei
         const a = turn / 180 * Math.PI;
         Object.assign(r.view, { x: 0, y: 0, h: 700 });
         w.powerUps[0] = { x: 1340 * Math.cos(a), y: 1340 * Math.sin(a), r: 10, what: what.find((q) => q.name === name)! } as typeof w.powerUps[0];
-        k.updateEdgePointers();
+        k.hud.updatePointers();
         const b = pointer.getBoundingClientRect(), gaps = Object.entries({ left: b.left, right: innerWidth - b.right, top: b.top, bottom: innerHeight - b.bottom });
         const over = boxes.map(([s, q]) => [s, q ? Math.max(q.left - b.right, b.left - q.right, q.top - b.bottom, b.top - q.bottom) : Infinity] as const).sort((p, q) => p[1] - q[1])[0];
         const edge = Math.min(...gaps.map(([, gap]) => gap));
@@ -137,7 +137,7 @@ for (const [where, phone, viewport] of [['a computer', false, { width: 1280, hei
       const k = window.kirbyMelee;
       k.world!.damageShip(k.world!.ships[1], 9999);
       for (let i = 0; i < 60 * 20 && k.state !== 'over'; i++) k.tick(1 / 60);
-      k.watchReplay();
+      k.rewatch.watch();
       for (let i = 0; i < 5; i++) k.tick(1 / 60);
     });
     expect(await sweep([...always, '#replay > [data-keep-clear]', '#btn-settings']), 'a replay').toEqual([]);

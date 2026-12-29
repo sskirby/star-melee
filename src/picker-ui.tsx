@@ -7,6 +7,7 @@ import type { Game } from './main.ts';
 import { MODES, type Mode } from './modes.ts';
 import { isFilter, RANDOM_SHIP, SHIP_SORTS } from './picks.ts';
 import { PlayerNameBox } from './player-name-box.tsx';
+import { ClearedCount, RecordLine } from './ship-record-ui.tsx';
 import { SKILL_NAMES, SKILLS } from './skill.ts';
 import { scoreText, teamScore } from './teams.ts';
 import type { ShipConfig } from './types.ts';
@@ -20,7 +21,7 @@ type PlayerProps = GameProps & { i: number };
 export function pickNews(g: Game, i: number): string {
   const pick = g.picks[i], o = g.online, theirs = !!o && (o.watching || i !== o.me);
   if (theirs && o.waiting && i === 1) return 'Player 2: nobody yet.'; // the guest left
-  const kept = theirs ? [] : g.keptOf(pick);
+  const kept = theirs ? [] : g.seating.keptOf(pick);
   const picked = g.mode === 'melee' ? `${pick.budget} points, ${pick.team.map((id, at) => `${g.ship(id).name}${kept.includes(at) ? ' (kept)' : ''}`).join(', ')}` : pick.ship === RANDOM_SHIP ? 'Random' : g.shipById(pick.ship)?.name;
   return `${theirs ? o.nameOf(i) : `${g.mode === 'melee' && !pick.human ? 'Computer' : 'Player'} ${i + 1}`}: ${[
     theirs && pick.human && !pick.ready ? 'choosing' : picked,
@@ -38,9 +39,9 @@ export const pickedShips = (g: Game): string[] => g.picks.map((p) => p.ship);
 
 /** Where player i's keys are in the team picker, as they move. */
 export function rowNews(g: Game, i: number): string {
-  const pick = g.picks[i], row = g.teamRow(pick);
+  const pick = g.picks[i], row = g.seating.teamRow(pick);
   if (g.mode !== 'melee' || g.touchUi || pick.row === undefined || (g.online && i !== g.online.me)) return '';
-  return `Player ${i + 1} is on ${row ? g.ship(g.fleetOf(i).team[row - 1]).name : 'the budget'}.`;
+  return `Player ${i + 1} is on ${row ? g.ship(g.seating.fleetOf(i).team[row - 1]).name : 'the budget'}.`;
 }
 
 /** A mode's own column: what it is called, `switches` in place of Human and Computer (null: nobody else can fly here, so not even room for them), `person`: a computer never flies, and what there is to pick, in place of the list of ships. */
@@ -54,12 +55,13 @@ export function PlayerColumn({ g, i, title, switches, person, list }: ColumnProp
   const target = g.practising && i === 1, human = pick.human || person;
   const keys = 'm-0 mb-2 text-xs';
   return (
-    <Panel color={g.colors[i]} data-player={i} className={cx('player flex w-[380px] flex-col px-3.5 py-3 narrow:min-w-0 narrow:px-2.5 phone:min-w-0 phone:flex-1 phone:px-2.5 phone:py-1.5', !g.touchUi && 'min-[960px]:max-[1110px]:w-[calc(50vw-175px)]' /* room for the cards; in both modes, so that switching moves nothing */, pick.ready && 'shadow-[0_0_24px_-6px_var(--pc)]')}>
+    <Panel color={g.colors[i]} data-player={i} role="group" aria-labelledby={`player-name-${i}`} className={cx('player flex w-[380px] flex-col px-3.5 py-3 narrow:min-w-0 narrow:px-2.5 phone:min-w-0 phone:flex-1 phone:px-2.5 phone:py-1.5', !g.touchUi && 'min-[960px]:max-[1110px]:w-[calc(50vw-175px)]' /* room for the cards; in both modes, so that switching moves nothing */, pick.ready && 'shadow-[0_0_24px_-6px_var(--pc)]')}>
       {/* On a phone these share a row. On one too narrow for that the skill has its own, which goes to the list while a person plays. */}
       <div className="phone:mb-1.5 phone:flex phone:shrink-0 phone:flex-wrap phone:items-center phone:gap-x-2 phone:gap-y-1">
         {/* Online your name goes beside it, in no more height than it takes offline. (A long name is cut short, rather than what is said of its player, which is less beside the READY tag.) */}
         <div className={cx('flex gap-2', o && 'w-0 min-w-full' /* so that no name makes the column wider */, o && !o.watching ? 'mb-1 h-8 items-center phone:mb-0' : cx('mb-2', !o && 'phone:contents'), o && pick.ready && 'pr-[88px]' /* the READY tag */)}>
-          <h2 className={cx('m-0 flex min-w-0 text-lg whitespace-pre text-(--pc) phone:text-sm', o && 'max-[800px]:text-sm', mine && 'shrink-0')}><span className="name truncate">{title ?? (mine ? `Player ${i + 1}` : o.nameOf(i))}</span><span className="shrink-0">{!o || o.watching ? '' : mine ? (pick.ready ? '' : ' (you)') : o.theirAway ? (pick.ready ? ' (away)' : ' (online, switched away)') : ' (online)'}</span></h2>
+          <h2 id={`player-name-${i}`} className={cx('m-0 flex min-w-0 text-lg whitespace-pre text-(--pc) phone:text-sm', o && 'max-[800px]:text-sm', mine && 'shrink-0')}><span className="name truncate">{title ?? (mine ? `Player ${i + 1}` : o.nameOf(i))}</span><span className="shrink-0">{!o || o.watching ? '' : mine ? (pick.ready ? '' : ' (you)') : o.theirAway ? (pick.ready ? ' (away)' : ' (online, switched away)') : ' (online)'}</span></h2>
+          {i === 0 && <ClearedCount g={g} className="m-0 ml-auto self-center phone:[display:none]" />}
           {o && mine && <PlayerNameBox g={g} id="picker-name" className="h-full min-w-0 flex-1 py-0" />}
         </div>
         {!o && (
@@ -95,17 +97,17 @@ export const TEAM_TAP_HINT = 'Tap a ship to see its stats. Keep the ones you lik
 
 /** Player i's own ships, in a melee without teams. */
 export function OwnTeam({ g, i }: PlayerProps) {
-  const keeps = g.mayKeep(i);
+  const keeps = g.seating.mayKeep(i);
   return (
-    <TeamPick g={g} fleet={g.picks[i]} rows={keeps && !g.touchUi ? [g.teamRow(g.picks[i])] : []} budgets={g.mayBudget} draws={g.mayPick(i)} keeps={keeps}
-              onStep={(dir) => g.stepBudget(i, dir)} onDraw={() => g.reroll(i)} onKeep={(at) => g.toggleKeep(i, at)} />);
+    <TeamPick g={g} fleet={g.picks[i]} rows={keeps && !g.touchUi ? [g.seating.teamRow(g.picks[i])] : []} budgets={g.seating.mayBudget} draws={g.mayPick(i)} keeps={keeps}
+              onStep={(dir) => g.seating.stepBudget(i, dir)} onDraw={() => g.seating.reroll(i)} onKeep={(at) => g.seating.toggleKeep(i, at)} />);
 }
 
 /** How well the computer flies for player i: easy, normal or hard (src/skill.ts). */
 export const SkillPicker = ({ g, i, hidden, bare }: PlayerProps & { hidden: boolean; bare?: boolean }) => (
   <div className={cx('skill col-start-1 row-start-1 flex items-center gap-2.5', bare ? 'min-w-0 flex-1' : 'mb-2 phone:mb-0')} style={{ visibility: hidden ? 'hidden' : 'visible' }}>
     {!bare && <span className="text-xs opacity-75 phone:[display:none]">Skill</span>}
-    <div className={cx('flex flex-1', bare ? 'min-w-0 [&>button]:min-w-0 [&>button]:flex-auto [&>button]:px-0.5 phone:text-2xs phone:[&>button]:py-0.5' : 'narrow:[&>button]:px-1 phone:text-xs phone:[&>button]:px-2', !g.touchUi && 'text-xs [&>button]:py-0.5')}>
+    <div className={cx('flex flex-1', bare ? 'min-w-0 [&>button]:min-w-0 [&>button]:flex-auto [&>button]:px-0.5 phone:text-2xs phone:[&>button]:py-0.5 phone:[&>button]:relative phone:[&>button]:after:absolute phone:[&>button]:after:inset-x-0 phone:[&>button]:after:-top-3 phone:[&>button]:after:-bottom-1' /* (as SEAT_TAP in melee-ui.tsx) */ : 'narrow:[&>button]:px-1 phone:text-xs phone:[&>button]:px-2', !g.touchUi && 'text-xs [&>button]:py-0.5')}>
       {SKILLS.map((skill) => (
         <SwitchButton key={skill} data-skill={skill} pressed={g.picks[i].skill === skill} onClick={() => g.setSkill(i, skill)}>{SKILL_NAMES[skill]}</SwitchButton>))}
     </div>
@@ -122,7 +124,7 @@ export function PickerKeys({ g, i, at }: PlayerProps & { at: Mode | 'budget' }) 
         // (Enter starts the match, whoever fires with it.)
         ? <><Key code={k.thrust} />{k.down && <>/<Key code={k.down} /></>} move · {teams && !g.keys.isEnter(k.primary) && <><Key code={k.primary} /> keep · </>}<Key code={k.left} />/<Key code={k.right} /> {teams ? 'new team' : 'budget'}</>
         : <>Pick: <Key code={k.thrust} /> up, <Key code={down} /> down</>}
-      {g.inTeams && !g.inMission && <> · <Key code={k.secondary} /> other team</>}
+      {g.seating.inTeams && !g.seating.inMission && <> · <Key code={k.secondary} /> other team</>}
       {/* (Two in the gauntlet have no use for that key, but the line stays as high.) */}
       {g.mode !== 'melee' && <span className={cx(g.coop.isPicked && 'invisible')}> · <Key code={k.secondary} /> {at === 'gauntlet' ? 'today\'s run' : at === 'duel' && i === 1 && g.picks[0].human ? 'human/CPU/target' : 'human/CPU'}</span>}
     </>);
@@ -188,7 +190,7 @@ function ShipList({ g, i }: PlayerProps) {
           return (
             <Card key={id} ref={sel ? selected : null} data-id={id} data-tip-ship={s?.id} selected={sel}
                   className={mine ? 'cursor-pointer' : ''} onClick={() => g.choose(i, id)}>
-              {s ? <ShipCard s={s} /> : <RandomCard run={g.mode === 'gauntlet'} />}
+              {s ? <ShipCard s={s} record={<RecordLine g={g} ship={s.id} />} /> : <RandomCard run={g.mode === 'gauntlet'} />}
             </Card>);
         })}
         {!ids.length && <li className="none px-2.5 py-2 text-sm opacity-70">No ship's name, role or abilities match.</li>}
@@ -228,7 +230,7 @@ interface TeamPickProps {
 
 /** A budget, and the random ships drawn for it. */
 export function TeamPick({ g, fleet, rows, budgets, draws, keeps: mine, onStep, onDraw, onKeep, label }: GameProps & TeamPickProps) {
-  const n = fleet.team.length, kept = mine ? g.keptOf(fleet) : [];
+  const n = fleet.team.length, kept = mine ? g.seating.keptOf(fleet) : [];
   const ships = useRef<HTMLUListElement>(null);
   // As in ShipList: the list scrolls to the row, and once the keys move the menu does too, if it has to.
   const budget = useRef<HTMLDivElement>(null), drawn = useRef(rows);
@@ -241,9 +243,9 @@ export function TeamPick({ g, fleet, rows, budgets, draws, keeps: mine, onStep, 
   return (
     <div className={cx('flex flex-col gap-2', LIST_HEIGHT)}>
       <div ref={budget} className={cx('budget flex items-center gap-2 rounded-md outline-offset-2 phone:gap-1', rows.includes(0) && 'on outline-2 outline-focus')}>
-        {budgets && <Button className="min-w-7 px-2 phone:px-1.5" title="Smaller budget" onClick={() => onStep(-1)}>−</Button>}
+        {budgets && <Button className="min-w-7 px-2 phone:px-1.5" title="Smaller budget" aria-label="Lower budget" onClick={() => onStep(-1)}>−</Button>}
         <span className="val min-w-9 text-center text-2xl font-extrabold text-(--pc) phone:min-w-8 phone:text-xl">{fleet.budget}</span>
-        {budgets && <Button className="min-w-7 px-2 phone:px-1.5" title="Bigger budget" onClick={() => onStep(1)}>+</Button>}
+        {budgets && <Button className="min-w-7 px-2 phone:px-1.5" title="Bigger budget" aria-label="Raise budget" onClick={() => onStep(1)}>+</Button>}
         <span className="h-8 min-w-0 flex-1 text-xs opacity-70 phone:[display:none]">
           <RoomLine words={`${scoreText(teamScore(fleet.team, (id) => g.shipById(id)))} pts`} />
           <RoomLine words={`${n} ship${n === 1 ? '' : 's'}`} />
@@ -270,11 +272,14 @@ const KeepButton = ({ kept, name, onClick }: { kept: boolean; name: string; onCl
   </Button>);
 
 /** A ship's row in the duel picker and the team lists, where only the first line is shown (`brief`), with something small at its end (`children`). */
-const ShipCard = ({ s, brief, label, children }: { s: ShipConfig; brief?: boolean; label?: ReactNode; children?: ReactNode }) => (brief ? <CardHead name={s.name} role={s.role} score={s.score} label={label} brief>{children}</CardHead> :
+const ShipCard = ({ s, brief, label, record, children }: { s: ShipConfig; brief?: boolean; label?: ReactNode; record?: ReactNode; children?: ReactNode }) => (brief ? <CardHead name={s.name} role={s.role} score={s.score} label={label} brief>{children}</CardHead> :
   <>
     <CardHead name={s.name} role={s.role} score={s.score} />
     <Detail>Crew {s.crew} · Energy {s.energy.max} (+{s.energy.regenPerSecond}/s) · Turn {s.turnRate}°/s · Thrust {s.thrust}</Detail>
-    <Detail>{s.primary?.name ?? '-'} · {s.secondary?.name ?? '-'}</Detail>
+    <div className="flex flex-wrap items-baseline justify-between gap-x-2">
+      <Detail>{s.primary?.name ?? '-'} · {s.secondary?.name ?? '-'}</Detail>
+      {record}
+    </div>
   </>
 );
 

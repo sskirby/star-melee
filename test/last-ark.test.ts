@@ -3,6 +3,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { type BareGame, openGame } from './bare-game.ts';
 import { Campaign, campaignRules, type CampaignRules, type CampaignState, parseCampaign, type Place } from '../src/campaign.ts';
+import { foeName } from '../src/campaign-battle.ts';
 import { actionsAt, hexInfo, outcomeText } from '../src/campaign-words.ts';
 import { loadConfig } from '../src/config.ts';
 import { type LastArk, leftBy } from '../src/last-ark.ts';
@@ -10,7 +11,7 @@ import { hexDistance } from '../src/hex.ts';
 import type { QuestState } from '../src/quests.ts';
 import { readJson } from './helpers.ts';
 
-const loaded = await loadConfig(readJson), { ships, gauntlet: { upgrades } } = loaded, rules = campaignRules(loaded);
+const loaded = loadConfig(readJson), { ships, gauntlet: { upgrades } } = loaded, rules = campaignRules(loaded);
 const begin = (last?: LastArk, changed: CampaignRules = rules) => Campaign.start(changed, ships, 7, upgrades, undefined, last);
 const shipById = (id: string) => ships.find((s) => s.id === id);
 const PENNY = { name: 'Lucky Penny', perk: 'reactor' };
@@ -290,7 +291,7 @@ test('a rare part in the wreck is one that is out there to be found', () => {
 test('those who guard the wreck are scavengers, not the Dominion', () => {
   const c = atWreck(RICH, { guarded: true });
   c.act(ACE);
-  assert.equal(c.foeName, 'Scavengers');
+  assert.equal(foeName(c), 'Scavengers');
 });
 
 test('the scavengers have to be beaten first', () => {

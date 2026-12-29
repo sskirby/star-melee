@@ -14,7 +14,7 @@ import { loadConfig } from '../src/config.ts';
 import { hexDistance, hexesOf, type Hex } from '../src/hex.ts';
 import { hashWorld, loadWorld, saveWorld } from '../src/netstate.ts';
 import { Recording, Replay } from '../src/replay.ts';
-import { World, bodiesIn } from '../src/sim.ts';
+import { World } from '../src/sim.ts';
 import { damageTransport, underWay } from '../src/sim/convoy.ts';
 import { arcsOnTo } from '../src/sim/beams.ts';
 import { damageShip, together } from '../src/sim/damage.ts';
@@ -26,7 +26,7 @@ import { openGame } from './bare-game.ts';
 import { flyBattle } from './campaign-player.ts';
 import { ability, readJson, wellEquipped } from './helpers.ts';
 
-const loaded = await loadConfig(readJson), { ships, game } = loaded, campaign = campaignRules(loaded);
+const loaded = loadConfig(readJson), { ships, game } = loaded, campaign = campaignRules(loaded);
 const A = byId('iron_swarm'), B = byId('chrome_raider'), C = byId('talon_interceptor'), spec = campaign.convoys, kind = campaign.places.find((p) => p.id === 'convoy')!;
 const SIDES = [0, 0, 1], ship = (id: string) => ships.find((s) => s.id === id);
 const near = (a: number, b: number, off: number, what = '') => assert.ok(Math.abs(a - b) <= off, `${what}: ${a}, not ${b}`);
@@ -157,18 +157,12 @@ test('the ark\'s volley is for a transport too, once it is the nearest', () => {
   assert.ok(t.hp < t.maxHp, 'hit');
 });
 
-test('a saved world counts the convoy, and must have its lists', () => {
+test('where a transport is and its hit points are in a world\'s fingerprint', () => {
   const w = battle(1), was = hashWorld(w);
   until(w, () => w.transports.length > 0);
   const [t] = w.transports, now = hashWorld(w), change = (what: object, k: string) => { const o = what as Record<string, number>, old = o[k]; o[k] = old + 1; const h = hashWorld(w); o[k] = old; return h; };
   assert.notEqual(was, now);
   for (const k of ['x', 'y', 'hp']) assert.notEqual(change(t, k), now, k);
-  for (const list of ['convoys', 'transports'] as const) {
-    const saved = JSON.parse(JSON.stringify(saveWorld(w)));
-    assert.ok(bodiesIn(w) > bodiesIn({ ...w, [list]: [] } as World), list);
-    delete saved[list];
-    assert.throws(() => loadWorld(battle(1), saved), /without its lists/);
-  }
 });
 
 /** A shot of the escort's right beside this ship. */
@@ -213,7 +207,7 @@ test('a computer pilot judges by the kind of its ability what is of use against 
   // What it does with the transport `away` in front of it (or behind), and with a ship in its place.
   const uses = (ship: string | ShipConfig, away: number, more: (w: World, me: World['ships'][0]) => void = () => {}) => [true, false].map((transport) => {
     const { w, me } = besideTransport(ship, false), [t] = w.transports, pilot = new AIPilot(w, me, 'hard');
-    if (!transport) pilot.isTransport = () => false;
+    if (!transport) { w.transports.length = 0; w.arena.place(w.ships[2], t.x, t.y); Object.assign(w.ships[2], { invuln: 0, angle: 0 }); }
     w.time = 9;
     w.arena.place(me, t.x - away, t.y);
     Object.assign(me, { angle: 0, energy: me.cfg.energy.max, invuln: 0 });
@@ -456,6 +450,13 @@ test('with every ship of the ark\'s lost, those stopped are still won, and the c
     assert.match(outcomeText(came, ship, campaign.quests.list), /^You stopped .* You lost the /);
     assert.ok(parseCampaign(JSON.stringify(c.state), c.rules, ships));
   }
+});
+
+test('ships that stop a transport and leave before the convoy is through count no win', () => {
+  const c = there();
+  c.act(0);
+  c.settle([full(c), [A.crew, C.crew]], 2, false, 1);
+  assert.deepEqual(c.state.fleet.map((s) => s.wins), c.state.fleet.map(() => undefined));
 });
 
 test('with none stopped it flies on, with the escort that is left, or for good', () => {

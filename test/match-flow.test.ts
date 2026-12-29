@@ -2,7 +2,7 @@
 // needs a browser's own focus, or the look of the page, is in e2e/match-flow.spec.ts.)
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { readJson } from './helpers.ts';
+import { inALine, readJson } from './helpers.ts';
 import { openGame, words, type BareGame } from './bare-game.ts';
 
 const humans = (p: BareGame) => p.game.picks.map((pick) => pick.human);
@@ -13,7 +13,7 @@ test('the fire keys do nothing in the picker, in any mode, but for keeping a shi
   for (const mode of ['duel', 'melee', 'gauntlet'] as const) {
     const p = await openGame(), { game } = p;
     game.setMode(mode);
-    if (mode === 'melee') game.addSeat('player 2'); else clickPilot(p, 1, 'Human');
+    if (mode === 'melee') game.seating.addSeat('player 2'); else clickPilot(p, 1, 'Human');
     if (mode === 'melee') for (const key of ['KeyW', 'KeyI']) p.press(key); // to the budget: there is no ship to keep
     const picks = JSON.stringify(game.picks), column = p.html('id="players"');
     for (const key of ['KeyF', 'Semicolon']) p.press(key);
@@ -28,7 +28,7 @@ test('the fire keys do nothing in the picker, in any mode, but for keeping a shi
 
 /** The game with these keys for player 1, in place of the usual ones. */
 const withKeys = async (keys: object) => {
-  const { players: [one, two] } = await readJson('config/controls.json');
+  const { players: [one, two] } = readJson('config/controls.json');
   return openGame({ tweaks: { 'config/controls.json': { players: [{ ...one, ...keys }, two] } } });
 };
 
@@ -307,23 +307,23 @@ test('in a melee a primary ability on T keeps a ship, and switches no mode', asy
   const { p } = await meleeByPrimaryT();
   p.assertNeverSays('mode-tabs', 'switches');
   p.press('KeyT');
-  assert.deepEqual([p.game.mode, p.game.keptOf(p.game.picks[0])], ['melee', [0]]);
+  assert.deepEqual([p.game.mode, p.game.seating.keptOf(p.game.picks[0])], ['melee', [0]]);
 });
 
 test('a player without a key for down goes round from the budget to the last ship', async () => {
-  const { players: [{ down: _, ...one }, two] } = await readJson('config/controls.json');
+  const { players: [{ down: _, ...one }, two] } = readJson('config/controls.json');
   const p = await openGame({ tweaks: { 'config/controls.json': { players: [one, two] } } }), { game } = p;
   game.setMode('melee');
   const [pick] = game.picks;
   p.assertSays('players', 'W move · F keep · A/D new team');
   const n = pick.team.length;
-  assert.deepEqual([1, 2, 3].map(() => { p.press('KeyW'); return game.teamRow(pick); }), [0, n, n - 1]);
+  assert.deepEqual([1, 2, 3].map(() => { p.press('KeyW'); return game.seating.teamRow(pick); }), [0, n, n - 1]);
 });
 
 test('the picker does not say that a fire key on Enter keeps a ship, as Enter starts the match', async () => {
   const p = await withKeys({ primary: 'Enter' });
   p.game.setMode('melee');
-  p.game.addSeat('player 2');
+  p.game.seating.addSeat('player 2');
   assert.doesNotMatch(p.text('players'), /Enter keep/);
   assert.match(p.text('players'), /; keep/, 'player 2 has another key for it');
   p.press('Enter');
@@ -343,7 +343,7 @@ test('holding a picker key repeats it, as the system repeats the key', async () 
 async function onTheBudget() {
   const p = await openGame(), { game } = p;
   game.setMode('melee');
-  game.addSeat('player 2');
+  game.seating.addSeat('player 2');
   p.press('KeyI');
   return { game, hold: (key: string, times: number) => { for (let i = 0; i < times; i++) { p.down(key); p.tick(); } p.up(key); } };
 }
@@ -359,7 +359,7 @@ test('holding a key repeats a step of the budget', async () => {
 test('holding a key repeats a move over the ships of a team', async () => {
   const { game, hold } = await onTheBudget();
   hold('KeyK', 3);
-  assert.equal(game.teamRow(game.picks[1]), 3);
+  assert.equal(game.seating.teamRow(game.picks[1]), 3);
 });
 
 test('Random draws different ships from match to match, and stays the pick', async () => {
@@ -480,7 +480,7 @@ test('a duel of two computers goes on at once after a pause', async () => {
 
 for (const [fight, set, players] of [
   ['a melee against computers', (game) => { game.setMode('melee'); game.setHuman(1, false); }, [0]],
-  ['a melee of two people and two computers', (game) => { game.setMode('melee'); game.addSeat('player 2'); }, [0, 1]],
+  ['a melee of two people and two computers', (game) => { game.setMode('melee'); game.seating.addSeat('player 2'); }, [0, 1]],
   ['a gauntlet', (game) => game.setMode('gauntlet'), [0]],
 ] as [string, (game: BareGame['game']) => void, number[]][]) {
   test(`${fight} counts down for who flies it`, async () => {
@@ -493,6 +493,7 @@ for (const [fight, set, players] of [
 
 test('the next fight of a gauntlet counts down too', async () => {
   const p = await openGame({ countdown: true });
+  inALine(p.game.config);
   p.game.setMode('gauntlet');
   p.game.startMatch({ seed: 1 });
   p.destroy(1);
@@ -504,6 +505,7 @@ test('the next fight of a gauntlet counts down too', async () => {
 /** Between the first two fights of a gauntlet, once keys count. */
 async function between() {
   const p = await openGame(), { game } = p;
+  inALine(game.config);
   game.setMode('gauntlet');
   game.startMatch({ seed: 1 });
   p.destroy(1);
@@ -745,10 +747,10 @@ test('once How to play has been opened, the menu need not point it out', async (
   assert.equal((await reading()).game.newHere, false);
 });
 
-test('How to play from a pause has the keys, and one button back', async () => {
+test('How to play from a pause has the keys, its two tabs and one button back', async () => {
   const p = await reading();
   p.assertSays('how-to-play', 'A / D');
-  assert.deepEqual(p.buttons('how-to-play'), ['Back (Esc)']);
+  assert.deepEqual(p.buttons('how-to-play'), ['Basics', 'Modes', 'Back (Esc)']);
 });
 
 test('a screen reader is told that How to play has opened', async () => {

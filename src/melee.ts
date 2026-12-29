@@ -1,7 +1,7 @@
 // Host: the seats of a melee, an online match of two to four players who all fight at once (OnlineSession.melee).
 // Everyone else in the room is at the other end of a channel: whoever joined first of the session's `link`, the others came
 // as spectators. The first three of them have a seat, and the rest watch. There are no empty seats: the players are
-// Game.crowd, from the host on, and when one leaves the picker those after them move up.
+// MeleeSeating.crowd, from the host on, and when one leaves the picker those after them move up.
 //
 // The host tells everyone of the picker with 'view', which says whose seat is whose, and of each match with 'match'. A
 // player says what they picked with 'pick', and sends keys as a duel's guest does. Any of them can ask for
@@ -19,12 +19,15 @@ import { cleanName } from './player-name.ts';
 import { otherRelease, type Release } from './release.ts';
 import { sideSizes } from './fleets.ts';
 import { teamFits } from './teams.ts';
-import { MELEE_SEATS, MELEE_SIDES, type PlayerPick } from './match-flow.ts';
+import type { PlayerPick } from './match-flow.ts';
+import { MELEE_SEATS, MELEE_SIDES } from './melee-seating.ts';
 import { checkGoal } from './goals.ts';
 import { checkMission } from './missions.ts';
 import { seatNames } from './seats.ts';
-import type { Channel, Lockstep } from './net.ts';
+import type { Channel } from './net.ts';
+import type { Lockstep } from './lockstep.ts';
 import type { OnlineSession } from './online.ts';
+import { checkPick } from './received-checks.ts';
 import { isInt, isNum, type NetMessage, type PilotInfo, type Received } from './protocol.ts';
 
 /** A player who lost touch gets the match back at most this often (ms): sending it takes a while. */
@@ -47,6 +50,17 @@ interface Seat {
   newer?: boolean;
 }
 
+/** A seat as the host's page keeps it over a reload of its own, with what the player's team may cost. */
+export type SavedSeat = Pick<Seat, 'id' | 'token'> & { budget: number };
+
+/** The seats that this page kept, or null if they make no sense. */
+export function checkSeats(saved: unknown): SavedSeat[] | null {
+  if (!Array.isArray(saved) || !saved.length || saved.length > MELEE_SEATS) return null;
+  const seats = saved.map((s: { [K in keyof SavedSeat]?: unknown } | null, i) =>
+    (typeof s?.id === 'string' && typeof s.token === 'string' && isNum(s.budget) && (i || !s.token) /* the host's own */ ? { id: s.id, token: s.token, budget: s.budget } : null));
+  return seats.every((s) => s !== null) ? seats : null;
+}
+
 /** The players who gave no token (Seat.token), by their connection. */
 const strangers = new WeakMap<Channel, string>();
 let met = 0;
@@ -60,7 +74,7 @@ const seatFor = (ch: Channel): Seat => ({ id: idOf(ch), ch, token: ch.token ?? '
 
 export class MeleeRoom {
   private readonly session: OnlineSession;
-  /** By their place in Game.crowd. */
+  /** By their place in MeleeSeating.crowd. */
   readonly seats: Seat[] = [];
   /** Who flies each ship of the last match that began, if they are still there. (When it is over, those in the room may move up.) */
   private flyers: (Channel | null)[] = [];
@@ -70,21 +84,26 @@ export class MeleeRoom {
   /** How many watch, as everyone was last told. */
   private watching = -1;
 
-  constructor(session: OnlineSession) {
+  /** `before`: the seats from before the host's page reloaded, in the middle of a match. Nobody is back yet. */
+  constructor(session: OnlineSession, before: readonly SavedSeat[] | null = null) {
     this.session = session;
     const g = session.game;
-    g.crowd = [];
-    this.sit(g.newcomer(true), seatOfOurs('host'));
+    g.seating.crowd = [];
+    if (!before) this.sit(g.seating.newcomer(true), seatOfOurs('host'));
+    for (const { id, token, budget } of before ?? []) this.sit({ ...g.seating.newcomer(true), budget: g.seating.withinBudgets(budget) }, { id, ch: null, token, leftAt: 0, heard: 0 });
     this.sayMyName();
     this.fill();
   }
 
-  private get crowd(): PlayerPick[] { return this.session.game.crowd; }
+  private get crowd(): PlayerPick[] { return this.session.game.seating.crowd; }
   /** A match is under way, so nobody moves up. */
   private get playing(): boolean { return this.session.game.state === 'playing'; }
 
   /** Whose seat each is, whoever moves up. */
   get seatIds(): string[] { return this.seats.map((s) => s.id); }
+
+  /** The seats, for the page that comes back if this one reloads. */
+  get toSave(): SavedSeat[] { return this.seats.map(({ id, token }, i) => ({ id, token, budget: this.crowd[i].budget })); }
 
   /** The seat of whoever is at the other end of `ch`, or -1. */
   seatOf(ch: Channel): number { return this.seats.findIndex((s) => s.ch === ch); }
@@ -149,14 +168,14 @@ export class MeleeRoom {
         ({ side } = this.crowd[computer]);
         this.unseat(computer);
       }
-      this.sit(this.session.game.newcomer(true, { side }), seatFor(ch));
+      this.sit(this.session.game.seating.newcomer(true, { side }), seatFor(ch));
     }
   }
 
   /** The room changed: seat whoever can be, and show everyone the picker. */
   tell(): void {
     this.fill();
-    if (!this.playing) this.session.game.settleTeams();
+    if (!this.playing) this.session.game.seating.settleTeams();
     this.session.names = seatNames(this.crowd);
     for (const ch of this.everyone()) ch.send(this.session.view(ch));
     this.countWatchers();
@@ -171,7 +190,7 @@ export class MeleeRoom {
 
   addComputer(): void {
     if (this.playing || this.crowd.length >= MELEE_SEATS) return;
-    this.sit(this.session.game.newcomer(false), seatOfOurs('computer'));
+    this.sit(this.session.game.seating.newcomer(false), seatOfOurs('computer'));
     this.crowd[0].ready = false; // (or it would start a match at once, if the host was ready with nobody to fight)
     this.tell();
   }
@@ -272,9 +291,9 @@ export class MeleeRoom {
         if (pick && !this.playing && (msg.mode === 'duel' || msg.mode === 'gauntlet')) session.game.setMode(msg.mode);
         else if (pick && !this.playing && msg.mode === 'melee') {
           const sides = MELEE_SIDES.find((s) => s === msg.sides);
-          if (sides) session.game.setSides(sides);
-          else if (checkGoal(msg.goal)) session.game.setGoal(msg.goal!);
-          else if (checkMission(session.game.config.missions, msg.mission)) session.game.setMission(msg.mission!);
+          if (sides) session.game.seating.setSides(sides);
+          else if (checkGoal(msg.goal)) session.game.seating.setGoal(msg.goal!);
+          else if (checkMission(session.game.config.missions, msg.mission)) session.game.seating.setMission(msg.mission!);
         }
         return true;
       case 'ask-fleet': if (pick && !this.playing) this.askedForFleet(i, msg); return true;
@@ -289,11 +308,11 @@ export class MeleeRoom {
 
   /** A player wants something else for their team. One that the ships have changed for since they asked didn't mean these. */
   private askedForFleet(i: number, msg: Extract<Received, { type: 'ask-fleet' }>): void {
-    const g = this.session.game, side = this.crowd[i].side!, team = g.inTeams ? g.fleets[side].team : null;
+    const g = this.session.game, side = this.crowd[i].side!, team = g.seating.inTeams ? g.seating.fleets[side].team : null;
     if (!team || String(msg.team) !== String(team)) return;
-    if (msg.what === 'draw') g.drawSide(side);
-    else if (msg.what === 'switch') g.changeSide(i);
-    else if (msg.what === 'keep' && isInt(msg.at) && msg.at in team) g.keepInSide(side, msg.at, msg.on === true);
+    if (msg.what === 'draw') g.seating.drawSide(side);
+    else if (msg.what === 'switch') g.seating.changeSide(i);
+    else if (msg.what === 'keep' && isInt(msg.at) && msg.at in team) g.seating.keepInSide(side, msg.at, msg.on === true);
   }
 
   private picked(i: number, msg: Extract<Received, { type: 'pick' }>): void {
@@ -302,9 +321,9 @@ export class MeleeRoom {
     if (isInt(msg.n)) this.seats[i].heard = msg.n; // (even if it comes to nothing: then they are to see what stands)
     // One from before the last match began, or before they heard what their team may cost now, is followed by another.
     if (this.playing || msg.round !== session.matches) return;
-    if (g.inTeams || msg.terms !== undefined) { this.saidReady(i, msg.ready === true && this.sawTeam(i, msg)); return; }
+    if (g.seating.inTeams || msg.terms !== undefined) { this.saidReady(i, msg.ready === true && this.sawTeam(i, msg)); return; }
     if (msg.budget !== pick.budget) return;
-    const { team } = session.checkPick(msg, pick);
+    const { team } = checkPick(session.game, msg, pick);
     const fits = !!team && teamFits(team, pick.budget, g.config.ships, g.config.teams);
     if (fits) pick.team = team;
     this.saidReady(i, msg.ready === true && fits && sameArena(g.arena, msg.arena));
@@ -313,7 +332,7 @@ export class MeleeRoom {
   /** Whether a player of two teams has said so of the teams as they are now. */
   private sawTeam(i: number, msg: Extract<Received, { type: 'pick' }>): boolean {
     const { game: g } = this.session, { side } = this.crowd[i];
-    return g.inTeams && sameArena(g.arena, msg.arena) && msg.terms === g.teamTerms(side!);
+    return g.seating.inTeams && sameArena(g.arena, msg.arena) && msg.terms === g.seating.teamTerms(side!);
   }
 
   private saidReady(i: number, ready: boolean): void {
@@ -327,12 +346,12 @@ export class MeleeRoom {
   // ------------------------------------------------------------ a match
 
   /** Why no match can start yet, but for those who are not ready: there is nobody to fight. */
-  get tooFew(): boolean { return this.crowd.length < this.session.game.leastSeats; }
+  get tooFew(): boolean { return this.crowd.length < this.session.game.seating.leastSeats; }
 
   /** Whether everyone is ready for a match, with a team that they may have. (The computers always are.) */
   get allReady(): boolean {
     const g = this.session.game, { ships, teams } = g.config, here = new Set(this.everyone());
-    const fits = (i: number) => { const { team, budget } = g.fleetOf(i); return teamFits(team, budget, ships, teams, g.inTeams ? sideSizes(this.crowd)[this.crowd[i].side!] : 1); };
+    const fits = (i: number) => { const { team, budget } = g.seating.fleetOf(i); return teamFits(team, budget, ships, teams, g.seating.inTeams ? sideSizes(this.crowd)[this.crowd[i].side!] : 1); };
     return !this.tooFew && this.crowd.every((p, i) => (!p.human || (!!p.ready && (!i || here.has(this.seats[i].ch!)))) && fits(i));
   }
 
@@ -375,6 +394,9 @@ export class MeleeRoom {
     this.session.game.render();
   }
 
+  /** This page reloaded, and everyone else has yet to come back: until then the computer flies their ships. */
+  flyForAll(): void { for (let i = 1; i < this.crowd.length; i++) this.flyFor(i); }
+
   /** A player is back in the match, on their channel: they get it as it stands. */
   private giveBack(i: number): void {
     const { lock } = this.session, { ch } = this.seats[i];
@@ -397,7 +419,7 @@ export class MeleeRoom {
   ended(): void {
     const { session } = this;
     for (let i = this.crowd.length - 1; i > 0; i--) if (this.crowd[i].human && !this.seats[i].ch) this.unseat(i);
-    session.game.crowd = this.crowd.map((p) => ({ ...p, lost: false })); // (the result still says for whom the computer flew)
+    session.game.seating.crowd = this.crowd.map((p) => ({ ...p, lost: false })); // (the result still says for whom the computer flew)
     this.tell();
     // Whoever came back to the match with another copy of the game can't play the next with us. Our hello tells their page so, which leaves.
     for (const sp of session.spectators) {

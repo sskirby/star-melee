@@ -166,7 +166,7 @@ test('the buttons and lines that come up when the other player is gone: who stil
   await fakeLink(page, '__link', '__relay');
   await page.evaluate(() => {
     const k = window.kirbyMelee;
-    k.connectOnline(window.__link as unknown as NetLink, -1, 'QWXYZ'); // (SPECTATOR in src/net.ts)
+    k.connectOnline(window.__link as unknown as NetLink, -1, 'QWXYZ'); // (SPECTATOR in src/protocol.ts)
     window.__link.deliver({ type: 'view', mode: 'duel', arena: { hazards: 'normal', rule: null }, menu: true, waiting: true, picks: k.picks.map((p) => ({ ship: p.ship, ready: false, budget: p.budget, team: p.team })) });
   });
   await page.click('#btn-take-seat');

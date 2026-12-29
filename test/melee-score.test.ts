@@ -25,9 +25,9 @@ function loseAll(w: World, ...who: number[]): void {
 async function menu({ computers = 2, teams = false } = {}): Promise<BareGame> {
   const p = await openGame(), { game } = p;
   game.setMode('melee');
-  if (teams) game.setSides('teams');
-  while (game.crowd.length <= computers) game.addSeat('computer');
-  while (game.crowd.length > computers + 1) game.removeSeat(game.crowd.length - 1);
+  if (teams) game.seating.setSides('teams');
+  while (game.seating.crowd.length <= computers) game.seating.addSeat('computer');
+  while (game.seating.crowd.length > computers + 1) game.seating.removeSeat(game.seating.crowd.length - 1);
   return p;
 }
 /** Play it, or play it again, and have these players lose. */
@@ -47,7 +47,7 @@ async function oneEach(): Promise<BareGame> {
 /** Two teams, of which blue won the first two of three melees. Player 1 is blue, with the second computer. */
 async function blueAhead(): Promise<BareGame> {
   const p = await menu({ teams: true });
-  assert.deepEqual(p.game.crowd.map((s) => s.side), [0, 1, 0]);
+  assert.deepEqual(p.game.seating.crowd.map((s) => s.side), [0, 1, 0]);
   play(p, 1);
   play(p, 1);
   play(p, 0, 2);
@@ -100,9 +100,9 @@ test('everyone in the score has the colour of their ship', async () => {
 
 test('a team in the score has its own colour, whoever of the players is in it', async () => {
   const p = await menu({ teams: true }), { blue, orange } = p.game.config.game.render.teamColors;
-  p.game.switchSide(2);
-  p.game.switchSide(1);
-  assert.deepEqual(p.game.crowd.map((s) => s.side), [0, 0, 1]);
+  p.game.seating.switchSide(2);
+  p.game.seating.switchSide(1);
+  assert.deepEqual(p.game.seating.crowd.map((s) => s.side), [0, 0, 1]);
   play(p, 2);
   assert.deepEqual(colours(p), [blue[0], orange[0]]);
 });
@@ -112,8 +112,8 @@ test('a screen reader hears the score of two teams', async () => {
 });
 
 for (const [what, change] of [
-  ['with other ships', (g) => g.reroll(0)],
-  ['with a bigger budget', (g) => g.stepBudget(0, 1)],
+  ['with other ships', (g) => g.seating.reroll(0)],
+  ['with a bigger budget', (g) => g.seating.stepBudget(0, 1)],
   ['against a better computer', (g) => g.setSkill(1, 'hard')],
   ['in another arena', (g) => g.setArena({ hazards: 'high' })],
 ] as [string, (g: BareGame['game']) => void][]) {
@@ -129,7 +129,7 @@ for (const [what, change] of [
 test('the score of two teams goes on when they fight about something else', async () => {
   const p = await blueAhead();
   p.game.showMenu();
-  p.game.setGoal({ kind: 'tug' });
+  p.game.seating.setGoal({ kind: 'tug' });
   play(p, 1);
   assert.equal(p.text('tally'), 'Blue team 3 – 1 Orange team');
 });
@@ -137,7 +137,7 @@ test('the score of two teams goes on when they fight about something else', asyn
 test('one more in a melee starts its score again', async () => {
   const p = await oneEach();
   p.game.showMenu();
-  p.game.addSeat('computer');
+  p.game.seating.addSeat('computer');
   play(p, 1, 2, 3);
   assert.equal(p.text('tally'), 'You 1 · Computer 2 0 · Computer 3 0 · Computer 4 0');
 });
@@ -145,7 +145,7 @@ test('one more in a melee starts its score again', async () => {
 test('one less in a melee starts its score again', async () => {
   const p = await oneEach();
   p.game.showMenu();
-  p.game.removeSeat(2);
+  p.game.seating.removeSeat(2);
   play(p, 1);
   assert.equal(p.text('tally'), 'You 1 – 0 Computer 2');
 });
@@ -153,7 +153,7 @@ test('one less in a melee starts its score again', async () => {
 test('a player who changes sides starts the score of the teams again', async () => {
   const p = await blueAhead();
   p.game.showMenu();
-  p.game.switchSide(2);
+  p.game.seating.switchSide(2);
   play(p, 1, 2);
   assert.equal(p.text('tally'), 'Blue team 1 – 0 Orange team');
 });
@@ -161,7 +161,7 @@ test('a player who changes sides starts the score of the teams again', async () 
 test('those who go from two teams to everyone on their own start from nothing', async () => {
   const p = await blueAhead();
   p.game.showMenu();
-  p.game.setSides('free');
+  p.game.seating.setSides('free');
   play(p, 1, 2);
   assert.equal(p.text('tally'), 'You 1 · Computer 2 0 · Computer 3 0');
 });
@@ -170,7 +170,7 @@ test('those who go from two teams to everyone on their own start from nothing', 
 async function missionAfter(): Promise<BareGame> {
   const p = await oneEach();
   p.game.showMenu();
-  p.game.setSides('pve');
+  p.game.seating.setSides('pve');
   play(p, 0, 1, 2);
   return p;
 }
@@ -184,7 +184,7 @@ test('a mission has no score', async () => {
 test('a mission in between leaves the score of a melee as it was', async () => {
   const p = await missionAfter();
   p.game.showMenu();
-  p.game.setSides('free');
+  p.game.seating.setSides('free');
   play(p, 1, 2);
   assert.equal(p.text('tally'), 'You 2 · Computer 2 0 · Computer 3 1');
 });
@@ -213,7 +213,7 @@ async function online(people: number, { teams = false } = {}): Promise<Room> {
   for (let i = 2; i < people; i++) r.watch(await browser(), { token: `token-${i}` }).token = `token-${i}`;
   r.settle();
   r.host.setMode('melee');
-  if (teams) r.host.setSides('teams');
+  if (teams) r.host.seating.setSides('teams');
   r.settle();
   return r;
 }
@@ -239,7 +239,7 @@ test('online whoever watches has the score of a melee too', async () => {
 
 test('online two teams have a score each', async () => {
   const r = await online(4, { teams: true });
-  assert.deepEqual(r.host.crowd.map((s) => s.side), [0, 1, 0, 1]);
+  assert.deepEqual(r.host.seating.crowd.map((s) => s.side), [0, 1, 0, 1]);
   match(r, 1, 3);
   match(r, 1, 3);
   match(r, 0, 2);
@@ -302,13 +302,13 @@ test('online players who sit in another order take their wins along', async () =
 
 test('online the score of two teams goes on when the players of one sit in another order', async () => {
   const r = await online(4, { teams: true });
-  r.watchers[0].switchSide(2);
+  r.watchers[0].seating.switchSide(2);
   r.settle();
   match(r, 0);
   await reload(r);
-  r.watchers[1].switchSide(3);
+  r.watchers[1].seating.switchSide(3);
   r.settle();
-  assert.deepEqual(r.host.crowd.map((s) => s.side), [0, 1, 1, 1]);
+  assert.deepEqual(r.host.seating.crowd.map((s) => s.side), [0, 1, 1, 1]);
   match(r, 0);
   assert.deepEqual(scores(r), everyone(r, 0, 2, 0));
 });
@@ -335,9 +335,9 @@ test('online the score starts again when one player goes and another takes their
 test('online the score of two teams starts again when a player changes sides', async () => {
   const r = await online(3, { teams: true });
   match(r, 1);
-  r.watchers[0].switchSide(2);
+  r.watchers[0].seating.switchSide(2);
   r.settle();
-  assert.deepEqual(r.host.crowd.map((s) => s.side), [0, 1, 1]);
+  assert.deepEqual(r.host.seating.crowd.map((s) => s.side), [0, 1, 1]);
   match(r, 0);
   assert.deepEqual(scores(r), everyone(r, 0, 1, 0));
 });
@@ -357,10 +357,10 @@ for (const who of ['host', 'guest'] as const) {
 
 test('online a computer that goes and one that comes in its place are the same to the score', async () => {
   const r = await online(2);
-  r.host.addSeat('computer');
+  r.host.seating.addSeat('computer');
   match(r, 1, 2);
-  r.host.removeSeat(2);
-  r.host.addSeat('computer');
+  r.host.seating.removeSeat(2);
+  r.host.seating.addSeat('computer');
   match(r, 1, 2);
   assert.deepEqual(scores(r), everyone(r, 2, 0, 0, 0));
 });
@@ -380,10 +380,10 @@ test('online the score of a melee does not count for the duels after it', async 
 
 test('online a mission leaves the score of a melee as it was, for everyone', async () => {
   const r = await twoPlayed();
-  r.host.setSides('pve');
+  r.host.seating.setSides('pve');
   r.settle();
   match(r, 0, 1, 2);
-  r.host.setSides('free');
+  r.host.seating.setSides('free');
   r.settle();
   match(r, 1, 2);
   assert.deepEqual(scores(r), everyone(r, 2, 0, 1, 0));

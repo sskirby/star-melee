@@ -9,13 +9,14 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { execFileSync } from 'node:child_process';
 import { readdir, readFile, writeFile } from 'node:fs/promises';
-import { Campaign, campaignRules, howItWent, parseCampaign, type CampaignBattle, type CampaignState } from '../src/campaign.ts';
+import { Campaign, campaignRules, parseCampaign, type CampaignState } from '../src/campaign.ts';
+import { type CampaignBattle, howItWent } from '../src/campaign-battle.ts';
 import { loadConfig } from '../src/config.ts';
 import { playTurn, worldOf } from './campaign-player.ts';
 import { readJson } from './helpers.ts';
 
 const FOLDER = new URL('golden/campaigns/', import.meta.url);
-const loaded = await loadConfig(readJson), { game, ships, gauntlet: { upgrades } } = loaded, rules = campaignRules(loaded);
+const loaded = loadConfig(readJson), { game, ships, gauntlet: { upgrades } } = loaded, rules = campaignRules(loaded);
 
 /** What is worth having an example of: everything that is saved, and each kind of battle. */
 const traits = (s: CampaignState): string[] => [
@@ -35,7 +36,7 @@ function withSomethingNew(all: readonly CampaignState[], known = new Set<string>
 function playSome(): CampaignState[] {
   const all: CampaignState[] = [], [first] = rules.starts, other = rules.starts.at(-1)!, lost = { ace: { name: 'Ann' }, blueprints: [ships[0].id], refits: [] };
   for (const [seed, start, pilots, bold] of [[1, first, undefined, 5], [2, other, 2, 5], [3, first, undefined, Infinity]] as const) {
-    const c = Campaign.start(rules, ships, seed, upgrades, start, lost), keep = () => { all.push(structuredClone(c.state)); };
+    const c = Campaign.start(rules, ships, seed, upgrades, start, lost, bold === Infinity ? 'hard' : 'normal'), keep = () => { all.push(structuredClone(c.state)); };
     if (pilots) c.state.pilots = pilots;
     if (bold === Infinity) c.state.alarm = rules.alarm.max - 10; // so the flagship soon comes for it
     for (let turn = 0; turn < 30 && c.state.over === null; turn++) {
@@ -97,7 +98,7 @@ const EVERYTHING: Optional = {
   swung: 1, busy: true, refits: [rules.refits[0].id], grows: true, sized: true, pilots: 2, waiting: [{ name: 'Ann', wins: 3, winsElsewhere: 1 }], fallen: { name: 'Bob', wins: 4 },
   lastArk: { blueprints: [ships[0].id], refits: [] }, plans: [rules.refits.find((r) => r.rare)!.id], slowed: { moves: 1, until: 99 }, stuck: true, terrain: [], charted: [5], probes: { left: 1, next: 3, extra: 1 },
   scans: { [ships.at(-1)!.id]: 1 }, improved: {}, offers: [upgrades.slice(0, 2).map((u) => u.id)], quests: [], called: ['gone'], factions: [], wrecked: [ships[0].id], hunt: { goal: { row: 1, col: 1 } }, home: { row: 1, col: 2 },
-  rebels: [ships[0].id], start: rules.starts[0].id, questsDone: 2, given: [rules.refits[0].id], tweaked: true, odd: true, trail: { row: 2, col: 2 }, spotted: { row: 2, col: 3 },
+  rebels: [ships[0].id], start: rules.starts[0].id, questsDone: 2, difficulty: 'easy', shipsLost: 4, acesLost: ['Cyd'], given: [rules.refits[0].id], tweaked: true, odd: true, trail: { row: 2, col: 2 }, spotted: { row: 2, col: 3 },
 };
 const PLAIN = Campaign.start(rules, ships, 1, upgrades).state;
 

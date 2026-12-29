@@ -1,5 +1,5 @@
-// Loads every JSON file under config/ and fills in what they leave out, so a mod
-// only has to specify what it changes. Works in the browser (fetch) and in Node (fs).
+// Loads and checks every JSON file under config/, with the player's tweaks if the reader puts them on top
+// (tweakedReadJson, src/tweaks.ts), and fills in what a ship leaves out.
 
 import { speaksOfShip } from './quests.ts';
 import { wreckOf } from './last-ark.ts';
@@ -8,13 +8,14 @@ import { isTrial } from './vault.ts';
 import { startsOf } from './campaign-starts.ts';
 import { deepMerge } from './util.ts';
 import { ABILITY_DEFAULTS, BURST_DEFAULTS, SHIP_DEFAULTS } from './config-defaults.ts';
-import { checkFile, ConfigError, describeProblems, fillIn, problemText, solidColors, suggest, withoutTyped, type ConfigFileKind, type Problem } from './schema.ts';
+import { checkFile, ConfigError, describeProblems, problemText, solidColors, suggest, withoutTyped, type ConfigFileKind, type Problem } from './schema.ts';
 import { FALLBACK_HULL, HULL_TYPES, isHullType } from './hulls/names.ts';
 import { boundKeys, isKeyName, suggestKey } from './key-names.ts';
 import { ABILITY_TYPES, SLOTS } from './abilities/index.ts';
 import { shotsPerUse } from './abilities/projectile.ts';
 import { isSolid } from './terrain.ts';
 import { SURPRISE } from './arena-choice.ts';
+import { RAID, TUG } from './gauntlet-fights.ts';
 import { withChange } from './improvements.ts';
 import type { Ability, Config, Json, PowerUpKind, ReadJson, ShipConfig, ShipList } from './types.ts';
 
@@ -42,17 +43,10 @@ export function normalizeShip(raw: unknown): ShipConfig {
  * Throws a ConfigError if a file holds something the game can't be played with. `onHarmless` gets
  * what else is wrong, if anything: settings, keys and hulls the game doesn't know, and settings that contradict each other.
  */
-export async function loadConfig(readJson: ReadJson, onHarmless?: (problems: Problem[]) => void): Promise<Config> {
+export function loadConfig(readJson: ReadJson, onHarmless?: (problems: Problem[]) => void): Config {
   const problems: Problem[] = [];
-  /** `optional`: the file may be missing. (A broken or refused one is still an error.) */
-  const read = async <T>(kind: ConfigFileKind, path: string, optional = false): Promise<T> => {
-    let value: Json;
-    try {
-      value = await readJson(path);
-    } catch (e) {
-      if (!optional || e instanceof DownloadError || /not valid JSON/.test((e as Error).message)) throw e;
-      value = {}; // all of it as the game shipped with it
-    }
+  const read = <T>(kind: ConfigFileKind, path: string): T => {
+    let value: Json = readJson(path);
     let found = checkFile(kind, value, path);
     if (kind === 'ship') {
       // The game can do without a signature, so one that is wrong or not whole doesn't keep a player out.
@@ -64,15 +58,6 @@ export async function loadConfig(readJson: ReadJson, onHarmless?: (problems: Pro
         found = [...checkFile(kind, value, path), ...wrong.map((p) => ({ ...p, harmless: true }))];
       }
     }
-    if (kind !== 'ship' && kind !== 'shipList' && found.some((p) => !p.harmless)) {
-      // Something may be missing that the game shipped with: a mod needn't have every setting.
-      const shipped = await import('./shipped-config.ts').catch((e: Error) => {
-        // (A real mistake can be told without it.)
-        if (found.every((p) => p.harmless || p.message.startsWith('is missing'))) throw new DownloadError(`Could not download what ${path} leaves out (${e.message})`);
-      });
-      value = fillIn(kind, value, shipped?.shippedFile(kind));
-      found = checkFile(kind, value, path);
-    }
     problems.push(...found);
     return solidColors(kind, value as T);
   };
@@ -80,19 +65,19 @@ export async function loadConfig(readJson: ReadJson, onHarmless?: (problems: Pro
     const serious = problems.filter((p) => !p.harmless);
     if (serious.length) throw new ConfigError(describeProblems(serious), describeProblems(serious.map(withoutTyped)));
   };
-  const [game, controls, index, sound, net, teams, gauntlet, campaign, missions] = await Promise.all([
+  const [game, controls, index, sound, net, teams, gauntlet, campaign, missions] = [
     read<Config['game']>('game', 'config/game.json'),
     read<Config['controls']>('controls', 'config/controls.json'),
     read<ShipList>('shipList', 'config/ships/index.json'),
-    read<Config['sound']>('sound', 'config/sound.json', true),
-    read<Config['net']>('net', 'config/net.json', true),
-    read<Config['teams']>('teams', 'config/teams.json', true),
-    read<Config['gauntlet']>('gauntlet', 'config/gauntlet.json', true),
-    read<Config['campaign']>('campaign', 'config/campaign.json', true),
-    read<Config['missions']>('missions', 'config/missions.json', true),
-  ]);
+    read<Config['sound']>('sound', 'config/sound.json'),
+    read<Config['net']>('net', 'config/net.json'),
+    read<Config['teams']>('teams', 'config/teams.json'),
+    read<Config['gauntlet']>('gauntlet', 'config/gauntlet.json'),
+    read<Config['campaign']>('campaign', 'config/campaign.json'),
+    read<Config['missions']>('missions', 'config/missions.json'),
+  ];
   refuse(); // before the ship ids go into file paths
-  const raw = await Promise.all(index.ships.map((id) => read<unknown>('ship', `config/ships/${id}.json`)));
+  const raw = index.ships.map((id) => read<unknown>('ship', `config/ships/${id}.json`));
   refuse();
   problems.push(...sharedIds(index.ships, raw));
   refuse();
@@ -123,18 +108,6 @@ function sharedIds(files: string[], ships: unknown[]): Problem[] {
     if (first === undefined) { owner.set(id, files[i]); return []; }
     return [{ where: `config/ships/${files[i]}.json: id`, message: `must be this ship's own: config/ships/${first}.json has "${id}" too`, typed: `"${id}"` }];
   });
-}
-
-/**
- * The problems that come from the tweaks, leaving out those the files have without them (`readJson`):
- * a mod's, which the player can do nothing about.
- */
-export async function fromTweaks(problems: Problem[], readJson: ReadJson): Promise<Problem[]> {
-  if (!problems.length) return problems;
-  let without: Problem[] = [];
-  await loadConfig(readJson, (found) => { without = found; }).catch(() => {}); // (tweaks may even mend a broken file)
-  const known = new Set(without.map(problemText));
-  return problems.filter((p) => !known.has(problemText(p)));
 }
 
 /** Keys that do nothing, as no key has that name, or that are given two things to do. */
@@ -170,7 +143,7 @@ function tooManyShots(files: string[], ships: ShipConfig[]): Problem[] {
   }));
 }
 
-/** What keeps a ship from having its signature: it may be made for an ability that a tweak or a mod has changed. The game does without it then. */
+/** What keeps a ship from having its signature: it may be made for an ability that a tweak has changed. The game does without it then. */
 function wrongSignature(file: string, ship: ShipConfig): Problem[] {
   if (!ship.signature) return [];
   const { change } = ship.signature;
@@ -221,6 +194,15 @@ function contradictions({ game, net, teams, gauntlet, campaign, missions, ships 
   gauntlet.upgrades.forEach((u, i) => {
     if (u.multiply || Object.keys(u.fit ?? {}).length) return;
     problems.push({ where: `config/gauntlet.json: upgrades[${i}]`, message: `("${u.name.slice(0, 40)}") does nothing, so it is never offered: it needs multiply or fit`, harmless: true });
+  });
+  const known = [RAID, TUG, ...missions.list.map((m) => m.id)];
+  const unknown = (where: string, id: string) => { if (!known.includes(id)) problems.push({ where: `config/gauntlet.json: ${where}.id`, message: `("${id.slice(0, 40)}") is not a mission, so a plain fight comes in its place: one of ${known.join(', ')}`, harmless: true }); };
+  gauntlet.missions.forEach(({ id }, i) => unknown(`missions[${i}]`, id));
+  gauntlet.fights.forEach(({ stops, boss }, i) => {
+    if (boss) unknown(`fights[${i}].boss`, boss.id);
+    const say = (message: string) => problems.push({ where: `config/gauntlet.json: fights[${i}].stops`, message, harmless: true });
+    if (stops?.includes('boss') && !boss) say('has a boss, but no `boss` says which, so a ship comes in its place');
+    if (stops?.includes('mission') && !gauntlet.missions.length) say('has a mission, but there are no `missions`, so a ship comes in its place');
   });
   for (const { id, ...ship } of ships) for (const slot of SLOTS) {
     const ab = ship[slot];
@@ -366,49 +348,3 @@ function contradictions({ game, net, teams, gauntlet, campaign, missions, ships 
   });
   return problems;
 }
-
-/** A file did not arrive, which says nothing about whether the game has it: the connection dropped, or the server is in trouble. */
-export class DownloadError extends Error {}
-
-/** How long to wait before each new try at a file that did not arrive, in milliseconds. */
-const RETRY_WAITS = [500, 1500];
-
-async function fetchJson(path: string, signal?: AbortSignal): Promise<Json> {
-  for (const wait of RETRY_WAITS) {
-    try {
-      return await fetchOnce(path, signal);
-    } catch (e) {
-      if (signal?.aborted || !(e instanceof DownloadError)) throw e;
-    }
-    await new Promise((resolve) => setTimeout(resolve, wait));
-  }
-  return fetchOnce(path, signal);
-}
-
-async function fetchOnce(path: string, signal?: AbortSignal): Promise<Json> {
-  try {
-    const res = await fetch(path, { cache: 'no-cache', signal });
-    if (res.status >= 500 || res.status === 408 || res.status === 429) throw new Error(String(res.status)); // the server is too busy, or broken
-    if (!res.ok) throw new MissingError(`Could not load ${path} (${res.status})`);
-    return await res.json();
-  } catch (e) {
-    if (signal?.aborted || e instanceof MissingError) throw e;
-    if (e instanceof SyntaxError) throw new Error(`${path} is not valid JSON: ${e.message}`);
-    throw new DownloadError(`Could not download ${path} (${(e as Error).message})`);
-  }
-}
-
-/** The server answered that it has no such file, or won't give it. */
-class MissingError extends Error {}
-
-export const browserReadJson: ReadJson = (path) => fetchJson(path);
-
-/** Like browserReadJson, but gives up on a file that has not come after `seconds`, for loads that others wait for. */
-export const readJsonWithin = (seconds: number): ReadJson => async (path) => {
-  const signal = AbortSignal.timeout(seconds * 1000);
-  try {
-    return await fetchJson(path, signal);
-  } catch (e) {
-    throw signal.aborted ? new DownloadError(`Could not load ${path}: no answer for ${seconds} seconds`) : e;
-  }
-};

@@ -6,7 +6,9 @@ import type { ReactNode } from 'react';
 import { createRoot } from 'react-dom/client';
 import { ARENA_PILOTS, RATED, WATCHED, type ArenaPilot } from './arena-results.ts';
 import { ArenaPlayer } from './arena-player.ts';
-import { browserReadJson, DownloadError, loadConfig } from './config.ts';
+import { loadConfig } from './config.ts';
+import { DownloadError, downloadJson } from './download.ts';
+import { readShipped } from './shipped-config.ts';
 import { $ } from './element.ts';
 import { NoWebGLError } from './render.ts';
 import type { SavedFight, SavedFights } from './saved-fight.ts';
@@ -207,8 +209,7 @@ async function boot(): Promise<void> {
     (theirs ? reportPlayerProblem : reportError)(err as Error, { where: 'arena' });
   };
   try {
-    const [config, saved] = await Promise.all([loadConfig(browserReadJson), browserReadJson('arena-fights.json') as Promise<unknown> as Promise<SavedFights>]);
-    // (A mod may have left ships out.)
+    const config = loadConfig(readShipped), saved = await downloadJson('arena-fights.json') as SavedFights;
     const fights = saved.fights.filter(({ seats, ship }) => seats.every((id) => WATCHED.some((p) => p.id === id)) && config.ships.some((s) => s.id === ship)).sort(better);
     if (!fights.length) throw new Error('There are none.');
     root.render(<Page config={config} fights={fights} fail={fail} />);

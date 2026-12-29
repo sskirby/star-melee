@@ -15,10 +15,10 @@ async function replaying(match: { ships: string[]; seed: number }, held: number,
   p.tick(held);
   p.up('KeyG');
   p.tickUntil(() => k.state === 'over', 60 * 300);
-  k.watchReplay();
-  p.tickUntil(() => !!k.replay && k.world === k.replay.world, 200);
+  k.rewatch.watch();
+  p.tickUntil(() => !!k.rewatch.replay && k.world === k.rewatch.replay.world, 200);
   /** Go to `seconds` into the fight, and draw this many frames there, or until the picture has caught up. */
-  const go = (seconds: number, frames = 1) => { k.seekReplay(seconds / k.replay!.length); for (let i = 0; i < frames || k.replay!.jumped; i++) p.tick(); };
+  const go = (seconds: number, frames = 1) => { k.rewatch.seek(seconds / k.rewatch.replay!.length); for (let i = 0; i < frames || k.rewatch.replay!.jumped; i++) p.tick(); };
   return { p, k, go };
 }
 
@@ -45,7 +45,7 @@ test('after a jump the picture is of that moment alone, even paused', async () =
   }
   // At the very start nothing leads up to the moment that would hide what was left.
   assert.deepEqual(look(0), start);
-  assert.ok(look(k.replay!.length - k.config.game.match.endDelay + 0.2).blasts > 0, 'a blast is in the picture');
+  assert.ok(look(k.rewatch.replay!.length - k.config.game.match.endDelay + 0.2).blasts > 0, 'a blast is in the picture');
   const view = r.shipView(k.world!.ships[0].id)!;
   view.hit(10, false);
   view.bank = 1;
@@ -56,7 +56,7 @@ test('after a jump, a ship has its shape and a broken rock\'s pieces the look th
   const { p, k, go } = await replaying({ ships: ['variable_kestrel', 'bastion_carrier'], seed: 16 }, 3, 'high'), { renderer: r } = k;
   k.setRendering(true);
   const rock = (id: number) => { const v = r.views.get(id) as AsteroidView; return `${id} ${v.kind} ${v.fullColor.getHexString()}`; };
-  const pieces = () => k.world!.asteroids.filter((a) => k.replay!.rockOrigins.has(a.id));
+  const pieces = () => k.world!.asteroids.filter((a) => k.rewatch.replay!.rockOrigins.has(a.id));
   const look = () => {
     const [ship] = k.world!.ships, turns = new Set<number>();
     r.shipView(ship.id)!.obj.traverse((o) => { turns.add(Math.round(o.rotation.y * 1000)); });
@@ -68,7 +68,7 @@ test('after a jump, a ship has its shape and a broken rock\'s pieces the look th
   // when each piece of a rock is first seen, and its look.
   const world = k.world!, seen = new Map<number, { time: number; look: string }>();
   let changed = 0;
-  for (let i = Math.floor((k.replay!.length - 0.3) * 60); i > 0; i--) {
+  for (let i = Math.floor((k.rewatch.replay!.length - 0.3) * 60); i > 0; i--) {
     p.tick();
     if (!changed && world.ships[0].mode) changed = world.time;
     for (const { id } of pieces()) if (!seen.has(id)) seen.set(id, { time: world.time, look: rock(id) });
@@ -97,11 +97,11 @@ test('after a jump, a ship has its shape and a broken rock\'s pieces the look th
 async function midChange() {
   const p = await openGame(), { game: k } = p;
   k.setMode('melee');
-  while (k.crowd.length > 2) k.removeSeat(k.crowd.length - 1);
-  for (const c of k.crowd) c.human = false;
+  while (k.seating.crowd.length > 2) k.seating.removeSeat(k.seating.crowd.length - 1);
+  for (const c of k.seating.crowd) c.human = false;
   // (Teams left as drawn would make another fight in every run.)
-  k.crowd[0].team = ['talon_interceptor', 'bastion_carrier'];
-  k.crowd[1].team = ['bastion_carrier', 'talon_interceptor'];
+  k.seating.crowd[0].team = ['talon_interceptor', 'bastion_carrier'];
+  k.seating.crowd[1].team = ['bastion_carrier', 'talon_interceptor'];
   k.setArena({ changing: true });
   k.startMatch({ seed: 3 });
   k.setRendering(true);
@@ -120,12 +120,12 @@ test('a jump into the middle of a change of the central body shows it as far as 
   assert.equal(live.length, 2);
   k.setRendering(false);
   p.tickUntil(() => k.state === 'over', 60 * 600);
-  k.watchReplay();
-  p.tickUntil(() => !!k.replay && k.world === k.replay.world, 400);
+  k.rewatch.watch();
+  p.tickUntil(() => !!k.rewatch.replay && k.world === k.rewatch.replay.world, 400);
   k.setRendering(true);
   p.press('Space');
-  const go = (seconds: number) => { k.seekReplay(seconds / k.replay!.length); do p.tick(); while (k.replay!.jumped); };
-  for (const elsewhere of [0, k.replay!.length]) {
+  const go = (seconds: number) => { k.rewatch.seek(seconds / k.rewatch.replay!.length); do p.tick(); while (k.rewatch.replay!.jumped); };
+  for (const elsewhere of [0, k.rewatch.replay!.length]) {
     go(elsewhere);
     assert.equal(look().length, 1);
     go(at);

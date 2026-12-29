@@ -3,7 +3,8 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { teamSeats } from '../src/seats.ts';
-import { Campaign, campaignRules, type CampaignRules, crewLeft, flewIn } from '../src/campaign.ts';
+import { Campaign, campaignRules, type CampaignRules } from '../src/campaign.ts';
+import { crewLeft, flewIn } from '../src/campaign-battle.ts';
 import { battleResult, holdText, optionText } from '../src/campaign-words.ts';
 import { loadConfig } from '../src/config.ts';
 import { hashWorld } from '../src/netstate.ts';
@@ -12,6 +13,7 @@ import { starters } from '../src/sides.ts';
 import { World } from '../src/sim.ts';
 import type { HoldOut } from '../src/sim/hold-out.ts';
 import { damageShip } from '../src/sim/damage.ts';
+import { resultOf } from '../src/teams.ts';
 import { battleTheme } from '../src/terrain.ts';
 import type { CampaignGuards } from '../src/types.ts';
 import { byId, calm, run, weightless, seated } from './arena.ts';
@@ -19,14 +21,14 @@ import { openGame, type BareGame } from './bare-game.ts';
 import { worldOf } from './campaign-player.ts';
 import { readJson, wellEquipped } from './helpers.ts';
 
-const loaded = await loadConfig(readJson), { ships, game } = loaded, campaign = campaignRules(loaded);
+const loaded = loadConfig(readJson), { ships, game } = loaded, campaign = campaignRules(loaded);
 const A = byId('iron_swarm'), B = byId('chrome_raider'), C = byId('talon_interceptor');
 
 const SIDES = [0, 0, 1, 1];
 /** Two ships that have to last ten seconds, against two that come in after `arrivals`. */
 function battle({ arrivals = [0, 0, 0, 5], theirs = [B, C], ...holdOut }: Partial<HoldOut> & { arrivals?: number[]; theirs?: typeof A[] } = {}): World {
   const teamFleets = [[A, B], theirs];
-  const w = new World(weightless, seated(starters(teamFleets, SIDES), { sides: SIDES, arrivals }), { seed: 2, teamFleets, holdOut: { side: 0, seconds: 10, ...holdOut } });
+  const w = new World(weightless, seated(starters(teamFleets, SIDES), { sides: SIDES, arrivals }), { seed: 2, teamFleets, holdOut: { side: 0, seconds: 10, ...holdOut }, ...(holdOut.exit && { wayOut: campaign.retreat }) });
   for (const s of w.ships) s.invuln = 999;
   return w;
 }
@@ -212,6 +214,42 @@ test('it plays the same in a replay, also after going back in it', () => {
   }
 });
 
+// ---------------------------------------------------------------- with a way out to reach
+
+/** The same battle, but whoever lasts has to leave through a gate then: the time is just up. */
+function wayOutOpen(): World {
+  const w = battle({ arrivals: [0, 0, 0, 0], exit: true });
+  run(w, 10.1);
+  return w;
+}
+/** Puts this ship in front of the gate, flying into it. */
+function fliesIn(w: World, i: number): void {
+  const [gate] = w.gates.filter((g) => g.exit);
+  Object.assign(w.ships[i], { x: gate.x, y: gate.y, vx: 0, vy: 0 });
+}
+
+test('with a way out to reach, the enemies stay when the time is up, and a gate opens', () => {
+  const w = wayOutOpen();
+  assert.deepEqual(w.ships.map((s) => s.alive), [true, true, true, true]);
+  assert.deepEqual([w.gates.filter((g) => g.exit).length, w.endTimer], [1, null]);
+});
+
+test('whoever reaches the way out has won, with the crew it has', () => {
+  const w = wayOutOpen(), { crew } = w.ships[0];
+  for (let i = 0; i < 600 && !w.ships[0].left; i++) { fliesIn(w, 0); w.step([]); }
+  assert.ok(w.ships[0].left);
+  beat(w, 1);
+  end(w);
+  assert.deepEqual([w.over, w.winner, resultOf(w).crew.slice(0, 2)], [true, 0, [crew, 0]]);
+});
+
+test('whoever is beaten before the way out has lost, though they lasted', () => {
+  const w = wayOutOpen();
+  beat(w, 0, 1);
+  end(w);
+  assert.deepEqual([w.over, w.winner], [true, 1]);
+});
+
 test('a shower comes from outside, whatever the arena would have had', () => {
   for (let seed = 1; seed < 9; seed++) assert.equal(battleTheme(game, 'normal', seed, { shower: true })?.asteroidField.layout, 'shower');
   assert.equal(battleTheme(game, 'normal', 1, { shower: false, asteroids: 1 }), undefined);
@@ -382,6 +420,6 @@ test('the clock is there in the fight alone, not over a pause or a replay', asyn
   safely(() => p.shows('over'));
   assert.ok(world.held);
   p.press('KeyR');
-  assert.ok(p.game.replay);
+  assert.ok(p.game.rewatch.replay);
   assert.equal(p.shows('hold-clock'), false);
 });

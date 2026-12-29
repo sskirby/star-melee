@@ -7,7 +7,7 @@ import { Campaign, campaignRules } from '../src/campaign.ts';
 import { hexInfo } from '../src/campaign-words.ts';
 import { loadConfig } from '../src/config.ts';
 import { hashWorld, loadWorld, saveWorld } from '../src/netstate.ts';
-import { bodiesIn, World } from '../src/sim.ts';
+import { World } from '../src/sim.ts';
 import { damage } from '../src/sim/damage.ts';
 import { updateMines } from '../src/sim/mines.ts';
 import type { Count, MineConfig } from '../src/types.ts';
@@ -16,7 +16,7 @@ import { worldOf } from './campaign-player.ts';
 import { openGame } from './bare-game.ts';
 import { ability, readJson } from './helpers.ts';
 
-const loaded = await loadConfig(readJson), { ships, game } = loaded, campaign = campaignRules(loaded), spec = campaign.mines;
+const loaded = loadConfig(readJson), { ships, game } = loaded, campaign = campaignRules(loaded), spec = campaign.mines;
 
 /** Two ships far from a field of mines round the central body. */
 function field(count = 1, { a = byId('chrome_raider'), b = byId('dominion_wedge'), change = {} as Partial<MineConfig>, seed = 1 } = {}): World {
@@ -58,7 +58,7 @@ test('a mine\'s speed says where it will be', () => {
   assert.ok(Math.abs((m.x - at.x) / w.dt - m.vx) < 0.5 && Math.abs((m.y - at.y) / w.dt - m.vy) < 0.5);
 });
 
-test('none is laid where a ship starts, not even with the ships in the belt', async () => {
+test('none is laid where a ship starts, not even with the ships in the belt', () => {
   const kind = campaign.places.find((p) => p.id === 'colony')!, rules = { ...campaign, terrain: [], places: [{ ...kind, count: 1 }] };
   let inBelt = 0;
   for (let seed = 1; seed <= 40; seed++) {
@@ -306,19 +306,9 @@ test('a saved world has its mines, and plays on the same', () => {
   assert.equal(hashWorld(other), hashWorld(w));
 });
 
-test('mines count among a world\'s bodies', () => {
-  const w = fusing();
-  assert.equal(bodiesIn(w) - bodiesIn({ ...w, mines: [] } as unknown as World), w.mines.length);
-});
-
 test('where a mine is, its hit points and its fuse are in a world\'s fingerprint', () => {
   const w = fusing(), now = hashWorld(w);
   for (const k of ['x', 'hp', 'fuse'] as const) { const one = w.mines[0], old = one[k]; one[k] = old + 1; assert.notEqual(hashWorld(w), now, k); one[k] = old; }
-});
-
-test('a saved world without its list of mines is refused', () => {
-  const { mines: _, ...without } = JSON.parse(JSON.stringify(saveWorld(fusing())));
-  assert.throws(() => loadWorld(field(12), without), /without its lists/);
 });
 
 test('colonies have them in place of platforms, and the panel says so while they are guarded', () => {

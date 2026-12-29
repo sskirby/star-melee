@@ -1,5 +1,6 @@
 // The duel picker: the picked ships' stat cards, and sorting and filtering the lists.
-import { test, expect, openGame, waitForGame } from './fixtures.ts';
+import { test, expect, middle, mouseNoticed, noReflections, openGame, tickUntil, waitForGame } from './fixtures.ts';
+import { plainPictures } from './fakes/painter.ts';
 import type { Page } from '@playwright/test';
 import type { NetLink } from '../src/net.ts';
 
@@ -23,11 +24,12 @@ test('each picked ship\'s card stands beside its own column, follows the keys, a
   }
   await choose(page, 'red_marlin', 'hive_kraken');
   await row(page, 0, 'talon_interceptor').hover();
+  const mouse = middle((await row(page, 0, 'talon_interceptor').boundingBox())!);
   await expect(card(page, 0).locator('h3')).toContainText('Talon Interceptor');
   await expect(card(page, 1).locator('h3')).toContainText('Hive Kraken');
   // The list scrolls under a mouse at rest: the card goes on following the keys.
   for (let n = 0; n < 4; n++) await press(page, 'KeyS');
-  await page.evaluate(() => new Promise((done) => setTimeout(done, 200))); // lint-ok sleep: time for the browser to say what the mouse is on now, which should change nothing
+  await mouseNoticed(page, mouse);
   await expect(card(page, 0).locator('h3')).toContainText((await ship(page, 0)).name);
   const at = (await row(page, 0, (await ship(page, 0)).id).boundingBox())!;
   await page.mouse.move(at.x + 20, at.y - 20); // it moves: the ship above
@@ -104,6 +106,33 @@ test('a narrow card has its stats in one column, and leaves out the words in a w
   await expect(page.locator('.picked-sheet')).toHaveCount(0);
   await row(page, 0, 'bastion_carrier').hover();
   await expect(page.locator('#ship-tip')).toContainText('Bastion Carrier');
+});
+
+test('a ship\'s card shows a picture of it, unless the card is already too tall without one', async ({ page }) => {
+  await plainPictures(page);
+  await noReflections(page);
+  await page.setViewportSize(WIDE);
+  await openGame(page);
+  await page.evaluate(() => {
+    const k = window.kirbyMelee, ship = k.portraits.ship.bind(k.portraits);
+    Object.assign(window, { asked: new Set<string>() });
+    k.portraits.ship = (cfg) => { (window as unknown as { asked: Set<string> }).asked.add(cfg.id); return ship(cfg); };
+    // A list that passes over ships on its way asks for no picture of them.
+    for (const id of ['talon_interceptor', 'iron_swarm', 'dawnstar_battleship']) k.choose(0, id);
+    k.choose(1, 'dawnstar_battleship');
+    k.setRendering(true);
+  });
+  const drawn = card(page, 0).locator('img.portrait');
+  await tickUntil(page, () => drawn.isVisible());
+  expect(await page.evaluate(() => [...(window as unknown as { asked: Set<string> }).asked])).toEqual(['dawnstar_battleship']);
+  // A pause sheet has it too, and at the narrowest, where it would make the screen scroll, does without it.
+  await page.evaluate(() => { const k = window.kirbyMelee; k.startMatch({ seed: 1 }); k.tick(1 / 60); });
+  await page.keyboard.press('Escape');
+  const sheet = page.locator('.pause-ship.p0 img.portrait');
+  await tickUntil(page, () => sheet.isVisible());
+  await page.setViewportSize({ width: 1024, height: 650 });
+  await expect(sheet).toBeHidden();
+  expect(await page.locator('#pause').evaluate((el) => el.scrollHeight - el.clientHeight)).toBe(0);
 });
 
 test('each list has its own order, which the keys follow and the browser remembers', async ({ page }) => {
@@ -243,11 +272,11 @@ test('the card shows the ship picked by typing, with the mouse still over the li
   await page.setViewportSize(WIDE);
   await openGame(page);
   await column(page, 0).getByPlaceholder('Find a ship').click();
-  const list = (await column(page, 0).locator('.ships').boundingBox())!;
-  await page.mouse.move(list.x + 50, list.y + list.height / 2);
+  const mouse = middle((await column(page, 0).locator('.ships').boundingBox())!);
+  await page.mouse.move(mouse.x, mouse.y);
   await page.keyboard.type('marlin');
   await page.keyboard.press('Enter');
-  await page.evaluate(() => new Promise((done) => setTimeout(done, 200))); // lint-ok sleep: the same
+  await mouseNoticed(page, mouse);
   await expect(card(page, 0).locator('h3')).toContainText('Red Marlin');
 });
 

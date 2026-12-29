@@ -1,7 +1,8 @@
 // What makes the campaign's ark better (rules.refits), and the aces of its fleet: names and perks for ships that win.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { Campaign, campaignRules, type CampaignRules, flewIn, parseCampaign, type FleetShip, type Outcome, type Place } from '../src/campaign.ts';
+import { Campaign, campaignRules, type CampaignRules, parseCampaign, type FleetShip, type Outcome, type Place } from '../src/campaign.ts';
+import { flewIn } from '../src/campaign-battle.ts';
 import { actionsAt, atOnceText, hexInfo, optionText, outcomeText, partText } from '../src/campaign-words.ts';
 import { loadConfig } from '../src/config.ts';
 import { lend, nextTurn, questsOf } from '../src/quests.ts';
@@ -10,7 +11,7 @@ import { readJson, shipById } from './helpers.ts';
 import { hexesOf, type Hex } from '../src/hex.ts';
 import type { CampaignGift, CampaignPlace } from '../src/types.ts';
 
-const loaded = await loadConfig(readJson), { ships, game, gauntlet: { upgrades } } = loaded, shipped = campaignRules(loaded);
+const loaded = loadConfig(readJson), { ships, game, gauntlet: { upgrades } } = loaded, shipped = campaignRules(loaded);
 const say = (came: unknown) => outcomeText(came as Outcome, (id) => shipById(ships, id), []);
 const spot = (gives: CampaignGift = {}, guarded = false): CampaignPlace => ({
   id: 'spot', look: 'wrecks', names: ['Spot'], description: '', count: 1, where: [0, 1], alarm: 0,

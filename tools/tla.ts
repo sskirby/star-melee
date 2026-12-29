@@ -1,9 +1,9 @@
 #!/usr/bin/env node
 // Model-check the online protocol with TLC, the TLA+ model checker.
 //
-// tla/Lockstep.tla models the lockstep in src/net.ts (and the spectator feed
+// tla/Lockstep.tla models the lockstep in src/lockstep.ts (and the spectator feed
 // in src/online.ts); tla/Match.tla how a match ends and the next one starts
-// (src/online.ts). Each tla/<Module>.<name>.cfg is one model of tla/<Module>.tla
+// (src/online.ts, src/online-gauntlet.ts). Each tla/<Module>.<name>.cfg is one model of tla/<Module>.tla
 // to check: its sizes and which properties must hold.
 //
 //   node tools/tla.ts                      # check every tla/*.cfg

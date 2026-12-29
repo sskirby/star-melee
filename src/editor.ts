@@ -1,6 +1,6 @@
 // In-browser config editor: players change any config file as JSON, and the
 // changes are saved in this browser as tweaks (see tweaks.ts) that apply on
-// top of the files the server sends. This is the page's side of it: the list of files, the buttons,
+// top of the game's own files. This is the page's side of it: the list of files, the buttons,
 // the keys and what is said. The text box is in config-text.ts; what is edited, checked and saved, in config-edits.ts.
 
 import { ConfigEdits, SHIP_LIST, type ConfigEditsOptions, type EditsView, type ListedFile, type Said } from './config-edits.ts';
@@ -22,6 +22,12 @@ const MODIFIERS = ['Shift', 'Control', 'Alt', 'AltGraph', 'Meta', 'CapsLock'];
 
 /** There Ctrl+F moves the cursor, and Cmd+F searches. */
 const ON_MAC = /Mac/.test(navigator.platform);
+
+/** The page beside the game that shows or plays what a file holds. */
+function previewOf(path: string): { label: string; href: string } | undefined {
+  if (path.startsWith('config/ships/')) return { label: 'Hull gallery ↗', href: 'tools/ship-gallery.html' };
+  if (path === 'config/sound.json') return { label: 'Sound board ↗', href: 'tools/sound-board.html' };
+}
 
 export interface ConfigEditorOptions extends Omit<ConfigEditsOptions, 'view' | 'reload'> {
   /** The #tweaks overlay. */
@@ -57,9 +63,6 @@ export class ConfigEditor implements EditsView {
     this.build();
   }
 
-  /** Tweaks are being saved: what the game plays with may be about to change, even if the editor has closed. */
-  get saving(): boolean { return this.edits.saving; }
-
   build(): void {
     const r = this.root;
     r.innerHTML = `
@@ -74,6 +77,7 @@ export class ConfigEditor implements EditsView {
             <div class="bar">
               <span class="path"></span>
               <span class="grow"></span>
+              <a class="preview" target="_blank" title="Opens in a new tab, with your saved tweaks" hidden></a>
               <button class="btn-default" title="Put this file back the way the game ships it">Restore default</button>
             </div>
             <div class="code">
@@ -126,9 +130,8 @@ export class ConfigEditor implements EditsView {
     $(r, '.btn-save').addEventListener('click', () => this.edits.save());
     $(r, '.btn-anyway').addEventListener('click', () => this.edits.save(this.edits.doubts));
     $(r, '.btn-close').addEventListener('click', () => this.close());
-    const say = ({ message }: Error) => this.edits.status(message, true); // (a file they need didn't load)
-    $(r, '.btn-default').addEventListener('click', () => this.edits.restoreDefault().catch(say));
-    $(r, '.btn-copy').addEventListener('click', () => this.copyShip().catch(say));
+    $(r, '.btn-default').addEventListener('click', () => this.edits.restoreDefault());
+    $(r, '.btn-copy').addEventListener('click', () => this.copyShip());
     $(r, '.btn-export').addEventListener('click', () => this.exportFile());
     $(r, '.btn-import').addEventListener('click', () => $(r, '.import-file').click());
     $(r, '.import-file').addEventListener('change', (e) => this.importFile(e.target as HTMLInputElement));
@@ -152,10 +155,10 @@ export class ConfigEditor implements EditsView {
     } else if (!MODIFIERS.includes(e.key)) this.tabbing = false;
   }
 
-  async open(): Promise<void> {
+  open(): void {
     this.root.hidden = false;
     for (const el of this.root.querySelectorAll('.save-name')) el.textContent = this.edits.saveName;
-    await this.edits.open();
+    this.edits.open();
   }
 
   close(): void {
@@ -185,13 +188,14 @@ export class ConfigEditor implements EditsView {
     if (focused) nav.querySelector<HTMLElement>('.sel')?.focus({ preventScroll: true });
   }
 
-  showLoading(): void { this.text.locked = this.edits.loading; }
-
   showFile(): void {
-    const { edits } = this, path = edits.shown!, was = $(this.root, '.path'), another = was.textContent !== path;
+    const { edits } = this, path = edits.current!, was = $(this.root, '.path'), another = was.textContent !== path;
     this.text.show(edits.text, { label: `Text of ${path}`, originals: { shipped: edits.defaultText, saved: edits.savedText }, afresh: another });
     if (another) $(this.root, '.file').scrollTop = 0;
     was.textContent = path;
+    const preview = previewOf(path), link = $<HTMLAnchorElement>(this.root, '.preview');
+    link.hidden = !preview;
+    if (preview) { link.textContent = preview.label; link.href = preview.href; }
     $(this.root, '.newship').hidden = !path.startsWith('config/ships/') || path === SHIP_LIST;
     this.showHelp();
     $(this.root, '.btn-default').textContent = edits.defaultText ? 'Restore default' : 'Delete ship';
@@ -220,14 +224,13 @@ export class ConfigEditor implements EditsView {
     if (offer) anyway.scrollIntoView({ block: 'nearest' });
   }
 
-  async copyShip(): Promise<void> {
+  copyShip(): void {
     const id = $<HTMLInputElement>(this.root, '.new-id');
-    if (await this.edits.copyShip(id.value.trim())) id.value = '';
+    if (this.edits.copyShip(id.value.trim())) id.value = '';
   }
 
   /** Put one change back to the game's default, as an edit the player can undo (Ctrl/Cmd+Z) or save. */
   restoreHunk(hunk: Hunk): void {
-    if (this.text.locked) return;
     this.text.restore(hunk);
     this.showTip();
     this.edits.status(`Line ${hunk.start + 1} is back to the default. ${this.edits.saveName} to keep it.`);

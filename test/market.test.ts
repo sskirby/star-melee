@@ -11,7 +11,7 @@ import { tweakedReadJson } from '../src/tweaks.ts';
 import { readJson } from './helpers.ts';
 import type { CampaignMarket } from '../src/types.ts';
 
-const loaded = await loadConfig(readJson), { ships } = loaded, shipped = campaignRules(loaded);
+const loaded = loadConfig(readJson), { ships } = loaded, shipped = campaignRules(loaded);
 const kind = shipped.places.find((p) => p.id === 'market')!, market = kind.options[0].market!;
 
 /** The ark at a market, which is all there is on the map. */
@@ -384,10 +384,10 @@ test('with a market that sells them, rare parts are still out there to be found'
   assert.ok(!trading({ deals: [], shop: { ...market.shop, goods: [] } }).hasRareParts || shipped.quests.list.some((q) => q.gives?.refits || q.gives?.plans));
 });
 
-test('what does nothing beside a market is pointed out', async () => {
+test('what does nothing beside a market is pointed out', () => {
   const at = shipped.places.indexOf(kind), option = kind.options[0], problems: string[] = [];
   const places = shipped.places.map((p, i) => (i === at ? { ...p, options: [{ ...option, gives: { metal: 5 }, quest: true }, option] } : p));
-  await loadConfig(tweakedReadJson(readJson, { 'config/campaign.json': { places } } as never), (all) => problems.push(...all.map((p) => p.where)));
+  loadConfig(tweakedReadJson(readJson, { 'config/campaign.json': { places } } as never), (all) => problems.push(...all.map((p) => p.where)));
   assert.deepEqual(problems, ['options[0].gives', 'options[0].quest', 'options[1].market'].map((f) => `config/campaign.json: places[${at}].${f}`));
 });
 

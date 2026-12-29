@@ -1,10 +1,16 @@
 // A gauntlet run played in the real game and played again from what is sent of it (src/gauntlet-replay.ts).
-import { test } from 'node:test';
+import { afterEach, beforeEach, test } from 'node:test';
 import assert from 'node:assert/strict';
 import { flyRun, goodRun, openReleased } from './gauntlet-player.ts';
+import { GauntletRun, rulesHash } from '../src/gauntlet.ts';
 import { playRun } from '../src/gauntlet-replay.ts';
 import { KeyLog, readKeys } from '../src/run-keys.ts';
 import { MAX_KEYS_LENGTH, SEASON, type SentRun } from '../src/sent-run.ts';
+
+// (A finished run looks its place up on the leaderboard, which these tests don't have.)
+const { fetch } = globalThis;
+beforeEach(() => { globalThis.fetch = () => Promise.reject(new Error('no leaderboard here')); });
+afterEach(() => { globalThis.fetch = fetch; });
 
 test('a run comes to the same when it is played again from what is sent', async () => {
   for (const rate of [60, 7]) { // (seven frames a second: many steps to a frame, so some fights end in the middle of one)
@@ -14,6 +20,23 @@ test('a run comes to the same when it is played again from what is sent', async 
     assert.deepEqual(played, { season: SEASON, points: run.points, won: run.won, of: 8, upgrades: run.upgrades.map((u) => u.id), repairs: run.repairs });
     assert.ok(sent.keys.length < MAX_KEYS_LENGTH / 3, 'and is well within what may be sent, long fights and all');
   }
+});
+
+test('a run with a failed mission comes to the same when it is played again', async () => {
+  const p = await openReleased(1), { game } = p;
+  // (Nobody at the keys after the first win: the jump ship is lost to the rocks, or the player is.)
+  const [first, second, third] = game.config.gauntlet.fights;
+  Object.assign(game.config.gauntlet, { missions: [{ id: 'jump-ship', worth: 40 }], fights: [first, { ...second, stops: ['mission'] }, { ...third, stops: ['ship'] }] });
+  game.release = { ...game.release, rules: rulesHash(game.config) };
+  let seed = 1, failed = false;
+  const { record } = GauntletRun.prototype;
+  for (; !failed && seed < 12; seed++) {
+    GauntletRun.prototype.record = function (this: GauntletRun, crew: number, done?: boolean) { record.call(this, crew, done); failed ||= this.failed; };
+    try { flyRun(p, seed); } finally { GauntletRun.prototype.record = record; }
+  }
+  assert.ok(failed, 'one of them failed');
+  const sent = game.gauntlet.toSend!, { points, won } = playRun(game.config, sent);
+  assert.deepEqual([points, won], [sent.points, game.gauntlet.run!.won]);
 });
 
 test('each run of a page has its own keys, up to its end', async () => {

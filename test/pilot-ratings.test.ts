@@ -8,7 +8,7 @@ import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { ships } from './arena.ts';
 import { COMPUTERS, flyBout, MAX_SECONDS, pairsOf, PRACTICE_SHIPS, RATED_SHIPS, schedule, type Entrant, type Result } from '../pilots/bouts.ts';
-import { flyAll } from '../pilots/pool.ts';
+import { flyAll, ThinkingTime } from '../pilots/pool.ts';
 import { rate } from '../pilots/ratings.ts';
 import { loadRoster } from '../tools/fights.ts';
 import { makeRng } from '../src/util.ts';
@@ -113,7 +113,7 @@ test('fights that go the same way in the same arena make a rating less sure than
 });
 
 test('the same fight between guests goes the same way each time', async () => {
-  const roster = await loadRoster(), random: Entrant = { name: 'random', code: 'function think() { log(Math.random()); log(1); return { turn: Math.random() - 0.5, thrust: Math.random() < 0.3, primary: true }; }' };
+  const roster = loadRoster(), random: Entrant = { name: 'random', code: 'function think() { log(Math.random()); log(1); return { turn: Math.random() - 0.5, thrust: Math.random() < 0.3, primary: true }; }' };
   const [bout] = schedule(2, ['iron_swarm'], 1, 3);
   const [one, two] = [await flyBout(roster, [hunter, random], bout), await flyBout(roster, [hunter, random], bout)];
   assert.deepEqual(one, two);
@@ -121,7 +121,7 @@ test('the same fight between guests goes the same way each time', async () => {
 });
 
 test('a fight that nobody has won in time is a draw', async () => {
-  const roster = await loadRoster(), { game } = roster, nothing = { ...game, asteroids: { ...game.asteroids, count: [0, 0] as [number, number] }, powerUps: { ...game.powerUps, enabled: false }, centralBody: { ...game.centralBody, solarFlares: undefined, ionJets: undefined } };
+  const roster = loadRoster(), { game } = roster, nothing = { ...game, asteroids: { ...game.asteroids, count: [0, 0] as [number, number] }, powerUps: { ...game.powerUps, enabled: false }, centralBody: { ...game.centralBody, solarFlares: undefined, ionJets: undefined } };
   const { points, seconds } = await flyBout({ ...roster, game: nothing }, [idle, idle], { seats: [0, 1], ship: 'iron_swarm', seed: 1, arena: 0 });
   assert.equal(points, 0.5);
   assert.ok(Math.abs(seconds - MAX_SECONDS) < 0.1, String(seconds));
@@ -153,6 +153,43 @@ for (const [what, code] of [
   const { results: flown, disqualified } = await flyAll([idle, { name: 'hangs', code }, easy], schedule(3, ['iron_swarm'], 1, 1), { threads: 2, patience: 1500 });
   assert.deepEqual(disqualified, [1]);
   assert.deepEqual(flown.map((r) => r.seats), [[0, 2], [2, 0]]);
+});
+
+/** After how many looks, 25 ms of patience apart, a pilot that is always at it is out, if its thread runs for `ran` ms between two of them. */
+const looksUntilOut = (ran: number) => {
+  const time = new ThinkingTime(1500, 0);
+  for (let n = 1; n <= 1000; n++) if (time.look(0, n * ran)) return n;
+  return Infinity;
+};
+
+test('a pilot is disqualified once its code has run for as long as it may', () => {
+  assert.equal(looksUntilOut(25), 60);
+});
+
+test('time that a pilot waits for a busy machine doesn\'t count against it', () => {
+  assert.equal(looksUntilOut(5), 300);
+  assert.equal(looksUntilOut(0), Infinity);
+});
+
+test('a pilot whose thread gets no processor for longer than it may think isn\'t disqualified', async () => {
+  const { results: flown, disqualified } = await flyAll([idle, easy], schedule(2, ['iron_swarm'], 1, 1), { threads: 1, patience: 100, worker: new URL('./fakes/waiting-bout-worker.ts', import.meta.url) });
+  assert.deepEqual(disqualified, []);
+  assert.equal(flown.length, 2);
+});
+
+test('a pilot runs out of a very short time too, though processor time grows in steps', () => {
+  assert.equal(new ThinkingTime(1, 0).look(0, 4), true);
+});
+
+test('a look that comes late doesn\'t put all the time before it on the pilot that is at it', () => {
+  const time = new ThinkingTime(1500, 0);
+  assert.equal(time.look(0, 5000), false);
+});
+
+test('the time of one pilot doesn\'t count against the other', () => {
+  const time = new ThinkingTime(1500, 0), out = Array.from({ length: 118 }, (_, n) => time.look(n % 2, (n + 1) * 25));
+  assert.ok(!out.includes(true));
+  assert.equal(time.look(0, 119 * 25), true);
 });
 
 test('the fights that a pilot flew before it was disqualified don\'t count', async () => {

@@ -31,7 +31,7 @@ import type { AmbushPlan } from './sim/ambush.ts';
 import { placeTug, updateTug, type TugPlan } from './sim/tug.ts';
 import { convoyThrough, convoyWonBy, huntersOf, placeConvoy, updateConvoys, type ConvoyPlan } from './sim/convoy.ts';
 import { placeWard, updateWards, wardLost, type WardPlan } from './sim/ward.ts';
-import { isDecided, updateHoldOut, type HoldOut } from './sim/hold-out.ts';
+import { gotOut, isDecided, updateHoldOut, type HoldOut } from './sim/hold-out.ts';
 import { seatOf, type Seat, type Seated } from './seats.ts';
 import { placesInTeam, TEAMS } from './sides.ts';
 import { powerUpWait, updatePowerUps } from './sim/power-ups.ts';
@@ -42,6 +42,7 @@ import { hypot } from './trig.ts';
 import type { BeamAbility, CameraConfig, FittedShip, GameConfig, Input, ShipConfig, Slot, WayOutConfig } from './types.ts';
 import type { HitRecord, HurtBy, Asteroid, Drone, Gate, Hazard, Mine, Moving, CentralBody, Convoy, Hulk, Part, Platform, Point, PowerUp, Projectile, Ship, SimEvent, SolidBody, Target, Transport, Turns, Wall, Ward, Well, Zone } from './entities.ts';
 import { clamp01 } from './curves.ts';
+import { bodiesIn } from './things.ts';
 
 export type * from './entities.ts';
 
@@ -91,15 +92,6 @@ export const MAX_BODIES = 1000;
 
 /** More was put in a world than it may hold (WorldOptions.maxBodies). */
 export class WorldFullError extends Error {}
-
-/** A light wall takes so little of a step that this many count as one thing: a long-lasting trail is made of thousands. */
-const WALLS_PER_BODY = 10;
-
-/** How many things there are in a world, or a saved one. */
-export function bodiesIn(w: Record<'ships' | 'projectiles' | 'drones' | 'asteroids' | 'wells' | 'zones' | 'walls' | 'hazards' | 'powerUps' | 'gates' | 'platforms' | 'mines' | 'transports' | 'convoys' | 'hulks' | 'wards' | 'parts' | 'asteroidRespawnTimers', unknown[]>): number {
-  return w.ships.length + w.projectiles.length + w.drones.length + w.asteroids.length + w.wells.length + w.zones.length
-    + w.walls.length / WALLS_PER_BODY + w.hazards.length + w.powerUps.length + w.gates.length + w.asteroidRespawnTimers.length + w.platforms.length + w.mines.length + w.transports.length + w.convoys.length + w.hulks.length + w.wards.length + w.parts.length;
-}
 
 export class World {
   game: GameConfig;
@@ -546,7 +538,7 @@ export class World {
       this.endTimer -= this.dt;
       if (this.endTimer <= 0) {
         this.over = true;
-        this.winner = this.held ? this.doneBy() : wardLost(this) ? -1 : this.sidesLeft()[0] ?? this.gotAway();
+        this.winner = this.held ? this.doneBy() : wardLost(this) ? -1 : gotOut(this) ? this.holdOut!.side : this.sidesLeft()[0] ?? this.gotAway();
         this.emit({ type: 'over', winner: this.winner });
       }
     }

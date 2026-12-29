@@ -2,6 +2,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { Campaign, campaignRules, parseCampaign, type Outcome } from '../src/campaign.ts';
+import { caughtBy, foeName } from '../src/campaign-battle.ts';
 import { wayOf } from '../src/dominion.ts';
 import { hexDistance, hexesOf, sameHex } from '../src/hex.ts';
 import { loadConfig } from '../src/config.ts';
@@ -10,7 +11,7 @@ import { readJson, shipById } from './helpers.ts';
 import { outcomeText } from '../src/campaign-words.ts';
 import type { CampaignQuest } from '../src/types.ts';
 
-const loaded = await loadConfig(readJson), { ships, gauntlet: { upgrades } } = loaded, shipped = campaignRules(loaded);
+const loaded = loadConfig(readJson), { ships, gauntlet: { upgrades } } = loaded, shipped = campaignRules(loaded);
 const places = (...ids: string[]) => shipped.places.filter((p) => ids.includes(p.id)).map((p) => ({ ...p, count: 1 }));
 const start = (list: CampaignQuest[] = shipped.quests.list, seed = 1, kinds = ['call', 'barracks', 'mine']) =>
   Campaign.start({ ...shipped, terrain: shipped.terrain.map((one) => ({ ...one, count: 0 })), places: places(...kinds), quests: { ...shipped.quests, list } }, ships, seed, upgrades);
@@ -489,7 +490,7 @@ test('a Kraken that reaches the ark catches it', () => {
   const { c, first } = eggTurns();
   Object.assign(first, { row: 4, col: 4 });
   const news = c.endTurn();
-  assert.deepEqual([news && news.caught, c.caughtBy], [first.name, first]);
+  assert.deepEqual([news && news.caught, caughtBy(c)], [first.name, first]);
   assert.deepEqual(c.battle!.teamFleets[1].map((s) => s.id), ['hive_kraken']);
 });
 
@@ -716,6 +717,13 @@ function canPay() {
   return at;
 }
 
+test('every challenger that the tournament names fits one of its duels', () => {
+  const { guards, rounds } = shipped.quests.list.find((quest) => quest.id === 'tournament')!.steps.find((step) => step.fight)!.fight!;
+  const ranges = [guards.score, ...rounds!.map((round) => round.score!)];
+  const left = guards.from!.filter((id) => !ranges.some(([least, most]) => { const { score } = shipById(ships, id); return score >= least && score <= most; }));
+  assert.deepEqual(left, []);
+});
+
 test('the tournament takes nothing from those who haven\'t the metal', () => {
   const { c, q, metal } = joining();
   c.state.metal = metal - 1;
@@ -794,7 +802,7 @@ test('tournament: the next duel is in the same turn, for the same ship with the 
 
 test('tournament: the second duel is against an easy challenger, with no help from the ark', () => {
   const { c } = secondDuel();
-  assert.deepEqual([c.battle!.seats.map((s) => s.skill), c.battle!.help, c.foeName], [['normal', 'easy'], undefined, 'Challenger']);
+  assert.deepEqual([c.battle!.seats.map((s) => s.skill), c.battle!.help, foeName(c)], [['normal', 'easy'], undefined, 'Challenger']);
 });
 
 test('tournament: each of the three rounds draws a foe of its own strength', () => {
@@ -915,9 +923,9 @@ function secondRound() {
 
 test('a duel is against the Dominion unless the card says who', () => {
   const { c, q } = twoRounds();
-  assert.deepEqual([c.battle!.seats[1].skill, c.foeName], ['easy', true]);
+  assert.deepEqual([c.battle!.seats[1].skill, foeName(c)], ['easy', true]);
   stepOf(c, q).fight!.foe = '';
-  assert.equal(c.foeName, true);
+  assert.equal(foeName(c), true);
 });
 
 test('each round of a duel has a skill of its own, and draws its foe anew', () => {
@@ -1388,7 +1396,7 @@ test('guards are short of crew for one battle only', () => {
 });
 
 test('a ship that is lent gets what its blueprint does, and has no more crew than there is room for', () => {
-  for (const [improvement, crew] of [['stripped', 10], ['bunks', 15]] as const) {
+  for (const [improvement, crew] of [['stripped', 11], ['bunks', 15]] as const) {
     const { c, q } = on('trojan-freighter');
     c.state.fleet.find((s) => s.id === 'chrome_raider')!.crew = shipById(ships, 'chrome_raider').crew;
     c.state.blueprints.push('chrome_raider');

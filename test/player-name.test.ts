@@ -1,11 +1,12 @@
 // The name a player gives themselves (src/player-name.ts): what is kept of one, and where the others see it. How it
-// travels between browsers is in online-session.test.ts.
+// travels between browsers is in test/online-names.test.ts.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { cleanName, MAX_NAME, typedName } from '../src/player-name.ts';
 import { openGame, type BareGame } from './bare-game.ts';
-import { SPECTATOR, type NetLink } from '../src/net.ts';
-import { PROTOCOL_VERSION, type Received, type StartInfo } from '../src/protocol.ts';
+import { seatHeld } from './helpers.ts';
+import type { NetLink } from '../src/net.ts';
+import { PROTOCOL_VERSION, type Received, type StartInfo, SPECTATOR } from '../src/protocol.ts';
 
 test('a name keeps its letters, in any script', () => {
   for (const name of ['Sean', 'Zoë K.', '李小龍', 'שלום', 'สมชาย', 'ကျော်', 'སྒྲོལ་མ', 'पढ़ूँ', 'ශ්\u200dරී', 'علی\u200cرضا', 'خانهٔ\u200cها', '👨\u200d👩\u200d👧 ❤\ufe0f', '1\ufe0f\u20e3', '👍🏽', '🇨🇦', 'Youssef', 'Player One', '🚀 Ace', '<b>&amp;', '7']) assert.equal(cleanName(name), name);
@@ -258,7 +259,7 @@ function readyAgain({ p, game, hears }: Here, away = false): void {
 }
 for (const [when, happens, id, message] of [
   ['while the fight waits for them', (h) => waiting(h), 'net-wait', 'Waiting for Sean...'],
-  ['while they come back', (h) => waiting(h, () => { h.o.absence = 'back'; }), 'net-wait', 'Sean is coming back...'],
+  ['while they come back', (h) => waiting(h, () => { h.o.seat = seatHeld('back'); }), 'net-wait', 'Sean is coming back...'],
   ['while the fight waits because they switched away', (h) => waiting(h, () => h.hears({ type: 'away', who: 1, away: true })), 'net-wait', 'Sean switched away'],
   ['on the pause screen while they are switched away', pausedAway, 'pause', 'Sean switched away. You can go on once they are back.'],
   ['on the pause screen once they are back', (h) => {

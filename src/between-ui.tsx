@@ -19,7 +19,7 @@ export const Shortcut = ({ g, children }: GameProps & { children: ReactNode }) =
 export const othersName = (g: Game, i: number): string => (i === g.you ? '' : g.fightNames[i]);
 
 /** Leave online play, or go back to the menu offline: what Quit means on every screen. */
-export const offlineOnline = <T,>(g: Game, offline: T, online: T): T => (g.online && !g.online.alone ? online : offline);
+export const offlineOnline = <T,>(g: Game, offline: T, online: T): T => (g.online && !g.online.gauntlet.alone ? online : offline);
 
 /** Who else has the game out of sight, if anyone, as the start of a sentence. */
 export function whoIsAway(g: Game): string | null {
@@ -45,7 +45,7 @@ export const waitReason = (g: Game, short?: boolean): string =>
 
 /** Gauntlets, with the other player gone: this one flies on with a computer in their place. */
 export const CarryOn = ({ g, ...props }: GameProps & { className?: string; big?: boolean }) => (
-  g.online?.mayCarryOn ? <Button id="btn-carry-on" {...props} onClick={() => g.online?.carryOn()}>Carry on with a computer wingman {g.enterCarriesOn && <Shortcut g={g}>Enter</Shortcut>}</Button> : null);
+  g.online?.gauntlet.mayCarryOn ? <Button id="btn-carry-on" {...props} onClick={() => g.online?.gauntlet.carryOn()}>Carry on with a computer wingman {g.enterCarriesOn && <Shortcut g={g}>Enter</Shortcut>}</Button> : null);
 
 /** What giving up on the other player comes to. */
 export const stopWaiting = (g: Game): string => (g.coop.run ? 'End the run' : 'Stop waiting');
@@ -58,7 +58,7 @@ export const waitingForThem = (o: OnlineSession): string => `Waiting for ${o.the
 
 /** What to do once the other side is gone: a host's room is open for someone else. `why`: say first that they are gone, and how. */
 export function PartedButtons({ g, why }: GameProps & { why?: boolean }) {
-  const open = !!g.online?.waiting, run = !!g.online?.mayCarryOn; // (then Enter does that)
+  const open = !!g.online?.waiting, run = !!g.online?.gauntlet.mayCarryOn; // (then Enter does that)
   return (
     // Always in view, as on a phone big teams are taller than the screen (so it can stand over their lists).
     <div className={cx('sticky bottom-0 z-1 flex flex-col items-center gap-2', why && 'rounded-md bg-space/85 px-3 py-2')}>
@@ -76,8 +76,8 @@ export function PartedButtons({ g, why }: GameProps & { why?: boolean }) {
 /** Between two fights of a gauntlet online: who is missed. */
 export const runNote = (g: Game): string => whoIsLost(g) ?? (whoIsAway(g) ? `${whoIsAway(g)} switched away.` : g.spectating ? 'Waiting for the players...' : '');
 
-/** Between two fights of a gauntlet: the way out of it, and online what has become of the other player. */
-export function LeaveRun({ g }: GameProps) {
+/** Between two fights of a gauntlet: the way out of it, and online what has become of the other player. `first`: a button before that. */
+export function LeaveRun({ g, first }: GameProps & { first?: ReactNode }) {
   const o = g.online;
   if (g.parted) return <PartedButtons g={g} why />;
   return (
@@ -85,7 +85,10 @@ export function LeaveRun({ g }: GameProps) {
       {o && <Note>{runNote(g)}</Note>}
       <CarryOn g={g} big />
       {o?.mayStopWaiting && <HoldButton g={g} action="stopWaiting" hotkey="Esc" id="btn-stop-waiting">{stopWaiting(g)}</HoldButton>}
-      <HoldButton g={g} action="leave" hotkey={o?.mayStopWaiting ? undefined : 'Esc'} id="btn-between-quit">{offlineOnline(g, 'End the run', 'Leave online game')}</HoldButton>
+      <div className="flex flex-wrap items-center justify-center gap-3">
+        {first}
+        <HoldButton g={g} action="leave" hotkey={o?.mayStopWaiting ? undefined : 'Esc'} id="btn-between-quit">{offlineOnline(g, 'End the run', 'Leave online game')}</HoldButton>
+      </div>
     </>);
 }
 

@@ -44,7 +44,7 @@ export function goesAsItDid({ game, ships }: Pick<Config, 'game' | 'ships'>, fig
 if (import.meta.main) {
   const [what] = process.argv.slice(2);
   if (what === 'check') {
-    const { fights } = JSON.parse(await readFile(FILE, 'utf8')) as SavedFights, roster = await loadRoster();
+    const { fights } = JSON.parse(await readFile(FILE, 'utf8')) as SavedFights, roster = loadRoster();
     console.log(`${fights.filter((f) => goesAsItDid(roster, f)).length} of ${fights.length} fights still end as they did`);
   } else if (what) {
     console.error('Usage: node tools/arena-fights.ts [check]');

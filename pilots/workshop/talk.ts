@@ -10,8 +10,10 @@ import { brief } from './brief.ts';
 import { MOST_ANSWERS } from './terms.ts';
 import { forClaude } from './tools.ts';
 
-/** How hard the authors are asked to think. */
-export const EFFORT = 'medium';
+/** How hard authors can be asked to think, and how hard they are if nobody says. */
+export const EFFORTS = ['low', 'medium', 'high'] as const;
+export type Effort = (typeof EFFORTS)[number];
+const EFFORT: Effort = 'medium';
 /** The most tokens in one answer, and too few to go on with. */
 const MOST_WRITTEN = 64_000, LEAST_WRITTEN = 4_000;
 /** How long a talk may get, in tokens. */
@@ -25,7 +27,7 @@ const PLENTY = 0.4, INSISTS = 3, INSISTS_IN_ALL = 6;
 const WAIT = 60_000;
 
 export interface Talk {
-  name: string; contestant: string; budget: number;
+  name: string; contestant: string; budget: number; effort: Effort;
   /** All that was said, as Claude wants it back. It only ever grows. */
   messages: unknown[];
   /** The tools that the last answer wants used. */
@@ -66,12 +68,13 @@ async function save(folder: string, t: Talk): Promise<void> {
 const says = (...texts: string[]) => texts.map((text) => ({ type: 'text', text }));
 
 /** The talk with this author, from where it was to its end. It costs no more than `budget` dollars, unless the service forgets the talk and reads it all anew. */
-export async function build(folder: string, name: string, c: Contestant, budget: number, bench: Remote, { ask = ASK, wait = WAIT, onAnswer }: { ask?: Ask; wait?: number; onAnswer?: (t: Talk) => void } = {}): Promise<Talk> {
+export async function build(folder: string, name: string, c: Contestant, budget: number, bench: Remote, { ask = ASK, effort = EFFORT, wait = WAIT, onAnswer }: { ask?: Ask; effort?: Effort; wait?: number; onAnswer?: (t: Talk) => void } = {}): Promise<Talk> {
   await mkdir(folder, { recursive: true });
   const t: Talk = await loadTalk(folder, name) ?? {
-    name, contestant: c.id, budget, messages: [{ role: 'user', content: says(await brief(budget)) }], calls: [], cut: false, answers: [], length: 0, wrote: 0, heard: 0, lost: 0, out: 0, stopped: 0, sentBack: 0, ended: null,
+    name, contestant: c.id, budget, effort, messages: [{ role: 'user', content: says(await brief(budget)) }], calls: [], cut: false, answers: [], length: 0, wrote: 0, heard: 0, lost: 0, out: 0, stopped: 0, sentBack: 0, ended: null,
   };
   if (t.contestant !== c.id) throw new Error(`${name} is by ${t.contestant}, not ${c.id}`);
+  if (t.effort !== effort) throw new Error(`${name} was begun with ${t.effort} thinking, not ${effort}`);
   // (It may be given more, or less, as it goes on.)
   if (t.ended === 'money' && budget > t.budget) t.ended = null;
   // (If tools are still to be used, what they say comes first, with what is left.)
@@ -95,7 +98,7 @@ export async function build(folder: string, name: string, c: Contestant, budget:
     // (Saved before it is asked, so that it counts even if we never hear of it again.)
     await save(folder, t);
     let answer: Answer;
-    try { answer = await ask(c, t.messages, { tools, effort: EFFORT, most }); failed = false; } catch (e) {
+    try { answer = await ask(c, t.messages, { tools, effort, most }); failed = false; } catch (e) {
       t.lost += e instanceof Failed && !e.charged ? e.spent : t.out;
       t.out = 0;
       await save(folder, t);

@@ -5,18 +5,17 @@
 // both sides, then settle. Time stands still but for pass(). Every room closes when its test ends.
 import { afterEach, mock } from 'node:test';
 import assert from 'node:assert/strict';
-import { readFile } from 'node:fs/promises';
 import { loadConfig } from '../src/config.ts';
 import { tweakedReadJson } from '../src/tweaks.ts';
-import { SPECTATOR, GOODBYE_MS, type BrokerState, type Channel } from '../src/net.ts';
+import { GOODBYE_MS, type BrokerState, type Channel } from '../src/net.ts';
+import { SPECTATOR } from '../src/protocol.ts';
 import { FakeGame } from './fakes/game.ts';
 import { readJson } from './helpers.ts';
 import type { NetMessage, Received } from '../src/protocol.ts';
+import type { RoomToReopen } from '../src/choices.ts';
 import type { MatchFlow } from '../src/match-flow.ts';
 import type { TweakFiles } from '../src/types.ts';
 
-// A guest loads the host's tweaks on top of its site's config files: these.
-globalThis.fetch = ((path: string) => readFile(new URL(`../${path}`, import.meta.url), 'utf8').then((text) => new Response(text), () => new Response(null, { status: 404 }))) as typeof fetch;
 let now = 1;
 performance.now = () => now; // (not mock.method, which would remember every call)
 mock.timers.enable({ apis: ['setInterval', 'setTimeout'] }); // the sessions' pings, and hanging up after a goodbye
@@ -36,7 +35,7 @@ export function wait(ms: number): void {
 export function sleepThrough(ms: number): void { now += ms; }
 
 /** The config files, but with no countdown: a match begins at once, and goes on at once after a pause. */
-export const shipped = await loadConfig(readJson);
+export const shipped = loadConfig(readJson);
 shipped.campaign.countdown = 0;
 
 /** One end of a connection between two browsers. Like a NetLink, it keeps what arrives before anyone listens. */
@@ -82,8 +81,8 @@ export class RoomLink implements Channel {
   kept = false;
   /** Guest: back in it. */
   back = false;
-  holdSeat(): BrokerState {
-    const { token } = this, state = this.freeSeat();
+  holdSeat(token = this.token): BrokerState {
+    const state = this.freeSeat();
     this.token = token;
     this.seatFree = false;
     this.kept = true;
@@ -137,7 +136,7 @@ export function connection(): [RoomLink, RoomLink] {
 
 /** A browser with these tweaks saved, not online yet. */
 export async function browser(files: TweakFiles = {}): Promise<FakeGame> {
-  const config = Object.keys(files).length ? await loadConfig(tweakedReadJson(readJson, files)) : shipped;
+  const config = Object.keys(files).length ? loadConfig(tweakedReadJson(readJson, files)) : shipped;
   if (!files['config/campaign.json']) config.campaign.countdown = 0;
   return new FakeGame(config, { files });
 }
@@ -196,6 +195,23 @@ export class Room<H extends Player = FakeGame, G extends Player = FakeGame, W ex
     guest.connectOnline(this.guestLink, 1, 'TEST');
   }
 
+  /**
+   * The host's page reloads: another one, `host`, opens the room again with what the last one kept. Returns whether it is back in the match.
+   * The others have heard, and are still to join again (rejoin, watch).
+   */
+  reload(host: H): boolean {
+    const kept = JSON.parse(JSON.stringify(this.host.online!.roomToReopen)) as RoomToReopen;
+    this.host.online!.close(true);
+    this.settle();
+    wait(GOODBYE_MS);
+    this.host = host;
+    [this.hostLink] = connection();
+    this.hostLink.seatFree = true;
+    this.links = [this.hostLink];
+    this.watchers = [];
+    return host.reopenOnline(this.hostLink, kept);
+  }
+
   /** Someone joins to watch. `heardFirst`: the host's first words arrive before their session begins. `token`: what they asked with. */
   watch(watcher: W, { heardFirst = false, token = '' } = {}): RoomLink {
     const [hosts, theirs] = connection();
@@ -218,14 +234,10 @@ export class Room<H extends Player = FakeGame, G extends Player = FakeGame, W ex
     }
   }
 
-  /** Settle until `done`, for what takes time besides messages: loading the host's tweaks. */
-  async until(done: () => boolean, what: string): Promise<void> {
-    for (const end = Date.now() + 10_000; ;) {
-      this.settle();
-      if (done()) return;
-      assert.ok(Date.now() < end, `still waiting until ${what}`);
-      await new Promise((r) => setImmediate(r));
-    }
+  /** Settle, after which this must be so. */
+  settleTo(so: () => boolean, what: string): void {
+    this.settle();
+    assert.ok(so(), `not so: ${what}`);
   }
 
   /** Everyone plays this many frames of 1/60 s. */
@@ -304,7 +316,7 @@ afterEach(() => {
 export async function meet<H extends Player, G extends Player, W extends Player = FakeGame>(host: H, guest: G): Promise<Room<H, G, W>> {
   const r = new Room<H, G, W>(host, guest);
   open.push(() => r.all((g) => { if (g.online) g.leaveOnline(); }));
-  await r.until(() => r.guest.online?.settled === true && r.host.online!.guestConfig === r.host.online!.configHash, 'the guest has the host\'s config');
+  r.settleTo(() => r.guest.online?.settled === true && r.host.online!.guestConfig === r.host.online!.configHash, 'the guest has the host\'s config');
   return r;
 }
 

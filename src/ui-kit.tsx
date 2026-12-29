@@ -34,10 +34,10 @@ export const makerColor = ({ maker = '' }: { maker?: string }): string => MAKERS
  * `tight`: in a low window, less room is left between things.
  * `dense`: on a phone, less room is left between things and around them, and scrolling to something keeps it clear of a bar of buttons at the bottom.
  */
-export function Overlay({ id, dim = 'light', clear, bar, dense, tight, children }: Children & { id: string; dim?: 'light' | 'dark'; clear?: readonly Spot[]; bar?: boolean; dense?: boolean; tight?: boolean }) {
+export function Overlay({ id, dim = 'light', clear, bar, dense, tight, top, children }: Children & { id: string; top?: boolean; dim?: 'light' | 'dark'; clear?: readonly Spot[]; bar?: boolean; dense?: boolean; tight?: boolean }) {
   const veil = dim === 'dark' ? 'bg-veil/55' : 'bg-veil/45';
   return (
-    <div id={id} className={cx('isolate absolute inset-0 flex flex-col items-center justify-center-safe gap-3.5 overflow-y-auto pt-3', bar ? 'pb-14' : 'pb-3', tight && 'low:gap-2', dense && cx('phone:gap-1.5 phone:pt-1.5', bar ? 'phone:scroll-pb-26' : 'phone:scroll-pb-14 phone:pb-1.5'))}>
+    <div id={id} className={cx('isolate absolute inset-0 flex flex-col items-center gap-3.5 overflow-y-auto pt-3', top ? 'justify-start' : 'justify-center-safe', bar ? 'pb-14' : 'pb-3', tight && 'low:gap-2', dense && cx('phone:gap-1.5 phone:pt-1.5', bar ? 'phone:scroll-pb-26' : 'phone:scroll-pb-14 phone:pb-1.5'))}>
       {/* The dimming, behind what the overlay holds; `clear` cuts holes in it (and only in it). */}
       <div className={cx('veil fixed inset-0 -z-10 backdrop-blur-[1px]', veil)} style={clear?.length ? holes(clear) : undefined} />
       {children}
@@ -86,9 +86,9 @@ export const Note = ({ id, className, children }: Children & { id?: string; clas
   <p id={id} className={cx(className, 'm-0 min-h-5 text-gold')}>{children}</p>;
 
 /** A small box floating over the arena (toast, online status). */
-export function Float({ id, at, className, children }: Children & { id: string; at: 'top' | 'bottom'; className?: string }) {
+export function Float({ id, at, className, onClick, children }: Children & { id: string; at: 'top' | 'bottom'; className?: string; onClick?: () => void }) {
   const pos = at === 'top' ? 'top-5 z-6' : 'bottom-3 z-5';
-  return <div id={id} data-keep-clear className={cx('absolute left-1/2 -translate-x-1/2 rounded-md border', pos, className)}>{children}</div>;
+  return <div id={id} data-keep-clear onClick={onClick} className={cx('absolute left-1/2 -translate-x-1/2 rounded-md border', pos, className)}>{children}</div>;
 }
 
 // ---------------------------------------------------------------- controls
@@ -309,6 +309,10 @@ export const Badge = ({ title, className, children }: Children & { title?: strin
 
 /** Small faded words after a name ("Glass cannon"). */
 export const Role = ({ children }: Children) => <span className="ml-1 text-2xs font-normal opacity-55">{children}</span>;
+
+/** A ship's picture (src/portraits.ts), or room for it until it is drawn. */
+export const Picture = ({ url, className }: { url: string | undefined; className: string }) =>
+  url ? <img src={url} alt="" draggable={false} className={cx('object-contain', className)} /> : <span className={className} />;
 
 /** A small faded line of details. */
 export const Detail = ({ children }: Children) => <div className="text-xs opacity-70 phone:text-2xs">{children}</div>;

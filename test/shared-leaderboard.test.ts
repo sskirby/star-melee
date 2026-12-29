@@ -1,6 +1,7 @@
 // The shared leaderboard on the gauntlet's screens (src/leaderboard.ts, src/gauntlet-ui.tsx), in the real game. (Its service: test/leaderboard.test.ts.)
 import { afterEach, beforeEach, test } from 'node:test';
 import assert from 'node:assert/strict';
+import { clearReports, errors, logs } from './fakes/reports.ts'; // (first: see there)
 import { setTimeout as sleep } from 'node:timers/promises';
 import { openGame, words, type BareGame } from './bare-game.ts';
 import { openReleased } from './gauntlet-player.ts';
@@ -40,7 +41,9 @@ function winAndLose(p: BareGame): void {
   p.game.startMatch({ seed: 1 });
   p.destroy(1);
   p.game.gauntlet.choose(0);
+  p.game.gauntlet.choose(0); // (the way)
   p.destroy(0);
+  asked = asked.filter((a) => a.method === 'POST'); // (the list that its place is told from: asked for below)
   assert.deepEqual([p.game.state, p.game.gauntlet.run!.won], ['over', 1]);
 }
 const SENDING = (p: BareGame) => () => p.game.gauntlet.leaderboard.sending === 'sending';
@@ -553,4 +556,118 @@ test('the list shows 100 runs, though the service sends more', async () => {
 test('entries that make no sense are left out of the list', () => {
   assert.deepEqual(shownRuns({ runs: [null, 4, { ...RUN, name: 5 }, { ...RUN, points: -1 }, { ...RUN, upgrades: [{}] }, { ...RUN, id: '3' }, RUN, { ...RUN, balance: 'x' }] }), [RUN, { ...RUN, balance: null }]);
   for (const junk of [null, 'x', {}, { runs: 5 }]) assert.throws(() => shownRuns(junk));
+});
+
+/** The result of a released run, once the list it would go on has come. `runs`: what is on that list. */
+async function placed(runs: ShownRun[] = [RUN]) {
+  answer = { body: { runs } };
+  const p = await finishedRun();
+  await answered(() => p.game.gauntlet.listThen === 'loading');
+  return p;
+}
+
+test('the result says where the run would stand this season', async () => {
+  const p = await placed();
+  p.assertSays('over', 'That would be 2nd this season.', 'Ann', '300', 'This run');
+});
+
+test('a screen reader hears the place', async () => {
+  const p = await placed();
+  p.assertSays('announcer', 'That would be 2nd this season.');
+});
+
+test('a run that would not get on the list is told how far off it is', async () => {
+  const p = await placed(Array.from({ length: 100 }, (_, i) => ({ ...RUN, id: i, points: 1e6 })));
+  p.assertSays('over', 'short of the best 100 this season.');
+});
+
+test('a place that can\'t be looked up is said to be unknown', async () => {
+  answer = new Error('offline');
+  const p = await finishedRun();
+  await answered(() => p.game.gauntlet.listThen === 'loading');
+  p.assertSays('over', 'can\'t be looked up right now');
+});
+
+test('a run that can\'t go on the leaderboard is given no place', async () => {
+  const p = await openReleased();
+  p.game.release = { ...p.game.release, id: 'dev' };
+  winAndLose(p);
+  p.assertNeverSays('over', 'That would be');
+  assert.equal(p.game.gauntlet.listThen, null);
+});
+
+test('the list asked for is this season\'s', async () => {
+  answer = { body: { runs: [] } };
+  const p = await openReleased(), urls: string[] = [], usual = globalThis.fetch;
+  globalThis.fetch = (url, init) => { urls.push(String(url)); return usual(url, init); };
+  winAndLose(p);
+  assert.deepEqual(urls, [`${LEADERBOARD_URL}?season=${SEASON}`]);
+});
+
+test('while the list is on its way, that is said', async () => {
+  const p = await finishedRun();
+  p.assertSays('over', 'Looking up your place');
+});
+
+for (const sending of ['not-a-run', 'day-over'] as const) {
+  test(`a run that is refused as "${sending}" is promised no place`, async () => {
+    const p = await placed();
+    p.game.gauntlet.leaderboard.sending = sending;
+    p.game.render();
+    p.assertNeverSays('over', 'That would be');
+  });
+}
+
+test('a run deleted since the list came does not count', async () => {
+  const p = await placed();
+  p.game.gauntlet.leaderboard.gone.add(RUN.id);
+  p.game.render();
+  p.assertSays('over', 'That would be 1st this season.');
+});
+
+test('a list that comes after the next run has begun is left alone', async () => {
+  const late = Promise.withResolvers<Response>();
+  globalThis.fetch = () => late.promise;
+  const p = await finishedRun();
+  p.game.startMatch({ seed: 2 });
+  late.resolve(new Response('{"runs":[]}'));
+  await sleep(5); // lint-ok sleep: the list of the run before should not arrive
+  assert.equal(p.game.gauntlet.listThen, null);
+});
+
+test('a screen reader hears that the place can\'t be looked up', async () => {
+  answer = new Error('offline');
+  const p = await finishedRun();
+  await answered(() => p.game.gauntlet.listThen === 'loading');
+  p.assertSays('announcer', 'can\'t be looked up');
+});
+
+for (const sending of ['nameless', 'name'] as const) {
+  test(`what is wrong with a ${sending} run's name takes the line of its place`, async () => {
+    const p = await placed();
+    p.game.gauntlet.leaderboard.sending = sending;
+    p.game.render();
+    assert.ok(!words(p.html('id="over"')).includes('That would be'));
+  });
+}
+
+/** A leaderboard that has looked a place up once while offline, and then twice with an answer that makes no sense. */
+async function lookedUpThrice() {
+  clearReports();
+  const board = new Leaderboard(() => {});
+  answer = new Error('offline');
+  await board.listNow();
+  answer = { body: 'oops' };
+  await board.listNow();
+  await board.listNow();
+}
+
+test('a lookup that can\'t reach the service is logged, as the player can mend it', async () => {
+  await lookedUpThrice();
+  assert.equal(logs.length, 1);
+});
+
+test('an answer that makes no sense is reported once, also after the service could not be reached', async () => {
+  await lookedUpThrice();
+  assert.equal(errors.length, 1);
 });
