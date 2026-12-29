@@ -91,8 +91,9 @@ function StartCard({ g, s }: GameProps & { s: CampaignStart }) {
               className={cx('flex w-full flex-col items-center gap-1 rounded-md border bg-field px-1.5 py-2 text-center disabled:opacity-100 phone:gap-0.5 phone:py-1', picked ? 'border-gold' : 'border-line enabled:hover:border-card-hover')}>
         <span className="flex h-12 items-center justify-center phone:h-8">{s.ships.slice(0, 4).map((id, i) => { const ship = g.shipById(id); return ship && <ShipPicture key={i} g={g} s={ship} className={cx('block size-12 phone:size-8', !open && '[filter:brightness(0)_invert(0.28)]')} />; })}</span>
         <span className={cx('font-bold', picked && 'text-gold')}>{s.name}{freshStarts.includes(s.id) && <> <Badge>New</Badge></>}</span>
-        {s.unlock && <span className="text-xs leading-tight opacity-75">{open ? <><span aria-hidden="true" className="text-energy">✓ </span><span className="sr-only">Unlocked. </span></> : <span className="sr-only">Locked. </span>}{s.unlock.text}</span>}
-        {won && <Badge className="text-energy">Won on {SKILL_NAMES[won]}</Badge>}
+        {/* (A phone has no room for the mark as well as for what unlocked it.) */}
+        {s.unlock && <span className={cx('text-xs leading-tight opacity-75', won && 'phone:[display:none]')}>{open ? <><span aria-hidden="true" className="text-energy">✓ </span><span className="sr-only">Unlocked. </span></> : <span className="sr-only">Locked. </span>}{s.unlock.text}</span>}
+        {won && <Badge className="whitespace-nowrap text-energy">Won on {SKILL_NAMES[won]}</Badge>}
         {progress && <span className="text-xs leading-tight text-energy">{progress}</span>}
       </Button>
     </li>);
