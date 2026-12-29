@@ -189,7 +189,7 @@ test('the ship lists stay where they are between modes, side by side, however lo
   const melee = await tops('#players .player > :last-child');
   expect(new Set(melee).size, 'level with the computers\'').toBe(1);
   for (const key of ['KeyW', 'ArrowUp']) await page.keyboard.press(key); // to the budget, where the keys do something else
-  await page.evaluate(() => window.kirbyMelee.tick(1 / 60));
+  await page.evaluate(() => { const k = window.kirbyMelee; k.setRendering(false); k.tick(1 / 60); });
   await expect(page.locator('#players .budget.on')).toHaveCount(2);
   expect(await tops('#players .player > :last-child')).toEqual(melee);
 });
@@ -341,7 +341,7 @@ test('scrollbars are dark', async ({ page }) => {
 });
 
 test('every tab and home-screen icon the page names loads as an image', async ({ page, request }) => {
-  await page.goto('./');
+  await openGame(page);
   const icons = await page.evaluate(() =>
     [...document.querySelectorAll<HTMLLinkElement>('link[rel~="icon"], link[rel="apple-touch-icon"]')].map((l) => l.href));
   const manifestUrl = await page.locator('link[rel="manifest"]').evaluate((l: HTMLLinkElement) => l.href);
