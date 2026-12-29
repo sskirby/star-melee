@@ -172,6 +172,8 @@ export class ShipView implements EntityView<Ship> {
   lastWay: LastWay = { shown: false };
   /** How far out from the ship's centre its hull, player ring and gauges reach, and its bright ring, if it has one, in arena units. */
   reach: number;
+  /** The same for the ring of a power-up that works for it. */
+  private readonly boostReach: number;
   /** How hard the ship has been turning lately, which the hull rolls with. */
   bank = 0;
   lastAngle?: number;
@@ -196,6 +198,7 @@ export class ShipView implements EntityView<Ship> {
     // The model is scaled up to the ship's size; the hull stays inside the ring.
     const gaugesEnd = RING_INSET + RING_WIDTH + GAUGE_GAP + GAUGE_WIDTH;
     this.reach = model.root.scale.x * shape.out(gaugesEnd);
+    this.boostReach = model.root.scale.x * shape.out(gaugesEnd + BOOST_GAP + BOOST_WIDTH);
     this.mark = new ShipMarkMesh(shipMark(e.player), host.colors[e.player] ?? '#ffffff');
     model.root.add(this.mark.mesh);
     this.boost = new BoostRing(shape, gaugesEnd + BOOST_GAP, BOOST_WIDTH);
@@ -295,8 +298,11 @@ export class ShipView implements EntityView<Ship> {
     if (m.gauges) m.gauges.mesh.visible = settings().shipGauges;
     m.gauges?.update(e.crew / e.cfg.crew, e.energy / e.cfg.energy.max, cloaked ? ringOpacity / GAUGE_OPACITY : others ? OTHERS_DIMMED : 1, e.angle, frameDt);
     this.boost.update(e.boost && e.boost.t / e.boost.duration, e.boost?.what.color ?? '#ffffff', cloaked ? ringOpacity / BOOST_GLOW : others ? OTHERS_DIMMED : 1, e.angle);
-    this.mark.mesh.visible = settings().shipMarks;
-    this.mark.update(e.angle, this.reach, m.root.scale.x, this.host.pixel, cloaked ? ringOpacity : 1);
+    // A cloaked ship has none, since it would give the ship away more than its ring does. Unlike the rings, others' marks
+    // are not dimmed while a ship is pointed out: they are for calling those out.
+    this.mark.mesh.visible = this.host.marks && settings().shipMarks && !cloaked;
+    // (Outside a power-up's ring while there is one.)
+    this.mark.update(e.angle, e.boost ? Math.max(this.reach, this.boostReach) : this.reach, m.root.scale.x, this.host.pixel);
     this.ram?.update(world.time, speedOf(e), cloaked ? ringOpacity : null);
     const onScreen = this.host.waited + world.time;
     // (In a replay, neither ring of a ship that a player took over shows before they did.)

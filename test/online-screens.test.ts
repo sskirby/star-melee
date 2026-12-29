@@ -1560,7 +1560,7 @@ test('an online pause that lands in the middle of a frame leaves the ships clear
   k.tick(frame);
   assert.equal(lock.paused, true);
   const spots = k.renderer.shipSpots(w), first = at();
-  assert.equal(spots.length, 2);
+  assert.equal(spots.length, 4); // each ship, and its mark
   for (const s of spots) assert.ok(p.html('id="pause"').includes(`at ${Math.round(s.x)}px ${Math.round(s.y)}px`), 'the dimming has a hole at the ship');
   for (let i = 0; i < 10; i++) { k.tick(1 / 90); assert.deepEqual(at(), first, 'the ships hold still'); }
 });

@@ -3,7 +3,7 @@
 
 import { useLayoutEffect, type ReactNode } from 'react';
 import { keyLabel } from './key-letters.ts';
-import { markPath, shipMark } from './ship-marks.ts';
+import { MarkIcon } from './ship-mark-ui.tsx';
 import { settings } from './settings.ts';
 import { othersName } from './between-ui.tsx';
 import { RunLine } from './gauntlet-ui.tsx';
@@ -55,7 +55,7 @@ export function Hud({ g, hidden, low }: GameProps & { hidden: boolean; low: bool
         const tag = ship ? playerTag(g, i) : '';
         return (
           <HudPanel key={i} i={i} color={g.colors[i]}>
-            <div className="wrap-anywhere phone:text-2xs"><HudMark i={i} /><span className="font-bold text-(--pc)">{practiceName(g, i) || (ship && othersName(g, i)) || `P${i + 1}`}</span> <span className="ship">{g.flownBy(i)?.name}<span className="phone:[display:none]">{tag}</span></span></div>
+            <div className="wrap-anywhere phone:text-2xs"><MarkIcon player={i} /><span className="font-bold text-(--pc)">{practiceName(g, i) || (ship && othersName(g, i)) || `P${i + 1}`}</span> <span className="ship">{g.flownBy(i)?.name}<span className="phone:[display:none]">{tag}</span></span></div>
             <HudBar kind="crew" right={i > 0} />
             <HudBar kind="energy" right={i > 0} />
             {/* The power-up that is working for this ship, and its seconds left (HudUpdates). */}
@@ -66,10 +66,6 @@ export function Hud({ g, hidden, low }: GameProps & { hidden: boolean; low: bool
       <RunLine g={g} />
     </div>);
 }
-
-/** The mark that player i's ship carries, before their name (src/ship-marks.ts). */
-const HudMark = ({ i }: { i: number }) => settings().shipMarks && (
-  <svg className="mark mr-1 inline-block size-[0.8em] fill-(--pc)" viewBox="-1.1 -1.1 2.2 2.2" role="img" aria-label={shipMark(i).name}><path d={markPath(shipMark(i))} /></svg>);
 
 /** In a battle of the campaign the boxes leave room on a phone for the ark's buttons beside the pause button (ArkBar): for as long as it is fought, so that they don't change as those go. */
 const besideArk = (g: Game) => g.touchUi && (g.overlay === null || g.overlay === 'pause') && !!(g.setup?.help || g.world?.wayOut) && 'phone:[--least:130px] phone:[--widest:max(130px,min(50vw-10rem,11rem))]';
@@ -82,7 +78,7 @@ function CrowdHud({ g, hidden, low, labelled }: GameProps & { hidden: boolean; l
     return (
       <HudPanel key={i} i={i} color={g.colors[i]} right={onRight} small={small} spare={!!g.world!.seats[i].joins || (onRight && nth > 2)}>
         <div className="flex items-baseline gap-x-1.5 phone:text-2xs">
-          <span className={cx('min-w-0 flex-1 truncate', onRight && 'order-2')}><HudMark i={i} /><span className="font-bold text-(--pc)">{name || `P${g.playerAt(i) + 1}`}{small && playerTag(g, i)}</span> {name !== ship.cfg.name /* a monster goes by the name of its ship */ && <span className={cx('ship', small && 'text-2xs phone:[display:none]')}>{ship.cfg.name}</span>}{!small && <span className="phone:[display:none]">{playerTag(g, i)}</span>}</span>
+          <span className={cx('min-w-0 flex-1 truncate', onRight && 'order-2')}><MarkIcon player={i} /><span className="font-bold text-(--pc)">{name || `P${g.playerAt(i) + 1}`}{small && playerTag(g, i)}</span> {name !== ship.cfg.name /* a monster goes by the name of its ship */ && <span className={cx('ship', small && 'text-2xs phone:[display:none]')}>{ship.cfg.name}</span>}{!small && <span className="phone:[display:none]">{playerTag(g, i)}</span>}</span>
           {(!teamed || first) && <ShipsLeft g={g} i={i} />}
         </div>
         <HudBar kind="crew" right={onRight} small={small} />
@@ -117,9 +113,10 @@ const EdgePointer = ({ id, brief }: { id: string; brief?: boolean }) => (
 
 /** One player's HUD box, mirrored for Player 2. On a phone it is small (and clear of the pause button), just the name and two thin bars, so that it covers less of the fight. A `spare` one has no room on a low screen. HudUpdates finds it as `.p0` / `.p1` and adds `dead`. */
 function HudPanel({ i, color, right = i > 0, small, spare, children }: { i: number; color: Color; right?: boolean; small?: boolean; spare?: boolean; children: ReactNode }) {
+  const marked = settings().shipMarks; // (wider by the mark, so that it takes nothing from the name)
   const edge = right ? 'border-r-3 border-r-(--pc) text-right' : 'border-l-3 border-l-(--pc)';
   return (
-    <div data-keep-clear data-panel className={cx(`p${i} rounded-md border border-line bg-space/60 px-2 ${small ? 'w-[230px] py-1 phone:w-[130px]' : 'w-[260px] py-1.5 phone:w-max phone:max-w-(--widest,calc(50vw-36px)) phone:min-w-(--least,150px)'} phone:wrap-anywhere phone:py-1 transition-opacity duration-500 [&.dead]:opacity-35 data-behind:opacity-30`, edge, spare && '[@media(max-height:600px)]:[display:none]')}
+    <div data-keep-clear data-panel className={cx(`p${i} rounded-md border border-line bg-space/60 px-2 ${small ? (marked ? 'w-[244px] py-1 phone:w-[144px]' : 'w-[230px] py-1 phone:w-[130px]') : (marked ? 'w-[274px]' : 'w-[260px]') + ' py-1.5 phone:w-max phone:max-w-(--widest,calc(50vw-36px)) phone:min-w-(--least,150px)'} phone:wrap-anywhere phone:py-1 transition-opacity duration-500 [&.dead]:opacity-35 data-behind:opacity-30`, edge, spare && '[@media(max-height:600px)]:[display:none]')}
          style={playerColor(color)}>
       {children}
     </div>);

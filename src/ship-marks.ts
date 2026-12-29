@@ -1,6 +1,6 @@
 // The mark each player's ship carries, so that people can call a ship out ("get the star!") without going by colour: under the
-// ship (src/views/ship.ts) and beside the name in the player's HUD box (src/hud-ui.tsx). By seat, so it is the same on every screen
-// of an online match and stays when a player changes ships. None is a circle or a diamond, which the player rings are.
+// ship (src/views/ship.ts) and beside the name in the player's HUD box (src/hud-ui.tsx). By seat, as the colours are, so it is the same on
+// every screen of an online match and stays with a player's later ships. None is a circle or a diamond, which the player rings are.
 
 import { FULL_TURN } from './angles.ts';
 
