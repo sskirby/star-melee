@@ -13,7 +13,7 @@ import { playRun } from '../src/gauntlet-replay.ts';
 import { asSentRun, type SentRun, type ShownRun } from '../src/sent-run.ts';
 
 const DAY = 20811, HOUR = 60 * 60_000;
-const RUN: DayRun = { day: DAY, seed: 10, ship: 'nova_ascendant', opponents: ['iron_swarm', 'chrome_raider', 'grid_lightjet', 'mire_leech', 'kharr_raptor', 'variable_kestrel', 'concord_explorer', 'red_marlin'] };
+const RUN: DayRun = { day: DAY, seed: 7, ship: 'nova_ascendant', opponents: ['iron_swarm', 'chrome_raider', 'grid_lightjet', 'mire_leech', 'kharr_raptor', 'variable_kestrel', 'concord_explorer', 'red_marlin'] };
 const SHOWN: ShownRun = { id: 3, name: 'Ann', ship: RUN.ship, points: 300, won: 2, of: 8, upgrades: ['gyros'], repairs: 1, at: 5, balance: 3 };
 
 let asked: { url: string; body?: SentRun }[] = [];
@@ -88,7 +88,7 @@ test('each try is sent with its day and a number of its own, and comes to the sa
   assert.ok(game.gauntlet.run!.won > 2, 'this seed brings a long run');
   const sent = game.gauntlet.toSend!;
   assert.deepEqual([sent.day, sent.seed, sent.ship], [DAY, 4, RUN.ship]);
-  assert.deepEqual(asSentRun(asked.at(-1)!.body), sent, 'by itself');
+  assert.deepEqual(asSentRun(asked.findLast((a) => a.body)!.body), sent, 'by itself');
   const { points, won } = playRun(game.config, { ...sent, of: RUN });
   assert.deepEqual([points, won], [sent.points, game.gauntlet.run!.won]);
   assert.throws(() => playRun(game.config, sent), /that day/);
@@ -484,4 +484,34 @@ test('the browser keeps its runs of the last days, and what makes no sense is le
   assert.deepEqual([all.length, all.at(-1)!.day], [DAYS_KEPT, 2]);
   assert.deepEqual(parseDayRuns('[{"day":"x"},null,{"day":3,"runs":5}]'), [{ day: 3, runs: [] }]);
   assert.deepEqual(loadDayRuns().length <= DAYS_KEPT, true);
+});
+
+test('the result of a daily run says where it would stand today', async () => {
+  const p = await openToday(1);
+  flyRun(p, 4);
+  await answered();
+  assert.ok(asked.some((a) => a.url === `/runs/daily?day=${DAY}`), 'it asks for the day it flew');
+  p.assertSays('over', 'today.');
+});
+
+/** The result of a daily run sent as Sean, with this on the day's list under that name. */
+async function againToday(points: number) {
+  days = (day = DAY) => ({ today: DAY, left: HOUR, run: day === DAY ? RUN : { ...RUN, day }, runs: [{ ...SHOWN, name: 'Sean', points }] });
+  const p = await openToday(1);
+  p.game.setMyName('Sean');
+  flyRun(p, 4);
+  await answered();
+  return p;
+}
+
+test('an earlier run of the day that was better is said to stay', async () => {
+  const p = await againToday(1e6);
+  p.assertSays('over', 'Your run of 1,000,000 points stays 1st today.');
+});
+
+test('once the day has ended, its place is no longer called today\'s', async () => {
+  const p = await againToday(1);
+  p.game.gauntlet.daily.ends = Date.now() - 1;
+  p.game.render();
+  p.assertSays('over', 'That would be 1st that day.');
 });

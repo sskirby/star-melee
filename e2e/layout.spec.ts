@@ -150,6 +150,9 @@ for (const device of ['computer', 'touch'] as const) test.describe(device === 't
       for (const [side, fits] of [['howToPlay', 'with some room'], ['settings', 'but on phones'], ['keys', 'but on phones'], ['arena', 'everywhere'], ['customHazards', 'everywhere']] as const) {
         await page.evaluate((side) => window.kirbyMelee.openSidePage(side), side);
         await look(page, `${side}${where}`, { fits: online && side === 'howToPlay' ? 'nowhere' : fits });
+        if (side !== 'howToPlay') continue;
+        await page.evaluate(() => { const g = window.kirbyMelee; g.howTab = 'modes'; g.render(); });
+        await look(page, `${side}, modes${where}`, { fits: online ? 'nowhere' : fits });
       }
       await page.evaluate(() => { const g = window.kirbyMelee; g.setMode('melee'); g.openSidePage('arena'); }); // (which asks one thing more there)
       await look(page, `arena of a melee${where}`, { fits: 'everywhere' });
@@ -245,9 +248,13 @@ for (const device of ['computer', 'touch'] as const) test.describe(device === 't
       });
     };
     await page.addInitScript(() => localStorage.setItem('kirbyMelee.gauntlet', JSON.stringify(Array.from({ length: 10 }, (_, i) => ({ at: i, ship: 'talon_interceptor', points: 900 - i, won: 7, of: 8, upgrades: ['reactor'], repairs: 1 })))));
+    // Every ship has its longest record.
+    await page.addInitScript((ids) => localStorage.setItem('kirbyMelee.gauntletShips', JSON.stringify(Object.fromEntries(ids.map((id) => [id, { points: 88888, cleared: true }])))), config.ships.map((s) => s.id));
     await open(page);
     await soundOn(page);
-    await page.evaluate(() => { const g = window.kirbyMelee; g.setMode('gauntlet'); g.choose(0, 'talon_interceptor'); g.startMatch({ seed: 5 }); g.tick(1 / 60); });
+    await page.evaluate(() => window.kirbyMelee.setMode('gauntlet'));
+    await look(page, 'the menu of a gauntlet with records');
+    await page.evaluate(() => { const g = window.kirbyMelee; g.choose(0, 'talon_interceptor'); g.startMatch({ seed: 5 }); g.tick(1 / 60); });
     await look(page, 'a fight of a run');
     // With all the upgrades that a run can have.
     await page.evaluate((offers) => {
@@ -299,6 +306,17 @@ for (const device of ['computer', 'touch'] as const) test.describe(device === 't
     });
     await expect(page.locator('#send-run')).toContainText('Send again');
     await look(page, 'the end of a run', { fits: 'everywhere' });
+    // With its place among others, under the longest names.
+    await page.evaluate(() => {
+      const g = window.kirbyMelee;
+      g.gauntlet.listThen = Array.from({ length: 30 }, (_, i) => ({ id: i, name: 'W'.repeat(16), ship: 'variable_kestrel', points: 39 - i, won: 8, of: 8, upgrades: [], repairs: 0, at: 0, balance: null }));
+      g.render();
+    });
+    await expect(page.locator('#over .place')).toContainText('this season');
+    await look(page, 'the end of a run with its place', { fits: 'everywhere' });
+    // (And once a send is pressed without a name, which is said under the form.)
+    await page.evaluate(() => { const g = window.kirbyMelee; g.gauntlet.leaderboard.unsent.write([]); g.gauntlet.leaderboard.sending = 'nameless'; g.render(); });
+    await look(page, 'the end of a run that wants a name', { fits: 'everywhere' });
     if (device === 'touch') return; // (there a run is for one)
     await page.evaluate((offers) => {
       const g = window.kirbyMelee;

@@ -919,11 +919,12 @@ export class Campaign {
   /** At how many wins this ship gets its next perk, if it does. */
   nextRank({ name, wins = 0 }: FleetShip): number | undefined { return name ? this.rules.aces.ranks.toSorted((a, b) => a - b).find((n) => n > wins) : this.winsForAce; }
 
-  /** Make a ship an ace: it gets a name that no other has, and perks to choose one of. */
+  /** Make a ship an ace: it gets a name that no other has (nor had, if there is one), and perks to choose one of. */
   private honour(ship: FleetShip): Ace {
-    const { names } = this.rules.aces, taken = [...this.allShips, ...this.state.waiting ?? [], ...this.state.lastArk?.ace ? [this.state.lastArk.ace] : []].map((s) => s.name).concat(this.state.acesLost ?? []), rng = this.aceRng(ship);
-    const good = names.filter(Boolean), open = good.filter((n) => !taken.includes(n));
-    ship.name = shuffled(open.length ? open : good, rng)[0] ?? this.shipOf(ship.id)!.name;
+    const { names } = this.rules.aces, taken = [...this.allShips, ...this.state.waiting ?? [], ...this.state.lastArk?.ace ? [this.state.lastArk.ace] : []].map((s) => s.name), rng = this.aceRng(ship);
+    const good = names.filter(Boolean), notIn = (those: (string | undefined)[]) => good.filter((n) => !those.includes(n));
+    const [open] = [notIn([...taken, ...this.state.acesLost ?? []]), notIn(taken), good].filter((some) => some.length > 0);
+    ship.name = shuffled(open ?? [], rng)[0] ?? this.shipOf(ship.id)!.name;
     this.offerPerks(ship, rng);
     return { id: ship.id, name: ship.name };
   }

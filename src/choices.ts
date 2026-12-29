@@ -2,7 +2,7 @@
 // mode, the seats of a melee and what they may spend, and each player's ship, how their ship list is sorted, whether a person or the computer flies it or it is a target, and how well the computer does. Read and written
 // here; the MatchFlow (match-flow.ts) and the Game (main.ts) say when, and check them against the config. Nothing of
 // that is remembered from the menu of an online game, and neither is an arena the other player picks there.
-// Also the player's name, the best runs of the gauntlet and of the last days' daily runs, what is set on the Settings page, whether this browser has been here before, whether an iPhone player has closed the hint about the home screen, the online seat this browser last had,
+// Also the player's name, the best runs of the gauntlet and of the last days' daily runs, what each ship has come to in it, what is set on the Settings page, whether this browser has been here before, whether an iPhone player has closed the hint about the home screen, the online seat this browser last had,
 // and the room that a host whose page reloads opens again, with the fight that was on in it.
 //
 // localStorage may be blocked or hold anything (private mode, an older version of the game), so
@@ -16,6 +16,7 @@ import { isShipSort } from './picks.ts';
 import { DAYS_KEPT } from './day.ts';
 import { parseCoopRuns, withCoopRun, type CoopRecord } from './coop.ts';
 import { parseRuns, withRun, type RunRecord } from './gauntlet.ts';
+import { mergedRecords, parseShipRecords, withRuns, type ShipRecords } from './ship-records.ts';
 import { checkGoal, type GoalChoice } from './goals.ts';
 import { isMode, type Mode } from './modes.ts';
 import { cleanName } from './player-name.ts';
@@ -35,6 +36,7 @@ const SHAKE_KEY = 'kirbyMelee.cameraShake';
 const VISITED_KEY = 'kirbyMelee.visited';
 const NAME_KEY = 'kirbyMelee.name';
 const RUNS_KEY = 'kirbyMelee.gauntlet';
+const SHIP_RECORDS_KEY = 'kirbyMelee.gauntletShips';
 const COOP_RUNS_KEY = 'kirbyMelee.coopRuns';
 const DAY_RUNS_KEY = 'kirbyMelee.dayRuns';
 const HOME_HINT_KEY = 'kirbyMelee.homeScreenHint';
@@ -91,6 +93,16 @@ export function saveBestRun(run: RunRecord, known: readonly RunRecord[]): RunRec
   const runs = withRun([...known, ...loadBestRuns()].reduce<RunRecord[]>(withRun, []), run);
   keep(RUNS_KEY, JSON.stringify(runs));
   return runs;
+}
+
+/** What each ship has come to in the gauntlet, in this browser. The runs still in the lists count too: they may be from before the records were kept. */
+export const loadShipRecords = (): ShipRecords => withRuns(parseShipRecords(read(SHIP_RECORDS_KEY)), [...loadBestRuns(), ...loadDayRuns().flatMap((d) => d.runs)]);
+
+/** The same once this run is counted, which is saved. `known`: as in saveBestRun. */
+export function saveShipRecord(run: RunRecord, known: ShipRecords): ShipRecords {
+  const records = withRuns(mergedRecords(known, loadShipRecords()), [run]);
+  keep(SHIP_RECORDS_KEY, JSON.stringify(records));
+  return records;
 }
 
 /** The best runs for two played in this browser, best first. */

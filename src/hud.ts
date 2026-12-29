@@ -1,4 +1,4 @@
-// What changes on the HUD every frame, which React would be too slow for: the bars, the power-up and its seconds, what dims for want of energy,
+// What changes on the HUD every frame, which React would be too slow for: the bars, the fading of a box with a ship behind it, the power-up and its seconds, what dims for want of energy,
 // the pointers to what is out of view, the marks of rocks, a battle's clock, a replay's timeline, the resting stick by touch and the frame rate.
 // Game (src/main.ts) calls `update` each frame. What it writes in is drawn by src/hud-ui.tsx, and by src/touch-ui.tsx, src/ui.tsx (the timeline),
 // src/campaign-ui.tsx (the clock) and src/settings-ui.tsx (the frame rate).
@@ -9,6 +9,7 @@ import { markHue } from './rock-marks.ts';
 import { circleMeetsBox, clearSpot, type Box } from './ui-layout.ts';
 import { isPowered, modeToTell } from './sim/abilities.ts';
 import { angleOf } from './angles.ts';
+import { isLowCrew } from './fight-cues.ts';
 import { clock } from './util.ts';
 import type { World } from './sim.ts';
 import type { Point, Ship } from './entities.ts';
@@ -21,6 +22,31 @@ const BY_ARROW = 26;
 const keptClear = (): DOMRect[] => [...document.querySelectorAll('[data-keep-clear]')].map((el) => el.getBoundingClientRect()).filter((box) => box.width > 0);
 /** Change what an element says, only when that is something new. */
 const setText = (el: Element | null, text: string): void => { if (el && el.textContent !== text) el.textContent = text; };
+
+/** How long what a hit took stays on a crew bar, pale, before it drains, in seconds... */
+const PALE_HOLD = 0.5;
+/** ...how fast it then does, in whole bars a second... */
+const PALE_DRAIN = 2;
+/** ...and the most a fight moves between two frames. More is a jump in a replay, where nobody saw what was lost. */
+const MOST_STEP = 0.25;
+
+/** The pale part of a crew bar, as of the last frame: it reaches `pale` crew, and the ship in the box had `crew`. */
+export interface CrewTrail { ship: Ship; time: number; crew: number; pale: number; hitAt: number; newestDrone: number }
+
+/**
+ * The pale part of a crew bar this frame, which shows what hits took. It goes by the time of the fight, so it waits out a
+ * pause. Crew who leave in the ship's own drones are not lost to a hit, and another ship in the box starts with none.
+ */
+export function followCrew(was: CrewTrail | undefined, ship: Ship, world: Pick<World, 'time' | 'drones'>): CrewTrail {
+  const own = world.drones.filter((d) => (d.launcher ?? d.owner) === ship && d.ab.crewFromShip);
+  const { time } = world, { crew } = ship, dt = was ? time - was.time : 0;
+  const newestDrone = own.reduce((id, d) => Math.max(id, d.id), 0);
+  if (!was || was.ship !== ship || dt < 0 || dt > MOST_STEP) return { ship, time, crew, pale: crew, hitAt: -Infinity, newestDrone };
+  const sent = own.reduce((sum, d) => (d.id > was.newestDrone ? sum + d.ab.droneCrew! : sum), 0);
+  const hitAt = crew < was.crew - sent ? time : was.hitAt;
+  const drained = time - hitAt > PALE_HOLD ? ship.cfg.crew * PALE_DRAIN * dt : 0;
+  return { ship, time, crew, pale: Math.max(crew, was.pale - sent - drained), hitAt, newestDrone: Math.max(newestDrone, was.newestDrone) };
+}
 
 /** An ability's name in the HUD, or which key it is on if it has none. */
 export const abilityName = (ship: ShipConfig | null | undefined, slot: Slot): string => ship?.[slot]?.name || (slot === 'primary' ? 'Primary' : 'Special');
@@ -36,6 +62,8 @@ export function modeNames(s: Ship, slot: Slot): { label: string; button: string 
 /** Writes into the HUD what changes every frame. */
 export class HudUpdates {
   private readonly g: Game;
+  /** The pale part of each player's crew bar. */
+  private trails: CrewTrail[] = [];
   /** A thumb has been on the aiming stick (src/touch-ui.tsx). Until then its hint moves out from under a ship, rather than hide. */
   stickUsed = false;
   /** Where that hint was moved to. */
@@ -46,13 +74,18 @@ export class HudUpdates {
   update() {
     if (settings().frameRate) { const el = document.getElementById('fps'); if (el) el.textContent = this.g.fps.text; }
     if (!this.g.world || this.g.state === 'menu') return;
-    this.updateTouch(); // (first: it measures the page, which is slow after a change to it)
+    this.updatePanels(); // (these two first: they measure the page, which is slow after a change to it)
+    this.updateTouch();
     this.updateLabels();
     this.g.world.ships.forEach((s, i) => {
       const p = document.querySelector(`#hud .p${i}`);
       if (!p) return;
       const part = (sel: string) => p.querySelector<HTMLElement>(sel)!; // drawn by hud-ui.tsx
-      part('.crew .fill').style.width = `${(100 * s.crew) / s.cfg.crew}%`;
+      const crewLeft = s.crew / s.cfg.crew, width = `${100 * crewLeft}%`;
+      part('.crew .fill').style.width = width;
+      const trail = this.trails[i] = followCrew(this.trails[i], s, this.g.world!);
+      part('.crew .lost').style.width = `${(100 * trail.pale) / s.cfg.crew}%`;
+      part('.crew').toggleAttribute('data-low', s.alive && isLowCrew(crewLeft));
       part('.crew .label').textContent = `Crew ${s.crew}`;
       const { energy } = this.g.shown!.ships[i]; // (crew are lost once the host says so, but what we use is gone at once)
       part('.energy .fill').style.width = `${(100 * energy) / s.cfg.energy.max}%`;
@@ -74,6 +107,19 @@ export class HudUpdates {
       document.getElementById('replay-time')!.textContent = at;
       timeline.ariaValueText = `${at} of ${clock(length)}`;
     }
+  }
+
+  /** Fade each player's box while a ship is behind it, so that the ship shows: the camera takes no account of the boxes. */
+  private updatePanels() {
+    const world = this.g.shown;
+    if (!world) return;
+    const panels = [...document.querySelectorAll('#hud [data-panel]')];
+    if (!panels.length) return;
+    // (A cloaked ship doesn't count, so as not to give it away, unless it is that of the one player at this screen, who sees it.)
+    const here = this.g.playersHere(), seen = new Set([...this.g.renderer.revealCloaked, ...(here.length === 1 ? [world.ships[here[0]]?.id] : [])]);
+    const ships = this.g.renderer.shipSpots(world, seen);
+    const behind = panels.map((panel) => { const box = panel.getBoundingClientRect(); return ships.some((ship) => circleMeetsBox(ship, box)); });
+    panels.forEach((panel, i) => panel.toggleAttribute('data-behind', behind[i]));
   }
 
   /** Show which way a power-up, a transport, a wreck or a gate is that is out of view, and each ship (EdgePointers in hud-ui.tsx), clear of what is marked `data-keep-clear`. */

@@ -428,6 +428,9 @@
      "properties": {
       "bounces": {
        "$ref": "#/definitions/Count"
+      },
+      "damageMultiplier": {
+       "$ref": "#/definitions/Positive"
       }
      },
      "required": [

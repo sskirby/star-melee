@@ -13,6 +13,8 @@ import type { DayList } from './daily.ts';
 import type { CoopRecord, CoopRun } from './coop.ts';
 import { upgradeById, type GauntletRun, type Offer, type RunRecord } from './gauntlet.ts';
 import type { Fitting } from './improvements.ts';
+import { pointsParts } from './gauntlet-points.ts';
+import { ordinal, standingOf, type Standing } from './standing.ts';
 import { combined } from './upgrades.ts';
 import { PlayerNameBox } from './player-name-box.tsx';
 import { goesLater, mayPress, TRIES_ALONE, type Deleting, type Leaderboard, type Renaming, type Sending } from './leaderboard.ts';
@@ -29,6 +31,7 @@ import { LeaveRun, runNote, Shortcut } from './between-ui.tsx';
 import { coopHelp, DAILY_HELP, gauntletHelp } from './how-to-play.tsx';
 import type { ModeScreens, Result } from './mode-ui.ts';
 import { LIST_HEIGHT, pickNews, PlayerColumn, SHIP_TAP_HINT } from './picker-ui.tsx';
+import { ClearedCount, RecordLine } from './ship-record-ui.tsx';
 
 type GameProps = { g: Game };
 
@@ -52,6 +55,7 @@ function GauntletPanel({ g }: GameProps) {
         <SwitchButton pressed={!shared} onClick={() => show(false)}>Your best runs</SwitchButton>
         <SwitchButton pressed={shared} onClick={() => show(true)}>Leaderboard</SwitchButton>
       </div>
+      <ClearedCount g={g} className="m-0 mb-1.5 flex-none [display:none] phone:block" />
       <UnsentNote g={g} className="mb-1.5 flex-none" />
       {g.gauntlet.today ? <DayRuns g={g} shared={shared} className={LIST_IN_PANEL} />
         : shared ? <SharedRuns g={g} className={LIST_IN_PANEL} /> : <BestRuns g={g} className={LIST_IN_PANEL} />}
@@ -90,6 +94,7 @@ function TodaysRun({ g, className }: GameProps & { className: string }) {
         <Card selected data-tip-ship={ship.id}>
           <div className="flex items-start justify-between gap-2"><span className="name min-w-0 font-semibold wrap-anywhere">{ship.name} <Role>{ship.role}</Role></span><Badge title="Balance score">{scoreText(ship.score)}</Badge></div>
           <Detail>Everyone flies this ship today</Detail>
+          <RecordLine g={g} ship={ship.id} />
         </Card>
       </ul>
       <h3 {...left} className="m-0 mt-3 mb-1 text-sm font-normal opacity-75 outline-none phone:mt-1 phone:mb-0 phone:text-xs">Today's map</h3>
@@ -382,6 +387,12 @@ export function wonLine({ won, length, ways, failed, stop: { kind }, points }: G
   if (kind === 'dock') return `${crewText(crew)} back aboard`;
   return ways.length ? `${won} of ${length} stops behind you, ${pointsText(points)}` : wonSub(gained, points);
 }
+/** Under "+382 points", what they are made of. */
+export const Parts = ({ run, className }: { run: GauntletRun; className?: string }) => {
+  // (Only with the offers: if the next fight fails to start after the last pick, `run` is at that one already.)
+  const parts = run.offers.length > 0 && pointsParts(run);
+  return parts ? <p className={cx('points-parts m-0 text-center text-xs opacity-75 phone:text-2xs phone:leading-tight', className)}>{parts}</p> : null;
+};
 /** After an ace or a boss: which of several picks this is. '' if there is only the one. */
 export function pickText({ rules, stop: { kind }, picksLeft, ways }: GauntletRun | CoopRun): string {
   const all = kind === 'dock' || ways.length ? 1 : rules.picks[kind];
@@ -424,8 +435,8 @@ function gauntletNews(g: Game): string {
   const { run } = g.gauntlet;
   if (!run) return '';
   const offers = offersOf(run).map((o) => offerText(run, o)).map(({ name, what }) => `${name}: ${what}.`);
-  const built = builtIn(run);
-  return `${wonTitle(run)}. ${wonLine(run, run.gained.points, run.gained.crew)}. ${crewLine(run)}${built ? ` Your upgrades: ${built.picked.map(([u, times]) => nameTimes(u.name, times)).join(', ')}. In all: ${built.effects}.` : ''} ${run.ways.length ? `Pick a way: ${waysNews(g, run)}` : `${nextNews(g, run)} ${pickText(run) || 'Pick one'}: ${offers.join(' ')}`}`;
+  const built = builtIn(run), parts = run.offers.length > 0 && pointsParts(run);
+  return `${wonTitle(run)}. ${wonLine(run, run.gained.points, run.gained.crew)}. ${parts ? `${parts}. ` : ''}${crewLine(run)}${built ? ` Your upgrades: ${built.picked.map(([u, times]) => nameTimes(u.name, times)).join(', ')}. In all: ${built.effects}.` : ''} ${run.ways.length ? `Pick a way: ${waysNews(g, run)}` : `${nextNews(g, run)} ${pickText(run) || 'Pick one'}: ${offers.join(' ')}`}`;
 }
 
 type Press = (act: () => void) => { onPointerDown: (e: ReactPointerEvent) => void; onClick: (e: ReactMouseEvent) => void };
@@ -521,7 +532,11 @@ function GauntletBetween({ g }: GameProps) {
   return (
     <Overlay id="gauntlet-between" dense tight={onMap}>
       <Won color={run.failed ? theirColor(g) : g.colors[0]} title={wonTitle(run)} sub={wonLine(run, run.gained.points, run.gained.crew)} />
-      <Sub>{crewLine(run)}</Sub>
+      {/* (A phone has no height for two lines, so there they share one.) */}
+      <div className="contents phone:flex phone:flex-wrap phone:items-baseline phone:justify-center phone:gap-x-2 phone:text-sm">
+        <Parts run={run} />
+        <Sub>{crewLine(run)}</Sub>
+      </div>
       <Upgrades run={run} className={cx('max-w-[min(96vw,44rem)] items-center text-center [&>ul]:justify-center', onMap && 'low:[display:none]')} />
       {onMap ? <Ways g={g} run={run} choice={g.gauntlet.choice} look={choose} fly={fly} /> : (
         <>
@@ -569,10 +584,56 @@ const RANKS = ['Your best run yet!', 'Your second best run.', 'Your third best r
 
 const rankText = (g: Game): string => (!g.gauntlet.keepsRuns ? NOT_KEPT : played(g).rank >= 0 ? (g.gauntlet.runOf ? DAY_RANKS : RANKS)[played(g).rank] ?? `Number ${played(g).rank + 1} of your best runs${g.gauntlet.runOf ? ' of the day' : ''}.` : '');
 
+/** Where the run on screen would stand on the shared list, or null if that isn't known or it can't go there. */
+function standing(g: Game): Standing | null {
+  const { toSend, listThen, leaderboard } = g.gauntlet;
+  if (!toSend || !Array.isArray(listThen) || leaderboard.sending === 'day-over' || leaderboard.sending === 'not-a-run') return null;
+  const runs = (listThen as readonly ShownRun[]).filter((r) => !leaderboard.gone.has(r.id));
+  return standingOf(runs, { ship: toSend.ship, points: toSend.points }, toSend.day !== undefined, g.myName);
+}
+
+/** "That would be 12th this season." */
+function standingText(g: Game, s: Standing): string {
+  const { toSend, daily } = g.gauntlet, day = toSend?.day;
+  // (The day may have ended since the service last said which it is.)
+  const when = day === undefined ? 'this season' : day === daily.today && Date.now() < daily.ends ? 'today' : 'that day';
+  if ('place' in s) return `That would be ${ordinal(s.place)} ${when}.`;
+  if ('short' in s) return `${pointsText(s.short)} short of the best ${LISTED} ${day === undefined ? when : `of ${when}`}.`;
+  return `Your run of ${pointsText(s.points)} stays ${ordinal(s.earlier)} ${when}.`;
+}
+
+/** Said of the run's place while it is looked up, and after. */
+function placeText(g: Game): string {
+  const { listThen, toSend } = g.gauntlet, s = standing(g);
+  if (!toSend) return '';
+  return s ? standingText(g, s) : listThen === 'loading' ? 'Looking up your place…' : listThen === 'down' ? 'Your place can\'t be looked up right now.' : '';
+}
+
+/** The run's place on the shared list, with those just above and below. It is as tall before the list has come as after, or the buttons below would move under a press. */
+function Place({ g }: GameProps) {
+  const s = standing(g), { sending } = g.gauntlet.leaderboard;
+  // (What is wrong with the name takes its line, or the screen would have to scroll on a low one.)
+  const nameWanted = sending === 'nameless' || sending === 'name';
+  if (!g.gauntlet.toSend) return null;
+  return (
+    <div className="place flex w-[380px] max-w-[92vw] flex-none flex-col items-center gap-0.5 text-sm phone:text-xs">
+      {!nameWanted && <p className="m-0 min-h-5 text-center phone:min-h-4">{placeText(g)}</p>}
+      {/* (A phone has no room for the lines around it.) */}
+      <ol className="m-0 h-[3.6rem] w-full list-none p-0 text-xs tabular-nums phone:[display:none]">
+        {s && 'place' in s && s.rows.map((r) => (
+          <li key={`${r.place}`} aria-current={r.mine || undefined} className={cx('flex items-baseline gap-2 px-2 leading-[1.2rem]', r.mine ? 'rounded bg-white/6 font-bold text-gold' : 'opacity-75')}>
+            <span className="w-6 flex-none text-right">{r.place}</span>
+            <span className="min-w-0 flex-1 truncate"><bdi>{r.mine ? 'This run' : r.name}</bdi> · {g.shipById(r.ship)?.name ?? 'A ship you don\'t have'}</span>
+            <span className="flex-none">{r.points.toLocaleString('en')}</span>
+          </li>))}
+      </ol>
+    </div>);
+}
+
 /** What the run was worth, for a screen reader. */
 function runScoreNews(g: Game): string {
   const run = played(g).run;
-  return run?.over ? `${pointsText(run.points)}. ${rankText(g)}` : '';
+  return run?.over ? [`${pointsText(run.points)}.`, rankText(g), g.gauntlet.listThen !== 'loading' && placeText(g)].filter(Boolean).join(' ') : '';
 }
 
 /** How sending the run went. */
@@ -716,8 +777,10 @@ function RunScore({ g }: GameProps) {
       <p id="run-points" className="m-0 text-2xl font-bold text-gold tabular-nums">{pointsText(run.points)}</p>
       <Note>{rankText(g)}</Note>
       <SendRun g={g} />
+      {/* (Under the form: what becomes of this line moves nothing that is about to be pressed there.) */}
+      <Place g={g} />
       {/* (A phone has no room for it here: the menu shows it.) */}
-      {played(g).itsBestRuns.length > 0 && <div className="w-[380px] max-w-[92vw] phone:[display:none]"><BestRuns g={g} day={g.gauntlet.runOf?.day} className={cx('max-h-[26vh]', g.gauntlet.toSend && 'short:max-h-[15vh]')} /></div>}
+      {played(g).itsBestRuns.length > 0 && <div className="w-[380px] max-w-[92vw] phone:[display:none]"><BestRuns g={g} day={g.gauntlet.runOf?.day} className={cx('max-h-[26vh]', g.gauntlet.toSend && 'short:max-h-[11vh]')} /></div>}
     </>);
 }
 

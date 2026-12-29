@@ -20,7 +20,7 @@ import { sameHex } from './hex.ts';
 import { cardOf, lookAt, questsOf, questText, roundsOf, stepOf } from './quests.ts';
 import { canGraft, type Improvement } from './improvements.ts';
 import { scoreText } from './teams.ts';
-import { Badge, Button, Card, CardList, cx, Detail, Hint, HoldButton, ListHeading, Panel, playerColor, SwitchButton, SwitchRow, useKeysTakeFocus } from './ui-kit.tsx';
+import { Badge, Picture, Button, Card, CardList, cx, Detail, Hint, HoldButton, ListHeading, Panel, playerColor, SwitchButton, SwitchRow, useKeysTakeFocus } from './ui-kit.tsx';
 import type { Campaign, FleetShip } from './campaign.ts';
 import type { Game } from './main.ts';
 import type { CampaignStart, GauntletUpgrade, KeyCode, ShipConfig } from './types.ts';
@@ -33,10 +33,8 @@ type GameProps = { g: Game };
 type MapProps = GameProps & { c: Campaign };
 
 /** A ship's picture, or room for it until it is drawn. */
-const ShipPicture = ({ g, s, className }: GameProps & { s: ShipConfig; className: string }) => {
-  const url = g.portraits.ship(s)?.url;
-  return url ? <img src={url} alt="" draggable={false} className={cx('flex-none object-contain', className)} /> : <span className={cx('flex-none', className)} />;
-};
+const ShipPicture = ({ g, s, className }: GameProps & { s: ShipConfig; className: string }) =>
+  <Picture url={g.portraits.ship(s)?.url} className={cx('flex-none', className)} />;
 
 // ---------------------------------------------------------------- menu
 
@@ -71,14 +69,14 @@ function Starts({ g }: GameProps) {
     </>}
     {/* In view all the time, also while the list above it scrolls under it. */}
     <div id="campaign-start" className="sticky -bottom-3.5 flex items-center gap-4 rounded-md border border-line bg-panel px-3 py-2.5 phone:-bottom-2 phone:gap-2.5 phone:py-1.5">
-      {pictures('phone:[display:none]', 'block size-16')}
-      <div className="flex min-w-0 flex-1 flex-col gap-1 phone:gap-0 phone:text-xs"><span className="flex items-center gap-2"><b className="text-gold">{from.name}</b>{/* (A phone has no room for them on the left.) */}{pictures('-my-1 [display:none] phone:block', 'block size-6')}</span><span>{from.description}</span><span className="opacity-75">{startText(rules, ships, from)}</span></div>
-      <div id="campaign-difficulty" className="flex w-50 flex-none flex-col gap-1 self-start text-center phone:gap-0.5">
+      {pictures('phone:[display:none] max-[900px]:[display:none]', 'block size-16')}
+      <div className="flex min-w-0 flex-1 flex-col gap-1 phone:gap-0 phone:text-xs"><span className="flex items-center gap-2"><b className="text-gold">{from.name}</b>{/* (A phone or a small window has no room for them on the left.) */}{pictures('-my-1 [display:none] phone:block max-[900px]:block', 'block size-6')}</span><span>{from.description}</span><span className="opacity-75">{startText(rules, ships, from)}</span></div>
+      <div id="campaign-difficulty" className="flex w-50 flex-none flex-col gap-1 self-start text-center phone:w-auto phone:gap-0.5">
         <SwitchRow label="Difficulty" className="flex-col gap-1! phone:[&>span]:[display:none]">
           {SKILLS.map((skill) => <SwitchButton key={skill} className="px-2.5 phone:px-1.5" pressed={skill === difficulty} onClick={() => g.campaign.pickDifficulty(skill)}>{SKILL_NAMES[skill]}</SwitchButton>)}
         </SwitchRow>
         {/* (Always as high, so that the buttons stay where they are.) */}
-        <span className="min-h-[2lh] text-xs opacity-75 phone:text-2xs">{difficultyText(rules, difficulty)} {fewestTurnsText(record, from.id, difficulty)}</span>
+        <span className="min-h-[2lh] text-xs opacity-75 phone:min-h-[1lh] phone:text-2xs"><span className="phone:[display:none]">{difficultyText(rules, difficulty)} </span>{fewestTurnsText(record, from.id, difficulty)}</span>
       </div>
     </div>
   </>);

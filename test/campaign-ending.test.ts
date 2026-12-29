@@ -119,8 +119,17 @@ test('a new ace doesn\'t get the name of one who was lost', async () => {
   assert.equal(c.state.fleet[0].name, free);
 });
 
+test('with every name taken, a new ace gets that of one who was lost, and not of one who lives', async () => {
+  const { c } = await campaign(), [one, ...others] = c.rules.aces.names;
+  c.state.fleet = others.map((name) => ({ id: 'iron_swarm', crew: 1, name }));
+  c.state.fleet.push({ id: 'iron_swarm', crew: 1, wins: c.winsForAce });
+  c.state.acesLost = [one];
+  c.honourAll();
+  assert.equal(c.state.fleet.at(-1)!.name, one);
+});
+
 test('a new ace doesn\'t get the name of one who was lost in the same battle', async () => {
-  const { p, c, foes } = await inPlanetBattle(), [free, last, ...others] = c.rules.aces.names;
+  const { p, c, foes } = await inPlanetBattle(), [last, free, ...others] = c.rules.aces.names;
   c.state.acesLost = others;
   c.state.fleet[1].name = last;
   c.state.fleet[0].wins = c.winsForAce;

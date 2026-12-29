@@ -146,7 +146,7 @@ test('before the first upgrade is taken none are listed', async () => {
 
 test('a screen reader hears what the win brought, how the ship is and the offers', async () => {
   const p = await choosing();
-  p.assertSays('announcer', 'Stop 1 of 8 won. ', ' in all. Talon Interceptor: 8 of 12 crew', ' Pick one: Repair');
+  p.assertSays('announcer', 'Stop 1 of 8 won. ', ' in all. ', ' pilot ', 'Talon Interceptor: 8 of 12 crew', ' Pick one: Repair');
 });
 
 test('neither a fire key nor time takes a choice', async () => {
