@@ -1,5 +1,5 @@
 // The menu and the overlays (drawn by src/ui.tsx) follow the game's state and drive it with clicks.
-import { test, expect, noPixels, openGame } from './fixtures.ts';
+import { test, expect, noPixels, openGame, resize } from './fixtures.ts';
 import type { Locator, Page } from '@playwright/test';
 import type { NetLink } from '../src/net.ts';
 
@@ -107,7 +107,7 @@ test('a duel shows the HUD, pauses on Esc, and ends on the result screen', async
   expect(left).toBeLessThan(menu);
   expect(menu).toBeLessThan(right);
   // Too narrow for three columns: the sheets go side by side under the menu.
-  await page.setViewportSize({ width: 900, height: 700 });
+  await resize(page, 900, 700);
   const box = (sel: string) => page.locator(`#pause ${sel}`).boundingBox().then((b) => b!);
   const [quit, p0, p1] = await Promise.all([box('#btn-quit'), box('.pause-ship.p0'), box('.pause-ship.p1')]);
   expect(p0.y).toBeGreaterThan(quit.y);
@@ -140,7 +140,7 @@ test('two players\' pause cards stay three across, or both go under the menu, be
   await page.addStyleTag({ content: '#pause { padding-right: 15px }' });
   const box = (sel: string) => page.locator(`#pause ${sel}`).boundingBox().then((b) => b!);
   for (const width of [1200, 1215, 1240, 1300]) {
-    await page.setViewportSize({ width, height: 400 });
+    await resize(page, width, 400);
     const [p0, p1] = await Promise.all([box('.pause-ship.p0'), box('.pause-ship.p1')]);
     expect(p1.y, `at ${width}px`).toBe(p0.y);
   }
