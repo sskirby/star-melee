@@ -20,10 +20,6 @@
 @custom-variant phone (@media (pointer: coarse) and (max-height: 500px));
 /* A window (not a phone) with little room for two columns side by side. */
 @custom-variant narrow (@media (max-width: 660px) and (not ((pointer: coarse) and (max-height: 500px))));
-/* Where the menu's link to the pilot arena has room for its two lines in the bottom left corner, under the first player's stat card, and where only for one, between that card and the big button. */
-@custom-variant corner (@media (min-width: 1280px) and ((min-width: 1360px) or (min-height: 790px)));
-@custom-variant beside (@media (min-width: 1041px) and (max-width: 1359px) and ((max-width: 1279px) or (max-height: 789px)));
-
 @theme {
   /* Only the game's own colours, so bg-*, text-* and border-* name these. */
   --color-*: initial;

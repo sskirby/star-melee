@@ -48,9 +48,9 @@ test('the four arrows that name keys are drawn in one font', async ({ page, cont
   expect(fonts.map((font) => font.glyphCount)).toEqual([4]);
 });
 
-test('the ships\' cards find their place again when the font arrives after the menu', async ({ page }) => {
-  await page.setViewportSize({ width: 1100, height: 700 }); // (where a card has to move up to fit)
-  const places = () => page.locator('.picked-sheet').evaluateAll((all) => all.map((el) => el.style.top));
+test('the ships\' cards are fitted again when the font arrives after the menu', async ({ page }) => {
+  await page.setViewportSize({ width: 1100, height: 700 }); // (where the taller cards go without their words)
+  const places = () => page.locator('.picked-sheet').evaluateAll((all) => all.map((el) => [el.style.top, (el as HTMLElement).offsetHeight, 'brief' in (el as HTMLElement).dataset, 'bare' in (el as HTMLElement).dataset]));
   let arrive = () => {};
   const held = new Promise<void>((resolve) => { arrive = resolve; });
   await page.route('**/*.woff2', async (route) => { await held; await route.continue(); });
@@ -63,7 +63,7 @@ test('the ships\' cards find their place again when the font arrives after the m
   const late = await places();
   await page.evaluate(() => window.kirbyMelee.render());
   expect(late).toEqual(await places());
-  expect(late, 'where they were in the other font').not.toEqual(early);
+  expect(late, 'as they were in the other font').not.toEqual(early);
 });
 
 test('when the code itself does not arrive, the page says so and offers a reload', async ({ page }) => {

@@ -55,20 +55,22 @@ test('each picked ship\'s card stands beside its own column, follows the keys, a
   await expect(page.locator('.picked-sheet')).toHaveCount(0);
 });
 
-test('every ship\'s card fits beside the columns, over nothing else', async ({ page }) => {
+test('every ship\'s card fits beside the columns, over nothing else, and all start at the same height', async ({ page }) => {
   await openGame(page);
-  for (const [width, height] of [[1024, 768], [1280, 720], [1340, 650], [1366, 650], [1920, 1080]]) {
+  for (const [width, height] of [[1024, 650], [1024, 768], [1280, 720], [1340, 650], [1366, 650], [1920, 1080]]) {
     await page.setViewportSize({ width, height });
     const wrong = await page.evaluate(() => {
-      const k = window.kirbyMelee, wrong: string[] = [];
+      const k = window.kirbyMelee, wrong: string[] = [], tops = new Set<number>();
       const box = (sel: string) => document.querySelector(sel)!.getBoundingClientRect();
       for (const s of k.config.ships) {
         for (const i of [0, 1]) k.choose(i, s.id);
         for (const i of [0, 1]) {
           const el = document.querySelector<HTMLElement>(`.picked-sheet.p${i}`)!, c = el.getBoundingClientRect();
-          if (c.width < (innerWidth < 1340 ? 150 : 265)) wrong.push(`${s.id} ${i}: ${c.width} px wide`);
+          if (c.width < (innerWidth < 1280 ? 150 : 260)) wrong.push(`${s.id} ${i}: ${c.width} px wide`);
+          tops.add(c.top);
+          if (innerWidth >= 1280 && ('brief' in el.dataset || 'bare' in el.dataset)) wrong.push(`${s.id} ${i}: without its picture or its words`);
           if (c.left < 0 || c.top < 0 || c.right > innerWidth || c.bottom > innerHeight || el.scrollHeight > el.clientHeight || el.scrollWidth > el.clientWidth) wrong.push(`${s.id} ${i}: cut short`);
-          for (const sel of ['[data-player="0"]', '[data-player="1"]', '#mode-tabs', '#btn-fight', '#sound-toggle']) {
+          for (const sel of ['[data-player="0"]', '[data-player="1"]', '#mode-tabs', '#btn-fight', '#btn-how', '#arena-link', '#btn-settings', '#sound-toggle']) {
             const b = box(sel);
             if (c.left < b.right && c.right > b.left && c.top < b.bottom && c.bottom > b.top) wrong.push(`${s.id} ${i}: over ${sel}`);
           }
@@ -82,14 +84,24 @@ test('every ship\'s card fits beside the columns, over nothing else', async ({ p
           }
         }
       }
+      if (tops.size > 1) wrong.push(`their tops move: ${[...tops]}`);
       return wrong;
     });
     expect(wrong, `${width}x${height}`).toEqual([]);
   }
 });
 
+test('in a window of 1280 px no ship in the lists needs a line more for the wider cards', async ({ page }) => {
+  await openGame(page);
+  const heights = async (width: number) => {
+    await page.setViewportSize({ width, height: 720 });
+    return column(page, 0).locator('.ships li').evaluateAll((rows) => rows.map((r) => (r as HTMLElement).offsetHeight));
+  };
+  expect(await heights(1280)).toEqual(await heights(1400));
+});
+
 test('a narrow card has its stats in one column, and leaves out the words in a window too short for them', async ({ page }) => {
-  await page.setViewportSize({ width: 1280, height: 720 });
+  await page.setViewportSize({ width: 1200, height: 900 });
   await openGame(page);
   await choose(page, 'bastion_carrier', 'iron_swarm');
   const lefts = () => card(page, 0).locator('.stat').evaluateAll((stats) => new Set(stats.map((s) => Math.round(s.getBoundingClientRect().left))).size);

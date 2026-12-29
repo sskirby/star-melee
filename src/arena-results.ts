@@ -48,8 +48,8 @@ export const ARENA_PILOTS: readonly ArenaPilot[] = RATED.ratings.map((r): ArenaP
 }).sort((a, b) => b.rating - a.rating);
 
 const models = ARENA_PILOTS.filter((p) => p.maker);
-/** The best of the models, and how many there are, for the game's menu. */
-export const LEADER = models[0], MODELS = models.length;
+/** The best of the models, for the game's menu. */
+export const LEADER = models[0];
 
 /** Those whose fights can be watched: the models, and the best of the game's own pilots. */
 export const WATCHED: readonly ArenaPilot[] = ARENA_PILOTS.filter((p) => !p.skill || p.skill === 'hard');

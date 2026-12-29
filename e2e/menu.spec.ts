@@ -157,6 +157,20 @@ test.describe('on the smallest phone', () => {
   });
 });
 
+test('the link to the pilot arena is in the lower left corner, level with the gear and the sound button in the other', async ({ page }) => {
+  await noPixels(page);
+  await openGame(page);
+  const box = async (sel: string) => (await page.locator(sel).boundingBox())!;
+  for (const [width, height] of [[1024, 650], [1024, 768], [1280, 720], [1359, 800], [1920, 1080]]) for (const mode of ['duel', 'melee', 'gauntlet', 'campaign'] as const) {
+    await page.setViewportSize({ width, height });
+    await page.evaluate((mode) => window.kirbyMelee.setMode(mode), mode);
+    const [link, gear, sound] = [await box('#arena-link'), await box('#btn-settings'), await box('#sound-toggle')], at = `${mode}, ${width}x${height}`;
+    expect([link.y, link.height], at).toEqual([gear.y, gear.height]);
+    expect([link.y, link.height], at).toEqual([sound.y, sound.height]);
+    expect(link.x, at).toBe(width - sound.x - sound.width);
+  }
+});
+
 test('the link to the pilot arena opens its page', async ({ page }) => {
   await noPixels(page);
   await openGame(page);

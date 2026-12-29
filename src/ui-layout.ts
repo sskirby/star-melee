@@ -72,14 +72,16 @@ export function placeTipLeft({ card, row, column, screen, gap = 12 }: Parameters
 
 /** The widest a ship's stat card gets, in px: what its stats are laid out for. */
 const CARD_WIDTH = 300;
-/** Kept clear at one end of a picked ship's card, in px: the How to play button is in the corner over player 1's, and the sound button in the one under player 2's. */
-const CORNER = 56;
-/** Kept clear at the other end. */
-const MARGIN = 12;
+/** Kept clear over and under the picked ships' cards, in px: the How to play button, the link to the pilot arena and the sound button are in the corners. */
+const CORNER = { over: 56, under: 52 };
+/** Room for the tallest card of our ships, in px: with its stats in two columns, and in a card too narrow for that. (e2e/picker.spec.ts.) */
+const TALLEST = { wide: 501, narrow: 880 };
+/** From this width a card has its stats in two columns: `@max-[230px]` in src/ship-cards.tsx, which is without the card's edges. */
+const TWO_COLUMNS = 252;
 
 /**
  * Where the card of the ship a player has picked stays: on the outer side of their column, as wide as
- * there is room for, and level with the column's top. One too tall for that moves up.
+ * there is room for.
  */
 export function pickedCardSide({ column, screen }: { column: Box; screen: { width: number; height: number } }): { left: number; width: number } {
   const right = column.left + column.width, outerIsLeft = column.left + column.width / 2 < screen.width / 2;
@@ -89,13 +91,10 @@ export function pickedCardSide({ column, screen }: { column: Box; screen: { widt
 }
 
 /**
- * ...and between which heights player i's stays. `under`: how far up the window something reaches that is under it (the link to
- * the pilot arena), if anything is.
+ * ...and between which heights: from the same `top` whichever ship it is, level with the column if any ship's card fits under that,
+ * and no lower than `under`.
  */
-export function pickedCardRoom({ screen, i, under }: { screen: { height: number }; i: number; under?: number }): { over: number; under: number } {
-  return i === 0 ? { over: CORNER, under: Math.min(screen.height, under ?? Infinity) - MARGIN } : { over: MARGIN, under: screen.height - CORNER };
+export function pickedCardHeights({ column, screen, width }: { column: Box; screen: { height: number }; width: number }): { top: number; under: number } {
+  const under = screen.height - CORNER.under, tallest = width < TWO_COLUMNS ? TALLEST.narrow : TALLEST.wide;
+  return { top: Math.max(CORNER.over, Math.min(column.top, under - tallest)), under };
 }
-
-/** ...and how far down it is, once it is that wide and so has its height. */
-export const pickedCardTop = ({ height, column, room }: { height: number; column: Box; room: { over: number; under: number } }): number =>
-  Math.max(room.over, Math.min(column.top, room.under - height));

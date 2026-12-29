@@ -1,7 +1,7 @@
 // Where the ship stat card goes, and how far a list scrolls to a card (src/ui-layout.ts).
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { circleMeetsBox, clearSpot, pickedCardRoom, pickedCardSide, pickedCardTop, placeShipTip, placeTipLeft, ROOM_FOR_CARDS, scrollToShow } from '../src/ui-layout.ts';
+import { circleMeetsBox, clearSpot, pickedCardHeights, pickedCardSide, placeShipTip, placeTipLeft, ROOM_FOR_CARDS, scrollToShow } from '../src/ui-layout.ts';
 
 const screen = { width: 1400, height: 900 }, card = { width: 300, height: 400 };
 const row = (top: number) => ({ left: 0, top, width: 380, height: 80 });
@@ -76,29 +76,22 @@ for (const i of [0, 1]) test(`in the narrowest window that has them, the card of
   assert.ok(card.left + card.width < left || card.left > left + column, 'not over its column');
 });
 
-/** How far down the card of this height is, for player `i`. `under`: where the link to the pilot arena ends. */
-const cardTop = (height: number, i: number, screen: { width: number; height: number }, under?: number) => pickedCardTop({ height, column: picks(i), room: pickedCardRoom({ screen, i, under }) });
+/** Between which heights the picked ships' cards are, beside a column that starts at 200. `width`: theirs. */
+const heights = (screen: { width: number; height: number }, width = 300) => pickedCardHeights({ column: picks(406), screen, width });
 
-test('a picked ship\'s card is level with its column', () => {
-  assert.equal(cardTop(400, 0, wide), 200);
-  assert.equal(cardTop(400, 0, wide, 2000), 200, 'also while the link to the pilot arena is scrolled out of view');
+test('the picked ships\' cards are level with the columns', () => assert.equal(heights(wide).top, 200));
+
+test('in a window too low for the tallest card under that, all cards start higher', () => {
+  const { top, under } = heights(least);
+  assert.ok(top < 200 && under - top >= 494, `${top} to ${under}`);
 });
 
-test('a picked ship\'s card that is too tall to be level with its column ends above the bottom of the screen', () => {
-  assert.equal(cardTop(540, 0, least), 700 - 12 - 540);
+test('narrow cards, which are taller, start higher too', () => {
+  assert.ok(heights(wide, 200).top < heights(wide, 300).top);
 });
 
-test('a picked ship\'s card keeps clear of the sound button, under the second player\'s', () => {
-  assert.equal(cardTop(540, 1, least), 700 - 56 - 540);
-});
-
-test('a picked ship\'s card keeps clear of the link to the pilot arena, under the first player\'s in some windows', () => {
-  assert.equal(cardTop(540, 0, least, 640), 640 - 12 - 540);
-});
-
-test('a picked ship\'s card as tall as the screen keeps clear of the How to play button, over the first player\'s', () => {
-  assert.equal(cardTop(900, 0, least), 56);
-  assert.equal(cardTop(900, 1, least), 12);
+test('the picked ships\' cards keep clear of what is in the corners, over and under them', () => {
+  assert.deepEqual(heights({ width: 1280, height: 400 }), { top: 56, under: 400 - 52 });
 });
 
 for (const [where, x, y, r, meets] of [

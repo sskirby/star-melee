@@ -11,7 +11,7 @@ import { ClearedCount, RecordLine } from './ship-record-ui.tsx';
 import { SKILL_NAMES, SKILLS } from './skill.ts';
 import { scoreText, teamScore } from './teams.ts';
 import type { ShipConfig } from './types.ts';
-import { Badge, Button, Card, CardList, cx, Detail, Key, Panel, Role, SwitchButton, TextInput } from './ui-kit.tsx';
+import { Badge, Button, Card, CardList, cx, Detail, Key, Panel, Role, SwitchButton, TextInput, COLUMN_BESIDE_CARDS } from './ui-kit.tsx';
 import { scrollToShow } from './ui-layout.ts';
 
 type GameProps = { g: Game };
@@ -55,7 +55,7 @@ export function PlayerColumn({ g, i, title, switches, person, list }: ColumnProp
   const target = g.practising && i === 1, human = pick.human || person;
   const keys = 'm-0 mb-2 text-xs';
   return (
-    <Panel color={g.colors[i]} data-player={i} role="group" aria-labelledby={`player-name-${i}`} className={cx('player flex w-[380px] flex-col px-3.5 py-3 narrow:min-w-0 narrow:px-2.5 phone:min-w-0 phone:flex-1 phone:px-2.5 phone:py-1.5', !g.touchUi && 'min-[960px]:max-[1110px]:w-[calc(50vw-175px)]' /* room for the cards; in both modes, so that switching moves nothing */, pick.ready && 'shadow-[0_0_24px_-6px_var(--pc)]')}>
+    <Panel color={g.colors[i]} data-player={i} role="group" aria-labelledby={`player-name-${i}`} className={cx('player flex w-[380px] flex-col px-3.5 py-3 narrow:min-w-0 narrow:px-2.5 phone:min-w-0 phone:flex-1 phone:px-2.5 phone:py-1.5', !g.touchUi && cx(COLUMN_BESIDE_CARDS, 'min-[1280px]:max-[1328px]:[&_.ships]:tracking-[-0.02em]' /* (so that no ship takes a line more there) */), pick.ready && 'shadow-[0_0_24px_-6px_var(--pc)]')}>
       {/* On a phone these share a row. On one too narrow for that the skill has its own, which goes to the list while a person plays. */}
       <div className="phone:mb-1.5 phone:flex phone:shrink-0 phone:flex-wrap phone:items-center phone:gap-x-2 phone:gap-y-1">
         {/* Online your name goes beside it, in no more height than it takes offline. (A long name is cut short, rather than what is said of its player, which is less beside the READY tag.) */}
