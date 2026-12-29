@@ -111,3 +111,10 @@ test('what the page loads at the start leaves out the config editor, with the no
   assert.ok(early.some((id) => id.endsWith('/src/main.ts')));
   assert.deepEqual(early.filter((id) => NOT_NEEDED_AT_ONCE.test(id)), []);
 });
+
+test('the hull gallery and the sound board are built where the game is', async (t) => {
+  const folder = mkdtempSync(path.join(tmpdir(), 'vite-build-'));
+  t.after(() => rmSync(folder, { recursive: true }));
+  await build({ configFile: FILE, logLevel: 'silent', build: { outDir: folder, sourcemap: false } });
+  for (const page of ['index.html', 'tools/ship-gallery.html', 'tools/sound-board.html']) assert.ok(existsSync(path.join(folder, page)), page);
+});

@@ -566,4 +566,19 @@ test('the sound file links to the sound board, which plays the recipes', async (
   const [board] = await Promise.all([context.waitForEvent('page'), page.click('#tweaks .preview')]);
   await board.locator('.card button').first().click();
   await expect(board.locator('.card .stats').first()).toContainText('peak');
+  await selectFile(page, 'config/game.json');
+  await expect(page.locator('#tweaks .preview')).toBeHidden();
 });
+
+for (const [width, height] of [[1024, 650], [756, 308]]) {
+  test(`every name in the hull gallery is on screen at ${width}x${height}`, async ({ page }) => {
+    await page.setViewportSize({ width, height });
+    await page.goto('tools/ship-gallery.html?spin=0');
+    await expect(page.locator('#labels div').last()).toHaveAttribute('style', /left/, { timeout: 60_000 });
+    const outside = await page.locator('#labels div').evaluateAll((labels) => labels.filter((l) => {
+      const r = l.getBoundingClientRect();
+      return r.left < 0 || r.right > innerWidth || r.top < 0 || r.bottom > innerHeight;
+    }).map((l) => l.textContent));
+    expect(outside).toEqual([]);
+  });
+}

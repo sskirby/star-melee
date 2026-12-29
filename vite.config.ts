@@ -25,17 +25,22 @@ async function releaseRules(): Promise<string> {
  * The hull gallery and the sound board, which the config editor links to: built after the game, on their own, into
  * tools/ with their own files. In one build they would share code with it, which splits the game's files into more.
  */
-const sidePages = (): Plugin => ({
-  name: 'side-pages',
-  apply: 'build',
-  async closeBundle(error) {
-    if (error) return;
-    await build({
-      configFile: false, root, base: './', publicDir: false, logLevel: 'warn',
-      build: { outDir: 'dist', emptyOutDir: false, assetsDir: 'tools/assets', sourcemap: true, chunkSizeWarningLimit: 2000, rolldownOptions: { input: ['tools/ship-gallery.html', 'tools/sound-board.html'] } },
-    });
-  },
-});
+const sidePages = (): Plugin => {
+  let into: { outDir: string; write: boolean; sourcemap: boolean | 'inline' | 'hidden' };
+  return {
+    name: 'side-pages',
+    apply: 'build',
+    configResolved({ build }) { into = build; },
+    async closeBundle(error) {
+      if (error || !into.write) return; // (a build that writes nothing, as the tests')
+      const { outDir, sourcemap } = into;
+      await build({
+        configFile: false, root, base: './', publicDir: false, logLevel: 'warn',
+        build: { outDir, emptyOutDir: false, assetsDir: 'tools/assets', sourcemap, chunkSizeWarningLimit: 2000, rolldownOptions: { input: ['tools/ship-gallery.html', 'tools/sound-board.html'] } },
+      });
+    },
+  };
+};
 
 export default defineConfig({
   // Relative URLs, so the same build works at a site root and at

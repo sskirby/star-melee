@@ -64,7 +64,9 @@
       } else cfg = loadConfig(readShipped).sound;
       return (theirs = new Sound({ ...cfg, enabled: false }));
     };
-    const shipped = loadConfig(readShipped).sound.sounds;
+    const shipped = loadConfig(readShipped).sound;
+    // (The master chain, the variation and the volume change how every sound plays.)
+    const allChanged = ['master', 'vary', 'masterVolume'].some((key) => !sameJson(mine.cfg[key], shipped[key]));
 
     /** Render offline with the given Sound and play it; resolves when it ends. */
     async function play(sound, name, card) {
@@ -148,7 +150,8 @@
         const st = document.createElement('span');
         st.className = 'stats';
         row.append(playBtn);
-        if (other === 'main' || !sameJson(mine.cfg.sounds[name], shipped[name])) row.append(otherBtn);
+        // (A sound that a tweak added has nothing to be compared with.)
+        if (other === 'main' || (name in shipped.sounds && (allChanged || !sameJson(mine.cfg.sounds[name], shipped.sounds[name])))) row.append(otherBtn);
         row.append(st);
         card.append(title, used, canvas, row);
         board.append(card);

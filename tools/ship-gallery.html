@@ -49,7 +49,8 @@
     const { config, tweaked, problem } = pageConfig(location.search);
     const game = config.game, allIds = config.ships.map((s) => s.id);
     const loadShip = (id) => config.ships.find((s) => s.id === id);
-    const ships = params.get('only') ? params.get('only').split(',').map(loadShip).filter(Boolean) : config.ships;
+    const named = (params.get('only') ?? '').split(',').map(loadShip).filter(Boolean);
+    const ships = named.length ? named : config.ships; // (an old address may name a ship that is gone)
     document.querySelector('#note').textContent = problem ?? (tweaked ? 'With your saved config tweaks.' : '');
 
     const gl = new THREE.WebGLRenderer({ antialias: true });
@@ -108,7 +109,7 @@
     } else {
       // Each ship under the name its file gives the hull (model.type), then the hulls that no ship wears.
       items = ships.map(shipItem);
-      if (!params.get('only')) {
+      if (!named.length) {
         const worn = new Set(ships.map((s) => s.model.type));
         const spare = Object.keys(HULLS).filter((type) => !worn.has(type));
         items.push(...spare.map((type) => ({ ...shipItem({ id: type, name: '', model: { ...ships[0].model, type } }), id: undefined, name: type })));
@@ -121,7 +122,8 @@
       return { id: cfg.id, name: `${cfg.name}\n${cfg.model.type}`, root: model.root, update: (t) => model.update(t) };
     }
 
-    const CELL = 190;
+    // A ship's place, with room under it for a name of three lines.
+    const CELL = 190, ROW = 245;
     let cols, rows;
     const models = items.map((item) => {
       const holder = new THREE.Group();
@@ -140,22 +142,38 @@
     composer.addPass(new OutputPass());
 
     function resize() {
-      const w = innerWidth, h = innerHeight;
+      const w = innerWidth, h = innerHeight - (document.querySelector('#note').textContent ? 24 : 0);
       gl.setSize(w, h);
       composer.setSize(w, h);
       camera.aspect = w / h;
       // As many columns as suit the window's shape, so that everything is as large as it can be.
       cols = items.length <= 4 ? items.length : Math.max(4, Math.round(Math.sqrt(items.length * camera.aspect)));
       rows = Math.ceil(items.length / cols);
-      for (const [i, m] of models.entries()) m.holder.position.set(((i % cols) - (cols - 1) / 2) * CELL, ((rows - 1) / 2 - Math.floor(i / cols)) * CELL, 0);
-      const needH = Math.max(rows * CELL, (cols * CELL) / camera.aspect) * 1.05;
+      for (const [i, m] of models.entries()) m.holder.position.set(((i % cols) - (cols - 1) / 2) * CELL, ((rows - 1) / 2 - Math.floor(i / cols)) * ROW, 0);
+      let needH = Math.max(rows * ROW, (cols * CELL) / camera.aspect);
+      const place = () => {
+        const dist = needH / 2 / Math.tan((camera.fov * Math.PI) / 360);
+        if (top) camera.position.set(0, 0, dist); else camera.position.set(0, -dist * 0.55, dist * 0.85);
+        camera.lookAt(0, 0, 0);
+        camera.updateProjectionMatrix();
+        camera.updateMatrixWorld();
+      };
+      // The tilted camera draws the near rows wider than the far ones: step back until every place and its name are in view.
+      for (let pass = 0; pass < 4; pass++) {
+        place();
+        let reach = 0;
+        for (const { holder } of models) {
+          for (const [dx, dy] of [[-CELL / 2, ROW / 2], [CELL / 2, ROW / 2], [-CELL / 2, -ROW * 0.64], [CELL / 2, -ROW * 0.64]]) {
+            const p = new THREE.Vector3(holder.position.x + dx, holder.position.y + dy, 0).project(camera);
+            reach = Math.max(reach, Math.abs(p.x), Math.abs(p.y));
+          }
+        }
+        needH *= reach / 0.98;
+      }
+      place();
       // Names no wider than a ship's place, and smaller where that is narrow.
-      const place = (CELL / needH) * h;
-      for (const m of models) { m.label.style.width = `${place * 0.94}px`; m.label.style.fontSize = `${Math.max(7, Math.min(13, place / 9))}px`; }
-      const dist = needH / 2 / Math.tan((camera.fov * Math.PI) / 360);
-      if (top) camera.position.set(0, 0, dist); else camera.position.set(0, -dist * 0.55, dist * 0.85);
-      camera.lookAt(0, 0, 0);
-      camera.updateProjectionMatrix();
+      const width = (CELL / needH) * h;
+      for (const m of models) { m.label.style.width = `${width * 0.94}px`; m.label.style.fontSize = `${Math.max(7, Math.min(13, width / 11))}px`; }
     }
     addEventListener('resize', resize);
     resize();
@@ -252,7 +270,7 @@
         if (!m.item.upright) m.item.root.rotation.z = (top ? Math.PI / 2 : t * spin + i * 0.5) + yaw;
         m.holder.rotation.x = tilt;
         m.item.update(t, dt);
-        v.set(m.holder.position.x, m.holder.position.y - CELL * 0.34, 0).project(camera);
+        v.set(m.holder.position.x, m.holder.position.y - CELL * 0.36, 0).project(camera);
         m.label.style.left = `${(v.x * 0.5 + 0.5) * innerWidth}px`;
         m.label.style.top = `${(-v.y * 0.5 + 0.5) * innerHeight}px`;
       }

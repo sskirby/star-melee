@@ -22,6 +22,14 @@ test('a saved tweak shows on the pages beside the game', () => {
   assert.equal(talon('', { [TALON]: { model: { type: 'saucer' } } }).model.type, 'saucer');
 });
 
+test('the pages say that saved tweaks are on', () => {
+  assert.equal(pageConfig('', saved({ [TALON]: { crew: 31 } }).storage).tweaked, true);
+});
+
+test('tweaks saved by a newer version of the game are not left out without a word', () => {
+  assert.ok(pageConfig('', saved({ [TALON]: { crew: 31 } }, 99999).storage).problem);
+});
+
 test('?notweaks leaves the saved tweaks out of them', () => {
   assert.notEqual(talon('?notweaks', { [TALON]: { model: { type: 'saucer' } } }).model.type, 'saucer');
 });
