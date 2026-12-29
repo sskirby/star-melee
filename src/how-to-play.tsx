@@ -28,8 +28,24 @@ export const DAILY_HELP = 'Everyone flies the same ship today, over the same map
 
 /** What the campaign is about, on the menu, where it has the room of the other modes' words: two lines. */
 export const CAMPAIGN_INTRO = 'Lead an ark ship through a galaxy that the Dominion holds, turn by turn. Build a fleet from the ships you beat, and destroy the flagship before it comes for you. How to play tells you more.';
-/** ...and in full, on the How to play screen (src/campaign.ts). */
-export const CAMPAIGN_HELP = 'Lead an ark ship through a galaxy that the Dominion holds, turn by turn. Find metal and crew, scan the ships you beat until you can build them, improve them, build a fleet, and beat the flagship before it comes for you. Some planets make it weaker once you free them. The alarm says how soon it comes: it rises a little every turn, and more for most places you take. On the way up, raiders set out to take places back, then patrols hunt the ark. A mark on its bar shows when. At first your ships fight one at a time. Metal makes the ark better: launch bays let two and then three fight side by side, and with other parts you can call it in a battle, for a repair crate, a volley or a ship of your reserve early. Old shipyards have rare parts for it. A ship that wins a few battles is an ace, with a perk of its own and more to come. Escape pods can save an ace whose ship is lost. Factions hold parts of the galaxy: fight for them, answer their calls and free their homeworld, and they share their ships with you. Middle and great ships are stronger here than anywhere else, and take more metal. Calls for help lead to quests. Some battles are won by lasting: keep a ship alive until the clock runs out. Stars, black holes, nebulas, asteroid belts and storms help or hinder the ark, and the Dominion\'s ships use two gates: click one to read how. Probes uncover the map in a straight line. Dots on the map show where its ships are headed. On Easy the enemies fly worse and the alarm rises more slowly by itself, and on Hard it is the other way round. What you do in a campaign, even one you lose, unlocks other ways to set off on the next.';
+/** What a new player can't read off the campaign's own screens (src/campaign.ts): what wins and loses it, and what lasts from one battle to the next. */
+const CAMPAIGN_HELP: { title: string; rules: ReactNode[] }[] = [
+  { title: 'Winning', rules: [
+    <>Destroy the Dominion's flagship. Attack it when you are ready, or it comes for you once the <b>alarm</b> is full.</>,
+    'The alarm rises every turn, and more for most places you take, so choose what is worth it.',
+    'Freeing some planets makes the flagship weaker.',
+  ] },
+  { title: 'Your fleet', rules: [
+    'Beat two ships of a kind, and you can build your own.',
+    'Crew lost in battle stays lost until you send more from the ark.',
+    'A destroyed ship is gone for good.',
+  ] },
+  { title: 'Battles', rules: [
+    'You fly the first ship of your fleet. The next comes in when it is lost.',
+    <><b>Launch bays</b> let two, then three fight side by side. Far from your start, the Dominion does so too.</>,
+    'Lose or retreat, and the ark only falls back. The campaign is lost when the flagship hunts you and no ship is left.',
+  ] },
+];
 
 /** One subject: a heading and a few short sentences. */
 const Topic = ({ title, className, children }: { title: string; className?: string; children: ReactNode }) => (
@@ -105,7 +121,7 @@ function Modes({ g }: { g: Game }) {
       <Topic title="Melee" className="min-[560px]:col-span-2">
         <p><b>Sides</b> says who fights: a duel of one ship each, or up to four players with several, free for all, in two teams or together against a mission (PvE). When one of those is lost, the next comes in through a gate. The last with ships left wins; a mission has its own goal.</p>
         <p>Two teams can fight for something else instead:</p>
-        <ul className="m-0 pl-4">{GOAL_KINDS.filter((kind) => kind !== 'last').map((kind) => <li key={kind}>{goalIntro(missions, { kind, attackers: g.seating.goal.attackers })}</li>)}</ul>
+        <ul className="m-0 list-disc pl-4">{GOAL_KINDS.filter((kind) => kind !== 'last').map((kind) => <li key={kind}>{goalIntro(missions, { kind, attackers: g.seating.goal.attackers })}</li>)}</ul>
       </Topic>
       <Topic title="Scores and budgets" className="min-[560px]:col-span-2 min-[900px]:order-1 min-[900px]:col-span-1">
         <p>The number on a ship is its <b>balance score</b>: the stronger the ship, the higher.</p>
@@ -116,7 +132,13 @@ function Modes({ g }: { g: Game }) {
         <p><b>Today's run</b>: {DAILY_HELP}</p>
       </Topic>
       <Topic title="Campaign" className="min-[560px]:col-span-2 min-[900px]:order-1 min-[900px]:col-span-3">
-        <p>{CAMPAIGN_HELP}</p>
+        <div className="grid gap-x-6 gap-y-2 min-[560px]:grid-cols-3">
+          {CAMPAIGN_HELP.map(({ title, rules }) => (
+            <div key={title}>
+              <h3 className="m-0 mb-1 text-sm font-semibold text-gold">{title}</h3>
+              <ul className="m-0 list-disc space-y-1 pl-4">{rules.map((rule, i) => <li key={i}>{rule}</li>)}</ul>
+            </div>))}
+        </div>
       </Topic>
     </Grid>);
 }
