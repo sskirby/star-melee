@@ -28,7 +28,7 @@ test('clicking picks a ship and switches human / computer', async ({ page }) => 
 
 test('the team picker changes budget and shows the stat card on hover', async ({ page }) => {
   await openGame(page);
-  await page.getByRole('button', { name: 'Melee', exact: true }).click();
+  await page.evaluate(() => window.kirbyMelee.pickSides('free'));
   const p1 = page.locator('#players .player').first();
   const before = Number(await p1.locator('.budget .val').textContent());
   await p1.getByTitle('Bigger budget').click();

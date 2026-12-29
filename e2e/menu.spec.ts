@@ -93,7 +93,7 @@ test('a press outside the options of a mode closes them, and does what it is for
   await noPixels(page);
   await page.setViewportSize({ width: 1280, height: 720 });
   await openGame(page);
-  await page.locator('[data-mode="duel"]').click();
+  await page.locator('[data-mode="melee"]').click();
   await expect(page.locator('#mode-options')).toBeVisible();
   await page.locator('#players .player').nth(1).getByRole('button', { name: 'Target' }).click();
   await expect(page.locator('#mode-options')).toHaveCount(0);
@@ -104,7 +104,7 @@ test('a press on the tab that is on opens the options, and another closes them',
   await noPixels(page);
   await page.setViewportSize({ width: 1280, height: 720 });
   await openGame(page);
-  const tab = page.locator('[data-mode="duel"]');
+  const tab = page.locator('[data-mode="melee"]');
   await tab.click();
   await expect(tab).toHaveAttribute('aria-expanded', 'true');
   await expect(page.locator('#mode-options')).toBeVisible();
@@ -202,7 +202,7 @@ test('a mode change leaves a list at its place, and somebody typing in their box
   expect(top).not.toBe('random');
   const find = page.getByLabel('Find a ship for player 1');
   await find.focus();
-  for (const press of ['[data-mode="gauntlet"]', '[data-mode="gauntlet"]', '#players-switch button:text-is("Two")', '[data-mode="duel"]']) {
+  for (const press of ['[data-mode="gauntlet"]', '[data-mode="gauntlet"]', '#players-switch button:text-is("Two")', '[data-mode="melee"]']) {
     await page.locator(press).first().dispatchEvent('click'); // which leaves the focus alone, as an online host's change does
     await expect(find, press).toBeFocused();
     expect(await at(), press).toBe(top);
@@ -270,13 +270,14 @@ test('a visit without tweaks does not forget what was picked with them', async (
 test('a melee at one keyboard: its seats are filled and emptied, and the fight starts', async ({ page }) => {
   await noPixels(page);
   await openGame(page);
-  await page.getByRole('button', { name: 'Melee', exact: true }).click();
+  // (The options lie over the buttons of the columns: another press on the tab closes them.)
+  const setSides = async (sides: string) => { await page.locator('[data-mode="melee"]').click(); await page.locator(`[data-sides="${sides}"]`).click(); await page.locator('[data-mode="melee"]').click(); };
+  await setSides('free');
   await page.getByRole('button', { name: 'Add player 2' }).click();
   await expect(page.locator('.player')).toHaveText([/^Player 1/, /^Player 2/, /^Computer 3/, /^Computer 4/]);
   await page.getByRole('button', { name: 'Remove computer 4' }).click();
   await expect(page.locator('.player')).toHaveCount(3);
   // As two teams, and back.
-  const setSides = async (sides: string) => { await page.locator('[data-mode="melee"]').click(); await page.locator(`[data-sides="${sides}"]`).click(); await page.locator('[data-mode="melee"]').click(); };
   await setSides('teams');
   await expect(page.locator('.team-side .name')).toContainText(['Player 1', 'Player 2']);
   // The list goes along with the row of whoever of the two moves.
@@ -376,8 +377,7 @@ test('a ship card\'s score badge stays one line tall when its role wraps', async
 test('PvE, a mission, how hard it is and Fight! start that mission', async ({ page }) => {
   await noPixels(page);
   await openGame(page);
-  await page.getByRole('button', { name: 'Melee' }).click();
-  await page.locator('[data-mode="melee"]').click(); // (again: its options)
+  await page.locator('[data-mode="melee"]').click(); // (its options, as it is on already)
   await page.locator('[data-sides="pve"]').click();
   await page.locator('[data-mode="melee"]').click();
   await page.getByRole('button', { name: 'The Kraken' }).click();
@@ -390,8 +390,7 @@ test('two teams pick the convoy, swap who attacks and fight over it', async ({ p
   await noPixels(page);
   await page.setViewportSize({ width: 1280, height: 720 });
   await openGame(page);
-  await page.getByRole('button', { name: 'Melee' }).click();
-  await page.locator('[data-mode="melee"]').click(); // (again: its options)
+  await page.locator('[data-mode="melee"]').click(); // (its options, as it is on already)
   await page.locator('[data-sides="teams"]').click();
   await page.getByRole('button', { name: 'Tug of war' }).click();
   await page.locator('[data-goal="convoy"]').click();

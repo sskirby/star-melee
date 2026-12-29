@@ -6,7 +6,7 @@ import { useLayoutEffect, useRef, type ReactNode } from 'react';
 import { FULL_TURN } from './angles.ts';
 import { isCustom, SURPRISE } from './arena-choice.ts';
 import { counts, CUSTOM_CHOICES, CUSTOM_KEYS, type CustomHazards, type CustomKey } from './custom-hazards.ts';
-import { HAZARD_LEVELS, type Hazards } from './hazard-level.ts';
+import { HAZARD_LEVELS } from './hazard-level.ts';
 import { Button, cx, Overlay, SwitchButton, SwitchRow } from './ui-kit.tsx';
 import type { Game } from './main.ts';
 
@@ -16,15 +16,11 @@ type GameProps = { g: Game };
 const HAZARDS_HELP = 'High brings more asteroids, stars, black holes, platforms, mines, flares, jets and bigger planets. Low brings less.';
 
 const capital = (word: string): string => word[0].toUpperCase() + word.slice(1);
-const hazardWords = (hazards: Hazards): string => (isCustom(hazards) ? 'custom hazards' : `${hazards} hazards`);
 
 /** What the special rule that is picked is called, if there is one. */
 const ruleName = (g: Game): string | undefined => (g.arena.rule === SURPRISE ? 'Surprise me' : g.config.game.arenaRules.find((r) => r.id === g.arena.rule)?.name);
 
-/** What is picked, in two or three words. */
-export const arenaWords = (g: Game): string => ruleName(g) ?? capital(hazardWords(g.arena.hazards));
-
-/** The same in one word, for where it stands beside others: only what is out of the ordinary, or ''. */
+/** What is out of the ordinary about the arena that is picked, in one word, or ''. */
 export const arenaWord = (g: Game): string => (ruleName(g) ? 'Special' : g.arena.changing && g.mayChangeBody ? 'Changing' : g.arena.hazards === 'normal' ? '' : isCustom(g.arena.hazards) ? 'Custom' : capital(g.arena.hazards));
 
 /** Among the options of a mode whose arena can be picked: how many hazards there are, or exactly which, and a button for the panel with the special rules. (Whoever may not change them may look at them.) */

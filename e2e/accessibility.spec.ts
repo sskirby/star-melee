@@ -128,11 +128,24 @@ test('the options of a mode have the focus of whoever opens them from the keyboa
   await openGame(page);
   const { open, press } = keyboard(page);
   await open(TAB);
-  await expect(page.locator('#hazard-level [aria-pressed="true"]')).toBeFocused();
+  await expect(page.locator('#sides [aria-pressed="true"]')).toBeFocused();
   await page.locator('#btn-arena').focus();
   await press('Tab');
   await expect(page.locator('#mode-options')).toHaveCount(0);
   expect(await page.evaluate(() => !!document.activeElement!.closest('#players')), 'on what comes next').toBe(true);
+});
+
+test('whoever picks other sides from the keyboard stays on that button', async ({ page }) => {
+  await noPixels(page);
+  await openGame(page);
+  const { open, press } = keyboard(page);
+  await open(TAB);
+  for (const sides of ['free', 'duel']) { // (from a duel to a melee and back)
+    await page.locator(`[data-sides="${sides}"]`).focus();
+    await press('Enter');
+    await expect(page.locator(`[data-sides="${sides}"]`)).toHaveAttribute('aria-pressed', 'true');
+    await expect(page.locator(`[data-sides="${sides}"]`)).toBeFocused();
+  }
 });
 
 for (const on of ['#hazard-level [aria-pressed="true"]', '#btn-arena']) test(`the settings key, over the options of a mode, leaves the focus on their tab: from ${on}`, async ({ page }) => {

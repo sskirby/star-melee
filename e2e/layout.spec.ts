@@ -117,9 +117,8 @@ for (const device of ['computer', 'touch'] as const) test.describe(device === 't
       const where = online ? ', online' : '';
       await page.evaluate(() => { const g = window.kirbyMelee; g.setMode('duel'); g.setArena({ rule: 'batteries', hazards: g.customHazards }); g.showOptions(true); });
       await options(`a duel${where}`);
-      await page.evaluate(() => { const g = window.kirbyMelee; g.setMode('melee'); g.showOptions(true); });
       for (const sides of ['free', 'pve', 'teams'] as const) {
-        await page.evaluate((sides) => window.kirbyMelee.seating.setSides(sides), sides);
+        await page.evaluate((sides) => window.kirbyMelee.pickSides(sides), sides);
         await options(`a melee (${sides})${where}`, online ? 'but on phones' : 'everywhere'); // (as the menu itself)
       }
       for (const kind of ['tug', 'convoy', 'tow'] as const) {
@@ -129,7 +128,8 @@ for (const device of ['computer', 'touch'] as const) test.describe(device === 't
       if (online) continue;
       const [width, height] = SIZES[device][0];
       await page.setViewportSize({ width, height });
-      for (const arena of [{ rule: null, hazards: 'normal' }, { rule: 'batteries' }] as const) for (const kind of ['last', 'tug', 'convoy', 'tow'] as const) {
+      // (The longest word that there is for the arena, "Changing", stands beside each of the others.)
+      for (const arena of [{ rule: null, hazards: 'normal', changing: false }, { rule: null, changing: true }, { rule: 'batteries' }] as const) for (const kind of ['last', 'tug', 'convoy', 'tow'] as const) {
         await page.evaluate(([arena, kind]) => { const g = window.kirbyMelee; g.setArena(arena); g.seating.setGoal({ kind }); }, [arena, kind] as const);
         expect(await cut(), `${width}x${height}`).toBeNull();
       }

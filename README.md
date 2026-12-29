@@ -114,10 +114,10 @@ the list, down (S / K) or right moves down, and special switches between human a
 Enter starts the match.
 Each ship list sorts by score or name, and its filter box finds ships by name, role or ability (Enter picks the first one found).
 The picked ship's stat card stands beside its player's column, in one narrow column of its own in a smaller window. In a window less than 960 px wide, point at a ship for its card. On a touch screen, tap one.
-T switches the menu between a single **Duel**, a **Melee**, the **Gauntlet** and the **Campaign** (the campaign isn't played online; `mode` in `controls.json`).
+T switches the menu between the **Melee**, the **Gauntlet** and the **Campaign** (the campaign isn't played online; `mode` in `controls.json`).
 Tab moves between the buttons outside a fight, and Enter or Space presses the one it is on.
 Each computer player has its own **Skill**: Easy, Normal or Hard. `ai.skillLevels` in `config/game.json` says what they do.
-The tab of the mode that is on opens its options: who is on whose side and what they fight for (a melee), how many play (the gauntlet), and in duels and melees how many hazards there are, or exactly which, and a special rule for every ship. The tab says what is picked.
+The tab of the mode that is on opens its options: how many play (the gauntlet), or for a melee its **Sides** (a **Duel** with one picked ship each, or up to four players), what two teams fight for, how many hazards there are, or exactly which, and a special rule for every ship. The tab says what is picked.
 
 The menu remembers its settings between visits: the mode, the arena, the seats of a melee and what they may spend, and each player's ship, human, computer or target, skill, and how their ship list is sorted.
 **Target**, beside Human and Computer for player 2 in a duel, is for practising: it drifts and never shoots, and when it is destroyed

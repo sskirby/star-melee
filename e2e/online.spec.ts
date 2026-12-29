@@ -194,7 +194,9 @@ test('three players and a computer in a melee, by the buttons: seats, a new team
   await connect(host, guest);
   await spectate(host, third);
   await run(host, guest, 2, third);
-  await h.getByRole('button', { name: 'Melee' }).click();
+  await h.locator('[data-mode="melee"]').click(); // (its options)
+  await h.locator('[data-sides="free"]').click();
+  await h.locator('[data-mode="melee"]').click();
   await expect(t.locator('.player')).toHaveCount(3);
   await expect(t.locator('.player').nth(2)).toContainText('(you)');
   await h.click('#btn-add-computer');

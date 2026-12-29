@@ -1,7 +1,7 @@
 // The screens of a melee (src/melee.ts): the seats in the menu, and how a match of up to four players ended.
 
 import { useLayoutEffect, useRef, type ReactNode } from 'react';
-import { MELEE_SEATS, MELEE_SIDES, type MeleeSides } from './melee-seating.ts';
+import { MELEE_SEATS, MELEE_SIDES } from './melee-seating.ts';
 import { GOAL_KINDS, goalIntro, goalResult, hasAttackers, type GoalKind } from './goals.ts';
 import { isDone, missionOf, OURS } from './missions.ts';
 import { DIAMONDS, TEAM_NAMES, TEAMS } from './sides.ts';
@@ -53,12 +53,12 @@ const RemoveSeat = ({ g, i }: PlayerProps) => {
     : null;
 };
 
-const SIDES_NAMES: Record<MeleeSides, string> = { free: 'Free for all', teams: 'Two teams', pve: 'PvE' };
+const SIDES_NAMES: Record<Game['sides'], string> = { duel: 'Duel', free: 'Free for all', teams: 'Two teams', pve: 'PvE' };
 
-/** Everyone for themselves, two teams, or one with a mission. */
+/** A duel, everyone for themselves, two teams, or one with a mission. */
 const SidesSwitch = ({ g }: GameProps) => (
   <SwitchRow id="sides" label="Sides">
-    {MELEE_SIDES.map((sides) => <SwitchButton key={sides} data-sides={sides} pressed={g.seating.sides === sides} disabled={!g.mayPickMode} onClick={() => g.seating.setSides(sides)}>{SIDES_NAMES[sides]}</SwitchButton>)}
+    {(['duel', ...MELEE_SIDES] as const).map((sides) => <SwitchButton key={sides} data-sides={sides} pressed={g.sides === sides} disabled={!g.mayPickMode} onClick={() => g.pickSides(sides)}>{SIDES_NAMES[sides]}</SwitchButton>)}
   </SwitchRow>);
 
 const GOAL_NAMES: Record<GoalKind, string> = { last: 'Last team', tug: 'Tug of war', convoy: 'Convoy', tow: 'Tow job' };
@@ -69,12 +69,16 @@ const GoalSwitch = ({ g }: GameProps) => (
     {GOAL_KINDS.map((kind) => <SwitchButton key={kind} data-goal={kind} pressed={g.seating.goal.kind === kind} disabled={!g.mayPickMode} onClick={() => g.seating.setGoal({ kind })}>{GOAL_NAMES[kind]}</SwitchButton>)}
   </SwitchRow>);
 
-const Options = ({ g }: GameProps) => (
+/** What there is to choose on the melee's tab, a duel or not. */
+export const MeleeOptions = ({ g }: GameProps) => (
   <>
     <SidesSwitch g={g} />
-    {g.seating.sides === 'teams' && <GoalSwitch g={g} />}
+    {g.sides === 'teams' && <GoalSwitch g={g} />}
     <ArenaOptions g={g} />
   </>);
+
+/** What is picked of them, in the few words there is room for on the tab: the sides, and what is out of the ordinary. */
+export const pickedSides = (g: Game): string => [SIDES_NAMES[g.sides], g.seating.hasGoal && GOAL_NAMES[g.seating.goal.kind], arenaWord(g)].filter(Boolean).join(' · ');
 
 /** What a team does about the convoy or the wrecks, and, once for both, to have it the other way round. */
 const TeamRole = ({ g, side }: GameProps & { side: number }) => (
@@ -327,13 +331,9 @@ export const MELEE_SCREENS: ModeScreens = {
   intro: (g) => (g.seating.sides === 'pve' ? 'Everyone on one team against a mission. Finish it before your fleet runs out of ships.'
     : g.seating.sides === 'teams' ? goalIntro(g.config.missions, g.seating.goal)
     : 'Everyone for themselves, each with random ships that fit their budget. When one is lost, the next comes in through a gate. The last with ships left wins.'),
-  Options,
+  Options: MeleeOptions,
   introVaries: true,
-  // (There is room for two of them: a goal says that there are two teams.)
-  picked: (g) => {
-    const { sides, goal } = g.seating, arena = arenaWord(g);
-    return (sides === 'teams' ? [arena ? '' : SIDES_NAMES.teams, GOAL_NAMES[goal.kind], arena] : [SIDES_NAMES[sides], arena]).filter(Boolean).join(' · ');
-  },
+  picked: pickedSides,
   columns,
   columnsClass: 'max-[1435px]:gap-3 max-[900px]:overflow-x-auto', // (four don't fit a small phone or window)
   menuNews,

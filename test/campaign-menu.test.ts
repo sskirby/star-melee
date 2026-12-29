@@ -173,7 +173,7 @@ test('online play leaves the campaign', async () => {
 
 test('online play doesn\'t offer the campaign', async () => {
   const { game } = await online();
-  assert.ok(!game.modes.includes('campaign'));
+  assert.ok(!game.tabs.includes('campaign'));
   game.setMode('campaign');
   assert.equal(game.mode, 'duel');
 });

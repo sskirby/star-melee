@@ -53,7 +53,7 @@ adding to that file or writing a helper of your own.
 - **What only one mode does** (how it starts, what comes after a fight, who won, its own keys): its file in `src/modes/`, on `GameMode` (`mode.ts` there), not `MatchFlow`.
   How it looks (its part of the menu, the screen between two fights, the result and its buttons): `ModeScreens` (`src/mode-ui.ts`), in its own `src/*-ui.tsx`.
 - **New way to play:** those two files, a `ModeId` (`src/modes/mode.ts`), the object in `MatchFlow` and its line in `picked`, and its line in `src/mode-screens.ts`. A tab of
-  its own on the menu also takes a `Mode`, with its place in `MODES` and, if it is never online, in `isOnlineMode` (`src/modes.ts`). Online, also a `MatchMode`
+  its own on the menu also takes a `Mode`, with its place in `MODES` and `TABS` and, if it is never online, in `isOnlineMode` (`src/modes.ts`). Online, also a `MatchMode`
   (`src/protocol.ts`) and what `beginMatch` (`src/online.ts`) does for it.
 - **Watching a fight again** (the replay and the highlights): `Rewatch` in `src/rewatch.ts`, which `Game` has as `rewatch`.
 - **HUD:** what it is made of in `src/hud-ui.tsx`, and what changes on it every frame in `src/hud.ts`, which writes to the page itself.

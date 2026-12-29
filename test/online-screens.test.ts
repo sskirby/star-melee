@@ -302,7 +302,7 @@ test('in the picker a spectator can still open the options of the mode, to see t
   const { p, game } = await watchingPicker();
   game.showOptions(true);
   assert.ok(p.shows('btn-arena'));
-  assert.deepEqual(p.all('data-mode').map((tab) => tab.includes('disabled=""')), [false, true, true]);
+  assert.deepEqual(p.all('data-mode').map((tab) => tab.includes('disabled=""')), [false, true]);
 });
 
 test('in the picker a spectator can change neither the mode nor the hazards', async () => {

@@ -14,13 +14,13 @@ import { battleTheme, hazardsWith, type BattleSetting } from './terrain.ts';
 import { checkArena, isCustom, ownArena, ruleOf, sameArena, underRule, type ArenaChoice } from './arena-choice.ts';
 import type { CustomHazards } from './custom-hazards.ts';
 import type { HazardLevel } from './hazard-level.ts';
-import { isAgainstComputer, isMode, isOnlineMode, MODES, type Mode } from './modes.ts';
+import { isAgainstComputer, isMode, isOnlineMode, tabOf, TABS, type Mode, type Tab } from './modes.ts';
 import { CampaignMode } from './modes/campaign.ts';
 import { CoopMode } from './modes/coop.ts';
 import { DuelMode, PracticeMode } from './modes/duel.ts';
 import { GauntletMode } from './modes/gauntlet.ts';
 import { MeleeMode } from './modes/melee.ts';
-import { MeleeSeating } from './melee-seating.ts';
+import { MeleeSeating, type MeleeSides } from './melee-seating.ts';
 import { holdText } from './campaign-words.ts';
 import { goalText } from './goals.ts';
 import type { GameMode } from './modes/mode.ts';
@@ -148,6 +148,8 @@ export abstract class MatchFlow {
   /** The ship each player gets next if they picked Random, drawn ahead so that it can be built ahead too. */
   drawn: string[];
   mode: Mode = 'duel';
+  /** What the melee's tab goes back to: a duel, or a melee of other sides. */
+  private lastFight: 'duel' | 'melee' = 'duel';
   /** Who sits down for a melee, on which side and with what. */
   readonly seating = new MeleeSeating(this);
   /** Only touch has been used on this phone or tablet, and its one aiming stick flies one ship: at most one player is human. A key press shows that there is a keyboard. */
@@ -382,15 +384,16 @@ export abstract class MatchFlow {
   /** The menu was changed here: remember it for the next visit, unless it is for playing online. */
   rememberChoices(): void {
     if (this.online) return;
-    this.localChoices = { mode: this.mode, ...this.seating.toRemember, ...(this.gauntlet.todayPicked && { today: true }), ...(this.coop.together && { together: true }), players: this.pair.map(({ ship, human, target, skill, sort }) => ({ ship, human, ...(target ? { target } : {}), skill, sort })) };
+    this.localChoices = { mode: this.mode, ...(this.modeOf('melee') === 'melee' && { melee: true }), ...this.seating.toRemember, ...(this.gauntlet.todayPicked && { today: true }), ...(this.coop.together && { together: true }), players: this.pair.map(({ ship, human, target, skill, sort }) => ({ ship, human, ...(target ? { target } : {}), skill, sort })) };
     // With the player's tweaks off for this visit, a ship of theirs may be missing from the menu: that is no reason to forget it.
     if (!(this.tweaks.tweaksOff && this.tweaks.saved)) saveLocalChoices(this.localChoices);
   }
 
   /** Put the menu back to what it was last set to for local play. What was never chosen, or isn't in this config, is as on a first visit. */
   restoreChoices(): void {
-    const { mode, today = false, together = false, players } = this.localChoices;
+    const { mode, melee = false, today = false, together = false, players } = this.localChoices;
     this.mode = mode ?? 'duel';
+    this.lastFight = melee ? 'melee' : 'duel';
     this.optionsOpen = false;
     this.seating.restore(this.localChoices);
     this.gauntlet.todayPicked = today;
@@ -418,8 +421,9 @@ export abstract class MatchFlow {
       if (this.online && this.online.me !== 0 && (mode === 'melee' || this.mode === 'melee')) { this.online.askMode(mode); return; }
     }
     if (mode !== this.mode) {
+      if (tabOf(mode) !== tabOf(this.mode)) this.optionsOpen = false;
+      this.lastFight = this.modeOf('melee');
       this.mode = mode;
-      this.optionsOpen = false;
       if (mode === 'melee') this.seating.open();
       if (isAgainstComputer(mode) && this.pickingArena) this.sidePage = null; // (it has none to pick; online the other player may do this)
       for (const p of this.picks) p.ready = false;
@@ -429,8 +433,25 @@ export abstract class MatchFlow {
     this.render();
   }
 
-  /** The modes there are to pick from here. */
-  get modes(): readonly Mode[] { return MODES.filter((m) => !this.online || isOnlineMode(m)); }
+  /** The tabs there are to pick from here. */
+  get tabs(): readonly Tab[] { return TABS.filter((tab) => !this.online || isOnlineMode(tab)); }
+
+  /** The mode that this tab stands for: the melee's for the sides that it last had. */
+  modeOf(tab: 'melee'): 'duel' | 'melee';
+  modeOf(tab: Tab): Mode;
+  modeOf(tab: Tab): Mode { return tab !== 'melee' ? tab : this.mode === 'duel' || this.mode === 'melee' ? this.mode : this.lastFight; }
+
+  /** Who fights whom, of all there is to pick on the melee's tab. */
+  get sides(): MeleeSides | 'duel' { return this.mode === 'duel' ? 'duel' : this.seating.sides; }
+
+  /** ...picked. Online any player may, as with the mode. */
+  pickSides(sides: MeleeSides | 'duel'): void {
+    if (sides === 'duel') { this.setMode('duel'); return; }
+    if (!this.mayPickMode) return;
+    if (this.mode !== 'melee' && this.online && this.online.me !== 0) { this.online.askMode('melee', { sides }); return; }
+    this.setMode('melee');
+    this.seating.setSides(sides);
+  }
 
   /** Whether the mode is this browser's to change: online any player's. */
   get mayPickMode(): boolean { return !this.spectating; }
@@ -439,7 +460,7 @@ export abstract class MatchFlow {
   get maySetArena(): boolean { return !this.online || this.online.me === 0 || (!this.spectating && this.mode !== 'melee'); }
 
   /** The mode that the key goes on to. */
-  get nextMode(): Mode { return this.modes[(this.modes.indexOf(this.mode) + 1) % this.modes.length]; }
+  get nextMode(): Mode { return this.modeOf(this.tabs[(this.tabs.indexOf(tabOf(this.mode)) + 1) % this.tabs.length]); }
 
   /** Whether player i's column is this browser's to change: online its own, and in a melee the host's the computers' too. */
   mayPick(i: number): boolean {

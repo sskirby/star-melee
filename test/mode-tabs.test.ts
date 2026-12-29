@@ -9,14 +9,15 @@ const tabOn = (p: BareGame) => words(p.all('data-mode').find((tab) => tab.includ
 
 type Case = [what: string, says: string, set: (g: BareGame['game']) => void];
 for (const [what, says, set] of [
-  ['a duel', 'Duel▾Normal hazards', () => {}],
-  ['a duel with a special rule', 'Duel▾Slippery space', (g) => g.setArena({ rule: 'slippery' })],
+  ['a duel', 'Melee▾Duel', () => {}],
+  ['a duel with a special rule', 'Melee▾Duel · Special', (g) => g.setArena({ rule: 'slippery' })],
   ['a melee of everyone for themselves', 'Melee▾Free for all', (g) => g.setMode('melee')],
   ['a melee with more hazards', 'Melee▾Free for all · High', (g) => { g.setMode('melee'); g.setArena({ hazards: 'high' }); }],
-  ['a melee with a goal and a special rule', 'Melee▾Convoy · Special', (g) => { g.setMode('melee'); g.seating.setSides('teams'); g.seating.setGoal({ kind: 'convoy' }); g.setArena({ rule: 'slippery' }); }],
+  ['a melee with a goal and a special rule', 'Melee▾Two teams · Convoy · Special', (g) => { g.setMode('melee'); g.seating.setSides('teams'); g.seating.setGoal({ kind: 'convoy' }); g.setArena({ rule: 'slippery' }); }],
   ['a melee whose centre changes', 'Melee▾Free for all · Changing', (g) => { g.setMode('melee'); g.setArena({ changing: true }); }],
   ['a melee against a mission', 'Melee▾PvE', (g) => { g.setMode('melee'); g.seating.setSides('pve'); }],
   ['a melee of two teams, with its goal', 'Melee▾Two teams · Convoy', (g) => { g.setMode('melee'); g.seating.setSides('teams'); g.seating.setGoal({ kind: 'convoy' }); }],
+  ['a melee of two teams, the last of which wins', 'Melee▾Two teams', (g) => g.pickSides('teams')],
   ['a gauntlet for one', 'Gauntlet▾One player', (g) => g.setMode('gauntlet')],
   ['a gauntlet for two', 'Gauntlet▾Two players', (g) => { g.setMode('gauntlet'); g.coop.setTogether(true); }],
   ['a campaign, which has no options', 'Campaign', (g) => g.setMode('campaign')],
@@ -63,9 +64,61 @@ test('the options of a melee say what a fight with the picked sides is about', a
   p.assertSays('mode-options', 'Everyone on one team against a mission.');
 });
 
-test('the options of a duel don\'t say what it is about, as they never change that', async () => {
-  (await open()).assertNeverSays('mode-options', 'One ship each');
+test('the options of a duel say what it is about, as another pick of sides changes that', async () => {
+  (await open()).assertSays('mode-options', 'One ship each');
 });
+
+/** The sides whose button is pressed, of all there are. */
+const sidesShown = (p: BareGame) => p.all('data-sides').map((b) => (b.includes('aria-pressed="true"') ? `(${words(b)})` : words(b)));
+
+test('a duel is one of the sides of a melee', async () => {
+  assert.deepEqual(sidesShown(await open()), ['(Duel)', 'Free for all', 'Two teams', 'PvE']);
+});
+
+test('other sides than a duel make it a melee of those', async () => {
+  const p = await open();
+  p.game.pickSides('teams');
+  assert.equal(p.game.mode, 'melee');
+  assert.deepEqual(sidesShown(p), ['Duel', 'Free for all', '(Two teams)', 'PvE']);
+});
+
+test('a melee of two teams becomes a duel, which has no goal to pick', async () => {
+  const p = await open();
+  p.game.pickSides('teams');
+  p.game.pickSides('duel');
+  assert.equal(p.game.mode, 'duel');
+  assert.ok(!p.shows('goal'));
+});
+
+test('the options stay open from a duel to other sides and back', async () => {
+  const p = await open();
+  for (const sides of ['free', 'duel'] as const) {
+    p.game.pickSides(sides);
+    assert.ok(p.shows('mode-options'), sides);
+  }
+});
+
+for (const sides of ['duel', 'teams'] as const) {
+  /** The menu is on the gauntlet, after a melee with these sides. */
+  const onGauntlet = async () => {
+    const p = await openGame();
+    p.game.pickSides(sides === 'duel' ? 'teams' : 'duel');
+    p.game.pickSides(sides);
+    p.game.setMode('gauntlet');
+    return p;
+  };
+  test(`the melee's tab comes back to the sides it had: ${sides}`, async () => {
+    const { game } = await onGauntlet();
+    game.setMode(game.modeOf('melee'));
+    assert.equal(game.sides, sides);
+  });
+  test(`...also on the next visit: ${sides}`, async () => {
+    const { game } = await openGame({ saved: (await onGauntlet()).page.localStorage.all() });
+    assert.equal(game.mode, 'gauntlet');
+    game.setMode(game.modeOf('melee'));
+    assert.equal(game.sides, sides);
+  });
+}
 
 test('the hazards and the special rule are the same for a duel and a melee', async () => {
   const p = await openGame();
@@ -78,7 +131,7 @@ test('the hazards and the special rule are the same for a duel and a melee', asy
 });
 
 test('a screen reader hears whose options are open', async () => {
-  assert.match((await open()).all('id="mode-options"')[0], /role="dialog" aria-label="Duel options"/);
+  assert.match((await open()).all('id="mode-options"')[0], /role="dialog" aria-label="Melee options"/);
 });
 
 test('Esc closes the options', async () => {
@@ -89,7 +142,7 @@ test('Esc closes the options', async () => {
 
 test('another mode\'s tab comes up with its options closed', async () => {
   const p = await open();
-  p.game.setMode('melee');
+  p.game.setMode('gauntlet');
   assert.ok(!p.shows('mode-options'));
 });
 

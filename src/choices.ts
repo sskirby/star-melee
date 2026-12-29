@@ -48,6 +48,8 @@ export type PlayerChoice = Pick<PlayerPick, 'ship' | 'human' | 'target' | 'skill
 /** The local choices: all of them as the menu has them, but perhaps only some as read back. */
 export interface LocalChoices {
   mode?: Mode;
+  /** The sides last picked on the melee's tab weren't a duel. (`mode` says so too, but not while the menu is on another tab.) */
+  melee?: boolean;
   /** In the gauntlet, today's run rather than a ship of the player's own. */
   today?: boolean;
   /** In the gauntlet, two players side by side (src/coop.ts). */
@@ -182,6 +184,7 @@ export function parseLocalChoices(text: string | null): LocalChoices {
   const players: unknown[] = Array.isArray(saved?.players) ? saved.players : [];
   return {
     ...(isMode(saved?.mode) ? { mode: saved.mode } : {}),
+    ...(saved?.melee === true ? { melee: true } : {}),
     ...(saved?.today === true ? { today: true } : {}),
     ...(saved?.together === true ? { together: true } : {}),
     ...(saved?.twoTeams === true ? { twoTeams: true } : {}),
