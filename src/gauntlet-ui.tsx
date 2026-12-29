@@ -399,7 +399,11 @@ export function pickText({ rules, stop: { kind }, picksLeft, ways }: GauntletRun
   return all > 1 ? `Pick ${all - picksLeft + 1} of ${all}` : '';
 }
 const wonSub = (gained: number, points: number): string => `+${pointsText(gained)}, ${points.toLocaleString('en')} in all`;
-export const crewLine = ({ crew, ship, gained }: GauntletRun): string => `${ship.name}: ${crew} of ${ship.crew} crew${gained.crew ? `, ${gained.crew} of them just back` : ''}.`;
+/** How the ship is after a fight. One that steals crew may have more than its full number. */
+export function crewLine({ crew, ship, gained }: GauntletRun): string {
+  const aboard = crew > ship.crew ? `${crew} crew, ${crew - ship.crew} more than its usual ${ship.crew}` : `${crew} of ${ship.crew} crew`;
+  return `${ship.name}: ${aboard}${gained.crew ? `, ${gained.crew} of them just back` : ''}.`;
+}
 /** Where the run goes after this pick, if that isn't open yet. */
 export function nextText(g: Game, run: GauntletRun | CoopRun): { title: string; what: string; color: string; ships: ShipConfig[] } | null {
   if (!run.next) return null;

@@ -87,6 +87,62 @@ test('the stick turns the ship to where it points and thrusts when pushed far; b
   await expect(page.locator('#touch-controls')).toBeHidden();
 });
 
+// (That Safari then stays on the page was seen in Apple's simulator: Chromium has no such swipe.)
+for (const [where, x] of [['at the very edge', 3], ['on the resting stick', 24]] as const) test(`a thumb that lands near the left edge, ${where}, steers and is refused to Safari, which would go back a page`, async ({ page }) => {
+  await openGame(page);
+  await page.evaluate(() => {
+    const k = window.kirbyMelee;
+    k.startMatch({ ships: [k.config.ships[0].id, k.config.ships[1].id], humans: [true, false], seed: 7 });
+    // (The window never hears of a touch on the resting stick, which is gone by then.)
+    const refuse = Event.prototype.preventDefault;
+    TouchEvent.prototype.preventDefault = function () { refuse.call(this); if (this.type === 'touchstart') document.body.dataset.refused = String(this.defaultPrevented); };
+  });
+  await tick(page);
+  const cdp = await page.context().newCDPSession(page);
+  const { y } = await centre(page, '#touch-rest > div');
+  await touch(cdp, 'touchStart', [{ x, y, id: 1 }]);
+  await touch(cdp, 'touchMove', [{ x: x + 70, y, id: 1 }]);
+  await expect.poll(() => held(page)).toMatchObject({ thrust: true });
+  await expect(page.locator('body')).toHaveAttribute('data-refused', 'true');
+});
+
+test('of two fingers that land at once, the one near the left edge is refused to Safari, whichever is named first', async ({ page }) => {
+  await openGame(page);
+  await page.evaluate(() => {
+    const k = window.kirbyMelee;
+    k.startMatch({ ships: [k.config.ships[0].id, k.config.ships[1].id], humans: [true, false], seed: 7 });
+  });
+  await tick(page);
+  expect(await page.evaluate(() => {
+    const target = document.querySelector('#touch-stick')!;
+    return [[200, 5], [5, 200], [200, 300]].map((xs) => { // (made by hand, as Chromium tells of two fingers one by one)
+      const land = new TouchEvent('touchstart', { cancelable: true, bubbles: true, changedTouches: xs.map((clientX, identifier) => new Touch({ identifier, target, clientX, clientY: 300 })) });
+      target.dispatchEvent(land);
+      return land.defaultPrevented;
+    });
+  })).toEqual([true, true, false]);
+});
+
+test('a thumb on the resting stick steers, also when that has moved to above where the stick can be used', async ({ page }) => {
+  await openGame(page);
+  await page.evaluate(() => {
+    const k = window.kirbyMelee;
+    k.startMatch({ ships: [k.config.ships[0].id, k.config.ships[1].id], humans: [true, false], seed: 7 });
+  });
+  await tick(page);
+  const above = await page.evaluate(() => {
+    const rest = document.querySelector<HTMLElement>('#touch-rest')!, area = document.querySelector('#touch-stick')!.getBoundingClientRect();
+    rest.style.translate = '';
+    rest.style.translate = `0 ${area.top - 50 - rest.getBoundingClientRect().top}px`; // (as it moves from under a ship, HudUpdates.updateTouch)
+    return area.top - 40;
+  });
+  const cdp = await page.context().newCDPSession(page), { x } = await centre(page, '#touch-rest > div');
+  await touch(cdp, 'touchStart', [{ x, y: above, id: 1 }]);
+  await touch(cdp, 'touchMove', [{ x: x + 70, y: above, id: 1 }]);
+  await expect.poll(() => held(page)).toMatchObject({ thrust: true });
+  await touch(cdp, 'touchEnd', []);
+});
+
 test('the special button holds the ship\'s special for as long as it is pressed', async ({ page }) => {
   await openGame(page);
   await page.evaluate(() => {
