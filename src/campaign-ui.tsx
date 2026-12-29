@@ -8,7 +8,7 @@ import { canHelp, hasHelp, HELP_KINDS, nextInReserve, type HelpKind } from './ar
 import { clickOf, isAgain, type Click } from './double-clicks.ts';
 import { keyLabel } from './key-letters.ts';
 import { hexAt, MapPainter, placeOf, type MapSize } from './campaign-map.ts';
-import { actionsAt, atOnceText, battleResult, END_TURN, enteredText, goodsText, hasWorkLeft, HEADED, hexInfo, inSentence, mayEndTurn, nextShipText, ODD, oddText, SIGNAL, signalText, outcomeText, partText, pickText, progressText, startText, PROBE_TEXT, probeWayText, scansText, shipsLeft, trialResult, trustText, turnsText, whyNot, type MapAction, placesWithFact, type HexInfo, lotText, marketNews, marketText, newGoodsText } from './campaign-words.ts';
+import { actionsAt, alarmSteps, alarmText, atOnceText, battleResult, END_TURN, enteredText, goodsText, hasWorkLeft, HEADED, hexInfo, inSentence, mayEndTurn, nextShipText, ODD, oddText, SIGNAL, signalText, outcomeText, partText, pickText, progressText, startText, PROBE_TEXT, probeWayText, scansText, shipsLeft, trialResult, trustText, turnsText, whyNot, type MapAction, placesWithFact, type HexInfo, lotText, marketNews, marketText, newGoodsText } from './campaign-words.ts';
 import { isOpen, startsOf } from './campaign-starts.ts';
 import { buy, canBuy, canPay, isOfUse, marketOf, onTheTable, swapGoods, swapPlans, type Lot } from './market.ts';
 import { shipTrade } from './rival.ts';
@@ -128,6 +128,7 @@ function campaignNews(g: Game): string {
 
 const unlockedText = ({ campaign: { unlockedNow } }: Game): string => (unlockedNow.length ? `You unlocked ${unlockedNow.length > 1 ? 'new starts' : 'a new start'} for your next campaigns: ${listed(unlockedNow.map((s) => s.name))}.` : '');
 const news = (g: Game): string => [g.campaign.news && outcomeText(g.campaign.news, (id) => g.shipById(id), g.config.campaign.quests.list),
+  g.campaign.alarmedNow,
   g.campaign.leaves && 'What is left of your ark will be on your next map. Look for the wreck.', unlockedText(g)].filter(Boolean).join(' ');
 
 type List = NonNullable<Game['campaign']['list']> | 'improvements' | 'probe';
@@ -187,15 +188,17 @@ const Amount = ({ id, n, each, label, className }: { id: string; n: number; each
 function TopBar({ g, c }: MapProps) {
   const { turn, metal, crew, alarm } = c.state, { max } = c.rules.alarm, { income } = c;
   return (
-    <div className="flex flex-none flex-wrap items-center gap-x-6 gap-y-1 border-b border-line bg-panel px-4 py-2 tabular-nums phone:gap-x-4 phone:px-3 phone:py-1 phone:text-xs">
+    <div className="flex flex-none flex-wrap items-center gap-x-6 gap-y-1 border-b border-line bg-panel px-4 py-2 tabular-nums phone:flex-nowrap phone:gap-x-4 phone:px-3 phone:py-1 phone:text-xs">
       <span className="whitespace-nowrap">Turn <b className="text-lg phone:text-md">{turn}</b></span>
       <Amount id="map-metal" n={metal} each={income.metal} label="metal" className="text-gold" />
       <Amount id="map-crew" n={crew} each={income.crew} label="crew" className="text-crew" />
-      <span id="map-alarm" className="flex items-center gap-2 whitespace-nowrap" title="When it is full, the flagship leaves home to hunt you down.">Alarm
-        <span className="block h-2 w-28 overflow-hidden rounded-sm bg-track phone:w-16"><span className="block h-full bg-muted" style={{ width: `${(100 * alarm) / max}%` }} /></span>
-        {Math.floor(alarm)} of {max}
+      <span id="map-alarm" className="flex min-w-0 items-center gap-2 whitespace-nowrap" title="When it is full, the flagship leaves home to hunt you down.">Alarm
+        <span className="relative block h-2 w-28 flex-none overflow-hidden rounded-sm bg-track phone:w-16"><span className="block h-full bg-muted" style={{ width: `${(100 * alarm) / max}%` }} />
+          {alarmSteps(c.rules).filter((s) => s.at > 0 && s.at < max).map(({ at, who }) => <span key={who} className="alarm-step absolute inset-y-0 w-0.5 bg-gold" style={{ left: `${(100 * at) / max}%` }} />)}
+        </span>
+        <span className="flex-none">{Math.floor(alarm)} of {max}</span> <small className="min-w-0 truncate opacity-70">{alarmText(c)}</small>
       </span>
-      <Button id="btn-map-menu" className="ml-auto phone:py-1" onClick={() => g.showMenu()}>Menu {!g.touchUi && <small>(Esc)</small>}</Button>
+      <Button id="btn-map-menu" className="ml-auto flex-none phone:py-1" onClick={() => g.showMenu()}>Menu {!g.touchUi && <small>(Esc)</small>}</Button>
     </div>);
 }
 

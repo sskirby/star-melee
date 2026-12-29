@@ -478,8 +478,8 @@ first turn. It trusts you a step already, so the ship that others give you to be
 - **The Dominion moves too.** Its patrols go one hex a turn. Where the map is uncovered you see them, and dots show where they are headed. With more alarm, raiders
   set out to take back places you hold, and later the patrols come for the ark. If they catch it, you have to fight them. Meet raiders on their way, or be at the place with your fleet.
   The ark can't slip past any of these ships either, nor past the flagship: moving onto them starts a battle, and without a ship in your fleet it can't go there at all.
-- **The flagship** waits at the far side with far more crew and energy than any other ship. Some planets weaken it once they are free. Whatever you do raises the
-  **alarm**. When it is full, the flagship leaves home, one hex a turn, and all patrols with it: they go where the Dominion last saw the ark, and then look elsewhere.
+- **The flagship** waits at the far side with far more crew and energy than any other ship. Some planets weaken it once they are free. The **alarm** rises a little every
+  turn, and more for most places you take: once the ark has been to one, its panel says by how much. Marks on the alarm's bar show from when raiders and patrols come. When it is full, the flagship leaves home, one hex a turn, and all patrols with it: they go where the Dominion last saw the ark, and then look elsewhere.
   You can go on as before, for as long as you keep out of their way. Dots show where the flagship is headed. If it catches the ark, or you attack it, that is the last battle, and
   the ark is lost if your whole fleet is. It never goes home again, even if the alarm falls.
 
