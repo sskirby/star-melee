@@ -114,8 +114,8 @@
   @keyframes launch-ring { from { opacity: 0.85; transform: scale(0.1); } to { opacity: 0; transform: none; } }
 }
 
-/* Inter has only two of the four arrows, which name keys: all four from one font of the device. */
-@font-face { font-family: "Arrows"; src: local("Arial"), local("Roboto"), local("DejaVu Sans"); unicode-range: U+2190-2193; }
+/* Inter has only two of the four arrows, which name keys: all four from one font of the device, if it has Arial (Android doesn't). */
+@font-face { font-family: "Arrows"; src: local("Arial"), local("DejaVu Sans"); unicode-range: U+2190-2193; }
 
 @layer base {
   /* The page's text is 14px, but rem stays 16px, so Tailwind's spacing scale keeps its 4px steps. */
