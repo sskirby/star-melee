@@ -327,7 +327,7 @@ test('nothing stands over a fight that is decided', () => {
 async function twoTeams(options: Parameters<typeof openGame>[0] = {}) {
   const p = await openGame(options), { game } = p;
   game.setMode('melee');
-  game.setSides('teams');
+  game.seating.setSides('teams');
   return { p, game };
 }
 const buttons = (p: BareGame) => p.all('data-goal="').map(words);
@@ -339,13 +339,13 @@ test('two teams have a goal to pick', async () => {
 
 for (const sides of ['free', 'pve'] as const) test(`there is no goal to pick with ${sides} for the sides`, async () => {
   const { p, game } = await twoTeams();
-  game.setSides(sides);
+  game.seating.setSides(sides);
   assert.deepEqual(buttons(p), []);
 });
 
 test('only the goal that was picked looks so', async () => {
   const { p, game } = await twoTeams();
-  game.setGoal({ kind: 'tug' });
+  game.seating.setGoal({ kind: 'tug' });
   assert.deepEqual(p.all('data-goal="').map((b) => b.includes('aria-pressed="true"')), [false, true, false, false]);
 });
 
@@ -354,96 +354,96 @@ const swap = (p: BareGame) => p.all('swap-roles')[0]?.match(/aria-label="([^"]*)
 
 for (const [attackers, says] of [[0, 'Let the orange team attack'], [1, 'Let the blue team attack']] as const) test(`the Swap button says: ${says}`, async () => {
   const { p, game } = await twoTeams();
-  game.setGoal({ kind: 'convoy', attackers });
+  game.seating.setGoal({ kind: 'convoy', attackers });
   assert.equal(swap(p), says);
 });
 
 test('someone who watches can pick no goal, nor swap', async () => {
   const { p, game } = await twoTeams();
-  game.setGoal({ kind: 'convoy' });
+  game.seating.setGoal({ kind: 'convoy' });
   Object.defineProperty(game, 'spectating', { value: true });
   game.render();
   assert.ok(p.all('data-goal="').every((b) => b.includes('disabled')));
   assert.equal(swap(p), undefined);
-  game.setGoal({ kind: 'tug' });
-  assert.equal(game.goal.kind, 'convoy');
+  game.seating.setGoal({ kind: 'tug' });
+  assert.equal(game.seating.goal.kind, 'convoy');
 });
 
 test('the goal is announced to screen readers, the usual one too', async () => {
   const { p, game } = await twoTeams(), news = () => MELEE_SCREENS.menuNews(game as never).goal;
   assert.equal(news(), 'Goal: Last team.');
-  game.setGoal({ kind: 'convoy', attackers: 1 });
+  game.seating.setGoal({ kind: 'convoy', attackers: 1 });
   assert.equal(news(), 'Goal: Convoy. The orange team attacks.');
   p.assertSays('announcer', 'The orange team attacks.');
 });
 
 test('a goal can be picked for two teams only', async () => {
   const { game } = await twoTeams();
-  game.setSides('free');
-  game.setGoal({ kind: 'tug' });
-  assert.equal(game.goal.kind, 'last');
+  game.seating.setSides('free');
+  game.seating.setGoal({ kind: 'tug' });
+  assert.equal(game.seating.goal.kind, 'last');
 });
 
 test('who attacks is remembered while another goal is picked, for the next visit too', async () => {
   const { p, game } = await twoTeams();
-  game.setGoal({ kind: 'convoy', attackers: 1 });
-  game.setGoal({ kind: 'last' });
+  game.seating.setGoal({ kind: 'convoy', attackers: 1 });
+  game.seating.setGoal({ kind: 'last' });
   const { game: again } = await openGame({ saved: p.page.localStorage.all() });
-  assert.deepEqual(again.goal, { kind: 'last', attackers: 1 });
+  assert.deepEqual(again.seating.goal, { kind: 'last', attackers: 1 });
 });
 
 test('the last team flying wins until another goal is picked', async () => {
   const { p, game } = await twoTeams();
-  assert.equal(game.hasGoal, false);
+  assert.equal(game.seating.hasGoal, false);
   p.assertSays('menu', 'The last team with ships left wins.');
 });
 
 test('the menu says how a tug of war is won', async () => {
   const { p, game } = await twoTeams();
-  game.setGoal({ kind: 'tug' });
+  game.seating.setGoal({ kind: 'tug' });
   p.assertSays('menu', 'The first team to tow 2 wrecks through its own gate wins.');
 });
 
 test('the menu says which team attacks the convoy', async () => {
   const { p, game } = await twoTeams();
-  game.setGoal({ kind: 'convoy' });
+  game.seating.setGoal({ kind: 'convoy' });
   p.assertSays('menu', 'Orange team brings 5 transports through. Blue team wins by stopping 3.');
   assert.deepEqual([role(p, 0), role(p, 1)], ['Attacks', 'Defends']);
 });
 
 test('the teams can swap who attacks the convoy', async () => {
   const { p, game } = await twoTeams();
-  game.setGoal({ kind: 'convoy' });
-  game.setGoal({ attackers: 1 });
+  game.seating.setGoal({ kind: 'convoy' });
+  game.seating.setGoal({ attackers: 1 });
   p.assertSays('menu', 'Blue team brings 5 transports through. Orange team wins by stopping 3.');
   assert.deepEqual([role(p, 0), role(p, 1)], ['Defends', 'Attacks']);
 });
 
 test('the menu says what each team does in a tow job', async () => {
   const { p, game } = await twoTeams();
-  game.setGoal({ kind: 'tow' });
+  game.seating.setGoal({ kind: 'tow' });
   p.assertSays('menu', 'Orange team has to save 2 falling wrecks. Blue team wins if 2 burn up.');
   assert.deepEqual([role(p, 0), role(p, 1)], ['Attacks', 'Defends']);
 });
 
 test('the menu says it the other way round once the teams of a tow job swap', async () => {
   const { p, game } = await twoTeams();
-  game.setGoal({ kind: 'tow', attackers: 1 });
+  game.seating.setGoal({ kind: 'tow', attackers: 1 });
   p.assertSays('menu', 'Blue team has to save 2 falling wrecks. Orange team wins if 2 burn up.');
   assert.deepEqual([role(p, 0), role(p, 1)], ['Defends', 'Attacks']);
 });
 
 test('no team attacks in a tug of war', async () => {
   const { p, game } = await twoTeams();
-  game.setGoal({ kind: 'tug' });
+  game.seating.setGoal({ kind: 'tug' });
   assert.deepEqual([role(p, 0), role(p, 1)], [undefined, undefined]);
 });
 
 test('the goal is remembered for the next visit', async () => {
   const { p, game } = await twoTeams();
-  game.setGoal({ kind: 'convoy', attackers: 1 });
+  game.seating.setGoal({ kind: 'convoy', attackers: 1 });
   const { game: again } = await openGame({ saved: p.page.localStorage.all() });
-  assert.deepEqual([again.sides, again.goal], ['teams', { kind: 'convoy', attackers: 1 }]);
+  assert.deepEqual([again.seating.sides, again.seating.goal], ['teams', { kind: 'convoy', attackers: 1 }]);
 });
 
 for (const [what, sent] of Object.entries({ 'an unknown kind': { kind: 'mad', attackers: 0 }, 'a third team': { kind: 'tug', attackers: 2 }, 'no team': { kind: 'convoy' }, nothing: null })) {
@@ -457,7 +457,7 @@ for (const [what, sent] of Object.entries({ 'an unknown kind': { kind: 'mad', at
 
 async function flown(goal: Partial<GoalChoice>) {
   const { p, game } = await twoTeams();
-  game.setGoal(goal);
+  game.seating.setGoal(goal);
   game.startMatch({ seed: 5 });
   for (const s of game.world!.ships) s.invuln = 9999;
   return { p, game, w: game.world! };
@@ -550,7 +550,7 @@ test('a rematch is about the same thing', async () => {
 test('a melee of everyone for themselves after a convoy has none', async () => {
   const { game } = await flown({ kind: 'convoy' });
   game.showMenu();
-  game.setSides('free');
+  game.seating.setSides('free');
   game.startMatch();
   assert.deepEqual([game.world!.convoys.length, game.melee.goal], [0, null]);
 });
@@ -565,22 +565,22 @@ async function online(): Promise<Room> {
   r.watch(await browser());
   r.settle();
   r.host.setMode('melee');
-  r.host.setSides('teams');
+  r.host.seating.setSides('teams');
   r.settle();
   return r;
 }
-const goals = (r: Room) => all(r).map((g) => g.goal);
+const goals = (r: Room) => all(r).map((g) => g.seating.goal);
 
 test('online everyone sees the goal that the host picked', async () => {
   const r = await online();
-  r.host.setGoal({ kind: 'convoy', attackers: 1 });
+  r.host.seating.setGoal({ kind: 'convoy', attackers: 1 });
   r.settle();
   assert.deepEqual(goals(r), all(r).map(() => ({ kind: 'convoy', attackers: 1 })));
 });
 
 test('online a guest may pick the goal', async () => {
   const r = await online();
-  all(r)[1].setGoal({ kind: 'tug' });
+  all(r)[1].seating.setGoal({ kind: 'tug' });
   r.settle();
   assert.deepEqual(goals(r), all(r).map(() => TUG));
 });
@@ -589,15 +589,15 @@ test('online another goal takes back who was ready', async () => {
   const r = await online();
   all(r)[1].online!.setReady();
   r.settle();
-  assert.equal(r.host.crowd[1].ready, true);
-  r.host.setGoal({ kind: 'tug' });
+  assert.equal(r.host.seating.crowd[1].ready, true);
+  r.host.seating.setGoal({ kind: 'tug' });
   r.settle();
-  assert.deepEqual(r.host.crowd.map((p) => !!p.ready), r.host.crowd.map(() => false));
+  assert.deepEqual(r.host.seating.crowd.map((p) => !!p.ready), r.host.seating.crowd.map(() => false));
 });
 
 for (const kind of ['tug', 'convoy', 'tow'] as const) test(`online every page flies the same ${kind} fight`, async () => {
   const r = await online();
-  r.host.setGoal({ kind });
+  r.host.seating.setGoal({ kind });
   r.settle();
   for (const g of all(r)) g.online!.setReady();
   r.settle();
@@ -608,40 +608,40 @@ for (const kind of ['tug', 'convoy', 'tow'] as const) test(`online every page fl
 
 test('online a guest who picks the convoy again keeps who the host had attack it', async () => {
   const r = await online();
-  r.host.setGoal({ kind: 'convoy', attackers: 1 });
-  r.host.setGoal({ kind: 'last' });
+  r.host.seating.setGoal({ kind: 'convoy', attackers: 1 });
+  r.host.seating.setGoal({ kind: 'last' });
   r.settle();
-  r.guest.setGoal({ kind: 'convoy' });
+  r.guest.seating.setGoal({ kind: 'convoy' });
   r.settle();
   assert.deepEqual(goals(r), all(r).map(() => ({ kind: 'convoy', attackers: 1 })));
 });
 
 test('online everyone sees the host go back to the last team flying', async () => {
   const r = await online();
-  r.host.setGoal({ kind: 'tug' });
+  r.host.seating.setGoal({ kind: 'tug' });
   r.settle();
-  r.host.setGoal({ kind: 'last' });
+  r.host.seating.setGoal({ kind: 'last' });
   r.settle();
   assert.deepEqual(goals(r).map((g) => g.kind), all(r).map(() => 'last'));
 });
 
 test('online a ready that crosses a change of the goal doesn\'t count', async () => {
   const r = await online();
-  r.host.setGoal({ kind: 'tug' });
+  r.host.seating.setGoal({ kind: 'tug' });
   r.guest.online!.setReady();
   r.settle();
-  assert.equal(!!r.host.crowd[1].ready, false);
+  assert.equal(!!r.host.seating.crowd[1].ready, false);
 });
 
 test('online the goal that is picked already takes nobody\'s ready back', async () => {
   const r = await online();
-  r.host.setGoal({ kind: 'tug' });
+  r.host.seating.setGoal({ kind: 'tug' });
   r.settle();
   r.guest.online!.setReady();
   r.settle();
-  r.host.setGoal({ kind: 'tug' });
+  r.host.seating.setGoal({ kind: 'tug' });
   r.settle();
-  assert.equal(r.host.crowd[1].ready, true);
+  assert.equal(r.host.seating.crowd[1].ready, true);
 });
 
 test('online another goal is no rematch', async () => {
@@ -651,7 +651,7 @@ test('online another goal is no rematch', async () => {
   for (const g of all(r)) for (const s of g.world!.ships) if (s.side === 1) { (g.world!.fleets as unknown as unknown[][])[s.player].length = 1; s.crew = 0; s.alive = false; }
   for (let i = 0; i < 1000 && all(r).some((g) => g.state !== 'over'); i++) r.run(1);
   assert.equal(r.host.online!.sameAgain, true);
-  r.host.goal = TUG;
+  r.host.seating.goal = TUG;
   assert.equal(r.host.online!.sameAgain, false);
 });
 
@@ -659,8 +659,8 @@ for (const [field, tweak] of Object.entries({ goals: { tug: { wrecks: 1 }, tow: 
   const r = await room({ host: { 'config/missions.json': { [field]: tweak } } });
   r.settleTo(() => r.guest.online!.settled, 'the guest has the tweaks');
   r.host.setMode('melee');
-  r.host.setSides('teams');
-  r.host.setGoal({ kind: 'tug' });
+  r.host.seating.setSides('teams');
+  r.host.seating.setGoal({ kind: 'tug' });
   r.settle();
   assert.deepEqual(r.guest.config.missions[field as 'goals'], r.host.config.missions[field as 'goals']);
   assert.notDeepEqual(r.guest.config.missions[field as 'goals'], shipped.missions[field as 'goals']);
@@ -678,8 +678,8 @@ test('online a guest has their own goals back after a host who had tweaked them'
 test('tweaked goals count in a fight', async () => {
   const { game } = await openGame({ tweaks: { 'config/missions.json': { tugs: { mass: 20 } } } });
   game.setMode('melee');
-  game.setSides('teams');
-  game.setGoal({ kind: 'tug' });
+  game.seating.setSides('teams');
+  game.seating.setGoal({ kind: 'tug' });
   game.startMatch({ seed: 5 });
   assert.equal(game.world!.tug!.spec.mass, 20);
 });
@@ -687,7 +687,7 @@ test('tweaked goals count in a fight', async () => {
 test('online a view with a goal that makes no sense changes nothing', async () => {
   const r = await online(), view = r.host.online!.view();
   r.guest.online!.receive({ ...view, you: 1, goal: { kind: 'mad', attackers: 0 } } as never);
-  assert.equal(r.guest.goal.kind, 'last');
+  assert.equal(r.guest.seating.goal.kind, 'last');
 });
 
 test('online a start with a goal that makes no sense is refused', async () => {

@@ -68,7 +68,7 @@ test('chance gives every page the same numbers, also once it is loaded again, bu
 
 test('the teams that the game draws are the same each time it is opened', async ({ page }) => {
   await openGame(page);
-  const teams = () => page.evaluate(() => window.kirbyMelee.crowd.map((p) => String(p.team)));
+  const teams = () => page.evaluate(() => window.kirbyMelee.seating.crowd.map((p) => String(p.team)));
   await page.evaluate(() => window.kirbyMelee.setMode('melee'));
   await page.reload(); // (from now on it opens on the melee, and draws its teams at once)
   await waitForGame(page);

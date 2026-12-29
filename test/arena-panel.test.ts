@@ -109,7 +109,7 @@ test('a special rule goes for every ship of a melee of two teams', async () => {
   const p = await openGame(), { game } = p;
   game.setArena({ rule: 'slippery' });
   game.setMode('melee');
-  game.setSides('teams');
+  game.seating.setSides('teams');
   game.startMatch({ seed: 1 });
   assert.ok(game.world!.fleets.flat().every((s) => s.thrust === 2 * game.shipById(s.id)!.thrust));
 });
@@ -125,7 +125,7 @@ function centreSwitch(p: BareGame): [string, boolean] | null {
 async function teamMelee(): Promise<BareGame> {
   const p = await openGame();
   p.game.setMode('melee');
-  p.game.setSides('teams');
+  p.game.seating.setSides('teams');
   return p;
 }
 
@@ -143,9 +143,9 @@ test('a duel has no switch for a changing centre', async () => {
 test('with a goal or a mission the centre can\'t be made to change', async () => {
   const p = await teamMelee();
   p.game.setArena({ changing: true });
-  p.game.setGoal({ kind: 'tug' });
+  p.game.seating.setGoal({ kind: 'tug' });
   assert.deepEqual(centreSwitch(p), ['Stays', false]);
-  p.game.setSides('pve');
+  p.game.seating.setSides('pve');
   assert.deepEqual(centreSwitch(p), ['Stays', false]);
 });
 
@@ -181,7 +181,7 @@ test('the browser remembers that the centre changes, also after other hazards ar
 for (const sides of ['free', 'teams'] as const) test(`in a melee (${sides}) with a changing centre, a loss changes it`, async () => {
   const p = await openGame(), { game } = p;
   game.setMode('melee');
-  game.setSides(sides);
+  game.seating.setSides(sides);
   game.setArena({ changing: true });
   game.startMatch({ seed: 1 });
   game.world!.damageShip(game.world!.ships[0], 9999);
@@ -191,7 +191,7 @@ for (const sides of ['free', 'teams'] as const) test(`in a melee (${sides}) with
 test('in a tug of war it never changes, whatever was picked before', async () => {
   const p = await teamMelee(), { game } = p;
   game.setArena({ changing: true });
-  game.setGoal({ kind: 'tug' });
+  game.seating.setGoal({ kind: 'tug' });
   game.startMatch({ seed: 1 });
   assert.equal(game.world!.bodyChanges, false);
 });

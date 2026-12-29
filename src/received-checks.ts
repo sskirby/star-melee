@@ -14,7 +14,8 @@ import type { CoopRun } from './coop.ts';
 import { checkGoal } from './goals.ts';
 import { checkMission, OURS } from './missions.ts';
 import { RANDOM_SHIP } from './picks.ts';
-import { MELEE_SEATS, type MatchFlow, type PlayerPick } from './match-flow.ts';
+import type { MatchFlow, PlayerPick } from './match-flow.ts';
+import { MELEE_SEATS } from './melee-seating.ts';
 import type { SideFleet } from './fleets.ts';
 import type { DelayTuning, NetConfig } from './types.ts';
 
@@ -44,7 +45,7 @@ export function checkPick(g: MatchFlow, sent: SentPick, pick: PlayerPick): { shi
   const isShip = (id: string) => !!g.shipById(id);
   return {
     ship: typeof sent.ship === 'string' && (sent.ship === RANDOM_SHIP || isShip(sent.ship)) ? sent.ship : pick.ship,
-    budget: isNum(sent.budget) ? g.withinBudgets(Math.round(sent.budget)) : pick.budget,
+    budget: isNum(sent.budget) ? g.seating.withinBudgets(Math.round(sent.budget)) : pick.budget,
     team: checkTeam(sent.team, isShip),
   };
 }

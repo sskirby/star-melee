@@ -97,11 +97,11 @@ test('after a jump, a ship has its shape and a broken rock\'s pieces the look th
 async function midChange() {
   const p = await openGame(), { game: k } = p;
   k.setMode('melee');
-  while (k.crowd.length > 2) k.removeSeat(k.crowd.length - 1);
-  for (const c of k.crowd) c.human = false;
+  while (k.seating.crowd.length > 2) k.seating.removeSeat(k.seating.crowd.length - 1);
+  for (const c of k.seating.crowd) c.human = false;
   // (Teams left as drawn would make another fight in every run.)
-  k.crowd[0].team = ['talon_interceptor', 'bastion_carrier'];
-  k.crowd[1].team = ['bastion_carrier', 'talon_interceptor'];
+  k.seating.crowd[0].team = ['talon_interceptor', 'bastion_carrier'];
+  k.seating.crowd[1].team = ['bastion_carrier', 'talon_interceptor'];
   k.setArena({ changing: true });
   k.startMatch({ seed: 3 });
   k.setRendering(true);

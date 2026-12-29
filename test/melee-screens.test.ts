@@ -92,7 +92,7 @@ async function hardComputer() {
 
 test('the skill that the host gives a computer reaches the guest', async () => {
   const { r } = await hardComputer();
-  assert.equal(r.guest.crowd[2].skill, 'hard');
+  assert.equal(r.guest.seating.crowd[2].skill, 'hard');
 });
 
 test('a screen reader hears how well a computer flies', async () => {
@@ -145,7 +145,7 @@ for (const [at, name] of [[0, 'the host'], [2, 'the third player']] as const) te
   assert.deepEqual(order, [at, ...[0, 1, 2, 3].filter((i) => i !== at)]);
   assert.equal(p.all('data-slot="').length, 2);
   for (const i of order) if (i !== at) assert.match(boxes(p), new RegExp(NAMES[i]));
-  assert.deepEqual([...hud.matchAll(/data-left="(\d)"/g)].map(([, n]) => Number(n)), order.map((i) => p.game.crowd[i].team.length - 1).filter((n) => n));
+  assert.deepEqual([...hud.matchAll(/data-left="(\d)"/g)].map(([, n]) => Number(n)), order.map((i) => p.game.seating.crowd[i].team.length - 1).filter((n) => n));
 });
 
 test('a spectator of a melee sees everyone\'s box, two on each side, and that they get the next free seat', async () => {
@@ -288,9 +288,9 @@ test('who waits for a rematch is told for whom', async () => {
 
 test('who waits for a rematch is told that the teams have changed', async () => {
   const { p, r } = await hostWaits();
-  const guest = r.guest, team = String(guest.crowd[1].team);
+  const guest = r.guest, team = String(guest.seating.crowd[1].team);
   guest.showMenu();
-  for (let i = 0; i < 20 && String(guest.crowd[1].team) === team; i++) guest.reroll(1); // (a draw may be the same ships again)
+  for (let i = 0; i < 20 && String(guest.seating.crowd[1].team) === team; i++) guest.seating.reroll(1); // (a draw may be the same ships again)
   r.settle();
   p.assertSays('over', 'have changed for the next match', 'To the picker');
 });
@@ -329,7 +329,7 @@ test('a guest still reading the result sees it as it was, though the host has ch
   host.showMenu();
   host.online!.melee!.addComputer();
   r.settle();
-  assert.equal(p.game.crowd.length, 4);
+  assert.equal(p.game.seating.crowd.length, 4);
   assert.deepEqual(read(), before);
   host.setMode('duel');
   r.settle();
@@ -421,7 +421,7 @@ for (const [how, goes] of [['says goodbye', (g: FakeGame) => g.leaveOnline()], [
 test('a screen reader hears who a player against a mission is, and not an empty line', async () => {
   const p = await openGame();
   p.game.setMode('melee');
-  p.game.setSides('pve');
+  p.game.seating.setSides('pve');
   p.assertSays('announcer', 'Player 1: human.');
   p.assertNeverSays('announcer', 'Player 1: .');
 });

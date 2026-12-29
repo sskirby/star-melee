@@ -7,7 +7,7 @@
 // browser could send anything, so its fields are `unknown` until checked, and
 // the type checker won't let unchecked values through.
 
-import type { MeleeSides } from './match-flow.ts';
+import type { MeleeSides } from './melee-seating.ts';
 import type { GoalChoice } from './goals.ts';
 import type { MissionChoice } from './missions.ts';
 import type { WorldState } from './netstate.ts';

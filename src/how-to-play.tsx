@@ -106,7 +106,7 @@ function PowerUps({ g }: { g: Game }) {
 function KeysHelp({ g }: { g: Game }) {
   const { players, pause } = g.config.controls;
   // (A team's colours are for those who are there: without a player 2 theirs is the usual one, unless player 1 has that.)
-  const [first, second] = g.config.game.render.playerColors, colors = g.inTeams && !g.crowd[1]?.human ? [g.colors[0], g.colors[0] === second ? first : second] : g.colors;
+  const [first, second] = g.config.game.render.playerColors, colors = g.seating.inTeams && !g.seating.crowd[1]?.human ? [g.colors[0], g.colors[0] === second ? first : second] : g.colors;
   return (
     <>
       <table className="mb-1.5 w-full text-left [&_td]:pr-2 [&_td]:wrap-anywhere [&_th]:pr-2 [&_th]:font-normal">
