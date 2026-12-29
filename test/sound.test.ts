@@ -1,4 +1,4 @@
-// Picking sounds for events (src/audio.ts). The synth itself needs a browser: e2e/sound.spec.ts.
+// Picking sounds for events (src/audio.ts). What the synth makes of a recipe: test/synth.test.ts.
 
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
