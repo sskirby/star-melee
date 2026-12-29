@@ -4,15 +4,15 @@ import { test, expect, noPixels, openGame } from './fixtures.ts';
 import type { Page } from '@playwright/test';
 
 /** A duel that stands still, with no rocks and nothing drawn. */
-async function still(page: Page) {
+async function still(page: Page, humans = [true, true]) {
   await noPixels(page);
   await openGame(page);
-  await page.evaluate(() => {
+  await page.evaluate((humans) => {
     const k = window.kirbyMelee, { game } = k.config;
     k.setRendering(false);
     k.config.game = { ...game, asteroids: { ...game.asteroids, count: [0, 0] } };
-    k.startMatch({ ships: ['red_marlin', 'bastion_carrier'], humans: [true, true], seed: 5 });
-  });
+    k.startMatch({ ships: ['red_marlin', 'bastion_carrier'], humans, seed: 5 });
+  }, humans);
 }
 
 /** One player who protects a ship, and a rock `away` from it that will hit it. The view is on that ship, or far to the left of it. */
@@ -112,53 +112,91 @@ test('the line of a power-up at work has its colour', async ({ page }) => {
   expect(line).toBe(color);
 });
 
+/** Draw a frame with the first ship at this place on the screen and the other in the middle, and say which boxes are faded. */
+const fadedWithFirstShipAt = (page: Page, x: number, y: number, cloak = 0) => page.evaluate(([x, y, cloak]) => {
+  const k = window.kirbyMelee, [s, other] = k.world!.ships, view = { x: 0, y: 0, h: 700 }, scale = view.h / innerHeight;
+  Object.assign(s, { x: (x - innerWidth / 2) * scale, y: (innerHeight / 2 - y) * scale, cloak });
+  Object.assign(other, { x: 0, y: -150 });
+  k.render();
+  k.setRendering(true); // (a box fades by where the ships are drawn)
+  k.tick(0);
+  k.setRendering(false);
+  Object.assign(k.renderer.view, view);
+  k.hud.update();
+  return [...document.querySelectorAll('#hud [data-panel]')].map((p) => p.hasAttribute('data-behind'));
+}, [x, y, cloak] as const);
+
 test('a player\'s box fades while a ship is behind it', async ({ page }) => {
   await still(page);
-  const faded = () => page.evaluate(() => [...document.querySelectorAll('#hud [data-panel]')].map((p) => p.hasAttribute('data-behind')));
-  /** Draw a frame with the first ship at this place on the screen and the other in the middle. */
-  const at = (x: number, y: number) => page.evaluate(([x, y]) => {
-    const k = window.kirbyMelee, [s, other] = k.world!.ships, view = { x: 0, y: 0, h: 700 }, scale = view.h / innerHeight;
-    Object.assign(s, { x: (x - innerWidth / 2) * scale, y: (innerHeight / 2 - y) * scale });
-    Object.assign(other, { x: 0, y: -150 });
-    k.render();
-    k.setRendering(true); // (a box fades by where the ships are drawn)
-    k.tick(0);
-    k.setRendering(false);
-    Object.assign(k.renderer.view, view);
-    k.hud.update();
-  }, [x, y] as const);
-  await at(100, 40);
-  expect(await faded()).toEqual([true, false]);
-  await at(400, 300);
-  expect(await faded()).toEqual([false, false]);
+  expect(await fadedWithFirstShipAt(page, 100, 40)).toEqual([true, false]);
+  expect(await fadedWithFirstShipAt(page, 400, 300)).toEqual([false, false]);
 });
 
-test('the crew bar of a ship that is nearly lost is marked low', async ({ page }) => {
+test('a cloaked ship does not give itself away by fading a box, with two at the keyboard', async ({ page }) => {
+  await still(page);
+  expect(await fadedWithFirstShipAt(page, 100, 40, 5)).toEqual([false, false]);
+});
+
+test('the only player at the screen sees a box fade over their own cloaked ship', async ({ page }) => {
+  await still(page, [true, false]);
+  expect(await fadedWithFirstShipAt(page, 100, 40, 5)).toEqual([true, false]);
+});
+
+test('the crew bar is marked low for a ship that is nearly lost, and not once it is', async ({ page }) => {
   await still(page);
   const low = await page.evaluate(() => {
     const k = window.kirbyMelee, [s] = k.world!.ships;
-    return [s.cfg.crew, 1].map((crew) => {
-      s.crew = crew;
+    return [[s.cfg.crew, true], [1, true], [0, false]].map(([crew, alive]) => {
+      Object.assign(s, { crew, alive });
       k.hud.update();
       return document.querySelector('#hud .p0 .crew')!.hasAttribute('data-low');
     });
   });
-  expect(low).toEqual([false, true]);
+  expect(low).toEqual([false, true, false]);
 });
 
-test('the crew that a hit took stay on the bar, pale, for a moment', async ({ page }) => {
+/**
+ * Give the ship of this box this share of its crew, then look `ms` into the bar's movement: how much of it, 0 to 1, the fill
+ * and the pale part take up, and how far the pale part is from the fill's end of the bar.
+ */
+const crewBar = (page: Page, player: number, share: number, ms: number) => page.evaluate(([player, share, ms]) => {
+  const k = window.kirbyMelee, s = k.world!.ships[player], bar = document.querySelector(`#hud .p${player} .crew`)!;
+  s.crew = Math.round(s.cfg.crew * share);
+  k.hud.update();
+  const [whole, fill, lost] = [bar, bar.querySelector('.fill')!, bar.querySelector('.lost')!].map((el) => { el.getAnimations().forEach((a) => { a.pause(); a.currentTime = ms; }); return el.getBoundingClientRect(); });
+  const off = player ? whole.right - lost.right : lost.left - whole.left;
+  return [fill.width / whole.width, lost.width / whole.width, off].map((n) => Math.round(n * 10) / 10);
+}, [player, share, ms] as const);
+
+for (const [player, side] of [[0, 'left'], [1, 'right']] as const) {
+  test(`the crew that a hit took stay on the ${side} bar, pale, for a moment`, async ({ page }) => {
+    await still(page);
+    await crewBar(page, player, 1, 0);
+    expect(await crewBar(page, player, 0.5, 300)).toEqual([0.5, 1, 0]);
+  });
+}
+
+test('the pale part of a crew bar goes once the moment is over', async ({ page }) => {
   await still(page);
-  const widths = () => page.evaluate(() => ['.fill', '.lost'].map((part) => document.querySelector(`#hud .p0 .crew ${part}`)!.getBoundingClientRect().width));
-  const hit = (share: number) => page.evaluate((share) => {
-    const k = window.kirbyMelee, [s] = k.world!.ships;
-    s.crew = Math.round(s.cfg.crew * share);
-    k.hud.update();
-  }, share);
-  await hit(1);
-  await expect.poll(async () => (await widths())[1]).toBeGreaterThan(200);
-  const [, full] = await widths();
-  await hit(0.5);
-  await expect.poll(async () => (await widths())[0]).toBeLessThan(full * 0.6);
-  expect((await widths())[1]).toBeGreaterThan(full * 0.9);
-  await expect.poll(async () => (await widths())[1]).toBeLessThan(full * 0.6);
+  await crewBar(page, 0, 1, 0);
+  expect(await crewBar(page, 0, 0.5, 1000)).toEqual([0.5, 0.5, 0]);
+});
+
+test('a new fight starts with no pale part, though the box showed more crew before', async ({ page }) => {
+  await still(page);
+  await crewBar(page, 0, 1, 0);
+  await page.evaluate(() => window.kirbyMelee.startMatch({ ships: ['red_marlin', 'bastion_carrier'], humans: [true, true], seed: 6 }));
+  const [, pale] = await crewBar(page, 0, 0.5, 0);
+  expect(pale).toBe(0.5);
+});
+
+test('crew who leave in a drone leave no pale part behind', async ({ page }) => {
+  await still(page);
+  await crewBar(page, 1, 1, 0);
+  await page.evaluate(() => {
+    const k = window.kirbyMelee;
+    k.world!.drones.push({ id: 9999, owner: k.world!.ships[1], ab: { crewFromShip: true }, alive: true } as unknown as NonNullable<typeof k.world>['drones'][number]);
+  });
+  const [, pale] = await crewBar(page, 1, 0.5, 0);
+  expect(pale).toBe(0.5);
 });

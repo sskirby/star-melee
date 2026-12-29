@@ -37,6 +37,8 @@ export function modeNames(s: Ship, slot: Slot): { label: string; button: string 
 /** Writes into the HUD what changes every frame. */
 export class HudUpdates {
   private readonly g: Game;
+  /** Whose crew each pale part of a crew bar showed last, and the newest of that ship's drones that took crew with them. */
+  private readonly trails = new WeakMap<Element, { ship: Ship; launched: number }>();
   /** A thumb has been on the aiming stick (src/touch-ui.tsx). Until then its hint moves out from under a ship, rather than hide. */
   stickUsed = false;
   /** Where that hint was moved to. */
@@ -48,7 +50,7 @@ export class HudUpdates {
     if (settings().frameRate) { const el = document.getElementById('fps'); if (el) el.textContent = this.g.fps.text; }
     if (!this.g.world || this.g.state === 'menu') return;
     this.updatePanels(); // (these two first: they measure the page, which is slow after a change to it)
-    this.updateTouch(); // (first: it measures the page, which is slow after a change to it)
+    this.updateTouch();
     this.updateLabels();
     this.g.world.ships.forEach((s, i) => {
       const p = document.querySelector(`#hud .p${i}`);
@@ -56,7 +58,7 @@ export class HudUpdates {
       const part = (sel: string) => p.querySelector<HTMLElement>(sel)!; // drawn by hud-ui.tsx
       const crewLeft = s.crew / s.cfg.crew, width = `${100 * crewLeft}%`;
       part('.crew .fill').style.width = width;
-      part('.crew .lost').style.width = width; // (which gets there late, and so shows what a hit took: HudBar)
+      this.moveTrail(part('.crew .lost'), s, width);
       part('.crew').toggleAttribute('data-low', s.alive && isLowCrew(crewLeft));
       part('.crew .label').textContent = `Crew ${s.crew}`;
       const { energy } = this.g.shown!.ships[i]; // (crew are lost once the host says so, but what we use is gone at once)
@@ -81,11 +83,27 @@ export class HudUpdates {
     }
   }
 
+  /**
+   * The pale part of a crew bar gets there late (HudBar in hud-ui.tsx), and so shows what a hit took. Where no hit did, it gets
+   * there at once: with another ship in the box than before, and as crew leave in the ship's own drones.
+   */
+  private moveTrail(lost: HTMLElement, s: Ship, width: string) {
+    const newest = this.g.world!.drones.reduce((id, d) => (d.owner === s && d.ab.crewFromShip ? Math.max(id, d.id) : id), 0);
+    const was = this.trails.get(lost), same = was?.ship === s, atOnce = !same || newest > was.launched;
+    this.trails.set(lost, { ship: s, launched: same ? Math.max(newest, was.launched) : newest });
+    if (atOnce) lost.style.transition = 'none';
+    lost.style.width = width;
+    if (!atOnce) return;
+    void lost.offsetWidth; // (the page takes the width now, while nothing makes it late)
+    lost.style.transition = '';
+  }
+
   /** Fade each player's box while a ship is behind it, so that the ship shows: the camera takes no account of the boxes. */
   private updatePanels() {
     const world = this.g.shown;
     if (!world) return;
     const panels = [...document.querySelectorAll('#hud [data-panel]')];
+    if (!panels.length) return;
     // (A cloaked ship doesn't count, so as not to give it away, unless it is that of the one player at this screen, who sees it.)
     const here = this.g.playersHere(), seen = new Set([...this.g.renderer.revealCloaked, ...(here.length === 1 ? [world.ships[here[0]]?.id] : [])]);
     const ships = this.g.renderer.shipSpots(world, seen);
