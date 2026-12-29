@@ -28,6 +28,8 @@ export interface MapView {
   cursor: Hex;
   /** The player is picking a way for a probe. */
   probing?: boolean;
+  /** Without the names and facts, for which a small map has no room. */
+  wordless?: boolean;
   game: GameConfig;
   ships: readonly ShipConfig[];
   portraits: Portraits;
@@ -72,9 +74,9 @@ export interface MapSize {
 export interface Spot { x: number; y: number; hex: number; flat: number }
 
 /** How big the map is drawn in this much room: all of it, or more, which can be scrolled. */
-export function mapSize(map: { width: number; height: number }, room: { width: number; height: number }): MapSize {
+export function mapSize(map: { width: number; height: number }, room: { width: number; height: number }, least = LEAST_HEX): MapSize {
   const across = Math.sqrt(3) * (map.width + 0.5) + 2 * MARGIN, deep = 1.5 * map.height + 0.5 + 2 * MARGIN, high = deep * FAR * TILT + HEADROOM;
-  const hex = Math.max(LEAST_HEX, Math.min(room.width / across, room.height / high));
+  const hex = Math.max(least, Math.min(room.width / across, room.height / high));
   const width = Math.max(room.width, Math.floor(hex * across)), height = Math.max(room.height, Math.floor(hex * high));
   return { hex, width, height, across, deep, top: (height - hex * high) / 2 + hex * HEADROOM };
 }
@@ -131,9 +133,9 @@ export class MapPainter {
 
   constructor(canvas: HTMLCanvasElement) { this.canvas = canvas; }
 
-  /** Fit the map into this much room. Returns its size. */
-  fit(room: { width: number; height: number }, map: { width: number; height: number }): MapSize {
-    this.size = mapSize(map, room);
+  /** Fit the map into this much room, which it is larger than if its hexes would be smaller than `least`. Returns its size. */
+  fit(room: { width: number; height: number }, map: { width: number; height: number }, least?: number): MapSize {
+    this.size = mapSize(map, room, least);
     const ratio = Math.min(window.devicePixelRatio || 1, 2), { width, height } = this.size;
     Object.assign(this.canvas, { width: width * ratio, height: height * ratio });
     Object.assign(this.canvas.style, { width: `${width}px`, height: `${height}px` });
@@ -265,19 +267,19 @@ export class MapPainter {
       onMap(g, at(q.at), () => { g.beginPath(); g.arc(0, 0, s * 0.6, 0, FULL_TURN); g.strokeStyle = GOODS; g.lineWidth = 2; g.setLineDash([s * 0.2, s * 0.14]); g.stroke(); g.setLineDash([]); });
       if (sameHex(q.at, state.ark) || (place && c.isSeen(place))) continue; // (which has a name there itself)
       if (!place || !c.isNoticed(place)) write(g, '!', x, y + s * 0.26, s * 0.85, GOODS, true); // (or it has a '?')
-      write(g, cardOf(c, q.id).name, x, y + s * 0.84, s * 0.3, GOODS, false, s * 1.75);
+      if (!view.wordless) write(g, cardOf(c, q.id).name, x, y + s * 0.84, s * 0.3, GOODS, false, s * 1.75);
     }
     const home = spotOf(this.patrols.get(state.flagship) ?? hexCentre(state.flagship), size);
     shadow(g, home, 0.6);
     picture(g, view.portraits.ship(c.flagship), home.x, home.y - home.hex * HOVER, home.hex * 1.6, -QUARTER_TURN);
-    write(g, 'Flagship', home.x, home.y + home.hex * 0.82, home.hex * 0.32, DANGER, true);
+    if (!view.wordless) write(g, 'Flagship', home.x, home.y + home.hex * 0.82, home.hex * 0.32, DANGER, true);
 
     // (In the corner of a place it is at, which stays in sight.)
     const ark = spotOf(this.ark, size), { hex: s } = ark, own = c.rules.ark.ship, look = view.ships.find((q) => q.id === own);
     onMap(g, ark, () => glow(g, s * 1.1, 'rgba(95,168,255,0.45)'));
     shadow(g, ark, 0.55);
     if (look) picture(g, view.portraits.ship(look), ark.x, ark.y - s * HOVER, s * 1.5, this.ark.turn);
-    if (!c.placeAt(state.ark)) write(g, 'Ark', ark.x, ark.y + s * 0.88, s * 0.34, '#bfe0ff', true);
+    if (!view.wordless && !c.placeAt(state.ark)) write(g, 'Ark', ark.x, ark.y + s * 0.88, s * 0.34, '#bfe0ff', true);
     this.tracked.forEach((q, i) => q.readings!.forEach((r) => {
       const { x, y, hex } = at(r);
       write(g, String(r.away), x + hex * (i % 2 ? -0.62 : 0.62), y - hex * 0.36, hex * 0.42, SIGNALS[i % SIGNALS.length].line, true);
@@ -453,7 +455,7 @@ export class MapPainter {
   private paintHome(g: CanvasRenderingContext2D, { id, step }: FactionState, spot: Spot): void {
     const { name, color } = factionCard(this.view!.campaign, id), { x, y, hex: s } = spot;
     onMap(g, spot, () => { g.beginPath(); g.arc(0, 0, s * 0.84, 0, FULL_TURN); g.strokeStyle = color; g.lineWidth = 2.5; g.stroke(); });
-    write(g, `${name.replace(/^The /, '')} ${SIZES.map((_, i) => (i < step ? '●' : '○')).join('')}`, x, linesOver(y, s).faction, s * 0.3, color, true, s * 3);
+    if (!this.view!.wordless) write(g, `${name.replace(/^The /, '')} ${SIZES.map((_, i) => (i < step ? '●' : '○')).join('')}`, x, linesOver(y, s).faction, s * 0.3, color, true, s * 3);
   }
 
   private paintPlace(g: CanvasRenderingContext2D, place: Place, spot: Spot): void {
@@ -486,6 +488,7 @@ export class MapPainter {
     const owner = factionsOf(c).find((f) => sameHex(f.home, place) && kind.homeworld);
     if (owner) this.paintHome(g, owner, spot);
     const fact = factOf(c, place);
+    if (this.view!.wordless) return;
     if (fact) write(g, fact.text, x, linesOver(spot.y, s).fact, s * 0.28, TONES[fact.tone], true);
     write(g, place.name, x, spot.y + s * 0.82, s * 0.3, place.held ? OURS : INK, false, s * 1.75);
   }

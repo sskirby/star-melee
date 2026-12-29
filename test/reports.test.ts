@@ -51,13 +51,13 @@ test('a new campaign is counted with the start it sets off from', async () => {
   const { game: { campaign } } = await openGame({ saved: { 'kirbyMelee.campaignStarts': '{"unlocked":["deserters"]}' } });
   campaign.pickStart('deserters');
   campaign.startNew(7);
-  assert.deepEqual(counted, ['campaign/start', 'campaign/from/deserters']);
+  assert.deepEqual(counted, ['campaign/start', 'campaign/from/deserters', 'campaign/on/normal']);
 });
 
 test('with a tweak to the campaign the start is not counted, as a player may have named it', async () => {
   const { game: { campaign } } = await openGame({ tweaks: { 'config/campaign.json': { start: { metal: 200 } } } });
   campaign.startNew(7);
-  assert.deepEqual(counted, ['campaign/start']);
+  assert.deepEqual(counted, ['campaign/start', 'campaign/on/normal']);
 });
 
 test('a start is counted when it is unlocked, once', async () => {

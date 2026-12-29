@@ -560,6 +560,8 @@ for (const [fleet, dots] of [[4, 1], [5, 2], [8, 0]]) {
 test('the result does not name the empty seat', async () => {
   const { p } = await flown();
   p.destroy(3, 4, 5);
+  p.game.campaign.run!.state.over = null; // (once the campaign is won, the result shows the whole of it instead)
+  p.game.render();
   assert.ok(p.html('id="over"').includes('You, Wing 2 and Wing 3<'), p.html('id="over"'));
 });
 

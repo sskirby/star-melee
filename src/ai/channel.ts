@@ -12,7 +12,7 @@ import type { AIPilot } from '../ai.ts';
 /** Start holding an ability (web, tractor, held beam, light wall) with more energy than this, and then hold on until the battery is dry, or as said below. */
 const HOLD_START_ENERGY = 4;
 /** Web an enemy only while its nose is turned this far from us: slowing one that faces us only steadies its aim. */
-const WEB_FACING_AWAY = fromDegrees(70);
+const WEB_FACING_AWAY = fromDegrees(45);
 /** Web one that is further off than we like to fight only with the energy for this many shots of the main weapon to spare. */
 const WEB_SHOTS_TO_SPARE = 3;
 /** ...and hold it until only that of so many is left, or the web would flicker. */

@@ -21,10 +21,11 @@ import { aim, dominionMoves, type DominionNews, type Hunter } from './dominion.t
 import { openStalls, stallsFit, type Stalls } from './market.ts';
 import { isTrial } from './vault.ts';
 import { FIRST_START, startOf } from './campaign-starts.ts';
+import { isSkill, type Skill } from './skill.ts';
 import { type LastArk, lastArkFits, leftAt, nothingLeft, putWreck, save } from './last-ark.ts';
 import { placesToTell, type RivalNews } from './rival.ts';
 import { drawTerrain, drifted, isSolid, terrainFits, type Terrain } from './terrain.ts';
-import type { CampaignConfig, CampaignGift, CampaignGoods, CampaignGuards, CampaignOption, CampaignPlace, CampaignRefit, CampaignStart, CampaignTerrain, Config, ConvoyGift, FittedShip, GauntletUpgrade, ShipConfig } from './types.ts';
+import type { CampaignConfig, CampaignDifficulty, CampaignGift, CampaignGoods, CampaignGuards, CampaignOption, CampaignPlace, CampaignRefit, CampaignStart, CampaignTerrain, Config, ConvoyGift, FittedShip, GauntletUpgrade, ShipConfig } from './types.ts';
 
 /** A ship of the ark's fleet, with the crew it has left. */
 export interface FleetShip {
@@ -151,8 +152,13 @@ export interface CampaignState {
   rebels?: string[];
   /** The way it set off (`id` of a start in the rules). The one that is open to all, if left out. */
   start?: string;
+  /** How hard it is, if that isn't normal. */
+  difficulty?: Exclude<Skill, 'normal'>;
   /** How many quests were finished. */
   questsDone?: number;
+  /** How many ships of the fleet were lost (`shipsLost` below), and the names of the aces who were lost with theirs: in a campaign from before those were kept, only since then. */
+  shipsLost?: number;
+  acesLost?: string[];
   /** Parts that it was given for being from before they were bought (see `grows`). */
   given?: string[];
   /** It was played with tweaked rules or ships at some time, so it unlocks no start. */
@@ -279,6 +285,13 @@ export const MOST_LAUNCHES = 3;
 export type CampaignRules = CampaignConfig & Pick<Config['missions'], 'convoys' | 'tugs' | 'wards'>;
 export const campaignRules = ({ campaign, missions: { convoys, tugs, wards } }: Pick<Config, 'campaign' | 'missions'>): CampaignRules => ({ ...campaign, convoys, tugs, wards });
 
+/** How many ships of the fleet were lost. (In a campaign from before they were counted, the wrecks that it knows of.) */
+export const shipsLost = (state: CampaignState): number => state.shipsLost ?? state.wrecked?.length ?? 0;
+
+const NORMAL: CampaignDifficulty = { enemySkill: 0, alarmMultiplier: 1 };
+/** What a difficulty changes. Normal is the rules as they are. */
+export const difficultyOf = (rules: CampaignConfig, difficulty: Skill = 'normal'): CampaignDifficulty => (difficulty === 'normal' ? NORMAL : rules.difficulty[difficulty]);
+
 export class Campaign {
   readonly rules: CampaignRules;
   readonly ships: readonly ShipConfig[];
@@ -288,6 +301,8 @@ export class Campaign {
   readonly improvements: readonly Improvement[];
   /** All that a ship of its own can get, as an ace. */
   readonly perks: readonly GauntletUpgrade[];
+  /** What the difficulty changes. */
+  get difficulty(): CampaignDifficulty { return difficultyOf(this.rules, this.state.difficulty); }
   /** How many players fly the battles to come: each has a ship in it from the start, whatever launch bays there are. */
   get pilots(): number { return this.state.pilots ?? 1; }
   set pilots(n: number) { if (n === 2) this.state.pilots = 2; else delete this.state.pilots; }
@@ -302,8 +317,8 @@ export class Campaign {
     this.perks = perksOf(rules, upgrades);
   }
 
-  /** A new campaign, on the map that this seed gives. `from`: how it sets off. `last`: what is left of the last ark, for the player to find. */
-  static start(rules: CampaignRules, ships: readonly ShipConfig[], seed: number, upgrades: readonly GauntletUpgrade[] = [], from: CampaignStart = startOf(rules, undefined), last?: LastArk): Campaign {
+  /** A new campaign, on the map that this seed gives, which is the same on every `difficulty`. `from`: how it sets off. `last`: what is left of the last ark, for the player to find. */
+  static start(rules: CampaignRules, ships: readonly ShipConfig[], seed: number, upgrades: readonly GauntletUpgrade[] = [], from: CampaignStart = startOf(rules, undefined), last?: LastArk, difficulty: Skill = 'normal'): Campaign {
     const rng = makeRng(seed), { width, height } = rules.map;
     // The ark starts at the left, in the middle rows, and the flagship is at the right.
     const ark = { row: Math.floor(rng.range(height * 0.3, height * 0.7)), col: 1 };
@@ -327,6 +342,7 @@ export class Campaign {
       terrain: drawTerrain(rules, places, ark, flagship, seed),
       ...(wreck ? { lastArk: structuredClone(last) } : {}),
       ...(from.id === FIRST_START ? {} : { start: from.id }),
+      ...(difficulty === 'normal' ? {} : { difficulty }),
       ...(refits.length ? { refits: refits.map((r) => r.id) } : {}),
       ...(factions.length ? { factions } : {}),
     }, upgrades);
@@ -903,11 +919,12 @@ export class Campaign {
   /** At how many wins this ship gets its next perk, if it does. */
   nextRank({ name, wins = 0 }: FleetShip): number | undefined { return name ? this.rules.aces.ranks.toSorted((a, b) => a - b).find((n) => n > wins) : this.winsForAce; }
 
-  /** Make a ship an ace: it gets a name that no other has, and perks to choose one of. */
+  /** Make a ship an ace: it gets a name that no other has (nor had, if there is one), and perks to choose one of. */
   private honour(ship: FleetShip): Ace {
     const { names } = this.rules.aces, taken = [...this.allShips, ...this.state.waiting ?? [], ...this.state.lastArk?.ace ? [this.state.lastArk.ace] : []].map((s) => s.name), rng = this.aceRng(ship);
-    const good = names.filter(Boolean), open = good.filter((n) => !taken.includes(n));
-    ship.name = shuffled(open.length ? open : good, rng)[0] ?? this.shipOf(ship.id)!.name;
+    const good = names.filter(Boolean), notIn = (those: (string | undefined)[]) => good.filter((n) => !those.includes(n));
+    const [open] = [notIn([...taken, ...this.state.acesLost ?? []]), notIn(taken), good].filter((some) => some.length > 0);
+    ship.name = shuffled(open ?? [], rng)[0] ?? this.shipOf(ship.id)!.name;
     this.offerPerks(ship, rng);
     return { id: ship.id, name: ship.name };
   }
@@ -1146,7 +1163,7 @@ export class Campaign {
     if (state.probes && left - extra < this.ark.probes && state.turn >= next) state.probes = { ...state.probes, left: left + 1, next: state.turn + probes.every };
     if (calms) this.alert(-calms);
     const odd = hasOdd(this);
-    if (!calms) this.alert(this.refits.reduce((n, r) => n * (r.alarm ?? 1), this.rules.alarm.eachTurn));
+    if (!calms) this.alert(this.refits.reduce((n, r) => n * (r.alarm ?? 1), this.rules.alarm.eachTurn * this.difficulty.alarmMultiplier));
     const came = nextTurn(this);
     openStalls(this);
     const news = dominionMoves(this), all = both(both(came, news.came ?? null), this.board());
@@ -1279,7 +1296,7 @@ function fits(s: CampaignState, rules: CampaignConfig, ships: readonly ShipConfi
     ? fleet && s.places.some((p) => p.goal && sameHex(p, cause.caughtBy) && kind(p)?.moves && fightOf(p) >= 0)
     : !!here && !here.held && here.guards[cause.option]?.length > 0 && (fleet || (here.guards[cause.option].length === 1 && isTrial(kind(here)!, cause.option))));
   return s.version === 1 && s.width === width && [s.seed, s.turn, s.moved, s.battles].every(count) && [s.metal, s.crew, s.alarm].every(amount)
-    && typeof s.acted === 'boolean' && [undefined, true].includes(s.busy) && [undefined, true].includes(s.grows) && [undefined, true].includes(s.sized) && [undefined, 2].includes(s.pilots) && ['string', 'undefined'].includes(typeof s.start) && (s.questsDone === undefined || count(s.questsDone)) && partIds(s.given ?? []) && [undefined, true].includes(s.tweaked) && (s.waiting ?? []).every((f) => !!f.name && aceFits(f)) && [undefined, true].includes(s.odd) && [s.ark, s.from, s.flagship].every(onMap)
+    && typeof s.acted === 'boolean' && [undefined, true].includes(s.busy) && [undefined, true].includes(s.grows) && [undefined, true].includes(s.sized) && [undefined, 2].includes(s.pilots) && ['string', 'undefined'].includes(typeof s.start) && (s.difficulty === undefined || isSkill(s.difficulty)) && count(s.shipsLost ?? 0) && (s.acesLost ?? []).every((name) => typeof name === 'string') && (s.questsDone === undefined || count(s.questsDone)) && partIds(s.given ?? []) && [undefined, true].includes(s.tweaked) && (s.waiting ?? []).every((f) => !!f.name && aceFits(f)) && [undefined, true].includes(s.odd) && [s.ark, s.from, s.flagship].every(onMap)
     && shipIds(s.fleet.map((f) => f.id)) && s.fleet.every((f) => Number.isFinite(f.crew) && f.crew > 0)
     && [...s.fleet, ...quests.flatMap((q) => q.lent ?? q.entered ?? [])].every(aceFits) && partIds([...s.refits ?? [], ...s.plans ?? []])
     && (s.fallen === undefined || (typeof s.fallen.name === 'string' && ['string', 'undefined'].includes(typeof s.fallen.perk) && (s.fallen.wins === undefined || count(s.fallen.wins)))) && (s.lastArk === undefined || lastArkFits(s.lastArk))
