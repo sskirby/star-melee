@@ -55,20 +55,23 @@ test('each picked ship\'s card stands beside its own column, follows the keys, a
   await expect(page.locator('.picked-sheet')).toHaveCount(0);
 });
 
-test('every ship\'s card fits beside the columns, over nothing else', async ({ page }) => {
+// (One test for all the ships at all the sizes, as opening the game and trying every ship takes seconds.)
+test('every ship\'s card fits beside the columns, over nothing else, and all start at the same height', async ({ page }) => {
   await openGame(page);
-  for (const [width, height] of [[1024, 768], [1280, 720], [1340, 650], [1366, 650], [1920, 1080]]) {
+  for (const [width, height] of [[1024, 650], [1024, 768], [1280, 720], [1340, 650], [1366, 650], [1920, 1080]]) {
     await page.setViewportSize({ width, height });
     const wrong = await page.evaluate(() => {
-      const k = window.kirbyMelee, wrong: string[] = [];
+      const k = window.kirbyMelee, wrong: string[] = [], tops = new Set<number>();
       const box = (sel: string) => document.querySelector(sel)!.getBoundingClientRect();
       for (const s of k.config.ships) {
         for (const i of [0, 1]) k.choose(i, s.id);
         for (const i of [0, 1]) {
           const el = document.querySelector<HTMLElement>(`.picked-sheet.p${i}`)!, c = el.getBoundingClientRect();
-          if (c.width < (innerWidth < 1340 ? 150 : 265)) wrong.push(`${s.id} ${i}: ${c.width} px wide`);
+          if (c.width < (innerWidth < 1280 ? 150 : 260)) wrong.push(`${s.id} ${i}: ${c.width} px wide`);
+          tops.add(c.top);
+          if (innerWidth >= 1280 && ('brief' in el.dataset || 'bare' in el.dataset)) wrong.push(`${s.id} ${i}: without its picture or its words`);
           if (c.left < 0 || c.top < 0 || c.right > innerWidth || c.bottom > innerHeight || el.scrollHeight > el.clientHeight || el.scrollWidth > el.clientWidth) wrong.push(`${s.id} ${i}: cut short`);
-          for (const sel of ['[data-player="0"]', '[data-player="1"]', '#mode-tabs', '#btn-fight', '#sound-toggle']) {
+          for (const sel of ['[data-player="0"]', '[data-player="1"]', '#mode-tabs', '#btn-fight', '#btn-how', '#arena-link', '#btn-settings', '#sound-toggle']) {
             const b = box(sel);
             if (c.left < b.right && c.right > b.left && c.top < b.bottom && c.bottom > b.top) wrong.push(`${s.id} ${i}: over ${sel}`);
           }
@@ -82,14 +85,68 @@ test('every ship\'s card fits beside the columns, over nothing else', async ({ p
           }
         }
       }
+      if (tops.size > 1) wrong.push(`their tops move: ${[...tops]}`);
       return wrong;
     });
     expect(wrong, `${width}x${height}`).toEqual([]);
   }
 });
 
-test('a narrow card has its stats in one column, and leaves out the words in a window too short for them', async ({ page }) => {
+/** The ships whose card doesn't show all there is (`less`), and where the cards start that aren't level with the columns (`off`). */
+const cards = (page: Page) => page.evaluate(() => {
+  const k = window.kirbyMelee, less: string[] = [], off: number[] = [], column = document.querySelector('.player')!.getBoundingClientRect().top;
+  for (const { id } of k.config.ships) {
+    k.choose(0, id);
+    const el = document.querySelector<HTMLElement>('.picked-sheet.p0')!, { top } = el.getBoundingClientRect();
+    if ('brief' in el.dataset || 'bare' in el.dataset || el.scrollHeight > el.clientHeight) less.push(id);
+    if (Math.abs(top - column) > 1) off.push(top);
+  }
+  return { less, off };
+});
+
+for (const [what, width, height] of [['a laptop\'s window', 1280, 720], ['a narrow window that is high enough', 1024, 1200]] as const) test(`in ${what} every ship's card is whole`, async ({ page }) => {
+  await page.setViewportSize({ width, height });
+  await openGame(page);
+  expect((await cards(page)).less).toEqual([]);
+});
+
+test('in a laptop\'s window the cards are level with the lists', async ({ page }) => {
   await page.setViewportSize({ width: 1280, height: 720 });
+  await openGame(page);
+  expect((await cards(page)).off).toEqual([]);
+});
+
+test('a card leaves out no more where scroll bars take room', async ({ page, playwright, launchOptions, baseURL }) => {
+  /** What each ship's card goes without, in this page. */
+  const without = async (page: Page) => {
+    await page.setViewportSize({ width: 1024, height: 768 });
+    await openGame(page);
+    return page.evaluate(() => window.kirbyMelee.config.ships.map(({ id }) => {
+      window.kirbyMelee.choose(0, id);
+      return [id, ...Object.keys(document.querySelector<HTMLElement>('.picked-sheet.p0')!.dataset)].join(' ');
+    }));
+  };
+  const browser = await playwright.chromium.launch({ ...launchOptions, ignoreDefaultArgs: ['--hide-scrollbars'] }), withBars = await browser.newPage({ baseURL });
+  try {
+    const left = await without(withBars);
+    expect(await withBars.locator('#players .ships').first().evaluate((el: HTMLElement) => el.offsetWidth - el.clientWidth), 'there are scroll bars').toBeGreaterThan(5);
+    expect(left).toEqual(await without(page));
+  } finally { await browser.close(); }
+});
+
+test('in a window of 1280 px no ship in the lists needs a line more for the wider cards', async ({ page }) => {
+  await openGame(page);
+  const heights = async (width: number) => {
+    await page.setViewportSize({ width, height: 720 });
+    return column(page, 0).locator('.ships li').evaluateAll((rows) => rows.map((r) => (r as HTMLElement).offsetHeight));
+  };
+  const wide = await heights(1400), narrow = await heights(1280);
+  expect(narrow.length).toBe(wide.length);
+  expect(narrow.flatMap((height, i) => (height > wide[i]! ? [`row ${i}: ${height} px, not ${wide[i]}`] : []))).toEqual([]);
+});
+
+test('a narrow card has its stats in one column, and leaves out the words in a window too short for them', async ({ page }) => {
+  await page.setViewportSize({ width: 1200, height: 900 });
   await openGame(page);
   await choose(page, 'bastion_carrier', 'iron_swarm');
   const lefts = () => card(page, 0).locator('.stat').evaluateAll((stats) => new Set(stats.map((s) => Math.round(s.getBoundingClientRect().left))).size);

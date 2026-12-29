@@ -367,7 +367,7 @@ test('the menu says which AI model leads the pilot arena, with a link there, but
   const p = await openGame(), link = () => p.all('id="arena-link"');
   assert.match(link()[0], /href="arena.html"/);
   const best = Math.max(...ARENA_PILOTS.filter((x) => x.maker).map((x) => x.rating)), { name } = ARENA_PILOTS.find((x) => x.maker && x.rating === best)!;
-  assert.equal(words(link()[0]), `AI pilot arena ${name} leads the ${ARENA_PILOTS.filter((x) => x.maker).length} AI models`);
+  assert.equal(words(link()[0]), `AI pilot arena ${name} leads`);
   goOnline(p);
   assert.deepEqual(link(), [], 'it would leave the game');
 });

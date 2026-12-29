@@ -299,6 +299,9 @@ export function SheetBox({ color, seeThrough, className, style, ...props }: Comp
                             color && 'border-t-3 border-t-(--pc)', className)} />;
 }
 
+/** A column of the menu, 380 px wide elsewhere, that makes room for the picked ships' cards beside the two: from 1280 px for cards with their stats in two columns. The same in all modes, so that switching moves nothing. */
+export const COLUMN_BESIDE_CARDS = 'min-[960px]:max-[1110px]:w-[calc(50vw-175px)] min-[1280px]:max-[1328px]:w-[calc(50vw-284px)] min-[1280px]:max-[1328px]:px-2.5';
+
 /** A scrolling column of cards. */
 export const CardList = ({ className, children, ref }: Children & { className: string; ref?: Ref<HTMLUListElement> }) =>
   <ul ref={ref} className={cx('flex flex-col gap-1.5 overflow-y-auto', className)}>{children}</ul>;

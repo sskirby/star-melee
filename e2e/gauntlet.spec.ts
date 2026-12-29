@@ -600,7 +600,7 @@ test('the player\'s keys take the focus back from "End the run"', async ({ page 
   expect(await state(page)).toBe('playing');
 });
 
-for (const [hasTouch, sizes] of [[true, [[667, 311], [844, 390], [1024, 768]]], [false, [[1024, 650], [1280, 720], [1920, 1080]]]] as const) {
+for (const [hasTouch, sizes] of [[true, [[667, 311], [844, 390], [1024, 768]]], [false, [[1024, 650], [1280, 650], [1280, 720], [1366, 650], [1920, 1080]]]] as const) {
   test.describe(hasTouch ? 'on a phone or tablet' : 'on a computer', () => {
     test.use({ hasTouch, isMobile: hasTouch });
 

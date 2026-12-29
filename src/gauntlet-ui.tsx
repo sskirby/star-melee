@@ -6,7 +6,7 @@ import type { ComponentPropsWithRef, KeyboardEvent as ReactKeyboardEvent, Pointe
 import { keyLabel } from './key-letters.ts';
 import { SKILL_NAMES } from './skill.ts';
 import { scoreText } from './teams.ts';
-import { Badge, Button, Card, CardList, cx, Detail, Hint, HoldButton, Note, Overlay, Panel, Role, Sub, SwitchButton, SwitchRow, Title, useKeysTakeFocus } from './ui-kit.tsx';
+import { Badge, Button, Card, CardList, cx, Detail, Hint, HoldButton, Note, Overlay, Panel, Role, Sub, SwitchButton, SwitchRow, Title, useKeysTakeFocus, COLUMN_BESIDE_CARDS } from './ui-kit.tsx';
 import { scrollToShow } from './ui-layout.ts';
 import { dayName } from './day.ts';
 import type { DayList } from './daily.ts';
@@ -50,7 +50,7 @@ function GauntletPanel({ g }: GameProps) {
   const show = (on: boolean) => setEveryone({ ...everyone, [which]: on });
   return (
     // (contain: as tall as the ship list beside it, however long its own list, so that switching lists moves nothing.)
-    <Panel color="var(--color-gold)" id="gauntlet" className={cx('flex w-[380px] flex-col overflow-y-auto px-3.5 py-3 [contain:size] narrow:px-2.5 phone:min-w-0 phone:flex-1 phone:overflow-y-auto phone:px-2.5 phone:py-1.5', !g.touchUi && 'min-[960px]:max-[1110px]:w-[calc(50vw-175px)]' /* as the player's column */)}>
+    <Panel color="var(--color-gold)" id="gauntlet" className={cx('flex w-[380px] flex-col overflow-y-auto px-3.5 py-3 [contain:size] narrow:px-2.5 phone:min-w-0 phone:flex-1 phone:overflow-y-auto phone:px-2.5 phone:py-1.5', !g.touchUi && COLUMN_BESIDE_CARDS)}>
       <div id="run-lists" role="group" aria-label="Best runs" className="mb-1.5 flex flex-none text-sm narrow:text-xs max-[481px]:text-2xs! narrow:[&>button]:px-1 max-[481px]:[&>button]:px-0! phone:text-xs">
         <SwitchButton pressed={!shared} onClick={() => show(false)}>Your best runs</SwitchButton>
         <SwitchButton pressed={shared} onClick={() => show(true)}>Leaderboard</SwitchButton>
@@ -803,7 +803,7 @@ const PlayersSwitch = ({ g }: GameProps) => (
 
 /** What a run for one and one for two have in common. */
 export const RUN_SCREENS = {
-  introClass: 'min-[960px]:max-w-[calc(100vw-338px)]', // between the picked ships' cards, the tall ones of which reach up beside it
+  introClass: 'min-[960px]:max-w-[calc(100vw-338px)] short:min-[1280px]:max-w-[724px]', // between the picked ships' cards, which reach up beside it in a low window
   Options: PlayersSwitch,
   introVaries: true,
   picked: (g) => (g.touchOnly || g.online ? '' : g.coop.together ? 'Two players' : 'One player'),

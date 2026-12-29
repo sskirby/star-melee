@@ -4,7 +4,7 @@ import { useLayoutEffect, useRef, useState, useEffect, useSyncExternalStore } fr
 import { menuScreens } from './mode-screens.ts';
 import { cardRows } from './abilities/index.ts';
 import { shipCard } from './campaign-words.ts';
-import { pickedCardRoom, pickedCardSide, pickedCardTop, placeShipTip, placeTipLeft, ROOM_FOR_CARDS } from './ui-layout.ts';
+import { pickedCardHeights, pickedCardSide, placeShipTip, placeTipLeft, ROOM_FOR_CARDS } from './ui-layout.ts';
 import { short } from './util.ts';
 import { Badge, cx, Picture, SheetBox } from './ui-kit.tsx';
 import type { Game } from './main.ts';
@@ -22,13 +22,15 @@ const useRoomForCards = () => useSyncExternalStore(
 
 /**
  * A sheet too tall for the room it has first does without its picture, then without its words (keeping the numbers, and the
- * picture if that still fits). If the numbers don't fit either, it scrolls.
+ * picture if that still fits), and then sets the numbers closer together. If they don't fit either, it scrolls.
  */
 function fitSheet(el: HTMLElement): void {
-  for (const [brief, bare] of [[false, false], [false, true], [true, false], [true, true]]) {
-    for (const [name, on] of [['brief', brief], ['bare', bare]] as const) if (on) el.dataset[name] = ''; else delete el.dataset[name];
-    if (el.scrollHeight <= el.clientHeight) return;
+  el.style.overflowY = 'hidden'; // (the scroll bar of a try that didn't fit would make the next one narrower)
+  for (const [brief, bare, tight] of [[false, false, false], [false, true, false], [true, false, false], [true, true, false], [true, true, true]]) {
+    for (const [name, on] of [['brief', brief], ['bare', bare], ['tight', tight]] as const) if (on) el.dataset[name] = ''; else delete el.dataset[name];
+    if (el.scrollHeight <= el.clientHeight) break;
   }
+  el.style.overflowY = '';
 }
 
 /** A sheet of the pause screen does without its picture where the picture makes it taller and the screen has to scroll. */
@@ -189,11 +191,9 @@ function PickedSheet({ g, i, s, hovered }: PlayerProps & { s: ShipConfig; hovere
     if (!el || !column) return;
     const screen = { width: window.innerWidth, height: window.innerHeight };
     const { left, width } = pickedCardSide({ column, screen });
-    const link = document.querySelector('#arena-link')?.getBoundingClientRect();
-    const room = pickedCardRoom({ screen, i, under: link && link.width && link.left < left + width && link.right > left ? link.top : undefined });
-    Object.assign(el.style, { left: `${left}px`, width: `${width}px`, maxHeight: `${room.under - room.over}px` });
+    const { top, under } = pickedCardHeights({ column, screen, width });
+    Object.assign(el.style, { left: `${left}px`, width: `${width}px`, top: `${top}px`, maxHeight: `${under - top}px` });
     fitSheet(el);
-    el.style.top = `${pickedCardTop({ height: el.offsetHeight, column, room })}px`;
   };
   useLayoutEffect(place);
   useEffect(() => {
@@ -202,7 +202,7 @@ function PickedSheet({ g, i, s, hovered }: PlayerProps & { s: ShipConfig; hovere
     return () => { window.removeEventListener('resize', place); document.removeEventListener('scroll', place, true); };
   }, []);
   return (
-    <SheetBox ref={box} color={g.colors[i]} data-ship={s.id} className={cx('picked-sheet fixed z-4 overflow-y-auto', `p${i}`, hovered && 'hovered')}>
+    <SheetBox ref={box} color={g.colors[i]} data-ship={s.id} className={cx('picked-sheet fixed z-4 overflow-y-auto px-2.5!', `p${i}`, hovered && 'hovered')}>
       <div className="@container"><ShipSheet g={g} s={s} /></div>
     </SheetBox>);
 }
@@ -215,13 +215,13 @@ const COLUMN_CHARS = 18;
 function Stat({ label, v, unit }: { label: string; v: unknown; unit?: string }) {
   const value = fmt(v, unit);
   return (
-    <div className={cx('stat flex justify-between gap-x-2 border-b border-rule leading-[18px] @max-[240px]:flex-wrap', label.length + value.length > COLUMN_CHARS && 'col-span-2 @max-[240px]:col-span-1')}>
+    <div className={cx('stat flex justify-between gap-x-2 border-b border-rule leading-[18px] in-data-tight:leading-[15px] @max-[230px]:flex-wrap', label.length + value.length > COLUMN_CHARS && 'col-span-2 @max-[230px]:col-span-1')}>
       <span className="opacity-65">{label}</span>
       <span className={cx('ml-auto min-w-0 text-right wrap-anywhere', value.length <= COLUMN_CHARS && 'font-bold', value.length <= 6 && 'flex-none' /* beside a long label, the label wraps instead */)}>{value}</span>
     </div>);
 }
 /** Dense: a short stat moves up into the gap that a full-width one leaves beside the stat before it. A narrow card (PickedSheet, the only one that is a container) has one column. */
-const STATS = 'grid grid-flow-dense grid-cols-2 gap-x-3.5 @max-[240px]:grid-cols-1';
+const STATS = 'grid grid-flow-dense grid-cols-2 gap-x-3.5 @max-[230px]:grid-cols-1';
 
 function AbilitySheet({ slot, ab }: { slot: string; ab: Ability | undefined }) {
   if (!ab) return null;
@@ -250,7 +250,7 @@ function SheetPicture({ g, s }: GameProps & { s: ShipConfig }) {
     return () => clearTimeout(due);
   }, [s.id, g.config.ships, url]);
   // (A narrow card has no room beside the name, so there it stands over it. One too tall goes without: fitSheet.)
-  const size = 'float-right ml-2 size-[72px] in-data-brief:size-12 @max-[240px]:float-none @max-[240px]:mx-auto @max-[240px]:ml-auto @max-[240px]:block @max-[240px]:size-14 in-data-bare:[display:none]!';
+  const size = 'float-right ml-2 size-[72px] in-data-brief:size-12 @max-[230px]:float-none @max-[230px]:mx-auto @max-[230px]:ml-auto @max-[230px]:block @max-[230px]:size-14 in-data-bare:[display:none]!';
   return <Picture url={url} className={cx('portrait', size)} />;
 }
 
