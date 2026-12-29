@@ -87,6 +87,23 @@ test('the stick turns the ship to where it points and thrusts when pushed far; b
   await expect(page.locator('#touch-controls')).toBeHidden();
 });
 
+// (That Safari then stays on the page was seen in Apple's simulator: Chromium has no such swipe.)
+for (const [where, x] of [['at the very edge', 3], ['on the resting stick', 24]] as const) test(`a thumb that lands near the left edge, ${where}, steers and is refused to Safari, which would go back a page`, async ({ page }) => {
+  await openGame(page);
+  await page.evaluate(() => {
+    const k = window.kirbyMelee;
+    k.startMatch({ ships: [k.config.ships[0].id, k.config.ships[1].id], humans: [true, false], seed: 7 });
+    window.addEventListener('touchstart', (e) => { document.body.dataset.refused = String(e.defaultPrevented); });
+  });
+  await tick(page);
+  const cdp = await page.context().newCDPSession(page);
+  const { y } = await centre(page, '#touch-rest > div');
+  await touch(cdp, 'touchStart', [{ x, y, id: 1 }]);
+  await touch(cdp, 'touchMove', [{ x: x + 70, y, id: 1 }]);
+  await expect.poll(() => held(page)).toMatchObject({ thrust: true });
+  await expect(page.locator('body')).toHaveAttribute('data-refused', 'true');
+});
+
 test('the special button holds the ship\'s special for as long as it is pressed', async ({ page }) => {
   await openGame(page);
   await page.evaluate(() => {

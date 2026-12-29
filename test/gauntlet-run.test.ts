@@ -191,6 +191,12 @@ test('after the choice comes the fight that was announced', async () => {
   assert.equal(p.text('run-line'), `Stop 2 of 8 · ${points} points`);
 });
 
+test('crew stolen past the full number is told as more than usual', async () => {
+  const p = await firstFight({ ship: 'mire_leech' });
+  win(p, 25);
+  p.assertSays('gauntlet-between', 'Mire Leech: 25 crew, 5 more than its usual 20.');
+});
+
 test('a repair brings back no more crew than the ship has room for', async () => {
   const p = await choosing();
   take(p, 'Repair');

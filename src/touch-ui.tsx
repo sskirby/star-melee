@@ -57,6 +57,9 @@ export const PauseButton = ({ g }: { g: Game }) => (
           onTouchEnd={(e) => { e.preventDefault(); if (endedOn(e)) g.pauseOrWait(); }}
           onClick={() => g.pauseOrWait()}>II</button>);
 
+/** How near the left edge of the page, in px, Safari takes a thumb that is dragged to the right for a swipe back to the page before (seen up to 6 px in Apple's simulator, iOS 27.3), with room to spare. */
+const SWIPE_BACK = 25;
+
 /**
  * The aiming stick. It floats: it centres where the thumb lands in the lower
  * left of the screen, and follows a thumb that drags past its ring. Pointing
@@ -66,6 +69,12 @@ function AimStick({ thrust, hold, used }: { thrust: boolean; hold: (change: Part
   const area = useRef<HTMLDivElement>(null);
   const finger = useRef<number | null>(null);
   const [pos, setPos] = useState<StickPosition | null>(null);
+  // Refusing the touch keeps Safari from leaving the fight. (Not onTouchStart, as React's listeners are passive and can't refuse. The pointer events below come all the same.)
+  useEffect(() => {
+    const el = area.current!, stay = (e: TouchEvent) => { if (e.changedTouches[0].clientX < SWIPE_BACK) e.preventDefault(); };
+    el.addEventListener('touchstart', stay, { passive: false });
+    return () => el.removeEventListener('touchstart', stay);
+  }, []);
   const at = (e: ReactPointerEvent): Point => {
     const r = area.current!.getBoundingClientRect();
     return { x: e.clientX - r.left, y: e.clientY - r.top };
@@ -96,7 +105,7 @@ function AimStick({ thrust, hold, used }: { thrust: boolean; hold: (change: Part
             <Ring at={pos.centre} r={STICK.thrustRadius} className="border border-dashed border-(--pc)/50" />
             <Ring at={pos.thumb} r={22} className={cx('knob border-2 border-(--pc)', thrust ? 'thrusting bg-(--pc)/60' : 'bg-space/60')} />
           </>
-        : <div id="touch-rest" className="absolute bottom-6 left-[max(24px,env(safe-area-inset-left))] flex flex-col items-center gap-1 opacity-60 data-over-ship:opacity-0">
+        : <div id="touch-rest" /* (lets touches through: it goes as a thumb lands, and a touch on what has gone reaches nobody) */ className="pointer-events-none absolute bottom-6 left-[max(24px,env(safe-area-inset-left))] flex flex-col items-center gap-1 opacity-60 data-over-ship:opacity-0">
             <div className="rounded-full border-2 border-dashed border-(--pc)/60" style={{ width: STICK.ringRadius * 2, height: STICK.ringRadius * 2 }} />
             <span className="text-2xs">Drag to aim · farther to thrust</span>
           </div>}
