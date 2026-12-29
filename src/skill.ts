@@ -6,6 +6,7 @@
 // Pure data: no three.js, so the headless simulator can use it too.
 
 import type { GameConfig, SkillLevel } from './types.ts';
+import { clamp } from './util.ts';
 
 export type Skill = 'easy' | 'normal' | 'hard';
 
@@ -16,6 +17,9 @@ export const SKILLS: readonly Skill[] = ['easy', 'normal', 'hard'];
 export const SKILL_NAMES: Readonly<Record<Skill, string>> = { easy: 'Easy', normal: 'Normal', hard: 'Hard' };
 
 export const isSkill = (v: unknown): v is Skill => (SKILLS as readonly unknown[]).includes(v);
+
+/** The level that is this many above it, or below it: none is above hard or below easy. */
+export const skillAbove = (skill: Skill, by: number): Skill => SKILLS[clamp(SKILLS.indexOf(skill) + by, 0, SKILLS.length - 1)];
 
 const NORMAL: SkillLevel = { reactionTimeMultiplier: 1, aimErrorMultiplier: 1, energyShare: 1, leadsExactly: false };
 
