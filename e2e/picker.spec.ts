@@ -140,7 +140,9 @@ test('in a window of 1280 px no ship in the lists needs a line more for the wide
     await page.setViewportSize({ width, height: 720 });
     return column(page, 0).locator('.ships li').evaluateAll((rows) => rows.map((r) => (r as HTMLElement).offsetHeight));
   };
-  expect(await heights(1280)).toEqual(await heights(1400));
+  const wide = await heights(1400), narrow = await heights(1280);
+  expect(narrow.length).toBe(wide.length);
+  expect(narrow.flatMap((height, i) => (height > wide[i]! ? [`row ${i}: ${height} px, not ${wide[i]}`] : []))).toEqual([]);
 });
 
 test('a narrow card has its stats in one column, and leaves out the words in a window too short for them', async ({ page }) => {
