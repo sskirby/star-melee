@@ -8,7 +8,7 @@ import { canHelp, hasHelp, HELP_KINDS, nextInReserve, type HelpKind } from './ar
 import { clickOf, isAgain, type Click } from './double-clicks.ts';
 import { keyLabel } from './key-letters.ts';
 import { hexAt, MapPainter, placeOf, type MapSize } from './campaign-map.ts';
-import { actionsAt, atOnceText, battleResult, END_TURN, enteredText, goodsText, hasWorkLeft, HEADED, hexInfo, inSentence, mayEndTurn, nextShipText, ODD, oddText, SIGNAL, signalText, outcomeText, partText, pickText, progressText, startText, PROBE_TEXT, probeWayText, scansText, shipsLeft, trialResult, trustText, turnsText, whyNot, type MapAction, placesWithFact, type HexInfo, lotText, marketNews, marketText, newGoodsText } from './campaign-words.ts';
+import { actionsAt, alarmSteps, alarmText, atOnceText, battleResult, END_TURN, enteredText, goodsText, hasWorkLeft, HEADED, hexInfo, inSentence, mayEndTurn, nextShipText, ODD, oddText, SIGNAL, signalText, outcomeText, partText, pickText, progressText, startText, PROBE_TEXT, probeWayText, scansText, shipsLeft, trialResult, trustText, turnsText, whyNot, type MapAction, placesWithFact, type HexInfo, lotText, marketNews, marketText, newGoodsText } from './campaign-words.ts';
 import { isOpen, startsOf } from './campaign-starts.ts';
 import { buy, canBuy, canPay, isOfUse, marketOf, onTheTable, swapGoods, swapPlans, type Lot } from './market.ts';
 import { shipTrade } from './rival.ts';
@@ -128,6 +128,7 @@ function campaignNews(g: Game): string {
 
 const unlockedText = ({ campaign: { unlockedNow } }: Game): string => (unlockedNow.length ? `You unlocked ${unlockedNow.length > 1 ? 'new starts' : 'a new start'} for your next campaigns: ${listed(unlockedNow.map((s) => s.name))}.` : '');
 const news = (g: Game): string => [g.campaign.news && outcomeText(g.campaign.news, (id) => g.shipById(id), g.config.campaign.quests.list),
+  g.campaign.alarmedNow,
   g.campaign.leaves && 'What is left of your ark will be on your next map. Look for the wreck.', unlockedText(g)].filter(Boolean).join(' ');
 
 type List = NonNullable<Game['campaign']['list']> | 'improvements' | 'probe';
@@ -187,15 +188,17 @@ const Amount = ({ id, n, each, label, className }: { id: string; n: number; each
 function TopBar({ g, c }: MapProps) {
   const { turn, metal, crew, alarm } = c.state, { max } = c.rules.alarm, { income } = c;
   return (
-    <div className="flex flex-none flex-wrap items-center gap-x-6 gap-y-1 border-b border-line bg-panel px-4 py-2 tabular-nums phone:gap-x-4 phone:px-3 phone:py-1 phone:text-xs">
+    <div className="flex flex-none flex-wrap items-center gap-x-6 gap-y-1 border-b border-line bg-panel px-4 py-2 tabular-nums phone:flex-nowrap phone:gap-x-4 phone:px-3 phone:py-1 phone:text-xs">
       <span className="whitespace-nowrap">Turn <b className="text-lg phone:text-md">{turn}</b></span>
       <Amount id="map-metal" n={metal} each={income.metal} label="metal" className="text-gold" />
       <Amount id="map-crew" n={crew} each={income.crew} label="crew" className="text-crew" />
-      <span id="map-alarm" className="flex items-center gap-2 whitespace-nowrap" title="When it is full, the flagship leaves home to hunt you down.">Alarm
-        <span className="block h-2 w-28 overflow-hidden rounded-sm bg-track phone:w-16"><span className="block h-full bg-muted" style={{ width: `${(100 * alarm) / max}%` }} /></span>
-        {Math.floor(alarm)} of {max}
+      <span id="map-alarm" className="flex min-w-0 items-center gap-2 whitespace-nowrap" title="When it is full, the flagship leaves home to hunt you down.">Alarm
+        <span className="relative block h-2 w-28 flex-none overflow-hidden rounded-sm bg-track phone:w-16"><span className="block h-full bg-muted" style={{ width: `${(100 * alarm) / max}%` }} />
+          {alarmSteps(c.rules).filter((s) => s.at > 0 && s.at < max).map(({ at, who }) => <span key={who} className="alarm-step absolute inset-y-0 w-0.5 bg-gold" style={{ left: `${(100 * at) / max}%` }} />)}
+        </span>
+        <span className="flex-none">{Math.floor(alarm)} of {max}</span> <small className="min-w-0 truncate opacity-70">{alarmText(c)}</small>
       </span>
-      <Button id="btn-map-menu" className="ml-auto phone:py-1" onClick={() => g.showMenu()}>Menu {!g.touchUi && <small>(Esc)</small>}</Button>
+      <Button id="btn-map-menu" className="ml-auto flex-none phone:py-1" onClick={() => g.showMenu()}>Menu {!g.touchUi && <small>(Esc)</small>}</Button>
     </div>);
 }
 
@@ -385,9 +388,16 @@ function FleetList({ g, c }: MapProps) {
 /** More than this don't fit under a ship's picture. */
 const MOST_STARS = 4;
 
+/** What a screen reader calls a ship of the fleet in the names of its buttons: two of a kind are told apart by their docks. */
+function dockName(c: Campaign, ship: FleetShip): string {
+  const { name } = c.builtAs(ship);
+  return c.state.fleet.filter((other) => c.builtAs(other).name === name).length > 1 ? `${name} in dock ${c.state.fleet.indexOf(ship) + 1}` : name;
+}
+
 function FleetCard({ g, c, f, role, at }: MapProps & { f: FleetShip; role: string; /** Its place in the fleet. */ at: number }) {
   const { blue: colors } = g.config.game.render.teamColors; // (as in the battle)
   const s = c.builtAs(f), short = c.shortOf(f), perks = c.perksOf(f), wins = c.winsForAce, rank = f.name ? c.nextRank(f) : undefined, kind = g.shipById(f.id)!.name;
+  const called = dockName(c, f);
   return (
     <Card data-tip-ship={s.id} data-tip-own={c.state.fleet.indexOf(f)} className="flex items-center gap-2 px-2! py-1!">
       <span className="relative flex-none">
@@ -401,11 +411,11 @@ function FleetCard({ g, c, f, role, at }: MapProps & { f: FleetShip; role: strin
         {(perks.length > 0 || c.improvementsOf(s.id).length > 0) && <div className="mt-0.5 leading-none"><Improvements c={c} id={s.id} own={perks} /></div>}
       </div>
       <span data-no-tip className="flex flex-none gap-1">
-        {!c.state.battle && <CrewButton need={short} has={c.state.crew} title={`Send up to ${short} people from the ark`} onClick={() => g.campaign.onFleet((x) => x.fill(f))} />}
+        {!c.state.battle && <CrewButton need={short} has={c.state.crew} title={`Send up to ${short} people from the ark`} aria-label={short ? `Crew +${Math.min(short, c.state.crew)}, ${called}` : `Full, ${called}`} onClick={() => g.campaign.onFleet((x) => x.fill(f))} />}
         {g.campaign.twoFly && !c.state.battle && c.state.fleet.length > 1 && ([0, 1] as const).map((p) => (
           <Button key={p} className={cx(SMALL, 'font-bold text-(--pc) aria-pressed:border-(--pc) aria-pressed:bg-(--pc) aria-pressed:text-black')} style={playerColor(colors[p])}
-                  aria-pressed={at === p} aria-label={`Player ${p + 1} flies this ship`} title={`Player ${p + 1} flies this one`} onClick={() => g.campaign.onFleet((x) => x.assign(f, p))}>P{p + 1}</Button>))}
-        {!g.campaign.twoFly && at > 0 && !c.state.battle && <Button className={SMALL} title="Put this ship first: the one you fly" onClick={() => g.campaign.onFleet((x) => x.lead(f))}>Lead</Button>}
+                  aria-pressed={at === p} aria-label={`Player ${p + 1} flies the ${called}`} title={`Player ${p + 1} flies this one`} onClick={() => g.campaign.onFleet((x) => x.assign(f, p))}>P{p + 1}</Button>))}
+        {!g.campaign.twoFly && at > 0 && !c.state.battle && <Button className={SMALL} title="Put this ship first: the one you fly" aria-label={`Lead with the ${called}`} onClick={() => g.campaign.onFleet((x) => x.lead(f))}>Lead</Button>}
       </span>
     </Card>);
 }
@@ -580,7 +590,7 @@ function TradePanel({ g, c }: MapProps) {
             <Card key={i} data-tip-ship={f.id} data-tip-own={i} className="flex items-center gap-2 px-2! py-1!">
               <ShipPicture g={g} s={g.shipById(f.id)!} className="size-11 flex-none phone:size-8" />
               <div className="min-w-0 flex-1"><div className="font-semibold">{f.name && <span className="text-gold" title="An ace">★ </span>}{s.name} <Improvements c={c} id={f.id} own={perks} /></div><Detail>{f.crew} of {s.crew} crew</Detail></div>
-              <span data-no-tip><Button id={`trade-ship-${i}`} className="px-2.5 py-1" aria-label={`Give the ${s.name}`} onClick={() => g.campaign.tradeShip(f)}>Give</Button></span>
+              <span data-no-tip><Button id={`trade-ship-${i}`} className="px-2.5 py-1" aria-label={`Give the ${dockName(c, f)}`} onClick={() => g.campaign.tradeShip(f)}>Give</Button></span>
             </Card>);
         })}
       </CardList>

@@ -1316,3 +1316,40 @@ test('a tap leaves no focus ring behind, and a key brings it back', async ({ pag
   await page.locator('#btn-host').focus();
   expect(await ring('#btn-host')).toBe('none');
 });
+
+/** How high the area is where a finger hits each of the buttons `sel` finds, and the buttons of the menu that something else covers a corner of. */
+const touchAreas = (page: Page, sel: string) => page.evaluate((sel) => {
+  const on = (x: number, y: number) => document.elementFromPoint(x, y)?.closest('button');
+  const heights = [...document.querySelectorAll<HTMLElement>(sel)].map((button) => {
+    button.scrollIntoView({ block: 'nearest' });
+    const r = button.getBoundingClientRect(), x = r.x + r.width / 2;
+    let top = r.y + r.height / 2, bottom = top;
+    while (on(x, top - 1) === button) top--;
+    while (on(x, bottom + 1) === button) bottom++;
+    return bottom - top;
+  });
+  const covered = [...document.querySelectorAll<HTMLElement>('#menu button:not(.keep)' /* whose own areas reach the next ship's */)].filter((button) => {
+    const r = button.getBoundingClientRect();
+    return [[r.left + 2, r.top + 2], [r.right - 2, r.top + 2], [r.left + 2, r.bottom - 2], [r.right - 2, r.bottom - 2]].some(([x, y]) => { const hit = on(x, y); return hit && hit !== button; });
+  }).map((button) => button.textContent);
+  return { heights, covered };
+}, sel);
+
+for (const [sides, sel] of [['free', '.seat .remove, .seat .skill button'], ['teams', '.pilot button, .swap-roles']] as const) {
+  test(`on the narrowest phone the melee's seat buttons take a finger's touch (${sides})`, async ({ page }) => {
+    await page.setViewportSize({ width: 667, height: 311 });
+    await openGame(page);
+    await page.evaluate((sides) => {
+      const g = window.kirbyMelee;
+      g.setMode('melee');
+      g.seating.setSides(sides);
+      if (sides === 'teams') g.seating.setGoal({ kind: 'convoy' });
+      while (g.seating.crowd.length < 4) g.seating.addSeat('computer');
+      g.render();
+    }, sides);
+    const { heights, covered } = await touchAreas(page, sel);
+    expect(heights.length).toBeGreaterThan(3);
+    expect(Math.min(...heights)).toBeGreaterThanOrEqual(26); // (about half as much again as is drawn: two rows of chips have no more between them)
+    expect(covered).toEqual([]);
+  });
+}
