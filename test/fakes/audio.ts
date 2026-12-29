@@ -1,23 +1,32 @@
 // A stand-in for the browser's audio, for tests of what the synthesizer (src/synth.ts) makes of a recipe: it plays nothing, but notes
-// each node that is made, what its settings are given and when, and what it is connected to.
+// each node that is made, what its settings are given and when, and what it is connected to. It refuses what a browser does.
 
 import { Synth, type MasterSettings, type Recipe, type SoundContext, type Vary } from '../../src/synth.ts';
 
 /** What a setting is told: to be a value at once, or to get there in a straight line or a curve by a time. */
 type Told = [how: 'at' | 'line' | 'curve', value: number, time: number];
 
+/** A browser throws at a number that is none, and at a curve to 0. */
+function check(...numbers: number[]): void { for (const n of numbers) if (!Number.isFinite(n)) throw new TypeError(`${n} is not a finite number`); }
+
 /** A setting of a node that can change over time, and what else moves it. */
 export class FakeParam {
-  value: number;
+  private now = 0;
   told: Told[] = [];
   /** What is connected to it, and so wobbles it. */
   from: FakeNode[] = [];
 
   constructor(value = 0) { this.value = value; }
 
-  setValueAtTime(value: number, time: number): this { this.told.push(['at', value, time]); return this; }
-  linearRampToValueAtTime(value: number, time: number): this { this.told.push(['line', value, time]); return this; }
-  exponentialRampToValueAtTime(value: number, time: number): this { this.told.push(['curve', value, time]); return this; }
+  get value(): number { return this.now; }
+  set value(value: number) { check(value); this.now = value; }
+  setValueAtTime(value: number, time: number): this { return this.tell('at', value, time); }
+  linearRampToValueAtTime(value: number, time: number): this { return this.tell('line', value, time); }
+  exponentialRampToValueAtTime(value: number, time: number): this {
+    if (value === 0) throw new RangeError('a curve can\'t get to 0');
+    return this.tell('curve', value, time);
+  }
+  private tell(...told: Told): this { check(told[1], told[2]); this.told.push(told); return this; }
 }
 
 export class FakeNode {
@@ -49,8 +58,8 @@ export class FakeNode {
     to.from.push(this);
     return to;
   }
-  start(at: number, offset?: number): void { this.started = at; this.offset = offset; }
-  stop(at: number): void { this.stopped = at; }
+  start(at: number, offset?: number): void { check(at, offset ?? 0); this.started = at; this.offset = offset; }
+  stop(at: number): void { check(at); this.stopped = at; }
 }
 
 /** (The synthesizer asks whether a source is one of these.) */
@@ -69,10 +78,11 @@ export class FakeBuffer {
 
 /** Every node that was made is in `nodes`. */
 export class FakeAudio {
-  /** (Low, as the synthesizer makes seconds of noise.) */
-  sampleRate = 1000;
+  sampleRate: number;
   nodes: FakeNode[] = [];
   destination = new FakeNode('speakers');
+
+  constructor(sampleRate: number) { this.sampleRate = sampleRate; }
 
   private make<T extends FakeNode>(node: T): T { this.nodes.push(node); return node; }
   createGain(): FakeNode { return this.make(new FakeNode('gain')); }
@@ -92,9 +102,9 @@ export class FakeAudio {
 /** No echo, and nothing done to the whole. */
 const PLAIN: MasterSettings = { lowpass: 0, bassBoost: 0, compressor: false, reverb: false };
 
-/** A synthesizer that plays into this stand-in. */
-export function fakeAudio(master: Partial<MasterSettings> = {}): { audio: FakeAudio; synth: Synth } {
-  const audio = new FakeAudio();
+/** A synthesizer that plays into this stand-in. (`rate` is low, as it makes seconds of noise.) */
+export function fakeAudio(master: Partial<MasterSettings> = {}, rate = 1000): { audio: FakeAudio; synth: Synth } {
+  const audio = new FakeAudio(rate);
   return { audio, synth: new Synth(audio as unknown as BaseAudioContext, audio.destination as unknown as AudioNode, { ...PLAIN, ...master }) };
 }
 
@@ -114,8 +124,15 @@ export function playLoop(recipe: Recipe, { at = 0, pitch = 1 } = {}) {
   return audio;
 }
 
-/** The kinds of node that a sound goes through from this one on, down to the speakers. */
-export function way(node: FakeNode): string[] {
-  const next = node.to.find((to) => to instanceof FakeNode);
-  return next ? [next.kind, ...way(next)] : [];
+/** Every way that a sound goes from this node on, down to where it ends: the nodes on it. */
+export const ways = (node: FakeNode): FakeNode[][] => {
+  const next = node.to.filter((to) => to instanceof FakeNode);
+  return next.length ? next.flatMap((to) => ways(to).map((rest) => [to, ...rest])) : [[]];
+};
+
+/** All that was made, in words that compare: each node, its settings, and which nodes it is connected to. */
+export function sketch({ nodes }: FakeAudio): unknown[] {
+  const params = ['gain', 'pan', 'frequency', 'detune', 'Q', 'playbackRate'] as const;
+  const at = (to: FakeNode | FakeParam) => (to instanceof FakeNode ? nodes.indexOf(to) : nodes.flatMap((n, i) => params.filter((p) => n[p] === to).map((p) => `${i} ${p}`))[0]);
+  return nodes.map((n) => [n.kind, n.type, n.started, n.stopped, n.curve && [...n.curve], n.to.map(at), params.map((p) => [n[p].value, n[p].told])]);
 }
