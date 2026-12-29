@@ -260,7 +260,9 @@ test('the shipped upgrades do what they say', () => {
   assert.equal(new Set(gauntlet.upgrades.map((u) => u.id)).size, gauntlet.upgrades.length);
   for (const { name, description, multiply, fit } of gauntlet.upgrades) {
     if (fit?.swing) assert.ok(description.includes(`${fit.swing.angle}°`), name);
-    for (const factor of Object.values(multiply ?? {})) assert.ok(description.includes(`${Math.round(Math.abs(factor - 1) * 100)}%`), `${name}: ${factor}`);
+    if (fit?.bankShot) assert.equal(description.includes('twice as strong'), fit.bankShot.damageMultiplier === 2, name);
+    const said = [...new Set(description.match(/\d+%/g) ?? [])], done = Object.values(multiply ?? {}).map((factor) => `${Math.round(Math.abs(factor - 1) * 100)}%`);
+    assert.deepEqual(said.sort(), [...new Set(done)].sort(), name);
   }
 });
 
