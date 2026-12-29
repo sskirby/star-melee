@@ -89,6 +89,13 @@ test('a launch leaves the pale part of an earlier hit', () => {
   assert.equal(at(0.2, 18, [5]), 28);
 });
 
+test('a drone of another ship that is turned to this one leaves the pale part', () => {
+  const { s } = crewBar(), other = { ...s }, was = followCrew(undefined, Object.assign(s, { crew: 30 }), { time: 0, drones: [] });
+  const hit = followCrew(was, Object.assign(s, { crew: 20 }), { time: 0.1, drones: [] });
+  const turned = { id: 5, owner: s, launcher: other, ab: { crewFromShip: true, droneCrew: 2 } } as unknown as Drone;
+  assert.equal(followCrew(hit, s, { time: 0.2, drones: [turned] }).pale, 30);
+});
+
 test('a hit shows while drones are out', () => {
   const { at } = crewBar();
   at(0.1, 28, [5]);

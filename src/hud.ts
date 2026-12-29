@@ -38,7 +38,7 @@ export interface CrewTrail { ship: Ship; time: number; crew: number; pale: numbe
  * pause. Crew who leave in the ship's own drones are not lost to a hit, and another ship in the box starts with none.
  */
 export function followCrew(was: CrewTrail | undefined, ship: Ship, world: Pick<World, 'time' | 'drones'>): CrewTrail {
-  const own = world.drones.filter((d) => d.owner === ship && d.ab.crewFromShip);
+  const own = world.drones.filter((d) => (d.launcher ?? d.owner) === ship && d.ab.crewFromShip);
   const { time } = world, { crew } = ship, dt = was ? time - was.time : 0;
   const newestDrone = own.reduce((id, d) => Math.max(id, d.id), 0);
   if (!was || was.ship !== ship || dt < 0 || dt > MOST_STEP) return { ship, time, crew, pale: crew, hitAt: -Infinity, newestDrone };

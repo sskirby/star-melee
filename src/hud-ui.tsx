@@ -128,7 +128,7 @@ function HudBar({ kind, right, small }: { kind: 'crew' | 'energy'; right: boolea
   const colors = kind === 'crew' ? 'from-crew-start to-crew' : 'from-energy-start to-energy';
   return (
     <div className={cx(kind, 'group/bar relative overflow-hidden rounded-[3px] bg-track text-2xs data-low:motion-safe:animate-nudge phone:mt-0.5 phone:h-1.5', small ? 'mt-0.5 h-1.5' : 'mt-1 h-3.5 leading-3.5')}>
-      {kind === 'crew' && <div className={cx('lost absolute inset-y-0 bg-white/55', right ? 'right-0' : 'left-0')}></div>}
+      {kind === 'crew' && <div className={cx('lost absolute inset-y-0 bg-white/55 transition-[width] duration-100 ease-linear', /* (as the fill moves, so that it never shows ahead of it) */ right ? 'right-0' : 'left-0')}></div>}
       {/* Dark at the label's end, on both sides. */}
       <div className={cx('fill absolute inset-y-0 transition-[width] duration-100 ease-linear', right ? 'right-0 bg-linear-to-l' : 'left-0 bg-linear-to-r', colors, 'group-data-low/bar:from-danger group-data-low/bar:to-muted')}></div>
       <span className={cx('label relative px-1.5 [text-shadow:0_1px_2px_var(--color-black)] phone:[display:none]', small && '[display:none]')}></span>
