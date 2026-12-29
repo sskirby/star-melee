@@ -304,7 +304,7 @@ test('winning from three different starts unlocks the last one', () => {
 
 test('winning twice from the same start counts once', () => {
   const record = afterWins(FIRST_START, FIRST_START, 'wing-leaders');
-  assert.deepEqual(record.won, [FIRST_START, 'wing-leaders']);
+  assert.deepEqual(Object.keys(record.wins), [FIRST_START, 'wing-leaders']);
   assert.deepEqual(record.unlocked, []);
 });
 
@@ -322,7 +322,7 @@ for (const text of [null, '', '{', 'null', '7', '[]', '{"unlocked":7,"won":{},"b
 }
 
 test('of a record that is partly junk the rest is read', () => {
-  assert.deepEqual(parseRecord('{"unlocked":["a",3,"a"],"won":["b"],"best":{"wins":4,"aces":"x","parts":-1}}'), { unlocked: ['a'], won: ['b'], best: { wins: 4 } });
+  assert.deepEqual(parseRecord('{"unlocked":["a",3,"a"],"wins":{"b":{"easy":20,"hard":-1,"odd":3},"c":7,"d":{"hard":"x"}},"best":{"wins":4,"aces":"x","parts":-1}}'), { unlocked: ['a'], wins: { b: { easy: 20 } }, best: { wins: 4 } });
 });
 
 // ---------------------------------------------------------------- in words
@@ -509,7 +509,7 @@ test('what was done before there were starts counts when the campaign is given u
 test('a campaign that was won before there were starts counts, and what it unlocks can be picked', async () => {
   const p = await menu({}, earlier('won'));
   setOff(p);
-  assert.deepEqual(kept(), { ...kept(), won: [FIRST_START], unlocked: [BAYS.id] });
+  assert.deepEqual(kept(), { ...kept(), wins: { [FIRST_START]: { normal: 1 } }, unlocked: [BAYS.id] });
   assert.equal(p.game.overlay, 'menu');
   setOff(p);
   assert.equal(p.game.overlay, 'campaign');
@@ -632,11 +632,11 @@ test('with a storage that takes nothing, a start stays unlocked until the page c
 
 test('a campaign that is won counts for its start', async () => {
   await won();
-  assert.deepEqual(kept().won, [FIRST_START]);
+  assert.deepEqual(kept().wins, { [FIRST_START]: { normal: 1 } });
 });
 
 test('a start that the last battle unlocks is on the result screen, and read out', async () => {
-  const p = await won({ won: ['wing-leaders', 'deserters'] }), told = 'You unlocked a new start for your next campaigns: One small ship.';
+  const p = await won({ wins: { 'wing-leaders': { normal: 30 }, deserters: { easy: 20 } } }), told = 'You unlocked a new start for your next campaigns: One small ship.';
   p.assertSays('battle-news', told);
   p.assertSays('announcer', told);
 });

@@ -26,7 +26,9 @@ test('a campaign by mouse: set off, move over the map, build a ship, fly a battl
   await openGame(page, { countdown: true });
   await page.getByRole('button', { name: 'Campaign' }).click();
   await expect(page.locator('#campaign-panel')).toContainText('A new campaign');
+  await page.locator('#campaign-difficulty').getByRole('button', { name: 'Easy' }).click();
   await page.locator('#btn-fight').click();
+  expect(await page.evaluate(() => window.kirbyMelee.campaign.run!.state.difficulty)).toBe('easy');
   await page.evaluate(() => window.kirbyMelee.campaign.startNew(7)); // always the same galaxy
   await page.evaluate(() => { window.kirbyMelee.campaign.run!.state.refits = ['bay-2', 'bay-3', 'crates', 'guns', 'scramble']; });
   const ark = () => page.evaluate(() => window.kirbyMelee.campaign.run!.state.ark), start = await ark(), to = { row: start.row, col: start.col + 1 };

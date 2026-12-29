@@ -181,6 +181,25 @@
     "^_": {}
    }
   },
+  "difficulty": {
+   "type": "object",
+   "properties": {
+    "easy": {
+     "$ref": "#/definitions/CampaignDifficulty"
+    },
+    "hard": {
+     "$ref": "#/definitions/CampaignDifficulty"
+    }
+   },
+   "required": [
+    "easy",
+    "hard"
+   ],
+   "additionalProperties": false,
+   "patternProperties": {
+    "^_": {}
+   }
+  },
   "patrols": {
    "type": "object",
    "properties": {
@@ -588,6 +607,7 @@
   "countdown",
   "retreat",
   "alarm",
+  "difficulty",
   "patrols",
   "raids",
   "probes",
@@ -608,7 +628,6 @@
   "places"
  ],
  "additionalProperties": false,
- "description": "config/campaign.json.",
  "definitions": {
   "Count": {
    "type": "integer",
@@ -744,6 +763,28 @@
   "Positive": {
    "type": "number",
    "exclusiveMinimum": 0
+  },
+  "CampaignDifficulty": {
+   "type": "object",
+   "properties": {
+    "enemySkill": {
+     "type": "integer",
+     "minimum": -2,
+     "maximum": 2
+    },
+    "alarmMultiplier": {
+     "$ref": "#/definitions/NonNegative"
+    }
+   },
+   "required": [
+    "enemySkill",
+    "alarmMultiplier"
+   ],
+   "additionalProperties": false,
+   "description": "config/campaign.json.",
+   "patternProperties": {
+    "^_": {}
+   }
   },
   "CampaignTerrain": {
    "type": "object",

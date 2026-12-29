@@ -516,6 +516,12 @@ async function rebelJoined() {
   p.tick(2);
   return s;
 }
+/** The player's fleet and the rebels on the result, as it is while the campaign goes on: once it is won, that shows the whole campaign instead. */
+function foughtWith({ p, c }: Awaited<ReturnType<typeof lastBattle>>): string {
+  c.state.over = null;
+  p.game.render();
+  return p.all('class="fleets').join().split('The Dominion')[0];
+}
 /** The first rebel has been lost, the second has come, and the battle is won. `rebelSide` is the fleet that they were in, on the result. */
 async function rebelLost() {
   const s = await rebelJoined(), { p, world, seat } = s;
@@ -524,7 +530,7 @@ async function rebelLost() {
   for (const s of world.ships) s.invuln = 99;
   p.tickUntil(() => world.ships[seat].alive, 600);
   lose(p, 3, 4, 5);
-  const [rebelSide] = p.all('class="fleets').join().split('The Dominion');
+  const rebelSide = foughtWith(s);
   return { ...s, rebelSide };
 }
 
@@ -555,9 +561,9 @@ test('a rebel who lives is not struck out', async () => {
 });
 
 test('a rebel who never came is not in the result of the last battle', async () => {
-  const { p, game, first, others } = await rebelJoined();
+  const s = await rebelJoined(), { p, game, first, others } = s;
   lose(p, 3, 4, 5);
-  const [rebelSide] = p.all('class="fleets').join().split('The Dominion');
+  const rebelSide = foughtWith(s);
   assert.ok(rebelSide.includes(`${first} (`));
   assert.ok(!rebelSide.includes(`${game.shipById(others[0])!.name} (`));
 });

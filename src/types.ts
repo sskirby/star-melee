@@ -1340,6 +1340,12 @@ export interface MissionConfig {
 }
 
 /** config/campaign.json. */
+export interface CampaignDifficulty {
+  /** @asType integer @minimum -2 @maximum 2 */
+  enemySkill: number;
+  alarmMultiplier: NonNegative;
+}
+
 export interface CampaignConfig {
   map: {
     /** @asType integer @minimum 7 @maximum 31 */
@@ -1371,6 +1377,7 @@ export interface CampaignConfig {
   countdown: NonNegative;
   retreat: WayOutConfig;
   alarm: { max: Positive; eachTurn: NonNegative };
+  difficulty: { easy: CampaignDifficulty; hard: CampaignDifficulty };
   patrols: { sight: Count; huntFrom: NonNegative };
   raids: {
     from: NonNegative;

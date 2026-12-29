@@ -431,10 +431,13 @@ campaign has a new map. It is saved in the browser after every step, and goes on
 You pick how to set off. At first there is one way, with three small ships. The others begin with other ships or with parts on the ark, and each
 has a weak side too: little metal, few ships, or an alarm that has begun to rise. You unlock them by what you do in a campaign, also in
 one that you lose, such as winning five battles with one ship or finishing a quest; the menu says what each asks for and how far you have come. That is kept
-in the browser. With tweaks to the rules or ships in use, nothing is unlocked. They are `start` and `starts` in `config/campaign.json`.
+in the browser. With tweaks to the rules or ships in use, nothing is unlocked. The ways to set off are `start` and `starts` in `config/campaign.json`.
 
 Five of them have a faction behind them, one for each faction. You get three of its ships and no metal, and its homeworld is on the map from the
 first turn. It trusts you a step already, so the ship that others give you to begin with doesn't come on top. The other factions take more trust for each step. You unlock such a start by all three steps of trust with that faction in one campaign.
+
+**Easy**, **Normal** and **Hard** are beside the start that you pick. On Easy the enemies fly a level worse and the alarm rises half as fast by itself; on Hard they fly a level better and it
+rises half as fast again (`difficulty` in `config/campaign.json`). Wins on any of them unlock starts. A start that you have won with says so, with the hardest of them that it was on, and in how few turns you did it.
 
 - **The map** is dark where the ark hasn't been. A **?** is a signal: something is there. Click a hex, or move over the map with your flying keys, to read what
   is known of it: who guards a place you can see from afar, what it gives only once the ark has been there. Space or the big button does what can be done there, and Enter ends the turn: while the ark could still move, or do something where it is, only holding Enter or the End turn button does. The ark goes a few hexes a turn and works at one place a turn.
@@ -480,7 +483,7 @@ first turn. It trusts you a step already, so the ship that others give you to be
 - **The flagship** waits at the far side with far more crew and energy than any other ship. Some planets weaken it once they are free. The **alarm** rises a little every
   turn, and more for most places you take: once the ark has been to one, its panel says by how much. Marks on the alarm's bar show from when raiders and patrols come. When it is full, the flagship leaves home, one hex a turn, and all patrols with it: they go where the Dominion last saw the ark, and then look elsewhere.
   You can go on as before, for as long as you keep out of their way. Dots show where the flagship is headed. If it catches the ark, or you attack it, that is the last battle, and
-  the ark is lost if your whole fleet is. It never goes home again, even if the alarm falls.
+  the ark is lost if your whole fleet is. It never goes home again, even if the alarm falls. Won or lost, the result sums up the whole campaign, beside the map as it was at the end.
 
 A campaign that doesn't fit your tweaks any more, such as one with a ship you took out, stays kept until you undo them or give it up.
 

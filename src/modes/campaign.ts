@@ -7,7 +7,7 @@ import { Campaign, campaignRules, type FleetShip, type Outcome } from '../campai
 import { foeName, howItWent } from '../campaign-battle.ts';
 import type { DominionNews } from '../dominion.ts';
 import { actionsAt, alarmNews, END_TURN, hasWorkLeft, mayEndTurn, type MapAction } from '../campaign-words.ts';
-import { FIRST_START, isOpen, NO_RECORD, startsOf, StartsStore, withCampaign, type StartsRecord } from '../campaign-starts.ts';
+import { FIRST_START, isOpen, NO_RECORD, startOf, startsOf, StartsStore, withCampaign, type StartsRecord } from '../campaign-starts.ts';
 import { pickShip, shipPick } from '../factions.ts';
 import { resultCue } from '../fight-cues.ts';
 import { sameHex, type Hex } from '../hex.ts';
@@ -22,6 +22,7 @@ import { placesInTeam } from '../sides.ts';
 import type { World } from '../sim.ts';
 import { shipsToCome } from '../sim/gates.ts';
 import { canLeave } from '../sim/way-out.ts';
+import type { Skill } from '../skill.ts';
 import { countEvent } from '../telemetry.ts';
 import type { CampaignStart, ShipConfig } from '../types.ts';
 import { clamp } from '../util.ts';
@@ -61,6 +62,10 @@ export class CampaignMode extends GameMode {
   private readonly startsStore = new StartsStore();
   /** The start (id) that the player picked for the next campaign: until then, that of the last one. */
   private pickedStart: string | null = null;
+  /** The same for how hard it is. */
+  private pickedDifficulty: Skill | null = null;
+  /** The fewest turns in which the player had won from the start and on the difficulty of the campaign that is over, before it: 0 if that wasn't kept. Undefined if they hadn't, or it doesn't count. */
+  fewestBefore: number | undefined;
   /** The starts that the last thing the player did has unlocked, and all (ids) that were since they last set off. */
   unlockedNow: CampaignStart[] = [];
   freshStarts: string[] = [];
@@ -134,6 +139,13 @@ export class CampaignMode extends GameMode {
     this.game.render();
   }
 
+  /** How hard the next campaign is. */
+  get difficulty(): Skill { return this.pickedDifficulty ?? this.kept?.state.difficulty ?? 'normal'; }
+  pickDifficulty(difficulty: Skill): void {
+    this.pickedDifficulty = difficulty;
+    this.game.render();
+  }
+
   /** Keep the campaign as it is now, and what the player has unlocked by it. */
   private keep(campaign: Campaign): void {
     if (this.game.fightTweaked === 'yes') campaign.state.tweaked = true;
@@ -157,6 +169,7 @@ export class CampaignMode extends GameMode {
   /** The player gives up the campaign that is kept, to pick how to set off on another. */
   private giveUp(): void {
     this.pickedStart ??= this.kept?.state.start ?? null;
+    this.pickedDifficulty ??= this.difficulty;
     if (this.kept) this.count(this.kept); // (one from an earlier release may not have been)
     this.kept = null;
     this.unfit = false;
@@ -176,10 +189,11 @@ export class CampaignMode extends GameMode {
     countEvent('campaign/start');
     const { game } = this, { ships, gauntlet } = game.config;
     game.mode = 'campaign';
-    const { from } = this;
+    const { from, difficulty } = this;
     if (game.fightTweaked === 'no') countEvent(`campaign/from/${from.id}`);
-    this.kept = Campaign.start(campaignRules(game.config), ships, seed, gauntlet.upgrades, from, this.leaves);
-    this.pickedStart = null;
+    countEvent(`campaign/on/${difficulty}`);
+    this.kept = Campaign.start(campaignRules(game.config), ships, seed, gauntlet.upgrades, from, this.leaves, difficulty);
+    this.pickedStart = this.pickedDifficulty = null;
     this.unlockedNow = [];
     this.freshStarts = [];
     this.unfit = false;
@@ -499,6 +513,7 @@ export class CampaignMode extends GameMode {
     this.alarmedNow = alarmNews(campaign, before);
     // (Player 1 lost theirs: player 2 keeps their own all the same. One that waits for the next round of a quest isn't lost.)
     if (this.twoFly && theirs && campaign.state.fleet[0] === theirs && !campaign.allShips.includes(first)) campaign.assign(theirs, 1);
+    this.fewestBefore = this.startsStore.load().wins[startOf(campaign.rules, campaign.state.start).id]?.[campaign.state.difficulty ?? 'normal'];
     this.keep(campaign);
     if (campaign.state.over) countEvent(`campaign/${campaign.state.over}`);
     this.game.showResult();
