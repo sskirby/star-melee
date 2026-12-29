@@ -93,7 +93,9 @@ for (const [where, x] of [['at the very edge', 3], ['on the resting stick', 24]]
   await page.evaluate(() => {
     const k = window.kirbyMelee;
     k.startMatch({ ships: [k.config.ships[0].id, k.config.ships[1].id], humans: [true, false], seed: 7 });
-    window.addEventListener('touchstart', (e) => { document.body.dataset.refused = String(e.defaultPrevented); });
+    // (The window never hears of a touch on the resting stick, which is gone by then.)
+    const refuse = Event.prototype.preventDefault;
+    TouchEvent.prototype.preventDefault = function () { refuse.call(this); if (this.type === 'touchstart') document.body.dataset.refused = String(this.defaultPrevented); };
   });
   await tick(page);
   const cdp = await page.context().newCDPSession(page);
@@ -102,6 +104,26 @@ for (const [where, x] of [['at the very edge', 3], ['on the resting stick', 24]]
   await touch(cdp, 'touchMove', [{ x: x + 70, y, id: 1 }]);
   await expect.poll(() => held(page)).toMatchObject({ thrust: true });
   await expect(page.locator('body')).toHaveAttribute('data-refused', 'true');
+});
+
+test('a thumb on the resting stick steers, also when that has moved to above where the stick can be used', async ({ page }) => {
+  await openGame(page);
+  await page.evaluate(() => {
+    const k = window.kirbyMelee;
+    k.startMatch({ ships: [k.config.ships[0].id, k.config.ships[1].id], humans: [true, false], seed: 7 });
+  });
+  await tick(page);
+  const above = await page.evaluate(() => {
+    const rest = document.querySelector<HTMLElement>('#touch-rest')!, area = document.querySelector('#touch-stick')!.getBoundingClientRect();
+    rest.style.translate = '';
+    rest.style.translate = `0 ${area.top - 50 - rest.getBoundingClientRect().top}px`; // (as it moves from under a ship, HudUpdates.updateTouch)
+    return area.top - 40;
+  });
+  const cdp = await page.context().newCDPSession(page), { x } = await centre(page, '#touch-rest > div');
+  await touch(cdp, 'touchStart', [{ x, y: above, id: 1 }]);
+  await touch(cdp, 'touchMove', [{ x: x + 70, y: above, id: 1 }]);
+  await expect.poll(() => held(page)).toMatchObject({ thrust: true });
+  await touch(cdp, 'touchEnd', []);
 });
 
 test('the special button holds the ship\'s special for as long as it is pressed', async ({ page }) => {

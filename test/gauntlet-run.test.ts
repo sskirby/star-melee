@@ -191,6 +191,12 @@ test('after the choice comes the fight that was announced', async () => {
   assert.equal(p.text('run-line'), `Stop 2 of 8 · ${points} points`);
 });
 
+test('a full crew is told as all of it', async () => {
+  const p = await firstFight();
+  win(p, 12);
+  p.assertSays('gauntlet-between', 'Talon Interceptor: 12 of 12 crew.');
+});
+
 test('crew stolen past the full number is told as more than usual', async () => {
   const p = await firstFight({ ship: 'mire_leech' });
   win(p, 25);
