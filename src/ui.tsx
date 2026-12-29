@@ -22,7 +22,7 @@ import { keyLabel } from './key-letters.ts';
 import { CarryOn, isLong, offlineOnline, othersName, PartedButtons, partedNote, Shortcut, stopWaiting, waitingForThem, waitReason, whoIsAway, whoIsLost } from './between-ui.tsx';
 import { PracticeBar } from './duel-ui.tsx';
 import { EdgePointers, Hud, playerTag, practiceName } from './hud-ui.tsx';
-import { ShipCards, ShipSheet } from './ship-cards.tsx';
+import { fitPauseSheets, ShipCards, ShipSheet } from './ship-cards.tsx';
 import { matchScreens, menuScreens } from './mode-screens.ts';
 import type { HighlightKind } from './highlights.ts';
 import { headline } from './mode-ui.ts';
@@ -522,6 +522,7 @@ function Pause({ g }: GameProps) {
     window.addEventListener('resize', onResize);
     return () => window.removeEventListener('resize', onResize);
   }, []);
+  useLayoutEffect(() => { const screen = document.querySelector<HTMLElement>('#pause'); if (screen) fitPauseSheets(screen); });
   return (
     <Overlay id="pause" bar={!!g.online || ships.length > 2 /* (the last sheets reach the corner of the gear) */} clear={g.shown ? g.renderer.shipSpots(g.shown) : []}>
       {/* The menu in the middle, each fighting ship's full sheet beside it on its player's side; on a narrower screen (with room for a scrollbar) the sheets go side by side below it. */}
@@ -532,7 +533,7 @@ function Pause({ g }: GameProps) {
         {ships.map((s, i) => !s.onCall && (
           <SheetBox key={i} color={g.colors[i]} seeThrough className={cx('pause-ship', `p${i}`, 'text-left', ships.length < 3 ? 'w-[300px]' : 'w-[280px]', i === 0 && ships.length < 3 && 'xl:-order-1')}>
             <div className="mb-1 text-2xs font-bold tracking-wide text-(--pc) uppercase">{practiceName(g, i) || othersName(g, i) || `Player ${g.playerAt(i) + 1}`}{playerTag(g, i)}</div>
-            <ShipSheet s={g.flownBy(i) ?? s.cfg} />
+            <ShipSheet g={g} s={g.flownBy(i) ?? s.cfg} />
           </SheetBox>))}
       </div>
     </Overlay>);

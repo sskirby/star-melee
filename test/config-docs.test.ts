@@ -249,6 +249,20 @@ test('a card shows the damage of a drone only if it does any', () => {
   assert.deepEqual(['bastion_carrier', 'mire_leech', 'ravager_hulk', 'shard_lattice', 'red_marlin'].map(damages), [true, false, false, false, false]);
 });
 
+for (const [what, id, slot, label, value] of [
+  ['the drones it sends in the plural', 'ravager_hulk', 'secondary', 'Sends', 'boarders'],
+  ['what corrosion adds, and over how long', 'hex_bloom', 'primary', 'Then corrodes', '2 dmg over 2s'],
+  ['the shards a shot bursts into', 'shard_lattice', 'primary', 'Bursts into', '8 shards, 1 dmg each'],
+] as const) {
+  test(`a card says ${what}`, () => assert.equal(cardRows(byId(id)[slot]!).find(([l]) => l === label)?.[1], value));
+}
+
+test("a tweaked ship's card writes corrosion without a tail of decimals, and one shard as one", () => {
+  const bolt = byId('hex_bloom').primary!, said = (patch: object) => cardRows({ ...bolt, ...patch } as Ability).map(([, v]) => v);
+  assert.ok(said({ corrode: { damage: 0.1, ticks: 3, interval: 1 } }).includes('0.3 dmg over 3s'));
+  assert.ok(said({ burst: { count: 1, damage: 2, speed: 100, lifetime: 1 } }).includes('1 shard, 2 dmg each'));
+});
+
 test('a card shows the damage of a shot that explodes as its blast, not the damage it never does', () => {
   const shell = ships.find((s) => s.id === 'chrome_raider')!.primary!, bolt = ships.find((s) => s.id === 'talon_interceptor')!.primary!;
   const labels = (ab: Ability) => cardRows(ab).map(([label]) => label);

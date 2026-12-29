@@ -238,9 +238,11 @@ const keyColours = (p: BareGame) => [...p.html('id="how-to-play"').matchAll(/<tr
 
 test('How to play shows player 2\'s keys in a colour of their own, though a computer has their seat', async () => {
   const { p, game } = await teams(), { playerColors, teamColors } = game.config.game.render;
+  /** How to play on its basics, which have the keys: from a melee's menu it opens on the modes. */
+  const basics = () => { game.openSidePage('howToPlay'); game.howTab = 'basics'; game.render(); };
   game.seating.addSeat('computer');
   game.seating.switchSide(1);
-  game.openSidePage('howToPlay');
+  basics();
   assert.deepEqual(keyColours(p), [teamColors.blue[0], playerColors[1]]);
   game.seating.switchSide(0);
   assert.deepEqual(keyColours(p), [teamColors.orange[0], playerColors[0]], 'player 1 is there, and orange');
@@ -249,7 +251,7 @@ test('How to play shows player 2\'s keys in a colour of their own, though a comp
   game.seating.addSeat('player 2');
   game.seating.removeSeat(3);
   game.seating.addSeat('player 2');
-  game.openSidePage('howToPlay');
+  basics();
   assert.ok(p.html('id="how-to-play"').includes(teamColors.blue[1]), 'their team\'s, once they are there');
 });
 
