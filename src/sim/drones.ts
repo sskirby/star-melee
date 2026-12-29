@@ -23,6 +23,8 @@ const FIGHTER_RANGE = 320;
 const HOME_SPEED = 1.3;
 /** To whoever chooses a target, a decoy is this many times as far away as it really is. */
 const DECOY_LOUDNESS = 0.5;
+/** How big a limpet looks as it is destroyed on a hull: as big as any other drone. */
+const LOST_LIMPET_SIZE = 20;
 /** Room a drone leaves between itself and the central body when it flies round it on its way home: little enough to touch a ship right beside the body as it passes. */
 const ROUND_BODY_ROOM = 25;
 
@@ -104,7 +106,7 @@ export function latchTo(world: World, d: Drone, s: Ship): void {
   if (s.flagship) [d.offX, d.offY] = rotated(d.offX, d.offY, s.angle, -1);
 }
 
-/** A limpet's work is done as it touches a hull: it becomes a part of that ship, whatever happens to the one that sent it, until a flare or a jet burns it off. A shield, or a hull that is full of them, throws it off. */
+/** A limpet's work is done as it touches a hull: it becomes a part of that ship, whatever happens to the one that sent it, until a flare or a jet burns it off or a rock hits it. A shield, or a hull that is full of them, throws it off. */
 export function clampOn(world: World, d: Drone, s: Ship): void {
   const does = d.ab.limpet, on = s.limpets ?? [];
   if (!does || isGuarded(s) || on.length >= does.most) { killDrone(world, d, false); return; }
@@ -118,6 +120,20 @@ export function clampOn(world: World, d: Drone, s: Ship): void {
 export function limpetPlace(world: World, s: Ship, l: Limpet): Point & { r: number } {
   const [x, y] = rotated(l.x, l.y, s.angle);
   return { ...world.arena.pointFrom(s, angleOf(x, y), hypot(x, y)), r: l.r };
+}
+
+/** Destroy the limpets on this hull that are caught in something, and say whether there were any. The others stay on. */
+export function dropLimpets(world: World, s: Ship, caught: (b: Point & { r: number }) => boolean): boolean {
+  if (!s.limpets) return false;
+  const on = s.limpets.length;
+  const left = s.limpets.filter((l) => {
+    const at = limpetPlace(world, s, l);
+    if (!caught(at)) return true;
+    world.emit({ type: 'explosion', x: at.x, y: at.y, size: LOST_LIMPET_SIZE, color: l.hull, debris: true, what: 'drone' });
+    return false;
+  });
+  if (left.length) s.limpets = left; else delete s.limpets;
+  return left.length < on;
 }
 
 /** Turned by an angle, or back by it (`way` -1). */

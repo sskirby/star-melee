@@ -619,6 +619,21 @@ test('a drone that latched on to its nose goes along as it turns, and lets go at
   assert.ok(w.arena.distance(d, b) > w.arena.distance(nose, b), 'not at its middle');
 });
 
+test('a rock that hits a drone on one of its parts destroys the drone', () => {
+  const { w, s, b, part } = facing({ mine: ships.find((cfg) => cfg.id === 'ravager_hulk') }), nose = part('nose');
+  still(w, 0.1);
+  w.useAbility(s, 'secondary');
+  w.drones.length = 1;
+  const [d] = w.drones;
+  Object.assign(d, { x: nose.x, y: nose.y + nose.r });
+  w.collide();
+  assert.equal(d.attached, b);
+  w.asteroids = [];
+  w.spawnAsteroid({ x: nose.x, y: nose.y + nose.r + 28, vx: 0, vy: -400, r: 30 });
+  w.collide();
+  assert.equal(d.alive, false);
+});
+
 // ---------------------------------------------------------------- the worlds that weaken it
 
 /** A campaign just before the last battle, with a fleet of so many, that holds these worlds. */

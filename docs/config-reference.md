@@ -227,7 +227,7 @@ Puts the ship back where it was a few seconds ago: place, speed and heading.
 
 ### `summon`
 
-Launches drones. A "fighter" circles the enemy and shoots, a "leech" latches on and drains energy, a "swarmer" rams and bursts, a "boarder" latches on and kills crew, a "limpet" clamps on to the hull until a flare or an ion jet burns it off, and weighs the ship down, a "decoy" looks like the ship, and homing shots, mines that chase and drones go for it instead of that ship while it lasts. Drones can be shot down, die on the central body and bounce off asteroids.
+Launches drones. A "fighter" circles the enemy and shoots, a "leech" latches on and drains energy, a "swarmer" rams and bursts, a "boarder" latches on and kills crew, a "limpet" clamps on to the hull until a flare, an ion jet or an asteroid takes it off, and weighs the ship down, a "decoy" looks like the ship, and homing shots, mines that chase and drones go for it instead of that ship while it lasts. Drones can be shot down, die on the central body and bounce off asteroids. An asteroid that hits one on a hull hard destroys it, and that ship isn't hurt.
 
 | Field | Default | What it does |
 |---|---|---|
@@ -244,7 +244,7 @@ Launches drones. A "fighter" circles the enemy and shoots, a "leech" latches on 
 | `crewFromShip` | `false` | The drones' crew comes off the ship, and comes back if a drone docks again. The ship won't launch its last hands. |
 | `crewPerSecond` | `1` | Boarders: crew killed per second while latched on. |
 | `captives` | `false` | Boarders: they carry off the crew they would kill, who join their ship's crew when the drone docks, as far as it has room. Shoot the drone down on its way home, and they are lost. |
-| `limpet` |  | Limpets: what each one on a hull does to the ship, until a flare or an ion jet burns it off: { turnMultiplier, thrustMultiplier, maxSpeedMultiplier, most }. They multiply, up to `most` on one ship; any more fall off. A shield keeps them off. |
+| `limpet` |  | Limpets: what each one on a hull does to the ship, until a flare or an ion jet burns it off or an asteroid hits it: { turnMultiplier, thrustMultiplier, maxSpeedMultiplier, most }. They multiply, up to `most` on one ship; any more fall off. A shield keeps them off. |
 | `recall` | `false` | Fighters: with no more to launch, the key calls those that are out back to circle the ship, where they shoot down missiles and drones that come near, and sends them at the enemy again. That costs no energy. |
 | `droneRadius` | `7` | Size of each drone. |
 | `speed` | `260` | Drone flying speed (a decoy's launch speed). |

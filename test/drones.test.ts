@@ -5,7 +5,7 @@ import assert from 'node:assert/strict';
 import { World } from '../src/sim.ts';
 import { resultOf } from '../src/teams.ts';
 import { ability } from './helpers.ts';
-import { ships, still, byId, duel, run, hold, weightless, withAbility } from './arena.ts';
+import { config, ships, still, byId, duel, run, hold, weightless, withAbility } from './arena.ts';
 import type { Drone, Ship } from '../src/sim.ts';
 import { damage } from '../src/sim/damage.ts';
 import { goOff, spawnProjectile } from '../src/sim/projectiles.ts';
@@ -682,6 +682,43 @@ function savedAndLoaded() {
   loadWorld(copy, JSON.parse(JSON.stringify(saveWorld(w))));
   return { ...one, copy };
 }
+
+/** A leech, a boarder or a limpet on the left of the enemy's hull, with no other rocks about. */
+const ON_HULL = {
+  leech: () => latched('shard_lattice'),
+  boarder: () => latched('ravager_hulk'),
+  limpet: () => clamp(1),
+};
+/** What a big rock does that runs into that ship at `speed` from the left (-1) or the right (1): whether the drone is still on it, and the crew it costs. */
+function rockHits(kind: keyof typeof ON_HULL, side: number, speed: number) {
+  const { w, t } = ON_HULL[kind]();
+  t.vx = t.vy = 0;
+  const crew = t.crew, r = 30;
+  w.asteroids = [];
+  const rock = w.spawnAsteroid({ x: t.x + side * (t.r + r - 2), y: t.y, vx: -side * speed, vy: 0, r }), hp = rock.hp;
+  w.collide();
+  return { on: !!t.limpets || w.drones.some((d) => d.alive && d.attached === t), lost: crew - t.crew, rockHurt: !rock.alive || rock.hp < hp };
+}
+for (const kind of ['leech', 'boarder', 'limpet'] as const) {
+  test(`a rock that hits a ${kind} on a hull destroys it, and the ship is not hurt`, () => {
+    assert.deepEqual(rockHits(kind, -1, 400), { on: false, lost: 0, rockHurt: true });
+  });
+  test(`a rock that hits the other side of the hull hurts the ship, and leaves the ${kind} on`, () => {
+    const { on, lost } = rockHits(kind, 1, 400);
+    assert.ok(on && lost > 0, `${on}, ${lost}`);
+  });
+  test(`a rock that only nudges a ${kind} on a hull leaves it on`, () => {
+    assert.equal(rockHits(kind, -1, config.collisions.minDamageSpeed - 10).on, true);
+  });
+}
+
+test('a rock takes only the limpets that it touches off a hull', () => {
+  const { w, t } = clamp(1);
+  t.limpets!.push({ ...t.limpets![0], id: 999, x: -t.limpets![0].x });
+  w.spawnAsteroid({ x: t.x - t.r - 28, y: t.y, vx: 400, vy: 0, r: 30 });
+  w.collide();
+  assert.deepEqual(t.limpets!.map((l) => l.id), [999]);
+});
 
 test('limpets keep their place on a hull that turns', () => {
   const [on] = limpeted().t.limpets!;
