@@ -6,6 +6,7 @@ import type { Gpu } from '../../src/render.ts';
 export function fakeGpu(): Gpu {
   let ratio = 1;
   const gl = {
+    getContext: () => ({ isContextLost: () => false }),
     setClearColor() {}, setSize() {}, dispose() {}, initTexture() {},
     getPixelRatio: () => ratio,
     setPixelRatio(to: number) { ratio = to; },

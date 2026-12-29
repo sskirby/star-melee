@@ -4,12 +4,13 @@
 
 import { useEffect, useRef } from 'react';
 import type { ReactNode } from 'react';
+import { GOAL_KINDS, goalIntro } from './goals.ts';
 import { keyLabel } from './key-letters.ts';
 import { hasHazard, MINIATURE, type MiniatureHazard } from './miniature.ts';
 import { PowerUpIcon } from './power-up-ui.tsx';
 import { powerUpEffect } from './power-up-words.ts';
 import { SidePage } from './side-page.tsx';
-import { cx, Key, playerColor, Section } from './ui-kit.tsx';
+import { cx, Key, playerColor, Section, SwitchButton } from './ui-kit.tsx';
 import type { Game } from './main.ts';
 
 /** How a run of the gauntlet goes (src/gauntlet.ts), over so many stops. */
@@ -47,41 +48,77 @@ function HazardPicture({ g, of }: { g: Game; of: MiniatureHazard }) {
   return <canvas ref={canvas} aria-hidden="true" style={MINIATURE} className="flex-none rounded-md border border-line bg-space" />;
 }
 
+/** What the screen is split into (Game.howTab), and what its two tabs say. */
+const TABS: Record<Game['howTab'], string> = { basics: 'Basics', modes: 'Modes' };
+
 /** `wait`: over a pause online, why the match stands still, in place of the title and always in view. */
 export function HowToPlay({ g, wait }: { g: Game; wait?: ReactNode }) {
+  const show = (tab: Game['howTab']) => {
+    g.howTab = tab;
+    document.querySelector('#how-to-play')?.scrollTo(0, 0);
+    g.render();
+  };
   return (
-    <SidePage g={g} id="how-to-play" title="How to play" closeId="btn-how-close" wait={wait}>
-      {/* No cell is left empty, in two columns or four. In four, the power-ups fill the last one from top to bottom. */}
-      <div className="grid w-[1310px] max-w-[96vw] shrink-0 grid-cols-1 gap-3 min-[560px]:grid-cols-2 min-[900px]:grid-cols-4 phone:gap-2">
-        <Topic title="Goal" className="min-[900px]:col-span-2"><p>Take the other ship's crew down to zero, and it explodes. Crew doesn't grow back. Alone? Try the <b>Gauntlet</b> or <b>Campaign</b>. To learn a ship, make Player 2 a <b>Target</b>.</p></Topic>
-        <Topic title="Energy"><p>Both of your ship's abilities use energy. It refills by itself, faster on some ships.</p></Topic>
-        <Topic title="Flying" className="min-[560px]:col-span-2">
-          {g.touchUi ? <TouchHelp /> : <KeysHelp g={g} />}
-          <p>Let go of thrust and you keep drifting. To stop, turn round and thrust the other way.</p>
-          <p>Fly off one edge of the arena and you come back on the opposite one.</p>
-        </Topic>
-        <Topic title="Gravity">
-          <p>The planet in the middle pulls in ships, asteroids and solid shots. Crashing into it costs crew: the faster, the more. In too deep to climb straight out? An arrow by your ship shows which way to thrust.</p>
-        </Topic>
-        <Topic title="Hazards" className="min-[560px]:col-span-2 min-[560px]:max-[900px]:order-1">
-          <div className="grid gap-x-4 gap-y-2 min-[560px]:grid-cols-2">
-            <Hazard g={g} of="flare"><b>Stars</b> throw flares that shut ships down.</Hazard>
-            <Hazard g={g} of="jets"><b>Black holes</b> fire jets that fling ships away.</Hazard>
-          </div>
-          <p className="mt-1.5!">Marked first, both burn up missiles, mines and drones. <b>Platforms</b> fire inside their ring, <b>mines</b> go off near ships. <b>Arena</b> on the menu says how many there are, or exactly which, and has special rules.</p>
-        </Topic>
-        <Topic title="Slingshot"><p>Inside the dashed ring around the planet, you fall faster and your engine can push you past your top speed. Dive in, thrust, and shoot out the other side.</p></Topic>
-        <PowerUps g={g} />
-        {/* The menu says this over the ship list, except on a phone, which has no room for it there. */}
-        <Topic title="Gauntlet" className="order-3 [display:none] phone:block min-[560px]:col-span-2 min-[900px]:col-span-4">
-          <p>{gauntletHelp(g.config.gauntlet.fights.length)}</p>
-          <p><b>Today's run</b>: {DAILY_HELP}</p>
-        </Topic>
-        <Topic title="Campaign" className="order-3 [display:none] phone:block min-[560px]:col-span-2 min-[900px]:col-span-4">
-          <p>{CAMPAIGN_HELP}</p>
-        </Topic>
-      </div>
+    <SidePage g={g} id="how-to-play" title="How to play" closeId="btn-how-close" wait={wait} steady
+              beside={
+                <div id="how-tabs" role="group" aria-label="Part of How to play" className="flex w-56 shrink-0 [--pc:var(--color-gold)] phone:w-44">
+                  {(Object.keys(TABS) as Game['howTab'][]).map((tab) => <SwitchButton key={tab} data-tab={tab} pressed={g.howTab === tab} onClick={() => show(tab)}>{TABS[tab]}</SwitchButton>)}
+                </div>}>
+      {g.howTab === 'basics' ? <Basics g={g} /> : <Modes g={g} />}
     </SidePage>);
+}
+
+/** No cell of either is left empty, in two columns or four. */
+const Grid = ({ className, children }: { className?: string; children: ReactNode }) => (
+  <div className={cx('grid w-[1310px] max-w-[96vw] shrink-0 grid-cols-1 gap-3 min-[560px]:grid-cols-2 min-[900px]:grid-cols-4 phone:gap-2', className)}>{children}</div>);
+
+/** In four columns the power-ups fill the last one from top to bottom. */
+const Basics = ({ g }: { g: Game }) => (
+  <Grid>
+    <Topic title="Goal" className="min-[900px]:col-span-2"><p>Take the other ship's crew down to zero, and it explodes. Crew doesn't grow back. Alone? Try the <b>Gauntlet</b> or <b>Campaign</b>. To learn a ship, make Player 2 a <b>Target</b>.</p></Topic>
+    <Topic title="Energy"><p>Both of your ship's abilities use energy. It refills by itself, faster on some ships.</p></Topic>
+    <Topic title="Flying" className="min-[560px]:col-span-2">
+      {g.touchUi ? <TouchHelp /> : <KeysHelp g={g} />}
+      <p>Let go of thrust and you keep drifting. To stop, turn round and thrust the other way.</p>
+      <p>Fly off one edge of the arena and you come back on the opposite one.</p>
+    </Topic>
+    <Topic title="Gravity">
+      <p>The planet in the middle pulls in ships, asteroids and solid shots. Crashing into it costs crew: the faster, the more. In too deep to climb straight out? An arrow by your ship shows which way to thrust.</p>
+    </Topic>
+    <Topic title="Hazards" className="min-[560px]:col-span-2 min-[560px]:max-[900px]:order-1">
+      <div className="grid gap-x-4 gap-y-2 min-[560px]:grid-cols-2">
+        <Hazard g={g} of="flare"><b>Stars</b> throw flares that shut ships down.</Hazard>
+        <Hazard g={g} of="jets"><b>Black holes</b> fire jets that fling ships away.</Hazard>
+      </div>
+      <p className="mt-1.5!">Marked first, both burn up missiles, mines and drones. <b>Platforms</b> fire inside their ring, <b>mines</b> go off near ships. <b>Arena</b> on the menu says how many there are, or exactly which, and has special rules.</p>
+    </Topic>
+    <Topic title="Slingshot"><p>Inside the dashed ring around the planet, you fall faster and your engine can push you past your top speed. Dive in, thrust, and shoot out the other side.</p></Topic>
+    <PowerUps g={g} />
+  </Grid>);
+
+/** The ways to play that have rules of their own. In four columns the melee and the gauntlet stand side by side, over the scores and the campaign. */
+function Modes({ g }: { g: Game }) {
+  const { gauntlet, teams, missions } = g.config;
+  return (
+    // (Set tighter, as these are the longest words: they fit a tablet without scrolling.)
+    <Grid className="leading-tight">
+      <Topic title="Melee" className="min-[560px]:col-span-2">
+        <p>Up to four fight at once, as <b>Sides</b> says: free for all, two teams, or together against a mission (PvE). When a ship is lost, the next comes in through a gate. The last with ships left wins; a mission has its own goal.</p>
+        <p>Two teams can fight for something else instead:</p>
+        <ul className="m-0 pl-4">{GOAL_KINDS.filter((kind) => kind !== 'last').map((kind) => <li key={kind}>{goalIntro(missions, { kind, attackers: g.seating.goal.attackers })}</li>)}</ul>
+      </Topic>
+      <Topic title="Scores and budgets" className="min-[560px]:col-span-2 min-[900px]:order-1 min-[900px]:col-span-1">
+        <p>The number on a ship is its <b>balance score</b>: the stronger the ship, the higher.</p>
+        <p>In a melee your ships are drawn by chance, with scores that add up to no more than your <b>budget</b>: {teams.defaultBudget} a player to start with, in two teams for each player of the larger one. <b>+</b> and <b>−</b> change it. <b>Keep</b> the ships you like, and <b>New</b> redraws the rest. A smaller one is a handicap.</p>
+      </Topic>
+      <Topic title="Gauntlet" className="min-[560px]:col-span-2">
+        <p>{gauntletHelp(gauntlet.fights.length)}</p>
+        <p><b>Today's run</b>: {DAILY_HELP}</p>
+      </Topic>
+      <Topic title="Campaign" className="min-[560px]:col-span-2 min-[900px]:order-1 min-[900px]:col-span-3">
+        <p>{CAMPAIGN_HELP}</p>
+      </Topic>
+    </Grid>);
 }
 
 /** Every power-up there can be: its picture, and exactly what it does. */
