@@ -341,7 +341,7 @@ export class Workbench {
       checks.push({ hash: me.hash!, got: disqualified.length ? null : { aside: shares(true), practised: shares(false) }, wrong: results.some((r) => r.faults[seatOf(r, 0)].count > 0) });
     }
     const now = checks.find((c) => c.hash === me.hash)!, nameOf = (c: typeof now) => this.nameOf({ name: 'current', hash: c.hash });
-    const lines = checks.map((c, n) => `| ${n + 1} | ${nameOf(c)}${c === now ? ' (this one)' : ''} | ${c.got ? `${inWords(scoreOf(c.got.aside))} | ${inWords(scoreOf(c.got.practised))}` : 'ran for far too long |'} | ${c.wrong ? 'yes' : 'no'} |`);
+    const lines = checks.map((c, n) => `| ${n + 1} | ${nameOf(c)}${c === now ? ' (this one)' : ''} | ${c.got ? `${inWords(scoreOf(c.got.aside))} | ${inWords(scoreOf(c.got.practised))}` : 'ran for far too long |'} | ${!c.got ? '?' : c.wrong ? 'yes' : 'no'} |`);
     const change = (from: number[], to: number[]) => { const gap = scoreOf(to.map((share, n) => share - from[n])); return `${gapInWords(gap)}${beyondLuck(gap) ? '' : ', which can be luck'}`; };
     const changes = checks.flatMap((c, n) => (c === now || !c.got || !now.got ? [] : [`- From check ${n + 1} (${nameOf(c)}) to this one: ${change(c.got.aside, now.got.aside)}, in the ships set aside. ${change(c.got.practised, now.got.practised)}, in the practice ships.`]));
     return [

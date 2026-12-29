@@ -376,10 +376,16 @@ test('a check says how far the scores moved since the earlier ones', () => withB
   assert.ok(checked.includes('From check 1 (v1) to this one: +0.0 ± 0.0, which can be luck, in the ships set aside. +100.0 ± 0.0, in the practice ships.'), checked);
 }, tuned));
 
+test('a check compares two programs arena by arena, so what an arena does to both isn\'t taken for luck', () => withBench(async (b) => {
+  await use(b, ['write_program', { code: `${EVEN}, one` }], ['check', {}]);
+  const [, checked] = await use(b, ['write_program', { code: `${EVEN}, two` }], ['check', {}]);
+  assert.ok(checked.includes('| 49% ± 15 |') && checked.includes('to this one: +0.0 ± 0.0'), checked);
+}, madeUp((e, _foe, { arena }) => (e.code?.startsWith(EVEN) ? (arena % 2) * 2 : 1))));
+
 test('a check with a program that hangs is used up, as it would tell about the ships for nothing', () => withBench(async (b) => {
   b.state.code = STRONG;
   const [checked] = await use(b, ['check', {}]);
-  assert.ok(checked.includes('current (this one) | ran for far too long'), checked);
+  assert.ok(checked.includes('current (this one) | ran for far too long | | ? |'), checked);
   assert.ok(checked.includes(`${CHECKS - 1} checks left`), checked);
   assert.equal(b.fightsLeft, FIGHTS - CHECK_FIGHTS);
 }, madeUp(strengthOf, (e) => e.code === STRONG)));
