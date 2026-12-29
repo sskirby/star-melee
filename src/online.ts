@@ -243,7 +243,7 @@ export class OnlineSession {
   names: string[] = ['', ''];
   /** The players of the fight on screen still have their seats, so a new name is for that fight too. */
   samePlayers = false;
-  /** Host: the guest was lost in the middle of the match, and this is kept for them. */
+  /** Host: the guest went in the middle of the match (hold), and this is how that stands. Null while they are there. */
   seat: HeldSeat | null = null;
   /** Spectator: the host waits for a guest who was lost. */
   absent = false;

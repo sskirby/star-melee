@@ -1,5 +1,5 @@
-// The seat that a host keeps for a guest who was lost in the middle of a match (OnlineSession.seat): from the moment they are gone (hold)
-// until they have the match again (sendGame). The match waits for them meanwhile, unless the computer flies in their place (OnlineGauntlet).
+// Host: what is known of a guest who went in the middle of a match (OnlineSession.seat), and whether and for how long their seat is kept. Made as they go
+// (OnlineSession.hold); gone once they have the match again, or the host plays on without a room. The match waits for them meanwhile, unless the computer flies in their place (OnlineGauntlet).
 
 /** How long a seat is kept, and what for. */
 interface Held {
@@ -43,7 +43,7 @@ export class HeldSeat {
     this.since = null;
   }
 
-  /** The room code works, or has stopped working. False if that changes nothing here: a seat that could not be kept stays closed. */
+  /** The room code works again, or has stopped working. False if it works again and that changes nothing here: a seat that could not be kept stays closed. */
   codeWorks(works: boolean): boolean {
     if (works && !(this.shutOut && this.kept)) return false;
     this.shutOut = !works;

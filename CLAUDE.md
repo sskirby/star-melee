@@ -190,7 +190,7 @@ their failures and totals. Keep new tools that way. If you don't know how much a
 - **What a campaign keeps** changes (`src/campaign.ts`, `src/saved-campaign.ts`): one saved by an older release must still load, also in the middle
   of a battle. `test/old-campaigns.test.ts` does that with real ones. The comment at its top says how to add one that has what is new. Never change the old ones.
 - **Online messages** are sent, received or acted on differently (`src/net.ts`, `src/lockstep.ts`, `src/packed-input.ts`,
-  `src/online.ts`, `src/online-gauntlet.ts`, `src/received-checks.ts`, `src/match-flow.ts`): if `tla/README.md` says a model covers them, change the model
+  `src/online.ts`, `src/online-gauntlet.ts`, `src/held-seat.ts`, `src/received-checks.ts`, `src/match-flow.ts`): if `tla/README.md` says a model covers them, change the model
   to match and run it.
 - **Messages, world snapshots or the simulation's rules** change: raise
   `PROTOCOL_VERSION` (`src/protocol.ts`). Players on different releases are told to reload anyway, but a guest

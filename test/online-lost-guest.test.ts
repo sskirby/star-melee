@@ -244,6 +244,33 @@ test('a guest who comes back with an older release that can\'t read the host\'s 
   assert.equal(guest.left!.reload, true);
 });
 
+/** The guest is back in the seat as the host has a second left to wait, and has yet to ask for the match. */
+async function backJustInTime() {
+  const r = await withToken(async () => { const r = await room(); r.ready(); return r; });
+  r.hostLink.drop();
+  r.pass(r.host.config.net.rejoinSeconds - 1);
+  r.rejoin(await browser());
+  return r;
+}
+
+test('a guest who is back in the seat in time is not given up on, however long the match takes to reach them', async () => {
+  const r = await backJustInTime();
+  r.pass(2);
+  assert.deepEqual([r.host.state, r.host.parted], ['playing', null]);
+});
+
+test('the wait for a guest no longer counts down once they are back in the seat', async () => {
+  const r = await backJustInTime();
+  assert.equal(r.host.online!.givesUpIn, null);
+});
+
+test('the host of a duel, who only waits for a while, is not told that nobody can join any more', async () => {
+  const r = await withToken(async () => { const r = await room(); r.ready(); return r; });
+  r.hostLink.drop();
+  r.host.online!.codeDied();
+  assert.equal(r.host.online!.noWayBack, '');
+});
+
 test('a guest lost several times, or at the very start of a match, or while it is paused, still gets it back', async () => {
   const r = await withToken(async () => { const r = await room(); r.ready(); return r; });
   assert.equal(r.host.online!.lock!.tick, 0);

@@ -741,6 +741,13 @@ for (const [how, what, joining, returns] of [
     assert.deepEqual(online!.gauntlet['pilots'].map((p) => p.world === world && p.ship), world!.ships);
   });
 
+  test(`a guest whose host ${what} reads that again at the end of the run played alone`, async () => {
+    const { guest, session } = await hostGone(), { reason } = guest.parted!;
+    session.gauntlet.carryOn();
+    end(guest, 0, 0);
+    assert.equal(guest.parted!.reason, reason);
+  });
+
   test(`a guest whose host ${what} keeps the run they lose alone, and can leave`, async () => {
     const { guest, session } = await wonAlone();
     guest.coop.choose(1, 0);
@@ -880,6 +887,14 @@ test('a guest lost while the room code did not work gets back in once it does', 
   assert.equal(host.online!.noWayBack, '');
   await backAgain(r);
   assert.equal(r.guest.state, 'playing');
+});
+
+test('a seat that could not be kept for the guest stays closed once the matchmaking server is back', async () => {
+  const { r, host, server } = await withLobby();
+  r.hostLink.token = '';
+  r.hostLink.drop();
+  server('back');
+  assertSays(host.online!.noWayBack, 'nobody can join');
 });
 
 /** ...whose guest said goodbye, and then the room code stopped working. */
@@ -1478,6 +1493,15 @@ async function lostWhileChoosing() {
   p.tick(70);
   return seat;
 }
+test('a host who chooses while its guest is lost sees that nobody can join any more, until somebody can', async () => {
+  const { p, r } = await lostWhileChoosing(), says = () => p.text('gauntlet-between').includes('nobody can join with your room code any more.');
+  const before = says();
+  p.game.lobby.brokerChanged(r.hostLink as unknown as NetLink, 'gone');
+  const dead = says();
+  p.game.lobby.brokerChanged(r.hostLink as unknown as NetLink, 'back');
+  assert.deepEqual([before, dead, says()], [false, true, false]);
+});
+
 const where = ({ game }: BareGame) => [game.state, game.overlay];
 
 test('between two fights with the guest there, nothing offers to stop waiting', async () => {
