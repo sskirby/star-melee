@@ -253,7 +253,7 @@ async function backJustInTime() {
   return r;
 }
 
-test('a guest who is back in the seat in time is not given up on, however long the match takes to reach them', async () => {
+test('a guest who is back in the seat in time is not given up on, though the match has yet to reach them', async () => {
   const r = await backJustInTime();
   r.pass(2);
   assert.deepEqual([r.host.state, r.host.parted], ['playing', null]);

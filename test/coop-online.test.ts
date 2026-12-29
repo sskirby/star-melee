@@ -1494,12 +1494,11 @@ async function lostWhileChoosing() {
   return seat;
 }
 test('a host who chooses while its guest is lost sees that nobody can join any more, until somebody can', async () => {
-  const { p, r } = await lostWhileChoosing(), says = () => p.text('gauntlet-between').includes('nobody can join with your room code any more.');
-  const before = says();
+  const { p, r } = await lostWhileChoosing(), notice = 'nobody can join with your room code any more.';
   p.game.lobby.brokerChanged(r.hostLink as unknown as NetLink, 'gone');
-  const dead = says();
+  p.assertSays('gauntlet-between', notice);
   p.game.lobby.brokerChanged(r.hostLink as unknown as NetLink, 'back');
-  assert.deepEqual([before, dead, says()], [false, true, false]);
+  p.assertNeverSays('gauntlet-between', notice);
 });
 
 const where = ({ game }: BareGame) => [game.state, game.overlay];
