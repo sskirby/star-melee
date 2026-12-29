@@ -7,6 +7,7 @@ import type { Game } from './main.ts';
 import { MODES, type Mode } from './modes.ts';
 import { isFilter, RANDOM_SHIP, SHIP_SORTS } from './picks.ts';
 import { PlayerNameBox } from './player-name-box.tsx';
+import { ClearedCount, RecordLine } from './ship-record-ui.tsx';
 import { SKILL_NAMES, SKILLS } from './skill.ts';
 import { scoreText, teamScore } from './teams.ts';
 import type { ShipConfig } from './types.ts';
@@ -60,6 +61,7 @@ export function PlayerColumn({ g, i, title, switches, person, list }: ColumnProp
         {/* Online your name goes beside it, in no more height than it takes offline. (A long name is cut short, rather than what is said of its player, which is less beside the READY tag.) */}
         <div className={cx('flex gap-2', o && 'w-0 min-w-full' /* so that no name makes the column wider */, o && !o.watching ? 'mb-1 h-8 items-center phone:mb-0' : cx('mb-2', !o && 'phone:contents'), o && pick.ready && 'pr-[88px]' /* the READY tag */)}>
           <h2 id={`player-name-${i}`} className={cx('m-0 flex min-w-0 text-lg whitespace-pre text-(--pc) phone:text-sm', o && 'max-[800px]:text-sm', mine && 'shrink-0')}><span className="name truncate">{title ?? (mine ? `Player ${i + 1}` : o.nameOf(i))}</span><span className="shrink-0">{!o || o.watching ? '' : mine ? (pick.ready ? '' : ' (you)') : o.theirAway ? (pick.ready ? ' (away)' : ' (online, switched away)') : ' (online)'}</span></h2>
+          {i === 0 && <ClearedCount g={g} className="m-0 ml-auto self-center phone:[display:none]" />}
           {o && mine && <PlayerNameBox g={g} id="picker-name" className="h-full min-w-0 flex-1 py-0" />}
         </div>
         {!o && (
@@ -188,7 +190,7 @@ function ShipList({ g, i }: PlayerProps) {
           return (
             <Card key={id} ref={sel ? selected : null} data-id={id} data-tip-ship={s?.id} selected={sel}
                   className={mine ? 'cursor-pointer' : ''} onClick={() => g.choose(i, id)}>
-              {s ? <ShipCard s={s} /> : <RandomCard run={g.mode === 'gauntlet'} />}
+              {s ? <ShipCard s={s} record={<RecordLine g={g} ship={s.id} />} /> : <RandomCard run={g.mode === 'gauntlet'} />}
             </Card>);
         })}
         {!ids.length && <li className="none px-2.5 py-2 text-sm opacity-70">No ship's name, role or abilities match.</li>}
@@ -270,11 +272,14 @@ const KeepButton = ({ kept, name, onClick }: { kept: boolean; name: string; onCl
   </Button>);
 
 /** A ship's row in the duel picker and the team lists, where only the first line is shown (`brief`), with something small at its end (`children`). */
-const ShipCard = ({ s, brief, label, children }: { s: ShipConfig; brief?: boolean; label?: ReactNode; children?: ReactNode }) => (brief ? <CardHead name={s.name} role={s.role} score={s.score} label={label} brief>{children}</CardHead> :
+const ShipCard = ({ s, brief, label, record, children }: { s: ShipConfig; brief?: boolean; label?: ReactNode; record?: ReactNode; children?: ReactNode }) => (brief ? <CardHead name={s.name} role={s.role} score={s.score} label={label} brief>{children}</CardHead> :
   <>
     <CardHead name={s.name} role={s.role} score={s.score} />
     <Detail>Crew {s.crew} · Energy {s.energy.max} (+{s.energy.regenPerSecond}/s) · Turn {s.turnRate}°/s · Thrust {s.thrust}</Detail>
-    <Detail>{s.primary?.name ?? '-'} · {s.secondary?.name ?? '-'}</Detail>
+    <div className="flex flex-wrap items-baseline justify-between gap-x-2">
+      <Detail>{s.primary?.name ?? '-'} · {s.secondary?.name ?? '-'}</Detail>
+      {record}
+    </div>
   </>
 );
 
