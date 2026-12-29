@@ -122,7 +122,8 @@ const OVER: Partial<Record<NonNullable<SidePageName>, SidePageName>> = { keys: '
  */
 function useReturnFocus(g: Game): void {
   const page = g.sidePage, was = useRef(page), openers = useRef(new Map<SidePageName, { id: string; over: Game['overlay'] }>());
-  const had = page !== was.current ? document.activeElement?.id : undefined; // (before this is drawn)
+  const on = page !== was.current ? document.activeElement : null; // (before this is drawn)
+  const had = on?.id || on?.closest('#mode-options')?.id; // (few of a mode's options have one of their own)
   useLayoutEffect(() => {
     const before = was.current;
     if (before === page) return;

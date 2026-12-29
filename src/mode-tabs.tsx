@@ -48,7 +48,7 @@ function ModeOptions({ g, open }: GameProps & { open: boolean }) {
   useLayoutEffect(() => {
     const opened = open && !was.current;
     was.current = open;
-    if (opened && document.activeElement?.matches(TAB_ON)) box.current?.querySelector<HTMLElement>('button:enabled')?.focus();
+    if (opened && document.activeElement?.matches(TAB_ON)) (box.current?.querySelector<HTMLElement>('[aria-pressed="true"]:enabled') ?? box.current?.querySelector<HTMLElement>('button:enabled'))?.focus(); // (what is picked, so that a second press changes nothing)
     if (hadFocus && g.overlay === 'menu') document.querySelector<HTMLElement>(TAB_ON)?.focus();
   });
   useEffect(() => {

@@ -128,19 +128,19 @@ test('the options of a mode have the focus of whoever opens them from the keyboa
   await openGame(page);
   const { open, press } = keyboard(page);
   await open(TAB);
-  await expect(page.locator('#hazard-level button').first()).toBeFocused();
+  await expect(page.locator('#hazard-level [aria-pressed="true"]')).toBeFocused();
   await page.locator('#btn-arena').focus();
   await press('Tab');
   await expect(page.locator('#mode-options')).toHaveCount(0);
   expect(await page.evaluate(() => !!document.activeElement!.closest('#players')), 'on what comes next').toBe(true);
 });
 
-test('the settings key, over the options of a mode, leaves the focus on their tab', async ({ page }) => {
+for (const on of ['#hazard-level [aria-pressed="true"]', '#btn-arena']) test(`the settings key, over the options of a mode, leaves the focus on their tab: from ${on}`, async ({ page }) => {
   await noPixels(page);
   await openGame(page);
   const { open, press } = keyboard(page);
   await open(TAB);
-  await open('#btn-arena');
+  await page.locator(on).focus();
   await press('F10');
   await expect(page.locator('#settings')).toBeVisible();
   await press('Escape');
