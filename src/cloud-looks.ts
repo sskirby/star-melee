@@ -1,18 +1,20 @@
 import { makeNoise } from './texgen.ts';
 import { FULL_TURN } from './angles.ts';
+import { clamp01, rampDown } from './curves.ts';
+import { clamp } from './util.ts';
 
 export type CloudLook = 'thunderhead' | 'cyclone' | 'plasma' | 'nebula' | 'dust';
 const mix = (a: number, b: number, t: number) => a + (b - a) * t;
-const step = (a: number, b: number, x: number) => { const t = Math.max(0, Math.min(1, (x - a) / (b - a))); return t * t * (3 - 2 * t); };
+const step = (a: number, b: number, x: number) => { const t = clamp01((x - a) / (b - a)); return t * t * (3 - 2 * t); };
 type RGB = readonly [number, number, number];
-const ramp = (stops: readonly RGB[], t: number): RGB => { const x = Math.max(0, Math.min(0.9999, t)) * (stops.length - 1), i = Math.floor(x), f = x - i; return [0, 1, 2].map((k) => mix(stops[i][k], stops[i + 1][k], f)) as unknown as RGB; };
+const ramp = (stops: readonly RGB[], t: number): RGB => { const x = clamp(t, 0, 0.9999) * (stops.length - 1), i = Math.floor(x), f = x - i; return [0, 1, 2].map((k) => mix(stops[i][k], stops[i + 1][k], f)) as unknown as RGB; };
 
 /** The colour and cover (0 to 1) of cloud at a spot of the flat map, in hexes. `hexes`: the middles of those it fills. */
 export function cloudAt(look: CloudLook, hexes: readonly { x: number; y: number }[], seed: number): (x: number, y: number) => [number, number, number, number] {
   const n = makeNoise(seed), cx = hexes.reduce((s, h) => s + h.x, 0) / hexes.length, cy = hexes.reduce((s, h) => s + h.y, 0) / hexes.length;
   const reach = Math.max(1.3, ...hexes.map((h) => Math.hypot(h.x - cx, h.y - cy) + 0.9));
   const f = (x: number, y: number, z = 0, o = 5) => n.fbm(x, y, z, o);
-  const cover = (x: number, y: number) => { let c = 0; for (const h of hexes) { const d = Math.hypot(x - h.x, y - h.y); c += Math.max(0, 1 - d / 1.45) ** 2 * 2.2; } return Math.min(1, c); };
+  const cover = (x: number, y: number) => { let c = 0; for (const h of hexes) { const d = Math.hypot(x - h.x, y - h.y); c += rampDown(d, 1.45) ** 2 * 2.2; } return Math.min(1, c); };
   const curl = look === 'thunderhead' ? 0.55 : look === 'nebula' ? 0.6 : 1.6;
   const dense = (x: number, y: number, s: number) => { const wx = f(x * 0.9 * s, y * 0.9 * s, 3, 3), wy = f(x * 0.9 * s + 9, y * 0.9 * s, 5, 3); return 0.5 + 0.9 * f(x * s + wx * curl, y * s + wy * curl, 1); };
   if (look === 'plasma') return (x, y) => {
