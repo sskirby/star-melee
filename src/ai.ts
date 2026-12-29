@@ -14,6 +14,7 @@ import type { Ability, AbilityType, GameConfig, Input, PowerUpKind, ProjectileAb
 import type { Asteroid, FlagshipState, Moving, SolidBody, Transport, Ward } from './entities.ts';
 import { SLOTS } from './abilities/index.ts';
 import { goesAllRound } from './abilities/projectile.ts';
+import type { Seat } from './seats.ts';
 import { skillLevel, type Skill } from './skill.ts';
 import { aimAgainstDrift, courseOf, separationAfter, speedOf, speedToward, timeOfClosestApproach, timeToMeet } from './motion.ts';
 import { EMPTY_INPUT, isOwn } from './sim/common.ts';
@@ -141,6 +142,9 @@ const THRUST_CONE = fromDegrees(70);
 
 /** What a pilot carries from one step to the next. A field added to that belongs here, or replays drift after a jump. */
 export type PilotMemory = Pick<AIPilot, 'decision' | 'thinkTimer' | 'aimError' | 'holdingFire' | 'spent' | 'lastUsed' | 'flying' | 'gunFirst' | 'inDanger'>;
+
+/** Does a person sit here? */
+const isPerson = ({ human, computer }: Seat): boolean => !!human && !computer;
 
 /** A rock is nobody's. */
 const NOBODY = -2;
@@ -369,7 +373,7 @@ export class AIPilot {
   /** Where to meet the wreck that nobody has on a line, if our side has a gate for it and nobody nearer of our side will: a computer always does, a person may be busy with something else. */
   wreckToFetch(): Point | null {
     const w = this.world, s = this.ship, far = (one: Point) => w.arena.distance(one, h), h = w.hulks.find((one) => one.by === null)!;
-    if (!h || w.endTimer !== null || !goalOf(w, s.side) || w.ships.some((one) => one !== s && one.alive && one.side === s.side && far(one) < far(s) && (!w.seats[one.player].human || this.goesFor(one, h)))) return null;
+    if (!h || w.endTimer !== null || !goalOf(w, s.side) || w.ships.some((one) => one !== s && one.alive && one.side === s.side && far(one) < far(s) && (!isPerson(w.seats[one.player]) || this.goesFor(one, h)))) return null;
     const time = far(s) / Math.max(1, s.cfg.maxSpeed * statMultiplier(s, 'maxSpeedMultiplier') * FETCH_SPEED);
     return time < WRECK_LOOK_AHEAD ? this.onItsOrbit(h, time) : h;
   }

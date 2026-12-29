@@ -323,15 +323,17 @@ test('a computer goes for the enemy that tows the wreck, before one that is near
   assert.equal(new AIPilot(w, a, 'normal').thief(), c);
 });
 
-test('a computer uses no tractor on the enemy that tows the wreck while another is nearer, which it would grip instead', () => {
-  const { w, a, c, d } = towedByFoe(), pulls = () => new AIPilot(w, a, 'normal').think().secondary;
-  a.cfg = byId('dominion_wedge'); a.energy = 40;
-  for (const one of [a, c, d]) Object.assign(one, { vx: 0, vy: 0 });
-  w.arena.place(a, 0, 1100); w.arena.place(c, 600, 1100); w.arena.place(d, -700, 1100);
-  assert.equal(pulls(), true);
-  w.arena.place(d, -500, 1100);
-  assert.equal(pulls(), false);
-});
+for (const [ship, what, reach] of [['dominion_wedge', 'tractor', 600], ['stasis_warden', 'web', 400]] as const) {
+  test(`a computer uses no ${what} on the enemy that tows the wreck while another is nearer, which it would grip instead`, () => {
+    const { w, a, c, d } = towedByFoe(), holds = () => new AIPilot(w, a, 'normal').think().secondary;
+    a.cfg = byId(ship); a.energy = a.cfg.energy.max;
+    for (const one of [a, c, d]) Object.assign(one, { vx: 0, vy: 0, angle: 0 });
+    w.arena.place(a, 0, 1100); w.arena.place(c, reach, 1100); w.arena.place(d, -reach - 50, 1100);
+    assert.equal(holds(), true);
+    w.arena.place(d, -reach + 50, 1100);
+    assert.equal(holds(), false);
+  });
+}
 
 test('a computer doesn\'t go for one of its own side that tows the wreck', () => {
   const { w, d } = towedByFoe();
@@ -453,10 +455,17 @@ test('a computer fetches the wreck when a person who is nearer flies past it', (
   assert.equal(fetches(), true);
 });
 
-test('a computer leaves the wreck to a person who flies there as fast as limpets let them', () => {
+test('a computer leaves the wreck to a person who flies there slowly, with limpets on their hull', () => {
   const { partner, flies, fetches } = partnerNearer(500), does = ability(byId('mire_leech'), 'secondary', 'summon').limpet!;
   partner.limpets = Array.from({ length: 5 }, (_, id) => ({ id, does, x: 0, y: 0, r: 8, player: 2, hull: '#ffffff' }));
   flies(0.25);
+  assert.equal(fetches(), false);
+});
+
+test('a computer leaves the wreck to a computer that is nearer, wherever that flies', () => {
+  const { w, flies, fetches } = partnerNearer(500);
+  w.seats[0].human = false;
+  flies(0.8, 180);
   assert.equal(fetches(), false);
 });
 

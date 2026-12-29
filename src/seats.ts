@@ -12,6 +12,8 @@ export interface Seat {
   ship: FittedShip;
   /** A person flies it (default: the computer does). */
   human?: boolean;
+  /** Online everybody's keys come from the host, so every seat there is `human`: this says that the host's computer makes them. */
+  computer?: boolean;
   /** How well the computer flies it, when it does (default normal). */
   skill?: Skill;
   /** What its player is called (default: nothing of their own). */
