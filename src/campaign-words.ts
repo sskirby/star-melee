@@ -462,9 +462,9 @@ export function alarmText({ rules, state: { alarm, hunt } }: Campaign): string {
 /** What the player hears of the alarm, which was so high `before` they did something. (The end of a turn always raises it a little, which is no news.) */
 export function alarmNews({ rules, state: { alarm, turn, hunt, over } }: Campaign, before: { alarm: number; turn: number }): string {
   const rise = tenths(alarm - before.alarm), ended = turn !== before.turn;
-  if (over || rise <= 0) return '';
+  if (over || alarm <= before.alarm) return '';
   const reached = alarmSteps(rules).filter((s) => s.at > before.alarm && s.at <= alarm && !(hunt && s.hunt));
-  return [!ended && `The alarm rises by ${rise}.`, ended && reached.length > 0 && `The alarm is at ${Math.floor(alarm)}.`, ...reached.map((s) => s.now)].filter(Boolean).join(' ');
+  return [!ended && rise > 0 && `The alarm rises by ${rise}.`, ended && reached.length > 0 && `The alarm is at ${Math.floor(alarm)}.`, ...reached.map((s) => s.now)].filter(Boolean).join(' ');
 }
 
 /** What came of the last thing that was done, or of the turn that ended. '' if nothing worth a word. */

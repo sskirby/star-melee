@@ -118,6 +118,23 @@ test('a rise too small to show is no news', async () => {
   assert.equal(alarmNews(c, { alarm: 1, turn: c.state.turn }), '');
 });
 
+test('a step that is reached by a rise too small to show is still news', async () => {
+  const { c } = await campaign();
+  c.state.alarm = 6;
+  assert.equal(alarmNews(c, { alarm: 5.98, turn: c.state.turn }), 'From now on the Dominion sends raiders to take back places you hold.');
+});
+
+test('a battle left for the menu leaves no old news of the alarm on the map', async () => {
+  const { p, c } = await campaign();
+  arkAt(p, c, 'mine');
+  p.game.campaign.alarmedNow = 'The alarm is at 6.';
+  p.press('Space');
+  assert.equal(p.game.state, 'playing');
+  p.game.showMenu();
+  p.game.startMatch();
+  p.assertNeverSays('campaign', 'The alarm is at 6.');
+});
+
 /** What the news says as the alarm passes a step from just under it, with the flagship away from home. */
 async function newsWhileHunted(at: number): Promise<string> {
   const { c } = await campaign();
