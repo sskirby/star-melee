@@ -60,7 +60,7 @@ adding to that file or writing a helper of your own.
     A new one goes in `src/settings.ts`. (What only sorts or filters a list stays beside that list.)
   - **A match option** is what to play next (a melee's sides, its hazards and special rule), picked on the menu and shared online (`src/arena-choice.ts`, `src/melee-seating.ts`).
   - **A tweak** changes the game's content and rules (ships, physics, costs, sounds): a field in `config/`, changed only in the tweaks editor, never on the Settings page.
-    Online the host's count for everyone, but for `sound.json` and `net.json`, of which everyone keeps their own.
+    Online the host's count for everyone, but for `sound.json` and `net.json`, of which everyone keeps their own (what both need of the host's `net.json` comes with the start of a match: `pickTuning`).
 - **Watching a fight again** (the replay and the highlights): `Rewatch` in `src/rewatch.ts`, which `Game` has as `rewatch`.
 - **HUD:** what it is made of in `src/hud-ui.tsx`, and what changes on it every frame in `src/hud.ts`, which writes to the page itself.
 - **Campaign:** `Campaign` (`src/campaign.ts`) holds the state, the map and the fleet. What is about one subject is in a file of its own, as functions that
