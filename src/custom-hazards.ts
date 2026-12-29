@@ -1,4 +1,4 @@
-// The hazards a player picks one by one in the Arena panel (src/arena-panel.tsx), in place of a level: what is in the middle and
+// The hazards a player picks one by one in the panel behind Custom (src/arena-panel.tsx), in place of a level: what is in the middle and
 // how big it is, the asteroids, the minefield, the platforms, the flares and jets, and the power-ups. What is left to
 // chance (`any`, `maybe`) or `normal` is as the config has it, so that all of it left alone is a normal match.
 //

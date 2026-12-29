@@ -175,6 +175,7 @@ async function touchMenu(): Promise<BareGame> {
 test('by touch alone the gauntlet is for one', async () => {
   const p = await touchMenu();
   assert.ok(!p.game.coop.isPicked);
+  p.game.showOptions(true);
   assert.ok(!p.shows('players-switch'));
   p.game.coop.setTogether(true);
   assert.ok(!p.game.coop.isPicked);
@@ -192,6 +193,7 @@ test('on a touch screen with a keyboard a second player can join', async () => {
   const p = await touchMenu();
   p.press('Quote');
   assert.ok(p.game.coop.isPicked);
+  p.game.showOptions(true);
   assert.ok(p.shows('players-switch'));
 });
 

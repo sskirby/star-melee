@@ -531,17 +531,18 @@ test('a host whose guest has left has its own arena again', async () => {
   assert.deepEqual(host.arena, { hazards: 'normal', rule: null });
 });
 
-test('the panel for each hazard gives way to the Arena panel when the other player picks a level', async () => {
+test('the panel for each hazard closes when the other player picks a level', async () => {
   const r = await room(), { host, guest } = r;
   guest.setArena(ODD_ARENA);
+  guest.showOptions(true);
   guest.openSidePage('customHazards');
   r.settle();
   host.setArena({ hazards: 'high' });
   r.settle();
-  assert.equal(guest.sidePage, 'arena');
+  assert.deepEqual([guest.sidePage, guest.optionsOpen], [null, true]);
 });
 
-test('the Arena panel closes when the other player picks a mode without one', async () => {
+test('the panel with the special rules closes when the other player picks a mode without one', async () => {
   const r = await room(), { host, guest } = r;
   guest.openSidePage('arena');
   host.setMode('gauntlet');

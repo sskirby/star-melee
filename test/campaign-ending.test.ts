@@ -72,6 +72,12 @@ test('of many aces it names the first five', async () => {
   assert.equal(say(c, 'Aces lost'), 'Ann, Bob, Cyd, Dee, Eve and 2 more');
 });
 
+test('five aces are all named', async () => {
+  const { c } = await over();
+  c.state.acesLost = ['Ann', 'Bob', 'Cyd', 'Dee', 'Eve'];
+  assert.equal(say(c, 'Aces lost'), 'Ann, Bob, Cyd, Dee and Eve');
+});
+
 test('it says how many quests were finished', async () => {
   const { c } = await over();
   c.state.questsDone = 3;

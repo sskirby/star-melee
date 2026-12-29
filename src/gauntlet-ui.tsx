@@ -790,17 +790,19 @@ const columns = (g: Game) => [
   <GauntletPanel key="gauntlet" g={g} />,
 ];
 
-/** One player or two. It stands where the other modes have their hazards, so that nothing moves. */
+/** One player or two. */
 const PlayersSwitch = ({ g }: GameProps) => (
-  <SwitchRow id="players-switch" label="Players" title={coopHelp(g.config.gauntlet.fights.length)} className="phone:gap-2 [&_button]:min-w-16">
+  <SwitchRow id="players-switch" label="Players" title={coopHelp(g.config.gauntlet.fights.length)}>
     {[false, true].map((two) => <SwitchButton key={String(two)} pressed={g.coop.together === two} onClick={() => g.coop.setTogether(two)}>{two ? 'Two' : 'One'}</SwitchButton>)}
-    {!g.touchUi && <span className="ml-2.5 self-center text-xs whitespace-nowrap opacity-60 max-[1436px]:[display:none]">{keyLabel(g.config.controls.players[1].secondary)} switches</span>}
+    {!g.touchUi && <span className="ml-2.5 self-center text-xs whitespace-nowrap opacity-60">{keyLabel(g.config.controls.players[1].secondary)} switches</span>}
   </SwitchRow>);
 
 /** What a run for one and one for two have in common. */
 export const RUN_SCREENS = {
   introClass: 'min-[960px]:max-w-[calc(100vw-338px)]', // between the picked ships' cards, the tall ones of which reach up beside it
-  Switch: ({ g }) => (!g.touchOnly && !g.online ? <PlayersSwitch g={g} /> : null),
+  Options: PlayersSwitch,
+  introVaries: true,
+  picked: (g) => (g.touchOnly || g.online ? '' : g.coop.together ? 'Two players' : 'One player'),
   quit: 'End the run',
   betweenNote: runNote,
   Score: RunScore,

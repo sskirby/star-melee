@@ -250,8 +250,8 @@ export class Game extends MatchFlow {
     super.openSidePage(page);
   }
 
-  /** Go back from the page that is up: from the keys to the settings they belong to, and from the hazards picked one by one to the rest of the arena. */
-  leaveSidePage(): void { this.openSidePage(this.sidePage === 'keys' ? 'settings' : this.sidePage === 'customHazards' ? 'arena' : null); }
+  /** Go back from the page that is up: from the keys to the settings they belong to. */
+  leaveSidePage(): void { this.openSidePage(this.sidePage === 'keys' ? 'settings' : null); }
 
   /** The gear in the corner, or its key: open the settings, or close them. */
   toggleSettings(): void { this.openSidePage(this.sidePage === 'settings' ? null : 'settings'); }
@@ -867,7 +867,8 @@ export class Game extends MatchFlow {
       if (this.enterCarriesOn && this.keys.consumeEnter() && this.dialogGrace <= 0) this.online.gauntlet.carryOn();
     }
     if (this.pausePressed()) {
-      if (this.online?.mayStopWaiting) this.hold = { action: 'stopWaiting', by: 'Esc', seconds: 0 };
+      if (this.optionsOpen) this.showOptions(false);
+      else if (this.online?.mayStopWaiting) this.hold = { action: 'stopWaiting', by: 'Esc', seconds: 0 };
       else if (this.state === 'playing' || this.state === 'paused') this.pauseOrWait();
       else if (this.rewatch.reel) this.rewatch.skip();
       else if (this.rewatch.replay) this.rewatch.end();

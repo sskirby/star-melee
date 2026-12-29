@@ -85,7 +85,7 @@ const theirSpecial = (p: BareGame): string => p.game.world!.ships[1].cfg.seconda
 const offers = (p: BareGame) => p.all('data-offer').map(words);
 const highlighted = (p: BareGame) => p.all('data-offer').findIndex((html) => /class="[^"]*\bsel\b/.test(html));
 /** The best runs, as the menu or the result screen lists them. */
-const best = (p: BareGame) => p.all('aria-expanded').map(words);
+const best = (p: BareGame) => p.all('aria-expanded').filter((b) => !b.includes('data-mode')).map(words);
 
 // ---------------------------------------------------------------- the menu
 
@@ -95,9 +95,11 @@ test('the gauntlet\'s menu has one player, and says that there are no runs yet',
   p.assertSays('gauntlet', 'None yet');
 });
 
-test('the menu hides the Arena button, as each fight sets its own hazards', async () => {
+test('the gauntlet has no hazards or special rules among its options, as each fight sets its own', async () => {
   const p = await menu();
-  assert.match(p.html('id="btn-arena"'), /class="[^"]*\binvisible\b/);
+  p.game.showOptions(true);
+  assert.ok(p.shows('mode-options'));
+  assert.deepEqual([p.shows('hazard-level'), p.shows('btn-arena')], [false, false]);
 });
 
 test('player 1\'s special key switches to today\'s run and back, never to a computer', async () => {
@@ -450,7 +452,7 @@ test('a gauntlet for one is not for an online room, which starts with a duel and
   const p = await menu(), { game } = p;
   game.connectOnline({ send() {}, close() {} } as unknown as NetLink, 0, 'TEST');
   assert.equal(game.mode, 'duel');
-  assert.ok(p.text('mode-tabs').startsWith('DuelMelee'));
+  assert.deepEqual(p.all('data-mode').map((tab) => tab.match(/data-mode="(\w+)"/)![1]), ['duel', 'melee', 'gauntlet']);
   game.setMode('gauntlet');
   assert.ok(game.coop.isPicked); // (test/coop-online.test.ts)
 });

@@ -256,6 +256,7 @@ test('the leaderboard: an empty new season, the season before it, and back', asy
   await page.route(/workers\.dev\/runs/, (route) => (down ? route.abort() : route.fulfill({ json: { runs: route.request().url().endsWith(`=${SEASON}`) ? [] : old }, headers: { 'access-control-allow-origin': '*' } })));
   await openGauntlet(page);
   await page.getByRole('button', { name: 'Leaderboard' }).click();
+  await expect(page.locator('#btn-season-before')).toBeVisible(); // or the first list is what fails
   down = true;
   await page.locator('#btn-season-before').click();
   const again = page.locator('#gauntlet').getByRole('button', { name: 'Try again' });
@@ -642,8 +643,8 @@ for (const [hasTouch, sizes] of [[true, [[667, 311], [844, 390], [1024, 768]]], 
         // (By touch there is no card beside the list to cover anything.)
         expect(await covering(), `${width}x${height}`).toEqual({ hit: [], cards: hasTouch ? 0 : 1 });
         // For two nothing moves either. (By touch alone it is for one.)
-        await expect(page.locator('#players-switch')).toHaveCount(hasTouch ? 0 : 1);
         if (hasTouch) continue;
+        await page.locator('[data-mode="gauntlet"]').click();
         await page.locator('#players-switch button', { hasText: 'Two' }).click();
         await expect(page.locator('#players .player')).toHaveCount(2);
         const two = (await layout()).filter((box, i) => box.some((v, j) => typeof v === 'number' && Math.abs(v - (picking[i][j] as number)) > 2));
@@ -652,6 +653,7 @@ for (const [hasTouch, sizes] of [[true, [[667, 311], [844, 390], [1024, 768]]], 
         expect(box, `the text for two fits at ${width}x${height}`).toBeLessThanOrEqual(0);
         expect(await covering(), `for two at ${width}x${height}`).toEqual({ hit: [], cards: 2 });
         await page.locator('#players-switch button', { hasText: 'One' }).click();
+        await page.locator('[data-mode="gauntlet"]').click();
       }
       if (!hasTouch) return;
       await page.locator('#btn-fight').tap();

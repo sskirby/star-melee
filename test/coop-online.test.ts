@@ -1345,6 +1345,7 @@ test('the menu online has the gauntlet for two, and no run for one', async () =>
   p.game.setMode('gauntlet');
   r.settle();
   assert.deepEqual(r.all((g) => [g.mode, g.coop.isPicked, g.gauntlet.today]), [['gauntlet', true, false], ['gauntlet', true, false]]);
+  p.game.showOptions(true);
   assert.ok(!p.shows('players-switch') && !p.shows('gauntlet'));
   assert.equal(p.all('data-player').length, 2);
   p.press('Quote');

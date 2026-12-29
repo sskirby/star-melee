@@ -24,10 +24,12 @@ export const layoutFaults = (page: Page, { fits = false } = {}): Promise<string[
   /** A screen that lies over the whole window (Overlay in src/ui-kit.tsx, the config editor), which the element is part of. */
   const screenOf = once((el) => el.closest(':has(> .veil), #tweaks'));
   const top = [...document.querySelectorAll(':has(> .veil), #tweaks')].filter((el) => el.getClientRects().length).at(-1) ?? null;
+  /** The options of a mode, which lie over the rest of the menu on purpose: then only they are looked at. */
+  const popup = document.querySelector('#mode-options');
   /** Drawn, and not only for a screen reader or under another screen. */
   const seen = (el: Element) => el.checkVisibility({ opacityProperty: true, visibilityProperty: true })
     && !parents(el).concat(el).some((p) => style(p).clipPath === 'inset(50%)' || p.matches('.sr-only, [aria-hidden="true"], [inert], canvas'))
-    && (!top || !screenOf(el) || screenOf(el) === top) && (!top || !el.closest('#hud'));
+    && (!popup || popup.contains(el) || top?.id !== 'menu') && (!top || !screenOf(el) || screenOf(el) === top) && (!top || !el.closest('#hud'));
   const scrolls = once((el) => /auto|scroll/.test(style(el).overflowY + style(el).overflowX));
   /** Those of its parents that cut off what sticks out of them. */
   const cutters = once((el) => {

@@ -133,6 +133,10 @@ test('wins are the same once they are kept and read again', () => {
   assert.deepEqual(parseRecord(JSON.stringify(record)).wins, record.wins);
 });
 
+test('something done only once still counts once it is kept and read again', () => {
+  assert.deepEqual(parseRecord(JSON.stringify({ ...NO_RECORD, best: { bays: 1 } })).best, { bays: 1 });
+});
+
 // ---------------------------------------------------------------- on the menu
 
 async function menu(record: object = {}): Promise<BareGame> {
@@ -189,6 +193,12 @@ test('the card of a start says what it was won on, and no other does', async () 
   const p = await menu({ wins: { [FIRST_START]: { easy: 20 } } });
   p.assertSays(`start-${FIRST_START}`, 'Won on Easy');
   assert.equal(p.html('id="campaign-panel"').split('Won on').length - 1, 1);
+});
+
+test('of the starts, only the card of the one that is picked is pressed', async () => {
+  const p = await menu({ unlocked: ['deserters'] }), isPressed = (id: string) => p.html(`id="start-${id}"`).includes('aria-pressed="true"');
+  p.game.campaign.pickStart('deserters');
+  assert.deepEqual([isPressed(FIRST_START), isPressed('deserters')], [false, true]);
 });
 
 test('the start that is picked says in how few turns it was won with', async () => {
