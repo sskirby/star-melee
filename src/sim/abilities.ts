@@ -684,7 +684,7 @@ function pulse(world: World, s: Ship, ab: AreaAbility): void {
   if (ab.throwsKnives) throwKnives(world, s);
 }
 
-/** A shot for an enemy that is out of range goes off beside the ship instead (flakAtHome): that destroys the enemy shots and drones near it, those on its hull too. Returns whether it did. */
+/** A shot for an enemy that is out of range goes off beside the ship instead (flakAtHome): that destroys the enemy shots and drones near it, but not those on its hull. Returns whether it did. */
 function flakAtHome(world: World, s: Ship, slot: Slot, ab: ProjectileAbility): boolean {
   if (!ab.flakAtHome || !spend(world, s, slot, ab)) return false;
   const radius = s.r + ab.flakAtHome, reaches = (e: Body) => world.arena.distance(s, e) <= radius + e.r;
@@ -720,7 +720,7 @@ function sweepAway(world: World, s: Ship, ab: AreaAbility): void {
   };
   for (const t of world.ships) if (t.alive && t.side !== s.side && push(t)) applyStatus(world, t, ab.status, ab.color);
   for (const a of world.solidAsteroids()) push(a, 0.5);
-  const drones = world.drones.filter((d) => d.alive && d.owner.side !== s.side), shots = world.projectiles.filter((p) => isLoose(p) && p.owner.side !== s.side);
+  const drones = world.drones.filter((d) => isExposed(d) && d.owner.side !== s.side), shots = world.projectiles.filter((p) => isLoose(p) && p.owner.side !== s.side);
   if (ab.subvert) {
     // An effector turns them on a ship as it flies on from this step, pushed and all. (Two effectors turn each other's.)
     const caught = { drones: drones.filter(reaches), shots: shots.filter(reaches) };

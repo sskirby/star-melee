@@ -223,7 +223,7 @@ function dronesLatchOn(world: World, ships: Ship[]): void {
       if (d.type === 'limpet') { clampOn(world, d, s); break; }
       d.attached = s;
       latchTo(world, d, s);
-      d.drain = d.type === 'boarder' ? d.ab.boardTime : d.ab.drainTotal;
+      d.drain = d.type === 'boarder' ? d.ab.boardTime : d.ab.drainPerSecond > 0 ? d.ab.drainTotal : 0; // (one that drains nothing lets go at once)
       d.acc = 0;
       world.emit({ type: d.type === 'boarder' ? 'board' : 'impact', id: s.id, x: d.x, y: d.y, color: d.color });
       break;

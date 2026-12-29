@@ -581,18 +581,24 @@ export const MIGRATIONS: Migration[] = [
   {
     note: 'a leech drains a set amount of energy (drainTotal), not for a set time (drainTime)',
     run: (m) => {
-      const perSecond = 4, seconds = 6; // (as the game shipped them)
-      const change = (ab: Json, leech: boolean): void => {
-        if (typeof ab !== 'object' || ab === null) return;
-        if (typeof ab.drainTime === 'number' || (leech && typeof ab.drainPerSecond === 'number')) ab.drainTotal = (ab.drainPerSecond ?? perSecond) * (ab.drainTime ?? seconds);
+      type Leech = { perSecond: number; seconds: number };
+      const isNumber = (v: Json): v is number => typeof v === 'number';
+      /** `was`: what this ability drains where the tweak doesn't say. `leech`: whether it is one, unless the tweak makes it something else. */
+      const change = (ab: Json, was: Leech, leech: boolean): Leech => {
+        if (typeof ab !== 'object' || ab === null) return was;
+        const own = { perSecond: isNumber(ab.drainPerSecond) ? ab.drainPerSecond : was.perSecond, seconds: isNumber(ab.drainTime) ? ab.drainTime : was.seconds };
+        const is = (ab.type ?? 'summon') === 'summon' && (ab.drone === undefined ? leech : ab.drone === 'leech'); // (what a held ability costs is a drainPerSecond too)
+        if (isNumber(ab.drainTime) || (is && isNumber(ab.drainPerSecond))) ab.drainTotal = own.perSecond * own.seconds;
         delete ab.drainTime;
-        for (const inside of Object.values(ab)) change(inside, false);
+        return is ? own : was;
       };
       for (const path of m.paths('config/ships/*.json')) {
         const ship = m.files[path];
-        // (Another ship's drainPerSecond is what a held ability costs.)
-        change(ship?.secondary, path.endsWith('/shard_lattice.json') && [undefined, 'summon'].includes(ship?.secondary?.type));
-        for (const key of ['primary', 'signature']) change(ship?.[key], false);
+        for (const slot of ['primary', 'secondary']) {
+          const leech = slot === 'secondary' && path.endsWith('/shard_lattice.json');
+          const own = change(ship?.[slot], { perSecond: 4, seconds: 6 } /* (as the game shipped it) */, leech);
+          change(ship?.signature?.change?.[slot], own, (ship?.[slot]?.drone ?? (leech ? 'leech' : '')) === 'leech');
+        }
       }
     },
   },

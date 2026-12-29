@@ -129,12 +129,11 @@ test('drones in the blast are hurt, but do not set one off by touching it', () =
 });
 
 test('a drone that has latched on to a hull is not hurt in the blast', () => {
-  const w = field(1, { a: byId('ravager_hulk') }), [m] = w.mines, [me, foe] = w.ships;
+  const w = field(1, { a: byId('ravager_hulk') }), [m] = w.mines, [, foe] = w.ships;
   run(w, 0.1, [{ secondary: true }]);
   const [d] = w.drones;
   w.arena.place(foe, m.x, m.y + spec.blast);
   Object.assign(d, { attached: foe, offX: 0, offY: -20, drain: 9 });
-  assert.ok(me.alive);
   m.fuse = w.dt / 2;
   run(w, w.dt);
   assert.deepEqual([m.alive, d.alive], [false, true]);

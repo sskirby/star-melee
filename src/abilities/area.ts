@@ -25,7 +25,7 @@ export const area = defineAbility<AreaAbility>({
     radius: { doc: 'How far the pulse reaches.', label: 'Radius' },
     push: { doc: 'How hard it shoves ships, drones, rocks and shots away.', label: 'Push' },
     destroysEnergyProjectiles: { doc: 'Wipes out enemy energy shots in range (not mass shots).', label: 'Wipes energy shots' },
-    subvert: { doc: 'Turns enemy shots and drones in range to this ship\'s side.', label: 'Turns enemy shots and drones' },
+    subvert: { doc: 'Turns enemy shots and drones in range to this ship\'s side, but no drone that has latched on to a hull.', label: 'Turns enemy shots and drones' },
     throwsKnives: { doc: 'Every shot that circles the ship (`orbit`) breaks off at the enemy at once, however far away that is.', label: 'Sends circling knives off' },
     status: STATUS_FIELD,
     look: { doc: 'How it is drawn: deflector, emp, glyphs or plain. Unset follows what it does.' },

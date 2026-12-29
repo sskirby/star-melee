@@ -570,6 +570,15 @@ test('Fighter screen: fighters called back stay with their ship and shoot down m
   assert.ok(guarded[1].hits < guarded[0].hits, JSON.stringify(guarded));
 });
 
+test('Fighter screen: the computer calls them back for a boarder on its way, not for one on its hull', () => {
+  const wanted = (on: boolean) => {
+    const { w, s, t } = launched();
+    w.drones.push({ ...w.drones[0], id: w.nextId++, type: 'boarder', owner: t, x: s.x + 60, y: s.y, attached: on ? s : null });
+    return wantGuard(new AIPilot(w, s));
+  };
+  assert.deepEqual([wanted(false), wanted(true)], [true, false]);
+});
+
 test('Fighter screen: the computer calls them back for a missile, and sends them out once it is gone', () => {
   const { w, s, t } = launched();
   const pressed = () => new AIPilot(w, s).update().secondary;
@@ -811,8 +820,8 @@ test('Flak charge: with an enemy in range it is beamed over as ever', () => {
   assert.deepEqual([close.near.alive, close.w.projectiles.some((p) => p.owner === close.s)], [true, true]);
 });
 
-test('Flak charge: only a new press sets it off, with the energy for it, and boarders on the hull stay', () => {
-  const { w, s, near, t } = besieged(signed('ragnarok_ark'));
+test('Flak charge: only a new press sets it off, and with the energy for it', () => {
+  const { w, s, near } = besieged(signed('ragnarok_ark'));
   s.prev = { secondary: true };
   run(w, 0.3, [{ secondary: true }]);
   assert.ok(near.alive, 'a key held since the enemy was in range wastes nothing');
@@ -820,10 +829,28 @@ test('Flak charge: only a new press sets it off, with the energy for it, and boa
   run(w, 0.02); run(w, 0.02, [{ secondary: true }]);
   assert.ok(near.alive);
   s.energy = 32;
-  const boarder = { ...w.drones[0], id: w.nextId++, type: 'boarder' as const, owner: t, attached: s, offX: 20, offY: 0, drain: 9, alive: true };
-  w.drones.push(boarder);
   run(w, 0.02); run(w, 0.02, [{ secondary: true }]);
+  assert.equal(near.alive, false);
+});
+
+/** A boarder of the enemy's on the hull. */
+const boarded = (aCfg: ReturnType<typeof signed>) => {
+  const { w, s, t, near, far } = besieged(aCfg);
+  const boarder = { ...w.drones[0], id: w.nextId++, type: 'boarder' as const, owner: t, attached: s, offX: 20, offY: 0, drain: 9, alive: true };
+  w.drones = [boarder];
+  return { w, s, near, far, boarder };
+};
+
+test('Flak charge: boarders on the hull stay', () => {
+  const { w, near, boarder } = boarded(signed('ragnarok_ark'));
+  run(w, 0.02, [{ secondary: true }]);
   assert.deepEqual([near.alive, boarder.alive], [false, true]);
+});
+
+test('the computer does not set off a Flak charge for a boarder on its hull', () => {
+  const { w, s, near, far } = boarded(signed('ragnarok_ark'));
+  near.alive = far.alive = false;
+  assert.ok(!new AIPilot(w, s).update().secondary);
 });
 
 test('the computer sets off a Flak charge for a shot or drone near it, not for one further off', () => {

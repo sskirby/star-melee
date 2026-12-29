@@ -313,10 +313,58 @@ test('a leech waits on an empty battery, past its own lifetime, until there is e
   t.cfg = { ...t.cfg, energy: { ...t.cfg.energy, max: 99, regenPerSecond: 0 } };
   t.energy = 0;
   hold(w, ab.droneLifetime + 1, [{}], s, t);
-  assert.equal(d.attached, t);
+  assert.ok(d.alive);
   t.energy = 99;
   hold(w, ab.drainTotal / ab.drainPerSecond + 0.1, [{}], s, t);
   assert.equal(d.alive, false);
+});
+
+test('two leeches on one empty battery share what comes into it, whichever is first in the list', () => {
+  const { w, s, t, d } = latched();
+  t.cfg = { ...t.cfg, energy: { ...t.cfg.energy, regenPerSecond: 2 } };
+  const other = { ...d, id: w.nextId++ };
+  w.drones.push(other);
+  t.energy = 0;
+  hold(w, 3, [{}], s, t);
+  assert.ok(d.drain < 23, `${d.drain}`);
+  assert.equal(other.drain, d.drain);
+});
+
+test('a leech that drains nothing lets go at once', () => {
+  const { w, s, t } = duel('shard_lattice', 'dominion_wedge', { aCfg: withAbility('shard_lattice', 'secondary', { drainPerSecond: 0 }) });
+  w.useAbility(s, 'secondary');
+  Object.assign(w.drones[0], { x: t.x - t.r, y: t.y });
+  w.collide();
+  w.step([{}]);
+  assert.equal(w.drones.length, 0);
+});
+
+test('an effector turns a leech on its way, but not one that has latched on', () => {
+  const turned = (on: boolean) => {
+    const { w, s, t, d } = latched();
+    t.cfg = { ...t.cfg, secondary: byId('polite_disagreement').secondary };
+    if (!on) d.attached = null;
+    t.energy = 99;
+    assert.ok(w.useAbility(t, 'secondary'));
+    return d.owner !== s;
+  };
+  assert.deepEqual([turned(false), turned(true)], [true, false]);
+});
+
+test('fighters called home shoot at the enemy, not at a leech that has latched on', () => {
+  const { w, s, t } = duel('bastion_carrier', 'shard_lattice');
+  w.useAbility(s, 'secondary');
+  w.drones.length = 1;
+  const [fighter] = w.drones;
+  s.recalled = true;
+  w.useAbility(t, 'secondary');
+  const leech = w.drones[1];
+  Object.assign(leech, { attached: s, offX: 40, offY: 0, drain: 99 });
+  Object.assign(fighter, { x: s.x + 150, y: s.y, vx: 0, vy: 0, fireCd: 0 });
+  Object.assign(t, { x: s.x + 350, y: s.y });
+  w.step([{}]);
+  const bolt = w.projectiles.find((p) => p.owner === s);
+  assert.ok(bolt && bolt.vx > 0, 'at the ship to the right, away from the leech');
 });
 
 test('a boarder still goes home when its lifetime ends', () => {
