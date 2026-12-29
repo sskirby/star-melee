@@ -251,9 +251,15 @@ test('the stat card goes when its row becomes another ship\'s', async ({ page })
   await page.evaluate(() => window.kirbyMelee.setMode('melee'));
   await page.locator('#players .player').nth(1).locator('.team-list li').first().hover();
   await expect(page.locator('#ship-tip')).toBeVisible();
-  // As when an online opponent draws a new team.
-  await page.evaluate(() => { const k = window.kirbyMelee, p = k.picks[1]; p.team = [k.config.ships.find((s) => s.id !== p.team[0])!.id, ...p.team.slice(1)]; k.render(); });
-  await expect(page.locator('#ship-tip')).toHaveCount(0);
+  // As when an online opponent draws a new team. Looked at in the same turn: where the new ship's row is another height, the browser
+  // then sends the resting mouse a mouseover, which opens the new ship's card.
+  const cards = await page.evaluate(() => {
+    const k = window.kirbyMelee, p = k.picks[1];
+    p.team = [k.config.ships.find((s) => s.id !== p.team[0])!.id, ...p.team.slice(1)];
+    k.render();
+    return document.querySelectorAll('#ship-tip').length;
+  });
+  expect(cards).toBe(0);
 });
 
 test('a mod\'s very long word wraps inside the stat card, hovered or picked', async ({ page }) => {
