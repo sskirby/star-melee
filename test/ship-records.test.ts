@@ -86,6 +86,17 @@ test('a lost run is saved for its ship, which is not cleared by it', async () =>
   assert.deepEqual(saved()[TALON], { points: p.game.gauntlet.run!.points, cleared: false });
 });
 
+test('a run that got past every stop clears its ship on the menu at once', async () => {
+  const p = await menu({});
+  inALine(p.game.config);
+  p.game.config.gauntlet.fights.length = 1;
+  p.game.choose(0, TALON);
+  p.game.startMatch({ seed: 5 });
+  p.destroy(1);
+  p.game.showMenu();
+  p.assertSays('players', '✓ Cleared · Best');
+});
+
 test('what another tab saved in the meantime is kept', async () => {
   const p = await menu({});
   localStorage.setItem(KEY, JSON.stringify({ red_marlin: { points: 70, cleared: true } }));
