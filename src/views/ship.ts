@@ -14,6 +14,8 @@ import { ChargeGlow } from '../fx/charge-glow.ts';
 import { STERN } from '../sim/flagship.ts';
 import { SLOTS } from '../abilities/index.ts';
 import { WayOutArrow } from '../fx/way-out.ts';
+import { ShipMarkMesh } from '../fx/ship-mark.ts';
+import { shipMark } from '../ship-marks.ts';
 import { onTheWayOut, wayOut, type LastWay } from '../way-out.ts';
 import { HitFlash, HitGlow } from '../fx/hit-flash.ts';
 import { clamp } from '../util.ts';
@@ -163,6 +165,8 @@ export class ShipView implements EntityView<Ship> {
   private readonly shape: RingShape;
   /** The bright ring that keeps a ship that is pointed out easy to find all through the fight. */
   ownRing?: OwnRing;
+  /** The player's mark under it (src/ship-marks.ts). */
+  readonly mark: ShipMarkMesh;
   /** Shows a player stuck in the central body's well how to burn out of it, and which way round it last pointed. */
   arrow?: WayOutArrow;
   lastWay: LastWay = { shown: false };
@@ -192,6 +196,8 @@ export class ShipView implements EntityView<Ship> {
     // The model is scaled up to the ship's size; the hull stays inside the ring.
     const gaugesEnd = RING_INSET + RING_WIDTH + GAUGE_GAP + GAUGE_WIDTH;
     this.reach = model.root.scale.x * shape.out(gaugesEnd);
+    this.mark = new ShipMarkMesh(shipMark(e.player), host.colors[e.player] ?? '#ffffff');
+    model.root.add(this.mark.mesh);
     this.boost = new BoostRing(shape, gaugesEnd + BOOST_GAP, BOOST_WIDTH);
     model.root.add(this.boost.mesh);
     const { ram } = e.cfg.gear ?? {};
@@ -289,6 +295,8 @@ export class ShipView implements EntityView<Ship> {
     if (m.gauges) m.gauges.mesh.visible = settings().shipGauges;
     m.gauges?.update(e.crew / e.cfg.crew, e.energy / e.cfg.energy.max, cloaked ? ringOpacity / GAUGE_OPACITY : others ? OTHERS_DIMMED : 1, e.angle, frameDt);
     this.boost.update(e.boost && e.boost.t / e.boost.duration, e.boost?.what.color ?? '#ffffff', cloaked ? ringOpacity / BOOST_GLOW : others ? OTHERS_DIMMED : 1, e.angle);
+    this.mark.mesh.visible = settings().shipMarks;
+    this.mark.update(e.angle, this.reach, m.root.scale.x, this.host.pixel, cloaked ? ringOpacity : 1);
     this.ram?.update(world.time, speedOf(e), cloaked ? ringOpacity : null);
     const onScreen = this.host.waited + world.time;
     // (In a replay, neither ring of a ship that a player took over shows before they did.)

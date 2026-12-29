@@ -153,6 +153,7 @@ export class Renderer {
   private fight?: World;
   colors: readonly Color[] = [];
   get teamed(): boolean { return !!this.fight?.teamed; }
+  get pixel(): number { return this.view.h / this.windowHeight; }
   /** Those of them being steered (see ViewHost). */
   steered: ReadonlySet<number> = new Set();
   /** Where the camera is for the middle copy of the arena, while the copies are drawn. */
