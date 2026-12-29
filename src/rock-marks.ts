@@ -58,24 +58,24 @@ function besideRock(rock: Point, by: number, [dx, dy]: readonly [x: number, y: n
   return more <= FARTHEST && at.x > EDGE && at.x < width - EDGE && at.y > EDGE && at.y < height - EDGE ? { ...at, more } : null;
 }
 
-/** Where to write the seconds for each of these rocks, none on top of another's: see markSpot. */
+/** Where to write the seconds for each of these rocks (see markSpot). Those by a rock in view keep clear of each other; an arrow stays where its path comes in. */
 export function markSpots(arena: Arena, view: View, rocks: readonly Incoming[], width: number, height: number, taken: readonly Box[], sides: Sides): (MarkSpot & { seconds: number })[] {
-  const boxes = [...taken], spots: (MarkSpot & { seconds: number })[] = [];
+  const others: Box[] = [], spots: (MarkSpot & { seconds: number })[] = [];
   for (const one of rocks) {
-    const spot = markSpot(arena, view, one, width, height, boxes, sides);
+    const spot = markSpot(arena, view, one, width, height, taken, sides, others);
     if (!spot) continue;
     spots.push({ ...spot, seconds: one.seconds });
-    boxes.push({ left: spot.x, top: spot.y, width: 0, height: 0 });
+    if (spot.way === null) others.push({ left: spot.x, top: spot.y, width: 0, height: 0 });
   }
   return spots;
 }
 
-/** Where to write the seconds for this rock. Null if neither it nor any of its path is in view. `taken`: what else is on the screen. */
-export function markSpot(arena: Arena, view: View, one: Incoming, width: number, height: number, taken: readonly Box[] = [], sides: Sides = new WeakMap()): MarkSpot | null {
+/** Where to write the seconds for this rock. Null if neither it nor any of its path is in view. `taken`: what else is on the screen. `others`: the seconds by other rocks. */
+export function markSpot(arena: Arena, view: View, one: Incoming, width: number, height: number, taken: readonly Box[] = [], sides: Sides = new WeakMap(), others: readonly Box[] = []): MarkSpot | null {
   const spots = onScreen(arena, view, one, width, height), [rock] = spots, r = one.rock.r * height / view.h;
   const clear = (spot: Point) => spot.x > EDGE && spot.x < width - EDGE && spot.y > EDGE && spot.y < height - EDGE && !inTheWay(spot, taken);
   if (rock.x > -r && rock.x < width + r && rock.y > -r && rock.y < height + r) {
-    const last = sides.get(one.rock), found = SIDES.map((to) => besideRock(rock, r + ABOVE, to, width, height, taken));
+    const last = sides.get(one.rock), found = SIDES.map((to) => besideRock(rock, r + ABOVE, to, width, height, [...taken, ...others]));
     const cost = found.map((spot, side) => (!spot ? Infinity : Math.max(0, spot.more - (side === last ? STAY : 0))));
     const least = Math.min(...cost), side = last !== undefined && cost[last] === least ? last : cost.indexOf(least), { x, y } = found[side] ?? { x: rock.x, y: rock.y - r - ABOVE };
     sides.set(one.rock, side);

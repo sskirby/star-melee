@@ -417,10 +417,20 @@ test('the seconds go only so far from the rock', () => {
   assert.equal(beside(800, 450, [tall(250)])[1], 450 - 44, 'but then they stand on it');
 });
 
+/** Where the seconds go for several rocks at once, each with a path through these points. */
+function together(...paths: [number, number][][]) {
+  const w = battle({ change: NO_ROCKS }), rocks = paths.map((path) => ({ rock: rockAt(w, 1000), seconds: 5, path: path.map(([x, y]) => ({ x: x - 800, y: 450 - y })) }));
+  return markSpots(w.arena, { x: 0, y: 0, h: 900 }, rocks, 1600, 900, [CLOCK], new WeakMap());
+}
+
+test('an arrow stays at the edge where its path comes in, whatever other seconds are on that path', () => {
+  const coming = Array.from({ length: 60 }, (_, i): [number, number] => [i * 20 - 300, 450]);
+  const [, arrow] = together([[200, 494], [800, 100]], coming);
+  assert.ok(arrow.way !== null && arrow.x < 60, `${arrow.x}`);
+});
+
 test('two rocks under the clock have their seconds clear of each other', () => {
-  const w = battle({ change: NO_ROCKS }), at = (x: number, y: number) => ({ x: x - 800, y: 450 - y });
-  const rocks = [890, 830].map((y) => ({ rock: rockAt(w, 1000), seconds: 5, path: [at(800, y), at(800, 100)] }));
-  const [a, b] = markSpots(w.arena, { x: 0, y: 0, h: 900 }, rocks, 1600, 900, [CLOCK], new WeakMap());
+  const [a, b] = together([[800, 890], [800, 100]], [[800, 830], [800, 100]]);
   assert.ok(Math.hypot(a.x - b.x, a.y - b.y) >= 18, `${a.x}, ${a.y} and ${b.x}, ${b.y}`);
 });
 
