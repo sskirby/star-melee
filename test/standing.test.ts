@@ -6,8 +6,7 @@ import type { ShownRun } from '../src/sent-run.ts';
 
 const entry = (points: number, name = `P${points}`, ship = 'talon_interceptor'): ShownRun => ({ id: points, name, ship, points, won: 3, of: 8, upgrades: [], repairs: 0, at: 0, balance: null });
 const run = { ship: 'red_marlin', points: 500, won: 4 };
-const nobody = () => false;
-const stands = (runs: ShownRun[], daily = false, name = '', mine: (r: ShownRun) => boolean = nobody): Standing => standingOf(runs, run, mine, daily, name);
+const stands = (runs: ShownRun[], daily = false, name = ''): Standing => standingOf(runs, run, daily, name);
 /** So many runs of 1,000 points and up. */
 const above = (n: number) => Array.from({ length: n }, (_, i) => entry(1000 + n - i));
 
@@ -36,13 +35,24 @@ test('a run that would not get on the list is told how many points more it takes
   assert.deepEqual(stands(above(100)), { short: 1001 + 1 - 500 });
 });
 
-test('a run that has been listed by the time the list comes is not counted against itself', () => {
-  const listed = entry(500, 'Sean', 'red_marlin');
-  assert.equal((stands([{ ...listed, won: 4 }], false, 'Sean', () => true) as { place: number }).place, 1);
+test('an earlier run with the same points and ship still stands above this one', () => {
+  assert.equal((stands([entry(500, 'Sean', 'red_marlin')], false, 'Sean') as { place: number }).place, 2);
 });
 
 test('on a day\'s list, a better run of the same name stays where it is', () => {
   assert.deepEqual(stands([entry(900), entry(600, 'sean')], true, 'Sean'), { earlier: 2, points: 600 });
+});
+
+test('on a day\'s list, an earlier run of the same name with as many points stays where it is', () => {
+  assert.deepEqual(stands([entry(500, 'Sean')], true, 'Sean'), { earlier: 1, points: 500 });
+});
+
+test('on a day\'s list, a run under another name is another player\'s', () => {
+  assert.equal((stands([entry(900, 'Kid')], true, 'Sean') as { place: number }).place, 2);
+});
+
+test('on a day\'s list, a player with no name yet has no earlier runs', () => {
+  assert.equal((stands([entry(900, '')], true) as { place: number }).place, 2);
 });
 
 test('on a day\'s list, a worse run of the same name makes way', () => {
@@ -53,6 +63,6 @@ test('on the list of a season, a player\'s earlier runs count like any other', (
   assert.equal((stands([entry(900, 'Sean')], false, 'Sean') as { place: number }).place, 2);
 });
 
-for (const [n, said] of [[1, '1st'], [2, '2nd'], [3, '3rd'], [4, '4th'], [11, '11th'], [12, '12th'], [13, '13th'], [21, '21st'], [100, '100th']] as const) {
+for (const [n, said] of [[1, '1st'], [2, '2nd'], [3, '3rd'], [4, '4th'], [10, '10th'], [11, '11th'], [12, '12th'], [13, '13th'], [14, '14th'], [21, '21st'], [100, '100th']] as const) {
   test(`place ${n} is called ${said}`, () => assert.equal(ordinal(n), said));
 }

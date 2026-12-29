@@ -4,12 +4,17 @@ import assert from 'node:assert/strict';
 import { openGame } from './bare-game.ts';
 import { inALine } from './helpers.ts';
 import { mergedRecords, parseShipRecords, withRuns } from '../src/ship-records.ts';
+import { saveShipRecord } from '../src/choices.ts';
 
 const TALON = 'talon_interceptor', KEY = 'kirbyMelee.gauntletShips';
 const run = (points: number, won = 2) => ({ ship: TALON, points, won, of: 8 });
 
 test('a ship keeps the best points of its runs', () => {
   assert.equal(withRuns({}, [run(300), run(900), run(500)])[TALON].points, 900);
+});
+
+test('a run that fell short leaves its ship uncleared', () => {
+  assert.equal(withRuns({}, [run(900, 7)])[TALON].cleared, false);
 });
 
 test('a ship stays cleared after a later run that was not', () => {
@@ -63,15 +68,45 @@ test('the menu of a gauntlet for two says nothing of them', async () => {
   p.assertNeverSays('players', 'Best 1,240');
 });
 
-test('a lost run is kept for its ship', async () => {
-  const p = await menu({});
+/** A run that was lost after one win, with these records saved before it. */
+async function lostRun(records: object = {}) {
+  const p = await menu(records);
   inALine(p.game.config);
   p.game.choose(0, TALON);
   p.game.startMatch({ seed: 5 });
   p.destroy(1);
   p.game.gauntlet.choose(0);
   p.destroy(0);
-  assert.equal(p.game.gauntlet.shipRecords[TALON].points, p.game.gauntlet.run!.points);
+  return p;
+}
+const saved = () => JSON.parse(localStorage.getItem(KEY)!) as Record<string, { points: number; cleared: boolean }>;
+
+test('a lost run is saved for its ship, which is not cleared by it', async () => {
+  const p = await lostRun();
+  assert.deepEqual(saved()[TALON], { points: p.game.gauntlet.run!.points, cleared: false });
+});
+
+test('what another tab saved in the meantime is kept', async () => {
+  const p = await menu({});
+  localStorage.setItem(KEY, JSON.stringify({ red_marlin: { points: 70, cleared: true } }));
+  saveShipRecord({ at: 1, ship: TALON, points: 5, won: 1, of: 8, upgrades: [], repairs: 0 }, p.game.gauntlet.shipRecords);
+  assert.deepEqual(saved().red_marlin, { points: 70, cleared: true });
+});
+
+test('what the page knows is kept where the browser has lost it', async () => {
+  await menu({});
+  saveShipRecord({ at: 1, ship: TALON, points: 5, won: 1, of: 8, upgrades: [], repairs: 0 }, CLEARED);
+  assert.deepEqual(saved().red_marlin, { points: 300, cleared: false });
+});
+
+test('a daily run from before the records were kept counts', async () => {
+  const p = await openGame({ saved: { 'kirbyMelee.dayRuns': JSON.stringify([{ day: 1, runs: [{ at: 1, ship: TALON, points: 800, won: 8, of: 8, upgrades: [], repairs: 0 }] }]) } });
+  assert.deepEqual(p.game.gauntlet.shipRecords[TALON], { points: 800, cleared: true });
+});
+
+test('the count stands beside the player\'s column, and on a phone with the lists', async () => {
+  const p = await menu(CLEARED);
+  assert.equal(p.all('class="cleared-count ').length, 2);
 });
 
 test('a run from before the records were kept counts', async () => {

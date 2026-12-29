@@ -493,3 +493,25 @@ test('the result of a daily run says where it would stand today', async () => {
   assert.ok(asked.some((a) => a.url === `/runs/daily?day=${DAY}`), 'it asks for the day it flew');
   p.assertSays('over', 'today.');
 });
+
+/** The result of a daily run sent as Sean, with this on the day's list under that name. */
+async function againToday(points: number) {
+  days = (day = DAY) => ({ today: DAY, left: HOUR, run: day === DAY ? RUN : { ...RUN, day }, runs: [{ ...SHOWN, name: 'Sean', points }] });
+  const p = await openToday(1);
+  p.game.setMyName('Sean');
+  flyRun(p, 4);
+  await answered();
+  return p;
+}
+
+test('an earlier run of the day that was better is said to stay', async () => {
+  const p = await againToday(1e6);
+  p.assertSays('over', 'Your run of 1,000,000 points stays 1st today.');
+});
+
+test('once the day has ended, its place is no longer called today\'s', async () => {
+  const p = await againToday(1);
+  p.game.gauntlet.daily.ends = Date.now() - 1;
+  p.game.render();
+  p.assertSays('over', 'That would be 1st that day.');
+});

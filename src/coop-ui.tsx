@@ -12,6 +12,7 @@ import type { PlayerKeys } from './types.ts';
 import { LeaveRun } from './between-ui.tsx';
 import { stopText } from './gauntlet-map-ui.tsx';
 import type { ModeScreens, Result } from './mode-ui.ts';
+import { pointsParts } from './gauntlet-points.ts';
 import { pickedShips, PlayerColumn, playersNews, SHIP_TAP_HINT } from './picker-ui.tsx';
 
 type GameProps = { g: Game };
@@ -37,7 +38,8 @@ function coopNews(g: Game): string {
   if (!run) return '';
   const each = PLAYERS.map((i) => {
     const own = run.runs[i], built = builtIn(own), offers = run.offers(i).map((o) => offerText(own, o)).map(({ name, what }) => `${name}: ${what}.`);
-    return `${nameOf(g, i)}: ${run.towed[i] ? `${lostLine(g, i)} ` : ''}${crewLine(own)}${built ? ` Upgrades: ${built.picked.map(([u, times]) => nameTimes(u.name, times)).join(', ')}. In all: ${built.effects}.` : ''}${mayChoose(g, i) && offers.length ? ` ${pickText(run) || 'Pick one'}: ${offers.join(' ')}` : ''}`;
+    const parts = own.offers.length > 0 && pointsParts(own);
+    return `${nameOf(g, i)}: ${run.towed[i] ? `${lostLine(g, i)} ` : ''}${parts ? `${parts}. ` : ''}${crewLine(own)}${built ? ` Upgrades: ${built.picked.map(([u, times]) => nameTimes(u.name, times)).join(', ')}. In all: ${built.effects}.` : ''}${mayChoose(g, i) && offers.length ? ` ${pickText(run) || 'Pick one'}: ${offers.join(' ')}` : ''}`;
   });
   return `${wonTitle(run)}. ${coopLine(run)}. ${each.join(' ')} ${run.ways.length ? `Pick a way together: ${waysNews(g, run)}` : nextNews(g, run)}`;
 }
@@ -68,7 +70,7 @@ function PlayerOffers({ g, run, i, press }: GameProps & { run: CoopRun; i: numbe
         <span className={cx('state text-sm', picked === null ? 'opacity-75' : 'font-bold text-crew')}>{picked !== null ? 'Ready' : !mine ? 'Choosing' : !g.touchUi && <KeysOf keys={keys} />}</span>
       </div>
       <p className="m-0 text-sm">{crewLine(own)}</p>
-      <Parts run={own} className="text-left" />
+      <Parts run={own} className="text-left low:-mt-1.5 low:leading-3" />
       {run.towed[i] && <p className="towed m-0 text-sm text-gold">{lostLine(g, i)}</p>}
       <Upgrades run={own} label={`${nameOf(g, i)}'s upgrades`} />
       <div ref={offers} className="offers mt-auto flex flex-col gap-2 pt-1 short:gap-1.5 short:pt-0 low:gap-1">

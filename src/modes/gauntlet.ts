@@ -156,7 +156,7 @@ export class GauntletMode extends RunMode {
   private async lookUp(run: SentRun): Promise<void> {
     this.listThen = 'loading';
     this.game.render();
-    const [runs] = await Promise.all([listNow(run.day), this.leaderboard.findMine()]);
+    const runs = await listNow(run.day);
     if (this.toSend !== run) return; // another run is on by now
     this.listThen = runs ?? 'down';
     this.game.render();

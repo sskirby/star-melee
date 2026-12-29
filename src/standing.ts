@@ -15,14 +15,13 @@ export type Standing =
   | { earlier: number; points: number };
 
 /**
- * `runs`: the list, best first. `run`: the one just finished. `mine`: tells whether an entry was sent from this browser.
+ * `runs`: the list as it was when the run ended, best first. `run`: the one just finished.
  * `daily`: a day's list, on which only a name's best run stands; `name`: this player's, or ''.
  */
-export function standingOf(runs: readonly ShownRun[], run: { ship: string; points: number; won: number }, mine: (r: ShownRun) => boolean, daily: boolean, name: string): Standing {
-  const own = (r: ShownRun) => (!!name && r.name.toLowerCase() === name.toLowerCase()) || mine(r);
-  // (It may have been checked and listed by now.)
-  const itself = runs.find((r) => mine(r) && r.ship === run.ship && r.points === run.points && r.won === run.won);
-  let others = runs.filter((r) => r !== itself);
+export function standingOf(runs: readonly ShownRun[], run: { ship: string; points: number }, daily: boolean, name: string): Standing {
+  // (As the service tells players apart, whoever's browser a run came from.)
+  const own = (r: ShownRun) => !!name && r.name.toLowerCase() === name.toLowerCase();
+  let others = runs;
   if (daily) {
     const best = others.findIndex(own);
     if (best >= 0 && others[best].points >= run.points) return { earlier: best + 1, points: others[best].points };

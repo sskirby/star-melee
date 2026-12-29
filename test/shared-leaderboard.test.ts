@@ -594,3 +594,42 @@ test('a run that can\'t go on the leaderboard is given no place', async () => {
   p.assertNeverSays('over', 'That would be');
   assert.equal(p.game.gauntlet.listThen, null);
 });
+
+test('the list asked for is this season\'s', async () => {
+  answer = { body: { runs: [] } };
+  const p = await openReleased(), urls: string[] = [], usual = globalThis.fetch;
+  globalThis.fetch = (url, init) => { urls.push(String(url)); return usual(url, init); };
+  winAndLose(p);
+  assert.deepEqual(urls, [`${LEADERBOARD_URL}?season=${SEASON}`]);
+});
+
+test('while the list is on its way, that is said', async () => {
+  const p = await finishedRun();
+  p.assertSays('over', 'Looking up your place');
+});
+
+for (const sending of ['not-a-run', 'day-over'] as const) {
+  test(`a run that is refused as "${sending}" is promised no place`, async () => {
+    const p = await placed();
+    p.game.gauntlet.leaderboard.sending = sending;
+    p.game.render();
+    p.assertNeverSays('over', 'That would be');
+  });
+}
+
+test('a run deleted since the list came does not count', async () => {
+  const p = await placed();
+  p.game.gauntlet.leaderboard.gone.add(RUN.id);
+  p.game.render();
+  p.assertSays('over', 'That would be 1st this season.');
+});
+
+test('a list that comes after the next run has begun is left alone', async () => {
+  const late = Promise.withResolvers<Response>();
+  globalThis.fetch = () => late.promise;
+  const p = await finishedRun();
+  p.game.startMatch({ seed: 2 });
+  late.resolve(new Response('{"runs":[]}'));
+  await sleep(5); // lint-ok sleep: the list of the run before should not arrive
+  assert.equal(p.game.gauntlet.listThen, null);
+});
