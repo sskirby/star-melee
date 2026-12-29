@@ -73,8 +73,9 @@ const pressAll = (p: BareGame, ...codes: string[]) => codes.forEach((code) => p.
 // ---------------------------------------------------------------- what is on the screen
 
 const columns = (p: BareGame) => p.all('data-player').map(words);
-const offers = (p: BareGame, i: number) => [0, 1, 2].flatMap((k) => p.all(`data-offer="${i}.${k}"`)).map(words);
-const highlighted = (p: BareGame) => [0, 1].map((i) => [0, 1, 2].findIndex((k) => /class="[^"]*\bsel\b/.test(p.all(`data-offer="${i}.${k}"`)[0] ?? '')));
+const PLACES = [0, 1, 2, 3]; // (three offers, and sometimes the special of a ship just beaten)
+const offers = (p: BareGame, i: number) => PLACES.flatMap((k) => p.all(`data-offer="${i}.${k}"`)).map(words);
+const highlighted = (p: BareGame) => [0, 1].map((i) => PLACES.findIndex((k) => /class="[^"]*\bsel\b/.test(p.all(`data-offer="${i}.${k}"`)[0] ?? '')));
 const states = (p: BareGame) => p.all('class="state').map(words);
 
 // ---------------------------------------------------------------- the menu
@@ -327,9 +328,11 @@ test('each has a highlight of their own, moved with their own keys', async () =>
   assert.deepEqual(highlighted(p), [0, 0]);
   p.press('KeyS');
   assert.deepEqual(highlighted(p), [1, 0]);
-  pressAll(p, 'KeyK', 'KeyK', 'KeyK');
-  assert.deepEqual(highlighted(p), [1, 2], 'no further than the last');
-  pressAll(p, 'KeyI', 'KeyJ');
+  const last = offers(p, 1).length - 1;
+  assert.ok(last >= 2, 'a few to move over');
+  pressAll(p, ...PLACES.map(() => 'KeyK'));
+  assert.deepEqual(highlighted(p), [1, last], 'no further than the last');
+  pressAll(p, 'KeyI', ...PLACES.map(() => 'KeyJ'));
   assert.deepEqual(highlighted(p), [1, 0]);
 });
 

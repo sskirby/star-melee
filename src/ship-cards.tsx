@@ -6,7 +6,7 @@ import { cardRows } from './abilities/index.ts';
 import { shipCard } from './campaign-words.ts';
 import { pickedCardRoom, pickedCardSide, pickedCardTop, placeShipTip, placeTipLeft, ROOM_FOR_CARDS } from './ui-layout.ts';
 import { short } from './util.ts';
-import { Badge, cx, SheetBox } from './ui-kit.tsx';
+import { Badge, cx, Picture, SheetBox } from './ui-kit.tsx';
 import type { Game } from './main.ts';
 import type { Ability, ShipConfig } from './types.ts';
 
@@ -14,10 +14,43 @@ type GameProps = { g: Game };
 type PlayerProps = { g: Game; i: number };
 
 /** Is the window wide enough for the picked ships' cards beside the columns (ShipCards)? (On a phone the columns take the whole width: `phone` in styles.css.) */
-const roomQuery = window.matchMedia(`(min-width: ${ROOM_FOR_CARDS}px) and (not ((pointer: coarse) and (max-height: 500px)))`);
+const PHONE = '(pointer: coarse) and (max-height: 500px)';
+const roomQuery = window.matchMedia(`(min-width: ${ROOM_FOR_CARDS}px) and (not (${PHONE}))`);
 const useRoomForCards = () => useSyncExternalStore(
   (changed) => { roomQuery.addEventListener('change', changed); return () => roomQuery.removeEventListener('change', changed); },
   () => roomQuery.matches, () => roomQuery.matches);
+
+/**
+ * A sheet too tall for the room it has first does without its picture, then without its words (keeping the numbers, and the
+ * picture if that still fits). If the numbers don't fit either, it scrolls.
+ */
+function fitSheet(el: HTMLElement): void {
+  for (const [brief, bare] of [[false, false], [false, true], [true, false], [true, true]]) {
+    for (const [name, on] of [['brief', brief], ['bare', bare]] as const) if (on) el.dataset[name] = ''; else delete el.dataset[name];
+    if (el.scrollHeight <= el.clientHeight) return;
+  }
+}
+
+/** A sheet of the pause screen does without its picture where the picture makes it taller and the screen has to scroll. */
+export function fitPauseSheets(screen: HTMLElement): void {
+  const sheets = [...screen.querySelectorAll<HTMLElement>('.pause-ship')];
+  for (const sheet of sheets) delete sheet.dataset.bare;
+  for (const sheet of sheets) {
+    if (screen.scrollHeight <= screen.clientHeight) break;
+    const tall = sheet.offsetHeight;
+    sheet.dataset.bare = '';
+    if (sheet.offsetHeight >= tall) delete sheet.dataset.bare;
+  }
+  // One that a later sheet's picture made room for after all gets its own back.
+  for (const sheet of sheets.filter((s) => 'bare' in s.dataset)) {
+    const scrolled = Math.max(screen.scrollHeight, screen.clientHeight);
+    delete sheet.dataset.bare;
+    if (screen.scrollHeight > scrolled) sheet.dataset.bare = '';
+  }
+}
+
+/** Is this a phone held sideways? Its cards have no room for a picture. (`phone` in styles.css.) */
+const onPhone = () => window.matchMedia(PHONE).matches;
 
 /**
  * The stat sheets on screen. The ship each player has picked for a duel has its own beside their
@@ -121,11 +154,15 @@ export function ShipCards({ g }: GameProps) {
     const put = (at: Record<string, number>) => { for (const [k, px] of Object.entries(at)) card.style.setProperty(k === 'maxHeight' ? 'max-height' : k, `${px}px`); };
     card.removeAttribute('style');
     delete card.dataset.brief;
-    if (!map) { put(placeShipTip(boxes())); return; }
-    // One that is too tall for the room there is keeps to the numbers. (If they don't fit either, it scrolls.)
+    delete card.dataset.bare;
+    if (!map) {
+      if (card.scrollHeight > card.clientHeight) card.dataset.bare = '';
+      put(placeShipTip(boxes()));
+      return;
+    }
     const { width, maxHeight } = placeTipLeft(boxes());
     put({ width, maxHeight });
-    if (card.scrollHeight > card.clientHeight) card.dataset.brief = '';
+    fitSheet(card);
     put(placeTipLeft(boxes()));
   }, [hover]);
   const { ship: s = null, top = [] } = hover ? shipCard(g, hover.id, hover.el.dataset.tipOwn) ?? {} : {};
@@ -139,7 +176,7 @@ export function ShipCards({ g }: GameProps) {
            !hover.tapped && 'pointer-events-none')}>
       {hover.tapped && <div className="-mt-1 mb-0.5 text-right text-2xs opacity-60">Tap to close ✕</div>}
       {top.length > 0 && <p className="m-0 mb-1 text-gold">{top.join(', ')}</p>}
-      <ShipSheet s={s} />
+      <ShipSheet g={g} s={s} />
     </SheetBox>);
 }
 
@@ -155,9 +192,7 @@ function PickedSheet({ g, i, s, hovered }: PlayerProps & { s: ShipConfig; hovere
     const link = document.querySelector('#arena-link')?.getBoundingClientRect();
     const room = pickedCardRoom({ screen, i, under: link && link.width && link.left < left + width && link.right > left ? link.top : undefined });
     Object.assign(el.style, { left: `${left}px`, width: `${width}px`, maxHeight: `${room.under - room.over}px` });
-    // One too tall for the window keeps to the numbers. (If they don't fit either, it scrolls.)
-    delete el.dataset.brief;
-    if (el.scrollHeight > el.clientHeight) el.dataset.brief = '';
+    fitSheet(el);
     el.style.top = `${pickedCardTop({ height: el.offsetHeight, column, room })}px`;
   };
   useLayoutEffect(place);
@@ -168,7 +203,7 @@ function PickedSheet({ g, i, s, hovered }: PlayerProps & { s: ShipConfig; hovere
   }, []);
   return (
     <SheetBox ref={box} color={g.colors[i]} data-ship={s.id} className={cx('picked-sheet fixed z-4 overflow-y-auto', `p${i}`, hovered && 'hovered')}>
-      <div className="@container"><ShipSheet s={s} /></div>
+      <div className="@container"><ShipSheet g={g} s={s} /></div>
     </SheetBox>);
 }
 
@@ -193,7 +228,7 @@ function AbilitySheet({ slot, ab }: { slot: string; ab: Ability | undefined }) {
   return (
     <>
       <h4 className="mt-2 mb-0.5 text-xs text-gold">
-        {slot}: {ab.name ?? ab.type} <small className="font-normal text-ink opacity-50 in-data-brief:[display:none]">{ab.type}</small>
+        {slot}: {ab.name ?? ab.type}
       </h4>
       <div className={STATS}>
         <Stat label="Energy" v={ab.energyCost} />
@@ -203,14 +238,31 @@ function AbilitySheet({ slot, ab }: { slot: string; ab: Ability | undefined }) {
   );
 }
 
+/** How long a card shows a ship before its picture is asked for, in ms: none is drawn for those that a list passes on its way. */
+const REST_MS = 150;
+
+/** The ship seen from above, in the corner of its sheet. */
+function SheetPicture({ g, s }: GameProps & { s: ShipConfig }) {
+  const url = g.portraits.drawnShip(s)?.url;
+  useEffect(() => {
+    if (url) return;
+    const due = setTimeout(() => g.portraits.ship(s), REST_MS);
+    return () => clearTimeout(due);
+  }, [s.id, g.config.ships, url]);
+  // (A narrow card has no room beside the name, so there it stands over it. One too tall goes without: fitSheet.)
+  const size = 'float-right ml-2 size-[72px] in-data-brief:size-12 @max-[240px]:float-none @max-[240px]:mx-auto @max-[240px]:ml-auto @max-[240px]:block @max-[240px]:size-14 in-data-bare:[display:none]!';
+  return <Picture url={url} className={cx('portrait', size)} />;
+}
+
 /** The full stat sheet of a ship. */
-export function ShipSheet({ s }: { s: ShipConfig }) {
+export function ShipSheet({ g, s }: GameProps & { s: ShipConfig }) {
   return (
     <>
+      {!onPhone() && <SheetPicture g={g} s={s} />}
       <h3 className="m-0 flex items-center justify-between gap-2 text-md @max-[170px]:gap-1 @max-[170px]:text-sm @max-[170px]:tracking-tight"><span className="min-w-0 wrap-anywhere">{s.name}</span> <Badge className="flex-none font-semibold">{s.score}</Badge></h3>
       <p className="mt-0.5 opacity-60 in-data-brief:[display:none]">{[s.role, s.inspiration].filter(Boolean).join(' · ')}</p>
       {s.description && <p className="about mt-1.5 opacity-85 in-data-brief:[display:none]">{s.description}</p>}
-      <div className={cx(STATS, 'mt-1.5')}>
+      <div className={cx(STATS, 'clear-right mt-1.5')}>
         <Stat label="Crew" v={s.crewMax ?? s.crew} /><Stat label="Energy" v={s.energy.max} />
         <Stat label="Regen" v={s.energy.regenPerSecond} unit="/s" /><Stat label="Turn" v={s.turnRate} unit="°/s" />
         <Stat label="Thrust" v={s.thrust} /><Stat label="Top speed" v={s.maxSpeed} />

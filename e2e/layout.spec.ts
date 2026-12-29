@@ -150,6 +150,9 @@ for (const device of ['computer', 'touch'] as const) test.describe(device === 't
       for (const [side, fits] of [['howToPlay', 'with some room'], ['settings', 'but on phones'], ['keys', 'but on phones'], ['arena', 'everywhere'], ['customHazards', 'everywhere']] as const) {
         await page.evaluate((side) => window.kirbyMelee.openSidePage(side), side);
         await look(page, `${side}${where}`, { fits: online && side === 'howToPlay' ? 'nowhere' : fits });
+        if (side !== 'howToPlay') continue;
+        await page.evaluate(() => { const g = window.kirbyMelee; g.howTab = 'modes'; g.render(); });
+        await look(page, `${side}, modes${where}`, { fits: online ? 'nowhere' : fits });
       }
       await page.evaluate(() => { const g = window.kirbyMelee; g.setMode('melee'); g.openSidePage('arena'); }); // (which asks one thing more there)
       await look(page, `arena of a melee${where}`, { fits: 'everywhere' });
@@ -357,10 +360,10 @@ for (const device of ['computer', 'touch'] as const) test.describe(device === 't
   });
 
   test('the campaign', async ({ page }) => {
-    await page.addInitScript(() => localStorage.setItem('kirbyMelee.campaignStarts', JSON.stringify({ unlocked: ['wing-leaders', 'one-small-ship', 'with-unlikely', 'with-alliance'] })));
+    await page.addInitScript(() => localStorage.setItem('kirbyMelee.campaignStarts', JSON.stringify({ unlocked: ['wing-leaders', 'one-small-ship', 'with-unlikely', 'with-alliance'], wins: { first: { easy: 100 }, 'one-small-ship': { normal: 100 }, 'with-unlikely': { normal: 100 } } })));
     await open(page);
     await soundOn(page);
-    await page.evaluate(() => window.kirbyMelee.setMode('campaign'));
+    await page.evaluate(() => { const g = window.kirbyMelee; g.setMode('campaign'); g.campaign.pickDifficulty('easy'); });
     await look(page, 'how to set off', { fits: 'but on phones' });
     await page.evaluate(() => {
       const g = window.kirbyMelee;
@@ -428,6 +431,17 @@ for (const device of ['computer', 'touch'] as const) test.describe(device === 't
       Object.assign(w, { convoys: [], leaving: null, tug: { side: 0, spec }, hulks: [{ id: 9004, kind: 'hulk', spec, x: 0, y: 1300, vx: 0, vy: 0, r: 46, mass: 60, alive: true, angle: 0, by: w.ships[1].id, length: 100 }] });
       g.render();
     });
+    await page.evaluate(() => {
+      const g = window.kirbyMelee, c = g.campaign.run!, { state } = c, long = [...g.config.ships].sort((a, b) => b.name.length - a.name.length)[0].id;
+      Object.assign(state, { over: 'won', battle: null, turn: 100, battles: 100, difficulty: 'normal', questsDone: 10, shipsLost: 100, acesLost: Array(6).fill('Old Grudge') });
+      state.fleet = Array.from({ length: 6 }, () => ({ id: long, crew: 9, name: 'Old Grudge' }));
+      for (const f of state.factions!) f.step = 3;
+      g.campaign.fewestBefore = 101;
+      g.campaign.unlockedNow = g.config.campaign.starts.slice(0, 5);
+      g.showResult();
+    });
+    await expect(page.locator('#campaign-recap')).toBeVisible();
+    await look(page, 'the end of the campaign');
   });
 
   /** Put the longest choice of ways on the screen that there can be: three, with the most wordy mission and the longest names. */

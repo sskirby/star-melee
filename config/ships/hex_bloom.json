@@ -51,14 +51,14 @@
   "secondary": {
     "name": "Shutdown Field",
     "type": "area",
-    "energyCost": 14,
+    "energyCost": 5,
     "color": "#6dffd8",
-    "radius": 280,
+    "radius": 360,
     "push": 0,
     "destroysEnergyProjectiles": false,
     "status": {
       "kind": "shutdown",
-      "duration": 2.5
+      "duration": 1
     }
   },
   "signature": {

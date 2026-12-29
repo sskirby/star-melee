@@ -17,13 +17,13 @@ import { isHome, wonAt } from './factions.ts';
 import { settleTrial } from './vault.ts';
 import { betterAce, SCAVENGERS } from './last-ark.ts';
 import { captainsShip, duelOf, settleDuel } from './rival.ts';
-import { fightOf, guardsOwner, MOST_LAUNCHES, pilotOf, SEED_STEP, type Campaign, type Cause, type FleetShip, type Outcome, type Place } from './campaign.ts';
+import { fightOf, shipsLost, guardsOwner, MOST_LAUNCHES, pilotOf, SEED_STEP, type Campaign, type Cause, type FleetShip, type Outcome, type Place } from './campaign.ts';
 import type { Minefield } from './sim/mines.ts';
 import type { PlatformGuard } from './sim/platforms.ts';
 import type { BattleSetting } from './terrain.ts';
 import type { HazardLevel } from './hazard-level.ts';
 import type { Ship, World } from './sim.ts';
-import type { Skill } from './skill.ts';
+import { skillAbove, type Skill } from './skill.ts';
 import type { ArkHelp } from './ark-help.ts';
 import type { CampaignGuards, FittedShip, WayOutConfig } from './types.ts';
 
@@ -122,7 +122,7 @@ export function battleOf(c: Campaign): CampaignBattle | null {
   const ambushed = waits && !convoy && !holdOut && !tug;
   const arrival = (place: number) => (lasts ? { arrives: lasts.first + lasts.every * place } : ambushed ? { arrives: ambushes.after } : {});
   const places = placesInTeam(sides), rebels = battle === 'flagship' ? c.shipsOf(c.rebels).map(changed) : [];
-  const seats: CampaignBattle['seats'] = teamSeats(teamFleets, sides).map((seat, i) => ({ ...seat, ...(seat.side ? { skill, ...arrival(places[i]) } : { skill: 'normal' }) }));
+  const seats: CampaignBattle['seats'] = teamSeats(teamFleets, sides).map((seat, i) => ({ ...seat, ...(seat.side ? { skill: skillAbove(skill, c.difficulty.enemySkill), ...arrival(places[i]) } : { skill: 'normal' }) }));
   const help = fight?.fly || duel ? undefined : helpOf(c);
   if (help?.kinds!.includes('reserve')) for (const ship of teamFleets[0].slice(c.launches, c.launches + help.calls!)) seats.push({ ship, side: 0, skill: 'normal', empty: true });
   const { crew: share = 1, skill: theirSkill = 'normal' } = c.changes.find((one) => one.rebels)?.rebels ?? {};
@@ -250,12 +250,17 @@ function comeHome(c: Campaign, crew: readonly number[], flew: number, won: boole
   flown.forEach((s, i) => { s.crew = Math.min(full[i], crew[i]); });
   state.fleet = state.fleet.filter((s) => !sunk.includes(s));
   state.crew += rescued + saved;
-  if (lost.length) (state.wrecked ??= []).push(...lost);
+  if (lost.length) {
+    state.shipsLost = shipsLost(state) + lost.length;
+    (state.wrecked ??= []).push(...lost);
+  }
   if (won) for (const s of fought) s.wins = (s.wins ?? 0) + 1;
   const pods = c.refits.reduce((sum, r) => sum + (r.pods ?? 0), 0), out = sunk.filter((s) => s.name && c.rngFor(POD_SEED + state.battles * 7 + flown.indexOf(s))() < pods);
   if (out.length) (state.waiting ??= []).push(...out.map(pilotOf));
   for (const s of sunk) if (s.name && !out.includes(s)) state.fallen = betterAce(state.fallen, pilotOf(s));
-  const aces = c.honourAll(), gone = sunk.flatMap((s) => (out.includes(s) ? [] : s.name ?? [])), gotOut = out.map((s) => s.name!);
+  const gone = sunk.flatMap((s) => (out.includes(s) ? [] : s.name ?? [])), gotOut = out.map((s) => s.name!);
+  if (gone.length) (state.acesLost ??= []).push(...gone);
+  const aces = c.honourAll(); // (whose names are not those of the ones just lost)
   return { lost, rescued, ...(saved ? { saved } : {}), ...(aces.length ? { aces } : {}), ...(gone.length ? { gone } : {}), ...(gotOut.length ? { gotOut } : {}) };
 }
 
