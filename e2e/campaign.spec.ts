@@ -78,7 +78,7 @@ test('a campaign by mouse: set off, move over the map, build a ship, fly a battl
   // A second player at the keyboard picks a ship too, and no button sticks out.
   await page.getByRole('button', { name: 'Two fly' }).click();
   const third = await page.evaluate(() => window.kirbyMelee.campaign.run!.state.fleet[2].id);
-  const give = page.getByRole('button', { name: 'Player 2 flies this ship' }).nth(2);
+  const give = page.getByRole('button', { name: /^Player 2 flies the/ }).nth(2);
   await give.click();
   expect(await page.evaluate(() => window.kirbyMelee.campaign.run!.state.fleet[1].id)).toBe(third);
   await give.click(); // back again, as the two have swapped
@@ -479,7 +479,7 @@ test('by keyboard on the map, a button that goes leaves the focus somewhere usef
   await expect(at('map-crew-all')).toHaveText('Crew all +0');
   // By mouse the button goes at once.
   await change((g) => { g.campaign.run!.state.crew = 50; });
-  await page.locator('#fleet li').nth(2).getByRole('button', { name: 'Crew +2' }).click();
+  await page.locator('#fleet li').nth(2).getByRole('button', { name: /^Crew \+2,/ }).click();
   await expect(page.locator('#fleet').getByText(/Full|Crew/)).toHaveCount(0);
   expect(await turn()).toBe(now);
 });

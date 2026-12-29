@@ -542,3 +542,19 @@ test('a touch screen held upright is asked to turn its device, which may be a ta
   const p = await openGame();
   p.assertSays('rotate-note', 'Turn your device sideways to play.');
 });
+
+/** What a screen reader calls each player's or team's column of the menu. */
+const columns = (p: BareGame) => p.all('aria-labelledby').map((tag) => words(new RegExp(`id="${/aria-labelledby="([^"]*)"/.exec(tag)![1]}"[^>]*>(.*?)</(h2|span)>`, 's').exec(p.html('id="players"'))?.[1] ?? '').trim());
+
+test('each player\'s column of a duel is a group named after them', async () => {
+  const p = await openGame();
+  assert.deepEqual(columns(p), ['Player 1', 'Player 2']);
+});
+
+test('each player\'s budget buttons say which way they go', async () => {
+  const p = await openGame();
+  p.game.setMode('melee');
+  p.game.render();
+  assert.equal(p.all('aria-label="Raise budget"').length, p.all('title="Bigger budget"').length);
+  assert.ok(p.all('aria-label="Lower budget"').length > 0);
+});

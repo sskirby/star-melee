@@ -401,11 +401,11 @@ function FleetCard({ g, c, f, role, at }: MapProps & { f: FleetShip; role: strin
         {(perks.length > 0 || c.improvementsOf(s.id).length > 0) && <div className="mt-0.5 leading-none"><Improvements c={c} id={s.id} own={perks} /></div>}
       </div>
       <span data-no-tip className="flex flex-none gap-1">
-        {!c.state.battle && <CrewButton need={short} has={c.state.crew} title={`Send up to ${short} people from the ark`} onClick={() => g.campaign.onFleet((x) => x.fill(f))} />}
+        {!c.state.battle && <CrewButton need={short} has={c.state.crew} title={`Send up to ${short} people from the ark`} aria-label={short ? `Crew +${Math.min(short, c.state.crew)}, ${s.name}` : `Full, ${s.name}`} onClick={() => g.campaign.onFleet((x) => x.fill(f))} />}
         {g.campaign.twoFly && !c.state.battle && c.state.fleet.length > 1 && ([0, 1] as const).map((p) => (
           <Button key={p} className={cx(SMALL, 'font-bold text-(--pc) aria-pressed:border-(--pc) aria-pressed:bg-(--pc) aria-pressed:text-black')} style={playerColor(colors[p])}
-                  aria-pressed={at === p} aria-label={`Player ${p + 1} flies this ship`} title={`Player ${p + 1} flies this one`} onClick={() => g.campaign.onFleet((x) => x.assign(f, p))}>P{p + 1}</Button>))}
-        {!g.campaign.twoFly && at > 0 && !c.state.battle && <Button className={SMALL} title="Put this ship first: the one you fly" onClick={() => g.campaign.onFleet((x) => x.lead(f))}>Lead</Button>}
+                  aria-pressed={at === p} aria-label={`Player ${p + 1} flies the ${s.name}`} title={`Player ${p + 1} flies this one`} onClick={() => g.campaign.onFleet((x) => x.assign(f, p))}>P{p + 1}</Button>))}
+        {!g.campaign.twoFly && at > 0 && !c.state.battle && <Button className={SMALL} title="Put this ship first: the one you fly" aria-label={`Lead with the ${s.name}`} onClick={() => g.campaign.onFleet((x) => x.lead(f))}>Lead</Button>}
       </span>
     </Card>);
 }
