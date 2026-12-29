@@ -13,6 +13,7 @@ import { playRun } from '../src/gauntlet-replay.ts';
 import { asSentRun, type SentRun, type ShownRun } from '../src/sent-run.ts';
 
 const DAY = 20811, HOUR = 60 * 60_000;
+/** What everyone flies today. (Its seed has to bring the player of test/gauntlet-player.ts more than two wins.) */
 const RUN: DayRun = { day: DAY, seed: 11, ship: 'nova_ascendant', opponents: ['iron_swarm', 'chrome_raider', 'grid_lightjet', 'mire_leech', 'kharr_raptor', 'variable_kestrel', 'concord_explorer', 'red_marlin'] };
 const SHOWN: ShownRun = { id: 3, name: 'Ann', ship: RUN.ship, points: 300, won: 2, of: 8, upgrades: ['gyros'], repairs: 1, at: 5, balance: 3 };
 
@@ -85,7 +86,7 @@ test('each try is sent with its day and a number of its own, and comes to the sa
   const p = await openToday(Infinity), { game } = p, arrived = async () => { while (game.gauntlet.leaderboard.sending === 'sending') await sleep(1); };
   game.setMyName('Sean');
   flyRun(p, 4);
-  assert.ok(game.gauntlet.run!.won > 2, 'this seed brings a long run');
+  assert.ok(game.gauntlet.run!.won > 2, 'the seed of RUN brings a long run');
   const sent = game.gauntlet.toSend!;
   assert.deepEqual([sent.day, sent.seed, sent.ship], [DAY, 4, RUN.ship]);
   assert.deepEqual(asSentRun(asked.findLast((a) => a.body)!.body), sent, 'by itself');

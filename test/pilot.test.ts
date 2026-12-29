@@ -327,7 +327,9 @@ const rows: Row[] = [
   { ship: 'hex_bloom', slot: 'secondary', type: 'area', decision: 'shuts down an enemy inside the field', press: enemyAt(300), leave: enemyAt(500) },
   { ship: 'hex_bloom', slot: 'secondary', type: 'area', decision: 'shuts an enemy down without keeping energy for a missile', press: both(enemyAt(250), energy(5)), leave: both(enemyAt(250), energy(4)) },
   { ship: 'hex_bloom', slot: 'secondary', type: 'area', decision: 'shuts an enemy down again only once the last time has ended', press: enemyAt(250), leave: both(enemyAt(250), ({ t }) => { t.status.shutdown = 0.1; }) },
+  { ship: 'hex_bloom', slot: 'secondary', type: 'area', decision: 'shuts down the enemy itself, not its decoy', press: both(enemyAt(250), droneAt(200, 'decoy')), leave: both(enemyAt(600), droneAt(200, 'decoy')) },
   { ship: 'polite_disagreement', slot: 'secondary', type: 'area', decision: 'turns a single shot around as soon as it has the energy', press: both(energy(6), shotAt(80)), leave: both(energy(5), shotAt(80)) },
+  { ship: 'polite_disagreement', slot: 'secondary', type: 'area', decision: 'does not try to turn a claw on a chain', press: shotAt(80), leave: shotAt(80, { tether: ability(byId('scrap_krusha'), 'secondary', 'projectile').tether }) },
   { ship: 'concord_explorer', slot: 'secondary', type: 'area', decision: 'pushes away a close enemy', press: enemyAt(120), leave: enemyAt(300) },
   { ship: withAbility('concord_explorer', 'secondary', { subvert: true }), slot: 'secondary', type: 'area', decision: 'pushes away a close enemy with a pulse that turns shots around too', press: enemyAt(120), leave: enemyAt(300) },
   { ship: 'polite_disagreement', slot: 'secondary', type: 'area', decision: 'does not try to push with one that only turns shots', press: shotAt(80), leave: enemyAt(120) },
@@ -934,6 +936,18 @@ test('the computer shields against a beam in range of itself, wherever the enemy
     return think(at).secondary;
   };
   assert.deepEqual([shields(700, 300), shields(300, 700)], [true, false]);
+});
+
+test('a computer Hex Bloom shuts down whoever in its field is free, though the nearest enemy is shut down already', () => {
+  const shuts = (others: Partial<Ship['status']>) => {
+    const w = new World(exact, [byId('hex_bloom'), byId('dominion_wedge'), byId('dominion_wedge')], { seed: 2 }), [s, near, far] = w.ships;
+    w.arena.placeFrom(near, s, fromDegrees(0), 200);
+    w.arena.placeFrom(far, s, fromDegrees(90), 300);
+    near.status.shutdown = 1;
+    Object.assign(far.status, others);
+    return new AIPilot(w, s).think().secondary;
+  };
+  assert.deepEqual([shuts({}), shuts({ shutdown: 1 })], [true, false]);
 });
 
 test('the computer pilot webs or pulls in the enemy itself, wherever its decoy is', () => {
