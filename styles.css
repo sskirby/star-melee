@@ -174,7 +174,8 @@ html:is([data-pointer='touch'], [data-pointer='pen']) button.sel:not([aria-press
 #tweaks .file > * { flex-shrink: 0; }
 #tweaks .bar, #tweaks footer, #tweaks .newship { display: flex; gap: 8px; align-items: center; }
 #tweaks .grow { flex: 1; }
-#tweaks .path { font-family: ui-monospace, Menlo, monospace; font-size: 12px; opacity: 0.7; }
+#tweaks .path { font-family: ui-monospace, Menlo, monospace; font-size: 12px; opacity: 0.7; min-width: 0; overflow-wrap: anywhere; } /* (in two lines on a narrow phone, so that the buttons beside it stay in view) */
+#tweaks .preview { color: #9fc4ff; white-space: nowrap; text-underline-offset: 3px; }
 #tweaks .code { flex: 1; min-height: 100px; display: flex; background: #050912; border: 1px solid #263050; border-radius: 6px; overflow: hidden; --lh: 19px; font: 13px/var(--lh) ui-monospace, Menlo, Consolas, monospace; }
 #tweaks .code:focus-within { border-color: #4f7fc4; }
 #tweaks .area { flex: 1; min-width: 0; min-height: 0; }
