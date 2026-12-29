@@ -205,6 +205,12 @@ test('a loss that is a highlight in two ways is told in the better one', () => {
   assert.deepEqual(kinds(fight(loss('A', 0, 10, { taken: 20, dealt: 0, killer: { id: 1, ship: 'Hero', distance: 2000 } }))), ['snipe']);
 });
 
+test('of a close call and a long shot at the same moment, the close call is told', () => {
+  const story = won(0.1);
+  story.losses[0].killer!.distance = 900;
+  assert.deepEqual(kinds(story), ['close']);
+});
+
 test('moments close together are played as one, each with its line as its ship is lost', () => {
   const story = fight(crash('A', 0, 10), crash('B', 1, 13)), clips = highlightsOf(story, rules());
   assert.equal(clips.length, 1);
@@ -347,6 +353,23 @@ test('corrosion is the doing of whoever left it, not of whoever hit the ship las
   w.damageShip(t, 1, t.x, t.y, null, talon);
   t.crew = 1;
   hold(w, 3, [{}], bloom, t);
+  log.look(1);
+  assert.equal(log.losses[0].killer?.id, bloom.id);
+});
+
+test('a plain shot that hits a corroded ship does not take over the corrosion', () => {
+  const w = new World(still, seated(['hex_bloom', 'bastion_carrier', 'talon_interceptor'].map(byId), { sides: [0, 1, 0] }), { seed: 2 }), [bloom, t, talon] = w.ships, log = new FightLog(w);
+  Object.assign(bloom, { x: 0, y: 400, angle: radians(0) });
+  Object.assign(t, { x: 250, y: 400 });
+  Object.assign(talon, { x: 500, y: 400, angle: radians(Math.PI) });
+  for (let i = 0; i < 300 && !t.dots.length; i++) hold(w, w.dt, [{ primary: true }], bloom, t, talon);
+  w.projectiles.length = 0;
+  const { crew } = t, { left } = t.dots[0];
+  for (let i = 0; i < 60 && t.crew === crew; i++) hold(w, w.dt, [{}, {}, { primary: true }], bloom, t, talon);
+  assert.equal(t.dots[0].left, left, 'the shot has hit, and not the corrosion');
+  w.projectiles.length = 0;
+  t.crew = 1;
+  hold(w, 3, [{}], bloom, t, talon);
   log.look(1);
   assert.equal(log.losses[0].killer?.id, bloom.id);
 });

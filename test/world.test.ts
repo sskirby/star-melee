@@ -525,6 +525,17 @@ test('it does not matter which player rams, and two ramming ships hurt each othe
   assert.deepEqual(collide(true, true), [ram + bump, ram + bump]);
 });
 
+for (const rams of [0, 1]) {
+  test(`player ${rams + 1}'s ramming ship is seen and heard to ram`, () => {
+    const { w, s, t } = duel('basilica_dreadnought', 'basilica_dreadnought', { rules: weightless });
+    Object.assign(t, { x: s.x + s.r + t.r + 10, vx: -150 });
+    s.vx = 150;
+    w.useAbility(w.ships[rams], 'secondary');
+    run(w, 0.2);
+    assert.deepEqual(w.drainEvents().flatMap((e) => (e.type === 'ram' ? [e.id] : [])), [w.ships[rams].id]);
+  });
+}
+
 test('ships that bump lose at least one crew each from minDamageSpeed up, and none below it', () => {
   const { minDamageSpeed } = game.collisions;
   const lost = (speed: number) => {
