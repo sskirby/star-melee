@@ -5,12 +5,12 @@ import { useEffect, useLayoutEffect, useRef } from 'react';
 import { keyLabel } from './key-letters.ts';
 import type { Game } from './main.ts';
 import { menuScreens } from './mode-screens.ts';
-import type { Mode } from './modes.ts';
+import { tabOf, type Tab } from './modes.ts';
 import { cx, SwitchButton } from './ui-kit.tsx';
 
 type GameProps = { g: Game };
 
-const MODE_NAMES: Readonly<Record<Mode, string>> = { duel: 'Duel', melee: 'Melee', gauntlet: 'Gauntlet', campaign: 'Campaign' };
+const TAB_NAMES: Readonly<Record<Tab, string>> = { melee: 'Melee', gauntlet: 'Gauntlet', campaign: 'Campaign' };
 
 /** The tab that is on. */
 export const TAB_ON = '#mode-tabs [aria-pressed="true"]';
@@ -24,13 +24,13 @@ export function ModeTabs({ g }: GameProps) {
   return (
     <div className="relative">
       <div id="mode-tabs" className="flex h-10.5 short:h-9 w-138 max-w-[96vw] items-stretch [--pc:var(--color-gold)] [&>button]:min-w-0 [&>button]:basis-0 [&>button]:px-1 [&>button]:py-0 phone:h-8.5 phone:w-138 phone:[&>button]:px-0.5 phone:[&>button]:text-sm">
-        {g.modes.map((mode) => {
-          const on = g.mode === mode, opens = on && !!picked;
+        {g.tabs.map((tab) => {
+          const on = tabOf(g.mode) === tab, opens = on && !!picked;
           return (
             // (Whoever may not change the options may look at them.)
-            <SwitchButton key={mode} data-mode={mode} pressed={on} disabled={!g.mayPickMode && !opens} aria-haspopup={opens ? 'dialog' : undefined} aria-expanded={opens ? open : undefined}
-                          onClick={() => (opens ? g.showOptions(!open) : g.setMode(mode))}>
-              <span className="block leading-tight">{MODE_NAMES[mode]}{opens && <span aria-hidden="true" className="ml-1 text-xs">▾</span>}</span>
+            <SwitchButton key={tab} data-mode={tab} pressed={on} disabled={!g.mayPickMode && !opens} aria-haspopup={opens ? 'dialog' : undefined} aria-expanded={opens ? open : undefined}
+                          onClick={() => (opens ? g.showOptions(!open) : g.setMode(g.modeOf(tab)))}>
+              <span className="block leading-tight">{TAB_NAMES[tab]}{opens && <span aria-hidden="true" className="ml-1 text-xs">▾</span>}</span>
               {opens && <span className="picked block truncate text-2xs leading-tight font-medium">{picked}</span>}
             </SwitchButton>);
         })}
@@ -44,12 +44,14 @@ export function ModeTabs({ g }: GameProps) {
 function ModeOptions({ g, open }: GameProps & { open: boolean }) {
   const { Options, intro, introVaries } = menuScreens(g), box = useRef<HTMLDivElement>(null), was = useRef(open);
   // Whoever opens it with the keyboard is in it, and back on the tab as they close it.
-  const hadFocus = was.current && !open && !!box.current?.contains(document.activeElement);
+  const inside = was.current && !!box.current?.contains(document.activeElement), hadFocus = inside && !open;
   useLayoutEffect(() => {
     const opened = open && !was.current;
     was.current = open;
     if (opened && document.activeElement?.matches(TAB_ON)) (box.current?.querySelector<HTMLElement>('[aria-pressed="true"]:enabled') ?? box.current?.querySelector<HTMLElement>('button:enabled'))?.focus(); // (what is picked, so that a second press changes nothing)
-    if (hadFocus && g.overlay === 'menu') document.querySelector<HTMLElement>(TAB_ON)?.focus();
+    // (Another player's change can take away or disable the button that has the focus. The tab then has it, where a press changes nothing for the other.)
+    const lost = open && inside && !document.activeElement?.matches('#mode-options :enabled');
+    if ((hadFocus || lost) && g.overlay === 'menu') document.querySelector<HTMLElement>(TAB_ON)?.focus();
   });
   useEffect(() => {
     if (!open) return;
@@ -60,7 +62,7 @@ function ModeOptions({ g, open }: GameProps & { open: boolean }) {
   }, [open]);
   if (!open || !Options) return null;
   return (
-    <div ref={box} id="mode-options" role="dialog" aria-label={`${MODE_NAMES[g.mode]} options`}
+    <div ref={box} id="mode-options" role="dialog" aria-label={`${TAB_NAMES[tabOf(g.mode)]} options`}
          className={cx('absolute top-full left-1/2 z-20 mt-2 flex w-110 max-w-[96vw] -translate-x-1/2 flex-col gap-2.5 rounded-lg border border-gold bg-sheet px-4 py-3.5 shadow-[0_8px_24px_rgb(0_0_0/0.7)] phone:gap-2 phone:px-3 phone:py-3',
                        // The names of the rows are as wide as each other, and so are the choices in a row.
                        '[&>[role=group]>span]:w-13 [&_button]:min-w-0 [&_button]:px-1 [&_button]:py-1.5 [&_button]:text-sm')}>

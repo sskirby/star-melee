@@ -80,7 +80,7 @@ import { checkMission, missionRules, OURS, type MissionChoice } from './missions
 import type { RoomToReopen } from './choices.ts';
 import { RANDOM_SHIP } from './picks.ts';
 import type { Leaving, MatchFlow, PlayerPick } from './match-flow.ts';
-import { MELEE_SEATS, type MeleeSides } from './melee-seating.ts';
+import { MELEE_SEATS, MELEE_SIDES, type MeleeSides } from './melee-seating.ts';
 import { otherIs, DIALOG_GRACE_SECONDS, reportJoinFailure, reportOnline } from './online-lobby.ts';
 import { checkFleetView, checkPick, checkSides, checkStart, pickTuning, type SentPick, type SentView } from './received-checks.ts';
 import { HeldSeat } from './held-seat.ts';
@@ -1263,7 +1263,11 @@ export class OnlineSession {
       case 'ask-mode':
         // (In a melee: MeleeRoom.receive. One that asks for a mode for two came after the host had left the melee.)
         if (this.me !== 0) this.outOfTurn(msg);
-        else if (this.betweenMatches && msg.mode === 'melee') g.setMode('melee');
+        else if (this.betweenMatches && msg.mode === 'melee') {
+          const sides = MELEE_SIDES.find((s) => s === msg.sides);
+          if (sides) g.pickSides(sides);
+          else g.setMode('melee');
+        }
         break;
       case 'arena': {
         if (this.watching) break;

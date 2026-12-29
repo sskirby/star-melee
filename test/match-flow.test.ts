@@ -260,24 +260,25 @@ test('the camera keeps a ship that explodes in view until the result shows', asy
 /** The mode whose tab is pressed. */
 const modeShown = (p: BareGame) => p.all('data-mode').find((tab) => tab.includes('aria-pressed="true"'))!.match(/data-mode="(\w+)"/)![1];
 
-test('T switches between duel, melee, gauntlet and campaign', async () => {
+test('T switches between melee, gauntlet and campaign', async () => {
   const p = await openGame();
-  const shown = [1, 2, 3, 4].map(() => { p.press('KeyT'); return modeShown(p); });
-  assert.deepEqual(shown, ['melee', 'gauntlet', 'campaign', 'duel']);
+  const shown = [1, 2, 3].map(() => { p.press('KeyT'); return modeShown(p); });
+  assert.deepEqual(shown, ['gauntlet', 'campaign', 'melee']);
 });
 
 /** How many players' columns say what their ships come to. */
 const teamsShown = (p: BareGame) => p.text('players').match(/[\d.]+ pts/g)?.length ?? 0;
 
-test('the menu that T switches to shows everyone\'s ships in a melee', async () => {
+test('the menu that T comes back to shows everyone\'s ships in a melee', async () => {
   const p = await openGame();
-  p.press('KeyT');
+  p.game.pickSides('free');
+  for (let i = 0; i < 3; i++) p.press('KeyT');
   assert.equal(teamsShown(p), 3);
 });
 
 test('once T has come round to the duel again, no team is shown', async () => {
   const p = await openGame();
-  for (let i = 0; i < 4; i++) p.press('KeyT');
+  for (let i = 0; i < 3; i++) p.press('KeyT');
   assert.equal(p.game.mode, 'duel');
   assert.equal(teamsShown(p), 0);
 });
@@ -291,20 +292,21 @@ test('a player whose special ability is on T uses it on the menu, where it no lo
 });
 
 /** A player who has their primary ability on T has pressed it on the menu. That key does nothing there, so it switched modes. */
-async function meleeByPrimaryT() {
+async function onPrimaryT() {
   const p = await withKeys({ primary: 'KeyT' }), said = p.text('mode-tabs');
   p.press('KeyT');
   return { p, said };
 }
 
 test('a primary ability on T leaves T to switch modes on the menu', async () => {
-  const { p, said } = await meleeByPrimaryT();
+  const { p, said } = await onPrimaryT();
   assert.ok(said.includes('T switches'), said);
-  assert.equal(p.game.mode, 'melee');
+  assert.equal(p.game.mode, 'gauntlet');
 });
 
 test('in a melee a primary ability on T keeps a ship, and switches no mode', async () => {
-  const { p } = await meleeByPrimaryT();
+  const p = await withKeys({ primary: 'KeyT' });
+  p.game.pickSides('free');
   p.assertNeverSays('mode-tabs', 'switches');
   p.press('KeyT');
   assert.deepEqual([p.game.mode, p.game.seating.keptOf(p.game.picks[0])], ['melee', [0]]);

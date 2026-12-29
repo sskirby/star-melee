@@ -302,14 +302,14 @@ test('in the picker a spectator can still open the options of the mode, to see t
   const { p, game } = await watchingPicker();
   game.showOptions(true);
   assert.ok(p.shows('btn-arena'));
-  assert.deepEqual(p.all('data-mode').map((tab) => tab.includes('disabled=""')), [false, true, true]);
+  assert.deepEqual(p.all('data-mode').map((tab) => tab.includes('disabled=""')), [false, true]);
 });
 
 test('in the picker a spectator can change neither the mode nor the hazards', async () => {
   const { p, game, r } = await watchingPicker();
   p.assertNeverSays('mode-tabs', 'switches');
   game.showOptions(true);
-  for (const id of ['mode-tabs', 'hazard-level']) assert.match(p.html(`id="${id}"`), /<button[^>]* disabled/);
+  for (const id of ['mode-tabs', 'hazard-level', 'sides']) assert.match(p.html(`id="${id}"`), /<button[^>]* disabled/);
   game.openSidePage('arena');
   assert.match(p.html('id="arena-rules"'), /<button[^>]* disabled/);
   p.press('KeyT');

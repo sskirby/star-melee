@@ -110,7 +110,7 @@ async function modes() {
 }
 
 test('the modes tab explains a melee\'s sides', async () => {
-  (await modes()).assertSays('how-to-play', 'Melee', 'Sides', 'free for all, two teams', 'PvE');
+  (await modes()).assertSays('how-to-play', 'Melee', 'Sides', 'a duel', 'free for all, in two teams', 'PvE');
 });
 
 test('the modes tab says what each goal of two teams is', async () => {

@@ -752,7 +752,7 @@ test('Resume and Quit can be tapped while a thumb still rests where the stick wa
 test('two fingers on one button are one press', async ({ page }) => {
   await openGame(page);
   await page.evaluate(() => window.kirbyMelee.setRendering(false));
-  await page.getByRole('button', { name: 'Melee', exact: true }).tap();
+  await page.evaluate(() => window.kirbyMelee.pickSides('free'));
   const button = page.locator('#players .player').first().getByTitle('Bigger budget');
   await button.scrollIntoViewIfNeeded();
   await page.evaluate(() => {

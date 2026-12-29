@@ -464,7 +464,7 @@ test('a gauntlet for one is not for an online room, which starts with a duel and
   const p = await menu(), { game } = p;
   game.connectOnline({ send() {}, close() {} } as unknown as NetLink, 0, 'TEST');
   assert.equal(game.mode, 'duel');
-  assert.deepEqual(p.all('data-mode').map((tab) => tab.match(/data-mode="(\w+)"/)![1]), ['duel', 'melee', 'gauntlet']);
+  assert.deepEqual(p.all('data-mode').map((tab) => tab.match(/data-mode="(\w+)"/)![1]), ['melee', 'gauntlet']);
   game.setMode('gauntlet');
   assert.ok(game.coop.isPicked); // (test/coop-online.test.ts)
 });

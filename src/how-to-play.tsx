@@ -90,7 +90,7 @@ const Basics = ({ g }: { g: Game }) => (
         <Hazard g={g} of="flare"><b>Stars</b> throw flares that shut ships down.</Hazard>
         <Hazard g={g} of="jets"><b>Black holes</b> fire jets that fling ships away.</Hazard>
       </div>
-      <p className="mt-1.5!">Marked first, both burn up missiles, mines and drones. <b>Platforms</b> fire inside their ring, <b>mines</b> go off near ships. On the menu, press <b>Duel</b> or <b>Melee</b> again to pick how many there are, or exactly which, and special rules.</p>
+      <p className="mt-1.5!">Marked first, both burn up missiles, mines and drones. <b>Platforms</b> fire inside their ring, <b>mines</b> go off near ships. On the menu, press <b>Melee</b> again to pick how many there are, or exactly which, and special rules.</p>
     </Topic>
     <Topic title="Slingshot"><p>Inside the dashed ring around the planet, you fall faster and your engine can push you past your top speed. Dive in, thrust, and shoot out the other side.</p></Topic>
     <PowerUps g={g} />
@@ -103,7 +103,7 @@ function Modes({ g }: { g: Game }) {
     // (Set tighter, as these are the longest words: they fit a tablet without scrolling.)
     <Grid className="leading-tight">
       <Topic title="Melee" className="min-[560px]:col-span-2">
-        <p>Up to four fight at once, as <b>Sides</b> says: free for all, two teams, or together against a mission (PvE). When a ship is lost, the next comes in through a gate. The last with ships left wins; a mission has its own goal.</p>
+        <p><b>Sides</b> says who fights: a duel of one ship each, or up to four players with several, free for all, in two teams or together against a mission (PvE). When one of those is lost, the next comes in through a gate. The last with ships left wins; a mission has its own goal.</p>
         <p>Two teams can fight for something else instead:</p>
         <ul className="m-0 pl-4">{GOAL_KINDS.filter((kind) => kind !== 'last').map((kind) => <li key={kind}>{goalIntro(missions, { kind, attackers: g.seating.goal.attackers })}</li>)}</ul>
       </Topic>

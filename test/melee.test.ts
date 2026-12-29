@@ -3,7 +3,7 @@
 // the keys on their way, and who is waited for, are in test/lockstep-company.test.ts.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { room, browser, sleepThrough, wait, type Room, type RoomLink } from './room.ts';
+import { room, browser, meet, sleepThrough, wait, type Room, type RoomLink } from './room.ts';
 import { SPECTATOR } from '../src/protocol.ts';
 import { hashWorld } from '../src/netstate.ts';
 import type { FakeGame } from './fakes/game.ts';
@@ -897,9 +897,67 @@ test('a word on the mode by a player who never had a say does not count as one o
 });
 
 test('the mode key goes round all the modes for a guest as for the host', async () => {
-  const r = await room(), pressed = (g: FakeGame) => { const seen = []; for (let i = 0; i < 3; i++) { g.setMode(g.nextMode); r.settle(); seen.push(g.mode); } return seen; };
-  assert.deepEqual(pressed(r.guest), ['melee', 'gauntlet', 'duel']);
-  assert.deepEqual(pressed(r.host), ['melee', 'gauntlet', 'duel']);
+  const r = await room(), pressed = (g: FakeGame) => { const seen = []; for (let i = 0; i < 2; i++) { g.setMode(g.nextMode); r.settle(); seen.push(g.mode); } return seen; };
+  assert.deepEqual(pressed(r.guest), ['gauntlet', 'duel']);
+  assert.deepEqual(pressed(r.host), ['gauntlet', 'duel']);
+});
+
+test('in a duel a guest may pick the sides of a melee, as the host may', async () => {
+  const r = await room();
+  r.guest.pickSides('teams');
+  r.settle();
+  assert.deepEqual(r.all((g) => g.sides), ['teams', 'teams']);
+});
+
+test('a guest who picks a duel among the sides makes a melee one for both', async () => {
+  const r = await room();
+  r.host.pickSides('teams');
+  r.settle();
+  r.guest.pickSides('duel');
+  r.settle();
+  assert.deepEqual(r.all((g) => g.sides), ['duel', 'duel']);
+});
+
+test('in a room that begins on a gauntlet, the melee\'s tab means the same to both, whatever each had before', async () => {
+  const [host, guest] = [await browser(), await browser()];
+  host.pickSides('teams');
+  for (const g of [host, guest]) g.setMode('gauntlet');
+  host.coop.setTogether(true);
+  const r = await meet(host, guest);
+  assert.deepEqual(r.all((g) => [g.mode, g.modeOf('melee')]), [['gauntlet', 'duel'], ['gauntlet', 'duel']]);
+});
+
+test('the melee\'s tab means the same to a host who waited on a gauntlet as to the next guest', async () => {
+  const r = await room();
+  r.host.pickSides('free');
+  r.host.setMode('gauntlet');
+  r.settle();
+  r.guest.leaveOnline();
+  r.settle();
+  r.join(await browser());
+  r.settle();
+  assert.deepEqual(r.all((g) => [g.mode, g.modeOf('melee')]), [['gauntlet', 'duel'], ['gauntlet', 'duel']]);
+});
+
+test('after a room that went from a melee to a gauntlet, the melee\'s tab is back on the duel of the player\'s own menu', async () => {
+  const guest = await browser();
+  guest.setMode('gauntlet');
+  const r = await meet(await browser(), guest);
+  r.host.pickSides('free');
+  r.settle();
+  r.host.setMode('gauntlet');
+  r.settle();
+  guest.leaveOnline();
+  assert.deepEqual([guest.mode, guest.modeOf('melee')], ['gauntlet', 'duel']);
+});
+
+test('a spectator can\'t make a duel a melee', async () => {
+  const r = await room(), watcher = await browser();
+  r.watch(watcher);
+  r.settle();
+  watcher.pickSides('free');
+  r.settle();
+  assert.deepEqual(r.all((g) => g.sides), ['duel', 'duel', 'duel']);
 });
 
 test('a computer\'s ships can\'t be kept: there would be nothing to show for it', async () => {

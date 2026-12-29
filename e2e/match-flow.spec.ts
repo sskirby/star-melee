@@ -105,8 +105,7 @@ const tabTo = async (page: Page, id: string) => {
 
 test('a melee between two teams goes from the picker to the result, whose score goes on through a rematch', async ({ page }) => {
   await openGame(page);
-  await page.getByRole('button', { name: 'Melee' }).click();
-  await page.locator('[data-mode="melee"]').click(); // (again: its options)
+  await page.locator('[data-mode="melee"]').click(); // (its options, as it is on already)
   await page.locator('[data-sides="teams"]').click();
   await page.locator('#hazard-level').getByRole('button', { name: 'High' }).click();
   await page.locator('#btn-fight').click();
@@ -142,10 +141,10 @@ test('Tab reaches the menu\'s buttons, and Enter and Space press the one it is o
   await press(page, 'Tab');
   expect(await focused(page), 'in the top left corner').toBe('btn-how');
   await press(page, 'Tab');
-  expect(await focused(page)).toMatch(/^Duel/);
+  expect(await focused(page)).toMatch(/^Melee/);
   await press(page, 'Tab');
   await press(page, 'Enter');
-  expect(await mode()).toBe('melee');
+  expect(await mode()).toBe('gauntlet');
   expect(await state(page), 'Enter pressed the button only').toBe('menu');
   await page.keyboard.press('Shift+Tab');
   await press(page, 'Space');

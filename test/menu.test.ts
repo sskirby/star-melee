@@ -248,7 +248,7 @@ async function changedMenu() {
   p.press('KeyI'); // by key
   p.game.setHuman(1, true);
   const duel = shown(p).picks;
-  p.press('KeyT');
+  p.game.pickSides('free');
   p.game.seating.stepBudget(1, -1);
   return { p, start, duel, set: shown(p) };
 }

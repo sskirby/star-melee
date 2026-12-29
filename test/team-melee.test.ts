@@ -38,10 +38,10 @@ function assertInOrder(text: string, ...parts: string[]) {
   }
 }
 
-test('the menu of a melee offers one side each, two teams or a mission', async () => {
+test('the menu of a melee offers a duel, one side each, two teams or a mission', async () => {
   const { p } = await teams();
   p.game.showOptions(true);
-  p.assertSays('mode-options', 'SidesFree for allTwo teamsPvE');
+  p.assertSays('mode-options', 'SidesDuelFree for allTwo teamsPvE');
 });
 
 test('the menu of two teams has a panel for each, and still shows the open seat', async () => {

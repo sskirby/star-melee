@@ -32,7 +32,7 @@ test('on a computer Done has the focus, and the menu under the panel is out of r
   await noPixels(page);
   await page.setViewportSize({ width: 1024, height: 650 });
   await openGame(page);
-  await page.locator('[data-mode="duel"]').click();
+  await page.locator('[data-mode="melee"]').click();
   await page.locator('#btn-arena').click();
   await expect(page.locator('#btn-arena-done')).toBeFocused();
   for (let i = 0; i < 20; i++) {
@@ -46,7 +46,7 @@ test('the lists of ships are where they were scrolled to, under the panel and af
   await openGame(page);
   const list = page.locator('.ships').first(), at = () => list.evaluate((el) => el.scrollTop);
   await list.evaluate((el) => { el.scrollTop = 300; });
-  await page.locator('[data-mode="duel"]').click();
+  await page.locator('[data-mode="melee"]').click();
   await page.locator('#btn-arena').click();
   expect(await at()).toBe(300);
   await page.locator('#btn-arena-done').click();
