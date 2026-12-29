@@ -6,7 +6,7 @@ import { canHelp, crewCallsFor, hasHelp, HELP_KINDS, nextInReserve, type HelpKin
 import { Campaign, campaignRules, type FleetShip, type Outcome } from '../campaign.ts';
 import { foeName, howItWent } from '../campaign-battle.ts';
 import type { DominionNews } from '../dominion.ts';
-import { actionsAt, END_TURN, hasWorkLeft, mayEndTurn, type MapAction } from '../campaign-words.ts';
+import { actionsAt, alarmNews, END_TURN, hasWorkLeft, mayEndTurn, type MapAction } from '../campaign-words.ts';
 import { FIRST_START, isOpen, NO_RECORD, startsOf, StartsStore, withCampaign, type StartsRecord } from '../campaign-starts.ts';
 import { pickShip, shipPick } from '../factions.ts';
 import { resultCue } from '../fight-cues.ts';
@@ -35,6 +35,7 @@ const MOST_DANGER_SECONDS = 6;
 /** How long into the fight the screen still says that the player flies it. */
 const SAID_SECONDS = 1;
 
+const alarmOf = ({ state: { alarm, turn } }: Campaign) => ({ alarm, turn });
 const isBuild = (action: HeldAction): action is `build ${string}` => action.startsWith('build ');
 const shipToBuild = (action: `build ${string}`): string => action.slice('build '.length);
 
@@ -65,6 +66,8 @@ export class CampaignMode extends GameMode {
   freshStarts: string[] = [];
   /** What came of the last thing the player did in it, until they do something else. */
   news: Outcome | DominionNews | null = null;
+  /** What that did to the alarm, in words. */
+  alarmedNow = '';
   /** The ark's crew flies the battles, and the player only watches. */
   crewFlies = false;
   /** A second player at this keyboard flies along in the campaign's battles, unless the crew flies: the fleet's second ship. */
@@ -182,6 +185,7 @@ export class CampaignMode extends GameMode {
     this.unfit = false;
     this.keep(this.kept);
     this.news = this.kept.state.lastArk ? { ...nothing(), wreckAhead: true } : null;
+    this.alarmedNow = '';
     this.showMap(this.kept);
   }
 
@@ -213,13 +217,14 @@ export class CampaignMode extends GameMode {
    */
   onMap(what: (campaign: Campaign) => unknown, crewFlies = this.crewFlies): void {
     const { game, run: campaign } = this, at = campaign?.state.ark;
-    this.improvedNow = '';
+    this.improvedNow = this.alarmedNow = '';
     if (this.list !== 'ark') this.unlockedNow = []; // (while the player buys one part after the other, it stays)
     this.wanted = null;
     this.probing = false;
     game.hold = null; // what it was held for may be different now
     if (!campaign || !game.choosing) return;
-    const came = what(campaign);
+    const before = alarmOf(campaign), came = what(campaign);
+    this.alarmedNow ||= alarmNews(campaign, before);
     if (campaign.state.ark !== at || campaign.state.battle) this.mapCursor = null; // on to where the ark is now, or who caught it
     const news = came && typeof came === 'object' ? came as Outcome | DominionNews : null;
     this.boardedNow = campaign.battle ? null : campaign.board(); // (the ends of a battle and a turn do that themselves)
@@ -232,8 +237,8 @@ export class CampaignMode extends GameMode {
 
   /** The same for the buttons of the fleet. What the map says above them stays, so that they don't move away from under the finger. */
   onFleet(what: (campaign: Campaign) => unknown): void {
-    const { improvedNow, unlockedNow, news } = this;
-    this.onMap((c) => { what(c); this.improvedNow = improvedNow; this.unlockedNow = unlockedNow; return news; });
+    const { improvedNow, unlockedNow, news, alarmedNow } = this;
+    this.onMap((c) => { what(c); this.improvedNow = improvedNow; this.unlockedNow = unlockedNow; this.alarmedNow = alarmedNow; return news; });
   }
 
   /** The hex that the map's panel is about. */
@@ -489,7 +494,9 @@ export class CampaignMode extends GameMode {
 
   fightOver(): void {
     const campaign = this.run!, [first, theirs] = campaign.state.fleet;
+    const before = alarmOf(campaign);
     this.news = campaign.settle(...howItWent(this.game.world!));
+    this.alarmedNow = alarmNews(campaign, before);
     // (Player 1 lost theirs: player 2 keeps their own all the same. One that waits for the next round of a quest isn't lost.)
     if (this.twoFly && theirs && campaign.state.fleet[0] === theirs && !campaign.allShips.includes(first)) campaign.assign(theirs, 1);
     this.keep(campaign);

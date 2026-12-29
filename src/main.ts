@@ -773,7 +773,7 @@ export class Game extends MatchFlow {
     switch (action) {
       case 'stopWaiting': return !!this.online?.mayStopWaiting; // the opponent isn't back, or given up on
       // Also if the next fight started meanwhile (online the other player may start it).
-      case 'leave': return this.state === 'between' || this.state === 'playing';
+      case 'leave': case 'hangUp': return this.state === 'between' || this.state === 'playing';
       case 'resetTweaks': return this.overlay === 'tweaks';
       default: return (this.current ?? this.picked).mayHold(action);
     }
@@ -818,7 +818,7 @@ export class Game extends MatchFlow {
       this.hold = null;
       switch (action) {
         case 'stopWaiting': this.online!.stopWaiting(); break;
-        case 'leave': this.quitMatch(); break;
+        case 'leave': case 'hangUp': this.quitMatch(); break;
         case 'resetTweaks': this.editor!.edits.reset(); break;
         default: (this.current ?? this.picked).held(action);
       }
@@ -941,7 +941,7 @@ export class Game extends MatchFlow {
     // What is left over of a step says how far between the last two to draw. (Online, waiting for keys can leave more.)
     const world = this.shown, ahead = world !== this.world ? this.online!.ahead! : null;
     if (passed && this.world) this.stepShare = ahead ? ahead.share : rampUp(this.acc, this.world.dt);
-    if (this.rendering && CARD_SCREENS.includes(this.overlay)) this.portraits.work(); // (the pictures that these screens asked for)
+    if (this.rendering && (CARD_SCREENS.includes(this.overlay) || this.onlinePaused /* (its pause screen is up over no overlay) */)) this.portraits.work(); // (the pictures that these screens asked for)
     const drawing = this.rendering && this.overlay !== 'campaign'; // (which hides the arena)
     const due = drawing ? this.pictureDue(real, passed, settling, ahead?.drift) : null;
     if (!drawing) this.fps.frames++;

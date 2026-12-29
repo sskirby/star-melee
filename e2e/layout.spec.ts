@@ -248,9 +248,13 @@ for (const device of ['computer', 'touch'] as const) test.describe(device === 't
       });
     };
     await page.addInitScript(() => localStorage.setItem('kirbyMelee.gauntlet', JSON.stringify(Array.from({ length: 10 }, (_, i) => ({ at: i, ship: 'talon_interceptor', points: 900 - i, won: 7, of: 8, upgrades: ['reactor'], repairs: 1 })))));
+    // Every ship has its longest record.
+    await page.addInitScript((ids) => localStorage.setItem('kirbyMelee.gauntletShips', JSON.stringify(Object.fromEntries(ids.map((id) => [id, { points: 88888, cleared: true }])))), config.ships.map((s) => s.id));
     await open(page);
     await soundOn(page);
-    await page.evaluate(() => { const g = window.kirbyMelee; g.setMode('gauntlet'); g.choose(0, 'talon_interceptor'); g.startMatch({ seed: 5 }); g.tick(1 / 60); });
+    await page.evaluate(() => window.kirbyMelee.setMode('gauntlet'));
+    await look(page, 'the menu of a gauntlet with records');
+    await page.evaluate(() => { const g = window.kirbyMelee; g.choose(0, 'talon_interceptor'); g.startMatch({ seed: 5 }); g.tick(1 / 60); });
     await look(page, 'a fight of a run');
     // With all the upgrades that a run can have.
     await page.evaluate((offers) => {
@@ -302,6 +306,17 @@ for (const device of ['computer', 'touch'] as const) test.describe(device === 't
     });
     await expect(page.locator('#send-run')).toContainText('Send again');
     await look(page, 'the end of a run', { fits: 'everywhere' });
+    // With its place among others, under the longest names.
+    await page.evaluate(() => {
+      const g = window.kirbyMelee;
+      g.gauntlet.listThen = Array.from({ length: 30 }, (_, i) => ({ id: i, name: 'W'.repeat(16), ship: 'variable_kestrel', points: 39 - i, won: 8, of: 8, upgrades: [], repairs: 0, at: 0, balance: null }));
+      g.render();
+    });
+    await expect(page.locator('#over .place')).toContainText('this season');
+    await look(page, 'the end of a run with its place', { fits: 'everywhere' });
+    // (And once a send is pressed without a name, which is said under the form.)
+    await page.evaluate(() => { const g = window.kirbyMelee; g.gauntlet.leaderboard.unsent.write([]); g.gauntlet.leaderboard.sending = 'nameless'; g.render(); });
+    await look(page, 'the end of a run that wants a name', { fits: 'everywhere' });
     if (device === 'touch') return; // (there a run is for one)
     await page.evaluate((offers) => {
       const g = window.kirbyMelee;
@@ -328,6 +343,22 @@ for (const device of ['computer', 'touch'] as const) test.describe(device === 't
     await look(page, 'a fight of two');
   });
 
+  if (device === 'touch') test('the bar over the campaign\'s map stays one line high as the alarm rises', async ({ page }) => {
+    await open(page);
+    await page.setViewportSize({ width: 667, height: 311 });
+    const heights = await page.evaluate(() => {
+      const g = window.kirbyMelee;
+      g.setMode('campaign');
+      g.campaign.startNew(7);
+      const { state } = g.campaign.run!;
+      Object.assign(state, { metal: 999, crew: 999, turn: 40 });
+      for (const p of state.places) p.held = true; // (which bring something every turn)
+      return [0, 7, 19, 20].map((alarm) => { state.alarm = alarm; g.render(); return document.getElementById('map-alarm')!.parentElement!.offsetHeight; });
+    });
+    expect(new Set(heights).size, String(heights)).toBe(1);
+    expect(heights[0]).toBeLessThan(45);
+  });
+
   test('the campaign', async ({ page }) => {
     await page.addInitScript(() => localStorage.setItem('kirbyMelee.campaignStarts', JSON.stringify({ unlocked: ['wing-leaders', 'one-small-ship', 'with-unlikely', 'with-alliance'] })));
     await open(page);
@@ -338,7 +369,7 @@ for (const device of ['computer', 'touch'] as const) test.describe(device === 't
       const g = window.kirbyMelee;
       g.campaign.startNew(7);
       const { state } = g.campaign.run!;
-      Object.assign(state, { metal: 500, crew: 500, blueprints: g.config.ships.map((s) => s.id), offers: [['engine', 'gyros', 'mass']], improved: Object.fromEntries(state.fleet.map((s) => [s.id, ['engine', 'gyros', 'focus']])) });
+      Object.assign(state, { metal: 500, crew: 500, turn: 40, alarm: 19, blueprints: g.config.ships.map((s) => s.id), offers: [['engine', 'gyros', 'mass']], improved: Object.fromEntries(state.fleet.map((s) => [s.id, ['engine', 'gyros', 'focus']])) });
       while (state.fleet.length < 7) state.fleet.push({ ...state.fleet[0], id: 'dominion_wedge', crew: 32 });
       Object.assign(state.fleet[0], { name: 'Old Grudge', perk: 'reactor' });
       g.render();
@@ -593,6 +624,9 @@ for (const device of ['computer', 'touch'] as const) test.describe(device === 't
     await page.locator('#btn-tweaks:visible, #btn-tweaks-saved:visible').first().click();
     await expect(page.locator('#tweaks .cm-content')).toBeVisible();
     await look(page, 'the config editor');
+    await page.locator('#tweaks .files button[title^="config/ships/golden_improbability.json"]').click();
+    await look(page, 'the config editor, with a ship of the longest name and its link');
+    await page.locator('#tweaks .files button[title^="config/game.json"]').click();
     await setEditorText(page, (await editorText(page)).replace(/"(\w+)":/g, '"wrong$1":'));
     await page.locator('#tweaks .btn-save').click();
     await expect(page.locator('#tweaks .btn-anyway')).toBeVisible();

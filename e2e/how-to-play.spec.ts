@@ -175,17 +175,19 @@ test('the icons of the power-ups are those they have in a fight', async ({ page 
 });
 
 test('its tabs switch between the basics and the modes, and stay where they are', async ({ page }) => {
-  await page.setViewportSize({ width: 1920, height: 1080 });
   await openGame(page);
   await page.locator('#btn-how').click();
   const basics = page.locator('[data-tab=basics]'), modes = page.locator('[data-tab=modes]'), back = page.locator('#btn-how-close');
   const places = async () => Promise.all([basics, back].map(async (el) => (await el.boundingBox())!.y));
-  const before = await places();
-  await modes.click();
-  await expect(screen(page).getByRole('heading', { name: 'Campaign' })).toBeVisible();
-  expect(await places()).toEqual(before);
-  await basics.click();
-  await expect(screen(page).getByRole('heading', { name: 'Gravity' })).toBeVisible();
+  for (const [width, height] of [[1024, 768], [1920, 1080]]) {
+    await page.setViewportSize({ width, height });
+    const before = await places();
+    await modes.click();
+    await expect(screen(page).getByRole('heading', { name: 'Campaign' })).toBeVisible();
+    expect(await places(), `${width}x${height}`).toEqual(before);
+    await basics.click();
+    await expect(screen(page).getByRole('heading', { name: 'Gravity' })).toBeVisible();
+  }
 });
 
 // (One walk, as opening the page is what takes the time.)

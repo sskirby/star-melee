@@ -41,4 +41,4 @@ export function SidePage({ g, id, title, closeId, wait, beside, steady, children
 }
 
 /** What stands above and below a steady page in a window taller than it needs, to keep it about in the middle. It gives way before anything has to scroll. */
-const Room = ({ className }: { className: string }) => <div aria-hidden="true" className={cx('h-[max(0px,calc(50dvh-340px))] min-h-0 shrink phone:[display:none]', className)} />;
+const Room = ({ className }: { className: string }) => <div aria-hidden="true" className={cx('h-[max(0px,calc(50dvh-390px))] min-h-0 shrink phone:[display:none]', className)} />;

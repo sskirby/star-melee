@@ -250,7 +250,7 @@ test('a card shows the damage of a drone only if it does any', () => {
 });
 
 for (const [what, id, slot, label, value] of [
-  ['the drones it launches in the plural', 'ravager_hulk', 'secondary', 'Launches', 'boarders'],
+  ['the drones it sends in the plural', 'ravager_hulk', 'secondary', 'Sends', 'boarders'],
   ['what corrosion adds, and over how long', 'hex_bloom', 'primary', 'Then corrodes', '2 dmg over 2s'],
   ['the shards a shot bursts into', 'shard_lattice', 'primary', 'Bursts into', '8 shards, 1 dmg each'],
 ] as const) {

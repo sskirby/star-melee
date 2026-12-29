@@ -45,7 +45,7 @@ export const summon = defineAbility<SummonAbility>({
   doc: 'Launches drones. A "fighter" circles the enemy and shoots, a "leech" latches on and drains energy, a "swarmer" rams and bursts, a "boarder" latches on and kills crew, a "limpet" clamps on to the hull for good and weighs the ship down, a "decoy" looks like the ship, and homing shots, mines that chase and drones go for it instead of that ship while it lasts. Drones can be shot down, die on the central body and bounce off asteroids.',
   defaults: { energyCost: 10, drone: 'fighter', count: 1, maxActive: 4, droneCrew: 2, droneLifetime: 15, droneRadius: 7, speed: 260, turnRate: degrees(180), damage: 1, fireCooldown: 0.7, drainPerSecond: 4, drainTime: 6, crewPerSecond: 1, boardTime: 4, captives: false, crewFromShip: false, recall: false, color: '#ffd27a' },
   fields: {
-    drone: { doc: 'Which drone: fighter, leech, swarmer, boarder, limpet or decoy.', card: (kind) => [['Launches', DRONES[kind]]] },
+    drone: { doc: 'Which drone: fighter, leech, swarmer, boarder, limpet or decoy.', card: (kind) => [['Sends', DRONES[kind]]] },
     count: { doc: 'Drones per launch.', label: 'Per launch' },
     maxActive: { doc: 'Most drones out at once. A launch sends only as many as there is room for, at full price, and none when all are out. 0 for no limit. Drones it stole from an enemy don\'t count, and stolen ones it turns back can take it past the limit.', label: 'Max out' },
     droneCrew: { doc: 'Crew on each drone: the damage it takes to destroy. (A beam destroys it at a touch, whatever its crew.)', label: 'Drone health' },

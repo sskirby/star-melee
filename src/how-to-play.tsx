@@ -29,7 +29,7 @@ export const DAILY_HELP = 'Everyone flies the same ship today, over the same map
 /** What the campaign is about, on the menu, where it has the room of the other modes' words: two lines. */
 export const CAMPAIGN_INTRO = 'Lead an ark ship through a galaxy that the Dominion holds, turn by turn. Build a fleet from the ships you beat, and destroy the flagship before it comes for you. How to play tells you more.';
 /** ...and in full, on the How to play screen (src/campaign.ts). */
-export const CAMPAIGN_HELP = 'Lead an ark ship through a galaxy that the Dominion holds, turn by turn. Find metal and crew, scan the ships you beat until you can build them, improve them, build a fleet, and beat the flagship before it comes for you. Some planets make it weaker once you free them. At first your ships fight one at a time. Metal makes the ark better: launch bays let two and then three fight side by side, and with other parts you can call it in a battle, for a repair crate, a volley or a ship of your reserve early. Old shipyards have rare parts for it. A ship that wins a few battles is an ace, with a perk of its own and more to come. Escape pods can save an ace whose ship is lost. Factions hold parts of the galaxy: fight for them, answer their calls and free their homeworld, and they share their ships with you. Middle and great ships are stronger here than anywhere else, and take more metal. Calls for help lead to quests. Some battles are won by lasting: keep a ship alive until the clock runs out. Stars, black holes, nebulas, asteroid belts and storms help or hinder the ark, and the Dominion\'s ships use two gates: click one to read how. Probes uncover the map in a straight line. Dots on the map show where its ships are headed. What you do in a campaign, even one you lose, unlocks other ways to set off on the next.';
+export const CAMPAIGN_HELP = 'Lead an ark ship through a galaxy that the Dominion holds, turn by turn. Find metal and crew, scan the ships you beat until you can build them, improve them, build a fleet, and beat the flagship before it comes for you. Some planets make it weaker once you free them. The alarm says how soon it comes: it rises a little every turn, and more for most places you take. On the way up, raiders set out to take places back, then patrols hunt the ark. A mark on its bar shows when. At first your ships fight one at a time. Metal makes the ark better: launch bays let two and then three fight side by side, and with other parts you can call it in a battle, for a repair crate, a volley or a ship of your reserve early. Old shipyards have rare parts for it. A ship that wins a few battles is an ace, with a perk of its own and more to come. Escape pods can save an ace whose ship is lost. Factions hold parts of the galaxy: fight for them, answer their calls and free their homeworld, and they share their ships with you. Middle and great ships are stronger here than anywhere else, and take more metal. Calls for help lead to quests. Some battles are won by lasting: keep a ship alive until the clock runs out. Stars, black holes, nebulas, asteroid belts and storms help or hinder the ark, and the Dominion\'s ships use two gates: click one to read how. Probes uncover the map in a straight line. Dots on the map show where its ships are headed. What you do in a campaign, even one you lose, unlocks other ways to set off on the next.';
 
 /** One subject: a heading and a few short sentences. */
 const Topic = ({ title, className, children }: { title: string; className?: string; children: ReactNode }) => (
@@ -69,8 +69,8 @@ export function HowToPlay({ g, wait }: { g: Game; wait?: ReactNode }) {
 }
 
 /** No cell of either is left empty, in two columns or four. */
-const Grid = ({ children }: { children: ReactNode }) => (
-  <div className="grid w-[1310px] max-w-[96vw] shrink-0 grid-cols-1 gap-3 min-[560px]:grid-cols-2 min-[900px]:grid-cols-4 phone:gap-2">{children}</div>);
+const Grid = ({ className, children }: { className?: string; children: ReactNode }) => (
+  <div className={cx('grid w-[1310px] max-w-[96vw] shrink-0 grid-cols-1 gap-3 min-[560px]:grid-cols-2 min-[900px]:grid-cols-4 phone:gap-2', className)}>{children}</div>);
 
 /** In four columns the power-ups fill the last one from top to bottom. */
 const Basics = ({ g }: { g: Game }) => (
@@ -100,7 +100,8 @@ const Basics = ({ g }: { g: Game }) => (
 function Modes({ g }: { g: Game }) {
   const { gauntlet, teams, missions } = g.config;
   return (
-    <Grid>
+    // (Set tighter, as these are the longest words: they fit a tablet without scrolling.)
+    <Grid className="leading-tight">
       <Topic title="Melee" className="min-[560px]:col-span-2">
         <p>Up to four fight at once, as <b>Sides</b> says: free for all, two teams, or together against a mission (PvE). When a ship is lost, the next comes in through a gate. The last with ships left wins; a mission has its own goal.</p>
         <p>Two teams can fight for something else instead:</p>

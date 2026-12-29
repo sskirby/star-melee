@@ -21,8 +21,9 @@ test('no picture is drawn while the graphics context is lost, as it would be bla
 });
 
 /** Does a frame of this screen get on with the pictures? */
-async function draws(overlay: 'menu' | 'pause' | 'gauntlet' | 'campaign' | 'over' | null): Promise<boolean> {
+async function draws(overlay: 'menu' | 'pause' | 'gauntlet' | 'campaign' | 'over' | null, { onlinePaused = false } = {}): Promise<boolean> {
   const { game } = await openGame();
+  Object.defineProperty(game, 'onlinePaused', { get: () => onlinePaused });
   let worked = false;
   game.portraits.work = () => { worked = true; };
   game.renderer.render = () => {}; // (only what else a drawn frame does)
@@ -37,3 +38,5 @@ for (const overlay of ['menu', 'pause', 'gauntlet', 'campaign', 'over'] as const
 }
 
 test("no ship's picture is drawn during a fight", async () => assert.equal(await draws(null), false));
+
+test("ships' pictures are drawn while an online match is paused, which has no overlay of its own", async () => assert.equal(await draws(null, { onlinePaused: true }), true));

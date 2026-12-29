@@ -36,10 +36,16 @@ export function fitPauseSheets(screen: HTMLElement): void {
   const sheets = [...screen.querySelectorAll<HTMLElement>('.pause-ship')];
   for (const sheet of sheets) delete sheet.dataset.bare;
   for (const sheet of sheets) {
-    if (screen.scrollHeight <= screen.clientHeight) return;
+    if (screen.scrollHeight <= screen.clientHeight) break;
     const tall = sheet.offsetHeight;
     sheet.dataset.bare = '';
     if (sheet.offsetHeight >= tall) delete sheet.dataset.bare;
+  }
+  // One that a later sheet's picture made room for after all gets its own back.
+  for (const sheet of sheets.filter((s) => 'bare' in s.dataset)) {
+    const scrolled = Math.max(screen.scrollHeight, screen.clientHeight);
+    delete sheet.dataset.bare;
+    if (screen.scrollHeight > scrolled) sheet.dataset.bare = '';
   }
 }
 
