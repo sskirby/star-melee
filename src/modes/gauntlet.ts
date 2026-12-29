@@ -1,7 +1,7 @@
 // The gauntlet for one player: a run of ever harder computers, with a ship of the player's own or, once a day, the one that
 // everyone flies. How a run goes is in src/gauntlet.ts, and its screens are in src/gauntlet-ui.tsx.
 
-import { loadBestRuns, loadDayRuns, saveBestRun, saveDayRun, type DayRuns } from '../choices.ts';
+import { loadBestRuns, loadDayRuns, loadShipRecords, saveBestRun, saveDayRun, saveShipRecord, type DayRuns } from '../choices.ts';
 import { Daily } from '../daily.ts';
 import { firstKept, type DayRun } from '../day.ts';
 import { GauntletRun, rulesHash, type RunRecord } from '../gauntlet.ts';
@@ -34,6 +34,10 @@ export class GauntletMode extends RunMode {
   toSend: SentRun | null = null;
   /** This browser's best runs, best first. */
   bestRuns: RunRecord[] = loadBestRuns();
+  /** The list that the finished run on screen would go on, as it was when it ended: what its place is told from. */
+  listThen: readonly ShownRun[] | 'loading' | 'down' | null = null;
+  /** What each ship has come to, in this browser. */
+  shipRecords = loadShipRecords();
   /** The same for the daily runs of the last days. */
   dayRuns: DayRuns[] = loadDayRuns();
   /** The best runs of every player, and how sending one goes. */
@@ -107,7 +111,7 @@ export class GauntletMode extends RunMode {
     game.trackMatch();
     this.startedAt = Date.now();
     this.keys = new KeyLog();
-    this.toSend = null;
+    this.toSend = this.listThen = null;
     this.leaderboard.nextRun();
     this.nameGiven();
     this.runOf = todays && { day: run!.day, attempt: seed };
@@ -116,7 +120,7 @@ export class GauntletMode extends RunMode {
     this.startFight(this.run);
   }
 
-  clear(): void { this.run = this.runOf = this.toSend = null; }
+  clear(): void { this.run = this.runOf = this.toSend = this.listThen = null; }
 
   private startFight(run: GauntletRun): void {
     const { start } = run, { seats, seed, ...rules } = start;
@@ -145,6 +149,17 @@ export class GauntletMode extends RunMode {
     game.showResult();
     if (game.myName) this.send(true);
     else if (this.toSend) this.leaderboard.hold(this.toSend);
+    if (this.toSend) void this.lookUp(this.toSend);
+  }
+
+  /** Get the list that this run would go on. */
+  private async lookUp(run: SentRun): Promise<void> {
+    this.listThen = 'loading';
+    this.game.render();
+    const runs = await this.leaderboard.listNow(run.day);
+    if (this.toSend !== run) return; // another run is on by now
+    this.listThen = runs ?? 'down';
+    this.game.render();
   }
 
   shipsToCome(): ShipConfig[] {
@@ -188,6 +203,7 @@ export class GauntletMode extends RunMode {
   private save({ base, points, won, length, upgrades, repairs }: GauntletRun): void {
     if (!won || !this.keepsRuns) return;
     const run = { at: this.startedAt, ship: base.id, points, won, of: length, upgrades: upgrades.map((u) => u.id), repairs };
+    this.shipRecords = saveShipRecord(run, this.shipRecords);
     if (this.runOf) this.dayRuns = saveDayRun(this.runOf.day, run, this.dayRuns); else this.bestRuns = saveBestRun(run, this.bestRuns);
   }
 

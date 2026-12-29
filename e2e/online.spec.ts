@@ -164,7 +164,7 @@ test('two players and a spectator, by the buttons: ready, pause, a result, a rem
   await both('playing');
 
   // The guest leaves, and the host waits for the next one, then gives that up too.
-  await g.click('#btn-leave');
+  await hold(g, g.locator('#btn-leave'));
   await expect(g.locator('#menu')).toBeVisible();
   await h.click('#btn-wait-next');
   await expect(h.locator('#room-code')).toHaveText('TEST');
@@ -177,7 +177,10 @@ test('two players and a spectator, by the buttons: ready, pause, a result, a rem
   await loaded();
   for (const p of [h, g]) await p.click('#btn-fight');
   await reach('playing', host, guest);
-  await h.click('#btn-leave');
+  await h.click('#btn-leave'); // a click is not enough in a fight
+  await expect(h.locator('#stopped')).toHaveCount(0);
+  expect(await h.evaluate(() => window.kirbyMelee.state)).toBe('playing');
+  await hold(h, h.locator('#btn-leave'));
   await g.click('#stopped #btn-parted-menu');
   await expect(g.locator('#menu')).toBeVisible();
   for (const p of everyone) { expect(p.errors).toEqual([]); await p.context.close(); }
@@ -722,5 +725,7 @@ test('what the host saves in the config editor is on both screens', async ({ bro
   expect(await scroller.evaluate((t) => t.scrollTop)).toBe(200); // typing goes on where it was
   await h.click('#tweaks .btn-close');
   for (const p of [host, guest]) await expect.poll(() => p.page.evaluate(() => window.kirbyMelee.ship('talon_interceptor').crew), CONFIG_SWITCH).toBe(30);
+  await guest.page.click('#btn-leave'); // no fight is on, so a click is enough
+  await expect(guest.page.locator('#btn-leave')).toHaveCount(0);
   for (const p of [host, guest]) { expect(p.errors).toEqual([]); await p.context.close(); }
 });

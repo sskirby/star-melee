@@ -397,13 +397,14 @@ run is over, even if it takes the other one along.
 
 A win is worth 100 points against an easy pilot, 200 against a normal one and 300 against a hard one, times the
 opponent's balance score over your ship's (without its upgrades), and up to half as much again for the crew you
-have left. Missions and bosses have a score of their own for this. The menu lists the best ten runs played in this browser; press one to see the upgrades and repairs picked in it. Runs with tweaked rules or ships are not kept.
+have left. Missions and bosses have a score of their own for this. Between two fights, a line under the points says how much came from each. The menu lists the best ten runs played in this browser; press one to see the upgrades and repairs picked in it. Each ship's card shows the best points you have made with it,
+and a tick once it has cleared the gauntlet, with how many ships have beside **Your ship**. Runs with tweaked rules or ships are not kept.
 
 **Today's run**, above the ship list, is the same for everyone: the ship, the map, the opponents and the upgrades on offer. A new one comes every day at midnight in Toronto
 (05:00 UTC). Fly it as often as you like. It has a leaderboard of its own with each player's best run, and the arrows above it lead to the six days before.
 
 **Leaderboard**, next to that list, has the best hundred runs of all players. A big change to the rules starts a new season with an empty list, and the arrows
-above it lead to the seasons before. When a run with at least one win ends, it is
+above it lead to the seasons before. When a run with at least one win ends, the result screen says where it would stand on the list, and it is
 sent by itself under your name, which everyone sees. Without a name, the result screen asks for one first: type it and press **Send to the leaderboard**.
 A run you don't send is kept in the browser for a week, and goes under the name you give later, above the leaderboard or before your next run.
 Change or clear the name above the leaderboard (it is the one you have in online play too). GitHub plays the run again from its keys, and lists it if that comes to
@@ -477,8 +478,8 @@ first turn. It trusts you a step already, so the ship that others give you to be
 - **The Dominion moves too.** Its patrols go one hex a turn. Where the map is uncovered you see them, and dots show where they are headed. With more alarm, raiders
   set out to take back places you hold, and later the patrols come for the ark. If they catch it, you have to fight them. Meet raiders on their way, or be at the place with your fleet.
   The ark can't slip past any of these ships either, nor past the flagship: moving onto them starts a battle, and without a ship in your fleet it can't go there at all.
-- **The flagship** waits at the far side with far more crew and energy than any other ship. Some planets weaken it once they are free. Whatever you do raises the
-  **alarm**. When it is full, the flagship leaves home, one hex a turn, and all patrols with it: they go where the Dominion last saw the ark, and then look elsewhere.
+- **The flagship** waits at the far side with far more crew and energy than any other ship. Some planets weaken it once they are free. The **alarm** rises a little every
+  turn, and more for most places you take: once the ark has been to one, its panel says by how much. Marks on the alarm's bar show from when raiders and patrols come. When it is full, the flagship leaves home, one hex a turn, and all patrols with it: they go where the Dominion last saw the ark, and then look elsewhere.
   You can go on as before, for as long as you keep out of their way. Dots show where the flagship is headed. If it catches the ark, or you attack it, that is the last battle, and
   the ark is lost if your whole fleet is. It never goes home again, even if the alarm falls.
 

@@ -86,6 +86,19 @@ test('with one flying, the fleet shows which ship is yours, which fly with it an
   p.assertSays('fleet', 'Brawler', 'You', 'Raider', 'Wing', 'Swarm', 'Wing', 'Raptor', 'Reserve');
 });
 
+/** What a screen reader calls the buttons of the fleet that say `start`. */
+const called = (p: BareGame, start: string) => [...p.html('id="fleet"').matchAll(new RegExp(`aria-label="(${start}[^"]*)"`, 'g'))].map(([, name]) => name);
+
+test('each Lead button is named after its ship, for a screen reader', async () => {
+  const { p } = await oneFlies();
+  assert.deepEqual(called(p, 'Lead'), ['Lead with the Chrome Raider', 'Lead with the Iron Swarm', 'Lead with the Kharr Raptor']);
+});
+
+test('the buttons that give a ship to a player say which ship, for a screen reader', async () => {
+  const { p } = await twoFly();
+  assert.equal(called(p, 'Player 2 flies')[0], 'Player 2 flies the Starwing Brawler');
+});
+
 test('one player can lead with any other ship', async () => {
   const { p } = await oneFlies();
   assert.deepEqual(giveButtons(p), ['Lead', 'Lead', 'Lead']);

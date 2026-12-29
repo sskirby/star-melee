@@ -1,7 +1,7 @@
 // The rival captain on the campaign's map (src/rival.ts): the rules on a small map, and the panel in the real game.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { openGame } from './bare-game.ts';
+import { openGame, type BareGame } from './bare-game.ts';
 import { Campaign, campaignRules, type Outcome, parseCampaign } from '../src/campaign.ts';
 import { foeName } from '../src/campaign-battle.ts';
 import { actionsAt, factOf, hasWorkLeft, hexInfo, outcomeText } from '../src/campaign-words.ts';
@@ -436,6 +436,17 @@ test('for a trade the panel asks which ship of the fleet goes', async () => {
   p.assertSays('announcer', 'Which ship do you give Magpie?', 'Your ships: Iron Swarm');
   assert.ok(p.shows('trade-ship-2'));
   assert.ok(!p.shows('trade-ship-3'), 'one button for each of the three');
+});
+
+/** What a screen reader calls the button with this id. */
+const labelOf = (p: BareGame, id: string) => /aria-label="([^"]*)"/.exec(p.html(`id="${id}"`))?.[1];
+
+test('for a trade, two ships of one kind are told apart by their docks, for a screen reader', async () => {
+  const { p, c, press } = await atCaptain();
+  c.state.fleet.push({ ...c.state.fleet[0] });
+  press('trade-ships');
+  const { name } = c.builtAs(c.state.fleet[0]);
+  assert.equal(labelOf(p, 'trade-ship-0'), `Give the ${name} in dock 1`);
 });
 
 test('the player can keep all ships after all', async () => {
