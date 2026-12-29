@@ -1,6 +1,6 @@
 #!/usr/bin/env node
 // Grades pilots: the part of their fights that they win against a field that stays the same, in the ships held back and, to
-// see how well what they do carries over, in the practice ships. See pilots/workshop/README.md.
+// see how well what they do carries over, in the 24 others (those to practise in and those for checks). See pilots/workshop/README.md.
 //
 //   node pilots/workshop/grade.ts <folder>/final/*.js             # one arena, flown twice, for each pair of ships and each of the field
 //   node pilots/workshop/grade.ts one.js --pairs 12 --seed 5      # a quicker look, in 12 of the 66 pairs
@@ -12,7 +12,7 @@ import { fail } from '../authors/ask.ts';
 import { COMPUTERS, type Bout, type Entrant } from '../bouts.ts';
 import { flyAll, type Limits } from '../pool.ts';
 import { byArena, inWords, scoreOf, type Score } from './score.ts';
-import { HELD_BACK_PAIRS, PRACTICE_PAIRS } from './ships.ts';
+import { HELD_BACK_PAIRS, OTHER_PAIRS } from './ships.ts';
 
 /** The pilots of the first contest (pilots/arena/). Take none out and put none in, or grades can't be compared with older ones. */
 const FIRST_CONTEST = ['claude-fable-5.2', 'claude-haiku-5.5', 'claude-opus-5.6', 'claude-sonnet-5.6', 'gemini-4-carbon', 'gemini-4-neon', 'gemini-helium', 'gpt-6.2-sol', 'gpt-6.3-astra'];
@@ -32,7 +32,7 @@ export async function grade(pilots: readonly Entrant[], field: readonly Entrant[
     return [{ ...one, seats: [me, them] }, { ...one, seats: [them, me] }];
   })));
   // (The two lists have arenas of their own.)
-  const PRACTISED = 1000, all = [...bouts(HELD_BACK_PAIRS, 0), ...bouts(PRACTICE_PAIRS, PRACTISED)];
+  const PRACTISED = 1000, all = [...bouts(HELD_BACK_PAIRS, 0), ...bouts(OTHER_PAIRS, PRACTISED)];
   const { results, disqualified } = await flyBouts([...pilots, ...field], all, limits);
   const slow = disqualified.find((n) => n >= pilots.length);
   if (slow !== undefined) throw new Error(`${field[slow - pilots.length].name}, of the field, ran for far too long, so these grades can't be compared with others`);
@@ -59,7 +59,7 @@ if (import.meta.main) {
   const pairs = number('pairs'), seed = number('seed'), grades = await grade(pilots, await theField(), { ...(pairs ? { pairs } : {}), ...(seed ? { seed } : {}) }).catch((e: Error) => fail(e.message));
   for (const { name, heldBack, practised, against } of grades.sort((a, b) => (b.heldBack?.share ?? -1) - (a.heldBack?.share ?? -1))) {
     if (!heldBack || !practised) { console.log(`${name}: disqualified`); continue; }
-    console.log(`${name}: ${inWords(heldBack)} in ships held back, ${inWords(practised)} in practice ships`);
+    console.log(`${name}: ${inWords(heldBack)} in ships held back, ${inWords(practised)} in the others`);
     console.log(`  ${Object.entries(against).map(([foe, share]) => `${foe} ${Math.round(share * 100)}%`).join(', ')}`);
   }
 }
