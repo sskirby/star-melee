@@ -39,7 +39,7 @@ function coopNews(g: Game): string {
   const each = PLAYERS.map((i) => {
     const own = run.runs[i], built = builtIn(own), offers = run.offers(i).map((o) => offerText(own, o)).map(({ name, what }) => `${name}: ${what}.`);
     const parts = own.offers.length > 0 && pointsParts(own);
-    return `${nameOf(g, i)}: ${run.towed[i] ? `${lostLine(g, i)} ` : ''}${parts ? `${parts}. ` : ''}${crewLine(own)}${built ? ` Upgrades: ${built.picked.map(([u, times]) => nameTimes(u.name, times)).join(', ')}. In all: ${built.effects}.` : ''}${mayChoose(g, i) && offers.length ? ` ${pickText(run) || 'Pick one'}: ${offers.join(' ')}` : ''}`;
+    return `${nameOf(g, i)}: ${run.towed[i] ? `${lostLine(g, i)} ` : ''}${crewLine(own)}${parts ? ` ${parts}.` : ''}${built ? ` Upgrades: ${built.picked.map(([u, times]) => nameTimes(u.name, times)).join(', ')}. In all: ${built.effects}.` : ''}${mayChoose(g, i) && offers.length ? ` ${pickText(run) || 'Pick one'}: ${offers.join(' ')}` : ''}`;
   });
   return `${wonTitle(run)}. ${coopLine(run)}. ${each.join(' ')} ${run.ways.length ? `Pick a way together: ${waysNews(g, run)}` : nextNews(g, run)}`;
 }
