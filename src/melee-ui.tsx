@@ -33,7 +33,7 @@ function SeatHead({ g, i, skill, keys }: PlayerProps & { skill: ReactNode; keys:
       <h2 id={`player-name-${i}`} className={cx('m-0 flex h-6 items-center text-lg whitespace-pre text-(--pc) phone:h-5 phone:text-sm', mine && 'phone:shrink-0', pick.ready && cx('pr-[84px]' /* the READY tag */, mine && 'phone:pr-0'))}>
         <span className="name truncate">{mine ? `Player ${i + 1}` : o ? o.nameOf(i) : `Computer ${i + 1}`}</span>{o && mine && !pick.ready && <span className="shrink-0"> (you)</span>}{pick.away && !mine && <span className="shrink-0 [display:none] phone:[display:inline]"> (away)</span>}
       </h2>
-      <div className={cx('flex items-center gap-1.5', mine && !o ? 'min-h-8 phone:min-h-6' /* the names of keys can be long */ : 'h-8 phone:h-6', mine ? 'phone:min-w-0 phone:flex-1' : (pick.human || !host) && 'phone:[display:none]')}>
+      <div className={cx('flex items-center gap-1.5', mine && !o ? 'min-h-8.5 phone:min-h-6' /* (two lines, as the names of keys can be long) */ : 'h-8.5 phone:h-6', mine ? 'phone:min-w-0 phone:flex-1' : (pick.human || !host) && 'phone:[display:none]')}>
         {mine ? o ? <PlayerNameBox g={g} id="picker-name" className="h-full min-w-0 flex-1 py-0" /> : <><p className="keys m-0 min-w-0 flex-1 text-xs opacity-75">{keys}</p><RemoveSeat g={g} i={i} /></>
           : host && !pick.human
           ? <>{skill}<RemoveSeat g={g} i={i} /></>
