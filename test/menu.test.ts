@@ -545,6 +545,11 @@ test('a touch screen held upright is asked to turn its device, which may be a ta
   p.assertSays('rotate-note', 'Turn your device sideways to play.');
 });
 
+test('the ship list names both abilities of each ship', async () => {
+  const p = await openGame(), { name, primary, secondary } = p.game.shipById('talon_interceptor')!;
+  p.assertSays('players', name, `${primary!.name} · ${secondary!.name}`);
+});
+
 /** A paused duel, whose sheets show each ship in full. */
 async function pausedDuel() {
   const p = await openGame();

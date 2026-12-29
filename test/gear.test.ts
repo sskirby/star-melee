@@ -707,6 +707,16 @@ test('hot exhaust: a light wall laid with the fire hurts as much as without it',
   assert.ok(lost('exhaust') > lost());
 });
 
+test('battering ram: the other player\'s keeps their nose from harm as well', () => {
+  const rammer = ships.find((s) => s.secondary?.type === 'buff' && s.secondary.ramDamage)!;
+  const { w, s, t } = duel(rammer.id, 'talon_interceptor', { bCfg: fitted('talon_interceptor', 'ram'), rules: weightless });
+  w.useAbility(s, 'secondary');
+  t.vx = -250; t.angle = fromDegrees(180);
+  run(w, 1.5);
+  assert.ok(!s.buff, 'it hit');
+  assert.equal(t.crew, t.cfg.crew);
+});
+
 test('battering ram: not even another ship\'s ramming hurts the nose, but it does the side', () => {
   const rammer = ships.find((s) => s.secondary?.type === 'buff' && s.secondary.ramDamage)!;
   const lost = (off: number) => {
