@@ -5,8 +5,8 @@ import { useEffect, useLayoutEffect, useRef, useState, type ReactNode } from 're
 import type { Game } from './main.ts';
 import { BAR_BUTTON, Button, cx, Overlay, Title } from './ui-kit.tsx';
 
-/** `wait`: over a pause online, why the match stands still, in place of the title and always in view. `closeId`: the id of the button back. */
-export function SidePage({ g, id, title, closeId, wait, children }: { g: Game; id: string; title: string; closeId: string; wait?: ReactNode; children: ReactNode }) {
+/** `wait`: over a pause online, why the match stands still, in place of the title and always in view. `closeId`: the id of the button back. `beside`: what stands in the title's row, such as tabs. */
+export function SidePage({ g, id, title, closeId, wait, beside, children }: { g: Game; id: string; title: string; closeId: string; wait?: ReactNode; beside?: ReactNode; children: ReactNode }) {
   // For the keyboard. (Not autoFocus, which would scroll a small window down to where the button belongs.)
   const back = useRef<HTMLButtonElement>(null);
   useLayoutEffect(() => { back.current?.focus({ preventScroll: true }); }, []);
@@ -28,7 +28,7 @@ export function SidePage({ g, id, title, closeId, wait, children }: { g: Game; i
   useEffect(() => { window.addEventListener('resize', measure); return () => window.removeEventListener('resize', measure); }, []);
   return (
     <Overlay id={id} dim="dark" bar={!!g.online} dense>
-      <div className={cx('relative', !!wait && 'sticky top-0 z-1 min-h-28 w-full shrink-0 bg-veil/90')}><div className={cx(!!wait && 'invisible')}><Title>{title}</Title></div>{wait}</div>
+      <div className={cx('relative', !!wait && 'sticky top-0 z-1 min-h-28 w-full shrink-0 bg-veil/90')}><div className="flex flex-wrap items-center justify-center gap-x-8 gap-y-2 phone:gap-x-4"><div className={cx(!!wait && 'invisible')}><Title>{title}</Title></div>{beside}</div>{wait}</div>
       {children}
       {/* Always in view, however far a small window has to scroll. It reaches down over the overlay's own padding, so that no text shows under it. */}
       <div className={cx('sticky z-1 flex w-full shrink-0 justify-center', g.online ? '-bottom-14 -mb-14 pb-14' : '-bottom-3 -mb-3 pb-3 phone:-bottom-1.5 phone:-mb-1.5 phone:pb-1.5', scrolls && 'bg-veil/90')}>

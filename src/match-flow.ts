@@ -173,6 +173,8 @@ export abstract class MatchFlow {
   overlay: Overlay = 'menu';
   /** This is up in place of whichever screen that is (`overlay` stays as it was). */
   sidePage: 'howToPlay' | 'settings' | 'keys' | 'arena' | 'customHazards' | null = null;
+  /** Which part of How to play is up: what every fight needs, or what each way to play adds. */
+  howTab: 'basics' | 'modes' = 'basics';
   /** The connection to the other browser, while playing online. */
   online: OnlineSession | null = null;
   /** Seconds for which Esc still does nothing in the online dialog, after it came up unasked (keepRoom), nor any key for `parted`. The dialog takes no focus then either. */
@@ -631,6 +633,8 @@ export abstract class MatchFlow {
     if (page && !this.maySidePage) return;
     if (this.sidePage === 'settings' && page !== 'settings') this.gauntlet.nameGiven(); // (the box for it is there)
     this.sidePage = page;
+    // From the menu of a way to play that has rules of its own, open on those. A pause is for looking up the flying.
+    if (page === 'howToPlay') this.howTab = this.overlay === 'menu' && this.mode !== 'duel' ? 'modes' : 'basics';
     if (page) {
       const mine = this.online && this.picks[this.online.me]; // (a spectator has none)
       if (mine?.ready) { mine.ready = false; this.online!.sendPick(); }

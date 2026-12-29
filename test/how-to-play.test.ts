@@ -74,3 +74,53 @@ test('How to play says so when power-ups are turned off, and lists none', async 
   assert.ok(!p.text('how-to-play').includes(powerUps.kinds[1].name));
   p.assertSays('how-to-play', 'have them turned off');
 });
+
+test('How to play opens on the basics from the duel menu', async () => {
+  const { p } = await howToPlay();
+  assert.equal(p.game.howTab, 'basics');
+  p.assertSays('how-to-play', 'Energy', 'Gravity');
+  p.assertNeverSays('how-to-play', 'Lead an ark ship', 'balance score');
+});
+
+for (const mode of ['melee', 'gauntlet', 'campaign'] as const) {
+  test(`How to play opens on the modes from the ${mode} menu`, async () => {
+    const p = await openGame();
+    p.game.setMode(mode);
+    p.game.openSidePage('howToPlay');
+    assert.equal(p.game.howTab, 'modes');
+  });
+}
+
+test('How to play opens on the basics over a paused gauntlet fight', async () => {
+  const p = await openGame();
+  p.game.setMode('gauntlet');
+  p.game.startMatch({ seed: 1 });
+  p.press('Escape');
+  p.game.openSidePage('howToPlay');
+  assert.equal(p.game.howTab, 'basics');
+});
+
+/** The Modes tab of How to play. */
+async function modes() {
+  const p = await openGame();
+  p.game.setMode('melee');
+  p.game.openSidePage('howToPlay');
+  return p;
+}
+
+test('the modes tab explains a melee\'s sides', async () => {
+  (await modes()).assertSays('how-to-play', 'Melee', 'Sides', 'free for all, two teams', 'PvE');
+});
+
+test('the modes tab says what each goal of two teams is', async () => {
+  (await modes()).assertSays('how-to-play', 'first team to tow', 'transport', 'falling wreck');
+});
+
+test('the modes tab explains the balance score, the budget and keeping ships', async () => {
+  const p = await modes();
+  p.assertSays('how-to-play', 'balance score', 'budget', `${p.game.config.teams.defaultBudget} to start with`, 'Keep', 'New');
+});
+
+test('the modes tab says what the campaign is about, on a computer too', async () => {
+  (await modes()).assertSays('how-to-play', 'Campaign', 'Lead an ark ship');
+});

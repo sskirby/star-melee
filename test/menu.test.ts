@@ -186,15 +186,17 @@ test('the best gauntlet runs stand alone, without the rules', async () => {
 });
 
 test('How to play has the keys', async () => {
-  (await howToPlay()).assertSays('how-to-play', 'Esc pauses');
+  const p = await openGame();
+  p.game.openSidePage('howToPlay');
+  p.assertSays('how-to-play', 'Esc pauses');
 });
 
 test('How to play says how a gauntlet goes too', async () => {
-  (await howToPlay()).assertSays('how-to-play', ...RULES); // (seen on a phone only: e2e/how-to-play.spec.ts)
+  (await howToPlay()).assertSays('how-to-play', ...RULES);
 });
 
-test('How to play has one button, back to the menu', async () => {
-  assert.deepEqual((await howToPlay()).buttons('how-to-play'), ['Back to the menu (Esc)']);
+test('How to play has its two tabs and one button back to the menu', async () => {
+  assert.deepEqual((await howToPlay()).buttons('how-to-play'), ['Basics', 'Modes', 'Back to the menu (Esc)']);
 });
 
 test('a pause leaves the keys to How to play, which it offers', async () => {
@@ -541,4 +543,33 @@ for (const [browser, userAgent, tip] of [
 test('a touch screen held upright is asked to turn its device, which may be a tablet', async () => {
   const p = await openGame();
   p.assertSays('rotate-note', 'Turn your device sideways to play.');
+});
+
+/** A paused duel, whose sheets show each ship in full. */
+async function pausedDuel() {
+  const p = await openGame();
+  p.game.startMatch({ ships: ['ravager_hulk', 'hex_bloom'], seed: 1 });
+  p.press('Escape');
+  return p;
+}
+
+test('a ship\'s card names its abilities without saying what kind each is inside', async () => {
+  const p = await pausedDuel();
+  p.assertSays('pause', 'Special: Boarding Harpoons', 'Special: Shutdown Field');
+  p.assertNeverSays('pause', 'summon', 'projectile');
+});
+
+/** How many ships' cards have a picture, or room for one that isn't drawn yet. */
+const pictures = (p: BareGame) => p.html('id="pause"').split('class="portrait').length - 1;
+
+test('each ship\'s card has a place for its picture', async () => {
+  assert.equal(pictures(await pausedDuel()), 2);
+});
+
+test('a phone\'s cards have no picture, for want of room', async () => {
+  const p = await openGame({ touch: true });
+  p.page.window.innerHeight = 390;
+  p.game.startMatch({ seed: 1 });
+  p.press('Escape');
+  assert.equal(pictures(p), 0);
 });

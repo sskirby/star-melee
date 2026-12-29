@@ -1,5 +1,5 @@
 // The duel picker: the picked ships' stat cards, and sorting and filtering the lists.
-import { test, expect, middle, mouseNoticed, openGame, waitForGame } from './fixtures.ts';
+import { test, expect, middle, mouseNoticed, openGame, tickUntil, waitForGame } from './fixtures.ts';
 import type { Page } from '@playwright/test';
 import type { NetLink } from '../src/net.ts';
 
@@ -105,6 +105,20 @@ test('a narrow card has its stats in one column, and leaves out the words in a w
   await expect(page.locator('.picked-sheet')).toHaveCount(0);
   await row(page, 0, 'bastion_carrier').hover();
   await expect(page.locator('#ship-tip')).toContainText('Bastion Carrier');
+});
+
+test('a ship\'s card shows a picture of it, unless the card is already too tall without one', async ({ page }) => {
+  await page.setViewportSize(WIDE);
+  await openGame(page);
+  await choose(page, 'ravager_hulk', 'hex_bloom');
+  await page.evaluate(() => window.kirbyMelee.setRendering(true));
+  // (Pictures are drawn one at a time, a frame each.)
+  const drawn = card(page, 0).locator('img.portrait');
+  await tickUntil(page, () => drawn.isVisible());
+  await expect(drawn).toBeVisible();
+  // At the narrowest, the longest card keeps to its numbers and does without the picture.
+  await page.setViewportSize({ width: 1024, height: 650 });
+  await expect(drawn).toBeHidden();
 });
 
 test('each list has its own order, which the keys follow and the browser remembers', async ({ page }) => {
