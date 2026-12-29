@@ -1001,6 +1001,12 @@ export class Game extends MatchFlow {
     this.toastAction = offerReload ? { label: 'Reload', run: () => location.reload() } : null;
     this.render();
     clearTimeout(this.toastTimer);
-    this.toastTimer = setTimeout(() => { this.toastText = null; this.toastAction = null; this.render(); }, ms);
+    this.toastTimer = setTimeout(() => this.closeToast(), ms);
+  }
+
+  closeToast(): void {
+    clearTimeout(this.toastTimer);
+    this.toastText = this.toastAction = null;
+    this.render();
   }
 }

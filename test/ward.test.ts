@@ -383,6 +383,28 @@ test('the seconds don\'t hop back at once when a panel goes', () => {
   assert.deepEqual([kept([]), kept([PANEL]), kept([])], [406, 494, 494]);
 });
 
+/** The clock along the bottom of the window, over a rock that comes from below: there is no room right beside it. */
+const CLOCK: Box = { left: 600, top: 820, width: 400, height: 50 };
+
+test('the seconds stand clear over a clock that leaves no room right beside the rock', () => {
+  const { x, y } = screen().mark([[800, 870], [800, 450]], [CLOCK])!;
+  assert.equal(x, 800);
+  assert.ok(y <= CLOCK.top - 18 && y > CLOCK.top - 30, `${y}`);
+});
+
+test('the seconds stay on their side of the rock while another side is hardly nearer', () => {
+  const { mark } = screen(), sides: Sides = new WeakMap(), at = (y: number) => mark([[800, y], [800, 200]], [CLOCK], sides)!;
+  assert.ok(at(870).y < CLOCK.top, 'above the clock');
+  // Now the rock is higher up, half under the clock's right end, where there is a little less far to go to the right.
+  const near = mark([[985, 860], [985, 200]], [CLOCK], sides)!;
+  assert.equal(near.x, 985);
+  assert.ok(near.y < CLOCK.top, `${near.y}`);
+});
+
+test('the seconds stand on what fills the window rather than nowhere', () => {
+  assert.deepEqual(screen().mark([[800, 450], [900, 450]], [{ left: 0, top: 0, width: 1600, height: 900 }]), { x: 800, y: 406, way: null });
+});
+
 test('the seconds stay inside the window at its corner', () => {
   const corner = screen().mark([[-10, -10], [900, 450]])!;
   assert.ok(corner.x >= 26 && corner.y >= 26, `${corner.x}, ${corner.y}`);

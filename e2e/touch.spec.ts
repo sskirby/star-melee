@@ -1226,6 +1226,18 @@ test('a toast keeps clear of the room code box while it is typed in', async ({ p
   await expect(page.locator('#online-status')).not.toBeEmpty();
 });
 
+test('a tap on a message in the menu closes it, and what it lay over can be pressed', async ({ page }) => {
+  await page.setViewportSize({ width: 667, height: 311 });
+  await openGame(page);
+  await page.evaluate(() => { const g = window.kirbyMelee; g.setMode('melee'); g.toast('The other player left. The host is waiting for someone else to join.', 60_000); });
+  const message = page.locator('#toast'), box = (await message.boundingBox())!;
+  const under = () => page.evaluate(([x, y]) => !!document.elementFromPoint(x, y)?.closest('#toast'), [box.x + 5, box.y + box.height / 2]);
+  expect(await under()).toBe(true);
+  await message.tap();
+  await expect(message).toHaveCount(0);
+  expect(await under()).toBe(false);
+});
+
 test('a room code box that went while typed in leaves nothing behind', async ({ page }) => {
   await openGame(page);
   await page.evaluate(() => window.kirbyMelee.lobby.open());

@@ -152,6 +152,8 @@ export function App({ g }: GameProps) {
   const { fighting } = g;
   useLayoutEffect(() => { const el = document.activeElement; if (fighting && (el instanceof HTMLButtonElement || el instanceof HTMLInputElement)) el.blur(); }, [fighting]);
   const touchP = g.touchUi ? g.touchPlayer() : null, flying = touchP !== null && !g.onlinePaused;
+  // By touch a message goes at a tap, as it may lie over buttons. Not in a fight, where thumbs come down anywhere.
+  const closes = g.touchUi && (ov !== null || g.onlinePaused);
   const paused = ov === 'pause' || g.onlinePaused, gear = g.maySidePage;
   useReturnFocus(g);
   return (
@@ -175,13 +177,14 @@ export function App({ g }: GameProps) {
         {/* (While paused it has its place on that screen.) */}
         {g.netWaiting() && !g.onlinePaused && <NetWait g={g} leave={flying} className="pointer-events-none top-[40%] z-20 phone:top-18" />}
         {g.toastText && (
-          <Float id="toast" at="top" className={cx('flex max-w-[560px] items-center gap-3 border-danger bg-toast px-3.5 py-2', ov === 'menu' && (g.online ? 'phone:top-auto phone:bottom-26' : 'phone:top-auto phone:bottom-14') /* clear of the switches */,
+          <Float id="toast" at="top" onClick={closes ? () => g.closeToast() : undefined} className={cx('flex max-w-[560px] items-center gap-3 border-danger bg-toast px-3.5 py-2', ov === 'menu' && (g.online ? 'phone:top-auto phone:bottom-26' : 'phone:top-auto phone:bottom-14') /* clear of the switches */,
                                                                ov === null && g.touchUi && 'phone:max-w-[calc(100vw-22.5rem)]' /* between the ships' boxes */,
                                                                ov === null && g.touchUi && (g.campaign.mayAskArk || g.campaign.mayRetreat ? 'phone:top-22' /* under the ark's buttons */ : g.practice.on ? 'phone:top-27' /* under the buttons for another ship */ : 'phone:top-14' /* under the pause button */),
                                                                // While a room code is typed its box is at the top: the toast keeps out of the way, as long as the box is up.
                                                                '[body:has(#join-code[data-typing])_&]:top-auto [body:has(#join-code[data-typing])_&]:bottom-3')}>
             <span className="whitespace-pre-line select-text">{g.toastText}</span>
             {g.toastAction && <Button id="btn-toast-action" className="shrink-0" onClick={g.toastAction.run}>{g.toastAction.label}</Button>}
+            {closes && <span aria-hidden="true" className="shrink-0 opacity-60">✕</span>}
           </Float>)}
         {/* (A phone has no room for them beside the Arena panels.) */}
         <div data-keep-clear className={cx('absolute right-3 bottom-3 z-5 flex items-end gap-1.5', g.pickingArena && 'phone:[display:none]')}>

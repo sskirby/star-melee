@@ -9,7 +9,7 @@ import { hexInfo } from '../src/campaign-words.ts';
 import { loadConfig } from '../src/config.ts';
 import { hashWorld, loadWorld, saveWorld } from '../src/netstate.ts';
 import { World } from '../src/sim.ts';
-import { isAimedAt } from '../src/sim/platforms.ts';
+import { isAimedAt, placePlatforms } from '../src/sim/platforms.ts';
 import { trackedTarget } from '../src/sim/beams.ts';
 import { goOff } from '../src/sim/projectiles.ts';
 import { damage, together } from '../src/sim/damage.ts';
@@ -48,6 +48,36 @@ test('platforms are spread round the planet and circle it at their height', () =
   assert.ok(Math.abs(p.orbit - from - fromDegrees(shipped.orbitSpeed * 10)) < 0.01, 'sixty degrees in ten seconds');
   assert.ok(Math.abs(w.arena.distance(p, w.centralBody) - out) < 1e-6);
 });
+
+/** So many platforms, the first drawn at the right of the planet, with rocks this big where platforms would be at these angles. */
+function amongRocks(count: number, rocks: number[], r = 40) {
+  const w = new World(weightless, [byId('iron_swarm'), byId('chrome_raider')], { seed: 2 }), out = w.centralBody.r + shipped.height;
+  for (const at of rocks) w.spawnAsteroid({ x: out * Math.cos(fromDegrees(at)), y: out * Math.sin(fromDegrees(at)), vx: 0, vy: 0, r });
+  placePlatforms(w, { side: 1, count, spec: shipped }, () => 0);
+  return { w, touching: w.platforms.filter((p) => w.asteroids.some((a) => w.arena.touching(p, a))).length, first: w.platforms[0].orbit };
+}
+
+test('a platform does not start inside a rock, but a little beside it', () => {
+  const { touching, first } = amongRocks(1, [0]);
+  assert.equal(touching, 0);
+  assert.ok(first !== 0 && Math.abs(first) <= fromDegrees(15), `${first}`);
+});
+
+test('a platform turns the other way round where that is nearer', () => {
+  const { touching, first } = amongRocks(1, [0, 8, 16]);
+  assert.equal(touching, 0);
+  assert.ok(first < 0, `${first}`);
+});
+
+test('platforms stay evenly spread when one of them makes way for a rock', () => {
+  const { w, touching } = amongRocks(2, [180]), [p, q] = w.platforms;
+  assert.equal(touching, 0);
+  assert.ok(Math.abs(w.arena.distance(p, q) - 2 * p.out) < 1e-6);
+});
+
+test('a platform starts where it was drawn when no rock is there', () => assert.equal(amongRocks(1, [90]).first, 0));
+
+test('a platform starts where it was drawn when there are rocks all round', () => assert.equal(amongRocks(1, Array.from({ length: 36 }, (_, i) => i * 10)).first, 0));
 
 /** A platform and the ship it aims at, the moment after it has fired. */
 function justFired() {

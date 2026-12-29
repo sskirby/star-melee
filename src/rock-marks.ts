@@ -1,4 +1,4 @@
-// Where the seconds go that a rock still takes to hit the ship that is being protected (src/sim/ward.ts): above the rock (beside it, where there is no room), or
+// Where the seconds go that a rock still takes to hit the ship that is being protected (src/sim/ward.ts): above the rock (beside it or further off, where there is no room), or
 // while that is out of view, where its path comes into the window, with an arrow the way it flies. Plain geometry, without a
 // page. The path itself is drawn in the arena (src/views/ward.ts).
 
@@ -17,6 +17,8 @@ const SOON = 9;
 const FAR_HUE = 42, NEAR_HUE = 0;
 /** Kept between an arrow and the edge of the window, or anything else on the screen, in CSS pixels, and between the seconds and the rock. */
 const EDGE = 26, CLEAR = 18, ABOVE = 14;
+/** Where something is in the way, the seconds go further from the rock in steps of this many pixels, up to so far. They stay on the side they are on unless another is nearer by more than STAY. */
+const STEP = 6, FARTHEST = 150, STAY = 24;
 /** The arrow points the way that the path goes over this many pixels. */
 const AHEAD = 40;
 
@@ -35,7 +37,9 @@ function onScreen(arena: Arena, view: View, { path }: Incoming, width: number, h
   return spots.reverse();
 }
 
-/** On which side of each rock its seconds were last: above, below, left or right. They stay there while there is room, rather than hop about. */
+/** Above, below, left and right of a rock, down the screen. */
+const SIDES: readonly (readonly [x: number, y: number])[] = [[0, -1], [0, 1], [-1, 0], [1, 0]];
+/** On which side of each rock its seconds were last, of SIDES. They stay there while there is room, rather than hop about. */
 export type Sides = WeakMap<Asteroid, number>;
 
 /** Where to write the seconds for this rock. Null if neither it nor any of its path is in view. `taken`: what else is on the screen. */
@@ -44,8 +48,12 @@ export function markSpot(arena: Arena, view: View, one: Incoming, width: number,
   const clear = ({ x, y }: Point) => x > EDGE && x < width - EDGE && y > EDGE && y < height - EDGE
     && !taken.some((b) => x > b.left - CLEAR && x < b.left + b.width + CLEAR && y > b.top - CLEAR && y < b.top + b.height + CLEAR);
   if (rock.x > -r && rock.x < width + r && rock.y > -r && rock.y < height + r) {
-    const by = r + ABOVE, beside = [{ x: rock.x, y: rock.y - by }, { x: rock.x, y: rock.y + by }, { x: rock.x - by, y: rock.y }, { x: rock.x + by, y: rock.y }];
-    const last = sides.get(one.rock) ?? 0, side = clear(beside[last]) ? last : Math.max(0, beside.findIndex(clear)), { x, y } = beside[side];
+    const beside = (side: number, more = 0): Point => { const [x, y] = SIDES[side], by = r + ABOVE + more; return { x: rock.x + x * by, y: rock.y + y * by }; };
+    const last = sides.get(one.rock) ?? 0;
+    // How much further out than right beside the rock there is room on each side.
+    const more = SIDES.map((_, side) => { let out = 0; while (out <= FARTHEST && !clear(beside(side, out))) out += STEP; return out; });
+    const cost = more.map((out, side) => (out > FARTHEST ? Infinity : out && side === last ? Math.max(0, out - STAY) : out));
+    const least = Math.min(...cost), side = least === Infinity || cost[last] === least ? last : cost.indexOf(least), { x, y } = beside(side, least === Infinity ? 0 : more[side]);
     sides.set(one.rock, side);
     return { x: clamp(x, EDGE, width - EDGE), y: clamp(y, EDGE, height - EDGE), way: null };
   }

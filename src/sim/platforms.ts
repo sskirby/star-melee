@@ -24,15 +24,32 @@ const ON_TARGET = fromDegrees(8);
 /** How fast one turns its nose on its way up to its orbit or down from it, in degrees a second. */
 const LEAN = degrees(200);
 
-/** Spread them round the central body, anywhere on their orbit to start with. */
+/** Where a rock is in the way, they start this much further round, one way or the other: the least of so many steps that clears them all. */
+const STEP_ASIDE = fromDegrees(5), MOST_STEPS = 18;
+
+/** Spread them round the central body, anywhere on their orbit to start with, but not inside a rock. */
 export function placePlatforms(world: World, { side, count, spec }: PlatformGuard, draw: () => number = world.rng): void {
-  const first = draw() * FULL_TURN;
+  const drawn = draw() * FULL_TURN, first = clearOfRocks(world, drawn, count, spec);
   for (let i = 0; i < count; i++) {
     const orbit = radians(first + (i * FULL_TURN) / count);
     const p: Platform = { id: world.nextId++, kind: 'platform', side, spec, orbit, out: world.theme.centralBody.radius + spec.height, angle: orbit, x: 0, y: 0, vx: 0, vy: 0, r: spec.radius, mass: 0, alive: true, hp: spec.hp, maxHp: spec.hp, aim: 0, rest: (spec.restSeconds * (i + 1)) / count };
     placeInOrbit(world, p);
     world.add(world.platforms, p);
   }
+}
+
+/** Where the first of so many platforms can start so that none is inside a rock, as near as can be to where it was `drawn`. Right there if there is no such place. */
+function clearOfRocks({ arena, centralBody, theme, asteroids }: World, drawn: number, count: number, { radius: r, height }: PlatformConfig): number {
+  const out = theme.centralBody.radius + height, at = { x: 0, y: 0, r };
+  const clear = (first: number) => Array.from({ length: count }, (_, i) => first + (i * FULL_TURN) / count).every((orbit) => {
+    arena.place(at, centralBody.x + cos(orbit) * out, centralBody.y + sin(orbit) * out);
+    return !asteroids.some((a) => arena.touching(at, a));
+  });
+  for (let steps = 0; steps <= MOST_STEPS; steps++) {
+    const either = [drawn + steps * STEP_ASIDE, drawn - steps * STEP_ASIDE].find(clear);
+    if (either !== undefined) return either;
+  }
+  return drawn;
 }
 
 /** Sets the draws of how many platforms a planet has, and where, apart from a match's other draws. */
