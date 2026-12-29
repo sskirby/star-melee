@@ -85,3 +85,15 @@ test('in a gauntlet for two each player\'s card shows their own', async () => {
   p.assertSays('gauntlet-between', pointsParts(one), pointsParts(two));
   p.assertSays('announcer', pointsParts(one), pointsParts(two));
 });
+
+test('a next fight that fails to start leaves no parts, which would be about that one', async () => {
+  const p = await openGame(), { game } = p;
+  inALine(game.config);
+  game.setMode('gauntlet');
+  game.startMatch({ seed: 5 });
+  p.destroy(1);
+  game.newWorld = () => { throw new Error('no fight'); };
+  assert.throws(() => { while (game.state === 'between') game.gauntlet.choose(0); });
+  game.render();
+  for (const place of ['gauntlet-between', 'announcer']) assert.ok(!p.text(place).includes(' pilot '), place);
+});

@@ -5,7 +5,7 @@ import { loadBestRuns, loadDayRuns, loadShipRecords, saveBestRun, saveDayRun, sa
 import { Daily } from '../daily.ts';
 import { firstKept, type DayRun } from '../day.ts';
 import { GauntletRun, rulesHash, type RunRecord } from '../gauntlet.ts';
-import { Leaderboard, listNow } from '../leaderboard.ts';
+import { Leaderboard } from '../leaderboard.ts';
 import type { PlayerPick } from '../match-flow.ts';
 import { packInput } from '../packed-input.ts';
 import { KeyLog } from '../run-keys.ts';
@@ -156,7 +156,7 @@ export class GauntletMode extends RunMode {
   private async lookUp(run: SentRun): Promise<void> {
     this.listThen = 'loading';
     this.game.render();
-    const runs = await listNow(run.day);
+    const runs = await this.leaderboard.listNow(run.day);
     if (this.toSend !== run) return; // another run is on by now
     this.listThen = runs ?? 'down';
     this.game.render();

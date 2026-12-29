@@ -311,6 +311,9 @@ for (const device of ['computer', 'touch'] as const) test.describe(device === 't
     });
     await expect(page.locator('#over .place')).toContainText('this season');
     await look(page, 'the end of a run with its place', { fits: 'everywhere' });
+    // (And once a send is pressed without a name, which is said under the form.)
+    await page.evaluate(() => { const g = window.kirbyMelee; g.gauntlet.leaderboard.unsent.write([]); g.gauntlet.leaderboard.sending = 'nameless'; g.render(); });
+    await look(page, 'the end of a run that wants a name', { fits: 'everywhere' });
     if (device === 'touch') return; // (there a run is for one)
     await page.evaluate((offers) => {
       const g = window.kirbyMelee;

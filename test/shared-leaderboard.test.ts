@@ -1,6 +1,7 @@
 // The shared leaderboard on the gauntlet's screens (src/leaderboard.ts, src/gauntlet-ui.tsx), in the real game. (Its service: test/leaderboard.test.ts.)
 import { afterEach, beforeEach, test } from 'node:test';
 import assert from 'node:assert/strict';
+import { clearReports, errors, logs } from './fakes/reports.ts'; // (first: see there)
 import { setTimeout as sleep } from 'node:timers/promises';
 import { openGame, words, type BareGame } from './bare-game.ts';
 import { openReleased } from './gauntlet-player.ts';
@@ -632,4 +633,41 @@ test('a list that comes after the next run has begun is left alone', async () =>
   late.resolve(new Response('{"runs":[]}'));
   await sleep(5); // lint-ok sleep: the list of the run before should not arrive
   assert.equal(p.game.gauntlet.listThen, null);
+});
+
+test('a screen reader hears that the place can\'t be looked up', async () => {
+  answer = new Error('offline');
+  const p = await finishedRun();
+  await answered(() => p.game.gauntlet.listThen === 'loading');
+  p.assertSays('announcer', 'can\'t be looked up');
+});
+
+for (const sending of ['nameless', 'name'] as const) {
+  test(`what is wrong with a ${sending} run's name takes the line of its place`, async () => {
+    const p = await placed();
+    p.game.gauntlet.leaderboard.sending = sending;
+    p.game.render();
+    assert.ok(!words(p.html('id="over"')).includes('That would be'));
+  });
+}
+
+/** A leaderboard that has looked a place up once while offline, and then twice with an answer that makes no sense. */
+async function lookedUpThrice() {
+  clearReports();
+  const board = new Leaderboard(() => {});
+  answer = new Error('offline');
+  await board.listNow();
+  answer = { body: 'oops' };
+  await board.listNow();
+  await board.listNow();
+}
+
+test('a lookup that can\'t reach the service is logged, as the player can mend it', async () => {
+  await lookedUpThrice();
+  assert.equal(logs.length, 1);
+});
+
+test('an answer that makes no sense is reported once, also after the service could not be reached', async () => {
+  await lookedUpThrice();
+  assert.equal(errors.length, 1);
 });

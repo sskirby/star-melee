@@ -55,6 +55,10 @@ test('on a day\'s list, a player with no name yet has no earlier runs', () => {
   assert.equal((stands([entry(900, '')], true) as { place: number }).place, 2);
 });
 
+test('on a day\'s list, names differ by the case of letters outside ASCII, as the service has it', () => {
+  assert.equal((stands([entry(900, 'Émile')], true, 'émile') as { place: number }).place, 2);
+});
+
 test('on a day\'s list, a worse run of the same name makes way', () => {
   assert.deepEqual((stands([entry(900), entry(400, 'Sean')], true, 'Sean') as Extract<Standing, { place: number }>).rows.map((r) => r.points), [900, 500]);
 });

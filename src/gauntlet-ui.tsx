@@ -611,11 +611,13 @@ function placeText(g: Game): string {
 
 /** The run's place on the shared list, with those just above and below. It is as tall before the list has come as after, or the buttons below would move under a press. */
 function Place({ g }: GameProps) {
-  const s = standing(g);
+  const s = standing(g), { sending } = g.gauntlet.leaderboard;
+  // (What is wrong with the name takes its line, or the screen would have to scroll on a low one.)
+  const nameWanted = sending === 'nameless' || sending === 'name';
   if (!g.gauntlet.toSend) return null;
   return (
     <div className="place flex w-[380px] max-w-[92vw] flex-none flex-col items-center gap-0.5 text-sm phone:text-xs">
-      <p className="m-0 min-h-5 text-center phone:min-h-4">{placeText(g)}</p>
+      {!nameWanted && <p className="m-0 min-h-5 text-center phone:min-h-4">{placeText(g)}</p>}
       {/* (A phone has no room for the lines around it.) */}
       <ol className="m-0 h-[3.6rem] w-full list-none p-0 text-xs tabular-nums phone:[display:none]">
         {s && 'place' in s && s.rows.map((r) => (

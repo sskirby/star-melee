@@ -20,7 +20,7 @@ export type Standing =
  */
 export function standingOf(runs: readonly ShownRun[], run: { ship: string; points: number }, daily: boolean, name: string): Standing {
   // (As the service tells players apart, whoever's browser a run came from.)
-  const own = (r: ShownRun) => !!name && r.name.toLowerCase() === name.toLowerCase();
+  const own = (r: ShownRun) => !!name && folded(r.name) === folded(name);
   let others = runs;
   if (daily) {
     const best = others.findIndex(own);
@@ -37,6 +37,9 @@ export function standingOf(runs: readonly ShownRun[], run: { ship: string; point
     ...(others[above] && place < LISTED ? [row(others[above], place + 1)] : []),
   ] };
 }
+
+/** A name as the service's database compares them: it takes only the ASCII letters for the same in either case. */
+const folded = (name: string): string => name.replace(/[A-Z]+/g, (letters) => letters.toLowerCase());
 
 /** 1st, 2nd, 3rd, 4th... */
 export function ordinal(n: number): string {

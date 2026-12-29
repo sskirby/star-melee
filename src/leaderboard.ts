@@ -55,26 +55,6 @@ export function shownRuns(answer: unknown): ShownRun[] {
     .map((r) => ({ ...r, balance: whole(r.balance) ? r.balance : null })) as ShownRun[];
 }
 
-/** Said once a page. */
-let lookUpReported = false;
-
-/** The list of this season (`day`: of that day) as it is now, or null if it can't be had. */
-export async function listNow(day?: number): Promise<ShownRun[] | null> {
-  let answered = false;
-  try {
-    const res = await fetch(day === undefined ? `${LEADERBOARD_URL}?season=${SEASON}` : `${LEADERBOARD_URL}/daily?day=${day}`, { signal: AbortSignal.timeout(GIVE_UP_MS) });
-    const text = await res.text();
-    answered = true;
-    return shownRuns(JSON.parse(text));
-  } catch (cause) {
-    if (lookUpReported) return null;
-    lookUpReported = true;
-    if (answered) reportError(new Error('A finished run\'s place can\'t be looked up', { cause }), { why: String(cause) });
-    else reportPlayerProblem(new Error('The leaderboard could not be reached to look up a run\'s place', { cause }), {});
-    return null;
-  }
-}
-
 export class Leaderboard {
   /** The season whose list is on show. */
   season = SEASON;
@@ -218,6 +198,26 @@ export class Leaderboard {
 
   /** What went wrong with giving a run another name has been read. */
   forgetRenaming(): void { if (this.renaming?.how !== 'renaming') this.renaming = null; }
+
+  /** What was said to have gone wrong with looking a place up, each once. */
+  private readonly reported = new Set<boolean>();
+
+  /** The list of this season (`day`: of that day) as it is now, or null if it can't be had. It is for telling a finished run's place: the lists on the menu are left alone. */
+  async listNow(day?: number): Promise<ShownRun[] | null> {
+    let answered = false;
+    try {
+      const res = await fetch(day === undefined ? `${LEADERBOARD_URL}?season=${SEASON}` : `${LEADERBOARD_URL}/daily?day=${day}`, { signal: AbortSignal.timeout(GIVE_UP_MS) });
+      const text = await res.text();
+      answered = true;
+      return shownRuns(JSON.parse(text));
+    } catch (cause) {
+      if (this.reported.has(answered)) return null;
+      this.reported.add(answered);
+      if (answered) reportError(new Error('A finished run\'s place can\'t be looked up', { cause }), { why: String(cause) });
+      else reportPlayerProblem(new Error('The leaderboard could not be reached to look up a run\'s place', { cause }), {});
+      return null;
+    }
+  }
 
   private show(season: number, runs: readonly ShownRun[]): void { this.lists.set(season, runs.filter((r) => !this.gone.has(r.id))); }
 
