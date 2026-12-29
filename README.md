@@ -117,7 +117,7 @@ The picked ship's stat card stands beside its player's column, in one narrow col
 T switches the menu between a single **Duel**, a **Melee**, the **Gauntlet** and the **Campaign** (the campaign isn't played online; `mode` in `controls.json`).
 Tab moves between the buttons outside a fight, and Enter or Space presses the one it is on.
 Each computer player has its own **Skill**: Easy, Normal or Hard. `ai.skillLevels` in `config/game.json` says what they do.
-The Arena button (duels and melees) sets how many hazards there are, or exactly which, and a special rule for every ship.
+The tab of the mode that is on opens its options: who is on whose side and what they fight for (a melee), how many play (the gauntlet), and in duels and melees how many hazards there are, or exactly which, and a special rule for every ship. The tab says what is picked.
 
 The menu remembers its settings between visits: the mode, the arena, the seats of a melee and what they may spend, and each player's ship, human, computer or target, skill, and how their ship list is sorted.
 **Target**, beside Human and Computer for player 2 in a duel, is for practising: it drifts and never shoots, and when it is destroyed
@@ -225,7 +225,7 @@ file does (the config editor shows the same note for the field under the cursor)
   black hole) and its hazards, asteroids, power-ups, collision damage, start positions, the computer
   pilot, the highlights of a fight and their jokes, and how it all looks (`render`). `variety` rolls
   each match's central body, asteroid colours and sky from its seed, and `hazardMultipliers`
-  sets what the Hazards switch of the menu's Arena panel (low, normal, high) multiplies. `customHazards`
+  sets what the Hazards switch among the options of a duel or a melee (low, normal, high) multiplies. `customHazards`
   sets what its words for each hazard picked on its own come to, and `arenaRules` lists its special rules.
 - `config/controls.json`: the keys players have until they pick others (`KeyboardEvent.code` names), including `pause`, `mute` and `mode`. It isn't among the tweaks.
 - `config/teams.json`: the budgets of a melee's teams, and how they are drawn (see [Melee](#melee)).

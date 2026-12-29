@@ -1,4 +1,4 @@
-// What the players pick in the Arena panel for their next fights: how many hazards there are, or exactly which
+// What the players pick among the options of a mode for their next fights: how many hazards there are, or exactly which
 // (src/hazard-level.ts, src/custom-hazards.ts), and a special rule that goes for every ship (game.json `arenaRules`).
 // Online both players share one.
 

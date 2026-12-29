@@ -241,27 +241,3 @@ html:is([data-pointer='touch'], [data-pointer='pen']) button.sel:not([aria-press
 #tweaks .cm-gutterElement:hover .undo { opacity: 1; }
 #tweaks .numbers .undo:hover { color: #fff; background: #4a3a14; border-radius: 3px; }
 
-
-.caret { font-style: normal; font-size: 0.75em; margin-left: 4px; opacity: 0.8; }
-#mode-tabs .tab { width: 138px; flex: none; padding: 4px 6px; height: 42px; font-size: 15px; }
-.tab-sub { display: block; font-size: 11px; font-weight: 500; line-height: 13px; opacity: 0.85; }
-.tab-sub:empty { display: none; }
-#mode-menu { position: absolute; z-index: 30; top: calc(100% + 8px); left: 50%; transform: translateX(-50%); width: 440px; display: flex; flex-direction: column; gap: 10px; padding: 14px 16px; border: 1px solid var(--color-gold); border-radius: 10px; background: rgb(12 17 32 / 0.98); box-shadow: 0 12px 40px rgb(0 0 0 / 0.8); }
-#mode-menu .relative { display: contents; }
-#mode-menu [role=group], .arena-row { position: static; margin: 0; display: flex; align-items: center; gap: 10px; }
-#mode-menu [role=group] > span, .arena-row > span { width: 52px; flex: none; font-size: 14px; opacity: 0.75; }
-#mode-menu button { padding: 6px 4px; font-size: 14px; min-width: 0; }
-#mode-menu #btn-arena { width: auto; flex: 1; } #mode-menu #btn-arena > span:first-child { display: none; }
-#mode-menu > p { margin: 0; font-size: 12px; line-height: 16px; opacity: 0.7; }
-#path-bar { display: flex; gap: 6px; }
-.crumb { position: relative; } .crumb + .crumb::before { content: '›'; margin-right: 6px; opacity: 0.6; font-size: 20px; }
-.crumb > button { white-space: nowrap; padding: 7px 12px; font-size: 15px; } .crumb:first-child > button { background: var(--color-gold); color: black; font-weight: 600; }
-.crumb-list { position: absolute; z-index: 30; top: calc(100% + 8px); left: 0; min-width: 160px; display: flex; flex-direction: column; border: 1px solid var(--color-gold); border-radius: 8px; overflow: hidden; background: rgb(12 17 32 / 0.98); box-shadow: 0 12px 40px rgb(0 0 0 / 0.8); }
-.crumb-list button { border: 0; border-radius: 0; background: none; text-align: left; padding: 9px 14px; white-space: nowrap; } .crumb-list button[aria-pressed=true] { color: var(--color-gold); font-weight: 600; box-shadow: inset 3px 0 0 var(--color-gold); }
-@media (pointer: coarse) and (max-height: 500px) {
-  #mode-tabs .tab { width: 118px; height: 36px; font-size: 14px !important; padding: 1px 2px; } .tab-sub { font-size: 10px; line-height: 12px; }
-  #mode-menu { gap: 8px; padding: 12px; }
-  #mode-menu button { padding-block: 7px; }
-  .crumb > button { padding: 7px 9px; font-size: 13px; } #path-bar, .crumb + .crumb::before { gap: 4px; margin-right: 4px; }
-}
-@media (pointer: coarse) and (max-height: 500px) and (max-width: 740px) { #mode-tabs .tab { width: 104px; } }

@@ -258,12 +258,12 @@ test('the camera keeps a ship that explodes in view until the result shows', asy
 });
 
 /** The mode whose tab is pressed. */
-const modeShown = (p: BareGame) => words(p.html('id="mode-tabs"').match(/<button[^>]* aria-pressed="true".*?<\/button>/)![0]);
+const modeShown = (p: BareGame) => p.all('data-mode').find((tab) => tab.includes('aria-pressed="true"'))!.match(/data-mode="(\w+)"/)![1];
 
 test('T switches between duel, melee, gauntlet and campaign', async () => {
   const p = await openGame();
   const shown = [1, 2, 3, 4].map(() => { p.press('KeyT'); return modeShown(p); });
-  assert.deepEqual(shown, ['Melee', 'Gauntlet', 'Campaign', 'Duel']);
+  assert.deepEqual(shown, ['melee', 'gauntlet', 'campaign', 'duel']);
 });
 
 /** How many players' columns say what their ships come to. */

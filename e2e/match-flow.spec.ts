@@ -105,11 +105,10 @@ const tabTo = async (page: Page, id: string) => {
 
 test('a melee between two teams goes from the picker to the result, whose score goes on through a rematch', async ({ page }) => {
   await openGame(page);
-  await page.getByRole('button', { name: 'Melee', exact: true }).click();
-  await page.getByRole('button', { name: 'Two teams' }).click();
-  await page.locator('#btn-arena').click();
-  await page.locator('#arena').getByRole('button', { name: 'High' }).click();
-  await page.locator('#btn-arena-done').click();
+  await page.getByRole('button', { name: 'Melee' }).click();
+  await page.locator('[data-mode="melee"]').click(); // (again: its options)
+  await page.locator('[data-sides="teams"]').click();
+  await page.locator('#hazard-level').getByRole('button', { name: 'High' }).click();
   await page.locator('#btn-fight').click();
   expect(await page.evaluate(() => window.kirbyMelee.arena.hazards)).toBe('high');
   /** Destroy the ships of the orange team until there are no more. */
@@ -143,7 +142,7 @@ test('Tab reaches the menu\'s buttons, and Enter and Space press the one it is o
   await press(page, 'Tab');
   expect(await focused(page), 'in the top left corner').toBe('btn-how');
   await press(page, 'Tab');
-  expect(await focused(page)).toBe('Duel');
+  expect(await focused(page)).toMatch(/^Duel/);
   await press(page, 'Tab');
   await press(page, 'Enter');
   expect(await mode()).toBe('melee');

@@ -1,4 +1,4 @@
-// The Arena button of the menu and its two panels as a browser shows them: a way through both of them by touch into a fight.
+// The arena among the options of a mode and its two panels, as a browser shows them: a way through both of them by touch into a fight.
 // What they do and say is in test/arena-panel.test.ts.
 import { devices } from '@playwright/test';
 import { expect, noPixels, openGame, test } from './fixtures.ts';
@@ -11,15 +11,15 @@ test.describe('on a phone', () => {
     await noPixels(page);
     await openGame(page);
     await page.evaluate(() => window.kirbyMelee.setMode('melee'));
-    await page.locator('#btn-arena').tap();
-    await page.locator('[data-changing="true"]').tap();
-    await page.locator('[data-rule="slippery"]').tap();
+    await page.locator('[data-mode="melee"]').tap();
     await page.locator('[data-level="custom"]').tap();
     expect(await page.evaluate(() => typeof window.kirbyMelee.arena.hazards), 'custom from now on, before anything is picked').toBe('object');
     await page.locator('[data-hazard="centre"] [data-choice="planet"]').tap();
     await page.locator('[data-hazard="platforms"] [data-choice="two"]').tap();
-    await page.locator('#btn-arena-back').tap();
-    await expect(page.locator('#arena')).toBeVisible();
+    await page.locator('#btn-arena-done').tap();
+    await page.locator('#btn-arena').tap();
+    await page.locator('[data-changing="true"]').tap();
+    await page.locator('[data-rule="slippery"]').tap();
     await page.locator('#btn-arena-done').tap();
     await expect(page.locator('#arena')).toHaveCount(0);
     await page.locator('#btn-fight').tap();
@@ -32,6 +32,7 @@ test('on a computer Done has the focus, and the menu under the panel is out of r
   await noPixels(page);
   await page.setViewportSize({ width: 1024, height: 650 });
   await openGame(page);
+  await page.locator('[data-mode="duel"]').click();
   await page.locator('#btn-arena').click();
   await expect(page.locator('#btn-arena-done')).toBeFocused();
   for (let i = 0; i < 20; i++) {
@@ -45,6 +46,7 @@ test('the lists of ships are where they were scrolled to, under the panel and af
   await openGame(page);
   const list = page.locator('.ships').first(), at = () => list.evaluate((el) => el.scrollTop);
   await list.evaluate((el) => { el.scrollTop = 300; });
+  await page.locator('[data-mode="duel"]').click();
   await page.locator('#btn-arena').click();
   expect(await at()).toBe(300);
   await page.locator('#btn-arena-done').click();

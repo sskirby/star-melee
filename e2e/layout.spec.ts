@@ -102,6 +102,29 @@ for (const device of ['computer', 'touch'] as const) test.describe(device === 't
     }
   });
 
+  test('the options of each mode, under its tab', async ({ page }) => {
+    await open(page);
+    const options = (what: string, fits: 'everywhere' | 'but on phones' = 'everywhere') => look(page, `the options of ${what}`, { sizes: MENU_SIZES[device], fits });
+    for (const online of [false, true]) {
+      if (online) await goOnline(page);
+      const where = online ? ', online' : '';
+      await page.evaluate(() => { const g = window.kirbyMelee; g.setMode('duel'); g.setArena({ rule: 'batteries', hazards: g.customHazards }); g.showOptions(true); });
+      await options(`a duel${where}`);
+      await page.evaluate(() => { const g = window.kirbyMelee; g.setMode('melee'); g.showOptions(true); });
+      for (const sides of ['free', 'pve', 'teams'] as const) {
+        await page.evaluate((sides) => window.kirbyMelee.seating.setSides(sides), sides);
+        await options(`a melee (${sides})${where}`, online ? 'but on phones' : 'everywhere'); // (as the menu itself)
+      }
+      for (const kind of ['tug', 'convoy', 'tow'] as const) {
+        await page.evaluate((kind) => window.kirbyMelee.seating.setGoal({ kind }), kind);
+        await options(`a melee (${kind})${where}`, online ? 'but on phones' : 'everywhere');
+      }
+      if (online) continue;
+      await page.evaluate(() => { const g = window.kirbyMelee; g.setMode('gauntlet'); g.showOptions(true); });
+      await options('a gauntlet');
+    }
+  });
+
   if (device === 'computer') test('the menu, with keys that have long names', async ({ page }) => {
     await open(page, { tweaks: { 'config/controls.json': LONG_KEYS } });
     for (const mode of ['duel', 'melee', 'gauntlet'] as const) {

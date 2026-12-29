@@ -323,11 +323,12 @@ test('nothing stands over a fight that is decided', () => {
 
 // ---------------------------------------------------------------- the menu
 
-/** Player 1 with a computer against another, in the menu for two teams. */
+/** Player 1 with a computer against another, in the menu for two teams, with the options open. */
 async function twoTeams(options: Parameters<typeof openGame>[0] = {}) {
   const p = await openGame(options), { game } = p;
   game.setMode('melee');
   game.seating.setSides('teams');
+  game.showOptions(true);
   return { p, game };
 }
 const buttons = (p: BareGame) => p.all('data-goal="').map(words);

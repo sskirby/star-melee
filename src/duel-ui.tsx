@@ -5,6 +5,7 @@ import { keyLabel } from './key-letters.ts';
 import type { Game } from './main.ts';
 import type { ModeScreens, Result } from './mode-ui.ts';
 import { pickedShips, PlayerColumn, playersNews, SHIP_TAP_HINT } from './picker-ui.tsx';
+import { ArenaOptions, arenaWords } from './arena-panel.tsx';
 import { Button, cx } from './ui-kit.tsx';
 
 type GameProps = { g: Game };
@@ -32,6 +33,8 @@ export const PracticeBar = ({ g }: GameProps) => {
 
 export const DUEL_SCREENS: ModeScreens = {
   intro: () => 'One ship each, one fight. Each player picks a ship; the number on each ship is its balance score.',
+  Options: ArenaOptions,
+  picked: arenaWords,
   columns: (g) => g.picks.map((_, i) => <PlayerColumn key={i} g={g} i={i} />),
   menuNews: playersNews,
   cards: pickedShips,

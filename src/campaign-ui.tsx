@@ -68,9 +68,9 @@ function Starts({ g }: GameProps) {
       <ul id="campaign-patrons" aria-label="With a faction behind you" className="m-0 grid list-none grid-cols-5 gap-2 p-0 max-[820px]:grid-cols-3 phone:grid-cols-5 narrow:grid-cols-2 phone:gap-1.5">{backed.map((s) => <StartCard key={s.id} g={g} s={s} />)}</ul>
     </>}
     {/* In view all the time, also while the list above it scrolls under it. */}
-    <div id="campaign-start" className="sticky -bottom-3.5 flex items-center gap-4 rounded-md border border-line bg-panel px-3 py-2.5 phone:-bottom-2 phone:gap-2.5 phone:py-1.5">
+    <div id="campaign-start" className="sticky -bottom-3.5 flex items-center gap-4 rounded-md border border-line bg-panel px-3 py-2.5 phone:-bottom-2 phone:gap-2.5 phone:py-1">
       {pictures('phone:[display:none] max-[900px]:[display:none]', 'block size-16')}
-      <div className="flex min-w-0 flex-1 flex-col gap-1 phone:gap-0 phone:text-xs"><span className="flex items-center gap-2"><b className="text-gold">{from.name}</b>{/* (A phone or a small window has no room for them on the left.) */}{pictures('-my-1 [display:none] phone:block max-[900px]:block', 'block size-6')}</span><span>{from.description}</span><span className="opacity-75">{startText(rules, ships, from)}</span></div>
+      <div className="flex min-w-0 flex-1 flex-col gap-1 phone:gap-0 phone:text-xs phone:leading-[15px]"><span className="flex items-center gap-2"><b className="text-gold">{from.name}</b>{/* (A phone or a small window has no room for them on the left.) */}{pictures('-my-1 [display:none] phone:block max-[900px]:block', 'block size-6')}</span><span>{from.description}</span><span className="opacity-75">{startText(rules, ships, from)}</span></div>
       <div id="campaign-difficulty" className="flex w-50 flex-none flex-col gap-1 self-start text-center phone:w-auto phone:gap-0.5">
         <SwitchRow label="Difficulty" className="flex-col gap-1! phone:[&>span]:[display:none]">
           {SKILLS.map((skill) => <SwitchButton key={skill} className="px-2.5 phone:px-1.5" pressed={skill === difficulty} onClick={() => g.campaign.pickDifficulty(skill)}>{SKILL_NAMES[skill]}</SwitchButton>)}
@@ -804,6 +804,7 @@ const goesOn = ({ campaign: { unfit, kept } }: Game): boolean => unfit || (!!kep
 
 export const CAMPAIGN_SCREENS: ModeScreens = {
   intro: () => CAMPAIGN_INTRO,
+  introShort: () => 'Lead an ark ship through a galaxy, build a fleet, and destroy the flagship before it comes for you.',
   columns: (g) => [<CampaignPanel key="campaign" g={g} />],
   menuNews: (g) => ({ kept: keptCampaignNews(g) }),
   go: (g) => (goesOn(g) ? 'Continue' : 'Set off'),

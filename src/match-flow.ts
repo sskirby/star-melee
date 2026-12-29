@@ -173,6 +173,8 @@ export abstract class MatchFlow {
   overlay: Overlay = 'menu';
   /** This is up in place of whichever screen that is (`overlay` stays as it was). */
   sidePage: 'howToPlay' | 'settings' | 'keys' | 'arena' | 'customHazards' | null = null;
+  /** Are the options of the mode open, under its tab on the menu? */
+  optionsOpen = false;
   /** Which part of How to play is up: what every fight needs, or what each way to play adds. */
   howTab: 'basics' | 'modes' = 'basics';
   /** The connection to the other browser, while playing online. */
@@ -416,6 +418,7 @@ export abstract class MatchFlow {
     }
     if (mode !== this.mode) {
       this.mode = mode;
+      this.optionsOpen = false;
       if (mode === 'melee') this.seating.open();
       if (isAgainstComputer(mode) && this.pickingArena) this.sidePage = null; // (it has none to pick; online the other player may do this)
       for (const p of this.picks) p.ready = false;
@@ -462,10 +465,10 @@ export abstract class MatchFlow {
 
   private showArena(arena: ArenaChoice): void {
     this.arena = arena;
-    if (!isCustom(arena.hazards) && this.sidePage === 'customHazards') this.sidePage = 'arena'; // (that panel shows hazards picked one by one, which these aren't)
+    if (!isCustom(arena.hazards) && this.sidePage === 'customHazards') this.sidePage = null; // (that panel shows hazards picked one by one, which these aren't)
   }
 
-  /** Is the Arena panel up, or the one for each hazard? */
+  /** Is the panel with the special rules up, or the one for each hazard? */
   get pickingArena(): boolean { return this.sidePage === 'arena' || this.sidePage === 'customHazards'; }
 
   /** This player typed a name. It is saved as it is typed; the other side hears of it once it is done (OnlineSession.sayName). */
@@ -612,7 +615,13 @@ export abstract class MatchFlow {
 
   setOverlay(name: Overlay): void {
     if (name !== 'menu' || this.overlay !== 'menu' || (this.pickingArena && isAgainstComputer(this.mode))) this.sidePage = null; // (the host's new tweaks, or the other player leaving, close it under no one who reads it)
+    if (name !== 'menu') this.optionsOpen = false;
     this.overlay = name;
+    this.render();
+  }
+
+  showOptions(open: boolean): void {
+    this.optionsOpen = open;
     this.render();
   }
 
@@ -633,6 +642,7 @@ export abstract class MatchFlow {
     if (page && !this.maySidePage) return;
     if (this.sidePage === 'settings' && page !== 'settings') this.gauntlet.nameGiven(); // (the box for it is there)
     this.sidePage = page;
+    if (page && !this.pickingArena) this.optionsOpen = false; // (the arena is one of them)
     // From the menu of a way to play that has rules of its own, open on those. A pause is for looking up the flying.
     if (page === 'howToPlay') this.howTab = this.overlay === 'menu' && this.mode !== 'duel' ? 'modes' : 'basics';
     if (page) {

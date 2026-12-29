@@ -1,4 +1,4 @@
-// The Arena button of the menu and its two panels (src/arena-panel.tsx), what is picked there (MatchFlow.setArena) and what
+// What the options of a mode say about the arena, and its two panels (src/arena-panel.tsx), what is picked there (MatchFlow.setArena) and what
 // comes of it in a fight, in the real game. What each hazard and rule does: test/custom-hazards.test.ts. Online: test/online.test.ts.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
@@ -6,10 +6,10 @@ import { openGame, words, type BareGame } from './bare-game.ts';
 import { NORMAL_CUSTOM } from '../src/custom-hazards.ts';
 
 const ARENA_KEY = 'kirbyMelee.arena';
-/** The game with the panel for each hazard open, by way of the other. */
+/** The game with the panel for each hazard open, by way of the mode's options. */
 async function custom(saved?: Record<string, string>): Promise<BareGame> {
   const p = await openGame(saved ? { saved } : {});
-  p.game.openSidePage('arena');
+  p.game.showOptions(true);
   p.game.setArena({ hazards: p.game.customHazards });
   p.game.openSidePage('customHazards');
   return p;
@@ -21,13 +21,12 @@ const rulesPicked = (p: BareGame) => p.html('id="arena-rules"').split('<button')
 /** A duel, begun. */
 const fight = (p: BareGame, seed = 1) => { p.game.startMatch({ ships: ['iron_swarm', 'chrome_raider'], seed }); return p.game.world!; };
 
-test('the button on the menu says what is picked', async () => {
+test('the button among the options says which special rule is picked', async () => {
   const p = await openGame(), says = () => p.text('btn-arena');
-  assert.equal(says(), 'Arena:Normal hazards▾');
+  p.game.showOptions(true);
+  assert.equal(says(), 'Standard ›');
   p.game.setArena({ rule: 'slippery' });
-  assert.equal(says(), 'Arena:Slippery space, normal hazards▾');
-  p.game.setArena({ rule: null, hazards: { ...NORMAL_CUSTOM } });
-  assert.equal(says(), 'Arena:Custom hazards▾');
+  assert.equal(says(), 'Slippery space ›');
 });
 
 test('the panel offers the usual rules, each special one and a surprise, with the one that is picked marked', async () => {
@@ -38,12 +37,12 @@ test('the panel offers the usual rules, each special one and a surprise, with th
   assert.deepEqual(rulesPicked(p), ['samples']);
 });
 
-test('Esc goes back from the custom hazards to the arena, and from there to the menu', async () => {
+test('Esc goes back from the custom hazards to the options, and from there to the menu', async () => {
   const p = await custom();
   p.press('Escape');
-  assert.deepEqual([p.shows('custom-hazards'), p.shows('arena')], [false, true]);
+  assert.deepEqual([p.shows('custom-hazards'), p.shows('mode-options')], [false, true]);
   p.press('Escape');
-  assert.deepEqual([p.shows('arena'), p.game.overlay], [false, 'menu']);
+  assert.deepEqual([p.shows('mode-options'), p.game.overlay], [false, 'menu']);
 });
 
 test('keys reach nothing on the menu under the panel', async () => {
@@ -90,7 +89,7 @@ test('the browser remembers the rule and the hazards', async () => {
   assert.deepEqual(p.game.arena, { hazards: 'high', rule: 'samples' });
 });
 
-test('a hazard level saved before there was an Arena button still counts', async () => {
+test('a hazard level saved before it was kept with the arena still counts', async () => {
   assert.deepEqual((await openGame({ saved: { 'kirbyMelee.hazards': 'low' } })).game.arena, { hazards: 'low', rule: null });
 });
 
@@ -149,18 +148,21 @@ test('with a goal or a mission the centre can\'t be made to change', async () =>
   assert.deepEqual(centreSwitch(p), ['Stays', false]);
 });
 
-test('the button on the menu says that the centre changes only in a mode where it does', async () => {
+test('the button among the options says that the centre changes only in a mode where it does', async () => {
   const p = await teamMelee();
   p.game.setArena({ changing: true });
-  assert.equal(p.text('btn-arena'), 'Arena:Changing, normal hazards▾');
+  p.game.showOptions(true);
+  assert.equal(p.text('btn-arena'), 'Standard, changing centre ›');
   p.game.setMode('duel');
-  assert.equal(p.text('btn-arena'), 'Arena:Normal hazards▾');
+  p.game.showOptions(true);
+  assert.equal(p.text('btn-arena'), 'Standard ›');
 });
 
-test('beside a special rule it says so to screen readers', async () => {
+test('beside a special rule it says that the centre changes, too', async () => {
   const p = await teamMelee();
   p.game.setArena({ changing: true, rule: 'slippery' });
-  assert.equal(p.text('btn-arena'), 'Arena:Slippery space, normal hazards, changing centre▾');
+  p.game.showOptions(true);
+  assert.equal(p.text('btn-arena'), 'Slippery space, changing centre ›');
 });
 
 test('the browser remembers that the centre changes', async () => {

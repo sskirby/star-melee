@@ -24,6 +24,7 @@ import { PracticeBar } from './duel-ui.tsx';
 import { EdgePointers, Hud, playerTag, practiceName } from './hud-ui.tsx';
 import { fitPauseSheets, ShipCards, ShipSheet } from './ship-cards.tsx';
 import { matchScreens, menuScreens } from './mode-screens.ts';
+import { ModeTabs, optionsUp } from './mode-tabs.tsx';
 import type { HighlightKind } from './highlights.ts';
 import { headline } from './mode-ui.ts';
 import { settings } from './settings.ts';
@@ -39,14 +40,13 @@ import { PauseButton, RotateNote, TouchControls } from './touch-ui.tsx';
 import { canGoFullScreen, goFullScreen, homeScreenSteps } from './screen.ts';
 import { KeysPage } from './keys-ui.tsx';
 import { FrameRate, SettingsGear, SettingsPage, VolumeSlider } from './settings-ui.tsx';
-import { ArenaButton, ArenaPanel, CustomHazardsPanel } from './arena-panel.tsx';
+import { ArenaPanel, CustomHazardsPanel } from './arena-panel.tsx';
 import type { Game } from './main.ts';
 import type { TakeOver } from './modes/campaign.ts';
-import type { Mode } from './modes.ts';
 import type { OnlineSession } from './online.ts';
 import type { TweakStore } from './tweaks.ts';
 import { clock } from './util.ts';
-import { BAR_BUTTON, Button, cx, Float, Hint, HoldButton, Logo, makerColor, Note, Overlay, playerColor, SheetBox, Slider, Sub, SwitchButton, TextInput, Title, useKeysTakeFocus } from './ui-kit.tsx';
+import { BAR_BUTTON, Button, cx, Float, Hint, HoldButton, Logo, makerColor, Note, Overlay, playerColor, SheetBox, Slider, Sub, TextInput, Title, useKeysTakeFocus } from './ui-kit.tsx';
 
 /** What mountUi gives the game. */
 export interface Ui { render(): void }
@@ -113,7 +113,7 @@ export function renderFatal(container: HTMLElement, { title, message, store, rel
 type SidePageName = Game['sidePage'];
 
 /** The side page that one is opened over, where there is one. */
-const OVER: Partial<Record<NonNullable<SidePageName>, SidePageName>> = { keys: 'settings', customHazards: 'arena' };
+const OVER: Partial<Record<NonNullable<SidePageName>, SidePageName>> = { keys: 'settings' };
 
 /**
  * A side page takes the focus, and the button that opened it goes, or lies under it. Whoever uses the keyboard gets the
@@ -171,7 +171,7 @@ export function App({ g }: GameProps) {
         {ov === null && g.campaign.takeOvers.length > 0 && <TakingOver g={g} />}
         {ov === null && g.countdown && <StartCountdown g={g} />}
         {ov === null && !g.onlinePaused && g.newRule && <Float id="fight-rule" at="bottom" className={cx('pointer-events-none w-max max-w-[60vw] border-gold bg-space/80 px-3.5 py-1.5 text-center text-sm phone:bottom-auto phone:max-w-[calc(100vw-22.5rem)] phone:py-1 phone:text-xs', g.touchUi ? 'bottom-34' /* over the clock and the frame rate */ : 'bottom-14', g.practice.on ? 'phone:top-27' : 'phone:top-14', (g.toastText || g.netWaiting()) && 'phone:[display:none]' /* (those have its place) */) /* (on a phone under the pause button, and the buttons for another ship, clear of the thumbs; between the ships' boxes) */}><b className="text-gold">{g.newRule.name}</b> {g.newRule.text}</Float>}
-        {/* (The menu stays as it is under the Arena panels, its lists where they were scrolled to.) */}
+        {/* (The menu stays as it is under the arena's panels, its lists where they were scrolled to.) */}
         {(!g.sidePage || g.pickingArena) && <div className="contents" inert={g.pickingArena}><Screen g={g} paused={paused} /></div>}
         {g.sidePage && <SidePages g={g} wait={paused && g.netWaiting() && <NetWait g={g} row className="bottom-0" />} />}
         {!(g.pickingArena && g.touchUi) /* (nor is there room for this) */ && g.online && !g.online.closed && ov !== 'online' && <NetInfo g={g} flying={flying} />}
@@ -187,7 +187,7 @@ export function App({ g }: GameProps) {
             {g.toastAction && <Button id="btn-toast-action" className="shrink-0" onClick={g.toastAction.run}>{g.toastAction.label}</Button>}
             {closes && <Button id="btn-toast-close" aria-label="Close" className="shrink-0 px-2 py-0.5" onClick={() => g.closeToast()}>✕</Button>}
           </Float>)}
-        {/* (A phone has no room for them beside the Arena panels.) */}
+        {/* (A phone has no room for them beside the arena's panels.) */}
         <div data-keep-clear className={cx('absolute right-3 bottom-3 z-5 flex items-end gap-1.5', g.pickingArena && 'phone:[display:none]')}>
           {gear && <SettingsGear g={g} />}
           {g.sound.status !== 'off' && <SoundToggle g={g} short={gear} />}
@@ -324,7 +324,7 @@ const isBetween = (g: Game): boolean => g.overlay === 'gauntlet' || g.overlay ==
 /** What the screen that is up says first. */
 function screenNews(g: Game): string {
   if (g.practice.on && g.overlay === null) return `You fly the ${g.flownBy(0)?.name}.`;
-  if (g.sidePage) return { settings: 'Settings.', keys: `Keys. ${g.keyNote}`, howToPlay: 'How to play.', arena: 'Arena.', customHazards: 'Custom hazards.' }[g.sidePage];
+  if (g.sidePage) return { settings: 'Settings.', keys: `Keys. ${g.keyNote}`, howToPlay: 'How to play.', arena: 'Special rules.', customHazards: 'Custom hazards.' }[g.sidePage];
   if (g.overlay === 'pause' || g.onlinePaused) return `Paused. ${whoIsLost(g) ? '' /* waitNews says so */ : pauseNote(g)}`;
   if (g.overlay === 'stopped') return `${stoppedTitle(g)}. ${partedNote(g)}`;
   if (g.overlay === 'tweaks' && !g.editor) return LOADING_EDITOR;
@@ -377,72 +377,23 @@ const watchingNote = (g: Game): string => `You're watching this game. ${g.mode =
   ? 'The other player left: take their place, or stay and watch whoever does.'
   : 'The match starts when both players are ready.'}`;
 
-const PATH = new URLSearchParams(globalThis.location?.search).get('menu') === 'p';
-const SIDE: Record<string, string> = { free: 'Free for all', teams: 'Two teams', pve: 'PvE' }, GOAL: Record<string, string> = { last: 'Last team', tug: 'Tug of war', convoy: 'Convoy', tow: 'Tow job' };
-const hazardsOf = (g: Game) => (typeof g.arena.hazards === 'string' ? `${g.arena.hazards[0].toUpperCase()}${g.arena.hazards.slice(1)} hazards` : 'Custom hazards');
-const underTab = (g: Game, mode: Mode): string => (mode === 'duel' ? hazardsOf(g) : mode === 'melee' ? `${SIDE[g.seating.sides]}${g.seating.sides === 'teams' ? ` · ${GOAL[g.seating.goal.kind]}` : ''}` : mode === 'gauntlet' && !g.touchOnly && !g.online ? (g.coop.together ? 'Two players' : 'One player') : '');
-
-/** The switcher, where the tab that is on opens what its mode has to choose. */
-function TabMenus({ g }: GameProps) {
-  const [open, setOpen] = useState(false), { Switch, IntroSwitch, intro } = menuScreens(g), arena = g.mode === 'duel' || g.mode === 'melee';
-  return (
-    <div className="relative">
-      <div id="mode-tabs" className="flex [--pc:var(--color-gold)]">
-        {g.modes.map((mode) => {
-          const on = g.mode === mode, sub = underTab(g, mode);
-          return (
-            <SwitchButton key={mode} pressed={on} className="tab" aria-expanded={on && sub ? open : undefined} onClick={() => { if (on) setOpen(!open && !!sub); else { setOpen(false); g.setMode(mode); } }}>
-              <span className="block leading-tight">{MODE_NAMES[mode]}{on && sub && <i className="caret">▾</i>}</span>
-              <span className="tab-sub">{on ? sub : ''}</span>
-            </SwitchButton>);
-        })}
-      </div>
-      {open && (
-        <div id="mode-menu" role="dialog" aria-label={String(MODE_NAMES[g.mode])}>
-          {IntroSwitch && <IntroSwitch g={g} />}{Switch && <Switch g={g} />}{arena && <div className="arena-row"><span>Arena</span><ArenaButton g={g} /></div>}
-          <p>{intro(g)}</p>
-        </div>)}
-    </div>);
-}
-
-function Crumb({ id, label, items, open, setOpen }: { id: string; label: string; items: [ReactNode, boolean, () => void][]; open: string | null; setOpen: (id: string | null) => void }) {
-  return (
-    <span className="crumb">
-      <Button id={`crumb-${id}`} aria-expanded={open === id} onClick={() => setOpen(open === id ? null : id)}>{label} <i className="caret">▾</i></Button>
-      {open === id && <div className="crumb-list">{items.map(([name, on, pick], i) => <Button key={i} aria-pressed={on} onClick={() => { pick(); setOpen(null); }}>{name}</Button>)}</div>}
-    </span>);
-}
-
-/** The whole choice as a path: the mode, and what is under it, each a list of its own. */
-function PathBar({ g }: GameProps) {
-  const [open, setOpen] = useState<string | null>(null), at = { open, setOpen }, { mode } = g;
-  return (
-    <div id="path-bar">
-      <Crumb id="mode" label={String(MODE_NAMES[mode])} items={g.modes.map((m) => [MODE_NAMES[m], m === mode, () => g.setMode(m)])} {...at} />
-      {mode === 'melee' && <Crumb id="sides" label={SIDE[g.seating.sides]} items={(['free', 'teams', 'pve'] as const).map((s) => [SIDE[s], s === g.seating.sides, () => g.seating.setSides(s)])} {...at} />}
-      {mode === 'melee' && g.seating.sides === 'teams' && <Crumb id="goal" label={GOAL[g.seating.goal.kind]} items={(['last', 'tug', 'convoy', 'tow'] as const).map((k) => [GOAL[k], k === g.seating.goal.kind, () => g.seating.setGoal({ kind: k })])} {...at} />}
-      {mode === 'gauntlet' && !g.touchOnly && !g.online && <Crumb id="players" label={g.coop.together ? 'Two players' : 'One player'} items={[false, true].map((two) => [two ? 'Two players' : 'One player', two === g.coop.together, () => g.coop.setTogether(two)])} {...at} />}
-      {(mode === 'duel' || mode === 'melee') && <span className="crumb"><Button onClick={() => { setOpen(null); g.openSidePage('arena'); }}>{hazardsOf(g)} <i className="caret">▾</i></Button></span>}
-    </div>);
-}
-
 function Menu({ g }: GameProps) {
-  const { intro, introClass, columns, columnsClass, go, notYet, tapHint } = menuScreens(g), melee = g.mode === 'melee';
+  const { intro, introShort, introClass, columns, columnsClass, go, notYet, tapHint } = menuScreens(g), melee = g.mode === 'melee';
   const note = tweaksNote(g);
   return (
     <Overlay id="menu" dim="dark" bar={!!g.online} dense>
       <HowToPlayButton g={g} />
-      {/* On a phone the name, the switches and the full-screen button share one row, beside the How to play button. */}
-      <div className="contents phone:flex phone:w-full phone:shrink-0 phone:items-center phone:justify-center phone:gap-3 phone:max-[850px]:gap-2 phone:pr-2 phone:pl-13 phone:max-[660px]:[&_button]:text-xs">
+      {/* On a phone the name, the tabs and the full-screen button share one row, beside the How to play button. */}
+      <div className="contents phone:flex phone:w-full phone:shrink-0 phone:items-center phone:justify-center phone:gap-3 phone:max-[850px]:gap-2 phone:px-13 phone:max-[660px]:[&_button]:text-xs">
         <Logo />
-        <div className="flex max-w-[96vw] flex-wrap items-center justify-center gap-x-10 gap-y-2 max-[1436px]:gap-x-4 phone:flex-nowrap phone:gap-x-3 phone:max-[740px]:gap-x-2">
-          {/* (Narrower, and without the hint, where the window has only just room for the picked ships' cards.) */}
-          {PATH ? <PathBar g={g} /> : <TabMenus g={g} />}
-        </div>
-        <FullScreenButton g={g} className="absolute top-3 right-3 phone:static" />
+        <ModeTabs g={g} />
+        <FullScreenButton g={g} className="absolute top-3 right-3 phone:top-1.5 phone:right-2 phone:h-9 phone:w-9" />
       </div>
       {/* Fixed heights here and for what is under it, whatever the mode, so the menu doesn't jump when the mode or budget changes. In a window too short for it all, only what scrolls in there gives way: the ship lists, and the campaign's box. */}
-      {<p className={cx('intro m-0 w-[760px] max-w-[96vw] shrink-0 text-center text-sm opacity-75 narrow:text-xs narrow:leading-[14px] phone:[display:none] h-14 short:lg:h-10', introClass ?? 'short:lg:w-[960px]')}>{intro(g)}</p>}
+      {/* (On a phone one line, which the shorter words fit on.) */}
+      {/* (The options, which lie over a part of them, say them too.) */}
+      <p className={cx('intro-short m-0 shrink-0 phone:-my-1 text-center text-2xs leading-none opacity-75 [display:none] phone:[display:block]', optionsUp(g) && 'invisible')}>{(introShort ?? intro)(g)}</p>
+      <p className={cx('intro m-0 w-[760px] max-w-[96vw] shrink-0 text-center text-sm opacity-75 narrow:text-xs narrow:leading-[14px] phone:[display:none] h-14 short:lg:h-10', introClass ?? 'short:lg:w-[960px]', optionsUp(g) && 'invisible')}>{intro(g)}</p>
       <div id="players" className={cx('flex max-w-[96vw] gap-7 narrow:gap-3 min-[960px]:max-[1435px]:gap-3 phone:min-h-(--phone-least)! phone:w-full phone:max-w-none phone:flex-1 phone:gap-2 phone:px-2', columnsClass)} style={{ height: pickerHeight(g), minHeight: pickerHeight(g, 'min(46vh, 176px)'), '--phone-least': leastPhonePickerHeight(g) } as CSSProperties}>{columns(g)}</div>
       {/* On a phone the buttons are always at the bottom, with the notes to their left and as much room for the gear and the sound button to their right. */}
       {/* (In a narrow window there is no room beside those, so they stay above them.) */}
@@ -533,7 +484,6 @@ const HomeScreenHint = ({ g }: GameProps) => (g.homeHint
     </p>)
   : null);
 
-const MODE_NAMES: Readonly<Record<Mode, ReactNode>> = { duel: 'Duel', melee: 'Melee', gauntlet: 'Gauntlet', campaign: 'Campaign' };
 
 function tweaksNote(g: Game): string {
   const { tweaked, tweaksOff, saved } = g.tweaks;
@@ -548,7 +498,7 @@ function tweaksNote(g: Game): string {
 /** On a phone, whose lists take what is left: enough for the switches and two cards (and the lines about the keys, and those with the names of a melee's team). */
 const leastPhonePickerHeight = (g: Game): string => {
   const largest = g.seating.inTeams ? Math.max(...g.seating.crowd.map((p) => g.seating.crowd.filter((other) => other.side === p.side).length)) : 0;
-  return `${160 + (g.touchUi ? 0 : 90) + 28 * (Math.max(0, largest - 2) + (g.online && largest ? 1 : 0))}px`;
+  return `${(g.mode === 'melee' ? 156 : 150) + (g.touchUi ? 0 : 90) + 28 * (Math.max(0, largest - 2) + (g.online && largest ? 1 : 0))}px`;
 };
 
 // ---------------------------------------------------------------- overlays

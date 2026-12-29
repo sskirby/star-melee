@@ -1,5 +1,5 @@
-// The Arena button on the menu and the two panels it opens over it: how many hazards the next fights have and their special
-// rule, and, behind Custom, each hazard on its own beside a little map of what is picked. (Online everyone sees the
+// What a duel or a melee has among its options about the arena (how many hazards there are, and a special rule), and the two panels that open
+// over the menu from there: the special rules, and, behind Custom, each hazard on its own beside a little map of what is picked. (Online everyone sees the
 // same, and may look even if they may not change it.) What the choices do: src/arena-choice.ts, src/custom-hazards.ts.
 
 import { useLayoutEffect, useRef, type ReactNode } from 'react';
@@ -7,13 +7,12 @@ import { FULL_TURN } from './angles.ts';
 import { isCustom, SURPRISE } from './arena-choice.ts';
 import { counts, CUSTOM_CHOICES, CUSTOM_KEYS, type CustomHazards, type CustomKey } from './custom-hazards.ts';
 import { HAZARD_LEVELS, type Hazards } from './hazard-level.ts';
-import { isAgainstComputer } from './modes.ts';
 import { Button, cx, Overlay, SwitchButton, SwitchRow } from './ui-kit.tsx';
 import type { Game } from './main.ts';
 
 type GameProps = { g: Game };
 
-/** What the Hazards switch of the Arena panel does (src/hazard-level.ts). */
+/** What the Hazards switch does (src/hazard-level.ts). */
 const HAZARDS_HELP = 'High brings more asteroids, stars, black holes, platforms, mines, flares, jets and bigger planets. Low brings less.';
 
 const capital = (word: string): string => word[0].toUpperCase() + word.slice(1);
@@ -22,31 +21,36 @@ const hazardWords = (hazards: Hazards): string => (isCustom(hazards) ? 'custom h
 /** What the special rule that is picked is called, if there is one. */
 const ruleName = (g: Game): string | undefined => (g.arena.rule === SURPRISE ? 'Surprise me' : g.config.game.arenaRules.find((r) => r.id === g.arena.rule)?.name);
 
-/** On the menu, in place of the modes' own switch. As wide whatever is picked, so that nothing beside it moves. */
-export function ArenaButton({ g }: GameProps) {
-  const changes = !!g.arena.changing && g.mayChangeBody, special = ruleName(g), rule = special ?? (changes ? 'Changing' : undefined), hazards = hazardWords(g.arena.hazards);
+/** What is picked, in two or three words. */
+export const arenaWords = (g: Game): string => ruleName(g) ?? (g.arena.changing && g.mayChangeBody ? 'Changing' : capital(hazardWords(g.arena.hazards)));
+
+/** Among the options of a mode whose arena can be picked: how many hazards there are, or exactly which, and a button for the panel with the special rules. (Whoever may not change them may look at them.) */
+export function ArenaOptions({ g }: GameProps) {
+  const { arena, maySetArena: may } = g, custom = isCustom(arena.hazards), changes = !!arena.changing && g.mayChangeBody, rule = ruleName(g);
   return (
-    <Button id="btn-arena" title="How many hazards there are, or exactly which, and a special rule" aria-haspopup="dialog" onClick={() => g.openSidePage('arena')}
-            className={cx('flex w-80 items-center justify-center gap-1.5 whitespace-nowrap phone:w-52 phone:px-2 phone:max-[850px]:w-40 phone:max-[740px]:w-36 phone:max-[660px]:w-28', !g.touchUi && 'min-[960px]:max-[1110px]:w-52', isAgainstComputer(g.mode) && 'invisible')}>
-      <span className="phone:max-[850px]:sr-only">Arena:</span>
-      <span className="min-w-0 truncate">{rule ? <><b className="font-semibold text-gold">{rule}</b><span className={cx('phone:sr-only', !g.touchUi && 'min-[960px]:max-[1110px]:sr-only')}>, {hazards}</span></> : capital(hazards)}</span>
-      {changes && special && <span className="sr-only">, changing centre</span>}{/* (There is no room to show both.) */}
-      <span aria-hidden="true">▾</span>
-    </Button>);
+    <>
+      <SwitchRow id="hazard-level" label="Hazards" title={HAZARDS_HELP}>
+        {HAZARD_LEVELS.map((level) => <SwitchButton key={level} data-level={level} pressed={arena.hazards === level} disabled={!may} onClick={() => g.setArena({ hazards: level })}>{capital(level)}</SwitchButton>)}
+        <SwitchButton id="btn-custom-hazards" data-level="custom" pressed={custom} disabled={!may && !custom} onClick={() => { if (!custom) g.setArena({ hazards: g.customHazards }); g.openSidePage('customHazards'); }}>Custom ›</SwitchButton>
+      </SwitchRow>
+      <SwitchRow label="Rules">
+        <Button id="btn-arena" title="A special rule for every ship" aria-haspopup="dialog" onClick={() => g.openSidePage('arena')} className="flex-1">
+          <span className={cx((rule || changes) && 'font-semibold text-gold')}>{rule ?? 'Standard'}{changes && ', changing centre'}</span> <span aria-hidden="true">›</span>
+        </Button>
+      </SwitchRow>
+    </>);
 }
 
-/** A box over the menu with its title, the buttons beside that, and Done, which has the focus. */
-function PanelBox({ g, id, title, before, beside, children }: GameProps & { id: string; title: string; before?: ReactNode; beside?: ReactNode; children: ReactNode }) {
+/** A box over the menu with its title and Done, which has the focus. */
+function PanelBox({ g, id, title, children }: GameProps & { id: string; title: string; children: ReactNode }) {
   const done = useRef<HTMLButtonElement>(null);
   useLayoutEffect(() => { done.current?.focus({ preventScroll: true }); }, []);
   return (
     <Overlay id={id} dim="dark" bar={!!g.online && !g.touchUi} dense>
       <section role="dialog" aria-label={title} className="w-[900px] max-w-[96vw] shrink-0 rounded-xl border border-t-4 border-line border-t-gold bg-sheet/96 px-5.5 py-4 shadow-[0_8px_30px_rgb(0_0_0/0.6)] phone:px-3 phone:py-1.5">
         <div className="mb-3 flex flex-wrap items-center gap-x-4 gap-y-2 phone:mb-1.5 phone:gap-x-3">
-          {before}
           <h2 className="m-0 text-2xl phone:text-lg">{title}</h2>
           <div className="ml-auto flex items-center gap-4 phone:gap-3">
-            {beside}
             <Button id="btn-arena-done" ref={done} className="phone:py-1" onClick={() => g.openSidePage(null)}>Done</Button>
           </div>
         </div>
@@ -56,17 +60,12 @@ function PanelBox({ g, id, title, before, beside, children }: GameProps & { id: 
 }
 
 export function ArenaPanel({ g }: GameProps) {
-  const { arena, maySetArena: may } = g, custom = isCustom(arena.hazards), known = ruleName(g) !== undefined;
+  const { arena, maySetArena: may } = g, known = ruleName(g) !== undefined;
   const rules = [{ id: null, name: 'Standard', text: 'The usual rules.' }, ...g.config.game.arenaRules, { id: SURPRISE, name: 'Surprise me', text: 'One of these for every fight, rematches too.' }];
   return (
-    <PanelBox g={g} id="arena" title="Arena" beside={(
-      <SwitchRow id="hazard-level" label="Hazards" className="w-100 phone:w-auto phone:[&_button]:py-1">
-        {HAZARD_LEVELS.map((level) => <SwitchButton key={level} data-level={level} pressed={arena.hazards === level} disabled={!may} onClick={() => g.setArena({ hazards: level })}>{capital(level)}</SwitchButton>)}
-        {/* (Whoever may not change them may look at them.) */}
-        <SwitchButton id="btn-arena-custom" data-level="custom" pressed={custom} disabled={!may && !custom} onClick={() => { if (!custom) g.setArena({ hazards: g.customHazards }); g.openSidePage('customHazards'); }}>Custom ›</SwitchButton>
-      </SwitchRow>)}>
-      <div className="mb-3 flex items-center gap-x-4 phone:mb-1.5 phone:gap-x-3">
-        <p className="m-0 flex-1 text-sm opacity-70 phone:text-2xs">{custom ? 'Each hazard as you picked it: Custom shows them.' : HAZARDS_HELP}</p>
+    <PanelBox g={g} id="arena" title="Special rules">
+      <div className="mb-3 flex items-center justify-between gap-x-4 phone:mb-1.5 phone:gap-x-3">
+        <p className="m-0 text-sm opacity-70 phone:text-xs">For every ship in the fight.</p>
         {g.mode === 'melee' && (
           <SwitchRow id="body-changes" label="Centre" title={g.mayChangeBody ? undefined : 'It only changes when the last one flying wins'} className={cx('shrink-0 phone:[&_button]:py-1', !g.mayChangeBody && 'opacity-40')}>
             {[false, true].map((changing) => <SwitchButton key={String(changing)} data-changing={changing} pressed={(!!arena.changing && g.mayChangeBody) === changing} disabled={!may || !g.mayChangeBody} onClick={() => g.setArena({ changing })}>{changing ? 'Changes after a loss' : 'Stays'}</SwitchButton>)}
@@ -93,7 +92,7 @@ const CHOICES: Readonly<Record<string, string>> = { blackHole: 'Black hole', one
 export function CustomHazardsPanel({ g }: GameProps) {
   const { arena, maySetArena: may } = g, hazards = isCustom(arena.hazards) ? arena.hazards : g.customHazards;
   return (
-    <PanelBox g={g} id="custom-hazards" title="Custom hazards" before={<Button id="btn-arena-back" className="phone:py-1" onClick={() => g.openSidePage('arena')}>‹ Arena</Button>}>
+    <PanelBox g={g} id="custom-hazards" title="Custom hazards">
       <div className="grid grid-cols-1 gap-4 min-[600px]:grid-cols-[minmax(0,1fr)_minmax(0,2fr)] phone:gap-3">
         <ArenaMap hazards={hazards} />
         <div className="flex flex-col gap-2 phone:gap-[3px]">
