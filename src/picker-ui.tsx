@@ -297,7 +297,7 @@ function RandomCard({ run }: { run: boolean }) {
 /** A card's first line: the name and role, and the balance score at the right. A long role wraps
  *  under the name; the score stays one line tall at the top, rather than stretching beside it. */
 const CardHead = ({ name, role, score, label, brief, children }: { name: string; role?: string; score: number | string; label?: ReactNode; brief?: boolean; children?: ReactNode }) => (
-  <div className="flex items-start justify-between gap-2">
+  <div className="flex items-start justify-between gap-2 phone:gap-1">
     {label ? ( // (on one line: the role shows if there is room for all of it)
       <span className="flex min-w-0 flex-1 items-baseline gap-2">
         <span className="name min-w-0 font-semibold wrap-anywhere phone:text-xs"><span className="mr-2 text-xs phone:text-2xs">{label}</span>{name}</span>

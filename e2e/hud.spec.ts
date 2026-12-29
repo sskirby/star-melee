@@ -100,6 +100,17 @@ test('the energy bar shows what the player has used, before the host has said so
   await expect(page.locator('#hud .p0 .energy .label')).toHaveText('Energy 4');
 });
 
+test('the words of an energy bar stay in place while the number changes', async ({ page }) => {
+  await still(page);
+  const lefts = await page.evaluate(() => [20, 19, 14, 11, 10].map((energy) => {
+    const k = window.kirbyMelee;
+    k.world!.ships[1].energy = energy;
+    k.hud.update();
+    return document.querySelector('#hud .p1 .energy .label')!.getBoundingClientRect().left;
+  }));
+  expect(new Set(lefts).size, String(lefts)).toBe(1);
+});
+
 test('the line of a power-up at work has its colour', async ({ page }) => {
   await still(page);
   const [line, color] = await page.evaluate(() => {
