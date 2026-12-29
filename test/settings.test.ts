@@ -3,7 +3,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { openGame, type BareGame } from './bare-game.ts';
 import { adoptSettings, setSetting, settings } from '../src/settings.ts';
-import type { ControlsConfig } from '../src/types.ts';
+import type { ControlsConfig, TweakFiles } from '../src/types.ts';
 
 /** The buttons of a setting that are pressed. */
 const pressed = (p: BareGame, label: string): string[] => [...p.html(`aria-label="${label}"`).matchAll(/<button[^>]*aria-pressed="true"[^>]*>(.*?)<\/button>/g)].map(([, word]) => word);
@@ -406,4 +406,66 @@ test('a replay stands still behind the settings', async () => {
   p.press('Escape');
   for (let i = 0; i < 10; i++) game.tick(1 / 60);
   assert.deepEqual([game.overlay, game.rewatch.replay!.position > at], ['replay', true], 'Esc does not end it');
+});
+
+// ---------------------------------------------------------------- the way to the tweaks
+
+const TWEAKS = { 'config/game.json': { arena: { width: 4700 } } };
+/** What the gear is called, and whether it has its wrench. */
+const gear = (p: BareGame) => { const html = p.html('id="btn-settings"'); return [/aria-label="([^"]*)"/.exec(html)?.[1], html.includes('wrench')]; };
+/** In a room as its guest, with nobody at the other end, who plays with these tweaks. */
+function asGuest(p: BareGame, files: TweakFiles) {
+  const { game } = p;
+  game.connectOnline({ send() {}, close() {}, onMessage() {}, onClose() {} }, 1, 'TEST');
+  game.online!.playWith(structuredClone(game.config), 'hash', files, false);
+  game.render();
+}
+
+test('the gear has a wrench while the game is tweaked', async () => {
+  assert.deepEqual(gear(await openGame({ tweaks: TWEAKS })), ['Settings, tweaks are on', true]);
+});
+
+test('the gear is plain without tweaks', async () => {
+  assert.deepEqual(gear(await openGame()), ['Settings', false]);
+});
+
+test('the gear is plain while tweaks are off for a visit', async () => {
+  const p = await openGame();
+  p.game.tweaks = { files: {}, tweaked: 0, tweaksOff: true, saved: 2 }; // as after ?notweaks
+  p.game.render();
+  assert.deepEqual(gear(p), ['Settings', false]);
+});
+
+test('a guest\'s gear has a wrench while the host\'s tweaks are played with', async () => {
+  const p = await openGame();
+  asGuest(p, TWEAKS);
+  assert.deepEqual(gear(p), ['Settings, tweaks are on', true]);
+});
+
+test('a guest\'s own tweaks give the gear no wrench, and the settings say that they are off', async () => {
+  const p = await openGame({ tweaks: TWEAKS });
+  asGuest(p, {});
+  assert.deepEqual(gear(p), ['Settings', false]);
+  p.game.openSidePage('settings');
+  assert.equal(p.text('tweaks-note'), 'Yours are off in this game, as the host has none.');
+});
+
+test('the settings say how many files are tweaked', async () => {
+  const p = await openGame({ tweaks: TWEAKS });
+  p.game.openSidePage('settings');
+  assert.equal(p.text('tweaks-note'), '1 file changed.');
+});
+
+test('the menu has no button for the config editor', async () => {
+  assert.equal((await openGame()).shows('btn-tweaks'), false);
+});
+
+test('the settings over the menu have the way to the config editor', async () => {
+  assert.equal((await settingsOverMenu()).shows('btn-tweaks'), true);
+});
+
+test('the settings over a pause have no way to the config editor, which would end the fight', async () => {
+  const p = await paused();
+  p.game.openSidePage('settings');
+  assert.deepEqual([p.shows('settings'), p.shows('btn-tweaks')], [true, false]);
 });

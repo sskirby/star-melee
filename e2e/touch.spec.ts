@@ -1,5 +1,5 @@
 // Touch controls (src/touch-ui.tsx): the aiming stick and ability buttons drive the player's ship.
-import { test, expect, doubleClicks, openGame, noPixels, waitForGame } from './fixtures.ts';
+import { test, expect, doubleClicks, openGame, noPixels, waitForGame, toEditor } from './fixtures.ts';
 import type { CDPSession, Page } from '@playwright/test';
 import type { NetLink } from '../src/net.ts';
 
@@ -968,24 +968,18 @@ test('on a phone too short for the menu, Fight! stays in view as it scrolls', as
   }
 });
 
-test('online on a phone the menu says whose config tweaks are played with', async ({ page }) => {
+test('the way to the config editor is on a tablet for everyone, on a phone only for who has tweaks', async ({ page }) => {
   await openGame(page);
-  await page.evaluate(() => window.kirbyMelee.connectOnline({ send() {}, close() {} } as unknown as NetLink, 0, 'TEST'));
-  await page.evaluate(() => { const k = window.kirbyMelee; k.online!.hostTweaks = 1; k.render(); });
-  await expect(page.locator('#tweaks-note'), 'with no tweaks of one\'s own there is nothing to change').toHaveText('Playing with the host\'s config tweaks for this game.');
-});
-
-test('the config editor is offered on a tablet, not on a phone, which still says that tweaks are on', async ({ page }) => {
-  await openGame(page, { tweaks: { 'config/game.json': { arena: { width: 4700 } } } });
+  await page.evaluate(() => window.kirbyMelee.openSidePage('settings')); // (not by a tap, which makes the page full screen, with a size of its own)
+  await expect(page.locator('#settings')).toBeVisible();
   await expect(page.locator('#btn-tweaks')).toBeHidden();
-  await expect(page.locator('#tweaks-note')).toHaveText(/Playing with your config tweaks/);
-  const change = page.locator('#btn-tweaks-saved'); // the way to them, for who has some
-  await expect(change).toBeVisible();
   await page.setViewportSize({ width: 1024, height: 768 });
   await expect(page.locator('#btn-tweaks')).toBeVisible();
-  await expect(change).toBeHidden();
-  await page.setViewportSize({ width: 844, height: 390 });
-  await change.tap();
+});
+
+test('on a phone, who has tweaks can change them in the editor', async ({ page }) => {
+  await openGame(page, { tweaks: { 'config/game.json': { arena: { width: 4700 } } } });
+  await toEditor(page);
   await expect(page.locator('#tweaks')).toBeVisible();
   // Typing in it, on the screen's own keyboard, does not say that there is a real one.
   await page.locator('#tweaks .cm-content').tap();

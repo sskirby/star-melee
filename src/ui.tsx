@@ -380,7 +380,6 @@ const watchingNote = (g: Game): string => `You're watching this game. ${g.mode =
 
 function Menu({ g }: GameProps) {
   const { intro, introClass, columns, columnsClass, go, notYet, tapHint } = menuScreens(g), melee = g.mode === 'melee';
-  const note = tweaksNote(g);
   return (
     <Overlay id="menu" dim="dark" bar={!!g.online} dense>
       <HowToPlayButton g={g} />
@@ -401,30 +400,20 @@ function Menu({ g }: GameProps) {
           {!g.spectating && <Button id="btn-fight" big className={cx(BAR_BUTTON, 'max-[481px]:px-4 aria-disabled:opacity-50')} aria-disabled={notYet?.(g) || undefined} onClick={() => g.startMatch()}><SteadyLabel g={g} widest={offlineOnline(g, 'Continue', 'Not ready')}>{offlineOnline(g, go?.(g) ?? 'Fight!', g.online && g.picks[g.online.me]?.ready ? 'Not ready' : 'Ready!')}</SteadyLabel></Button>}
           <TakeSeat g={g} className={BAR_BUTTON} />
           {!g.online && <Button id="btn-online" className="phone:py-2" onClick={() => g.lobby.open()}>Play online</Button>}
-          {/* Online, the host's tweaks are everyone's: only the host changes them. A phone has no room for the editor. */}
-          {(!g.online || g.online.me === 0) && <Button id="btn-tweaks" className="phone:[display:none]" onClick={() => g.openEditor()}>Tweak config</Button>}
         </div>
         <div className="contents phone:col-start-1 phone:row-start-1 phone:block phone:text-2xs phone:leading-tight">
-          {note && (
-            <Note id="tweaks-note" className="opacity-90 phone:min-h-0">{note}
-              {/* Tweaks saved on a phone need a way back out. */}
-              {!!g.tweaks.saved && (!g.online || g.online.me === 0) && <Button id="btn-tweaks-saved" className="ml-1.5 px-2 py-0.5 [display:none] phone:[display:inline-block]" onClick={() => g.openEditor()}>Change</Button>}
-            </Note>)}
-          <ArenaLink g={g} className={cx(note || g.homeHint ? 'phone:[display:none]' : 'phone:block')} />
-          {/* (A phone has room for one of them, or the bar would grow over the lists.) */}
-          <div className={cx('contents', note && 'phone:[display:none]')}>
-            {g.homeHint && !g.online
-              ? <HomeScreenHint g={g} />
-              : g.spectating
-              ? <Hint className="spectating">{watchingNote(g)}</Hint>
-              : g.online?.me === 0 && !melee && g.online.watcherCount > 0
-              ? <Hint className="to-melee">Someone is watching. In a Free for all, up to four can play at once.</Hint>
-              : g.online
-              ? <Hint>{!g.touchUi ? 'Online: pick with either set of keys' : melee ? 'Online: keep the ships you like' : 'Online: tap your ship'}, then press ready. {melee ? 'The match starts when everyone is.' : 'The match starts when you both are.'}</Hint>
-              : g.touchUi
-              ? <Hint className={cx('hint main phone:[display:none]' /* (the link has its place) */, !tapHint && 'invisible' /* it holds the room */)}>{tapHint?.(g) ?? SHIP_TAP_HINT}</Hint>
-              : null}
-          </div>
+          <ArenaLink g={g} className={g.homeHint ? 'phone:[display:none]' : 'phone:block'} />
+          {g.homeHint && !g.online
+            ? <HomeScreenHint g={g} />
+            : g.spectating
+            ? <Hint className="spectating">{watchingNote(g)}</Hint>
+            : g.online?.me === 0 && !melee && g.online.watcherCount > 0
+            ? <Hint className="to-melee">Someone is watching. In a Free for all, up to four can play at once.</Hint>
+            : g.online
+            ? <Hint>{!g.touchUi ? 'Online: pick with either set of keys' : melee ? 'Online: keep the ships you like' : 'Online: tap your ship'}, then press ready. {melee ? 'The match starts when everyone is.' : 'The match starts when you both are.'}</Hint>
+            : g.touchUi
+            ? <Hint className={cx('hint main phone:[display:none]' /* (the link has its place) */, !tapHint && 'invisible' /* it holds the room */)}>{tapHint?.(g) ?? SHIP_TAP_HINT}</Hint>
+            : null}
         </div>
       </div>
     </Overlay>);
@@ -478,17 +467,6 @@ const HomeScreenHint = ({ g }: GameProps) => (g.homeHint
       <Button aria-label="Close this hint" className="shrink-0 border-transparent bg-transparent px-2.5" onClick={() => g.closeHomeHint()}>✕</Button>
     </p>)
   : null);
-
-
-function tweaksNote(g: Game): string {
-  const { tweaked, tweaksOff, saved } = g.tweaks;
-  const o = g.online;
-  if (o?.hostTweaks) return 'Playing with the host\'s config tweaks for this game.';
-  if (o && o.me !== 0 && g.config.game !== g.ownConfig.game) return 'Playing with the host\'s config (no tweaks).';
-  if (tweaksOff && saved) return 'Your config tweaks are off for this visit.';
-  if (tweaked) return `Playing with your config tweaks (${tweaked} file${tweaked === 1 ? '' : 's'}).`;
-  return '';
-}
 
 /** On a phone, whose lists take what is left: enough for the switches and two cards (and the lines about the keys, and those with the names of a melee's team). */
 const leastPhonePickerHeight = (g: Game): string => {

@@ -170,11 +170,10 @@ async function pausedFight() {
   return p;
 }
 
-for (const mode of ['duel', 'melee', 'gauntlet'] as const) test(`the ${mode} menu leaves out how to fly, but not the way to the config editor`, async () => {
+for (const mode of ['duel', 'melee', 'gauntlet'] as const) test(`the ${mode} menu leaves out how to fly`, async () => {
   const p = await openGame();
   p.game.setMode(mode);
   p.assertNeverSays('menu', 'In battle', 'Esc pauses', 'toggles sound', 'changes ships and rules');
-  assert.ok(p.buttons('menu').includes('Tweak config'));
 });
 
 test('the gauntlet\'s menu says how a gauntlet goes', async () => {

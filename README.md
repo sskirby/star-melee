@@ -166,7 +166,7 @@ Play with the phone held sideways. Phones sold since 2022 are supported, down to
 The first tap asks for full screen where
 the browser allows it (Android, iPads), and a button on the menu and the pause screen asks
 again after you leave it; on an iPhone, Share → Add to Home Screen
-(in Safari 26 and later, Share is usually behind the ••• button) opens it full screen. On a phone the menu leaves out the config editor, which needs a bigger screen, and on most phones the ship lists' sort and filter box too.
+(in Safari 26 and later, Share is usually behind the ••• button) opens it full screen. On a phone the settings leave out the config editor, which needs a bigger screen, unless you have tweaks, and on most phones the ship lists' sort and filter box too.
 The controls show after a touch and hide again when a key is
 pressed, so a laptop with a touch screen keeps the keyboard.
 
@@ -178,7 +178,7 @@ tweaks: in the browser, from an imported file, or from the host of an online gam
 
 ### Tweaking config in the browser
 
-**Tweak config** on the main menu edits any of these files as JSON right in the
+**Open the tweaks editor**, at the bottom of the settings (the gear on the main menu), edits any of these files as JSON right in the
 page, no server access needed (so it also works on the GitHub Pages copy).
 **Save & reload** checks that the game can load the result, then restarts with it.
 
@@ -199,7 +199,7 @@ page, no server access needed (so it also works on the GitHub Pages copy).
 - Online, the host's config wins: when you join a game, the host's tweaks are sent
   to you and you play with them until you leave (your own saved tweaks are not
   changed). Your controls and sound settings stay your own. Only the host has
-  **Tweak config** online: there it reads **Save & apply**, which keeps the game
+  the tweaks editor online: there its button reads **Save & apply**, which keeps the game
   going and sends the new tweaks to the other player and anyone watching, in time
   for the next match.
 - Saved and exported tweaks record the config format version. When an update
