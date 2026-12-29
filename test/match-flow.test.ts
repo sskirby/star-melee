@@ -747,10 +747,10 @@ test('once How to play has been opened, the menu need not point it out', async (
   assert.equal((await reading()).game.newHere, false);
 });
 
-test('How to play from a pause has the keys, and one button back', async () => {
+test('How to play from a pause has the keys, its two tabs and one button back', async () => {
   const p = await reading();
   p.assertSays('how-to-play', 'A / D');
-  assert.deepEqual(p.buttons('how-to-play'), ['Back (Esc)']);
+  assert.deepEqual(p.buttons('how-to-play'), ['Basics', 'Modes', 'Back (Esc)']);
 });
 
 test('a screen reader is told that How to play has opened', async () => {

@@ -49,6 +49,12 @@ test('findNull points at nulls, which a merge patch would read as deletes', () =
   assert.equal(findNull({ a: 1 }), null);
 });
 
+test('a list of upgrades saved before bounced shots hit harder still loads', () => {
+  const gauntlet = JSON.parse(JSON.stringify(fsRead('config/gauntlet.json')));
+  for (const { fit } of gauntlet.upgrades) delete fit?.bankShot?.damageMultiplier;
+  assert.doesNotThrow(() => loadConfig(tweakedReadJson(fsRead, { 'config/gauntlet.json': { upgrades: gauntlet.upgrades } })));
+});
+
 test('tweakedReadJson applies tweaks to the real config, and can add a ship', () => {
   const files = {
     'config/game.json': { arena: { width: 1000 } },

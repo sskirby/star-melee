@@ -1,4 +1,5 @@
-// Small pictures of the game's own models (ships, rocks, planets) on nothing, for the campaign's map and lists. They are
+// Small pictures of the game's own models (ships, rocks, planets) on nothing, for the campaign's map and lists and the
+// ships' stat cards. They are
 // drawn while the game runs, so a tweaked or modded ship looks like itself: one a frame at most, by the game's own GPU
 // context into a buffer of their own, and kept as canvases.
 
@@ -27,6 +28,9 @@ export interface Portrait { canvas: HTMLCanvasElement; /** For an <img>. */ url:
 /** Something to picture, of any size, around the middle. */
 interface Model { obj: THREE.Object3D; /** What it measures from side to side. Worked out, if left out. */ across?: number; free: () => void }
 
+/** (The flagship has the id of the ship it is made from.) */
+const shipKey = (cfg: ShipConfig): string => `ship ${cfg.id} ${cfg.model.type}`;
+
 export class Portraits {
   private readonly made = new Map<string, Portrait>();
   private readonly waiting = new Map<string, () => Model>();
@@ -43,7 +47,10 @@ export class Portraits {
   }
 
   /** A ship from above, its nose up. Null until it is drawn. */
-  ship(cfg: ShipConfig): Portrait | null { return this.get(`ship ${cfg.id} ${cfg.model.type}` /* (the flagship has the id of the ship it is made from) */, () => shipModel(cfg)); }
+  ship(cfg: ShipConfig): Portrait | null { return this.get(shipKey(cfg), () => shipModel(cfg)); }
+
+  /** A ship's picture if there is one, without asking for it to be drawn. */
+  drawnShip(cfg: ShipConfig): Portrait | null { return this.made.get(shipKey(cfg)) ?? null; }
 
   /** An asteroid. */
   rock(i: number): Portrait | null { return this.get(`rock ${i % ROCKS.length}`, () => rockModel(i % ROCKS.length)); }
@@ -70,6 +77,7 @@ export class Portraits {
 
   /** Get on with the pictures that were asked for: call it once a frame, outside the drawing of the arena. */
   work(): void {
+    if (this.main().gl.getContext().isContextLost()) return; // what is drawn now would be blank, and kept
     if (!this.next) {
       const [first] = this.waiting;
       if (!first) return;

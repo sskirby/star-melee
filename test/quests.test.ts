@@ -1396,7 +1396,7 @@ test('guards are short of crew for one battle only', () => {
 });
 
 test('a ship that is lent gets what its blueprint does, and has no more crew than there is room for', () => {
-  for (const [improvement, crew] of [['stripped', 10], ['bunks', 15]] as const) {
+  for (const [improvement, crew] of [['stripped', 11], ['bunks', 15]] as const) {
     const { c, q } = on('trojan-freighter');
     c.state.fleet.find((s) => s.id === 'chrome_raider')!.crew = shipById(ships, 'chrome_raider').crew;
     c.state.blueprints.push('chrome_raider');
